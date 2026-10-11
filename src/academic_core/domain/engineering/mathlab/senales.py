@@ -326,7 +326,7 @@ def biblioteca(pulsos: list[dict], trace: Trace | None = None) -> dict:
 def transforma_eje(pulso: dict, a, b, trace: Trace | None = None) -> dict:
     """y(t) = x(a·t − b): nuevo centro y ancho del pulso (a ≠ 0)."""
     trace = trace if trace is not None else Trace()
-    A, t0, T = _Q(pulso.get("A", 1)), _Q(pulso.get("t0", 0)), _Q(pulso.get("T", 1))
+    t0, T = _Q(pulso.get("t0", 0)), _Q(pulso.get("T", 1))
     a, b = _Q(a), _Q(b)
     if a == 0:
         raise _error("BAD_INPUT", "transformación del eje con a = 0: no es invertible")

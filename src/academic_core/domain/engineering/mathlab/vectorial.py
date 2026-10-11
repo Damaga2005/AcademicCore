@@ -541,10 +541,11 @@ def cuadrica(A, b=None, c=0, trace: Trace | None = None) -> dict:
     bv = [fr(v) for v in (b or [0, 0, 0])]
     cc = fr(c)
     try:
-        vals = AL.autovalores(M, trace)
-        display = ", ".join(AL.texto_autovalor(v) for v in vals)
+        # el resultado no se usa: lo que interesa es que autovalores deje los λ
+        # exactos en la traza y los verifique contra el polinomio característico
+        AL.autovalores(M, trace)
     except Exception:  # noqa: BLE001
-        display = "numéricos (factor irreducible)"
+        pass                    # sin forma exacta; abajo van los numéricos
     zs = AL.autovalores_numericos([[float(x) for x in fila] for fila in M])
     pos = sum(1 for z in zs if z.real > 1e-9 * max(1.0, max(abs(w.real) for w in zs)))
     neg = sum(1 for z in zs if z.real < -1e-9 * max(1.0, max(abs(w.real) for w in zs)))

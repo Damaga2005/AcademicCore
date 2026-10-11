@@ -114,10 +114,8 @@ def s_to_abcd(s: SParameters, ctx=None) -> TwoPort:
     conversion formulas hold verbatim (Zref cancels in ratios)."""
     if s.s21.is_zero_exact():
         raise ControlError(ControlStatus.SINGULAR, "S -> ABCD singular (S21 == 0)")
-    c = ctx or make_context()
     z0 = s.reference
     one = DecimalComplex.one()
-    det_s = s.s11 * s.s22 - s.s12 * s.s21
     a = ((one + s.s11) * (one - s.s22) + s.s12 * s.s21) / (DecimalComplex(Decimal(2), Decimal(0)) * s.s21)
     b = z0 * (((one + s.s11) * (one + s.s22) - s.s12 * s.s21) / (DecimalComplex(Decimal(2), Decimal(0)) * s.s21))
     cc = (((one - s.s11) * (one - s.s22) - s.s12 * s.s21) / (DecimalComplex(Decimal(2), Decimal(0)) * s.s21)) / z0

@@ -121,7 +121,6 @@ class BankIngestionService:
             return self._report(plan, {"questions_kept": len(
                 self.qbank.question_digests(plan.bank_id))})
 
-        concept_map = {c.ref: c for c in plan.concepts}
         with self.qbank.unit_of_work() as cx:
             for c in plan.concepts:
                 if c.action == "create":

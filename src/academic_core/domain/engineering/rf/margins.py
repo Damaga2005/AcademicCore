@@ -104,7 +104,6 @@ class SParametersLike:
 
 def input_reflection_loaded(s: SParametersLike, gamma_load: DecimalComplex, ctx=None) -> DecimalComplex:
     """Gamma_in = S11 + S12*S21*Gamma_L / (1 - S22*Gamma_L)."""
-    c = ctx or make_context()
     denom = DecimalComplex.one() - s.s22 * gamma_load
     if denom.is_zero_exact():
         raise ControlError(ControlStatus.SINGULAR, "Gamma_in singular (1 - S22*GammaL == 0)")

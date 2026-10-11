@@ -1344,7 +1344,6 @@ def solve_transient(circuit: Circuit, config: TransientConfig,
         final_pair = (k0, a0n)
         newton_ok = _block_ok(list(f_cur[:system.n_nodes]), scale) and \
             _block_ok(list(f_cur[system.n_nodes:]), scale)
-        diverged = False
         singular = False
         newton_log: list | None = [] if observer is not None else None
         # E0.4 (observer only): why the inner Newton stopped without converging.
@@ -1353,7 +1352,6 @@ def solve_transient(circuit: Circuit, config: TransientConfig,
         while not newton_ok and it < MAX_ITER:
             jac = system.jacobian(x, comps, ctx)
             if jac is None:
-                diverged = True
                 newton_failure = "Jacobian evaluation non-finite"
                 break
             try:
@@ -1362,7 +1360,6 @@ def solve_transient(circuit: Circuit, config: TransientConfig,
                         jac, [ctx.minus(v) for v in final_f]),
                     NumericMode.HIGH_PRECISION)
             except Exception:
-                diverged = True
                 newton_failure = "linear-solve entry refused"
                 break
             if lin.status in (LinearStatus.SINGULAR,
@@ -1374,7 +1371,6 @@ def solve_transient(circuit: Circuit, config: TransientConfig,
                                         tuple(tuple(r) for r in jac), None, ())
                 break
             if lin.status != LinearStatus.SOLVED or lin.solution is None:
-                diverged = True
                 newton_failure = f"Newton step not certified ({lin.status.value})"
                 break
             dx = tuple(entry.re for entry in lin.solution)
@@ -1406,7 +1402,6 @@ def solve_transient(circuit: Circuit, config: TransientConfig,
                     trials.append((alpha, None if ft is None else max(system.block_norms(ft)), False))
                 alpha = ctx.divide(alpha, Decimal(2))
             if accepted is None or accepted_f is None:
-                diverged = True
                 newton_failure = "backtracking exhausted"
                 if newton_log is not None:
                     failed_iteration = (it + 1, tuple(x), tuple(final_f),

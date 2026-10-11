@@ -251,7 +251,6 @@ def _backward_error(A, b, x, residual, residual_norm, ctx) -> Decimal | None:
     the elimination paths above; it yields None (never NaN/Infinity —
     no division by zero is ever executed).
     """
-    n = len(A)
     a_norm = Decimal(0)
     for row in A:
         for e in row:

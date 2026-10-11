@@ -329,7 +329,6 @@ def analyze_power(ac_solution) -> ACPowerAnalysis:
             convention=by_current[ref].convention,
         ))
     elements_t = tuple(elements)
-    ctx = make_context()
     max_vmag = Decimal(0)
     for nv in ac_solution.node_voltages:
         m = nv.phasor.modulus()

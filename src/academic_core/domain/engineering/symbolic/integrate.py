@@ -672,7 +672,6 @@ def _como_racional(e: Expr, var: str):
     neither does anything whose value is not a rational number, which is how
     ``sqrt(2)/(u-1)`` stays out.
     """
-    x = Sym(var)
 
     # The denominator is the polynomial ONE and never the empty dict. Those are the
     # same thing written twice, and they are not the same thing: `{}` is the ZERO

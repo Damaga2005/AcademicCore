@@ -231,7 +231,6 @@ def mqam_constellation(order: int) -> Constellation:
                              points=base.points, average_energy=base.average_energy,
                              max_energy=base.max_energy,
                              min_distance=base.min_distance, gray=base.gray)
-    k = log2_int(order)
     half = 0
     probe = order
     while probe > 1:

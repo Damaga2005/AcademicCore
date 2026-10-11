@@ -711,7 +711,6 @@ def _verifica_calor_general(r, alfa, L, A, B, piezas, lam, S, modo, x, trace) ->
     import math as _m
 
     Lv = float(mx.valor_real(L, {}))
-    av = float(mx.valor_real(alfa, {}))
     modos = []
     for k in range(1, 81):
         modos.append((mx.substitute(r.modo, "n", mx.Num(k)), r.coef(k)))
@@ -742,7 +741,6 @@ def _verifica_calor_general(r, alfa, L, A, B, piezas, lam, S, modo, x, trace) ->
     if peor > 1e-8:
         raise _error("DISCREPANT", f"un modo no cumple wₙ′ + λₙwₙ = Sₙ ({peor:.3g})")
     _ = Sn
-    h = 1e-6 * Lv
     trace.verificacion("calor.general", f"cada modo cumple wₙ′ + λₙwₙ = Sₙ (n = 1…6, Sₙ por "
                        f"cuadratura; desviación {peor:.2g}) y u cumple el contorno",
                        why="la serie es suma de modos que cumplen la ecuación con fuente")

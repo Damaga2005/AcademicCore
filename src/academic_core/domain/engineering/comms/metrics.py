@@ -90,7 +90,6 @@ def _erfcx_cf(x: Decimal, ctx) -> Decimal:
     """
     tiny = Decimal("1e-300")
     eps = Decimal("1e-75")
-    fwd = ctx.plus(x)
     cee = ctx.plus(x)
     dee = Decimal(0)
     result = ctx.plus(x)

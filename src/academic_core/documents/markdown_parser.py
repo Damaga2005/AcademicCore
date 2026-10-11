@@ -30,9 +30,9 @@ _INLINE_RE = re.compile(
 
 
 def parse_inline(s: str) -> list:
-    out, pos = [], 0
+    out = []
     # math first (shielded spans so $ content is never re-processed)
-    parts, last, mi = [], 0, 0
+    last = 0
     spans = []
     for m in _MATH_RE.finditer(s):
         spans.append((m.start(), m.end(), m.group(1) is not None,

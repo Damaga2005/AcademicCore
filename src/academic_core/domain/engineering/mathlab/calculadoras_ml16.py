@@ -110,7 +110,6 @@ def _campos(peticion: C.Peticion) -> C.Resultado:
         tipo = str(e.get("tipo", "esfera"))
         if tipo == "esfera":
             r = F.gauss_esfera(e.get("Q", "1e-9"), e.get("R", "0.1"), trace)
-            Rs = [r["W"]]
             g = None
             return _ok(peticion, trace,
                        f"E fuera = {r['E']['fuera']}; V(R) = {r['V']['dentro']}; "
@@ -181,7 +180,7 @@ def _campos(peticion: C.Peticion) -> C.Resultado:
                        for t in r["trazas"])
         npts = 200
         xs = [-4 + 8 * i / npts for i in range(npts + 1)]
-        al, be = float(e.get("alpha", 2)), float(e.get("beta", 1))
+        al = float(e.get("alpha", 2))
         fg = (lambda u: math.exp(-u * u)) if e.get("tipo", "gauss") == "gauss" \
             else (lambda u: 1 / math.cosh(u) ** 2)
         g = _grafica([_serie("perfil", xs, [fg(al * x) for x in xs])],

@@ -597,7 +597,6 @@ def disenar_cadena(AR_obj, psi_obj, trace: Trace | None = None) -> dict:
     if not AR_t >= 1:
         raise _error("BAD_INPUT", "AR objetivo < 1: imposible")
     entrada = (1 + 0j, 0j)
-    Q = retardador(math.pi / 2, 0, Trace())
 
     def coste(p1: float, p2: float) -> float:
         H = retardador(math.pi, p2, Trace())

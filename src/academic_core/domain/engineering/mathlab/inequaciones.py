@@ -1220,14 +1220,12 @@ def _extremo_entra(f: mx.Expr, var: str, coeficiente: float, periodo: Fraction,
     # so comparing an unfolded endpoint against them misses the zero at the end of
     # the period — and then the value decides, and at `pi` tan(x) is 1e-16, which
     # passes `< 0`. That is how `tg(x) < 0` came out with `pi` inside it.
-    punto = _punto_de_valor(coeficiente)
     # The endpoint folds FIRST: `periodo` and `0` are the same point, and that is
     # the rule this function is built on. Without the fold, `2·pi` is compared
     # against a grid of `[0, periodo)` and never matches, so the decision falls to
     # the sampled value — where `sen(2·pi)` is -1.2e-16 and passes any `< 0`, which
     # is how `tg(x) < 0` came out with `pi` inside it.
     v = float(coeficiente) % float(periodo)
-    punto = _punto_de_valor(v)
     for p in polos_p:
         if abs(_en_un_periodo(p, periodo) - v) < 1e-9:
             return False        # a pole is never in the solution set

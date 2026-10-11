@@ -378,7 +378,6 @@ def _raices(p: Poly, var: str) -> tuple[tuple[Raiz, ...], tuple[str, ...], bool]
         mas = _plegar(mx.Div(mx.Add(mx.Neg(a1), raiz), mx.Mul(mx.Num(Fraction(2)), a2)))
         menos = _plegar(mx.Div(mx.Sub(mx.Neg(a1), raiz), mx.Mul(mx.Num(Fraction(2)), a2)))
         signo = _signo_con_parametros_positivos(delta_poly)
-        texto = mx.text(delta)
         decide, fuera = _parte_que_decide(delta_poly)
         if exacta is not None:
             # each root is a quotient of polynomials: (-b ± r)/(2a), in lowest terms

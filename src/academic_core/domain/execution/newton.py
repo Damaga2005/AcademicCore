@@ -549,7 +549,9 @@ def _newton_events(rec: TraceRecorder, circuit: Circuit, read: str, result, obs:
                 zip(obs.nodes, last[:len(obs.nodes)])]
         rows += [(f"aux.{_label(lab)}", TraceValue.of_number(v, "V")) for lab, v in
                  zip(obs.unknowns[len(obs.nodes):], last[len(obs.nodes):])]
-        res_kcl = rec.event(
+        # sin asignar: rec.event graba el evento en la traza, que es lo que se quiere;
+        # lo que no se usa es el objeto que devuelve
+        rec.event(
             EventKind.STEP, "KCL por nodo en la solución", refs=(res,),
             formula="F(x*) por filas: una ecuación KCL por nodo y una restricción por fuente de tensión",
             why=("El solver expone el residuo de cada fila de F en la solución. La descomposición en "

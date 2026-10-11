@@ -58,7 +58,6 @@ class TwoPort:
             _check_finite(val, f"{self.kind}.{name}")
 
     def determinant(self, ctx=None) -> DecimalComplex:
-        c = ctx or make_context()
         return self.a11 * self.a22 - self.a12 * self.a21
 
     def units(self) -> tuple:

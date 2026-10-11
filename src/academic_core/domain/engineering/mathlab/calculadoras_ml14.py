@@ -83,7 +83,6 @@ def _senales(peticion: C.Peticion) -> C.Resultado:
     e = _dict(peticion, "senales")
     calculo = str(e.get("calculo", "biblioteca"))
     trace = Trace()
-    conv = peticion.convenciones
     if calculo == "biblioteca":
         r = S.biblioteca(e.get("pulsos", []), trace)
         g = None
@@ -107,7 +106,6 @@ def _senales(peticion: C.Peticion) -> C.Resultado:
         xs = [s for s in x if isinstance(s, S.Segmento)]
         lo = min([float(s.a) for s in xs if s.a is not None] or [0.0])
         hi = max([float(s.b) for s in xs if s.b is not None] or [1.0])
-        des = float(r["desplazamiento_deltas"])
         _, ys = _muestra_analogica(x, lo - 1, hi + 3)
         g = _grafica([_serie("x(t)", [lo - 1 + (hi - lo + 4) * i / 240 for i in range(241)], ys)],
                      "t", "x", "señal de entrada y convolución por tramos")

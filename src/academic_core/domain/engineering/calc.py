@@ -51,7 +51,9 @@ class CalculationResult:
 def calculate(inputs: dict[str, Quantity], source: str,
               at: str | None = None) -> CalculationResult:
     eq = parse_equation(source) if isinstance(source, str) else source
-    calc = Calculation(inputs, eq)
+    # no se usa el resultado: lo que hace falta es la validación de __post_init__
+    # (entradas que falten y que no sean Quantity), que es la que da el error
+    Calculation(inputs, eq)
     value = evaluate(eq, dict(inputs))
     stamp = at or datetime.now(timezone.utc).isoformat()
     serial = json.dumps({

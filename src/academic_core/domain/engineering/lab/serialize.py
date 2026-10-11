@@ -998,7 +998,7 @@ def _analysis_from_doc(node):
 
 
 def _probe_from_doc(node):
-    _key, body = node[0], node[1]
+    body = node[1]
     ptype, spec = body["type"], body["spec"]
     if ptype == "VoltageProbe":
         return VoltageProbe(str(spec["p"]), str(spec.get("n", "0")))

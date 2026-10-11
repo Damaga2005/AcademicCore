@@ -331,7 +331,6 @@ def reflection_coefficient(load: Load, z0: DecimalComplex, ctx=None) -> Reflecti
     """Gamma = (ZL - Z0)/(ZL + Z0), Z0 possibly complex. open -> +1
     exact, short -> -1 exact, matched(Z0ref==Z0) -> 0 exact. ZL+Z0==0
     (active anti-matched edge) -> SINGULAR."""
-    c = ctx or make_context()
     _require_complex(z0, "Z0")
     if load.kind == "open":
         return ReflectionResult("FINITE", DecimalComplex.one())

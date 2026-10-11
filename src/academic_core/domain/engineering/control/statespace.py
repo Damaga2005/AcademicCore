@@ -282,7 +282,6 @@ def ctrb_rank(ss: StateSpace) -> int:
     n = ss.order
     cols: list = [tuple(row[0] for row in ss.b)]
     power = _identity(n)
-    current = tuple(row[0] for row in ss.b)
     for _ in range(1, n):
         power = _mat_mul(ss.a, power, ctx)
         vec = [Decimal(0)] * n
