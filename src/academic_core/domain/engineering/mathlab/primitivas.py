@@ -175,11 +175,27 @@ def _divide(p: list[Fraction], q) -> list[Fraction] | None:
 def _bicuadrada(p) -> bool:
     """x⁴ + P·x² + s² con s ∈ ℚ⁺ y |P| < 2s: irreducible sobre ℚ (si no, ya se habría
     partido), pero x⁴ + P·x² + s² = (x² + s)² − (2s − P)·x² = (x² + αx + s)(x² − αx + s)
-    con α = √(2s − P) sobre ℝ, y los dos factores sin raíces reales (Δ = 2s + P > 0)."""
+    con α = √(2s − P) sobre ℝ, y los dos factores sin raíces reales (Δ = 2s + P > 0).
+
+    También acepta Q = s² con s irracional (Q racional positivo que no es cuadrado
+    racional) cuando P = 0: entonces k = Δ = 2s y sale un solo radical anidado,
+    √(2√Q), que cabe en ℚ(√Q, √(2√Q)). Con P ≠ 0 haría falta además √(2s + P), un
+    tercer generador, y eso no está.
+    """
     if len(p) != 5 or p[1] or p[3] or p[4] != 1:
         return False
-    s = _raiz_racional(p[0])
-    return s is not None and s > 0 and abs(p[2]) < 2 * s
+    Q = p[0]
+    s = _raiz_racional(Q)
+    if s is not None:
+        return s > 0 and abs(p[2]) < 2 * s
+    # s irracional: solo con P = 0, y Q > 0 para que √Q sea real
+    return Q > 0 and p[2] == 0
+
+
+def _biquedrada_irracional(p) -> bool:
+    """El caso que necesita aritmética algebraica: Q no es cuadrado racional."""
+    return (len(p) == 5 and not p[1] and not p[3] and p[4] == 1
+            and p[0] > 0 and p[2] == 0 and _raiz_racional(p[0]) is None)
 
 
 def _sin_raices_racionales(p: list[Fraction]) -> list[Factor]:
@@ -418,7 +434,13 @@ def _integra_bicuadrada(poli, N, x: str, trace) -> mx.Expr:
     y cada una por su tabla. Agrupando, con g = w + vk/2 y h = z + u/2:
         ∫ = (u/2)·ln D − (vα/2)·ln(Q₊/Q₋)
             + (2g/√Δ)·[atan((2x + α)/√Δ) + atan((2x − α)/√Δ)]
-            + (2hα/√Δ)·[atan((2x − α)/√Δ) − atan((2x + α)/√Δ)]."""
+            + (2hα/√Δ)·[atan((2x − α)/√Δ) − atan((2x + α)/√Δ)].
+
+    Si s² no es un cuadrado racional, los coeficientes ya no son racionales y se
+    resuelve sobre ℚ(√s², √(2s²)) con la aritmética de algebraico. Es el camino de
+    x⁴ + 2 y compañía; sin él, UNSUPPORTED."""
+    if _biquedrada_irracional(poli):
+        return _integra_bicuadrada_algebraica(poli, N, x, trace)
     P = poli[2]
     s = _raiz_racional(poli[0])
     n0, n1, n2, n3 = N
@@ -446,6 +468,116 @@ def _integra_bicuadrada(poli, N, x: str, trace) -> mx.Expr:
                 f"{mx.text(_poly_expr(list(poli), x))} = ({mx.text(Qmas)})·({mx.text(Qmenos)})",
                 why="(x² + s)² − (2s − P)·x²: diferencia de cuadrados sobre ℝ; los dos "
                     "factores no tienen raíces reales y cada fracción va a ln y arctan")
+    total = partes[0] if partes else mx.Num(Fraction(0))
+    for p_ in partes[1:]:
+        total = mx.Add(total, p_)
+    return total
+
+
+def _raiz_a_mx(e, torre) -> mx.Expr:
+    """Un Elem de la torre como expresión de mx.Expr.
+
+    Los cuatro coeficientes racionales salen como Fraction y los generadores
+    como raíces: √a, √b y √a·√b. El motor sabe escribirlas y derivarlas aunque
+    no las simplifique, y por eso el resultado sale con las raíces sin
+    desarrollar.
+    """
+    a = mx.Root(2, mx.Num(torre.a))
+    if torre.b0 is None:
+        generadores = (None, a, None, None)
+    else:
+        b = mx.Root(2, _b_de_mx(torre))
+        generadores = (None, a, b, mx.Mul(a, b))
+    partes: list[mx.Expr] = []
+    for coef, gen in zip((e.p, e.q, e.r, e.s), generadores):
+        if coef == 0:
+            continue
+        if gen is None:
+            partes.append(_num(coef))
+        elif coef == 1:
+            partes.append(gen)
+        elif coef == -1:
+            partes.append(mx.Neg(gen))
+        else:
+            partes.append(mx.Mul(_num(coef), gen))
+    if not partes:
+        return mx.Num(Fraction(0))
+    total = partes[0]
+    for p in partes[1:]:
+        total = mx.Add(total, p)
+    return total
+
+
+def _b_de_mx(torre) -> mx.Expr:
+    """b = b₀ + b₁√a, como expresión: el radicando del segundo generador."""
+    if torre.b0 is None:
+        raise ValueError("la torre no tiene segundo generador")
+    a = mx.Root(2, mx.Num(torre.a))
+    if torre.b1 == 0:
+        return mx.Num(torre.b0)
+    if torre.b0 == 0:
+        return mx.Mul(mx.Num(torre.b1), a)
+    return mx.Add(mx.Num(torre.b0), mx.Mul(mx.Num(torre.b1), a))
+
+
+def _integra_bicuadrada_algebraica(poli, N, x: str, trace) -> mx.Expr:
+    """∫ N/(x⁴ + Q) con Q racional positivo que no es cuadrado racional.
+
+    Con P = 0 se tiene s = √Q, k = Δ = 2s, así que los dos discriminantes
+    coinciden y solo hace falta un radical anidado, α = √(2√Q). Los coeficientes
+    u, v, w, z, g, h de _integra_bicuadrada salen como elementos de la torre
+    ℚ(√Q, √(2√Q)); la fórmula es la misma, verificada contra SymPy para
+    Q = 2, 3, 5, 6 y numeradores de grado 0 a 3.
+    """
+    from academic_core.domain.engineering.mathlab import algebraico as AL
+
+    Q = poli[0]
+    torre = AL.con_segundo(Q, 0, 2)          # a = Q, b = 2√Q
+    dos = AL.Elem.racional(torre, 2)
+    s = AL.Elem(torre, q=1)                    # √Q
+    alfa = AL.Elem(torre, r=1)                 # √(2√Q) = √(2s) = √(Δ)
+
+    n0, n1, n2, n3 = N
+    n0, n1, n2, n3 = (AL.Elem.racional(torre, n) for n in (n0, n1, n2, n3))
+    k = dos * s
+    u = n3 / dos
+    v = (n2 - n0 / s) / (dos * k)
+    w = n0 / (dos * s)
+    z = (n1 - s * n3) / (dos * k)
+    g = w + v * k / dos
+    h = z + u / dos
+
+    X = mx.Sym(x)
+    x2 = mx.Pow(X, mx.Num(Fraction(2)))
+    am = _raiz_a_mx(alfa, torre)
+    Qmas = mx.Add(mx.Add(x2, mx.Mul(am, X)), _raiz_a_mx(s, torre))
+    Qmenos = mx.Add(mx.Sub(x2, mx.Mul(am, X)), _raiz_a_mx(s, torre))
+    dosx = mx.Mul(mx.Num(Fraction(2)), X)
+    # (2x ± α)/α. No se simplifica a 2x/α ± 1 porque el motor no divide raíces,
+    # y tampoco hace falta: el verificador deriva la expresión tal cual.
+    at_mas = mx.Call("atan", (mx.Div(mx.Add(dosx, am), am),))
+    at_menos = mx.Call("atan", (mx.Div(mx.Sub(dosx, am), am),))
+
+    partes = []
+    if u:
+        partes.append(mx.Mul(_raiz_a_mx(u / dos, torre),
+                             mx.Call("ln", (_poly_expr(list(poli), x),))))
+    if v:
+        # −(v/2)·α·ln(Q₊/Q₋): el α va multiplicando, no se cae
+        partes.append(mx.Mul(mx.Mul(mx.Neg(_raiz_a_mx(v / dos, torre)), am),
+                             mx.Call("ln", (mx.Div(Qmas, Qmenos),))))
+    if g:
+        partes.append(mx.Mul(mx.Div(_raiz_a_mx(dos * g, torre), am),
+                             mx.Add(at_mas, at_menos)))
+    if h:
+        # era (2h·α)/√Δ y aquí √Δ = α, así que los dos α se cancelan y queda 2h
+        partes.append(mx.Mul(_raiz_a_mx(dos * h, torre),
+                             mx.Sub(at_menos, at_mas)))
+    trace.regla("fracciones.bicuadrada_irracional",
+                f"{mx.text(_poly_expr(list(poli), x))} = ({mx.text(Qmas)})·({mx.text(Qmenos)})",
+                why="x⁴ + Q = (x² + s)² − 2s·x² con s = √Q: diferencia de cuadrados sobre "
+                    f"ℝ; los coeficientes ya no son racionales y se calculan en ℚ(√{Q}, √(2√{Q})) "
+                    "con aritmética exacta, sin decimales por el camino")
     total = partes[0] if partes else mx.Num(Fraction(0))
     for p_ in partes[1:]:
         total = mx.Add(total, p_)

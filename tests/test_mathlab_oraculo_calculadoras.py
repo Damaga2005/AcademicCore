@@ -1653,10 +1653,22 @@ def test_primitiva_racional_sin_factorizar_sobre_q(expr):
         assert abs(complex(sp.diff(F, _x).subs(_x, x0)) - complex(f.subs(_x, x0))) < 1e-9, r.exacto
 
 
-@pytest.mark.parametrize("expr", ["1/(x^8+1)", "1/(x^4+2)", "1/(x^4+1)^2"])
+@pytest.mark.parametrize("expr", ["1/(x^8+1)", "1/(x^4+1)^2"])
 def test_primitiva_racional_fuera_de_alcance_lo_dice(expr):
+    """Lo que sigue sin salir. x⁴+2 ya no está aquí desde el 2026-10-11: con
+    aritmética sobre ℚ(√Q, √(2√Q)) el denominador bicuadrático con s irracional
+    se integra cerrado (ver test_bicuadrada_de_s_irracional). Quedan los
+    radicales anidados de x⁸+1 y los factores irreducibles repetidos."""
     with pytest.raises(Exception, match="UNSUPPORTED"):
         C.calcular(C.Peticion("primitiva", {"expr": expr, "metodo": "fracciones_simples"}))
+
+
+@pytest.mark.parametrize("q", [2, 3, 5])
+def test_bicuadrada_con_s_irracional_ya_no_dice_unsupported(q):
+    # lo contrario del test de arriba, para que nadie vuelva a meter x^4+2 ahí
+    r = C.calcular(C.Peticion("primitiva", {"expr": f"1/(x^4+{q})",
+                                            "metodo": "fracciones_simples"}))
+    assert r.sello.verdict == "verificado", r.sello
 
 
 def test_a_trozos_derivable():

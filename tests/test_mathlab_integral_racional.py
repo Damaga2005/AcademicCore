@@ -14,12 +14,67 @@ responde, porque el fallo aparece donde ya no se está mirando.
 
 from __future__ import annotations
 
+import math
+from fractions import Fraction
+
 import pytest
+import sympy as sp
 
 from academic_core.domain.engineering.mathlab import derive_mv
 from academic_core.domain.engineering.mathlab import mvexpr as mx
+from academic_core.domain.engineering.mathlab import contract as C
 from academic_core.domain.engineering.symbolic import expr as SE
 from academic_core.domain.engineering.symbolic import integrate as I
+
+
+# Denominadores bicuadráticos x⁴ + Q con Q racional que NO es cuadrado racional.
+# El factor es x⁴ + Q = (x² + αx + √Q)(x² − αx + √Q) con α = √(2√Q), y los
+# coeficientes de la descomposición ya no son racionales: viven en
+# ℚ(√Q, √(2√Q)). El motor los calcula con aritmética exacta (algebraico.py) y
+# por eso el resultado lleva raíces anidadas sin desarrollar.
+#
+# Se contrasta contra SymPy, no contra la fórmula: si el motor devolviera una
+# respuesta plausible pero con el signo cambiado, aquí se vería.
+@pytest.mark.parametrize("q", [2, 3, 5, 6, 7, 11, 13])
+def test_bicuadrada_de_s_irracional(q):
+    """El sello del motor, que deriva por su cuenta, y un contraste con SymPy.
+
+    El contraste es numérico a propósito. La forma sale con las raíces anidadas
+    sin desarrollar —(2x + √(2√Q))/√(2√Q)— y simplify de SymPy no la lleva a
+    cero aunque sea correcta; atar el test al resultado de simplify sería
+    atarlo a una limitación de la herramienta y no a la matemática. Es el
+    criterio del resto del fichero: derivar y comparar en puntos.
+    """
+    r = C.calcular(C.Peticion("primitiva", {"expr": f"1/(x^4+{q})"}))
+    assert r.sello.verdict == "verificado", r.sello
+
+    x = sp.symbols("x", real=True)
+    texto = (mx.text(r.exacto_expr).replace("^", "**").replace("·", "*")
+             .replace("−", "-").replace("sen", "sin"))
+    # x va en locals a propósito: sympify crea un Symbol nuevo si no, y derivar
+    # respecto a otro x da 0 sin decir nada
+    expr = sp.sympify(texto, locals={"arctan": sp.atan, "x": x})
+    ns = {"arctan": math.atan, "atan": math.atan}
+    d = sp.lambdify(x, sp.diff(expr, x), modules=[ns, "math"])
+    objetivo = sp.lambdify(x, 1 / (x**4 + q), "math")
+    for j in range(-20, 21):
+        t = j / 7.0
+        dif = d(t) - objetivo(t)
+        assert abs(dif) <= 1e-9 * max(1.0, abs(objetivo(t))), (q, t, d(t), objetivo(t))
+
+
+@pytest.mark.parametrize("q,algebraico", [
+    (1, False),      # s = 1 racional: el camino de antes, no el nuevo
+    (4, False),      # s = 2 racional
+    (2, True),       # s = √2
+    (3, True),
+])
+def test_camino_algebraico_se_elige_bien(q, algebraico):
+    """x⁴ + Q con Q cuadrado racional se queda en el camino antiguo; el otro
+    necesita aritmética sobre ℚ(√Q, √(2√Q))."""
+    from academic_core.domain.engineering.mathlab import primitivas as PR
+    poli = [Fraction(q), Fraction(0), Fraction(0), Fraction(0), Fraction(1)]
+    assert PR._biquedrada_irracional(poli) is algebraico
 
 
 def _deriva_y_comprueba(integrando: str, var: str) -> str:
