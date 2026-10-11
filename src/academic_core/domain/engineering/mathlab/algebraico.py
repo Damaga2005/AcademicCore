@@ -10,16 +10,28 @@ los coeficientes de la descomposición en fracciones simples viven en el cuerpo
 ℚ(√2) y además en √(2√2), que es un segundo paso. Ese segundo paso es el que
 faltaba: el motor solo sabía calcular sobre ℚ y sobre √k con k racional.
 
-Un elemento se escribe como
+Una torre de profundidad d tiene base {1, g₁, g₂, g₁g₂, g₃, g₁g₃, g₂g₃, g₁g₂g₃}
+con gᵢ = √dᵢ y dᵢ ya expresado en la torre anterior. d = 2 es ℚ(√a), d = 3 es
+ℚ(√a, √b, √c) — y es lo que hace falta cuando un denominador encadena tres
+radicales, como x⁸ + 1.
 
-    p + q·√a + r·√b + s·√(a·b),      p, q, r, s ∈ ℚ
+**Por qué la multiplicación es recursiva y no una tabla escrita.** La primera
+versión tenía la fórmula de grado 4 a mano, con cinco cruces, y se colaba uno:
+e₂·e₃ se reduce a a·b₁·e₀ + b₀·e₁. Lo que falla es solo el término racional —el
+que nadie mira a ojo— y los otros tres quedan cuadrados, así que la respuesta
+parece buena. A ocho elementos esa tabla a mano tiene veintiocho entradas y el
+mismo modo de fallo. Aquí el producto se parte por la mitad:
 
-con ``a ∈ ℚ`` el radicando del primer generador y ``b ∈ ℚ(√a)`` el del segundo.
-Para x⁴ + 2 se toma a = 2 y b = 2√2, y √b es exactamente 2^(3/4).
+    v = v_lo + g_d·v_hi,   w = w_lo + g_d·w_hi,   g_d² = d_d
+    v·w = (v_lo·w_lo + d_d·(v_hi·w_hi)) + g_d·(v_lo·w_hi + v_hi·w_lo)
 
-Todo es aritmética exacta con ``Fraction``: sin ``float`` por el camino, y sin
-``eval``. Las igualdades son estructurales sobre los cuatro coeficientes, así que
-comparar dos resultados es comparar cuatro racionales — no una cadena de texto.
+Los términos de la izquierda son todos productos en la torre anterior, así que
+basta con resolver el caso base. No hay cruces que recordar: o están o no están.
+
+La inversa se resuelve por eliminación gaussiana sobre la tabla de multiplicación,
+también exacta y también sin fórmulas que se puedan equivocar.
+
+Todo es aritmética con ``Fraction``: sin ``float`` por el camino y sin ``eval``.
 """
 
 from __future__ import annotations
@@ -28,31 +40,72 @@ from fractions import Fraction
 
 
 class Torre:
-    """Una torre ℚ ⊂ ℚ(√a) ⊂ ℚ(√a, √b).
+    """Una torre ℚ ⊂ ℚ(√d₁) ⊂ ℚ(√d₁, √d₂) ⊂ ⋯.
 
-    ``a`` es el radicando del primer generador (racional, ≥ 0). ``b`` es el del
-    segundo, y se da como el par (b0, b1) con b = b0 + b1·√a: es un elemento de
-    la torre base, no un racional, que es justo lo que hace falta para 2^(3/4).
-
-    Dos torres son el mismo cuerpo si tienen el mismo a y el mismo b; eso lo
-    decide ``_clave``. La torre con ``b is None`` es solo ℚ(√a), de grado 2.
+    Cada radicando se guarda como vector de la torre anterior: ``d₁`` es el
+    racional ``a``; ``d₂`` es el par (b₀, b₁) con b = b₀ + b₁√a; ``d₃`` son los
+    cuatro coeficientes de c sobre {1, g₁, g₂, g₁g₂}. Así ``d₃`` puede ser lo que
+    sea —2√2 es (0, 2, 0, 0)— y no hace falta que sea racional.
     """
 
-    __slots__ = ("a", "b0", "b1", "_clave")
+    __slots__ = ("a", "radicandos", "_clave", "_sub")
 
-    def __init__(self, a: Fraction, b0: Fraction | None = None,
-                 b1: Fraction | None = None):
-        a = Fraction(a)
-        if a < 0:
+    def __init__(self, a, b0=None, b1=None, c=None):
+        self.a = Fraction(a)
+        if self.a < 0:
             raise ValueError("el radicando del primer generador no puede ser negativo")
-        if b0 is None and b1 is None:
-            self.a, self.b0, self.b1 = a, None, None
-        else:
+        rad = [(self.a,)]
+        if b0 is not None or b1 is not None:
             b0, b1 = Fraction(b0 or 0), Fraction(b1 or 0)
             if b0 < 0 and b1 == 0:
                 raise ValueError("el radicando del segundo generador no puede ser negativo")
-            self.a, self.b0, self.b1 = a, b0, b1
-        self._clave = (a, self.b0, self.b1)
+            rad.append((b0, b1))
+        if c is not None:
+            c = tuple(Fraction(v) for v in c)
+            if len(c) != 4:
+                raise ValueError("el tercer radicando se da con sus cuatro coeficientes")
+            rad.append(c)
+        self.radicandos = tuple(rad)
+        self._clave = (self.a, self.radicandos[1:])
+        self._sub: dict[int, "Torre"] = {}
+
+    @property
+    def profundidad(self) -> int:
+        return len(self.radicandos)
+
+    @property
+    def grado(self) -> int:
+        return 1 << self.profundidad
+
+    @property
+    def b0(self):
+        return self.radicandos[1][0] if self.profundidad >= 2 else None
+
+    @property
+    def b1(self):
+        return self.radicandos[1][1] if self.profundidad >= 2 else None
+
+    def sub(self, n: int) -> "Torre":
+        """La torre de los n primeros generadores.
+
+        Los radicandos se guardan como tuplas, así que hay que desenvolverlas al
+        pasarlas: construirlas enteras hace que el segundo radicando acabe siendo
+        la tupla entera y `Fraction` se queje de un argumento que no es racional.
+
+        Se memoiza porque la multiplicación recursiva la llama en cada paso, y
+        reconstruirla es buena parte del coste en grado 8.
+        """
+        if n in self._sub:
+            return self._sub[n]
+        rad = self.radicandos[1:n]
+        if not rad:
+            baja = Torre(self.a)
+        elif len(rad) == 1:
+            baja = Torre(self.a, rad[0][0], rad[0][1])
+        else:
+            baja = Torre(self.a, rad[0][0], rad[0][1], rad[1])
+        self._sub[n] = baja
+        return baja
 
     def __eq__(self, otro) -> bool:
         return isinstance(otro, Torre) and self._clave == otro._clave
@@ -61,13 +114,51 @@ class Torre:
         return hash(self._clave)
 
     def __repr__(self) -> str:
-        if self.b0 is None:
+        if self.profundidad == 1:
             return f"ℚ(√{self.a})"
-        return f"ℚ(√{self.a}, √({self.b0}+{self.b1}·√{self.a}))"
+        b0, b1 = self.radicandos[1]
+        if self.profundidad == 2:
+            return f"ℚ(√{self.a}, √({b0}+{b1}·√{self.a}))"
+        c = self.radicandos[2]
+        return f"ℚ(√{self.a}, √({b0}+{b1}·√{self.a}), √({c[0]}+{c[1]}·√{self.a}+{c[2]}·√2+{c[3]}·√2·√2))"
 
-    @property
-    def grado(self) -> int:
-        return 2 if self.b0 is None else 4
+    def multiplica(self, v, w) -> tuple:
+        """El producto de dos vectores de esta base. Recursivo, ver el módulo."""
+        if len(v) != len(w):
+            raise ValueError("vectores de bases distintas")
+        if self.profundidad == 1:
+            # ℚ(√a): (p+q√a)(P+Q√a) = (pP + qQ·a) + (pQ + qP)√a. El caso base va
+            # aquí y no en «len(v) == 1» porque la torre trivial —solo ℚ— no es
+            # una Torre: toda Torre tiene al menos √a.
+            return (v[0] * w[0] + v[1] * w[1] * self.a, v[0] * w[1] + v[1] * w[0])
+        h = self.grado // 2
+        baja = self.sub(self.profundidad - 1)
+        d = self.radicandos[-1]
+        vlo, vhi = v[:h], v[h:]
+        wlo, whi = w[:h], w[h:]
+        p_lo = baja.multiplica(vlo, wlo)
+        # lo de g_d es v_lo·w_hi + v_hi·w_lo, una SUMA de dos productos; anidarlos
+        # multiplicando uno por otro da (v_lo·w_hi)·(v_hi·w_lo), que no es lo mismo
+        # y sale con las componentes altas a cero
+        p_hi = [baja.multiplica(vlo, whi)[i] + baja.multiplica(vhi, wlo)[i]
+                for i in range(h)]
+        p_dd = baja.multiplica(baja.multiplica(d, vhi), whi)
+        return tuple(p_lo[i] + p_dd[i] for i in range(h)) + tuple(p_hi)
+
+    def matriz(self) -> tuple:
+        """La tabla de multiplicación por la base: matriz[3] dice qué es 1·g₃…."""
+        n = self.grado
+        base = []
+        for k in range(n):
+            v = [Fraction(0)] * n
+            v[k] = Fraction(1)
+            base.append(tuple(v))
+        return tuple(self.multiplica(e_i, base[j]) for e_i in base for j in range(n))
+
+    def filas(self) -> tuple:
+        """matriz()[i*grado+j] es gᵢ·eⱼ."""
+        m = self.matriz()
+        return tuple(m[i * self.grado:(i + 1) * self.grado] for i in range(self.grado))
 
 
 def base(a) -> Torre:
@@ -76,47 +167,70 @@ def base(a) -> Torre:
 
 
 def con_segundo(a, b0, b1) -> Torre:
-    """La torre ℚ(√a, √(b0 + b1·√a)), de grado 4."""
+    """La torre ℚ(√a, √(b₀ + b₁√a)), de grado 4."""
     return Torre(a, b0, b1)
 
 
+def con_tercero(a, b0, b1, c0, c1, c2, c3) -> Torre:
+    """La torre de grado 8, con el tercer radicando c sobre {1, g₁, g₂, g₁g₂}."""
+    return Torre(a, b0, b1, (c0, c1, c2, c3))
+
+
 class Elem:
-    """p + q·√a + r·√b + s·√(a·b) en una ``Torre`` dada, con coeficientes ℚ.
+    """Un elemento de la torre: los coeficientes de la base, en orden."""
 
-    Si la torre es de grado 2, ``r`` y ``s`` son cero siempre; no hace falta un
-    tipo aparte, y así el código que consume el resultado no tiene que saber en
-    qué cuerpo está.
-    """
+    __slots__ = ("t", "v")
 
-    __slots__ = ("t", "p", "q", "r", "s")
-
-    def __init__(self, torre: Torre, p=0, q=0, r=0, s=0):
+    def __init__(self, torre: Torre, *coefs, p=0, q=0, r=0, s=0, t=0, u=0, v=0, w=0):
         if not isinstance(torre, Torre):
             raise TypeError("un elemento necesita su torre")
         self.t = torre
-        self.p, self.q = Fraction(p), Fraction(q)
-        self.r, self.s = Fraction(r), Fraction(s)
+        if not coefs:
+            coefs = (p, q, r, s, t, u, v, w)[:torre.grado]
+        if len(coefs) > torre.grado:
+            raise ValueError(f"la base de {torre} tiene {torre.grado} elementos")
+        self.v = tuple(Fraction(c) for c in coefs) + (Fraction(0),) * (torre.grado - len(coefs))
 
     # -- construcción -------------------------------------------------------
 
     @staticmethod
     def racional(torre: Torre, v) -> "Elem":
-        return Elem(torre, p=v)
+        return Elem(torre, v)
+
+    @property
+    def p(self) -> Fraction:
+        return self.v[0]
+
+    @property
+    def q(self) -> Fraction:
+        return self.v[1] if len(self.v) > 1 else Fraction(0)
+
+    @property
+    def r(self) -> Fraction:
+        return self.v[2] if len(self.v) > 2 else Fraction(0)
+
+    @property
+    def s(self) -> Fraction:
+        return self.v[3] if len(self.v) > 3 else Fraction(0)
 
     def como_texto(self) -> str:
+        simbolos = ["", f"·√{self.t.a}"]
+        if self.t.profundidad >= 2:
+            b0, b1 = self.t.radicandos[1]
+            simbolos += [f"·√({b0}+{b1}·√{self.t.a})",
+                         f"·√{self.t.a}·√({b0}+{b1}·√{self.t.a})"]
+        if self.t.profundidad >= 3:
+            c = self.t.radicandos[2]
+            raiz_c = f"√({c[0]}+{c[1]}·g1+{c[2]}·g2+{c[3]}·g1·g2)"
+            simbolos += [f"·{raiz_c}", f"·g1·{raiz_c}", f"·g2·{raiz_c}", f"·g1·g2·{raiz_c}"]
         partes = []
-        for coef, sufijo in ((self.p, ""), (self.q, f"·√{self.t.a}"),
-                            (self.r, f"·√({self.t.b0}+{self.t.b1}·√{self.t.a})" if self.t.b0
-                             is not None else ""),
-                            (self.s, f"·√({self.t.a}·({self.t.b0}+{self.t.b1}·√{self.t.a}))"
-                             if self.t.b0 is not None else "")):
+        for coef, sufijo in zip(self.v, simbolos + [""] * self.t.grado):
             if coef == 0:
                 continue
             if not partes:
-                partes.append(f"{coef}" if sufijo == "" else f"{coef}{sufijo}")
+                partes.append(f"{coef}{sufijo}")
             else:
-                signo = "−" if coef < 0 else " + "
-                partes.append(f"{signo}{abs(coef)}{sufijo}")
+                partes.append(f"{'−' if coef < 0 else ' + '}{abs(coef)}{sufijo}")
         return "".join(partes) or "0"
 
     def __repr__(self) -> str:
@@ -124,30 +238,29 @@ class Elem:
 
     # -- álgebra ------------------------------------------------------------
 
-    def _v(self) -> tuple:
-        return (self.p, self.q, self.r, self.s)
-
     def __eq__(self, otro) -> bool:
         if not isinstance(otro, Elem):
             return NotImplemented
-        return self.t == otro.t and self._v() == otro._v()
+        return self.t == otro.t and self.v == otro.v
 
     def __hash__(self) -> int:
-        return hash((self.t, self._v()))
+        return hash((self.t, self.v))
 
     def __bool__(self) -> bool:
-        return any(c != 0 for c in self._v())
+        return any(c != 0 for c in self.v)
 
-    def __add__(self, otro) -> "Elem":
+    def _misma(self, otro) -> None:
         if self.t != otro.t:
             raise ValueError(f"cuerpos distintos: {self.t} y {otro.t}")
-        t = self.t
-        return Elem(t, self.p + otro.p, self.q + otro.q, self.r + otro.r, self.s + otro.s)
+
+    def __add__(self, otro) -> "Elem":
+        self._misma(otro)
+        return Elem(self.t, *(a + b for a, b in zip(self.v, otro.v)))
 
     __radd__ = __add__
 
     def __neg__(self) -> "Elem":
-        return Elem(self.t, -self.p, -self.q, -self.r, -self.s)
+        return Elem(self.t, *(-c for c in self.v))
 
     def __sub__(self, otro) -> "Elem":
         return self + (-otro)
@@ -156,85 +269,61 @@ class Elem:
         return (-self) + otro
 
     def __mul__(self, otro) -> "Elem":
-        if self.t != otro.t:
-            raise ValueError(f"cuerpos distintos: {self.t} y {otro.t}")
-        t = self.t
-        p, q, r, s = self._v()
-        P, Q, R, S = otro._v()
-        if t.b0 is None:
-            # ℚ(√a): (p+q√a)(P+Q√a) = (pP + qQ·a) + (pQ + qP)√a
-            return Elem(t, p * P + q * Q * t.a, p * Q + q * P)
-        # Grado 4 sobre la base e0=1, e1=√a, e2=√b, e3=√a·√b. Las cinco
-        # reducciones que hacen falta, todas con b = b0 + b1·e1:
-        #     e1² = a·e0    e1·e2 = e3       e1·e3 = a·e2
-        #     e2² = b0·e0 + b1·e1            e3² = a·b0·e0 + a·b1·e1
-        #     e2·e3 = a·b1·e0 + b0·e1
-        # Los dos últimos cruces son los que se suelen olvidar, y sin ellos el
-        # producto falla solo en el término racional —que es el que nadie mira
-        # a ojo y el que más ShipShape delata.
-        a, b0, b1 = t.a, t.b0, t.b1
-        rs = r * S + s * R           # el cruce e2·e3
-        c0 = p * P + q * Q * a + r * R * b0 + s * S * a * b0 + rs * a * b1
-        c1 = p * Q + q * P + r * R * b1 + s * S * a * b1 + rs * b0
-        c2 = p * R + r * P + (q * S + s * Q) * a
-        c3 = p * S + s * P + q * R + r * Q
-        return Elem(t, c0, c1, c2, c3)
-
-    def conjugated(self) -> "Elem":
-        """Cambia el signo de √b: el automorfismo que manda √b a −√b."""
-        return Elem(self.t, self.p, self.q, -self.r, -self.s)
-
-    def conjugada_base(self) -> "Elem":
-        """Cambia el signo de √a y de √a·√b."""
-        return Elem(self.t, self.p, -self.q, self.r, -self.s)
+        self._misma(otro)
+        return Elem(self.t, *self.t.multiplica(self.v, otro.v))
 
     def __truediv__(self, otro) -> "Elem":
         if not bool(otro):
             raise ZeroDivisionError("elemento nulo")
         return self * otro.inversa()
 
-    __rtruediv__ = lambda self, otro: (Elem.racional(self.t, otro) * self.inversa())
+    def __rtruediv__(self, otro) -> "Elem":
+        return Elem.racional(self.t, otro).inversa() * self
 
     def inversa(self) -> "Elem":
-        """1/x.
+        """1/x, por eliminación gaussiana sobre la tabla de multiplicación.
 
-        elem = c + d·√b con c, d ∈ ℚ(√a). La conjugación que sirve aquí es la
-        que manda √b a −√b **fijando √a** (no la de la torre base), y da
-        elem·σ(elem) = c² − d²·b ∈ ℚ(√a). Luego
-        1/x = σ(x)/(c² − d²b), y ese cociente, que ya es de grado 2, se invierte
-        con la fórmula de siempre.
+        Es la parte que más se gana con no escribir fórmulas a mano: la matriz
+        sale de la misma multiplicación que ya está probada, así que aquí no hay
+        ningún signo que pueda quedar cambiado. Si la torre es de grado 8 son
+        ocho ecuaciones con ocho incógnitas, todas racionales.
         """
-        t = self.t
-        p, q, r, s = self._v()
-        if t.b0 is None:
-            den = p * p - q * q * t.a
-            if den == 0:
-                raise ZeroDivisionError("no invertible")
-            return Elem(t, p / den, -q / den)
-        a, b0, b1 = t.a, t.b0, t.b1
-        # c² y d² en ℚ(√a), y d²·b
-        c20, c21 = p * p + q * q * a, 2 * p * q
-        d20, d21 = r * r + s * s * a, 2 * r * s
-        m0 = d20 * b0 + d21 * b1 * a
-        m1 = d20 * b1 + d21 * b0
-        # n = c² − d²·b, que ya es de grado 2
-        n0, n1 = c20 - m0, c21 - m1
-        den = n0 * n0 - n1 * n1 * a
-        if den == 0:
+        if not bool(self):
             raise ZeroDivisionError("no invertible")
-        # σ(x) = (p, q, −r, −s) y (n₀ − n₁√a) = (n0, −n1, 0, 0). El producto
-        # lleva el signo de la conjugación en r y s: es donde se cuela el error
-        # si se calculan con los signos de x.
-        return Elem(t,
-                    (p * n0 - q * n1 * a) / den,
-                    (q * n0 - p * n1) / den,
-                    (-r * n0 + s * n1 * a) / den,
-                    (-s * n0 + r * n1) / den)
+        t = self.t
+        n = t.grado
+        # x·(Σ cᵣ·eᵣ) = Σ cᵣ·(x·eᵣ), así que la fila r de la matriz buscada son
+        # los coeficientes de eᵣ dentro de x·eⱼ: la transpuesta de «x·eᵣ es la
+        # columna r». Confundir las dos hace que la eliminación resuelva otro
+        # sistema y todo lo no trivial salte como no invertible.
+        filas = []
+        for r in range(n):
+            filas.append([t.multiplica(self.v, tuple(Fraction(1) if k == j else Fraction(0)
+                                                     for k in range(n)))[r]
+                          for j in range(n)])
+        objetivo = [Fraction(0)] * n
+        objetivo[0] = Fraction(1)
+        for col in range(n):
+            pivote = next((r for r in range(col, n) if filas[r][col] != 0), None)
+            if pivote is None:
+                raise ZeroDivisionError("no invertible")
+            filas[col], filas[pivote] = filas[pivote], filas[col]
+            objetivo[col], objetivo[pivote] = objetivo[pivote], objetivo[col]
+            inv_piv = 1 / filas[col][col]
+            filas[col] = [v * inv_piv for v in filas[col]]
+            objetivo[col] *= inv_piv
+            for r in range(n):
+                if r != col and filas[r][col] != 0:
+                    f = filas[r][col]
+                    filas[r] = [a - f * b for a, b in zip(filas[r], filas[col])]
+                    objetivo[r] -= f * objetivo[col]
+        return Elem(t, *objetivo)
 
     def __pow__(self, n: int) -> "Elem":
         if not isinstance(n, int) or n < 0:
             raise ValueError("solo potencias enteras no negativas")
-        base_, acc = self, Elem.racional(self.t, 1)
+        acc = Elem.racional(self.t, 1)
+        base_ = self
         while n:
             if n & 1:
                 acc = acc * base_
@@ -243,8 +332,7 @@ class Elem:
         return acc
 
     def es_entero(self) -> bool:
-        return self.q == 0 and self.r == 0 and self.s == 0
+        return all(c == 0 for c in self.v[1:])
 
     def a_fraccion(self) -> Fraction | None:
-        """El valor como ``Fraction`` si es racional, o None si no lo es."""
         return self.p if self.es_entero() else None

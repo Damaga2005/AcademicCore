@@ -40,15 +40,15 @@ T2 = AL.base(F(2))
 T3 = AL.base(F(3))
 # para x⁴+2: segundo radicando b = 2√2, o sea b0=0, b1=2
 T4 = AL.con_segundo(F(2), F(0), F(2))
+T8 = AL.con_tercero(F(2), F(0), F(2), F(2), F(1), F(0), F(1))
+T8b = AL.con_tercero(F(7), F(2), F(3), F(1), F(2), F(3), F(4))
 
 
 def elem_aleatorio(torre: AL.Torre, semilla: int) -> AL.Elem:
     rnd = random.Random(semilla)
     def c():
         return F(rnd.randint(-6, 6), rnd.randint(1, 9))
-    if torre.grado == 2:
-        return AL.Elem(torre, c(), c())
-    return AL.Elem(torre, c(), c(), c(), c())
+    return AL.Elem(torre, *(c() for _ in range(torre.grado)))
 
 
 # --------------------------------------------------------------------- grado 2
@@ -109,6 +109,59 @@ def test_grado4_cuadrados_de_los_generadores():
     assert iguales(e3 ** 2, 4 * a)
     assert iguales(AL.Elem(T4, q=1) * e2, e3)
     assert iguales(e2 ** 4, 8)
+
+
+# --------------------------------------------------------------------- grado 8
+#
+# Para grado 8 SymPy no sirve de contraste: simplify sobre radicales anidados de
+# grado 8 no termina. En su lugar se comprueban los axiomas del anillo, que son
+# exactos y no dependen de ninguna referencia externa —asociatividad,
+# distributividad, conmutatividad y x·(1/x) = 1—. Si se cumplen, el objeto es un
+# cuerpo, y contra eso no hay nada que contrastar.
+
+TORRES8 = [T8, T8b]
+
+
+@pytest.mark.parametrize("torre", TORRES8, ids=["grado8-a", "grado8-b"])
+def test_grado8_es_un_cuerpo(torre):
+    uno = AL.Elem.racional(torre, 1)
+    cero = AL.Elem.racional(torre, 0)
+    for semilla in range(8):
+        x = elem_aleatorio(torre, semilla)
+        y = elem_aleatorio(torre, semilla + 500)
+        z = elem_aleatorio(torre, semilla + 900)
+        if not bool(x) or not bool(y):
+            continue
+        assert x * uno == x
+        assert x * cero == cero
+        assert (x * y) * z == x * (y * z)
+        assert (x + y) * z == x * z + y * z
+        assert x * y == y * x
+        assert x * x.inversa() == uno
+        assert x / y == x * y.inversa()
+        assert uno / x == x.inversa()
+        assert (x / y) * y == x
+        assert x ** 0 == uno
+        assert x ** 3 == x * x * x
+
+
+def test_grado8_generadores_al_cuadrado():
+    """El tercer generador al cuadrado da su radicando, que vive en la torre baja.
+
+    En la base de grado 8 — {1, g₁, g₂, g₁g₂, g₃, g₁g₃, g₂g₃, g₁g₂g₃} — los
+    generadores no están en 1, 2, 3 sino en 1, 2 y 4: el que multiplica es
+    g₂g₂, y ese hueco es justo lo que distingue una torre de una simple lista.
+    """
+    T = T8
+    e = [AL.Elem(T, *([1 if i == k else 0 for i in range(T.grado)])) for k in range(T.grado)]
+    esperados = [(1, [T.a]),
+                 (2, [T.radicandos[1][0], T.radicandos[1][1]]),
+                 (4, list(T.radicandos[2]))]
+    for pos, coef in esperados:
+        got = e[pos] * e[pos]
+        for i, want in enumerate(coef):
+            assert got.v[i] == want, (pos, got.v, coef)
+        assert all(c == 0 for c in got.v[len(coef):]), got.v
 
 
 def test_torres_distintas_no_se_mezclan():
