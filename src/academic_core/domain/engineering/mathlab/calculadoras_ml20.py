@@ -55,7 +55,7 @@ def _refuerzo(peticion: C.Peticion) -> C.Resultado:
                        + ", ".join(f"P(→{a}) = {r['B'][k][j]}"
                                    for j, a in enumerate(r["absorbentes"]))
                        for k, i in enumerate(r["transitorios"])),
-                   "absorción por (I−Q)⁻¹", f"N·(I−Q) = I exacto")
+                   "absorción por (I−Q)⁻¹", "N·(I−Q) = I exacto")
     if calculo == "clasifica":
         r = R.clasifica(e.get("P", []), trace)
         txt = "; ".join(

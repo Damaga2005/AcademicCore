@@ -401,7 +401,7 @@ def recurrencia_lineal(a, b, c, f0, f1, n, trace: Trace | None = None) -> dict:
         cerrada = _suma_texto(terminos + [(cp, fp)])
     else:
         rad = f"√{_fq(D)}" if D > 0 else f"i·√{_fq(-D)}"
-        cerrada = (f"α·r₁ⁿ + β·r₂ⁿ" + (f" + {_fq(cp)}" + (f"·{fp}" if fp else "") if cp else "")
+        cerrada = ("α·r₁ⁿ + β·r₂ⁿ" + (f" + {_fq(cp)}" + (f"·{fp}" if fp else "") if cp else "")
                    + f", con r₁,₂ = ({_fq(a)} ± {rad})/2, α ≈ {_c(al)}, "
                      f"β ≈ {_c(be)}").replace("+ -", "− ")
     trace.regla("sen.rec_cerrada", f"f_n = {cerrada}",

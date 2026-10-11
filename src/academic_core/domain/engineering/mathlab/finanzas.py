@@ -345,7 +345,8 @@ def black_scholes(S0, K, r, sigma, T, tipo="call",
     put = K * disc * _phi(-d2) - S0 * _phi(-d1)
     if abs((call - put) - (S0 - K * disc)) > 1e-9 * max(1.0, S0):
         raise _error("DISCREPANT", "paridad put-call falla")
-    trace.verificacion("sen.bs_paridad", f"C − P = S₀ − Ke^{{-rT}}")
+    # el prefijo f se queda: las llaves son de escape y sin él el texto cambia
+    trace.verificacion("sen.bs_paridad", f"C − P = S₀ − Ke^{{-rT}}")  # noqa: F541
     return {"precio": P, "d1": d1, "d2": d2, "delta": delta, "gamma": gamma,
             "vega": vega}
 

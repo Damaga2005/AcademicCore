@@ -553,7 +553,7 @@ def gradiente_modos(R: list, mu: float, trace: Trace | None = None) -> dict:
     trace.hipotesis("sen.grad_mu", f"0 < μ = {mu} < 2/λ_max = {2 / lmax:.4g}",
                     "cumple" if 0 < mu < 2 / lmax else "FALLA: diverge")
     if not 0 < mu < 2 / lmax:
-        raise _no(f"μ fuera de (0, 2/λ_max): diverge (se ve, no se itera)")
+        raise _no("μ fuera de (0, 2/λ_max): diverge (se ve, no se itera)")
     # el modo k decae como |1 − μλ_k|ⁿ (con 1 < μλ < 2 oscila, y sigue convergiendo)
     taus = [0.0 if abs(1 - mu * l) < 1e-15 else -1 / math.log(abs(1 - mu * l)) for l in lam]
     if abs(sum(lam) - sum(Rf[i][i] for i in range(len(Rf)))) > 1e-9 * max(1.0, sum(lam)):

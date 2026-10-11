@@ -364,7 +364,7 @@ def ruffini(dividendo: Polinomio, r, var: str = "x",
             piece=f"coeficiente de x^{g}", why=porque,
         )
     trace.regla("polinomio.ruffini.resto", "el último valor de la tabla es el resto",
-                before=f"último valor de la tabla", after=_frac(resto),
+                before="último valor de la tabla", after=_frac(resto),
                 piece="última posición",
                 why=(f"el resto es el valor del polinomio en {_frac(raiz)}, porque solo se "
                      "obtiene 0 si r era una raíz, y en general vale P(r)"),

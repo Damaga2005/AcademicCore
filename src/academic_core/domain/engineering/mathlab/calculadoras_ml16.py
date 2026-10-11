@@ -115,13 +115,13 @@ def _campos(peticion: C.Peticion) -> C.Resultado:
             return _ok(peticion, trace,
                        f"E fuera = {r['E']['fuera']}; V(R) = {r['V']['dentro']}; "
                        f"W = {r['W']:.6g} J",
-                       "Gauss esférico", f"W por ½ΣQV y por (ε₀/2)∫E²", grafica=g)
+                       "Gauss esférico", "W por ½ΣQV y por (ε₀/2)∫E²", grafica=g)
         if tipo == "rho":
             r = F.gauss_esfera_rho(e.get("a", 1), e.get("R", 1),
                                    e.get("n", 1), trace)
             return _ok(peticion, trace,
                        f"Q = {r['Q']:.6g} C; E dentro ∝ {r['E_in']}",
-                       "Gauss con ρ = a·rⁿ", f"∇·E = ρ/ε₀ comprobado")
+                       "Gauss con ρ = a·rⁿ", "∇·E = ρ/ε₀ comprobado")
         if tipo == "cilindro":
             r = F.gauss_cilindro(e.get("lambda", "1e-9"),
                                  e.get("r0", 1), trace)
@@ -131,7 +131,7 @@ def _campos(peticion: C.Peticion) -> C.Resultado:
         if tipo == "plano":
             r = F.gauss_plano(e.get("sigma", "1e-9"), trace)
             return _ok(peticion, trace, f"E = ±{r['E_mas']:.6g} V/m",
-                       "Gauss plano", f"E = σ/2ε₀ a cada lado")
+                       "Gauss plano", "E = σ/2ε₀ a cada lado")
         raise C.error("BAD_INPUT", "gauss esfera, rho, cilindro o plano")
     if calculo == "conductores":
         t = e.get("tierra", False)
@@ -167,7 +167,7 @@ def _campos(peticion: C.Peticion) -> C.Resultado:
                            e.get("omega", "2e10"), trace)
         return _ok(peticion, trace,
                    f"β = {r['beta']:.6g} rad/m; P = {r['P']:.6g} W/m",
-                   "modo guiado TE", f"β² = ω²/c² − (π/a)²; P por Poynting")
+                   "modo guiado TE", "β² = ω²/c² − (π/a)²; P por Poynting")
     if calculo == "completar":
         r = F.completar_By(e.get("Bx", [[1, 0, 2]]), trace)
         txt = _monomios(r["By"])
@@ -230,7 +230,7 @@ def _campos(peticion: C.Peticion) -> C.Resultado:
                          "polígono → círculo con N → ∞")
             return _ok(peticion, trace,
                        f"B = {r['B']:.6g} T; límite {r['limite']:.6g} T",
-                       "polígono → espira", f"N → ∞ reproduce el círculo",
+                       "polígono → espira", "N → ∞ reproduce el círculo",
                        grafica=g)
         raise C.error("BAD_INPUT", "biot_savart espira, hilo o poligono")
     if calculo == "condensador":
@@ -252,7 +252,7 @@ def _campos(peticion: C.Peticion) -> C.Resultado:
             return _ok(peticion, trace,
                        f"C = {r['C']:.6g} F; V = {r['V']:.6g} V; "
                        f"D = {r['D']:.4g} C/m²",
-                       "plano con dieléctricos", f"C por V y por serie")
+                       "plano con dieléctricos", "C por V y por serie")
         else:
             raise C.error("BAD_INPUT", "condensador plano, esferico, cilindrico, serie o diel")
         return _ok(peticion, trace, f"C = {r['C']:.6g} F",
@@ -262,7 +262,7 @@ def _campos(peticion: C.Peticion) -> C.Resultado:
                       e.get("A", "0.01"), e.get("theta", 0), trace)
         return _ok(peticion, trace,
                    f"ε = −{r['fem_amp']:.6g}·cos(ωt) V (Lenz)",
-                   "inducción de Faraday", f"V = Wb/s; signo de Lenz")
+                   "inducción de Faraday", "V = Wb/s; signo de Lenz")
     if calculo == "mutua":
         r = F.mutua_solenoide_bobina(e.get("N", 1000), e.get("Nb", 10),
                                      e.get("a", "0.1"), e.get("L", 1),

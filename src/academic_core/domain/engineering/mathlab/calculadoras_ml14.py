@@ -218,7 +218,7 @@ def _senales(peticion: C.Peticion) -> C.Resultado:
             if any(abs(x - y) > 1e-9 * max(1.0, abs(y)) for x, y in zip(Xs, directa)):
                 raise C.error("DISCREPANT", "la forma cerrada no coincide con la serie")
             trace.verificacion("sen.dtft_exp_serie", f"coincide con la serie sumada hasta n = {N}")
-            detalle = f"|H|² = 1/(1+a²−2a·cos2πF)"
+            detalle = "|H|² = 1/(1+a²−2a·cos2πF)"
         elif tipo == "delta":
             n0 = int(e.get("n0", 0))
             trace.metodo("sen.dtft_delta", "δ[n − n₀] ↦ e^{−j2πFn₀}",

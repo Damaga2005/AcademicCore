@@ -103,29 +103,29 @@ def _fisica(peticion: C.Peticion) -> C.Resultado:
         g = _grafica([_serie("ciclo", Vs, ps)], "V", "p", "diagrama p–V del ciclo")
         return _ok(peticion, trace,
                    f"W = {r['W']:.6g} J; η = {r['eta']:.6g}",
-                   "ciclo termodinámico", f"Clausius ΣQ + ΣW = 0", grafica=g)
+                   "ciclo termodinámico", "Clausius ΣQ + ΣW = 0", grafica=g)
     if calculo == "kepler":
         r = F.kepler(e.get("M", 1), e.get("e", "0.5"), trace)
         return _ok(peticion, trace, f"E = {r['E']:.10g} rad",
-                   "ecuación de Kepler", f"M = E − e·senE verificado")
+                   "ecuación de Kepler", "M = E − e·senE verificado")
     if calculo == "orbita":
         r = F.orbita(e.get("a", "6.671e6"), e.get("M", "5.972e24"),
                      e.get("m", 1000), trace)
         return _ok(peticion, trace,
                    f"v = {r['v']:.6g} m/s; T = {r['T']:.6g} s",
-                   "órbita circular", f"T²/a³ = 4π²/GM")
+                   "órbita circular", "T²/a³ = 4π²/GM")
     if calculo == "visibilidad":
         r = F.visibilidad(e.get("R", "6.371e6"), e.get("h", "5e5"), trace)
         return _ok(peticion, trace,
                    f"θ = {r['theta'] * 180 / math.pi:.4g}°; "
                    f"fracción {r['fraccion']:.6g}",
-                   "visibilidad esférica", f"cosθ = R/(R+h)")
+                   "visibilidad esférica", "cosθ = R/(R+h)")
     if calculo == "elipse":
         r = F.orbita_elipse(e.get("rp", 2), e.get("ra", 6), e.get("m", 2),
                             e.get("E"), e.get("L"), trace)
         return _ok(peticion, trace,
                    f"a = {r['a']:.6g} m; e = {r['e']:.6g}; C = {r['C']:.6g} J·m",
-                   "órbita elíptica dada", f"E = −C/2a y U = −C/r comprobados")
+                   "órbita elíptica dada", "E = −C/2a y U = −C/r comprobados")
     if calculo == "maxwell_boltzmann":
         r = F.maxwell_boltzmann(e.get("m", "9.11e-31"), e.get("T", 300), trace)
         return _ok(peticion, trace,
@@ -143,7 +143,7 @@ def _fisica(peticion: C.Peticion) -> C.Resultado:
             r = F.peralte(e.get("R", 100), e.get("v"), e.get("theta"), trace)
             return _ok(peticion, trace,
                        f"θ = {r['theta'] * 180 / math.pi:.6g}°; v = {r['v']:.6g} m/s",
-                       "peralte sin rozamiento", f"tanθ = v²/gR")
+                       "peralte sin rozamiento", "tanθ = v²/gR")
         if sub == "cono":
             r = F.pendulo_conico(e.get("L", 1), e.get("omega"), e.get("theta"),
                                  trace)
@@ -154,7 +154,7 @@ def _fisica(peticion: C.Peticion) -> C.Resultado:
             r = F.deslice_esfera(e.get("R", "2.5"), e.get("v0", 0), trace)
             if not r["despega"]:
                 return _ok(peticion, trace, "no despega con esa v₀",
-                           "deslizamiento esférico", f"cosθ_c ≥ 1")
+                           "deslizamiento esférico", "cosθ_c ≥ 1")
             return _ok(peticion, trace,
                        f"θ_c = {r['theta_c'] * 180 / math.pi:.6g}° desde arriba",
                        "deslizamiento esférico", "N = 0 en el despegue")

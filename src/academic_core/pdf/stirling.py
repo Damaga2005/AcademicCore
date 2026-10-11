@@ -222,7 +222,7 @@ class StirlingPDFBackend(PDFBackend):
             raise PDFError("nothing to merge")
         for p in pdfs:
             validate_pdf_bytes(p)
-        files = [(f"fileInput", p, f"in{i}.pdf") for i, p in enumerate(pdfs)]
+        files = [("fileInput", p, f"in{i}.pdf") for i, p in enumerate(pdfs)]
         return self._post(ENDPOINTS["merge"], files)
 
     def split(self, data: bytes, ranges: list[tuple[int, int]]) -> list[bytes]:

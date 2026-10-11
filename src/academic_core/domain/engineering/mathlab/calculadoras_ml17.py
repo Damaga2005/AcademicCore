@@ -173,7 +173,7 @@ def _codigos(peticion: C.Peticion) -> C.Resultado:
         return _ok(peticion, trace,
                    f"orden {r['orden']}" +
                    (" (primitivo)" if r["primitivo"] else ""),
-                   "tabla de GF(2ᵐ)", f"u·u⁻¹ = 1 comprobado")
+                   "tabla de GF(2ᵐ)", "u·u⁻¹ = 1 comprobado")
     if calculo == "poli_gfp":
         r = K.poli_gfp(e.get("coefs", [1, 1, 1]), e.get("p", 2), trace)
         return _ok(peticion, trace,
@@ -262,7 +262,7 @@ def _informacion(peticion: C.Peticion) -> C.Resultado:
         r = N.conjunta(e.get("tabla", [["1/2", "0"], ["0", "1/2"]]), trace)
         return _ok(peticion, trace,
                    f"H(X,Y) = {r['Hxy']:.6g}; I = {r['I']:.6g} bits",
-                   "entropía conjunta", f"I ≥ 0 y cadena comprobadas")
+                   "entropía conjunta", "I ≥ 0 y cadena comprobadas")
     if calculo == "divergencia":
         r = N.divergencia(e.get("p", ["1/2", "1/2"]),
                           e.get("q", ["1/4", "3/4"]), trace)

@@ -65,7 +65,7 @@ def _deteccion(peticion: C.Peticion) -> C.Resultado:
         g = _grafica([_serie("S(F)", [k / n for k in range(n)], r["S"])],
                      "F", "S", "PSD teórica (D12)")
         return _ok(peticion, trace, f"r[0] = ∫S = {r['potencia']:.6g}",
-                   "PSD teórica", f"r[0] = ∫S dF", grafica=g)
+                   "PSD teórica", "r[0] = ∫S dF", grafica=g)
     if calculo == "psd_salida":
         r = T.psd_salida(e.get("Sx", []), e.get("H", []), trace)
         return _ok(peticion, trace,
@@ -80,7 +80,7 @@ def _deteccion(peticion: C.Peticion) -> C.Resultado:
                      "curva ROC del detector")
         return _ok(peticion, trace,
                    f"d² = {r['d2']:.6g}; P_D = {r['Pd']:.6g}",
-                   "Neyman-Pearson", f"Monte Carlo sobre la ROC", grafica=g)
+                   "Neyman-Pearson", "Monte Carlo sobre la ROC", grafica=g)
     if calculo == "detector_map":
         r = T.detector_map(e.get("s", [1, 1]), e.get("sigma", 1),
                            e.get("p0", "1/2"), e.get("p1", "1/2"),
@@ -119,7 +119,7 @@ def _deteccion(peticion: C.Peticion) -> C.Resultado:
         return _ok(peticion, trace,
                    f"λ = {[f'{v:.6g}' for v in r['lambdas']]}; "
                    f"dispersión {r['dispersion']:.4g}",
-                   "gradiente por modos", f"0 < μ < 2/λ_max")
+                   "gradiente por modos", "0 < μ < 2/λ_max")
     if calculo == "lms":
         r = T.lms(e.get("R", [[1, "1/2"], ["1/2", 1]]),
                   e.get("p", [1, 0]), e.get("mu", "0.2"),

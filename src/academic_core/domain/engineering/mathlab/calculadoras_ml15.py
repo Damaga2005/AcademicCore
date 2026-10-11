@@ -137,7 +137,7 @@ def _polarizacion(peticion: C.Peticion) -> C.Resultado:
         g = _grafica([_serie("e^{−αz}", prof, env)], "z (m)", "envolvente",
                      "atenuación frente a la profundidad")
         return _ok(peticion, trace, texto, "medio con pérdidas",
-                   f"α, β exactos frente a aproximados", grafica=g)
+                   "α, β exactos frente a aproximados", grafica=g)
     if calculo == "polarizacion":
         r = P.clasifica(e.get("Ax", 1), e.get("Ay", 0), e.get("delta", 0), trace)
         s1, s2 = r["semiejes"]
@@ -201,14 +201,14 @@ def _polarizacion(peticion: C.Peticion) -> C.Resultado:
         series = [_serie(f"R_{pol}(θ)", [x * 180 / math.pi for x in xs], Rs)]
         g = _grafica(series, "θi (°)", "R", "reflectancia con Brewster y ángulo crítico")
         return _ok(peticion, trace, texto, "Fresnel",
-                   f"R + T = 1; rama Im(cosθt) ≥ 0", grafica=g)
+                   "R + T = 1; rama Im(cosθt) ≥ 0", grafica=g)
     if calculo == "multicapa":
         r = P.multicapa(e.get("ns", [1, "1.5", 1]), e.get("ds", ["0.1"]),
                         e.get("lambda0", 1), e.get("theta0", 0),
                         e.get("pol", "s"), trace)
         return _ok(peticion, trace,
                    f"R = {r['R']:.6g}; T = {r['T']:.6g}",
-                   "multicapa", f"det = 1 por capa; R + T = 1")
+                   "multicapa", "det = 1 por capa; R + T = 1")
     if calculo == "antirreflejante":
         r = P.antirreflejante(e.get("n1", 1), e.get("n2", "2.25"), trace)
         return _ok(peticion, trace,

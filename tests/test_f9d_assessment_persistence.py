@@ -76,7 +76,7 @@ def _create_sample_assessment(n_items: int = 3) -> Assessment:
             AssessmentItem(
                 item_id=f"q{i}",
                 question_id=f"q:sdm:{i:03d}",
-                topic_id=f"topic:sdm:t01",
+                topic_id="topic:sdm:t01",
                 weight=Decimal("2.5") if i % 2 == 1 else Decimal("1.25"),
                 difficulty="medium",
                 rubric_ref=f"rubric:q{i}",

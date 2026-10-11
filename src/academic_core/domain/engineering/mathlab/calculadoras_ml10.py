@@ -108,7 +108,7 @@ def _ejercicio(peticion: C.Peticion) -> C.Resultado:
         return _ok(peticion, trace,
                    " | ".join(f"{i + 1}. {p}" for i, p in enumerate(pistas)),
                    f"{len(pistas)} pistas de {len(ex.pistas)}",
-                   f"degradación gradual")
+                   "degradación gradual")
 
     if calculo == "solucion":
         ex = EJ.genera(str(e.get("tema", "limites")),

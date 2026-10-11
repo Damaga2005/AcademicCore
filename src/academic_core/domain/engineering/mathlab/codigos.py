@@ -677,7 +677,7 @@ def rsa(p: int, q: int, e: int, m: int, trace: Trace | None = None) -> dict:
     n, phi = p * q, (p - 1) * (q - 1)
     if not m < n:
         raise _error("BAD_INPUT", "m < n")
-    trace.hipotesis("sen.rsa_hip", f"p ≠ q primos; m < n", "cumple")
+    trace.hipotesis("sen.rsa_hip", "p ≠ q primos; m < n", "cumple")
     if math.gcd(e, phi) != 1:
         raise _error("BAD_INPUT", "gcd(e, φ) = 1 para que exista d")
     d = Z.inverso_modular(e, phi, Trace())

@@ -67,7 +67,7 @@ def _finanzas(peticion: C.Peticion) -> C.Resultado:
     if calculo == "tir":
         r = F.tir(e.get("flujos", []), trace)
         return _ok(peticion, trace, f"TIR = {r['TIR']:.6g}",
-                   "TIR por bisección", f"VAN(TIR) = 0")
+                   "TIR por bisección", "VAN(TIR) = 0")
     if calculo == "anualidad":
         r = F.anualidad(e.get("A", 10000), e.get("r", "0.05"),
                         e.get("n", 10), trace)

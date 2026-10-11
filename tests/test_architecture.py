@@ -235,7 +235,7 @@ def test_rf_layer_direction():
                         else [node.module or ""])
                 for mod in mods:
                     if "engineering.rf" in mod.split(".") or mod == "rf":
-                        violations.append(f"units.py: units -> rf")
+                        violations.append("units.py: units -> rf")
     for sub in ("mna", "ac", "lab"):
         for f in (eng / sub).glob("*.py"):
             tree = _ast.parse(f.read_text(encoding="utf-8"))

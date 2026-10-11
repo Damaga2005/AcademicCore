@@ -548,7 +548,7 @@ def _caso_lineal(f: mx.Expr, var: str):
                       "una solución aislada, no una familia: el paso es 0 y no "
                       "hay ningún k que la mueva")
     espurias = _comprobar([familia], f, var)
-    return [familia], [f"la ecuación es lineal y tiene una única solución"], espurias
+    return [familia], ["la ecuación es lineal y tiene una única solución"], espurias
 
 
 def _frac(a: Fraction) -> str:

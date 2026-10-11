@@ -44,7 +44,7 @@ SLUG = r"[a-z0-9]+(?:-[a-z0-9]+)*"
 _PATTERNS = {
     "university": re.compile(rf"^university:{SLUG}$"),
     "degree": re.compile(rf"^degree:{SLUG}$"),
-    "year": re.compile(rf"^year:[a-z0-9]+(?:-[a-z0-9]+)*$"),
+    "year": re.compile(r"^year:[a-z0-9]+(?:-[a-z0-9]+)*$"),
     "term": re.compile(rf"^term:{SLUG}$"),
     "professor": re.compile(rf"^professor:{SLUG}$"),
     "tag": re.compile(rf"^tag:{SLUG}$"),

@@ -1046,7 +1046,7 @@ def _funcion(e: mx.Call) -> Termino | Acotada | None:
     if nombre in ("ln", "log") and len(e.args) == 1:
         a = principal(e.args[0])
         if a is None:
-            raise _error("UNDEFINED", f"ln de algo idénticamente 0")
+            raise _error("UNDEFINED", "ln de algo idénticamente 0")
         if isinstance(a, Acotada):
             raise _no("ln de una función oscilante")
         if a.valor_c <= 0:

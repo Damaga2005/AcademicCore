@@ -323,8 +323,8 @@ def _docx_bytes(*, heading_style="heading1", with_omml=True, with_media=False,
                "<w:tbl><w:tr><w:tc><w:p><w:r><w:t>a</w:t></w:r></w:p></w:tc>"
                "<w:tc><w:p><w:r><w:t>b</w:t></w:r></w:p></w:tc></w:tr></w:tbl>")
     if with_omml:
-        doc_xml += (f'<w:p><m:oMath><m:f><m:num><m:e><m:r><m:t>x</m:t></m:r></m:e></m:num>'
-                    f"<m:den><m:e><m:r><m:t>y</m:t></m:r></m:e></m:den></m:f></m:oMath></w:p>")
+        doc_xml += ('<w:p><m:oMath><m:f><m:num><m:e><m:r><m:t>x</m:t></m:r></m:e></m:num>'
+                    "<m:den><m:e><m:r><m:t>y</m:t></m:r></m:e></m:den></m:f></m:oMath></w:p>")
     doc_xml += "</w:body></w:document>"
     if entity:
         doc_xml = '<!DOCTYPE x [<!ENTITY a "b">]>' + doc_xml

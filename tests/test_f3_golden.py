@@ -66,8 +66,8 @@ def _docx(omml: bool) -> bytes:
          '<w:p><w:r><w:t>Cos</w:t></w:r></w:p>'
          '<w:tbl><w:tr><w:tc><w:p><w:r><w:t>a</w:t></w:r></w:p></w:tc></w:tr></w:tbl>')
     if omml:
-        d += (f'<w:p><m:oMath><m:m><m:mr><m:e><m:r><m:t>a</m:t></m:r></m:e>'
-              f'<m:e><m:r><m:t>b</m:t></m:r></m:e></m:mr></m:m></m:oMath></w:p>')
+        d += ('<w:p><m:oMath><m:m><m:mr><m:e><m:r><m:t>a</m:t></m:r></m:e>'
+              '<m:e><m:r><m:t>b</m:t></m:r></m:e></m:mr></m:m></m:oMath></w:p>')
     d += '</w:body></w:document>'
     buf = io.BytesIO()
     with zipfile.ZipFile(buf, "w") as zf:

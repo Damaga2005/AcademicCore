@@ -241,7 +241,7 @@ def base_homogenea(p: list[Fraction], trace: Trace, simb: list | None = None,
     for q, m in AL.factores_irreducibles(p):
         if len(q) == 2:
             r = -q[0]
-            raices.append(f"λ = {r}" + (f" (doble)" if m == 2 else f" (multiplicidad {m})"
+            raices.append(f"λ = {r}" + (" (doble)" if m == 2 else f" (multiplicidad {m})"
                                         if m > 2 else ""))
             modos.extend(Q.Termino(uno, j, Q.num(r), "1", cero) for j in range(m))
         elif len(q) == 3:
@@ -1415,7 +1415,7 @@ def _bernoulli(F, M, N, t, y, trace):
         uno_n = 1 - n_
         trace.regla("edo1.bernoulli", f"y′ = ({mx.text(A)})·y + ({mx.text(B)})·y^{n_}: "
                     f"v = y^{uno_n}", why="Bernoulli: v = y^(1−n) la convierte en lineal "
-                    f"v′ = (1−n)·A·v + (1−n)·B")
+                    "v′ = (1−n)·A·v + (1−n)·B")
         P = _bonito(mx.Mul(Q.num(-uno_n), A))
         q = _bonito(mx.Mul(Q.num(uno_n), B))
         mu = _sin_abs(_bonito(mx.Call("exp", (_sin_abs(_prim(P, t)),))))
@@ -1786,7 +1786,7 @@ def oscilador(m, b, k, F: str | None = None, x0=None, v0=None, t: str = "t",
                    f" + B·e^(({mx.text(MI._limpio(mx.Neg(mx.Add(r, gamma))))})t)")
     else:
         wd = MI._limpio(mx.Root(2, mx.Neg(disc)))
-        regimen = (f"subamortiguado (γ < ω₀, Q > 1/2): x = e^(−γt)·(A·cos(ω_d·t) + "
+        regimen = ("subamortiguado (γ < ω₀, Q > 1/2): x = e^(−γt)·(A·cos(ω_d·t) + "
                    "B·sen(ω_d·t))")
     trace.regla("oscilador.parametros", f"x″ + 2γx′ + ω₀²x = F/m con ω₀ = √(k/m) = {mx.text(w0)}, "
                 f"γ = {mx.text(gamma)}" + ("" if Qf is None else f", Q = {mx.text(Qf)}"),
