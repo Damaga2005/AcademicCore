@@ -645,6 +645,108 @@ def _integra_bicuadrada_ext(poli, N, x: str, trace):
 # ---------------------------------------------------------------------------
 
 
+# ---------------------------------------------------------------------------
+# el cúbico puro: x³ + a
+# ---------------------------------------------------------------------------
+#
+# x³ + a = (x − r)(x² + rx + r²) con r = ∛(−a). La raíz es un radical exacto y el
+# segundo factor tiene discriminante −3r² < 0, así que detrás entra la tabla de
+# siempre con √Δ = √(3r²).
+#
+# Con N = n₀ + n₁x + n₂x², la descomposición es  N/(x³+a) = C/(x−r) + (Dx+E)/(x²+rx+r²)
+# y sale del sistema lineal igualando coeficientes:
+#
+#     C = (n₀ + n₁r + n₂r²)/(3r²),   D = n₂ − C,   E = n₁ + n₂r − 2Cr
+#
+# Lo que esto **no** es: una torre cúbica. Aquí r se usa solo como radical escrito,
+# sin aritmética en el cuerpo que genera. Alcanza para integrar x³ + a con
+# numerador de grado ≤ 2; no alcanza para factorizar sobre ℝ(r) un polinomio de
+# grado mayor, ni para x³ + px + q, cuya raíz no es un radical limpio cuando el
+# discriminante es positivo. Por eso es un camino explícito y no un caso más de
+# _factoriza_extension, que solo trabaja con generadores cuadráticos.
+
+
+def _es_cubico_puro(D) -> bool:
+    """x³ + a: mónico, sin términos de x² ni de x, y a ≠ 0."""
+    return len(D) == 4 and D[3] == 1 and not D[1] and not D[2] and bool(D[0])
+
+
+def _combo(partes):
+    """Suma de (coeficiente racional, expresión), saltando los coeficientes nulos y
+    el «2·1» que saldría de multiplicar 2 por el uno explícito.
+
+    mx no tiene álgebra, así que el 1 + 0·r + 0·r² de una combinación lineal no se
+    limpia solo. Aquí el signo se pone fuera, como en «3/4 − √2/8».
+    """
+    uno = mx.Num(Fraction(1))
+    acc = None
+    for coef, expr in partes:
+        if coef == 0:
+            continue
+        if abs(coef) == 1 and expr != uno:
+            term = expr
+        elif expr == uno:
+            term = _num(abs(coef))
+        else:
+            term = mx.Mul(_num(abs(coef)), expr)
+        if acc is None:
+            acc = mx.Neg(term) if coef < 0 else term
+        else:
+            acc = mx.Add(acc, term) if coef > 0 else mx.Sub(acc, term)
+    return acc
+
+
+def _integra_cubico_puro(poli, N, x: str, trace) -> mx.Expr:
+    """∫ (n₀ + n₁x + n₂x²)/(x³ + a) con a el término independiente del denominador."""
+    a = poli[0]
+    r = mx.Root(3, mx.Num(-a))
+    r2 = mx.Pow(r, mx.Num(Fraction(2)))
+    X = mx.Sym(x)
+    x2 = mx.Pow(X, mx.Num(Fraction(2)))
+    dos, tres = mx.Num(Fraction(2)), mx.Num(Fraction(3))
+    n0, n1, n2 = (list(N) + [Fraction(0)] * 3)[:3]
+
+    # Los tres coeficientes se simplifican aquí y no sobre la marcha, porque mx no
+    # tiene álgebra: si C, D y E se montaran uno a partir del otro, lo que saldría
+    # sería «(0 − 1/(3r²))/2» y «0 + 0·r − 2·(…)·r». Reducidos con r³ = a, quedan
+    #
+    #     C          = (n₀ + n₁r + n₂r²)/(3r²)
+    #     D/2        = (2n₂r² − n₁r − n₀)/(6r²)
+    #     coef. atan = (n₁r − n₀)/(r·√(3r²))
+    #
+    # que es lo mismo de la descomposición N/(x³+a) = C/(x−r) + (Dx+E)/(x²+rx+r²)
+    # con D = n₂ − C y E = n₁ + n₂r − 2Cr, pero escrito de forma que no haya que
+    # dejar sin reducir un cociente intermedio.
+    num_c = _combo(((n0, mx.Num(Fraction(1))), (n1, r), (n2, r2)))
+    num_ln = _combo(((-n0, mx.Num(Fraction(1))), (-n1, r), (2 * n2, r2)))
+    num_atan = _combo(((-n0, mx.Num(Fraction(1))), (n1, r)))
+    delta = mx.Root(2, mx.Mul(tres, r2))          # √(3r²) = √Δ del cuadrático
+    quad = mx.Add(mx.Add(x2, mx.Mul(r, X)), r2)
+    arctan = mx.Call("atan", (mx.Div(mx.Add(mx.Mul(dos, X), r), delta),))
+
+    total = mx.Mul(mx.Div(num_c, mx.Mul(tres, r2)), mx.Call("ln", (mx.Call("abs", (mx.Sub(X, r),)),)))
+    if num_ln is not None:
+        total = mx.Add(total, mx.Mul(mx.Div(num_ln, mx.Mul(mx.Num(Fraction(6)), r2)),
+                                     mx.Call("ln", (quad,))))
+    if num_atan is not None:
+        total = mx.Add(total, mx.Mul(mx.Div(num_atan, mx.Mul(r, delta)), arctan))
+    trace.regla("fracciones.cubico",
+                f"{mx.text(_poly_expr(list(poli), x))} = (x − {mx.text(r)})·{mx.text(quad)}",
+                why="la raíz de x³ + a es ∛(−a) exacta; el otro factor tiene "
+                    "discriminante −3r² < 0 y va a ln y arctan")
+    return total
+
+
+def _fracciones_cubico_puro(N, D, x: str, trace) -> "Fracciones":
+    """N/D con D = x³ + a, envuelto en el mismo tipo que el camino de ℚ."""
+    primitiva = _integra_cubico_puro(D, N, x, trace)
+    desc = (f"({mx.text(_poly_expr(N, x))})/({mx.text(_poly_expr(D, x))})")
+    trace.regla("fracciones.descomposicion", f"integrando = {desc}")
+    trace.regla("fracciones.primitiva", f"∫ = {mx.text(primitiva)} + C",
+                why="una raíz cúbica exacta y la tabla del cuadrático que queda")
+    return Fracciones([Fraction(0)], [("cubico", list(D), list(N))], primitiva)
+
+
 def _fracciones_extension(N, D, x: str, trace):
     """Descompone N/D en fracciones parciales simples sobre ℚ(√d), y las integra.
 
@@ -755,6 +857,9 @@ class Fracciones:
             elif t[0] == "ext":
                 partes.append(f"({mx.text(_poly_expr(list(t[2]), x))})/"
                               f"({mx.text(_poly_expr(list(t[1]), x))})")
+            elif t[0] == "cubico":
+                partes.append(f"({mx.text(_poly_expr(list(t[2]), x))})/"
+                              f"({mx.text(_poly_expr(list(t[1]), x))})")
             else:
                 _, q, j, B, C = t
                 quad = mx.text(_poly_expr(list(q) + [Fraction(1)], x))
@@ -780,7 +885,10 @@ def fracciones_simples(N: list[Fraction], D: list[Fraction], x: str,
         lider, factores = factoriza(D)
     except UnsupportedError:
         # irreducible sobre ℚ no significa irreducible en todas partes: x⁸+1 se
-        # parte sobre ℚ(√2). Antes de rendirse, se prueba ahí.
+        # parte sobre ℚ(√2) y x³+2 tiene la raíz exacta ∛2. Antes de rendirse, se
+        # prueban las dos.
+        if _es_cubico_puro(D):
+            return _fracciones_cubico_puro(N, D, x, trace)
         return _fracciones_extension_externa(entera, N, D, x, trace)
     texto_fact = " · ".join(
         f"({mx.text(_poly_expr(list(f.poli), x))})" + (f"^{f.multiplicidad}" if f.multiplicidad > 1 else "")

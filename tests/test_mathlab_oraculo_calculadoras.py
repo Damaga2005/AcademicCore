@@ -1656,21 +1656,23 @@ def test_primitiva_racional_sin_factorizar_sobre_q(expr):
         assert abs(complex(sp.diff(F, _x).subs(_x, x0)) - complex(f.subs(_x, x0))) < 1e-9, r.exacto
 
 
-@pytest.mark.parametrize("expr", ["1/(x^3-2)", "1/(x^3+x+1)", "x/(x^5+1)", "1/(x^7+1)"])
+@pytest.mark.parametrize("expr", ["1/(x^3+x+1)", "1/(x^5+1)", "1/(x^7+1)"])
 def test_primitiva_racional_fuera_de_alcance_lo_dice(expr):
-    """Lo que sigue sin salir. Tres ya no están aquí desde el 2026-10-11:
+    """Lo que sigue sin salir. Cuatro ya no están aquí desde el 2026-10-11:
 
     · x⁴+2, porque con aritmética sobre ℚ(√Q, √(2√Q)) el denominador bicuadrático
       con s irracional se integra cerrado (ver test_bicuadrada_de_s_irracional).
     · x⁸+1, que se parte sobre ℚ(√2) y se integra con un solo radical anidado por
       factor (ver test_denominador_que_solo_se_parte_sobre_una_extension).
     · (x⁴+1)², con la reducción de Hermite (ver test_hermite_separa_la_derivada).
+    · x³−2, cuya raíz es ∛2 exacta (ver test_cubico_puro_con_raiz_cubica_exacta).
 
-    La frontera que queda es el factor irreducible de grado 3 o más. Repetido o
-    no —(x²+x+1)⁴ y (x⁸+1)² salen—, porque lo que falta no es la reducción sino
-    integrar un irreducible de grado alto: su integral necesita sus raíces, y aquí
-    solo hay torres cuadráticas. Para x³−2 además hacen falta raíces cúbicas reales,
-    que no hay en ninguna parte todavía."""
+    La frontera que queda es el irreducible que **no** es ni cuadrático ni cúbico
+    puro: x³ + px + q con p ≠ 0 es el *casus irreducibilis* de Cardano, donde la
+    fórmula de la raíz solo usa números complejos para dar una raíz real, y grado 5
+    ya no tiene cuenta de ningún tipo. También (x³−2)², que sería Hermite sobre el
+    cuerpo que genera ∛2 —y aquí la raíz se usa como radical escrito, sin aritmética
+    en ese cuerpo— (ver test_cubico_general_sigue_dicindolo)."""
     with pytest.raises(Exception, match="UNSUPPORTED"):
         C.calcular(C.Peticion("primitiva", {"expr": expr, "metodo": "fracciones_simples"}))
 
@@ -1704,6 +1706,55 @@ def test_hermite_es_el_camino_de_esos(expr):
     r = C.calcular(C.Peticion("primitiva", {"expr": expr, "metodo": "fracciones_simples"}))
     reglas = [p.rule for p in r.traza.at("detallado")]
     assert "fracciones.hermite" in reglas, reglas
+
+
+@pytest.mark.parametrize("expr", ["1/(x^3-2)", "x/(x^3-2)", "(x^2+1)/(x^3-2)",
+                                  "(3*x^2-x+5)/(x^3-5)", "2/(x^3+2)", "1/(x^3+3)",
+                                  "x^2/(x^3-7)", "(7*x^2-4*x+1)/(x^3+11)"])
+def test_cubico_puro_con_raiz_cubica_exacta(expr):
+    """x³ + a con a racional: la raíz es ∛(−a), un radical exacto, y el otro
+    factor tiene discriminante −3r². Derivando en cinco puntos con SymPy, con la
+    raíz cúbica **real** —que en SymPy es real_root y no el potencia 1/3 de un
+    negativo: (−2)^(1/3) da un complejo, que no es la raíz que se integral."""
+    r = C.calcular(C.Peticion("primitiva", {"expr": expr, "metodo": "fracciones_simples"}))
+    assert r.sello.verdict == "verificado", r.sello
+    reglas = [p.rule for p in r.traza.at("detallado")]
+    assert "fracciones.cubico" in reglas, reglas
+    texto = re.sub(r"raiz\((-?\d+(?:/\d+)?), 3\)",
+                   lambda m: f"real_root({m.group(1)}, 3)", str(r.exacto))
+    F = sp.sympify(bonito_sympy(texto),
+                   locals={"real_root": sp.real_root, "ln": sp.log, "atan": sp.atan, "x": _x})
+    f = bonito_sympy(expr)
+    for x0 in (-1.7, -0.4, 0.6, 2.3, 5.1):
+        d = complex(sp.diff(F, _x).subs(_x, x0))
+        assert abs(d - complex(f.subs(_x, x0))) < 1e-9, r.exacto
+
+
+@pytest.mark.parametrize("expr", ["1/(x^3+x+1)", "1/(x^5+1)", "1/(x^3-2)^2"])
+def test_cubico_general_sigue_dicindolo(expr):
+    """Lo que la raíz cúbica **no** cubre, y hay que seguir diciendo que no.
+
+    · x³ + px + q con p ≠ 0: la raíz no es un radical limpio, y con discriminante
+      positivo es el *casus irreducibilis* de Cardano, donde la fórmula solo usa
+      números complejos para dar una raíz real.
+    · (x³−2)²: sería la reducción de Hermite sobre el cuerpo que genera ∛2, y aquí
+      no hay aritmética en ese cuerpo —la raíz se usa como radical escrito—.
+    · grado 5 y por encima: fuera de toda cuenta de este tipo.
+    """
+    with pytest.raises(Exception, match="UNSUPPORTED"):
+        C.calcular(C.Peticion("primitiva", {"expr": expr, "metodo": "fracciones_simples"}))
+
+
+def test_cubico_no_roba_los_casos_de_raiz_racional():
+    """x³ + 8 tiene la raíz racional −2 y la cubre el camino de siempre. El camino
+    cúbico no debe secuestrarlo: si lo hiciera, el resultado saldría igual pero la
+    traza mentiría sobre por dónde se resolvió."""
+    r = C.calcular(C.Peticion("primitiva", {"expr": "1/(x^3+8)",
+                                            "metodo": "fracciones_simples"}))
+    reglas = [p.rule for p in r.traza.at("detallado")]
+    assert "fracciones.cubico" not in reglas, reglas
+    assert "fracciones.factorizacion" in reglas, reglas
+    assert r.sello.verdict == "verificado", r.sello
 
 
 def test_hermite_es_exacta_y_no_una_apariencia():

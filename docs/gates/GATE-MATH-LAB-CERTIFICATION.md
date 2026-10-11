@@ -199,10 +199,16 @@ cerrados y **uno no**, y conviene decir cuál es porque los cuatro se parecían:
   q cuadrática, y el sistema de fracciones parciales usaba la misma columna `D/f`
   para las dos potencias de un bicuadrático repetido, con lo que quedaba singular
   sin motivo. Los dos se corrigieron antes de dar esto por bueno.
-- **El factor irreducible de grado ≥ 3 NO está cerrado.** `1/(x³−2)` necesita la
-  raíz cúbica real, que no existe en ninguna torre cuadrática. El mensaje de
-  UNSUPPORTED lo dice con su motivo en vez de sugerir que ampliar la búsqueda de
-  factores lo arreglaría, que no es verdad.
+- **x³ + a, con la raíz cúbica exacta.** `x³ + a = (x − r)(x² + rx + r²)` con
+  r = ∛(−a), y detrás la tabla de siempre con √(3r²). Verificado contra SymPy con
+  `sp.real_root`, no con el potencia 1/3: (−2)^(1/3) da un complejo y no es la raíz
+  que se integral. **No es una torre cúbica** — r se usa como radical escrito, sin
+  aritmética en el cuerpo que genera—, y el documento lo dice en vez de dejar que
+  se suponga que lo es.
+- **El irreducible que no es ni cuadrático ni cúbico puro NO está cerrado.**
+  `1/(x³+x+1)` es el *casus irreducibilis* de Cardano: la fórmula de la raíz solo
+  usa números complejos para dar una raíz real, y no es un radical limpio. También
+  quedan grado 5 o más y `(x³−2)²`, que sería Hermite sobre el cuerpo de ∛2.
 
 La frontera se **midió**, no se supuso: una lista de 20 denominadores se pasó por
 el motor y se anotaron los que fallan. Los dos candidatos que yo daba por
