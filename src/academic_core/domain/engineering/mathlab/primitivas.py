@@ -737,14 +737,95 @@ def _integra_cubico_puro(poli, N, x: str, trace) -> mx.Expr:
     return total
 
 
+def _cubic_puro_de(D):
+    """(a, m) si D = (x³ + a)^m con a racional, a ≠ 0 y la raíz ∛(−a) irracional.
+
+    El a se estima en coma flotante y se **verifica exacto**: se compara
+    (x³ + a)^m contra DEntero, así que una estimación perdida no da un resultado
+    raro, da None. El signo no sale de D[0] —con (x³−2)² el término independiente
+    es +4, no −4—, así que se prueban los dos y gana el que cuadra. Y si
+    ∛(−a) sale racional se devuelve None, porque ese caso ya lo cubre el camino
+    normal de raíz racional.
+    """
+    n = len(D) - 1
+    if n == 0 or n % 3 or n // 3 > 4:
+        return None                      # cota de trabajo: (x³+2)⁵ no entra
+    m = n // 3
+    if D[0] == 0:
+        return None
+    objetivo = RZ._recorta(list(D))
+    magnitud = Fraction(abs(D[0]) ** (1.0 / m)).limit_denominator(10 ** 6)
+    for a in (magnitud, -magnitud):
+        if _pow([a, Fraction(0), Fraction(0), Fraction(1)], m) != objetivo:
+            continue
+        if _raiz_racional(-a) is not None:
+            return None                  # raíz racional: lo cubre el camino normal
+        return a, m
+    return None
+
+
+def _integra_cubico_potencia(a, N, m: int, x: str, trace):
+    """∫ N/(x³ + a)^m. Para m = 1 va por la tabla; para m > 1, por Hermite.
+
+    La reducción de Hermite da, con D = (x³+a)^m, que D_s = (x³+a)^(m−1) y
+    D_r = x³+a — el **mismo** cúbico en las dos mitades—, así que
+
+        N/(x³+a)^m = X/D_s + [Y/(x³+a)]′  … no:  = (X/D_s)′ + Y/D_r
+
+    y por tanto
+
+        ∫ N/(x³+a)^m dx = X/D_s + ∫ Y/(x³+a) dx
+
+    Ojo al primer término: en la respuesta entra **X/D_s tal cual**, no su
+    integral. Integrarlo también —que es lo primero que se le ocurre— cambia la
+    derivada de X/D_s por X/D_s y el resultado discrepa, sin que ninguna de las
+    dos mitades se vea mal por separado. Es la misma razón por la que
+    _integra_repetido devuelve el cociente sin integrar.
+
+    No hace falta una torre cúbica: la raíz entra como radical escrito y lo que
+    queda, Y/(x³+a), lo integra _integra_cubico_puro, que ya lo sabe hacer.
+    """
+    cubo = [a, Fraction(0), Fraction(0), Fraction(1)]
+    if m == 1:
+        return _integra_cubico_puro(cubo, N, x, trace)
+    reducto = _hermite(list(N), _pow(cubo, m))
+    if reducto is None:
+        return None
+    X, Ds, Y, Dr = reducto
+    if RZ._recorta(list(Dr)) != cubo:
+        return None                      # la reducción no salió como se esperaba
+    dX = mx.Div(_poly_expr(X, x), _poly_expr(Ds, x)) if any(X) else None
+    resto = _integra_cubico_potencia(a, Y, 1, x, trace)
+    if resto is None:
+        return None
+    total = resto if dX is None else mx.Add(dX, resto)
+    trace.regla("fracciones.hermite_cubico",
+                f"∫ {mx.text(_poly_expr(list(N), x))}/({mx.text(_poly_expr(cubo, x))})^{m} = "
+                f"{mx.text(dX) if dX is not None else '0'} + "
+                f"∫ {mx.text(_poly_expr(Y, x))}/({mx.text(_poly_expr(Dr, x))})",
+                why="una potencia mayor que uno no tiene tabla propia: la parte que es "
+                    "derivada exacta se separa como derivada de un cociente —y ese "
+                    "cociente entra en la respuesta sin integrar— y lo que queda es el "
+                    "mismo cúbico con la tabla de siempre")
+    return total
+
+
 def _fracciones_cubico_puro(N, D, x: str, trace) -> "Fracciones":
-    """N/D con D = x³ + a, envuelto en el mismo tipo que el camino de ℚ."""
-    primitiva = _integra_cubico_puro(D, N, x, trace)
+    """N/D con D = (x³ + a)^m, envuelto en el mismo tipo que el camino de ℚ."""
+    cubic = _cubic_puro_de(D)
+    if cubic is None:
+        return None
+    a, m = cubic
+    primitiva = _integra_cubico_potencia(a, N, m, x, trace)
+    if primitiva is None:
+        raise _no("la potencia " + str(m) + " de " +
+                  mx.text(_poly_expr([a, Fraction(0), Fraction(0), Fraction(1)], x)) +
+                  " no se deja reducir por Hermite")
     desc = (f"({mx.text(_poly_expr(N, x))})/({mx.text(_poly_expr(D, x))})")
     trace.regla("fracciones.descomposicion", f"integrando = {desc}")
     trace.regla("fracciones.primitiva", f"∫ = {mx.text(primitiva)} + C",
                 why="una raíz cúbica exacta y la tabla del cuadrático que queda")
-    return Fracciones([Fraction(0)], [("cubico", list(D), list(N))], primitiva)
+    return Fracciones([Fraction(0)], [("cubico", list(D), list(N), m)], primitiva)
 
 
 def _fracciones_extension(N, D, x: str, trace):
@@ -887,8 +968,9 @@ def fracciones_simples(N: list[Fraction], D: list[Fraction], x: str,
         # irreducible sobre ℚ no significa irreducible en todas partes: x⁸+1 se
         # parte sobre ℚ(√2) y x³+2 tiene la raíz exacta ∛2. Antes de rendirse, se
         # prueban las dos.
-        if _es_cubico_puro(D):
-            return _fracciones_cubico_puro(N, D, x, trace)
+        cubico = _fracciones_cubico_puro(N, D, x, trace)
+        if cubico is not None:
+            return cubico
         return _fracciones_extension_externa(entera, N, D, x, trace)
     texto_fact = " · ".join(
         f"({mx.text(_poly_expr(list(f.poli), x))})" + (f"^{f.multiplicidad}" if f.multiplicidad > 1 else "")
