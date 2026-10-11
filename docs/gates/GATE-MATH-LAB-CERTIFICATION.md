@@ -179,6 +179,36 @@ También se corrigió un descuadre entre lo que la documentación daba por cubie
 y lo que lo estaba: `guias_upc/` (53 PDF de material de la UPC) no estaba en
 `.gitignore` y un `git add -A` los habría subido al repositorio público.
 
+## 6 quinquies. Aritmética algebraica exacta en las primitivas racionales (2026-10-11)
+
+El bloque de primitivas racionales tenía cuatro huecos declarados. Tres están
+cerrados y **uno no**, y conviene decir cuál es porque los cuatro se parecían:
+
+- **x⁴+2, x⁴+3, x⁴+5, x⁴+6.** `mathlab/algebraico.py`: torres de generadores
+  cuadráticos con aritmética exacta. Lo que se hizo al principio y se tuvo que
+  rehacer: escribir la multiplicación a mano. Se dejó **recursiva**, porque la
+  primera versión a mano se comía un término cruzando `e₂·e₃` y el resultado —que
+  solo corrompía el coeficiente racional— parecía del todo plausible. La prueba
+  contra los axiomas del anillo, no contra la fórmula del propio código, es lo que
+  lo cazó; en grado 8 SymPy ya no puede simplificar y hay que verificar por
+  propiedades.
+- **x⁸+1.** Irreducible sobre ℚ; se parte sobre ℚ(√2). Requiere buscar factores
+  sobre la extensión y resolver el sistema de fracciones parciales sobre la torre.
+- **Factores repetidos.** Reducción de Hermite. Al cerrarla aparecieron dos
+  defectos anteriores que estaban tapados: `factoriza` solo trataba `p = q^k` con
+  q cuadrática, y el sistema de fracciones parciales usaba la misma columna `D/f`
+  para las dos potencias de un bicuadrático repetido, con lo que quedaba singular
+  sin motivo. Los dos se corrigieron antes de dar esto por bueno.
+- **El factor irreducible de grado ≥ 3 NO está cerrado.** `1/(x³−2)` necesita la
+  raíz cúbica real, que no existe en ninguna torre cuadrática. El mensaje de
+  UNSUPPORTED lo dice con su motivo en vez de sugerir que ampliar la búsqueda de
+  factores lo arreglaría, que no es verdad.
+
+La frontera se **midió**, no se supuso: una lista de 20 denominadores se pasó por
+el motor y se anotaron los que fallan. Los dos candidatos que yo daba por
+imposibles —`(x²+x+1)⁴` y `(x⁴+2)²`— salen, y el motivo no era la repetición sino
+el grado.
+
 ## 7. Lo que NO se certifica aquí (y por qué)
 
 - **La interfaz**: el visor Qt (§6, §9) existe desde el 2026-10-10 y tiene sus
@@ -202,6 +232,7 @@ y lo que lo estaba: `guias_upc/` (53 PDF de material de la UPC) no estaba en
 | ML-11 el pulido (este gate) | `804303c` |
 | Pendientes cerrados, contraste profundo e interfaz de §9 | `ddc70dd` |
 | Plazo de CPU por hilo, alias unificados, 18 avisos y `.gitignore` | `6326680` |
+| Aritmética algebraica exacta en primitivas racionales | `186a186`, `0bd38b7`, `1c61584`, `c20ad79`, `45bceaf` |
 
 ## 9. Cierre
 
