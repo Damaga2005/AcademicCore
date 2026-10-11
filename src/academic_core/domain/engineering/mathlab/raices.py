@@ -69,15 +69,22 @@ class Ceros:
 # ---------------------------------------------------------------------------
 
 
-def _recorta(p: list[Fraction]) -> list[Fraction]:
+def _recorta(p):
+    """Quita los coeficientes de arriba que sean cero. Genérico: pueden ser
+    Fraction —cuerpo ℚ— o un elemento de una torre."""
     p = list(p)
     while p and p[-1] == 0:
         p.pop()
     return p
 
 
+def _cero(p):
+    """El cero del cuerpo de los coeficientes de p, deducido de un coeficiente."""
+    return p[0] * 0 if p else Fraction(0)
+
+
 def _eval(p, x):
-    r = 0
+    r = _cero(p)
     for c in reversed(p):
         r = r * x + c
     return r
@@ -88,8 +95,17 @@ def _deriv(p):
 
 
 def _divmod(a, b):
+    """Cociente y resto exactos. Genérico en el cuerpo: con coeficientes Fraction
+    trabaja sobre ℚ, y con elementos de una torre sobre la extensión.
+
+    Solo usa +, −, × y ÷ sobre coeficientes, y no hay ningún Fraction escrito; eso
+    es lo que permite reutilizar el mismo código para factorizar sobre ℚ(√d) sin
+    duplicarlo, y quitar el cero fijo era el único cosa que lo impedía.
+    """
     a, b = _recorta(a), _recorta(b)
-    q = [Fraction(0)] * max(len(a) - len(b) + 1, 1)
+    if not b:
+        raise ZeroDivisionError("división por el polinomio cero")
+    q = [_cero(b)] * max(len(a) - len(b) + 1, 1)
     r = list(a)
     while len(_recorta(r)) >= len(b) and _recorta(r):
         r = _recorta(r)
@@ -97,7 +113,7 @@ def _divmod(a, b):
         c = r[-1] / b[-1]
         q[k] = c
         for i, bi in enumerate(b):
-            r[i + k] -= c * bi
+            r[i + k] = r[i + k] - c * bi
         r = _recorta(r)
     return _recorta(q), _recorta(r)
 

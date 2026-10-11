@@ -239,6 +239,15 @@ class Elem:
     # -- álgebra ------------------------------------------------------------
 
     def __eq__(self, otro) -> bool:
+        # Un elemento racional se compara con su valor: sin esto, `Elem(t,0) == 0`
+        # daría False y todo el álgebra de polinomios —que recorta por «el
+        # coeficiente de arriba es cero»— dejaría de funcionar sobre una torre.
+        if isinstance(otro, bool):
+            return NotImplemented
+        if isinstance(otro, int):
+            return self.es_entero() and self.p == Fraction(otro)
+        if isinstance(otro, Fraction):
+            return self.es_entero() and self.p == otro
         if not isinstance(otro, Elem):
             return NotImplemented
         return self.t == otro.t and self.v == otro.v
@@ -249,12 +258,29 @@ class Elem:
     def __bool__(self) -> bool:
         return any(c != 0 for c in self.v)
 
+    def _promueve(self, otro):
+        """int/Fraction → Elem de esta misma torre; Elem → sí mismo; otra cosa, error.
+
+        Sin esto la aritmética de polinomios no funciona sobre una torre: basta
+        con que un coeficiente se multiplique por un índice —un entero plano— y
+        revienta con «no tiene atributo t».
+        """
+        if isinstance(otro, Elem):
+            return otro
+        if isinstance(otro, bool):
+            raise TypeError("un booleano no es un elemento")
+        if isinstance(otro, (int, Fraction)):
+            return Elem.racional(self.t, otro)
+        raise TypeError(f"no se puede operar con {type(otro).__name__} en una torre")
+
     def _misma(self, otro) -> None:
+        otro = self._promueve(otro)
         if self.t != otro.t:
             raise ValueError(f"cuerpos distintos: {self.t} y {otro.t}")
 
     def __add__(self, otro) -> "Elem":
         self._misma(otro)
+        otro = self._promueve(otro)
         return Elem(self.t, *(a + b for a, b in zip(self.v, otro.v)))
 
     __radd__ = __add__
@@ -263,22 +289,27 @@ class Elem:
         return Elem(self.t, *(-c for c in self.v))
 
     def __sub__(self, otro) -> "Elem":
-        return self + (-otro)
+        return self + (-self._promueve(otro))
 
     def __rsub__(self, otro) -> "Elem":
-        return (-self) + otro
+        return (-self) + self._promueve(otro)
 
     def __mul__(self, otro) -> "Elem":
         self._misma(otro)
+        otro = self._promueve(otro)
         return Elem(self.t, *self.t.multiplica(self.v, otro.v))
 
+    __rmul__ = __mul__
+
     def __truediv__(self, otro) -> "Elem":
+        otro = self._promueve(otro)
         if not bool(otro):
             raise ZeroDivisionError("elemento nulo")
         return self * otro.inversa()
 
     def __rtruediv__(self, otro) -> "Elem":
-        return Elem.racional(self.t, otro).inversa() * self
+        # otro / self, y no (1/otro)·self: con otro = 2 y self = 1 eso daba 1/2
+        return self._promueve(otro) * self.inversa()
 
     def inversa(self) -> "Elem":
         """1/x, por eliminación gaussiana sobre la tabla de multiplicación.

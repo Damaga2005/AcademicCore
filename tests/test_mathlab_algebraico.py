@@ -13,6 +13,7 @@ import pytest
 import sympy as sp
 
 from academic_core.domain.engineering.mathlab import algebraico as AL
+from academic_core.domain.engineering.mathlab import raices as RZ
 
 
 def a_sympy(e: AL.Elem) -> sp.Expr:
@@ -188,3 +189,50 @@ def test_solo_el_cero_no_es_invertible():
 def test_texto_legible():
     assert "·√2" in AL.Elem(T2, p=1, q=1).como_texto()
     assert AL.Elem.racional(T2, 0).como_texto() == "0"
+
+
+# ------------------------------------------------------- polinomios sobre una torre
+#
+# raices._divmod no tiene ningún Fraction escrito: usa +, −, × y ÷ sobre los
+# coeficientes. Con Fraction eso es ℚ; con elementos de una torre, la extensión.
+# Es lo que permite factorizar sobre ℚ(√d) sin duplicar el integrador entero.
+
+def test_divmod_sobre_torre_separa_x8_mas_1():
+    T = AL.base(F(2))
+    uno, cero = AL.Elem.racional(T, 1), AL.Elem.racional(T, 0)
+    raiz2 = AL.Elem(T, q=1)
+    p = [uno] + [cero] * 7 + [uno]              # x^8 + 1
+    cand = [uno, cero, raiz2, cero, uno]         # x^4 + √2·x^2 + 1
+    cociente, resto = RZ._divmod(p, cand)
+    assert not resto, [r.como_texto() for r in resto]
+    assert [c.como_texto() for c in cociente] == ["1", "0", "-1·√2", "0", "1"]
+
+    # y el producto de los dos factores vuelve a x^8 + 1
+    prod = [cero] * 9
+    for i, a in enumerate(cand):
+        for j, b in enumerate(cociente):
+            prod[i + j] = prod[i + j] + a * b
+    assert prod == p
+
+
+def test_divmod_sobre_torre_no_es_exacta_cuando_no_debe():
+    T = AL.base(F(2))
+    uno = AL.Elem.racional(T, 1)
+    p = [uno, AL.Elem.racional(T, 0), uno]        # x^2 + 1
+    q = [uno, AL.Elem(T, q=1)]                    # x + √2
+    _, resto = RZ._divmod(p, q)
+    assert resto, "x^2+1 no es divisible por x+√2"
+
+
+def test_divmod_sobre_torre_con_enteros_planos():
+    """Los coeficientes se multiplican por índices, que son enteros: si eso no
+    se promueve al cuerpo, el polinomio entero revienta al cortarse."""
+    T = AL.base(F(2))
+    uno = AL.Elem.racional(T, 1)
+    assert (uno * 3).como_texto() == "3"
+    assert (uno + 2).como_texto() == "3"
+    assert (uno - 2).como_texto() == "-1"
+    assert (uno / 2).como_texto() == "1/2"
+    assert (2 * uno).como_texto() == "2"
+    assert (2 - uno).como_texto() == "1"
+    assert (2 / uno).como_texto() == "2"
