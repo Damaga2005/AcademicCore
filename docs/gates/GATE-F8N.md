@@ -432,15 +432,26 @@ documents, hostile strings/addresses/schemas.
 ## Regression
 
 - **N-110 y el paquete certificado (2026-10-11).** N-110 exige que
-  `mna/`, `ac/`, `circuit.py` y `units.py` estén limpios, y dos de ellos
-  cambiaron: se quitó `ctx = make_context()` sin usar en `ac/power.py` y las cinco
-  escrituras de la bandera `diverged` en `mna/transient.py`, que ninguna rama leía
-  —las cuatro que la fijaban devolvían `TransientStatus.DIVERGED` explícito
-  después. `make_context` es una fábrica pura (`Context(prec=…)`), sin efecto
-  colateral, así que el código ejecutado es el mismo; el cambio entra en la misma
-  tanda que el resto de la limpieza de variables muertas y con la suite entera en
-  verde. Se anota aquí porque el marcador se pone verde en cuanto se confirma, y
-  sin esta nota parecería que el paquete certificado no se había tocado.
+  `mna/`, `ac/`, `circuit.py` y `units.py` estén limpios, y siete de ellos
+  cambiaron en dos tandas:
+
+  · *Variables muertas:* se quitó `ctx = make_context()` sin usar en
+    `ac/power.py` y las cinco escrituras de la bandera `diverged` en
+    `mna/transient.py`, que ninguna rama leía —las cuatro que la fijaban
+    devolvían `TransientStatus.DIVERGED` explícito después—.
+
+  · *Imports:* `ImpedanceError` en `ac/bode.py`, `DecimalComplex` en
+    `ac/resonance.py`, `DEPENDENT_TYPES` en `mna/analysis.py` y `make_context` en
+    `mna/jfet.py` y `mna/mosfet.py`. Los cinco tenían **cero** menciones
+    restantes en su fichero. `DEPENDENT_TYPES` vive en `mna/dependent.py` y
+    todos los demás módulos lo importan de ahí, no de `analysis.py`, así que no
+    era un reexport.
+
+  En los dos casos el código ejecutado es el mismo: `make_context` es una fábrica
+  pura (`Context(prec=…)`, sin estado global) y las escrituras de `diverged` no
+  las leía nadie. Se anota aquí porque el marcador se pone verde en cuanto se
+  confirma, y sin esta nota parecería que el paquete certificado no se había
+  tocado.
 
 - F8-H, F8-I (x2 files), F8-J, F8-K, F8-L, F8-M suites: green
   (N-108, subprocess, `not slow`).

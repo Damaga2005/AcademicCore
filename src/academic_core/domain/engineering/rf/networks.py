@@ -14,7 +14,6 @@ and the ``_UNITS``-shaped table (z: Ohm, y: S, abcd: 1/Ohm/S/1).
 from __future__ import annotations
 
 from dataclasses import dataclass
-from decimal import Decimal
 
 from academic_core.domain.engineering.control.errors import ControlError, ControlStatus
 from academic_core.domain.engineering.math import DecimalComplex, make_context

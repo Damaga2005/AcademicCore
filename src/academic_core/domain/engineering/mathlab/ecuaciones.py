@@ -37,7 +37,6 @@ refusal says so and offers the numeric value with its error bound (§5.4).
 
 from __future__ import annotations
 
-import cmath
 import math
 from dataclasses import dataclass
 from fractions import Fraction

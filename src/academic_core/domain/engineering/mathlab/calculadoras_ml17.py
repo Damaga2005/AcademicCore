@@ -8,7 +8,6 @@ GF(2ᵐ) al final (§10). Aviso fijo: material pedagógico, nunca real.
 
 from __future__ import annotations
 
-import math
 from fractions import Fraction
 
 from academic_core.domain.engineering.mathlab import codigos as K

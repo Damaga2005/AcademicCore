@@ -7,7 +7,6 @@ No physics beyond closed-form relations — simulation belongs to F7.
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from decimal import Decimal
 
 from academic_core.domain.engineering.circuit import COMPONENT_PINS, CircuitError
 from academic_core.domain.engineering.units import Quantity

@@ -9,7 +9,6 @@ from __future__ import annotations
 
 from collections import defaultdict, deque
 from dataclasses import dataclass, field
-from typing import Sequence
 
 from academic_core.domain.engineering.circuit import Circuit, Component
 

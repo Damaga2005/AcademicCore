@@ -36,7 +36,6 @@ from dataclasses import dataclass
 from decimal import Decimal, ROUND_HALF_EVEN
 from enum import Enum
 
-from academic_core.domain.engineering.ac.impedance import ImpedanceError
 from academic_core.domain.engineering.ac.phasors import (
     magnitude as phasor_magnitude,
 )

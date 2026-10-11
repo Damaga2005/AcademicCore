@@ -42,8 +42,6 @@ from academic_core.domain.engineering.satcom.link import (
     received_power_dbw,
 )
 from academic_core.domain.engineering.satcom.metrics import k_dbw_per_k_hz
-from academic_core.domain.engineering.satcom.losses import LossEntry
-from academic_core.domain.engineering.satcom.metrics import DbValue, db_sub
 
 MAX_LEGS = 2
 MAX_BISECT_ITER = 200

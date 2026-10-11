@@ -8,7 +8,6 @@ pca, svd, red, retroprop, atencion, rnn, lstm, svm.
 
 from __future__ import annotations
 
-import math
 
 from academic_core.domain.engineering.mathlab import aprende as A
 from academic_core.domain.engineering.mathlab import contract as C

@@ -9,9 +9,7 @@ fresnel, multicapa, antirreflejante.
 
 from __future__ import annotations
 
-import cmath
 import math
-from fractions import Fraction
 
 from academic_core.domain.engineering.mathlab import contract as C
 from academic_core.domain.engineering.mathlab import polarizacion as P

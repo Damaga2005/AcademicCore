@@ -7,7 +7,6 @@ OMML → AST. Heading styles map to levels 1-6 (off-by-one fixed).
 
 from __future__ import annotations
 
-import hashlib
 import re
 import xml.etree.ElementTree as ET
 

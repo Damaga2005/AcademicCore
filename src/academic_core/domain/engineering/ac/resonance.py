@@ -69,7 +69,6 @@ from academic_core.domain.engineering.ac.response import (
     frequency_response,
 )
 from academic_core.domain.engineering.ac.solution import ACStatus
-from academic_core.domain.engineering.math.decimal_complex import DecimalComplex
 from academic_core.domain.engineering.math.linsolve.problem import NumericMode
 from academic_core.domain.engineering.math.rational import RationalComplex
 from academic_core.domain.engineering.math.trig import make_context

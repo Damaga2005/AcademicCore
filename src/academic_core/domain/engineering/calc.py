@@ -12,7 +12,6 @@ import hashlib
 import json
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
-from decimal import Decimal
 
 from academic_core.domain.engineering.equations import (
     ENGINE_VERSION, Equation, EquationError, evaluate, parse_equation,

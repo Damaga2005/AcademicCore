@@ -11,7 +11,6 @@ Pipeline: eligible → filter → score → rank → constraints → route.
 from __future__ import annotations
 
 import hashlib
-import json
 from dataclasses import dataclass, field
 from decimal import Decimal
 

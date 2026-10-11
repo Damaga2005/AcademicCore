@@ -6,7 +6,6 @@ and to the equivalent model produces identical terminal voltages and currents.
 
 from __future__ import annotations
 
-from decimal import Decimal
 from fractions import Fraction
 
 from academic_core.domain.engineering.circuit import Circuit, Component

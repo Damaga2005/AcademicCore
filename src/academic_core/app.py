@@ -9,7 +9,6 @@ import sys
 
 from PySide6.QtWidgets import QApplication
 
-from academic_core import __version__
 from academic_core.application import AcademicApp
 from academic_core.config import Settings
 from academic_core.ui.main_window import AcademicMainWindow

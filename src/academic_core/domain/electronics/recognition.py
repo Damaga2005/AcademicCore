@@ -15,7 +15,6 @@ from typing import Any
 from academic_core.domain.engineering.structural.planning import AnalysisPlan
 from academic_core.domain.engineering.structural.types import ApplicabilityStatus as B8Status
 from academic_core.domain.engineering.structural.types import TopologyType
-from academic_core.domain.electronics.concepts import CONCEPTS
 from academic_core.domain.electronics.registry import TOPOLOGY_TO_CONCEPTS
 from academic_core.domain.electronics.types import ApplicabilityStatus
 

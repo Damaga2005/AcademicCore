@@ -38,7 +38,6 @@ from dataclasses import dataclass, field
 
 from academic_core.domain.engineering.mathlab import contract as C
 from academic_core.domain.engineering.mathlab import verify as V
-from academic_core.domain.engineering.mathlab.trace import Trace
 from academic_core.errors import UnsupportedError, ValidationError
 
 #: techo por defecto de una llamada (s), el de §5.4

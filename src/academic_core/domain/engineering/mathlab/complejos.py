@@ -39,7 +39,6 @@ for every integer ``k``, and a caller who wants the principal value has to say s
 
 from __future__ import annotations
 
-import cmath
 import math
 from dataclasses import dataclass
 from fractions import Fraction

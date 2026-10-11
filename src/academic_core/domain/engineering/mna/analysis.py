@@ -38,7 +38,6 @@ from academic_core.domain.engineering.math.trig import (
     make_context,
 )
 from academic_core.domain.engineering.mna.bjt import bjt_terminal_currents
-from academic_core.domain.engineering.mna.dependent import DEPENDENT_TYPES
 from academic_core.domain.engineering.mna.diode import (
     shockley_current,
     variant_current,

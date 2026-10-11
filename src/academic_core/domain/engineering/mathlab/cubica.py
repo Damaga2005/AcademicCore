@@ -19,7 +19,6 @@ e imaginaria por separado en los pares complejos).
 
 from __future__ import annotations
 
-import math
 from fractions import Fraction
 
 from academic_core.domain.engineering.mathlab import cuasipolinomios as Q
