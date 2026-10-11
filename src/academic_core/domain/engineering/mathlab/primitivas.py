@@ -48,6 +48,10 @@ def _no(m: str) -> UnsupportedError:
 
 
 def _num(q) -> mx.Expr:
+    """Un coeficiente como expresión: los racionales con su signo, y los
+    elementos de una torre con sus generadores sin desarrollar."""
+    if hasattr(q, "t"):                       # Elem de algebraico
+        return _raiz_a_mx(q, q.t)
     q = Fraction(q)
     return mx.Num(q) if q >= 0 else mx.Neg(mx.Num(-q))
 
@@ -59,19 +63,54 @@ def _desplaza(X: mx.Expr, r: Fraction) -> mx.Expr:
     return mx.Sub(X, mx.Num(r)) if r > 0 else mx.Add(X, mx.Num(-r))
 
 
-def _poly_expr(c: list[Fraction], x: str) -> mx.Expr:
+def _poly_expr(c, x: str) -> mx.Expr:
+    """El polinomio de coeficientes c como expresión, tolerando coeficientes
+    algebraicos: sobre la extensión no todo cabe en un mx.Num.
+
+    Los racionales entran con su signo de fuera, como «a − b». Los algebraicos no:
+    un elemento de la torre no tiene orden con el que decidir eso, y _num ya
+    escribe el signo dentro, así que se suman tal cual.
+    """
     total = None
     for k in range(len(c) - 1, -1, -1):
         if c[k] == 0:
             continue
         pot = mx.Num(Fraction(1)) if k == 0 else (mx.Sym(x) if k == 1 else
                                                   mx.Pow(mx.Sym(x), mx.Num(Fraction(k))))
-        t = mx.Num(abs(c[k])) if k == 0 else (pot if abs(c[k]) == 1 else mx.Mul(mx.Num(abs(c[k])), pot))
+        if hasattr(c[k], "t"):
+            # algebraico: no hay orden con el que decidir entre + y −, pero _num
+            # deja el signo de fuera cuando lo hay, y eso basta para restarlo
+            coef = _num(c[k])
+            negativo = isinstance(coef, mx.Neg)
+            coef = coef.arg if negativo else coef
+            t = coef if k == 0 else (pot if coef == mx.Num(Fraction(1)) else mx.Mul(coef, pot))
+            if total is None:
+                total = mx.Neg(t) if negativo else t
+            else:
+                total = mx.Sub(total, t) if negativo else mx.Add(total, t)
+            continue
+        t = mx.Num(abs(c[k])) if k == 0 else (pot if abs(c[k]) == 1 else
+                                              mx.Mul(mx.Num(abs(c[k])), pot))
         if total is None:
             total = t if c[k] > 0 else mx.Neg(t)
         else:
             total = mx.Add(total, t) if c[k] > 0 else mx.Sub(total, t)
     return total if total is not None else mx.Num(Fraction(0))
+
+
+def _fracciones_extension_externa(entera, N, D, x: str, trace) -> "Fracciones":
+    """El camino sobre ℚ(√d), envuelto en el mismo tipo que el de ℚ para que quien
+    llama no tenga que saber por dónde se resolvió."""
+    integral = [Fraction(0)] + [c / (k + 1) for k, c in enumerate(entera)]
+    base = _poly_expr(integral, x) if any(integral) else mx.Num(Fraction(0))
+    bloques, ext = _fracciones_extension(N, D, x, trace)
+    primitiva = mx.Add(base, ext) if any(integral) else ext
+    frac = Fracciones(entera, [("ext", tuple(poli), tuple(num)) for poli, num in bloques],
+                      primitiva)
+    trace.regla("fracciones.primitiva", f"∫ = {mx.text(primitiva)} + C",
+                why="cada fracción tiene primitiva de tabla, con los coeficientes "
+                    "algebraicos 그대로 sobre la torre")
+    return frac
 
 
 def _mul(a, b):
@@ -264,6 +303,396 @@ def _candidatos(c0: Fraction) -> list[Fraction]:
 
 
 # ---------------------------------------------------------------------------
+# factorization over a quadratic extension
+# ---------------------------------------------------------------------------
+#
+# Some denominators are irreducible over ℚ but not over ℚ(√d): x⁸+1 is the
+# clearest, since x⁸+1 = (x⁴+√2·x²+1)(x⁴−√2·x²+1) and neither factor has rational
+# coefficients. There is no general algorithm here — this is a search for factors
+# of the shapes that actually occur, with coefficients of the form
+# (rational + rational·√d) and rationals drawn from the divisors of the constant
+# term, exactly as the ℚ search does. If nothing divides exactly, it gives up and
+# says so: a factorization that is wrong is worse than none.
+
+#: d tried, in order. Small radicands first: √2, √3 and friends are the ones that
+#: show up in real polynomials.
+_D_EXTENSION = (2, 3, 5, 6, 7, 10, 11, 13, 14, 15)
+
+
+def _candidatos_extension(torre, c0: Fraction) -> list:
+    """r + s·√d, con r entre los divisores del término independiente y s en {0,±1}.
+
+    El 0 va incluido a propósito aunque no sea divisor: en x⁸+1 el coeficiente
+    que hace falta es b = √2 = 0 + 1·√2, y con solo divisores se quedaba fuera
+    justamente el candidato bueno.
+    """
+    from academic_core.domain.engineering.mathlab import algebraico as AL
+
+    salida = []
+    for r in (Fraction(0),) + tuple(_candidatos(c0)):
+        for s in (Fraction(0), Fraction(1), Fraction(-1)):
+            salida.append(AL.Elem(torre, r, s))
+    return salida
+
+
+def _candidato_bicuadrado(grado: int, b, constante):
+    """x^grado + b·x^(grado−2) + constante, en el cuerpo de b.
+
+    Mónico y con el mismo término independiente que el polinomio que se quiere
+    partir —en x⁸+1, los dos factores son mónicos y de término independiente 1—.
+    None si el grado es impar.
+    """
+    if grado % 2 or grado < 2:
+        return None
+    cero = b * 0
+    f = [cero] * (grado + 1)
+    f[0] = cero + constante
+    f[grado - 2] = b
+    f[grado] = cero + 1
+    return f
+
+
+def _es_monica(p) -> bool:
+    from academic_core.domain.engineering.mathlab import algebraico as AL
+    return bool(p) and p[-1] == AL.Elem.racional(p[-1].t, 1)
+
+
+def _grado_mcd(a, b) -> int:
+    return len(RZ._mcd(a, b)) - 1
+
+
+def _factoriza_extension(p: list[Fraction]):
+    """Parte p sobre ℚ(√d) para los d pequeños. Devuelve la lista de factores,
+    o None si no encuentra ninguna partición exacta."""
+    from academic_core.domain.engineering.mathlab import algebraico as AL
+
+    n = len(p) - 1
+    if n < 2 or n % 2 or n > 8:
+        return None
+    for d in _D_EXTENSION:
+        torre = AL.Torre(Fraction(d))
+        for medio in range(2, n // 2 + 1):
+            for b in _candidatos_extension(torre, p[0]):
+                f = _candidato_bicuadrado(medio, b, p[0])
+                if f is None:
+                    continue
+                cociente, resto = RZ._divmod(p, f)
+                if resto or len(cociente) - 1 != n - medio:
+                    continue
+                # mcd de grado 0 = constante = coprimos, que es lo que exige una
+                # descomposición en fracciones parciales simples
+                if not _es_monica(cociente) or _grado_mcd(cociente, f) != 0:
+                    continue
+                return [Factor(tuple(f), 1), Factor(tuple(cociente), 1)]
+    return None
+
+
+# ---------------------------------------------------------------------------
+# partial fractions over ℚ(√d)
+# ---------------------------------------------------------------------------
+#
+# Con los factores de _factoriza_extension en la mano, queda el sistema lineal.
+# No se puede reutilizar lineal.resolver_sistema: sus incógnitas son racionales y
+# aquí son elementos de la torre. Por eso la eliminación va aquí, sobre la misma
+# aritmética que ya usa el resto del camino.
+
+
+def _como_elem(v, torre):
+    """Un coeficiente como elemento de la torre, venga de donde venga."""
+    from academic_core.domain.engineering.mathlab import algebraico as AL
+
+    return v if isinstance(v, AL.Elem) else AL.Elem.racional(torre, v)
+
+
+def _traslada(e, torre):
+    """El mismo elemento, llevarlo a una torre que lo contenga.
+
+    Las bases van anidadas por construcción —cada torre empieza por los generadores
+    de la anterior—, así que basta con rellenar con ceros. Un elemento de ℚ(√d) es
+    el mismo antes y después de añadir √(2 − √d), pero la torre que se guarda sí
+    cambia, y Elem no se deja cambiar solo.
+    """
+    from academic_core.domain.engineering.mathlab import algebraico as AL
+
+    if e.t == torre:
+        return e
+    comunes = min(len(torre.radicandos), len(e.t.radicandos))
+    if torre.radicandos[:comunes] != e.t.radicandos[:comunes]:
+        raise ValueError("las torres no están encajadas")
+    return AL.Elem(torre, *e.v)
+
+
+def _resuelve_campo(filas, b, torre):
+    """Eliminación gaussiana sobre la torre. Solución única, o None si no la hay.
+
+    Devuelve None también cuando hay infinitas soluciones, no solo cuando no hay
+    ninguna: una descomposición en fracciones parciales no está determinada si el
+    sistema no lo está, y devolver una cualquiera daría una respuesta que parece
+    buena y no lo es.
+    """
+    n = len(filas)
+    if n == 0:
+        return []
+    if n != len(filas[0]) or len(b) != n:
+        return None
+    A = [[_como_elem(v, torre) for v in fila] for fila in filas]
+    c = [_como_elem(v, torre) for v in b]
+    for col in range(n):
+        pivote = next((r for r in range(col, n) if bool(A[r][col])), None)
+        if pivote is None:
+            return None                    # columna nula: no hay solución única
+        A[col], A[pivote] = A[pivote], A[col]
+        c[col], c[pivote] = c[pivote], c[col]
+        inv = A[col][col].inversa()
+        A[col] = [v * inv for v in A[col]]
+        c[col] = c[col] * inv
+        for r in range(n):
+            if r == col or not bool(A[r][col]):
+                continue
+            f = A[r][col]
+            A[r] = [u - f * v for u, v in zip(A[r], A[col])]
+            c[r] = c[r] - f * c[col]
+    return c
+
+
+def _cuadra_dentro(e, torre):
+    """La raíz cuadrada exacta de e dentro de la torre, o None.
+
+    Se recorre la base en orden inverso —empezando por los generadores altos y
+    acabando en el 1— para que, cuando hay más de una raíz, salga la que tiene menos
+    generadores: para √Q basta con el 1 de la base, y es lo que se busca primero.
+    """
+    from academic_core.domain.engineering.mathlab import algebraico as AL
+
+    e = _como_elem(e, torre)
+    grado = torre.grado
+    for r in reversed(range(grado)):
+        v = [Fraction(0)] * grado
+        v[r] = Fraction(1)
+        cand = AL.Elem(torre, *v)
+        if cand * cand == e:
+            return cand
+    return None
+
+
+def _radical(e, torre):
+    """√e en una torre que la contenga, con los menos generadores posible.
+
+    Primero dentro de la torre de partida —si e ya es un cuadrado ahí, no hace
+    falta alargar nada— y si no, con un generador más.
+    """
+    from academic_core.domain.engineering.mathlab import algebraico as AL
+
+    raiz = _cuadra_dentro(e, torre)
+    if raiz is not None:
+        return raiz, torre
+    if torre.profundidad != 1:
+        return None, torre
+    e = _como_elem(e, torre)
+    alargada = AL.con_segundo(torre.a, e.p, e.q)
+    return AL.Elem(alargada, 0, 0, 1, 0), alargada
+
+
+def _positivo(e) -> bool:
+    """e > 0 en ℝ para e ∈ ℚ(√d), sin comparar contra cero.
+
+    Un elemento de la torre no admite el «>» de Python —no hay orden compatible con
+    las dos operaciones—, así que el signo se saca de p + q√d con d > 0. Cuando p
+    y q emparejan el signo no hay nada que decidir; cuando se oponen, la pregunta
+    es si |p|gana o pierde contra |q|·√d, y como los dos lados son no negativos
+    eso sí se responde elevando al cuadrado.
+    """
+    e = _como_elem(e, e.t)
+    if e.q == 0:
+        return e.p > 0
+    if e.p == 0:
+        return e.q > 0
+    if e.p > 0 and e.q > 0:
+        return True
+    if e.p < 0 and e.q < 0:
+        return False
+    if e.p > 0:
+        return e.p * e.p > e.q * e.q * e.t.a
+    return e.q * e.q * e.t.a > e.p * e.p
+
+
+# ---------------------------------------------------------------------------
+# the biquadratic with an irrational P
+# ---------------------------------------------------------------------------
+#
+# x⁴ + Px² + s² con P irracional (en ℚ(√d)) y s racional. La fórmula de
+# _integra_bicuadrada sigue valiendo palabra por palabra —α = √(2s − P),
+# √Δ = √(2s + P)— pero los dos radicantes ya no son racionales. Lo que los salva
+# es que su producto es 4s² − P², y si ese producto tiene raíz cuadrada en la
+# torre, un solo generador más basta para los dos: √(2s + P) = e/√(2s − P).
+# Es lo que pasa con x⁸ + 1, donde 4 − 2 = 2 y e = √2 ya estaba.
+
+
+def _biquedrada_irracional_p(poli) -> bool:
+    """x⁴ + Px² + Q con P en una torre y Q cuadrado racional: la forma que cubre
+    _integra_bicuadrada_ext, sobre ℚ ya lo cubre _bicuadrada."""
+    from academic_core.domain.engineering.mathlab import algebraico as AL
+
+    if len(poli) != 5 or not isinstance(poli[2], AL.Elem):
+        return False
+    torre = poli[2].t
+    if bool(poli[1]) or bool(poli[3]) or poli[4] != AL.Elem.racional(torre, 1):
+        return False
+    s = _cuadra_dentro(poli[0], torre)
+    return s is not None and bool(s)
+
+
+def _integra_bicuadrada_ext(poli, N, x: str, trace):
+    """∫ (n₀ + n₁x + n₂x² + n₃x³)/(x⁴ + Px² + s²) con P irracional en ℚ(√d).
+
+    Devuelve None —y quien llame lo traduce a UNSUPPORTED— cuando los radicantes no
+    caben en la torre: Q no es cuadrado racional, alguno de 2s ± P es nulo o
+    negativo, o su producto no tiene raíz cuadrada ahí y harían falta dos
+    generadores más.
+    """
+    from academic_core.domain.engineering.mathlab import algebraico as AL
+
+    torre = poli[2].t
+    P = _como_elem(poli[2], torre)
+    s = _cuadra_dentro(poli[0], torre)
+    if s is None or not bool(s):
+        return None                    # Q no es cuadrado — ni en ℚ ni en la torre
+    dos = AL.Elem.racional(torre, 2)
+    k, m = dos * s - P, dos * s + P
+    if not bool(k) or not bool(m) or not _positivo(k) or not _positivo(m):
+        return None                    # α o √Δ no real: el arctan se va a log
+    alfa, t_alfa = _radical(k, torre)
+    if alfa is None:
+        return None
+    if _cuadra_dentro(k * m, torre) is None:
+        return None                    # hacen falta dos generadores más
+    # los dos radicantes se escriben directamente, como √(2s ∓ P), y no como
+    # √(2s − P) y su cociente e/√(2s − P): la cuenta necesita el cociente, pero
+    # la respuesta se lee mucho mejor con las dos raíces al revés de como salen
+    A = mx.Root(2, _b_de_mx_args(torre.a, k.p, k.q))
+    B = mx.Root(2, _b_de_mx_args(torre.a, m.p, m.q))
+
+    # de aquí en adelante la aritmética va en la torre alargada
+    P, s, k = _traslada(P, t_alfa), _traslada(s, t_alfa), _traslada(k, t_alfa)
+    n0, n1, n2, n3 = (_traslada(_como_elem(v, torre), t_alfa) for v in N)
+    u = n3 / 2
+    v = (n2 - n0 / s) / (2 * k)
+    w = n0 / (2 * s)
+    z = (n1 - s * n3) / (2 * k)
+    g = w + v * k / 2
+    h = z + u / 2
+
+    X = mx.Sym(x)
+    x2 = mx.Pow(X, mx.Num(Fraction(2)))
+    Qmas = mx.Add(mx.Add(x2, mx.Mul(A, X)), _num(s))
+    Qmenos = mx.Add(mx.Sub(x2, mx.Mul(A, X)), _num(s))
+    dosx = mx.Mul(mx.Num(Fraction(2)), X)
+    at_mas = mx.Call("atan", (mx.Div(mx.Add(dosx, A), B),))
+    at_menos = mx.Call("atan", (mx.Div(mx.Sub(dosx, A), B),))
+    partes = []
+    if u:
+        partes.append(mx.Mul(_num(u / 2), mx.Call("ln", (_poly_expr(list(poli), x),))))
+    if v:
+        partes.append(mx.Mul(mx.Mul(_num(-v / 2), A), mx.Call("ln", (mx.Div(Qmas, Qmenos),))))
+    if g:
+        partes.append(mx.Mul(mx.Div(_num(2 * g), B), mx.Add(at_mas, at_menos)))
+    if h:
+        partes.append(mx.Mul(mx.Div(mx.Mul(_num(2 * h), A), B), mx.Sub(at_menos, at_mas)))
+    trace.regla("fracciones.bicuadrada_extension",
+                f"{mx.text(_poly_expr(list(poli), x))} = ({mx.text(Qmas)})·({mx.text(Qmenos)})",
+                why="(x² + s)² − (2s − P)·x²; los dos factores caen en la misma torre "
+                    "porque (2s − P)(2s + P) = 4s² − P² ya tiene raíz cuadrada en ella")
+    total = partes[0] if partes else mx.Num(Fraction(0))
+    for p_ in partes[1:]:
+        total = mx.Add(total, p_)
+    return total
+
+
+# ---------------------------------------------------------------------------
+# partial fractions over the extension
+# ---------------------------------------------------------------------------
+
+
+def _fracciones_extension(N, D, x: str, trace):
+    """Descompone N/D en fracciones parciales simples sobre ℚ(√d), y las integra.
+
+    Solo cubre lo que _factoriza_extension sabe encontrar, y solo integra factores
+    de grado 4, que es donde el camino algebraico está escrito. El resto —parte
+    entera, factores repetidos, grados 2, 6 y 8— dice que no, en vez de devolver
+    algo a medias.
+    """
+    from academic_core.domain.engineering.mathlab import algebraico as AL
+
+    n = len(D) - 1
+    if len(N) >= len(D):
+        raise _no("la parte entera todavía no está cubierta sobre la extensión")
+    Dm = [c / D[-1] for c in D]
+    Nm = [c / D[-1] for c in N]
+    partes = _factoriza_extension(Dm)
+    if partes is None:
+        raise _no("el denominador tampoco se parte sobre las extensiones cuadráticas "
+                  "que se prueban")
+    torre = partes[0].poli[0].t
+    # que el producto de los factores sea justo D: si no, la descomposición de abajo
+    # no representa la misma función y la respuesta saldría verificada sólo en el papel
+    producto = [AL.Elem.racional(torre, 1)]
+    for f in partes:
+        producto = _mul(producto, list(f.poli))
+    if len(producto) != len(Dm) or any(
+            producto[k] != _como_elem(Dm[k], torre) for k in range(len(Dm))):
+        raise _no("los factores encontrados no reproducen el denominador")
+    for f in partes:
+        if len(f.poli) != 5:
+            raise _no("la integración sobre la extensión cubre cuárticos, y este "
+                      f"factor es de grado {len(f.poli) - 1}")
+
+    texto = " · ".join(f"({mx.text(_poly_expr(list(f.poli), x))})" for f in partes)
+    trace.regla("fracciones.factorizacion_extension", f"denominador = {texto}",
+                why="irreducible sobre ℚ, pero no sobre una extensión cuadrática")
+
+    incognitas = [(f, j) for f in partes for j in range(4)]
+    columnas = []
+    for f, j in incognitas:
+        resto, _ = RZ._divmod(Dm, list(f.poli))
+        col = _mul(resto, [Fraction(0)] * j + [Fraction(1)])
+        columnas.append((col + [Fraction(0)] * n)[:n])
+    filas = [[columnas[c][k] for c in range(len(incognitas))] for k in range(n)]
+    b = (Nm + [Fraction(0)] * n)[:n]
+    valores = _resuelve_campo(filas, b, torre)
+    if valores is None:
+        raise _no("el sistema de coeficientes sobre la extensión no tiene solución única")
+    trace.regla("fracciones.sistema_extension",
+                f"igualando coeficientes: sistema lineal de {len(incognitas)} incógnitas "
+                f"en {torre}, resuelto exacto",
+                why="dos polinomios son iguales si lo son sus coeficientes")
+
+    bloques = []
+    i = 0
+    for f in partes:
+        num = valores[i:i + 4]
+        i += 4
+        if any(num):
+            bloques.append((list(f.poli), num))
+    if not bloques:
+        raise _no("la descomposición sobre la extensión salió nula, que no puede ser")
+    sumas = []
+    for poli, num in bloques:
+        term = _integra_bicuadrada_ext(poli, num, x, trace)
+        if term is None:
+            raise _no("el factor " + mx.text(_poly_expr(list(poli), x)) +
+                      " se sale del camino algebraico: sus discriminantes no caben "
+                      "en la torre")
+        sumas.append(term)
+    primitiva = sumas[0]
+    for t in sumas[1:]:
+        primitiva = mx.Add(primitiva, t)
+    desc = " + ".join(f"({mx.text(_poly_expr(num, x))})/({mx.text(_poly_expr(poli, x))})"
+                      for poli, num in bloques)
+    trace.regla("fracciones.descomposicion_extension", f"integrando = {desc}")
+    return bloques, primitiva
+
+
+# ---------------------------------------------------------------------------
 # partial fractions
 # ---------------------------------------------------------------------------
 
@@ -286,6 +715,9 @@ class Fracciones:
             elif t[0] == "cuartico":
                 partes.append(f"({mx.text(_poly_expr(list(t[3:]), x))})/"
                               f"({mx.text(_poly_expr(list(t[1]), x))})")
+            elif t[0] == "ext":
+                partes.append(f"({mx.text(_poly_expr(list(t[2]), x))})/"
+                              f"({mx.text(_poly_expr(list(t[1]), x))})")
             else:
                 _, q, j, B, C = t
                 quad = mx.text(_poly_expr(list(q) + [Fraction(1)], x))
@@ -307,7 +739,12 @@ def fracciones_simples(N: list[Fraction], D: list[Fraction], x: str,
         trace.regla("fracciones.division", f"división: cociente {mx.text(_poly_expr(entera, x))}, "
                                            f"resto {mx.text(_poly_expr(N, x))}",
                     why="el grado del numerador tiene que ser menor que el del denominador")
-    lider, factores = factoriza(D)
+    try:
+        lider, factores = factoriza(D)
+    except UnsupportedError:
+        # irreducible sobre ℚ no significa irreducible en todas partes: x⁸+1 se
+        # parte sobre ℚ(√2). Antes de rendirse, se prueba ahí.
+        return _fracciones_extension_externa(entera, N, D, x, trace)
     texto_fact = " · ".join(
         f"({mx.text(_poly_expr(list(f.poli), x))})" + (f"^{f.multiplicidad}" if f.multiplicidad > 1 else "")
         for f in factores)
@@ -481,6 +918,10 @@ def _raiz_a_mx(e, torre) -> mx.Expr:
     como raíces: √a, √b y √a·√b. El motor sabe escribirlas y derivarlas aunque
     no las simplifique, y por eso el resultado sale con las raíces sin
     desarrollar.
+
+    El signo va fuera, como en «3/4 − √2/8» y no «3/4 + −√2/8». Eso no es
+    estética: una suma con un término negativo explícito se lee mal y cualquier
+    copiarla-pegaría al usuario arrastra el signo suelto.
     """
     a = mx.Root(2, mx.Num(torre.a))
     if torre.b0 is None:
@@ -488,36 +929,48 @@ def _raiz_a_mx(e, torre) -> mx.Expr:
     else:
         b = mx.Root(2, _b_de_mx(torre))
         generadores = (None, a, b, mx.Mul(a, b))
-    partes: list[mx.Expr] = []
+    total: mx.Expr | None = None
     for coef, gen in zip((e.p, e.q, e.r, e.s), generadores):
         if coef == 0:
             continue
+        pos = abs(coef)
         if gen is None:
-            partes.append(_num(coef))
-        elif coef == 1:
-            partes.append(gen)
-        elif coef == -1:
-            partes.append(mx.Neg(gen))
+            base = _num(pos)
+        elif pos == 1:
+            base = gen
         else:
-            partes.append(mx.Mul(_num(coef), gen))
-    if not partes:
-        return mx.Num(Fraction(0))
-    total = partes[0]
-    for p in partes[1:]:
-        total = mx.Add(total, p)
-    return total
+            base = mx.Mul(_num(pos), gen)
+        if total is None:
+            total = mx.Neg(base) if coef < 0 else base
+        else:
+            total = mx.Sub(total, base) if coef < 0 else mx.Add(total, base)
+    return mx.Num(Fraction(0)) if total is None else total
 
 
 def _b_de_mx(torre) -> mx.Expr:
     """b = b₀ + b₁√a, como expresión: el radicando del segundo generador."""
     if torre.b0 is None:
         raise ValueError("la torre no tiene segundo generador")
-    a = mx.Root(2, mx.Num(torre.a))
-    if torre.b1 == 0:
-        return mx.Num(torre.b0)
-    if torre.b0 == 0:
-        return mx.Mul(mx.Num(torre.b1), a)
-    return mx.Add(mx.Num(torre.b0), mx.Mul(mx.Num(torre.b1), a))
+    return _b_de_mx_args(torre.a, torre.b0, torre.b1)
+
+
+def _b_de_mx_args(a, b0, b1) -> mx.Expr:
+    """b₀ + b₁√a escrito con el signo fuera: «2 − √2» y no «2 + (-1)·√2».
+
+    Los dos sumandos llevan su propio signo y el operador se elige a partir de
+    ellos, que es lo único que evita las dos formas raras a la vez.
+    """
+    raiz_a = mx.Root(2, mx.Num(a))
+    if b1 == 0:
+        return mx.Num(b0)
+    if b0 == 0:
+        return mx.Mul(mx.Num(abs(b1)), raiz_a) if b1 > 0 \
+            else mx.Neg(mx.Mul(mx.Num(-b1), raiz_a))
+    racional = mx.Num(b0) if b0 > 0 else mx.Neg(mx.Num(-b0))
+    radical = raiz_a if abs(b1) == 1 else mx.Mul(mx.Num(abs(b1)), raiz_a)
+    if b1 > 0:
+        return mx.Add(racional, radical) if b0 > 0 else mx.Sub(racional, radical)
+    return mx.Sub(racional, radical) if b0 > 0 else mx.Add(racional, radical)
 
 
 def _integra_bicuadrada_algebraica(poli, N, x: str, trace) -> mx.Expr:

@@ -16,6 +16,8 @@ import pytest
 
 import academic_core.domain.engineering.mathlab as pkg
 from academic_core.domain.engineering.mathlab import contract as C
+from academic_core.domain.engineering.mathlab import mvexpr as mx_mod
+from academic_core.domain.engineering.mathlab import primitivas as PR_mod
 
 for _m in pkgutil.iter_modules(pkg.__path__):
     importlib.import_module(f"{pkg.__name__}.{_m.name}")
@@ -1653,14 +1655,53 @@ def test_primitiva_racional_sin_factorizar_sobre_q(expr):
         assert abs(complex(sp.diff(F, _x).subs(_x, x0)) - complex(f.subs(_x, x0))) < 1e-9, r.exacto
 
 
-@pytest.mark.parametrize("expr", ["1/(x^8+1)", "1/(x^4+1)^2"])
+@pytest.mark.parametrize("expr", ["1/(x^4+1)^2"])
 def test_primitiva_racional_fuera_de_alcance_lo_dice(expr):
-    """Lo que sigue sin salir. x⁴+2 ya no está aquí desde el 2026-10-11: con
-    aritmética sobre ℚ(√Q, √(2√Q)) el denominador bicuadrático con s irracional
-    se integra cerrado (ver test_bicuadrada_de_s_irracional). Quedan los
-    radicales anidados de x⁸+1 y los factores irreducibles repetidos."""
+    """Lo que sigue sin salir. Dos ya no están aquí desde el 2026-10-11:
+
+    · x⁴+2, porque con aritmética sobre ℚ(√Q, √(2√Q)) el denominador bicuadrático
+      con s irracional se integra cerrado (ver test_bicuadrada_de_s_irracional).
+    · x⁸+1, que se parte sobre ℚ(√2) y se integra con un solo radical anidado por
+      factor (ver test_denominador_que_solo_se_parte_sobre_una_extension).
+
+    Quedan los factores irreducibles repetidos, que necesitan la reducción de
+    Hermite, todavía sin escribir."""
     with pytest.raises(Exception, match="UNSUPPORTED"):
         C.calcular(C.Peticion("primitiva", {"expr": expr, "metodo": "fracciones_simples"}))
+
+
+@pytest.mark.parametrize("den, esperado", [
+    ("x^8+1", "(x^4 + sqrt(2)*x^2 + 1) · (x^4 - sqrt(2)*x^2 + 1)"),
+    ("x^6+1", "(x^2 + 1) · (x^4 - x^2 + 1)"),
+])
+def test_denominador_que_solo_se_parte_sobre_una_extension(den, esperado):
+    """x⁸+1 es irreducible sobre ℚ y se parte sobre una extensión cuadrática. Que la
+    búsqueda de factores sobre la extensión encuentre exactamente esa partición, y no
+    otra, es lo que sostiene la descomposición entera."""
+    r = C.calcular(C.Peticion("primitiva", {"expr": f"1/({den})",
+                                            "metodo": "fracciones_simples"}))
+    assert r.sello.verdict == "verificado", r.sello
+    pasos = [p.label for p in r.traza.at("detallado") if p.rule.startswith("fracciones.factorizacion")]
+    assert pasos, [p.rule for p in r.traza.at("detallado")]
+    assert esperado in pasos[-1], pasos
+
+
+def test_extension_la_prueba_el_sello_no_solo_el_texto():
+    """El sello verificado tiene que venir de derivar la respuesta de verdad, no de
+    que el texto parezca razonable. Se rompe el camino de la extensión a propósito
+    y el sello tiene que pasar a fallar."""
+    original = PR_mod._integra_bicuadrada_ext
+
+    def saboteado(poli, N, x, trace):
+        return mx_mod.Add(original(poli, N, x, trace), mx_mod.Sym(x))
+
+    PR_mod._integra_bicuadrada_ext = saboteado
+    try:
+        r = C.calcular(C.Peticion("primitiva", {"expr": "1/(x^8+1)",
+                                                "metodo": "fracciones_simples"}))
+    finally:
+        PR_mod._integra_bicuadrada_ext = original
+    assert r.sello.verdict != "verificado", r.sello
 
 
 @pytest.mark.parametrize("q", [2, 3, 5])
