@@ -113,6 +113,13 @@ def _fracciones_extension_externa(entera, N, D, x: str, trace) -> "Fracciones":
     return frac
 
 
+def _resta(a, b):
+    """Resta de polinomios sobre el cuerpo de los coeficientes, sin quitar ceros."""
+    n = max(len(a), len(b))
+    return [(a[k] if k < len(a) else a[0] * 0) - (b[k] if k < len(b) else b[0] * 0)
+            for k in range(n)]
+
+
 def _mul(a, b):
     r = [Fraction(0)] * (len(a) + len(b) - 1)
     for i, x in enumerate(a):
@@ -143,6 +150,43 @@ def factoriza(D: list[Fraction]) -> tuple[Fraction, list[Factor]]:
     D = RZ._recorta(list(D))
     lider = D[-1]
     p = [c / lider for c in D]
+    return lider, _factores_con_multiplicidad(p)
+
+
+def _factores_con_multiplicidad(p):
+    """Los factores irreducibles de p con su multiplicidad.
+
+    Antes de factorizar nada se separa la parte repetida: con g = mcd(p, p′) se
+    tiene p = g·(p/g), y p/g es libre de repeticiones. Factorizar p entero a pelo
+    solo funcionaba para el caso p = q^k con q cuadrática —el único que estaba
+    escrito— y cualquier otra potencia, como (x⁴+1)², se quedaba sin factorizar.
+    """
+    g = RZ._mcd(p, RZ._deriv(p))
+    if len(g) <= 1:
+        return _factoriza_mono(p)
+    h, resto = RZ._divmod(p, g)
+    if any(resto):
+        return _factoriza_mono(p)
+    salida = _factores_con_multiplicidad(list(h))
+    for f in _factores_con_multiplicidad(list(g)):
+        salida = _fusiona(f, salida)
+    return salida
+
+
+def _fusiona(f: "Factor", salida: list["Factor"]) -> list["Factor"]:
+    for i, g in enumerate(salida):
+        if g.poli == f.poli:
+            return salida[:i] + [Factor(g.poli, g.multiplicidad + f.multiplicidad)] + salida[i + 1:]
+    return salida + [f]
+
+
+def _factoriza_mono(p):
+    """Factoriza un polinomio que ya se sabe libre de repeticiones.
+
+    Devuelve solo la lista de factores, todos mónicos: el coeficiente líder se
+    queda en factoriza, que es quien lo compone con el denominador entero.
+    """
+    p = [c / p[-1] for c in p]
     factores: list[Factor] = []
     raices = RZ.raices_polinomio(p).raices
     for r in raices:
@@ -157,21 +201,9 @@ def factoriza(D: list[Fraction]) -> tuple[Fraction, list[Factor]]:
             factores.append(Factor((-q, Fraction(1)), m))
     p = [c / p[-1] for c in p]
     if len(p) == 1:
-        return lider, factores
+        return factores
     if len(p) == 3:
-        return lider, factores + [Factor(tuple(p), 1)]
-    # repeated irreducible quadratic: p = q^k
-    g = RZ._mcd(p, [c * k for k, c in enumerate(p)][1:])
-    if len(g) == 3:
-        k = 0
-        resto = p
-        while len(resto) >= 3:
-            cociente, r = RZ._divmod(resto, g)
-            if r:
-                break
-            resto, k = cociente, k + 1
-        if len(resto) == 1:
-            return lider, factores + [Factor(tuple(g), k)]
+        return factores + [Factor(tuple(p), 1)]
     if len(p) == 5:
         # x⁴ + … = (x² + a x + b)(x² + c x + d) over ℚ: try b, d among divisors
         c0 = p[0]
@@ -195,8 +227,8 @@ def factoriza(D: list[Fraction]) -> tuple[Fraction, list[Factor]]:
                 if b + d + a * c == p[2]:
                     q1, q2 = (b, a, Fraction(1)), (d, c, Fraction(1))
                     if all(x[1] ** 2 - 4 * x[0] < 0 for x in (q1, q2)):
-                        return lider, factores + [Factor(q1, 1), Factor(q2, 1)]
-    return lider, factores + _sin_raices_racionales(p)
+                        return factores + [Factor(q1, 1), Factor(q2, 1)]
+    return factores + _sin_raices_racionales(p)
 
 
 def _raiz_racional(q: Fraction) -> Fraction | None:
@@ -630,8 +662,13 @@ def _fracciones_extension(N, D, x: str, trace):
     Nm = [c / D[-1] for c in N]
     partes = _factoriza_extension(Dm)
     if partes is None:
-        raise _no("el denominador tampoco se parte sobre las extensiones cuadráticas "
-                  "que se prueban")
+        # No es solo que no se encuentre la partición: aunque se encontrara, el
+        # camino de integración de aquí abajo solo cubre cuárticos, así que un
+        # factor de grado 3 o más no saldría igual. Decir las dos cosas evita que
+        # el mensaje sugiera que basta con ampliar la búsqueda.
+        raise _no("el denominador no se parte sobre las extensiones cuadráticas que "
+                  "se prueban, y su integral además necesitaría las raíces de un "
+                  "factor de grado 3 o más, que aquí no hay")
     torre = partes[0].poli[0].t
     # que el producto de los factores sea justo D: si no, la descomposición de abajo
     # no representa la misma función y la respuesta saldría verificada sólo en el papel
@@ -751,25 +788,26 @@ def fracciones_simples(N: list[Fraction], D: list[Fraction], x: str,
     trace.regla("fracciones.factorizacion", f"denominador = {lider}·{texto_fact}",
                 why="raíces racionales con su multiplicidad; el resto, cuadráticos sin raíces reales")
     # unknowns
-    incognitas = []      # (kind, factor, j)
+    incognitas = []      # (kind, factor, potencia j, índice del numerador k)
     for f in factores:
         for j in range(1, f.multiplicidad + 1):
             if len(f.poli) == 2:
-                incognitas.append(("A", f, j))
+                incognitas.append(("A", f, j, 0))
             elif len(f.poli) == 5:
-                incognitas.extend(("Q", f, k) for k in range(4))
+                # un numerador de grado < deg f por cada potencia, no uno solo: con
+                # multiplicidad > 1 las columnas de dos potencias salían idénticas
+                # —las dos usaban D/f— y el sistema quedaba singular sin motivo
+                incognitas.extend(("Q", f, j, k) for k in range(4))
             else:
-                incognitas.append(("B", f, j))
-                incognitas.append(("C", f, j))
+                incognitas.append(("B", f, j, 0))
+                incognitas.append(("C", f, j, 0))
     n = len(D) - 1
     columnas = []
     Dm = [c / lider for c in D]
-    for kind, f, j in incognitas:
-        fp = list(f.poli)
-        resto, _ = RZ._divmod(Dm, _pow(fp, j))
-        if kind == "Q":            # aquí j es el grado: resto·xʲ
-            resto, _ = RZ._divmod(Dm, fp)
-            col = _mul(resto, [Fraction(0)] * j + [Fraction(1)])
+    for kind, f, j, k in incognitas:
+        resto, _ = RZ._divmod(Dm, _pow(list(f.poli), j))
+        if kind == "Q":
+            col = _mul(resto, [Fraction(0)] * k + [Fraction(1)])
         else:
             col = _mul(resto, [Fraction(0), Fraction(1)]) if kind == "B" else resto
         col = col + [Fraction(0)] * (n - len(col))
@@ -786,15 +824,15 @@ def fracciones_simples(N: list[Fraction], D: list[Fraction], x: str,
                 why="dos polinomios son iguales si lo son sus coeficientes")
     terminos = []
     i = 0
-    for kind, f, j in incognitas:
+    for kind, f, j, k in incognitas:
         if kind == "A":
             terminos.append(("lineal", -f.poli[0], j, valores[i]))
             i += 1
         elif kind == "B":
             terminos.append(("cuadratico", (f.poli[0], f.poli[1]), j, valores[i], valores[i + 1]))
             i += 2
-        elif kind == "Q" and j == 0:
-            terminos.append(("cuartico", f.poli, 1, *valores[i:i + 4]))
+        elif kind == "Q" and k == 0:
+            terminos.append(("cuartico", list(f.poli), j, *valores[i:i + 4]))
             i += 4
     terminos = [t for t in terminos if any(v != 0 for v in t[3:])]
     primitiva = _integra(entera, terminos, x, trace)
@@ -803,6 +841,136 @@ def fracciones_simples(N: list[Fraction], D: list[Fraction], x: str,
     trace.regla("fracciones.primitiva", f"∫ = {mx.text(primitiva)} + C",
                 why="cada fracción tiene primitiva de tabla: ln|x − r|, potencia, ln y arctan")
     return frac
+
+
+# ---------------------------------------------------------------------------
+# reducción de Hermite
+# ---------------------------------------------------------------------------
+#
+# Un denominador con factores repetidos no se descompone en fracciones parciales
+# simples —no hay solución única— pero sí se separa en dos: una derivada de un
+# cociente y una fracción con denominador libre de repeticiones.
+#
+# Con D = ∏Pᵢ^mᵢ se pone  D_s = ∏Pᵢ^(mᵢ−1)  y  D_r = ∏Pᵢ = D / D_s, y se
+# buscan X (grado < deg D_s) e Y (grado < deg D_r) tales que
+#
+#     N/D = (X/D_s)′ + Y/D_r
+#
+# que, multiplicando por D·D_s, es el sistema lineal
+#
+#     N·D_s = X′·D − X·D_s′·D_r + Y·D_s²
+#
+# con deg X + deg Y = deg D incógnitas. Para 1/(x⁴+1)² sale lo de siempre:
+# D_s = D_r = x⁴+1, y todo tiene un factor x⁴+1 que se puede quitar de una vez.
+
+
+def _resuelve_hermite(filas, b):
+    """Resuelve un sistema con más ecuaciones que incógnitas, sobre ℚ.
+
+    Devuelve la solución solo si satisface *todas* las ecuaciones. Un sistema
+    sobredeterminado que se resuelve por la vía corta puede no tener solución
+    ninguna, y dar la que salga de las primeras filas sin comprobarla devuelve
+    una respuesta que parece buena y no lo es. Por eso la vuelta comprueba.
+    """
+    n = len(filas[0]) if filas else 0
+    m = len(filas)
+    if n == 0 or m < n or len(b) != m:
+        return None
+    A = [list(fila) for fila in filas]
+    c = list(b)
+    for col in range(n):
+        pivote = next((r for r in range(col, m) if A[r][col] != 0), None)
+        if pivote is None:
+            return None                    # sin pivote: el sistema no fija la incógnita
+        A[col], A[pivote] = A[pivote], A[col]
+        c[col], c[pivote] = c[pivote], c[col]
+        inv = A[col][col]
+        A[col] = [v / inv for v in A[col]]
+        c[col] = c[col] / inv
+        for r in range(m):
+            if r == col or A[r][col] == 0:
+                continue
+            f = A[r][col]
+            A[r] = [u - f * v for u, v in zip(A[r], A[col])]
+            c[r] = c[r] - f * c[col]
+    sol = [Fraction(0)] * n
+    for col in range(n):
+        sol[col] = c[col]
+    # la vuelta: toda fila, no solo las n que se pivaron
+    for r in range(m):
+        if sum(A[r][k] * sol[k] for k in range(n)) != c[r]:
+            return None
+    return sol
+
+
+def _hermite(N, D):
+    """N/D = (X/D_s)′ + Y/D_r, o None si D no tiene factores repetidos.
+
+    Devuelve (X, D_s, Y, D_r) con X, Y listas de coeficientes sobre ℚ. Si el
+    sistema no tiene solución única devuelve None, y quien llama sigue por su
+    camino: una reducción a medias dejaría el denominador sin resolver y la
+    primitiva mal.
+    """
+    Ds = RZ._mcd(D, RZ._deriv(D))
+    if len(Ds) <= 1:
+        return None                        # D libre de repeticiones: nada que hacer
+    Dr, resto = RZ._divmod(D, Ds)
+    if any(resto):
+        return None
+    nDs, nDr, n = len(Ds) - 1, len(Dr) - 1, len(D) - 1
+    if nDs + nDr != n:
+        return None                        # la cuenta no cuadra; no se fuerza
+    Ds2 = _mul(Ds, Ds)
+    Ds_prima_por_Dr = _mul(RZ._deriv(Ds), Dr)
+    # columnas: una por cada monomio de X, luego una por cada monomio de Y
+    columnas = []
+    for k in range(nDs):
+        X = [Fraction(0)] * nDs
+        X[k] = Fraction(1)
+        columnas.append(_resta(_mul(RZ._deriv(X), D), _mul(X, Ds_prima_por_Dr)))
+    for k in range(nDr):
+        Y = [Fraction(0)] * nDr
+        Y[k] = Fraction(1)
+        columnas.append(_mul(Y, Ds2))
+    b = _mul(N, Ds)
+    ancho = max(len(col) for col in columnas)
+    for col in columnas:
+        col.extend([Fraction(0)] * (ancho - len(col)))
+    b = b + [Fraction(0)] * (ancho - len(b))
+    filas = [[columnas[c][k] for c in range(len(columnas))] for k in range(ancho)]
+    sol = _resuelve_hermite(filas, b)
+    if sol is None:
+        return None
+    return sol[:nDs], Ds, sol[nDs:], Dr
+
+
+def _integra_repetido(poli, N, exponente: int, x: str, trace) -> mx.Expr:
+    """∫ N/poli^m con m ≥ 2, por la reducción de Hermite.
+
+    La descomposición en fracciones parciales de este término sí es única —por eso
+    se puede mostrar tal cual—, lo que no es único es su integración. Lo que hace
+    Hermite es sacar la parte que es una derivada exacta: ∫N/poli^m = X/D_s +
+    ∫Y/D_r, y lo que queda ya no tiene repeticiones.
+
+    Si la reducción no sale, se devuelve None. Probar la tabla con j ≥ 2 a ciegas
+    daría una respuesta que parece primitiva y no lo es.
+    """
+    reducto = _hermite(list(N), _pow(list(poli), exponente))
+    if reducto is None:
+        return None
+    X, Ds, Y, Dr = reducto
+    dX = mx.Div(_poly_expr(X, x), _poly_expr(Ds, x)) if any(X) else None
+    trace.regla("fracciones.hermite",
+                f"∫ {mx.text(_poly_expr(list(N), x))}/"
+                f"({mx.text(_poly_expr(list(poli), x))})^{exponente} = "
+                f"{mx.text(dX) if dX is not None else '0'} + "
+                f"∫ {mx.text(_poly_expr(Y, x))}/({mx.text(_poly_expr(Dr, x))})",
+                why="un factor repetido no se integra con la tabla de fracciones "
+                    "parciales: la parte derivable se separa como derivada de un "
+                    "cociente y lo que queda ya no tiene repeticiones")
+    resto = fracciones_simples(Y, Dr, x, trace)
+    return resto.primitiva if dX is None else mx.Add(dX, resto.primitiva)
+
 
 
 def _integra(entera, terminos, x: str, trace=None) -> mx.Expr:
@@ -817,7 +985,14 @@ def _integra(entera, terminos, x: str, trace=None) -> mx.Expr:
         total = _poly_expr(integral, x)
     for t in terminos:
         if t[0] == "cuartico":
-            term = _integra_bicuadrada(t[1], t[3:], x, trace)
+            _, poli, j, *N = t
+            if j == 1:
+                term = _integra_bicuadrada(poli, N, x, trace)
+            else:
+                term = _integra_repetido(poli, N, j, x, trace)
+                if term is None:
+                    raise _no("el factor repetido " + mx.text(_poly_expr(list(poli), x)) +
+                              " no se deja reducir por Hermite")
         elif t[0] == "lineal":
             _, r, j, A = t
             base = _desplaza(X, r)
@@ -829,7 +1004,17 @@ def _integra(entera, terminos, x: str, trace=None) -> mx.Expr:
         else:
             _, (q0, q1), j, B, C = t
             if j != 1:
-                term = _integra_cuadratico_repetido(q0, q1, j, B, C, x, trace)
+                if 4 * q0 - q1 * q1 > 0:
+                    term = _integra_cuadratico_repetido(q0, q1, j, B, C, x, trace)
+                else:
+                    # raíces reales irracionales (x² − 2)²: la cadena con arctan no
+                    # vale porque el denominador no es irreducible sobre ℝ, pero la
+                    # reducción de Hermite sí — lo que sobra es una derivada exacta
+                    term = _integra_repetido([q0, q1, Fraction(1)], [C, B], j, x, trace)
+                    if term is None:
+                        raise _no("la potencia " + str(j) + " de " +
+                                  mx.text(_poly_expr([q0, q1, Fraction(1)], x)) +
+                                  " no se deja reducir por Hermite")
             else:
                 quad = _poly_expr([q0, q1, Fraction(1)], x)
                 delta = 4 * q0 - q1 * q1

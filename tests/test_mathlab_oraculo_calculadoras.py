@@ -11,6 +11,7 @@ import importlib
 import math
 import pkgutil
 import re
+from fractions import Fraction
 
 import pytest
 
@@ -1655,19 +1656,75 @@ def test_primitiva_racional_sin_factorizar_sobre_q(expr):
         assert abs(complex(sp.diff(F, _x).subs(_x, x0)) - complex(f.subs(_x, x0))) < 1e-9, r.exacto
 
 
-@pytest.mark.parametrize("expr", ["1/(x^4+1)^2"])
+@pytest.mark.parametrize("expr", ["1/(x^3-2)", "1/(x^3+x+1)", "x/(x^5+1)", "1/(x^7+1)"])
 def test_primitiva_racional_fuera_de_alcance_lo_dice(expr):
-    """Lo que sigue sin salir. Dos ya no están aquí desde el 2026-10-11:
+    """Lo que sigue sin salir. Tres ya no están aquí desde el 2026-10-11:
 
     · x⁴+2, porque con aritmética sobre ℚ(√Q, √(2√Q)) el denominador bicuadrático
       con s irracional se integra cerrado (ver test_bicuadrada_de_s_irracional).
     · x⁸+1, que se parte sobre ℚ(√2) y se integra con un solo radical anidado por
       factor (ver test_denominador_que_solo_se_parte_sobre_una_extension).
+    · (x⁴+1)², con la reducción de Hermite (ver test_hermite_separa_la_derivada).
 
-    Quedan los factores irreducibles repetidos, que necesitan la reducción de
-    Hermite, todavía sin escribir."""
+    La frontera que queda es el factor irreducible de grado 3 o más. Repetido o
+    no —(x²+x+1)⁴ y (x⁸+1)² salen—, porque lo que falta no es la reducción sino
+    integrar un irreducible de grado alto: su integral necesita sus raíces, y aquí
+    solo hay torres cuadráticas. Para x³−2 además hacen falta raíces cúbicas reales,
+    que no hay en ninguna parte todavía."""
     with pytest.raises(Exception, match="UNSUPPORTED"):
         C.calcular(C.Peticion("primitiva", {"expr": expr, "metodo": "fracciones_simples"}))
+
+
+@pytest.mark.parametrize("expr", [
+    "1/(x^4+1)^2", "x/(x^4+1)^2", "(x^2+1)/(x^4+1)^2", "1/(x^2+1)^2", "1/(x^2-2)^2",
+    "(2*x+3)/(x^2+1)^2", "1/((x+1)^2*(x^2+1))", "(3*x^3+1)/(x^4+1)^3", "1/(x^2+1)^4",
+    "x^2/((x^2+1)^2*(x+1))", "(x+1)^2/(x^2+1)^2", "1/(x^6+1)^2", "1/((x-1)^3*(x+1)^2)",
+    "1/(x^2+x+1)^4", "1/(x^4+2)^2",
+])
+def test_hermite_separa_la_derivada(expr):
+    """Denominadores con factores repetidos. Todos dan una primitiva correcta,
+    aunque no todos por el mismo camino: un factor lineal repetido lo cubre la
+    tabla de potencias, un cuadrático irreducible la cadena con arctan, y el resto
+    —cuárticos repetidos y cuadráticas con raíces reales— la reducción de Hermite.
+    Lo que se comprueba aquí es el resultado, no el camino."""
+    r = C.calcular(C.Peticion("primitiva", {"expr": expr, "metodo": "fracciones_simples"}))
+    assert r.sello.verdict == "verificado", r.sello
+    F = bonito_sympy(str(r.exacto).split("=")[-1].split("+ C")[0])
+    f = bonito_sympy(expr)
+    for x0 in (-1.7, -0.4, 0.6, 2.3, 5.1):
+        d = complex(sp.diff(F, _x).subs(_x, x0))
+        assert abs(d - complex(f.subs(_x, x0))) < 1e-9, r.exacto
+
+
+@pytest.mark.parametrize("expr", ["1/(x^4+1)^2", "1/(x^2-2)^2", "1/(x^4+2)^2"])
+def test_hermite_es_el_camino_de_esos(expr):
+    """Para estos la reducción de Hermite no es opcional: no hay ni tabla ni cadena
+    que cubra un cuártico repetido o una cuadrática con raíces reales, así que el
+    paso tiene que aparecer en la traza o el resultado no habría salido."""
+    r = C.calcular(C.Peticion("primitiva", {"expr": expr, "metodo": "fracciones_simples"}))
+    reglas = [p.rule for p in r.traza.at("detallado")]
+    assert "fracciones.hermite" in reglas, reglas
+
+
+def test_hermite_es_exacta_y_no_una_apariencia():
+    """La parte que sale como derivada de un cociente tiene que ser exactamente
+    esa, no una aproximación que por casualidad diferencie bien. Se rehace la
+    cuenta con SymPy sobre la identidad que _hermite afirma."""
+    x = sp.Symbol("x")
+    N = sp.Integer(1)
+    D = (x ** 4 + 1) ** 2
+    Ds = x ** 4 + 1
+    X = PR_mod._hermite([Fraction(1)], [Fraction(1), Fraction(0), Fraction(0), Fraction(0),
+                                      Fraction(2), Fraction(0), Fraction(0), Fraction(0),
+                                      Fraction(1)])
+    X, Ds, Y, Dr = X
+    xp = sp.Poly(sum(X[k] * x ** k for k in range(len(X))), x)
+    yp = sp.Poly(sum(Y[k] * x ** k for k in range(len(Y))), x)
+    dsp = sp.Poly(sum(Ds[k] * x ** k for k in range(len(Ds))), x)
+    drp = sp.Poly(sum(Dr[k] * x ** k for k in range(len(Dr))), x)
+    # N/D = (X/Ds)′ + Y/Dr, como identidades de polinomios
+    izquierda = sp.cancel(N / D - sp.diff(xp.as_expr() / dsp.as_expr(), x))
+    assert sp.simplify(izquierda - yp.as_expr() / drp.as_expr()) == 0
 
 
 @pytest.mark.parametrize("den, esperado", [
