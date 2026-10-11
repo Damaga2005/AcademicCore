@@ -496,16 +496,6 @@ def _test_port(problem, port: PortDefinition, quantity: str) -> ImpedanceValue:
                        BASIS_PORT_TEST, tag_extra)
 
 
-def _one_like(sample):
-    from academic_core.domain.engineering.math.decimal_complex import (
-        DecimalComplex as _DC,
-    )
-    from academic_core.domain.engineering.math.rational import (
-        RationalComplex as _RC,
-    )
-    return _DC.one() if isinstance(sample, _DC) else _RC.one()
-
-
 def measure_port(problem, solution, port: PortDefinition,
                  quantity: str = "impedance",
                  method: str = METHOD_AUTO) -> ImpedanceValue:

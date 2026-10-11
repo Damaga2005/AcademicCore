@@ -357,8 +357,6 @@ def episodio(ep: list, Q: dict, alpha=0.5, gamma=0.9,
 def bandidos(pagos: list, metodo="incremental", c=2.0, epsilon=0.1,
              semilla=7, trace: Trace | None = None) -> dict:
     """Brazos con pagos fijos: incremental exacto, ε-greedy y UCB."""
-    from academic_core.domain.engineering.mathlab import eventos as EV
-
     trace = trace if trace is not None else Trace()
     trace.metodo("sen.bandidos", "tabla Q/N por brazo; elegir según el método",
                  why="con recompensas estacionarias la media muestral es el "
@@ -412,8 +410,6 @@ def bandidos(pagos: list, metodo="incremental", c=2.0, epsilon=0.1,
 def reinforce(pagos: list, eta=0.1, pasos=50, base=0.0, semilla=7,
               trace: Trace | None = None) -> dict:
     """θ ← θ + η(G−b)∇log π con softmax; diferencias finitas de J."""
-    from academic_core.domain.engineering.mathlab import eventos as EV
-
     trace = trace if trace is not None else Trace()
     trace.metodo("sen.reinforce", "∇log π = 1ₐ − π (softmax) por (G − b)",
                  why="el baseline no depende de la acción: solo centra (§4.12)")

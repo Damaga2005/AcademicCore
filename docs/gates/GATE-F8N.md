@@ -447,11 +447,23 @@ documents, hostile strings/addresses/schemas.
     todos los demás módulos lo importan de ahí, no de `analysis.py`, así que no
     era un reexport.
 
-  En los dos casos el código ejecutado es el mismo: `make_context` es una fábrica
-  pura (`Context(prec=…)`, sin estado global) y las escrituras de `diverged` no
-  las leía nadie. Se anota aquí porque el marcador se pone verde en cuanto se
-  confirma, y sin esta nota parecería que el paquete certificado no se había
-  tocado.
+  · *Definiciones duplicadas:* en `ac/impedance.py` `_one_like` estaba definida
+    dos veces —la segunda, más abajo, era la que ganaba— y las dos hacían lo
+    mismo; se va la segunda, porque sus imports locales repetían dos que ya
+    están a nivel de módulo. En `mna/sensitivity.py`, `explicit` era un `Decimal`
+    en la rama de resistencias y una función en la de transistores: las ramas no
+    se cruzan hoy, pero el mismo nombre para dos cosas distintas se renombra a
+    `dobs_dr`, que es lo que es. Y en `mathlab/refuerzo.py`, `eventos` se
+    importaba en el módulo y otra vez dentro de las dos funciones que lo usan; no
+    hay ciclo de importación (`eventos` no depende de `refuerzo`, y nadie depende
+    de `refuerzo`), así que los dos imports locales eran sobras y queda el de
+    módulo.
+
+  En los tres casos el código ejecutado es el mismo: `make_context` es una fábrica
+  pura (`Context(prec=…)`, sin estado global), las escrituras de `diverged` no las
+  leía nadie y las dos `_one_like` devolvían lo mismo. Se anota aquí porque el
+  marcador se pone verde en cuanto se confirma, y sin esta nota parecería que el
+  paquete certificado no se había tocado.
 
 - F8-H, F8-I (x2 files), F8-J, F8-K, F8-L, F8-M suites: green
   (N-108, subprocess, `not slow`).

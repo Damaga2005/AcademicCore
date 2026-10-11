@@ -550,16 +550,20 @@ def _obs_grad(spec: ObservableSpec, state: NewtonState):
         r2 = ctx.multiply(r, r)
         if spec.kind == OBS_RESISTOR_CURRENT:
             g = ctx.divide(Decimal(1), r)
-            explicit = ctx.minus(ctx.divide(v, r2))
+            # ∂(observado)/∂R, en cerrado. Se llama dobs_dr y no «explicit» porque
+            # más abajo, en la rama de transistores, explicit es una función de la
+            # dirección: el mismo nombre para un Decimal y para un callable, con
+            # ramas que hoy no se cruzan, es una bomba de relojería.
+            dobs_dr = ctx.minus(ctx.divide(v, r2))
         else:
             g = ctx.divide(ctx.multiply(Decimal(2), v), r)
-            explicit = ctx.minus(ctx.divide(ctx.multiply(v, v), r2))
+            dobs_dr = ctx.minus(ctx.divide(ctx.multiply(v, v), r2))
         grad = {}
         if i1 is not None:
             grad[i1] = g
         if i2 is not None:
             grad[i2] = ctx.minus(g)
-        return grad, (lambda addr: explicit if
+        return grad, (lambda addr: dobs_dr if
                       (addr.ref.upper() == c.ref.upper()
                        and addr.field == "value") else Decimal(0))
     ref, _, leg = loc.partition(":")
