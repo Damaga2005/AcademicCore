@@ -61,7 +61,15 @@ from academic_core.errors import UnsupportedError, ValidationError
 
 MAX_SOURCE = 512
 MAX_DEPTH = 64
-MAX_TEXT = 2000
+# Techo de seguridad del texto impreso, no de corrección: una fuga combinatoria
+# (mx no tiene álgebra y cada producto duplica) lo pasa de largo hacia 10⁴+ y
+# sigue fallando igual. Estaba en 2000 y se midió que no llega: la primitiva
+# exacta de 1/(x⁴+x³+1) por Ferrari —verificada por el sello y contra SymPy—
+# ocupa 2183 caracteres, y la de (x³+x)/(x⁵+1) 2375. Son 9 racionales escritos
+# con radicales anidados que se repiten sin poder compartirse (no hay Let), no
+# una fuga. Como el 480→4000 de symbolic/expr.py por el crecimiento de derivar:
+# un techo que rechaza trabajo honesto es tan malo como no tenerlo.
+MAX_TEXT = 3000
 MAX_CALL_ARGS = 4
 MAX_ROOT_DEGREE = 64
 

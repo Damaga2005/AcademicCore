@@ -266,6 +266,35 @@ uno a uno contra lo que el motor dice:
   frontera que queda es de teoría, y por eso `test_grado_4_y_5_o_mas_sigue_sin_salir`
   existe para que nadie afirme lo contrario por accidente.
 
+## 6 septies. El cuártico por Ferrari (2026-10-12)
+
+El «pendiente de escribir» de la sección anterior ya está escrito, y con él se
+cierra el grado 4 salvo tamaño.
+
+- **Ferrari sin cuerpo de descomposición.** Deprimir, partir con z la raíz real
+  mayor de la resolvente y quedarse con los residuos c(t) = Ñ(t)/P̃′(t) mod P̃ del
+  anillo de grado 4. La prueba del anillo es exacta (c·P̃′ ≡ 1 sin flotantes) y la
+  del resultado es SymPy derivando en cinco puntos, como en el cúbico.
+- **El cuártico es un factor más.** Aceptación comprobada en `_sin_raices_racionales`
+  (sin parte cuadrática sobre ℚ, para no robarle (x²−2)(x²−3) a la extensión),
+  dispatch en `_integra` y guarda de forma en el bicuadrado —que antes calculaba
+  basura en silencio para no bicuadrados y era inalcanzable solo porque factoriza
+  no los dejaba pasar—.
+- **El techo de texto se midió: 2000 → 3000 en mx y en traza.** 2183 y 2375
+  caracteres verificados; lo que pasa de 3000 dice UNSUPPORTED (pinneado en test).
+  Precedente y filosofía en el comentario de `MAX_TEXT`; ningún test fijaba el valor
+  y la suite completa sigue verde.
+- **Tres cosas que no salieron a la primera.** El prototipo llamaba a `Fraction`
+  en vez de a la primitiva por una colisión de nombres del sed y medía error 1.0
+  exacto en todo —el fallo sistemático idéntico en doce casos era el aviso—. Las
+  formas canceladas de γ y δ se verificaron numéricamente antes de usarse, con el
+  signo `su = ±1` en cada una. Y `x⁴−3x²+x+1` no era «cuatro raíces reales
+  irreducible»: tiene raíz x = 1 y es lineal-por-cúbico, un hueco adyacente que
+  queda documentado y sin tocar.
+- **Lo que queda.** Grado ≥ 5 por Abel-Ruffini; cuárticos densos por tamaño;
+  lineal-por-cúbico como factor del camino de ℚ (el cúbico como camino propio ya
+  estaba, como factor aún no).
+
 ## 7. Lo que NO se certifica aquí (y por qué)
 
 - **La interfaz**: el visor Qt (§6, §9) existe desde el 2026-10-10 y tiene sus

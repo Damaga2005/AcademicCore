@@ -63,7 +63,11 @@ DETALLADO = "detallado"
 LEVELS = (RESUMEN, PASO, DETALLADO)
 
 MAX_STEPS = 2000
-MAX_FIELD = 2000
+# El campo lleva la respuesta entera («∫ = … + C») y tiene que caber lo mismo
+# que mvexpr puede imprimir: 3000, medido con las primitivas cuárticas (2183 y
+# 2375 caracteres verificados). Sigue siendo un techo —un desbordamiento lo pasa
+# de largo— y no el formato de symbolic (ese tiene su propio 2000 fijado en test).
+MAX_FIELD = 3000
 #: tope de seguridad; con 8000 un cálculo legítimo de 67 pasos (campos v_dado) no se
 #: podía mostrar. Los límites reales son MAX_STEPS y MAX_FIELD.
 MAX_RENDERED = 1_000_000

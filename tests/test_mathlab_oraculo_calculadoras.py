@@ -1656,9 +1656,9 @@ def test_primitiva_racional_sin_factorizar_sobre_q(expr):
         assert abs(complex(sp.diff(F, _x).subs(_x, x0)) - complex(f.subs(_x, x0))) < 1e-9, r.exacto
 
 
-@pytest.mark.parametrize("expr", ["1/(x^5+1)", "1/(x^7+1)"])
+@pytest.mark.parametrize("expr", ["1/(x^7+1)"])
 def test_primitiva_racional_fuera_de_alcance_lo_dice(expr):
-    """Lo que sigue sin salir. Seis ya no están aquí desde el 2026-10-12:
+    """Lo que sigue sin salir. Siete ya no están aquí desde el 2026-10-12:
 
     · x⁴+2, porque con aritmética sobre ℚ(√Q, √(2√Q)) el denominador bicuadrático
       con s irracional se integra cerrado (ver test_bicuadrada_de_s_irracional).
@@ -1673,11 +1673,17 @@ def test_primitiva_racional_fuera_de_alcance_lo_dice(expr):
     · x³+x+1, y con él todo x³+px+q con p ≠ 0: la raíz real se escribe por
       Cardano, con forma trigonométrica cuando hay tres raíces reales (ver
       test_cubico_general_por_cardano).
+    · x⁴+x+1, y con él todo cuártico irreducible: Ferrari sin cuerpo de
+      descomposición, solo con los residuos del anillo ℚ[t]/(P̃) (ver
+      test_cuartico_por_ferrari). x⁵+1 sale porque sus factores son de grado 1
+      y 4.
 
-    La frontera que queda es de fondo, no de código: grado 5 o más ya no tiene
-    expresión por radicales (Abel-Ruffini), así que la respuesta exacta tendría que
-    decir «las raíces de este polinomio» en vez de escribir un radical. Eso es un
-    tipo de número nuevo, no una fórmula que falte."""
+    La frontera que queda es de fondo, no de código: un factor irreducible de
+    grado 5 o más no tiene expresión por radicales (Abel-Ruffini), así que la
+    respuesta exacta tendría que decir «las raíces de este polinomio» en vez de
+    escribir un radical. Eso es un tipo de número nuevo, no una fórmula que
+    falte. Y con coeficientes feos la respuesta exacta no cabe en el techo de
+    texto aunque la matemática salga (ver test_cuartico_denso_no_cabe_y_lo_dice)."""
     with pytest.raises(Exception, match="UNSUPPORTED"):
         C.calcular(C.Peticion("primitiva", {"expr": expr, "metodo": "fracciones_simples"}))
 
@@ -1735,20 +1741,22 @@ def test_cubico_puro_con_raiz_cubica_exacta(expr):
         assert abs(d - complex(f.subs(_x, x0))) < 1e-9, r.exacto
 
 
-@pytest.mark.parametrize("expr", ["1/(x^5+1)", "1/(x^7+1)"])
+@pytest.mark.parametrize("expr", ["1/(x^7+1)"])
 def test_cubico_general_sigue_dicindolo(expr):
     """Lo que la raíz cúbica **no** cubre, y hay que seguir diciendo que no.
 
-    · grado 5 o más, que ya no tiene cuenta de este tipo.
+    · grado 5 o más en un factor irreducible, que ya no tiene cuenta de este tipo.
 
-    Dos estaban aquí hasta el 2026-10-12 y salen:
+    Tres estaban aquí hasta el 2026-10-12 y salen:
 
     · x³+px+q con p ≠ 0. La raíz real se escribe por Cardano, y cuando hay tres
       raíces reales —el *casus irreducibilis*, donde los radicales solo dan una
       raíz real pasando por números complejos— con la forma trigonométrica, que es
       real. Ver test_cubico_general_por_cardano.
     · (x³−2)²: la reducción de Hermite deja el denominador sin repeticiones y lo
-      que queda entra por la tabla. Ver test_cubico_potencia_por_hermite."""
+      que queda entra por la tabla. Ver test_cubico_potencia_por_hermite.
+    · x⁵+1: sus factores son de grado 1 y 4, y el cuártico entra por Ferrari.
+      Ver test_cuartico_por_ferrari."""
     with pytest.raises(Exception, match="UNSUPPORTED"):
         C.calcular(C.Peticion("primitiva", {"expr": expr, "metodo": "fracciones_simples"}))
 
@@ -1819,17 +1827,105 @@ def test_cubico_elige_la_forma_de_la_raiz(expr, trig):
 
 
 @pytest.mark.parametrize("expr", [
-    "1/(x^4+x+1)", "1/(x^6+x+1)", "1/(x^9+1)", "1/(x^12+1)",
+    "1/(x^4+x+1)", "x/(x^4+x+1)", "(x^2+1)/(x^4+x+1)",
+    "(x^3+2*x^2-3*x+5)/(x^4+x+1)", "1/(x^4+x^3+1)", "x/(x^4+x^3+1)",
+    "1/(x^5+1)", "x/(x^5+1)", "(x^3+x)/(x^5+1)",
 ])
-def test_grado_4_y_5_o_mas_sigue_sin_salir(expr):
+def test_cuartico_por_ferrari(expr):
+    """El cuártico irreducible, que era la frontera declarada del grado 4.
+
+    Ferrari sin cuerpo de descomposición: solo hacen falta los residuos en las
+    cuatro raíces, y esos salen del anillo ℚ[t]/(P̃) —cuatro racionales exactos—.
+    La raíz real va a ln y el par complejo a ln y atan, con los coeficientes
+    escritos en formas canceladas para que quepan en el techo de texto.
+
+    Se comprueba con SymPy derivando en cinco puntos y no solo con el sello, y
+    con la raíz cúbica real (real_root) y arccos traducido, como en el cúbico:
+    la resolvente también es Cardano y trae lo mismo."""
+    r = C.calcular(C.Peticion("primitiva", {"expr": expr, "metodo": "fracciones_simples"}))
+    assert r.sello.verdict == "verificado", r.sello
+    assert "fracciones.cuartico" in [p.rule for p in r.traza.at("detallado")], r.traza
+    F = _a_sympy_para_cubico(str(r.exacto).split("=")[-1].split("+ C")[0])
+    f = bonito_sympy(expr)
+    for x0 in (-3.1, -0.4, 0.6, 2.3, 5.1):
+        d = complex(sp.diff(F, _x).subs(_x, x0))
+        assert abs(d - complex(f.subs(_x, x0))) < 1e-9, r.exacto
+
+
+@pytest.mark.parametrize("expr", [
+    "1/((x^4+x+1)^2)", "x/((x^4+x+1)^2)", "(x^5+x^3)/(x^4+x+1)",
+    "(x^7+x^5)/(x^4+x^3+1)",
+])
+def test_cuartico_repetido_y_con_parte_entera(expr):
+    """El cuártico con repetición y con numerador de grado mayor.
+
+    Con repetición, Hermite quita antes lo repetido y lo que queda —el mismo
+    cuártico sin repeticiones— entra por Ferrari; la traza tiene que traer las
+    dos reglas o el resultado no habría salido. Con parte entera, la división la
+    deja fuera y hay que sumarla: el camino que la perdía en el cúbico la suma
+    aquí desde el principio, y se comprueba con SymPy porque el sello es justo
+    lo que fallaba cuando se perdía."""
+    r = C.calcular(C.Peticion("primitiva", {"expr": expr, "metodo": "fracciones_simples"}))
+    assert r.sello.verdict == "verificado", r.sello
+    reglas = [p.rule for p in r.traza.at("detallado")]
+    assert "fracciones.cuartico" in reglas, reglas
+    if "^2" in expr:
+        assert "fracciones.hermite" in reglas, reglas
+    F = _a_sympy_para_cubico(str(r.exacto).split("=")[-1].split("+ C")[0])
+    f = bonito_sympy(expr)
+    for x0 in (-1.7, -0.4, 0.9, 2.3):
+        d = complex(sp.diff(F, _x).subs(_x, x0))
+        assert abs(d - complex(f.subs(_x, x0))) < 1e-9, r.exacto
+
+
+def test_cuartico_el_anillo_es_de_grado_4():
+    """El anillo ℚ[t]/(P̃) con P̃ cuártico: la reducción y el inverso, exactos.
+
+    Es el mismo _EnR del cúbico con el módulo de grado 4: r⁴ se reduce por la
+    relación del polinomio y el inverso sale de una eliminación de 4×4. Se
+    comprueba la identidad que sostiene todo lo demás —c·P̃′ ≡ 1 (mod P̃) con
+    números exactos, sin flotantes— para x⁴+x+1 con N = 1."""
+    from academic_core.domain.engineering.mathlab import primitivas as PR
+    mod = (Fraction(0), Fraction(0), Fraction(1), Fraction(1))   # t⁴+t+1
+    uno = PR._EnR((Fraction(1),), mod)
+    r = PR._EnR((0, 1), mod)
+    r2 = r * r
+    r4 = r2 * r2
+    assert r4.v == (-Fraction(1), -Fraction(1), Fraction(0), Fraction(0)), r4.v
+    Pp = PR._EnR((1, 0, 0, 4), mod)          # P̃′ = 1 + 4t³
+    inv = uno.cociente(Pp)
+    assert (Pp * inv).v == (Fraction(1), Fraction(0), Fraction(0), Fraction(0)), inv.v
+    c = PR._EnR((Fraction(1),), mod) * inv
+    assert (c * Pp).v == (Fraction(1), Fraction(0), Fraction(0), Fraction(0)), c.v
+
+
+@pytest.mark.parametrize("expr", [
+    "1/(x^6+x+1)", "1/(x^7+1)", "1/(x^9+1)", "1/(x^12+1)",
+])
+def test_grado_5_o_mas_sigue_sin_salir(expr):
     """Lo que no tiene arreglo posible con fórmulas.
 
-    El grado 5 o más por Abel-Ruffini no tiene expresión porCCRradicales, así que
-    aunque la integral elemental exista, su respuesta tiene que hablar de «las
-    raíces de este polinomio» y no de un radical. El grado 4 sí la tiene —con la
-    resolvente cúbica, que ya se resuelve— pero aún no está escrito. La prueba está
-    para que no se afirme lo contrario por accidente: es una frontera de teoría y de
-    trabajo pendiente, no un caso que se haya olvidado."""
+    Un factor irreducible de grado 5 o más no tiene expresión por radicales
+    (Abel-Ruffini), así que aunque la integral elemental exista, su respuesta
+    tiene que hablar de «las raíces de este polinomio» y no de un radical. Eso
+    es un tipo de número nuevo, no una fórmula que falte. El grado 4 sí la tiene
+    y ya está escrito (ver test_cuartico_por_ferrari); x⁵+1 sale porque sus
+    factores son de grado 1 y 4. La prueba está para que no se afirme lo
+    contrario por accidente."""
+    with pytest.raises(Exception, match="UNSUPPORTED"):
+        C.calcular(C.Peticion("primitiva", {"expr": expr, "metodo": "fracciones_simples"}))
+
+
+@pytest.mark.parametrize("expr", [
+    "1/(x^4+2*x^2-3*x-5)", "1/(x^4+2*x^3-3*x^2+x-5)",
+])
+def test_cuartico_denso_no_cabe_y_lo_dice(expr):
+    """La matemática sale pero la respuesta no cabe: con coeficientes feos la
+    raíz de la resolvente trae racionales de 5 cifras y la respuesta pasa de
+    4000 caracteres. El motor dice UNSUPPORTED en vez de truncar, y esta prueba
+    está para que ese techo no se mueva por accidente hacia arriba sin medir ni
+    hacia abajo rompiendo la frontera: si un día caben, la prueba avisa con un
+    fallo y se mueven al test de Ferrari."""
     with pytest.raises(Exception, match="UNSUPPORTED"):
         C.calcular(C.Peticion("primitiva", {"expr": expr, "metodo": "fracciones_simples"}))
 

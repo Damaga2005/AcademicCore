@@ -40,7 +40,7 @@ from academic_core.domain.engineering.mathlab import limite as LM
 from academic_core.domain.engineering.mathlab import mvexpr as mx
 from academic_core.domain.engineering.mathlab import raices as RZ
 from academic_core.domain.engineering.mathlab.trace import Trace
-from academic_core.errors import UnsupportedError
+from academic_core.errors import UnsupportedError, ValidationError
 
 
 def _no(m: str) -> UnsupportedError:
@@ -205,29 +205,14 @@ def _factoriza_mono(p):
     if len(p) == 3:
         return factores + [Factor(tuple(p), 1)]
     if len(p) == 5:
-        # x⁴ + … = (x² + a x + b)(x² + c x + d) over ℚ: try b, d among divisors
-        c0 = p[0]
-        for b in _candidatos(c0):
-            if b == 0:
-                continue
-            d = c0 / b
-            # a + c = p3, b + d + a c = p2, a d + b c = p1
-            s = p[3]
-            # a·d + b·(s − a) = p1 → a (d − b) = p1 − b s
-            if d != b:
-                pares = [(p[1] - b * s) / (d - b)]
-            elif p[1] == b * s:
-                # b = d: a + c = s y a·c = p2 − 2b, raíces de t² − s·t + (p2 − 2b)
-                r = _raiz_racional(s * s - 4 * (p[2] - 2 * b))
-                pares = [(s + r) / 2] if r is not None else []
-            else:
-                pares = []
-            for a in pares:
-                c = s - a
-                if b + d + a * c == p[2]:
-                    q1, q2 = (b, a, Fraction(1)), (d, c, Fraction(1))
-                    if all(x[1] ** 2 - 4 * x[0] < 0 for x in (q1, q2)):
-                        return factores + [Factor(q1, 1), Factor(q2, 1)]
+        # x⁴ + … = (x² + a x + b)(x² + c x + d) sobre ℚ: la búsqueda está en
+        # _split_cuadratico_Q, y aquí solo se acepta si los dos cuadráticos no
+        # tienen raíces reales —los de raíces reales van por otro camino—.
+        split = _split_cuadratico_Q(p)
+        if split is not None:
+            q1, q2 = split
+            if all(x[1] ** 2 - 4 * x[0] < 0 for x in (q1, q2)):
+                return factores + [Factor(q1, 1), Factor(q2, 1)]
     return factores + _sin_raices_racionales(p)
 
 
@@ -280,6 +265,19 @@ def _sin_raices_racionales(p: list[Fraction]) -> list[Factor]:
                 "irreducibles y cuárticos x⁴ + px² + s²")
     if len(RZ._mcd(p, [c * k for k, c in enumerate(p)][1:])) > 1:
         raise falla          # factores repetidos: fuera de este camino
+    if len(p) == 5 and p[4] == 1 and _split_cuadratico_Q(p) is None:
+        # Cuártico mónico irreducible sobre ℚ: sin raíces racionales —ya
+        # extraídas— y sin parte cuadrática sobre ℚ, que es lo que
+        # _split_cuadratico_Q acaba de comprobar. Se acepta como factor y lo
+        # integra Ferrari. Las raíces reales NO se rechazan aquí: Ferrari no
+        # parte cuadrática sobre ℚ, que es lo que _split_cuadratico_Q acaba de
+        # comprobar. Se acepta como factor y lo integra Ferrari. Las raíces reales
+        # NO se rechazan aquí: Ferrari no necesita cuadráticos sobre ℚ, y con dos
+        # raíces reales irracionales el cuártico sigue siendo irreducible.
+        # Lo que sí se rechaza es el reducible con cuadráticas de raíces reales,
+        # como (x²−2)(x²−3): ese tiene split y sigue yendo por la extensión.
+        # Se devuelve antes de Durand-Kerner, que aquí no hace falta para nada.
+        return [Factor(tuple(p), 1)]
     zs = AL.raices_complejas(p)
     if any(abs(z.imag) <= 1e-9 for z in zs):
         raise falla          # raíz real irracional: no da un cuadrático sobre ℚ
@@ -700,7 +698,7 @@ def _gauss_exacta(matriz, lado):
     """Resuelve sistema lineal con fracciones exactas. None si es singular.
 
     Sale aquí, y no de algebraico.py, porque allí el eliminate trata con elementos
-    de una torre y aquí con una base de tres: tres columnas, no un polinomio.
+    de una torre y aquí con una base de potencias: n columnas, no un polinomio.
     """
     n = len(lado)
     m = [list(matriz[i]) + [lado[i]] for i in range(n)]
@@ -725,23 +723,28 @@ def uno_en(m):
 
 
 class _EnR:
-    """Un elemento de ℚ[r]/(r³ + a·r² + b·r + c), reducido a c₀ + c₁r + c₂r².
+    """Un elemento de ℚ[r]/(rⁿ + mₙ₋₁·rⁿ⁻¹ + … + m₀), reducido a grado < n.
 
     Existe porque mx no tiene álgebra: multiplicar dos expresiones duplica el
     subárbol entero, y con una raíz de Cardano —que son diez nodos— la respuesta
     se pasa de MAX_TEXT antes de llevar media integral. Reduciendo por
 
-        r³ = −a·r² − b·r − c
+        rⁿ = −mₙ₋₁·rⁿ⁻¹ − … − m₀
 
-    antes de construir, cada coeficiente cabe en tres sumandos y el tamaño deja de
+    antes de construir, cada coeficiente cabe en n sumandos y el tamaño deja de
     depender de cuántas veces se repita la raíz. La reducción no cambia el valor:
     es justo la relación que cumple la raíz por ser raíz.
+
+    El módulo se da descendente, m = (mₙ₋₁, …, m₀); con n = 3 es (a, b, c) y
+    r³ = −a·r² − b·r − c, que es el anillo del cúbico. El cuártico lo usa con
+    n = 4 para los residuos c(t) = Ñ(t)/P̃′(t) mod P̃.
     """
     __slots__ = ("v", "m")
 
     def __init__(self, v, m):
-        limpio = tuple(Fraction(t) for t in v) + (Fraction(0),) * (3 - len(v))
-        self.v = limpio[:3] if any(limpio) else (Fraction(0),)
+        n = len(m)
+        limpio = tuple(Fraction(t) for t in v) + (Fraction(0),) * (n - len(v))
+        self.v = limpio[:n] if any(limpio) else (Fraction(0),)
         self.m = m
 
     def __add__(self, otro):
@@ -761,19 +764,18 @@ class _EnR:
     def __mul__(self, otro):
         if not isinstance(otro, _EnR):
             return self.__rmul__(otro)
-        t = [Fraction(0)] * 5
+        n = len(self.m)
+        t = [Fraction(0)] * (2 * n - 1)
         for i, u in enumerate(self.v):
             for j, w in enumerate(otro.v):
                 t[i + j] += u * w
-        a, b, c = self.m
-        for k in (4, 3):                       # r⁴ primero, que genera r³
+        for k in range(2 * n - 2, n - 1, -1):  # el alto primero, que genera más alto
             coef = t[k]
-            if coef:                           # rᵏ = −a·r^(k−1) − b·r^(k−2) − c·r^(k−3)
-                t[k - 1] -= a * coef
-                t[k - 2] -= b * coef
-                t[k - 3] -= c * coef
+            if coef:                           # rᵏ = −Σⱼ mⱼ·r^(k−n+j)
+                for j in range(n):
+                    t[k - n + j] -= self.m[n - 1 - j] * coef
                 t[k] = Fraction(0)
-        return _EnR(t[:3], self.m)
+        return _EnR(t[:n], self.m)
 
     def __rmul__(self, escalar):
         return _EnR([escalar * c for c in self.v], self.m)
@@ -781,7 +783,7 @@ class _EnR:
     def __truediv__(self, otro):
         """Entre rings va por el inverso; entre un elemento y un racional solo
         escala, y no necesita pasar por la eliminación."""
-        if isinstance(otro, Fraction):
+        if isinstance(otro, (int, Fraction)):
             return self * (Fraction(1) / otro)
         return self.cociente(otro)
 
@@ -791,33 +793,43 @@ class _EnR:
     def cociente(self, otro):
         """self/otro si otro es invertible en el anillo; None si no.
 
-        Se resuelve el sistema de tres en tres: otro·(e₀+e₁r+e₂r²) = 1.
+        Se resuelve el sistema de n en n: las columnas son otro·rʲ y el lado es
+        el 1, que es lo mismo que pedir el inverso y multiplicar por self.
         """
-        base = [_EnR((1, 0, 0), self.m), _EnR((0, 1, 0), self.m), _EnR((0, 0, 1), self.m)]
+        n = len(self.m)
+        base = []
+        for j in range(n):
+            e = [Fraction(0)] * n
+            e[j] = Fraction(1)
+            base.append(_EnR(tuple(e), self.m))
         columnas = [otro * b for b in base]
-        matriz = [[columnas[j].v[i] for j in range(3)] for i in range(3)]
-        e = _gauss_exacta(matriz, [Fraction(1), Fraction(0), Fraction(0)])
+        matriz = [[(columnas[j].v + (Fraction(0),) * n)[i] for j in range(n)]
+                  for i in range(n)]
+        e = _gauss_exacta(matriz, [Fraction(1)] + [Fraction(0)] * (n - 1))
         if e is None:
             return None
-        return _EnR((e[0], e[1], e[2]), self.m) * self
+        return _EnR(tuple(e), self.m) * self
 
     def expresion(self, r):
         """La expresión de mx, ya reducida y sin «1·r» ni sumandos nulos."""
         if self.es_cero():
             return mx.Num(Fraction(0))
-        r2 = mx.Pow(r, mx.Num(Fraction(2)))
+        potencias = [mx.Num(Fraction(1)), r] + \
+            [mx.Pow(r, mx.Num(Fraction(j))) for j in range(2, len(self.v))]
         partes = []
-        if self.v[0]:
-            partes.append(mx.Num(self.v[0]))
-        for coef, base in ((self.v[1], r), (self.v[2], r2)):
+        for coef, base in zip(self.v, potencias):
             if not coef:
                 continue
-            if coef == 1:
+            if base == mx.Num(Fraction(1)):
+                partes.append(mx.Num(coef))
+            elif coef == 1:
                 partes.append(base)
             elif coef == -1:
                 partes.append(mx.Neg(base))
             else:
                 partes.append(mx.Mul(mx.Num(coef), base))
+        if not partes:
+            return mx.Num(Fraction(0))
         total = partes[0]
         for p in partes[1:]:
             total = mx.Add(total, p)
@@ -852,7 +864,10 @@ def _raiz_cubica_real(a: Fraction, b: Fraction, c: Fraction):
     dos, tres = mx.Num(Fraction(2)), mx.Num(Fraction(3))
     if delta >= 0:
         sd = mx.raiz(2, mx.Num(delta))
-        medio = mx.Neg(mx.Div(mx.Num(q), dos))
+        # −q/2 ya plegado: Neg(Div(Num, Num)) escribía «−(−979/27)/2», diez nodos
+        # de ruido por cada aparición de la raíz, y la raíz sale una decena de
+        # veces en el cuártico.
+        medio = mx.Num(-q / 2)
         t = mx.Add(mx.Root(3, mx.Add(medio, sd)), mx.Root(3, mx.Sub(medio, sd)))
         forma = "radicales"
     else:
@@ -866,11 +881,11 @@ def _raiz_cubica_real(a: Fraction, b: Fraction, c: Fraction):
         else:
             escala = mx.Mul(dos, raiz_m)
             divisor = mx.Mul(dos, mx.Pow(raiz_m, tres))
-        arg = mx.Div(mx.Neg(mx.Num(q)), divisor)
+        arg = mx.Div(_neg(mx.Num(q)), divisor)
         theta = mx.Div(mx.Call("acos", (arg,)), tres)
         t = mx.Mul(escala, mx.Call("cos", (theta,)))
         forma = "trigonometrica"
-    r = mx.Sub(t, mx.Div(mx.Num(a), tres)) if a else t
+    r = mx.Sub(t, mx.Num(a / 3)) if a else t
     valor = mx.evaluate(r)
     if valor is None:
         return None
@@ -1018,10 +1033,284 @@ def _integra_cubico_puro(poli, N, x: str, trace) -> mx.Expr:
     return total
 
 
+def _potencia_mx(base, k: int):
+    """base^k como expresión, con los casos 0 y 1 sin nodo de más."""
+    if k == 0:
+        return mx.Num(Fraction(1))
+    if k == 1:
+        return base
+    return mx.Pow(base, mx.Num(Fraction(k)))
+
+
+def _con_signo(su: int, e):
+    """su·e con el signo fuera: −u y no (−1)·u."""
+    return e if su > 0 else mx.Neg(e)
+
+
+def _neg(e):
+    """−e sin dobles negaciones ni −(negativo): −(−1) es 1, no un nodo Neg."""
+    if isinstance(e, mx.Neg):
+        return e.arg
+    if isinstance(e, mx.Num) and e.value < 0:
+        return mx.Num(-e.value)
+    return mx.Neg(e)
+
+
+def _mul_lim(*factores):
+    """Producto sin «1·x», «(−1)·x» ni «2·−x»: lo que _combo hace con las sumas.
+
+    El signo de los Num negativos sale fuera del todo: (−3)·−x es −(3·x).
+    Solo lo usa el camino cuártico, que repite cada átomo radical una decena de
+    veces y no se puede permitir ni un «1·» de más.
+    """
+    signo = 1
+    partes = []
+    for f in factores:
+        while isinstance(f, mx.Neg):
+            signo = -signo
+            f = f.arg
+        if isinstance(f, mx.Num):
+            if f.value == 0:
+                return mx.Num(Fraction(0))
+            if f.value == 1:
+                continue
+            if f.value < 0:
+                signo = -signo
+                if f.value != -1:
+                    partes.append(mx.Num(-f.value))
+                continue
+        partes.append(f)
+    if not partes:
+        return mx.Num(Fraction(signo))
+    acc = partes[0]
+    for p in partes[1:]:
+        acc = mx.Mul(acc, p)
+    return acc if signo > 0 else _neg(acc)
+
+
+def _integra_cuartico(poli, N, x: str, trace) -> mx.Expr | None:
+    """∫ (n₀+n₁x+n₂x²+n₃x³)/(x⁴+ax³+bx²+cx+d), con el cuártico mónico irreducible.
+
+    Ferrari, pero sin cuerpo de descomposición: solo hacen falta los residuos en
+    las cuatro raíces, y esos salen del anillo ℚ[t]/(P̃).
+
+    Se deprime con x = y − a/4 —queda y⁴ + py² + qy + r— y se parte por Ferrari:
+    con z la raíz real mayor de la resolvente z³ + 2pz² + (p²−4r)z − q² = 0,
+    u = √z, v = ((p+z) − q/u)/2, w = ((p+z) + q/u)/2, sale
+    P̃ = (y² + uy + v)(y² − uy + w) = Q₁·Q₂. La raíz mayor existe y es > 0 siempre
+    que q ≠ 0: el producto de las tres es q², así que o bien hay una sola real y
+    es q²/|par|² > 0, o bien hay tres y la mayor es > 0. Y _raiz_cubica_real da
+    justo la mayor: con una sola raíz es esa, y con tres la trigonométrica con
+    k = 0 es la de coseno mayor.
+
+    Con c(t) = Ñ(t)/P̃′(t) mod P̃ —cuatro racionales, exactos, del _EnR de grado
+    4— y cᵢ = c(yᵢ):
+    · raíz real yᵢ: cᵢ·ln|y − yᵢ|.
+    · par complejo α±iβ con residuo γ±iδ: γ·ln((y−α)²+β²) + 2δ·atan(β/(y−α)).
+    La segunda sale de 2Re[c·ln(y − y₃)] con ln complejo: el módulo da el ln y el
+    argumento el atan. El signo del atan se midió en el prototipo, no se supuso.
+
+    Todo lo que es una decisión —z > 0, Δ₁ y Δ₂ no nulos, su signo— se mide con
+    los valores numéricos; lo que se escribe es exacto. Devuelve None si algo no
+    se puede decidir o si la respuesta no cabe en MAX_TEXT: mejor un UNSUPPORTED
+    honesto que una expresión truncada.
+    """
+    d, c, b, a = (Fraction(v) for v in (poli[0], poli[1], poli[2], poli[3]))
+    nn = (list(N) + [Fraction(0)] * 4)[:4]
+    s = -a / 4
+    Pt = _desplaza_poli([d, c, b, a, Fraction(1)], s)
+    Nt = _desplaza_poli(nn + [Fraction(0)], s)[:4]
+    if Pt[3]:
+        return None                            # la depresión mata el cúbico o nada
+    p, q, r = Pt[2], Pt[1], Pt[0]
+    if not q:
+        return None                            # bicuadrado: no es este camino
+    rz = _raiz_cubica_real(2 * p, p * p - 4 * r, -(q * q))
+    if rz is None:
+        return None
+    z_expr, z_val, forma = rz
+    if z_val <= 1e-12 * max(1.0, abs(float(p)), abs(float(r))):
+        return None                            # u = √z tiene que ser real
+    dos = mx.Num(Fraction(2))
+    u = mx.raiz(2, z_expr)
+    u_val = math.sqrt(z_val)
+    medio = mx.Div(mx.Add(mx.Num(p), z_expr), dos)
+    sobre_u = mx.Div(mx.Div(mx.Num(q), u), dos)
+    v, w = mx.Sub(medio, sobre_u), mx.Add(medio, sobre_u)
+    v_val = float((p + z_val) / 2 - (q / u_val) / 2)
+    w_val = float((p + z_val) / 2 + (q / u_val) / 2)
+
+    Y = mx.Sym(x)
+    y2 = mx.Pow(Y, mx.Num(Fraction(2)))
+    Q1 = mx.Add(mx.Add(y2, mx.Mul(u, Y)), v)
+    Q2 = mx.Add(mx.Sub(y2, mx.Mul(u, Y)), w)
+    escala = max(1.0, abs(v_val), abs(w_val), u_val * u_val)
+    D1 = u_val * u_val - 4 * v_val
+    D2 = u_val * u_val - 4 * w_val
+    if abs(D1) <= 1e-9 * escala or abs(D2) <= 1e-9 * escala:
+        return None                            # raíz doble: P no era separable
+
+    mod4 = (Pt[3], Pt[2], Pt[1], Pt[0])
+    Pp = _EnR(tuple(Pt[k] * k for k in range(1, 5)), mod4)
+    inv = uno_en(mod4).cociente(Pp)
+    if inv is None:
+        return None
+    cres = _EnR(tuple(Nt), mod4) * inv
+    coef = (tuple(cres.v) + (Fraction(0),) * 4)[:4]
+    if not any(coef):
+        return mx.Num(Fraction(0))             # N = 0: la integral es 0
+
+    total: mx.Expr | None = None
+
+    def suma(term):
+        nonlocal total
+        total = term if total is None else mx.Add(total, term)
+
+    qu = mx.Div(mx.Num(q), u)                 # q/u, que sale en cada forma
+    for Q, su, cval in ((Q1, -1, v_val), (Q2, 1, w_val)):
+        Dval = u_val * u_val - 4 * cval
+        usu = _con_signo(su, u)
+        suqu = _mul_lim(mx.Num(Fraction(su)), qu)   # su·(q/u), con el signo fuera
+        if Dval > 0:
+            sigma = mx.raiz(2, mx.Sub(mx.Pow(u, dos),
+                                      mx.Mul(mx.Num(Fraction(4)),
+                                             v if su < 0 else w)))
+            for sgn in (1, -1):
+                yi = mx.Div(mx.Add(usu, _con_signo(sgn, sigma)), dos)
+                ci = _combo([(coef[k], _potencia_mx(yi, k)) for k in range(4)])
+                if ci is None:
+                    continue
+                suma(_mul_lim(ci, mx.Call("ln", (mx.Call("abs", (mx.Sub(Y, yi),)),))))
+        else:
+            # Par complejo α±iβ con residuo γ±iδ. Las potencias de (α+iβ) se
+            # escriben en formas canceladas —verificadas numéricamente antes de
+            # usarlas— para que β (la raíz grande) salga una sola vez, en δ:
+            #   S = σ² = 2p+z+su·2(q/u),  β = σ/2,  α = su·u/2,
+            #   α²−β² = −(p+su·(q/u))/2,
+            #   α³−3αβ² = −α·(z+3p+su·3(q/u))/2,
+            #   3α²−β² = (z−p−su·(q/u))/2.
+            # Sin cancelar, β salía tres veces y dos pares complejos no cabían
+            # en MAX_TEXT; con esto, v y w solo salen en su propio ln. Y γ lleva
+            # α factorizado —α salía tres veces y es la raíz mediana—.
+            S = mx.Add(mx.Add(mx.Num(2 * p), z_expr),
+                       _mul_lim(mx.Num(Fraction(2)), suqu))
+            sigma = mx.raiz(2, S)
+            alfa = mx.Div(usu, dos)
+            beta = mx.Div(sigma, dos)
+            re2 = mx.Div(_neg(mx.Add(mx.Num(p), suqu)), dos)
+            j3 = mx.Div(_neg(mx.Add(mx.Add(z_expr, mx.Num(3 * p)),
+                                            _mul_lim(mx.Num(Fraction(3)), suqu))), dos)
+            im3 = mx.Div(mx.Sub(mx.Sub(z_expr, mx.Num(p)), suqu), dos)
+            base_g = _combo([(coef[0], mx.Num(Fraction(1))), (coef[2], re2)])
+            k = _combo([(coef[1], mx.Num(Fraction(1))), (coef[3], j3)])
+            alfa_k = None if k is None else _mul_lim(alfa, k)
+            if base_g is None:
+                gamma = alfa_k
+            elif alfa_k is None:
+                gamma = base_g
+            else:
+                gamma = mx.Add(base_g, alfa_k)
+            interior = _combo([(coef[1], mx.Num(Fraction(1))),
+                               (coef[2], mx.Mul(dos, alfa)), (coef[3], im3)])
+            delta = None if interior is None else _mul_lim(beta, interior)
+            if gamma is not None:
+                suma(_mul_lim(gamma, mx.Call("ln", (Q,))))
+            if delta is not None:
+                suma(_mul_lim(mx.Mul(dos, delta),
+                              mx.Call("atan", (mx.Div(beta, mx.Sub(Y, alfa)),))))
+    if total is None:
+        return mx.Num(Fraction(0))
+    if a:
+        # vuelta a x: y = x + a/4. De un solo paso —substitute no reescribe lo
+        # que mete— y las raíces no llevan y, así que solo se mueven las cuatro
+        # y sueltas de los ln y los atan.
+        total = mx.substitute(total, x, mx.Add(Y, mx.Num(a / 4)))
+    try:
+        mx.text(total)
+    except ValidationError:
+        # No cabe en MAX_TEXT: mejor un UNSUPPORTED honesto que una respuesta
+        # truncada. Solo se captura el límite de tamaño, no fallos de
+        # construcción —esos tienen que verse—.
+        return None
+    trace.regla("fracciones.cuartico",
+                f"{mx.text(_poly_expr(list(poli), x))} = ({mx.text(Q1)})·({mx.text(Q2)})",
+                why=f"Ferrari con z la raíz real mayor de la resolvente ({forma}); "
+                    "los residuos salen del anillo ℚ[t]/(P̃) y cada raíz real va a "
+                    "ln, cada par complejo a ln y atan")
+    return total
+
+
+def _integra_cuartico_factor(poli, N, x: str, trace) -> mx.Expr:
+    """Un factor cuártico sin repeticiones: bicuadrado por su tabla, general por
+    Ferrari. Lo que no es ni una cosa ni la otra se dice, no se integra a ojo."""
+    if _bicuadrada(list(poli)):
+        return _integra_bicuadrada(poli, N, x, trace)
+    if _es_cuartico(poli):
+        primitiva = _integra_cuartico(poli, N, x, trace)
+        if primitiva is None:
+            raise _no("el cuártico " + mx.text(_poly_expr(list(poli), x)) +
+                      " no se deja partir por Ferrari")
+        return primitiva
+    raise _no("el factor " + mx.text(_poly_expr(list(poli), x)) +
+              " no es un cuártico mónico")
+
+
 def _es_cubico(D) -> bool:
     """x³ + a·x² + b·x + c, mónico y con c ≠ 0. Si c = 0 hay raíz racional y lo
     cubre el camino de siempre."""
     return len(D) == 4 and D[3] == 1 and bool(D[0])
+
+
+def _es_cuartico(D) -> bool:
+    """x⁴ + a·x³ + b·x² + c·x + d, mónico. Si d = 0 hay raíz racional y lo cubre
+    el camino de siempre; si no es mónico, quien llama ya dividió por el líder."""
+    return len(D) == 5 and D[4] == 1 and bool(D[0])
+
+
+def _desplaza_poli(coefs, s):
+    """P(y+s) como lista de Fraction. coefs[k] es el de y^k.
+
+    Es la traslación que deprime el cuártico (x = y − a/4) y la que lleva el
+    numerador con él: Ñ(y) = N(y − a/4). Binomio puro, sin mx de por medio.
+    """
+    n = len(coefs)
+    out = [Fraction(0)] * n
+    for j, cj in enumerate(coefs):
+        if not cj:
+            continue
+        for k in range(j + 1):
+            out[k] += cj * Fraction(math.comb(j, k)) * s ** (j - k)
+    return out
+
+
+def _split_cuadratico_Q(p):
+    """Parte x⁴ + a·x³ + b·x² + c·x + d en dos cuadráticos mónicos sobre ℚ, o None.
+
+    Es la cuenta de _factoriza_mono —b, d entre divisores del término
+    independiente, a de la ecuación lineal— pero SIN el filtro de discriminante:
+    aquí sirve para decidir si el cuártico es irreducible sobre ℚ, y un split con
+    raíces reales también cuenta como split. Quien usa el resultado para integrar
+    por el camino de ℚ sigue pidiendo cuadráticos sin raíces reales; eso no cambia.
+    """
+    if len(p) != 5 or p[4] != 1:
+        return None
+    for b in _candidatos(p[0]):
+        if b == 0:
+            continue
+        d = p[0] / b
+        s = p[3]
+        if d != b:
+            pares = [(p[1] - b * s) / (d - b)]
+        elif p[1] == b * s:
+            r = _raiz_racional(s * s - 4 * (p[2] - 2 * b))
+            pares = [(s + r) / 2] if r is not None else []
+        else:
+            pares = []
+        for a in pares:
+            c = s - a
+            if b + d + a * c == p[2]:
+                return (b, a, Fraction(1)), (d, c, Fraction(1))
+    return None
 
 
 def _mas_entera(entera, primitiva, x: str):
@@ -1569,7 +1858,7 @@ def _integra(entera, terminos, x: str, trace=None) -> mx.Expr:
         if t[0] == "cuartico":
             _, poli, j, *N = t
             if j == 1:
-                term = _integra_bicuadrada(poli, N, x, trace)
+                term = _integra_cuartico_factor(poli, N, x, trace)
             else:
                 term = _integra_repetido(poli, N, j, x, trace)
                 if term is None:
@@ -1642,7 +1931,16 @@ def _integra_bicuadrada(poli, N, x: str, trace) -> mx.Expr:
 
     Si s² no es un cuadrado racional, los coeficientes ya no son racionales y se
     resuelve sobre ℚ(√s², √(2s²)) con la aritmética de algebraico. Es el camino de
-    x⁴ + 2 y compañía; sin él, UNSUPPORTED."""
+    x⁴ + 2 y compañía; sin él, UNSUPPORTED.
+
+    La guarda de forma no estaba y hacía falta desde que el cuártico general es
+    un factor más: sin ella, un x⁴+x+1 aplicaba la fórmula del bicuadrado y salía
+    una respuesta incorrecta en vez de un UNSUPPORTED. Hoy es inalcanzable por el
+    camino de ℚ —factoriza solo deja pasar bicuadrados—, pero lo inalcanzable hoy
+    es el fallo silencioso de mañana."""
+    if not _bicuadrada(list(poli)):
+        raise _no("el cuártico " + mx.text(_poly_expr(list(poli), x)) +
+                  " no es x⁴ + Px² + s²: no es bicuadrado")
     if _biquedrada_irracional(poli):
         return _integra_bicuadrada_algebraica(poli, N, x, trace)
     P = poli[2]

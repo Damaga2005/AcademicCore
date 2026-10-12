@@ -487,6 +487,16 @@ documents, hostile strings/addresses/schemas.
   hace falta re-certificar nada aquí; la nota está para que la puerta verde no
   oculte que el motor de primitivas racional se movió.
 
+- **El cuártico de §3 y los dos techos de texto (2026-10-12).** Se tocaron
+  `mathlab/primitivas.py` (Ferrari, `_EnR` de grado n, aceptación del cuártico),
+  `mathlab/mvexpr.py` (MAX_TEXT 2000 → 3000, medido) y `mathlab/trace.py`
+  (MAX_FIELD 2000 → 3000, a juego). Ninguno está en la lista de N-110 y el
+  paquete certificado sigue intacto (`git status` vacío en `mna/`, `ac/`,
+  `circuit.py`, `units.py`). Se anota porque subir un techo de seguridad toca la
+  superficie de la puerta aunque no toque su código: la justificación medida y el
+  precedente están en el comentario de cada constante y en el §6 septies de la
+  certificación de MathLab, y la suite completa sigue verde.
+
 - F8-H, F8-I (x2 files), F8-J, F8-K, F8-L, F8-M suites: green
   (N-108, subprocess, `not slow`).
 - Global suite: **2238 passed, 2 skipped, 1 failed** in 49 min. The
