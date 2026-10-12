@@ -316,6 +316,29 @@ racional sin cerrar.
   UNSUPPORTED de lo que ahora verifica: se borraron con su historia en el
   CHANGELOG en vez de dejar parametrizes vacíos que no corren nada.
 
+## 6 nonies. Interfaz de §7 (2026-10-12)
+
+Los seis puntos, cada uno con pruebas de widget que usan la interfaz como el
+alumno (botones y teclas, offscreen):
+
+- **Buscar** en el desplegable de 80 (completador nativo por contenido; el
+  ejemplo solo carga al elegir explícitamente para no borrar al teclear).
+- **Leyenda** con muestra y nombre (sustituye a las etiquetas pintadas) y
+  nombres en la descripción accesible.
+- **Posición del error**: el cursor salta a «posición N» / «(línea L, columna
+  C)» del mensaje del motor, sin inventarla.
+- **Copiar, exportar PNG y enviar** a otra calculadora (con `exacto_expr`, que
+  estaba para eso); Exportar/Enviar solo activos cuando hay qué.
+- **Persistencia** por calculadora más pestaña, sin recalcular; con guardia
+  contra la restauración que se pisaba a sí misma y `sync()` para otras
+  instancias.
+- **Visor 3D** (`PlotView3D` + `Serie3D`/`Malla3D` que emite vectorial): rotar,
+  perspectiva, ejes, malla sombreada con pintor, leyenda y descripción. Medido
+  (D2): 576 cuadriláteros a 185 ms/fotograma —basta sin Quick 3D—.
+- **Dos fallos al probarlo.** Ordenar y sombrear en mundo con yaw/pitch pinta
+  mal (tiene que ser en vista); y los tests compartían el registro real —el
+  fixture los aísla porque si no dependen del orden y de la máquina—.
+
 ## 7. Lo que NO se certifica aquí (y por qué)
 
 - **La interfaz**: el visor Qt (§6, §9) existe desde el 2026-10-10 y tiene sus

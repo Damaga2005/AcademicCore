@@ -19,7 +19,12 @@ def ops():
 
 
 @pytest.fixture()
-def panel(qtbot):
+def panel(qtbot, tmp_path, monkeypatch):
+    # Aislado del registro real: sin esto, lo que un test guarda (o lo que el
+    # usuario tenga guardado) lo restaura el siguiente y los tests dependen del
+    # orden —y del historial de la máquina—, que es justo lo que pasó con el
+    # nivel «resumen» restaurado mostrando cero pasos.
+    monkeypatch.setenv("ACORE_DATA_DIR", str(tmp_path / "estado"))
     w = M.MathLabPanel()
     qtbot.addWidget(w)
     return w
@@ -241,6 +246,57 @@ def test_persistencia_recuerda_donde_estaba_cada_uno(qtbot, monkeypatch, tmp_pat
     assert v2.editor.toPlainText() == "sen(x)/x"
     assert v2.nivel.currentText() == "resumen"
     assert w2.pestanas.currentWidget() is w2.calculadoras["5 · EDO y transformadas"]
+
+
+def _fondo(widget):
+    from PySide6.QtGui import QColor
+    return QColor(widget.palette().color(widget.backgroundRole()))
+
+
+def test_visor_3d_pinta_leyenda_y_rota(qtbot):
+    from academic_core.ui.lab_view import PlotView3D
+    import math
+    v = PlotView3D("Prueba")
+    v.resize(400, 300)
+    v.show()
+    qtbot.addWidget(v)
+    ts = [i * 0.1 for i in range(63)]
+    v.set_datos([("hélice", [math.cos(t) for t in ts], [math.sin(t) for t in ts], list(ts))],
+                [("casquete", 13, 13,
+                  [(math.sin(u) * math.cos(w), math.sin(u) * math.sin(w), math.cos(u))
+                   for u in [0.2 + i / 12 for i in range(13)]
+                   for w in [6.28318 * j / 12 for j in range(13)]])])
+    qtbot.waitExposed(v)
+    assert [n for n, _ in v.leyenda()] == ["hélice", "casquete"]
+    assert "hélice" in v.accessibleDescription() and "casquete" in v.accessibleDescription()
+    antes = v.grab().toImage()
+    fondo = _fondo(v)
+    pintados = sum(1 for x in range(0, 400, 4) for y in range(0, 300, 4)
+                   if antes.pixelColor(x, y) != fondo)
+    assert pintados > 500, pintados       # hay escena, no solo fondo y texto
+    v.yaw += 1.1
+    v.pitch -= 0.4
+    v.update()
+    despues = v.grab().toImage()
+    distintos = sum(1 for x in range(0, 400, 4) for y in range(0, 300, 4)
+                    if antes.pixelColor(x, y) != despues.pixelColor(x, y))
+    assert distintos > 200, distintos      # rotar mueve la escena
+    v.set_datos([], [])
+    assert v.leyenda() == [] and "Sin datos" in v.accessibleDescription()
+
+
+def test_pestana_3d_solo_con_datos_3d(qtbot, panel):
+    import json
+    v = panel.calculadoras["4 · Vectorial"]
+    _calcula(qtbot, v, "vectorial", json.dumps({
+        "calculo": "circulacion", "campo": ["-y", "x", "0"],
+        "curva": {"r": ["cos(t)", "sin(t)", "t"], "a": 0, "b": "6.28318"}}))
+    assert v.derecha.isTabEnabled(2) and "tramo 1" in v.descripcion3d.text()
+    assert v.grafica3d.leyenda() != []
+    _calcula(qtbot, v, "vectorial", json.dumps({
+        "calculo": "potencial", "campo": ["2*x*y", "x^2"]}))
+    assert not v.derecha.isTabEnabled(2)
+    assert "no tiene gráfica 3D" in v.descripcion3d.text()
 
 
 def test_todo_control_lleva_nombre_accesible(panel):

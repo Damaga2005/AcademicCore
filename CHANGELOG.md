@@ -29,6 +29,26 @@ Tres de los seis puntos de la interfaz, cada uno con sus pruebas de widget.
   lo aún no leído con valores por defecto —guardia `_restaurando`—; y sin
   `sync()` otra instancia leía lo viejo.
 
+## 2026-10-12 — MathLab §7: visor 3D con datos del motor (D2 medido)
+
+- **Contrato: `Serie3D` y `Malla3D`.** Polilínea (con discontinuidades como en
+  2D) y malla nu×nv en fila con NaN donde no hay valor; `Graph` las suma con
+  valor por defecto (nada existente cambia) y `describe` las cuenta (§6).
+- **El motor emite lo que integra.** `vectorial.grafica_curva` muestrea cada
+  pieza (las planas, en z = 0 declarado) y `grafica_superficie` la malla sobre
+  (u, v), con la misma disciplina que `grafica()` (no real → NaN, polo
+  finito-enorme → corte). Circulación y línea escalar traen el camino; flujo y
+  superficie escalar, la superficie. Sin puntos válidos no hay serie ni malla.
+- **`PlotView3D`: prototipo propio medido.** Rotación con el ratón, perspectiva,
+  ejes, malla con sombreado plano por normales y pintor ordenado por
+  profundidad en vista (no por z del mundo), leyenda y descripción. Medido:
+  576 cuadriláteros a 185 ms/fotograma en offscreen —sobra para curvas y mallas
+  paramétricas— así que no hace falta Qt Quick 3D por ahora (D2).
+- **Dos fallos al probarlo.** Ordenar por z del mundo con yaw/pitch pinta mal
+  (la profundidad es la vista, no el mundo) y la luz igual; y los tests de UI
+  compartían el registro real entre sí —el fixture los aísla con ACORE_DATA_DIR
+  porque si no dependen del orden y del historial de la máquina.
+
 ## 2026-10-12 — MathLab §3: cierre total con suma sobre raíces (RootSum)
 
 Lo que quedaba —grado ≥ 5 por Abel-Ruffini, cuárticos densos por tamaño y el mixto lineal-por-cúbico— cierra con una sola pieza: la suma sobre las raíces, que no necesita forma. Con ella no queda ninguna primitiva racional sin cerrar.

@@ -11,7 +11,8 @@ bloque es la misma calculadora filtrada a sus operaciones.
 - Panel de pasos navegable: anterior, siguiente y reproducir; el paso actual
   resalta el trozo afectado (``Step.piece``) dentro de su «antes».
 - Gráfica enlazada al resultado (``Resultado.grafica``) con su descripción
-  textual, que es la alternativa accesible de §6.
+  textual, que es la alternativa accesible de §6; y pestaña «Gráfica 3D» con
+  curvas y mallas paramétricas rotables cuando el resultado las trae.
 - Ejercicios con su insignia de respaldo (E examen, G guía) y sus
   convenciones declaradas; corrección por el corrector del motor.
 - Todo con teclado: Ctrl+Intro calcula, Alt+← / Alt+→ recorren los pasos,
@@ -39,7 +40,7 @@ from PySide6.QtWidgets import (
 from academic_core.domain.engineering import mathlab as _ml
 from academic_core.domain.engineering.mathlab import contract as C
 from academic_core.domain.engineering.mathlab import mvexpr as mx
-from academic_core.ui.lab_view import PlotView
+from academic_core.ui.lab_view import PlotView, PlotView3D
 from academic_core.ui.workers import ServiceWorker
 
 #: §9: bloques 0 a 7 y los cuatro grupos de v2; cada operación en su bloque
@@ -211,6 +212,26 @@ def series_de(grafica) -> list[tuple[str, list[float], list[float]]]:
     return out
 
 
+def curvas_de_3d(grafica) -> list[tuple[str, list, list, list]]:
+    """Las polilíneas 3D para ``PlotView3D``, partidas en discontinuidades y NaN."""
+    out = []
+    for s in grafica.series3d if grafica else ():
+        n = len(s.xs)
+        cortes = [0, *sorted(i for i in set(s.discontinuities) if 0 < i < n), n]
+        for a, b in zip(cortes, cortes[1:]):
+            tramo = [(x, y, z) for x, y, z in zip(s.xs[a:b], s.ys[a:b], s.zs[a:b])
+                     if x == x and y == y and z == z]
+            if len(tramo) > 1:
+                out.append((s.name, [p[0] for p in tramo], [p[1] for p in tramo],
+                            [p[2] for p in tramo]))
+    return out
+
+
+def mallas_de_3d(grafica) -> list[tuple[str, int, int, list]]:
+    """Las mallas para ``PlotView3D`` tal cual (el visor salta los NaN)."""
+    return [(m.name, m.nu, m.nv, list(m.puntos)) for m in (grafica.mallas if grafica else ())]
+
+
 def copiar_texto(texto: str) -> None:
     """El texto al portapapeles: lo que se ve es lo que se copia."""
     from PySide6.QtWidgets import QApplication
@@ -376,6 +397,10 @@ class CalculadoraView(QWidget):
         self.descripcion = QLabel()
         self.descripcion.setWordWrap(True)
         self.descripcion.setAccessibleName("Descripción de la gráfica")
+        self.grafica3d = PlotView3D("Gráfica 3D")
+        self.descripcion3d = QLabel()
+        self.descripcion3d.setWordWrap(True)
+        self.descripcion3d.setAccessibleName("Descripción de la gráfica 3D")
 
         form = QFormLayout()
         form.addRow("Operación", self.operacion)
@@ -399,6 +424,11 @@ class CalculadoraView(QWidget):
         lf.addWidget(self.grafica, 1)
         lf.addWidget(self.descripcion)
         derecha.addTab(figura, "Gráfica")
+        figura3d = QWidget()
+        l3 = QVBoxLayout(figura3d)
+        l3.addWidget(self.grafica3d, 1)
+        l3.addWidget(self.descripcion3d)
+        derecha.addTab(figura3d, "Gráfica 3D")
         self.derecha = derecha
         split = QSplitter()
         split.addWidget(izquierda)
@@ -466,6 +496,12 @@ class CalculadoraView(QWidget):
         self.grafica.set_series(series_de(r.grafica))
         self.descripcion.setText(r.grafica.describe() if r.grafica else "este resultado no tiene gráfica")
         self.derecha.setTabEnabled(1, r.grafica is not None)
+        curvas, mallas = curvas_de_3d(r.grafica), mallas_de_3d(r.grafica)
+        self.grafica3d.set_datos(curvas, mallas)
+        hay3d = bool(curvas or mallas)
+        self.derecha.setTabEnabled(2, hay3d)
+        self.descripcion3d.setText(
+            r.grafica.describe() if hay3d else "este resultado no tiene gráfica 3D")
         self.btn_exportar.setEnabled(r.grafica is not None)
         self.btn_enviar.setEnabled(texto_enviable(r) is not None)
 
@@ -478,6 +514,9 @@ class CalculadoraView(QWidget):
         self.pasos.poner(None, self.nivel.currentText())
         self.grafica.set_series([])
         self.descripcion.setText("")
+        self.grafica3d.set_datos([], [])
+        self.descripcion3d.setText("")
+        self.derecha.setTabEnabled(2, False)
         self.btn_exportar.setEnabled(False)
         self.btn_enviar.setEnabled(False)
 

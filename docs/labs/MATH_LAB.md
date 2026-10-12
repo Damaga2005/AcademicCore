@@ -1469,6 +1469,8 @@ Pestañas por bloque (0 a 7, y **8 a 19 en v2**, agrupadas en «Discreta y códi
 
 **Interfaz, tercera tanda (2026-10-12).** Copiar el resultado al portapapeles, exportar la gráfica a PNG y enviar el resultado a otra calculadora (diálogo con buscador; entra la expresión exacta como entrada y cambia de pestaña). Persistencia por calculadora (operación, entrada, nivel) más pestaña actual, restaurada sin recalcular.
 
+**Interfaz, visor 3D (2026-10-12, D2 medido).** El contrato suma `Serie3D` y `Malla3D` (con discontinuidades y NaN como en 2D) y el motor emite lo que integra: el camino en circulación/línea escalar, la superficie en flujo/superficie escalar. `PlotView3D` es prototipo propio con Qt —rotación, perspectiva, ejes, malla con sombreado plano y pintor, leyenda y descripción— medido a 185 ms/fotograma con 576 cuadriláteros: basta para curvas y mallas paramétricas y no hace falta Qt Quick 3D por ahora. Pestaña «Gráfica 3D» solo cuando hay datos 3D.
+
 ---
 
 ## 10. Fases de entrega
@@ -1609,7 +1611,7 @@ Límites declarados al usuario: no hay demostraciones formales generales (la ind
 | # | Decisión | Resolución |
 |---|---|---|
 | D1 | ¿Dependencias opcionales? | ✅ **DECIDIDO:** vale toda librería que ayude a que el resultado sea correcto (SymPy, NumPy, SciPy, mpmath…), como **comprobadora independiente**; los pasos los da siempre el motor propio (§5.8). |
-| D2 | Visor 3D | ✅ **DECIDIDO (el usuario pidió «perfecto»):** se construye un prototipo del visor propio con Qt (malla, sombreado, ordenación en profundidad, rotación, regiones y normales) y se **mide**; si no alcanza calidad y fluidez suficientes, se pasa a Qt Quick 3D. La decisión final la toma la medición, no la preferencia. |
+| D2 | Visor 3D | ✅ **DECIDIDO (el usuario pidió «perfecto»):** se construye un prototipo del visor propio con Qt (malla, sombreado, ordenación en profundidad, rotación, regiones y normales) y se **mide**; si no alcanza calidad y fluidez suficientes, se pasa a Qt Quick 3D. La decisión final la toma la medición, no la preferencia. **Medido (2026-10-12):** `PlotView3D` con curvas y mallas paramétricas del motor, 576 cuadriláteros a 185 ms/fotograma en offscreen —suficiente para este uso, sin OpenGL ni Quick 3D—. Si un día hacen falta superficies implícitas o volúmenes, se reabre la medición. |
 | D3 | Prioridad de fases | ✅ **DECIDIDO:** el orden de §10 (lo de más uso primero), con los bloques E antes que los G. |
 | D4 | Alcance del nivel 0 | ✅ **DECIDIDO: completo** (aritmética, divisibilidad, combinatoria). |
 | D5 | Materiales reales | ✅ **Aportados** (carpeta del usuario, §14). Pasada sistemática hecha (§15). Regla: **no se borra ni modifica nada** de esa carpeta. |

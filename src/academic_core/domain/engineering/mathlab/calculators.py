@@ -4241,14 +4241,27 @@ def _vectorial_calc(peticion: C.Peticion) -> C.Resultado:
                               sello=sello, avisos=("revisa orientación e hipótesis",))
     else:
         raise C.error("BAD_INPUT", f"cálculo desconocido «{calculo}»")
+    grafica = None
+    if calculo in ("circulacion", "linea_escalar") and "curva" in e:
+        curvas = VE.grafica_curva(e["curva"])
+        if curvas:
+            grafica = C.Graph(series3d=tuple(curvas),
+                              description="el camino parametrizado que se recorre")
+    elif calculo in ("flujo", "superficie_escalar") and "superficie" in e:
+        mallas = VE.grafica_superficie(e["superficie"])
+        if mallas:
+            grafica = C.Graph(mallas=tuple(mallas),
+                              description="la superficie parametrizada que se integra")
     if all(v.exacto is not None for v in valores):
         sello = V.Seal(V.VERIFIED, "primitivas comprobadas y cuadratura independiente"
                        + ("; los dos lados del teorema coinciden" if len(valores) > 1 else ""),
                        texto)
-        return _finalizar(peticion, trace, texto, aproximado=valores[0].numerico, sello=sello)
+        return _finalizar(peticion, trace, texto, aproximado=valores[0].numerico, sello=sello,
+                          grafica=grafica)
     sello = V.Seal(V.NUMERIC_ONLY, "cuadratura tanh-sinh", texto)
     return _finalizar(peticion, trace, texto, aproximado=valores[0].numerico, sello=sello,
-                      avisos=("sin primitiva exacta en algún paso: valor numérico",))
+                      avisos=("sin primitiva exacta en algún paso: valor numérico",),
+                      grafica=grafica)
 
 
 def _operadores_calc(peticion: C.Peticion) -> C.Resultado:

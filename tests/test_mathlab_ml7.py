@@ -103,6 +103,55 @@ def test_cuadrica_clasifica():
     assert r.sello.verdict == "verificado" and "hiperboloide" in r.exacto
 
 
+def test_grafica_3d_curva_sobre_la_helice():
+    series = VE.grafica_curva(HELICE)
+    assert len(series) == 1
+    s = series[0]
+    assert len(s.xs) == 201 and not s.discontinuities
+    for x, y, z in zip(s.xs, s.ys, s.zs):
+        assert abs(x * x + y * y - 1) < 1e-9 and 0 <= z <= 2 * math.pi + 1e-9
+
+
+def test_grafica_3d_curva_plana_va_en_z_cero():
+    (s,) = VE.grafica_curva(CIRC)
+    assert all(z == 0 for z in s.zs) and len(s.xs) == 201
+
+
+def test_grafica_3d_curva_con_polo_se_parte():
+    (s,) = VE.grafica_curva({"r": ["sqrt(t-1)", "t", "0"], "a": 0, "b": 3})
+    assert s.discontinuities, "lo no real tiene que partir la polilínea, no cruzarlo"
+    assert any(x != x for x in s.xs)
+
+
+def test_grafica_3d_superficie_en_la_esfera():
+    (m,) = VE.grafica_superficie(ESFERA)
+    assert (m.nu, m.nv, len(m.puntos)) == (25, 25, 625)
+    assert max(abs(x * x + y * y + z * z - 1) for x, y, z in m.puntos) < 1e-9
+
+
+def test_grafica_3d_limites_malos_no_dan_nada():
+    assert VE.grafica_curva({"r": ["t", "t", "t"], "a": 1, "b": 0}) == []
+    assert VE.grafica_superficie({"r": ["u", "v", "0"],
+                                  "limites": [["u", 0, 1], ["v", 0, 1]],
+                                  "orientacion": 2}) == []
+
+
+def test_calculadora_vectorial_emite_3d():
+    import academic_core.domain.engineering.mathlab as ML
+
+    r = ML.calcular(ML.Peticion("vectorial", {"calculo": "circulacion",
+                                              "campo": ["-y", "x", "0"], "curva": HELICE}))
+    assert r.grafica is not None and len(r.grafica.series3d) == 1
+    assert "tramo 1" in r.grafica.describe()
+    r = ML.calcular(ML.Peticion("vectorial", {"calculo": "flujo", "campo": ["x", "y", "z"],
+                                              "superficie": ESFERA}))
+    assert r.grafica is not None and len(r.grafica.mallas) == 1
+    assert "25×25" in r.grafica.describe()
+    r = ML.calcular(ML.Peticion("vectorial", {"calculo": "potencial",
+                                              "campo": ["2*x*y", "x^2"]}))
+    assert r.grafica is None
+
+
 def test_parametriza_curvas():
     r = VE.parametriza({"tipo": "circunferencia", "r": 3})
     assert r["r"][0] == "0+3*cos(t)"

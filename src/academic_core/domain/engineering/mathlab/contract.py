@@ -143,6 +143,32 @@ class Serie:
 
 
 @dataclass(frozen=True)
+class Serie3D:
+    """One 3D polyline in a graph, as data (a parametrized curve sampled)."""
+
+    name: str
+    xs: tuple[float, ...]
+    ys: tuple[float, ...]
+    zs: tuple[float, ...]
+    discontinuities: tuple[int, ...] = ()
+
+
+@dataclass(frozen=True)
+class Malla3D:
+    """A parametric surface patch as a grid, as data.
+
+    ``nu × nv`` points row-major over (u, v); a quad with any non-finite corner
+    is not drawn. Normals and shading are the viewer's job (painting math, not
+    engine data): what the engine guarantees is that finite points lie on r(u,v).
+    """
+
+    name: str
+    nu: int
+    nv: int
+    puntos: tuple[tuple[float, float, float], ...] = ()
+
+
+@dataclass(frozen=True)
 class Graph:
     """A graph described as data, with the text alternative of §6."""
 
@@ -150,6 +176,8 @@ class Graph:
     x_label: str = ""
     y_label: str = ""
     description: str = ""  # required: accessibility, §6
+    series3d: tuple[Serie3D, ...] = ()
+    mallas: tuple[Malla3D, ...] = ()
 
     def describe(self) -> str:
         head = self.description or "gráfica"
@@ -158,6 +186,12 @@ class Graph:
                 continue
             lo, hi = min(s.ys), max(s.ys)
             head += f"; «{s.name}» va de {lo:.6g} a {hi:.6g} en {len(s.ys)} puntos"
+        for s in self.series3d:
+            xs = [p for p in s.xs if p == p]
+            head += f"; curva «{s.name}» en {len(xs)} puntos 3D"
+        for m in self.mallas:
+            validos = sum(1 for p in m.puntos if all(c == c for c in p))
+            head += f"; superficie «{m.name}» en malla {m.nu}×{m.nv} ({validos} puntos)"
         return head
 
 

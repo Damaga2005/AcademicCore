@@ -502,6 +502,11 @@ documents, hostile strings/addresses/schemas.
   término con tres usos (resto grande, denso tras Ferrari, final del fallback).
   Ninguno está en N-110 y el paquete certificado sigue intacto; la suite completa
   sigue verde. Detalle en el §6 octies de la certificación de MathLab.
+- **El §7 de MathLab (2026-10-12).** `mathlab/contract.py` (`Serie3D`, `Malla3D`),
+  `mathlab/vectorial.py` (muestreo), `mathlab/calculators.py` (emisión) y
+  `ui/` (buscador, leyenda, cursor al error, copiar/exportar/enviar,
+  persistencia, visor 3D). Nada en N-110; paquete certificado intacto; suite
+  completa verde. Detalle en el §6 nonies de la certificación de MathLab.
 
 - F8-H, F8-I (x2 files), F8-J, F8-K, F8-L, F8-M suites: green
   (N-108, subprocess, `not slow`).
