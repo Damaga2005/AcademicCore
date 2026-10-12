@@ -213,7 +213,7 @@ def _factoriza_mono(p):
             q1, q2 = split
             if all(x[1] ** 2 - 4 * x[0] < 0 for x in (q1, q2)):
                 return factores + [Factor(q1, 1), Factor(q2, 1)]
-    return factores + _sin_raices_racionales(p)
+    return factores + _sin_raices_racionales(p, ya_hay=bool(factores))
 
 
 def _raiz_racional(q: Fraction) -> Fraction | None:
@@ -254,11 +254,18 @@ def _biquedrada_irracional(p) -> bool:
             and p[0] > 0 and p[2] == 0 and _raiz_racional(p[0]) is None)
 
 
-def _sin_raices_racionales(p: list[Fraction]) -> list[Factor]:
+def _sin_raices_racionales(p: list[Fraction], ya_hay: bool = False) -> list[Factor]:
     """Lo que queda sin raíces racionales, partido en cuadráticos sobre ℚ y, a lo
     sumo, cuárticos bicuadrados x⁴ + Px² + s². Las raíces complejas (Durand-Kerner)
     solo PROPONEN los factores, x² − 2Re(z)·x + |z|² por cada par conjugado y sus
-    productos dos a dos; cada uno se acepta solo si divide EXACTAMENTE en ℚ."""
+    productos dos a dos; cada uno se acepta solo si divide EXACTAMENTE en ℚ.
+
+    ``ya_hay`` dice si _factoriza_mono ya encontró factores lineales o
+    cuadráticos antes de llamar: el resto grande solo se acepta como factor
+    «raíces» cuando es mixto. El puro (x⁸+1) tiene que seguir levantando para
+    que lo coja la extensión, que lo parte bonito sobre ℚ(√2); si se aceptara
+    aquí saldría opaco por RootSum siendo correcto, que es peor.
+    """
     from academic_core.domain.engineering.mathlab import algebra as AL
 
     falla = _no("el denominador no se factoriza sobre ℚ en lineales, cuadráticos "
@@ -279,8 +286,10 @@ def _sin_raices_racionales(p: list[Fraction]) -> list[Factor]:
         # Se devuelve antes de Durand-Kerner, que aquí no hace falta para nada.
         return [Factor(tuple(p), 1)]
     zs = AL.raices_complejas(p)
-    if any(abs(z.imag) <= 1e-9 for z in zs):
+    if len(p) < 7 and any(abs(z.imag) <= 1e-9 for z in zs):
         raise falla          # raíz real irracional: no da un cuadrático sobre ℚ
+        # (con grado ≥ 6 no se rechaza: la suma sobre raíces no necesita
+        # cuadráticos sobre ℚ y vale igual con raíces reales)
     pares = [(-2 * z.real, abs(z) ** 2) for z in zs if z.imag > 0]
 
     def q(*c):
@@ -312,6 +321,15 @@ def _sin_raices_racionales(p: list[Fraction]) -> list[Factor]:
                 usados |= {i, j}
                 p = cociente
     if len(p) == 5 and _bicuadrada(p):
+        factores.append(Factor(tuple(p), 1))
+        p = [Fraction(1)]
+    if len(p) >= 7 and p[-1] == 1 and (ya_hay or factores):
+        # Resto grande (grado ≥ 6) en denominador MIXTO —ya salió algo por
+        # lineales o por pares exactos— que integra la suma sobre sus raíces.
+        # Da igual si es irreducible o si trae cuadráticas con raíces reales:
+        # los residuos no lo miran. El puro no se acepta aquí aunque cumpla
+        # todo lo demás: x⁸+1 lo parte la extensión y x⁶+x+1 lo coge el fallback,
+        # y en los dos casos opacarlo por RootSum sería correcto y peor.
         factores.append(Factor(tuple(p), 1))
         p = [Fraction(1)]
     if len(p) != 1:
@@ -1242,17 +1260,59 @@ def _integra_cuartico(poli, N, x: str, trace) -> mx.Expr | None:
 
 def _integra_cuartico_factor(poli, N, x: str, trace) -> mx.Expr:
     """Un factor cuártico sin repeticiones: bicuadrado por su tabla, general por
-    Ferrari. Lo que no es ni una cosa ni la otra se dice, no se integra a ojo."""
+    Ferrari, y si no cabe por suma sobre sus raíces. Lo que no es ni una cosa
+    ni la otra se dice, no se integra a ojo."""
     if _bicuadrada(list(poli)):
         return _integra_bicuadrada(poli, N, x, trace)
     if _es_cuartico(poli):
         primitiva = _integra_cuartico(poli, N, x, trace)
         if primitiva is None:
-            raise _no("el cuártico " + mx.text(_poly_expr(list(poli), x)) +
-                      " no se deja partir por Ferrari")
+            # La matemática sale pero la respuesta no cabe: la suma sobre las
+            # raíces dice lo mismo en 300 caracteres. No es un apaño, es la
+            # misma identidad (residuos) en otra notación.
+            return _termino_raices(poli, N, x, trace)
         return primitiva
     raise _no("el factor " + mx.text(_poly_expr(list(poli), x)) +
               " no es un cuártico mónico")
+
+
+def _termino_raices(poli, N, x: str, trace) -> mx.Expr:
+    """∫N/P con P libre de repeticiones, como suma sobre sus raíces (RootSum).
+
+    Con P sin repeticiones, N/P = Σ_r N(r)/P′(r)·1/(y−r) y la primitiva es
+    Σ_r N(r)/P′(r)·ln(y−r), con logaritmo complejo —con ln|·| y residuo complejo
+    la derivada daría Re(1/(y−r)) y no cuadraría; eso se midió en el prototipo—.
+    El nodo se evalúa a la parte real de la suma, que siempre es primitiva real.
+    No hay traslación ni ramas: vale para cualquier grado y cualquier forma, y
+    ocupa lo que el polinomio más el cuerpo, no lo que los radicales repetidos.
+
+    Quien llama ya dividió (grado N < grado P); si no, o si P tiene repeticiones,
+    se dice en vez de integrarlo mal: con repeticiones los residuos no valen y
+    hace falta Hermite primero.
+    """
+    P = [Fraction(c) for c in poli]
+    Nn = [Fraction(c) for c in N]
+    if len(Nn) >= len(P):
+        raise _no("la suma sobre raíces necesita grado N < grado P: dividir primero")
+    if len(RZ._mcd(P, RZ._deriv(P))) > 1:
+        raise _no("la suma sobre raíces necesita P sin repeticiones: Hermite primero")
+    lider = P[-1]
+    P = [c / lider for c in P]
+    Nn = [c / lider for c in Nn]
+    # ligada; substitute/variables/evaluate la tratan como tal, así que aunque el
+    # integrando traiga una r libre no se tocan. Y si se integra respecto de r,
+    # la ligada es s para no dejar la respuesta sin variable libre visible.
+    r = "r" if x != "r" else "s"
+    Y = mx.Sym(x)
+    Nt = _poly_expr(Nn, r)
+    Pp = _poly_expr([P[k] * k for k in range(1, len(P))], r)
+    cuerpo = mx.Mul(mx.Div(Nt, Pp), mx.Call("ln", (mx.Sub(Y, mx.Sym(r)),)))
+    nodo = mx.RootSum(_poly_expr(P, r), r, cuerpo)
+    trace.regla("fracciones.raices",
+                f"Σ sobre las raíces de {mx.text(_poly_expr(P, x))}",
+                why="fracciones parciales sobre el cuerpo de descomposición, escritas "
+                    "sin desarrollar: cada raíz aporta su residuo por su logaritmo")
+    return nodo
 
 
 def _es_cubico(D) -> bool:
@@ -1361,6 +1421,24 @@ def _fracciones_cubico(entera, N, D, x: str, trace) -> "Fracciones":
     trace.regla("fracciones.primitiva", f"∫ = {mx.text(primitiva)} + C",
                 why="una raíz real exacta del cúbico y la tabla del cuadrático que queda")
     return Fracciones(list(entera), [("cubico", list(D), list(N), 1)], primitiva)
+
+
+def _fracciones_raices(entera, N, D, x: str, trace) -> "Fracciones":
+    """N/D con D libre de repeticiones que nadie sabe partir, envuelto en el mismo
+    tipo que el camino de ℚ.
+
+    Es el último recurso del fallback: factoriza no lo parte (o lo parte con un
+    resto grande), no es cúbico, no tiene repeticiones que quitar y la extensión
+    tampoco lo parte. La suma sobre las raíces no necesita partir nada, así que
+    aquí sale lo que en todos los demás caminos es imposible por forma.
+    """
+    primitiva = _termino_raices(D, N, x, trace)
+    desc = f"({mx.text(_poly_expr(N, x))})/({mx.text(_poly_expr(D, x))})"
+    trace.regla("fracciones.descomposicion", f"integrando = {desc}")
+    primitiva = _mas_entera(entera, primitiva, x)
+    trace.regla("fracciones.primitiva", f"∫ = {mx.text(primitiva)} + C",
+                why="cada raíz aporta su residuo por su logaritmo, sin desarrollar")
+    return Fracciones(list(entera), [("raices", list(D), 1, *N)], primitiva)
 
 
 def _fracciones_hermite_extension(entera, N, D, x: str, trace) -> "Fracciones":
@@ -1606,6 +1684,9 @@ class Fracciones:
             elif t[0] == "cuartico":
                 partes.append(f"({mx.text(_poly_expr(list(t[3:]), x))})/"
                               f"({mx.text(_poly_expr(list(t[1]), x))})")
+            elif t[0] == "raices":
+                partes.append(f"({mx.text(_poly_expr(list(t[3:]), x))})/"
+                              f"({mx.text(_poly_expr(list(t[1]), x))})")
             elif t[0] == "ext":
                 partes.append(f"({mx.text(_poly_expr(list(t[2]), x))})/"
                               f"({mx.text(_poly_expr(list(t[1]), x))})")
@@ -1645,14 +1726,18 @@ def fracciones_simples(N: list[Fraction], D: list[Fraction], x: str,
         # irreducible sobre ℚ no significa irreducible en todas partes: x⁸+1 se
         # parte sobre ℚ(√2) y x³+2 tiene la raíz exacta ∛2. Y un factor repetido
         # puede no impedir nada si la repetición se quita antes. Se prueban las
-        # tres cosas, de la más específica a la más general.
+        # cosas de la más específica a la más general, y lo último es la suma
+        # sobre las raíces: vale para cualquier grado porque no necesita forma.
         cubico = _fracciones_cubico(entera, N, D, x, trace)
         if cubico is not None:
             return cubico
         con_repetidos = _fracciones_hermite_extension(entera, N, D, x, trace)
         if con_repetidos is not None:
             return con_repetidos
-        return _fracciones_extension_externa(entera, N, D, x, trace)
+        try:
+            return _fracciones_extension_externa(entera, N, D, x, trace)
+        except UnsupportedError:
+            return _fracciones_raices(entera, N, D, x, trace)
     texto_fact = " · ".join(
         f"({mx.text(_poly_expr(list(f.poli), x))})" + (f"^{f.multiplicidad}" if f.multiplicidad > 1 else "")
         for f in factores)
@@ -1669,6 +1754,10 @@ def fracciones_simples(N: list[Fraction], D: list[Fraction], x: str,
                 # multiplicidad > 1 las columnas de dos potencias salían idénticas
                 # —las dos usaban D/f— y el sistema quedaba singular sin motivo
                 incognitas.extend(("Q", f, j, k) for k in range(4))
+            elif len(f.poli) >= 7:
+                # el resto grande (grado ≥ 6) que integra la suma sobre raíces:
+                # d incógnitas, una por coeficiente del numerador sobre el factor
+                incognitas.extend(("R", f, j, k) for k in range(len(f.poli) - 1))
             else:
                 incognitas.append(("B", f, j, 0))
                 incognitas.append(("C", f, j, 0))
@@ -1677,7 +1766,7 @@ def fracciones_simples(N: list[Fraction], D: list[Fraction], x: str,
     Dm = [c / lider for c in D]
     for kind, f, j, k in incognitas:
         resto, _ = RZ._divmod(Dm, _pow(list(f.poli), j))
-        if kind == "Q":
+        if kind in ("Q", "R"):
             col = _mul(resto, [Fraction(0)] * k + [Fraction(1)])
         else:
             col = _mul(resto, [Fraction(0), Fraction(1)]) if kind == "B" else resto
@@ -1705,6 +1794,10 @@ def fracciones_simples(N: list[Fraction], D: list[Fraction], x: str,
         elif kind == "Q" and k == 0:
             terminos.append(("cuartico", list(f.poli), j, *valores[i:i + 4]))
             i += 4
+        elif kind == "R" and k == 0:
+            d = len(f.poli) - 1
+            terminos.append(("raices", list(f.poli), j, *valores[i:i + d]))
+            i += d
     terminos = [t for t in terminos if any(v != 0 for v in t[3:])]
     primitiva = _integra(entera, terminos, x, trace)
     frac = Fracciones(entera, terminos, primitiva)
@@ -1855,7 +1948,16 @@ def _integra(entera, terminos, x: str, trace=None) -> mx.Expr:
     if any(integral):
         total = _poly_expr(integral, x)
     for t in terminos:
-        if t[0] == "cuartico":
+        if t[0] == "raices":
+            _, poli, j, *N = t
+            if j == 1:
+                term = _termino_raices(poli, N, x, trace)
+            else:
+                term = _integra_repetido(poli, N, j, x, trace)
+                if term is None:
+                    raise _no("el factor repetido " + mx.text(_poly_expr(list(poli), x)) +
+                              " no se deja reducir por Hermite")
+        elif t[0] == "cuartico":
             _, poli, j, *N = t
             if j == 1:
                 term = _integra_cuartico_factor(poli, N, x, trace)

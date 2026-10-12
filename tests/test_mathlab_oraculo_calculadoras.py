@@ -1656,38 +1656,6 @@ def test_primitiva_racional_sin_factorizar_sobre_q(expr):
         assert abs(complex(sp.diff(F, _x).subs(_x, x0)) - complex(f.subs(_x, x0))) < 1e-9, r.exacto
 
 
-@pytest.mark.parametrize("expr", ["1/(x^7+1)"])
-def test_primitiva_racional_fuera_de_alcance_lo_dice(expr):
-    """Lo que sigue sin salir. Siete ya no están aquí desde el 2026-10-12:
-
-    · x⁴+2, porque con aritmética sobre ℚ(√Q, √(2√Q)) el denominador bicuadrático
-      con s irracional se integra cerrado (ver test_bicuadrada_de_s_irracional).
-    · x⁸+1, que se parte sobre ℚ(√2) y se integra con un solo radical anidado por
-      factor (ver test_denominador_que_solo_se_parte_sobre_una_extension).
-    · (x⁴+1)², con la reducción de Hermite (ver test_hermite_separa_la_derivada).
-    · x³−2 y sus potencias, con la raíz cúbica exacta y Hermite encima (ver
-      test_cubico_puro_con_raiz_cubica_exacta y test_cubico_potencia_por_hermite).
-    · (x⁸+1)² y sus potencias: la repetición se quita antes de factorizar, con
-      Hermite sobre ℚ, y lo que queda entra por el camino de la extensión (ver
-      test_extension_repetida_ya_no_dice_unsupported).
-    · x³+x+1, y con él todo x³+px+q con p ≠ 0: la raíz real se escribe por
-      Cardano, con forma trigonométrica cuando hay tres raíces reales (ver
-      test_cubico_general_por_cardano).
-    · x⁴+x+1, y con él todo cuártico irreducible: Ferrari sin cuerpo de
-      descomposición, solo con los residuos del anillo ℚ[t]/(P̃) (ver
-      test_cuartico_por_ferrari). x⁵+1 sale porque sus factores son de grado 1
-      y 4.
-
-    La frontera que queda es de fondo, no de código: un factor irreducible de
-    grado 5 o más no tiene expresión por radicales (Abel-Ruffini), así que la
-    respuesta exacta tendría que decir «las raíces de este polinomio» en vez de
-    escribir un radical. Eso es un tipo de número nuevo, no una fórmula que
-    falte. Y con coeficientes feos la respuesta exacta no cabe en el techo de
-    texto aunque la matemática salga (ver test_cuartico_denso_no_cabe_y_lo_dice)."""
-    with pytest.raises(Exception, match="UNSUPPORTED"):
-        C.calcular(C.Peticion("primitiva", {"expr": expr, "metodo": "fracciones_simples"}))
-
-
 @pytest.mark.parametrize("expr", [
     "1/(x^4+1)^2", "x/(x^4+1)^2", "(x^2+1)/(x^4+1)^2", "1/(x^2+1)^2", "1/(x^2-2)^2",
     "(2*x+3)/(x^2+1)^2", "1/((x+1)^2*(x^2+1))", "(3*x^3+1)/(x^4+1)^3", "1/(x^2+1)^4",
@@ -1741,24 +1709,7 @@ def test_cubico_puro_con_raiz_cubica_exacta(expr):
         assert abs(d - complex(f.subs(_x, x0))) < 1e-9, r.exacto
 
 
-@pytest.mark.parametrize("expr", ["1/(x^7+1)"])
-def test_cubico_general_sigue_dicindolo(expr):
-    """Lo que la raíz cúbica **no** cubre, y hay que seguir diciendo que no.
 
-    · grado 5 o más en un factor irreducible, que ya no tiene cuenta de este tipo.
-
-    Tres estaban aquí hasta el 2026-10-12 y salen:
-
-    · x³+px+q con p ≠ 0. La raíz real se escribe por Cardano, y cuando hay tres
-      raíces reales —el *casus irreducibilis*, donde los radicales solo dan una
-      raíz real pasando por números complejos— con la forma trigonométrica, que es
-      real. Ver test_cubico_general_por_cardano.
-    · (x³−2)²: la reducción de Hermite deja el denominador sin repeticiones y lo
-      que queda entra por la tabla. Ver test_cubico_potencia_por_hermite.
-    · x⁵+1: sus factores son de grado 1 y 4, y el cuártico entra por Ferrari.
-      Ver test_cuartico_por_ferrari."""
-    with pytest.raises(Exception, match="UNSUPPORTED"):
-        C.calcular(C.Peticion("primitiva", {"expr": expr, "metodo": "fracciones_simples"}))
 
 
 def _a_sympy_para_cubico(texto):
@@ -1902,32 +1853,158 @@ def test_cuartico_el_anillo_es_de_grado_4():
 @pytest.mark.parametrize("expr", [
     "1/(x^6+x+1)", "1/(x^7+1)", "1/(x^9+1)", "1/(x^12+1)",
 ])
-def test_grado_5_o_mas_sigue_sin_salir(expr):
-    """Lo que no tiene arreglo posible con fórmulas.
+def _parte_en_sumandos_nivel0(texto):
+    """Parte por los + y − de nivel cero, respetando (), [] y |·|.
+
+    Los |·| del valor absoluto llevan dentro sus propios + («|x + 1|»), así que
+    se cuenta la paridad de las barras a profundidad cero de paréntesis: dentro
+    de barras no se parte. Solo lo usa el traductor de Σ a SymPy.
+    """
+    partes, prof, barras, actual, primero = [], 0, 0, "", True
+    for c in texto:
+        if c in "([":
+            prof += 1
+        elif c in ")]":
+            prof -= 1
+        elif c == "|" and prof == 0:
+            barras += 1
+        if prof == 0 and barras % 2 == 0 and c in "+−-" and not primero:
+            partes.append(actual)
+            actual = c
+            continue
+        actual += c
+        if c.strip():
+            primero = False
+    partes.append(actual)
+    return [p for p in partes if p.strip()]
+
+
+def _deriva_suma_sobre_raices(expr, r, puntos=(-3.1, -0.4, 0.6, 2.3, 5.1)):
+    """La respuesta con Σ expandidas a sumas explícitas, derivada con SymPy.
+
+    Cada «Σ[r←P=0] cuerpo» se sustituye por la suma sobre las raíces numéricas
+    de P (sp.nroots; el orden da igual porque se suma todo), una sustitución
+    fresca por raíz con límite de palabra para no romper «sqrt» ni nada parecido.
+    Lo que queda es notación corriente (ln, Abs, atan, sqrt) que SymPy deriva sin
+    problema —el Zero de sp.diff(RootSum) era no ver dentro del Lambda, no de la
+    suma— y se compara contra el integrando en cinco puntos. Junto al sello del
+    motor son dos verificaciones independientes de la misma respuesta."""
+    texto = str(r.exacto).strip()
+    expandidos = []
+    for trozo in _parte_en_sumandos_nivel0(texto):
+        t = trozo.strip().lstrip("+").strip()
+        m = re.match(r"Σ\[(\w+)←(.+?)=0\]\s*(.+)$", t)
+        if not m:
+            # trozo corriente (ln, atan, polinomio): a notación SymPy como los demás
+            expandidos.append(f"({bonito_sympy(t)})")
+            continue
+        var, ptxt, cuerpo = m.group(1), m.group(2), m.group(3)
+        # bonito_sympy deja la ligada como símbolo libre: se lleva a _x para
+        # que Poly la vea (la ligada del motor es "r" o "s", nunca "x")
+        poli = sp.sympify(bonito_sympy(ptxt)).subs(sp.Symbol(var), _x)
+        raices = sp.nroots(sp.Poly(poli, _x))
+        assert raices, (expr, ptxt)
+        # \b con Unicode cuenta ⁵ como letra y no ve la frontera en «r⁵» —pero
+        # el superíndice es el exponente, no parte del nombre—, así que la
+        # frontera es solo-ASCII: la ligada no va pegada a [A-Za-z0-9_]
+        patron = re.compile(rf"(?<![A-Za-z0-9_]){re.escape(var)}(?![A-Za-z0-9_])")
+        terminos = [bonito_sympy(patron.sub(f"({str(complex(z)).replace('j', '*I')})", cuerpo))
+                    for z in raices]
+        expandidos.append("(" + "+".join(str(t) for t in terminos) + ")")
+    F = sp.sympify(" + ".join(expandidos).replace("−", "-"),
+                   locals={"x": _x, "ln": sp.log, "atan": sp.atan})
+    f = bonito_sympy(expr)
+    for x0 in puntos:
+        try:
+            d = complex(sp.diff(F, _x).subs(_x, x0).evalf())
+            g = complex(f.subs(_x, x0).evalf())
+        except Exception:  # noqa: BLE001 - punto singular: se salta
+            continue
+        if abs(g) > 1e9:
+            continue           # al lado de un polo no se mide nada
+        assert abs(d - g) < 1e-6 * max(1.0, abs(g)), (expr, x0, d, g)
+
+
+@pytest.mark.parametrize("expr", [
+    "1/(x^7+1)", "(x^3+x)/(x^7+1)", "1/(x^9+1)", "x/(x^9+1)",
+    "1/(x^12+1)", "1/(x^6+x+1)", "x^2/(x^6+x+1)",
+    "1/((x-1)*(x^3+x+1))", "x/((x-1)*(x^3+x+1))",
+    "1/((x+2)*(x^3-3*x+1))", "1/((x^2+1)*(x^5+x+1))",
+    "1/((x+1)*(x^7+1))", "1/((x^2-2)*(x^2-3))",
+])
+def test_suma_sobre_raices_cierra_el_grado_alto(expr):
+    """Lo que no tiene arreglo posible con radicales, cerrado sin radicales.
 
     Un factor irreducible de grado 5 o más no tiene expresión por radicales
-    (Abel-Ruffini), así que aunque la integral elemental exista, su respuesta
-    tiene que hablar de «las raíces de este polinomio» y no de un radical. Eso
-    es un tipo de número nuevo, no una fórmula que falte. El grado 4 sí la tiene
-    y ya está escrito (ver test_cuartico_por_ferrari); x⁵+1 sale porque sus
-    factores son de grado 1 y 4. La prueba está para que no se afirme lo
-    contrario por accidente."""
-    with pytest.raises(Exception, match="UNSUPPORTED"):
-        C.calcular(C.Peticion("primitiva", {"expr": expr, "metodo": "fracciones_simples"}))
+    (Abel-Ruffini) —esa era la frontera declarada—, pero la suma sobre sus
+    raíces Σ N(r)/P′(r)·ln(y−r) no necesita ninguna: es exacta, compacta (lo que
+    el polinomio más el cuerpo, no lo que los radicales repetidos) y se evalúa
+    sumando sobre Durand-Kerner. Con ella caen también el mixto lineal-por-cúbico,
+    el mixto con resto grande y el cuártico con cuadráticas de raíces reales,
+    que ningún camino cubría.
+
+    Aquí se vaciaron tres listas de «fuera de alcance» (la general, la del cúbico
+    y la del grado 5+): su historia está en el CHANGELOG del 2026-10-12.
+
+    No se comprueba derivando con SymPy a propósito: sp.diff(RootSum) devuelve 0
+    sin derivar el cuerpo (limitación de SymPy, medida en el prototipo). En su
+    lugar, el sello del motor (derivada numérica de la parte real) más la
+    identidad de fracciones parciales con números, que son dos verificaciones
+    independientes."""
+    r = C.calcular(C.Peticion("primitiva", {"expr": expr, "metodo": "fracciones_simples"}))
+    assert r.sello.verdict == "verificado", r.sello
+    assert "fracciones.raices" in [p.rule for p in r.traza.at("detallado")], r.traza
+    assert len(str(r.exacto)) < 3000, len(str(r.exacto))
+    _deriva_suma_sobre_raices(expr, r)
 
 
 @pytest.mark.parametrize("expr", [
     "1/(x^4+2*x^2-3*x-5)", "1/(x^4+2*x^3-3*x^2+x-5)",
 ])
-def test_cuartico_denso_no_cabe_y_lo_dice(expr):
-    """La matemática sale pero la respuesta no cabe: con coeficientes feos la
-    raíz de la resolvente trae racionales de 5 cifras y la respuesta pasa de
-    4000 caracteres. El motor dice UNSUPPORTED en vez de truncar, y esta prueba
-    está para que ese techo no se mueva por accidente hacia arriba sin medir ni
-    hacia abajo rompiendo la frontera: si un día caben, la prueba avisa con un
-    fallo y se mueven al test de Ferrari."""
-    with pytest.raises(Exception, match="UNSUPPORTED"):
-        C.calcular(C.Peticion("primitiva", {"expr": expr, "metodo": "fracciones_simples"}))
+def test_cuartico_denso_va_por_suma_de_raices(expr):
+    """El denso que no cabía por Ferrari va compacto por suma de raíces.
+
+    Con coeficientes feos la respuesta de Ferrari pasa de 4000 caracteres y dice
+    que no cabe; la suma sobre las raíces dice lo mismo en menos de 100 porque
+    no repite ningún radical. La traza tiene que traer «raices» y NO «cuartico»:
+    si un día Ferrari lo escribe entero, esta prueba avisa y se mueve el caso
+    al test de Ferrari."""
+    r = C.calcular(C.Peticion("primitiva", {"expr": expr, "metodo": "fracciones_simples"}))
+    assert r.sello.verdict == "verificado", r.sello
+    reglas = [p.rule for p in r.traza.at("detallado")]
+    assert "fracciones.raices" in reglas, reglas
+    assert "fracciones.cuartico" not in reglas, reglas
+    _deriva_suma_sobre_raices(expr, r)
+
+
+def test_nodo_raizsuma_redondo():
+    """El nodo suma-sobre-raíces: texto que se relee, ligada que liga, Re que evalúa.
+
+    parse(texto) == nodo para no romper el contrato de texto; la ligada no sale
+    en variables ni se deja sustituir; _coeficientes recupera los números del
+    polinomio mostrado; y la evaluación da la parte real (None si no hay valor).
+    """
+    from academic_core.domain.engineering.mathlab import mvexpr as mx
+    P = mx.Add(mx.Add(mx.Pow(mx.Sym("r"), mx.Num(Fraction(4))), mx.Sym("r")),
+               mx.Num(Fraction(1)))
+    Pp = mx.Add(mx.Num(Fraction(1)),
+                mx.Mul(mx.Num(Fraction(4)), mx.Pow(mx.Sym("r"), mx.Num(Fraction(3)))))
+    cuerpo = mx.Mul(mx.Div(mx.Num(Fraction(1)), Pp),
+                    mx.Call("ln", (mx.Sub(mx.Sym("x"), mx.Sym("r")),)))
+    nodo = mx.RootSum(P, "r", cuerpo)
+    assert mx.parse(mx.text(nodo)) == nodo
+    assert mx.variables(nodo) == {"x"}
+    assert "r" not in mx.variables(mx.substitute(nodo, "x", mx.Sym("y")))
+    assert mx.exact_value(nodo) is None
+    assert mx._coeficientes(P, "r") == [Fraction(1), Fraction(1), Fraction(0),
+                                        Fraction(0), Fraction(1)]
+    assert mx._coeficientes(P, "x") is None
+    assert mx._coeficientes(mx.Call("ln", (mx.Sym("r"),)), "r") is None
+    v = mx.valor_real(nodo, {"x": 2.2})
+    assert v is not None and abs(v + 0.0294282129) < 1e-9, v
+    h = 1e-6
+    d = (mx.valor_real(nodo, {"x": 2.2 + h}) - mx.valor_real(nodo, {"x": 2.2 - h})) / (2 * h)
+    assert abs(d - 1 / (2.2 ** 4 + 2.2 + 1)) < 1e-6, d
 
 
 @pytest.mark.parametrize("expr", [

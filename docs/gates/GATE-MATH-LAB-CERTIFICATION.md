@@ -295,6 +295,27 @@ cierra el grado 4 salvo tamaño.
   lineal-por-cúbico como factor del camino de ℚ (el cúbico como camino propio ya
   estaba, como factor aún no).
 
+## 6 octies. Cierre total con suma sobre raíces (2026-10-12)
+
+Los tres restos del §3 cierran con una sola pieza y no queda ninguna primitiva
+racional sin cerrar.
+
+- **El nodo `mx.RootSum` y por qué es exacto.** Σ N(r)/P′(r)·ln(y−r) con Ln
+  complejo: con ln|·| la derivada daría Re(1/(y−r)) con residuo complejo y no
+  cuadraría (medido en el prototipo con las dos formas). El nodo vale su parte
+  real, que siempre es primitiva real donde la suma es suave. Contrato de texto
+  intacto (parsea y relee), ligada que liga, `_coeficientes` exacto.
+- **Tres usos, un teorema.** Resto grande del camino de ℚ, denso tras Ferrari y
+  final del fallback tras la extensión. La aceptación del resto grande es solo
+  mixta para no robarle x⁸+1 a la extensión —la primera versión lo robaba y el
+  diff de trazas lo cantó—.
+- **Verificación.** Sello del motor más Σ expandidas a sumas explícitas sobre
+  nroots y derivadas con SymPy (el diff directo de RootSum devuelve 0, también
+  medido). Trece casos, dos densos, nodo redondo, suite completa verde.
+- **Borrado, no vaciado.** Las tres listas de «fuera de alcance» afirmaban
+  UNSUPPORTED de lo que ahora verifica: se borraron con su historia en el
+  CHANGELOG en vez de dejar parametrizes vacíos que no corren nada.
+
 ## 7. Lo que NO se certifica aquí (y por qué)
 
 - **La interfaz**: el visor Qt (§6, §9) existe desde el 2026-10-10 y tiene sus

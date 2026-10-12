@@ -497,6 +497,12 @@ documents, hostile strings/addresses/schemas.
   precedente están en el comentario de cada constante y en el §6 septies de la
   certificación de MathLab, y la suite completa sigue verde.
 
+- **El cierre total de §3 (2026-10-12).** `mathlab/mvexpr.py` suma el nodo RootSum
+  (texto, parse, ligada, evaluación a la parte real) y `mathlab/primitivas.py` su
+  término con tres usos (resto grande, denso tras Ferrari, final del fallback).
+  Ninguno está en N-110 y el paquete certificado sigue intacto; la suite completa
+  sigue verde. Detalle en el §6 octies de la certificación de MathLab.
+
 - F8-H, F8-I (x2 files), F8-J, F8-K, F8-L, F8-M suites: green
   (N-108, subprocess, `not slow`).
 - Global suite: **2238 passed, 2 skipped, 1 failed** in 49 min. The

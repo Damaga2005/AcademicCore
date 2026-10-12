@@ -1,5 +1,15 @@
 # Changelog
 
+## 2026-10-12 — MathLab §3: cierre total con suma sobre raíces (RootSum)
+
+Lo que quedaba —grado ≥ 5 por Abel-Ruffini, cuárticos densos por tamaño y el mixto lineal-por-cúbico— cierra con una sola pieza: la suma sobre las raíces, que no necesita forma. Con ella no queda ninguna primitiva racional sin cerrar.
+
+- **El nodo `mx.RootSum`** (`mvexpr.py`). Σ sobre las raíces de un polinomio: el polinomio es una expresión ligada más (parsea y relee, contrato de texto intacto), la variable liga en polinomio y cuerpo (substitute/variables/depends), y se evalúa a la parte real de la suma —que siempre es primitiva real—. Con P libre de repeticiones, ∫N/P = Σ N(r)/P′(r)·ln(y−r) con logaritmo complejo: con ln|·| y residuo complejo la derivada daría Re(1/(y−r)) y no cuadraría, medido en el prototipo con los dos. `_coeficientes` recupera los números del polinomio mostrado, exacto y estructural.
+- **`_termino_raices` y tres sitios donde se usa.** El resto grande del camino de ℚ (incógnitas "R", término "raices", display), el denso que no cabe por Ferrari (misma identidad en 100 caracteres en vez de 4000) y el final del fallback tras la extensión (lo que nadie parte). Sin traslación ni ramas: vale para cualquier grado y forma. x⁷+1 sale como ln|x+1| más la suma del séxtico; x⁹+1, x¹²+1 y x⁶+x+1 enteras; el lineal-por-cúbico y el (x²−2)(x²−3) que ningún camino cubría también.
+- **Lo bonito no se robó.** El resto grande solo se acepta en denominador mixto: x⁸+1 sigue yendo por la extensión (bonito sobre ℚ(√2)) y x⁶+x+1 lo coge el fallback. Si se aceptara el puro saldría opaco siendo correcto, que es peor. La primera versión lo robaba y el diff de trazas lo cantó.
+- **Cómo se verifica lo que SymPy no puede.** sp.diff(RootSum) devuelve 0 sin derivar el cuerpo (limitación medida): en su lugar, el sello del motor sobre la parte real más la respuesta expandida a suma explícita sobre nroots y derivada con SymPy —dos verificaciones independientes—. Trece casos más dos densos más el nodo redondo.
+- **Tres listas de «fuera de alcance» vaciadas y borradas** (la general, la del cúbico y la del grado 5+): sus pruebas afirmaban UNSUPPORTED de lo que ahora verifica, así que se borraron plegando su historia aquí y no se dejaron como parametrize vacío.
+
 ## 2026-10-12 — MathLab §3: el cuártico por Ferrari, y el techo de texto medido
 
 El grado 4 sí tenía fórmula —resolvente cúbica, que ya se resolvía, más cuadráticas— y ya está escrito. Con eso salen x⁴+x+1 con cualquier numerador, x⁴+x³+1, x⁵+1 (lineal por cuártico) y el cuártico repetido por Hermite.

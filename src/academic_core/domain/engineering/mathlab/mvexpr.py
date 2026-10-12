@@ -130,6 +130,8 @@ _SPELLING_TO_NAME: dict[str, str] = {
 }
 _SPELLING_TO_NAME.update({s: "sqrt" for s in _SQRT_SPELLINGS})
 _SPELLING_TO_NAME.update({s: "root" for s in _ROOT_SPELLINGS})
+#: sum over the roots ``raizsuma(poli, var, cuerpo)`` -> RootSum node, not a Call
+_SPELLING_TO_NAME.update({s: "raizsuma" for s in ("raizsuma", "rootsum")})
 
 #: spellings that are never a variable and never an implicit product
 _RESERVED = frozenset(_SPELLING_TO_NAME) | {"pi", "e", "i", "j"}
@@ -273,6 +275,27 @@ class Sum(Expr):
     var: str
     lower: Expr
     upper: Expr
+
+
+@dataclass(frozen=True)
+class RootSum(Expr):
+    """Σ over the roots: ``cuerpo(r)`` summed for every root ``r`` of ``poli``.
+
+    ``poli`` is an EXPR in ``var`` (a polynomial; parsed and printed like any
+    other, so ``parse(text(e)) == e`` keeps holding), ``var`` is bound in
+    ``cuerpo`` like in :class:`Sum`. The engine builds it for partial fractions
+    whose denominator has no closed-form roots (degree ≥ 5): with P squarefree,
+    ∫N/P = Σ_r N(r)/P′(r)·ln|y−r| is exact, and this node writes exactly that.
+
+    It evaluates to the REAL part of the sum — which is always a real primitive
+    (d/dy Re = Re d/dy = Re f = f for real f), while the imaginary part varies.
+    The displayed form is the complex sum, like Mathematica: what you read is
+    the exact specification, what the seal checks is its real part.
+    """
+
+    poli: Expr
+    var: str
+    cuerpo: Expr
 
 
 @dataclass(frozen=True)
@@ -557,6 +580,10 @@ class _Parser:
             return Root(degree, args[0])
         if name == "sqrt":
             return Root(2, args[0])
+        if name == "raizsuma":
+            if len(args) != 3 or not isinstance(args[1], Sym):
+                raise invalid("PARSE_ERROR", "raizsuma(polinomio, variable, cuerpo)")
+            return RootSum(args[0], args[1].name, args[2])
         if name == "log" and len(args) == 1:
             # log(x) con un argumento: logaritmo neperiano (convenio de los textos de
             # cálculo universitarios en castellano); log10(x) y log(b, x) siguen igual
@@ -842,6 +869,10 @@ def _walk(e: Expr, bound: frozenset[str] = frozenset()):
         yield from _walk(e.body, bound | {e.var})
         yield from _walk(e.lower, bound)
         yield from _walk(e.upper, bound)
+    elif isinstance(e, RootSum):
+        # the polynomial is written in the bound variable too (P(r))
+        yield from _walk(e.poli, bound | {e.var})
+        yield from _walk(e.cuerpo, bound | {e.var})
     elif isinstance(e, Derivative):
         yield from _walk(e.expr, bound | {e.var})
 
@@ -867,7 +898,7 @@ def variables(e: Expr) -> set[str]:
 def _bound_names(e: Expr) -> set[str]:
     bound: set[str] = set()
     for node in _walk(e):
-        if isinstance(node, (Integral, Sum, Derivative)):
+        if isinstance(node, (Integral, Sum, Derivative, RootSum)):
             bound.add(node.var)
     return bound
 
@@ -915,6 +946,9 @@ def substitute(e: Expr, var: str, value: Expr, *, inside: str = "") -> Expr:
         return Sum(substitute(e.body, var, value, inside=e.var), e.var,
                    substitute(e.lower, var, value, inside=inside),
                    substitute(e.upper, var, value, inside=inside))
+    if isinstance(e, RootSum):
+        return RootSum(substitute(e.poli, var, value, inside=e.var), e.var,
+                       substitute(e.cuerpo, var, value, inside=e.var))
     if isinstance(e, Derivative):
         return Derivative(substitute(e.expr, var, value, inside=e.var), e.var, e.order)
     return type(e)(substitute(e.left, var, value, inside=inside),
@@ -944,7 +978,7 @@ def exact_value(e: Expr) -> Fraction | None:
     """
     if isinstance(e, Num):
         return e.value
-    if isinstance(e, (Sym, Const, Integral, Limit, Sum, Derivative)):
+    if isinstance(e, (Sym, Const, Integral, Limit, Sum, Derivative, RootSum)):
         # a calculus object is a *function*, not a number: it is never a value
         return None
     if isinstance(e, Neg):
@@ -1016,6 +1050,76 @@ def _perfect_root(n: int, degree: int) -> int | None:
         else:
             hi = mid - 1
     return None
+
+
+def _coeficientes(e: Expr, var: str) -> list[Fraction] | None:
+    """Exact ascending coefficients of a polynomial in ``var``, or ``None``.
+
+    Structural and exact — no floats anywhere: only Num, the variable itself,
+    sums, differences, products (convolved, so factored forms work too), integer
+    powers and division by a nonzero rational. Anything else (a root, a log,
+    another variable) is honestly ``None``: this is what turns the displayed
+    polynomial of a RootSum back into the numbers the root finder needs.
+    """
+    if isinstance(e, Num):
+        return [e.value]
+    if isinstance(e, Sym):
+        return [Fraction(0), Fraction(1)] if e.name == var else None
+    if isinstance(e, Neg):
+        c = _coeficientes(e.arg, var)
+        return None if c is None else [-v for v in c]
+    if isinstance(e, (Add, Sub)):
+        a, b = _coeficientes(e.left, var), _coeficientes(e.right, var)
+        if a is None or b is None:
+            return None
+        n = max(len(a), len(b))
+        a += [Fraction(0)] * (n - len(a))
+        b += [Fraction(0)] * (n - len(b))
+        return [u + v for u, v in zip(a, b)] if isinstance(e, Add) else \
+            [u - v for u, v in zip(a, b)]
+    if isinstance(e, Mul):
+        a, b = _coeficientes(e.left, var), _coeficientes(e.right, var)
+        if a is None or b is None:
+            return None
+        out = [Fraction(0)] * (len(a) + len(b) - 1)
+        for i, u in enumerate(a):
+            for j, v in enumerate(b):
+                out[i + j] += u * v
+        return out
+    if isinstance(e, Pow):
+        base = _coeficientes(e.base, var)
+        k = exact_integer(e.exponent)
+        if base is None or k is None or k < 0:
+            return None
+        out: list[Fraction] = [Fraction(1)]
+        for _ in range(k):
+            nuevo = [Fraction(0)] * (len(out) + len(base) - 1)
+            for i, u in enumerate(out):
+                for j, v in enumerate(base):
+                    nuevo[i + j] += u * v
+            out = nuevo
+        return out
+    if isinstance(e, Div):
+        a, b = _coeficientes(e.left, var), _coeficientes(e.right, var)
+        if a is None or b is None or any(b[1:]) or not b[0]:
+            return None
+        return [v / b[0] for v in a]
+    return None
+
+
+def _raices_rootsum(e: "RootSum") -> list[complex]:
+    """The roots the sum runs over, most-derived-first: exact coefficients out
+    of the displayed polynomial, monic normalization, deterministic finder."""
+    from academic_core.domain.engineering.mathlab import algebra as AL
+
+    coefs = _coeficientes(e.poli, e.var)
+    if coefs is None:
+        raise ValueError("la suma sobre raíces necesita un polinomio en su variable")
+    while len(coefs) > 1 and coefs[-1] == 0:
+        coefs.pop()
+    if len(coefs) < 2 or coefs[-1] == 0:
+        raise ValueError("la suma sobre raíces necesita grado al menos 1")
+    return AL.raices_complejas([c / coefs[-1] for c in coefs])
 
 
 # ---------------------------------------------------------------------------
@@ -1281,6 +1385,22 @@ def _comp(e, depth):
                 return fn(v)
             return ln
         return lambda env: fn(a(env))
+    if isinstance(e, RootSum):
+        # the roots do not depend on env: found once, at compile time, and the
+        # seal evaluates at dozens of points against the same compiled closure
+        zs = _raices_rootsum(e)
+        cuerpo = _comp(e.cuerpo, depth + 1)
+        var = e.var
+
+        def suma_raices(env):
+            total = 0j
+            for z in zs:
+                total += cuerpo({**env, var: z})
+            # the REAL part: d/dy Re = Re d/dy = Re f = f for real f, so this is
+            # always a real primitive where the sum is smooth (proven in the
+            # prototype, not assumed)
+            return complex(total.real)
+        return suma_raices
     # integrales y demás: el intérprete da el error de siempre
     return lambda env: _eval(e, env, depth)
 
@@ -1358,6 +1478,11 @@ def _eval(e: Expr, env: dict, depth: int) -> complex:
         if e.lower is None or e.upper is None:
             raise ValueError("integral indefinida: no es un valor")
         raise ValueError("integral: se resuelve con el motor, no se evalúa")
+    if isinstance(e, RootSum):
+        total = 0j
+        for z in _raices_rootsum(e):
+            total += _eval(e.cuerpo, {**env, e.var: z}, depth + 1)
+        return complex(total.real)
     raise ValueError(f"no evaluable: {type(e).__name__}")
 
 
@@ -1553,6 +1678,14 @@ def _print(e: Expr, power: str, style: str) -> str:
             return f"d{num}{body}/d{e.var}{num}"
         tail = "" if order == 1 else f", {order}"
         return f"derivada({body}, {e.var}{tail})"
+    if isinstance(e, RootSum):
+        poly = _print(e.poli, power, style)
+        body = _print(e.cuerpo, power, style)
+        if style == "pretty":
+            return f"Σ[{e.var}←{poly}=0] {body}"
+        if style == "latex":
+            return rf"\sum_{{{e.var}: {poly} = 0}} {body}"
+        return f"raizsuma({poly}, {e.var}, {body})"
     raise no_rule(f"no se sabe imprimir {type(e).__name__}")
 
 
