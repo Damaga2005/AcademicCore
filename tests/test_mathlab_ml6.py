@@ -62,8 +62,10 @@ def test_masa_y_centro():
 
 
 def test_rechazos():
+    # escritos de fuera hacia dentro se entienden así (el inverso es el único orden válido)
+    assert mx.exact_value(M.iterada("x*y", [["x", 0, 1], ["y", 0, "x"]]).exacto) == Fraction(1, 8)
     with pytest.raises(Exception, match="dependen de"):
-        M.iterada("1", [["x", 0, 1], ["y", 0, "x"]])
+        M.iterada("1", [["x", 0, "y"], ["y", 0, "x"]])     # ningún orden vale
     with pytest.raises(Exception, match="sin integrar"):
         M.iterada("a*x", [["x", 0, 1]])
     r = M.iterada("exp(x^3)", [["x", 0, 1]])           # sin forma cerrada

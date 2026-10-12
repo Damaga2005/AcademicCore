@@ -375,7 +375,9 @@ def _neg_de(e: mx.Expr) -> mx.Expr | None:
     if isinstance(e, mx.Mul):
         u = _neg_de(e.left)
         if u is not None:
-            return u if mx.exact_value(u) == 1 else mx.Mul(u, e.right)
+            # (−1)·v es −v: se devuelve v (antes devolvía el 1 y «a + (−1)·√D» se
+            # imprimía «a − 1», perdiendo la raíz; auditoría 2026-10-12)
+            return e.right if mx.exact_value(u) == 1 and not mx.variables(u) else mx.Mul(u, e.right)
     if isinstance(e, mx.Div):
         u = _neg_de(e.left)
         if u is not None:
@@ -863,7 +865,23 @@ class Resultado:
         return f"{mx.text(self.exacto)} ≈ {self.numerico:.12g}"
 
 
+def _orden_valido(out) -> bool:
+    for i, (v, lo, hi) in enumerate(out):
+        interiores = {w for w, _, _ in out[:i + 1]}
+        if (mx.variables(lo) | mx.variables(hi)) & interiores:
+            return False
+    return True
+
+
 def _norm_limites(limites) -> list[tuple[str, mx.Expr, mx.Expr]]:
+    out = []
+    for item in limites:
+        if len(item) == 3:
+            out.append((str(item[0]), leer(item[1]), leer(item[2])))
+    # escritos de fuera hacia dentro ([x, 0, 1], [y, 0, x]), como en la pizarra: si
+    # ese orden no vale y el inverso sí, se entiende así (auditoría 2026-10-12)
+    if len(out) == len(limites) and not _orden_valido(out) and _orden_valido(out[::-1]):
+        limites = list(limites)[::-1]
     out = []
     for item in limites:
         if len(item) != 3:

@@ -308,7 +308,7 @@ def test_todo_control_lleva_nombre_accesible(panel):
     assert sin_nombre == []
 
 
-def test_ejercicio_con_insignia_convenciones_pistas_y_correccion(panel):
+def test_ejercicio_con_insignia_convenciones_pistas_y_correccion(panel, qtbot):
     e = panel.ejercicios
     e.tema.setCurrentText("ecuaciones")
     e.semilla.setValue(3)
@@ -319,9 +319,12 @@ def test_ejercicio_con_insignia_convenciones_pistas_y_correccion(panel):
     assert e.convenciones.text().startswith("convenciones:")
     e.respuesta.setText(str(ex.solucion))
     e.btn_corregir.click()
+    # corregir va en un hilo aparte: la interfaz no se congela mientras corrige
+    qtbot.waitUntil(lambda: e.btn_corregir.isEnabled(), timeout=60000)
     assert "✔" in e.salida.toPlainText() or "✓" in e.salida.toPlainText()
     e.respuesta.setText("999")
     e.respuesta.returnPressed.emit()
+    qtbot.waitUntil(lambda: e.btn_corregir.isEnabled(), timeout=60000)
     assert "✘" in e.salida.toPlainText()
     e.btn_pista.click()
     assert e.salida.toPlainText().startswith("pista 1:")

@@ -272,6 +272,9 @@ def _comparacion(b: mx.Expr, var: str) -> Veredicto | None:
         return Veredicto("converge absolutamente" if p < -1 else "diverge",
                          f"{desc}: comparación en el límite con Σ n{mx.superindice(p)}, "
                          f"{'p < −1' if p < -1 else 'p ≥ −1'}")
+    if r == 0:
+        return Veredicto("diverge", f"{desc}: comparación en el límite con la armónica "
+                                    f"Σ 1/n, que diverge")
     return Veredicto("converge absolutamente" if r < -1 else "diverge",
                      f"{desc}: serie de Bertrand Σ 1/(n·ln(n){mx.superindice(-r)}), "
                      f"{'converge' if r < -1 else 'diverge'}")
@@ -1166,6 +1169,9 @@ class SumaNumerica:
     q: float             # |aₙ₊₁/aₙ| ≤ q < 1 desde N
 
     def texto(self) -> str:
+        if self.q >= 1:
+            return (f"Σ ≈ {self.valor:.12g} (error estimado ≈ {self.cota:.2g}: S_N con "
+                    f"N = {self.N} y la cola por su integral)")
         return (f"Σ ≈ {self.valor:.12g} (|error| ≤ {self.cota:.2g}: S_N con N = {self.N} "
                 f"y la cola mayorada por la geométrica de razón {self.q:.3g})")
 
@@ -1297,3 +1303,196 @@ def suma_parcial(T: Termino, n0: int, N: int) -> float | None:
         if pequenos >= 50:
             break
     return s
+
+
+# ---------------------------------------------------------------------------
+# auditoría 2026-10-12: más sumas exactas, divergencia dicha y p-series numéricas
+# ---------------------------------------------------------------------------
+
+def _exacto_en(T: Termino, n: int) -> Fraction | None:
+    try:
+        v = mx.exact_value(LM._limpio(mx.substitute(T.expr, T.var, mx.Num(Fraction(n)))))
+    except (ArithmeticError, ValueError, TypeError, UnsupportedError, ValidationError):
+        return None
+    return v if isinstance(v, Fraction) else None
+
+
+def _polinomio_por_geometrica(T: Termino, n0: int, trace: Trace) -> mx.Expr | None:
+    """Σ_{n≥n0} P(n)·rⁿ con P polinomio (grado ≤ 8) y r racional, |r| < 1.
+
+    Con P en la base de Newton, P(n) = Σⱼ Δʲq(n0)·C(n − n0, j), y
+    Σ_{m≥0} C(m, j)·rᵐ = rʲ/(1 − r)ʲ⁺¹ (derivar j veces la geométrica), así que
+    Σ = r^{n0}·Σⱼ Δʲq(n0)·rʲ/(1 − r)ʲ⁺¹, exacta en racionales."""
+    if T.factoriales:
+        return None
+    try:
+        lim = LM.limite(cociente(T), T.var, "oo")
+        r = mx.exact_value(lim.expr) if lim.expr is not None else None
+    except Exception:  # noqa: BLE001 - sin razón límite no es este caso
+        return None
+    if not isinstance(r, Fraction) or r == 0 or abs(r) >= 1:
+        return None
+    q = []
+    for n in range(n0, n0 + 12):
+        a = _exacto_en(T, n)
+        if a is None:
+            return None
+        q.append(a / r ** n)
+    # diferencias finitas: la de orden d + 1 se anula en toda la ventana
+    filas = [q]
+    while len(filas) <= 9 and any(filas[-1]):
+        f = filas[-1]
+        filas.append([f[i + 1] - f[i] for i in range(len(f) - 1)])
+    if any(filas[-1]) or len(filas[-1]) < 3:
+        return None
+    grado = len(filas) - 2
+    total = sum((filas[j][0] * r ** j / (1 - r) ** (j + 1) for j in range(grado + 1)),
+                Fraction(0)) * r ** n0
+    trace.regla("suma.polinomio_geometrica",
+                f"aₙ = P(n)·({r})ⁿ con P de grado {grado}: Σ = r^n₀·Σⱼ Δʲq·rʲ/(1 − r)ʲ⁺¹ "
+                f"= {total}",
+                why="derivar la geométrica Σrⁿ = 1/(1 − r) da Σ C(n, j)·rⁿ = rʲ/(1 − r)ʲ⁺¹; "
+                    "P en la base de Newton se suma término a término")
+    return _num(total)
+
+
+def _reindexada(T: Termino, n0: int, trace: Trace) -> mx.Expr | None:
+    """Prueba el catálogo con n → n + k: Σ_{n≥1} (−1)ⁿ⁺¹/(2n − 1) es Leibniz desde 0."""
+    if T.factoriales:
+        return None
+    for k in (1, 2, 3, -1, -2):
+        if n0 - k < 0:
+            continue
+        nueva = LM._limpio(mx.substitute(T.expr, T.var, mx.Add(mx.Sym(T.var), mx.Num(Fraction(k)))))
+        t = Trace()
+        cat = _catalogo(Termino(nueva, (), T.var), n0 - k, t)
+        if cat is not None:
+            trace.regla("suma.reindexa", f"m = n − {k}: Σ_{{m≥{n0 - k}}} {mx.text(nueva)}",
+                        why="el mismo sumatorio con el índice desplazado cae en una suma "
+                            "clásica del catálogo")
+            trace.steps.extend(t.steps)
+            return cat
+    return None
+
+
+def _base_geometrica(T: Termino) -> Fraction | None:
+    """b si aₙ lleva un factor bⁿ con b racional (2ⁿ/n! → 2)."""
+    for nodo in _todos(T.expr):
+        if isinstance(nodo, mx.Pow) and nodo.exponent == mx.Sym(T.var):
+            b = mx.exact_value(nodo.base)
+            if isinstance(b, Fraction) and b not in (0, 1, -1):
+                return b
+    return None
+
+
+def _todos(e):
+    yield e
+    for h in ("left", "right", "arg", "base", "exponent"):
+        c = getattr(e, h, None)
+        if isinstance(c, mx.Expr):
+            yield from _todos(c)
+    for a in getattr(e, "args", ()) or ():
+        if isinstance(a, mx.Expr):
+            yield from _todos(a)
+
+
+def _como_potencias_en_1(T: Termino, n0: int, trace: Trace) -> mx.Expr | None:
+    """Σ aₙ = f(1) con f(x) = Σ aₙ·xⁿ cuando f es una serie de Taylor reconocida
+    (Σ1/n! = e, Σ(−1)ⁿ/(2n+1)! = sen 1…). Solo si la serie numérica converge
+    (teorema de Abel): con divergencia f(1) sería un valor falso."""
+    x = "x" if "x" not in mx.variables(T.expr) else "ξ"
+    try:
+        if not convergencia(T, n0, Trace()).converge:
+            return None
+    except (UnsupportedError, ValidationError):
+        return None
+    n = mx.Sym(T.var)
+    # en x = 1 da igual xⁿ, x²ⁿ o x²ⁿ⁺¹; cada una casa con familias distintas (sen, cos…)
+    # y un factor bⁿ (2ⁿ/n!) se absorbe evaluando en x = b en vez de en 1
+    base_b = _base_geometrica(T)
+    intentos = [(mx.Pow(mx.Sym(x), e), Fraction(1)) for e in (
+        n, mx.Mul(mx.Num(Fraction(2)), n), mx.Add(mx.Mul(mx.Num(Fraction(2)), n), mx.Num(Fraction(1))))]
+    if base_b is not None:
+        intentos.append((mx.Pow(mx.Sym(x), n), base_b))
+    f = v = None
+    for potencia, punto in intentos:
+        expr = T.expr if punto == 1 else LM._limpio(
+            mx.Div(T.expr, mx.Pow(mx.Num(punto), n)))
+        Tx = Termino(mx.Mul(expr, potencia), T.factoriales, T.var)
+        t = Trace()
+        try:
+            f = suma_potencias(Tx, x, n0, t)
+            v = LM._limpio(mx.substitute(f, x, mx.Num(punto)))
+        except (UnsupportedError, ValidationError, ArithmeticError, ValueError, TypeError):
+            f = v = None
+            continue
+        if mx.valor_real(v, {}) is not None:
+            break
+        f = v = None
+    if v is None:
+        return None
+    trace.steps.extend(t.steps)
+    trace.regla("suma.abel", f"Σ aₙ·xⁿ = {mx.text(f)}; en x = 1: Σ aₙ = {mx.pretty(v)}",
+                why="la serie numérica es la de potencias en x = 1 y converge allí, así "
+                    "que por el teorema de Abel su suma es el valor de la función")
+    return v
+
+
+def suma_ampliada(T: Termino, n0: int, trace: Trace) -> mx.Expr | None:
+    for via in (_polinomio_por_geometrica, _reindexada, _como_potencias_en_1):
+        try:
+            v = via(T, n0, trace)
+        except (UnsupportedError, ValidationError, ArithmeticError, ValueError, TypeError):
+            v = None
+        if v is not None:
+            return v
+    return None
+
+
+def suma_por_cola_integral(T: Termino, n0: int, trace: Trace) -> SumaNumerica:
+    """aₙ ~ c·nᵖ con p < −1 (Σ1/n³, Σ1/(n²+ln n)…): S_N + ∫_{N+½}^∞ c·xᵖ dx, con N y
+    2N; la diferencia entre ambas estimaciones es el error que se declara."""
+    if T.factoriales:
+        raise _no("p-serie con factoriales")
+    t = LM.principal(_w(T.expr, T.var))
+    if not isinstance(t, LM.Termino) or isinstance(t, LM._CeroAcotado):
+        raise _no("no sé el comportamiento asintótico del término")
+    q, p, r, s = t.escala
+    if q != 0 or s != 0 or p > -1 or (p == -1 and r >= -1):
+        raise _no("sin cota de la cola: el término no es c·nᵖ·(ln n)ʳ con p < −1, "
+                  "o p = −1 y r < −1")
+    c, pf, rf = t.valor_c, float(p), float(r)
+
+    def cola(M: float) -> float:
+        if pf == -1:  # ∫ c/(x·lnʳ x) = c·ln(M)^{r+1}/(−(r+1))
+            return c * math.log(M) ** (rf + 1) / -(rf + 1)
+        if rf == 0:
+            return c * M ** (pf + 1) / -(pf + 1)
+        # x = M·eᵘ: ∫₀^∞ c·Mᵖ⁺¹·e^{(p+1)u}·(ln M + u)ʳ du, Simpson (decae exponencialmente)
+        U = 40.0 / -(pf + 1)
+        k = 4000
+        h = U / k
+        g = [c * M ** (pf + 1) * math.exp((pf + 1) * i * h) * (math.log(M) + i * h) ** rf
+             for i in range(k + 1)]
+        return h / 3 * (g[0] + g[-1] + 4 * sum(g[1:-1:2]) + 2 * sum(g[2:-1:2]))
+
+    def estimacion(N: int) -> float | None:
+        S = 0.0
+        for n in range(n0, N + 1):
+            v = T.valor(n)
+            if v is None:
+                return None
+            S += v
+        return S + cola(N + 0.5)
+
+    N = n0 + 4000
+    e1, e2 = estimacion(N // 2), estimacion(N)
+    if e1 is None or e2 is None:
+        raise _no("el término no se puede evaluar en la ventana")
+    err = max(abs(e2 - e1), 1e-15 * abs(e2))
+    trace.regla("suma.cola_integral",
+                f"aₙ ~ {t.valor_c:.6g}·n^{p}·(ln n)^{r}: S_N + ∫_(N+½)^∞ c·xᵖ dx con N = {N} ≈ {e2:.15g}; "
+                f"con N = {N // 2}: {e1:.15g}",
+                why="sin forma cerrada: la cola de una p-serie se aproxima por su integral "
+                    "(regla del punto medio) y el cambio al doblar N estima el error")
+    return SumaNumerica(e2, err, N, 1.0)

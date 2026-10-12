@@ -358,7 +358,78 @@ def texto_complejo(z, cifras: int = 6, unidad: str = "j") -> str:
     return f"{re_:.{cifras}g} {'−' if im_ < 0 else '+'} {abs(im_):.{cifras}g}{unidad}"
 
 
-def calcular(peticion: Peticion) -> Resultado:
+class _Interrupcion(BaseException):
+    """Se inyecta en el hilo del cálculo; hereda de BaseException para que los
+    ``except Exception`` de respaldo del motor no se la traguen."""
+
+
+class Cancelador:
+    """Detiene un :func:`calcular` en curso desde otro hilo (botón «Cancelar»,
+    o el plazo de ``Limites.timeout_segundos``). El motor es Python puro, así que
+    la excepción asíncrona llega en la siguiente instrucción de bytecode."""
+
+    def __init__(self) -> None:
+        import threading
+
+        self._cerrojo = threading.Lock()
+        self._hilo: int | None = None
+        self.cancelado = False
+        self.motivo = "cancelado"
+
+    def _entrar(self) -> None:
+        import threading
+
+        with self._cerrojo:
+            self._hilo = threading.get_ident()
+            if self.cancelado:
+                raise _Interrupcion()
+
+    def _salir(self) -> None:
+        import ctypes
+
+        with self._cerrojo:
+            hilo, self._hilo = self._hilo, None
+        if hilo is not None:  # una inyección que llegó tarde no debe saltar fuera
+            ctypes.pythonapi.PyThreadState_SetAsyncExc(ctypes.c_ulong(hilo), None)
+
+    def cancelar(self, motivo: str = "cancelado") -> None:
+        import ctypes
+
+        with self._cerrojo:
+            self.cancelado, self.motivo = True, motivo
+            if self._hilo is not None:
+                ctypes.pythonapi.PyThreadState_SetAsyncExc(
+                    ctypes.c_ulong(self._hilo), ctypes.py_object(_Interrupcion))
+
+
+def calcular(peticion: Peticion, cancelador: Cancelador | None = None) -> Resultado:
+    """:func:`_calcular` bajo el plazo de ``peticion.limites`` y un cancelador opcional."""
+    plazo = peticion.limites.timeout_segundos
+    if cancelador is None and not plazo:
+        return _calcular(peticion)
+    import threading
+
+    cancelador = cancelador or Cancelador()
+    temporizador = None
+    if plazo:
+        temporizador = threading.Timer(
+            plazo, cancelador.cancelar, (f"más de {plazo:g} s de cálculo",))
+        temporizador.daemon = True
+    try:
+        try:
+            cancelador._entrar()
+            if temporizador is not None:
+                temporizador.start()
+            return _calcular(peticion)
+        finally:
+            if temporizador is not None:
+                temporizador.cancel()
+            cancelador._salir()
+    except _Interrupcion:
+        raise error("TIMEOUT", f"cálculo detenido: {cancelador.motivo}") from None
+
+
+def _calcular(peticion: Peticion) -> Resultado:
     """The one entry point of §5.9.
 
     ``peticion`` is validated, dispatched, and the result is passed through the

@@ -93,10 +93,14 @@ def leer(texto: str, t: str = "t", y: str = "y") -> Ecuacion:
     def sustituye(s: str) -> str:
         s = s.replace("**", "^").replace("’", "'").replace("′", "'").replace("″", "''")
         s = re.sub(rf"\b{y}\s*\(\s*{t}\s*\)", y, s)
+        # «3y'»: entre la cifra y la y no hay frontera \b; basta con que no la preceda
+        # una letra (auditoría 2026-10-12: «y'' − 3y' + 2y = 0» no se leía)
         for k in range(MAX_ORDEN, 0, -1):
             primas = "'" * k
-            s = re.sub(r"\b" + y + primas + r"(?!')", _simbolo(k), s)
-        s = re.sub(rf"\b{y}\b(?!')", _simbolo(0), s)
+            s = re.sub(r"(?<![A-Za-z_])" + y + primas + r"(?!')", "*" + _simbolo(k), s)
+        s = re.sub(rf"(?<![A-Za-z_]){y}(?![A-Za-z0-9_'])", "*" + _simbolo(0), s)
+        # el «*» añadido delante sobra al principio o tras un operador/paréntesis
+        s = re.sub(r"(^|[-+*/^(,=\s])\s*\*", r"\1", s)
         return s
 
     L = sustituye(lhs)
@@ -1505,11 +1509,46 @@ def _con_inicial(r: PrimerOrden, t, y, inicial, trace) -> PrimerOrden:
         valor = sols[0].exacta
         sol = _bonito(mx.substitute(e, cte, valor))
         trace.regla("edo1.pvi", f"{y}({mx.text(t0)}) = {mx.text(y0)} ⇒ {cte} = {mx.text(valor)}")
-        return PrimerOrden(r.tipo, f"y = {mx.text(sol)}", sol, None, r.pasos)
+        intervalo = _intervalo_maximo(sol, t, t0)
+        texto = f"y = {mx.text(sol)}"
+        if intervalo:
+            # y′ = y², y(0) = 1: y = −1/(t − 1) solo vale en (−∞, 1), donde explota
+            # (auditoría 2026-10-12)
+            texto += f", {t} ∈ {intervalo}"
+            trace.regla("edo1.intervalo", f"intervalo máximo de existencia: {t} ∈ {intervalo}",
+                        why="la solución de un PVI es la del intervalo que contiene a "
+                            f"{mx.text(t0)} donde la fórmula existe; más allá de un polo "
+                            "la fórmula describe otra solución distinta")
+        return PrimerOrden(r.tipo, texto, sol, None, r.pasos)
     phi0 = _bonito(mx.substitute(mx.substitute(r.implicita, t, t0), y, y0))
     trace.regla("edo1.pvi", f"Φ({mx.text(t0)}, {mx.text(y0)}) = {mx.text(phi0)} = C")
     return PrimerOrden(r.tipo, f"{mx.text(r.implicita)} = {mx.text(phi0)}", None,
                        r.implicita, r.pasos)
+
+
+def _intervalo_maximo(sol: mx.Expr, t: str, t0: mx.Expr) -> str | None:
+    """El tramo del dominio de ``sol`` que contiene t0; None si es todo ℝ o no se sabe."""
+    from academic_core.domain.engineering.mathlab import inequaciones as IQ
+
+    try:
+        conjunto = IQ.dominio(sol, t)
+        x0 = float(mx.valor_real(t0, {}))
+    except Exception:  # noqa: BLE001 - sin dominio exacto no se inventa uno
+        return None
+    if len(conjunto.intervalos) == 1 and conjunto.intervalos[0].izq is None \
+            and conjunto.intervalos[0].der is None:
+        return None
+    for iv in conjunto.intervalos:
+        try:
+            a = -math.inf if iv.izq is None else iv.izq.valor()
+            b = math.inf if iv.der is None else iv.der.valor()
+        except Exception:  # noqa: BLE001
+            return None
+        if a <= x0 <= b:
+            izq = "(−∞" if iv.izq is None else ("(" if iv.abierto_izq else "[") + iv.izq.texto()
+            der = "∞)" if iv.der is None else iv.der.texto() + (")" if iv.abierto_der else "]")
+            return f"{izq}, {der}"
+    return None
 
 
 def _despeje_lineal(ecu, cte, trace):

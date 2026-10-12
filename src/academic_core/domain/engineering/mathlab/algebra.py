@@ -189,6 +189,35 @@ def autovalores(A, trace: Trace | None = None) -> list:
         libre = RZ._divmod(resto, g)[0] if len(g) > 1 else resto
         libre = [x / libre[-1] for x in libre]
         mult = (len(resto) - 1) // (len(libre) - 1)
+        if len(libre) in (4, 5):
+            # cúbica (Cardano o forma trigonométrica) y cuártica (Ferrari): forma exacta
+            # en radicales; antes salía solo el número (auditoría 2026-10-12)
+            from academic_core.domain.engineering.mathlab import cubica as CU
+
+            try:
+                trozos = CU.raices(libre) if len(libre) == 4 else CU.raices_cuartica(libre)
+            except UnsupportedError:
+                trozos = None
+            if trozos is not None:
+                exactas: list = []
+                for t in trozos:
+                    if t[0] == "real":
+                        exactas.append(t[1])
+                    else:
+                        from academic_core.domain.engineering.mathlab import mvexpr as mx
+
+                        exactas.extend([(t[1], t[2]), (t[1], mx.Neg(t[2]))])
+                trace.regla("algebra.cardano" if len(libre) == 4 else "algebra.ferrari",
+                            f"{_texto_poli(libre)} = 0 sin raíces racionales: "
+                            + ("Cardano / forma trigonométrica" if len(libre) == 4 else "Ferrari"),
+                            why="el característico de grado 3 o 4 se resuelve por radicales; "
+                                "la forma trigonométrica evita los complejos cuando las tres "
+                                "raíces son reales")
+                for v in exactas:
+                    vals.extend([v] * mult)
+                trace.regla("algebra.autovalores", "λ = " + ", ".join(texto_autovalor(v) for v in vals))
+                _verifica_autovalores(A, coefs, vals, trace)
+                return vals
         if len(libre) != 3:
             raise _no(f"factor irreducible de grado {len(libre) - 1} sin raíces racionales: "
                       "sin forma exacta; usa los autovalores numéricos")

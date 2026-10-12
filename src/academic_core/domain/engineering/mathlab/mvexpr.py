@@ -109,6 +109,7 @@ _FUNCTIONS: dict[str, tuple[tuple[str, ...], int | None]] = {
     "W": (("W", "lambertw", "LambertW"), 1),
     "Wm1": (("Wm1", "lambertwm1"), 1),
     "erf": (("erf",), 1),
+    "gamma": (("gamma", "Gamma", "Γ"), 1),
     "erfi": (("erfi",), 1),
     "Si": (("Si",), 1),
     "Ci": (("Ci",), 1),
@@ -130,6 +131,7 @@ _SPELLING_TO_NAME: dict[str, str] = {
 }
 _SPELLING_TO_NAME.update({s: "sqrt" for s in _SQRT_SPELLINGS})
 _SPELLING_TO_NAME.update({s: "root" for s in _ROOT_SPELLINGS})
+_SPELLING_TO_NAME.update({s: "cbrt" for s in ("cbrt", "raiz3")})
 #: sum over the roots ``raizsuma(poli, var, cuerpo)`` -> RootSum node, not a Call
 _SPELLING_TO_NAME.update({s: "raizsuma" for s in ("raizsuma", "rootsum")})
 
@@ -580,6 +582,10 @@ class _Parser:
             return Root(degree, args[0])
         if name == "sqrt":
             return Root(2, args[0])
+        if name == "cbrt":
+            if len(args) != 1:
+                raise invalid("PARSE_ERROR", "«cbrt» necesita 1 argumento")
+            return Root(3, args[0])
         if name == "raizsuma":
             if len(args) != 3 or not isinstance(args[1], Sym):
                 raise invalid("PARSE_ERROR", "raizsuma(polinomio, variable, cuerpo)")
@@ -1200,6 +1206,13 @@ def _erfi(x: float) -> float:
 
 
 def _si(x: float) -> float:
+    if abs(x) > 1e4:
+        # asintótica: Si(x) = π/2 − cos x/x·(1 − 2/x²) − sin x/x²·(1 − 6/x²); con
+        # x = 2¹⁰⁰⁰ la cuadratura pedía 10³⁰⁰ nodos y colgaba (auditoría 2026-10-12)
+        s = 1.0 if x > 0 else -1.0
+        y = abs(x)
+        return s * (math.pi / 2 - math.cos(y) / y * (1 - 2 / y ** 2)
+                    - math.sin(y) / y ** 2 * (1 - 6 / y ** 2))
     if abs(x) > 12:
         return _integral_0(lambda t: math.sin(t) / t if t else 1.0, x, max(2000, int(abs(x) * 60)))
     return _serie(lambda n, y: (-1) ** n * y ** (2 * n + 1) /
@@ -1209,6 +1222,8 @@ def _si(x: float) -> float:
 def _ci(x: float) -> float:
     if x <= 0:
         raise ValueError("Ci solo para x > 0")
+    if x > 1e4:
+        return math.sin(x) / x * (1 - 2 / x ** 2) - math.cos(x) / x ** 2 * (1 - 6 / x ** 2)
     if x > 12:
         return _EULER_GAMMA + math.log(x) + _integral_0(
             lambda t: (math.cos(t) - 1) / t if t else 0.0, x, max(2000, int(x * 60)))
@@ -1226,6 +1241,13 @@ def _ei(x: float) -> float:
 
 
 def _fresnel(x: float, seno: bool) -> float:
+    if abs(x) > 100:
+        # ∫₀^x sin t², ∫₀^x cos t² para x grande: √(π/8) más la cola asintótica
+        s, y = (1.0 if x > 0 else -1.0), abs(x)
+        base = math.sqrt(math.pi / 8)
+        if seno:
+            return s * (base - math.cos(y * y) / (2 * y) - math.sin(y * y) / (4 * y ** 3))
+        return s * (base + math.sin(y * y) / (2 * y) - math.cos(y * y) / (4 * y ** 3))
     if abs(x) > 5:
         return _integral_0(lambda t: math.sin(t * t) if seno else math.cos(t * t), x,
                            max(4000, int(x * x * 80)))
@@ -1236,10 +1258,17 @@ def _fresnel(x: float, seno: bool) -> float:
                   (math.factorial(2 * n) * (4 * n + 1)), x)
 
 
+def _gamma(x: float) -> float:
+    if x <= 0 and x == int(x):
+        raise ValueError("Γ tiene un polo en los enteros ≤ 0")
+    return math.gamma(x)
+
+
 _FN_NUMERIC = {
     "W": lambda z: complex(_lambert(_real(z), 0)),
     "Wm1": lambda z: complex(_lambert(_real(z), -1)),
     "erf": lambda z: complex(math.erf(_real(z))),
+    "gamma": lambda z: complex(_gamma(_real(z))),
     "erfi": lambda z: complex(_erfi(_real(z))),
     "Si": lambda z: complex(_si(_real(z))),
     "Ci": lambda z: complex(_ci(_real(z))),

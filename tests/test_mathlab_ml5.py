@@ -265,8 +265,13 @@ def test_autovalores_corregidos():
     assert sorted(D) == [F(1), F(1), F(4)]
     # 4×4 por bloques y raíces cúbicas irreducibles: numéricas, nunca incompletas
     assert len(AL.autovalores([[1, 0, 0, 0], [0, 2, 0, 0], [0, 0, 0, -1], [0, 0, 1, 0]])) == 4
+    # la cúbica irreducible λ³ = 2 ya sale exacta (Cardano): ∛2 y su par complejo
+    exactos = AL.autovalores([[0, 1, 0], [0, 0, 1], [2, 0, 0]])
+    assert len(exactos) == 3 and abs(mx.valor_real(exactos[0], {}) - 2 ** (1 / 3)) < 1e-12
+    # una quíntica sin raíces racionales (λ⁵ − λ − 1) sigue sin forma exacta
     with pytest.raises(Exception, match="sin forma exacta"):
-        AL.autovalores([[0, 1, 0], [0, 0, 1], [2, 0, 0]])
+        AL.autovalores([[0, 1, 0, 0, 0], [0, 0, 1, 0, 0], [0, 0, 0, 1, 0],
+                        [0, 0, 0, 0, 1], [1, 1, 0, 0, 0]])
     z = AL.autovalores_numericos([[0, 1, 0], [0, 0, 1], [2, 0, 0]])
     assert len(z) == 3 and all(abs(w ** 3 - 2) < 1e-9 for w in z)
 

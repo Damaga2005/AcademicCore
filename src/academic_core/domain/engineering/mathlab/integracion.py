@@ -181,6 +181,18 @@ def primitiva(f: mx.Expr, var: str, trace: Trace | None = None, profundidad: int
     f = _limpio(f)
     from academic_core.domain.engineering.mathlab import multiple as MI
 
+    if isinstance(f, mx.Call) and f.name == "abs":
+        from academic_core.domain.engineering.mathlab import cuasipolinomios as Q
+
+        lin = Q._lineal(f.args[0], var)
+        if lin is not None and not Q.es_cero(lin[0]):
+            u = f.args[0]
+            F = _limpio(mx.Div(mx.Mul(u, f), mx.Mul(mx.Num(2), lin[0])))
+            if comprueba(F, f, var):
+                trace.regla("integral.abs_lineal", f"∫ {mx.text(f)} d{var} = {mx.text(F)}",
+                            why="|u| = u·sgn(u) con u lineal: la primitiva u·|u|/(2a) vale "
+                                "a ambos lados del cero y es derivable en él")
+                return F
     tabla = _tabla_sec(f, var, profundidad)
     if tabla is not None and comprueba(tabla, f, var):
         trace.regla("integral.tabla_sec", f"∫ {mx.text(f)} d{var} = {mx.text(tabla)}",
