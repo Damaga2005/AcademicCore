@@ -1,5 +1,20 @@
 # Changelog
 
+## 2026-10-12 — MathLab §7: buscar, leyenda y posición del error
+
+Tres de los seis puntos de la interfaz, cada uno con sus pruebas de widget.
+
+- **Desplegable buscable.** Las 80 operaciones se filtran escribiendo (contiene,
+  sin mayúsculas), con el completador nativo de Qt. Y el ejemplo solo se carga al
+  elegir explícitamente (clic, Intro en la lista o Intro con el nombre exacto):
+  con `currentTextChanged` cada letra tecleada borraba el editor.
+- **Leyenda de verdad.** Caja con muestra y nombre por serie (nunca el color
+  solo, §6) y nombres en la descripción accesible. Sustituye a las etiquetas
+  directas pintadas, que el lector de pantalla no veía.
+- **El cursor va al fallo.** Los mensajes del motor traen «posición N» o
+  «(línea L, columna C)» y el editor salta allí al calcular; si el mensaje no
+  trae posición no se inventa ninguna. Probado con errores reales del motor.
+
 ## 2026-10-12 — MathLab §3: cierre total con suma sobre raíces (RootSum)
 
 Lo que quedaba —grado ≥ 5 por Abel-Ruffini, cuárticos densos por tamaño y el mixto lineal-por-cúbico— cierra con una sola pieza: la suma sobre las raíces, que no necesita forma. Con ella no queda ninguna primitiva racional sin cerrar.

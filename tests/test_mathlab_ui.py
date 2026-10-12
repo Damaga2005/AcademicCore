@@ -129,6 +129,59 @@ def test_teclado_ctrl_intro_y_alt_flechas(qtbot, panel):
     assert v.pasos.lista.currentRow() == 0
 
 
+def test_buscador_filtra_sin_borrar_el_editor(panel):
+    v = panel.calculadoras["Calculadoras"]
+    assert v.operacion.isEditable()
+    n = v.operacion.count()
+    assert n >= 70, n                       # las 80 operaciones, dan igual 3 más o menos
+    v.editor.setPlainText("mi entrada")
+    v.operacion.lineEdit().setText("deri")  # teclear no elige: no borra nada
+    assert v.editor.toPlainText() == "mi entrada"
+    assert v.buscador.completionCount() >= 1
+    v.operacion.lineEdit().setText("derivar")
+    v.operacion.lineEdit().returnPressed.emit()   # Intro con el nombre exacto elige
+    assert v.operacion.currentText() == "derivar"
+    assert v.editor.toPlainText() == M.muestra("derivar")
+
+
+def test_elegir_de_la_lista_carga_el_ejemplo(panel):
+    v = panel.calculadoras["2 · Cálculo"]
+    v.operacion.setCurrentIndex(v.operacion.findText("limite"))
+    v.operacion.activated.emit(v.operacion.currentIndex())
+    assert v.editor.toPlainText() == M.muestra("limite")
+
+
+def test_leyenda_con_nombres_y_colores_distintos(panel):
+    v = panel.calculadoras["2 · Cálculo"]
+    v.grafica.set_series([("derivada", [0.0, 1.0], [0.0, 1.0]),
+                          ("función", [0.0, 1.0], [1.0, 0.0])])
+    ley = v.grafica.leyenda()
+    assert [nombre for nombre, _ in ley] == ["derivada", "función"]
+    assert ley[0][1] != ley[1][1], ley      # el color solo no basta, pero tampoco sobra
+    assert "derivada" in v.grafica.accessibleDescription()
+    v.grafica.set_series([])
+    assert v.grafica.leyenda() == [] and "Sin datos" in v.grafica.accessibleDescription()
+
+
+def test_error_formula_lleva_el_cursor_a_la_posicion(qtbot, panel):
+    v = panel.calculadoras["2 · Cálculo"]
+    _calcula(qtbot, v, "derivar", "* x")    # «posición 1»: el primer carácter
+    assert v.editor.textCursor().position() == 0, v.salida.toPlainText()
+    _calcula(qtbot, v, "derivar", "sen(x")  # «al final»: al final del editor
+    assert v.editor.textCursor().position() == len("sen(x"), v.salida.toPlainText()
+
+
+def test_error_json_lleva_el_cursor_a_linea_y_columna(qtbot, panel):
+    v = panel.calculadoras["2 · Cálculo"]
+    _calcula(qtbot, v, "derivar", '{"expr": ')
+    msg = v.salida.toPlainText()
+    assert "JSON" in msg
+    pos = M.posicion_error(msg)
+    assert pos == (1, 9), (msg, pos)        # con mensajes reales, no inventados
+    cursor = v.editor.textCursor()
+    assert (cursor.blockNumber() + 1, cursor.positionInBlock()) == (1, 8), msg
+
+
 def test_todo_control_lleva_nombre_accesible(panel):
     from PySide6.QtWidgets import QComboBox, QLineEdit, QPlainTextEdit, QPushButton, QSpinBox
     sin_nombre = [w for t in (QComboBox, QLineEdit, QPlainTextEdit, QPushButton, QSpinBox)

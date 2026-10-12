@@ -26,12 +26,14 @@ import html
 import importlib
 import json
 import pkgutil
+import re
 
 from PySide6.QtCore import Qt, QThreadPool, QTimer
 from PySide6.QtGui import QKeySequence, QShortcut
 from PySide6.QtWidgets import (
-    QComboBox, QFormLayout, QHBoxLayout, QLabel, QLineEdit, QListWidget, QPlainTextEdit,
-    QPushButton, QSpinBox, QSplitter, QTabWidget, QTextBrowser, QVBoxLayout, QWidget,
+    QComboBox, QCompleter, QFormLayout, QHBoxLayout, QLabel, QLineEdit, QListWidget,
+    QPlainTextEdit, QPushButton, QSpinBox, QSplitter, QTabWidget, QTextBrowser, QVBoxLayout,
+    QWidget,
 )
 
 from academic_core.domain.engineering import mathlab as _ml
@@ -86,6 +88,26 @@ def muestra(op: str) -> str:
     return e if isinstance(e, str) else json.dumps(e, ensure_ascii=False)
 
 
+def desplegable_buscable(combo: QComboBox) -> QCompleter:
+    """Convierte el desplegable en buscable: se escribe y filtra por contenido.
+
+    Con 80 operaciones el desplegable plano no se puede recorrer; con este, al
+    escribir «deriv» quedan las que lo contienen, sin mayúsculas de por medio.
+    El completador es el de Qt (nativo, con su lista accesible), no un filtro
+    a mano: menos código y el lector de pantalla ya lo conoce.
+    """
+    combo.setEditable(True)
+    combo.setInsertPolicy(QComboBox.InsertPolicy.NoInsert)
+    completer = QCompleter(combo)
+    completer.setModel(combo.model())
+    completer.setCaseSensitivity(Qt.CaseSensitivity.CaseInsensitive)
+    completer.setFilterMode(Qt.MatchFlag.MatchContains)
+    completer.setCompletionMode(QCompleter.CompletionMode.PopupCompletion)
+    completer.popup().setAccessibleName("Operaciones que coinciden")
+    combo.setCompleter(completer)
+    return completer
+
+
 def leer_entrada(texto: str) -> object:
     """Texto del editor → entrada: JSON si empieza por «{» o «[», si no la fórmula."""
     t = texto.strip()
@@ -96,6 +118,46 @@ def leer_entrada(texto: str) -> object:
             raise C.error("BAD_INPUT", f"la entrada estructurada no es JSON válido "
                                        f"(línea {exc.lineno}, columna {exc.colno})") from exc
     return t
+
+
+def posicion_error(mensaje: str) -> tuple[int, int] | None:
+    """(línea, columna) 1-based del fallo según el mensaje del motor, o None.
+
+    El motor escribe la posición de dos formas y solo de dos: «posición N» en la
+    fórmula (desplazamiento en caracteres desde el principio) y «(línea L,
+    columna C)» en el JSON. Se leen aquí para llevar el cursor del editor al
+    fallo; si el motor reescribe el mensaje, esto devuelve None y el mensaje se
+    enseña igual —nunca se inventa una posición—.
+    """
+    m = re.search(r"línea (\d+), columna (\d+)", mensaje)
+    if m:
+        return int(m.group(1)), int(m.group(2))
+    m = re.search(r"posición (\d+)", mensaje)
+    if m:
+        return 1, int(m.group(1))
+    if "al final de la expresión" in mensaje:
+        return 1, 10 ** 9
+    return None
+
+
+def llevar_al_error(editor: QPlainTextEdit, posicion: tuple[int, int] | None) -> bool:
+    """Mueve el cursor del editor a (línea, columna); False si no se pudo."""
+    if posicion is None:
+        return False
+    linea, columna = posicion
+    documento = editor.document()
+    bloque = documento.findBlockByLineNumber(linea - 1)
+    if not bloque.isValid():
+        return False
+    # el tope es el documento (bloque.length cuenta su salto de línea y pondría
+    # el cursor fuera de rango con un aviso de Qt): nunca más allá del final
+    cursor = editor.textCursor()
+    cursor.setPosition(min(bloque.position() + max(columna - 1, 0),
+                           documento.characterCount() - 1))
+    editor.setTextCursor(cursor)
+    editor.ensureCursorVisible()
+    editor.setFocus()
+    return True
 
 
 def vista_previa(texto: str) -> str:
@@ -251,8 +313,9 @@ class CalculadoraView(QWidget):
         self.pool = QThreadPool(self)
         self.pool.setMaxThreadCount(1)   # el motor tiene límites de tiempo globales
         self.operacion = QComboBox()
-        self.operacion.setAccessibleName("Operación")
+        self.operacion.setAccessibleName("Operación (escribe para buscar)")
         self.operacion.addItems(list(ops))
+        self.buscador = desplegable_buscable(self.operacion)
         self.nivel = QComboBox()
         self.nivel.setAccessibleName("Nivel de detalle de los pasos")
         self.nivel.addItems(["resumen", "paso", "detallado"])
@@ -306,7 +369,13 @@ class CalculadoraView(QWidget):
 
         self.editor.textChanged.connect(lambda: self.previa.setText(
             vista_previa(self.editor.toPlainText())))
-        self.operacion.currentTextChanged.connect(self.cargar_ejemplo)
+        # «activated» y no «currentTextChanged»: con el desplegable editable, cada
+        # letra tecleada cambiaría el texto y borraría el editor a cada pulsación.
+        # Solo la elección explícita carga el ejemplo: clic o Intro en la lista
+        # del desplegable, Intro en la del buscador, o Intro con el nombre exacto.
+        self.operacion.activated.connect(self.cargar_ejemplo)
+        self.buscador.activated.connect(lambda *_: self.cargar_ejemplo())
+        self.operacion.lineEdit().returnPressed.connect(self._elegir_escrito)
         self.btn_ejemplo.clicked.connect(self.cargar_ejemplo)
         self.btn_calcular.clicked.connect(self.calcular)
         self.nivel.currentTextChanged.connect(
@@ -323,6 +392,15 @@ class CalculadoraView(QWidget):
 
     def cargar_ejemplo(self, *_):
         self.editor.setPlainText(muestra(self.operacion.currentText()))
+
+    def _elegir_escrito(self) -> None:
+        """Intro con el nombre exacto escrito: lo elige y carga su ejemplo."""
+        texto = self.operacion.currentText().strip().lower()
+        for i in range(self.operacion.count()):
+            if self.operacion.itemText(i).lower() == texto:
+                self.operacion.setCurrentIndex(i)
+                self.cargar_ejemplo()
+                return
 
     def calcular(self) -> None:
         try:
@@ -352,6 +430,7 @@ class CalculadoraView(QWidget):
         self.ultimo = None
         msg = getattr(exc, "message", None) or str(exc)
         self.salida.setPlainText(f"⚠ {msg}")
+        llevar_al_error(self.editor, posicion_error(msg))
         self.pasos.poner(None, self.nivel.currentText())
         self.grafica.set_series([])
         self.descripcion.setText("")

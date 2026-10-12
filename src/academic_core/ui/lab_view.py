@@ -90,12 +90,21 @@ class PlotView(QWidget):
         if clean:
             xs_all = [x for _, xs, _ in clean for x in xs]
             ys_all = [y for _, _, ys in clean for y in ys]
+            nombres = "; ".join(f"«{label}»" for label, _, _ in clean)
             self.setAccessibleDescription(
                 f"{sum(len(xs) for _, xs, _ in clean)} puntos; x {min(xs_all):.4g} a {max(xs_all):.4g}"
-                f" {self.x_label}; y {min(ys_all):.4g} a {max(ys_all):.4g} {self.y_label}")
+                f" {self.x_label}; y {min(ys_all):.4g} a {max(ys_all):.4g} {self.y_label}."
+                f" Series: {nombres}")
         else:
             self.setAccessibleDescription("Sin datos")
         self.update()
+
+    def leyenda(self) -> list[tuple[str, str]]:
+        """Lo que la leyenda enseña: (nombre, color) por serie, en orden."""
+        from academic_core.ui.theme import current_tokens
+        tk = current_tokens()
+        return [(label, QColor(tk.series[i % len(tk.series)]).name())
+                for i, (label, _, _) in enumerate(self.series)]
 
     def _range(self, values, log: bool = False):
         lo, hi = min(values), max(values)
@@ -164,12 +173,24 @@ class PlotView(QWidget):
             p.setPen(pen)
             p.drawPolyline(QPolygonF([QPointF(sx(x), sy(y)) for x, y in zip(xs, ys)]))
         p.restore()
-        if len(self.series) > 1:  # direct labels: name next to its colour, never colour alone
-            x = plot.right() - 8
-            for i, (label, _, _) in reversed(list(enumerate(self.series))):
-                p.setPen(QColor(tk.series[i % len(tk.series)]))
-                p.drawText(QRectF(plot.left(), plot.top() + 4 + 16 * i, plot.width() - 10, 16),
-                           int(Qt.AlignmentFlag.AlignRight), f"— {label}")
+        if self.series:  # leyenda: muestra con nombre, nunca el color solo (§6)
+            fm = p.fontMetrics()
+            entradas = [(label, QColor(tk.series[i % len(tk.series)]))
+                        for i, (label, _, _) in enumerate(self.series)]
+            ancho = max(fm.horizontalAdvance(f"— {label}") for label, _ in entradas) + 26
+            alto = 8 + 18 * len(entradas)
+            caja = QRectF(plot.right() - ancho - 6, plot.top() + 4, ancho, alto)
+            p.fillRect(caja, QColor(tk.card))
+            p.setPen(QPen(QColor(tk.hairline), 1))
+            p.drawRect(caja)
+            for i, (label, color) in enumerate(entradas):
+                y = caja.top() + 8 + 18 * i
+                p.setPen(QPen(color, 3))
+                p.drawLine(QPointF(caja.left() + 6, y + 4), QPointF(caja.left() + 20, y + 4))
+                p.setPen(QColor(tk.ink))
+                p.drawText(QRectF(caja.left() + 24, y - 4, caja.width() - 28, 16),
+                           int(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter),
+                           label)
         p.end()
 
 
