@@ -215,6 +215,57 @@ el motor y se anotaron los que fallan. Los dos candidatos que yo daba por
 imposibles —`(x²+x+1)⁴` y `(x⁴+2)²`— salen, y el motivo no era la repetición sino
 el grado.
 
+## 6 sexies. El cúbico general (2026-10-12)
+
+El último párrafo de la sección anterior daba `1/(x³+x+1)` por cerrado en el nombre
+del *casus irreducibilis*, y **era una unfamiliaridad, no una frontera**. Conviene
+dejarlo escrito porque es el mismo error dos veces: dar por imposible lo que solo
+requiere otra rama.
+
+- **Las dos ramas de Cardano dan una raíz real sin pasar por ℂ.** Se deprime con
+  x = t − a/3 y queda t³+pt+q. Con Δ = (q/2)²+(p/3)³ ≥ 0 hay una sola raíz real y
+  se escribe por radicales, t = ∛(−q/2+√Δ) + ∛(−q/2−√Δ), ambos de argumento real.
+  Con Δ < 0 hay tres raíces reales y es el *casus irreducibilis*: los radicales solo
+  darían una raíz real pasando por complejos, y se usa la forma trigonométrica
+  2√(−p/3)·cos(⅓·acos(−q/2·√(−(p/3)³))), que es real. Da igual qué raíz salga: la
+  descomposición en fracciones parciales es única para la que salga.
+- **El denominador se parte por una raíz y detrás está la tabla de siempre.**
+  x³+ax²+bx+c = (x−r)(x²+ux+v), u = a+r, v = b+ru, con el término constante
+  cerrando porque −r·v = c. C = (n₀+n₁r+n₂r²)/(b+2ar+3r²), D = n₂−C, E = n₁+n₂r−C(a+2r).
+  **Con a = b = 0 es exactamente el caso puro**, de modo que `_integra_cubico_puro`
+  es ahora un caso de esta. El denominador de C es D′(r), no nulo con el polinomio
+  ya libre de repeticiones.
+- **Arctan o ln según 4v − u².** El signo no se puede tomar sobre una expresión, se
+  mide con el valor de la raíz: es una decisión, no una aproximación, y lo escrito
+  detrás es exacto con el mismo r.
+- **`mx` no tiene álgebra, y sin reducir no cabe.** `_EnR` reduce en
+  ℚ[r]/(r³+ar²+br+c) —tres coordenadas, rᵏ = −a·r^(k−1) − b·r^(k−2) − c·r^(k−3)— y
+  el inverso sale de una eliminación de 3×3 con fracciones exactas sobre la tabla
+  de multiplicación. Sin eso, `(x²+1)/(x³+x+1)` moría con EXPRESSION_LIMIT.
+- **Un defecto anterior, destapado al arreglar esto.** Los caminos de Hermite y del
+  cúbico recibían de `fracciones_simples` solo el resto de la división, y **se
+  comían la parte entera**: la respuesta salía con un término de menos y el sello
+  la llamaba «discrepa» sin más pista. Se daba con `deg N ≥ deg D` **y** un
+  irreducible, que ningún test tenía. Los tres caminos usan ahora `_mas_entera`.
+- **Lo que se rompió mientras se limpiaba el texto, y cómo se vio.** Al quitar el
+  ruido `sqrt(1)` se quitó por error el factor 2 de 2√m·cos(θ) y
+  `1/(x³−3x+1)` pasó a discrepa. Lo avisó el sello en la prueba siguiente, no una
+  revisión del código. Queda escrito aquí como regla: **no tocar una fórmula que ya
+  verifica para limpiar su texto.**
+
+La frontera se volvió a medir, con trece denominadores de grado 3 a 12 comprobados
+uno a uno contra lo que el motor dice:
+
+- **Grado 4: sí tiene fórmula y está pendiente.** Resolvente cúbica —que este mismo
+  commit ya resuelve— más cuadráticas. No es un límite de teoría, es trabajo sin
+  hacer, y `1/(x⁴+x+1)`, `1/(x⁶+x+1)` y `1/(x⁹+1)` lo demuestran.
+- **Grado 5 o más: no tiene fórmula.** Por Abel-Ruffini no hay expresión por
+  radicales, así que aunque la integral elemental exista su respuesta tiene que
+  decir «las raíces de este polinomio» en vez de escribir un radical. Eso es un tipo
+  de número nuevo —polinomio más intervalo aislante—, no una fórmula que falte. La
+  frontera que queda es de teoría, y por eso `test_grado_4_y_5_o_mas_sigue_sin_salir`
+  existe para que nadie afirme lo contrario por accidente.
+
 ## 7. Lo que NO se certifica aquí (y por qué)
 
 - **La interfaz**: el visor Qt (§6, §9) existe desde el 2026-10-10 y tiene sus

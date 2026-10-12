@@ -696,6 +696,287 @@ def _combo(partes):
     return acc
 
 
+def _gauss_exacta(matriz, lado):
+    """Resuelve sistema lineal con fracciones exactas. None si es singular.
+
+    Sale aquí, y no de algebraico.py, porque allí el eliminate trata con elementos
+    de una torre y aquí con una base de tres: tres columnas, no un polinomio.
+    """
+    n = len(lado)
+    m = [list(matriz[i]) + [lado[i]] for i in range(n)]
+    for col in range(n):
+        pivote = next((f for f in range(col, n) if m[f][col]), None)
+        if pivote is None:
+            return None
+        m[col], m[pivote] = m[pivote], m[col]
+        inv = Fraction(1) / m[col][col]
+        m[col] = [v * inv for v in m[col]]
+        for f in range(n):
+            if f == col or not m[f][col]:
+                continue
+            factor = m[f][col]
+            m[f] = [a - factor * b for a, b in zip(m[f], m[col])]
+    return [m[i][n] for i in range(n)]
+
+
+def uno_en(m):
+    """El uno del anillo con polinomio módulo m."""
+    return _EnR((Fraction(1),), m)
+
+
+class _EnR:
+    """Un elemento de ℚ[r]/(r³ + a·r² + b·r + c), reducido a c₀ + c₁r + c₂r².
+
+    Existe porque mx no tiene álgebra: multiplicar dos expresiones duplica el
+    subárbol entero, y con una raíz de Cardano —que son diez nodos— la respuesta
+    se pasa de MAX_TEXT antes de llevar media integral. Reduciendo por
+
+        r³ = −a·r² − b·r − c
+
+    antes de construir, cada coeficiente cabe en tres sumandos y el tamaño deja de
+    depender de cuántas veces se repita la raíz. La reducción no cambia el valor:
+    es justo la relación que cumple la raíz por ser raíz.
+    """
+    __slots__ = ("v", "m")
+
+    def __init__(self, v, m):
+        limpio = tuple(Fraction(t) for t in v) + (Fraction(0),) * (3 - len(v))
+        self.v = limpio[:3] if any(limpio) else (Fraction(0),)
+        self.m = m
+
+    def __add__(self, otro):
+        if not isinstance(otro, _EnR):
+            return self.__rmul__(otro) + uno_en(self.m)
+        ancho = max(len(self.v), len(otro.v))
+        izq = self.v + (Fraction(0),) * (ancho - len(self.v))
+        der = otro.v + (Fraction(0),) * (ancho - len(otro.v))
+        return _EnR([a + b for a, b in zip(izq, der)], self.m)
+
+    def __neg__(self):
+        return _EnR([-c for c in self.v], self.m)
+
+    def __sub__(self, otro):
+        return self + (-otro)
+
+    def __mul__(self, otro):
+        if not isinstance(otro, _EnR):
+            return self.__rmul__(otro)
+        t = [Fraction(0)] * 5
+        for i, u in enumerate(self.v):
+            for j, w in enumerate(otro.v):
+                t[i + j] += u * w
+        a, b, c = self.m
+        for k in (4, 3):                       # r⁴ primero, que genera r³
+            coef = t[k]
+            if coef:                           # rᵏ = −a·r^(k−1) − b·r^(k−2) − c·r^(k−3)
+                t[k - 1] -= a * coef
+                t[k - 2] -= b * coef
+                t[k - 3] -= c * coef
+                t[k] = Fraction(0)
+        return _EnR(t[:3], self.m)
+
+    def __rmul__(self, escalar):
+        return _EnR([escalar * c for c in self.v], self.m)
+
+    def __truediv__(self, otro):
+        """Entre rings va por el inverso; entre un elemento y un racional solo
+        escala, y no necesita pasar por la eliminación."""
+        if isinstance(otro, Fraction):
+            return self * (Fraction(1) / otro)
+        return self.cociente(otro)
+
+    def es_cero(self) -> bool:
+        return not any(self.v)
+
+    def cociente(self, otro):
+        """self/otro si otro es invertible en el anillo; None si no.
+
+        Se resuelve el sistema de tres en tres: otro·(e₀+e₁r+e₂r²) = 1.
+        """
+        base = [_EnR((1, 0, 0), self.m), _EnR((0, 1, 0), self.m), _EnR((0, 0, 1), self.m)]
+        columnas = [otro * b for b in base]
+        matriz = [[columnas[j].v[i] for j in range(3)] for i in range(3)]
+        e = _gauss_exacta(matriz, [Fraction(1), Fraction(0), Fraction(0)])
+        if e is None:
+            return None
+        return _EnR((e[0], e[1], e[2]), self.m) * self
+
+    def expresion(self, r):
+        """La expresión de mx, ya reducida y sin «1·r» ni sumandos nulos."""
+        if self.es_cero():
+            return mx.Num(Fraction(0))
+        r2 = mx.Pow(r, mx.Num(Fraction(2)))
+        partes = []
+        if self.v[0]:
+            partes.append(mx.Num(self.v[0]))
+        for coef, base in ((self.v[1], r), (self.v[2], r2)):
+            if not coef:
+                continue
+            if coef == 1:
+                partes.append(base)
+            elif coef == -1:
+                partes.append(mx.Neg(base))
+            else:
+                partes.append(mx.Mul(mx.Num(coef), base))
+        total = partes[0]
+        for p in partes[1:]:
+            total = mx.Add(total, p)
+        return total
+
+
+def _raiz_cubica_real(a: Fraction, b: Fraction, c: Fraction):
+    """Una raíz real de x³ + a·x² + b·x + c, como expresión de mx. (La forma, el
+    discriminante y el motivo, en el comentario de bloque de arriba.)
+
+    Se deprime con x = t − a/3, queda t³ + pt + q con p = b − a²/3 y
+    q = 2a³/27 − ab/3 + c, y de ahí:
+
+    · Δ = (q/2)² + (p/3)³ ≥ 0 — una sola raíz real — se escribe con radicales
+      reales, t = ∛(−q/2 + √Δ) + ∛(−q/2 − √Δ). Los dos ∛ son de argumento real y
+      mx.Root da la raíz cúbica REAL también para negativos, que es justo lo que
+      hace falta aquí.
+
+    · Δ < 0 — tres raíces reales, el *casus irreducibilis* de Cardano — cualquier
+      fórmula con radicales tendría que pasar por números complejos para dar una
+      raíz real. Se usa la forma trigonométrica, que es real:
+      t = 2√(−p/3)·cos( (1/3)·acos( −q / (2·√(−(p/3)³)) ) ).
+
+    Devuelve (expresión, valor numérico, forma). El valor numérico no es para
+    escribir: es para decidir el signo del discriminante del cuadrático que queda,
+    que es la única decisión de signo que hace falta y no se puede tomar sobre una
+    expresión.
+    """
+    p = b - a * a / Fraction(3)
+    q = Fraction(2) * a ** 3 / Fraction(27) - a * b / Fraction(3) + c
+    delta = (q / 2) ** 2 + (p / Fraction(3)) ** 3
+    dos, tres = mx.Num(Fraction(2)), mx.Num(Fraction(3))
+    if delta >= 0:
+        sd = mx.raiz(2, mx.Num(delta))
+        medio = mx.Neg(mx.Div(mx.Num(q), dos))
+        t = mx.Add(mx.Root(3, mx.Add(medio, sd)), mx.Root(3, mx.Sub(medio, sd)))
+        forma = "radicales"
+    else:
+        m = -p / Fraction(3)                     # m > 0 en esta rama
+        raiz_m = mx.raiz(2, mx.Num(m))
+        # √m casi siempre es un irracional y casi nunca un número, pero cuando lo es
+        # —m = 1 sale en todos los depressed con p = −3— los factores se multiplican
+        # aquí en vez de dejar «2·1·cos» y «2·1³» en la respuesta.
+        if isinstance(raiz_m, mx.Num):
+            escala, divisor = mx.Num(2 * raiz_m.value), mx.Num(2 * raiz_m.value ** 3)
+        else:
+            escala = mx.Mul(dos, raiz_m)
+            divisor = mx.Mul(dos, mx.Pow(raiz_m, tres))
+        arg = mx.Div(mx.Neg(mx.Num(q)), divisor)
+        theta = mx.Div(mx.Call("acos", (arg,)), tres)
+        t = mx.Mul(escala, mx.Call("cos", (theta,)))
+        forma = "trigonometrica"
+    r = mx.Sub(t, mx.Div(mx.Num(a), tres)) if a else t
+    valor = mx.evaluate(r)
+    if valor is None:
+        return None
+    return r, complex(valor).real, forma
+
+
+def _integra_cubico(poli, N, x: str, trace) -> mx.Expr | None:
+    """∫ (n₀ + n₁x + n₂x²)/(x³ + a·x² + b·x + c), con a, b, c racionales.
+
+    Se factoriza por una raíz real cualquiera, r —da igual cuál: la descomposición
+    en fracciones parciales es única para la que salga—:
+
+        x³ + ax² + bx + c = (x − r)·(x² + u·x + v),   u = a + r,  v = b + r·u
+
+    y el término constante cierra porque r es raíz: −r·v = −r(b + r(a+r)) = c.
+
+    Con N = n₀ + n₁x + n₂x², igualar coeficientes en
+
+        N/((x−r)(x²+ux+v)) = C/(x−r) + (Dx+E)/(x²+ux+v)
+
+    da, con den = b + 2ar + 3r²:
+
+        C = (n₀ + n₁r + n₂r²)/den,   D = n₂ − C,   E = n₁ + n₂r − C(a + 2r)
+
+    Con a = b = 0 esto es exactamente el caso puro, con u = r, v = r² y
+    den = 3r², que es la fórmula de _integra_cubico_puro. Por eso la pura es
+    ahora un caso de esta y no al revés.
+
+    Devuelve None si la raíz no se puede escribir, si el denominador no es
+    invertible en el anillo, o si 4v − u² sale tan cerca de cero que la decisión
+    entre arctan y logaritmo no es fiable. Con el polinomio ya libre de
+    repeticiones, den = 3r² + 2ar + b = D′(r) ≠ 0 y 4v − u² ≠ 0, pero se comprueba
+    en vez de suponerlo.
+    """
+    c, b, a = poli[0], poli[1], poli[2]
+    raiz = _raiz_cubica_real(a, b, c)
+    if raiz is None:
+        return None
+    r, valor, forma = raiz
+    mod = (a, b, c)
+    E0 = lambda t: _EnR((t,), mod)
+    E1 = lambda t: _EnR((0, t), mod)
+    E2 = lambda t: _EnR((0, 0, t), mod)
+    n0, n1, n2 = (list(N) + [Fraction(0)] * 3)[:3]
+    dos = Fraction(2)
+
+    # den = 3r² + 2ar + b = D′(r), que es el denominador de C
+    den = E2(Fraction(3)) + E1(dos * a) + E0(b)
+    C = (E2(n2) + E1(n1) + E0(n0)).cociente(den)
+    if C is None:
+        return None
+    D = E0(n2) - C
+    E = E0(n1) + E1(n2) - (E0(a) + E1(dos)) * C      # n₁ + n₂r − C(a + 2r)
+    u = E1(Fraction(1)) + E0(a)                     # a + r
+    v = E1(a) + E2(Fraction(1)) + E0(b)             # b + r(a + r)
+    resto = E - (D * u) / dos                       # E − Du/2
+
+    # el signo de 4v − u² decide entre arctan y logaritmo, y no se puede tomar
+    # sobre la expresión: se mide con el valor de la raíz. Es una decisión, no una
+    # aproximación — lo que se escribe después es exacto con el mismo r.
+    u_val = a + valor
+    v_val = b + valor * u_val
+    discriminante = 4 * v_val - u_val ** 2
+    if abs(discriminante) <= 1e-12 * max(1.0, abs(v_val)):
+        return None
+
+    X = mx.Sym(x)
+    x2 = mx.Pow(X, mx.Num(dos))
+    dos_mx = mx.Num(dos)
+    quad = mx.Add(mx.Add(x2, mx.Mul(u.expresion(r), X)), v.expresion(r))
+    total = mx.Mul(C.expresion(r), mx.Call("ln", (mx.Call("abs", (mx.Sub(X, r),)),)))
+    if D.es_cero():
+        trace.regla("fracciones.cubico",
+                    f"{mx.text(_poly_expr(list(poli), x))} = (x − {mx.text(r)})·{mx.text(quad)}",
+                    why=f"raíz real exacta por Cardano en forma {forma}, y el resto del "
+                        "numero se anula contra la derivada")
+        return total
+    total = mx.Add(total, mx.Mul((D / E0(dos)).expresion(r),
+                                 mx.Call("ln", (quad,))))
+    if resto.es_cero():
+        return total
+    if discriminante > 0:
+        # ∫dx/(x²+ux+v) = (2/√(4v−u²))·atan((2x+u)/√(4v−u²)); el 2 sale de
+        # completar el cuadrado, x²+ux+v = (x+u/2)² + (4v−u²)/4.
+        raiz_d = mx.Root(2, (E0(Fraction(4)) * v - u * u).expresion(r))
+        total = mx.Add(total,
+                       mx.Mul(mx.Div(mx.Mul(dos_mx, resto.expresion(r)), raiz_d),
+                               mx.Call("atan", (mx.Div(mx.Add(mx.Mul(dos_mx, X),
+                                                            u.expresion(r)),
+                                                    raiz_d),))))
+    else:
+        # con raíces reales propias sale un log, no un arctan, y el coeficiente ya
+        # no lleva el 2: es 1/√(u²−4v).
+        raiz_d = mx.Root(2, (u * u - E0(Fraction(4)) * v).expresion(r))
+        dos_x_u = mx.Add(mx.Mul(dos_mx, X), u.expresion(r))
+        cociente = mx.Div(mx.Sub(dos_x_u, raiz_d), mx.Add(dos_x_u, raiz_d))
+        total = mx.Add(total, mx.Mul(mx.Div(resto.expresion(r), raiz_d),
+                                     mx.Call("ln", (mx.Call("abs", (cociente,)),))))
+    trace.regla("fracciones.cubico",
+                f"{mx.text(_poly_expr(list(poli), x))} = (x − {mx.text(r)})·{mx.text(quad)}",
+                why=f"raíz real exacta por Cardano en forma {forma}; el segundo factor "
+                    "va a ln y arctan si su discriminante es positivo, y a ln y ln si "
+                    "tiene raíces reales propias")
+    return total
+
+
 def _integra_cubico_puro(poli, N, x: str, trace) -> mx.Expr:
     """∫ (n₀ + n₁x + n₂x²)/(x³ + a) con a el término independiente del denominador."""
     a = poli[0]
@@ -737,7 +1018,63 @@ def _integra_cubico_puro(poli, N, x: str, trace) -> mx.Expr:
     return total
 
 
-def _fracciones_hermite_extension(N, D, x: str, trace) -> "Fracciones":
+def _es_cubico(D) -> bool:
+    """x³ + a·x² + b·x + c, mónico y con c ≠ 0. Si c = 0 hay raíz racional y lo
+    cubre el camino de siempre."""
+    return len(D) == 4 and D[3] == 1 and bool(D[0])
+
+
+def _mas_entera(entera, primitiva, x: str):
+    """Le suma a una primitiva la de la parte entera de la división.
+
+    Hace falta porque quien llama divide N/D antes de elegir camino, y los caminos
+    de Hermite y del cúbico recibían solo el resto: la parte entera se perdía y la
+    respuesta salía con un término de menos. El camino de la extensión externa ya
+    la sumaba por su cuenta; este es el mismo cálculo para los otros dos.
+    """
+    if not any(entera):
+        return primitiva
+    integral = [Fraction(0)] + [c / (k + 1) for k, c in enumerate(entera)]
+    return mx.Add(_poly_expr(integral, x), primitiva)
+
+
+def _fracciones_cubico(entera, N, D, x: str, trace) -> "Fracciones":
+    """N/D con D un cúbico mónico irreducible sobre ℚ, envuelto en el mismo tipo
+    que el camino de ℚ.
+
+    Primero se prueban las potencias (x³+a)^m, que solo tienen la forma cerrada
+    cuando ∛(−a) es radical —casi siempre—; y si no, el cúbico general, que
+    cubre x³+x+1 y el *casus irreducibilis* de Cardano con su forma
+    trigonométrica.
+    """
+    cubo = _cubic_puro_de(D)
+    if cubo is not None:
+        a, m = cubo
+        primitiva = _integra_cubico_potencia(a, N, m, x, trace)
+        if primitiva is None:
+            raise _no("la potencia " + str(m) + " de " +
+                      mx.text(_poly_expr([a, Fraction(0), Fraction(0), Fraction(1)], x)) +
+                      " no se deja reducir por Hermite")
+        desc = f"({mx.text(_poly_expr(N, x))})/({mx.text(_poly_expr(D, x))})"
+        trace.regla("fracciones.descomposicion", f"integrando = {desc}")
+        primitiva = _mas_entera(entera, primitiva, x)
+        trace.regla("fracciones.primitiva", f"∫ = {mx.text(primitiva)} + C",
+                    why="una raíz cúbica exacta y la tabla del cuadrático que queda")
+        return Fracciones(list(entera), [("cubico", list(D), list(N), m)], primitiva)
+    if not _es_cubico(D):
+        return None
+    primitiva = _integra_cubico(D, N, x, trace)
+    if primitiva is None:
+        return None
+    desc = f"({mx.text(_poly_expr(N, x))})/({mx.text(_poly_expr(D, x))})"
+    trace.regla("fracciones.descomposicion", f"integrando = {desc}")
+    primitiva = _mas_entera(entera, primitiva, x)
+    trace.regla("fracciones.primitiva", f"∫ = {mx.text(primitiva)} + C",
+                why="una raíz real exacta del cúbico y la tabla del cuadrático que queda")
+    return Fracciones(list(entera), [("cubico", list(D), list(N), 1)], primitiva)
+
+
+def _fracciones_hermite_extension(entera, N, D, x: str, trace) -> "Fracciones":
     """Denominador repetido cuya parte libre de repeticiones solo se parte sobre una
     extensión: (x⁸+1)² es el caso.
 
@@ -766,6 +1103,7 @@ def _fracciones_hermite_extension(N, D, x: str, trace) -> "Fracciones":
         return None
     dX = mx.Div(_poly_expr(X, x), _poly_expr(Ds, x)) if any(X) else None
     primitiva = resto.primitiva if dX is None else mx.Add(dX, resto.primitiva)
+    primitiva = _mas_entera(entera, primitiva, x)
     trace.regla("fracciones.hermite_extension",
                 f"∫ {mx.text(_poly_expr(N, x))}/({mx.text(_poly_expr(D, x))}) = "
                 f"{mx.text(dX) if dX is not None else '0'} + "
@@ -774,7 +1112,7 @@ def _fracciones_hermite_extension(N, D, x: str, trace) -> "Fracciones":
                     "denominador libre de repeticiones, que es lo que sabe integrar "
                     "el camino de la extensión. X/D_s entra sin integrar, porque es la "
                     "parte que ya es una derivada exacta")
-    frac = Fracciones([Fraction(0)], [("hermite_ext", list(X), list(Ds), list(Y), list(Dr))],
+    frac = Fracciones(list(entera), [("hermite_ext", list(X), list(Ds), list(Y), list(Dr))],
                       primitiva)
     trace.regla("fracciones.primitiva", f"∫ = {mx.text(primitiva)} + C",
                 why="una derivada exacta más la parte libre de repeticiones")
@@ -1019,10 +1357,10 @@ def fracciones_simples(N: list[Fraction], D: list[Fraction], x: str,
         # parte sobre ℚ(√2) y x³+2 tiene la raíz exacta ∛2. Y un factor repetido
         # puede no impedir nada si la repetición se quita antes. Se prueban las
         # tres cosas, de la más específica a la más general.
-        cubico = _fracciones_cubico_puro(N, D, x, trace)
+        cubico = _fracciones_cubico(entera, N, D, x, trace)
         if cubico is not None:
             return cubico
-        con_repetidos = _fracciones_hermite_extension(N, D, x, trace)
+        con_repetidos = _fracciones_hermite_extension(entera, N, D, x, trace)
         if con_repetidos is not None:
             return con_repetidos
         return _fracciones_extension_externa(entera, N, D, x, trace)

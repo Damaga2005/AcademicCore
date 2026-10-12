@@ -465,6 +465,28 @@ documents, hostile strings/addresses/schemas.
   marcador se pone verde en cuanto se confirma, y sin esta nota parecería que el
   paquete certificado no se había tocado.
 
+- **El motor de MathLab y el paquete certificado (2026-10-12).** Al cerrar el
+  cúbico general de §3 se tocaron `mathlab/primitivas.py` y `mathlab/mvexpr.py`,
+  que **no** están en la lista de N-110: el paquete certificado es `mna/`, `ac/`,
+  `circuit.py` y `units.py`, y sigue sin tocarse. Se anota igualmente porque el
+  marcador se pone verde sin más y porque esta tanda tocó código del dominio de
+  ingeniería:
+
+  · `_integra_cubico` es **nuevo** y `_fracciones_cubico` pasa a tener dos ramas
+    (la potencia de x³+a y el cúbico general). `_fracciones_hermite_extension` y
+    `_fracciones_cubico` pasaron a recibir la parte entera de la división.
+  · Un defecto **anterior** que salió al arreglar lo otro: esos dos caminos
+    recibían de `fracciones_simples` solo el resto de la división y se comían la
+    parte entera, de modo que `(x³+x²+x)/(x³+2x²−3x−5)` salía con un término de
+    menos. Era una respuesta incorrecta en el motor, no en el paquete certificado.
+  · `mvexpr.raiz` es un constructor nuevo que simplifica raíces exactas.
+    `mvexpr.Root` no ha cambiado, así que ningún llamador existente ve otro
+    comportamiento.
+
+  Ninguno de los tres toca `mna/`, `ac/`, `circuit.py` ni `units.py`, y por eso no
+  hace falta re-certificar nada aquí; la nota está para que la puerta verde no
+  oculte que el motor de primitivas racional se movió.
+
 - F8-H, F8-I (x2 files), F8-J, F8-K, F8-L, F8-M suites: green
   (N-108, subprocess, `not slow`).
 - Global suite: **2238 passed, 2 skipped, 1 failed** in 49 min. The

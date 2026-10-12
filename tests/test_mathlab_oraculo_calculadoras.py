@@ -1656,9 +1656,9 @@ def test_primitiva_racional_sin_factorizar_sobre_q(expr):
         assert abs(complex(sp.diff(F, _x).subs(_x, x0)) - complex(f.subs(_x, x0))) < 1e-9, r.exacto
 
 
-@pytest.mark.parametrize("expr", ["1/(x^3+x+1)", "1/(x^5+1)", "1/(x^7+1)"])
+@pytest.mark.parametrize("expr", ["1/(x^5+1)", "1/(x^7+1)"])
 def test_primitiva_racional_fuera_de_alcance_lo_dice(expr):
-    """Lo que sigue sin salir. Cuatro ya no están aquí desde el 2026-10-11:
+    """Lo que sigue sin salir. Seis ya no están aquí desde el 2026-10-12:
 
     · x⁴+2, porque con aritmética sobre ℚ(√Q, √(2√Q)) el denominador bicuadrático
       con s irracional se integra cerrado (ver test_bicuadrada_de_s_irracional).
@@ -1670,11 +1670,14 @@ def test_primitiva_racional_fuera_de_alcance_lo_dice(expr):
     · (x⁸+1)² y sus potencias: la repetición se quita antes de factorizar, con
       Hermite sobre ℚ, y lo que queda entra por el camino de la extensión (ver
       test_extension_repetida_ya_no_dice_unsupported).
+    · x³+x+1, y con él todo x³+px+q con p ≠ 0: la raíz real se escribe por
+      Cardano, con forma trigonométrica cuando hay tres raíces reales (ver
+      test_cubico_general_por_cardano).
 
-    La frontera que queda es de fondo, no de código: x³ + px + q con p ≠ 0 es el
-    *casus irreducibilis* de Cardano, donde la fórmula de la raíz solo usa números
-    complejos para dar una raíz real, y grado 5 o más ya no tiene cuenta de ningún
-    tipo. No es que falte un andamiaje: es que la raíz no es un radical limpio."""
+    La frontera que queda es de fondo, no de código: grado 5 o más ya no tiene
+    expresión por radicales (Abel-Ruffini), así que la respuesta exacta tendría que
+    decir «las raíces de este polinomio» en vez de escribir un radical. Eso es un
+    tipo de número nuevo, no una fórmula que falte."""
     with pytest.raises(Exception, match="UNSUPPORTED"):
         C.calcular(C.Peticion("primitiva", {"expr": expr, "metodo": "fracciones_simples"}))
 
@@ -1732,20 +1735,152 @@ def test_cubico_puro_con_raiz_cubica_exacta(expr):
         assert abs(d - complex(f.subs(_x, x0))) < 1e-9, r.exacto
 
 
-@pytest.mark.parametrize("expr", ["1/(x^3+x+1)", "1/(x^5+1)", "1/(x^7+1)"])
+@pytest.mark.parametrize("expr", ["1/(x^5+1)", "1/(x^7+1)"])
 def test_cubico_general_sigue_dicindolo(expr):
     """Lo que la raíz cúbica **no** cubre, y hay que seguir diciendo que no.
 
-    · x³ + px + q con p ≠ 0: la raíz no es un radical limpio, y con discriminante
-      positivo es el *casus irreducibilis* de Cardano, donde la fórmula de la raíz
-      solo usa números complejos para dar una raíz real.
     · grado 5 o más, que ya no tiene cuenta de este tipo.
 
-    (x³−2)², que estaba aquí hasta el 2026-10-11, sale: la reducción de Hermite
-    deja el denominador sin repeticiones y lo que queda entra por la tabla. Ver
-    test_cubico_potencia_por_hermite."""
+    Dos estaban aquí hasta el 2026-10-12 y salen:
+
+    · x³+px+q con p ≠ 0. La raíz real se escribe por Cardano, y cuando hay tres
+      raíces reales —el *casus irreducibilis*, donde los radicales solo dan una
+      raíz real pasando por números complejos— con la forma trigonométrica, que es
+      real. Ver test_cubico_general_por_cardano.
+    · (x³−2)²: la reducción de Hermite deja el denominador sin repeticiones y lo
+      que queda entra por la tabla. Ver test_cubico_potencia_por_hermite."""
     with pytest.raises(Exception, match="UNSUPPORTED"):
         C.calcular(C.Peticion("primitiva", {"expr": expr, "metodo": "fracciones_simples"}))
+
+
+def _a_sympy_para_cubico(texto):
+    """Pasa la respuesta a SymPy para derivarla y compararla.
+
+    Dos cosas que no son cosmetics:
+
+    · raiz(A, 3) es la cúbica REAL y en SymPy es real_root: el potencia 1/3 de un
+      negativo da un complejo, que no es la raíz que se integra. El radicando de
+      Cardano no es un número —es −q/2 ± √Δ— así que el patrón tiene que admitir
+      un paréntesis anidado dentro; el de la raíz cúbica pura no llega.
+    · arccos, que el motor escribe con las dos erres y bonito_sympy no traduce —
+      solo traduce arctan— así que sin esto SymPy se inventa una función sin
+      nombre y el resultado deja de ser un número."""
+    texto = re.sub(r"raiz\(((?:[^()]|\([^()]*\))*),\s*3\)",
+                   lambda m: f"real_root({m.group(1)}, 3)", texto)
+    texto = texto.replace("arccos(", "acos(")
+    return sp.sympify(bonito_sympy(texto),
+                      locals={"real_root": sp.real_root, "ln": sp.log,
+                              "atan": sp.atan, "cos": sp.cos, "acos": sp.acos,
+                              "x": _x})
+
+
+@pytest.mark.parametrize("expr", [
+    "1/(x^3+x+1)", "1/(x^3+x^2+1)", "1/(x^3+2*x^2+3)", "x/(x^3+x+1)",
+    "(x^2+1)/(x^3+x+1)", "(5*x^2-3*x+7)/(x^3+x+1)", "(x-1)/(x^3+x+1)",
+    "(x^2+x+1)/(x^3+x^2+1)", "(x^3+x^2+x)/(x^3+2*x^2-3*x-5)",
+    "1/(x^3-2*x^2+5*x+1)", "1/(x^3+2*x^2-3*x-5)", "1/(x^3-3*x+1)",
+])
+def test_cubico_general_por_cardano(expr):
+    """x³ + px + q con p ≠ 0, que era la frontera declarada.
+
+    Da igual qué raíz real se elija —la descomposición en fracciones parciales es
+    única para la que salga—, así que el motor elige: Cardano por radicales cuando
+    hay una sola raíz real, y la forma trigonométrica cuando hay tres, que es el
+    *casus irreducibilis* y donde los radicales solo darían una raíz real pasando
+    por números complejos.
+
+    Se comprueba con SymPy derivando en cinco puntos y no solo con el sello del
+    motor: el sello compara la derivada numérica, y una raíz mal escrita —compleja
+    en vez de real— también discretizaría bien."""
+    r = C.calcular(C.Peticion("primitiva", {"expr": expr, "metodo": "fracciones_simples"}))
+    assert r.sello.verdict == "verificado", r.sello
+    assert "fracciones.cubico" in [p.rule for p in r.traza.at("detallado")], r.traza
+    F = _a_sympy_para_cubico(str(r.exacto).split("=")[-1].split("+ C")[0])
+    f = bonito_sympy(expr)
+    for x0 in (-3.1, -0.4, 0.6, 2.3, 5.1):
+        d = complex(sp.diff(F, _x).subs(_x, x0))
+        assert abs(d - complex(f.subs(_x, x0))) < 1e-9, r.exacto
+
+
+@pytest.mark.parametrize("expr,trig", [
+    ("1/(x^3+x+1)", False),              # Δ > 0: una sola raíz real, por radicales
+    ("1/(x^3+x^2+1)", False),
+    ("1/(x^3+3*x^2+x-2)", False),       # este se parte sobre ℚ y ni llega al cúbico
+    ("1/(x^3-3*x+1)", True),             # Δ < 0: tres raíces reales, forma trigonométrica
+    ("1/(x^3+2*x^2-3*x-5)", True),
+])
+def test_cubico_elige_la_forma_de_la_raiz(expr, trig):
+    """Las dos ramas de Cardano, comprobadas por lo que la respuesta **es** y no por
+    una bandera interna: en la forma trigonométrica tiene que aparecer acos, que es
+    lo único que distingue esa raíz de un radical y lo que la hace real."""
+    r = C.calcular(C.Peticion("primitiva", {"expr": expr, "metodo": "fracciones_simples"}))
+    texto = str(r.exacto)
+    assert ("arccos" in texto) is trig, texto
+
+
+@pytest.mark.parametrize("expr", [
+    "1/(x^4+x+1)", "1/(x^6+x+1)", "1/(x^9+1)", "1/(x^12+1)",
+])
+def test_grado_4_y_5_o_mas_sigue_sin_salir(expr):
+    """Lo que no tiene arreglo posible con fórmulas.
+
+    El grado 5 o más por Abel-Ruffini no tiene expresión porCCRradicales, así que
+    aunque la integral elemental exista, su respuesta tiene que hablar de «las
+    raíces de este polinomio» y no de un radical. El grado 4 sí la tiene —con la
+    resolvente cúbica, que ya se resuelve— pero aún no está escrito. La prueba está
+    para que no se afirme lo contrario por accidente: es una frontera de teoría y de
+    trabajo pendiente, no un caso que se haya olvidado."""
+    with pytest.raises(Exception, match="UNSUPPORTED"):
+        C.calcular(C.Peticion("primitiva", {"expr": expr, "metodo": "fracciones_simples"}))
+
+
+@pytest.mark.parametrize("expr", [
+    "(x^7+x^5)/(x^3+2)^2", "(x^7+x^6+x^5)/(x^3+2)^2", "(x^3+x^2+x)/(x^8+1)^2",
+    "(x^13+x^11)/(x^8+1)^2", "(x^5+x^3)/(x^3+2*x^2-3*x-5)^2",
+])
+def test_parte_entera_no_se_pierde_en_hermite_ni_en_el_cubico(expr):
+    """Cuando el numerador es de grado mayor o igual que el denominador, la división
+    deja una parte entera que hay que integrar como un polinomio más.
+
+    Los caminos de Hermite y del cúbico recibían solo el resto de esa división y se
+    comían la parte entera: la respuesta salía correcta salvo por un término —la
+    derivada no cuadraba por un 1 o por una x²/2— y el sello del motor lo llamaba
+    «discrepa» sin más pista. Se comprueba con SymPy y no solo con el sello,
+    porque el sello es justo lo que fallaba."""
+    r = C.calcular(C.Peticion("primitiva", {"expr": expr, "metodo": "fracciones_simples"}))
+    assert r.sello.verdict == "verificado", r.sello
+    F = _a_sympy_para_cubico(str(r.exacto).split("=")[-1].split("+ C")[0])
+    f = bonito_sympy(expr)
+    for x0 in (-1.7, -0.4, 0.9, 2.3):
+        d = complex(sp.diff(F, _x).subs(_x, x0))
+        assert abs(d - complex(f.subs(_x, x0))) < 1e-9, r.exacto
+
+
+def test_el_anillo_reduce_por_la_relacion_de_la_raiz():
+    """El anillo ℚ[r]/(r³ + ar² + br + c) tiene que reducir bien, que es lo único
+    que sostiene el tamaño de la respuesta: mx no tiene álgebra, así que cada
+    producto sin reducir duplica la raíz y la expresión se pasa del límite de
+    texto.
+
+    Se comprueba contra la raíz real de x³+x+1 —que es −0.6823278… y no cualquier
+    otra cosa— para que el test no se pueda pasar con una reducción inventada."""
+    from academic_core.domain.engineering.mathlab import primitivas as PR
+    mod = (Fraction(0), Fraction(1), Fraction(1))        # r³ + r + 1
+    r = PR._raiz_cubica_real(Fraction(0), Fraction(1), Fraction(1))[1]
+    uno = PR._EnR((Fraction(1),), mod)
+    r_en = PR._EnR((0, 1), mod)
+    r2_en = r_en * r_en
+    r3 = r2_en * r_en
+    r4 = r3 * r_en
+    assert r3.v == (-Fraction(1), -Fraction(1), Fraction(0)), r3.v
+    assert r4.v == (Fraction(0), -Fraction(1), -Fraction(1)), r4.v
+    # y el inverso, que es lo que sale al dividir por D′(r) = 3r² + 1
+    den = r2_en * 3 + uno
+    inv = uno.cociente(den)
+    assert (den * inv).v == (Fraction(1), Fraction(0), Fraction(0)), inv.v
+    # el inverso tiene que ser el de verdad, no solo el que anula el producto
+    real = inv.v[0] + inv.v[1] * r + inv.v[2] * r ** 2
+    assert abs(real - 1 / (3 * r ** 2 + 1)) < 1e-12, inv.v
 
 
 @pytest.mark.parametrize("expr", [

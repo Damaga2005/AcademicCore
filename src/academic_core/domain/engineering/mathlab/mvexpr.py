@@ -282,6 +282,22 @@ def num(value) -> Num:
     return Num(Fraction(value))
 
 
+def raiz(degree: int, radicando: Expr) -> Expr:
+    """``Root`` que se queda en número cuando el radicando es una potencia exacta.
+
+    El nodo ``Root`` es un dataclass y no simplifica: ``mx.Root(2, mx.Num(4))`` da
+    «sqrt(4)» y no «2». Eso no se nota en un coeficiente suelto, pero la fórmula de
+    Cardano lleva un ``√(−p/3)`` que es 1 en cuanto −p/3 es un cuadrado —que es en
+    casi todos los cúbicos de coeficientes enteros— y «sqrt(1)» repetido dentro de
+    cada aparición de la raíz es ruido en la respuesta.
+    """
+    if isinstance(radicando, Num):
+        exacto = _exact_root(radicando.value, degree)
+        if exacto is not None:
+            return Num(exacto)
+    return Root(degree, radicando)
+
+
 # ---------------------------------------------------------------------------
 # tokeniser
 # ---------------------------------------------------------------------------
