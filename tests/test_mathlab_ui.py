@@ -182,6 +182,67 @@ def test_error_json_lleva_el_cursor_a_linea_y_columna(qtbot, panel):
     assert (cursor.blockNumber() + 1, cursor.positionInBlock()) == (1, 8), msg
 
 
+def test_copiar_lleva_el_resultado_al_portapapeles(qtbot, panel):
+    from PySide6.QtWidgets import QApplication
+    v = panel.calculadoras["2 · Cálculo"]
+    _calcula(qtbot, v, "derivar", "x^3+2*x")
+    v.btn_copiar.click()
+    assert QApplication.clipboard().text() == v.salida.toPlainText()
+    assert "3·x² + 2" in QApplication.clipboard().text()
+
+
+def test_exportar_grafica_a_png(qtbot, panel, tmp_path):
+    v = panel.calculadoras["2 · Cálculo"]
+    assert not v.btn_exportar.isEnabled()
+    _calcula(qtbot, v, "derivar", "x^3+2*x")
+    assert v.btn_exportar.isEnabled()
+    v.grafica.resize(400, 300)
+    v.grafica.show()
+    qtbot.waitExposed(v.grafica)
+    ruta = str(tmp_path / "grafica.png")
+    M.exportar_png(v.grafica, ruta)
+    with open(ruta, "rb") as fh:
+        assert fh.read(8) == b"\x89PNG\r\n\x1a\n"
+
+
+def test_enviar_a_otra_calculadora(qtbot, panel):
+    v = panel.calculadoras["2 · Cálculo"]
+    _calcula(qtbot, v, "derivar", "x^3+2*x")
+    assert v.btn_enviar.isEnabled()
+    assert M.enviar_a(panel, v, "integrar")
+    destino = panel.calculadoras["Calculadoras"]
+    assert panel.pestanas.currentWidget() is destino
+    assert destino.operacion.currentText() == "integrar"
+    assert destino.editor.toPlainText() == M.texto_enviable(v.ultimo)
+    assert "3" in destino.editor.toPlainText() and "x" in destino.editor.toPlainText()
+
+
+def test_enviar_sin_resultado_no_inventa_nada(panel):
+    v = panel.calculadoras["2 · Cálculo"]
+    assert not v.btn_enviar.isEnabled()
+    assert M.enviar_a(panel, v, "integrar") is False
+    assert M.texto_enviable(None) is None
+
+
+def test_persistencia_recuerda_donde_estaba_cada_uno(qtbot, monkeypatch, tmp_path):
+    monkeypatch.setenv("ACORE_DATA_DIR", str(tmp_path))
+    w1 = M.MathLabPanel()
+    qtbot.addWidget(w1)
+    v = w1.calculadoras["2 · Cálculo"]
+    v.operacion.setCurrentText("limite")
+    v.operacion.activated.emit(v.operacion.currentIndex())
+    v.editor.setPlainText("sen(x)/x")
+    v.nivel.setCurrentText("resumen")
+    w1.pestanas.setCurrentWidget(w1.calculadoras["5 · EDO y transformadas"])
+    w2 = M.MathLabPanel()
+    qtbot.addWidget(w2)
+    v2 = w2.calculadoras["2 · Cálculo"]
+    assert v2.operacion.currentText() == "limite"
+    assert v2.editor.toPlainText() == "sen(x)/x"
+    assert v2.nivel.currentText() == "resumen"
+    assert w2.pestanas.currentWidget() is w2.calculadoras["5 · EDO y transformadas"]
+
+
 def test_todo_control_lleva_nombre_accesible(panel):
     from PySide6.QtWidgets import QComboBox, QLineEdit, QPlainTextEdit, QPushButton, QSpinBox
     sin_nombre = [w for t in (QComboBox, QLineEdit, QPlainTextEdit, QPushButton, QSpinBox)

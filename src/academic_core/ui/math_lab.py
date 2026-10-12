@@ -31,7 +31,7 @@ import re
 from PySide6.QtCore import Qt, QThreadPool, QTimer
 from PySide6.QtGui import QKeySequence, QShortcut
 from PySide6.QtWidgets import (
-    QComboBox, QCompleter, QFormLayout, QHBoxLayout, QLabel, QLineEdit, QListWidget,
+    QComboBox, QCompleter, QDialog, QFormLayout, QHBoxLayout, QLabel, QLineEdit, QListWidget,
     QPlainTextEdit, QPushButton, QSpinBox, QSplitter, QTabWidget, QTextBrowser, QVBoxLayout,
     QWidget,
 )
@@ -211,6 +211,36 @@ def series_de(grafica) -> list[tuple[str, list[float], list[float]]]:
     return out
 
 
+def copiar_texto(texto: str) -> None:
+    """El texto al portapapeles: lo que se ve es lo que se copia."""
+    from PySide6.QtWidgets import QApplication
+    QApplication.clipboard().setText(texto)
+
+
+def exportar_png(widget: QWidget, ruta: str) -> None:
+    """El widget a PNG tal como se ve (también vale en offscreen para probar)."""
+    imagen = widget.grab()
+    if imagen.isNull() or not imagen.save(ruta, "PNG"):
+        raise C.error("BAD_INPUT", f"no se pudo exportar la gráfica a {ruta}")
+
+
+def texto_enviable(r: C.Resultado | None) -> str | None:
+    """Lo que se manda a otra calculadora: la expresión exacta si la hay.
+
+    El contrato ya trae `exacto_expr` justo para esto (§8.1 «enviar el resultado
+    a otra calculadora»); aquí solo se convierte a texto de editor. Sin
+    expresión no hay envío: se dice con False, no con un texto inventado.
+    """
+    if r is None:
+        return None
+    e = r.exacto_expr
+    if isinstance(e, mx.Expr):
+        return mx.text(e)
+    if isinstance(e, str) and e.strip():
+        return e
+    return None
+
+
 def texto_resultado(r: C.Resultado) -> str:
     lineas = [f"resultado: {r.exacto}"]
     if r.aproximado is not None:
@@ -331,6 +361,14 @@ class CalculadoraView(QWidget):
         self.btn_calcular.setAccessibleName("Calcular (Ctrl+Intro)")
         self.btn_ejemplo = QPushButton("&Ejemplo")
         self.btn_ejemplo.setAccessibleName("Cargar la entrada de ejemplo")
+        self.btn_copiar = QPushButton("&Copiar")
+        self.btn_copiar.setAccessibleName("Copiar el resultado al portapapeles")
+        self.btn_exportar = QPushButton("E&xportar PNG")
+        self.btn_exportar.setAccessibleName("Exportar la gráfica a PNG")
+        self.btn_exportar.setEnabled(False)
+        self.btn_enviar = QPushButton("En&viar a…")
+        self.btn_enviar.setAccessibleName("Enviar el resultado a otra calculadora")
+        self.btn_enviar.setEnabled(False)
         self.salida = QPlainTextEdit(readOnly=True)
         self.salida.setAccessibleName("Resultado")
         self.pasos = PasosPanel()
@@ -344,7 +382,8 @@ class CalculadoraView(QWidget):
         form.addRow("Entrada", self.editor)
         form.addRow("Vista previa", self.previa)
         botones = QHBoxLayout()
-        for w in (self.btn_calcular, self.btn_ejemplo, QLabel("Detalle"), self.nivel):
+        for w in (self.btn_calcular, self.btn_ejemplo, QLabel("Detalle"), self.nivel,
+                  self.btn_copiar, self.btn_exportar, self.btn_enviar):
             botones.addWidget(w)
         botones.addStretch(1)
         izquierda = QWidget()
@@ -378,6 +417,9 @@ class CalculadoraView(QWidget):
         self.operacion.lineEdit().returnPressed.connect(self._elegir_escrito)
         self.btn_ejemplo.clicked.connect(self.cargar_ejemplo)
         self.btn_calcular.clicked.connect(self.calcular)
+        self.btn_copiar.clicked.connect(lambda: copiar_texto(self.salida.toPlainText()))
+        self.btn_exportar.clicked.connect(self.exportar)
+        self.btn_enviar.clicked.connect(self.pedir_envio)
         self.nivel.currentTextChanged.connect(
             lambda n: self.pasos.poner(self.ultimo.traza if self.ultimo else None, n))
         # cada pestaña tiene su calculadora: el atajo es de la que tiene el foco, si no
@@ -424,6 +466,8 @@ class CalculadoraView(QWidget):
         self.grafica.set_series(series_de(r.grafica))
         self.descripcion.setText(r.grafica.describe() if r.grafica else "este resultado no tiene gráfica")
         self.derecha.setTabEnabled(1, r.grafica is not None)
+        self.btn_exportar.setEnabled(r.grafica is not None)
+        self.btn_enviar.setEnabled(texto_enviable(r) is not None)
 
     def _error(self, exc) -> None:
         self.btn_calcular.setEnabled(True)
@@ -434,6 +478,38 @@ class CalculadoraView(QWidget):
         self.pasos.poner(None, self.nivel.currentText())
         self.grafica.set_series([])
         self.descripcion.setText("")
+        self.btn_exportar.setEnabled(False)
+        self.btn_enviar.setEnabled(False)
+
+    def exportar(self) -> None:
+        from PySide6.QtWidgets import QFileDialog
+        ruta, _ = QFileDialog.getSaveFileName(self, "Exportar gráfica", "", "PNG (*.png)")
+        if ruta:
+            exportar_png(self.grafica, ruta)
+
+    def pedir_envio(self) -> None:
+        panel = self.window()
+        while panel is not None and not isinstance(panel, MathLabPanel):
+            panel = panel.parent()
+        if panel is None or self.ultimo is None:
+            return
+        dialogo = DialogoEnvio(panel.calculadoras["Calculadoras"], self)
+        if dialogo.exec():
+            enviar_a(panel, self, dialogo.destino())
+
+    def estado(self) -> tuple[str, str, str]:
+        """Lo persistente de la vista: operación, entrada y nivel."""
+        return (self.operacion.currentText(), self.editor.toPlainText(),
+                self.nivel.currentText())
+
+    def poner_estado(self, op: str, entrada: str, nivel: str) -> None:
+        """Lo contrario: con lo guardado, sin calcular nada."""
+        i = self.operacion.findText(op)
+        if i >= 0:
+            self.operacion.setCurrentIndex(i)
+        if nivel in ("resumen", "paso", "detallado"):
+            self.nivel.setCurrentText(nivel)
+        self.editor.setPlainText(entrada)
 
 
 class EjerciciosView(QWidget):
@@ -560,12 +636,59 @@ class EjerciciosView(QWidget):
         self.salida.setPlainText(f"solución: {ex.solucion}\n\n{ex.solucion_pasos}".rstrip())
 
 
+class DialogoEnvio(QDialog):
+    """Elegir a qué operación mandar el resultado, buscando entre las 80."""
+
+    def __init__(self, vista_destino, parent=None):
+        from PySide6.QtWidgets import QDialogButtonBox
+        super().__init__(parent)
+        self.setWindowTitle("Enviar a otra calculadora")
+        self.combo = QComboBox()
+        self.combo.setAccessibleName("Operación de destino (escribe para buscar)")
+        self.combo.addItems([vista_destino.operacion.itemText(i)
+                             for i in range(vista_destino.operacion.count())])
+        desplegable_buscable(self.combo)
+        botones = QDialogButtonBox(QDialogButtonBox.StandardButton.Ok |
+                                   QDialogButtonBox.StandardButton.Cancel)
+        botones.accepted.connect(self.accept)
+        botones.rejected.connect(self.reject)
+        lay = QVBoxLayout(self)
+        lay.addWidget(QLabel("El resultado entra como entrada de:"))
+        lay.addWidget(self.combo)
+        lay.addWidget(botones)
+
+    def destino(self) -> str:
+        return self.combo.currentText()
+
+
+def enviar_a(panel, origen: CalculadoraView, op: str) -> bool:
+    """El resultado de una vista como entrada de «Calculadoras» con la operación.
+
+    Pone el texto de la expresión exacta en el editor de destino, cambia a su
+    pestaña y le da el foco: el alumno solo pulsa Calcular. False sin expresión
+    que mandar o sin destino (no se inventa nada en ningún caso).
+    """
+    texto = texto_enviable(origen.ultimo)
+    destino = panel.calculadoras.get("Calculadoras")
+    if texto is None or destino is None:
+        return False
+    i = destino.operacion.findText(op)
+    if i < 0:
+        return False
+    destino.operacion.setCurrentIndex(i)
+    destino.editor.setPlainText(texto)
+    panel.pestanas.setCurrentWidget(destino)
+    destino.editor.setFocus()
+    return True
+
+
 class MathLabPanel(QWidget):
     """Laboratorio de Matemáticas (§9): bloques, Calculadoras y Ejercicios."""
 
     def __init__(self, app=None, parent=None):
         super().__init__(parent)
         self.app = app
+        self._restaurando = True   # hasta cargar_estado: nada que guardar todavía
         todas = operaciones()
         self.pestanas = QTabWidget()
         self.pestanas.setAccessibleName("Bloques del laboratorio de matemáticas")
@@ -581,3 +704,59 @@ class MathLabPanel(QWidget):
         lay = QVBoxLayout(self)
         lay.setContentsMargins(0, 0, 0, 0)
         lay.addWidget(self.pestanas)
+        for vista in self.calculadoras.values():
+            vista.operacion.currentIndexChanged.connect(lambda *_: self.guardar_estado())
+            vista.editor.textChanged.connect(lambda *_: self.guardar_estado())
+            vista.nivel.currentIndexChanged.connect(lambda *_: self.guardar_estado())
+        self.pestanas.currentChanged.connect(lambda *_: self.guardar_estado())
+        self.cargar_estado()
+
+    GRUPO = "mathlab"
+
+    def guardar_estado(self) -> None:
+        """Dónde estaba cada calculadora: operación, entrada y nivel, más la pestaña.
+
+        Solo eso —ni resultados ni gráficas—: al abrir se restaura el trabajo, no
+        se recalcula nada. Los settings salen de `state_store` para que los tests
+        queden aislados con ACORE_DATA_DIR.
+        """
+        if self._restaurando:
+            return                 # restaurar vista a vista dispara señales: sin
+                                   # esto, guardar a medias pisaría lo aún no leído
+        from academic_core.ui.state_store import shell_settings
+        s = shell_settings()
+        s.beginGroup(self.GRUPO)
+        s.setValue("actual", self.pestanas.currentIndex())
+        for i in range(self.pestanas.count()):
+            w = self.pestanas.widget(i)
+            if isinstance(w, CalculadoraView):
+                op, entrada, nivel = w.estado()
+                s.setValue(f"vista{i}/op", op)
+                s.setValue(f"vista{i}/entrada", entrada)
+                s.setValue(f"vista{i}/nivel", nivel)
+        s.endGroup()
+        # sin sync, otra instancia (u otro arranque) lee lo viejo: cada shell_settings
+        # es un objeto distinto y el .ini no se relee solo
+        s.sync()
+
+    def cargar_estado(self) -> None:
+        """Lo contrario, con topes: pestaña recortada e ignorando lo desconocido."""
+        from academic_core.ui.state_store import shell_settings
+        s = shell_settings()
+        s.beginGroup(self.GRUPO)
+        actual = s.value("actual", 0)
+        for i in range(self.pestanas.count()):
+            w = self.pestanas.widget(i)
+            if isinstance(w, CalculadoraView):
+                op = s.value(f"vista{i}/op", "")
+                entrada = s.value(f"vista{i}/entrada", "")
+                nivel = s.value(f"vista{i}/nivel", "paso")
+                if op or entrada:
+                    w.poner_estado(str(op), str(entrada), str(nivel))
+        s.endGroup()
+        try:
+            actual = int(actual)
+        except (TypeError, ValueError):
+            actual = 0
+        self.pestanas.setCurrentIndex(max(0, min(actual, self.pestanas.count() - 1)))
+        self._restaurando = False

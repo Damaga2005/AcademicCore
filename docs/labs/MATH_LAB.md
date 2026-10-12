@@ -1467,6 +1467,8 @@ Pestañas por bloque (0 a 7, y **8 a 19 en v2**, agrupadas en «Discreta y códi
 
 **Interfaz, segunda tanda (2026-10-12).** Desplegable de operaciones buscable (filtrado por contenido con el completador nativo; el ejemplo solo carga al elegir explícitamente para no borrar el editor al teclear); leyenda con muestra y nombre por serie más nombres en la descripción accesible (sustituye a las etiquetas pintadas); el cursor del editor salta a la posición del error que trae el mensaje del motor («posición N», «línea L, columna C»), sin inventarla cuando no viene.
 
+**Interfaz, tercera tanda (2026-10-12).** Copiar el resultado al portapapeles, exportar la gráfica a PNG y enviar el resultado a otra calculadora (diálogo con buscador; entra la expresión exacta como entrada y cambia de pestaña). Persistencia por calculadora (operación, entrada, nivel) más pestaña actual, restaurada sin recalcular.
+
 ---
 
 ## 10. Fases de entrega

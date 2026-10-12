@@ -15,6 +15,20 @@ Tres de los seis puntos de la interfaz, cada uno con sus pruebas de widget.
   «(línea L, columna C)» y el editor salta allí al calcular; si el mensaje no
   trae posición no se inventa ninguna. Probado con errores reales del motor.
 
+## 2026-10-12 — MathLab §7: copiar, enviar y persistencia
+
+- **Copiar, exportar y enviar (§9.5).** Botones Copiar (resultado al
+  portapapeles), Exportar PNG (la gráfica tal como se ve) y Enviar a… (diálogo
+  con el desplegable buscable; pone la expresión exacta como entrada de
+  «Calculadoras» y cambia a su pestaña). La lógica está en funciones probables
+  sin diálogo; el contrato ya traía `exacto_expr` justo para el envío.
+- **Persistencia.** Cada calculadora recuerda operación, entrada y nivel, más
+  la pestaña actual, en QSettings (vía `state_store`, aislable con
+  ACORE_DATA_DIR). Al abrir se restaura el trabajo sin recalcular. Encontrado
+  al probarlo: restaurar vista a vista disparaba guardar a cada señal y pisaba
+  lo aún no leído con valores por defecto —guardia `_restaurando`—; y sin
+  `sync()` otra instancia leía lo viejo.
+
 ## 2026-10-12 — MathLab §3: cierre total con suma sobre raíces (RootSum)
 
 Lo que quedaba —grado ≥ 5 por Abel-Ruffini, cuárticos densos por tamaño y el mixto lineal-por-cúbico— cierra con una sola pieza: la suma sobre las raíces, que no necesita forma. Con ella no queda ninguna primitiva racional sin cerrar.
