@@ -42,7 +42,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from decimal import Decimal
 from fractions import Fraction
-from typing import Union
+from typing import TYPE_CHECKING, Union
 
 from academic_core.domain.engineering.math.trig import (
     WORKING_PRECISION,
@@ -53,6 +53,17 @@ from academic_core.domain.engineering.math.trig import (
     decimal_sqrt,
     make_context,
 )
+
+if TYPE_CHECKING:
+    # math.rational importa DESDE AQUÍ a nivel de módulo, así que un import de
+    # módulo de RationalComplex sería un ciclo de verdad — por eso los tres usos
+    # en runtime (from_rational, _coerce, el del módulo de magnitud) lo importan
+    # dentro de la función. Bajo TYPE_CHECKING el ciclo no existe porque el bloque
+    # desaparece en ejecución, y a cambio la anotación de from_rational resuelve:
+    # sin esto `typing.get_type_hints(DecimalComplex.from_rational)` lanza NameError
+    # porque con «from __future__ import annotations» nadie evalúa la cadena hasta
+    # que alguien la pide.
+    from academic_core.domain.engineering.math.rational import RationalComplex
 
 __all__ = [
     "WORKING_PRECISION",

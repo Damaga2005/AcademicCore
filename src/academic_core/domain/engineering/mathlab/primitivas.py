@@ -737,6 +737,50 @@ def _integra_cubico_puro(poli, N, x: str, trace) -> mx.Expr:
     return total
 
 
+def _fracciones_hermite_extension(N, D, x: str, trace) -> "Fracciones":
+    """Denominador repetido cuya parte libre de repeticiones solo se parte sobre una
+    extensión: (x⁸+1)² es el caso.
+
+    Se reduce **sobre ℚ** antes de factorizar, y aquí está el motivo: con D = (x⁸+1)²
+    sale D_s = D_r = x⁸+1, así que
+
+        N/D = (X/D_s)′ + Y/D_r,   y por tanto  ∫N/D = X/D_s + ∫Y/D_r
+
+    y lo que queda, Y/(x⁸+1), es un denominador libre de repeticiones que el camino
+    de la extensión ya resuelve. No hace falta descomponer un factor repetido sobre
+    ℚ(√d), que es lo caro: basta con quitar la repetición antes.
+
+    X/D_s entra en la respuesta **sin integrar**, por el mismo motivo que en
+    _integra_cubico_potencia: integrarlo cambiaría (X/D_s)′ por X/D_s.
+
+    Devuelve None si D no tiene repeticiones o si la parte reducida tampoco se sabe
+    integrar; quien llama sigue con su camino.
+    """
+    reducto = _hermite(list(N), list(D))
+    if reducto is None:
+        return None
+    X, Ds, Y, Dr = reducto
+    try:
+        resto = fracciones_simples(Y, Dr, x, trace)
+    except UnsupportedError:
+        return None
+    dX = mx.Div(_poly_expr(X, x), _poly_expr(Ds, x)) if any(X) else None
+    primitiva = resto.primitiva if dX is None else mx.Add(dX, resto.primitiva)
+    trace.regla("fracciones.hermite_extension",
+                f"∫ {mx.text(_poly_expr(N, x))}/({mx.text(_poly_expr(D, x))}) = "
+                f"{mx.text(dX) if dX is not None else '0'} + "
+                f"∫ {mx.text(_poly_expr(Y, x))}/({mx.text(_poly_expr(Dr, x))})",
+                why="la repetición se quita antes de factorizar: lo que queda es un "
+                    "denominador libre de repeticiones, que es lo que sabe integrar "
+                    "el camino de la extensión. X/D_s entra sin integrar, porque es la "
+                    "parte que ya es una derivada exacta")
+    frac = Fracciones([Fraction(0)], [("hermite_ext", list(X), list(Ds), list(Y), list(Dr))],
+                      primitiva)
+    trace.regla("fracciones.primitiva", f"∫ = {mx.text(primitiva)} + C",
+                why="una derivada exacta más la parte libre de repeticiones")
+    return frac
+
+
 def _cubic_puro_de(D):
     """(a, m) si D = (x³ + a)^m con a racional, a ≠ 0 y la raíz ∛(−a) irracional.
 
@@ -941,6 +985,12 @@ class Fracciones:
             elif t[0] == "cubico":
                 partes.append(f"({mx.text(_poly_expr(list(t[2]), x))})/"
                               f"({mx.text(_poly_expr(list(t[1]), x))})")
+            elif t[0] == "hermite_ext":
+                _, X, Ds, Y, Dr = t
+                partes.append(f"d/dx[({mx.text(_poly_expr(X, x))})/"
+                              f"({mx.text(_poly_expr(Ds, x))})] + "
+                              f"({mx.text(_poly_expr(Y, x))})/"
+                              f"({mx.text(_poly_expr(Dr, x))})")
             else:
                 _, q, j, B, C = t
                 quad = mx.text(_poly_expr(list(q) + [Fraction(1)], x))
@@ -966,11 +1016,15 @@ def fracciones_simples(N: list[Fraction], D: list[Fraction], x: str,
         lider, factores = factoriza(D)
     except UnsupportedError:
         # irreducible sobre ℚ no significa irreducible en todas partes: x⁸+1 se
-        # parte sobre ℚ(√2) y x³+2 tiene la raíz exacta ∛2. Antes de rendirse, se
-        # prueban las dos.
+        # parte sobre ℚ(√2) y x³+2 tiene la raíz exacta ∛2. Y un factor repetido
+        # puede no impedir nada si la repetición se quita antes. Se prueban las
+        # tres cosas, de la más específica a la más general.
         cubico = _fracciones_cubico_puro(N, D, x, trace)
         if cubico is not None:
             return cubico
+        con_repetidos = _fracciones_hermite_extension(N, D, x, trace)
+        if con_repetidos is not None:
+            return con_repetidos
         return _fracciones_extension_externa(entera, N, D, x, trace)
     texto_fact = " · ".join(
         f"({mx.text(_poly_expr(list(f.poli), x))})" + (f"^{f.multiplicidad}" if f.multiplicidad > 1 else "")

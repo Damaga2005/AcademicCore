@@ -391,3 +391,75 @@ def test_satcom_layer_direction():
                         if "satcom" in mod.split("."):
                             violations.append(f"{sub}/{f.name}: {sub} -> satcom")
     assert not violations, violations
+
+
+def test_toda_anotacion_nombra_algo_que_el_modulo_ve():
+    """Con «from __future__ import annotations» una anotación es una cadena y no la
+    resuelve nadie hasta que algo pide get_type_hints — o un verificador de tipos.
+    Si nombra algo que el módulo no ve, el fallo es un NameError en el momento
+    menos oportuno y sin ninguna traza que lo apunte al sitio.
+
+    Se detectó en `math/decimal_complex.py`, cuya `from_rational` anotaba
+    `"RationalComplex"` sin importarlo: `math.rational` importa DESDE ahí a
+    nivel de módulo, así que un import de módulo formaría un ciclo, y los tres
+    usos en runtime lo hacen dentro de la función. Bajo `if TYPE_CHECKING:` el
+    ciclo no existe en ejecución y la anotación sí resuelve.
+
+    Esta es la puerta de esa clase de fallo en todo src, no solo en aquel punto.
+    """
+    import ast as ast_mod
+    import builtins
+
+    ident = re.compile(r"[A-Za-z_][A-Za-z_0-9]*")
+    conocidos = set(dir(builtins)) | {"self", "cls", "None", "True", "False"}
+
+    def visibles(tree):
+        """Nombres que el modulo saca a su ambito, incluidos los de TYPE_CHECKING."""
+        salen = set()
+        for node in ast_mod.walk(tree):
+            if isinstance(node, (ast_mod.FunctionDef, ast_mod.AsyncFunctionDef,
+                                 ast_mod.ClassDef)):
+                salen.add(node.name)
+            elif isinstance(node, (ast_mod.Import, ast_mod.ImportFrom)):
+                for a in node.names:
+                    # un import dentro de «if TYPE_CHECKING» cuenta: para un
+                    # verificador de tipos existe, y eso es lo que se comprueba
+                    salen.add(a.asname or a.name.split(".")[0])
+            elif isinstance(node, ast_mod.Name) and isinstance(node.ctx, ast_mod.Store):
+                if node.id not in ("self", "cls"):
+                    salen.add(node.id)
+            elif isinstance(node, ast_mod.arg):
+                salen.add(node.arg)
+            elif isinstance(node, ast_mod.Assign):
+                for t in node.targets:
+                    if isinstance(t, ast_mod.Name):
+                        salen.add(t.id)
+        return salen
+
+    def citados(anotacion):
+        if anotacion is None:
+            return ()
+        return tuple(ident.findall(" ".join(
+            n.value for n in ast_mod.walk(anotacion)
+            if isinstance(n, ast_mod.Constant) and isinstance(n.value, str))))
+
+    problemas = []
+    for f in sorted(SRC.rglob("*.py")):
+        try:
+            tree = ast_mod.parse(f.read_text(encoding="utf-8"))
+        except SyntaxError:
+            continue
+        vista = visibles(tree) | conocidos
+        for node in ast_mod.walk(tree):
+            if not isinstance(node, (ast_mod.FunctionDef, ast_mod.AsyncFunctionDef)):
+                continue
+            for nombre in citados(node.returns):
+                if nombre not in vista:
+                    problemas.append(f"{f.name}:{node.lineno}: {nombre} (retorno)")
+            args = node.args
+            todos = list(args.args) + list(args.kwonlyargs) + list(args.posonlyargs)
+            for a in todos + [x for x in (args.vararg, args.kwarg) if x is not None]:
+                for nombre in citados(a.annotation):
+                    if nombre not in vista:
+                        problemas.append(f"{f.name}:{node.lineno}: {nombre} ({a.arg})")
+    assert not problemas, sorted(set(problemas))

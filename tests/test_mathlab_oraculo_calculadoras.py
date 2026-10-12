@@ -1667,14 +1667,14 @@ def test_primitiva_racional_fuera_de_alcance_lo_dice(expr):
     · (x⁴+1)², con la reducción de Hermite (ver test_hermite_separa_la_derivada).
     · x³−2 y sus potencias, con la raíz cúbica exacta y Hermite encima (ver
       test_cubico_puro_con_raiz_cubica_exacta y test_cubico_potencia_por_hermite).
+    · (x⁸+1)² y sus potencias: la repetición se quita antes de factorizar, con
+      Hermite sobre ℚ, y lo que queda entra por el camino de la extensión (ver
+      test_extension_repetida_ya_no_dice_unsupported).
 
-    La frontera que queda es el irreducible que **no** es ni cuadrático ni cúbico
-    puro: x³ + px + q con p ≠ 0 es el *casus irreducibilis* de Cardano, donde la
-    fórmula de la raíz solo usa números complejos para dar una raíz real, y grado 5
-    ya no tiene cuenta de ningún tipo. También `(x⁸+1)²`: ahí Hermite sí sabría,
-    pero la **descomposición** de un factor repetido que solo se parte sobre
-    ℚ(√d) todavía no existe, porque la búsqueda sobre la extensión rechaza
-    candidatos con mcd ≠ 1."""
+    La frontera que queda es de fondo, no de código: x³ + px + q con p ≠ 0 es el
+    *casus irreducibilis* de Cardano, donde la fórmula de la raíz solo usa números
+    complejos para dar una raíz real, y grado 5 o más ya no tiene cuenta de ningún
+    tipo. No es que falte un andamiaje: es que la raíz no es un radical limpio."""
     with pytest.raises(Exception, match="UNSUPPORTED"):
         C.calcular(C.Peticion("primitiva", {"expr": expr, "metodo": "fracciones_simples"}))
 
@@ -1788,13 +1788,29 @@ def test_cubico_no_roba_los_casos_de_raiz_racional():
 
 
 
-@pytest.mark.parametrize("expr", ["1/(x^8+1)^2", "x/(x^8+1)^2", "(x^4+1)/(x^8+1)^2"])
-def test_extension_repetida_sigue_dicindolo(expr):
-    """Un factor repetido que solo se parte sobre una extensión: la búsqueda de
-    _factoriza_extension rechaza por mcd ≠ 1, que es justo lo que pasa con
-    (x⁸+1)². Hermite sabría reducirlo; lo que no existe es la descomposición."""
-    with pytest.raises(Exception, match="UNSUPPORTED"):
-        C.calcular(C.Peticion("primitiva", {"expr": expr, "metodo": "fracciones_simples"}))
+@pytest.mark.parametrize("expr", ["1/(x^8+1)^2", "x/(x^8+1)^2", "(x^4+1)/(x^8+1)^2",
+                                  "1/(x^8+1)^3", "(x^8+x^2+1)/(x^8+1)^2"])
+def test_extension_repetida_ya_no_dice_unsupported(expr):
+    """(x⁸+1)² y las demás potencias. No hace falta descomponer un factor repetido
+    sobre ℚ(√d) —que es lo caro—, porque la repetición se quita antes con Hermite
+    sobre ℚ: con D = (x⁸+1)² sale D_s = D_r = x⁸+1, así que la respuesta es
+    X/D_s —sin integrar— más la del camino de la extensión, que ya existía.
+
+    F′ = f en cinco puntos contra SymPy. X/D_s entra en la respuesta sin
+    integrar porque es la parte que ya es una derivada exacta: integrarla
+    también cambiaría (X/D_s)′ por X/D_s y el resultado discreparía."""
+    r = C.calcular(C.Peticion("primitiva", {"expr": expr, "metodo": "fracciones_simples"}))
+    assert r.sello.verdict == "verificado", r.sello
+    reglas = [p.rule for p in r.traza.at("detallado")]
+    assert "fracciones.hermite_extension" in reglas, reglas
+    texto = re.sub(r"raiz\((-?\d+(?:/\d+)?), 3\)",
+                   lambda m: f"real_root({m.group(1)}, 3)", str(r.exacto))
+    F = sp.sympify(bonito_sympy(texto),
+                   locals={"real_root": sp.real_root, "ln": sp.log, "atan": sp.atan, "x": _x})
+    f = bonito_sympy(expr)
+    for x0 in (-1.7, -0.4, 0.6, 2.3, 5.1):
+        d = complex(sp.N(sp.diff(F, _x).subs(_x, sp.Float(x0, 30)), 30))
+        assert abs(d - complex(f.subs(_x, x0))) < 1e-9, r.exacto
 
 
 def test_hermite_es_exacta_y_no_una_apariencia():
