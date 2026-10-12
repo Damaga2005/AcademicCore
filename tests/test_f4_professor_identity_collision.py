@@ -9,7 +9,6 @@ Gestion id. Existing AcademicCore professors are never reused by name alone.
 import os
 import sqlite3
 
-import pytest
 
 import gestion_legacy_fixture as G
 from academic_core.application import AcademicApp

@@ -21,7 +21,7 @@ from dataclasses import dataclass
 from decimal import Decimal, InvalidOperation
 
 from academic_core.domain.engineering.units import (
-    DIMENSIONLESS, Quantity, UnitError, parse_quantity, parse_unit,
+    DIMENSIONLESS, Quantity, UnitError, parse_unit,
 )
 
 ENGINE_VERSION = "engcalc/6.1"

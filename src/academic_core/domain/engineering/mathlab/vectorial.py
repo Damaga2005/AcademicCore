@@ -82,9 +82,7 @@ def _vectorial(a, b) -> list[mx.Expr]:
 def _norma(v: list[mx.Expr], limites) -> mx.Expr:
     """|v| exacta: si la suma de cuadrados es un monomio cuadrado perfecto
     (sen²u, 2u², 4…) se saca de la raíz con el signo que tiene en la región."""
-    from fractions import Fraction
 
-    from academic_core.domain.engineering.mathlab import poly as P
 
     R = MI._limpio(_suma([mx.Pow(c, mx.Num(2)) for c in v]))
     try:

@@ -29,7 +29,7 @@ length or a non-digit is refused rather than padded.
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 
 from academic_core.domain.engineering.mathlab import fractions as FR
 from academic_core.domain.engineering.mathlab.trace import Trace

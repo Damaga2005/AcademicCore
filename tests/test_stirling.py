@@ -2,7 +2,6 @@
 stdlib only). Live bootstrap is @pytest.mark.external and SIMULATED here
 (no Java/Docker) — never VERIFIED without execution.
 """
-import io
 import json
 import threading
 from http.server import BaseHTTPRequestHandler, HTTPServer

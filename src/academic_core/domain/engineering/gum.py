@@ -25,8 +25,6 @@ from enum import Enum
 from typing import Any, Callable, Sequence
 
 from academic_core.domain.engineering.equations import (
-    ALLOWED_FUNCS,
-    EquationError,
     evaluate,
     parse_equation,
 )
@@ -36,7 +34,6 @@ from academic_core.domain.engineering.units import (
     Quantity,
     Unit,
     UnitError,
-    parse_quantity,
     parse_unit,
 )
 

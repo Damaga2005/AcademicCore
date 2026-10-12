@@ -4,7 +4,7 @@ from datetime import date
 import pytest
 
 from academic_core.domain.entities import (
-    AcademicYear, Assignment, Deadline, Degree, DomainError, Exam, GradeComponent,
+    AcademicYear, Assignment, Degree, DomainError, Exam, GradeComponent,
     Lab, Professor, Project, ResourceReference, StudySpace, Subject, SubjectStaff,
     Task, Term, Topic, University,
 )

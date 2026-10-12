@@ -48,7 +48,7 @@ from academic_core.domain.engineering.mathlab import mvexpr as mx
 from academic_core.domain.engineering.mathlab import polynomials as PO
 from academic_core.domain.engineering.mathlab import trace as TR
 from academic_core.domain.engineering.mathlab import verify as V
-from academic_core.errors import UnsupportedError, ValidationError
+from academic_core.errors import  ValidationError
 
 T = TR.Trace
 

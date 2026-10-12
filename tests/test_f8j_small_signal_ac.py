@@ -32,7 +32,6 @@ Plus:
 from __future__ import annotations
 
 import ast
-import cmath
 from decimal import Decimal
 import math
 import re
@@ -46,16 +45,11 @@ import pytest
 
 from academic_core.domain.engineering.circuit import Circuit, Component
 from academic_core.domain.engineering.ac import (
-    ACOperatingPoint,
     ACStatus,
-    BJTSmallSignalParams,
-    DiodeSmallSignalParams,
-    SmallSignalACResult,
     magnitude,
     phase,
     solve_small_signal_ac,
 )
-from academic_core.domain.engineering.math.decimal_complex import DecimalComplex
 from academic_core.domain.engineering.mna.solver import solve_linear_dc
 from academic_core.domain.engineering.units import Quantity, parse_quantity, parse_unit
 

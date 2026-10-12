@@ -244,20 +244,6 @@ def test_security_contract():
                 if kw.arg == "shell" and getattr(kw.value, "value", False) is True:
                     bad_names.append(f"{n.lineno}:shell=True")
     assert bad_names == []
-    forbidden = {
-        "pickle",
-        "marshal",
-        "subprocess",
-        "socket",
-        "urllib",
-        "http",
-        "os",
-        "pathlib",
-        "sqlite3",
-        "threading",
-        "ctypes",
-        "PySide6",
-    }
     mods = set()
     for n in ast.walk(tree):
         if isinstance(n, ast.Import):

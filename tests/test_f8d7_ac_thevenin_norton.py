@@ -17,7 +17,6 @@ reused, never re-derived ad hoc:
 import ast
 import json
 import pathlib
-import time
 from decimal import Decimal
 from fractions import Fraction
 
@@ -27,20 +26,16 @@ from academic_core.domain.engineering.ac import (
     ACStatus,
     PortDefinition,
     analyze_ac_thevenin,
-    solve_ac,
 )
 from academic_core.domain.engineering.ac.impedance import (
     ImpedanceCategory,
     ImpedanceError,
 )
 from academic_core.domain.engineering.ac.thevenin import (
-    ENGINE_VERSION as THEVENIN_ENGINE_VERSION,
-    ACOnePortEquivalent,
-    LoadCheck,
     verify_with_load,
 )
 from academic_core.domain.engineering.circuit import Circuit, Component
-from academic_core.domain.engineering.math import DecimalComplex, RationalComplex
+from academic_core.domain.engineering.math import  RationalComplex
 from academic_core.domain.engineering.math.linsolve import NumericMode
 from academic_core.domain.engineering.math.trig import make_context
 from academic_core.domain.engineering.units import parse_quantity
@@ -341,7 +336,6 @@ def test_generality_topologies():
     assert rst2.status == ACStatus.SOLVED
     assert rst2.zth.category == ImpedanceCategory.FINITE
     # K3,3 core with grounded leaves + source: smoke + finite + consistent.
-    kc = ["V1"]
     comps = [V_("V1", "10 V", "a", "0")]
     k = 1
     for u in ("a", "b", "c"):

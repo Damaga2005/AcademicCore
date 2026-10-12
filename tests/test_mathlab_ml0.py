@@ -228,7 +228,6 @@ def test_sustituir_no_toca_el_binding():
 
 
 def test_la_integral_no_se_evalua_como_si_fuera_un_valor():
-    from academic_core.errors import UnsupportedError
 
     e = mx.parse_calculus("integral(x^2, x)")
     assert mx.exact_value(e) is None

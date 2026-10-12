@@ -377,6 +377,7 @@ def resolver(ecuaciones: list[mx.Expr], incognitas: list[str],
     if not polis:
         raise _no("todas las ecuaciones son 0 = 0: las soluciones no están aisladas")
     from academic_core.domain.engineering.mathlab import raices as RZ
+    from academic_core.domain.engineering.mathlab import multiple as MI
 
     candidatas: dict[str, list[Valor]] = {}
     n = len(incognitas)
@@ -386,8 +387,6 @@ def resolver(ecuaciones: list[mx.Expr], incognitas: list[str],
                     why="el sistema no tiene solución ni siquiera compleja")
         return []
     if not dimension_cero(G, n):
-        from academic_core.domain.engineering.mathlab import multiple as MI
-
         orden = list(incognitas)
 
         def a_expr(g):
@@ -405,8 +404,6 @@ def resolver(ecuaciones: list[mx.Expr], incognitas: list[str],
         sin_rep = RZ._divmod(uni, RZ._mcd(uni, RZ._deriv(uni)))[0] if len(uni) > 2 else uni
         candidatas[v] = raices_exactas(sin_rep)
         from academic_core.domain.engineering.mathlab import poly as Pm
-
-        from academic_core.domain.engineering.mathlab import multiple as MI
 
         poli_v = MI._bonito(Pm.to_expr({((v, k),) if k else (): c for k, c in enumerate(sin_rep) if c}))
         trace.regla("sistema.eliminacion",

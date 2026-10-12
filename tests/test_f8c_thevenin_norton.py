@@ -34,11 +34,9 @@ from academic_core.domain.engineering.thevenin import (
     InvalidPortError,
     ResistanceKind,
     TheveninPort,
-    UnsupportedCircuitError,
     analyze_norton,
     analyze_one_port,
     analyze_thevenin,
-    verify_equivalent_with_loads,
 )
 from academic_core.domain.engineering.units import parse_quantity
 

@@ -32,18 +32,11 @@ from academic_core.domain.engineering.ac import (
     phase,
     rms_from_peak,
     solve_ac,
-    solve_ac_problem,
     to_polar,
 )
 from academic_core.domain.engineering.ac.errors import (
     ACFrequencyError,
-    ACModeError,
-    ACPhaseError,
-    DimensionalityError,
-    FloatingCircuitError,
     InvalidCircuitError,
-    MissingReferenceError,
-    UnsupportedElementError,
 )
 from academic_core.domain.engineering.circuit import Circuit, Component
 from academic_core.domain.engineering.math import DecimalComplex, RationalComplex
@@ -874,7 +867,6 @@ def _spice_value(q):
 
 
 def _spice_netlist(circuit, freq_hz):
-    from academic_core.domain.engineering.units import parse_quantity as _pq
 
     lines = [f"* D3 oracle {circuit.name}"]
     for e in sorted(circuit.components, key=lambda x: x.ref.upper()):

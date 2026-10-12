@@ -12,13 +12,12 @@ from __future__ import annotations
 
 import ast
 import json
-import math
 from decimal import Decimal
 from pathlib import Path
 
 import pytest
 
-from academic_core.domain.engineering.control.errors import ControlError, ControlStatus
+from academic_core.domain.engineering.control.errors import ControlError
 from academic_core.domain.engineering.math import DecimalComplex, make_context
 from academic_core.domain.engineering.satcom import antennas as A
 from academic_core.domain.engineering.satcom import constants as K

@@ -17,8 +17,6 @@ from academic_core.domain.engineering.units import Quantity
 from .model import (
     CURRENT,
     DIMENSIONLESS,
-    FREQUENCY,
-    TIME,
     VOLTAGE,
     AnalysisKind,
     BodeData,
@@ -28,7 +26,6 @@ from .model import (
     CurrentProbe,
     InstrumentKind,
     InstrumentReading,
-    InstrumentSpec,
     InstrumentStatus,
     LabConfigError,
     MeasurementKind,
@@ -36,14 +33,11 @@ from .model import (
     Scalar,
     ScopeChannelData,
     ScopeData,
-    Slope,
-    StimulusKind,
     SweepData,
     VoltageProbe,
-    Waveform,
     lab_context,
 )
-from .waveform import interpolate, make_waveform, wave_mean, window_breakpoints
+from .waveform import interpolate, make_waveform, wave_mean
 
 _ZERO = Decimal(0)
 _OK = InstrumentStatus.OK.value
@@ -226,7 +220,7 @@ def instrument_applicable(analysis_kind, instrument_kind):
 
 
 def measurement_applicable(analysis_kind, measurement_kind):
-    from .model import AC_MEASUREMENTS, DC_MEASUREMENTS, WAVEFORM_MEASUREMENTS
+    from .model import  WAVEFORM_MEASUREMENTS
     if measurement_kind in {m.value for m in WAVEFORM_MEASUREMENTS}:
         return analysis_kind == AnalysisKind.TRANSIENT.value
     if measurement_kind in (MeasurementKind.AC_GAIN.value,
@@ -399,7 +393,6 @@ def voltage_point(probe, point):
 
 def current_point(probe, circuit, run_circuit, point):
     """Per-point branch current for F8-M sweep-likes."""
-    from academic_core.domain.engineering.mna.analysis import ObservableSpec
     observables = _point_observables(point)
     kind = classify_current_branch(circuit, probe.branch)
     branch = probe.branch.strip()
@@ -778,7 +771,6 @@ def evaluate_sweep_viewer(key, probe, probe_kind, analysis_kind, result, config,
     corner-extremum honesty text verbatim; Monte Carlo keeps plan digest,
     failures and statistics.
     """
-    from academic_core.domain.engineering.mna.analysis import CORNER_HONESTY
     statuses = []
     values = []
     extra = []

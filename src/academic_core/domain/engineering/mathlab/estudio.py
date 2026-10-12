@@ -32,7 +32,7 @@ import math
 from academic_core.domain.engineering.mathlab import mvexpr as mx
 from academic_core.domain.engineering.mathlab import raices as RZ
 from academic_core.domain.engineering.mathlab.trace import Trace
-from academic_core.errors import UnsupportedError, ValidationError
+from academic_core.errors import  ValidationError
 
 
 def _error(codigo: str, mensaje: str) -> ValidationError:

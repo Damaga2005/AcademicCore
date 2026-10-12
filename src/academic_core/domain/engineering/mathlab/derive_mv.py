@@ -33,7 +33,7 @@ from academic_core.domain.engineering.mathlab import verify as V
 from academic_core.domain.engineering.mathlab.trace import Trace
 from academic_core.domain.engineering.symbolic import derive as _e01_derive
 from academic_core.domain.engineering.symbolic import steps as _e01_steps
-from academic_core.errors import UnsupportedError, ValidationError
+from academic_core.errors import UnsupportedError
 
 
 def _no_rule(message: str) -> UnsupportedError:

@@ -30,14 +30,12 @@ import pytest
 from academic_core.domain.engineering.circuit import Circuit, Component
 from academic_core.domain.engineering.math.trig import (
     decimal_pi,
-    decimal_sin,
     make_context,
 )
 from academic_core.domain.engineering.mna import (
     NonlinearStatus,
     TransientConfig,
     TransientStatus,
-    build_mna_problem,
     extract_mosfet_params,
     mos_conductances,
     solve_nonlinear_dc,

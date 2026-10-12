@@ -46,7 +46,6 @@ from decimal import Decimal, InvalidOperation, Overflow
 from academic_core.domain.engineering.circuit import Component
 from academic_core.domain.engineering.mna.errors import InvalidCircuitError
 from academic_core.domain.engineering.units import (
-    CURRENT,
     DIMENSIONLESS,
     VOLTAGE,
     Quantity,

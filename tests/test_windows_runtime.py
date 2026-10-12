@@ -54,7 +54,6 @@ def test_version_propagates_to_pyproject():
 
 
 def test_version_propagates_to_windows_version_info():
-    import re
     from academic_core import __version__
     root = pathlib.Path(__file__).resolve().parents[1] / "packaging" / "windows"
     text = (root / "version_info.txt").read_text(encoding="utf-8")

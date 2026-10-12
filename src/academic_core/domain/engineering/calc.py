@@ -10,13 +10,13 @@ from __future__ import annotations
 
 import hashlib
 import json
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from datetime import datetime, timezone
 
 from academic_core.domain.engineering.equations import (
     ENGINE_VERSION, Equation, EquationError, evaluate, parse_equation,
 )
-from academic_core.domain.engineering.units import Quantity, UnitError
+from academic_core.domain.engineering.units import Quantity
 
 
 @dataclass(frozen=True)

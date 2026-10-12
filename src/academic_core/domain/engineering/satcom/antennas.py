@@ -20,7 +20,7 @@ from academic_core.domain.engineering.comms.metrics import (
     to_db10,
 )
 from academic_core.domain.engineering.control.errors import ControlError, ControlStatus
-from academic_core.domain.engineering.math import decimal_pi, decimal_sqrt, make_context
+from academic_core.domain.engineering.math import decimal_pi, make_context
 from academic_core.domain.engineering.satcom.constants import check_magnitude
 
 DBD_TO_DBI_OFFSET = Decimal("2.15")

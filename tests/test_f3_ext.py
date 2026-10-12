@@ -457,7 +457,6 @@ class TestAssetsSecurity:
     def test_data_uri_and_remote(self):
         import base64
         from academic_core.documents import html_parser as H
-        from academic_core.documents import validate as V
         uri = "data:image/png;base64," + base64.b64encode(b"imgbytes").decode()
         put = _put_store()
         doc = H.parse_html(f'<img src="{uri}" alt="a"/>'

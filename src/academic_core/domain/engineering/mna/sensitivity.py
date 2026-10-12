@@ -48,7 +48,6 @@ from academic_core.domain.engineering.math.trig import decimal_pi, make_context
 from academic_core.domain.engineering.mna.analysis import (
     ENGINE_VERSION,
     OBS_AUX_CURRENT,
-    OBS_DEVICE_CURRENT,
     OBS_NODE_VOLTAGE,
     OBS_RESISTOR_CURRENT,
     OBS_RESISTOR_POWER,

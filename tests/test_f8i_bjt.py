@@ -15,9 +15,7 @@ import pytest
 
 from academic_core.domain.engineering.circuit import Component
 from academic_core.domain.engineering.mna.bjt import (
-    BJTParams,
     bjt_companion,
-    bjt_conductances,
     bjt_injection_currents,
     bjt_jacobian,
     bjt_terminal_currents,
@@ -26,9 +24,6 @@ from academic_core.domain.engineering.mna.bjt import (
 from academic_core.domain.engineering.mna.errors import InvalidCircuitError
 from academic_core.domain.engineering.math.trig import make_context
 from academic_core.domain.engineering.units import (
-    CURRENT,
-    DIMENSIONLESS,
-    VOLTAGE,
     Quantity,
     parse_unit,
 )

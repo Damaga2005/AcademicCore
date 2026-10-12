@@ -4,7 +4,7 @@ from decimal import Decimal
 import pytest
 
 from academic_core.domain.engineering.units import (
-    Quantity, UnitError, parse_quantity, parse_unit,
+     UnitError, parse_quantity,
 )
 
 

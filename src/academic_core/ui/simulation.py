@@ -10,7 +10,7 @@ from __future__ import annotations
 
 from PySide6.QtCore import QThreadPool
 from PySide6.QtWidgets import (
-    QComboBox, QHBoxLayout, QLabel, QPushButton, QTextEdit, QVBoxLayout,
+    QComboBox, QLabel, QPushButton, QTextEdit,
     QWidget,
 )
 

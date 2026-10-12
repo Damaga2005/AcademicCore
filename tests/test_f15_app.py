@@ -18,7 +18,6 @@ import pytest
 from academic_core.application import AcademicApp
 from academic_core.config import Settings
 from academic_core.errors import (
-    AcademicCoreError,
     ConfigurationError,
     UiError,
     ValidationError,

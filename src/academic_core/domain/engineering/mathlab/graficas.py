@@ -495,7 +495,6 @@ def ceros_exactos_en_la_rejilla(expresion: mx.Expr, var: str,
     multiple is substituted exactly and the result has to simplify to 0. Only
     then is it an exact zero; otherwise it stays an approximation.
     """
-    from academic_core.domain.engineering.mathlab import trig as T
 
     salida = []
     for r in aproximados:

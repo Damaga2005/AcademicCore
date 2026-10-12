@@ -17,7 +17,6 @@ from academic_core.domain.engineering.ac.response import (
 )
 from academic_core.domain.engineering.ac.small_signal import solve_small_signal_ac
 from academic_core.domain.engineering.mna.analysis import (
-    dc_equivalent,
     circuit_digest,
     solve_dc_sweep,
     solve_param_sweep,
@@ -52,7 +51,6 @@ from . import instruments as _inst
 from . import measure as _measure
 from .model import (
     CURRENT,
-    DIMENSIONLESS,
     VOLTAGE,
     AnalysisKind,
     ComplexScalar,

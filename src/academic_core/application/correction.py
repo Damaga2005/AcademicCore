@@ -35,7 +35,6 @@ from academic_core.domain.assessment import (
     Assessment,
     AssessmentSession,
     SessionStatus,
-    StudentResponse,
 )
 from academic_core.domain.correction import (
     CORRECTION_ENGINE,

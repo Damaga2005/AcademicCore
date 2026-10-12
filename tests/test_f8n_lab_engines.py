@@ -4,22 +4,17 @@ Tests N-059 .. N-074 of docs/gates/GATE-F8N-DESIGN.md.
 """
 from decimal import Decimal as D
 
-import pytest
 
-from academic_core.domain.engineering.circuit import Circuit, Component
+from academic_core.domain.engineering.circuit import  Component
 from academic_core.domain.engineering.lab import (
     AnalysisKind,
     AnalysisSpec,
     CurrentProbe,
     ExperimentDefinition,
-    InstrumentKind,
     InstrumentSpec,
-    MeasurementKind,
     MeasurementSpec,
-    ParameterProbe,
     VoltageProbe,
     add_experiment,
-    function_generator,
     run_experiment,
 )
 from academic_core.domain.engineering.lab.model import lab_context
@@ -140,7 +135,7 @@ class TestACSweep:
     def test_n061_ac_sweep_equals_direct(self):
         from academic_core.domain.engineering.ac.bode import analyze_bode
         from academic_core.domain.engineering.ac.response import (
-            ResponseDefinition, frequency_response, linear_frequencies,
+            ResponseDefinition, frequency_response,
             voltage_between)
         freqs = [Q("100 Hz"), Q("1 kHz"), Q("10 kHz")]
         s = new_session(rc_ac(), "sw")
@@ -261,7 +256,6 @@ class TestDC:
 class TestF8M:
     def _sweep_def(self, circuit, target=("V1", "value"), grid=None,
                    observables=None, label="m1"):
-        from f8n_lab_common import divider as _div
         obs = observables or (ObservableSpec("node_voltage", "out"),)
         cfg = SweepConfig(ParamAddress(*target),
                           grid or GridSpec.linear(D(0), D(10), D(5)), obs)
@@ -353,7 +347,6 @@ class TestF8M:
             instruments=(("sw", InstrumentSpec("sweep_viewer", probe="v")),))
         s = new_session()
         _, run, _ = run_ok(s, d)
-        from academic_core.domain.engineering.mna.analysis import MCConfig as _MC
         import dataclasses
         direct = run_monte_carlo_native(divider(), dataclasses.replace(cfg, seed=42))
         assert run.result.to_dict() == direct.to_dict()

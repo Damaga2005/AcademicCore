@@ -452,7 +452,6 @@ def valor_senal(D, t: float) -> float:
 
 
 def _verifica_directa(D, r: Directa, t: str, trace: Trace) -> None:
-    from academic_core.domain.engineering.mathlab import multiple as MI
 
     base = 0.0 if r.abscisa is None else r.abscisa
     F = r.expr()

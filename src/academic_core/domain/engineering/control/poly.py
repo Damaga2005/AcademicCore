@@ -19,7 +19,7 @@ Tolerances: DK_STEP_TOL = 1e-30 scale, DK_BACKWARD_TOL = 1e-30 * (1 + norm).
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from decimal import Decimal
 from fractions import Fraction
 from typing import Sequence

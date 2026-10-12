@@ -270,7 +270,6 @@ def test_fuerza_espira_y_potencia():
 
 
 def test_fuera_eje_en_eje_coincide():
-    import math as _m
     r = F.b_espira_fuera_eje(7, "0.2", 0, "0.2", n=360)
     ref = F.b_espira(7, "0.2", "0.2")["B"]
     assert r["B"][2] == pytest.approx(ref, rel=1e-6)

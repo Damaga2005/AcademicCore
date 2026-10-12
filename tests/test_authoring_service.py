@@ -1,5 +1,4 @@
 """Authoring service: versioning, provenance, autosave, copy/paste, links."""
-import json
 
 import pytest
 

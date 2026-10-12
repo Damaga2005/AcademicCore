@@ -30,14 +30,9 @@ from academic_core.domain.engineering.ac.bode import (
     analyze_bode,
     log_frequencies,
 )
-from academic_core.domain.engineering.ac.impedance import (
-    ImpedanceCategory,
-    ImpedanceError,
-)
 from academic_core.domain.engineering.ac.resonance import (
     BASIS_BANDWIDTH,
     BASIS_ENERGY,
-    CRIT_MAGNITUDE_EXTREMUM,
     CRIT_PARALLEL_SUSCEPTANCE_ZERO,
     CRIT_SERIES_REACTANCE_ZERO,
     CRIT_TRANSFER_PEAK,
@@ -59,7 +54,6 @@ from academic_core.domain.engineering.ac.response import (
     ResponseDefinition,
     current_through,
     frequency_response,
-    linear_frequencies,
     voltage_between,
 )
 from academic_core.domain.engineering.circuit import Circuit, Component
@@ -621,7 +615,6 @@ def two_tank_admittance_closed(f_hz):
     # Independent oracle: hand series/parallel reduction in Decimal.
     w = CTX.multiply(CTX.multiply(Decimal(2), PI50), Decimal(str(f_hz)))
     y = complex(0, 0)
-    import cmath as _cm
     for r, l, c_ in ((100, 0.01, 1e-6), (100, 0.001, 100e-9)):
         z = complex(r, 0) + complex(0, float(w) * l) + complex(0, -1.0 / (float(w) * c_))
         y += 1 / z
@@ -964,7 +957,6 @@ def _check_close(got, ref, tol):
 def test_oracle_series_bracket_values_and_q():
     # Analytic f0 containment + ngspice value agreement at the bracket
     # endpoints + ngspice-derived energy-Q agreement.
-    import math as _math
 
     f0 = f0_series_lc("0.01", "0.000001")
     grid = ["1.5 kHz", "1.6 kHz"]

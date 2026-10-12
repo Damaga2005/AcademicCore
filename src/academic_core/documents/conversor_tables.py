@@ -63,7 +63,6 @@ def table_grid(table_tag, inline) -> tuple[list[list[dict]], bool]:
     no `(cont.)` text injected (structural spans instead)."""
     if is_code_table(table_tag):
         return [], True
-    from bs4 import NavigableString, Tag
     grid: dict[tuple[int, int], dict] = {}
     rows = table_tag.find_all("tr")
     for r_idx, row in enumerate(rows):

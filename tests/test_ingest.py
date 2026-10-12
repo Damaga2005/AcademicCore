@@ -1,5 +1,4 @@
 """Ingestion pipeline: import, idempotent dupes, versions, rollback, links."""
-from datetime import date
 
 import pytest
 
@@ -7,7 +6,7 @@ from academic_core.application.ingest import IngestionService
 from academic_core.domain import entities as E
 from academic_core.infrastructure import (
     AcademicRepository, Database, FileBlobStore, FtsResourceIndexer,
-    PlanningRepository, SqliteResourceRecords, StudyRepository,
+    PlanningRepository, SqliteResourceRecords,
 )
 from academic_core.resources.adapters import UnsupportedType
 

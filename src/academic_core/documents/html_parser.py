@@ -94,7 +94,7 @@ def _preprocess_callouts(soup):
 
 def parse_html(raw: bytes | str, put=None, filename: str = "") -> A.Document:
     """Parse HTML bytes/str into a Document. `put` stores image blobs in CAS."""
-    from bs4 import BeautifulSoup, NavigableString, Tag
+    from bs4 import BeautifulSoup
     from academic_core.documents.encoding import read_html_bytes
     if isinstance(raw, bytes):
         html, encoding = read_html_bytes(raw)
@@ -138,7 +138,6 @@ def _text_of(node) -> str:
 
 
 def _inline(node, math) -> list:
-    from bs4 import NavigableString, Tag
     out = []
     for child in getattr(node, "children", []):
         out.extend(_inline_node(child, math))

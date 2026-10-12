@@ -45,7 +45,6 @@ def _dec(text: str, label: str) -> Decimal:
 
 def _explain(title: str, formulas: tuple, compute, inputs: tuple) -> ExecutionTrace:
     """Shared recorder: inputs -> normalization -> steps -> result -> check."""
-    from academic_core.domain.engineering.control.errors import ControlError
     rec = TraceRecorder(OPERATION)
     try:
         ids = [rec.input(name, TraceValue.of_text(val), f"Entrada {name}")

@@ -31,7 +31,6 @@ from __future__ import annotations
 
 import ast
 from decimal import Decimal
-import math
 import re
 import shutil
 import subprocess
@@ -42,29 +41,15 @@ import pytest
 
 from academic_core.domain.engineering.circuit import Circuit, Component
 from academic_core.domain.engineering.mna import (
-    BJTParams,
-    DiodeParams,
-    NonlinearResult,
     NonlinearStatus,
-    bjt_terminal_currents,
     build_mna_problem,
-    extract_bjt_params,
     solve_nonlinear_dc,
 )
 from academic_core.domain.engineering.mna.errors import (
-    FloatingCircuitError,
     InvalidCircuitError,
-    MissingReferenceError,
     UnsupportedElementError,
 )
-from academic_core.domain.engineering.mna.nonlinear import (
-    ATOL,
-    MAX_BACKTRACK,
-    MAX_ITER,
-    RTOL,
-    STOL,
-)
-from academic_core.domain.engineering.units import Quantity, parse_quantity, parse_unit
+from academic_core.domain.engineering.units import  parse_quantity, parse_unit
 
 V_UNIT = parse_unit("V")
 A_UNIT = parse_unit("A")

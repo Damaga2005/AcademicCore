@@ -25,7 +25,6 @@ from academic_core.domain.engineering.comms.metrics import (
 )
 from academic_core.domain.engineering.comms.modulation import (
     bpsk_demodulate,
-    modulate,
 )
 from academic_core.domain.engineering.control.errors import ControlError, ControlStatus
 from academic_core.domain.engineering.control.response import decimal_exp

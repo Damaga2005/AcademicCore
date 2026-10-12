@@ -7,17 +7,11 @@ is set (executed, but marked not comparable). Cross-version
 equivalence is not claimed. Notes/annotations never affect replay.
 """
 from .model import (
-    LoadStatus,
     ReplayResult,
     ReplayStatus,
 )
 from .serialize import (
-    SCHEMA_MISMATCH,
-    LoadResult,
     experiment_id,
-    from_document,
-    loads_document,
-    run_digest,
 )
 
 _EQUIV = ReplayStatus.EQUIVALENT.value

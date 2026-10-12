@@ -11,7 +11,7 @@ All Decimal arithmetic must run inside :func:`lab_context`.
 import copy
 import re
 from contextlib import contextmanager
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from decimal import Decimal, localcontext
 from enum import Enum
 

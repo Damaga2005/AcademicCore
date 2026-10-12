@@ -272,11 +272,9 @@ def shield_math(soup):
     Covered: MathJax script tags, MathML, KaTeX semantic layer, SVG TeX
     comments/attrs, formula images (alt-LaTeX), frac spans, var+sub/sup.
     """
-    from bs4 import NavigableString
     findings: list[tuple[str, bool]] = []
 
     def _swap(node, latex: str, display: bool) -> None:
-        from bs4 import Tag as _Tag
         findings.append((latex, display))
         ph = soup.new_tag("math-shield")
         ph["data-i"] = str(len(findings) - 1)

@@ -8,7 +8,7 @@ Pure domain logic: no external dependencies, no I/O, fully deterministic.
 from __future__ import annotations
 
 from collections import defaultdict, deque
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 
 from academic_core.domain.engineering.circuit import Circuit, Component
 

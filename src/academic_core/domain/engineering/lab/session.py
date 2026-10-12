@@ -9,13 +9,10 @@ another.
 from . import instruments as _inst
 from .model import (
     BUDGET_EXCEEDED,
-    DUPLICATE,
-    INVALID_ANALYSIS,
     INVALID_CIRCUIT,
     INVALID_CONFIGURATION,
     INVALID_MEASUREMENT_SPEC,
     INVALID_PROBE,
-    INVALID_SEED,
     INVALID_STIMULUS,
     MAX_EXPERIMENTS_PER_SESSION,
     MAX_RUNS_PER_SESSION,
@@ -23,25 +20,21 @@ from .model import (
     UNKNOWN_EXPERIMENT,
     UNKNOWN_RUN,
     AnalysisKind,
-    AnalysisSpec,
     Annotation,
     AnnotationRecord,
     CurrentProbe,
     ExperimentDefinition,
     ExperimentRecord,
     InstrumentKind,
-    InstrumentSpec,
     LabConfigError,
     LaboratorySession,
     MeasurementKind,
-    MeasurementSpec,
     ParameterProbe,
-    StimulusKind,
     ValidationReport,
     VoltageProbe,
     deepcopy_circuit,
 )
-from .serialize import experiment_digest, experiment_id
+from .serialize import  experiment_id
 
 _KEEP = object()
 
@@ -76,7 +69,6 @@ def validate_definition(session, definition):
         substitute,
         validate_observable,
     )
-    from academic_core.domain.engineering.mna.analysis import ObservableSpec
     errors = []
     circuit = session.circuit
     kind = definition.analysis.kind

@@ -19,7 +19,6 @@ Lo que se comprueba aquí:
 
 from __future__ import annotations
 
-import time
 
 import pytest
 

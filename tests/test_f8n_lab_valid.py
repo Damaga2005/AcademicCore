@@ -11,15 +11,11 @@ import pytest
 
 from academic_core.domain.engineering.circuit import Circuit, Component
 from academic_core.domain.engineering.lab import (
-    AnalysisKind,
     AnalysisSpec,
     CurrentProbe,
     ExperimentDefinition,
-    InstrumentKind,
     InstrumentSpec,
-    MeasurementKind,
     MeasurementSpec,
-    ScopeChannel,
     VoltageProbe,
     create_session,
     function_generator,
@@ -42,7 +38,6 @@ from academic_core.domain.engineering.mna.analysis import (
     UniformDist,
     WorstCaseConfig,
 )
-from academic_core.domain.engineering.mna.transient import TransientConfig
 from academic_core.domain.engineering.units import parse_quantity as Q
 from f8n_lab_common import (
     add_ok,
@@ -178,8 +173,6 @@ class TestVLAB:
 
     def test_vlab003_ac_divider(self):
         from academic_core.domain.engineering.ac.bode import magnitude_db
-        from academic_core.domain.engineering.ac.phasors import (
-            magnitude, phase)
         s = new_session(rc_ac(), "vlab3")
         d = ExperimentDefinition(
             label="vlab3",
@@ -313,7 +306,7 @@ class TestMeasurementReferences:
 class TestDeterminism:
     def _all_kinds(self):
         from f8n_lab_common import (
-            rc_step, transient_config, transient_definition)
+            rc_step, transient_definition)
         from academic_core.domain.engineering.mna.sensitivity import (
             SensitivityConfig)
         div = divider()
@@ -539,7 +532,7 @@ class TestBenchmarks:
         # Diagnostic only: per-family counts/sizes, no time assertions.
         import time
         from academic_core.domain.engineering.lab.run import execute_run
-        from f8n_lab_common import rc_step, transient_config, transient_definition
+        from f8n_lab_common import rc_step, transient_definition
         rows = []
         s = create_session("bench-tr", rc_step())
         d = transient_definition(

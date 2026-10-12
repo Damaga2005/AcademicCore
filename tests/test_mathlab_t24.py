@@ -35,7 +35,7 @@ def test_cada_familia_tiene_su_propia_operacion():
     Read through ``C.operaciones()`` rather than through the module that does the
     registering, so the test asks the contract what a caller can actually reach.
     """
-    from academic_core.domain.engineering.mathlab import calculators  # registers
+    from academic_core.domain.engineering.mathlab import calculators  # noqa: F401  registers
 
     alcanzables = set(C.operaciones())
     assert set(OPERACIONES_TRIG) <= alcanzables, (

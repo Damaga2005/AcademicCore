@@ -107,7 +107,6 @@ def _at(v, gx, gy):
 
 
 def _two_resistors(core):
-    from academic_core.application import schematic as S
     c = _place(core, core.engineering.new_circuit("t"), "R", 4, 4)
     return _place(core, c, "R", 14, 4)
 

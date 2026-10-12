@@ -9,7 +9,6 @@ doble como factor simple más un resto.
 from __future__ import annotations
 
 import random
-from fractions import Fraction
 
 import pytest
 

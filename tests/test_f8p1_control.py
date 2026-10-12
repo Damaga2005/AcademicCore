@@ -29,11 +29,10 @@ from academic_core.domain.engineering.control import tf as TF
 from academic_core.domain.engineering.control.errors import ControlError, ControlStatus
 from academic_core.domain.engineering.math import (
     DecimalComplex,
-    decimal_sqrt,
     make_context,
 )
 from academic_core.domain.engineering.math.logarithm import decimal_nth_root
-from academic_core.domain.engineering.math.trig import decimal_pi, decimal_sin
+from academic_core.domain.engineering.math.trig import decimal_pi
 from academic_core.domain.engineering.mna import (
     TransientConfig,
     TransientStatus,

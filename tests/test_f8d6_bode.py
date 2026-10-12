@@ -11,39 +11,29 @@ import ast
 import json
 import pathlib
 from decimal import Decimal
-from fractions import Fraction
 
 import pytest
 
 from academic_core.domain.engineering.ac import (
-    ACStatus,
     ResponseDefinition,
-    SweepResult,
     analyze_bode,
     canonical_frequency_key,
     crossing_brackets,
     current_through,
     frequency_response,
     half_power_threshold_db,
-    linear_frequencies,
     log_frequencies,
     magnitude_db,
     observed_extrema,
     reactance_zero_brackets,
-    solve_ac,
     threshold_bands,
     unwrap_phases,
     voltage_between,
 )
 from academic_core.domain.engineering.ac.bode import (
     BodeError,
-    DecibelCategory,
-    analyze_bode as analyze_bode_direct,
 )
-from academic_core.domain.engineering.ac.impedance import ImpedanceError
-from academic_core.domain.engineering.ac.response import TransferKind
 from academic_core.domain.engineering.circuit import Circuit, Component
-from academic_core.domain.engineering.math import DecimalComplex, RationalComplex
 from academic_core.domain.engineering.math import decimal_pi_value
 from academic_core.domain.engineering.math.logarithm import (
     decimal_ln10,
@@ -51,7 +41,6 @@ from academic_core.domain.engineering.math.logarithm import (
     decimal_nth_root,
     make_context,
 )
-from academic_core.domain.engineering.math.trig import decimal_pi
 from academic_core.domain.engineering.units import parse_quantity
 
 CTX = make_context()
@@ -336,7 +325,6 @@ def test_unwrap_trivial_and_single():
 
 
 def test_unwrap_plus_minus_2pi_jumps():
-    d = Decimal("0.28318530717958647692528676655901")  # 2pi - 6
     out, seg = unwrap_phases([Decimal("3.0"), Decimal("-3.0")])
     assert abs(CTX.subtract(out[1], CTX.add(Decimal("-3.0"),
                                             CTX.multiply(Decimal(2), decimal_pi_value())))) <= TOL
@@ -484,7 +472,6 @@ def _lp_sweep(freqs):
 
 
 def test_bode_rc_lowpass_cutoff_contains_fc():
-    from academic_core.domain.engineering.math.trig import decimal_pi as _dpi
 
     # fc = 1/(2 pi R C) from PI50 here (independent of the engine tables).
     fc = CTX.divide(Decimal(1), CTX.multiply(

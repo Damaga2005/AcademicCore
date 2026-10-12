@@ -1,5 +1,4 @@
 """Conversor equivalence: tables, images, sanitize, encoding, metadata."""
-import re
 import types
 
 from bs4 import BeautifulSoup

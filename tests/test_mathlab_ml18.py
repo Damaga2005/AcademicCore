@@ -8,7 +8,6 @@ diverge; PSD teórica = TF de r y r[0] = ∫S dF.
 
 from __future__ import annotations
 
-import math
 
 import pytest
 

@@ -28,7 +28,7 @@ from academic_core.domain.engineering.comms.metrics import (
 )
 from academic_core.domain.engineering.control.errors import ControlError, ControlStatus
 from academic_core.domain.engineering.math import make_context
-from academic_core.domain.engineering.satcom.constants import MAX_MAGNITUDE, check_magnitude
+from academic_core.domain.engineering.satcom.constants import  check_magnitude
 from academic_core.domain.engineering.satcom.link import (
     LinkLeg,
     cn0_dbhz,

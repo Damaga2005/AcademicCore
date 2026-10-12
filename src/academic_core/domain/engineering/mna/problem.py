@@ -36,12 +36,11 @@ from __future__ import annotations
 from dataclasses import dataclass
 from fractions import Fraction
 
-from academic_core.domain.engineering.circuit import Circuit, Component
+from academic_core.domain.engineering.circuit import Circuit
 from academic_core.domain.engineering.mna.dependent import (
     DEPENDENT_TYPES,
     VOLTAGE_BRANCH_TYPES,
     check_control_cycles,
-    describe_dependents,
     gain_fraction,
     resolution_order,
     validate_dependent_structure,

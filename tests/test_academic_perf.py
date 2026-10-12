@@ -1,6 +1,6 @@
 """Academic performance smoke: tree load, deadline/grade queries, reopen."""
 import time
-from datetime import date, datetime
+from datetime import date
 from decimal import Decimal
 
 import pytest

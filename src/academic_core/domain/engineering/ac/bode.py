@@ -42,7 +42,6 @@ from academic_core.domain.engineering.ac.phasors import (
 from academic_core.domain.engineering.ac.phasors import phase as phasor_phase
 from academic_core.domain.engineering.math.decimal_complex import DecimalComplex
 from academic_core.domain.engineering.math.logarithm import (
-    WORKING_PRECISION,
     decimal_log10,
     decimal_nth_root,
     make_context,

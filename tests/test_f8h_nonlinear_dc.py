@@ -20,28 +20,22 @@ from __future__ import annotations
 import ast
 from decimal import Decimal
 import math
-import shutil
 
 import pytest
 
 from academic_core.domain.engineering.circuit import Circuit, Component
 from academic_core.domain.engineering.mna import (
     DiodeParams,
-    NonlinearResult,
     NonlinearStatus,
     build_mna_problem,
     companion,
     extract_diode_params,
     shockley_conductance,
     shockley_current,
-    solve_linear_dc,
     solve_nonlinear_dc,
 )
 from academic_core.domain.engineering.mna.errors import (
-    FloatingCircuitError,
     InvalidCircuitError,
-    MissingReferenceError,
-    UnsupportedElementError,
 )
 from academic_core.domain.engineering.mna.nonlinear import (
     ATOL,

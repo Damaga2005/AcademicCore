@@ -32,7 +32,7 @@ from academic_core.domain.engineering.ac.solver import solve_ac
 from academic_core.domain.engineering.control.tf import make_tf
 from academic_core.domain.engineering.math import DecimalComplex, make_context
 from academic_core.domain.engineering.mna.diode import extract_diode_params, shockley_conductance, shockley_current
-from academic_core.domain.engineering.mna.nonlinear import NonlinearStatus, solve_nonlinear_dc
+from academic_core.domain.engineering.mna.nonlinear import  solve_nonlinear_dc
 from academic_core.domain.engineering.mna.problem import build_mna_problem, unknown_labels
 from academic_core.domain.engineering.mna.solver import solve_linear_dc
 from academic_core.domain.execution import (

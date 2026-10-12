@@ -21,7 +21,7 @@ from academic_core.application.bank_ingest import BankIngestionService
 from academic_core.domain import ingestion as IN
 from academic_core.domain import question_bank as QB
 from academic_core.domain import entities as E
-from academic_core.errors import AcademicManagementError, IntegrationError
+from academic_core.errors import AcademicManagementError
 from academic_core.infrastructure.academic_store import (
     PersonalRepository,
     QBankRepository,

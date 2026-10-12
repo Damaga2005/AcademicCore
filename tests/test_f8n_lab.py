@@ -8,22 +8,15 @@ import pytest
 
 from academic_core.domain.engineering.circuit import Circuit, Component
 from academic_core.domain.engineering.lab import (
-    AnalysisKind,
     AnalysisSpec,
-    Annotation,
     CurrentProbe,
     ExperimentDefinition,
-    InstrumentKind,
-    InstrumentSpec,
     LabConfigError,
-    MeasurementKind,
     MeasurementSpec,
     ParameterProbe,
-    StimulusKind,
     StimulusSpec,
     VoltageProbe,
     add_experiment,
-    annotate,
     branch_experiment,
     clone_session,
     close_session,
@@ -34,21 +27,16 @@ from academic_core.domain.engineering.lab import (
 )
 from academic_core.domain.engineering.lab.serialize import experiment_id
 from academic_core.domain.engineering.mna.analysis import (
-    GridSpec,
     MCConfig,
     ObservableSpec,
     ParamAddress,
-    SweepConfig,
     UniformDist,
 )
 from academic_core.domain.engineering.units import parse_quantity as Q
 from f8n_lab_common import (
     add_ok,
     ammeter,
-    bjt_circuit,
-    diode_divider,
     divider,
-    mos_circuit,
     new_session,
     op_definition,
     run_ok,
@@ -407,11 +395,9 @@ class TestInstrumentsProbes:
 
     def test_n026_scope_interpolation(self):
         from academic_core.domain.engineering.lab import (
-            InstrumentSpec, ScopeChannel, Waveform,
+            InstrumentSpec, ScopeChannel,
         )
         from f8n_lab_common import rc_step, transient_config, transient_definition
-        from academic_core.domain.engineering.lab import AnalysisKind as _AK
-        from academic_core.domain.engineering.lab import AnalysisSpec as _AS
         c = rc_step()
         s = create_session("scope", c)
         d = transient_definition(
@@ -472,7 +458,6 @@ class TestInstrumentsProbes:
 
     def test_n029_ac_coupling(self):
         from academic_core.domain.engineering.lab import InstrumentSpec, ScopeChannel
-        from academic_core.domain.engineering.lab.waveform import wave_mean
         from f8n_lab_common import rc_step, transient_definition
         s = create_session("acc", rc_step())
         d = transient_definition(
@@ -563,7 +548,6 @@ class TestInstrumentsProbes:
         assert run.readings[0].data.value == direct.inductor_current("L1")[-1]
 
     def test_n035_parameter_probe(self):
-        from academic_core.domain.engineering.lab import Scalar
         s = new_session()
         d = op_definition(probes=(("r", ParameterProbe("R1", "value")),))
         _, run, _ = run_ok(s, d)

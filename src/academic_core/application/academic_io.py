@@ -169,6 +169,5 @@ class AcademicIO:
         return {"imported": counts, "errors": errors}
 
     def import_file(self, path) -> dict:
-        import json as _j
         from pathlib import Path as _P
         return self.import_(json.loads(_P(path).read_text(encoding="utf-8")))

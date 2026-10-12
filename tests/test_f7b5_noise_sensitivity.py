@@ -17,7 +17,6 @@ Covers:
 
 from __future__ import annotations
 
-import cmath
 import math
 from decimal import Decimal
 import pytest
@@ -29,13 +28,9 @@ from academic_core.domain.engineering.simulation import (
     NoiseResult,
     SensitivityAnalysis,
     SensitivityResult,
-    Signal,
     SimulationJob,
-    SimulationResult,
-    parse_spice_number,
 )
 from academic_core.domain.engineering.units import parse_quantity
-from academic_core.infrastructure.cas import FileBlobStore
 from academic_core.infrastructure.database import Database
 from academic_core.infrastructure.engineering import EngineeringRepository
 from academic_core.infrastructure.ngspice import (

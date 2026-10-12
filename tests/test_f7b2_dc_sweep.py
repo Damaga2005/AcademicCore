@@ -16,14 +16,13 @@ Covers:
 """
 
 from decimal import Decimal
-from pathlib import Path
 
 import pytest
 
 from academic_core.application.engineering import EngineeringService
 from academic_core.domain.engineering.circuit import Circuit, Component
 from academic_core.domain.engineering.simulation import (
-    DCSweepAnalysis, Signal, SimulationJob, SimulationResult,
+    DCSweepAnalysis, SimulationJob,
 )
 from academic_core.domain.engineering.units import parse_quantity
 from academic_core.infrastructure.cas import FileBlobStore

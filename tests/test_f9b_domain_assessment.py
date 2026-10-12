@@ -15,7 +15,6 @@ from __future__ import annotations
 import ast
 from datetime import datetime, timedelta
 from decimal import Decimal
-import inspect
 from pathlib import Path
 
 import pytest
@@ -23,13 +22,10 @@ import pytest
 from academic_core.domain.assessment import (
     Assessment,
     AssessmentItem,
-    AssessmentResult,
     AssessmentSession,
     GradingPolicy,
     SessionStatus,
-    StudentResponse,
 )
-import academic_core.domain.assessment.policy as policy_module
 from academic_core.domain.entities import DomainError
 from academic_core.domain.identity import validate, make
 

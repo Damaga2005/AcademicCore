@@ -1204,7 +1204,6 @@ def test_generality_topologies_with_dependents():
     assert solve_linear_dc(star).status == SolveStatus.SOLVED
     # K3,3 with F.
     comps = [V_("V1", "10 V", "a1", "0")]
-    kinds = ["R", "L", "C"]  # DC: only R allowed; use R + one F.
     k = 0
     for a in ("a1", "a2", "a3"):
         for b in ("b1", "b2", "b3"):

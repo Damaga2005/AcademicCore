@@ -22,7 +22,7 @@ from dataclasses import dataclass
 from fractions import Fraction
 
 from academic_core.domain.engineering.mathlab.trace import Trace
-from academic_core.errors import UnsupportedError, ValidationError
+from academic_core.errors import  ValidationError
 
 #: Laplace's expansion is n! — the second path for the determinant stops here
 MAX_LAPLACE = 6

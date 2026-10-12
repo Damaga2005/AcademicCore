@@ -7,14 +7,10 @@ from decimal import Decimal as D
 import pytest
 
 from academic_core.domain.engineering.lab import (
-    AnalysisKind,
     AnalysisSpec,
-    CurrentProbe,
     ExperimentDefinition,
-    InstrumentKind,
     InstrumentSpec,
     LabConfigError,
-    MeasurementKind,
     MeasurementSpec,
     ScopeChannel,
     TriggerSpec,
@@ -22,7 +18,6 @@ from academic_core.domain.engineering.lab import (
     add_experiment,
     function_generator,
 )
-from academic_core.domain.engineering.lab import model as _model
 from academic_core.domain.engineering.lab.measure import (
     measure_max_min_pp,
     measure_mean,
@@ -34,16 +29,10 @@ from academic_core.domain.engineering.lab.waveform import make_waveform
 from academic_core.domain.engineering.units import VOLTAGE, parse_quantity as Q
 from f8n_lab_common import (
     add_ok,
-    ammeter,
-    divider,
-    new_session,
-    op_definition,
-    rc_ac,
     rc_step,
     run_ok,
     transient_config,
     transient_definition,
-    voltmeter,
 )
 
 

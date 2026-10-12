@@ -22,7 +22,7 @@ from decimal import Decimal as _D
 from PySide6.QtCore import QThreadPool
 from PySide6.QtWidgets import (
     QComboBox, QFileDialog, QHBoxLayout, QLabel, QLineEdit, QPushButton,
-    QTextEdit, QVBoxLayout, QWidget,
+    QTextEdit, QWidget,
 )
 
 from academic_core.ui.errors import show_ui_error, show_value

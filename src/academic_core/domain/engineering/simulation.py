@@ -27,7 +27,7 @@ import re
 from abc import ABC, abstractmethod
 from dataclasses import dataclass, field
 from decimal import Decimal
-from typing import Any, Callable
+from typing import Any
 
 _SPICE_SUFFIXES: dict[str, Decimal] = {
     "t": Decimal("1000000000000"),

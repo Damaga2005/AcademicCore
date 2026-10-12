@@ -9,7 +9,7 @@ equation nodes); this module never parses XML itself.
 from __future__ import annotations
 
 import re
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 
 from academic_core.documents.latex_norm import NORMALIZATION_VERSION, clean_latex_formula
 

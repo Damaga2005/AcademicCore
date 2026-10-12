@@ -25,7 +25,6 @@ from academic_core.domain.engineering.mna import (
     SolveStatus,
     UnsupportedElementError,
     build_mna_problem,
-    solve_linear_dc,
 )
 from academic_core.domain.engineering.mna.linear import LinearSolveStatus, solve_exact
 from academic_core.domain.engineering.mna.solver import _fraction_to_decimal

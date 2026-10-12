@@ -32,7 +32,6 @@ from academic_core.domain import mastery as M
 from academic_core.errors import AcademicManagementError
 from academic_core.infrastructure.academic_store import (
     MasteryRepository,
-    PersonalRepository,
 )
 
 

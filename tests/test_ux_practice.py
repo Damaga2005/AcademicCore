@@ -197,7 +197,7 @@ def test_navigation_keeps_answers_and_counts_them(qtbot, core):
 
 
 def test_the_correct_answer_never_appears_in_the_interface(qtbot, core):
-    from PySide6.QtWidgets import QLabel, QListWidget
+    from PySide6.QtWidgets import QLabel
     panel = _panel(qtbot, core)
     panel._start()
     for i in range(4):

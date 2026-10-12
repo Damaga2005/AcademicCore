@@ -60,7 +60,6 @@ from academic_core.domain.engineering.ac.impedance import (
     PortDefinition,
 )
 from academic_core.domain.engineering.ac.phasors import (
-    fmt_cartesian,
     magnitude,
 )
 from academic_core.domain.engineering.ac.response import (

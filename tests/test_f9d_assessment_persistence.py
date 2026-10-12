@@ -26,9 +26,7 @@ import time
 import pytest
 
 from academic_core.application.assessment import AssessmentService, item_from_formula
-from academic_core.application.facade import AcademicApp
 from academic_core.application.services import ApplicationError
-from academic_core.config import Settings
 from academic_core.domain.academic import Formula
 from academic_core.domain.assessment import (
     Assessment,
@@ -39,7 +37,6 @@ from academic_core.domain.assessment import (
     SessionStatus,
     StudentResponse,
 )
-from academic_core.domain.results import Scale
 from academic_core.infrastructure.assessment import (
     AssessmentRepository,
     _serialize_items,

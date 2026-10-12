@@ -2,14 +2,11 @@
 
 import math
 from decimal import Decimal
-from pathlib import Path
 import pytest
 
 from academic_core.domain.engineering.circuit import Circuit, Component
 from academic_core.domain.engineering.simulation import (
-    Signal,
     SimulationJob,
-    SimulationResult,
     TransientAnalysis,
     parse_spice_number,
 )
@@ -342,7 +339,6 @@ C1 out 0 1u
     v_5ms = float(result.sample_at("v(out)", "5m"))
 
     # Theoretical values
-    tau = 0.001
     theoretical_v1 = 5.0 * (1.0 - math.exp(-1.0))  # ~3.16060 V
     theoretical_v5 = 5.0 * (1.0 - math.exp(-5.0))  # ~4.96631 V
 

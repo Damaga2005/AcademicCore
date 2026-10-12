@@ -18,7 +18,6 @@ from academic_core.domain.engineering.control.errors import ControlError, Contro
 from academic_core.domain.engineering.control.poly import (
     Polynomial,
     durand_kerner_roots,
-    make_polynomial,
 )
 from academic_core.domain.engineering.control.tf import TransferFunctionTF
 from academic_core.domain.engineering.math import make_context

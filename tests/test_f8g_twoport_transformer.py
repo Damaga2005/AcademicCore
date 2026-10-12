@@ -31,12 +31,10 @@ from academic_core.domain.engineering.ac.impedance import ImpedanceCategory
 from academic_core.domain.engineering.ac.power import analyze_power
 from academic_core.domain.engineering.ac.response import (
     ResponseDefinition,
-    current_through,
     frequency_response,
     voltage_between,
 )
 from academic_core.domain.engineering.ac.twoport import (
-    TwoPortCategory,
     abcd_parameters,
     g_parameters,
     h_parameters,
@@ -49,15 +47,8 @@ from academic_core.domain.engineering.circuit import (
     Component,
 )
 from academic_core.domain.engineering.math import RationalComplex
-from academic_core.domain.engineering.math.linsolve.problem import NumericMode
 from academic_core.domain.engineering.mna import (
-    build_mna_problem,
-    describe_dependents,
     solve_linear_dc,
-)
-from academic_core.domain.engineering.mna.errors import (
-    CircularControlError,
-    InvalidCircuitError,
 )
 from academic_core.domain.engineering.mna.result import SolveStatus
 from academic_core.domain.engineering.thevenin import analyze_norton, analyze_thevenin
@@ -182,7 +173,6 @@ def test_validation_current_dimension_rejected_dc():
 
 
 def test_validation_nonfinite_gain_rejected():
-    from decimal import Decimal as _D
     from academic_core.domain.engineering.units import Quantity
     unit = Q("2").unit
     for bad in (Decimal("Infinity"), Decimal("-Infinity"), Decimal("NaN")):
@@ -970,7 +960,6 @@ def test_d5_transfer_hv_through_T():
     # V1=10 s; R0 s-a 100; T1 n=2 (a,0,b,0); R1 b-0 900.
     # Zin = 900/4 = 225; I = 10/325 = 2/65 A; Va = 10-200/65 = 450/65;
     # Vb = 900/65. Hv = Vb/Vin = 90/65 = 18/13.
-    from academic_core.domain.engineering.ac.impedance import PortDefinition
     c = ckt("tTR", V_("V1", "10 V", "s", "0"), R_("R0", "100 ohm", "s", "a"),
             T_("T1", "2", "a", "0", "b", "0"), R_("R1", "900 ohm", "b", "0"))
     d = ResponseDefinition("transfer", (voltage_between("s", "0"),
@@ -1653,7 +1642,6 @@ def test_ngspice_T_step_up_bounded():
     # n=2, R0=1k, R1=10k: ideal Va=50/7, Vb=100/7 (reflection 2.5k).
     # Coupled L1=100H/L2=400H/k=0.999999 must land inside the per-case
     # bound derived above — approximate agreement, never equivalence.
-    import cmath
     r, res = _ng_ac_coupled_T("tNG2", 2, 1000, 10000, 100, 0.999999)
     got = {n.node: complex(float(n.phasor.re), float(n.phasor.im))
            for n in r.node_voltages}
@@ -1709,18 +1697,15 @@ def test_perf_f8g_scales():
         t0 = time.perf_counter()
         if n <= 32:
             ac_solved(c, "1 kHz")
-            ac_mode = "exact"
         else:
             r64 = solve_ac(c, "1 kHz", NumericMode.HIGH_PRECISION)
             assert r64.status == ACStatus.SOLVED, r64.diagnostics
-            ac_mode = "hp"
         dt_ac = time.perf_counter() - t0
         t0 = time.perf_counter()
         z_parameters(c, PortDefinition("in", "0"),
                      PortDefinition(f"o{n}", "0"), "1 kHz",
                      NumericMode.AUTO if n <= 16 else NumericMode.HIGH_PRECISION)
         dt_z = time.perf_counter() - t0
-        z_mode = "exact" if n <= 16 else "hp"
         marks[n] = (round(dt_dc, 2), round(dt_ac, 2), round(dt_z, 2))
     print(f"\nF8-G perf seconds by N (dc-exact, ac, z-extract): {marks} "
           f"(ac: exact,exact,hp; z: exact,hp,hp)")

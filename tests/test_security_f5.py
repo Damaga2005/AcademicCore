@@ -1,5 +1,4 @@
 """F5 security: malformed AST, invalid ids/refs, traversal, oversize, CAS."""
-import json
 
 import pytest
 

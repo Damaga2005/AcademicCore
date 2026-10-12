@@ -1,5 +1,16 @@
 # Changelog
 
+## 2026-10-12 — Lint: el backlog de pyflakes, de 423 a 44 intencionados
+
+Los 379 avisos accionables cerrados con regla estrecha: solo se borra lo probadamente sin uso (sentencia entera o un nombre de una lista), con el uso sobre-aproximado desde AST **con ámbitos** y sin tocar `__all__`, reexports, `__init__.py`, `noqa` ni imports por efecto.
+
+- **El analizador.** Por cada aviso, nombre ligado desde el mensaje (no por línea: pyflakes marca la línea y el vecino usado parecía culpable) y uso con ámbitos —un uso dentro de una función que liga el nombre no cuenta para fuera (reimports locales), Store liga y no usa, y las claves de dict, args de método, índices y comparaciones no son usos—. Más cadenas que parseen (anotaciones PEP 563, `getattr`, `list["X"]`), comentarios de tipo y args (fixtures).
+- **El aplicador.** Borrado exacto por offsets del alias con recomposición de comas, abortando el punto (no el fichero) ante lo raro; verifica sintaxis por fichero. Dos pasadas hasta punto fijo porque los números de línea rancios mienten.
+- **Lo que se quedó.** 21 `noqa` ya puestos (incluidos 2 nuevos: imports por registro con comentario), 2 reexports de `__init__` sin importadores (superficie pública igual), 21 variables con llamada (en tests, la llamada —`assert_solved(...)`, `mx.parse(...)`— suele SER el punto: quitarla cambiaría lo ejercitado).
+- **Un fallo real al aplicar.** `sistemas.py` reimportaba `MI` en el bucle teniéndolo en la función: parecía duplicado, pero el de arriba está en la rama que siempre lanza y sin el de abajo `UnboundLocalError` —lo cantó la suite—. Solución: subirlo a la cabecera de la función (sigue diferido, una sola ligadura).
+- **Y un `if/else` cojo.** `ac_mode` se asignaba en las dos ramas sin leerse en ninguna; quitar solo la marcada dejaba la otra. Se quitaron las dos.
+- Quedan 44, todos intencionados y contados arriba. N-110 verde tras commitear (el test mira el árbol).
+
 ## 2026-10-12 — MathLab §7: buscar, leyenda y posición del error
 
 Tres de los seis puntos de la interfaz, cada uno con sus pruebas de widget.

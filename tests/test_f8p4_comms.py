@@ -27,7 +27,7 @@ from academic_core.domain.engineering.comms import modulation as MO
 from academic_core.domain.engineering.comms import pulse as PU
 from academic_core.domain.engineering.comms import report as RP
 from academic_core.domain.engineering.comms import simulation as SI
-from academic_core.domain.engineering.control.errors import ControlError, ControlStatus
+from academic_core.domain.engineering.control.errors import ControlError
 from academic_core.domain.engineering.math import DecimalComplex, make_context
 
 D = Decimal
@@ -537,7 +537,6 @@ def test_p4034_replay_equivalence():
 
 def test_p4035_security_ast_grep():
     """P4-035: 0 banned calls/imports, 0 float literals in comms/."""
-    import re as _re
 
     eng = Path(__file__).resolve().parents[1] / "src" / "academic_core" / "domain" / "engineering"
     files = list((eng / "comms").glob("*.py"))

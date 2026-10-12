@@ -9,7 +9,7 @@ from __future__ import annotations
 from fractions import Fraction
 
 from academic_core.domain.engineering.circuit import Circuit, Component
-from academic_core.domain.engineering.mna import build_mna_problem, solve_linear_dc
+from academic_core.domain.engineering.mna import build_mna_problem
 from academic_core.domain.engineering.mna.linear import solve_exact
 from academic_core.domain.engineering.mna.solver import _fraction_to_decimal
 from academic_core.domain.engineering.thevenin.port import TheveninPort

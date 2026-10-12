@@ -412,10 +412,6 @@ def frequency_response(circuit, definition: ResponseDefinition,
     import hashlib
     import json
 
-    from academic_core.domain.engineering.ac.impedance import (
-        PortDefinition,
-        measure_port,
-    )
     from academic_core.domain.engineering.ac.problem import build_ac_problem
     from academic_core.domain.engineering.ac.solution import ACStatus
     from academic_core.domain.engineering.ac.solver import solve_ac

@@ -38,11 +38,7 @@ from academic_core.domain.engineering.math import (
     make_context,
 )
 from academic_core.domain.engineering.units import (
-    FREQUENCY,
-    LENGTH,
-    POWER,
     Quantity,
-    Unit,
     parse_unit,
 )
 

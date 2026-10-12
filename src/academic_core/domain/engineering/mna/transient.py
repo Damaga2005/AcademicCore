@@ -62,7 +62,6 @@ from academic_core.domain.engineering.mna.diode import (
     companion,
     extract_diode_params,
     extract_diode_variant_params,
-    shockley_current,
     variant_companion,
 )
 from academic_core.domain.engineering.mna.errors import (

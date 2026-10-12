@@ -57,7 +57,6 @@ from academic_core.domain.engineering.mna.diode import (
     extract_diode_variant_params,
     shockley_current,
     variant_companion,
-    variant_conductance,
     variant_current,
 )
 from academic_core.domain.engineering.mna.mosfet import (

@@ -37,11 +37,9 @@ from fractions import Fraction
 
 from academic_core.domain.engineering.ac.impedance import (
     METHOD_TEST,
-    ImpedanceCategory,
     ImpedanceError,
     ImpedanceValue,
     PortDefinition,
-    deactivate_sources,
     measure_port,
 )
 from academic_core.domain.engineering.ac.solution import ACStatus

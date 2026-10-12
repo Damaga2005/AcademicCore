@@ -41,7 +41,6 @@ from academic_core.domain.engineering.ac.response import (
 from academic_core.domain.engineering.circuit import Circuit, CircuitError, Component
 from academic_core.domain.engineering.math import RationalComplex
 from academic_core.domain.engineering.mna import (
-    build_mna_problem,
     solve_linear_dc,
 )
 from academic_core.domain.engineering.mna.result import SolveStatus

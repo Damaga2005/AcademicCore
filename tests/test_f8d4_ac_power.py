@@ -30,7 +30,6 @@ from academic_core.domain.engineering.ac.power import (
 )
 from academic_core.domain.engineering.circuit import Circuit, Component
 from academic_core.domain.engineering.math import DecimalComplex, RationalComplex
-from academic_core.domain.engineering.math.linsolve import NumericMode
 from academic_core.domain.engineering.math.trig import make_context
 from academic_core.domain.engineering.units import POWER, parse_quantity, parse_unit
 

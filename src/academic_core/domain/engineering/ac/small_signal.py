@@ -16,7 +16,7 @@ import hashlib
 import json
 import re
 from dataclasses import dataclass, field
-from decimal import Decimal, InvalidOperation, Overflow
+from decimal import Decimal
 
 from academic_core.domain.engineering.ac.errors import (
     ACFrequencyError,
@@ -31,14 +31,10 @@ from academic_core.domain.engineering.ac.errors import (
 )
 from academic_core.domain.engineering.ac.operating_point import (
     ACOperatingPoint,
-    AMPLITUDE_CONVENTION,
-    PHASE_CONVENTION,
-    TIME_CONVENTION,
 )
 from academic_core.domain.engineering.ac.phasors import (
     fmt_cartesian,
     magnitude,
-    phase,
 )
 from academic_core.domain.engineering.ac.solution import (
     ACStatus,
@@ -49,7 +45,6 @@ from academic_core.domain.engineering.ac.solution import (
 )
 from academic_core.domain.engineering.ac.topology import (
     check_connected,
-    cycle_basis,
     reference_net,
 )
 from academic_core.domain.engineering.mna.result import (
@@ -75,21 +70,18 @@ from academic_core.domain.engineering.math.trig import (
     make_context,
 )
 from academic_core.domain.engineering.mna.bjt import (
-    BJTParams,
     bjt_conductances,
     bjt_jacobian,
     bjt_terminal_currents,
     extract_bjt_params,
 )
 from academic_core.domain.engineering.mna.dependent import (
-    DEPENDENT_TYPES,
     VOLTAGE_BRANCH_TYPES,
     check_control_cycles,
     resolution_order,
     validate_dependent_structure,
 )
 from academic_core.domain.engineering.mna.mosfet import (
-    MOSParams,
     extract_mosfet_params,
     mos_conductances,
     mos_jacobian,
@@ -97,7 +89,6 @@ from academic_core.domain.engineering.mna.mosfet import (
     mos_terminal_currents,
 )
 from academic_core.domain.engineering.mna.jfet import (
-    JFETParams,
     extract_jfet_params,
     jfet_conductances,
     jfet_jacobian,
@@ -105,7 +96,6 @@ from academic_core.domain.engineering.mna.jfet import (
     jfet_terminal_currents,
 )
 from academic_core.domain.engineering.mna.diode import (
-    DiodeParams,
     extract_diode_params,
     extract_diode_variant_params,
     shockley_conductance,
@@ -119,10 +109,6 @@ from academic_core.domain.engineering.mna.nonlinear import (
     solve_nonlinear_dc,
 )
 from academic_core.domain.engineering.units import (
-    CURRENT,
-    DIMENSIONLESS,
-    FREQUENCY,
-    VOLTAGE,
     Quantity,
     parse_quantity,
     parse_unit,

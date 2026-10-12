@@ -10,9 +10,9 @@ the canonical copy.
 from __future__ import annotations
 
 from PySide6.QtWidgets import (
-    QCheckBox, QComboBox, QHBoxLayout, QLabel, QLineEdit, QListWidget,
+    QCheckBox, QHBoxLayout, QLabel, QLineEdit,
     QListWidgetItem, QPushButton, QTextEdit, QTreeWidget,
-    QTreeWidgetItem, QVBoxLayout, QWidget,
+    QTreeWidgetItem, QWidget,
 )
 
 from academic_core.ui import dialogs

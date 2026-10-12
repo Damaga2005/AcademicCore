@@ -39,9 +39,7 @@ from academic_core.domain.engineering.ac.errors import (
     ACModeError,
     ACPhaseError,
     DimensionalityError,
-    FloatingCircuitError,
     InvalidCircuitError,
-    MissingReferenceError,
     UnsupportedElementError,
 )
 from academic_core.domain.engineering.ac.operating_point import ACOperatingPoint

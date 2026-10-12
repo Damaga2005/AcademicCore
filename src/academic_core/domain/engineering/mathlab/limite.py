@@ -1324,7 +1324,6 @@ def _exp_separa(arg: mx.Expr, var: str) -> mx.Expr:
 def _separa_cociente(q: mx.Expr) -> mx.Expr:
     """N/D con D monomio: Σ (términos de N)/D, para que cada sumando del exponente se
     simplifique solo (x·ln x/x = ln x)."""
-    from academic_core.domain.engineering.mathlab import multiple as MI
     from academic_core.domain.engineering.mathlab import poly as P
 
     if not isinstance(q, mx.Div):

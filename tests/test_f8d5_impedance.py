@@ -23,7 +23,6 @@ from academic_core.domain.engineering.ac.impedance import (
     BASIS_OPERATING_RATIO,
     BASIS_PORT_DIRECT,
     BASIS_PORT_TEST,
-    METHOD_TEST,
     ImpedanceCategory,
     ImpedanceError,
     PortDefinition,
@@ -45,15 +44,13 @@ from academic_core.domain.engineering.ac.response import (
 )
 from academic_core.domain.engineering.ac.response import (
     ResponseDefinition,
-    SweepResult,
     frequency_response,
     linear_frequencies,
 )
 from academic_core.domain.engineering.ac.operating_point import ACOperatingPoint
 from academic_core.domain.engineering.circuit import Circuit, Component
-from academic_core.domain.engineering.math import DecimalComplex, RationalComplex
+from academic_core.domain.engineering.math import  RationalComplex
 from academic_core.domain.engineering.math import decimal_pi_value
-from academic_core.domain.engineering.math.linsolve import NumericMode
 from academic_core.domain.engineering.math.trig import make_context
 from academic_core.domain.engineering.units import (
     ADMITTANCE,
@@ -853,7 +850,6 @@ def test_falsify_singular_inconsistent_parents_raise():
 
 
 def test_falsify_floating_terminal_and_duplicates():
-    from academic_core.domain.engineering.ac import FloatingCircuitError
     from academic_core.domain.engineering.circuit import CircuitError
 
     prob, sol = problem_and_solution(_divider(), "1 kHz")
@@ -1270,7 +1266,6 @@ def _oracle_voltages_only(deck, freq_hz, nodes):
 
 
 def _wrap_deg(d):
-    import math as _math
 
     while d > 180.0:
         d -= 360.0
@@ -1547,7 +1542,6 @@ def test_hardening_f6_units_exactness():
         parse_quantity("5 XX")
     with pytest.raises(UnitError):
         parse_quantity("5 dBm")  # no invented fallback units
-    from academic_core.domain.engineering.units import Quantity
 
     with pytest.raises(Exception):
         parse_quantity("5 V") + parse_quantity("2 A")

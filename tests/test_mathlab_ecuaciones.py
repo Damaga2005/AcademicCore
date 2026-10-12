@@ -6,8 +6,6 @@ put back into the original equation, so :func:`test_toda_solucion_satisface_la_e
 does exactly that, at several members of every family, numerically.
 """
 
-import cmath
-import math
 from fractions import Fraction
 
 import pytest

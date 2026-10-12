@@ -11,13 +11,10 @@ Covers all 24 mandatory test areas from the F7-B8 specification:
 - Explainability
 """
 
-import json
 import pytest
 
 from academic_core.domain.engineering.circuit import Circuit, Component
 from academic_core.domain.engineering.structural import (
-    AnalysisClassifier,
-    AnalysisPlan,
     AnalysisType,
     ApplicabilityStatus,
     CircuitGraph,

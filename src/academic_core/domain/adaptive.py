@@ -11,7 +11,7 @@ Pipeline: eligible → filter → score → rank → constraints → route.
 from __future__ import annotations
 
 import hashlib
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from decimal import Decimal
 
 from academic_core.domain import question_bank as QB

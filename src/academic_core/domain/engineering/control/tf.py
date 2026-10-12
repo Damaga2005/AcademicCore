@@ -18,7 +18,6 @@ from academic_core.domain.engineering.control.poly import (
     Polynomial,
     durand_kerner_roots,
     make_polynomial,
-    to_decimal_coefficient,
 )
 from academic_core.domain.engineering.math import DecimalComplex, make_context
 

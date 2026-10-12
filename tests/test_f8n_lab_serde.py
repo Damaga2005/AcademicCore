@@ -9,15 +9,12 @@ import pytest
 
 from academic_core.domain.engineering.circuit import Circuit, Component
 from academic_core.domain.engineering.lab import (
-    AnalysisKind,
     AnalysisSpec,
     Annotation,
     CurrentProbe,
     ExperimentDefinition,
-    InstrumentKind,
     InstrumentSpec,
     LabConfigError,
-    MeasurementKind,
     MeasurementSpec,
     ParameterProbe,
     ScopeChannel,
@@ -29,26 +26,19 @@ from academic_core.domain.engineering.lab import (
     loads_document,
     replay_run,
     run_experiment,
-    sweep_csv,
     table_csv,
     to_document,
     waveform_csv,
 )
-from academic_core.domain.engineering.lab.model import lab_context
 from academic_core.domain.engineering.lab.serialize import (
-    canonical,
-    digest,
     dumps_canonical,
     dumps_session,
-    experiment_digest,
     experiment_id,
 )
 from academic_core.domain.engineering.mna.analysis import (
-    GridSpec,
     MCConfig,
     ObservableSpec,
     ParamAddress,
-    SweepConfig,
     UniformDist,
 )
 from academic_core.domain.engineering.units import parse_quantity as Q
@@ -68,7 +58,6 @@ def _eid(session, definition):
 
 
 def _payloads(session):
-    from academic_core.domain.engineering.lab.run import execute_run
     out = {}
     for record in session.records:
         for run in record.runs:
@@ -247,7 +236,6 @@ class TestReplay:
         loaded = loads_document(dumps_session(s, _payloads(s)))
         assert loaded.status == "OK"
         # Engine version mismatch: no execution without opt-in.
-        import copy
         s2_records = loaded.session.records
         run0 = s2_records[0].runs[0]
         prov = dict(run0.provenance)

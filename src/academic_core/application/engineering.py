@@ -14,7 +14,7 @@ from academic_core.domain.engineering import calc as C
 from academic_core.domain.engineering import gum as G
 from academic_core.domain.engineering import simulation as S
 from academic_core.domain.engineering.circuit import (
-    Circuit, CircuitError, Component, EngineeringProject,
+    Circuit, Component, EngineeringProject,
 )
 from academic_core.domain.engineering.units import Quantity, parse_quantity
 

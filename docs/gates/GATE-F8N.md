@@ -507,6 +507,12 @@ documents, hostile strings/addresses/schemas.
   `ui/` (buscador, leyenda, cursor al error, copiar/exportar/enviar,
   persistencia, visor 3D). Nada en N-110; paquete certificado intacto; suite
   completa verde. Detalle en el §6 nonies de la certificación de MathLab.
+- **El backlog de pyflakes (2026-10-12).** 12 ficheros del paquete certificado
+  tocan solo nombres sin uso en listas de import (bode, problem, resonance,
+  response, small_signal, thevenin, jfet, mosfet, nonlinear, problem, sensitivity,
+  transient): la ejecución de cada módulo la mantienen los vecinos de la misma
+  lista, así que el código ejecutado es el mismo. Suite F8 entera verde; N-110
+  verde tras commitear. Regla y herramienta en el CHANGELOG.
 
 - F8-H, F8-I (x2 files), F8-J, F8-K, F8-L, F8-M suites: green
   (N-108, subprocess, `not slow`).

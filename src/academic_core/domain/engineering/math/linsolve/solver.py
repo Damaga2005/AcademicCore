@@ -45,7 +45,6 @@ from academic_core.domain.engineering.math.linsolve.problem import (
 )
 from academic_core.domain.engineering.math.linsolve.result import (
     LinearSolveResult,
-    SolveStatus,
 )
 from academic_core.domain.engineering.math.rational import RationalComplex
 from academic_core.domain.engineering.math.trig import WORKING_PRECISION

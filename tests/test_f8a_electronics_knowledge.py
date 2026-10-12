@@ -26,7 +26,7 @@ from academic_core.domain.electronics.concepts import CONCEPTS
 from academic_core.domain.electronics.equations import EQUATIONS
 from academic_core.domain.electronics.models import MODELS
 from academic_core.domain.electronics.procedures import PROCEDURES
-from academic_core.domain.electronics.registry import TOPOLOGY_TO_CONCEPTS, validate_registries
+from academic_core.domain.electronics.registry import  validate_registries
 from academic_core.domain.electronics.types import RelationType
 
 

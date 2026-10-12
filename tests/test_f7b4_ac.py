@@ -8,10 +8,7 @@ from academic_core.domain.engineering.circuit import Circuit, Component
 from academic_core.domain.engineering.simulation import (
     ACAnalysis,
     ComplexSignal,
-    Signal,
     SimulationJob,
-    SimulationResult,
-    parse_spice_number,
 )
 from academic_core.domain.engineering.units import parse_quantity
 from academic_core.infrastructure.cas import FileBlobStore

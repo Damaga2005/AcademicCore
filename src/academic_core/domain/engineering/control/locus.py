@@ -13,9 +13,7 @@ from decimal import Decimal, ROUND_HALF_UP
 
 from academic_core.domain.engineering.control.errors import ControlError, ControlStatus
 from academic_core.domain.engineering.control.poly import (
-    Polynomial,
     durand_kerner_roots,
-    make_polynomial,
 )
 from academic_core.domain.engineering.control.tf import (
     TransferFunctionTF,

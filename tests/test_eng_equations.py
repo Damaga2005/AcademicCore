@@ -6,7 +6,7 @@ import pytest
 from academic_core.domain.engineering.equations import (
     EquationError, evaluate, parse_equation,
 )
-from academic_core.domain.engineering.units import Quantity, UnitError, parse_quantity
+from academic_core.domain.engineering.units import  UnitError, parse_quantity
 
 EvalFailure = (EquationError, UnitError)  # both controlled, never raw
 

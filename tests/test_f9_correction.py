@@ -17,7 +17,6 @@ from pathlib import Path
 
 import pytest
 
-from academic_core.application.assessment import AssessmentService
 from academic_core.application.bank_ingest import BankIngestionService
 from academic_core.application.correction import CorrectionService
 from academic_core.domain import question_bank as QB

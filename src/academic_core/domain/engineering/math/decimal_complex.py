@@ -50,7 +50,6 @@ from academic_core.domain.engineering.math.trig import (
     decimal_cos,
     decimal_pi,
     decimal_sin,
-    decimal_sqrt,
     make_context,
 )
 

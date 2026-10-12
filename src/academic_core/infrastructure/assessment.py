@@ -28,7 +28,7 @@ from academic_core.domain.assessment import (
     StudentResponse,
 )
 from academic_core.domain.entities import DomainError
-from academic_core.domain.identity import IdAllocator, make, validate
+from academic_core.domain.identity import IdAllocator
 from academic_core.domain.results import Scale
 from academic_core.infrastructure.database import Database
 from academic_core.infrastructure.repositories import IntegrityError

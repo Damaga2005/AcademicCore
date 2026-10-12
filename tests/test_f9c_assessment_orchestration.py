@@ -31,7 +31,6 @@ from academic_core.domain.assessment import (
     AssessmentSession,
     GradingPolicy,
     SessionStatus,
-    StudentResponse,
 )
 
 
