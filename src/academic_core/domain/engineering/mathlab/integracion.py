@@ -83,6 +83,10 @@ def comprueba(F: mx.Expr, f: mx.Expr, var: str) -> bool:
 
     try:
         dF = _d(F, var)
+    except ValidationError:
+        # la derivada simbólica desborda el techo de texto (√(cos x/sin x) derivada y
+        # simplificada pasa de 2000 caracteres): se deriva F numéricamente
+        return _comprueba_diferencias(F, f, var)
     except Exception:  # noqa: BLE001
         return False
     try:
@@ -106,6 +110,26 @@ def comprueba(F: mx.Expr, f: mx.Expr, var: str) -> bool:
             return False
         buenos += 1
     return buenos >= 6
+
+
+def _comprueba_diferencias(F: mx.Expr, f: mx.Expr, var: str) -> bool:
+    """F′ = f con diferencias centradas de paso 10⁻⁵ (error O(h²) ≈ 10⁻¹⁰): tolerancia
+    relativa 10⁻⁶ en al menos 8 de 24 puntos, y ninguno en contra."""
+    buenos = 0
+    for k in range(24):
+        x = (-1 if k % 3 == 2 else 1) * (0.13 + 0.117 * k)
+        h = 1e-5
+        try:
+            a = (mx.valor_real(F, {var: x + h}) - mx.valor_real(F, {var: x - h})) / (2 * h)
+            b = mx.valor_real(f, {var: x})
+        except (TypeError, ValueError, ZeroDivisionError, OverflowError):
+            continue
+        if b is None:
+            continue
+        if abs(a - b) > 1e-6 * max(1.0, abs(b)):
+            return False
+        buenos += 1
+    return buenos >= 8
 
 
 def _sec_lineal(e: mx.Expr, var: str):
@@ -192,7 +216,17 @@ def primitiva(f: mx.Expr, var: str, trace: Trace | None = None, profundidad: int
     except UnsupportedError:
         pass
 
-    for nombre, estrategia in (("especial", _especial), ("cambio", _cambio),
+    serie = serie_exponencial(f, var)
+    if serie is not None:
+        F, porque, puntos = serie
+        ok, detalle = comprueba_serie(F, f, var, puntos)
+        if ok:
+            trace.regla("integral.serie_ei", f"∫ {mx.text(f)} d{var} = {mx.text(F)}",
+                        why=porque)
+            trace.verificacion("integral.serie_ei.derivada", detalle)
+            return F
+    for nombre, estrategia in (("raiz_tan", _raiz_tan), ("especial", _especial),
+                               ("cambio", _cambio),
                                ("trigonometrica", _trigonometrica), ("partes", _partes)):
         t = Trace()
         # 'cambio' es la más cara: se le acorta el plazo para que no se lo coma todo
@@ -832,6 +866,188 @@ def _especial(f: mx.Expr, var: str, trace: Trace, prof: int) -> mx.Expr | None:
             return F
     _ = P
     return None
+
+
+# ---------------------------------------------------------------------------
+# √tan u y √cot u
+# ---------------------------------------------------------------------------
+
+
+def _raiz_tan(f: mx.Expr, var: str, trace: Trace, prof: int) -> mx.Expr | None:
+    """∫√(tan u) con u = ax + b: con t = √(tan u), du = 2t/(1 + t⁴) dt y queda
+    ∫ 2t²/(1 + t⁴) dt, racional y de denominador t⁴ + 1 = (t² − √2t + 1)(t² + √2t + 1):
+
+        (1/√2)·atan((t² − 1)/(√2·t)) + (1/(2√2))·ln((t² − √2t + 1)/(t² + √2t + 1)).
+
+    √(cot u) es lo mismo con du = −2t/(1 + t⁴) dt. La fórmula vale en cada tramo
+    donde tan u > 0 (fuera, el integrando no es real)."""
+    from academic_core.domain.engineering.mathlab import cuasipolinomios as Q
+
+    for n in _todos(f):
+        if not isinstance(n, mx.Root) or n.degree != 2:
+            continue
+        r = n.radicand
+        if isinstance(r, mx.Call) and r.name in ("tan", "cot"):
+            nombre, u = r.name, r.args[0]
+        elif isinstance(r, mx.Div) and isinstance(r.left, mx.Call) and isinstance(r.right, mx.Call) \
+                and {r.left.name, r.right.name} == {"sin", "cos"} and r.left.args == r.right.args:
+            nombre, u = ("tan" if r.left.name == "sin" else "cot"), r.left.args[0]
+        else:
+            continue
+        lin = Q._lineal(u, var)
+        if lin is None or Q.es_cero(lin[0]):
+            continue
+        q = _limpio(mx.Div(f, n))
+        if mx.depends(q, var):
+            continue
+        # t² es el radicando tal como llegó: cot u ya viene como cos u/sin u, y en esa
+        # forma la derivada de la comprobación se simplifica (con cot se desbordaba)
+        t2, t = r, n
+        r2 = mx.Root(2, mx.Num(Fraction(2)))
+        s2t = mx.Mul(r2, t)
+        G = mx.Add(
+            mx.Div(mx.Call("atan", (mx.Div(mx.Sub(t2, mx.Num(Fraction(1))), s2t),)), r2),
+            mx.Div(mx.Call("ln", (mx.Div(mx.Add(mx.Sub(t2, s2t), mx.Num(Fraction(1))),
+                                         mx.Add(mx.Add(t2, s2t), mx.Num(Fraction(1)))),)),
+                   mx.Mul(mx.Num(Fraction(2)), r2)))
+        signo = mx.Num(Fraction(1 if nombre == "tan" else -1))
+        F = mx.Mul(mx.Div(mx.Mul(signo, q), lin[0]), G)
+        trace.cambio("integral.raiz_tan",
+                     f"t = √({nombre}({mx.text(u)})): ∫ 2t²/(1 + t⁴) dt",
+                     why="t⁴ + 1 = (t² − √2·t + 1)(t² + √2·t + 1): fracciones simples con "
+                         "dos cuadráticos irreducibles, un atan y un ln")
+        return F
+    return None
+
+
+# ---------------------------------------------------------------------------
+# g(a·e^(bx))/x: serie de Ei
+# ---------------------------------------------------------------------------
+
+_SERIES = {
+    # nombre: (paridad de los k presentes, signo alterno, ¿término k = 0?)
+    "sin": ("impar", True), "cos": ("par", True), "exp": ("todos", False),
+    "sinh": ("impar", False), "cosh": ("par", False),
+}
+
+
+def _exponencial_lineal(X: mx.Expr, var: str):
+    """(a, b) con X = a·e^(b·x), a y b constantes (b ≠ 0), o None."""
+    from academic_core.domain.engineering.mathlab import cuasipolinomios as Q
+
+    a: mx.Expr = mx.Num(Fraction(1))
+    n = X
+    if isinstance(n, mx.Neg):
+        a, n = mx.Num(Fraction(-1)), n.arg
+    if isinstance(n, mx.Mul) and not mx.depends(n.left, var):
+        a, n = mx.Mul(a, n.left), n.right
+    elif isinstance(n, mx.Mul) and not mx.depends(n.right, var):
+        a, n = mx.Mul(a, n.right), n.left
+    if isinstance(n, mx.Call) and n.name == "exp":
+        L = n.args[0]
+    elif isinstance(n, mx.Pow) and n.base == mx.Const("e"):
+        L = n.exponent
+    else:
+        return None
+    lin = Q._lineal(L, var)
+    if lin is None or Q.es_cero(lin[0]):
+        return None
+    b, c0 = lin
+    if not Q.es_cero(c0):
+        a = mx.Mul(a, mx.Call("exp", (c0,)))
+    return _limpio(a), b
+
+
+def serie_exponencial(f: mx.Expr, var: str
+                      ) -> tuple[mx.Expr, str, tuple[float, ...]] | None:
+    """∫ c·g(a·e^(bx))/x dx con g ∈ {sin, cos, exp, sinh, cosh}.
+
+    Desarrollando g(a·t) = Σ cₖ·aᵏ·tᵏ con t = e^(bx), cada término es e^(kbx)/x, cuya
+    primitiva es Ei(kbx) (k ≥ 1) o ln|x| (k = 0). La serie converge para todo x ≠ 0
+    —|Ei(kbx)| crece como e^(k|b||x|) y el k! la domina— y derivarla término a
+    término (convergencia uniforme en compactos sin el 0) da el integrando.
+
+    No hay primitiva elemental: con θ = e^(i·a·e^(bx)) (o e^(a·e^(bx))), el criterio
+    de Risch pide y′ + i·a·b·e^(bx)·y = 1/(2i·x) con y racional en x y e^(bx), y el
+    grado en e^(bx) no cuadra nunca. Esta serie es la forma cerrada que queda."""
+    x = mx.Sym(var)
+    for g in _todos(f):
+        if isinstance(g, mx.Call) and g.name in _SERIES:
+            X = g.args[0]
+        elif isinstance(g, mx.Pow) and g.base == mx.Const("e"):
+            X, g = g.exponent, mx.Call("exp", (g.exponent,))
+        else:
+            continue
+        ab = _exponencial_lineal(X, var)
+        if ab is None:
+            continue
+        q = _limpio(mx.Div(mx.Mul(f, x), g))
+        if mx.depends(q, var):
+            continue
+        a, b = ab
+        paridad, alterna = _SERIES[g.name]
+        k = mx.Sym("k")
+        if paridad == "impar":
+            m = mx.Add(mx.Mul(mx.Num(Fraction(2)), k), mx.Num(Fraction(1)))
+            desde = 0
+        elif paridad == "par":
+            m = mx.Mul(mx.Num(Fraction(2)), k)
+            desde = 1
+        else:
+            m, desde = k, 1
+        cuerpo: mx.Expr = mx.Div(mx.Mul(mx.Pow(a, m) if a != mx.Num(Fraction(1)) else
+                                        mx.Num(Fraction(1)),
+                                        mx.Call("Ei", (mx.Mul(mx.Mul(m, b), x),))),
+                                 mx.Call("factorial", (m,)))
+        if alterna:
+            cuerpo = mx.Mul(mx.Pow(mx.Num(Fraction(-1)), k), cuerpo)
+        cuerpo = _limpio(cuerpo)
+        F: mx.Expr = mx.Sum(cuerpo, "k", mx.Num(Fraction(desde)), mx.Const("oo"))
+        if desde == 1:
+            F = mx.Add(mx.Call("ln", (mx.Call("abs", (x,)),)), F)
+        F = mx.Mul(q, F) if q != mx.Num(Fraction(1)) else F
+        porque = (f"{g.name}(a·t) desarrollado en serie con t = e^({mx.text(b)}·{var}): cada "
+                  f"término e^(k·{mx.text(b)}·{var})/{var} integra a Ei(k·{mx.text(b)}·{var})"
+                  + (" (y el término k = 0 a ln|x|)" if desde == 1 else "") +
+                  ". No tiene primitiva elemental (Risch: y′ + i·a·b·e^(bx)·y = 1/(2i·x) no "
+                  "tiene solución racional en x y e^(bx)); esta serie de Ei, convergente para "
+                  "todo x ≠ 0, es su forma cerrada")
+        # puntos de prueba donde |a|·e^(bx) está entre 0.3 y 3: más allá, la serie
+        # de g en coma flotante pierde cifras por cancelación (sin 155 sumando
+        # términos de 10⁶⁶), y la comprobación mediría el redondeo, no la fórmula
+        import math
+
+        va, vb = mx.valor_real(a, {}), mx.valor_real(b, {})
+        if not va or not vb:
+            return None
+        puntos = tuple(p for p in (math.log(s_ / abs(va)) / vb
+                                   for s_ in (0.3, 0.5, 0.8, 1.2, 1.7, 2.3, 3.0))
+                       if abs(p) > 0.05)
+        return F, porque, puntos
+    return None
+
+
+def comprueba_serie(F: mx.Expr, f: mx.Expr, var: str,
+                    puntos: tuple[float, ...]) -> tuple[bool, str]:
+    """F′ = f por diferencias centradas (h = 10⁻⁴, error O(h²)): la serie no se
+    deriva con el motor, pero se evalúa."""
+    buenos, peor = 0, 0.0
+    for p in puntos:
+        h = 1e-4 * min(1.0, abs(p))      # cerca del 0, f ~ 1/x: el paso se encoge con x
+        try:
+            d = (mx.valor_real(F, {var: p + h}) - mx.valor_real(F, {var: p - h})) / (2 * h)
+            v = mx.valor_real(f, {var: p})
+        except (TypeError, ValueError, ZeroDivisionError, OverflowError):
+            continue
+        if v is None:
+            continue
+        err = abs(d - v) / max(1.0, abs(v))
+        peor = max(peor, err)
+        if err > 1e-6:
+            return False, f"F′ ≠ f en {var} = {p}: {d:.10g} frente a {v:.10g}"
+        buenos += 1
+    return buenos >= 5, (f"F′ por diferencias centradas frente a f en {buenos} puntos; "
+                         f"error relativo máximo {peor:.1e}")
 
 
 def _todos(e):

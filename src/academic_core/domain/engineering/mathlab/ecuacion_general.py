@@ -43,7 +43,12 @@ class Solucion:
     valor: float
 
     def texto(self) -> str:
-        return mx.text(self.exacta) if self.exacta is not None else f"≈ {self.valor:.12g}"
+        if self.exacta is None:
+            return f"≈ {self.valor:.12g}"
+        if isinstance(self.exacta, mx.RealRoot):
+            # exacta, pero no dice cuánto vale a simple vista: se acompaña del decimal
+            return f"{mx.text(self.exacta)} ≈ {self.valor:.12g}"
+        return mx.text(self.exacta)
 
 
 @dataclass(frozen=True)
@@ -649,6 +654,7 @@ def resolver(f: mx.Expr, var: str = "x", trace: Trace | None = None) -> Resultad
         trace.regla("ecuacion.ceros", f"{mx.text(f)} = 0: {c.texto()}",
                     why="raíces reales por casos exactos (polinomios, racionales, valor "
                         "absoluto, radicales) y, si no, por aislamiento numérico")
+        _explica_raices_reales(c.raices, trace)
         return _comprueba(f, var, r, trace, trasladadas)
     except (UnsupportedError, ValidationError):
         pass
@@ -656,6 +662,30 @@ def resolver(f: mx.Expr, var: str = "x", trace: Trace | None = None) -> Resultad
     sols = tuple(Solucion(ex if ex is not None else exactifica(f, var, v), v)
                  for ex, v, _ in rr.raices)
     return _comprueba(f, var, Resultado(sols, False, rr.metodo), trace)
+
+
+def _explica_raices_reales(raices, trace: Trace) -> None:
+    """Para cada polinomio de grado ≥ 5 detrás de un raízₖ(P): qué significa y si
+    hay o no fórmula por radicales (certificado de Galois)."""
+    from academic_core.domain.engineering.mathlab import galois as GA
+
+    vistos: set[str] = set()
+    for z in raices:
+        if not isinstance(z.valor, mx.RealRoot) or mx.text(z.valor.poli) in vistos:
+            continue
+        P = z.valor.poli
+        vistos.add(mx.text(P))
+        coefs = mx._coeficientes(P, z.valor.var)
+        cert = GA.certifica(coefs) if coefs else None
+        trace.regla("ecuacion.raiz_real",
+                    f"raízₖ({mx.pretty(P)}) es la k-ésima raíz real de {mx.pretty(P)}, de "
+                    f"menor a mayor: un número exacto, como √2 lo es de x² − 2",
+                    why="factor irreducible sobre ℚ de grado ≥ 5; Sturm cuenta y aísla sus "
+                        "raíces reales con aritmética racional, así que el índice es exacto")
+        if cert is not None:
+            trace.regla("ecuacion.galois", cert.texto,
+                        why="Abel–Ruffini dice que no hay fórmula general, no que ningún "
+                            "quíntico la tenga: lo decide su grupo de Galois")
 
 
 def _exactas_por_periodo(f, var, raices):

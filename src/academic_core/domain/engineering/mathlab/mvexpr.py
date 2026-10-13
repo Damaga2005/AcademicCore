@@ -113,6 +113,8 @@ _FUNCTIONS: dict[str, tuple[tuple[str, ...], int | None]] = {
     "Si": (("Si",), 1),
     "Ci": (("Ci",), 1),
     "Ei": (("Ei",), 1),
+    # coeficientes de series cerradas (Σ ... /(2k+1)!): Γ(z + 1) en lo numérico
+    "factorial": (("factorial",), 1),
     "FresnelS": (("FresnelS", "fresnels"), 1),
     "FresnelC": (("FresnelC", "fresnelc"), 1),
     # ML-8: escalón y delta (la delta no tiene valor numérico: ninguna comprobación
@@ -132,6 +134,8 @@ _SPELLING_TO_NAME.update({s: "sqrt" for s in _SQRT_SPELLINGS})
 _SPELLING_TO_NAME.update({s: "root" for s in _ROOT_SPELLINGS})
 #: sum over the roots ``raizsuma(poli, var, cuerpo)`` -> RootSum node, not a Call
 _SPELLING_TO_NAME.update({s: "raizsuma" for s in ("raizsuma", "rootsum")})
+#: k-th real root ``raizpol(poli, var, k)`` -> RealRoot node
+_SPELLING_TO_NAME.update({s: "raizpol" for s in ("raizpol", "rootof")})
 
 #: spellings that are never a variable and never an implicit product
 _RESERVED = frozenset(_SPELLING_TO_NAME) | {"pi", "e", "i", "j"}
@@ -296,6 +300,22 @@ class RootSum(Expr):
     poli: Expr
     var: str
     cuerpo: Expr
+
+
+@dataclass(frozen=True)
+class RealRoot(Expr):
+    """The ``indice``-th REAL root (1-based, ascending) of the polynomial ``poli``.
+
+    An exact number like √2 is: a polynomial plus which of its real roots. The
+    equation solver builds it for irreducible factors of degree ≥ 5, where Abel–
+    Ruffini leaves no radical formula in general, so «the 1st real root of
+    x⁵ − x − 1» IS the exact answer (Mathematica's ``Root``, SymPy's ``CRootOf``).
+    ``var`` is bound in ``poli``; the index is certified by Sturm when it is built.
+    """
+
+    poli: Expr
+    var: str
+    indice: int
 
 
 @dataclass(frozen=True)
@@ -584,6 +604,11 @@ class _Parser:
             if len(args) != 3 or not isinstance(args[1], Sym):
                 raise invalid("PARSE_ERROR", "raizsuma(polinomio, variable, cuerpo)")
             return RootSum(args[0], args[1].name, args[2])
+        if name == "raizpol":
+            k = exact_integer(args[2]) if len(args) == 3 else None
+            if len(args) != 3 or not isinstance(args[1], Sym) or k is None or k < 1:
+                raise invalid("PARSE_ERROR", "raizpol(polinomio, variable, k) con k ≥ 1")
+            return RealRoot(args[0], args[1].name, k)
         if name == "log" and len(args) == 1:
             # log(x) con un argumento: logaritmo neperiano (convenio de los textos de
             # cálculo universitarios en castellano); log10(x) y log(b, x) siguen igual
@@ -801,7 +826,9 @@ def parse_calculus(source: str) -> Expr:
     if name == "suma" or name == "sum":
         if len(args) != 4:
             raise invalid("PARSE_ERROR", "suma(f, x, a, b)")
-        return Sum(integrand, var, parse(args[2]), parse(args[3]))
+        alto = args[3].strip()
+        return Sum(integrand, var, parse(args[2]),
+                   Const("oo") if alto in ("oo", "+oo", "∞", "inf") else parse(alto))
     # limite(f, x, a) or limite(f, x, a, '+')
     side = ""
     if len(args) == 4:
@@ -873,6 +900,8 @@ def _walk(e: Expr, bound: frozenset[str] = frozenset()):
         # the polynomial is written in the bound variable too (P(r))
         yield from _walk(e.poli, bound | {e.var})
         yield from _walk(e.cuerpo, bound | {e.var})
+    elif isinstance(e, RealRoot):
+        yield from _walk(e.poli, bound | {e.var})
     elif isinstance(e, Derivative):
         yield from _walk(e.expr, bound | {e.var})
 
@@ -898,7 +927,7 @@ def variables(e: Expr) -> set[str]:
 def _bound_names(e: Expr) -> set[str]:
     bound: set[str] = set()
     for node in _walk(e):
-        if isinstance(node, (Integral, Sum, Derivative, RootSum)):
+        if isinstance(node, (Integral, Sum, Derivative, RootSum, RealRoot)):
             bound.add(node.var)
     return bound
 
@@ -949,6 +978,8 @@ def substitute(e: Expr, var: str, value: Expr, *, inside: str = "") -> Expr:
     if isinstance(e, RootSum):
         return RootSum(substitute(e.poli, var, value, inside=e.var), e.var,
                        substitute(e.cuerpo, var, value, inside=e.var))
+    if isinstance(e, RealRoot):
+        return RealRoot(substitute(e.poli, var, value, inside=e.var), e.var, e.indice)
     if isinstance(e, Derivative):
         return Derivative(substitute(e.expr, var, value, inside=e.var), e.var, e.order)
     return type(e)(substitute(e.left, var, value, inside=inside),
@@ -978,7 +1009,7 @@ def exact_value(e: Expr) -> Fraction | None:
     """
     if isinstance(e, Num):
         return e.value
-    if isinstance(e, (Sym, Const, Integral, Limit, Sum, Derivative, RootSum)):
+    if isinstance(e, (Sym, Const, Integral, Limit, Sum, Derivative, RootSum, RealRoot)):
         # a calculus object is a *function*, not a number: it is never a value
         return None
     if isinstance(e, Neg):
@@ -1122,11 +1153,26 @@ def _raices_rootsum(e: "RootSum") -> list[complex]:
     return AL.raices_complejas([c / coefs[-1] for c in coefs])
 
 
+def _raiz_real(e: "RealRoot") -> float:
+    """The value: the real roots of the exact polynomial, ascending, the k-th."""
+    from academic_core.domain.engineering.mathlab import raices as RZ
+
+    coefs = _coeficientes(e.poli, e.var)
+    if coefs is None:
+        raise ValueError("raizpol necesita un polinomio en su variable")
+    reales = sorted(r.x for r in RZ.raices_polinomio(coefs).raices)
+    if not 1 <= e.indice <= len(reales):
+        raise ValueError(f"el polinomio no tiene {e.indice} raíces reales")
+    return reales[e.indice - 1]
+
+
 # ---------------------------------------------------------------------------
 # numeric evaluation (verification only, never for a displayed exact value)
 # ---------------------------------------------------------------------------
 
-_CONST_NUMERIC = {"pi": complex(math.pi), "e": complex(math.e), "i": complex(0, 1)}
+_CONST_NUMERIC = {"pi": complex(math.pi), "e": complex(math.e), "i": complex(0, 1),
+                  # solo como límite superior de una suma: ``suma(f, k, 0, oo)``
+                  "oo": complex(math.inf)}
 
 #: numeric evaluation is for *verification and graphs* only (§5.3, §6).
 #: ``cmath`` handles the whole plane, so no branch is wrong off the real axis.
@@ -1216,11 +1262,53 @@ def _ci(x: float) -> float:
         lambda n, y: 0.0 if n == 0 else (-1) ** n * y ** (2 * n) / (2 * n * math.factorial(2 * n)), x)
 
 
+def _factorial(x: float) -> float:
+    if x < 0 and x == int(x):
+        raise ValueError("factorial de un entero negativo")
+    return math.gamma(x + 1)
+
+
+def _suma(e: "Sum", env: dict, depth: int) -> complex:
+    """Σ con extremos enteros; con ``oo`` arriba, hasta que los términos dejan de
+    contar (y si no dejan de contar en 2000, no es un valor: ValueError)."""
+    lo = _eval(e.lower, env, depth + 1)
+    if lo.imag or lo.real != int(lo.real):
+        raise ValueError("extremo inferior de la suma no entero")
+    k = int(lo.real)
+    if e.upper == Const("oo"):
+        total, pequenos = 0j, 0
+        for j in range(k, k + 2000):
+            t = _eval(e.body, {**env, e.var: j}, depth + 1)
+            total += t
+            pequenos = pequenos + 1 if abs(t) <= 1e-17 * max(abs(total), 1e-300) else 0
+            if pequenos >= 8:
+                return total
+        raise ValueError("la serie no converge numéricamente en 2000 términos")
+    hi = _eval(e.upper, env, depth + 1)
+    if hi.imag or hi.real != int(hi.real) or hi.real - k > 100000:
+        raise ValueError("extremo superior de la suma no entero o demasiado lejano")
+    return sum((_eval(e.body, {**env, e.var: j}, depth + 1) for j in range(k, int(hi.real) + 1)),
+               0j)
+
+
 def _ei(x: float) -> float:
     if x == 0:
         raise ValueError("Ei(0) no existe")
+    if x < -1:
+        # Ei(x) = −E₁(−x), y E₁ por su fracción continua: la serie alterna en −x
+        # se come las cifras (Ei(−39.9) salía 0.019 en vez de −1e−19)
+        z, f = -x, 0.0
+        for k in range(300, 0, -1):
+            f = k * k / (z + 2 * k + 1 - f)
+        return -math.exp(-z) / (z + 1 - f)
     if abs(x) > 40:
-        raise ValueError("Ei fuera de rango numérico")
+        # serie asintótica e^x/x·Σ k!/x^k, cortada en su término mínimo (k ≈ |x|):
+        # el error es del orden de e^(−|x|) relativo, por debajo del redondeo
+        total, t = 1.0, 1.0
+        for k in range(1, int(abs(x))):
+            t *= k / x
+            total += t
+        return math.exp(x) / x * total
     return _EULER_GAMMA + math.log(abs(x)) + _serie(
         lambda n, y: 0.0 if n == 0 else y ** n / (n * math.factorial(n)), x)
 
@@ -1244,6 +1332,7 @@ _FN_NUMERIC = {
     "Si": lambda z: complex(_si(_real(z))),
     "Ci": lambda z: complex(_ci(_real(z))),
     "Ei": lambda z: complex(_ei(_real(z))),
+    "factorial": lambda z: complex(_factorial(_real(z))),
     "FresnelS": lambda z: complex(_fresnel(_real(z), True)),
     "FresnelC": lambda z: complex(_fresnel(_real(z), False)),
     "heaviside": lambda z: complex(1.0 if _real(z) > 0 else (0.0 if _real(z) < 0 else 0.5)),
@@ -1478,6 +1567,10 @@ def _eval(e: Expr, env: dict, depth: int) -> complex:
         if e.lower is None or e.upper is None:
             raise ValueError("integral indefinida: no es un valor")
         raise ValueError("integral: se resuelve con el motor, no se evalúa")
+    if isinstance(e, Sum):
+        return _suma(e, env, depth)
+    if isinstance(e, RealRoot):
+        return complex(_raiz_real(e))
     if isinstance(e, RootSum):
         total = 0j
         for z in _raices_rootsum(e):
@@ -1567,7 +1660,7 @@ def _print(e: Expr, power: str, style: str) -> str:
         return e.name
     if isinstance(e, Const):
         if style == "pretty":
-            return {"pi": "π", "e": "e", "i": "i"}[e.name]
+            return {"pi": "π", "e": "e", "i": "i", "oo": "∞"}[e.name]
         return e.name
     if isinstance(e, Neg):
         if style == "latex":
@@ -1686,6 +1779,14 @@ def _print(e: Expr, power: str, style: str) -> str:
         if style == "latex":
             return rf"\sum_{{{e.var}: {poly} = 0}} {body}"
         return f"raizsuma({poly}, {e.var}, {body})"
+    if isinstance(e, RealRoot):
+        poly = _print(e.poli, power, style)
+        if style == "pretty":
+            sub = "".join("₀₁₂₃₄₅₆₇₈₉"[int(d)] for d in str(e.indice))
+            return f"raíz{sub}({poly})"
+        if style == "latex":
+            return rf"\operatorname{{raíz}}_{{{e.indice}}}({poly})"
+        return f"raizpol({poly}, {e.var}, {e.indice})"
     raise no_rule(f"no se sabe imprimir {type(e).__name__}")
 
 

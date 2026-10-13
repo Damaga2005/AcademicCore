@@ -1591,6 +1591,31 @@ def _solo_multiplicativo(e: mx.Expr, nombre: str) -> bool:
     return False
 
 
+def _limite_stirling(peticion: C.Peticion, texto: str, e: dict) -> C.Resultado | None:
+    """ln(k!) sumado a otras cosas en n → ∞: la serie asintótica de ln k! con resto acotado.
+    None si los factoriales solo multiplican (lo lleva De Moivre) o la forma no encaja."""
+    from academic_core.domain.engineering.mathlab import series_numericas as SN
+    from academic_core.domain.engineering.mathlab import stirling as ST
+
+    if str(e["punto"]).replace(" ", "") not in ("oo", "+oo", "∞", "+∞", "inf"):
+        return None
+    try:
+        T = SN.leer(texto, "n")
+        if all(_solo_multiplicativo(T.expr, f"F_{i}") for i in range(len(T.factoriales))):
+            return None
+        r = ST.limite(texto)
+    except (ST.NoAplica, ValidationError, UnsupportedError):
+        return None
+    trace = Trace()
+    for etiqueta, porque in r.pasos:
+        trace.regla("limite.stirling", etiqueta, why=porque)
+    ok, detalle = ST.comprueba(texto, r.valor)
+    trace.verificacion("limite.stirling.decimal", detalle)
+    sello = (V.Seal(V.VERIFIED, "término original con k! exacto en n creciente", detalle)
+             if ok else V.Seal(V.DISCREPANT, "término original con k! exacto", detalle))
+    return _finalizar(peticion, trace, r.valor.texto, aproximado=None, sello=sello)
+
+
 def _calc_limite(peticion: C.Peticion) -> C.Resultado:
     """ML-2 (T3): ``{"expr": "sin(x)/x", "var": "x", "punto": "0", "lado": "+"|"-"|""}``;
     ``punto`` may be ``oo`` or ``-oo``."""
@@ -1602,6 +1627,9 @@ def _calc_limite(peticion: C.Peticion) -> C.Resultado:
     texto_expr = str(e.get("expr") or e.get("f") or "")
     moivre = None
     if "!" in texto_expr:
+        stirling = _limite_stirling(peticion, texto_expr, e)
+        if stirling is not None:
+            return stirling
         expr, moivre = _con_de_moivre(texto_expr)
     else:
         expr = _expresion_de(e, "expr", "f")
@@ -3212,7 +3240,16 @@ def _integrar(peticion: C.Peticion) -> C.Resultado:
 
             try:
                 exacto = IN.primitiva(integrando, var, trace)
-                verificado = V.verify_by_derivative(exacto, integrando, var, D.differentiate)
+                serie = IN.serie_exponencial(IN._limpio(integrando), var)
+                if serie is not None and serie[0] == exacto:
+                    # una serie de Ei no se deriva con el motor: se deriva numéricamente
+                    ok, detalle = IN.comprueba_serie(exacto, IN._limpio(integrando), var,
+                                                     serie[2])
+                    verificado = V.Seal(V.VERIFIED if ok else V.DISCREPANT,
+                                        "derivada numérica de la serie frente a f", detalle)
+                else:
+                    verificado = V.verify_by_derivative(exacto, integrando, var,
+                                                        D.differentiate)
             except Exception:  # noqa: BLE001 - keep the original refusal
                 exacto = None
         _objetivo_declarado(trace, "integrar")

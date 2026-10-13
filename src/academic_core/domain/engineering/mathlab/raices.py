@@ -49,6 +49,8 @@ class Raiz:
         # pretty, no text: las raíces se muestran en notación matemática
         # (√(5 + 2·√6)) y no en ASCII. El test de ceros fija esta forma.
         t = mx.pretty(self.valor) if self.exacta else f"≈ {self.x:.12g}"
+        if isinstance(self.valor, mx.RealRoot):
+            t += f" ≈ {self.x:.12g}"
         return t + (f" (multiplicidad {self.multiplicidad})" if self.multiplicidad > 1 else "")
 
 
@@ -199,8 +201,14 @@ def _biseca(p, lo: Fraction, hi: Fraction) -> float:
     return (a + b) / 2
 
 
-def raices_polinomio(coefs) -> Ceros:
-    """Real roots of Σ cₖ·xᵏ, all of them (completo is always True)."""
+def raices_polinomio(coefs, var: str | None = None) -> Ceros:
+    """Real roots of Σ cₖ·xᵏ, all of them (completo is always True).
+
+    With ``var``, a root of an irreducible factor of degree ≥ 5 comes back EXACT, as
+    the k-th real root of that factor (:class:`mx.RealRoot`, index certified by
+    Sturm): Abel–Ruffini leaves no radical formula in general, and the polynomial
+    plus the index is the exact number. Without ``var`` it stays a decimal, as the
+    callers that only want the value expect."""
     p = _recorta([Fraction(c) for c in coefs])
     if not p:
         raise UnsupportedError("UNSUPPORTED: el polinomio nulo se anula en todas partes")
@@ -263,6 +271,8 @@ def raices_polinomio(coefs) -> Ceros:
                         expr = raiz_y if t > 0 else mx.Neg(raiz_y)
                         x = t * math.sqrt(y)
                         raices.append(Raiz(expr, x, _multiplicidad(p, x)))
+        elif len(libre) > 3 and var is not None:
+            raices.extend(_raices_por_factores(libre, p, var))
         elif len(libre) > 3:
             seq = _sturm(libre)
             B = _cota(libre)
@@ -274,6 +284,88 @@ def raices_polinomio(coefs) -> Ceros:
                 raices.append(Raiz(mx.Num(Fraction(x)), x, _multiplicidad(p, x), exacta=False))
     raices.sort(key=lambda r: r.x)
     return Ceros(tuple(raices), True)
+
+
+def _aisladas(q) -> list[tuple[Fraction, Fraction]]:
+    seq = _sturm(q)
+    B = _cota(q)
+    n = _cambios(seq, -B) - _cambios(seq, B)
+    intervalos: list = []
+    _aisla(q, -B, B, seq, n, intervalos)
+    return sorted(intervalos)
+
+
+def _raices_por_factores(libre, p, var: str) -> list[Raiz]:
+    """Cada factor irreducible por su lado: grado 2 por la fórmula, xⁿ − c por su
+    raíz n-ésima, 3 y 4 por Cardano/Ferrari (cubica.py) y grado ≥ 5 como k-ésima raíz
+    real exacta. Lo que una fórmula no dé queda en decimal, como antes."""
+    from academic_core.domain.engineering.mathlab import cubica as CU
+
+    from academic_core.domain.engineering.mathlab import algebra as AL
+
+    salida: list[Raiz] = []
+    for q, _ in AL.factores_irreducibles(libre):
+        q = [Fraction(c) / Fraction(q[-1]) for c in q]
+        if len(q) == 3:
+            c, b, a = q
+            disc = b * b - 4 * a * c
+            if disc >= 0:
+                for s in (-1, 1):
+                    x = (-float(b) + s * math.sqrt(float(disc))) / (2 * float(a))
+                    salida.append(Raiz(_cuadratica(a, b, disc, s), x, _multiplicidad(p, x)))
+            continue
+        if len(q) == 2:
+            r = -q[0] / q[1]
+            salida.append(Raiz(_num(r), float(r), _multiplicidad(p, float(r))))
+            continue
+        n = len(q) - 1
+        aisladas = [_biseca(q, lo, hi) for lo, hi in _aisladas(q)]
+        formulas: list[mx.Expr] = []
+        if not any(q[1:-1]):
+            # xⁿ = c: la raíz n-ésima real (y su opuesta si n es par)
+            c = -q[0]
+            base = mx.Root(n, mx.Num(abs(c)))
+            formulas = [mx.Neg(base), base] if n % 2 == 0 else [base if c > 0 else mx.Neg(base)]
+        elif n in (3, 4):
+            try:
+                formulas = [r[1] for r in CU.raices_irreducible(q) if r[0] == "real"]
+            except (UnsupportedError, ValueError, ArithmeticError):
+                formulas = []
+        if formulas and len(formulas) == len(aisladas):
+            valores = [(mx.valor_real(f_, {}), f_) for f_ in formulas]
+            if all(v is not None for v, _ in valores):
+                valores.sort(key=lambda t: t[0])
+                if all(abs(v - x) < 1e-9 * max(1.0, abs(x)) for (v, _), x in zip(valores, aisladas)):
+                    salida.extend(Raiz(f_, x, _multiplicidad(p, x))
+                                  for (_, f_), x in zip(valores, aisladas))
+                    continue
+        poli = _expr_polinomio(q, var)
+        for k, x in enumerate(aisladas, start=1):
+            valor = mx.RealRoot(poli, var, k) if n >= 5 else mx.Num(Fraction(x))
+            salida.append(Raiz(valor, x, _multiplicidad(p, x), exacta=n >= 5))
+    return salida
+
+
+def _expr_polinomio(q, var: str) -> mx.Expr:
+    """Σ qₖ·varᵏ con coeficientes enteros primitivos (el mismo polinomio, legible)."""
+    comun = math.lcm(*[c.denominator for c in q])
+    enteros = [int(c * comun) for c in q]
+    g = math.gcd(*enteros)
+    enteros = [c // g for c in enteros]
+    total: mx.Expr | None = None
+    for k in range(len(enteros) - 1, -1, -1):
+        c = enteros[k]
+        if c == 0:
+            continue
+        pot: mx.Expr = mx.Num(Fraction(1)) if k == 0 else (
+            mx.Sym(var) if k == 1 else mx.Pow(mx.Sym(var), mx.Num(Fraction(k))))
+        termino = pot if abs(c) == 1 and k else (
+            mx.Num(Fraction(abs(c))) if k == 0 else mx.Mul(mx.Num(Fraction(abs(c))), pot))
+        if total is None:
+            total = termino if c > 0 else mx.Neg(termino)
+        else:
+            total = mx.Add(total, termino) if c > 0 else mx.Sub(total, termino)
+    return total if total is not None else mx.Num(Fraction(0))
 
 
 def _multiplicidad(p, x: float) -> int:
@@ -364,7 +456,7 @@ def ceros(e: mx.Expr, var: str, ventana: tuple[float, float] = (-VENTANA, VENTAN
         return Ceros((), True)
     p = _polinomio_de(e, var)
     if p is not None:
-        return raices_polinomio(p)
+        return raices_polinomio(p, var)
     try:
         razon = P.as_ratio(e, var)
     except Exception:  # noqa: BLE001
@@ -373,7 +465,7 @@ def ceros(e: mx.Expr, var: str, ventana: tuple[float, float] = (-VENTANA, VENTAN
         num = _polinomio_de(P.to_expr(razon.numerator), var)
         den = _polinomio_de(P.to_expr(razon.denominator), var)
         if num is not None and den is not None:
-            r = raices_polinomio(num)
+            r = raices_polinomio(num, var)
             return _filtra(r, e, var)
     if _sin_ceros(e, var):
         return Ceros((), True)

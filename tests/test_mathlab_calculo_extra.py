@@ -61,7 +61,9 @@ def test_a_trozos():
     ("rolle", "x^2-4*x", "0", "4", "c = 2"),
     ("rolle", "abs(x)", "-1", "1", "f no es derivable en x = 0"),
     ("valor_medio", "x^3", "0", "2", "c = 2/3·√3 ≈ 1.154700538"),
-    ("bolzano", "x^3+x-1", "0", "1", "c ≈ 0.682327803828"),
+    # la raíz del cúbico ya sale exacta por Cardano, con su decimal al lado
+    ("bolzano", "x^3+x-1", "0", "1",
+     "c = raiz(-1/18·√93 + 1/2, 3) + raiz(1/18·√93 + 1/2, 3) ≈ 0.6823278038"),
     ("bolzano", "1/x", "-1", "1", "No se puede aplicar"),
 ])
 def test_teoremas(teorema, f, a, b, trozo):
