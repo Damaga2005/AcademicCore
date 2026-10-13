@@ -2662,6 +2662,18 @@ no un hueco de esta.
 
 **PENDIENTES:** ninguna de la especificación; lo que queda es lo que cada línea dice.
 
+## Teoremas: contrato de sellos (2026-10-13)
+
+`teoremas_lineales` y `teoremas_calculo` devuelven `ResultadoTeorema.sello` con cuatro valores, y `calculators._sello_teorema` los traduce así:
+
+| sello del teorema | sello mostrado | significado |
+|---|---|---|
+| `verificado` | ✔ verificado | hipótesis cumplidas y tesis comprobada por un segundo camino exacto |
+| `solo_numerico` | ⚠ solo numérico | la tesis solo se confirma con tolerancia |
+| `no_aplicable` | ⚠ solo numérico, «hipótesis no cumplidas» | el teorema no garantiza la tesis (p. ej. det J = 0, no C² en un punto) |
+| `invalido` | error `BAD_INPUT` | entrada mal formada o fallo interno; no se sella |
+| otro (`discrepa`, `fallo_verificacion`) | ✘ discrepa | el segundo camino no coincide |
+
 ## Catálogo maestro de cobertura
 
 La cobertura de este laboratorio se audita también en `docs/labs/COVERAGE_CATALOG.md`. Ese catálogo fija el contrato común de familia temática, estados y criterio de completitud; documentar una capacidad no implica que esté implementada.

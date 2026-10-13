@@ -17,10 +17,9 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 from fractions import Fraction
-from typing import Sequence
 
 from academic_core.domain.engineering.mathlab import mvexpr as mx
-from academic_core.domain.engineering.mathlab.trace import Trace, REGLA, METODO, HIPOTESIS
+from academic_core.domain.engineering.mathlab.trace import Trace
 
 
 @dataclass(frozen=True)
@@ -430,7 +429,7 @@ def resolver_conjugado(expr: mx.Expr, var: str, punto: str, lado: int = 1) -> Pr
             titulo="Identificación de indeterminación con radicales",
             antes=texto_e,
             despues="Indeterminación causada por diferencia de expresiones con raíces",
-            justificacion=f"La presencia de radicales genera indeterminación 0/0 o ∞ - ∞ que se resuelve multiplicando por la expresión conjugada.",
+            justificacion="La presencia de radicales genera indeterminación 0/0 o ∞ - ∞ que se resuelve multiplicando por la expresión conjugada.",
             regla="conjugado.identificacion",
         ),
         PasoResolucion(
@@ -448,7 +447,7 @@ def resolver_conjugado(expr: mx.Expr, var: str, punto: str, lado: int = 1) -> Pr
             regla="conjugado.simplificacion",
         ),
         PasoResolucion(
-            titulo=f"Evaluación del límite resultante",
+            titulo="Evaluación del límite resultante",
             antes="Límite tras cancelar el factor común",
             despues=r_exact.valor,
             justificacion=f"Al evaluar la expresión simplificada en {var} -> {punto} se obtiene el resultado final {r_exact.valor}.",
@@ -738,7 +737,7 @@ def resolver_lhopital(expr: mx.Expr, var: str, punto: str, lado: int = 1, max_it
             titulo=f"Derivación de numerador y denominador (L'Hôpital - Iteración {it})",
             antes=f"[{mx.text(f_act)}] / [{mx.text(g_act)}]",
             despues=f"[{mx.text(df_clean)}] / [{mx.text(dg_clean)}]",
-            justificacion=f"Por la regla de L'Hôpital, lim (f/g) = lim (f'/g'). Se derivan numerador y denominador por separado.",
+            justificacion="Por la regla de L'Hôpital, lim (f/g) = lim (f'/g'). Se derivan numerador y denominador por separado.",
             regla=f"lhopital.iteracion_{it}",
         ))
 

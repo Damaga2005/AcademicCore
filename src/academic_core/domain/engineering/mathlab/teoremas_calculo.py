@@ -152,7 +152,7 @@ def teorema_schwarz(expr: str | mx.Expr, var_i: str, var_j: str) -> ResultadoTeo
                 tesis="No es posible verificar el Teorema de Schwarz ante entradas inválidas",
                 pasos=(),
                 datos={"simetricas": False},
-                sello="no_aplicable",
+                sello="invalido",
             )
 
         pasos: list[PasoMatricial] = []
@@ -207,11 +207,12 @@ def teorema_schwarz(expr: str | mx.Expr, var_i: str, var_j: str) -> ResultadoTeo
 
         # Doble vía de verificación de igualdad: analítica y numérica
         simetricas = False
+        solo_numerico = False
         if var_i == var_j:
             simetricas = True
         else:
             try:
-                eq_sym, _ = V.check_equivalence(f_ij, f_ji)
+                eq_sym = V.check_equivalence(f_ij, f_ji)[0]
             except Exception:
                 eq_sym = False
 
@@ -225,10 +226,30 @@ def teorema_schwarz(expr: str | mx.Expr, var_i: str, var_j: str) -> ResultadoTeo
                 if v_ij is None or v_ji is None:
                     continue
                 puntos_evaluados += 1
-                if abs(v_ij - v_ji) > 1e-5:
+                if abs(v_ij - v_ji) > 1e-7 * max(1.0, abs(v_ij), abs(v_ji)):
                     muestreo_ok = False
                     break
             simetricas = eq_sym or (muestreo_ok and puntos_evaluados > 0)
+            solo_numerico = simetricas and not eq_sym
+
+        # Puntos notables (origen y ejes): si f existe allí pero sus derivadas
+        # segundas no, la clase C² falla en ese punto y la igualdad no queda
+        # garantizada (contraejemplo clásico xy(x²−y²)/(x²+y²) en el origen).
+        vars_f = sorted(mx.variables(f) | {var_i, var_j})
+        candidatos = [{v: 0.0 for v in vars_f}]
+        for v in vars_f:
+            for s_ in (1.0, -1.0):
+                pt = {w: 0.0 for w in vars_f}
+                pt[v] = s_
+                candidatos.append(pt)
+        singulares = [
+            pt for pt in candidatos
+            if _eval_real(f_ij, pt) is None or _eval_real(f_ji, pt) is None
+        ]
+        c2_global = not singulares
+        texto_sing = ", ".join(
+            "(" + ", ".join(f"{k}={v:g}" for k, v in pt.items()) + ")" for pt in singulares
+        )
 
         pasos.append(
             PasoMatricial(
@@ -248,14 +269,19 @@ def teorema_schwarz(expr: str | mx.Expr, var_i: str, var_j: str) -> ResultadoTeo
             ),
             HipotesisTeorema(
                 "Continuidad de las derivadas cruzadas (clase C²)",
-                simetricas,
-                "Se satisface la condición suficiente de continuidad de Clairaut-Schwarz",
+                c2_global,
+                "Derivadas segundas definidas en los puntos notables explorados"
+                if c2_global else
+                f"Derivadas segundas no definidas en {texto_sing}: allí no hay clase C²",
             ),
         )
 
         tesis = (
             f"Por el Teorema de Schwarz/Clairaut, las derivadas parciales cruzadas coinciden idénticamente: "
             f"∂²f/∂{var_j}∂{var_i} = ∂²f/∂{var_i}∂{var_j} = {mx.text(f_ij)}"
+            + ("" if c2_global else
+               f". Solo vale donde f es C²: en {texto_sing} las derivadas segundas no existen "
+               "como expresión y el teorema no garantiza la igualdad (hay que estudiarla por definición).")
             if simetricas
             else "Las derivadas cruzadas discrepan; la función no satisface la hipótesis de clase C² en todo el dominio."
         )
@@ -273,8 +299,13 @@ def teorema_schwarz(expr: str | mx.Expr, var_i: str, var_j: str) -> ResultadoTeo
                 "f_j": f_j,
                 "f_ij_texto": mx.text(f_ij),
                 "f_ji_texto": mx.text(f_ji),
+                "c2_global": c2_global,
+                "puntos_singulares": singulares,
             },
-            sello="verificado" if simetricas else "discrepa",
+            sello=("discrepa" if not simetricas
+                   else "no_aplicable" if not c2_global
+                   else "solo_numerico" if solo_numerico
+                   else "verificado"),
         )
     except Exception as e:
         return ResultadoTeorema(
@@ -283,7 +314,7 @@ def teorema_schwarz(expr: str | mx.Expr, var_i: str, var_j: str) -> ResultadoTeo
             tesis="Fallo inesperado al evaluar el Teorema de Schwarz",
             pasos=(),
             datos={"simetricas": False, "error": str(e)},
-            sello="no_aplicable",
+            sello="invalido",
         )
 
 
@@ -307,7 +338,7 @@ def matriz_hessiana(
                 tesis="No es posible construir la matriz Hessiana con variables vacías",
                 pasos=(),
                 datos={"simetrica": False, "orden": 0},
-                sello="no_aplicable",
+                sello="invalido",
             )
 
         n = len(variables)
@@ -407,7 +438,7 @@ def matriz_hessiana(
             tesis="Fallo inesperado al calcular la matriz Hessiana",
             pasos=(),
             datos={"simetrica": False, "orden": 0, "error": str(e)},
-            sello="no_aplicable",
+            sello="invalido",
         )
         return [], res_error
 
@@ -443,7 +474,7 @@ def teorema_funcion_implicita(
                 tesis="Datos incompletos o mal formados para aplicar el TFI",
                 pasos=(),
                 datos={"aplicable": False, "singular": False},
-                sello="no_aplicable",
+                sello="invalido",
             )
 
         P0 = {k: float(v) for k, v in punto.items()}
@@ -617,7 +648,7 @@ def teorema_funcion_implicita(
             tesis="Fallo inesperado al aplicar el Teorema de la Función Implícita",
             pasos=(),
             datos={"aplicable": False, "singular": False, "error": str(e)},
-            sello="no_aplicable",
+            sello="invalido",
         )
 
 
@@ -663,7 +694,7 @@ def teorema_funcion_inversa(
                     tesis="No es posible parsear las componentes de F",
                     pasos=(),
                     datos={"invertible_local": False, "singular": True},
-                    sello="no_aplicable",
+                    sello="invalido",
                 )
             F_parsed.append(parsed)
 
@@ -809,7 +840,7 @@ def teorema_funcion_inversa(
             tesis="Fallo inesperado al aplicar el Teorema de la Función Inversa",
             pasos=(),
             datos={"invertible_local": False, "singular": True, "error": str(e)},
-            sello="no_aplicable",
+            sello="invalido",
         )
 
 
@@ -841,7 +872,7 @@ def teorema_cauchy(
                 tesis="Intervalo no válido (requiere a < b) o expresiones erróneas",
                 pasos=(),
                 datos={"aplicable": False},
-                sello="no_aplicable",
+                sello="invalido",
             )
 
         pasos: list[PasoMatricial] = []
@@ -1005,7 +1036,8 @@ def teorema_cauchy(
             c_found is not None
             and fa_val < c_found < fb_val
             and cociente_derivadas is not None
-            and abs(cociente_incrementos - cociente_derivadas) < 1e-4
+            and abs(cociente_incrementos - cociente_derivadas)
+            < 1e-4 * max(1.0, abs(cociente_incrementos))
         )
 
         hipotesis = (
@@ -1040,7 +1072,7 @@ def teorema_cauchy(
                 "f_prime_c": f_prime_c,
                 "g_prime_c": g_prime_c,
             },
-            sello="verificado" if valido else "no_aplicable",
+            sello="verificado" if valido else "discrepa",
         )
     except Exception as e:
         return ResultadoTeorema(
@@ -1049,7 +1081,7 @@ def teorema_cauchy(
             tesis="Fallo inesperado al evaluar el Teorema de Cauchy",
             pasos=(),
             datos={"aplicable": False, "error": str(e)},
-            sello="no_aplicable",
+            sello="invalido",
         )
 
 
@@ -1349,7 +1381,7 @@ def teorema_weierstrass(
             tesis="Fallo inesperado al evaluar el Teorema de Weierstrass",
             pasos=(),
             datos={"compacto": False, "error": str(e)},
-            sello="no_aplicable",
+            sello="invalido",
         )
 
 
@@ -1383,7 +1415,7 @@ def teorema_valor_medio_rn(
                 tesis="Datos incompletos o mal formados para aplicar el TVM en R^n",
                 pasos=(),
                 datos={"aplicable": False},
-                sello="no_aplicable",
+                sello="invalido",
             )
 
         A = {v: float(punto_a[v]) for v in variables}
@@ -1592,5 +1624,5 @@ def teorema_valor_medio_rn(
             tesis="Fallo inesperado al evaluar el Teorema del Valor Medio en R^n",
             pasos=(),
             datos={"aplicable": False, "error": str(e)},
-            sello="no_aplicable",
+            sello="invalido",
         )

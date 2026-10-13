@@ -511,3 +511,38 @@ def test_calc_teorema_desconocido():
     })
     with pytest.raises(ValidationError, match="BAD_INPUT"):
         C.calcular(p)
+
+
+# ============================================================================
+# Sellos honestos de teoremas (auditoría 2026-10-13)
+# ============================================================================
+
+
+def test_calc_teorema_no_aplicable_no_es_discrepancia():
+    """det J = 0: el teorema no aplica; sello ⚠ con motivo, nunca ✘."""
+    p = C.peticion("teorema", {
+        "teorema": "inversa",
+        "exprs": ["x^2", "y"],
+        "vars": ["x", "y"],
+        "punto": {"x": 0, "y": 0},
+    })
+    res = C.calcular(p)
+    assert res.sello.verdict == V.NUMERIC_ONLY
+    assert "hipótesis no cumplidas" in res.sello.method
+
+
+def test_calc_teorema_entrada_invalida_es_error():
+    p = C.peticion("teorema", {
+        "teorema": "cauchy", "f": "x", "g": "x^2", "a": 2, "b": 1,
+    })
+    with pytest.raises(ValidationError, match="BAD_INPUT"):
+        C.calcular(p)
+
+
+def test_cayley_hamilton_sello_exige_p_de_A_nula():
+    from academic_core.domain.engineering.mathlab import teoremas_lineales as TL
+    for A in ([[1, 2], [3, 4]], [[2, 0, 1], [1, 3, 0], [0, 1, 1]], [[1, 1], [1, 1]]):
+        r = TL.teorema_cayley_hamilton(A)
+        assert r.sello == "verificado"
+        assert r.datos["es_cero"] is True
+        assert "p(A) = 0_nxn comprobado" in " ".join(p.justificacion for p in r.pasos)

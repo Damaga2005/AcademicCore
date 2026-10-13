@@ -82,11 +82,11 @@ def test_schwarz_defensivo():
     """Entradas erróneas o expresiones mal formadas no lanzan excepción."""
     res = teorema_schwarz("", "x", "y")
     assert isinstance(res, ResultadoTeorema)
-    assert res.sello == "no_aplicable"
+    assert res.sello == "invalido"
     assert res.datos["simetricas"] is False
 
     res_bad = teorema_schwarz("x + y", "", "y")
-    assert res_bad.sello == "no_aplicable"
+    assert res_bad.sello == "invalido"
 
 
 # ============================================================================
@@ -121,11 +121,11 @@ def test_hessiana_defensiva():
     """Variables vacías o expresión inválida devuelven matriz vacía y reporte seguro."""
     H, res = matriz_hessiana("x + y", ())
     assert H == []
-    assert res.sello == "no_aplicable"
+    assert res.sello == "invalido"
 
     H_inv, res_inv = matriz_hessiana("((x++", ("x", "y"))
     assert H_inv == []
-    assert res_inv.sello == "no_aplicable"
+    assert res_inv.sello == "invalido"
 
 
 # ============================================================================
@@ -194,7 +194,7 @@ def test_tfi_superficie_3d():
 def test_tfi_defensivo():
     """Manejo de variables no presentes en la expresión o expresiones inválidas."""
     res = teorema_funcion_implicita("x + y", ("x",), "w", {"x": 1, "y": 2})
-    assert res.sello == "no_aplicable"
+    assert res.sello == "invalido"
     assert res.datos["aplicable"] is False
 
 
@@ -287,7 +287,7 @@ def test_cauchy_g_b_igual_g_a():
 def test_cauchy_intervalo_invalido():
     """a >= b es un intervalo inválido."""
     res = teorema_cauchy("x", "x^2", 2, 1, var="x")
-    assert res.sello == "no_aplicable"
+    assert res.sello == "invalido"
     assert res.datos["aplicable"] is False
 
 
@@ -395,7 +395,7 @@ def test_mvt_rn_puntos_coincidentes():
 def test_mvt_rn_defensivo():
     """Punto incompleto o variables erróneas."""
     res = teorema_valor_medio_rn("x^2", ("x", "y"), {"x": 0}, {"x": 1, "y": 1})
-    assert res.sello == "no_aplicable"
+    assert res.sello == "invalido"
     assert res.datos["aplicable"] is False
 
 
@@ -461,3 +461,26 @@ def test_tfi_tolerancia_estricta():
     assert res.datos["aplicable"] is False
     assert not res.hipotesis[0].cumplida
 
+
+
+# ============================================================================
+# Sellos honestos (auditoría 2026-10-13)
+# ============================================================================
+def test_schwarz_contraejemplo_clasico_no_certifica_origen():
+    """xy(x²−y²)/(x²+y²) no es C² en el origen: no se puede sellar como verificado."""
+    res = teorema_schwarz("x*y*(x^2-y^2)/(x^2+y^2)", "x", "y")
+    assert res.datos["c2_global"] is False
+    assert res.sello == "no_aplicable"
+    assert "teorema no garantiza" in res.tesis
+
+
+def test_schwarz_polinomio_verificado_exacto():
+    """Un polinomio es C² en todo ℝ²: igualdad exacta, sello verificado."""
+    res = teorema_schwarz("x^3*y^2 + x*y", "x", "y")
+    assert res.datos["c2_global"] is True
+    assert res.sello == "verificado"
+
+
+def test_schwarz_error_interno_es_invalido():
+    res = teorema_schwarz(object(), "x", "y")
+    assert res.sello == "invalido"

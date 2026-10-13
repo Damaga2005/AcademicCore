@@ -1,5 +1,14 @@
 # Changelog
 
+## 2026-10-13 — MathLab: límites paso a paso, matrices avanzadas y teoremas en ℝⁿ (con auditoría)
+
+- **Nuevos módulos.** `limites_metodos.py` (límites paso a paso: conjugado, L'Hôpital, equivalencias), `matrices_avanzadas.py` (producto, potencias, inversa por adjunta, Gram-Schmidt, QR…), `teoremas_lineales.py` (Rouché-Capelli, Cayley-Hamilton, diagonalización, espectral, rango-nulidad, Gershgorin) y `teoremas_calculo.py` (Schwarz, Hessiana, función implícita e inversa, Cauchy, Weierstrass, valor medio en ℝⁿ), registrados en `calculators.py` bajo `lineal` y `teorema`.
+- **Sellos honestos.** Un teorema cuyas hipótesis fallan (`no_aplicable`, p. ej. det J = 0) ya no sale como «discrepa» (✘): sale «solo numérico» (⚠) con el motivo «hipótesis no cumplidas». Un cálculo que no pudo hacerse (`invalido`: entrada mal formada o error interno) se devuelve como `BAD_INPUT` en vez de sellarse. La traducción vive en un único `_sello_teorema`, que sustituye seis copias.
+- **Cayley-Hamilton comprueba lo que dice.** El sello exige ahora que la evaluación explícita p(A) sea nula (antes se calculaba y se ignoraba) y que A·A⁻¹ = I cuando hay inversa; el paso y la tesis dicen el resultado real.
+- **Schwarz.** La vía simbólica nunca funcionaba: `check_equivalence` devuelve tres valores y se desempaquetaba en dos, y el `except` lo tapaba. Arreglado; si solo coincide el muestreo, el sello es «solo numérico» (tolerancia relativa). Además se exploran el origen y los ejes: si las derivadas segundas no existen allí (xy(x²−y²)/(x²+y²) en (0,0)), la hipótesis C² se marca no cumplida y la tesis lo dice.
+- **Cauchy.** Hipótesis cumplidas pero c sin encontrar ya no es «no aplicable» sino «discrepa»; la comparación de cocientes usa tolerancia relativa.
+- **Lint.** 14 avisos nuevos de pyflakes cerrados (imports sin uso, f-strings sin campos, una variable ignorada que era justo la comprobación de Cayley-Hamilton).
+
 ## 2026-10-13 — MathLab: las tres fronteras que quedaban
 
 Quedaban tres cosas sin resolver: ∫√(tan x) e ∫sin(eˣ)/x, las ecuaciones de grado ≥ 5 que se daban solo en decimal, y n·(ln n! − Stirling), que se negaba a propósito. Las tres tienen ya respuesta exacta y verificada. Dos de ellas no eran límites de la teoría, sino del motor.

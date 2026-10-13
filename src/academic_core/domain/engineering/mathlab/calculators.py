@@ -182,6 +182,33 @@ def _finalizar(peticion: C.Peticion, traza: Trace, exacto, *,
     )
 
 
+
+def _sello_teorema(trace: Trace, res_t, metodo: str) -> V.Seal:
+    """Vuelca hipótesis y pasos de un teorema en la traza y traduce su sello.
+
+    «no_aplicable» no es una discrepancia: las hipótesis se comprobaron y
+    fallan, así que el teorema no garantiza nada (⚠). «invalido» significa
+    que el cálculo no pudo hacerse y se devuelve como error de entrada.
+    """
+    if res_t.sello == "invalido":
+        detalle = "; ".join(h.detalle for h in res_t.hipotesis if not h.cumplida and h.detalle)
+        raise C.error("BAD_INPUT", f"{res_t.tesis}" + (f": {detalle}" if detalle else ""))
+    for h in res_t.hipotesis:
+        trace.hipotesis(h.enunciado, h.detalle or h.enunciado,
+                        "cumplida" if h.cumplida else "no cumplida")
+    for p in res_t.pasos:
+        trace.regla(p.regla or p.titulo, p.antes or p.titulo,
+                    after=p.despues, why=p.justificacion)
+    if res_t.sello == "verificado":
+        return V.Seal(V.VERIFIED, metodo, res_t.teorema)
+    if res_t.sello == "solo_numerico":
+        return V.Seal(V.NUMERIC_ONLY, f"{metodo} (solo con tolerancia numérica)", res_t.teorema)
+    if res_t.sello == "no_aplicable":
+        return V.Seal(V.NUMERIC_ONLY, "hipótesis no cumplidas: el teorema no garantiza la tesis",
+                      res_t.teorema)
+    return V.Seal(V.DISCREPANT, "la comprobación por un segundo camino no coincide",
+                  res_t.teorema)
+
 def con_discrepancia(funcion):
     """Un ``DISCREPANT`` lanzado por el segundo camino de un módulo de dominio se
     devuelve como sello «discrepa», no como excepción (§5.3: el resultado se informa
@@ -904,12 +931,7 @@ def _lineal(peticion: C.Peticion) -> C.Resultado:
         if "b" not in e:
             raise C.error("BAD_INPUT", "falta el dato 'b' para «rouche_capelli»")
         res_t = TL.teorema_rouche_capelli(matriz, e["b"], parametros=e.get("parametros"), K=K)
-        for h in res_t.hipotesis:
-            trace.hipotesis(h.enunciado, h.detalle or h.enunciado, "cumplida" if h.cumplida else "no cumplida")
-        for p in res_t.pasos:
-            trace.regla(p.regla or p.titulo, p.antes or p.titulo, after=p.despues, why=p.justificacion)
-        veredicto = V.VERIFIED if res_t.sello == "verificado" else (V.NUMERIC_ONLY if res_t.sello == "solo_numerico" else V.DISCREPANT)
-        sello = V.Seal(veredicto, "clasificación y resolución Rouché-Capelli comprobada", res_t.teorema)
+        sello = _sello_teorema(trace, res_t, "clasificación y resolución Rouché-Capelli comprobada")
         return _finalizar(peticion, trace, res_t.tesis, aproximado=None, sello=sello)
 
     elif calculo == "cayley_hamilton":
@@ -917,12 +939,7 @@ def _lineal(peticion: C.Peticion) -> C.Resultado:
         if matriz is None:
             raise C.error("BAD_INPUT", "falta 'matriz' para «cayley_hamilton»")
         res_t = TL.teorema_cayley_hamilton(matriz, K=K)
-        for h in res_t.hipotesis:
-            trace.hipotesis(h.enunciado, h.detalle or h.enunciado, "cumplida" if h.cumplida else "no cumplida")
-        for p in res_t.pasos:
-            trace.regla(p.regla or p.titulo, p.antes or p.titulo, after=p.despues, why=p.justificacion)
-        veredicto = V.VERIFIED if res_t.sello == "verificado" else (V.NUMERIC_ONLY if res_t.sello == "solo_numerico" else V.DISCREPANT)
-        sello = V.Seal(veredicto, "anulación p(A) = 0 comprobada por Faddeev-LeVerrier", res_t.teorema)
+        sello = _sello_teorema(trace, res_t, "anulación p(A) = 0 comprobada por Faddeev-LeVerrier")
         return _finalizar(peticion, trace, res_t.tesis, aproximado=None, sello=sello)
 
     elif calculo == "diagonalizacion":
@@ -930,12 +947,7 @@ def _lineal(peticion: C.Peticion) -> C.Resultado:
         if matriz is None:
             raise C.error("BAD_INPUT", "falta 'matriz' para «diagonalizacion»")
         res_t = TL.teorema_diagonalizacion(matriz, K=K)
-        for h in res_t.hipotesis:
-            trace.hipotesis(h.enunciado, h.detalle or h.enunciado, "cumplida" if h.cumplida else "no cumplida")
-        for p in res_t.pasos:
-            trace.regla(p.regla or p.titulo, p.antes or p.titulo, after=p.despues, why=p.justificacion)
-        veredicto = V.VERIFIED if res_t.sello == "verificado" else (V.NUMERIC_ONLY if res_t.sello == "solo_numerico" else V.DISCREPANT)
-        sello = V.Seal(veredicto, "condición espectral y subespacios propios comprobados", res_t.teorema)
+        sello = _sello_teorema(trace, res_t, "condición espectral y subespacios propios comprobados")
         return _finalizar(peticion, trace, res_t.tesis, aproximado=None, sello=sello)
 
     elif calculo == "espectral":
@@ -943,12 +955,7 @@ def _lineal(peticion: C.Peticion) -> C.Resultado:
         if matriz is None:
             raise C.error("BAD_INPUT", "falta 'matriz' para «espectral»")
         res_t = TL.teorema_espectral(matriz, K=K)
-        for h in res_t.hipotesis:
-            trace.hipotesis(h.enunciado, h.detalle or h.enunciado, "cumplida" if h.cumplida else "no cumplida")
-        for p in res_t.pasos:
-            trace.regla(p.regla or p.titulo, p.antes or p.titulo, after=p.despues, why=p.justificacion)
-        veredicto = V.VERIFIED if res_t.sello == "verificado" else (V.NUMERIC_ONLY if res_t.sello == "solo_numerico" else V.DISCREPANT)
-        sello = V.Seal(veredicto, "descomposición espectral P D P^T = A comprobada", res_t.teorema)
+        sello = _sello_teorema(trace, res_t, "descomposición espectral P D P^T = A comprobada")
         return _finalizar(peticion, trace, res_t.tesis, aproximado=None, sello=sello)
 
     elif calculo == "rango_nulidad":
@@ -956,12 +963,7 @@ def _lineal(peticion: C.Peticion) -> C.Resultado:
         if matriz is None:
             raise C.error("BAD_INPUT", "falta 'matriz' para «rango_nulidad»")
         res_t = TL.teorema_rango_nulidad(matriz, K=K)
-        for h in res_t.hipotesis:
-            trace.hipotesis(h.enunciado, h.detalle or h.enunciado, "cumplida" if h.cumplida else "no cumplida")
-        for p in res_t.pasos:
-            trace.regla(p.regla or p.titulo, p.antes or p.titulo, after=p.despues, why=p.justificacion)
-        veredicto = V.VERIFIED if res_t.sello == "verificado" else (V.NUMERIC_ONLY if res_t.sello == "solo_numerico" else V.DISCREPANT)
-        sello = V.Seal(veredicto, "igualdad de Sylvester rg(A) + null(A) = n comprobada", res_t.teorema)
+        sello = _sello_teorema(trace, res_t, "igualdad de Sylvester rg(A) + null(A) = n comprobada")
         return _finalizar(peticion, trace, res_t.tesis, aproximado=None, sello=sello)
 
     elif calculo == "gershgorin":
@@ -969,12 +971,7 @@ def _lineal(peticion: C.Peticion) -> C.Resultado:
         if matriz is None:
             raise C.error("BAD_INPUT", "falta 'matriz' para «gershgorin»")
         res_t = TL.teorema_gershgorin(matriz)
-        for h in res_t.hipotesis:
-            trace.hipotesis(h.enunciado, h.detalle or h.enunciado, "cumplida" if h.cumplida else "no cumplida")
-        for p in res_t.pasos:
-            trace.regla(p.regla or p.titulo, p.antes or p.titulo, after=p.despues, why=p.justificacion)
-        veredicto = V.VERIFIED if res_t.sello == "verificado" else (V.NUMERIC_ONLY if res_t.sello == "solo_numerico" else V.DISCREPANT)
-        sello = V.Seal(veredicto, "círculos de Gershgorin y dominancia diagonal comprobados", res_t.teorema)
+        sello = _sello_teorema(trace, res_t, "círculos de Gershgorin y dominancia diagonal comprobados")
         return _finalizar(peticion, trace, res_t.tesis, aproximado=None, sello=sello)
 
     else:
@@ -2495,16 +2492,7 @@ def _teorema(peticion: C.Peticion) -> C.Resultado:
         trace.metodo(f"teorema.{nombre}", _METODO_TEOREMA[nombre][0],
                      why=_METODO_TEOREMA[nombre][1])
 
-    for h in res_t.hipotesis:
-        trace.hipotesis(h.enunciado, h.detalle or h.enunciado, "cumplida" if h.cumplida else "no cumplida")
-    for p in res_t.pasos:
-        trace.regla(p.regla or p.titulo, p.antes or p.titulo, after=p.despues, why=p.justificacion)
-    veredicto = (
-        V.VERIFIED if res_t.sello == "verificado"
-        else (V.NUMERIC_ONLY if res_t.sello == "solo_numerico"
-              else V.DISCREPANT)
-    )
-    sello = V.Seal(veredicto, "hipótesis y tesis analíticas comprobadas", res_t.teorema)
+    sello = _sello_teorema(trace, res_t, "hipótesis y tesis analíticas comprobadas")
     return _finalizar(peticion, trace, res_t.tesis, aproximado=None, sello=sello)
 
 
