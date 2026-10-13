@@ -128,6 +128,11 @@ def test_rouche_capelli_defensivo():
     assert res_vacio.sello != "verificado" or res_vacio.datos.get("tipo") == "invalido"
     assert not all(h.cumplida for h in res_vacio.hipotesis)
 
+    # Paramétrico con matrices vacías no lanza IndexError
+    res_param_vacio = teorema_rouche_capelli([], [], parametros=["k"])
+    assert res_param_vacio.sello == "no_aplicable"
+    assert any(h.enunciado == "Dimensiones compatibles del sistema" and not h.cumplida for h in res_param_vacio.hipotesis)
+
     res_incompatible_dims = teorema_rouche_capelli([[1, 2]], [1, 2, 3])
     assert not all(h.cumplida for h in res_incompatible_dims.hipotesis)
 
@@ -153,6 +158,12 @@ def test_cayley_hamilton_2x2():
             assert val == Fraction(0)
     assert res.datos["es_cero"] is True
     assert res.datos["invertible"] is True
+
+    # Comprobar registro explícito de términos de potencias ponderadas y suma
+    pasos_terminos = [p for p in res.pasos if p.regla == "cayley_hamilton.termino"]
+    assert len(pasos_terminos) == 3  # A^2, A^1, A^0
+    assert any(p.regla == "cayley_hamilton.suma_explicita" for p in res.pasos)
+
     # Inversa calculada vía Cayley-Hamilton
     inv_ch = res.datos["inversa"]
     # Comparar con producto A * inv_ch = I
@@ -177,6 +188,11 @@ def test_cayley_hamilton_3x3_singular():
     assert res.datos["es_cero"] is True
     assert res.datos["invertible"] is False
     assert res.datos["inversa"] is None
+
+    # Términos explícitos en 3x3: A^3, A^2, A^1, A^0 (4 términos)
+    pasos_terminos = [p for p in res.pasos if p.regla == "cayley_hamilton.termino"]
+    assert len(pasos_terminos) == 4
+    assert any(p.regla == "cayley_hamilton.suma_explicita" for p in res.pasos)
 
 
 def test_cayley_hamilton_no_cuadrada():
@@ -262,6 +278,8 @@ def test_espectral_simetrica_2x2():
     assert res.sello == "verificado"
     assert res.datos["es_simetrica"] is True
     assert res.datos["es_ortogonal"] is True
+    assert res.datos["error_ortogonalidad"] < 1e-6
+    assert any(p.regla == "espectral.ortogonalidad_P" for p in res.pasos)
     P = res.datos["P"]
     D = res.datos["D"]
 

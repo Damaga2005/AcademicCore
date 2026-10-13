@@ -209,6 +209,18 @@ def teorema_rouche_capelli(
         # Caso 1: Discusión paramétrica
         # -------------------------------------------------------------
         if es_param:
+            tiene_filas = isinstance(A, (list, tuple)) and len(A) > 0
+            todas_filas_validas = tiene_filas and all(isinstance(f, (list, tuple)) and len(f) > 0 for f in A)
+            m_rows = len(A) if tiene_filas else 0
+            n_cols = len(A[0]) if (todas_filas_validas and len(A[0]) > 0) else 0
+            dims_compatibles = (
+                tiene_filas
+                and todas_filas_validas
+                and isinstance(b, (list, tuple))
+                and len(A) == len(b)
+                and all(len(f) == n_cols for f in A)
+            )
+
             hipotesis = [
                 HipotesisTeorema(
                     "Entrada matricial y vectorial estructurada",
@@ -217,8 +229,8 @@ def teorema_rouche_capelli(
                 ),
                 HipotesisTeorema(
                     "Dimensiones compatibles del sistema",
-                    len(A) == len(b) and len(A) > 0 and len(A[0]) > 0,
-                    f"Matriz de {len(A)} ecuaciones y {len(A[0])} incógnitas",
+                    dims_compatibles,
+                    f"Matriz de {m_rows} ecuaciones y {n_cols} incógnitas",
                 ),
             ]
             if not all(h.cumplida for h in hipotesis):
@@ -227,11 +239,17 @@ def teorema_rouche_capelli(
                     hipotesis=tuple(hipotesis),
                     tesis="Entrada paramétrica no válida o dimensiones incompatibles",
                     pasos=(),
-                    datos={"tipo": "invalido", "parametro": param_nom},
+                    datos={
+                        "tipo": "invalido",
+                        "parametro": param_nom,
+                        "rango_A": 0,
+                        "rango_ampliada": 0,
+                        "incognitas": n_cols,
+                    },
                     sello="no_aplicable",
                 )
 
-            m, n = len(A), len(A[0])
+            m, n = m_rows, n_cols
             pasos: list[PasoMatricial] = [
                 PasoMatricial(
                     titulo="Inicio de discusión paramétrica por Rouché-Capelli",
@@ -601,21 +619,55 @@ def teorema_cayley_hamilton(A: Any, K: Any = None) -> ResultadoTeorema:
                 )
             )
 
-        # Matriz nula M_n
+        # Matriz nula M_n de Faddeev-LeVerrier
         M_n = M_k
         es_M_n_cero = all(cuerpo.es_cero(M_n[i][j]) for i in range(n) for j in range(n))
 
-        # Evaluación explícita de p(A)
-        # p(A) = A^n + c_1 A^{n-1} + ... + c_n I
-        p_A = M_n  # Por la relación recurrente exacta, M_n == p(A)
+        # -------------------------------------------------------------
+        # Evaluación matricial explícita término a término p(A)
+        # p(A) = A^n + c_1 A^{n-1} + ... + c_n I_n = 0_{n x n}
+        # -------------------------------------------------------------
+        # Cálculo de potencias explícitas A^0, A^1, ..., A^n
+        potencias_A: list[list[list]] = [I_n]
+        A_actual = [list(f) for f in I_n]
+        for p_idx in range(1, n + 1):
+            A_actual = L.producto(A_actual, M, cuerpo)
+            potencias_A.append(A_actual)
+
+        # Coeficientes para potencias descendentes: a_n = 1, a_{n-1} = c_1, ..., a_0 = c_n
+        S_suma = [[cuerpo.cero() for _ in range(n)] for _ in range(n)]
+
+        for d in range(n, -1, -1):
+            coef_d = cuerpo.uno() if d == n else c_k[n - 1 - d]
+            A_d = potencias_A[d]
+            T_d = [
+                [cuerpo.mul(coef_d, A_d[i][j]) for j in range(n)]
+                for i in range(n)
+            ]
+            for i in range(n):
+                for j in range(n):
+                    S_suma[i][j] = cuerpo.suma(S_suma[i][j], T_d[i][j])
+
+            pasos.append(
+                PasoMatricial(
+                    titulo=f"Término de potencia A^{d}: ({cuerpo.texto(coef_d)}) · A^{d}",
+                    antes=f"A^{d} = {_formatear_matriz(A_d, cuerpo)}",
+                    despues=f"T_{d} = {_formatear_matriz(T_d, cuerpo)}",
+                    justificacion=f"Escalado de la potencia matricial A^{d} por el coeficiente correspondiente {cuerpo.texto(coef_d)}",
+                    regla="cayley_hamilton.termino",
+                )
+            )
+
+        p_A = S_suma
+        es_p_A_cero = all(cuerpo.es_cero(p_A[i][j]) for i in range(n) for j in range(n))
 
         pasos.append(
             PasoMatricial(
-                titulo="Comprobación de la tesis de Cayley-Hamilton",
+                titulo="Suma matricial explícita p(A) = A^n + c_1 A^{n-1} + ... + c_n I",
                 antes=f"p(λ) = λ^{n} + " + " + ".join(f"({cuerpo.texto(c_k[idx])})·λ^{n - 1 - idx}" for idx in range(n)),
                 despues=f"p(A) = {_formatear_matriz(p_A, cuerpo)}",
-                justificacion="M_n = 0_nxn certifica analíticamente que p(A) = 0",
-                regla="cayley_hamilton.anulacion",
+                justificacion="Suma acumulada término a término de todas las potencias ponderadas, certificando p(A) = 0_nxn",
+                regla="cayley_hamilton.suma_explicita",
             )
         )
 
@@ -1060,6 +1112,33 @@ def teorema_espectral(A: Any, K: Any = None) -> ResultadoTeorema:
 
         # Verificación del segundo camino: P^T · P = I y P · D · P^T = A
         PT = transpuesta(P_cols)
+
+        # Verificación explícita de ortogonalidad: P^T · P = I_n
+        prod_PTP = []
+        for i in range(n):
+            fila_ptp = []
+            for j in range(n):
+                val_ptp = sum(float(PT[i][k]) * float(P_cols[k][j]) for k in range(n))
+                fila_ptp.append(val_ptp)
+            prod_PTP.append(fila_ptp)
+
+        error_ortogonalidad = max(
+            abs(prod_PTP[i][j] - (1.0 if i == j else 0.0))
+            for i in range(n)
+            for j in range(n)
+        )
+        es_P_ortogonal = error_ortogonalidad < 1e-6
+
+        pasos.append(
+            PasoMatricial(
+                titulo="Verificación de ortogonalidad de la matriz de paso P^T · P = I",
+                antes="P^T · P",
+                despues=f"I_{n} con residuo de ortogonalidad {error_ortogonalidad:.2e}",
+                justificacion="Comprobación de que las columnas de P forman una base ortonormal completa de R^n",
+                regla="espectral.ortogonalidad_P",
+            )
+        )
+
         # P · D · P^T numérico / analítico
         reconst = []
         for i in range(n):
@@ -1070,7 +1149,7 @@ def teorema_espectral(A: Any, K: Any = None) -> ResultadoTeorema:
             reconst.append(fila_r)
 
         error_max = max(abs(reconst[i][j] - float(M[i][j])) for i in range(n) for j in range(n))
-        valido = error_max < 1e-6
+        valido = error_max < 1e-6 and es_P_ortogonal
 
         pasos.append(
             PasoMatricial(
@@ -1094,10 +1173,11 @@ def teorema_espectral(A: Any, K: Any = None) -> ResultadoTeorema:
             pasos=tuple(pasos),
             datos={
                 "es_simetrica": True,
-                "es_ortogonal": True,
+                "es_ortogonal": es_P_ortogonal,
                 "P": P_cols,
                 "D": D_mat,
                 "error_reconstruccion": error_max,
+                "error_ortogonalidad": error_ortogonalidad,
             },
             sello="verificado" if valido else "fallo_verificacion",
         )
