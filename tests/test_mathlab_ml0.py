@@ -580,13 +580,16 @@ def test_un_verificador_roto_no_rompe_el_calculo():
 def test_sin_verificadores_el_sello_no_se_inventa():
     """A numeric-only result stays numeric-only (§5.9: lower, never hide).
 
-    ``sin(x)² + cos(x)² = 1`` has no common normal form, so the answer may only
-    be reached numerically — and the seal must say so, not claim a proof.
+    ``√(x²) = |x|`` has no common normal form, so the answer may only be reached
+    numerically — and the seal must say so, not claim a proof. (``sin² + cos² = 1``
+    used to be the example; since 2026-10-12 the difference simplifies to 0 exactly.)
     """
-    r = C.calcular(C.Peticion("igualdad", {"a": "sin(x)^2 + cos(x)^2", "b": "1"}))
+    r = C.calcular(C.Peticion("igualdad", {"a": "sqrt(x^2)", "b": "abs(x)"}))
     assert r.exacto is True                 # the equivalence is decided
     assert r.sello.verdict == V.NUMERIC_ONLY  # but only numerically
     assert "sin prueba exacta" in r.sello.method
+    p = C.calcular(C.Peticion("igualdad", {"a": "sin(x)^2 + cos(x)^2", "b": "1"}))
+    assert p.exacto is True and p.sello.verdict == V.VERIFIED
 
 
 def test_una_identidad_sin_prueba_exacta_no_se_declara_verificada():

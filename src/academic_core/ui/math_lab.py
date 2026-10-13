@@ -45,7 +45,8 @@ from academic_core.ui.workers import ServiceWorker
 
 #: §9: bloques 0 a 7 y los cuatro grupos de v2; cada operación en su bloque
 BLOQUES: tuple[tuple[str, tuple[str, ...]], ...] = (
-    ("0 · Aritmética y álgebra", ("simplificar", "evaluar", "racional", "resolver",
+    ("0 · Aritmética y álgebra", ("simplificar", "evaluar", "racional", "factorizar",
+                                  "polinomios", "resolver",
                                   "resolver_inequidad", "igualdad", "transformar", "dimensional",
                                   "quintica")),
     ("1 · Funciones", ("ramas", "caracteristicas", "estudio", "soluciones")),
@@ -54,7 +55,7 @@ BLOQUES: tuple[tuple[str, tuple[str, ...]], ...] = (
                      "a_trozos", "aproximar", "serie", "gamma", "diferenciabilidad")),
     ("3 · Álgebra lineal", ("algebra", "lineal", "matriz", "teorema_lineal", "espacios",
                             "complejo")),
-    ("4 · Vectorial", ("rn", "gradiente", "multivar", "multiple", "vectorial", "operadores",
+    ("4 · Vectorial", ("rn", "gradiente", "multivar", "multiple", "vectorial", "vectores", "operadores",
                        "comprobar_gradiente")),
     ("5 · EDO y transformadas", ("edo", "laplace", "fourier", "transformada_z", "contorno",
                                  "distribucion")),
@@ -357,6 +358,10 @@ class PasosPanel(QWidget):
         self.btn_reproducir.setEnabled(len(self.pasos) > 1)
 
 
+#: un cálculo que no acaba en este tiempo se detiene y se dice (auditoría 2026-10-12)
+PLAZO_SEGUNDOS = 60.0
+
+
 class CalculadoraView(QWidget):
     """Una calculadora sobre ``ops``: editor, vista previa, resultado, pasos y gráfica."""
 
@@ -382,6 +387,10 @@ class CalculadoraView(QWidget):
         self.previa.setWordWrap(True)
         self.btn_calcular = QPushButton("&Calcular")
         self.btn_calcular.setAccessibleName("Calcular (Ctrl+Intro)")
+        self.btn_cancelar = QPushButton("Ca&ncelar")
+        self.btn_cancelar.setAccessibleName("Detener el cálculo en curso (Esc)")
+        self.btn_cancelar.setEnabled(False)
+        self._cancelador: C.Cancelador | None = None
         self.btn_ejemplo = QPushButton("&Ejemplo")
         self.btn_ejemplo.setAccessibleName("Cargar la entrada de ejemplo")
         self.btn_copiar = QPushButton("&Copiar")
@@ -409,7 +418,8 @@ class CalculadoraView(QWidget):
         form.addRow("Entrada", self.editor)
         form.addRow("Vista previa", self.previa)
         botones = QHBoxLayout()
-        for w in (self.btn_calcular, self.btn_ejemplo, QLabel("Detalle"), self.nivel,
+        for w in (self.btn_calcular, self.btn_cancelar, self.btn_ejemplo, QLabel("Detalle"),
+                  self.nivel,
                   self.btn_copiar, self.btn_exportar, self.btn_enviar):
             botones.addWidget(w)
         botones.addStretch(1)
@@ -449,6 +459,7 @@ class CalculadoraView(QWidget):
         self.operacion.lineEdit().returnPressed.connect(self._elegir_escrito)
         self.btn_ejemplo.clicked.connect(self.cargar_ejemplo)
         self.btn_calcular.clicked.connect(self.calcular)
+        self.btn_cancelar.clicked.connect(self.cancelar)
         self.btn_copiar.clicked.connect(lambda: copiar_texto(self.salida.toPlainText()))
         self.btn_exportar.clicked.connect(self.exportar)
         self.btn_enviar.clicked.connect(self.pedir_envio)
@@ -458,6 +469,7 @@ class CalculadoraView(QWidget):
         # serían trece atajos iguales en la ventana y Qt no dispararía ninguno
         for tecla, accion in (("Ctrl+Return", self.btn_calcular.click),
                               ("Ctrl+Enter", self.btn_calcular.click),
+                              ("Escape", self.btn_cancelar.click),
                               ("Alt+Left", self.pasos.btn_anterior.click),
                               ("Alt+Right", self.pasos.btn_siguiente.click)):
             atajo = QShortcut(QKeySequence(tecla), self, activated=accion)
@@ -479,18 +491,36 @@ class CalculadoraView(QWidget):
     def calcular(self) -> None:
         try:
             pet = C.Peticion(self.operacion.currentText(), leer_entrada(self.editor.toPlainText()),
-                             nivel=self.nivel.currentText())
+                             nivel=self.nivel.currentText(),
+                             limites=C.Limites(timeout_segundos=PLAZO_SEGUNDOS))
         except Exception as exc:  # noqa: BLE001 — el error se enseña, no se propaga
             self._error(exc)
             return
         self.btn_calcular.setEnabled(False)
-        self.salida.setPlainText("calculando…")
-        w = ServiceWorker(C.calcular, pet)
+        self.btn_cancelar.setEnabled(True)
+        self.salida.setPlainText("calculando… (Esc para cancelar)")
+        k = self._cancelador = C.Cancelador()
+        w = ServiceWorker(C.calcular, pet, k)
+        # métodos y no lambdas: así Qt entrega la señal en el hilo de la interfaz.
+        # Un cálculo cancelado puede responder tarde: solo cuenta el vigente.
+        w.signals.cancelador = k
         w.signals.finished.connect(self._resultado)
         w.signals.failed.connect(self._error)
         self.pool.start(w)
 
+    def _caducada(self) -> bool:
+        k = getattr(self.sender(), "cancelador", None)
+        return k is not None and k is not self._cancelador
+
+    def cancelar(self) -> None:
+        if self._cancelador is not None:
+            self._cancelador.cancelar("cancelado por el usuario")
+
     def _resultado(self, r: C.Resultado) -> None:
+        if self._caducada():
+            return
+        self._cancelador = None
+        self.btn_cancelar.setEnabled(False)
         self.btn_calcular.setEnabled(True)
         self.ultimo = r
         self.salida.setPlainText(texto_resultado(r))
@@ -508,6 +538,10 @@ class CalculadoraView(QWidget):
         self.btn_enviar.setEnabled(texto_enviable(r) is not None)
 
     def _error(self, exc) -> None:
+        if self._caducada():
+            return
+        self._cancelador = None
+        self.btn_cancelar.setEnabled(False)
         self.btn_calcular.setEnabled(True)
         self.ultimo = None
         msg = getattr(exc, "message", None) or str(exc)
@@ -558,6 +592,8 @@ class EjerciciosView(QWidget):
 
     def __init__(self, parent=None):
         super().__init__(parent)
+        self.pool = QThreadPool(self)
+        self.pool.setMaxThreadCount(1)
         from academic_core.domain.engineering.mathlab import ejercicios as E
 
         self.E = E
@@ -656,11 +692,26 @@ class EjerciciosView(QWidget):
         if self.ejercicio is None:
             return
         try:
-            r = C.calcular(C.Peticion("ejercicio", self._peticion(
-                "corrige", respuesta=leer_entrada(self.respuesta.text()))))
-            self.salida.setPlainText(f"{r.exacto}\n(sello: {r.sello.verdict})")
+            pet = C.Peticion("ejercicio", self._peticion(
+                "corrige", respuesta=leer_entrada(self.respuesta.text())),
+                limites=C.Limites(timeout_segundos=PLAZO_SEGUNDOS))
         except Exception as exc:  # noqa: BLE001
             self.salida.setPlainText(f"⚠ {getattr(exc, 'message', None) or exc}")
+            return
+        # fuera del hilo de la interfaz: corregir puede resolver la ecuación entera
+        self.btn_corregir.setEnabled(False)
+        self.salida.setPlainText("corrigiendo…")
+        w = ServiceWorker(C.calcular, pet)
+        w.signals.finished.connect(self._corregido)
+        w.signals.failed.connect(self._corregido)
+        self.pool.start(w)
+
+    def _corregido(self, r) -> None:
+        self.btn_corregir.setEnabled(self.ejercicio is not None)
+        if isinstance(r, C.Resultado):
+            self.salida.setPlainText(f"{r.exacto}\n(sello: {r.sello.verdict})")
+        else:
+            self.salida.setPlainText(f"⚠ {getattr(r, 'message', None) or r}")
 
     def pista(self) -> None:
         if self.ejercicio is None:

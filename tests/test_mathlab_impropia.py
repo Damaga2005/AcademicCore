@@ -60,7 +60,9 @@ def test_no_impropia_y_oscilante():
     # Cerrado: sin(x)/x converge condicionalmente por Dirichlet (ML-3/ML-2 hueco 2)
     r = I.convergencia(mx.parse("sin(x)/x"), "x", "1", "oo", con_valor=False)
     assert r.converge and any("Dirichlet" in loc.razon for loc in r.locales)
-    # Lo que sigue sin decidirse: oscilación no afín (sin primitiva acotada
-    # demostrable), con su motivo
+    # fase xᵖ: con u = x² se vuelve Dirichlet (2026-10-13; antes quedaba sin decidir)
+    r = I.convergencia(mx.parse("sin(x^2)/x"), "x", "1", "oo", con_valor=False)
+    assert r.converge and any("u = x^2" in loc.razon for loc in r.locales)
+    # Lo que sigue sin decidirse: fase que no es potencia (sin(eˣ)), con su motivo
     with pytest.raises(Exception, match="Dirichlet|oscila|comportamiento"):
-        I.convergencia(mx.parse("sin(x^2)/x"), "x", "1", "oo")
+        I.convergencia(mx.parse("sin(exp(x))/x"), "x", "1", "oo")

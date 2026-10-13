@@ -122,7 +122,25 @@ def _probabilidad(peticion: C.Peticion) -> C.Resultado:
             trace.regla("ie.independencia", f"{'∩'.join(k)}: P = {e['datos'][k]} "
                                             f"{'=' if si else '≠'} producto {prod}")
         return _ok(peticion, trace, exacto, "regiones de Venn exactas", str(r["union"]))
+    if calculo in _LEYES:
+        # {"calculo": "binomial", "n": 10, "p": "1/2", "k": 3} → P(X = 3) (auditoría
+        # 2026-10-13: la ley estaba en «variable_aleatoria» y aquí no se encontraba)
+        params = {k_: v for k_, v in e.items() if k_ not in ("calculo", "k", "x", "suceso")}
+        if "parametros" in e:
+            params = dict(e["parametros"])
+        suceso = e.get("suceso") or (f"P(X={e['k']})" if e.get("k") is not None else
+                                     (f"P(X<={e['x']})" if e.get("x") is not None else None))
+        datos = {"dist": calculo, "parametros": params}
+        if suceso:
+            datos["suceso"] = suceso
+        return C.calcular(C.Peticion("variable_aleatoria", datos, peticion.convenciones,
+                                     peticion.nivel, peticion.semilla, peticion.limites,
+                                     peticion.cifras))
     raise C.error("BAD_INPUT", f"cálculo desconocido «{calculo}»")
+
+
+_LEYES = ("binomial", "poisson", "geometrica", "hipergeometrica", "normal", "exponencial",
+          "uniforme", "binomial_negativa", "gamma", "beta", "t", "chi2", "pascal")
 
 
 # ---------------------------------------------------------------------------

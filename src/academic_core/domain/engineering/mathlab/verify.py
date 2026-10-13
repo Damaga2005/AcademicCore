@@ -168,6 +168,14 @@ def check_equivalence(a: mx.Expr, b: mx.Expr) -> tuple[bool, str, str]:
     if mx.text(a) == mx.text(b):
         return True, "forma idéntica", "el texto canónico coincide"
     if mx.variables(a) != mx.variables(b):
+        # sin²x + cos²x frente a 1: la x se va al simplificar; antes se rendía aquí y
+        # el sello quedaba «solo numérico» (auditoría 2026-10-12)
+        try:
+            if _simplifica_a_cero(mx.Sub(a, b)):
+                return True, "simplificación exacta de la diferencia", (
+                    "a − b se reduce a 0 con identidades exactas")
+        except Exception:  # noqa: BLE001 - no decide: lo dirá la vía numérica
+            pass
         return False, "variables distintas", (
             f"«{mx.text(a)}» usa {sorted(mx.variables(a))} y "
             f"«{mx.text(b)}» usa {sorted(mx.variables(b))}"

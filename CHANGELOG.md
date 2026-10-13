@@ -43,6 +43,88 @@ Quedaban tres cosas sin resolver: ∫√(tan x) e ∫sin(eˣ)/x, las ecuaciones 
 - **Abel–Ruffini no dice que ningún quíntico tenga fórmula, y ahora se distingue** (`galois.py`). x⁵ − 5x + 12 sí la tiene, porque su grupo es D₅. El certificado usa Dedekind: los grados de los factores de P módulo p, con p que no divida al discriminante, son los ciclos de un elemento de Gal(P). Si aparecen un (n−1)-ciclo y un tipo con un solo 2 y el resto impares, el grupo es Sₙ. Para n = 5 basta un factor de grado 3, porque C₅, D₅ y F₂₀ no tienen elementos de orden 3. Si no hay certificado, no se afirma nada: se dice qué tipos han aparecido (en x⁵ − 5x + 12 y x⁵ − 2, solo tipos de F₂₀, lo que apunta a que sí hay fórmula, aunque aquí no se calcula). La factorización de grados distintos sobre GF(p) se contrasta con SymPy.
 - **n·(ln n! − Stirling) = 1/12** (`stirling.py`). Se usa la serie completa con su cota: ln k! = k ln k − k + ½ln(2πk) + Σ B₂ⱼ/(2j(2j−1)k^(2j−1)) + Rₘ, con |Rₘ| ≤ el primer término omitido. Si la expresión es afín en cada ln(kᵢ!) (E = ΣAᵢ·ln kᵢ! + B), el error que se comete es ΣAᵢRₘ(kᵢ). Por eso se sube m hasta que Aᵢ/kᵢ^(2m+1) → 0, y la traza lo cuenta. La suma truncada se reduce en un álgebra exacta de términos c·nᵖ(ln n)^q en la que los logaritmos se cancelan por construcción; el motor general no lo conseguía («los términos principales se cancelan y hay logaritmos en juego»). Ejemplos: n³(ln n! − … − 1/(12n)) = −1/360 con m = 2, y ln((2n)!) − 2ln n! − 2n ln 2 + ½ln(πn) → 0. El segundo camino evalúa el término original en n = 10², 10³, 10⁴ con k! entero exacto y 60 cifras decimales. Lo que no es afín en ln k! (n! − n, (ln n!)²) sigue negándose, y lo multiplicativo sigue yendo por De Moivre como antes.
 
+## 2026-10-13 — MathLab: segunda ronda
+
+**Resultados falsos corregidos**
+- `_CeroAcotado` («acotado × algo → 0») perdía su tipo al multiplicarse por una
+  constante y pasaba a leerse como c/w: ∫₀^∞ sin(x²) salía «diverge» verificado. Ahora
+  conserva su cota de decaimiento (x²·sin(1/x)/sin x → 0 sigue saliendo).
+- «Oscilación sin cota × algo → 0» se daba por 0 sin mirar órdenes; ahora la
+  oscilación lleva su amplitud.
+- ∫₀^∞ sin(x³) daba 0,4465217 con «error ≤ 1e−14» (es 0,4464898): el primer
+  semiperiodo tiene una singularidad integrable y va por doble exponencial.
+
+**Nuevo**
+- Stirling dentro de logaritmos con control del resto (ln n!/(n ln n) → 1); si el
+  resto θ/(12n) cambiaría el límite, se rechaza.
+- Integrales oscilantes de fase xᵖ (Fresnel, sin x³) con u = xᵖ; divergencia de
+  las que oscilan sin amortiguar (∫sin x, ∫x·sin x²).
+- Factorización de polinomios en ℚ (Ruffini + Kronecker), ℝ y ℂ; división y mcd.
+- Operación `vectores` (escalar, vectorial, norma, unitario, ángulo, proyección,
+  mixto, distancia, áreas) y en `lineal`: producto, suma, traspuesta, potencia, traza.
+- `n!`, `binomial`, `gcd`, `lcm` en el analizador, exactos.
+- Cúbicas y cuárticas sin raíces racionales exactas en `resolver`.
+- EDO de Cauchy–Euler detectada sola; x como variable independiente.
+- Derivadas sucesivas y mixtas (`"var": ["x", "y"]`, `"orden": n`).
+- Primitiva de secⁿ/cscⁿ por reducción; π/2 en vez de 1/2*pi; leyes de probabilidad
+  desde `probabilidad`; `transformar` sin objetivo baja potencias.
+
+## 2026-10-12 — MathLab: auditoría y correcciones
+
+Auditoría del motor contra SymPy (≈260 casos de límites, derivadas, primitivas,
+integrales definidas e impropias, ecuaciones, series, álgebra lineal, EDO). Fallos
+fijados en `tests/test_mathlab_auditoria_2026_10_12.py`.
+
+**Resultados falsos que salían «verificados» o con fórmula equivocada**
+- `int(f, x, a, oo)` en texto leía «oo» como o·o (`2·arctan(o²)`); `inf`, `∞` e
+  `infinito` también. Ahora va a la impropia.
+- Límites con ritmo exponencial irracional: `(2^x+3^x)^(1/x)` daba
+  `exp(4947709893870347/4503599627370496)` (ln 3 en coma flotante convertido en
+  fracción). El valor exacto de la tasa se guarda aparte.
+- `x^(ln x)/eˣ → +∞` (es 0): e^(ln²x), e^(√x) se tomaban por «más allá de toda
+  exponencial». Ahora quedan fuera de la escala y decide lím ln f.
+- `multiple._bonito`: `a + (−1)·v` se imprimía `a − 1` (perdía `v`); afectaba a todo
+  lo que pasa por `_limpio` (la fórmula cuadrática general salía `(−b − 1)/(2a)`).
+- `acos(x)/√(1 − x)` en 1⁻ daba 0 (es √2): las inversas en ±1 son puntos de rama.
+
+**Cuelgues, errores internos y UI**
+- `resolver` con identidades (`x = x`, `x/x = 1`) tardaba 8–30 s y reventaba con
+  `EXPRESSION_LIMIT … «label»`; ahora dice «identidad: x ∈ dominio».
+- `calcular` admite `Cancelador` y respeta `Limites.timeout_segundos` (excepción
+  asíncrona en el hilo del cálculo). La calculadora tiene botón Cancelar (Esc) y un
+  plazo de 60 s; corregir ejercicios ya no corre en el hilo de la interfaz.
+- `ServiceWorker` podía recogerse mientras emitía: segfault en Virtual Lab y MathLab.
+- `Si`, `Ci` y Fresnel con x grande colgaban la cuadratura (asintóticas).
+
+**Capacidades nuevas o ampliadas**
+- Límites: floor/ceil/sign, Γ, erf/Si/Ci/Ei/Fresnel en ∞, ln a − ln b, |u| con signo
+  fijo, atan/tanh/asinh/acosh/ln(eᵍ + …) en ∞, f(g) − f(L) ~ f′(L)(g − L), dominio real
+  (√x en 0 usa solo la derecha; mensajes sin `_w`), parámetros sueltos
+  (`(a^x − 1)/x`) y laterales iguales con parámetro. Comprobación numérica sin falsos
+  «discrepa» (cancelación, desbordamiento, crecimiento lento; Aitken y escala
+  logarítmica) y «no concluyente» para convergencias logarítmicas.
+- Series: P(n)·rⁿ exacta, reindexado, Σaₙ = f(1) por Abel (e, sen 1, π/4…),
+  divergencia dicha con su criterio, p-series y Bertrand numéricas por cola
+  integral, y sumatorios finitos simbólicos (`Σ k² = n(n+1)(2n+1)/6`).
+- Integrales: ∫|ax + b|, convergencia absoluta por mayorante (e⁻ˣ sin x), valor
+  numérico con error cuando no hay primitiva elemental (doble exponencial y ε de
+  Wynn si oscila), integrales de escalones exactas, primitiva con `metodo` = auto
+  (por defecto) o partes.
+- Ecuaciones: binomias exactas (x³ = 2 → ∛2), bases distintas (2ˣ = 3^(x−1)), y
+  despeje con parámetros (lineal, cuadrática, inversas, familias trigonométricas).
+- Álgebra lineal: inversa exacta en ℝ con datos racionales, matrices con
+  parámetros (determinante, inversa, Cramer), autovalores de 3×3/4×4 por radicales.
+- Simplificar de verdad (x − x + 3, ln e², (x² − 1)/(x − 1), tan·cos) con el dominio
+  perdido avisado; sen² + cos² = 1 ya se demuestra exacto.
+- EDO: coeficientes pegados (`3y'`), intervalo máximo de existencia en PVI no
+  lineales. Taylor respeta `punto` y escribe potencias de (x − a). `gamma` y `cbrt`
+  en el analizador. Iterada acepta los límites de fuera hacia dentro.
+
+**Tests que cambian de expectativa** (documentaban limitaciones ya superadas):
+sen² + cos² = 1 como ejemplo «solo numérico» pasa a √(x²) = |x|; la cúbica λ³ = 2
+como «sin forma exacta» pasa a una quíntica; la iterada en orden inverso se acepta
+(se sigue rechazando cuando ningún orden vale).
+
 ## 2026-10-12 — Lint: el backlog de pyflakes, de 423 a 44 intencionados
 
 Los 379 avisos accionables cerrados con regla estrecha: solo se borra lo probadamente sin uso (sentencia entera o un nombre de una lista), con el uso sobre-aproximado desde AST **con ámbitos** y sin tocar `__all__`, reexports, `__init__.py`, `noqa` ni imports por efecto.

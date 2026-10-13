@@ -28,6 +28,8 @@ available, and the E0.1 engine already provides the rules.
 
 from __future__ import annotations
 
+import math
+import re
 from fractions import Fraction
 
 from academic_core.domain.engineering.mathlab import continuidad as K
@@ -292,6 +294,9 @@ def _derivar(peticion: C.Peticion) -> C.Resultado:
     variables = entrada.get("var") if isinstance(entrada, dict) else None
     trace = Trace()
     names = sorted(mx.variables(expr))
+    if variables is None and not names:
+        # una constante («9^9^9^9», «π»): su derivada es 0 respecto de cualquier variable
+        variables = "x"
     if variables is None:
         if len(names) != 1:
             raise C.error(
@@ -300,6 +305,21 @@ def _derivar(peticion: C.Peticion) -> C.Resultado:
                 "indica con «var» de qué variable es la derivada",
             )
         variables = names[0]
+    if isinstance(variables, (list, tuple)) or (isinstance(entrada, dict) and entrada.get("orden")):
+        # ∂²f/∂x∂y con "var": ["x", "y"], o f⁽ⁿ⁾ con "orden": n (auditoría 2026-10-13)
+        lista = list(variables) if isinstance(variables, (list, tuple)) else \
+            [variables] * int(entrada.get("orden"))
+        if not lista or len(lista) > 12:
+            raise C.error("BAD_INPUT", "entre 1 y 12 derivaciones")
+        actual = expr
+        for i, v in enumerate(lista):
+            previa = actual
+            actual = _presentable(D.differentiate(actual, str(v), trace), trace, profunda=True)
+            sello = D.verify_derivative(previa, actual, str(v))
+            if sello.verdict == V.DISCREPANT:
+                break
+        _objetivo_declarado(trace, "derivar")
+        return _finalizar(peticion, trace, actual, aproximado=mx.evaluate(actual), sello=sello)
     derivada = D.differentiate(expr, variables, trace)
     sello = D.verify_derivative(expr, derivada, variables)
     _objetivo_declarado(trace, "derivar")
@@ -493,9 +513,152 @@ def _simplificar(peticion: C.Peticion) -> C.Resultado:
             before=mx.text(expr),
             after=mx.text(exacto),
         )
+    exacto, condiciones = _simplificacion_extra(expr, exacto, trace)
     sello = V.verify_against(exacto, expr)
     return _finalizar(peticion, trace, exacto, aproximado=mx.evaluate(exacto),
-                      sello=sello)
+                      sello=sello, avisos=tuple(condiciones))
+
+
+def _inversas(e: mx.Expr, condiciones: list[str]) -> mx.Expr:
+    """ln(e^u) = u; e^(ln u) = u (u > 0); √(u²) = |u|; con su condición escrita."""
+    if isinstance(e, mx.Call) and len(e.args) == 1:
+        u = _inversas(e.args[0], condiciones)
+        if e.name == "ln" and isinstance(u, mx.Call) and u.name == "exp":
+            return u.args[0]
+        if e.name == "ln" and isinstance(u, mx.Pow) and u.base == mx.Const("e"):
+            return u.exponent
+        if e.name == "exp" and isinstance(u, mx.Call) and u.name == "ln":
+            if mx.variables(u.args[0]):
+                condiciones.append(f"válido donde {mx.text(u.args[0])} > 0")
+            return u.args[0]
+        return mx.Call(e.name, (u,))
+    if isinstance(e, mx.Root) and e.degree % 2 == 0:
+        r = _inversas(e.radicand, condiciones)
+        if isinstance(r, mx.Pow) and r.exponent == mx.Num(Fraction(e.degree)):
+            return mx.Call("abs", (r.base,))
+        return mx.Root(e.degree, r)
+    if isinstance(e, mx.Root):
+        return mx.Root(e.degree, _inversas(e.radicand, condiciones))
+    if isinstance(e, (mx.Add, mx.Sub, mx.Mul, mx.Div)):
+        return type(e)(_inversas(e.left, condiciones), _inversas(e.right, condiciones))
+    if isinstance(e, mx.Pow):
+        return mx.Pow(_inversas(e.base, condiciones), _inversas(e.exponent, condiciones))
+    if isinstance(e, mx.Neg):
+        return mx.Neg(_inversas(e.arg, condiciones))
+    return e
+
+
+def _simplificacion_extra(original: mx.Expr, actual: mx.Expr, trace: Trace
+                          ) -> tuple[mx.Expr, list[str]]:
+    """Formas candidatas (limpieza algebraica, cociente cancelado, funciones
+    inversas, tan·cos = sen…) y se queda la más corta que sea igual a la
+    original; las condiciones de dominio que pierde se dicen (auditoría
+    2026-10-12: «x − x + 3», «ln(e²)», «(x² − 1)/(x − 1)» y «√(x²)» salían intactas)."""
+    from academic_core.domain.engineering.mathlab import multiple as MI
+    from academic_core.domain.engineering.mathlab import poly as P
+    from academic_core.domain.engineering.mathlab import trig as T
+
+    condiciones: list[str] = []
+    candidatos: list[tuple[mx.Expr, list[str]]] = [(actual, [])]
+
+    def prueba(f):
+        conds: list[str] = []
+        try:
+            c = f(conds)
+        except Exception:  # noqa: BLE001 - un candidato que no sale no cuenta
+            return
+        if c is not None:
+            candidatos.append((c, conds))
+
+    base = actual
+    nombres = sorted(mx.variables(base))
+    if len(nombres) == 1:
+        def cociente(c):
+            r = P.as_ratio(base, nombres[0])
+            if r is None:
+                return None
+            num, den = P.to_expr(r.numerator), P.to_expr(r.denominator)
+            return num if den == mx.ONE else MI._limpio(mx.Div(num, den))
+        prueba(cociente)
+
+    def en_seno_coseno(c):
+        uno = mx.Num(Fraction(1))
+        tabla = {"tan": lambda u: mx.Div(mx.Call("sin", (u,)), mx.Call("cos", (u,))),
+                 "cot": lambda u: mx.Div(mx.Call("cos", (u,)), mx.Call("sin", (u,))),
+                 "sec": lambda u: mx.Div(uno, mx.Call("cos", (u,))),
+                 "csc": lambda u: mx.Div(uno, mx.Call("sin", (u,)))}
+
+        def rec(n):
+            if isinstance(n, mx.Call) and len(n.args) == 1:
+                u = rec(n.args[0])
+                return tabla[n.name](u) if n.name in tabla else mx.Call(n.name, (u,))
+            if isinstance(n, (mx.Add, mx.Sub, mx.Mul, mx.Div)):
+                return type(n)(rec(n.left), rec(n.right))
+            if isinstance(n, mx.Pow):
+                return mx.Pow(rec(n.base), rec(n.exponent))
+            if isinstance(n, mx.Neg):
+                return mx.Neg(rec(n.arg))
+            return n
+        return T.simplify(MI._limpio(rec(base)))
+    prueba(en_seno_coseno)
+    prueba(lambda c: MI._limpio(base))
+    prueba(lambda c: _presentable(MI._limpio(base), Trace(), profunda=True))
+    prueba(lambda c: MI._limpio(_inversas(base, c)))
+    prueba(lambda c: T.simplify(MI._limpio(_inversas(base, c))))
+    prueba(lambda c: MI._limpio(T.razones(T.simplify(base)).expresion))
+
+    def igual(c: mx.Expr) -> bool:
+        if c == original:
+            return True
+        ok, _, _ = V.check_equivalence(c, original)
+        if ok:
+            return True
+        bien, _, _ = V.numeric_agreement(c, original)
+        return bien
+
+    def coste(c: mx.Expr) -> int:
+        return len(mx.text(c))
+
+    elegido, conds = actual, []
+    for c, cs in candidatos[1:]:
+        if coste(c) < coste(elegido) and igual(c):
+            elegido, conds = c, cs
+    if elegido is not actual:
+        trace.cambio("simplificar.forma_corta", f"forma más simple: {mx.text(elegido)}",
+                     why="se prueban limpieza algebraica, cancelación del cociente, "
+                         "funciones inversas (ln∘exp, exp∘ln, √(u²) = |u|) y razones "
+                         "trigonométricas, y se queda la más corta igual a la original",
+                     before=mx.text(actual), after=mx.text(elegido))
+        perdido = _dominio_perdido(original, elegido)
+        if perdido:
+            conds = [perdido]
+        condiciones.extend(conds)
+        for cnd in conds:
+            trace.hipotesis("simplificar.dominio", cnd, "aplica")
+    return elegido, condiciones
+
+
+def _dominio_perdido(original: mx.Expr, simple: mx.Expr) -> str | None:
+    """Si la forma simple existe donde la original no (x/x = 1 en x = 0), se dice
+    dónde vale la igualdad: el dominio de la original."""
+    from academic_core.domain.engineering.mathlab import inequaciones as IQ
+
+    nombres = sorted(mx.variables(original))
+    if len(nombres) != 1:
+        return None
+    v = nombres[0]
+    try:
+        d0 = IQ.dominio(original, v)
+    except Exception:  # noqa: BLE001
+        return None
+    try:
+        d1 = IQ.dominio(simple, v) if v in mx.variables(simple) else None
+        t1 = d1.texto() if d1 is not None else "ℝ"
+    except Exception:  # noqa: BLE001
+        t1 = None
+    if t1 is not None and d0.texto() == t1:
+        return None
+    return f"la igualdad vale donde la original existe: {v} ∈ {d0.texto()}"
 
 
 def _expande(e: mx.Expr) -> mx.Expr:
@@ -570,6 +733,11 @@ def _transformar(peticion: C.Peticion) -> C.Resultado:
     from academic_core.domain.engineering.mathlab import trig as T
 
     entrada = peticion.entrada
+    if isinstance(entrada, str):
+        entrada = {"expr": entrada}
+    if isinstance(entrada, dict) and "objetivo" not in entrada and entrada.get("expr"):
+        # sin objetivo: bajar potencias (sin⁴x → cosenos de múltiplos), lo más pedido
+        entrada = dict(entrada, objetivo="potencias")
     if not isinstance(entrada, dict) or "objetivo" not in entrada:
         raise C.error("BAD_INPUT", "se espera {'expr': ..., 'objetivo': ...}; objetivos: "
                       + ", ".join(n for n, o in T.OBJETIVOS.items() if o.es_reescritura))
@@ -695,6 +863,158 @@ def _modular(peticion: C.Peticion) -> C.Resultado:
 
 
 
+def _con_letras(datos) -> bool:
+    if isinstance(datos, (list, tuple)):
+        return any(_con_letras(d) for d in datos)
+    if isinstance(datos, str):
+        try:
+            return bool(mx.variables(mx.parse(datos)))
+        except Exception:  # noqa: BLE001 - lo rechazará la vía numérica con su mensaje
+            return False
+    return False
+
+
+def _det_simbolico(M: list[list[mx.Expr]]) -> mx.Expr:
+    """Desarrollo por la primera fila con menores (n ≤ 5), simplificado al final."""
+    from academic_core.domain.engineering.mathlab import multiple as MI
+
+    n = len(M)
+    if n == 1:
+        return M[0][0]
+    if n == 2:
+        return mx.Sub(mx.Mul(M[0][0], M[1][1]), mx.Mul(M[0][1], M[1][0]))
+    total: mx.Expr = mx.Num(Fraction(0))
+    for j in range(n):
+        if mx.exact_value(M[0][j]) == 0:
+            continue
+        menor = [fila[:j] + fila[j + 1:] for fila in M[1:]]
+        t = mx.Mul(M[0][j], _det_simbolico(menor))
+        total = mx.Add(total, t) if j % 2 == 0 else mx.Sub(total, t)
+    return MI._limpio(total)
+
+
+def _lineal_simbolico(peticion: C.Peticion, e: dict) -> C.Resultado:
+    """Matrices con parámetros ([[a, 1], [1, a]]): determinante, inversa por adjunta y
+    sistema por Cramer, exactos; la comprobación sustituye valores racionales al azar
+    y compara con la eliminación exacta en ℚ (auditoría 2026-10-12)."""
+    from academic_core.domain.engineering.mathlab import lineal as L
+    from academic_core.domain.engineering.mathlab import multiple as MI
+    from academic_core.domain.engineering.mathlab import poly as P
+
+    M = [[_expr(str(v)) for v in fila] for fila in e["matriz"]]
+    n = len(M)
+    if n == 0 or any(len(f) != n for f in M):
+        raise C.error("BAD_INPUT", "con parámetros solo matrices cuadradas no vacías")
+    if n > 5:
+        raise C.error("EXPRESSION_LIMIT", "con parámetros, como mucho 5×5")
+    calculo = str(e["calculo"])
+    trace = Trace()
+    trace.metodo("lineal.simbolico", "cálculo exacto con los parámetros como letras",
+                 why="con letras no hay pivote numérico que elegir: el determinante por "
+                     "menores y la adjunta dan fórmulas válidas para todo valor del "
+                     "parámetro, y luego se dice dónde fallan")
+    letras = sorted(set().union(*(mx.variables(x) for f in M for x in f)))
+
+    def normal(x: mx.Expr) -> mx.Expr:
+        try:
+            if len(letras) == 1:
+                r = P.as_ratio(x, letras[0])
+                if r is not None:
+                    num, den = P.to_expr(r.numerator), P.to_expr(r.denominator)
+                    return MI._limpio(num if den == mx.ONE else mx.Div(num, den))
+            return MI._limpio(P.to_expr(P.as_poly(x)))
+        except Exception:  # noqa: BLE001
+            return MI._limpio(x)
+    det = normal(_det_simbolico(M))
+    trace.regla("lineal.det_simbolico", f"det = {mx.text(det)}",
+                why="desarrollo por la primera fila; cada menor, recursivamente")
+    avisos: list[str] = []
+    if calculo == "determinante":
+        texto = f"det = {mx.pretty(det)}"
+    elif calculo in ("inversa", "sistema"):
+        if mx.exact_value(det) == 0:
+            raise C.error("SINGULAR", "el determinante es idénticamente 0: no es invertible "
+                                      "para ningún valor de los parámetros")
+        adj = [[None] * n for _ in range(n)]
+        for i in range(n):
+            for j in range(n):
+                menor = [fila[:j] + fila[j + 1:] for k, fila in enumerate(M) if k != i]
+                c = _det_simbolico(menor) if menor else mx.Num(Fraction(1))
+                adj[j][i] = c if (i + j) % 2 == 0 else mx.Neg(c)
+        avisos.append(f"válido donde det = {mx.pretty(det)} ≠ 0")
+        if calculo == "inversa":
+            inv = [[normal(mx.Div(adj[i][j], det)) for j in range(n)] for i in range(n)]
+            texto = "[" + "; ".join(", ".join(mx.pretty(x) for x in f) for f in inv) + "]"
+        else:
+            b = [_expr(str(v)) for v in e.get("b") or []]
+            if len(b) != n:
+                raise C.error("BAD_INPUT", "b debe tener tantas componentes como filas")
+            xs = []
+            for i in range(n):
+                suma: mx.Expr = mx.Num(Fraction(0))
+                for k in range(n):
+                    suma = mx.Add(suma, mx.Mul(adj[i][k], b[k]))
+                xs.append(normal(mx.Div(suma, det)))
+            texto = "x = (" + ", ".join(mx.pretty(x) for x in xs) + ")"
+        trace.aviso("lineal.condicion", avisos[0])
+    else:
+        raise C.error("BAD_INPUT", "con parámetros: determinante, inversa o sistema")
+    # segundo camino: valores racionales al azar y eliminación exacta en ℚ
+    # valores racionales «al azar» pero deterministas (el dominio no usa random)
+    comprobados = 0
+    for i in range(12):
+        env = {v: Fraction((7 * i + 3 * j + 5) % 19 - 9, (i + 2 * j) % 5 + 1)
+               for j, v in enumerate(letras)}
+        num = [[mx.exact_value(MI._limpio(mx.substitute_all(x, env)))
+                if hasattr(mx, "substitute_all") else None for x in f] for f in M]
+        if any(v is None for f in num for v in f):
+            num = []
+            for f in M:
+                fila = []
+                for x in f:
+                    y = x
+                    for k_, v_ in env.items():
+                        y = mx.substitute(y, k_, mx.Num(v_))
+                    fila.append(mx.exact_value(MI._limpio(y)))
+                num.append(fila)
+        if any(not isinstance(v, Fraction) for f in num for v in f):
+            continue
+        Q = L.cuerpo("Q")
+        d_num = L.determinante(L.matriz([[str(v) for v in f] for f in num], Q), Q, Trace())
+        d_sym = det
+        for k_, v_ in env.items():
+            d_sym = mx.substitute(d_sym, k_, mx.Num(v_))
+        d_sym = mx.exact_value(MI._limpio(d_sym))
+        if d_sym is None or Fraction(d_sym) != Fraction(d_num):
+            return _finalizar(peticion, trace, texto, aproximado=None, sello=V.Seal(
+                V.DISCREPANT, "eliminación exacta en valores concretos",
+                f"{env}: {d_sym} ≠ {d_num}"))
+        comprobados += 1
+    sello = V.Seal(V.VERIFIED if comprobados >= 5 else V.NUMERIC_ONLY,
+                   "eliminación exacta en ℚ en valores racionales de los parámetros",
+                   f"{comprobados} sustituciones coinciden exactamente")
+    return _finalizar(peticion, trace, texto, aproximado=None, sello=sello,
+                      avisos=tuple(avisos))
+
+
+def _todo_racional(datos) -> bool:
+    """Ints, Fractions y textos como «3/4» o «0.25»: exactos en ℚ. Un float de Python
+    (1e-20) pide expresamente coma flotante y se respeta."""
+    if isinstance(datos, (list, tuple)):
+        return all(_todo_racional(d) for d in datos)
+    if isinstance(datos, bool) or datos is None:
+        return datos is None
+    if isinstance(datos, (int, Fraction)):
+        return True
+    if isinstance(datos, str):
+        try:
+            Fraction(datos.strip().replace("−", "-"))
+            return True
+        except (ValueError, ZeroDivisionError):
+            return False
+    return False
+
+
 def _lineal(peticion: C.Peticion) -> C.Resultado:
     """ML-12 & ML-Advanced: álgebra lineal, operaciones matriciales y teoremas estructurales.
 
@@ -710,16 +1030,24 @@ def _lineal(peticion: C.Peticion) -> C.Resultado:
     from academic_core.domain.engineering.mathlab import teoremas_lineales as TL
 
     e = peticion.entrada
-    if not isinstance(e, dict):
-        raise C.error("BAD_INPUT", "se espera un diccionario con los datos")
-    calculo = str(e.get("calculo") or e.get("operacion") or e.get("teorema") or "")
-    if not calculo:
+    if not isinstance(e, dict) or "calculo" not in e or ("matriz" not in e and "a" not in e):
         raise C.error("BAD_INPUT", "se espera {'calculo': ..., 'matriz': ..., 'cuerpo': ...}; "
-                                   "cálculos: rango, determinante, inversa, nucleo, sistema")
-
-    trace = Trace()
+                      "cálculos: rango, determinante, inversa, nucleo, sistema, producto, suma, "
+                      "traspuesta, potencia, traza")
+    if str(e.get("calculo")) in ("producto", "suma", "traspuesta", "potencia", "traza"):
+        return _matrices_ops(peticion, e, str(e["calculo"]))
+    if _con_letras(e.get("matriz")) or _con_letras(e.get("b") or []):
+        return _lineal_simbolico(peticion, e)
     K = L.cuerpo(e.get("cuerpo"))
-
+    trace = Trace()
+    if isinstance(K, L.Reales) and _todo_racional([e.get("matriz"), e.get("b", [])]):
+        # una matriz de ℝ con datos racionales se calcula exacta en ℚ ⊂ ℝ: [[1,2],[3,4]]⁻¹
+        # salía «1.5, −0.5» con sello solo numérico (auditoría 2026-10-12)
+        K = L.Racionales()
+        trace.regla("lineal.exacto", "todos los datos son racionales: se calcula exacto en ℚ ⊂ ℝ",
+                    why="el resultado en ℝ es el mismo y no arrastra redondeo")
+    A = L.matriz(e["matriz"], K)
+    calculo = str(e["calculo"])
     _METODO_LINEAL = {
         "rango": ("rango por eliminación de Gauss-Jordan",
                   "el rango es el número de pivotes, y la eliminación los "
@@ -1260,10 +1588,13 @@ def _algebra(peticion: C.Peticion) -> C.Resultado:
     from academic_core.errors import UnsupportedError
 
     e = peticion.entrada
+    if isinstance(e, dict) and str(e.get("calculo")) in ("factorizar", "factorizacion"):
+        return _factorizar(C.Peticion("factorizar", e, peticion.convenciones, peticion.nivel,
+                                      peticion.semilla, peticion.limites, peticion.cifras))
     if not isinstance(e, dict) or "calculo" not in e or "matriz" not in e:
         raise C.error("BAD_INPUT", "se espera {'calculo': ..., 'matriz': ...}; cálculos: "
                       "autovalores, diagonalizar, jordan, gram_schmidt, cramer, minimos, "
-                      "pseudoinversa")
+                      "pseudoinversa, factorizar (con 'expr')")
     from fractions import Fraction
 
     def _ent(valor, que: str):
@@ -1732,6 +2063,42 @@ def _convencion(peticion: C.Peticion) -> C.Resultado:
     return _finalizar(peticion, trace, r.texto(), aproximado=None, sello=sello)
 
 
+_STIRLING_RESTO: list = []
+
+
+def _ln_stirling(a: mx.Expr, con_resto: bool) -> mx.Expr:
+    t = mx.text(a)
+    base = f"({t})*ln({t}) - ({t}) + ln(2*pi*({t}))/2"
+    return mx.parse(base + (f" + 1/(12*({t}))" if con_resto else ""))
+
+
+def _ln_exp_fuera(e: mx.Expr) -> mx.Expr:
+    """ln(exp(L)·u) → L + ln(u) en todo el árbol."""
+    if isinstance(e, mx.Call) and e.name == "ln":
+        return _ln_expande(_ln_exp_fuera(e.args[0]))
+    if isinstance(e, (mx.Add, mx.Sub, mx.Mul, mx.Div)):
+        return type(e)(_ln_exp_fuera(e.left), _ln_exp_fuera(e.right))
+    if isinstance(e, mx.Neg):
+        return mx.Neg(_ln_exp_fuera(e.arg))
+    if isinstance(e, mx.Pow):
+        return mx.Pow(_ln_exp_fuera(e.base), _ln_exp_fuera(e.exponent))
+    return e
+
+
+def _solo_en_ln(e: mx.Expr, nombre: str) -> bool:
+    """Cada aparición de ``nombre`` está dentro de un ln cuyo argumento lo usa solo
+    multiplicativamente."""
+    if nombre not in mx.variables(e):
+        return True
+    if isinstance(e, mx.Call) and e.name == "ln":
+        return _solo_multiplicativo(e.args[0], nombre)
+    if isinstance(e, mx.Sym):
+        return False
+    hijos = [getattr(e, h) for h in ("left", "right", "arg", "base", "exponent", "radicand")
+             if isinstance(getattr(e, h, None), mx.Expr)] + list(getattr(e, "args", ()) or ())
+    return all(_solo_en_ln(h, nombre) for h in hijos)
+
+
 def _con_de_moivre(texto: str) -> tuple[mx.Expr, str]:
     """n! → √(2πn)·(n/e)ⁿ (De Moivre) cuando los factoriales solo multiplican o dividen:
     en un cociente o producto la equivalencia asintótica conserva el límite."""
@@ -1739,11 +2106,30 @@ def _con_de_moivre(texto: str) -> tuple[mx.Expr, str]:
 
     T = SN.leer(texto, "n")
     expr = T.expr
+    _STIRLING_RESTO.clear()
     for i, a in enumerate(T.factoriales):
         nombre = f"F_{i}"
+        st = mx.parse(f"sqrt(2*pi*({mx.text(a)}))*(({mx.text(a)})/e)^({mx.text(a)})")
         if not _solo_multiplicativo(expr, nombre):
-            raise C.error("UNSUPPORTED", "un factorial sumado a otra cosa: De Moivre no conserva "
-                          "el límite; agrupa los factoriales en un cociente")
+            # ln(n!) = ln(√(2πn)(n/e)ⁿ) + θ/(12n), 0 < θ < 1 (Stirling con resto):
+            # dentro de un logaritmo la corrección es o(1), y se exige que el límite
+            # no cambie al añadirla (auditoría: ln(n!)/(n·ln n) no se sabía)
+            if not _solo_en_ln(expr, nombre):
+                raise C.error("UNSUPPORTED", "un factorial sumado a otra cosa: De Moivre no "
+                              "conserva el límite; agrupa los factoriales en un cociente")
+            _STIRLING_RESTO.append((nombre, a, st))
+            # en forma exp(ln k!): así ln(k!) queda k·ln k − k + ½·ln(2πk), sin potencias
+            # de exponente variable que el logaritmo tendría que deshacer
+            st = mx.Call("exp", (_ln_stirling(a, False),))
+            expr = _ln_exp_fuera(mx.substitute(expr, nombre, st))
+            try:
+                from academic_core.domain.engineering.mathlab import multiple as MI
+                expr = MI._limpio(expr)       # n·ln n − n·ln n se cancela antes del límite
+            except Exception:  # noqa: BLE001
+                pass
+            continue
+        expr = mx.substitute(expr, nombre, st)
+        continue
         st = mx.parse(f"sqrt(2*pi*({mx.text(a)}))*(({mx.text(a)})/e)^({mx.text(a)})")
         expr = mx.substitute(expr, nombre, st)
     return expr, f"De Moivre: k! ~ √(2πk)·(k/e)^k ({len(T.factoriales)} factorial(es))"
@@ -1846,8 +2232,12 @@ def _comprueba_factoriales(texto, var, r) -> tuple[bool, str]:
         ok = vals[2] < vals[1] < vals[0] and (vals[2] < -8 or d2 < 0.5 * d1)
     else:
         objetivo = _m.log(abs(float(mx.valor_real(r.expr, {}))))
-        ok = abs(vals[2] - objetivo) < abs(vals[0] - objetivo) + 1e-12 and \
-            abs(vals[2] - objetivo) < 1e-3
+        errs = [abs(v - objetivo) for v in vals]
+        ok = errs[2] < errs[0] + 1e-12 and errs[2] < 1e-3
+        if not ok and errs[2] < errs[1] < errs[0]:
+            # se acerca, pero como 1/ln n: ni confirma ni contradice
+            return None, ("no concluyente (convergencia lenta): ln|término| en n = 10³, 10⁴, "
+                          "10⁵: " + ", ".join(f"{v:.6g}" for v in vals))
     return ok, "ln|término| en n = 10³, 10⁴, 10⁵: " + ", ".join(f"{v:.6g}" for v in vals)
 
 
@@ -1890,6 +2280,123 @@ def _limite_stirling(peticion: C.Peticion, texto: str, e: dict) -> C.Resultado |
     return _finalizar(peticion, trace, r.valor.texto, aproximado=None, sello=sello)
 
 
+def _saca_signo(e: mx.Expr) -> tuple[int, mx.Expr]:
+    if isinstance(e, mx.Neg):
+        s_, x = _saca_signo(e.arg)
+        return -s_, x
+    if isinstance(e, mx.Num) and e.value < 0:
+        return -1, mx.Num(-e.value)
+    if isinstance(e, mx.Mul):
+        s1, a = _saca_signo(e.left)
+        s2, b = _saca_signo(e.right)
+        return s1 * s2, (b if a == mx.ONE else a if b == mx.ONE else mx.Mul(a, b))
+    return 1, e
+
+
+def _signos_limpios(e: mx.Expr) -> mx.Expr:
+    """(−1)/(−π/2) → 1/(π/2): los signos de numerador y denominador se juntan."""
+    if isinstance(e, mx.Div):
+        s1, a = _saca_signo(_signos_limpios(e.left))
+        s2, b = _saca_signo(_signos_limpios(e.right))
+        if isinstance(b, mx.Mul) and isinstance(b.left, mx.Num) and b.left.value:
+            # 1/(½·π) → 2/π
+            a = mx.Mul(mx.Num(1 / b.left.value), a) if a != mx.ONE else mx.Num(1 / b.left.value)
+            b = b.right
+        d = mx.Div(a, b)
+        return d if s1 * s2 > 0 else mx.Neg(d)
+    for tipo, campos in ((mx.Mul, ("left", "right")), (mx.Add, ("left", "right")),
+                         (mx.Sub, ("left", "right")), (mx.Pow, ("base", "exponent"))):
+        if isinstance(e, tipo):
+            return tipo(*(_signos_limpios(getattr(e, c)) for c in campos))
+    if isinstance(e, mx.Neg):
+        return mx.Neg(_signos_limpios(e.arg))
+    if isinstance(e, mx.Call):
+        return mx.Call(e.name, tuple(_signos_limpios(a) for a in e.args))
+    return e
+
+
+def _fraccion_delante(e: mx.Expr) -> mx.Expr:
+    """½·π → π/2, −¾·π → −3π/4 (como se escribe a mano)."""
+    q = mx.exact_value(e.left) if isinstance(e, mx.Mul) and not mx.variables(e.left) else None
+    if isinstance(q, Fraction) and q.denominator != 1 and not mx.variables(e.right):
+        num = e.right if abs(q.numerator) == 1 else mx.Mul(mx.Num(Fraction(abs(q.numerator))), e.right)
+        d = mx.Div(_fraccion_delante(num), mx.Num(Fraction(q.denominator)))
+        return mx.Neg(d) if q < 0 else d
+    if isinstance(e, (mx.Add, mx.Sub)):
+        return type(e)(_fraccion_delante(e.left), _fraccion_delante(e.right))
+    if isinstance(e, mx.Neg):
+        return mx.Neg(_fraccion_delante(e.arg))
+    if isinstance(e, mx.Call):
+        return mx.Call(e.name, tuple(_fraccion_delante(a) for a in e.args))
+    return e
+
+
+def _limite_presentable(r):
+    """El valor exacto de un límite, simplificado para leerlo (exp(2·ln 3) → 9)."""
+    from academic_core.domain.engineering.mathlab import limite as LM
+    from academic_core.domain.engineering.mathlab import multiple as MI
+
+    if r.laterales:
+        nuevos = []
+        for lado_, v in r.laterales:
+            try:
+                v = mx.text(_fraccion_delante(mx.parse(v))) if "∞" not in v else v
+            except Exception:  # noqa: BLE001
+                pass
+            nuevos.append((lado_, v))
+        return LM.Limite(r.valor, r.expr, tuple(nuevos), r.indeterminacion)
+    if r.expr is None:
+        return r
+    try:
+        nuevo = _presentable(MI._limpio(_signos_limpios(r.expr)), Trace(), profunda=True)
+        a, b = mx.valor_real(nuevo, {}), mx.valor_real(r.expr, {})
+    except Exception:  # noqa: BLE001 - se queda la forma del motor
+        return r
+    if a is None or b is None or abs(a - b) > 1e-12 * max(1.0, abs(b)):
+        return r
+    nuevo = _fraccion_delante(nuevo)
+    return LM.Limite(mx.text(nuevo), nuevo, r.laterales, r.indeterminacion)
+
+
+def _sin_internas(texto: str, var: str, punto: str) -> str:
+    """Los mensajes del motor hablan de _w = 1/(x − p): al usuario, en su variable."""
+    if "_w" not in texto and "_u" not in texto:
+        return texto
+    cuerpo = texto.split(":", 1)[-1].strip() if ":" in texto else texto
+    if punto.lstrip("+-") in ("oo", "inf", "∞"):
+        signo = "-" if punto.startswith("-") else ""
+        return cuerpo.replace("_w", f"({signo}{var})" if signo else var).replace("_u", f"(1/{var})")
+    return cuerpo.replace("_w", f"(1/({var} − {punto}))").replace("_u", f"({var} − {punto})")
+
+
+def _limite_en_borde(expr, var, punto, lado, infinito, trace):
+    """f no existe en ℝ a un lado del punto (√x en 0, ln x en −1): el límite se toma
+    en el dominio, y si no queda ningún lado se dice que está fuera de él."""
+    from academic_core.domain.engineering.mathlab import limite as LM
+
+    lados = [lado] if lado else ["+", "-"]
+    hallados, fuera = [], []
+    for l in lados:
+        try:
+            hallados.append((l, LM.limite(expr, var, punto, "" if infinito else l, Trace())))
+        except ValidationError as exc:
+            if "UNDEFINED" not in str(exc):
+                raise
+            fuera.append(l)
+    nombre = {"+": "la derecha", "-": "la izquierda"}
+    if not hallados:
+        donde = ("cerca de" if len(fuera) > 1 or infinito else f"a {nombre[fuera[0]]} de")
+        raise C.error("UNDEFINED", f"{mx.text(expr)} no está definida en ℝ {donde} "
+                                   f"{var} = {punto}: el límite no existe (fuera del dominio)")
+    l, r = hallados[0]
+    if fuera:
+        trace.regla("limite.dominio", f"{mx.text(expr)} solo existe en ℝ por {nombre[l]} de "
+                                      f"{punto}: el límite es el lateral por {nombre[l]}",
+                    why="un límite se toma dentro del dominio de la función; al otro lado "
+                        "no hay puntos que aproximar")
+    return LM.Limite(r.valor, r.expr, (l,), r.indeterminacion)
+
+
 def _calc_limite(peticion: C.Peticion) -> C.Resultado:
     """ML-2 (T3): ``{"expr": "sin(x)/x", "var": "x", "punto": "0", "lado": "+"|"-"|""}``;
     ``punto`` may be ``oo`` or ``-oo``."""
@@ -1907,7 +2414,13 @@ def _calc_limite(peticion: C.Peticion) -> C.Resultado:
         expr, moivre = _con_de_moivre(texto_expr)
     else:
         expr = _expresion_de(e, "expr", "f")
-    var = str(e.get("var") or (sorted(mx.variables(expr)) or ["x"])[0])
+    libres = sorted(mx.variables(expr))
+    var = str(e.get("var") or next((v for v in ("x", "t", "n", "z", "y") if v in libres),
+                                   (libres or ["x"])[0]))
+    otras = [v for v in libres if v != var]
+    if len(otras) == 1 and not e.get("parametro"):
+        # (a^x − 1)/x: la otra letra es un parámetro, y el límite se da según su valor
+        e = dict(e, parametro=otras[0], var=var)
     punto, lado = str(e["punto"]).replace(" ", ""), str(e.get("lado", ""))
     # «0+», «2-», «0^+»: el lado escrito en el punto
     for marca, l in (("^+", "+"), ("^-", "-"), ("+", "+"), ("-", "-")):
@@ -1938,7 +2451,7 @@ def _calc_limite(peticion: C.Peticion) -> C.Resultado:
                 try:
                     r1 = LM.limite(g, var, punto, lado)
                     ok, _ = LM.comprobacion_numerica(g, var, punto, 1 if lado != "-" else -1, r1)
-                    if not ok and not r1.valor.startswith("no existe"):
+                    if ok is False and not r1.valor.startswith("no existe"):
                         malos.append(c.condicion)
                 except Exception:  # noqa: BLE001
                     pass
@@ -1948,18 +2461,53 @@ def _calc_limite(peticion: C.Peticion) -> C.Resultado:
                         "coeficientes que dependen del parámetro y sus ceros; casos comprobados "
                         "numéricamente", ""))
         return _finalizar(peticion, trace, texto, aproximado=None, sello=sello)
+    infinito_ = punto.lstrip("+-") in ("oo", "inf", "∞")
     try:
-        r = LM.limite(expr, var, punto, lado, trace)
+        try:
+            r = LM.limite(expr, var, punto, lado, trace)
+        except ValidationError as exc:
+            if "UNDEFINED" not in str(exc):
+                raise
+            r = _limite_en_borde(expr, var, punto, lado, infinito_, trace)
+            lado = r.laterales[0] if r.laterales else lado
+            r = LM.Limite(r.valor, r.expr, (), r.indeterminacion)
     except LM.NoSe as exc:
         if not moivre:
-            raise C.unsupported(f"{C.NO_EXACT}: {exc}") from None
+            raise C.unsupported(f"{C.NO_EXACT}: {_sin_internas(str(exc), var, punto)}") from None
         r = _limite_por_logaritmo(expr, var, punto, lado, trace)
+    if moivre and _STIRLING_RESTO:
+        # ln de un factorial: el resto de Stirling está en (0, 1/(12k)); el límite
+        # tiene que ser el mismo con el resto máximo
+        from academic_core.domain.engineering.mathlab import limite as LM2
+
+        T2 = __import__("academic_core.domain.engineering.mathlab.series_numericas",
+                        fromlist=["x"]).leer(texto_expr, "n")
+        cota = T2.expr
+        for i, a_ in enumerate(T2.factoriales):
+            cota = mx.substitute(cota, f"F_{i}", mx.Call("exp", (_ln_stirling(a_, True),)))
+        cota = _ln_exp_fuera(cota)
+        try:
+            from academic_core.domain.engineering.mathlab import multiple as MI
+            cota = MI._limpio(cota)
+        except Exception:  # noqa: BLE001
+            pass
+        try:
+            r2 = LM2.limite(cota, var, punto, lado)
+            igual = r2.valor == r.valor
+        except Exception:  # noqa: BLE001
+            igual = False
+        if not igual:
+            raise C.unsupported(f"{C.NO_EXACT}: el resto de Stirling cambia el límite")
+        trace.regla("limite.stirling_resto", "con el resto de Stirling θ/(12k) el límite no "
+                    "cambia", why="ln k! = ln(√(2πk)(k/e)^k) + θ/(12k), 0 < θ < 1")
     if moivre:
         ok, detalle = _comprueba_factoriales(texto_expr, var, r)
         sello = (V.Seal(V.VERIFIED, "factoriales evaluados con lgamma en n creciente", detalle)
-                 if ok else V.Seal(V.DISCREPANT, "factoriales con lgamma", detalle))
+                 if ok else V.Seal(V.NUMERIC_ONLY, "factoriales con lgamma", detalle) if ok is None
+                 else V.Seal(V.DISCREPANT, "factoriales con lgamma", detalle))
         trace.verificacion("limite.lgamma", detalle)
         return _finalizar(peticion, trace, r.texto(), aproximado=None, sello=sello)
+    r = _limite_presentable(r)
     infinito = punto.lstrip("+-") in ("oo", "inf", "∞")
     lados = [1] if infinito or lado == "+" else [-1] if lado == "-" else [1, -1]
     if r.valor.startswith("no existe"):
@@ -1967,10 +2515,19 @@ def _calc_limite(peticion: C.Peticion) -> C.Resultado:
                        r.texto())
     else:
         veredictos = [LM.comprobacion_numerica(expr, var, punto, s, r) for s in lados]
+        # un lado fuera del dominio real (acos x en 1 por la derecha) no se puede
+        # evaluar: no cuenta, siempre que el otro lado sí confirme
+        evaluables = [v for v in veredictos if v[1] != "no se puede evaluar cerca del punto"]
+        if len(evaluables) < len(veredictos) and evaluables:
+            veredictos = evaluables
         if all(ok for ok, _ in veredictos):
             sello = V.Seal(V.VERIFIED, "evaluación numérica acercándose al punto",
                            "; ".join(d for _, d in veredictos))
             trace.verificacion("limite.numerico", "; ".join(d for _, d in veredictos))
+        elif not any(ok is False for ok, _ in veredictos):
+            # convergencia logarítmica: los números no contradicen pero tampoco confirman
+            sello = V.Seal(V.NUMERIC_ONLY, "evaluación numérica no concluyente",
+                           "; ".join(d for _, d in veredictos))
         else:
             sello = V.Seal(V.DISCREPANT, "evaluación numérica acercándose al punto",
                            "; ".join(d for _, d in veredictos))
@@ -2109,8 +2666,27 @@ def _calc_impropia(peticion: C.Peticion) -> C.Resultado:
                      "y las integrales de Bertrand son las referencias")
     r = IM.convergencia(f, var, a, b, trace)
     if r.valor is None:
-        sello = V.Seal(V.VERIFIED, "comparación en el límite (exacta)", r.texto())
-        return _finalizar(peticion, trace, r.texto(), aproximado=None, sello=sello)
+        texto = r.texto()
+        aprox = cota = None
+        if r.converge:
+            # converge sin primitiva elemental (x/(eˣ − 1), sin x/x²): el número, con su
+            # error estimado, en lugar de solo «converge» (auditoría 2026-10-12)
+            try:
+                num = IM.valor_numerico(f, var, a, b)
+            except Exception:  # noqa: BLE001 - sin número se dice solo que converge
+                num = None
+            if num is not None and math.isfinite(num[0]) and \
+                    num[1] <= 1e-6 * max(1.0, abs(num[0])):
+                aprox, cota = num
+                texto = f"converge y vale ≈ {aprox:.12g} (error estimado ≤ {cota:.1g})"
+                trace.regla("impropia.numerica", texto,
+                            why="sin primitiva elemental: cuadratura doble exponencial "
+                                "(o semiperiodos con ε de Wynn si oscila), y el cambio al "
+                                "refinar estima el error")
+        sello = V.Seal(V.VERIFIED, "comparación en el límite (exacta)", r.texto()) \
+            if aprox is None else V.Seal(V.NUMERIC_ONLY, "convergencia exacta; valor por "
+                                         "cuadratura", texto)
+        return _finalizar(peticion, trace, texto, aproximado=aprox, error=cota, sello=sello)
     ok, detalle = IM.comprobacion_numerica(f, var, a, b, r.valor)
     trace.verificacion("impropia.cuadratura", detalle)
     if ok is None:
@@ -2122,6 +2698,179 @@ def _calc_impropia(peticion: C.Peticion) -> C.Resultado:
     return _finalizar(peticion, trace, r.texto(), aproximado=mx.evaluate(r.valor), sello=sello)
 
 
+def _suma_finita(peticion: C.Peticion, e: dict) -> C.Resultado:
+    """Σ_{k=a}^{N} P(k)·rᵏ en forma cerrada (Σk² = N(N+1)(2N+1)/6, Σk·2ᵏ…).
+
+    Se busca la antidiferencia F(k) = Q(k)·rᵏ con F(k+1) − F(k) = P(k)·rᵏ: Q tiene el
+    grado de P (r ≠ 1) o uno más (r = 1), y sus coeficientes salen de un sistema
+    lineal exacto. Σ = F(N + 1) − F(a). Se comprueba sumando de verdad para N
+    pequeños (auditoría 2026-10-12: no había sumatorios simbólicos)."""
+    from academic_core.domain.engineering.mathlab import lineal as L
+    from academic_core.domain.engineering.mathlab import multiple as MI
+    from academic_core.domain.engineering.mathlab import raices as RZ
+    from academic_core.domain.engineering.mathlab import series_numericas as SN
+
+    k = str(e.get("var") or ("k" if "k" in str(e["termino"]) else "n"))
+    termino = _expr(str(e["termino"]))
+    a = _real_exacto(e.get("desde", e.get("n0", 1)), "el índice inicial")
+    av = mx.exact_value(a)
+    if not isinstance(av, Fraction) or av.denominator != 1:
+        raise C.error("BAD_INPUT", "el índice inicial tiene que ser un entero")
+    N = _expr(str(e.get("hasta", "n")))
+    trace = Trace()
+    trace.metodo("suma.antidiferencia", "antidiferencia: F(k + 1) − F(k) = término",
+                 why="es el análogo discreto de la primitiva: con ella la suma es "
+                     "telescópica, Σ = F(N + 1) − F(a)")
+    T = SN.Termino(termino, (), k)
+    try:
+        lim = LM_limite_cociente(T)
+    except Exception:  # noqa: BLE001
+        lim = None
+    r = lim if isinstance(lim, Fraction) and lim != 0 else Fraction(1)
+    # P(k) = término / rᵏ: polinomio en k
+    Pk = MI._limpio(mx.Div(termino, mx.Pow(mx.Num(r), mx.Sym(k)))) if r != 1 else termino
+    coefs = RZ._polinomio_de(Pk, k)
+    if coefs is None:
+        raise C.unsupported(f"{C.NO_EXACT}: solo términos polinomio·rᵏ (con r racional)")
+    coefs = RZ._recorta([Fraction(c) for c in coefs]) or [Fraction(0)]
+    d = len(coefs) - 1
+    m = d + 1 if r == 1 else d          # grado de Q
+    # incógnitas q_0..q_m; r·Q(k+1) − Q(k) = P(k), coeficiente a coeficiente
+    from math import comb
+
+    filas = []
+    for grado in range(m + 1):
+        fila = []
+        for j in range(m + 1):
+            # coef. de k^grado en r·(k+1)^j − k^j
+            c = r * comb(j, grado) if grado <= j else Fraction(0)
+            if j == grado:
+                c -= 1
+            fila.append(c)
+        filas.append(fila)
+    objetivo = [coefs[g] if g <= d else Fraction(0) for g in range(m + 1)]
+    if r == 1:
+        # Q(0) = 0 fija la constante libre: se quita la incógnita q_0
+        filas = [f[1:] for f in filas]
+        Q = L.cuerpo("Q")
+        sol = L.resolver_sistema(L.matriz([[str(x) for x in f] for f in filas], Q),
+                                 [Fraction(x) for x in objetivo], Q, Trace())
+        q = [Fraction(0)] + list(sol.particular)
+    else:
+        Q = L.cuerpo("Q")
+        sol = L.resolver_sistema(L.matriz([[str(x) for x in f] for f in filas], Q),
+                                 [Fraction(x) for x in objetivo], Q, Trace())
+        q = list(sol.particular)
+    def F(x: mx.Expr) -> mx.Expr:
+        poli: mx.Expr = mx.Num(Fraction(0))
+        for j, c in enumerate(q):
+            if c:
+                poli = mx.Add(poli, mx.Mul(mx.Num(c), mx.Pow(x, mx.Num(Fraction(j)))))
+        return poli if r == 1 else mx.Mul(poli, mx.Pow(mx.Num(r), x))
+    suma = MI._limpio(mx.Sub(F(mx.Add(N, mx.Num(Fraction(1)))), F(a)))
+    try:
+        if r == 1 and len(mx.variables(suma)) == 1:
+            v = next(iter(mx.variables(suma)))
+            fact = _factoriza_texto(suma, v)
+            if fact is not None:
+                suma = fact
+    except Exception:  # noqa: BLE001
+        pass
+    trace.regla("suma.antidiferencia", f"F({k}) = {mx.text(MI._limpio(F(mx.Sym(k))))}; "
+                f"Σ = F(N + 1) − F({av}) = {mx.pretty(suma)}")
+    # segundo camino: sumar de verdad
+    bien = 0
+    libres = mx.variables(N)
+    for prueba in range(int(av), int(av) + 8):
+        env = {v: Fraction(prueba) for v in libres}
+        Nv = mx.exact_value(MI._limpio(mx.substitute(N, next(iter(libres)), mx.Num(Fraction(prueba)))) if libres else N)
+        if not isinstance(Nv, Fraction):
+            continue
+        directa = Fraction(0)
+        for j in range(int(av), int(Nv) + 1):
+            directa += Fraction(mx.exact_value(MI._limpio(mx.substitute(termino, k, mx.Num(Fraction(j))))))
+        cerrada = suma
+        for v_, val in env.items():
+            cerrada = mx.substitute(cerrada, v_, mx.Num(val))
+        cv = mx.exact_value(MI._limpio(cerrada))
+        if cv is None or Fraction(cv) != directa:
+            return _finalizar(peticion, trace, mx.pretty(suma), aproximado=None, sello=V.Seal(
+                V.DISCREPANT, "suma directa", f"N = {Nv}: {cv} ≠ {directa}"))
+        bien += 1
+        if not libres:
+            break
+    sello = V.Seal(V.VERIFIED, "antidiferencia exacta; suma directa para N pequeños",
+                   f"{bien} valores de N coinciden")
+    return _finalizar(peticion, trace, f"Σ_{{{k}={av}}}^{{{mx.text(N)}}} {mx.text(termino)} = "
+                      f"{mx.pretty(suma)}", aproximado=None, sello=sello, expr=suma)
+
+
+def LM_limite_cociente(T) -> Fraction | None:
+    from academic_core.domain.engineering.mathlab import limite as LM
+    from academic_core.domain.engineering.mathlab import series_numericas as SN
+
+    lim = LM.limite(SN.cociente(T), T.var, "oo")
+    v = mx.exact_value(lim.expr) if lim.expr is not None else None
+    return v if isinstance(v, Fraction) else None
+
+
+def _factoriza_texto(e: mx.Expr, var: str) -> mx.Expr | None:
+    """Polinomio con todas sus raíces racionales, escrito factorizado:
+    n·(n + 1)·(2·n + 1)/6, n²·(n + 1)²/4."""
+    from collections import Counter
+
+    from academic_core.domain.engineering.mathlab import raices as RZ
+
+    c = RZ._polinomio_de(e, var)
+    if c is None:
+        return None
+    resto = RZ._recorta([Fraction(x) for x in c])
+    if len(resto) < 3:
+        return None
+    raices: Counter = Counter()
+    while len(resto) > 1:
+        hallada = next((r for r in _candidatas(resto) if RZ._eval(resto, r) == 0), None)
+        if hallada is None:
+            return None
+        raices[hallada] += 1
+        resto = RZ._divmod(resto, [-hallada, Fraction(1)])[0]
+    lider = resto[0]
+    x = mx.Sym(var)
+    cuerpo: mx.Expr | None = None
+    for rr, mult in sorted(raices.items(), key=lambda t: (t[0] != 0, -t[0])):
+        p_, q_ = rr.numerator, rr.denominator
+        lider /= Fraction(q_) ** mult            # (x − p/q) = (q·x − p)/q
+        base = mx.Mul(mx.Num(Fraction(q_)), x) if q_ != 1 else x
+        fac = base if p_ == 0 else (mx.Sub(base, mx.Num(Fraction(p_))) if p_ > 0
+                                   else mx.Add(base, mx.Num(Fraction(-p_))))
+        if mult > 1:
+            fac = mx.Pow(fac, mx.Num(Fraction(mult)))
+        cuerpo = fac if cuerpo is None else mx.Mul(cuerpo, fac)
+    if lider == 1:
+        return cuerpo
+    if lider.numerator == 1:
+        return mx.Div(cuerpo, mx.Num(Fraction(lider.denominator)))
+    return mx.Mul(mx.Num(lider), cuerpo)
+
+
+def _candidatas(c: list[Fraction]) -> list[Fraction]:
+    """Raíces racionales posibles ±p/q (p | a₀, q | aₙ) de un polinomio racional."""
+    from math import lcm
+
+    m = lcm(*(x.denominator for x in c))
+    ent = [int(x * m) for x in c]
+    if ent[0] == 0:
+        return [Fraction(0)]
+    def divisores(v):
+        v = abs(v)
+        return [d for d in range(1, min(v, 10 ** 5) + 1) if v % d == 0]
+    out = set()
+    for p_ in divisores(ent[0]):
+        for q_ in divisores(ent[-1]):
+            out.update((Fraction(p_, q_), Fraction(-p_, q_)))
+    return sorted(out, key=abs)
+
+
 def _serie(peticion: C.Peticion) -> C.Resultado:
     """ML-2 (T11): ``{"calculo": "convergencia"|"potencias"|"suma"|"suma_potencias", "termino": "1/n^2",
     "var": "n", "n0": 1, "x": "x"}``; factorials as ``n!`` or ``factorial(2*n)``."""
@@ -2130,6 +2879,8 @@ def _serie(peticion: C.Peticion) -> C.Resultado:
     e = peticion.entrada
     if not isinstance(e, dict) or "termino" not in e:
         raise C.error("BAD_INPUT", "se espera {'calculo': ..., 'termino': ...}")
+    if str(e.get("calculo")) == "suma_finita" or e.get("hasta") is not None:
+        return _suma_finita(peticion, e)
     T = SN.leer(str(e["termino"]), str(e.get("var") or "n"))
     n0 = int(e.get("n0", 1))
     calculo = str(e.get("calculo", "convergencia"))
@@ -2155,7 +2906,22 @@ def _serie(peticion: C.Peticion) -> C.Resultado:
         try:
             valor = SN.suma(T, n0, trace)
         except UnsupportedError:
-            r = SN.suma_numerica(T, n0, trace)
+            valor = SN.suma_ampliada(T, n0, trace)
+        if valor is None:
+            try:
+                veredicto = SN.convergencia(T, n0, Trace())
+            except (UnsupportedError, ValidationError):
+                veredicto = None
+            if veredicto is not None and not veredicto.converge:
+                trace.regla("serie.diverge", veredicto.criterio,
+                            why="una serie divergente no tiene suma: se dice por qué")
+                sello = V.Seal(V.VERIFIED, "criterio de convergencia", veredicto.texto())
+                return _finalizar(peticion, trace, f"diverge: {veredicto.criterio}",
+                                  aproximado=None, sello=sello)
+            try:
+                r = SN.suma_numerica(T, n0, trace)
+            except UnsupportedError:
+                r = SN.suma_por_cola_integral(T, n0, trace)
             euler = any(p.rule == "suma.euler" for p in trace.steps)
             metodo = ("aceleración de Euler: diferencias finitas, cota a₀/2^K"
                       if euler else "suma parcial y cota geométrica de la cola")
@@ -2194,7 +2960,10 @@ def _taylor(peticion: C.Peticion) -> C.Resultado:
         raise C.error("BAD_INPUT", "se espera {'expr', 'centro', 'orden', 'x0'}")
     f = _expresion_de(e, "expr", "f")
     var = str(e.get("var") or "x")
-    a = _real_exacto(e.get("centro", "0"), "el centro")
+    # «punto» y «a» también nombran el centro: antes se ignoraban en silencio y el
+    # desarrollo salía en 0 (ln x «en 1» fallaba con «ln(0)», auditoría 2026-10-12)
+    centro = next((e[k] for k in ("centro", "punto", "a") if e.get(k) is not None), "0")
+    a = _real_exacto(centro, "el centro")
     x0 = _real_exacto(e["x0"], "el punto x0") if e.get("x0") is not None else None
     _una_variable(f, var)
     trace = Trace()
@@ -2238,7 +3007,12 @@ def _taylor_polinomio(f, var, a, n, trace):
 
     from academic_core.domain.engineering.mathlab import multiple as MI
 
-    P = MI._limpio(TL.polinomio(f, var, a, n))
+    crudo = TL.polinomio(f, var, a, n)
+    P = MI._limpio(crudo)
+    # en potencias de (x − a), como se escribe un polinomio de Taylor: _limpio lo
+    # expandía en potencias de x cuando el centro era racional ≠ 0
+    if mx.exact_value(a) != 0:
+        P = crudo
     trace.regla("taylor.polinomio", f"P_{n}({var}) = {mx.text(P)}",
                 why="coeficientes f⁽ᵏ⁾(a)/k! exactos")
     h = mx.Sym(var) if mx.exact_value(a) == 0 else mx.Sub(mx.Sym(var), a)
@@ -2769,7 +3543,34 @@ def _primitiva_por_metodo(f: mx.Expr, var: str, metodo: str, trace: Trace) -> mx
         if F is not None:
             return F
         return PR.sustitucion_trigonometrica(f, var, trace)
-    raise C.error("BAD_INPUT", "metodo = fracciones_simples | sustitucion")
+    if metodo == "partes":
+        import time
+
+        from academic_core.domain.engineering.mathlab import integracion as IN
+
+        trace.metodo("primitiva.partes", "integración por partes ∫u dv = uv − ∫v du",
+                     why="producto de un factor que se simplifica al derivar (polinomio, "
+                         "ln, arco) por otro con primitiva de tabla")
+        IN._fijar_plazo(time.monotonic() + IN.MAX_SEGUNDOS)
+        F = IN._partes(f, var, trace, 0)
+        if F is None:
+            raise C.unsupported("por partes no sale; prueba metodo = auto")
+        return F
+    if metodo == "auto":
+        # sin método pedido: fracciones simples si es racional; si no, el motor
+        # completo (tabla, cambio, trigonométricas, partes, especiales)
+        from academic_core.domain.engineering.mathlab import integracion as IN
+
+        try:
+            return _primitiva_por_metodo(f, var, "fracciones_simples", trace)
+        except ValidationError:
+            pass
+        trace.metodo("primitiva.auto", "estrategia automática",
+                     why="no es un cociente de polinomios: se prueban tabla, cambio de "
+                         "variable, trigonométricas, partes y funciones especiales, y se "
+                         "comprueba derivando")
+        return IN.primitiva(f, var, trace)
+    raise C.error("BAD_INPUT", "metodo = auto | fracciones_simples | sustitucion | partes")
 
 
 def _primitiva_metodo_op(peticion: C.Peticion) -> C.Resultado:
@@ -2780,7 +3581,7 @@ def _primitiva_metodo_op(peticion: C.Peticion) -> C.Resultado:
     f = _expresion_de(e, "expr", "f")
     var = str(e.get("var") or "x")
     trace = Trace()
-    F = _primitiva_por_metodo(f, var, str(e.get("metodo", "fracciones_simples")), trace)
+    F = _primitiva_por_metodo(f, var, str(e.get("metodo") or "auto"), trace)
     ok, detalle = PR.comprueba(F, f, var)
     trace.verificacion("primitiva.derivada", detalle)
     sello = V.Seal(V.VERIFIED if ok else V.DISCREPANT, "derivando la primitiva", detalle)
@@ -2922,12 +3723,234 @@ def _nodos_de(e):
             yield from _nodos_de(a)
 
 
+def _despeja(f: mx.Expr, var: str, trace: Trace):
+    """f(var, parámetros) = 0 → var en función de los parámetros (x² + y² = 1 →
+    x = ±√(1 − y²)): lineal, cuadrática o con la incógnita una sola vez bajo
+    exp/ln/√/potencia. Cada solución se sustituye y se simplifica a 0
+    (auditoría 2026-10-12: «más de una incógnita; fija su valor»)."""
+    from academic_core.domain.engineering.mathlab import multiple as MI
+    from academic_core.domain.engineering.mathlab import poly as P
+
+    if var not in mx.variables(f):
+        return None
+    otras = sorted(mx.variables(f) - {var})
+    soluciones: list[mx.Expr] = []
+    coef = {}
+    condiciones: list[str] = []
+    try:
+        pol = P.as_poly(MI._limpio(f))
+        grado = P.degree_in(pol, var)
+    except Exception:  # noqa: BLE001
+        pol, grado = None, None
+    if pol is not None and grado in (1, 2) and not any(
+            P.is_atom(n) and var in P.atom_text(n) for m in pol for n, _ in m):
+        coef = {k: {} for k in range(grado + 1)}
+        for mono, c in pol.items():
+            k = P.mono_exp(mono, var)
+            resto = tuple((n, e) for n, e in mono if n != var)
+            coef[k][resto] = c
+        a, b = (P.to_expr(coef[grado]) if coef[grado] else mx.Num(Fraction(0))), \
+            (P.to_expr(coef[grado - 1]) if coef[grado - 1] else mx.Num(Fraction(0)))
+        if grado == 1:
+            soluciones.append(MI._limpio(mx.Neg(mx.Div(b, a))))
+            if mx.variables(a):
+                condiciones.append(f"si {mx.pretty(_saca_signo(a)[1])} ≠ 0")
+            trace.regla("despeja.lineal", f"lineal en {var}: {var} = −b/a",
+                        why=f"{var} aparece con grado 1: se despeja dividiendo por su coeficiente")
+        else:
+            c = P.to_expr(coef[0]) if coef[0] else mx.Num(Fraction(0))
+            if mx.exact_value(b) == 0:
+                # a·x² + c = 0: x = ±√(−c/a), sin pasar por el discriminante
+                r_ = MI._limpio(mx.Root(2, MI._limpio(mx.Neg(mx.Div(c, a)))))
+                soluciones += [MI._limpio(mx.Neg(r_)), r_]
+                q_ = MI._limpio(mx.Neg(mx.Div(c, a)))
+                if mx.variables(q_):
+                    condiciones.append(f"reales si {mx.pretty(q_)} ≥ 0")
+                if mx.variables(a):
+                    condiciones.append(f"si {mx.pretty(_saca_signo(a)[1])} ≠ 0")
+                trace.regla("despeja.cuadrado", f"{var}² = {mx.pretty(q_)}: {var} = ±√(…)")
+                coef = None
+        if grado == 2 and coef is not None:
+            c = P.to_expr(coef[0]) if coef[0] else mx.Num(Fraction(0))
+            disc = MI._limpio(mx.Sub(mx.Mul(b, b), mx.Mul(mx.Num(Fraction(4)), mx.Mul(a, c))))
+            raiz = mx.Root(2, disc)
+            for sg in (-1, 1):
+                soluciones.append(MI._limpio(mx.Div(mx.Add(mx.Neg(b), mx.Mul(mx.Num(Fraction(sg)), raiz)),
+                                                    mx.Mul(mx.Num(Fraction(2)), a))))
+            if mx.variables(disc):
+                condiciones.append(f"reales si {mx.pretty(disc)} ≥ 0")
+            if mx.variables(a):
+                condiciones.append(f"si {mx.pretty(_saca_signo(a)[1])} ≠ 0")
+            trace.regla("despeja.cuadratica", f"cuadrática en {var}: discriminante "
+                        f"{mx.pretty(disc)}", why="fórmula de la ecuación de segundo grado con "
+                        "coeficientes que dependen de los parámetros")
+    else:
+        # la incógnita una sola vez: se deshacen las funciones de fuera hacia dentro
+        izq, der = f, mx.Num(Fraction(0))
+        if isinstance(f, mx.Sub):
+            izq, der = f.left, f.right
+            if var in mx.variables(der) and var not in mx.variables(izq):
+                izq, der = der, izq
+        def apariciones(n) -> int:
+            if isinstance(n, mx.Sym):
+                return int(n.name == var)
+            total = 0
+            for h in ("left", "right", "arg", "base", "exponent", "radicand"):
+                c = getattr(n, h, None)
+                if isinstance(c, mx.Expr):
+                    total += apariciones(c)
+            for x in getattr(n, "args", ()) or ():
+                if isinstance(x, mx.Expr):
+                    total += apariciones(x)
+            return total
+        if var in mx.variables(der) or apariciones(izq) != 1:
+            return None
+        for _ in range(20):
+            if isinstance(izq, mx.Sym) and izq.name == var:
+                break
+            if isinstance(izq, (mx.Add, mx.Sub)):
+                lado_var = izq.left if var in mx.variables(izq.left) else izq.right
+                otro = izq.right if lado_var is izq.left else izq.left
+                if isinstance(izq, mx.Add):
+                    der = mx.Sub(der, otro)
+                elif lado_var is izq.left:
+                    der = mx.Add(der, otro)
+                else:
+                    der = mx.Sub(otro, der)
+                izq = lado_var
+            elif isinstance(izq, mx.Mul):
+                lado_var = izq.left if var in mx.variables(izq.left) else izq.right
+                otro = izq.right if lado_var is izq.left else izq.left
+                der, izq = mx.Div(der, otro), lado_var
+                if mx.variables(otro):
+                    condiciones.append(f"si {mx.pretty(_saca_signo(otro)[1])} ≠ 0")
+            elif isinstance(izq, mx.Div):
+                if var in mx.variables(izq.left):
+                    der, izq = mx.Mul(der, izq.right), izq.left
+                else:
+                    der, izq = mx.Div(izq.left, der), izq.right
+            elif isinstance(izq, mx.Neg):
+                der, izq = mx.Neg(der), izq.arg
+            elif isinstance(izq, mx.Call) and izq.name == "exp":
+                der, izq = mx.Call("ln", (der,)), izq.args[0]
+                condiciones.append(f"si {mx.pretty(MI._limpio(der.args[0]))} > 0")
+            elif isinstance(izq, mx.Call) and izq.name == "ln":
+                der, izq = mx.Call("exp", (der,)), izq.args[0]
+            elif isinstance(izq, mx.Call) and izq.name in ("sin", "cos", "tan") and \
+                    "n" not in mx.variables(f):
+                # familia de soluciones con n ∈ ℤ
+                n_ = mx.Sym("n")
+                inv = {"sin": "asin", "cos": "acos", "tan": "atan"}[izq.name]
+                base = mx.Call(inv, (der,))
+                dos_pi_n = mx.Mul(mx.Mul(mx.Num(Fraction(2)), mx.Const("pi")), n_)
+                if izq.name == "tan":
+                    ramas = [mx.Add(base, mx.Mul(mx.Const("pi"), n_))]
+                elif izq.name == "sin":
+                    ramas = [mx.Add(base, dos_pi_n),
+                             mx.Add(mx.Sub(mx.Const("pi"), base), dos_pi_n)]
+                else:
+                    ramas = [mx.Add(base, dos_pi_n), mx.Add(mx.Neg(base), dos_pi_n)]
+                if izq.name != "tan":
+                    condiciones.append(f"si |{mx.pretty(MI._limpio(der))}| ≤ 1")
+                condiciones.append("n ∈ ℤ")
+                der = ("ramas", ramas)
+                izq = izq.args[0]
+                break
+            elif isinstance(izq, mx.Root) and var in mx.variables(izq.radicand):
+                if izq.degree % 2 == 0:
+                    condiciones.append(f"si {mx.pretty(MI._limpio(der))} ≥ 0")
+                der, izq = mx.Pow(der, mx.Num(Fraction(izq.degree))), izq.radicand
+            elif isinstance(izq, mx.Pow) and var in mx.variables(izq.base) and \
+                    not mx.variables(izq.exponent):
+                k = mx.exact_value(izq.exponent)
+                if not isinstance(k, Fraction) or k == 0:
+                    return None
+                der, izq = mx.Pow(der, mx.Num(1 / k)), izq.base
+                if k.numerator % 2 == 0:
+                    trace.regla("despeja.par", "potencia par: ± al deshacerla")
+                    der = ("±", der)
+                    break
+            elif isinstance(izq, mx.Pow) and var in mx.variables(izq.exponent) and \
+                    not mx.variables(izq.base):
+                der, izq = mx.Div(mx.Call("ln", (der,)), mx.Call("ln", (izq.base,))), izq.exponent
+            else:
+                return None
+        if isinstance(der, tuple) and der[0] == "ramas":
+            # g(x) = rama: g tiene que ser ya la incógnita o lineal en ella
+            from academic_core.domain.engineering.mathlab import cuasipolinomios as Q
+
+            lin = Q._lineal(izq, var)
+            if lin is None or mx.variables(lin[0]) - set(otras):
+                return None
+            for r_ in der[1]:
+                soluciones.append(MI._limpio(mx.Div(mx.Sub(r_, lin[1]), lin[0])))
+        elif isinstance(der, tuple):
+            base = MI._limpio(der[1])
+            if not (isinstance(izq, mx.Sym) and izq.name == var):
+                return None
+            soluciones += [MI._limpio(mx.Neg(base)), base]
+        else:
+            if not (isinstance(izq, mx.Sym) and izq.name == var):
+                return None
+            soluciones.append(MI._limpio(der))
+        trace.regla("despeja.inversas", f"se deshacen las operaciones sobre {var}",
+                    why="la incógnita aparece una sola vez: cada función se invierte "
+                        "(exp ↔ ln, √ ↔ potencia, suma ↔ resta…)")
+    if not soluciones:
+        return None
+    # comprobación en valores de los parámetros: positivos (ln, √) y también negativos
+    # (discriminantes, signos); deterministas, el dominio no usa random
+    ok = 0
+    for i in range(30):
+        env = {v: (0.2 + ((0.6180339887 * (i + 1) * (j + 3)) % 1) * 2.3) * (1 if i % 2 == 0 or
+               (i + j) % 3 else -1) for j, v in enumerate(otras)}
+        env["n"] = float(i % 5 - 2)
+        for sol in soluciones:
+            xv = mx.valor_real(sol, env)
+            if xv is None:
+                continue
+            fv = mx.valor_real(f, dict(env, **{var: xv}))
+            if fv is not None and abs(fv) < 1e-8 * max(1.0, abs(xv)):
+                ok += 1
+            elif fv is not None:
+                return (f"{var} = " + ", ".join(mx.pretty(x) for x in soluciones),
+                        V.Seal(V.DISCREPANT, "sustitución", f"f = {fv} en {env}"), ())
+    textos = [f"{var} = {mx.pretty(x)}" for x in soluciones]
+    sello = V.Seal(V.NUMERIC_ONLY if ok else V.NUMERIC_ONLY, "despeje y sustitución en valores "
+                   "de los parámetros", f"{ok} comprobaciones")
+    if ok >= 4:
+        sello = V.Seal(V.VERIFIED, "despeje exacto; sustituido en valores de los parámetros",
+                       f"{ok} comprobaciones")
+    return textos, sello, tuple(dict.fromkeys(condiciones))
+
+
 def _resolver_general(peticion, expresion, var, trace) -> C.Resultado:
     """Ecuaciones no trigonométricas: polinómicas, racionales, |·|, radicales,
     exponenciales, logarítmicas, Lambert y el resto por barrido con forma exacta
     reconocida; cada solución sustituida en la ecuación."""
     from academic_core.domain.engineering.mathlab import ecuacion_general as EG
 
+    if mx.variables(expresion) - {var}:
+        despejada = _despeja(expresion, var, trace)
+        if despejada is not None:
+            return _finalizar(peticion, trace, despejada[0], aproximado=None,
+                              sello=despejada[1], avisos=despejada[2])
+    if var in mx.variables(expresion) and EG._es_cero_exacto(expresion):
+        # x = x, x/x = 1…: el barrido numérico hallaba miles de «raíces» y reventaba
+        # tras ~30 s (auditoría 2026-10-12); es una identidad en su dominio
+        from academic_core.domain.engineering.mathlab import inequaciones as IQ
+
+        try:
+            dominio = IQ.dominio(expresion, var).texto()
+        except Exception:  # noqa: BLE001 - se dice sin concretar el dominio
+            dominio = None
+        donde = f"{var} ∈ {dominio}" if dominio else f"toda {var} donde la expresión existe"
+        trace.regla("ecuacion.identidad", f"{mx.text(expresion)} = 0 para todo {var}: identidad",
+                    why="los dos miembros son la misma función, así que cualquier valor "
+                        "del dominio la cumple; fuera de él la ecuación no tiene sentido")
+        sello = V.Seal(V.VERIFIED, "diferencia de los miembros idénticamente nula", donde)
+        return _finalizar(peticion, trace, [f"identidad: {donde}"], aproximado=None,
+                          sello=sello)
     r = EG.resolver(expresion, var, trace)
     texto = r.texto(var)
     exactas = all(sol.exacta is not None for sol in r.soluciones)
@@ -3214,7 +4237,7 @@ def _complejo(peticion: C.Peticion) -> C.Resultado:
 
     entrada = peticion.entrada
     if isinstance(entrada, dict):
-        texto_z = str(entrada.get("z") or entrada.get("complejo") or "")
+        texto_z = str(entrada.get("z") or entrada.get("complejo") or entrada.get("expr") or "")
         forma = str(entrada.get("forma") or "rectangular")
         n = entrada.get("n")
     else:
@@ -3717,17 +4740,143 @@ def _limite(entrada: dict, *claves: str) -> mx.Expr | None:
 _INFINITOS = ("oo", "+oo", "-oo", "inf", "+inf", "-inf", "∞", "+∞", "-∞", "−∞")
 
 
+def _argumentos_integral(texto: str) -> list[str] | None:
+    """``"int(f, x, a, b)"`` → ``["f", "x", "a", "b"]`` (comas de primer nivel)."""
+    t = texto.strip()
+    abre = t.find("(")
+    if abre < 0 or not t.endswith(")") or not t[:abre].strip().lower() in (
+            "int", "integral", "∫"):
+        return None
+    partes, nivel, actual = [], 0, ""
+    for c in t[abre + 1:-1]:
+        if c in "([{":
+            nivel += 1
+        elif c in ")]}":
+            nivel -= 1
+        if c == "," and nivel == 0:
+            partes.append(actual.strip())
+            actual = ""
+        else:
+            actual += c
+    partes.append(actual.strip())
+    return partes
+
+
+def _es_infinito(x: str) -> bool:
+    t = x.strip().replace("−", "-").replace(" ", "").lower()
+    return t.lstrip("+-") in ("oo", "inf", "∞", "infinito", "infinity")
+
+
+def _trocea_escalones(f: mx.Expr, var: str, bounds):
+    """⌊u⌋, ⌈u⌉, sgn(u) con u lineal y extremos racionales: los saltos (u entero, o
+    u = 0 para sgn) parten [a, b] en trozos donde cada uno es constante."""
+    from academic_core.domain.engineering.mathlab import cuasipolinomios as Q
+
+    a, b = (mx.exact_value(x) if x is not None else None for x in bounds)
+    if not isinstance(a, Fraction) or not isinstance(b, Fraction) or a >= b:
+        return None
+    escalones = []
+
+    def rec(n):
+        if isinstance(n, mx.Call) and n.name in ("floor", "ceil", "sign") and \
+                mx.depends(n, var):
+            escalones.append(n)
+        for h in ("left", "right", "arg", "base", "exponent", "radicand"):
+            c = getattr(n, h, None)
+            if isinstance(c, mx.Expr):
+                rec(c)
+        for x in getattr(n, "args", ()) or ():
+            if isinstance(x, mx.Expr):
+                rec(x)
+    rec(f)
+    if not escalones:
+        return None
+    cortes = {a, b}
+    for n in escalones:
+        lin = Q._lineal(n.args[0], var)
+        if lin is None:
+            return None
+        k, c = mx.exact_value(lin[0]), mx.exact_value(lin[1])
+        if not isinstance(k, Fraction) or not isinstance(c, Fraction) or k == 0:
+            return None
+        ua, ub = sorted((k * a + c, k * b + c))
+        enteros = [Fraction(0)] if n.name == "sign" else [
+            Fraction(m) for m in range(math.ceil(ua), math.floor(ub) + 1)]
+        if len(enteros) > 200:
+            return None
+        cortes.update(x for x in ((m - c) / k for m in enteros) if a < x < b)
+    cortes = sorted(cortes)
+    trozos = []
+    for lo, hi in zip(cortes, cortes[1:]):
+        medio = (lo + hi) / 2
+
+        def fija(n):
+            if isinstance(n, mx.Call) and n in escalones:
+                v = mx.valor_real(n, {var: float(medio)})
+                return mx.Num(Fraction(round(v)))
+            if isinstance(n, mx.Call):
+                return mx.Call(n.name, tuple(fija(x) for x in n.args))
+            if isinstance(n, (mx.Add, mx.Sub, mx.Mul, mx.Div)):
+                return type(n)(fija(n.left), fija(n.right))
+            if isinstance(n, mx.Pow):
+                return mx.Pow(fija(n.base), fija(n.exponent))
+            if isinstance(n, mx.Neg):
+                return mx.Neg(fija(n.arg))
+            if isinstance(n, mx.Root):
+                return mx.Root(n.degree, fija(n.radicand))
+            return n
+        trozos.append((fija(f), lo, hi))
+    return trozos
+
+
+def _integral_por_trozos(peticion, f, var, bounds, trozos, trace) -> C.Resultado:
+    trace.metodo("integral.trozos", "partir el intervalo en los saltos de ⌊·⌋, ⌈·⌉ o sgn",
+                 why="en cada trozo la función escalón es una constante; la integral es la "
+                     "suma de las integrales de los trozos (auditoría 2026-10-12: "
+                     "∫₀³⌊x⌋ salía 2,999… sin valor exacto)")
+    total: mx.Expr = mx.Num(Fraction(0))
+    sellos = []
+    for g, lo, hi in trozos:
+        sub = C.calcular(C.Peticion("integrar", mx.Integral(g, var, mx.Num(lo), mx.Num(hi)),
+                                    peticion.convenciones, peticion.nivel, peticion.semilla,
+                                    peticion.limites, peticion.cifras))
+        expr = sub.exacto_expr if isinstance(sub.exacto_expr, mx.Expr) else None
+        if expr is None:
+            return _finalizar(peticion, trace, None, aproximado=None, sello=V.Seal(
+                V.NUMERIC_ONLY, "trozos", "un trozo sin valor exacto"), avisos=(C.NO_EXACT,))
+        trace.regla("integral.trozo", f"∫ de {lo} a {hi} de {mx.text(g)} = {mx.text(expr)}")
+        total = mx.Add(total, expr)
+        sellos.append(sub.sello.verdict)
+    from academic_core.domain.engineering.mathlab import multiple as MI
+
+    total = MI._limpio(total)
+    sello = V.Seal(V.VERIFIED if all(s_ == V.VERIFIED for s_ in sellos) else V.NUMERIC_ONLY,
+                   "suma de trozos, cada uno verificado", mx.text(total))
+    return _finalizar(peticion, trace, total, aproximado=mx.evaluate(total), sello=sello)
+
+
 def _integrar(peticion: C.Peticion) -> C.Resultado:
     e = peticion.entrada
+    if isinstance(e, str):
+        args = _argumentos_integral(e)
+        if args and len(args) == 4 and any(_es_infinito(x) for x in args[2:]):
+            # «int(f, x, 0, oo)»: «oo» se leía como o·o y salía «verificado» (auditoría 2026-10-12)
+            def _norma(x):
+                return (("-" if x.strip().replace("−", "-").startswith("-") else "") + "oo"
+                        ) if _es_infinito(x) else x
+            e = {"integrando": args[0], "var": args[1], "a": _norma(args[2]), "b": _norma(args[3])}
+            peticion = C.Peticion(peticion.operacion, e, peticion.convenciones, peticion.nivel,
+                                  peticion.semilla, peticion.limites, peticion.cifras)
     if isinstance(e, dict):
         extremos = [str(e.get(k, "")).strip() for k in ("desde", "a", "hasta", "b")]
-        if any(x in _INFINITOS for x in extremos):
+        if any(x in _INFINITOS or _es_infinito(x) for x in extremos if x):
             # «oo» se leía como o·o y la integral volvía vacía sin aviso (2026-10-07):
             # un extremo infinito es una impropia, y la resuelve ML-2
             integrando = _expresion_de(e, "integrando", "expr", "f")
             var = str(e.get("var") or sorted(mx.variables(integrando))[0])
             a = str(e.get("desde", e.get("a"))).replace("−", "-")
             b = str(e.get("hasta", e.get("b"))).replace("−", "-")
+            a, b = (("-oo" if x.startswith("-") else "oo") if _es_infinito(x) else x for x in (a, b))
             return _calc_impropia(C.Peticion(
                 "impropia", {"expr": integrando, "var": var, "a": a, "b": b},
                 peticion.convenciones, peticion.nivel, peticion.semilla, peticion.limites,
@@ -3773,6 +4922,9 @@ def _integrar(peticion: C.Peticion) -> C.Resultado:
     if (bounds[0] is None) != (bounds[1] is None):
         raise C.error("BAD_INPUT",
                          "una integral definida necesita los dos límites, o ninguno")
+    trozos = _trocea_escalones(integrando, var, bounds)
+    if trozos is not None:
+        return _integral_por_trozos(peticion, integrando, var, bounds, trozos, trace)
     valor, numerico, sello, grafica, error = _integral_definida(
         integrando, var, bounds, trace, peticion)
     _objetivo_declarado(trace, "integrar")
@@ -5232,6 +6384,12 @@ def _ml8_horizonte(inv) -> float:
     return max(ret + [0.0]) + 8.0
 
 
+def _limpio_cociente(a: mx.Expr, t: str, k: int) -> mx.Expr:
+    from academic_core.domain.engineering.mathlab import multiple as MI
+
+    return MI._limpio(mx.Div(a, mx.Pow(mx.Sym(t), mx.Num(Fraction(k))))) if k else MI._limpio(a)
+
+
 def _edo_calc(peticion: C.Peticion) -> C.Resultado:
     """ML-8: EDO. ``{"calculo": "general"|"pvi"|"primer_orden"|"sistema"|"oscilador"|
     "impulsional"|"convolucion"|"volterra"|"integro"|"picard"|"wronskiano"|"reduccion"|
@@ -5246,6 +6404,21 @@ def _edo_calc(peticion: C.Peticion) -> C.Resultado:
     calculo = str(e.get("calculo", "general"))
     dato = _ml8_dato(e, calculo)
     t = str(e.get("var", "t"))
+    ecu_txt = str(e.get("ecuacion") or "")
+    if "var" not in e and re.search(r"(?<![A-Za-z_])x(?![A-Za-z_])", ecu_txt) and \
+            not re.search(r"(?<![A-Za-z_])t(?![A-Za-z_])", ecu_txt):
+        t = "x"          # y'' + y = sin(x): la independiente es x (auditoría 2026-10-13)
+    if calculo == "general" and ecu_txt:
+        try:
+            ec0 = ED.leer(ecu_txt, t, str(e.get("funcion", "y")))
+            # aₖ = cₖ·tᵏ: Cauchy–Euler, que el característico de coeficientes constantes
+            # rechazaba («coeficiente x no racional»)
+            if not ec0.constantes() and ec0.orden >= 2 and all(
+                    not mx.depends(_limpio_cociente(ec0.coefs[k], t, k), t)
+                    for k in range(ec0.orden + 1) if ec0.coefs[k] is not None):
+                calculo = "euler_cauchy"
+        except Exception:  # noqa: BLE001 - el camino general dirá lo que pasa
+            pass
     trace = Trace()
     trace.metodo(f"edo.{calculo}",
                  "el método que corresponde al tipo de ecuación, con su "
@@ -5651,3 +6824,378 @@ C.registrar("transformada_z", con_discrepancia(_z_calc))
 C.registrar("contorno", con_discrepancia(_contorno_calc))
 
 __all__ = ["C", "Trace", "RESUMEN", "PASO", "DETALLADO"]
+
+
+# ---------------------------------------------------------------------------
+# vectores y operaciones de matrices (auditoría 2026-10-13: no existían)
+# ---------------------------------------------------------------------------
+
+def _vec_de(v, que: str) -> list[mx.Expr]:
+    if not isinstance(v, (list, tuple)) or not v:
+        raise C.error("BAD_INPUT", f"{que} tiene que ser una lista de componentes")
+    return [_expr(str(x)) for x in v]
+
+
+def _limpia(e: mx.Expr) -> mx.Expr:
+    from academic_core.domain.engineering.mathlab import multiple as MI
+
+    return MI._limpio(e)
+
+
+def _suma_lista(xs) -> mx.Expr:
+    total: mx.Expr = mx.Num(Fraction(0))
+    for x in xs:
+        total = mx.Add(total, x)
+    return total
+
+
+def _dot(a, b) -> mx.Expr:
+    return _limpia(_suma_lista(mx.Mul(x, y) for x, y in zip(a, b)))
+
+
+def _cross(a, b) -> list[mx.Expr]:
+    return [_limpia(mx.Sub(mx.Mul(a[1], b[2]), mx.Mul(a[2], b[1]))),
+            _limpia(mx.Sub(mx.Mul(a[2], b[0]), mx.Mul(a[0], b[2]))),
+            _limpia(mx.Sub(mx.Mul(a[0], b[1]), mx.Mul(a[1], b[0])))]
+
+
+def _vtxt(v) -> str:
+    return "(" + ", ".join(mx.pretty(x) for x in v) + ")"
+
+
+def _vectores(peticion: C.Peticion) -> C.Resultado:
+    """``{"calculo": "escalar"|"vectorial"|"norma"|"unitario"|"angulo"|"proyeccion"|
+    "mixto"|"distancia"|"area_paralelogramo"|"area_triangulo", "u": [...], "v": [...],
+    "w": [...]}``; componentes exactas o con letras."""
+    e = peticion.entrada
+    if not isinstance(e, dict) or "calculo" not in e:
+        raise C.error("BAD_INPUT", "se espera {'calculo': ..., 'u': [...], 'v': [...]}; "
+                      "cálculos: escalar, vectorial, norma, unitario, angulo, proyeccion, "
+                      "mixto, distancia, area_paralelogramo, area_triangulo")
+    calc = str(e["calculo"])
+    u = _vec_de(e.get("u") or e.get("a"), "u")
+    v = _vec_de(e.get("v") or e.get("b"), "v") if (e.get("v") or e.get("b")) else None
+    trace = Trace()
+    trace.metodo(f"vectores.{calc}", "fórmulas por componentes, exactas",
+                 why="las operaciones vectoriales en coordenadas cartesianas son sumas y "
+                     "productos de las componentes: no hace falta aproximar nada")
+    if v is not None and len(u) != len(v):
+        raise C.error("BAD_INPUT", "u y v tienen que tener la misma dimensión")
+    norma = lambda x: _limpia(mx.Root(2, _dot(x, x)))  # noqa: E731
+    ok, detalle = True, ""
+    if calc == "escalar":
+        r = _dot(u, v)
+        texto, expr = f"u·v = {mx.pretty(r)}", r
+        ok = _dot(v, u) == r or mx.text(_limpia(mx.Sub(_dot(v, u), r))) == "0"
+        detalle = "simetría u·v = v·u"
+    elif calc in ("vectorial", "area_paralelogramo", "area_triangulo"):
+        if len(u) != 3:
+            raise C.error("BAD_INPUT", "el producto vectorial es de vectores de ℝ³")
+        w = _cross(u, v)
+        ortos = [_limpia(_dot(w, u)), _limpia(_dot(w, v))]
+        ok = all(mx.exact_value(x) == 0 or mx.text(x) == "0" for x in ortos)
+        detalle = "u×v ⟂ u y u×v ⟂ v"
+        if calc == "vectorial":
+            texto, expr = f"u×v = {_vtxt(w)}", None
+        else:
+            a = norma(w) if calc == "area_paralelogramo" else _limpia(mx.Div(norma(w), mx.Num(Fraction(2))))
+            texto, expr = f"área = {mx.pretty(a)}", a
+    elif calc == "norma":
+        n_ = norma(u)
+        texto, expr = f"|u| = {mx.pretty(n_)}", n_
+    elif calc == "unitario":
+        n_ = norma(u)
+        if mx.exact_value(n_) == 0:
+            raise C.error("BAD_INPUT", "el vector nulo no tiene unitario")
+        w = [_limpia(mx.Div(x, n_)) for x in u]
+        texto, expr = f"u/|u| = {_vtxt(w)}", None
+    elif calc == "angulo":
+        c = _limpia(mx.Div(_dot(u, v), mx.Mul(norma(u), norma(v))))
+        ang = _presentable(_limpia(mx.Call("acos", (c,))), Trace(), profunda=True)
+        texto, expr = f"cos θ = {mx.pretty(c)}; θ = {mx.pretty(ang)}", ang
+    elif calc == "proyeccion":
+        k = _limpia(mx.Div(_dot(u, v), _dot(v, v)))
+        w = [_limpia(mx.Mul(k, x)) for x in v]
+        resto = [_limpia(mx.Sub(a, b)) for a, b in zip(u, w)]
+        ok = mx.text(_limpia(_dot(resto, v))) == "0"
+        detalle = "u − proy ⟂ v"
+        texto, expr = f"proy_v u = {_vtxt(w)}", None
+    elif calc == "mixto":
+        w3 = _vec_de(e.get("w") or e.get("c"), "w")
+        r = _dot(u, _cross(v, w3))
+        texto, expr = f"[u, v, w] = {mx.pretty(r)}", r
+        alt = _dot(_cross(u, v), w3)
+        ok = mx.text(_limpia(mx.Sub(r, alt))) == "0"
+        detalle = "u·(v×w) = (u×v)·w"
+    elif calc == "distancia":
+        d = norma([mx.Sub(a, b) for a, b in zip(u, v)])
+        texto, expr = f"d = {mx.pretty(d)}", d
+    else:
+        raise C.error("BAD_INPUT", f"cálculo desconocido «{calc}»")
+    sello = V.Seal(V.VERIFIED if ok else V.DISCREPANT, "fórmulas exactas por componentes",
+                   detalle or "cálculo directo")
+    return _finalizar(peticion, trace, texto, aproximado=mx.evaluate(expr) if expr is not None
+                      and not mx.variables(expr) else None, sello=sello)
+
+
+def _matrices_ops(peticion: C.Peticion, e: dict, calculo: str) -> C.Resultado:
+    """producto, suma, traspuesta, potencia, traza — exactas, también con letras."""
+    def mat(x, que):
+        if not isinstance(x, (list, tuple)) or not x or not all(isinstance(f, (list, tuple)) for f in x):
+            raise C.error("BAD_INPUT", f"{que} tiene que ser una lista de filas")
+        return [[_expr(str(v)) for v in f] for f in x]
+
+    def mul(A, B):
+        if len(A[0]) != len(B):
+            raise C.error("BAD_INPUT", f"no se pueden multiplicar: {len(A)}×{len(A[0])} por "
+                                       f"{len(B)}×{len(B[0])}")
+        return [[_limpia(_suma_lista(mx.Mul(A[i][k], B[k][j]) for k in range(len(B))))
+                 for j in range(len(B[0]))] for i in range(len(A))]
+
+    def T(A):
+        return [list(c) for c in zip(*A)]
+
+    def txt(A):
+        return "[" + "; ".join(", ".join(mx.pretty(x) for x in f) for f in A) + "]"
+    trace = Trace()
+    trace.metodo(f"lineal.{calculo}", "operación entrada a entrada, exacta",
+                 why="fila por columna para el producto; las demás son directas")
+    A = mat(e.get("matriz") or e.get("a"), "la matriz")
+    detalle = "cálculo directo"
+    if calculo == "producto":
+        B = mat(e.get("b") or e.get("matriz_b"), "b")
+        R = mul(A, B)
+        # segundo camino: (AB)ᵀ = BᵀAᵀ
+        ok = all(mx.text(_limpia(mx.Sub(x, y))) == "0"
+                 for f1, f2 in zip(T(R), mul(T(B), T(A))) for x, y in zip(f1, f2))
+        detalle = "(AB)ᵀ = BᵀAᵀ"
+    elif calculo == "suma":
+        B = mat(e.get("b"), "b")
+        if len(A) != len(B) or len(A[0]) != len(B[0]):
+            raise C.error("BAD_INPUT", "las dos matrices tienen que tener el mismo tamaño")
+        R, ok = [[_limpia(mx.Add(x, y)) for x, y in zip(f, g)] for f, g in zip(A, B)], True
+    elif calculo == "traspuesta":
+        R, ok = T(A), True
+    elif calculo == "potencia":
+        k = int(e.get("n", e.get("k", 2)))
+        if len(A) != len(A[0]) or not 0 <= k <= 64:
+            raise C.error("BAD_INPUT", "potencia de una matriz cuadrada, exponente 0..64")
+        R = [[mx.Num(Fraction(int(i == j))) for j in range(len(A))] for i in range(len(A))]
+        base, n_ = A, k
+        while n_:
+            if n_ & 1:
+                R = mul(R, base)
+            base, n_ = mul(base, base), n_ >> 1
+        lento = [[mx.Num(Fraction(int(i == j))) for j in range(len(A))] for i in range(len(A))]
+        for _ in range(min(k, 8)):
+            lento = mul(lento, A)
+        ok = k > 8 or all(mx.text(_limpia(mx.Sub(x, y))) == "0" for f, g in zip(R, lento)
+                          for x, y in zip(f, g))
+        detalle = "cuadrados sucesivos frente a producto repetido"
+    elif calculo == "traza":
+        if len(A) != len(A[0]):
+            raise C.error("BAD_INPUT", "la traza es de matrices cuadradas")
+        t = _limpia(_suma_lista(A[i][i] for i in range(len(A))))
+        return _finalizar(peticion, trace, f"tr A = {mx.pretty(t)}", aproximado=None,
+                          sello=V.Seal(V.VERIFIED, "suma de la diagonal", ""))
+    else:
+        raise C.error("BAD_INPUT", f"cálculo desconocido «{calculo}»")
+    return _finalizar(peticion, trace, txt(R), aproximado=None,
+                      sello=V.Seal(V.VERIFIED if ok else V.DISCREPANT, "operación exacta", detalle))
+
+
+C.registrar("vectores", _vectores)
+
+
+# ---------------------------------------------------------------------------
+# polinomios: factorizar, dividir, mcd (auditoría 2026-10-13)
+# ---------------------------------------------------------------------------
+
+def _poli_expr(c: list[Fraction], var: str) -> mx.Expr:
+    """Coeficientes (grado 0 primero) → expresión con potencias decrecientes."""
+    from academic_core.domain.engineering.mathlab import multiple as MI
+
+    total: mx.Expr | None = None
+    x = mx.Sym(var)
+    for k in range(len(c) - 1, -1, -1):
+        if c[k] == 0:
+            continue
+        t = mx.Num(c[k]) if k == 0 else (
+            (x if k == 1 else mx.Pow(x, mx.Num(Fraction(k)))) if c[k] == 1 else
+            mx.Mul(mx.Num(c[k]), x if k == 1 else mx.Pow(x, mx.Num(Fraction(k)))))
+        total = t if total is None else mx.Add(total, t)
+    return MI._bonito(total) if total is not None else mx.Num(Fraction(0))
+
+
+def _kronecker_cuadratico(p: list[Fraction]) -> list[Fraction] | None:
+    """Un factor x² + bx + c de p (entero, mónico tras escalar) por el método de
+    Kronecker: q(0) | p(0), q(1) | p(1), q(−1) | p(−1)."""
+    from itertools import product
+    from math import lcm
+
+    from academic_core.domain.engineering.mathlab import raices as RZ
+
+    m = lcm(*(x.denominator for x in p))
+    ent = [int(x * m) for x in p]
+
+    def divisores(v):
+        v = abs(v)
+        if v == 0 or v > 10 ** 6:
+            return None
+        ds = [d for d in range(1, v + 1) if v % d == 0]
+        return ds + [-d for d in ds]
+    vals = [RZ._eval([Fraction(x) for x in ent], t) for t in (0, 1, -1)]
+    ds = [divisores(int(v)) for v in vals]
+    if any(d is None for d in ds):
+        return None
+    for q0, q1, qm in product(*ds):
+        # q(t) = a t² + b t + c con q(0)=q0, q(1)=q1, q(−1)=qm
+        c = Fraction(q0)
+        a = Fraction(q1 + qm - 2 * q0, 2)
+        b = Fraction(q1 - qm, 2)
+        if a <= 0 or a.denominator != 1 or b.denominator != 1:
+            continue
+        cand = [c, b, a]
+        cociente, resto = RZ._divmod([Fraction(x) for x in ent], cand)
+        if all(r == 0 for r in RZ._recorta(resto) or [Fraction(0)]) and len(RZ._recorta(cociente)) > 1:
+            return cand
+    return None
+
+
+def _factores_q(p: list[Fraction]) -> tuple[Fraction, list[tuple[list[Fraction], int]]]:
+    """(constante, [(factor mónico, multiplicidad)]) sobre ℚ: raíces racionales,
+    factores cuadráticos por Kronecker, y lo que quede como irreducible."""
+    from collections import Counter
+
+    from academic_core.domain.engineering.mathlab import raices as RZ
+
+    p = RZ._recorta([Fraction(x) for x in p])
+    lider = p[-1]
+    resto = [x / lider for x in p]
+    factores: Counter = Counter()
+    while len(resto) > 1:
+        r = next((c for c in _candidatas(resto) if RZ._eval(resto, c) == 0), None)
+        if r is None:
+            break
+        factores[(-r, Fraction(1))] += 1
+        resto = RZ._divmod(resto, [-r, Fraction(1)])[0]
+    while len(resto) > 3:
+        q = _kronecker_cuadratico(resto)
+        if q is None:
+            break
+        q = [x / q[-1] for x in q]
+        factores[tuple(q)] += 1
+        resto = [x for x in RZ._divmod(resto, q)[0]]
+        resto = [x / resto[-1] for x in RZ._recorta(resto)]
+    if len(resto) > 1:
+        factores[tuple(resto)] += 1
+    return lider, [(list(f), m) for f, m in factores.items()]
+
+
+def _factorizar(peticion: C.Peticion) -> C.Resultado:
+    """``"x^4-1"`` o ``{"expr": ..., "var": "x", "cuerpo": "Q"|"R"|"C"}``: factorización
+    exacta; la comprobación expande el producto y lo compara con el original."""
+    from academic_core.domain.engineering.mathlab import multiple as MI
+    from academic_core.domain.engineering.mathlab import poly as P
+    from academic_core.domain.engineering.mathlab import raices as RZ
+
+    e = peticion.entrada
+    f = _expresion_de(e, "expr", "f") if isinstance(e, dict) else _expr(e)
+    libres = sorted(mx.variables(f))
+    var = str(e.get("var")) if isinstance(e, dict) and e.get("var") else (libres[0] if libres else "x")
+    cuerpo = str(e.get("cuerpo", "Q")).upper() if isinstance(e, dict) else "Q"
+    c = RZ._polinomio_de(f, var)
+    if c is None:
+        raise C.unsupported(f"{C.NO_EXACT}: solo polinomios en {var} con coeficientes racionales")
+    trace = Trace()
+    trace.metodo("factorizar.q", "raíces racionales (Ruffini), factores cuadráticos por "
+                 "Kronecker y, sobre ℝ o ℂ, las raíces de los cuadráticos",
+                 why="un polinomio con coeficientes racionales se factoriza primero sobre ℚ; "
+                     "lo que no se parte allí se parte en ℝ con el discriminante")
+    lider, factores = _factores_q(c)
+    piezas: list[tuple[mx.Expr, int]] = []
+    for fac, m in factores:
+        grado = len(fac) - 1
+        if cuerpo in ("R", "ℝ", "C", "ℂ") and grado == 2:
+            b, a2 = fac[1], fac[2]
+            disc = b * b - 4 * a2 * fac[0]
+            if disc >= 0 or cuerpo in ("C", "ℂ"):
+                raiz = mx.Root(2, mx.Num(disc)) if disc >= 0 else \
+                    mx.Mul(mx.Root(2, mx.Num(-disc)), mx.Const("i"))
+                for sg in (1, -1):
+                    r_ = MI._limpio(mx.Div(mx.Add(mx.Num(-b), mx.Mul(mx.Num(Fraction(sg)), raiz)),
+                                           mx.Num(2 * a2)))
+                    piezas.append((MI._bonito(mx.Sub(mx.Sym(var), r_)), m))
+                continue
+        if grado == 1:
+            piezas.append((_poli_expr(fac, var), m))
+        else:
+            piezas.append((_poli_expr(fac, var), m))
+    producto: mx.Expr | None = None
+    for fac, m in piezas:
+        t = fac if m == 1 else mx.Pow(fac, mx.Num(Fraction(m)))
+        producto = t if producto is None else mx.Mul(producto, t)
+    if lider != 1:
+        producto = mx.Mul(mx.Num(lider), producto) if producto is not None else mx.Num(lider)
+    producto = producto if producto is not None else mx.Num(lider)
+    trace.regla("factorizar.resultado", mx.pretty(producto))
+    # segundo camino: expandir y comparar (vale también con √ e i, numéricamente si hace falta)
+    try:
+        exacto = P.as_poly(MI._limpio(mx.Sub(producto, f))) == {}
+    except Exception:  # noqa: BLE001
+        exacto = False
+    sello = V.Seal(V.VERIFIED, "producto expandido = original", "") if exacto else \
+        V.verify_against(producto, f)
+    avisos = ()
+    if any(len(fac) > 3 for fac, _ in factores):
+        avisos = ("los factores de grado ≥ 3 que quedan no tienen raíces racionales ni factores "
+                  "cuadráticos racionales",)
+    return _finalizar(peticion, trace, mx.pretty(producto), aproximado=None, sello=sello,
+                      expr=producto, avisos=avisos)
+
+
+def _dividir_polinomios(peticion: C.Peticion) -> C.Resultado:
+    """``{"calculo": "dividir"|"mcd", "p": ..., "q": ..., "var": "x"}``."""
+    from academic_core.domain.engineering.mathlab import raices as RZ
+
+    e = peticion.entrada
+    if not isinstance(e, dict) or "p" not in e or "q" not in e:
+        raise C.error("BAD_INPUT", "se espera {'calculo': 'dividir'|'mcd', 'p': ..., 'q': ...}")
+    var = str(e.get("var") or "x")
+    a = RZ._polinomio_de(_expr(str(e["p"])), var)
+    b = RZ._polinomio_de(_expr(str(e["q"])), var)
+    if a is None or b is None:
+        raise C.error("BAD_INPUT", f"p y q tienen que ser polinomios en {var}")
+    a, b = RZ._recorta([Fraction(x) for x in a]), RZ._recorta([Fraction(x) for x in b])
+    if not b or all(x == 0 for x in b):
+        raise C.error("BAD_INPUT", "división por el polinomio nulo")
+    trace = Trace()
+    if str(e.get("calculo", "dividir")) == "mcd":
+        trace.metodo("polinomios.euclides", "algoritmo de Euclides con restos",
+                     why="mcd(p, q) = mcd(q, resto de p entre q) hasta resto 0")
+        g = RZ._mcd(a, b)
+        g = [x / g[-1] for x in RZ._recorta(g)]
+        ok = all(x == 0 for x in RZ._recorta(RZ._divmod(a, g)[1]) or [0]) and \
+            all(x == 0 for x in RZ._recorta(RZ._divmod(b, g)[1]) or [0])
+        return _finalizar(peticion, trace, f"mcd = {mx.pretty(_poli_expr(g, var))}",
+                          aproximado=None, sello=V.Seal(V.VERIFIED if ok else V.DISCREPANT,
+                                                        "divide a los dos", ""))
+    trace.metodo("polinomios.division", "división larga", why="p = q·c + r con grado r < grado q")
+    cociente, resto = RZ._divmod(a, b)
+    cociente, resto = RZ._recorta(cociente) or [Fraction(0)], RZ._recorta(resto) or [Fraction(0)]
+    # comprobación: q·c + r = p
+    prod = [Fraction(0)] * (len(b) + len(cociente))
+    for i, x in enumerate(b):
+        for j, y in enumerate(cociente):
+            prod[i + j] += x * y
+    for i, x in enumerate(resto):
+        prod[i] += x
+    ok = RZ._recorta(prod) == a
+    texto = (f"cociente = {mx.pretty(_poli_expr(cociente, var))}; "
+             f"resto = {mx.pretty(_poli_expr(resto, var))}")
+    return _finalizar(peticion, trace, texto, aproximado=None,
+                      sello=V.Seal(V.VERIFIED if ok else V.DISCREPANT, "q·c + r = p", ""))
+
+
+C.registrar("factorizar", _factorizar)
+C.registrar("polinomios", _dividir_polinomios)

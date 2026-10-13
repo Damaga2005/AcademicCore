@@ -11,6 +11,9 @@ from academic_core.domain.engineering.mathlab import verify as V
 
 EJEMPLOS = {
     "derivar": "x^3+2*x",
+    "vectores": {"calculo": "escalar", "u": [1, 2, 3], "v": [4, 5, 6]},
+    "factorizar": "x^3-6*x^2+11*x-6",
+    "polinomios": {"calculo": "mcd", "p": "x^3-1", "q": "x^2-1"},
     "gradiente": {"expr": "x^2*y"},
     "simplificar": "sin(x)^2+cos(x)^2",
     "transformar": {"expr": "sin(x+y)", "objetivo": "expandir"},
@@ -150,7 +153,8 @@ def test_un_plug_in_solo_mira_sus_operaciones_y_no_asciende_el_sello():
         assert vistos == ["racional"] and "circuitos" in r.sello.detail
         # a numeric-only answer stays numeric-only even if a plug-in agrees
         C.registrar_verificador("todo", lambda r: (True, "sí"))
-        n = ML.calcular(ML.Peticion("igualdad", {"a": "sin(x)^2 + cos(x)^2", "b": "1"}))
+        # (sen² + cos² = 1 ya se demuestra exacto: √(x²) = |x| sigue siendo solo numérico)
+        n = ML.calcular(ML.Peticion("igualdad", {"a": "sqrt(x^2)", "b": "abs(x)"}))
         assert n.sello.verdict == V.NUMERIC_ONLY
     finally:
         C.withdraw_verificador("circuitos")
@@ -160,14 +164,14 @@ def test_un_plug_in_solo_mira_sus_operaciones_y_no_asciende_el_sello():
 def test_un_plug_in_roto_o_que_no_aplica_no_verifica_nada():
     try:
         C.registrar_verificador("no_aplica", lambda r: None)
-        n = ML.calcular(ML.Peticion("igualdad", {"a": "sin(x)^2 + cos(x)^2", "b": "1"}))
+        n = ML.calcular(ML.Peticion("igualdad", {"a": "sqrt(x^2)", "b": "abs(x)"}))
         assert n.sello.verdict == V.NUMERIC_ONLY
         C.withdraw_verificador("no_aplica")
 
         def roto(_):
             raise RuntimeError("falta el módulo")
         C.registrar_verificador("roto", roto)
-        n = ML.calcular(ML.Peticion("igualdad", {"a": "sin(x)^2 + cos(x)^2", "b": "1"}))
+        n = ML.calcular(ML.Peticion("igualdad", {"a": "sqrt(x^2)", "b": "abs(x)"}))
         assert n.sello.verdict == V.NUMERIC_ONLY and any("roto" in a for a in n.avisos)
     finally:
         C.withdraw_verificador("no_aplica")

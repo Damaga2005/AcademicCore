@@ -155,6 +155,55 @@ def _sec_lineal(e: mx.Expr, var: str):
     return None
 
 
+def _reduccion_sec(f: mx.Expr, var: str):
+    """c·secⁿ(au + b) / c·cscⁿ(…) con n entero 2..10 por reducción."""
+    from academic_core.domain.engineering.mathlab import cuasipolinomios as Q
+
+    c: mx.Expr = mx.Num(1)
+    n_ = f
+    if isinstance(n_, mx.Mul) and not mx.depends(n_.left, var):
+        c, n_ = n_.left, n_.right
+    if isinstance(n_, mx.Div) and not mx.depends(n_.left, var) and isinstance(n_.right, mx.Pow) \
+            and isinstance(n_.right.base, mx.Call) and n_.right.base.name in ("cos", "sin"):
+        # 1/cosⁿ u = secⁿ u (así llega tras la limpieza)
+        c = mx.Mul(c, n_.left)
+        b = n_.right.base
+        n_ = mx.Pow(mx.Call("sec" if b.name == "cos" else "csc", b.args), n_.right.exponent)
+    if isinstance(n_, mx.Pow) and isinstance(n_.base, mx.Div) and not mx.depends(n_.base.left, var) \
+            and isinstance(n_.base.right, mx.Call) and n_.base.right.name in ("cos", "sin") \
+            and mx.exact_value(n_.base.left) == 1:
+        b = n_.base.right                     # (1/cos u)ⁿ
+        n_ = mx.Pow(mx.Call("sec" if b.name == "cos" else "csc", b.args), n_.exponent)
+    if not (isinstance(n_, mx.Pow) and isinstance(n_.base, mx.Call)
+            and n_.base.name in ("sec", "csc")):
+        return None
+    k = mx.exact_value(n_.exponent)
+    if not isinstance(k, Fraction) or k.denominator != 1 or not 2 <= k <= 10:
+        return None
+    nombre, u = n_.base.name, n_.base.args[0]
+    lin = Q._lineal(u, var)
+    if lin is None or Q.es_cero(lin[0]):
+        return None
+    a = lin[0]
+    s_, co = (mx.Call("sec", (u,)), mx.Call("tan", (u,))) if nombre == "sec" else \
+        (mx.Call("csc", (u,)), mx.Call("cot", (u,)))
+    signo = 1 if nombre == "sec" else -1
+
+    def I(m: int) -> mx.Expr:
+        if m == 0:
+            return mx.Sym(var)
+        if m == 1:
+            if nombre == "sec":
+                return mx.Div(mx.Call("ln", (mx.Call("abs", (mx.Add(s_, co),)),)), a)
+            return mx.Div(mx.Neg(mx.Call("ln", (mx.Call("abs", (mx.Add(s_, co),)),))), a)
+        if m == 2:
+            return mx.Div(mx.Mul(mx.Num(Fraction(signo)), co), a)
+        t1 = mx.Div(mx.Mul(mx.Num(Fraction(signo)), mx.Mul(mx.Pow(s_, mx.Num(Fraction(m - 2))), co)),
+                    mx.Mul(mx.Num(Fraction(m - 1)), a))
+        return mx.Add(t1, mx.Mul(mx.Num(Fraction(m - 2, m - 1)), I(m - 2)))
+    return _limpio(mx.Mul(c, I(int(k))))
+
+
 def _tabla_sec(f: mx.Expr, var: str, profundidad: int):
     """∫ de sumas con términos c·sec(ax + b), c·csc(ax + b) (el resto, por primitiva)."""
     terminos = []
@@ -205,6 +254,25 @@ def primitiva(f: mx.Expr, var: str, trace: Trace | None = None, profundidad: int
     f = _limpio(f)
     from academic_core.domain.engineering.mathlab import multiple as MI
 
+    if isinstance(f, mx.Call) and f.name == "abs":
+        from academic_core.domain.engineering.mathlab import cuasipolinomios as Q
+
+        lin = Q._lineal(f.args[0], var)
+        if lin is not None and not Q.es_cero(lin[0]):
+            u = f.args[0]
+            F = _limpio(mx.Div(mx.Mul(u, f), mx.Mul(mx.Num(2), lin[0])))
+            if comprueba(F, f, var):
+                trace.regla("integral.abs_lineal", f"∫ {mx.text(f)} d{var} = {mx.text(F)}",
+                            why="|u| = u·sgn(u) con u lineal: la primitiva u·|u|/(2a) vale "
+                                "a ambos lados del cero y es derivable en él")
+                return F
+    red = _reduccion_sec(f, var)
+    if red is not None and comprueba(red, f, var):
+        trace.regla("integral.reduccion_sec", f"∫ {mx.text(f)} d{var} = {mx.text(red)}",
+                    why="fórmula de reducción ∫secⁿu = secⁿ⁻²u·tan u/(n−1) + (n−2)/(n−1)·∫secⁿ⁻²u "
+                        "(y la análoga para csc), en vez del cambio t = tan(u/2), que da una "
+                        "forma correcta pero ilegible")
+        return red
     tabla = _tabla_sec(f, var, profundidad)
     if tabla is not None and comprueba(tabla, f, var):
         trace.regla("integral.tabla_sec", f"∫ {mx.text(f)} d{var} = {mx.text(tabla)}",

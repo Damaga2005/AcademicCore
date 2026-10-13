@@ -140,6 +140,132 @@ def _exponenciales(f: mx.Expr, var: str):
     return out
 
 
+def _por_binomio(f: mx.Expr, var: str, trace: Trace) -> Resultado | None:
+    """a·xⁿ + b·xᵐ = 0 (m < n): x = 0 si m > 0, y xⁿ⁻ᵐ = −b/a con su raíz exacta
+    (x³ = 2 → ∛2; antes salía ≈ 1,2599 «solo numérico», auditoría 2026-10-12)."""
+    from academic_core.domain.engineering.mathlab import raices as RZ
+
+    c = RZ._polinomio_de(f, var)
+    if c is None:
+        return None
+    c = RZ._recorta(c)
+    usados = [k for k, v in enumerate(c) if v != 0]
+    if len(usados) != 2 or usados[1] - usados[0] < 3:
+        return None          # grado ≤ 2 tras sacar factor: los casos de raíces ya lo hacen
+    m, n = usados
+    a, b = Fraction(c[n]), Fraction(c[m])
+    k = n - m
+    q = -b / a
+    sols = [Solucion(mx.Num(Fraction(0)), 0.0)] if m > 0 else []
+
+    def raiz(v: Fraction) -> mx.Expr:
+        return _limpio(mx.Root(k, mx.Num(v)))
+    if k % 2:
+        e = raiz(abs(q)) if q > 0 else _limpio(mx.Neg(raiz(-q)))
+        sols.append(Solucion(e, math.copysign(abs(float(q)) ** (1 / k), float(q))))
+    elif q > 0:
+        e = raiz(q)
+        v = float(q) ** (1 / k)
+        sols += [Solucion(_limpio(mx.Neg(e)), -v), Solucion(e, v)]
+    trace.regla("ecuacion.binomio", f"{var}^{k} = {q}: raíz {k}-ésima real exacta",
+                why="una ecuación binomia se resuelve con la raíz n-ésima: una sola real "
+                    "si n es impar, ± si n es par y el segundo miembro es positivo")
+    return Resultado(tuple(sorted(sols, key=lambda s_: s_.valor)), True, "ecuación binomia")
+
+
+def _por_cardano(f: mx.Expr, var: str, trace: Trace) -> Resultado | None:
+    """Polinomios de grado 3 o 4 sin raíz racional: raíces reales exactas por Cardano
+    (forma trigonométrica si son tres reales) o Ferrari (x³ − 3x + 1 = 0 salía ≈)."""
+    from academic_core.domain.engineering.mathlab import cubica as CU
+    from academic_core.domain.engineering.mathlab import raices as RZ
+
+    c = RZ._polinomio_de(f, var)
+    if c is None:
+        return None
+    c = RZ._recorta([Fraction(x) for x in c])
+    if len(c) not in (4, 5) or any(x.denominator > 10 ** 6 for x in c):
+        return None
+    # si tiene raíz racional, los casos de raíces ya lo hacen mejor
+    from academic_core.domain.engineering.mathlab import calculators as K
+
+    if any(RZ._eval(c, r) == 0 for r in K._candidatas(c)):
+        return None
+    try:
+        trozos = CU.raices(c) if len(c) == 4 else CU.raices_cuartica(c)
+    except (UnsupportedError, ValidationError, ArithmeticError):
+        return None
+    sols = []
+    for t in trozos:
+        if t[0] != "real":
+            continue
+        v = mx.valor_real(t[1], {})
+        if v is not None:
+            sols.append(Solucion(t[1], v))
+    trace.regla("ecuacion.cardano" if len(c) == 4 else "ecuacion.ferrari",
+                "grado " + str(len(c) - 1) + " sin raíces racionales: fórmula por radicales",
+                why="Cardano (con la forma trigonométrica cuando las tres raíces son reales) o "
+                    "Ferrari: raíces exactas, no aproximadas")
+    return Resultado(tuple(sorted(sols, key=lambda s_: s_.valor)), True, "fórmula por radicales")
+
+
+def _por_bases_distintas(f: mx.Expr, var: str, trace: Trace) -> Resultado | None:
+    """A·b₁^(p₁) = B·b₂^(p₂) con exponentes lineales: ln de ambos lados es lineal en x
+    (2ˣ = 3^(x−1) → x = ln 3/(ln 3 − ln 2))."""
+    from academic_core.domain.engineering.mathlab import cuasipolinomios as Q
+
+    if not isinstance(f, mx.Sub):
+        return None
+
+    def ln_lineal(e):
+        """ln e = α·x + β (α, β expresiones constantes) si e es producto de c^(lineal)."""
+        if isinstance(e, mx.Mul):
+            a1, a2 = ln_lineal(e.left), ln_lineal(e.right)
+            if a1 is None or a2 is None:
+                return None
+            return mx.Add(a1[0], a2[0]), mx.Add(a1[1], a2[1])
+        if isinstance(e, mx.Div):
+            a1, a2 = ln_lineal(e.left), ln_lineal(e.right)
+            if a1 is None or a2 is None:
+                return None
+            return mx.Sub(a1[0], a2[0]), mx.Sub(a1[1], a2[1])
+        if not mx.depends(e, var):
+            v = mx.valor_real(e, {})
+            if v is None or v <= 0:
+                return None
+            return mx.Num(Fraction(0)), mx.Call("ln", (e,))
+        if isinstance(e, mx.Pow) and not mx.depends(e.base, var):
+            bv = mx.valor_real(e.base, {})
+            lin = Q._lineal(e.exponent, var)
+            if bv is None or bv <= 0 or lin is None:
+                return None
+            lb = mx.Call("ln", (e.base,))
+            return mx.Mul(lin[0], lb), mx.Mul(lin[1], lb)
+        if isinstance(e, mx.Call) and e.name == "exp":
+            lin = Q._lineal(e.args[0], var)
+            return None if lin is None else (lin[0], lin[1])
+        return None
+    izq, der = ln_lineal(f.left), ln_lineal(f.right)
+    if izq is None or der is None:
+        return None
+    if not any(isinstance(n, mx.Pow) and mx.depends(n.exponent, var) for n in (f.left, f.right)) \
+            and "exp" not in mx.text(f):
+        return None
+    alfa = _limpio(mx.Sub(izq[0], der[0]))
+    beta = _limpio(mx.Sub(der[1], izq[1]))
+    va = mx.valor_real(alfa, {})
+    if va is None or abs(va) < 1e-15:
+        return None
+    x = _limpio(mx.Div(beta, alfa))
+    v = mx.valor_real(x, {})
+    if v is None:
+        return None
+    trace.regla("ecuacion.ln_ambos", f"ln de ambos miembros: ({mx.text(alfa)})·{var} = "
+                                     f"{mx.text(beta)} ⇒ {var} = {mx.text(x)}",
+                why="los dos miembros son positivos y producto de potencias con exponente "
+                    "lineal: su logaritmo es lineal en la incógnita")
+    return Resultado((Solucion(x, float(v)),), True, "logaritmo de ambos miembros")
+
+
 def _por_exponencial(f: mx.Expr, var: str, trace: Trace) -> Resultado | None:
     from academic_core.domain.engineering.mathlab import raices as RZ
 
@@ -639,7 +765,9 @@ def resolver(f: mx.Expr, var: str = "x", trace: Trace | None = None) -> Resultad
             raise _no("identidad 0 = 0: toda x del dominio es solución")
         trace.regla("ecuacion.constante", "la incógnita no aparece y no es 0 = 0")
         return Resultado((), True, "sin incógnita")
-    for nombre, metodo in (("exponencial", _por_exponencial), ("logaritmo", _por_logaritmo),
+    for nombre, metodo in (("binomio", _por_binomio), ("cardano", _por_cardano),
+                           ("bases_distintas", _por_bases_distintas),
+                           ("exponencial", _por_exponencial), ("logaritmo", _por_logaritmo),
                            ("radicales", _por_radicales), ("lambert", _por_lambert)):
         try:
             r = metodo(f, var, trace)

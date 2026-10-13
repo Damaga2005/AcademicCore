@@ -1308,6 +1308,22 @@ def dominio(e: mx.Expr, var: str = "x") -> D.Conjunto:
     # porque los huecos de mas abajo son los de UN periodo, y quitarlos de
     # toda la recta solo es correcto si se le dice a la recta que se repite.
     dominio_periodo = D.periodo_minimo(e, var)
+    if dominio_periodo is None and D.periodo(e) is not None:
+        # 2·sen x·cos x/sen 2x vale 1 donde existe: sin periodo mínimo como función,
+        # pero sus huecos (kπ/2) sí se repiten. Sin declararlo, el texto publicaba
+        # los de un periodo como si fueran todos (auditoría 2026-10-12): se toma el
+        # periodo de los denominadores
+        from math import gcd
+
+        for den in D.denominadores(e):
+            per = D.periodo_minimo(den, var) if mx.depends(den, var) else None
+            if per:
+                dominio_periodo = per if dominio_periodo is None else Fraction(
+                    dominio_periodo.numerator * per.numerator
+                    // gcd(dominio_periodo.numerator, per.numerator),
+                    gcd(dominio_periodo.denominator, per.denominator))
+        if dominio_periodo is None:
+            dominio_periodo = D.periodo(e)
 
 
     for denominador in D.denominadores(e):
