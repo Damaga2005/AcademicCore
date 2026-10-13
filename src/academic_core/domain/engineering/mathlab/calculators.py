@@ -1030,24 +1030,25 @@ def _lineal(peticion: C.Peticion) -> C.Resultado:
     from academic_core.domain.engineering.mathlab import teoremas_lineales as TL
 
     e = peticion.entrada
-    if not isinstance(e, dict) or "calculo" not in e or ("matriz" not in e and "a" not in e):
+    if not isinstance(e, dict):
+        raise C.error("BAD_INPUT", "se espera un diccionario con los datos")
+    calculo = str(e.get("calculo") or e.get("operacion") or e.get("teorema") or "")
+    if not calculo:
         raise C.error("BAD_INPUT", "se espera {'calculo': ..., 'matriz': ..., 'cuerpo': ...}; "
-                      "cálculos: rango, determinante, inversa, nucleo, sistema, producto, suma, "
-                      "traspuesta, potencia, traza")
-    if str(e.get("calculo")) in ("producto", "suma", "traspuesta", "potencia", "traza"):
-        return _matrices_ops(peticion, e, str(e["calculo"]))
-    if _con_letras(e.get("matriz")) or _con_letras(e.get("b") or []):
+                                   "cálculos: rango, determinante, inversa, nucleo, sistema")
+    if calculo in ("suma", "traspuesta"):
+        return _matrices_ops(peticion, e, calculo)
+    if calculo in ("determinante", "inversa", "sistema") and (
+            _con_letras(e.get("matriz")) or _con_letras(e.get("b") or [])):
         return _lineal_simbolico(peticion, e)
-    K = L.cuerpo(e.get("cuerpo"))
     trace = Trace()
+    K = L.cuerpo(e.get("cuerpo"))
     if isinstance(K, L.Reales) and _todo_racional([e.get("matriz"), e.get("b", [])]):
         # una matriz de ℝ con datos racionales se calcula exacta en ℚ ⊂ ℝ: [[1,2],[3,4]]⁻¹
         # salía «1.5, −0.5» con sello solo numérico (auditoría 2026-10-12)
         K = L.Racionales()
         trace.regla("lineal.exacto", "todos los datos son racionales: se calcula exacto en ℚ ⊂ ℝ",
                     why="el resultado en ℝ es el mismo y no arrastra redondeo")
-    A = L.matriz(e["matriz"], K)
-    calculo = str(e["calculo"])
     _METODO_LINEAL = {
         "rango": ("rango por eliminación de Gauss-Jordan",
                   "el rango es el número de pivotes, y la eliminación los "
@@ -1157,6 +1158,8 @@ def _lineal(peticion: C.Peticion) -> C.Resultado:
         matriz = e.get("matriz") if "matriz" in e else e.get("A") if "A" in e else e.get("matriz_a")
         if matriz is None:
             raise C.error("BAD_INPUT", "falta 'matriz' para «potencia»")
+        if "k" not in e and "n" in e:
+            e = {**e, "k": e["n"]}          # alias de la auditoría 2026-10-12
         if "k" not in e:
             raise C.error("BAD_INPUT", "falta el exponente 'k' para «potencia»")
         try:
@@ -2497,8 +2500,8 @@ def _calc_limite(peticion: C.Peticion) -> C.Resultado:
         except Exception:  # noqa: BLE001
             igual = False
         if not igual:
-            raise C.unsupported(f"{C.NO_EXACT}: el resto de Stirling cambia el límite")
-        trace.regla("limite.stirling_resto", "con el resto de Stirling θ/(12k) el límite no "
+            raise C.unsupported(f"{C.NO_EXACT}: el resto de la serie de ln k! cambia el límite")
+        trace.regla("limite.stirling_resto", "con el resto de la serie de ln k! θ/(12k) el límite no "
                     "cambia", why="ln k! = ln(√(2πk)(k/e)^k) + θ/(12k), 0 < θ < 1")
     if moivre:
         ok, detalle = _comprueba_factoriales(texto_expr, var, r)
