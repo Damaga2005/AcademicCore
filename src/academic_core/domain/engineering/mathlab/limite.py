@@ -1167,6 +1167,8 @@ class Limite:
     expr: mx.Expr | None
     laterales: tuple[tuple[str, str], ...] = ()
     indeterminacion: str = ""
+    procedimiento: tuple[str, ...] = ()
+    metodo: str = ""
 
     def texto(self) -> str:
         if self.laterales and self.valor == "no existe":
@@ -1422,7 +1424,8 @@ def _limite_externo(expresion: mx.Expr, var: str, punto: str, lado: str = "",
                             "exacto (ln de productos y potencias) antes de buscar órdenes")
             for paso in t2:
                 trace.steps.append(paso)
-            return Limite(r.valor, r.expr, r.laterales, tipo0 or r.indeterminacion)
+            return Limite(r.valor, r.expr, r.laterales, tipo0 or r.indeterminacion,
+                          r.procedimiento, r.metodo)
         except (NoSe, UnsupportedError):
             pass
     try:
@@ -1548,9 +1551,28 @@ def _limite(expresion: mx.Expr, var: str, punto: str, lado: str, trace: Trace) -
         resultados.append((s, texto, valor))
     if len(resultados) == 2 and not _iguales(resultados[0], resultados[1]):
         laterales = tuple(("la derecha" if s > 0 else "la izquierda", v) for s, v, _ in resultados)
-        return Limite("no existe", None, laterales, tipo)
+        pasos_lat = (
+            f"Límite por la derecha: {resultados[0][1]}",
+            f"Límite por la izquierda: {resultados[1][1]}",
+            "Los límites laterales no coinciden, por lo que el límite bilateral no existe.",
+        )
+        return Limite("no existe", None, laterales, tipo, pasos_lat, "laterales")
     _, texto, valor = resultados[0]
-    return Limite(texto, valor, (), tipo)
+    proc_pasos: tuple[str, ...] = ()
+    proc_metodo: str = ""
+    try:
+        from academic_core.domain.engineering.mathlab import limites_metodos as LM_met
+        if not LM_met._RESOLVIENDO:
+            p_res = LM_met.resolver_limite_completo(expresion, var, punto, lado)
+            if p_res and p_res.pasos:
+                proc_pasos = tuple(p_res.como_lineas())
+                proc_metodo = p_res.metodo
+                for paso in p_res.pasos:
+                    trace.regla(paso.regla or f"limite.{proc_metodo}", paso.titulo,
+                                before=paso.antes, after=paso.despues, why=paso.justificacion)
+    except Exception:
+        pass
+    return Limite(texto, valor, (), tipo, proc_pasos, proc_metodo)
 
 
 def _iguales(a, b) -> bool:
