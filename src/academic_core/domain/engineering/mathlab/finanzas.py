@@ -163,6 +163,8 @@ def tir(flujos: list, trace: Trace | None = None) -> dict:
     trace.hipotesis("sen.tir_descartes",
                     f"{n} cambio(s) de signo" + (" ⇒ TIR única" if n == 1 else ""),
                     "cumple" if n == 1 else "varias TIR posibles (se avisa)")
+    if not any(F):
+        raise _error("BAD_INPUT", "hacen falta flujos de caja (al menos uno no nulo)")
     if n == 0:
         # todos los flujos del mismo signo: VAN(r) = Σ F_t/(1+r)^t tiene ese signo
         # para todo r > −1, así que no se anula nunca (rechazo correcto, no carencia)
