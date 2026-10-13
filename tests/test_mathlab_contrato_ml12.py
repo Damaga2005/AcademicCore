@@ -16,6 +16,8 @@ EJEMPLOS = {
     "transformar": {"expr": "sin(x+y)", "objetivo": "expandir"},
     "modular": {"calculo": "inverso", "a": 3, "n": 11},
     "lineal": {"calculo": "determinante", "matriz": [[1, 2], [3, 4]]},
+    "matriz": {"calculo": "multiplicar", "matriz": [[1, 2], [3, 4]], "B": [[1, 0], [0, 1]]},
+    "teorema_lineal": {"teorema": "cayley_hamilton", "matriz": [[1, 2], [3, 4]]},
     "racional": {"expr": "(s^2-1)/(s-1)", "var": "s"},
     "evaluar": {"expr": "x^2", "valores": {"x": 3}},
     "igualdad": {"a": "(x^2-1)/(x-1)", "b": "x+1"},

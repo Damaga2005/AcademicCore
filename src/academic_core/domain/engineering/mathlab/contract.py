@@ -303,6 +303,9 @@ class Peticion:
             raise error("BAD_LEVEL", f"nivel de detalle desconocido: {self.nivel!r}")
 
 
+peticion = Peticion
+
+
 # ---------------------------------------------------------------------------
 # registry
 # ---------------------------------------------------------------------------

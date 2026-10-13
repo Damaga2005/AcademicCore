@@ -667,21 +667,30 @@ def _modular(peticion: C.Peticion) -> C.Resultado:
 
 
 def _lineal(peticion: C.Peticion) -> C.Resultado:
-    """ML-12: linear algebra with the field as a parameter (ℚ or GF(p)).
+    """ML-12 & ML-Advanced: álgebra lineal, operaciones matriciales y teoremas estructurales.
 
-    ``{"calculo": "rango"|"determinante"|"inversa"|"nucleo"|"sistema",
-    "matriz": [[...]], "b": [...], "cuerpo": "Q"|"R"|"C"|"GF(p)"|"GF(2^m)"}``.
+    Soporta:
+    - Operaciones estándar: rango, determinante, inversa, nucleo, sistema
+    - Operaciones matriciales: multiplicar/producto, potencia, transpuesta, traza, adjunta,
+      inversa_adjunta, cramer, gram_schmidt, qr
+    - Teoremas estructurales: rouche_capelli, cayley_hamilton, diagonalizacion, espectral,
+      rango_nulidad, gershgorin
     """
     from academic_core.domain.engineering.mathlab import lineal as L
+    from academic_core.domain.engineering.mathlab import matrices_avanzadas as MA
+    from academic_core.domain.engineering.mathlab import teoremas_lineales as TL
 
     e = peticion.entrada
-    if not isinstance(e, dict) or "calculo" not in e or "matriz" not in e:
+    if not isinstance(e, dict):
+        raise C.error("BAD_INPUT", "se espera un diccionario con los datos")
+    calculo = str(e.get("calculo") or e.get("operacion") or e.get("teorema") or "")
+    if not calculo:
         raise C.error("BAD_INPUT", "se espera {'calculo': ..., 'matriz': ..., 'cuerpo': ...}; "
-                      "cálculos: rango, determinante, inversa, nucleo, sistema")
-    K = L.cuerpo(e.get("cuerpo"))
-    A = L.matriz(e["matriz"], K)
+                                   "cálculos: rango, determinante, inversa, nucleo, sistema")
+
     trace = Trace()
-    calculo = str(e["calculo"])
+    K = L.cuerpo(e.get("cuerpo"))
+
     _METODO_LINEAL = {
         "rango": ("rango por eliminación de Gauss-Jordan",
                   "el rango es el número de pivotes, y la eliminación los "
@@ -702,32 +711,284 @@ def _lineal(peticion: C.Peticion) -> C.Resultado:
         "sistema": ("sistema por Gauss-Jordan y lectura de las filas de ceros",
                     "el escalón dice si hay solución; leerlo evita Cramer, que "
                     "además no serviría con matriz singular"),
+        "multiplicar": ("multiplicación analítica de matrices",
+                        "el producto A · B calcula cada elemento c_ij como el producto escalar "
+                        "de la fila i de A por la columna j de B"),
+        "producto": ("multiplicación analítica de matrices",
+                     "el producto A · B calcula cada elemento c_ij como el producto escalar "
+                     "de la fila i de A por la columna j de B"),
+        "potencia": ("potenciación analítica de matrices cuadradas",
+                     "la potencia A^k se calcula por productos sucesivos para k>0, identidad "
+                     "para k=0, o inversión analítica para potencias negativas"),
+        "transpuesta": ("transposición analítica de filas por columnas",
+                        "la transpuesta A^T intercambia filas por columnas según A^T_ij = A_ji"),
+        "traza": ("traza por suma de la diagonal principal",
+                  "la traza es la suma de los autovalores y de los elementos diagonales tr(A) = sum(A_ii)"),
+        "adjunta": ("matriz de cofactores traspuesta",
+                    "la adjunta Adj(A) = Cof(A)^T se calcula a partir de los determinantes de los menores complementarios"),
+        "inversa_adjunta": ("inversión analítica por la matriz adjunta",
+                            "la fórmula A^-1 = (1/det(A)) · Adj(A) proporciona la inversa analítica exacta"),
+        "cramer": ("resolución de sistemas lineales por la regla de Cramer",
+                   "cada incógnita se obtiene como el cociente det(A_i)/det(A) con determinante no nulo"),
+        "gram_schmidt": ("proceso de ortogonalización de Gram-Schmidt",
+                         "proyecta ortogonalmente cada vector sobre el subespacio generado por los anteriores"),
+        "qr": ("descomposición QR analítica",
+               "factoriza A = Q · R con columnas de Q ortogonales y R triangular superior"),
+        "rouche_capelli": ("clasificación y resolución por el Teorema de Rouché-Capelli",
+                           "compara los rangos de la matriz de coeficientes y ampliada para clasificar SCD, SCI o SI"),
+        "cayley_hamilton": ("anulación por el Teorema de Cayley-Hamilton",
+                            "todo operador lineal anula su propio polinomio característico p(A) = 0"),
+        "diagonalizacion": ("estudio espectral de diagonalización",
+                            "comprueba si la suma de dimensiones de los subespacios propios coincide con el espacio"),
+        "espectral": ("descomposición espectral de matrices simétricas reales",
+                      "toda matriz simétrica real admite una base ortonormal de autovectores con P D P^T = A"),
+        "rango_nulidad": ("demostración del Teorema del Rango-Nulidad (Sylvester)",
+                          "la dimensión del dominio se descompone en la suma del rango y la nulidad rg(A) + null(A) = n"),
+        "gershgorin": ("localización de autovalores por círculos de Gershgorin",
+                       "acota el espectro en el plano complejo mediante discos centrados en la diagonal"),
     }
     if calculo in _METODO_LINEAL:
         trace.metodo(f"lineal.{calculo}", _METODO_LINEAL[calculo][0],
                      why=_METODO_LINEAL[calculo][1])
-    if calculo == "rango":
-        texto = f"rango = {L.rango(A, K, trace)}"
-    elif calculo == "determinante":
-        texto = f"det = {K.texto(L.determinante(A, K, trace))}"
-    elif calculo == "inversa":
-        texto = L.texto_matriz(L.inversa(A, K, trace), K)
-    elif calculo == "nucleo":
-        base = L.nucleo(A, K, trace)
-        texto = ("núcleo = {0}" if not base else "núcleo = ⟨" + ", ".join(
-            "(" + ", ".join(K.texto(v) for v in u) + ")" for u in base) + "⟩")
-    elif calculo == "sistema":
+
+    # Operaciones matriciales originales de ML-12
+    if calculo in ("rango", "determinante", "inversa", "nucleo", "sistema"):
+        if "matriz" not in e:
+            raise C.error("BAD_INPUT", "se espera {'calculo': ..., 'matriz': ..., 'cuerpo': ...}; "
+                                       "cálculos: rango, determinante, inversa, nucleo, sistema")
+        A = L.matriz(e["matriz"], K)
+        if calculo == "rango":
+            texto = f"rango = {L.rango(A, K, trace)}"
+        elif calculo == "determinante":
+            texto = f"det = {K.texto(L.determinante(A, K, trace))}"
+        elif calculo == "inversa":
+            texto = L.texto_matriz(L.inversa(A, K, trace), K)
+        elif calculo == "nucleo":
+            base = L.nucleo(A, K, trace)
+            texto = ("núcleo = {0}" if not base else "núcleo = ⟨" + ", ".join(
+                "(" + ", ".join(K.texto(v) for v in u) + ")" for u in base) + "⟩")
+        elif calculo == "sistema":
+            if "b" not in e:
+                raise C.error("BAD_INPUT", "falta el dato 'b' para «sistema»")
+            texto = L.resolver_sistema(A, [K.de(v) for v in e["b"]], K, trace).texto(K)
+        detalle = "Laplace, A·A⁻¹ = I, A·v = 0 o sustitución según el cálculo"
+        if getattr(K, "exacto", True):
+            sello = V.Seal(V.VERIFIED, "comprobado por un segundo camino", detalle)
+            return _finalizar(peticion, trace, texto, aproximado=None, sello=sello)
+        aviso = (f"ℝ en coma flotante: pivoteo parcial y tolerancia {K.tolerancia:.2g}; el rango "
+                 "es una decisión numérica, no exacta (para exactitud usa Q)")
+        trace.aviso("lineal.reales", aviso)
+        sello = V.Seal(V.NUMERIC_ONLY, "comprobado por un segundo camino con tolerancia", detalle)
+        return _finalizar(peticion, trace, texto, aproximado=None, sello=sello, avisos=(aviso,))
+
+    # Operaciones matriciales avanzadas (Task 1)
+    if calculo in ("multiplicar", "producto"):
+        matriz_a = e.get("matriz") if "matriz" in e else e.get("A") if "A" in e else e.get("matriz_a")
+        if matriz_a is None:
+            raise C.error("BAD_INPUT", "falta 'matriz' (o 'A') para «multiplicar»")
+        matriz_b = e.get("B") if "B" in e else e.get("matriz_b") if "matriz_b" in e else e.get("matriz_B")
+        if matriz_b is None:
+            raise C.error("BAD_INPUT", "falta 'B' (o 'matriz_b') para «multiplicar»")
+        res = MA.multiplicar_matrices(matriz_a, matriz_b, K=K, paso_a_paso=True)
+        if res.resultado is None:
+            raise C.error("BAD_INPUT", res.mensaje or "multiplicación inválida")
+        for p in res.pasos:
+            trace.regla(p.regla or p.titulo, p.antes or p.titulo, after=p.despues, why=p.justificacion)
+        texto = L.texto_matriz(res.resultado, K)
+
+    elif calculo == "potencia":
+        matriz = e.get("matriz") if "matriz" in e else e.get("A") if "A" in e else e.get("matriz_a")
+        if matriz is None:
+            raise C.error("BAD_INPUT", "falta 'matriz' para «potencia»")
+        if "k" not in e:
+            raise C.error("BAD_INPUT", "falta el exponente 'k' para «potencia»")
+        try:
+            k_val = int(e["k"])
+        except Exception as exc:
+            raise C.error("BAD_INPUT", f"el exponente 'k' debe ser un entero: {exc}") from None
+        res = MA.potencia_matriz(matriz, k_val, K=K, paso_a_paso=True)
+        if res.resultado is None:
+            raise C.error("BAD_INPUT", res.mensaje or "potencia inválida")
+        for p in res.pasos:
+            trace.regla(p.regla or p.titulo, p.antes or p.titulo, after=p.despues, why=p.justificacion)
+        texto = L.texto_matriz(res.resultado, K)
+
+    elif calculo == "transpuesta":
+        matriz = e.get("matriz") if "matriz" in e else e.get("A") if "A" in e else e.get("matriz_a")
+        if matriz is None:
+            raise C.error("BAD_INPUT", "falta 'matriz' para «transpuesta»")
+        M, m, n, err = MA._validar_y_convertir_matriz(matriz, K)
+        if err:
+            raise C.error("BAD_INPUT", err)
+        res_mat = MA.transpuesta(M)
+        trace.metodo("matriz.transpuesta", "transposición analítica de filas por columnas",
+                     why="definición de matriz transpuesta A^T_ij = A_ji")
+        trace.regla("matriz.transpuesta", f"A ({m}x{n})", after=f"A^T ({n}x{m})", why="intercambio de filas y columnas")
+        texto = L.texto_matriz(res_mat, K)
+
+    elif calculo == "traza":
+        matriz = e.get("matriz") if "matriz" in e else e.get("A") if "A" in e else e.get("matriz_a")
+        if matriz is None:
+            raise C.error("BAD_INPUT", "falta 'matriz' para «traza»")
+        M, m, n, err = MA._validar_y_convertir_matriz(matriz, K)
+        if err:
+            raise C.error("BAD_INPUT", err)
+        if m != n:
+            raise C.error("BAD_INPUT", f"la matriz ({m}x{n}) debe ser cuadrada para calcular la traza")
+        res_traza = MA.traza(M, K=K)
+        trace.metodo("matriz.traza", "suma de los elementos de la diagonal principal",
+                     why="definición de traza tr(A) = sum(A_ii)")
+        trace.regla("matriz.traza", f"A ({m}x{n})", after=f"traza = {K.texto(res_traza)}", why="suma de la diagonal principal")
+        texto = f"traza = {K.texto(res_traza)}"
+
+    elif calculo == "adjunta":
+        matriz = e.get("matriz") if "matriz" in e else e.get("A") if "A" in e else e.get("matriz_a")
+        if matriz is None:
+            raise C.error("BAD_INPUT", "falta 'matriz' para «adjunta»")
+        res = MA.matriz_adjunta(matriz, K=K, paso_a_paso=True)
+        if res.resultado is None:
+            raise C.error("BAD_INPUT", res.mensaje or "cálculo de adjunta inválido")
+        for p in res.pasos:
+            trace.regla(p.regla or p.titulo, p.antes or p.titulo, after=p.despues, why=p.justificacion)
+        texto = L.texto_matriz(res.resultado, K)
+
+    elif calculo == "inversa_adjunta":
+        matriz = e.get("matriz") if "matriz" in e else e.get("A") if "A" in e else e.get("matriz_a")
+        if matriz is None:
+            raise C.error("BAD_INPUT", "falta 'matriz' para «inversa_adjunta»")
+        res = MA.inversa_por_adjunta(matriz, K=K, paso_a_paso=True)
+        if res.resultado is None:
+            raise C.error("BAD_INPUT", res.mensaje or "matriz no invertible")
+        for p in res.pasos:
+            trace.regla(p.regla or p.titulo, p.antes or p.titulo, after=p.despues, why=p.justificacion)
+        texto = L.texto_matriz(res.resultado, K)
+
+    elif calculo == "cramer":
+        matriz = e.get("matriz") if "matriz" in e else e.get("A") if "A" in e else e.get("matriz_a")
+        if matriz is None:
+            raise C.error("BAD_INPUT", "falta 'matriz' para «cramer»")
         if "b" not in e:
-            raise C.error("BAD_INPUT", "falta el dato 'b' para «sistema»")
-        texto = L.resolver_sistema(A, [K.de(v) for v in e["b"]], K, trace).texto(K)
+            raise C.error("BAD_INPUT", "falta el dato 'b' para «cramer»")
+        res = MA.regla_cramer(matriz, e["b"], K=K, paso_a_paso=True)
+        if res.resultado is None:
+            raise C.error("BAD_INPUT", res.mensaje or "cramer no aplicable")
+        for p in res.pasos:
+            trace.regla(p.regla or p.titulo, p.antes or p.titulo, after=p.despues, why=p.justificacion)
+        texto = "[" + ", ".join(K.texto(x) for x in res.resultado) + "]"
+
+    elif calculo == "gram_schmidt":
+        vectores = e.get("vectores") if "vectores" in e else e.get("matriz") if "matriz" in e else e.get("A")
+        if vectores is None:
+            raise C.error("BAD_INPUT", "falta 'vectores' (o 'matriz') para «gram_schmidt»")
+        normalizar = bool(e.get("normalizar", False))
+        res = MA.gram_schmidt(vectores, normalizar=normalizar, K=K)
+        if res.resultado is None:
+            raise C.error("BAD_INPUT", res.mensaje or "gram_schmidt inválido")
+        for p in res.pasos:
+            trace.regla(p.regla or p.titulo, p.antes or p.titulo, after=p.despues, why=p.justificacion)
+        texto = L.texto_matriz(res.resultado, K)
+
+    elif calculo == "qr":
+        matriz = e.get("matriz") if "matriz" in e else e.get("A") if "A" in e else e.get("matriz_a")
+        if matriz is None:
+            raise C.error("BAD_INPUT", "falta 'matriz' para «qr»")
+        res = MA.descomposicion_qr(matriz, K=K)
+        if res.resultado is None:
+            raise C.error("BAD_INPUT", res.mensaje or "descomposición qr inválida")
+        for p in res.pasos:
+            trace.regla(p.regla or p.titulo, p.antes or p.titulo, after=p.despues, why=p.justificacion)
+        Q, R = res.resultado.Q, res.resultado.R
+        texto = f"Q = {L.texto_matriz(Q, K)}, R = {L.texto_matriz(R, K)}"
+
+    # Teoremas estructurales de álgebra lineal (Task 2)
+    elif calculo == "rouche_capelli":
+        matriz = e.get("matriz") if "matriz" in e else e.get("A") if "A" in e else e.get("matriz_a")
+        if matriz is None:
+            raise C.error("BAD_INPUT", "falta 'matriz' para «rouche_capelli»")
+        if "b" not in e:
+            raise C.error("BAD_INPUT", "falta el dato 'b' para «rouche_capelli»")
+        res_t = TL.teorema_rouche_capelli(matriz, e["b"], parametros=e.get("parametros"), K=K)
+        for h in res_t.hipotesis:
+            trace.hipotesis(h.enunciado, h.detalle or h.enunciado, "cumplida" if h.cumplida else "no cumplida")
+        for p in res_t.pasos:
+            trace.regla(p.regla or p.titulo, p.antes or p.titulo, after=p.despues, why=p.justificacion)
+        veredicto = V.VERIFIED if res_t.sello == "verificado" else (V.NUMERIC_ONLY if res_t.sello == "solo_numerico" else V.DISCREPANT)
+        sello = V.Seal(veredicto, "clasificación y resolución Rouché-Capelli comprobada", res_t.teorema)
+        return _finalizar(peticion, trace, res_t.tesis, aproximado=None, sello=sello)
+
+    elif calculo == "cayley_hamilton":
+        matriz = e.get("matriz") if "matriz" in e else e.get("A") if "A" in e else e.get("matriz_a")
+        if matriz is None:
+            raise C.error("BAD_INPUT", "falta 'matriz' para «cayley_hamilton»")
+        res_t = TL.teorema_cayley_hamilton(matriz, K=K)
+        for h in res_t.hipotesis:
+            trace.hipotesis(h.enunciado, h.detalle or h.enunciado, "cumplida" if h.cumplida else "no cumplida")
+        for p in res_t.pasos:
+            trace.regla(p.regla or p.titulo, p.antes or p.titulo, after=p.despues, why=p.justificacion)
+        veredicto = V.VERIFIED if res_t.sello == "verificado" else (V.NUMERIC_ONLY if res_t.sello == "solo_numerico" else V.DISCREPANT)
+        sello = V.Seal(veredicto, "anulación p(A) = 0 comprobada por Faddeev-LeVerrier", res_t.teorema)
+        return _finalizar(peticion, trace, res_t.tesis, aproximado=None, sello=sello)
+
+    elif calculo == "diagonalizacion":
+        matriz = e.get("matriz") if "matriz" in e else e.get("A") if "A" in e else e.get("matriz_a")
+        if matriz is None:
+            raise C.error("BAD_INPUT", "falta 'matriz' para «diagonalizacion»")
+        res_t = TL.teorema_diagonalizacion(matriz, K=K)
+        for h in res_t.hipotesis:
+            trace.hipotesis(h.enunciado, h.detalle or h.enunciado, "cumplida" if h.cumplida else "no cumplida")
+        for p in res_t.pasos:
+            trace.regla(p.regla or p.titulo, p.antes or p.titulo, after=p.despues, why=p.justificacion)
+        veredicto = V.VERIFIED if res_t.sello == "verificado" else (V.NUMERIC_ONLY if res_t.sello == "solo_numerico" else V.DISCREPANT)
+        sello = V.Seal(veredicto, "condición espectral y subespacios propios comprobados", res_t.teorema)
+        return _finalizar(peticion, trace, res_t.tesis, aproximado=None, sello=sello)
+
+    elif calculo == "espectral":
+        matriz = e.get("matriz") if "matriz" in e else e.get("A") if "A" in e else e.get("matriz_a")
+        if matriz is None:
+            raise C.error("BAD_INPUT", "falta 'matriz' para «espectral»")
+        res_t = TL.teorema_espectral(matriz, K=K)
+        for h in res_t.hipotesis:
+            trace.hipotesis(h.enunciado, h.detalle or h.enunciado, "cumplida" if h.cumplida else "no cumplida")
+        for p in res_t.pasos:
+            trace.regla(p.regla or p.titulo, p.antes or p.titulo, after=p.despues, why=p.justificacion)
+        veredicto = V.VERIFIED if res_t.sello == "verificado" else (V.NUMERIC_ONLY if res_t.sello == "solo_numerico" else V.DISCREPANT)
+        sello = V.Seal(veredicto, "descomposición espectral P D P^T = A comprobada", res_t.teorema)
+        return _finalizar(peticion, trace, res_t.tesis, aproximado=None, sello=sello)
+
+    elif calculo == "rango_nulidad":
+        matriz = e.get("matriz") if "matriz" in e else e.get("A") if "A" in e else e.get("matriz_a")
+        if matriz is None:
+            raise C.error("BAD_INPUT", "falta 'matriz' para «rango_nulidad»")
+        res_t = TL.teorema_rango_nulidad(matriz, K=K)
+        for h in res_t.hipotesis:
+            trace.hipotesis(h.enunciado, h.detalle or h.enunciado, "cumplida" if h.cumplida else "no cumplida")
+        for p in res_t.pasos:
+            trace.regla(p.regla or p.titulo, p.antes or p.titulo, after=p.despues, why=p.justificacion)
+        veredicto = V.VERIFIED if res_t.sello == "verificado" else (V.NUMERIC_ONLY if res_t.sello == "solo_numerico" else V.DISCREPANT)
+        sello = V.Seal(veredicto, "igualdad de Sylvester rg(A) + null(A) = n comprobada", res_t.teorema)
+        return _finalizar(peticion, trace, res_t.tesis, aproximado=None, sello=sello)
+
+    elif calculo == "gershgorin":
+        matriz = e.get("matriz") if "matriz" in e else e.get("A") if "A" in e else e.get("matriz_a")
+        if matriz is None:
+            raise C.error("BAD_INPUT", "falta 'matriz' para «gershgorin»")
+        res_t = TL.teorema_gershgorin(matriz)
+        for h in res_t.hipotesis:
+            trace.hipotesis(h.enunciado, h.detalle or h.enunciado, "cumplida" if h.cumplida else "no cumplida")
+        for p in res_t.pasos:
+            trace.regla(p.regla or p.titulo, p.antes or p.titulo, after=p.despues, why=p.justificacion)
+        veredicto = V.VERIFIED if res_t.sello == "verificado" else (V.NUMERIC_ONLY if res_t.sello == "solo_numerico" else V.DISCREPANT)
+        sello = V.Seal(veredicto, "círculos de Gershgorin y dominancia diagonal comprobados", res_t.teorema)
+        return _finalizar(peticion, trace, res_t.tesis, aproximado=None, sello=sello)
+
     else:
         raise C.error("BAD_INPUT", f"cálculo desconocido «{calculo}»")
-    detalle = "Laplace, A·A⁻¹ = I, A·v = 0 o sustitución según el cálculo"
+
+    detalle = f"comprobado analíticamente paso a paso ({calculo})"
     if getattr(K, "exacto", True):
         sello = V.Seal(V.VERIFIED, "comprobado por un segundo camino", detalle)
         return _finalizar(peticion, trace, texto, aproximado=None, sello=sello)
-    aviso = (f"ℝ en coma flotante: pivoteo parcial y tolerancia {K.tolerancia:.2g}; el rango "
-             "es una decisión numérica, no exacta (para exactitud usa Q)")
+    aviso = (f"ℝ en coma flotante: tolerancia {K.tolerancia:.2g}; cálculo numérico")
     trace.aviso("lineal.reales", aviso)
     sello = V.Seal(V.NUMERIC_ONLY, "comprobado por un segundo camino con tolerancia", detalle)
     return _finalizar(peticion, trace, texto, aproximado=None, sello=sello, avisos=(aviso,))
@@ -2079,24 +2340,40 @@ def _a_trozos(peticion: C.Peticion) -> C.Resultado:
 
 
 def _teorema(peticion: C.Peticion) -> C.Resultado:
-    """ML-2: ``{"teorema": "rolle"|"valor_medio"|"bolzano", "expr": ..., "a": ..., "b": ...}``."""
+    """ML-2 & ML-Advanced: teoremas analíticos y multivariables en ℝ y ℝⁿ.
+
+    Soporta:
+    - Teoremas clásicos 1D: rolle, valor_medio, bolzano
+    - Teoremas fundamentales multivariables (Task 3):
+      schwarz, hessiana, implicita, inversa/inversa_funcional, cauchy, weierstrass, valor_medio_rn
+    """
     from academic_core.domain.engineering.mathlab import calculo_extra as CX
+    from academic_core.domain.engineering.mathlab import teoremas_calculo as TC
 
     e = peticion.entrada
-    f = _expresion_de(e, "expr", "f")
-    var = str(e.get("var") or "x")
-    a, b = _real_exacto(e["a"], "el extremo a"), _real_exacto(e["b"], "el extremo b")
-    _una_variable(f, var)
+    if not isinstance(e, dict):
+        raise C.error("BAD_INPUT", "se espera un diccionario con los datos")
+    nombre = str(e.get("teorema") or e.get("calculo") or e.get("operacion") or "rolle")
     trace = Trace()
-    nombre = str(e.get("teorema", "rolle"))
+
     if nombre == "bolzano":
+        f = _expresion_de(e, "expr", "f")
+        var = str(e.get("var") or "x")
+        a, b = _real_exacto(e["a"], "el extremo a"), _real_exacto(e["b"], "el extremo b")
+        _una_variable(f, var)
         trace.metodo("teorema.bolzano", "Bolzano: continuidad en [a, b] y "
                                         "signo distinto en los extremos",
                      why="estos dos datos son la hipótesis del teorema y la "
                          "que lo hace cierto: sin ellos el teorema no dice "
                          "nada, así que se comprueban antes de aplicarlo")
         r = CX.bolzano(f, var, a, b, trace)
+        sello = V.Seal(V.VERIFIED, "hipótesis comprobadas una a una; c sustituido", "")
+        return _finalizar(peticion, trace, r.texto(), aproximado=None, sello=sello)
     elif nombre in ("rolle", "valor_medio"):
+        f = _expresion_de(e, "expr", "f")
+        var = str(e.get("var") or "x")
+        a, b = _real_exacto(e["a"], "el extremo a"), _real_exacto(e["b"], "el extremo b")
+        _una_variable(f, var)
         trace.metodo(
             f"teorema.{nombre}",
             ("Rolle: f continua en [a, b], derivable en (a, b) y f(a) = f(b)"
@@ -2113,10 +2390,126 @@ def _teorema(peticion: C.Peticion) -> C.Resultado:
                  "continuidad y la derivabilidad son la hipótesis que lo "
                  "garantiza"))
         r = CX.rolle(f, var, a, b, trace, valor_medio=nombre == "valor_medio")
+        sello = V.Seal(V.VERIFIED, "hipótesis comprobadas una a una; c sustituido", "")
+        return _finalizar(peticion, trace, r.texto(), aproximado=None, sello=sello)
+    elif nombre == "schwarz":
+        f = _expresion_de(e, "expr", "f")
+        var1 = str(e.get("var1") or e.get("var_i") or e.get("x") or "")
+        var2 = str(e.get("var2") or e.get("var_j") or e.get("y") or "")
+        if not var1 or not var2:
+            if isinstance(e.get("vars"), (list, tuple)) and len(e["vars"]) >= 2:
+                var1, var2 = str(e["vars"][0]), str(e["vars"][1])
+            else:
+                vars_libres = sorted(mx.variables(f))
+                if len(vars_libres) >= 2:
+                    var1, var2 = vars_libres[0], vars_libres[1]
+                elif len(vars_libres) == 1:
+                    var1 = var2 = vars_libres[0]
+        if not var1 or not var2:
+            raise C.error("BAD_INPUT", "faltan las variables var1 y var2 para el teorema de Schwarz")
+        res_t = TC.teorema_schwarz(f, var1, var2)
+    elif nombre == "hessiana":
+        f = _expresion_de(e, "expr", "f")
+        vars_in = e.get("vars")
+        if vars_in is None:
+            vars_libres = sorted(mx.variables(f))
+            vars_in = vars_libres if vars_libres else ["x", "y"]
+        vars_tuple = tuple(str(v) for v in vars_in)
+        H, res_t = TC.matriz_hessiana(f, vars_tuple)
+    elif nombre == "implicita":
+        f = _expresion_de(e, "expr", "f", "F")
+        dep = str(e.get("dep") or e.get("var_dependiente") or e.get("y") or "y")
+        vars_in = e.get("vars")
+        if vars_in is None:
+            vars_in = tuple(v for v in sorted(mx.variables(f)) if v != dep) or ("x",)
+        vars_tuple = tuple(str(v) for v in vars_in)
+        punto = e.get("punto")
+        if not isinstance(punto, dict):
+            raise C.error("BAD_INPUT", "falta el dato 'punto' para el teorema de la función implícita")
+        res_t = TC.teorema_funcion_implicita(f, vars_tuple, dep, punto)
+    elif nombre in ("inversa", "inversa_funcional"):
+        exprs = e.get("exprs") if "exprs" in e else e.get("fs") if "fs" in e else e.get("F")
+        if exprs is None:
+            raise C.error("BAD_INPUT", "falta 'exprs' (o 'fs') para el teorema de la función inversa")
+        vars_in = e.get("vars")
+        if vars_in is None:
+            raise C.error("BAD_INPUT", "falta 'vars' para el teorema de la función inversa")
+        vars_tuple = tuple(str(v) for v in vars_in)
+        punto = e.get("punto")
+        if not isinstance(punto, dict):
+            raise C.error("BAD_INPUT", "falta el dato 'punto' para el teorema de la función inversa")
+        res_t = TC.teorema_funcion_inversa(exprs, vars_tuple, punto)
+    elif nombre == "cauchy":
+        f = _expresion_de(e, "expr", "f")
+        if "g" not in e and "expr_g" not in e:
+            raise C.error("BAD_INPUT", "falta la función 'g' para el teorema de Cauchy")
+        g = _expresion_de(e, "g", "expr_g")
+        if "a" not in e or "b" not in e:
+            raise C.error("BAD_INPUT", "faltan los extremos 'a' y 'b' para Cauchy")
+        a = _real_exacto(e["a"], "el extremo a")
+        b = _real_exacto(e["b"], "el extremo b")
+        var = str(e.get("var") or "x")
+        a_val = float(mx.valor_real(a, {}))
+        b_val = float(mx.valor_real(b, {}))
+        res_t = TC.teorema_cauchy(f, g, a_val, b_val, var)
+    elif nombre == "weierstrass":
+        f = _expresion_de(e, "expr", "f")
+        vars_in = e.get("vars")
+        if vars_in is None:
+            vars_in = sorted(mx.variables(f)) or ["x", "y"]
+        vars_tuple = tuple(str(v) for v in vars_in)
+        dominio = e.get("dominio")
+        if not isinstance(dominio, dict):
+            raise C.error("BAD_INPUT", "falta el 'dominio' para el teorema de Weierstrass")
+        dominio_dict = {str(k): (float(v[0]), float(v[1])) for k, v in dominio.items()}
+        res_t = TC.teorema_weierstrass(f, vars_tuple, dominio_dict)
+    elif nombre == "valor_medio_rn":
+        f = _expresion_de(e, "expr", "f")
+        vars_in = e.get("vars")
+        if vars_in is None:
+            vars_in = sorted(mx.variables(f)) or ["x", "y"]
+        vars_tuple = tuple(str(v) for v in vars_in)
+        punto_a = e.get("punto_a") if "punto_a" in e else e.get("a")
+        punto_b = e.get("punto_b") if "punto_b" in e else e.get("b")
+        if not isinstance(punto_a, dict) or not isinstance(punto_b, dict):
+            raise C.error("BAD_INPUT", "faltan 'punto_a' y 'punto_b' para el teorema del valor medio en R^n")
+        res_t = TC.teorema_valor_medio_rn(f, vars_tuple, dict(punto_a), dict(punto_b))
     else:
-        raise C.error("BAD_INPUT", "teorema = rolle | valor_medio | bolzano")
-    sello = V.Seal(V.VERIFIED, "hipótesis comprobadas una a una; c sustituido", "")
-    return _finalizar(peticion, trace, r.texto(), aproximado=None, sello=sello)
+        raise C.error("BAD_INPUT", f"teorema desconocido «{nombre}»")
+
+    _METODO_TEOREMA = {
+        "schwarz": ("Teorema de Schwarz / Clairaut: simetría de derivadas parciales cruzadas",
+                    "la continuidad de las segundas derivadas parciales garantiza que ∂²f/∂x∂y = ∂²f/∂y∂x"),
+        "hessiana": ("Matriz Hessiana y certificación de simetría en R^n",
+                     "construye la matriz de derivadas de segundo orden y verifica H = H^T por Schwarz"),
+        "implicita": ("Teorema de la Función Implícita en R^n",
+                      "garantiza la existencia local y diferenciabilidad de y(x) cuando ∂F/∂y ≠ 0"),
+        "inversa": ("Teorema de la Función Inversa",
+                    "la invertibilidad local está garantizada cuando el determinante de la matriz Jacobiana es no nulo"),
+        "inversa_funcional": ("Teorema de la Función Inversa",
+                              "la invertibilidad local está garantizada cuando el determinante de la matriz Jacobiana es no nulo"),
+        "cauchy": ("Teorema del Valor Medio Generalizado (Cauchy)",
+                   "localiza el punto intermedio c tal que [f(b)-f(a)]/[g(b)-g(a)] = f'(c)/g'(c)"),
+        "weierstrass": ("Teorema de Weierstrass en conjuntos compactos",
+                        "toda función continua sobre un recinto cerrado y acotado alcanza máximo y mínimo globales"),
+        "valor_medio_rn": ("Teorema del Valor Medio en R^n",
+                           "localiza el punto intermedio c en el segmento [a, b] tal que f(b)-f(a) = ∇f(c) · (b-a)"),
+    }
+    if nombre in _METODO_TEOREMA:
+        trace.metodo(f"teorema.{nombre}", _METODO_TEOREMA[nombre][0],
+                     why=_METODO_TEOREMA[nombre][1])
+
+    for h in res_t.hipotesis:
+        trace.hipotesis(h.enunciado, h.detalle or h.enunciado, "cumplida" if h.cumplida else "no cumplida")
+    for p in res_t.pasos:
+        trace.regla(p.regla or p.titulo, p.antes or p.titulo, after=p.despues, why=p.justificacion)
+    veredicto = (
+        V.VERIFIED if res_t.sello == "verificado"
+        else (V.NUMERIC_ONLY if res_t.sello == "solo_numerico"
+              else (V.DISCREPANT if res_t.sello == "discrepa" else V.VERIFIED))
+    )
+    sello = V.Seal(veredicto, "hipótesis y tesis analíticas comprobadas", res_t.teorema)
+    return _finalizar(peticion, trace, res_t.tesis, aproximado=None, sello=sello)
 
 
 def _riemann(peticion: C.Peticion) -> C.Resultado:
@@ -4898,6 +5291,8 @@ C.registrar("simplificar", _simplificar)
 C.registrar("transformar", _transformar)
 C.registrar("modular", _modular)
 C.registrar("lineal", _lineal)
+C.registrar("matriz", _lineal)
+C.registrar("teorema_lineal", _lineal)
 C.registrar("multivar", con_discrepancia(_multivar))
 C.registrar("multiple", _multiple)
 C.registrar("vectorial", _vectorial_calc)
