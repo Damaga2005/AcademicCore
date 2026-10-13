@@ -139,7 +139,7 @@ def traza(A: Any, K: Any = None) -> object:
         return None
 
 
-def menor_complementario(A: Any, fila: int, col: int) -> list[list]:
+def menor_complementario(A: Any, fila: int, col: int, K: Any = None) -> list[list]:
     """Submatriz resultante de eliminar la fila y la columna indicadas (0-indexed)."""
     try:
         if not isinstance(A, (list, tuple)) or len(A) == 0:
@@ -152,7 +152,7 @@ def menor_complementario(A: Any, fila: int, col: int) -> list[list]:
             return []
         if fila < 0 or fila >= m or col < 0 or col >= n:
             return []
-        K = _resolver_cuerpo(None)
+        cuerpo_obj = _resolver_cuerpo(K) if K is not None else None
         res = []
         for i in range(m):
             if i == fila:
@@ -161,7 +161,10 @@ def menor_complementario(A: Any, fila: int, col: int) -> list[list]:
             for j in range(n):
                 if j == col:
                     continue
-                fila_res.append(_convertir_elemento(A[i][j], K))
+                val = A[i][j]
+                if cuerpo_obj is not None:
+                    val = _convertir_elemento(val, cuerpo_obj)
+                fila_res.append(val)
             res.append(fila_res)
         return res
     except Exception:
@@ -179,7 +182,7 @@ def cofactor(A: Any, fila: int, col: int, K: Any = None) -> object:
             return None
         if m == 1:
             return cuerpo_obj.uno()
-        submatriz = menor_complementario(M, fila, col)
+        submatriz = menor_complementario(M, fila, col, K=cuerpo_obj)
         det_menor = L.determinante(submatriz, cuerpo_obj)
         if (fila + col) % 2 == 0:
             return det_menor
@@ -632,6 +635,15 @@ def inversa_por_adjunta(A: Any, K: Any = None, paso_a_paso: bool = True) -> Resu
 
         adj_res = matriz_adjunta(M, K=cuerpo_obj, paso_a_paso=paso_a_paso)
         pasos.extend(adj_res.pasos)
+        if adj_res.resultado is None:
+            return ResultadoMatricial(
+                operacion="inversa",
+                resultado=None,
+                pasos=tuple(pasos),
+                dimensiones=(n, n),
+                invertible=False,
+                mensaje=adj_res.mensaje,
+            )
         adj = adj_res.resultado
 
         inv_det = cuerpo_obj.inv(det_A)
@@ -665,6 +677,7 @@ def inversa_por_adjunta(A: Any, K: Any = None, paso_a_paso: bool = True) -> Resu
                 resultado=None,
                 pasos=tuple(pasos),
                 dimensiones=(n, n),
+                invertible=False,
                 mensaje="INTERNAL_ERROR: fallo de verificación en A · A^-1 = I",
             )
 
@@ -693,6 +706,7 @@ def inversa_por_adjunta(A: Any, K: Any = None, paso_a_paso: bool = True) -> Resu
             resultado=None,
             pasos=(),
             dimensiones=(0, 0),
+            invertible=False,
             mensaje=f"ERROR_INVERSA: {e}",
         )
 
@@ -918,10 +932,12 @@ def gram_schmidt(vectores: Any, normalizar: bool = False, K: Any = None) -> Resu
                 )
 
         # Verificación de ortogonalidad mutua
+        es_ortogonal = True
         for i in range(k_vectores):
             for j in range(i + 1, k_vectores):
                 prod_ort = _dot(U[i], U[j], cuerpo_obj)
                 if not cuerpo_obj.es_cero(prod_ort):
+                    es_ortogonal = False
                     pasos.append(
                         PasoMatricial(
                             titulo="Aviso de ortogonalidad",
@@ -931,6 +947,16 @@ def gram_schmidt(vectores: Any, normalizar: bool = False, K: Any = None) -> Resu
                             regla="gram_schmidt.residuo",
                         )
                     )
+        if es_ortogonal and k_vectores > 1:
+            pasos.append(
+                PasoMatricial(
+                    titulo="Verificación de ortogonalidad mutua",
+                    antes="⟨u_i, u_j⟩ para todo i ≠ j",
+                    despues="0",
+                    justificacion="Comprobación de que todos los pares de vectores calculados son mutuamente perpendiculares",
+                    regla="gram_schmidt.verificacion",
+                )
+            )
 
         if normalizar:
             E: list[list] = []
@@ -1065,6 +1091,8 @@ def descomposicion_qr(A: Any, K: Any = None) -> ResultadoMatricial:
                 else:
                     todas_fracciones = False
                     break
+            if not todas_fracciones:
+                break
             Q_frac.append(fila_qf)
 
         if todas_fracciones:
@@ -1078,6 +1106,8 @@ def descomposicion_qr(A: Any, K: Any = None) -> ResultadoMatricial:
                     else:
                         todas_fracciones = False
                         break
+                if not todas_fracciones:
+                    break
                 R_frac.append(fila_rf)
 
         if todas_fracciones:

@@ -321,3 +321,43 @@ def test_regla_cramer_no_cuadrada():
     assert res.resultado is None
     assert "NOT_SQUARE" in res.mensaje
 
+
+def test_adjunta_e_inversa_gf5():
+    # Matriz en GF(5): det(A) = 1*4 - 2*3 = 4 - 6 = -2 = 3 != 0 mod 5
+    A = [[1, 2], [3, 4]]
+    # Menor y cofactor en GF(5)
+    menor = menor_complementario(A, 0, 0, K="GF(5)")
+    assert menor == [[4]]
+    cof00 = cofactor(A, 0, 0, K="GF(5)")
+    assert cof00 == 4
+    cof01 = cofactor(A, 0, 1, K="GF(5)")
+    assert cof01 == 2  # -3 mod 5 = 2
+
+    # Adjunta en GF(5): C = [[4, 2], [3, 1]] -> C^T = [[4, 3], [2, 1]]
+    adj = matriz_adjunta(A, K="GF(5)")
+    assert adj.resultado == [[4, 3], [2, 1]]
+    assert adj.invertible is True
+
+    # Inversa en GF(5): inv(3) = 2; 2 * Adj = 2 * [[4, 3], [2, 1]] = [[3, 1], [4, 2]]
+    inv = inversa_por_adjunta(A, K="GF(5)")
+    assert inv.resultado == [[3, 1], [4, 2]]
+    assert inv.invertible is True
+
+    # Comprobacion cruzada A * A^-1 == I mod 5
+    prod = multiplicar_matrices(A, inv.resultado, K="GF(5)")
+    assert prod.resultado == [[1, 0], [0, 1]]
+
+
+def test_adjunta_e_inversa_complejos():
+    # Matriz diagonal sobre C: Q(i)
+    A = [["1+i", "0"], ["0", "1-i"]]
+    adj = matriz_adjunta(A, K="C")
+    assert adj.resultado is not None
+    inv = inversa_por_adjunta(A, K="C")
+    assert inv.resultado is not None
+    assert inv.invertible is True
+    prod = multiplicar_matrices(A, inv.resultado, K="C")
+    assert prod.resultado == [[(Fraction(1), Fraction(0)), (Fraction(0), Fraction(0))],
+                             [(Fraction(0), Fraction(0)), (Fraction(1), Fraction(0))]]
+
+
