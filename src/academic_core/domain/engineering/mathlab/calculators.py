@@ -821,8 +821,6 @@ def _lineal(peticion: C.Peticion) -> C.Resultado:
         if err:
             raise C.error("BAD_INPUT", err)
         res_mat = MA.transpuesta(M)
-        trace.metodo("matriz.transpuesta", "transposición analítica de filas por columnas",
-                     why="definición de matriz transpuesta A^T_ij = A_ji")
         trace.regla("matriz.transpuesta", f"A ({m}x{n})", after=f"A^T ({n}x{m})", why="intercambio de filas y columnas")
         texto = L.texto_matriz(res_mat, K)
 
@@ -836,8 +834,6 @@ def _lineal(peticion: C.Peticion) -> C.Resultado:
         if m != n:
             raise C.error("BAD_INPUT", f"la matriz ({m}x{n}) debe ser cuadrada para calcular la traza")
         res_traza = MA.traza(M, K=K)
-        trace.metodo("matriz.traza", "suma de los elementos de la diagonal principal",
-                     why="definición de traza tr(A) = sum(A_ii)")
         trace.regla("matriz.traza", f"A ({m}x{n})", after=f"traza = {K.texto(res_traza)}", why="suma de la diagonal principal")
         texto = f"traza = {K.texto(res_traza)}"
 
@@ -2506,7 +2502,7 @@ def _teorema(peticion: C.Peticion) -> C.Resultado:
     veredicto = (
         V.VERIFIED if res_t.sello == "verificado"
         else (V.NUMERIC_ONLY if res_t.sello == "solo_numerico"
-              else (V.DISCREPANT if res_t.sello == "discrepa" else V.VERIFIED))
+              else V.DISCREPANT)
     )
     sello = V.Seal(veredicto, "hipótesis y tesis analíticas comprobadas", res_t.teorema)
     return _finalizar(peticion, trace, res_t.tesis, aproximado=None, sello=sello)
