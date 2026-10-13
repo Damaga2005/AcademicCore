@@ -397,3 +397,67 @@ def test_mvt_rn_defensivo():
     res = teorema_valor_medio_rn("x^2", ("x", "y"), {"x": 0}, {"x": 1, "y": 1})
     assert res.sello == "no_aplicable"
     assert res.datos["aplicable"] is False
+
+
+# ============================================================================
+# 8. TESTS ADICIONALES FIX ROUND 1 (SINGULARIDADES, TOLERANCIAS Y DOBLE VÍA)
+# ============================================================================
+
+
+def test_cauchy_discontinua():
+    """f(x) = 1/x en [-1, 2] tiene una discontinuidad esencial en x = 0; Cauchy no aplicable."""
+    res = teorema_cauchy("1/x", "x", -1, 2, var="x")
+    assert res.datos["aplicable"] is False
+    assert res.sello == "no_aplicable"
+    assert not res.hipotesis[0].cumplida
+
+
+def test_mvt_rn_discontinua():
+    """f(x) = 1/x a través del origen [-1, 2] cruza una singularidad; TVM no aplicable."""
+    punto_a = {"x": -1}
+    punto_b = {"x": 2}
+    res = teorema_valor_medio_rn("1/x", ("x",), punto_a, punto_b)
+    assert res.datos["aplicable"] is False
+    assert res.sello == "no_aplicable"
+    assert not res.hipotesis[0].cumplida
+
+
+def test_weierstrass_discontinua():
+    """f(x) = 1/x en [-1, 1] no es continua (asíntota en x = 0); Weierstrass no aplicable."""
+    dominio = {"x": (-1.0, 1.0)}
+    res = teorema_weierstrass("1/x", ("x",), dominio)
+    assert res.datos["compacto"] is True
+    assert res.sello == "no_aplicable"
+    assert res.datos.get("continua") is False
+    assert not res.hipotesis[1].cumplida
+
+
+def test_tfi_verificacion_perturbacion():
+    """Verifica que TFI registre la verificación por perturbación lineal de Taylor."""
+    punto = {"x": 3, "y": 4}
+    res = teorema_funcion_implicita("x^2 + y^2 - 25", ("x",), "y", punto)
+    assert res.datos["aplicable"] is True
+    assert "verificacion_perturbacion" in res.datos
+    vp = res.datos["verificacion_perturbacion"]
+    assert vp["valido"] is True
+    assert pytest.approx(vp["delta_x"], abs=1e-5) == 1e-3
+    assert abs(vp["F_perturbado"]) < 1e-4
+
+
+def test_tfinv_identidad_verificada():
+    """Verifica que TInv certifique J_F · J_{F^-1} = I_n."""
+    F_exprs = ["x + y", "x - y"]
+    punto = {"x": 1, "y": 1}
+    res = teorema_funcion_inversa(F_exprs, ("x", "y"), punto)
+    assert res.datos["invertible_local"] is True
+    assert res.datos.get("identidad_verificada") is True
+    assert res.sello == "verificado"
+
+
+def test_tfi_tolerancia_estricta():
+    """Punto con |F(P0)| >= 1e-6 es rechazado por tolerancia estricta."""
+    punto = {"x": 0, "y": 0}
+    res = teorema_funcion_implicita("x + y - 0.000005", ("x",), "y", punto)
+    assert res.datos["aplicable"] is False
+    assert not res.hipotesis[0].cumplida
+

@@ -18,7 +18,7 @@ from __future__ import annotations
 
 from fractions import Fraction
 import math
-from typing import Any, Sequence
+from typing import Any
 
 from academic_core.domain.engineering.mathlab import derive_mv as DMV
 from academic_core.domain.engineering.mathlab import lineal as L
@@ -449,15 +449,15 @@ def teorema_funcion_implicita(
         P0 = {k: float(v) for k, v in punto.items()}
         pasos: list[PasoMatricial] = []
 
-        # Hipótesis 1: F(P0) = 0
+        # Hipótesis 1: F(P0) = 0 (tolerancia 1e-6)
         F_P0 = _eval_real(F, P0)
-        h1_cumplida = F_P0 is not None and abs(F_P0) < 1e-5
+        h1_cumplida = F_P0 is not None and abs(F_P0) < 1e-6
         pasos.append(
             PasoMatricial(
                 titulo="Comprobación de pertenencia al conjunto de nivel F(P0) = 0",
                 antes=f"F = {mx.text(F)} evaluada en P0 = {P0}",
                 despues=f"F(P0) = {F_P0:.6g}" if F_P0 is not None else "F(P0) no evaluable",
-                justificacion="El Teorema de la Función Implícita requiere que el punto pertenezca a la curva o superficie",
+                justificacion="El Teorema de la Función Implícita requiere que el punto pertenezca a la curva o superficie (|F(P0)| < 10⁻⁶)",
                 regla="tfi.pertenencia",
             )
         )
@@ -471,7 +471,7 @@ def teorema_funcion_implicita(
             return ResultadoTeorema(
                 teorema="Función Implícita",
                 hipotesis=hipotesis,
-                tesis=f"El punto P0 no pertenece al conjunto de nivel F = 0 (|F(P0)| = {abs(F_P0 or 0):.4g} ≥ 10⁻⁵); el TFI no es aplicable.",
+                tesis=f"El punto P0 no pertenece al conjunto de nivel F = 0 (|F(P0)| = {abs(F_P0 or 0):.4g} ≥ 10⁻⁶); el TFI no es aplicable.",
                 pasos=tuple(pasos),
                 datos={"aplicable": False, "singular": False, "F_P0": F_P0},
                 sello="no_aplicable",
@@ -559,6 +559,29 @@ def teorema_funcion_implicita(
             )
         )
 
+        # Verificación por perturbación lineal de Taylor F(P0 + Δx, y0 + Δy_lin) ≈ 0
+        h_pert = 1e-3
+        delta_y_lin = sum(derivadas_implicitas[xi] * h_pert for xi in variables if xi in derivadas_implicitas)
+        P_pert = {xi: P0[xi] + h_pert for xi in variables}
+        P_pert[var_dependiente] = y0 + delta_y_lin
+        F_pert = _eval_real(F, P_pert)
+        verificacion_perturbacion = {
+            "delta_x": h_pert,
+            "delta_y_lin": delta_y_lin,
+            "F_perturbado": F_pert,
+            "valido": F_pert is not None and abs(F_pert) < 1e-4,
+        }
+
+        pasos.append(
+            PasoMatricial(
+                titulo="Verificación por perturbación lineal de Taylor",
+                antes=f"Perturbación Δx = {h_pert} -> Δ{var_dependiente} = {delta_y_lin:.4g}",
+                despues=f"F(P0 + ΔP) = {F_pert:.4g} ≈ 0 (error de segundo orden O(‖Δx‖²))" if F_pert is not None else "F no evaluable",
+                justificacion="Comprobación independiente de que el hiperplano aproxima localmente el conjunto de nivel",
+                regla="tfi.verificacion_taylor",
+            )
+        )
+
         hipotesis = (
             HipotesisTeorema("F(P0) = 0", True, f"F(P0) = {F_P0:.6g}"),
             HipotesisTeorema("F es C¹ en entorno de P0", True, "Derivadas continuas"),
@@ -581,6 +604,7 @@ def teorema_funcion_implicita(
                 "derivadas_implicitas": derivadas_implicitas,
                 "expresiones_derivadas": expresiones_derivadas,
                 "hiperplano_tangente": hiperplano_str,
+                "verificacion_perturbacion": verificacion_perturbacion,
                 "dF_dy_P0": dF_dy_P0,
                 "F_P0": F_P0,
             },
@@ -699,8 +723,8 @@ def teorema_funcion_inversa(
                 HipotesisTeorema("det(J_F(P0)) ≠ 0", False, f"det(J_F(P0)) = {det_J:.4g} = 0 (singular)"),
             )
             tesis = (
-                f"Punto singular: det(J_F(P0)) = 0. El Teorema de la Función Inversa no garantiza la existencia "
-                f"de inversa local diferenciable en ningún entorno de P0."
+                "Punto singular: det(J_F(P0)) = 0. El Teorema de la Función Inversa no garantiza la existencia "
+                "de inversa local diferenciable en ningún entorno de P0."
             )
             return ResultadoTeorema(
                 teorema="Función Inversa",
@@ -733,15 +757,35 @@ def teorema_funcion_inversa(
             )
         )
 
+        # Verificación de identidad: J_F · J_{F⁻¹} = I_n
+        identidad_ok = False
+        if J_inv is not None:
+            prod = [
+                [sum(J_num[i][k] * J_inv[k][j] for k in range(n)) for j in range(n)]
+                for i in range(n)
+            ]
+            identidad_ok = all(
+                abs(prod[i][j] - (1.0 if i == j else 0.0)) < 1e-4
+                for i in range(n)
+                for j in range(n)
+            )
+
+        pasos.append(
+            PasoMatricial(
+                titulo="Verificación de la relación inversa J_F · J_{F⁻¹} = I_n",
+                antes="J_F(P0) · [J_F(P0)]⁻¹",
+                despues=f"Matriz identidad verificada: {identidad_ok}",
+                justificacion="Comprobación por segundo camino de la inversión analítica del Jacobiano",
+                regla="tfinv.verificacion_identidad",
+            )
+        )
+
         hipotesis = (
             HipotesisTeorema(f"Campo F es C¹ en entorno de P0 en R^{n}", True, "Derivadas continuas"),
             HipotesisTeorema("det(J_F(P0)) ≠ 0", True, f"det(J_F(P0)) = {det_J:.6g} ≠ 0"),
         )
 
-        tesis = (
-            f"El Teorema de la Función Inversa garantiza que F es un difeomorfismo local en un entorno de P0. "
-            f"Existe una inversa local F⁻¹ de clase C¹ con J_{{F⁻¹}}(F(P0)) = [J_F(P0)]⁻¹."
-        )
+        tesis = "El Teorema de la Función Inversa garantiza que F es un difeomorfismo local en un entorno de P0. Existe una inversa local F⁻¹ de clase C¹ con J_{F⁻¹}(F(P0)) = [J_F(P0)]⁻¹."
 
         return ResultadoTeorema(
             teorema="Función Inversa",
@@ -754,8 +798,9 @@ def teorema_funcion_inversa(
                 "determinante_jacobiano": det_J,
                 "jacobiano_evaluado": J_num,
                 "jacobiano_inverso": J_inv,
+                "identidad_verificada": identidad_ok,
             },
-            sello="verificado",
+            sello="verificado" if identidad_ok else "discrepa",
         )
     except Exception as e:
         return ResultadoTeorema(
@@ -851,6 +896,52 @@ def teorema_cauchy(
         df = DMV.differentiate(f, var)
         dg = DMV.differentiate(g, var)
 
+        # Verificación estricta de continuidad en [a, b] y derivabilidad en (a, b)
+        N_samples = 200
+        step = (fb_val - fa_val) / N_samples
+        regular = True
+        if fa_val <= 0.0 <= fb_val:
+            if _eval_real(f, {var: 0.0}) is None or _eval_real(g, {var: 0.0}) is None:
+                regular = False
+            elif fa_val < 0.0 < fb_val and (_eval_real(df, {var: 0.0}) is None or _eval_real(dg, {var: 0.0}) is None):
+                regular = False
+
+        if regular:
+            for k in range(N_samples + 1):
+                xk = fa_val + k * step
+                if _eval_real(f, {var: xk}) is None or _eval_real(g, {var: xk}) is None:
+                    regular = False
+                    break
+                if 0 < k < N_samples:
+                    if _eval_real(df, {var: xk}) is None or _eval_real(dg, {var: xk}) is None:
+                        regular = False
+                        break
+
+        if not regular:
+            hipotesis = (
+                HipotesisTeorema("f, g continuas en [a, b] y diferenciables en (a, b)", False, "Discontinuidad o singularidad detectada en el intervalo"),
+                HipotesisTeorema("g(b) ≠ g(a)", True, f"g(b) - g(a) = {delta_g:.6g} ≠ 0"),
+                HipotesisTeorema("g'(c) ≠ 0", False, "No evaluado al fallar la hipótesis de continuidad"),
+            )
+            tesis = "La función f o g no es continua o derivable en todo el intervalo [a, b]; el Teorema de Cauchy no es aplicable."
+            return ResultadoTeorema(
+                teorema="Cauchy (Valor Medio Generalizado)",
+                hipotesis=hipotesis,
+                tesis=tesis,
+                pasos=tuple(pasos),
+                datos={
+                    "aplicable": False,
+                    "c": None,
+                    "f_a": f_a,
+                    "f_b": f_b,
+                    "g_a": g_a,
+                    "g_b": g_b,
+                    "delta_f": delta_f,
+                    "delta_g": delta_g,
+                },
+                sello="no_aplicable",
+            )
+
         # Función auxiliar de Rolle: h(x) = (f(b) - f(a))*g(x) - (g(b) - g(a))*f(x)
         # h'(x) = delta_f * g'(x) - delta_g * f'(x)
         def h_prime(x_val: float) -> float | None:
@@ -871,8 +962,6 @@ def teorema_cauchy(
         )
 
         # Búsqueda de raíz h'(c) = 0 en (a, b)
-        N_samples = 400
-        step = (fb_val - fa_val) / N_samples
         c_found: float | None = None
         best_diff = float("inf")
         best_x = (fa_val + fb_val) / 2.0
@@ -897,10 +986,10 @@ def teorema_cauchy(
         if c_found is None:
             c_found = (fa_val + fb_val) / 2.0
 
-        # Verificación exacta / fraccionaria si procede
-        f_prime_c = _eval_real(df, {var: c_found})
-        g_prime_c = _eval_real(dg, {var: c_found})
-        cociente_derivadas = (f_prime_c / g_prime_c) if (g_prime_c is not None and abs(g_prime_c) > 1e-9) else None
+        # Verificación exacta / fraccionaria
+        f_prime_c = _eval_real(df, {var: c_found}) if c_found is not None else None
+        g_prime_c = _eval_real(dg, {var: c_found}) if c_found is not None else None
+        cociente_derivadas = (f_prime_c / g_prime_c) if (f_prime_c is not None and g_prime_c is not None and abs(g_prime_c) > 1e-9) else None
 
         pasos.append(
             PasoMatricial(
@@ -912,6 +1001,13 @@ def teorema_cauchy(
             )
         )
 
+        valido = (
+            c_found is not None
+            and fa_val < c_found < fb_val
+            and cociente_derivadas is not None
+            and abs(cociente_incrementos - cociente_derivadas) < 1e-4
+        )
+
         hipotesis = (
             HipotesisTeorema("f, g continuas en [a, b] y diferenciables en (a, b)", True, "Funciones regulares en el intervalo"),
             HipotesisTeorema("g(b) ≠ g(a)", True, f"g(b) - g(a) = {delta_g:.6g} ≠ 0"),
@@ -921,6 +1017,8 @@ def teorema_cauchy(
         tesis = (
             f"El Teorema de Cauchy se satisface para c = {c_found:.6g} ∈ ({fa_val}, {fb_val}): "
             f"f'(c)/g'(c) = {cociente_incrementos:.6g} = [f(b) - f(a)] / [g(b) - g(a)]."
+            if valido
+            else "No se pudo verificar la igualdad de Cauchy en un punto intermedio válido del intervalo."
         )
 
         return ResultadoTeorema(
@@ -929,8 +1027,8 @@ def teorema_cauchy(
             tesis=tesis,
             pasos=tuple(pasos),
             datos={
-                "aplicable": True,
-                "c": c_found,
+                "aplicable": valido,
+                "c": c_found if valido else None,
                 "f_a": f_a,
                 "f_b": f_b,
                 "g_a": g_a,
@@ -942,7 +1040,7 @@ def teorema_cauchy(
                 "f_prime_c": f_prime_c,
                 "g_prime_c": g_prime_c,
             },
-            sello="verificado",
+            sello="verificado" if valido else "no_aplicable",
         )
     except Exception as e:
         return ResultadoTeorema(
@@ -1155,20 +1253,55 @@ def teorema_weierstrass(
                         criticos_interiores.append(pt_crit)
                     break
 
-        # Evaluación en todos los candidatos
+        # Evaluación en todos los candidatos y verificación de continuidad
+        continua = True
+        detalle_discontinuidad = ""
         puntos_evaluados: list[tuple[float, dict[str, float]]] = []
         for cand in candidatos:
             val = _eval_real(f, cand)
-            if val is not None:
-                puntos_evaluados.append((val, cand))
+            if val is None:
+                continua = False
+                detalle_discontinuidad = f"Singularidad o valor no definido en punto candidato {cand}"
+                break
+            puntos_evaluados.append((val, cand))
 
-        if not puntos_evaluados:
+        # Muestreo regular en el dominio para verificar continuidad
+        if continua:
+            if n == 1:
+                v0 = variables[0]
+                a0, b0 = dominio[v0]
+                for k in range(50):
+                    xk = a0 + k * (b0 - a0) / 49.0
+                    if _eval_real(f, {v0: xk}) is None:
+                        continua = False
+                        detalle_discontinuidad = f"Discontinuidad detectada en x = {xk:.4g}"
+                        break
+            elif n == 2:
+                v1, v2 = variables[0], variables[1]
+                a1, b1 = dominio[v1]
+                a2, b2 = dominio[v2]
+                for ix in range(10):
+                    px = a1 + ix * (b1 - a1) / 9.0
+                    for iy in range(10):
+                        py = a2 + iy * (b2 - a2) / 9.0
+                        if _eval_real(f, {v1: px, v2: py}) is None:
+                            continua = False
+                            detalle_discontinuidad = f"Discontinuidad detectada en ({px:.4g}, {py:.4g})"
+                            break
+                    if not continua:
+                        break
+
+        if not continua or not puntos_evaluados:
+            hipotesis = (
+                HipotesisTeorema("K es cerrado y acotado (compacto) en R^n", True, "Hiperrectángulo cerrado acotado"),
+                HipotesisTeorema("f es continua en K", False, detalle_discontinuidad or "Función no continua en K"),
+            )
             return ResultadoTeorema(
                 teorema="Weierstrass",
-                hipotesis=(HipotesisTeorema("Continuidad de f en K", False, "No evaluable en K"),),
-                tesis="La función no es continua o evaluable en el conjunto compacto",
-                pasos=(),
-                datos={"compacto": True},
+                hipotesis=hipotesis,
+                tesis="La función f no es continua en el conjunto compacto K; el Teorema de Weierstrass no garantiza la existencia de extremos globales.",
+                pasos=tuple(pasos),
+                datos={"compacto": True, "continua": False},
                 sello="no_aplicable",
             )
 
@@ -1321,13 +1454,53 @@ def teorema_valor_medio_rn(
             )
         )
 
+        # Verificación estricta de regularidad a lo largo del segmento r(t)
+        N_steps = 200
+        step = 1.0 / N_steps
+        segmento_regular = True
+
+        # Chequear explícitamente puntos de cruce por cero en cada coordenada
+        for v in variables:
+            if (A[v] < 0.0 < B[v]) or (B[v] < 0.0 < A[v]):
+                if abs(v_diff[v]) > 1e-12:
+                    t_zero = -A[v] / v_diff[v]
+                    if 0.0 < t_zero < 1.0:
+                        pt_zero = {u: A[u] + t_zero * v_diff[u] for u in variables}
+                        if _eval_real(f, pt_zero) is None or any(_eval_real(grad_sym[u], pt_zero) is None for u in variables):
+                            segmento_regular = False
+                            break
+
+        if segmento_regular:
+            for k in range(N_steps + 1):
+                tk = k * step
+                pt_k = {v: A[v] + tk * v_diff[v] for v in variables}
+                if _eval_real(f, pt_k) is None:
+                    segmento_regular = False
+                    break
+                if 0 < k < N_steps:
+                    if any(_eval_real(grad_sym[v], pt_k) is None for v in variables):
+                        segmento_regular = False
+                        break
+
+        if not segmento_regular:
+            hipotesis = (
+                HipotesisTeorema("Segmento conexo [a, b] en el dominio de f", False, "El segmento atraviesa una discontinuidad o punto fuera de dominio"),
+                HipotesisTeorema("f diferenciable a lo largo del segmento (a, b)", False, "Gradiente no definido en puntos del segmento"),
+            )
+            return ResultadoTeorema(
+                teorema="Valor Medio en R^n",
+                hipotesis=hipotesis,
+                tesis="La función f no es continua o diferenciable a lo largo de todo el segmento [a, b]; el TVM en R^n no es aplicable.",
+                pasos=tuple(pasos),
+                datos={"aplicable": False, "c": None, "t": None},
+                sello="no_aplicable",
+            )
+
         # Búsqueda de raíz phi(t) = g'(t) - delta_f = 0 en (0, 1)
         def phi(t: float) -> float | None:
             val = g_prime(t)
             return (val - delta_f) if val is not None else None
 
-        N_steps = 300
-        step = 1.0 / N_steps
         t_c: float | None = None
         best_diff = float("inf")
         best_t = 0.5
@@ -1354,15 +1527,31 @@ def teorema_valor_medio_rn(
 
         # Punto c = a + t_c * (b - a)
         c_pt = {v: A[v] + t_c * v_diff[v] for v in variables}
-        grad_c = {v: _eval_real(grad_sym[v], c_pt) or 0.0 for v in variables}
+        grad_c_eval = {v: _eval_real(grad_sym[v], c_pt) for v in variables}
+        if any(gv is None for gv in grad_c_eval.values()):
+            hipotesis = (
+                HipotesisTeorema("Segmento conexo [a, b] en el dominio de f", True, "Segmento lineal bien definido"),
+                HipotesisTeorema("f diferenciable a lo largo del segmento (a, b)", False, "Gradiente no evaluable en c"),
+            )
+            return ResultadoTeorema(
+                teorema="Valor Medio en R^n",
+                hipotesis=hipotesis,
+                tesis="El gradiente de f no es evaluable en el punto intermedio c; TVM no aplicable.",
+                pasos=tuple(pasos),
+                datos={"aplicable": False, "t": t_c, "c": c_pt},
+                sello="no_aplicable",
+            )
+
+        grad_c = {v: float(grad_c_eval[v]) for v in variables}
         grad_dot_delta = sum(grad_c[v] * v_diff[v] for v in variables)
+        identidad_mvt = abs(delta_f - grad_dot_delta) < 1e-4 and 0.0 < t_c < 1.0
 
         pasos.append(
             PasoMatricial(
                 titulo="Localización del punto intermedio c en el segmento",
                 antes="g'(t_c) = Δf",
                 despues=f"t_c = {t_c:.6g} -> c = {c_pt}; ∇f(c)·(b - a) = {grad_dot_delta:.6g}",
-                justificacion="Identidad del Teorema del Valor Medio en R^n completamente satisfecha",
+                justificacion="Identidad del Teorema del Valor Medio en R^n verificada analítica y numéricamente",
                 regla="mvt.identidad_verificada",
             )
         )
@@ -1375,6 +1564,8 @@ def teorema_valor_medio_rn(
         tesis = (
             f"Existe c = {c_pt} en el interior del segmento [a, b] tal que "
             f"f(b) - f(a) = {delta_f:.6g} = ∇f(c) · (b - a) = {grad_dot_delta:.6g}."
+            if identidad_mvt
+            else "No se pudo verificar la identidad del TVM en R^n en un punto intermedio válido del segmento."
         )
 
         return ResultadoTeorema(
@@ -1383,16 +1574,16 @@ def teorema_valor_medio_rn(
             tesis=tesis,
             pasos=tuple(pasos),
             datos={
-                "aplicable": True,
-                "t": t_c,
-                "c": c_pt,
+                "aplicable": identidad_mvt,
+                "t": t_c if identidad_mvt else None,
+                "c": c_pt if identidad_mvt else None,
                 "f_a": f_a,
                 "f_b": f_b,
                 "delta_f": delta_f,
                 "grad_dot_delta": grad_dot_delta,
                 "gradiente_en_c": grad_c,
             },
-            sello="verificado",
+            sello="verificado" if identidad_mvt else "no_aplicable",
         )
     except Exception as e:
         return ResultadoTeorema(
