@@ -11,6 +11,9 @@ from academic_core.domain.engineering.mathlab import verify as V
 
 EJEMPLOS = {
     "derivar": "x^3+2*x",
+    "vectores": {"calculo": "escalar", "u": [1, 2, 3], "v": [4, 5, 6]},
+    "factorizar": "x^3-6*x^2+11*x-6",
+    "polinomios": {"calculo": "mcd", "p": "x^3-1", "q": "x^2-1"},
     "gradiente": {"expr": "x^2*y"},
     "simplificar": "sin(x)^2+cos(x)^2",
     "transformar": {"expr": "sin(x+y)", "objetivo": "expandir"},

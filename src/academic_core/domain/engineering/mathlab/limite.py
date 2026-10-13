@@ -128,7 +128,11 @@ ACOTADA = Acotada()
 
 
 class Oscila(Acotada):
-    """No limit and not necessarily bounded (w·cos w): nothing can dominate it."""
+    """No limit and not necessarily bounded (w·cos w): nothing can dominate it.
+    ``amplitud`` is the growing factor when known (w for w·cos w)."""
+
+    def __init__(self, amplitud: "Termino | None" = None):
+        self.amplitud = amplitud
 
 
 OSCILA = Oscila()
@@ -393,6 +397,26 @@ def _identico_cero(e: mx.Expr) -> bool:
 
 
 def _mul(a: Termino, b: Termino) -> Termino:
+    # «acotado × algo → 0» no es c·w⁻¹: multiplicarlo por una constante o algo que no
+    # crece sigue siendo eso (antes devolvía un Termino corriente con p = −1 y
+    # sin(u)/(2√u) se tomaba por 1/(2u): «diverge» verificado; auditoría 2026-10-13)
+    if isinstance(a, _CeroAcotado) or isinstance(b, _CeroAcotado):
+        z = a if isinstance(a, _CeroAcotado) else b
+        otro = b if z is a else a
+        if isinstance(otro, _CeroAcotado):
+            cotas = (z.cota, otro.cota)
+            return _cero_con(_mul(*cotas) if None not in cotas else None)
+        if otro.escala <= (0, 0, 0, 0):
+            return _cero_con(_mul(z.cota, otro) if z.cota is not None else None)
+        if z.cota is not None:
+            # x·sin(1/x)/sin x en 0: cota·otro decide (antes se perdía la cota)
+            nueva = _mul(z.cota, otro)
+            if nueva.escala < (0, 0, 0, 0):
+                return _cero_con(nueva)
+            if nueva.escala == (0, 0, 0, 0):
+                return ACOTADA
+            return Oscila(nueva)
+        raise _no("producto de un término oscilante amortiguado por otro que crece")
     if a.sup and b.sup:
         raise _no("producto de dos exponenciales de crecimiento superlineal con "
                   "distinto exponente: sus ritmos no se comparan en la escala "
@@ -446,6 +470,8 @@ def _arg_exp(e: mx.Expr) -> mx.Expr | None:
 
 
 def _inv(a: Termino) -> Termino:
+    if isinstance(a, _CeroAcotado):
+        raise _no("inverso de un término oscilante que tiende a 0: puede no tener límite")
     _registra_tasa(-a.q, _tasa(a.q, mx.Neg))
     return Termino(_limpio(mx.Div(mx.Num(Fraction(1)), a.c)), -a.p, -a.q, -a.r, -a.sup,
                    -a.s)
@@ -949,7 +975,7 @@ def principal(e: mx.Expr) -> Termino | Acotada | None:
         return Termino(mx.Num(Fraction(1)), Fraction(1))
     if isinstance(e, mx.Neg):
         a = principal(e.arg)
-        if a is None or isinstance(a, Acotada):
+        if a is None or isinstance(a, (Acotada, _CeroAcotado)):
             return a
         return Termino(_limpio(mx.Neg(a.c)), a.p, a.q, a.r, a.sup, a.s)
     if isinstance(e, (mx.Add, mx.Sub)):
@@ -984,6 +1010,10 @@ def principal(e: mx.Expr) -> Termino | Acotada | None:
             raise _error("UNDEFINED", f"{mx.text(e)}: 0 elevado a un exponente ≤ 0")
         if isinstance(a, Acotada):
             raise _no(f"potencia de una función oscilante ({mx.text(e)})")
+        if isinstance(a, _CeroAcotado):
+            if q is not None and q > 0:
+                return _CERO_ACOTADO          # (sin w/w)² sigue → 0
+            raise _no(f"potencia ≤ 0 de un término oscilante que tiende a 0 ({mx.text(e)})")
         if q is None:
             # constant but not rational exponent: c^k with c > 0
             if a.escala != (0, 0, 0, 0):
@@ -1019,15 +1049,38 @@ def _producto(a, b, e) -> Termino | Acotada | None:
     if isinstance(a, Acotada) and isinstance(b, Acotada):
         return ACOTADA
     if isinstance(a, Acotada) or isinstance(b, Acotada):
+        osc = a if isinstance(a, Acotada) else b
         otro = b if isinstance(a, Acotada) else a
+        if isinstance(osc, Oscila):
+            # w·sin w × algo: se comparan la amplitud y el otro factor (antes se daba por 0
+            # siempre que el otro tendiera a 0, aunque la amplitud lo compensara)
+            if osc.amplitud is None:
+                raise _no(f"{mx.text(e)}: producto de una oscilación sin cota")
+            otro = _mul(osc.amplitud, otro)
+            if otro.escala < (0, 0, 0, 0):
+                return _cero_con(otro)
+            if otro.escala == (0, 0, 0, 0):
+                return ACOTADA
+            return Oscila(otro)
         if otro.escala < (0, 0, 0, 0):
-            return _CERO_ACOTADO
-        return OSCILA    # c·sin w or w·cos w: no limit
+            return _cero_con(otro)
+        if otro.escala == (0, 0, 0, 0):
+            return ACOTADA
+        return Oscila(otro)    # w·cos w: no limit
     return _mul(a, b)
 
 
 class _CeroAcotado(Termino):
-    """bounded × vanishing: its limit is 0 but it has no principal term."""
+    """bounded × vanishing: its limit is 0 but it has no principal term.
+    ``cota`` (when known) is the vanishing factor: |término| ≤ C·cota."""
+
+    cota = None
+
+
+def _cero_con(cota: "Termino | None") -> "_CeroAcotado":
+    z = _CeroAcotado(mx.Num(Fraction(1)), Fraction(-1), Fraction(0), Fraction(0))
+    object.__setattr__(z, "cota", cota)
+    return z
 
 
 _CERO_ACOTADO = _CeroAcotado(mx.Num(Fraction(1)), Fraction(-1), Fraction(0), Fraction(0))
@@ -1036,7 +1089,7 @@ _CERO_ACOTADO = _CeroAcotado(mx.Num(Fraction(1)), Fraction(-1), Fraction(0), Fra
 def _suma(e: mx.Expr) -> Termino | Acotada | None:
     a = principal(e.left)
     b = principal(e.right)
-    if isinstance(e, mx.Sub) and isinstance(b, Termino):
+    if isinstance(e, mx.Sub) and isinstance(b, Termino) and not isinstance(b, _CeroAcotado):
         b = Termino(_limpio(mx.Neg(b.c)), b.p, b.q, b.r, b.sup, b.s)
     if a is None:
         return b
@@ -1056,8 +1109,9 @@ def _suma(e: mx.Expr) -> Termino | Acotada | None:
         otro = b if isinstance(a, _CeroAcotado) else a
         if otro.escala >= (0, 0, 0, 0) and not isinstance(otro, _CeroAcotado):
             return otro
-        raise _no(f"{mx.text(e)}: suma de un término oscilante amortiguado con otro que "
-                  "también tiende a 0")
+        # los dos tienden a 0 (e⁻ʷ·cos w + e⁻ʷ·sin w): la suma también; su término
+        # principal no se conoce, y _CeroAcotado lo dice así
+        return _CERO_ACOTADO
     if a.escala != b.escala:
         return a if a.escala > b.escala else b
     if a.sup or b.sup:
@@ -1309,7 +1363,7 @@ def _funcion(e: mx.Call) -> Termino | Acotada | None:
         return principal(mx.Pow(e.args[0], mx.Num(Fraction(1, 2))))
     if nombre in ("abs", "valor_abs"):
         a = principal(e.args[0])
-        if a is None or isinstance(a, Acotada):
+        if a is None or isinstance(a, (Acotada, _CeroAcotado)):
             return a
         return Termino(_limpio(mx.Call("abs", (a.c,))), a.p, a.q, a.r, a.sup, a.s)
     if nombre in ("floor", "ceil", "sign"):

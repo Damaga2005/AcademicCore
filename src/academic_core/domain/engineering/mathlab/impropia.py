@@ -76,8 +76,115 @@ class Convergencia:
         if not self.converge:
             return "diverge: " + "; ".join(l.razon for l in self.locales if not l.converge)
         if self.valor is not None:
-            return f"converge y vale {mx.text(self.valor)}"
+            from academic_core.domain.engineering.mathlab import calculators as K
+
+            return f"converge y vale {mx.text(K._fraccion_delante(self.valor))}"
         return "converge"
+
+
+def _oscila_sin_amortiguar(f: mx.Expr, var: str, inf: int) -> str | None:
+    """f = A(x)·sin/cos(ωx + φ) con |A| que no tiende a 0: la integral no converge
+    (cada semiperiodo aporta ≈ 2|A|/ω, que no se hace pequeño)."""
+    from academic_core.domain.engineering.mathlab import series_numericas as SN
+
+    if _frecuencia(f, var) is None or not _fases_lineales(f, var):
+        return None      # sin x·sin x² converge: con fases no lineales no vale el argumento
+    cota = SN._mayorante(f)
+    if cota is None:
+        return None
+    try:
+        t = LM.principal(mx.substitute(LM._limpio(cota), var,
+                                       mx.Sym(LM.W) if inf > 0 else mx.Neg(mx.Sym(LM.W))))
+    except (UnsupportedError, ValidationError):
+        return None
+    if isinstance(t, LM.Termino) and not isinstance(t, LM._CeroAcotado) and \
+            t.escala >= (0, 0, 0, 0) and _todo_es_amplitud(f, cota, var):
+        return ("diverge: oscila con amplitud que no tiende a 0, así que las integrales "
+                "parciales no tienen límite")
+    return None
+
+
+def _fases_lineales(f: mx.Expr, var: str) -> bool:
+    from academic_core.domain.engineering.mathlab import cuasipolinomios as Q
+
+    def rec(n) -> bool:
+        if isinstance(n, mx.Call) and n.name in ("sin", "cos", "tan") and mx.depends(n, var):
+            return Q._lineal(n.args[0], var) is not None
+        hijos = [getattr(n, h) for h in ("left", "right", "arg", "base", "exponent", "radicand")
+                 if isinstance(getattr(n, h, None), mx.Expr)] + \
+            [a for a in (getattr(n, "args", ()) or ()) if isinstance(a, mx.Expr)]
+        return all(rec(h) for h in hijos)
+    return rec(f)
+
+
+def _todo_es_amplitud(f, cota, var) -> bool:
+    """Comprobación numérica de que |f| alcanza ≈ su cota en cada periodo (no es, por
+    ejemplo, un sin·cos que se cancela)."""
+    import math
+
+    w = _frecuencia(f, var)
+    for x0 in (50.0, 200.0, 1000.0):
+        m = 0.0
+        for k in range(200):
+            x = x0 + k * (2 * math.pi / w) / 200
+            v = mx.valor_real(f, {var: x})
+            if v is not None:
+                m = max(m, abs(v))
+        c = mx.valor_real(cota, {var: x0})
+        if c is None or m < 0.5 * abs(c):
+            return False
+    return True
+
+
+def _cambio_fase(f: mx.Expr, var: str):
+    """(f(u^(1/p))·u^(1/p − 1)/p, p) si f lleva sin/cos(c·x^p) con p racional > 1."""
+    ps = set()
+
+    def rec(n):
+        if isinstance(n, mx.Call) and n.name in ("sin", "cos") and mx.depends(n, var):
+            a = n.args[0]
+            if isinstance(a, mx.Mul) and not mx.depends(a.left, var):
+                a = a.right
+            if isinstance(a, mx.Pow) and a.base == mx.Sym(var):
+                q = mx.exact_value(a.exponent)
+                if isinstance(q, Fraction) and q > 1:
+                    ps.add(q)
+                    return
+            ps.add(None)
+        for h in ("left", "right", "arg", "base", "exponent", "radicand"):
+            c = getattr(n, h, None)
+            if isinstance(c, mx.Expr):
+                rec(c)
+        for x in getattr(n, "args", ()) or ():
+            if isinstance(x, mx.Expr) and not isinstance(n, mx.Call):
+                rec(x)
+    rec(f)
+    if len(ps) != 1 or None in ps:
+        return None
+    p_ = ps.pop()
+    u = mx.Sym(var)
+    x_de_u = mx.Pow(u, mx.Num(1 / p_))
+    def sust(n):
+        # xᵖ → u tal cual (dentro de sin/cos); el resto de x → u^(1/p)
+        if isinstance(n, mx.Pow) and n.base == mx.Sym(var) and mx.exact_value(n.exponent) == p_:
+            return u
+        if isinstance(n, mx.Sym) and n.name == var:
+            return x_de_u
+        if isinstance(n, mx.Call):
+            return mx.Call(n.name, tuple(sust(a) for a in n.args))
+        if isinstance(n, (mx.Add, mx.Sub, mx.Mul, mx.Div)):
+            return type(n)(sust(n.left), sust(n.right))
+        if isinstance(n, mx.Pow):
+            return mx.Pow(sust(n.base), sust(n.exponent))
+        if isinstance(n, mx.Neg):
+            return mx.Neg(sust(n.arg))
+        if isinstance(n, mx.Root):
+            return mx.Root(n.degree, sust(n.radicand))
+        return n
+    g = mx.Mul(sust(f), mx.Div(mx.Pow(u, mx.Num(1 / p_ - 1)), mx.Num(p_)))
+    from academic_core.domain.engineering.mathlab import multiple as MI
+
+    return MI._limpio(g), p_
 
 
 def _local(f: mx.Expr, var: str, punto: str, lado: str) -> Local:
@@ -114,6 +221,13 @@ def _local(f: mx.Expr, var: str, punto: str, lado: str) -> Local:
             if d is not None:
                 return Local(punto, lado, True, f"{donde} converge condicionalmente por "
                              f"Dirichlet: {d}")
+            cambio = _cambio_fase(f, var) if inf else None
+            if cambio is not None:
+                # sin(x²): con u = x^p la fase es lineal y Dirichlet decide
+                g, p_ = cambio
+                loc = _local(g, var, punto, lado)
+                return Local(punto, lado, loc.converge,
+                             f"{donde}, con u = {var}^{p_}: {loc.razon}")
             raise _no(f"el integrando oscila {donde}: haría falta el criterio de Dirichlet")
         return Local(punto, lado, True, f"{donde} el integrando es idénticamente 0")
     if isinstance(t, LM.Acotada):
@@ -121,6 +235,14 @@ def _local(f: mx.Expr, var: str, punto: str, lado: str) -> Local:
         if d is not None:
             return Local(punto, lado, True, f"{donde} converge condicionalmente por "
                          f"Dirichlet: {d}")
+        cambio = _cambio_fase(f, var) if inf else None
+        if cambio is not None:
+            g, p_ = cambio
+            loc = _local(g, var, punto, lado)
+            return Local(punto, lado, loc.converge, f"{donde}, con u = {var}^{p_}: {loc.razon}")
+        no = _oscila_sin_amortiguar(f, var, inf)
+        if no is not None:
+            return Local(punto, lado, False, f"{donde} {no}")
         raise _no(f"el integrando oscila {donde}: la comparación no decide")
     q, p, r = t.escala[:3]
     if q != 0:
@@ -453,10 +575,31 @@ def _valor(f: mx.Expr, var: str, a: str, b: str, singulares, trace: Trace) -> mx
         if Fd is None or Fi is None:
             return None
         total = mx.Add(total, mx.Sub(Fd, Fi))
-    valor = LM._limpio(total)
+    valor = LM._limpio(_ceros_especiales(total))
     trace.regla("impropia.valor", f"lím F − lím F = {mx.text(valor)}",
                 why="Barrow con límites en los puntos donde la integral es impropia")
     return valor
+
+
+_IMPARES_EN_0 = ("Si", "FresnelS", "FresnelC", "erf", "erfi", "sin", "tan", "asin", "atan",
+                 "sinh", "tanh", "asinh", "atanh")
+
+
+def _ceros_especiales(e: mx.Expr) -> mx.Expr:
+    """Si(0) = FresnelS(0) = FresnelC(0) = erf(0) = … = 0."""
+    if isinstance(e, mx.Call):
+        args = tuple(_ceros_especiales(a) for a in e.args)
+        if e.name in _IMPARES_EN_0 and len(args) == 1 and mx.exact_value(args[0]) == 0 \
+                and not mx.variables(args[0]):
+            return mx.Num(Fraction(0))
+        return mx.Call(e.name, args)
+    if isinstance(e, (mx.Add, mx.Sub, mx.Mul, mx.Div)):
+        return type(e)(_ceros_especiales(e.left), _ceros_especiales(e.right))
+    if isinstance(e, mx.Neg):
+        return mx.Neg(_ceros_especiales(e.arg))
+    if isinstance(e, mx.Pow):
+        return mx.Pow(_ceros_especiales(e.base), _ceros_especiales(e.exponent))
+    return e
 
 
 def _extremo(F: mx.Expr, var: str, punto: str, lado: str) -> mx.Expr | None:
@@ -758,6 +901,15 @@ def valor_numerico(f: mx.Expr, var: str, a: str, b: str) -> tuple[float, float] 
         return 0.0 if v is None or not math.isfinite(v) else float(v)
 
     ia, ib = _es_inf(a), _es_inf(b)
+    if ib and not ia:
+        cambio = _cambio_fase(f, var)
+        if cambio is not None:
+            # sin(x³): con u = x³ la fase es lineal y valen los semiperiodos + Wynn
+            g, p_ = cambio
+            xa = float(mx.valor_real(mx.parse(a), {}))
+            if xa >= 0:
+                ua = mx.text(mx.Num(Fraction(xa ** float(p_)).limit_denominator(10 ** 9)))
+                return valor_numerico(g, var, ua, "oo")
     w = _frecuencia(f, var) if (ia or ib) else None
     if w and not (ia and ib):
         semi = math.pi / w
@@ -772,12 +924,19 @@ def valor_numerico(f: mx.Expr, var: str, a: str, b: str) -> tuple[float, float] 
                 inicio = r[0] if r else _gl(F, x0, borde)
             else:
                 borde = x0
-            sumas, s = [], inicio
-            for k in range(60):
+            # el primer semiperiodo por doble exponencial: puede tener una singularidad
+            # integrable en el borde (u^(−2/3) tras u = x³) que Gauss–Legendre no ve
+            primero = valor_numerico(
+                f, var, mx.text(mx.Num(Fraction(borde).limit_denominator(10 ** 12))),
+                mx.text(mx.Num(Fraction(borde + paso).limit_denominator(10 ** 12))))
+            err0 = primero[1] if primero else 0.0
+            s = inicio + (primero[0] if primero else _gl(F, borde, borde + paso))
+            sumas = [s]
+            for k in range(1, 60):
                 s += _gl(F, borde + k * paso, borde + (k + 1) * paso)
                 sumas.append(s)
             v, err = _wynn(sumas)
-            return v, max(err, 1e-14 * max(1.0, abs(v)))
+            return v, max(err + err0, 1e-14 * max(1.0, abs(v)))
         g = mx.substitute(f, var, mx.Neg(mx.Sym(var)))
         b_ = mx.text(LM._limpio(mx.Neg(mx.parse(b))))
         return valor_numerico(g, var, b_, "oo")

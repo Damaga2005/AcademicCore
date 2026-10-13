@@ -168,6 +168,41 @@ def _por_binomio(f: mx.Expr, var: str, trace: Trace) -> Resultado | None:
     return Resultado(tuple(sorted(sols, key=lambda s_: s_.valor)), True, "ecuación binomia")
 
 
+def _por_cardano(f: mx.Expr, var: str, trace: Trace) -> Resultado | None:
+    """Polinomios de grado 3 o 4 sin raíz racional: raíces reales exactas por Cardano
+    (forma trigonométrica si son tres reales) o Ferrari (x³ − 3x + 1 = 0 salía ≈)."""
+    from academic_core.domain.engineering.mathlab import cubica as CU
+    from academic_core.domain.engineering.mathlab import raices as RZ
+
+    c = RZ._polinomio_de(f, var)
+    if c is None:
+        return None
+    c = RZ._recorta([Fraction(x) for x in c])
+    if len(c) not in (4, 5) or any(x.denominator > 10 ** 6 for x in c):
+        return None
+    # si tiene raíz racional, los casos de raíces ya lo hacen mejor
+    from academic_core.domain.engineering.mathlab import calculators as K
+
+    if any(RZ._eval(c, r) == 0 for r in K._candidatas(c)):
+        return None
+    try:
+        trozos = CU.raices(c) if len(c) == 4 else CU.raices_cuartica(c)
+    except (UnsupportedError, ValidationError, ArithmeticError):
+        return None
+    sols = []
+    for t in trozos:
+        if t[0] != "real":
+            continue
+        v = mx.valor_real(t[1], {})
+        if v is not None:
+            sols.append(Solucion(t[1], v))
+    trace.regla("ecuacion.cardano" if len(c) == 4 else "ecuacion.ferrari",
+                "grado " + str(len(c) - 1) + " sin raíces racionales: fórmula por radicales",
+                why="Cardano (con la forma trigonométrica cuando las tres raíces son reales) o "
+                    "Ferrari: raíces exactas, no aproximadas")
+    return Resultado(tuple(sorted(sols, key=lambda s_: s_.valor)), True, "fórmula por radicales")
+
+
 def _por_bases_distintas(f: mx.Expr, var: str, trace: Trace) -> Resultado | None:
     """A·b₁^(p₁) = B·b₂^(p₂) con exponentes lineales: ln de ambos lados es lineal en x
     (2ˣ = 3^(x−1) → x = ln 3/(ln 3 − ln 2))."""
@@ -725,7 +760,8 @@ def resolver(f: mx.Expr, var: str = "x", trace: Trace | None = None) -> Resultad
             raise _no("identidad 0 = 0: toda x del dominio es solución")
         trace.regla("ecuacion.constante", "la incógnita no aparece y no es 0 = 0")
         return Resultado((), True, "sin incógnita")
-    for nombre, metodo in (("binomio", _por_binomio), ("bases_distintas", _por_bases_distintas),
+    for nombre, metodo in (("binomio", _por_binomio), ("cardano", _por_cardano),
+                           ("bases_distintas", _por_bases_distintas),
                            ("exponencial", _por_exponencial), ("logaritmo", _por_logaritmo),
                            ("radicales", _por_radicales), ("lambert", _por_lambert)):
         try:

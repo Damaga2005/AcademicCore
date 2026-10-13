@@ -1,5 +1,31 @@
 # Changelog
 
+## 2026-10-13 — MathLab: segunda ronda
+
+**Resultados falsos corregidos**
+- `_CeroAcotado` («acotado × algo → 0») perdía su tipo al multiplicarse por una
+  constante y pasaba a leerse como c/w: ∫₀^∞ sin(x²) salía «diverge» verificado. Ahora
+  conserva su cota de decaimiento (x²·sin(1/x)/sin x → 0 sigue saliendo).
+- «Oscilación sin cota × algo → 0» se daba por 0 sin mirar órdenes; ahora la
+  oscilación lleva su amplitud.
+- ∫₀^∞ sin(x³) daba 0,4465217 con «error ≤ 1e−14» (es 0,4464898): el primer
+  semiperiodo tiene una singularidad integrable y va por doble exponencial.
+
+**Nuevo**
+- Stirling dentro de logaritmos con control del resto (ln n!/(n ln n) → 1); si el
+  resto θ/(12n) cambiaría el límite, se rechaza.
+- Integrales oscilantes de fase xᵖ (Fresnel, sin x³) con u = xᵖ; divergencia de
+  las que oscilan sin amortiguar (∫sin x, ∫x·sin x²).
+- Factorización de polinomios en ℚ (Ruffini + Kronecker), ℝ y ℂ; división y mcd.
+- Operación `vectores` (escalar, vectorial, norma, unitario, ángulo, proyección,
+  mixto, distancia, áreas) y en `lineal`: producto, suma, traspuesta, potencia, traza.
+- `n!`, `binomial`, `gcd`, `lcm` en el analizador, exactos.
+- Cúbicas y cuárticas sin raíces racionales exactas en `resolver`.
+- EDO de Cauchy–Euler detectada sola; x como variable independiente.
+- Derivadas sucesivas y mixtas (`"var": ["x", "y"]`, `"orden": n`).
+- Primitiva de secⁿ/cscⁿ por reducción; π/2 en vez de 1/2*pi; leyes de probabilidad
+  desde `probabilidad`; `transformar` sin objetivo baja potencias.
+
 ## 2026-10-12 — MathLab: auditoría y correcciones
 
 Auditoría del motor contra SymPy (≈260 casos de límites, derivadas, primitivas,

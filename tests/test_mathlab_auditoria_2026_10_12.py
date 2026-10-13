@@ -287,3 +287,97 @@ def test_dominio_periodico_se_declara():
 
     assert IQ.dominio(mx.parse("2*sin(x)*cos(x)/sin(2x)"), "x").texto().endswith(
         "se repite cada π")
+
+
+# ---------------------------------------------------------------------------
+# segunda ronda (2026-10-13)
+# ---------------------------------------------------------------------------
+
+def test_stirling_dentro_de_un_logaritmo():
+    r = calc("limite", {"expr": "ln(n!)/(n*ln(n))", "punto": "oo"})
+    assert r.exacto == "1" and r.sello.verdict in ("verificado", "solo_numerico")
+    # con el resto de Stirling el límite cambiaría: se rechaza en vez de inventar
+    with pytest.raises(Exception):
+        calc("limite", {"expr": "n*(ln(n!)-n*ln(n)+n-ln(2*pi*n)/2)", "punto": "oo"})
+
+
+@pytest.mark.parametrize("texto, esperado", [
+    ("int(sin(x^2), x, 0, oo)", math.sqrt(math.pi / 8)),
+    ("int(cos(x^2), x, 0, oo)", math.sqrt(math.pi / 8)),
+    ("int(sin(x^3), x, 0, oo)", math.gamma(4 / 3) * 0.5),
+])
+def test_fase_no_lineal(texto, esperado):
+    r = calc("integrar", texto)
+    assert abs(complex(r.aproximado).real - esperado) < 1e-7
+
+
+@pytest.mark.parametrize("texto", ["int(sin(x), x, 0, oo)", "int(x*sin(x^2), x, 0, oo)"])
+def test_oscilante_sin_amortiguar_diverge(texto):
+    assert str(calc("integrar", texto).exacto).startswith("diverge")
+
+
+def test_cero_acotado_no_se_convierte_en_potencia():
+    from academic_core.domain.engineering.mathlab import limite as LM
+
+    t = LM.principal(mx.parse("sin(_w)*_w^(-1/2)/2"))
+    assert isinstance(t, LM._CeroAcotado)
+    assert calc("limite", {"expr": "x*sin(x)/x^2", "punto": "oo"}).exacto == "0"
+
+
+def test_pi_medios_se_escribe_como_a_mano():
+    assert calc("limite", {"expr": "atan(x)", "punto": "-oo"}).exacto == "-pi/2"
+
+
+def test_reduccion_de_secantes():
+    r = calc("primitiva", {"expr": "sec(x)^3"})
+    assert "tan(1/2" not in str(r.exacto) and r.sello.verdict == "verificado"
+
+
+@pytest.mark.parametrize("texto, valor", [("10!", 3628800), ("binomial(10,3)", 120),
+                                          ("gcd(12,18)", 6), ("lcm(4,6)", 12)])
+def test_aritmetica_entera(texto, valor):
+    assert mx.exact_value(mx.parse(texto)) == valor
+
+
+@pytest.mark.parametrize("entrada, esperado", [
+    ("x^3-6x^2+11x-6", "(x - 1)·(x - 2)·(x - 3)"),
+    ("x^4+4", "(x² - 2·x + 2)·(x² + 2·x + 2)"),
+    ({"expr": "x^2-2", "cuerpo": "R"}, "(x - √2)·(x + √2)"),
+])
+def test_factorizar(entrada, esperado):
+    r = calc("factorizar", entrada)
+    assert r.exacto == esperado and r.sello.verdict == "verificado"
+
+
+def test_division_y_mcd_de_polinomios():
+    assert calc("polinomios", {"calculo": "dividir", "p": "x^3+2x+1", "q": "x-1"}).exacto == \
+        "cociente = x² + x + 3; resto = 4"
+    assert calc("polinomios", {"calculo": "mcd", "p": "x^3-1", "q": "x^2-1"}).exacto == "mcd = x - 1"
+
+
+def test_vectores_y_matrices():
+    assert calc("vectores", {"calculo": "vectorial", "u": [1, 0, 0], "v": [0, 1, 0]}).exacto == \
+        "u×v = (0, 0, 1)"
+    assert calc("vectores", {"calculo": "angulo", "u": [1, 0], "v": [1, 1]}).exacto.endswith("π")
+    assert calc("lineal", {"calculo": "potencia", "matriz": [[1, 1], [1, 0]], "n": 10}).exacto == \
+        "[89, 55; 55, 34]"
+
+
+def test_cubica_irreducible_exacta():
+    r = calc("resolver", "x^3-3x+1=0")
+    assert r.sello.verdict == "verificado" and all("cos" in s for s in r.exacto)
+
+
+def test_cauchy_euler_y_variable_x():
+    r = calc("edo", {"calculo": "general", "ecuacion": "x^2*y''+x*y'-y=0"})
+    assert r.sello.verdict == "verificado" and "x" in r.exacto
+
+
+def test_derivadas_mixtas_y_de_orden_n():
+    assert mx.pretty(calc("derivar", {"expr": "x^2*y^3", "var": ["x", "y"]}).exacto_expr) == "6·x·y²"
+    assert mx.pretty(calc("derivar", {"expr": "sin(x)", "orden": 4}).exacto_expr) == "sen(x)"
+
+
+def test_ley_binomial_desde_probabilidad():
+    r = calc("probabilidad", {"calculo": "binomial", "n": 10, "p": "1/2", "k": 3})
+    assert r.exacto["P(X=3)"] == "15/128"
