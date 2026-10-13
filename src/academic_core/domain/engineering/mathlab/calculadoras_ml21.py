@@ -99,7 +99,8 @@ def _finanzas(peticion: C.Peticion) -> C.Resultado:
     if calculo == "black_scholes":
         r = F.black_scholes(e.get("S0", 100), e.get("K", 100),
                             e.get("r", "0.05"), e.get("sigma", "0.2"),
-                            e.get("T", 1), e.get("tipo", "call"), trace)
+                            e.get("T", 1), e.get("tipo", "call"), trace,
+                            q=e.get("q", 0), dividendos=e.get("dividendos"))
         return _ok(peticion, trace,
                    f"C = {r['precio']:.6g}; Δ = {r['delta']:.6g}",
                    "Black-Scholes", "paridad put-call comprobada")
@@ -127,6 +128,14 @@ def _finanzas(peticion: C.Peticion) -> C.Resultado:
         return _ok(peticion, trace, det, "Monte Carlo sembrado",
                    "cae en el intervalo exacto", grafica=g)
     if calculo == "markowitz":
+        if e.get("cortos", True) is False:
+            r = F.markowitz_sin_cortos(e.get("mu", []), e.get("Sigma", []), e.get("m"), trace)
+            pesos = ", ".join(str(w) for w in r["w"])
+            return _ok(peticion, trace,
+                       f"w = ({pesos}); μₚ = {float(r['mu_p']):.6g}; "
+                       f"σₚ² = {float(r['var_p']):.6g}",
+                       "Markowitz sin cortos (KKT con w ≥ 0)",
+                       "w ≥ 0, wᵀ1 = 1 y multiplicadores ≥ 0, exacto en ℚ")
         r = F.markowitz(e.get("mu", []), e.get("Sigma", []), e.get("m"),
                         trace)
         return _ok(peticion, trace,

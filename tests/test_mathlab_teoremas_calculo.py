@@ -338,6 +338,13 @@ def test_weierstrass_dominio_invalido():
     """Intervalo con a >= b no es compacto estándar válido."""
     dominio = {"x": (2.0, 1.0)}
     res = teorema_weierstrass("x^2", ("x",), dominio)
+    assert res.sello == "invalido"
+    assert res.datos["compacto"] is False
+
+
+def test_weierstrass_dominio_no_acotado_no_aplica():
+    """Un intervalo infinito sí es una hipótesis que falla, no un dato malo."""
+    res = teorema_weierstrass("x^2", ("x",), {"x": (0.0, float("inf"))})
     assert res.sello == "no_aplicable"
     assert res.datos["compacto"] is False
 

@@ -319,34 +319,65 @@ def crr(S0, K, r, sigma, T, n, tipo="call", americana=False,
 
 
 def black_scholes(S0, K, r, sigma, T, tipo="call",
-                  trace: Trace | None = None) -> dict:
-    """BSM europeo con griegas; paridad put-call como control."""
+                  trace: Trace | None = None, q=0, dividendos=None) -> dict:
+    """BSM europeo con griegas; paridad put-call como control.
+
+    Dividendos (Merton): ``q`` es la rentabilidad por dividendo continua y
+    ``dividendos`` una lista de pagos discretos conocidos ``(t, D)``. Los
+    discretos se tratan con el modelo de subyacente «escrow»: S* = S₀ − Σ D·e^{−rt}
+    (solo los que caen antes de T) y σ se aplica a S*. Con q = 0 y sin
+    pagos es la fórmula de siempre.
+    """
     trace = trace if trace is not None else Trace()
     trace.metodo("sen.bs", "d₁ → d₂ → Φ con la normal del bloque 6",
                  why="fórmula cerrada bajo GBM con σ, r constantes")
-    S0, K, r, sg, T = _f(S0), _f(K), _f(r), _f(sigma), _f(T)
+    S0, K, r, sg, T, q = _f(S0), _f(K), _f(r), _f(sigma), _f(T), _f(q)
     if not (S0 > 0 and K > 0 and sg > 0 and T > 0):
         raise _error("BAD_INPUT", "S₀, K, σ, T > 0")
-    trace.hipotesis("sen.bs_hip", "GBM; europea; sin dividendos", "cumple")
-    d1 = (math.log(S0 / K) + (r + sg * sg / 2) * T) / (sg * math.sqrt(T))
+    if q < 0:
+        raise _error("BAD_INPUT", "la rentabilidad por dividendo q no puede ser negativa")
+    pv_div = 0.0
+    for par in dividendos or ():
+        try:
+            t_i, D_i = _f(par[0]), _f(par[1])
+        except (TypeError, IndexError, ValueError) as exc:
+            raise _error("BAD_INPUT", "cada dividendo es un par (t, D)") from exc
+        if t_i < 0 or D_i < 0:
+            raise _error("BAD_INPUT", "dividendos con t ≥ 0 y D ≥ 0")
+        if t_i < T:
+            pv_div += D_i * math.exp(-r * t_i)
+    S = S0 - pv_div
+    if S <= 0:
+        raise _error("BAD_INPUT", "el valor presente de los dividendos supera a S₀")
+    if q or pv_div:
+        trace.cambio("sen.bs_div", f"S* = S₀·e^(−qT) − VP(dividendos) = "
+                                   f"{S * math.exp(-q * T):.6g}",
+                     why="el comprador de la opción no cobra los dividendos: el "
+                         "subyacente que cuenta es el precio sin ellos (Merton / escrow)")
+    trace.hipotesis("sen.bs_hip", "GBM; europea; " + (
+        "dividendos conocidos (q continua y/o pagos discretos)" if q or pv_div
+        else "sin dividendos"), "cumple")
+    Sq = S * math.exp(-q * T)
+    d1 = (math.log(S / K) + (r - q + sg * sg / 2) * T) / (sg * math.sqrt(T))
     d2 = d1 - sg * math.sqrt(T)
     disc = math.exp(-r * T)
     if tipo == "call":
-        P = S0 * _phi(d1) - K * disc * _phi(d2)
+        P = Sq * _phi(d1) - K * disc * _phi(d2)
     elif tipo == "put":
-        P = K * disc * _phi(-d2) - S0 * _phi(-d1)
+        P = K * disc * _phi(-d2) - Sq * _phi(-d1)
     else:
         raise _error("BAD_INPUT", "tipo call o put")
-    delta = _phi(d1) if tipo == "call" else _phi(d1) - 1
-    gamma = math.exp(-d1 * d1 / 2) / math.sqrt(2 * math.pi) / (S0 * sg * math.sqrt(T))
-    vega = S0 * math.exp(-d1 * d1 / 2) / math.sqrt(2 * math.pi) * math.sqrt(T)
-    # paridad C − P = S₀ − K·e^{−rT}
-    call = S0 * _phi(d1) - K * disc * _phi(d2)
-    put = K * disc * _phi(-d2) - S0 * _phi(-d1)
-    if abs((call - put) - (S0 - K * disc)) > 1e-9 * max(1.0, S0):
+    eq = math.exp(-q * T)
+    delta = eq * _phi(d1) if tipo == "call" else eq * (_phi(d1) - 1)
+    gamma = eq * math.exp(-d1 * d1 / 2) / math.sqrt(2 * math.pi) / (S * sg * math.sqrt(T))
+    vega = Sq * math.exp(-d1 * d1 / 2) / math.sqrt(2 * math.pi) * math.sqrt(T)
+    # paridad C − P = S₀·e^{−qT} − VP(div) − K·e^{−rT}
+    call = Sq * _phi(d1) - K * disc * _phi(d2)
+    put = K * disc * _phi(-d2) - Sq * _phi(-d1)
+    if abs((call - put) - (Sq - K * disc)) > 1e-9 * max(1.0, S0):
         raise _error("DISCREPANT", "paridad put-call falla")
-    # el prefijo f se queda: las llaves son de escape y sin él el texto cambia
-    trace.verificacion("sen.bs_paridad", f"C − P = S₀ − Ke^{{-rT}}")  # noqa: F541
+    trace.verificacion("sen.bs_paridad", "C − P = S₀ − Ke^{-rT}" if not (q or pv_div)
+                       else "C − P = S*·e^(−qT) − K·e^(−rT)")
     return {"precio": P, "d1": d1, "d2": d2, "delta": delta, "gamma": gamma,
             "vega": vega}
 
@@ -520,6 +551,80 @@ def markowitz(mu, Sigma, m=None, trace: Trace | None = None) -> dict:
                              f"2Σw·d = {float(izq):g} ≠ 0 en una dirección factible")
     trace.verificacion("sen.mark_kkt", f"wᵀ1 = 1; μₚ = {float(mu_p):.6g}")
     return {"w": w, "mu_p": mu_p, "var_p": var_p}
+
+
+def markowitz_sin_cortos(mu, Sigma, m=None, trace: Trace | None = None) -> dict:
+    """Markowitz con w ≥ 0: mínima varianza (o con retorno m) sin ventas en corto.
+
+    Es un problema cuadrático estrictamente convexo (Σ definida positiva), así
+    que el punto KKT es el óptimo global y es único. Se busca exacto en ℚ por
+    conjuntos activos: para cada soporte S se resuelve el KKT de igualdades
+    restringido a S y se acepta si w_S ≥ 0 y los multiplicadores de los activos
+    fuera de S son ≥ 0 (ηᵢ = 2(Σw)ᵢ − λ − ν·μᵢ ≥ 0). Hasta 10 activos (2¹⁰
+    soportes); más allá se dice.
+    """
+    from itertools import combinations
+
+    from academic_core.domain.engineering.mathlab import deteccion as DT
+
+    trace = trace if trace is not None else Trace()
+    base = markowitz(mu, Sigma, None, Trace())     # valida Σ (Sylvester) y dimensiones
+    mu = [_Q(v) for v in mu]
+    Sg = [[_Q(v) for v in fila] for fila in Sigma]
+    n = len(mu)
+    if n > 10:
+        raise _no("más de 10 activos: la enumeración exacta de soportes no es razonable")
+    trace.metodo("sen.markowitz_nc", "KKT con w ≥ 0 por conjuntos activos, exacto en ℚ",
+                 why="sin cortos el problema es cuadrático con desigualdades; al ser "
+                     "estrictamente convexo, el único punto que cumple KKT es el óptimo")
+    if m is None and all(v >= 0 for v in base["w"]):
+        trace.regla("sen.markowitz_nc", "la cartera de mínima varianza con cortos ya tiene "
+                                        "w ≥ 0: es también la solución sin cortos")
+    if m is not None:
+        m = _Q(m)
+        if m > max(mu) or m < min(mu):
+            raise _error("BAD_INPUT", f"sin cortos el retorno está entre min μ = "
+                                      f"{float(min(mu)):g} y max μ = {float(max(mu)):g}")
+    for k in range(1, n + 1):
+        for S in combinations(range(n), k):
+            s = len(S)
+            filas, b = [], []
+            for a_, i in enumerate(S):
+                fila = [2 * Sg[i][j] for j in S] + [-Fraction(1)]
+                if m is not None:
+                    fila.append(-mu[i])
+                filas.append(fila)
+                b.append(Fraction(0))
+            filas.append([Fraction(1)] * s + [Fraction(0)] * (1 if m is None else 2))
+            b.append(Fraction(1))
+            if m is not None:
+                filas.append([mu[j] for j in S] + [Fraction(0), Fraction(0)])
+                b.append(m)
+            sol = DT._gauss([f[:] for f in filas], b)
+            if sol is None or any(v is None for v in sol):
+                continue
+            wS, lam = sol[:s], sol[s]
+            nu = sol[s + 1] if m is not None else Fraction(0)
+            if any(v < 0 for v in wS):
+                continue
+            w = [Fraction(0)] * n
+            for i, v in zip(S, wS):
+                w[i] = v
+            Sw = [sum(Sg[i][j] * w[j] for j in range(n)) for i in range(n)]
+            eta = [2 * Sw[i] - lam - nu * mu[i] for i in range(n)]
+            if any(eta[i] < 0 for i in range(n) if i not in S):
+                continue
+            # segundo camino: KKT completo, exacto (complementariedad en el soporte)
+            if any(eta[i] != 0 for i in S):
+                raise _error("DISCREPANT", "estacionariedad falla en el soporte")
+            mu_p = sum(a * b for a, b in zip(w, mu))
+            var_p = sum(w[i] * Sg[i][j] * w[j] for i in range(n) for j in range(n))
+            trace.verificacion("sen.markowitz_nc_kkt",
+                               f"soporte {[i + 1 for i in S]}: w ≥ 0, wᵀ1 = 1, "
+                               "multiplicadores de los activos fuera ≥ 0 (KKT exacto)")
+            return {"w": w, "mu_p": mu_p, "var_p": var_p, "soporte": [i for i in S],
+                    "eta": eta}
+    raise _error("DISCREPANT", "ningún soporte cumple KKT: no debería ocurrir con Σ ≻ 0")
 
 
 def frontera_eficiente(mu, Sigma, puntos=15, trace: Trace | None = None) -> dict:

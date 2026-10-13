@@ -127,7 +127,14 @@ ACOTADA = Acotada()
 
 
 class Oscila(Acotada):
-    """No limit and not necessarily bounded (w·cos w): nothing can dominate it."""
+    """No limit and not necessarily bounded (w·cos w): nothing can dominate it.
+
+    ``env`` es la envolvente (el término que multiplica a lo acotado), si se
+    conoce: w²·cos w por w⁻² vuelve a ser acotada, no 0.
+    """
+
+    def __init__(self, env=None):
+        self.env = env
 
 
 OSCILA = Oscila()
@@ -915,7 +922,7 @@ def principal(e: mx.Expr) -> Termino | Acotada | None:
         return Termino(mx.Num(Fraction(1)), Fraction(1))
     if isinstance(e, mx.Neg):
         a = principal(e.arg)
-        if a is None or isinstance(a, Acotada):
+        if a is None or isinstance(a, (Acotada, _CeroAcotado)):
             return a
         return Termino(_limpio(mx.Neg(a.c)), a.p, a.q, a.r, a.sup, a.s)
     if isinstance(e, (mx.Add, mx.Sub)):
@@ -933,7 +940,7 @@ def principal(e: mx.Expr) -> Termino | Acotada | None:
         a, b = principal(e.left), principal(e.right)
         if b is None:
             raise _error("UNDEFINED", f"el denominador {mx.text(e.right)} es idénticamente 0")
-        if isinstance(b, Acotada):
+        if isinstance(b, (Acotada, _CeroAcotado)):
             raise _no(f"dividir por una función oscilante ({mx.text(e.right)})")
         return _producto(a, _inv(b), e)
     if isinstance(e, (mx.Pow, mx.Root)):
@@ -950,6 +957,11 @@ def principal(e: mx.Expr) -> Termino | Acotada | None:
             raise _error("UNDEFINED", f"{mx.text(e)}: 0 elevado a un exponente ≤ 0")
         if isinstance(a, Acotada):
             raise _no(f"potencia de una función oscilante ({mx.text(e)})")
+        if isinstance(a, _CeroAcotado):
+            if q is not None and q > 0 and Fraction(q).denominator == 1:
+                env = _envolvente(a)
+                return _cero_acotado(Termino(env.c, env.p * q, env.q * q, env.r * q, 0, env.s * q))
+            raise _no(f"potencia no entera de una función oscilante amortiguada ({mx.text(e)})")
         if q is None:
             # constant but not rational exponent: c^k with c > 0
             if a.escala != (0, 0, 0, 0):
@@ -982,17 +994,52 @@ def _producto(a, b, e) -> Termino | Acotada | None:
             return None   # 0 · bounded is 0 (but a «None» factor is an identical zero)
         return None
     if isinstance(a, Acotada) and isinstance(b, Acotada):
+        if isinstance(a, Oscila) or isinstance(b, Oscila):
+            return OSCILA
         return ACOTADA
     if isinstance(a, Acotada) or isinstance(b, Acotada):
-        otro = b if isinstance(a, Acotada) else a
+        acot, otro = (a, b) if isinstance(a, Acotada) else (b, a)
+        # acotada · envolvente: solo la envolvente decide (y una _CeroAcotado
+        # ya es «acotada · envolvente»)
+        otro = _envolvente(otro)
+        if isinstance(acot, Oscila):
+            if acot.env is None:
+                raise _no("producto de una oscilación de amplitud desconocida")
+            otro = _mul(acot.env, otro)
         if otro.escala < (0, 0, 0, 0):
-            return _CERO_ACOTADO
-        return OSCILA    # c·sin w or w·cos w: no limit
+            return _cero_acotado(otro)
+        if otro.escala == (0, 0, 0, 0) and not otro.sup:
+            return ACOTADA
+        return Oscila(otro)    # c·sin w or w·cos w: no limit
+    if isinstance(a, _CeroAcotado) or isinstance(b, _CeroAcotado):
+        # (acotada · envolvente) · otro: lo que decide es envolvente · otro
+        m = _mul(_envolvente(a), _envolvente(b))
+        if m.escala < (0, 0, 0, 0):
+            return _cero_acotado(m)
+        if m.escala == (0, 0, 0, 0) and not m.sup:
+            return ACOTADA   # sin(1/t)·(t/t): acotada sin límite
+        return Oscila(m)
     return _mul(a, b)
 
 
 class _CeroAcotado(Termino):
-    """bounded × vanishing: its limit is 0 but it has no principal term."""
+    """bounded × vanishing: its limit is 0 but it has no principal term.
+
+    Guarda la ENVOLVENTE (el término que tiende a 0 y multiplica a lo
+    acotado): t²·sin(1/t) es «acotada · t²», y dividir entre t deja
+    «acotada · t», que sigue tendiendo a 0. Una envolvente fija (1/w) hacía
+    que t²·sin(1/t)/t diese 1.
+    """
+
+
+def _envolvente(t: Termino) -> Termino:
+    if isinstance(t, _CeroAcotado):
+        return Termino(t.c, t.p, t.q, t.r, t.sup, t.s)
+    return t
+
+
+def _cero_acotado(t: Termino) -> "_CeroAcotado":
+    return _CeroAcotado(t.c, t.p, t.q, t.r, t.sup, t.s)
 
 
 _CERO_ACOTADO = _CeroAcotado(mx.Num(Fraction(1)), Fraction(-1), Fraction(0), Fraction(0))
@@ -1021,8 +1068,9 @@ def _suma(e: mx.Expr) -> Termino | Acotada | None:
         otro = b if isinstance(a, _CeroAcotado) else a
         if otro.escala >= (0, 0, 0, 0) and not isinstance(otro, _CeroAcotado):
             return otro
-        raise _no(f"{mx.text(e)}: suma de un término oscilante amortiguado con otro que "
-                  "también tiende a 0")
+        # los dos tienden a 0: la suma también, acotada por la mayor envolvente
+        ea, eb = _envolvente(a), _envolvente(b)
+        return _cero_acotado(ea if ea.escala >= eb.escala else eb)
     if a.escala != b.escala:
         return a if a.escala > b.escala else b
     if a.sup or b.sup:
@@ -1116,7 +1164,7 @@ def _funcion(e: mx.Call) -> Termino | Acotada | None:
         return principal(mx.Pow(e.args[0], mx.Num(Fraction(1, 2))))
     if nombre in ("abs", "valor_abs"):
         a = principal(e.args[0])
-        if a is None or isinstance(a, Acotada):
+        if a is None or isinstance(a, (Acotada, _CeroAcotado)):
             return a
         return Termino(_limpio(mx.Call("abs", (a.c,))), a.p, a.q, a.r, a.sup, a.s)
     if nombre in _ANALITICAS:
@@ -1124,6 +1172,11 @@ def _funcion(e: mx.Call) -> Termino | Acotada | None:
         a = principal(arg)
         if isinstance(a, Acotada):
             raise _no(f"{nombre} de una función oscilante")
+        if isinstance(a, _CeroAcotado):
+            valor0 = _limpio(mx.Call(nombre, (mx.Num(Fraction(0)),)))
+            if mx.evaluate(valor0) is not None and not _cero(valor0):
+                return Termino(valor0)
+            raise _no(f"{nombre} de una función oscilante que tiende a 0")
         if a is not None and a.escala > (0, 0, 0, 0):
             if nombre in ("sin", "cos"):
                 return ACOTADA
@@ -1564,7 +1617,8 @@ def _limite(expresion: mx.Expr, var: str, punto: str, lado: str, trace: Trace) -
         from academic_core.domain.engineering.mathlab import limites_metodos as LM_met
         if not LM_met._RESOLVIENDO:
             p_res = LM_met.resolver_limite_completo(expresion, var, punto, lado)
-            if p_res and p_res.pasos:
+            if p_res and p_res.pasos and _iguales(
+                    (0, p_res.valor, p_res.expr), (0, texto, valor)):
                 proc_pasos = tuple(p_res.como_lineas())
                 proc_metodo = p_res.metodo
                 for paso in p_res.pasos:

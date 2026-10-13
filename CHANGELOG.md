@@ -1,5 +1,14 @@
 # Changelog
 
+## 2026-10-13 — MathLab: diferenciabilidad en ℝⁿ, dos errores del motor de límites y los cabos de la auditoría
+
+- **Nueva calculadora `diferenciabilidad`** (`diferenciabilidad.py`): derivadas parciales de cualquier orden en n variables (`parcial`, `orden_k`), estudio en un punto con f definida aparte (`punto`: continuidad, parciales por definición, laterales, direccionales, resto entre ‖h‖ y C¹) y estudio global en una variable (`global`: discontinuidades clasificadas y puntos angulosos, de retroceso, tangentes verticales y bordes). Cada conclusión es probada o «no decidida», nunca supuesta; en ℝ³ o más solo se refuta por rectas.
+- **Motor de límites: «acotada · infinitésimo» perdía la envolvente.** t²·sin(1/t)/t daba «no existe: 1 y −1» y t³·sin(1/t)/t² daba +∞; y x²·cos(1/x)·(−1/x²) (la derivada de x²·sin(1/x)) se daba por 0. `_CeroAcotado` y `Oscila` llevan ahora su envolvente real.
+- **Límites paso a paso: los métodos imponían el lateral derecho.** `resolver_limite_completo` daba |t|/t → 1 y t/√(t²) → 1. Ahora un método pedagógico solo se muestra si llega al valor del motor exacto, y `limite.py` no adjunta pasos que no coincidan.
+- **Integración: factores cúbicos mezclados en radicales.** (x − 1)(x³ + x² − 2x − 1) y similares se parten por Bézout y el cúbico va por Cardano. `integrar` recurre a fracciones simples cuando E0.1 no tiene regla, así que las definidas con un cúbico irreducible salen exactas (antes «solo numérico»).
+- **Finanzas:** Markowitz **sin cortos** (KKT exacto por conjuntos activos, hasta 10 activos) y Black-Scholes con **dividendos** (q continua y pagos discretos).
+- **Cabos sueltos:** `resolver_limite_camino` se usa en los límites de ℝⁿ; Weierstrass separa «dato malo» (`invalido`) de «dominio no compacto» (`no_aplicable`); `matriz` y `teorema_lineal` no estaban en ningún bloque de la interfaz (el test de la UI lo exige); los planes del día marcados; nota de punto de partida en MATH_LAB §2.
+
 ## 2026-10-13 — MathLab: límites paso a paso, matrices avanzadas y teoremas en ℝⁿ (con auditoría)
 
 - **Nuevos módulos.** `limites_metodos.py` (límites paso a paso: conjugado, L'Hôpital, equivalencias), `matrices_avanzadas.py` (producto, potencias, inversa por adjunta, Gram-Schmidt, QR…), `teoremas_lineales.py` (Rouché-Capelli, Cayley-Hamilton, diagonalización, espectral, rango-nulidad, Gershgorin) y `teoremas_calculo.py` (Schwarz, Hessiana, función implícita e inversa, Cauchy, Weierstrass, valor medio en ℝⁿ), registrados en `calculators.py` bajo `lineal` y `teorema`.

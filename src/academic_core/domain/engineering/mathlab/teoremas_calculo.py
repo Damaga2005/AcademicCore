@@ -1104,14 +1104,29 @@ def teorema_weierstrass(
             or len(variables) == 0
             or not isinstance(dominio, dict)
             or any(v not in dominio for v in variables)
-            or any(dominio[v][0] >= dominio[v][1] for v in variables)
+            or any(float(dominio[v][0]) >= float(dominio[v][1]) for v in variables)
         ):
+            # Entrada mal formada: no es una cuestión de hipótesis sino de datos.
             return ResultadoTeorema(
                 teorema="Weierstrass",
                 hipotesis=(
-                    HipotesisTeorema("Dominio compacto válido", False, "El dominio no es un hiperrectángulo cerrado acotado válido"),
+                    HipotesisTeorema("Datos válidos", False,
+                                     "Expresión no legible, variables vacías o intervalos con a ≥ b"),
                 ),
-                tesis="Dominio no compacto o expresión mal formada",
+                tesis="Expresión mal formada o dominio mal descrito",
+                pasos=(),
+                datos={"compacto": False},
+                sello="invalido",
+            )
+        if any(not math.isfinite(float(dominio[v][0])) or not math.isfinite(float(dominio[v][1]))
+               for v in variables):
+            return ResultadoTeorema(
+                teorema="Weierstrass",
+                hipotesis=(
+                    HipotesisTeorema("Dominio compacto", False,
+                                     "Algún intervalo no está acotado: el recinto no es compacto"),
+                ),
+                tesis="Dominio no compacto: el Teorema de Weierstrass no garantiza máximo ni mínimo",
                 pasos=(),
                 datos={"compacto": False},
                 sello="no_aplicable",
