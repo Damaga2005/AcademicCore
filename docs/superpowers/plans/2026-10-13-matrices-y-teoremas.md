@@ -47,7 +47,7 @@
   - `gram_schmidt(vectores: list[list], normalizar=False, K=None) -> ResultadoMatricial`
   - `descomposicion_qr(A, K=None) -> ResultadoMatricial`
 
-- [ ] **Step 1: Write the failing test for `matrices_avanzadas`**
+- [x] **Step 1: Write the failing test for `matrices_avanzadas`**
 
 Create `tests/test_mathlab_matrices_avanzadas.py`:
 ```python
@@ -123,12 +123,12 @@ def test_gram_schmidt_y_qr():
     assert qr.resultado is not None
 ```
 
-- [ ] **Step 2: Run test to verify it fails**
+- [x] **Step 2: Run test to verify it fails**
 
 Run: `pytest tests/test_mathlab_matrices_avanzadas.py -v`
 Expected: FAIL (ModuleNotFoundError: No module named 'academic_core.domain.engineering.mathlab.matrices_avanzadas')
 
-- [ ] **Step 3: Implement `matrices_avanzadas.py`**
+- [x] **Step 3: Implement `matrices_avanzadas.py`**
 
 Create `src/academic_core/domain/engineering/mathlab/matrices_avanzadas.py` implementing all data models and functions:
 - Robust input normalization using `lineal.cuerpo` (default `Racionales()`).
@@ -136,12 +136,12 @@ Create `src/academic_core/domain/engineering/mathlab/matrices_avanzadas.py` impl
 - Generation of detailed `PasoMatricial` for each algebraic step.
 - Orthonormalization in Gram-Schmidt and QR with verification of $Q^T Q = I$ and $Q R = A$.
 
-- [ ] **Step 4: Run test to verify it passes**
+- [x] **Step 4: Run test to verify it passes**
 
 Run: `pytest tests/test_mathlab_matrices_avanzadas.py -v`
 Expected: PASS
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add src/academic_core/domain/engineering/mathlab/matrices_avanzadas.py tests/test_mathlab_matrices_avanzadas.py
@@ -168,7 +168,7 @@ git commit -m "feat(mathlab): add advanced matrix operations with steps and 0 un
   - `teorema_rango_nulidad(A, K=None) -> ResultadoTeorema`
   - `teorema_gershgorin(A) -> ResultadoTeorema`
 
-- [ ] **Step 1: Write the failing test for `teoremas_lineales`**
+- [x] **Step 1: Write the failing test for `teoremas_lineales`**
 
 Create `tests/test_mathlab_teoremas_lineales.py`:
 ```python
@@ -243,12 +243,12 @@ def test_gershgorin():
     assert res.datos["circulos"][0] == {"centro": Fraction(4), "radio": Fraction(2)}
 ```
 
-- [ ] **Step 2: Run test to verify it fails**
+- [x] **Step 2: Run test to verify it fails**
 
 Run: `pytest tests/test_mathlab_teoremas_lineales.py -v`
 Expected: FAIL (ModuleNotFoundError: No module named 'academic_core.domain.engineering.mathlab.teoremas_lineales')
 
-- [ ] **Step 3: Implement `teoremas_lineales.py`**
+- [x] **Step 3: Implement `teoremas_lineales.py`**
 
 Create `src/academic_core/domain/engineering/mathlab/teoremas_lineales.py`:
 - Implement Faddeev-LeVerrier algorithm for exact characteristic polynomial of $n \times n$ matrices over $\mathbb{Q}$.
@@ -259,12 +259,12 @@ Create `src/academic_core/domain/engineering/mathlab/teoremas_lineales.py`:
 - Implement Sylvester's Rank-Nullity Theorem verifying $\text{rg}(A) + \text{nulidad}(A) = n$.
 - Implement Gershgorin disc calculation.
 
-- [ ] **Step 4: Run test to verify it passes**
+- [x] **Step 4: Run test to verify it passes**
 
 Run: `pytest tests/test_mathlab_teoremas_lineales.py -v`
 Expected: PASS
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add src/academic_core/domain/engineering/mathlab/teoremas_lineales.py tests/test_mathlab_teoremas_lineales.py
@@ -290,7 +290,7 @@ git commit -m "feat(mathlab): add linear algebra theorems (Rouche-Capelli, Cayle
   - `teorema_weierstrass(f_expr: str | mx.Expr, variables: tuple[str, ...], dominio: dict[str, tuple[float, float]]) -> ResultadoTeorema`
   - `teorema_valor_medio_rn(f_expr: str | mx.Expr, variables: tuple[str, ...], punto_a: dict[str, float | Fraction], punto_b: dict[str, float | Fraction]) -> ResultadoTeorema`
 
-- [ ] **Step 1: Write the failing test for `teoremas_calculo`**
+- [x] **Step 1: Write the failing test for `teoremas_calculo`**
 
 Create `tests/test_mathlab_teoremas_calculo.py`:
 ```python
@@ -356,12 +356,12 @@ def test_teorema_valor_medio_rn():
     assert 0 < res.datos["t"] < 1
 ```
 
-- [ ] **Step 2: Run test to verify it fails**
+- [x] **Step 2: Run test to verify it fails**
 
 Run: `pytest tests/test_mathlab_teoremas_calculo.py -v`
 Expected: FAIL (ModuleNotFoundError: No module named 'academic_core.domain.engineering.mathlab.teoremas_calculo')
 
-- [ ] **Step 3: Implement `teoremas_calculo.py`**
+- [x] **Step 3: Implement `teoremas_calculo.py`**
 
 Create `src/academic_core/domain/engineering/mathlab/teoremas_calculo.py`:
 - Implement `teorema_schwarz` with explicit computation of $f_{x_i x_j}$ and $f_{x_j x_i}$ using `derive_mv.differentiate`, verification of equality, and construction of Hessian matrix.
@@ -371,12 +371,12 @@ Create `src/academic_core/domain/engineering/mathlab/teoremas_calculo.py`:
 - Implement `teorema_weierstrass` searching critical points inside domain and along boundaries of compact box.
 - Implement `teorema_valor_medio_rn` parameterizing segment $\vec{r}(t)$ and finding intermediate point $\vec{c}$.
 
-- [ ] **Step 4: Run test to verify it passes**
+- [x] **Step 4: Run test to verify it passes**
 
 Run: `pytest tests/test_mathlab_teoremas_calculo.py -v`
 Expected: PASS
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add src/academic_core/domain/engineering/mathlab/teoremas_calculo.py tests/test_mathlab_teoremas_calculo.py
@@ -399,7 +399,7 @@ git commit -m "feat(mathlab): add multivariable and classical calculus theorems 
     - `"teorema"` (extended with: `schwarz`, `implicita`, `inversa_funcional`, `cauchy`, `weierstrass`, `valor_medio_rn`)
     - `"matriz"` (alias for matrix operations)
 
-- [ ] **Step 1: Write the failing test for calculator integration**
+- [x] **Step 1: Write the failing test for calculator integration**
 
 Create `tests/test_mathlab_calculators_avanzados.py`:
 ```python
@@ -449,29 +449,29 @@ def test_calculadora_teorema_implicita():
     assert res.ok
 ```
 
-- [ ] **Step 2: Run test to verify it fails**
+- [x] **Step 2: Run test to verify it fails**
 
 Run: `pytest tests/test_mathlab_calculators_avanzados.py -v`
 Expected: FAIL (unsupported operations or unknown calculations)
 
-- [ ] **Step 3: Modify `calculators.py` to register all operations and theorems**
+- [x] **Step 3: Modify `calculators.py` to register all operations and theorems**
 
 Update `calculators.py`:
 - In `_lineal`: add dispatching for `multiplicar`, `potencia`, `transpuesta`, `traza`, `adjunta`, `inversa_adjunta`, `cramer`, `gram_schmidt`, `qr`, `rouche_capelli`, `cayley_hamilton`, `diagonalizacion`, `espectral`, `rango_nulidad`, `gershgorin`.
 - In `_teorema`: add dispatching for `schwarz`, `implicita`, `inversa_funcional`, `cauchy`, `weierstrass`, `valor_medio_rn`.
 - Register `"matriz"` as alias to `_lineal`.
 
-- [ ] **Step 4: Run test to verify it passes**
+- [x] **Step 4: Run test to verify it passes**
 
 Run: `pytest tests/test_mathlab_calculators_avanzados.py -v`
 Expected: PASS
 
-- [ ] **Step 5: Run full test suite to guarantee 0 regressions**
+- [x] **Step 5: Run full test suite to guarantee 0 regressions**
 
 Run: `pytest tests/test_mathlab* -v`
 Expected: All tests pass (including limits, lineal, calculators, and new advanced theorems).
 
-- [ ] **Step 6: Commit**
+- [x] **Step 6: Commit**
 
 ```bash
 git add src/academic_core/domain/engineering/mathlab/calculators.py tests/test_mathlab_calculators_avanzados.py

@@ -17,10 +17,9 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 from fractions import Fraction
-from typing import Sequence
 
 from academic_core.domain.engineering.mathlab import mvexpr as mx
-from academic_core.domain.engineering.mathlab.trace import Trace, REGLA, METODO, HIPOTESIS
+from academic_core.domain.engineering.mathlab.trace import Trace
 
 
 @dataclass(frozen=True)
@@ -430,7 +429,7 @@ def resolver_conjugado(expr: mx.Expr, var: str, punto: str, lado: int = 1) -> Pr
             titulo="Identificación de indeterminación con radicales",
             antes=texto_e,
             despues="Indeterminación causada por diferencia de expresiones con raíces",
-            justificacion=f"La presencia de radicales genera indeterminación 0/0 o ∞ - ∞ que se resuelve multiplicando por la expresión conjugada.",
+            justificacion="La presencia de radicales genera indeterminación 0/0 o ∞ - ∞ que se resuelve multiplicando por la expresión conjugada.",
             regla="conjugado.identificacion",
         ),
         PasoResolucion(
@@ -448,7 +447,7 @@ def resolver_conjugado(expr: mx.Expr, var: str, punto: str, lado: int = 1) -> Pr
             regla="conjugado.simplificacion",
         ),
         PasoResolucion(
-            titulo=f"Evaluación del límite resultante",
+            titulo="Evaluación del límite resultante",
             antes="Límite tras cancelar el factor común",
             despues=r_exact.valor,
             justificacion=f"Al evaluar la expresión simplificada en {var} -> {punto} se obtiene el resultado final {r_exact.valor}.",
@@ -738,7 +737,7 @@ def resolver_lhopital(expr: mx.Expr, var: str, punto: str, lado: int = 1, max_it
             titulo=f"Derivación de numerador y denominador (L'Hôpital - Iteración {it})",
             antes=f"[{mx.text(f_act)}] / [{mx.text(g_act)}]",
             despues=f"[{mx.text(df_clean)}] / [{mx.text(dg_clean)}]",
-            justificacion=f"Por la regla de L'Hôpital, lim (f/g) = lim (f'/g'). Se derivan numerador y denominador por separado.",
+            justificacion="Por la regla de L'Hôpital, lim (f/g) = lim (f'/g'). Se derivan numerador y denominador por separado.",
             regla=f"lhopital.iteracion_{it}",
         ))
 
@@ -848,6 +847,20 @@ def resolver_taylor(expr: mx.Expr, var: str, punto: str, lado: int = 1, orden_ma
 _RESOLVIENDO: bool = False
 
 
+def _coincide(proc: "ProcedimientoLimite", ref) -> bool:
+    """¿El método pedagógico llega al valor del motor exacto?"""
+    if ref is None:
+        return False
+    if ref.laterales or ref.valor == "no existe":
+        return False
+    if proc.valor == ref.valor:
+        return True
+    if proc.expr is None or ref.expr is None:
+        return False
+    a, b = mx.evaluate(proc.expr), mx.evaluate(ref.expr)
+    return a is not None and b is not None and abs(a - b) <= 1e-12 * max(1.0, abs(b))
+
+
 def resolver_limite_completo(
     expr: mx.Expr,
     var: str,
@@ -855,8 +868,14 @@ def resolver_limite_completo(
     lado: str = "",
     contexto: ContextoLimite | None = None,
     trace: Trace | None = None,
-) -> ProcedimientoLimite:
-    """Orquestador principal: selecciona y aplica el método pedagógico más adecuado."""
+) -> ProcedimientoLimite | None:
+    """Orquestador principal: selecciona y aplica el método pedagógico más adecuado.
+
+    El valor manda el motor exacto (``limite.limite``), que estudia los dos
+    laterales. Un método pedagógico solo se muestra si llega al MISMO valor:
+    los métodos trabajan por un lado (|t|/t daba 1 cuando el límite no existe).
+    Devuelve ``None`` si se llama de forma reentrante desde el propio motor.
+    """
     from academic_core.domain.engineering.mathlab import limite as LM_core
 
     global _RESOLVIENDO
@@ -865,18 +884,22 @@ def resolver_limite_completo(
     _RESOLVIENDO = True
     try:
         s = 1 if lado != "-" else -1
+        try:
+            r_ref = LM_core.limite(expr, var, punto, lado)
+        except Exception:  # noqa: BLE001 - sin referencia no se valida nada
+            r_ref = None
         ctx = contexto if contexto is not None else ContextoLimite(vars=(var,), punto={var: punto}, lado=lado)
 
         # 1. Probar cero por acotada
         res = resolver_cero_por_acotada(expr, var, punto, s)
-        if res is not None:
+        if res is not None and _coincide(res, r_ref):
             if trace is not None:
                 res.a_trace(trace)
             return res
 
         # 2. Probar número e (1^∞)
         res = resolver_numero_e(expr, var, punto, s)
-        if res is not None:
+        if res is not None and _coincide(res, r_ref):
             if trace is not None:
                 res.a_trace(trace)
             return res
@@ -885,7 +908,7 @@ def resolver_limite_completo(
         p_inf = punto.strip().lstrip("+-") in ("oo", "inf", "∞")
         if p_inf:
             res = resolver_grados_infinito(expr, var, punto, s)
-            if res is not None:
+            if res is not None and _coincide(res, r_ref):
                 if trace is not None:
                     res.a_trace(trace)
                 return res
@@ -893,41 +916,45 @@ def resolver_limite_completo(
         # 4. Probar factorización polinómica (si punto es finito)
         if not p_inf:
             res = resolver_factorizacion(expr, var, punto, s)
-            if res is not None:
+            if res is not None and _coincide(res, r_ref):
                 if trace is not None:
                     res.a_trace(trace)
                 return res
 
         # 5. Probar conjugado con radicales
         res = resolver_conjugado(expr, var, punto, s)
-        if res is not None:
+        if res is not None and _coincide(res, r_ref):
             if trace is not None:
                 res.a_trace(trace)
             return res
 
         # 6. Probar infinitésimos equivalentes
         res = resolver_infinitesimos(expr, var, punto, s)
-        if res is not None:
+        if res is not None and _coincide(res, r_ref):
             if trace is not None:
                 res.a_trace(trace)
             return res
 
         # 7. Probar Taylor en cancelaciones
         res = resolver_taylor(expr, var, punto, s)
-        if res is not None:
+        if res is not None and _coincide(res, r_ref):
             if trace is not None:
                 res.a_trace(trace)
             return res
 
         # 8. Probar L'Hôpital
         res = resolver_lhopital(expr, var, punto, s)
-        if res is not None:
+        if res is not None and _coincide(res, r_ref):
             if trace is not None:
                 res.a_trace(trace)
             return res
 
         # 9. Fallback general: motor de escala asintótica y series de Laurent (LM_core.limite)
-        r_core = LM_core.limite(expr, var, punto, lado, trace)
+        r_core = r_ref if r_ref is not None else LM_core.limite(expr, var, punto, lado)
+        if trace is not None:
+            trace.regla("limite.ordenes", f"lim {mx.text(expr)} cuando {var} → {punto}",
+                        after=r_core.texto(),
+                        why="motor exacto de órdenes y laterales")
         tipo_indet, expl_indet = clasificar_indeterminacion(expr, var, punto, s)
 
         pasos = [

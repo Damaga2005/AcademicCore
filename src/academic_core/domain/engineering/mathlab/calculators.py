@@ -182,6 +182,35 @@ def _finalizar(peticion: C.Peticion, traza: Trace, exacto, *,
     )
 
 
+
+def _sello_teorema(trace: Trace, res_t, metodo: str) -> V.Seal:
+    """Vuelca hipótesis y pasos de un teorema en la traza y traduce su sello.
+
+    «no_aplicable» no es una discrepancia: las hipótesis se comprobaron y
+    fallan, así que el teorema no garantiza nada (⚠). «invalido» significa
+    que el cálculo no pudo hacerse y se devuelve como error de entrada.
+    """
+    if res_t.sello == "invalido":
+        # el detalle puede traer el texto de una excepción interna: se acota
+        detalle = "; ".join(h.detalle[:160] for h in res_t.hipotesis
+                            if not h.cumplida and h.detalle)
+        raise C.error("BAD_INPUT", f"{res_t.tesis}" + (f": {detalle}" if detalle else ""))
+    for h in res_t.hipotesis:
+        trace.hipotesis(h.enunciado, h.detalle or h.enunciado,
+                        "cumplida" if h.cumplida else "no cumplida")
+    for p in res_t.pasos:
+        trace.regla(p.regla or p.titulo, p.antes or p.titulo,
+                    after=p.despues, why=p.justificacion)
+    if res_t.sello == "verificado":
+        return V.Seal(V.VERIFIED, metodo, res_t.teorema)
+    if res_t.sello == "solo_numerico":
+        return V.Seal(V.NUMERIC_ONLY, f"{metodo} (solo con tolerancia numérica)", res_t.teorema)
+    if res_t.sello == "no_aplicable":
+        return V.Seal(V.NUMERIC_ONLY, "hipótesis no cumplidas: el teorema no garantiza la tesis",
+                      res_t.teorema)
+    return V.Seal(V.DISCREPANT, "la comprobación por un segundo camino no coincide",
+                  res_t.teorema)
+
 def con_discrepancia(funcion):
     """Un ``DISCREPANT`` lanzado por el segundo camino de un módulo de dominio se
     devuelve como sello «discrepa», no como excepción (§5.3: el resultado se informa
@@ -904,12 +933,7 @@ def _lineal(peticion: C.Peticion) -> C.Resultado:
         if "b" not in e:
             raise C.error("BAD_INPUT", "falta el dato 'b' para «rouche_capelli»")
         res_t = TL.teorema_rouche_capelli(matriz, e["b"], parametros=e.get("parametros"), K=K)
-        for h in res_t.hipotesis:
-            trace.hipotesis(h.enunciado, h.detalle or h.enunciado, "cumplida" if h.cumplida else "no cumplida")
-        for p in res_t.pasos:
-            trace.regla(p.regla or p.titulo, p.antes or p.titulo, after=p.despues, why=p.justificacion)
-        veredicto = V.VERIFIED if res_t.sello == "verificado" else (V.NUMERIC_ONLY if res_t.sello == "solo_numerico" else V.DISCREPANT)
-        sello = V.Seal(veredicto, "clasificación y resolución Rouché-Capelli comprobada", res_t.teorema)
+        sello = _sello_teorema(trace, res_t, "clasificación y resolución Rouché-Capelli comprobada")
         return _finalizar(peticion, trace, res_t.tesis, aproximado=None, sello=sello)
 
     elif calculo == "cayley_hamilton":
@@ -917,12 +941,7 @@ def _lineal(peticion: C.Peticion) -> C.Resultado:
         if matriz is None:
             raise C.error("BAD_INPUT", "falta 'matriz' para «cayley_hamilton»")
         res_t = TL.teorema_cayley_hamilton(matriz, K=K)
-        for h in res_t.hipotesis:
-            trace.hipotesis(h.enunciado, h.detalle or h.enunciado, "cumplida" if h.cumplida else "no cumplida")
-        for p in res_t.pasos:
-            trace.regla(p.regla or p.titulo, p.antes or p.titulo, after=p.despues, why=p.justificacion)
-        veredicto = V.VERIFIED if res_t.sello == "verificado" else (V.NUMERIC_ONLY if res_t.sello == "solo_numerico" else V.DISCREPANT)
-        sello = V.Seal(veredicto, "anulación p(A) = 0 comprobada por Faddeev-LeVerrier", res_t.teorema)
+        sello = _sello_teorema(trace, res_t, "anulación p(A) = 0 comprobada por Faddeev-LeVerrier")
         return _finalizar(peticion, trace, res_t.tesis, aproximado=None, sello=sello)
 
     elif calculo == "diagonalizacion":
@@ -930,12 +949,7 @@ def _lineal(peticion: C.Peticion) -> C.Resultado:
         if matriz is None:
             raise C.error("BAD_INPUT", "falta 'matriz' para «diagonalizacion»")
         res_t = TL.teorema_diagonalizacion(matriz, K=K)
-        for h in res_t.hipotesis:
-            trace.hipotesis(h.enunciado, h.detalle or h.enunciado, "cumplida" if h.cumplida else "no cumplida")
-        for p in res_t.pasos:
-            trace.regla(p.regla or p.titulo, p.antes or p.titulo, after=p.despues, why=p.justificacion)
-        veredicto = V.VERIFIED if res_t.sello == "verificado" else (V.NUMERIC_ONLY if res_t.sello == "solo_numerico" else V.DISCREPANT)
-        sello = V.Seal(veredicto, "condición espectral y subespacios propios comprobados", res_t.teorema)
+        sello = _sello_teorema(trace, res_t, "condición espectral y subespacios propios comprobados")
         return _finalizar(peticion, trace, res_t.tesis, aproximado=None, sello=sello)
 
     elif calculo == "espectral":
@@ -943,12 +957,7 @@ def _lineal(peticion: C.Peticion) -> C.Resultado:
         if matriz is None:
             raise C.error("BAD_INPUT", "falta 'matriz' para «espectral»")
         res_t = TL.teorema_espectral(matriz, K=K)
-        for h in res_t.hipotesis:
-            trace.hipotesis(h.enunciado, h.detalle or h.enunciado, "cumplida" if h.cumplida else "no cumplida")
-        for p in res_t.pasos:
-            trace.regla(p.regla or p.titulo, p.antes or p.titulo, after=p.despues, why=p.justificacion)
-        veredicto = V.VERIFIED if res_t.sello == "verificado" else (V.NUMERIC_ONLY if res_t.sello == "solo_numerico" else V.DISCREPANT)
-        sello = V.Seal(veredicto, "descomposición espectral P D P^T = A comprobada", res_t.teorema)
+        sello = _sello_teorema(trace, res_t, "descomposición espectral P D P^T = A comprobada")
         return _finalizar(peticion, trace, res_t.tesis, aproximado=None, sello=sello)
 
     elif calculo == "rango_nulidad":
@@ -956,12 +965,7 @@ def _lineal(peticion: C.Peticion) -> C.Resultado:
         if matriz is None:
             raise C.error("BAD_INPUT", "falta 'matriz' para «rango_nulidad»")
         res_t = TL.teorema_rango_nulidad(matriz, K=K)
-        for h in res_t.hipotesis:
-            trace.hipotesis(h.enunciado, h.detalle or h.enunciado, "cumplida" if h.cumplida else "no cumplida")
-        for p in res_t.pasos:
-            trace.regla(p.regla or p.titulo, p.antes or p.titulo, after=p.despues, why=p.justificacion)
-        veredicto = V.VERIFIED if res_t.sello == "verificado" else (V.NUMERIC_ONLY if res_t.sello == "solo_numerico" else V.DISCREPANT)
-        sello = V.Seal(veredicto, "igualdad de Sylvester rg(A) + null(A) = n comprobada", res_t.teorema)
+        sello = _sello_teorema(trace, res_t, "igualdad de Sylvester rg(A) + null(A) = n comprobada")
         return _finalizar(peticion, trace, res_t.tesis, aproximado=None, sello=sello)
 
     elif calculo == "gershgorin":
@@ -969,12 +973,7 @@ def _lineal(peticion: C.Peticion) -> C.Resultado:
         if matriz is None:
             raise C.error("BAD_INPUT", "falta 'matriz' para «gershgorin»")
         res_t = TL.teorema_gershgorin(matriz)
-        for h in res_t.hipotesis:
-            trace.hipotesis(h.enunciado, h.detalle or h.enunciado, "cumplida" if h.cumplida else "no cumplida")
-        for p in res_t.pasos:
-            trace.regla(p.regla or p.titulo, p.antes or p.titulo, after=p.despues, why=p.justificacion)
-        veredicto = V.VERIFIED if res_t.sello == "verificado" else (V.NUMERIC_ONLY if res_t.sello == "solo_numerico" else V.DISCREPANT)
-        sello = V.Seal(veredicto, "círculos de Gershgorin y dominancia diagonal comprobados", res_t.teorema)
+        sello = _sello_teorema(trace, res_t, "círculos de Gershgorin y dominancia diagonal comprobados")
         return _finalizar(peticion, trace, res_t.tesis, aproximado=None, sello=sello)
 
     else:
@@ -2353,6 +2352,121 @@ def _a_trozos(peticion: C.Peticion) -> C.Resultado:
     return _finalizar(peticion, trace, r.texto(), aproximado=None, sello=sello)
 
 
+def _diferenciabilidad(peticion: C.Peticion) -> C.Resultado:
+    """Derivadas parciales de orden n, continuidad, derivabilidad y diferenciabilidad.
+
+    Cálculos:
+    - ``parcial``: ∂ⁿf respecto a ``orden`` (lista de variables, en orden de derivación).
+    - ``orden_k``: todas las parciales de orden ``k`` en ``vars``.
+    - ``punto``: estudio en ``punto`` (con ``valor`` opcional = f(a) definida aparte):
+      continuidad, parciales por definición, direccionales, diferenciabilidad y C¹.
+    - ``global``: discontinuidades y puntos de no derivabilidad de f(x) en ℝ.
+    """
+    from academic_core.domain.engineering.mathlab import diferenciabilidad as DF
+
+    e = _diccionario(peticion.entrada, "diferenciabilidad")
+    calculo = str(e.get("calculo") or "punto")
+    f = _expresion_de(e, "expr", "f")
+    trace = Trace()
+    try:
+        if calculo == "parcial":
+            orden = e.get("orden")
+            if isinstance(orden, str):
+                orden = [v.strip() for v in orden.split(",") if v.strip()]
+            if not isinstance(orden, (list, tuple)) or not orden:
+                raise C.error("BAD_INPUT", "falta 'orden': lista de variables, p. ej. ['x', 'y']")
+            p = DF.derivada_parcial(f, [str(v) for v in orden], trace)
+            return _finalizar(peticion, trace, f"{p.nombre()} = {mx.pretty(p.expr)}",
+                              aproximado=None, sello=p.sello, expr=p.expr)
+        if calculo == "orden_k":
+            vars_ = [str(v) for v in e.get("vars") or sorted(mx.variables(f))]
+            k = e.get("k", 2)
+            if not isinstance(k, int) or isinstance(k, bool):
+                raise C.error("BAD_INPUT", "'k' debe ser un entero")
+            ps = DF.derivadas_orden(f, vars_, k, trace)
+            peor = V.VERIFIED
+            for p in ps:
+                if p.sello.verdict == V.DISCREPANT:
+                    peor = V.DISCREPANT
+                elif p.sello.verdict == V.NUMERIC_ONLY and peor == V.VERIFIED:
+                    peor = V.NUMERIC_ONLY
+            texto = "; ".join(f"{p.nombre()} = {mx.pretty(p.expr)}" for p in ps)
+            sello = V.Seal(peor, "cada derivada comprobada con el cociente incremental",
+                           f"{len(ps)} derivadas de orden {k}")
+            return _finalizar(peticion, trace, texto, aproximado=None, sello=sello)
+        if calculo == "punto":
+            vars_ = [str(v) for v in e.get("vars") or sorted(mx.variables(f))]
+            punto = e.get("punto")
+            if not isinstance(punto, dict):
+                raise C.error("BAD_INPUT", f"falta 'punto' con {', '.join(vars_)}")
+            r = DF.estudio_punto(f, vars_, punto, e.get("valor"), trace)
+            for m in r.motivos:
+                trace.regla("dif.conclusion", m)
+            sello = _sello_estudio_punto(DF, f, r, trace)
+            return _finalizar(peticion, trace, r.texto(), aproximado=None, sello=sello)
+        if calculo == "global":
+            var = str(e.get("var") or "x")
+            r = DF.estudio_global_1v(f, var, trace)
+            for a in r.avisos:
+                trace.aviso("dif.global", a)
+            dudas = [p for p in r.discontinuidades + r.no_derivable if "no decid" in p.tipo]
+            sello = (V.Seal(V.VERIFIED, "límites laterales y derivadas laterales exactos en "
+                                        "cada punto candidato", r.texto())
+                     if r.completo and not dudas else
+                     V.Seal(V.NUMERIC_ONLY, "lista de candidatos incompleta o algún punto "
+                                            "sin decidir", r.texto()))
+            return _finalizar(peticion, trace, r.texto(), aproximado=None, sello=sello)
+    except ValidationError as exc:
+        raise C.error("BAD_INPUT", str(exc).replace("BAD_INPUT: ", "")) from exc
+    raise C.error("BAD_INPUT", f"cálculo desconocido «{calculo}»; cálculos: parcial, "
+                               "orden_k, punto, global")
+
+
+def _sello_estudio_punto(DF, f, r, trace: Trace) -> V.Seal:
+    """Segundo camino: las parciales que se afirman, contra diferencias centradas.
+
+    El primer camino son límites exactos; aquí se evalúa f cerca del punto. Si
+    una parcial afirmada no coincide numéricamente, el sello es «discrepa».
+    """
+    env = {v: float(mx.valor_real(r.punto[v], {})) for v in r.vars}
+    f_a = None if r.f_a is None else mx.valor_real(r.f_a, {})
+    peor = V.VERIFIED
+    for v in r.vars:
+        p = r.parciales[v]
+        if not p.existe or f_a is None:
+            continue
+        esperado = float(mx.valor_real(p.valor, {}))
+        vals = []
+        for h in (1e-4, 1e-5):
+            mas, menos = dict(env), dict(env)
+            mas[v] += h
+            menos[v] -= h
+            a_, b_ = DF._real(f, mas), DF._real(f, menos)
+            if a_ is None or b_ is None:
+                # borde del dominio u otra fórmula en el punto: cociente lateral
+                a_ = DF._real(f, mas)
+                if a_ is None:
+                    continue
+                vals.append((a_ - float(f_a)) / h)
+            else:
+                vals.append((a_ - b_) / (2 * h))
+        if not vals:
+            continue
+        err = min(abs(x - esperado) for x in vals)
+        if err > 1e-3 * max(1.0, abs(esperado)):
+            trace.aviso("dif.segundo_camino", f"∂f/∂{v}: diferencias centradas dan "
+                                              f"{vals[-1]:.6g}, el límite exacto {esperado:.6g}")
+            peor = V.DISCREPANT
+    if peor == V.DISCREPANT:
+        return V.Seal(V.DISCREPANT, "las parciales exactas no coinciden con las "
+                                    "diferencias centradas", r.texto())
+    if None in (r.continua, r.diferenciable, r.c1):
+        return V.Seal(V.NUMERIC_ONLY, "alguna conclusión no está decidida (§5.4): solo "
+                                      "indicios por caminos", r.texto())
+    return V.Seal(V.VERIFIED, "límites exactos por definición; parciales contrastadas con "
+                              "diferencias centradas", r.texto())
+
+
 def _teorema(peticion: C.Peticion) -> C.Resultado:
     """ML-2 & ML-Advanced: teoremas analíticos y multivariables en ℝ y ℝⁿ.
 
@@ -2513,16 +2627,7 @@ def _teorema(peticion: C.Peticion) -> C.Resultado:
         trace.metodo(f"teorema.{nombre}", _METODO_TEOREMA[nombre][0],
                      why=_METODO_TEOREMA[nombre][1])
 
-    for h in res_t.hipotesis:
-        trace.hipotesis(h.enunciado, h.detalle or h.enunciado, "cumplida" if h.cumplida else "no cumplida")
-    for p in res_t.pasos:
-        trace.regla(p.regla or p.titulo, p.antes or p.titulo, after=p.despues, why=p.justificacion)
-    veredicto = (
-        V.VERIFIED if res_t.sello == "verificado"
-        else (V.NUMERIC_ONLY if res_t.sello == "solo_numerico"
-              else V.DISCREPANT)
-    )
-    sello = V.Seal(veredicto, "hipótesis y tesis analíticas comprobadas", res_t.teorema)
+    sello = _sello_teorema(trace, res_t, "hipótesis y tesis analíticas comprobadas")
     return _finalizar(peticion, trace, res_t.tesis, aproximado=None, sello=sello)
 
 
@@ -3758,6 +3863,32 @@ def _sustituye_todo(e: mx.Expr, valores: dict) -> mx.Expr:
     return e
 
 
+def _primitiva_racional(integrando: mx.Expr, var: str, trace: Trace):
+    """Último recurso de ∫ para funciones racionales: el camino de fracciones
+    simples de ``primitivas`` (Cardano, factores mixtos, suma sobre raíces), que
+    el motor E0.1 no conoce. Solo se acepta si su derivada es el integrando."""
+    from academic_core.domain.engineering.mathlab import poly as P
+    from academic_core.domain.engineering.mathlab import primitivas as PR
+
+    if mx.variables(integrando) != {var} or P.as_ratio(integrando, var) is None:
+        return None
+    t2 = Trace()
+    try:
+        F = _primitiva_por_metodo(integrando, var, "fracciones_simples", t2)
+        ok, detalle = PR.comprueba(F, integrando, var)
+    except Exception:  # noqa: BLE001 - el camino no aplica: sigue el rechazo
+        return None
+    if not ok:
+        return None
+    trace.metodo("integral.fracciones_simples",
+                 "fracciones simples sobre ℚ con los factores irreducibles del denominador",
+                 why="el integrando es racional: toda función racional tiene primitiva "
+                     "elemental, y los factores cúbicos se integran con su raíz de Cardano")
+    trace.extend(t2)
+    trace.verificacion("integral.por_derivacion", detalle)
+    return F, V.Seal(V.VERIFIED, "derivando la primitiva", detalle)
+
+
 def _primitiva(integrando: mx.Expr, var: str, trace: Trace,
                peticion: C.Peticion) -> tuple[mx.Expr | None, V.Seal]:
     """Indefinite integral through E0.1, verified by differentiating it."""
@@ -3779,20 +3910,9 @@ def _primitiva(integrando: mx.Expr, var: str, trace: Trace,
         _crudo, resultado, _idx = _e01_integrate.antiderivative(
             mx.to_symbolic(integrando), var, log)
     except UnsupportedError as exc:
-        # un cociente de polinomios que E0.1 no parte (∫du/(1 + u⁴)²): el
-        # integrador racional de fracciones simples (squarefree + cuárticos
-        # biquadráticos) es el mismo que usa «primitiva»; se comprueba derivando
-        try:
-            primitiva = _primitiva_por_metodo(integrando, var, "fracciones_simples", trace)
-        except (ValidationError, UnsupportedError, ZeroDivisionError, ValueError):
-            primitiva = None
-        if primitiva is not None:
-            sello = V.verify_by_derivative(primitiva, integrando, var, D.differentiate)
-            if sello.verdict != V.DISCREPANT:
-                trace.verificacion("integral.por_derivacion",
-                                   "fracciones simples, comprobado derivando la primitiva",
-                                   before=mx.text(primitiva), after=mx.text(integrando))
-                return primitiva, sello
+        racional = _primitiva_racional(integrando, var, trace)
+        if racional is not None:
+            return racional
         trace.aviso("integral.sin_exacta", f"{C.NO_EXACT}: {exc}")
         return None, V.Seal(V.NUMERIC_ONLY, "sin primitiva exacta", str(exc))
     for step in log.steps:
@@ -4405,6 +4525,10 @@ def _barrow(integrando: mx.Expr, var: str, a, b, trace: Trace,
         _F, diferencia, _idx = _e01_integrate.definite(
             mx.to_symbolic(integrando), var, Fraction(a), Fraction(b), log)
     except UnsupportedError as exc:
+        if _primitiva_racional(integrando, var, Trace()) is not None:
+            # E0.1 no la conoce pero el camino de fracciones simples sí (cúbicos,
+            # factores mixtos): el camino general la evalúa y la contrasta
+            return _A_CAMINO_GENERAL
         # No exact antiderivative: the honest answer is Simpson with its error
         # bound (§5.3, §5.4), not a bare refusal and not an invented fraction.
         trace.aviso("integral.sin_exacta", f"{C.NO_EXACT}: {exc}")
@@ -5505,6 +5629,7 @@ C.registrar("tfc", _tfc)
 C.registrar("inversa", _inversa)
 C.registrar("a_trozos", _a_trozos)
 C.registrar("teorema", _teorema)
+C.registrar("diferenciabilidad", _diferenciabilidad)
 C.registrar("riemann", _riemann)
 C.registrar("metodo_numerico", _metodo_numerico)
 C.registrar("aplicacion_integral", _aplicacion_integral)

@@ -61,9 +61,11 @@ Ya existe en `domain/engineering/`:
 | `dsp/`, `control/`, `ac/` | Transformada z, DFT, funciones de transferencia, raíces de polinomios | Orientados a ingeniería, no a enseñar la matemática |
 | `ui/waveform.py` | Dibujo de formas de onda con Qt | No es un graficador general |
 
-**Falta todavía**: matrices generales y autovalores, límites, series, Taylor, ecuaciones diferenciales, Laplace y Fourier simbólicos, integrales múltiples y de línea o de superficie, probabilidad y estadística, graficador 2D y 3D y corrector de respuestas matemáticas. La derivación multivariable/gradiente, evaluación, igualdad, simplificación e integración iniciales ya tienen implementación en MathLab (§10 y `mathlab/calculators.py`).
+> **Nota (2026-10-13):** los dos párrafos siguientes describen el **punto de partida** (2026-10-01) y se conservan como historia. Todo lo que enumeran está ya implementado: ver las secciones «Capacidad implementada» y la tabla de fases de §10 (ML-0 a ML-22).
 
-**Falta además (v2)**, comprobado por nombres de módulo en el informe de circuitos y control (no leyendo código): fracciones racionales **multivariable** con símbolos (`R`, `C`, `K`, `x`) y simplificación a la forma `K·Π(s−z)/Π(s−p)`; aritmética modular y **cuerpos finitos**; simulador sembrado de **eventos**; ajuste por mínimos cuadrados general y **no lineal**; **Lambert W**; **problemas de contorno** en una dimensión; el **criterio de Chauvenet del curso**; y el **análisis dimensional** como comprobador universal.
+**Falta todavía** (al empezar): matrices generales y autovalores, límites, series, Taylor, ecuaciones diferenciales, Laplace y Fourier simbólicos, integrales múltiples y de línea o de superficie, probabilidad y estadística, graficador 2D y 3D y corrector de respuestas matemáticas. La derivación multivariable/gradiente, evaluación, igualdad, simplificación e integración iniciales ya tienen implementación en MathLab (§10 y `mathlab/calculators.py`).
+
+**Falta además (v2)** (al empezar), comprobado por nombres de módulo en el informe de circuitos y control (no leyendo código): fracciones racionales **multivariable** con símbolos (`R`, `C`, `K`, `x`) y simplificación a la forma `K·Π(s−z)/Π(s−p)`; aritmética modular y **cuerpos finitos**; simulador sembrado de **eventos**; ajuste por mínimos cuadrados general y **no lineal**; **Lambert W**; **problemas de contorno** en una dimensión; el **criterio de Chauvenet del curso**; y el **análisis dimensional** como comprobador universal.
 
 **Lo que ya existe y se reutiliza como motor de verificación** (no se reescribe, no es de este laboratorio): `control/` (Routh, lugar de raíces, márgenes, espacio de estados), `ac/` (Bode, fasores, potencia, pequeña señal), `gum.py` y `metrology/`, `mna/`, `rf/lines.py` y `dsp/` (incluida la DFT). Pertenecen a los laboratorios de señales y de circuitos (§16); aquí solo se usan como **segundo camino** a través del contrato de §5.9.
 
@@ -792,14 +794,20 @@ del gradiente KKT a la dirección factible con 3 activos, rechazo de Σ no
 definida positiva y el error 1/√N del Monte Carlo. El contrato cubre los
 15 cálculos.
 
-**Lo que no se hace (y se dice):** Markowitz **sin shorts** (la frontera es
-cuadrática: se avisa en la hipótesis, no se resuelve) y Σ **no definida
+**Ampliado (2026-10-13):** Markowitz **sin cortos** (`"cortos": false`):
+KKT con w ≥ 0 por conjuntos activos, exacto en ℚ y único por convexidad
+estricta, hasta 10 activos; Black-Scholes con **dividendos**: rentabilidad
+continua `q` (Merton) y pagos discretos conocidos `dividendos = [(t, D)]`
+(subyacente «escrow» S₀ − VP), con la paridad put-call correspondiente.
+
+**Lo que no se hace (y se dice):** Σ **no definida
 positiva** (`BAD_INPUT`, porque «mínima varianza» no sería un mínimo);
 bono de precio 0 o sin flujos (`BAD_INPUT`: la duración no está definida);
 TIR sin cambio de signo acotado (se lanza `UNSUPPORTED`, no se inventa ninguna);
 CRR con `d < e^{rΔt} < u` (hay arbitraje → se rechaza); σ implícita sin
-solución en [0,∞) (`UNSUPPORTED`); BS con dividendos, tasa variable o
-anticipos (fuera del modelo estándar); Todo lo que exige un flujo perpetuo
+solución en [0,∞) (`UNSUPPORTED`); BS con tasa variable o ejercicio
+anticipado (fuera del modelo estándar); Markowitz sin cortos con más de 10
+activos; Todo lo que exige un flujo perpetuo
 o una base de días act/365 o 30/360 explícita: la convención se declara
 pero **no** se implementa el calendario, así que se dice en vez de
 aproximar.
@@ -2661,6 +2669,64 @@ cualquiera—. Las fracciones racionales **multivariable** son ML-12, otra fase,
 no un hueco de esta.
 
 **PENDIENTES:** ninguna de la especificación; lo que queda es lo que cada línea dice.
+
+## Capacidad implementada — continuidad, derivabilidad y diferenciabilidad (2026-10-13)
+
+Calculadora `diferenciabilidad` (`mathlab/diferenciabilidad.py`), bloque 2:
+
+| `calculo` | Qué hace | Segundo camino |
+|---|---|---|
+| `parcial` | ∂ⁿf respecto a una lista de variables en orden (`["x", "y", "y"]`), n variables | cada paso con el cociente incremental; el orden inverso contrastado (Schwarz) |
+| `orden_k` | todas las parciales de orden k (un representante por multi-índice; máx. 64) | ídem |
+| `punto` | en un punto `a`, con `valor` opcional (f definida aparte en a): continuidad, parciales **por definición**, derivadas laterales (1 variable), direccionales, diferenciabilidad por el resto `[f(a+h) − f(a) − ∇f(a)·h]/‖h‖ → 0` y clase C¹ | parciales contra diferencias centradas |
+| `global` | f(x) en ℝ: discontinuidades (evitable, salto, infinita, esencial) y puntos sin derivada (anguloso, tangente vertical, retroceso, borde del dominio) | límites y derivadas laterales exactos en cada candidato |
+
+Cada conclusión es **probada** o **no decidida**, y se dice cuál (§5.4). Un
+punto regular (fórmula elemental sin denominadores, radicandos ni |·| que se
+anulen) se decide por «parciales continuas ⇒ diferenciable». Un punto singular
+se estudia por definición: dos caminos distintos prueban que un límite no existe;
+la existencia se prueba con la cota en polares o, si el ángulo desaparece en
+polares, con el límite en r → 0⁺. En ℝ³ y más solo se refuta por rectas (y la
+derivada direccional no lineal en v refuta la diferenciabilidad); si no se
+refuta, queda «no decidido» y el sello es ⚠.
+
+Casos de examen fijados como test: xy/(x²+y²) (parciales sin continuidad),
+x²y/(x²+y²) (continua con parciales, no diferenciable), x²y²/(x²+y²)
+(diferenciable y C¹), (x²+y²)·sin(1/r) (diferenciable, no C¹), √|xy|,
+x²·sin(1/x) (derivable, no C¹), |x|, √x en el borde, x^(2/3) (retroceso).
+
+**Errores del motor de límites encontrados por el camino** (corregidos): el
+producto «acotada · infinitésimo» guardaba una envolvente fija 1/w, así que
+t²·sin(1/t)/t daba «no existe: 1 y −1» y t³·sin(1/t)/t² daba +∞; y una
+oscilación no acotada (x²·cos(1/x)·(−1/x²)) multiplicada por algo que tiende
+a 0 se daba por 0. Las dos clases llevan ahora su envolvente. Y el orquestador
+de límites paso a paso (`limites_metodos.resolver_limite_completo`) aplicaba
+los métodos por la derecha y daba |t|/t → 1: ahora un método solo se muestra si
+llega al mismo valor que el motor exacto, que estudia los dos laterales.
+
+## Capacidad implementada — integración: factores cúbicos mezclados (2026-10-13)
+
+El «trabajo pendiente adyacente» de la frontera de integración: un denominador
+con factores irreducibles sobre ℚ de grado ≤ 3 y al menos un cúbico, como
+(x − 1)(x³ + x² − 2x − 1), se parte con Bézout (Nᵢ = N·(D/Fᵢ)⁻¹ mod Fᵢ) y cada
+pieza se integra por su camino: logaritmo, tabla del cuadrático o Cardano (forma
+trigonométrica en el *casus irreducibilis*). Antes salía como suma sobre raíces.
+Además, `integrar` usa ahora este camino de fracciones simples cuando el motor
+E0.1 no tiene regla, así que las integrales **definidas** con un cúbico
+irreducible (antes «solo numérico») salen exactas por Barrow, contrastadas con
+cuadratura.
+
+## Teoremas: contrato de sellos (2026-10-13)
+
+`teoremas_lineales` y `teoremas_calculo` devuelven `ResultadoTeorema.sello` con cuatro valores, y `calculators._sello_teorema` los traduce así:
+
+| sello del teorema | sello mostrado | significado |
+|---|---|---|
+| `verificado` | ✔ verificado | hipótesis cumplidas y tesis comprobada por un segundo camino exacto |
+| `solo_numerico` | ⚠ solo numérico | la tesis solo se confirma con tolerancia |
+| `no_aplicable` | ⚠ solo numérico, «hipótesis no cumplidas» | el teorema no garantiza la tesis (p. ej. det J = 0, no C² en un punto) |
+| `invalido` | error `BAD_INPUT` | entrada mal formada o fallo interno; no se sella |
+| otro (`discrepa`, `fallo_verificacion`) | ✘ discrepa | el segundo camino no coincide |
 
 ## Catálogo maestro de cobertura
 

@@ -16,7 +16,6 @@ y verificación formal de hipótesis por HipotesisTeorema.
 from __future__ import annotations
 
 import itertools
-import math
 from dataclasses import dataclass
 from fractions import Fraction
 from typing import Any, Sequence
@@ -28,9 +27,7 @@ from academic_core.domain.engineering.mathlab import polynomials as polys
 from academic_core.domain.engineering.mathlab.matrices_avanzadas import (
     PasoMatricial,
     gram_schmidt,
-    multiplicar_matrices,
     transpuesta,
-    traza,
 )
 
 
@@ -666,7 +663,10 @@ def teorema_cayley_hamilton(A: Any, K: Any = None) -> ResultadoTeorema:
                 titulo="Suma matricial explícita p(A) = A^n + c_1 A^{n-1} + ... + c_n I",
                 antes=f"p(λ) = λ^{n} + " + " + ".join(f"({cuerpo.texto(c_k[idx])})·λ^{n - 1 - idx}" for idx in range(n)),
                 despues=f"p(A) = {_formatear_matriz(p_A, cuerpo)}",
-                justificacion="Suma acumulada término a término de todas las potencias ponderadas, certificando p(A) = 0_nxn",
+                justificacion=(
+                    "Suma acumulada término a término de todas las potencias ponderadas: "
+                    + ("p(A) = 0_nxn comprobado" if es_p_A_cero else "p(A) ≠ 0_nxn: la comprobación falla")
+                ),
                 regla="cayley_hamilton.suma_explicita",
             )
         )
@@ -674,6 +674,7 @@ def teorema_cayley_hamilton(A: Any, K: Any = None) -> ResultadoTeorema:
         c_n = c_k[-1]
         invertible = not cuerpo.es_cero(c_n)
         inversa = None
+        es_inv_valida = True
 
         if invertible:
             # A^-1 = -(1 / c_n) · M_{n-1}
@@ -707,7 +708,9 @@ def teorema_cayley_hamilton(A: Any, K: Any = None) -> ResultadoTeorema:
             )
 
         tesis = (
-            f"La matriz A satisface su propia ecuación característica: p(A) = 0_{n}x{n}. "
+            (f"La matriz A satisface su propia ecuación característica: p(A) = 0_{n}x{n}. "
+             if es_p_A_cero else
+             f"La evaluación explícita da p(A) ≠ 0_{n}x{n}: la comprobación no se sostiene. ")
             + (f"Es invertible con A^-1 calculada vía M_{n - 1}." if invertible else "Es singular (det = 0).")
         )
 
@@ -719,11 +722,11 @@ def teorema_cayley_hamilton(A: Any, K: Any = None) -> ResultadoTeorema:
             datos={
                 "c_k": c_k,
                 "p_A": p_A,
-                "es_cero": es_M_n_cero,
+                "es_cero": es_M_n_cero and es_p_A_cero,
                 "invertible": invertible,
                 "inversa": inversa,
             },
-            sello="verificado" if es_M_n_cero else "fallo_verificacion",
+            sello="verificado" if (es_M_n_cero and es_p_A_cero and es_inv_valida) else "fallo_verificacion",
         )
     except Exception as e:
         return ResultadoTeorema(
@@ -843,7 +846,7 @@ def teorema_diagonalizacion(A: Any, K: Any = None) -> ResultadoTeorema:
                     titulo=f"Autovalor λ = {cuerpo.texto(r)}",
                     antes=f"E_λ = ker(A - ({cuerpo.texto(r)})·I)",
                     despues=f"m_a = {ma}, m_g = {mg}, base dim = {mg}",
-                    justificacion=f"Base del subespacio propio obtenida por eliminación del núcleo homogéneo",
+                    justificacion="Base del subespacio propio obtenida por eliminación del núcleo homogéneo",
                     regla="diagonalizacion.subespacio",
                 )
             )
@@ -1162,8 +1165,8 @@ def teorema_espectral(A: Any, K: Any = None) -> ResultadoTeorema:
         )
 
         tesis = (
-            f"Por el Teorema Espectral, la matriz simétrica real A es ortogonalmente diagonalizable: "
-            f"existe una matriz ortogonal P tal que P^T · A · P = D con D diagonal."
+            "Por el Teorema Espectral, la matriz simétrica real A es ortogonalmente diagonalizable: "
+            "existe una matriz ortogonal P tal que P^T · A · P = D con D diagonal."
         )
 
         return ResultadoTeorema(
@@ -1282,7 +1285,7 @@ def teorema_rango_nulidad(A: Any, K: Any = None) -> ResultadoTeorema:
         pasos.append(
             PasoMatricial(
                 titulo="Cálculo de la nulidad y base del núcleo ker(A)",
-                antes=f"Ecuación homogénea A · v = 0",
+                antes="Ecuación homogénea A · v = 0",
                 despues=f"nulidad(A) = dim(ker(A)) = {nu}",
                 justificacion=f"{n} variables - {r} variables principales = {nu} variables libres en la solución general",
                 regla="rango_nulidad.ker",

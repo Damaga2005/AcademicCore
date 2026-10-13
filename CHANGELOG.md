@@ -14,6 +14,24 @@ Auditoría de M-06 contra el temario de *Càlcul Vectorial* (capítulos 0–9) b
 - **TIR.** Sin cambio de signo se sigue negando, porque no existe; el mensaje ahora lo dice. Con cambio de signo se encuentran todas las TIR en (−0.9999, 10⁶]: antes [−1, 100] (9900 %) y [−1, 5, −6] (100 % y 200 %) daban «no hay TIR».
 - **T-18.** `integrar` usa el integrador racional de `primitiva` cuando E0.1 no parte el cociente: ∫du/(1 + u⁴)² era «solo numérico» sin forma.
 
+## 2026-10-13 — MathLab: diferenciabilidad en ℝⁿ, dos errores del motor de límites y los cabos de la auditoría
+
+- **Nueva calculadora `diferenciabilidad`** (`diferenciabilidad.py`): derivadas parciales de cualquier orden en n variables (`parcial`, `orden_k`), estudio en un punto con f definida aparte (`punto`: continuidad, parciales por definición, laterales, direccionales, resto entre ‖h‖ y C¹) y estudio global en una variable (`global`: discontinuidades clasificadas y puntos angulosos, de retroceso, tangentes verticales y bordes). Cada conclusión es probada o «no decidida», nunca supuesta; en ℝ³ o más solo se refuta por rectas.
+- **Motor de límites: «acotada · infinitésimo» perdía la envolvente.** t²·sin(1/t)/t daba «no existe: 1 y −1» y t³·sin(1/t)/t² daba +∞; y x²·cos(1/x)·(−1/x²) (la derivada de x²·sin(1/x)) se daba por 0. `_CeroAcotado` y `Oscila` llevan ahora su envolvente real.
+- **Límites paso a paso: los métodos imponían el lateral derecho.** `resolver_limite_completo` daba |t|/t → 1 y t/√(t²) → 1. Ahora un método pedagógico solo se muestra si llega al valor del motor exacto, y `limite.py` no adjunta pasos que no coincidan.
+- **Integración: factores cúbicos mezclados en radicales.** (x − 1)(x³ + x² − 2x − 1) y similares se parten por Bézout y el cúbico va por Cardano. `integrar` recurre a fracciones simples cuando E0.1 no tiene regla, así que las definidas con un cúbico irreducible salen exactas (antes «solo numérico»).
+- **Finanzas:** Markowitz **sin cortos** (KKT exacto por conjuntos activos, hasta 10 activos) y Black-Scholes con **dividendos** (q continua y pagos discretos).
+- **Cabos sueltos:** `resolver_limite_camino` se usa en los límites de ℝⁿ; Weierstrass separa «dato malo» (`invalido`) de «dominio no compacto» (`no_aplicable`); `matriz` y `teorema_lineal` no estaban en ningún bloque de la interfaz (el test de la UI lo exige); los planes del día marcados; nota de punto de partida en MATH_LAB §2.
+
+## 2026-10-13 — MathLab: límites paso a paso, matrices avanzadas y teoremas en ℝⁿ (con auditoría)
+
+- **Nuevos módulos.** `limites_metodos.py` (límites paso a paso: conjugado, L'Hôpital, equivalencias), `matrices_avanzadas.py` (producto, potencias, inversa por adjunta, Gram-Schmidt, QR…), `teoremas_lineales.py` (Rouché-Capelli, Cayley-Hamilton, diagonalización, espectral, rango-nulidad, Gershgorin) y `teoremas_calculo.py` (Schwarz, Hessiana, función implícita e inversa, Cauchy, Weierstrass, valor medio en ℝⁿ), registrados en `calculators.py` bajo `lineal` y `teorema`.
+- **Sellos honestos.** Un teorema cuyas hipótesis fallan (`no_aplicable`, p. ej. det J = 0) ya no sale como «discrepa» (✘): sale «solo numérico» (⚠) con el motivo «hipótesis no cumplidas». Un cálculo que no pudo hacerse (`invalido`: entrada mal formada o error interno) se devuelve como `BAD_INPUT` en vez de sellarse. La traducción vive en un único `_sello_teorema`, que sustituye seis copias.
+- **Cayley-Hamilton comprueba lo que dice.** El sello exige ahora que la evaluación explícita p(A) sea nula (antes se calculaba y se ignoraba) y que A·A⁻¹ = I cuando hay inversa; el paso y la tesis dicen el resultado real.
+- **Schwarz.** La vía simbólica nunca funcionaba: `check_equivalence` devuelve tres valores y se desempaquetaba en dos, y el `except` lo tapaba. Arreglado; si solo coincide el muestreo, el sello es «solo numérico» (tolerancia relativa). Además se exploran el origen y los ejes: si las derivadas segundas no existen allí (xy(x²−y²)/(x²+y²) en (0,0)), la hipótesis C² se marca no cumplida y la tesis lo dice.
+- **Cauchy.** Hipótesis cumplidas pero c sin encontrar ya no es «no aplicable» sino «discrepa»; la comparación de cocientes usa tolerancia relativa.
+- **Lint.** 14 avisos nuevos de pyflakes cerrados (imports sin uso, f-strings sin campos, una variable ignorada que era justo la comprobación de Cayley-Hamilton).
+
 ## 2026-10-13 — MathLab: las tres fronteras que quedaban
 
 Quedaban tres cosas sin resolver: ∫√(tan x) e ∫sin(eˣ)/x, las ecuaciones de grado ≥ 5 que se daban solo en decimal, y n·(ln n! − Stirling), que se negaba a propósito. Las tres tienen ya respuesta exacta y verificada. Dos de ellas no eran límites de la teoría, sino del motor.

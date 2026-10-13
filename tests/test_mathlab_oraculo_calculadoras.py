@@ -1953,7 +1953,11 @@ def test_suma_sobre_raices_cierra_el_grado_alto(expr):
     independientes."""
     r = C.calcular(C.Peticion("primitiva", {"expr": expr, "metodo": "fracciones_simples"}))
     assert r.sello.verdict == "verificado", r.sello
-    assert "fracciones.raices" in [p.rule for p in r.traza.at("detallado")], r.traza
+    reglas = [p.rule for p in r.traza.at("detallado")]
+    # Desde 2026-10-13 los denominadores con factores de grado ≤ 3 (uno cúbico)
+    # salen en radicales por Bézout + Cardano («fracciones.mixtas»); la suma
+    # sobre raíces queda para lo que no tiene radicales.
+    assert "fracciones.raices" in reglas or "fracciones.mixtas" in reglas, reglas
     assert len(str(r.exacto)) < 3000, len(str(r.exacto))
     _deriva_suma_sobre_raices(expr, r)
 

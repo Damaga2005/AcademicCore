@@ -18,6 +18,7 @@ EJEMPLOS = {
     "lineal": {"calculo": "determinante", "matriz": [[1, 2], [3, 4]]},
     "matriz": {"calculo": "multiplicar", "matriz": [[1, 2], [3, 4]], "B": [[1, 0], [0, 1]]},
     "teorema_lineal": {"teorema": "cayley_hamilton", "matriz": [[1, 2], [3, 4]]},
+    "diferenciabilidad": {"calculo": "parcial", "expr": "x^2*y^3", "orden": ["x", "y"]},
     "racional": {"expr": "(s^2-1)/(s-1)", "var": "s"},
     "evaluar": {"expr": "x^2", "valores": {"x": 3}},
     "igualdad": {"a": "(x^2-1)/(x-1)", "b": "x+1"},

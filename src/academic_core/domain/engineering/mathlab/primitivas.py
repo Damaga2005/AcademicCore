@@ -1423,6 +1423,89 @@ def _fracciones_cubico(entera, N, D, x: str, trace) -> "Fracciones":
     return Fracciones(list(entera), [("cubico", list(D), list(N), 1)], primitiva)
 
 
+def _inv_mod(a: list[Fraction], m: list[Fraction]) -> list[Fraction] | None:
+    """a⁻¹ módulo m sobre ℚ (Euclides extendido); None si no son coprimos."""
+    r0, r1 = RZ._recorta(list(m)), RZ._recorta(list(a))
+    s0, s1 = [Fraction(0)], [Fraction(1)]
+    while any(r1):
+        q, r = RZ._divmod(r0, r1)
+        r0, r1 = r1, RZ._recorta(r)
+        prod = _mul(q, s1)
+        n = max(len(s0), len(prod))
+        s0, s1 = s1, RZ._recorta([(s0[k] if k < len(s0) else 0) - (prod[k] if k < len(prod) else 0)
+                                  for k in range(n)])
+    if len(RZ._recorta(r0)) != 1:
+        return None
+    c = r0[0]
+    _, inv = RZ._divmod([v / c for v in s0], m)
+    return RZ._recorta(inv)
+
+
+def _fracciones_mixtas(entera, N, D, x: str, trace) -> "Fracciones | None":
+    """D libre de repeticiones con factores irreducibles sobre ℚ de grado ≤ 3 y al
+    menos un cúbico: (x − 1)(x³ + x² − 2x − 1).
+
+    factoriza() se niega porque no sabe qué hacer con el cúbico, y el camino del
+    cúbico solo acepta un cúbico solo. Aquí se parte N/D = Σ Nᵢ/Fᵢ sobre ℚ con
+    Bézout (Nᵢ = N·(D/Fᵢ)⁻¹ mod Fᵢ, única porque los Fᵢ son coprimos) y cada
+    pieza se integra con su camino: logaritmo, la tabla del cuadrático o Cardano.
+    """
+    from academic_core.domain.engineering.mathlab import algebra as AL
+
+    lider = D[-1]
+    Dm = [c / lider for c in D]
+    Nm = [c / lider for c in N]
+    try:
+        factores = AL.factores_irreducibles(Dm)
+    except Exception:  # noqa: BLE001
+        return None
+    if any(m != 1 for _, m in factores):
+        return None
+    fs = [[Fraction(c) / Fraction(q[-1]) for c in q] for q, _ in factores]
+    grados = [len(f) - 1 for f in fs]
+    if len(fs) < 2 or 3 not in grados or max(grados) > 3:
+        return None
+    primitiva: mx.Expr | None = None
+    terminos: list[tuple] = []
+    for f in fs:
+        resto, _ = RZ._divmod(Dm, f)
+        inv = _inv_mod(resto, f)
+        if inv is None:
+            return None
+        _, Ni = RZ._divmod(_mul(Nm, inv), f)
+        Ni = RZ._recorta(Ni) or [Fraction(0)]
+        if not any(Ni):
+            continue
+        if len(f) == 2:
+            r = -f[0]
+            A = Ni[0]
+            term = mx.Mul(_num(A), mx.Call("ln", (mx.Call("abs", (_desplaza(mx.Sym(x), r),)),)))
+            terminos.append(("lineal", r, 1, A))
+        elif len(f) == 3:
+            sub = fracciones_simples(Ni, f, x, Trace())
+            term = sub.primitiva
+            terminos.extend(sub.terminos)
+        else:
+            term = _integra_cubico(f, Ni + [Fraction(0)] * (3 - len(Ni)), x, trace)
+            if term is None:
+                return None
+            terminos.append(("cubico", list(f), list(Ni), 1))
+        primitiva = term if primitiva is None else mx.Add(primitiva, term)
+    if primitiva is None:
+        return None
+    desc = " + ".join(f"({mx.text(_poly_expr(list(t[2]), x))})/({mx.text(_poly_expr(list(t[1]), x))})"
+                      if t[0] == "cubico" else t[0] for t in terminos)
+    trace.regla("fracciones.mixtas",
+                "denominador = " + " · ".join(f"({mx.text(_poly_expr(f, x))})" for f in fs),
+                after=desc,
+                why="factores coprimos sobre ℚ: N/D = Σ Nᵢ/Fᵢ con Nᵢ = N·(D/Fᵢ)⁻¹ mod Fᵢ "
+                    "(Bézout); cada pieza por su camino, el cúbico por Cardano")
+    primitiva = _mas_entera(entera, primitiva, x)
+    trace.regla("fracciones.primitiva", f"∫ = {mx.text(primitiva)} + C",
+                why="suma de las primitivas de cada factor")
+    return Fracciones(list(entera), terminos, primitiva)
+
+
 def _fracciones_raices(entera, N, D, x: str, trace) -> "Fracciones":
     """N/D con D libre de repeticiones que nadie sabe partir, envuelto en el mismo
     tipo que el camino de ℚ.
@@ -1731,6 +1814,9 @@ def fracciones_simples(N: list[Fraction], D: list[Fraction], x: str,
         cubico = _fracciones_cubico(entera, N, D, x, trace)
         if cubico is not None:
             return cubico
+        mixtas = _fracciones_mixtas(entera, N, D, x, trace)
+        if mixtas is not None:
+            return mixtas
         con_repetidos = _fracciones_hermite_extension(entera, N, D, x, trace)
         if con_repetidos is not None:
             return con_repetidos
