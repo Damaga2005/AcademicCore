@@ -244,6 +244,8 @@ MUESTRAS: dict[str, object] = {
     "vectorial": {"calculo": "potencial", "campo": ["2*x*y", "x^2"]},
     "multiple": {"calculo": "iterada", "expr": "x*y",
                  "limites": [["y", "0", "x"], ["x", "0", "1"]]},
+    "rn": {"calculo": "conjunto", "conjunto": ["x^2+y^2<=1", "y>=0"]},
+    "quintica": "x^5-5*x+12",
     "espacios": {"calculo": "suma_interseccion",
                  "F": [[1, 0, 1, 0], [0, 1, 0, 1]],
                  "G": [[1, 1, 0, 0], [1, 0, 1, 0]]},

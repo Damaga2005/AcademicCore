@@ -2665,3 +2665,14 @@ no un hueco de esta.
 ## Catálogo maestro de cobertura
 
 La cobertura de este laboratorio se audita también en `docs/labs/COVERAGE_CATALOG.md`. Ese catálogo fija el contrato común de familia temática, estados y criterio de completitud; documentar una capacidad no implica que esté implementada.
+
+## Auditoría M-06 — cálculo vectorial contra el temario (2026-10-13)
+
+Trazabilidad completa en `COVERAGE_CATALOG.md`, M-06 (IDs M-06.00 a M-06.24). Qué cambió y por qué:
+
+- **Hipótesis antes que teoremas.** Green, Stokes y Gauss ya no se aplican si F no es C¹ en la región cerrada. La comprobación es numérica (rejilla con extremos + refinamiento del mínimo de |g|) y se dice así; un contraejemplo la refuta, su ausencia no la prueba.
+- **Impropias múltiples.** Convergencia decidida por comparación exacta, nivel a nivel, antes de Barrow; Barrow con límites laterales; divergencia como error `DIVERGES`; ningún número sin estabilidad de la cuadratura.
+- **Contratos nuevos.** `rn` (cap. 0–1), `multivar.continuidad|diferenciable` (cap. 2–3), `vectorial.tangente_curva|plano_tangente` (cap. 4), `multiple.leibniz|cambio_variables` (cap. 6). Cada uno devuelve «no decidido» cuando no hay prueba, con sello `solo_numerico` y el aviso de que no se afirma ni se niega.
+- **Quínticas.** La operación `quintica` da la fórmula por radicales cuando el grupo es resoluble y prueba que no existe cuando no lo es (resolvente séxtica sin raíz entera).
+- **Límite conocido.** El PDF de los apuntes no se pudo inspeccionar; nada de M-06 está CERTIFICADO.
+

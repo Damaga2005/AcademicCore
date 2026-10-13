@@ -191,10 +191,15 @@ def test_stirling_sube_terminos_hasta_acotar_el_resto():
 
 
 def test_stirling_niega_lo_que_no_es_afin():
+    # 2026-10-13: (ln n!)² ya NO se niega (la expresión polinómica en ln(k!) está
+    # implantada y probada en test_mathlab_stirling_polinomico.py); lo que no es
+    # polinómico en ln(k!) se sigue negando
     with pytest.raises(ST.NoAplica):
         ST.limite("n! - n")
     with pytest.raises(ST.NoAplica):
-        ST.limite("ln(n!)^2 - n")
+        ST.limite("sqrt(ln(n!)) - n")
+    with pytest.raises(ST.NoAplica):
+        ST.limite("ln(n! + 1) - n")
 
 
 def test_de_moivre_sigue_igual():

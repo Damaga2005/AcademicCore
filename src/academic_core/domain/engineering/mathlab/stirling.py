@@ -9,9 +9,13 @@ que De Moivre tira, así que aquí se usa la serie completa con su cota:
     |Rₘ(k)| ≤ |B₂ₘ₊₂|/((2m+2)(2m+1)·k^(2m+1))   (k > 0)
 
 Si la expresión es afín en cada ln(kᵢ!) —E = Σ Aᵢ·ln(kᵢ!) + B— el error de truncar
-es Σ Aᵢ·Rₘ(kᵢ), y basta que Aᵢ/kᵢ^(2m+1) → 0 para que no cambie el límite. Se sube
-m hasta que eso se cumple, y la cota queda dicha en la traza. Lo que no es afín en
-ln(k!) (un k! sumado sin logaritmo, ln(k! + 1)) se sigue negando.
+es Σ Aᵢ·Rₘ(kᵢ), y basta que Aᵢ/kᵢ^(2m+1) → 0 para que no cambie el límite. Desde
+2026-10-13 vale también si E es POLINÓMICA en los ln(kᵢ!) (como (ln n!)²): con
+ln(kᵢ!) = Sᵢ + Rᵢ, cada término del error de Π(Sᵢ + Rᵢ)^αᵢ − ΠSᵢ^αᵢ lleva al menos
+un Rᵢ, así que basta A_α·ΠSⱼ^αⱼ/Sᵢ·kᵢ^−(2m+1) → 0 con |Sᵢ| ≲ kᵢ ln kᵢ. Se sube m
+hasta que eso se cumple, y la cota queda dicha en la traza. Lo que no es
+polinómico en ln(k!) (un k! sumado sin logaritmo, ln(k! + 1), √(ln n!)) se sigue
+negando.
 
 La suma truncada se reduce en un álgebra pequeña y exacta: términos c·n^p·(ln n)^q
 con c combinación racional de átomos constantes (π, e, ln 2, ln π…), donde los
@@ -86,9 +90,10 @@ def _potencia_monomio(a: dict, r: Fraction) -> dict:
     if r.denominator == 1:
         if r >= 0:
             return _uno(v ** int(r), p * r, q * int(r), c * int(r))
-        if q == 0 and not c:
-            return _uno(v ** int(r), p * r)
-        raise NoAplica("potencia negativa de algo con logaritmos o constantes")
+        if not c:
+            # c·n^p·(ln n)^q con q entero: la potencia negativa sigue en el álgebra
+            return _uno(v ** int(r), p * r, q * int(r))
+        raise NoAplica("potencia negativa de algo con constantes como π o ln 2")
     if q or c or v != 1:
         raise NoAplica("raíz de algo que no es una potencia pura de la variable")
     return _uno(Fraction(1), p * r)
@@ -277,6 +282,57 @@ def _afin(e: mx.Expr, L: str) -> tuple[mx.Expr, mx.Expr]:
     raise NoAplica("ln(k!) entra de forma no lineal")
 
 
+MAX_GRADO = 6
+
+
+def _polinomio(e: mx.Expr, Ls: list[str]) -> dict[tuple[int, ...], mx.Expr]:
+    """e = Σ A_α·Π L_i^αᵢ con A_α libres de los L, leído de la estructura."""
+    n = len(Ls)
+    cero = tuple(0 for _ in Ls)
+    if not (mx.variables(e) & set(Ls)):
+        return {cero: e}
+    if isinstance(e, mx.Sym):
+        return {tuple(1 if L == e.name else 0 for L in Ls): mx.Num(Fraction(1))}
+
+    def suma(a, b, signo=1):
+        r = dict(a)
+        for k, v in b.items():
+            v = v if signo > 0 else mx.Neg(v)
+            r[k] = mx.Add(r[k], v) if k in r else v
+        return r
+
+    def producto(a, b):
+        r: dict = {}
+        for ka, va in a.items():
+            for kb, vb in b.items():
+                k = tuple(x + y for x, y in zip(ka, kb))
+                if sum(k) > MAX_GRADO:
+                    raise NoAplica(f"grado mayor que {MAX_GRADO} en ln(k!)")
+                t = mx.Mul(va, vb)
+                r[k] = mx.Add(r[k], t) if k in r else t
+        return r
+    if isinstance(e, mx.Add):
+        return suma(_polinomio(e.left, Ls), _polinomio(e.right, Ls))
+    if isinstance(e, mx.Sub):
+        return suma(_polinomio(e.left, Ls), _polinomio(e.right, Ls), -1)
+    if isinstance(e, mx.Neg):
+        return {k: mx.Neg(v) for k, v in _polinomio(e.arg, Ls).items()}
+    if isinstance(e, mx.Mul):
+        return producto(_polinomio(e.left, Ls), _polinomio(e.right, Ls))
+    if isinstance(e, mx.Div) and not (mx.variables(e.right) & set(Ls)):
+        return {k: mx.Div(v, e.right) for k, v in _polinomio(e.left, Ls).items()}
+    if isinstance(e, mx.Pow) and not mx.variables(e.exponent):
+        r = mx.exact_value(e.exponent)
+        if r is not None and Fraction(r).denominator == 1 and 0 <= r <= MAX_GRADO:
+            out = {cero: mx.Num(Fraction(1))}
+            base = _polinomio(e.base, Ls)
+            for _ in range(int(r)):
+                out = producto(out, base)
+            return out
+    del n
+    raise NoAplica("ln(k!) entra de forma no polinómica")
+
+
 def _serie(a: dict, m: int) -> dict:
     """k ln k − k + ½ln(2πk) + Σ_{j≤m} cⱼ/k^(2j−1), con k = a (un monomio)."""
     lnk = _ln(a)
@@ -310,36 +366,66 @@ def limite(texto: str) -> Resultado:
         v, p, q, c = _monomio(a)
         if v <= 0 or p <= 0 or q or c:
             raise NoAplica("el argumento del factorial no es c·n^p con c, p > 0")
-    coef: list[mx.Expr] = []
-    resto = e
-    for i in range(nf):
-        A, resto = _afin(resto, f"L_{i}")
-        if any(v.startswith("L_") for v in mx.variables(A)):
-            raise NoAplica("productos de dos ln(k!)")
-        coef.append(A)
-    A_t = [a_terminos(A, "n") for A in coef]
-    B_t = a_terminos(resto, "n")
+    Ls = [f"L_{i}" for i in range(nf)]
+    poli = _polinomio(e, Ls)
+    grado = max(sum(a) for a in poli)
+    terminos = {a: a_terminos(A, "n") for a, A in poli.items()}
+    # cota de |Sᵢ| para el resto: Sᵢ ~ kᵢ·ln kᵢ (basta el orden; las constantes no
+    # cambian que el producto tienda a 0)
+    cotas = [_suma(_producto(a, _ln(a)), a) for a in args]
     for m in range(M_MAX + 1):
         cota = COEFICIENTES[m]
-        ok = all(limite_terminos(_producto(A, _potencia_monomio(a, Fraction(-(2 * m + 1)))))
-                 .texto == "0" for A, a in zip(A_t, args) if A)
+        ok = True
+        for alfa, A in terminos.items():
+            if not A or not any(alfa):
+                continue
+            for i, ai in enumerate(alfa):
+                if not ai:
+                    continue
+                t = _producto(A, _potencia_monomio(args[i], Fraction(-(2 * m + 1))))
+                for j, aj in enumerate(alfa):
+                    for _ in range(aj - (1 if j == i else 0)):
+                        t = _producto(t, cotas[j])
+                if limite_terminos(t).texto != "0":
+                    ok = False
+                    break
+            if not ok:
+                break
         if not ok:
             continue
-        total = B_t
-        for A, a in zip(A_t, args):
-            total = _suma(total, _producto(A, _serie(a, m)))
+        total: dict = {}
+        series = [_serie(a, m) for a in args]
+        for alfa, A in terminos.items():
+            t = A
+            for i, ai in enumerate(alfa):
+                for _ in range(ai):
+                    t = _producto(t, series[i])
+            total = _suma(total, t)
         val = limite_terminos(total)
         serie = "k ln k − k + ½ln(2πk)" + "".join(
             f" {'+' if c > 0 else '−'} {abs(c.numerator)}/({c.denominator}k{mx.superindice(2 * j + 1) if j else ''})"
             for j, c in enumerate(COEFICIENTES[:m]))
+        if grado <= 1:
+            coef = [poli.get(tuple(1 if j == i else 0 for j in range(nf)), mx.Num(Fraction(0)))
+                    for i in range(nf)]
+            paso_error = (
+                "el error que se tira multiplica a " +
+                ", ".join(mx.text(A) for A in coef if A != mx.Num(Fraction(0))) +
+                f", y por k^{2 * m + 1} → 0",
+                "la expresión es afín en ln(k!): E = Σ Aᵢ·ln(kᵢ!) + B, el error es Σ Aᵢ·Rₘ(kᵢ)")
+        else:
+            paso_error = (
+                f"E es un polinomio de grado {grado} en ln(kᵢ!): E = Σ A_α·Π ln(kᵢ!)^αᵢ. Con "
+                "ln(kᵢ!) = Sᵢ + Rₘ(kᵢ), cada término del error lleva al menos un Rₘ, y "
+                "A_α·Π|Sⱼ|^αⱼ/|Sᵢ|·kᵢ^−" + str(2 * m + 1) + " → 0 (|Sᵢ| ≲ kᵢ ln kᵢ) para cada "
+                "término y cada i: el error tiende a 0",
+                "los productos de ln(k!) no cambian la serie; solo cambian la cota del error, "
+                "que se comprueba término a término en el mismo álgebra")
         pasos = (
             (f"serie asintótica con {m} término(s) de corrección: ln k! = {serie} + Rₘ(k), "
              f"|Rₘ(k)| ≤ {abs(cota.numerator)}/({cota.denominator}k{mx.superindice(2 * m + 1)})",
              "en una suma De Moivre no conserva el límite; la serie con su cota sí"),
-            ("el error que se tira multiplica a " +
-             ", ".join(mx.text(A) for A in coef if A != mx.Num(Fraction(0))) +
-             f", y por k^{2 * m + 1} → 0",
-             "la expresión es afín en ln(k!): E = Σ Aᵢ·ln(kᵢ!) + B, el error es Σ Aᵢ·Rₘ(kᵢ)"),
+            paso_error,
             (f"con los logaritmos agrupados y cancelados exactos, el límite es {val.texto}",
              "dominante en orden n^p·(ln n)^q"),
         )
@@ -393,31 +479,73 @@ def _dec(e: mx.Expr, env: dict[str, Decimal]) -> Decimal:
     raise NoAplica(f"no sé evaluar {mx.text(e)} en decimal")
 
 
+_CACHE_FACTORIAL: dict[int, Decimal] = {}
+
+
+def _factorial_decimal(k: int) -> Decimal:
+    """k! como producto 1·2·…·k redondeado a la precisión del contexto (70 cifras):
+    error relativo ≤ k·10⁻⁶⁹, independiente de la serie asintótica y sin convertir un entero
+    de cientos de miles de cifras."""
+    if k in _CACHE_FACTORIAL:
+        return +_CACHE_FACTORIAL[k]
+    r = Decimal(1)
+    for j in range(2, k + 1):
+        r *= j
+    if len(_CACHE_FACTORIAL) < 32:
+        _CACHE_FACTORIAL[k] = r
+    return r
+
+
 def comprueba(texto: str, valor: Valor) -> tuple[bool, str]:
-    """El término original en n = 10², 10³, 10⁴ con k! entero exacto y 60 cifras."""
+    """El término original en n = 10², 10³, …, 10⁶ con k! calculado como producto.
+
+    Un límite finito se confirma si el término se acerca al valor (|error| < 10⁻³
+    en 10⁶ y menor que en 10²) o, cuando la convergencia es logarítmica —(ln n! −
+    n ln n + n)²/ln²n → 1/4 va por 0.36 en n = 10⁴—, si la extrapolación
+    cuadrática en x = 1/ln n de los tres últimos valores da el límite (|Δ| < 10⁻³).
+    Eso es un segundo camino numérico, no una prueba, y así se dice."""
     from academic_core.domain.engineering.mathlab import series_numericas as SN
 
     T = SN.leer(texto, "n")
+    ns = (100, 1000, 10000, 100000, 1000000)
     vals: list[Decimal] = []
-    with localcontext(Context(prec=60, Emax=10 ** 8, Emin=-10 ** 8)):
-        for n in (100, 1000, 10000):
+    with localcontext(Context(prec=70, Emax=10 ** 9, Emin=-10 ** 9)):
+        for n in ns:
             env = {"n": Decimal(n)}
             for i, a in enumerate(T.factoriales):
                 k = mx.exact_value(mx.substitute(a, "n", mx.Num(Fraction(n))))
                 if k is None or k.denominator != 1 or k < 0:
                     return False, "el argumento del factorial no es un entero"
-                env[f"F_{i}"] = Decimal(math.factorial(int(k)))
+                if k > 4 * 10 ** 6:
+                    return False, "factorial demasiado grande para evaluarlo"
+                env[f"F_{i}"] = _factorial_decimal(int(k))
             try:
                 vals.append(_dec(T.expr, env))
             except (NoAplica, ArithmeticError) as exc:
                 return False, f"no se pudo evaluar: {exc}"
-    detalle = "término en n = 10², 10³, 10⁴ (k! exacto, 60 cifras): " + \
+    detalle = "término en n = 10², …, 10⁶ (k! como producto con 70 cifras): " + \
         ", ".join(f"{float(v):.12g}" for v in vals)
-    v1, v2, v3 = (float(v) for v in vals)
+    v = [float(x) for x in vals]
     if valor.texto == "+∞":
-        return v1 < v2 < v3 and (v3 - v2) >= 0.5 * (v2 - v1), detalle
+        return all(a < b for a, b in zip(v, v[1:])), detalle
     if valor.texto == "−∞":
-        return v1 > v2 > v3 and (v2 - v3) >= 0.5 * (v1 - v2), detalle
+        return all(a > b for a, b in zip(v, v[1:])), detalle
     objetivo = float(mx.valor_real(valor.expr, {}))
-    d1, d3 = abs(v1 - objetivo), abs(v3 - objetivo)
-    return d3 <= d1 and d3 < 1e-3 * max(1.0, abs(objetivo)), detalle
+    d = [abs(x - objetivo) for x in v]
+    if d[-1] <= d[0] and d[-1] < 1e-3 * max(1.0, abs(objetivo)):
+        return True, detalle
+    # convergencia logarítmica: extrapolación cuadrática en x = 1/ln n
+    xs = [1 / math.log(n) for n in ns[-3:]]
+    ys = v[-3:]
+    est = 0.0
+    for i in range(3):
+        li = 1.0
+        for j in range(3):
+            if j != i:
+                li *= (0 - xs[j]) / (xs[i] - xs[j])
+        est += ys[i] * li
+    monotono = all(a > b for a, b in zip(d, d[1:]))
+    if monotono and abs(est - objetivo) < 1e-3 * max(1.0, abs(objetivo)):
+        return True, (detalle + f"; convergencia lenta (logarítmica): la extrapolación "
+                      f"cuadrática en 1/ln n da {est:.10g}")
+    return False, detalle + f"; extrapolación en 1/ln n: {est:.10g}"

@@ -1590,9 +1590,15 @@ def _verifica_taylor2(f, vars, a, P, trace) -> None:
 
 
 def lagrange(f: mx.Expr, g, vars: list[str],
-             trace: Trace | None = None) -> list[tuple[tuple, object]]:
+             trace: Trace | None = None,
+             no_regulares: list | None = None) -> list[tuple[tuple, object]]:
     """∇f = Σλᵢ∇gᵢ, gᵢ = 0 (una o varias ligaduras); todos los candidatos aislados
-    con el valor de f en cada uno (exacto si las coordenadas lo son)."""
+    con el valor de f en cada uno (exacto si las coordenadas lo son).
+
+    Los puntos de la ligadura donde ∇g = 0 (ligadura no regular) son candidatos
+    que el sistema de Lagrange no ve —el mínimo de x sobre la cúspide y² = x³
+    está en (0, 0)—: se AÑADEN a la lista y, si se pasa ``no_regulares``, se
+    anotan ahí para que quien presente el resultado lo diga."""
     from academic_core.domain.engineering.mathlab import limite as LM
     from academic_core.domain.engineering.mathlab import multiple as MI
     from academic_core.domain.engineering.mathlab import sistemas as S
@@ -1634,7 +1640,7 @@ def lagrange(f: mx.Expr, g, vars: list[str],
                         "ligadura: todo punto es a la vez máximo y mínimo condicionado")
         raise _no(f"f es constante (= {texto_coord(c)}) sobre la ligadura: todos sus "
                   "puntos son extremos, no hay candidatos aislados") from exc
-    _avisa_singulares(gs, vars, trace)
+    singulares = _avisa_singulares(gs, vars, trace)
     out = []
     for s in sols:
         punto = tuple(_coord(s[v]) for v in vars)
@@ -1642,6 +1648,19 @@ def lagrange(f: mx.Expr, g, vars: list[str],
         trace.regla("mv.lagrange", f"({', '.join(texto_coord(c) for c in punto)}): "
                                    f"f = {texto_coord(valor)}")
         out.append((punto, valor))
+    for s in singulares:
+        punto = tuple(_coord(s[v]) for v in vars)
+        if any(punto == p for p, _ in out):
+            continue
+        valor = _valor_f(f, vars, punto)
+        trace.regla("mv.lagrange_no_regular",
+                    f"({', '.join(texto_coord(c) for c in punto)}): f = {texto_coord(valor)} "
+                    "(punto de la ligadura con ∇g = 0)",
+                    why="Lagrange solo vale donde la ligadura es regular; los puntos donde "
+                        "∇g = 0 se añaden como candidatos y se comparan con los demás")
+        out.append((punto, valor))
+        if no_regulares is not None:
+            no_regulares.append(punto)
     if not out:
         trace.regla("mv.lagrange", "sistema sin solución real: sin candidatos")
         return out
@@ -1736,7 +1755,7 @@ def _valor_f(f: mx.Expr, vars: list[str], punto: tuple):
     return float(mx.valor_real(f, {v: _float(c) for v, c in zip(vars, punto)}))
 
 
-def _avisa_singulares(gs, vars, trace) -> None:
+def _avisa_singulares(gs, vars, trace) -> list:
     """Lagrange exige ∇g ≠ 0 (o rango completo) en la ligadura: se comprueba si hay
     puntos de la ligadura donde falla, que serían candidatos extra."""
     from academic_core.domain.engineering.mathlab import sistemas as S
@@ -1744,7 +1763,10 @@ def _avisa_singulares(gs, vars, trace) -> None:
     if len(gs) != 1:
         trace.hipotesis("mv.lagrange_regular", "rango completo de la jacobiana de las "
                         "ligaduras", "no comprobado con varias ligaduras")
-        return
+        trace.aviso("mv.lagrange_regular_sin_comprobar", "con varias ligaduras no se "
+                    "comprueba el rango de la jacobiana: los puntos donde no es completo "
+                    "serían candidatos extra")
+        return []
     try:
         sing = S.resolver([gs[0]] + [_d(gs[0], v) for v in vars], list(vars), Trace())
     except UnsupportedError:
@@ -1753,9 +1775,12 @@ def _avisa_singulares(gs, vars, trace) -> None:
         trace.aviso("mv.lagrange_singular", "la ligadura tiene puntos con ∇g = 0: " + "; ".join(
             "(" + ", ".join(texto_coord(_coord(s[v])) for v in vars) + ")" for s in sing) +
             " — son candidatos que Lagrange no ve; evalúa f en ellos")
+    elif sing == []:
+        trace.verificacion("mv.lagrange_regular", "∇g ≠ 0 en toda la ligadura")
     else:
-        trace.verificacion("mv.lagrange_regular", "∇g ≠ 0 en toda la ligadura"
-                           if sing == [] else "regularidad de la ligadura no decidida")
+        trace.aviso("mv.lagrange_regular_no_decidida", "no se ha podido decidir si la "
+                    "ligadura tiene puntos con ∇g = 0 (serían candidatos extra)")
+    return list(sing or [])
 
 
 @dataclass(frozen=True)

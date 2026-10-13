@@ -848,6 +848,9 @@ class Resultado:
     exacto: mx.Expr | None
     numerico: float
     coincide: bool
+    #: solo numérico: diferencia relativa entre dos truncaciones de la cuadratura,
+    #: que acota de forma orientativa (no rigurosa) el error del método
+    error_rel: float | None = None
 
     def __post_init__(self) -> None:
         # con valor exacto (ya contrastado con la cuadratura) el decimal sale de él:
@@ -863,12 +866,37 @@ class Resultado:
         return f"{mx.text(self.exacto)} ≈ {self.numerico:.12g}"
 
 
+INFINITO = mx.Const("oo")
+_MAS_INF = {"oo", "+oo", "inf", "+inf", "∞", "+∞", "infinito", "+infinito"}
+_MENOS_INF = {"-oo", "-inf", "-∞", "-infinito", "−oo", "−inf", "−∞"}
+
+
+def leer_limite(x) -> mx.Expr:
+    """Un extremo de integración: número, expresión o ±∞ (``oo``, ``inf``, ``∞``)."""
+    if isinstance(x, str):
+        t = x.strip().replace(" ", "").lower()
+        if t in _MAS_INF:
+            return INFINITO
+        if t in _MENOS_INF:
+            return mx.Neg(INFINITO)
+    return leer(x)
+
+
+def es_infinito(e: mx.Expr) -> int:
+    """+1 si e es +∞, −1 si es −∞, 0 si no."""
+    if e == INFINITO:
+        return 1
+    if isinstance(e, mx.Neg) and e.arg == INFINITO:
+        return -1
+    return 0
+
+
 def _norm_limites(limites) -> list[tuple[str, mx.Expr, mx.Expr]]:
     out = []
     for item in limites:
         if len(item) != 3:
             raise _error("BAD_INPUT", "cada límite es [variable, desde, hasta]")
-        out.append((str(item[0]), leer(item[1]), leer(item[2])))
+        out.append((str(item[0]), leer_limite(item[1]), leer_limite(item[2])))
     if not 1 <= len(out) <= MAX_DIM:
         raise _error("BAD_INPUT", f"entre 1 y {MAX_DIM} integrales")
     vistos = []
@@ -885,8 +913,181 @@ def _norm_limites(limites) -> list[tuple[str, mx.Expr, mx.Expr]]:
     return out
 
 
+def _texto_extremo(e: mx.Expr) -> str:
+    inf = es_infinito(e)
+    return "oo" if inf > 0 else "-oo" if inf < 0 else mx.text(e)
+
+
+def _muestras_exteriores(L, k: int) -> list[dict[str, mx.Expr]]:
+    """Puntos racionales interiores de las variables exteriores al nivel k (dos por
+    variable), elegidos de fuera hacia dentro porque los límites dependen de ellas."""
+    exteriores = list(L[k + 1:])
+    combos: list[dict[str, mx.Expr]] = [{}]
+    for v, lo, hi in reversed(exteriores):
+        nuevos = []
+        for env in combos:
+            lo_s, hi_s = lo, hi
+            for w, val in env.items():
+                lo_s, hi_s = mx.substitute(lo_s, w, val), mx.substitute(hi_s, w, val)
+            ia, ib = es_infinito(lo_s), es_infinito(hi_s)
+            fa = None if ia else mx.valor_real(lo_s, {})
+            fb = None if ib else mx.valor_real(hi_s, {})
+            if (not ia and fa is None) or (not ib and fb is None):
+                continue
+            if ia and ib:
+                xs = [Fraction(-1, 2), Fraction(3, 2)]
+            elif ia:
+                xs = [Fraction(fb).limit_denominator(1000) - 1, Fraction(fb).limit_denominator(1000) - 3]
+            elif ib:
+                xs = [Fraction(fa).limit_denominator(1000) + 1, Fraction(fa).limit_denominator(1000) + 3]
+            else:
+                lo_f, hi_f = sorted((float(fa), float(fb)))
+                xs = []
+                for t in (Fraction(1, 3), Fraction(2, 3)):
+                    x = Fraction(lo_f + (hi_f - lo_f) * float(t)).limit_denominator(1000)
+                    if lo_f < float(x) < hi_f:
+                        xs.append(x)
+            for x in xs:
+                nuevos.append({**env, v: mx.Num(x) if x >= 0 else mx.Neg(mx.Num(-x))})
+        combos = nuevos
+    return combos
+
+
+def _sustituye_env(e: mx.Expr, env: dict[str, mx.Expr]) -> mx.Expr:
+    for w, val in env.items():
+        e = mx.substitute(e, w, val)
+    return e
+
+
+@dataclass(frozen=True)
+class _Nivel:
+    estado: str                         # «propia», «impropia», «indecidible»
+    cortes: tuple[str, ...] = ()        # singularidades interiores comunes a las muestras
+
+
+def _estudia_nivel(g: mx.Expr, v: str, lo: mx.Expr, hi: mx.Expr, L, k: int,
+                   trace: Trace) -> _Nivel:
+    """¿Es impropia la integral en v? ¿Converge? Por cortes: las variables
+    exteriores se fijan en puntos racionales interiores y la integral en v se
+    estudia con el criterio de comparación exacto de :mod:`impropia`. Un corte
+    divergente basta para que la múltiple no exista (se lanza DIVERGES)."""
+    from academic_core.domain.engineering.mathlab import estudio as ES
+    from academic_core.domain.engineering.mathlab import impropia as IP
+
+    estados, cortes = set(), set()
+    infinito = bool(es_infinito(lo) or es_infinito(hi))
+    if not infinito and not any(v in mx.variables(h) for h, _ in ES._fronteras_con_tipo(g)):
+        # sin denominadores, logaritmos ni raíces que dependan de v y con extremos
+        # finitos: el integrando es continuo en v en todo el intervalo cerrado
+        return _Nivel("propia")
+    for env in _muestras_exteriores(L, k) or [{}]:
+        corte = _limpio(_sustituye_env(g, env))
+        a, b = _sustituye_env(lo, env), _sustituye_env(hi, env)
+        if mx.variables(a) | mx.variables(b) or (mx.variables(corte) - {v}):
+            estados.add("indecidible")
+            continue
+        ta, tb = _texto_extremo(a), _texto_extremo(b)
+        try:
+            fa = -math.inf if ta == "-oo" else math.inf if ta == "oo" else float(mx.valor_real(a, {}))
+            fb = -math.inf if tb == "-oo" else math.inf if tb == "oo" else float(mx.valor_real(b, {}))
+        except (TypeError, ValueError):
+            estados.add("indecidible")
+            continue
+        if fa > fb:
+            ta, tb = tb, ta
+        donde = ", ".join(f"{w} = {mx.text(x)}" for w, x in env.items())
+        try:
+            conv = IP.convergencia(corte, v, ta, tb, Trace(), con_valor=False)
+        except ValidationError as exc:
+            if "NOT_IMPROPER" in str(exc):
+                estados.add("propia")
+            else:
+                estados.add("indecidible")
+            continue
+        except (UnsupportedError, ArithmeticError, TypeError, ValueError):
+            estados.add("indecidible")
+            continue
+        if not conv.converge:
+            trace.regla("multiple.diverge", f"∫ {mx.text(corte)} d{v} de {ta} a {tb}"
+                        + (f" (con {donde})" if donde else "") + f": {conv.texto()}",
+                        why="criterio de comparación en el límite (exacto)")
+            raise _error("DIVERGES", f"la integral diverge: en {v} ∈ [{ta}, {tb}]"
+                         + (f" con {donde}" if donde else "") + f", {conv.texto()}. "
+                         "Si el integrando tiene signo constante, la múltiple diverge "
+                         "(Tonelli); si cambia de signo, no es absolutamente convergente y "
+                         "la integral impropia múltiple no está definida")
+        estados.add("impropia")
+        for local in conv.locales:
+            if local.punto not in (ta, tb) and local.lado:
+                cortes.add(local.punto)
+        trace.regla("multiple.converge", f"∫ d{v} de {ta} a {tb}"
+                    + (f" (con {donde})" if donde else "") + ": impropia y " + conv.texto(),
+                    why="criterio de comparación en el límite (exacto) antes de Barrow")
+    if infinito:
+        estados.add("impropia")
+    if "impropia" in estados:
+        return _Nivel("impropia", tuple(sorted(cortes)))
+    if "indecidible" in estados:
+        return _Nivel("indecidible")
+    return _Nivel("propia")
+
+
+def _valor_extremo(F: mx.Expr, v: str, punto: mx.Expr, lado: str, env_muestras) -> mx.Expr | None:
+    """F en un extremo de una integral impropia: sustitución si F es finita ahí
+    (en todas las muestras), si no su límite lateral exacto."""
+    from academic_core.domain.engineering.mathlab import limite as LM
+
+    if not es_infinito(punto):
+        sust = _limpio(mx.substitute(F, v, punto))
+        ok = True
+        for env in env_muestras or [{}]:
+            w = mx.valor_real(_sustituye_env(sust, env), {})
+            if w is None or not math.isfinite(float(w)):
+                ok = False
+                break
+        if ok:
+            return sust
+    if mx.variables(punto):
+        return None
+    try:
+        lim = LM.limite(F, v, _texto_extremo(punto), "" if es_infinito(punto) else lado)
+    except Exception:  # noqa: BLE001 — el motor de límites no decide: sin exacto
+        return None
+    expr = getattr(lim, "expr", None)
+    if expr is None or getattr(lim, "valor", "") in ("+∞", "−∞", "-∞"):
+        return None
+    return _limpio(expr)
+
+
+def _barrow_impropio(F: mx.Expr, v: str, lo: mx.Expr, hi: mx.Expr, nivel: _Nivel, L, k: int,
+                     trace: Trace) -> mx.Expr | None:
+    """∫ = Σ [lím F(q⁻) − lím F(p⁺)] en los trozos entre singularidades."""
+    muestras = _muestras_exteriores(L, k)
+    puntos = [lo] + [leer(c) for c in nivel.cortes] + [hi]
+    total: mx.Expr | None = None
+    for p, q in zip(puntos, puntos[1:]):
+        arriba = _valor_extremo(F, v, q, "-", muestras)
+        abajo = _valor_extremo(F, v, p, "+", muestras)
+        if arriba is None or abajo is None:
+            return None
+        trozo = _limpio(mx.Sub(arriba, abajo))
+        trace.regla("multiple.barrow_impropio",
+                    f"[{mx.text(F)}] de {v} → {_texto_extremo(p)}⁺ a {v} → {_texto_extremo(q)}⁻: "
+                    f"({mx.text(arriba)}) − ({mx.text(abajo)}) = {mx.text(trozo)}",
+                    why="integral impropia convergente: Barrow con límites laterales en los "
+                        "extremos impropios, partiendo en cada singularidad interior")
+        total = trozo if total is None else _limpio(mx.Add(total, trozo))
+    return total
+
+
 def iterada(f, limites, trace: Trace | None = None) -> Resultado:
-    """``limites`` de dentro hacia fuera: [[x, a(y,z), b(y,z)], [y, c(z), d(z)], [z, e, f]]."""
+    """``limites`` de dentro hacia fuera: [[x, a(y,z), b(y,z)], [y, c(z), d(z)], [z, e, f]].
+
+    Los extremos pueden ser ±∞ (``oo``, ``inf``, ``∞``). Si en algún nivel la
+    integral es impropia, antes de Barrow se decide su convergencia con el
+    criterio de comparación exacto (por cortes); una divergencia es un error
+    DIVERGES, nunca un número. Un valor solo numérico se publica únicamente si la
+    cuadratura se ha estabilizado."""
     trace = trace if trace is not None else Trace()
     f = leer(f)
     L = _norm_limites(limites)
@@ -897,11 +1098,23 @@ def iterada(f, limites, trace: Trace | None = None) -> Resultado:
         raise _error("BAD_INPUT", f"variables sin integrar: {', '.join(sorted(libres))}")
     trace.metodo("multiple.fubini", "integral iterada de dentro hacia fuera",
                  why="Fubini: f continua en una región descrita por límites continuos")
-    num = numerica(f, L)
+    try:
+        num = numerica(f, L)
+    except UnsupportedError:
+        num = None
+
+    def inestable() -> float:
+        if num is None:
+            return math.inf
+        try:
+            return abs(num - numerica(f, L, _NODOS_CORTOS)) / max(1.0, abs(num))
+        except UnsupportedError:
+            return math.inf
     exacto: mx.Expr | None = f
+    impropia = any(es_infinito(lo) or es_infinito(hi) for _, lo, hi in L)
     from academic_core.domain.engineering.mathlab import integracion as IN
 
-    if len(L) == 1:
+    if len(L) == 1 and not impropia:
         trozos = _trocea_abs(f, L[0][0], L[0][1], L[0][2], trace)
         if trozos is not None:
             partes = [iterada(g, [[L[0][0], a, b]], trace) for g, a, b in trozos]
@@ -913,31 +1126,49 @@ def iterada(f, limites, trace: Trace | None = None) -> Resultado:
                 return Resultado(_limpio(tot), num_t, True)
             return Resultado(None, num_t, False)
     try:
-        for v, lo, hi in L:
+        for k, (v, lo, hi) in enumerate(L):
+            nivel = _estudia_nivel(exacto, v, lo, hi, L, k, trace)
+            if nivel.estado != "propia":
+                impropia = True
             F = IN.primitiva(exacto, v, trace)
-            arriba = _limpio(mx.substitute(F, v, hi))
-            abajo = _limpio(mx.substitute(F, v, lo))
-            exacto = _limpio(mx.Sub(arriba, abajo))
-            trace.regla("multiple.barrow",
-                        f"[{mx.text(F)}] de {v} = {mx.text(lo)} a {v} = {mx.text(hi)}: "
-                        f"({mx.text(arriba)}) − ({mx.text(abajo)}) = {mx.text(exacto)}",
-                        why="regla de Barrow: F(límite superior) − F(límite inferior)")
+            if nivel.estado == "propia":
+                arriba = _limpio(mx.substitute(F, v, hi))
+                abajo = _limpio(mx.substitute(F, v, lo))
+                exacto = _limpio(mx.Sub(arriba, abajo))
+                trace.regla("multiple.barrow",
+                            f"[{mx.text(F)}] de {v} = {mx.text(lo)} a {v} = {mx.text(hi)}: "
+                            f"({mx.text(arriba)}) − ({mx.text(abajo)}) = {mx.text(exacto)}",
+                            why="regla de Barrow: F(límite superior) − F(límite inferior)")
+            else:
+                exacto = _barrow_impropio(F, v, lo, hi, nivel, L, k, trace)
+                if exacto is None:
+                    raise _no(f"sin límite lateral exacto de la primitiva en {v}")
     except UnsupportedError as exc:
-        exacto = _otro_orden(f, L, trace)
+        exacto = None if impropia else _otro_orden(f, L, trace)
         if exacto is None:
             trace.aviso("multiple.sin_exacta", f"sin forma exacta: {exc}")
     if exacto is None:
-        return Resultado(None, num, False)
+        return _solo_numerico(num, inestable, impropia, trace)
     try:
         val = float(mx.valor_real(exacto, {}))
     except (TypeError, ValueError, OverflowError, ZeroDivisionError):
         val = math.nan
-    coincide = abs(val - num) <= 1e-7 * max(1.0, abs(num))
-    if not coincide:
+    if impropia and math.isfinite(val):
+        if num is not None and abs(val - num) <= 1e-7 * max(1.0, abs(num)):
+            trace.verificacion("multiple.gauss", f"cuadratura tanh-sinh da {num:.12g}: coincide",
+                               why="segundo camino independiente de las primitivas")
+        else:
+            trace.aviso("multiple.cuadratura_impropia",
+                        "la cuadratura no alcanza la precisión cerca del extremo impropio "
+                        f"({'sin valor' if num is None else f'{num:.12g}'}); el valor exacto se "
+                        "apoya en el criterio de comparación y en los límites laterales")
+        return Resultado(exacto, val, True)
+    coincide = num is not None and abs(val - num) <= 1e-7 * max(1.0, abs(num))
+    if not coincide and not impropia:
         # p. ej. una primitiva con 1/v que Barrow no puede evaluar en v = 0: con
         # límites constantes se prueba el otro orden
         otro = _otro_orden(f, L, trace)
-        if otro is not None:
+        if otro is not None and num is not None:
             try:
                 vo = float(mx.valor_real(otro, {}))
             except (TypeError, ValueError, OverflowError, ZeroDivisionError):
@@ -947,10 +1178,33 @@ def iterada(f, limites, trace: Trace | None = None) -> Resultado:
     if coincide:
         trace.verificacion("multiple.gauss", f"cuadratura tanh-sinh anidada da {num:.12g}: coincide",
                            why="segundo camino independiente de las primitivas")
-    else:
-        trace.aviso("multiple.discrepa", f"exacto {val:.12g} frente a numérico {num:.12g}: "
-                    "¿discontinuidad o singularidad en la región? se da el numérico")
-    return Resultado(exacto if coincide else None, num, coincide)
+        return Resultado(exacto, num, True)
+    trace.aviso("multiple.discrepa", f"exacto {val:.12g} frente a numérico "
+                f"{'sin valor' if num is None else f'{num:.12g}'}: "
+                "¿discontinuidad o singularidad en la región?")
+    return _solo_numerico(num, inestable, impropia, trace)
+
+
+def _solo_numerico(num, inestable, impropia: bool, trace: Trace) -> Resultado:
+    """Publicar solo la cuadratura exige que se haya estabilizado."""
+    if num is None:
+        raise _no("ni primitiva exacta ni cuadratura evaluable")
+    inestable = inestable() if callable(inestable) else inestable
+    if inestable > TOL_ESTABLE:
+        trace.aviso("multiple.no_estable", f"la cuadratura cambia un {inestable:.1e} relativo "
+                    "al cambiar la truncación: no se publica el número")
+        raise _no("la integral no se puede certificar: el integrando no está acotado o el "
+                  "dominio no es acotado, la convergencia no se ha podido decidir de forma exacta y la "
+                  f"cuadratura no se estabiliza (cambia un {inestable:.1e} relativo al "
+                  "truncar distinto, típico de una integral divergente o de una singularidad "
+                  "fuerte). No se da un número")
+    if impropia:
+        trace.aviso("multiple.impropia_numerica", "integral impropia: valor solo numérico "
+                    "(la cuadratura se ha estabilizado)")
+    err = max(inestable, 1e-15)
+    trace.aviso("multiple.error_estimado", f"error relativo estimado ≈ {err:.1e} (diferencia "
+                "entre dos truncaciones de tanh-sinh; orientativo, no una cota)")
+    return Resultado(None, num, False, err)
 
 
 def _trocea_abs(f: mx.Expr, var: str, lo: mx.Expr, hi: mx.Expr, trace: Trace):
@@ -1126,13 +1380,27 @@ def _tanh_sinh(h: float = 1 / 12, tmax: float = 3.2) -> list[tuple[float, float]
 _NODOS = _tanh_sinh()
 
 
-def numerica(f: mx.Expr, L) -> float:
+_NODOS_CORTOS = _tanh_sinh(1 / 12, 2.6)
+
+
+def _extremo(e: mx.Expr, nombres: list[str]):
+    """Extremo compilado: una función de las variables, o ±∞ como float."""
+    inf = es_infinito(e)
+    if inf:
+        k = math.inf * inf
+        return lambda v: k
+    return compilar(e, nombres)
+
+
+def numerica(f: mx.Expr, L, nodos=None) -> float:
     """Cuadratura tanh-sinh anidada: la variable exterior manda en los límites de las
-    interiores; los extremos nunca se evalúan."""
+    interiores; los extremos nunca se evalúan. Un extremo infinito se lleva a
+    (−1, 1) con y = a + (1+u)/(1−u), y = b − (1−u)/(1+u) o y = u/(1−u²)."""
+    nodos = _NODOS if nodos is None else nodos
     L = list(L)
     nombres = [v for v, _, _ in L]
     fc = compilar(f, nombres)
-    lims = [(compilar(lo, nombres), compilar(hi, nombres)) for _, lo, hi in L]
+    lims = [(_extremo(lo, nombres), _extremo(hi, nombres)) for _, lo, hi in L]
     if fc is None or any(a is None or b is None for a, b in lims):
         raise _no("el integrando o un límite no se pueden evaluar numéricamente")
     v = [0.0] * len(L)
@@ -1141,14 +1409,36 @@ def numerica(f: mx.Expr, L) -> float:
         if k < 0:
             return fc(v)
         a, b = lims[k][0](v), lims[k][1](v)
-        m, h = (a + b) / 2, (b - a) / 2
+        signo = 1.0
+        if a > b:
+            a, b, signo = b, a, -1.0
         total = 0.0
-        for x, w in _NODOS:
-            v[k] = m + h * x
-            if v[k] == a or v[k] == b:
-                continue        # el nodo se redondea al extremo: no se evalúa nunca
-            total += w * rec(k - 1)
-        return total * h
+        if math.isfinite(a) and math.isfinite(b):
+            m, h = (a + b) / 2, (b - a) / 2
+            for x, w in nodos:
+                v[k] = m + h * x
+                if v[k] == a or v[k] == b:
+                    continue        # el nodo se redondea al extremo: no se evalúa nunca
+                total += w * rec(k - 1)
+            return signo * total * h
+        for x, w in nodos:
+            if math.isfinite(a):
+                if 1 - x <= 0:
+                    continue
+                y, dy = a + (1 + x) / (1 - x), 2 / (1 - x) ** 2
+            elif math.isfinite(b):
+                if 1 + x <= 0:
+                    continue
+                y, dy = b - (1 - x) / (1 + x), 2 / (1 + x) ** 2
+            else:
+                if 1 - x * x <= 0:
+                    continue
+                y, dy = x / (1 - x * x), (1 + x * x) / (1 - x * x) ** 2
+            if not math.isfinite(y) or y == a or y == b:
+                continue
+            v[k] = y
+            total += w * dy * rec(k - 1)
+        return signo * total
     try:
         r = rec(len(L) - 1)
     except (ValueError, OverflowError, ZeroDivisionError, TypeError):
@@ -1156,6 +1446,10 @@ def numerica(f: mx.Expr, L) -> float:
     if isinstance(r, complex) or not math.isfinite(r):
         raise _no("la cuadratura numérica no da un valor real finito")
     return r
+
+
+#: por encima de esto la cuadratura no se ha estabilizado y no se publica sola
+TOL_ESTABLE = 1e-3
 
 
 # ---------------------------------------------------------------------------
@@ -1471,3 +1765,325 @@ def centro_masas(densidad, limites, sistema: str = "cartesianas",
         trace.regla("multiple.centro", f"{c}̄ = ∫{c}·ρ / M = " +
                     (mx.text(ex) if ex is not None else f"≈ {out[-1].numerico:.10g}"))
     return M, out
+
+
+# ---------------------------------------------------------------------------
+# derivación bajo el signo integral (Leibniz)
+# ---------------------------------------------------------------------------
+
+
+@dataclass(frozen=True)
+class Leibniz:
+    derivada: mx.Expr | None       # F′(t) simbólica (None si solo numérica)
+    valor: float | None            # F′(t₀) si se pidió t₀
+    verificado: bool
+    terminos: tuple[str, str, str]
+
+    def texto(self) -> str:
+        t = ("F′(t) = " + mx.text(self.derivada)) if self.derivada is not None else "F′(t₀)"
+        if self.valor is not None:
+            t += f"; F′(t₀) ≈ {self.valor:.12g}"
+        return t
+
+
+def _sust_simple(e: mx.Expr, var: str, val: mx.Expr) -> mx.Expr:
+    return _limpio(mx.substitute(e, var, val))
+
+
+def _d1(e: mx.Expr, v: str) -> mx.Expr:
+    from academic_core.domain.engineering.mathlab import derive_mv as DM
+
+    return _limpio(DM.differentiate(e, v))
+
+
+def _comprueba_continuidad_region(exprs, x: str, t: str, a: mx.Expr, b: mx.Expr,
+                                  t0: float, trace: Trace) -> None:
+    """f y ∂f/∂t continuas en {a(t) ≤ x ≤ b(t), |t − t₀| ≤ 0.1}: muestreo cerrado."""
+    from academic_core.domain.engineering.mathlab import estudio as ES
+
+    if not any(mx.variables(g) & {x, t} for e in exprs for g, _ in ES._fronteras_con_tipo(e)):
+        trace.hipotesis("multiple.leibniz_c", "f y ∂f/∂t continuas", "sin denominadores, "
+                        "logaritmos ni raíces: continuas en todo el plano")
+        return
+    fa, fb = compilar(a, [t]), compilar(b, [t])
+    cs = [compilar(e, [x, t]) for e in exprs]
+    if fa is None or fb is None or any(c is None for c in cs):
+        trace.aviso("multiple.leibniz_sin_comprobar", "no se ha podido muestrear la región: "
+                    "la continuidad de f y ∂f/∂t es una hipótesis no comprobada")
+        return
+    for i in range(21):
+        tt = t0 - 0.1 + 0.2 * i / 20
+        try:
+            lo, hi = fa([tt]), fb([tt])
+        except (ValueError, ZeroDivisionError, OverflowError):
+            raise _error("HYPOTHESIS", f"los límites no están definidos en t = {tt:.6g}") from None
+        for j in range(21):
+            xx = lo + (hi - lo) * j / 20
+            for e, c in zip(exprs, cs):
+                try:
+                    v = c([xx, tt])
+                    ok = isinstance(v, float) and math.isfinite(v)
+                except (ValueError, ZeroDivisionError, OverflowError, TypeError):
+                    ok = False
+                if not ok:
+                    raise _error("HYPOTHESIS", f"{mx.text(e)} no es continua (no está definida "
+                                 f"o es infinita) en ({x}, {t}) ≈ ({xx:.6g}, {tt:.6g}), dentro "
+                                 "de la región: la regla de Leibniz no se aplica tal cual")
+    trace.hipotesis("multiple.leibniz_c", "f y ∂f/∂t continuas en la región",
+                    "comprobado en una rejilla cerrada alrededor de t₀ (numérico)")
+
+
+def leibniz(f, x: str, t: str, a, b, t0=None, trace: Trace | None = None) -> Leibniz:
+    """d/dt ∫_{a(t)}^{b(t)} f(x, t) dx = f(b(t), t)·b′(t) − f(a(t), t)·a′(t) + ∫ ∂f/∂t dx.
+
+    Hipótesis: f y ∂f/∂t continuas en la región, a y b de clase C¹. Segundo camino:
+    calcular G(t) = ∫ f dx con Barrow y derivarla."""
+    from academic_core.domain.engineering.mathlab import verify as V
+
+    trace = trace if trace is not None else Trace()
+    f, a, b = leer(f), leer(a), leer(b)
+    libres = (mx.variables(f) | mx.variables(a) | mx.variables(b)) - {x, t}
+    if libres:
+        raise _error("BAD_INPUT", f"variables desconocidas: {', '.join(sorted(libres))}")
+    if x in mx.variables(a) | mx.variables(b):
+        raise _error("BAD_INPUT", f"los límites no pueden depender de {x}")
+    if es_infinito(a) or es_infinito(b):
+        raise _no("límites infinitos: la derivación bajo el signo integral necesita "
+                  "convergencia uniforme, que aquí no se comprueba")
+    trace.metodo("multiple.leibniz", "regla de Leibniz con términos de frontera",
+                 why="derivar F(t) = ∫_{a(t)}^{b(t)} f(x, t) dx: lo que cambia es el "
+                     "integrando y también los extremos")
+    ft = _d1(f, t)
+    da, db = _d1(a, t), _d1(b, t)
+    for nombre, e in (("a", a), ("b", b)):
+        ok_c1 = not any(mx.variables(g) & {t}
+                        for g, _ in __import__(
+                            "academic_core.domain.engineering.mathlab.estudio",
+                            fromlist=["_fronteras_con_tipo"])._fronteras_con_tipo(e))
+        if not ok_c1:
+            trace.aviso("multiple.leibniz_c1", f"{nombre}(t) = {mx.text(e)} puede no ser C¹ en "
+                        "todo t: la fórmula vale donde lo sea")
+    t0e = None if t0 is None else leer(t0)
+    t0f = None if t0e is None else float(mx.valor_real(t0e, {}))
+    if t0f is not None:
+        _comprueba_continuidad_region([f, ft], x, t, a, b, t0f, trace)
+    else:
+        trace.hipotesis("multiple.leibniz_c", "f y ∂f/∂t continuas en la región",
+                        "sin t₀ no se muestrea: es hipótesis del enunciado")
+    borde_b = _limpio(mx.Mul(_sust_simple(f, x, b), db))
+    borde_a = _limpio(mx.Mul(_sust_simple(f, x, a), da))
+    trace.regla("multiple.leibniz_bordes", f"f(b, t)·b′ = {mx.text(borde_b)}; "
+                f"f(a, t)·a′ = {mx.text(borde_a)}", why="términos de frontera")
+    try:
+        P = primitiva(ft, x, trace)
+        interior = _limpio(mx.Sub(_sust_simple(P, x, b), _sust_simple(P, x, a)))
+        trace.regla("multiple.leibniz_interior", f"∫ ∂f/∂t dx = {mx.text(interior)}",
+                    why="∂f/∂t integrada en x con Barrow (t constante)")
+        derivada = _limpio(mx.Add(mx.Sub(borde_b, borde_a), interior))
+    except UnsupportedError:
+        derivada = None
+        trace.aviso("multiple.leibniz_numerico", "∂f/∂t sin primitiva exacta en x")
+    verificado = False
+    # segundo camino: G(t) exacta y derivada
+    try:
+        Pf = primitiva(f, x, Trace())
+        G = _limpio(mx.Sub(_sust_simple(Pf, x, b), _sust_simple(Pf, x, a)))
+        dG = _d1(G, t)
+        if derivada is not None:
+            iguales, metodo, _ = V.check_equivalence(dG, derivada)
+            if not iguales:
+                malos = 0
+                for s in (Fraction(3, 10), Fraction(7, 10), Fraction(13, 10)):
+                    va = mx.valor_real(derivada, {t: float(s)})
+                    vb = mx.valor_real(dG, {t: float(s)})
+                    if va is None or vb is None or abs(va - vb) > 1e-9 * max(1.0, abs(va)):
+                        malos += 1
+                iguales = malos == 0
+                metodo = "evaluación en t = 0.3, 0.7, 1.3"
+            if iguales:
+                verificado = True
+                trace.verificacion("multiple.leibniz_G", f"d/dt de G(t) = {mx.text(G)} coincide "
+                                   f"({metodo})", why="segundo camino: integrar primero y "
+                                                      "derivar después")
+            else:
+                trace.aviso("multiple.leibniz_discrepa", f"d/dt G(t) = {mx.text(dG)} no coincide")
+                raise _error("DISCREPANT", "la regla de Leibniz y la derivada de G(t) no "
+                             "coinciden: revisa las hipótesis")
+        else:
+            derivada = dG
+            verificado = False
+            trace.regla("multiple.leibniz_G", f"F(t) = {mx.text(G)}; F′(t) = {mx.text(dG)}",
+                        why="sin primitiva de ∂f/∂t: se integra f y se deriva (un solo camino)")
+    except UnsupportedError:
+        pass
+    valor = None
+    if t0f is not None:
+        if derivada is not None:
+            v = mx.valor_real(_sust_simple(derivada, t, t0e), {})
+            valor = None if v is None else float(v)
+        if valor is None:
+            # F′(t₀) numérica: bordes exactos + cuadratura de ∂f/∂t
+            bb = mx.valor_real(_sust_simple(borde_b, t, t0e), {})
+            ba = mx.valor_real(_sust_simple(borde_a, t, t0e), {})
+            integ = numerica(_sust_simple(ft, t, t0e),
+                             [(x, _sust_simple(a, t, t0e), _sust_simple(b, t, t0e))])
+            if bb is None or ba is None:
+                raise _error("DOMAIN", "los términos de frontera no están definidos en t₀")
+            valor = float(bb) - float(ba) + integ
+            h = 1e-4
+            gm = numerica(_sust_simple(f, t, leer(Fraction(t0f - h).limit_denominator(10**9))),
+                          [(x, _sust_simple(a, t, leer(Fraction(t0f - h).limit_denominator(10**9))),
+                            _sust_simple(b, t, leer(Fraction(t0f - h).limit_denominator(10**9))))])
+            gp = numerica(_sust_simple(f, t, leer(Fraction(t0f + h).limit_denominator(10**9))),
+                          [(x, _sust_simple(a, t, leer(Fraction(t0f + h).limit_denominator(10**9))),
+                            _sust_simple(b, t, leer(Fraction(t0f + h).limit_denominator(10**9))))])
+            fd = (gp - gm) / (2 * h)
+            if abs(fd - valor) <= 1e-5 * max(1.0, abs(valor)):
+                trace.verificacion("multiple.leibniz_fd", f"diferencia centrada de G: {fd:.10g}")
+            else:
+                trace.aviso("multiple.leibniz_fd_discrepa", f"diferencia centrada {fd:.10g} "
+                            f"frente a {valor:.10g}")
+    return Leibniz(derivada, valor, verificado,
+                   (mx.text(borde_b), mx.text(borde_a), "∫ ∂f/∂t dx"))
+
+
+# ---------------------------------------------------------------------------
+# cambio de variables general
+# ---------------------------------------------------------------------------
+
+
+def _det(M: list[list[mx.Expr]]) -> mx.Expr:
+    if len(M) == 2:
+        return _limpio(mx.Sub(mx.Mul(M[0][0], M[1][1]), mx.Mul(M[0][1], M[1][0])))
+    a = M
+    t1 = mx.Mul(a[0][0], mx.Sub(mx.Mul(a[1][1], a[2][2]), mx.Mul(a[1][2], a[2][1])))
+    t2 = mx.Mul(a[0][1], mx.Sub(mx.Mul(a[1][0], a[2][2]), mx.Mul(a[1][2], a[2][0])))
+    t3 = mx.Mul(a[0][2], mx.Sub(mx.Mul(a[1][0], a[2][1]), mx.Mul(a[1][1], a[2][0])))
+    return _limpio(mx.Add(mx.Sub(t1, t2), t3))
+
+
+def _signos_region(g: mx.Expr, L) -> set[int]:
+    """Signos de g en el INTERIOR de la región (rejilla sin los extremos)."""
+    nombres = [v for v, _, _ in L]
+    gc = compilar(g, nombres)
+    lims = [(compilar(lo, nombres), compilar(hi, nombres)) for _, lo, hi in L]
+    if gc is None or any(a is None or b is None for a, b in lims):
+        raise _no("el jacobiano o la región no se pueden evaluar numéricamente")
+    out: set[int] = set()
+    v = [0.0] * len(L)
+
+    def rec(k: int):
+        if k < 0:
+            try:
+                x = gc(v)
+            except (ValueError, ZeroDivisionError, OverflowError):
+                out.add(2)          # no definido
+                return
+            out.add(0 if abs(x) < 1e-12 else (1 if x > 0 else -1))
+            return
+        a, b = lims[k][0](v), lims[k][1](v)
+        for i in range(1, 16):
+            v[k] = a + (b - a) * i / 16
+            rec(k - 1)
+    rec(len(L) - 1)
+    return out
+
+
+def _inyectiva_muestreo(mapa: list[mx.Expr], L) -> tuple[bool, str]:
+    nombres = [v for v, _, _ in L]
+    comp = [compilar(m, nombres) for m in mapa]
+    lims = [(compilar(lo, nombres), compilar(hi, nombres)) for _, lo, hi in L]
+    if any(c is None for c in comp) or any(a is None or b is None for a, b in lims):
+        return True, "no muestreable"
+    vistos: dict[tuple, tuple] = {}
+    v = [0.0] * len(L)
+    malo: list = []
+
+    def rec(k: int):
+        if malo:
+            return
+        if k < 0:
+            try:
+                img = tuple(c(v) for c in comp)
+            except (ValueError, ZeroDivisionError, OverflowError):
+                return
+            clave = tuple(round(z, 7) for z in img)
+            if clave in vistos and max(abs(a - b) for a, b in zip(vistos[clave], v)) > 1e-6:
+                malo.append((vistos[clave], tuple(v), img))
+            vistos.setdefault(clave, tuple(v))
+            return
+        a, b = lims[k][0](v), lims[k][1](v)
+        for i in range(1, 12):
+            v[k] = a + (b - a) * i / 12
+            rec(k - 1)
+    rec(len(L) - 1)
+    if malo:
+        p, q, img = malo[0]
+        return False, (f"({', '.join(f'{z:.4g}' for z in p)}) y ({', '.join(f'{z:.4g}' for z in q)}) "
+                       f"van al mismo punto ({', '.join(f'{z:.4g}' for z in img)})")
+    return True, "sin coincidencias en una rejilla interior"
+
+
+def cambio_variables(f, transformacion: dict, limites, trace: Trace | None = None) -> Resultado:
+    """∫_D f(x) dx = ∫_{D′} f(T(u))·|det DT(u)| du con T dada por ``transformacion``
+    ({"x": X(u, v), "y": Y(u, v)[, "z": Z]}) y D′ por ``limites`` en (u, v[, w]).
+
+    Se comprueba: det DT de signo constante en el interior de D′ (si cambia de
+    signo, T no es inyectiva o invierte la orientación en parte: se pide partir la
+    región), no idénticamente nulo, y la inyectividad en una rejilla interior (un
+    contraejemplo la refuta; su ausencia no la prueba)."""
+    trace = trace if trace is not None else Trace()
+    if not isinstance(transformacion, dict) or len(transformacion) not in (2, 3):
+        raise _error("BAD_INPUT", "la transformación es {'x': X(u, v), 'y': Y(u, v)[, 'z': ...]}")
+    f = leer(f)
+    viejas = list(transformacion)
+    T = [leer(transformacion[k]) for k in viejas]
+    L = _norm_limites(limites)
+    nuevas = [v for v, _, _ in L]
+    if len(nuevas) != len(viejas):
+        raise _error("BAD_INPUT", f"{len(viejas)} variables viejas y {len(nuevas)} nuevas")
+    libres = set().union(*(mx.variables(e) for e in T)) - set(nuevas)
+    if libres:
+        raise _error("BAD_INPUT", f"la transformación usa {', '.join(sorted(libres))}, que no "
+                     "son las variables nuevas")
+    if mx.variables(f) - set(viejas):
+        raise _error("BAD_INPUT", "el integrando tiene variables que no son las viejas")
+    J = [[_d1(Ti, u) for u in nuevas] for Ti in T]
+    det = _det(J)
+    trace.metodo("multiple.cambio_variables", "∫ f(T(u))·|det DT(u)| du",
+                 why="T difeomorfismo (C¹, inyectiva, det DT ≠ 0) del interior de D′ en el de D")
+    trace.regla("multiple.jacobiano", f"det ∂({', '.join(viejas)})/∂({', '.join(nuevas)}) = "
+                f"{mx.text(det)}", why="jacobiano de la transformación")
+    signos = _signos_region(det, L)
+    if 2 in signos:
+        raise _error("HYPOTHESIS", "el jacobiano no está definido en puntos interiores de la "
+                     "región: T no es C¹ en ella")
+    if signos <= {0}:
+        raise _error("HYPOTHESIS", "det DT ≡ 0 en la región: T no es un cambio de variables "
+                     "(colapsa la región en un conjunto de medida nula)")
+    if {1, -1} <= signos:
+        raise _error("HYPOTHESIS", "det DT cambia de signo en el interior de la región: T no es "
+                     "inyectiva o invierte la orientación en una parte; parte la región donde "
+                     "det DT = 0 y aplica el cambio en cada trozo")
+    if 0 in signos:
+        trace.aviso("multiple.jacobiano_cero", "det DT se anula en algunos puntos interiores "
+                    "muestreados: si es un conjunto de medida nula el cambio sigue valiendo")
+    absj = det if 1 in signos else _limpio(mx.Neg(det))
+    trace.regla("multiple.abs_jacobiano", f"|det DT| = {mx.text(absj)} (signo "
+                f"{'positivo' if 1 in signos else 'negativo'} en el interior)",
+                why="el teorema usa el valor ABSOLUTO del jacobiano")
+    iny, razon = _inyectiva_muestreo(T, L)
+    if not iny:
+        raise _error("HYPOTHESIS", f"T no es inyectiva en el interior de la región: {razon}; "
+                     "la integral contaría dos veces parte de D")
+    trace.hipotesis("multiple.inyectiva", "T inyectiva en el interior de D′", razon +
+                    " (muestreo: refuta, no prueba)")
+    g = f
+    tmp = {v: f"__{v}" for v in viejas}
+    for v, s in tmp.items():
+        g = mx.substitute(g, v, mx.Sym(s))
+    for (v, s), Ti in zip(tmp.items(), T):
+        g = mx.substitute(g, s, Ti)
+    integrando = _limpio(mx.Mul(g, absj))
+    trace.regla("multiple.integrando_nuevo", f"f(T)·|J| = {mx.text(integrando)}")
+    return iterada(integrando, [[v, lo, hi] for v, lo, hi in L], trace)

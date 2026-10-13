@@ -686,6 +686,21 @@ def _explica_raices_reales(raices, trace: Trace) -> None:
             trace.regla("ecuacion.galois", cert.texto,
                         why="Abel–Ruffini dice que no hay fórmula general, no que ningún "
                             "quíntico la tenga: lo decide su grupo de Galois")
+        if cert is not None and cert.resoluble is None and coefs and len(coefs) == 6:
+            from academic_core.domain.engineering.mathlab import quintica as QU
+
+            try:
+                q = QU.resolver(coefs, z.valor.var)
+            except (UnsupportedError, ValidationError):
+                q = None
+            if q is not None and q.resoluble:
+                trace.regla("ecuacion.quintica", q.texto(),
+                            why="resolvente séxtica con raíz entera ⇒ Gal ⊆ F₂₀: fórmula "
+                                "por radicales con resolventes de Lagrange, comprobada "
+                                "sustituyéndola en el polinomio")
+            elif q is not None and q.resoluble is False:
+                trace.regla("ecuacion.quintica", q.texto(),
+                            why="la resolvente séxtica decide lo que Dedekind no ha visto")
 
 
 def _exactas_por_periodo(f, var, raices):

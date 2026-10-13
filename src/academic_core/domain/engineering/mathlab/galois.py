@@ -193,7 +193,8 @@ def certifica(coefs: list[Fraction]) -> Certificado:
         return Certificado(None, (
             f"sin certificado de no resolubilidad en los primos < {PRIMOS_MAX}: solo "
             f"aparecen los tipos {tipos}, todos de F₂₀. Eso apunta a un grupo resoluble "
-            f"(C₅, D₅ o F₂₀) y a que SÍ hay fórmula por radicales, que aquí no se calcula"))
+            f"(C₅, D₅ o F₂₀) y a que SÍ hay fórmula por radicales; la operación «quintica» "
+            f"lo decide con la resolvente séxtica y construye la fórmula"))
     return Certificado(None, (
         f"sin certificado: módulo los primos < {PRIMOS_MAX} aparecen los tipos {tipos}, "
         f"y con ellos no se decide si el grupo de Galois es resoluble"))

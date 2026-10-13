@@ -163,22 +163,49 @@ def tir(flujos: list, trace: Trace | None = None) -> dict:
     trace.hipotesis("sen.tir_descartes",
                     f"{n} cambio(s) de signo" + (" ⇒ TIR única" if n == 1 else ""),
                     "cumple" if n == 1 else "varias TIR posibles (se avisa)")
-    lo, hi = -0.9999, 10.0
-    vlo = sum(f / (1 + lo) ** t for t, f in enumerate(F))
-    vhi = sum(f / (1 + hi) ** t for t, f in enumerate(F))
-    if vlo * vhi > 0:
-        raise _no("sin cambio de signo acotado: no hay TIR que encerrar")
-    for _ in range(200):
-        m = (lo + hi) / 2
-        if sum(f / (1 + m) ** t for t, f in enumerate(F)) * vlo <= 0:
-            hi = m
-        else:
-            lo = m
-    r = (lo + hi) / 2
-    if abs(sum(f / (1 + r) ** t for t, f in enumerate(F))) > 1e-6 * max(1.0, abs(F[0])):
-        raise _error("DISCREPANT", "VAN(TIR) ≠ 0")
-    trace.verificacion("sen.tir_cero", f"VAN({r:.10g}) = 0")
-    return {"TIR": r, "cambios": n}
+    if n == 0:
+        # todos los flujos del mismo signo: VAN(r) = Σ F_t/(1+r)^t tiene ese signo
+        # para todo r > −1, así que no se anula nunca (rechazo correcto, no carencia)
+        raise _no("sin cambio de signo acotado: los flujos no cambian de signo, así que "
+                  "VAN(r) tiene el mismo signo para todo r > −1 y no existe TIR")
+    def van(r):
+        return sum(f / (1 + r) ** t for t, f in enumerate(F))
+
+    # rejilla en u = ln(1 + r): r ∈ (−0.9999, 10⁶], densa cerca de r = 0
+    rejilla = [math.expm1(math.log(1e-4) + (math.log(1e6 + 1) - math.log(1e-4)) * i / 4000)
+               for i in range(4001)]
+    tramos = []
+    previo = (rejilla[0], van(rejilla[0]))
+    for r_ in rejilla[1:]:
+        v = van(r_)
+        if v == 0 or previo[1] * v < 0:
+            tramos.append((previo[0], r_))
+        previo = (r_, v)
+    if not tramos:
+        raise _no("sin cambio de signo acotado: VAN no cambia de signo en r ∈ (−0.9999, "
+                  "10⁶]; con varios cambios de signo en los flujos puede no haber TIR "
+                  "(o haber raíces dobles que la bisección no encierra)")
+    todas = []
+    for lo, hi in tramos:
+        vlo = van(lo)
+        for _ in range(200):
+            m = (lo + hi) / 2
+            if van(m) * vlo <= 0:
+                hi = m
+            else:
+                lo = m
+        r = (lo + hi) / 2
+        if abs(van(r)) > 1e-6 * max(1.0, abs(F[0])):
+            raise _error("DISCREPANT", "VAN(TIR) ≠ 0")
+        trace.verificacion("sen.tir_cero", f"VAN({r:.10g}) = 0")
+        todas.append(r)
+    if len(todas) > 1:
+        trace.aviso("sen.tir_varias", "varias TIR: " + ", ".join(f"{r:.10g}" for r in todas)
+                    + " — la TIR no decide sola la inversión")
+    out = {"TIR": todas[0], "cambios": n}
+    if len(todas) > 1:
+        out["todas"] = todas
+    return out
 
 
 def anualidad(A, r, n, trace: Trace | None = None) -> dict:

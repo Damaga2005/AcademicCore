@@ -46,13 +46,14 @@ from academic_core.ui.workers import ServiceWorker
 #: §9: bloques 0 a 7 y los cuatro grupos de v2; cada operación en su bloque
 BLOQUES: tuple[tuple[str, tuple[str, ...]], ...] = (
     ("0 · Aritmética y álgebra", ("simplificar", "evaluar", "racional", "resolver",
-                                  "resolver_inequidad", "igualdad", "transformar", "dimensional")),
+                                  "resolver_inequidad", "igualdad", "transformar", "dimensional",
+                                  "quintica")),
     ("1 · Funciones", ("ramas", "caracteristicas", "estudio", "soluciones")),
     ("2 · Cálculo", ("derivar", "limite", "taylor", "integrar", "primitiva", "riemann", "impropia",
                      "tfc", "inversa", "teorema", "aplicacion_integral", "extremos_absolutos",
                      "a_trozos", "aproximar", "serie", "gamma")),
     ("3 · Álgebra lineal", ("algebra", "lineal", "espacios", "complejo")),
-    ("4 · Vectorial", ("gradiente", "multivar", "multiple", "vectorial", "operadores",
+    ("4 · Vectorial", ("rn", "gradiente", "multivar", "multiple", "vectorial", "operadores",
                        "comprobar_gradiente")),
     ("5 · EDO y transformadas", ("edo", "laplace", "fourier", "transformada_z", "contorno",
                                  "distribucion")),

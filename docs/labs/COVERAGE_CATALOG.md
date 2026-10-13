@@ -115,7 +115,11 @@ abajo, donde T-18 ya figuraba cerrado:
   `∫du/(u²+1)³`, `∫du/(u²+1)⁴` y `∫sen²x/(1+cos x) dx`, esta última porque con
   `u = tg(x/2)` se convierte en `4u²/(1+u²)²`. La frontera no se movió:
   `∫du/(1+u⁴)` se sigue negando, y ahora `∫du/(1+u⁴)²` también, pero **por el
-  factor de dentro** y no por parecer un cuartico. Antes esas dos negaciones eran
+  factor de dentro** y no por parecer un cuartico. **Actualizado el 2026-10-13: ya no
+  se niegan.** `primitiva` las resolvía por fracciones simples (t⁴ + 1 =
+  (t² − √2t + 1)(t² + √2t + 1)) y `integrar` caía a «solo numérico» sin forma con
+  `∫du/(1+u⁴)²`; ahora `integrar` usa el mismo integrador racional cuando E0.1 no
+  parte el cociente, y lo comprueba derivando. Antes esas dos negaciones eran
   indistinguibles, que es como un motor empieza a responder «a veces».
 - ~~**T-19** con un término de más en el polinomio de Taylor de un monomio~~.
   **FALSO, y medido:** 168 combinaciones de coeficiente, grado y orden, **0
@@ -350,31 +354,76 @@ Y el caso lineal del solucionador también: `x = 0` no era una ecuación exótic
 - condiciones y estabilidad numérica.
 
 ## M-06 Cálculo vectorial
-**Estado: PENDIENTE.**
+**Estado: PARCIAL (auditado el 2026-10-13). NO CERTIFICADO.**
 
-- funciones multivariables;
-- límites y continuidad multivariable;
-- derivadas parciales;
-- gradiente;
-- Jacobiano;
-- Hessiano;
-- regla de la cadena;
-- extremos multivariables;
-- Lagrange;
-- campos vectoriales;
-- divergencia;
-- rotacional;
-- integrales dobles;
-- triples;
-- cambio de variables;
-- coordenadas polares/cilíndricas/esféricas;
-- integrales de línea;
-- integrales de superficie;
-- Green;
-- Stokes;
-- Gauss;
-- potenciales;
-- independencia de camino.
+El «PENDIENTE» que figuraba aquí era falso en el otro sentido: desde ML-5/6/7/13 hay
+código para casi todo el temario (`varias.py`, `multiple.py`, `vectorial.py`,
+`operadores.py`, `teoremas_calculo.py`). La auditoría del 2026-10-13 lo midió contra
+el temario de *Càlcul Vectorial* (ETSETB, capítulos 0–9) buscando **respuestas
+falsas**, no solo capacidades que faltan, y encontró cinco:
+
+| fallo (antes del 2026-10-13) | qué devolvía | qué devuelve ahora |
+|---|---|---|
+| Green con F = (−y, x)/(x² + y²) en el disco unidad | «∬ = 0», VERIFICADO (la circulación es 2π) | `HYPOTHESIS`: F no es C¹ en (0, 0) |
+| Gauss con x/r³ en la bola unidad | «∭ = 0», VERIFICADO (el flujo es 4π) | `HYPOTHESIS` con el punto singular |
+| ∬_{[0,1]²} 1/x, ∬ 1/x², ∬_{disco} 1/(x² + y²) | ≈ 39.5, ≈ 7·10¹⁶, ≈ 248 | `DIVERGES` con el criterio de comparación |
+| ∫₀¹ x^(−9/10) (y cualquier impropia con Barrow «discrepante») | 9.81, la cuadratura (es 10) | 10 exacto, Barrow con límites laterales |
+| Lagrange con ligadura no regular (f = x sobre y² = x³) | «sin candidatos», VERIFICADO | (0, 0) como candidato «∇g = 0: punto no regular» |
+
+**Fuente y su límite.** El PDF *Calcul Vectorial Apunts.pdf* (114 págs.) **no estaba
+adjunto** en la sesión de la auditoría: solo el índice de capítulos que lo describe.
+Por eso la columna «fuente» cita capítulo, no página, y **ninguna fila puede pasar
+de VERIFICADO a CERTIFICADO** hasta que alguien contraste el PDF página a página
+(ejemplos, ejercicios, figuras, erratas, proposición 3.15 y teorema 5.17 del
+apéndice).
+
+Pruebas de la auditoría: `tests/test_mathlab_m06_vectorial.py` (79) y, para lo que ya
+existía, `test_mathlab_ml5.py`, `ml6`, `ml7`, `ml13`, `teoremas_calculo`. Oráculos
+independientes del motor: SymPy, SciPy y mpmath (solo en pruebas), formas cerradas
+escritas en el test y propiedades con semilla fija.
+
+| ID | cap. | familia | dónde | casos límite cubiertos | tests | estado |
+|---|---|---|---|---|---|---|
+| M-06.00 | 0 | aplicaciones lineales: inyectiva/exhaustiva/biyectiva, núcleo, imagen | `rn.aplicacion_lineal` | rango < n, rango < m, cuadrada invertible | m06 `test_aplicaciones_lineales` | TESTADO |
+| M-06.00b | 0 | conjuntos, imagen/antiimagen, inyectividad de funciones no lineales | — | — | — | PENDIENTE (solo lineales y la de `ramas` en 1V) |
+| M-06.01 | 1 | producto escalar, norma, distancia, ortogonalidad, ángulo | `rn.vectores` | vector nulo (ángulo no definido), paralelos, antiparalelos, dimensiones distintas | m06 ángulos + 200 vectores con semilla | VERIFICADO (Cauchy–Schwarz y triangular exactas en ℚ) |
+| M-06.02 | 1 | interior / frontera / exterior de un punto | `rn.punto_conjunto` | ∇g(p) = 0 («no decidido»), varias activas con p ∉ A, igualdades | m06 clasificación | TESTADO |
+| M-06.03 | 1 | abierto / cerrado / acotado / compacto | `rn.conjunto` | mixtos (no decidido), no acotado por rayo, coercivo, conexión de ℝⁿ | m06 conjuntos | TESTADO |
+| M-06.04 | 1 | sucesiones en ℝⁿ | `rn.sucesion` | (−1)ⁿ (pares/impares), divergente a ∞, sen(πn) (no se deduce nada del continuo) | m06 sucesiones | TESTADO |
+| M-06.05 | 2 | límites por caminos y polares | `varias.limites_direccionales` | dos caminos distintos = prueba; coincidencia = indicio | ml5, m06 | VERIFICADO |
+| M-06.06 | 2 | continuidad (también a trozos), evitable / no evitable | `diferencial.continuidad` | f no definida en p, f(p) ≠ límite | m06 | TESTADO |
+| M-06.07 | 3 | diferenciabilidad: C¹ ⇒ diferenciable; definición con resto | `diferencial.diferenciable` | parciales sin diferenciabilidad (xy/√(x²+y²)), |xy|, √(x²+y²) | m06 | TESTADO |
+| M-06.08 | 3 | direccional, jacobiana, cadena, implícita, Schwarz, inversa | `varias`, `teoremas_calculo` | jacobiano singular, punto no regular | ml5, teoremas_calculo | VERIFICADO |
+| M-06.09 | 4 | recta tangente, regularidad de curvas | `diferencial.recta_tangente` | r′(t₀) = 0 (cúspide) | m06 | TESTADO |
+| M-06.10 | 4 | plano tangente: paramétrico, implícito, gráfica | `diferencial.plano_tangente_*` | polo de la esfera, vértice del cono, punto fuera de la superficie, f no diferenciable | m06 (tres caminos coinciden) | VERIFICADO |
+| M-06.11 | 5 | Taylor 2, Hessiana, críticos | `varias` | Hessiana semidefinida (no inventa), constante | ml5, m06 | VERIFICADO |
+| M-06.12 | 5 | Lagrange | `varias.lagrange` | ligadura no regular (añadida), varias ligaduras (aviso: rango sin comprobar) | ml5, m06 | PARCIAL (regularidad con varias ligaduras sin comprobar) |
+| M-06.13 | 5 | extremos absolutos (Weierstrass) | `varias.extremos_recinto` | rectángulo y región g ≤ 0 compacta | ml5 | TESTADO |
+| M-06.14 | 6 | integrales iteradas, Fubini, cambio de orden | `multiple.iterada`, `cambio_orden` | límites dependientes, orden inválido | ml6 | VERIFICADO |
+| M-06.15 | 6 | polares, cilíndricas, esféricas | `multiple.en_coordenadas` | — | ml6 | VERIFICADO |
+| M-06.16 | 6 | cambio de variables general con \|J\| | `multiple.cambio_variables` | J que cambia de signo, J ≡ 0, no inyectiva (refuta por muestreo) | m06 (coincide con polares) | TESTADO |
+| M-06.17 | 6 | integrales impropias múltiples | `multiple.iterada` (`_estudia_nivel`, `_barrow_impropio`) | ±∞, singularidad interior, divergente, condicional (se niega si no se decide) | m06 (SciPy, SymPy) | VERIFICADO |
+| M-06.18 | 6 | derivación bajo el signo integral (Leibniz) | `multiple.leibniz` | límites variables, f sin primitiva, f no continua (HYPOTHESIS) | m06 (mpmath) | VERIFICADO |
+| M-06.19 | 7 | longitud, integrales de línea escalares y vectoriales | `vectorial.linea_escalar`, `circulacion` | reparametrización, orientación invertida, a trozos | ml7, m06 metamórficos | VERIFICADO |
+| M-06.20 | 7 | potencial y campos conservativos | `vectorial.potencial` | rot F = 0 con singularidad (LOCAL, avisado), no conservativo | ml7, m06 | VERIFICADO |
+| M-06.21 | 7 | área, integrales de superficie escalares y flujo | `vectorial.superficie_escalar`, `flujo` | orientación −1 | ml7, m06 | VERIFICADO |
+| M-06.22 | 8 | ∇, ∇·, ∇×, ∇² (también en curvilíneas) | `vectorial`, `operadores` | ∇·∇× = 0, ∇×∇ = 0 | ml13 | VERIFICADO |
+| M-06.23 | 8 | Green, Stokes, Gauss por los dos lados | `vectorial.green/stokes/gauss` | singularidad dentro (HYPOTHESIS), en la frontera, fuera de la rejilla; anillo (sí se aplica) | ml7, m06 | VERIFICADO |
+| M-06.24 | 9 | demostraciones del apéndice (3.15, Schwarz, inversa, implícita, 5.15, 5.17) | — | — | — | PENDIENTE: material de referencia; no se puede citar sin el PDF |
+
+**Política numérica.** Un número solo numérico se publica únicamente si la
+cuadratura tanh-sinh se estabiliza (dos truncaciones a menos de 10⁻³ relativo) y
+lleva su error relativo estimado; si no, `UNSUPPORTED` con el motivo. Las
+hipótesis comprobadas por muestreo (C¹ en la región, inyectividad, continuidad de
+∂f/∂t) se dicen como tales: el muestreo **refuta** con un contraejemplo y **no
+prueba** con su ausencia.
+
+**Criterio de cierre (lo que falta para CERTIFICADO).** (1) Contrastar el PDF
+página a página y añadir sus ejemplos como tests con referencia de página.
+(2) M-06.00b y M-06.24. (3) Regularidad con varias ligaduras en Lagrange (rango
+de la jacobiana en la ligadura). (4) La diferenciabilidad por definición en más de
+dos variables. (5) Green con agujero (región múltiplemente conexa con su borde
+completo).
 
 ## M-07 Ecuaciones diferenciales y transformadas
 **Estado: PENDIENTE/PARCIAL.**
@@ -561,6 +610,12 @@ Y el caso lineal del solucionador también: `x = 0` no era una ecuación exótic
 
 ## M-16 Matemáticas financieras
 **Estado: PENDIENTE.**
+
+Nota 2026-10-13 (TIR): sin cambio de signo en los flujos la TIR **no existe** y se
+niega con ese motivo (VAN(r) conserva el signo para todo r > −1): es un rechazo
+correcto, no una carencia. Con cambio de signo se buscan ahora todos los cambios
+de signo de VAN en r ∈ (−0.9999, 10⁶]: antes se decía «no hay TIR» con [−1, 100]
+(TIR = 9900 %) y con [−1, 5, −6] (TIR = 100 % y 200 %).
 
 - interés simple/compuesto;
 - anualidades;

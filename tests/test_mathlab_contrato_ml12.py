@@ -65,6 +65,8 @@ EJEMPLOS = {
     "operadores": {"calculo": "laplaciano", "V": "1/r", "sistema": "esfericas"},
     "vectorial": {"calculo": "potencial", "campo": ["2*x*y", "x^2"]},
     "multiple": {"calculo": "iterada", "expr": "x*y", "limites": [["y", "0", "x"], ["x", "0", "1"]]},
+    "rn": {"calculo": "vectores", "u": [1, 0], "v": [1, 1]},
+    "quintica": "x^5+15*x+12",
     "espacios": {"calculo": "suma_interseccion",
                  "F": [[1, 0, 1, 0], [0, 1, 0, 1]],
                  "G": [[1, 1, 0, 0], [1, 0, 1, 0]]},

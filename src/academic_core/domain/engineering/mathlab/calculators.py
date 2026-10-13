@@ -994,7 +994,8 @@ def _multivar(peticion: C.Peticion) -> C.Resultado:
     """ML-5: varias variables exactas donde son exactas.
 
     ``{"calculo": "limites"|"direccional"|"jacobiana"|"cadena"|"implicita"|
-    "hessiana"|"criticos"|"taylor2"|"lagrange"|"extremos", ...}`` con `expr`,
+    "hessiana"|"criticos"|"taylor2"|"lagrange"|"extremos"|"continuidad"|
+    "diferenciable", ...}`` con `expr`, `valor` (f(p) si f es a trozos),
     `vars`, `punto`, `direccion`, `fs`, `sust`+`t`, `ligadura`, `centro`,
     `recinto` según el cálculo.
     """
@@ -1004,7 +1005,7 @@ def _multivar(peticion: C.Peticion) -> C.Resultado:
     if not isinstance(e, dict) or "calculo" not in e:
         raise C.error("BAD_INPUT", "se espera {'calculo': ..., ...}; cálculos: limites, "
                       "direccional, jacobiana, cadena, implicita, hessiana, criticos, "
-                      "taylor2, lagrange, extremos")
+                      "taylor2, lagrange, extremos, continuidad, diferenciable")
     calculo = str(e["calculo"])
     vars = [str(v) for v in e.get("vars", ["x", "y"])]
 
@@ -1086,10 +1087,13 @@ def _multivar(peticion: C.Peticion) -> C.Resultado:
               else _expresion_de(e, "ligadura", "g"))
         f_ = _expresion_de(e, "expr", "f")
         try:
-            pts = MV.lagrange(f_, gs, vars, trace)
+            no_reg: list = []
+            pts = MV.lagrange(f_, gs, vars, trace, no_regulares=no_reg)
             numerico = any(isinstance(c, float) for p, _ in pts for c in p)
             texto = "; ".join(f"({', '.join(MV.texto_coord(c) for c in p)}): "
-                              f"f = {MV.texto_coord(v)}" for p, v in pts) or "sin candidatos"
+                              f"f = {MV.texto_coord(v)}"
+                              + (" [∇g = 0: punto no regular]" if p in no_reg else "")
+                              for p, v in pts) or "sin candidatos"
         except UnsupportedError as exc:
             if "f es constante" not in str(exc):
                 raise
@@ -1101,6 +1105,20 @@ def _multivar(peticion: C.Peticion) -> C.Resultado:
     elif calculo == "extremos":
         rec = tuple(e.get("recinto", ["rectangulo", "-1", "1", "-1", "1"]))
         texto = MV.extremos_recinto(_expresion_de(e, "expr", "f"), vars, rec, trace).texto()
+    elif calculo in ("continuidad", "diferenciable"):
+        from academic_core.domain.engineering.mathlab import diferencial as DF
+
+        fn = DF.continuidad if calculo == "continuidad" else DF.diferenciable
+        r = fn(_expresion_de(e, "expr", "f"), vars, _punto(), e.get("valor"), trace)
+        decidido = r.continua if calculo == "continuidad" else r.diferenciable
+        if decidido is None:
+            sello = V.Seal(V.NUMERIC_ONLY, "no decidido: los caminos probados coinciden "
+                           "pero no hay prueba", r.texto())
+            return _finalizar(peticion, trace, r.texto(), aproximado=None, sello=sello,
+                              avisos=("no decidido: no se afirma ni se niega",))
+        sello = V.Seal(V.VERIFIED, "prueba: criterio C¹, cota en polares o dos caminos "
+                       "distintos", r.texto())
+        return _finalizar(peticion, trace, r.texto(), aproximado=None, sello=sello)
     else:
         raise C.error("BAD_INPUT", f"cálculo desconocido «{calculo}»")
     if calculo in ("criticos", "lagrange") and numerico:
@@ -3761,6 +3779,20 @@ def _primitiva(integrando: mx.Expr, var: str, trace: Trace,
         _crudo, resultado, _idx = _e01_integrate.antiderivative(
             mx.to_symbolic(integrando), var, log)
     except UnsupportedError as exc:
+        # un cociente de polinomios que E0.1 no parte (∫du/(1 + u⁴)²): el
+        # integrador racional de fracciones simples (squarefree + cuárticos
+        # biquadráticos) es el mismo que usa «primitiva»; se comprueba derivando
+        try:
+            primitiva = _primitiva_por_metodo(integrando, var, "fracciones_simples", trace)
+        except (ValidationError, UnsupportedError, ZeroDivisionError, ValueError):
+            primitiva = None
+        if primitiva is not None:
+            sello = V.verify_by_derivative(primitiva, integrando, var, D.differentiate)
+            if sello.verdict != V.DISCREPANT:
+                trace.verificacion("integral.por_derivacion",
+                                   "fracciones simples, comprobado derivando la primitiva",
+                                   before=mx.text(primitiva), after=mx.text(integrando))
+                return primitiva, sello
         trace.aviso("integral.sin_exacta", f"{C.NO_EXACT}: {exc}")
         return None, V.Seal(V.NUMERIC_ONLY, "sin primitiva exacta", str(exc))
     for step in log.steps:
@@ -4506,8 +4538,10 @@ def _grafica_area(integrando: mx.Expr, var: str, low, high,
 def _multiple(peticion: C.Peticion) -> C.Resultado:
     """ML-6: integración múltiple.
 
-    ``{"calculo": "iterada"|"coordenadas"|"cambio_orden"|"masa"|"centro_masas",
-    "expr", "limites": [[var, desde, hasta], ...] (de dentro hacia fuera),
+    ``{"calculo": "iterada"|"coordenadas"|"cambio_orden"|"masa"|"centro_masas"|
+    "leibniz"|"cambio_variables",
+    "expr", "limites": [[var, desde, hasta], ...] (de dentro hacia fuera; ±∞ con
+    "oo"), "transformacion": {"x": X(u, v), ...}, "x", "t", "a", "b", "t0",
     "sistema": "polares"|"cilindricas"|"esfericas", y para cambio_orden
     "x", "a", "b", "y", "g1", "g2"}``.
     """
@@ -4516,7 +4550,8 @@ def _multiple(peticion: C.Peticion) -> C.Resultado:
     e = peticion.entrada
     if not isinstance(e, dict) or "calculo" not in e:
         raise C.error("BAD_INPUT", "se espera {'calculo': ..., ...}; cálculos: iterada, "
-                      "coordenadas, cambio_orden, masa, centro_masas")
+                      "coordenadas, cambio_orden, masa, centro_masas, leibniz, "
+                      "cambio_variables")
     calculo = str(e["calculo"])
     trace = Trace()
     sistema = str(e.get("sistema", "cartesianas"))
@@ -4541,6 +4576,23 @@ def _multiple(peticion: C.Peticion) -> C.Resultado:
         M, cs = MI.centro_masas(expr, _lims(), sistema, trace)
         texto = "M = " + M.texto() + "; centro = (" + ", ".join(c.texto() for c in cs) + ")"
         resultados = [M, *cs]
+    elif calculo == "leibniz":
+        faltan = [k for k in ("x", "t", "a", "b") if k not in e]
+        if faltan:
+            raise C.error("BAD_INPUT", f"faltan {', '.join(faltan)} para «leibniz»")
+        r = MI.leibniz(expr, str(e["x"]), str(e["t"]), e["a"], e["b"], e.get("t0"), trace)
+        if r.verificado:
+            sello = V.Seal(V.VERIFIED, "regla de Leibniz y derivada de G(t) = ∫f dx "
+                           "coinciden", r.texto())
+        else:
+            sello = V.Seal(V.NUMERIC_ONLY, "un solo camino exacto (o numérico con "
+                           "diferencias centradas)", r.texto())
+        return _finalizar(peticion, trace, r.texto(), aproximado=r.valor, sello=sello)
+    elif calculo == "cambio_variables":
+        if not isinstance(e.get("transformacion"), dict):
+            raise C.error("BAD_INPUT", "falta 'transformacion' {'x': X(u, v), 'y': Y(u, v)}")
+        r = MI.cambio_variables(expr, e["transformacion"], _lims(), trace)
+        texto, resultados = r.texto(), [r]
     elif calculo == "cambio_orden":
         faltan = [k for k in ("x", "a", "b", "y", "g1", "g2") if k not in e]
         if faltan:
@@ -4558,8 +4610,107 @@ def _multiple(peticion: C.Peticion) -> C.Resultado:
         return _finalizar(peticion, trace, texto, aproximado=resultados[0].numerico,
                           sello=sello)
     sello = V.Seal(V.NUMERIC_ONLY, "cuadratura tanh-sinh anidada", texto)
+    errores = [r.error_rel for r in resultados if getattr(r, "error_rel", None) is not None]
+    avisos = ["sin primitiva exacta en algún paso: valor numérico"]
+    if errores:
+        avisos.append(f"error relativo estimado ≈ {max(errores):.1e} (orientativo)")
     return _finalizar(peticion, trace, texto, aproximado=resultados[0].numerico, sello=sello,
-                      avisos=("sin primitiva exacta en algún paso: valor numérico",))
+                      avisos=tuple(avisos))
+
+
+def _quintica(peticion: C.Peticion) -> C.Resultado:
+    """Quíntico sobre ℚ: ¿fórmula por radicales? y, si existe, la fórmula.
+
+    ``"x^5-5*x+12"`` o ``{"expr": ..., "var": "x"}``.
+    """
+    from academic_core.domain.engineering.mathlab import quintica as QU
+
+    e = peticion.entrada
+    texto_e = e if isinstance(e, str) else (e.get("expr") if isinstance(e, dict) else None)
+    if not texto_e:
+        raise C.error("BAD_INPUT", "se espera el polinomio: \"x^5-5*x+12\" o {'expr': ...}")
+    var = str(e.get("var", "x")) if isinstance(e, dict) else "x"
+    texto_e = str(texto_e)
+    if "=" in texto_e:
+        izq, _, der = texto_e.partition("=")
+        P = mx.Sub(mx.parse(izq), mx.parse(der))
+    else:
+        P = mx.parse(texto_e)
+    coefs = mx._coeficientes(P, var)
+    if coefs is None:
+        raise C.error("BAD_INPUT", f"no es un polinomio con coeficientes racionales en {var}")
+    while coefs and coefs[-1] == 0:
+        coefs = coefs[:-1]
+    if len(coefs) != 6:
+        raise C.error("BAD_INPUT", f"grado {len(coefs) - 1}: esta operación es para grado 5 "
+                      "(grados ≤ 4 los resuelve «resolver» por Cardano/Ferrari)")
+    trace = Trace()
+    trace.metodo("quintica.galois", "resolvente séxtica de F₂₀ y resolventes de Lagrange",
+                 why="un quíntico irreducible es resoluble por radicales ⇔ su grupo de Galois "
+                     "está en F₂₀ ⇔ la resolvente séxtica tiene una raíz racional")
+    r = QU.resolver(coefs, var)
+    for d in r.definiciones:
+        trace.regla("quintica.paso", d)
+    if r.resoluble:
+        trace.verificacion("quintica.residuo", f"la fórmula evaluada desde sus coeficientes "
+                           f"enteros deja un residuo < {max(r.residuo, 1e-300):.1e} en el "
+                           f"polinomio; coeficientes de R y Q redondeados con margen "
+                           f"{r.margen:.1e}")
+        sello = V.Seal(V.VERIFIED, "raíz entera de la resolvente (exacta) y fórmula "
+                       "sustituida en el polinomio a alta precisión", r.texto_grupo)
+    elif r.resoluble is False:
+        sello = V.Seal(V.VERIFIED, "resolvente séxtica con coeficientes enteros y sin raíz "
+                       "entera (aritmética entera)", r.texto_grupo)
+    else:
+        sello = V.Seal(V.VERIFIED, "factor lineal o cuadrático comprobado por división "
+                       "exacta", r.texto_grupo)
+    return _finalizar(peticion, trace, r.texto(), aproximado=None, sello=sello)
+
+
+def _rn(peticion: C.Peticion) -> C.Resultado:
+    """M-06, capítulos 0–1: ℝⁿ vectorial y topológico.
+
+    ``{"calculo": "vectores"|"aplicacion_lineal"|"punto_conjunto"|"conjunto"|
+    "sucesion", "u", "v", "matriz", "conjunto": ["x^2+y^2<1", ...], "punto",
+    "vars", "componentes", "n"}``.
+    """
+    from academic_core.domain.engineering.mathlab import rn as RN
+
+    e = peticion.entrada
+    if not isinstance(e, dict) or "calculo" not in e:
+        raise C.error("BAD_INPUT", "se espera {'calculo': ..., ...}; cálculos: vectores, "
+                      "aplicacion_lineal, punto_conjunto, conjunto, sucesion")
+    calculo = str(e["calculo"])
+    trace = Trace()
+
+    def dato(k):
+        if k not in e:
+            raise C.error("BAD_INPUT", f"falta '{k}' para «{calculo}»")
+        return e[k]
+    vars = [str(v) for v in e["vars"]] if isinstance(e.get("vars"), list) else None
+    indeciso = False
+    if calculo == "vectores":
+        r = RN.vectores(dato("u"), dato("v"), trace)
+    elif calculo == "aplicacion_lineal":
+        r = RN.aplicacion_lineal(dato("matriz"), trace)
+    elif calculo == "punto_conjunto":
+        r = RN.punto_conjunto(dato("conjunto"), dato("punto"), vars, trace)
+        indeciso = r.clase == "no decidido"
+    elif calculo == "conjunto":
+        r = RN.conjunto(dato("conjunto"), vars, trace)
+        indeciso = None in (r.abierto, r.cerrado, r.acotado)
+    elif calculo == "sucesion":
+        r = RN.sucesion(dato("componentes"), str(e.get("n", "n")), trace)
+        indeciso = r.converge is None
+    else:
+        raise C.error("BAD_INPUT", f"cálculo desconocido «{calculo}»")
+    texto = r.texto()
+    if indeciso:
+        sello = V.Seal(V.NUMERIC_ONLY, "parte del resultado no está decidida", texto)
+        return _finalizar(peticion, trace, texto, aproximado=None, sello=sello,
+                          avisos=("lo marcado «no decidido» no se afirma ni se niega",))
+    sello = V.Seal(V.VERIFIED, "aritmética exacta y criterios con prueba", texto)
+    return _finalizar(peticion, trace, texto, aproximado=None, sello=sello)
 
 
 def _vectorial_calc(peticion: C.Peticion) -> C.Resultado:
@@ -4567,7 +4718,7 @@ def _vectorial_calc(peticion: C.Peticion) -> C.Resultado:
 
     ``{"calculo": "circulacion"|"linea_escalar"|"potencial"|"rotacional"|
     "divergencia"|"flujo"|"superficie_escalar"|"green"|"stokes"|"gauss"|
-    "cuadrica"|"parametriza", "campo",
+    "cuadrica"|"parametriza"|"tangente_curva"|"plano_tangente", "campo",
     "f", "curva", "superficie", "region", "sistema", "borde", "superficies",
     "matriz", "b", "c"}``.
     """
@@ -4624,8 +4775,13 @@ def _vectorial_calc(peticion: C.Peticion) -> C.Resultado:
     elif calculo == "potencial":
         phi = VE.potencial(dato("campo"), trace)
         sello = V.Seal(V.VERIFIED, "∇φ = F comprobado", mx.text(phi))
-        return _finalizar(peticion, trace, "φ = " + mx.text(phi) + " + C", aproximado=None,
-                          sello=sello)
+        local = "vect.potencial_local" in trace.to_text()
+        return _finalizar(peticion, trace, "φ = " + mx.text(phi) + " + C"
+                          + (" (potencial LOCAL: F es singular en parte del plano/espacio)"
+                             if local else ""), aproximado=None, sello=sello,
+                          avisos=(("rot F = 0 con F singular: el potencial solo vale en "
+                                   "regiones simplemente conexas que eviten la singularidad",)
+                                  if local else ()))
     elif calculo in ("rotacional", "divergencia"):
         r = (VE.rotacional(dato("campo"), trace) if calculo == "rotacional"
              else [VE.divergencia(dato("campo"), trace)])
@@ -4639,6 +4795,36 @@ def _vectorial_calc(peticion: C.Peticion) -> C.Resultado:
             texto += "; centro = (" + ", ".join(str(v) for v in r["centro"]) + ")"
         sello = V.Seal(V.VERIFIED, "signatura de autovalores exactos o numéricos", texto)
         return _finalizar(peticion, trace, texto, aproximado=None, sello=sello)
+    elif calculo in ("tangente_curva", "plano_tangente"):
+        from academic_core.domain.engineering.mathlab import diferencial as DF
+
+        if calculo == "tangente_curva":
+            curva = dato("curva")
+            if not isinstance(curva, dict) or "r" not in curva:
+                raise C.error("BAD_INPUT", "curva: {'r': [...], 't': 't'} y 't0'")
+            r = DF.recta_tangente(curva["r"], str(curva.get("t", "t")), dato("t0"), trace)
+        else:
+            tipo = str(e.get("tipo", "parametrico"))
+            if tipo == "parametrico":
+                S = dato("superficie")
+                if not isinstance(S, dict) or "r" not in S:
+                    raise C.error("BAD_INPUT", "superficie: {'r': [...], 'u', 'v'} con "
+                                  "'u0', 'v0'")
+                r = DF.plano_tangente_parametrico(S["r"], str(S.get("u", "u")),
+                                                  str(S.get("v", "v")), dato("u0"),
+                                                  dato("v0"), trace)
+            elif tipo == "implicito":
+                r = DF.plano_tangente_implicito(dato("F"), dato("punto"), trace)
+            elif tipo == "grafica":
+                r = DF.plano_tangente_grafica(dato("f"), dato("punto"), e.get("valor"), trace)
+            else:
+                raise C.error("BAD_INPUT", "tipo: parametrico, implicito o grafica")
+        texto = r.texto()
+        sello = V.Seal(V.VERIFIED, "derivadas exactas evaluadas en el punto; regularidad "
+                       "comprobada", texto)
+        return _finalizar(peticion, trace, texto, aproximado=None, sello=sello,
+                          avisos=(() if r.regular else
+                                  ("punto singular: la fórmula no da recta/plano tangente",)))
     elif calculo == "parametriza":
         r = VE.parametriza(dato("curva"), trace)
         texto = "r(t) = (" + ", ".join(r["r"]) + "), t ∈ [" + r["t"][0] + ", " + r["t"][1] + "]"
@@ -5291,6 +5477,8 @@ C.registrar("matriz", _lineal)
 C.registrar("teorema_lineal", _lineal)
 C.registrar("multivar", con_discrepancia(_multivar))
 C.registrar("multiple", _multiple)
+C.registrar("rn", _rn)
+C.registrar("quintica", _quintica)
 C.registrar("vectorial", _vectorial_calc)
 C.registrar("operadores", _operadores_calc)
 C.registrar("numericos", _numericos_calc)
