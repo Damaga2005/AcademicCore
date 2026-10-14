@@ -642,4 +642,27 @@ def test_pau_martin_p65_lagrange_multiples_ligaduras_perdida_rango():
     assert any(p[0] == 0 and p[1] == 0 and p[2] == 1 for p in no_reg)
 
 
+def test_pau_martin_diferenciable_r3_suave():
+    """Diferenciabilidad en R^3: f(x,y,z) = x^2+y^2+z^2 es C^1 => diferenciable en (0,0,0)."""
+    from academic_core.domain.engineering.mathlab import diferencial as DF
+    res = DF.diferenciable("x^2+y^2+z^2", ["x", "y", "z"], {"x": 0, "y": 0, "z": 0})
+    assert res.diferenciable is True
+    assert res.parciales == ("0", "0", "0")
+
+
+def test_pau_martin_diferenciable_r3_no_diferenciable():
+    """Definicio 3.2 (p. 29): f(x,y,z) = xyz/(x^2+y^2+z^2) extendida con 0 en (0,0,0) no es dif."""
+    from academic_core.domain.engineering.mathlab import diferencial as DF
+    res = DF.diferenciable("x*y*z/(x^2+y^2+z^2)", ["x", "y", "z"], {"x": 0, "y": 0, "z": 0}, valor="0")
+    assert res.diferenciable is False
+
+
+def test_pau_martin_diferenciable_r3_resto_acotado():
+    """Proposicio 3.9 (p. 32): f(x,y,z) = (x^2+y^2+z^2)*sin(1/sqrt(x^2+y^2+z^2)) con f(0)=0 es dif."""
+    from academic_core.domain.engineering.mathlab import diferencial as DF
+    res = DF.diferenciable("(x^2+y^2+z^2)*sin(1/sqrt(x^2+y^2+z^2))", ["x", "y", "z"], {"x": 0, "y": 0, "z": 0}, valor="0")
+    assert res.diferenciable is True
+
+
+
 

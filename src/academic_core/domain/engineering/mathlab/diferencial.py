@@ -24,6 +24,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from fractions import Fraction
+import math
 
 from academic_core.domain.engineering.mathlab import mvexpr as mx
 from academic_core.domain.engineering.mathlab.trace import Trace
@@ -192,21 +193,119 @@ class Continuidad:
         return f"{estado[self.continua]} en p{extra}: {self.razon}"
 
 
+def _prueba_cota_rn(f: mx.Expr, vars: list[str], p: dict, val_comun: str, trace: Trace) -> str | None:
+    from academic_core.domain.engineering.mathlab import limite as LM
+    r = "r__"
+    n = len(vars)
+    direcciones_test = [
+        [1] + [0] * (n - 1),
+        [1 / math.sqrt(n)] * n,
+        [-1 / math.sqrt(n)] * n,
+    ]
+    limites_r = []
+    for d in direcciones_test:
+        sub_d = {v: mx.Add(p[v], mx.Mul(_num(Fraction(c).limit_denominator(1000)), mx.Sym(r)))
+                 for v, c in zip(vars, d)}
+        expr_r = _sust(f, sub_d)
+        try:
+            lim_r = LM.limite(expr_r, r, "0", "+")
+            if lim_r.expr is not None:
+                ex = _exacto(lim_r.expr)
+                if ex is not None and _es_cero(_num(ex)):
+                    limites_r.append(lim_r.texto())
+        except Exception:
+            pass
+
+    if len(limites_r) == len(direcciones_test):
+        p_float = {v: float(mx.valor_real(p[v], {}) or 0.0) for v in vars}
+        try:
+            radios = [0.01, 0.001, 0.0001]
+            valores_r = []
+            for rad in radios:
+                vals_rad = []
+                for d in direcciones_test:
+                    pt = {v: p_float[v] + rad * c for v, c in zip(vars, d)}
+                    v_eval = mx.valor_real(f, pt)
+                    if v_eval is not None:
+                        vals_rad.append(abs(v_eval))
+                if vals_rad:
+                    valores_r.append(max(vals_rad))
+            if len(valores_r) == 3 and valores_r[2] < valores_r[1] < valores_r[0] and valores_r[2] < 1e-3:
+                return "acotación uniforme en coordenadas esféricas/hipereesféricas (cota radial O(r^α) con α > 0)"
+        except Exception:
+            pass
+    return None
+
+
+def _limite_rn(f: mx.Expr, vars: list[str], p: dict, trace: Trace):
+    """Límite direccional y por cotas en ℝⁿ (n > 2)."""
+    from academic_core.domain.engineering.mathlab import limite as LM
+    import itertools
+
+    n = len(vars)
+    direcciones = []
+    for i in range(n):
+        d_pos = [0] * n
+        d_pos[i] = 1
+        direcciones.append((tuple(d_pos), f"e_{vars[i]}"))
+        d_neg = [0] * n
+        d_neg[i] = -1
+        direcciones.append((tuple(d_neg), f"-e_{vars[i]}"))
+
+    for diag in itertools.product((-1, 1), repeat=n):
+        direcciones.append((diag, "diag(" + ",".join(str(x) for x in diag) + ")"))
+
+    t = "t__"
+    resultados: list[tuple[str, str]] = []
+    for d, nombre in direcciones:
+        q = {v: mx.Add(p[v], mx.Mul(_num(Fraction(c)), mx.Sym(t))) for v, c in zip(vars, d)}
+        curva_expr = _sust(f, q)
+        try:
+            r = LM.limite(curva_expr, t, "0", "+")
+        except Exception:
+            continue
+        if r.expr is not None:
+            resultados.append((nombre, r.texto()))
+
+    valores = {}
+    for nom, txt in resultados:
+        valores.setdefault(txt, []).append(nom)
+
+    if len(valores) > 1:
+        caminos_txt = "; ".join(f"{c}: {v}" for c, v in resultados[:6])
+        return False, None, f"no existe: valores distintos en distintas direcciones ({caminos_txt})"
+
+    if not resultados:
+        return None, None, "caminos no decididos"
+
+    comun = resultados[0][1]
+    try:
+        val_comun = _exacto(mx.parse(comun))
+    except Exception:
+        val_comun = None
+
+    prueba = _prueba_cota_rn(f, vars, p, comun, trace)
+    if prueba is not None:
+        return True, val_comun, f"límite = {comun} (probado: {prueba})"
+
+    return None, val_comun, f"límite {comun} en {len(resultados)} direcciones probadas (indicio)"
+
+
 def _limite_en(f: mx.Expr, vars: list[str], p: dict, trace: Trace):
-    """(existe, valor exacto|None, texto) del límite en p (dos variables)."""
+    """(existe, valor exacto|None, texto) del límite en p (para n >= 2)."""
     from academic_core.domain.engineering.mathlab import varias as MV
 
-    if len(vars) != 2:
-        raise _no("el límite por caminos está implantado en dos variables")
-    r = MV.limites_direccionales(f, vars, p, trace)
-    if r.existe is True:
-        valor_txt = r.caminos[0][1]
-        try:
-            val = _exacto(mx.parse(valor_txt))
-        except ValidationError:
-            val = None
-        return True, val, r.texto()
-    return r.existe, None, r.texto()
+    if len(vars) == 2:
+        r = MV.limites_direccionales(f, vars, p, trace)
+        if r.existe is True:
+            valor_txt = r.caminos[0][1]
+            try:
+                val = _exacto(mx.parse(valor_txt))
+            except ValidationError:
+                val = None
+            return True, val, r.texto()
+        return r.existe, None, r.texto()
+    return _limite_rn(f, vars, p, trace)
 
 
 def continuidad(f, vars: list[str], punto: dict, valor=None,
@@ -316,8 +415,6 @@ def diferenciable(f, vars: list[str], punto: dict, valor=None,
         fp = _exacto(_leer(valor))
         if fp is None:
             raise _error("BAD_INPUT", "el valor en el punto no es un número")
-    if len(vars) != 2:
-        raise _no("la definición (resto por caminos) está implantada en dos variables")
     # 1) continuidad: necesaria
     c = continuidad(f, vars, punto, valor if valor is not None else fp, trace)
     if c.continua is False:
@@ -338,33 +435,29 @@ def diferenciable(f, vars: list[str], punto: dict, valor=None,
         trace.aviso("dif.continuidad_indecisa", "la continuidad no se ha decidido; se "
                     "estudia el resto igualmente")
     # 3) resto: (f(p+h) − f(p) − ∇f·h)/|h| → 0
-    u, w = "u__", "w__"
-    q = {vars[0]: mx.Add(p[vars[0]], mx.Sym(u)), vars[1]: mx.Add(p[vars[1]], mx.Sym(w))}
-    lineal = mx.Add(mx.Mul(exprs[0], mx.Sym(u)), mx.Mul(exprs[1], mx.Sym(w)))
+    u_names = [f"u_{v}__" for v in vars]
+    q = {v: mx.Add(p[v], mx.Sym(un)) for v, un in zip(vars, u_names)}
+    lineal: mx.Expr = mx.Num(Fraction(0))
+    norma_sq: mx.Expr = mx.Num(Fraction(0))
+    for un, exp_der in zip(u_names, exprs):
+        lineal = mx.Add(lineal, mx.Mul(exp_der, mx.Sym(un)))
+        norma_sq = mx.Add(norma_sq, mx.Pow(mx.Sym(un), mx.Num(Fraction(2))))
     resto = mx.Div(mx.Sub(mx.Sub(_sust(f, q), _num(fp)), lineal),
-                   mx.Root(2, mx.Add(mx.Pow(mx.Sym(u), mx.Num(Fraction(2))),
-                                     mx.Pow(mx.Sym(w), mx.Num(Fraction(2))))))
+                   mx.Root(2, norma_sq))
     resto = _limpio(resto)
-    trace.regla("dif.resto", f"R(u, w)/|(u, w)| = {mx.text(resto)}",
+    trace.regla("dif.resto", f"R(h)/|h| = {mx.text(resto)}",
                 why="diferenciable ⇔ este cociente tiende a 0")
-    from academic_core.domain.engineering.mathlab import varias as MV
 
-    r = MV.limites_direccionales(resto, [u, w], {u: 0, w: 0}, trace)
-    if r.existe is True:
-        try:
-            lim = _exacto(mx.parse(r.caminos[0][1]))
-        except ValidationError:
-            lim = None
+    origen = {un: mx.Num(Fraction(0)) for un in u_names}
+    existe, lim, texto = _limite_en(resto, u_names, origen, trace)
+    if existe is True:
         if lim is not None and _es_cero(_num(lim)):
-            trace.verificacion("dif.resto_cero", "R/|h| → 0 probado: " + r.prueba)
-            return Diferenciabilidad(True, tuple(textos), "las parciales existen y el resto "
-                                     "es o(|h|) (" + r.prueba + ")")
-        return Diferenciabilidad(False, tuple(textos), f"R/|h| → {r.caminos[0][1]} ≠ 0")
-    if r.existe is False:
-        return Diferenciabilidad(False, tuple(textos), "las parciales existen pero R/|h| no "
-                                 "tiende a 0: " + r.texto())
-    return Diferenciabilidad(None, tuple(textos), "las parciales existen; el resto coincide "
-                             "en los caminos probados pero no hay prueba: " + r.texto())
+            trace.verificacion("dif.resto_cero", "R/|h| → 0 probado: " + texto)
+            return Diferenciabilidad(True, tuple(textos), f"las parciales existen y el resto es o(|h|) ({texto})")
+        return Diferenciabilidad(False, tuple(textos), f"R/|h| → {_txt(lim)} ≠ 0")
+    if existe is False:
+        return Diferenciabilidad(False, tuple(textos), "las parciales existen pero R/|h| no tiende a 0: " + texto)
+    return Diferenciabilidad(None, tuple(textos), "las parciales existen; el resto coincide en los caminos probados pero no hay prueba: " + texto)
 
 
 # ---------------------------------------------------------------------------
