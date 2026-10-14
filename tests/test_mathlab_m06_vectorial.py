@@ -632,3 +632,14 @@ def test_pau_martin_p26_calculador_preimagen():
     assert "abierto" in res.exacto
 
 
+def test_pau_martin_p65_lagrange_multiples_ligaduras_perdida_rango():
+    """Teorema 5.17 (p. 65): Dos ligaduras donde rg(Dg) < 2 en el punto tangente (0,0,1)."""
+    f = mx.parse("z")
+    g1 = mx.parse("x^2 + y^2 + z^2 - 1")
+    g2 = mx.parse("z - 1")
+    no_reg = []
+    res = MV.lagrange(f, [g1, g2], ["x", "y", "z"], no_regulares=no_reg)
+    assert any(p[0] == 0 and p[1] == 0 and p[2] == 1 for p in no_reg)
+
+
+
