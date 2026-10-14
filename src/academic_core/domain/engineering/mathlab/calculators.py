@@ -6793,6 +6793,100 @@ def _contorno_calc(peticion: C.Peticion) -> C.Resultado:
         raise C.error("BAD_INPUT", f"cálculo desconocido «{calculo}»")
     return _ml8_cierre(peticion, trace, texto.replace("+ -", "- "), grafica=grafica)
 
+
+def _compleja_calc(peticion: C.Peticion) -> C.Resultado:
+    from academic_core.domain.engineering.mathlab import compleja as CP
+
+    e = _diccionario(peticion.entrada, "compleja") if isinstance(peticion.entrada, dict) \
+        else {"expr": peticion.entrada}
+    calc_tipo = str(e.get("calculo", peticion.operacion))
+    trace = Trace()
+    expr = e.get("expr", e.get("f", "1/(z^2+1)"))
+    var = str(e.get("var", "z"))
+
+    if calc_tipo in ("residuo", "compleja") and "polo" in e:
+        polo = e.get("polo", "0")
+        orden = int(e.get("orden", 1))
+        r = CP.residuo(expr, var=var, polo=polo, orden=orden, trace=trace)
+        return _finalizar(peticion, trace, r.residuo, aproximado=r.residuo_num, sello=r.sello)
+    elif calc_tipo in ("laurent", "serie_laurent"):
+        centro = e.get("centro", "0")
+        neg = int(e.get("orden_neg", 2))
+        pos = int(e.get("orden_pos", 3))
+        r = CP.serie_laurent(expr, var=var, centro=centro, orden_neg=neg, orden_pos=pos, trace=trace)
+        return _finalizar(peticion, trace, r.texto(), sello=r.sello)
+    else:  # integral_contorno
+        centro = e.get("centro", "0")
+        radio = float(e.get("radio", 1.0))
+        r = CP.integral_contorno(expr, var=var, centro=centro, radio=radio, trace=trace)
+        return _finalizar(peticion, trace, r.integral, aproximado=r.integral_num, sello=r.sello)
+
+
+def _edp_calc(peticion: C.Peticion) -> C.Resultado:
+    from academic_core.domain.engineering.mathlab import edp as EDP
+
+    e = _diccionario(peticion.entrada, "edp")
+    tipo = str(e.get("tipo", e.get("calculo", "laplace")))
+    trace = Trace()
+    a = float(e.get("a", 1.0))
+    b = float(e.get("b", 1.0))
+
+    if tipo in ("laplace", "laplace_2d"):
+        f_arriba = str(e.get("f_arriba", e.get("u_arriba", "sin(pi*x)")))
+        modos = int(e.get("modos", 5))
+        r = EDP.laplace_rectangulo(a=a, b=b, f_arriba=f_arriba, n_modos=modos, trace=trace)
+        return _finalizar(peticion, trace, r.solucion_texto, sello=r.sello)
+    elif tipo in ("calor", "calor_2d"):
+        k = float(e.get("k", e.get("difusividad", 1.0)))
+        u0 = str(e.get("u0", "sin(pi*x)*sin(pi*y)"))
+        t = float(e.get("t", 0.1))
+        r = EDP.calor_2d(a=a, b=b, difusividad=k, u0_expr=u0, t_val=t, trace=trace)
+        return _finalizar(peticion, trace, r.solucion_texto, sello=r.sello)
+    elif tipo in ("ondas", "ondas_2d"):
+        c = float(e.get("c", 1.0))
+        u0 = str(e.get("u0", "sin(pi*x)*sin(pi*y)"))
+        t = float(e.get("t", 0.1))
+        r = EDP.ondas_2d(a=a, b=b, c=c, u0_expr=u0, t_val=t, trace=trace)
+        return _finalizar(peticion, trace, r.solucion_texto, sello=r.sello)
+    else:
+        raise C.error("BAD_INPUT", f"tipo de EDP desconocido «{tipo}»")
+
+
+def _especiales_calc(peticion: C.Peticion) -> C.Resultado:
+    from academic_core.domain.engineering.mathlab import especiales as ES
+
+    e = _diccionario(peticion.entrada, "especiales") if isinstance(peticion.entrada, dict) \
+        else {"n": peticion.entrada}
+    calc = str(e.get("calculo", peticion.operacion))
+    trace = Trace()
+
+    if calc in ("legendre", "legendre_p", "especiales") and "m" not in e:
+        n = int(e.get("n", 0))
+        var = str(e.get("var", "x"))
+        r = ES.legendre_p(n=n, var=var, trace=trace)
+        return _finalizar(peticion, trace, r.texto(), sello=r.sello)
+    elif calc in ("legendre_asociado",) or (calc in ("legendre", "especiales") and "m" in e):
+        n = int(e.get("n", 1))
+        m = int(e.get("m", 0))
+        var = str(e.get("var", "x"))
+        r = ES.legendre_asociado(n=n, m=m, var=var, trace=trace)
+        return _finalizar(peticion, trace, r.texto(), sello=r.sello)
+    elif calc in ("armonico", "armonicos", "armonico_esferico"):
+        l = int(e.get("l", 0))
+        m = int(e.get("m", 0))
+        th = str(e.get("theta", "theta"))
+        ph = str(e.get("phi", "phi"))
+        r = ES.armonico_esferico(l=l, m=m, theta=th, phi=ph, trace=trace)
+        return _finalizar(peticion, trace, r.texto(), sello=r.sello)
+    elif calc in ("bessel", "bessel_j"):
+        n = int(e.get("n", 0))
+        k = int(e.get("k", e.get("terminos", 5)))
+        var = str(e.get("var", "x"))
+        r = ES.bessel_j(n=n, var=var, k_terminos=k, trace=trace)
+        return _finalizar(peticion, trace, r.texto(), sello=r.sello)
+    else:
+        raise C.error("BAD_INPUT", f"cálculo de función especial desconocido «{calc}»")
+
 C.registrar("derivar", _derivar)
 C.registrar("gradiente", _gradiente)
 C.registrar("simplificar", _simplificar)
@@ -6851,6 +6945,15 @@ C.registrar("laplace", con_discrepancia(_laplace_calc))
 C.registrar("fourier", con_discrepancia(_fourier_calc))
 C.registrar("transformada_z", con_discrepancia(_z_calc))
 C.registrar("contorno", con_discrepancia(_contorno_calc))
+C.registrar("compleja", _compleja_calc)
+C.registrar("residuo", _compleja_calc)
+C.registrar("laurent", _compleja_calc)
+C.registrar("integral_contorno", _compleja_calc)
+C.registrar("edp", _edp_calc)
+C.registrar("especiales", _especiales_calc)
+C.registrar("legendre", _especiales_calc)
+C.registrar("armonicos", _especiales_calc)
+C.registrar("bessel", _especiales_calc)
 
 __all__ = ["C", "Trace", "RESUMEN", "PASO", "DETALLADO"]
 
