@@ -206,6 +206,93 @@ MUESTRAS: dict[str, dict[str, Any]] = {
         "V0_x": 0.0,
         "e": 1.0,
     },
+
+    # Part 3: Termodinámica y Mecánica Estadística (UPC Temas C.1 - C.6)
+    "equilibrio_termico_contacto": {
+        "C_A": 350.0,
+        "T_A": 27.0,
+        "C_B": 50.0,
+        "T_B": 83.0,
+        "en_kelvin": False,
+    },
+    "conduccion_termica_fourier": {
+        "S": 18.0,
+        "delta_T": 23.0,
+        "espesor": 0.30,
+        "conductividad": 0.13,
+    },
+    "conduccion_cilindrica_transitorio": {
+        "R1": 0.040,
+        "R2": 0.042,
+        "L": 0.150,
+        "conductividad": 0.70,
+        "T_inicial": 5.0,
+        "T_exterior": 25.0,
+    },
+    "radiacion_stefan_boltzmann": {
+        "T_H": 200.0,
+        "T_C": 25.0,
+        "r": 0.20,
+        "l": 0.40,
+        "emisividad": 0.90,
+        "en_kelvin": False,
+    },
+    "ley_desplazamiento_wien": {
+        "T": 309.65,
+    },
+    "conveccion_termica": {
+        "h": 10.0,
+        "S": 2.0,
+        "T_H": 60.0,
+        "T_0": 20.0,
+    },
+    "gas_ideal_estado": {
+        "p": 101325.0,
+        "V": 0.024,
+        "T": 293.15,
+    },
+    "equiparticion_energia_gas": {
+        "tipo": "diatomico",
+        "n": 1.0,
+        "T": 293.15,
+    },
+    "proceso_termodinamico": {
+        "proceso": "isotermo",
+        "n": 1.0,
+        "p1": 100000.0,
+        "V1": 0.024,
+        "V2": 0.048,
+    },
+    "ciclo_carnot": {
+        "T_H": 600.0,
+        "T_C": 300.0,
+        "n": 1.0,
+        "razon_expansion": 2.0,
+    },
+    "variacion_entropia_gas_ideal": {
+        "n": 1.0,
+        "T1": 300.0,
+        "V1": 0.010,
+        "T2": 400.0,
+        "V2": 0.020,
+        "grados_libertad": 5,
+    },
+    "entropia_boltzmann": {
+        "modo": "expansion_volumen",
+        "n": 1.0,
+        "V1": 0.010,
+        "V2": 0.020,
+    },
+    "distribucion_maxwell_boltzmann_velocidades": {
+        "T": 293.15,
+        "M_mol": 0.032,
+        "v": 478.0,
+    },
+    "distribucion_maxwell_boltzmann_energias": {
+        "T": 300.0,
+        "U0": 0.050,
+        "unidades_energia": "eV",
+    },
 }
 
 

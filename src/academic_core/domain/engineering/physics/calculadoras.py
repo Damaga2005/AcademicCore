@@ -16,10 +16,13 @@ from academic_core.domain.engineering.physics import (
     dinamica,
     energia,
     errores,
+    estadistica_termica,
     momento_cinetico,
     oscilaciones,
     sistema_particulas,
     solido_rigido,
+    termodinamica,
+    transferencia_calor,
 )
 from academic_core.domain.engineering.physics.contrato import (
     PeticionFisica,
@@ -80,6 +83,26 @@ OPERACIONES: dict[str, Callable[[dict[str, Any], Trace], dict[str, Any]]] = {
     "energia_solido_rodante": colisiones.energia_solido_rodante,
     "colision_dos_cuerpos_1d": colisiones.colision_dos_cuerpos_1d,
     "colision_masa_pesada": colisiones.colision_masa_pesada,
+
+    # 10. Principio Cero y Transferencia de Calor (UPC Tema C.2)
+    "equilibrio_termico_contacto": transferencia_calor.equilibrio_termico_contacto,
+    "conduccion_termica_fourier": transferencia_calor.conduccion_termica_fourier,
+    "conduccion_cilindrica_transitorio": transferencia_calor.conduccion_cilindrica_transitorio,
+    "radiacion_stefan_boltzmann": transferencia_calor.radiacion_stefan_boltzmann,
+    "ley_desplazamiento_wien": transferencia_calor.ley_desplazamiento_wien,
+    "conveccion_termica": transferencia_calor.conveccion_termica,
+
+    # 11. Termodinámica Clásica y Procesos de Gases Ideales (UPC Temas C.1, C.3, C.4, C.5)
+    "gas_ideal_estado": termodinamica.gas_ideal_estado,
+    "equiparticion_energia_gas": termodinamica.equiparticion_energia_gas,
+    "proceso_termodinamico": termodinamica.proceso_termodinamico,
+    "ciclo_carnot": termodinamica.ciclo_carnot,
+
+    # 12. Entropía y Mecánica Estadística de Maxwell-Boltzmann (UPC Temas C.5, C.6)
+    "variacion_entropia_gas_ideal": estadistica_termica.variacion_entropia_gas_ideal,
+    "entropia_boltzmann": estadistica_termica.entropia_boltzmann,
+    "distribucion_maxwell_boltzmann_velocidades": estadistica_termica.distribucion_maxwell_boltzmann_velocidades,
+    "distribucion_maxwell_boltzmann_energias": estadistica_termica.distribucion_maxwell_boltzmann_energias,
 }
 
 

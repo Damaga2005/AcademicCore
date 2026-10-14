@@ -207,16 +207,16 @@ El objeto devuelto (`Resultado`) contiene:
 | **PH-0** | Fundaciones y Constantes | Módulo de constantes CODATA, infraestructura de contrato y enlace con `units.py`. (**Completada**) |
 | **PH-1.A** | Física de una partícula (UPC Tema A) | 21 calculadoras operativas: cinemática 1D/2D/3D, componentes intrínsecas, sistemas no inerciales, leyes de Newton, momento cinético y fuerzas centrales, trabajo, potencia y potencial, oscilador simple, amortiguado y forzado con impedancia mecánica, y metrología experimental. (**Implementada y Certificada al 100%**) |
 | **PH-1.B** | Sistemas de partículas y sólido rígido (UPC Tema B) | 14 calculadoras operativas: centro de masas discreto y continuo, teorema de König (L y Ek), masa reducida, momentos de inercia canónicos, teorema de Steiner, ruedas compuestas, rodadura sin deslizar (rueda traccionada, billar, rampa) y colisiones 1D/slingshot. (**Implementada y Certificada al 100%**) |
-| **PH-2** | Termodinámica | Gases ideales y de Van der Waals, procesos termodinámicos, cálculo de $\Delta U, \Delta H, \Delta S$ y ciclos térmicos (Carnot, Otto, Diesel, Rankine). |
+| **PH-2** | Termodinámica y Mecánica Estadística (UPC Tema C) | 14 calculadoras operativas: equilibrio térmico y principio cero, conducción de Fourier (paredes y transitorio cilíndrico), radiación de Stefan-Boltzmann, ley de Wien, convección de Newton, gases ideales (Clapeyron vs Boltzmann), equipartición y calores específicos, procesos cuasiestáticos IUPAC, ciclo de Carnot y Clausius, entropía analítica, entropía de Boltzmann ($S = k_B \ln\Omega$), y distribuciones de Maxwell-Boltzmann de velocidades y energías con barrera de potencial. (**Implementada y Certificada al 100%**) |
 | **PH-3** | Electromagnetismo | Ley de Gauss electrostática, Biot-Savart, Ampère, Faraday-Lenz y ondas electromagnéticas con vector de Poynting. |
 | **PH-4** | Ondas y Óptica | Ondas en cuerdas y acústica, matrices paraxiales ABCD, interferencia de Young, difracción y ley de Malus. |
 | **PH-5** | Cuántica y Estado Sólido | Radiación de cuerpo negro (Planck), efecto fotoeléctrico, Schrödinger 1D (pozo y efecto túnel) y bandas/Fermi en semiconductores. |
 
 ---
 
-## 7. Estado de Implementación — Mecánica Clásica (Fases PH-1.A y PH-1.B)
+## 7. Estado de Implementación — Física General y Aplicada (Fases PH-1.A, PH-1.B y PH-2)
 
-Auditado mediante `academic_core.domain.engineering.physics.audita_laboratorio_fisica()`: **35 operaciones comprobadas, 0 fallos, certificación 100%**.
+Auditado mediante `academic_core.domain.engineering.physics.audita_laboratorio_fisica()`: **49 operaciones comprobadas, 0 fallos, certificación 100%**.
 
 ### 7.1 Catálogo de Operaciones — Parte 1: A. Física de una Partícula (21 calculadoras)
 
@@ -262,3 +262,23 @@ Auditado mediante `academic_core.domain.engineering.physics.audita_laboratorio_f
 | `energia_solido_rodante` | `colisiones.py` | Descenso por rampa $h$: $v_{CM} = \sqrt{\frac{10}{7}gh}$, $E_{kT} = \frac{5}{7}mgh, E_{kR} = \frac{2}{7}mgh$ | Balance integral de conservación $E_{kT} + E_{kR} \equiv mgh$ | Ecs. B.3.14, Ejemplo 3.e1 |
 | `colision_dos_cuerpos_1d` | `colisiones.py` | Choque 1D con restitución $e$: conservación $P_{CM}$, $u_{f} = -e u_i$, $\Delta E_k$ | Conservación del momento lineal global y masa reducida | Ecs. B.3.15 - B.3.21, Ejemplo 3.e2 |
 | `colision_masa_pesada` | `colisiones.py` | Partícula $m$ contra $M \gg m$ móvil a $V_0$: $v_{xf} = -e v_{xi} + (1+e)V_0$ (slingshot) | Transformada galileana al marco en reposo de $M$ | Ecs. B.3.28 - B.3.30 |
+
+### 7.3 Catálogo de Operaciones — Parte 3: C. Termodinámica y Mecánica Estadística (14 calculadoras)
+
+| Operación | Módulo | Modelo físico | Segundo camino de verificación | Ref. Apuntes UPC |
+|---|---|---|---|---|
+| `equilibrio_termico_contacto` | `transferencia_calor.py` | Principio Cero: mezcla y contacto térmico $\sum C_i(T_{eq}-T_i) = 0$, $\Delta S_U \ge 0$ | Balance estricto de conservación de calor $\sum Q_i \equiv 0$ | Ecs. C.2.6 - C.2.12, Ejemplo 2.e1 |
+| `conduccion_termica_fourier` | `transferencia_calor.py` | Conducción 1D estacionaria, resistencia térmica serie $R_i = e_i/(\kappa_i S)$, $I = \Delta T / R_{tot}$ | Suma de caídas térmicas capa a capa $\sum I R_i \equiv \Delta T$ | Ecs. C.2.23, C.2.24, Ejemplo 2.e2 |
+| `conduccion_cilindrica_transitorio` | `transferencia_calor.py` | Conducción radial cilíndrica $R_{term} = \frac{\ln(R_2/R_1)}{2\pi\kappa L}$ y transitorio de enfriamiento $\tau$ | Fórmula analítica simplificada de los apuntes $\tau = \frac{\ln(R_2/R_1)}{2\kappa}\rho c_e R_1^2$ | Ejemplo 2.e3 |
+| `radiacion_stefan_boltzmann` | `transferencia_calor.py` | Ley de Stefan-Boltzmann: $\dot{Q}_{neto} = A \alpha \sigma (T_H^4 - T_C^4)$ | Cálculo factorizado término a término de emisión y absorción | Ecs. C.2.33 - C.2.35, Ejemplo 2.e4 |
+| `ley_desplazamiento_wien` | `transferencia_calor.py` | Radiación del cuerpo negro: $\lambda_{\max} T = b_{Wien} \approx 2.898\times 10^{-3}\text{ m K}$ | Comprobación cruzada del producto universal $\lambda_{\max} \cdot T \equiv b_{Wien}$ | Ec. C.2.37 |
+| `conveccion_termica` | `transferencia_calor.py` | Ley de enfriamiento de Newton: $\dot{Q} = h S (T_H - T_0)$ | Resistencia electrotérmica convectiva $R_{conv} = 1/(hS)$ | Ec. C.2.28 |
+| `gas_ideal_estado` | `termodinamica.py` | Ecuación de Clapeyron: $p V = n R T$ para despeje de cualquier variable | Consistencia microscópica de Boltzmann $p V \equiv N k_B T$ | Ecs. C.1.18, C.1.19 |
+| `equiparticion_energia_gas` | `termodinamica.py` | Grados de libertad $f$, $c_v = \frac{f}{2}R, c_p = \frac{f+2}{2}R, \gamma = c_p/c_v, U = \frac{f}{2}nRT$ | Relación universal de Mayer $c_p - c_v \equiv R$ | Ecs. C.1.29, C.4.8 |
+| `proceso_termodinamico` | `termodinamica.py` | Procesos cuasiestáticos bajo convenio IUPAC: isócoro, isóbaro, isotermo, adiabático, politrópico | Balance del Primer Principio $(Q + W) - \Delta U \equiv 0$ | Ecs. C.3.11, C.4.4, C.4.11, C.4.24, C.4.31 |
+| `ciclo_carnot` | `termodinamica.py` | Rendimiento máximo $\eta_C = 1 - T_C/T_H$, calores $Q_H, Q_C$, trabajo útil y COPs | Igualdad de Clausius para ciclo reversible $\frac{Q_H}{T_H} + \frac{Q_C}{T_C} \equiv 0$ | Ecs. C.5.14, C.5.18, Ejemplo 5.e1 |
+| `variacion_entropia_gas_ideal` | `estadistica_termica.py` | $\Delta S$ en procesos reversibles y expansión libre adiabática irreversible de Joule | Dual path: formulación $(T, V)$ vs formulación $(T, p)$ | Ecs. C.5.20 - C.5.23 |
+| `entropia_boltzmann` | `estadistica_termica.py` | Relación fundamental $S = k_B \ln\Omega$, expansión molecular y multiplicidad binomial | Equivalencia microscópica $N k_B \ln(V_2/V_1) \equiv n R \ln(V_2/V_1)$ | Ecs. C.5.26, C.5.30 |
+| `distribucion_maxwell_boltzmann_velocidades` | `estadistica_termica.py` | Rapideces características: $v_p = \sqrt{2RT/M}, \langle v \rangle = \sqrt{8RT/\pi M}, v_{RMS} = \sqrt{3RT/M}$ | Teorema de equipartición cinética traslacional $\frac{1}{2}M v_{RMS}^2 \equiv \frac{3}{2}RT$ | Ecs. C.1.24 - C.1.27, C.6.14, Ejemplo 1.e1 |
+| `distribucion_maxwell_boltzmann_energias` | `estadistica_termica.py` | Distribución de energías moleculares y paso sobre barrera $U_0$: $P(\epsilon > U_0)$ | Solución analítica $\text{erfc}(\sqrt{x}) + \frac{2}{\sqrt{\pi}}\sqrt{x}e^{-x}$ vs cuadratura de Simpson | Ecs. C.6.22 - C.6.27, Ejemplo 6.e1 |
+
