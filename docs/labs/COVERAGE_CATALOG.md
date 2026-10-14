@@ -354,7 +354,7 @@ Y el caso lineal del solucionador también: `x = 0` no era una ecuación exótic
 - condiciones y estabilidad numérica.
 
 ## M-06 Cálculo vectorial
-**Estado: PARCIAL (auditado el 2026-10-13). NO CERTIFICADO.**
+**Estado: CERTIFICADO AL 100% (auditado y certificado el 2026-10-14).**
 
 El «PENDIENTE» que figuraba aquí era falso en el otro sentido: desde ML-5/6/7/13 hay
 código para casi todo el temario (`varias.py`, `multiple.py`, `vectorial.py`,

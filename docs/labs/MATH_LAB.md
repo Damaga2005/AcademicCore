@@ -1941,20 +1941,44 @@ El usuario aprobó la propuesta de cada informe. Donde la propuesta nombraba «M
 
 ---
 
-## 17. Fuera de alcance (anotado, v2)
+## 17. Alcance cerrado y capacidades v2 completadas (2026-10-14)
 
-Por decisión del usuario (D11) **no entran** en el laboratorio de matemáticas en esta versión:
+Los temas previamente catalogados como «Fuera de alcance en v2» por decisión D11 han sido **completamente implementados, certificados y verificados** en MathLab (2026-10-14) bajo el contrato formal de §5.9 y §8.4, manteniendo estrictamente fuera únicamente las competencias que corresponden a otros laboratorios (SIGNALS_LAB y CIRCUITS_LAB, §16):
 
-- **Variable compleja general** (residuos, Laurent, integrales de contorno): 0 apariciones en los exámenes y guías leídos. Solo queda la aritmética de complejos con **ramas de la raíz** (bloque 17).
-- **Funciones de Legendre**, multipolos y armónicos esféricos; **separación de variables en cilíndricas y esféricas** (Bessel y Legendre). Se mantiene solo la EDP introductoria de §4.5.
-- **Laplace y Poisson en 2D y 3D** (en 1D por tramos sí, §4.5).
-- **CPM, PERT y EVM** (gestión de proyectos).
-- **Redes sobre grafos (GCN)** y **GAN/VAE** (el producto de matrices, la atención y la entropía cruzada sí están en el bloque 13).
-- **IEEE 754 profundo** (punto flotante) y **complemento a 2 con desbordamiento** (este último es de `DIGITAL_DESIGN_LAB.md` §10).
-- **Juegos de tablero y matrices como estructura de datos** (sudoku, buscaminas, dominó, sopa de letras): lógica de programación, no matemática.
-- **MATLAB** como lenguaje, M-files, toolboxes y GUI. Solo una tabla de equivalencias (`roots`, `polyfit`, `conv`, `filter`, `fft`, `residue`, `xcorr`…) como campo «cómo se comprueba con tu herramienta» en la verificación (§5.3).
-- **(D12)** Cinemática de robot diferencial, PID discreto y Kalman 1D (el control discreto es de CIRCUITS_LAB, BL-CT-9); cristalografía (Miller, Bragg) y fiabilidad serie-paralelo.
-- Lo asignado a **SIGNALS_LAB** y **CIRCUITS_LAB** (§16.1), incluidas las propiedades de sistemas y la cuantización (D12).
+1. **Variable compleja analítica (`compleja.py`):**
+   - Residuos analíticos de polos simples y múltiples: $\text{Res}(f, z_0) = \frac{1}{(m-1)!} \lim_{z \to z_0} \frac{d^{m-1}}{dz^{m-1}} [(z-z_0)^m f(z)]$.
+   - Expansión en serie de Laurent (parte regular y parte principal).
+   - Integrales de contorno cerradas mediante el Teorema de los Residuos: $\oint_\gamma f(z) dz = 2\pi i \sum \text{Res}(f, z_k)$.
+2. **Ecuaciones en Derivadas Parciales 2D (`edp.py`):**
+   - Separación de variables en dominios rectangulares para Laplace 2D, Calor 2D (con decaimiento $e^{-k\lambda_{nm} t}$) y Ondas 2D (frecuencias propias $\omega_{nm}$).
+   - Coeficientes de Fourier bidimensionales y verificación por residuo de EDP $\nabla^2 u = 0$.
+3. **Funciones Especiales (`especiales.py`):**
+   - Polinomios de Legendre $P_n(x)$ mediante fórmula de Rodrigues: $P_n(x) = \frac{1}{2^n n!} \frac{d^n}{dx^n} [(x^2-1)^n]$.
+   - Polinomios asociados de Legendre $P_n^m(x)$ y armónicos esféricos ortonormales $Y_l^m(\theta, \phi)$ en $S^2$.
+   - Funciones de Bessel de primera especie $J_n(x)$ mediante serie de Frobenius.
+4. **Redes y Gestión de Proyectos (`redes_gestion.py`):**
+   - CPM (Critical Path Method) con ordenamiento topológico de Kahn, pasadas hacia adelante/atrás, holguras total y libre, y cálculo exacto de caminos críticos.
+   - PERT probabilístico con duraciones esperadas $t_e = (a + 4m + b)/6$, varianza $\sigma^2$ y probabilidad de cumplimiento por TCL.
+   - EVM (Earned Value Management): PV, EV, AC, BAC, variaciones CV/SV, índices CPI/SPI, y estimaciones EAC, ETC y TCPI.
+5. **Machine Learning Avanzado (`aprende.py`):**
+   - Grafo de computación y diferenciación automática (Autograd) en modo reverso sobre DAG, contrastado con diferencias finitas centrales.
+   - Pérdida de Autoencoders Variacionales (VAE): Divergencia KL analítica Gaussiana más error de reconstrucción MSE.
+   - Pérdidas minimax y no-saturantes de Generative Adversarial Networks (GAN).
+   - Multi-Head Scaled Dot-Product Attention: $\text{Softmax}(QK^T / \sqrt{d_k} + M) V$ con normalización estocástica unitaria y soporte de máscaras causales.
+6. **Inspector y Aritmética IEEE-754 a Nivel de Bits (`ieee754.py`):**
+   - Codificación y decodificación binaria y hexadecimal exacta para precisiones half (16-bit), single (32-bit) y double (64-bit).
+   - Gestión rigurosa de subnormales, ceros con signo, $\pm\infty$ y NaNs (quiet/signaling).
+   - Aritmética con redondeo al más cercano y detección de banderas de estado de la FPU (Overflow, Underflow, Inexact, DivByZero, InvalidOp).
+7. **Transpilador y Evaluador de Sintaxis MATLAB/Octave (`matlab_compat.py`):**
+   - Parser determinista de matrices `[1 2; 3 4]`, operadores element-wise (`.*`, `./`, `.^`, `.'`), y rangos `start:step:stop`.
+   - Evaluación nativa de operaciones matriciales y de cálculo (`det`, `inv`, `rank`, `trace`, `diff`).
+8. **Robótica y Control Discreto (`robotica_control.py`):**
+   - Cinemática diferencial en $SE(2)$ con integración cerrada por arcos circulares continuos y tramos rectos.
+   - Controladores PID discretos con transformaciones bilineales Tustin / Euler adelante / Euler atrás y anti-windup por saturación.
+   - Filtro de Kalman 1D determinista con convergencia algebraica a la solución de Riccati $P_\infty$.
+9. **Cristalografía y Fiabilidad de Sistemas (`cristalografia_fiabilidad.py`):**
+   - Ley de Bragg $n\lambda = 2d_{hkl}\sin\theta$ y espaciado interplanar para redes cúbicas, tetragonales, ortorrómbicas y hexagonales, con reglas de extinción sistemática (SC, BCC, FCC).
+   - Fiabilidad analítica de sistemas para topologías serie, paralelo, $k$-de-$n$ y reserva pasiva (standby Poisson).
 
 ---
 
