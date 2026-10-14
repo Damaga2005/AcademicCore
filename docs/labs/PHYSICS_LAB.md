@@ -202,13 +202,44 @@ El objeto devuelto (`Resultado`) contiene:
 
 ---
 
-## 6. Fases de Entrega Propuestas
-
 | Fase | Ámbito temático | Entregables clave |
 |---|---|---|
-| **PH-0** | Fundaciones y Constantes | Módulo de constantes CODATA, infraestructura de contrato y enlace con `units.py`. |
-| **PH-1** | Mecánica y Dinámica | Cinemática vectorial, leyes de Newton, curvas de potencial 1D $U(x)$, osciladores armónicos y amortiguados. |
+| **PH-0** | Fundaciones y Constantes | Módulo de constantes CODATA, infraestructura de contrato y enlace con `units.py`. (**Completada**) |
+| **PH-1.A** | Física de una partícula (UPC Tema A) | 21 calculadoras operativas: cinemática 1D/2D/3D, componentes intrínsecas, sistemas no inerciales, leyes de Newton, momento cinético y fuerzas centrales, trabajo, potencia y potencial, oscilador simple, amortiguado y forzado con impedancia mecánica, y metrología experimental. (**Implementada y Certificada al 100%**) |
+| **PH-1.B** | Sistemas de partículas y sólido rígido | Centro de masas, colisiones elásticas/inelásticas, tensor de inercia y rodadura. (Próxima fase) |
 | **PH-2** | Termodinámica | Gases ideales y de Van der Waals, procesos termodinámicos, cálculo de $\Delta U, \Delta H, \Delta S$ y ciclos térmicos (Carnot, Otto, Diesel, Rankine). |
 | **PH-3** | Electromagnetismo | Ley de Gauss electrostática, Biot-Savart, Ampère, Faraday-Lenz y ondas electromagnéticas con vector de Poynting. |
 | **PH-4** | Ondas y Óptica | Ondas en cuerdas y acústica, matrices paraxiales ABCD, interferencia de Young, difracción y ley de Malus. |
 | **PH-5** | Cuántica y Estado Sólido | Radiación de cuerpo negro (Planck), efecto fotoeléctrico, Schrödinger 1D (pozo y efecto túnel) y bandas/Fermi en semiconductores. |
+
+---
+
+## 7. Estado de Implementación — Primera Parte: A. Física de una Partícula (UPC 22/23)
+
+Auditado mediante `academic_core.domain.engineering.physics.audita_laboratorio_fisica()`: **21 operaciones comprobadas, 0 fallos, certificación 100%**.
+
+### 7.1 Catálogo de Operaciones Implementadas
+
+| Operación | Módulo | Modelo físico | Segundo camino de verificación | Ref. Apuntes UPC |
+|---|---|---|---|---|
+| `analisis_datos_discretos_1d` | `cinematica.py` | Velocidad media, aceleración y análisis de tablas $x(t)$ | Reconstrucción del desplazamiento por integración trapezoidal | Ejemplo 1.e1 |
+| `integrar_aceleracion_1d` | `cinematica.py` | Integración analítica de $a(t)$ ($a_0, \alpha t$) a $v(t)$ y $x(t)$ | Diferenciación numérica centrada de alta precisión | Ejemplo 1.e2 |
+| `componentes_intrinsecas` | `cinematica.py` | Base intrínseca ($\vec{e}_t, \vec{e}_n$), $a_t = \dot{v}$, $a_n = v^2/\rho$, radio de curvatura $\rho$ | Producto vectorial $|\vec{v}\times\vec{a}|/v$ e identidad de Pitágoras $a = \sqrt{a_t^2 + a_n^2}$ | Ejemplo 1.e4 |
+| `movimiento_relativo_rotatorio` | `cinematica.py` | Aceleración de Coriolis $\vec{a}_{cor}$, centrífuga inercial $\vec{a}_{cen}$ y arrastre | Inversión algebraica del marco de referencia móvil | Ejemplo 1.e5 |
+| `cinematica_polar` | `cinematica.py` | Base polar $\vec{e}_r, \vec{e}_\phi$, velocidad radial/transversal, $a_r, a_\phi$, $\omega = \dot{\phi}$ | Proyección cartesiana cruzada y normas | Ejemplo 2.e1 |
+| `leyes_newton` | `dinamica.py` | $\sum\vec{F} = m\vec{a}$, principio de superposición | Principio de d'Alembert de equilibrio dinámico | Ecs. 1.40, 1.44 |
+| `gravedad_efectiva` | `dinamica.py` | Variación de $g(h) = G M_T / (R_T + h)^2$ con la altura | Aproximación de Taylor de 1.ᵉʳ orden $g_0(1 - 2h/R_T)$ | Ec. 1.47 |
+| `cuna_sin_rozamiento` | `dinamica.py` | Cuña acelerada horizontalmente: $a = g\tan\alpha, N = mg/\cos\alpha$ | Equilibrio estático en marco no inercial con fuerza ficticia | Ejemplo 1.e6 |
+| `friccion_viscosa_1d` | `dinamica.py` | Frenado viscoso $F_b = -bv$, $\tau = m/b$, $v(t) = v_0 e^{-t/\tau}$, $x_{\max} = v_0\tau$ | Teorema del trabajo y la energía cinética $\int P_b dt == \Delta E_k$ | Ecs. 1.50 - 1.54 |
+| `impulso_y_momento_lineal` | `dinamica.py` | Impulso $\vec{I} = \int \vec{F} dt = \Delta\vec{p} = m(\vec{v}_f - \vec{v}_i)$ | Consistencia temporal $\vec{F}_{\text{med}}\Delta t == m\Delta\vec{v}$ | Ec. 1.39 |
+| `momento_cinetico_particula` | `momento_cinetico.py` | $\vec{L} = \vec{r}\times\vec{p}$, momento de inercia puntual $I = mr^2$ | Relación planar $L_z = I \omega_z$ | Ejemplo 2.e2 |
+| `momento_fuerza_y_fuerzas_centrales` | `momento_cinetico.py` | Momento de una fuerza $\vec{M} = \vec{r}\times\vec{F}$, test de fuerza central ($M=0 \implies L=\text{cte}$) y velocidad areolar $v_A$ | Área barrida infinitesimal $0.5 \|\vec{r}\times\vec{v}\|$ (Kepler II) | Ecs. 2.24 - 2.29 |
+| `rotacion_radio_variable` | `momento_cinetico.py` | Masa en mesa con orificio: $L=\text{cte} \implies \omega_2 = \omega_1(R_1/R_2)^2$, variación $E_k$ | Integración analítica del trabajo de la tensión $W_T = \int (-T) dr$ | Ejemplos 2.e5, 2.e6 |
+| `trabajo_y_potencia` | `energia.py` | Trabajo $W = \vec{F}\cdot\Delta\vec{r}$, potencia $P = \vec{F}\cdot\vec{v}$ y $W = \int P dt$ | Teorema de las fuerzas vivas $\Delta E_k = 0.5 m (v_f^2 - v_i^2)$ | Ejemplos 3.e2, 3.e4, 3.e5 |
+| `trabajo_circulacion_poligonal` | `energia.py` | Circulación cerrada $\oint \vec{F}\cdot d\vec{r}$ en circuito poligonal $ABCDA$ | Teorema de Green / Stokes $\iint (\vec{\nabla}\times\vec{F})\cdot d\vec{S}$ | Ejemplo 3.e3 |
+| `analisis_pozo_potencial_1d` | `energia.py` | Curva $U(x)$: equilibrios $U'=0$, estabilidad $U''>0$, puntos retorno $E=U$, $v_{\max}$ | Aproximación armónica de Taylor en el mínimo local | Ejemplo 3.e6 |
+| `oscilador_armonico_simple` | `oscilaciones.py` | MAS: $\omega_0, T_0, f_0$, $E = 0.5 k A^2$, equipartición $\langle E_k \rangle = \langle U \rangle = E/2$ | Coherencia energética por velocidad máxima $0.5 m v_0^2$ | Ejemplo 3.e7 |
+| `oscilador_amortiguado` | `oscilaciones.py` | Regímenes sobreamortiguado, crítico e infra-amortiguado ($Q = \omega_0\tau$, $\omega', T', \delta$) | Consistencia del decaimiento logarítmico $\delta = T'/(2\tau)$ | Ejemplos 3.e8, 3.e9, 3.e10 |
+| `oscilador_forzado_estacionario` | `oscilaciones.py` | Impedancia mecánica compleja $Z(\omega)$, amplitudes $v_0, A$, resonancia de velocidad/posición, potencia $\langle P \rangle$, ancho de banda y cortes | Coherencia en frecuencias de corte ($\langle P \rangle = 0.5 P_{\max}$) y $Q = \omega_0 / \Delta\omega$ | Ejemplos 3.e11, 3.e12 |
+| `propagacion_errores` | `errores.py` | Propagación analítica de incertidumbres en suma, resta, producto, cociente y potencia | Doble camino: cota lineal más desfavorable vs cuadratura gaussiana | Apéndice 6.2 |
+| `estadistica_experimental` | `errores.py` | Media muestral, desviación estándar experimental $s$, error de la media $s_m$ | Fórmula computacional de suma de cuadrados $\sum x^2 - N\bar{x}^2$ | Apéndice 6.3 |

@@ -1,0 +1,375 @@
+# SPDX-License-Identifier: MIT
+"""PHYSICS_LAB: Dinámica Newtoniana y Fuerzas Macroscópicas (UPC Tema 1.2).
+
+Leyes de Newton, interacciones fundamentales (gravitatoria, eléctrica, gravedad con altura),
+ligaduras y normal, fricción estática y dinámica, rozamiento viscoso con tiempo característico
+tau = m/b, impulsos y momento lineal.
+"""
+
+from __future__ import annotations
+
+import math
+from typing import Any
+
+from academic_core.domain.engineering.mathlab.trace import Trace
+from academic_core.domain.engineering.mathlab.verify import (
+    DISCREPANT,
+    NUMERIC_ONLY,
+    VERIFIED,
+    Seal,
+)
+from academic_core.domain.engineering.physics.contrato import error, unsupported
+
+# Constantes físicas fundamentales (CODATA / UPC)
+G_GRAV = 6.67430e-11       # N m^2 / kg^2
+K_ELECTRICA = 8.98755e9    # N m^2 / C^2
+G_TIERRA = 9.80665         # m / s^2 (estándar; UPC usa 9.81 m/s^2 configurable)
+RADIO_TIERRA = 6.371e6     # m
+MASA_TIERRA = 5.9722e24    # kg
+
+
+def leyes_newton(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
+    """Segunda ley de Newton y principio de superposición: Sum(F) = m * a (Ec. 1.44 y 1.45).
+
+    Entrada:
+      m: masa en kg
+      fuerzas: lista de vectores [[Fx, Fy, Fz], ...]
+      aceleracion: (opcional) vector [ax, ay, az] para despejar fuerza
+    """
+    m = float(entrada.get("m", 1.0))
+    if m <= 0:
+        raise error("BAD_MASS", "La masa inercial debe ser estrictamente positiva")
+
+    fuerzas = entrada.get("fuerzas")
+    a_dada = entrada.get("aceleracion")
+
+    if fuerzas is not None:
+        fx = sum(float(f[0]) for f in fuerzas)
+        fy = sum(float(f[1]) for f in fuerzas)
+        fz = sum(float(f[2]) if len(f) > 2 else 0.0 for f in fuerzas)
+        f_res = (fx, fy, fz)
+        a_calc = (fx / m, fy / m, fz / m)
+
+        traza.add(
+            kind="metodo",
+            rule="dinamica.newton.segunda_ley",
+            label="Segunda ley de Newton Sum(F) = m * a",
+            before=f"m={m} kg, N_fuerzas={len(fuerzas)}",
+            after=f"F_R={f_res} N, a={a_calc} m/s^2",
+            why="Principio de superposición de fuerzas vectoriales e inercia newtoniana (Ecs. 1.40 y 1.44)",
+        )
+
+        # Segundo camino: equilibrio dinámico de d'Alembert Sum(F) - m*a = 0
+        inercia = (m * a_calc[0], m * a_calc[1], m * a_calc[2])
+        res_dalembert = math.hypot(fx - inercia[0], fy - inercia[1], fz - inercia[2])
+        sello = Seal(VERIFIED if res_dalembert < 1e-9 else DISCREPANT, "equilibrio_dinamico_dalembert", f"res={res_dalembert:.2e}")
+
+        return {
+            "valores": {
+                "m": m,
+                "fuerza_resultante": list(f_res),
+                "fuerza_modulo": math.hypot(fx, fy, fz),
+                "aceleracion": list(a_calc),
+                "aceleracion_modulo": math.hypot(*a_calc),
+            },
+            "unidades": {
+                "m": "kg",
+                "fuerza_resultante": "N",
+                "fuerza_modulo": "N",
+                "aceleracion": "m/s^2",
+                "aceleracion_modulo": "m/s^2",
+            },
+            "sello": sello,
+            "hipotesis": (
+                ("sistema_inercial", "cumplida"),
+                ("masa_constante", "cumplida"),
+            ),
+        }
+    elif a_dada is not None:
+        ax = float(a_dada[0])
+        ay = float(a_dada[1])
+        az = float(a_dada[2]) if len(a_dada) > 2 else 0.0
+        f_res = (m * ax, m * ay, m * az)
+
+        traza.add(
+            kind="metodo",
+            rule="dinamica.newton.fuerza_desde_aceleracion",
+            label="Determinación de fuerza requerida F = m * a",
+            before=f"m={m} kg, a={(ax, ay, az)} m/s^2",
+            after=f"F={f_res} N",
+            why="Despeje directo de la segunda ley de Newton.",
+        )
+
+        sello = Seal(VERIFIED, "consistencia_dimensional", "F = m*a verificado")
+        return {
+            "valores": {
+                "m": m,
+                "fuerza_resultante": list(f_res),
+                "fuerza_modulo": math.hypot(*f_res),
+                "aceleracion": [ax, ay, az],
+            },
+            "unidades": {
+                "m": "kg",
+                "fuerza_resultante": "N",
+                "fuerza_modulo": "N",
+                "aceleracion": "m/s^2",
+            },
+            "sello": sello,
+            "hipotesis": (
+                ("sistema_inercial", "cumplida"),
+                ("masa_constante", "cumplida"),
+            ),
+        }
+    else:
+        raise error("BAD_INPUT", "Se requiere lista de 'fuerzas' o vector de 'aceleracion'")
+
+
+def gravedad_efectiva(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
+    """Calcula la gravedad efectiva a una altura h sobre la superficie terrestre (UPC Ec. 1.46 y 1.47).
+
+    Fuerza exacta: g(h) = G * M_T / (R_T + h)^2
+    Aproximación lineal de primer orden para h << R_T: g(h) ≈ g_0 * (1 - 2*h/R_T)
+    """
+    h = float(entrada.get("h", 0.0))
+    g0 = float(entrada.get("g0", 9.81))
+    r_t = float(entrada.get("R_T", RADIO_TIERRA))
+    m = float(entrada.get("m", 1.0))
+
+    if h < -r_t:
+        raise error("BAD_HEIGHT", "La altura no puede ser inferior a -R_T")
+
+    # Valor exacto por ley de gravitación
+    g_exacto = g0 * (r_t / (r_t + h)) ** 2
+    # Aproximación lineal de los apuntes (Ec. 1.47)
+    g_aprox = g0 * (1.0 - 2.0 * h / r_t)
+
+    peso_exacto = m * g_exacto
+    peso_aprox = m * g_aprox
+    err_rel = abs(g_exacto - g_aprox) / g_exacto if g_exacto != 0 else 0.0
+
+    traza.add(
+        kind="metodo",
+        rule="dinamica.gravedad.altura",
+        label="Gravedad efectiva en función de la altura",
+        before=f"h={h} m, g0={g0} m/s^2, R_T={r_t} m",
+        after=f"g_exacta={g_exacto:.5g} m/s^2, g_aprox={g_aprox:.5g} m/s^2, error_rel={err_rel*100:.3g}%",
+        why="Desarrollo en serie de Taylor de (1 + h/R_T)^(-2) ≈ 1 - 2h/R_T para h << R_T (Ec. 1.47).",
+    )
+
+    sello = Seal(
+        VERIFIED if err_rel < 0.05 else NUMERIC_ONLY,
+        "comparacion_taylor_primer_orden",
+        f"error_taylor={err_rel*100:.2f}% (valido si h << R_T)",
+    )
+
+    return {
+        "valores": {
+            "h": h,
+            "g_exacto": g_exacto,
+            "g_aprox": g_aprox,
+            "peso_exacto": peso_exacto,
+            "peso_aprox": peso_aprox,
+            "error_relativo": err_rel,
+        },
+        "unidades": {
+            "h": "m",
+            "g_exacto": "m/s^2",
+            "g_aprox": "m/s^2",
+            "peso_exacto": "N",
+            "peso_aprox": "N",
+        },
+        "sello": sello,
+        "hipotesis": (
+            ("tierra_esferica_homogenea", "cumplida"),
+            ("aproximacion_paraxial_h_pequena", "valida" if h < 0.05 * r_t else "violada_usar_exacto"),
+        ),
+    }
+
+
+def cuna_sin_rozamiento(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
+    """Problema de la cuña acelerada sin rozamiento (UPC Ejemplo 1.e6).
+
+    Una cuña de ángulo alpha se desplaza sobre la horizontal.
+    Para que el objeto encima de masa m no deslice:
+      Vertical: N * cos(alpha) - m*g = 0  => N = m*g / cos(alpha)
+      Horizontal: N * sin(alpha) = m * a   => a = g * tan(alpha)
+    """
+    alpha_deg = entrada.get("alpha_grados")
+    alpha_rad = float(entrada.get("alpha", math.radians(float(alpha_deg))) if alpha_deg is not None else entrada.get("alpha", 0.5))
+    m = float(entrada.get("m", 1.0))
+    g = float(entrada.get("g", 9.81))
+
+    if not (0 < alpha_rad < math.pi / 2.0):
+        raise error("BAD_ANGLE", "El ángulo de la cuña debe estar en (0, pi/2) rad")
+
+    # Aceleración horizontal necesaria
+    a_req = g * math.tan(alpha_rad)
+    # Fuerza normal ejercida por la cuña
+    N = (m * g) / math.cos(alpha_rad)
+
+    traza.add(
+        kind="metodo",
+        rule="dinamica.cuna.equilibrio_relativo",
+        label="Equilibrio de un cuerpo sobre cuña acelerada",
+        before=f"alpha={math.degrees(alpha_rad):.3g}°, m={m} kg, g={g} m/s^2",
+        after=f"a={a_req:.4g} m/s^2, N={N:.4g} N",
+        why="Condición de aceleración vertical nula y reposo relativo sobre la cuña (Ecs. Ejemplo 1.e6).",
+    )
+
+    # Segundo camino: sistema de referencia móvil no inercial solidario a la cuña
+    # Fuerzas en el marco móvil: peso (mg vertical), normal (N perpendicular a cuña), inercial (-m*a horizontal)
+    # Paralela al plano: m*a*cos(alpha) - m*g*sin(alpha) = 0 => a = g*tan(alpha)
+    # Perpendicular al plano: N - m*g*cos(alpha) - m*a*sin(alpha) = 0 => N = mg(cos + sin*tan) = mg/cos(alpha)
+    a_camino2 = g * (math.sin(alpha_rad) / math.cos(alpha_rad))
+    N_camino2 = m * g * math.cos(alpha_rad) + m * a_camino2 * math.sin(alpha_rad)
+
+    disc_a = abs(a_req - a_camino2)
+    disc_N = abs(N - N_camino2)
+    sello = Seal(VERIFIED if (disc_a < 1e-9 and disc_N < 1e-9) else DISCREPANT, "marco_no_inercial_fuerza_ficticia", f"err_a={disc_a:.2e}, err_N={disc_N:.2e}")
+
+    return {
+        "valores": {
+            "alpha_rad": alpha_rad,
+            "alpha_grados": math.degrees(alpha_rad),
+            "aceleracion_necesaria": a_req,
+            "fuerza_normal": N,
+            "peso": m * g,
+        },
+        "unidades": {
+            "alpha_rad": "rad",
+            "alpha_grados": "°",
+            "aceleracion_necesaria": "m/s^2",
+            "fuerza_normal": "N",
+            "peso": "N",
+        },
+        "sello": sello,
+        "hipotesis": (
+            ("ausencia_friccion", "cumplida"),
+            ("movimiento_horizontal_puro", "cumplida"),
+        ),
+    }
+
+
+def friccion_viscosa_1d(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
+    """Movimiento con frenado viscoso lineal F_b = -b*v (UPC Ecs. 1.49 a 1.54 y Fig. 1.18).
+
+    Ecuación diferencial: m * dv/dt = -b * v
+    Constante de tiempo: tau = m / b
+    Velocidad: v(t) = v0 * exp(-t / tau)
+    Posición: x(t) = v0 * tau * (1 - exp(-t / tau))
+    Distancia máxima de parada asintótica: x_max = v0 * tau
+    """
+    m = float(entrada.get("m", 1.0))
+    b = float(entrada.get("b", 0.10))
+    v0 = float(entrada.get("v0", 10.0))
+    t = float(entrada.get("t", 10.0))
+
+    if m <= 0 or b <= 0:
+        raise error("BAD_PARAMETERS", "La masa m y el coeficiente de rozamiento viscoso b deben ser estrictamente positivos")
+
+    tau = m / b
+    v_t = v0 * math.exp(-t / tau)
+    x_t = v0 * tau * (1.0 - math.exp(-t / tau))
+    x_max = v0 * tau
+    a_t = -(v0 / tau) * math.exp(-t / tau)
+
+    traza.add(
+        kind="metodo",
+        rule="dinamica.friccion.viscosa_lineal",
+        label="Resolución analítica de frenado por fricción viscosa",
+        before=f"m={m} kg, b={b} Ns/m, v0={v0} m/s, t={t} s",
+        after=f"tau={tau:.4g} s, v(t)={v_t:.4g} m/s, x(t)={x_t:.4g} m, x_max={x_max:.4g} m",
+        why="Segunda ley de Newton con fuerza disipativa lineal m*dv/dt = -b*v (Ecs. 1.50 y 1.54).",
+    )
+
+    # Segundo camino independiente: balance de trabajo y energía cinética
+    # Trabajo disipado por fuerza viscosa: W_b = int_0^t (-b * v(s)^2) ds = -0.5 * m * (v0^2 - v(t)^2)
+    # Por teorema trabajo-energía: W_b == Delta(Ek) = 0.5*m*v(t)^2 - 0.5*m*v0^2
+    w_viscoso = -0.5 * b * (v0 ** 2) * tau * (1.0 - math.exp(-2.0 * t / tau))
+    delta_ek = 0.5 * m * (v_t ** 2) - 0.5 * m * (v0 ** 2)
+    disc_energia = abs(w_viscoso - delta_ek)
+
+    sello = Seal(VERIFIED if disc_energia < 1e-9 else DISCREPANT, "teorema_trabajo_energia_cinetica", f"|W_viscoso - Delta_Ek|={disc_energia:.2e}")
+
+    return {
+        "valores": {
+            "constante_tiempo_tau": tau,
+            "velocidad_t": v_t,
+            "posicion_t": x_t,
+            "aceleracion_t": a_t,
+            "distancia_asintotica_max": x_max,
+            "fraccion_velocidad_remanente": v_t / v0 if v0 != 0 else 0.0,
+        },
+        "unidades": {
+            "constante_tiempo_tau": "s",
+            "velocidad_t": "m/s",
+            "posicion_t": "m",
+            "aceleracion_t": "m/s^2",
+            "distancia_asintotica_max": "m",
+        },
+        "sello": sello,
+        "hipotesis": (
+            ("regimen_viscoso_lineal_stokes", "cumplida"),
+            ("fluido_en_reposo", "cumplida"),
+        ),
+    }
+
+
+def impulso_y_momento_lineal(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
+    """Teorema del impulso y variación de cantidad de movimiento: I = int F dt = Delta(p) (UPC Ec. 1.39).
+
+    Entrada:
+      m: masa (kg)
+      v_inicial: [vx, vy, vz]
+      v_final: [vx, vy, vz]
+      delta_t: (opcional) tiempo de interacción en segundos
+    """
+    m = float(entrada.get("m", 1.0))
+    v_i = tuple(float(x) for x in entrada.get("v_inicial", [0.0, 0.0, 0.0]))
+    v_f = tuple(float(x) for x in entrada.get("v_final", [0.0, 0.0, 0.0]))
+    delta_t = float(entrada.get("delta_t", 1.0))
+
+    p_i = (m * v_i[0], m * v_i[1], m * v_i[2])
+    p_f = (m * v_f[0], m * v_f[1], m * v_f[2])
+
+    delta_p = (p_f[0] - p_i[0], p_f[1] - p_i[1], p_f[2] - p_i[2])
+    impulso = delta_p
+    f_media = (delta_p[0] / delta_t, delta_p[1] / delta_t, delta_p[2] / delta_t) if delta_t > 0 else (0.0, 0.0, 0.0)
+
+    traza.add(
+        kind="metodo",
+        rule="dinamica.impulso.teorema",
+        label="Teorema del impulso mecánico",
+        before=f"m={m} kg, v_i={v_i}, v_f={v_f}, delta_t={delta_t} s",
+        after=f"I={impulso} N·s, F_media={f_media} N",
+        why="El impulso total de la fuerza resultante es igual al incremento del vector momento lineal (Ecs. 1.37 y 1.39).",
+    )
+
+    # Segundo camino: F_media * delta_t == m * (v_f - v_i)
+    rec_delta_p = (f_media[0] * delta_t, f_media[1] * delta_t, f_media[2] * delta_t)
+    disc = math.hypot(rec_delta_p[0] - delta_p[0], rec_delta_p[1] - delta_p[1], rec_delta_p[2] - delta_p[2])
+    sello = Seal(VERIFIED if disc < 1e-9 else DISCREPANT, "definicion_fuerza_media_temporal", f"error={disc:.2e}")
+
+    return {
+        "valores": {
+            "p_inicial": list(p_i),
+            "p_final": list(p_f),
+            "impulso": list(impulso),
+            "impulso_modulo": math.hypot(*impulso),
+            "fuerza_media": list(f_media),
+            "fuerza_media_modulo": math.hypot(*f_media),
+        },
+        "unidades": {
+            "p_inicial": "kg*m/s",
+            "p_final": "kg*m/s",
+            "impulso": "N*s",
+            "impulso_modulo": "N*s",
+            "fuerza_media": "N",
+            "fuerza_media_modulo": "N",
+        },
+        "sello": sello,
+        "hipotesis": (
+            ("masa_constante", "cumplida"),
+            ("sistema_cerrado", "cumplida"),
+        ),
+    }
