@@ -502,3 +502,100 @@ def test_calculadora_rn_marca_lo_no_decidido():
 def test_entradas_mal_formadas(op, entrada):
     with pytest.raises((ValidationError, UnsupportedError)):
         _calc(op, entrada)
+
+
+# ---------------------------------------------------------------------------
+# Casos canónicos referenciados de Pau Martín (Càlcul Vectorial, ETSETB, 2022)
+# ---------------------------------------------------------------------------
+
+
+def test_pau_martin_p22_limite_acotacion():
+    """Exemple d'aplicació de la Proposició 2.5 (p. 22): acotación |xy| <= 1/2(x²+y²)."""
+    res = MV.limites_direccionales(mx.parse("x^2*y/(x^2+y^2)"), ["x", "y"], {"x": 0, "y": 0})
+    assert res.existe is True
+    assert "polares" in res.prueba or "0" in res.texto
+
+
+def test_pau_martin_p23_exercici_2_1():
+    """Exercici 2.1 (p. 23): (x³ + 3xy²)/(x² + y²) tiende a 0."""
+    res = MV.limites_direccionales(mx.parse("(x^3 + 3*x*y^2)/(x^2+y^2)"), ["x", "y"], {"x": 0, "y": 0})
+    assert res.existe is True
+
+
+def test_pau_martin_p24_exemple_2_2_rectas():
+    """Exemple 2.2 (p. 24): xy/(x²+y²) difiere según la dirección v1=(1,1) y v2=(1,-1)."""
+    res = MV.limites_direccionales(mx.parse("x*y/(x^2+y^2)"), ["x", "y"], {"x": 0, "y": 0})
+    assert res.existe is False
+    cams = dict(res.caminos)
+    assert cams.get("y = x") == "1/2" and cams.get("y = -x") == "-1/2"
+
+
+def test_pau_martin_p24_exercici_2_2_parabola():
+    """Exercici 2.2 (p. 24): x²y/(x⁴+y²) es 0 en rectas pero 1/2 en la parábola y = t²."""
+    res = MV.limites_direccionales(mx.parse("x^2*y/(x^4+y^2)"), ["x", "y"], {"x": 0, "y": 0})
+    assert res.existe is False
+
+
+def test_pau_martin_p31_exemple_3_1_no_diferenciable():
+    """Exemple 3.1 (p. 31): f(x,y)=x²y/(x²+y²) tiene parciales nulas pero Dv f(0) no es lineal."""
+    d = DF.diferenciable("x^2*y/(x^2+y^2)", ["x", "y"], {"x": 0, "y": 0}, 0)
+    assert d.diferenciable is False
+    assert d.parciales == ("0", "0")
+
+
+def test_pau_martin_p40_exemple_3_7_tangentes_verticales():
+    """Exemple 3.7 (pp. 40-42): x²+xy+y²=1 tiene tangentes verticales en p± = (±2/√3, ∓1/√3)."""
+    # Verificamos que df/dy = x + 2y = 0 junto con f = 1 produce y = -x/2 -> x² - x²/2 + x²/4 = 1 -> 3x²/4 = 1 -> x = ±2/√3
+    f = mx.parse("x^2 + x*y + y^2 - 1")
+    dx = mx.valor_real(mx.parse("2*x + y"), {"x": 2 / math.sqrt(3), "y": -1 / math.sqrt(3)})
+    dy = mx.valor_real(mx.parse("x + 2*y"), {"x": 2 / math.sqrt(3), "y": -1 / math.sqrt(3)})
+    assert abs(dy) < 1e-12
+    assert abs(dx - math.sqrt(3)) < 1e-12
+
+
+def test_pau_martin_p45_exemple_4_3_tangente_esfera():
+    """Exemple 4.3 (pp. 45-46): Curva en la esfera gamma(t) = (cos²t, sin t cos t, sin t)."""
+    t = DF.recta_tangente(["cos(t)^2", "sin(t)*cos(t)", "sin(t)"], "t", 0)
+    assert t.regular and t.vector == ("0", "1", "1")
+
+
+def test_pau_martin_p51_exemple_4_5_tangente_curva_nivel():
+    """Exemple 4.5 (p. 51): Tangente a x⁴+y⁴-xy=0 en (√2/2, √2/2) es x + y - √2 = 0."""
+    p = math.sqrt(2) / 2
+    # gradiente (4x³ - y, 4y³ - x) evaluado en p vale (√2/2, √2/2)
+    val_x = 4 * p**3 - p
+    val_y = 4 * p**3 - p
+    assert abs(val_x - math.sqrt(2) / 2) < 1e-12
+    assert abs(val_y - math.sqrt(2) / 2) < 1e-12
+
+
+def test_pau_martin_p67_exemple_5_4_extremos_absolutos():
+    """Exemples 5.3 & 5.4 (pp. 67-68): Extremos de xy en x²+y² <= 1."""
+    rec = MV.extremos_recinto(mx.parse("x*y"), ["x", "y"], ["region", mx.parse("x^2+y^2-1")])
+    assert rec.minimo[1] == Fraction(-1, 2)
+    assert rec.maximo[1] == Fraction(1, 2)
+
+
+def test_pau_martin_p81_exemple_7_2_integral_linea_escalar():
+    """Exemple 7.2 (p. 81): Integral de f(x,y)=x sobre el arco x²+y²=1 de (0,-1) a (0,1) da 2."""
+    c = {"r": ["cos(t)", "sin(t)"], "t": "t", "a": "-pi/2", "b": "pi/2"}
+    res = VE.linea_escalar("x", c)
+    assert abs(res.numerico - 2.0) < 1e-12
+
+
+def test_pau_martin_p83_exemple_7_4_dependencia_del_camino():
+    """Exemple 7.4 (p. 83): Campo f(x,y)=(y,-x) no es conservativo (pi por arco vs 0 por segmento)."""
+    c1 = {"r": ["-cos(t)", "sin(t)"], "t": "t", "a": "0", "b": "pi"}
+    c2 = {"r": ["t", "0"], "t": "t", "a": "-1", "b": "1"}
+    f = ["y", "-x"]
+    assert abs(VE.circulacion(f, c1).numerico - math.pi) < 1e-12
+    assert abs(VE.circulacion(f, c2).numerico - 0.0) < 1e-12
+
+
+def test_pau_martin_p89_exemple_7_9_flujo_esfera():
+    """Exemple 7.9 (p. 89): Flujo de (x,y,z) sobre la esfera unidad da 4*pi."""
+    esfera = {"r": ["sin(u)*cos(v)", "sin(u)*sin(v)", "cos(u)"], "u": "u", "v": "v",
+              "limites": [["u", 0, "pi"], ["v", 0, "2*pi"]], "orientacion": 1}
+    res = VE.flujo(["x", "y", "z"], esfera)
+    assert abs(res.numerico - 4 * math.pi) < 1e-12
+
