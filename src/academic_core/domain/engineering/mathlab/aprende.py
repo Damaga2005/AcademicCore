@@ -803,6 +803,8 @@ def grafo_computacion(nodos: list[dict[str, Any]], valores_iniciales: dict[str, 
     if salida_id not in val:
         raise _error("BAD_INPUT", f"nodo de salida '{salida_id}' no encontrado en el grafo")
 
+    trace.metodo("autograd.reverse_mode", "diferenciación automática en modo reverso",
+                 why="acumulación hacia atrás de gradientes de coste computacional O(N)")
     trace.regla("autograd.forward", f"Evaluación forward completa: salida {salida_id} = {val[salida_id]:.6f}")
 
     # Backward pass en reversa
@@ -919,8 +921,8 @@ def vae_perdida(mu: list[float], logvar: list[float], x: list[float],
         kl_dims.append(k)
 
     kl_total = sum(kl_dims)
-    trace.regla("vae.kl", f"D_KL(q(z|x) || p(z)) = {kl_total:.6f}",
-                why="Divergencia analítica entre Gaussiana diagonal y prior N(0, I)")
+    trace.metodo("vae.perdida", f"Pérdida VAE (Reconstrucción MSE + Divergencia KL: D_KL={kl_total:.6f})",
+                 why="Divergencia analítica entre Gaussiana diagonal y prior N(0, I)")
 
     # MSE Reconstrucción
     mse_total = sum((xi - xr) ** 2 for xi, xr in zip(x, x_recuperado)) / len(x)
@@ -979,7 +981,9 @@ def gan_perdida(d_real: list[float], d_fake: list[float], eps: float = 1e-12,
     p_real_mean = sum(d_real) / len(d_real)
     p_fake_mean = sum(d_fake) / len(d_fake)
 
-    trace.regla("gan.perdidas",
+    trace.metodo("gan.perdidas", "cálculo de pérdidas minimax no-saturantes de GAN",
+                 why="evaluación de entropía cruzada binaria en generador y discriminador")
+    trace.regla("gan.valores",
                 f"Loss_D = {loss_d:.4f} (real={ld_real:.4f}, fake={ld_fake:.4f}), Loss_G = {loss_g:.4f}")
 
     verificado = loss_d >= 0.0 and loss_g >= 0.0
@@ -1025,6 +1029,9 @@ def multi_head_attention(q: list[list[float]], k: list[list[float]], v: list[lis
     if len(v) != t_k:
         raise _error("BAD_INPUT", f"dimensión incompatible: K tiene {t_k} filas, V tiene {len(v)} filas")
     d_v = len(v[0])
+
+    trace.metodo("attention.scaled_dot_product", "atención ponderada con softmax",
+                 why="normalización de afinidad entre claves y consultas escalada por 1/√d_k")
 
     # 1. Producto Q K^T escalado por 1/√d_k
     escala = 1.0 / math.sqrt(d_k)

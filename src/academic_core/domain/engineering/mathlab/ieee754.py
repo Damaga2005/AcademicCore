@@ -137,7 +137,9 @@ def a_ieee754(numero: float | str, precision: str = "single",
         tipo = "normal"
         exp_real = exp_sesgado - bias
 
-    trace.regla("ieee754.descomposicion",
+    trace.metodo("ieee754.descomposicion", "descomposición en campos de signo, exponente y mantisa",
+                 why="inspección de bajo nivel según estándar IEEE 754-2019")
+    trace.regla("ieee754.valores",
                 f"[{prec}] Valor {num_float} -> Signo={signo}, Exp={exp_bin_str} ({exp_sesgado}), Frac={frac_bin_str[:8]}...")
 
     # Verificación por segundo camino: reconstruir el float desde los campos de bits
@@ -257,6 +259,9 @@ def operacion_ieee754(a: float, b: float, op: str, precision: str = "single",
     overflow = False
     underflow = False
     inexact = False
+
+    trace.metodo("ieee754.operacion", "operación aritmética y detección de banderas",
+                 why="detección de excepciones IEEE 754 en aritmética de punto flotante")
 
     # Ejecutar en precisión alta matemática
     exact_res: float | None = None

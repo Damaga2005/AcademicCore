@@ -389,6 +389,9 @@ def evm(pv: float, ev: float, ac: float, bac: float | None = None,
 
     bac_val = bac if bac is not None else pv
 
+    trace.metodo("evm.indices", "evaluación de rendimiento de costes y plazos",
+                 why="análisis estandarizado de valor ganado frente a presupuesto")
+
     # Variaciones
     cv = ev - ac
     sv = ev - pv

@@ -79,7 +79,9 @@ def cinematica_diferencial(comandos: list[dict[str, float]], pose_inicial: Pose2
     dist_total = 0.0
     rot_total = 0.0
 
-    trace.regla("cinematica.se2",
+    trace.metodo("cinematica.se2", "integración analítica en SE(2)",
+                 why="cinemática directa exacta en plataforma móvil diferencial")
+    trace.regla("cinematica.arco",
                 "Integración analítica de arco: x += (v/ω)(sin(θ+ωdt) - sin(θ)), y += (v/ω)(cos(θ) - cos(θ+ωdt))")
 
     for idx, cmd in enumerate(comandos):
@@ -163,7 +165,9 @@ def pid_discreto(error_historial: list[float], kp: float, ki: float, kd: float,
         raise _error("BAD_INPUT", f"el periodo de muestreo Ts debe ser > 0, recibido {ts}")
 
     met = metodo.lower()
-    trace.regla("pid.discreto", f"u[k] = Kp·e[k] + Ki·∫e dt + Kd·de/dt (método={met}, Ts={ts})")
+    trace.metodo("pid.discreto", "control PID discretizado",
+                 why="acción lineal ponderada con integración y derivación numérica")
+    trace.regla("pid.formula", f"u[k] = Kp·e[k] + Ki·∫e dt + Kd·de/dt (método={met}, Ts={ts})")
 
     k_actual = len(error_historial) - 1
     e_actual = error_historial[-1]
@@ -249,6 +253,9 @@ def kalman_1d(medidas: list[float], a: float = 1.0, b: float = 0.0, u: float = 0
         raise _error("BAD_INPUT", "la serie de medidas no puede estar vacía")
     if q < 0 or r <= 0 or p0 < 0:
         raise _error("BAD_INPUT", "las varianzas de ruido Q, R y P0 deben ser >= 0 con R > 0")
+
+    trace.metodo("kalman.1d", "filtro de Kalman recursivo 1D",
+                 why="estimador insesgado de varianza mínima en presencia de ruido gaussiano")
 
     trace.regla("kalman.modelo", f"x_{{k}} = {a}·x_{{k-1}} + {b}·u + w (Q={q}); z_{{k}} = {h}·x_{{k}} + v (R={r})")
 

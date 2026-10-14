@@ -142,9 +142,9 @@ def residuo(expr: mx.Expr | str, var: str = "z", polo: mx.Expr | str = "0",
     if orden < 1:
         raise _error("BAD_INPUT", "el orden del polo debe ser un entero ≥ 1")
 
-    trace.regla("residuo.planteamiento",
-                f"Res({mx.text(f)}, {var} = {mx.text(z0)}, orden={orden})",
-                why="Definición de residuo por desarrollo de Laurent o fórmula diferencial de Cauchy")
+    trace.metodo("residuo.cauchy",
+                 f"Res({mx.text(f)}, {var} = {mx.text(z0)}, orden={orden})",
+                 why="Definición de residuo por desarrollo de Laurent o fórmula diferencial de Cauchy")
 
     P, Q = _extrae_num_den(f, var)
 
@@ -238,6 +238,9 @@ def serie_laurent(expr: mx.Expr | str, var: str = "z", centro: mx.Expr | str = "
     m = m_pot if m_pot > 0 else 0
     g = P if (m_pot > 0 and Q_rem == mx.Num(Fraction(1))) else (P if Q == mx.Num(Fraction(1)) else LM._limpio(mx.Div(P, Q_rem)))
 
+    trace.metodo("laurent.desarrollo", "desarrollo en serie de Laurent",
+                 why="descomposición analítica en parte principal y parte analítica mediante serie de Taylor")
+
     # Desarrollar Taylor de g(z) en torno a z0: g(z) = ∑ a_j (z - z0)^j con a_j = g^(j)(z0)/j!
     # Entonces f(z) = ∑ a_j (z - z0)^(j - m)
     # Por tanto la potencia es k = j - m.
@@ -291,9 +294,9 @@ def integral_contorno(expr: mx.Expr | str, var: str = "z",
     if r_val <= 0:
         raise _error("BAD_INPUT", "el radio de la curva debe ser positivo")
 
-    trace.regla("contorno.teorema",
-                f"∮ f(z) dz = 2πi ∑ Res(f, z_k) sobre contorno |{var} - {mx.text(zc)}| = {r_val}",
-                why="Teorema de los Residuos de Cauchy para funciones meromorfas")
+    trace.metodo("contorno.teorema_residuos",
+                 f"∮ f(z) dz = 2πi ∑ Res(f, z_k) sobre contorno |{var} - {mx.text(zc)}| = {r_val}",
+                 why="Teorema de los Residuos de Cauchy para funciones meromorfas")
 
     zc_num = complex(mx.evaluate(zc, {}) or 0.0)
 

@@ -102,6 +102,8 @@ def bragg(longitud_onda: float, h: int, k: int, l: int,
     else:
         raise _error("BAD_INPUT", f"tipo de red no soportada '{tipo_red}'")
 
+    trace.metodo("bragg.difraccion", "difracción de rayos X y ley de Bragg",
+                 why="interferencia constructiva en planos atómicos cristalinos nλ = 2d sin(θ)")
     trace.regla("bragg.interplanar", f"Espaciado interplanar d_({h}{k}{l}) = {d:.6f} Å")
 
     # Ley de Bragg: n λ = 2 d sin(θ)
@@ -179,6 +181,8 @@ def fiabilidad_sistema(topologia: str, componentes: list[dict[str, Any]],
         raise _error("BAD_INPUT", f"el tiempo t no puede ser negativo: {tiempo}")
 
     top = topologia.lower()
+    trace.metodo("fiabilidad.sistema", f"cálculo de fiabilidad en topología {top}",
+                 why="agregación probabilística de probabilidades de supervivencia R_i(t)")
     rs: dict[str, float] = {}
     lambdas: dict[str, float] = {}
 

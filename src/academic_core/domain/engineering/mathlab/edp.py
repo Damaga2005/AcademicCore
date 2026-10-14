@@ -64,9 +64,9 @@ def laplace_rectangulo(a: float = 1.0, b: float = 1.0, f_arriba: str = "sin(pi*x
                        n_modos: int = 5, trace: Trace | None = None) -> ResultadoEDP:
     """Resuelve ∇²u = 0 en [0, a] × [0, b] con u(x, b) = f(x) y resto de bordes 0."""
     trace = trace if trace is not None else Trace()
-    trace.regla("edp.laplace_rectangulo",
-                f"Laplace en [0, {a}] × [0, {b}] con u(x, {b}) = {f_arriba}",
-                why="Separación de variables u(x, y) = X(x)Y(y) conduce a funciones trigonométricas en x e hiperbólicas en y")
+    trace.metodo("edp.laplace_rectangulo",
+                 f"Laplace en [0, {a}] × [0, {b}] con u(x, {b}) = {f_arriba}",
+                 why="Separación de variables u(x, y) = X(x)Y(y) conduce a funciones trigonométricas en x e hiperbólicas en y")
 
     modos: list[ModoEDP] = []
     terminos_str: list[str] = []
@@ -131,9 +131,9 @@ def calor_2d(a: float = 1.0, b: float = 1.0, difusividad: float = 1.0,
              n_modos: int = 3, m_modos: int = 3, trace: Trace | None = None) -> ResultadoEDP:
     """Resuelve u_t = k(u_xx + u_yy) en [0, a] × [0, b] con bordes a 0."""
     trace = trace if trace is not None else Trace()
-    trace.regla("edp.calor_2d",
-                f"Calor 2D en [0, {a}] × [0, {b}] con k={difusividad}, u₀ = {u0_expr}",
-                why="Cada modo espacial sin(nπx/a)sin(mπy/b) decae exponencialmente con tasa λ_nm = kπ²(n²/a² + m²/b²)")
+    trace.metodo("edp.calor_2d",
+                 f"Calor 2D en [0, {a}] × [0, {b}] con k={difusividad}, u₀ = {u0_expr}",
+                 why="Cada modo espacial sin(nπx/a)sin(mπy/b) decae exponencialmente con tasa λ_nm = kπ²(n²/a² + m²/b²)")
 
     f_u0 = mx.parse(u0_expr)
     modos: list[ModoEDP] = []
@@ -192,7 +192,7 @@ def ondas_2d(a: float = 1.0, b: float = 1.0, c: float = 1.0,
              n_modos: int = 3, m_modos: int = 3, trace: Trace | None = None) -> ResultadoEDP:
     """Resuelve membrana rectangular u_tt = c²(u_xx + u_yy) con reposo inicial."""
     trace = trace if trace is not None else Trace()
-    trace.regla("edp.ondas_2d",
+    trace.metodo("edp.ondas_2d",
                 f"Membrana 2D en [0, {a}] × [0, {b}] con c={c}, u₀ = {u0_expr}",
                 why="Modos normales con frecuencias propias ω_nm = cπ √(n²/a² + m²/b²)")
 

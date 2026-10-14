@@ -56,9 +56,9 @@ def legendre_p(n: int, var: str = "x", trace: Trace | None = None) -> ResultadoE
     if n < 0:
         raise _error("BAD_INPUT", "el grado n debe ser un entero no negativo")
 
-    trace.regla("legendre.rodrigues",
-                f"P_{n}({var}) = 1/(2^{n}·{n}!) · d^{n}/d{var}^{n} [({var}² - 1)^{n}]",
-                why="Fórmula de Rodrigues para la familia ortogonal de Legendre en [-1, 1]")
+    trace.metodo("legendre.rodrigues",
+                 f"P_{n}({var}) = 1/(2^{n}·{n}!) · d^{n}/d{var}^{n} [({var}² - 1)^{n}]",
+                 why="Fórmula de Rodrigues para la familia ortogonal de Legendre en [-1, 1]")
 
     if n == 0:
         p_expr = mx.Num(Fraction(1))
@@ -91,8 +91,9 @@ def legendre_asociado(n: int, m: int, var: str = "x", trace: Trace | None = None
     if not (0 <= m <= n):
         raise _error("BAD_INPUT", f"se requiere 0 <= m <= n, dados n={n}, m={m}")
 
-    trace.regla("legendre_asociado.definicion",
-                f"P_{n}^{m}({var}) = (-1)^{m} (1 - {var}²)^{{{m}/2}} · d^{m}/d{var}^{m} P_{n}({var})")
+    trace.metodo("legendre_asociado.definicion",
+                 f"P_{n}^{m}({var}) = (-1)^{m} (1 - {var}²)^{{{m}/2}} · d^{m}/d{var}^{m} P_{n}({var})",
+                 why="Ecuación diferencial asociada de Legendre para armónicos esféricos")
 
     pn = legendre_p(n, var=var, trace=trace).expr
     dm = pn
@@ -125,9 +126,9 @@ def armonico_esferico(l: int, m: int, theta: str = "theta", phi: str = "phi",
     if abs(m) > l:
         raise _error("BAD_INPUT", f"el orden m debe cumplir -l <= m <= l, dados l={l}, m={m}")
 
-    trace.regla("armonico.definicion",
-                f"Y_{l}^{m}({theta}, {phi}) = N_{l}^{m} · P_{l}^{{|m|}}(cos {theta}) · e^{{i·m·{phi}}}",
-                why="Base ortogonal en la esfera unidad S² y funciones propias de ∇²_{S²}")
+    trace.metodo("armonico.definicion",
+                 f"Y_{l}^{m}({theta}, {phi}) = N_{l}^{m} · P_{l}^{{|m|}}(cos {theta}) · e^{{i·m·{phi}}}",
+                 why="Base ortogonal en la esfera unidad S² y funciones propias de ∇²_{S²}")
 
     m_abs = abs(m)
     p_asoc = legendre_asociado(l, m_abs, var="_u", trace=trace).expr
@@ -168,9 +169,9 @@ def bessel_j(n: int, var: str = "x", k_terminos: int = 5,
     if n < 0:
         raise _error("BAD_INPUT", "el orden n debe ser un entero no negativo")
 
-    trace.regla("bessel.frobenius",
-                f"J_{n}({var}) = ∑_{{k=0}}^{{{k_terminos}}} (-1)^k / (k!·({n}+k)!) · ({var}/2)^{{2k+{n}}}",
-                why="Solución regular de la ecuación de Bessel x²y'' + xy' + (x² - n²)y = 0")
+    trace.metodo("bessel.frobenius",
+                 f"J_{n}({var}) = ∑_{{k=0}}^{{{k_terminos}}} (-1)^k / (k!·({n}+k)!) · ({var}/2)^{{2k+{n}}}",
+                 why="Solución regular de la ecuación de Bessel x²y'' + xy' + (x² - n²)y = 0")
 
     terminos: list[mx.Expr] = []
     x_half = mx.Div(mx.Sym(var), mx.Num(Fraction(2)))

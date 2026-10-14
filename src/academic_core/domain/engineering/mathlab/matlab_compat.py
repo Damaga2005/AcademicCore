@@ -162,7 +162,9 @@ def evaluar_matlab(codigo: str, contexto: dict[str, Any] | None = None,
     trace = trace if trace is not None else Trace()
     ctx = dict(contexto or {})
     transpilado = transpilar_matlab(codigo)
-    trace.regla("matlab.transpilador", f"MATLAB '{codigo}' -> '{transpilado}'")
+    trace.metodo("matlab.transpilar_y_evaluar",
+                 f"MATLAB '{codigo}' -> '{transpilado}'",
+                 why="Normalización y mapeo semántico de sintaxis matricial y simbólica de MATLAB a representaciones nativas")
 
     # Identificar funciones matriciales de alto nivel
     # det(M)
