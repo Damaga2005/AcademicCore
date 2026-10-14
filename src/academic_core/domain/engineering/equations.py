@@ -24,7 +24,7 @@ from academic_core.domain.engineering.units import (
     DIMENSIONLESS, Quantity, UnitError, parse_unit,
 )
 
-ENGINE_VERSION = "engcalc/6.1"
+ENGINE_VERSION = "engcalc/6.2"
 
 #: Functions whose argument must be DIMENSIONLESS and whose result is a
 #: dimensionless number. Every one is a kernel in `math.trig` except `log10`,
@@ -41,6 +41,13 @@ ENGINE_VERSION = "engcalc/6.1"
 #: is strictly widening: no expression that parsed under 6.0 parses differently
 #: now. It is still a change to the language of a certified engine, so the
 #: version moves with it.
+#:
+#: 6.2 adds the dimensionless constant `pi` (Machin identity via
+#: `math.trig.decimal_pi`, same working precision as sin/cos/exp). It is a
+#: reserved name, not a variable: it never appears in `Equation.variables`
+#: and the environment cannot be *required* to provide it (though an
+#: explicit `pi` entry still wins, by the env-first rule shared with unit
+#: literals). Widening again, version moves again.
 TRANSCENDENTAL = (
     "sin", "cos", "tan", "exp", "log", "log10",
     "sec", "csc", "cot", "asin", "acos", "atan",
@@ -53,6 +60,10 @@ TRANSCENDENTAL = (
 #: the same fifteen names in the same module is a list that can disagree with
 #: itself, and `test_math_trig_family` asserts this identity.
 ALLOWED_FUNCS = ("sqrt", "abs") + TRANSCENDENTAL
+
+#: Dimensionless constants resolved by the evaluator itself (never required
+#: from the environment, never listed in `Equation.variables`).
+CONSTANTS = ("pi",)
 
 _TOKEN = re.compile(r"""
     (?P<num>[0-9]+(?:\.[0-9]+)?(?:[eE][+-]?[0-9]+)?)
@@ -107,7 +118,8 @@ def parse_equation(source: str) -> Equation:
     if parser.pos != len(tokens):
         raise EquationError(f"trailing tokens: {tokens[parser.pos:]}")
     names = sorted({t for k, t in tokens if k == "name"
-                    and t not in ALLOWED_FUNCS and not _is_unit_literal(t)})
+                    and t not in ALLOWED_FUNCS and t not in CONSTANTS
+                    and not _is_unit_literal(t)})
     units: list[str] = []
     # unit literals: NAME tokens directly following a number
     for i, (k, t) in enumerate(tokens):
@@ -306,6 +318,12 @@ class _Eval:
                     raise EquationError("missing )")
                 return self._op(val, start, 1, _apply_func(val, arg))
             if val not in self.env:
+                # Reserved dimensionless constants (6.2: pi). The
+                # environment still wins when it provides the name — same
+                # rule as for unit literals — so a caller can always
+                # override or pin the value explicitly.
+                if val in CONSTANTS:
+                    return self._leaf("constant", start, _constant(val))
                 # Standalone unit literal (e.g. `kohm` in `49.4 * kohm`):
                 # env always wins, so real variables shadow unit names.
                 try:
@@ -361,6 +379,18 @@ def _family(name: str):
     if _FAMILY is None:
         _FAMILY = _family_table()
     return _FAMILY[name]
+
+
+def _constant(name: str) -> Quantity:
+    """A reserved dimensionless constant (6.2: only ``pi``).
+    Literal dispatch, like `_family_table`: no dynamic lookup.
+    """
+    from academic_core.domain.engineering.units import Unit
+    one = Unit("1", "1", "", DIMENSIONLESS, Decimal(1))
+    if name == "pi":
+        from academic_core.domain.engineering.math.trig import decimal_pi
+        return Quantity(decimal_pi(), one)
+    raise EquationError(f"unknown constant: {name}")  # unreachable
 
 
 def _apply_func(name: str, arg: Quantity) -> Quantity:

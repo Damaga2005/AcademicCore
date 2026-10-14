@@ -1,0 +1,644 @@
+# SPDX-License-Identifier: MIT
+"""CI-2 ola 1 (§4.7): transitorios de primer orden con conmutación.
+
+Un solo almacenador (C o L) tras la reducción; si hay dos, es orden 2 y
+se rehúsa (Laplace/estado, no aquí). Cada tramo temporal trae su circuito:
+la conmutación es un cambio de circuito, no un componente nuevo (el
+interruptor como elemento llega con el editor, CI-4).
+
+Por tramo: Rth vista por el almacenador (Thevenin certificado), τ, x(0+)
+por continuidad o régimen previo, x(∞) por DC sellado de CI-1, fórmula de
+tres constantes y verificación contra el transitorio numérico
+(`solve_transient`) en puntos. Todo exacto salvo la exponencial, que va en
+Decimal de 50 dígitos como el canónico `rc_escalon`.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+from decimal import Decimal
+from fractions import Fraction
+
+from academic_core.domain.engineering.circuit import Circuit, Component
+from academic_core.domain.engineering.circuits.contrato import EntradaInvalida
+from academic_core.domain.engineering.circuits.invariantes import (
+    InvarianteRota,
+)
+from academic_core.domain.engineering.circuits.metodo_comun import (
+    a_fraccion,
+)
+from academic_core.domain.engineering.circuits.pasos import Traza
+from academic_core.domain.engineering.circuits.solver import resolver_dc
+from academic_core.domain.engineering.mna.errors import UnsupportedElementError
+from academic_core.domain.engineering.thevenin import (
+    TheveninPort, analyze_thevenin,
+)
+from academic_core.domain.engineering.thevenin.result import EquivalentStatus
+
+#: avisos que no paran (se registran en la traza)
+AVISO_RTH_NEGATIVA = "Rth negativa (solo posible con dependientes)"
+
+
+@dataclass(frozen=True)
+class Tramo:
+    """Un intervalo temporal con su topología."""
+
+    circuito: Circuit
+    t_ini: Fraction  # s, exacto
+    t_fin: Fraction | None  # s, exacto; None = hasta el infinito
+
+    def __post_init__(self):
+        if self.t_ini < 0:
+            raise EntradaInvalida("el tramo empieza en t < 0")
+        if self.t_fin is not None and self.t_fin <= self.t_ini:
+            raise EntradaInvalida("el tramo acaba antes de empezar")
+
+
+@dataclass(frozen=True)
+class EstadoInicial:
+    """De dónde sale x(t0+): valor dado o permanente previo."""
+
+    kind: str  # "valor" | "permanente"
+    valor: Fraction = Fraction(0)
+    circuito_previo: Circuit | None = None
+
+    def __post_init__(self):
+        if self.kind not in ("valor", "permanente"):
+            raise EntradaInvalida(f"estado inicial {self.kind!r}")
+        if self.kind == "permanente" and self.circuito_previo is None:
+            raise EntradaInvalida("permanente previo sin circuito previo")
+
+
+@dataclass
+class TramoResuelto:
+    t_ini: Fraction | Decimal
+    t_fin: Fraction | Decimal | None
+    rth: Fraction
+    tau: Fraction
+    x0: Decimal      # transitorio exacto salvo la exponencial: 50 dígitos
+    xinf: Fraction
+    formula: str
+    estados: dict = field(default_factory=dict)  # diodos en el subtramo
+
+
+def _D(x) -> Decimal:
+    """Tiempo a Decimal exacto (Fraction, Decimal o int; nunca float)."""
+    if isinstance(x, Decimal):
+        return x
+    if isinstance(x, int):
+        return Decimal(x)
+    return Decimal(x.numerator) / Decimal(x.denominator)
+
+
+@dataclass
+class SolucionTransitorio:
+    elemento: str    # "C1" / "L1"
+    tipo: str        # "C" | "L"
+    unidad_x: str    # "V" | "A"
+    tramos: list = field(default_factory=list)
+
+    def evalua(self, t) -> Decimal:
+        """x(t) en el tramo que toca (Decimal 50 dígitos si hay subida)."""
+        from academic_core.domain.engineering.circuits.contrato import (
+            con_precision,
+        )
+        if isinstance(t, float):
+            raise EntradaInvalida(
+                f"t llegó como float ({t!r}); el dominio calcula exacto")
+        td = _D(t)
+        for tr in self.tramos:
+            ini = _D(tr.t_ini)
+            fin = None if tr.t_fin is None else _D(tr.t_fin)
+            if td >= ini and (fin is None or td <= fin):
+                xinf = Decimal(tr.xinf.numerator) / Decimal(
+                    tr.xinf.denominator)
+                if tr.x0 == xinf:
+                    return xinf  # clavado: la exponencial no cuenta
+                if td == ini:
+                    return tr.x0
+                with con_precision():
+                    dt = (td - ini) if td >= ini else Decimal(0)
+                    tau = Decimal(tr.tau.numerator) / Decimal(tr.tau.denominator)
+                    xinf = Decimal(tr.xinf.numerator) / Decimal(
+                        tr.xinf.denominator)
+                    exp = (-dt / tau).exp()
+                    return xinf + (tr.x0 - xinf) * exp
+        raise EntradaInvalida(f"t = {t} fuera de los tramos")
+
+
+def _redes_elemento(circuito: Circuit, ref: str):
+    for c in circuito.components:
+        if c.ref.upper() == ref.upper():
+            t = c.type.upper()
+            if t == "C":
+                return t, [c.pins["1"], c.pins["2"]], a_fraccion(
+                    c.value, c.ref)
+            if t == "L":
+                return t, [c.pins["1"], c.pins["2"]], a_fraccion(
+                    c.value, c.ref)
+            raise EntradaInvalida(f"{ref} no es C ni L (es {t})")
+    raise EntradaInvalida(f"no hay ningún {ref} en {circuito.name}")
+
+
+def _solo_uno(circuito: Circuit, ref: str) -> None:
+    otros = [c.ref.upper() for c in circuito.components
+             if c.type.upper() in ("C", "L")
+             and c.ref.upper() != ref.upper()]
+    if otros:
+        raise UnsupportedElementError(
+            f"hay {', '.join(sorted(otros))} además de {ref}: dos "
+            f"almacenadores es orden 2 (Laplace/estado, no tres constantes)")
+
+
+def _sin_elemento(circuito: Circuit, ref: str) -> Circuit:
+    copia = Circuit(f"{circuito.name}-sin-{ref}")
+    for c in circuito.components:
+        if c.ref.upper() != ref.upper():
+            copia.add(c)
+    return copia
+
+
+def _orienta_norton(inn: Fraction, a: str, b: str) -> Fraction:
+    """In de Norton al pin-orden 1→2 del L (a=pins["1"], b=pins["2"]).
+
+    El Norton certificado da la corriente de cortocircuito entrando por el
+    + del puerto; el L la quiere de 1 a 2. Se comprueba en tests contra MNA,
+    no por convenio declarado.
+    """
+    return inn
+
+
+def _permanente(circuito: Circuit, tipo: str, ref: str, redes: list,
+                traza: Traza, que: str) -> Fraction:
+    """Régimen permanente DC por el puerto del almacenador: C abierto ve su
+    Vth; L en corto ve su In de Norton. El circuito abierto flotaría en MNA
+    (nudo sin ramas: KCL 0=0), así que no se resuelve mutilado: se mide el
+    puerto con Thevenin/Norton certificados."""
+    from academic_core.domain.engineering.thevenin import (
+        TheveninPort, analyze_norton, analyze_thevenin,
+    )
+    from academic_core.domain.engineering.thevenin.result import (
+        EquivalentStatus,
+    )
+    base = _sin_elemento(circuito, ref)
+    base.nets.update(circuito.nets)  # los nudos del elemento siguen existiendo
+    a, b = redes
+    if tipo == "C":
+        res = analyze_thevenin(base, TheveninPort(a, b))
+        if res.status not in (EquivalentStatus.SOLVED,
+                              EquivalentStatus.VERIFIED):
+            raise UnsupportedElementError(
+                f"sin permanente para {ref}: {res.status.value} "
+                f"({'; '.join(res.diagnostics)})")
+        traza.anade("SOLVE", "TRES_CONSTANTES",
+                    f"permanente {que}: C abierto",
+                    despues=f"Vc(∞) = Vth = {res._v_th_exact} V",
+                    motivo="sin corriente por el condensador en DC")
+        return res._v_th_exact
+    res = analyze_norton(base, TheveninPort(a, b))
+    if res.status not in (EquivalentStatus.SOLVED,
+                          EquivalentStatus.VERIFIED):
+        raise UnsupportedElementError(
+            f"sin permanente para {ref}: {res.status.value} "
+            f"({'; '.join(res.diagnostics)})")
+    traza.anade("SOLVE", "TRES_CONSTANTES",
+                f"permanente {que}: L en corto",
+                despues=f"Il(∞) = In = {res._i_n_exact} A",
+                motivo="sin tensión en la bobina en DC")
+    return _orienta_norton(res._i_n_exact, a, b)
+
+
+def _rth_vista(circuito: Circuit, ref: str, redes: list, traza: Traza
+               ) -> Fraction:
+    base = _sin_elemento(circuito, ref)
+    a, b = redes
+    if a == b:
+        raise EntradaInvalida(f"{ref} en corto consigo mismo")
+    res = analyze_thevenin(base, TheveninPort(a, b))
+    if res.status not in (EquivalentStatus.SOLVED,
+                          EquivalentStatus.VERIFIED):
+        raise UnsupportedElementError(
+            f"sin Rth vista por {ref}: {res.status.value} "
+            f"({'; '.join(res.diagnostics)})")
+    if res._r_th_exact is None:
+        raise UnsupportedElementError(
+            f"sin Rth pasiva vista por {ref} "
+            f"({res.resistance_kind}): red con dependientes sin equivalente")
+    traza.anade("FORMULATE", "TRES_CONSTANTES",
+                f"Rth vista por {ref} entre {a} y {b}",
+                antes="fuentes independientes anuladas",
+                despues=f"Rth = {res._r_th_exact} Ω",
+                motivo="la constante la manda lo que ve el almacenador")
+    return res._r_th_exact
+
+
+def solve_transitorio(tramos: list[Tramo], ref: str,
+                      estado: EstadoInicial, traza: Traza | None = None
+                      ) -> SolucionTransitorio:
+    """Tres constantes por tramo, con continuidad y verificación numérica."""
+    from academic_core.domain.engineering.circuits.contrato import (
+        con_precision,
+    )
+    if not tramos:
+        raise EntradaInvalida("sin tramos no hay transitorio")
+    for i in range(1, len(tramos)):
+        if tramos[i].t_ini != tramos[i - 1].t_fin:
+            raise EntradaInvalida(
+                f"hueco o solape entre tramos en t = {tramos[i].t_ini}")
+    traza = Traza() if traza is None else traza
+    tipo, redes, valor = _redes_elemento(tramos[0].circuito, ref)
+    unidad = "V" if tipo == "C" else "A"
+    resueltos: list[TramoResuelto] = []
+    x0: Decimal | None = None
+    for k, tramo in enumerate(tramos):
+        tipo_k, redes_k, valor_k = _redes_elemento(tramo.circuito, ref)
+        if tipo_k != tipo or valor_k != valor or redes_k != redes:
+            raise EntradaInvalida(
+                f"el tramo {k} cambia el almacenador ({ref}): cada tramo "
+                f"comparte elemento; lo que cambia es la red")
+        _solo_uno(tramo.circuito, ref)
+        rth = _rth_vista(tramo.circuito, ref, redes, traza)
+        tau = rth * valor if tipo == "C" else valor / rth
+        if tau <= 0:
+            traza.anade("ASSUME", "TRES_CONSTANTES",
+                        f"{AVISO_RTH_NEGATIVA}: Rth = {rth} Ω",
+                        motivo="se sigue, pero el transitorio diverge")
+        if tau == 0:
+            raise EntradaInvalida(f"τ = 0 en el tramo {k}")
+        if k == 0:
+            if estado.kind == "valor":
+                with con_precision():
+                    x0 = Decimal(estado.valor.numerator) / Decimal(
+                        estado.valor.denominator)
+                traza.anade("ASSUME", "TRES_CONSTANTES",
+                            f"x(0+) = {estado.valor} (dato)",
+                            motivo="condición inicial del enunciado")
+            else:
+                v0 = _permanente(estado.circuito_previo, tipo, ref, redes,
+                                 traza, "previo")
+                with con_precision():
+                    x0 = Decimal(v0.numerator) / Decimal(v0.denominator)
+                traza.anade("ASSUME", "TRES_CONSTANTES",
+                            f"x(0+) = {v0} (permanente previo por "
+                            f"continuidad)",
+                            motivo="V_C e I_L no saltan en la conmutación")
+        xinf = _permanente(tramo.circuito, tipo, ref, redes, traza,
+                           f"del tramo {k}")
+        with con_precision():
+            formula = (f"x(t) = {xinf} + ({x0} − {xinf})·e^"
+                       f"(−(t−{tramo.t_ini})/{tau})")
+        traza.anade("SOLVE", "TRES_CONSTANTES",
+                    f"tramo {k}: τ = {tau} s, x(∞) = {xinf}",
+                    despues=formula,
+                    motivo="un almacenador + excitación DC a tramos")
+        resueltos.append(TramoResuelto(tramo.t_ini, tramo.t_fin, rth, tau,
+                                       x0, xinf, formula))
+        # continuidad hacia el tramo siguiente (misma Decimal: igualdad)
+        if tramo.t_fin is not None:
+            sol_parcial = SolucionTransitorio(ref, tipo, unidad,
+                                              resueltos[:])
+            x0 = sol_parcial.evalua(tramo.t_fin)
+    sol = SolucionTransitorio(ref, tipo, unidad, resueltos)
+    _verifica_numerico(tramos, sol, traza)
+    return sol
+
+
+def _verifica_pieza(circuito: Circuit, ref: str, tipo: str, redes: list,
+                    t_ini, t_fin, x0: Decimal, tau, evalua_fn, traza: Traza,
+                    etiqueta: str) -> None:
+    """Un subintervalo contra su gemelo numérico (lineal + `ic`).
+
+    Tiempos en Fraction o Decimal indistintamente; la comparación va
+    desplazada (el numérico arranca en 0 con la misma condición).
+    """
+    from decimal import Decimal as D
+    from academic_core.domain.engineering.circuit import Component
+    from academic_core.domain.engineering.units import Quantity, parse_unit
+    from academic_core.domain.engineering.mna.transient import (
+        TransientConfig, TransientStatus, solve_transient,
+    )
+    ini, fin = _D(t_ini), None if t_fin is None else _D(t_fin)
+    dur = (fin - ini) if fin is not None else 5 * _D(tau)
+    if dur <= 0:
+        return
+    gemelo = Circuit(f"{circuito.name}-num")
+    for c in circuito.components:
+        if c.ref.upper() == ref.upper():
+            unidad = parse_unit("V" if tipo == "C" else "A")
+            gemelo.add(Component(
+                c.ref, c.type, c.value, dict(c.pins),
+                {**(c.parameters or {}), "ic": Quantity(x0, unidad)},
+                dict(c.metadata or {})))
+        else:
+            gemelo.add(c)
+    h = dur / 400
+    cfg = TransientConfig(
+        method="TR", tstop=dur, h_init=h, h_min=h, h_max=h,
+        reltol=D("1e-9"), abstol=D("1e-12"), adaptive=False)
+    num = solve_transient(gemelo, cfg)
+    if num.status != TransientStatus.COMPLETED:
+        raise InvarianteRota(
+            f"el numérico no completa {etiqueta}: {num.status}")
+    a, b = redes
+    va = num.node_trajectory(a) or ()
+    vb = num.node_trajectory(b) or ()
+    ic = num.inductor_current(ref) if tipo == "L" else None
+    peor = D(0)
+    for j, t_raw in enumerate(num.times):
+        from academic_core.domain.engineering.circuits.contrato import (
+            con_precision,
+        )
+        with con_precision():
+            s = _D(t_raw)
+            if s > dur:
+                continue
+            # s == dur es el borde exacto: fin sin aritmética intermedia
+            # (con t_fin infinito no hay borde: ini+s siempre vale)
+            xa = evalua_fn(ini + s) if fin is None else evalua_fn(
+                fin if s == dur else ini + s)
+        xn = (va[j] - vb[j]) if tipo == "C" else ic[j]
+        if xa == 0 and xn == 0:
+            continue
+        denom = max(abs(xa), abs(xn), D("1e-30"))
+        peor = max(peor, abs(xa - xn) / denom)
+    if peor > D("1e-3"):
+        raise InvarianteRota(
+            f"{etiqueta} se aparta del numérico ({peor}): "
+            f"la fórmula no se muestra")
+    traza.anade("VERIFY", "TRES_CONSTANTES",
+                f"{etiqueta} contra transitorio numérico",
+                despues=f"peor desvío relativo {peor}",
+                motivo="misma EDO y condición con ic; TR tolerancia 1e-9")
+
+
+def _verifica_numerico(tramos: list[Tramo], sol: SolucionTransitorio,
+                       traza: Traza) -> None:
+    """Cada tramo contra `solve_transient` (TR, tolerancia estrecha).
+
+    El gemelo numérico lleva la condición inicial del tramo (`ic` en
+    parámetros, que el transitorio sí entiende) y se compara desplazando
+    el tiempo: misma EDO, misma condición, misma red. Si se aparta más del
+    0,1 %, la fórmula no se muestra.
+    """
+    for k, (tramo, res) in enumerate(zip(tramos, sol.tramos)):
+        _verifica_pieza(tramo.circuito, sol.elemento, sol.tipo,
+                        _redes_elemento(tramo.circuito,
+                                        sol.elemento)[1],
+                        res.t_ini, res.t_fin, res.x0, res.tau,
+                        sol.evalua, traza,
+                        f"tramo {k}")
+
+
+def _sustituye_almacenador(circuito: Circuit, ref: str, tipo: str,
+                           valor: Decimal) -> Circuit:
+    """C→V(valor), L→I(valor): el almacenador fijado para un DC."""
+    from academic_core.domain.engineering.units import Quantity, parse_unit
+    copia = Circuit(f"{circuito.name}-fijo")
+    for c in circuito.components:
+        if c.ref.upper() != ref.upper():
+            copia.add(c)
+            continue
+        if tipo == "C":
+            a, b = c.pins["1"], c.pins["2"]
+            copia.add(Component(_libre(copia, "V"), "V",
+                                Quantity(valor, parse_unit("V")),
+                                {"+": a, "-": b}))
+        else:
+            a, b = c.pins["1"], c.pins["2"]
+            copia.add(Component(_libre(copia, "I"), "I",
+                                Quantity(valor, parse_unit("A")),
+                                {"+": b, "-": a}))
+    return copia
+
+
+def _libre(circuito: Circuit, letra: str) -> str:
+    usados = {c.ref.upper() for c in circuito.components}
+    k = 9100
+    while f"{letra}{k}" in usados:
+        k += 1
+    return f"{letra}{k}"
+
+
+def _sondas(equiv: Circuit, ref: str, tipo: str, x0: Decimal,
+            xinf: Fraction, tramo, modelos: dict, estados: dict,
+            sustitutas: dict):
+    """Por diodo: (estado, u0, uinf, umbral, empuja), con u afín en Vc.
+
+    Dos DC sellados (en Vc=x0 y Vc=xinf) dan a todos los diodos a la vez;
+    `empuja` dice si en el umbral exacto la trayectoria entra en violación
+    (OFF que sube, ON cuya corriente baja).
+    """
+    dc_a = _sustituye_almacenador(equiv, ref, tipo, x0)
+    dc_b = _sustituye_almacenador(
+        equiv, ref, tipo,
+        Decimal(xinf.numerator) / Decimal(xinf.denominator))
+    inf_a = resolver_dc(dc_a)
+    inf_b = resolver_dc(dc_b)
+    if not inf_a.sello.ok or not inf_b.sello.ok:
+        raise InvarianteRota("la sonda del diodo no se sella")
+    vca, vcb = Fraction(x0), xinf
+    out = {}
+    for rd, mod in modelos.items():
+        comp_d = next(c for c in tramo.circuito.components
+                      if c.ref.upper() == rd.upper())
+        a, k = comp_d.pins["A"], comp_d.pins["K"]
+        s = estados[rd]
+        umbral = Fraction(0) if mod.kind == "IDEAL" else mod.vgamma
+        if s == "ON":
+            ua = inf_a.solucion.corrientes[sustitutas[rd]]
+            ub = inf_b.solucion.corrientes[sustitutas[rd]]
+        else:
+            ua = (inf_a.solucion.tensiones[a] - inf_a.solucion.tensiones[k])
+            ub = (inf_b.solucion.tensiones[a] - inf_b.solucion.tensiones[k])
+        if vca == vcb:
+            p, qq = ua, Fraction(0)
+        else:
+            qq = (ua - ub) / (vca - vcb)
+            p = ua - qq * vca
+        u0 = p + qq * vca
+        uinf = p + qq * vcb
+        empuja = (uinf > u0) if s == "OFF" else (uinf < u0)
+        out[rd] = (s, u0, uinf, umbral, u0 == umbral and empuja)
+    return out
+
+
+def solve_con_diodos(tramos: list[Tramo], ref: str,
+                     modelos: dict, estado: EstadoInicial,
+                     traza: Traza | None = None) -> SolucionTransitorio:
+    """Transitorio con diodos a tramos (§4.7.7): estados por
+    `solve_piecewise` en cada instante de cambio, t* exacto por
+    t* = tk + τ·ln[(u0−uinf)/(U*−uinf)], re-partido y continuación.
+
+    Si x* nunca se alcanza, el estado es definitivo («el diodo no cambia
+    nunca de estado»). Tope anti-oscilación: 2·n+3 particiones por tramo.
+    """
+    from academic_core.domain.engineering.circuits.contrato import (
+        con_precision,
+    )
+    from academic_core.domain.engineering.circuits.tramos import (
+        solve_piecewise,
+    )
+    from academic_core.domain.engineering.circuits.tramos import (
+        _equivalente,
+    )
+    traza = Traza() if traza is None else traza
+    if not tramos:
+        raise EntradaInvalida("sin tramos no hay transitorio")
+    for i in range(1, len(tramos)):
+        if tramos[i].t_ini != tramos[i - 1].t_fin:
+            raise EntradaInvalida(
+                f"hueco o solape entre tramos en t = {tramos[i].t_ini}")
+    tipo, redes, valor = _redes_elemento(tramos[0].circuito, ref)
+    unidad = "V" if tipo == "C" else "A"
+    for tramo in tramos:
+        _solo_uno(tramo.circuito, ref)
+        t2, _r2, v2 = _redes_elemento(tramo.circuito, ref)
+        if t2 != tipo or v2 != valor:
+            raise EntradaInvalida("cada tramo comparte el almacenador")
+    resueltos: list[TramoResuelto] = []
+    sol = SolucionTransitorio(ref, tipo, unidad, resueltos)
+    x0 = _x0_inicial(tramos[0], ref, tipo, redes, modelos, estado, traza)
+    for ti, tramo in enumerate(tramos):
+        tk = _D(tramo.t_ini)
+        tfin = None if tramo.t_fin is None else _D(tramo.t_fin)
+        vistos: set = set()
+        while True:
+            dc0 = _sustituye_almacenador(tramo.circuito, ref, tipo, x0)
+            pw = solve_piecewise(dc0, modelos, traza)
+            estados = dict(pw.estados)
+            # frontera exacta: en el umbral decide la dirección (el que
+            # empuja hacia dentro conduce; si no, el estado vale)
+            for _ in range(len(modelos) + 1):
+                equiv, sustitutas = _equivalente(tramo.circuito, modelos,
+                                                 estados)
+                rth = _rth_vista(equiv, ref, redes, traza)
+                tau = rth * valor if tipo == "C" else valor / rth
+                xinf = _permanente(equiv, tipo, ref, redes, traza,
+                                   f"tramo {ti} {estados}")
+                if tau <= 0 and _D(xinf) != x0:
+                    raise EntradaInvalida(
+                        f"τ ≤ 0 con {estados} y movimiento: Rth = {rth}")
+                if tau <= 0:
+                    traza.anade("SOLVE", "DIODO_T",
+                                f"tramo {ti} clavado en {xinf}",
+                                motivo="x0 == xinf: sin dinámica, τ no cuenta")
+                if _D(xinf) == x0:
+                    # plano: sin cruce posible (las sondas chocarían con las
+                    # fuentes en paralelo del propio estado)
+                    sondas = {rd: (estados[rd], Fraction(0), Fraction(0),
+                                   Fraction(0) if mod.kind == "IDEAL"
+                                   else mod.vgamma, False)
+                              for rd, mod in modelos.items()}
+                    break
+                sondas = _sondas(equiv, ref, tipo, x0, xinf, tramo,
+                                 modelos, estados, sustitutas)
+                flips = {rd: ("ON" if s == "OFF" else "OFF")
+                         for rd, (s, u0, _uinf, umbral, empuja)
+                         in sondas.items() if u0 == umbral and empuja}
+                if not flips:
+                    break
+                traza.anade("ASSUME", "DIODO_T",
+                            "frontera exacta en " + ", ".join(sorted(flips)),
+                            despues="; ".join(
+                                f"{rd}→{flips[rd]}" for rd in sorted(flips)),
+                            motivo="en el umbral manda la dirección, no el "
+                                   "sorteo")
+                estados.update(flips)
+            traza.anade("SOLVE", "DIODO_T",
+                        f"tramo {ti} en {estados}: τ = {tau} s",
+                        motivo="tres constantes en el estado")
+            clave = (ti, tuple(sorted(estados.items())), str(tk))
+            if clave in vistos:
+                raise InvarianteRota(
+                    "los estados del diodo oscilan sin avanzar el tiempo")
+            vistos.add(clave)
+            if len(vistos) > 2 * len(modelos) + 3:
+                raise InvarianteRota("demasiadas particiones: oscilación")
+            # t* por diodo con las sondas ya calculadas
+            mejor = None  # (t_estrella, ref_diodo)
+            with con_precision():
+                for rd, (s, u0, uinf, umbral, _e) in sondas.items():
+                    arg = _arg_cruce(u0, uinf, umbral if s == "OFF"
+                                     else Fraction(0))
+                    if arg is None:
+                        continue
+                    dt = Decimal(tau.numerator) / Decimal(
+                        tau.denominator) * arg.ln()
+                    te = tk + dt
+                    if te <= tk or (tfin is not None and te >= tfin):
+                        continue
+                    if mejor is None or te < mejor[0]:
+                        mejor = (te, rd)
+            if mejor is None:
+                traza.anade("VERIFY", "DIODO_T",
+                            f"tramo {ti}: ningún cruce en el intervalo",
+                            despues="el estado es definitivo",
+                            motivo="x* fuera del alcance asintótico")
+                resueltos.append(TramoResuelto(
+                    tk, tramo.t_fin, rth, tau, x0, xinf,
+                    f"x(t) con {estados}", dict(estados)))
+                sol.tramos = resueltos
+                _verifica_pieza(equiv, ref, tipo, redes, tk, tramo.t_fin,
+                                x0, tau, sol.evalua, traza,
+                                f"tramo {ti} {estados}")
+                x0 = sol.evalua(_D(tramo.t_fin)) if tramo.t_fin is not None \
+                    else x0
+                break
+            te, rd = mejor
+            traza.anade("SOLVE", "DIODO_T",
+                        f"{rd} cruza en t* = {te} s",
+                        motivo=f"t* = tk + τ·ln (despeje exacto de {rd})")
+            resueltos.append(TramoResuelto(
+                tk, te, rth, tau, x0, xinf, f"x(t) con {estados}",
+                dict(estados)))
+            sol.tramos = resueltos
+            _verifica_pieza(equiv, ref, tipo, redes, tk, te, x0, tau,
+                            sol.evalua, traza, f"tramo {ti} {estados}")
+            x0 = sol.evalua(te)
+            tk = te
+    return sol
+
+
+def _arg_cruce(u0: Fraction, uinf: Fraction, umbral: Fraction):
+    """(u0−uinf)/(U*−uinf) si hay cruce estricto; None si no.
+
+    Cruce ⟺ (u0−U*) y (uinf−U*) con signos opuestos: entonces el cociente
+    supera a 1 y t* = tk + τ·ln(cociente) cae dentro (tk, ∞).
+    """
+    from decimal import Decimal as D
+    from academic_core.domain.engineering.circuits.contrato import (
+        con_precision,
+    )
+    a = u0 - uinf
+    b = umbral - uinf
+    if b == 0 or a == 0:
+        return None  # frontera exacta: no se parte
+    if (a > 0) == (b > 0) and abs(a) > abs(b):
+        with con_precision():
+            return (D(a.numerator) / D(a.denominator)) / (
+                D(b.numerator) / D(b.denominator))
+    return None
+
+
+def _x0_inicial(tramo: Tramo, ref: str, tipo: str, redes: list, modelos: dict,
+                estado: EstadoInicial, traza: Traza) -> Decimal:
+    from academic_core.domain.engineering.circuits.tramos import (
+        solve_piecewise,
+    )
+    if estado.kind == "valor":
+        return _a_decimal(estado.valor)
+    # permanente previo con diodos: sin C + tramos
+    base = _sin_elemento(estado.circuito_previo, ref)
+    base.nets.update(estado.circuito_previo.nets)
+    pw = solve_piecewise(base, modelos, traza)
+    a, b = redes
+    return _a_decimal(pw.solucion.tensiones.get(a, Fraction(0))
+                      - pw.solucion.tensiones.get(b, Fraction(0)))
+
+
+def _a_decimal(x: Fraction) -> Decimal:
+    return Decimal(x.numerator) / Decimal(x.denominator)
+
+
+__all__ = ["Tramo", "EstadoInicial", "TramoResuelto", "SolucionTransitorio",
+           "solve_transitorio", "solve_con_diodos"]

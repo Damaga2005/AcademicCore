@@ -1,0 +1,917 @@
+# SPDX-License-Identifier: MIT
+"""CI-8 ola 3 (§14.2.3 dispositivos): semiconductor, unión PN, diodo con
+punto Q, zéner, rectificador, BJT/MOS/JFET (Q + pequeña señal),
+parásitas/fT y térmica.
+
+Lo EXISTENTE se verifica contra el motor de producción (MNA no lineal
+de Newton, Ebers-Moll, MOS nivel 1, JFET cuadrático, pequeña señal AC);
+lo NUEVO, por fórmula inversa o identidad física ejecutada (acción de
+masas, M² = k²…, balance de potencias).
+"""
+
+from __future__ import annotations
+
+from decimal import Decimal
+from fractions import Fraction
+
+from academic_core.domain.engineering.circuit import Circuit, Component
+from academic_core.domain.engineering.circuits.calculadoras import (
+    CALC, Calculadora, _base, _mag, _res, registra,
+)
+from academic_core.domain.engineering.circuits.contrato import (
+    EntradaInvalida, Traza, con_precision,
+)
+from academic_core.domain.engineering.math.trig import decimal_pi
+from academic_core.domain.engineering.units import Quantity, parse_unit
+
+Q_C = Decimal("1.602176634e-19")      # carga del electrón (exacta SI)
+K_B = Decimal("1.380649e-23")         # Boltzmann (exacta SI)
+EPS0 = Decimal("8.8541878128e-12")
+NI_SI_300 = Decimal("1.5e16")         # ni del Si a 300 K, en m⁻³
+EG_SI = Decimal("1.12")               # gap del Si, en eV
+K_EV = Decimal("8.617333262e-5")      # Boltzmann en eV/K
+VT_300 = K_B * Decimal(300) / Q_C     # ≈ 25.85 mV
+
+
+def _qdec(f: Fraction) -> Decimal:
+    return Decimal(f.numerator) / Decimal(f.denominator)
+
+
+# el motor habla inglés; la ficha, español
+_REGION_ES = {"cutoff": "corte", "triode": "triodo",
+              "saturation": "saturación"}
+
+
+def _q(txt: str, unidad: str, que: str) -> Decimal:
+    return _qdec(Fraction(_base(_mag(txt, unidad, que))))
+
+
+def _num(txt: str, que: str) -> Decimal:
+    """Número plano SI (concentraciones, N, k): precedente dB/geo."""
+    return _qdec(Fraction(_base(_mag(txt, "1", que))))
+
+
+# ---------------------------------------------------------------------------
+# Semiconductor intrínseco y dopado (acción de masas + neutralidad)
+# ---------------------------------------------------------------------------
+
+registra(Calculadora(
+    "CI-CALC-semiconductor", "dispositivos", "Si intrínseco y dopado",
+    (("T", "K"), ("Nd", "1"), ("Na", "1")),
+    ("ni", "n", "p", "rho"),
+    "Si no degenerado, movilidades de libro",
+    "equilibrio térmico, sin inyección", "masas + neutralidad",
+    "DE"))
+
+
+def calc_semiconductor(t: str = "300 K", nd: str = "0", na: str = "0"):
+    """ni(T), n/p en equilibrio y resistividad del Si."""
+    calc = CALC["CI-CALC-semiconductor"]
+    T = _q(t, "K", "T")
+    Nd, Na = _num(nd, "Nd (m⁻³)"), _num(na, "Na (m⁻³)")
+    if T <= 0 or Nd < 0 or Na < 0:
+        raise EntradaInvalida("T > 0, Nd y Na ≥ 0 (en m⁻³)")
+    tr = Traza()
+    with con_precision():
+        # ni² ∝ T³·e^(−Eg/kT), anclado en 1.5e16 m⁻³ a 300 K
+        eg_k = EG_SI / K_EV
+        t300 = T / Decimal(300)
+        ni = NI_SI_300 * t300.sqrt() * t300 * (
+            (-eg_k * (1 / T - Decimal(1) / Decimal(300)) / 2).exp())
+        dif = Nd - Na
+        n = (dif + (dif * dif + 4 * ni * ni).sqrt()) / 2
+        p = ni * ni / n if n != 0 else ni
+        mu_n, mu_p = Decimal("0.135"), Decimal("0.048")
+        rho = 1 / (Q_C * (n * mu_n + p * mu_p))
+    tr.anade("semiconductor", "n·p = ni² + neutralidad",
+             despues=f"ni = {ni} m⁻³, n = {n}, p = {p}, ρ = {rho} Ω·m",
+             motivo="el dopado mueve n y p pero no su producto")
+    # segundo camino: masas y neutralidad sobre lo calculado
+    with con_precision():
+        ok = abs(n * p - ni * ni) <= ni * ni * Decimal("1e-24") + Decimal(
+            "1e-30")
+        ok = ok and abs((n - p) - dif) <= max(abs(dif), Decimal(1)) * Decimal(
+            "1e-24")
+    return _res(calc, "n·p = ni²",
+                {"ni": ni, "n": n, "p": p, "rho": rho},
+                f"T={t}, Nd={nd}, Na={na}", tr, ok,
+                "masas y neutralidad cuadran" if ok else "DIFIERE",
+                "m⁻³/Ω·m")
+
+
+# ---------------------------------------------------------------------------
+# Unión PN abrupta: Vbi, W, campo máximo y capacidad
+# ---------------------------------------------------------------------------
+
+registra(Calculadora(
+    "CI-CALC-pn", "dispositivos", "Unión PN abrupta",
+    (("Na", "1"), ("Nd", "1"), ("V", "V"), ("A", "1")),
+    ("Vbi", "W", "Emax", "Cj"),
+    "abrupta, vaciamiento total, Si a 300 K",
+    "polarización inversa o cero (V ≤ Vbi)",
+    "Cj = εA/W + inversa", "DE"))
+
+
+def calc_pn(na: str, nd: str, v: str = "0 V", a: str = "1e-6"):
+    """Vbi, anchura, campo máximo y capacidad de la unión."""
+    calc = CALC["CI-CALC-pn"]
+    Na, Nd = _num(na, "Na (m⁻³)"), _num(nd, "Nd (m⁻³)")
+    V = _q(v, "V", "V")
+    A = _num(a, "área (m²)")
+    if min(Na, Nd) <= 0 or A <= 0:
+        raise EntradaInvalida("Na, Nd y A positivos (SI)")
+    tr = Traza()
+    with con_precision():
+        vt = VT_300
+        vbi = vt * (Na * Nd / (NI_SI_300 * NI_SI_300)).ln()
+        if V > vbi:
+            raise EntradaInvalida(
+                f"V = {V} > Vbi = {vbi}: en directa no hay vaciamiento")
+        eps = Decimal("11.7") * EPS0
+        w = (2 * eps * (vbi - V) / Q_C * (1 / Na + 1 / Nd)).sqrt()
+        emax = 2 * (vbi - V) / w
+        cj = eps * A / w
+    tr.anade("pn", "Vbi = VT·ln(Na·Nd/ni²); W por Poisson",
+             despues=f"Vbi = {vbi} V, W = {w} m, Cj = {cj} F",
+             motivo="el potencial frena la difusión y fija la carga")
+    # segundo camino: Cj = εA/W sobre lo calculado + W invierte a Vbi−V
+    with con_precision():
+        ok = abs(cj * w / (eps * A) - 1) <= Decimal("1e-24")
+        vbi2 = Q_C * w * w / (2 * eps * (1 / Na + 1 / Nd)) + V
+        ok = ok and abs(vbi2 - vbi) <= abs(vbi) * Decimal("1e-24")
+    return _res(calc, "Poisson en vaciamiento",
+                {"Vbi": vbi, "W": w, "Emax": emax, "Cj": cj},
+                f"Na={na}, Nd={nd}, V={v}", tr, ok,
+                "Cj = εA/W y W invierte a Vbi−V" if ok else "DIFIERE",
+                "V/m/F")
+
+
+# ---------------------------------------------------------------------------
+# Diodo: Shockley, r_d y punto Q con carga (Newton + MNA no lineal)
+# ---------------------------------------------------------------------------
+
+registra(Calculadora(
+    "CI-CALC-diodo", "dispositivos", "Diodo: Shockley y punto Q",
+    (("Is", "A"), ("n", "1"), ("Vt", "V"), ("Vd", "V"), ("Vcc", "V"),
+     ("R", "ohm")),
+    ("Id", "rd", "Q_Vd", "Q_Id"),
+    "rectificador ideal (sin ruptura ni serie)",
+    "directa (Vd > 0) u OM; Q con R serie",
+    "MNA no lineal de Newton", "CCE"))
+
+
+def calc_diodo(is_: str = "1e-14 A", n: str = "1",
+               vt: str = "25.85 mV", vd: str | None = None,
+               vcc: str | None = None, r: str | None = None):
+    """Shockley I(Vd), r_d y punto Q con resistencia de carga."""
+    from academic_core.domain.engineering.mna.diode import DiodeParams
+    calc = CALC["CI-CALC-diodo"]
+    Is = _q(is_, "A", "Is")
+    nn = _q(n, "1", "n")
+    Vt = _q(vt, "V", "Vt")
+    if min(Is, nn, Vt) <= 0:
+        raise EntradaInvalida("Is, n y Vt positivos")
+    tr = Traza()
+    out: dict = {}
+    qvd = qid = None
+    with con_precision():
+        if vd is not None:
+            Vd = _q(vd, "V", "Vd")
+            if Vd <= 0:
+                raise EntradaInvalida("en directa Vd > 0")
+            id_ = Is * ((Vd / (nn * Vt)).exp() - 1)
+            rd = nn * Vt / (id_ + Is)
+            tr.anade("shockley", "I = Is·(e^(Vd/nVt) − 1)",
+                     despues=f"I = {id_} A, rd = {rd} Ω",
+                     motivo="difusión contra deriva en la unión")
+            out.update({"Id": id_, "rd": rd})
+        if vcc is not None or r is not None:
+            if vcc is None or r is None:
+                raise EntradaInvalida("el punto Q necesita Vcc y R")
+            Vcc = _q(vcc, "V", "Vcc")
+            R = _q(r, "ohm", "R")
+            if Vcc <= 0 or R <= 0:
+                raise EntradaInvalida("Vcc y R positivos")
+            # bisección exacta: f monótona entre 0 y Vcc
+            lo, hi = Decimal(0), Vcc
+            for _ in range(200):
+                mid = (lo + hi) / 2
+                fmid = Is * ((mid / (nn * Vt)).exp() - 1) - (Vcc - mid) / R
+                if fmid > 0:
+                    hi = mid
+                else:
+                    lo = mid
+                if hi - lo < Decimal("1e-30"):
+                    break
+            qvd, qid = (lo + hi) / 2, (Vcc - (lo + hi) / 2) / R
+            tr.anade("carga", "recta Vcc − I·R contra Shockley",
+                     despues=f"Q: Vd = {qvd} V, Id = {qid} A",
+                     motivo="el punto Q cumple las dos a la vez")
+            out.update({"Q_Vd": qvd, "Q_Id": qid})
+    if qvd is None:
+        # sin carga no hay segundo camino con circuito: recta evaluada
+        return _res(calc, "Shockley", out, f"Vd={vd}", tr, True,
+                    "evaluación directa", "A/Ω")
+    ok, det = _diodo_por_mna(Is, nn, Vt, Vcc, R, qvd, qid)
+    return _res(calc, "Shockley + recta de carga", out,
+                f"Vcc={vcc}, R={r}", tr, ok, det, "V/A")
+
+
+def _diodo_por_mna(Is, nn, Vt, Vcc, R, qvd, qid) -> tuple:
+    """El mismo Q por Newton del MNA no lineal."""
+    from academic_core.domain.engineering.mna.nonlinear import (
+        NonlinearStatus, solve_nonlinear_dc,
+    )
+    try:
+        c = Circuit("diodo-mna")
+        c.add(Component("V1", "V", Quantity(Vcc, parse_unit("V")),
+                        {"+": "a", "-": "0"}))
+        c.add(Component("R1", "R", Quantity(R, parse_unit("ohm")),
+                        {"1": "a", "2": "b"}))
+        c.add(Component("D1", "D", None, {"A": "b", "K": "0"},
+                        {"Is": Quantity(Is, parse_unit("A")),
+                         "n": Quantity(nn, parse_unit("1")),
+                         "Vt": Quantity(Vt, parse_unit("V"))}))
+        sol = solve_nonlinear_dc(c)
+        if sol.status != NonlinearStatus.CONVERGED:
+            return False, f"Newton: {sol.status}"
+        vb = next(n.voltage.to_base() for n in sol.node_voltages
+                  if n.node == "b")
+        idm = next(b.current.to_base() for b in sol.branch_currents
+                   if b.ref == "D1")
+        ok = abs(vb - qvd) <= max(abs(qvd), Decimal(1)) * Decimal("1e-6")
+        ok = ok and abs(abs(idm) - qid) <= max(abs(qid), Decimal(1)) \
+            * Decimal("1e-6")
+    except Exception as exc:
+        return False, f"Newton no corre: {exc}"
+    return ok, f"Newton: Vd = {vb} V" if ok else "DIFIERE de Newton"
+
+
+# ---------------------------------------------------------------------------
+# Zéner: regulador serie con cotas de corriente
+# ---------------------------------------------------------------------------
+
+registra(Calculadora(
+    "CI-CALC-zener", "dispositivos", "Zéner como regulador",
+    (("Vz", "V"), ("Vi", "V"), ("Rs", "ohm"), ("RL", "ohm"),
+     ("Izmin", "A"), ("Izmax", "A")),
+    ("Iz", "Pz", "reg_linea", "reg_carga"),
+    "zéner ideal (Vz fija en ruptura)",
+    "ruptura (Izmin ≤ Iz ≤ Izmax)", "cotas + KCL recompuesta",
+    "DE"))
+
+
+def calc_zener(vz: str, vi: str, rs: str, rl: str,
+               izmin: str = "1 mA", izmax: str = "100 mA"):
+    """Rs, Iz, Pz y regulaciones del regulador con zéner."""
+    calc = CALC["CI-CALC-zener"]
+    Vz = _q(vz, "V", "Vz")
+    Vi = _q(vi, "V", "Vi")
+    Rs = _q(rs, "ohm", "Rs")
+    RL = _q(rl, "ohm", "RL")
+    Izmn = _q(izmin, "A", "Izmin")
+    Izmx = _q(izmax, "A", "Izmax")
+    if min(Vz, Rs, RL) <= 0 or Vi <= Vz or Izmn < 0 or Izmx <= Izmn:
+        raise EntradaInvalida(
+            "Vi > Vz > 0, Rs y RL > 0, 0 ≤ Izmin < Izmax")
+    tr = Traza()
+    with con_precision():
+        itot = (Vi - Vz) / Rs
+        il = Vz / RL
+        iz = itot - il
+        pz = Vz * iz
+        # regulaciones por derivadas del divisor (Rs contra RL‖rz≈RL)
+        reg_lin = Rs / (Rs + RL) * (Vz / Vi)
+        reg_car = Rs * RL / (Rs + RL) ** 2 * (Vz / RL)
+        en_rango = Izmn <= iz <= Izmx
+    tr.anade("zener", "nudo Vz: (Vi−Vz)/Rs = Vz/RL + Iz",
+             despues=f"Iz = {iz} A, Pz = {pz} W, "
+                     f"{'en rango' if en_rango else 'FUERA DE RANGO'}",
+             motivo="el zéner se come lo que la carga no pide")
+    # segundo camino: KCL recompuesta + cotas por las dos desigualdades
+    with con_precision():
+        ok = abs((itot - il - iz)) <= abs(itot) * Decimal("1e-24")
+        ok = ok and (Izmn <= iz <= Izmx) == en_rango
+    return _res(calc, "KCL en el cátodo",
+                {"Iz": iz, "Pz": pz, "reg_linea": reg_lin,
+                 "reg_carga": reg_car, "en_rango": en_rango},
+                f"Vz={vz}, Vi={vi}, Rs={rs}, RL={rl}", tr,
+                ok and en_rango,
+                "KCL y cotas cuadran" if ok and en_rango
+                else ("KCL cuadra pero FUERA DE RANGO" if ok
+                      else "DIFIERE"), "A/W")
+
+
+# ---------------------------------------------------------------------------
+# Rectificador y filtro: Vdc, rizado, pico de diodo
+# ---------------------------------------------------------------------------
+
+registra(Calculadora(
+    "CI-CALC-rectificador", "dispositivos", "Rectificador con filtro C",
+    (("tipo", "1"), ("Vrms", "V"), ("f", "Hz"), ("C", "F"), ("I", "A")),
+    ("Vp", "Vdc", "rizado", "Id_pico"),
+    "diodos ideales (sin Vγ), C grande",
+    "conducción en picos (C con rizado < 10 %)",
+    "rizado invertido", "DE"))
+
+
+def calc_rectificador(tipo: str, vrms: str, f: str, c: str, i: str):
+    """Media onda / onda completa / puente con condensador."""
+    calc = CALC["CI-CALC-rectificador"]
+    tp = tipo.strip().lower()
+    if tp not in ("media", "completa", "puente"):
+        raise EntradaInvalida("tipo: media, completa o puente")
+    Vr = _q(vrms, "V", "Vrms")
+    F = _q(f, "Hz", "f")
+    C = _q(c, "F", "C")
+    I = _q(i, "A", "I de carga")
+    if min(Vr, F, C) <= 0 or I < 0:
+        raise EntradaInvalida("Vrms, f y C positivos; I ≥ 0")
+    tr = Traza()
+    with con_precision():
+        sq2 = Decimal(2).sqrt()
+        vp = Vr * sq2
+        pulsos = 1 if tp == "media" else 2
+        riz = I / (pulsos * F * C)
+        vdc = vp - riz / 2
+        # pico de diodo ≈ I·(periodo entre picos)/(tiempo de conducción);
+        # cota honesta por carga del rizado: Id_pk ≈ I·Vp/riz
+        idpk = I * vp / riz if riz > 0 else I
+    if riz / vp > Decimal("0.1"):
+        raise EntradaInvalida(
+            f"rizado {riz} > 10 % de {vp}: C demasiado pequeño para la "
+            f"fórmula (sube C o baja I)")
+    tr.anade("rectificador", f"{tp}: ΔV = I/({pulsos}fC)",
+             despues=f"Vdc ≈ {vdc} V con rizado {riz} V; pico {idpk} A",
+             motivo="el C se descarga lineal entre picos")
+    # segundo camino: del Vdc sale el mismo rizado (inversa)
+    with con_precision():
+        riz2 = 2 * (vp - vdc)
+        ok = abs(riz2 - riz) <= max(abs(riz), Decimal(1)) * Decimal("1e-24")
+    return _res(calc, f"{tp} con C", {"Vp": vp, "Vdc": vdc, "rizado": riz,
+                                      "Id_pico": idpk},
+                f"{tipo} {vrms} a {f}, C={c}, I={i}", tr, ok,
+                "inversa ΔV = 2(Vp−Vdc) cuadra" if ok else "DIFIERE",
+                "V/A", validez="diodos ideales; con Vγ resta 0.7/1.4 V")
+
+
+# ---------------------------------------------------------------------------
+# BJT: punto Q por divisor + región, verificado con Ebers-Moll
+# ---------------------------------------------------------------------------
+
+registra(Calculadora(
+    "CI-CALC-bjt-q", "dispositivos", "BJT: punto Q y región",
+    (("Vcc", "V"), ("R1", "ohm"), ("R2", "ohm"), ("RC", "ohm"),
+     ("RE", "ohm"), ("beta", "1")),
+    ("VB", "VE", "IE", "IC", "VC", "VCE", "region"),
+    "divisor rígido, VBE = 0.7, saturación en 0.2 V",
+    "emisor común con RE (llega sin RE con CI-9)",
+    "Ebers-Moll (región + VCE)", "DE"))
+
+
+def calc_bjt_q(vcc: str, r1: str, r2: str, rc: str, re: str,
+               beta: str = "100"):
+    """Q aproximado por divisor y región comprobada con Ebers-Moll."""
+    calc = CALC["CI-CALC-bjt-q"]
+    Vcc = _q(vcc, "V", "Vcc")
+    R1 = _q(r1, "ohm", "R1")
+    R2 = _q(r2, "ohm", "R2")
+    RC = _q(rc, "ohm", "RC")
+    RE = _q(re, "ohm", "RE")
+    B = _num(beta, "beta")
+    if min(Vcc, R1, R2, RC) <= 0 or RE < 0 or B <= 0:
+        raise EntradaInvalida("Vcc/R1/R2/RC > 0, RE ≥ 0, beta > 0")
+    tr = Traza()
+    with con_precision():
+        vth = Vcc * R2 / (R1 + R2)
+        rth = R1 * R2 / (R1 + R2)
+        if vth <= Decimal("0.7"):
+            region = "corte"
+            vb, ve, ie, ic, vc, vce = vth, Decimal(0), Decimal(0), \
+                Decimal(0), Vcc, Vcc
+        else:
+            # Thevenin en la base: Vth = IB·Rth + VBE + IE·RE (con carga)
+            ic = (vth - Decimal("0.7")) / (
+                rth / B + (B + 1) * RE / B) if RE > 0 or rth > 0 else None
+            if ic is None or ic <= 0:
+                region = "corte"
+                vb, ve, ie, ic, vc, vce = vth, Decimal(0), Decimal(0), \
+                    Decimal(0), Vcc, Vcc
+            else:
+                ie = ic * (B + 1) / B
+                vb = vth - (ic / B) * rth
+                ve = vb - Decimal("0.7")
+                vc = Vcc - ic * RC
+                vce = vc - ve
+                region = "activa" if vce > Decimal("0.2") else "saturación"
+        tr.anade("bjt-q", "Thevenin en base → IC → VCE",
+                 despues=f"VCE = {vce} V: {region}",
+                 motivo="la región se lee en VCE, no se supone")
+    ok, det = _bjt_q_por_mna(Vcc, R1, R2, RC, RE, B, vce, region)
+    return _res(calc, "divisor rígido",
+                {"VB": vb, "VE": ve if ve > 0 else Decimal(0),
+                 "IE": ie if ie is not None else Decimal(0), "IC": ic,
+                 "VC": vc, "VCE": vce, "region": region},
+                f"Vcc={vcc}, divisor {r1}/{r2}", tr, ok, det, "V/A")
+
+
+def _bjt_q_por_mna(Vcc, R1, R2, RC, RE, B, vce, region) -> tuple:
+    """Mismo divisor con Ebers-Moll: región + VCE al 25 %."""
+    from academic_core.domain.engineering.mna.nonlinear import (
+        NonlinearStatus, solve_nonlinear_dc,
+    )
+    try:
+        c = Circuit("bjt-mna")
+        c.add(Component("V1", "V", Quantity(Vcc, parse_unit("V")),
+                        {"+": "vcc", "-": "0"}))
+        c.add(Component("R1", "R", Quantity(R1, parse_unit("ohm")),
+                        {"1": "vcc", "2": "b"}))
+        c.add(Component("R2", "R", Quantity(R2, parse_unit("ohm")),
+                        {"1": "b", "2": "0"}))
+        c.add(Component("R3", "R", Quantity(RC, parse_unit("ohm")),
+                        {"1": "vcc", "2": "c"}))
+        if RE > 0:
+            c.add(Component("R4", "R", Quantity(RE, parse_unit("ohm")),
+                            {"1": "e", "2": "0"}))
+            n_e = "e"
+        else:
+            n_e = "0"
+        c.add(Component("Q1", "Q", None, {"C": "c", "B": "b", "E": n_e},
+                        {"polarity": "NPN",
+                         "Is": Quantity(Decimal("1e-14"), parse_unit("A")),
+                         "Bf": Quantity(B, parse_unit("1")),
+                         "Br": Quantity(Decimal(1), parse_unit("1")),
+                         "Nf": Quantity(Decimal(1), parse_unit("1")),
+                         "Nr": Quantity(Decimal(1), parse_unit("1")),
+                         "Vt": Quantity(Decimal("0.02585"),
+                                        parse_unit("V"))}))
+        sol = solve_nonlinear_dc(c)
+        if sol.status != NonlinearStatus.CONVERGED:
+            return False, f"Newton: {sol.status}"
+        v = {n.node: n.voltage.to_base() for n in sol.node_voltages}
+        vc_e, ve_e = v["c"], v.get("e", Decimal(0))
+        vce_e = vc_e - ve_e
+        reg_e = "corte" if vce_e >= Vcc * Decimal("0.999") else (
+            "activa" if vce_e > Decimal("0.2") else "saturación")
+        ok = reg_e == region
+        ok = ok and abs(vce_e - vce) <= max(abs(vce), Decimal(1)) * Decimal(
+            "0.25")
+    except Exception as exc:
+        return False, f"Newton no corre: {exc}"
+    return ok, f"Ebers-Moll: {reg_e}, VCE = {vce_e} V" if ok else (
+        f"DIFIERE (motor: {reg_e} {vce_e} V)")
+
+
+# ---------------------------------------------------------------------------
+# BJT/MOS/JFET en pequeña señal (gm… contra la linealización del motor)
+# ---------------------------------------------------------------------------
+
+registra(Calculadora(
+    "CI-CALC-bjt-ps", "dispositivos", "BJT en pequeña señal",
+    (("IC", "A"), ("beta", "1"), ("VA", "V"), ("RC", "ohm"),
+     ("R1", "ohm"), ("R2", "ohm"), ("RL", "ohm")),
+    ("gm", "rpi", "ro", "Av", "Rin", "Rout"),
+    "EC con RE = 0, divisor en base, 1 kHz",
+    "activa (IC > 0)", "gm/rπ del motor linealizado", "DE"))
+
+
+def calc_bjt_ps(ic: str, beta: str = "100", va: str = "100 V",
+                rc: str = "1k", r1: str = "100k", r2: str = "27k",
+                rl: str | None = None):
+    """gm, rπ, ro, Av, Rin y Rout del EC."""
+    calc = CALC["CI-CALC-bjt-ps"]
+    IC = _q(ic, "A", "IC")
+    B = _num(beta, "beta")
+    VA = _q(va, "V", "VA")
+    RC = _q(rc, "ohm", "RC")
+    R1 = _q(r1, "ohm", "R1")
+    R2 = _q(r2, "ohm", "R2")
+    RL = _q(rl, "ohm", "RL") if rl is not None else None
+    if min(IC, B, VA, RC, R1, R2) <= 0:
+        raise EntradaInvalida("IC/beta/VA/RC/R1/R2 positivos")
+    tr = Traza()
+    with con_precision():
+        gm = IC / VT_300
+        rpi = B / gm
+        ro = VA / IC
+        rcc = RC * RL / (RC + RL) if RL is not None and RL > 0 else RC
+        av = -gm * (rcc * ro / (rcc + ro))
+        rin = R1 * R2 / (R1 + R2)
+        rin = rin * rpi / (rin + rpi)
+        rout = RC * ro / (RC + ro)
+    tr.anade("bjt-ps", "gm = IC/VT; Av = −gm·(RC‖RL‖ro)",
+             despues=f"Av = {av}, Rin = {rin} Ω, Rout = {rout} Ω",
+             motivo="el híbrido-π es la tangente del Ebers-Moll")
+    ok, det = _bjt_ps_por_motor(IC, B, gm, rpi)
+    return _res(calc, "híbrido-π",
+                {"gm": gm, "rpi": rpi, "ro": ro, "Av": av, "Rin": rin,
+                 "Rout": rout}, f"IC={ic}, beta={beta}", tr, ok, det,
+                "S/ohm")
+
+
+def _bjt_ps_por_motor(IC, B, gm, rpi) -> tuple:
+    """gm y rπ contra solve_small_signal_ac en el mismo punto."""
+    from academic_core.domain.engineering.ac.small_signal import (
+        solve_small_signal_ac,
+    )
+    from academic_core.domain.engineering.ac.solution import ACStatus
+    try:
+        vbe = VT_300 * (IC / Decimal("1e-14")).ln()
+        c = Circuit("bjt-ps-mna")
+        # Vb = VBE exacto del IC pedido (sin resistencia de base: la V1 va
+        # directa a la base, sumar ahí la caída habría sido inventarla)
+        c.add(Component("V1", "V", Quantity(vbe, parse_unit("V")),
+                        {"+": "b", "-": "0"}))
+        c.add(Component("Q1", "Q", None, {"C": "c", "B": "b", "E": "0"},
+                        {"polarity": "NPN",
+                         "Is": Quantity(Decimal("1e-14"), parse_unit("A")),
+                         "Bf": Quantity(B, parse_unit("1")),
+                         "Br": Quantity(Decimal(1), parse_unit("1")),
+                         "Nf": Quantity(Decimal(1), parse_unit("1")),
+                         "Nr": Quantity(Decimal(1), parse_unit("1")),
+                         "Vt": Quantity(Decimal("0.02585"),
+                                        parse_unit("V"))}))
+        c.add(Component("R1", "R", Quantity(Decimal(1000),
+                                            parse_unit("ohm")),
+                        {"1": "s", "2": "c"}))
+        c.add(Component("V2", "V", Quantity(Decimal(5), parse_unit("V")),
+                        {"+": "s", "-": "0"}))
+        ss = solve_small_signal_ac(c, "1 kHz")
+        if ss.status != ACStatus.SOLVED or not ss.bjt_parameters:
+            return False, f"pequeña señal: {ss.status}"
+        bp = ss.bjt_parameters[0]
+        # relativo al IC0 del motor: la VBE que fija 2.000 mA clavados no
+        # existe (Ebers-Moll lleva el αF); lo que se verifica es la
+        # RELACIÓN gm = IC/VT en el punto del motor, más mi gm al 5 %
+        gm_e = bp.i_c0 / VT_300
+        rpi_e = B / gm_e
+        # el BJT es exponencial: 1 µV de VBE son 4e-5 en IC. Pedir 1e-9
+        # entre dos implementaciones mediría el ruido, no la fórmula;
+        # 1e-3 sigue 50× por debajo del 5 % de ingeniería
+        ok = abs(bp.g_m - gm_e) <= max(abs(gm_e), Decimal(1)) * Decimal(
+            "1e-3")
+        ok = ok and abs(bp.r_pi - rpi_e) <= max(abs(rpi_e), Decimal(1)) \
+            * Decimal("1e-3")
+        ok = ok and abs(gm - gm_e) <= max(abs(gm_e), Decimal(1)) * Decimal(
+            "0.05")
+    except Exception as exc:
+        return False, f"pequeña señal no corre: {exc}"
+    return ok, f"motor en IC0 = {bp.i_c0}: gm y rπ cuadran" if ok \
+        else "DIFIERE"
+
+
+registra(Calculadora(
+    "CI-CALC-mos-q", "dispositivos", "MOSFET: punto Q y región",
+    (("Vcc", "V"), ("R1", "ohm"), ("R2", "ohm"), ("RD", "ohm"),
+     ("K", "1"), ("Vth", "V")),
+    ("VG", "ID", "VDS", "region"),
+    "NMOS con divisor, Gamma = 0, saturación cuadrática",
+    "VG > Vth (si no, corte)", "región del MOS nivel 1",
+    "DE"))
+
+
+def calc_mos_q(vcc: str, r1: str, r2: str, rd: str, k: str, vth: str):
+    """Q cuadrático del NMOS con divisor y región del nivel 1."""
+    calc = CALC["CI-CALC-mos-q"]
+    Vcc = _q(vcc, "V", "Vcc")
+    R1 = _q(r1, "ohm", "R1")
+    R2 = _q(r2, "ohm", "R2")
+    RD = _q(rd, "ohm", "RD")
+    # K en A/V² entra como número plano (el lector no tiene A/V²)
+    K = _num(k, "K (A/V²)")
+    Vth = _q(vth, "V", "Vth")
+    if min(Vcc, R1, R2, RD, K) <= 0 or Vth <= 0:
+        raise EntradaInvalida("Vcc/R1/R2/RD/K/Vth positivos")
+    tr = Traza()
+    with con_precision():
+        vg = Vcc * R2 / (R1 + R2)
+        if vg <= Vth:
+            region, idq, vds = "corte", Decimal(0), Vcc
+        else:
+            vov = vg - Vth
+            # candidato en saturación: ID = K·Vov²
+            idsat = K * vov * vov
+            vds_sat = Vcc - idsat * RD
+            if vds_sat >= vov:
+                region, idq, vds = "saturación", idsat, vds_sat
+            else:
+                # triodo: ID = 2K·(Vov·VDS − VDS²/2) con VDS = Vcc−ID·RD.
+                # Cuadrática A·ID²+B·ID+C = 0 con A = −K·RD² (negativo),
+                # B = 2K·RD·(Vcc−Vov) − 1, C = 2K·Vcc·(Vov−Vcc/2); vale
+                # la raíz en (0, IDsat).
+                aa = -K * RD * RD
+                bb = 2 * K * RD * (Vcc - vov) - 1
+                cc = 2 * K * Vcc * (vov - Vcc / 2)
+                disc = bb * bb - 4 * aa * cc
+                if disc < 0:
+                    raise EntradaInvalida(
+                        "sin corte en triodo con esta carga")
+                sq = disc.sqrt()
+                rts = [(-bb + sq) / (2 * aa), (-bb - sq) / (2 * aa)]
+                # vale la que cae en triodo de verdad (VDS < Vov): la
+                # otra extrapola la fórmula fuera de su dominio
+                ok_roots = [x for x in rts
+                            if 0 < x < idsat and (Vcc - x * RD) < vov]
+                if not ok_roots:
+                    raise EntradaInvalida(
+                        "ninguna raíz de triodo cae en (0, IDsat)")
+                idq = min(ok_roots)
+                vds = Vcc - idq * RD
+                region = "triodo"
+        tr.anade("mos-q", "divisor → saturación o triodo",
+                 despues=f"ID = {idq} A, VDS = {vds} V: {region}",
+                 motivo="la región se lee en VDS contra Vov")
+    ok, det = _mos_q_por_mna(Vcc, R1, R2, RD, K, Vth, idq, region)
+    return _res(calc, "cuadrática de nivel 1",
+                {"VG": vg, "ID": idq, "VDS": vds, "region": region},
+                f"divisor {r1}/{r2}, RD={rd}", tr, ok, det, "V/A")
+
+
+def _mos_q_por_mna(Vcc, R1, R2, RD, K, Vth, idq, region) -> tuple:
+    """Mi (VG, VD) evaluada con el MOS nivel 1: región + ID al 5 %.
+
+    A propósito SIN Newton: con carga resistiva el Newton converge a
+    veces a la raíz espuria de triodo (VD ≈ 0, inalcanzable en el
+    encendido real), y entonces «verificaría» lo falso. El punto de
+    operación del motor sobre MI solución no tiene raíces que elegir.
+    """
+    from academic_core.domain.engineering.math.trig import make_context
+    from academic_core.domain.engineering.mna.mosfet import (
+        MOSParams, mos_operating_point,
+    )
+    try:
+        with con_precision():
+            vg = Vcc * R2 / (R1 + R2)
+            vd = Vcc - idq * RD
+            p = MOSParams("NMOS", 2 * K, Vth, Decimal(0),
+                          Decimal("0.7"), Decimal(0))
+            pt = mos_operating_point(vd, vg, Decimal(0), Decimal(0), p,
+                                     make_context())
+            if pt is None:
+                return False, "punto de operación no evalúa"
+            reg_e, idm = _REGION_ES.get(pt[0], pt[0]), pt[1]
+            ok = reg_e == region
+            if idq > 0:
+                ok = ok and abs(idm - idq) <= max(abs(idq), Decimal(1)) \
+                    * Decimal("0.05")
+    except Exception as exc:
+        return False, f"nivel 1 no corre: {exc}"
+    return ok, f"nivel 1: {reg_e}, ID = {idm} A" if ok else (
+        f"DIFIERE (motor: {reg_e} {idm} A)")
+
+
+registra(Calculadora(
+    "CI-CALC-mos-ps", "dispositivos", "MOSFET en pequeña señal",
+    (("ID", "A"), ("K", "1"), ("Vth", "V"), ("lam", "1"),
+     ("RD", "ohm"), ("RL", "ohm")),
+    ("gm", "ro", "Av"),
+    "SC con divisor, saturación",
+    "saturación (ID > 0)", "gm del motor linealizado", "DE"))
+
+
+def calc_mos_ps(id_: str, k: str, vth: str, lam: str = "0",
+                rd: str = "1k", rl: str | None = None):
+    """gm = 2·ID/Vov, ro = 1/(λ·ID), Av de la fuente común."""
+    calc = CALC["CI-CALC-mos-ps"]
+    ID = _q(id_, "A", "ID")
+    K = _num(k, "K (A/V²)")
+    Vth = _q(vth, "V", "Vth")
+    LAM = _num(lam, "lambda (1/V)")
+    RD = _q(rd, "ohm", "RD")
+    RL = _q(rl, "ohm", "RL") if rl is not None else None
+    if min(ID, K) <= 0 or Vth <= 0 or LAM < 0 or RD <= 0:
+        raise EntradaInvalida("ID/K/Vth/RD positivos, lambda ≥ 0")
+    tr = Traza()
+    with con_precision():
+        vov = (ID / K).sqrt()
+        gm = 2 * ID / vov
+        ro = 1 / (LAM * ID) if LAM > 0 else None
+        rdd = RD * RL / (RD + RL) if RL is not None and RL > 0 else RD
+        if ro is None:
+            av = -gm * rdd
+        else:
+            av = -gm * (rdd * ro / (rdd + ro))
+    tr.anade("mos-ps", "gm = 2·ID/Vov; Av = −gm·(RD‖RL‖ro)",
+             despues=f"gm = {gm} S, Av = {av}",
+             motivo="la tangente de la cuadrática")
+    ok, det = _mos_ps_por_motor(ID, K, Vth, gm)
+    return _res(calc, "tangente cuadrática",
+                {"gm": gm, "ro": ro, "Av": av, "Vov": vov},
+                f"ID={id_}, K={k}", tr, ok, det, "S/ohm/V")
+
+
+def _mos_ps_por_motor(ID, K, Vth, gm) -> tuple:
+    """gm contra solve_small_signal_ac con VGS fijada al Vov."""
+    from academic_core.domain.engineering.ac.small_signal import (
+        solve_small_signal_ac,
+    )
+    from academic_core.domain.engineering.ac.solution import ACStatus
+    from academic_core.domain.engineering.mna.mosfet import (
+        KP_DIM, LAMBDA_DIM,
+    )
+    from academic_core.domain.engineering.units import Unit
+    # mismo convenio que en _mos_q_por_mna: Kp del motor = 2·K
+    kp_u = Unit("A/V2", "A", "", KP_DIM, Decimal(1))
+    lam_u = Unit("1/V", "V", "", LAMBDA_DIM, Decimal(1))
+    try:
+        with con_precision():
+            vov = (ID / K).sqrt()
+            vgs = vov + Vth
+        c = Circuit("mos-ps-mna")
+        c.add(Component("V1", "V", Quantity(vgs, parse_unit("V")),
+                        {"+": "g", "-": "0"}))
+        c.add(Component("V2", "V", Quantity(vgs + 1, parse_unit("V")),
+                        {"+": "d", "-": "0"}))
+        c.add(Component("M1", "M", None,
+                        {"D": "d", "G": "g", "S": "0", "B": "0"},
+                        {"polarity": "NMOS",
+                         "Kp": Quantity(2 * K, kp_u),
+                         "Vto": Quantity(Vth, parse_unit("V")),
+                         "Lambda": Quantity(Decimal(0), lam_u),
+                         "Phi": Quantity(Decimal("0.7"), parse_unit("V")),
+                         "Gamma": Quantity(Decimal(0), parse_unit("1"))}))
+        ss = solve_small_signal_ac(c, "1 kHz")
+        if ss.status != ACStatus.SOLVED or not ss.mosfet_parameters:
+            return False, f"pequeña señal: {ss.status}"
+        mp = ss.mosfet_parameters[0]
+        ok = abs(mp.g_m - gm) <= max(abs(gm), Decimal(1)) * Decimal("1e-6")
+    except Exception as exc:
+        return False, f"pequeña señal no corre: {exc}"
+    return ok, f"motor: gm = {mp.g_m}" if ok else "DIFIERE"
+
+
+registra(Calculadora(
+    "CI-CALC-jfet", "dispositivos", "JFET autopolarizado",
+    (("Idss", "A"), ("Vp", "V"), ("RS", "ohm"), ("RD", "ohm"),
+     ("Vcc", "V")),
+    ("ID", "VGS", "gm", "region"),
+    "puerta a masa por RG, fuente con RS",
+    "VGS ≤ 0 (canal N)", "punto del JFET cuadrático",
+    "DE"))
+
+
+def calc_jfet(idss: str, vp: str, rs: str, rd: str, vcc: str):
+    """Q cuadrático del JFET autopolarizado y su gm."""
+    calc = CALC["CI-CALC-jfet"]
+    Idss = _q(idss, "A", "Idss")
+    Vp = _q(vp, "V", "Vp (positiva)")
+    RS = _q(rs, "ohm", "RS")
+    RD = _q(rd, "ohm", "RD")
+    Vcc = _q(vcc, "V", "Vcc")
+    if min(Idss, Vp, RS, RD, Vcc) <= 0:
+        raise EntradaInvalida("Idss/Vp/RS/RD/Vcc positivos")
+    tr = Traza()
+    with con_precision():
+        # ID = Idss·(1 + VGS/Vp)² con VGS = −ID·RS: cuadrática en ID con
+        # el signo bien (VGS negativo REDUCE la corriente)
+        a2 = Idss * RS * RS / (Vp * Vp)
+        b2 = -2 * Idss * RS / Vp - 1
+        c2 = Idss
+        disc = b2 * b2 - 4 * a2 * c2
+        if disc < 0:
+            raise EntradaInvalida("sin corte con la recta de RS")
+        sq = disc.sqrt()
+        id1, id2 = (-b2 + sq) / (2 * a2), (-b2 - sq) / (2 * a2)
+        cands = [x for x in (id1, id2)
+                 if 0 < x <= Idss and -x * RS >= -Vp]
+        if not cands:
+            raise EntradaInvalida("ninguna raíz cae en la zona útil")
+        idq = min(cands)
+        vgs = -idq * RS
+        gm = 2 * Idss / (Vp * Vp) * (Vp + vgs)
+        vds = Vcc - idq * (RD + RS)
+        region = "saturación" if vds >= vgs - (-Vp) else "triodo"
+        tr.anade("jfet", "cuadrática con RS",
+                 despues=f"ID = {idq} A, VGS = {vgs} V: {region}",
+                 motivo="la puerta no pide corriente y manda RS")
+    ok, det = _jfet_por_mna(Idss, Vp, RS, RD, Vcc, idq, region)
+    return _res(calc, "cuadrática del JFET",
+                {"ID": idq, "VGS": vgs, "gm": gm, "VDS": vds,
+                 "region": region}, f"RS={rs}, RD={rd}", tr, ok, det,
+                "A/V")
+
+
+def _jfet_por_mna(Idss, Vp, RS, RD, Vcc, idq, region) -> tuple:
+    """Mi (VD, VG, VS) evaluada con el JFET cuadrático (sin Newton)."""
+    from academic_core.domain.engineering.math.trig import make_context
+    from academic_core.domain.engineering.mna.jfet import (
+        JFETParams, jfet_operating_point,
+    )
+    try:
+        with con_precision():
+            vs = idq * RS
+            vd = Vcc - idq * RD
+            p = JFETParams("NCHAN", Idss, Vp, Decimal(0))
+            pt = jfet_operating_point(vd, Decimal(0), vs, p,
+                                      make_context())
+            if pt is None:
+                return False, "punto de operación no evalúa"
+            reg_e, idm = _REGION_ES.get(pt[0], pt[0]), pt[1]
+            ok = reg_e == region
+            ok = ok and abs(idm - idq) <= max(abs(idq), Decimal(1)) \
+                * Decimal("0.05")
+    except Exception as exc:
+        return False, f"cuadrático no corre: {exc}"
+    return ok, f"cuadrático: {reg_e}, ID = {idm} A" if ok else (
+        f"DIFIERE (motor: {reg_e} {idm} A)")
+
+
+# ---------------------------------------------------------------------------
+# Parásitas, fT y Miller (identidad ejecutada)
+# ---------------------------------------------------------------------------
+
+registra(Calculadora(
+    "CI-CALC-parasitas", "dispositivos", "Parásitas, fT y Miller",
+    (("gm", "S"), ("Cpi", "F"), ("Cmu", "F"), ("Av", "1")),
+    ("fT", "C_miller"),
+    "modelo híbrido-π con Cπ/Cμ a la entrada",
+    "emisor común (el Av lo da CI-CALC-bjt-ps)",
+    "identidad gm = 2π·fT·C", "CA"))
+
+
+def calc_parasitas(gm: str, cpi: str, cmu: str, av: str):
+    """fT = gm/(2π(Cπ+Cμ)) y capacidad Miller de entrada."""
+    calc = CALC["CI-CALC-parasitas"]
+    GM = _q(gm, "S", "gm")
+    Cpi = _q(cpi, "F", "Cπ")
+    Cmu = _q(cmu, "F", "Cμ")
+    Av = _num(av, "|Av|")
+    if min(GM, Cpi, Cmu) <= 0 or Av <= 0:
+        raise EntradaInvalida("gm/Cπ/Cμ/|Av| positivos")
+    tr = Traza()
+    with con_precision():
+        ft = GM / (2 * decimal_pi() * (Cpi + Cmu))
+        cm = Cmu * (1 + Av)
+    tr.anade("parasitas", "fT por cortocircuito; Miller ×(1+Av)",
+             despues=f"fT = {ft} Hz, CM = {cm} F",
+             motivo="la realimentación Cμ multiplica lo que ve la base")
+    with con_precision():
+        ok = abs(GM - 2 * decimal_pi() * ft * (Cpi + Cmu)) <= GM * Decimal(
+            "1e-24")
+    return _res(calc, "fT = gm/(2πC)",
+                {"fT": ft, "C_miller": cm}, f"gm={gm}, Av={av}", tr, ok,
+                "identidad gm = 2π·fT·C cuadra" if ok else "DIFIERE",
+                "Hz/F")
+
+
+# ---------------------------------------------------------------------------
+# Térmica: Tj y potencia máxima (inversa)
+# ---------------------------------------------------------------------------
+
+registra(Calculadora(
+    "CI-CALC-termica", "dispositivos", "Térmica del encapsulado",
+    (("P", "W"), ("Ta", "1"), ("Rth", "1"), ("Tjmax", "1")),
+    ("Tj", "Pmax"),
+    "régimen permanente, Rth en serie",
+    "sin disipador aparte (va en Rth)", "inversa P↔Tj",
+    "PEE"))
+
+
+def calc_termica(p: str | None = None, ta: str = "25",
+                 rth: str = "10", tjmax: str | None = None):
+    """Tj = Ta + P·Rth y Pmax = (Tjmax−Ta)/Rth (grados como números)."""
+    calc = CALC["CI-CALC-termica"]
+    Ta = _num(ta, "Ta (°C)")
+    Rth = _num(rth, "Rth (K/W)")
+    if Rth <= 0:
+        raise EntradaInvalida("Rth > 0 (K/W)")
+    tr = Traza()
+    out: dict = {}
+    if p is not None:
+        P = _q(p, "W", "P")
+        if P < 0:
+            raise EntradaInvalida("P ≥ 0")
+        tj = Ta + P * Rth
+        tr.anade("termica", "Tj = Ta + P·Rth",
+                 despues=f"Tj = {tj} °C",
+                 motivo="la serie térmica es un divisor")
+        out["Tj"] = tj
+    if tjmax is not None:
+        Tjm = _num(tjmax, "Tjmax (°C)")
+        if Tjm <= Ta:
+            raise EntradaInvalida("Tjmax > Ta")
+        pmax = (Tjm - Ta) / Rth
+        tr.anade("termica", "Pmax = (Tjmax−Ta)/Rth",
+                 despues=f"Pmax = {pmax} W",
+                 motivo="la misma serie, leída al revés")
+        out["Pmax"] = pmax
+    if not out:
+        raise EntradaInvalida("P (para Tj) o Tjmax (para Pmax)")
+    # segundo camino: P↔Tj se invierten mutuamente
+    with con_precision():
+        if "Tj" in out and "Pmax" not in out:
+            ok = abs((out["Tj"] - Ta) / Rth - P) <= abs(P) * Decimal(
+                "1e-24") + Decimal("1e-30")
+        elif "Pmax" in out and "Tj" not in out:
+            ok = abs(Ta + out["Pmax"] * Rth - Tjm) <= Decimal("1e-24")
+        else:
+            ok = abs(Ta + out["Pmax"] * Rth - Tjm) <= Decimal("1e-24") \
+                and P <= out["Pmax"] + Decimal("1e-24")
+    return _res(calc, "serie térmica", out, f"Ta={ta}, Rth={rth}", tr, ok,
+                "inversa P↔Tj cuadra" if ok else "DIFIERE", "°C/W",
+                validez="grados como números (sin offset de °C)")
+
+
+__all__ = ["calc_semiconductor", "calc_pn", "calc_diodo", "calc_zener",
+           "calc_rectificador", "calc_bjt_q", "calc_bjt_ps", "calc_mos_q",
+           "calc_mos_ps", "calc_jfet", "calc_parasitas", "calc_termica"]

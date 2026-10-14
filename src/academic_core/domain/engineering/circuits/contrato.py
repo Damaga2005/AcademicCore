@@ -181,6 +181,16 @@ def magnitud(valor, unidad: str, que: str = "la magnitud",
     ``2u2F``. Rechaza la unidad incompatible y el negativo donde no tiene
     sentido, diciendo cuál de las dos cosas está mal.
     """
+    if isinstance(valor, bool):
+        raise EntradaInvalida(f"{que} es un booleano, no una magnitud")
+    if isinstance(valor, float):
+        # P1 en esta puerta también: `str(12.0)` se leería sin protestar y
+        # el redondeo ya habría ocurrido antes de llegar. Se dice aquí con
+        # la forma buena en vez de arrastrarlo por todo el cálculo.
+        raise EntradaInvalida(
+            f"{que} llegó como float ({valor!r}); el dominio calcula exacto "
+            f"(P1). Escríbelo como texto con su unidad, por ejemplo «0.75» "
+            f"o «0,75»")
     if isinstance(valor, Quantity):
         q = valor
     else:
@@ -211,7 +221,23 @@ def _lee(texto: str, unidad: str, que: str) -> Quantity:
     **adimensional** o no se entiende, se prueba con la unidad detrás. Un
     prefijo suelto («4.7k») no es una unidad, y por eso este segundo intento
     es el que hace funcionar «4k7» con «Ω».
+
+    Dos puertas que estaban abiertas: un `float` (o booleano) como objeto se
+    colaba porque `parse_quantity(str(12.0))` lo lee sin protestar, y un
+    número sin unidad con dimensión adimensional esperada («20» con unidad
+    «1») no había forma de escribirlo. Lo primero viola P1 (el redondeo ya
+    ocurrió antes de llegar) y se rechaza en :func:`magnitud`, antes de
+    convertir a texto —aquí queda la segunda red por si alguien llama
+    directa—; lo segundo dejaba el conversor dB y el ciclo de trabajo PWM
+    sin entrada posible.
     """
+    if isinstance(texto, bool):
+        raise EntradaInvalida(f"{que} es un booleano, no una magnitud")
+    if isinstance(texto, float):
+        raise EntradaInvalida(
+            f"{que} llegó como float ({texto!r}); el dominio calcula exacto "
+            f"(P1). Escríbelo como texto con su unidad, por ejemplo «0.75» "
+            f"o «0,75»")
     intentos = [texto]
     # la dimensión que el llamante espera. Sin ella, «1m5» con unidad Ω se
     # leía como 1,5 metros: «m» es un prefijo (mili) y también una unidad
@@ -233,6 +259,11 @@ def _lee(texto: str, unidad: str, que: str) -> Quantity:
         # una unidad y el lector no lo entiende
         intentos.append(f"{texto}{unidad}")
         intentos.append(f"{texto} {unidad}")
+    if esperada == DIMENSIONLESS:
+        # un número sin unidad solo vale si se pedía adimensional («20» con
+        # unidad «1»): `decimal` rechaza el float y acepta texto, int,
+        # Fraction y Decimal, igual que en el resto de puertas
+        return Quantity(decimal(texto, que), parse_unit("1"))
     visto: list[Quantity] = []
     otras: list[Quantity] = []
     for cand in intentos:

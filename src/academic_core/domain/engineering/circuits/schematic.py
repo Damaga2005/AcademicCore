@@ -1,0 +1,206 @@
+# SPDX-License-Identifier: MIT
+"""CI-0 (formato pendiente) / CI-4 base: esquema `circuits/1` (Anexo B.1).
+
+`SchematicDoc`: componentes con posición de dibujo, modelos, cables,
+análisis, etiquetas y meta — sin Qt, solo datos. Dos digests: el funcional
+(sin posiciones: lo que se simula) y el de dibujo (con posiciones: lo que
+se ve). Versión `schema` con rechazo de mayor desconocida; `\r\n` se
+normaliza (E-21); valores en texto exacto validados contra el lector
+estricto de CI-0.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import json
+from dataclasses import dataclass, field
+
+from academic_core.domain.engineering.circuit import Circuit, Component
+from academic_core.domain.engineering.circuit import COMPONENT_PINS
+from academic_core.domain.engineering.circuits.contrato import (
+    EntradaInvalida, magnitud,
+)
+
+FORMATO = "circuits/1"
+SCHEMA = 1
+
+
+@dataclass
+class EsquemaEntry:
+    """Un componente del esquema (el `pos` puede ser None: auto-coloca CI-4)."""
+
+    id: str
+    tipo: str
+    nodos: list
+    valor: str = ""
+    unidad: str = ""
+    tol: str = ""
+    pos: list | None = None
+    rot: int = 0
+    modelo: str = ""
+    params: dict = field(default_factory=dict)
+
+
+@dataclass
+class SchematicDoc:
+    titulo: str = ""
+    asignatura: str = ""
+    bloque: str = ""
+    componentes: list = field(default_factory=list)  # EsquemaEntry
+    modelos: list = field(default_factory=list)      # dicts id/tipo/params
+    cables: list = field(default_factory=list)
+    analisis: list = field(default_factory=list)
+    modo_dibujo: str = ""
+    etiquetas: list = field(default_factory=list)
+    notas: str = ""
+    convenciones: dict = field(default_factory=dict)
+
+    def valida(self) -> list[str]:
+        """Errores de forma (vacío = válido)."""
+        fallos = []
+        ids = [c.id.upper() for c in self.componentes]
+        if len(set(ids)) != len(ids):
+            fallos.append("ids de componente duplicados")
+        from academic_core.domain.engineering.circuit import _REF_RE
+        for c in self.componentes:
+            if not _REF_RE.match(c.id.upper()):
+                fallos.append(f"id {c.id!r} no es LETRA+dígitos")
+            if not c.nodos:
+                fallos.append(f"{c.id} sin nudos")
+            if c.valor:
+                try:
+                    magnitud(c.valor, c.unidad or "1", c.id)
+                except EntradaInvalida as exc:
+                    fallos.append(f"{c.id}: {exc}")
+            if c.pos is not None and (
+                    len(c.pos) != 2 or
+                    not all(isinstance(x, int) for x in c.pos)):
+                fallos.append(f"{c.id}: pos no es [x, y] enteros")
+        return fallos
+
+    def digest_funcional(self) -> str:
+        """Sin posiciones: lo que se simula."""
+        partes = [self.titulo, self.asignatura, self.bloque]
+        for c in sorted(self.componentes, key=lambda c: c.id.upper()):
+            partes.append("|".join((
+                c.id.upper(), c.tipo, c.valor, c.unidad, c.modelo,
+                ",".join(c.nodos),
+                json.dumps(c.params, sort_keys=True))))
+        return "sha256:" + hashlib.sha256(
+            "\n".join(partes).encode()).hexdigest()[:16]
+
+    def digest_dibujo(self) -> str:
+        """Con posiciones: lo que se ve."""
+        partes = [self.digest_funcional()]
+        for c in sorted(self.componentes, key=lambda c: c.id.upper()):
+            partes.append(f"{c.id.upper()}@{c.pos}:{c.rot}")
+        return "sha256:" + hashlib.sha256(
+            "\n".join(partes).encode()).hexdigest()[:16]
+
+    def to_json(self) -> str:
+        doc = {
+            "format": FORMATO,
+            "schema": SCHEMA,
+            "id": self.digest_funcional(),
+            "meta": {"titulo": self.titulo, "asignatura": self.asignatura,
+                     "bloque": self.bloque, "convencion": self.convenciones},
+            "componentes": [
+                {k: v for k, v in {
+                    "id": c.id, "tipo": c.tipo, "valor": c.valor,
+                    "unidad": c.unidad, "tol": c.tol, "nodos": c.nodos,
+                    "pos": c.pos, "rot": c.rot, "modelo": c.modelo,
+                    "params": c.params}.items() if v not in ("", [], {})}
+                for c in sorted(self.componentes,
+                                key=lambda c: c.id.upper())],
+            "modelos": self.modelos,
+            "cables": self.cables,
+            "analisis": self.analisis,
+            "modo_dibujo": self.modo_dibujo,
+            "etiquetas": self.etiquetas,
+            "notas": self.notas,
+        }
+        return json.dumps(doc, ensure_ascii=False, sort_keys=True, indent=1)
+
+    @classmethod
+    def from_json(cls, texto: str) -> "SchematicDoc":
+        try:
+            doc = json.loads(texto.replace("\r\n", "\n"))
+        except ValueError as exc:
+            raise EntradaInvalida(f"JSON roto: {exc}") from None
+        if doc.get("format") != FORMATO:
+            raise EntradaInvalida(
+                f"formato {doc.get('format')!r}; se esperaba {FORMATO!r}")
+        schema = doc.get("schema", 0)
+        if not isinstance(schema, int) or schema < 1:
+            raise EntradaInvalida(f"schema malo: {schema!r}")
+        if schema > SCHEMA:
+            raise EntradaInvalida(
+                f"schema {schema} mayor que {SCHEMA}: actualiza el programa")
+        meta = doc.get("meta", {})
+        out = cls(titulo=meta.get("titulo", ""),
+                  asignatura=meta.get("asignatura", ""),
+                  bloque=meta.get("bloque", ""),
+                  modelos=doc.get("modelos", []),
+                  cables=doc.get("cables", []),
+                  analisis=doc.get("analisis", []),
+                  modo_dibujo=doc.get("modo_dibujo", ""),
+                  etiquetas=doc.get("etiquetas", []),
+                  notas=doc.get("notas", ""),
+                  convenciones=meta.get("convencion", {}))
+        for c in doc.get("componentes", []):
+            out.componentes.append(EsquemaEntry(
+                id=c["id"], tipo=c.get("tipo", ""), nodos=list(c["nodos"]),
+                valor=c.get("valor", ""), unidad=c.get("unidad", ""),
+                tol=c.get("tol", ""), pos=c.get("pos"),
+                rot=c.get("rot", 0), modelo=c.get("modelo", ""),
+                params=dict(c.get("params", {}))))
+        fallos = out.valida()
+        if fallos:
+            raise EntradaInvalida("; ".join(fallos))
+        return out
+
+    def to_circuit(self) -> Circuit:
+        """Al modelo canónico (las posiciones no viajan: solo dibujo)."""
+        from academic_core.domain.engineering.units import Quantity
+        c = Circuit(self.titulo or "esquema")
+        for e in self.componentes:
+            t = e.tipo.upper()
+            pines = COMPONENT_PINS.get(t)
+            if pines is None:
+                raise EntradaInvalida(f"tipo {e.tipo!r} sin pines")
+            if len(e.nodos) != len(pines):
+                raise EntradaInvalida(
+                    f"{e.id}: {len(e.nodos)} nudos para {len(pines)} pines")
+            valor = None
+            if e.valor:
+                q = magnitud(e.valor, e.unidad or "1", e.id)
+                valor = Quantity(q.value, q.unit)
+            comp = Component(e.id.upper(), t, valor, dict(zip(pines, e.nodos)))
+            if e.modelo:
+                comp.parameters["spice_model_name"] = e.modelo
+            comp.parameters.update(e.params)
+            c.add(comp)
+        return c
+
+    @classmethod
+    def from_circuit(cls, circuito: Circuit, titulo: str = "",
+                     pos: dict | None = None) -> "SchematicDoc":
+        """Al esquema (pos Maps ref→[x, y]; None = auto-coloca CI-4)."""
+        out = cls(titulo=titulo or circuito.name)
+        for comp in sorted(circuito.components, key=lambda c: c.ref.upper()):
+            pines = COMPONENT_PINS[comp.type.upper()]
+            nodos = [comp.pins[p] for p in pines]
+            valor, unidad = "", ""
+            if comp.value is not None:
+                valor, unidad = str(comp.value.value), comp.value.unit.display
+            out.componentes.append(EsquemaEntry(
+                id=comp.ref.upper(), tipo=comp.type.upper(), nodos=nodos,
+                valor=valor, unidad=unidad,
+                pos=None if pos is None else pos.get(comp.ref.upper()),
+                modelo=comp.parameters.get("spice_model_name", ""),
+                params={k: str(v) for k, v in comp.parameters.items()
+                        if k != "spice_model_name"}))
+        return out
+
+
+__all__ = ["FORMATO", "SCHEMA", "EsquemaEntry", "SchematicDoc"]
