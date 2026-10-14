@@ -7078,6 +7078,39 @@ def _fiabilidad_calc(peticion: C.Peticion) -> C.Resultado:
     else:
         raise C.error("BAD_INPUT", f"cálculo de fiabilidad / cristalografía desconocido «{calc}»")
 
+
+def _hilbert_calc(peticion: C.Peticion) -> C.Resultado:
+    from academic_core.domain.engineering.mathlab import hilbert as HB
+
+    e = _diccionario(peticion.entrada, "hilbert") if isinstance(peticion.entrada, dict) \
+        else {"f": peticion.entrada}
+    f_str = str(e.get("f", e.get("expr", e.get("funcion", "exp(x)"))))
+    a = float(e.get("a", e.get("desde", 0.0)))
+    b = float(e.get("b", e.get("hasta", 1.0)))
+    grado = int(e.get("grado", e.get("n", 2)))
+    var = str(e.get("var", "x"))
+    comparar_taylor = bool(e.get("taylor", e.get("comparar_taylor", True)))
+    trace = Trace()
+
+    r = HB.proyeccion_l2(f_str, a, b, grado=grado, var=var, comparar_taylor=comparar_taylor, trace=trace)
+    return _finalizar(peticion, trace, r.resumen(), aproximado=r.error_cuadratico_medio, sello=r.sello)
+
+
+def _trayectorias_calc(peticion: C.Peticion) -> C.Resultado:
+    from academic_core.domain.engineering.mathlab import trayectorias as TR
+
+    e = _diccionario(peticion.entrada, "trayectorias") if isinstance(peticion.entrada, dict) \
+        else {"ecuacion": peticion.entrada}
+    ec = str(e.get("ecuacion", e.get("familia", e.get("expr", "x^2 + y^2 = 2*c*x"))))
+    c_const = str(e.get("c", e.get("constante", "c")))
+    coord = str(e.get("coord", e.get("tipo", "cartesianas")))
+    vx = str(e.get("x", e.get("var_x", "x")))
+    vy = str(e.get("y", e.get("var_y", "y")))
+    trace = Trace()
+
+    r = TR.trayectorias_ortogonales(ec, constante=c_const, coord=coord, var_x=vx, var_y=vy, trace=trace)
+    return _finalizar(peticion, trace, r.resumen(), sello=r.sello)
+
 C.registrar("derivar", _derivar)
 C.registrar("gradiente", _gradiente)
 C.registrar("simplificar", _simplificar)
@@ -7165,6 +7198,10 @@ C.registrar("kalman", _robotica_control_calc)
 C.registrar("cristalografia", _fiabilidad_calc)
 C.registrar("bragg", _fiabilidad_calc)
 C.registrar("fiabilidad", _fiabilidad_calc)
+C.registrar("hilbert", _hilbert_calc)
+C.registrar("proyeccion_l2", _hilbert_calc)
+C.registrar("trayectorias_ortogonales", _trayectorias_calc)
+C.registrar("trayectorias", _trayectorias_calc)
 
 __all__ = ["C", "Trace", "RESUMEN", "PASO", "DETALLADO"]
 

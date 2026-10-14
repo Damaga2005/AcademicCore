@@ -322,6 +322,10 @@ MUESTRAS: dict[str, object] = {
     "cristalografia": {"calculo": "bragg", "h": 1, "k": 0, "l": 0, "a": 4.0, "lambda": 1.54},
     "bragg": {"h": 1, "k": 0, "l": 0, "a": 4.0, "lambda": 1.54},
     "fiabilidad": {"topologia": "serie", "componentes": [{"r": 0.9}], "tiempo": 10.0},
+    "hilbert": {"f": "exp(x)", "a": 0, "b": 1, "grado": 2},
+    "proyeccion_l2": {"f": "exp(x)", "a": 0, "b": 1, "grado": 2},
+    "trayectorias_ortogonales": {"ecuacion": "x^2 + y^2 = 2*c*x"},
+    "trayectorias": {"ecuacion": "x^2 + y^2 = 2*c*x"},
 }
 
 
