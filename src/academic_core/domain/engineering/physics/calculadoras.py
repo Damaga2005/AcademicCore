@@ -11,9 +11,11 @@ from typing import Any, Callable
 
 from academic_core.domain.engineering.mathlab.trace import Trace
 from academic_core.domain.engineering.physics import (
+    capacitat,
     cinematica,
     colisiones,
     dinamica,
+    electrostatica,
     energia,
     errores,
     estadistica_termica,
@@ -119,6 +121,23 @@ OPERACIONES: dict[str, Callable[[dict[str, Any], Trace], dict[str, Any]]] = {
     "distribucion_maxwell_boltzmann_energias": estadistica_termica.distribucion_maxwell_boltzmann_energias,
     "atmosfera_barometrica_distribucion": estadistica_termica.atmosfera_barometrica_distribucion,
     "niveles_poblacion_boltzmann": estadistica_termica.niveles_poblacion_boltzmann,
+
+    # 13. Electrostática y Potencial Eléctrico (UPC / Tipler Cap. 23)
+    "canvi_base_cilindriques_esferiques": electrostatica.canvi_base_cilindriques_esferiques,
+    "dipol_electric_eixos": electrostatica.dipol_electric_eixos,
+    "potencial_sistema_carregues_puntuals": electrostatica.potencial_sistema_carregues_puntuals,
+    "energia_electrostica_sistema_puntual": electrostatica.energia_electrostica_sistema_puntual,
+    "potencial_distribucions_continues_canoniques": electrostatica.potencial_distribucions_continues_canoniques,
+    "equilibri_conductors_esferics_connectats": electrostatica.equilibri_conductors_esferics_connectats,
+    "ruptura_dielectrica_van_der_graaff": electrostatica.ruptura_dielectrica_van_der_graaff,
+
+    # 14. Capacidad, Condensadores y Dieléctricos (UPC / Tipler Cap. 24)
+    "capacitat_geometries_fonamentals": capacitat.capacitat_geometries_fonamentals,
+    "energia_densitat_i_forca_condensador": capacitat.energia_densitat_i_forca_condensador,
+    "associacio_condensadors_circuits": capacitat.associacio_condensadors_circuits,
+    "reconnexio_condensadors_dissipacio": capacitat.reconnexio_condensadors_dissipacio,
+    "condensador_amb_dielectric_polaritzacio": capacitat.condensador_amb_dielectric_polaritzacio,
+    "indicador_capacitiu_combustible": capacitat.indicador_capacitiu_combustible,
 }
 
 

@@ -390,6 +390,87 @@ MUESTRAS: dict[str, dict[str, Any]] = {
         "M": 2.0,
         "tipo": "cilindro_macizo",
     },
+
+    # 13. Electrostática y Potencial Eléctrico (UPC / Tipler Cap. 23)
+    "canvi_base_cilindriques_esferiques": {
+        "sistema_origen": "cartesiana",
+        "sistema_destino": "esferica",
+        "vector": [1.0, 2.0, 3.0],
+        "posicion": [1.0, 1.0, 1.0],
+    },
+    "dipol_electric_eixos": {
+        "Q": 1.0e-9,
+        "a": 0.05,
+        "punto": [0.0, 0.0, 0.50],
+    },
+    "potencial_sistema_carregues_puntuals": {
+        "cargas": [
+            {"q": 5.0e-9, "pos": [0.0, 0.0, 0.0]},
+            {"q": 5.0e-9, "pos": [0.08, 0.0, 0.0]},
+        ],
+        "punto": [0.04, 0.0, 0.0],
+    },
+    "energia_electrostica_sistema_puntual": {
+        "cargas": [
+            {"q": 2.0e-6, "pos": [0.0, 0.0, 0.0]},
+            {"q": 2.0e-6, "pos": [4.0, 0.0, 0.0]},
+            {"q": 2.0e-6, "pos": [4.0, 4.0, 0.0]},
+            {"q": 2.0e-6, "pos": [0.0, 4.0, 0.0]},
+        ],
+    },
+    "potencial_distribucions_continues_canoniques": {
+        "geometria": "anell",
+        "radio": 0.04,
+        "Q": 8.0e-9,
+        "distancia": 0.03,
+    },
+    "equilibri_conductors_esferics_connectats": {
+        "R1": 0.06,
+        "R2": 0.02,
+        "Q_total": 8.0e-8,
+    },
+    "ruptura_dielectrica_van_der_graaff": {
+        "R": 0.30,
+        "E_max": 3.0e6,
+    },
+
+    # 14. Capacidad, Condensadores y Dieléctricos (UPC / Tipler Cap. 24)
+    "capacitat_geometries_fonamentals": {
+        "tipo": "plaques_paraleles",
+        "area": 0.01,
+        "d": 0.001,
+    },
+    "energia_densitat_i_forca_condensador": {
+        "area": 0.0196,
+        "d0": 0.002,
+        "v0": 12.0,
+        "d_final": 0.0035,
+    },
+    "associacio_condensadors_circuits": {
+        "conexion": "paral-lel",
+        "capacidades_uF": [6.0, 12.0],
+        "V_total": 12.0,
+    },
+    "reconnexio_condensadors_dissipacio": {
+        "C1_uF": 6.0,
+        "C2_uF": 12.0,
+        "Q1_uC": 48.0,
+        "Q2_uC": 48.0,
+        "polaridad_invertida": False,
+    },
+    "condensador_amb_dielectric_polaritzacio": {
+        "regimen": "bateria_desconnectada",
+        "C0_pF": 88.5,
+        "V0": 12.0,
+        "area_m2": 0.01,
+        "d_m": 0.001,
+        "kappa": 2.0,
+    },
+    "indicador_capacitiu_combustible": {
+        "kappa": 2.0,
+        "C_medida_pF": 60.0,
+        "C_mitad_pF": 75.0,
+    },
 }
 
 
