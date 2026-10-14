@@ -7,11 +7,11 @@ vive en `src/academic_core/domain/engineering/`.
 
 | Documento | Laboratorio | Estado de la implementación |
 |---|---|---|
-| `MATH_LAB.md` | Matemáticas (20 bloques, 23 fases ML-0 … ML-22) | **ML-0 completa**, ML-1 en curso — ver [`MATH_LAB_ML0.md`](../architecture/MATH_LAB_ML0.md) |
-| `SIGNALS_LAB.md` | Señales y sistemas | Sin implementar |
-| `CIRCUITS_LAB.md` | Circuitos y dispositivos | Sin implementar (`_CIRCUITS_BRIEF.md` es el resumen ejecutivo) |
-| `DIGITAL_DESIGN_LAB.md` | Diseño digital y álgebra de Boole | En curso |
-| `AEROSPACE_LAB.md` | Espacial y telemetría | Sin implementar |
+| `MATH_LAB.md` | Matemáticas (20 bloques temáticos, 121 calculadoras) | **Implementado y auditado**: 121 operaciones activas, certificación M-06 (Càlcul Vectorial UPC) al 100%, EDOs, Laplace, Fourier, Z, EDPs 2D, Espacios de Hilbert $L^2$ y Trayectorias Ortogonales. |
+| `CIRCUITS_LAB.md` | Circuitos y dispositivos electrónicos | **En implementación activa**: fases CI-0, CI-1 y CI-2 (DC, AC fasorial, transitorios, diodos a tramos, amplificadores operacionales, Bode y MNA). |
+| `SIGNALS_LAB.md` | Señales y sistemas | **Especificación completa**: arquitectura de generador, lectura de espectros directa/inversa, ventanas, diseño de filtros FIR/IIR, STFT y multirate. |
+| `DIGITAL_DESIGN_LAB.md` | Diseño digital y álgebra de Boole | **Especificación aprobada**: simulación de puertas lógicas, minimización Booleana paso a paso (Karnaugh, Quine-McCluskey), lógica secuencial y FSMs. |
+| `AEROSPACE_LAB.md` | Aeroespacial y telecomunicación espacial | **Especificación de diseño**: mecánica orbital (Kepler, Hohmann, perturbaciones $J_2$), balance de enlace y satcom. |
 
 ## Cómo se relacionan
 

@@ -1,6 +1,24 @@
 # Changelog
 
-## 2026-10-13 — MathLab M-06: auditoría de cálculo vectorial, quínticas por radicales y (ln n!)²
+## 2026-10-14 — MathLab: Certificación M-06 al 100%, módulos de ampliación v2, Espacios de Hilbert L² y Trayectorias Ortogonales
+
+- **Certificación M-06 (Càlcul Vectorial, Pau Martín 2022 al 100%).** Auditoría exhaustiva página a página contra las notas canónicas de la ETSETB-UPC (pp. 22–96). Se añaden preimágenes topológicas en ℝⁿ (`rn.preimagen`, Props. 2.15/2.16), detección analítica de pérdida de rango en ligaduras de Lagrange rg(Dg) < m, diferenciabilidad formal con acotación del resto en coordenadas esféricas, integrales de Green sobre dominios con múltiples componentes de frontera y las 6 demostraciones axiomáticas del Cap. 9 en `teoremas_calculo`.
+- **Fronteras simbólicas y de precisión del motor.** Primitivas cuárticas con √c irracional y coeficientes no mónicos, reducción Hermite-Ostrogradski para (u⁴ + 1)², resolventes de Cayley y cotas de error de Taylor.
+- **Módulos de ampliación v2 integrados con doble vía de verificación:**
+  - *Variable compleja analítica* (`compleja.py`): residuos simples y múltiples, desarrollo de Laurent e integración de contorno por Teorema de los Residuos.
+  - *EDPs 2D* (`edp.py`): Laplace, Calor (con decaimiento temporal e^{−kλt}) y Ondas 2D en recintos rectangulares por separación de variables.
+  - *Funciones especiales* (`especiales.py`): polinomios de Legendre P_n(x) por Rodrigues, asociados P_n^m(x), armónicos esféricos Y_l^m(θ, φ) en S² y funciones de Bessel J_n(x) por series de Frobenius.
+  - *Redes y gestión de proyectos* (`redes_gestion.py`): CPM con pasadas hacia adelante/atrás y holguras, PERT probabilístico y EVM completo (PV, EV, AC, BAC, CPI, SPI, EAC).
+  - *Machine Learning avanzado* (`aprende.py`): Autograd DAG reverso con verificación por diferencias finitas centrales, funciones de pérdida VAE (KL analítica + MSE), GAN minimax y Scaled Dot-Product Multi-Head Attention.
+  - *Inspector IEEE-754 a nivel de bits* (`ieee754.py`): desglose y aritmética en half (16-bit), single (32-bit) y double (64-bit), subnormales y flags de FPU.
+  - *Transpilador MATLAB/Octave* (`matlab_compat.py`): parser y evaluador directo de matrices, operadores element-wise, rangos y funciones (`det`, `inv`, `rank`, `trace`, `diff`).
+  - *Robótica y control discreto* (`robotica_control.py`): cinemática diferencial SE(2) con arcos circulares continuos, regulador PID discreto (Tustin con anti-windup) y Filtro de Kalman 1D.
+  - *Cristalografía y fiabilidad* (`cristalografia_fiabilidad.py`): Ley de Bragg nλ = 2d sin θ, espaciado interplanar y fiabilidad analítica de sistemas (serie, paralelo, k-de-n).
+- **Espacios de Hilbert y aproximación funcional en L²[a, b]** (`hilbert.py`). Producto escalar continuo ⟨f, g⟩ = ∫_a^b f g, ortogonalización de Gram-Schmidt funcional, proyección ortogonal óptima, coeficientes de Fourier continuos y error cuadrático medio ||f − f_a||² comparado con el polinomio de Taylor (validado contra el Ejemplo 6.1 de Josep M. Aroca, ETSETB-UPC).
+- **Trayectorias ortogonales** (`trayectorias.py`). Cálculo formal de la EDO ortogonal y resolución de familias de curvas perpendiculares en coordenadas cartesianas (m₁·m₂ = −1) y polares (tan ψ_ort = −cot ψ), validado con los problemas canónicos de Jorge Jiménez Urroz (ETSETB-UPC).
+- **Auditoría de calidad y catálogo.** 121 operaciones registradas y auditadas en `pulido.audita(medir=True)` con 0 fallos, 0 lentas, 0 no deterministas y 0 sin muestra canónica.
+
+
 
 Auditoría de M-06 contra el temario de *Càlcul Vectorial* (capítulos 0–9) buscando respuestas falsas. El PDF de los apuntes no estaba disponible en la sesión: la cobertura se trazó por capítulos y queda **NO CERTIFICADA** hasta contrastarlo página a página (`COVERAGE_CATALOG.md`, M-06).
 

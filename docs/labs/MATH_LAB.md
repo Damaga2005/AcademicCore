@@ -1979,6 +1979,13 @@ Los temas previamente catalogados como «Fuera de alcance en v2» por decisión 
 9. **Cristalografía y Fiabilidad de Sistemas (`cristalografia_fiabilidad.py`):**
    - Ley de Bragg $n\lambda = 2d_{hkl}\sin\theta$ y espaciado interplanar para redes cúbicas, tetragonales, ortorrómbicas y hexagonales, con reglas de extinción sistemática (SC, BCC, FCC).
    - Fiabilidad analítica de sistemas para topologías serie, paralelo, $k$-de-$n$ y reserva pasiva (standby Poisson).
+10. **Espacios de Hilbert y Aproximación Funcional en $L^2[a, b]$ (`hilbert.py`):**
+   - Producto escalar continuo $\langle f, g \rangle = \int_a^b f(x)g(x)\,dx$ y ortogonalización continua de Gram-Schmidt para bases de funciones.
+   - Coeficientes generalizados de Fourier $\lambda_k = \frac{\langle f, \phi_k \rangle}{\|\phi_k\|^2}$, mejor aproximación polinómica cuadrática media $f_a(x)$.
+   - Error cuadrático medio $\|f - f_a\|^2_{L^2} = \|f\|^2 - \sum |\lambda_k|^2 \|\phi_k\|^2$ y comparación analítica cuantitativa frente al error de Taylor.
+11. **Trayectorias Ortogonales (`trayectorias.py`):**
+   - En coordenadas cartesianas: diferenciación implícita de $F(x, y, c) = 0$, eliminación del parámetro $c$, EDO ortogonal $y'_{\text{ort}} = -1/f(x, y)$ e integración.
+   - En coordenadas polares: relación $\tan\psi = r \frac{d\theta}{dr}$, eliminación de $c$, condición ortogonal $\frac{dr}{d\theta} \to -r^2 \frac{d\theta}{dr}$ y resolución de la familia ortogonal.
 
 ---
 
