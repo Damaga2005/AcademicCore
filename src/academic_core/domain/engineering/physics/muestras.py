@@ -118,6 +118,94 @@ MUESTRAS: dict[str, dict[str, Any]] = {
     "estadistica_experimental": {
         "muestras": [0.02, 0.11, 0.32, 0.65, 1.00, 1.50, 2.10, 2.80, 3.50],
     },
+
+    # Part 2: Sistemas de Partículas y Sólido Rígido
+    "centro_de_masas_discreto": {
+        "particulas": [
+            {"m": 12.0, "r": [0.0, 0.0, 0.0], "v": [0.0, 0.0, 0.0]},
+            {"m": 16.0, "r": [113.0, 0.0, 0.0], "v": [0.0, 0.0, 0.0]},
+        ],
+    },
+    "centro_de_masas_continuo": {
+        "geometria": "alambre_semicircular",
+        "R": 1.0,
+    },
+    "momento_cinetico_sistema": {
+        "m_particula": 1.0,
+        "R": 1.0,
+        "omega_z": 2.0,
+        "r_CM": [0.0, 1.0, 0.0],
+        "v_CM": [2.0, 0.0, 0.0],
+    },
+    "masa_reducida_y_dos_cuerpos": {
+        "modo": "resorte_acoplado",
+        "m1": 1.0,
+        "m2": 2.0,
+        "k": 300.0,
+        "delta": 0.05,
+    },
+    "momento_inercia_geometrias": {
+        "tipo": "esfera_maciza",
+        "M": 2.0,
+        "R": 0.10,
+    },
+    "teorema_steiner": {
+        "I_CM": 1.0,
+        "M": 2.0,
+        "d": 0.5,
+    },
+    "momento_inercia_compuesto": {
+        "M_anillo": 2.0,
+        "M_radio": 0.5,
+        "N_radios": 4,
+        "R": 1.0,
+    },
+    "rodadura_rueda": {
+        "M": 2.0,
+        "R": 0.5,
+        "mu": 0.30,
+        "g": 9.81,
+        "tipo_rueda": "anillo",
+    },
+    "rodadura_billar": {
+        "M": 0.20,
+        "R": 0.030,
+        "h": 0.012,
+        "F": 10.0,
+        "mu": 0.20,
+    },
+    "rodadura_plano_inclinado": {
+        "M": 1.0,
+        "R": 0.20,
+        "theta_grados": 20.0,
+        "mu": 0.25,
+        "tipo": "esfera_maciza",
+    },
+    "teorema_konig_energia": {
+        "particulas": [
+            {"m": 1.0, "v": [1.0, 2.0, 0.0]},
+            {"m": 3.0, "v": [-1.0, 0.0, 0.0]},
+        ],
+    },
+    "energia_solido_rodante": {
+        "m": 1.0,
+        "R": 0.10,
+        "h": 1.0,
+        "tipo": "esfera_maciza",
+    },
+    "colision_dos_cuerpos_1d": {
+        "m1": 2.0,
+        "m2": 1.0,
+        "v1i": 1.0,
+        "v2i": 0.0,
+        "e": 1.0,
+    },
+    "colision_masa_pesada": {
+        "v_xi": 10.0,
+        "v_yi": 5.0,
+        "V0_x": 0.0,
+        "e": 1.0,
+    },
 }
 
 

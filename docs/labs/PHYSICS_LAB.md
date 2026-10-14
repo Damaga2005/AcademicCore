@@ -206,7 +206,7 @@ El objeto devuelto (`Resultado`) contiene:
 |---|---|---|
 | **PH-0** | Fundaciones y Constantes | Módulo de constantes CODATA, infraestructura de contrato y enlace con `units.py`. (**Completada**) |
 | **PH-1.A** | Física de una partícula (UPC Tema A) | 21 calculadoras operativas: cinemática 1D/2D/3D, componentes intrínsecas, sistemas no inerciales, leyes de Newton, momento cinético y fuerzas centrales, trabajo, potencia y potencial, oscilador simple, amortiguado y forzado con impedancia mecánica, y metrología experimental. (**Implementada y Certificada al 100%**) |
-| **PH-1.B** | Sistemas de partículas y sólido rígido | Centro de masas, colisiones elásticas/inelásticas, tensor de inercia y rodadura. (Próxima fase) |
+| **PH-1.B** | Sistemas de partículas y sólido rígido (UPC Tema B) | 14 calculadoras operativas: centro de masas discreto y continuo, teorema de König (L y Ek), masa reducida, momentos de inercia canónicos, teorema de Steiner, ruedas compuestas, rodadura sin deslizar (rueda traccionada, billar, rampa) y colisiones 1D/slingshot. (**Implementada y Certificada al 100%**) |
 | **PH-2** | Termodinámica | Gases ideales y de Van der Waals, procesos termodinámicos, cálculo de $\Delta U, \Delta H, \Delta S$ y ciclos térmicos (Carnot, Otto, Diesel, Rankine). |
 | **PH-3** | Electromagnetismo | Ley de Gauss electrostática, Biot-Savart, Ampère, Faraday-Lenz y ondas electromagnéticas con vector de Poynting. |
 | **PH-4** | Ondas y Óptica | Ondas en cuerdas y acústica, matrices paraxiales ABCD, interferencia de Young, difracción y ley de Malus. |
@@ -214,11 +214,11 @@ El objeto devuelto (`Resultado`) contiene:
 
 ---
 
-## 7. Estado de Implementación — Primera Parte: A. Física de una Partícula (UPC 22/23)
+## 7. Estado de Implementación — Mecánica Clásica (Fases PH-1.A y PH-1.B)
 
-Auditado mediante `academic_core.domain.engineering.physics.audita_laboratorio_fisica()`: **21 operaciones comprobadas, 0 fallos, certificación 100%**.
+Auditado mediante `academic_core.domain.engineering.physics.audita_laboratorio_fisica()`: **35 operaciones comprobadas, 0 fallos, certificación 100%**.
 
-### 7.1 Catálogo de Operaciones Implementadas
+### 7.1 Catálogo de Operaciones — Parte 1: A. Física de una Partícula (21 calculadoras)
 
 | Operación | Módulo | Modelo físico | Segundo camino de verificación | Ref. Apuntes UPC |
 |---|---|---|---|---|
@@ -243,3 +243,22 @@ Auditado mediante `academic_core.domain.engineering.physics.audita_laboratorio_f
 | `oscilador_forzado_estacionario` | `oscilaciones.py` | Impedancia mecánica compleja $Z(\omega)$, amplitudes $v_0, A$, resonancia de velocidad/posición, potencia $\langle P \rangle$, ancho de banda y cortes | Coherencia en frecuencias de corte ($\langle P \rangle = 0.5 P_{\max}$) y $Q = \omega_0 / \Delta\omega$ | Ejemplos 3.e11, 3.e12 |
 | `propagacion_errores` | `errores.py` | Propagación analítica de incertidumbres en suma, resta, producto, cociente y potencia | Doble camino: cota lineal más desfavorable vs cuadratura gaussiana | Apéndice 6.2 |
 | `estadistica_experimental` | `errores.py` | Media muestral, desviación estándar experimental $s$, error de la media $s_m$ | Fórmula computacional de suma de cuadrados $\sum x^2 - N\bar{x}^2$ | Apéndice 6.3 |
+
+### 7.2 Catálogo de Operaciones — Parte 2: B. Sistemas de Partículas y Sólido Rígido (14 calculadoras)
+
+| Operación | Módulo | Modelo físico | Segundo camino de verificación | Ref. Apuntes UPC |
+|---|---|---|---|---|
+| `centro_de_masas_discreto` | `sistema_particulas.py` | Posición $\vec{r}_{CM}$ y velocidad $\vec{V}_{CM}$ de $N$ partículas | Verificación en SCM de $\sum m_i \vec{r}'_i = \vec{0}$ y $\sum m_i \vec{u}_i = \vec{0}$ | Ecs. B.1.1 - B.1.3, Ejemplo 1.e1 |
+| `centro_de_masas_continuo` | `sistema_particulas.py` | CM continuo de alambre semicircular ($y_{CM} = 2R/\pi$), láminas, conos | Integración numérica trapezoidal independiente | Ec. B.1.21, Ejemplo 1.e2 |
+| `momento_cinetico_sistema` | `sistema_particulas.py` | Teorema de König: $\vec{L} = \vec{L}_{CM} + \vec{L}'$ e invariancia cuando $\vec{V}_{CM}=\vec{0}$ | Suma vectorial directa de partículas en SLAB | Ecs. B.2.8, B.2.9, Ejemplo 2.e1 |
+| `masa_reducida_y_dos_cuerpos` | `sistema_particulas.py` | $\mu = m_1 m_2 / (m_1+m_2)$, oscilador libre acoplado ($\omega = \sqrt{k/\mu}$) y órbitas | Conservación de energía mecánica y equilibrio centrípeto | Ecs. B.4.10, Ejemplos 4.e1, 4.e2 |
+| `momento_inercia_geometrias` | `solido_rigido.py` | Momentos canónicos de 12 geometrías (barras, cilindros, discos, esferas, láminas) | Fórmulas cerradas simétricas exactas | Tabla B.2.4.4, Ejemplos 2.e2 - 2.e4 |
+| `teorema_steiner` | `solido_rigido.py` | Teorema de ejes paralelos: $I_O = I_{CM} + M d^2$ | Inversión baricéntrica y descomposición $I_O - Md^2 \equiv I_{CM}$ | Ec. B.2.45 |
+| `momento_inercia_compuesto` | `solido_rigido.py` | Rueda con anillo de masa $M_a$ y $N$ radios $M_R$: $I = (M_a + \frac{N}{3}M_R)R^2$ | Propiedad aditiva de la integral por partes en eje común | Ec. B.2.51, Ejemplo 2.e5 |
+| `rodadura_rueda` | `solido_rigido.py` | Tracción horizontal en CM de rueda: $F_r = (I_{CM}/I_O)F$, $F_{\max} = \mu M g (I_O/I_{CM})$ | Equilibrio de momentos respecto al CM y EIR | Ecs. B.2.58 - B.2.64 |
+| `rodadura_billar` | `solido_rigido.py` | Bola de billar a altura $h$: $F_r = \frac{5h-2R}{7R}F$, punto dulce $h=0.4R \implies F_r=0$ | Equilibrio respecto al CM de la bola y al suelo | Ejemplo 2.e6 |
+| `rodadura_plano_inclinado` | `solido_rigido.py` | Esfera en rampa $\theta$: $a_{CM} = \frac{5}{7}g\sin\theta$, $F_r = \frac{2}{7}mg\sin\theta$, $\tan\theta_{\max} = 3.5\mu$ | Segunda ley de Newton por componentes cartesianas | Ejemplo 2.e7 |
+| `teorema_konig_energia` | `colisiones.py` | Teorema de König: $E_{k,S} = \frac{1}{2}M_{CM}V_{CM}^2 + \sum \frac{1}{2}m_i u_i^2$ | Suma directa de energías cinéticas de partículas en SLAB | Ecs. B.3.4, B.3.11 |
+| `energia_solido_rodante` | `colisiones.py` | Descenso por rampa $h$: $v_{CM} = \sqrt{\frac{10}{7}gh}$, $E_{kT} = \frac{5}{7}mgh, E_{kR} = \frac{2}{7}mgh$ | Balance integral de conservación $E_{kT} + E_{kR} \equiv mgh$ | Ecs. B.3.14, Ejemplo 3.e1 |
+| `colision_dos_cuerpos_1d` | `colisiones.py` | Choque 1D con restitución $e$: conservación $P_{CM}$, $u_{f} = -e u_i$, $\Delta E_k$ | Conservación del momento lineal global y masa reducida | Ecs. B.3.15 - B.3.21, Ejemplo 3.e2 |
+| `colision_masa_pesada` | `colisiones.py` | Partícula $m$ contra $M \gg m$ móvil a $V_0$: $v_{xf} = -e v_{xi} + (1+e)V_0$ (slingshot) | Transformada galileana al marco en reposo de $M$ | Ecs. B.3.28 - B.3.30 |
