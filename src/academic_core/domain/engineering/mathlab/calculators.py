@@ -5090,6 +5090,11 @@ def _primitiva(integrando: mx.Expr, var: str, trace: Trace,
                     uses=step.uses)
     primitiva = mx.from_symbolic(resultado)
     sello = V.verify_by_derivative(primitiva, integrando, var, D.differentiate)
+    if sello.verdict != V.VERIFIED:
+        from academic_core.domain.engineering.mathlab import primitivas as PR
+        ok, detalle = PR.comprueba(primitiva, integrando, var)
+        if ok:
+            sello = V.Seal(V.VERIFIED, "derivando la primitiva", detalle)
     if sello.verdict == V.DISCREPANT:
         # Its derivative is not the integrand: it is not a primitive, and showing
         # it as the exact answer with a «discrepa» seal next to it still shows it.

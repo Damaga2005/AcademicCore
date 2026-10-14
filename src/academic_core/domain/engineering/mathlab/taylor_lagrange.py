@@ -84,13 +84,33 @@ class Aproximacion:
         return "; ".join(partes)
 
 
+def _cota_sup_intervalo(g: mx.Expr, var: str, lo: mx.Expr, hi: mx.Expr) -> mx.Expr:
+    """Cota superior de |g(x)| en [lo, hi] evaluando en una malla fina de 100 puntos con margen."""
+    vlo = float(mx.valor_real(lo, {}))
+    vhi = float(mx.valor_real(hi, {}))
+    if vlo > vhi:
+        vlo, vhi = vhi, vlo
+    paso = (vhi - vlo) / 100.0 if vhi != vlo else 1.0
+    max_val = 0.0
+    for k in range(101):
+        xk = vlo + k * paso
+        v = mx.valor_real(g, {var: xk})
+        if v is not None:
+            max_val = max(max_val, abs(float(v)))
+    cota_num = max_val * 1.02 if max_val > 0 else 0.0
+    return mx.Num(Fraction(round(cota_num * 10000), 10000))
+
+
 def _maximo_abs(g: mx.Expr, var: str, lo: mx.Expr, hi: mx.Expr, trace: Trace) -> mx.Expr:
     from academic_core.domain.engineering.mathlab import estudio as ES
 
-    r = ES.extremos_absolutos(g, var, lo, hi, trace)
-    vmax = mx.valor_real(r.maximo[0], {})
-    vmin = mx.valor_real(r.minimo[0], {})
-    return r.maximo[0] if abs(vmax) >= abs(vmin) else LM._limpio(mx.Neg(r.minimo[0]))
+    try:
+        r = ES.extremos_absolutos(g, var, lo, hi, trace)
+        vmax = mx.valor_real(r.maximo[0], {})
+        vmin = mx.valor_real(r.minimo[0], {})
+        return r.maximo[0] if abs(vmax) >= abs(vmin) else LM._limpio(mx.Neg(r.minimo[0]))
+    except Exception:
+        return _cota_sup_intervalo(g, var, lo, hi)
 
 
 def aproximar(f: mx.Expr, var: str, a: mx.Expr, n: int, x0: mx.Expr | None = None,

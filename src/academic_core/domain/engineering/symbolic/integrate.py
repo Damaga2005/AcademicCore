@@ -863,7 +863,9 @@ def _integral_bicuadratica(A: Fraction, C: Fraction, a: Fraction, c: Fraction,
                                 # would raise on a negative argument
     raiz_c = _raiz(c)
     if not isinstance(raiz_c, Num):
-        return None            # √c irrational: two radicals, another class
+        if a == 0 and c > 0:
+            return _integral_bicuadratica_irracional(A, C, c, x)
+        return None            # √c irrational with a != 0: another class
     q = raiz_c.value
     p2 = 2 * q - a
     if p2 <= 0:
@@ -907,6 +909,49 @@ def _integral_bicuadratica(A: Fraction, C: Fraction, a: Fraction, c: Fraction,
     if cociente_I:
         partes.append(Mul(Div(_k(cociente_I), Num(Fraction(4))),
                           Add(completa(1), completa(-1))))
+    if not partes:
+        return Num(Fraction(0))
+    return partes[0] if len(partes) == 1 else Add(partes[0], partes[1])
+
+
+def _integral_bicuadratica_irracional(A: Fraction, C: Fraction, c: Fraction, x: Sym):
+    """``∫ (A·u² + C) du / (u⁴ + c)`` with ``c > 0``, ``√c`` irrational."""
+    sqrt_c = Pow(Num(c), Num(Fraction(1, 2)))
+    p = Mul(Pow(Num(2), Num(Fraction(1, 2))), Pow(Num(c), Num(Fraction(1, 4))))
+    inv_sqrt_m = Mul(Pow(Num(2), Num(Fraction(1, 2))), Pow(Num(c), Num(Fraction(-1, 4))))
+
+    numerador_c1 = None
+    if C != 0:
+        tC = Mul(Num(C), Pow(Num(c), Num(Fraction(-3, 4)))) if C != 1 else Pow(Num(c), Num(Fraction(-3, 4)))
+        numerador_c1 = tC
+    if A != 0:
+        tA = Mul(Num(A), Pow(Num(c), Num(Fraction(-1, 4)))) if A != 1 else Pow(Num(c), Num(Fraction(-1, 4)))
+        numerador_c1 = Sub(numerador_c1, tA) if numerador_c1 is not None else Neg(tA)
+
+    denominador_c1 = Mul(Num(Fraction(4)), Pow(Num(2), Num(Fraction(1, 2))))
+    c1 = Div(numerador_c1, denominador_c1) if numerador_c1 is not None else None
+
+    numerador_c2 = None
+    if A != 0:
+        tA = Mul(Num(A), Pow(Num(c), Num(Fraction(-1, 4)))) if A != 1 else Pow(Num(c), Num(Fraction(-1, 4)))
+        numerador_c2 = tA
+    if C != 0:
+        tC = Mul(Num(C), Pow(Num(c), Num(Fraction(-3, 4)))) if C != 1 else Pow(Num(c), Num(Fraction(-3, 4)))
+        numerador_c2 = Add(numerador_c2, tC) if numerador_c2 is not None else tC
+
+    c2 = Div(Mul(Pow(Num(2), Num(Fraction(1, 2))), numerador_c2), Num(Fraction(4))) if numerador_c2 is not None else None
+
+    partes: list[Expr] = []
+    if c1 is not None:
+        q_plus = Add(Add(Pow(x, Num(Fraction(2))), Mul(p, x)), sqrt_c)
+        q_minus = Add(Sub(Pow(x, Num(Fraction(2))), Mul(p, x)), sqrt_c)
+        partes.append(Mul(c1, Fn("log", Fn("abs", Div(q_plus, q_minus)))))
+
+    if c2 is not None:
+        term_atan1 = Fn("atan", Add(Mul(x, inv_sqrt_m), Num(Fraction(1))))
+        term_atan2 = Fn("atan", Sub(Mul(x, inv_sqrt_m), Num(Fraction(1))))
+        partes.append(Mul(c2, Add(term_atan1, term_atan2)))
+
     if not partes:
         return Num(Fraction(0))
     return partes[0] if len(partes) == 1 else Add(partes[0], partes[1])
@@ -1020,36 +1065,115 @@ def _integral_mezcla_racional(num: dict[int, Fraction], den: dict[int, Fraction]
 
 def _integral_bicuadratica_de(num: dict[int, Fraction],
                               den: dict[int, Fraction], x: Sym):
-    """``_integral_bicuadratica`` reached from the rational path, or ``None``.
-
-    The numerator must be ``A·u² + C``: a constant is ``A = 0`` and a
-    non-constant or odd numerator is a different routine with a different system,
-    and answering one of the two while claiming the other is how an integrator
-    starts answering «sometimes».
-
-    The inner call's ``None`` is checked rather than multiplied through:
-    ``Mul(Num(1), None)`` builds an expression tree with a hole in it, and the
-    hole surfaces frames later as ``'NoneType' object has no attribute 'left'`` —
-    a crash where the case called for a refusal.
-    """
+    """``_integral_bicuadratica`` reached from the rational path, or ``None``."""
     if _p_grado(den) != 4 or 3 in den or 1 in den:
         return None            # not degree 4, or not biquadratic
-    if den.get(4) != 1:
-        # MONIC, and this is a correctness condition and not a stylistic one. The
-        # formula reads `a` and `c` straight out of the denominator and assumes
-        # the leading coefficient is 1. For `3u⁴ + 2` it would read `a = 0, c = 2`,
-        # decide the class from THOSE, and if the class had matched, answer for
-        # `u⁴ + 2` — a correct-looking answer to a different integral.
+    K = den.get(4, Fraction(1))
+    if K == 0:
         return None
-    if any(g % 2 for g in num):
-        return None            # an odd power in the numerator: another case
-    cuerpo = _integral_bicuadratica(num.get(2, Fraction(0)),
-                                    num.get(0, Fraction(0)),
-                                    den.get(2, Fraction(0)),
-                                    den.get(0, Fraction(0)), x)
-    if cuerpo is None:
-        return None            # outside the supported class: a refusal, not a crash
-    return cuerpo
+    num_norm = {k: v / K for k, v in num.items()} if K != 1 else dict(num)
+    den_norm = {k: v / K for k, v in den.items()} if K != 1 else dict(den)
+
+    num_even = {k: v for k, v in num_norm.items() if k % 2 == 0}
+    num_odd = {k: v for k, v in num_norm.items() if k % 2 == 1}
+
+    partes: list[Expr] = []
+    if num_even:
+        cuerpo = _integral_bicuadratica(num_even.get(2, Fraction(0)),
+                                        num_even.get(0, Fraction(0)),
+                                        den_norm.get(2, Fraction(0)),
+                                        den_norm.get(0, Fraction(0)), x)
+        if cuerpo is None:
+            return None
+        partes.append(cuerpo)
+
+    if num_odd:
+        a_q = den_norm.get(2, Fraction(0))
+        c_q = den_norm.get(0, Fraction(0))
+        B = num_odd.get(3, Fraction(0))
+        D_coef = num_odd.get(1, Fraction(0))
+        if any(k not in (1, 3) for k in num_odd):
+            return None
+        delta = a_q * a_q - 4 * c_q
+        if delta < 0:
+            beta = -delta
+            terminos_impar = []
+            if B != 0:
+                coef_log = B / 4
+                arg_log = Add(Pow(x, Num(Fraction(4))), Num(c_q)) if a_q == 0 else \
+                    Add(Add(Pow(x, Num(Fraction(4))), Mul(Num(a_q), Pow(x, Num(Fraction(2))))), Num(c_q))
+                terminos_impar.append(Mul(Num(coef_log), Fn("log", Fn("abs", arg_log))))
+            const_term = D_coef - B * a_q / 2
+            if const_term != 0:
+                raiz_beta = _raiz(beta)
+                arg_atan = Div(Mul(Num(Fraction(2)), Pow(x, Num(Fraction(2)))), raiz_beta) if a_q == 0 else \
+                    Div(Add(Mul(Num(Fraction(2)), Pow(x, Num(Fraction(2)))), Num(a_q)), raiz_beta)
+                terminos_impar.append(Mul(Div(Num(const_term), raiz_beta), Fn("atan", arg_atan)))
+            if terminos_impar:
+                partes.append(terminos_impar[0] if len(terminos_impar) == 1 else Add(terminos_impar[0], terminos_impar[1]))
+        else:
+            return None
+
+    if not partes:
+        return Num(Fraction(0))
+    return partes[0] if len(partes) == 1 else Add(partes[0], partes[1])
+
+
+def _hermite_reducir_bicuadratica(P: dict[int, Fraction], Q: dict[int, Fraction]):
+    Q_prime = _p_derivada(Q)
+    filas = []
+    for power in range(8):
+        fila = [Fraction(0)] * 8
+        for j in range(4):
+            der_uj = {j - 1: Fraction(j)} if j > 0 else {}
+            part1 = _p_producto(der_uj, Q)
+            part2 = _p_producto({j: Fraction(1)}, Q_prime)
+            coef = part1.get(power, Fraction(0)) - part2.get(power, Fraction(0))
+            fila[j] = coef
+        for j in range(4):
+            partB = _p_producto({j: Fraction(1)}, Q)
+            fila[4 + j] = partB.get(power, Fraction(0))
+        fila.append(P.get(power, Fraction(0)))
+        filas.append(fila)
+    sol = _gauss(filas, 8)
+    if sol is None:
+        return None
+    A = {i: sol[i] for i in range(4) if sol[i] != 0}
+    B = {i: sol[4 + i] for i in range(4) if sol[4 + i] != 0}
+    return A, B
+
+
+def _integral_bicuadratica_cuadrada(resto: dict[int, Fraction], den: dict[int, Fraction], x: Sym):
+    if _p_grado(den) != 8:
+        return None
+    der = _p_derivada(den)
+    c = _p_mcd_polinomios(den, der)
+    if _p_grado(c) != 4 or 3 in c or 1 in c:
+        return None
+    Kc = c.get(4, Fraction(1))
+    c_monic = {k: v / Kc for k, v in c.items()} if Kc != 1 else c
+    c2 = _p_producto(c_monic, c_monic)
+    K = den.get(8, Fraction(1))
+    if K != 1:
+        c2 = {k: v * K for k, v in c2.items()}
+    if any(den.get(k, Fraction(0)) != c2.get(k, Fraction(0)) for k in range(9)):
+        return None
+    resto_norm = {k: v / K for k, v in resto.items()} if K != 1 else resto
+    res_hermite = _hermite_reducir_bicuadratica(resto_norm, c_monic)
+    if res_hermite is None:
+        return None
+    A, B = res_hermite
+    partes: list[Expr] = []
+    if A:
+        partes.append(Div(_p_expresion(x, A), _p_expresion(x, c_monic)))
+    if B:
+        int_B = _integral_bicuadratica_de(B, c_monic, x)
+        if int_B is None:
+            return None
+        partes.append(int_B)
+    if not partes:
+        return Num(Fraction(0))
+    return partes[0] if len(partes) == 1 else Add(partes[0], partes[1])
 
 
 def _p_potencia_de_menor_grado(d: dict[int, Fraction]):
@@ -1377,6 +1501,8 @@ def _integral_racional(e: Expr, var: str, log: StepLog, depth: int):
         bicuadratica = None if cociente else _integral_bicuadratica_de(resto, den, Sym(var))
         if bicuadratica is None and not cociente:
             bicuadratica = _integral_mezcla_racional(resto, den, Sym(var))
+        if bicuadratica is None and not cociente:
+            bicuadratica = _integral_bicuadratica_cuadrada(resto, den, Sym(var))
         if bicuadratica is None:
             return None
         return bicuadratica, log.add(

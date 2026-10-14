@@ -151,6 +151,10 @@ CUARTICO_BIQUADRATICO_CERRADAS = [
     "(3*u^2+2)/(u^4+1)",
     "5/(u^4+1)",
     "1/(cos(x)*cos(2*x))",   # con u = tg(x/2) llega a (u²-1)(u⁴-6u²+1)
+    "1/(u^4+2)",            # √2 irracional (cerrado en Fase 2)
+    "1/(3*u^4+2)",          # no mónico (cerrado en Fase 2)
+    "1/(u^4+1)^2",          # potencia con Hermite-Ostrogradski (cerrado en Fase 2)
+    "u/(u^4+1)",            # numerador impar vía sustitución w = u² (cerrado en Fase 2)
 ]
 
 #: Lo que NO se alcanza, y es una clase distinta, no un resto del mismo problema.
@@ -159,16 +163,9 @@ CUARTICO_BIQUADRATICO_CERRADAS = [
 #:
 #: |hueco|por qué|
 #: |---|---|
-#: |`√c` irracional|la clase necesita `q = √c` racional para que sobre un solo radical. Con `c = 2` hacen falta dos, y el reparto de coeficientes ya no cabe en una expresión|
-#: |denominador no mónico|la fórmula lee `a` y `c` del denominador y supone coeficiente principal 1. `3u⁴+2` no es `u⁴+2`, y contestaría por una integral distinta|
-#: |`(u²+1)²`|una potencia del biquadrático: no es el mismo reparto, es otro sistema|
-#: |numerador con potencias impares|un numerador impar sobre un denominador par no se reparte en dos cuadráticas con la misma simetría|
+#: |`c < 0` (raíces reales)|`u⁴ - 2` tiene raíces reales reales ±2^(1/4) y su descomposición pertenece al factorizador general|
 CUARTICO_FUERA_DE_CLASE = [
-    "1/(u^4+2)",        # √2 irracional
     "1/(u^4-2)",        # c < 0: tiene raíces reales y es caso de `_factores`
-    "1/(3*u^4+2)",      # no mónico
-    "1/(u^4+1)^2",     # potencia
-    "u/(u^4+1)",        # numerador impar
 ]
 
 
