@@ -7047,6 +7047,37 @@ def _robotica_control_calc(peticion: C.Peticion) -> C.Resultado:
     else:
         raise C.error("BAD_INPUT", f"cálculo de robótica y control desconocido «{calc}»")
 
+
+def _fiabilidad_calc(peticion: C.Peticion) -> C.Resultado:
+    from academic_core.domain.engineering.mathlab import cristalografia_fiabilidad as CF
+
+    e = _diccionario(peticion.entrada, "fiabilidad") if isinstance(peticion.entrada, dict) \
+        else {"h": peticion.entrada}
+    calc = str(e.get("calculo", peticion.operacion))
+    trace = Trace()
+
+    if calc in ("bragg", "cristalografia", "difraccion"):
+        lam = float(e.get("lambda", e.get("longitud_onda", 1.54)))
+        h = int(e.get("h", 1))
+        k = int(e.get("k", 0))
+        l = int(e.get("l", 0))
+        a = float(e.get("a", 1.0))
+        b = float(e["b"]) if "b" in e else None
+        c = float(e["c"]) if "c" in e else None
+        orden = int(e.get("orden", e.get("n", 1)))
+        red = str(e.get("red", e.get("tipo_red", "cubica")))
+        r_bragg = CF.bragg(lam, h, k, l, a=a, b=b, c=c, orden=orden, tipo_red=red, trace=trace)
+        return _finalizar(peticion, trace, r_bragg.resumen(), aproximado=r_bragg.angulo_dos_theta_deg, sello=r_bragg.sello)
+    elif calc in ("fiabilidad", "fiabilidad_sistema"):
+        top = str(e.get("topologia", "serie"))
+        comps = e.get("componentes", [])
+        t = float(e.get("tiempo", e.get("t", 1.0)))
+        k_min = int(e["k_min"]) if "k_min" in e else (int(e["k"]) if "k" in e else None)
+        r_fiab = CF.fiabilidad_sistema(top, comps, tiempo=t, k_min=k_min, trace=trace)
+        return _finalizar(peticion, trace, r_fiab.resumen(), aproximado=r_fiab.fiabilidad_r, sello=r_fiab.sello)
+    else:
+        raise C.error("BAD_INPUT", f"cálculo de fiabilidad / cristalografía desconocido «{calc}»")
+
 C.registrar("derivar", _derivar)
 C.registrar("gradiente", _gradiente)
 C.registrar("simplificar", _simplificar)
@@ -7131,6 +7162,9 @@ C.registrar("robotica", _robotica_control_calc)
 C.registrar("cinematica", _robotica_control_calc)
 C.registrar("pid", _robotica_control_calc)
 C.registrar("kalman", _robotica_control_calc)
+C.registrar("cristalografia", _fiabilidad_calc)
+C.registrar("bragg", _fiabilidad_calc)
+C.registrar("fiabilidad", _fiabilidad_calc)
 
 __all__ = ["C", "Trace", "RESUMEN", "PASO", "DETALLADO"]
 
