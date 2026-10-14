@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-10-14 — Circuits CI-4 ola 1: dominio del editor
+
+Primera ola de CI-4 (§7, sin UI): historial deshacer/rehacer, selección múltiple, portapapeles con refs/redes frescas, DRC eléctrico (4 errores + 4 avisos), biblioteca de 15 tipos consistente con la app y layout que viaja en `circuits/1` (pos/rot, por defecto intacto).
+
+- 29 pruebas (`tests/test_circuits_ci4.py`); gate `GATE-CIRCUITS-LAB-CI4-1.md`. Siguiente: ola 2 (UI sobre SchematicView) o CI-3.
+
 ## 2026-10-14 — Circuits CI-8 ola 4: analógico (§14.2.4)
 
 Cuarta ola de CI-8: 10 calculadoras (op-amp real, realimentación, filtro pasivo, Sallen-Key, orden Butterworth, Wien/555, Schmitt, espejo, ADC, ruido+Friis) con segundos caminos no circulares (compleja, racionales, descomposiciones).

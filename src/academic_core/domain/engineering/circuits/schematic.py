@@ -159,8 +159,13 @@ class SchematicDoc:
             raise EntradaInvalida("; ".join(fallos))
         return out
 
-    def to_circuit(self) -> Circuit:
-        """Al modelo canónico (las posiciones no viajan: solo dibujo)."""
+    def to_circuit(self, con_layout: bool = False) -> Circuit:
+        """Al modelo canónico.
+
+        Sin `con_layout` las posiciones no viajan (como siempre: solo
+        dibujo). Con `con_layout` cada posición va a `metadata` (x, y,
+        rot) para que el editor la recupere tal cual.
+        """
         from academic_core.domain.engineering.units import Quantity
         c = Circuit(self.titulo or "esquema")
         for e in self.componentes:
@@ -175,7 +180,11 @@ class SchematicDoc:
             if e.valor:
                 q = magnitud(e.valor, e.unidad or "1", e.id)
                 valor = Quantity(q.value, q.unit)
-            comp = Component(e.id.upper(), t, valor, dict(zip(pines, e.nodos)))
+            md: dict = {}
+            if con_layout and e.pos is not None:
+                md = {"x": e.pos[0], "y": e.pos[1], "rot": e.rot}
+            comp = Component(e.id.upper(), t, valor, dict(zip(pines, e.nodos)),
+                             {}, md)
             if e.modelo:
                 comp.parameters["spice_model_name"] = e.modelo
             comp.parameters.update(e.params)
@@ -184,8 +193,20 @@ class SchematicDoc:
 
     @classmethod
     def from_circuit(cls, circuito: Circuit, titulo: str = "",
-                     pos: dict | None = None) -> "SchematicDoc":
-        """Al esquema (pos Maps ref→[x, y]; None = auto-coloca CI-4)."""
+                     pos: dict | None = None,
+                     rot: dict | None = None) -> "SchematicDoc":
+        """Al esquema (pos Maps ref→[x, y]; rot ref→grados; None = auto).
+
+        Sin mapas explícitos se leen de `metadata` (x, y, rot enteros):
+        el circuito ya sabe dónde está cada cosa y el esquema lo respeta.
+        """
+        md_pos = {c.ref.upper(): [c.metadata["x"], c.metadata["y"]]
+                  for c in circuito.components
+                  if isinstance((c.metadata or {}).get("x"), int)
+                  and isinstance((c.metadata or {}).get("y"), int)}
+        md_rot = {c.ref.upper(): c.metadata["rot"]
+                  for c in circuito.components
+                  if isinstance((c.metadata or {}).get("rot"), int)}
         out = cls(titulo=titulo or circuito.name)
         for comp in sorted(circuito.components, key=lambda c: c.ref.upper()):
             pines = COMPONENT_PINS[comp.type.upper()]
@@ -193,10 +214,12 @@ class SchematicDoc:
             valor, unidad = "", ""
             if comp.value is not None:
                 valor, unidad = str(comp.value.value), comp.value.unit.display
+            key = comp.ref.upper()
+            pr = pos.get(key) if pos is not None else md_pos.get(key)
+            rr = rot.get(key, 0) if rot is not None else md_rot.get(key, 0)
             out.componentes.append(EsquemaEntry(
-                id=comp.ref.upper(), tipo=comp.type.upper(), nodos=nodos,
-                valor=valor, unidad=unidad,
-                pos=None if pos is None else pos.get(comp.ref.upper()),
+                id=key, tipo=comp.type.upper(), nodos=nodos,
+                valor=valor, unidad=unidad, pos=pr, rot=rr,
                 modelo=comp.parameters.get("spice_model_name", ""),
                 params={k: str(v) for k, v in comp.parameters.items()
                         if k != "spice_model_name"}))

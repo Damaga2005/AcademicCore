@@ -27,9 +27,9 @@ paquete viaja con ella sin más cambios.
 from academic_core.domain.engineering.circuits import (
     bode, calc_ac, calc_analogico, calc_dc, calc_dispositivos, calc_opamp,
     calc_tiempo, calc_unidades, calculadoras, canonicos, contrato,
-    ecuaciones, examenes, fasores, invariantes, laplace, pasos, perfil,
-    schematic, selector, simulacion, sintesis, solver, spice, tramos,
-    transitorio,
+    ecuaciones, editor, examenes, fasores, invariantes, laplace, pasos,
+    perfil, schematic, selector, simulacion, sintesis, solver, spice,
+    tramos, transitorio,
 )
 
 __all__ = ["contrato", "invariantes", "canonicos", "ecuaciones", "pasos",
@@ -37,4 +37,5 @@ __all__ = ["contrato", "invariantes", "canonicos", "ecuaciones", "pasos",
            "laplace", "fasores", "bode", "sintesis", "examenes",
            "schematic", "spice", "simulacion", "calculadoras",
            "calc_dc", "calc_tiempo", "calc_opamp", "calc_ac",
-           "calc_unidades", "calc_dispositivos", "calc_analogico"]
+           "calc_unidades", "calc_dispositivos", "calc_analogico",
+           "editor"]
