@@ -6919,6 +6919,45 @@ def _redes_gestion_calc(peticion: C.Peticion) -> C.Resultado:
     else:
         raise C.error("BAD_INPUT", f"cálculo de gestión de proyectos desconocido «{calc}»")
 
+
+def _ml_avanzado_calc(peticion: C.Peticion) -> C.Resultado:
+    from academic_core.domain.engineering.mathlab import aprende as AP
+
+    e = _diccionario(peticion.entrada, "ml_avanzado") if isinstance(peticion.entrada, dict) \
+        else {"op": peticion.entrada}
+    calc = str(e.get("calculo", peticion.operacion))
+    trace = Trace()
+
+    if calc in ("autograd", "grafo_computacion"):
+        nodos = e.get("nodos", [])
+        valores = e.get("valores", {})
+        salida = str(e.get("salida", "out"))
+        r_dag = AP.grafo_computacion(nodos, valores, salida_id=salida, trace=trace)
+        return _finalizar(peticion, trace, r_dag.resumen(), sello=r_dag.sello)
+    elif calc in ("vae", "vae_perdida"):
+        mu = [float(x) for x in e.get("mu", [0.0])]
+        logvar = [float(x) for x in e.get("logvar", [0.0])]
+        x = [float(v) for v in e.get("x", [0.0])]
+        x_rec = [float(v) for v in e.get("x_recuperado", e.get("x_rec", [0.0]))]
+        r_vae = AP.vae_perdida(mu, logvar, x, x_rec, trace=trace)
+        return _finalizar(peticion, trace, r_vae.resumen(), sello=r_vae.sello)
+    elif calc in ("gan", "gan_perdida"):
+        d_real = [float(p) for p in e.get("d_real", [0.9])]
+        d_fake = [float(p) for p in e.get("d_fake", [0.1])]
+        r_gan = AP.gan_perdida(d_real, d_fake, trace=trace)
+        return _finalizar(peticion, trace, r_gan.resumen(), sello=r_gan.sello)
+    elif calc in ("atencion", "multi_head_attention", "attention"):
+        q = [[float(x) for x in fila] for fila in e.get("q", [[1.0]])]
+        k = [[float(x) for x in fila] for fila in e.get("k", [[1.0]])]
+        v = [[float(x) for x in fila] for fila in e.get("v", [[1.0]])]
+        mascara = e.get("mascara", None)
+        if mascara is not None:
+            mascara = [[float(x) for x in fila] for fila in mascara]
+        r_att = AP.multi_head_attention(q, k, v, mascara=mascara, trace=trace)
+        return _finalizar(peticion, trace, r_att.resumen(), sello=r_att.sello)
+    else:
+        raise C.error("BAD_INPUT", f"cálculo de ML avanzado desconocido «{calc}»")
+
 C.registrar("derivar", _derivar)
 C.registrar("gradiente", _gradiente)
 C.registrar("simplificar", _simplificar)
@@ -6990,6 +7029,11 @@ C.registrar("gestion_proyectos", _redes_gestion_calc)
 C.registrar("cpm", _redes_gestion_calc)
 C.registrar("pert", _redes_gestion_calc)
 C.registrar("evm", _redes_gestion_calc)
+C.registrar("ml_avanzado", _ml_avanzado_calc)
+C.registrar("autograd", _ml_avanzado_calc)
+C.registrar("vae", _ml_avanzado_calc)
+C.registrar("gan", _ml_avanzado_calc)
+C.registrar("atencion", _ml_avanzado_calc)
 
 __all__ = ["C", "Trace", "RESUMEN", "PASO", "DETALLADO"]
 

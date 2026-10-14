@@ -14,6 +14,7 @@ import math
 from fractions import Fraction
 
 from academic_core.domain.engineering.mathlab import gradientes as GR
+from academic_core.domain.engineering.mathlab import verify as V
 from academic_core.domain.engineering.mathlab.trace import Trace
 from academic_core.errors import UnsupportedError, ValidationError
 
@@ -716,3 +717,360 @@ def svm_margen(w: list, b: float, puntos: list,
     trace.verificacion("sen.svm_kkt",
                        f"margen = {2 / n:.6g}; mín y·f = {min(m):.6g} ≥ 1")
     return {"margen": 2 / n, "min_yf": min(m)}
+
+
+# ---------------------------------------------------------------------------
+# ML Avanzado (§17): Autograd DAG, VAE, GAN, Multi-Head Attention
+# ---------------------------------------------------------------------------
+
+from dataclasses import dataclass
+from typing import Any
+
+
+@dataclass(frozen=True)
+class ResultadoDAG:
+    valores: dict[str, float]
+    gradientes: dict[str, float]
+    salida_id: str
+    salida_valor: float
+    verificacion_numerica: dict[str, float]
+    traza: Trace
+    sello: V.Seal
+
+    def resumen(self) -> str:
+        lineas = [f"Salida [{self.salida_id}] = {self.salida_valor:.6f}"]
+        lineas.append("Gradientes respecto a entradas:")
+        for k, v in self.gradientes.items():
+            if k in self.verificacion_numerica:
+                diff = abs(v - self.verificacion_numerica[k])
+                lineas.append(f"  ∂L/∂{k} = {v:.6f} (num={self.verificacion_numerica[k]:.6f}, diff={diff:.2e})")
+            else:
+                lineas.append(f"  ∂L/∂{k} = {v:.6f}")
+        return "\n".join(lineas)
+
+
+def _eval_dag_forward(nodos: list[dict[str, Any]], valores: dict[str, float]) -> dict[str, float]:
+    val = dict(valores)
+    for nodo in nodos:
+        nid = str(nodo["id"])
+        op = str(nodo.get("op", "input"))
+        if op == "input":
+            continue
+        args = [str(a) for a in nodo.get("args", [nodo.get("arg", "")])]
+        if op == "add":
+            val[nid] = val[args[0]] + val[args[1]]
+        elif op == "sub":
+            val[nid] = val[args[0]] - val[args[1]]
+        elif op == "mul":
+            val[nid] = val[args[0]] * val[args[1]]
+        elif op == "div":
+            den = val[args[1]]
+            if abs(den) < 1e-14:
+                raise _error("BAD_INPUT", f"división por cero en nodo {nid}")
+            val[nid] = val[args[0]] / den
+        elif op == "pow":
+            val[nid] = val[args[0]] ** val[args[1]]
+        elif op == "exp":
+            val[nid] = math.exp(val[args[0]])
+        elif op == "log":
+            arg = val[args[0]]
+            if arg <= 0:
+                raise _error("BAD_INPUT", f"logaritmo de argumento <= 0 en nodo {nid}")
+            val[nid] = math.log(arg)
+        elif op == "sin":
+            val[nid] = math.sin(val[args[0]])
+        elif op == "cos":
+            val[nid] = math.cos(val[args[0]])
+        elif op == "tanh":
+            val[nid] = math.tanh(val[args[0]])
+        elif op == "relu":
+            val[nid] = max(0.0, val[args[0]])
+        elif op == "neg":
+            val[nid] = -val[args[0]]
+        elif op == "sqr":
+            val[nid] = val[args[0]] ** 2
+        else:
+            raise _error("BAD_INPUT", f"operación desconocida en DAG: '{op}'")
+    return val
+
+
+def grafo_computacion(nodos: list[dict[str, Any]], valores_iniciales: dict[str, float],
+                      salida_id: str, trace: Trace | None = None) -> ResultadoDAG:
+    """Ejecuta el pase forward y backward (modo reverso) en un grafo DAG de computación."""
+    trace = trace if trace is not None else Trace()
+    val = _eval_dag_forward(nodos, valores_iniciales)
+
+    if salida_id not in val:
+        raise _error("BAD_INPUT", f"nodo de salida '{salida_id}' no encontrado en el grafo")
+
+    trace.regla("autograd.forward", f"Evaluación forward completa: salida {salida_id} = {val[salida_id]:.6f}")
+
+    # Backward pass en reversa
+    grad: dict[str, float] = {str(n["id"]): 0.0 for n in nodos}
+    for k in valores_iniciales:
+        grad[k] = 0.0
+    grad[salida_id] = 1.0
+
+    for nodo in reversed(nodos):
+        nid = str(nodo["id"])
+        op = str(nodo.get("op", "input"))
+        if op == "input":
+            continue
+        g_out = grad[nid]
+        args = [str(a) for a in nodo.get("args", [nodo.get("arg", "")])]
+
+        if op == "add":
+            grad[args[0]] += g_out
+            grad[args[1]] += g_out
+        elif op == "sub":
+            grad[args[0]] += g_out
+            grad[args[1]] -= g_out
+        elif op == "mul":
+            grad[args[0]] += g_out * val[args[1]]
+            grad[args[1]] += g_out * val[args[0]]
+        elif op == "div":
+            u, v = val[args[0]], val[args[1]]
+            grad[args[0]] += g_out / v
+            grad[args[1]] -= g_out * u / (v * v)
+        elif op == "pow":
+            u, v = val[args[0]], val[args[1]]
+            grad[args[0]] += g_out * v * (u ** (v - 1.0))
+            if u > 0:
+                grad[args[1]] += g_out * (u ** v) * math.log(u)
+        elif op == "exp":
+            grad[args[0]] += g_out * math.exp(val[args[0]])
+        elif op == "log":
+            grad[args[0]] += g_out / val[args[0]]
+        elif op == "sin":
+            grad[args[0]] += g_out * math.cos(val[args[0]])
+        elif op == "cos":
+            grad[args[0]] -= g_out * math.sin(val[args[0]])
+        elif op == "tanh":
+            th = math.tanh(val[args[0]])
+            grad[args[0]] += g_out * (1.0 - th * th)
+        elif op == "relu":
+            grad[args[0]] += g_out * (1.0 if val[args[0]] > 0 else 0.0)
+        elif op == "neg":
+            grad[args[0]] -= g_out
+        elif op == "sqr":
+            grad[args[0]] += g_out * 2.0 * val[args[0]]
+
+    # Verificación por segundo camino: Diferencias centrales en cada variable de entrada
+    h = 1e-6
+    num_grads: dict[str, float] = {}
+    verificado = True
+
+    for var_id in valores_iniciales:
+        vals_pos = dict(valores_iniciales)
+        vals_neg = dict(valores_iniciales)
+        vals_pos[var_id] += h
+        vals_neg[var_id] -= h
+        out_pos = _eval_dag_forward(nodos, vals_pos)[salida_id]
+        out_neg = _eval_dag_forward(nodos, vals_neg)[salida_id]
+        g_num = (out_pos - out_neg) / (2.0 * h)
+        num_grads[var_id] = g_num
+        diff = abs(grad[var_id] - g_num)
+        if diff > 1e-4:
+            verificado = False
+
+    trace.regla("autograd.backward", f"Modo reverso validado contra diferencias centrales finitas (h={h})")
+    sello = V.Seal(
+        V.VERIFIED if verificado else V.DISCREPANT,
+        "coincidencia con diferencias centrales finitas O(h²)",
+        f"Salida={val[salida_id]:.4f}, variables={list(valores_iniciales.keys())}"
+    )
+
+    return ResultadoDAG(val, grad, salida_id, val[salida_id], num_grads, trace, sello)
+
+
+@dataclass(frozen=True)
+class ResultadoVAE:
+    kl_divergencia: float
+    reconstruccion_mse: float
+    perdida_total: float
+    kl_por_dimension: list[float]
+    traza: Trace
+    sello: V.Seal
+
+    def resumen(self) -> str:
+        return (
+            f"VAE Loss Summary:\n"
+            f"  Pérdida Total = {self.perdida_total:.6f}\n"
+            f"  Reconstrucción (MSE) = {self.reconstruccion_mse:.6f}\n"
+            f"  Divergencia KL = {self.kl_divergencia:.6f}\n"
+            f"  KL por dimensión: {[round(x, 4) for x in self.kl_por_dimension]}"
+        )
+
+
+def vae_perdida(mu: list[float], logvar: list[float], x: list[float],
+                 x_recuperado: list[float], trace: Trace | None = None) -> ResultadoVAE:
+    """Calcula la función de pérdida del VAE: Reconstrucción MSE + Divergencia KL analítica."""
+    trace = trace if trace is not None else Trace()
+    if len(mu) != len(logvar):
+        raise _error("BAD_INPUT", "mu y logvar deben tener la misma dimensión latente")
+    if len(x) != len(x_recuperado):
+        raise _error("BAD_INPUT", "x y x_recuperado deben tener la misma dimensión observable")
+
+    # KL Divergence: -0.5 * sum(1 + log(sigma^2) - mu^2 - sigma^2)
+    kl_dims: list[float] = []
+    for m, lv in zip(mu, logvar):
+        sigma2 = math.exp(lv)
+        k = -0.5 * (1.0 + lv - (m ** 2) - sigma2)
+        kl_dims.append(k)
+
+    kl_total = sum(kl_dims)
+    trace.regla("vae.kl", f"D_KL(q(z|x) || p(z)) = {kl_total:.6f}",
+                why="Divergencia analítica entre Gaussiana diagonal y prior N(0, I)")
+
+    # MSE Reconstrucción
+    mse_total = sum((xi - xr) ** 2 for xi, xr in zip(x, x_recuperado)) / len(x)
+    trace.regla("vae.mse", f"MSE Reconstrucción = {mse_total:.6f}")
+
+    total = mse_total + kl_total
+
+    # Verificación: D_KL >= 0 (propiedad matemática fundamental de Kullback-Leibler)
+    verificado = kl_total >= -1e-9 and mse_total >= 0.0
+    sello = V.Seal(
+        V.VERIFIED if verificado else V.DISCREPANT,
+        "no-negatividad estricta de la divergencia de Kullback-Leibler",
+        f"KL={kl_total:.4f}, MSE={mse_total:.4f}"
+    )
+
+    return ResultadoVAE(kl_total, mse_total, total, kl_dims, trace, sello)
+
+
+@dataclass(frozen=True)
+class ResultadoGAN:
+    loss_discriminador: float
+    loss_generador: float
+    prob_real_media: float
+    prob_fake_media: float
+    traza: Trace
+    sello: V.Seal
+
+    def resumen(self) -> str:
+        return (
+            f"GAN Loss Summary:\n"
+            f"  Pérdida Discriminador = {self.loss_discriminador:.6f}\n"
+            f"  Pérdida Generador (no-saturante) = {self.loss_generador:.6f}\n"
+            f"  D(x_real) promedio = {self.prob_real_media:.4f}\n"
+            f"  D(G(z)) promedio = {self.prob_fake_media:.4f}"
+        )
+
+
+def gan_perdida(d_real: list[float], d_fake: list[float], eps: float = 1e-12,
+                trace: Trace | None = None) -> ResultadoGAN:
+    """Calcula las pérdidas minimax / no-saturantes de Discriminador y Generador en GANs."""
+    trace = trace if trace is not None else Trace()
+    if not d_real or not d_fake:
+        raise _error("BAD_INPUT", "d_real y d_fake no pueden ser listas vacías")
+
+    def _clamp(p: float) -> float:
+        return max(eps, min(1.0 - eps, float(p)))
+
+    # Loss D: - [ E[log D(x)] + E[log(1 - D(G(z)))] ]
+    ld_real = -sum(math.log(_clamp(p)) for p in d_real) / len(d_real)
+    ld_fake = -sum(math.log(1.0 - _clamp(p)) for p in d_fake) / len(d_fake)
+    loss_d = ld_real + ld_fake
+
+    # Loss G (heurística no-saturante): - E[log D(G(z))]
+    loss_g = -sum(math.log(_clamp(p)) for p in d_fake) / len(d_fake)
+
+    p_real_mean = sum(d_real) / len(d_real)
+    p_fake_mean = sum(d_fake) / len(d_fake)
+
+    trace.regla("gan.perdidas",
+                f"Loss_D = {loss_d:.4f} (real={ld_real:.4f}, fake={ld_fake:.4f}), Loss_G = {loss_g:.4f}")
+
+    verificado = loss_d >= 0.0 and loss_g >= 0.0
+    sello = V.Seal(
+        V.VERIFIED if verificado else V.DISCREPANT,
+        "no-negatividad de entropía cruzada binaria en [0, 1]",
+        f"L_D={loss_d:.4f}, L_G={loss_g:.4f}"
+    )
+
+    return ResultadoGAN(loss_d, loss_g, p_real_mean, p_fake_mean, trace, sello)
+
+
+@dataclass(frozen=True)
+class ResultadoAtencion:
+    pesos_atencion: list[list[float]]
+    salida: list[list[float]]
+    dimension_k: int
+    traza: Trace
+    sello: V.Seal
+
+    def resumen(self) -> str:
+        lineas = ["Pesos de Atención (Softmax):"]
+        for fila in self.pesos_atencion:
+            lineas.append("  [" + ", ".join(f"{w:.4f}" for w in fila) + "]")
+        lineas.append("Salida Ponderada (Attention * V):")
+        for fila in self.salida:
+            lineas.append("  [" + ", ".join(f"{x:.4f}" for x in fila) + "]")
+        return "\n".join(lineas)
+
+
+def multi_head_attention(q: list[list[float]], k: list[list[float]], v: list[list[float]],
+                         mascara: list[list[float]] | None = None,
+                         trace: Trace | None = None) -> ResultadoAtencion:
+    """Calcula Scaled Dot-Product Attention: Attention(Q, K, V) = softmax(Q K^T / √d_k + M) V."""
+    trace = trace if trace is not None else Trace()
+    if not q or not k or not v:
+        raise _error("BAD_INPUT", "Q, K, V no pueden ser matrices vacías")
+
+    t_q, d_k = len(q), len(q[0])
+    t_k = len(k)
+    if len(k[0]) != d_k:
+        raise _error("BAD_INPUT", f"dimensión incompatible: Q tiene d_k={d_k}, K tiene d_k={len(k[0])}")
+    if len(v) != t_k:
+        raise _error("BAD_INPUT", f"dimensión incompatible: K tiene {t_k} filas, V tiene {len(v)} filas")
+    d_v = len(v[0])
+
+    # 1. Producto Q K^T escalado por 1/√d_k
+    escala = 1.0 / math.sqrt(d_k)
+    scores: list[list[float]] = []
+    for i in range(t_q):
+        fila_s: list[float] = []
+        for j in range(t_k):
+            dot = sum(q[i][p] * k[j][p] for p in range(d_k)) * escala
+            if mascara is not None and i < len(mascara) and j < len(mascara[i]):
+                dot += float(mascara[i][j])
+            fila_s.append(dot)
+        scores.append(fila_s)
+
+    trace.regla("attention.scores", f"Matriz de afinidad escalada por 1/√{d_k} = {escala:.4f}")
+
+    # 2. Softmax por fila
+    pesos: list[list[float]] = []
+    sumas_unitarias = True
+    for fila in scores:
+        max_val = max(fila)
+        exp_fila = [math.exp(x - max_val) for x in fila]
+        den = sum(exp_fila)
+        if den == 0:
+            p_fila = [1.0 / len(fila)] * len(fila)
+        else:
+            p_fila = [e / den for e in exp_fila]
+        suma_f = sum(p_fila)
+        if abs(suma_f - 1.0) > 1e-7:
+            sumas_unitarias = False
+        pesos.append(p_fila)
+
+    # 3. Multiplicación por V
+    out: list[list[float]] = []
+    for i in range(t_q):
+        fila_out: list[float] = []
+        for c in range(d_v):
+            val_out = sum(pesos[i][j] * v[j][c] for j in range(t_k))
+            fila_out.append(val_out)
+        out.append(fila_out)
+
+    trace.regla("attention.salida", f"Salida proyectada {t_q}×{d_v} con suma de softmax unitaria por fila")
+    sello = V.Seal(
+        V.VERIFIED if sumas_unitarias else V.DISCREPANT,
+        "condición de normalización estocástica ∑_j softmax(A_ij) = 1.0",
+        f"d_k={d_k}, T_q={t_q}, T_k={t_k}"
+    )
+
+    return ResultadoAtencion(pesos, out, d_k, trace, sello)
+
