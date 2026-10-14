@@ -12,6 +12,7 @@ vive en `src/academic_core/domain/engineering/`.
 | `SIGNALS_LAB.md` | Señales y sistemas | **Especificación completa**: arquitectura de generador, lectura de espectros directa/inversa, ventanas, diseño de filtros FIR/IIR, STFT y multirate. |
 | `DIGITAL_DESIGN_LAB.md` | Diseño digital y álgebra de Boole | **Especificación aprobada**: simulación de puertas lógicas, minimización Booleana paso a paso (Karnaugh, Quine-McCluskey), lógica secuencial y FSMs. |
 | `AEROSPACE_LAB.md` | Aeroespacial y telecomunicación espacial | **Especificación de diseño**: mecánica orbital (Kepler, Hohmann, perturbaciones $J_2$), balance de enlace y satcom. |
+| `PHYSICS_LAB.md` | Física clásica, moderna y de la ingeniería | **Especificación de diseño**: cinemática, dinámica, oscilaciones y ondas, termodinámica, electromagnetismo, óptica y fundamentos cuánticos. Integrado con `units.py` y `mathlab`. |
 
 ## Cómo se relacionan
 
@@ -20,7 +21,7 @@ en `MATH_LAB.md` §16 («qué va dónde»). La regla que lo gobierna:
 
 > **El laboratorio de matemáticas ofrece la capa matemática genérica; los demás
 > laboratorios no aportan modelos a cambio.** La dependencia va
-> `digital → math`, `signals → math`, `circuits → math`. Nunca al revés.
+> `digital → math`, `signals → math`, `circuits → math`, `physics → math`. Nunca al revés.
 
 Para que eso no se rompa, el motor de matemáticas expone el contrato estable de
 `MATH_LAB.md` §5.9 (`mathlab.contract.calcular`) y acepta que otro laboratorio
