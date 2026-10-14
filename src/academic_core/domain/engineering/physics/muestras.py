@@ -358,6 +358,38 @@ MUESTRAS: dict[str, dict[str, Any]] = {
         "T": 350.0,
         "N1": 1.0e10,
     },
+    "escalera_apoyada_estatica": {
+        "L": 3.0,
+        "M": 20.0,
+        "alpha_grados": 60.0,
+        "mu": 0.30,
+    },
+    "potencial_lennard_jones": {
+        "U0": 1.0,
+        "x0": 1.0,
+        "m": 2.0,
+        "x": 1.4,
+        "v": -2.0,
+    },
+    "talud_cilindrico_despegue": {
+        "r": 2.5,
+        "m": 2.0,
+        "v0": 0.0,
+    },
+    "atwood_con_inercia_polea": {
+        "m1": 1.0,
+        "m2": 2.0,
+        "M_polea": 4.0,
+        "R": 0.10,
+        "h": 0.70,
+    },
+    "cilindro_deslizamiento_a_rodadura": {
+        "v0": 10.0,
+        "mu": 0.30,
+        "R": 0.20,
+        "M": 2.0,
+        "tipo": "cilindro_macizo",
+    },
 }
 
 

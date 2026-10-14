@@ -239,3 +239,124 @@ def test_problemas_C7_1_y_C7_3_poblacion_boltzmann():
     })
     assert res_semi.ok
     assert math.isclose(res_semi.valores["poblacion_superior_N2"], 3.7e8, rel_tol=0.08)
+
+
+def test_examen_escalera_apoyada_estatica():
+    """Examen 15/01/2021 y 22/12/2020: Escalera L=3.0 m, M=20 kg, alpha=60°, mu=0.30."""
+    res = calcular({
+        "operacion": "escalera_apoyada_estatica",
+        "entrada": {
+            "L": 3.0,
+            "M": 20.0,
+            "alpha_grados": 60.0,
+            "mu": 0.30,
+            "g": 9.80,
+            "M_persona": 90.0,
+            "L_persona": 1.50,
+        },
+    })
+    assert res.ok
+    v = res.valores
+    # Sin persona (sólo escalera): Fr = Mg / (2*tan(60°)) = 196 / (2*sqrt(3)) ≈ 56.6 N ≈ 57 N
+    # Con persona: Lp_max ≈ 1.57 m
+    assert math.isclose(v["longitud_maxima_subida_Lp"], 1.57, rel_tol=0.03)
+
+
+def test_examen_potencial_lennard_jones():
+    """Examen 17/01/2022: U(x) = U0[(x0/x)^12 - 2(x0/x)^6] con U0=1J, x0=1m, m=2kg."""
+    res = calcular({
+        "operacion": "potencial_lennard_jones",
+        "entrada": {
+            "U0": 1.0,
+            "x0": 1.0,
+            "m": 2.0,
+            "x": 1.4,
+            "v": -2.0,
+        },
+    })
+    assert res.ok
+    v = res.valores
+    assert math.isclose(v["fuerza_F_N"], -0.99, rel_tol=0.02)
+    assert math.isclose(v["velocidad_maxima_m_s"], 2.2, rel_tol=0.05)
+    assert math.isclose(v["frecuencia_angular_omega0_rad_s"], 6.0, abs_tol=1e-4)
+
+
+def test_examen_talud_cilindrico_despegue():
+    """Examen 14/01/2024: Talud r=2.5 m, m=2.0 kg.
+    Apartado d: v0=0 => phi_c=41.8° (minimo), v0_max=4.95 m/s.
+    Apartado e: phi_c=60°, vc=4.6 m/s => vD = (4.0, -6.9) m/s.
+    """
+    # Apartado d: caso teórico con v0 = 0
+    res_d = calcular({
+        "operacion": "talud_cilindrico_despegue",
+        "entrada": {
+            "r": 2.5,
+            "m": 2.0,
+            "v0": 0.0,
+            "g": 9.80,
+        },
+    })
+    assert res_d.ok
+    vd = res_d.valores
+    assert math.isclose(vd["angulo_despegue_grados"], 41.81, rel_tol=0.01)
+    assert math.isclose(vd["velocidad_limite_salto_inmediato_m_s"], math.sqrt(9.8 * 2.5), rel_tol=1e-4)
+    assert math.isclose(vd["velocidad_impacto_modulo_m_s"], 7.0, rel_tol=1e-3)
+
+    # Apartado e: condición fijada por el enunciado del examen
+    res_e = calcular({
+        "operacion": "talud_cilindrico_despegue",
+        "entrada": {
+            "r": 2.5,
+            "m": 2.0,
+            "phi_c_grados": 60.0,
+            "vc": 4.6,
+            "g": 9.80,
+        },
+    })
+    assert res_e.ok
+    ve = res_e.valores
+    assert math.isclose(ve["velocidad_impacto_x_m_s"], 4.0, rel_tol=0.02)
+    assert math.isclose(ve["velocidad_impacto_y_m_s"], -6.9, rel_tol=0.02)
+
+
+def test_examen_atwood_con_inercia_polea():
+    """Examen 19/12/2018: Atwood con polea masiva Mp=4kg, R=0.10m, m1=1kg, m2=2kg, h=0.70m."""
+    res = calcular({
+        "operacion": "atwood_con_inercia_polea",
+        "entrada": {
+            "m1": 1.0,
+            "m2": 2.0,
+            "M_polea": 4.0,
+            "R": 0.10,
+            "g": 9.80,
+            "h": 0.70,
+        },
+    })
+    assert res.ok
+    v = res.valores
+    # a = (2-1)/(1+2+2) * 9.8 = 9.8 / 5 = 1.96 m/s2
+    assert math.isclose(v["aceleracion_a_m_s2"], 1.96, rel_tol=1e-4)
+    # v = sqrt(2*1.96*0.70) = sqrt(2.744) = 1.656 m/s
+    # omega = v / 0.10 = 16.56 rad/s
+    assert math.isclose(v["velocidad_final_v_m_s"], 1.656, rel_tol=0.01)
+
+
+def test_examen_cilindro_deslizamiento_a_rodadura():
+    """Examen 14/01/2025: Cilindro con v0 deslizante pasando a rodadura: v_rod = (2/3)*v0."""
+    res = calcular({
+        "operacion": "cilindro_deslizamiento_a_rodadura",
+        "entrada": {
+            "v0": 12.0,
+            "mu": 0.25,
+            "R": 0.15,
+            "M": 3.0,
+            "tipo": "cilindro_macizo",
+            "t": 1.0,
+        },
+    })
+    assert res.ok
+    v = res.valores
+    # v_rod = (2/3)*12 = 8.0 m/s
+    assert math.isclose(v["velocidad_rodadura_final_m_s"], 8.0, rel_tol=1e-4)
+    assert math.isclose(v["fraccion_velocidad_remanente"], 2.0 / 3.0, rel_tol=1e-4)
+

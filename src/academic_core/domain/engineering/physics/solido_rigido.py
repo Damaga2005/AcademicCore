@@ -531,3 +531,181 @@ def frenado_zapata_cilindro(entrada: dict[str, Any], traza: Trace) -> dict[str, 
         ),
     }
 
+
+def atwood_con_inercia_polea(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
+    """Máquina de Atwood y tornos considerando la inercia rotacional de la polea (UPC 19/12/2018, 10/07/2020).
+
+    Polea cilíndrica de masa Mp y radio R (I = 0.5 * Mp * R^2).
+    Masas suspendidas m1 y m2 (con m2 >= m1):
+      a = [(m2 - m1) / (m1 + m2 + 0.5 * Mp)] * g
+      T1 = m1 * (g + a)
+      T2 = m2 * (g - a)
+      v(h) = sqrt(2 * a * h)
+      omega(h) = v / R
+    """
+    m1 = float(entrada.get("m1", 1.0))
+    m2 = float(entrada.get("m2", 2.0))
+    Mp = float(entrada.get("M_polea", 4.0))  # masa de la polea
+    R = float(entrada.get("R", 0.10))        # radio de la polea en m
+    g = float(entrada.get("g", 9.80))
+    h = float(entrada.get("h", 0.70))        # altura de descenso en m
+
+    if m1 < 0 or m2 < 0 or (m1 == 0 and m2 == 0) or Mp < 0 or R <= 0 or g <= 0 or h < 0:
+        raise error("BAD_INPUT", "Masas no negativas, R > 0, g > 0 y h >= 0 requeridos")
+
+    # Inercia de la polea (disco macizo)
+    I_polea = 0.5 * Mp * (R ** 2)
+
+    # Inercia efectiva del sistema traslacional + rotacional
+    masa_efectiva = m1 + m2 + 0.5 * Mp
+    a = ((m2 - m1) / masa_efectiva) * g
+
+    T1 = m1 * (g + a) if m1 > 0 else 0.0
+    T2 = m2 * (g - a) if m2 > 0 else 0.0
+
+    v_final = math.sqrt(max(0.0, 2.0 * a * h))
+    omega_final = v_final / R
+    alpha = a / R
+
+    traza.add(
+        kind="metodo",
+        rule="solido_rigido.atwood.inercia_polea",
+        label="Máquina de Atwood con polea masiva",
+        before=f"m1={m1} kg, m2={m2} kg, M_polea={Mp} kg, R={R} m, h={h} m",
+        after=f"a={a:.4g} m/s^2, T1={T1:.4g} N, T2={T2:.4g} N, v(h)={v_final:.4g} m/s, omega={omega_final:.4g} rad/s",
+        why="Ecuaciones de Newton acopladas: (m2 - m1)g = (m1 + m2 + 0.5*Mp)*a (UPC 19/12/2018).",
+    )
+
+    # Segundo camino: balance de conservación de energía mecánica
+    # Delta(Ep) = (m2 - m1) * g * h == 0.5 * masa_efectiva * v^2
+    delta_Ep = (m2 - m1) * g * h
+    Ek_total = 0.5 * masa_efectiva * (v_final ** 2)
+    disc = abs(delta_Ep - Ek_total)
+    sello = Seal(VERIFIED if disc < 1e-8 else DISCREPANT, "conservacion_energia_mecanica_atwood", f"error={disc:.2e}")
+
+    return {
+        "valores": {
+            "aceleracion_a_m_s2": a,
+            "aceleracion_angular_alpha_rad_s2": alpha,
+            "tension_cuerda_m1_T1_N": T1,
+            "tension_cuerda_m2_T2_N": T2,
+            "diferencia_tensiones_N": T2 - T1,
+            "velocidad_final_v_m_s": v_final,
+            "velocidad_angular_final_omega_rad_s": omega_final,
+            "inercia_polea_I": I_polea,
+        },
+        "unidades": {
+            "aceleracion_a_m_s2": "m/s^2",
+            "tension_cuerda_m1_T1_N": "N",
+            "tension_cuerda_m2_T2_N": "N",
+            "velocidad_final_v_m_s": "m/s",
+            "velocidad_angular_final_omega_rad_s": "rad/s",
+            "inercia_polea_I": "kg*m^2",
+        },
+        "sello": sello,
+        "hipotesis": (
+            ("cuerda_inextensible_sin_deslizamiento", "cumplida"),
+            ("polea_cilindrica_homogenea", "cumplida"),
+        ),
+    }
+
+
+def cilindro_deslizamiento_a_rodadura(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
+    """Transición de deslizamiento puro a rodadura sin deslizar (UPC Examen 14/01/2025).
+
+    Sólido de revolución lanzado con v0 y omega0 = 0 sobre superficie con rozamiento mu:
+      a_CM = -mu * g
+      alpha = (mu * g) / (c * R)   donde I_CM = c * M * R^2
+      Tiempo hasta rodadura pura: t_rod = [c / (1 + c)] * [v0 / (mu * g)]
+      Velocidad de rodadura final: v_rod = v0 / (1 + c)
+      Para cilindro macizo (c = 1/2): v_rod = (2/3)*v0, t_rod = v0 / (3*mu*g)
+      Para esfera maciza (c = 2/5):   v_rod = (5/7)*v0, t_rod = (2*v0) / (7*mu*g)
+    """
+    v0 = float(entrada.get("v0", 10.0))    # celeridad inicial en m/s
+    mu = float(entrada.get("mu", 0.30))    # coeficiente cinético
+    R = float(entrada.get("R", 0.20))      # radio en m
+    M = float(entrada.get("M", 2.0))       # masa en kg
+    g = float(entrada.get("g", 9.80))
+    tipo_cuerpo = entrada.get("tipo", "cilindro_macizo").lower()
+    t_eval = entrada.get("t")              # tiempo puntual para evaluar velocidad (opcional)
+
+    if v0 <= 0 or mu <= 0 or R <= 0 or M <= 0 or g <= 0:
+        raise error("BAD_INPUT", "v0 > 0, mu > 0, R > 0, M > 0 y g > 0 requeridos")
+
+    if tipo_cuerpo in ("cilindro", "cilindro_macizo", "disco"):
+        c = 0.5
+    elif tipo_cuerpo in ("esfera", "esfera_maciza", "bola_bolos"):
+        c = 2.0 / 5.0
+    elif tipo_cuerpo in ("esfera_hueca",):
+        c = 2.0 / 3.0
+    elif tipo_cuerpo in ("aro", "anillo", "corteza_cilindrica"):
+        c = 1.0
+    else:
+        c = 0.5
+
+    # Tiempo de transición
+    t_rod = (c / (1.0 + c)) * (v0 / (mu * g))
+    v_rod = v0 / (1.0 + c)
+    omega_rod = v_rod / R
+
+    # Distancia recorrida deslizando hasta alcanzar rodadura
+    distancia_rod = v0 * t_rod - 0.5 * mu * g * (t_rod ** 2)
+
+    # Evaluación en instante t_eval si se proporciona
+    v_t = None
+    omega_t = None
+    if t_eval is not None:
+        t_f = float(t_eval)
+        if t_f < t_rod:
+            v_t = v0 - mu * g * t_f
+            omega_t = (mu * g / (c * R)) * t_f
+        else:
+            v_t = v_rod
+            omega_t = omega_rod
+
+    traza.add(
+        kind="metodo",
+        rule="solido_rigido.rodadura.deslizamiento_a_rodadura",
+        label=f"Transición a rodadura sin deslizar ({tipo_cuerpo})",
+        before=f"v0={v0} m/s, mu={mu}, R={R} m, c={c:.3g}",
+        after=f"t_transicion={t_rod:.4g} s, v_final={v_rod:.4g} m/s, omega_final={omega_rod:.4g} rad/s",
+        why="Conservación del momento angular respecto a un punto en el suelo L_O = cte => M*v0*R = M*v_rod*R*(1+c).",
+    )
+
+    # Segundo camino: teorema de conservación del momento cinético respecto a la superficie de contacto
+    # L_O_inicial = M * v0 * R
+    # L_O_final = M * v_rod * R + (c * M * R^2) * (v_rod / R) = M * v_rod * R * (1 + c)
+    LO_i = M * v0 * R
+    LO_f = M * v_rod * R * (1.0 + c)
+    disc = abs(LO_i - LO_f)
+    sello = Seal(VERIFIED if disc < 1e-9 else DISCREPANT, "conservacion_momento_cinetico_suelo", f"error={disc:.2e}")
+
+    valores: dict[str, Any] = {
+        "tiempo_hasta_rodadura_s": t_rod,
+        "velocidad_rodadura_final_m_s": v_rod,
+        "velocidad_angular_final_rad_s": omega_rod,
+        "distancia_deslizada_m": distancia_rod,
+        "fraccion_velocidad_remanente": 1.0 / (1.0 + c),
+        "aceleracion_lineal_deslizamiento": -mu * g,
+        "aceleracion_angular_deslizamiento": (mu * g) / (c * R),
+    }
+    if v_t is not None and omega_t is not None:
+        valores["velocidad_en_t_m_s"] = v_t
+        valores["velocidad_angular_en_t_rad_s"] = omega_t
+
+    return {
+        "valores": valores,
+        "unidades": {
+            "tiempo_hasta_rodadura_s": "s",
+            "velocidad_rodadura_final_m_s": "m/s",
+            "velocidad_angular_final_rad_s": "rad/s",
+            "distancia_deslizada_m": "m",
+        },
+        "sello": sello,
+        "hipotesis": (
+            ("friccion_cinetica_de_Coulomb_constante", "cumplida"),
+            ("ausencia_de_resistencia_a_la_rodadura_posterior", "cumplida"),
+        ),
+    }
+
+

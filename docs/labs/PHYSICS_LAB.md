@@ -216,7 +216,7 @@ El objeto devuelto (`Resultado`) contiene:
 
 ## 7. Estado de Implementación — Física General y Aplicada (Fases PH-1.A, PH-1.B y PH-2)
 
-Auditado mediante `academic_core.domain.engineering.physics.audita_laboratorio_fisica()`: **60 operaciones comprobadas, 0 fallos, certificación 100%**.
+Auditado mediante `academic_core.domain.engineering.physics.audita_laboratorio_fisica()`: **65 operaciones comprobadas, 0 fallos, certificación 100%**.
 
 ### 7.1 Catálogo de Operaciones — Parte 1: A. Física de una Partícula (21 calculadoras)
 
@@ -282,9 +282,10 @@ Auditado mediante `academic_core.domain.engineering.physics.audita_laboratorio_f
 | `distribucion_maxwell_boltzmann_velocidades` | `estadistica_termica.py` | Rapideces características: $v_p = \sqrt{2RT/M}, \langle v \rangle = \sqrt{8RT/\pi M}, v_{RMS} = \sqrt{3RT/M}$ | Teorema de equipartición cinética traslacional $\frac{1}{2}M v_{RMS}^2 \equiv \frac{3}{2}RT$ | Ecs. C.1.24 - C.1.27, C.6.14, Ejemplo 1.e1 |
 | `distribucion_maxwell_boltzmann_energias` | `estadistica_termica.py` | Distribución de energías moleculares y paso sobre barrera $U_0$: $P(\epsilon > U_0)$ | Solución analítica $\text{erfc}(\sqrt{x}) + \frac{2}{\sqrt{\pi}}\sqrt{x}e^{-x}$ vs cuadratura de Simpson | Ecs. C.6.22 - C.6.27, Ejemplo 6.e1 |
 
-### 7.4 Resolutores de Problemas de Colección y Exámenes UPC (11 calculadoras)
+### 7.4 Resolutores de Problemas de Colección y Exámenes Oficiales UPC (16 calculadoras)
+Consulte el catálogo formal detallado de convocatorias, teoremas de examen y especificación de gráficas en [`PHYSICS_EXAMS_UPC.md`](file:///C:/Users/dmart/Documents/AcademicCore-mathlab/docs/labs/PHYSICS_EXAMS_UPC.md).
 
-| Operación | Módulo | Problema resuelto y modelo físico | Segundo camino de verificación | Ref. Colección UPC |
+| Operación | Módulo | Problema resuelto y modelo físico | Segundo camino de verificación | Ref. Colección / Examen UPC |
 |---|---|---|---|---|
 | `cruce_rio_relativo` | `cinematica.py` | Cruce de río Ebro con corriente: menor tiempo ($t_1=3.2\text{ min}$) y cruce perpendicular enfrente ($\phi=0.52\text{ rad}, t_2=3.7\text{ min}$) | Teorema de Pitágoras vs proyección trigonométrica $v\cos\phi \equiv \sqrt{v^2 - u^2}$ | Problema A.1.19 |
 | `curva_peraltada_rozamiento` | `dinamica.py` | Curva peraltada con fricción $\omega_0, \omega_{\max}, \omega_{\min}$ y muro de la muerte vertical $v_{\min} = \sqrt{g R / \mu_e} = 7.0\text{ m/s}$ | Equilibrio centrípeto newtoniano vs equilibrio d'Alembert centrífugo | Problemas A.1.24, A.1.27, P-1.2 |
@@ -297,5 +298,10 @@ Auditado mediante `academic_core.domain.engineering.physics.audita_laboratorio_f
 | `oscilaciones_piston_gas` | `termodinamica.py` | Frecuencias de oscilación de pistón sobre gas: isoterma $\omega = \sqrt{g/h} = 1.81\text{ rad/s}$ vs adiabática $\omega = \sqrt{\gamma g/h} = 2.14\text{ rad/s}$ | Linearización termodinámica de $dP/dy$ vs rigidez elástica equivalente del gas | Problema C.P-3.4 |
 | `atmosfera_barometrica_distribucion` | `estadistica_termica.py` | Atmósfera barométrica isoterma: densidad $\rho(z) = \rho_0 e^{-z/H}$, a $z = 10\text{ km} \implies \rho = 0.43\text{ kg/m}^3$ | Altura de escala macroscópica $R T / (M g)$ vs microscópica $k_B T / (m g)$ | Problema C7.3.2 |
 | `niveles_poblacion_boltzmann` | `estadistica_termica.py` | Razón de ocupación en niveles discretos según Boltzmann: láser ($N_2 \approx 641$) y semiconductor ($N_2 \approx 3.7\times 10^8$) | Consistencia dimensional de unidades entre escala electronvoltio y Joules SI | Problemas C7.7.1, C7.3.3 |
+| `escalera_apoyada_estatica` | `dinamica.py` | Escalera en pared lisa y suelo con fricción $\mu$: distribución de normales, límite de deslizamiento y posición máxima $L_{p,\max}$ | Equilibrio de momentos baricéntrico vs momentos en base $O$ | Examen 15/01/2021 |
+| `potencial_lennard_jones` | `energia.py` | Potencial molecular $U(x) = U_0 [(x_0/x)^{12} - 2(x_0/x)^6]$: fuerza $F(x)$, pozo $U_{\min}$, oscilador armónico local $\omega_0 = \frac{6}{x_0}\sqrt{2U_0/m}$ y escape | Derivada analítica vs diferencias finitas de segundo orden | Examen 17/01/2022 |
+| `talud_cilindrico_despegue` | `energia.py` | Talud cilíndrico de radio $r$: condición de despegue $N=0 \implies \sin\phi_C = 2/3 + v_0^2/(3gr)$, velocidad e impacto parabólico en el suelo $\vec{v}_D$ | Conservación de energía mecánica $E_{m,C} + W_g \equiv E_{m,D}$ | Examen 14/01/2024 |
+| `atwood_con_inercia_polea` | `dinamica.py` | Máquina de Atwood con polea masiva $M_p$ y radio $R$: $a = \frac{m_2 - m_1}{m_1 + m_2 + M_p/2}g$, tensiones asimétricas $T_1 \ne T_2$ y $\omega(h)$ | Método newtoniano acoplado $\tau = I\alpha$ vs balance de energía $\Delta E_k = W_{\text{peso}}$ | Examen 01/07/2019 |
+| `cilindro_deslizamiento_a_rodadura` | `solido_rigido.py` | Transición de resbalamiento inicial a rodadura pura por fricción: $t_{\text{rod}} = \frac{c}{1+c}\frac{v_0}{\mu g}$, $v_{\text{rod}} = \frac{v_0}{1+c}$, anulación de $F_r$ | Cinemática lineal/angular acoplada vs conservación de $L$ respecto al suelo | Examen 14/01/2025 |
 
 

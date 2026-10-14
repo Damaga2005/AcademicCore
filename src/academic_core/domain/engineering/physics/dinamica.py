@@ -490,3 +490,101 @@ def curva_peraltada_rozamiento(entrada: dict[str, Any], traza: Trace) -> dict[st
         ),
     }
 
+
+def escalera_apoyada_estatica(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
+    """Equilibrio estático de escalera apoyada sobre pared vertical y suelo con rozamiento (UPC Examen 15/01/2021).
+
+    Ecuaciones:
+      N1 = (M + Mp) * g
+      N2 = [M*(L/2) + Mp*Lp] * g / (L * tan(alpha))
+      F_r = N2
+      Coeficiente de rozamiento estático mínimo:
+        mu_min = N2 / N1
+      Sin carga sobre la escalera (Mp = 0):
+        N2 = Mg / (2*tan(alpha)) => mu_min = 1 / (2*tan(alpha))
+    """
+    L = float(entrada.get("L", 3.0))       # longitud de la escalera en m
+    M = float(entrada.get("M", 20.0))      # masa de la escalera en kg
+    alpha_deg = float(entrada.get("alpha_grados", 60.0))  # ángulo con el suelo
+    mu = float(entrada.get("mu", 0.30))    # coeficiente estático del suelo
+    g = float(entrada.get("g", 9.80))
+    Mp = float(entrada.get("M_persona", 0.0)) # masa de persona que sube (opcional)
+    Lp = float(entrada.get("L_persona", 0.0)) # distancia subida sobre la escalera (opcional)
+
+    if L <= 0 or M <= 0 or not (0 < alpha_deg < 90) or g <= 0:
+        raise error("BAD_INPUT", "L > 0, M > 0, 0 < alpha < 90 y g > 0 requeridos")
+
+    alpha_rad = math.radians(alpha_deg)
+    tan_alpha = math.tan(alpha_rad)
+
+    # Fuerzas verticales
+    N1 = (M + Mp) * g
+
+    # Momentos respecto a la base O: N2 * L * sin(alpha) = M * g * (L/2)*cos(alpha) + Mp * g * Lp * cos(alpha)
+    # => N2 = g * [M/2 + Mp*(Lp/L)] / tan(alpha)
+    N2 = g * (0.5 * M + Mp * (Lp / L)) / tan_alpha
+    Fr = N2
+
+    # Rozamiento máximo admisible en el suelo
+    Fr_max = mu * N1
+
+    # Coeficiente mínimo necesario
+    mu_min = Fr / N1
+    estable = Fr <= Fr_max + 1e-9
+
+    # Distancia máxima que puede subir la persona antes de deslizar
+    if Mp > 0:
+        # mu * (M + Mp) * g = g * [M/2 + Mp*(Lp_max/L)] / tan(alpha)
+        # Lp_max = (L / Mp) * [mu * (M + Mp) * tan(alpha) - M/2]
+        Lp_max = (L / Mp) * (mu * (M + Mp) * tan_alpha - 0.5 * M)
+    else:
+        Lp_max = None
+
+    traza.add(
+        kind="metodo",
+        rule="dinamica.estatica.escalera",
+        label="Equilibrio estático de escalera con rozamiento en la base",
+        before=f"L={L} m, M={M} kg, alpha={alpha_deg}°, mu={mu}, Mp={Mp} kg",
+        after=f"N1={N1:.4g} N, N2=Fr={Fr:.4g} N, mu_min={mu_min:.4g}, estable={estable}",
+        why="Condiciones de equilibrio estático de cuerpo rígido sum(F) = 0 y sum(M_O) = 0 (UPC Examen 15/01/2021).",
+    )
+
+    # Segundo camino: equilibrio de momentos respecto al extremo superior en la pared O'
+    # N1 * L * cos(alpha) - Fr * L * sin(alpha) - M*g*(L/2)*cos(alpha) - Mp*g*(L - Lp)*cos(alpha) == 0
+    momento_superior = (
+        N1 * L * math.cos(alpha_rad)
+        - Fr * L * math.sin(alpha_rad)
+        - M * g * 0.5 * L * math.cos(alpha_rad)
+        - Mp * g * (L - Lp) * math.cos(alpha_rad)
+    )
+    disc = abs(momento_superior)
+    sello = Seal(VERIFIED if disc < 1e-8 else DISCREPANT, "equilibrio_momentos_dos_puntos", f"error={disc:.2e}")
+
+    valores: dict[str, Any] = {
+        "normal_suelo_N1": N1,
+        "normal_pared_N2": N2,
+        "fuerza_rozamiento_suelo_Fr": Fr,
+        "fuerza_rozamiento_maxima": Fr_max,
+        "coeficiente_rozamiento_minimo": mu_min,
+        "escalera_estable": estable,
+    }
+    if Lp_max is not None:
+        valores["longitud_maxima_subida_Lp"] = Lp_max
+        valores["puede_llegar_arriba"] = Lp_max >= L
+
+    return {
+        "valores": valores,
+        "unidades": {
+            "normal_suelo_N1": "N",
+            "normal_pared_N2": "N",
+            "fuerza_rozamiento_suelo_Fr": "N",
+            "fuerza_rozamiento_maxima": "N",
+        },
+        "sello": sello,
+        "hipotesis": (
+            ("pared_vertical_lisa_sin_friccion", "cumplida"),
+            ("escalera_rigida_uniforme", "cumplida"),
+        ),
+    }
+
+

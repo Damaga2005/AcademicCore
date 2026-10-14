@@ -46,6 +46,7 @@ OPERACIONES: dict[str, Callable[[dict[str, Any], Trace], dict[str, Any]]] = {
     "friccion_viscosa_1d": dinamica.friccion_viscosa_1d,
     "impulso_y_momento_lineal": dinamica.impulso_y_momento_lineal,
     "curva_peraltada_rozamiento": dinamica.curva_peraltada_rozamiento,
+    "escalera_apoyada_estatica": dinamica.escalera_apoyada_estatica,
 
     # 3. Momento Cinético y Fuerzas Centrales
     "momento_cinetico_particula": momento_cinetico.momento_cinetico_particula,
@@ -58,6 +59,8 @@ OPERACIONES: dict[str, Callable[[dict[str, Any], Trace], dict[str, Any]]] = {
     "analisis_pozo_potencial_1d": energia.analisis_pozo_potencial_1d,
     "pendulo_vertical_huygens": energia.pendulo_vertical_huygens,
     "despegue_cupula_esferica": energia.despegue_cupula_esferica,
+    "potencial_lennard_jones": energia.potencial_lennard_jones,
+    "talud_cilindrico_despegue": energia.talud_cilindrico_despegue,
 
     # 5. Oscilaciones y Resonancia
     "oscilador_armonico_simple": oscilaciones.oscilador_armonico_simple,
@@ -83,6 +86,8 @@ OPERACIONES: dict[str, Callable[[dict[str, Any], Trace], dict[str, Any]]] = {
     "rodadura_billar": solido_rigido.rodadura_billar,
     "rodadura_plano_inclinado": solido_rigido.rodadura_plano_inclinado,
     "frenado_zapata_cilindro": solido_rigido.frenado_zapata_cilindro,
+    "atwood_con_inercia_polea": solido_rigido.atwood_con_inercia_polea,
+    "cilindro_deslizamiento_a_rodadura": solido_rigido.cilindro_deslizamiento_a_rodadura,
 
     # 9. Conservación de Energía y Colisiones (UPC Tema B.3)
     "teorema_konig_energia": colisiones.teorema_konig_energia,

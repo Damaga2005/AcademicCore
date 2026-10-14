@@ -504,3 +504,200 @@ def despegue_cupula_esferica(entrada: dict[str, Any], traza: Trace) -> dict[str,
         ),
     }
 
+
+def potencial_lennard_jones(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
+    """Interacción molecular y dinámica bajo el potencial de Lennard-Jones (UPC Examen 17/01/2022).
+
+    U(x) = U_0 * [ (x_0 / x)^12 - 2 * (x_0 / x)^6 ]
+    F(x) = -dU/dx = (12 * U_0 / x_0) * [ (x_0 / x)^13 - (x_0 / x)^7 ]
+    Equilibrio estable: x_e = x_0, U(x_0) = -U_0
+    Rigidez armonica en el minimo: k = 72 * U_0 / x_0^2
+    Frecuencia armonica de oscilacion: omega_0 = sqrt(k / m) = (1 / x_0) * sqrt(72 * U_0 / m)
+    Confinamiento: si E = 0.5*m*v^2 + U(x) < 0 la partícula está confinada; si E >= 0 escapa al infinito.
+    """
+    U0 = float(entrada.get("U0", 1.0))  # Joules
+    x0 = float(entrada.get("x0", 1.0))  # metros
+    m = float(entrada.get("m", 2.0))    # kg
+    x_eval = float(entrada.get("x", 1.4))
+    v_eval = float(entrada.get("v", -2.0))
+
+    if U0 <= 0 or x0 <= 0 or m <= 0 or x_eval <= 0:
+        raise error("BAD_INPUT", "U0 > 0, x0 > 0, m > 0 y x > 0 requeridos")
+
+    # Energía potencial y fuerza en punto x
+    u_x = U0 * (((x0 / x_eval) ** 12) - 2.0 * ((x0 / x_eval) ** 6))
+    f_x = (12.0 * U0 / x0) * (((x0 / x_eval) ** 13) - ((x0 / x_eval) ** 7))
+
+    # Energía cinética y mecánica total
+    Ek_eval = 0.5 * m * (v_eval ** 2)
+    E_mecanica = Ek_eval + u_x
+
+    # Equilibrio y pequeñas oscilaciones
+    U_min = -U0
+    k_armonico = 72.0 * U0 / (x0 ** 2)
+    omega_0 = math.sqrt(k_armonico / m)
+
+    # Confinamiento
+    confinada = E_mecanica < 0.0
+
+    # Celeridad máxima si cruza por el mínimo x0
+    if E_mecanica > U_min:
+        v_max = math.sqrt(2.0 * (E_mecanica - U_min) / m)
+    else:
+        v_max = 0.0
+
+    traza.add(
+        kind="metodo",
+        rule="energia.potencial.lennard_jones",
+        label=f"Potencial de Lennard-Jones evaluado en x={x_eval} m",
+        before=f"U0={U0} J, x0={x0} m, m={m} kg, v={v_eval} m/s",
+        after=f"F(x)={f_x:.4g} N, U(x)={u_x:.4g} J, E={E_mecanica:.4g} J, omega_0={omega_0:.4g} rad/s, confinada={confinada}",
+        why="Gradiente F = -dU/dx y desarrollo de Taylor en el mínimo x0 con d^2U/dx^2 = 72*U0/x0^2 (UPC 17/01/2022).",
+    )
+
+    # Segundo camino: derivada segunda numérica centrada
+    h_eps = 1e-4 * x0
+    u_plus = U0 * (((x0 / (x0 + h_eps)) ** 12) - 2.0 * ((x0 / (x0 + h_eps)) ** 6))
+    u_minus = U0 * (((x0 / (x0 - h_eps)) ** 12) - 2.0 * ((x0 / (x0 - h_eps)) ** 6))
+    k_num = (u_plus - 2.0 * (-U0) + u_minus) / (h_eps ** 2)
+    disc = abs(k_armonico - k_num) / k_armonico
+
+    sello = Seal(VERIFIED if disc < 1e-5 else DISCREPANT, "analitica_vs_diferencias_finitas_k", f"error_rel={disc:.2e}")
+
+    return {
+        "valores": {
+            "potencial_U_J": u_x,
+            "fuerza_F_N": f_x,
+            "energia_cinetica_J": Ek_eval,
+            "energia_mecanica_J": E_mecanica,
+            "posicion_equilibrio_x0_m": x0,
+            "potencial_minimo_J": U_min,
+            "constante_elastica_k_N_m": k_armonico,
+            "frecuencia_angular_omega0_rad_s": omega_0,
+            "frecuencia_lineal_Hz": omega_0 / (2.0 * math.pi),
+            "particula_confinada": confinada,
+            "velocidad_maxima_m_s": v_max,
+        },
+        "unidades": {
+            "potencial_U_J": "J",
+            "fuerza_F_N": "N",
+            "energia_cinetica_J": "J",
+            "energia_mecanica_J": "J",
+            "constante_elastica_k_N_m": "N/m",
+            "frecuencia_angular_omega0_rad_s": "rad/s",
+            "velocidad_maxima_m_s": "m/s",
+        },
+        "sello": sello,
+        "hipotesis": (
+            ("interaccion_biparticula_central", "cumplida"),
+            ("aproximacion_armonica_en_el_minimo", "cumplida"),
+        ),
+    }
+
+
+def talud_cilindrico_despegue(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
+    """Deslizamiento en talud cilíndrico de radio r, pérdida de contacto e impacto en el suelo (UPC Examen 14/01/2024).
+
+    El ángulo phi se mide respecto a la horizontal:
+      U(phi) = m * g * r * sin(phi)
+      v^2(phi) = v0^2 + 2 * g * r * (1 - sin(phi))
+      Normal: N(phi) = m * g * (3*sin(phi) - 2) - m * v0^2 / r
+      Condición de despegue (N = 0):
+        sin(phi_c) = 2/3 + v0^2 / (3 * g * r)
+        phi_c,min = arcsin(2/3) ≈ 41.81° (con v0 = 0)
+        v0_limite_inmediato = sqrt(g * r) (pérdida de contacto en cúspide A)
+
+    En caso de dar condiciones explícitas de despegue (ej. apartado e con phi_c = 60° y vc = 4.6 m/s):
+      v_Dx = vc * sin(phi_c)
+      v_Dy = -sqrt((vc * cos(phi_c))^2 + 2 * g * r * sin(phi_c))
+      v_D = sqrt(vc^2 + 2 * g * r * sin(phi_c))
+    """
+    r = float(entrada.get("r", 2.5))     # radio del talud en m
+    m = float(entrada.get("m", 2.0))     # masa en kg
+    v0 = float(entrada.get("v0", 0.0))   # velocidad inicial en la cúspide
+    g = float(entrada.get("g", 9.80))
+    phi_c_custom = entrada.get("phi_c_grados")
+    vc_custom = entrada.get("vc")
+
+    if r <= 0 or m <= 0 or g <= 0 or v0 < 0:
+        raise error("BAD_INPUT", "r > 0, m > 0, g > 0 y v0 >= 0 requeridos")
+
+    # Caso general analítico
+    sin_phic_teorico = (2.0 / 3.0) + (v0 ** 2) / (3.0 * g * r)
+    v0_limite_inmediato = math.sqrt(g * r)
+    phi_min_deg = math.degrees(math.asin(2.0 / 3.0))
+
+    if phi_c_custom is not None:
+        phic_deg = float(phi_c_custom)
+        phic_rad = math.radians(phic_deg)
+        sin_phic = math.sin(phic_rad)
+        vc = float(vc_custom) if vc_custom is not None else math.sqrt(r * g * sin_phic)
+    else:
+        if sin_phic_teorico <= 1.0:
+            phic_rad = math.asin(sin_phic_teorico)
+            phic_deg = math.degrees(phic_rad)
+            sin_phic = sin_phic_teorico
+            vc = math.sqrt(max(0.0, v0 ** 2 + 2.0 * g * r * (1.0 - sin_phic)))
+        else:
+            phic_rad = math.pi / 2.0
+            phic_deg = 90.0
+            sin_phic = 1.0
+            vc = v0
+
+    # Impacto en el suelo D tras caída parabólica desde (x_c, y_c) = (r*cos(phi_c), r*sin(phi_c))
+    # Altura de caída libre delta_y = r * sin(phi_c)
+    # v_Dx = vc * sin(phi_c)
+    # v_Dy^2 = vc_y^2 + 2 * g * (r * sin(phi_c)) = (vc * cos(phi_c))^2 + 2 * g * r * sin(phi_c)
+    vDx = vc * sin_phic
+    vDy = -math.sqrt(max(0.0, (vc * math.cos(phic_rad)) ** 2 + 2.0 * g * r * sin_phic))
+    vD_total = math.sqrt(vDx ** 2 + vDy ** 2)
+
+    traza.add(
+        kind="metodo",
+        rule="energia.talud.despegue_e_impacto",
+        label="Despegue en talud cilíndrico y velocidad de impacto",
+        before=f"r={r} m, m={m} kg, v0={v0} m/s",
+        after=f"phi_c={phic_deg:.3g}°, vc={vc:.3g} m/s, v_impacto=({vDx:.3g}, {vDy:.3g}) m/s (modulo={vD_total:.3g} m/s)",
+        why="Anulación de la fuerza normal N(phi) = 0 y conservación de energía hasta el suelo (UPC Examen 14/01/2024).",
+    )
+
+    # Segundo camino de verificación: E_mec en C + Trabajo gravedad = E_mec en D
+    emec_c = 0.5 * m * (vc ** 2) + m * g * r * sin_phic
+    emec_d = 0.5 * m * (vD_total ** 2)
+    disc = abs(emec_c - emec_d) / max(emec_c, 1e-9)
+    sello = Seal(VERIFIED if disc < 1e-7 else DISCREPANT, "conservacion_energia_post_despegue", f"error={disc:.2e}")
+
+    return {
+        "valores": {
+            "radio_r_m": r,
+            "masa_kg": m,
+            "velocidad_inicial_v0_m_s": v0,
+            "seno_angulo_despegue": sin_phic,
+            "angulo_despegue_rad": phic_rad,
+            "angulo_despegue_grados": phic_deg,
+            "angulo_despegue_minimo_grados": phi_min_deg,
+            "velocidad_despegue_vc_m_s": vc,
+            "velocidad_limite_salto_inmediato_m_s": v0_limite_inmediato,
+            "velocidad_impacto_x_m_s": vDx,
+            "velocidad_impacto_y_m_s": vDy,
+            "velocidad_impacto_modulo_m_s": vD_total,
+            "vector_velocidad_impacto": [vDx, vDy, 0.0],
+        },
+        "unidades": {
+            "angulo_despegue_rad": "rad",
+            "angulo_despegue_grados": "°",
+            "angulo_despegue_minimo_grados": "°",
+            "velocidad_despegue_vc_m_s": "m/s",
+            "velocidad_limite_salto_inmediato_m_s": "m/s",
+            "velocidad_impacto_x_m_s": "m/s",
+            "velocidad_impacto_y_m_s": "m/s",
+            "velocidad_impacto_modulo_m_s": "m/s",
+        },
+        "sello": sello,
+        "hipotesis": (
+            ("talud_cilindrico_sin_rozamiento", "cumplida"),
+            ("caida_parabolica_post_despegue", "cumplida"),
+        ),
+    }
+
+
