@@ -447,6 +447,21 @@ class Clasificacion:
                 f"{s(self.compacto, 'compacto', 'no compacto')}")
 
 
+@dataclass(frozen=True)
+class Preimagen:
+    abierto: bool | None
+    cerrado: bool | None
+    f_continua: bool
+    intervalo_tipo: str
+    razon: str
+    teorema: str = "Proposició 2.15 / 2.16 (Pau Martín)"
+
+    def texto(self) -> str:
+        s_a = "abierto" if self.abierto else "no abierto" if self.abierto is False else "abierto: no decidido"
+        s_c = "cerrado" if self.cerrado else "no cerrado" if self.cerrado is False else "cerrado: no decidido"
+        return f"{s_a}; {s_c}. {self.razon}"
+
+
 def _hessiana_constante(g: mx.Expr, vars: list[str]):
     H = []
     for a in vars:
@@ -631,6 +646,77 @@ def _algun_punto(ls: list[Ligadura], vars: list[str], dentro: bool):
 
 def _txt_punto(p: dict) -> str:
     return "(" + ", ".join(_texto(v) for v in p.values()) + ")"
+
+
+def preimagen(expr, condicion_o_intervalo: str, vars: list[str] | None = None,
+              trace: Trace | None = None) -> Preimagen:
+    """Clasificación topológica de preimágenes f⁻¹(I) según las Proposiciones 2.15 y 2.16
+    de Càlcul Vectorial (Pau Martín 2022, pp. 26-27).
+
+    - Prop. 2.15: f continua en abierto U ⊂ ℝⁿ, V abierto en ℝᵐ ⇒ f⁻¹(V) abierto en ℝⁿ.
+    - Prop. 2.16: f continua en ℝⁿ, F cerrado en ℝᵐ ⇒ f⁻¹(F) cerrado en ℝⁿ.
+    """
+    trace = trace if trace is not None else Trace()
+    f = _expr(expr)
+    variables = list(vars) if vars else sorted(mx.variables(f))
+    cond = str(condicion_o_intervalo).strip()
+
+    tipo_int = None
+    for op in (">=", "<=", "==", ">", "<", "="):
+        if cond.startswith(op):
+            if op in (">", "<"):
+                tipo_int = "abierto"
+            elif op in (">=", "<=", "==", "="):
+                tipo_int = "cerrado"
+            break
+
+    if tipo_int is None and (cond.startswith("(") or cond.startswith("[")) and (cond.endswith(")") or cond.endswith("]")):
+        ini_char = cond[0]
+        fin_char = cond[-1]
+        partes = cond[1:-1].split(",")
+        if len(partes) == 2:
+            izq = partes[0].strip().lower()
+            der = partes[1].strip().lower()
+            izq_inf = izq in ("-oo", "-inf", "-∞", "−∞")
+            der_inf = der in ("oo", "+oo", "inf", "+inf", "∞", "+∞")
+
+            izq_ab = ini_char == "(" or izq_inf
+            der_ab = fin_char == ")" or der_inf
+            izq_ce = ini_char == "[" and not izq_inf
+            der_ce = fin_char == "]" and not der_inf
+
+            if izq_ab and der_ab:
+                tipo_int = "abierto"
+            elif (izq_ce or izq_inf) and (der_ce or der_inf):
+                tipo_int = "cerrado"
+            else:
+                tipo_int = "semiabierto"
+
+    if tipo_int is None:
+        raise _error("BAD_INPUT", f"no se reconoce la condición o intervalo «{condicion_o_intervalo}»")
+
+    continua = _continua_en_todo(f)
+    if not continua:
+        return Preimagen(None, None, False, tipo_int,
+                         "f no es continua en todo ℝⁿ; la preimagen no se puede clasificar por continuidad global")
+
+    if tipo_int == "abierto":
+        abierto = True
+        cerrado = False
+        razon = ("Prop. 2.15 (Pau Martín): f es continua en ℝⁿ y el conjunto imagen es abierto en ℝ; "
+                 "la preimagen f⁻¹(V) es un abierto de ℝⁿ.")
+    elif tipo_int == "cerrado":
+        abierto = False
+        cerrado = True
+        razon = ("Prop. 2.16 (Pau Martín): f es continua en ℝⁿ y el conjunto imagen es cerrado en ℝ; "
+                 "la preimagen f⁻¹(F) es un cerrado de ℝⁿ.")
+    else:
+        abierto = False
+        cerrado = False
+        razon = f"el intervalo imagen es {tipo_int} (ni abierto ni cerrado en ℝ); su preimagen no es ni abierta ni cerrada."
+
+    trace.regla("rn.preimagen", razon)
+    return Preimagen(abierto, cerrado, continua, tipo_int, razon)
 
 
 # ---------------------------------------------------------------------------

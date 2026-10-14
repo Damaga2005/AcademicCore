@@ -5981,6 +5981,13 @@ def _rn(peticion: C.Peticion) -> C.Resultado:
     elif calculo == "sucesion":
         r = RN.sucesion(dato("componentes"), str(e.get("n", "n")), trace)
         indeciso = r.converge is None
+    elif calculo == "preimagen":
+        expr = dato("expr")
+        cond = e.get("condicion") or e.get("intervalo")
+        if cond is None:
+            raise C.error("BAD_INPUT", "falta 'condicion' o 'intervalo' para preimagen")
+        r = RN.preimagen(expr, cond, vars, trace)
+        indeciso = None in (r.abierto, r.cerrado)
     else:
         raise C.error("BAD_INPUT", f"cálculo desconocido «{calculo}»")
     texto = r.texto()

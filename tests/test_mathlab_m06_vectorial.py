@@ -599,3 +599,36 @@ def test_pau_martin_p89_exemple_7_9_flujo_esfera():
     res = VE.flujo(["x", "y", "z"], esfera)
     assert abs(res.numerico - 4 * math.pi) < 1e-12
 
+
+def test_pau_martin_p26_preimagen_abierto():
+    """Exemple 2.3 (p. 26): A = {x*exp(y) - y*exp(x) > 1} es f^-1((1, inf)), f continua en R^2 => abierto."""
+    r = RN.preimagen("x*exp(y) - y*exp(x)", "> 1")
+    assert r.abierto is True
+    assert r.cerrado is False
+    assert r.f_continua is True
+    assert r.intervalo_tipo == "abierto"
+
+
+def test_pau_martin_p26_exercici_2_3_interseccion_preimagenes():
+    """Exercici 2.3 (p. 26): B = {x*cos(y+z) > 2, x*y*z < 0} en R^3 => abierto."""
+    c = RN.conjunto(["x*cos(y+z) > 2", "x*y*z < 0"])
+    assert c.abierto is True
+
+
+def test_pau_martin_p27_preimagen_cerrado():
+    """Exemple 2.4 (p. 27): A_tilde = {x*exp(y) - y*exp(x) >= 1} es f^-1([1, inf)) => cerrado."""
+    r = RN.preimagen("x*exp(y) - y*exp(x)", ">= 1")
+    assert r.abierto is False
+    assert r.cerrado is True
+    assert r.f_continua is True
+    assert r.intervalo_tipo == "cerrado"
+
+
+def test_pau_martin_p26_calculador_preimagen():
+    from academic_core.domain.engineering.mathlab import contract as C
+    peticion = C.Peticion(operacion="rn", entrada={"calculo": "preimagen", "expr": "x*exp(y) - y*exp(x)", "condicion": "> 1"})
+    res = C.calcular(peticion)
+    assert res.ok
+    assert "abierto" in res.exacto
+
+
