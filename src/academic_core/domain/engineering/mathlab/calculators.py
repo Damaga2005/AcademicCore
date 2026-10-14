@@ -6887,6 +6887,38 @@ def _especiales_calc(peticion: C.Peticion) -> C.Resultado:
     else:
         raise C.error("BAD_INPUT", f"cálculo de función especial desconocido «{calc}»")
 
+
+def _redes_gestion_calc(peticion: C.Peticion) -> C.Resultado:
+    from academic_core.domain.engineering.mathlab import redes_gestion as RG
+
+    e = _diccionario(peticion.entrada, "redes_gestion") if isinstance(peticion.entrada, dict) \
+        else {"actividades": peticion.entrada}
+    calc = str(e.get("calculo", peticion.operacion))
+    trace = Trace()
+
+    if calc in ("cpm", "gestion_proyectos") and ("actividades" in e or isinstance(e, list)):
+        acts = e.get("actividades", e)
+        if isinstance(acts, dict):
+            acts = [{"id": k, **v} for k, v in acts.items()]
+        r_cpm = RG.cpm(acts, trace=trace)
+        return _finalizar(peticion, trace, r_cpm.resumen(), sello=r_cpm.sello)
+    elif calc in ("pert",):
+        acts = e.get("actividades", [])
+        if isinstance(acts, dict):
+            acts = [{"id": k, **v} for k, v in acts.items()]
+        plazo = float(e["plazo"]) if "plazo" in e else (float(e["plazo_objetivo"]) if "plazo_objetivo" in e else None)
+        r_pert = RG.pert(acts, plazo_objetivo=plazo, trace=trace)
+        return _finalizar(peticion, trace, r_pert.resumen(), sello=r_pert.sello)
+    elif calc in ("evm",):
+        pv = float(e.get("pv", e.get("PV", 1.0)))
+        ev = float(e.get("ev", e.get("EV", 1.0)))
+        ac = float(e.get("ac", e.get("AC", 1.0)))
+        bac = float(e["bac"]) if "bac" in e else (float(e["BAC"]) if "BAC" in e else None)
+        r_evm = RG.evm(pv=pv, ev=ev, ac=ac, bac=bac, trace=trace)
+        return _finalizar(peticion, trace, r_evm.resumen(), sello=r_evm.sello)
+    else:
+        raise C.error("BAD_INPUT", f"cálculo de gestión de proyectos desconocido «{calc}»")
+
 C.registrar("derivar", _derivar)
 C.registrar("gradiente", _gradiente)
 C.registrar("simplificar", _simplificar)
@@ -6954,6 +6986,10 @@ C.registrar("especiales", _especiales_calc)
 C.registrar("legendre", _especiales_calc)
 C.registrar("armonicos", _especiales_calc)
 C.registrar("bessel", _especiales_calc)
+C.registrar("gestion_proyectos", _redes_gestion_calc)
+C.registrar("cpm", _redes_gestion_calc)
+C.registrar("pert", _redes_gestion_calc)
+C.registrar("evm", _redes_gestion_calc)
 
 __all__ = ["C", "Trace", "RESUMEN", "PASO", "DETALLADO"]
 
