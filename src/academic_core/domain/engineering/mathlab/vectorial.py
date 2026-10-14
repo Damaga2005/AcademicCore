@@ -309,9 +309,20 @@ def potencial(F, trace: Trace | None = None) -> mx.Expr:
 
 
 def _piezas(curva) -> list[dict]:
-    piezas = curva if isinstance(curva, list) else [curva]
+    flat = []
+
+    def rec(it):
+        if isinstance(it, (list, tuple)):
+            for x in it:
+                rec(x)
+        elif isinstance(it, dict):
+            flat.append(it)
+        else:
+            raise _error("BAD_INPUT", f"elemento de curva desconocido: {it}")
+
+    rec(curva if isinstance(curva, (list, tuple)) else [curva])
     out = []
-    for p in piezas:
+    for p in flat:
         if not isinstance(p, dict) or "r" not in p:
             raise _error("BAD_INPUT", "cada pieza de curva es {'r': [...], 't', 'a', 'b'}")
         out.append({"r": _vec(p["r"]), "t": str(p.get("t", "t")),

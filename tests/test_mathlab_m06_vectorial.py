@@ -664,5 +664,28 @@ def test_pau_martin_diferenciable_r3_resto_acotado():
     assert res.diferenciable is True
 
 
+def test_pau_martin_p96_green_dominio_anular_dos_curvas():
+    """Teorema 8.7 (pp. 94-96): Green en anillo 1 <= r <= 2 con dos curvas frontera."""
+    c_ext = {"r": ["2*cos(t)", "2*sin(t)"], "t": "t", "a": "0", "b": "2*pi"}
+    c_int = {"r": ["cos(t)", "-sin(t)"], "t": "t", "a": "0", "b": "2*pi"}
+    region = [["r", 1, 2], ["theta", 0, "2*pi"]]
+    campo = ["-y^3", "x^3"]
+    res = VE.green(campo, region, sistema="polares", borde=[c_ext, c_int])
+    assert res.coinciden is True
+    assert abs(res.lado_b[1].numerico - 45 * math.pi / 2) < 1e-9
+
+
+def test_pau_martin_p96_green_vortice_anillo():
+    """Exemple 8.1 (p. 96): Campo vortice P = -y/(x^2+y^2), Q = x/(x^2+y^2) en 1 <= r <= 2."""
+    c_ext = {"r": ["2*cos(t)", "2*sin(t)"], "t": "t", "a": "0", "b": "2*pi"}
+    c_int = {"r": ["cos(t)", "-sin(t)"], "t": "t", "a": "0", "b": "2*pi"}
+    region = [["r", 1, 2], ["theta", 0, "2*pi"]]
+    campo = ["-y/(x^2+y^2)", "x/(x^2+y^2)"]
+    res = VE.green(campo, region, sistema="polares", borde=[c_ext, c_int])
+    assert res.coinciden is True
+    assert abs(res.lado_b[1].numerico - 0.0) < 1e-9
+
+
+
 
 
