@@ -6987,6 +6987,18 @@ def _ieee754_calc(peticion: C.Peticion) -> C.Resultado:
     else:
         raise C.error("BAD_INPUT", f"cálculo de IEEE 754 desconocido «{calc}»")
 
+
+def _matlab_calc(peticion: C.Peticion) -> C.Resultado:
+    from academic_core.domain.engineering.mathlab import matlab_compat as MC
+
+    e = _diccionario(peticion.entrada, "matlab") if isinstance(peticion.entrada, dict) \
+        else {"codigo": peticion.entrada}
+    codigo = str(e.get("codigo", e.get("script", e.get("expr", ""))))
+    trace = Trace()
+
+    r = MC.evaluar_matlab(codigo, trace=trace)
+    return _finalizar(peticion, trace, r.resumen(), aproximado=None, sello=r.sello)
+
 C.registrar("derivar", _derivar)
 C.registrar("gradiente", _gradiente)
 C.registrar("simplificar", _simplificar)
@@ -7065,6 +7077,8 @@ C.registrar("gan", _ml_avanzado_calc)
 C.registrar("atencion", _ml_avanzado_calc)
 C.registrar("ieee754", _ieee754_calc)
 C.registrar("ieee754_operacion", _ieee754_calc)
+C.registrar("matlab", _matlab_calc)
+C.registrar("octave", _matlab_calc)
 
 __all__ = ["C", "Trace", "RESUMEN", "PASO", "DETALLADO"]
 
