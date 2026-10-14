@@ -6958,6 +6958,35 @@ def _ml_avanzado_calc(peticion: C.Peticion) -> C.Resultado:
     else:
         raise C.error("BAD_INPUT", f"cálculo de ML avanzado desconocido «{calc}»")
 
+
+def _ieee754_calc(peticion: C.Peticion) -> C.Resultado:
+    from academic_core.domain.engineering.mathlab import ieee754 as IE
+
+    e = _diccionario(peticion.entrada, "ieee754") if isinstance(peticion.entrada, dict) \
+        else {"numero": peticion.entrada}
+    calc = str(e.get("calculo", peticion.operacion))
+    trace = Trace()
+    prec = str(e.get("precision", "single"))
+
+    if calc in ("ieee754", "ieee754_bits") and "op" not in e and "operacion" not in e:
+        if "bits" in e or "hex" in e:
+            s = str(e.get("bits", e.get("hex", "0x3F800000")))
+            val = IE.desde_ieee754(s, precision=prec, trace=trace)
+            r = IE.a_ieee754(val, precision=prec, trace=trace)
+            return _finalizar(peticion, trace, r.resumen(), aproximado=val, sello=r.sello)
+        else:
+            num = e.get("numero", e.get("x", 0.0))
+            r = IE.a_ieee754(num, precision=prec, trace=trace)
+            return _finalizar(peticion, trace, r.resumen(), aproximado=r.valor, sello=r.sello)
+    elif calc in ("ieee754_operacion", "operacion_ieee754") or "op" in e:
+        a = float(e.get("a", 0.0))
+        b = float(e.get("b", 0.0))
+        op = str(e.get("op", e.get("operacion", "+")))
+        r_op = IE.operacion_ieee754(a, b, op=op, precision=prec, trace=trace)
+        return _finalizar(peticion, trace, r_op.resumen(), aproximado=r_op.resultado, sello=r_op.sello)
+    else:
+        raise C.error("BAD_INPUT", f"cálculo de IEEE 754 desconocido «{calc}»")
+
 C.registrar("derivar", _derivar)
 C.registrar("gradiente", _gradiente)
 C.registrar("simplificar", _simplificar)
@@ -7034,6 +7063,8 @@ C.registrar("autograd", _ml_avanzado_calc)
 C.registrar("vae", _ml_avanzado_calc)
 C.registrar("gan", _ml_avanzado_calc)
 C.registrar("atencion", _ml_avanzado_calc)
+C.registrar("ieee754", _ieee754_calc)
+C.registrar("ieee754_operacion", _ieee754_calc)
 
 __all__ = ["C", "Trace", "RESUMEN", "PASO", "DETALLADO"]
 
