@@ -448,3 +448,86 @@ def rodadura_plano_inclinado(entrada: dict[str, Any], traza: Trace) -> dict[str,
             ("cuerpo_simetrico_uniforme", "cumplida"),
         ),
     }
+
+
+def frenado_zapata_cilindro(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
+    """Frenado rotacional de un cilindro por zapata de fricción tangencial (UPC Problema B.2.5).
+
+    Ecuaciones:
+      I = 0.5 * M * R^2
+      Fuerza de fricción: F_r = mu * F
+      Momento de frenado: tau = F_r * R = mu * F * R
+      Aceleracion angular: alpha = tau / I = (2 * mu * F) / (M * R)
+      Tiempo de frenada: t = omega_0 / alpha = (omega_0 * M * R) / (2 * mu * F)
+      Energia disipada: Delta(E_k) = 0.5 * I * omega_0^2
+    """
+    M = float(entrada.get("M", 200.0))  # kg
+    R = float(entrada.get("R", 1.0))    # metros
+    mu = float(entrada.get("mu", 0.20))
+    F = float(entrada.get("F", 1000.0)) # Newtons
+
+    if "omega0" in entrada:
+        omega_0 = float(entrada["omega0"])
+        rpm = omega_0 * 60.0 / (2.0 * math.pi)
+    elif "rpm" in entrada:
+        rpm = float(entrada["rpm"])
+        omega_0 = rpm * 2.0 * math.pi / 60.0
+    else:
+        # Por defecto UPC B.2.5: 300 rpm
+        rpm = 300.0
+        omega_0 = rpm * 2.0 * math.pi / 60.0
+
+    if M <= 0 or R <= 0 or mu <= 0 or F <= 0 or omega_0 <= 0:
+        raise error("BAD_INPUT", "M, R, mu, F y omega_0 deben ser estrictamente positivos")
+
+    I = 0.5 * M * (R ** 2)
+    Fr = mu * F
+    tau = Fr * R
+    alpha = tau / I
+
+    t_frenado = omega_0 / alpha
+    delta_theta = (omega_0 ** 2) / (2.0 * alpha)
+    num_vueltas = delta_theta / (2.0 * math.pi)
+    energia_disipada = 0.5 * I * (omega_0 ** 2)
+
+    traza.add(
+        kind="metodo",
+        rule="solido_rigido.rotacion.frenado_zapata",
+        label="Frenado rotatorio de cilindro con zapata",
+        before=f"M={M} kg, R={R} m, omega_0={omega_0:.4g} rad/s ({rpm:.3g} rpm), F={F} N, mu={mu}",
+        after=f"alpha={alpha:.4g} rad/s^2, tiempo_parada={t_frenado:.4g} s, vueltas={num_vueltas:.3g}",
+        why="Ecuación fundamental de rotación tau = I * alpha acoplada a fricción de Coulomb F_r = mu*F (UPC B.2.5).",
+    )
+
+    # Segundo camino: teorema de las fuerzas vivas rotacional W_friccion = tau * delta_theta == 0.5 * I * omega_0^2
+    trabajo_freno = tau * delta_theta
+    disc = abs(trabajo_freno - energia_disipada)
+    sello = Seal(VERIFIED if disc < 1e-9 else DISCREPANT, "balance_trabajo_energia_rotacional", f"error={disc:.2e}")
+
+    return {
+        "valores": {
+            "momento_inercia_I": I,
+            "fuerza_friccion_Fr_N": Fr,
+            "momento_frenado_tau_Nm": tau,
+            "aceleracion_angular_alpha_rad_s2": alpha,
+            "tiempo_frenado_segundos": t_frenado,
+            "angulo_girado_rad": delta_theta,
+            "numero_vueltas": num_vueltas,
+            "energia_cinetica_disipada_J": energia_disipada,
+        },
+        "unidades": {
+            "momento_inercia_I": "kg*m^2",
+            "fuerza_friccion_Fr_N": "N",
+            "momento_frenado_tau_Nm": "N*m",
+            "aceleracion_angular_alpha_rad_s2": "rad/s^2",
+            "tiempo_frenado_segundos": "s",
+            "angulo_girado_rad": "rad",
+            "energia_cinetica_disipada_J": "J",
+        },
+        "sello": sello,
+        "hipotesis": (
+            ("fuerza_de_frenado_constante", "cumplida"),
+            ("cilindro_homogeneo_macizo", "cumplida"),
+        ),
+    }
+

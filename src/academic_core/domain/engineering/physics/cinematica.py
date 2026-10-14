@@ -494,3 +494,106 @@ def cinematica_polar(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
             ("origen_coincidente", "cumplida"),
         ),
     }
+
+
+def cruce_rio_relativo(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
+    """Cinemática relativa galileana: cruce de un río con corriente (UPC Problema 1.19).
+
+    Casos:
+      a) Menor tiempo posible: la barca se dirige perpendicular a la corriente (proa normal a la orilla).
+         t_1 = ancho / v_barca
+         desviacion = v_rio * t_1
+      b) Trayectoria perpendicular a la orilla (llegar al embarcadero enfrente):
+         Requiere v_barca > v_rio.
+         Angulo de compensacion hacia aguas arriba: sin(phi) = v_rio / v_barca => phi = arcsin(v_rio / v_barca)
+         Velocidad perpendicular efectiva: v_perp = sqrt(v_barca^2 - v_rio^2) = v_barca * cos(phi)
+         t_2 = ancho / v_perp
+    """
+    ancho = float(entrada.get("ancho", 300.0))  # metros
+    v_rio_in = float(entrada.get("v_rio", 2.8))   # km/h o m/s
+    v_barca_in = float(entrada.get("v_barca", 5.6))
+    en_kmh = bool(entrada.get("en_kmh", True))
+
+    if en_kmh:
+        v_rio = v_rio_in / 3.6
+        v_barca = v_barca_in / 3.6
+    else:
+        v_rio = v_rio_in
+        v_barca = v_barca_in
+
+    if ancho <= 0 or v_barca <= 0 or v_rio < 0:
+        raise error("BAD_INPUT", "El ancho y la velocidad de la barca deben ser positivos")
+
+    # Caso a: menor tiempo posible
+    t1_s = ancho / v_barca
+    t1_min = t1_s / 60.0
+    desviacion_aguas_abajo = v_rio * t1_s
+    v_tierra_a = math.hypot(v_barca, v_rio)
+
+    # Caso b: cruce perpendicular (al punto enfrente)
+    if v_barca <= v_rio:
+        phi_rad = None
+        phi_grados = None
+        t2_s = None
+        t2_min = None
+        v_perp = None
+        posible_enfrente = False
+    else:
+        posible_enfrente = True
+        sin_phi = v_rio / v_barca
+        phi_rad = math.asin(sin_phi)
+        phi_grados = math.degrees(phi_rad)
+        v_perp = math.sqrt(v_barca ** 2 - v_rio ** 2)
+        t2_s = ancho / v_perp
+        t2_min = t2_s / 60.0
+
+    traza.add(
+        kind="metodo",
+        rule="cinematica.galileo.cruce_rio",
+        label="Composición galileana de velocidades en el cruce de un río",
+        before=f"ancho={ancho} m, v_rio={v_rio:.4g} m/s, v_barca={v_barca:.4g} m/s",
+        after=f"t_minimo={t1_min:.3g} min, t_enfrente={t2_min:.3g} min (phi={phi_rad:.3g} rad)",
+        why="v_tierra = v_relativa + v_arrastre (Galileo) aplicado a los ejes longitudinal y transversal.",
+    )
+
+    # Segundo camino: teorema de Pitágoras vs producto trigonométrico
+    if posible_enfrente and v_perp is not None and phi_rad is not None:
+        v_perp_trig = v_barca * math.cos(phi_rad)
+        disc = abs(v_perp - v_perp_trig)
+    else:
+        disc = 0.0
+
+    sello = Seal(VERIFIED if disc < 1e-9 else DISCREPANT, "pitagoras_vs_trigonometria_galileo", f"error={disc:.2e}")
+
+    valores: dict[str, Any] = {
+        "menor_tiempo": {
+            "tiempo_segundos": t1_s,
+            "tiempo_minutos": t1_min,
+            "desviacion_aguas_abajo_metros": desviacion_aguas_abajo,
+            "velocidad_tierra_m_s": v_tierra_a,
+        },
+        "posible_enfrente": posible_enfrente,
+    }
+    if posible_enfrente and t2_s is not None and phi_rad is not None:
+        valores["cruce_enfrente"] = {
+            "angulo_aguas_arriba_rad": phi_rad,
+            "angulo_aguas_arriba_grados": phi_grados,
+            "velocidad_avance_m_s": v_perp,
+            "tiempo_segundos": t2_s,
+            "tiempo_minutos": t2_min,
+        }
+
+    return {
+        "valores": valores,
+        "unidades": {
+            "tiempo_segundos": "s",
+            "tiempo_minutos": "min",
+            "desviacion_aguas_abajo_metros": "m",
+        },
+        "sello": sello,
+        "hipotesis": (
+            ("corriente_uniforme", "cumplida"),
+            ("transformacion_galileana_clasica", "cumplida"),
+        ),
+    }
+

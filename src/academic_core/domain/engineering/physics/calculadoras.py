@@ -37,6 +37,7 @@ OPERACIONES: dict[str, Callable[[dict[str, Any], Trace], dict[str, Any]]] = {
     "componentes_intrinsecas": cinematica.componentes_intrinsecas,
     "movimiento_relativo_rotatorio": cinematica.movimiento_relativo_rotatorio,
     "cinematica_polar": cinematica.cinematica_polar,
+    "cruce_rio_relativo": cinematica.cruce_rio_relativo,
 
     # 2. Dinámica de Newton
     "leyes_newton": dinamica.leyes_newton,
@@ -44,6 +45,7 @@ OPERACIONES: dict[str, Callable[[dict[str, Any], Trace], dict[str, Any]]] = {
     "cuna_sin_rozamiento": dinamica.cuna_sin_rozamiento,
     "friccion_viscosa_1d": dinamica.friccion_viscosa_1d,
     "impulso_y_momento_lineal": dinamica.impulso_y_momento_lineal,
+    "curva_peraltada_rozamiento": dinamica.curva_peraltada_rozamiento,
 
     # 3. Momento Cinético y Fuerzas Centrales
     "momento_cinetico_particula": momento_cinetico.momento_cinetico_particula,
@@ -54,6 +56,8 @@ OPERACIONES: dict[str, Callable[[dict[str, Any], Trace], dict[str, Any]]] = {
     "trabajo_y_potencia": energia.trabajo_y_potencia,
     "trabajo_circulacion_poligonal": energia.trabajo_circulacion_poligonal,
     "analisis_pozo_potencial_1d": energia.analisis_pozo_potencial_1d,
+    "pendulo_vertical_huygens": energia.pendulo_vertical_huygens,
+    "despegue_cupula_esferica": energia.despegue_cupula_esferica,
 
     # 5. Oscilaciones y Resonancia
     "oscilador_armonico_simple": oscilaciones.oscilador_armonico_simple,
@@ -69,6 +73,7 @@ OPERACIONES: dict[str, Callable[[dict[str, Any], Trace], dict[str, Any]]] = {
     "centro_de_masas_continuo": sistema_particulas.centro_de_masas_continuo,
     "momento_cinetico_sistema": sistema_particulas.momento_cinetico_sistema,
     "masa_reducida_y_dos_cuerpos": sistema_particulas.masa_reducida_y_dos_cuerpos,
+    "centro_masas_barra_no_uniforme": sistema_particulas.centro_masas_barra_no_uniforme,
 
     # 8. Dinámica de Sólido Rígido y Rodadura (UPC Tema B.2)
     "momento_inercia_geometrias": solido_rigido.momento_inercia_geometrias,
@@ -77,12 +82,14 @@ OPERACIONES: dict[str, Callable[[dict[str, Any], Trace], dict[str, Any]]] = {
     "rodadura_rueda": solido_rigido.rodadura_rueda,
     "rodadura_billar": solido_rigido.rodadura_billar,
     "rodadura_plano_inclinado": solido_rigido.rodadura_plano_inclinado,
+    "frenado_zapata_cilindro": solido_rigido.frenado_zapata_cilindro,
 
     # 9. Conservación de Energía y Colisiones (UPC Tema B.3)
     "teorema_konig_energia": colisiones.teorema_konig_energia,
     "energia_solido_rodante": colisiones.energia_solido_rodante,
     "colision_dos_cuerpos_1d": colisiones.colision_dos_cuerpos_1d,
     "colision_masa_pesada": colisiones.colision_masa_pesada,
+    "choque_con_muelle_1d": colisiones.choque_con_muelle_1d,
 
     # 10. Principio Cero y Transferencia de Calor (UPC Tema C.2)
     "equilibrio_termico_contacto": transferencia_calor.equilibrio_termico_contacto,
@@ -97,12 +104,16 @@ OPERACIONES: dict[str, Callable[[dict[str, Any], Trace], dict[str, Any]]] = {
     "equiparticion_energia_gas": termodinamica.equiparticion_energia_gas,
     "proceso_termodinamico": termodinamica.proceso_termodinamico,
     "ciclo_carnot": termodinamica.ciclo_carnot,
+    "ciclo_otto": termodinamica.ciclo_otto,
+    "oscilaciones_piston_gas": termodinamica.oscilaciones_piston_gas,
 
     # 12. Entropía y Mecánica Estadística de Maxwell-Boltzmann (UPC Temas C.5, C.6)
     "variacion_entropia_gas_ideal": estadistica_termica.variacion_entropia_gas_ideal,
     "entropia_boltzmann": estadistica_termica.entropia_boltzmann,
     "distribucion_maxwell_boltzmann_velocidades": estadistica_termica.distribucion_maxwell_boltzmann_velocidades,
     "distribucion_maxwell_boltzmann_energias": estadistica_termica.distribucion_maxwell_boltzmann_energias,
+    "atmosfera_barometrica_distribucion": estadistica_termica.atmosfera_barometrica_distribucion,
+    "niveles_poblacion_boltzmann": estadistica_termica.niveles_poblacion_boltzmann,
 }
 
 

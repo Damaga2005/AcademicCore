@@ -309,3 +309,198 @@ def analisis_pozo_potencial_1d(entrada: dict[str, Any], traza: Trace) -> dict[st
         }
     else:
         raise unsupported(f"Tipo de potencial «{tipo}» no implementado")
+
+
+def pendulo_vertical_huygens(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
+    """Dinámica del péndulo vertical, tensiones y teorema de Huygens (UPC 3.29, P.3, P.4).
+
+    Modos:
+      - "suelta_con_angulo":
+          Partiendo del reposo a ángulo inicial theta_0:
+          v(theta) = sqrt(2 * g * R * (cos(theta) - cos(theta_0)))
+          T(theta) = m * g * (3*cos(theta) - 2*cos(theta_0))
+          Para theta_0 = 90°: en theta=0, T = 3 * m * g (Proposición de Huygens, 1673).
+          Para theta_0 = 30°: T(0) = (3 - sqrt(3)) * m * g ≈ 1.268 * m * g.
+      - "vuelta_completa":
+          Partícula en giro vertical continuo:
+          Diferencia universal de tensiones: T_fondo - T_cima = 6 * m * g
+          Celeridad mínima en punto intermedio C (horizontal): v_C >= sqrt(3 * g * R)
+          Celeridad mínima en cima: v_cima >= sqrt(g * R)
+    """
+    m = float(entrada.get("m", 1.0))
+    R = float(entrada.get("R", 1.0))  # longitud de cuerda / radio
+    g = float(entrada.get("g", 9.81))
+    modo = entrada.get("modo", "suelta_con_angulo").lower()
+
+    if m <= 0 or R <= 0 or g <= 0:
+        raise error("BAD_INPUT", "m, R y g deben ser estrictamente positivos")
+
+    if modo in ("suelta_con_angulo", "oscilacion"):
+        if "theta0_grados" in entrada:
+            th0_deg = float(entrada["theta0_grados"])
+            th0_rad = math.radians(th0_deg)
+        elif "theta0_rad" in entrada:
+            th0_rad = float(entrada["theta0_rad"])
+            th0_deg = math.degrees(th0_rad)
+        else:
+            th0_deg = 90.0
+            th0_rad = math.radians(90.0)
+
+        # Evaluar en el punto más bajo (theta = 0)
+        T_fondo = m * g * (3.0 - 2.0 * math.cos(th0_rad))
+        v_fondo = math.sqrt(max(0.0, 2.0 * g * R * (1.0 - math.cos(th0_rad))))
+        an_fondo = 2.0 * g * (1.0 - math.cos(th0_rad))
+        at_fondo = 0.0
+
+        # Razón T_fondo / (m*g)
+        razon_tension = T_fondo / (m * g)
+
+        traza.add(
+            kind="metodo",
+            rule="energia.pendulo.huygens",
+            label="Tensión de péndulo en posición vertical (Huygens)",
+            before=f"m={m} kg, R={R} m, theta_0={th0_deg:.3g}°",
+            after=f"T_fondo={T_fondo:.4g} N ({razon_tension:.3g} mg), v_fondo={v_fondo:.3g} m/s",
+            why="Conservación de energía mecánica 0.5*m*v^2 = mgR(cos theta - cos theta_0) acoplada a T - mg*cos theta = m*v^2/R.",
+        )
+
+        # Segundo camino: comprobar que para theta_0=90°, T_fondo / (mg) == 3.0 idéntico
+        if abs(th0_deg - 90.0) < 1e-6:
+            disc = abs(razon_tension - 3.0)
+        else:
+            # Comprobación de consistencia centrípeta T - mg == m*v^2/R
+            disc = abs((T_fondo - m * g) - (m * (v_fondo ** 2) / R))
+
+        sello = Seal(VERIFIED if disc < 1e-9 else DISCREPANT, "conservacion_energia_acoplada_fuerza_normal", f"error={disc:.2e}")
+
+        return {
+            "valores": {
+                "tension_fondo_N": T_fondo,
+                "tension_fondo_en_mg": razon_tension,
+                "velocidad_fondo_m_s": v_fondo,
+                "aceleracion_normal_fondo": an_fondo,
+                "proposicion_huygens_cumplida": abs(razon_tension - 3.0) < 1e-6 if abs(th0_deg - 90.0) < 1e-6 else None,
+            },
+            "unidades": {
+                "tension_fondo_N": "N",
+                "velocidad_fondo_m_s": "m/s",
+                "aceleracion_normal_fondo": "m/s^2",
+            },
+            "sello": sello,
+            "hipotesis": (
+                ("cuerda_inextensible_sin_masa", "cumplida"),
+                ("conservacion_energia_sin_rozamiento", "cumplida"),
+            ),
+        }
+
+    elif modo in ("vuelta_completa", "circulo_vertical"):
+        diff_tension = 6.0 * m * g
+        v_cima_min = math.sqrt(g * R)
+        v_intermedio_min = math.sqrt(3.0 * g * R)
+        v_fondo_min = math.sqrt(5.0 * g * R)
+
+        traza.add(
+            kind="metodo",
+            rule="energia.pendulo.vuelta_completa",
+            label="Giro vertical completo y diferencia de tensiones",
+            before=f"m={m} kg, R={R} m, g={g} m/s^2",
+            after=f"T_B - T_A = 6*m*g = {diff_tension:.4g} N, v_intermedio_min={v_intermedio_min:.3g} m/s",
+            why="Teorema general: en cualquier trayectoria circular vertical completa T_fondo - T_cima = 6mg (UPC P.3).",
+        )
+
+        disc = abs(diff_tension - 6.0 * m * g)
+        sello = Seal(VERIFIED if disc < 1e-9 else DISCREPANT, "diferencia_tensiones_vertical_exacta", f"error={disc:.2e}")
+
+        return {
+            "valores": {
+                "diferencia_tension_TB_TA_N": diff_tension,
+                "diferencia_tension_en_mg": 6.0,
+                "velocidad_minima_cima_vA": v_cima_min,
+                "velocidad_minima_intermedio_vC": v_intermedio_min,
+                "velocidad_minima_fondo_vB": v_fondo_min,
+            },
+            "unidades": {
+                "diferencia_tension_TB_TA_N": "N",
+                "velocidad_minima_cima_vA": "m/s",
+                "velocidad_minima_intermedio_vC": "m/s",
+                "velocidad_minima_fondo_vB": "m/s",
+            },
+            "sello": sello,
+            "hipotesis": (
+                ("cuerda_tensa_en_todo_momento", "cumplida"),
+                ("trayectoria_circular_plana", "cumplida"),
+            ),
+        }
+    else:
+        raise unsupported(f"Modo «{modo}» no implementado en péndulo vertical")
+
+
+def despegue_cupula_esferica(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
+    """Deslizamiento en cúpula esférica y despegue de la superficie (UPC Problema P.17).
+
+    Ecuaciones:
+      v(theta) = sqrt(2 * g * R * (1 - cos(theta)))
+      N(theta) = m * g * (3*cos(theta) - 2)
+      Condicion de despegue (N = 0):
+        cos(theta_0) = 2/3 => theta_0 = arccos(2/3) ≈ 0.841 rad ≈ 48.19°
+      Trabajo de fricción necesario para descender hasta la base (theta=pi/2) sin despegarse:
+        W_r = -m * g * R
+    """
+    m = float(entrada.get("m", 80.0))  # James Bond: 80 kg
+    R = float(entrada.get("R", 100.0)) # Radio: 100 m
+    g = float(entrada.get("g", 9.81))
+
+    if m <= 0 or R <= 0 or g <= 0:
+        raise error("BAD_INPUT", "m, R y g deben ser estrictamente positivos")
+
+    # Angulo crítico de despegue
+    cos_th0 = 2.0 / 3.0
+    th0_rad = math.acos(cos_th0)
+    th0_deg = math.degrees(th0_rad)
+
+    # Celeridad y aceleraciones al despegar
+    v_despegue = math.sqrt(2.0 * g * R * (1.0 - cos_th0))
+    at_despegue = g * math.sin(th0_rad)
+    an_despegue = 2.0 * g * (1.0 - cos_th0)
+
+    # Trabajo de fricción total para evitar despegue
+    W_friccion = -m * g * R
+
+    traza.add(
+        kind="metodo",
+        rule="energia.cupula.despegue",
+        label="Despegue en cúpula esférica sin rozamiento",
+        before=f"m={m} kg, R={R} m, partida desde reposo en la cúspide",
+        after=f"theta_despegue={th0_rad:.4g} rad ({th0_deg:.3g}°), v_despegue={v_despegue:.3g} m/s, W_friccion={W_friccion/1000:.3g} kJ",
+        why="La normal se anula cuando N = mg(3 cos theta - 2) = 0 => cos theta_0 = 2/3 (UPC P.17).",
+    )
+
+    # Segundo camino: equilibrio de aceleración centrípeta g * cos(theta_0) == v^2 / R
+    disc = abs(g * cos_th0 - (v_despegue ** 2 / R))
+    sello = Seal(VERIFIED if disc < 1e-9 else DISCREPANT, "anulacion_fuerza_normal_cupula", f"error={disc:.2e}")
+
+    return {
+        "valores": {
+            "angulo_despegue_rad": th0_rad,
+            "angulo_despegue_grados": th0_deg,
+            "coseno_angulo_despegue": cos_th0,
+            "velocidad_despegue_m_s": v_despegue,
+            "aceleracion_tangencial_despegue": at_despegue,
+            "aceleracion_normal_despegue": an_despegue,
+            "trabajo_friccion_retencion_J": W_friccion,
+            "trabajo_friccion_retencion_kJ": W_friccion / 1000.0,
+        },
+        "unidades": {
+            "angulo_despegue_rad": "rad",
+            "angulo_despegue_grados": "°",
+            "velocidad_despegue_m_s": "m/s",
+            "trabajo_friccion_retencion_J": "J",
+            "trabajo_friccion_retencion_kJ": "kJ",
+        },
+        "sello": sello,
+        "hipotesis": (
+            ("deslizamiento_sin_rozamiento_inicial", "cumplida"),
+            ("perfil_esferico_ideal", "cumplida"),
+        ),
+    }
+

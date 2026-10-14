@@ -326,3 +326,94 @@ def colision_masa_pesada(entrada: dict[str, Any], traza: Trace) -> dict[str, Any
             ("superficie_perpendicular_al_eje_x", "cumplida"),
         ),
     }
+
+
+def choque_con_muelle_1d(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
+    """Modelo de choque elástico 1D con muelle intermedio entre dos bloques (UPC Problema B.3.8).
+
+    Ecuaciones:
+      V_CM = (m1*v1i + m2*v2i) / (m1 + m2)
+      E_total = 0.5*m1*v1i^2 + 0.5*m2*v2i^2
+      E_KCM = 0.5*(m1 + m2)*V_CM^2
+      E' = 0.5*mu*(v1i - v2i)^2   (Energia interna en SCM, donde mu = m1*m2/(m1+m2))
+      Compresion maxima: delta_max = sqrt(2*E' / k) = |v1i - v2i| * sqrt(mu / k)
+      Velocidades finales tras el choque:
+        En SCM: u1f = -u1i, u2f = -u2i
+        En SLAB: v1f = V_CM + u1f, v2f = V_CM + u2f
+    """
+    m1 = float(entrada.get("m1", 2.0))
+    m2 = float(entrada.get("m2", 5.0))
+    v1i = float(entrada.get("v1i", 10.0))
+    v2i = float(entrada.get("v2i", 3.0))
+    k = float(entrada.get("k", 1120.0))
+
+    if m1 <= 0 or m2 <= 0 or k <= 0:
+        raise error("BAD_INPUT", "Las masas m1, m2 y la constante del muelle k deben ser positivas")
+
+    M_tot = m1 + m2
+    mu = (m1 * m2) / M_tot
+    V_cm = (m1 * v1i + m2 * v2i) / M_tot
+
+    u1i = v1i - V_cm
+    u2i = v2i - V_cm
+
+    E_tot = 0.5 * m1 * (v1i ** 2) + 0.5 * m2 * (v2i ** 2)
+    E_kcm = 0.5 * M_tot * (V_cm ** 2)
+    E_interna = 0.5 * mu * ((v1i - v2i) ** 2)
+
+    # Maxima compresion del muelle
+    delta_max = math.sqrt(2.0 * E_interna / k)
+
+    # Estado final tras el rebote elastico
+    u1f = -u1i
+    u2f = -u2i
+    v1f = V_cm + u1f
+    v2f = V_cm + u2f
+
+    traza.add(
+        kind="metodo",
+        rule="colisiones.muelle.maxima_compresion",
+        label="Choque elástico con muelle intermedio y compresión máxima",
+        before=f"m1={m1} kg (v1i={v1i} m/s), m2={m2} kg (v2i={v2i} m/s), k={k} N/m",
+        after=f"E_tot={E_tot:.4g} J, E_interna={E_interna:.4g} J, delta_max={delta_max:.4g} m, v1f={v1f:.4g} m/s, v2f={v2f:.4g} m/s",
+        why="Teorema de König E = E_KCM + E' acoplado a la compresión elástica máxima 0.5*k*delta^2 = E' (UPC B.3.8).",
+    )
+
+    # Segundo camino: Teorema de König E_tot == E_kcm + E_interna
+    disc_konig = abs(E_tot - (E_kcm + E_interna))
+    # Y conservación del momento lineal global
+    p_i = m1 * v1i + m2 * v2i
+    p_f = m1 * v1f + m2 * v2f
+    disc_p = abs(p_i - p_f)
+
+    sello = Seal(VERIFIED if (disc_konig < 1e-9 and disc_p < 1e-9) else DISCREPANT, "teorema_konig_y_conservacion_momento", f"err_E={disc_konig:.2e}, err_p={disc_p:.2e}")
+
+    return {
+        "valores": {
+            "velocidad_CM": V_cm,
+            "energia_total_E_J": E_tot,
+            "energia_cinetica_CM_J": E_kcm,
+            "energia_interna_SCM_J": E_interna,
+            "compresion_maxima_muelle_m": delta_max,
+            "compresion_maxima_cm": delta_max * 100.0,
+            "velocidad_u1f_SCM": u1f,
+            "velocidad_u2f_SCM": u2f,
+            "velocidad_v1f_SLAB": v1f,
+            "velocidad_v2f_SLAB": v2f,
+        },
+        "unidades": {
+            "velocidad_CM": "m/s",
+            "energia_total_E_J": "J",
+            "energia_cinetica_CM_J": "J",
+            "energia_interna_SCM_J": "J",
+            "compresion_maxima_muelle_m": "m",
+            "velocidad_v1f_SLAB": "m/s",
+            "velocidad_v2f_SLAB": "m/s",
+        },
+        "sello": sello,
+        "hipotesis": (
+            ("interaccion_elastica_ideal", "cumplida"),
+            ("sin_perdidas_friccion", "cumplida"),
+        ),
+    }
+

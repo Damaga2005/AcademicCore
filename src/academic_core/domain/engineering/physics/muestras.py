@@ -293,6 +293,71 @@ MUESTRAS: dict[str, dict[str, Any]] = {
         "U0": 0.050,
         "unidades_energia": "eV",
     },
+
+    # Problemas avanzados de exámenes y ejercicios UPC (A.1, A.2, A.3, B.1-B.3, C1-C7)
+    "cruce_rio_relativo": {
+        "ancho": 300.0,
+        "v_rio": 2.8,
+        "v_barca": 5.6,
+        "en_kmh": True,
+    },
+    "curva_peraltada_rozamiento": {
+        "R": 100.0,
+        "theta_grados": 20.0,
+        "mu_e": 0.30,
+    },
+    "pendulo_vertical_huygens": {
+        "m": 1.0,
+        "R": 1.0,
+        "theta0_grados": 90.0,
+        "modo": "suelta_con_angulo",
+    },
+    "despegue_cupula_esferica": {
+        "m": 80.0,
+        "R": 100.0,
+    },
+    "centro_masas_barra_no_uniforme": {
+        "L": 1.0,
+        "M": 3.0,
+    },
+    "frenado_zapata_cilindro": {
+        "M": 200.0,
+        "R": 1.0,
+        "rpm": 300.0,
+        "mu": 0.20,
+        "F": 1000.0,
+    },
+    "choque_con_muelle_1d": {
+        "m1": 2.0,
+        "m2": 5.0,
+        "v1i": 10.0,
+        "v2i": 3.0,
+        "k": 1120.0,
+    },
+    "ciclo_otto": {
+        "Va": 5.0e-4,
+        "Pa": 100000.0,
+        "Ta": 293.15,
+        "r": 8.0,
+        "Tc": 1023.15,
+    },
+    "oscilaciones_piston_gas": {
+        "h": 3.0,
+        "A": 2.0e-4,
+        "m": 10.0,
+        "gamma": 1.40,
+    },
+    "atmosfera_barometrica_distribucion": {
+        "z": 10000.0,
+        "rho_0": 1.30,
+        "T": 27.0,
+        "en_kelvin": False,
+    },
+    "niveles_poblacion_boltzmann": {
+        "delta_E_eV": 0.50,
+        "T": 350.0,
+        "N1": 1.0e10,
+    },
 }
 
 

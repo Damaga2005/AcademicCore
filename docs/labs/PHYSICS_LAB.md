@@ -216,7 +216,7 @@ El objeto devuelto (`Resultado`) contiene:
 
 ## 7. Estado de Implementación — Física General y Aplicada (Fases PH-1.A, PH-1.B y PH-2)
 
-Auditado mediante `academic_core.domain.engineering.physics.audita_laboratorio_fisica()`: **49 operaciones comprobadas, 0 fallos, certificación 100%**.
+Auditado mediante `academic_core.domain.engineering.physics.audita_laboratorio_fisica()`: **60 operaciones comprobadas, 0 fallos, certificación 100%**.
 
 ### 7.1 Catálogo de Operaciones — Parte 1: A. Física de una Partícula (21 calculadoras)
 
@@ -281,4 +281,21 @@ Auditado mediante `academic_core.domain.engineering.physics.audita_laboratorio_f
 | `entropia_boltzmann` | `estadistica_termica.py` | Relación fundamental $S = k_B \ln\Omega$, expansión molecular y multiplicidad binomial | Equivalencia microscópica $N k_B \ln(V_2/V_1) \equiv n R \ln(V_2/V_1)$ | Ecs. C.5.26, C.5.30 |
 | `distribucion_maxwell_boltzmann_velocidades` | `estadistica_termica.py` | Rapideces características: $v_p = \sqrt{2RT/M}, \langle v \rangle = \sqrt{8RT/\pi M}, v_{RMS} = \sqrt{3RT/M}$ | Teorema de equipartición cinética traslacional $\frac{1}{2}M v_{RMS}^2 \equiv \frac{3}{2}RT$ | Ecs. C.1.24 - C.1.27, C.6.14, Ejemplo 1.e1 |
 | `distribucion_maxwell_boltzmann_energias` | `estadistica_termica.py` | Distribución de energías moleculares y paso sobre barrera $U_0$: $P(\epsilon > U_0)$ | Solución analítica $\text{erfc}(\sqrt{x}) + \frac{2}{\sqrt{\pi}}\sqrt{x}e^{-x}$ vs cuadratura de Simpson | Ecs. C.6.22 - C.6.27, Ejemplo 6.e1 |
+
+### 7.4 Resolutores de Problemas de Colección y Exámenes UPC (11 calculadoras)
+
+| Operación | Módulo | Problema resuelto y modelo físico | Segundo camino de verificación | Ref. Colección UPC |
+|---|---|---|---|---|
+| `cruce_rio_relativo` | `cinematica.py` | Cruce de río Ebro con corriente: menor tiempo ($t_1=3.2\text{ min}$) y cruce perpendicular enfrente ($\phi=0.52\text{ rad}, t_2=3.7\text{ min}$) | Teorema de Pitágoras vs proyección trigonométrica $v\cos\phi \equiv \sqrt{v^2 - u^2}$ | Problema A.1.19 |
+| `curva_peraltada_rozamiento` | `dinamica.py` | Curva peraltada con fricción $\omega_0, \omega_{\max}, \omega_{\min}$ y muro de la muerte vertical $v_{\min} = \sqrt{g R / \mu_e} = 7.0\text{ m/s}$ | Equilibrio centrípeto newtoniano vs equilibrio d'Alembert centrífugo | Problemas A.1.24, A.1.27, P-1.2 |
+| `pendulo_vertical_huygens` | `energia.py` | Péndulo vertical con tensión: proposición de Huygens $T(0)=3mg$ si $\theta_0=90^\circ$, $T=1.27mg$ a $30^\circ$, y vuelta completa $T_B - T_A = 6mg$ | Conservación de energía mecánica acoplada a fuerza normal centrípeta | Problemas A.3.29, P.3, P.4 |
+| `despegue_cupula_esferica` | `energia.py` | Deslizamiento sobre cúpula esférica (James Bond): despegue a $\theta_0 = \arccos(2/3) \approx 48^\circ$ y trabajo de retención $W_r = -mgR$ | Anulación estricta de la fuerza normal $N(\theta_0) = mg(3\cos\theta_0 - 2) \equiv 0$ | Problema A.P.17 |
+| `centro_masas_barra_no_uniforme` | `sistema_particulas.py` | Barra no uniforme con densidad $\lambda(x) = \lambda_0(1 + x/L) \implies \lambda_0 = 2M/(3L), x_{CM} = \frac{5}{9}L \approx 0.56 L$ | Integración analítica exacta vs cuadratura numérica de Simpson | Problema B.1.3 |
+| `frenado_zapata_cilindro` | `solido_rigido.py` | Frenado de cilindro rotatorio por zapata con fricción $\mu$: $\alpha = 2\mu F / (MR)$, tiempo de parada $t = \frac{\omega_0 M R}{2\mu F} \approx 16\text{ s}$ | Cinemática rotacional $t = \omega_0 / \alpha$ vs balance de energía $\tau \Delta\theta \equiv \Delta E_k$ | Problema B.2.5 |
+| `choque_con_muelle_1d` | `colisiones.py` | Choque elástico 1D con muelle intermedio entre dos bloques: $E, E_{KCM}, E'$, compresión máxima $\delta_{\max} = 0.25\text{ m}$ y velocidades | Teorema de König $E \equiv E_{KCM} + E'$ y conservación del momento lineal global | Problema B.3.8 |
+| `ciclo_otto` | `termodinamica.py` | Ciclo de Otto de 4 tiempos para motor de explosión con $r=8$: presiones, temperaturas, calores, $W_{\text{util}} = 84\text{ J}$ y rendimiento $\eta = 1 - r^{1-\gamma}$ | Balance de primer principio en ciclo cerrado $\Delta U_{\text{ciclo}} \equiv 0$ vs fórmula canónica | Problema C4&C5.4.11 |
+| `oscilaciones_piston_gas` | `termodinamica.py` | Frecuencias de oscilación de pistón sobre gas: isoterma $\omega = \sqrt{g/h} = 1.81\text{ rad/s}$ vs adiabática $\omega = \sqrt{\gamma g/h} = 2.14\text{ rad/s}$ | Linearización termodinámica de $dP/dy$ vs rigidez elástica equivalente del gas | Problema C.P-3.4 |
+| `atmosfera_barometrica_distribucion` | `estadistica_termica.py` | Atmósfera barométrica isoterma: densidad $\rho(z) = \rho_0 e^{-z/H}$, a $z = 10\text{ km} \implies \rho = 0.43\text{ kg/m}^3$ | Altura de escala macroscópica $R T / (M g)$ vs microscópica $k_B T / (m g)$ | Problema C7.3.2 |
+| `niveles_poblacion_boltzmann` | `estadistica_termica.py` | Razón de ocupación en niveles discretos según Boltzmann: láser ($N_2 \approx 641$) y semiconductor ($N_2 \approx 3.7\times 10^8$) | Consistencia dimensional de unidades entre escala electronvoltio y Joules SI | Problemas C7.7.1, C7.3.3 |
+
 

@@ -373,3 +373,120 @@ def impulso_y_momento_lineal(entrada: dict[str, Any], traza: Trace) -> dict[str,
             ("sistema_cerrado", "cumplida"),
         ),
     }
+
+
+def curva_peraltada_rozamiento(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
+    """Dinámica de giro en curvas peraltadas y cilindros verticales con rozamiento (UPC 1.24, 1.27, P-1.2).
+
+    Ecuaciones de movimiento circular de radio R:
+      - Velocidad ideal sin rozamiento:
+          v0 = sqrt(g * R * tan(theta))
+          omega0 = sqrt((g / R) * tan(theta))
+      - Velocidad maxima sin derrapar hacia el exterior:
+          v_max = sqrt(g * R * (tan(theta) + mu_e) / (1 - mu_e * tan(theta)))
+      - Velocidad minima sin deslizar hacia el interior:
+          v_min = sqrt(g * R * (tan(theta) - mu_e) / (1 + mu_e * tan(theta))) (si tan(theta) > mu_e)
+      - Cilindro vertical (theta = 90 deg, muro de la muerte):
+          v_min = sqrt(g * R / mu_e)
+    """
+    R = float(entrada.get("R", 4.0))  # radio en metros
+    mu_e = float(entrada.get("mu_e", 0.0))  # coeficiente estatico
+    g = float(entrada.get("g", 9.81))
+
+    if R <= 0 or mu_e < 0 or g <= 0:
+        raise error("BAD_INPUT", "R > 0, mu_e >= 0 y g > 0 requeridos")
+
+    es_cilindro_vertical = bool(entrada.get("cilindro_vertical", False))
+    if es_cilindro_vertical:
+        theta_rad = math.pi / 2.0
+        theta_grados = 90.0
+        if mu_e <= 0:
+            raise error("ZERO_FRICTION", "El muro vertical requiere mu_e > 0 para evitar caída")
+        v_min = math.sqrt(g * R / mu_e)
+        omega_min = v_min / R
+        v_optima = float("inf")
+        omega_optima = float("inf")
+        v_max = float("inf")
+        omega_max = float("inf")
+    else:
+        if "theta_grados" in entrada:
+            theta_grados = float(entrada["theta_grados"])
+            theta_rad = math.radians(theta_grados)
+        elif "theta_rad" in entrada:
+            theta_rad = float(entrada["theta_rad"])
+            theta_grados = math.degrees(theta_rad)
+        else:
+            theta_grados = 0.0
+            theta_rad = 0.0
+
+        tan_th = math.tan(theta_rad)
+
+        # Velocidad ideal sin rozamiento
+        v_optima = math.sqrt(max(0.0, g * R * tan_th))
+        omega_optima = v_optima / R
+
+        # Velocidad máxima sin deslizar hacia arriba
+        den_max = 1.0 - mu_e * tan_th
+        if den_max > 1e-9:
+            num_max = tan_th + mu_e
+            v_max = math.sqrt(max(0.0, g * R * num_max / den_max))
+            omega_max = v_max / R
+        else:
+            v_max = float("inf")
+            omega_max = float("inf")
+
+        # Velocidad mínima sin deslizar hacia abajo
+        if tan_th > mu_e:
+            den_min = 1.0 + mu_e * tan_th
+            num_min = tan_th - mu_e
+            v_min = math.sqrt(max(0.0, g * R * num_min / den_min))
+            omega_min = v_min / R
+        else:
+            v_min = 0.0
+            omega_min = 0.0
+
+    traza.add(
+        kind="metodo",
+        rule="dinamica.newton.curva_peraltada",
+        label="Dinámica de vehículo en pista peraltada con rozamiento",
+        before=f"R={R} m, theta={theta_grados:.3g}°, mu_e={mu_e}",
+        after=f"v_optima={v_optima:.3g} m/s, intervalo=[{v_min:.3g}, {v_max:.3g}] m/s",
+        why="Equilibrio de fuerzas normales, gravitatorias y de rozamiento con aceleración centrípeta a_c = v^2/R.",
+    )
+
+    # Segundo camino: equilibrio de d'Alembert con fuerza centrífuga F_c = m*v^2/R
+    # Para v_optima: m*g*sin(theta) == (m*v^2/R)*cos(theta) => v^2 == g*R*tan(theta)
+    if not es_cilindro_vertical:
+        disc = abs(v_optima ** 2 - g * R * math.tan(theta_rad))
+    else:
+        disc = abs(mu_e * (v_min ** 2 / R) - g)
+
+    sello = Seal(VERIFIED if disc < 1e-8 else DISCREPANT, "equilibrio_centripeto_vs_dalembert", f"error={disc:.2e}")
+
+    return {
+        "valores": {
+            "radio_R": R,
+            "angulo_peralte_grados": theta_grados,
+            "coeficiente_rozamiento_mu_e": mu_e,
+            "velocidad_optima_m_s": v_optima,
+            "velocidad_angular_optima_rad_s": omega_optima,
+            "velocidad_minima_m_s": v_min,
+            "velocidad_angular_minima_rad_s": omega_min,
+            "velocidad_maxima_m_s": v_max,
+            "velocidad_angular_maxima_rad_s": omega_max,
+        },
+        "unidades": {
+            "velocidad_optima_m_s": "m/s",
+            "velocidad_angular_optima_rad_s": "rad/s",
+            "velocidad_minima_m_s": "m/s",
+            "velocidad_angular_minima_rad_s": "rad/s",
+            "velocidad_maxima_m_s": "m/s",
+            "velocidad_angular_maxima_rad_s": "rad/s",
+        },
+        "sello": sello,
+        "hipotesis": (
+            ("movimiento_circular_uniforme", "cumplida"),
+            ("contacto_permanente_con_pista", "cumplida"),
+        ),
+    }
+

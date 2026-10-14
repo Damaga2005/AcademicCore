@@ -530,3 +530,165 @@ def distribucion_maxwell_boltzmann_energias(entrada: dict[str, Any], traza: Trac
             ("estadistica_clasica_maxwell_boltzmann", "cumplida"),
         ),
     }
+
+
+def atmosfera_barometrica_distribucion(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
+    """Distribución barométrica de densidad y presión en atmósfera isoterma (UPC Problema C7.3.2).
+
+    Ecuación:
+      rho(z) = rho_0 * exp(-M*g*z / (R*T)) = rho_0 * exp(-z / H)
+    donde la altura de escala atmosférica es:
+      H = (R * T) / (M * g)
+    """
+    z = float(entrada.get("z", 10000.0))       # altura en metros (10 km)
+    rho_0 = float(entrada.get("rho_0", 1.30))  # kg/m^3 al nivel del mar
+    T_in = float(entrada.get("T", 27.0))
+    en_kelvin = bool(entrada.get("en_kelvin", False))
+    T = T_in if en_kelvin else T_in + 273.15
+    M_mol = float(entrada.get("M_mol", 0.028)) # N2 puro: 28 g/mol = 0.028 kg/mol
+    g = float(entrada.get("g", 9.81))
+
+    if rho_0 <= 0 or T <= 0 or M_mol <= 0 or g <= 0 or z < 0:
+        raise error("BAD_INPUT", "rho_0 > 0, T > 0, M_mol > 0, g > 0 y z >= 0 requeridos")
+
+    # Altura de escala H
+    H = (R_GAS * T) / (M_mol * g)
+
+    # Densidad a cota z
+    factor_exponencial = math.exp(-z / H)
+    rho_z = rho_0 * factor_exponencial
+
+    traza.add(
+        kind="metodo",
+        rule="estadistica.boltzmann.atmosfera_barometrica",
+        label="Distribución barométrica isoterma de densidad",
+        before=f"z={z/1000:.1f} km, rho_0={rho_0} kg/m^3, T={T:.1f} K, M_mol={M_mol*1000} g/mol",
+        after=f"H_escala={H/1000:.3g} km, rho(z)={rho_z:.4g} kg/m^3 (razon={factor_exponencial:.3g})",
+        why="Probabilidad proporcional al factor de Boltzmann exp(-mgz / kT) e hidrostática dp = -rho*g*dz (UPC C7.3.2).",
+    )
+
+    # Segundo camino: comprobación mediante escala molecular k_B * T / (m_particula * g)
+    m_particula = M_mol / N_A
+    H_micro = (K_B * T) / (m_particula * g)
+    disc_H = abs(H - H_micro) / H
+    sello = Seal(VERIFIED if disc_H < 1e-9 else DISCREPANT, "equivalencia_macro_micro_escala_H", f"error_rel={disc_H:.2e}")
+
+    return {
+        "valores": {
+            "altura_z_m": z,
+            "altura_z_km": z / 1000.0,
+            "densidad_nivel_mar_rho0": rho_0,
+            "temperatura_K": T,
+            "altura_escala_H_m": H,
+            "altura_escala_H_km": H / 1000.0,
+            "densidad_altura_rho_z": rho_z,
+            "fraccion_densidad": factor_exponencial,
+        },
+        "unidades": {
+            "altura_z_m": "m",
+            "altura_z_km": "km",
+            "densidad_nivel_mar_rho0": "kg/m^3",
+            "temperatura_K": "K",
+            "altura_escala_H_m": "m",
+            "altura_escala_H_km": "km",
+            "densidad_altura_rho_z": "kg/m^3",
+        },
+        "sello": sello,
+        "hipotesis": (
+            ("temperatura_constante_con_la_altura", "aproximacion"),
+            ("gas_ideal_gravitatorio", "cumplida"),
+        ),
+    }
+
+
+def niveles_poblacion_boltzmann(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
+    """Población de electrones o partículas en niveles discretos según el factor de Boltzmann (UPC C7.7.1 y C7.3.3).
+
+    Razón de equilibrio:
+      N_2 / N_1 = (g_2 / g_1) * exp(-Delta(E) / (k_B * T))
+    Casos:
+      - Láser (C7.7.1): N_1 = 10^10 electrones, Delta(E) = 0.50 eV, T = 350 K => N_2 ≈ 641
+      - Semiconductor (C7.3.3): población total N_tot = 10^12 electrones, Delta(E) = 0.2 eV o 0.6 eV
+    """
+    T_in = float(entrada.get("T", 350.0))
+    en_kelvin = bool(entrada.get("en_kelvin", True))
+    T = T_in if en_kelvin else T_in + 273.15
+
+    # Delta E dado en eV o en Joules
+    if "delta_E_eV" in entrada:
+        dE_eV = float(entrada["delta_E_eV"])
+        dE_J = dE_eV * EV_A_JOULE
+    elif "delta_E_J" in entrada:
+        dE_J = float(entrada["delta_E_J"])
+        dE_eV = dE_J / EV_A_JOULE
+    else:
+        dE_eV = float(entrada.get("delta_E", 0.50))
+        dE_J = dE_eV * EV_A_JOULE
+
+    g1 = float(entrada.get("g1", 1.0))
+    g2 = float(entrada.get("g2", 1.0))
+
+    if T <= 0 or dE_J < 0 or g1 <= 0 or g2 <= 0:
+        raise error("BAD_INPUT", "T > 0, delta_E >= 0 y degeneraciones g1, g2 > 0 requeridos")
+
+    # Factor de Boltzmann adimensional x = Delta(E) / (k_B * T)
+    x = dE_J / (K_B * T)
+    factor_boltzmann = math.exp(-x) if x < 700 else 0.0
+    razon_poblaciones = (g2 / g1) * factor_boltzmann
+
+    # Cálculo según datos proporcionados (N1 o N_total)
+    if "N1" in entrada:
+        N1 = float(entrada["N1"])
+        N2 = N1 * razon_poblaciones
+        N_tot = N1 + N2
+    elif "N_total" in entrada:
+        N_tot = float(entrada["N_total"])
+        # N1 + N2 = N_tot con N2 = N1 * razon => N1 * (1 + razon) = N_tot
+        N1 = N_tot / (1.0 + razon_poblaciones)
+        N2 = N_tot - N1
+    else:
+        # Por defecto problema C7.7.1: N1 = 1e10
+        N1 = 1.0e10
+        N2 = N1 * razon_poblaciones
+        N_tot = N1 + N2
+
+    traza.add(
+        kind="metodo",
+        rule="estadistica.boltzmann.dos_niveles",
+        label="Ocupación térmica de estados de energía (Factor de Boltzmann)",
+        before=f"Delta_E={dE_eV:.3g} eV, T={T:.1f} K, N1={N1:.3e}",
+        after=f"x=dE/(kT)={x:.4g}, N2={N2:.4g} electrones ({N2:.0f}), razon N2/N1={razon_poblaciones:.3e}",
+        why="Distribución canónica clásica para niveles discretos N_2/N_1 = (g2/g1)*exp(-Delta E / kT) (UPC C7.1 y C7.3).",
+    )
+
+    # Segundo camino: cálculo directo en eV con constante de Boltzmann k_B_eV = K_B / e
+    k_B_eV = K_B / EV_A_JOULE
+    x_camino2 = dE_eV / (k_B_eV * T)
+    disc = abs(x - x_camino2)
+    sello = Seal(VERIFIED if disc < 1e-9 else DISCREPANT, "consistencia_unidades_eV_vs_joules", f"error={disc:.2e}")
+
+    return {
+        "valores": {
+            "temperatura_K": T,
+            "delta_E_eV": dE_eV,
+            "delta_E_J": dE_J,
+            "factor_adimensional_x": x,
+            "factor_boltzmann": factor_boltzmann,
+            "razon_poblaciones_N2_N1": razon_poblaciones,
+            "poblacion_inferior_N1": N1,
+            "poblacion_superior_N2": N2,
+            "poblacion_superior_entera": round(N2),
+            "poblacion_total": N_tot,
+        },
+        "unidades": {
+            "temperatura_K": "K",
+            "delta_E_eV": "eV",
+            "delta_E_J": "J",
+        },
+        "sello": sello,
+        "hipotesis": (
+            ("equilibrio_termico_estacionario", "cumplida"),
+            ("regimen_no_degenerado_boltzmann", "cumplida"),
+        ),
+    }
+

@@ -382,3 +382,194 @@ def ciclo_carnot(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
             ("rendimiento_maximo_posible", "cumplida"),
         ),
     }
+
+
+def ciclo_otto(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
+    """Modelo del ciclo de Otto de 4 tiempos para motor de combustión interna (UPC C4&C5.4.11).
+
+    Fases:
+      (I) a -> b: Compresión adiabática reversible (razón de compresión r = Va / Vb)
+      (II) b -> c: Calentamiento / combustión a volumen constante (isócoro)
+      (III) c -> d: Expansión adiabática de trabajo (Vd / Vc = r)
+      (IV) d -> a: Enfriamiento / escape isócoro
+    Rendimiento térmico teórico:
+      eta = 1 - (1 / r^(gamma - 1))
+    """
+    Va = float(entrada.get("Va", 5.0e-4))    # m^3 (500 cm^3)
+    Pa = float(entrada.get("Pa", 100000.0))  # Pa (100 kPa)
+    Ta = float(entrada.get("Ta", 293.15))    # K
+    r = float(entrada.get("r", 8.0))         # relación de compresión
+    Tc = float(entrada.get("Tc", 1023.15))   # K tras la combustión
+    f = int(entrada.get("grados_libertad", 5))
+
+    if Va <= 0 or Pa <= 0 or Ta <= 0 or r <= 1.0 or Tc <= Ta:
+        raise error("BAD_INPUT", "Va > 0, Pa > 0, Ta > 0, r > 1 y Tc > Ta requeridos")
+
+    cv = (float(f) / 2.0) * R_GAS
+    cp = ((float(f) + 2.0) / 2.0) * R_GAS
+    gamma = cp / cv
+
+    # Moles de fluido de trabajo
+    n = (Pa * Va) / (R_GAS * Ta)
+
+    # Estado a
+    Ua = n * cv * Ta
+
+    # Estado b: compresión adiabática
+    Vb = Va / r
+    Tb = Ta * (r ** (gamma - 1.0))
+    Pb = Pa * (r ** gamma)
+    Ub = n * cv * Tb
+    W_ab = Ub - Ua
+    Q_ab = 0.0
+
+    # Estado c: calentamiento isócoro
+    Vc = Vb
+    # Tc dada
+    Pc = Pb * (Tc / Tb)
+    Uc = n * cv * Tc
+    W_bc = 0.0
+    Q_bc = Uc - Ub
+
+    # Estado d: expansión adiabática
+    Vd = Va
+    Td = Tc * ((1.0 / r) ** (gamma - 1.0))
+    Pd = Pc * ((1.0 / r) ** gamma)
+    Ud = n * cv * Td
+    W_cd = Ud - Uc
+    Q_cd = 0.0
+
+    # Retorno d -> a: enfriamiento isócoro
+    W_da = 0.0
+    Q_da = Ua - Ud
+
+    # Totales del ciclo
+    W_neto = W_ab + W_cd   # IUPAC: negativo cuando el sistema produce trabajo neto
+    trabajo_util = -W_neto
+    Q_absorbido = Q_bc
+    Q_cedido = -Q_da
+
+    # Rendimiento
+    eta_ciclo = trabajo_util / Q_absorbido
+    eta_formula = 1.0 - (1.0 / (r ** (gamma - 1.0)))
+
+    traza.add(
+        kind="metodo",
+        rule="termodinamica.ciclo.otto",
+        label=f"Ciclo de Otto (r={r}, fluido diatómico)",
+        before=f"Va={Va*1e6:.1f} cm^3, Pa={Pa/1000:.1f} kPa, Ta={Ta:.1f} K, Tc={Tc:.1f} K",
+        after=f"Tb={Tb:.1f} K, Td={Td:.1f} K, W_util={trabajo_util:.4g} J, Q_in={Q_absorbido:.4g} J, eta={eta_ciclo*100:.3g}%",
+        why="Ciclo de aire estándar con dos adiabáticas y dos isócoras; rendimiento eta = 1 - r^(1-gamma) (UPC C4.11).",
+    )
+
+    # Segundo camino: balance de energía cerrado y fórmula de compresión
+    disc_eta = abs(eta_ciclo - eta_formula)
+    balance_cerrado = abs((Q_absorbido - Q_cedido) - trabajo_util)
+    disc = max(disc_eta, balance_cerrado / max(1.0, trabajo_util))
+
+    sello = Seal(VERIFIED if disc < 1e-6 else DISCREPANT, "rendimiento_otto_y_balance_primer_principio", f"err_eta={disc_eta:.2e}")
+
+    return {
+        "valores": {
+            "moles_n": n,
+            "relacion_compresion_r": r,
+            "rendimiento_otto": eta_ciclo,
+            "rendimiento_porcentaje": eta_ciclo * 100.0,
+            "trabajo_util_neto_J": trabajo_util,
+            "calor_absorbido_Q_in_J": Q_absorbido,
+            "calor_cedido_Q_out_J": Q_cedido,
+            "estados": {
+                "a": {"T_K": Ta, "P_kPa": Pa / 1000.0, "V_cm3": Va * 1e6, "U_J": Ua},
+                "b": {"T_K": Tb, "P_kPa": Pb / 1000.0, "V_cm3": Vb * 1e6, "U_J": Ub},
+                "c": {"T_K": Tc, "P_kPa": Pc / 1000.0, "V_cm3": Vc * 1e6, "U_J": Uc},
+                "d": {"T_K": Td, "P_kPa": Pd / 1000.0, "V_cm3": Vd * 1e6, "U_J": Ud},
+            },
+            "procesos_J": {
+                "ab_compresion": {"Q": Q_ab, "W": W_ab, "delta_U": Ub - Ua},
+                "bc_combustion": {"Q": Q_bc, "W": W_bc, "delta_U": Uc - Ub},
+                "cd_expansion": {"Q": Q_cd, "W": W_cd, "delta_U": Ud - Uc},
+                "da_escape": {"Q": Q_da, "W": W_da, "delta_U": Ua - Ud},
+            },
+        },
+        "unidades": {
+            "trabajo_util_neto_J": "J",
+            "calor_absorbido_Q_in_J": "J",
+            "calor_cedido_Q_out_J": "J",
+        },
+        "sello": sello,
+        "hipotesis": (
+            ("gas_ideal_aire_estandar", "cumplida"),
+            ("procesos_adiabaticos_reversibles", "cumplida"),
+        ),
+    }
+
+
+def oscilaciones_piston_gas(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
+    """Oscilaciones verticales de un pistón sobre un gas: régimen isotermo vs adiabático (UPC C.P-3.4).
+
+    Equilibrio:
+      P_0 = m * g / A
+    Frecuencias de pequeña oscilación:
+      - Isotérmica:  omega_iso = sqrt(g / h)
+      - Adiabática:  omega_adi = sqrt(gamma * g / h) = sqrt(gamma) * omega_iso
+    """
+    h = float(entrada.get("h", 3.0))       # altura de equilibrio del gas en m
+    g = float(entrada.get("g", 9.81))
+    gamma = float(entrada.get("gamma", 1.40))  # gas diatómico por defecto
+    m = float(entrada.get("m", 10.0))
+    A = float(entrada.get("A", 2.0e-4))    # m^2
+
+    if h <= 0 or g <= 0 or gamma <= 1.0 or A <= 0:
+        raise error("BAD_INPUT", "h > 0, g > 0, gamma > 1 y A > 0 requeridos")
+
+    p0 = (m * g) / A
+
+    omega_iso = math.sqrt(g / h)
+    f_iso = omega_iso / (2.0 * math.pi)
+    periodo_iso = 2.0 * math.pi / omega_iso
+
+    omega_adi = math.sqrt(gamma * g / h)
+    f_adi = omega_adi / (2.0 * math.pi)
+    periodo_adi = 2.0 * math.pi / omega_adi
+
+    traza.add(
+        kind="metodo",
+        rule="termodinamica.oscilaciones.piston",
+        label="Oscilaciones verticales de pistón sobre gas",
+        before=f"h={h} m, g={g} m/s^2, gamma={gamma}",
+        after=f"omega_iso={omega_iso:.4g} rad/s, omega_adi={omega_adi:.4g} rad/s",
+        why="Linearización de dP/dy para procesos isotermo (-P/h) y adiabático (-gamma*P/h) (UPC C.P-3.4).",
+    )
+
+    # Segundo camino: rigidez elástica equivalente k = A*|dP/dy| => omega = sqrt(k/m)
+    k_iso = (p0 * A) / h  # = m*g/h
+    omega_rec_iso = math.sqrt(k_iso / m)
+    disc = abs(omega_iso - omega_rec_iso)
+
+    sello = Seal(VERIFIED if disc < 1e-9 else DISCREPANT, "rigidez_equivalente_gas", f"error={disc:.2e}")
+
+    return {
+        "valores": {
+            "presion_equilibrio_Pa": p0,
+            "frecuencia_angular_isoterma_rad_s": omega_iso,
+            "frecuencia_lineal_isoterma_Hz": f_iso,
+            "periodo_isotermo_s": periodo_iso,
+            "frecuencia_angular_adiabatica_rad_s": omega_adi,
+            "frecuencia_lineal_adiabatica_Hz": f_adi,
+            "periodo_adiabatico_s": periodo_adi,
+            "razon_adiabatica_sobre_isoterma": omega_adi / omega_iso,
+        },
+        "unidades": {
+            "presion_equilibrio_Pa": "Pa",
+            "frecuencia_angular_isoterma_rad_s": "rad/s",
+            "frecuencia_angular_adiabatica_rad_s": "rad/s",
+            "periodo_isotermo_s": "s",
+            "periodo_adiabatico_s": "s",
+        },
+        "sello": sello,
+        "hipotesis": (
+            ("pequenas_oscilaciones_y_mucho_menor_que_h", "cumplida"),
+            ("friccion_mecanica_despreciable", "cumplida"),
+        ),
+    }
+

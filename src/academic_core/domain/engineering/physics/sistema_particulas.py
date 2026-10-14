@@ -388,3 +388,94 @@ def masa_reducida_y_dos_cuerpos(entrada: dict[str, Any], traza: Trace) -> dict[s
         }
     else:
         raise unsupported(f"Modo «{modo}» no implementado")
+
+
+def centro_masas_barra_no_uniforme(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
+    """Centro de masas de una barra no uniforme con densidad lineal lambda(x) = lambda_0*(1 + k*x) (UPC B.1.3).
+
+    Integrales:
+      M = int_0^L lambda_0*(1 + k*x) dx = lambda_0 * L * (1 + k*L/2)
+      => lambda_0 = M / [L * (1 + k*L/2)]
+      x_CM = (1 / M) * int_0^L x * lambda(x) dx
+           = L * (1/2 + k*L/3) / (1 + k*L/2)
+
+    Para k = 1/L:
+      lambda_0 = 2*M / (3*L)
+      x_CM = (5/9)*L ≈ 0.556*L
+    """
+    L = float(entrada.get("L", 1.0))
+    M = float(entrada.get("M", 3.0))
+    k_in = entrada.get("k")
+    if k_in is not None:
+        k = float(k_in)
+    else:
+        # Por defecto UPC B.1.3: k = 1 / L
+        k = 1.0 / L
+
+    if L <= 0 or M <= 0 or k < 0:
+        raise error("BAD_INPUT", "L > 0, M > 0 y k >= 0 requeridos")
+
+    factor_masa = L * (1.0 + k * L / 2.0)
+    lambda_0 = M / factor_masa
+
+    # Posicion analitica exacta
+    x_cm = L * (0.5 + k * L / 3.0) / (1.0 + k * L / 2.0)
+    fraccion_L = x_cm / L
+
+    traza.add(
+        kind="metodo",
+        rule="sistema.cm.barra_no_uniforme",
+        label="Centro de masas de barra linealmente no uniforme",
+        before=f"L={L} m, M={M} kg, k={k:.4g} 1/m",
+        after=f"lambda_0={lambda_0:.4g} kg/m, x_CM={x_cm:.4g} m ({fraccion_L:.3g}*L)",
+        why="Integración directa de dm = lambda(x)*dx y x_CM = (1/M)*int x*dm (UPC B.1.3).",
+    )
+
+    # Segundo camino: integración numérica de Simpson
+    steps = 200
+    dx = L / steps
+
+    def f_lambda(x: float) -> float:
+        return lambda_0 * (1.0 + k * x)
+
+    def f_x_lambda(x: float) -> float:
+        return x * lambda_0 * (1.0 + k * x)
+
+    s_m = f_lambda(0.0) + f_lambda(L)
+    s_x = f_x_lambda(0.0) + f_x_lambda(L)
+    for i in range(1, steps):
+        xi = i * dx
+        peso = 4.0 if i % 2 == 1 else 2.0
+        s_m += peso * f_lambda(xi)
+        s_x += peso * f_x_lambda(xi)
+
+    m_num = (dx / 3.0) * s_m
+    x_cm_num = ((dx / 3.0) * s_x) / m_num
+    disc = abs(x_cm - x_cm_num)
+
+    sello = Seal(VERIFIED if disc < 1e-8 else DISCREPANT, "analitico_vs_cuadratura_simpson", f"error={disc:.2e}")
+
+    return {
+        "valores": {
+            "longitud_L": L,
+            "masa_M": M,
+            "parametro_k": k,
+            "lambda_0": lambda_0,
+            "x_CM": x_cm,
+            "fraccion_L": fraccion_L,
+            "coeficiente_2M_sobre_3L": lambda_0 / (2.0 * M / (3.0 * L)) if abs(k * L - 1.0) < 1e-6 else None,
+        },
+        "unidades": {
+            "longitud_L": "m",
+            "masa_M": "kg",
+            "parametro_k": "1/m",
+            "lambda_0": "kg/m",
+            "x_CM": "m",
+        },
+        "sello": sello,
+        "hipotesis": (
+            ("barra_unidimensional_delgada", "cumplida"),
+            ("densidad_lineal_afin", "cumplida"),
+        ),
+    }
+
