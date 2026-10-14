@@ -11,14 +11,19 @@ from typing import Any, Callable
 
 from academic_core.domain.engineering.mathlab.trace import Trace
 from academic_core.domain.engineering.physics import (
+    camp_magnetic,
     capacitat,
     cinematica,
     colisiones,
+    corrent_continu,
     dinamica,
     electrostatica,
     energia,
     errores,
     estadistica_termica,
+    fonts_camp_magnetic,
+    induccio_magnetica,
+    maxwell_ones,
     momento_cinetico,
     oscilaciones,
     sistema_particulas,
@@ -138,6 +143,51 @@ OPERACIONES: dict[str, Callable[[dict[str, Any], Trace], dict[str, Any]]] = {
     "reconnexio_condensadors_dissipacio": capacitat.reconnexio_condensadors_dissipacio,
     "condensador_amb_dielectric_polaritzacio": capacitat.condensador_amb_dielectric_polaritzacio,
     "indicador_capacitiu_combustible": capacitat.indicador_capacitiu_combustible,
+
+    # 15. Corriente Continua y Circuitos Eléctricos (Tipler Cap. 25)
+    "velocitat_deriva_densitat_corrent": corrent_continu.velocitat_deriva_densitat_corrent,
+    "resistencia_geometria_temperatura": corrent_continu.resistencia_geometria_temperatura,
+    "balanc_potencia_fem_bateria": corrent_continu.balanc_potencia_fem_bateria,
+    "maxima_transferencia_potencia": corrent_continu.maxima_transferencia_potencia,
+    "associacio_resistencies_xarxes": corrent_continu.associacio_resistencies_xarxes,
+    "lleis_kirchhoff_malles_nusos": corrent_continu.lleis_kirchhoff_malles_nusos,
+    "transitori_circuit_rc_carrega_descarrega": corrent_continu.transitori_circuit_rc_carrega_descarrega,
+    "adaptacio_galvanometre_amperimetre_voltimetre": corrent_continu.adaptacio_galvanometre_amperimetre_voltimetre,
+
+    # 16. Campo Magnético y Fuerza de Lorentz (Tipler Cap. 26)
+    "forca_lorentz_particula_i_fil": camp_magnetic.forca_lorentz_particula_i_fil,
+    "moviment_carrega_camp_magnetic": camp_magnetic.moviment_carrega_camp_magnetic,
+    "selector_velocitats_wien": camp_magnetic.selector_velocitats_wien,
+    "experiment_thomson_relacio_qm": camp_magnetic.experiment_thomson_relacio_qm,
+    "espectrometre_masses_separacio_isotops": camp_magnetic.espectrometre_masses_separacio_isotops,
+    "ciclotro_energia_i_frequencia": camp_magnetic.ciclotro_energia_i_frequencia,
+    "moment_dipolar_magnetic_i_efecte_hall": camp_magnetic.moment_dipolar_magnetic_i_efecte_hall,
+
+    # 17. Fuentes del Campo Magnético y Ley de Ampère (Tipler Cap. 27)
+    "biot_savart_carrega_i_element_corrent": fonts_camp_magnetic.biot_savart_carrega_i_element_corrent,
+    "espira_circular_i_bobina_helmholtz": fonts_camp_magnetic.espira_circular_i_bobina_helmholtz,
+    "camp_fil_rectilini_i_espira_poligonal": fonts_camp_magnetic.camp_fil_rectilini_i_espira_poligonal,
+    "forca_entre_fils_paral_lels_i_balanca_corrent": fonts_camp_magnetic.forca_entre_fils_paral_lels_i_balanca_corrent,
+    "llei_ampere_geometries_simetriques": fonts_camp_magnetic.llei_ampere_geometries_simetriques,
+    "solenoide_camp_interior_i_extrems": fonts_camp_magnetic.solenoide_camp_interior_i_extrems,
+    "magnetisme_materia_susceptibilitat_curie": fonts_camp_magnetic.magnetisme_materia_susceptibilitat_curie,
+
+    # 18. Inducción Magnética, Faraday e Inductancia (Tipler Cap. 28)
+    "llei_faraday_camp_induit_no_conservatiu": induccio_magnetica.llei_faraday_camp_induit_no_conservatiu,
+    "fem_moviment_vareta_rails_frenat": induccio_magnetica.fem_moviment_vareta_rails_frenat,
+    "generador_corrent_altern_i_bobina_giratoria": induccio_magnetica.generador_corrent_altern_i_bobina_giratoria,
+    "autoinduccio_geometries_canoniques": induccio_magnetica.autoinduccio_geometries_canoniques,
+    "inductancia_mutua_solenoides": induccio_magnetica.inductancia_mutua_solenoides,
+    "energia_densitat_magnetica_inductor": induccio_magnetica.energia_densitat_magnetica_inductor,
+    "transitori_circuit_rl_i_superconductivitat": induccio_magnetica.transitori_circuit_rl_i_superconductivitat,
+
+    # 19. Ecuaciones de Maxwell y Ondas Electromagnéticas (Tipler Cap. 30)
+    "corrent_desplacament_camp_induit_condensador": maxwell_ones.corrent_desplacament_camp_induit_condensador,
+    "equacions_maxwell_sistema_integral": maxwell_ones.equacions_maxwell_sistema_integral,
+    "ona_electromagnetica_plana_relacions": maxwell_ones.ona_electromagnetica_plana_relacions,
+    "vector_poynting_i_intensitat": maxwell_ones.vector_poynting_i_intensitat,
+    "pressio_radiacio_i_propulsio_fotonica": maxwell_ones.pressio_radiacio_i_propulsio_fotonica,
+    "antena_dipol_radiacio_i_espectre": maxwell_ones.antena_dipol_radiacio_i_espectre,
 }
 
 

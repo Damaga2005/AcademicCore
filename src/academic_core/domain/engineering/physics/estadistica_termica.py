@@ -283,8 +283,8 @@ def entropia_boltzmann(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
             rule="boltzmann.entropia.particion_dos_estados",
             label="Multiplicidad binomial y entropía configuracional",
             before=f"N={N}, n1={n1}, n2={n2}",
-            after=f"S={S_exacto:.4e} J/K (ln_Omega_exacto={ln_omega_exacto:.4g}, Stirling={ln_omega_stirling:.4g})",
-            why="Multiplicidad combinatoria de dos cajas Omega = N! / (n1! * n2!) y aproximación de Stirling.",
+            after=f"S={S_exacto:.4e} J/K (ln_Omega_exacto={ln_omega_exacto:.4g}, stirling={ln_omega_stirling:.4g})",
+            why="Multiplicidad combinatoria de dos cajas Omega = N! / (n1! * n2!) y aproximación asintótica de stirling.",
         )
 
         disc = abs(S_exacto - S_stirling)

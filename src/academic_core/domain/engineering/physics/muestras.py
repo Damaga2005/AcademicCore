@@ -471,6 +471,227 @@ MUESTRAS: dict[str, dict[str, Any]] = {
         "C_medida_pF": 60.0,
         "C_mitad_pF": 75.0,
     },
+
+    # Part 5: Corriente Continua y Circuitos (Tipler Cap. 25)
+    "velocitat_deriva_densitat_corrent": {
+        "I": 1.0,
+        "radi": 0.815e-3,
+        "n": 8.47e28,
+        "L": 1.0,
+    },
+    "resistencia_geometria_temperatura": {
+        "L": 1.0,
+        "area": 2.08e-6,
+        "rho0": 1.7e-8,
+        "alpha": 3.93e-3,
+        "T": 40.0,
+        "T0": 20.0,
+        "I": 1.3,
+    },
+    "balanc_potencia_fem_bateria": {
+        "fem": 6.0,
+        "r_int": 1.0,
+        "R_carrega": 11.0,
+        "capacitat_Ah": 150.0,
+    },
+    "maxima_transferencia_potencia": {
+        "fem": 12.0,
+        "r_int": 2.0,
+    },
+    "associacio_resistencies_xarxes": {
+        "mode": "paral_lel",
+        "resistencies": [4.0, 6.0],
+        "V": 12.0,
+    },
+    "lleis_kirchhoff_malles_nusos": {
+        "E1": 12.0,
+        "R1": 3.0,
+        "E2": 0.0,
+        "R2": 4.0,
+        "E3": 5.0,
+        "R3": 2.0,
+    },
+    "transitori_circuit_rc_carrega_descarrega": {
+        "mode": "carrega",
+        "R": 100.0,
+        "C": 2.0e-6,
+        "fem": 6.0,
+        "t": 0.00046,
+    },
+    "adaptacio_galvanometre_amperimetre_voltimetre": {
+        "Rg": 50.0,
+        "Ifs": 50.0e-6,
+        "tipus": "amperimetre",
+        "escala_max": 0.10,
+    },
+
+    # Part 6: Campo Magnético y Fuerza de Lorentz (Tipler Cap. 26)
+    "forca_lorentz_particula_i_fil": {
+        "mode": "particula",
+        "q": 1.602176634e-19,
+        "v_vec": [0.0, 1.0e7, 0.0],
+        "B_vec": [0.0, 0.04 * math.cos(math.radians(70.0)), -0.04 * math.sin(math.radians(70.0))],
+    },
+    "moviment_carrega_camp_magnetic": {
+        "m": 1.67262192369e-27,
+        "q": 1.602176634e-19,
+        "B": 0.40,
+        "v": 8.05e6,
+        "theta_deg": 90.0,
+    },
+    "selector_velocitats_wien": {
+        "E": 2.0e5,
+        "B": 0.30,
+        "q": 1.602176634e-19,
+    },
+    "experiment_thomson_relacio_qm": {
+        "E": 3000.0,
+        "B": 1.4e-4,
+        "x1": 0.04,
+        "x2": 0.30,
+    },
+    "espectrometre_masses_separacio_isotops": {
+        "Delta_V": 3000.0,
+        "B": 0.12,
+        "q": 1.602176634e-19,
+        "m1": 9.62e-26,
+        "m2": 9.62e-26 * (60.0 / 58.0),
+    },
+    "ciclotro_energia_i_frequencia": {
+        "m": 1.67262192369e-27,
+        "q": 1.602176634e-19,
+        "B": 0.15,
+        "R": 0.50,
+        "Delta_V_gap": 50000.0,
+    },
+    "moment_dipolar_magnetic_i_efecte_hall": {
+        "mode": "dipol_espira",
+        "N": 10.0,
+        "I": 3.0,
+        "radi": 0.02,
+        "B": 0.80,
+        "theta_deg": 30.0,
+    },
+
+    # Part 7: Fuentes del Campo Magnético y Ley de Ampère (Tipler Cap. 27)
+    "biot_savart_carrega_i_element_corrent": {
+        "mode": "element_corrent",
+        "I": 2.0,
+        "dl_vec": [0.0, 0.0, 0.002],
+        "r_vec": [3.0, 0.0, 0.0],
+    },
+    "espira_circular_i_bobina_helmholtz": {
+        "R": 0.05,
+        "I": 4.0,
+        "N": 12.0,
+        "z": 0.0,
+        "helmholtz": False,
+    },
+    "camp_fil_rectilini_i_espira_poligonal": {
+        "mode": "espira_quadrada",
+        "I": 1.5,
+        "L": 0.50,
+    },
+    "forca_entre_fils_paral_lels_i_balanca_corrent": {
+        "mode": "dos_fils",
+        "I1": 15.0,
+        "I2": 15.0,
+        "distancia": 0.0015,
+        "L": 0.50,
+    },
+    "llei_ampere_geometries_simetriques": {
+        "tipo": "fil_cilindric",
+        "I": 10.0,
+        "R": 0.02,
+        "r": 0.01,
+    },
+    "solenoide_camp_interior_i_extrems": {
+        "N": 600.0,
+        "L": 0.20,
+        "R": 0.014,
+        "I": 4.0,
+        "z": 0.0,
+    },
+    "magnetisme_materia_susceptibilitat_curie": {
+        "mode": "solenoide_nucli_ferro",
+        "n": 1200.0,
+        "I": 0.50,
+        "B_total": 1.36,
+    },
+
+    # Part 8: Inducción Magnética, Faraday e Inductancia (Tipler Cap. 28)
+    "llei_faraday_camp_induit_no_conservatiu": {
+        "R_regio": 0.04,
+        "dB_dt": 85.0,
+        "r": 0.02,
+        "N": 1.0,
+    },
+    "fem_moviment_vareta_rails_frenat": {
+        "B": 0.60,
+        "l": 0.15,
+        "v": 8.0,
+        "R": 25.0,
+        "m": 0.05,
+    },
+    "generador_corrent_altern_i_bobina_giratoria": {
+        "mode": "generador_ca",
+        "N": 250.0,
+        "B": 0.40,
+        "area": 3.0e-4,
+        "frequencia_Hz": 60.0,
+    },
+    "autoinduccio_geometries_canoniques": {
+        "tipo": "solenoide",
+        "N": 100.0,
+        "l": 0.10,
+        "area": 5.0e-4,
+    },
+    "inductancia_mutua_solenoides": {
+        "l": 0.25,
+        "N1": 300.0,
+        "r1": 0.02,
+        "N2": 1000.0,
+        "r2": 0.05,
+    },
+    "energia_densitat_magnetica_inductor": {
+        "L": 2.0,
+        "I": 4.0,
+    },
+    "transitori_circuit_rl_i_superconductivitat": {
+        "mode": "transitori_rl",
+        "tipus": "establiment",
+        "fem": 12.0,
+        "R": 15.0,
+        "L": 0.005,
+        "t": 0.000333,
+    },
+
+    # Part 9: Ecuaciones de Maxwell y Ondas Electromagnéticas (Tipler Cap. 30)
+    "corrent_desplacament_camp_induit_condensador": {
+        "R_placa": 0.03,
+        "I": 2.5,
+        "r": 0.02,
+    },
+    "equacions_maxwell_sistema_integral": {},
+    "ona_electromagnetica_plana_relacions": {
+        "E0": 18.0,
+        "frequencia_Hz": 1.0e8,
+    },
+    "vector_poynting_i_intensitat": {
+        "I": 100.0,
+    },
+    "pressio_radiacio_i_propulsio_fotonica": {
+        "potencia_W": 1000.0,
+        "massa_kg": 95.0,
+        "distancia_m": 20.0,
+        "superficie": "absorbent",
+    },
+    "antena_dipol_radiacio_i_espectre": {
+        "mode": "deteccio_espira",
+        "radi_espira_m": 0.10,
+        "E_rms": 0.150,
+        "frequencia_Hz": 6.0e5,
+    },
 }
 
 
