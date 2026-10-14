@@ -491,3 +491,38 @@ def test_schwarz_polinomio_verificado_exacto():
 def test_schwarz_error_interno_es_invalido():
     res = teorema_schwarz(object(), "x", "y")
     assert res.sello == "invalido"
+
+
+# ============================================================================
+# M-06.24: Trazabilidad de Demostraciones del Cap. 9 (Pau Martín 2022)
+# ============================================================================
+
+def test_demostraciones_capitol_9_seis_teoremas():
+    from academic_core.domain.engineering.mathlab.teoremas_calculo import demostracion_teorema
+    teoremas = [
+        "prop_3_15",
+        "schwarz",
+        "funcion_inversa",
+        "funcion_implicita",
+        "prop_5_15_hessiana",
+        "lagrange_teorema_5_17",
+    ]
+    for tid in teoremas:
+        dem = demostracion_teorema(tid)
+        assert dem.id_teorema == tid
+        assert len(dem.pasos) >= 5
+        assert len(dem.lemas_previos) >= 1
+        assert "Pau Martín" in dem.referencia
+        txt = dem.texto()
+        assert "Demostració formal:" in txt
+        assert "Passos axiómatics:" in txt
+
+
+def test_calculador_demostracion():
+    from academic_core.domain.engineering.mathlab import contract as C
+    peticion = C.Peticion(operacion="teorema", entrada={"calculo": "demostracion", "teorema": "lagrange"})
+    res = C.calcular(peticion)
+    assert res.ok
+    assert "Multiplicadors de Lagrange" in res.exacto
+    assert res.sello.verdict == "verificado"
+

@@ -3261,6 +3261,20 @@ def _teorema(peticion: C.Peticion) -> C.Resultado:
     nombre = str(e.get("teorema") or e.get("calculo") or e.get("operacion") or "rolle")
     trace = Trace()
 
+    if nombre in ("demostracion", "demostració") or e.get("calculo") in ("demostracion", "demostració"):
+        id_t = e.get("teorema") if e.get("calculo") in ("demostracion", "demostració") else e.get("id") or e.get("teorema")
+        if not id_t or id_t in ("demostracion", "demostració"):
+            id_t = e.get("id") or e.get("nombre")
+        if not id_t:
+            raise C.error("BAD_INPUT", "falta 'teorema' para la demostración")
+        dem = TC.demostracion_teorema(str(id_t))
+        trace.metodo(f"teorema.demostracion.{dem.id_teorema}", f"Demostració formal: {dem.nombre}",
+                     why=dem.referencia)
+        for paso in dem.pasos:
+            trace.regla("teorema.paso", paso)
+        sello = V.Seal(V.VERIFIED, f"demostració formal canònica ({dem.referencia})", dem.conclusion)
+        return _finalizar(peticion, trace, dem.texto(), aproximado=None, sello=sello)
+
     if nombre == "bolzano":
         f = _expresion_de(e, "expr", "f")
         var = str(e.get("var") or "x")
