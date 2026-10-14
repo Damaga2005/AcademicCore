@@ -1,5 +1,13 @@
 # Changelog
 
+## 2026-10-14 — Circuits CI-3 ola 1: dibujo dinámico (dominio)
+
+Nueve modos de análisis como datos puros (`dibujo.py`): DC, media banda, transitorio/conmutación, pequeña señal (D/Q/M/J), Thévenin, fasores, dos puertos y diodo por tramos. Cada modo explica sus sustituciones y se comprueba por motor real.
+
+- Siete puntos: media banda que no fundía, fuente DC que desaparecía en vez de ir a tierra, signo de la G del híbrido-π (convención canónica), "sin nudos" cuando todo cuadraba exacto, `ac_mag` que solve_ac ignora, degenerancia medida por autocurto, nudos huérfanos.
+- Degenerancias dichas, no ocultadas: paso bajo en media banda, sin fuente AC, nada que transformar.
+- 30 pruebas (`tests/test_circuits_ci3.py`); gate `GATE-CIRCUITS-LAB-CI3-1.md`. Siguiente: ola 2 (animación sobre ui/schematic.py).
+
 ## 2026-10-14 — Circuits CI-4 ola 1: dominio del editor
 
 Primera ola de CI-4 (§7, sin UI): historial deshacer/rehacer, selección múltiple, portapapeles con refs/redes frescas, DRC eléctrico (4 errores + 4 avisos), biblioteca de 15 tipos consistente con la app y layout que viaja en `circuits/1` (pos/rot, por defecto intacto).
