@@ -16,7 +16,7 @@ from dataclasses import dataclass, field
 from decimal import Decimal
 
 from academic_core.domain.engineering.circuit import (
-    COMPONENT_PINS, Circuit, CircuitError, Component,
+    BLOCK, COMPONENT_PINS, Circuit, CircuitError, Component,
 )
 from academic_core.domain.engineering.circuits.contrato import (
     EntradaInvalida,
@@ -268,6 +268,14 @@ def doc_componente_a(e, ref: str, mapa: dict) -> Component:
     from academic_core.domain.engineering.circuits.contrato import magnitud
     from academic_core.domain.engineering.units import Quantity
     t = (e.tipo or "").upper()
+    if t == BLOCK:
+        if len(e.pines) != len(e.nodos):
+            raise EntradaInvalida(f"{e.id}: nudos y pines de bloque no casan")
+        params = {"pins": [[str(p[0]), str(p[1])] for p in e.pines]}
+        params.update(e.params or {})
+        return Component(ref, BLOCK, None,
+                         {str(p[0]): mapa[nd] for p, nd in zip(e.pines, e.nodos)},
+                         params)
     pines = COMPONENT_PINS.get(t)
     if pines is None:
         raise EntradaInvalida(f"tipo {e.tipo!r} sin pines")

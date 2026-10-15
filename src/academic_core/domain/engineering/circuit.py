@@ -8,7 +8,11 @@ parameters carry the Shichman-Hodges model), J (F8-K JFET: pins "D", "G",
 dependent sources), O (F8-F ideal
 op-amp: pins "+", "-", "o"; no value, no parameters), T (F8-G ideal
 transformer: pins "1", "2" primary +/-, "3", "4" secondary +/-, dimensionless
-turns-ratio value, no parameters). Each declares its pins; nets are explicit
+turns-ratio value, no parameters). X is a **block** (CI-4 A1): one sub-sheet
+seen as a single symbol, so its pins are the sub-sheet interface and the
+instance declares them (``parameters["pins"]``); ``bloques.py`` defines the
+sub-sheet, flattens a hierarchy and exports it as ``.subckt``. Each declares
+its pins; nets are explicit
 objects. Netlist is deterministic (sorted by reference) and parseable back
 (roundtrip). No simulation here — netlist is representation only.
 """
@@ -23,6 +27,10 @@ from academic_core.domain.engineering.units import (
 )
 
 CIRCUIT_VERSION = "engcircuit/6.0"
+
+#: Letra del tipo «bloque»: una hoja entera (jerarquía §7.7) vista como un
+#: símbolo. Sus pines los declara la instancia, no el tipo.
+BLOCK = "X"
 
 COMPONENT_PINS = {
     "R": ("1", "2"), "C": ("1", "2"), "L": ("1", "2"),
@@ -44,9 +52,17 @@ COMPONENT_PINS = {
     # F8-G ideal transformer: "1"/"2" primary +/-, "3"/"4" secondary +/-.
     # Turns ratio n lives in `value` (dimensionless); no parameters.
     "T": ("1", "2", "3", "4"),
+    # Bloque (CI-4 A1): una sola hoja vista como un símbolo. Sus pines son la
+    # interfaz de la hoja y los declara la instancia
+    # (`parameters["pins"]`), no el tipo; por eso la tabla no lista ninguno.
+    BLOCK: (),
 }
 
-_REF_RE = re.compile(r"^([RCLVIDQEGHFOTMJ])(\d+)$", re.IGNORECASE)
+_REF_RE = re.compile(r"^([RCLVIDQEGHFOTMJX])(\d+)$", re.IGNORECASE)
+#: Un nombre de pin es libre (``0``, ``+``, ``in``): solo se le prohíbe el
+#: espacio y el ``=``, que son sintaxis del netlist de bloques.
+_PIN_NAME_RE = re.compile(r"^[^\s=]+$")
+
 
 
 class CircuitError(ValueError):
@@ -63,8 +79,8 @@ class Component:
     # only by Circuit.add during construction. Do not treat frozen=True
     # as deep immutability, and do not refactor without a demonstrated
     # functional defect.
-    ref: str  # R1, C3, Q2, M1, J3, E1, G2, O1, T1… (type letter + number)
-    type: str  # R|C|L|V|I|D|Q|M|J|E|G|H|F|O|T (T: ideal transformer, n in value)
+    ref: str  # R1, C3, Q2, M1, J3, E1, G2, O1, T1, X1… (type letter + number)
+    type: str  # R|C|L|V|I|D|Q|M|J|E|G|H|F|O|T|X (T: ideal transformer, n in value; X: block/sub-sheet)
     value: Quantity | None  # None for ideal/semiconductor placeholders
     pins: dict  # pin name -> net name
     parameters: dict = field(default_factory=dict)
@@ -76,6 +92,9 @@ class Component:
             raise CircuitError(f"ref {self.ref!r} mismatches type {self.type!r}")
         if self.type.upper() not in COMPONENT_PINS:
             raise CircuitError(f"unknown component type: {self.type}")
+        if self.type.upper() == BLOCK:
+            _valida_bloque(self)
+            return
         want = set(COMPONENT_PINS[self.type.upper()])
         if set(self.pins) != want:
             raise CircuitError(
@@ -85,6 +104,54 @@ class Component:
                 raise CircuitError(f"{self.ref}.{pin}: empty net")
         if self.value is not None and not isinstance(self.value, Quantity):
             raise CircuitError("value must be a Quantity")
+
+
+def _valida_bloque(comp: "Component") -> None:
+    """A block instance: a pinned interface and the sheet it stands for, no value."""
+    if not comp.pins:
+        raise CircuitError(f"{comp.ref}: un bloque necesita al menos un pin")
+    if comp.value is not None:
+        raise CircuitError(f"{comp.ref}: un bloque no lleva valor")
+    for pin, net in comp.pins.items():
+        if not _PIN_NAME_RE.match(pin or ""):
+            raise CircuitError(f"{comp.ref}.{pin}: nombre de pin de bloque inválido")
+        if not net or not str(net).strip():
+            raise CircuitError(f"{comp.ref}.{pin}: empty net")
+    if not str((comp.parameters or {}).get("sheet", "")).strip():
+        raise CircuitError(f"{comp.ref}: bloque sin hoja (parameters['sheet'])")
+    if {name for name, _ in block_interface(comp)} != set(comp.pins):
+        raise CircuitError(f"{comp.ref}: la interfaz no casa con sus pines")
+
+
+def block_interface(comp: "Component") -> list[tuple[str, str]]:
+    """Pin interface of a block instance: ``[(name, side), ...]`` in order.
+
+    ``side`` is ``"l"`` (left) or ``"r"`` (right), which is where the drawing
+    puts the pin. The instance carries it in ``parameters["pins"]``; a block
+    rebuilt from a bare netlist has only the names left, so the halves are
+    defaulted (first half left, the rest right) — a deterministic layout.
+    """
+    raw = (comp.parameters or {}).get("pins")
+    if isinstance(raw, (list, tuple)) and raw:
+        out = []
+        for item in raw:
+            if not (isinstance(item, (list, tuple)) and len(item) == 2):
+                raise CircuitError(f"{comp.ref}: interfaz de bloque mal formada")
+            name, side = str(item[0]).strip(), str(item[1]).strip().lower()
+            if not name or side not in ("l", "r"):
+                raise CircuitError(f"{comp.ref}: pin de bloque inválido {item!r}")
+            out.append((name, side))
+        return out
+    names = sorted(comp.pins)
+    half = (len(names) + 1) // 2
+    return [(n, "l" if i < half else "r") for i, n in enumerate(names)]
+
+
+def pin_order(comp: "Component") -> tuple[str, ...]:
+    """Pins in the order the netlist, the drawing and the interface use."""
+    if comp.type.upper() == BLOCK:
+        return tuple(name for name, _side in block_interface(comp))
+    return COMPONENT_PINS[comp.type.upper()]
 
 
 @dataclass
@@ -122,6 +189,13 @@ class Circuit:
     def to_netlist(self) -> str:
         lines = [f"* {self.name} [{CIRCUIT_VERSION}]"]
         for c in sorted(self.components, key=lambda c: c.ref.upper()):
+            if c.type.upper() == BLOCK:
+                # A block's pins are instance-declared, so they are written as
+                # ``name=net`` pairs (the interface travels with the call) and
+                # the sheet being instantiated closes the line.
+                pins = " ".join(f"{p}={c.pins[p]}" for p in pin_order(c))
+                lines.append(f"{c.ref.upper()} {pins} {c.parameters['sheet']}")
+                continue
             pins = " ".join(c.pins[p] for p in COMPONENT_PINS[c.type.upper()])
             value = c.value.compact() if c.value else c.type.upper()
             lines.append(f"{c.ref.upper()} {pins} {value}")
@@ -183,6 +257,17 @@ class Circuit:
             if not m:
                 raise CircuitError(f"line {lineno}: bad ref {ref!r}")
             ctype = m.group(1).upper()
+            if ctype == BLOCK:
+                pins = {}
+                for tok in nets:
+                    name, sep, net = tok.partition("=")
+                    if not sep or not name or not net:
+                        raise CircuitError(
+                            f"line {lineno}: pin de bloque sin name=net: {tok!r}")
+                    pins[name] = net
+                circuit.add(Component(ref.upper(), BLOCK, None, pins,
+                                      {"sheet": value_s}))
+                continue
             want = COMPONENT_PINS.get(ctype)
             if want is None or len(nets) != len(want):
                 raise CircuitError(f"line {lineno}: pin count mismatch for {ref}")

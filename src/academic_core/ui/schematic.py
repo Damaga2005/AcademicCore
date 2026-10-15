@@ -120,6 +120,11 @@ def draw_symbol(p: QPainter, ctype: str, u: float, polarity: str = "",
                 path.arcTo(QRectF(side * 1.0 * u - 0.25 * u, (-1 + i * 0.5) * u, 0.5 * u, 0.5 * u), 90, -180 * side)
             p.drawPath(path)
         seg(-0.1, -1, -0.1, 1); seg(0.1, -1, 0.1, 1)
+    elif t == "X":
+        # Bloque (§7.7): una caja con la interfaz a los lados. La caja fina,
+        # el nombre de la hoja y las etiquetas de pin llegan con la ola de
+        # edición; esta caja basta para pintar un esquema jerárquico guardado.
+        p.drawRect(QRectF(-3 * u, -1.8 * u, 6 * u, 3.6 * u))
 
 
 def ground_symbol(p: QPainter, u: float) -> None:

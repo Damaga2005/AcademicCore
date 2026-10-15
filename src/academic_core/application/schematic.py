@@ -14,6 +14,7 @@ import re
 from dataclasses import replace
 
 from academic_core.domain.engineering.circuit import COMPONENT_PINS, Circuit, Component
+from academic_core.domain.engineering.circuit import BLOCK, block_interface
 from academic_core.domain.engineering.units import parse_quantity
 
 GROUND = "0"
@@ -32,6 +33,7 @@ PIN_OFFSETS: dict[str, dict[str, tuple[int, int]]] = {
     "H": {"+": (0, -2), "-": (0, 2)}, "F": {"+": (0, -2), "-": (0, 2)},
     "O": {"+": (-2, -1), "-": (-2, 1), "o": (2, 0)},
     "T": {"1": (-2, -1), "2": (-2, 1), "3": (2, -1), "4": (2, 1)},
+    BLOCK: {},          # los pines de un bloque los declara la instancia
 }
 assert all(set(PIN_OFFSETS[t]) == set(COMPONENT_PINS[t]) for t in COMPONENT_PINS), "pin map out of sync"
 
@@ -67,12 +69,35 @@ def mirror_of(comp: Component) -> str:
     return m if m in ("h", "v") else ""
 
 
+def _block_offsets(comp: Component) -> dict[str, tuple[int, int]]:
+    """A block's pins: left and right columns, two units apart, centred.
+
+    The interface says which side each pin sits on and its order; the vertical
+    spread is symmetric (``2i - (k-1)``) so it stays on the grid and the
+    drawing is stable whatever the interface is.
+    """
+    out: dict[str, tuple[int, int]] = {}
+    for lado, x in (("l", -3), ("r", 3)):
+        pines = [p for p, l in block_interface(comp) if l == lado]
+        k = len(pines)
+        for i, pin in enumerate(pines):
+            out[pin] = (x, 2 * i - (k - 1))
+    return out
+
+
+def _pin_offsets(comp: Component) -> dict[str, tuple[int, int]]:
+    """Pin offsets before rotation: the type's table, or the block's interface."""
+    if comp.type.upper() == BLOCK:
+        return _block_offsets(comp)
+    return PIN_OFFSETS[comp.type.upper()]
+
+
 def pin_positions(comp: Component, pos: tuple[int, int, int]) -> dict[str, tuple[int, int]]:
     """Absolute grid position of every pin of ``comp`` placed at ``pos`` (mirror applied first)."""
     x, y, rot = pos
     mir = mirror_of(comp)
     return {pin: (x + dx, y + dy)
-            for pin, off in PIN_OFFSETS[comp.type.upper()].items()
+            for pin, off in _pin_offsets(comp).items()
             for dx, dy in [rotate_offset(mirror_offset(off, mir), rot)]}
 
 
@@ -149,6 +174,28 @@ def place(circuit: Circuit, spec, x: int, y: int, parameters: dict, ref: str = "
         pins[pin] = f"n{n}"
     value = parse_quantity(spec.value_default) if spec.value_label and spec.value_default else None
     comp = Component((ref or next_ref(circuit, spec.type)).upper(), spec.type, value, pins, dict(parameters),
+                     {"x": int(x), "y": int(y), "rot": 0})
+    return _rebuild(circuit, [*circuit.components, comp])
+
+
+def place_block(circuit: Circuit, hoja, x: int, y: int, ref: str = "") -> Circuit:
+    """Add a block instance of ``hoja`` at (x, y); every pin starts on its own fresh net.
+
+    The instance carries the sheet name and the interface (names and sides),
+    so the drawing, the netlist and the format know the block without
+    consulting the library.
+    """
+    used = set(circuit.nets)
+    pins = {}
+    for pin, _lado in hoja.pins:
+        n = 1
+        while f"n{n}" in used:
+            n += 1
+        used.add(f"n{n}")
+        pins[pin] = f"n{n}"
+    comp = Component((ref or next_ref(circuit, BLOCK)).upper(), BLOCK, None, pins,
+                     {"sheet": hoja.name,
+                      "pins": [[p, lado] for p, lado in hoja.pins]},
                      {"x": int(x), "y": int(y), "rot": 0})
     return _rebuild(circuit, [*circuit.components, comp])
 

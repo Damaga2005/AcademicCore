@@ -37,11 +37,15 @@ y el conmutador IEC/ANSI.
 | Culling de pintado (A5) | ✔ | `visible_grid_box` + índice: fuera de pantalla no se dibuja |
 | Minimapa (A5) | ✔ | `MiniMap` neutral; esquina, ventana de vista y clic que recentra |
 | Pegado especial (A6) | ✔ | `E.duplica` (Ctrl+D) y pegar en sitio (Ctrl+Mayús+V); un paso de deshacer |
+| Bloques: modelo y netlist (A1 ola 1) | ✔ | tipo `X` con pines por instancia; `block_interface`/`pin_order`; ida y vuelta |
+| Bloques: hoja, `.subckt` y aplanar (A1 ola 1) | ✔ | `SubSheet`, `subckt_text` y `aplanar` con límite y errores explicados |
+| Bloques en `circuits/1` (A1 ola 1) | ✔ | `pines`/`bloques` aditivos; sin ellos el JSON y el digest no cambian |
 
-**Pruebas nuevas**: `tests/test_canvas_contract.py` (23) y
-`tests/test_circuits_ci4_ui.py` (32), más `tests/test_circuits_ci4.py`
-ampliada a 37 y `tests/test_schematic_editor.py` a 32 (formato del espejo y
-las operaciones de A3). Las 63 existentes de lienzo y panel siguen verdes.
+**Pruebas nuevas**: `tests/test_canvas_contract.py` (23),
+`tests/test_circuits_ci4_ui.py` (32) y `tests/test_circuits_bloques.py` (25),
+más `tests/test_circuits_ci4.py` ampliada a 37 y
+`tests/test_schematic_editor.py` a 32 (formato del espejo y las operaciones
+de A3). Las 63 existentes de lienzo y panel siguen verdes.
 
 ## 2. Decisiones
 
@@ -68,8 +72,12 @@ las operaciones de A3). Las 63 existentes de lienzo y panel siguen verdes.
 
 ## 3. Límites honestos
 
-1. **Sin jerarquía, subcircuitos ni cable explícito.** El nudo sigue siendo
-   la conexión; L10–L12 siguen abiertas (CI-4 olas posteriores).
+1. **La jerarquía ya es del dominio, no todavía de la UI.** Un bloque existe
+   como tipo `X`, viaja en `circuits/1` y se aplana para simular (§8, A1
+   ola 1), pero el editor no tiene aún «crear bloque desde la selección» ni
+   entrar/salir de la hoja: esos gestos son la ola de edición. El **cable
+   explícito** (A4) sigue aparcado: el nudo es la conexión y dos pines están
+   unidos si comparten red. L10–L12 siguen abiertas.
 2. **Sin ERC de pines de modelo.** El DRC es eléctrico de red (`editor.drc`),
    como en la ola 1; las reglas por modelo llegan con CI-9.
 3. **Culling y minimapa con letra pequeña.** El pintado salta lo que no
@@ -207,3 +215,55 @@ pegado, sin tocar el formato del portapapeles ni el dominio del netlist.
    y «Duplicar») y sus atajos (`Ctrl+Mayús+V`, `Ctrl+D`), acotados a la
    página como los demás. El habilitado sigue la selección (duplicar) y el
    portapapeles propio (pegar en sitio).
+
+## 8. A1 ola 1: bloques — dominio y formato (2026-10-15)
+
+Abre §3.1 por su mitad de datos: un **bloque** ya es un componente de pleno
+derecho, viaja en `circuits/1` y se puede aplanar para simular. Esta ola **no
+toca la UI del editor**: no hay «crear bloque desde la selección», ni
+entrar/salir de la hoja, ni el símbolo fino; eso es la ola de edición.
+
+1. **El bloque es un tipo, no un grupo.** Tipo nuevo `X` (§7.7): una sola
+   pieza con la hoja de dentro. La interfaz la declara **la instancia** —
+   `parameters["pins"] = [[nombre, "l"|"r"], ...]`— y `parameters["sheet"]`
+   nombra la hoja. `block_interface` la lee (con mitades por defecto si el
+   dato no viene, p. ej. desde un netlist pelado) y `pin_order` fija el orden
+   que usan netlist, dibujo y formato. Un bloque no lleva valor.
+2. **La hoja y el netlist.** El netlist escribe `X1 in=n1 gnd=0 out=n2 div`:
+   pares `name=net` (la interfaz viaja con la llamada) y el nombre de la hoja
+   al final; `from_netlist` lo reconstruye. `SubSheet` (nombre, pines y
+   circuito interno) valida su interfaz —nombres libres, sin repetir, cada
+   pin **es** el nombre de la red interna que lo lleva— y `subckt_text`
+   exporta la hoja como `.subckt` (cuerpo sin la cabecera `*` ni el `.end`).
+3. **Aplanar.** `aplanar(circuito, biblioteca, limite=16)` sustituye cada
+   bloque por su hoja: las refs de arriba se conservan, lo que entra por un
+   bloque recibe refs frescas y las redes internas se prefijan con el camino
+   (`X1_mid`) salvo los pines de la interfaz, que se **funden** con la red
+   del padre. Los errores se explican: hoja desconocida, ciclo (`a -> b -> a`)
+   y profundidad mayor que el límite (§7.14). Nada de estado global.
+4. **Formato `circuits/1` aditivo.** `EsquemaEntry.pines` (interfaz, JSON
+   nativo) y `SchematicDoc.bloques` (hojas en forma `nombre/pines/netlist`).
+   Las claves **solo se emiten si no están vacías**, así un esquema plano
+   serializa byte a byte igual que antes; el digest funcional solo crece para
+   los bloques (interfaz) y las hojas, y el digest de un esquema plano no
+   cambia (hay prueba con el valor fijado). `biblioteca()` da las hojas a
+   `aplanar`.
+5. **Aplicación y portapapeles.** `PIN_OFFSETS["X"] = {}` (los pines los
+   declara la instancia) con `_pin_offsets`/`_block_offsets` (columnas a ±3,
+   reparto simétrico `2i-(k-1)`); `pin_positions` gira y refleja como
+   cualquier pieza, y `place_block(circuito, hoja, x, y)` coloca una instancia
+   con las redes frescas y la interfaz en su sitio. Copiar/pegar un bloque
+   conserva interfaz y hoja (`doc_componente_a` gana el caso `X`).
+6. **UI: solo un glifo defensivo.** `draw_symbol` dibuja una caja para `X`
+   para que un proyecto jerárquico guardado no rompa el pintado. No hay
+   entrada en la paleta ni operaciones de creación/entrada/salida: la ola de
+   edición decide esos gestos (y el tamaño fino de la caja y la etiqueta de
+   la hoja).
+
+**Pruebas nuevas**: `tests/test_circuits_bloques.py` (25): tipo `X` y su
+netlist (ida y vuelta, storage fiel, casos malos de interfaz/valor/hoja),
+`SubSheet` y `.subckt`, `aplanar` (fusión de pines, prefijo de lo interno,
+dos instancias, anidamiento y sus tres errores, valores y parámetros
+conservados), el formato con bloques (ida y vuelta, digest, caso plano sin
+las claves nuevas, validaciones) y la colocación/pines del bloque. Sin
+regresiones: el lote de netlist, solver, formato, panel y lienzo sigue verde.

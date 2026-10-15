@@ -1,5 +1,16 @@
 # Changelog
 
+## 2026-10-15 — Circuits CI-4 (A1 ola 1): bloques, dominio y formato
+
+Abre el límite «sin jerarquía» por su mitad de datos: un **bloque** ya es un componente, viaja en `circuits/1` y se puede aplanar. Sin UI de edición todavía (crear desde la selección, entrar/salir, símbolo fino).
+
+- **Tipo `X`**: una sola pieza con la hoja de dentro; la interfaz la declara la instancia (`parameters["pins"] = [[nombre, "l"|"r"], ...]` + `parameters["sheet"]`) y no lleva valor. `block_interface`/`pin_order` y validación; netlist `X1 in=n1 gnd=0 out=n2 div` (pares `name=net`) con ida y vuelta.
+- **`circuits/bloques.py`**: `SubSheet` (valida su interfaz; cada pin **es** la red interna que lo lleva), `subckt_text` (exporta la hoja como `.subckt`) y `aplanar(circuito, biblioteca, limite=16)`, que conserva las refs de arriba, da refs frescas a lo que entra por un bloque y prefija las redes internas (`X1_mid`) salvo los pines de la interfaz, que se funden con la red del padre. Errores explicados: hoja desconocida, ciclo y profundidad mayor que el límite (§7.14).
+- **Formato `circuits/1` aditivo**: `EsquemaEntry.pines` y `SchematicDoc.bloques` (con `biblioteca()` para aplanar). Las claves solo se emiten si no están vacías, así un esquema plano serializa igual y su digest no cambia; el digest funcional solo crece para bloques y hojas.
+- **Aplicación y portapapeles**: `PIN_OFFSETS["X"] = {}` con `_pin_offsets` (columnas a ±3, reparto simétrico), `pin_positions` gira/refleja como cualquier pieza y `place_block` coloca una instancia con redes frescas; copiar/pegar conserva interfaz y hoja.
+- **UI solo defensiva**: un glifo (caja) para `X` en `draw_symbol`; no hay entrada en la paleta ni operaciones de creación/entrada/salida.
+- Pruebas: `test_circuits_bloques.py` (25, nuevas). Gate `GATE-CIRCUITS-LAB-CI4-2.md` §8.
+
 ## 2026-10-15 — Circuits CI-4 ola 2 (A6): pegado especial
 
 Cierra el límite «no hay pegado especial» con dos variantes del pegado, sin tocar el formato `circuits/1`:
