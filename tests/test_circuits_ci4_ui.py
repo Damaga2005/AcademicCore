@@ -205,6 +205,34 @@ def test_cut_removes_the_selection_and_paste_restores_it(qtbot, core):
     assert sorted(c.ref for c in _stored(core).components) == ["R1", "R2"]
 
 
+def test_duplicate_adds_a_copy_and_is_one_undo_step(qtbot, core):
+    panel = _panel(qtbot, core, _two_resistors(core))
+    panel.schematic.canvas.select_all()
+    panel.btn_dup.click()
+    assert sorted(c.ref for c in _stored(core).components) == ["R1", "R2", "R3", "R4"]
+    assert panel.schematic.canvas.selected_refs == ("R3", "R4")   # la copia queda elegida
+    panel._undo()
+    assert sorted(c.ref for c in _stored(core).components) == ["R1", "R2"]
+
+
+def test_paste_in_place_keeps_the_original_coordinates(qtbot, core):
+    panel = _panel(qtbot, core, _two_resistors(core))
+    panel.schematic.canvas.select_all()
+    panel._copy_selection()
+    panel._paste_in_place()
+    pos = {c.ref: (c.metadata["x"], c.metadata["y"]) for c in _stored(core).components}
+    assert pos == {"R1": (4, 4), "R2": (14, 4), "R3": (4, 4), "R4": (14, 4)}
+
+
+def test_paste_and_duplicate_buttons_follow_selection_and_clipboard(qtbot, core):
+    panel = _panel(qtbot, core, _two_resistors(core))
+    assert not panel.btn_dup.isEnabled() and not panel.btn_paste_in.isEnabled()
+    panel.schematic.canvas.select_all()
+    assert panel.btn_dup.isEnabled() and not panel.btn_paste_in.isEnabled()
+    panel._copy_selection()
+    assert panel.btn_paste_in.isEnabled()
+
+
 def test_the_live_drc_reports_a_circuit_without_ground(qtbot, core):
     panel = _panel(qtbot, core, _two_resistors(core))
     assert panel.drc.count() >= 1
@@ -236,6 +264,9 @@ def test_edit_shortcuts_are_scoped_to_the_schematic_page(qtbot, core):
     for sc in panel._edit_shortcuts:
         assert sc.context() == Qt.ShortcutContext.WidgetWithChildrenShortcut
         assert sc.parent() is panel.schematic
+    seqs = {sc.key().toString() for sc in panel._edit_shortcuts}
+    assert {"Ctrl+Z", "Ctrl+Y", "Ctrl+C", "Ctrl+X", "Ctrl+V",
+            "Ctrl+Shift+V", "Ctrl+D", "Ctrl+A"} <= seqs
 
 
 def test_the_form_path_is_undoable(qtbot, core, monkeypatch):

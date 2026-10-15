@@ -1,5 +1,14 @@
 # Changelog
 
+## 2026-10-15 — Circuits CI-4 ola 2 (A6): pegado especial
+
+Cierra el límite «no hay pegado especial» con dos variantes del pegado, sin tocar el formato `circuits/1`:
+
+- **Duplicar** (`E.duplica`, Ctrl+D): copiar y pegar la selección en un paso, con refs y redes frescas y desplazamiento de 8 rejillas; no toca el portapapeles del sistema.
+- **Pegar en sitio** (Ctrl+Mayús+V): refs frescas pero las coordenadas del original, para traer un bloque de otro circuito conservando su sitio.
+- **Un solo camino** (`_apply_paste`): las tres formas pasan por el historial (un paso de deshacer), guardan y dejan seleccionadas las refs nuevas.
+- Pruebas: `test_circuits_ci4.py` (37) y `test_circuits_ci4_ui.py` (32). Gate `GATE-CIRCUITS-LAB-CI4-2.md` §7.
+
 ## 2026-10-15 — Circuits CI-4 ola 2 (A5): culling de pintado y minimapa
 
 Cierra el límite «sin minimapa ni culling de pintado» (§7.12):
@@ -18,7 +27,7 @@ Cierra el límite «sin alinear/distribuir ni espejo por lote» con operaciones 
 - **Espejo** (`S.mirror`): nuevo dato `mirror` (`"h"`/`"v"`) en la `metadata` del componente, simétrico a `x`/`y`/`rot`; se aplica en el marco propio antes de rotar, viaja en `circuits/1` (`EsquemaEntry.mirror`, fuera cuando está vacío) y sobrevive a copiar/pegar. Tecla `E` (Mayús+`E` vertical) y botón; alterna por toda la selección.
 - **Repartir con hueco** (`S.space`): separación fija cuerpo a cuerpo (`gap = 0` los toca), el primero quieto; **a rejilla** (`S.snap`): anclajes al múltiplo de `step` más cercano. Ambos piden el número en un diálogo y un valor inválido no toca el circuito.
 - **UI**: diez botones en la paleta habilitados según la selección (1/2/3 piezas); cada arreglo pasa por `_arrange` → un paso de deshacer.
-- Pruebas: `test_schematic_editor.py` (32), `test_circuits_ci4.py` (35, formato del espejo) y `test_circuits_ci4_ui.py` (29). Gate `GATE-CIRCUITS-LAB-CI4-2.md` §5.
+- Pruebas: `test_schematic_editor.py` (32), `test_circuits_ci4.py` (35, formato del espejo) y `test_circuits_ci4_ui.py` (26). Gate `GATE-CIRCUITS-LAB-CI4-2.md` §5.
 
 ## 2026-10-15 — Circuits CI-4 ola 2 (seguimiento): robustez del editor
 

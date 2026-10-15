@@ -113,11 +113,16 @@ class EngineeringPanel(QWidget):
         self.btn_copy = QPushButton("Copiar")
         self.btn_cut = QPushButton("Cortar")
         self.btn_paste = QPushButton("Pegar")
+        self.btn_paste_in = QPushButton("Pegar en sitio")
+        self.btn_dup = QPushButton("Duplicar")
         for b, tip in ((self.btn_undo, "Deshacer el último cambio (Ctrl+Z)"),
                        (self.btn_redo, "Rehacer (Ctrl+Y)"),
                        (self.btn_copy, "Copiar la selección (Ctrl+C)"),
                        (self.btn_cut, "Cortar la selección (Ctrl+X)"),
-                       (self.btn_paste, "Pegar con refs frescas (Ctrl+V)")):
+                       (self.btn_paste, "Pegar con refs frescas, desplazado (Ctrl+V)"),
+                       (self.btn_paste_in, "Pegar con refs frescas, en las mismas coordenadas "
+                                           "(Ctrl+Mayús+V)"),
+                       (self.btn_dup, "Duplicar la selección desplazada, en un paso (Ctrl+D)")):
             b.setProperty("class", "subtle")
             b.setToolTip(tip)
             edit.addWidget(b)
@@ -222,11 +227,14 @@ class EngineeringPanel(QWidget):
         self.btn_copy.clicked.connect(self._copy_selection)
         self.btn_cut.clicked.connect(self._cut_selection)
         self.btn_paste.clicked.connect(self._paste_clipboard)
+        self.btn_paste_in.clicked.connect(self._paste_in_place)
+        self.btn_dup.clicked.connect(self._duplicate_selection)
         # Scoped to the schematic page: the netlist editor keeps its own Ctrl+A/C/V/X.
         self._edit_shortcuts: list[QShortcut] = []
         for seq, slot in (("Ctrl+Z", self._undo), ("Ctrl+Y", self._redo),
                           ("Ctrl+Shift+Z", self._redo), ("Ctrl+C", self._copy_selection),
                           ("Ctrl+X", self._cut_selection), ("Ctrl+V", self._paste_clipboard),
+                          ("Ctrl+Shift+V", self._paste_in_place), ("Ctrl+D", self._duplicate_selection),
                           ("Ctrl+A", self._select_all)):
             sc = QShortcut(QKeySequence(seq), self.schematic)
             sc.setContext(Qt.ShortcutContext.WidgetWithChildrenShortcut)
@@ -264,6 +272,8 @@ class EngineeringPanel(QWidget):
         self.btn_copy.setEnabled(on and n_sel > 0)
         self.btn_cut.setEnabled(on and n_sel > 0)
         self.btn_paste.setEnabled(on and bool(self._clipboard))
+        self.btn_paste_in.setEnabled(on and bool(self._clipboard))
+        self.btn_dup.setEnabled(on and n_sel > 0)
         for code, b in self.schematic.palette.arrange_buttons.items():
             need = 1 if (code.startswith("mirror") or code.startswith("snap")) else (
                 2 if (code.startswith("align") or code.startswith("space")) else 3)
@@ -486,17 +496,41 @@ class EngineeringPanel(QWidget):
         if self._edit(lambda c: E.suprime(c, sel)):
             self.schematic.canvas.clear_selection()
 
-    def _paste_clipboard(self) -> None:
+    def _clipboard_text(self) -> str:
+        """What a paste would use: our own copy first, then the system clipboard."""
         from PySide6.QtWidgets import QApplication
-        text = self._clipboard or QApplication.clipboard().text()
+        return self._clipboard or QApplication.clipboard().text()
+
+    def _paste_clipboard(self) -> None:
+        self._paste_text("Pegar", 8, 8)
+
+    def _paste_in_place(self) -> None:
+        """Paste with fresh refs but the original coordinates (another circuit's layout)."""
+        self._paste_text("Pegar en sitio", 0, 0)
+
+    def _paste_text(self, title: str, dx: int, dz: int) -> None:
+        text = self._clipboard_text()
+        if not text:
+            return
+        self._apply_paste(lambda c: E.pega(c, text, dx, dz), title)
+
+    def _duplicate_selection(self) -> None:
+        """Copy + paste the selection in one step (Ctrl+D); no clipboard round-trip."""
+        sel = self._selected()
+        if not sel.refs:
+            return
+        self._apply_paste(lambda c: E.duplica(c, sel), "Duplicar")
+
+    def _apply_paste(self, fn, title: str) -> None:
+        """One reversible paste-like step; the freshly added refs become the selection."""
         hist = self._history()
-        if hist is None or not text:
+        if hist is None:
             return
         antes = {c.ref.upper() for c in hist.actual.components}
         try:
-            nuevo = hist.aplica(E.pega, text)
+            nuevo = hist.aplica(fn)
         except Exception as e:
-            show_ui_error(self, e, "Pegar")
+            show_ui_error(self, e, title)
             return
         self.eng.repo.save_circuit(self.project, nuevo)
         nuevas = {c.ref.upper() for c in nuevo.components} - antes

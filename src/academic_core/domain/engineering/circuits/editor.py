@@ -195,6 +195,17 @@ def copia(circuito: Circuit, sel: Seleccion) -> str:
     return SchematicDoc.from_circuit(sub, pos=pos, rot=rot).to_json()
 
 
+def duplica(circuito: Circuit, sel: Seleccion, dx: int = 8,
+            dz: int = 8) -> Circuit:
+    """Copiar y pegar la selección en un solo paso (refs y redes frescas).
+
+    Es ``pega(copia(...))`` sin tocar el portapapeles del sistema: el gesto
+    «duplicar» de un editor. Se desplaza ``dx``/``dz`` para que la copia no
+    se monte sobre el original.
+    """
+    return pega(circuito, copia(circuito, sel), dx, dz)
+
+
 def pega(circuito: Circuit, texto: str, dx: int = 8,
          dz: int = 8) -> Circuit:
     """Pega el texto del portapapeles con desplazamiento.
@@ -431,5 +442,6 @@ def estilo_valido(modo: str) -> bool:
 
 
 __all__ = ["Historial", "Seleccion", "suprime", "mueve", "copia", "pega",
+           "duplica",
            "Hallazgo", "drc", "FichaTipo", "BIBLIO", "ESTILOS",
            "estilo_valido", "LIMITE_HISTORIAL"]

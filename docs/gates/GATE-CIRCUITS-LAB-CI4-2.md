@@ -36,10 +36,11 @@ y el conmutador IEC/ANSI.
 | Espejo por lote (A3) | ✔ | tecla `E`/Mayús+`E` y botón; viaja en `circuits/1` (`mirror`) |
 | Culling de pintado (A5) | ✔ | `visible_grid_box` + índice: fuera de pantalla no se dibuja |
 | Minimapa (A5) | ✔ | `MiniMap` neutral; esquina, ventana de vista y clic que recentra |
+| Pegado especial (A6) | ✔ | `E.duplica` (Ctrl+D) y pegar en sitio (Ctrl+Mayús+V); un paso de deshacer |
 
 **Pruebas nuevas**: `tests/test_canvas_contract.py` (23) y
-`tests/test_circuits_ci4_ui.py` (29), más `tests/test_circuits_ci4.py`
-ampliada a 35 y `tests/test_schematic_editor.py` a 32 (formato del espejo y
+`tests/test_circuits_ci4_ui.py` (32), más `tests/test_circuits_ci4.py`
+ampliada a 37 y `tests/test_schematic_editor.py` a 32 (formato del espejo y
 las operaciones de A3). Las 63 existentes de lienzo y panel siguen verdes.
 
 ## 2. Decisiones
@@ -83,9 +84,11 @@ las operaciones de A3). Las 63 existentes de lienzo y panel siguen verdes.
    sobre la selección (extremos, hueco fijo y paso de rejilla a elegir); no
    hay «alinear a la primera pieza» ni «repartir ajustando al extremo». Son
    variantes de §7.2 y siguientes olas.
-6. **El portapapeles es texto `circuits/1`.** Va al portapapeles del sistema
-   y vuelve; pegar dos veces el mismo bloque lo cablea igual (decisión de la
-   ola 1). No hay «pegado especial».
+6. **El portapapeles sigue siendo texto `circuits/1`.** Va al portapapeles
+   del sistema y vuelve; pegar dos veces el mismo bloque lo cablea igual
+   (decisión de la ola 1). El pegado especial de §7 solo cambia dónde y cómo
+   se pega (en sitio, duplicar), no el formato; no hay «pegar conservando
+   refs» (las refs son siempre frescas, para no chocar).
 
 ## 4. Seguimiento de robustez (sección B, 2026-10-15)
 
@@ -182,3 +185,25 @@ lienzo gana un mapa de conjunto; ambos apoyan el rendimiento de §7.12.
    vuelta `grid_at`; `test_circuits_ci4_ui.py` cubre el culling con una
    pieza lejana, la aparición condicionada del minimapa y el clic que
    recentra sin seleccionar nada.
+
+## 7. A6: pegado especial (2026-10-15)
+
+Cierra el límite «no hay pegado especial» (§3.6) con dos variantes del
+pegado, sin tocar el formato del portapapeles ni el dominio del netlist.
+
+1. **Duplicar** (`E.duplica`). Es `pega(copia(...))` en una sola llamada,
+   sin pasar por el portapapeles del sistema: el gesto «duplicar» de un
+   editor, con refs y redes frescas y un desplazamiento de 8 rejillas para
+   que la copia no se monte sobre el original. Se añade a `editor.py` con la
+   misma firma que `pega` (`dx`/`dz` a 8 por defecto).
+2. **Pegar en sitio.** `_paste_in_place` pega el portapapeles con
+   `dx = dz = 0`: refs frescas, pero las coordenadas del original. Es lo que
+   hace falta al traer un bloque de otro circuito conservando su sitio.
+3. **Un solo camino de pegado.** `_apply_paste` aplica la operación por el
+   historial (un paso de deshacer), guarda y deja seleccionadas las refs
+   nuevas; `Pegar`, `Pegar en sitio` y `Duplicar` lo comparten, así que las
+   tres se comportan igual frente a deshacer y a la selección posterior.
+4. **UI y atajos.** Dos botones más en la fila de edición («Pegar en sitio»
+   y «Duplicar») y sus atajos (`Ctrl+Mayús+V`, `Ctrl+D`), acotados a la
+   página como los demás. El habilitado sigue la selección (duplicar) y el
+   portapapeles propio (pegar en sitio).

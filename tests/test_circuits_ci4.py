@@ -177,6 +177,21 @@ def test_pegar_texto_que_no_es_esquema_se_rechaza_con_motivo():
         E.pega(divisor(), "{no es json")
 
 
+def test_duplicar_es_copiar_y_pegar_en_un_paso():
+    c = divisor()
+    c2 = E.duplica(c, E.Seleccion(frozenset({"R2"})))
+    nueva = next(x for x in c2.components if x.ref not in ("V1", "R1", "R2"))
+    assert len(c2.components) == len(c.components) + 1
+    assert (nueva.metadata["x"], nueva.metadata["y"]) == (24, 8)   # como pegar (16,0)+8
+    assert nueva.metadata["rot"] == 90
+    assert c.to_storage() != c2.to_storage()                       # el original no se toca
+
+
+def test_duplicar_sin_seleccion_se_rechaza():
+    with pytest.raises(EntradaInvalida, match="nada elegido"):
+        E.duplica(divisor(), E.Seleccion())
+
+
 def test_redes_auto_no_fantasean_al_pegar():
     c = Circuit("auto")
     c.add(comp("V1", "V", "5 V", {"+": "n1", "-": "0"}))
