@@ -1,5 +1,14 @@
 # Changelog
 
+## 2026-10-15 — Circuits CI-4 ola 2 (A5): culling de pintado y minimapa
+
+Cierra el límite «sin minimapa ni culling de pintado» (§7.12):
+
+- **Culling de pintado**: `paintEvent` criba piezas (índice espacial), cables (caja de sus puntos) y pines (caja visible con margen) contra `visible_grid_box`; durante un arrastre no culla porque el índice solo se rehace al soltar.
+- **Minimapa neutral**: nueva pieza `ui/canvas/minimap.py` (`MiniMap`, sin Qt) que ajusta el dibujo a un rectángulo sin deformarlo, da el rectángulo de la vista y traduce un clic a rejilla.
+- **UI**: el lienzo pinta el minimapa en la esquina superior derecha (solo si el dibujo no cabe entero) con cada pieza y la ventana actual; un clic o arrastre dentro recentra la vista.
+- Pruebas: `test_canvas_contract.py` (23) y `test_circuits_ci4_ui.py` (29). Gate `GATE-CIRCUITS-LAB-CI4-2.md` §6.
+
 ## 2026-10-15 — Circuits CI-4 ola 2 (A3): alinear, repartir y espejo
 
 Cierra el límite «sin alinear/distribuir ni espejo por lote» con operaciones puras y su UI:
@@ -9,7 +18,7 @@ Cierra el límite «sin alinear/distribuir ni espejo por lote» con operaciones 
 - **Espejo** (`S.mirror`): nuevo dato `mirror` (`"h"`/`"v"`) en la `metadata` del componente, simétrico a `x`/`y`/`rot`; se aplica en el marco propio antes de rotar, viaja en `circuits/1` (`EsquemaEntry.mirror`, fuera cuando está vacío) y sobrevive a copiar/pegar. Tecla `E` (Mayús+`E` vertical) y botón; alterna por toda la selección.
 - **Repartir con hueco** (`S.space`): separación fija cuerpo a cuerpo (`gap = 0` los toca), el primero quieto; **a rejilla** (`S.snap`): anclajes al múltiplo de `step` más cercano. Ambos piden el número en un diálogo y un valor inválido no toca el circuito.
 - **UI**: diez botones en la paleta habilitados según la selección (1/2/3 piezas); cada arreglo pasa por `_arrange` → un paso de deshacer.
-- Pruebas: `test_schematic_editor.py` (32), `test_circuits_ci4.py` (35, formato del espejo) y `test_circuits_ci4_ui.py` (26). Gate `GATE-CIRCUITS-LAB-CI4-2.md` §5.
+- Pruebas: `test_schematic_editor.py` (32), `test_circuits_ci4.py` (35, formato del espejo) y `test_circuits_ci4_ui.py` (29). Gate `GATE-CIRCUITS-LAB-CI4-2.md` §5.
 
 ## 2026-10-15 — Circuits CI-4 ola 2 (seguimiento): robustez del editor
 

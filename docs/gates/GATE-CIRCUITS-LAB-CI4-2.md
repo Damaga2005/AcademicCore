@@ -34,9 +34,11 @@ y el conmutador IEC/ANSI.
 | Alinear/repartir la selección (A3) | ✔ | botones en la paleta; por cuerpo, no por ancla; un paso deshacible |
 | Repartir con hueco y a rejilla (A3) | ✔ | `S.space` (hueco fijo) y `S.snap` (paso), con diálogo; un paso deshacible |
 | Espejo por lote (A3) | ✔ | tecla `E`/Mayús+`E` y botón; viaja en `circuits/1` (`mirror`) |
+| Culling de pintado (A5) | ✔ | `visible_grid_box` + índice: fuera de pantalla no se dibuja |
+| Minimapa (A5) | ✔ | `MiniMap` neutral; esquina, ventana de vista y clic que recentra |
 
-**Pruebas nuevas**: `tests/test_canvas_contract.py` (20) y
-`tests/test_circuits_ci4_ui.py` (26), más `tests/test_circuits_ci4.py`
+**Pruebas nuevas**: `tests/test_canvas_contract.py` (23) y
+`tests/test_circuits_ci4_ui.py` (29), más `tests/test_circuits_ci4.py`
 ampliada a 35 y `tests/test_schematic_editor.py` a 32 (formato del espejo y
 las operaciones de A3). Las 63 existentes de lienzo y panel siguen verdes.
 
@@ -69,9 +71,12 @@ las operaciones de A3). Las 63 existentes de lienzo y panel siguen verdes.
    la conexión; L10–L12 siguen abiertas (CI-4 olas posteriores).
 2. **Sin ERC de pines de modelo.** El DRC es eléctrico de red (`editor.drc`),
    como en la ola 1; las reglas por modelo llegan con CI-9.
-3. **Sin mini-mapa ni culling de pintado.** El índice espacial se usa para
-   impacto y recuadro; el pintado aún recorre todo (fine a la escala de
-   aula; el rendimiento de §7.12 es de CI-4/CI-7).
+3. **Culling y minimapa con letra pequeña.** El pintado salta lo que no
+   toca `visible_grid_box` (§6), pero el culling de piezas usa el índice
+   espacial y este solo se rehace al soltar: durante un arrastre se dibuja
+   todo (un arrastre a mano es un circuito pequeño). El minimapa es una
+   esquina de tamaño fijo, sin arrastrar para encuadrar ni controles de
+   zoom propios.
 4. **El historial no sobrevive a recargar la app.** Vive en el panel; el
    autoguardado y el versionado de §7.13 son de otra ola.
 5. **Arreglo sobre el conjunto, sin objeto clave.** Alinear/repartir operan
@@ -146,3 +151,34 @@ tercero añade un dato de dibujo al modelo.
    Un valor inválido no toca el circuito.
 9. **Sin cifras nuevas en `circuits/1`.** El `mirror` es opcional: los
    esquemas que no reflejan nada se serializan igual que antes.
+
+## 6. A5: culling de pintado y minimapa (2026-10-15)
+
+Cierra el límite §3.3. El pintado deja de recorrer el circuito entero y el
+lienzo gana un mapa de conjunto; ambos apoyan el rendimiento de §7.12.
+
+1. **Culling de pintado.** `paintEvent` calcula `visible_grid_box(...)` con
+   un margen de dos rejillas y pregunta al índice espacial qué cuerpos
+   pueden tocar la pantalla: las piezas fuera no se dibujan. Los cables se
+   criban por la caja de sus puntos (una escalera ortogonal vive dentro de
+   la caja de sus dos extremos) y los pines por `contains` sobre esa misma
+   caja. La rejilla de puntos ya estaba acotada por píxeles.
+2. **Durante el arrastre, sin culling.** El índice solo se rehace al soltar,
+   así que en medio de un gesto estaría desfasado; `_visible_refs` devuelve
+   `None` mientras `_drag` está vivo y el pintado dibuja todo. Un arrastre a
+   mano es un circuito pequeño; la corrección importa más que el ahorro.
+3. **`MiniMap`, pieza neutral.** `ui/canvas/minimap.py` (sin Qt) recibe la
+   caja del dibujo, la de la vista y el rectángulo reservado, y devuelve el
+   factor de escala (ajusta sin deformar, con bandas), el rectángulo del
+   contenido, el de la ventana y `grid_at` para traducir un clic a rejilla.
+   La misma pieza sirve a DL-3.
+4. **UI del minimapa.** El lienzo lo pinta en la esquina superior derecha
+   (tamaño fijo, recortado a su caja) con cada pieza como un rectángulo y la
+   ventana actual en el color de acento; solo aparece cuando el dibujo no
+   cabe entero en pantalla, para no ensuciar un circuito pequeño. Un clic
+   (o un arrastre) dentro recentra la vista en ese punto por `centre_on`.
+5. **Pruebas de contrato.** `test_canvas_contract.py` fija la escala con y
+   sin bandas, el caso degenerado (una o dos dimensiones nulas) y la ida y
+   vuelta `grid_at`; `test_circuits_ci4_ui.py` cubre el culling con una
+   pieza lejana, la aparición condicionada del minimapa y el clic que
+   recentra sin seleccionar nada.

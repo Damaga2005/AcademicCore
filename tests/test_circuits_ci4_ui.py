@@ -377,3 +377,38 @@ def test_a_bad_gap_value_leaves_the_circuit_alone(qtbot, core, monkeypatch):
     antes = _stored(core).to_storage()
     panel.schematic.palette.arrange_buttons["space:h"].click()
     assert errores and _stored(core).to_storage() == antes
+
+
+# -- culling and mini-map (§7.12) ---------------------------------------------------------------------
+def test_culling_skips_what_is_off_screen(qtbot, core):
+    from PySide6.QtCore import QPointF
+    c = _place(core, _two_resistors(core), "R", 900, 900)   # R3 far away
+    v = _view(qtbot, core, c)
+    vis = v.viewport.visible_grid_box(v.width(), v.height()).padded(2.0)
+    assert v._visible_refs(vis) == {"R1", "R2"}
+    v._drag = (QPointF(0, 0), {})                           # a drag draws everything
+    assert v._visible_refs(vis) is None
+
+
+def test_the_minimap_appears_only_when_the_drawing_does_not_fit(qtbot, core):
+    v = _view(qtbot, core, _two_resistors(core))
+    assert v._minimap() is None            # the whole drawing fits at zoom 1
+    v._zoom = 3.0
+    mm = v._minimap()
+    assert mm is not None                  # zoomed in there is room to pan
+    x, y, w, h = mm.rect
+    assert x > v.width() / 2 and h == 120  # top-right corner, fixed size
+
+
+def test_clicking_the_minimap_recentres_the_view(qtbot, core):
+    from PySide6.QtCore import QPoint, Qt
+    from PySide6.QtTest import QTest
+    v = _view(qtbot, core, _two_resistors(core))
+    v._zoom = 3.0
+    mm = v._minimap()
+    assert mm is not None
+    x, y, w, h = mm.rect
+    before = v._pan
+    QTest.mouseClick(v, Qt.MouseButton.LeftButton, pos=QPoint(int(x + w - 3), int(y + h / 2)))
+    assert v._pan != before                # the click panned the view
+    assert v.selected_refs == ()           # ...and did not select anything

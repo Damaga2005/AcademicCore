@@ -4,7 +4,7 @@
 The schematic editor is the first client; DL-3 will be the second. The core
 is neutral and Qt-free, so this suite runs without a display and pins the
 behaviour the clients rely on: viewport maths, culling, selection, routing,
-styles, the rule engine and the reference command stack.
+styles, the mini-map, the rule engine and the reference command stack.
 """
 
 from __future__ import annotations
@@ -14,7 +14,7 @@ from dataclasses import dataclass, field
 import pytest
 
 from academic_core.ui.canvas import (
-    ANSI, IEC, Bounds, Rule, RuleEngine, Selection, SnapshotStack,
+    ANSI, IEC, Bounds, MiniMap, Rule, RuleEngine, Selection, SnapshotStack,
     SpatialIndex, Viewport, get_style, orthogonal, style_ids,
 )
 from academic_core.ui.canvas.document import CanvasDoc
@@ -220,3 +220,27 @@ def test_command_stack_ends_and_limit():
 def test_an_invalid_history_limit_is_refused():
     with pytest.raises(ValueError):
         SnapshotStack(0, limit=0)
+
+
+# -- mini-map -----------------------------------------------------------------------------------------
+def test_minimap_fits_the_content_and_maps_a_click_back():
+    mm = MiniMap(Bounds(0, 0, 100, 50), Bounds(20, 10, 60, 40), (0.0, 0.0, 200.0, 100.0))
+    assert mm.scale == 2.0
+    assert mm.content_rect() == (0.0, 0.0, 200.0, 100.0)
+    assert mm.view_rect() == (40.0, 20.0, 80.0, 60.0)
+    assert mm.grid_at(40.0, 20.0) == (20.0, 10.0)
+    assert mm.grid_at(80.0, 60.0) == (40.0, 30.0)
+
+
+def test_minimap_letterboxes_without_stretching_the_drawing():
+    mm = MiniMap(Bounds(0, 0, 10, 10), Bounds(0, 0, 10, 10), (0.0, 0.0, 200.0, 100.0))
+    assert mm.scale == 10.0                       # limited by the smaller side
+    assert mm.content_rect() == (50.0, 0.0, 100.0, 100.0)
+
+
+def test_minimap_survives_a_flat_or_empty_content():
+    flat = MiniMap(Bounds(0, 0, 40, 0), Bounds(0, 0, 40, 0), (0.0, 0.0, 100.0, 100.0))
+    assert flat.scale == 2.5                      # one axis is zero, the other rules
+    empty = MiniMap(Bounds(0, 0, 0, 0), Bounds(0, 0, 0, 0), (0.0, 0.0, 100.0, 100.0))
+    assert empty.scale == 1.0                     # both zero: no infinite zoom
+    assert empty.grid_at(50.0, 50.0) == (0.0, 0.0)

@@ -23,13 +23,16 @@ from PySide6.QtWidgets import (
 )
 
 from academic_core.application import schematic as S
-from academic_core.ui.canvas import Selection, SpatialIndex, Viewport, get_style, orthogonal
+from academic_core.ui.canvas import MiniMap, Selection, SpatialIndex, Viewport, get_style, orthogonal
 from academic_core.ui.canvas.geometry import Bounds
 from academic_core.ui.canvas.styles import SymbolStyle
 
 GRID = 20
 PIN_HIT = 8
 MARGIN = 3  # grid units of breathing room around the drawing
+MINIMAP_W = 168      # mini-map corner, in device pixels
+MINIMAP_H = 120
+MINIMAP_PAD = 10     # distance to the widget's corner
 
 
 # -- symbols -----------------------------------------------------------------------------------------
@@ -175,6 +178,7 @@ class SchematicView(QWidget):
         self._cursor = QPointF()
         self._hover_pin: tuple[str, str] | None = None
         self._panning: QPointF | None = None
+        self._minimap_drag = False
         self._auto_fit = True
         self.setMouseTracking(True)
         self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
@@ -312,6 +316,63 @@ class SchematicView(QWidget):
             self.viewport.pan_x = self.width() / 2
             self.viewport.pan_y = self.height() / 2
 
+    # -- culling and mini-map --------------------------------------------------------------------
+    def _visible_refs(self, vis: Bounds) -> set[str] | None:
+        """Refs whose body may touch ``vis``; ``None`` while dragging (draw all).
+
+        The index is only rebuilt on release, so mid-drag it is stale; the
+        part under the mouse must answer at once, and a circuit you drag by
+        hand is a small one, so a drag simply skips culling.
+        """
+        if self._drag is not None:
+            return None
+        return set(self._index.query(vis))
+
+    def _content_bounds(self) -> Bounds | None:
+        """Whole drawing in grid units, slightly padded; ``None`` if empty."""
+        pts = list(self._pins().values())
+        return Bounds.of(pts, pad=2.0) if pts else None
+
+    def _minimap(self) -> MiniMap | None:
+        """Overview of the drawing plus the current view, or ``None``.
+
+        Shown only when the drawing does not already fit on screen, so a small
+        circuit is not cluttered with a map of itself.
+        """
+        if self.circuit is None or not self.circuit.components:
+            return None
+        content = self._content_bounds()
+        if content is None:
+            return None
+        if self.width() < MINIMAP_W + 3 * MINIMAP_PAD or self.height() < MINIMAP_H + 3 * MINIMAP_PAD:
+            return None
+        view = self.viewport.visible_grid_box(self.width(), self.height())
+        if content.width <= view.width and content.height <= view.height:
+            return None
+        rect = (self.width() - MINIMAP_W - MINIMAP_PAD, MINIMAP_PAD,
+                float(MINIMAP_W), float(MINIMAP_H))
+        return MiniMap(content, view, rect)
+
+    def centre_on(self, gx: float, gy: float) -> None:
+        """Put grid point ``(gx, gy)`` at the widget's centre (mini-map click)."""
+        self._auto_fit = False
+        u = self.u
+        self.viewport.pan_x = self.width() / 2.0 - gx * u
+        self.viewport.pan_y = self.height() / 2.0 - gy * u
+
+    def _minimap_jump(self, pt: QPointF) -> bool:
+        """Pan to the mini-map point under ``pt``; ``True`` if it was inside."""
+        mm = self._minimap()
+        if mm is None:
+            return False
+        x, y, w, h = mm.rect
+        if not (x <= pt.x() <= x + w and y <= pt.y() <= y + h):
+            return False
+        gx, gy = mm.grid_at(pt.x(), pt.y())
+        self.centre_on(gx, gy)
+        self.update()
+        return True
+
     def resizeEvent(self, _e) -> None:  # noqa: N802 - Qt override
         if self.circuit is not None and self._auto_fit:
             self.fit()
@@ -365,10 +426,15 @@ class SchematicView(QWidget):
         nets = S.nets_of(self.circuit)
         label_font = QFont(p.font())
         label_font.setPointSizeF(max(8.0, 9.0 * self.viewport.zoom))
+        # culling: only paint what the viewport can show (§7.12)
+        vis = self.viewport.visible_grid_box(self.width(), self.height()).padded(2.0)
+        visible = self._visible_refs(vis)
         # wires: one orthogonal chain per net; ground is drawn as symbols instead
         p.setPen(QPen(ink, 2, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap, Qt.PenJoinStyle.RoundJoin))
         for net, members in nets.items():
             pts = sorted({pins[m] for m in members})
+            if not pts or not Bounds.of(pts).intersects(vis):
+                continue
             if net == S.GROUND:
                 for gx, gy in pts:
                     p.save(); p.translate(self.to_px(gx, gy)); ground_symbol(p, self.u); p.restore()
@@ -383,6 +449,8 @@ class SchematicView(QWidget):
         # components
         for c in self.circuit.components:
             ref = c.ref.upper()
+            if visible is not None and ref not in visible:
+                continue
             x, y, rot = self.layout[ref]
             chosen = self.selection.has(ref)
             p.save()
@@ -411,6 +479,8 @@ class SchematicView(QWidget):
         # pins and net names
         named_done = set()
         for (ref, pin), (gx, gy) in pins.items():
+            if not vis.contains(gx, gy):
+                continue
             comp = next(c for c in self.circuit.components if c.ref.upper() == ref)
             net = comp.pins[pin]
             where = self.to_px(gx, gy)
@@ -445,6 +515,28 @@ class SchematicView(QWidget):
             p.setPen(QPen(accent, 2))
             draw_symbol(p, self.tool.split(":", 1)[1], self.u, style=self.style)
             p.restore()
+        mm = self._minimap()
+        if mm is not None:
+            mx, my, mw, mh = mm.rect
+            p.save()
+            p.setClipRect(QRectF(mx, my, mw, mh))
+            p.setPen(QPen(QColor(tk.hairline), 1))
+            p.setBrush(QColor(tk.card))
+            p.drawRect(QRectF(mx, my, mw, mh))
+            p.setPen(Qt.PenStyle.NoPen)
+            p.setBrush(dim)
+            for c in self.circuit.components:
+                ref = c.ref.upper()
+                if ref not in self.layout:
+                    continue
+                x, y, _ = self.layout[ref]
+                dx, dy, dw, dh = mm.device_box(Bounds(x - 2, y - 2, x + 2, y + 2))
+                p.drawRect(QRectF(dx, dy, max(dw, 1.5), max(dh, 1.5)))
+            p.setBrush(Qt.BrushStyle.NoBrush)
+            p.setPen(QPen(accent, 1.2))
+            vx, vy, vw, vh = mm.view_rect()
+            p.drawRect(QRectF(vx, vy, vw, vh))
+            p.restore()
         p.end()
 
     # -- mouse -----------------------------------------------------------------------------------
@@ -454,6 +546,9 @@ class SchematicView(QWidget):
         if e.button() == Qt.MouseButton.MiddleButton:
             self._panning = pt
             self._auto_fit = False
+            return
+        if e.button() == Qt.MouseButton.LeftButton and self._minimap_jump(pt):
+            self._minimap_drag = True
             return
         if self.circuit is None:
             return
@@ -509,6 +604,9 @@ class SchematicView(QWidget):
     def mouseMoveEvent(self, e) -> None:  # noqa: N802 - Qt override
         pt = e.position()
         self._cursor = pt
+        if self._minimap_drag:
+            self._minimap_jump(pt)
+            return
         if self._panning is not None:
             self.viewport.pan_by(pt.x() - self._panning.x(), pt.y() - self._panning.y())
             self._panning = pt
@@ -525,6 +623,9 @@ class SchematicView(QWidget):
         self.update()
 
     def mouseReleaseEvent(self, e) -> None:  # noqa: N802 - Qt override
+        if self._minimap_drag:
+            self._minimap_drag = False
+            return
         if e.button() == Qt.MouseButton.MiddleButton:
             self._panning = None
             return
