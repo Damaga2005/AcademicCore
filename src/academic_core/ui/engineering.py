@@ -265,7 +265,8 @@ class EngineeringPanel(QWidget):
         self.btn_cut.setEnabled(on and n_sel > 0)
         self.btn_paste.setEnabled(on and bool(self._clipboard))
         for code, b in self.schematic.palette.arrange_buttons.items():
-            need = 1 if code.startswith("mirror") else (2 if code.startswith("align") else 3)
+            need = 1 if (code.startswith("mirror") or code.startswith("snap")) else (
+                2 if (code.startswith("align") or code.startswith("space")) else 3)
             b.setEnabled(on and n_sel >= need)
 
     # -- projects ---------------------------------------------------------------------------
@@ -526,7 +527,7 @@ class EngineeringPanel(QWidget):
             self._edit(E.mueve, E.Seleccion(frozenset(refs)), dx, dz)
 
     def _arrange(self, code: str) -> None:
-        """Align, distribute or mirror the selection as one reversible step (A3)."""
+        """Align, distribute, space, snap or mirror the selection as one reversible step (A3)."""
         refs = self.schematic.canvas.selected_refs
         if not refs:
             return
@@ -537,6 +538,34 @@ class EngineeringPanel(QWidget):
             self._edit(lambda c: S.distribute(c, refs, arg))
         elif kind == "mirror":
             self._edit(lambda c: S.mirror(c, refs, arg))
+        elif kind == "space":
+            gap = self._ask_int("Separación", "Hueco entre cuerpos (unidades de rejilla)", "2", "Repartir")
+            if gap is not None:
+                self._edit(lambda c: S.space(c, refs, arg, gap))
+        elif kind == "snap":
+            step = self._ask_int("Rejilla", "Paso de rejilla", "4", "Alinear", minimum=1)
+            if step is not None:
+                self._edit(lambda c: S.snap(c, refs, step))
+
+    def _ask_int(self, title: str, label: str, default: str, primary: str,
+                 minimum: int = 0) -> int | None:
+        """Ask for a whole number (>= ``minimum``) with the app's form; None if cancelled.
+
+        ``_edit`` never opens modals of its own, so a bad value fails here as
+        a plain message instead of a traceback.
+        """
+        v = prompt_form(self, title, [("n", label, default, "text")], primary=primary)
+        if not v:
+            return None
+        try:
+            n = int(str(v["n"]).strip())
+        except (TypeError, ValueError):
+            show_ui_error(self, ValueError("escribe un número entero"), title)
+            return None
+        if n < minimum:
+            show_ui_error(self, ValueError(f"el número debe ser {minimum} o más"), title)
+            return None
+        return n
 
     def _sch_edit(self, ref: str) -> None:
         """Double click: change the value, or the model parameters of a semiconductor."""

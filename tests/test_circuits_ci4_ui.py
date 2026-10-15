@@ -328,3 +328,52 @@ def test_the_e_key_asks_for_a_mirror(qtbot, core):
     with qtbot.waitSignal(v.arrange_requested) as got:
         QTest.keyClick(v, Qt.Key.Key_E, Qt.KeyboardModifier.ShiftModifier)
     assert got.args == ["mirror:v"]
+
+
+def test_space_and_snap_buttons_unlock_with_the_selection(qtbot, core):
+    panel = _panel(qtbot, core, _two_resistors(core))
+    btns = panel.schematic.palette.arrange_buttons
+    assert {"space:h", "space:v", "snap:g"} <= set(btns)
+    assert not btns["space:h"].isEnabled() and not btns["snap:g"].isEnabled()
+    panel.schematic.canvas.select_all()
+    assert btns["space:h"].isEnabled() and btns["snap:g"].isEnabled()
+
+
+def test_spacing_asks_for_the_gap_and_is_one_undoable_step(qtbot, core, monkeypatch):
+    from academic_core.application import schematic as S
+    import academic_core.ui.engineering as eng
+    panel = _panel(qtbot, core, _two_resistors(core))
+    monkeypatch.setattr(eng, "prompt_form", lambda *a, **k: {"n": "10"})
+    monkeypatch.setattr(eng, "show_ui_error",
+                        lambda *a, **k: (_ for _ in ()).throw(AssertionError(str(a[1]))))
+    panel.schematic.canvas.select_all()
+    panel.schematic.palette.arrange_buttons["space:h"].click()
+    c = _stored(core)
+    assert S._body(c, "R2")[0] - S._body(c, "R1")[2] == 10
+    panel._undo()
+    back = _stored(core)
+    assert S._body(back, "R2")[0] - S._body(back, "R1")[2] != 10
+
+
+def test_snapping_asks_for_the_step_and_moves_on_the_grid(qtbot, core, monkeypatch):
+    import academic_core.ui.engineering as eng
+    panel = _panel(qtbot, core, _two_resistors(core))
+    monkeypatch.setattr(eng, "prompt_form", lambda *a, **k: {"n": "4"})
+    monkeypatch.setattr(eng, "show_ui_error",
+                        lambda *a, **k: (_ for _ in ()).throw(AssertionError(str(a[1]))))
+    panel.schematic.canvas.select_all()
+    panel.schematic.palette.arrange_buttons["snap:g"].click()
+    r2 = next(x for x in _stored(core).components if x.ref == "R2")
+    assert (r2.metadata["x"], r2.metadata["y"]) == (16, 4)   # 14 → 16 on a step-4 grid
+
+
+def test_a_bad_gap_value_leaves_the_circuit_alone(qtbot, core, monkeypatch):
+    import academic_core.ui.engineering as eng
+    panel = _panel(qtbot, core, _two_resistors(core))
+    monkeypatch.setattr(eng, "prompt_form", lambda *a, **k: {"n": "ocho"})
+    errores = []
+    monkeypatch.setattr(eng, "show_ui_error", lambda *a, **k: errores.append(a[1]))
+    panel.schematic.canvas.select_all()
+    antes = _stored(core).to_storage()
+    panel.schematic.palette.arrange_buttons["space:h"].click()
+    assert errores and _stored(core).to_storage() == antes

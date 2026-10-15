@@ -182,6 +182,55 @@ def test_arrange_rejects_an_unknown_axis(core):
             call()
 
 
+def test_space_sets_a_fixed_gap_and_keeps_the_first(core):
+    from academic_core.application import schematic as S
+    c = _place(core, _two_r(core, 0, 0, 30, 0), "R", 8, 0)  # R1 (0,0), R2 (30,0), R3 (8,0)
+    c = S.space(c, ["R1", "R2", "R3"], "h", 4)
+    box = {r: S._body(c, r) for r in ("R1", "R2", "R3")}
+    assert S.placement(_at_ref(c, "R1")) == (0, 0, 0)          # the first stays
+    assert box["R3"][0] - box["R1"][2] == 4
+    assert box["R2"][0] - box["R3"][2] == 4
+
+
+def test_space_with_zero_gap_makes_the_bodies_touch(core):
+    from academic_core.application import schematic as S
+    c = S.space(_two_r(core, 0, 0, 40, 0), ["R1", "R2"], "h", 0)
+    b1, b2 = S._body(c, "R1"), S._body(c, "R2")
+    assert b2[0] == b1[2]
+
+
+def test_space_rejects_a_negative_gap(core):
+    from academic_core.application import schematic as S
+    with pytest.raises(ValueError):
+        S.space(_two_r(core), ["R1", "R2"], "h", -1)
+
+
+def test_space_with_one_part_is_a_no_op(core):
+    from academic_core.application import schematic as S
+    c = _place(core, core.engineering.new_circuit("t"), "R", 4, 4)
+    assert S.space(c, ["R1"], "h", 6).to_storage() == c.to_storage()
+
+
+def test_snap_pulls_the_anchors_onto_the_step(core):
+    from academic_core.application import schematic as S
+    c = _two_r(core, 3, 5, 11, 9)  # anchors off the step-4 grid
+    c = S.snap(c, ["R1", "R2"], 4)
+    assert S.placement(_at_ref(c, "R1")) == (4, 4, 0)
+    assert S.placement(_at_ref(c, "R2")) == (12, 8, 0)
+
+
+def test_snap_step_one_is_a_no_op(core):
+    from academic_core.application import schematic as S
+    c = _two_r(core, 3, 5, 11, 9)
+    assert S.snap(c, ["R1", "R2"], 1).to_storage() == c.to_storage()
+
+
+def test_snap_rejects_a_bad_step(core):
+    from academic_core.application import schematic as S
+    with pytest.raises(ValueError):
+        S.snap(_two_r(core), ["R1"], 0)
+
+
 # -- canvas gestures -----------------------------------------------------------------------------------
 def _view(qtbot, core, circuit):
     from academic_core.ui.schematic import SchematicView

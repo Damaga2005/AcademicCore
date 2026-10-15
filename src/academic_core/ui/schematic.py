@@ -685,7 +685,10 @@ class SchematicPalette(QScrollArea):
                 ("distribute:h", "Repartir ⇹", "Repartir en horizontal (3 o más)"),
                 ("distribute:v", "Repartir ⇳", "Repartir en vertical (3 o más)"),
                 ("mirror:h", "Espejo ↔", "Reflejar izquierda-derecha (E)"),
-                ("mirror:v", "Espejo ↕", "Reflejar arriba-abajo (Mayús+E)")):
+                ("mirror:v", "Espejo ↕", "Reflejar arriba-abajo (Mayús+E)"),
+                ("space:h", "Hueco ↔", "Repartir con un hueco fijo en horizontal (pide la separación)"),
+                ("space:v", "Hueco ↕", "Repartir con un hueco fijo en vertical (pide la separación)"),
+                ("snap:g", "A rejilla", "Llevar los anclajes a la rejilla (pide el paso)")):
             b = QPushButton(text)
             b.setProperty("role", "section")
             b.setAccessibleName(tip)

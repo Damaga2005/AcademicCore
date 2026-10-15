@@ -176,6 +176,12 @@ def _body(circuit: Circuit, ref: str) -> tuple[int, int, int, int]:
     return min(xs), min(ys), max(xs), max(ys)
 
 
+def _snap(value: int, step: int) -> int:
+    """Nearest multiple of ``step`` (ties round away from zero, no banker's surprise)."""
+    q, r = divmod(value, step)
+    return (q + 1) * step if 2 * r >= step else q * step
+
+
 ALIGN_EDGES = ("left", "right", "top", "bottom", "cx", "cy")
 DISTRIBUTE_AXES = ("h", "v")
 
@@ -241,6 +247,60 @@ def distribute(circuit: Circuit, refs, axis: str) -> Circuit:
         x, y, _rot = placement(_get(out, r)) or layout(out)[r]
         delta = round(lo + step * i) - round(centre[r])
         out = move(out, r, x + delta, y) if axis == "h" else move(out, r, x, y + delta)
+    return out
+
+
+def space(circuit: Circuit, refs, axis: str, gap: int) -> Circuit:
+    """Separate the selection by a fixed gap between bodies, first one still.
+
+    ``axis`` is ``h`` or ``v``; ``gap`` is the empty space between adjacent
+    bodies in grid units (0 makes them touch). Parts are ordered by their
+    leading edge; the first stays put and each following one is placed a
+    ``gap`` after the previous one's trailing edge.
+    """
+    if axis not in DISTRIBUTE_AXES:
+        raise ValueError(f"reparto desconocido: {axis!r}")
+    if not isinstance(gap, int) or gap < 0:
+        raise ValueError("el hueco es un entero de rejilla ≥ 0")
+    refs = [r.upper() for r in refs]
+    if len(refs) < 2:
+        return circuit
+    box = {r: _body(circuit, r) for r in refs}
+    order = sorted(refs, key=lambda r: (box[r][0] if axis == "h" else box[r][1], r))
+    out = circuit
+    cursor: int | None = None
+    for r in order:
+        left, top, right, bottom = box[r]
+        x, y, _rot = placement(_get(out, r)) or layout(out)[r]
+        if cursor is None:                       # the first stays and sets the cursor
+            cursor = right if axis == "h" else bottom
+            continue
+        if axis == "h":
+            out = move(out, r, x + (cursor + gap - left), y)
+            cursor = cursor + gap + (right - left)
+        else:
+            out = move(out, r, x, y + (cursor + gap - top))
+            cursor = cursor + gap + (bottom - top)
+    return out
+
+
+def snap(circuit: Circuit, refs, step: int = 1) -> Circuit:
+    """Pull the selection's anchors onto multiples of ``step`` (align to the grid).
+
+    Positions already are whole grid units, so ``step=1`` is a no-op; a
+    coarser ``step`` (4, 8...) tidies a messy drawing onto a visible grid.
+    """
+    if not isinstance(step, int) or step < 1:
+        raise ValueError("el paso de rejilla es un entero ≥ 1")
+    refs = [r.upper() for r in refs]
+    if not refs:
+        return circuit
+    out = circuit
+    for r in refs:
+        x, y, _rot = placement(_get(out, r)) or layout(out)[r]
+        nx, ny = _snap(x, step), _snap(y, step)
+        if (nx, ny) != (x, y):
+            out = move(out, r, nx, ny)
     return out
 
 

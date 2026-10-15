@@ -32,11 +32,12 @@ y el conmutador IEC/ANSI.
 | DRC en vivo | ✔ | se puebla con `editor.drc`; aparece y desaparece `E-SIN-REF` |
 | Estilo IEC/ANSI en el panel | ✔ | el botón cambia `canvas.style` y el glifo del resistor |
 | Alinear/repartir la selección (A3) | ✔ | botones en la paleta; por cuerpo, no por ancla; un paso deshacible |
+| Repartir con hueco y a rejilla (A3) | ✔ | `S.space` (hueco fijo) y `S.snap` (paso), con diálogo; un paso deshacible |
 | Espejo por lote (A3) | ✔ | tecla `E`/Mayús+`E` y botón; viaja en `circuits/1` (`mirror`) |
 
 **Pruebas nuevas**: `tests/test_canvas_contract.py` (20) y
-`tests/test_circuits_ci4_ui.py` (22), más `tests/test_circuits_ci4.py`
-ampliada a 35 y `tests/test_schematic_editor.py` a 25 (formato del espejo y
+`tests/test_circuits_ci4_ui.py` (26), más `tests/test_circuits_ci4.py`
+ampliada a 35 y `tests/test_schematic_editor.py` a 32 (formato del espejo y
 las operaciones de A3). Las 63 existentes de lienzo y panel siguen verdes.
 
 ## 2. Decisiones
@@ -73,9 +74,10 @@ las operaciones de A3). Las 63 existentes de lienzo y panel siguen verdes.
    aula; el rendimiento de §7.12 es de CI-4/CI-7).
 4. **El historial no sobrevive a recargar la app.** Vive en el panel; el
    autoguardado y el versionado de §7.13 son de otra ola.
-5. **Alinear/repartir sin diálogo.** Alinean por borde o centro y reparten
-   entre los dos extremos (3 o más); no hay diálogo de separación fija,
-   alinear a rejilla ni «distribuir con hueco» (§7.2 y siguientes olas).
+5. **Arreglo sobre el conjunto, sin objeto clave.** Alinear/repartir operan
+   sobre la selección (extremos, hueco fijo y paso de rejilla a elegir); no
+   hay «alinear a la primera pieza» ni «repartir ajustando al extremo». Son
+   variantes de §7.2 y siguientes olas.
 6. **El portapapeles es texto `circuits/1`.** Va al portapapeles del sistema
    y vuelve; pegar dos veces el mismo bloque lo cablea igual (decisión de la
    ola 1). No hay «pegado especial».
@@ -130,5 +132,17 @@ tercero añade un dato de dibujo al modelo.
    lienzo dibuja el reflejo con `scale(±1)` bajo la rotación y la tecla `E`
    (Mayús+`E` vertical) pide el espejo. Todo pasa por `_arrange` → un paso
    de deshacer.
-6. **Sin cifras nuevas en `circuits/1`.** El `mirror` es opcional: los
+6. **Repartir con hueco fijo.** `S.space(circuito, refs, axis, gap)` ordena
+   por borde de ataque, deja quieta la primera y coloca cada siguiente a
+   `gap` rejillas del borde trasero de la anterior (hueco cuerpo a cuerpo,
+   no centro a centro); `gap = 0` las hace tocarse.
+7. **Alinear a rejilla.** `S.snap(circuito, refs, step)` lleva los anclajes
+   al múltiplo de `step` más cercano; `step = 1` es no-operación (las
+   posiciones ya son enteras), un paso grueso (4, 8…) ordena un dibujo
+   desordenado sobre una rejilla visible.
+8. **UI del hueco y la rejilla.** Dos botones más («Hueco ↔/↕» y «A
+   rejilla») piden el número con el formulario de la app (`_ask_int`
+   valida entero y mínimo) y aplican por `_arrange` → un paso de deshacer.
+   Un valor inválido no toca el circuito.
+9. **Sin cifras nuevas en `circuits/1`.** El `mirror` es opcional: los
    esquemas que no reflejan nada se serializan igual que antes.
