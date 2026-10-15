@@ -252,6 +252,7 @@ OPERACIONES: dict[str, Callable[[dict[str, Any], Trace], dict[str, Any]]] = {
     "calculadora_emissio_superficial_corrent": ones_electromagnetiques_motor.calculadora_emissio_superficial_corrent,
     "calculadora_sensors_triangulacio_multicami": ones_electromagnetiques_motor.calculadora_sensors_triangulacio_multicami,
     "calculadora_camps_curvilinis_i_vectors": ones_electromagnetiques_motor.calculadora_camps_curvilinis_i_vectors,
+    "calculadora_polaritzacio_i_cascada_retardadors": ones_electromagnetiques_motor.calculadora_polaritzacio_i_cascada_retardadors,
 
     # 25. Motores Físicos Universales y Paramétricos (Electromagnetismo Básico e Intermedio)
     "calculadora_electrostatica_continua_simetries": electromagnetisme_motor.calculadora_electrostatica_continua_simetries,

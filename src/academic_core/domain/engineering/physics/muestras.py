@@ -978,6 +978,18 @@ MUESTRAS: dict[str, dict[str, Any]] = {
         "v": [3.0, 4.0, 0.0],
         "u": [1.0, 0.0, 0.0],
     },
+    "calculadora_polaritzacio_i_cascada_retardadors": {
+        "k_vec": [0.0, 0.0, 1.0],
+        "campo_E": {
+            "Ex": {"re": 1.0, "im": 0.0},
+            "Ey": {"re": 0.0, "im": -2.0},
+            "Ez": {"re": 0.0, "im": 0.0},
+        },
+        "elementos_opticos": [
+            {"tipo": "polarizador", "angulo_deg": 30.0},
+            {"tipo": "retardador", "eje_rapido_deg": 45.0, "retardo": "lambda/4"},
+        ],
+    },
     "calculadora_electrostatica_continua_simetries": {
         "simetria": "esferica",
         "radio_exterior_m": 0.1,
