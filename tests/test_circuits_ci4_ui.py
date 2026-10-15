@@ -458,21 +458,37 @@ def _block(core, x=4, y=4):
     return S.place_block(core.engineering.new_circuit("t"), sheet, x, y)
 
 
-def test_a_blocks_box_clears_its_pins_and_keeps_a_minimum_height():
-    from academic_core.ui.schematic import block_box
-    assert block_box([("in", "l"), ("mid", "l"), ("out", "r")]) == (-3.0, -1.7, 3.0, 1.7)
-    assert block_box([("a", "l")]) == (-3.0, -1.0, 3.0, 1.0)      # one pin: the minimum
-    assert block_box([("a", "l"), ("b", "l"), ("c", "l")]) == (-3.0, -2.7, 3.0, 2.7)
+def test_a_blocks_body_clears_its_pins_and_keeps_a_minimum_height():
+    from academic_core.ui.schematic import BLOCK_BODY, BLOCK_COLUMN, block_box
+    assert block_box([("in", "l"), ("mid", "l"), ("out", "r")]) == (-BLOCK_BODY, -1.7, BLOCK_BODY, 1.7)
+    assert block_box([("a", "l")]) == (-BLOCK_BODY, -1.0, BLOCK_BODY, 1.0)   # one pin: the minimum
+    assert block_box([("a", "l"), ("b", "l"), ("c", "l")]) == (-BLOCK_BODY, -2.7, BLOCK_BODY, 2.7)
+    assert BLOCK_BODY < BLOCK_COLUMN                       # the pins stick out past the body
+
+
+def test_a_blocks_pins_stub_out_from_the_body(core):
+    from academic_core.ui.schematic import block_pins
+    x = _block(core).components[0]
+    por_nombre = {pin: (lado, punto, borde) for pin, lado, punto, borde in block_pins(x, (4, 4, 0))}
+    assert set(por_nombre) == {"in", "mid", "out"}
+    lado, punto, borde = por_nombre["in"]
+    assert lado == "e" and punto == (1.0, 3.0)             # the pin is on the left column...
+    assert borde[1] == 3.0 and borde[0] == pytest.approx(1.6)   # ...and the body edge is 0.6 in
+    assert abs(punto[0] - borde[0]) == pytest.approx(0.6)
+    lado, punto, borde = por_nombre["out"]
+    assert lado == "w" and punto == (7.0, 4.0) and borde[0] == pytest.approx(6.4)
 
 
 def test_a_block_labels_its_sheet_reference_and_pins(core):
     from academic_core.ui.schematic import block_labels
     x = _block(core).components[0]
     por_rol = {r: (t, p, s) for t, p, s, r in block_labels(x, (4, 4, 0))}
-    assert por_rol["sheet"][0] == "div" and por_rol["sheet"][1] == (4.0, 4.0)
-    assert por_rol["ref"][0] == "X1" and por_rol["ref"][1][1] < 4 - 1.7   # above the box
+    assert por_rol["sheet"][0] == "div" and por_rol["sheet"][1] == pytest.approx((4.0, 1.5))
+    assert por_rol["ref"][0] == "X1" and por_rol["ref"][1] == pytest.approx((4.0, 0.6))
+    # the reference stacks above the sheet name, which sits above the body (top at 4 - 1.7)
+    assert por_rol["ref"][1][1] < por_rol["sheet"][1][1] < 4 - 1.7
     pines = {t: s for t, _p, s, r in block_labels(x, (4, 4, 0)) if r == "pin"}
-    assert pines == {"in": "e", "mid": "e", "out": "w"}   # left edge inside right, right edge inside left
+    assert pines == {"in": "e", "mid": "e", "out": "w"}   # reads inwards from its own edge
 
 
 def test_a_rotated_or_mirrored_block_still_labels_its_pins_inside(core):
@@ -481,6 +497,11 @@ def test_a_rotated_or_mirrored_block_still_labels_its_pins_inside(core):
     x = _block(core).components[0]
     girado = {t: s for t, _p, s, r in block_labels(x, (4, 4, 90)) if r == "pin"}
     assert girado == {"in": "s", "mid": "s", "out": "n"}   # the columns became rows
+    # the name and reference become two lines beside a turned block, clear of the pins
+    por_rol = {r: (p, s) for _t, p, s, r in block_labels(x, (4, 4, 90))}
+    assert por_rol["sheet"][0][0] == pytest.approx(6.5) and por_rol["sheet"][1] == "e"
+    assert por_rol["ref"][0][0] == por_rol["sheet"][0][0]              # both left-aligned...
+    assert por_rol["ref"][0][1] < por_rol["sheet"][0][1]              # ...reference on top
     md = dict(x.metadata, mirror="h")
     espejo = Component(x.ref, x.type, None, dict(x.pins),
                        {"sheet": "div", "pins": [["in", "l"], ["mid", "l"], ["out", "r"]]}, md)

@@ -2,12 +2,13 @@
 
 ## 2026-10-15 — Circuits CI-4 (A1 ola 2): el símbolo fino del bloque
 
-Primera mitad de la ola de edición de bloques (§7.7): un bloque ya se dibuja como un símbolo de verdad, con la caja al tamaño de su interfaz y sus etiquetas. Sigue **sin gestos** de edición (crear desde la selección, entrar/salir, comparar versiones).
+Primera mitad de la ola de edición de bloques (§7.7): un bloque ya se dibuja como un símbolo de verdad, con cuerpo a la medida, rabillos, relleno y jerarquía de rótulos. Sigue **sin gestos** de edición (crear desde la selección, entrar/salir, comparar versiones).
 
-- **Caja por interfaz**: `block_box(iface)` dimensiona la caja desde los pines (columnas a ±3, alto que despeja la fila más externa, con mínimo para el nombre); `draw_symbol` gana un `iface` opcional y sin él cae a la caja mínima, así que el icono, la vista previa y los demás símbolos no cambian.
-- **Texto sin girar**: el nombre de la hoja (centro), la referencia (encima) y los nombres de pin (dentro, junto a su borde) se pintan aparte, desde las posiciones absolutas (`block_labels`), de modo que un bloque rotado o reflejado se lee igual.
-- **Solo dibujo**: `block_labels` son datos sin Qt (texto, punto en rejillas, lado y papel), así que la colocación se prueba sin pintar; ni el dominio ni `circuits/1` se tocan.
-- Pruebas: `test_circuits_ci4_ui.py` (36, +4). Gate `GATE-CIRCUITS-LAB-CI4-2.md` §9.
+- **Cuerpo por interfaz, con rabillos**: `block_box(iface)` deja los pines en las columnas ±3, retira el cuerpo a ±2.4 y el hueco se dibuja como un rabillo (igual que los demás símbolos llevan de su cuerpo al pin); el alto despeja la fila de pin más externa con un margen y nunca baja de una rejilla. `draw_symbol` gana un `iface` opcional y sin él cae al cuerpo mínimo, así que el icono, la vista previa y los demás símbolos no cambian.
+- **Se lee como un bloque**: el cuerpo va relleno con el tono de superficie (tapa la rejilla de puntos y lo separa de las piezas primitivas); la referencia, con la letra grande y el color de la pieza, y el nombre de la hoja y los pines, con la pequeña y apagada.
+- **Texto sin girar**: el cuerpo gira y se refleja con la pieza, pero el texto se coloca aparte (`block_pins`/`block_labels`) y se lee siempre en horizontal. Referencia y nombre van encima del cuerpo en el marco de la pieza: de pie se apilan sobre él y girado un cuarto se leen como dos líneas a su lado, siempre lejos de los pines (que viven en las columnas locales). Cada nombre de pin cae dentro, junto a su borde, y el de la hoja se acorta si no cabe.
+- **Solo dibujo**: `block_pins`/`block_labels` son datos sin Qt (texto, punto, lado y papel), así que la colocación se prueba sin pintar; ni el dominio ni `circuits/1` se tocan.
+- Pruebas: `test_circuits_ci4_ui.py` (37, +5). Gate `GATE-CIRCUITS-LAB-CI4-2.md` §9.
 
 ## 2026-10-15 — Circuits CI-4 (A1 ola 1): bloques, dominio y formato
 

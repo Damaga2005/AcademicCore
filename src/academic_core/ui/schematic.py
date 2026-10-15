@@ -38,52 +38,94 @@ MINIMAP_H = 120
 MINIMAP_PAD = 10     # distance to the widget's corner
 
 # -- blocks (a sub-sheet seen as one symbol, §7.7) ----------------------------------------------------
-BLOCK_COLUMN = 3.0     # pin columns in the component's frame (see application.schematic)
-BLOCK_MARGIN = 0.7     # clearance from the outermost pin row to the box edge
-BLOCK_MIN_HALF = 1.0   # smallest half-height, so the sheet name fits inside
-BLOCK_REF_PAD = 1.2    # how far above the box the reference sits
+BLOCK_COLUMN = 3.0     # where a pin meets a wire: its column in the piece's frame
+BLOCK_STUB = 0.6       # length of the lead drawn from the body out to that column
+BLOCK_BODY = BLOCK_COLUMN - BLOCK_STUB   # half-width of the body (2.4; the stub fills the gap)
+BLOCK_MARGIN = 0.7     # clearance from the outermost pin row to the body edge
+BLOCK_MIN_HALF = 1.0   # smallest half-height, so the body is never a bare line
+BLOCK_SHEET_GAP = 0.8  # the sheet name sits this far off the body edge
+BLOCK_LINE = 0.9       # ...and the reference this much further out (the two stack)
 
 
 def block_box(iface) -> tuple[float, float, float, float]:
-    """Box of a block in grid units, from its pin interface (before rotating).
+    """The drawn body of a block in grid units, from its pin interface.
 
-    Pins sit on the left (``x = -3``) or right (``x = +3``) column of the
-    component's own frame, so the box edges pass through those columns and the
-    box just clears the outermost pin row. Kept in step with
-    ``application.schematic._block_offsets``.
+    Pins sit on the ``BLOCK_COLUMN`` columns of the piece's own frame (see
+    ``application.schematic._block_offsets``); the body stops at ``BLOCK_BODY``
+    and the gap is a short stub, the way the other symbols lead from their body
+    out to their pins. The height clears the outermost pin row with a margin,
+    and never drops below one grid unit so the body is never a bare line.
     """
     izq = sum(1 for _n, lado in iface if lado == "l")
     der = sum(1 for _n, lado in iface if lado == "r")
     filas = max(izq, der, 1)
     medio = max(float(filas - 1) + BLOCK_MARGIN, BLOCK_MIN_HALF)
-    return (-BLOCK_COLUMN, -medio, BLOCK_COLUMN, medio)
+    return (-BLOCK_BODY, -medio, BLOCK_BODY, medio)
+
+
+def _block_frame(comp, pos) -> tuple[float, float]:
+    """Half-extents ``(hx, hy)`` of a block's body in the rotated frame."""
+    x0, y0, x1, y1 = block_box(block_interface(comp))
+    hx, hy = (x1 - x0) / 2.0, (y1 - y0) / 2.0
+    if (pos[2] // 90) % 4 in (1, 3):        # a quarter turn swaps the body sides
+        hx, hy = hy, hx
+    return hx, hy
+
+
+def block_pins(comp, pos) -> list[tuple[str, str, tuple[float, float], tuple[float, float]]]:
+    """``[(pin, side, pin_point, edge_point), ...]`` of a block, in grid units.
+
+    ``side`` is where the body lies from the pin: ``"e"``/``"w"`` for a pin
+    column (the stub is horizontal), ``"s"``/``"n"`` for a pin row once the
+    block is turned a quarter (the stub is vertical). ``edge_point`` is where
+    that stub meets the body. Laid out from the absolute pin positions, so
+    rotation and mirror come out right; each pin lies on the one axis that
+    leaves the body.
+    """
+    x, y, _rot = pos
+    hx, hy = _block_frame(comp, pos)
+    out = []
+    for pin, (gx, gy) in sorted(S.pin_positions(comp, pos).items()):
+        dx, dy = gx - x, gy - y
+        if abs(dx) > hx:                    # a pin column: outside the body sideways
+            lado = "e" if dx < 0 else "w"
+            borde = (x - hx, gy) if dx < 0 else (x + hx, gy)
+        else:                               # a pin row: the block is turned a quarter
+            lado = "s" if dy < 0 else "n"
+            borde = (gx, y - hy) if dy < 0 else (gx, y + hy)
+        out.append((pin, lado, (float(gx), float(gy)), borde))
+    return out
 
 
 def block_labels(comp, pos) -> list[tuple[str, tuple[float, float], str, str]]:
     """The annotations of a block: ``[(text, (gx, gy), side, role), ...]``.
 
-    ``side`` says where the text sits relative to its point: ``"e"`` puts it on
-    the right (the pin is on the left edge), ``"w"`` on the left, ``"s"`` below
-    (the pin is on the top edge), ``"n"`` above, and ``"c"`` centres it. So the
-    painter only has to turn grid into pixels. Everything is placed from the
-    absolute pin positions, so a rotated or mirrored block still reads. Roles
-    are ``"sheet"`` (inside the box), ``"ref"`` (above it) and ``"pin"``.
+    ``side`` says where the text sits relative to its point — ``"e"`` (to the
+    right), ``"w"`` (left) or ``"c"`` (centred) — so the painter only turns grid
+    into pixels. The reference and the sheet name go **above the body in the
+    piece's own frame**: upright they stack over it, and turned a quarter they
+    read as two lines at its side — either way they clear the pins, which always
+    live on the local columns. Each pin name sits on the body edge next to its
+    pin, reading inwards. Roles are ``"ref"``, ``"sheet"`` and ``"pin"``.
     """
-    pts = S.pin_positions(comp, pos)
     x, y, rot = pos
-    x0, y0, x1, y1 = block_box(block_interface(comp))
-    hx, hy = (x1 - x0) / 2.0, (y1 - y0) / 2.0
-    if (rot // 90) % 4 in (1, 3):        # a quarter turn swaps the box sides
-        hx, hy = hy, hx
-    bordes = {"e": x - hx, "w": x + hx, "s": y - hy, "n": y + hy}
-    out = []
+    medio = block_box(block_interface(comp))[3]        # the body extent, before turning
+    fuera = medio + BLOCK_SHEET_GAP                    # how far the near line clears the body
+    dx, dy = S.rotate_offset((0, -1), rot)             # where the piece's "up" points
+    if dx:                                             # turned a quarter: the label lies beside
+        ax = float(x + dx * fuera)
+        lado = "e" if dx > 0 else "w"
+        ref = (ax, y - BLOCK_LINE / 2.0)
+        abajo = (ax, y + BLOCK_LINE / 2.0)
+    else:                                              # upright (or upside down): stacked over
+        lado = "c"
+        ref = (float(x), float(y + dy * (fuera + BLOCK_LINE)))
+        abajo = (float(x), float(y + dy * fuera))
+    out = [(comp.ref.upper(), ref, lado, "ref")]
     sheet = str((comp.parameters or {}).get("sheet", ""))
     if sheet:
-        out.append((sheet, (float(x), float(y)), "c", "sheet"))
-    out.append((comp.ref.upper(), (float(x), y - hy - BLOCK_REF_PAD), "c", "ref"))
-    for pin, (gx, gy) in sorted(pts.items()):
-        lado = min(bordes, key=lambda k: abs(bordes[k] - (gx if k in "ew" else gy)))
-        out.append((pin, (float(gx), float(gy)), lado, "pin"))
+        out.append((sheet, abajo, lado, "sheet"))
+    out.extend((pin, borde, lado_pin, "pin") for pin, lado_pin, _punto, borde in block_pins(comp, pos))
     return out
 
 
@@ -175,10 +217,10 @@ def draw_symbol(p: QPainter, ctype: str, u: float, polarity: str = "",
             p.drawPath(path)
         seg(-0.1, -1, -0.1, 1); seg(0.1, -1, 0.1, 1)
     elif t == "X":
-        # Bloque (§7.7): la caja la dimensiona la interfaz de la instancia, con
-        # los pines en los bordes laterales. El nombre de la hoja, la referencia
-        # y las etiquetas de pin las pinta el lienzo aparte, sin girar (para que
-        # se lean con la pieza rotada o reflejada).
+        # Bloque (§7.7): el cuerpo lo dimensiona la interfaz de la instancia y
+        # el lienzo le da el relleno (trae el pincel puesto); los rabillos hasta
+        # el pin, el nombre de la hoja, la referencia y las etiquetas los pinta
+        # aparte, sin girar, para que se lean con la pieza rotada o reflejada.
         x0, y0, x1, y1 = block_box(iface or ())
         p.drawRect(QRectF(x0 * u, y0 * u, (x1 - x0) * u, (y1 - y0) * u))
 
@@ -453,34 +495,45 @@ class SchematicView(QWidget):
         hits = self._index.at(fx, fy)
         return hits[-1] if hits else None
 
-    def _draw_block_text(self, p: QPainter, comp, label_font: QFont,
-                         ink: QColor, dim: QColor) -> None:
-        """Sheet name, reference and pin names of a block, kept upright.
+    def _draw_block(self, p: QPainter, comp, label_font: QFont, pen: QPen,
+                    ink: QColor, dim: QColor) -> None:
+        """Leads, sheet name, reference and pin names of a block, kept upright.
 
-        The box comes from ``draw_symbol`` inside the piece's own frame, so it
-        turns and mirrors with it; this text is placed from the absolute pin
-        positions instead (``block_labels``), which keeps it readable whatever
-        the orientation. The sheet name sits inside the box, the reference just
-        above it and each pin name inside, next to its pin.
+        The body comes from ``draw_symbol`` inside the piece's own frame, so it
+        turns and mirrors with it; the leads and the text are placed from
+        ``block_pins``/``block_labels`` in absolute grid, which keeps them
+        readable whatever the orientation. The reference and the sheet name
+        stack above the body (in the piece's frame, so they clear the pins) and
+        each pin name reads inwards from its own edge.
         """
-        f = QFont(label_font)
-        f.setPointSizeF(max(7.0, label_font.pointSizeF() * 0.85))
-        p.setFont(f)
-        fm = QFontMetricsF(f)
-        asc, desc = fm.ascent(), fm.descent()
-        for text, (gx, gy), side, role in block_labels(comp, self.layout[comp.ref.upper()]):
+        pos = self.layout[comp.ref.upper()]
+        hx, _hy = _block_frame(comp, pos)
+        ancho = max(0.0, 2.0 * hx * self.u - 10.0)   # the sheet name never spills out of the body
+        p.setPen(pen)
+        for _pin, _lado, (gx, gy), (ex, ey) in block_pins(comp, pos):
+            p.drawLine(self.to_px(gx, gy), self.to_px(ex, ey))
+        ref_font = QFont(label_font)
+        small = QFont(label_font)
+        small.setPointSizeF(max(7.0, label_font.pointSizeF() * 0.85))
+        ref_fm, fm = QFontMetricsF(ref_font), QFontMetricsF(small)
+        for text, (gx, gy), side, role in block_labels(comp, pos):
             q = self.to_px(gx, gy)
-            w = fm.horizontalAdvance(text)
+            font, metrics = (ref_font, ref_fm) if role == "ref" else (small, fm)
+            p.setFont(font)
+            if role == "sheet" and metrics.horizontalAdvance(text) > ancho:
+                text = metrics.elidedText(text, Qt.TextElideMode.ElideMiddle, ancho)
+            w = metrics.horizontalAdvance(text)
+            asc, desc = metrics.ascent(), metrics.descent()
             if side == "c":
                 at = QPointF(q.x() - w / 2.0, q.y() + (asc - desc) / 2.0)
             elif side == "e":
-                at = QPointF(q.x() + 4.0, q.y() + (asc - desc) / 2.0)
+                at = QPointF(q.x() + 5.0, q.y() + (asc - desc) / 2.0)
             elif side == "w":
-                at = QPointF(q.x() - 4.0 - w, q.y() + (asc - desc) / 2.0)
+                at = QPointF(q.x() - 5.0 - w, q.y() + (asc - desc) / 2.0)
             elif side == "n":
-                at = QPointF(q.x() - w / 2.0, q.y() - 4.0)
-            else:  # "s": below the pin
-                at = QPointF(q.x() - w / 2.0, q.y() + asc + 4.0)
+                at = QPointF(q.x() - w / 2.0, q.y() - 5.0)
+            else:  # "s": below its pin, inside the body
+                at = QPointF(q.x() - w / 2.0, q.y() + asc + 5.0)
             p.setPen(ink if role == "ref" else dim)
             p.drawText(at, text)
 
@@ -553,15 +606,18 @@ class SchematicView(QWidget):
                 p.scale(-1, 1)
             elif mir == "v":
                 p.scale(1, -1)
-            p.setPen(QPen(accent if chosen else ink, 2.4 if chosen else 2))
+            pen = QPen(accent if chosen else ink, 2.4 if chosen else 2)
+            p.setPen(pen)
             es_bloque = c.type.upper() == BLOCK
+            if es_bloque:
+                p.setBrush(QColor(tk.hairline))   # a faint sheet fill inside the body
             draw_symbol(p, c.type, self.u, str((c.parameters or {}).get("polarity", "")),
                         style=self.style,
                         iface=block_interface(c) if es_bloque else None)
             p.restore()
             p.setFont(label_font)
             if es_bloque:
-                self._draw_block_text(p, c, label_font, accent if chosen else ink, dim)
+                self._draw_block(p, c, label_font, pen, accent if chosen else ink, dim)
                 continue
             pp = S.pin_positions(c, self.layout[ref]).values()
             vertical = (max(v[1] for v in pp) - min(v[1] for v in pp)) > (max(v[0] for v in pp) - min(v[0] for v in pp))
