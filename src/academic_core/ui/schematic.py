@@ -17,12 +17,15 @@ from __future__ import annotations
 import math
 
 from PySide6.QtCore import QPointF, QRectF, QSize, Qt, Signal
-from PySide6.QtGui import QColor, QFont, QIcon, QPainter, QPainterPath, QPen, QPixmap, QPolygonF
+from PySide6.QtGui import (
+    QColor, QFont, QFontMetricsF, QIcon, QPainter, QPainterPath, QPen, QPixmap, QPolygonF,
+)
 from PySide6.QtWidgets import (
     QButtonGroup, QFrame, QLabel, QPushButton, QScrollArea, QVBoxLayout, QWidget,
 )
 
 from academic_core.application import schematic as S
+from academic_core.domain.engineering.circuit import BLOCK, block_interface
 from academic_core.ui.canvas import MiniMap, Selection, SpatialIndex, Viewport, get_style, orthogonal
 from academic_core.ui.canvas.geometry import Bounds
 from academic_core.ui.canvas.styles import SymbolStyle
@@ -34,13 +37,64 @@ MINIMAP_W = 168      # mini-map corner, in device pixels
 MINIMAP_H = 120
 MINIMAP_PAD = 10     # distance to the widget's corner
 
+# -- blocks (a sub-sheet seen as one symbol, §7.7) ----------------------------------------------------
+BLOCK_COLUMN = 3.0     # pin columns in the component's frame (see application.schematic)
+BLOCK_MARGIN = 0.7     # clearance from the outermost pin row to the box edge
+BLOCK_MIN_HALF = 1.0   # smallest half-height, so the sheet name fits inside
+BLOCK_REF_PAD = 1.2    # how far above the box the reference sits
+
+
+def block_box(iface) -> tuple[float, float, float, float]:
+    """Box of a block in grid units, from its pin interface (before rotating).
+
+    Pins sit on the left (``x = -3``) or right (``x = +3``) column of the
+    component's own frame, so the box edges pass through those columns and the
+    box just clears the outermost pin row. Kept in step with
+    ``application.schematic._block_offsets``.
+    """
+    izq = sum(1 for _n, lado in iface if lado == "l")
+    der = sum(1 for _n, lado in iface if lado == "r")
+    filas = max(izq, der, 1)
+    medio = max(float(filas - 1) + BLOCK_MARGIN, BLOCK_MIN_HALF)
+    return (-BLOCK_COLUMN, -medio, BLOCK_COLUMN, medio)
+
+
+def block_labels(comp, pos) -> list[tuple[str, tuple[float, float], str, str]]:
+    """The annotations of a block: ``[(text, (gx, gy), side, role), ...]``.
+
+    ``side`` says where the text sits relative to its point: ``"e"`` puts it on
+    the right (the pin is on the left edge), ``"w"`` on the left, ``"s"`` below
+    (the pin is on the top edge), ``"n"`` above, and ``"c"`` centres it. So the
+    painter only has to turn grid into pixels. Everything is placed from the
+    absolute pin positions, so a rotated or mirrored block still reads. Roles
+    are ``"sheet"`` (inside the box), ``"ref"`` (above it) and ``"pin"``.
+    """
+    pts = S.pin_positions(comp, pos)
+    x, y, rot = pos
+    x0, y0, x1, y1 = block_box(block_interface(comp))
+    hx, hy = (x1 - x0) / 2.0, (y1 - y0) / 2.0
+    if (rot // 90) % 4 in (1, 3):        # a quarter turn swaps the box sides
+        hx, hy = hy, hx
+    bordes = {"e": x - hx, "w": x + hx, "s": y - hy, "n": y + hy}
+    out = []
+    sheet = str((comp.parameters or {}).get("sheet", ""))
+    if sheet:
+        out.append((sheet, (float(x), float(y)), "c", "sheet"))
+    out.append((comp.ref.upper(), (float(x), y - hy - BLOCK_REF_PAD), "c", "ref"))
+    for pin, (gx, gy) in sorted(pts.items()):
+        lado = min(bordes, key=lambda k: abs(bordes[k] - (gx if k in "ew" else gy)))
+        out.append((pin, (float(gx), float(gy)), lado, "pin"))
+    return out
+
 
 # -- symbols -----------------------------------------------------------------------------------------
 def draw_symbol(p: QPainter, ctype: str, u: float, polarity: str = "",
-                style: SymbolStyle | None = None) -> None:
+                style: SymbolStyle | None = None, iface=None) -> None:
     """Draw ``ctype`` centred on the origin; ``u`` is one grid unit in pixels. Pins sit at +-2u.
 
-    ``style`` only changes the glyphs that differ between standards (the resistor)."""
+    ``style`` only changes the glyphs that differ between standards (the resistor).
+    ``iface`` is a block's pin interface, which sizes its box; without one the
+    box is the smallest (§7.7)."""
     t = ctype.upper()
     est = style or get_style(None)
     line = p.drawLine
@@ -121,10 +175,12 @@ def draw_symbol(p: QPainter, ctype: str, u: float, polarity: str = "",
             p.drawPath(path)
         seg(-0.1, -1, -0.1, 1); seg(0.1, -1, 0.1, 1)
     elif t == "X":
-        # Bloque (§7.7): una caja con la interfaz a los lados. La caja fina,
-        # el nombre de la hoja y las etiquetas de pin llegan con la ola de
-        # edición; esta caja basta para pintar un esquema jerárquico guardado.
-        p.drawRect(QRectF(-3 * u, -1.8 * u, 6 * u, 3.6 * u))
+        # Bloque (§7.7): la caja la dimensiona la interfaz de la instancia, con
+        # los pines en los bordes laterales. El nombre de la hoja, la referencia
+        # y las etiquetas de pin las pinta el lienzo aparte, sin girar (para que
+        # se lean con la pieza rotada o reflejada).
+        x0, y0, x1, y1 = block_box(iface or ())
+        p.drawRect(QRectF(x0 * u, y0 * u, (x1 - x0) * u, (y1 - y0) * u))
 
 
 def ground_symbol(p: QPainter, u: float) -> None:
@@ -397,6 +453,37 @@ class SchematicView(QWidget):
         hits = self._index.at(fx, fy)
         return hits[-1] if hits else None
 
+    def _draw_block_text(self, p: QPainter, comp, label_font: QFont,
+                         ink: QColor, dim: QColor) -> None:
+        """Sheet name, reference and pin names of a block, kept upright.
+
+        The box comes from ``draw_symbol`` inside the piece's own frame, so it
+        turns and mirrors with it; this text is placed from the absolute pin
+        positions instead (``block_labels``), which keeps it readable whatever
+        the orientation. The sheet name sits inside the box, the reference just
+        above it and each pin name inside, next to its pin.
+        """
+        f = QFont(label_font)
+        f.setPointSizeF(max(7.0, label_font.pointSizeF() * 0.85))
+        p.setFont(f)
+        fm = QFontMetricsF(f)
+        asc, desc = fm.ascent(), fm.descent()
+        for text, (gx, gy), side, role in block_labels(comp, self.layout[comp.ref.upper()]):
+            q = self.to_px(gx, gy)
+            w = fm.horizontalAdvance(text)
+            if side == "c":
+                at = QPointF(q.x() - w / 2.0, q.y() + (asc - desc) / 2.0)
+            elif side == "e":
+                at = QPointF(q.x() + 4.0, q.y() + (asc - desc) / 2.0)
+            elif side == "w":
+                at = QPointF(q.x() - 4.0 - w, q.y() + (asc - desc) / 2.0)
+            elif side == "n":
+                at = QPointF(q.x() - w / 2.0, q.y() - 4.0)
+            else:  # "s": below the pin
+                at = QPointF(q.x() - w / 2.0, q.y() + asc + 4.0)
+            p.setPen(ink if role == "ref" else dim)
+            p.drawText(at, text)
+
     # -- painting --------------------------------------------------------------------------------
     def paintEvent(self, _e) -> None:  # noqa: N802 - Qt override
         from academic_core.ui.theme import current_tokens
@@ -467,9 +554,15 @@ class SchematicView(QWidget):
             elif mir == "v":
                 p.scale(1, -1)
             p.setPen(QPen(accent if chosen else ink, 2.4 if chosen else 2))
-            draw_symbol(p, c.type, self.u, str((c.parameters or {}).get("polarity", "")), style=self.style)
+            es_bloque = c.type.upper() == BLOCK
+            draw_symbol(p, c.type, self.u, str((c.parameters or {}).get("polarity", "")),
+                        style=self.style,
+                        iface=block_interface(c) if es_bloque else None)
             p.restore()
             p.setFont(label_font)
+            if es_bloque:
+                self._draw_block_text(p, c, label_font, accent if chosen else ink, dim)
+                continue
             pp = S.pin_positions(c, self.layout[ref]).values()
             vertical = (max(v[1] for v in pp) - min(v[1] for v in pp)) > (max(v[0] for v in pp) - min(v[0] for v in pp))
             centre = self.to_px(x, y)

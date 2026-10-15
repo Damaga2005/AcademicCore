@@ -443,3 +443,55 @@ def test_clicking_the_minimap_recentres_the_view(qtbot, core):
     QTest.mouseClick(v, Qt.MouseButton.LeftButton, pos=QPoint(int(x + w - 3), int(y + h / 2)))
     assert v._pan != before                # the click panned the view
     assert v.selected_refs == ()           # ...and did not select anything
+
+
+# -- the fine drawing of a block (A1, §7.7) -----------------------------------------------------------
+def _block(core, x=4, y=4):
+    """One circuit holding a single block instance whose sheet is a two-resistor divider."""
+    from academic_core.domain.engineering.circuit import Circuit, Component
+    from academic_core.domain.engineering.circuits.bloques import SubSheet
+    from academic_core.application import schematic as S
+    hoja = Circuit("div")
+    hoja.add(Component("R1", "R", None, {"1": "in", "2": "mid"}))
+    hoja.add(Component("R2", "R", None, {"1": "mid", "2": "out"}))
+    sheet = SubSheet("div", (("in", "l"), ("mid", "l"), ("out", "r")), hoja)
+    return S.place_block(core.engineering.new_circuit("t"), sheet, x, y)
+
+
+def test_a_blocks_box_clears_its_pins_and_keeps_a_minimum_height():
+    from academic_core.ui.schematic import block_box
+    assert block_box([("in", "l"), ("mid", "l"), ("out", "r")]) == (-3.0, -1.7, 3.0, 1.7)
+    assert block_box([("a", "l")]) == (-3.0, -1.0, 3.0, 1.0)      # one pin: the minimum
+    assert block_box([("a", "l"), ("b", "l"), ("c", "l")]) == (-3.0, -2.7, 3.0, 2.7)
+
+
+def test_a_block_labels_its_sheet_reference_and_pins(core):
+    from academic_core.ui.schematic import block_labels
+    x = _block(core).components[0]
+    por_rol = {r: (t, p, s) for t, p, s, r in block_labels(x, (4, 4, 0))}
+    assert por_rol["sheet"][0] == "div" and por_rol["sheet"][1] == (4.0, 4.0)
+    assert por_rol["ref"][0] == "X1" and por_rol["ref"][1][1] < 4 - 1.7   # above the box
+    pines = {t: s for t, _p, s, r in block_labels(x, (4, 4, 0)) if r == "pin"}
+    assert pines == {"in": "e", "mid": "e", "out": "w"}   # left edge inside right, right edge inside left
+
+
+def test_a_rotated_or_mirrored_block_still_labels_its_pins_inside(core):
+    from academic_core.domain.engineering.circuit import Component
+    from academic_core.ui.schematic import block_labels
+    x = _block(core).components[0]
+    girado = {t: s for t, _p, s, r in block_labels(x, (4, 4, 90)) if r == "pin"}
+    assert girado == {"in": "s", "mid": "s", "out": "n"}   # the columns became rows
+    md = dict(x.metadata, mirror="h")
+    espejo = Component(x.ref, x.type, None, dict(x.pins),
+                       {"sheet": "div", "pins": [["in", "l"], ["mid", "l"], ["out", "r"]]}, md)
+    volteado = {t: s for t, _p, s, r in block_labels(espejo, (4, 4, 0)) if r == "pin"}
+    assert volteado == {"in": "w", "mid": "w", "out": "e"}
+
+
+def test_a_block_paints_and_follows_its_sheet_name(qtbot, core):
+    c = _block(core)
+    v = _view(qtbot, core, c)
+    antes = v.grab().toImage()
+    v.circuit.components[0].parameters["sheet"] = "hoja_mas_larga"
+    v.repaint()
+    assert v.grab().toImage() != antes          # the sheet name and its width are really drawn

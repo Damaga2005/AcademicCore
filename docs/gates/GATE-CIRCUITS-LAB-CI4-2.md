@@ -40,9 +40,10 @@ y el conmutador IEC/ANSI.
 | Bloques: modelo y netlist (A1 ola 1) | ✔ | tipo `X` con pines por instancia; `block_interface`/`pin_order`; ida y vuelta |
 | Bloques: hoja, `.subckt` y aplanar (A1 ola 1) | ✔ | `SubSheet`, `subckt_text` y `aplanar` con límite y errores explicados |
 | Bloques en `circuits/1` (A1 ola 1) | ✔ | `pines`/`bloques` aditivos; sin ellos el JSON y el digest no cambian |
+| Bloques: símbolo fino (A1 ola 2) | ✔ | caja al tamaño de la interfaz; hoja, referencia y pines sin girar |
 
 **Pruebas nuevas**: `tests/test_canvas_contract.py` (23),
-`tests/test_circuits_ci4_ui.py` (32) y `tests/test_circuits_bloques.py` (25),
+`tests/test_circuits_ci4_ui.py` (36) y `tests/test_circuits_bloques.py` (25),
 más `tests/test_circuits_ci4.py` ampliada a 37 y
 `tests/test_schematic_editor.py` a 32 (formato del espejo y las operaciones
 de A3). Las 63 existentes de lienzo y panel siguen verdes.
@@ -267,3 +268,37 @@ dos instancias, anidamiento y sus tres errores, valores y parámetros
 conservados), el formato con bloques (ida y vuelta, digest, caso plano sin
 las claves nuevas, validaciones) y la colocación/pines del bloque. Sin
 regresiones: el lote de netlist, solver, formato, panel y lienzo sigue verde.
+
+## 9. A1 ola 2: dibujo fino del bloque (2026-10-15)
+
+La ola de edición de §7.7 empieza por lo que no decide nada: **pintar bien un
+bloque**. Ya viajaba en `circuits/1` y se dibujaba con una caja defensiva de
+tamaño fijo; ahora la caja la dimensiona la interfaz de la instancia y el
+símbolo lleva su nombre, su hoja y sus pines. Sigue **sin gestos**: no hay
+crear, entrar ni salir de la hoja; eso queda para el resto de la ola, junto
+con comparar versiones (§7.7).
+
+1. **La caja la dimensiona la interfaz.** `block_box(iface)` da la caja en
+   rejillas a partir de los pines: los laterales son las columnas del bloque
+   (±3, las mismas de `application.schematic`) y el alto despeja la fila de
+   pin más externa con un margen, con un mínimo para que el nombre quepa.
+   `draw_symbol` gana un parámetro opcional `iface` y usa esa caja; sin él
+   (icono, vista previa) cae a la caja mínima, así que los demás símbolos y
+   llamadas no cambian.
+2. **El texto no gira.** La caja se dibuja dentro del marco de la pieza (gira
+   y se refleja con ella), pero el nombre de la hoja, la referencia y los
+   nombres de pin se pintan **aparte**, desde las posiciones absolutas de los
+   pines (`block_labels`), de modo que un bloque rotado o reflejado se sigue
+   leyendo. Cada etiqueta de pin cae **dentro** de la caja, junto a su borde;
+   la referencia va encima y el nombre de la hoja en el centro.
+3. **Solo dibujo.** `block_labels` devuelve datos (texto, punto en rejillas,
+   lado y papel) sin Qt, así que la colocación se prueba sin pintar; el
+   lienzo solo traduce rejilla a píxeles. Ni el dominio ni el formato
+   `circuits/1` se tocan: esto es pintura.
+
+**Pruebas nuevas** (`tests/test_circuits_ci4_ui.py`, 4): la caja por interfaz
+(mínimo y filas), las etiquetas de hoja/referencia/pines de un bloque, que un
+bloque girado o reflejado conserva sus etiquetas dentro, y que el lienzo pinta
+y sigue el nombre de la hoja (dos pintadas difieren al cambiarlo). Sin
+regresiones: la suite de UI del lienzo pasa de 32 a 36 pruebas y el resto del
+lote sigue verde.

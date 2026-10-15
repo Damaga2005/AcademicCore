@@ -1,5 +1,14 @@
 # Changelog
 
+## 2026-10-15 — Circuits CI-4 (A1 ola 2): el símbolo fino del bloque
+
+Primera mitad de la ola de edición de bloques (§7.7): un bloque ya se dibuja como un símbolo de verdad, con la caja al tamaño de su interfaz y sus etiquetas. Sigue **sin gestos** de edición (crear desde la selección, entrar/salir, comparar versiones).
+
+- **Caja por interfaz**: `block_box(iface)` dimensiona la caja desde los pines (columnas a ±3, alto que despeja la fila más externa, con mínimo para el nombre); `draw_symbol` gana un `iface` opcional y sin él cae a la caja mínima, así que el icono, la vista previa y los demás símbolos no cambian.
+- **Texto sin girar**: el nombre de la hoja (centro), la referencia (encima) y los nombres de pin (dentro, junto a su borde) se pintan aparte, desde las posiciones absolutas (`block_labels`), de modo que un bloque rotado o reflejado se lee igual.
+- **Solo dibujo**: `block_labels` son datos sin Qt (texto, punto en rejillas, lado y papel), así que la colocación se prueba sin pintar; ni el dominio ni `circuits/1` se tocan.
+- Pruebas: `test_circuits_ci4_ui.py` (36, +4). Gate `GATE-CIRCUITS-LAB-CI4-2.md` §9.
+
 ## 2026-10-15 — Circuits CI-4 (A1 ola 1): bloques, dominio y formato
 
 Abre el límite «sin jerarquía» por su mitad de datos: un **bloque** ya es un componente, viaja en `circuits/1` y se puede aplanar. Sin UI de edición todavía (crear desde la selección, entrar/salir, símbolo fino).
