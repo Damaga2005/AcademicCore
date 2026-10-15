@@ -283,3 +283,48 @@ def test_plain_wheel_pans_and_ctrl_wheel_zooms(qtbot, core):
     z0 = v._zoom
     wheel(120, Qt.KeyboardModifier.ControlModifier)
     assert v._zoom > z0
+
+
+# -- A3: align / distribute / mirror from the panel ----------------------------------------------------
+def test_arrange_buttons_unlock_with_the_selection(qtbot, core):
+    panel = _panel(qtbot, core, _two_resistors(core))
+    btns = panel.schematic.palette.arrange_buttons
+    assert {"align:left", "distribute:h", "mirror:h"} <= set(btns)
+    assert not btns["align:left"].isEnabled() and not btns["mirror:h"].isEnabled()
+    panel.schematic.canvas.select_all()                      # two parts
+    assert btns["align:left"].isEnabled() and btns["mirror:h"].isEnabled()
+    assert not btns["distribute:h"].isEnabled()              # needs three
+
+
+def test_aligning_the_selection_is_one_undoable_step(qtbot, core):
+    from academic_core.application import schematic as S
+    panel = _panel(qtbot, core, _two_resistors(core))
+    panel.schematic.canvas.select_all()
+    panel.schematic.palette.arrange_buttons["align:left"].click()
+    c = _stored(core)
+    assert S._body(c, "R1")[0] == S._body(c, "R2")[0]
+    panel._undo()
+    back = _stored(core)
+    assert S._body(back, "R1")[0] != S._body(back, "R2")[0]
+
+
+def test_mirroring_the_selection_persists_in_the_stored_circuit(qtbot, core):
+    from academic_core.application import schematic as S
+    panel = _panel(qtbot, core, _two_resistors(core))
+    panel.schematic.canvas.select_all()
+    panel.schematic.palette.arrange_buttons["mirror:h"].click()
+    c = _stored(core)
+    assert all(S.mirror_of(x) == "h" for x in c.components)
+
+
+def test_the_e_key_asks_for_a_mirror(qtbot, core):
+    from PySide6.QtCore import Qt
+    from PySide6.QtTest import QTest
+    v = _view(qtbot, core, _two_resistors(core))
+    v.select_all()
+    with qtbot.waitSignal(v.arrange_requested) as got:
+        QTest.keyClick(v, Qt.Key.Key_E)
+    assert got.args == ["mirror:h"]
+    with qtbot.waitSignal(v.arrange_requested) as got:
+        QTest.keyClick(v, Qt.Key.Key_E, Qt.KeyboardModifier.ShiftModifier)
+    assert got.args == ["mirror:v"]

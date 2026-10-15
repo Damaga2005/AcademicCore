@@ -37,6 +37,7 @@ class EsquemaEntry:
     tol: str = ""
     pos: list | None = None
     rot: int = 0
+    mirror: str = ""            # "" | "h" | "v": reflejo del símbolo (solo dibujo)
     modelo: str = ""
     params: dict = field(default_factory=dict)
 
@@ -76,6 +77,8 @@ class SchematicDoc:
                     len(c.pos) != 2 or
                     not all(isinstance(x, int) for x in c.pos)):
                 fallos.append(f"{c.id}: pos no es [x, y] enteros")
+            if c.mirror not in ("", "h", "v"):
+                fallos.append(f"{c.id}: espejo {c.mirror!r} no es '', 'h' ni 'v'")
         return fallos
 
     def digest_funcional(self) -> str:
@@ -93,7 +96,7 @@ class SchematicDoc:
         """Con posiciones: lo que se ve."""
         partes = [self.digest_funcional()]
         for c in sorted(self.componentes, key=lambda c: c.id.upper()):
-            partes.append(f"{c.id.upper()}@{c.pos}:{c.rot}")
+            partes.append(f"{c.id.upper()}@{c.pos}:{c.rot}:{c.mirror}")
         return "sha256:" + hashlib.sha256(
             "\n".join(partes).encode()).hexdigest()[:16]
 
@@ -108,7 +111,8 @@ class SchematicDoc:
                 {k: v for k, v in {
                     "id": c.id, "tipo": c.tipo, "valor": c.valor,
                     "unidad": c.unidad, "tol": c.tol, "nodos": c.nodos,
-                    "pos": c.pos, "rot": c.rot, "modelo": c.modelo,
+                    "pos": c.pos, "rot": c.rot, "mirror": c.mirror,
+                    "modelo": c.modelo,
                     "params": c.params}.items() if v not in ("", [], {})}
                 for c in sorted(self.componentes,
                                 key=lambda c: c.id.upper())],
@@ -152,7 +156,8 @@ class SchematicDoc:
                 id=c["id"], tipo=c.get("tipo", ""), nodos=list(c["nodos"]),
                 valor=c.get("valor", ""), unidad=c.get("unidad", ""),
                 tol=c.get("tol", ""), pos=c.get("pos"),
-                rot=c.get("rot", 0), modelo=c.get("modelo", ""),
+                rot=c.get("rot", 0), mirror=c.get("mirror", ""),
+                modelo=c.get("modelo", ""),
                 params=dict(c.get("params", {}))))
         fallos = out.valida()
         if fallos:
@@ -164,7 +169,8 @@ class SchematicDoc:
 
         Sin `con_layout` las posiciones no viajan (como siempre: solo
         dibujo). Con `con_layout` cada posición va a `metadata` (x, y,
-        rot) para que el editor la recupere tal cual.
+        rot) y el reflejo a `mirror` para que el editor la recupere tal
+        cual.
         """
         from academic_core.domain.engineering.units import Quantity
         c = Circuit(self.titulo or "esquema")
@@ -183,6 +189,8 @@ class SchematicDoc:
             md: dict = {}
             if con_layout and e.pos is not None:
                 md = {"x": e.pos[0], "y": e.pos[1], "rot": e.rot}
+            if con_layout and e.mirror:
+                md["mirror"] = e.mirror
             comp = Component(e.id.upper(), t, valor, dict(zip(pines, e.nodos)),
                              {}, md)
             if e.modelo:
@@ -194,10 +202,11 @@ class SchematicDoc:
     @classmethod
     def from_circuit(cls, circuito: Circuit, titulo: str = "",
                      pos: dict | None = None,
-                     rot: dict | None = None) -> "SchematicDoc":
-        """Al esquema (pos Maps ref→[x, y]; rot ref→grados; None = auto).
+                     rot: dict | None = None,
+                     mirror: dict | None = None) -> "SchematicDoc":
+        """Al esquema (pos Maps ref→[x, y]; rot ref→grados; mirror ref→''|'h'|'v'; None = auto).
 
-        Sin mapas explícitos se leen de `metadata` (x, y, rot enteros):
+        Sin mapas explícitos se leen de `metadata` (x, y, rot, mirror):
         el circuito ya sabe dónde está cada cosa y el esquema lo respeta.
         """
         md_pos = {c.ref.upper(): [c.metadata["x"], c.metadata["y"]]
@@ -207,6 +216,9 @@ class SchematicDoc:
         md_rot = {c.ref.upper(): c.metadata["rot"]
                   for c in circuito.components
                   if isinstance((c.metadata or {}).get("rot"), int)}
+        md_mirror = {c.ref.upper(): c.metadata["mirror"]
+                     for c in circuito.components
+                     if (c.metadata or {}).get("mirror") in ("h", "v")}
         out = cls(titulo=titulo or circuito.name)
         for comp in sorted(circuito.components, key=lambda c: c.ref.upper()):
             pines = COMPONENT_PINS[comp.type.upper()]
@@ -217,9 +229,10 @@ class SchematicDoc:
             key = comp.ref.upper()
             pr = pos.get(key) if pos is not None else md_pos.get(key)
             rr = rot.get(key, 0) if rot is not None else md_rot.get(key, 0)
+            mr = mirror.get(key, "") if mirror is not None else md_mirror.get(key, "")
             out.componentes.append(EsquemaEntry(
                 id=key, tipo=comp.type.upper(), nodos=nodos,
-                valor=valor, unidad=unidad, pos=pr, rot=rr,
+                valor=valor, unidad=unidad, pos=pr, rot=rr, mirror=mr,
                 modelo=comp.parameters.get("spice_model_name", ""),
                 params={k: str(v) for k, v in comp.parameters.items()
                         if k != "spice_model_name"}))

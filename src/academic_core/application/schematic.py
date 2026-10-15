@@ -44,6 +44,16 @@ def rotate_offset(offset: tuple[int, int], rot: int) -> tuple[int, int]:
     return x, y
 
 
+def mirror_offset(offset: tuple[int, int], mirror: str) -> tuple[int, int]:
+    """Reflect a grid offset in the component's own frame ('h': left-right, 'v': up-down)."""
+    x, y = offset
+    if mirror == "h":
+        x = -x
+    elif mirror == "v":
+        y = -y
+    return x, y
+
+
 def placement(comp: Component) -> tuple[int, int, int] | None:
     m = comp.metadata or {}
     if "x" in m and "y" in m:
@@ -51,12 +61,19 @@ def placement(comp: Component) -> tuple[int, int, int] | None:
     return None
 
 
+def mirror_of(comp: Component) -> str:
+    """The reflection stored for a component ('' when it is not mirrored)."""
+    m = str((comp.metadata or {}).get("mirror", ""))
+    return m if m in ("h", "v") else ""
+
+
 def pin_positions(comp: Component, pos: tuple[int, int, int]) -> dict[str, tuple[int, int]]:
-    """Absolute grid position of every pin of ``comp`` placed at ``pos``."""
+    """Absolute grid position of every pin of ``comp`` placed at ``pos`` (mirror applied first)."""
     x, y, rot = pos
+    mir = mirror_of(comp)
     return {pin: (x + dx, y + dy)
             for pin, off in PIN_OFFSETS[comp.type.upper()].items()
-            for dx, dy in [rotate_offset(off, rot)]}
+            for dx, dy in [rotate_offset(mirror_offset(off, mir), rot)]}
 
 
 def layout(circuit: Circuit) -> dict[str, tuple[int, int, int]]:
@@ -146,6 +163,110 @@ def rotate(circuit: Circuit, ref: str) -> Circuit:
     c = _get(circuit, ref)
     p = placement(c) or layout(circuit)[c.ref.upper()]
     return _swap(circuit, ref, replace(c, metadata={**c.metadata, "x": p[0], "y": p[1], "rot": (p[2] + 90) % 360}))
+
+
+# -- arreglo y reflejo (A3): alinear, repartir, espejo -----------------------------------------------
+def _body(circuit: Circuit, ref: str) -> tuple[int, int, int, int]:
+    """``(left, top, right, bottom)`` of a part: its anchor plus every pin."""
+    c = _get(circuit, ref)
+    pos = placement(c) or layout(circuit)[c.ref.upper()]
+    pts = [pos[:2], *pin_positions(c, pos).values()]
+    xs = [pt[0] for pt in pts]
+    ys = [pt[1] for pt in pts]
+    return min(xs), min(ys), max(xs), max(ys)
+
+
+ALIGN_EDGES = ("left", "right", "top", "bottom", "cx", "cy")
+DISTRIBUTE_AXES = ("h", "v")
+
+
+def align(circuit: Circuit, refs, edge: str) -> Circuit:
+    """Line up the selection on a common edge or centre, by body not by anchor.
+
+    ``edge`` is ``left``, ``right``, ``cx`` (horizontal centre), ``top``,
+    ``bottom`` or ``cy`` (vertical centre). Two parts is the minimum: one
+    has nothing to line up with (returned unchanged).
+    """
+    if edge not in ALIGN_EDGES:
+        raise ValueError(f"alineación desconocida: {edge!r}")
+    refs = [r.upper() for r in refs]
+    if len(refs) < 2:
+        return circuit
+    box = {r: _body(circuit, r) for r in refs}
+    lefts = min(b[0] for b in box.values())
+    rights = max(b[2] for b in box.values())
+    tops = min(b[1] for b in box.values())
+    bottoms = max(b[3] for b in box.values())
+    out = circuit
+    for r in refs:
+        left, top, right, bottom = box[r]
+        x, y, _rot = placement(_get(out, r)) or layout(out)[r]
+        dx = dy = 0
+        if edge == "left":
+            dx = lefts - left
+        elif edge == "right":
+            dx = rights - right
+        elif edge == "cx":
+            dx = round((lefts + rights) / 2 - (left + right) / 2)
+        elif edge == "top":
+            dy = tops - top
+        elif edge == "bottom":
+            dy = bottoms - bottom
+        elif edge == "cy":
+            dy = round((tops + bottoms) / 2 - (top + bottom) / 2)
+        if dx or dy:
+            out = move(out, r, x + dx, y + dy)
+    return out
+
+
+def distribute(circuit: Circuit, refs, axis: str) -> Circuit:
+    """Space the selection evenly by centres, keeping the two extremes.
+
+    ``axis`` is ``h`` (horizontal) or ``v`` (vertical). Three parts is the
+    minimum: with two there is nothing in between (returned unchanged).
+    """
+    if axis not in DISTRIBUTE_AXES:
+        raise ValueError(f"reparto desconocido: {axis!r}")
+    refs = [r.upper() for r in refs]
+    if len(refs) < 3:
+        return circuit
+    box = {r: _body(circuit, r) for r in refs}
+    centre = {r: ((box[r][0] + box[r][2]) / 2 if axis == "h"
+                  else (box[r][1] + box[r][3]) / 2) for r in refs}
+    order = sorted(refs, key=lambda r: (centre[r], r))
+    lo, hi = centre[order[0]], centre[order[-1]]
+    step = (hi - lo) / (len(order) - 1)
+    out = circuit
+    for i, r in enumerate(order[1:-1], start=1):
+        x, y, _rot = placement(_get(out, r)) or layout(out)[r]
+        delta = round(lo + step * i) - round(centre[r])
+        out = move(out, r, x + delta, y) if axis == "h" else move(out, r, x, y + delta)
+    return out
+
+
+def mirror(circuit: Circuit, refs, axis: str = "h") -> Circuit:
+    """Reflect the selection in its own frame; pressing again clears that axis.
+
+    ``axis`` is ``h`` (left-right) or ``v`` (up-down). The decision is made
+    for the whole selection: if every part is already mirrored on that
+    axis it clears it, otherwise all end on it — one press, one step.
+    """
+    if axis not in ("h", "v"):
+        raise ValueError(f"espejo desconocido: {axis!r}")
+    refs = [r.upper() for r in refs]
+    if not refs:
+        return circuit
+    comps = [_get(circuit, r) for r in refs]
+    value = "" if all(mirror_of(c) == axis for c in comps) else axis
+    out = circuit
+    for c in comps:
+        md = dict(c.metadata or {})
+        if value:
+            md["mirror"] = value
+        else:
+            md.pop("mirror", None)
+        out = _swap(out, c.ref, replace(c, metadata=md))
+    return out
 
 
 def delete(circuit: Circuit, ref: str) -> Circuit:

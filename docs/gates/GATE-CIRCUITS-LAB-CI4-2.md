@@ -31,11 +31,13 @@ y el conmutador IEC/ANSI.
 | Portapapeles | ✔ | copiar/pegar con refs frescas y pegado seleccionado; cortar y pegar |
 | DRC en vivo | ✔ | se puebla con `editor.drc`; aparece y desaparece `E-SIN-REF` |
 | Estilo IEC/ANSI en el panel | ✔ | el botón cambia `canvas.style` y el glifo del resistor |
+| Alinear/repartir la selección (A3) | ✔ | botones en la paleta; por cuerpo, no por ancla; un paso deshacible |
+| Espejo por lote (A3) | ✔ | tecla `E`/Mayús+`E` y botón; viaja en `circuits/1` (`mirror`) |
 
 **Pruebas nuevas**: `tests/test_canvas_contract.py` (20) y
-`tests/test_circuits_ci4_ui.py` (18), más `tests/test_circuits_ci4.py`
-ampliada a 31 (los dos de `Historial.registra`). Las 63 existentes de lienzo
-y panel siguen verdes.
+`tests/test_circuits_ci4_ui.py` (22), más `tests/test_circuits_ci4.py`
+ampliada a 35 y `tests/test_schematic_editor.py` a 25 (formato del espejo y
+las operaciones de A3). Las 63 existentes de lienzo y panel siguen verdes.
 
 ## 2. Decisiones
 
@@ -53,9 +55,8 @@ y panel siguen verdes.
    (`inside`); derecha→izquierda toca (`touch`). Es lo que hacen los
    editores y evita que un roce capture medio circuito.
 5. **El histórico se crea perezoso y por circuito.** Se guarda por
-   `(proyecto, circuito)`; el camino del formulario (Añadir componente)
-   lo invalida porque no pasa por él. Perder ese punto no es perder trabajo:
-   el circuito guardado sigue siendo la verdad.
+   `(proyecto, circuito)`. El camino del formulario (Añadir componente) se
+   integró luego en el historial, ver §4.4.
 6. **El estilo es de la vista, no del circuito.** Cambiar IEC/ANSI no toca
    el netlist ni `circuits/1`. Lo guardado no cambia; solo cambia el dibujo.
 7. **`_pan`/`_zoom` siguen existiendo como nombres.** Ahora son propiedades
@@ -72,14 +73,14 @@ y panel siguen verdes.
    aula; el rendimiento de §7.12 es de CI-4/CI-7).
 4. **El historial no sobrevive a recargar la app.** Vive en el panel; el
    autoguardado y el versionado de §7.13 son de otra ola.
-5. **Sin alinear/distribuir ni giro/espejo por lote dibujados.** Giran todos
-   los seleccionados (tecla `R`), pero no hay diálogo de alineación ni
-   reflejo (`E`) todavía; son de §7.2 y siguientes olas.
+5. **Alinear/repartir sin diálogo.** Alinean por borde o centro y reparten
+   entre los dos extremos (3 o más); no hay diálogo de separación fija,
+   alinear a rejilla ni «distribuir con hueco» (§7.2 y siguientes olas).
 6. **El portapapeles es texto `circuits/1`.** Va al portapapeles del sistema
    y vuelve; pegar dos veces el mismo bloque lo cablea igual (decisión de la
    ola 1). No hay «pegado especial».
 
-## 4. Seguimiento de robustez (2026-10-15)
+## 4. Seguimiento de robustez (sección B, 2026-10-15)
 
 Primera pasada del propio código sobre cinco cabos de deuda que la ola 2
 dejó abiertos; ninguno cambia el contrato del núcleo:
@@ -100,3 +101,34 @@ dejó abiertos; ninguno cambia el contrato del núcleo:
    preferencias de UI (`state_store`, sin tocar `circuits/1`) y vuelve al
    abrir; la rueda desplaza (Ctrl: zoom; Mayús: horizontal), además del
    botón central.
+
+## 5. A3: alinear, repartir y espejo (2026-10-15)
+
+Cierra el límite §3.5 con un bloque de tres operaciones puras y su UI. Los
+dos primeros son de arreglo (mueven por el historial, un paso cada uno); el
+tercero añade un dato de dibujo al modelo.
+
+1. **Alinear (6 ejes).** `S.align(circuito, refs, edge)` con `left`,
+   `right`, `top`, `bottom`, `cx`, `cy`. Alinea **cuerpos** (ancla más
+   pines), no anclas: dos resistencias de distinto ancho acaban a la misma
+   altura visual. El extremo que define el borde no se mueve; con una sola
+   pieza es no-operación.
+2. **Repartir (2 ejes).** `S.distribute(circuito, refs, axis)` separa los
+   centros por igual conservando los dos extremos. Pide 3 o más piezas; con
+   dos es no-operación (no hay nada en medio).
+3. **Espejo (2 ejes).** El reflejo es un dato nuevo: `mirror` (`"h"`/`"v"`)
+   en la `metadata` del `Component`, simétrico a `x`/`y`/`rot`. Se aplica en
+   el marco propio antes de rotar (`mirror_offset` → `rotate_offset`), así
+   que los pines, el índice espacial y el impacto lo siguen sin cambiar
+   nada más. `S.mirror` alterna el eje por toda la selección: si ya estaban
+   todos reflejados en ese eje, lo limpia.
+4. **Viaja en `circuits/1`.** `EsquemaEntry.mirror` entra en el JSON (fuera
+   cuando es `""`), en `valida`, en `digest_dibujo` y en `to_circuit` /
+   `from_circuit`. Copiar y pegar conserva el reflejo igual que la posición.
+5. **UI.** La paleta añade los diez botones (seis alineaciones, dos repartos
+   y dos espejos) y los habilita según la selección (1/2/3 piezas); el
+   lienzo dibuja el reflejo con `scale(±1)` bajo la rotación y la tecla `E`
+   (Mayús+`E` vertical) pide el espejo. Todo pasa por `_arrange` → un paso
+   de deshacer.
+6. **Sin cifras nuevas en `circuits/1`.** El `mirror` es opcional: los
+   esquemas que no reflejan nada se serializan igual que antes.

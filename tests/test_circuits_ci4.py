@@ -214,6 +214,38 @@ def test_sin_layout_no_viaja_posicion_como_siempre():
     assert all(x.metadata == {} for x in c.components)
 
 
+def test_el_espejo_viaja_con_el_layout_y_vuelve():
+    c = Circuit("esp")
+    c.add(comp("R1", "R", "1 kohm", {"1": "a", "2": "0"},
+               {"x": 4, "y": 4, "rot": 0, "mirror": "h"}))
+    doc = SchematicDoc.from_circuit(c)
+    assert doc.componentes[0].mirror == "h"
+    assert SchematicDoc.from_json(doc.to_json()).componentes[0].mirror == "h"
+    vuelta = doc.to_circuit(con_layout=True)
+    assert vuelta.components[0].metadata["mirror"] == "h"
+
+
+def test_sin_layout_el_espejo_no_viaja():
+    c = Circuit("esp")
+    c.add(comp("R1", "R", "1 kohm", {"1": "a", "2": "0"},
+               {"x": 4, "y": 4, "mirror": "v"}))
+    doc = SchematicDoc.from_circuit(c)
+    assert doc.componentes[0].mirror == "v"
+    # to_circuit sin layout no escribe metadata: el espejo no viaja
+    assert SchematicDoc.from_circuit(doc.to_circuit()).componentes[0].mirror == ""
+
+
+def test_un_espejo_que_no_es_h_ni_v_no_valida():
+    doc = SchematicDoc.from_circuit(divisor())
+    doc.componentes[0].mirror = "diagonal"
+    assert any("espejo" in f for f in doc.valida())
+
+
+def test_un_espejo_vacio_no_ensucia_el_json():
+    doc = SchematicDoc.from_circuit(divisor())
+    assert '"mirror"' not in doc.to_json()
+
+
 # ---------------------------------------------------------------------------
 # DRC
 # ---------------------------------------------------------------------------

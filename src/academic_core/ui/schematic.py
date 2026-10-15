@@ -151,6 +151,7 @@ class SchematicView(QWidget):
     detach_requested = Signal(str, str)
     rotate_requested = Signal(str)
     delete_requested = Signal(str)
+    arrange_requested = Signal(str)                # "align:left", "distribute:h", "mirror:v" ...
     edit_requested = Signal(str)                   # double click: change value / model
     rename_net_requested = Signal(str)             # net name
     selection_changed = Signal(object)             # frozenset of refs
@@ -180,8 +181,8 @@ class SchematicView(QWidget):
         self.setMinimumSize(300, 280)
         self.setAccessibleName("Editor de esquemas")
         self.setAccessibleDescription("Lienzo del esquema. Elige una herramienta en la paleta y haz clic; "
-                                      "Supr borra, R gira, Esc vuelve a seleccionar. Mayús+clic o arrastrar "
-                                      "en vacío seleccionan varios.")
+                                      "Supr borra, R gira, E refleja, Esc vuelve a seleccionar. Mayús+clic "
+                                      "o arrastrar en vacío seleccionan varios.")
 
     # -- data ------------------------------------------------------------------------------------
     def set_circuit(self, circuit, fit: bool = True) -> None:
@@ -387,6 +388,11 @@ class SchematicView(QWidget):
             p.save()
             p.translate(self.to_px(x, y))
             p.rotate(rot)
+            mir = S.mirror_of(c)
+            if mir == "h":
+                p.scale(-1, 1)
+            elif mir == "v":
+                p.scale(1, -1)
             p.setPen(QPen(accent if chosen else ink, 2.4 if chosen else 2))
             draw_symbol(p, c.type, self.u, str((c.parameters or {}).get("polarity", "")), style=self.style)
             p.restore()
@@ -586,6 +592,9 @@ class SchematicView(QWidget):
         elif e.key() == Qt.Key.Key_R and self.selection:
             for ref in sorted(self.selection.ids):
                 self.rotate_requested.emit(ref)
+        elif e.key() == Qt.Key.Key_E and self.selection:
+            axis = "v" if e.modifiers() & Qt.KeyboardModifier.ShiftModifier else "h"
+            self.arrange_requested.emit(f"mirror:{axis}")
         elif e.key() == Qt.Key.Key_W:
             self.set_tool("wire")
         elif e.key() == Qt.Key.Key_G:
@@ -606,6 +615,7 @@ class SchematicPalette(QScrollArea):
 
     tool_chosen = Signal(str)
     style_chosen = Signal(str)
+    arrange_chosen = Signal(str)                   # "align:left", "distribute:h", "mirror:v" ...
 
     def __init__(self, names: dict[str, str], parent=None):
         super().__init__(parent)
@@ -663,6 +673,27 @@ class SchematicPalette(QScrollArea):
             self.style_buttons[sid] = b
             lay.addWidget(b)
         self.style_buttons["iec"].setChecked(True)
+        heading("Alinear")
+        self.arrange_buttons: dict[str, QPushButton] = {}
+        for code, text, tip in (
+                ("align:left", "Alinear ⇤", "Alinear a la izquierda (bordes)"),
+                ("align:cx", "Centrar ↔", "Centrar en horizontal"),
+                ("align:right", "Alinear ⇥", "Alinear a la derecha (bordes)"),
+                ("align:top", "Arriba ⤒", "Alinear arriba"),
+                ("align:cy", "Centrar ↕", "Centrar en vertical"),
+                ("align:bottom", "Abajo ⤓", "Alinear abajo"),
+                ("distribute:h", "Repartir ⇹", "Repartir en horizontal (3 o más)"),
+                ("distribute:v", "Repartir ⇳", "Repartir en vertical (3 o más)"),
+                ("mirror:h", "Espejo ↔", "Reflejar izquierda-derecha (E)"),
+                ("mirror:v", "Espejo ↕", "Reflejar arriba-abajo (Mayús+E)")):
+            b = QPushButton(text)
+            b.setProperty("role", "section")
+            b.setAccessibleName(tip)
+            b.setToolTip(tip)
+            b.setStyleSheet("text-align:left; padding:2px 6px;")
+            b.clicked.connect(lambda _c=False, code=code: self.arrange_chosen.emit(code))
+            self.arrange_buttons[code] = b
+            lay.addWidget(b)
         for title, types in GROUPS:
             heading(title)
             for t in types:
@@ -686,6 +717,7 @@ class SchematicPage(QWidget):
     """Palette + canvas + a one-line hint, wired together."""
 
     style_chosen = Signal(str)
+    arrange_chosen = Signal(str)                   # re-emitted from the palette (the panel applies it)
 
     def __init__(self, names: dict[str, str], parent=None):
         super().__init__(parent)
@@ -708,6 +740,7 @@ class SchematicPage(QWidget):
         self.canvas.tool_changed.connect(self.palette.sync)
         self.canvas.hint.connect(self.hint.setText)
         self.palette.style_chosen.connect(self._style)
+        self.palette.arrange_chosen.connect(self.arrange_chosen)
         self.canvas.set_tool("select")
 
     def _style(self, style_id: str) -> None:

@@ -1,5 +1,15 @@
 # Changelog
 
+## 2026-10-15 — Circuits CI-4 ola 2 (A3): alinear, repartir y espejo
+
+Cierra el límite «sin alinear/distribuir ni espejo por lote» con operaciones puras y su UI:
+
+- **Alinear** (`S.align`): seis ejes (`left`/`right`/`top`/`bottom`/`cx`/`cy`) por **cuerpo** (ancla más pines), no por ancla; el extremo que fija el borde no se mueve.
+- **Repartir** (`S.distribute`): centros iguales entre los dos extremos, en `h` o `v`; pide 3 piezas o más.
+- **Espejo** (`S.mirror`): nuevo dato `mirror` (`"h"`/`"v"`) en la `metadata` del componente, simétrico a `x`/`y`/`rot`; se aplica en el marco propio antes de rotar, viaja en `circuits/1` (`EsquemaEntry.mirror`, fuera cuando está vacío) y sobrevive a copiar/pegar. Tecla `E` (Mayús+`E` vertical) y botón; alterna por toda la selección.
+- **UI**: diez botones en la paleta habilitados según la selección (1/2/3 piezas); cada arreglo pasa por `_arrange` → un paso de deshacer.
+- Pruebas: `test_schematic_editor.py` (25), `test_circuits_ci4.py` (35, formato del espejo) y `test_circuits_ci4_ui.py` (22). Gate `GATE-CIRCUITS-LAB-CI4-2.md` §5.
+
 ## 2026-10-15 — Circuits CI-4 ola 2 (seguimiento): robustez del editor
 
 Pasada de deuda sobre el propio código de la ola 2, sin cambiar el contrato del núcleo:

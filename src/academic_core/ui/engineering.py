@@ -169,6 +169,7 @@ class EngineeringPanel(QWidget):
             self.schematic.canvas.set_style(stored_style)
             self.schematic.palette.sync_style(stored_style)
         self.schematic.style_chosen.connect(set_schematic_style)
+        self.schematic.palette.arrange_chosen.connect(self._arrange)
         self.empty = EmptyState("Ningún circuito elegido")
         self.components_table = _table(COMPONENT_COLUMNS, "Componentes")
         self.detail = QTextEdit(readOnly=True)
@@ -263,6 +264,9 @@ class EngineeringPanel(QWidget):
         self.btn_copy.setEnabled(on and n_sel > 0)
         self.btn_cut.setEnabled(on and n_sel > 0)
         self.btn_paste.setEnabled(on and bool(self._clipboard))
+        for code, b in self.schematic.palette.arrange_buttons.items():
+            need = 1 if code.startswith("mirror") else (2 if code.startswith("align") else 3)
+            b.setEnabled(on and n_sel >= need)
 
     # -- projects ---------------------------------------------------------------------------
     def refresh_projects(self) -> None:
@@ -387,6 +391,7 @@ class EngineeringPanel(QWidget):
         canvas.delete_requested.connect(self._sch_delete)
         canvas.edit_requested.connect(self._sch_edit)
         canvas.rename_net_requested.connect(self._sch_rename)
+        canvas.arrange_requested.connect(self._arrange)
         canvas.selection_changed.connect(lambda _refs: self._sync_edit_actions())
 
     # -- history and clipboard ---------------------------------------------------------------
@@ -519,6 +524,19 @@ class EngineeringPanel(QWidget):
         refs, dx, dz = payload
         if refs and (dx or dz):
             self._edit(E.mueve, E.Seleccion(frozenset(refs)), dx, dz)
+
+    def _arrange(self, code: str) -> None:
+        """Align, distribute or mirror the selection as one reversible step (A3)."""
+        refs = self.schematic.canvas.selected_refs
+        if not refs:
+            return
+        kind, _, arg = code.partition(":")
+        if kind == "align":
+            self._edit(lambda c: S.align(c, refs, arg))
+        elif kind == "distribute":
+            self._edit(lambda c: S.distribute(c, refs, arg))
+        elif kind == "mirror":
+            self._edit(lambda c: S.mirror(c, refs, arg))
 
     def _sch_edit(self, ref: str) -> None:
         """Double click: change the value, or the model parameters of a semiconductor."""
