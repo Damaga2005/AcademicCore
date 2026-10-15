@@ -2,7 +2,7 @@
 """Laboratorio de Física (PHYSICS_LAB): Interfaz gráfica y panel interactivo.
 
 Proporciona un entorno visual interactivo para explorar, parametrizar y calcular
-las 185 operaciones físicas certificadas del catálogo de AcademicCore:
+las 189 operaciones físicas certificadas del catálogo de AcademicCore:
 - Selector por dominios físicos (Mecánica, Ondas, Termodinámica, Electromagnetismo,
   Óptica, Cuántica, Semiconductores, Fluidos y Exámenes UPC).
 - Editor de parámetros estructurados JSON con carga automática de muestras canónicas.
@@ -131,8 +131,9 @@ BLOQUES_FISICA: tuple[tuple[str, tuple[str, ...]], ...] = (
         "fil_indefinit_espira_rectangular_forca_i_fem", "solenoide_amb_espira_giratoria_acoblament",
         "ona_electromagnetica_propagacio_arbitraria",
     )),
-    ("20 · Incidencia, Contornos y Guías de Ondas", (
+    ("20 · Incidencia, Contornos, Guías y Medios con Pérdidas", (
         "calculadora_incidencia_oblicua_i_conductors", "calculadora_guia_ones_rectangular_i_slab",
+        "calculadora_medis_amb_perdues_general",
     )),
 )
 

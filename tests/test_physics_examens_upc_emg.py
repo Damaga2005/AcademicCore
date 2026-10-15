@@ -536,7 +536,7 @@ def test_auditoria_completa_laboratorio_fisica():
 
     res = audita_laboratorio_fisica()
     assert res["certifica"] is True
-    assert res["total_operaciones"] >= 188
+    assert res["total_operaciones"] >= 189
     assert res["comprobadas"] == res["total_operaciones"]
     assert res["sin_muestra"] == []
     assert res["fallos"] == []

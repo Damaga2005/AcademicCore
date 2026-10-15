@@ -1209,6 +1209,13 @@ MUESTRAS: dict[str, dict[str, Any]] = {
         "frecuencia_hz": 10.0e9,
         "potencia_W": 1.0e-3,
     },
+    "calculadora_medis_amb_perdues_general": {
+        "frecuencia_hz": 1.0e9,
+        "epsilon_r": 4.0,
+        "tan_delta": 0.05,
+        "conductividad_S_m": 0.01,
+        "E0_incidente_V_m": 10.0,
+    },
 }
 
 

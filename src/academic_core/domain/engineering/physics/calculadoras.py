@@ -31,6 +31,7 @@ from academic_core.domain.engineering.physics import (
     guies_dones_i_incidencia,
     induccio_magnetica,
     maxwell_ones,
+    medis_amb_perdues,
     medis_dielectrics_magnetics,
     momento_cinetico,
     ones_electromagnetiques_cw,
@@ -302,6 +303,9 @@ OPERACIONES: dict[str, Callable[[dict[str, Any], Trace], dict[str, Any]]] = {
     # 32. Incidencia de Ondas, Guías de Ondas Metálicas y Dieléctricas Planas (Slabs)
     "calculadora_incidencia_oblicua_i_conductors": guies_dones_i_incidencia.calculadora_incidencia_oblicua_i_conductors,
     "calculadora_guia_ones_rectangular_i_slab": guies_dones_i_incidencia.calculadora_guia_ones_rectangular_i_slab,
+
+    # 33. Medios con Pérdidas, Conducción Óhmica y Dieléctricos con Disipación (Tema 5)
+    "calculadora_medis_amb_perdues_general": medis_amb_perdues.calculadora_medis_amb_perdues_general,
 }
 
 
