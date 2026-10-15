@@ -1,0 +1,226 @@
+# SPDX-License-Identifier: MIT
+"""CI-4 ola 2: the schematic editor as a canvas-core client.
+
+Covers the UI side that the domain wave left pending: multi-selection
+(rubber band, Shift/Ctrl, Ctrl+A), undo/redo through the history, the
+clipboard, the live DRC and the IEC/ANSI style switch.
+"""
+
+from __future__ import annotations
+
+import os
+
+import pytest
+
+os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+
+
+@pytest.fixture()
+def core(tmp_path):
+    os.environ["ACORE_DATA_DIR"] = str(tmp_path / "db")
+    from academic_core.application import AcademicApp
+    from academic_core.config import Settings
+    app = AcademicApp(Settings.load())
+    app.settings.ensure_dirs()
+    return app
+
+
+def _place(core, circuit, ctype, x, y, **over):
+    from academic_core.application import schematic as S
+    spec = core.engineering.component_spec(ctype)
+    raw = {p.key: p.default for p in spec.params}
+    raw.update(over)
+    return S.place(circuit, spec, x, y, core.engineering.make_parameters(ctype, raw))
+
+
+def _two_resistors(core):
+    c = _place(core, core.engineering.new_circuit("t"), "R", 4, 4)
+    return _place(core, c, "R", 14, 4)
+
+
+def _view(qtbot, core, circuit):
+    from PySide6.QtCore import QPointF
+    from academic_core.ui.schematic import SchematicView
+    v = SchematicView()
+    qtbot.addWidget(v)
+    v.resize(700, 500)
+    v.show()
+    v.set_circuit(circuit)
+    v._auto_fit, v._zoom = False, 1.0
+    v._pan = QPointF(v.width() / 2, v.height() / 2)
+    return v
+
+
+def _at(v, gx, gy):
+    return v.to_px(gx, gy).toPoint()
+
+
+# -- multi-selection gestures -------------------------------------------------------------------------
+def test_ctrl_click_toggles_components_in_the_selection(qtbot, core):
+    from PySide6.QtCore import Qt
+    from PySide6.QtTest import QTest
+    v = _view(qtbot, core, _two_resistors(core))
+    QTest.mouseClick(v, Qt.MouseButton.LeftButton, pos=_at(v, 4, 4))
+    assert v.selected_refs == ("R1",)
+    QTest.mouseClick(v, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.ControlModifier, pos=_at(v, 14, 4))
+    assert v.selected_refs == ("R1", "R2")
+    QTest.mouseClick(v, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.ControlModifier, pos=_at(v, 4, 4))
+    assert v.selected_refs == ("R2",)
+
+
+def test_select_all_and_escape_clear(qtbot, core):
+    from PySide6.QtCore import Qt
+    from PySide6.QtTest import QTest
+    v = _view(qtbot, core, _two_resistors(core))
+    v.select_all()
+    assert v.selected_refs == ("R1", "R2")
+    QTest.keyClick(v, Qt.Key.Key_Escape)
+    assert v.selected_refs == ()
+
+
+def test_marquee_left_to_right_selects_only_what_is_enclosed(qtbot, core):
+    from PySide6.QtCore import Qt
+    from PySide6.QtTest import QTest
+    v = _view(qtbot, core, _two_resistors(core))
+    QTest.mousePress(v, Qt.MouseButton.LeftButton, pos=_at(v, 0, 0))
+    QTest.mouseMove(v, _at(v, 8, 9))
+    QTest.mouseRelease(v, Qt.MouseButton.LeftButton, pos=_at(v, 8, 9))
+    assert v.selected_refs == ("R1",)
+
+
+def test_marquee_right_to_left_touches_what_it_crosses(qtbot, core):
+    from PySide6.QtCore import Qt
+    from PySide6.QtTest import QTest
+    v = _view(qtbot, core, _two_resistors(core))
+    QTest.mousePress(v, Qt.MouseButton.LeftButton, pos=_at(v, 20, 9))
+    QTest.mouseMove(v, _at(v, 0, 0))
+    QTest.mouseRelease(v, Qt.MouseButton.LeftButton, pos=_at(v, 0, 0))
+    assert v.selected_refs == ("R1", "R2")
+
+
+def test_dragging_a_selected_body_moves_the_whole_selection(qtbot, core):
+    from PySide6.QtCore import Qt
+    from PySide6.QtTest import QTest
+    v = _view(qtbot, core, _two_resistors(core))
+    v.select_all()
+    moves = []
+    v.moved.connect(lambda ref, x, y: moves.append((ref, x, y)))
+    QTest.mousePress(v, Qt.MouseButton.LeftButton, pos=_at(v, 4, 4))
+    QTest.mouseMove(v, _at(v, 7, 7))
+    QTest.mouseRelease(v, Qt.MouseButton.LeftButton, pos=_at(v, 7, 7))
+    assert sorted(moves) == [("R1", 7, 7), ("R2", 17, 7)]
+
+
+def test_delete_key_asks_to_delete_every_selected_component(qtbot, core):
+    from PySide6.QtCore import Qt
+    from PySide6.QtTest import QTest
+    v = _view(qtbot, core, _two_resistors(core))
+    v.select_all()
+    deleted = []
+    v.delete_requested.connect(deleted.append)
+    QTest.keyClick(v, Qt.Key.Key_Delete)
+    assert deleted == ["R1", "R2"]
+
+
+# -- the palette style switch -------------------------------------------------------------------------
+def test_the_palette_switches_between_iec_and_ansi(qtbot, core):
+    from academic_core.ui.schematic import SchematicPage
+    page = SchematicPage({})
+    qtbot.addWidget(page)
+    assert page.canvas.style.resistor == "rect"  # IEC by default (D5)
+    page.palette.style_buttons["ansi"].click()
+    assert page.canvas.style.resistor == "zigzag"
+    page.palette.style_buttons["iec"].click()
+    assert page.canvas.style.resistor == "rect"
+
+
+# -- the panel: history, clipboard, DRC ---------------------------------------------------------------
+def _panel(qtbot, core, circuit):
+    from academic_core.ui.engineering import EngineeringPanel
+    core.engineering.create_project("P")
+    core.engineering.repo.save_circuit("P", circuit)
+    panel = EngineeringPanel(core)
+    qtbot.addWidget(panel)
+    panel.resize(1300, 800)
+    panel.show()
+    panel.refresh_projects()
+    panel.projects.setCurrentRow(0)
+    panel.circuits.setCurrentRow(0)
+    return panel
+
+
+def _stored(core, name="t"):
+    return core.engineering.repo.load_circuit("P", name)
+
+
+def test_delete_then_undo_then_redo_keeps_the_stored_circuit_in_step(qtbot, core):
+    panel = _panel(qtbot, core, _two_resistors(core))
+    panel.schematic.canvas.select_all()
+    panel._sch_delete("R1")
+    panel._sch_delete("R2")
+    assert [c.ref for c in _stored(core).components] == []
+    panel._undo()
+    assert [c.ref for c in _stored(core).components] == ["R2"]
+    panel._undo()
+    assert [c.ref for c in _stored(core).components] == ["R1", "R2"]
+    panel._redo()
+    assert [c.ref for c in _stored(core).components] == ["R2"]
+
+
+def test_a_multi_move_is_a_single_undo_step(qtbot, core):
+    from PySide6.QtCore import Qt
+    from PySide6.QtTest import QTest
+    panel = _panel(qtbot, core, _two_resistors(core))
+    canvas = panel.schematic.canvas
+    canvas._auto_fit = False
+    canvas.select_all()
+    QTest.mousePress(canvas, Qt.MouseButton.LeftButton, pos=_at(canvas, 4, 4))
+    QTest.mouseMove(canvas, _at(canvas, 7, 7))
+    QTest.mouseRelease(canvas, Qt.MouseButton.LeftButton, pos=_at(canvas, 7, 7))
+    moved = {c.ref: (c.metadata["x"], c.metadata["y"]) for c in _stored(core).components}
+    assert moved == {"R1": (7, 7), "R2": (17, 7)}
+    panel._undo()
+    back = {c.ref: (c.metadata["x"], c.metadata["y"]) for c in _stored(core).components}
+    assert back == {"R1": (4, 4), "R2": (14, 4)}
+
+
+def test_copy_and_paste_brings_fresh_refs_selected(qtbot, core):
+    panel = _panel(qtbot, core, _two_resistors(core))
+    panel.schematic.canvas.select_all()
+    panel._copy_selection()
+    panel._paste_clipboard()
+    refs = sorted(c.ref for c in _stored(core).components)
+    assert refs == ["R1", "R2", "R3", "R4"]
+    assert panel.schematic.canvas.selected_refs == ("R3", "R4")
+
+
+def test_cut_removes_the_selection_and_paste_restores_it(qtbot, core):
+    panel = _panel(qtbot, core, _two_resistors(core))
+    panel.schematic.canvas.select_all()
+    panel._cut_selection()
+    assert [c.ref for c in _stored(core).components] == []
+    panel._paste_clipboard()
+    assert sorted(c.ref for c in _stored(core).components) == ["R1", "R2"]
+
+
+def test_the_live_drc_reports_a_circuit_without_ground(qtbot, core):
+    panel = _panel(qtbot, core, _two_resistors(core))
+    assert panel.drc.count() >= 1
+    assert any("E-SIN-REF" in panel.drc.item(i).text() for i in range(panel.drc.count()))
+
+
+def test_the_drc_goes_quiet_when_ground_is_provided(qtbot, core):
+    from academic_core.application import schematic as S
+    c = _two_resistors(core)
+    c = S.ground(c, "R1", "1")
+    c = S.ground(c, "R2", "2")
+    panel = _panel(qtbot, core, c)
+    codes = [panel.drc.item(i).text() for i in range(panel.drc.count())]
+    assert not any("E-SIN-REF" in t for t in codes)
+
+
+def test_the_panel_switches_the_canvas_style(qtbot, core):
+    panel = _panel(qtbot, core, _two_resistors(core))
+    panel.schematic.palette.style_buttons["ansi"].click()
+    assert panel.schematic.canvas.style.resistor == "zigzag"
+    assert panel.schematic.canvas.style_id() == "ansi"

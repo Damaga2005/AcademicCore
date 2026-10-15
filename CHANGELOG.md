@@ -1,5 +1,12 @@
 # Changelog
 
+## 2026-10-15 — Circuits CI-4 ola 2: editor en UI y núcleo de lienzo compartido
+
+Segunda ola de CI-4: nace el núcleo de lienzo compartido de §3.8.1 (`ui/canvas/`, neutral y sin Qt: viewport, índice espacial, selección, enrutado ortogonal, estilos IEC/ANSI y motor de reglas) y `ui/schematic.py` pasa a ser su cliente. El panel gana deshacer/rehacer (historial del dominio), selección múltiple (Ctrl/Mayús+clic, Ctrl+A, recuadro por dirección), portapapeles con refs frescas, DRC en vivo y el conmutador IEC/ANSI.
+
+- Decisiones: el editor reusa `editor.Historial` (no una pila paralela) y `editor.drc` (un solo motor DRC); el estilo es de la vista, no toca `circuits/1`; un arrastre de la selección es **un** paso de deshacer (`moved_many`); `_pan`/`_zoom` siguen existiendo como propiedades sobre el `Viewport`.
+- 34 pruebas nuevas (`tests/test_canvas_contract.py` 20 + `tests/test_circuits_ci4_ui.py` 14); gate `GATE-CIRCUITS-LAB-CI4-2.md`. Las 63 de lienzo/panel siguen verdes. Siguiente: CI-3 ola 2 (animación sobre el núcleo) o el resto de CI-4 (§7.7 jerarquía, §7.9 salidas).
+
 ## 2026-10-14 — Circuits CI-3 ola 1: dibujo dinámico (dominio)
 
 Nueve modos de análisis como datos puros (`dibujo.py`): DC, media banda, transitorio/conmutación, pequeña señal (D/Q/M/J), Thévenin, fasores, dos puertos y diodo por tramos. Cada modo explica sus sustituciones y se comprueba por motor real.

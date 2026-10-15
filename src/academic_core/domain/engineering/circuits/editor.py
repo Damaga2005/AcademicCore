@@ -88,6 +88,14 @@ class Historial:
         self._actual = self._futuro.pop()
         return True
 
+    @property
+    def puede_deshacer(self) -> bool:
+        return bool(self._pasado)
+
+    @property
+    def puede_rehacer(self) -> bool:
+        return bool(self._futuro)
+
 
 # ---------------------------------------------------------------------------
 # Selección múltiple (conjunto de refs con operaciones)
