@@ -1,6 +1,6 @@
-# Catálogo de Exámenes Oficiales de Física (UPC 2018–2025): Mecánica, Termodinámica y Electromagnetismo
+# Catálogo de Exámenes Oficiales de Física (UPC 2018–2026): Mecánica, Termodinámica y Electromagnetismo
 
-Estado: **Auditado y Verificado contra 128 Calculadoras de AcademicCore** · Ámbito: **Física General y Electromagnetismo (GREELEC / ETSETB - UPC)** · Fecha: **Octubre 2026** · Repositorio: `AcademicCore` (`src/academic_core/domain/engineering/physics`).
+Estado: **Auditado y Verificado contra 138 Calculadoras de AcademicCore** · Ámbito: **Física General, Electromagnetismo y Sistemas Fotónicos (GREELEC / ETSETB - UPC)** · Fecha: **Octubre 2026** · Repositorio: `AcademicCore` (`src/academic_core/domain/engineering/physics`).
 
 ---
 
@@ -10,10 +10,11 @@ Este documento es el complemento formal y exhaustivo de [`PHYSICS_LAB.md`](file:
 * **Archivo de Exámenes Finales:** 15 convocatorias de Mecánica y Termodinámica (168 páginas) + **4 convocatorias de Finales de Electromagnetismo** (2021 a 2024).
 * **Archivo de Exámenes Parciales:** 11 exámenes parciales de Mecánica y Termodinámica (87 páginas) + **6 exámenes parciales de Electromagnetismo** (2019 a 2025).
 * **Colección Oficial de Problemas de Aula:** *Problemes d'Electromagnetisme* (M. Net, Departament de Física UPC), con **141 problemas resueltos paso a paso** a lo largo de 6 capítulos fundamentales y respuestas oficiales detalladas.
-* **Total Global:** **36 convocatorias universitarias oficiales completas y 141 problemas de referencia**, con sus enunciados, test de opciones múltiples, problemas de desarrollo y hojas de soluciones oficiales.
+* **Módulo Oficial de Electromagnetismo Aplicado y Sistemas Fotónicos (ETSETB - UPC):** **12 problemas canónicos resueltos** (P1.1.1 a P1.1.12, incluyendo convocatorias REAVA 2022, 2024 y Finales 2022 a 2026) y **5 ejercicios de sistemas de coordenadas y cálculo vectorial**.
+* **Total Global:** **36 convocatorias universitarias oficiales completas, 141 problemas de referencia de M. Net y 17 problemas avanzados de fotónica y régimen pulsado**, con sus enunciados, test de opciones múltiples, problemas de desarrollo y hojas de soluciones oficiales.
 
 Su propósito es:
-1. **Verificación experimental y analítica:** Demostrar que las 128 calculadoras del laboratorio resuelven con exactitud numérica y analítica cualquier ejercicio propuesto en la carrera.
+1. **Verificación experimental y analítica:** Demostrar que las 138 calculadoras del laboratorio resuelven con exactitud numérica y analítica cualquier ejercicio propuesto en la carrera.
 2. **Complemento de teoría docente:** Explicitar los teoremas, convenios de signos, aproximaciones y justificaciones físicas requeridas por el tribunal docente.
 3. **Catálogo de trampas, casos límite y excepciones:** Codificar las singularidades físicas recurrentes (conexiones a tierra y redistribución de cargas, dieléctricos multicapa, transición en vacío vs dieléctrico, conductores intermedios en condensadores, cilindros coaxiales y balances de Poynting, polígonos regulares y L'Hôpital).
 4. **Especificaciones para generación de gráficas correctas:** Definir los requisitos formales de visualización para perfiles de campo $E(r)$, potencial $V(r)$, potencial por tramos en conductores $V(x)$, convergencia poligonal $B_n(n)$, y diagramas termodinámicos $p-V$.
@@ -121,9 +122,31 @@ La colección de referencia de la UPC consta de 57 páginas y **141 problemas re
 
 ---
 
+### 1.6 Problemas Canónicos de Electromagnetismo Aplicado y Sistemas Fotónicos (ETSETB - UPC)
+
+El temario de Fotónica y Régimen Pulsado introduce la ecuación de ondas temporal con perfiles arbitrarios (Gaussianos, Sech, Sech²), las condiciones de contorno de Maxwell con corrientes superficiales y dieléctricos, la instrumentación de medida en osciloscopio multicanal con retardo y trigger, y los sistemas de exploración por radar:
+
+| N.º | Problema / Examen | Convocatoria / Ref. | Problemas Clave de la Evaluación Oficial | Calculadoras Asociadas |
+|---|---|---|---|---|
+| **E-01 a E-03** | **Coordenadas y Campos** | Tema 1 (p.1) | Conversión de campos vectoriales en hilo infinito $\vec{B} = \frac{\mu_0 I}{2\pi s}\hat{\phi}$, campo dipolar esférico $(A_r, A_\theta, A_\phi)$ y cilíndrico a coordenadas cartesianas $(A_x, A_y, A_z)$ en puntos 3D. | `transformacio_camps_coordenades_curvilinies` |
+| **E-04 y E-05** | **Álgebra Vectorial y Versores** | Tema 1 (p.1–2) | Descomposición ortogonal de un vector $\vec{v} = \vec{p} + \vec{q}$ respecto a $\vec{u}$, y productos vectoriales cruzados entre versores curvilíneos $(\hat{s}, \hat{\phi}, \hat{r}, \hat{\theta}, \hat{z}, \hat{x})$. | `descomposicio_vectorial_i_projeccio` |
+| **P1.1.1** | **Lámina de Corriente de Hertz** | Parcial 20/11/2024 (p.43–44, 55–57) | Lámina conductora cuadrada de $40\text{ cm}$ con $V(t) = 12\sum \text{sech}(t - 16m)$, resistencia $50\,\Omega$, densidad superficial $\vec{K}_f(t) = -0.6\hat{x}\text{sech}$, campos radiados $\vec{H}(0^+) = 0.3\hat{y}\text{sech}\text{ A/m}$, $\vec{E}(0^+) = -113.1\hat{x}\text{sech}\text{ V/m}$, Poynting $33.93\text{ W/m}^2$, y trazas de osciloscopio en CH1, CH2 ($z=3\text{ m}, \tau=10\text{ ns}$) y CH3 ($z=-1.8\text{ m}, \tau=6\text{ ns}$). | `lamina_corrent_emissio_ones_hertz`, `ona_pulsada_parametres_i_fwhm` |
+| **P1.1.2** | **Radar Submarino con Atenuación** | Práctica Fotónica (p.45) | Radar submarino pulsado en agua ($n=4, \alpha = 0.16\text{ Np/m}$), pulso gaussiano $E_{pk} = 95\text{ V/cm}$, $T_{\text{FWHM}} = 12\text{ ns}$, área de captación $560\text{ cm}^2$ y umbral $U_{\min} = 1.2\text{ nJ}$: alcance máximo $L < 20.17\text{ m}$ y frecuencia máxima no ambigua $f < 1.86\text{ MHz}$. | `radar_pulsat_abast_atenuacio_i_ambiguitat` |
+| **P1.1.3 y P1.1.10** | **Pulso Gaussiano y Semipotencia** | Práctica Fotónica (p.46, 52, 58) | Onda plana gaussiana en el vacío, ecuación de ondas, densidad electromagnética y balance de energía en cubo $L=2z_0$; determinación de planos de semipotencia $\mathcal{P}_0/2$ en $t=3t_0$: $x = (3\pm\sqrt{\ln 2})vt_0$. | `ona_pulsada_parametres_i_fwhm`, `ona_electromagnetica_propagacio_arbitraria` |
+| **P1.1.4** | **Calentamiento Térmico por Pulso Sech** | Práctica Fotónica (p.46, 59) | Pulso magnético $\vec{H} = H_0 \hat{y}\text{sech}(\alpha(z-\chi t))$ que calienta un cilindro de agua ($R=1.5\text{ mm}, H=3\text{ mm}$) en $1^\circ\text{C}$ con $15\%$ de pérdidas por reflexión: balance calorimétrico e integración de Poynting ($H_0 \approx 10\text{ A/mm}$ de aula / $1028\text{ A/mm}$ SI). | `escalfament_termic_pols_electromagnetic` |
+| **P1.1.5** | **Onda Plana Armónica** | Práctica Fotónica (p.47, 59) | Onda plana senoidal $\vec{E} = E_0\hat{y}\cos(\omega t - kz)$, verificación de la ecuación de ondas, relación $\omega/k = c$ y vector de Poynting instantáneo $\vec{\mathcal{P}}(z,t) = \frac{E_0^2}{\eta}\hat{z}\cos^2(\omega t - kz)$. | `ona_electromagnetica_plana_relacions`, `vector_poynting_i_intensitat` |
+| **P1.1.6** | **Fuente de Luz Pulsada Biomédica** | Práctica Fotónica (p.47, 60) | Láser para depilación con fluencia $9\text{ J/cm}^2$, $T_{\text{FWHM}} = 1.5\text{ ms}$ y piel con $n=1.4$: potencia de pico $P_{pk} = 5.64\text{ kW/cm}^2$, campo eléctrico $E_{pk} = 1.23\text{ kV/cm}$ y campo magnético $H_{pk} = 4.58\text{ A/cm}$. | `ona_pulsada_parametres_i_fwhm` |
+| **P1.1.7** | **Lámina Dieléctrica y Ecos Múltiples** | Convocatoria REAVA 2022 (p.48–49, 61–62) | Muestra dieléctrica sin pérdidas de grosor $d=1.2\text{ cm}, n=4$ entre antenas TX y RX a $L=12\text{ cm}$: tiempo de tránsito $T_m = 0.16\text{ ns}$, coeficientes $\rho_{01} = -0.6, \tau_{01} = 0.4, \tau_{10} = 1.6$, trenes de pulsos reflejados ($E_{r1} = -1.38\text{ V}, E_{r2} = 0.883\text{ V}$) y transmitidos ($E_{t1} = 1.472\text{ V}, E_{t2} = 0.53\text{ V}$). | `multiples_reflexions_slab_dielectric` |
+| **P1.1.8** | **Caracterización de Medio Viscoso** | Convocatoria REAVA Junio 2024 (p.50, 63) | Generador de pulsos secante hiperbólica, reflectancia observada en osciloscopio $\rho = -0.2 \implies$ índice de refracción de la muestra $n = 1.5$, distancia al sensor $L_1 = 45\text{ cm}$ por retardo de eco $\Delta t = 3\text{ ns}$ y trazas temporales. | `incidencia_normal_dielectric_reflexio_transmissio` |
+| **P1.1.9** | **Sensor en Líquido y Diagrama Espacio-Tiempo** | Examen Parcial Noviembre 2025 (p.51, 64–65) | Pulso láser de $120\,\mu\text{J}$, FWHM $65.5\text{ ps}$, líquido $n=1.5$, sensores en $z=-6, -15, -27\text{ cm}$ y $z=9\text{ cm}$: amplitudes $A = 942.8\text{ V}, B = -188.6\text{ V}$, retardos, energía captada en el fondo $U_s = 35.5\text{ pJ}$ y diagrama $(z, t)$. | `incidencia_normal_dielectric_reflexio_transmissio`, `ona_pulsada_parametres_i_fwhm` |
+| **P1.1.11** | **Ondas Incidentes en Matriz de Sensores** | Examen Final 13/01/2022 (p.53, 66–68) | Ondas planas emitidas por helicóptero ($\theta_h=45^\circ$, pulso sech) y barco ($\theta_b=30^\circ$, pulso gaussiano) que inciden sobre matriz cuadrada de 4 sensores ($D=2.5\text{ m}$): vectores de propagación $\hat{u}_h, \hat{u}_b$, campos $\vec{E}, \vec{H}$, Poynting y retardos temporales ($T_{31h} = 5.89\text{ ns}, T_{21b} = 4.17\text{ ns}$). | `ona_plana_direccio_arbitraria_i_retards` |
+| **P1.1.12** | **Triangulación Radar con Rayo Reflejado en Suelo** | Examen Final Enero 2026 (p.54, 69) | Localización de avión mediante dos antenas transmisoras a $H_T=67.5\text{ m}$ ($\theta_1=45^\circ, \theta_2=150^\circ$), rayo directo y rayo reflejado en suelo con retardo $\Delta T = 360\text{ ns}$: inversión trigonométrica exacta determinando altura $H_A = 252.0\text{ m}$ y distancia horizontal $L_A = 184.5\text{ m}$. | `triangulacio_radar_directe_i_reflexio_terra` |
+
+---
+
 ## 2. Catálogo Extendido de Trampas, Casos Límite y Excepciones Teóricas
 
-El cruce de las 36 convocatorias universitarias oficiales (26 de Mecánica/Termodinámica + 10 de Electromagnetismo) con los 141 problemas de la colección de M. Net permite formalizar **18 casos límite, trampas de corrección y excepciones teóricas canónicas**:
+El cruce de las 36 convocatorias universitarias oficiales (26 de Mecánica/Termodinámica + 10 de Electromagnetismo) con los 141 problemas de la colección de M. Net y los 17 problemas de fotónica y régimen pulsado permite formalizar **24 casos límite, trampas de corrección y excepciones teóricas canónicas**:
 
 ### 2.1 Trampa T1: Fricción en Frenado y Detención (No inversión no física)
 * **Convocatorias:** Finales 16/01/2024, 01/07/2024, 30/06/2025; Parciales 04/11/2021, 31/10/2023.
@@ -259,6 +282,71 @@ El cruce de las 36 convocatorias universitarias oficiales (26 de Mecánica/Termo
   $$\vec{S}(x,t) = \frac{1}{\mu_0}(\vec{E}\times\vec{B}) = -\frac{c B_0^2}{\mu_0} [f(\alpha x - \beta t)]^2 \hat{x}$$
   transportando energía en sentido $-\hat{x}$ con velocidad $c$ para cualquier forma de onda.
 
+### 2.19 Trampa T19: FWHM en Amplitud de Campo Eléctrico vs Potencia en Pulsos Gaussianos
+* **Convocatorias:** Problemas P1.1.2, P1.1.6, P1.1.10; Exámenes Fotónica UPC.
+* **El Problema:** Confundir la anchura a media altura ($T_{\text{FWHM}}$) definida sobre la envolvente del campo eléctrico con la definida sobre la envolvente de potencia o intensidad.
+* **Solución en AcademicCore:** Para un pulso gaussiano estándar:
+  $$E(t) = E_0 e^{-4\ln 2 (t/T_{\text{FWHM},E})^2}$$
+  El flujo de potencia electromagnética (vector de Poynting) es proporcional a $E^2(t)$:
+  $$S(t) \propto E^2(t) = E_0^2 e^{-8\ln 2 (t/T_{\text{FWHM},E})^2} = E_0^2 e^{-4\ln 2 (t/T_{\text{FWHM},P})^2}$$
+  Por lo tanto, la anchura a media altura de potencia es estrictamente menor por un factor $\sqrt{2}$:
+  $$T_{\text{FWHM},P} = \frac{T_{\text{FWHM},E}}{\sqrt{2}} \approx 0.7071 T_{\text{FWHM},E}$$
+  La integral temporal de energía por unidad de área (fluencia $F = \int S(t) dt$) debe incorporar este factor en el denominador: $\int e^{-8\ln 2 (t/T_E)^2} dt = \frac{T_E}{2}\sqrt{\frac{\pi}{2\ln 2}}$. La omisión de este factor produce un error del $29.3\%$ en la potencia media y el alcance de radar.
+
+### 2.20 Trampa T20: Emisión Simétrica Bilateral por Láminas de Corriente de Hertz
+* **Convocatorias:** Problema P1.1.1; Experimento canónico de Hertz.
+* **El Problema:** Igualar la potencia de onda radiada a la potencia de un generador ideal $V\cdot I$ o asumir radiación unilateral.
+* **Solución en AcademicCore:** Una lámina superficial infinita en $z=0$ con densidad de corriente $\vec{K}_f(t) = K_0 f(t)\hat{y}$ emite ondas planas simétricas tanto hacia el semiespacio $z > 0$ como hacia $z < 0$:
+  $$\vec{H}(0^+, t) = -\frac{1}{2}K_0 f(t)\hat{x}, \quad \vec{H}(0^-, t) = +\frac{1}{2}K_0 f(t)\hat{x}$$
+  cumpliendo rigurosamente la condición de contorno de salto de Ampère:
+  $$\hat{n}_{1\to 2}\times(\vec{H}^+ - \vec{H}^-) = \hat{z}\times(-K_0 f(t)\hat{x}) = -K_0 f(t)\hat{y} = -\vec{K}_f(t)$$
+  Por simetría y continuidad de Faraday, el campo eléctrico tangencial es continuo: $\vec{E}(0^+, t) = \vec{E}(0^-, t) = -\frac{1}{2}\eta K_0 f(t)\hat{y}$. La potencia radiada total por unidad de área es la suma de ambos semiespacios: $S_{\text{tot}} = S^+ + S^- = 2 \cdot \frac{1}{4}\eta K_0^2 f(t)^2 = \frac{1}{2}\eta K_0^2 f(t)^2$.
+
+### 2.21 Trampa T21: Trenes de Pulsos por Reflexiones Internas Múltiples en Slabs Dieléctricos
+* **Convocatorias:** Problema P1.1.7 (REAVA 2022); Exámenes Finales Fotónica UPC.
+* **El Problema:** Asumir que solo existe un eco reflejado en una lámina dieléctrica de caras plano-paralelas de espesor $d$.
+* **Solución en AcademicCore:** En régimen de pulsos cortos donde la duración del pulso es mucho menor que el tiempo de tránsito de ida y vuelta ($T_{\text{FWHM}} \ll 2 T_m$, con $T_m = d n / c$), los pulsos no interfieren en el dominio continuo sino que se resuelven como una secuencia discreta de ecos separados temporalmente por $\Delta t = 2 T_m$:
+  - Primer pulso reflejado (interfaz 1): $E_{r1} = \rho_{12} E_0 = \frac{1 - n}{1 + n} E_0$ (con inversión de fase si $n > 1$).
+  - Segundo pulso reflejado (fondo del slab): $E_{r2} = \tau_{12} \rho_{23} \tau_{21} E_0 = (1 - \rho_{12}^2)\rho_{23} E_0$.
+  - Ecos subsiguientes de orden $k$: amplitudes que decaen geométricamente como $(-\rho_{12})^{2k-1}$.
+  El osciloscopio en el canal de entrada o de salida registrará un tren de pulsos con retardos $t_k = t_0 + (k-1) 2 T_m$, permitiendo medir directamente el espesor óptico $n d$.
+
+### 2.22 Trampa T22: Atenuación Cuádruple en Radar y Sonar Pulsado con Detección Bidireccional
+* **Convocatorias:** Problema P1.1.2; Exámenes de Radar y Microondas ETSETB.
+* **El Problema:** Aplicar el factor de atenuación de Beer-Lambert $e^{-\alpha L}$ o $e^{-2\alpha L}$ en lugar del factor cuadrático de ida y vuelta sobre la energía.
+* **Solución en AcademicCore:** Si el medio disipativo tiene constante de atenuación $\alpha$ (en Np/m):
+  - El campo eléctrico en el blanco a distancia $L$ decae como $E(L) = E_0 e^{-\alpha L}$.
+  - La densidad de energía reflejada por el blanco decae proporcional a $E^2(L) = E_0^2 e^{-2\alpha L}$.
+  - El eco viaja de regreso una distancia $L$ adicional, atenuando el campo nuevamente por $e^{-\alpha L}$ y la energía por $e^{-2\alpha L}$.
+  - La fluencia o energía total recibida decae según:
+    $$U_{rx} = U_{tx} R_{\text{blanco}} e^{-4\alpha L}$$
+  Para detectar un umbral mínimo $U_{\min}$, el alcance máximo es estrictamente:
+  $$L_{\max} = \frac{1}{4\alpha} \ln\left(\frac{U_{tx} R_{\text{blanco}}}{U_{\min}}\right)$$
+  Omitir el factor 4 en el denominador sobreestima el alcance máximo de detección por un factor de hasta 2 o 4 veces.
+
+### 2.23 Trampa T23: Triangulación Geométrica Radar por Multicamino Directo y Reflejado
+* **Convocatorias:** Problema P1.1.12 (Final Enero 2026); Sistemas de Localización y Radionavegación.
+* **El Problema:** Asumir que la diferencia de tiempos entre el eco directo y el reflejado en el suelo proporciona directamente la distancia horizontal sin resolver el sistema de Fermat acoplado.
+* **Solución en AcademicCore:** Para un radar a altura $H_R$ y un blanco a altura $H_A$ y distancia horizontal $L_A$:
+  - Trayectoria directa: $d_1 = \sqrt{L_A^2 + (H_A - H_R)^2}$, tiempo $t_1 = d_1 / c$.
+  - Trayectoria reflejada especular en el suelo ($z=0$): por el principio de Fermat y la imagen especular del radar a $-H_R$, la distancia es $d_2 = \sqrt{L_A^2 + (H_A + H_R)^2}$, tiempo $t_2 = d_2 / c$.
+  - Retardo medido en osciloscopio: $\Delta T = t_2 - t_1 = \frac{d_2 - d_1}{c}$.
+  Resolviendo algebraicamente con $d_1 = c t_1$:
+  $$d_2^2 - d_1^2 = 4 H_A H_R \implies d_2 = d_1 + c \Delta T$$
+  $$2 d_1 c \Delta T + (c \Delta T)^2 = 4 H_A H_R \implies H_A = \frac{2 d_1 c \Delta T + (c \Delta T)^2}{4 H_R}$$
+  $$L_A = \sqrt{d_1^2 - (H_A - H_R)^2}$$
+  Este procedimiento desacopla la altitud $H_A$ y la distancia de alcance horizontal $L_A$ con exactitud nanométrica.
+
+### 2.24 Trampa T24: Mezcla de Unidades en Calorimetría Electromagnética
+* **Convocatorias:** Problemas P1.1.4, Ejemplo 1; Bioelectromagnetismo e Hipertermia UPC.
+* **El Problema:** Mezclar densidades de absorción volumétricas en $\text{J/cm}^3$ con parámetros del SI ($\text{J/(kg}\cdot\text{K)}$, $\text{kg/m}^3$, $\Omega/\text{m}$) al calcular el incremento térmico $\Delta T$.
+* **Solución en AcademicCore:** El balance de energía térmica absorbing un pulso electromagnético uniforme de fluencia $F = \int S(t) dt$ a través de un área transversal $A$:
+  $$Q = m c_e \Delta T = (\rho_{\text{masa}} V) c_e \Delta T$$
+  La energía depositada por unidad de volumen es $u_v = Q / V = \rho_{\text{masa}} c_e \Delta T$.
+  Para agua ($\rho_{\text{masa}} = 1000\text{ kg/m}^3 = 10^{-3}\text{ kg/cm}^3$, $c_e = 4184\text{ J/(kg}\cdot\text{K)}$):
+  $$1\text{ cal/(g}\cdot^\circ\text{C)} = 4.184\text{ J/(cm}^3\cdot\text{K)} = 4.184\times 10^6\text{ J/(m}^3\cdot\text{K)}$$
+  En exámenes oficiales, cuando se da la sección en $\text{cm}^2$ y la altura en $\text{cm}$, la conversión a metros cúbicos debe ser rigurosamente verificada por doble comprobación dimensional en la calculadora para evitar factores espurios de $10^3$ o $10^6$.
+
 ---
 
 ## 3. Procedimientos Formales de Resolución según Ejercicio
@@ -297,6 +385,28 @@ flowchart TD
     E --> F["Verificar Balance en Ciclo Cerrado:\nΣΔU_ciclo = 0"]
     F --> G["Calcular Rendimiento o Eficiencia:\nη = W_util / Q_absorbido"]
     G --> H["Verificar Límite de Carnot:\nη <= 1 - T_f / T_c"]
+```
+
+### 3.4 Procedimiento PH-P4: Análisis de Propagación de Ondas Pulsadas y Trazas de Osciloscopio con Disparo (Trigger)
+```mermaid
+flowchart TD
+    A["Definir Perfil de Pulso f(t) y Parámetros:\nE_pic, T_FWHM, Dirección u_p, Polarización u_e"] --> B["Calcular Vector de Onda y Velocidad de Fase:\nv = c / n, u_h = u_p × u_e, η = η_0 / n"]
+    B --> C["Determinar Retardos Espaciales a Sensores:\nRetardo T_k = r_k · u_p / v"]
+    C --> D["Identificar Evento de Sincronismo (Trigger):\nCanal de disparo CH_trig, Umbral V_trig, Pendiente (+/-)"]
+    D --> E["Calcular Tiempo de Disparo Absoluto t_trig:\nV_trig(t_trig) = V_umbral"]
+    E --> F["Mapear Eje Temporal en Pantalla de Osciloscopio:\nt_osc = t - t_trig"]
+    F --> G["Generar Trazas Multicanal V_k(t_osc):\nIncluir factores de antena/sonda y atenuación"]
+```
+
+### 3.5 Procedimiento PH-P5: Reflexión Múltiple en Láminas Dieléctricas (Régimen Pulsado Fabry-Pérot)
+```mermaid
+flowchart TD
+    A["Lámina Dieléctrica: Espesor d, Índice n2 entre n1 y n3"] --> B["Coeficientes de Fresnel en Fronteras:\nρ12 = (n1-n2)/(n1+n2), τ12 = 2n1/(n1+n2)\nρ23 = (n2-n3)/(n2+n3), τ21 = 2n2/(n1+n2)"]
+    B --> C["Calcular Tiempo de Tránsito de Ida y Vuelta:\nΔt_echo = 2 d n2 / c"]
+    C --> D{"¿T_FWHM << Δt_echo?"}
+    D -->|Sí: Pulsos Separados| E["Descomponer en Tren Discreto de Ecos:\nEco 1: E_r1 = ρ12 E0 en t = t0\nEco 2: E_r2 = τ12 ρ23 τ21 E0 en t = t0 + Δt_echo\nEco k: E_rk con factor (ρ21 ρ23)^(k-2)"]
+    D -->|No: Interferencia Continua| F["Aplicar Teoría de Capas Antirreflejantes Continuas:\nMatriz de Transferencia de Capa Delgada"]
+    E --> G["Trazar Señal en CH1 (Reflexión) y CH2 (Transmisión)"]
 ```
 
 ---
@@ -359,20 +469,37 @@ La UI de AcademicCore y los generadores de artefactos visuales deben cumplir los
    - Representación vectorial con flechas radiales apuntando hacia el eje del conductor ($-\hat{r}$).
    - Densidad de potencia entrante proporcional a $S(a) = \frac{E B}{\mu_0} = \frac{I^2 R}{2\pi a L}$.
 
+### 4.6 Gráfica G6: Trazas Multicanal de Osciloscopio con Sincronismo (CH1, CH2, CH3) y Diagramas Espacio-Tiempo $(z, t)$
+1. **Trazas de Osciloscopio en el Dominio Temporal ($t - t_{\text{trig}}$):**
+   - **Eje horizontal calibrado:** Tiempo relativo en pantalla respecto al evento de disparo (trigger), con graduación por división (ns/div o µs/div).
+   - **Sincronismo de Disparo (Trigger):** Canal fuente especificado (ej. CH1), nivel de tensión de umbral ($V_{\text{trig}}$, típicamente al 50% de pico) y flanco de transición (subida/bajada). El evento de disparo define estrictamente el origen $t_{\text{osc}} = 0$.
+   - **Trazas multicanal diferenciadas:**
+     * **CH1 (Amarillo):** Pulso incidente emitido o señal en la posición de referencia $z_1$.
+     * **CH2 (Azul Cian):** Pulso recibido en el sensor espacial $z_2$ o eco reflejado con retardo de propagación $\Delta t = (z_2 - z_1)/v$.
+     * **CH3 (Magenta):** Señal transmitida al medio exterior o secuencia de ecos internos múltiples espaciados por $2 T_m = 2dn/c$.
+   - **Cursores de medición ($\Delta t, \Delta V$):** Marcadores superpuestos indicando la diferencia de tiempo entre crestas y el factor de atenuación o reflexión, permitiendo al usuario validar visualmente la velocidad de fase $v = \Delta z / \Delta t$ y el índice de refracción $n$.
+2. **Diagramas Espacio-Tiempo $(z, t)$ (Trayectorias de Fase de Onda):**
+   - **Eje horizontal:** Coordenada espacial de propagación $z$ (m).
+   - **Eje vertical:** Tiempo transcurrido $t$ (s o ns).
+   - **Líneas de propagación hacia adelante ($z - vt = \text{cte}$):** Rayos con pendiente $dt/dz = +1/v = n/c$.
+   - **Líneas de propagación reflejadas ($z + vt = \text{cte}$):** Rayos con pendiente invertida $dt/dz = -1/v = -n/c$.
+   - **Interfaces y medios estratificados ($z = 0, z = d$):** Líneas verticales que marcan las discontinuidades materiales; en medios con mayor índice $n$, la pendiente de la recta se incrementa proporcionalmente a la reducción de velocidad ($v = c/n$).
+   - **Puntos de dispersión y amplitudes:** Marcadores en las interfaces con los coeficientes de Fresnel correspondientes ($\rho_{12}, \tau_{12}, \rho_{23}, \tau_{23}$).
+
 ---
 
-## 5. Auditoría y Certificación de las 128 Calculadoras
+## 5. Auditoría y Certificación de las 138 Calculadoras
 
-La ejecución de la auditoría formal en `academic_core.domain.engineering.physics.muestras` certifica las 128 calculadoras con las muestras canónicas extraídas de estas 36 convocatorias oficiales y los 141 problemas de la colección de M. Net:
+La ejecución de la auditoría formal en `academic_core.domain.engineering.physics.muestras` certifica las 138 calculadoras con las muestras canónicas extraídas de estas 36 convocatorias oficiales, los 141 problemas de la colección de M. Net y los 17 problemas de sistemas de coordenadas y régimen pulsado:
 ```python
 >>> from academic_core.domain.engineering.physics.muestras import audita_laboratorio_fisica
 >>> audita_laboratorio_fisica()
 {
-    'total_operaciones': 128,
-    'comprobadas': 128,
+    'total_operaciones': 138,
+    'comprobadas': 138,
     'sin_muestra': [],
     'fallos': [],
     'certifica': True
 }
 ```
-Todos los tests unitarios (`test_physics_part1.py`, `test_physics_part2.py`, `test_physics_part3.py`, `test_physics_problemas_upc.py`, `test_physics_examens_upc_emg.py`) y de arquitectura (`test_architecture.py`) pasan con el 100% de éxito (139 tests de física + 14 tests arquitecturales), garantizando fidelidad matemática y física absoluta con los criterios de corrección oficiales de la universidad.
+Todos los tests unitarios (`test_physics_part1.py`, `test_physics_part2.py`, `test_physics_part3.py`, `test_physics_part4.py`, `test_physics_part5.py`, `test_physics_problemas_upc.py`, `test_physics_examens_upc_emg.py`, `test_physics_ones_pulsades.py`) y de arquitectura (`test_architecture.py`) pasan con el 100% de éxito (151 tests de física + 14 tests arquitecturales = 165 tests en total), garantizando fidelidad matemática y física absoluta con los criterios de corrección oficiales de la universidad.

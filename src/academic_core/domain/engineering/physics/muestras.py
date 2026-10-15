@@ -799,6 +799,79 @@ MUESTRAS: dict[str, dict[str, Any]] = {
         "E0": 300.0,
         "omega": 2.0 * math.pi * 1.0e7,
     },
+
+    # 22. Electromagnetismo Aplicado, Régimen Pulsado y Fotónica (ETSETB - UPC)
+    "transformacio_camps_coordenades_curvilinies": {
+        "origen": "cilindric",
+        "desti": "cartesia",
+        "posicio": {"x": -0.03, "y": 0.05, "z": 0.04},
+        "camp": {"As": 0.0, "Aphi": 3.42997e-6, "Az": 0.0},
+    },
+    "descomposicio_vectorial_i_projeccio": {
+        "v": [5.0, -1.0, 0.0],
+        "u": [4.0, 2.0, 0.0],
+    },
+    "ona_pulsada_parametres_i_fwhm": {
+        "perfil": "gaussia",
+        "T_fwhm": 80e-12,
+        "f_rep": 50e6,
+        "potencia_mitjana_W": 40e-3,
+        "diametre_mm": 2.5,
+        "n": 1.4,
+    },
+    "ona_plana_direccio_arbitraria_i_retards": {
+        "u_p": [0.0, -1.0, 1.0],
+        "u_e": [1.0, 0.0, 0.0],
+        "E0": 1.5,
+        "n": 1.0,
+        "sensors_pos": [[0.0, 0.0, 0.0], [2.5, 0.0, 0.0], [0.0, 2.5, 0.0], [2.5, 2.5, 0.0]],
+    },
+    "lamina_corrent_emissio_ones_hertz": {
+        "costat_lamina_m": 0.40,
+        "resistencia_generador_Ohm": 50.0,
+        "V_pic_V": 12.0,
+        "T_fwhm_s": 2.62e-9,
+        "T_rep_s": 16e-9,
+        "z_sensor2_m": 3.0,
+        "z_sensor3_m": -1.8,
+        "area_sensor_m2": 4e-6,
+    },
+    "incidencia_normal_dielectric_reflexio_transmissio": {
+        "n1": 1.0,
+        "n2": 1.5,
+        "E_inc_pic": 1.0,
+        "z_interficie_m": 0.0,
+        "z_sensor_m": -0.15,
+    },
+    "multiples_reflexions_slab_dielectric": {
+        "n0": 1.0,
+        "n1": 4.0,
+        "grosor_d_m": 0.012,
+        "distancia_antenas_m": 0.12,
+        "E_in_V": 2.3,
+    },
+    "radar_pulsat_abast_atenuacio_i_ambiguitat": {
+        "n": 4.0,
+        "alpha_Np_m": 0.16,
+        "area_rx_m2": 0.056,
+        "u_min_J": 1.2e-9,
+        "E_pk_V_m": 9500.0,
+        "T_fwhm_s": 12e-9,
+        "rho_target": 1.0,
+    },
+    "escalfament_termic_pols_electromagnetic": {
+        "radi_cilindre_m": 1.5e-3,
+        "altura_H_m": 3e-3,
+        "delta_T_K": 1.0,
+        "alpha_espacial_m1": 180.0,
+        "fraccio_absorbida": 0.85,
+    },
+    "triangulacio_radar_directe_i_reflexio_terra": {
+        "H_torre_m": 67.5,
+        "theta1_deg": 45.0,
+        "theta2_deg": 150.0,
+        "delta_T_s": 360e-9,
+    },
 }
 
 

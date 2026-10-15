@@ -531,13 +531,13 @@ def test_m_net_cap6_p1_condensador_dielectric():
 
 
 def test_auditoria_completa_laboratorio_fisica():
-    """Valida la integridad de las 128 operaciones con sus muestras canónicas."""
+    """Valida la integridad de las 138 operaciones con sus muestras canónicas."""
     from academic_core.domain.engineering.physics.muestras import audita_laboratorio_fisica
 
     res = audita_laboratorio_fisica()
     assert res["certifica"] is True
-    assert res["total_operaciones"] == 128
-    assert res["comprobadas"] == 128
+    assert res["total_operaciones"] == 138
+    assert res["comprobadas"] == 138
     assert res["sin_muestra"] == []
     assert res["fallos"] == []
 

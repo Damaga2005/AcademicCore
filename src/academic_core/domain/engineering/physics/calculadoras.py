@@ -27,6 +27,7 @@ from academic_core.domain.engineering.physics import (
     maxwell_ones,
     medis_dielectrics_magnetics,
     momento_cinetico,
+    ones_electromagnetiques_pulsades,
     oscilaciones,
     sistema_particulas,
     solido_rigido,
@@ -209,6 +210,18 @@ OPERACIONES: dict[str, Callable[[dict[str, Any], Trace], dict[str, Any]]] = {
     "solenoide_amb_espira_giratoria_acoblament": examens_upc_electromagnetisme.solenoide_amb_espira_giratoria_acoblament,
     "espira_poligonal_regular_biot_savart": examens_upc_electromagnetisme.espira_poligonal_regular_biot_savart,
     "ona_electromagnetica_propagacio_arbitraria": examens_upc_electromagnetisme.ona_electromagnetica_propagacio_arbitraria,
+
+    # 22. Electromagnetismo Aplicado, Régimen Pulsado y Fotónica (ETSETB - UPC)
+    "transformacio_camps_coordenades_curvilinies": ones_electromagnetiques_pulsades.transformacio_camps_coordenades_curvilinies,
+    "descomposicio_vectorial_i_projeccio": ones_electromagnetiques_pulsades.descomposicio_vectorial_i_projeccio,
+    "ona_pulsada_parametres_i_fwhm": ones_electromagnetiques_pulsades.ona_pulsada_parametres_i_fwhm,
+    "ona_plana_direccio_arbitraria_i_retards": ones_electromagnetiques_pulsades.ona_plana_direccio_arbitraria_i_retards,
+    "lamina_corrent_emissio_ones_hertz": ones_electromagnetiques_pulsades.lamina_corrent_emissio_ones_hertz,
+    "incidencia_normal_dielectric_reflexio_transmissio": ones_electromagnetiques_pulsades.incidencia_normal_dielectric_reflexio_transmissio,
+    "multiples_reflexions_slab_dielectric": ones_electromagnetiques_pulsades.multiples_reflexions_slab_dielectric,
+    "radar_pulsat_abast_atenuacio_i_ambiguitat": ones_electromagnetiques_pulsades.radar_pulsat_abast_atenuacio_i_ambiguitat,
+    "escalfament_termic_pols_electromagnetic": ones_electromagnetiques_pulsades.escalfament_termic_pols_electromagnetic,
+    "triangulacio_radar_directe_i_reflexio_terra": ones_electromagnetiques_pulsades.triangulacio_radar_directe_i_reflexio_terra,
 }
 
 
