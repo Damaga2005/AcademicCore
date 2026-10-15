@@ -168,12 +168,24 @@ def test_la_sustitucion_del_angulo_medio_deriva_al_integrando(integrando):
 #: |`1/(u⁴+1)²`|una potencia del biquadrático: es otro sistema, no este|
 #: |`u/(u⁴+1)`|numerador impar sobre denominador par: el argumento de simetría no aplica|
 NIEGA_FUERA_DE_CLASE = [
-    "1/(u^4+2)",
     "1/(u^4-2)",        # c < 0: tiene raíces reales, y ese caso es de `_factores`
+]
+
+#: Cuárticas u⁴+c (c > 0) que antes se negaban y ahora el motor integra
+#: (primitivas cuárticas y reducción de Hermite). Se admiten solo porque la
+#: derivada de la primitiva devuelve el integrando: integrar de más, sí, pero
+#: comprobándolo.
+CUARTICAS_AHORA_INTEGRADAS = [
+    "1/(u^4+2)",
     "1/(3*u^4+2)",
     "1/(u^4+1)^2",
     "u/(u^4+1)",
 ]
+
+
+@pytest.mark.parametrize("integrando", CUARTICAS_AHORA_INTEGRADAS)
+def test_una_cuartica_positiva_se_integra_y_deriva_al_integrando(integrando):
+    assert _deriva_y_comprueba(integrando, "u")
 
 
 @pytest.mark.parametrize("integrando", NIEGA_FUERA_DE_CLASE)

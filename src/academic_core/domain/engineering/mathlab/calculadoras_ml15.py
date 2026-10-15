@@ -150,8 +150,9 @@ def _polarizacion(peticion: C.Peticion) -> C.Resultado:
         g = _grafica([_serie("elipse", xs, ys)], "Ex", "Ey",
                      f"elipse de polarización: {r['tipo']}")
         psi_txt = "—" if r["psi"] is None else f"{r['psi'] * 180 / math.pi:.3g}°"
+        ar_txt = "∞" if r["AR"] == float("inf") else f"{r['AR']:.6g}"
         return _ok(peticion, trace,
-                   f"{r['tipo']}; AR = {'∞' if r['AR'] == float('inf') else f"{r['AR']:.6g}"}; ψ = {psi_txt}; mano {r['mano']}",
+                   f"{r['tipo']}; AR = {ar_txt}; ψ = {psi_txt}; mano {r['mano']}",
                    "polarización por SVD", f"AR por SVD y por tanχ; Stokes {r['stokes'][0]:.4g}",
                    grafica=g)
     if calculo == "jones":

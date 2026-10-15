@@ -13,8 +13,6 @@ from __future__ import annotations
 import math
 import struct
 from dataclasses import dataclass
-from fractions import Fraction
-from typing import Any
 
 from academic_core.domain.engineering.mathlab import verify as V
 from academic_core.domain.engineering.mathlab.trace import Trace
@@ -161,6 +159,8 @@ def a_ieee754(numero: float | str, precision: str = "single",
         sello_verdict,
         "reconstrucción algebraica independiente (-1)^s · 2^(e-bias) · (1+f)",
         f"Tipo={tipo}, Hex=0x{hex_str}"
+        + (f"; desbordamiento: {num_float:g} no es representable en {prec} y se redondea a ±∞"
+           if tipo == "infinito" and math.isfinite(num_float) else "")
     )
 
     val_final = struct.unpack(cfg["fmt_float"], raw_bytes)[0]

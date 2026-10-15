@@ -7,6 +7,7 @@ import pytest
 
 import academic_core.domain.engineering.mathlab as ML
 from academic_core.domain.engineering.mathlab import contract as C
+from academic_core.domain.engineering.mathlab import pulido as P
 from academic_core.domain.engineering.mathlab import verify as V
 
 EJEMPLOS = {
@@ -121,6 +122,8 @@ EJEMPLOS = {
     "pulido": {"calculo": "accesibilidad", "operacion": "derivar",
                "entrada": "x^3+2*x"},
 }
+# §17: las operaciones nuevas usan la misma muestra con la que pulido las audita
+EJEMPLOS.update({k: v for k, v in P.MUESTRAS.items() if k not in EJEMPLOS})
 
 
 def test_todas_las_operaciones_tienen_ejemplo():

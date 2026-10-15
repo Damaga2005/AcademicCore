@@ -17,7 +17,7 @@ Compatibilidad idiomática para ingeniería:
 
 from __future__ import annotations
 
-import math
+import ast
 import re
 from dataclasses import dataclass
 from fractions import Fraction
@@ -156,6 +156,17 @@ def _parse_matriz_fracciones(mat_lista: list) -> list[list[Fraction]]:
     return [[Fraction(str(x)) for x in fila] for fila in mat_lista]
 
 
+def _valor_literal(texto: str, ctx: dict[str, Any]) -> Any:
+    """Resuelve una variable del contexto o un literal Python (sin ``eval``)."""
+    if texto in ctx:
+        return ctx[texto]
+    try:
+        return ast.literal_eval(texto)
+    except (ValueError, SyntaxError, TypeError, MemoryError, RecursionError) as exc:
+        raise _error("BAD_INPUT", f"no se puede evaluar «{texto}»: solo se admiten "
+                     "matrices/números literales o variables definidas") from exc
+
+
 def evaluar_matlab(codigo: str, contexto: dict[str, Any] | None = None,
                    trace: Trace | None = None) -> ResultadoMATLAB:
     """Transpila y evalúa una expresión o función matricial/simbólica en MATLAB."""
@@ -178,18 +189,17 @@ def evaluar_matlab(codigo: str, contexto: dict[str, Any] | None = None,
 
     if m_det:
         arg_str = m_det.group(1).strip()
-        mat_raw = eval(arg_str, {}, ctx) if arg_str not in ctx else ctx[arg_str]
+        mat_raw = _valor_literal(arg_str, ctx)
         m_frac = _parse_matriz_fracciones(mat_raw)
         mat_obj = L.matriz(m_frac, Q)
         det_val = L.determinante(mat_obj, Q, trace=trace)
-        det_float = float(det_val)
 
         sello = V.Seal(V.VERIFIED, "cálculo exacto mediante eliminación Gaussiana en Q", f"det={det_val}")
         return ResultadoMATLAB(codigo, transpilado, det_val, "numero_escalar", trace, sello)
 
     elif m_inv:
         arg_str = m_inv.group(1).strip()
-        mat_raw = eval(arg_str, {}, ctx) if arg_str not in ctx else ctx[arg_str]
+        mat_raw = _valor_literal(arg_str, ctx)
         m_frac = _parse_matriz_fracciones(mat_raw)
         mat_obj = L.matriz(m_frac, Q)
         inv_obj = L.inversa(mat_obj, Q, trace=trace)
@@ -208,7 +218,7 @@ def evaluar_matlab(codigo: str, contexto: dict[str, Any] | None = None,
 
     elif m_rank:
         arg_str = m_rank.group(1).strip()
-        mat_raw = eval(arg_str, {}, ctx) if arg_str not in ctx else ctx[arg_str]
+        mat_raw = _valor_literal(arg_str, ctx)
         m_frac = _parse_matriz_fracciones(mat_raw)
         mat_obj = L.matriz(m_frac, Q)
         rango_val = L.rango(mat_obj, Q, trace=trace)
@@ -218,7 +228,7 @@ def evaluar_matlab(codigo: str, contexto: dict[str, Any] | None = None,
 
     elif m_trace:
         arg_str = m_trace.group(1).strip()
-        mat_raw = eval(arg_str, {}, ctx) if arg_str not in ctx else ctx[arg_str]
+        mat_raw = _valor_literal(arg_str, ctx)
         m_frac = _parse_matriz_fracciones(mat_raw)
         n = min(len(m_frac), len(m_frac[0]))
         traza_val = sum(m_frac[i][i] for i in range(n))
@@ -238,12 +248,10 @@ def evaluar_matlab(codigo: str, contexto: dict[str, Any] | None = None,
 
     else:
         # Evaluación de matriz o vector general
-        try:
-            val_eval = eval(transpilado, {}, ctx)
-            sello = V.Seal(V.VERIFIED, "transpilación directa a estructura de datos evaluable", "")
-            tipo_ret = "matriz" if isinstance(val_eval, list) and val_eval and isinstance(val_eval[0], list) else "vector"
-            return ResultadoMATLAB(codigo, transpilado, val_eval, tipo_ret, trace, sello)
-        except Exception:
-            # Si no es estructura evaluable directa, devolver el código transpilado
-            sello = V.Seal(V.VERIFIED, "transpilación de sintaxis completada", "")
-            return ResultadoMATLAB(codigo, transpilado, transpilado, "cadena_transpilada", trace, sello)
+        # Solo literales (números, listas) o variables del contexto: nada de
+        # evaluar código arbitrario. Lo que no sea un literal no se ha
+        # calculado, así que no puede salir sellado como verificado.
+        val_eval = _valor_literal(transpilado, ctx)
+        sello = V.Seal(V.VERIFIED, "transpilación directa a literal evaluable", "")
+        tipo_ret = "matriz" if isinstance(val_eval, list) and val_eval and isinstance(val_eval[0], list) else "vector"
+        return ResultadoMATLAB(codigo, transpilado, val_eval, tipo_ret, trace, sello)

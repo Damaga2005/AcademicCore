@@ -75,3 +75,17 @@ def test_calculadora_matlab_dispatch():
     res2 = C.calcular(C.Peticion(operacion="matlab", entrada={"codigo": "diff(x^2, x)"}))
     assert res2.sello.verdict == V.VERIFIED
     assert "2·x" in res2.exacto or "2 * x" in res2.exacto or "2x" in res2.exacto
+
+
+def test_evaluar_matlab_no_ejecuta_codigo_arbitrario(capsys):
+    # antes se evaluaba con eval(): print(...) llegaba a ejecutarse
+    for codigo in ("print(chr(80))", "det(print(chr(80)))", "__import__(chr(111))"):
+        with pytest.raises(Exception) as exc:
+            MC.evaluar_matlab(codigo)
+        assert "BAD_INPUT" in str(exc.value)
+    assert capsys.readouterr().out == ""
+
+
+def test_evaluar_matlab_usa_variables_del_contexto():
+    r = MC.evaluar_matlab("det(A)", {"A": [[1, 2], [3, 4]]})
+    assert r.resultado == -2

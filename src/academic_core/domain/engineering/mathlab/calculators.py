@@ -78,6 +78,32 @@ def _diccionario(entrada: object, que: str) -> dict:
     return entrada
 
 
+def _ent_campo(valor: object, que: str) -> int:
+    """``int(valor)`` o un rechazo con motivo (no un ``TypeError`` interno)."""
+    try:
+        return int(valor)  # type: ignore[call-overload]
+    except (TypeError, ValueError) as exc:
+        raise C.error("BAD_INPUT", f"«{que}» debe ser un entero; se recibió {valor!r}") from exc
+
+
+def _num_campo(valor: object, que: str) -> float:
+    """``float(valor)`` o un rechazo con motivo (no un ``TypeError`` interno)."""
+    try:
+        return float(valor)  # type: ignore[arg-type]
+    except (TypeError, ValueError) as exc:
+        raise C.error("BAD_INPUT", f"«{que}» debe ser un número; se recibió {valor!r}") from exc
+
+
+def _actividades(acts: object) -> list[dict]:
+    """Lista de actividades (diccionarios) para CPM/PERT, o un rechazo con motivo."""
+    if isinstance(acts, dict):
+        acts = [{"id": k, **v} if isinstance(v, dict) else v for k, v in acts.items()]
+    if not isinstance(acts, list) or not all(isinstance(a, dict) for a in acts):
+        raise C.error("BAD_INPUT", "las actividades deben ser una lista de diccionarios "
+                      "con «id», «duracion» y «predecesoras»")
+    return acts
+
+
 def _expresion_de(entrada: object, *claves: str) -> mx.Expr:
     """The expression of a request, whether it is given bare or in a mapping.
 
@@ -6861,26 +6887,26 @@ def _especiales_calc(peticion: C.Peticion) -> C.Resultado:
     trace = Trace()
 
     if calc in ("legendre", "legendre_p", "especiales") and "m" not in e:
-        n = int(e.get("n", 0))
+        n = _ent_campo(e.get("n", 0), "n")
         var = str(e.get("var", "x"))
         r = ES.legendre_p(n=n, var=var, trace=trace)
         return _finalizar(peticion, trace, r.texto(), sello=r.sello)
     elif calc in ("legendre_asociado",) or (calc in ("legendre", "especiales") and "m" in e):
-        n = int(e.get("n", 1))
-        m = int(e.get("m", 0))
+        n = _ent_campo(e.get("n", 1), "n")
+        m = _ent_campo(e.get("m", 0), "m")
         var = str(e.get("var", "x"))
         r = ES.legendre_asociado(n=n, m=m, var=var, trace=trace)
         return _finalizar(peticion, trace, r.texto(), sello=r.sello)
     elif calc in ("armonico", "armonicos", "armonico_esferico"):
-        l = int(e.get("l", 0))
-        m = int(e.get("m", 0))
+        l = _ent_campo(e.get("l", 0), "l")
+        m = _ent_campo(e.get("m", 0), "m")
         th = str(e.get("theta", "theta"))
         ph = str(e.get("phi", "phi"))
         r = ES.armonico_esferico(l=l, m=m, theta=th, phi=ph, trace=trace)
         return _finalizar(peticion, trace, r.texto(), sello=r.sello)
     elif calc in ("bessel", "bessel_j"):
-        n = int(e.get("n", 0))
-        k = int(e.get("k", e.get("terminos", 5)))
+        n = _ent_campo(e.get("n", 0), "n")
+        k = _ent_campo(e.get("k", e.get("terminos", 5)), "k")
         var = str(e.get("var", "x"))
         r = ES.bessel_j(n=n, var=var, k_terminos=k, trace=trace)
         return _finalizar(peticion, trace, r.texto(), sello=r.sello)
@@ -6897,23 +6923,19 @@ def _redes_gestion_calc(peticion: C.Peticion) -> C.Resultado:
     trace = Trace()
 
     if calc in ("cpm", "gestion_proyectos") and ("actividades" in e or isinstance(e, list)):
-        acts = e.get("actividades", e)
-        if isinstance(acts, dict):
-            acts = [{"id": k, **v} for k, v in acts.items()]
+        acts = _actividades(e.get("actividades", e))
         r_cpm = RG.cpm(acts, trace=trace)
         return _finalizar(peticion, trace, r_cpm.resumen(), sello=r_cpm.sello)
     elif calc in ("pert",):
-        acts = e.get("actividades", [])
-        if isinstance(acts, dict):
-            acts = [{"id": k, **v} for k, v in acts.items()]
-        plazo = float(e["plazo"]) if "plazo" in e else (float(e["plazo_objetivo"]) if "plazo_objetivo" in e else None)
+        acts = _actividades(e.get("actividades", []))
+        plazo = _num_campo(e["plazo"], "plazo") if "plazo" in e else (_num_campo(e["plazo_objetivo"], "plazo_objetivo") if "plazo_objetivo" in e else None)
         r_pert = RG.pert(acts, plazo_objetivo=plazo, trace=trace)
         return _finalizar(peticion, trace, r_pert.resumen(), sello=r_pert.sello)
     elif calc in ("evm",):
-        pv = float(e.get("pv", e.get("PV", 1.0)))
-        ev = float(e.get("ev", e.get("EV", 1.0)))
-        ac = float(e.get("ac", e.get("AC", 1.0)))
-        bac = float(e["bac"]) if "bac" in e else (float(e["BAC"]) if "BAC" in e else None)
+        pv = _num_campo(e.get("pv", e.get("PV", 1.0)), "pv")
+        ev = _num_campo(e.get("ev", e.get("EV", 1.0)), "ev")
+        ac = _num_campo(e.get("ac", e.get("AC", 1.0)), "ac")
+        bac = _num_campo(e["bac"], "bac") if "bac" in e else (_num_campo(e["BAC"], "BAC") if "BAC" in e else None)
         r_evm = RG.evm(pv=pv, ev=ev, ac=ac, bac=bac, trace=trace)
         return _finalizar(peticion, trace, r_evm.resumen(), sello=r_evm.sello)
     else:
@@ -6976,11 +6998,13 @@ def _ieee754_calc(peticion: C.Peticion) -> C.Resultado:
             return _finalizar(peticion, trace, r.resumen(), aproximado=val, sello=r.sello)
         else:
             num = e.get("numero", e.get("x", 0.0))
+            if not isinstance(num, str):
+                num = _num_campo(num, "numero")
             r = IE.a_ieee754(num, precision=prec, trace=trace)
             return _finalizar(peticion, trace, r.resumen(), aproximado=r.valor, sello=r.sello)
     elif calc in ("ieee754_operacion", "operacion_ieee754") or "op" in e:
-        a = float(e.get("a", 0.0))
-        b = float(e.get("b", 0.0))
+        a = _num_campo(e.get("a", 0.0), "a")
+        b = _num_campo(e.get("b", 0.0), "b")
         op = str(e.get("op", e.get("operacion", "+")))
         r_op = IE.operacion_ieee754(a, b, op=op, precision=prec, trace=trace)
         return _finalizar(peticion, trace, r_op.resumen(), aproximado=r_op.resultado, sello=r_op.sello)
@@ -7022,26 +7046,26 @@ def _robotica_control_calc(peticion: C.Peticion) -> C.Resultado:
         return _finalizar(peticion, trace, r_cin.resumen(), sello=r_cin.sello)
     elif calc in ("pid", "pid_discreto"):
         err = [float(x) for x in e.get("error", e.get("error_historial", [0.0]))]
-        kp = float(e.get("kp", e.get("Kp", 1.0)))
-        ki = float(e.get("ki", e.get("Ki", 0.0)))
-        kd = float(e.get("kd", e.get("Kd", 0.0)))
-        ts = float(e.get("ts", e.get("Ts", 0.01)))
+        kp = _num_campo(e.get("kp", e.get("Kp", 1.0)), "kp")
+        ki = _num_campo(e.get("ki", e.get("Ki", 0.0)), "ki")
+        kd = _num_campo(e.get("kd", e.get("Kd", 0.0)), "kd")
+        ts = _num_campo(e.get("ts", e.get("Ts", 0.01)), "ts")
         met = str(e.get("metodo", "tustin"))
-        u_max = float(e["u_max"]) if "u_max" in e else None
-        u_min = float(e["u_min"]) if "u_min" in e else None
+        u_max = _num_campo(e["u_max"], "u_max") if "u_max" in e else None
+        u_min = _num_campo(e["u_min"], "u_min") if "u_min" in e else None
         r_pid = RC.pid_discreto(err, kp=kp, ki=ki, kd=kd, ts=ts, metodo=met,
                                 u_min=u_min, u_max=u_max, trace=trace)
         return _finalizar(peticion, trace, r_pid.resumen(), aproximado=r_pid.u, sello=r_pid.sello)
     elif calc in ("kalman", "kalman_1d"):
         meds = [float(x) for x in e.get("medidas", e.get("z", []))]
-        a = float(e.get("a", 1.0))
-        b = float(e.get("b", 0.0))
-        u = float(e.get("u", 0.0))
-        h = float(e.get("h", 1.0))
-        q = float(e.get("q", 1e-4))
-        r = float(e.get("r", 1e-2))
-        x0 = float(e.get("x0", 0.0))
-        p0 = float(e.get("p0", 1.0))
+        a = _num_campo(e.get("a", 1.0), "a")
+        b = _num_campo(e.get("b", 0.0), "b")
+        u = _num_campo(e.get("u", 0.0), "u")
+        h = _num_campo(e.get("h", 1.0), "h")
+        q = _num_campo(e.get("q", 1e-4), "q")
+        r = _num_campo(e.get("r", 1e-2), "r")
+        x0 = _num_campo(e.get("x0", 0.0), "x0")
+        p0 = _num_campo(e.get("p0", 1.0), "p0")
         r_kal = RC.kalman_1d(meds, a=a, b=b, u=u, h=h, q=q, r=r, x0=x0, p0=p0, trace=trace)
         return _finalizar(peticion, trace, r_kal.resumen(), aproximado=r_kal.valor_final, sello=r_kal.sello)
     else:
@@ -7057,22 +7081,22 @@ def _fiabilidad_calc(peticion: C.Peticion) -> C.Resultado:
     trace = Trace()
 
     if calc in ("bragg", "cristalografia", "difraccion"):
-        lam = float(e.get("lambda", e.get("longitud_onda", 1.54)))
-        h = int(e.get("h", 1))
-        k = int(e.get("k", 0))
-        l = int(e.get("l", 0))
-        a = float(e.get("a", 1.0))
-        b = float(e["b"]) if "b" in e else None
-        c = float(e["c"]) if "c" in e else None
-        orden = int(e.get("orden", e.get("n", 1)))
+        lam = _num_campo(e.get("lambda", e.get("longitud_onda", 1.54)), "lambda")
+        h = _ent_campo(e.get("h", 1), "h")
+        k = _ent_campo(e.get("k", 0), "k")
+        l = _ent_campo(e.get("l", 0), "l")
+        a = _num_campo(e.get("a", 1.0), "a")
+        b = _num_campo(e["b"], "b") if "b" in e else None
+        c = _num_campo(e["c"], "c") if "c" in e else None
+        orden = _ent_campo(e.get("orden", e.get("n", 1)), "orden")
         red = str(e.get("red", e.get("tipo_red", "cubica")))
         r_bragg = CF.bragg(lam, h, k, l, a=a, b=b, c=c, orden=orden, tipo_red=red, trace=trace)
         return _finalizar(peticion, trace, r_bragg.resumen(), aproximado=r_bragg.angulo_dos_theta_deg, sello=r_bragg.sello)
     elif calc in ("fiabilidad", "fiabilidad_sistema"):
         top = str(e.get("topologia", "serie"))
         comps = e.get("componentes", [])
-        t = float(e.get("tiempo", e.get("t", 1.0)))
-        k_min = int(e["k_min"]) if "k_min" in e else (int(e["k"]) if "k" in e else None)
+        t = _num_campo(e.get("tiempo", e.get("t", 1.0)), "tiempo")
+        k_min = _ent_campo(e["k_min"], "k_min") if "k_min" in e else (_ent_campo(e["k"], "k") if "k" in e else None)
         r_fiab = CF.fiabilidad_sistema(top, comps, tiempo=t, k_min=k_min, trace=trace)
         return _finalizar(peticion, trace, r_fiab.resumen(), aproximado=r_fiab.fiabilidad_r, sello=r_fiab.sello)
     else:
@@ -7085,9 +7109,9 @@ def _hilbert_calc(peticion: C.Peticion) -> C.Resultado:
     e = _diccionario(peticion.entrada, "hilbert") if isinstance(peticion.entrada, dict) \
         else {"f": peticion.entrada}
     f_str = str(e.get("f", e.get("expr", e.get("funcion", "exp(x)"))))
-    a = float(e.get("a", e.get("desde", 0.0)))
-    b = float(e.get("b", e.get("hasta", 1.0)))
-    grado = int(e.get("grado", e.get("n", 2)))
+    a = _num_campo(e.get("a", e.get("desde", 0.0)), "a")
+    b = _num_campo(e.get("b", e.get("hasta", 1.0)), "b")
+    grado = _ent_campo(e.get("grado", e.get("n", 2)), "grado")
     var = str(e.get("var", "x"))
     comparar_taylor = bool(e.get("taylor", e.get("comparar_taylor", True)))
     trace = Trace()

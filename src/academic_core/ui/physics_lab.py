@@ -18,15 +18,13 @@ import json
 from typing import Any
 
 from PySide6.QtCore import Qt, QTimer
-from PySide6.QtGui import QKeySequence, QShortcut
+from PySide6.QtGui import QFontDatabase, QKeySequence, QShortcut
 from PySide6.QtWidgets import (
     QComboBox,
     QCompleter,
-    QFormLayout,
     QGroupBox,
     QHBoxLayout,
     QLabel,
-    QLineEdit,
     QListWidget,
     QPlainTextEdit,
     QPushButton,
@@ -38,8 +36,9 @@ from PySide6.QtWidgets import (
 )
 
 from academic_core.domain.engineering.mathlab.verify import DISCREPANT, VERIFIED
+from academic_core.ui import theme
 from academic_core.domain.engineering.physics import calculadoras, muestras
-from academic_core.domain.engineering.physics.contrato import PeticionFisica, ResultadoFisica
+from academic_core.domain.engineering.physics.contrato import ResultadoFisica
 
 BLOQUES_FISICA: tuple[tuple[str, tuple[str, ...]], ...] = (
     ("01 · Cinemática 1D/3D y Relativa", (
@@ -140,16 +139,17 @@ BLOQUES_FISICA: tuple[tuple[str, tuple[str, ...]], ...] = (
 
 def paso_html(paso) -> str:
     """Renderiza un paso analítico de la traza física en HTML accesible."""
+    t = theme.current_tokens()
     filas = [
         f"<h4 style='margin:4px 0;'>{html.escape(paso.label)}</h4>",
-        f"<p style='color:#666; font-size:11px; margin:2px 0;'>Regla: <code>{html.escape(paso.rule)}</code></p>",
+        f"<p style='color:{t.secondary}; font-size:11px; margin:2px 0;'>Regla: <code>{html.escape(paso.rule)}</code></p>",
     ]
     if paso.before:
         filas.append(f"<p style='margin:4px 0;'><b>Condición inicial / Antes:</b> {html.escape(paso.before)}</p>")
     if paso.after:
         filas.append(f"<p style='margin:4px 0;'><b>Resultado analítico / Después:</b> {html.escape(paso.after)}</p>")
     if paso.why:
-        filas.append(f"<p style='margin:4px 0; background:#f0f7ff; padding:4px; border-left:3px solid #0066cc;'><b>Justificación física:</b> {html.escape(paso.why)}</p>")
+        filas.append(f"<p style='margin:4px 0; background:{t.info_bg}; padding:4px; border-left:3px solid {t.accent};'><b>Justificación física:</b> {html.escape(paso.why)}</p>")
     return "".join(filas)
 
 
@@ -262,7 +262,7 @@ class PhysicsLabPanel(QWidget):
         self.btn_cargar_muestra.setToolTip("Carga la muestra canónica y certificada de esta operación física")
 
         self.btn_calcular = QPushButton("⚡ Calcular (Ctrl+Intro)")
-        self.btn_calcular.setStyleSheet("font-weight: bold; padding: 6px 16px; background-color: #0066cc; color: white; border-radius: 4px;")
+        self.btn_calcular.setProperty("class", "primary")
 
         # Atajo Ctrl+Intro para calcular
         self.shortcut_calc = QShortcut(QKeySequence("Ctrl+Return"), self)
@@ -279,7 +279,7 @@ class PhysicsLabPanel(QWidget):
         # -- Panel Izquierdo: Editor de Parámetros JSON --
         self.editor_entrada = QPlainTextEdit()
         self.editor_entrada.setAccessibleName("Parámetros de entrada de la operación física en formato JSON")
-        self.editor_entrada.setFontFamily("Consolas, monospace")
+        self.editor_entrada.setFont(QFontDatabase.systemFont(QFontDatabase.SystemFont.FixedFont))
 
         grupo_entrada = QGroupBox("Parámetros de Entrada (JSON)")
         layout_entrada = QVBoxLayout(grupo_entrada)
@@ -291,14 +291,13 @@ class PhysicsLabPanel(QWidget):
         # Pestaña 1: Resumen y Magnitudes
         self.texto_resumen = QTextBrowser()
         self.texto_resumen.setAccessibleName("Resultados calculados e hipótesis")
-        self.texto_resumen.setFontFamily("Segoe UI, sans-serif")
 
         # Pestaña 2: Visor de Pasos y Traza Analítica
         self.visor_traza = VisorTrazaFisica()
 
         # Pestaña 3: Informe Técnico Completo
         self.texto_informe = QTextBrowser()
-        self.texto_informe.setFontFamily("Consolas, monospace")
+        self.texto_informe.setFont(QFontDatabase.systemFont(QFontDatabase.SystemFont.FixedFont))
 
         self.pestañas_resultados.addTab(self.texto_resumen, "Magnitudes y Resultados")
         self.pestañas_resultados.addTab(self.visor_traza, "Desarrollo Paso a Paso")
@@ -306,7 +305,7 @@ class PhysicsLabPanel(QWidget):
 
         # Sello de verificación visual
         self.lbl_sello = QLabel("Estado: Listo para calcular")
-        self.lbl_sello.setStyleSheet("font-weight: bold; padding: 4px 8px; border-radius: 4px; background: #e0e0e0;")
+        theme.apply_status_style(self.lbl_sello, "IDLE")
 
         cabecera_resultados = QHBoxLayout()
         cabecera_resultados.addWidget(self.lbl_sello)
@@ -363,7 +362,7 @@ class PhysicsLabPanel(QWidget):
             entrada = json.loads(texto_json) if texto_json.strip() else {}
         except Exception as exc:
             self.lbl_sello.setText(f"Error de formato JSON: {exc}")
-            self.lbl_sello.setStyleSheet("font-weight: bold; padding: 4px 8px; border-radius: 4px; background: #ffcccc; color: #990000;")
+            theme.apply_status_style(self.lbl_sello, "ERROR")
             return
 
         try:
@@ -372,26 +371,27 @@ class PhysicsLabPanel(QWidget):
             self._mostrar_resultado(res)
         except Exception as exc:
             self.lbl_sello.setText(f"Error de cálculo: {exc}")
-            self.lbl_sello.setStyleSheet("font-weight: bold; padding: 4px 8px; border-radius: 4px; background: #ffcccc; color: #990000;")
+            theme.apply_status_style(self.lbl_sello, "ERROR")
             self.texto_resumen.setPlainText(f"Excepción ocurrida durante el cálculo:\n{exc}")
 
     def _mostrar_resultado(self, res: ResultadoFisica) -> None:
         # 1. Actualizar sello de verificación
         if res.sello.verdict == VERIFIED:
             self.lbl_sello.setText(f"✔ VERIFICADO · {res.sello.method}: {res.sello.detail}")
-            self.lbl_sello.setStyleSheet("font-weight: bold; padding: 4px 8px; border-radius: 4px; background: #d4edda; color: #155724;")
+            theme.apply_status_style(self.lbl_sello, "SUCCESS")
         elif res.sello.verdict == DISCREPANT:
             self.lbl_sello.setText(f"✖ DISCREPANTE · {res.sello.method}: {res.sello.detail}")
-            self.lbl_sello.setStyleSheet("font-weight: bold; padding: 4px 8px; border-radius: 4px; background: #f8d7da; color: #721c24;")
+            theme.apply_status_style(self.lbl_sello, "ERROR")
         else:
             self.lbl_sello.setText(f"ℹ {res.sello.method}: {res.sello.detail}")
-            self.lbl_sello.setStyleSheet("font-weight: bold; padding: 4px 8px; border-radius: 4px; background: #e2e3e5; color: #383d41;")
+            theme.apply_status_style(self.lbl_sello, "WARNING")
 
         # 2. Renderizar tabla de magnitudes e hipótesis
+        t = theme.current_tokens()
         filas_html = [
             f"<h3>Resultados Físicos Calculados: <code>{html.escape(res.operacion)}</code></h3>",
-            "<table border='1' cellpadding='6' cellspacing='0' style='border-collapse:collapse; width:100%; border:1px solid #ccc;'>",
-            "<tr style='background:#f4f4f4;'><th>Magnitud</th><th>Valor</th><th>Unidades</th></tr>",
+            f"<table border='1' cellpadding='6' cellspacing='0' style='border-collapse:collapse; width:100%; border:1px solid {t.hairline};'>",
+            f"<tr style='background:{t.field};'><th>Magnitud</th><th>Valor</th><th>Unidades</th></tr>",
         ]
         for k, v in res.valores.items():
             u = res.unidades.get(k, "—")
@@ -406,7 +406,7 @@ class PhysicsLabPanel(QWidget):
             filas_html.append("</ul>")
 
         if res.avisos:
-            filas_html.append("<h4>Avisos Físicos</h4><ul style='color:#b30000;'>")
+            filas_html.append(f"<h4>Avisos Físicos</h4><ul style='color:{t.error_ink};'>")
             for a in res.avisos:
                 filas_html.append(f"<li>⚠ {html.escape(a)}</li>")
             filas_html.append("</ul>")

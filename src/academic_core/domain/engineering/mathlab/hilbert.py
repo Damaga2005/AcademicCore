@@ -23,8 +23,6 @@ from __future__ import annotations
 
 import math
 from dataclasses import dataclass
-from fractions import Fraction
-from typing import Any
 
 from academic_core.domain.engineering.mathlab import derive_mv as DM
 from academic_core.domain.engineering.mathlab import limite as LM
@@ -140,7 +138,10 @@ def proyeccion_l2(f_str: str, a: float, b: float, grado: int = 2,
     f_expr = mx.parse(f_str)
 
     def f_eval(x_val: float) -> float:
-        return float(mx.valor_real(f_expr, {var: x_val}))
+        v = mx.valor_real(f_expr, {var: x_val})
+        if v is None:
+            raise _error("BAD_INPUT", f"f no está definida en {var} = {x_val:.6g} del intervalo")
+        return float(v)
 
     trace.metodo(
         "hilbert.proyeccion",
