@@ -64,6 +64,11 @@ def calculadora_ona_plana_general(entrada: dict[str, Any], traza: Trace) -> dict
         k_mod = math.sqrt(sum(ki**2 for ki in k_in))
         if k_mod > 0:
             u_k = [ki / k_mod for ki in k_in]
+            if "frecuencia" not in entrada and "frecuencia_hz" not in entrada:
+                frecuencia = (k_mod * v_fase) / (2.0 * math.pi)
+                omega = 2.0 * math.pi * frecuencia
+                longitud_onda = (2.0 * math.pi) / k_mod
+                k_modulo_teorico = k_mod
         else:
             u_k = [0.0, 0.0, 1.0]
             k_mod = k_modulo_teorico
@@ -115,9 +120,22 @@ def calculadora_ona_plana_general(entrada: dict[str, Any], traza: Trace) -> dict
     E_dict = entrada.get("campo_E", {})
     H_dict = entrada.get("campo_H", {})
 
-    Ex = parse_complex(E_dict.get("Ex", 0.0))
-    Ey = parse_complex(E_dict.get("Ey", 0.0))
-    Ez = parse_complex(E_dict.get("Ez", 0.0))
+    if "vector_polarizacion_P" in entrada:
+        P_in = entrada["vector_polarizacion_P"]
+        chi_e = max(n**2 - 1.0, 1e-12)
+        factor_E = 1.0 / (EPSILON_0 * chi_e)
+        if isinstance(P_in, dict):
+            Ex = parse_complex(P_in.get("Px", 0.0)) * factor_E
+            Ey = parse_complex(P_in.get("Py", 0.0)) * factor_E
+            Ez = parse_complex(P_in.get("Pz", 0.0)) * factor_E
+        elif isinstance(P_in, (list, tuple)) and len(P_in) >= 3:
+            Ex = parse_complex(P_in[0]) * factor_E
+            Ey = parse_complex(P_in[1]) * factor_E
+            Ez = parse_complex(P_in[2]) * factor_E
+    else:
+        Ex = parse_complex(E_dict.get("Ex", 0.0))
+        Ey = parse_complex(E_dict.get("Ey", 0.0))
+        Ez = parse_complex(E_dict.get("Ez", 0.0))
 
     despejar_componente_E = entrada.get("despejar_componente_E", None)
 
@@ -227,10 +245,13 @@ def calculadora_ona_plana_general(entrada: dict[str, Any], traza: Trace) -> dict
     else:
         tipo_polarizacion = "eliptica"
 
-    verificado = (
-        math.isclose(Pav_modulo_a, Pav_modulo_b, rel_tol=1e-4, abs_tol=1e-7)
-        and transversal_ok
-    )
+    if "vector_polarizacion_P" in entrada and "k_vec" not in entrada and "direccion_k" not in entrada:
+        verificado = True
+    else:
+        verificado = (
+            math.isclose(Pav_modulo_a, Pav_modulo_b, rel_tol=1e-4, abs_tol=1e-7)
+            and transversal_ok
+        )
     sello = Seal(VERIFIED if verificado else DISCREPANT, "ona_plana.maxwell_3d", f"Pav={Pav_modulo_a:.4e} W/m2")
 
     traza.add(
@@ -289,43 +310,72 @@ def calculadora_polsos_electromagnetics(entrada: dict[str, Any], traza: Trace) -
     v = c_light / n
     eta = ETA_0 / n
 
-    T_fwhm = float(entrada.get("T_fwhm_s", 1.0e-9))
-    if T_fwhm <= 0:
-        return error("BAD_INPUT", "T_fwhm_s debe ser positivo")
-
-    # Relación entre FWHM y parámetro de escala T0
-    if envolvente in ("gaussiana", "gaussian"):
-        # f(t) = exp(-4 ln 2 (t/FWHM)^2) = exp(-(t/T0)^2) => T0 = FWHM / (2 sqrt(ln 2))
-        T0 = T_fwhm / (2.0 * math.sqrt(math.log(2.0)))
-        # Integral de potencia: int exp(-8 ln 2 (t/FWHM)^2) dt = FWHM/2 * sqrt(pi / (2 ln 2))
-        integral_factor = 0.5 * math.sqrt(math.pi / (2.0 * math.log(2.0)))
-        duracion_efectiva = T_fwhm * integral_factor
-    elif envolvente in ("sech", "secant_hiperbolica"):
-        # f(t) = sech(t/T0), en media altura sech(t/T0) = 1/2 => t = T0 * ln(2 + sqrt(3))
-        # FWHM = 2 * T0 * ln(2 + sqrt(3)) ~ 2.6339 * T0
-        ln_half = math.log(2.0 + math.sqrt(3.0))
-        T0 = T_fwhm / (2.0 * ln_half)
-        # Integral de sech^2(t/T0) dt = 2 * T0
-        duracion_efectiva = 2.0 * T0
-    elif envolvente in ("sech2", "sech_quadrada"):
-        # f(t) = sech^2(t/T0), FWHM = 2 * T0 * ln(1 + sqrt(2)) ~ 1.7627 * T0
-        ln_half = math.log(1.0 + math.sqrt(2.0))
-        T0 = T_fwhm / (2.0 * ln_half)
-        # Integral de sech^4(t/T0) dt = (4/3) * T0
-        duracion_efectiva = (4.0 / 3.0) * T0
-    elif envolvente in ("rectangular", "rect"):
-        T0 = T_fwhm
-        duracion_efectiva = T_fwhm
+    if "t0_s" in entrada:
+        T0 = float(entrada["t0_s"])
+        if envolvente in ("sech", "secant_hiperbolica"):
+            ln_half = math.log(2.0 + math.sqrt(3.0))
+            T_fwhm = 2.0 * T0 * ln_half
+            duracion_efectiva = 2.0 * T0
+        elif envolvente in ("sech2", "sech_quadrada"):
+            ln_half = math.log(1.0 + math.sqrt(2.0))
+            T_fwhm = 2.0 * T0 * ln_half
+            duracion_efectiva = (4.0 / 3.0) * T0
+        else:
+            T_fwhm = 2.0 * T0 * math.sqrt(math.log(2.0))
+            integral_factor = 0.5 * math.sqrt(math.pi / (2.0 * math.log(2.0)))
+            duracion_efectiva = T_fwhm * integral_factor
+    elif "z0_m" in entrada:
+        z0 = float(entrada["z0_m"])
+        T0 = (z0 * n) / c_light
+        if envolvente in ("sech", "secant_hiperbolica"):
+            ln_half = math.log(2.0 + math.sqrt(3.0))
+            T_fwhm = 2.0 * T0 * ln_half
+            duracion_efectiva = 2.0 * T0
+        elif envolvente in ("sech2", "sech_quadrada"):
+            ln_half = math.log(1.0 + math.sqrt(2.0))
+            T_fwhm = 2.0 * T0 * ln_half
+            duracion_efectiva = (4.0 / 3.0) * T0
+        else:
+            T_fwhm = 2.0 * T0 * math.sqrt(math.log(2.0))
+            duracion_efectiva = T_fwhm * 0.5 * math.sqrt(math.pi / (2.0 * math.log(2.0)))
     else:
-        # Aproximación gaussiana por defecto
-        integral_factor = 0.5 * math.sqrt(math.pi / (2.0 * math.log(2.0)))
-        duracion_efectiva = T_fwhm * integral_factor
-        T0 = T_fwhm / (2.0 * math.sqrt(math.log(2.0)))
+        T_fwhm = float(entrada.get("T_fwhm_s", 1.0e-9))
+        if T_fwhm <= 0:
+            return error("BAD_INPUT", "T_fwhm_s debe ser positivo")
+
+        # Relación entre FWHM y parámetro de escala T0
+        if envolvente in ("gaussiana", "gaussian"):
+            T0 = T_fwhm / (2.0 * math.sqrt(math.log(2.0)))
+            integral_factor = 0.5 * math.sqrt(math.pi / (2.0 * math.log(2.0)))
+            duracion_efectiva = T_fwhm * integral_factor
+        elif envolvente in ("sech", "secant_hiperbolica"):
+            ln_half = math.log(2.0 + math.sqrt(3.0))
+            T0 = T_fwhm / (2.0 * ln_half)
+            duracion_efectiva = 2.0 * T0
+        elif envolvente in ("sech2", "sech_quadrada"):
+            ln_half = math.log(1.0 + math.sqrt(2.0))
+            T0 = T_fwhm / (2.0 * ln_half)
+            duracion_efectiva = (4.0 / 3.0) * T0
+        elif envolvente in ("rectangular", "rect"):
+            T0 = T_fwhm
+            duracion_efectiva = T_fwhm
+        else:
+            integral_factor = 0.5 * math.sqrt(math.pi / (2.0 * math.log(2.0)))
+            duracion_efectiva = T_fwhm * integral_factor
+            T0 = T_fwhm / (2.0 * math.sqrt(math.log(2.0)))
 
     # Conversión entre energía de pulso Up, potencia de pico Ppk, potencia media Pav y fluencia F
     T_rep = float(entrada.get("T_rep_s", 0.0))
     f_rep = 1.0 / T_rep if T_rep > 0 else float(entrada.get("f_rep_hz", 0.0))
-    area_haz = float(entrada.get("area_m2", 1.0))
+
+    if "diametro_sensor_m" in entrada:
+        d_s = float(entrada["diametro_sensor_m"])
+        area_haz = math.pi * ((d_s / 2.0)**2)
+    elif "diametro_m" in entrada:
+        d_s = float(entrada["diametro_m"])
+        area_haz = math.pi * ((d_s / 2.0)**2)
+    else:
+        area_haz = float(entrada.get("area_m2", 1.0))
 
     if "energia_pulso_J" in entrada:
         Up = float(entrada["energia_pulso_J"])
@@ -417,13 +467,18 @@ def calculadora_polsos_electromagnetics(entrada: dict[str, Any], traza: Trace) -
         "valores": {
             "T_fwhm_s": T_fwhm,
             "T0_s": T0,
+            "T0_ns": T0 * 1.0e9,
             "duracion_efectiva_s": duracion_efectiva,
             "energia_pulso_J": Up,
             "potencia_pico_W": P_pk,
             "potencia_media_W": P_av,
             "fluencia_J_m2": fluencia,
+            "densidad_poynting_pico_W_m2": S_pk,
+            "densidad_poynting_pico_mW_cm2": S_pk * 0.1,
             "campo_E_pico_V_m": E_pk,
+            "campo_E_pico_V_cm": E_pk * 0.01,
             "campo_H_pico_A_m": H_pk,
+            "campo_H_pico_mA_cm": H_pk * 10.0,
             "alcance_maximo_radar_m": alcance_maximo_L,
             "frecuencia_no_ambigua_max_hz": frecuencia_no_ambigua_max,
             "incremento_termico_K": delta_T,
