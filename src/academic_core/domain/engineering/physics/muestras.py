@@ -1216,6 +1216,52 @@ MUESTRAS: dict[str, dict[str, Any]] = {
         "conductividad_S_m": 0.01,
         "E0_incidente_V_m": 10.0,
     },
+    "calculadora_cinematica_mru_mrua_parabolico": {
+        "modo": "tiro_parabolico",
+        "v0": 20.0,
+        "angulo_deg": 45.0,
+        "y0": 0.0,
+        "g": 9.8,
+        "t": 1.0,
+    },
+    "calculadora_moviment_circular_mcu_mcua": {
+        "modo": "mcua",
+        "radio_m": 0.5,
+        "omega0_rad_s": 2.0,
+        "alpha_rad_s2": 1.5,
+        "t": 3.0,
+    },
+    "calculadora_camp_gravitatori_newtonia": {
+        "modo": "satelite_orbita",
+        "altura_km": 600.0,
+        "m_satelite_kg": 1000.0,
+    },
+    "calculadora_electromagnetisme_canonico_pau": {
+        "modo": "particula_en_campos",
+        "q_C": 1.602176634e-19,
+        "m_kg": 9.1093837e-31,
+        "delta_V_acelerador_V": 500.0,
+        "B_T": 0.02,
+    },
+    "calculadora_vibracions_ones_harmonica_optica": {
+        "modo": "optica_geometrica",
+        "submodo": "lente",
+        "focal_imagen_f_prime_m": 0.20,
+        "s_objeto_m": -0.40,
+        "y_objeto_m": 0.05,
+    },
+    "calculadora_fisica_relativista_especial": {
+        "beta": 0.8,
+        "masa_en_reposo_kg": 9.1093837e-31,
+        "tiempo_propio_s": 1e-6,
+        "longitud_propia_m": 100.0,
+    },
+    "calculadora_fisica_nuclear_i_particules": {
+        "modo": "defecto_masa",
+        "Z_protones": 2,
+        "A_nucleones": 4,
+        "masa_nucleo_u": 4.001506,
+    },
 }
 
 

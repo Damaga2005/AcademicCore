@@ -553,18 +553,49 @@ El laboratorio incluye baterías exhaustivas de pruebas de integración directa 
    - *Final 19 Enero 2022 (Examen B):* P1.1 (Panel 4 sensores $D=2.5\text{ m}$, pulsos de helicóptero sech y barco gaussiano con retardos $T_{31h}$ y $T_{21b}$), P1.2 (Sonda costera con ladera a $60^\circ \implies$ Brewster determina $n_c=3.0, \theta_t=30^\circ$), P1.3 (Interferometría costera con $\text{ROE}=100 \implies \sigma_c=73.19\text{ S/m}$), P2 (Guía con $f_{c,\text{TM}}=9\text{ GHz}, \lambda_g(\text{TE}_{10})=9\text{ cm} \implies a=3\text{ cm}, b=2\text{ cm}$, 5 modos a 12 GHz).
    - *Final 10 Enero 2024:* P1 (Láser 1552 nm con retardadores de media onda y cuarto de onda para elíptica LH), P2 (Bloque con pérdidas $n=1.5, L=50\text{ cm}, \tan\delta=0.2$, decaimiento de ida y vuelta), P3 (Slab asimétrico a 12 GHz, detector de apertura finita en campo evanescente).
    - *Final 7 Enero 2025:* P1 (Tanque de caracterización con 4 pruebas: pulsos, CW, atenuación $-31\text{ dB}$ en conductor pelicular y dieléctrico), P2 (Slab asimétrico modo $\text{TM}_2$ a $1\ \mu\text{m}$ y potencia en apertura evanescente), P3 (Láser 560 nm con elíptica LH, retardador $\lambda/4$ de 140 nm y orientaciones de linealización).
-   - *Final 19 Enero 2026:* P1 (Incidencia a 1.5 GHz en $n=\sqrt{2}$ a $30^\circ$ y supercrítica a $60^\circ$ con reflexión total y onda evanescente), P2.1 (Triangulación radar aeropuerto con trayectorias de Fermat $\implies H_A=252.3\text{ m}, L_A=184.8\text{ m}$), P2.2 (Sonda en pista de aeropuerto sobre hielo y nieve con $\text{ROE}=4.5\text{ dB} \implies n_H=1.68$ y $\text{ROE}=30\text{ dB} \implies \delta_N=2.52\text{ mm}$).
+### 7.26 Catálogo de Motores Físicos — Parte 24: Cinemática Elemental 1D/2D y Movimiento Circular (2 motores generales universales)
+
+| Operación | Módulo | Modelo físico | Segundo camino de verificación | Ámbito |
+|---|---|---|---|---|
+| `calculadora_cinematica_mru_mrua_parabolico` | `cinematica_elemental.py` | Movimiento Rectilíneo Uniforme ($x = x_0 + vt$), Movimiento Rectilíneo Uniformemente Acelerado ($v = v_0 + at$, $x = x_0 + v_0t + \frac{1}{2}at^2$, frenado), caída libre y tiro vertical ($y = y_0 + v_0t - \frac{1}{2}gt^2$, altura máxima, tiempo de vuelo e impacto), y tiro parabólico 2D (balística, descomposición cartesiana, alcance máximo y ángulo de impacto) | Identidad cinemática de Torricelli $v^2 - v_0^2 \equiv 2a\Delta x$ e invariancia estricta de energía mecánica por unidad de masa $\frac{1}{2}v(t)^2 + gy(t) \equiv \text{cte}$ | Cinemática 1D/2D |
+| `calculadora_moviment_circular_mcu_mcua` | `cinematica_elemental.py` | Movimiento Circular Uniforme (MCU: $\omega, f, T, \text{rpm}$, velocidad lineal $v = \omega R$, aceleración centrípeta $a_c = \omega^2 R$, fuerza centrípeta y número de vueltas) y Acelerado (MCUA: $\alpha$, $\omega(t) = \omega_0 + \alpha t$, componentes intrínsecas $a_t = \alpha R$, $a_n = \omega^2 R$, aceleración total $a = \sqrt{a_t^2 + a_n^2}$ y ángulo del vector aceleración) | Coherencia estricta entre $a_c = \omega^2 R \equiv v^2/R$ e identidad de Torricelli angular $\omega^2 - \omega_0^2 \equiv 2\alpha\Delta\theta$ | Movimiento Circular |
+
+### 7.27 Catálogo de Motores Físicos — Parte 25: Campo Gravitatorio Newtoniano, Órbitas y Satélites (1 motor general universal)
+
+| Operación | Módulo | Modelo físico | Segundo camino de verificación | Ámbito |
+|---|---|---|---|---|
+| `calculadora_camp_gravitatori_newtonia` | `camp_gravitatori.py` | Ley de gravitación universal de Newton, intensidad de campo gravitatorio $\vec{g}$, potencial gravitatorio $V(r)$, superposición de masas discretas 3D, órbitas de satélites circulares ($v_{\text{orb}} = \sqrt{GM/r}$, periodo $T$, energías cinética, potencial y mecánica total), satélites geoestacionarios ($T = 86164\text{ s}$, $h \approx 35786\text{ km}$), velocidad de escape en superficie y en órbita ($v_{\text{esc}} = \sqrt{2} v_{\text{orb}}$), energía de satelización y maniobras de cambio de órbita | Teorema del Virial estricto en órbita gravitatoria circular $2E_k + E_p \equiv 0 \implies E_m = -E_k$ y concordancia analítica con la 3ª ley de Kepler $T^2 / r^3 \equiv 4\pi^2 / (GM)$ | Campo Gravitatorio |
+
+### 7.28 Catálogo de Motores Físicos — Parte 26: Electromagnetismo Canónico, Cargas, Lorentz e Inducción (1 motor general universal)
+
+| Operación | Módulo | Modelo físico | Segundo camino de verificación | Ámbito |
+|---|---|---|---|---|
+| `calculadora_electromagnetisme_canonico_pau` | `electromagnetisme_canonico.py` | Electrostática de cargas puntuales (Coulomb, campo $\vec{E}$, potencial $V$, trabajo para trasladar cargas $W = q(V_A - V_B)$), partículas en campos $\vec{E}$ y $\vec{B}$ (aceleración por $\Delta V$, fuerza deflectora de Lorentz $\vec{F} = q(\vec{v}\times\vec{B})$, radio de curvatura y ciclotrón $R = mv/(qB)$, periodo y selector de velocidades $E = vB$), fuentes de campo magnético (Biot-Savart en hilos rectilíneos indefinidos $B = \mu_0 I / (2\pi d)$, fuerza por unidad de longitud entre corrientes paralelas con atracción/repulsión), e inducción electromagnética de Faraday-Lenz (FEM cinética en barra móvil $\mathcal{E} = BLv$, corriente inducida, fuerza magnética de frenado, potencia mecánica y Joule, y alternador con espira giratoria $\mathcal{E}_0 = NBS\omega$) | Balance exacto de potencias en inducción cinética $P_{\text{mec}} \equiv P_{\text{Joule}}$, y coincidencia idéntica entre fuerza magnética de Lorentz $qvB$ y fuerza centrípeta $mv^2/R$ | Electromagnetismo Canónico |
+
+### 7.29 Catálogo de Motores Físicos — Parte 27: Vibraciones, Ondas y Óptica Geométrica (1 motor general universal)
+
+| Operación | Módulo | Modelo físico | Segundo camino de verificación | Ámbito |
+|---|---|---|---|---|
+| `calculadora_vibracions_ones_harmonica_optica` | `vibracions_ones_optica.py` | Movimiento Armónico Simple (MAS: cinemática $x(t) = A\cos(\omega t + \phi_0)$, velocidad y aceleración, oscilador masa-muelle $k=m\omega^2$, péndulo simple, energías $E_k(t), E_p(t)$ y conservación estricta $E_m = \frac{1}{2}kA^2$), ondas armónicas 1D ($y(x,t) = A\sin(\omega t \mp kx + \phi_0)$, $\lambda = v/f$, velocidad transversal), interferencia y ondas estacionarias, y óptica geométrica paraxial de Gauss (lentes delgadas convergentes y divergentes $1/s' - 1/s = 1/f'$, potencia en dioptrías, aumento lateral $m=s'/s$, naturaleza de la imagen, y espejos esféricos cóncavos y convexos $1/s' + 1/s = 1/f$) | Invariancia estricta de la energía mecánica total en el MAS $E_k(t) + E_p(t) \equiv \frac{1}{2}kA^2$ en cualquier instante $t$, y consistencia dual entre ecuación de Gauss y trazado de rayos principales | Vibraciones, Ondas y Óptica |
+
+### 7.30 Catálogo de Motores Físicos — Parte 28: Física Relativista, Nuclear y de Partículas (2 motores generales universales)
+
+| Operación | Módulo | Modelo físico | Segundo camino de verificación | Ámbito |
+|---|---|---|---|---|
+| `calculadora_fisica_relativista_especial` | `relativitat_nuclear_particules.py` | Cinemática y dinámica de la Relatividad Especial de Einstein: factor de Lorentz $\gamma = 1/\sqrt{1-\beta^2}$, dilatación temporal del tiempo propio $\Delta t = \gamma \Delta t_0$, contracción espacial de Lorentz $L = L_0 / \gamma$, masa relativista $m = \gamma m_0$, momento lineal relativista $p = \gamma m_0 v$, energía en reposo $E_0 = m_0 c^2$, energía total $E = \gamma m_0 c^2$, energía cinética relativista $E_k = (\gamma - 1)m_0 c^2$ y comparación con la fórmula clásica | Invariante relativista estricto del cuadrimomento $E^2 - p^2 c^2 \equiv (m_0 c^2)^2$ con concordancia cuadrivectorial de orden de precisión de máquina | Relatividad Especial |
+| `calculadora_fisica_nuclear_i_particules` | `relativitat_nuclear_particules.py` | Física cuántica, nuclear y de partículas: Modelo atómico de Bohr ($r_n = n^2 a_0, E_n = -13.6\text{ eV}/n^2$), fórmula de Rydberg para series espectrales (Lyman, Balmer, Paschen), hipótesis de De Broglie $\lambda = h/p$, defecto de masa nuclear $\Delta m = (Zm_p + Nm_n) - M_{\text{núcleo}}$, energía de enlace total $E_b$ y por nucleón $E_b/A$, balance de reacciones nucleares de fisión y fusión (valor $Q$), ley exponencial de desintegración radiactiva $N(t) = N_0 e^{-\lambda t}$, actividad $A(t)$ en Bq y Ci, periodo de semidesintegración $T_{1/2}$ y vida media $\tau$, y Modelo Estándar de la física de partículas (quarks $u,d,c,s,t,b$, leptones $e^-,\mu^-,\tau^-,\nu$, bosones mediadores, bariones $qqq$, mesones $q\bar{q}$ y leyes de conservación de carga $Q$, número bariónico $B$ y número leptónico $L$) | Identidad cuántica dual entre saltos de nivel de Bohr $\Delta E \equiv h c / \lambda$, equivalencia masa-energía de Einstein en defecto de masa $E_b \equiv \Delta m \cdot c^2$, y concordancia estricta de semivida exponencial $N(t) \equiv N_0 (1/2)^{t/T_{1/2}}$ | Cuántica, Nuclear y Partículas |
 
 ---
 
 ## 8. Interfaz de Usuario e Integración en AcademicCore
 
 El Laboratorio de Física cuenta con una interfaz gráfica interactiva nativa basada en PySide6 (`PhysicsLabPanel` en `src/academic_core/ui/physics_lab.py`), conectada a la arquitectura general de navegación de la aplicación (`Route("learn/physics")` en `routes.py` y `main_window.py`):
-1. **Selector de Dominios:** Clasificación en 20 bloques temáticos que abarcan las 189 operaciones físicas auditadas.
+1. **Selector de Dominios:** Clasificación en 28 bloques temáticos que abarcan las 196 operaciones físicas auditadas.
 2. **Editor de Parámetros JSON con Muestras:** Editor integrado con autocompletado y botón "Cargar muestra" que importa instantáneamente casos canónicos y ejercicios de examen.
 3. **Ejecución y Verificación Honesta:** Insignia visual destacada del Sello de Verificación (`VERIFIED` / `DISCREPANT`).
 4. **Visor Secuencial de Traza:** Navegación interactiva paso a paso con controles de avance, retroceso y reproducción automática, mostrando la regla empleada, el estado antes/después y la justificación física (`why`).
 5. **Informe y Magnitudes:** Tabla completa de magnitudes con unidades del Sistema Internacional e hipótesis físicas contrastadas.
+
 
 
 

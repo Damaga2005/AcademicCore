@@ -12,15 +12,18 @@ from typing import Any, Callable
 from academic_core.domain.engineering.mathlab.trace import Trace
 from academic_core.domain.engineering.physics import (
     acustica_ones,
+    camp_gravitatori,
     camp_magnetic,
     capacitat,
     cinematica,
+    cinematica_elemental,
     clasica_motor,
     colisiones,
     corrent_continu,
     cuantica_estat_solid,
     dinamica,
     electrostatica,
+    electromagnetisme_canonico,
     electromagnetisme_motor,
     energia,
     errores,
@@ -40,10 +43,12 @@ from academic_core.domain.engineering.physics import (
     optica_geometrica_abcd,
     optica_ondulatoria,
     oscilaciones,
+    relativitat_nuclear_particules,
     sistema_particulas,
     solido_rigido,
     termodinamica,
     transferencia_calor,
+    vibracions_ones_optica,
 )
 from academic_core.domain.engineering.physics.contrato import (
     PeticionFisica,
@@ -306,6 +311,23 @@ OPERACIONES: dict[str, Callable[[dict[str, Any], Trace], dict[str, Any]]] = {
 
     # 33. Medios con Pérdidas, Conducción Óhmica y Dieléctricos con Disipación (Tema 5)
     "calculadora_medis_amb_perdues_general": medis_amb_perdues.calculadora_medis_amb_perdues_general,
+
+    # 34. Cinemática Elemental (MRU, MRUA, Caída Libre y Tiro Parabólico)
+    "calculadora_cinematica_mru_mrua_parabolico": cinematica_elemental.calculadora_cinematica_mru_mrua_parabolico,
+    "calculadora_moviment_circular_mcu_mcua": cinematica_elemental.calculadora_moviment_circular_mcu_mcua,
+
+    # 35. Campo Gravitatorio Newtoniano, Satélites, Órbitas y Escape
+    "calculadora_camp_gravitatori_newtonia": camp_gravitatori.calculadora_camp_gravitatori_newtonia,
+
+    # 36. Electromagnetismo Canónico (Coulomb, Lorentz, Ciclotrón, Hilos y Faraday)
+    "calculadora_electromagnetisme_canonico_pau": electromagnetisme_canonico.calculadora_electromagnetisme_canonico_pau,
+
+    # 37. Vibraciones, Ondas y Óptica Geométrica (MAS, Ondas 1D, Espejos y Lentes)
+    "calculadora_vibracions_ones_harmonica_optica": vibracions_ones_optica.calculadora_vibracions_ones_harmonica_optica,
+
+    # 38. Física Relativista Especial y Física Moderna / Nuclear / Partículas
+    "calculadora_fisica_relativista_especial": relativitat_nuclear_particules.calculadora_fisica_relativista_especial,
+    "calculadora_fisica_nuclear_i_particules": relativitat_nuclear_particules.calculadora_fisica_nuclear_i_particules,
 }
 
 

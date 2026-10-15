@@ -1,0 +1,498 @@
+# SPDX-License-Identifier: MIT
+"""Motores Físicos Generales para Cinemática Elemental 1D/2D y Movimiento Circular.
+
+Implementa los motores universales y parametrizables de cinemática clásica:
+1. `calculadora_cinematica_mru_mrua_parabolico`:
+   - Movimiento Rectilíneo Uniforme (MRU): x(t) = x0 + v*t, problemas de encuentro y alcance.
+   - Movimiento Rectilíneo Uniformemente Acelerado (MRUA): v(t) = v0 + a*t,
+     x(t) = x0 + v0*t + (1/2)*a*t^2, v^2 - v0^2 = 2*a*Delta_x, distancia de frenado.
+   - Caída libre y tiro vertical: y(t) = y0 + v0*t - (1/2)*g*t^2, altura máxima y tiempo de vuelo.
+   - Tiro parabólico 2D: trayectoria balística, alcance máximo, altura máxima y ecuación cartesiana.
+2. `calculadora_moviment_circular_mcu_mcua`:
+   - Movimiento Circular Uniforme (MCU): omega = 2*pi*f = 2*pi/T, theta(t) = theta0 + omega*t,
+     v = omega*R, aceleración centrípeta a_c = v^2/R = omega^2*R.
+   - Movimiento Circular Uniformemente Acelerado (MCUA): omega(t) = omega0 + alpha*t,
+     theta(t) = theta0 + omega0*t + (1/2)*alpha*t^2, aceleraciones tangencial, normal y total.
+"""
+
+from __future__ import annotations
+
+import math
+from typing import Any
+
+from academic_core.domain.engineering.physics.contrato import (
+    DISCREPANT,
+    VERIFIED,
+    Seal,
+    Trace,
+    error,
+)
+
+G_STANDARD = 9.80665  # m/s^2
+
+
+def calculadora_cinematica_mru_mrua_parabolico(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
+    """Motor físico universal para cinemática 1D/2D (MRU, MRUA, caída libre y tiro parabólico)."""
+    modo = str(entrada.get("modo", "mrua")).lower()
+
+    # -----------------------------------------------------------------------
+    # MODO 1: MOVIMIENTO RECTILÍNEO UNIFORME (MRU)
+    # -----------------------------------------------------------------------
+    if modo == "mru":
+        x0 = float(entrada.get("x0", 0.0))
+        v = float(entrada.get("v", entrada.get("velocidad", 10.0)))
+        t = float(entrada.get("t", entrada.get("tiempo", 5.0)))
+
+        x_final = x0 + v * t
+        distancia_recorrida = abs(v * t)
+
+        # Encuentro con un segundo móvil si se proporcionan parámetros
+        encuentro = None
+        if "movil2" in entrada:
+            m2 = entrada["movil2"]
+            x0_2 = float(m2.get("x0", 100.0))
+            v_2 = float(m2.get("v", -10.0))
+            # x0 + v*t_enc = x0_2 + v_2*t_enc  =>  t_enc = (x0_2 - x0) / (v - v_2)
+            denom = v - v_2
+            if abs(denom) > 1e-9:
+                t_enc = (x0_2 - x0) / denom
+                x_enc = x0 + v * t_enc
+                encuentro = {"t_encuentro_s": t_enc, "x_encuentro_m": x_enc}
+
+        # Doble vía de verificación:
+        v_recalc = (x_final - x0) / t if t != 0 else v
+        verificado = math.isclose(v, v_recalc, rel_tol=1e-5)
+        sello = Seal(VERIFIED if verificado else DISCREPANT, "cinematica.mru", f"x={x_final:.2f} m, v={v:.2f} m/s")
+
+        traza.add(
+            kind="metodo",
+            rule="cinematica.mru",
+            label="Movimiento Rectilíneo Uniforme (MRU)",
+            before=f"x0={x0} m, v={v} m/s, t={t} s",
+            after=f"x={x_final:.3f} m, Delta_x={x_final - x0:.3f} m",
+            why="Velocidad vectorial constante con aceleración nula.",
+        )
+
+        valores: dict[str, Any] = {
+            "modo": "mru",
+            "x0_m": x0,
+            "v_m_s": v,
+            "t_s": t,
+            "x_final_m": x_final,
+            "distancia_recorrida_m": distancia_recorrida,
+        }
+        if encuentro:
+            valores["encuentro"] = encuentro
+
+        return {
+            "valores": valores,
+            "unidades": {
+                "x0_m": "m",
+                "v_m_s": "m/s",
+                "t_s": "s",
+                "x_final_m": "m",
+                "distancia_recorrida_m": "m",
+            },
+            "sello": sello,
+            "hipotesis": (("velocidad_constante", "cumplida"), ("aceleracion_nula", "cumplida")),
+        }
+
+    # -----------------------------------------------------------------------
+    # MODO 2: CAÍDA LIBRE Y TIRO VERTICAL
+    # -----------------------------------------------------------------------
+    if modo in ("caida_libre", "tiro_vertical"):
+        y0 = float(entrada.get("y0", entrada.get("altura_inicial", 0.0)))
+        v0 = float(entrada.get("v0", entrada.get("velocidad_inicial", 0.0)))
+        g = float(entrada.get("g", G_STANDARD))
+        t = float(entrada.get("t", 1.0))
+
+        if g <= 0:
+            return error("BAD_INPUT", "La aceleración gravitatoria g debe ser estrictamente positiva")
+
+        # y(t) = y0 + v0*t - (1/2)*g*t^2
+        # v(t) = v0 - g*t
+        y_t = y0 + v0 * t - 0.5 * g * (t**2)
+        v_t = v0 - g * t
+
+        # Altura máxima y tiempo de subida: v = 0 => t_sub = v0 / g
+        if v0 > 0:
+            t_subida = v0 / g
+            y_max = y0 + (v0**2) / (2.0 * g)
+        else:
+            t_subida = 0.0
+            y_max = y0
+
+        # Tiempo de impacto contra el suelo (y = 0):
+        # 0 = y0 + v0*t - (1/2)*g*t^2  =>  (1/2)*g*t^2 - v0*t - y0 = 0
+        discrim = (v0**2) + 2.0 * g * y0
+        if discrim >= 0:
+            t_impacto = (v0 + math.sqrt(discrim)) / g
+            v_impacto = -(math.sqrt(discrim))
+        else:
+            t_impacto = float("nan")
+            v_impacto = float("nan")
+
+        # Doble vía de verificación: Teorema de conservación de la energía mecánica
+        # E_m / m = (1/2)*v^2 + g*y  debe ser constante
+        em_inicial = 0.5 * (v0**2) + g * y0
+        em_actual = 0.5 * (v_t**2) + g * y_t
+        verificado = math.isclose(em_inicial, em_actual, rel_tol=1e-5)
+
+        sello = Seal(VERIFIED if verificado else DISCREPANT, "cinematica.caida_libre", f"y={y_t:.2f} m, y_max={y_max:.2f} m")
+
+        traza.add(
+            kind="metodo",
+            rule="cinematica.caida_libre",
+            label="Caída Libre y Tiro Vertical",
+            before=f"y0={y0} m, v0={v0} m/s, g={g} m/s^2, t={t} s",
+            after=f"y={y_t:.3f} m, v={v_t:.3f} m/s, y_max={y_max:.3f} m, t_subida={t_subida:.3f} s",
+            why="Conservación de energía mecánica y aceleración de la gravedad constante.",
+        )
+
+        return {
+            "valores": {
+                "modo": modo,
+                "y0_m": y0,
+                "v0_m_s": v0,
+                "g_m_s2": g,
+                "t_s": t,
+                "y_actual_m": y_t,
+                "v_actual_m_s": v_t,
+                "altura_maxima_y_max_m": y_max,
+                "tiempo_subida_s": t_subida,
+                "tiempo_impacto_suelo_s": t_impacto,
+                "velocidad_impacto_m_s": v_impacto,
+            },
+            "unidades": {
+                "y0_m": "m",
+                "v0_m_s": "m/s",
+                "g_m_s2": "m/s²",
+                "t_s": "s",
+                "y_actual_m": "m",
+                "v_actual_m_s": "m/s",
+                "altura_maxima_y_max_m": "m",
+                "tiempo_subida_s": "s",
+                "tiempo_impacto_suelo_s": "s",
+                "velocidad_impacto_m_s": "m/s",
+            },
+            "sello": sello,
+            "hipotesis": (("rozamiento_del_aire_despreciable", "cumplida"), ("campo_gravitatorio_uniforme", "cumplida")),
+        }
+
+    # -----------------------------------------------------------------------
+    # MODO 3: TIRO PARABÓLICO 2D (BALÍSTICA)
+    # -----------------------------------------------------------------------
+    if modo == "tiro_parabolico":
+        x0 = float(entrada.get("x0", 0.0))
+        y0 = float(entrada.get("y0", 0.0))
+        v0 = float(entrada.get("v0", 25.0))
+        angulo_deg = float(entrada.get("angulo_deg", entrada.get("theta_deg", 45.0)))
+        g = float(entrada.get("g", G_STANDARD))
+        t = float(entrada.get("t", 1.0))
+
+        if g <= 0 or v0 < 0:
+            return error("BAD_INPUT", "Gravedad y velocidad inicial deben ser positivas")
+
+        theta_rad = math.radians(angulo_deg)
+        v0x = v0 * math.cos(theta_rad)
+        v0y = v0 * math.sin(theta_rad)
+
+        # Posición y velocidad en tiempo t:
+        x_t = x0 + v0x * t
+        y_t = y0 + v0y * t - 0.5 * g * (t**2)
+        vx_t = v0x
+        vy_t = v0y - g * t
+        v_total_t = math.sqrt(vx_t**2 + vy_t**2)
+
+        # Tiempo a altura máxima (vy = 0):
+        t_y_max = v0y / g if v0y > 0 else 0.0
+        y_max = y0 + (v0y**2) / (2.0 * g) if v0y > 0 else y0
+        x_at_y_max = x0 + v0x * t_y_max
+
+        # Tiempo de vuelo e impacto en suelo (y = 0):
+        discrim = (v0y**2) + 2.0 * g * y0
+        if discrim >= 0:
+            t_vuelo = (v0y + math.sqrt(discrim)) / g
+            alcance_max = x0 + v0x * t_vuelo
+            vy_impacto = -(math.sqrt(discrim))
+            v_impacto = math.sqrt(v0x**2 + vy_impacto**2)
+            angulo_impacto_deg = math.degrees(math.atan2(vy_impacto, v0x))
+        else:
+            t_vuelo = float("nan")
+            alcance_max = float("nan")
+            v_impacto = float("nan")
+            angulo_impacto_deg = float("nan")
+
+        # Doble vía de verificación:
+        # Independencia de movimientos y conservación de energía mecánica: E_m/m = (1/2)*v^2 + g*y = cte
+        em_0 = 0.5 * (v0**2) + g * y0
+        em_t = 0.5 * (v_total_t**2) + g * y_t
+        verificado = math.isclose(em_0, em_t, rel_tol=1e-5)
+
+        sello = Seal(VERIFIED if verificado else DISCREPANT, "cinematica.parabolico", f"X_max={alcance_max:.2f} m, Y_max={y_max:.2f} m")
+
+        traza.add(
+            kind="metodo",
+            rule="cinematica.tiro_parabolico",
+            label="Tiro Parabólico 2D",
+            before=f"v0={v0} m/s, angulo={angulo_deg}°, y0={y0} m, g={g} m/s^2",
+            after=f"X_max={alcance_max:.2f} m, Y_max={y_max:.2f} m, t_vuelo={t_vuelo:.2f} s",
+            why="Composición de MRU horizontal y MRUA vertical bajo campo gravitatorio constante.",
+        )
+
+        return {
+            "valores": {
+                "modo": "tiro_parabolico",
+                "x0_m": x0,
+                "y0_m": y0,
+                "v0_m_s": v0,
+                "angulo_lanzamiento_deg": angulo_deg,
+                "v0x_m_s": v0x,
+                "v0y_m_s": v0y,
+                "x_actual_m": x_t,
+                "y_actual_m": y_t,
+                "vx_actual_m_s": vx_t,
+                "vy_actual_m_s": vy_t,
+                "v_magnitud_m_s": v_total_t,
+                "altura_maxima_y_max_m": y_max,
+                "tiempo_altura_maxima_s": t_y_max,
+                "alcance_maximo_x_max_m": alcance_max,
+                "tiempo_vuelo_total_s": t_vuelo,
+                "velocidad_impacto_m_s": v_impacto,
+                "angulo_impacto_deg": angulo_impacto_deg,
+            },
+            "unidades": {
+                "x0_m": "m",
+                "y0_m": "m",
+                "v0_m_s": "m/s",
+                "angulo_lanzamiento_deg": "°",
+                "x_actual_m": "m",
+                "y_actual_m": "m",
+                "v_magnitud_m_s": "m/s",
+                "altura_maxima_y_max_m": "m",
+                "alcance_maximo_x_max_m": "m",
+                "tiempo_vuelo_total_s": "s",
+            },
+            "sello": sello,
+            "hipotesis": (("resistencia_del_aire_nula", "cumplida"), ("aceleracion_gravitatoria_constante", "cumplida")),
+        }
+
+    # -----------------------------------------------------------------------
+    # MODO 4: MRUA GENERAL 1D (Por defecto)
+    # -----------------------------------------------------------------------
+    x0 = float(entrada.get("x0", 0.0))
+    v0 = float(entrada.get("v0", 0.0))
+    a = float(entrada.get("a", entrada.get("aceleracion", 2.0)))
+    t = float(entrada.get("t", entrada.get("tiempo", 5.0)))
+
+    # v(t) = v0 + a*t
+    # x(t) = x0 + v0*t + (1/2)*a*t^2
+    v_final = v0 + a * t
+    x_final = x0 + v0 * t + 0.5 * a * (t**2)
+    delta_x = x_final - x0
+
+    # Distancia de frenado si a y v0 tienen signos opuestos (o frenado a v=0 con |a|):
+    distancia_frenado = None
+    if a != 0:
+        distancia_frenado = (v0**2) / (2.0 * abs(a))
+
+    # Doble vía de verificación: Relación de Torricelli v^2 - v0^2 = 2*a*Delta_x
+    torricelli_lhs = v_final**2 - v0**2
+    torricelli_rhs = 2.0 * a * delta_x
+    verificado = math.isclose(torricelli_lhs, torricelli_rhs, abs_tol=1e-5)
+
+    sello = Seal(VERIFIED if verificado else DISCREPANT, "cinematica.mrua", f"x={x_final:.2f} m, v={v_final:.2f} m/s")
+
+    traza.add(
+        kind="metodo",
+        rule="cinematica.mrua",
+        label="Movimiento Rectilíneo Uniformemente Acelerado (MRUA)",
+        before=f"x0={x0} m, v0={v0} m/s, a={a} m/s^2, t={t} s",
+        after=f"x={x_final:.3f} m, v={v_final:.3f} m/s, Torricelli={torricelli_lhs:.3f}==(2*a*dx)={torricelli_rhs:.3f}",
+        why="Integración de aceleración constante e identidad de Torricelli.",
+    )
+
+    return {
+        "valores": {
+            "modo": "mrua",
+            "x0_m": x0,
+            "v0_m_s": v0,
+            "a_m_s2": a,
+            "t_s": t,
+            "x_final_m": x_final,
+            "v_final_m_s": v_final,
+            "delta_x_desplazamiento_m": delta_x,
+            "distancia_frenado_m": distancia_frenado,
+        },
+        "unidades": {
+            "x0_m": "m",
+            "v0_m_s": "m/s",
+            "a_m_s2": "m/s²",
+            "t_s": "s",
+            "x_final_m": "m",
+            "v_final_m_s": "m/s",
+            "delta_x_desplazamiento_m": "m",
+        },
+        "sello": sello,
+        "hipotesis": (("aceleracion_constante", "cumplida"), ("trayectoria_rectilinea", "cumplida")),
+    }
+
+
+def calculadora_moviment_circular_mcu_mcua(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
+    """Motor físico universal para movimiento circular uniforme (MCU) y acelerado (MCUA)."""
+    modo = str(entrada.get("modo", "mcu")).lower()
+    r = float(entrada.get("radio_m", entrada.get("R", 1.0)))
+
+    if r <= 0:
+        return error("BAD_INPUT", "El radio de la trayectoria circular debe ser estrictamente positivo")
+
+    # -----------------------------------------------------------------------
+    # MODO 1: MOVIMIENTO CIRCULAR UNIFORME (MCU)
+    # -----------------------------------------------------------------------
+    if modo == "mcu":
+        theta0_rad = float(entrada.get("theta0_rad", math.radians(float(entrada.get("theta0_deg", 0.0)))))
+        t = float(entrada.get("t", 1.0))
+
+        if "omega_rad_s" in entrada:
+            omega = float(entrada["omega_rad_s"])
+        elif "rpm" in entrada:
+            omega = float(entrada["rpm"]) * (2.0 * math.pi / 60.0)
+        elif "frecuencia_hz" in entrada:
+            omega = 2.0 * math.pi * float(entrada["frecuencia_hz"])
+        elif "periodo_s" in entrada:
+            omega = (2.0 * math.pi) / float(entrada["periodo_s"])
+        elif "v_lineal_m_s" in entrada:
+            omega = float(entrada["v_lineal_m_s"]) / r
+        else:
+            omega = 2.0 * math.pi  # 1 Hz por defecto
+
+        theta_t_rad = theta0_rad + omega * t
+        theta_t_deg = math.degrees(theta_t_rad)
+        v_lineal = omega * r
+        periodo = (2.0 * math.pi) / omega if omega != 0 else float("inf")
+        frecuencia = omega / (2.0 * math.pi)
+        rpm = frecuencia * 60.0
+        vueltas = (theta_t_rad - theta0_rad) / (2.0 * math.pi)
+        a_centripeta = (omega**2) * r
+
+        # Fuerza centrípeta opcional si se da la masa
+        fuerza_centripeta = None
+        if "masa_kg" in entrada:
+            m = float(entrada["masa_kg"])
+            fuerza_centripeta = m * a_centripeta
+
+        # Doble vía de verificación:
+        # a_c = omega^2 * R == v^2 / R
+        a_c_v = (v_lineal**2) / r
+        verificado = math.isclose(a_centripeta, a_c_v, rel_tol=1e-5)
+
+        sello = Seal(VERIFIED if verificado else DISCREPANT, "circular.mcu", f"omega={omega:.2f} rad/s, v={v_lineal:.2f} m/s, ac={a_centripeta:.2f} m/s2")
+
+        traza.add(
+            kind="metodo",
+            rule="circular.mcu",
+            label="Movimiento Circular Uniforme (MCU)",
+            before=f"R={r} m, omega={omega:.3f} rad/s, t={t} s",
+            after=f"v={v_lineal:.3f} m/s, ac={a_centripeta:.3f} m/s^2, vueltas={vueltas:.2f}, T={periodo:.3f} s",
+            why="Velocidad angular constante con aceleración normal exclusivamente centrípeta.",
+        )
+
+        valores: dict[str, Any] = {
+            "modo": "mcu",
+            "radio_m": r,
+            "omega_rad_s": omega,
+            "frecuencia_hz": frecuencia,
+            "periodo_s": periodo,
+            "rpm": rpm,
+            "v_lineal_m_s": v_lineal,
+            "aceleracion_centripeta_m_s2": a_centripeta,
+            "theta_actual_rad": theta_t_rad,
+            "theta_actual_deg": theta_t_deg,
+            "vueltas_recorridas": vueltas,
+        }
+        if fuerza_centripeta is not None:
+            valores["fuerza_centripeta_N"] = fuerza_centripeta
+
+        return {
+            "valores": valores,
+            "unidades": {
+                "radio_m": "m",
+                "omega_rad_s": "rad/s",
+                "frecuencia_hz": "Hz",
+                "periodo_s": "s",
+                "v_lineal_m_s": "m/s",
+                "aceleracion_centripeta_m_s2": "m/s²",
+                "theta_actual_deg": "°",
+            },
+            "sello": sello,
+            "hipotesis": (("velocidad_angular_constante", "cumplida"), ("trayectoria_circular_rigida", "cumplida")),
+        }
+
+    # -----------------------------------------------------------------------
+    # MODO 2: MOVIMIENTO CIRCULAR UNIFORMEMENTE ACELERADO (MCUA)
+    # -----------------------------------------------------------------------
+    theta0_rad = float(entrada.get("theta0_rad", math.radians(float(entrada.get("theta0_deg", 0.0)))))
+    omega0 = float(entrada.get("omega0_rad_s", 0.0))
+    alpha = float(entrada.get("alpha_rad_s2", entrada.get("aceleracion_angular", 1.0)))
+    t = float(entrada.get("t", 2.0))
+
+    omega_t = omega0 + alpha * t
+    theta_t_rad = theta0_rad + omega0 * t + 0.5 * alpha * (t**2)
+    delta_theta_rad = theta_t_rad - theta0_rad
+    vueltas = delta_theta_rad / (2.0 * math.pi)
+
+    # Componentes cinemáticas lineales:
+    v_lineal = omega_t * r
+    a_tangencial = alpha * r
+    a_normal = (omega_t**2) * r
+    a_total = math.sqrt(a_tangencial**2 + a_normal**2)
+    angulo_aceleracion_deg = math.degrees(math.atan2(a_tangencial, a_normal)) if a_normal > 0 else 90.0
+
+    # Doble vía de verificación: Relación de Torricelli angular omega^2 - omega0^2 = 2*alpha*Delta_theta
+    torricelli_ang_lhs = omega_t**2 - omega0**2
+    torricelli_ang_rhs = 2.0 * alpha * delta_theta_rad
+    verificado = math.isclose(torricelli_ang_lhs, torricelli_ang_rhs, abs_tol=1e-5)
+
+    sello = Seal(VERIFIED if verificado else DISCREPANT, "circular.mcua", f"omega={omega_t:.2f} rad/s, at={a_tangencial:.2f}, an={a_normal:.2f} m/s2")
+
+    traza.add(
+        kind="metodo",
+        rule="circular.mcua",
+        label="Movimiento Circular Uniformemente Acelerado (MCUA)",
+        before=f"omega0={omega0} rad/s, alpha={alpha} rad/s^2, R={r} m, t={t} s",
+        after=f"omega={omega_t:.3f} rad/s, a_t={a_tangencial:.3f} m/s^2, a_n={a_normal:.3f} m/s^2, a_tot={a_total:.3f} m/s^2",
+        why="Integración angular de aceleración constante y descomposición intrínseca tangencial-normal.",
+    )
+
+    return {
+        "valores": {
+            "modo": "mcua",
+            "radio_m": r,
+            "omega0_rad_s": omega0,
+            "alpha_rad_s2": alpha,
+            "t_s": t,
+            "omega_final_rad_s": omega_t,
+            "theta_final_rad": theta_t_rad,
+            "theta_final_deg": math.degrees(theta_t_rad),
+            "vueltas_recorridas": vueltas,
+            "v_lineal_m_s": v_lineal,
+            "aceleracion_tangencial_m_s2": a_tangencial,
+            "aceleracion_normal_m_s2": a_normal,
+            "aceleracion_total_m_s2": a_total,
+            "angulo_aceleracion_vector_deg": angulo_aceleracion_deg,
+        },
+        "unidades": {
+            "radio_m": "m",
+            "omega0_rad_s": "rad/s",
+            "alpha_rad_s2": "rad/s²",
+            "t_s": "s",
+            "omega_final_rad_s": "rad/s",
+            "v_lineal_m_s": "m/s",
+            "aceleracion_tangencial_m_s2": "m/s²",
+            "aceleracion_normal_m_s2": "m/s²",
+            "aceleracion_total_m_s2": "m/s²",
+            "angulo_aceleracion_vector_deg": "°",
+        },
+        "sello": sello,
+        "hipotesis": (("aceleracion_angular_constante", "cumplida"), ("radio_de_curvatura_constante", "cumplida")),
+    }
