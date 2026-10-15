@@ -145,7 +145,6 @@ class SchematicView(QWidget):
     """Draws a circuit and turns mouse and keys into edit requests."""
 
     place_requested = Signal(str, int, int)        # type, grid x, grid y
-    moved = Signal(str, int, int)                  # ref, grid x, grid y (one per moved ref)
     moved_many = Signal(object)                    # ((refs...), dx, dz): one edit for the whole drag
     connect_requested = Signal(object, object)     # (ref, pin), (ref, pin)
     ground_requested = Signal(str, str)
@@ -543,8 +542,6 @@ class SchematicView(QWidget):
             changed = [ref for ref in sorted(starts) if self.layout[ref] != starts[ref]]
             if changed:
                 self._rebuild_index()
-                for ref in changed:
-                    self.moved.emit(ref, self.layout[ref][0], self.layout[ref][1])
                 self.moved_many.emit((tuple(changed), dx, dz))
         elif self._wire_from and self.tool == "select":
             target = self._pin_at(e.position())
@@ -566,11 +563,17 @@ class SchematicView(QWidget):
             self.edit_requested.emit(ref)
 
     def wheelEvent(self, e) -> None:  # noqa: N802 - Qt override
-        if e.modifiers() & Qt.KeyboardModifier.ControlModifier:
-            self._auto_fit = False
-            self.viewport.zoom_at(1.12 if e.angleDelta().y() > 0 else 1 / 1.12,
+        delta = e.angleDelta()
+        mods = e.modifiers()
+        self._auto_fit = False
+        if mods & Qt.KeyboardModifier.ControlModifier:
+            self.viewport.zoom_at(1.12 if delta.y() > 0 else 1 / 1.12,
                                   e.position().x(), e.position().y())
-            self.update()
+        elif mods & Qt.KeyboardModifier.ShiftModifier:
+            self.viewport.pan_by(delta.y() + delta.x(), 0)     # horizontal scroll
+        else:
+            self.viewport.pan_by(delta.x(), delta.y())         # vertical scroll
+        self.update()
 
     def keyPressEvent(self, e) -> None:  # noqa: N802 - Qt override
         if e.key() == Qt.Key.Key_Escape:

@@ -80,6 +80,23 @@ def test_aplica_con_lo_que_no_es_circuito_se_rechaza():
         h.aplica(lambda c: 42)
 
 
+def test_registra_guarda_un_estado_ya_construido():
+    h = E.Historial(divisor())
+    nuevo = borra(divisor(), "R2")
+    assert h.registra(nuevo) is nuevo
+    assert {c.ref for c in h.actual.components} == {"V1", "R1"}
+    assert h.puede_deshacer is True
+    assert h.deshacer() is True and h.actual.to_storage() == divisor().to_storage()
+    assert h.rehacer() is True
+    assert {c.ref for c in h.actual.components} == {"V1", "R1"}
+
+
+def test_registra_con_lo_que_no_es_circuito_se_rechaza():
+    h = E.Historial(divisor())
+    with pytest.raises(EntradaInvalida, match="Circuit"):
+        h.registra("no soy un circuito")
+
+
 def test_el_historial_no_muta_el_original():
     c = divisor()
     antes = c.to_storage()

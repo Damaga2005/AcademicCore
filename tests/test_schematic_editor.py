@@ -166,15 +166,16 @@ def test_ground_tool_right_click_and_keys(qtbot, core):
     assert x.args == ["R1"]
 
 
-def test_dragging_a_body_reports_its_new_grid_position(qtbot, core):
+def test_dragging_a_body_reports_the_move_as_one_step(qtbot, core):
     from PySide6.QtCore import Qt
     from PySide6.QtTest import QTest
     v = _view(qtbot, core, _two_resistors(core))
     QTest.mousePress(v, Qt.MouseButton.LeftButton, pos=_at(v, 4, 4))
     QTest.mouseMove(v, _at(v, 7, 7))
-    with qtbot.waitSignal(v.moved) as m:
+    with qtbot.waitSignal(v.moved_many) as m:
         QTest.mouseRelease(v, Qt.MouseButton.LeftButton, pos=_at(v, 7, 7))
-    assert m.args == ["R1", 7, 7]
+    assert m.args == [(("R1",), 3, 3)]
+    assert v.layout["R1"][:2] == (7, 7)
 
 
 def test_double_click_a_body_edits_it_and_a_pin_names_its_net(qtbot, core):

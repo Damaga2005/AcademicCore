@@ -32,9 +32,10 @@ y el conmutador IEC/ANSI.
 | DRC en vivo | ✔ | se puebla con `editor.drc`; aparece y desaparece `E-SIN-REF` |
 | Estilo IEC/ANSI en el panel | ✔ | el botón cambia `canvas.style` y el glifo del resistor |
 
-**34 pruebas nuevas**: `tests/test_canvas_contract.py` (20) y
-`tests/test_circuits_ci4_ui.py` (14). Las 63 existentes de lienzo y panel
-siguen verdes.
+**Pruebas nuevas**: `tests/test_canvas_contract.py` (20) y
+`tests/test_circuits_ci4_ui.py` (18), más `tests/test_circuits_ci4.py`
+ampliada a 31 (los dos de `Historial.registra`). Las 63 existentes de lienzo
+y panel siguen verdes.
 
 ## 2. Decisiones
 
@@ -77,3 +78,25 @@ siguen verdes.
 6. **El portapapeles es texto `circuits/1`.** Va al portapapeles del sistema
    y vuelve; pegar dos veces el mismo bloque lo cablea igual (decisión de la
    ola 1). No hay «pegado especial».
+
+## 4. Seguimiento de robustez (2026-10-15)
+
+Primera pasada del propio código sobre cinco cabos de deuda que la ola 2
+dejó abiertos; ninguno cambia el contrato del núcleo:
+
+1. **Atajos acotados a la página.** Los `Ctrl+Z/Y/C/X/V/A` se crean con
+   contexto `WidgetWithChildrenShortcut` sobre `SchematicPage`. Con el foco
+   en el netlist, el `QTextEdit` recupera su copiar/pegar/seleccionar: antes
+   los atajos del panel pisaban a cualquier cuadro de texto de la ventana.
+2. **Una sola señal de movimiento.** Se retira `moved` (un disparo por
+   componente, ya sin consumidor); el arrastre emite `moved_many` con
+   `(refs, dx, dz)` y el panel lo aplica en un paso. Sin API redundante.
+3. **Historiales sin basura.** Borrar un proyecto descarta sus historiales
+   (`_hists`), que antes se quedaban colgando en memoria.
+4. **El formulario es deshacible.** `Historial.registra(nuevo)` guarda como
+   paso un estado ya construido; «Añadir componente» deja de tirar el
+   historial del circuito (antes lo invalidaba).
+5. **Estilo recordado y rueda útil.** El estilo IEC/ANSI se persiste en las
+   preferencias de UI (`state_store`, sin tocar `circuits/1`) y vuelve al
+   abrir; la rueda desplaza (Ctrl: zoom; Mayús: horizontal), además del
+   botón central.

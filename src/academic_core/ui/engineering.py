@@ -27,6 +27,7 @@ from academic_core.ui.dialogs import prompt_form
 from academic_core.ui.schematic import SchematicPage
 from academic_core.ui.errors import show_ui_error
 from academic_core.ui.state import UiState
+from academic_core.ui.state_store import schematic_style, set_schematic_style
 from academic_core.ui.theme import apply_status_style, current_tokens
 from academic_core.ui.workspace import EmptyState, HintList, KeyValueList, Metric, Panel
 
@@ -163,6 +164,11 @@ class EngineeringPanel(QWidget):
         self.view_stack = QStackedWidget()
         self.schematic = SchematicPage({t: n for t, n in self.eng.component_types()})
         self._wire_schematic(self.schematic.canvas)
+        stored_style = schematic_style()
+        if stored_style:  # remember IEC/ANSI between sessions (a view preference)
+            self.schematic.canvas.set_style(stored_style)
+            self.schematic.palette.sync_style(stored_style)
+        self.schematic.style_chosen.connect(set_schematic_style)
         self.empty = EmptyState("Ningún circuito elegido")
         self.components_table = _table(COMPONENT_COLUMNS, "Componentes")
         self.detail = QTextEdit(readOnly=True)
@@ -215,11 +221,16 @@ class EngineeringPanel(QWidget):
         self.btn_copy.clicked.connect(self._copy_selection)
         self.btn_cut.clicked.connect(self._cut_selection)
         self.btn_paste.clicked.connect(self._paste_clipboard)
+        # Scoped to the schematic page: the netlist editor keeps its own Ctrl+A/C/V/X.
+        self._edit_shortcuts: list[QShortcut] = []
         for seq, slot in (("Ctrl+Z", self._undo), ("Ctrl+Y", self._redo),
                           ("Ctrl+Shift+Z", self._redo), ("Ctrl+C", self._copy_selection),
                           ("Ctrl+X", self._cut_selection), ("Ctrl+V", self._paste_clipboard),
                           ("Ctrl+A", self._select_all)):
-            QShortcut(QKeySequence(seq), self).activated.connect(slot)
+            sc = QShortcut(QKeySequence(seq), self.schematic)
+            sc.setContext(Qt.ShortcutContext.WidgetWithChildrenShortcut)
+            sc.activated.connect(slot)
+            self._edit_shortcuts.append(sc)
 
     def set_workspace(self, name: str) -> None:
         """``circuits`` or ``aerospace`` (routes engineering/circuits|aerospace)."""
@@ -278,11 +289,13 @@ class EngineeringPanel(QWidget):
         i = self.projects.currentRow()
         if not (0 <= i < len(self._pnames)):
             return
+        name = self._pnames[i]
         try:
-            self.eng.repo.delete_project(self._pnames[i])
+            self.eng.repo.delete_project(name)
         except Exception as e:
             show_ui_error(self, e, "Eliminar proyecto")
             return
+        self._hists = {k: v for k, v in self._hists.items() if k[0] != name}
         self.project = None
         self.circuit_name = None
         self.circuits.clear()
@@ -346,16 +359,21 @@ class EngineeringPanel(QWidget):
             return
         pins = {pin: str(v[f"pin:{pin}"]).strip() for pin, _ in spec.pins}
         raw = {p.key: v[f"param:{p.key}"] for p in spec.params}
+        self._history()  # create it *before* adding, so the form edit is undoable
         try:
             if not all(pins.values()):
                 raise ValueError("escribe el nodo de cada terminal (0 es tierra)")
             params = self.eng.make_parameters(spec.type, raw)
-            self.eng.add_component(self.project, self.circuit_name, spec.type, v["ref"],
-                                   v.get("value", ""), pins, params)
+            nuevo = self.eng.add_component(self.project, self.circuit_name, spec.type, v["ref"],
+                                           v.get("value", ""), pins, params)
         except Exception as e:
             show_ui_error(self, e, "Componente")
             return
-        self._invalidate_history()  # the form path bypasses the history; start it fresh
+        nuevo = S.freeze_layout(nuevo)
+        self.eng.repo.save_circuit(self.project, nuevo)
+        hist = self._hists.get(self._hist_key())
+        if hist is not None:
+            hist.registra(nuevo)
         self._refresh_detail()
 
     # -- schematic editing -------------------------------------------------------------------

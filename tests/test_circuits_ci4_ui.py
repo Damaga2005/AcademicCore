@@ -104,11 +104,12 @@ def test_dragging_a_selected_body_moves_the_whole_selection(qtbot, core):
     v = _view(qtbot, core, _two_resistors(core))
     v.select_all()
     moves = []
-    v.moved.connect(lambda ref, x, y: moves.append((ref, x, y)))
+    v.moved_many.connect(moves.append)
     QTest.mousePress(v, Qt.MouseButton.LeftButton, pos=_at(v, 4, 4))
     QTest.mouseMove(v, _at(v, 7, 7))
     QTest.mouseRelease(v, Qt.MouseButton.LeftButton, pos=_at(v, 7, 7))
-    assert sorted(moves) == [("R1", 7, 7), ("R2", 17, 7)]
+    assert moves == [(("R1", "R2"), 3, 3)]
+    assert v.layout["R1"][:2] == (7, 7) and v.layout["R2"][:2] == (17, 7)
 
 
 def test_delete_key_asks_to_delete_every_selected_component(qtbot, core):
@@ -137,7 +138,8 @@ def test_the_palette_switches_between_iec_and_ansi(qtbot, core):
 # -- the panel: history, clipboard, DRC ---------------------------------------------------------------
 def _panel(qtbot, core, circuit):
     from academic_core.ui.engineering import EngineeringPanel
-    core.engineering.create_project("P")
+    if core.engineering.repo.get_project("P") is None:
+        core.engineering.create_project("P")
     core.engineering.repo.save_circuit("P", circuit)
     panel = EngineeringPanel(core)
     qtbot.addWidget(panel)
@@ -224,3 +226,60 @@ def test_the_panel_switches_the_canvas_style(qtbot, core):
     panel.schematic.palette.style_buttons["ansi"].click()
     assert panel.schematic.canvas.style.resistor == "zigzag"
     assert panel.schematic.canvas.style_id() == "ansi"
+
+
+# -- section B: robustness fixes ----------------------------------------------------------------------
+def test_edit_shortcuts_are_scoped_to_the_schematic_page(qtbot, core):
+    from PySide6.QtCore import Qt
+    panel = _panel(qtbot, core, _two_resistors(core))
+    assert panel._edit_shortcuts
+    for sc in panel._edit_shortcuts:
+        assert sc.context() == Qt.ShortcutContext.WidgetWithChildrenShortcut
+        assert sc.parent() is panel.schematic
+
+
+def test_the_form_path_is_undoable(qtbot, core, monkeypatch):
+    import academic_core.ui.engineering as eng
+    panel = _panel(qtbot, core, core.engineering.new_circuit("t"))
+    spec = core.engineering.component_spec("R")
+    respuestas = iter([
+        {"type": "R"},
+        {"ref": "R1", "pin:1": "in", "pin:2": "0", "value": spec.value_default},
+    ])
+    monkeypatch.setattr(eng, "prompt_form", lambda *a, **k: next(respuestas))
+    monkeypatch.setattr(eng, "show_ui_error",
+                        lambda *a, **k: (_ for _ in ()).throw(AssertionError(str(a[1]))))
+    panel._add_component()
+    assert [c.ref for c in _stored(core).components] == ["R1"]
+    panel._undo()
+    assert [c.ref for c in _stored(core).components] == []
+    panel._redo()
+    assert [c.ref for c in _stored(core).components] == ["R1"]
+
+
+def test_the_chosen_style_is_remembered_between_sessions(qtbot, core):
+    from academic_core.ui.state_store import schematic_style
+    panel = _panel(qtbot, core, _two_resistors(core))
+    panel.schematic.palette.style_buttons["ansi"].click()
+    assert schematic_style() == "ansi"
+    otro = _panel(qtbot, core, core.engineering.repo.load_circuit("P", "t"))
+    assert otro.schematic.canvas.style.resistor == "zigzag"
+    assert otro.schematic.palette.style_buttons["ansi"].isChecked()
+
+
+def test_plain_wheel_pans_and_ctrl_wheel_zooms(qtbot, core):
+    from PySide6.QtCore import QPoint, QPointF, Qt
+    from PySide6.QtGui import QWheelEvent
+    v = _view(qtbot, core, _two_resistors(core))
+
+    def wheel(dy, mods=Qt.KeyboardModifier.NoModifier):
+        ev = QWheelEvent(QPointF(100, 100), QPointF(100, 100), QPoint(0, 0), QPoint(0, dy),
+                         Qt.MouseButton.NoButton, mods, Qt.ScrollPhase.NoScrollPhase, False)
+        v.wheelEvent(ev)
+
+    y0 = v._pan.y()
+    wheel(120)
+    assert v._pan.y() > y0 and v._zoom == 1.0
+    z0 = v._zoom
+    wheel(120, Qt.KeyboardModifier.ControlModifier)
+    assert v._zoom > z0

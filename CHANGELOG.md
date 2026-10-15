@@ -1,5 +1,17 @@
 # Changelog
 
+## 2026-10-15 — Circuits CI-4 ola 2 (seguimiento): robustez del editor
+
+Pasada de deuda sobre el propio código de la ola 2, sin cambiar el contrato del núcleo:
+
+- Atajos `Ctrl+Z/Y/C/X/V/A` acotados a `SchematicPage` (`WidgetWithChildrenShortcut`): con el foco en el netlist ya no pisan su copiar/pegar/seleccionar.
+- Se retira la señal `moved` (un disparo por componente, sin consumidor); el arrastre queda en `moved_many` `(refs, dx, dz)`.
+- Borrar un proyecto descarta sus historiales (`_hists`).
+- `Historial.registra(nuevo)`: «Añadir componente» deja de tirar el historial y pasa a ser deshacible.
+- El estilo IEC/ANSI se recuerda entre sesiones (`state_store`, sin tocar `circuits/1`); la rueda desplaza (Ctrl: zoom; Mayús: horizontal).
+
+- Pruebas: `test_circuits_ci4.py` (31), `test_canvas_contract.py` (20) y `test_circuits_ci4_ui.py` (18). Gate `GATE-CIRCUITS-LAB-CI4-2.md` §4.
+
 ## 2026-10-15 — Circuits CI-4 ola 2: editor en UI y núcleo de lienzo compartido
 
 Segunda ola de CI-4: nace el núcleo de lienzo compartido de §3.8.1 (`ui/canvas/`, neutral y sin Qt: viewport, índice espacial, selección, enrutado ortogonal, estilos IEC/ANSI y motor de reglas) y `ui/schematic.py` pasa a ser su cliente. El panel gana deshacer/rehacer (historial del dominio), selección múltiple (Ctrl/Mayús+clic, Ctrl+A, recuadro por dirección), portapapeles con refs frescas, DRC en vivo y el conmutador IEC/ANSI.

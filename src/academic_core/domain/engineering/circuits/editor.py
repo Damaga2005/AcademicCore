@@ -88,6 +88,20 @@ class Historial:
         self._actual = self._futuro.pop()
         return True
 
+    def registra(self, nuevo: Circuit) -> Circuit:
+        """Guarda un estado ya construido (p. ej. el formulario) como un paso más.
+
+        Es el mismo contrato que ``aplica`` pero para cuando la operación no se
+        puede expresar como ``fn(actual)`` porque la construye otro servicio."""
+        if not isinstance(nuevo, Circuit):
+            raise EntradaInvalida("el editor guarda Circuit, no otra cosa")
+        self._pasado.append(self._actual)
+        if len(self._pasado) > self._limite:
+            self._pasado.pop(0)
+        self._futuro.clear()
+        self._actual = nuevo
+        return nuevo
+
     @property
     def puede_deshacer(self) -> bool:
         return bool(self._pasado)
