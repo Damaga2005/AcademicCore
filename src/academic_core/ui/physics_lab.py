@@ -1,0 +1,416 @@
+# SPDX-License-Identifier: MIT
+"""Laboratorio de Física (PHYSICS_LAB): Interfaz gráfica y panel interactivo.
+
+Proporciona un entorno visual interactivo para explorar, parametrizar y calcular
+las 185 operaciones físicas certificadas del catálogo de AcademicCore:
+- Selector por dominios físicos (Mecánica, Ondas, Termodinámica, Electromagnetismo,
+  Óptica, Cuántica, Semiconductores, Fluidos y Exámenes UPC).
+- Editor de parámetros estructurados JSON con carga automática de muestras canónicas.
+- Ejecución con contratos unificados, verificación honesta (Sellos VERIFIED / DISCREPANT).
+- Visualizador interactivo de trazas analíticas paso a paso con justificación física (campo 'why').
+- Vista de resultados con magnitudes, unidades del Sistema Internacional e hipótesis validadas.
+"""
+
+from __future__ import annotations
+
+import html
+import json
+from typing import Any
+
+from PySide6.QtCore import Qt, QTimer
+from PySide6.QtGui import QKeySequence, QShortcut
+from PySide6.QtWidgets import (
+    QComboBox,
+    QCompleter,
+    QFormLayout,
+    QGroupBox,
+    QHBoxLayout,
+    QLabel,
+    QLineEdit,
+    QListWidget,
+    QPlainTextEdit,
+    QPushButton,
+    QSplitter,
+    QTabWidget,
+    QTextBrowser,
+    QVBoxLayout,
+    QWidget,
+)
+
+from academic_core.domain.engineering.mathlab.verify import DISCREPANT, VERIFIED
+from academic_core.domain.engineering.physics import calculadoras, muestras
+from academic_core.domain.engineering.physics.contrato import PeticionFisica, ResultadoFisica
+
+BLOQUES_FISICA: tuple[tuple[str, tuple[str, ...]], ...] = (
+    ("01 · Cinemática 1D/3D y Relativa", (
+        "analisis_datos_discretos_1d", "integrar_aceleracion_1d", "componentes_intrinsecas",
+        "movimiento_relativo_rotatorio", "cinematica_polar", "cruce_rio_relativo",
+        "calculadora_cinematica_general_3d",
+    )),
+    ("02 · Dinámica de Newton y Rozamiento", (
+        "leyes_newton", "gravedad_efectiva", "cuna_sin_rozamiento",
+        "friccion_viscosa_1d", "impulso_y_momento_lineal", "calculadora_dinamica_newton_general",
+    )),
+    ("03 · Trabajo, Energía y Conservación", (
+        "trabajo_fuerza_variable_1d", "potencial_1d_y_equilibrio",
+        "conservacion_energia_mecanica", "calculadora_energia_pozo_potencial_general",
+    )),
+    ("04 · Sistemas de Partículas y Colisiones", (
+        "centro_de_masas_discreto", "colision_1d", "colision_2d",
+        "calculadora_sistemes_particules_colisions_general",
+    )),
+    ("05 · Rotación y Sólido Rígido", (
+        "momento_inercia_steiner", "dinamica_rotacion_eje_fijo",
+        "conservacion_momento_angular", "rodadura_sin_deslizamiento",
+        "calculadora_solido_rigido_rodadura_general",
+    )),
+    ("06 · Oscilaciones y Ondas Mecánicas", (
+        "oscilador_armonico_simple", "oscilador_amortiguado", "oscilador_forzado_resonancia",
+        "ondas_cuerda_potencia", "calculadora_ona_mecanica_corda", "calculadora_ones_estacionaries_tubs",
+    )),
+    ("07 · Acústica y Efecto Doppler", (
+        "calculadora_acustica_i_decibels", "calculadora_doppler_acustic",
+    )),
+    ("08 · Termodinámica y Transferencia de Calor", (
+        "gas_ideal_procesos", "primer_principio_ciclos", "ciclo_carnot_entropia",
+        "conduccion_placa_cilindro", "radiacion_stefan_boltzmann",
+        "calculadora_termodinamica_processos_cicles_general",
+    )),
+    ("09 · Gravitación, Órbitas y Mecánica de Fluidos", (
+        "calculadora_gravitacio_kepler_orbites", "calculadora_maniobres_hohmann",
+        "calculadora_hidrostatica_arquimedes", "calculadora_hidrodinamica_bernoulli_poiseuille",
+    )),
+    ("10 · Electrostática y Potencial", (
+        "fuerza_coulomb_discreta", "campo_anillo_cargado", "gauss_esfera_uniforme",
+        "potencial_distribucion_discreta", "energia_electrostatica_sistema",
+        "calculadora_electrostatica_continua_simetries", "calculadora_potencial_camp_3d_poisson",
+    )),
+    ("11 · Conductores, Capacidad y Dieléctricos", (
+        "capacidad_placas_planas", "asociacion_condensadores", "energia_condensador",
+        "condensador_con_dielectrico", "calculadora_conductors_i_capacitat_general",
+        "condensador_multicapa_dielectrics", "escorca_dielectrica_carrega_puntual",
+        "condensador_amb_placa_conductora_intermitja",
+    )),
+    ("12 · Corriente Continua y Conducción", (
+        "resistencia_hilo_ohm", "asociacion_resistencias", "mallas_kirchhoff",
+        "carga_descarga_rc", "conductor_bimetal_lic_coaxial_paral_lel",
+    )),
+    ("13 · Magnetostática y Fuentes de Campo", (
+        "fuerza_lorentz_particula", "fuerza_laplace_conductor", "biot_savart_espira_circular",
+        "ampere_hilo_infinito", "ampere_solenoide_ideal", "dipolo_magnetico_espira",
+        "espira_poligonal_regular_biot_savart", "calculadora_magnetostatica_corrents_general",
+    )),
+    ("14 · Inducción Electromagnética y Energía", (
+        "faraday_fem_flujo_variable", "fem_movimiento_barra", "autoinductancia_solenoide",
+        "energia_campo_magnetico", "circuito_rl_transitorio",
+        "cable_coaxial_energia_magnetica_densitat", "cable_coaxial_poynting_dissipacio",
+        "cilindre_corrent_azimutal_faraday_poynting", "calculadora_induccio_i_acoblament_general",
+    )),
+    ("15 · Maxwell, Ondas EM y Fotónica", (
+        "maxwell_corriente_desplazamiento", "vector_poynting_intensidad",
+        "onda_em_vacio_relaciones", "presion_radiacion", "calculadora_ona_plana_general",
+        "calculadora_polsos_electromagnetics", "calculadora_medis_estratificats_slabs",
+        "calculadora_poynting_i_medis_general", "calculadora_sensors_triangulacio_multicami",
+        "calculadora_camps_curvilinis_i_vectors",
+    )),
+    ("16 · Óptica Geométrica y Matricial ABCD", (
+        "calculadora_snell_reflexio_total", "calculadora_lents_primes_i_dioptres",
+        "calculadora_optica_matricial_abcd",
+    )),
+    ("17 · Óptica Ondulatoria y Polarización", (
+        "calculadora_interferencia_young_films", "calculadora_difraccio_fraunhofer_i_xarxes",
+        "calculadora_polaritzacio_malus_brewster",
+    )),
+    ("18 · Física Cuántica y Semiconductores", (
+        "calculadora_radiacio_cos_negre_planck", "calculadora_efecte_fotoelectric_compton",
+        "calculadora_schrodinger_pou_i_tunel", "calculadora_semiconductors_fermi_i_dopatge",
+    )),
+    ("19 · Problemas Canónicos de Exámenes UPC", (
+        "esferes_conductores_closca_connexio_terra", "densitat_volum_no_uniforme_esfera_cilindre",
+        "distribucio_lineal_no_uniforme_arc_varetes", "potencial_polinomic_i_flux_cub",
+        "fil_indefinit_espira_rectangular_forca_i_fem", "solenoide_amb_espira_giratoria_acoblament",
+        "ona_electromagnetica_propagacio_arbitraria",
+    )),
+)
+
+
+def paso_html(paso) -> str:
+    """Renderiza un paso analítico de la traza física en HTML accesible."""
+    filas = [
+        f"<h4 style='margin:4px 0;'>{html.escape(paso.label)}</h4>",
+        f"<p style='color:#666; font-size:11px; margin:2px 0;'>Regla: <code>{html.escape(paso.rule)}</code></p>",
+    ]
+    if paso.before:
+        filas.append(f"<p style='margin:4px 0;'><b>Condición inicial / Antes:</b> {html.escape(paso.before)}</p>")
+    if paso.after:
+        filas.append(f"<p style='margin:4px 0;'><b>Resultado analítico / Después:</b> {html.escape(paso.after)}</p>")
+    if paso.why:
+        filas.append(f"<p style='margin:4px 0; background:#f0f7ff; padding:4px; border-left:3px solid #0066cc;'><b>Justificación física:</b> {html.escape(paso.why)}</p>")
+    return "".join(filas)
+
+
+class VisorTrazaFisica(QWidget):
+    """Panel de navegación secuencial e interactivo de pasos de resolución analítica."""
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self.pasos: list[Any] = []
+        self.lista = QListWidget()
+        self.lista.setAccessibleName("Lista de pasos analíticos de física")
+        self.detalle = QTextBrowser()
+        self.detalle.setOpenExternalLinks(False)
+        self.detalle.setAccessibleName("Detalle de la justificación física del paso")
+
+        self.btn_ant = QPushButton("◀ Anterior")
+        self.btn_sig = QPushButton("Siguiente ▶")
+        self.btn_reprod = QPushButton("▶ Reproducir")
+        self.posicion = QLabel("Sin pasos")
+
+        barra = QHBoxLayout()
+        barra.addWidget(self.btn_ant)
+        barra.addWidget(self.btn_sig)
+        barra.addWidget(self.btn_reprod)
+        barra.addWidget(self.posicion)
+        barra.addStretch(1)
+
+        split = QSplitter(Qt.Orientation.Horizontal)
+        split.addWidget(self.lista)
+        split.addWidget(self.detalle)
+        split.setSizes([260, 440])
+
+        layout = QVBoxLayout(self)
+        layout.setContentsMargins(0, 0, 0, 0)
+        layout.addLayout(barra)
+        layout.addWidget(split, 1)
+
+        self.timer = QTimer(self)
+        self.timer.setInterval(1200)
+        self.timer.timeout.connect(self._avanza)
+
+        self.btn_ant.clicked.connect(lambda: self.ir(self.lista.currentRow() - 1))
+        self.btn_sig.clicked.connect(lambda: self.ir(self.lista.currentRow() + 1))
+        self.btn_reprod.clicked.connect(self.reproducir)
+        self.lista.currentRowChanged.connect(self._mostrar)
+        self._mostrar(-1)
+
+    def actualizar_traza(self, traza) -> None:
+        self.timer.stop()
+        self.btn_reprod.setText("▶ Reproducir")
+        self.pasos = list(traza.steps) if traza else []
+        self.lista.clear()
+        for i, p in enumerate(self.pasos):
+            self.lista.addItem(f"{i + 1}. {p.label}")
+        self.ir(0 if self.pasos else -1)
+
+    def ir(self, i: int) -> None:
+        if not self.pasos:
+            self._mostrar(-1)
+            return
+        self.lista.setCurrentRow(max(0, min(i, len(self.pasos) - 1)))
+
+    def reproducir(self) -> None:
+        if self.timer.isActive():
+            self.timer.stop()
+            self.btn_reprod.setText("▶ Reproducir")
+            return
+        if self.lista.currentRow() >= len(self.pasos) - 1:
+            self.ir(0)
+        self.btn_reprod.setText("⏸ Pausa")
+        self.timer.start()
+
+    def _avanza(self) -> None:
+        if self.lista.currentRow() >= len(self.pasos) - 1:
+            self.reproducir()
+            return
+        self.ir(self.lista.currentRow() + 1)
+
+    def _mostrar(self, i: int) -> None:
+        hay = 0 <= i < len(self.pasos)
+        self.detalle.setHtml(paso_html(self.pasos[i]) if hay else "<p>Selecciona una operación y calcula para ver el desarrollo paso a paso.</p>")
+        self.posicion.setText(f"Paso {i + 1} de {len(self.pasos)}" if hay else "Sin pasos")
+        self.btn_ant.setEnabled(hay and i > 0)
+        self.btn_sig.setEnabled(hay and i < len(self.pasos) - 1)
+        self.btn_reprod.setEnabled(len(self.pasos) > 1)
+
+
+class PhysicsLabPanel(QWidget):
+    """Panel principal del Laboratorio de Física de AcademicCore."""
+
+    def __init__(self, app=None, parent=None):
+        super().__init__(parent)
+        self.app = app
+        self._resultado_actual: ResultadoFisica | None = None
+
+        # -- Selector de Bloque y Operación --
+        self.bloque_combo = QComboBox()
+        self.bloque_combo.setAccessibleName("Dominio o bloque temático de física")
+        for b_name, _ in BLOQUES_FISICA:
+            self.bloque_combo.addItem(b_name)
+
+        self.op_combo = QComboBox()
+        self.op_combo.setAccessibleName("Operación física")
+        self.buscador = QCompleter(list(calculadoras.OPERACIONES.keys()))
+        self.buscador.setCaseSensitivity(Qt.CaseSensitivity.CaseInsensitive)
+        self.buscador.setFilterMode(Qt.MatchFlag.MatchContains)
+        self.op_combo.setCompleter(self.buscador)
+
+        self.btn_cargar_muestra = QPushButton("Cargar muestra")
+        self.btn_cargar_muestra.setToolTip("Carga la muestra canónica y certificada de esta operación física")
+
+        self.btn_calcular = QPushButton("⚡ Calcular (Ctrl+Intro)")
+        self.btn_calcular.setStyleSheet("font-weight: bold; padding: 6px 16px; background-color: #0066cc; color: white; border-radius: 4px;")
+
+        # Atajo Ctrl+Intro para calcular
+        self.shortcut_calc = QShortcut(QKeySequence("Ctrl+Return"), self)
+        self.shortcut_calc.activated.connect(self.ejecutar_calculo)
+
+        barra_seleccion = QHBoxLayout()
+        barra_seleccion.addWidget(QLabel("Dominio:"))
+        barra_seleccion.addWidget(self.bloque_combo, 2)
+        barra_seleccion.addWidget(QLabel("Operación:"))
+        barra_seleccion.addWidget(self.op_combo, 3)
+        barra_seleccion.addWidget(self.btn_cargar_muestra)
+        barra_seleccion.addWidget(self.btn_calcular)
+
+        # -- Panel Izquierdo: Editor de Parámetros JSON --
+        self.editor_entrada = QPlainTextEdit()
+        self.editor_entrada.setAccessibleName("Parámetros de entrada de la operación física en formato JSON")
+        self.editor_entrada.setFontFamily("Consolas, monospace")
+
+        grupo_entrada = QGroupBox("Parámetros de Entrada (JSON)")
+        layout_entrada = QVBoxLayout(grupo_entrada)
+        layout_entrada.addWidget(self.editor_entrada)
+
+        # -- Panel Derecho: Pestañas de Resultados y Traza --
+        self.pestañas_resultados = QTabWidget()
+
+        # Pestaña 1: Resumen y Magnitudes
+        self.texto_resumen = QTextBrowser()
+        self.texto_resumen.setAccessibleName("Resultados calculados e hipótesis")
+        self.texto_resumen.setFontFamily("Segoe UI, sans-serif")
+
+        # Pestaña 2: Visor de Pasos y Traza Analítica
+        self.visor_traza = VisorTrazaFisica()
+
+        # Pestaña 3: Informe Técnico Completo
+        self.texto_informe = QTextBrowser()
+        self.texto_informe.setFontFamily("Consolas, monospace")
+
+        self.pestañas_resultados.addTab(self.texto_resumen, "Magnitudes y Resultados")
+        self.pestañas_resultados.addTab(self.visor_traza, "Desarrollo Paso a Paso")
+        self.pestañas_resultados.addTab(self.texto_informe, "Informe Textual")
+
+        # Sello de verificación visual
+        self.lbl_sello = QLabel("Estado: Listo para calcular")
+        self.lbl_sello.setStyleSheet("font-weight: bold; padding: 4px 8px; border-radius: 4px; background: #e0e0e0;")
+
+        cabecera_resultados = QHBoxLayout()
+        cabecera_resultados.addWidget(self.lbl_sello)
+        cabecera_resultados.addStretch(1)
+
+        panel_derecho = QWidget()
+        lay_der = QVBoxLayout(panel_derecho)
+        lay_der.setContentsMargins(0, 0, 0, 0)
+        lay_der.addLayout(cabecera_resultados)
+        lay_der.addWidget(self.pestañas_resultados, 1)
+
+        # Splitter principal
+        splitter = QSplitter(Qt.Orientation.Horizontal)
+        splitter.addWidget(grupo_entrada)
+        splitter.addWidget(panel_derecho)
+        splitter.setSizes([380, 520])
+
+        layout_principal = QVBoxLayout(self)
+        layout_principal.addLayout(barra_seleccion)
+        layout_principal.addWidget(splitter, 1)
+
+        # Conexiones
+        self.bloque_combo.currentIndexChanged.connect(self._al_cambiar_bloque)
+        self.op_combo.currentIndexChanged.connect(self._al_cambiar_op)
+        self.btn_cargar_muestra.clicked.connect(self.cargar_muestra_actual)
+        self.btn_calcular.clicked.connect(self.ejecutar_calculo)
+
+        self._al_cambiar_bloque(0)
+
+    def _al_cambiar_bloque(self, index: int) -> None:
+        if 0 <= index < len(BLOQUES_FISICA):
+            _, ops = BLOQUES_FISICA[index]
+            self.op_combo.blockSignals(True)
+            self.op_combo.clear()
+            self.op_combo.addItems(list(ops))
+            self.op_combo.blockSignals(False)
+            self.cargar_muestra_actual()
+
+    def _al_cambiar_op(self) -> None:
+        self.cargar_muestra_actual()
+
+    def cargar_muestra_actual(self) -> None:
+        op = self.op_combo.currentText().strip()
+        muestra = muestras.MUESTRAS.get(op, {})
+        self.editor_entrada.setPlainText(json.dumps(muestra, indent=2, ensure_ascii=False))
+
+    def ejecutar_calculo(self) -> None:
+        op = self.op_combo.currentText().strip()
+        if not op:
+            return
+
+        try:
+            texto_json = self.editor_entrada.toPlainText()
+            entrada = json.loads(texto_json) if texto_json.strip() else {}
+        except Exception as exc:
+            self.lbl_sello.setText(f"Error de formato JSON: {exc}")
+            self.lbl_sello.setStyleSheet("font-weight: bold; padding: 4px 8px; border-radius: 4px; background: #ffcccc; color: #990000;")
+            return
+
+        try:
+            res = calculadoras.calcular({"operacion": op, "entrada": entrada})
+            self._resultado_actual = res
+            self._mostrar_resultado(res)
+        except Exception as exc:
+            self.lbl_sello.setText(f"Error de cálculo: {exc}")
+            self.lbl_sello.setStyleSheet("font-weight: bold; padding: 4px 8px; border-radius: 4px; background: #ffcccc; color: #990000;")
+            self.texto_resumen.setPlainText(f"Excepción ocurrida durante el cálculo:\n{exc}")
+
+    def _mostrar_resultado(self, res: ResultadoFisica) -> None:
+        # 1. Actualizar sello de verificación
+        if res.sello.verdict == VERIFIED:
+            self.lbl_sello.setText(f"✔ VERIFICADO · {res.sello.method}: {res.sello.detail}")
+            self.lbl_sello.setStyleSheet("font-weight: bold; padding: 4px 8px; border-radius: 4px; background: #d4edda; color: #155724;")
+        elif res.sello.verdict == DISCREPANT:
+            self.lbl_sello.setText(f"✖ DISCREPANTE · {res.sello.method}: {res.sello.detail}")
+            self.lbl_sello.setStyleSheet("font-weight: bold; padding: 4px 8px; border-radius: 4px; background: #f8d7da; color: #721c24;")
+        else:
+            self.lbl_sello.setText(f"ℹ {res.sello.method}: {res.sello.detail}")
+            self.lbl_sello.setStyleSheet("font-weight: bold; padding: 4px 8px; border-radius: 4px; background: #e2e3e5; color: #383d41;")
+
+        # 2. Renderizar tabla de magnitudes e hipótesis
+        filas_html = [
+            f"<h3>Resultados Físicos Calculados: <code>{html.escape(res.operacion)}</code></h3>",
+            "<table border='1' cellpadding='6' cellspacing='0' style='border-collapse:collapse; width:100%; border:1px solid #ccc;'>",
+            "<tr style='background:#f4f4f4;'><th>Magnitud</th><th>Valor</th><th>Unidades</th></tr>",
+        ]
+        for k, v in res.valores.items():
+            u = res.unidades.get(k, "—")
+            v_str = f"{v:.6g}" if isinstance(v, float) else str(v)
+            filas_html.append(f"<tr><td><b>{html.escape(k)}</b></td><td><code>{html.escape(v_str)}</code></td><td>{html.escape(u)}</td></tr>")
+        filas_html.append("</table>")
+
+        if res.hipotesis:
+            filas_html.append("<h4>Hipótesis Físicas Contrastadas</h4><ul>")
+            for h, estado in res.hipotesis:
+                filas_html.append(f"<li><b>{html.escape(h)}</b>: <i>{html.escape(estado)}</i></li>")
+            filas_html.append("</ul>")
+
+        if res.avisos:
+            filas_html.append("<h4>Avisos Físicos</h4><ul style='color:#b30000;'>")
+            for a in res.avisos:
+                filas_html.append(f"<li>⚠ {html.escape(a)}</li>")
+            filas_html.append("</ul>")
+
+        self.texto_resumen.setHtml("".join(filas_html))
+
+        # 3. Actualizar traza paso a paso
+        self.visor_traza.actualizar_traza(res.traza)
+
+        # 4. Actualizar informe textual plano
+        self.texto_informe.setPlainText(res.como_texto())

@@ -480,4 +480,59 @@ Basado en los materiales docentes de la UPC (Oriol Batiste *Electromagnetisme*, 
 | `calculadora_solido_rigido_rodadura_general` | `clasica_motor.py` | Rodadura de sólidos de revolución (cilindro, esfera sólida/hueca, aro con $I_{cm} = \beta M R^2$) en rampa inclinada, condición de rodadura pura sin deslizamiento y velocidades | Leyes dinámicas de Newton-Euler acopladas vs Teorema de Steiner sobre el Centro Instantáneo de Rotación (CIR) | Rodadura y Rotación |
 | `calculadora_termodinamica_processos_cicles_general` | `clasica_motor.py` | Termodinámica de gases ideales y reales, procesos elementales (isócoro, isóbaro, isotermo, adiabático, politrópico) y ciclos cerrados (Carnot, Otto, etc.) con cálculo de rendimiento | Primer Principio estricto en ciclo cerrado $\oint dU = 0 \iff W_{\text{net}} \equiv Q_{\text{net}} = Q_{\text{in}} - Q_{\text{out}}$ | Termodinámica y Ciclos |
 
+### 7.18 Catálogo de Motores Físicos — Parte 17: Ondas Mecánicas y Acústica (4 motores generales)
+
+| Operación | Módulo | Modelo físico | Segundo camino de verificación | Ámbito |
+|---|---|---|---|---|
+| `calculadora_ona_mecanica_corda` | `acustica_ones.py` | Ecuación de ondas 1D en cuerdas elásticas tensas, velocidad de fase $v = \sqrt{T/\mu}$, potencia media $P_{\text{av}} = \frac{1}{2}\mu v \omega^2 A^2$ y densidad lineal de energía | Equivalencia de transporte de potencia $P_{\text{av}} = u_{\text{lineal}} \cdot v$ frente a formulación por impedancia mecánica | Ondas en Cuerdas |
+| `calculadora_acustica_i_decibels` | `acustica_ones.py` | Propagación sonora adiabática de Laplace $v = \sqrt{\gamma R T / M}$, impedancia acústica $Z = \rho v$, presión acústica eficaz $p_{\text{rms}}$ y nivel sonoro en decibelios dB | Coherencia dimensional entre escala de intensidad $10\log_{10}(I/I_0)$ y escala de presión acústica $20\log_{10}(p_{\text{rms}}/p_0)$ | Acústica y Decibelios |
+| `calculadora_ones_estacionaries_tubs` | `acustica_ones.py` | Modos propios y resonancias en cuerdas fijas y columnas de gas (tubos abiertos-abiertos y abiertos-cerrados), frecuencias armónicas $f_n$ y nodos | Relación fundamental $v = f_n \lambda_n$ en cada modo y cuantización de condiciones de contorno | Resonancia y Tubos |
+| `calculadora_doppler_acustic` | `acustica_ones.py` | Efecto Doppler acústico en medio material para fuente y observador con velocidades relativas arbitrarias colineales | Reconstrucción por corrimiento de longitud de onda aparente en el medio $\lambda' = (v \pm v_s)/f_0$ frente a frecuencia percibida | Efecto Doppler |
+
+### 7.19 Catálogo de Motores Físicos — Parte 18: Óptica Geométrica y Matricial ABCD (3 motores generales)
+
+| Operación | Módulo | Modelo físico | Segundo camino de verificación | Ámbito |
+|---|---|---|---|---|
+| `calculadora_snell_reflexio_total` | `optica_geometrica_abcd.py` | Ley de Snell en interfaces dieléctricas planas, ángulo crítico $\theta_c$, reflexión total interna, reflectancia de Fresnel y desviación mínima en prismas | Conservación de energía en la frontera dieléctrica $R + T \equiv 1$ bajo condiciones de no absorción | Snell y Prismas |
+| `calculadora_lents_primes_i_dioptres` | `optica_geometrica_abcd.py` | Refracción en dioptrios esféricos, fórmula del fabricante de lentes y ecuación de conjugación de Gauss $1/s' - 1/s = 1/f'$, aumento lateral y clasificación de imagen | Fórmula de conjugación newtoniana $(s + f')(s' - f') \equiv -f'^2$ con respecto a los planos focales | Lentes y Dioptrios |
+| `calculadora_optica_matricial_abcd` | `optica_geometrica_abcd.py` | Trazado paraxial matricial $2\times 2$ para cascadas de lentes, espacios libres y espejos, planos focales y criterio de estabilidad de cavidades resonadoras periódicas | Teorema de Liouville óptico / unimodularidad estricta $\det M \equiv 1$ en cualquier cascada en el mismo índice de refracción | Óptica Matricial ABCD |
+
+### 7.20 Catálogo de Motores Físicos — Parte 19: Óptica Ondulatoria, Interferencia y Difracción (3 motores generales)
+
+| Operación | Módulo | Modelo físico | Segundo camino de verificación | Ámbito |
+|---|---|---|---|---|
+| `calculadora_interferencia_young_films` | `optica_ondulatoria.py` | Interferencia de Young de doble rendija (interfranja $\Delta y = \lambda D / d$, perfil de intensidad $I(y)$) e interferencia en láminas delgadas (recubrimiento antirreflectante $\lambda/4$) | Suma fasorial compleja directa de campos de Huygens $I = 2 I_0 (1 + \cos\Delta\phi) \equiv 4 I_0 \cos^2(\Delta\phi/2)$ | Interferencia y Films |
+| `calculadora_difraccio_fraunhofer_i_xarxes` | `optica_ondulatoria.py` | Difracción de Fraunhofer por rendija simple ($\text{sinc}^2$), criterio de Rayleigh en aberturas circulares (disco de Airy) y redes de difracción ($d\sin\theta = m\lambda$, resolución $R = mN$) | Coherencia entre ancho angular del lóbulo central y límites asintóticos de mínimos de difracción | Difracción y Redes |
+| `calculadora_polaritzacio_malus_brewster` | `optica_ondulatoria.py` | Ley de Malus para trenes de polarizadores lineales, transmitancia acumulada y ángulo de polarización total de Brewster $\tan\theta_B = n_2/n_1$ | Transversalidad de la onda reflejada y condición de ortogonalidad rayo reflejado - rayo transmitido $\theta_B + \theta_t = 90^\circ$ | Polarización y Malus |
+
+### 7.21 Catálogo de Motores Físicos — Parte 20: Física Cuántica y Semiconductores (4 motores generales)
+
+| Operación | Módulo | Modelo físico | Segundo camino de verificación | Ámbito |
+|---|---|---|---|---|
+| `calculadora_radiacio_cos_negre_planck` | `cuantica_estat_solid.py` | Radiación espectral de cuerpo negro según Planck $u(\lambda, T)$, ley de desplazamiento de Wien $\lambda_{\text{max}} T = b$ y ley de Stefan-Boltzmann $I = \varepsilon \sigma T^4$ | Deducción analítica de la constante de Stefan-Boltzmann $\sigma = \frac{2\pi^5 k_B^4}{15 c^2 h^3}$ a partir de las constantes fundamentales de Planck | Radiación de Planck |
+| `calculadora_efecte_fotoelectric_compton` | `cuantica_estat_solid.py` | Efecto fotoeléctrico de Einstein ($K_{\text{max}} = h\nu - \Phi = e V_s$), longitud de onda de De Broglie $\lambda = h/p$ y dispersión Compton $\Delta\lambda = \lambda_C (1 - \cos\theta)$ | Balance relativista estricto de energía fotón-electrón $E_{\text{inc}} = \Phi + e V_s$ y conservación de cuadrimomento | Cuántica Corpuscular |
+| `calculadora_schrodinger_pou_i_tunel` | `cuantica_estat_solid.py` | Ecuación de Schrödinger 1D independiente del tiempo: pozo infinito de potencial ($E_n = \frac{n^2 h^2}{8 m L^2}$, saltos radiativos) y efecto túnel a través de barrera rectangular finita | Solución analítica exacta con funciones hiperbólicas vs aproximación semiclásica WKB exponencial $T \approx e^{-2\kappa a}$ | Schrödinger y Túnel |
+| `calculadora_semiconductors_fermi_i_dopatge` | `cuantica_estat_solid.py` | Estadística de Fermi-Dirac, concentración intrínseca $n_i(T)$, dopaje de donantes/aceptores (tipo n y p), desplazamiento del nivel de Fermi $\Delta E_F$ y conductividad eléctrica $\sigma$ | Ley de acción de masas termodinámica $n \cdot p \equiv n_i^2(T)$ en equilibrio térmico | Semiconductores |
+
+### 7.22 Catálogo de Motores Físicos — Parte 21: Gravitación, Mecánica Orbital y Fluidos (4 motores generales)
+
+| Operación | Módulo | Modelo físico | Segundo camino de verificación | Ámbito |
+|---|---|---|---|---|
+| `calculadora_gravitacio_kepler_orbites` | `gravitacio_i_fluids.py` | Gravitación newtoniana, leyes de Kepler (periodo $T$, semieje $a$, excentricidad $e$), ecuación vis-viva $v(r) = \sqrt{\mu(2/r - 1/a)}$ y velocidad de escape $v_{\text{esc}} = \sqrt{2\mu/r}$ | Conservación estricta de momento angular orbital específico en periapsis y apoapsis $r_p v_p \equiv r_a v_a$ | Mecánica Orbital |
+| `calculadora_maniobres_hohmann` | `gravitacio_i_fluids.py` | Transferencia orbital coplanar de Hohmann entre dos órbitas circulares, cálculo de impulsos $\Delta v_1, \Delta v_2$, delta-v total y tiempo de vuelo | Coherencia entre balance de energía mecánica orbital $\Delta E = -\frac{\mu}{2r_2} - (-\frac{\mu}{2r_1})$ y suma de impulsos | Maniobras Hohmann |
+| `calculadora_hidrostatica_arquimedes` | `gravitacio_i_fluids.py` | Presión hidrostática $p = p_0 + \rho g h$, principio de Pascal (prensa hidráulica $F_2 = F_1 A_2/A_1$) y principio de Arquímedes (empuje $E = \rho_f g V_{\text{sub}}$, peso aparente y flotación) | Coherencia entre peso aparente $W_{\text{real}} - E$ y condición exacta de equilibrio estático $E \equiv W_{\text{real}}$ | Hidrostática |
+| `calculadora_hidrodinamica_bernoulli_poiseuille` | `gravitacio_i_fluids.py` | Conservación de masa (continuidad $A_1 v_1 = A_2 v_2$), ecuación de Bernoulli (tubo de Venturi, Torricelli), flujo viscoso laminar de Poiseuille ($\Delta p = \frac{8\eta L Q}{\pi R^4}$) y régimen de Reynolds | Coherencia entre caudal por sección de entrada y sección de salida $Q_1 \equiv Q_2$ e invariancia de carga energética | Hidrodinámica |
+
+---
+
+## 8. Interfaz de Usuario e Integración en AcademicCore
+
+El Laboratorio de Física cuenta con una interfaz gráfica interactiva nativa basada en PySide6 (`PhysicsLabPanel` en `src/academic_core/ui/physics_lab.py`), conectada a la arquitectura general de navegación de la aplicación (`Route("learn/physics")` en `routes.py` y `main_window.py`):
+1. **Selector de Dominios:** Clasificación en 19 bloques temáticos que abarcan las 185 operaciones físicas.
+2. **Editor de Parámetros JSON con Muestras:** Editor integrado con autocompletado y botón "Cargar muestra" que importa instantáneamente casos canónicos y ejercicios de examen.
+3. **Ejecución y Verificación Honesta:** Insignia visual destacada del Sello de Verificación (`VERIFIED` / `DISCREPANT`).
+4. **Visor Secuencial de Traza:** Navegación interactiva paso a paso con controles de avance, retroceso y reproducción automática, mostrando la regla empleada, el estado antes/después y la justificación física (`why`).
+5. **Informe y Magnitudes:** Tabla completa de magnitudes con unidades del Sistema Internacional e hipótesis físicas contrastadas.
+
+
 

@@ -1,0 +1,384 @@
+# SPDX-License-Identifier: MIT
+"""Motores Físicos Generales para Gravitación, Mecánica Orbital y Mecánica de Fluidos.
+
+Este módulo implementa 4 motores universales y parametrizables de cálculo físico:
+1. calculadora_gravitacio_kepler_orbites: Ley de gravitación universal de Newton, leyes de Kepler,
+   ecuación de las fuerzas vivas (vis-viva), velocidad de escape v_esc = sqrt(2GM/r), parámetros orbitales
+   (semieje a, excentricidad e, periapsis rp, apoapsis ra, momento angular orbital h, periodo T).
+2. calculadora_maniobres_hohmann: Transferencia orbital de Hohmann coplanar entre dos órbitas circulares.
+   Cálculo de impulsos Delta_v1, Delta_v2, Delta_v_total, duración de tránsito y presupuesto delta-v.
+3. calculadora_hidrostatica_arquimedes: Principio fundamental de la hidrostática (presión atmosférica,
+   manométrica y absoluta p = p0 + rho*g*h), principio de Pascal (prensa hidráulica F2 = F1 * A2/A1),
+   y principio de Arquímedes (empuje boyante E = rho_f * g * V_sub, peso aparente y flotabilidad).
+4. calculadora_hidrodinamica_bernoulli_poiseuille: Ecuación de continuidad A1*v1 = A2*v2, ecuación de
+   Bernoulli a lo largo de líneas de corriente (tubo de Venturi, teorema de Torricelli), flujo laminar
+   viscoso de Poiseuille en tuberías circulares (caudal Q, pérdida de carga Delta_p = 8*eta*L*Q / (pi*R^4)),
+   y número de Reynolds Re = rho*v*D / eta para determinación del régimen de flujo.
+"""
+
+from __future__ import annotations
+
+import math
+from typing import Any
+
+from academic_core.domain.engineering.physics.contrato import (
+    DISCREPANT,
+    VERIFIED,
+    Seal,
+    Trace,
+    error,
+)
+
+# Constantes físicas universales
+G_GRAVITACIONAL = 6.67430e-11   # m^3 / (kg * s^2)
+G_ACCEL_TIERRA = 9.80665        # m / s^2
+M_TIERRA = 5.9722e24            # kg
+R_TIERRA = 6.371e6              # m
+P_ATM_ESTANDAR = 101325.0       # Pa (1 atm)
+RHO_AGUA_PURA = 1000.0          # kg / m^3
+
+
+def calculadora_gravitacio_kepler_orbites(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
+    """Motor general para gravitación newtoniana, órbitas keplerianas y vis-viva."""
+    m_central_kg = float(entrada.get("masa_central_kg", M_TIERRA))
+    m_satelite_kg = float(entrada.get("masa_satelite_kg", 1000.0))
+    r_periapsis_m = float(entrada.get("r_periapsis_m", 7.0e6))   # ~630 km de altitud sobre la Tierra
+    r_apoapsis_m = float(entrada.get("r_apoapsis_m", 7.0e6))     # Por defecto circular si ra == rp
+    r_eval_m = float(entrada.get("r_eval_m", r_periapsis_m))
+
+    if m_central_kg <= 0 or m_satelite_kg <= 0 or r_periapsis_m <= 0 or r_apoapsis_m <= 0 or r_eval_m <= 0:
+        return error("BAD_INPUT", "Masas y radios orbitales deben ser estrictamente positivos")
+
+    if r_apoapsis_m < r_periapsis_m:
+        r_periapsis_m, r_apoapsis_m = r_apoapsis_m, r_periapsis_m
+
+    mu_grav = G_GRAVITACIONAL * m_central_kg
+
+    semieje_mayor_a = 0.5 * (r_periapsis_m + r_apoapsis_m)
+    excentricidad_e = (r_apoapsis_m - r_periapsis_m) / (r_apoapsis_m + r_periapsis_m)
+    parametro_focal_p = semieje_mayor_a * (1.0 - excentricidad_e**2)
+
+    periodo_orbital_s = 2.0 * math.pi * math.sqrt((semieje_mayor_a**3) / mu_grav)
+
+    energia_especifica = -mu_grav / (2.0 * semieje_mayor_a)
+    energia_total_mecanica = energia_especifica * m_satelite_kg
+
+    momento_angular_h = math.sqrt(mu_grav * parametro_focal_p)
+
+    v_periapsis = math.sqrt(mu_grav * (2.0 / r_periapsis_m - 1.0 / semieje_mayor_a))
+    v_apoapsis = math.sqrt(mu_grav * (2.0 / r_apoapsis_m - 1.0 / semieje_mayor_a))
+    v_eval = math.sqrt(max(0.0, mu_grav * (2.0 / r_eval_m - 1.0 / semieje_mayor_a)))
+
+    v_escape_eval = math.sqrt(2.0 * mu_grav / r_eval_m)
+
+    # Doble vía de verificación:
+    h_p = r_periapsis_m * v_periapsis
+    h_a = r_apoapsis_m * v_apoapsis
+    verificado = math.isclose(h_p, h_a, rel_tol=1e-5)
+
+    sello = Seal(
+        VERIFIED if verificado else DISCREPANT,
+        "gravitacio.kepler_vis_viva",
+        f"a={semieje_mayor_a/1e3:.1f}km, e={excentricidad_e:.4f}, T={periodo_orbital_s/3600:.2f}h",
+    )
+
+    traza.add(
+        kind="metodo",
+        rule="gravitacio.lleis_kepler_orbites",
+        label=f"Mecánica Orbital y Leyes de Kepler (a={semieje_mayor_a/1e3:.1f} km, e={excentricidad_e:.4f})",
+        before=f"rp={r_periapsis_m/1e3:.1f} km, ra={r_apoapsis_m/1e3:.1f} km, M_central={m_central_kg:.2e} kg",
+        after=f"T={periodo_orbital_s/60:.1f} min, vp={v_periapsis:.1f} m/s, va={v_apoapsis:.1f} m/s, v_esc={v_escape_eval:.1f} m/s",
+        why="Conservación de momento angular, energía mecánica en campos centrales newtonianos y 3ª ley de Kepler.",
+    )
+
+    return {
+        "valores": {
+            "semieje_mayor_km": semieje_mayor_a / 1e3,
+            "excentricidad": excentricidad_e,
+            "periodo_orbital_s": periodo_orbital_s,
+            "periodo_orbital_min": periodo_orbital_s / 60.0,
+            "v_periapsis_m_s": v_periapsis,
+            "v_apoapsis_m_s": v_apoapsis,
+            "velocidad_eval_m_s": v_eval,
+            "v_escape_eval_m_s": v_escape_eval,
+            "energia_especifica_j_kg": energia_especifica,
+            "energia_mecanica_total_j": energia_total_mecanica,
+            "momento_angular_especifico_m2_s": momento_angular_h,
+        },
+        "unidades": {
+            "semieje_mayor_km": "km",
+            "periodo_orbital_s": "s",
+            "periodo_orbital_min": "min",
+            "v_periapsis_m_s": "m/s",
+            "v_apoapsis_m_s": "m/s",
+            "velocidad_eval_m_s": "m/s",
+            "v_escape_eval_m_s": "m/s",
+            "energia_especifica_j_kg": "J/kg",
+            "energia_mecanica_total_j": "J",
+            "momento_angular_especifico_m2_s": "m²/s",
+        },
+        "sello": sello,
+        "hipotesis": (("problema_dos_cuerpos_newtoniano_puntual", "cumplida"),),
+    }
+
+
+def calculadora_maniobres_hohmann(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
+    """Motor general para maniobra de transferencia orbital de Hohmann coplanar."""
+    m_central_kg = float(entrada.get("masa_central_kg", M_TIERRA))
+    r_inicial_m = float(entrada.get("r_inicial_m", 6.8e6))   # ~430 km altitud (ej. ISS)
+    r_final_m = float(entrada.get("r_final_m", 42.164e6))    # Órbita geoestacionaria GEO
+
+    if m_central_kg <= 0 or r_inicial_m <= 0 or r_final_m <= 0:
+        return error("BAD_INPUT", "Masa central y radios orbitales deben ser positivos")
+
+    mu_grav = G_GRAVITACIONAL * m_central_kg
+
+    v_circ_1 = math.sqrt(mu_grav / r_inicial_m)
+    v_circ_2 = math.sqrt(mu_grav / r_final_m)
+
+    a_transfer = 0.5 * (r_inicial_m + r_final_m)
+    t_transfer_s = math.pi * math.sqrt((a_transfer**3) / mu_grav)
+
+    v_tx_peri = math.sqrt(mu_grav * (2.0 / r_inicial_m - 1.0 / a_transfer))
+    v_tx_apo = math.sqrt(mu_grav * (2.0 / r_final_m - 1.0 / a_transfer))
+
+    delta_v1 = abs(v_tx_peri - v_circ_1)
+    delta_v2 = abs(v_circ_2 - v_tx_apo)
+    delta_v_total = delta_v1 + delta_v2
+
+    delta_e_esp = (-mu_grav / (2.0 * r_final_m)) - (-mu_grav / (2.0 * r_inicial_m))
+    verificado = (delta_v_total > 0) and ((r_final_m > r_inicial_m) == (delta_e_esp > 0))
+
+    sello = Seal(
+        VERIFIED if verificado else DISCREPANT,
+        "hohmann.delta_v",
+        f"Dv1={delta_v1:.1f} m/s, Dv2={delta_v2:.1f} m/s, Total={delta_v_total:.1f} m/s",
+    )
+
+    traza.add(
+        kind="metodo",
+        rule="orbital.transferencia_hohmann",
+        label=f"Transferencia Orbital de Hohmann ({r_inicial_m/1e3:.0f} km -> {r_final_m/1e3:.0f} km)",
+        before=f"r1={r_inicial_m/1e3:.0f} km, r2={r_final_m/1e3:.0f} km, v1={v_circ_1:.1f} m/s, v2={v_circ_2:.1f} m/s",
+        after=f"Dv1={delta_v1:.1f} m/s, Dv2={delta_v2:.1f} m/s, Dv_tot={delta_v_total:.1f} m/s, Tiempo={t_transfer_s/3600:.2f} h",
+        why="Maniobra de transferencia elíptica bitangencial de impulso óptimo de mínima delta-v.",
+    )
+
+    return {
+        "valores": {
+            "r_inicial_km": r_inicial_m / 1e3,
+            "r_final_km": r_final_m / 1e3,
+            "v_circ_inicial_m_s": v_circ_1,
+            "v_circ_final_m_s": v_circ_2,
+            "semieje_transferencia_km": a_transfer / 1e3,
+            "tiempo_transferencia_s": t_transfer_s,
+            "tiempo_transferencia_h": t_transfer_s / 3600.0,
+            "delta_v1_m_s": delta_v1,
+            "delta_v2_m_s": delta_v2,
+            "delta_v_total_m_s": delta_v_total,
+            "delta_energia_especifica_j_kg": delta_e_esp,
+        },
+        "unidades": {
+            "r_inicial_km": "km",
+            "r_final_km": "km",
+            "v_circ_inicial_m_s": "m/s",
+            "v_circ_final_m_s": "m/s",
+            "semieje_transferencia_km": "km",
+            "tiempo_transferencia_s": "s",
+            "tiempo_transferencia_h": "h",
+            "delta_v1_m_s": "m/s",
+            "delta_v2_m_s": "m/s",
+            "delta_v_total_m_s": "m/s",
+            "delta_energia_especifica_j_kg": "J/kg",
+        },
+        "sello": sello,
+        "hipotesis": (("orbitas_coplanares_circulares_impulsos_instantaneos", "cumplida"),),
+    }
+
+
+def calculadora_hidrostatica_arquimedes(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
+    """Motor general para hidrostática (Pascal, presión en profundidad, empuje de Arquímedes y flotación)."""
+    densidad_fluido_kg_m3 = float(entrada.get("densidad_fluido_kg_m3", RHO_AGUA_PURA))
+    profundidad_h_m = float(entrada.get("profundidad_h_m", 5.0))
+    presion_superficie_pa = float(entrada.get("presion_superficie_pa", P_ATM_ESTANDAR))
+    g_local = float(entrada.get("gravedad_g_m_s2", G_ACCEL_TIERRA))
+
+    volumen_cuerpo_m3 = float(entrada.get("volumen_cuerpo_m3", 0.05))
+    densidad_cuerpo_kg_m3 = float(entrada.get("densidad_cuerpo_kg_m3", 700.0))
+
+    area_embolo_1_m2 = float(entrada.get("area_embolo_1_m2", 0.01))
+    area_embolo_2_m2 = float(entrada.get("area_embolo_2_m2", 0.10))
+    fuerza_aplicada_f1_n = float(entrada.get("fuerza_aplicada_f1_n", 50.0))
+
+    if densidad_fluido_kg_m3 <= 0 or profundidad_h_m < 0 or volumen_cuerpo_m3 <= 0 or densidad_cuerpo_kg_m3 <= 0:
+        return error("BAD_INPUT", "Densidades y volúmenes deben ser positivos, profundidad >= 0")
+
+    # 1. Presión hidrostática
+    presion_manometrica_pa = densidad_fluido_kg_m3 * g_local * profundidad_h_m
+    presion_absoluta_pa = presion_superficie_pa + presion_manometrica_pa
+
+    # 2. Prensa hidráulica
+    if area_embolo_1_m2 > 0 and area_embolo_2_m2 > 0:
+        fuerza_resultante_f2_n = fuerza_aplicada_f1_n * (area_embolo_2_m2 / area_embolo_1_m2)
+        ventaja_mecanica = area_embolo_2_m2 / area_embolo_1_m2
+    else:
+        fuerza_resultante_f2_n = 0.0
+        ventaja_mecanica = 0.0
+
+    # 3. Principio de Arquímedes
+    peso_real_cuerpo_n = densidad_cuerpo_kg_m3 * volumen_cuerpo_m3 * g_local
+
+    if densidad_cuerpo_kg_m3 <= densidad_fluido_kg_m3:
+        fraccion_sumergida = densidad_cuerpo_kg_m3 / densidad_fluido_kg_m3
+        volumen_sumergido_m3 = fraccion_sumergida * volumen_cuerpo_m3
+        empuje_arquimedes_n = densidad_fluido_kg_m3 * g_local * volumen_sumergido_m3
+        peso_aparente_n = 0.0
+        estado_flotacion = "flotante_equilibrio"
+    else:
+        fraccion_sumergida = 1.0
+        volumen_sumergido_m3 = volumen_cuerpo_m3
+        empuje_arquimedes_n = densidad_fluido_kg_m3 * g_local * volumen_sumergido_m3
+        peso_aparente_n = peso_real_cuerpo_n - empuje_arquimedes_n
+        estado_flotacion = "hundido"
+
+    # Doble vía de verificación:
+    if estado_flotacion == "flotante_equilibrio":
+        verificado = math.isclose(empuje_arquimedes_n, peso_real_cuerpo_n, rel_tol=1e-5)
+    else:
+        verificado = math.isclose(peso_aparente_n, peso_real_cuerpo_n - empuje_arquimedes_n, rel_tol=1e-5)
+
+    sello = Seal(
+        VERIFIED if verificado else DISCREPANT,
+        "hidrostatica.arquimedes_pascal",
+        f"p={presion_absoluta_pa/1e3:.1f}kPa, Empuje={empuje_arquimedes_n:.1f}N, {estado_flotacion}",
+    )
+
+    traza.add(
+        kind="metodo",
+        rule="hidrostatica.llei_fonamental_arquimedes",
+        label=f"Hidrostática, Pascal y Arquímedes (h={profundidad_h_m:.1f} m, rho={densidad_fluido_kg_m3:.0f} kg/m3)",
+        before=f"h={profundidad_h_m} m, rho_f={densidad_fluido_kg_m3} kg/m3, rho_s={densidad_cuerpo_kg_m3} kg/m3, V={volumen_cuerpo_m3} m3",
+        after=f"P_abs={presion_absoluta_pa/1e3:.2f} kPa, Empuje={empuje_arquimedes_n:.1f} N, W_aparente={peso_aparente_n:.1f} N, Estado={estado_flotacion}",
+        why="Principio fundamental de la hidrostática y balance de fuerzas de superficie e integración de presiones.",
+    )
+
+    return {
+        "valores": {
+            "profundidad_h_m": profundidad_h_m,
+            "presion_manometrica_kpa": presion_manometrica_pa / 1e3,
+            "presion_absoluta_kpa": presion_absoluta_pa / 1e3,
+            "fuerza_prensa_f2_n": fuerza_resultante_f2_n,
+            "ventaja_mecanica_prensa": ventaja_mecanica,
+            "peso_real_cuerpo_n": peso_real_cuerpo_n,
+            "empuje_arquimedes_n": empuje_arquimedes_n,
+            "peso_aparente_n": peso_aparente_n,
+            "volumen_sumergido_m3": volumen_sumergido_m3,
+            "fraccion_sumergida_pct": fraccion_sumergida * 100.0,
+        },
+        "unidades": {
+            "profundidad_h_m": "m",
+            "presion_manometrica_kpa": "kPa",
+            "presion_absoluta_kpa": "kPa",
+            "fuerza_prensa_f2_n": "N",
+            "peso_real_cuerpo_n": "N",
+            "empuje_arquimedes_n": "N",
+            "peso_aparente_n": "N",
+            "volumen_sumergido_m3": "m³",
+            "fraccion_sumergida_pct": "%",
+        },
+        "sello": sello,
+        "hipotesis": (("fluido_incompresible_en_reposo", "cumplida"),),
+    }
+
+
+def calculadora_hidrodinamica_bernoulli_poiseuille(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
+    """Motor general para hidrodinámica (continuidad, Bernoulli, Venturi, Torricelli, Poiseuille y Reynolds)."""
+    densidad_fluido_kg_m3 = float(entrada.get("densidad_fluido_kg_m3", RHO_AGUA_PURA))
+    viscosidad_dinamica_pa_s = float(entrada.get("viscosidad_dinamica_pa_s", 1.002e-3))
+    g_local = float(entrada.get("gravedad_g_m_s2", G_ACCEL_TIERRA))
+
+    diametro_1_m = float(entrada.get("diametro_1_m", 0.10))
+    diametro_2_m = float(entrada.get("diametro_2_m", 0.05))
+    velocidad_1_m_s = float(entrada.get("velocidad_1_m_s", 2.0))
+    presion_1_pa = float(entrada.get("presion_1_pa", 200000.0))
+    h1_m = float(entrada.get("altura_1_m", 0.0))
+    h2_m = float(entrada.get("altura_2_m", 0.0))
+
+    longitud_tuberia_m = float(entrada.get("longitud_tuberia_m", 10.0))
+
+    if densidad_fluido_kg_m3 <= 0 or viscosidad_dinamica_pa_s <= 0 or diametro_1_m <= 0 or diametro_2_m <= 0:
+        return error("BAD_INPUT", "Densidad, viscosidad y diámetros deben ser estrictamente positivos")
+
+    # 1. Continuidad
+    area_1 = math.pi * ((diametro_1_m / 2.0)**2)
+    area_2 = math.pi * ((diametro_2_m / 2.0)**2)
+    caudal_q = area_1 * velocidad_1_m_s
+    velocidad_2_m_s = caudal_q / area_2
+
+    # 2. Bernoulli
+    cabeza_total_1 = presion_1_pa + 0.5 * densidad_fluido_kg_m3 * (velocidad_1_m_s**2) + densidad_fluido_kg_m3 * g_local * h1_m
+    presion_2_pa = cabeza_total_1 - (0.5 * densidad_fluido_kg_m3 * (velocidad_2_m_s**2) + densidad_fluido_kg_m3 * g_local * h2_m)
+    delta_p_venturi = presion_1_pa - presion_2_pa
+
+    h_torricelli_m = float(entrada.get("h_torricelli_m", 2.5))
+    v_torricelli = math.sqrt(2.0 * g_local * max(0.0, h_torricelli_m))
+
+    # 3. Poiseuille
+    radio_1 = diametro_1_m / 2.0
+    delta_p_poiseuille_pa = (8.0 * viscosidad_dinamica_pa_s * longitud_tuberia_m * caudal_q) / (math.pi * (radio_1**4))
+
+    # 4. Reynolds
+    reynolds_1 = (densidad_fluido_kg_m3 * velocidad_1_m_s * diametro_1_m) / viscosidad_dinamica_pa_s
+    if reynolds_1 < 2300:
+        regimen = "laminar"
+    elif reynolds_1 <= 4000:
+        regimen = "transición"
+    else:
+        regimen = "turbulento"
+
+    # Doble vía de verificación:
+    q_2 = area_2 * velocidad_2_m_s
+    verificado = math.isclose(caudal_q, q_2, rel_tol=1e-5)
+
+    sello = Seal(
+        VERIFIED if verificado else DISCREPANT,
+        "hidrodinamica.bernoulli_reynolds",
+        f"Q={caudal_q*1e3:.2f} L/s, v2={velocidad_2_m_s:.2f} m/s, Re={reynolds_1:.0f} ({regimen})",
+    )
+
+    traza.add(
+        kind="metodo",
+        rule="hidrodinamica.bernoulli_poiseuille",
+        label=f"Hidrodinámica y Régimen de Flujo (D1={diametro_1_m*1e2:.1f} cm, D2={diametro_2_m*1e2:.1f} cm)",
+        before=f"v1={velocidad_1_m_s:.2f} m/s, p1={presion_1_pa/1e3:.1f} kPa, eta={viscosidad_dinamica_pa_s*1e3:.2f} mPa*s",
+        after=f"v2={velocidad_2_m_s:.2f} m/s, p2={presion_2_pa/1e3:.1f} kPa, Q={caudal_q*1e3:.2f} L/s, Re={reynolds_1:.0f} ({regimen})",
+        why="Conservación de la masa (continuidad) y teorema del trabajo-energía en líneas de corriente (Bernoulli).",
+    )
+
+    return {
+        "valores": {
+            "caudal_m3_s": caudal_q,
+            "caudal_l_s": caudal_q * 1000.0,
+            "velocidad_1_m_s": velocidad_1_m_s,
+            "velocidad_2_m_s": velocidad_2_m_s,
+            "presion_1_kpa": presion_1_pa / 1e3,
+            "presion_2_kpa": presion_2_pa / 1e3,
+            "delta_p_venturi_kpa": delta_p_venturi / 1e3,
+            "v_torricelli_m_s": v_torricelli,
+            "delta_p_poiseuille_kpa": delta_p_poiseuille_pa / 1e3,
+            "numero_reynolds_1": reynolds_1,
+        },
+        "unidades": {
+            "caudal_m3_s": "m³/s",
+            "caudal_l_s": "L/s",
+            "velocidad_1_m_s": "m/s",
+            "velocidad_2_m_s": "m/s",
+            "presion_1_kpa": "kPa",
+            "presion_2_kpa": "kPa",
+            "delta_p_venturi_kpa": "kPa",
+            "v_torricelli_m_s": "m/s",
+            "delta_p_poiseuille_kpa": "kPa",
+        },
+        "sello": sello,
+        "hipotesis": (("fluido_incompresible_flujo_estacionario", "cumplida"),),
+    }

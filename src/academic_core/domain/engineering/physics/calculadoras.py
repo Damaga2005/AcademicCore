@@ -11,12 +11,14 @@ from typing import Any, Callable
 
 from academic_core.domain.engineering.mathlab.trace import Trace
 from academic_core.domain.engineering.physics import (
+    acustica_ones,
     camp_magnetic,
     capacitat,
     cinematica,
     clasica_motor,
     colisiones,
     corrent_continu,
+    cuantica_estat_solid,
     dinamica,
     electrostatica,
     electromagnetisme_motor,
@@ -25,6 +27,7 @@ from academic_core.domain.engineering.physics import (
     estadistica_termica,
     examens_upc_electromagnetisme,
     fonts_camp_magnetic,
+    gravitacio_i_fluids,
     induccio_magnetica,
     maxwell_ones,
     medis_dielectrics_magnetics,
@@ -32,6 +35,8 @@ from academic_core.domain.engineering.physics import (
     ones_electromagnetiques_cw,
     ones_electromagnetiques_motor,
     ones_electromagnetiques_pulsades,
+    optica_geometrica_abcd,
+    optica_ondulatoria,
     oscilaciones,
     sistema_particulas,
     solido_rigido,
@@ -263,6 +268,34 @@ OPERACIONES: dict[str, Callable[[dict[str, Any], Trace], dict[str, Any]]] = {
     "calculadora_sistemes_particules_colisions_general": clasica_motor.calculadora_sistemes_particules_colisions_general,
     "calculadora_solido_rigido_rodadura_general": clasica_motor.calculadora_solido_rigido_rodadura_general,
     "calculadora_termodinamica_processos_cicles_general": clasica_motor.calculadora_termodinamica_processos_cicles_general,
+
+    # 27. Ondas Mecánicas y Acústica
+    "calculadora_ona_mecanica_corda": acustica_ones.calculadora_ona_mecanica_corda,
+    "calculadora_acustica_i_decibels": acustica_ones.calculadora_acustica_i_decibels,
+    "calculadora_ones_estacionaries_tubs": acustica_ones.calculadora_ones_estacionaries_tubs,
+    "calculadora_doppler_acustic": acustica_ones.calculadora_doppler_acustic,
+
+    # 28. Óptica Geométrica y Trazado Matricial ABCD
+    "calculadora_snell_reflexio_total": optica_geometrica_abcd.calculadora_snell_reflexio_total,
+    "calculadora_lents_primes_i_dioptres": optica_geometrica_abcd.calculadora_lents_primes_i_dioptres,
+    "calculadora_optica_matricial_abcd": optica_geometrica_abcd.calculadora_optica_matricial_abcd,
+
+    # 29. Óptica Ondulatoria, Interferencia, Difracción y Polarización
+    "calculadora_interferencia_young_films": optica_ondulatoria.calculadora_interferencia_young_films,
+    "calculadora_difraccio_fraunhofer_i_xarxes": optica_ondulatoria.calculadora_difraccio_fraunhofer_i_xarxes,
+    "calculadora_polaritzacio_malus_brewster": optica_ondulatoria.calculadora_polaritzacio_malus_brewster,
+
+    # 30. Física Cuántica y Semiconductores
+    "calculadora_radiacio_cos_negre_planck": cuantica_estat_solid.calculadora_radiacio_cos_negre_planck,
+    "calculadora_efecte_fotoelectric_compton": cuantica_estat_solid.calculadora_efecte_fotoelectric_compton,
+    "calculadora_schrodinger_pou_i_tunel": cuantica_estat_solid.calculadora_schrodinger_pou_i_tunel,
+    "calculadora_semiconductors_fermi_i_dopatge": cuantica_estat_solid.calculadora_semiconductors_fermi_i_dopatge,
+
+    # 31. Gravitación, Mecánica Orbital y Mecánica de Fluidos
+    "calculadora_gravitacio_kepler_orbites": gravitacio_i_fluids.calculadora_gravitacio_kepler_orbites,
+    "calculadora_maniobres_hohmann": gravitacio_i_fluids.calculadora_maniobres_hohmann,
+    "calculadora_hidrostatica_arquimedes": gravitacio_i_fluids.calculadora_hidrostatica_arquimedes,
+    "calculadora_hidrodinamica_bernoulli_poiseuille": gravitacio_i_fluids.calculadora_hidrodinamica_bernoulli_poiseuille,
 }
 
 

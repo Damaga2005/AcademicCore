@@ -1064,6 +1064,125 @@ MUESTRAS: dict[str, dict[str, Any]] = {
         "volumen_V2_m3": 0.02,
         "moles_n": 1.0,
     },
+
+    # 27. Ondas Mecánicas y Acústica
+    "calculadora_ona_mecanica_corda": {
+        "tension_T_N": 120.0,
+        "densidad_lineal_mu_kg_m": 0.005,
+        "frecuencia_hz": 80.0,
+        "amplitud_A_m": 0.015,
+    },
+    "calculadora_acustica_i_decibels": {
+        "temperatura_K": 293.15,
+        "distancia_m": 15.0,
+        "potencia_acustica_W": 0.5,
+    },
+    "calculadora_ones_estacionaries_tubs": {
+        "sistema": "tub_obert_obert",
+        "longitud_L_m": 0.85,
+        "velocidad_propagacion_m_s": 340.0,
+        "armonico_n": 3,
+    },
+    "calculadora_doppler_acustic": {
+        "velocidad_sonido_m_s": 343.0,
+        "frecuencia_fuente_hz": 1200.0,
+        "velocidad_observador_m_s": 15.0,
+        "velocidad_fuente_m_s": 25.0,
+        "observador_se_acerca": True,
+        "fuente_se_acerca": True,
+    },
+
+    # 28. Óptica Geométrica y Trazado Matricial ABCD
+    "calculadora_snell_reflexio_total": {
+        "n1": 1.50,
+        "n2": 1.00,
+        "angulo_incidencia_deg": 30.0,
+    },
+    "calculadora_lents_primes_i_dioptres": {
+        "tipo": "lente_delgada",
+        "distancia_focal_f_m": 0.20,
+        "posicion_objeto_s_m": -0.30,
+        "altura_objeto_y_m": 0.05,
+    },
+    "calculadora_optica_matricial_abcd": {
+        "elementos": [
+            {"tipo": "propagacion", "d": 0.05},
+            {"tipo": "lente", "f": 0.10},
+            {"tipo": "propagacion", "d": 0.05},
+        ],
+    },
+
+    # 29. Óptica Ondulatoria, Interferencia, Difracción y Polarización
+    "calculadora_interferencia_young_films": {
+        "modo": "doble_rendija",
+        "longitud_onda_m": 632.8e-9,
+        "distancia_pantalla_m": 1.20,
+        "separacion_rendijas_d_m": 0.25e-3,
+        "posicion_y_m": 0.003,
+    },
+    "calculadora_difraccio_fraunhofer_i_xarxes": {
+        "tipo": "red_difraccion",
+        "longitud_onda_m": 589e-9,
+        "densidad_lineas_por_mm": 600.0,
+        "orden_m": 1,
+        "numero_lineas_iluminadas": 1000,
+    },
+    "calculadora_polaritzacio_malus_brewster": {
+        "modo": "brewster",
+        "n1": 1.0,
+        "n2": 1.5,
+    },
+
+    # 30. Física Cuántica y Semiconductores
+    "calculadora_radiacio_cos_negre_planck": {
+        "temperatura_k": 5800.0,
+        "emisividad": 1.0,
+        "area_m2": 1.0,
+        "lambda_eval_m": 500e-9,
+    },
+    "calculadora_efecte_fotoelectric_compton": {
+        "lambda_incidente_m": 200e-9,
+        "trabajo_extraccion_ev": 2.28,
+        "angulo_compton_deg": 60.0,
+    },
+    "calculadora_schrodinger_pou_i_tunel": {
+        "ancho_pozo_nm": 1.0,
+        "nivel_n": 2,
+        "v0_barrera_ev": 4.0,
+        "e_particula_ev": 1.5,
+        "ancho_barrera_nm": 0.3,
+    },
+    "calculadora_semiconductors_fermi_i_dopatge": {
+        "temperatura_k": 300.0,
+        "bandgap_ev": 1.12,
+        "nd_donantes_m3": 1e22,
+        "na_aceptores_m3": 0.0,
+    },
+
+    # 31. Gravitación, Mecánica Orbital y Mecánica de Fluidos
+    "calculadora_gravitacio_kepler_orbites": {
+        "r_periapsis_m": 6.8e6,
+        "r_apoapsis_m": 7.2e6,
+        "m_satelite_kg": 500.0,
+    },
+    "calculadora_maniobres_hohmann": {
+        "r_inicial_m": 6.8e6,
+        "r_final_m": 42.164e6,
+    },
+    "calculadora_hidrostatica_arquimedes": {
+        "densidad_fluido_kg_m3": 1000.0,
+        "profundidad_h_m": 10.0,
+        "volumen_cuerpo_m3": 0.02,
+        "densidad_cuerpo_kg_m3": 800.0,
+    },
+    "calculadora_hidrodinamica_bernoulli_poiseuille": {
+        "densidad_fluido_kg_m3": 1000.0,
+        "viscosidad_dinamica_pa_s": 1.0e-3,
+        "diametro_1_m": 0.08,
+        "diametro_2_m": 0.04,
+        "velocidad_1_m_s": 1.5,
+        "presion_1_pa": 150000.0,
+    },
 }
 
 
