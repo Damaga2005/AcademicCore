@@ -14,10 +14,12 @@ from academic_core.domain.engineering.physics import (
     camp_magnetic,
     capacitat,
     cinematica,
+    clasica_motor,
     colisiones,
     corrent_continu,
     dinamica,
     electrostatica,
+    electromagnetisme_motor,
     energia,
     errores,
     estadistica_termica,
@@ -28,6 +30,7 @@ from academic_core.domain.engineering.physics import (
     medis_dielectrics_magnetics,
     momento_cinetico,
     ones_electromagnetiques_cw,
+    ones_electromagnetiques_motor,
     ones_electromagnetiques_pulsades,
     oscilaciones,
     sistema_particulas,
@@ -236,6 +239,30 @@ OPERACIONES: dict[str, Callable[[dict[str, Any], Trace], dict[str, Any]]] = {
     "reconstruccio_ona_restriccions_geometriches": ones_electromagnetiques_cw.reconstruccio_ona_restriccions_geometriches,
     "ona_plana_condicions_contorn_fase_i_polaritzacio": ones_electromagnetiques_cw.ona_plana_condicions_contorn_fase_i_polaritzacio,
     "difraccio_obertura_i_criteri_ona_plana": ones_electromagnetiques_cw.difraccio_obertura_i_criteri_ona_plana,
+
+    # 24. Motores Físicos Universales y Paramétricos (Ondas, Régimen Pulsado y Fotónica)
+    "calculadora_ona_plana_general": ones_electromagnetiques_motor.calculadora_ona_plana_general,
+    "calculadora_polsos_electromagnetics": ones_electromagnetiques_motor.calculadora_polsos_electromagnetics,
+    "calculadora_medis_estratificats_slabs": ones_electromagnetiques_motor.calculadora_medis_estratificats_slabs,
+    "calculadora_emissio_superficial_corrent": ones_electromagnetiques_motor.calculadora_emissio_superficial_corrent,
+    "calculadora_sensors_triangulacio_multicami": ones_electromagnetiques_motor.calculadora_sensors_triangulacio_multicami,
+    "calculadora_camps_curvilinis_i_vectors": ones_electromagnetiques_motor.calculadora_camps_curvilinis_i_vectors,
+
+    # 25. Motores Físicos Universales y Paramétricos (Electromagnetismo Básico e Intermedio)
+    "calculadora_electrostatica_continua_simetries": electromagnetisme_motor.calculadora_electrostatica_continua_simetries,
+    "calculadora_potencial_camp_3d_poisson": electromagnetisme_motor.calculadora_potencial_camp_3d_poisson,
+    "calculadora_conductors_i_capacitat_general": electromagnetisme_motor.calculadora_conductors_i_capacitat_general,
+    "calculadora_magnetostatica_corrents_general": electromagnetisme_motor.calculadora_magnetostatica_corrents_general,
+    "calculadora_induccio_i_acoblament_general": electromagnetisme_motor.calculadora_induccio_i_acoblament_general,
+    "calculadora_poynting_i_medis_general": electromagnetisme_motor.calculadora_poynting_i_medis_general,
+
+    # 26. Motores Físicos Universales y Paramétricos (Mecánica Clásica y Termodinámica)
+    "calculadora_cinematica_general_3d": clasica_motor.calculadora_cinematica_general_3d,
+    "calculadora_dinamica_newton_general": clasica_motor.calculadora_dinamica_newton_general,
+    "calculadora_energia_pozo_potencial_general": clasica_motor.calculadora_energia_pozo_potencial_general,
+    "calculadora_sistemes_particules_colisions_general": clasica_motor.calculadora_sistemes_particules_colisions_general,
+    "calculadora_solido_rigido_rodadura_general": clasica_motor.calculadora_solido_rigido_rodadura_general,
+    "calculadora_termodinamica_processos_cicles_general": clasica_motor.calculadora_termodinamica_processos_cicles_general,
 }
 
 
