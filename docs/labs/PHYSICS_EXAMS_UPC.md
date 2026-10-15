@@ -1,6 +1,6 @@
 # Catálogo de Exámenes Oficiales de Física (UPC 2018–2026): Mecánica, Termodinámica y Electromagnetismo
 
-Estado: **Auditado y Verificado contra 138 Calculadoras de AcademicCore** · Ámbito: **Física General, Electromagnetismo y Sistemas Fotónicos (GREELEC / ETSETB - UPC)** · Fecha: **Octubre 2026** · Repositorio: `AcademicCore` (`src/academic_core/domain/engineering/physics`).
+Estado: **Auditado y Verificado contra 149 Calculadoras de AcademicCore** · Ámbito: **Física General, Electromagnetismo y Sistemas Fotónicos (GREELEC / ETSETB - UPC)** · Fecha: **Octubre 2026** · Repositorio: `AcademicCore` (`src/academic_core/domain/engineering/physics`).
 
 ---
 
@@ -10,14 +10,14 @@ Este documento es el complemento formal y exhaustivo de [`PHYSICS_LAB.md`](file:
 * **Archivo de Exámenes Finales:** 15 convocatorias de Mecánica y Termodinámica (168 páginas) + **4 convocatorias de Finales de Electromagnetismo** (2021 a 2024).
 * **Archivo de Exámenes Parciales:** 11 exámenes parciales de Mecánica y Termodinámica (87 páginas) + **6 exámenes parciales de Electromagnetismo** (2019 a 2025).
 * **Colección Oficial de Problemas de Aula:** *Problemes d'Electromagnetisme* (M. Net, Departament de Física UPC), con **141 problemas resueltos paso a paso** a lo largo de 6 capítulos fundamentales y respuestas oficiales detalladas.
-* **Módulo Oficial de Electromagnetismo Aplicado y Sistemas Fotónicos (ETSETB - UPC):** **12 problemas canónicos resueltos** (P1.1.1 a P1.1.12, incluyendo convocatorias REAVA 2022, 2024 y Finales 2022 a 2026) y **5 ejercicios de sistemas de coordenadas y cálculo vectorial**.
-* **Total Global:** **36 convocatorias universitarias oficiales completas, 141 problemas de referencia de M. Net y 17 problemas avanzados de fotónica y régimen pulsado**, con sus enunciados, test de opciones múltiples, problemas de desarrollo y hojas de soluciones oficiales.
+* **Módulo Oficial de Electromagnetismo Aplicado y Sistemas Fotónicos (ETSETB - UPC):** **25 problemas canónicos resueltos** (P1.1.1 a P1.1.12 y P2.1 a P2.13, incluyendo convocatorias REAVA 2022, 2024, Evaluación Continua Noviembre 2020 y Finales 2022 a 2026) y **5 ejercicios de sistemas de coordenadas y cálculo vectorial**.
+* **Total Global:** **36 convocatorias universitarias oficiales completas, 141 problemas de referencia de M. Net y 30 problemas avanzados de fotónica, régimen pulsado y análisis espectral CW**, con sus enunciados, test de opciones múltiples, problemas de desarrollo y hojas de soluciones oficiales.
 
 Su propósito es:
-1. **Verificación experimental y analítica:** Demostrar que las 138 calculadoras del laboratorio resuelven con exactitud numérica y analítica cualquier ejercicio propuesto en la carrera.
+1. **Verificación experimental y analítica:** Demostrar que las 149 calculadoras del laboratorio resuelven con exactitud numérica y analítica cualquier ejercicio propuesto en la carrera.
 2. **Complemento de teoría docente:** Explicitar los teoremas, convenios de signos, aproximaciones y justificaciones físicas requeridas por el tribunal docente.
-3. **Catálogo de trampas, casos límite y excepciones:** Codificar las singularidades físicas recurrentes (conexiones a tierra y redistribución de cargas, dieléctricos multicapa, transición en vacío vs dieléctrico, conductores intermedios en condensadores, cilindros coaxiales y balances de Poynting, polígonos regulares y L'Hôpital).
-4. **Especificaciones para generación de gráficas correctas:** Definir los requisitos formales de visualización para perfiles de campo $E(r)$, potencial $V(r)$, potencial por tramos en conductores $V(x)$, convergencia poligonal $B_n(n)$, y diagramas termodinámicos $p-V$.
+3. **Catálogo de trampas, casos límite y excepciones:** Codificar las singularidades físicas recurrentes (conexiones a tierra y redistribución de cargas, dieléctricos multicapa, transición en vacío vs dieléctrico, conductores intermedios en condensadores, cilindros coaxiales y balances de Poynting, polígonos regulares, régimes pulsados y análisis espectral CW).
+4. **Especificaciones para generación de gráficas correctas:** Definir los requisitos formales de visualización para perfiles de campo $E(r)$, potencial $V(r)$, potencial por tramos en conductores $V(x)$, convergencia poligonal $B_n(n)$, diagramas termodinámicos $p-V$, trazas multicanal de osciloscopio con trigger, diagramas $(z, t)$ y elipses de polarización.
 
 ---
 
@@ -141,6 +141,27 @@ El temario de Fotónica y Régimen Pulsado introduce la ecuación de ondas tempo
 | **P1.1.9** | **Sensor en Líquido y Diagrama Espacio-Tiempo** | Examen Parcial Noviembre 2025 (p.51, 64–65) | Pulso láser de $120\,\mu\text{J}$, FWHM $65.5\text{ ps}$, líquido $n=1.5$, sensores en $z=-6, -15, -27\text{ cm}$ y $z=9\text{ cm}$: amplitudes $A = 942.8\text{ V}, B = -188.6\text{ V}$, retardos, energía captada en el fondo $U_s = 35.5\text{ pJ}$ y diagrama $(z, t)$. | `incidencia_normal_dielectric_reflexio_transmissio`, `ona_pulsada_parametres_i_fwhm` |
 | **P1.1.11** | **Ondas Incidentes en Matriz de Sensores** | Examen Final 13/01/2022 (p.53, 66–68) | Ondas planas emitidas por helicóptero ($\theta_h=45^\circ$, pulso sech) y barco ($\theta_b=30^\circ$, pulso gaussiano) que inciden sobre matriz cuadrada de 4 sensores ($D=2.5\text{ m}$): vectores de propagación $\hat{u}_h, \hat{u}_b$, campos $\vec{E}, \vec{H}$, Poynting y retardos temporales ($T_{31h} = 5.89\text{ ns}, T_{21b} = 4.17\text{ ns}$). | `ona_plana_direccio_arbitraria_i_retards` |
 | **P1.1.12** | **Triangulación Radar con Rayo Reflejado en Suelo** | Examen Final Enero 2026 (p.54, 69) | Localización de avión mediante dos antenas transmisoras a $H_T=67.5\text{ m}$ ($\theta_1=45^\circ, \theta_2=150^\circ$), rayo directo y rayo reflejado en suelo con retardo $\Delta T = 360\text{ ns}$: inversión trigonométrica exacta determinando altura $H_A = 252.0\text{ m}$ y distancia horizontal $L_A = 184.5\text{ m}$. | `triangulacio_radar_directe_i_reflexio_terra` |
+
+### 1.7 Problemas Canónicos de Análisis Espectral y Régimen Continuo CW (ETSETB - UPC Tema 2)
+
+El Tema 2 sistematiza el régimen sinusoidal continuo (CW), las transformaciones fasoriales rigurosas, la relación de dispersión en el espectro electromagnético, las ondas planas 3D en medios dieléctricos arbitrarios y el cálculo del vector de Poynting promedio:
+
+| N.º | Problema / Examen | Convocatoria / Ref. | Problemas Clave de la Evaluación Oficial | Calculadoras Asociadas |
+|---|---|---|---|---|
+| **P2.1** | **Transformaciones Fasor-Temporal y Poynting** | Tema 2 (p.16) | Dualidad tiempo-frecuencia bajo convenio $\cos\varphi = \text{Re}[e^{j\varphi}]$, $\sin\varphi = \text{Re}[-je^{j\varphi}]$, fasores de ondas viajeras y estacionarias ($2\hat{x}\cos(kz)\cos(\omega t)$), y cálculo de vector de Poynting promedio. | `conversio_temporal_fasorial_i_poynting` |
+| **P2.2** | **Propagación a través del Espectro Electromagnético** | Tema 2 (p.17, 25) | Ondas planas en el vacío para LW ($270\text{ kHz}, \lambda=1111\text{ m}$), FM ($92.5\text{ MHz}, \lambda=3.24\text{ m}$), UHF ($440\text{ MHz}, \lambda=0.68\text{ m}$), microondas ($2.5\text{ GHz}, \lambda=12\text{ cm}$) y luz visible ($5\times 10^{14}\text{ Hz}, \lambda=0.6\ \mu\text{m}$); efecto de medio dieléctrico $\varepsilon_r=9 \implies n=3$. | `espectre_freq_i_propagacio_medi` |
+| **P2.3** | **Onda Plana Uniforme 1D en Aire a 100 MHz** | Tema 2 (p.17, 25) | Onda en $+z$ con $\vec{H}_0 = \frac{1}{\pi\sqrt{2}}(\hat{x}+\hat{y})\text{ A/m}$, deducción del fasor eléctrico $\vec{E}(z) = \frac{120}{\sqrt{2}}(\hat{x}-\hat{y})e^{-j\frac{2\pi}{3}z}\text{ V/m}$ y potencia promedio $\langle P \rangle = 19\hat{z}\text{ W/m}^2$. | `ona_plana_1d_harmonico_medi` |
+| **P2.4** | **Examen Evaluación Continua Dieléctrico (Nov 2020)** | Evaluación Continua 03/11/2020 (p.18) | Onda propagating en $-\hat{z}$ en medio $n=1.54$ a $f=5\text{ GHz}$, $\vec{\mathcal{H}}(0,0) = 12.5(\hat{x}+\hat{y})\text{ mA/m}$: $\lambda=3.9\text{ cm}, k=161.27\text{ m}^{-1}$, fasores $\vec{H}(z), \vec{E}(z) = \frac{\eta_0}{n}H_0(\hat{y}-\hat{x})e^{jkz}$, y vector de Poynting $\vec{\mathcal{P}}_m = -38.25\hat{z}\ \mu\text{W/m}^2$. | `ona_plana_1d_harmonico_medi` |
+| **P2.5** | **Onda 3D con Componentes Complejas y Transversales** | Tema 2 (p.19, 25–27) | Medio $n=3$, $\vec{E} = [D\hat{x} + \sqrt{6}(1+j)\hat{y} - (3+j)\hat{z}]e^{-j\pi(2x+\sqrt{3}y+\sqrt{2}z)}$: deducción de $D=-j\sqrt{2}\text{ V/m}$ por $\vec{k}\cdot\vec{E}=0$, $\lambda=2/3\text{ m}, f=150\text{ MHz}$, fasor magnético $\vec{H}$ y Poynting $\vec{\mathcal{P}}_m = \frac{1}{10\pi}(2\hat{x}+\sqrt{3}\hat{y}+\sqrt{2}\hat{z})\text{ W/m}^2$. | `ona_plana_3d_complexa_transversalitat` |
+| **P2.6** | **Inversión Paramétrica y Flujo de Potencia a 600 MHz** | Tema 2 (p.20, 28–29) | Onda en vacío con $f=600\text{ MHz}, \langle P \rangle = 6\text{ mW/m}^2$, $\vec{E}_0 = E_0[\sqrt{3}(2-j)\hat{x} + 2(1+2j)\hat{y} - (a-j)\hat{z}]$: resolución del sistema algebraico dando $a=2, b=2\pi, c=1$ y amplitud $E_0 = 336.3\text{ mV/m}$. | `inversio_parametres_ona_plana_i_potencia` |
+| **P2.7** | **Onda en Dieléctrico n=2 a 300 MHz** | Tema 2 (p.21, 30) | Campo $\vec{E} = E_0[(\sqrt{3}-j)\hat{x} + \sqrt{3}j\hat{y} - j\hat{z}]e^{-j2\pi(y+\sqrt{3}z)}$ en $n=2$: velocidad $v=1.5\times 10^8\text{ m/s}, f=300\text{ MHz}, \eta=60\pi\,\Omega$, y extracción de $E_0 = 68.6\text{ mV/m}$ para $P_0 = 100\ \mu\text{W/m}^2$. | `ona_plana_3d_complexa_transversalitat` |
+| **P2.8** | **Onda Transversal con Componente kx Nula** | Tema 2 (p.21, 31) | Onda a $150\text{ MHz}$ en $n=2$ con $\vec{E} = E_0[(1-\sqrt{3}j)\hat{x} + j\hat{y} - \sqrt{3}j\hat{z}]e^{-j\vec{k}\cdot\vec{r}}$ y $k_x=0$: cálculo de $\vec{k} = \pi(\sqrt{3}\hat{y}+\hat{z})\text{ rad/m}$, fasores y Poynting $\vec{\mathcal{P}}_m = \frac{E_0^2}{30\pi}(\sqrt{3}\hat{y}+\hat{z})\text{ W/m}^2$. | `ona_plana_3d_complexa_transversalitat` |
+| **P2.9** | **Permitividad eps_r=4 y Potencia Ajustada a Impedancia** | Tema 2 (p.22, 32) | Onda plana $\vec{E} = E_0[(1+j)\hat{x} + (j-1)\hat{z}]e^{j3\pi y}$ en $\varepsilon_r=4$: frecuencia $f=225\text{ MHz}$, impedancia $\eta=60\pi\,\Omega$, balance $|\vec{\mathcal{P}}_m| = \eta/2 \implies E_0 = 30\pi\text{ V/m} \approx 94.25\text{ V/m}$ y fasores. | `ona_plana_medi_permetivitat_i_potencia_ajustada` |
+| **P2.10** | **Reconstrucción desde Tríada Ortogonal u_E y u_H** | Tema 2 (p.23, 33) | Campo magnético en $\hat{x}+3\hat{y}$ con $H_0=0.13\text{ A/m}$ y eléctrico en $3\hat{x}-\hat{y}+\sqrt{6}\hat{z}$ a $15\text{ MHz}$: comprobación $\vec{u}_E\cdot\vec{u}_H \equiv 0$, vector de propagación $\hat{u}_k$, $E_0 \approx 49\text{ V/m}$ y Poynting $\vec{\mathcal{P}}_m = 3.18\hat{u}_k\text{ W/m}^2$. | `ona_plana_triada_ortogonal_camp_i_propagacio` |
+| **P2.11** | **Flujo de Poynting en Apertura Finita Rectangular** | Tema 2 (p.23, 33) | Onda en vacío $\vec{E} = E_0\hat{z}e^{j2\sqrt{2}\pi x}e^{-j2\sqrt{2}\pi y}$ a $600\text{ MHz}$ ($\lambda=0.5\text{ m}$): flujo de potencia $P=11.7\text{ mW}$ a través de apertura $2\lambda \times \lambda$ perpendicular, deducción rigurosa de $E_0 = 5.0\text{ V/m}$. | `flux_potencia_superficie_finita_apertura` |
+| **P2.12** | **Onda con Ángulo pi/3 y Polarizaciones Desacopladas** | Tema 2 (p.24, 33–34) | Onda en vacío a $450\text{ MHz}$ con $\vec{E}\perp\hat{z}, \vec{H}\perp\hat{y}$, ángulo $\pi/3$ con $Y$ y $P=1\text{ W/m}^2$: demostración de $k_z=0$, $\hat{u}_k = (\sqrt{3}\hat{x}+\hat{y})/2$, $E_x = \sqrt{60\pi} \approx 13.73\text{ V/m}, E_y = -\sqrt{3}E_x$ y $\vec{H} = -\frac{2E_x}{\eta_0}\hat{z}$. | `reconstruccio_ona_restriccions_geometriches` |
+| **P2.13** | **Parámetro Complejo de Polarización y Contorno Temporal** | Tema 2 (p.24, 33) | Onda en $n=3$ a $300\text{ MHz}$, $\vec{E} = E_0[A\hat{x} + j(\sqrt{3}\hat{y}-\hat{z})]e^{-j\alpha(y+\sqrt{3}z)}$ con $E_0=30\pi\text{ V/m}, \langle P \rangle = 60\pi\text{ W/m}^2$: $\alpha=3\pi\text{ m}^{-1}, |A|=2/\sqrt{3}$, y contorno $\vec{\mathcal{E}}(5,0,0, \pi/\omega)=\vec{0} \implies A = j 2/\sqrt{3}$. | `ona_plana_condicions_contorn_fase_i_polaritzacio` |
+
 
 ---
 
@@ -347,6 +368,56 @@ El cruce de las 36 convocatorias universitarias oficiales (26 de Mecánica/Termo
   $$1\text{ cal/(g}\cdot^\circ\text{C)} = 4.184\text{ J/(cm}^3\cdot\text{K)} = 4.184\times 10^6\text{ J/(m}^3\cdot\text{K)}$$
   En exámenes oficiales, cuando se da la sección en $\text{cm}^2$ y la altura en $\text{cm}$, la conversión a metros cúbicos debe ser rigurosamente verificada por doble comprobación dimensional en la calculadora para evitar factores espurios de $10^3$ o $10^6$.
 
+### 2.25 Trampa T25: Reglas de Signo y Cuadratura en la Transformación Temporal-Fasorial
+* **Convocatorias:** Tema 2 (P2.1); Exámenes Oficiales de Fotónica y Teoría de Señales.
+* **El Problema:** Confundir el convenio de signo fasorial para funciones senoidales $\sin(\omega t)$ al mapear a la base de exponencial compleja $e^{j\omega t}$.
+* **Solución en AcademicCore:** Dado el convenio estándar $\vec{\mathcal{E}}(\vec{r},t) = \text{Re}[\vec{E}(\vec{r})e^{j\omega t}]$, la identidad analítica de Euler exige:
+  $$\cos(\omega t + \varphi) = \text{Re}\left[e^{j\varphi} e^{j\omega t}\right] \implies \text{Fasor} = e^{j\varphi}$$
+  $$\sin(\omega t + \varphi) = \cos\left(\omega t + \varphi - \frac{\pi}{2}\right) = \text{Re}\left[-j e^{j\varphi} e^{j\omega t}\right] \implies \text{Fasor} = -j e^{j\varphi} = e^{j(\varphi - \pi/2)}$$
+  Escribir $+j$ en lugar de $-j$ para términos en seno introduce un error de fase de $180^\circ$ ($\pi$ rad), alterando radicalmente el estado de polarización y anulando falsamente la condición de transversalidad.
+
+### 2.26 Trampa T26: Transversalidad en Ondas 3D con Componentes Complejas ($\vec{k}\cdot\vec{E} = 0$)
+* **Convocatorias:** Tema 2 (P2.5, P2.8); Exámenes de Electromagnetismo Aplicado ETSETB.
+* **El Problema:** Despejar componentes complejas de campo (como $D$ en $\vec{E}_0 = [D\hat{x} + \sqrt{6}(1+j)\hat{y} - (3+j)\hat{z}]$) tratando la condición $\vec{k}\cdot\vec{E} = 0$ como una única ecuación escalar real.
+* **Solución en AcademicCore:** Como el vector de onda $\vec{k}$ es puramente real en medios sin pérdidas, pero el fasor de campo $\vec{E}_0$ es complejo, la transversalidad desacopla en dos ecuaciones algebraicas independientes para la parte real y la imaginaria:
+  $$\vec{k}\cdot\text{Re}[\vec{E}_0] = 0 \quad \text{y} \quad \vec{k}\cdot\text{Im}[\vec{E}_0] = 0$$
+  Para P2.5 con $\vec{k} = \pi(2\hat{x}+\sqrt{3}\hat{y}+\sqrt{2}\hat{z})$, esto da:
+  $$2 D_r + \sqrt{3}\sqrt{6} - \sqrt{2}(3) = 0 \implies 2 D_r + 3\sqrt{2} - 3\sqrt{2} = 0 \implies D_r = 0$$
+  $$2 D_i + \sqrt{3}\sqrt{6}(1) - \sqrt{2}(1) = 0 \implies 2 D_i + 3\sqrt{2} - \sqrt{2} = 0 \implies D_i = -\sqrt{2}$$
+  Por lo tanto, $D = -j\sqrt{2}\text{ V/m}$ es puramente imaginario. Omitir la separación causa errores dimensionales y no detecta la elipticidad del campo.
+
+### 2.27 Trampa T27: Desacoplamiento de Ejes por Componentes de Campo Nulas
+* **Convocatorias:** Tema 2 (P2.12); Problemas de Reconstrucción de Ondas con Polarización Lineal.
+* **El Problema:** No deducir la anulación estricta de una componente del vector de onda a partir de componentes nulas en los campos.
+* **Solución en AcademicCore:** Para una onda que viaja con $\vec{E}\perp\hat{z}$ ($E_z = 0$) y $\vec{H}\perp\hat{y}$ ($H_y = 0$):
+  La ley de Maxwell $\vec{H} = \frac{1}{\eta}(\hat{k}\times\vec{E})$ en su componente $y$ establece:
+  $$H_y = \frac{1}{\eta}(k_{zu} E_x - k_{xu} E_z) = \frac{1}{\eta} k_{zu} E_x = 0$$
+  Dado que para existir onda no trivial $E_x \ne 0$ (si $E_x=0 \implies E_y=0 \implies \vec{E}=\vec{0}$), se deduce necesariamente:
+  $$k_{zu} = 0$$
+  La propagación está estrictamente confinada al plano $XY$. Este paso analítico reduce un problema tridimensional con infinitas soluciones a dos ramas ortogonales exactas en el plano $XY$ con $k_{xu} = \pm \sin\theta$.
+
+### 2.28 Trampa T28: Fluctuación del Vector de Poynting Instantáneo vs Promedio en Régimen CW
+* **Convocatorias:** Tema 2 (P2.1, P2.3); Finales 2021 a 2024.
+* **El Problema:** Confundir el vector de Poynting instantáneo $\vec{\mathcal{P}}(\vec{r},t) = \vec{\mathcal{E}}\times\vec{\mathcal{H}}$ con su promedio temporal $\vec{\mathcal{P}}_{av} = \frac{1}{2}\text{Re}[\vec{E}\times\vec{H}^*]$.
+* **Solución en AcademicCore:** En régimen continuo sinusoidal:
+  $$\vec{\mathcal{P}}(\vec{r},t) = \frac{1}{2}\text{Re}\left[\vec{E}\times\vec{H}^*\right] + \frac{1}{2}\text{Re}\left[\vec{E}\times\vec{H} e^{j 2\omega_0 t}\right]$$
+  El flujo de potencia real transportado es exclusivamente el primer término constante en el tiempo. El segundo término oscila a frecuencia doble $2\omega_0$ con promedio temporal nulo. En ondas estacionarias puras como $\vec{\mathcal{E}} = 2\hat{x}\cos(kz)\cos(\omega t)$, el desfase relativo entre $\vec{E}$ y $\vec{H}$ es de $\pi/2$ (en cuadratura), haciendo que $\vec{E}\times\vec{H}^*$ sea puramente imaginario y el flujo neto de energía promedio sea idénticamente cero ($\vec{\mathcal{P}}_{av} \equiv \vec{0}$).
+
+### 2.29 Trampa T29: Integración de Flujo de Poynting sobre Aperturas Oblicuas
+* **Convocatorias:** Tema 2 (P2.11); Antenas y Radiometría ETSETB.
+* **El Problema:** Multiplicar la densidad de potencia $|\vec{\mathcal{P}}_{av}|$ directamente por el área física $A$ de una apertura sin proyectar con el versor normal $\hat{n}$.
+* **Solución en AcademicCore:** El flujo de potencia electromagnética captado por una apertura plana de área $A$ y normal exterior $\hat{n}$ es:
+  $$P = \iint_A \vec{\mathcal{P}}_{av} \cdot d\vec{A} = \left(\vec{\mathcal{P}}_{av}\cdot\hat{n}\right) A = |\vec{\mathcal{P}}_{av}| (\hat{k}\cdot\hat{n}) A$$
+  Si la onda incide oblicuamente con un ángulo $\theta$ respecto a la normal del plano (como en P2.11 donde $\hat{k} = \frac{-\hat{x}+\hat{y}}{\sqrt{2}}$ y la apertura está en el plano $x = 2\lambda$ con normal $\hat{n} = -\hat{x}$), el factor de proyección es $\hat{k}\cdot\hat{n} = \frac{1}{\sqrt{2}} \approx 0.7071$. Omitir este coseno proyectivo sobreestima la potencia captada en un $41.4\%$ e invalida el cálculo del campo eléctrico $E_0$.
+
+### 2.30 Trampa T30: Criterio de Aproximación de Onda Plana vs Difracción de Huygens-Rayleigh
+* **Convocatorias:** Tema 2 (Sección 2.3); Óptica y Sistemas Fotónicos.
+* **El Problema:** Asumir que un haz láser o una antena emite ondas planas uniformes válidas a cualquier distancia $L$ de propagación.
+* **Solución en AcademicCore:** Una onda plana ideal requiere frentes de fase infinitos ($\partial/\partial x = \partial/\partial y = 0$). Un haz físico real con apertura o cintura $D = 2 w_0$ sufre difracción por el principio de Huygens-Fresnel, abriendo un ángulo de divergencia angular $\theta_d \approx 1.22 \lambda / D$.
+  La aproximación de onda plana solo es rigurosa en el **campo cercano paraxial (rango de Rayleigh)**:
+  $$L \ll z_R = \frac{\pi w_0^2}{\lambda} \iff N_F = \frac{w_0^2}{\lambda L} \gg 1$$
+  A distancias $L > z_R$ (campo lejano de Fraunhofer), el frente de onda se curva esféricamente, la amplitud decae como $1/L$ y la aproximación de onda plana deja de ser aplicable.
+
 ---
 
 ## 3. Procedimientos Formales de Resolución según Ejercicio
@@ -486,20 +557,37 @@ La UI de AcademicCore y los generadores de artefactos visuales deben cumplir los
    - **Interfaces y medios estratificados ($z = 0, z = d$):** Líneas verticales que marcan las discontinuidades materiales; en medios con mayor índice $n$, la pendiente de la recta se incrementa proporcionalmente a la reducción de velocidad ($v = c/n$).
    - **Puntos de dispersión y amplitudes:** Marcadores en las interfaces con los coeficientes de Fresnel correspondientes ($\rho_{12}, \tau_{12}, \rho_{23}, \tau_{23}$).
 
+### 4.7 Gráfica G7: Elipses de Polarización Fasorial y Tríadas Ortonormales 3D $(\hat{k}, \hat{u}_E, \hat{u}_H)$
+1. **Elipse de Polarización en el Plano Transversal $(\hat{u}_1, \hat{u}_2)$:**
+   - **Plano ortogonal al vector de propagación $\hat{k}$:** Definido por versores base $\hat{u}_1, \hat{u}_2$ perpendiculares a $\hat{k}$.
+   - **Trayectoria cerrada instantánea $\vec{\mathcal{E}}_\perp(t)$:** Trazado del vector campo eléctrico en un ciclo completo $0 \le t \le T$.
+   - **Estados canónicos:**
+     * **Lineal:** Segmento rectilíneo inclinado a un ángulo $\psi = \arctan(E_{02}/E_{01})$ si la diferencia de fase es $\Delta\varphi = 0$ o $\pi$.
+     * **Circular:** Circunferencia de radio $E_0$ si $E_{01} = E_{02}$ y $\Delta\varphi = \pm \pi/2$ (Dextrógira si gira en sentido horario mirando en la dirección de propagación, Levógira si antihorario).
+     * **Elíptica general:** Elipse con semiejes mayor $a$ y menor $b$, ángulo de inclinación $\psi$ y relación axial $AR = a/b$.
+   - **Flecha de sentido temporal:** Marcadores direccionales que indican el sentido de giro al avanzar el tiempo.
+2. **Tríada Ortonormal 3D en el Espacio $(\hat{k}, \hat{u}_E, \hat{u}_H)$:**
+   - **Origen de coordenadas:** Punto espacial de referencia $\vec{r}_0$.
+   - **Vectores tridimensionales normalizados:**
+     * Versor de propagación $\hat{k}$ en rojo, señalando la dirección de avance de fase y del vector de Poynting $\vec{\mathcal{P}}_{av}$.
+     * Versor de campo eléctrico $\hat{u}_E$ en azul, contenido en el plano de polarización.
+     * Versor de campo magnético $\hat{u}_H$ en verde, perpendicular tanto a $\hat{k}$ como a $\hat{u}_E$.
+   - **Regla de la mano derecha explícita:** Verificación visual de $\hat{u}_k = \hat{u}_E \times \hat{u}_H$.
+
 ---
 
-## 5. Auditoría y Certificación de las 138 Calculadoras
+## 5. Auditoría y Certificación de las 149 Calculadoras
 
-La ejecución de la auditoría formal en `academic_core.domain.engineering.physics.muestras` certifica las 138 calculadoras con las muestras canónicas extraídas de estas 36 convocatorias oficiales, los 141 problemas de la colección de M. Net y los 17 problemas de sistemas de coordenadas y régimen pulsado:
+La ejecución de la auditoría formal en `academic_core.domain.engineering.physics.muestras` certifica las 149 calculadoras con las muestras canónicas extraídas de estas 36 convocatorias oficiales, los 141 problemas de la colección de M. Net y los 30 problemas avanzados de fotónica, régimen pulsado y análisis espectral CW:
 ```python
 >>> from academic_core.domain.engineering.physics.muestras import audita_laboratorio_fisica
 >>> audita_laboratorio_fisica()
 {
-    'total_operaciones': 138,
-    'comprobadas': 138,
+    'total_operaciones': 149,
+    'comprobadas': 149,
     'sin_muestra': [],
     'fallos': [],
     'certifica': True
 }
 ```
-Todos los tests unitarios (`test_physics_part1.py`, `test_physics_part2.py`, `test_physics_part3.py`, `test_physics_part4.py`, `test_physics_part5.py`, `test_physics_problemas_upc.py`, `test_physics_examens_upc_emg.py`, `test_physics_ones_pulsades.py`) y de arquitectura (`test_architecture.py`) pasan con el 100% de éxito (151 tests de física + 14 tests arquitecturales = 165 tests en total), garantizando fidelidad matemática y física absoluta con los criterios de corrección oficiales de la universidad.
+Todos los tests unitarios (`test_physics_part1.py`, `test_physics_part2.py`, `test_physics_part3.py`, `test_physics_part4.py`, `test_physics_part5.py`, `test_physics_problemas_upc.py`, `test_physics_examens_upc_emg.py`, `test_physics_ones_pulsades.py`, `test_physics_ones_cw.py`) y de arquitectura (`test_architecture.py`) pasan con el 100% de éxito (163 tests de física + 14 tests arquitecturales = 177 tests en total), garantizando fidelidad matemática y física absoluta con los criterios de corrección oficiales de la universidad.

@@ -27,6 +27,7 @@ from academic_core.domain.engineering.physics import (
     maxwell_ones,
     medis_dielectrics_magnetics,
     momento_cinetico,
+    ones_electromagnetiques_cw,
     ones_electromagnetiques_pulsades,
     oscilaciones,
     sistema_particulas,
@@ -222,6 +223,19 @@ OPERACIONES: dict[str, Callable[[dict[str, Any], Trace], dict[str, Any]]] = {
     "radar_pulsat_abast_atenuacio_i_ambiguitat": ones_electromagnetiques_pulsades.radar_pulsat_abast_atenuacio_i_ambiguitat,
     "escalfament_termic_pols_electromagnetic": ones_electromagnetiques_pulsades.escalfament_termic_pols_electromagnetic,
     "triangulacio_radar_directe_i_reflexio_terra": ones_electromagnetiques_pulsades.triangulacio_radar_directe_i_reflexio_terra,
+
+    # 23. Análisis Espectral de Ondas Planas y Régimen Continuo CW (ETSETB - UPC Tema 2)
+    "conversio_temporal_fasorial_i_poynting": ones_electromagnetiques_cw.conversio_temporal_fasorial_i_poynting,
+    "espectre_freq_i_propagacio_medi": ones_electromagnetiques_cw.espectre_freq_i_propagacio_medi,
+    "ona_plana_1d_harmonico_medi": ones_electromagnetiques_cw.ona_plana_1d_harmonico_medi,
+    "ona_plana_3d_complexa_transversalitat": ones_electromagnetiques_cw.ona_plana_3d_complexa_transversalitat,
+    "inversio_parametres_ona_plana_i_potencia": ones_electromagnetiques_cw.inversio_parametres_ona_plana_i_potencia,
+    "ona_plana_medi_permetivitat_i_potencia_ajustada": ones_electromagnetiques_cw.ona_plana_medi_permetivitat_i_potencia_ajustada,
+    "ona_plana_triada_ortogonal_camp_i_propagacio": ones_electromagnetiques_cw.ona_plana_triada_ortogonal_camp_i_propagacio,
+    "flux_potencia_superficie_finita_apertura": ones_electromagnetiques_cw.flux_potencia_superficie_finita_apertura,
+    "reconstruccio_ona_restriccions_geometriches": ones_electromagnetiques_cw.reconstruccio_ona_restriccions_geometriches,
+    "ona_plana_condicions_contorn_fase_i_polaritzacio": ones_electromagnetiques_cw.ona_plana_condicions_contorn_fase_i_polaritzacio,
+    "difraccio_obertura_i_criteri_ona_plana": ones_electromagnetiques_cw.difraccio_obertura_i_criteri_ona_plana,
 }
 
 

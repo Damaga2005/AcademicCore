@@ -872,6 +872,75 @@ MUESTRAS: dict[str, dict[str, Any]] = {
         "theta2_deg": 150.0,
         "delta_T_s": 360e-9,
     },
+
+    # Part 23: Análisis Espectral de Ondas Planas y Régimen Continuo CW (ETSETB - UPC Tema 2)
+    "conversio_temporal_fasorial_i_poynting": {
+        "modo": "fasor_a_temporal",
+        "frecuencia": 1.0e8,
+        "Ex_re": 2.0,
+        "Ex_im": 1.0,
+        "Ey_re": 0.0,
+        "Ey_im": -2.0,
+        "Ez_re": 0.0,
+        "Ez_im": 0.0,
+    },
+    "espectre_freq_i_propagacio_medi": {
+        "frecuencia": 440.0e6,
+        "epsilon_r": 9.0,
+    },
+    "ona_plana_1d_harmonico_medi": {
+        "direccion": "+z",
+        "frecuencia": 100.0e6,
+        "H0": 1.0 / math.pi,
+        "dir_H": [1.0, 1.0, 0.0],
+        "n": 1.0,
+    },
+    "ona_plana_3d_complexa_transversalitat": {
+        "n": 3.0,
+        "k_vec": [2.0 * math.pi, math.sqrt(3.0) * math.pi, math.sqrt(2.0) * math.pi],
+        "Ey_re": math.sqrt(6.0),
+        "Ey_im": math.sqrt(6.0),
+        "Ez_re": -3.0,
+        "Ez_im": -1.0,
+    },
+    "inversio_parametres_ona_plana_i_potencia": {
+        "frecuencia": 600.0e6,
+        "potencia_media": 6.0e-3,
+    },
+    "ona_plana_medi_permetivitat_i_potencia_ajustada": {
+        "epsilon_r": 4.0,
+        "k_y": 3.0 * math.pi,
+    },
+    "ona_plana_triada_ortogonal_camp_i_propagacio": {
+        "dir_H": [1.0, 3.0, 0.0],
+        "dir_E": [3.0, -1.0, math.sqrt(6.0)],
+        "H0": 0.13,
+        "frecuencia": 15.0e6,
+    },
+    "flux_potencia_superficie_finita_apertura": {
+        "kx": -2.0 * math.sqrt(2.0) * math.pi,
+        "ky": 2.0 * math.sqrt(2.0) * math.pi,
+        "kz": 0.0,
+        "potencia_total_W": 11.7e-3,
+        "area_m2": 0.5,
+        "normal_superficie": [-1.0, 0.0, 0.0],
+    },
+    "reconstruccio_ona_restriccions_geometriches": {
+        "frecuencia": 450.0e6,
+        "potencia_media": 1.0,
+        "angulo_y_rad": math.pi / 3.0,
+    },
+    "ona_plana_condicions_contorn_fase_i_polaritzacio": {
+        "n": 3.0,
+        "frecuencia": 300.0e6,
+        "E0": 30.0 * math.pi,
+        "potencia_media": 60.0 * math.pi,
+    },
+    "difraccio_obertura_i_criteri_ona_plana": {
+        "frecuencia": 1.0e9,
+        "diametro_apertura": 1.0,
+        "distancia_L": 2.0,
+    },
 }
 
 
