@@ -692,6 +692,113 @@ MUESTRAS: dict[str, dict[str, Any]] = {
         "E_rms": 0.150,
         "frequencia_Hz": 6.0e5,
     },
+
+    # Part 10: Medios Dieléctricos y Magnéticos en la Materia (M. Net Cap. 6, Exámenes UPC)
+    "condensador_multicapa_dielectrics": {
+        "A": 0.01,
+        "d1": 0.001,
+        "d2": 0.002,
+        "eps_r1": 2.0,
+        "eps_r2": 5.0,
+        "Q": 1.0e-9,
+    },
+    "escorca_dielectrica_carrega_puntual": {
+        "R1": 0.04,
+        "R2": 0.06,
+        "eps_r": 3.0,
+        "Q": 50.0e-9,
+    },
+    "condensador_amb_placa_conductora_intermitja": {
+        "L": 0.10,
+        "d": 0.001,
+        "t": 0.0005,
+        "V0": 100.0,
+        "mode": "desconnectat",
+    },
+    "conductor_bimetal_lic_coaxial_paral_lel": {
+        "L": 1.0,
+        "R1": 0.0001,
+        "gruix": 0.00005,
+        "sigma1": 1.46e7,
+        "sigma2": 5.98e7,
+        "Delta_V": 10.0,
+        "mode": "paral_lel",
+    },
+    "cable_coaxial_energia_magnetica_densitat": {
+        "a": 0.01,
+        "b": 0.03,
+        "I": 10.0,
+        "L": 1.0,
+        "tipus_interior": "massis",
+    },
+    "cable_coaxial_poynting_dissipacio": {
+        "a": 0.02,
+        "b": 0.04,
+        "sigma": 5.0e6,
+        "I": 50.0,
+        "L": 1.0,
+    },
+    "cilindre_corrent_azimutal_faraday_poynting": {
+        "R": 0.05,
+        "L": 1.0,
+        "a": 10.0,
+        "t": 2.0,
+    },
+
+    # Part 11: Problemas Canónicos de Exámenes UPC (Parciales 2018-2025 y Finales)
+    "esferes_conductores_closca_connexio_terra": {
+        "R1": 0.02,
+        "R2": 0.05,
+        "R3": 0.06,
+        "Q1": 10.0e-9,
+        "Q2": 30.0e-9,
+        "accio": "terra_interior",
+    },
+    "densitat_volum_no_uniforme_esfera_cilindre": {
+        "geometria": "esfera",
+        "n": 2,
+        "a": 1.0,
+        "R1": 0.0,
+        "R2": 0.10,
+    },
+    "distribucio_lineal_no_uniforme_arc_varetes": {
+        "mode": "arc_sin_theta_4",
+        "R": 0.05,
+        "a": 1.0e-6,
+    },
+    "potencial_polinomic_i_flux_cub": {
+        "alpha": -3.0,
+        "beta": 0.0,
+        "gamma": -2.0,
+        "a": 0.10,
+    },
+    "fil_indefinit_espira_rectangular_forca_i_fem": {
+        "I1": 10.0,
+        "I2": 2.0,
+        "a": 0.02,
+        "b": 0.04,
+        "c": 0.04,
+    },
+    "solenoide_amb_espira_giratoria_acoblament": {
+        "R": 0.05,
+        "L": 1.0,
+        "N1": 1000.0,
+        "N2": 100.0,
+        "A": 0.0016,
+        "I0": 5.0,
+        "omega": 100.0,
+        "alpha_deg": 0.0,
+    },
+    "espira_poligonal_regular_biot_savart": {
+        "n": 6,
+        "R": 0.10,
+        "I": 5.0,
+    },
+    "ona_electromagnetica_propagacio_arbitraria": {
+        "B0": 1.0e-6,
+        "E0": 300.0,
+        "omega": 2.0 * math.pi * 1.0e7,
+    },
 }
 
 

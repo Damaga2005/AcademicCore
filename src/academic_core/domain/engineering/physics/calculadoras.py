@@ -21,9 +21,11 @@ from academic_core.domain.engineering.physics import (
     energia,
     errores,
     estadistica_termica,
+    examens_upc_electromagnetisme,
     fonts_camp_magnetic,
     induccio_magnetica,
     maxwell_ones,
+    medis_dielectrics_magnetics,
     momento_cinetico,
     oscilaciones,
     sistema_particulas,
@@ -188,6 +190,25 @@ OPERACIONES: dict[str, Callable[[dict[str, Any], Trace], dict[str, Any]]] = {
     "vector_poynting_i_intensitat": maxwell_ones.vector_poynting_i_intensitat,
     "pressio_radiacio_i_propulsio_fotonica": maxwell_ones.pressio_radiacio_i_propulsio_fotonica,
     "antena_dipol_radiacio_i_espectre": maxwell_ones.antena_dipol_radiacio_i_espectre,
+
+    # 20. Medios Dieléctricos y Magnéticos en la Materia (M. Net Cap. 6, Exámenes UPC)
+    "condensador_multicapa_dielectrics": medis_dielectrics_magnetics.condensador_multicapa_dielectrics,
+    "escorca_dielectrica_carrega_puntual": medis_dielectrics_magnetics.escorca_dielectrica_carrega_puntual,
+    "condensador_amb_placa_conductora_intermitja": medis_dielectrics_magnetics.condensador_amb_placa_conductora_intermitja,
+    "conductor_bimetal_lic_coaxial_paral_lel": medis_dielectrics_magnetics.conductor_bimetal_lic_coaxial_paral_lel,
+    "cable_coaxial_energia_magnetica_densitat": medis_dielectrics_magnetics.cable_coaxial_energia_magnetica_densitat,
+    "cable_coaxial_poynting_dissipacio": medis_dielectrics_magnetics.cable_coaxial_poynting_dissipacio,
+    "cilindre_corrent_azimutal_faraday_poynting": medis_dielectrics_magnetics.cilindre_corrent_azimutal_faraday_poynting,
+
+    # 21. Problemas Canónicos de Exámenes Oficiales UPC (Parciales 2018-2025 y Finales)
+    "esferes_conductores_closca_connexio_terra": examens_upc_electromagnetisme.esferes_conductores_closca_connexio_terra,
+    "densitat_volum_no_uniforme_esfera_cilindre": examens_upc_electromagnetisme.densitat_volum_no_uniforme_esfera_cilindre,
+    "distribucio_lineal_no_uniforme_arc_varetes": examens_upc_electromagnetisme.distribucio_lineal_no_uniforme_arc_varetes,
+    "potencial_polinomic_i_flux_cub": examens_upc_electromagnetisme.potencial_polinomic_i_flux_cub,
+    "fil_indefinit_espira_rectangular_forca_i_fem": examens_upc_electromagnetisme.fil_indefinit_espira_rectangular_forca_i_fem,
+    "solenoide_amb_espira_giratoria_acoblament": examens_upc_electromagnetisme.solenoide_amb_espira_giratoria_acoblament,
+    "espira_poligonal_regular_biot_savart": examens_upc_electromagnetisme.espira_poligonal_regular_biot_savart,
+    "ona_electromagnetica_propagacio_arbitraria": examens_upc_electromagnetisme.ona_electromagnetica_propagacio_arbitraria,
 }
 
 
