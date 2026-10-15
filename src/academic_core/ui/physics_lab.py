@@ -111,7 +111,7 @@ BLOQUES_FISICA: tuple[tuple[str, tuple[str, ...]], ...] = (
         "onda_em_vacio_relaciones", "presion_radiacion", "calculadora_ona_plana_general",
         "calculadora_polsos_electromagnetics", "calculadora_medis_estratificats_slabs",
         "calculadora_poynting_i_medis_general", "calculadora_sensors_triangulacio_multicami",
-        "calculadora_camps_curvilinis_i_vectors",
+        "calculadora_camps_curvilinis_i_vectors", "calculadora_polaritzacio_i_cascada_retardadors",
     )),
     ("16 · Óptica Geométrica y Matricial ABCD", (
         "calculadora_snell_reflexio_total", "calculadora_lents_primes_i_dioptres",
@@ -130,6 +130,9 @@ BLOQUES_FISICA: tuple[tuple[str, tuple[str, ...]], ...] = (
         "distribucio_lineal_no_uniforme_arc_varetes", "potencial_polinomic_i_flux_cub",
         "fil_indefinit_espira_rectangular_forca_i_fem", "solenoide_amb_espira_giratoria_acoblament",
         "ona_electromagnetica_propagacio_arbitraria",
+    )),
+    ("20 · Incidencia, Contornos y Guías de Ondas", (
+        "calculadora_incidencia_oblicua_i_conductors", "calculadora_guia_ones_rectangular_i_slab",
     )),
 )
 

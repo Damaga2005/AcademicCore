@@ -522,17 +522,24 @@ Basado en los materiales docentes de la UPC (Oriol Batiste *Electromagnetisme*, 
 | `calculadora_maniobres_hohmann` | `gravitacio_i_fluids.py` | Transferencia orbital coplanar de Hohmann entre dos órbitas circulares, cálculo de impulsos $\Delta v_1, \Delta v_2$, delta-v total y tiempo de vuelo | Coherencia entre balance de energía mecánica orbital $\Delta E = -\frac{\mu}{2r_2} - (-\frac{\mu}{2r_1})$ y suma de impulsos | Maniobras Hohmann |
 | `calculadora_hidrostatica_arquimedes` | `gravitacio_i_fluids.py` | Presión hidrostática $p = p_0 + \rho g h$, principio de Pascal (prensa hidráulica $F_2 = F_1 A_2/A_1$) y principio de Arquímedes (empuje $E = \rho_f g V_{\text{sub}}$, peso aparente y flotación) | Coherencia entre peso aparente $W_{\text{real}} - E$ y condición exacta de equilibrio estático $E \equiv W_{\text{real}}$ | Hidrostática |
 | `calculadora_hidrodinamica_bernoulli_poiseuille` | `gravitacio_i_fluids.py` | Conservación de masa (continuidad $A_1 v_1 = A_2 v_2$), ecuación de Bernoulli (tubo de Venturi, Torricelli), flujo viscoso laminar de Poiseuille ($\Delta p = \frac{8\eta L Q}{\pi R^4}$) y régimen de Reynolds | Coherencia entre caudal por sección de entrada y sección de salida $Q_1 \equiv Q_2$ e invariancia de carga energética | Hidrodinámica |
+### 7.23 Catálogo de Motores Físicos — Parte 22: Incidencia Oblicua, Paredes Conductoras y Guías de Ondas (2 motores generales universales)
+
+| Operación | Módulo | Modelo físico | Segundo camino de verificación | Ámbito |
+|---|---|---|---|---|
+| `calculadora_incidencia_oblicua_i_conductors` | `guies_dones_i_incidencia.py` | Incidencia normal y oblicua (dieléctricos y conductores ideales), leyes de Snell, coeficientes de Fresnel $\rho_\perp, \tau_\perp, \rho_\parallel, \tau_\parallel$, ángulo de Brewster $\theta_B$, reflexión total interna, ondas evanescentes ($\alpha_2$, profundidad de penetración, flujo neto $\langle S_{2z} \rangle = 0$), ondas estacionarias en pared conductora, planos nodales $L_z = \lambda_z/2$, VSWR y densidades superficiales de carga $\sigma_f$ y corriente $\vec{K}_f$ | Invarianza energética $R + T = 1$ en dieléctricos, coincidencia exacta de nodos nodales con condiciones de contorno de Dirichlet tangencial $E_t = 0$ y consistencia de flujo Poynting en modo inverso | Incidencia y Contornos |
+| `calculadora_guia_ones_rectangular_i_slab` | `guies_dones_i_incidencia.py` | Guías de ondas metálicas rectangulares ($a \times b$): modos $\text{TE}_{mn}$ y $\text{TM}_{mn}$, frecuencias de corte $f_{c,mn}$, longitud de onda de guía $\lambda_g$, constante de fase $\beta$, impedancias de modo $Z_{\text{TE}}, Z_{\text{TM}}$, margen de régimen monomodo y optimización de ancho de banda ($b \le a/2$), potencia transmitida y corrientes/cargas en las 4 paredes. Guías dieléctricas planas (Slab): resonancia transversal 3 capas ($2k_{2x}d - \Phi_s - \Phi_c = 2m\pi$), búsqueda de índice efectivo $n_e$, constantes de decaimiento en cubierta y sustrato, salto de campo normal $D_x$ en TM y flujo de Poynting evanescente captado por detectores de apertura finita | Identificación dual de modos por longitudes de onda medidas $\lambda_gA, \lambda_gB$ vs espectro de corte transversal, y coherencia analítica de potencia de Poynting integrada en apertura vs perfil de campo | Guías Metálicas y Slabs |
 
 ---
 
 ## 8. Interfaz de Usuario e Integración en AcademicCore
 
 El Laboratorio de Física cuenta con una interfaz gráfica interactiva nativa basada en PySide6 (`PhysicsLabPanel` en `src/academic_core/ui/physics_lab.py`), conectada a la arquitectura general de navegación de la aplicación (`Route("learn/physics")` en `routes.py` y `main_window.py`):
-1. **Selector de Dominios:** Clasificación en 19 bloques temáticos que abarcan las 185 operaciones físicas.
+1. **Selector de Dominios:** Clasificación en 20 bloques temáticos que abarcan las 188 operaciones físicas auditadas.
 2. **Editor de Parámetros JSON con Muestras:** Editor integrado con autocompletado y botón "Cargar muestra" que importa instantáneamente casos canónicos y ejercicios de examen.
 3. **Ejecución y Verificación Honesta:** Insignia visual destacada del Sello de Verificación (`VERIFIED` / `DISCREPANT`).
 4. **Visor Secuencial de Traza:** Navegación interactiva paso a paso con controles de avance, retroceso y reproducción automática, mostrando la regla empleada, el estado antes/después y la justificación física (`why`).
 5. **Informe y Magnitudes:** Tabla completa de magnitudes con unidades del Sistema Internacional e hipótesis físicas contrastadas.
+
 
 
 

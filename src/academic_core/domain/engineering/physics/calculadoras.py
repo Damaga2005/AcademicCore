@@ -28,6 +28,7 @@ from academic_core.domain.engineering.physics import (
     examens_upc_electromagnetisme,
     fonts_camp_magnetic,
     gravitacio_i_fluids,
+    guies_dones_i_incidencia,
     induccio_magnetica,
     maxwell_ones,
     medis_dielectrics_magnetics,
@@ -297,6 +298,10 @@ OPERACIONES: dict[str, Callable[[dict[str, Any], Trace], dict[str, Any]]] = {
     "calculadora_maniobres_hohmann": gravitacio_i_fluids.calculadora_maniobres_hohmann,
     "calculadora_hidrostatica_arquimedes": gravitacio_i_fluids.calculadora_hidrostatica_arquimedes,
     "calculadora_hidrodinamica_bernoulli_poiseuille": gravitacio_i_fluids.calculadora_hidrodinamica_bernoulli_poiseuille,
+
+    # 32. Incidencia de Ondas, Guías de Ondas Metálicas y Dieléctricas Planas (Slabs)
+    "calculadora_incidencia_oblicua_i_conductors": guies_dones_i_incidencia.calculadora_incidencia_oblicua_i_conductors,
+    "calculadora_guia_ones_rectangular_i_slab": guies_dones_i_incidencia.calculadora_guia_ones_rectangular_i_slab,
 }
 
 

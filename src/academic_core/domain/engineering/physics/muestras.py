@@ -1195,6 +1195,20 @@ MUESTRAS: dict[str, dict[str, Any]] = {
         "velocidad_1_m_s": 1.5,
         "presion_1_pa": 150000.0,
     },
+    "calculadora_incidencia_oblicua_i_conductors": {
+        "frecuencia_hz": 1.5e9,
+        "n1": 1.0,
+        "n2": 1.41421356,
+        "angulo_incidencia_deg": 45.0,
+        "potencia_incidente_W_m2": 4.0,
+    },
+    "calculadora_guia_ones_rectangular_i_slab": {
+        "tipo_guia": "rectangular_metalica",
+        "a_m": 0.05,
+        "b_m": 0.02,
+        "frecuencia_hz": 10.0e9,
+        "potencia_W": 1.0e-3,
+    },
 }
 
 
