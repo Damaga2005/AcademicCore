@@ -108,6 +108,7 @@ class EngineeringService:
         self.repo = repo
         self.authoring_store = authoring_store
         self.backend: S.SimulationBackend = S.NullSimulationBackend()
+        self._ngspice = None  # se descubre la primera vez que se contrasta (§B.6, CI-5)
 
     # -- F15 UI helpers: widgets must not import domain.circuit (AI-002) ---
     def new_circuit(self, name: str) -> Circuit:
@@ -267,6 +268,24 @@ class EngineeringService:
         circuito.name = nombre_final
         self.save_circuit(project, circuito, notes="Importado de SPICE")
         return nombre_final, informe
+
+    def contraste_ngspice(self, project: str, circuit_name: str) -> tuple:
+        """Punto de trabajo exacto del circuito y el veredicto independiente de ngspice.
+
+        Devuelve ``(informe, veredicto)``: el `InformeDC` del motor nuevo y el
+        `OracleView` de ngspice (``unavailable`` si no está instalado, sin fallar).
+        """
+        from academic_core.application import oracle
+        from academic_core.domain.engineering.circuits.solver import resolver_dc
+        circuito, _biblioteca = self._circuito_y_biblioteca(project, circuit_name)
+        informe = resolver_dc(circuito)
+        if self._ngspice is None:
+            from academic_core.infrastructure.ngspice import NgSpiceBackend
+            self._ngspice = NgSpiceBackend("")
+        veredicto = oracle.compare_op(circuito,
+                                      oracle.nodos_de_solucion(informe.solucion),
+                                      self._ngspice)
+        return informe, veredicto
 
     # -- versionado ligero (§7.12) -------------------------------------------------
     def snapshot_circuit(self, project: str, circuit_name: str, label: str = "",

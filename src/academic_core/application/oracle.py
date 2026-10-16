@@ -13,6 +13,7 @@ from dataclasses import dataclass
 from decimal import Decimal
 
 from academic_core.domain.engineering.circuit import Circuit
+from academic_core.domain.engineering.units import Quantity, parse_unit
 
 # Element types this exporter writes faithfully. Others (M, J, O, T) are reported as unsupported
 # rather than approximated, so a "match" always means a like-for-like comparison.
@@ -30,6 +31,37 @@ class OracleView:
     version: str = ""
     nodes: int = 0
     max_abs_diff: str = ""   # volts, as written by the comparison
+
+
+@dataclass(frozen=True)
+class NodoVoltaje:
+    """Una tensión de nudo con su unidad, lo que `compare_op` sabe leer."""
+
+    node: str
+    voltage: Quantity
+
+
+_VOLT = None
+
+
+def _volt():
+    global _VOLT
+    if _VOLT is None:
+        _VOLT = parse_unit("V")
+    return _VOLT
+
+
+def _dec(valor) -> Decimal:
+    """`SolucionDC` guarda `Fraction`; el oráculo compara en `Decimal`."""
+    if isinstance(valor, Decimal):
+        return valor
+    return Decimal(valor.numerator) / Decimal(valor.denominator)
+
+
+def nodos_de_solucion(solucion) -> list:
+    """Las tensiones de nudo de una `SolucionDC`, listas para `compare_op`."""
+    return [NodoVoltaje(n, Quantity(_dec(v), _volt()))
+            for n, v in sorted(solucion.tensiones.items())]
 
 
 def _num(q) -> str:

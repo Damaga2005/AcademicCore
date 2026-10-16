@@ -1,5 +1,15 @@
 # Changelog
 
+## 2026-10-16 — Circuits CI-5: contraste con ngspice desde el editor («Punto de trabajo»)
+
+El motor exacto (MNA con `Fraction`) manda; ngspice es una implementación **independiente** que se pone al lado. Faltaba poder contrastarlos **desde el editor**: aquí se cierra.
+
+- **Punto de trabajo**: botón **«Punto de trabajo…»** que resuelve el circuito en DC con el motor nuevo (`resolver_dc`), muestra el informe (tensiones de nudo, corrientes, método, sello y digest) y, debajo, el **veredicto de ngspice** sobre el mismo circuito (`match` con la mayor diferencia, `DIFIERE` con los nodos, `unavailable` si no está instalado, `unsupported` si hay piezas sin SPICE fiel). El motor **nunca se ajusta** al oráculo: solo se comparan.
+- **Adaptador y servicio**: `application/oracle.nodos_de_solucion` convierte la `SolucionDC` (nudos en `Fraction`) en lo que `compare_op` sabe leer (`NodoVoltaje` con su unidad), y `EngineeringService.contraste_ngspice` encadena solver y oráculo, descubriendo ngspice la primera vez (degrada a `unavailable` sin fallar si no está).
+- **Vista aparte**: `ui/oracle.py` (`OracleDialog`) recibe el informe y el veredicto ya hechos —no habla con el servicio—, con el sello en verde/rojo según el veredicto y un «Copiar». Junto al «Importar SPICE…» en la barra de herramientas.
+
+Comprobado con **ngspice real** en esta máquina (divisor 12 V → V(out)=8 V, `match`, Δ máx. 0 V). Pruebas: 12 en `tests/test_circuits_ngspice_ui.py` (el adaptador de tensiones, `unsupported` sin equivalente fiel, el punto de trabajo + veredicto por el servicio —con `match` donde hay ngspice y `unavailable` donde no—, el veredicto en una línea, el diálogo con su sello y el panel con su ruta de error). Gate en `docs/gates/GATE-CIRCUITS-LAB-CI5-NGSPICE.md`.
+
 ## 2026-10-16 — Circuits CI-5: SPICE en el editor (importar y exportar, §7.9/§B.6)
 
 El núcleo de dominio de CI-5 (leer y escribir SPICE de subconjunto, verificado contra el `.out` real de CCE) ya estaba hecho desde CI-0. Faltaba la **interfaz**: aquí se lleva al editor, en las dos direcciones.
