@@ -298,6 +298,11 @@ class TransferFunctionZ:
             domain="z",
         )
 
+    def residues(self) -> ResidueZResult:
+        """Compute partial fraction expansion residues and closed-form analytical h[n] formula."""
+        return residuez(b=self.b, a=self.a)
+
+
 
 # ---------------------------------------------------------------------------
 # Continuous Transfer Function H(s) = N(s) / D(s)
@@ -465,3 +470,125 @@ class FourierSeriesAnalyzer:
                 val += ck * cmath.exp(1j * (k * two_pi_f0 * t))
             result.append(val.real)
         return result
+
+
+# ---------------------------------------------------------------------------
+# Partial Fraction Expansion (Residues) for Z-domain: residuez
+# ---------------------------------------------------------------------------
+
+@dataclass(frozen=True)
+class ResidueZResult:
+    """Partial fraction expansion of H(z) = B(z) / A(z).
+
+    H(z) = sum_{k} r_k / (1 - p_k * z^-1) + sum_{j} direct_terms[j] * z^-j.
+    """
+
+    residues: List[complex]
+    poles: List[complex]
+    direct_terms: List[float]
+    formula_text: str
+    is_stable: bool
+
+
+def residuez(
+    b: Sequence[Union[float, complex]],
+    a: Sequence[Union[float, complex]],
+) -> ResidueZResult:
+    """Compute partial fraction expansion of H(z) = B(z) / A(z) in powers of z^-1.
+
+    Returns residues r, poles p, direct polynomial terms k, and analytical closed-form h[n] formula.
+    """
+    if len(b) == 0 or len(a) == 0:
+        raise SignalsError(SignalsStatus.INVALID, "b and a cannot be empty")
+    a0 = complex(a[0])
+    if abs(a0) < 1e-15:
+        raise SignalsError(SignalsStatus.INVALID, "a[0] cannot be zero")
+
+    b_norm = [complex(x) / a0 for x in b]
+    a_norm = [complex(x) / a0 for x in a]
+
+    poles = find_polynomial_roots(a_norm)
+    n_poles = len(poles)
+
+    direct_terms: List[float] = []
+    rem_b = list(b_norm)
+
+    if len(b_norm) >= len(a_norm):
+        deg_diff = len(b_norm) - len(a_norm)
+        direct_terms = [0.0] * (deg_diff + 1)
+        for i in range(deg_diff + 1):
+            factor = rem_b[i] / a_norm[0]
+            direct_terms[i] = factor.real
+            for j in range(len(a_norm)):
+                rem_b[i + j] -= factor * a_norm[j]
+        rem_b = rem_b[deg_diff + 1 :]
+
+    while len(rem_b) < n_poles:
+        rem_b.append(complex(0.0, 0.0))
+
+    residues: List[complex] = []
+    for i, p_i in enumerate(poles):
+        num_at_p = complex(0.0, 0.0)
+        p_inv = 1.0 / p_i if abs(p_i) > 1e-15 else complex(1e15, 0.0)
+        for k_idx, bk in enumerate(rem_b):
+            num_at_p += bk * (p_inv ** k_idx)
+
+        denom_at_p = complex(1.0, 0.0)
+        for j, p_j in enumerate(poles):
+            if i != j:
+                denom_at_p *= (1.0 - p_j * p_inv)
+
+        r_i = num_at_p / denom_at_p if abs(denom_at_p) > 1e-15 else complex(0.0, 0.0)
+        residues.append(r_i)
+
+    formula_parts: List[str] = []
+    for j, k_val in enumerate(direct_terms):
+        if abs(k_val) > 1e-6:
+            sign = " + " if formula_parts else ""
+            if j == 0:
+                formula_parts.append(f"{sign}{k_val:.4f} * delta[n]")
+            else:
+                formula_parts.append(f"{sign}{k_val:.4f} * delta[n - {j}]")
+
+    visited = set()
+    for i, (p, r) in enumerate(zip(poles, residues)):
+        if i in visited:
+            continue
+        conj_idx = None
+        for j in range(i + 1, len(poles)):
+            if j not in visited and abs(poles[j] - p.conjugate()) < 1e-5 and abs(residues[j] - r.conjugate()) < 1e-5:
+                conj_idx = j
+                break
+
+        sign = " + " if formula_parts else ""
+        if conj_idx is not None and abs(p.imag) > 1e-5:
+            visited.add(i)
+            visited.add(conj_idx)
+            A_r = 2.0 * abs(r)
+            r_pole = abs(p)
+            theta = cmath.phase(p)
+            phi = cmath.phase(r)
+            phi_str = f" + {phi:.4f}" if phi >= 0 else f" - {abs(phi):.4f}"
+            formula_parts.append(
+                f"{sign}{A_r:.4f} * ({r_pole:.4f})^n * cos({theta:.4f} * n{phi_str}) * u[n]"
+            )
+        else:
+            visited.add(i)
+            if abs(r.imag) < 1e-5:
+                r_val = r.real
+                p_val = p.real
+                formula_parts.append(f"{sign}{r_val:.4f} * ({p_val:.4f})^n * u[n]")
+            else:
+                formula_parts.append(f"{sign}({r.real:.4f} + {r.imag:.4f}j) * ({p.real:.4f} + {p.imag:.4f}j)^n * u[n]")
+
+    formula_str = "h[n] = " + "".join(formula_parts) if formula_parts else "h[n] = 0"
+    is_stable = all(abs(p) < (1.0 - 1e-7) for p in poles)
+
+    return ResidueZResult(
+        residues=residues,
+        poles=poles,
+        direct_terms=direct_terms,
+        formula_text=formula_str,
+        is_stable=is_stable,
+    )
+

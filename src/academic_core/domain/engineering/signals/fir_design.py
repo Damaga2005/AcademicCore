@@ -12,13 +12,142 @@ from __future__ import annotations
 import cmath
 import math
 from dataclasses import dataclass
-from typing import List, Optional, Tuple
+from enum import Enum
+from typing import List, Optional, Sequence, Tuple
 
 from academic_core.domain.engineering.signals.backend import backend
 from academic_core.domain.engineering.signals.errors import SignalsError, SignalsStatus
 from academic_core.domain.engineering.signals.model import Axis, Signal, SignalKind
 from academic_core.domain.engineering.signals.template import FilterTemplate, FilterType
 from academic_core.domain.engineering.signals.windows import WindowKind, get_window_samples
+
+
+class FIRLinearPhaseType(str, Enum):
+    """Linear phase FIR filter classification (Types I, II, III, IV)."""
+
+    TYPE_I = "TYPE_I"  # Symmetric, Odd Length L (Even Order M)
+    TYPE_II = "TYPE_II"  # Symmetric, Even Length L (Odd Order M)
+    TYPE_III = "TYPE_III"  # Antisymmetric, Odd Length L (Even Order M)
+    TYPE_IV = "TYPE_IV"  # Antisymmetric, Even Length L (Odd Order M)
+    NON_LINEAR = "NON_LINEAR"
+
+
+@dataclass(frozen=True)
+class FIRLinearPhaseReport:
+    """Detailed symmetry, delay, and filter suitability for linear-phase FIR."""
+
+    phase_type: FIRLinearPhaseType
+    is_linear_phase: bool
+    is_symmetric: bool
+    is_antisymmetric: bool
+    length_L: int
+    order_M: int
+    group_delay_samples: float
+    has_mandatory_zero_at_pi: bool  # z = -1 (omega = pi)
+    has_mandatory_zero_at_zero: bool  # z = 1 (omega = 0)
+    can_be_lowpass: bool
+    can_be_highpass: bool
+    can_be_bandpass: bool
+    can_be_bandstop: bool
+    can_be_differentiator_hilbert: bool
+    description: str
+
+
+def classify_fir_linear_phase(h: Sequence[float], tol: float = 1e-5) -> FIRLinearPhaseReport:
+    """Classify FIR filter linear phase type (I, II, III, IV) and determine filter suitabilities.
+
+    - Type I: Symmetric, Odd L. No forced zeros. Suitable for Lowpass, Highpass, Bandpass, Bandstop.
+    - Type II: Symmetric, Even L. Forced zero at z = -1 (pi). Never Highpass or Bandstop.
+    - Type III: Antisymmetric, Odd L. Forced zeros at z = 1 (0) and z = -1 (pi). Only Bandpass / Differentiator.
+    - Type IV: Antisymmetric, Even L. Forced zero at z = 1 (0). Never Lowpass or Bandstop.
+    """
+    L = len(h)
+    if L == 0:
+        raise SignalsError(SignalsStatus.EMPTY, "FIR impulse response cannot be empty")
+    M = L - 1
+    tau = M / 2.0
+
+    # Symmetry checks
+    even_diff = max(abs(h[n] - h[L - 1 - n]) for n in range(L))
+    odd_diff = max(abs(h[n] + h[L - 1 - n]) for n in range(L))
+
+    is_even = even_diff < tol
+    is_odd = odd_diff < tol
+    is_L_odd = (L % 2 != 0)
+
+    if is_even:
+        if is_L_odd:
+            p_type = FIRLinearPhaseType.TYPE_I
+            zero_pi = False
+            zero_zero = False
+            can_lp = True
+            can_hp = True
+            can_bp = True
+            can_bs = True
+            can_diff = False
+            desc = "Tipo I: Simétrico con longitud impar L. Sin ceros obligados. Apto para paso bajo, paso alto, paso banda y banda eliminada."
+        else:
+            p_type = FIRLinearPhaseType.TYPE_II
+            zero_pi = True
+            zero_zero = False
+            can_lp = True
+            can_hp = False
+            can_bp = True
+            can_bs = False
+            can_diff = False
+            desc = "Tipo II: Simétrico con longitud par L. Cero obligatorio en z = -1 (omega = pi). Incompatible con paso alto y banda eliminada."
+        is_lp = True
+    elif is_odd:
+        if is_L_odd:
+            p_type = FIRLinearPhaseType.TYPE_III
+            zero_pi = True
+            zero_zero = True
+            can_lp = False
+            can_hp = False
+            can_bp = True
+            can_bs = False
+            can_diff = True
+            desc = "Tipo III: Antisimétrico con longitud impar L. Ceros obligatorios en z = 1 (0) y z = -1 (pi). Apto para paso banda y diferenciadores."
+        else:
+            p_type = FIRLinearPhaseType.TYPE_IV
+            zero_pi = False
+            zero_zero = True
+            can_lp = False
+            can_hp = True
+            can_bp = True
+            can_bs = False
+            can_diff = True
+            desc = "Tipo IV: Antisimétrico con longitud par L. Cero obligatorio en z = 1 (omega = 0). Incompatible con paso bajo y banda eliminada."
+        is_lp = True
+    else:
+        p_type = FIRLinearPhaseType.NON_LINEAR
+        zero_pi = False
+        zero_zero = False
+        can_lp = False
+        can_hp = False
+        can_bp = False
+        can_bs = False
+        can_diff = False
+        desc = "No es de fase lineal: la respuesta no presenta simetría par ni impar."
+        is_lp = False
+
+    return FIRLinearPhaseReport(
+        phase_type=p_type,
+        is_linear_phase=is_lp,
+        is_symmetric=is_even,
+        is_antisymmetric=is_odd,
+        length_L=L,
+        order_M=M,
+        group_delay_samples=tau,
+        has_mandatory_zero_at_pi=zero_pi,
+        has_mandatory_zero_at_zero=zero_zero,
+        can_be_lowpass=can_lp,
+        can_be_highpass=can_hp,
+        can_be_bandpass=can_bp,
+        can_be_bandstop=can_bs,
+        can_be_differentiator_hilbert=can_diff,
+        description=desc,
+    )
 
 
 @dataclass(frozen=True)

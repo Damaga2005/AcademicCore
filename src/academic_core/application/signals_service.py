@@ -29,6 +29,9 @@ from academic_core.domain.engineering.signals.conv_view import (
 from academic_core.domain.engineering.signals.errors import SignalsError, SignalsStatus
 from academic_core.domain.engineering.signals.fir_design import (
     FIRDesignResult,
+    FIRLinearPhaseReport,
+    FIRLinearPhaseType,
+    classify_fir_linear_phase,
     design_fir_window,
     estimate_firpm_order,
 )
@@ -59,6 +62,16 @@ from academic_core.domain.engineering.signals.modulation import (
     FDMReport,
     check_fdm_spectral_overlap,
 )
+from academic_core.domain.engineering.signals.multirate import (
+    MultirateReport,
+    downsample,
+    resample_rational,
+    upsample,
+)
+from academic_core.domain.engineering.signals.quantize import (
+    QuantizationResult,
+    uniform_quantize,
+)
 from academic_core.domain.engineering.signals.sampling import (
     ReconstructorKind,
     SamplingVerdict,
@@ -71,14 +84,22 @@ from academic_core.domain.engineering.signals.spectral_read import (
     solve_inverse_spectrum,
 )
 from academic_core.domain.engineering.signals.spectrum import SpectrumResult, compute_spectrum
+from academic_core.domain.engineering.signals.stft import (
+    STFTResult,
+    SpectrogramData,
+    compute_spectrogram,
+    compute_stft,
+)
 from academic_core.domain.engineering.signals.template import FilterTemplate, FilterType
 from academic_core.domain.engineering.signals.transfer_function import (
     BodePlotData,
     FourierSeriesAnalyzer,
     FourierSeriesReport,
     PoleZeroPlotData,
+    ResidueZResult,
     TransferFunctionS,
     TransferFunctionZ,
+    residuez,
 )
 from academic_core.domain.engineering.signals.windows import WindowKind
 from academic_core.logging_config import get_logger
@@ -299,4 +320,84 @@ class SignalsService:
         """Decompose periodic continuous function into Fourier series harmonics."""
         analyzer = FourierSeriesAnalyzer(T0=T0)
         return analyzer.analyze_function(func=func, max_harmonic_K=max_harmonic)
+
+    @staticmethod
+    def downsample(signal: Signal, factor_M: int, anti_alias: bool = True) -> Signal:
+        """Downsample signal with optional lowpass anti-aliasing filter."""
+        return downsample(signal=signal, factor_M=factor_M, anti_alias=anti_alias)
+
+    @staticmethod
+    def upsample(signal: Signal, factor_L: int, anti_image: bool = True) -> Signal:
+        """Upsample signal with zero-insertion and anti-imaging interpolation filter."""
+        return upsample(signal=signal, factor_L=factor_L, anti_image=anti_image)
+
+    @staticmethod
+    def resample_rational(signal: Signal, up_factor_L: int, down_factor_M: int) -> Signal:
+        """Convert sample rate by rational ratio L / M."""
+        return resample_rational(signal=signal, up_factor_L=up_factor_L, down_factor_M=down_factor_M)
+
+    @staticmethod
+    def quantize(
+        signal: Signal,
+        num_bits: int,
+        v_min: float = -1.0,
+        v_max: float = 1.0,
+        mid_tread: bool = True,
+    ) -> QuantizationResult:
+        """Apply uniform quantization and compute SQNR / noise power."""
+        return uniform_quantize(
+            signal=signal,
+            num_bits=num_bits,
+            v_min=v_min,
+            v_max=v_max,
+            mid_tread=mid_tread,
+        )
+
+    @staticmethod
+    def compute_stft(
+        signal: Signal,
+        window_length: int = 64,
+        hop_size: int = 16,
+        n_fft: Optional[int] = None,
+        window_kind: WindowKind = WindowKind.HANN,
+    ) -> STFTResult:
+        """Compute Short-Time Fourier Transform 2D matrix."""
+        return compute_stft(
+            signal=signal,
+            window_length=window_length,
+            hop_size=hop_size,
+            n_fft=n_fft,
+            window_kind=window_kind,
+        )
+
+    @staticmethod
+    def compute_spectrogram(
+        signal: Signal,
+        window_length: int = 64,
+        hop_size: int = 16,
+        n_fft: Optional[int] = None,
+        window_kind: WindowKind = WindowKind.HANN,
+    ) -> SpectrogramData:
+        """Compute 2D spectrogram in decibels (dB)."""
+        return compute_spectrogram(
+            signal=signal,
+            window_length=window_length,
+            hop_size=hop_size,
+            n_fft=n_fft,
+            window_kind=window_kind,
+        )
+
+    @staticmethod
+    def classify_fir_phase(h: Sequence[float]) -> FIRLinearPhaseReport:
+        """Classify linear phase FIR filter (Type I, II, III, IV) and check suitability."""
+        return classify_fir_linear_phase(h=h)
+
+    @staticmethod
+    def residuez(
+        b: Sequence[Union[float, complex]],
+        a: Sequence[Union[float, complex]],
+    ) -> ResidueZResult:
+        """Compute partial fraction expansion residues and closed-form h[n] formula."""
+        return residuez(b=b, a=a)
+
 

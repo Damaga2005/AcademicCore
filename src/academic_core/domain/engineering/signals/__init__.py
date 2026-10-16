@@ -32,6 +32,9 @@ from academic_core.domain.engineering.signals.conv_view import (
 from academic_core.domain.engineering.signals.errors import SignalsError, SignalsStatus
 from academic_core.domain.engineering.signals.fir_design import (
     FIRDesignResult,
+    FIRLinearPhaseReport,
+    FIRLinearPhaseType,
+    classify_fir_linear_phase,
     design_fir_frequency_sampling,
     design_fir_window,
     estimate_firpm_order,
@@ -87,6 +90,16 @@ from academic_core.domain.engineering.signals.modulation import (
     demodulate_am,
     modulate_am,
 )
+from academic_core.domain.engineering.signals.multirate import (
+    MultirateReport,
+    downsample,
+    resample_rational,
+    upsample,
+)
+from academic_core.domain.engineering.signals.quantize import (
+    QuantizationResult,
+    uniform_quantize,
+)
 from academic_core.domain.engineering.signals.sampling import (
     ReconstructorKind,
     SamplingVerdict,
@@ -110,6 +123,12 @@ from academic_core.domain.engineering.signals.spectrum import (
     dft_matrix,
     sv_trf,
 )
+from academic_core.domain.engineering.signals.stft import (
+    STFTResult,
+    SpectrogramData,
+    compute_spectrogram,
+    compute_stft,
+)
 from academic_core.domain.engineering.signals.template import (
     FilterTemplate,
     FilterType,
@@ -119,9 +138,11 @@ from academic_core.domain.engineering.signals.transfer_function import (
     FourierSeriesAnalyzer,
     FourierSeriesReport,
     PoleZeroPlotData,
+    ResidueZResult,
     TransferFunctionS,
     TransferFunctionZ,
     find_polynomial_roots,
+    residuez,
 )
 from academic_core.domain.engineering.signals.windows import (
     WindowKind,
@@ -224,6 +245,9 @@ __all__ = [
     "FilterType",
     "FilterTemplate",
     "FIRDesignResult",
+    "FIRLinearPhaseType",
+    "FIRLinearPhaseReport",
+    "classify_fir_linear_phase",
     "estimate_firpm_order",
     "design_fir_window",
     "design_fir_frequency_sampling",
@@ -235,6 +259,19 @@ __all__ = [
     "estimate_cauer_order",
     "design_butterworth_iir",
     "sv_iir_d2",
+    # Multirate
+    "downsample",
+    "upsample",
+    "resample_rational",
+    "MultirateReport",
+    # Quantization
+    "uniform_quantize",
+    "QuantizationResult",
+    # STFT & Spectrogram
+    "compute_stft",
+    "compute_spectrogram",
+    "STFTResult",
+    "SpectrogramData",
     # Transfer Functions & Fourier Series
     "find_polynomial_roots",
     "PoleZeroPlotData",
@@ -243,5 +280,8 @@ __all__ = [
     "TransferFunctionS",
     "FourierSeriesAnalyzer",
     "FourierSeriesReport",
+    "residuez",
+    "ResidueZResult",
 ]
+
 
