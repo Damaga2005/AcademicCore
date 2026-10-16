@@ -1,5 +1,14 @@
 # Changelog
 
+## 2026-10-15 — Circuits CI-3 ola 3: pulido del dibujo dinámico (los seis límites)
+
+Tercera ola de CI-3: se cierran los seis límites que la ola 2 dejó escritos, más un defecto que apareció por el camino. **Morphing**: entre dos pasos el elemento sustituido se funde y el nuevo aparece con halo, unidos por un conector punteado con la regla (`SchematicView.start_morph`, curva `smoothstep`). **Duración y curva por paso**: cada `Paso` trae `duracion_ms`/`easing` y la reproducción usa el ritmo del propio paso. **Reglas finas TR-xx**: cada `Sustitucion` lleva su identificador de §6.5/§6.6 (`TR-DC-*`, `TR-SS-*`, `TR-PW-*`…), no solo la familia del modo. **Modos tutor/examen**: el tutor pregunta la sustitución (`dibujo.pregunta`) antes de revelarla; el examen muestra solo el resultado con la lista plegada. **Capas L3/L4/L7/L8/L9/L11** con datos reales del paso (tensiones/potencias resolviendo el estado DC, región e hipótesis del diodo, puertos, convenio fasorial). **Fantasmas/lo nuevo en su hueco**: `Sustitucion.destinos` permite recolocar lo nuevo en la posición del elemento sustituido.
+
+- **Hallazgo extra, arreglado**: en pequeña señal y transitorio/conmutación el testigo fotografiaba solo lo ya procesado, así que un paso intermedio podía dibujar un circuito al que le faltaban ramas; ahora parte del circuito completo y sustituye en su sitio, y cada paso es un estado entero.
+- L10 (Ruido, modo M11) y L12 (Anotaciones, §7) quedan **declaradas y documentadas**, sin casillas que no hagan nada: carecen de fuente de datos todavía.
+- **Port sobre el núcleo de lienzo**: como la ola 2, la UI va reimplementada sobre `ui/canvas/`; el morph, las capas y la recolocación viven en la `SchematicView` cliente (solo lectura para la vista «Transformar»).
+- 20 pruebas nuevas (`tests/test_circuits_ci3_ui_ola3.py`, dominio + UI sobre el panel real); `test_circuits_ci3.py` (30), `test_circuits_ci3_ui.py` (24), CI-4, `test_schematic_editor.py`, `test_ux_engineering.py`, `test_ui_engineering.py` y `test_architecture.py` verdes. Gate `GATE-CIRCUITS-LAB-CI3-3.md`.
+
 ## 2026-10-15 — Circuits CI-3 ola 2: dibujo dinámico paso a paso (UI)
 
 Segunda ola de CI-3: los estados intermedios de la transformación, en el dominio, y su recorrido sobre `ui/schematic.py`, ahora como cliente del núcleo de lienzo compartido (`ui/canvas/`). El dominio gana `dibujo.pasos()`: la misma transformación como secuencia de estados COMPLETOS (paso 0 original; cada paso aplica una sustitución, con título, regla, motivo y refs resaltadas) que se cierra en el resultado certificado por el motor. La UI gana la vista «Transformar» (`TransformPage`): Anterior/Siguiente, deslizador, Reproducir/pausa con velocidad y flechas del teclado, panel «qué cambió», capas (L0/L1/L2/L5/L6), leyenda y descripción textual por paso.

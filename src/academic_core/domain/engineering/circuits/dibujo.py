@@ -39,11 +39,18 @@ LEYENDAS = {
 
 @dataclass(frozen=True)
 class Sustitucion:
-    """Qué sustituye a qué y por qué (una fila de la leyenda animada)."""
+    """Qué sustituye a qué y por qué (una fila de la leyenda animada).
+
+    ``regla`` es el id fino de la tabla §6.5/§6.6 (``TR-DC-1``…);
+    ``destinos`` son las refs nuevas que crea la sustitución (para colocar
+    cada una en el hueco del elemento sustituido, §6.9).
+    """
     ref: str
     antes: str
     despues: str
     motivo: str
+    regla: str = ""
+    destinos: tuple = ()
 
 
 @dataclass(frozen=True)
@@ -71,17 +78,24 @@ class Transformacion:
 # Paso a paso: la misma transformación como estados completos y reversibles
 # ---------------------------------------------------------------------------
 
-# Regla del modo (norma de la tabla §6.5/§6.6); los ids finos TR-xx quedan
-# por afinar, aquí basta con la familia del modo.
+# Familia del modo (tabla §6.5/§6.6); cada sustitución lleva además su id
+# fino (``Sustitucion.regla``, p. ej. ``TR-SS-5-D``) y aquí solo queda el
+# respaldo cuando el modo no declara uno (paso 0, resultado, puertos).
 _REGLA = {
     "continua": "M1", "media_banda": "M2a", "pequena_senal": "M2a",
     "transitorio": "M4", "conmutacion": "M4", "thevenin": "M3",
     "fasores": "M5", "dos_puertos": "M7", "diodo_tramos": "M8",
 }
 
+# Modos cuyo estado es una red lineal DC: se pueden anotar V de nodo (L3) y
+# potencia por elemento (L9) resolviendo el propio paso con el motor.
+_MODOS_DC = ("continua", "diodo_tramos", "thevenin")
+
 # Rol de la sustitución para el resaltado: no es el único canal (cada paso
 # trae además su descripción textual, §6.10 accesibilidad).
 _ROLES = ("changed", "new", "removed", "focus")
+
+_DURACION_BASE = 700     # ms por paso; crece con lo que el paso cambia
 
 
 def _rol(despues: str) -> str:
@@ -93,12 +107,65 @@ def _rol(despues: str) -> str:
     return "new"
 
 
+def _duracion(resaltado: tuple) -> int:
+    """Duración del paso para la animación: más elementos, algo más de tiempo."""
+    return max(400, min(1600, _DURACION_BASE + 250 * len(resaltado)))
+
+
+def _region(despues: str) -> str:
+    """Etiqueta de región (L4) a partir del destino de la sustitución."""
+    d = (despues or "").lower()
+    if "cortocircuito" in d:
+        return "ON"
+    if "abierto" in d:
+        return "OFF"
+    if "=" in d:
+        return "Vγ"
+    return "?"
+
+
+def _dc_resumen(circuito: Circuit):
+    """(tensiones de nodo, potencia por elemento) si el paso es DC lineal.
+
+    Devuelve ``None`` cuando el motor no resuelve el estado (circuito no
+    lineal o incompleto): la capa simplemente no tiene datos que mostrar.
+    """
+    if not circuito.components:
+        return None
+    try:
+        from academic_core.domain.engineering.mna.result import SolveStatus
+        from academic_core.domain.engineering.mna.solver import solve_linear_dc
+        r = solve_linear_dc(circuito)
+    except Exception:  # noqa: BLE001 - cualquier rechazo del motor = sin capa
+        return None
+    if r.status != SolveStatus.SOLVED:
+        return None
+    tensiones = {nv.node: nv.voltage.format() for nv in r.node_voltages}
+    potencia = {ep.ref: ep.power.format() for ep in r.element_powers}
+    return tensiones, potencia
+
+
+def _capas_para(modo: str, circuito: Circuit, s: Sustitucion) -> dict:
+    """Datos listos para las capas L3/L4/L7/L9 de un paso (según el modo)."""
+    capas: dict = {}
+    if modo == "diodo_tramos":
+        capas["region"] = {s.ref: _region(s.despues)}
+        capas["hipotesis"] = [f"{s.ref}: supuesto {_region(s.despues)}"]
+    if modo in _MODOS_DC:
+        res = _dc_resumen(circuito)
+        if res:
+            capas["resultados"], capas["potencia"] = res
+    return capas
+
+
 @dataclass(frozen=True)
 class Paso:
     """Un fotograma: estado completo (reversible) y su explicación.
 
     El circuito es el estado *después* de aplicar la sustitución. Los pasos
     se recorren hacia atrás sin re-calcular nada (cada uno ya es un estado).
+    ``capas`` trae los datos listos para dibujar las capas que dependen del
+    modo (L3 resultados, L4 región, L7 hipótesis, L9 potencia).
     """
     indice: int
     titulo: str
@@ -108,6 +175,11 @@ class Paso:
     motivo: str = ""
     resaltado: tuple = ()                        # ((ref, rol), ...)
     datos: dict = field(default_factory=dict)
+    duracion_ms: int = _DURACION_BASE
+    easing: str = "ease-in-out"
+    capas: dict = field(default_factory=dict)
+    origen: str = ""                             # ref sustituida (para colocar lo nuevo)
+    destinos: tuple = ()                         # refs creadas por este paso
 
     @property
     def descripcion(self) -> str:
@@ -121,6 +193,31 @@ class Paso:
     @property
     def refs(self) -> tuple:
         return tuple(ref for ref, _rol in self.resaltado)
+
+
+@dataclass(frozen=True)
+class Pregunta:
+    """Pregunta de tutor para un paso: predecir la sustitución antes de verla."""
+    enunciado: str
+    opciones: tuple
+    correcta: int
+
+
+# respuestas plausibles para armar los distractores del tutor (§6.10)
+_DISTRACTORES = ("abierto", "cortocircuito", "tierra AC",
+                 "fuente de 0 V (cortocircuito)", "sin cambio")
+
+
+def pregunta(paso: Paso) -> "Pregunta | None":
+    """Pregunta de tutor de un paso (``None`` si no hay sustitución que predecir)."""
+    if paso.sustitucion is None:
+        return None
+    s = paso.sustitucion
+    distractores = [d for d in _DISTRACTORES if d.lower() != s.despues.lower()][:2]
+    opciones = tuple(sorted(set(distractores + [s.despues])))
+    return Pregunta(
+        f"¿Qué le pasa a {s.ref} ({s.antes}) en este modo?",
+        opciones, opciones.index(s.despues))
 
 
 class _Colector:
@@ -140,8 +237,10 @@ class _Colector:
     def paso(self, circuito: Circuit, s: Sustitucion) -> None:
         self.pasos.append(Paso(
             len(self.pasos), f"{s.ref}: {s.antes} → {s.despues}",
-            _REGLA.get(self.modo, ""), circuito, s, s.motivo,
-            ((s.ref, _rol(s.despues)),)))
+            s.regla or _REGLA.get(self.modo, ""), circuito, s, s.motivo,
+            ((s.ref, _rol(s.despues)),), duracion_ms=_duracion((s.ref,)),
+            capas=_capas_para(self.modo, circuito, s),
+            origen=s.ref, destinos=tuple(s.destinos)))
 
 
 def _nuevo(nombre: str, componentes: list[Component],
@@ -209,18 +308,24 @@ def a_continua(circuito: Circuit, _col: "_Colector | None" = None
     """Régimen permanente DC con la sustitución explicada."""
     from academic_core.domain.engineering.mna.analysis import dc_equivalent
     from academic_core.domain.engineering.mna.errors import InvalidCircuitError
+    numeros = [int("".join(ch for ch in c.ref if ch.isdigit()) or 0)
+               for c in circuito.components if c.type.upper() == "V"]
+    base_num = max(numeros + [9000])
     sust = []
+    k = 0
     for c in circuito.components:
         t = c.type.upper()
         if t == "C":
             sust.append(Sustitucion(
                 c.ref, f"C {c.pins['1']}-{c.pins['2']}", "abierto",
-                "en continua el condensador cargado no deja pasar"))
+                "en continua el condensador cargado no deja pasar", "TR-DC-1"))
         elif t == "L":
+            k += 1
             sust.append(Sustitucion(
                 c.ref, f"L {c.pins['1']}-{c.pins['2']}",
                 "fuente de 0 V (cortocircuito)",
-                "en continua la bobina es un hilo"))
+                "en continua la bobina es un hilo", "TR-DC-2",
+                (f"V{base_num + k}",)))
     try:
         nuevo = dc_equivalent(circuito)
     except InvalidCircuitError as exc:
@@ -250,8 +355,6 @@ def _replay_continua(circuito: Circuit, sust, col: "_Colector") -> None:
     siendo el resultado certificado); ``pasos`` comprueba que termina en él.
     """
     base = circuito
-    numeros = [int("".join(ch for ch in c.ref if ch.isdigit()) or 0)
-               for c in circuito.components if c.type.upper() == "V"]
     k = 0
     for s in sust:
         comp = next(x for x in base.components if x.ref == s.ref)
@@ -260,9 +363,9 @@ def _replay_continua(circuito: Circuit, sust, col: "_Colector") -> None:
             base = _nuevo(base.name, otros, base.notes)
         else:
             k += 1
+            ref = s.destinos[0] if s.destinos else f"V{9000 + k}"
             base = _nuevo(base.name, otros + [Component(
-                f"V{max(numeros + [9000]) + k}", "V",
-                Quantity(Decimal(0), parse_unit("V")),
+                ref, "V", Quantity(Decimal(0), parse_unit("V")),
                 {"+": comp.pins["1"], "-": comp.pins["2"]})], base.notes)
         col.paso(base, s)
 
@@ -286,16 +389,20 @@ def a_media_banda(circuito: Circuit, _col: "_Colector | None" = None
         t = c.type.upper()
         if t == "V" and "ac_mag" not in (c.parameters or {}):
             sust.append(Sustitucion(c.ref, "fuente DC", "cortocircuito",
-                                    "en alterna la continua es tierra"))
+                                    "en alterna la continua es tierra",
+                                    "TR-SS-2"))
         elif t == "I" and "ac_mag" not in (c.parameters or {}):
             sust.append(Sustitucion(c.ref, "fuente DC", "abierto",
-                                    "en alterna la continua no pasa"))
+                                    "en alterna la continua no pasa",
+                                    "TR-SS-2"))
         elif t == "C":
             sust.append(Sustitucion(c.ref, "condensador", "cortocircuito",
-                                    "a media banda el C es un hilo"))
+                                    "a media banda el C es un hilo",
+                                    "TR-SS-3"))
         elif t == "L":
             sust.append(Sustitucion(c.ref, "bobina", "abierto",
-                                    "a media banda la L no deja pasar"))
+                                    "a media banda la L no deja pasar",
+                                    "TR-SS-4"))
     base = _nuevo(circuito.name, comps, circuito.notes)
     for s in sust:
         comp = next(x for x in base.components if x.ref == s.ref)
@@ -347,37 +454,46 @@ def _a_fuentes(circuito: Circuit, condiciones: dict, modo: str,
         return Transformacion(modo, circuito, (), False,
                               f"falta la condición inicial de {faltan}")
     sust: list[Sustitucion] = []
-    nuevos: list[Component] = []
+    # se parte del circuito COMPLETO y se sustituye en su sitio: cada paso es
+    # un estado completo, no un circuito a medio construir (§6.9)
+    nuevos: list[Component] = list(circuito.components)
     k = 0
     for c in circuito.components:
         t = c.type.upper()
         if t not in ("C", "L"):
-            nuevos.append(c)
             continue
         from academic_core.domain.engineering.circuits.contrato import (
             magnitud,
         )
         txt = condiciones[c.ref]
+        idx = next(j for j, x in enumerate(nuevos)
+                   if x.ref.upper() == c.ref.upper())
         if t == "C":
             q = magnitud(txt, "V", f"vc({c.ref})")
             k += 1
-            nuevos.append(Component(
-                f"V{9000 + k}", "V",
+            vref = f"V{9000 + k}"
+            nuevos[idx] = Component(
+                vref, "V",
                 Quantity(q.to_base(), parse_unit("V")),
-                {"+": c.pins["1"], "-": c.pins["2"]}))
+                {"+": c.pins["1"], "-": c.pins["2"]})
             s = Sustitucion(
                 c.ref, "condensador", f"fuente de {txt} (+ en 1)",
-                "el C con carga es una pila que se agota")
+                "el C con carga es una pila que se agota",
+                "TR-TR-2" if modo == "transitorio" else "TR-TR-5",
+                (vref,))
         else:
             q = magnitud(txt, "A", f"il({c.ref})")
             k += 1
-            nuevos.append(Component(
-                f"I{9000 + k}", "I",
+            iref = f"I{9000 + k}"
+            nuevos[idx] = Component(
+                iref, "I",
                 Quantity(q.to_base(), parse_unit("A")),
-                {"+": c.pins["1"], "-": c.pins["2"]}))
+                {"+": c.pins["1"], "-": c.pins["2"]})
             s = Sustitucion(
                 c.ref, "bobina", f"fuente de {txt} (1 → 2)",
-                "la L con corriente es un chorro que se apaga")
+                "la L con corriente es un chorro que se apaga",
+                "TR-TR-2" if modo == "transitorio" else "TR-TR-5",
+                (iref,))
         sust.append(s)
         if _col is not None:
             _col.paso(_nuevo(circuito.name + t_txt, list(nuevos),
@@ -445,13 +561,22 @@ def a_pequena_senal(circuito: Circuit, f: str = "1 kHz",
         return Transformacion("pequena_senal", circuito, (), False,
                               f"pequeña señal: {ss.status}")
     sust: list[Sustitucion] = []
-    nuevos: list[Component] = []
+    # circuito COMPLETO con las sustituciones en su sitio: cada paso dibuja
+    # el estado entero (§6.9), no solo lo ya procesado
+    nuevos: list[Component] = list(circuito.components)
     k = 0
 
     def fresca(tipo: str) -> str:
         nonlocal k
         k += 1
         return f"{tipo}{9100 + k}"
+
+    def _sustituye(ref: str, *reemplazos: Component) -> None:
+        j = next(i for i, x in enumerate(nuevos)
+                 if x.ref.upper() == ref.upper())
+        del nuevos[j]
+        for off, comp in enumerate(reemplazos):
+            nuevos.insert(j + off, comp)
 
     def _foto(s: Sustitucion) -> None:
         if _col is not None:
@@ -462,17 +587,17 @@ def a_pequena_senal(circuito: Circuit, f: str = "1 kHz",
         t = c.type.upper()
         if t == "V" and "ac_mag" not in (c.parameters or {}):
             s = Sustitucion(c.ref, "fuente DC", "tierra AC",
-                            "la continua no suena")
+                            "la continua no suena", "TR-SS-2")
             sust.append(s)
-            nuevos.append(Component(c.ref, "V",
-                                    Quantity(Decimal(0), parse_unit("V")),
-                                    dict(c.pins), dict(c.parameters),
-                                    dict(c.metadata or {})))
+            _sustituye(c.ref, Component(
+                c.ref, "V", Quantity(Decimal(0), parse_unit("V")),
+                dict(c.pins), dict(c.parameters), dict(c.metadata or {})))
             _foto(s)
         elif t == "I" and "ac_mag" not in (c.parameters or {}):
             s = Sustitucion(c.ref, "fuente DC", "abierto",
-                            "la continua no suena")
+                            "la continua no suena", "TR-SS-2")
             sust.append(s)
+            _sustituye(c.ref)
             _foto(s)
         elif t == "D":
             p = next((x for x in ss.diode_parameters if x.ref == c.ref),
@@ -481,11 +606,12 @@ def a_pequena_senal(circuito: Circuit, f: str = "1 kHz",
                 return Transformacion("pequena_senal", circuito, (), False,
                                       f"sin parámetros para {c.ref}")
             r = fresca("R")
-            nuevos.append(Component(
+            _sustituye(c.ref, Component(
                 r, "R", Quantity(p.r_d, parse_unit("ohm")),
                 {"1": c.pins["A"], "2": c.pins["K"]}))
             s = Sustitucion(c.ref, "diodo", f"{r} = rd",
-                            f"rd = 1/gd con ID0 = {p.i_d0} A")
+                            f"rd = 1/gd con ID0 = {p.i_d0} A",
+                            "TR-SS-5-D", (r,))
             sust.append(s)
             _foto(s)
         elif t == "Q":
@@ -496,18 +622,20 @@ def a_pequena_senal(circuito: Circuit, f: str = "1 kHz",
                                       f"sin parámetros para {c.ref}")
             b, e, cc = c.pins["B"], c.pins["E"], c.pins["C"]
             r = fresca("R")
-            nuevos.append(Component(
+            rcomp = Component(
                 r, "R", Quantity(p.r_pi, parse_unit("ohm")),
-                {"1": b, "2": e}))
+                {"1": b, "2": e})
             g = fresca("G")
             # convención canónica: la corriente sale del + ; para que el
             # colector se hunda (como en el motor) el + va al emisor
-            nuevos.append(Component(
+            gcomp = Component(
                 g, "G", Quantity(p.g_m, parse_unit("S")),
-                {"+": e, "-": cc}, {"cp": b, "cn": e}))
+                {"+": e, "-": cc}, {"cp": b, "cn": e})
+            _sustituye(c.ref, rcomp, gcomp)
             s = Sustitucion(
                 c.ref, "BJT", f"{r} + {g} (híbrido-π)",
-                f"gm = {p.g_m} S con IC0 = {p.i_c0} A")
+                f"gm = {p.g_m} S con IC0 = {p.i_c0} A",
+                "TR-SS-5-Q", (r, g))
             sust.append(s)
             _foto(s)
         elif t in ("M", "J"):
@@ -519,24 +647,26 @@ def a_pequena_senal(circuito: Circuit, f: str = "1 kHz",
             gs = c.pins["G"], c.pins["S"]
             dd = c.pins["D"]
             g = fresca("G")
+            dests = [g]
             # misma convención que en el BJT: el + al fuente, el − al drain
-            nuevos.append(Component(
+            comps = [Component(
                 g, "G", Quantity(p.g_m, parse_unit("S")),
-                {"+": gs[1], "-": dd}, {"cp": gs[0], "cn": gs[1]}))
+                {"+": gs[1], "-": dd}, {"cp": gs[0], "cn": gs[1]})]
             txt = f"{g} (gm)"
             if getattr(p, "g_ds", Decimal(0)) and p.g_ds > 0:
                 r = fresca("R")
-                nuevos.append(Component(
+                dests.append(r)
+                comps.append(Component(
                     r, "R", Quantity(1 / p.g_ds, parse_unit("ohm")),
                     {"1": dd, "2": gs[1]}))
                 txt += f" + {r} (ro)"
+            _sustituye(c.ref, *comps)
             s = Sustitucion(c.ref, f"{t}MOS" if t == "M" else
                             "JFET", txt,
-                            f"gm = {p.g_m} S en su punto")
+                            f"gm = {p.g_m} S en su punto",
+                            f"TR-SS-5-{t}", tuple(dests))
             sust.append(s)
             _foto(s)
-        else:
-            nuevos.append(c)
     nuevo = _nuevo(circuito.name + "_ps",
                    _nudos_flotantes(nuevos), circuito.notes)
     if not any("ac_mag" in (c.parameters or {})
@@ -682,14 +812,17 @@ def a_thevenin(circuito: Circuit, polo_a: str, polo_b: str,
     nuevo.add(Component("V1", "V",
                         Quantity(_qd(res._v_th_exact), parse_unit("V")),
                         {"+": polo_a, "-": polo_b}))
+    dests = ["V1"]
     if res._r_th_exact is not None and res._r_th_exact != 0:
         nuevo.add(Component("R1", "R",
                             Quantity(_qd(res._r_th_exact), parse_unit("ohm")),
                             {"1": polo_a, "2": polo_b}))
+        dests.append("R1")
     sust = (Sustitucion("red", f"{len(circuito.components)} componentes",
                         f"Vth = {res.v_th.format()}, "
                         f"Rth = {res.r_th.format()}",
-                        "vista desde el puerto es indistinguible"),)
+                        "vista desde el puerto es indistinguible",
+                        "TR-TH-2", tuple(dests)),)
     try:
         verifs = verify_equivalent_with_loads(
             circuito, port, res._v_th_exact, res._r_th_exact,
@@ -762,7 +895,8 @@ def a_dos_puertos(circuito: Circuit, a1: str, b1: str, a2: str, b2: str,
         vals[k] = None if e is None or e.value is None else str(e.value)
     sust = (Sustitucion(f"{a1}/{b1}→{a2}/{b2}", "red completa",
                         f"matriz {parametros}",
-                        "desde fuera solo se ven cuatro números"),)
+                        "desde fuera solo se ven cuatro números",
+                        "TR-2P-2"),)
     return Transformacion("dos_puertos", circuito, sust,
                           datos={"matriz": parametros, "valores": vals,
                                  "f": f})
@@ -791,14 +925,15 @@ def a_diodo_tramos(circuito: Circuit, estados: dict,
         est = estados[c.ref].strip().lower()
         if est in ("on", "conduce"):
             sust.append(Sustitucion(c.ref, "diodo", "cortocircuito",
-                                    "supuesto en conducción"))
+                                    "supuesto en conducción", "TR-PW-2"))
         elif est in ("off", "corte"):
             sust.append(Sustitucion(c.ref, "diodo", "abierto",
-                                    "supuesto en corte"))
+                                    "supuesto en corte", "TR-PW-2"))
         elif est in ("vγ", "vgamma", "vg", "vγ", "gamma"):
             k += 1
             sust.append(Sustitucion(c.ref, "diodo", f"V{9200 + k} = 0.7 V",
-                                    "modelo de batería"))
+                                    "modelo de batería", "TR-PW-2",
+                                    (f"V{9200 + k}",)))
         else:
             raise EntradaInvalida(
                 f"{c.ref}: estado {est!r} (ON, OFF o Vγ)")
@@ -876,6 +1011,31 @@ def transformacion(circuito: Circuit, modo: str, **kw) -> Transformacion:
     return _transforma(circuito, modo, **kw)
 
 
+def _capas_resultado(modo: str, tr: Transformacion, kw: dict) -> dict:
+    """Datos de capa del paso final (resultado/puertos/fase), según el modo."""
+    capas: dict = {
+        "resultados": {}, "potencia": {}, "region": {}, "hipotesis": [],
+        "puertos": [], "fase": {},
+    }
+    if modo in _MODOS_DC:
+        res = _dc_resumen(tr.circuito)
+        if res:
+            capas["resultados"], capas["potencia"] = res
+    if modo == "thevenin":
+        capas["puertos"] = [kw.get("polo_a", ""), kw.get("polo_b", "")]
+    elif modo == "dos_puertos":
+        capas["puertos"] = [kw.get("a1", ""), kw.get("b1", ""),
+                            kw.get("a2", ""), kw.get("b2", "")]
+    elif modo == "fasores":
+        capas["fase"] = {"convenio": (tr.datos or {}).get("convenio", ""),
+                         "f": (tr.datos or {}).get("f", "")}
+    elif modo == "pequena_senal":
+        det = (tr.datos or {}).get("ac", "")
+        if det:
+            capas["hipotesis"] = [f"✓ punto Q y AC: {det}"]
+    return capas
+
+
 def pasos(circuito: Circuit, modo: str, **kw) -> tuple:
     """La transformación como estados completos y reversibles.
 
@@ -891,22 +1051,33 @@ def pasos(circuito: Circuit, modo: str, **kw) -> tuple:
     col = _Colector(circuito, modo)
     tr = _transforma(circuito, modo, col=col, **kw)
     salida = list(col.pasos)
+    # en los modos que colapsan sin pasos intermedios (thévenin, 2 puertos) el
+    # paso final declara igualmente las refs nuevas que crea la sustitución
+    t_origen, t_destinos = "", ()
+    if len(salida) == 1 and len(tr.sustituciones) == 1:
+        t_origen = tr.sustituciones[0].ref
+        t_destinos = tuple(tr.sustituciones[0].destinos)
     if not tr.aplicable:
         salida.append(Paso(len(salida), "No aplicable",
                            _REGLA.get(modo, ""), tr.circuito, None,
-                           tr.motivo_no))
+                           tr.motivo_no,
+                           capas={"hipotesis": [f"⚠ {tr.motivo_no}"]}))
     elif salida[-1].circuito.to_storage() != tr.circuito.to_storage():
         # el camino didáctico no llegó (p. ej. el resultado renombra o pega
         # nudos flotantes): se cierra con el estado certificado
         salida.append(Paso(len(salida), "Resultado", _REGLA.get(modo, ""),
                            tr.circuito, None,
                            "estado final verificado por el motor",
-                           (), dict(tr.datos or {})))
+                           (), dict(tr.datos or {}),
+                           capas=_capas_resultado(modo, tr, kw),
+                           origen=t_origen, destinos=t_destinos))
     elif tr.datos:
         # mismo circuito: el paso final solo añade lo que el modo calculó
         salida.append(Paso(len(salida), "Resultado", _REGLA.get(modo, ""),
                            tr.circuito, None, "datos del modo", (),
-                           dict(tr.datos)))
+                           dict(tr.datos),
+                           capas=_capas_resultado(modo, tr, kw),
+                           origen=t_origen, destinos=t_destinos))
     if salida[-1].circuito.to_storage() != tr.circuito.to_storage():
         raise EntradaInvalida(
             "la secuencia de pasos no termina en el resultado certificado")
@@ -914,6 +1085,7 @@ def pasos(circuito: Circuit, modo: str, **kw) -> tuple:
 
 
 __all__ = ["MODOS", "LEYENDAS", "Sustitucion", "Transformacion", "Paso",
+           "Pregunta", "pregunta",
            "a_continua", "a_media_banda", "a_transitorio", "a_conmutacion",
            "a_pequena_senal", "a_thevenin", "a_fasores", "a_dos_puertos",
            "a_diodo_tramos", "transformacion", "pasos"]
