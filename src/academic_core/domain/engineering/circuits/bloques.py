@@ -488,6 +488,116 @@ def _interfaz(circuito: Circuit, dentro: set[str], frontera: list[str],
     return out
 
 
+# ---------------------------------------------------------------------------
+# Catálogo de la biblioteca (§7.7): listar, renombrar y borrar hojas
+# ---------------------------------------------------------------------------
+def catalogo(biblioteca: dict[str, "SubSheet"]) -> list[dict]:
+    """Las hojas de la biblioteca como filas de catálogo: nombre y nº de pines."""
+    return [{"nombre": h.name, "pines": len(h.pins)}
+            for h in sorted(biblioteca.values(), key=lambda h: h.name)]
+
+
+def usan_hoja(biblioteca: dict[str, "SubSheet"], nombre: str,
+              circuito: Circuit | None = None) -> list[tuple[str, str]]:
+    """Quién usa la hoja ``nombre``, como ``(ámbito, ref)`` ordenado.
+
+    ``ámbito`` es ``""`` para una instancia del circuito de arriba o el nombre
+    de la hoja que la contiene (una hoja puede usar a otra, así que se recorre
+    la biblioteca entera). Sirve para negarse a borrar una hoja aún en uso y
+    para enseñar el detalle en el catálogo.
+    """
+    out: list[tuple[str, str]] = []
+    if circuito is not None:
+        for c in circuito.components:
+            if _hoja_de(c) == nombre:
+                out.append(("", c.ref.upper()))
+    for h in biblioteca.values():
+        for c in h.circuito.components:
+            if _hoja_de(c) == nombre:
+                out.append((h.name, c.ref.upper()))
+    return sorted(out)
+
+
+def renombra_hoja(biblioteca: dict[str, "SubSheet"], viejo: str,
+                  nuevo: str) -> dict[str, "SubSheet"]:
+    """Renombra una hoja y reescribe los usos que **las hojas** hacen de ella.
+
+    Devuelve una biblioteca nueva. El nombre debe ser válido y estar libre
+    (salvo que sea el mismo). Los bloques de dentro de cualquier hoja que
+    apuntaban a ``viejo`` pasan a apuntar a ``nuevo``; los del circuito de
+    arriba los arregla :func:`renombra_hoja_en_circuito`.
+    """
+    nuevo = str(nuevo).strip()
+    if viejo not in biblioteca:
+        raise EntradaInvalida(f"no existe la hoja {viejo!r}")
+    if not _NOMBRE_RE.match(nuevo or ""):
+        raise EntradaInvalida(f"nombre de hoja inválido: {nuevo!r}")
+    if nuevo != viejo and nuevo in biblioteca:
+        raise EntradaInvalida(f"ya existe una hoja {nuevo!r}")
+    if nuevo == viejo:
+        return dict(biblioteca)
+    out: dict[str, SubSheet] = {}
+    for h in biblioteca.values():
+        circuito = _con_hoja_renombrada(h.circuito, viejo, nuevo)
+        nombre = nuevo if h.name == viejo else h.name
+        if nombre != h.name:
+            circuito.name = nombre
+        out[nombre] = SubSheet(nombre, h.pins, circuito, h.notas)
+    return out
+
+
+def renombra_hoja_en_circuito(circuito: Circuit, viejo: str,
+                              nuevo: str) -> Circuit:
+    """El circuito de arriba con sus bloques que apuntaban a ``viejo`` a ``nuevo``."""
+    return _con_hoja_renombrada(circuito, viejo, str(nuevo).strip())
+
+
+def borra_hoja(biblioteca: dict[str, "SubSheet"], nombre: str,
+               circuito: Circuit | None = None) -> dict[str, "SubSheet"]:
+    """Quita una hoja de la biblioteca; se niega si aún la usa alguien.
+
+    Una hoja en uso (por el circuito de arriba o por otra hoja) no se borra
+    —dejaría una instancia apuntando al vacío—: se dice quién la usa. Las que
+    no usa nadie se van sin más.
+    """
+    if nombre not in biblioteca:
+        raise EntradaInvalida(f"no existe la hoja {nombre!r}")
+    usos = usan_hoja(biblioteca, nombre, circuito)
+    if usos:
+        quien = ", ".join(_donde(amb, ref) for amb, ref in usos)
+        raise EntradaInvalida(
+            f"la hoja {nombre!r} está en uso ({quien}); despíntala antes de borrarla")
+    out = dict(biblioteca)
+    del out[nombre]
+    return out
+
+
+def _con_hoja_renombrada(circuito: Circuit, viejo: str, nuevo: str) -> Circuit:
+    """Copia del circuito con los bloques que usaban ``viejo`` apuntando a ``nuevo``."""
+    out = Circuit(circuito.name)
+    out.notes = circuito.notes
+    for c in circuito.components:
+        if c.type.upper() == BLOCK and _hoja_de(c) == viejo:
+            params = dict(c.parameters or {})
+            params["sheet"] = nuevo
+            out.add(Component(c.ref, c.type, c.value, dict(c.pins), params,
+                              dict(c.metadata or {})))
+        else:
+            out.add(c)
+    return out
+
+
+def _hoja_de(c: Component) -> str:
+    """La hoja que instancia un bloque (``""`` si no es un bloque)."""
+    if c.type.upper() != BLOCK:
+        return ""
+    return str((c.parameters or {}).get("sheet", "")).strip()
+
+
+def _donde(ambito: str, ref: str) -> str:
+    return ref if not ambito else f"{ref} en {ambito}"
+
+
 def _interfaz_geometrica(circuito: Circuit, dentro: set[str],
                          frontera: list[str]) -> list[tuple[str, str]]:
     """Sitúa cada pin al lado por el que asoma su red; sin geometría, a medias."""
@@ -512,4 +622,6 @@ def _interfaz_geometrica(circuito: Circuit, dentro: set[str],
 
 __all__ = ["SubSheet", "LIMITE_PROFUNDIDAD", "subckt_text", "aplanar",
            "redes_frontera", "agrupa", "desagrupa", "compara",
-           "compara_circuitos", "biblioteca_a_json", "biblioteca_de_json"]
+           "compara_circuitos", "biblioteca_a_json", "biblioteca_de_json",
+           "catalogo", "usan_hoja", "renombra_hoja", "renombra_hoja_en_circuito",
+           "borra_hoja"]

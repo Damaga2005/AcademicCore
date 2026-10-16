@@ -1,5 +1,18 @@
 # Changelog
 
+## 2026-10-16 — Circuits CI-4 §7.7 ola 10: el catálogo de hojas (renombrar y borrar)
+
+Cierra el tercero de los límites que dejaba abiertos el cierre de CI-4 (`GATE-CIRCUITS-LAB-CI4-9.md` §3): la biblioteca de bloques se podía crear, entrar/salir y compartir, pero no **editar como catálogo**. Ahora hay una vista «Biblioteca…» que lista las hojas del circuito (pines y usos) y permite **renombrarlas** y **borrar** las que no usa nadie.
+
+- **Renombrar no deja referencias colgando.** `renombra_hoja` cambia el nombre de la hoja y reescribe los bloques que la instancian **dentro de cualquier hoja** (biblioteca); `renombra_hoja_en_circuito` hace lo mismo con los del circuito de arriba. La jerarquía sigue siendo aplanable y serializable tras el cambio.
+- **Borrar es explícito y seguro.** `borra_hoja` se **niega** (y dice quién la usa) si la hoja está en uso por el circuito o por otra hoja —borrarla dejaría una instancia apuntando al vacío—; las que no usa nadie se van sin más. En la IU, «Borrar» pide confirmación.
+- **El catálogo dice lo que pesa.** `catalogo` / `catalogo_bloques` dan, por hoja, su número de pines y cuántos usos tiene y dónde (`X1`, `X2 en etapa`), que es lo que decide si se puede borrar.
+- **IU como vista.** `ui/biblioteca.py` (`BibliotecaDialog`) recibe las filas ya hechas por el panel y solo anota qué hacer; el panel, que tiene el servicio, aplica el cambio y recarga. Al renombrar, la ruta de entrada/salida se remapea; si la hoja desaparece, se vuelve arriba.
+- **Nada cambia donde no se usa.** La biblioteca del proyecto (ola 9) y el versionado no se tocan: el catálogo edita la biblioteca **del circuito**, como entrar/salir.
+- **De paso, un test rojo que arrastraba la ola 5.** `ui/engineering.py` importaba `BLOCK` directamente del modelo de circuito del dominio, lo que rompía el borde de arquitectura de F15-018 desde CI-4 ola 5 (aquel `-k` no lo alcanzaba). Ahora usa `S.BLOCK` —el reexport de `application/schematic`—, como ya hacía `ui/schematic.py`, y `tests/test_f15_app.py` vuelve a verde.
+
+Pruebas: 11 de dominio (`tests/test_circuits_biblioteca.py`), 6 de UI (`tests/test_circuits_biblioteca_ui.py`) y el borde de arquitectura en `tests/test_f15_app.py`. Gate en `docs/gates/GATE-CIRCUITS-LAB-CI4-10.md`.
+
 ## 2026-10-16 — Circuits: arreglo del formato de `Fraction` en el método nodal (Python 3.12)
 
 `metodo_nodal.py` escribía el término de una fuente de corriente con `f"{sale:+}·…"`, donde `sale` es un `Fraction`; Python 3.12 solo admite en `Fraction` los formatos de coma flotante y rechazaba el `+` a secas (`ValueError: Invalid format specifier`). Ahora el signo se pone a mano (`"+"` si es no negativo), con el mismo texto de siempre. Cierra el único test rojo ajeno a los gates (`test_circuits_spice.py::test_signo_i_ida_y_vuelta`); `metodo_mallas.py` no se toca porque allí el factor es un `int` (±1).

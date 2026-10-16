@@ -21,10 +21,10 @@ from PySide6.QtWidgets import (
 )
 
 from academic_core.application import schematic as S
-from academic_core.domain.engineering.circuit import BLOCK
 from academic_core.domain.engineering.circuits import bloques as B
 from academic_core.domain.engineering.circuits import dibujo as D
 from academic_core.domain.engineering.circuits import editor as E
+from academic_core.ui.biblioteca import BibliotecaDialog
 from academic_core.ui.canvas import Selection
 from academic_core.ui.dialogs import information, prompt_form
 from academic_core.ui.outputs import OutputsDialog
@@ -151,8 +151,10 @@ class EngineeringPanel(QWidget):
         edit.addSpacing(12)
         self.btn_share = QPushButton("Compartir")
         self.btn_pull = QPushButton("Traer")
+        self.btn_library = QPushButton("Biblioteca…")
         for b, tip in ((self.btn_share, "Publicar las hojas de este circuito en la biblioteca del proyecto"),
-                       (self.btn_pull, "Traer a este circuito las hojas que ya tiene el proyecto")):
+                       (self.btn_pull, "Traer a este circuito las hojas que ya tiene el proyecto"),
+                       (self.btn_library, "Ver las hojas del circuito: renombrar o borrar las que no se usan")):
             b.setProperty("class", "subtle")
             b.setToolTip(tip)
             edit.addWidget(b)
@@ -284,6 +286,7 @@ class EngineeringPanel(QWidget):
         self.btn_exit.clicked.connect(self._exit_block)
         self.btn_share.clicked.connect(self._compartir)
         self.btn_pull.clicked.connect(self._traer)
+        self.btn_library.clicked.connect(self._biblioteca)
         self.btn_snapshot.clicked.connect(self._snapshot)
         self.btn_versions.clicked.connect(self._versions)
         # Scoped to the schematic page: the netlist editor keeps its own Ctrl+A/C/V/X.
@@ -319,6 +322,7 @@ class EngineeringPanel(QWidget):
         self.btn_versions.setEnabled(bool(self.project and self.circuit_name))
         self.btn_share.setEnabled(bool(self.project and self.circuit_name))
         self.btn_pull.setEnabled(bool(self.project and self.circuit_name))
+        self.btn_library.setEnabled(bool(self.project and self.circuit_name))
         for b, tip in ((self.btn_new_ckt, "Elige o crea primero un proyecto"),
                        (self.btn_add_comp, "Elige primero un circuito"),
                        (self.btn_equiv, "Elige un circuito primero")):
@@ -343,7 +347,7 @@ class EngineeringPanel(QWidget):
         circ = self._view_circuit() if on else None
         by_ref = {c.ref.upper(): c for c in circ.components} if circ else {}
         bloques = [by_ref[r] for r in self.schematic.canvas.selected_refs
-                   if r in by_ref and by_ref[r].type.upper() == BLOCK]
+                   if r in by_ref and by_ref[r].type.upper() == S.BLOCK]
         self.btn_group.setEnabled(on and n_sel >= 1)
         self.btn_ungroup.setEnabled(on and len(bloques) == 1)
         hoja = (bloques[0].parameters or {}).get("sheet") if len(bloques) == 1 else None
@@ -656,7 +660,7 @@ class EngineeringPanel(QWidget):
             return None
         circ = self._current_circuit()
         comp = next((c for c in circ.components if c.ref.upper() == refs[0]), None)
-        return comp if comp is not None and comp.type.upper() == BLOCK else None
+        return comp if comp is not None and comp.type.upper() == S.BLOCK else None
 
     def _agrupa(self) -> None:
         """Create a reusable block (a sheet) from the selection, leaving an `X` in its place."""
@@ -814,6 +818,49 @@ class EngineeringPanel(QWidget):
         self._bloques = self.eng.load_bloques(self.project, self.circuit_name)
         information(self, "Biblioteca del proyecto",
                     f"Hojas traídas: {', '.join(nuevas)}.")
+
+    # -- catálogo de hojas del circuito (§7.7) ---------------------------------------------
+    def _biblioteca(self) -> None:
+        """El catálogo de hojas: renombrar o borrar sin salir a agrupar/desagrupar."""
+        if not (self.project and self.circuit_name):
+            return
+        try:
+            filas = self.eng.catalogo_bloques(self.project, self.circuit_name)
+        except Exception as e:
+            show_ui_error(self, e, "Biblioteca de hojas")
+            return
+        if not filas:
+            information(self, "Biblioteca de hojas",
+                        "Este circuito todavía no tiene hojas. Agrupa una selección para crear una.")
+            return
+        dlg = BibliotecaDialog(self, filas)
+        dlg.exec()
+        if dlg.action == "rename" and dlg.selected_name:
+            try:
+                self.eng.renombrar_hoja(self.project, self.circuit_name,
+                                        dlg.selected_name, dlg.nuevo_nombre)
+            except Exception as e:
+                show_ui_error(self, e, "Renombrar hoja")
+                return
+            self._tras_biblioteca(dlg.selected_name, dlg.nuevo_nombre)
+        elif dlg.action == "delete" and dlg.selected_name:
+            try:
+                self.eng.borrar_hoja(self.project, self.circuit_name, dlg.selected_name)
+            except Exception as e:
+                show_ui_error(self, e, "Borrar hoja")
+                return
+            self._tras_biblioteca(dlg.selected_name, None)
+
+    def _tras_biblioteca(self, viejo: str, nuevo: str | None) -> None:
+        """Tras tocar la biblioteca: recarga, arregla la ruta y redibuja."""
+        self._invalidate_history()
+        self._bloques = self.eng.load_bloques(self.project, self.circuit_name)
+        self._ruta = [nuevo if (nuevo is not None and n == viejo) else n
+                      for n in self._ruta]
+        if self._ruta and self._ruta[-1] not in self._bloques:
+            self._ruta = []
+        self.schematic.canvas.clear_selection()
+        self._refresh_detail()
 
     # -- salidas e informes (§7.9) ---------------------------------------------------------
     def _outputs(self) -> None:

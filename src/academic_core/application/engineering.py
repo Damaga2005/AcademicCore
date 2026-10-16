@@ -354,6 +354,66 @@ class EngineeringService:
                                biblioteca_a_json(del_circuito))
         return sorted(nuevas)
 
+    # -- catálogo de hojas del circuito (§7.7) -------------------------------------
+    def catalogo_bloques(self, project: str, circuit_name: str) -> list[dict]:
+        """Las hojas del circuito con lo que se usan, para el catálogo del editor.
+
+        Cada fila es ``{nombre, pines, usos, donde}``: ``usos`` cuenta las
+        instancias (del circuito de arriba y de dentro de otras hojas) y
+        ``donde`` las nombra en lenguaje llano.
+        """
+        from academic_core.domain.engineering.circuits.bloques import (
+            catalogo, usan_hoja,
+        )
+        libro = self.load_bloques(project, circuit_name)
+        circuito = self.repo.load_circuit(project, circuit_name)
+        if circuito is None:
+            raise ValueError(f"unknown circuit: {circuit_name}")
+        filas = []
+        for fila in catalogo(libro):
+            usos = usan_hoja(libro, fila["nombre"], circuito)
+            filas.append({"nombre": fila["nombre"], "pines": fila["pines"],
+                          "usos": len(usos),
+                          "donde": [ref if not amb else f"{ref} en {amb}"
+                                    for amb, ref in usos]})
+        return filas
+
+    def renombrar_hoja(self, project: str, circuit_name: str, viejo: str,
+                       nuevo: str) -> None:
+        """Renombra una hoja de la biblioteca del circuito y todos sus usos.
+
+        El nombre se cambia en la hoja y en los bloques que la instancian —los
+        del circuito y los de dentro de otras hojas—, así que nada queda
+        apuntando al nombre viejo.
+        """
+        from academic_core.domain.engineering.circuits.bloques import (
+            biblioteca_a_json, renombra_hoja, renombra_hoja_en_circuito,
+        )
+        libro = renombra_hoja(self.load_bloques(project, circuit_name), viejo, nuevo)
+        circuito = self.repo.load_circuit(project, circuit_name)
+        if circuito is None:
+            raise ValueError(f"unknown circuit: {circuit_name}")
+        circuito = renombra_hoja_en_circuito(circuito, viejo, nuevo)
+        self.repo.save_circuit(project, circuito, circuito.notes or "",
+                               biblioteca_a_json(libro))
+
+    def borrar_hoja(self, project: str, circuit_name: str, nombre: str) -> None:
+        """Quita una hoja de la biblioteca del circuito si no la usa nadie.
+
+        Se niega (y lo explica) si la hoja está en uso por el circuito o por
+        otra hoja: borrarla dejaría una instancia apuntando al vacío.
+        """
+        from academic_core.domain.engineering.circuits.bloques import (
+            biblioteca_a_json, borra_hoja,
+        )
+        libro = self.load_bloques(project, circuit_name)
+        circuito = self.repo.load_circuit(project, circuit_name)
+        if circuito is None:
+            raise ValueError(f"unknown circuit: {circuit_name}")
+        libro = borra_hoja(libro, nombre, circuito)
+        self.repo.save_circuit(project, circuito, circuito.notes or "",
+                               biblioteca_a_json(libro))
+
     # -- salidas e informes (§7.9) -------------------------------------------------
     def _circuito_y_biblioteca(self, project: str, circuit_name: str):
         circuito = self.repo.load_circuit(project, circuit_name)
