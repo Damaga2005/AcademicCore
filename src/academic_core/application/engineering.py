@@ -103,6 +103,20 @@ class OnePortView:
         return self.status in ("verified", "solved")
 
 
+@dataclass(frozen=True)
+class SimbolicoView:
+    """Plain-string symbolic equivalent (§4.11): widgets never see the expression tree."""
+    estado: str              # SOLVED | UNSUPPORTED | LIMIT_EXCEEDED | ABIERTO | INVALID_INPUT
+    texto: str = ""          # la expresión en formato UPC (R1//R2+R3)
+    pasos: tuple = ()        # cada regla aplicada, en texto
+    comprobacion: str = ""   # el contraste con el motor exacto de Thévenin
+    valor: str = ""          # doble vista: el valor numérico cuando no hay símbolos
+
+    @property
+    def ok(self) -> bool:
+        return self.estado == "SOLVED"
+
+
 class EngineeringService:
     def __init__(self, repo, authoring_store=None):
         self.repo = repo
@@ -187,6 +201,27 @@ class EngineeringService:
             i_n=fmt(n.i_n), r_n=fmt(n.r_n) or n.resistance_kind.value, equivalent=bool(r.is_equivalent),
             loads_passed=sum(1 for v in loads if v.passed), loads_total=len(loads),
             diagnostics=tuple(t.diagnostics or r.diagnostics or ()))
+
+    def equivalente_simbolico(self, project: str, circuit_name: str,
+                              positive: str, negative: str) -> SimbolicoView:
+        """La resistencia equivalente entre dos nodos, en símbolos (§4.11).
+
+        Reduce serie/paralelo una red pasiva (fuentes anuladas) y escribe el
+        resultado en formato UPC (`R1//R2+R3`), contrastándolo con el motor
+        exacto de Thévenin. Lo que no sea serie/paralelo se declara
+        `UNSUPPORTED`; no se aproxima.
+        """
+        from academic_core.domain.engineering.circuits.simbolico import (
+            equivalente_simbolico,
+        )
+        circuito, _biblioteca = self._circuito_y_biblioteca(project, circuit_name)
+        simbolos = {c.ref: c.ref for c in circuito.components
+                    if c.type.upper() == "R" and c.value is not None}
+        r = equivalente_simbolico(circuito, positive, negative, simbolos)
+        return SimbolicoView(
+            estado=r.estado, texto=r.texto,
+            pasos=tuple(f"{p.regla}: {p.detalle}" for p in r.pasos),
+            comprobacion=r.comprobacion, valor=r.valor)
 
     def backend_status_lines(self) -> list[str]:
         lines = [f"null: detected={self.backend.detect()} (NOT IMPLEMENTED, F7)"]

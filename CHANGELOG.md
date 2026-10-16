@@ -1,5 +1,16 @@
 # Changelog
 
+## 2026-10-16 — Circuits CI-2 ola 8: equivalente simbólico serie/paralelo (§4.11)
+
+Los exámenes piden **expresiones** (`R_th = R1//R2+R3`), no solo números; el MNA numérico no las da. Primera tajada de §4.11: un motor simbólico de bolsillo que reduce una red de dos terminales con serie/paralelo y escribe el formato UPC.
+
+- **`domain/engineering/circuits/simbolico.py`**: `equivalente_simbolico(circuito, +, −, simbolos)` reduce la red **anulando las fuentes** (tensión a corto, corriente a abierto) y aplica las reglas `+` y `//` hasta una sola rama (podando las ramas colgando, que no llevan corriente). Álgebra mínima y local (`Valor`/`Serie`/`Paralelo`) con su precedencia —`//` liga más que `+`, como en las portadas (`R1//R2+R3`)— y evaluación exacta en `Fraction`.
+- **Segundo camino independiente** (§4.12): el mismo valor, con datos numéricos **sembrados**, sale del motor exacto de Thévenin (`analyze_thevenin`: fuente de prueba + MNA), que no usa estas reglas; la comparación es exacta y, si no coincide, el informe lo dice.
+- **Estados honestos**: `UNSUPPORTED` si no es reducible serie/paralelo (un puente) o hay tipos fuera de R/V/I; `ABIERTO` si no hay camino; `LIMIT_EXCEEDED` por encima de 12 símbolos (§4.11); `INVALID_INPUT` con terminales malos. **No se aproxima** nada.
+- **Doble vista** (expresión + valor con unidades) y **pasos** con su regla. En la UI, la fila **«Rth simbólico»** (con su «Reducción» y su «Contraste (motor exacto)») aparece en el diálogo **«Thévenin/Norton…»** del editor, con la expresión en los símbolos del propio circuito (`R1//R2+R3 = 2500 Ω`).
+
+Comprobado contra el motor exacto de Thévenin en tres topologías (coincidencia **exacta**). Pruebas: 20 en `tests/test_circuits_simbolico.py`. Gate en `docs/gates/GATE-CIRCUITS-LAB-CI2-8.md`. Queda: el MNA simbólico completo (`Av0`, fuentes dependientes) y el constructor transformado de Laplace (`H(s)`).
+
 ## 2026-10-16 — Circuits CI-5: contraste con ngspice desde el editor («Punto de trabajo»)
 
 El motor exacto (MNA con `Fraction`) manda; ngspice es una implementación **independiente** que se pone al lado. Faltaba poder contrastarlos **desde el editor**: aquí se cierra.
