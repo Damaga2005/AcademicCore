@@ -1,0 +1,245 @@
+# SPDX-License-Identifier: MIT
+"""Signals and Systems Laboratory Application Service.
+
+Coordinates use cases for signal analysis, LTI system verification,
+generalized convolution (linear, circular, regimes), inverse spectral reading,
+digital filter synthesis (FIR Parks-McClellan, IIR Bilinear), FDM modulation,
+and matched filter / radar echo estimation.
+"""
+
+from __future__ import annotations
+
+import math
+from dataclasses import dataclass
+from typing import Any, Callable, Dict, List, Optional, Tuple
+
+from academic_core.domain.engineering.signals.conv import (
+    apparent_frequency,
+    f_to_F,
+    fold_frequency,
+    linear_conv_bounds,
+)
+from academic_core.domain.engineering.signals.conv_view import (
+    CircularConvResult,
+    DiscreteConvResult,
+    circular_convolve_discrete,
+    exponential_step_regimes,
+    linear_convolve_discrete,
+)
+from academic_core.domain.engineering.signals.errors import SignalsError, SignalsStatus
+from academic_core.domain.engineering.signals.fir_design import (
+    FIRDesignResult,
+    design_fir_window,
+    estimate_firpm_order,
+)
+from academic_core.domain.engineering.signals.iir_design import (
+    IIRDesignResult,
+    IIRFamily,
+    design_butterworth_iir,
+    estimate_butterworth_order,
+    estimate_cauer_order,
+    estimate_chebyshev1_order,
+)
+from academic_core.domain.engineering.signals.lti import (
+    EchoFIR,
+    ReverberatorIIR,
+    SystemPropertiesReport,
+    make_inverse_canceler,
+    verify_discrete_system_properties,
+)
+from academic_core.domain.engineering.signals.matched import (
+    DelayEstimationResult,
+    MatchedFilterDecision,
+    estimate_channel_delay,
+    matched_filter_detect,
+)
+from academic_core.domain.engineering.signals.model import Axis, Signal, SignalKind
+from academic_core.domain.engineering.signals.modulation import (
+    FDMChannel,
+    FDMReport,
+    check_fdm_spectral_overlap,
+)
+from academic_core.domain.engineering.signals.sampling import (
+    ReconstructorKind,
+    SamplingVerdict,
+    evaluate_sampling_nyquist,
+    reconstruct_continuous,
+)
+from academic_core.domain.engineering.signals.spectral_read import (
+    InverseReadingResult,
+    ToneReading,
+    solve_inverse_spectrum,
+)
+from academic_core.domain.engineering.signals.spectrum import SpectrumResult, compute_spectrum
+from academic_core.domain.engineering.signals.template import FilterTemplate, FilterType
+from academic_core.domain.engineering.signals.windows import WindowKind
+from academic_core.logging_config import get_logger
+
+logger = get_logger("academic_core.application.signals")
+
+
+@dataclass(frozen=True)
+class SignalAnalysisReport:
+    """Comprehensive properties of an analyzed signal."""
+    name: str
+    kind: str
+    length: int
+    origin: float
+    step: float
+    energy: float
+    average_power: float
+    rms: float
+    mean: float
+    is_even: bool
+    is_odd: bool
+    peak_value: float
+
+
+@dataclass(frozen=True)
+class RadarEchoReport:
+    """Channel delay and physical target range."""
+    sample_delay: int
+    time_delay_seconds: float
+    distance_meters: float
+    correlation_peak: float
+
+
+class SignalsService:
+    """Application facade for Signals & Systems laboratory calculations."""
+
+    @staticmethod
+    def analyze_signal(sig: Signal) -> SignalAnalysisReport:
+        """Analyze energy, power, mean, RMS, and symmetries of any signal."""
+        peak = max(abs(float(v)) for v in sig.values) if sig.values else 0.0
+        m = sig.mean()
+        mean_val = float(m.real if isinstance(m, complex) else m)
+        return SignalAnalysisReport(
+            name=sig.name,
+            kind=sig.kind.value,
+            length=len(sig.values),
+            origin=sig.axis.origin,
+            step=sig.axis.step,
+            energy=sig.energy(),
+            average_power=sig.power(),
+            rms=sig.rms(),
+            mean=mean_val,
+            is_even=sig.is_even(),
+            is_odd=sig.is_odd(),
+            peak_value=peak,
+        )
+
+    @staticmethod
+    def convolve_discrete(
+        x: Signal,
+        h: Signal,
+        mode: str = "linear",
+        circular_N: Optional[int] = None,
+    ) -> Any:
+        """Execute linear or circular convolution with support bounds."""
+        if mode == "linear":
+            return linear_convolve_discrete(x, h)
+        elif mode == "circular":
+            if circular_N is None:
+                circular_N = max(len(x.values), len(h.values))
+            return circular_convolve_discrete(list(x.values), list(h.values), N=circular_N)
+        else:
+            raise SignalsError(SignalsStatus.INVALID, f"Unknown convolution mode: {mode}")
+
+    @staticmethod
+    def solve_exponential_step_regimes(a: float, L: int, count: int = 40):
+        """Analytical transient/permanent decomposition for (a^n u[n]) * p_L[n]."""
+        return exponential_step_regimes(a=a, L=L, count=count)
+
+    @staticmethod
+    def verify_system(
+        system_fn: Callable[[List[float]], List[float]],
+        test_length: int = 40,
+    ) -> SystemPropertiesReport:
+        """Empirically verify or refute Linearity, Time-Invariance, Causality, Stability, Memory."""
+        return verify_discrete_system_properties(system_fn, test_len=test_length)
+
+    @staticmethod
+    def compute_spectrum(
+        sig: Signal,
+        N: Optional[int] = None,
+        window: Optional[WindowKind] = None,
+        zero_padding: int = 1,
+    ) -> SpectrumResult:
+        """Compute vectorized DTFT/DFT spectrum with peak detection."""
+        return compute_spectrum(sig, N=N, window=window, zero_padding=zero_padding)
+
+    @staticmethod
+    def solve_inverse_spectrum(
+        N: int,
+        peaks: List[Tuple[int, float]],
+        nulls: Optional[List[int]] = None,
+        sidelobes: Optional[List[Tuple[int, float]]] = None,
+        fm: Optional[float] = None,
+        window_hint: Optional[WindowKind] = None,
+        L_hint: Optional[int] = None,
+    ) -> InverseReadingResult:
+        """Inverse spectral reading to recover window family, length, and signal components."""
+        return solve_inverse_spectrum(
+            N=N,
+            peaks=peaks,
+            nulls=nulls,
+            sidelobes=sidelobes,
+            fm=fm,
+            window_hint=window_hint,
+            L_hint=L_hint,
+        )
+
+    @staticmethod
+    def estimate_filter_orders(template: FilterTemplate) -> Dict[str, Any]:
+        """Estimate minimum orders for FIR (Parks-McClellan) and IIR (Butterworth, Chebyshev, Cauer)."""
+        fir_M, fir_L = estimate_firpm_order(template)
+        butt_M = estimate_butterworth_order(template)
+        cheb_M = estimate_chebyshev1_order(template)
+        cauer_M = estimate_cauer_order(template)
+        return {
+            "fir_pm_order": fir_M,
+            "fir_pm_length": fir_L,
+            "butterworth_order": butt_M,
+            "chebyshev1_order": cheb_M,
+            "cauer_order": cauer_M,
+        }
+
+    @staticmethod
+    def design_fir(template: FilterTemplate, window_kind: WindowKind = WindowKind.HAMMING) -> FIRDesignResult:
+        """Design FIR filter using window method."""
+        return design_fir_window(template, window_kind=window_kind)
+
+    @staticmethod
+    def design_iir_butterworth(template: FilterTemplate) -> IIRDesignResult:
+        """Design analog prototype and apply bilinear transform to generate discrete IIR filter."""
+        return design_butterworth_iir(template)
+
+    @staticmethod
+    def verify_fdm(channels: List[FDMChannel], fm_hz: float) -> FDMReport:
+        """Verify frequency division multiplexing bandwidth allocation."""
+        return check_fdm_spectral_overlap(channels=channels, fm_hz=fm_hz)
+
+    @staticmethod
+    def check_sampling(f_max: float, fm: float) -> SamplingVerdict:
+        """Evaluate Nyquist criterion and compute fold frequency."""
+        return evaluate_sampling_nyquist([f_max], fm_hz=fm)
+
+    @staticmethod
+    def estimate_radar(
+        transmitted: Signal,
+        received: Signal,
+        c_speed: float = 3.0e8,
+    ) -> RadarEchoReport:
+        """Estimate propagation delay and target distance via cross-correlation peak."""
+        delay_res = estimate_channel_delay(transmitted, received)
+        sample_delay = delay_res.delay_samples
+        dt = transmitted.axis.step
+        time_delay = sample_delay * dt
+        # Radar round-trip distance: d = c * (time / 2)
+        distance = (c_speed * time_delay) / 2.0
+        return RadarEchoReport(
+            sample_delay=sample_delay,
+            time_delay_seconds=time_delay,
+            distance_meters=distance,
+            correlation_peak=delay_res.peak_correlation,
+        )

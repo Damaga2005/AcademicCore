@@ -1,0 +1,151 @@
+"""Spectrum calculation and analysis: DTFT, DFT, FFT, and Peak Detection (SS-12).
+
+Implements:
+- Vectorized DTFT `sv_trf(x, F, n)` (from prof. Sisco Vallverdú)
+- Fast DFT/FFT with zero-padding and multiple frequency axes (k, F, f)
+- Orthogonal DFT matrix F
+- Local peak detection with positive/negative image pairing
+"""
+
+from __future__ import annotations
+
+import cmath
+import math
+from dataclasses import dataclass
+from typing import List, Optional, Tuple, Union
+
+from academic_core.domain.engineering.signals.backend import backend
+from academic_core.domain.engineering.signals.conv import F_to_f, k_to_F, mag_to_db
+from academic_core.domain.engineering.signals.errors import SignalsError, SignalsStatus
+from academic_core.domain.engineering.signals.model import Signal
+
+
+def sv_trf(
+    x: List[Union[float, complex]],
+    F_grid: List[float],
+    n_indices: Optional[List[int | float]] = None,
+) -> List[complex]:
+    """Vectorized Discrete-Time Fourier Transform (DTFT) evaluation.
+
+    Corresponds to Sisco Vallverdú's canonical MATLAB function:
+    X(F_k) = sum_{m=1}^{Lx} x[m] * e^{-j*2*pi*n[m]*F_k}.
+    """
+    Lx = len(x)
+    if Lx == 0:
+        return []
+    if n_indices is None:
+        n_indices = list(range(Lx))
+    if len(n_indices) != Lx:
+        raise SignalsError(SignalsStatus.DIMENSION_MISMATCH, "n and x must have equal length")
+
+    out: List[complex] = []
+    two_pi = 2.0 * math.pi
+    for F in F_grid:
+        acc = 0.0 + 0.0j
+        for m in range(Lx):
+            phase = -two_pi * n_indices[m] * F
+            acc += x[m] * cmath.exp(complex(0.0, phase))
+        out.append(acc)
+    return out
+
+
+def dft_matrix(N: int) -> List[List[complex]]:
+    """Generate the N x N orthogonal DFT matrix F."""
+    if N <= 0:
+        raise SignalsError(SignalsStatus.INVALID, "N must be positive")
+    two_pi_over_N = 2.0 * math.pi / N
+    mat: List[List[complex]] = []
+    for k in range(N):
+        row = [cmath.exp(complex(0.0, -two_pi_over_N * k * n)) for n in range(N)]
+        mat.append(row)
+    return mat
+
+
+@dataclass(frozen=True)
+class SpectrumResult:
+    """Complete spectrum representation with synchronized axes."""
+
+    N: int
+    fm: Optional[float]
+    k_bins: List[int]
+    F_frequencies: List[float]
+    f_hz: Optional[List[float]]
+    values: List[complex]
+    magnitudes: List[float]
+    magnitudes_db: List[float]
+    phases: List[float]
+    unwrapped_phases: List[float]
+
+    def find_peaks(
+        self, threshold_fraction: float = 0.05, min_distance: int = 1
+    ) -> List[Tuple[int, float]]:
+        """Find local maxima above threshold_fraction of peak magnitude.
+
+        Returns list of (k, magnitude) sorted by magnitude descending.
+        """
+        max_mag = max(self.magnitudes) if self.magnitudes else 0.0
+        thresh = max_mag * threshold_fraction
+        peaks: List[Tuple[int, float]] = []
+
+        m = self.magnitudes
+        num = len(m)
+        for i in range(num):
+            left = m[(i - 1) % num]
+            right = m[(i + 1) % num]
+            val = m[i]
+            if val >= thresh and val >= left and val >= right:
+                # Local peak found
+                peaks.append((self.k_bins[i], val))
+
+        # Filter by min_distance
+        peaks.sort(key=lambda item: item[1], reverse=True)
+        filtered: List[Tuple[int, float]] = []
+        for k, mag in peaks:
+            if not any(abs(k - fk) < min_distance for fk, _ in filtered):
+                filtered.append((k, mag))
+
+        return filtered
+
+
+def compute_spectrum(
+    signal: Signal,
+    N: Optional[int] = None,
+    shift_zero_to_center: bool = False,
+) -> SpectrumResult:
+    """Compute DFT/FFT spectrum of a Signal with optional zero-padding to N points."""
+    Lx = signal.axis.count
+    dft_N = N if N is not None else Lx
+    if dft_N < Lx:
+        raise SignalsError(
+            SignalsStatus.INVALID,
+            f"DFT size N ({dft_N}) cannot be smaller than signal length ({Lx}) without data truncation",
+        )
+
+    # Pad with zeros if N > Lx
+    padded_vals = list(signal.values) + [0.0] * (dft_N - Lx)
+    fft_vals = backend.fft(padded_vals, n=dft_N)
+
+    k_bins = list(range(dft_N))
+    F_freqs = [k / float(dft_N) for k in k_bins]
+    f_hz = [F_to_f(F, signal.fm) for F in F_freqs] if signal.fm is not None else None
+
+    mags = [abs(v) for v in fft_vals]
+    max_m = max(mags) if mags else 1.0
+    href = max_m if max_m > 0 else 1.0
+    mags_db = [mag_to_db(m, href=href) for m in mags]
+
+    phases = backend.angle(fft_vals)
+    unwrapped = backend.unwrap(phases)
+
+    return SpectrumResult(
+        N=dft_N,
+        fm=signal.fm,
+        k_bins=k_bins,
+        F_frequencies=F_freqs,
+        f_hz=f_hz,
+        values=fft_vals,
+        magnitudes=mags,
+        magnitudes_db=mags_db,
+        phases=phases,
+        unwrapped_phases=unwrapped,
+    )
