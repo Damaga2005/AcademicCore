@@ -684,8 +684,12 @@ class SchematicView(QWidget):
         vis = self.viewport.visible_grid_box(self.width(), self.height()).padded(2.0)
         visible = self._visible_refs(vis)
         # wires: one orthogonal chain per net; ground is drawn as symbols instead
+        buses = S.buses_de(self.circuit)
+        hover_base = S.base_de_bus(hover_net) if hover_net is not None else None
+        bus_pts: dict[str, list] = {}
         if self.layers["esquema"]:
             base_pen = QPen(ink, 2, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap, Qt.PenJoinStyle.RoundJoin)
+            bus_pen = QPen(ink, 4, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap, Qt.PenJoinStyle.RoundJoin)
             hot_pen = QPen(accent, 3, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap, Qt.PenJoinStyle.RoundJoin)
             p.setPen(base_pen)
             for net, members in nets.items():
@@ -697,9 +701,19 @@ class SchematicView(QWidget):
                         for gx, gy in pts:
                             p.save(); p.translate(self.to_px(gx, gy)); ground_symbol(p, self.u); p.restore()
                     continue
-                caliente = hover_net is not None and net == hover_net
+                base = S.base_de_bus(net)
+                es_bus = base is not None
+                # hovering one line of a bus lights up the whole bus (§7.2, ola 11)
+                caliente = (hover_net is not None and net == hover_net) or \
+                           (hover_base is not None and base == hover_base)
+                if es_bus:
+                    bus_pts.setdefault(base, []).extend(pts)
                 if caliente:
                     p.setPen(hot_pen)
+                elif es_bus:
+                    p.setPen(bus_pen)
+                else:
+                    p.setPen(base_pen)
                 for a, b in zip(pts, pts[1:]):
                     p.drawPolyline(QPolygonF([self.to_px(*pt) for pt in orthogonal(a, b)]))
                 if len(pts) >= 3 or caliente:
@@ -707,8 +721,24 @@ class SchematicView(QWidget):
                     for pt in pts:
                         p.drawEllipse(self.to_px(*pt), 3, 3)
                     p.setBrush(Qt.BrushStyle.NoBrush)
-                if caliente:
-                    p.setPen(base_pen)
+                p.setPen(base_pen)
+            # bus labels: one per group, to the top-left of its bundle, with a slash (§7.2)
+            if self.layers["redes"] and bus_pts:
+                bus_font = QFont(label_font)
+                bus_font.setBold(True)
+                p.setFont(bus_font)
+                fm = QFontMetricsF(bus_font)
+                for base, pts in bus_pts.items():
+                    if not Bounds.of(pts).intersects(vis):
+                        continue
+                    xs = [self.to_px(*pt) for pt in pts]
+                    left, top = min(q.x() for q in xs), min(q.y() for q in xs)
+                    texto = buses[base].etiqueta
+                    at = QPointF(left - 4.0 - fm.horizontalAdvance(texto), top - 4.0)
+                    p.setPen(dim)
+                    p.drawText(at, texto)
+                    p.drawLine(QPointF(left - 2.0, top - 6.0), QPointF(left - 8.0, top + 2.0))
+                p.setFont(label_font)
         # components
         if self.layers["esquema"]:
             for c in self.circuit.components:

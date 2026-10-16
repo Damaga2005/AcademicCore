@@ -1,5 +1,17 @@
 # Changelog
 
+## 2026-10-16 — Circuits CI-4 §7.2 ola 11: los buses (`A[3:0]`)
+
+Cierra uno de los dos límites que dejaba abiertos el cierre de CI-4 (`GATE-CIRCUITS-LAB-CI4-10.md` §3): el **bus** para mixto analógico-digital. En el modelo canónico (P8) la conexión *es* el nombre de red, así que un bus no se declara aparte ni se guarda: se **deduce** de las redes `A[3]`, `A[2]`, … y se comprueba, se pinta y se resalta como un grupo.
+
+- **El bus es un grupo de redes, no un objeto.** `domain/engineering/circuits/buses.py` reconoce los nombres con corchetes (`es_nombre_de_bus`, `descompone`, `miembro`), los agrupa por base y deduce el rango de los índices presentes (`buses_de`): `{A[0], A[2], A[3]}` es el bus `A[3:0]`. La etiqueta (``A[3:0]``), el ancho y los miembros salen de ahí; el netlist, el aplanado y la exportación SPICE **no cambian** (no hay nada que aplanar: cada línea sigue siendo una red normal).
+- **Un hueco se denuncia (`SCHEMATIC_BUS_GAP`).** `revisa_buses` señala las líneas que el grupo anuncia y el circuito no conecta (un bus de 4 con 3): el DRC en vivo del editor las añade como **aviso**, nombrando el bus y las líneas que faltan. El bus no se dibuja como si estuviera completo.
+- **La aplicación lo ve desde el netlist.** `S.buses_de(circuito)` y `S.base_de_bus(red)` componen el dominio con el circuito, sin estado nuevo.
+- **El lienzo lo enseña (§7.2).** Cada línea de un bus se pinta **más gruesa**, con la etiqueta `A[3:0]` y su marca, y al pasar el ratón por una línea se **resalta el bus entero** (no solo esa red), igual que el resaltado de toda la red de la ola 8.
+- **Decisión honesta sobre la etiqueta libre.** Una **etiqueta de red** suelta sobre el lienzo (el otro punto de la misma fila de §7.2) esperaría un hueco donde guardarse —el `Circuit` no tiene metadatos propios—, así que hoy la red ya lleva su nombre en el netlist y la etiqueta editable queda declarada como pendiente. Los buses, en cambio, no necesitan ese hueco.
+
+Pruebas: 15 en `tests/test_circuits_buses.py` (reconocimiento de nombres buenos y malos, agrupación y rango, huecos, hallazgos, DRC limpio y sucio, deducción desde la aplicación, y el pintado con resaltado del bus en la UI). Gate en `docs/gates/GATE-CIRCUITS-LAB-CI4-11.md`.
+
 ## 2026-10-16 — Circuits CI-4 §7.7 ola 10: el catálogo de hojas (renombrar y borrar)
 
 Cierra el tercero de los límites que dejaba abiertos el cierre de CI-4 (`GATE-CIRCUITS-LAB-CI4-9.md` §3): la biblioteca de bloques se podía crear, entrar/salir y compartir, pero no **editar como catálogo**. Ahora hay una vista «Biblioteca…» que lista las hojas del circuito (pines y usos) y permite **renombrarlas** y **borrar** las que no usa nadie.

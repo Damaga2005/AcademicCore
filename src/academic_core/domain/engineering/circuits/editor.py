@@ -18,6 +18,7 @@ from decimal import Decimal
 from academic_core.domain.engineering.circuit import (
     BLOCK, COMPONENT_PINS, Circuit, CircuitError, Component,
 )
+from academic_core.domain.engineering.circuits.buses import revisa_buses
 from academic_core.domain.engineering.circuits.contrato import (
     EntradaInvalida,
 )
@@ -383,6 +384,8 @@ def drc(circuito: Circuit) -> tuple[Hallazgo, ...]:
                                     "se dibujan uno encima del otro"))
             else:
                 pos[xy] = c.ref
+    for codigo, ref, motivo in revisa_buses(circuito.nets):
+        out.append(Hallazgo(codigo, "aviso", ref, motivo))
     return tuple(out)
 
 

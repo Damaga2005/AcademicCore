@@ -456,6 +456,25 @@ def is_auto_net(name: str) -> bool:
     return bool(_AUTO_NET.match(name))
 
 
+# -- buses (ola 11, §7.2) --------------------------------------------------------------
+def buses_de(circuit: Circuit) -> dict:
+    """Los buses del circuito, deducidos de sus redes (``{base: Bus}``).
+
+    El bus no se declara aparte: la red ``A[3]`` ya dice que es la línea 3 del
+    bus ``A``. Ver `domain.engineering.circuits.buses`.
+    """
+    from academic_core.domain.engineering.circuits.buses import buses_de as _buses
+    return _buses(circuit.nets)
+
+
+def base_de_bus(net: str) -> str | None:
+    """La base del bus del que ``net`` es línea (``A[3]`` -> ``"A"``), o ``None``."""
+    from academic_core.domain.engineering.circuits.buses import descompone
+    d = descompone(net)
+    return None if d is None else d[0]
+
+
+
 # -- cableado explícito (A4, §6.3 y §7.2) ----------------------------------------------
 def anclas(circuit: Circuit) -> dict[str, tuple[int, int]]:
     """``{"R1.1": (x, y)}``: la posición de rejilla del anclaje de cada pin."""
