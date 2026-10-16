@@ -1631,7 +1631,7 @@ Límites declarados al usuario: no hay demostraciones formales generales (la ind
 | D9 | Convenciones declaradas por ejercicio | ✅ **DECIDIDO por el usuario:** valor eficaz o pico, signo `e^{±jωt}`, dB de amplitud o potencia, `s` con `n` o `n−1`, y **Chauvenet del curso con `D_max` fijo** (§5.11). |
 | D10 | Termodinámica del gas ideal | ✅ **DECIDIDO: opcional** (se activa a petición; el resto de la física auxiliar, `U(x)`, no es opcional). |
 | D11 | Variable compleja general, Legendre, Laplace 2D/3D, CPM/PERT, GCN, GAN/VAE, IEEE 754 profundo, juegos de tablero, MATLAB | ✅ **DECIDIDO: fuera de alcance** (§17). |
-| D12 | **Temas sin asignar por el usuario** (§16.3) | ✅ **DECIDIDO (aprobada la propuesta de cada informe):** entran en MATH_LAB Coulomb, Biot-Savart, Ampère, condensadores, inducción y Poynting (bloque 18), Fresnel y multicapa (17), antenas y enlace (18), órbitas (19), BER, ALOHA, Rayleigh y Rice (§4.6), privacidad (10), tiempo real (8), PSD teórica (16), cinemática intrínseca, oscilador con Q y calor (§4.4, §4.5), Maxwell-Boltzmann, Planck y Stefan (19, opcional). **Fuera:** propiedades de sistemas y cuantización (SIGNALS_LAB), robot, PID, Kalman, cristalografía y fiabilidad (§17). |
+| D12 | **Temas sin asignar por el usuario** (§16.3) | ✅ **DECIDIDO (aprobada la propuesta de cada informe):** entran en MATH_LAB Coulomb, Biot-Savart, Ampère, condensadores, inducción y Poynting (bloque 18), Fresnel y multicapa (17), antenas y enlace (18), órbitas (19), BER, ALOHA, Rayleigh y Rice (§4.6), privacidad (10), tiempo real (8), PSD teórica (16), cinemática intrínseca, oscilador con Q y calor (§4.4, §4.5), Maxwell-Boltzmann, Planck y Stefan (19, opcional). **Revisado 2026-10-16:** también entran robot diferencial, PID discreto, Kalman 1D, cristalografía (Miller, Bragg) y fiabilidad serie-paralelo (§17: `robotica_control.py`, `cristalografia_fiabilidad.py`); el control discreto como sistema (BL-CT-9) sigue en CIRCUITS_LAB. **Fuera:** propiedades de sistemas y cuantización (SIGNALS_LAB). |
 
 ## 14. Lo que muestran los materiales reales
 
@@ -1936,8 +1936,8 @@ El usuario aprobó la propuesta de cada informe. Donde la propuesta nombraba «M
 | BER con `Q`, ALOHA, Rayleigh y Rice | **Dentro**, G | §4.6 Probabilidad (ML-9) |
 | Privacidad: k-anonimato, microagregación, privacidad diferencial | **Dentro**, G | Bloque 10 (§4.10, ML-17) |
 | Tiempo real (Liu-Layland, RTA, hiperperiodo) y ARQ | **Dentro**, G | Bloque 8 (§4.8) y §4.6 |
-| Cinemática de robot diferencial, PID discreto, Kalman 1D | **Fuera** (el control discreto es de CIRCUITS_LAB, BL-CT-9) | §17 |
-| Cristalografía (Miller, Bragg) y fiabilidad serie-paralelo | **Fuera** | §17 |
+| Cinemática de robot diferencial, PID discreto, Kalman 1D | **Dentro** (D12 revisada; el control discreto como sistema sigue en CIRCUITS_LAB, BL-CT-9) | §17 |
+| Cristalografía (Miller, Bragg) y fiabilidad serie-paralelo | **Dentro** (D12 revisada) | §17 |
 
 ---
 
