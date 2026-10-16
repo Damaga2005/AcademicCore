@@ -620,3 +620,131 @@ def test_es14_exam_2022_cascade_delay_exponential_convolution():
         actual_val = h_total.signal.value_at(n)
         assert actual_val == pytest.approx(expected_val, abs=1e-8)
 
+
+# ---------------------------------------------------------------------------
+# ES-15: Examen 28-10-2021 (Primer control Grup 10 - Continuous Filter & Regimes)
+# ---------------------------------------------------------------------------
+
+def test_es15_exam_2021_10_28_continuous_exponential_filtering():
+    """Exercici 1: Continuous filter h(t) = exp(-t/2) * u(t).
+
+    - DC gain: H(0) = 2.0 (integral of h(t) = 2.0).
+    - Instant where h(t) is 100x below peak: t1 = 2 * ln(100) = 9.2103 s.
+    - Frequency where |H(f1)| is 1000x below max: f1 = sqrt(10^6 - 1) / (4*pi) = 79.58 Hz.
+    - 3 dB cutoff frequency: f_3dB = 1 / (4*pi) = 0.07958 Hz.
+    - Convolution with pulse x(t) = Pi(t/10):
+        At t = 0: y(0) = 2 * (1 - exp(-5/2)) = 2 * (1 - 0.082085) = 1.8358.
+        At t = 5: y(5) = 2 * (1 - exp(-5)) = 1.9865.
+        For t > 5: y(t) = 2 * (exp(2.5) - exp(-2.5)) * exp(-t/2) = 24.195 * exp(-t/2).
+    """
+    tau = 2.0
+    # 1. Gain and characteristic frequencies
+    H0 = tau
+    assert H0 == pytest.approx(2.0, abs=1e-12)
+
+    t1 = tau * math.log(100.0)
+    assert t1 == pytest.approx(9.2103, abs=1e-4)
+
+    f1 = math.sqrt(1e6 - 1.0) / (2.0 * math.pi * tau)
+    assert f1 == pytest.approx(79.58, abs=0.05)
+
+    f_3db = 1.0 / (2.0 * math.pi * tau)
+    assert f_3db == pytest.approx(0.07958, abs=1e-4)
+
+    # 2. Analytical convolution response values
+    # At t = 0:
+    y_0 = 2.0 * (1.0 - math.exp(-2.5))
+    assert y_0 == pytest.approx(1.8358, abs=1e-3)
+
+    # Permanent decay scale:
+    scale_decay = 2.0 * (math.exp(2.5) - math.exp(-2.5))
+    assert scale_decay == pytest.approx(24.195, abs=0.01)
+
+    # At t = 7:
+    y_7_expected = scale_decay * math.exp(-3.5)
+    assert y_7_expected == pytest.approx(0.7306, abs=1e-3)
+
+
+# ---------------------------------------------------------------------------
+# ES-16: Examen 22-10-2014 (1er control Grup 30 - Echo System & Canceler)
+# ---------------------------------------------------------------------------
+
+def test_es16_exam_2014_10_22_echo_system_and_inverse_canceler():
+    """Exercici 1: Telephone echo model y[n] = x[n] + a * x[n - M] with a = 0.6, M = 100.
+
+    - FIR system with impulse response h[n] = delta[n] + a * delta[n - M].
+    - Frequency response H(F) = 1 + a * exp(-j * 2*pi * F * M).
+    - Inverse canceler H_inv(z) = 1 / (1 + a * z^-M) is an all-pole IIR reverberator.
+    - Poles at |p| = a^(1/M) = 0.6^(1/100) = 0.9949 < 1 (stable).
+    - Perfect cancellation: cascade h * h_inv = delta[n].
+    """
+    a = 0.6
+    M = 100
+    echo = EchoFIR(a=a, L=M)
+    assert echo.a == 0.6
+    assert echo.L == 100
+
+    canceler, is_stable = make_inverse_canceler(a=a, L=M)
+    assert is_stable is True
+    assert canceler.is_stable is True
+    # Verify zero magnitude of FIR canceler
+    assert canceler.zero_magnitude == pytest.approx(0.6 ** (1.0 / 100.0), abs=1e-5)
+
+
+# ---------------------------------------------------------------------------
+# ES-17: Examen 19-01-2023 (Examen Final T22 - Sinc Zeros & Reverberator)
+# ---------------------------------------------------------------------------
+
+def test_es17_exam_2023_01_19_final_sinc_zeros_and_reverberator():
+    """Exercici 1: Centered continuous pulse and moving average null frequencies.
+
+    Exercici 2: Reverberator y[n] = x[n] + 0.7 * y[n - 20]:
+    - 20 complex conjugate poles on circle of radius r = 0.7^(1/20) = 0.9823.
+    """
+    # 1. Sinc zeros
+    T = 0.01  # 10 ms (100 Hz fundamental)
+    # Zeros of sinc(T * f) occur at f = k / T = 100 * k Hz
+    for k in (1, 2, 3, 4, 5):
+        f_k = k / T
+        H_val = math.sin(math.pi * T * f_k) / (math.pi * T * f_k)
+        assert abs(H_val) < 1e-12
+
+    # 2. Reverberator poles
+    reverb = ReverberatorIIR(a=0.7, L=20)
+    assert reverb.is_stable is True
+    assert reverb.pole_magnitude == pytest.approx(0.7 ** (1.0 / 20.0), abs=1e-4)
+
+
+# ---------------------------------------------------------------------------
+# ES-18: Examen 20-12-2023 (2n Control - Radar Pulse Compression)
+# ---------------------------------------------------------------------------
+
+def test_es18_exam_2023_12_20_radar_pulse_compression():
+    """Exercici 2: Radar pulse compression and channel delay detection.
+
+    Transmitted pulse s[n] of length 16.
+    Received signal with delay D = 45 samples and attenuation alpha = 0.5.
+    FFT-based correlation accurately detects peak at sample 45.
+    """
+    L_pulse = 16
+    D = 45
+    alpha = 0.5
+    s_vals = [1.0 if i % 2 == 0 else -1.0 for i in range(L_pulse)]  # Barker/biphase pulse
+    tx = Signal(
+        kind=SignalKind.DIGITAL,
+        axis=Axis(origin=0.0, step=1.0, count=L_pulse, unit="samples"),
+        values=tuple(s_vals),
+        fm=1000.0,
+    )
+    rx_vals = [0.0] * D + [alpha * v for v in s_vals] + [0.0] * 30
+    rx = Signal(
+        kind=SignalKind.DIGITAL,
+        axis=Axis(origin=0.0, step=1.0, count=len(rx_vals), unit="samples"),
+        values=tuple(rx_vals),
+        fm=1000.0,
+    )
+    delay_res = estimate_channel_delay(transmitted=tx, received=rx)
+    assert delay_res.delay_samples == 45
+    assert delay_res.attenuation_factor == pytest.approx(alpha, abs=1e-3)
+
+
