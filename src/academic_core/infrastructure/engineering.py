@@ -97,6 +97,44 @@ class EngineeringRepository:
         cx.execute("DELETE FROM circuits WHERE project=? AND name=?", (project, name))
         cx.commit(); cx.close()
 
+    # -- circuit versions (lightweight history, §7.12) ---------------------------
+    def save_version(self, project: str, name: str, netlist: str, notes: str,
+                     bloques: str, label: str, timestamp: str, keep: int = 50) -> int:
+        """Append a snapshot; the version number is ``max+1``. Keeps the newest ``keep``.
+
+        ``keep<=0`` disables pruning (tests want an exact count).
+        """
+        cx = self.db.connect()
+        r = cx.execute("SELECT COALESCE(MAX(version), 0) FROM circuit_versions"
+                       " WHERE project=? AND name=?", (project, name)).fetchone()
+        version = int(r[0]) + 1
+        cx.execute("INSERT INTO circuit_versions"
+                   "(project, name, version, netlist, notes, bloques, label, timestamp)"
+                   " VALUES (?,?,?,?,?,?,?,?)",
+                   (project, name, version, netlist, notes, bloques, label, timestamp))
+        if keep and keep > 0:
+            cx.execute("DELETE FROM circuit_versions WHERE project=? AND name=? AND version <= ?",
+                       (project, name, version - keep))
+        cx.commit(); cx.close()
+        return version
+
+    def list_versions(self, project: str, name: str) -> list[dict]:
+        """Snapshots of a circuit, newest first (netlist and blocks included)."""
+        cx = self.db.connect()
+        rows = cx.execute("SELECT version, label, timestamp, netlist, notes, bloques"
+                          " FROM circuit_versions WHERE project=? AND name=?"
+                          " ORDER BY version DESC", (project, name)).fetchall()
+        cx.close()
+        return [dict(r) for r in rows]
+
+    def get_version(self, project: str, name: str, version: int) -> dict | None:
+        cx = self.db.connect()
+        r = cx.execute("SELECT version, label, timestamp, netlist, notes, bloques"
+                       " FROM circuit_versions WHERE project=? AND name=? AND version=?",
+                       (project, name, version)).fetchone()
+        cx.close()
+        return dict(r) if r else None
+
     # -- calculations ------------------------------------------------------------
     def save_calculation(self, result, project: str = "", circuit: str = "") -> None:
         cx = self.db.connect()

@@ -7,6 +7,7 @@ are exposed read-only (detect/validate/mock) — never executed here. No Qt.
 from __future__ import annotations
 
 from dataclasses import dataclass
+from datetime import datetime, timezone
 from decimal import Decimal
 from typing import Any
 
@@ -241,6 +242,55 @@ class EngineeringService:
         if circuit is None:
             raise ValueError(f"unknown circuit: {circuit_name}")
         return circuit.to_netlist()
+
+    # -- versionado ligero (§7.12) -------------------------------------------------
+    def snapshot_circuit(self, project: str, circuit_name: str, label: str = "",
+                         keep: int = 50) -> int:
+        """Freeze the current circuit — netlist, notes and block library — as a version."""
+        circuit = self.repo.load_circuit(project, circuit_name)
+        if circuit is None:
+            raise ValueError(f"unknown circuit: {circuit_name}")
+        return self.repo.save_version(
+            project, circuit_name, circuit.to_storage(), circuit.notes or "",
+            self.repo.load_bloques(project, circuit_name), str(label),
+            datetime.now(timezone.utc).replace(microsecond=0).isoformat(), keep=keep)
+
+    def list_versions(self, project: str, circuit_name: str) -> list[dict]:
+        """``[{version, label, timestamp, componentes, hojas}]``, newest first."""
+        from academic_core.domain.engineering.circuits.bloques import (
+            biblioteca_de_json,
+        )
+        out: list[dict] = []
+        for row in self.repo.list_versions(project, circuit_name):
+            try:
+                n = len(Circuit.from_storage(row["netlist"], circuit_name).components)
+            except Exception:
+                n = 0
+            out.append({"version": row["version"], "label": row["label"],
+                        "timestamp": row["timestamp"], "componentes": n,
+                        "hojas": len(biblioteca_de_json(row["bloques"] or "[]"))})
+        return out
+
+    def restore_version(self, project: str, circuit_name: str, version: int) -> Circuit:
+        """Make a stored version the current circuit again (notes and library included)."""
+        row = self.repo.get_version(project, circuit_name, version)
+        if row is None:
+            raise ValueError(f"unknown version: {version}")
+        circuit = Circuit.from_storage(row["netlist"], circuit_name)
+        self.repo.save_circuit(project, circuit, row["notes"] or "", row["bloques"] or "[]")
+        return circuit
+
+    def compare_version(self, project: str, circuit_name: str, version: int) -> tuple[str, ...]:
+        """Differences between a stored version and the current circuit, in plain words."""
+        from academic_core.domain.engineering.circuits.bloques import compara_circuitos
+        row = self.repo.get_version(project, circuit_name, version)
+        if row is None:
+            raise ValueError(f"unknown version: {version}")
+        viejo = Circuit.from_storage(row["netlist"], circuit_name)
+        actual = self.repo.load_circuit(project, circuit_name)
+        if actual is None:
+            raise ValueError(f"unknown circuit: {circuit_name}")
+        return compara_circuitos(viejo, actual)
 
     def simulate_circuit(self, project: str, circuit_name: str,
                          analyses: tuple[Any, ...] = ("op",),

@@ -310,8 +310,29 @@ def compara(a: SubSheet, b: SubSheet) -> tuple[str, ...]:
             out.append(f"pin añadido: {n} ({ib[n]})")
         elif ia[n] != ib[n]:
             out.append(f"pin movido: {n} ({ia[n]} → {ib[n]})")
-    ca = {c.ref.upper(): c for c in a.circuito.components}
-    cb = {c.ref.upper(): c for c in b.circuito.components}
+    out.extend(_diferencias_componentes(a.circuito, b.circuito))
+    if a.notas != b.notas:
+        out.append("notas cambiadas")
+    return tuple(out)
+
+
+def compara_circuitos(a: Circuit, b: Circuit) -> tuple[str, ...]:
+    """Diferencias entre dos circuitos (netlist y notas), en lenguaje llano.
+
+    Es la parte «de dentro» de :func:`compara`, expuesta para versiones de un
+    circuito que no es una hoja (versionado ligero de §7.12).
+    """
+    out = _diferencias_componentes(a, b)
+    if a.notes != b.notes:
+        out.append("notas cambiadas")
+    return tuple(out)
+
+
+def _diferencias_componentes(a: Circuit, b: Circuit) -> list[str]:
+    """Altas, bajas, renombrados y cambios de las piezas de dos circuitos."""
+    out: list[str] = []
+    ca = {c.ref.upper(): c for c in a.components}
+    cb = {c.ref.upper(): c for c in b.components}
     quitados = {r: ca[r] for r in ca if r not in cb}
     anadidos = {r: cb[r] for r in cb if r not in ca}
     renombrados = _casa_renombrados(quitados, anadidos)
@@ -328,9 +349,7 @@ def compara(a: SubSheet, b: SubSheet) -> tuple[str, ...]:
     for r in sorted(set(ca) & set(cb)):
         if _firma(ca[r]) != _firma(cb[r]):
             out.append(f"componente cambiado: {r}")
-    if a.notas != b.notas:
-        out.append("notas cambiadas")
-    return tuple(out)
+    return out
 
 
 def _casa_renombrados(quitados: dict, anadidos: dict) -> list[tuple[str, str]]:
@@ -493,4 +512,4 @@ def _interfaz_geometrica(circuito: Circuit, dentro: set[str],
 
 __all__ = ["SubSheet", "LIMITE_PROFUNDIDAD", "subckt_text", "aplanar",
            "redes_frontera", "agrupa", "desagrupa", "compara",
-           "biblioteca_a_json", "biblioteca_de_json"]
+           "compara_circuitos", "biblioteca_a_json", "biblioteca_de_json"]

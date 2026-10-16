@@ -1,5 +1,16 @@
 # Changelog
 
+## 2026-10-16 — Circuits CI-4 §7.12 ola 6: versiones ligeras del circuito
+
+Cierra el límite «sin versionado» que arrastraban las olas 4 y 5: un circuito se puede **fotografiar**, **ver qué cambió** y **volver a una versión**. Es el versionado ligero de §7.12 y, a la vez, la **IU de `compara`**.
+
+- **Una versión es una foto completa, no un delta.** Migración 023 (`circuit_versions`) guarda netlist, notas y biblioteca de hojas con número (`max+1`), etiqueta y fecha. Restaurar reescribe el circuito actual con esa foto; no hay que reproducir una cadena de cambios.
+- **Es ligero.** El número sale de `max+1` y las más antiguas se **podan** (por defecto las 50 últimas: una copia de seguridad, no un control de versiones). Restaurar **no** borra la historia: el número sigue creciendo y se puede volver atrás de la vuelta atrás.
+- **`compara_circuitos` es la parte de dentro de `compara`.** La comparación de dos netlists (altas, bajas, renombrados inequívocos, cambios y notas) se extrae de `compara(a, b)` de bloques y esta la reutiliza: dos versiones de un circuito se comparan con **el mismo criterio** que dos de una hoja.
+- **En el editor.** Botones «Guardar versión» y «Versiones…»; el diálogo (`ui/versions.py`) lista las fotos (n.º, etiqueta, fecha, tamaño), **compara** la elegida con la actual (`compara_circuitos`) y **restaura** la elegida, sin lógica de dominio (recibe las filas y una función `comparar`).
+- **Límites que quedan**: salidas BOM/netlist/informe (§7.9), cable explícito (A4) y (menor) comparar dos versiones entre sí, no solo una con la actual.
+- 6 pruebas de UI (`tests/test_circuit_versions_ui.py`), 3 de persistencia (`tests/test_eng_persist.py`: guardar→comparar→restaurar, poda y la foto conserva la biblioteca) y 2 de dominio (`tests/test_circuits_bloques_edicion.py`, `compara_circuitos`); `test_migration.py` fija 23 migraciones, `test_persistence.py` deja de llevar la cuenta a mano y `test_ux_dialogs.py` gana copia para «Bloque»/«Transformar»/«Versión». Lote de bloques/CI-3/CI-4/lienzo/editor/arquitectura/seguridad/UX-UI/diálogos/persistencia/migración verde (352). Gate `GATE-CIRCUITS-LAB-CI4-6.md`.
+
 ## 2026-10-16 — Circuits CI-4 §7.7 ola 5: los bloques en el editor
 
 Cierra el límite «sin UI todavía» que dejó la ola 3 (y el costado de UI de la anidación): los bloques llegan al panel y **persisten**.

@@ -26,12 +26,13 @@ from academic_core.domain.engineering.circuits import bloques as B
 from academic_core.domain.engineering.circuits import dibujo as D
 from academic_core.domain.engineering.circuits import editor as E
 from academic_core.ui.canvas import Selection
-from academic_core.ui.dialogs import prompt_form
+from academic_core.ui.dialogs import information, prompt_form
 from academic_core.ui.schematic import SchematicPage, TransformPage
 from academic_core.ui.errors import show_ui_error
 from academic_core.ui.state import UiState
 from academic_core.ui.state_store import schematic_style, set_schematic_style
 from academic_core.ui.theme import apply_status_style, current_tokens
+from academic_core.ui.versions import VersionsDialog
 from academic_core.ui.workspace import EmptyState, HintList, KeyValueList, Metric, Panel
 
 COMPONENT_COLUMNS = ("Ref", "Tipo", "Valor", "Pines")
@@ -146,6 +147,14 @@ class EngineeringPanel(QWidget):
         self.crumb = QLabel("")
         self.crumb.setProperty("role", "crumb-current")
         edit.addWidget(self.crumb)
+        edit.addSpacing(12)
+        self.btn_snapshot = QPushButton("Guardar versión")
+        self.btn_versions = QPushButton("Versiones…")
+        for b, tip in ((self.btn_snapshot, "Guardar una copia del circuito para poder volver a ella"),
+                       (self.btn_versions, "Ver las copias guardadas: comparar con la actual o restaurar")):
+            b.setProperty("class", "subtle")
+            b.setToolTip(tip)
+            edit.addWidget(b)
         edit.addStretch(1)
         root.addLayout(edit)
 
@@ -260,6 +269,8 @@ class EngineeringPanel(QWidget):
         self.btn_ungroup.clicked.connect(self._desagrupa)
         self.btn_enter.clicked.connect(self._enter_block)
         self.btn_exit.clicked.connect(self._exit_block)
+        self.btn_snapshot.clicked.connect(self._snapshot)
+        self.btn_versions.clicked.connect(self._versions)
         # Scoped to the schematic page: the netlist editor keeps its own Ctrl+A/C/V/X.
         self._edit_shortcuts: list[QShortcut] = []
         for seq, slot in (("Ctrl+Z", self._undo), ("Ctrl+Y", self._redo),
@@ -288,6 +299,8 @@ class EngineeringPanel(QWidget):
         self.btn_new_ckt.setEnabled(bool(self.project))
         self.btn_add_comp.setEnabled(bool(self.project and self.circuit_name))
         self.btn_equiv.setEnabled(bool(self.project and self.circuit_name))
+        self.btn_snapshot.setEnabled(bool(self.project and self.circuit_name))
+        self.btn_versions.setEnabled(bool(self.project and self.circuit_name))
         for b, tip in ((self.btn_new_ckt, "Elige o crea primero un proyecto"),
                        (self.btn_add_comp, "Elige primero un circuito"),
                        (self.btn_equiv, "Elige un circuito primero")):
@@ -689,6 +702,63 @@ class EngineeringPanel(QWidget):
             self._ruta.pop()
             self.schematic.canvas.clear_selection()
             self._refresh_detail()
+
+    # -- versiones ligeras del circuito (§7.12) ---------------------------------------------
+    def _snapshot(self) -> None:
+        """Freeze the circuit as it stands now (netlist, notes and library)."""
+        if not (self.project and self.circuit_name):
+            return
+        v = prompt_form(self, "Versión", [("label", "Etiqueta (opcional)", "", "text")],
+                        context="Se guarda una copia del circuito tal como está ahora.",
+                        primary="Guardar versión")
+        if v is None:
+            return
+        try:
+            n = self.eng.snapshot_circuit(self.project, self.circuit_name,
+                                          str(v["label"]).strip())
+        except Exception as e:
+            show_ui_error(self, e, "Guardar versión")
+            return
+        information(self, "Versión guardada",
+                    f"Guardada la versión v{n} de «{self.circuit_name}».")
+
+    def _versions(self) -> None:
+        """List the stored versions; compare one with the present or make it current again."""
+        if not (self.project and self.circuit_name):
+            return
+        project, nombre = self.project, self.circuit_name
+        try:
+            rows = self.eng.list_versions(project, nombre)
+        except Exception as e:
+            show_ui_error(self, e, "Versiones")
+            return
+        if not rows:
+            information(self, "Versiones",
+                        "Todavía no hay versiones guardadas de este circuito.")
+            return
+
+        def comparar(version: int) -> tuple[str, ...]:
+            try:
+                return self.eng.compare_version(project, nombre, version)
+            except Exception as e:  # el diálogo nunca debe romper por una comparación
+                return (f"no se pudo comparar: {e}",)
+
+        dlg = VersionsDialog(self, rows, comparar=comparar)
+        dlg.exec()
+        if dlg.action != "restore" or dlg.selected_version is None:
+            return
+        try:
+            self.eng.restore_version(project, nombre, dlg.selected_version)
+        except Exception as e:
+            show_ui_error(self, e, "Restaurar versión")
+            return
+        self._invalidate_history()
+        self._ruta = []
+        self._bloques = self.eng.load_bloques(project, nombre)
+        self.schematic.canvas.clear_selection()
+        self._refresh_detail()
+        information(self, "Versión restaurada",
+                    f"El circuito «{nombre}» vuelve a la versión v{dlg.selected_version}.")
 
     def _sch_place(self, ctype: str, gx: int, gy: int) -> None:
         spec = self.eng.component_spec(ctype)

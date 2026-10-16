@@ -88,3 +88,55 @@ def test_block_library_persists_and_survives_other_saves(tmp_path):
     assert set(core.engineering.load_bloques("lab1", "divisor")) == {"etapa"}
     core2 = _app(tmp_path)
     assert set(core2.engineering.load_bloques("lab1", "divisor")) == {"etapa"}
+
+
+def _sin_r2():
+    c = Circuit("divisor")
+    c.add(Component("V1", "V", Q("5 V"), {"+": "IN", "-": "0"}))
+    c.add(Component("R1", "R", Q("10 kohm"), {"1": "IN", "2": "OUT"}))
+    return c
+
+
+def test_circuit_versions_snapshot_compare_restore(tmp_path):
+    core = _app(tmp_path)
+    core.engineering.create_project("lab1")
+    core.engineering.save_circuit("lab1", _divider())
+    v1 = core.engineering.snapshot_circuit("lab1", "divisor", "completo")
+    assert v1 == 1
+
+    core.engineering.save_circuit("lab1", _sin_r2())   # se quita R2
+    filas = core.engineering.list_versions("lab1", "divisor")
+    assert [f["version"] for f in filas] == [1]
+    assert filas[0]["label"] == "completo" and filas[0]["componentes"] == 3
+    assert core.engineering.compare_version("lab1", "divisor", 1) == ("componente quitado: R2",)
+
+    core.engineering.restore_version("lab1", "divisor", 1)
+    assert core.engineering.repo.load_circuit("lab1", "divisor").to_netlist() == \
+        _divider().to_netlist()
+    # Los números siguen creciendo tras restaurar (una versión es una foto, no un contador).
+    assert core.engineering.snapshot_circuit("lab1", "divisor") == 2
+
+
+def test_versions_are_pruned_to_the_newest(tmp_path):
+    core = _app(tmp_path)
+    core.engineering.create_project("lab1")
+    core.engineering.save_circuit("lab1", _divider())
+    for _ in range(5):
+        core.engineering.snapshot_circuit("lab1", "divisor", keep=3)
+    assert [f["version"] for f in core.engineering.list_versions("lab1", "divisor")] == [5, 4, 3]
+
+
+def test_a_snapshot_keeps_the_block_library(tmp_path):
+    from academic_core.domain.engineering.circuits.bloques import (
+        agrupa, biblioteca_a_json,
+    )
+    core = _app(tmp_path)
+    core.engineering.create_project("lab1")
+    padre, hoja = agrupa(_divider(), {"R2"}, "etapa")
+    core.engineering.save_circuit("lab1", padre, bloques=biblioteca_a_json({"etapa": hoja}))
+    core.engineering.snapshot_circuit("lab1", "divisor", "con bloque")
+    # vaciar la biblioteca y restaurar la foto la devuelve
+    core.engineering.save_circuit("lab1", padre, bloques="[]")
+    assert core.engineering.load_bloques("lab1", "divisor") == {}
+    core.engineering.restore_version("lab1", "divisor", 1)
+    assert set(core.engineering.load_bloques("lab1", "divisor")) == {"etapa"}

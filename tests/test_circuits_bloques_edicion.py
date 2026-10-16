@@ -21,7 +21,7 @@ from academic_core.domain.engineering.circuit import (
 )
 from academic_core.domain.engineering.circuits.bloques import (
     SubSheet, agrupa, aplanar, biblioteca_a_json, biblioteca_de_json, compara,
-    desagrupa, redes_frontera,
+    compara_circuitos, desagrupa, redes_frontera,
 )
 from academic_core.domain.engineering.circuits.contrato import EntradaInvalida
 from academic_core.domain.engineering.units import parse_quantity as q
@@ -259,6 +259,24 @@ def test_compara_mueve_un_pin_de_lado():
     b = _hoja("div", [("in", "l"), ("out", "r")],
               [comp("R1", "R", "1 kohm", {"1": "in", "2": "out"})])
     assert "pin movido: out (l → r)" in compara(a, b)
+
+
+def test_compara_circuitos_es_la_parte_de_dentro_de_compara():
+    """La misma comparación, sin interfaz: para dos versiones de un circuito."""
+    a = serie()
+    b = Circuit("serie")
+    b.add(comp("V1", "V", "9 V", {"+": "n1", "-": "0"}))
+    b.add(comp("R1", "R", "1 kohm", {"1": "n1", "2": "n3"}))
+    b.add(comp("R9", "R", "2 kohm", {"1": "n3", "2": "0"}))
+    assert compara_circuitos(a, b) == ("componente renombrado: R2 → R9",)
+    assert compara_circuitos(a, a) == ()
+
+
+def test_compara_circuitos_ve_las_notas():
+    a = serie()
+    b = serie()
+    b.notes = "otra versión"
+    assert "notas cambiadas" in compara_circuitos(a, b)
 
 
 # ---------------------------------------------------------------------------

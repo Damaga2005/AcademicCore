@@ -140,6 +140,9 @@ FORM_COPY = {
     "Project": ("Nuevo proyecto", "Reúne los circuitos que dibujas.", "Crear"),
     "Circuit": ("Nuevo circuito", "Se añade al proyecto seleccionado.", "Crear"),
     "Component": ("Añadir componente", "Se coloca en el circuito seleccionado.", "Añadir"),
+    "Bloque": ("Crear un bloque", "La selección se convierte en una hoja reutilizable.", "Agrupar"),
+    "Versión": ("Guardar una versión", "Se guarda una copia del circuito tal como está ahora.", "Guardar versión"),
+    "Transformar": ("Transformar el circuito", "Elige los datos que pide el modo de transformación.", "Transformar"),
     "Puerto": ("Equivalente Thévenin/Norton", "Nodos entre los que se ve el equivalente.", "Calcular"),
     "Calculate": ("Calcular", "Resuelve la ecuación con los datos que das.", "Calcular"),
 }
