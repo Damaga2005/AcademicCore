@@ -1,5 +1,14 @@
 # Changelog
 
+## 2026-10-15 — Circuits CI-3 ola 2: dibujo dinámico paso a paso (UI)
+
+Segunda ola de CI-3: los estados intermedios de la transformación, en el dominio, y su recorrido sobre `ui/schematic.py`, ahora como cliente del núcleo de lienzo compartido (`ui/canvas/`). El dominio gana `dibujo.pasos()`: la misma transformación como secuencia de estados COMPLETOS (paso 0 original; cada paso aplica una sustitución, con título, regla, motivo y refs resaltadas) que se cierra en el resultado certificado por el motor. La UI gana la vista «Transformar» (`TransformPage`): Anterior/Siguiente, deslizador, Reproducir/pausa con velocidad y flechas del teclado, panel «qué cambió», capas (L0/L1/L2/L5/L6), leyenda y descripción textual por paso.
+
+- El paso a paso es testigo, no un segundo motor: un `_Colector` fotografía el circuito que el propio modo va construyendo; si el último paso no coincide con `transformacion().circuito` (`to_storage`), se denuncia. Modos sin cambio de topología (fasores, dos puertos) cierran con un paso «Resultado» que transporta sus datos.
+- Resaltado sin depender del color: lo que desaparece se dibuja en tenue y discontinuo (fantasma, L6); cada paso trae su descripción textual. Movimiento reducido (`ACORE_REDUCED_MOTION`) desactiva Reproducir sin quitar la navegación.
+- Sobre el núcleo de lienzo: la vista «Transformar» reutiliza `SchematicView` con `read_only` (dibuja estados, no edita), capas conmutables (`set_layers`) y resaltado/fantasmas (`set_highlight`); un nombre de capa desconocido se ignora. La vista se apila y se refresca desde `EngineeringPanel` (vista «Transformar», `_current_circuit` = el circuito congelado que se edita).
+- 24 pruebas nuevas (`tests/test_circuits_ci3_ui.py`, dominio + UI sobre el panel real); `test_circuits_ci3.py` (30), CI-4, `test_schematic_editor.py`, `test_ux_engineering.py` y `test_architecture.py` siguen verdes. Gate `GATE-CIRCUITS-LAB-CI3-2.md`. Límites: sin morphing; L3/L4/L7/L8–L12 y modos tutor/examen pendientes.
+
 ## 2026-10-15 — Circuits CI-4 (A1 ola 2): el símbolo fino del bloque
 
 Primera mitad de la ola de edición de bloques (§7.7): un bloque ya se dibuja como un símbolo de verdad, con cuerpo a la medida, rabillos, relleno y jerarquía de rótulos. Sigue **sin gestos** de edición (crear desde la selección, entrar/salir, comparar versiones).

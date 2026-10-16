@@ -21,10 +21,11 @@ from PySide6.QtWidgets import (
 )
 
 from academic_core.application import schematic as S
+from academic_core.domain.engineering.circuits import dibujo as D
 from academic_core.domain.engineering.circuits import editor as E
 from academic_core.ui.canvas import Selection
 from academic_core.ui.dialogs import prompt_form
-from academic_core.ui.schematic import SchematicPage
+from academic_core.ui.schematic import SchematicPage, TransformPage
 from academic_core.ui.errors import show_ui_error
 from academic_core.ui.state import UiState
 from academic_core.ui.state_store import schematic_style, set_schematic_style
@@ -160,7 +161,10 @@ class EngineeringPanel(QWidget):
         self.btn_view_schematic = QPushButton("Esquema")
         self.btn_view_components = QPushButton("Componentes")
         self.btn_view_netlist = QPushButton("Netlist")
-        for i, b in enumerate((self.btn_view_schematic, self.btn_view_components, self.btn_view_netlist)):
+        self.btn_view_transform = QPushButton("Transformar")
+        self.btn_view_transform.setToolTip("El circuito transformado según el modo, paso a paso")
+        for i, b in enumerate((self.btn_view_schematic, self.btn_view_components,
+                               self.btn_view_netlist, self.btn_view_transform)):
             b.setProperty("role", "section")
             b.setCheckable(True)
             self.view_group.addButton(b, i)
@@ -169,6 +173,9 @@ class EngineeringPanel(QWidget):
         self.view_stack = QStackedWidget()
         self.schematic = SchematicPage({t: n for t, n in self.eng.component_types()})
         self._wire_schematic(self.schematic.canvas)
+        self.transform = TransformPage()
+        self.transform.modo_chosen.connect(self._transform_modo)
+        self._transform_state: tuple | None = None  # (modo, params) of the last transform shown
         stored_style = schematic_style()
         if stored_style:  # remember IEC/ANSI between sessions (a view preference)
             self.schematic.canvas.set_style(stored_style)
@@ -181,7 +188,8 @@ class EngineeringPanel(QWidget):
         self.detail.setObjectName("Output")
         self.detail.setProperty("role", "mono")
         self.detail.setAccessibleName("Netlist")
-        for w in (self.empty, self.schematic, self.components_table, self.detail):
+        for w in (self.empty, self.schematic, self.components_table, self.detail,
+                  self.transform):
             self.view_stack.addWidget(w)
         view.add(self.view_stack, 1)
         body.addWidget(view, 5)
@@ -424,6 +432,13 @@ class EngineeringPanel(QWidget):
     def _invalidate_history(self) -> None:
         self._hists.pop(self._hist_key(), None)
 
+    def _current_circuit(self):
+        """The circuit the editor works on, with layout frozen so positions are real."""
+        hist = self._hists.get(self._hist_key())
+        if hist is not None:
+            return hist.actual
+        return S.freeze_layout(self.eng.repo.load_circuit(self.project, self.circuit_name))
+
     def _edit(self, fn, *args) -> bool:
         """Apply one reversible operation through the history and save the result."""
         hist = self._history()
@@ -641,6 +656,105 @@ class EngineeringPanel(QWidget):
         if v and v["name"].strip():
             self._edit(S.rename_net, net, v["name"])
 
+    # -- transform (dibujo dinámico paso a paso, §6.10) ----------------------------------------
+    def _transform_modo(self, modo: str) -> None:
+        """«Transformar…» was pressed: gather the mode's inputs and draw the steps."""
+        if not (self.project and self.circuit_name):
+            return
+        params = self._ask_transform_params(modo)
+        if params is None:  # cancelled or nothing to transform
+            return
+        self._transform_pasos(modo, **params)
+
+    def _transform_pasos(self, modo: str, **params) -> None:
+        """Compute and show the step sequence of ``modo`` for the current circuit."""
+        self._transform_state = (modo, dict(params))
+        try:
+            pasos = D.pasos(self._current_circuit(), modo, **params)
+        except Exception as e:
+            show_ui_error(self, e, "Transformar")
+            self.transform.set_pasos(())
+            self._transform_state = None
+            return
+        self.transform.set_pasos(pasos)
+
+    def _refresh_transform(self) -> None:
+        """Re-run the last transform when the circuit changed under it."""
+        if self._transform_state is not None:
+            modo, params = self._transform_state
+            self._transform_pasos(modo, **params)
+        elif self.transform.modo_actual() in ("continua", "media_banda"):
+            self._transform_pasos(self.transform.modo_actual())
+
+    def _ask_transform_params(self, modo: str) -> dict | None:
+        """Inputs a mode needs beyond the circuit. ``None`` means cancelled."""
+        circuit = self._current_circuit()
+        if modo in ("continua", "media_banda"):
+            return {}
+        if modo in ("fasores", "pequena_senal"):
+            v = prompt_form(self, "Transformar",
+                            [("f", "Frecuencia", "1 kHz", "text")],
+                            context="Una sola frecuencia para todo el esquema.",
+                            primary="Transformar")
+            return None if v is None else {"f": v["f"] or "1 kHz"}
+        if modo in ("transitorio", "conmutacion"):
+            dyn = [c.ref for c in circuit.components
+                   if c.type.upper() in ("C", "L")]
+            if not dyn:
+                show_ui_error(self, ValueError("no hay C ni L que sustituir"), "Transformar")
+                return None
+            v = prompt_form(self, "Transformar",
+                            [(f"c:{r}", f"{r} (condición inicial)", "", "text") for r in dyn],
+                            context="Tensión del C o corriente de la L en el instante (p. ej. 3 V, 2 mA).",
+                            primary="Transformar")
+            if v is None:
+                return None
+            cond = {r: v[f"c:{r}"] for r in dyn if str(v[f"c:{r}"]).strip()}
+            if modo == "conmutacion":
+                t = prompt_form(self, "Transformar", [("tramo", "Tramo", "t1", "text")],
+                                context="Nombre del tramo tras conmutar.", primary="Transformar")
+                if t is None:
+                    return None
+                return {"condiciones": cond, "tramo": t["tramo"] or "tramo"}
+            return {"condiciones": cond}
+        if modo == "thevenin":
+            choices = [(n, n) for n in sorted(circuit.nets)]
+            v = prompt_form(self, "Transformar",
+                            [("pos", "Terminal + ", choices, "combo"),
+                             ("neg", "Terminal − ", choices, "combo")],
+                            context="La red vista como Vth + Rth desde ese puerto.",
+                            primary="Transformar")
+            return None if v is None else {"polo_a": v["pos"], "polo_b": v["neg"]}
+        if modo == "dos_puertos":
+            choices = [(n, n) for n in sorted(circuit.nets)]
+            v = prompt_form(self, "Transformar",
+                            [("a1", "Puerto 1 +", choices, "combo"),
+                             ("b1", "Puerto 1 −", choices, "combo"),
+                             ("a2", "Puerto 2 +", choices, "combo"),
+                             ("b2", "Puerto 2 −", choices, "combo"),
+                             ("f", "Frecuencia", "1 kHz", "text"),
+                             ("p", "Parámetros", [(x, x) for x in ("z", "y", "h", "g", "abcd")], "combo")],
+                            context="Dos puertos: la red como cuatro números.",
+                            primary="Transformar")
+            if v is None:
+                return None
+            return {"a1": v["a1"], "b1": v["b1"], "a2": v["a2"], "b2": v["b2"],
+                    "f": v["f"] or "1 kHz", "parametros": v["p"]}
+        if modo == "diodo_tramos":
+            diodos = [c.ref for c in circuit.components
+                      if c.type.upper() == "D"]
+            if not diodos:
+                show_ui_error(self, ValueError("no hay diodos en el circuito"), "Transformar")
+                return None
+            v = prompt_form(self, "Transformar",
+                            [(f"s:{r}", f"{r} (ON/OFF/Vγ)",
+                              [("ON", "ON"), ("OFF", "OFF"), ("Vγ", "Vγ")], "combo")
+                             for r in diodos],
+                            context="Estado supuesto de cada diodo.",
+                            primary="Transformar")
+            return None if v is None else {"estados": {r: v[f"s:{r}"] for r in diodos}}
+        return {}
+
     def _equivalent(self) -> None:
         """Thevenin and Norton equivalents seen from two nets, straight from the exact engine."""
         if not self.project or not self.circuit_name:
@@ -684,6 +798,9 @@ class EngineeringPanel(QWidget):
             self.view_stack.setCurrentWidget(self.detail)
         elif self.btn_view_components.isChecked():
             self.view_stack.setCurrentWidget(self.components_table)
+        elif self.btn_view_transform.isChecked():
+            self.view_stack.setCurrentWidget(self.transform)
+            self._refresh_transform()
         else:
             self.view_stack.setCurrentWidget(self.schematic)
 

@@ -10,18 +10,24 @@ edits) and saves.
 Since CI-4 ola 2 it is a *client* of the shared canvas core (``academic_core.ui.canvas``): the
 viewport, the spatial index, the selection set, the orthogonal router and the symbol styles come
 from there, so DL-3 can reuse them. The core knows nothing of resistors; this module does.
+
+Since CI-3 ola 2 the same canvas also draws *transformations*: the ``TransformPage`` walks the
+step sequence the domain hands it (``circuits.dibujo.pasos``), and ``SchematicView`` gains
+drawing layers, per-step highlights and vanished-part ghosts. The transform canvas is read-only:
+it draws states, it never edits them.
 """
 
 from __future__ import annotations
 
 import math
 
-from PySide6.QtCore import QPointF, QRectF, QSize, Qt, Signal
+from PySide6.QtCore import QPointF, QRectF, QSize, Qt, QTimer, Signal
 from PySide6.QtGui import (
     QColor, QFont, QFontMetricsF, QIcon, QPainter, QPainterPath, QPen, QPixmap, QPolygonF,
 )
 from PySide6.QtWidgets import (
-    QButtonGroup, QFrame, QLabel, QPushButton, QScrollArea, QVBoxLayout, QWidget,
+    QButtonGroup, QCheckBox, QComboBox, QFrame, QHBoxLayout, QLabel, QListWidget,
+    QPushButton, QScrollArea, QSlider, QVBoxLayout, QWidget,
 )
 
 from academic_core.application import schematic as S
@@ -260,6 +266,7 @@ class SchematicView(QWidget):
     edit_requested = Signal(str)                   # double click: change value / model
     rename_net_requested = Signal(str)             # net name
     selection_changed = Signal(object)             # frozenset of refs
+    navegar = Signal(int)                          # read-only view: step -1 / +1
     tool_changed = Signal(str)
     hint = Signal(str)
 
@@ -271,6 +278,13 @@ class SchematicView(QWidget):
         self.selection = Selection()               # multi-selection of refs (canvas core)
         self.style = get_style(None)               # IEC by default (D5)
         self.voltages: dict[str, str] = {}         # net -> "2.5 V", shown after a run
+        self.read_only = False                     # the transform view draws but does not edit
+        self.highlights: dict[str, str] = {}       # ref -> changed|new|removed (transform view)
+        self.ghosts: list = []                     # [(ctype, pos, ref, reason)] drawn faint (L6)
+        self.layers: dict[str, bool] = {           # toggleable drawing layers (§6.8.1)
+            "esquema": True, "valores": True, "redes": True,
+            "sustituciones": True, "fantasmas": False,
+        }
         self.viewport = Viewport(grid=GRID)
         self._index = SpatialIndex(cell=8.0)
         self._drag: tuple[QPointF, dict[str, tuple[int, int, int]]] | None = None
@@ -307,6 +321,19 @@ class SchematicView(QWidget):
 
     def set_voltages(self, voltages: dict[str, str]) -> None:
         self.voltages = dict(voltages)
+        self.update()
+
+    def set_highlight(self, highlights: dict | None = None,
+                      ghosts: list | None = None) -> None:
+        """Refs of the current step (``ref -> role``) and the ghosts it left (L5/L6)."""
+        self.highlights = dict(highlights or {})
+        self.ghosts = list(ghosts or [])
+        self.update()
+
+    def set_layers(self, **layers) -> None:
+        """Toggle drawing layers by name; unknown names are ignored (§6.8.1)."""
+        self.layers.update({k: bool(v) for k, v in layers.items()
+                            if k in self.layers})
         self.update()
 
     def set_style(self, style: str | SymbolStyle) -> None:
@@ -574,64 +601,86 @@ class SchematicView(QWidget):
         vis = self.viewport.visible_grid_box(self.width(), self.height()).padded(2.0)
         visible = self._visible_refs(vis)
         # wires: one orthogonal chain per net; ground is drawn as symbols instead
-        p.setPen(QPen(ink, 2, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap, Qt.PenJoinStyle.RoundJoin))
-        for net, members in nets.items():
-            pts = sorted({pins[m] for m in members})
-            if not pts or not Bounds.of(pts).intersects(vis):
-                continue
-            if net == S.GROUND:
-                for gx, gy in pts:
-                    p.save(); p.translate(self.to_px(gx, gy)); ground_symbol(p, self.u); p.restore()
-                continue
-            for a, b in zip(pts, pts[1:]):
-                p.drawPolyline(QPolygonF([self.to_px(*pt) for pt in orthogonal(a, b)]))
-            if len(pts) >= 3:
-                p.setBrush(ink)
-                for pt in pts:
-                    p.drawEllipse(self.to_px(*pt), 3, 3)
-                p.setBrush(Qt.BrushStyle.NoBrush)
+        if self.layers["esquema"]:
+            p.setPen(QPen(ink, 2, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap, Qt.PenJoinStyle.RoundJoin))
+            for net, members in nets.items():
+                pts = sorted({pins[m] for m in members})
+                if not pts or not Bounds.of(pts).intersects(vis):
+                    continue
+                if net == S.GROUND:
+                    if self.layers["redes"]:
+                        for gx, gy in pts:
+                            p.save(); p.translate(self.to_px(gx, gy)); ground_symbol(p, self.u); p.restore()
+                    continue
+                for a, b in zip(pts, pts[1:]):
+                    p.drawPolyline(QPolygonF([self.to_px(*pt) for pt in orthogonal(a, b)]))
+                if len(pts) >= 3:
+                    p.setBrush(ink)
+                    for pt in pts:
+                        p.drawEllipse(self.to_px(*pt), 3, 3)
+                    p.setBrush(Qt.BrushStyle.NoBrush)
         # components
-        for c in self.circuit.components:
-            ref = c.ref.upper()
-            if visible is not None and ref not in visible:
-                continue
-            x, y, rot = self.layout[ref]
-            chosen = self.selection.has(ref)
-            p.save()
-            p.translate(self.to_px(x, y))
-            p.rotate(rot)
-            mir = S.mirror_of(c)
-            if mir == "h":
-                p.scale(-1, 1)
-            elif mir == "v":
-                p.scale(1, -1)
-            pen = QPen(accent if chosen else ink, 2.4 if chosen else 2)
-            p.setPen(pen)
-            es_bloque = c.type.upper() == S.BLOCK
-            if es_bloque:
-                p.setBrush(QColor(tk.hairline))   # a faint sheet fill inside the body
-            draw_symbol(p, c.type, self.u, str((c.parameters or {}).get("polarity", "")),
-                        style=self.style,
-                        iface=S.block_interface(c) if es_bloque else None)
-            p.restore()
-            p.setFont(label_font)
-            if es_bloque:
-                self._draw_block(p, c, label_font, pen, accent if chosen else ink, dim)
-                continue
-            pp = S.pin_positions(c, self.layout[ref]).values()
-            vertical = (max(v[1] for v in pp) - min(v[1] for v in pp)) > (max(v[0] for v in pp) - min(v[0] for v in pp))
-            centre = self.to_px(x, y)
-            ref_at = centre + (QPointF(self.u * 1.5, -self.u * 0.2) if vertical else QPointF(-self.u * 0.6, -self.u * 1.0))
-            sub_at = ref_at + (QPointF(0, self.u * 0.8) if vertical else QPointF(0, self.u * 2.4))
-            p.setPen(accent if chosen else ink)
-            p.drawText(ref_at, ref)
-            sub = c.value.compact() if c.value is not None else str((c.parameters or {}).get("polarity", ""))
-            if sub:
-                p.setPen(dim)
-                p.drawText(sub_at, sub)
+        if self.layers["esquema"]:
+            for c in self.circuit.components:
+                ref = c.ref.upper()
+                if visible is not None and ref not in visible:
+                    continue
+                x, y, rot = self.layout[ref]
+                chosen = self.selection.has(ref)
+                role = self.highlights.get(ref) if self.layers["sustituciones"] else None
+                if role == "new":
+                    col = QColor(tk.success_ink)
+                elif role in ("changed", "focus"):
+                    col = accent
+                elif role == "removed":
+                    col = QColor(tk.idle_ink)
+                else:
+                    col = accent if chosen else ink
+                p.save()
+                p.translate(self.to_px(x, y))
+                p.rotate(rot)
+                mir = S.mirror_of(c)
+                if mir == "h":
+                    p.scale(-1, 1)
+                elif mir == "v":
+                    p.scale(1, -1)
+                pen = QPen(col, 2.4 if (chosen or role) else 2)
+                p.setPen(pen)
+                es_bloque = c.type.upper() == S.BLOCK
+                if es_bloque:
+                    p.setBrush(QColor(tk.hairline))   # a faint sheet fill inside the body
+                draw_symbol(p, c.type, self.u, str((c.parameters or {}).get("polarity", "")),
+                            style=self.style,
+                            iface=S.block_interface(c) if es_bloque else None)
+                p.restore()
+                p.setFont(label_font)
+                if es_bloque:
+                    self._draw_block(p, c, label_font, pen, col, dim)
+                    continue
+                pp = S.pin_positions(c, self.layout[ref]).values()
+                vertical = (max(v[1] for v in pp) - min(v[1] for v in pp)) > (max(v[0] for v in pp) - min(v[0] for v in pp))
+                centre = self.to_px(x, y)
+                ref_at = centre + (QPointF(self.u * 1.5, -self.u * 0.2) if vertical else QPointF(-self.u * 0.6, -self.u * 1.0))
+                sub_at = ref_at + (QPointF(0, self.u * 0.8) if vertical else QPointF(0, self.u * 2.4))
+                p.setPen(col)
+                p.drawText(ref_at, ref)
+                sub = c.value.compact() if c.value is not None else str((c.parameters or {}).get("polarity", ""))
+                if sub and self.layers["valores"]:
+                    p.setPen(dim)
+                    p.drawText(sub_at, sub)
+        # ghosts: the parts this step removed, faint and dashed (never colour alone)
+        if self.layers["fantasmas"]:
+            for gh in self.ghosts:
+                ctype, pos = gh[0], gh[1]
+                p.save()
+                p.translate(self.to_px(pos[0], pos[1]))
+                p.rotate(pos[2])
+                p.setPen(QPen(QColor(tk.idle_ink), 1.6, Qt.PenStyle.DashLine))
+                draw_symbol(p, ctype, self.u, "", style=self.style)
+                p.restore()
         # pins and net names
         named_done = set()
-        for (ref, pin), (gx, gy) in pins.items():
+        for (ref, pin), (gx, gy) in (pins.items() if self.layers["esquema"] else ()):
             if not vis.contains(gx, gy):
                 continue
             comp = next(c for c in self.circuit.components if c.ref.upper() == ref)
@@ -643,7 +692,8 @@ class SchematicView(QWidget):
             p.setBrush(accent if hot else (ink if wired else QColor(tk.card)))
             p.drawEllipse(where, 4 if hot else 3, 4 if hot else 3)
             p.setBrush(Qt.BrushStyle.NoBrush)
-            if net not in named_done and net != S.GROUND and not S.is_auto_net(net):
+            if (self.layers["redes"] and net not in named_done and net != S.GROUND
+                    and not S.is_auto_net(net)):
                 named_done.add(net)
                 p.setFont(label_font)
                 p.setPen(accent)
@@ -702,6 +752,8 @@ class SchematicView(QWidget):
             return
         if e.button() == Qt.MouseButton.LeftButton and self._minimap_jump(pt):
             self._minimap_drag = True
+            return
+        if self.read_only:
             return
         if self.circuit is None:
             return
@@ -811,7 +863,7 @@ class SchematicView(QWidget):
         self.update()
 
     def mouseDoubleClickEvent(self, e) -> None:  # noqa: N802 - Qt override
-        if self.circuit is None or self.tool != "select":
+        if self.read_only or self.circuit is None or self.tool != "select":
             return
         pin = self._pin_at(e.position())
         if pin:
@@ -836,6 +888,12 @@ class SchematicView(QWidget):
         self.update()
 
     def keyPressEvent(self, e) -> None:  # noqa: N802 - Qt override
+        if self.read_only:
+            step = {Qt.Key.Key_Left: -1, Qt.Key.Key_Up: -1,
+                    Qt.Key.Key_Right: +1, Qt.Key.Key_Down: +1}.get(e.key())
+            if step:
+                self.navegar.emit(step)
+            return
         if e.key() == Qt.Key.Key_Escape:
             self._wire_from = None
             self.set_tool("select")
@@ -1004,3 +1062,252 @@ class SchematicPage(QWidget):
         self.canvas.set_style(style_id)
         self.palette.sync_style(style_id)
         self.style_chosen.emit(style_id)
+
+
+# -- the transform page (§6.10: paso a paso) --------------------------------------------------
+LAYER_LABELS = (
+    ("esquema", "L0 Esquema", True),
+    ("valores", "L1 Valores", True),
+    ("redes", "L2 Redes", True),
+    ("sustituciones", "L5 Sustituciones", True),
+    ("fantasmas", "L6 Fantasmas", False),
+)
+SPEEDS = (("0,5×", 1600), ("1×", 800), ("2×", 400))
+
+
+class TransformPage(QWidget):
+    """El dibujo de un modo, recorrido paso a paso (§6.10).
+
+    No analiza nada: dibuja los estados que el panel le entrega
+    (``set_pasos``) y deja avanzar/retroceder. Cada paso es un estado
+    completo, así que volver atrás es dibujar el anterior, sin re-calcular.
+    """
+
+    modo_chosen = Signal(str)
+    step_changed = Signal(int)
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        import os
+
+        from academic_core.domain.engineering.circuits import dibujo as D
+        self._dibujo = D
+        self.pasos: tuple = ()
+        self.index = 0
+        self.reduced_motion = bool(os.environ.get("ACORE_REDUCED_MOTION"))
+
+        root = QHBoxLayout(self)
+        root.setContentsMargins(0, 0, 0, 0)
+        root.setSpacing(10)
+
+        self.canvas = SchematicView()
+        self.canvas.read_only = True
+        self.canvas.setAccessibleName("Transformación paso a paso")
+
+        right = QVBoxLayout()
+        right.setSpacing(6)
+        picker = QHBoxLayout()
+        picker.addWidget(QLabel("Modo"))
+        self.modo = QComboBox()
+        self.modo.setAccessibleName("Modo de análisis")
+        for m in D.MODOS:
+            self.modo.addItem(f"{m} — {D.LEYENDAS[m]}", m)
+        picker.addWidget(self.modo, 1)
+        right.addLayout(picker)
+        self.legend = QLabel(D.LEYENDAS[D.MODOS[0]])
+        self.legend.setObjectName("CardStatus")
+        self.legend.setWordWrap(True)
+        right.addWidget(self.legend)
+
+        self.steps = QListWidget()
+        self.steps.setObjectName("StepsList")
+        self.steps.setAccessibleName("Qué cambió")
+        self.steps.setMinimumWidth(300)
+        right.addWidget(self.steps, 1)
+
+        ctrl = QHBoxLayout()
+        self.btn_prev = QPushButton("◀ Anterior")
+        self.btn_next = QPushButton("Siguiente ▶")
+        self.btn_play = QPushButton("Reproducir")
+        self.btn_calc = QPushButton("Transformar…")
+        self.btn_calc.setProperty("class", "primary")
+        for b in (self.btn_prev, self.btn_next, self.btn_play, self.btn_calc):
+            b.setProperty("role", "section")
+        ctrl.addWidget(self.btn_prev)
+        ctrl.addWidget(self.btn_next)
+        ctrl.addWidget(self.btn_play)
+        ctrl.addWidget(self.btn_calc)
+        self.speed = QComboBox()
+        self.speed.setAccessibleName("Velocidad")
+        for label, ms in SPEEDS:
+            self.speed.addItem(label, ms)
+        self.speed.setCurrentIndex(1)
+        ctrl.addWidget(self.speed)
+        right.addLayout(ctrl)
+
+        self.slider = QSlider(Qt.Orientation.Horizontal)
+        self.slider.setAccessibleName("Paso")
+        self.slider.setMinimum(0)
+        self.slider.setMaximum(0)
+        right.addWidget(self.slider)
+
+        self.descripcion = QLabel("")
+        self.descripcion.setWordWrap(True)
+        self.descripcion.setObjectName("CardStatus")
+        right.addWidget(self.descripcion)
+        self.datos = QLabel("")
+        self.datos.setWordWrap(True)
+        self.datos.setProperty("role", "key")
+        right.addWidget(self.datos)
+
+        lay = QHBoxLayout()
+        self.layers: dict[str, QCheckBox] = {}
+        for key, label, default in LAYER_LABELS:
+            cb = QCheckBox(label)
+            cb.setChecked(default)
+            cb.toggled.connect(self._layers_changed)
+            self.layers[key] = cb
+            lay.addWidget(cb)
+        lay.addStretch(1)
+        right.addLayout(lay)
+
+        root.addWidget(self.canvas, 1)
+        root.addLayout(right)
+
+        self._timer = QTimer(self)
+        self._timer.timeout.connect(lambda: self.go(self.index + 1))
+        self.modo.currentIndexChanged.connect(self._modo_changed)
+        self.btn_calc.clicked.connect(
+            lambda: self.modo_chosen.emit(self.modo_actual()))
+        self.btn_prev.clicked.connect(lambda: self.go(self.index - 1))
+        self.btn_next.clicked.connect(lambda: self.go(self.index + 1))
+        self.btn_play.clicked.connect(self._toggle_play)
+        self.slider.valueChanged.connect(self.go)
+        self.steps.currentRowChanged.connect(self._row_picked)
+        self.speed.currentIndexChanged.connect(self._speed_changed)
+        self.canvas.navegar.connect(self.go)
+        self._apply_layers()
+        if self.reduced_motion:
+            self.btn_play.setToolTip("Movimiento reducido: avanza con Anterior y Siguiente")
+        self._update_controls()
+
+    # -- what the panel hands in ---------------------------------------------------------------
+    def modo_actual(self) -> str:
+        return self.modo.currentData()
+
+    def set_pasos(self, pasos) -> None:
+        """Take the step sequence for the current mode and show its first state."""
+        self._stop()
+        self.pasos = tuple(pasos or ())
+        self.steps.blockSignals(True)
+        self.steps.clear()
+        for p in self.pasos:
+            self.steps.addItem(f"{p.indice}. {p.titulo}")
+        self.steps.blockSignals(False)
+        self.legend.setText(self._dibujo.LEYENDAS.get(self.modo_actual(), ""))
+        self.slider.blockSignals(True)
+        self.slider.setMaximum(max(0, len(self.pasos) - 1))
+        self.slider.setValue(0)
+        self.slider.blockSignals(False)
+        if not self.pasos:
+            self.canvas.set_circuit(None)
+            self.descripcion.setText("Sin pasos: elige un modo.")
+            self.datos.clear()
+            self._update_controls()
+            return
+        self.go(0)
+
+    def go(self, i: int) -> None:
+        """Show step ``i`` (clamped). Going back is just showing an earlier state."""
+        if not self.pasos:
+            return
+        i = max(0, min(int(i), len(self.pasos) - 1))
+        self.index = i
+        paso = self.pasos[i]
+        self.canvas.set_circuit(paso.circuito, fit=(i == 0))
+        highs, ghosts = self._highlight(i)
+        self.canvas.set_highlight(highs, ghosts)
+        self.descripcion.setText(
+            f"{paso.titulo}\n{paso.descripcion}" if paso.sustitucion
+            else paso.titulo)
+        self.datos.setText(self._datos_texto(paso))
+        self.steps.blockSignals(True)
+        self.steps.setCurrentRow(i)
+        self.steps.blockSignals(False)
+        self.slider.blockSignals(True)
+        self.slider.setValue(i)
+        self.slider.blockSignals(False)
+        if self._timer.isActive() and i >= len(self.pasos) - 1:
+            self._stop()
+        self._update_controls()
+        self.step_changed.emit(i)
+
+    # -- helpers -------------------------------------------------------------------------------
+    def _highlight(self, i: int):
+        """Live refs of the step and the parts it made vanish (drawn as ghosts)."""
+        paso = self.pasos[i]
+        lay_cur = S.layout(paso.circuito)
+        prev = self.pasos[i - 1].circuito if i > 0 else None
+        lay_prev = S.layout(prev) if prev is not None else {}
+        highs, ghosts = {}, []
+        for ref, role in paso.resaltado:
+            if ref in lay_cur:
+                highs[ref] = role
+            elif prev is not None:
+                comp = next((c for c in prev.components
+                             if c.ref.upper() == ref), None)
+                if comp is not None and ref in lay_prev:
+                    ghosts.append((comp.type, lay_prev[ref], ref, paso.motivo))
+        return highs, ghosts
+
+    @staticmethod
+    def _datos_texto(paso) -> str:
+        if not paso.datos:
+            return ""
+        return " · ".join(f"{k}: {v}" for k, v in paso.datos.items())
+
+    def _row_picked(self, row: int) -> None:
+        if row >= 0 and row != self.index:
+            self.go(row)
+
+    def _modo_changed(self) -> None:
+        """A new mode was picked: relabel and clear until «Transformar…» is pressed."""
+        self.legend.setText(self._dibujo.LEYENDAS.get(self.modo_actual(), ""))
+        self.set_pasos(())
+        self.descripcion.setText(
+            "Pulsa «Transformar…» para verlo paso a paso.")
+
+    def _speed_changed(self) -> None:
+        if self._timer.isActive():
+            self._timer.start(self.speed.currentData())
+
+    def _layers_changed(self) -> None:
+        self._apply_layers()
+
+    def _apply_layers(self) -> None:
+        self.canvas.set_layers(**{k: cb.isChecked()
+                                  for k, cb in self.layers.items()})
+
+    def _toggle_play(self) -> None:
+        if self._timer.isActive():
+            self._stop()
+            return
+        if len(self.pasos) < 2 or self.reduced_motion:
+            return
+        if self.index >= len(self.pasos) - 1:
+            self.go(0)
+        self._timer.start(self.speed.currentData())
+        self._update_controls()
+
+    def _stop(self) -> None:
+        if self._timer.isActive():
+            self._timer.stop()
+        self._update_controls()
+
+    def _update_controls(self) -> None:
+        n = len(self.pasos)
+        self.btn_prev.setEnabled(n > 1 and self.index > 0)
+        self.btn_next.setEnabled(n > 1 and self.index < n - 1)
+        self.slider.setEnabled(n > 1)
+        self.btn_play.setEnabled(n > 1 and not self.reduced_motion)
+        self.btn_play.setText("Pausa" if self._timer.isActive() else "Reproducir")
