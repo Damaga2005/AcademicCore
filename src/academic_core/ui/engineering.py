@@ -21,6 +21,8 @@ from PySide6.QtWidgets import (
 )
 
 from academic_core.application import schematic as S
+from academic_core.domain.engineering.circuit import BLOCK
+from academic_core.domain.engineering.circuits import bloques as B
 from academic_core.domain.engineering.circuits import dibujo as D
 from academic_core.domain.engineering.circuits import editor as E
 from academic_core.ui.canvas import Selection
@@ -60,8 +62,10 @@ class EngineeringPanel(QWidget):
         self.state = UiState.IDLE
         self._pnames: list[str] = []
         self._cnames: list[str] = []
-        self._hists: dict = {}            # (project, circuit) -> editor.Historial
+        self._hists: dict = {}            # (project, circuit, ruta) -> editor.Historial
         self._clipboard: str = ""         # a `circuits/1` document copied from the schematic
+        self._bloques: dict = {}          # the block library of the open circuit (name -> SubSheet)
+        self._ruta: list[str] = []        # sheets entered to edit; empty = the top circuit
 
         outer = QVBoxLayout(self)
         outer.setContentsMargins(0, 0, 0, 0)
@@ -127,6 +131,21 @@ class EngineeringPanel(QWidget):
             b.setProperty("class", "subtle")
             b.setToolTip(tip)
             edit.addWidget(b)
+        edit.addSpacing(12)
+        self.btn_group = QPushButton("Agrupar")
+        self.btn_ungroup = QPushButton("Desagrupar")
+        self.btn_enter = QPushButton("Entrar")
+        self.btn_exit = QPushButton("Salir")
+        for b, tip in ((self.btn_group, "Crear un bloque (hoja reutilizable) desde la selección"),
+                       (self.btn_ungroup, "Devolver el contenido del bloque seleccionado al circuito"),
+                       (self.btn_enter, "Editar la hoja del bloque seleccionado"),
+                       (self.btn_exit, "Volver al circuito de arriba")):
+            b.setProperty("class", "subtle")
+            b.setToolTip(tip)
+            edit.addWidget(b)
+        self.crumb = QLabel("")
+        self.crumb.setProperty("role", "crumb-current")
+        edit.addWidget(self.crumb)
         edit.addStretch(1)
         root.addLayout(edit)
 
@@ -237,6 +256,10 @@ class EngineeringPanel(QWidget):
         self.btn_paste.clicked.connect(self._paste_clipboard)
         self.btn_paste_in.clicked.connect(self._paste_in_place)
         self.btn_dup.clicked.connect(self._duplicate_selection)
+        self.btn_group.clicked.connect(self._agrupa)
+        self.btn_ungroup.clicked.connect(self._desagrupa)
+        self.btn_enter.clicked.connect(self._enter_block)
+        self.btn_exit.clicked.connect(self._exit_block)
         # Scoped to the schematic page: the netlist editor keeps its own Ctrl+A/C/V/X.
         self._edit_shortcuts: list[QShortcut] = []
         for seq, slot in (("Ctrl+Z", self._undo), ("Ctrl+Y", self._redo),
@@ -286,6 +309,16 @@ class EngineeringPanel(QWidget):
             need = 1 if (code.startswith("mirror") or code.startswith("snap")) else (
                 2 if (code.startswith("align") or code.startswith("space")) else 3)
             b.setEnabled(on and n_sel >= need)
+        circ = self._view_circuit() if on else None
+        by_ref = {c.ref.upper(): c for c in circ.components} if circ else {}
+        bloques = [by_ref[r] for r in self.schematic.canvas.selected_refs
+                   if r in by_ref and by_ref[r].type.upper() == BLOCK]
+        self.btn_group.setEnabled(on and n_sel >= 1)
+        self.btn_ungroup.setEnabled(on and len(bloques) == 1)
+        hoja = (bloques[0].parameters or {}).get("sheet") if len(bloques) == 1 else None
+        self.btn_enter.setEnabled(on and len(bloques) == 1 and hoja in self._bloques)
+        self.btn_exit.setEnabled(bool(self._ruta))
+        self.crumb.setText(" / ".join(["arriba", *self._ruta]) if self._ruta else "")
 
     # -- projects ---------------------------------------------------------------------------
     def refresh_projects(self) -> None:
@@ -329,6 +362,8 @@ class EngineeringPanel(QWidget):
         i = self.projects.currentRow()
         self.project = self._pnames[i] if 0 <= i < len(self._pnames) else None
         self.circuit_name = None
+        self._bloques = {}
+        self._ruta = []
         self.circuits.clear()
         self._cnames = []
         if self.project:
@@ -367,7 +402,7 @@ class EngineeringPanel(QWidget):
         if not picked:
             return
         spec = self.eng.component_spec(picked["type"])
-        circuit = self.eng.repo.load_circuit(self.project, self.circuit_name)
+        circuit = self._view_circuit()
         fields = [("ref", "Referencia", self.eng.next_ref(circuit, spec.type), "text")]
         fields += [(f"pin:{pin}", f"{label} ({pin})", "", "text") for pin, label in spec.pins]
         if spec.value_label:
@@ -387,13 +422,15 @@ class EngineeringPanel(QWidget):
             if not all(pins.values()):
                 raise ValueError("escribe el nodo de cada terminal (0 es tierra)")
             params = self.eng.make_parameters(spec.type, raw)
-            nuevo = self.eng.add_component(self.project, self.circuit_name, spec.type, v["ref"],
-                                           v.get("value", ""), pins, params)
+            comp = self.eng.build_component(spec.type, v["ref"],
+                                            v.get("value", ""), pins, params)
         except Exception as e:
             show_ui_error(self, e, "Componente")
             return
-        nuevo = S.freeze_layout(nuevo)
-        self.eng.repo.save_circuit(self.project, nuevo)
+        base = S.freeze_layout(self._view_circuit())
+        base.add(comp)
+        nuevo = S.freeze_layout(base)
+        self._save_view(nuevo)
         hist = self._hists.get(self._hist_key())
         if hist is not None:
             hist.registra(nuevo)
@@ -415,17 +452,44 @@ class EngineeringPanel(QWidget):
 
     # -- history and clipboard ---------------------------------------------------------------
     def _hist_key(self) -> tuple:
-        return (self.project, self.circuit_name)
+        return (self.project, self.circuit_name, tuple(self._ruta))
+
+    def _view_circuit(self):
+        """The circuit being looked at/edited: the entered sheet, or the top one."""
+        if not (self.project and self.circuit_name):
+            return None
+        if self._ruta:
+            hoja = self._bloques.get(self._ruta[-1])
+            if hoja is not None:
+                return hoja.circuito
+            self._ruta = []            # the sheet vanished: go back to the top
+        return self.eng.repo.load_circuit(self.project, self.circuit_name)
+
+    def _save_view(self, nuevo) -> None:
+        """Persist the circuit being edited where it belongs (a sheet, or the top)."""
+        if self._ruta:
+            nombre = self._ruta[-1]
+            hoja = self._bloques[nombre]
+            self._bloques[nombre] = B.SubSheet(hoja.name, hoja.pins, nuevo, hoja.notas)
+            arriba = self.eng.repo.load_circuit(self.project, self.circuit_name)
+            if arriba is not None:
+                self.eng.repo.save_circuit(self.project, arriba,
+                                           bloques=B.biblioteca_a_json(self._bloques))
+        else:
+            self.eng.repo.save_circuit(self.project, nuevo,
+                                       bloques=B.biblioteca_a_json(self._bloques))
 
     def _history(self) -> E.Historial | None:
-        """The current circuit's history, created lazily from what is stored."""
+        """The view circuit's history, created lazily from what is stored."""
         if not (self.project and self.circuit_name):
             return None
         key = self._hist_key()
         hist = self._hists.get(key)
         if hist is None:
-            circuit = S.freeze_layout(self.eng.repo.load_circuit(self.project, self.circuit_name))
-            hist = E.Historial(circuit)
+            actual = self._view_circuit()
+            if actual is None:
+                return None
+            hist = E.Historial(S.freeze_layout(actual))
             self._hists[key] = hist
         return hist
 
@@ -437,7 +501,8 @@ class EngineeringPanel(QWidget):
         hist = self._hists.get(self._hist_key())
         if hist is not None:
             return hist.actual
-        return S.freeze_layout(self.eng.repo.load_circuit(self.project, self.circuit_name))
+        actual = self._view_circuit()
+        return S.freeze_layout(actual) if actual is not None else None
 
     def _edit(self, fn, *args) -> bool:
         """Apply one reversible operation through the history and save the result."""
@@ -446,7 +511,7 @@ class EngineeringPanel(QWidget):
             return False
         try:
             new = hist.aplica(fn, *args)
-            self.eng.repo.save_circuit(self.project, new)
+            self._save_view(new)
         except Exception as e:
             show_ui_error(self, e, "Componente")
             self._refresh_detail(keep_view=True)
@@ -470,13 +535,13 @@ class EngineeringPanel(QWidget):
     def _undo(self) -> None:
         hist = self._history()
         if hist is not None and hist.deshacer():
-            self.eng.repo.save_circuit(self.project, hist.actual)
+            self._save_view(hist.actual)
             self._refresh_detail(keep_view=True)
 
     def _redo(self) -> None:
         hist = self._history()
         if hist is not None and hist.rehacer():
-            self.eng.repo.save_circuit(self.project, hist.actual)
+            self._save_view(hist.actual)
             self._refresh_detail(keep_view=True)
 
     def _selected(self) -> E.Seleccion:
@@ -547,10 +612,83 @@ class EngineeringPanel(QWidget):
         except Exception as e:
             show_ui_error(self, e, title)
             return
-        self.eng.repo.save_circuit(self.project, nuevo)
+        self._save_view(nuevo)
         nuevas = {c.ref.upper() for c in nuevo.components} - antes
         self.schematic.canvas.selection = Selection(frozenset(nuevas))
         self._refresh_detail(keep_view=True)
+
+    # -- blocks: group a selection, ungroup, enter/exit the sheet (§7.7) ---------------------
+    def _block_selected(self):
+        """The single selected component, if it is a block; else None."""
+        refs = self.schematic.canvas.selected_refs
+        if len(refs) != 1:
+            return None
+        circ = self._current_circuit()
+        comp = next((c for c in circ.components if c.ref.upper() == refs[0]), None)
+        return comp if comp is not None and comp.type.upper() == BLOCK else None
+
+    def _agrupa(self) -> None:
+        """Create a reusable block (a sheet) from the selection, leaving an `X` in its place."""
+        refs = self.schematic.canvas.selected_refs
+        if not refs:
+            return
+        v = prompt_form(self, "Bloque", [("name", "Nombre", "", "text")],
+                        context="La selección se convierte en una hoja reutilizable.",
+                        primary="Agrupar")
+        if not v or not str(v["name"]).strip():
+            return
+        try:
+            nuevo, hoja = B.agrupa(self._current_circuit(), set(refs), str(v["name"]).strip())
+        except Exception as e:
+            show_ui_error(self, e, "Agrupar")
+            return
+        self._invalidate_history()
+        self._bloques[hoja.name] = hoja
+        self._save_view(nuevo)
+        self._refresh_detail()
+        vivas = {c.ref.upper() for c in nuevo.components}
+        nuevas = vivas - {r.upper() for r in refs}
+        self.schematic.canvas.selection = Selection(frozenset(nuevas))
+        self._sync_edit_actions()
+
+    def _desagrupa(self) -> None:
+        """Expand the selected block back into the circuit above it."""
+        comp = self._block_selected()
+        if comp is None:
+            return
+        hoja_nombre = (comp.parameters or {}).get("sheet")
+        hoja = self._bloques.get(hoja_nombre)
+        if hoja is None:
+            show_ui_error(self, ValueError(
+                f"no se conoce la hoja {hoja_nombre!r}"), "Desagrupar")
+            return
+        try:
+            nuevo = B.desagrupa(self._current_circuit(), comp.ref, hoja)
+        except Exception as e:
+            show_ui_error(self, e, "Desagrupar")
+            return
+        self._invalidate_history()
+        self._save_view(nuevo)
+        self.schematic.canvas.clear_selection()
+        self._refresh_detail()
+
+    def _enter_block(self) -> None:
+        """Open the sheet of the selected block for editing (a breadcrumb goes back)."""
+        comp = self._block_selected()
+        if comp is None:
+            return
+        nombre = (comp.parameters or {}).get("sheet")
+        if nombre not in self._bloques:
+            return
+        self._ruta.append(nombre)
+        self.schematic.canvas.clear_selection()
+        self._refresh_detail()
+
+    def _exit_block(self) -> None:
+        if self._ruta:
+            self._ruta.pop()
+            self.schematic.canvas.clear_selection()
+            self._refresh_detail()
 
     def _sch_place(self, ctype: str, gx: int, gy: int) -> None:
         spec = self.eng.component_spec(ctype)
@@ -618,7 +756,7 @@ class EngineeringPanel(QWidget):
 
     def _sch_edit(self, ref: str) -> None:
         """Double click: change the value, or the model parameters of a semiconductor."""
-        circuit = self.eng.repo.load_circuit(self.project, self.circuit_name)
+        circuit = self._view_circuit()
         comp = next((c for c in circuit.components if c.ref.upper() == ref), None)
         if comp is None:
             return
@@ -787,6 +925,9 @@ class EngineeringPanel(QWidget):
     def _select_circuit(self) -> None:
         i = self.circuits.currentRow()
         self.circuit_name = self._cnames[i] if 0 <= i < len(self._cnames) else None
+        self._ruta = []
+        self._bloques = (self.eng.load_bloques(self.project, self.circuit_name)
+                         if self.project and self.circuit_name else {})
         self._sync_actions()
         self._refresh_detail()
 
@@ -833,9 +974,12 @@ class EngineeringPanel(QWidget):
             if self.project:
                 self._fill_calculations()
             return
-        circuit = self.eng.repo.load_circuit(self.project, self.circuit_name)
+        circuit = self._view_circuit()
+        if circuit is None:
+            circuit = self.eng.repo.load_circuit(self.project, self.circuit_name)
         warnings = self.eng.circuit_warnings(circuit)
-        rows = [("Circuito", self.circuit_name), ("Componentes", str(len(circuit.components))),
+        rows = [("Circuito", " / ".join([self.circuit_name, *self._ruta])),
+                ("Componentes", str(len(circuit.components))),
                 ("Nodos", ", ".join(sorted(circuit.nets)) or "—"),
                 ("Topología", "; ".join(warnings) or "correcta")]
         try:
@@ -854,7 +998,7 @@ class EngineeringPanel(QWidget):
         self.detail.setPlainText(circuit.to_netlist().rstrip())
         self._fill_calculations()
         self._sync_edit_actions()
-        self.status.setText(f"{self.project} / {self.circuit_name}")
+        self.status.setText(f"{self.project} / " + " / ".join([self.circuit_name, *self._ruta]))
         self._show_view()
 
     def _fill_drc(self, circuit) -> None:

@@ -205,21 +205,34 @@ class EngineeringService:
         self.backend = S.MockSimulationBackend(payload)
 
     # -- circuits ------------------------------------------------------------------
-    def save_circuit(self, project: str, circuit: Circuit, notes: str = "") -> list[str]:
+    def save_circuit(self, project: str, circuit: Circuit, notes: str = "",
+                     bloques: str | None = None) -> list[str]:
         if self.repo.get_project(project) is None:
             raise ValueError(f"unknown project: {project}")
         warnings = circuit.validate()
-        self.repo.save_circuit(project, circuit, notes)
+        self.repo.save_circuit(project, circuit, notes, bloques)
         return warnings
+
+    def load_bloques(self, project: str, circuit_name: str):
+        """The block library of a circuit, decoded (``{}`` when it has none)."""
+        from academic_core.domain.engineering.circuits.bloques import (
+            biblioteca_de_json,
+        )
+        return biblioteca_de_json(self.repo.load_bloques(project, circuit_name))
+
+    def build_component(self, ctype: str, ref: str, value: str,
+                        pins: dict, parameters: dict | None = None) -> Component:
+        """A component from the editor form; no persistence (also usable inside a sheet)."""
+        qty = parse_quantity(value) if str(value).strip() else None
+        return Component(str(ref).strip().upper(), str(ctype).strip().upper(),
+                         qty, dict(pins), dict(parameters or {}))
 
     def add_component(self, project: str, circuit_name: str, type: str, ref: str,
                       value: str, pins: dict, parameters: dict | None = None) -> Circuit:
         circuit = self.repo.load_circuit(project, circuit_name)
         if circuit is None:
             circuit = Circuit(circuit_name)
-        qty = parse_quantity(value) if value.strip() else None
-        circuit.add(Component(ref.strip().upper(), type.strip().upper(), qty,
-                              dict(pins), dict(parameters or {})))
+        circuit.add(self.build_component(type, ref, value, pins, parameters))
         self.repo.save_circuit(project, circuit)
         return circuit
 

@@ -20,7 +20,8 @@ from academic_core.domain.engineering.circuit import (
     BLOCK, Circuit, Component, block_interface,
 )
 from academic_core.domain.engineering.circuits.bloques import (
-    SubSheet, agrupa, aplanar, compara, desagrupa, redes_frontera,
+    SubSheet, agrupa, aplanar, biblioteca_a_json, biblioteca_de_json, compara,
+    desagrupa, redes_frontera,
 )
 from academic_core.domain.engineering.circuits.contrato import EntradaInvalida
 from academic_core.domain.engineering.units import parse_quantity as q
@@ -335,3 +336,24 @@ def test_compara_no_casa_renombrados_ambiguos():
     assert "componente quitado: R1" in lineas
     assert "componente quitado: R2" in lineas
     assert "componente añadido: R3" in lineas
+
+
+# ---------------------------------------------------------------------------
+# La biblioteca de hojas va y vuelve por JSON (para persistirla)
+# ---------------------------------------------------------------------------
+def test_la_biblioteca_va_y_vuelve_por_json():
+    _, hoja = agrupa(serie(), {"R1"}, "etapa")
+    vuelta = biblioteca_de_json(biblioteca_a_json({"etapa": hoja}))
+    assert set(vuelta) == {"etapa"}
+    assert vuelta["etapa"].pins == hoja.pins
+    assert vuelta["etapa"].circuito.to_storage() == hoja.circuito.to_storage()
+    assert vuelta["etapa"].notas == hoja.notas
+
+
+def test_la_biblioteca_se_ordena_por_nombre_y_vacia_es_vacia():
+    _, r = agrupa(serie(), {"R1"}, "zeta")
+    _, s = agrupa(serie(), {"R2"}, "alfa")
+    texto = biblioteca_a_json({"zeta": r, "alfa": s})
+    assert texto.index('"alfa"') < texto.index('"zeta"')
+    assert biblioteca_de_json("") == {}
+    assert biblioteca_de_json("[]") == {}

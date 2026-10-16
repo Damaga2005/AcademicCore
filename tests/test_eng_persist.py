@@ -69,3 +69,22 @@ def test_migration_010_present(tmp_path):
     vers = [r[0] for r in sqlite3.connect(core.db.path).execute(
         "SELECT version FROM schema_version ORDER BY version")]
     assert 10 in vers
+
+
+def test_block_library_persists_and_survives_other_saves(tmp_path):
+    from academic_core.domain.engineering.circuits.bloques import (
+        agrupa, biblioteca_a_json,
+    )
+    core = _app(tmp_path)
+    core.engineering.create_project("lab1")
+    padre, hoja = agrupa(_divider(), {"R2"}, "etapa")
+    core.engineering.save_circuit("lab1", padre,
+                                  bloques=biblioteca_a_json({"etapa": hoja}))
+    lib = core.engineering.load_bloques("lab1", "divisor")
+    assert set(lib) == {"etapa"}
+    assert lib["etapa"].circuito.to_storage() == hoja.circuito.to_storage()
+    # A save that does not mention the library does not wipe it.
+    core.engineering.save_circuit("lab1", padre)
+    assert set(core.engineering.load_bloques("lab1", "divisor")) == {"etapa"}
+    core2 = _app(tmp_path)
+    assert set(core2.engineering.load_bloques("lab1", "divisor")) == {"etapa"}

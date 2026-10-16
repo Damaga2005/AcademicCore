@@ -58,10 +58,9 @@ class SubSheet:
             if lado not in _LADOS:
                 raise EntradaInvalida(
                     f"{self.name}.{n}: lado {lado!r} inválido (l|r)")
-        faltan = [n for n in nombres if n not in self.circuito.nets]
-        if faltan:
-            raise EntradaInvalida(
-                f"{self.name!r}: la interfaz nombra redes que no existen: {faltan}")
+        # Un pin es un **puerto**: existe aunque dentro no quede nada colgado de
+        # su red (p. ej. al borrar la última pieza de esa red al editar la hoja),
+        # así que no se exige que el nombre esté en `circuito.nets`.
 
     @property
     def interfaz(self) -> tuple[str, ...]:
@@ -159,6 +158,21 @@ def _aplana(destino: Circuit, circuito: Circuit, biblioteca: dict,
             mapa.setdefault(red, f"{sub}{red}")
         _aplana(destino, hoja.circuito, biblioteca, sub, limite, nivel + 1,
                 (*camino, nombre), mapa, usado)
+
+
+def biblioteca_a_json(biblioteca: dict[str, "SubSheet"]) -> str:
+    """La biblioteca de hojas como JSON (lista de `SubSheet.entrada()`)."""
+    hojas = [h.entrada() for h in sorted(biblioteca.values(), key=lambda h: h.name)]
+    return json.dumps(hojas, ensure_ascii=False)
+
+
+def biblioteca_de_json(texto: str) -> dict[str, "SubSheet"]:
+    """Reconstruye la biblioteca guardada; un JSON vacío o nulo da ``{}``."""
+    out: dict[str, SubSheet] = {}
+    for entrada in json.loads(texto or "[]"):
+        hoja = SubSheet.desde_entrada(entrada)
+        out[hoja.name] = hoja
+    return out
 
 
 def _ref_libre(tipo: str, usado: set[str]) -> str:
@@ -478,4 +492,5 @@ def _interfaz_geometrica(circuito: Circuit, dentro: set[str],
 
 
 __all__ = ["SubSheet", "LIMITE_PROFUNDIDAD", "subckt_text", "aplanar",
-           "redes_frontera", "agrupa", "desagrupa", "compara"]
+           "redes_frontera", "agrupa", "desagrupa", "compara",
+           "biblioteca_a_json", "biblioteca_de_json"]

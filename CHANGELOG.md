@@ -1,5 +1,15 @@
 # Changelog
 
+## 2026-10-16 — Circuits CI-4 §7.7 ola 5: los bloques en el editor
+
+Cierra el límite «sin UI todavía» que dejó la ola 3 (y el costado de UI de la anidación): los bloques llegan al panel y **persisten**.
+
+- **Gestos.** Botones «Agrupar» (crea la hoja desde la selección y deja el `X` seleccionado), «Desagrupar», «Entrar» (abre la hoja a editar, con breadcrumb `arriba / hoja…`) y «Salir», que se encienden cuando toca. El editor trabaja sobre **«el circuito a la vista»** (la hoja abierta o el de arriba), así que mover, borrar, cablear, girar, alinear, pegar, añadir y editar valor funcionan igual dentro de una hoja, **anidada incluida** (la biblioteca es plana).
+- **Un pin es un puerto.** Un bloque declara su interfaz y es válida aunque dentro ya no cuelgue nada de esa red (pasa al borrar la última pieza de esa red al editar la hoja). Se retira la exigencia de que el nombre del pin esté en `circuito.nets`.
+- **Biblioteca persistente.** Migración 022 (columna `bloques` en `circuits`), `save_circuit(..., bloques=…)`/`load_bloques` en el repositorio y `biblioteca_a_json`/`biblioteca_de_json` en el dominio. El guardado es un **upsert**: un cambio que no menciona la biblioteca no la borra.
+- **Límites que quedan**: versionado ligero e IU de `compara` (§7.12), cable explícito (A4) y salidas BOM/netlist/informe (§7.9).
+- 5 pruebas de UI (`tests/test_circuits_bloques_ui.py`), 1 de persistencia (`tests/test_eng_persist.py`) y 2 de dominio (`tests/test_circuits_bloques_edicion.py`, biblioteca por JSON); `test_circuits_bloques.py` gana 1 (un pin puede quedar desconectado). Lote de bloques/CI-3/CI-4/lienzo/editor/arquitectura/seguridad/UX-UI/migración verde (330). Gate `GATE-CIRCUITS-LAB-CI4-5.md`.
+
 ## 2026-10-16 — Circuits CI-4 §7.7 ola 4: el marco de la hoja y los renombrados
 
 Cierra dos límites que dejó escritos la ola 3: `desagrupa` no rehacía la colocación del bloque (rotación/reflejo) y `compara` no casaba renombrados. Sigue siendo **dominio puro**.

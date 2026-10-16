@@ -45,11 +45,28 @@ class EngineeringRepository:
         cx.commit(); cx.close()
 
     # -- circuits --------------------------------------------------------------
-    def save_circuit(self, project: str, circuit: Circuit, notes: str = "") -> None:
+    def save_circuit(self, project: str, circuit: Circuit, notes: str = "",
+                     bloques: str | None = None) -> None:
+        """Save a circuit; ``bloques`` (JSON) only touches that column when given.
+
+        The upsert keeps the block library when a save does not mention it
+        (adding a component, an undo step…), so the hierarchy is not wiped by
+        an unrelated write.
+        """
         cx = self.db.connect()
-        cx.execute("INSERT OR REPLACE INTO circuits(project, name, netlist, notes)"
-                   " VALUES (?,?,?,?)",
-                   (project, circuit.name, circuit.to_storage(), notes))
+        if bloques is None:
+            cx.execute(
+                "INSERT INTO circuits(project, name, netlist, notes) VALUES (?,?,?,?)"
+                " ON CONFLICT(project, name) DO UPDATE SET"
+                " netlist=excluded.netlist, notes=excluded.notes",
+                (project, circuit.name, circuit.to_storage(), notes))
+        else:
+            cx.execute(
+                "INSERT INTO circuits(project, name, netlist, notes, bloques)"
+                " VALUES (?,?,?,?,?) ON CONFLICT(project, name) DO UPDATE SET"
+                " netlist=excluded.netlist, notes=excluded.notes,"
+                " bloques=excluded.bloques",
+                (project, circuit.name, circuit.to_storage(), notes, bloques))
         cx.commit(); cx.close()
 
     def load_circuit(self, project: str, name: str) -> Circuit | None:
@@ -60,6 +77,14 @@ class EngineeringRepository:
         if not r:
             return None
         return Circuit.from_storage(r["netlist"], name)
+
+    def load_bloques(self, project: str, name: str) -> str:
+        """The block library of a circuit as the stored JSON (``'[]'`` if none)."""
+        cx = self.db.connect()
+        r = cx.execute("SELECT bloques FROM circuits WHERE project=? AND name=?",
+                       (project, name)).fetchone()
+        cx.close()
+        return (r["bloques"] if r and r["bloques"] else "[]")
 
     def circuits_of(self, project: str) -> list[str]:
         cx = self.db.connect()
