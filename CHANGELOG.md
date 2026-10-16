@@ -1,5 +1,18 @@
 # Changelog
 
+## 2026-10-16 — Circuits CI-2 ola 9: constructor transformado (`Z(s)` y `H(s)`, §4.11/§4.12)
+
+La ola 8 dejaba un límite explícito: **sin `s`**. Aquí se ataca. Cada elemento se lleva a su impedancia en el dominio `s` (`R → R`, `L → s·L`, `C → 1/(s·C)`) y salen la impedancia equivalente `Z(s)` y la función de transferencia `H(s)` de un divisor.
+
+- **`domain/engineering/circuits/simbolico.py`**: al álgebra mínima se le añaden el **producto** y el **cociente**, con su precedencia publicada (`*` y `/` ligan más que `//`, que liga más que `+`; el cociente parentiza el numerador compuesto y **siempre** el denominador compuesto). `equivalente_simbolico` acepta ahora R, L y C y escribe `1/(s*C1)//R1`, `R1+s*L1`, `R1+1/(s*C1)+s*L1`.
+- **`funcion_transferencia(circuito, entrada, salida, común, símbolos)`**: `H(s) = Z2/(Z1+Z2)` reduciendo `Z(entrada→salida)` y `Z(salida→común)`. La fuente que **excita** el divisor se aparta (paso «excitación») y solo se anulan las demás. Salen `1/(s*C1)/(R1+1/(s*C1))` (paso bajo RC) o `(R3//R4)/(R1+R2+R3//R4)` (escalera con paralelo final).
+- **Segundo camino independiente y exacto** (§4.12): en un `s` **real** toda impedancia (`s·L`, `1/(s·C)`) es una **resistencia**, así que el circuito transformado se vuelve resistivo y lo resuelve el motor exacto —`analyze_thevenin` para `Z`, `resolver_dc` para `H` (red excitada por una fuente de prueba de 1 V y las demás anuladas)—. Se prueba en cuatro `s` reales (de `1/80` a `800`, cerca de `0` y de `∞`); valores y puntos «redondos» (potencias de 10) para que `Decimal` no redondee, y `rel ≤ 1e-12` en el contraste.
+- **`H(s)` honesto**: la fórmula del divisor es una **hipótesis**; si el motor la desmiente (hay un tercer camino in→común), se declara `UNSUPPORTED` («la red no se comporta como un divisor»). En `Z(s)`, que sale de un cálculo exacto, una discrepancia se deja **visible** en el informe.
+- **En la UI**: la fila del diálogo «Thévenin/Norton…» pasa a llamarse **«Equivalente simbólico»** y enseña `Z(s)` también cuando hay L o C (circuitos que no tienen equivalente numérico de Thévenin).
+- **Servicio**: `EngineeringService.equivalente_simbolico` da símbolo a cada R/L/C (como antes con las R) y se añade `funcion_transferencia`; ambos devuelven `SimbolicoView` (cadenas).
+
+Comprobado contra el motor exacto en cuatro topologías de `Z` y tres divisores de `H`. Pruebas: 42 en `tests/test_circuits_simbolico.py` (20 de la ola 8 + 22 nuevas). Gate en `docs/gates/GATE-CIRCUITS-LAB-CI2-9.md`. Queda: el MNA simbólico completo (`Av0`, fuentes dependientes), la tabla/antitransformada de Laplace y el contraste a `s = jω` con `ac.frequency_response`.
+
 ## 2026-10-16 — Circuits CI-2 ola 8: equivalente simbólico serie/paralelo (§4.11)
 
 Los exámenes piden **expresiones** (`R_th = R1//R2+R3`), no solo números; el MNA numérico no las da. Primera tajada de §4.11: un motor simbólico de bolsillo que reduce una red de dos terminales con serie/paralelo y escribe el formato UPC.

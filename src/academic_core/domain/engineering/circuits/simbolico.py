@@ -1,20 +1,25 @@
 # SPDX-License-Identifier: MIT
-"""§4.11 (primera tajada): reducción simbólica serie/paralelo y formato «//».
+"""§4.11/§4.12: cálculo simbólico de circuitos — impedancias en `s` y `H(s)`.
 
 El MNA numérico (`mna/solver.py`) resuelve con `Fraction` a partir de `Quantity`
-numéricas; los exámenes, en cambio, piden **expresiones** (`R_th = R1//R2+R3`).
-Aquí no hay un CAS completo: se reduce la red pasiva de dos terminales aplicando,
-mientras se pueda, las dos reglas (serie y paralelo) y se escribe el resultado en
-el **formato estilo UPC** (paralelos con `//`). Lo que no sea reducible
-serie/paralelo —un puente, por ejemplo— **se declara** y no se aproxima.
+numéricas; los exámenes, en cambio, piden **expresiones** (`R_th = R1//R2+R3`,
+`H(s)`, `Z(s)`). Aquí no hay un CAS completo: se reduce la red de dos terminales
+aplicando, mientras se pueda, las dos reglas (serie y paralelo) y se escribe el
+resultado en el **formato estilo UPC** (paralelos con `//`). Lo que no sea
+reducible serie/paralelo —un puente, por ejemplo— **se declara** y no se aproxima.
 
-Las fuentes se **anulan** como manda Thévenin: la de tensión, a corto; la de
-corriente, a abierto.
+**Constructor transformado.** Cada elemento se lleva a su impedancia en `s`:
+`R → R`, `L → s·L`, `C → 1/(s·C)`; las fuentes se **anulan** como manda Thévenin
+(tensión a corto, corriente a abierto). Con eso, `Z_eq(s)` sale de la reducción y
+la función de transferencia de un **divisor** sale de `H(s) = Z2/(Z1+Z2)`.
 
-Segundo camino independiente: el mismo valor, con datos numéricos sembrados, sale
-del motor exacto de Thévenin (`thevenin.analysis.analyze_thevenin`: fuente de
-prueba + MNA), que no usa estas reglas; si no coinciden, el informe lo dice. No
-hay Qt.
+**Segundo camino independiente, exacto.** En un `s` **real** (p. ej. 1) toda
+impedancia es una resistencia real: `sL` y `1/(sC)` son números. Así el circuito
+transformado se vuelve resistivo y lo resuelve el motor **exacto** —Thévenin
+(`analyze_thevenin`: fuente de prueba + MNA) para `Z`, o el MNA (`resolver_dc`) para
+`H`— sin usar estas reglas. Se prueba en varios `s` (cerca de 0 y de ∞ incluidos);
+el contraste es exacto salvo el último dígito de `Decimal` (se acepta `rel ≤ 1e-12`),
+y si no coincide, el informe lo dice. No hay Qt.
 
 Cap declarado: ≤ 12 símbolos (§4.11); por encima, se declara `LIMIT_EXCEEDED`.
 """
@@ -33,6 +38,13 @@ from academic_core.domain.engineering.units import (
 
 #: Tope de símbolos del §4.11: por encima, no se inventa una expresión.
 TOPE_SIMBOLOS = 12
+#: Puntos reales de `s` para el segundo camino (cerca de 0 y de ∞ incluidos).
+#: Potencias de 10 y sus inversas: así `s·L` y `1/(s·C)` caen en decimales finitos.
+PUNTOS_S = (Fraction(1, 80), Fraction(1, 8), Fraction(8), Fraction(800))
+#: Valores sembrados de los elementos: potencias de 10, por el mismo motivo.
+VALORES_SEMILLA = (10, 100, 1000, 10000)
+#: Tolerancia relativa del contraste: `Decimal` no da más de ~28 cifras.
+TOLERANCIA = Fraction(1, 10 ** 12)
 _SEMILLA = 20261016
 _OHM = None
 
@@ -45,12 +57,12 @@ def _ohm_unit():
 
 
 # --------------------------------------------------------------------------- #
-# Expresiones serie/paralelo (el álgebra mínima que necesitan estas reglas)
+# Expresiones (el álgebra mínima que necesitan estas reglas)
 # --------------------------------------------------------------------------- #
 
 @dataclass(frozen=True)
 class Valor:
-    """Un valor: un símbolo (``R1``) o un número (``2 kΩ``)."""
+    """Un valor: un símbolo (``R1``, ``s``) o un número (``2 kΩ``)."""
 
     texto: str
     numero: Fraction | None = None
@@ -68,14 +80,32 @@ class Paralelo:
     der: object
 
 
+@dataclass(frozen=True)
+class Producto:
+    izq: object
+    der: object
+
+
+@dataclass(frozen=True)
+class Cociente:
+    num: object
+    den: object
+
+
 def texto(expr) -> str:
-    """Escribe la expresión en formato UPC: ``R1//R2+R3`` (∥ liga más que +)."""
+    """Escribe la expresión en formato UPC: ``R1//R2+R3``, ``s*L1``, ``1/(s*C1)``."""
     return texto_de(expr, 0)
 
 
 def texto_de(expr, prec: int) -> str:
     if isinstance(expr, Valor):
-        cuerpo, p = expr.texto, 3
+        cuerpo, p = expr.texto, 4
+    elif isinstance(expr, Producto):
+        cuerpo = f"{texto_de(expr.izq, 3)}*{texto_de(expr.der, 3)}"
+        p = 3
+    elif isinstance(expr, Cociente):
+        cuerpo = f"{texto_de(expr.num, 3)}/{texto_de(expr.den, 4)}"
+        p = 3
     elif isinstance(expr, Paralelo):
         cuerpo = f"{texto_de(expr.izq, 2)}//{texto_de(expr.der, 2)}"
         p = 2
@@ -96,16 +126,25 @@ def evalua(expr, valores: dict) -> Fraction:
             raise KeyError(f"falta el valor del símbolo {expr.texto!r}") from None
     if isinstance(expr, Serie):
         return evalua(expr.izq, valores) + evalua(expr.der, valores)
+    if isinstance(expr, Producto):
+        return evalua(expr.izq, valores) * evalua(expr.der, valores)
+    if isinstance(expr, Cociente):
+        d = evalua(expr.den, valores)
+        if d == 0:
+            raise ZeroDivisionError(f"división por cero en {texto(expr)}")
+        return evalua(expr.num, valores) / d
     a = evalua(expr.izq, valores)
     b = evalua(expr.der, valores)
     if a + b == 0:
-        raise ZeroDivisionError(f"paralelo de resistencia nula: {texto(expr)}")
+        raise ZeroDivisionError(f"paralelo de impedancia nula: {texto(expr)}")
     return a * b / (a + b)
 
 
 def simbolos_de(expr) -> set:
     if isinstance(expr, Valor):
         return set() if expr.numero is not None else {expr.texto}
+    if isinstance(expr, Cociente):
+        return simbolos_de(expr.num) | simbolos_de(expr.den)
     return simbolos_de(expr.izq) | simbolos_de(expr.der)
 
 
@@ -128,7 +167,7 @@ class InformeSimbolico:
     texto: str = ""
     pasos: tuple = ()
     comprobacion: str = ""
-    valor: str = ""        # doble vista: valor numérico cuando no hay símbolos
+    valor: str = ""        # doble vista: valor numérico cuando no hay `s`
 
     def linea(self) -> str:
         if self.estado != "SOLVED":
@@ -153,25 +192,41 @@ def _num(v: Fraction) -> str:
 
 
 # --------------------------------------------------------------------------- #
-# La reducción
+# El constructor transformado: cada elemento, a su impedancia en `s`
 # --------------------------------------------------------------------------- #
 
-def equivalente_simbolico(circuito: Circuit, positivo: str, negativo: str,
-                          simbolos: dict | None = None) -> InformeSimbolico:
-    """Resistencia equivalente entre dos nodos, con valores simbólicos o numéricos.
+def _nombre(c: Component, simbolos: dict, reales: dict):
+    """La expresión del valor del elemento: un símbolo del circuito o su número."""
+    nombre = simbolos.get(c.ref)
+    if nombre:
+        reales[str(nombre)] = _ohm(c.value)
+        return Valor(str(nombre))
+    return Valor(c.value.format(), _ohm(c.value))
 
-    ``simbolos`` asocia ``ref`` (``R1``) a su símbolo (``R1``, ``Rs``…); las
-    resistencias que no aparezcan llevan su valor numérico. Solo se cubren R, V
-    e I: cualquier otro tipo se declara `UNSUPPORTED` (no se aproxima).
+
+def _impedancia(c: Component, t: str, simbolos: dict, reales: dict):
+    nombre = _nombre(c, simbolos, reales)
+    if t == "R":
+        return nombre
+    if t == "L":
+        return Producto(Valor("s"), nombre)
+    return Cociente(Valor("1", Fraction(1)), Producto(Valor("s"), nombre))  # C
+
+
+def _construye(circuito: Circuit, positivo: str, negativo: str, simbolos: dict,
+               fuentes=None):
+    """Anula las fuentes y reduce la red a una impedancia. Devuelve el detalle.
+
+    ``fuentes=(entrada, común)`` marca la fuente que **excita** el divisor: esa no
+    se anula, se aparta (es el generador del que sale `H(s)`), y las demás sí.
     """
     positivo = str(positivo).strip()
     negativo = str(negativo).strip()
     if not positivo or not negativo or positivo == negativo:
-        return InformeSimbolico("INVALID_INPUT", None,
-                                "los dos terminales deben ser nodos distintos")
+        return "INVALID_INPUT", None, [], {}, "los dos terminales deben ser nodos distintos"
     if positivo not in circuito.nets or negativo not in circuito.nets:
-        return InformeSimbolico("INVALID_INPUT", None,
-                                f"el circuito no tiene el nodo {positivo!r} o {negativo!r}")
+        return ("INVALID_INPUT", None, {}, {},
+                f"el circuito no tiene el nodo {positivo!r} o {negativo!r}")
     simbolos = dict(simbolos or {})
 
     padre: dict = {}
@@ -193,36 +248,27 @@ def equivalente_simbolico(circuito: Circuit, positivo: str, negativo: str,
     reales: dict = {}       # símbolo -> valor real del elemento que lo lleva
     for c in sorted(circuito.components, key=lambda c: c.ref.upper()):
         t = c.type.upper()
-        if t == "R":
+        if t in ("R", "L", "C"):
             if c.value is None:
-                return InformeSimbolico("UNSUPPORTED", None,
-                                        f"{c.ref}: resistencia sin valor", tuple(pasos))
-            nombre = simbolos.get(c.ref)
-            if nombre:
-                expr = Valor(str(nombre))
-                reales[str(nombre)] = _ohm(c.value)
-            else:
-                expr = Valor(c.value.format(), _ohm(c.value))
-            aristas.append([c.pins["1"], c.pins["2"], expr])
+                return "UNSUPPORTED", None, pasos, reales, f"{c.ref}: elemento sin valor"
+            aristas.append([c.pins["1"], c.pins["2"], _impedancia(c, t, simbolos, reales)])
         elif t == "V":
+            if fuentes and set(c.pins.values()) == set(fuentes):
+                pasos.append(Paso("excitación", f"{c.ref} excita el divisor: queda fuera de Z"))
+                continue
             u, v = c.pins["+"], c.pins["-"]
             une(u, v)
-            pasos.append(Paso("fuente de tensión a corto",
-                              f"{c.ref} se anula (corto): {u}≡{v}"))
+            pasos.append(Paso("fuente de tensión a corto", f"{c.ref} se anula (corto): {u}≡{v}"))
         elif t == "I":
-            pasos.append(Paso("fuente de corriente a abierto",
-                              f"{c.ref} se anula (abierto)"))
+            pasos.append(Paso("fuente de corriente a abierto", f"{c.ref} se anula (abierto)"))
         else:
-            return InformeSimbolico(
-                "UNSUPPORTED", None,
-                f"{c.ref}: el equivalente simbólico cubre R, V e I (tipo {t} fuera)",
-                tuple(pasos))
+            return ("UNSUPPORTED", None, pasos, reales,
+                    f"{c.ref}: el equivalente simbólico cubre R, L, C, V e I (tipo {t} fuera)")
 
     rp, rn = raiz(positivo), raiz(negativo)
     if rp == rn:
-        pasos.append(Paso("corto", f"{positivo} y {negativo} están unidos: R=0"))
-        return InformeSimbolico("SOLVED", Valor("0", Fraction(0)), "0",
-                                tuple(pasos), "los terminales están en corto")
+        pasos.append(Paso("corto", f"{positivo} y {negativo} están unidos: Z=0"))
+        return "SOLVED", Valor("0", Fraction(0)), pasos, reales, "los terminales están en corto"
 
     bordes: list = []
     for u, v, e in aristas:
@@ -233,40 +279,78 @@ def equivalente_simbolico(circuito: Circuit, positivo: str, negativo: str,
     bordes = _poda(bordes, rp, rn)
     vistos = _alcanzables(bordes, rp)
     if rn not in vistos:
-        return InformeSimbolico("ABIERTO", None, "",
-                                tuple(pasos), f"no hay camino entre {positivo} y {negativo}")
+        return ("ABIERTO", None, pasos, reales,
+                f"no hay camino entre {positivo} y {negativo}")
     bordes = [e for e in bordes if e[0] in vistos and e[1] in vistos]
 
     usados = set()
     for _u, _v, e in bordes:
         usados |= simbolos_de(e)
+    usados -= {"s"}
     if len(usados) > TOPE_SIMBOLOS:
-        return InformeSimbolico(
-            "LIMIT_EXCEEDED", None, f"{len(usados)} símbolos > tope {TOPE_SIMBOLOS}",
-            tuple(pasos), f"demasiados símbolos ({len(usados)} > {TOPE_SIMBOLOS})")
+        return ("LIMIT_EXCEEDED", None, pasos, reales,
+                f"demasiados símbolos ({len(usados)} > {TOPE_SIMBOLOS})")
 
     bordes, pasos = _reduce(bordes, rp, rn, pasos)
-
     if len(bordes) != 1 or frozenset((bordes[0][0], bordes[0][1])) != frozenset((rp, rn)):
-        return InformeSimbolico(
-            "UNSUPPORTED", None, "no reducible serie/paralelo (queda un puente)",
-            tuple(pasos),
-            f"quedan {len(bordes)} resistencias: no es serie/paralelo, no se aproxima")
+        return ("UNSUPPORTED", None, pasos, reales,
+                f"quedan {len(bordes)} impedancias: no es serie/paralelo, no se aproxima")
+    return "SOLVED", bordes[0][2], pasos, reales, ""
 
-    expr = bordes[0][2]
-    # Doble vista: si todo símbolo tiene su valor real, se da también el número.
+
+def equivalente_simbolico(circuito: Circuit, positivo: str, negativo: str,
+                          simbolos: dict | None = None) -> InformeSimbolico:
+    """Impedancia equivalente entre dos nodos (R, L, C), en `s`, formato UPC.
+
+    ``simbolos`` asocia ``ref`` (``R1``) a su símbolo (``R1``, ``Rs``…); los
+    elementos que no aparezcan llevan su valor numérico. Las fuentes se anulan y
+    lo que no sea serie/paralelo (un puente) se declara `UNSUPPORTED`.
+    """
+    reales: dict = {}
+    estado, expr, pasos, reales, detalle = _construye(circuito, positivo, negativo, simbolos)
+    if estado != "SOLVED":
+        return InformeSimbolico(estado, None, detalle, tuple(pasos), detalle)
+    comprobacion = _comprueba_z(circuito, positivo, negativo, expr, dict(simbolos or {}))
     valor = ""
-    if not (simbolos_de(expr) - set(reales)):
+    if "s" not in simbolos_de(expr) and not (simbolos_de(expr) - set(reales)):
         try:
             valor = Quantity(_dec(evalua(expr, reales)), _ohm_unit()).format()
         except ZeroDivisionError:
             valor = ""
-    comprobacion = _comprueba(circuito, positivo, negativo, expr, simbolos)
     return InformeSimbolico("SOLVED", expr, texto(expr), tuple(pasos), comprobacion, valor)
 
 
+def funcion_transferencia(circuito: Circuit, entrada: str, salida: str, comun: str,
+                          simbolos: dict | None = None) -> InformeSimbolico:
+    """``H(s) = V_salida/V_entrada`` para un **divisor** (Z1 serie, Z2 a común).
+
+    Se reduce `Z(entrada→salida)` y `Z(salida→común)` y se escribe
+    `H(s) = Z2/(Z1+Z2)`. El segundo camino (motor exacto con una fuente de prueba
+    de 1 V) comprueba que la red **es** un divisor; si no lo es, se declara.
+    """
+    if str(entrada).strip() == str(comun).strip() or str(salida).strip() == str(comun).strip():
+        return InformeSimbolico("INVALID_INPUT", None,
+                                "la entrada, la salida y el común deben ser nodos distintos")
+    e1, z1, pasos1, _r1, det1 = _construye(circuito, entrada, salida, simbolos,
+                                            fuentes=(entrada, comun))
+    e2, z2, pasos2, _r2, det2 = _construye(circuito, salida, comun, simbolos,
+                                           fuentes=(entrada, comun))
+    if e1 != "SOLVED" or e2 != "SOLVED":
+        malo = det1 if e1 != "SOLVED" else det2
+        return InformeSimbolico("UNSUPPORTED", None,
+                                f"no se reduce a un divisor: {malo}", tuple(pasos1))
+    h = Cociente(z2, Serie(z1, z2))
+    comprobacion = _comprueba_h(circuito, entrada, salida, comun, h, dict(simbolos or {}))
+    if not comprobacion.startswith("coincide"):
+        # La fórmula del divisor es una hipótesis: si el motor la desmiente, se declara.
+        return InformeSimbolico("UNSUPPORTED", None,
+                                f"la red no se comporta como un divisor: {comprobacion}",
+                                tuple(pasos1) + tuple(pasos2))
+    return InformeSimbolico("SOLVED", h, texto(h), tuple(pasos1) + tuple(pasos2), comprobacion)
+
+
 def _poda(bordes: list, rp: str, rn: str) -> list:
-    """Quita ramas que terminan en punta (no llevan corriente): no cambian R_eq."""
+    """Quita ramas que terminan en punta (no llevan corriente): no cambian Z_eq."""
     cambio = True
     while cambio:
         cambio = False
@@ -307,6 +391,9 @@ def _pinta(bordes: list) -> str:
 def _reduce(bordes: list, rp: str, rn: str, pasos: list):
     """Aplica serie/paralelo hasta una sola rama o hasta que ya no se pueda."""
     while True:
+        bordes = _poda(bordes, rp, rn)   # tras cada fusión pueden quedar puntas
+        if len(bordes) <= 1:
+            return bordes, pasos
         hecho = False
         # 1) paralelo: dos ramas entre los mismos dos nudos
         for i in range(len(bordes)):
@@ -357,51 +444,136 @@ def _reduce(bordes: list, rp: str, rn: str, pasos: list):
 
 
 # --------------------------------------------------------------------------- #
-# Segundo camino independiente: el motor exacto de Thévenin
+# El constructor transformado, resuelto por el motor exacto
 # --------------------------------------------------------------------------- #
 
-def _comprueba(circuito: Circuit, positivo: str, negativo: str, expr, simbolos: dict) -> str:
-    """Valora la expresión con datos sembrados y la contrasta con el motor exacto."""
+def _resistivo(circuito: Circuit, simbolos: dict, valores: dict, s: Fraction,
+               referencia: str, test=None):
+    """El circuito transformado en un `s` real: resistencias, y las fuentes anuladas.
+
+    ``test=(entrada, común)`` deja el circuito excitado por una fuente de prueba
+    de 1 V (para `H(s)`); sin ella, las fuentes se quedan y las anula el motor.
+    Devuelve ``(circuito, signo)``: el signo relaciona la fuente con la entrada.
+    """
+    ohm = _ohm_unit()
+    chk = Circuit(f"{circuito.name}·comprobación")
+    signo = None
+    n = 0
+    for c in circuito.components:
+        t = c.type.upper()
+        if t in ("R", "L", "C"):
+            nombre = simbolos.get(c.ref)
+            v = valores[nombre] if nombre in valores else _ohm(c.value)
+            z = s * v if t == "L" else (Fraction(1) / (s * v) if t == "C" else v)
+            n += 1
+            chk.add(Component(f"R{n}", "R", Quantity(_dec(z), ohm), dict(c.pins)))
+        elif t == "V":
+            puerto = test is not None and set(c.pins.values()) == {test[0], test[1]}
+            if puerto:
+                signo = 1 if c.pins.get("+") == test[0] else -1
+                chk.add(Component(c.ref, "V", parse_quantity("1 V"), dict(c.pins)))
+            elif test is not None:
+                chk.add(Component(c.ref, "V", parse_quantity("0 V"), dict(c.pins)))
+            else:
+                chk.add(c)
+        elif t == "I":
+            if test is not None:
+                chk.add(Component(c.ref, "I", parse_quantity("0 A"), dict(c.pins)))
+            else:
+                chk.add(c)
+    if test is not None and signo is None:
+        chk.add(Component(_ref_libre(chk, "V"), "V", parse_quantity("1 V"),
+                          {"+": test[0], "-": test[1]}))
+        signo = 1
+    if not any(nn.strip().upper() in ("0", "GND") for nn in chk.nets):
+        chk.add(Component(_ref_libre(chk, "V"), "V", parse_quantity("0 V"),
+                          {"+": "0", "-": referencia}))
+    return chk, signo
+
+
+def _ref_libre(chk: Circuit, letra: str) -> str:
+    """La primera referencia ``V1``, ``V2``… que no choque con las ya usadas."""
+    usados = {c.ref.upper() for c in chk.components}
+    n = 1
+    while f"{letra}{n}" in usados:
+        n += 1
+    return f"{letra}{n}"
+
+
+def _coincide(a: Fraction, b: Fraction) -> bool:
+    """Igualdad exacta o dentro de la tolerancia (el motor pasa por `Decimal`)."""
+    if a == b:
+        return True
+    m = max(abs(a), abs(b))
+    return m != 0 and abs(a - b) / m <= TOLERANCIA
+
+
+def _comprueba_z(circuito: Circuit, positivo: str, negativo: str, expr,
+                 simbolos: dict) -> str:
+    """Contrasta Z(s) con el motor exacto en varios `s` reales (red resistiva)."""
     from academic_core.domain.engineering.thevenin.analysis import analyze_thevenin
     from academic_core.domain.engineering.thevenin.port import TheveninPort
 
-    syms = sorted(simbolos_de(expr))
+    syms = sorted(simbolos_de(expr) - {"s"})
     rng = Random(_SEMILLA)
-    # Enteros: así el circuito de comprobación no redondea al pasar por Decimal.
-    valores = {s: Fraction(rng.randint(2, 900)) for s in syms}
-    try:
-        objetivo = evalua(expr, valores)
-    except ZeroDivisionError as exc:
-        return f"no comprobable: {exc}"
+    # Potencias de 10: el circuito de comprobación no redondea al pasar por Decimal.
+    valores = {s: Fraction(rng.choice(VALORES_SEMILLA)) for s in syms}
+    tiene_s = "s" in simbolos_de(expr)
+    puntos = PUNTOS_S if tiene_s else (Fraction(1),)
+    vistos = 0
+    for s in puntos:
+        vals = {**valores, "s": s} if tiene_s else valores
+        try:
+            objetivo = evalua(expr, vals)
+        except ZeroDivisionError:
+            continue
+        chk, _ = _resistivo(circuito, simbolos, valores, s, negativo)
+        try:
+            r = analyze_thevenin(chk, TheveninPort(positivo, negativo))
+        except Exception as exc:  # el motor no cubre este caso: se declara, no se falla
+            return f"no comprobable: {exc}"
+        exacto = getattr(r, "_r_th_exact", None)
+        if exacto is None:
+            return "el motor exacto da Z no finita (no comparable)"
+        if not _coincide(objetivo, Fraction(exacto)):
+            return (f"NO COINCIDE en s={_num(s)}: simbólico {_num(objetivo)} Ω vs motor "
+                    f"{_num(Fraction(exacto))} Ω")
+        vistos += 1
+    return f"coincide con el motor exacto en {vistos} punto(s) reales de s"
 
-    # Circuito numérico: los mismos componentes con los datos sembrados; las
-    # fuentes se quedan (analyze_thevenin las anula por su cuenta: otro camino).
-    chk = Circuit(f"{circuito.name}·comprobación")
-    for c in circuito.components:
-        t = c.type.upper()
-        if t == "R":
-            nombre = simbolos.get(c.ref)
-            v = valores[nombre] if nombre else _ohm(c.value)
-            chk.add(Component(c.ref, "R", Quantity(_dec(v), _ohm_unit()), dict(c.pins)))
-        else:
-            chk.add(c)
-    if not any(n.strip().upper() in ("0", "GND") for n in chk.nets):
-        chk.add(Component("V0", "V", parse_quantity("0 V"), {"+": "0", "-": negativo}))
 
-    try:
-        r = analyze_thevenin(chk, TheveninPort(positivo, negativo))
-    except Exception as exc:  # el motor no cubre este caso: se declara, no se falla
-        return f"no comprobable: {exc}"
-    exacto = getattr(r, "_r_th_exact", None)
-    if exacto is None:
-        return "el motor exacto da Rth no finita (no comparable)"
-    if Fraction(exacto) == objetivo:
-        return f"coincide con el motor exacto (R_eq = {_num(objetivo)} Ω)"
-    return (f"NO COINCIDE: simbólico {_num(objetivo)} Ω vs motor "
-            f"{_num(Fraction(exacto))} Ω")
+def _comprueba_h(circuito: Circuit, entrada: str, salida: str, comun: str, h,
+                 simbolos: dict) -> str:
+    """Contrasta H(s) con el MNA exacto excitado por una fuente de prueba de 1 V."""
+    from academic_core.domain.engineering.circuits.solver import resolver_dc
+
+    syms = sorted(simbolos_de(h) - {"s"})
+    rng = Random(_SEMILLA)
+    valores = {s: Fraction(rng.choice(VALORES_SEMILLA)) for s in syms}
+    tiene_s = "s" in simbolos_de(h)
+    puntos = PUNTOS_S if tiene_s else (Fraction(1),)
+    vistos = 0
+    for s in puntos:
+        vals = {**valores, "s": s} if tiene_s else valores
+        try:
+            objetivo = evalua(h, vals)
+        except ZeroDivisionError:
+            continue
+        chk, signo = _resistivo(circuito, simbolos, valores, s, comun, test=(entrada, comun))
+        try:
+            sol = resolver_dc(chk).solucion.tensiones
+        except Exception as exc:  # el motor no cubre este caso: se declara, no se falla
+            return f"no comprobable: {exc}"
+        num = signo * (sol.get(salida, Fraction(0)) - sol.get(comun, Fraction(0)))
+        if not _coincide(objetivo, num):
+            return (f"NO COINCIDE en s={_num(s)}: simbólico {_num(objetivo)} vs motor "
+                    f"{_num(num)} (¿no es un divisor?)")
+        vistos += 1
+    return f"coincide con el motor exacto (MNA) en {vistos} punto(s) reales de s"
 
 
 __all__ = [
-    "InformeSimbolico", "Paso", "Paralelo", "Serie", "Valor", "TOPE_SIMBOLOS",
-    "equivalente_simbolico", "evalua", "simbolos_de", "texto", "texto_de",
+    "Cociente", "InformeSimbolico", "PUNTOS_S", "Paralelo", "Paso", "Producto",
+    "Serie", "TOPE_SIMBOLOS", "Valor", "equivalente_simbolico", "evalua",
+    "funcion_transferencia", "simbolos_de", "texto", "texto_de",
 ]

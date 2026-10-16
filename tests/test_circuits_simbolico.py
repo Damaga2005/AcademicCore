@@ -1,10 +1,13 @@
 # SPDX-License-Identifier: MIT
-"""§4.11 (primera tajada): reducción simbólica serie/paralelo y formato «//».
+"""§4.11/§4.12: reducción simbólica serie/paralelo, formato «//» y constructor
+transformado (impedancias en `s`, `Z(s)` y `H(s)`).
 
 Cada caso se comprueba de verdad: la expresión se reduce con las dos reglas y el
-mismo valor, con datos numéricos sembrados, sale del motor **exacto** de Thévenin
-(fuente de prueba + MNA), que no usa estas reglas. Lo que no sea serie/paralelo
-(un puente) se declara y **no se aproxima**.
+mismo valor sale del motor **exacto** —de Thévenin para `Z`, del MNA para `H`—
+que no usa estas reglas. El truco: en un `s` **real** toda impedancia (`s·L`,
+`1/(s·C)`) es una resistencia, así que el circuito transformado es resistivo y el
+motor exacto lo resuelve. Lo que no sea serie/paralelo (un puente) o no sea un
+divisor se declara y **no se aproxima**.
 """
 
 from __future__ import annotations
@@ -28,6 +31,19 @@ def _c(*comps):
 
 def _r(ref, valor, a, b):
     return Component(ref, "R", q(valor), {"1": a, "2": b})
+
+
+def _l(ref, valor, a, b):
+    return Component(ref, "L", q(valor), {"1": a, "2": b})
+
+
+def _cap(ref, valor, a, b):
+    return Component(ref, "C", q(valor), {"1": a, "2": b})
+
+
+def _sims(circuit):
+    """En el dominio hay que decir qué símbolo lleva cada elemento (el servicio lo hace solo)."""
+    return {c.ref: c.ref for c in circuit.components if c.type.upper() in ("R", "L", "C")}
 
 
 # --------------------------------------------------------------------------- #
@@ -102,7 +118,7 @@ def test_el_puente_se_declara_y_no_se_aproxima():
            _r("R5", "6 kohm", "x", "y"))
     r = sim.equivalente_simbolico(c, "a", "b", {f"R{i}": f"R{i}" for i in range(1, 6)})
     assert r.estado == "UNSUPPORTED" and r.expresion is None
-    assert "puente" in r.texto and "no es serie/paralelo" in r.comprobacion
+    assert "no es serie/paralelo" in r.texto and "no se aproxima" in r.comprobacion
 
 
 def test_circuito_abierto():
@@ -112,9 +128,9 @@ def test_circuito_abierto():
 
 
 def test_un_tipo_fuera_de_alcance_se_declara():
-    c = _c(Component("C1", "C", q("1 uF"), {"1": "a", "2": "b"}), _r("R1", "2 kohm", "a", "b"))
+    c = _c(Component("D1", "D", q("1 V"), {"A": "a", "K": "b"}), _r("R1", "2 kohm", "a", "b"))
     r = sim.equivalente_simbolico(c, "a", "b")
-    assert r.estado == "UNSUPPORTED" and "cubre R, V e I" in r.texto
+    assert r.estado == "UNSUPPORTED" and "cubre R, L, C, V e I" in r.texto
 
 
 def test_el_tope_de_simbolos_del_spec():
@@ -205,6 +221,162 @@ def test_el_servicio_da_la_expresion_en_simbolos_del_circuito(core):
 
 
 # --------------------------------------------------------------------------- #
+# El constructor transformado: R → R, L → s·L, C → 1/(s·C) (§4.11/§4.12)
+# --------------------------------------------------------------------------- #
+
+def _z(circuito, pos="a", neg="b"):
+    return sim.equivalente_simbolico(circuito, pos, neg, _sims(circuito))
+
+
+def test_el_condensador_es_uno_sobre_s_c():
+    r = _z(_c(_cap("C1", "1 uF", "a", "b")))
+    assert r.estado == "SOLVED" and r.texto == "1/(s*C1)"
+    assert r.valor == ""  # con `s` no hay «doble vista» numérica
+    assert r.comprobacion.startswith("coincide")
+
+
+def test_la_bobina_es_s_por_l():
+    r = _z(_c(_l("L1", "3 mH", "a", "b")))
+    assert r.estado == "SOLVED" and r.texto == "s*L1"
+    assert r.comprobacion.startswith("coincide")
+
+
+def test_rl_en_serie():
+    r = _z(_c(_r("R1", "2 kohm", "a", "m"), _l("L1", "3 mH", "m", "b")))
+    assert r.texto == "s*L1+R1"          # el orden lo fija la reducción (L1 antes que R1)
+
+
+def test_rc_en_paralelo():
+    r = _z(_c(_r("R1", "2 kohm", "a", "b"), _cap("C1", "1 uF", "a", "b")))
+    assert r.texto == "1/(s*C1)//R1"
+
+
+def test_rlc_en_serie():
+    c = _c(_r("R1", "2 kohm", "a", "m"), _l("L1", "3 mH", "m", "n"),
+           _cap("C1", "1 uF", "n", "b"))
+    assert _z(c).texto == "R1+1/(s*C1)+s*L1"
+
+
+@pytest.mark.parametrize("circuito", [
+    _c(_r("R1", "2 kohm", "a", "m"), _l("L1", "3 mH", "m", "b")),
+    _c(_r("R1", "2 kohm", "a", "b"), _cap("C1", "1 uF", "a", "b")),
+    _c(_r("R1", "2 kohm", "a", "m"), _l("L1", "3 mH", "m", "n"),
+       _cap("C1", "1 uF", "n", "b")),
+    _c(_r("R1", "1 kohm", "a", "m"), _l("L1", "3 mH", "m", "b"),
+       _cap("C1", "1 uF", "m", "b")),
+])
+def test_la_impedancia_coincide_con_el_motor_en_varios_s(circuito):
+    r = _z(circuito)
+    assert r.estado == "SOLVED"
+    assert r.comprobacion.startswith("coincide"), r.comprobacion
+    assert "punto(s) reales de s" in r.comprobacion
+
+
+def test_el_truco_del_s_real_sale_de_la_teoria():
+    # En s=1 el condensador de 1 µF es 1 MΩ: la expresión y el motor deben dar lo mismo.
+    c = _c(_cap("C1", "1 uF", "a", "b"))
+    expr = _z(c).expresion
+    assert sim.evalua(expr, {"s": Fraction(1), "C1": Fraction(1, 1000000)}) == Fraction(1000000)
+
+
+# --------------------------------------------------------------------------- #
+# La función de transferencia H(s) = Z2/(Z1+Z2) de un divisor (§4.12)
+# --------------------------------------------------------------------------- #
+
+def _divisor_rc():
+    return _c(Component("V1", "V", q("1 V"), {"+": "in", "-": "0"}),
+              _r("R1", "2 kohm", "in", "out"), _cap("C1", "1 uF", "out", "0"))
+
+
+def _h(circuito, entrada="in", salida="out", comun="0"):
+    return sim.funcion_transferencia(circuito, entrada, salida, comun, _sims(circuito))
+
+
+def test_el_divisor_rc_da_h_de_s():
+    r = _h(_divisor_rc())
+    assert r.estado == "SOLVED"
+    assert r.texto == "1/(s*C1)/(R1+1/(s*C1))"
+    assert r.comprobacion.startswith("coincide")
+
+
+def test_la_fuente_de_entrada_se_aparta_no_se_anula():
+    r = _h(_divisor_rc())
+    assert any(p.regla == "excitación" for p in r.pasos)
+    assert not any(p.regla == "fuente de tensión a corto" for p in r.pasos)
+
+
+def test_el_divisor_resistivo_es_el_ganador_de_tension():
+    c = _c(_r("R1", "2 kohm", "in", "out"), _r("R2", "3 kohm", "out", "0"))
+    r = _h(c)
+    assert r.estado == "SOLVED" and r.texto == "R2/(R1+R2)"
+    assert r.comprobacion.startswith("coincide")
+
+
+def test_la_escalera_con_paralelo_final_es_un_divisor():
+    c = _c(_r("R1", "2 kohm", "in", "x"), _r("R2", "3 kohm", "x", "out"),
+           _r("R3", "4 kohm", "out", "0"), _r("R4", "5 kohm", "out", "0"))
+    r = _h(c)
+    assert r.estado == "SOLVED"
+    assert r.texto == "(R3//R4)/(R1+R2+R3//R4)"
+
+
+def test_si_la_red_no_es_un_divisor_se_declara():
+    # Un tercer camino directo in→0 rompe la hipótesis del divisor.
+    c = _c(_r("R1", "2 kohm", "in", "out"), _r("R2", "3 kohm", "out", "0"),
+           _r("R3", "4 kohm", "in", "0"))
+    r = _h(c)
+    assert r.estado == "UNSUPPORTED" and r.expresion is None
+    assert "no se comporta como un divisor" in r.texto
+
+
+def test_h_con_terminales_invalidos():
+    c = _c(_r("R1", "2 kohm", "in", "out"))
+    assert sim.funcion_transferencia(c, "in", "out", "out", _sims(c)).estado == "INVALID_INPUT"
+
+
+def test_h_se_comprueba_aunque_cambien_los_valores():
+    c = _c(_r("R1", "1 kohm", "in", "out"), _cap("C1", "2 uF", "out", "0"))
+    r = _h(c)
+    assert r.estado == "SOLVED" and r.comprobacion.startswith("coincide")
+
+
+# --------------------------------------------------------------------------- #
+# El álgebra mínima: producto, cociente y el símbolo `s`
+# --------------------------------------------------------------------------- #
+
+def test_texto_del_producto_y_del_cociente():
+    s, r1 = sim.Valor("s"), sim.Valor("R1")
+    assert sim.texto(sim.Producto(s, r1)) == "s*R1"
+    assert sim.texto(sim.Cociente(sim.Valor("1", Fraction(1)), sim.Producto(s, r1))) == "1/(s*R1)"
+    # el cociente parentiza el numerador compuesto; el denominador compuesto también
+    assert sim.texto(sim.Cociente(sim.Serie(r1, s), r1)) == "(R1+s)/R1"
+
+
+def test_evalua_con_el_simbolo_s():
+    s, r1 = sim.Valor("s"), sim.Valor("R1")
+    expr = sim.Serie(r1, sim.Producto(s, sim.Valor("L1")))
+    assert sim.evalua(expr, {"R1": Fraction(3), "L1": Fraction(5), "s": Fraction(2)}) == Fraction(13)
+    assert sim.simbolos_de(expr) == {"R1", "L1", "s"}
+
+
+def test_el_servicio_incluye_l_y_c_en_los_simbolos(core):
+    core.engineering.create_project("P")
+    core.engineering.save_circuit("P", _c(_r("R1", "2 kohm", "a", "b"),
+                                           _cap("C1", "1 uF", "a", "b")))
+    v = core.engineering.equivalente_simbolico("P", "red", "a", "b")
+    assert v.ok and v.texto == "1/(s*C1)//R1"
+
+
+def test_el_servicio_da_h_de_s(core):
+    core.engineering.create_project("P")
+    core.engineering.save_circuit("P", _divisor_rc())
+    v = core.engineering.funcion_transferencia("P", "red", "in", "out", "0")
+    assert v.ok and v.texto == "1/(s*C1)/(R1+1/(s*C1))"
+    assert v.comprobacion.startswith("coincide")
+
+
+
+# --------------------------------------------------------------------------- #
 # La vista: el equivalente simbólico dentro del diálogo Thévenin/Norton
 # --------------------------------------------------------------------------- #
 
@@ -227,10 +399,10 @@ def test_las_filas_del_equivalente_incluyen_lo_simbolico(core):
     from academic_core.ui.engineering import EngineeringPanel
     ok = EngineeringPanel._filas_simbolicas(
         SimbolicoView("SOLVED", "R1//R2+R3", ("paralelo: R1//R2",), "coincide", "2500 Ω"))
-    assert ("Rth simbólico", "R1//R2+R3 = 2500 Ω") in ok
+    assert ("Equivalente simbólico", "R1//R2+R3 = 2500 Ω") in ok
     assert ("Reducción", "paralelo: R1//R2") in ok
     malo = EngineeringPanel._filas_simbolicas(SimbolicoView("UNSUPPORTED", "", (), "queda un puente"))
-    assert malo == [("Rth simbólico", "UNSUPPORTED: queda un puente")]
+    assert malo == [("Equivalente simbólico", "UNSUPPORTED: queda un puente")]
 
 
 def test_el_dialogo_de_equivalente_ensena_lo_simbolico(qtbot, core, monkeypatch):
@@ -239,7 +411,20 @@ def test_el_dialogo_de_equivalente_ensena_lo_simbolico(qtbot, core, monkeypatch)
                         lambda *a, **k: {"pos": "x", "neg": "0"})
     panel._equivalent()
     filas = dict(panel.equiv.rows)
-    assert filas.get("Rth simbólico") == "R1//R2+R3 = 2500 Ω"
+    assert filas.get("Equivalente simbólico") == "R1//R2+R3 = 2500 Ω"
     assert "Reducción" in filas
     assert filas["Contraste (motor exacto)"].startswith("coincide")
     assert not panel.equiv.isHidden()
+
+
+def test_el_dialogo_ensena_z_de_s_cuando_hay_l_o_c(qtbot, core, monkeypatch):
+    panel = _panel(qtbot, core, _c(_r("R1", "2 kohm", "a", "b"),
+                                   _cap("C1", "1 uF", "a", "b")))
+    monkeypatch.setattr("academic_core.ui.engineering.prompt_form",
+                        lambda *a, **k: {"pos": "a", "neg": "b"})
+    panel._equivalent()
+    filas = dict(panel.equiv.rows)
+    assert filas.get("Equivalente simbólico") == "1/(s*C1)//R1"
+    assert filas["Contraste (motor exacto)"].startswith("coincide")
+    assert not panel.equiv.isHidden()
+

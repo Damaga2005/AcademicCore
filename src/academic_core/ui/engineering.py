@@ -1171,28 +1171,29 @@ class EngineeringPanel(QWidget):
         if not v:
             return
         r = self.eng.one_port(circuit, v["pos"], v["neg"])
+        sim = self.eng.equivalente_simbolico(self.project, self.circuit_name,
+                                             v["pos"], v["neg"])
         head = f"Puerto {v['pos']} → {v['neg']}"
         if not r.ok:
             reason = r.diagnostics[0] if r.diagnostics else r.status
-            self.equiv.set_rows([(head, "sin equivalente"), ("Estado", r.status), ("Motivo", reason)])
+            rows = [(head, "sin equivalente numérico"), ("Estado", r.status), ("Motivo", reason)]
         else:
-            sim = self.eng.equivalente_simbolico(self.project, self.circuit_name,
-                                                 v["pos"], v["neg"])
             rows = [(head, "Thévenin / Norton"), ("Vth", r.v_th), ("Rth", r.r_th)]
-            rows += self._filas_simbolicas(sim)
+        rows += self._filas_simbolicas(sim)
+        if r.ok:
             rows += [("In", r.i_n or "no definida"), ("Rn", r.r_n or "no definida"),
                      ("Vth = In·Rth", ("sí (exacto)" if r.equivalent else "no") if r.i_n else "—"),
                      ("Comprobación con cargas", f"{r.loads_passed}/{r.loads_total}")]
-            self.equiv.set_rows(rows)
+        self.equiv.set_rows(rows)
         self.equiv.show()
 
     @staticmethod
     def _filas_simbolicas(sim) -> list:
         """Las filas del equivalente simbólico (§4.11): expresión, pasos y contraste."""
         if not sim.ok:
-            return [("Rth simbólico", f"{sim.estado}: {sim.comprobacion or sim.texto}")]
+            return [("Equivalente simbólico", f"{sim.estado}: {sim.comprobacion or sim.texto}")]
         expr = sim.texto + (f" = {sim.valor}" if sim.valor else "")
-        filas = [("Rth simbólico", expr)]
+        filas = [("Equivalente simbólico", expr)]
         if sim.pasos:
             filas.append(("Reducción", "\n".join(sim.pasos)))
         filas.append(("Contraste (motor exacto)", sim.comprobacion))
