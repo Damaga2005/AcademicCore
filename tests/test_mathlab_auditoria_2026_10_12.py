@@ -382,3 +382,16 @@ def test_derivadas_mixtas_y_de_orden_n():
 def test_ley_binomial_desde_probabilidad():
     r = calc("probabilidad", {"calculo": "binomial", "n": 10, "p": "1/2", "k": 3})
     assert r.exacto["P(X=3)"] == "15/128"
+
+
+@pytest.mark.parametrize("expr, casos", [
+    ("(a^x-1)/x", ("a ≠ 1", "a = 1")),
+    ("sin(a*x)/x", ("a ≠ 0", "a = 0")),
+])
+def test_un_limite_parametrico_no_inventa_casos(expr, casos):
+    # las comprobaciones auxiliares («¿la base vale 1?» para nombrar 1^∞, o la
+    # comparación de los límites laterales) no son supuestos del resultado:
+    # antes aparecían a = e y a = 1 como casos aparte, según el orden de los tests
+    from academic_core.domain.engineering.mathlab import limite as LM
+    r = LM.limite_con_parametro(mx.parse(expr), "x", "0", "a")
+    assert tuple(c.condicion for c in r) == casos

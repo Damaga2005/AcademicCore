@@ -125,7 +125,6 @@ def calc_serie_e(valor: str, serie: str = "E12", unidad: str = "ohm"):
         exp = int(base.log10().to_integral_value(rounding="ROUND_FLOOR")) \
             if base >= 1 else int(base.log10().to_integral_value(
                 rounding="ROUND_FLOOR"))
-        mant = base / (Decimal(10) ** exp)
     cands = []
     for e in (-1, 0, 1):
         for v in tabla:
@@ -200,7 +199,7 @@ def _req_por_mna(vals: list, con: str, unidad: str):
     if con == "serie":
         c.add(Component("V1", "V", Quantity(Decimal(1), parse_unit("V")),
                         {"+": "a", "-": "0"}))
-        prev, medio = "a", None
+        prev = "a"
         for i, v in enumerate(vals):
             nxt = "0" if i == len(vals) - 1 else f"m{i}"
             c.add(Component(f"R{i}", "R",

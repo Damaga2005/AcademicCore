@@ -94,8 +94,8 @@ def _equivalente(circuito: Circuit, modelos: dict[str, ModeloDiodo],
                  estado: dict[str, str]):
     """El circuito lineal del estado + qué sustituta lleva cada diodo ON
     (para leer después su corriente A→K)."""
-    copia = Circuit(f"{circuito.name} [{','.join(
-        f'{r}={e}' for r, e in sorted(estado.items()) if r in modelos)}]")
+    etiqueta = ",".join(f"{r}={e}" for r, e in sorted(estado.items()) if r in modelos)
+    copia = Circuit(f"{circuito.name} [{etiqueta}]")
     usados = {c.ref.upper() for c in circuito.components}
     sustitutas: dict[str, str] = {}
     for c in circuito.components:
@@ -348,7 +348,6 @@ def _mapea(circuito: Circuit, modelos: dict[str, ModeloDiodo],
            estado: dict[str, str], inf, sustitutas: dict) -> SolucionDC:
     """Solución con refs originales: D lleva su A→K, el resto igual, y los
     artefactos del equivalente (sustitutas, nudos medios) no salen."""
-    originales = {c.ref.upper() for c in circuito.components}
     nets_orig = set(circuito.nets)
     tensiones = {k: v for k, v in inf.solucion.tensiones.items()
                  if k in nets_orig}

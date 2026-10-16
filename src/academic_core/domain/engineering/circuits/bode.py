@@ -104,7 +104,6 @@ def fase_asintotica(h: FormaBode, w) -> Decimal:
 
 def _h_compleja(h: FormaBode, w: Decimal):
     """H(jω) exacta en complejos Decimal."""
-    ctx = _ctx()
     jw = DecimalComplex(Decimal(0), w)
     uno = DecimalComplex(Decimal(1), Decimal(0))
     out = DecimalComplex(

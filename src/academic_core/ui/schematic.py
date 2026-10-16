@@ -25,7 +25,6 @@ from PySide6.QtWidgets import (
 )
 
 from academic_core.application import schematic as S
-from academic_core.domain.engineering.circuit import BLOCK, block_interface
 from academic_core.ui.canvas import MiniMap, Selection, SpatialIndex, Viewport, get_style, orthogonal
 from academic_core.ui.canvas.geometry import Bounds
 from academic_core.ui.canvas.styles import SymbolStyle
@@ -65,7 +64,7 @@ def block_box(iface) -> tuple[float, float, float, float]:
 
 def _block_frame(comp, pos) -> tuple[float, float]:
     """Half-extents ``(hx, hy)`` of a block's body in the rotated frame."""
-    x0, y0, x1, y1 = block_box(block_interface(comp))
+    x0, y0, x1, y1 = block_box(S.block_interface(comp))
     hx, hy = (x1 - x0) / 2.0, (y1 - y0) / 2.0
     if (pos[2] // 90) % 4 in (1, 3):        # a quarter turn swaps the body sides
         hx, hy = hy, hx
@@ -109,7 +108,7 @@ def block_labels(comp, pos) -> list[tuple[str, tuple[float, float], str, str]]:
     pin, reading inwards. Roles are ``"ref"``, ``"sheet"`` and ``"pin"``.
     """
     x, y, rot = pos
-    medio = block_box(block_interface(comp))[3]        # the body extent, before turning
+    medio = block_box(S.block_interface(comp))[3]        # the body extent, before turning
     fuera = medio + BLOCK_SHEET_GAP                    # how far the near line clears the body
     dx, dy = S.rotate_offset((0, -1), rot)             # where the piece's "up" points
     if dx:                                             # turned a quarter: the label lies beside
@@ -608,12 +607,12 @@ class SchematicView(QWidget):
                 p.scale(1, -1)
             pen = QPen(accent if chosen else ink, 2.4 if chosen else 2)
             p.setPen(pen)
-            es_bloque = c.type.upper() == BLOCK
+            es_bloque = c.type.upper() == S.BLOCK
             if es_bloque:
                 p.setBrush(QColor(tk.hairline))   # a faint sheet fill inside the body
             draw_symbol(p, c.type, self.u, str((c.parameters or {}).get("polarity", "")),
                         style=self.style,
-                        iface=block_interface(c) if es_bloque else None)
+                        iface=S.block_interface(c) if es_bloque else None)
             p.restore()
             p.setFont(label_font)
             if es_bloque:

@@ -361,6 +361,21 @@ def _raices_impares(e: mx.Expr) -> mx.Expr:
     return e
 
 
+def _cero_sin_suponer(e: mx.Expr) -> bool:
+    """``_cero`` para una comprobación auxiliar (una etiqueta, una comparación).
+
+    Con un parámetro, ``_cero`` anota «e ≠ 0» como supuesto del resultado, y
+    ``limite_con_parametro`` lo convierte en un caso aparte. Eso solo vale para los
+    coeficientes de los que depende el límite: preguntar si la base vale 1 para
+    nombrar la indeterminación no hace que (aˣ − 1)/x cambie en a = e.
+    """
+    n = len(_SUPUESTOS)
+    try:
+        return _cero(e)
+    finally:
+        del _SUPUESTOS[n:]
+
+
 def _num(q) -> mx.Expr:
     q = Fraction(q)
     return mx.Num(q) if q >= 0 else mx.Neg(mx.Num(-q))
@@ -1523,7 +1538,7 @@ def _tipo(e: mx.Expr, var: str, punto: str, lado: int) -> str:
             return "∞"
         if tend == "0":
             return "0"
-        return "1" if _cero(_limpio(mx.Sub(t.c, mx.Num(Fraction(1))))) else "k"
+        return "1" if _cero_sin_suponer(_limpio(mx.Sub(t.c, mx.Num(Fraction(1))))) else "k"
 
     if isinstance(e, mx.Div):
         n, d = clase(e.left), clase(e.right)
@@ -2147,7 +2162,7 @@ def _iguales(a, b) -> bool:
     if mx.variables(a[2]) or mx.variables(b[2]):
         # con parámetros (ln(a) por ambos lados) no hay valor numérico: se compara la
         # diferencia simplificada, y si no se anula, en unos cuantos valores
-        if _cero(_limpio(mx.Sub(a[2], b[2]))) or a[1] == b[1]:
+        if _cero_sin_suponer(_limpio(mx.Sub(a[2], b[2]))) or a[1] == b[1]:
             return True
         libres = sorted(mx.variables(a[2]) | mx.variables(b[2]))
         for prueba in (Fraction(7, 3), Fraction(13, 5), Fraction(1, 7)):
