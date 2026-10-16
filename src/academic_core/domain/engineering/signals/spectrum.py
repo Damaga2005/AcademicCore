@@ -18,6 +18,8 @@ from academic_core.domain.engineering.signals.backend import backend
 from academic_core.domain.engineering.signals.conv import F_to_f, k_to_F, mag_to_db
 from academic_core.domain.engineering.signals.errors import SignalsError, SignalsStatus
 from academic_core.domain.engineering.signals.model import Signal
+from academic_core.domain.engineering.signals.windows import WindowKind, get_window_samples
+
 
 
 def sv_trf(
@@ -110,23 +112,52 @@ class SpectrumResult:
 def compute_spectrum(
     signal: Signal,
     N: Optional[int] = None,
+    window: Optional[Union[WindowKind, str]] = None,
+    zero_padding: int = 1,
     shift_zero_to_center: bool = False,
 ) -> SpectrumResult:
-    """Compute DFT/FFT spectrum of a Signal with optional zero-padding to N points."""
+    """Compute DFT/FFT spectrum of a Signal with optional windowing, zero-padding, and centering."""
     Lx = signal.axis.count
-    dft_N = N if N is not None else Lx
+    if Lx == 0:
+        raise SignalsError(SignalsStatus.EMPTY, "Cannot compute spectrum of an empty signal")
+
+    # Apply window if requested
+    if window is not None:
+        win_kind = WindowKind(window) if isinstance(window, str) else window
+        w = get_window_samples(win_kind, Lx)
+        sig_vals = [signal.values[i] * w[i] for i in range(Lx)]
+    else:
+        sig_vals = list(signal.values)
+
+    zp = max(1, zero_padding)
+    if N is not None:
+        dft_N = N
+        if zp > 1:
+            dft_N = max(dft_N, Lx * zp)
+    else:
+        dft_N = Lx * zp
+
     if dft_N < Lx:
         raise SignalsError(
             SignalsStatus.INVALID,
             f"DFT size N ({dft_N}) cannot be smaller than signal length ({Lx}) without data truncation",
         )
 
-    # Pad with zeros if N > Lx
-    padded_vals = list(signal.values) + [0.0] * (dft_N - Lx)
+    # Pad with zeros if dft_N > Lx
+    padded_vals = sig_vals + [0.0] * (dft_N - Lx)
     fft_vals = backend.fft(padded_vals, n=dft_N)
 
-    k_bins = list(range(dft_N))
-    F_freqs = [k / float(dft_N) for k in k_bins]
+    if shift_zero_to_center:
+        fft_vals = backend.fftshift(fft_vals)
+        if dft_N % 2 == 0:
+            k_bins = list(range(-dft_N // 2, dft_N // 2))
+        else:
+            k_bins = list(range(-(dft_N - 1) // 2, (dft_N - 1) // 2 + 1))
+        F_freqs = [k / float(dft_N) for k in k_bins]
+    else:
+        k_bins = list(range(dft_N))
+        F_freqs = [k / float(dft_N) for k in k_bins]
+
     f_hz = [F_to_f(F, signal.fm) for F in F_freqs] if signal.fm is not None else None
 
     mags = [abs(v) for v in fft_vals]
@@ -149,3 +180,4 @@ def compute_spectrum(
         phases=phases,
         unwrapped_phases=unwrapped,
     )
+

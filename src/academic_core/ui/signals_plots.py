@@ -1699,14 +1699,14 @@ class ConstellationPlotWidget(QWidget):
 
     def paintEvent(self, event: Any) -> None:
         p = QPainter(self)
-        p.setRenderHint(QPainter.Antialiasing, True)
+        p.setRenderHint(QPainter.RenderHint.Antialiasing)
         tk = current_tokens()
 
-        p.fillRect(self.rect(), QBrush(QColor(tk.bg_primary)))
+        p.fillRect(self.rect(), QBrush(QColor(tk.card)))
 
         # Header Title
         p.setFont(QFont(p.font().family(), 10, QFont.Weight.Bold))
-        p.setPen(QColor(tk.text_primary))
+        p.setPen(QColor(tk.ink))
         p.drawText(12, 20, self.title)
 
         # Plot viewport
@@ -1719,8 +1719,8 @@ class ConstellationPlotWidget(QWidget):
         plot_rect = QRectF(cx - side / 2.0, cy - side / 2.0, side, side)
 
         # Background frame
-        p.fillRect(plot_rect, QBrush(QColor(tk.bg_secondary)))
-        p.setPen(QPen(QColor(tk.border), 1))
+        p.fillRect(plot_rect, QBrush(QColor(tk.field)))
+        p.setPen(QPen(QColor(tk.hairline), 1))
         p.drawRect(plot_rect)
 
         # Coordinate scale
@@ -1741,14 +1741,14 @@ class ConstellationPlotWidget(QWidget):
         p.drawLine(QPointF(cx, plot_rect.top()), QPointF(cx, plot_rect.bottom()))
 
         # Unit circle reference
-        p.setPen(QPen(QColor(tk.border), 1.0, Qt.PenStyle.DotLine))
+        p.setPen(QPen(QColor(tk.hairline), 1.0, Qt.PenStyle.DotLine))
         p.setBrush(Qt.BrushStyle.NoBrush)
         r_unit = (1.0 / scale_val) * (side / 2.0)
         p.drawEllipse(QPointF(cx, cy), r_unit, r_unit)
 
         # Decision boundaries
         if self.show_boundaries:
-            p.setPen(QPen(QColor(tk.border), 0.9, Qt.PenStyle.DashDotLine))
+            p.setPen(QPen(QColor(tk.hairline), 0.9, Qt.PenStyle.DashDotLine))
             mod_up = self.modulation_kind.upper()
             if "BPSK" in mod_up:
                 p.drawLine(QPointF(cx, plot_rect.top()), QPointF(cx, plot_rect.bottom()))
@@ -1782,11 +1782,11 @@ class ConstellationPlotWidget(QWidget):
         for bits, i_val, q_val in self.ideal_points:
             px, py = sx(i_val), sy(q_val)
             # Dot
-            p.setBrush(QBrush(QColor(tk.danger)))
-            p.setPen(QPen(QColor(tk.bg_primary), 1.5))
+            p.setBrush(QBrush(QColor(tk.error_ink)))
+            p.setPen(QPen(QColor(tk.card), 1.5))
             p.drawEllipse(QPointF(px, py), 4.5, 4.5)
             # Bit text
-            p.setPen(QColor(tk.text_primary))
+            p.setPen(QColor(tk.ink))
             offset_x = 7 if i_val >= 0 else -28
             offset_y = -7 if q_val >= 0 else 12
             p.drawText(QRectF(px + offset_x, py + offset_y, 40, 16), int(Qt.AlignmentFlag.AlignLeft), bits)
@@ -1796,8 +1796,8 @@ class ConstellationPlotWidget(QWidget):
         if self.pb_theoretical > 0:
             badge_text += f" | Pb={self.pb_theoretical:.2e}"
         p.setFont(QFont(p.font().family(), 8, QFont.Weight.Bold))
-        p.setPen(QPen(QColor(tk.border), 1))
-        p.setBrush(QBrush(QColor(tk.bg_secondary)))
+        p.setPen(QPen(QColor(tk.hairline), 1))
+        p.setBrush(QBrush(QColor(tk.field)))
         bw = 190.0 if self.pb_theoretical > 0 else 140.0
         badge_rect = QRectF(self.width() - bw - 15, 8, bw, 20)
         p.drawRoundedRect(badge_rect, 4, 4)
@@ -1844,14 +1844,14 @@ class EyeDiagramPlotWidget(QWidget):
 
     def paintEvent(self, event: Any) -> None:
         p = QPainter(self)
-        p.setRenderHint(QPainter.Antialiasing, True)
+        p.setRenderHint(QPainter.RenderHint.Antialiasing)
         tk = current_tokens()
 
-        p.fillRect(self.rect(), QBrush(QColor(tk.bg_primary)))
+        p.fillRect(self.rect(), QBrush(QColor(tk.card)))
 
         # Header Title
         p.setFont(QFont(p.font().family(), 10, QFont.Weight.Bold))
-        p.setPen(QColor(tk.text_primary))
+        p.setPen(QColor(tk.ink))
         p.drawText(12, 20, self.title)
 
         ml, mr, mt, mb = 45, 30, 32, 28
@@ -1859,12 +1859,12 @@ class EyeDiagramPlotWidget(QWidget):
         ph = max(10, self.height() - mt - mb)
         plot_rect = QRectF(ml, mt, pw, ph)
 
-        p.fillRect(plot_rect, QBrush(QColor(tk.bg_secondary)))
-        p.setPen(QPen(QColor(tk.border), 1))
+        p.fillRect(plot_rect, QBrush(QColor(tk.field)))
+        p.setPen(QPen(QColor(tk.hairline), 1))
         p.drawRect(plot_rect)
 
         if not self.traces or not self.t_trace:
-            p.setPen(QColor(tk.text_secondary))
+            p.setPen(QColor(tk.secondary))
             p.drawText(plot_rect, int(Qt.AlignmentFlag.AlignCenter), "Sin trazas de ojo")
             return
 
@@ -1884,7 +1884,7 @@ class EyeDiagramPlotWidget(QWidget):
 
         # Optimum sampling instant line at t = 0
         x_mid = sx(0.0)
-        p.setPen(QPen(QColor(tk.danger), 1.2, Qt.PenStyle.DashDotLine))
+        p.setPen(QPen(QColor(tk.error_ink), 1.2, Qt.PenStyle.DashDotLine))
         p.drawLine(QPointF(x_mid, mt), QPointF(x_mid, mt + ph))
 
         # Render all folded traces
@@ -1908,21 +1908,21 @@ class EyeDiagramPlotWidget(QWidget):
         half_h = self.eye_height / 2.0
         y_top = sy(half_h)
         y_bot = sy(-half_h)
-        p.setPen(QPen(QColor(tk.success), 2.0))
+        p.setPen(QPen(QColor(tk.success_ink), 2.0))
         p.drawLine(QPointF(x_mid + 8, y_top), QPointF(x_mid + 8, y_bot))
         p.drawLine(QPointF(x_mid + 4, y_top), QPointF(x_mid + 12, y_top))
         p.drawLine(QPointF(x_mid + 4, y_bot), QPointF(x_mid + 12, y_bot))
 
         # Dimension text
         p.setFont(QFont(p.font().family(), 8, QFont.Weight.Bold))
-        p.setPen(QColor(tk.success))
+        p.setPen(QColor(tk.success_ink))
         p.drawText(QRectF(x_mid + 14, y_top - 2, 80, 16), int(Qt.AlignmentFlag.AlignLeft), f"Apertura {self.eye_height:.2f}")
 
         # Info badge
         badge_text = f"Roll-off α={self.alpha:.2f} | Apertura={self.eye_height * 100:.1f}% | ISI máx={self.max_isi * 100:.1f}%"
         p.setFont(QFont(p.font().family(), 8, QFont.Weight.Bold))
-        p.setPen(QPen(QColor(tk.border), 1))
-        p.setBrush(QBrush(QColor(tk.bg_secondary)))
+        p.setPen(QPen(QColor(tk.hairline), 1))
+        p.setBrush(QBrush(QColor(tk.field)))
         badge_rect = QRectF(self.width() - 250 - 15, 8, 250, 20)
         p.drawRoundedRect(badge_rect, 4, 4)
         p.setPen(QColor(tk.accent))
@@ -1962,14 +1962,14 @@ class BERWaterfallPlotWidget(QWidget):
 
     def paintEvent(self, event: Any) -> None:
         p = QPainter(self)
-        p.setRenderHint(QPainter.Antialiasing, True)
+        p.setRenderHint(QPainter.RenderHint.Antialiasing)
         tk = current_tokens()
 
-        p.fillRect(self.rect(), QBrush(QColor(tk.bg_primary)))
+        p.fillRect(self.rect(), QBrush(QColor(tk.card)))
 
         # Header Title
         p.setFont(QFont(p.font().family(), 10, QFont.Weight.Bold))
-        p.setPen(QColor(tk.text_primary))
+        p.setPen(QColor(tk.ink))
         p.drawText(12, 20, self.title)
 
         ml, mr, mt, mb = 55, 30, 32, 30
@@ -1977,8 +1977,8 @@ class BERWaterfallPlotWidget(QWidget):
         ph = max(10, self.height() - mt - mb)
         plot_rect = QRectF(ml, mt, pw, ph)
 
-        p.fillRect(plot_rect, QBrush(QColor(tk.bg_secondary)))
-        p.setPen(QPen(QColor(tk.border), 1))
+        p.fillRect(plot_rect, QBrush(QColor(tk.field)))
+        p.setPen(QPen(QColor(tk.hairline), 1))
         p.drawRect(plot_rect)
 
         def sx(ebn0: float) -> float:
@@ -1994,36 +1994,36 @@ class BERWaterfallPlotWidget(QWidget):
         p.setFont(QFont(p.font().family(), 7))
         for exp in range(int(self.min_log_ber), int(self.max_log_ber) + 1):
             y_pos = mt + ph - (exp - self.min_log_ber) / (self.max_log_ber - self.min_log_ber) * ph
-            p.setPen(QPen(QColor(tk.border), 0.8, Qt.PenStyle.DotLine))
+            p.setPen(QPen(QColor(tk.hairline), 0.8, Qt.PenStyle.DotLine))
             p.drawLine(QPointF(ml, y_pos), QPointF(ml + pw, y_pos))
-            p.setPen(QColor(tk.text_secondary))
+            p.setPen(QColor(tk.secondary))
             lbl = f"10^{exp}" if exp != 0 else "1.0"
             p.drawText(QRectF(ml - 48, y_pos - 7, 44, 14), int(Qt.AlignmentFlag.AlignRight), lbl)
 
         # X-axis ticks
         for e_tick in range(int(self.min_ebn0), int(self.max_ebn0) + 1, 2):
             x_pos = sx(float(e_tick))
-            p.setPen(QPen(QColor(tk.border), 0.8, Qt.PenStyle.DotLine))
+            p.setPen(QPen(QColor(tk.hairline), 0.8, Qt.PenStyle.DotLine))
             p.drawLine(QPointF(x_pos, mt), QPointF(x_pos, mt + ph))
-            p.setPen(QColor(tk.text_secondary))
+            p.setPen(QColor(tk.secondary))
             p.drawText(QRectF(x_pos - 15, mt + ph + 4, 30, 14), int(Qt.AlignmentFlag.AlignCenter), f"{e_tick}")
 
         # Shannon Capacity Limit Line at -1.59 dB
         shannon_x = sx(-1.59)
         if plot_rect.left() <= shannon_x <= plot_rect.right():
-            p.setPen(QPen(QColor(tk.danger), 1.5, Qt.PenStyle.DashLine))
+            p.setPen(QPen(QColor(tk.error_ink), 1.5, Qt.PenStyle.DashLine))
             p.drawLine(QPointF(shannon_x, mt), QPointF(shannon_x, mt + ph))
             p.setFont(QFont(p.font().family(), 7, QFont.Weight.Bold))
-            p.setPen(QColor(tk.danger))
+            p.setPen(QColor(tk.error_ink))
             p.drawText(QRectF(shannon_x + 3, mt + 4, 90, 14), int(Qt.AlignmentFlag.AlignLeft), "Shannon -1.59 dB")
 
         # Service threshold guidelines: 10^-3 (Voice) and 10^-6 (Data)
         for th_val, th_name in [(1e-3, "Voz (10⁻³)"), (1e-6, "Datos (10⁻⁶)")]:
             y_th = sy(th_val)
-            p.setPen(QPen(QColor(tk.warning), 1.0, Qt.PenStyle.DashDotLine))
+            p.setPen(QPen(QColor(tk.warning_ink), 1.0, Qt.PenStyle.DashDotLine))
             p.drawLine(QPointF(ml, y_th), QPointF(ml + pw, y_th))
             p.setFont(QFont(p.font().family(), 7))
-            p.setPen(QColor(tk.warning))
+            p.setPen(QColor(tk.warning_ink))
             p.drawText(QRectF(ml + pw - 75, y_th - 14, 70, 12), int(Qt.AlignmentFlag.AlignRight), th_name)
 
         # Draw BER Curves
@@ -2053,7 +2053,7 @@ class BERWaterfallPlotWidget(QWidget):
                     pt_x = sx(eb_vals[closest_idx])
                     pt_y = sy(ber_vals[closest_idx])
                     p.setBrush(QBrush(col))
-                    p.setPen(QPen(QColor(tk.bg_primary), 2.0))
+                    p.setPen(QPen(QColor(tk.card), 2.0))
                     p.drawEllipse(QPointF(pt_x, pt_y), 5.5, 5.5)
                     break
 
@@ -2066,7 +2066,7 @@ class BERWaterfallPlotWidget(QWidget):
             p.setPen(Qt.PenStyle.NoPen)
             p.setBrush(QBrush(col))
             p.drawRect(QRectF(legend_x, ly + 2, 10, 8))
-            p.setPen(QColor(tk.text_primary))
+            p.setPen(QColor(tk.ink))
             p.drawText(QRectF(legend_x + 14, ly, 95, 12), int(Qt.AlignmentFlag.AlignLeft), name)
 
 
@@ -2110,14 +2110,14 @@ class SmithChartPlotWidget(QWidget):
 
     def paintEvent(self, event: Any) -> None:
         p = QPainter(self)
-        p.setRenderHint(QPainter.Antialiasing, True)
+        p.setRenderHint(QPainter.RenderHint.Antialiasing)
         tk = current_tokens()
 
-        p.fillRect(self.rect(), QBrush(QColor(tk.bg_primary)))
+        p.fillRect(self.rect(), QBrush(QColor(tk.card)))
 
         # Header Title
         p.setFont(QFont(p.font().family(), 10, QFont.Weight.Bold))
-        p.setPen(QColor(tk.text_primary))
+        p.setPen(QColor(tk.ink))
         p.drawText(12, 20, self.title)
 
         ml, mr, mt, mb = 35, 35, 32, 28
@@ -2128,11 +2128,11 @@ class SmithChartPlotWidget(QWidget):
         cy = mt + h / 2.0
         r_unit = side / 2.0 - 4.0
 
-        p.fillRect(QRectF(cx - side / 2.0, cy - side / 2.0, side, side), QBrush(QColor(tk.bg_secondary)))
+        p.fillRect(QRectF(cx - side / 2.0, cy - side / 2.0, side, side), QBrush(QColor(tk.field)))
 
         # Outer unit circle |Gamma| = 1 (r = 0)
         p.setBrush(Qt.BrushStyle.NoBrush)
-        p.setPen(QPen(QColor(tk.border), 1.5))
+        p.setPen(QPen(QColor(tk.hairline), 1.5))
         p.drawEllipse(QPointF(cx, cy), r_unit, r_unit)
 
         # Real axis (horizontal diameter)
@@ -2142,7 +2142,7 @@ class SmithChartPlotWidget(QWidget):
         # Constant Resistance Circles: r / (r + 1)
         # Center in Gamma: (r / (r + 1), 0), Radius: 1 / (r + 1)
         r_values = [0.2, 0.5, 1.0, 2.0, 5.0]
-        p.setPen(QPen(QColor(tk.border), 0.8, Qt.PenStyle.DotLine))
+        p.setPen(QPen(QColor(tk.hairline), 0.8, Qt.PenStyle.DotLine))
         for r_val in r_values:
             uc = r_val / (r_val + 1.0)
             rho = 1.0 / (r_val + 1.0)
@@ -2181,25 +2181,25 @@ class SmithChartPlotWidget(QWidget):
         v_px = cy - gamma.imag * r_unit
 
         # Vector line from center to Gamma
-        p.setPen(QPen(QColor(tk.danger), 1.6))
+        p.setPen(QPen(QColor(tk.error_ink), 1.6))
         p.drawLine(QPointF(cx, cy), QPointF(u_px, v_px))
 
         # Marker dot for z_L
-        p.setBrush(QBrush(QColor(tk.danger)))
-        p.setPen(QPen(QColor(tk.bg_primary), 1.5))
+        p.setBrush(QBrush(QColor(tk.error_ink)))
+        p.setPen(QPen(QColor(tk.card), 1.5))
         p.drawEllipse(QPointF(u_px, v_px), 5.0, 5.0)
 
         # Admittance dual point y_L (diametrically opposite on VSWR circle)
         y_u_px = cx - gamma.real * r_unit
         y_v_px = cy + gamma.imag * r_unit
-        p.setBrush(QBrush(QColor(tk.success)))
+        p.setBrush(QBrush(QColor(tk.success_ink)))
         p.drawEllipse(QPointF(y_u_px, y_v_px), 4.0, 4.0)
 
         # Labels for z_L and y_L
         p.setFont(QFont(p.font().family(), 8, QFont.Weight.Bold))
-        p.setPen(QColor(tk.danger))
+        p.setPen(QColor(tk.error_ink))
         p.drawText(QRectF(u_px + 8, v_px - 8, 40, 16), int(Qt.AlignmentFlag.AlignLeft), "z_L")
-        p.setPen(QColor(tk.success))
+        p.setPen(QColor(tk.success_ink))
         p.drawText(QRectF(y_u_px + 8, y_v_px - 8, 40, 16), int(Qt.AlignmentFlag.AlignLeft), "y_L")
 
         # Info badge
@@ -2207,8 +2207,8 @@ class SmithChartPlotWidget(QWidget):
         sign_str = "+" if zl_actual.imag >= 0 else "-"
         badge_text = f"Z_L={zl_actual.real:.1f}{sign_str}j{abs(zl_actual.imag):.1f} Ω | |Γ|={self.gamma_mag:.3f} ∠{self.gamma_ang_deg:.1f}° | ROE={self.vswr:.2f}"
         p.setFont(QFont(p.font().family(), 8, QFont.Weight.Bold))
-        p.setPen(QPen(QColor(tk.border), 1))
-        p.setBrush(QBrush(QColor(tk.bg_secondary)))
+        p.setPen(QPen(QColor(tk.hairline), 1))
+        p.setBrush(QBrush(QColor(tk.field)))
         badge_rect = QRectF(self.width() - 280 - 15, 8, 280, 20)
         p.drawRoundedRect(badge_rect, 4, 4)
         p.setPen(QColor(tk.accent))
@@ -2248,14 +2248,14 @@ class LinkBudgetPlotWidget(QWidget):
 
     def paintEvent(self, event: Any) -> None:
         p = QPainter(self)
-        p.setRenderHint(QPainter.Antialiasing, True)
+        p.setRenderHint(QPainter.RenderHint.Antialiasing)
         tk = current_tokens()
 
-        p.fillRect(self.rect(), QBrush(QColor(tk.bg_primary)))
+        p.fillRect(self.rect(), QBrush(QColor(tk.card)))
 
         # Header Title
         p.setFont(QFont(p.font().family(), 10, QFont.Weight.Bold))
-        p.setPen(QColor(tk.text_primary))
+        p.setPen(QColor(tk.ink))
         p.drawText(12, 20, self.title)
 
         ml, mr, mt, mb = 55, 30, 32, 35
@@ -2263,12 +2263,12 @@ class LinkBudgetPlotWidget(QWidget):
         ph = max(10, self.height() - mt - mb)
         plot_rect = QRectF(ml, mt, pw, ph)
 
-        p.fillRect(plot_rect, QBrush(QColor(tk.bg_secondary)))
-        p.setPen(QPen(QColor(tk.border), 1))
+        p.fillRect(plot_rect, QBrush(QColor(tk.field)))
+        p.setPen(QPen(QColor(tk.hairline), 1))
         p.drawRect(plot_rect)
 
         if not self.waterfall_levels:
-            p.setPen(QColor(tk.text_secondary))
+            p.setPen(QColor(tk.secondary))
             p.drawText(plot_rect, int(Qt.AlignmentFlag.AlignCenter), "Sin datos de balance de enlace")
             return
 
@@ -2287,9 +2287,9 @@ class LinkBudgetPlotWidget(QWidget):
         curr_g = start_g
         while curr_g <= max_p:
             y_g = sy(curr_g)
-            p.setPen(QPen(QColor(tk.border), 0.8, Qt.PenStyle.DotLine))
+            p.setPen(QPen(QColor(tk.hairline), 0.8, Qt.PenStyle.DotLine))
             p.drawLine(QPointF(ml, y_g), QPointF(ml + pw, y_g))
-            p.setPen(QColor(tk.text_secondary))
+            p.setPen(QColor(tk.secondary))
             p.drawText(QRectF(ml - 48, y_g - 7, 44, 14), int(Qt.AlignmentFlag.AlignRight), f"{int(curr_g)} dBm")
             curr_g += step_grid
 
@@ -2302,9 +2302,9 @@ class LinkBudgetPlotWidget(QWidget):
 
         # Sensitivity guideline
         y_sens = sy(self.sensitivity_dbm)
-        p.setPen(QPen(QColor(tk.warning), 1.2, Qt.PenStyle.DashLine))
+        p.setPen(QPen(QColor(tk.warning_ink), 1.2, Qt.PenStyle.DashLine))
         p.drawLine(QPointF(ml, y_sens), QPointF(ml + pw, y_sens))
-        p.setPen(QColor(tk.warning))
+        p.setPen(QColor(tk.warning_ink))
         p.drawText(QRectF(ml + 6, y_sens - 14, 100, 12), int(Qt.AlignmentFlag.AlignLeft), f"Sensibilitat ({self.sensitivity_dbm:.1f} dBm)")
 
         # Stepped waterfall bars
@@ -2328,12 +2328,12 @@ class LinkBudgetPlotWidget(QWidget):
             p.drawRoundedRect(bar_rect, 3, 3)
 
             # Value label
-            p.setPen(QColor(tk.text_primary))
+            p.setPen(QColor(tk.ink))
             p.drawText(QRectF(center_x - 30, y_val - 16, 60, 14), int(Qt.AlignmentFlag.AlignCenter), f"{dbm_val:.1f}")
 
             # Step name
             p.setFont(QFont(p.font().family(), 7))
-            p.setPen(QColor(tk.text_secondary))
+            p.setPen(QColor(tk.secondary))
             p.drawText(QRectF(center_x - col_w * 0.48, mt + ph + 4, col_w * 0.96, 26), int(Qt.AlignmentFlag.AlignHCenter | Qt.AlignmentFlag.AlignTop), name)
 
         # Connection line
@@ -2344,7 +2344,7 @@ class LinkBudgetPlotWidget(QWidget):
         # Fade margin bracket on Rx
         prx_val = next((v for nm, v in self.waterfall_levels if "P_rx" in nm or "Prx" in nm), self.waterfall_levels[-1][1])
         y_prx = sy(prx_val)
-        margin_col = QColor(tk.success) if self.fade_margin_db >= 0 else QColor(tk.danger)
+        margin_col = QColor(tk.success_ink) if self.fade_margin_db >= 0 else QColor(tk.error_ink)
         rx_center_x = pts_line[-2].x() if len(pts_line) >= 2 else pts_line[-1].x()
 
         p.setPen(QPen(margin_col, 2.0))
@@ -2359,8 +2359,8 @@ class LinkBudgetPlotWidget(QWidget):
         # Info badge
         status_txt = "VIABLE" if self.fade_margin_db >= 0 else "NO VIABLE"
         badge_text = f"Estat: {status_txt} | Marge de Desvaniment={self.fade_margin_db:+.1f} dB"
-        p.setPen(QPen(QColor(tk.border), 1))
-        p.setBrush(QBrush(QColor(tk.bg_secondary)))
+        p.setPen(QPen(QColor(tk.hairline), 1))
+        p.setBrush(QBrush(QColor(tk.field)))
         badge_rect = QRectF(self.width() - 260 - 15, 8, 260, 20)
         p.drawRoundedRect(badge_rect, 4, 4)
         p.setPen(margin_col)

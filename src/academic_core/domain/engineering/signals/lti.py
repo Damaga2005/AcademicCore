@@ -139,10 +139,14 @@ class EchoFIR:
 
     @property
     def zero_magnitude(self) -> float:
+        if abs(self.a) < 1e-12:
+            return 0.0
         return abs(self.a) ** (1.0 / self.L)
 
     def zeros(self) -> List[complex]:
         """Return the L zeros of H(z) = 1 + a*z^{-L} = 0."""
+        if abs(self.a) < 1e-12:
+            return []
         r = self.zero_magnitude
         base_angle = cmath.phase(complex(-self.a, 0.0)) / self.L
         step = 2.0 * math.pi / self.L

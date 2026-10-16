@@ -47,12 +47,14 @@ from academic_core.domain.engineering.signals.iir_design import (
 )
 from academic_core.domain.engineering.signals.model import Axis, Signal, SignalKind
 from academic_core.domain.engineering.signals.modulation import FDMChannel, check_fdm_spectral_overlap
+from academic_core.domain.engineering.signals.errors import SignalsError
 from academic_core.domain.engineering.signals.quantize import uniform_quantize
 from academic_core.domain.engineering.signals.sampling import evaluate_sampling_nyquist
+from academic_core.domain.engineering.signals.spectrum import compute_spectrum
 from academic_core.domain.engineering.signals.stft import compute_spectrogram, compute_stft
 from academic_core.domain.engineering.signals.template import FilterTemplate, FilterType
 from academic_core.domain.engineering.signals.transfer_function import TransferFunctionZ
-from academic_core.domain.engineering.signals.windows import WindowKind
+from academic_core.domain.engineering.signals.windows import WindowKind, get_window_samples
 from academic_core.domain.engineering.signals.trs_analog import (
     AMReport,
     FMReport,
@@ -541,17 +543,20 @@ class SignalsLabPanel(QWidget):
             self.txt_filter_res.setHtml("<p style='color:red;'>Error: Fa debe ser mayor que Fp para paso bajo.</p>")
             return
 
-        tmpl = FilterTemplate.from_db(
-            filter_type=FilterType.LOWPASS,
-            Fp=fp,
-            Fa=fa,
-            alpha_p_db=ap,
-            alpha_a_db=aa,
-        )
-
-        orders = self.svc.estimate_filter_orders(tmpl)
-        fir_res = self.svc.design_fir(tmpl, window_kind=WindowKind.HAMMING)
-        iir_res = self.svc.design_iir_butterworth(tmpl)
+        try:
+            tmpl = FilterTemplate.from_db(
+                filter_type=FilterType.LOWPASS,
+                Fp=fp,
+                Fa=fa,
+                alpha_p_db=ap,
+                alpha_a_db=aa,
+            )
+            orders = self.svc.estimate_filter_orders(tmpl)
+            fir_res = self.svc.design_fir(tmpl, window_kind=WindowKind.HAMMING)
+            iir_res = self.svc.design_iir_butterworth(tmpl)
+        except SignalsError as err:
+            self.txt_filter_res.setHtml(f"<p style='color:red;'>Error al diseñar filtros: {err.message}</p>")
+            return
 
         html_out = [
             f"<h3>Síntesis de Filtro Paso Bajo Digital</h3>",
@@ -591,12 +596,21 @@ class SignalsLabPanel(QWidget):
             )
 
         if hasattr(self, "plot_window_spec"):
+            L_win = max(1, fir_res.length_L)
+            w_samples = get_window_samples(kind=WindowKind.HAMMING, L=L_win, symmetric=True)
+            w_sig = Signal(
+                kind=SignalKind.DIGITAL,
+                axis=Axis(origin=0.0, step=1.0, count=len(w_samples), unit="samples"),
+                values=tuple(w_samples),
+            )
+            spec_w = compute_spectrum(w_sig, N=512)
+            half_len = len(spec_w.F_frequencies) // 2 + 1
             self.plot_window_spec.set_window_spectrum(
-                freqs_F=freqs_F,
-                mag_db=mag_db,
+                freqs_F=spec_w.F_frequencies[:half_len],
+                mag_db=spec_w.magnitudes_db[:half_len],
                 window_name="Hamming",
                 sidelobe_db=-42.7,
-                null_F=2.0 / max(1, fir_res.length_L),
+                null_F=2.0 / L_win,
             )
 
     # ---------------------------------------------------------------------------

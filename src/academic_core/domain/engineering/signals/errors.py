@@ -17,6 +17,7 @@ class SignalsStatus(str, Enum):
     NUMERICAL_ERROR = "NUMERICAL_ERROR"
     NOT_FOUND = "NOT_FOUND"
     INCONSISTENT = "INCONSISTENT"
+    EMPTY = "EMPTY"
 
 
 class SignalsError(Exception):

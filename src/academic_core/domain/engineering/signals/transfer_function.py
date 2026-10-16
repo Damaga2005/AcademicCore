@@ -250,20 +250,36 @@ class TransferFunctionZ:
             phase_rad=phase_rad,
         )
 
-    def filter(self, x: Sequence[float]) -> List[float]:
+    def filter(self, x: Sequence[Union[float, complex]]) -> List[Union[float, complex]]:
         """Apply discrete LTI difference equation recursion to input sequence x."""
         n_pts = len(x)
-        y = [0.0] * n_pts
+        is_complex = (
+            any(abs(c.imag) > 1e-12 for c in self.b)
+            or any(abs(c.imag) > 1e-12 for c in self.a)
+            or any(isinstance(v, complex) for v in x)
+        )
         len_b = len(self.b)
         len_a = len(self.a)
 
+        if is_complex:
+            y_c: List[complex] = [0.0 + 0.0j] * n_pts
+            for n in range(n_pts):
+                val_c = 0.0 + 0.0j
+                for k in range(len_b):
+                    if n - k >= 0:
+                        val_c += self.b[k] * x[n - k]
+                for k in range(1, len_a):
+                    if n - k >= 0:
+                        val_c -= self.a[k] * y_c[n - k]
+                y_c[n] = val_c
+            return y_c  # type: ignore[return-value]
+
+        y = [0.0] * n_pts
         for n in range(n_pts):
-            # Feedforward: sum(b_k * x[n-k])
             val = 0.0
             for k in range(len_b):
                 if n - k >= 0:
-                    val += self.b[k].real * x[n - k]
-            # Feedback: sum(a_k * y[n-k]) for k >= 1
+                    val += self.b[k].real * float(x[n - k])
             for k in range(1, len_a):
                 if n - k >= 0:
                     val -= self.a[k].real * y[n - k]
@@ -538,7 +554,18 @@ def residuez(
             if i != j:
                 denom_at_p *= (1.0 - p_j * p_inv)
 
-        r_i = num_at_p / denom_at_p if abs(denom_at_p) > 1e-15 else complex(0.0, 0.0)
+        if abs(denom_at_p) > 1e-15:
+            r_i = num_at_p / denom_at_p
+        else:
+            # Handle pole multiplicity/clustering via tiny perturbation
+            p_pert = p_i * (1.0 + 1e-6) if abs(p_i) > 1e-6 else complex(1e-6, 1e-6)
+            p_pert_inv = 1.0 / p_pert
+            num_pert = sum(bk * (p_pert_inv ** k_idx) for k_idx, bk in enumerate(rem_b))
+            denom_pert = complex(1.0, 0.0)
+            for j, p_j in enumerate(poles):
+                if i != j:
+                    denom_pert *= (1.0 - p_j * p_pert_inv)
+            r_i = num_pert / denom_pert if abs(denom_pert) > 1e-15 else complex(0.0, 0.0)
         residues.append(r_i)
 
     formula_parts: List[str] = []

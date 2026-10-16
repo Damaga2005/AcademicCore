@@ -130,8 +130,14 @@ def solve_inverse_spectrum(
         k_pos = k_orig if k_orig <= N // 2 else N - k_orig
         F = k_pos / float(N)
         f_hz = F_to_f(F, fm) if fm is not None else None
-        # Peak magnitude = (A / 2) * sum(w) -> A = 2 * mag / sum(w)
-        A = 2.0 * mag / sum_w
+        # Peak magnitude: for AC (k > 0), mag = (A / 2) * sum(w) -> A = 2 * mag / sum(w)
+        # for DC (k = 0), there is no conjugate image, so mag = A * sum(w) -> A = mag / sum(w)
+        if k_pos == 0:
+            A = mag / sum_w
+            calc_str = f"{mag:.3f} / {sum_w:.1f}"
+        else:
+            A = 2.0 * mag / sum_w
+            calc_str = f"2 * {mag:.3f} / {sum_w:.1f}"
         tone = ToneReading(
             bin_k=k_pos,
             F=F,
@@ -142,7 +148,7 @@ def solve_inverse_spectrum(
         tones.append(tone)
         f_str = f", f = {f_hz:.2f} Hz" if f_hz is not None else ""
         steps.append(
-            f"   - Pico en k = {k_pos}: F = {F:.4f}{f_str} -> Amplitud A = 2 * {mag:.3f} / {sum_w:.1f} = {A:.4f}"
+            f"   - {'Componente continua DC' if k_pos == 0 else 'Pico'} en k = {k_pos}: F = {F:.4f}{f_str} -> Amplitud A = {calc_str} = {A:.4f}"
         )
 
     # 4. Fundamental Frequency (if harmonic set)

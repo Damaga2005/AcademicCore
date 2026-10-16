@@ -11,7 +11,7 @@ from __future__ import annotations
 
 import math
 from dataclasses import dataclass
-from typing import Any, Callable, Dict, List, Optional, Tuple
+from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple, Union
 
 from academic_core.domain.engineering.signals.conv import (
     apparent_frequency,
@@ -50,6 +50,7 @@ from academic_core.domain.engineering.signals.fir_design import (
     FIRLinearPhaseReport,
     FIRLinearPhaseType,
     classify_fir_linear_phase,
+    design_fir_frequency_sampling,
     design_fir_window,
     estimate_firpm_order,
 )
@@ -79,6 +80,8 @@ from academic_core.domain.engineering.signals.modulation import (
     FDMChannel,
     FDMReport,
     check_fdm_spectral_overlap,
+    demodulate_am,
+    modulate_am,
 )
 from academic_core.domain.engineering.signals.multirate import (
     MultirateReport,
@@ -225,8 +228,34 @@ class SignalsService:
             raise SignalsError(SignalsStatus.INVALID, f"Unknown convolution mode: {mode}")
 
     @staticmethod
+    def linear_convolve(x: Signal, h: Signal) -> DiscreteConvResult:
+        """Perform discrete linear convolution with exact support and regime tracking."""
+        return linear_convolve_discrete(x, h)
+
+    @staticmethod
+    def circular_convolve(
+        x: Union[Signal, Sequence[Union[float, complex]]],
+        h: Union[Signal, Sequence[Union[float, complex]]],
+        N: Optional[int] = None,
+    ) -> CircularConvResult:
+        """Compute N-point circular convolution of two signals or sequences."""
+        x_vals = list(x.values) if isinstance(x, Signal) else list(x)
+        h_vals = list(h.values) if isinstance(h, Signal) else list(h)
+        circ_N = N if N is not None else max(len(x_vals), len(h_vals))
+        return circular_convolve_discrete(x_vals, h_vals, N=circ_N)
+
+    @staticmethod
     def solve_exponential_step_regimes(a: float, L: int, count: int = 40):
         """Analytical transient/permanent decomposition for (a^n u[n]) * p_L[n]."""
+        return exponential_step_regimes(a=a, L=L, count=count)
+
+    @staticmethod
+    def evaluate_regimes(arg1: Union[int, float], arg2: Union[int, float], count: int = 40):
+        """Analytical transient/permanent decomposition for (a^n u[n]) * p_L[n]."""
+        if isinstance(arg1, int) and arg1 > 1 and abs(arg2) < 1.0:
+            L, a = arg1, float(arg2)
+        else:
+            a, L = float(arg1), int(arg2)
         return exponential_step_regimes(a=a, L=L, count=count)
 
     @staticmethod
@@ -243,9 +272,16 @@ class SignalsService:
         N: Optional[int] = None,
         window: Optional[WindowKind] = None,
         zero_padding: int = 1,
+        shift_zero_to_center: bool = False,
     ) -> SpectrumResult:
         """Compute vectorized DTFT/DFT spectrum with peak detection."""
-        return compute_spectrum(sig, N=N, window=window, zero_padding=zero_padding)
+        return compute_spectrum(
+            sig,
+            N=N,
+            window=window,
+            zero_padding=zero_padding,
+            shift_zero_to_center=shift_zero_to_center,
+        )
 
     @staticmethod
     def solve_inverse_spectrum(
@@ -284,9 +320,40 @@ class SignalsService:
         }
 
     @staticmethod
+    def estimate_firpm_order(template: FilterTemplate) -> Tuple[int, int]:
+        """Estimate minimum order M and length L for FIR filter using Parks-McClellan (Bellanger/Herrmann)."""
+        return estimate_firpm_order(template)
+
+    @staticmethod
     def design_fir(template: FilterTemplate, window_kind: WindowKind = WindowKind.HAMMING) -> FIRDesignResult:
         """Design FIR filter using window method."""
         return design_fir_window(template, window_kind=window_kind)
+
+    @staticmethod
+    def design_fir_window(
+        cutoff_F: float | FilterTemplate,
+        L: Optional[int | WindowKind] = None,
+        window_kind: WindowKind = WindowKind.HAMMING,
+        filter_type: FilterType = FilterType.LOWPASS,
+        beta: float = 5.0,
+    ) -> FIRDesignResult:
+        """Design FIR filter using the window method."""
+        return design_fir_window(
+            cutoff_F=cutoff_F,
+            L=L,
+            window_kind=window_kind,
+            filter_type=filter_type,
+            beta=beta,
+        )
+
+    @staticmethod
+    def design_fir_frequency_sampling(
+        cutoff_F: float,
+        N: int,
+        filter_type: FilterType = FilterType.LOWPASS,
+    ) -> FIRDesignResult:
+        """Design FIR filter by sampling ideal frequency response."""
+        return design_fir_frequency_sampling(cutoff_F=cutoff_F, N=N, filter_type=filter_type)
 
     @staticmethod
     def design_iir_butterworth(template: FilterTemplate) -> IIRDesignResult:
@@ -294,14 +361,106 @@ class SignalsService:
         return design_butterworth_iir(template)
 
     @staticmethod
+    def design_butterworth(template: FilterTemplate) -> IIRDesignResult:
+        """Design digital Butterworth IIR filter with Bilinear Transform and SOS decomposition."""
+        return design_butterworth_iir(template)
+
+    @staticmethod
+    def estimate_iir_order(template: FilterTemplate, family: str = "butterworth") -> int:
+        """Estimate minimum required order for IIR filter family."""
+        fam = family.lower()
+        if fam.startswith("butt"):
+            return estimate_butterworth_order(template)
+        elif fam.startswith("cheb"):
+            return estimate_chebyshev1_order(template)
+        elif fam.startswith("cauer") or fam.startswith("ellip"):
+            return estimate_cauer_order(template)
+        return estimate_butterworth_order(template)
+
+    @staticmethod
     def verify_fdm(channels: List[FDMChannel], fm_hz: float) -> FDMReport:
         """Verify frequency division multiplexing bandwidth allocation."""
+        return check_fdm_spectral_overlap(channels=channels, fm_hz=fm_hz)
+
+    @staticmethod
+    def check_fdm_overlap(channels: List[FDMChannel], fm_hz: float) -> FDMReport:
+        """Verify frequency division multiplexing bandwidth allocation and guard bands."""
         return check_fdm_spectral_overlap(channels=channels, fm_hz=fm_hz)
 
     @staticmethod
     def check_sampling(f_max: float, fm: float) -> SamplingVerdict:
         """Evaluate Nyquist criterion and compute fold frequency."""
         return evaluate_sampling_nyquist([f_max], fm_hz=fm)
+
+    @staticmethod
+    def evaluate_sampling(frequencies: Union[float, Sequence[float]], fm: float) -> SamplingVerdict:
+        """Evaluate Nyquist sampling criterion and aliasing for given frequencies."""
+        freq_list = [frequencies] if isinstance(frequencies, (int, float)) else list(frequencies)
+        return evaluate_sampling_nyquist(freq_list, fm_hz=fm)
+
+    @staticmethod
+    def reconstruct(
+        digital_sig: Signal,
+        reconstructor: ReconstructorKind = ReconstructorKind.IDEAL_SINC,
+        dt_fine: float = 0.0001,
+        t_start: Optional[float] = None,
+        t_end: Optional[float] = None,
+    ) -> Signal:
+        """Reconstruct continuous analog model from discrete samples."""
+        return reconstruct_continuous(
+            discrete_signal=digital_sig,
+            reconstructor=reconstructor,
+            dt_fine=dt_fine,
+            t_start=t_start,
+            t_end=t_end,
+        )
+
+    @staticmethod
+    def matched_filter_detect(
+        received: Signal,
+        pulse: Optional[Signal] = None,
+        symbol_0: Optional[Signal] = None,
+        symbol_1: Optional[Signal] = None,
+        decision_sample: Optional[int] = None,
+        threshold: Optional[float] = None,
+    ) -> MatchedFilterDecision:
+        """Apply matched filter and decide detection."""
+        target_symbol = pulse if pulse is not None else symbol_0
+        if target_symbol is None:
+            raise SignalsError(SignalsStatus.INVALID, "Must provide target pulse or symbol_0")
+        return matched_filter_detect(
+            received=received,
+            symbol_0=target_symbol,
+            symbol_1=symbol_1,
+            decision_sample=decision_sample,
+        )
+
+    @staticmethod
+    def estimate_channel_delay(
+        transmitted: Signal,
+        received: Signal,
+        fm: Optional[float] = None,
+        dft_N: Optional[int] = None,
+        threshold: Optional[float] = None,
+    ) -> DelayEstimationResult:
+        """Estimate propagation delay via cross-correlation peak."""
+        return estimate_channel_delay(transmitted=transmitted, received=received, fm=fm, dft_N=dft_N)
+
+    @staticmethod
+    def modulate_am(signal: Signal, f0_hz: float) -> Signal:
+        """Modulate signal onto carrier frequency f0_hz."""
+        return modulate_am(signal=signal, f0_hz=f0_hz)
+
+    @staticmethod
+    def demodulate_am(
+        signal: Signal,
+        f0_hz: float,
+        cutoff_hz: Optional[float] = None,
+        bandwidth_hz: Optional[float] = None,
+    ) -> Signal:
+        """Synchronously demodulate AM signal with coherent carrier and low-pass filtering."""
+        bw = cutoff_hz if cutoff_hz is not None else (bandwidth_hz if bandwidth_hz is not None else f0_hz / 2.0)
+        return demodulate_am(modulated=signal, f0_hz=f0_hz, bandwidth_hz=bw)
 
     @staticmethod
     def estimate_radar(

@@ -158,9 +158,7 @@ def design_butterworth_iir(template: FilterTemplate) -> IIRDesignResult:
     pos_im_poles = [p for p in z_poles if p.imag >= 0]
     for p in pos_im_poles:
         if abs(p.imag) < 1e-9:
-            # Real pole -> 1st order in 2nd order shell
-            a1 = -2.0 * p.real
-            a2 = 0.0
+            # Real pole -> 1st order in 2nd order shell: (1 - p*z^-1)
             sos_list.append(SOSSection(b=(1.0, 1.0, 0.0), a=(1.0, -p.real, 0.0)))
         else:
             # Complex conjugate pair
@@ -185,6 +183,12 @@ def design_butterworth_iir(template: FilterTemplate) -> IIRDesignResult:
     if abs(sum_b) > 1e-12:
         k_dc = sum_a / sum_b
         b_poly = [v * k_dc for v in b_poly]
+        if sos_list:
+            s0 = sos_list[0]
+            sos_list[0] = SOSSection(
+                b=(s0.b[0] * k_dc, s0.b[1] * k_dc, s0.b[2] * k_dc),
+                a=s0.a,
+            )
 
     is_stable = all(abs(p) < 1.0 for p in z_poles)
 
@@ -246,7 +250,7 @@ def sv_iir_d2(
         sum_ff = sum(b_norm[k] * v[k - 1] for k in range(1, M + 1))
         y[n] = b_norm[0] * z + sum_ff
 
-        # Update state: v = [z, v[:-1]]
-        v = [z] + v[: Q - 1]
+        # Update state: v = [z, v[:-1]] if Q > 0 else []
+        v = ([z] + v[: Q - 1]) if Q > 0 else []
 
     return y, v

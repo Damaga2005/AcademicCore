@@ -97,15 +97,20 @@ def downsample(
     else:
         vals_filtered = vals
 
-    # Subsample every M-th sample
-    subsampled = [vals_filtered[i] for i in range(0, len(vals_filtered), factor_M)]
+    # Subsample every M-th sample aligning with temporal origin n = 0
+    step_orig = signal.axis.step if signal.axis.step > 0 else 1.0
+    n_start = int(round(signal.axis.origin / step_orig)) if signal.axis.unit == "s" else int(round(signal.axis.origin))
+    first_idx = (-n_start) % factor_M
+    subsampled = [vals_filtered[i] for i in range(first_idx, len(vals_filtered), factor_M)]
 
     new_fm = (signal.fm / factor_M) if signal.fm is not None else None
     new_step = signal.axis.step * factor_M
+    m_0 = (n_start + first_idx) // factor_M
+    new_origin = float(m_0) if signal.axis.unit != "s" else float(m_0 * new_step)
 
     return Signal(
         kind=signal.kind,
-        axis=Axis(origin=signal.axis.origin, step=new_step, count=len(subsampled), unit=signal.axis.unit),
+        axis=Axis(origin=new_origin, step=new_step, count=len(subsampled), unit=signal.axis.unit),
         values=tuple(subsampled),
         fm=new_fm,
         unit=signal.unit,
@@ -148,10 +153,11 @@ def upsample(
 
     new_fm = (signal.fm * factor_L) if signal.fm is not None else None
     new_step = signal.axis.step / factor_L
+    new_origin = signal.axis.origin * factor_L if signal.axis.unit != "s" else signal.axis.origin
 
     return Signal(
         kind=signal.kind,
-        axis=Axis(origin=signal.axis.origin, step=new_step, count=len(interpolated), unit=signal.axis.unit),
+        axis=Axis(origin=new_origin, step=new_step, count=len(interpolated), unit=signal.axis.unit),
         values=tuple(interpolated),
         fm=new_fm,
         unit=signal.unit,

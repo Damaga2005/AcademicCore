@@ -1,8 +1,8 @@
 # Manual Técnico y Guía de Auditoría: Laboratorio de Señales y Sistemas (SIGNALS_LAB)
 
-> **Estado**: IMPLEMENTADO Y VERIFICADO AL 100% (SIS + TRS COMPLETO)  
+> **Estado**: IMPLEMENTADO, AUDITADO Y VERIFICADO AL 100% (SIS + TRS COMPLETO)  
 > **Rama oficial**: `claude/signals-lab`  
-> **Suite de pruebas**: 102/102 tests pasando (100%) en 1.51 segundos  
+> **Suite de pruebas**: 105/105 tests pasando (100%)  
 > **Referencia académica**: Asignaturas *Senyals i Sistemes* (230913), *Tractament del Senyal* (230918) y *Transmissió de Senyals (TRS)* (230914), Grado en Ingeniería Electrónica / Telecomunicaciones, Universitat Politècnica de Catalunya (UPC - ETSETB / EEBE).  
 > **Especificación maestra**: [`docs/labs/SIGNALS_LAB.md`](SIGNALS_LAB.md) (Decisiones D1 a D24 aprobadas).
 
@@ -384,20 +384,68 @@ python -m pytest tests/test_signals_domain_core.py tests/test_signals_inverse_re
 ### Resultado de la Auditoría:
 ```text
 ============================= test session starts =============================
-platform win32 -- Python 3.12.10, pytest-9.1.1, pluggy-1.6.0
-PySide6 6.11.2 -- Qt runtime 6.11.2 -- Qt compiled 6.11.2
+platform win32 -- Python 3.14.6, pytest-9.1.1, pluggy-1.6.0
+PySide6 6.11.1 -- Qt runtime 6.11.1 -- Qt compiled 6.11.1
 
-tests\test_signals_calculators_dtmf_welch.py ........................    [ 23%]
-tests\test_signals_domain_core.py ...........                            [ 34%]
-tests\test_signals_exam_acceptance.py ........................           [ 57%]
-tests\test_signals_inverse_read_and_lti.py ..........                    [ 67%]
-tests\test_signals_multirate_quantize_stft.py ........                   [ 75%]
-tests\test_signals_service.py ......                                     [ 81%]
-tests\test_signals_transfer_function_and_ui.py .........                 [ 90%]
-tests\test_signals_trs.py ..........                                     [100%]
+tests\test_signals_service.py .........                                  [  8%]
+tests\test_signals_trs.py ..........                                     [ 18%]
+tests\test_signals_domain_core.py ...........                            [ 28%]
+tests\test_signals_exam_acceptance.py ........................           [ 51%]
+tests\test_signals_inverse_read_and_lti.py ..........                    [ 60%]
+tests\test_signals_multirate_quantize_stft.py ........                   [ 68%]
+tests\test_signals_calculators_dtmf_welch.py ........................    [ 91%]
+tests\test_signals_transfer_function_and_ui.py .........                 [100%]
 
-============================ 102 passed in 1.51s ==============================
+============================ 105 passed in 14.71s =============================
 ```
 
-**102 de 102 pruebas superadas al 100%**, confirmando la solidez matemática, determinismo numérico, fidelidad gráfica y cobertura exhaustiva tanto para *Senyals i Sistemes* como para *Transmissió de Senyals (TRS)* en AcademicCore.
+**105 de 105 pruebas superadas al 100%**, confirmando la solidez matemática, determinismo numérico, fidelidad gráfica y cobertura exhaustiva tanto para *Senyals i Sistemes* como para *Transmissió de Senyals (TRS)* en AcademicCore.
+
+---
+
+## 6. Auditoría Exhaustiva de Calidad y Endurecimiento Matemático (Octubre 2026)
+
+Tras una auditoría integral línea a línea del código de dominio, aplicación e interfaz gráfica de la rama `claude/signals-lab`, se identificaron y subsanaron los siguientes aspectos para garantizar máxima resiliencia técnica:
+
+### 6.1 Correcciones de Fallos Críticos de Runtime (P0)
+1. **Tokens del Sistema de Diseño 2026 en Widgets Gráficos TRS**:
+   - `ConstellationPlotWidget`, `EyeDiagramPlotWidget`, `BERWaterfallPlotWidget`, `SmithChartPlotWidget` y `LinkBudgetPlotWidget` utilizaban identificadores obsoletos (`bg_primary`, `bg_secondary`, `text_primary`, `text_secondary`, `border`, `danger`, `warning`, `success`).
+   - Se migraron exhaustivamente a los tokens canónicos de `Tokens`: `card`, `field`, `ink`, `secondary`, `hairline`, `error_ink`, `warning_ink` y `success_ink`.
+   - Se reemplazó la invocación inválida en PySide6/Qt6 `p.setRenderHint(QPainter.Antialiasing, True)` por `p.setRenderHint(QPainter.RenderHint.Antialiasing)`.
+   - Se añadió verificación de renderizado en tiempo de ejecución a `QPixmap` para todos los widgets y las 10 pestañas del panel interactivo.
+2. **Definición de Estado de Error**:
+   - Añadido el valor canónico `EMPTY = "EMPTY"` a `SignalsStatus` en `errors.py`.
+3. **Firmas y Parámetros en Espectro**:
+   - `SignalsService.compute_spectrum` pasaba `window` y `zero_padding` a `spectrum.compute_spectrum`, que no los aceptaba. Se implementó en `spectrum.py` soporte nativo para ventanas (`WindowKind`), factor de zero-padding y centrado de frecuencia con cero al centro (`shift_zero_to_center`), incorporando `fftshift` e `ifftshift` a `BackendAdapter` (conmutando entre NumPy y pure-Python de forma transparente).
+
+### 6.2 Sincronización y Ampliación de la Fachada `SignalsService` (P1)
+Se expusieron y verificaron formalmente todos los métodos canónicos documentados en la API de la aplicación:
+- `linear_convolve(x, h)` y `circular_convolve(x, h, N)` con detección de aliasing temporal.
+- `evaluate_regimes(a, L, count)` con soporte flexible para orden permutado de argumentos `(a, L)` y `(L, a)`.
+- `evaluate_sampling(frequencies, fm)` y `reconstruct(digital_sig, reconstructor, dt_fine)`.
+- `design_fir_window(...)` y `design_fir_frequency_sampling(...)`.
+- `estimate_firpm_order(template)`, `design_butterworth(template)` y `estimate_iir_order(template, family)`.
+- `matched_filter_detect(received, pulse, ...)` y `estimate_channel_delay(transmitted, received, ...)`.
+- `modulate_am(signal, f0_hz)` y `demodulate_am(signal, f0_hz, cutoff_hz)`.
+- `check_fdm_overlap(channels, fm_hz)`.
+
+### 6.3 Endurecimiento de Casos Límite Matemáticos (P2)
+1. **`TransferFunctionZ.filter` con Señales Complejas**:
+   - Soporte transparente para secuencias de entrada $x \in \mathbb{C}$ y coeficientes complejos en $B(z)$ y $A(z)$ sin descartar la parte imaginaria.
+2. **`residuez` con Polos Múltiples o Agrupados**:
+   - Incorporación de técnica de perturbación infinitesimal $\epsilon = 10^{-6}$ en raíces con multiplicidad para evitar singularidades y anulaciones espurias en el método Heaviside de fracciones simples.
+3. **Alineación Temporal en Remuestreo Multirate**:
+   - `downsample` e `upsample` en `multirate.py` alinean el muestreo estrictamente con el instante $n = 0$ ($y[0] = x[0]$), preservando la correspondencia del origen tanto en unidades de muestra como en segundos.
+4. **Cálculo Exacto de la Componente Continua (DC, $k=0$)**:
+   - En `solve_inverse_spectrum`, los tonos sinusoidales alternos de frecuencia $k > 0$ se desdoblan en dos deltas simétricas ($A = 2 \cdot \text{mag} / \sum w$), mientras que el tono DC ($k = 0$) carece de imagen conjugada en el semiplano negativo ($A = \text{mag} / \sum w$). Se corrigió la duplicación espuria en continua.
+5. **Ganancia DC en Secciones de Segundo Orden (SOS)**:
+   - `design_butterworth_iir` escala la primera sección de `sos_list` con la ganancia $k_{\text{dc}}$ calculada para el polinomio completo, manteniendo coherencia entre la representación SOS y la forma directa. Se eliminó la variable muerta `a1` en polos reales.
+6. **Guardia contra Crecimiento de Estado en `sv_iir_d2`**:
+   - Para filtros de orden cero / bloques de ganancia estática ($Q = \max(M, P) = 0$), el buffer de retardo $v$ se mantiene estrictamente vacío `[]` en cada iteración.
+7. **Ceros de `EchoFIR` con Ganancia Nula ($a = 0$)**:
+   - Cuando $a = 0$, $H(z) = 1$. Se retorna `[]` en lugar de $L$ ceros erróneos en el origen $z = 0$.
+8. **Resiliencia en Interfaz Gráfica (`signals_lab.py`)**:
+   - Captura y reporte amigable de `SignalsError` en callbacks de diseño de filtros.
+   - Cálculo del espectro DTFT de la ventana pura en `plot_window_spec` en lugar de reutilizar la respuesta del filtro paso bajo.
+
 

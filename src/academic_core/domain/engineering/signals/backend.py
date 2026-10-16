@@ -172,6 +172,24 @@ class BackendAdapter:
             out.append(p[i] + shift)
         return out
 
+    def fftshift(self, x: TypingSequence[Any]) -> List[Any]:
+        """Shift the zero-frequency component to the center of the spectrum."""
+        if len(x) == 0:
+            return []
+        if self.has_numpy:
+            return np.fft.fftshift(x).tolist()
+        split = (len(x) + 1) // 2
+        return list(x[split:]) + list(x[:split])
+
+    def ifftshift(self, x: TypingSequence[Any]) -> List[Any]:
+        """Inverse shift zero-frequency component back to beginning."""
+        if len(x) == 0:
+            return []
+        if self.has_numpy:
+            return np.fft.ifftshift(x).tolist()
+        split = len(x) // 2
+        return list(x[split:]) + list(x[:split])
+
 
 def _direct_dft(x: List[Any]) -> List[complex]:
     N = len(x)
