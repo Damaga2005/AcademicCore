@@ -27,6 +27,7 @@ from academic_core.domain.engineering.circuits import dibujo as D
 from academic_core.domain.engineering.circuits import editor as E
 from academic_core.ui.canvas import Selection
 from academic_core.ui.dialogs import information, prompt_form
+from academic_core.ui.outputs import OutputsDialog
 from academic_core.ui.schematic import SchematicPage, TransformPage
 from academic_core.ui.errors import show_ui_error
 from academic_core.ui.state import UiState
@@ -94,10 +95,13 @@ class EngineeringPanel(QWidget):
         self.btn_add_comp = QPushButton("Añadir componente")
         self.btn_equiv = QPushButton("Thévenin/Norton…")
         self.btn_equiv.setToolTip("Equivalente visto desde dos nodos del circuito (motor F8-C, exacto)")
+        self.btn_outputs = QPushButton("Salidas…")
+        self.btn_outputs.setToolTip("Lista de materiales (BOM), netlist con jerarquía e informe de práctica")
         self.btn_calc = QPushButton("Calcular…")
         self.btn_calc.setProperty("class", "primary")
         self.btn_sim = QPushButton("Estado de los motores")
-        for b in (self.btn_new_proj, self.btn_new_ckt, self.btn_add_comp, self.btn_equiv):
+        for b in (self.btn_new_proj, self.btn_new_ckt, self.btn_add_comp, self.btn_equiv,
+                  self.btn_outputs):
             tools.addWidget(b)
         tools.addSpacing(8)
         tools.addWidget(self.btn_calc)
@@ -254,6 +258,7 @@ class EngineeringPanel(QWidget):
         self.btn_new_ckt.clicked.connect(self._new_circuit)
         self.btn_add_comp.clicked.connect(self._add_component)
         self.btn_equiv.clicked.connect(self._equivalent)
+        self.btn_outputs.clicked.connect(self._outputs)
         self.circuits.currentRowChanged.connect(lambda _i: self._select_circuit())
         self.btn_calc.clicked.connect(self._calculate)
         self.btn_sim.clicked.connect(self._backend_status)
@@ -299,6 +304,7 @@ class EngineeringPanel(QWidget):
         self.btn_new_ckt.setEnabled(bool(self.project))
         self.btn_add_comp.setEnabled(bool(self.project and self.circuit_name))
         self.btn_equiv.setEnabled(bool(self.project and self.circuit_name))
+        self.btn_outputs.setEnabled(bool(self.project and self.circuit_name))
         self.btn_snapshot.setEnabled(bool(self.project and self.circuit_name))
         self.btn_versions.setEnabled(bool(self.project and self.circuit_name))
         for b, tip in ((self.btn_new_ckt, "Elige o crea primero un proyecto"),
@@ -759,6 +765,44 @@ class EngineeringPanel(QWidget):
         self._refresh_detail()
         information(self, "Versión restaurada",
                     f"El circuito «{nombre}» vuelve a la versión v{dlg.selected_version}.")
+
+    # -- salidas e informes (§7.9) ---------------------------------------------------------
+    def _outputs(self) -> None:
+        """BOM, netlist con jerarquía e informe de práctica del circuito elegido."""
+        if not (self.project and self.circuit_name):
+            return
+        project, nombre = self.project, self.circuit_name
+        try:
+            textos = {
+                "bom": self.eng.bom_csv(project, nombre),
+                "netlist": self.eng.netlist_jerarquico(project, nombre),
+                "informe": self.eng.informe_practica(project, nombre, "md"),
+            }
+        except Exception as e:
+            show_ui_error(self, e, "Salidas")
+            return
+        dlg = OutputsDialog(self, textos, exportar=self._exportar_salida)
+        dlg.exec()
+
+    _SALIDA_FILTROS = {"bom": ("CSV (*.csv)", ".csv"),
+                       "netlist": ("Netlist (*.cir *.net)", ".cir"),
+                       "informe": ("Markdown (*.md)", ".md")}
+
+    def _exportar_salida(self, clave: str, texto: str) -> None:
+        """Guardar una salida en disco; el filtro sale de la pestaña activa."""
+        from pathlib import Path
+        from PySide6.QtWidgets import QFileDialog
+        filtro, ext = self._SALIDA_FILTROS.get(clave, ("Texto (*.txt)", ".txt"))
+        path, _ = QFileDialog.getSaveFileName(
+            self, "Exportar salida", f"{self.circuit_name or 'circuito'}{ext}", filtro)
+        if not path:
+            return
+        try:
+            Path(path).write_text(texto, encoding="utf-8")
+        except Exception as e:
+            show_ui_error(self, e, "Exportar salida")
+            return
+        information(self, "Salida exportada", f"Guardada en {path}.")
 
     def _sch_place(self, ctype: str, gx: int, gy: int) -> None:
         spec = self.eng.component_spec(ctype)

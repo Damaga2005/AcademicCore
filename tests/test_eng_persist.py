@@ -140,3 +140,33 @@ def test_a_snapshot_keeps_the_block_library(tmp_path):
     assert core.engineering.load_bloques("lab1", "divisor") == {}
     core.engineering.restore_version("lab1", "divisor", 1)
     assert set(core.engineering.load_bloques("lab1", "divisor")) == {"etapa"}
+
+
+def test_salidas_bom_netlist_e_informe(tmp_path):
+    core = _app(tmp_path)
+    core.engineering.create_project("lab1")
+    core.engineering.save_circuit("lab1", _divider())
+    assert core.engineering.bom_csv("lab1", "divisor").splitlines()[1] == \
+        "R,10,kΩ,2,R1; R2"
+    net = core.engineering.netlist_jerarquico("lab1", "divisor")
+    assert net.startswith("* divisor") and net.rstrip().endswith(".end")
+    informe = core.engineering.informe_practica("lab1", "divisor", "md")
+    assert informe.startswith("# divisor") and "## Componentes" in informe
+    assert "<!DOCTYPE html>" in core.engineering.informe_practica("lab1", "divisor", "html")
+    assert "\\documentclass" in core.engineering.informe_practica("lab1", "divisor", "tex")
+
+
+def test_salidas_con_bloque_aplanan_y_declaran_el_subckt(tmp_path):
+    from academic_core.domain.engineering.circuits.bloques import (
+        agrupa, biblioteca_a_json,
+    )
+    core = _app(tmp_path)
+    core.engineering.create_project("lab1")
+    padre, hoja = agrupa(_divider(), {"R2"}, "etapa")
+    core.engineering.save_circuit("lab1", padre, bloques=biblioteca_a_json({"etapa": hoja}))
+    # la BOM por defecto aplana: aparece la pieza de dentro, no el bloque
+    csv = core.engineering.bom_csv("lab1", "divisor")
+    assert "X" not in csv and "R,10,kΩ,2,R1; R2" in csv
+    # sin aplanar, el bloque es una línea `X`
+    assert "X,etapa" in core.engineering.bom_csv("lab1", "divisor", aplanar=False)
+    assert ".subckt etapa" in core.engineering.netlist_jerarquico("lab1", "divisor")

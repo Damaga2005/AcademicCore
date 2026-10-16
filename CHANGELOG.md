@@ -1,5 +1,17 @@
 # Changelog
 
+## 2026-10-16 — Circuits CI-4 §7.9 ola 7: salidas del circuito (BOM, netlist e informe)
+
+Cierra el límite «salidas §7.9 pendientes» que dejó la ola 6: el circuito se puede **sacar de la aplicación** —lista de materiales, netlist con jerarquía e informe de práctica— listo para copiar o exportar.
+
+- **Tres vistas del mismo circuito, no tres modelos.** La BOM, el netlist y el informe se **derivan** del `Circuit` canónico (P8) y de su biblioteca de hojas; si el circuito cambia, las salidas cambian: no pueden quedar desfasadas.
+- **La lista de materiales agrupa por tipo, valor y unidad.** Dos resistencias de `1 kΩ` son una línea `cantidad=2` con sus referencias ordenadas; un bloque es una línea `X` con el nombre de su hoja. **Aplanar** la BOM sustituye cada bloque por sus piezas reales (hace falta la biblioteca). Se exporta como CSV con escapes.
+- **El netlist conserva la jerarquía.** En lugar de aplanar, escribe el circuito de arriba (que instancia los bloques por nombre) **más** un `.subckt … .ends` por cada hoja alcanzable, incluidas las hojas de las hojas, y cierra con `.end`. Una hoja desconocida se denuncia en vez de emitir un netlist parcial.
+- **El informe de práctica reutiliza `documents/`.** `informe_practica` compone un `Document` del AST (enunciado, componentes, netlist, hipótesis, pasos de transformación de §6.12, resultados, comparación teoría–simulación–medida y notas) y `render_informe` lo pasa a **Markdown**, **HTML** o **LaTeX**. Las secciones sin datos no aparecen; el LaTeX compila a PDF con `pdflatex`.
+- **IU honesta:** el botón «Salidas…» abre `ui/outputs.py` con tres pestañas, «Copiar» y «Exportar…» (filtro por pestaña). El diálogo es una vista: recibe los textos ya hechos del panel y no tiene lógica de dominio ni de E/S.
+
+Pruebas: 13 de dominio (`tests/test_circuits_salidas.py`), 2 de aplicación (`tests/test_eng_persist.py`) y 5 de UI (`tests/test_circuit_outputs_ui.py`). Gate en `docs/gates/GATE-CIRCUITS-LAB-CI4-7.md`.
+
 ## 2026-10-16 — Circuits CI-4 §7.12 ola 6: versiones ligeras del circuito
 
 Cierra el límite «sin versionado» que arrastraban las olas 4 y 5: un circuito se puede **fotografiar**, **ver qué cambió** y **volver a una versión**. Es el versionado ligero de §7.12 y, a la vez, la **IU de `compara`**.

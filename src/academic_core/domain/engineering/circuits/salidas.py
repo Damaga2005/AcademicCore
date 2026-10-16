@@ -1,0 +1,269 @@
+# SPDX-License-Identifier: MIT
+"""Salidas e informes del editor (CI-4 §7.9): BOM, netlist jerárquico e informe.
+
+Tres vistas de texto del mismo `Circuit` —el modelo canónico, P8—:
+
+- la **lista de materiales** (BOM): las piezas agrupadas por tipo, valor y unidad,
+  con sus referencias ordenadas y su cuenta; se puede pedir **aplanada** (las
+  piezas de dentro de los bloques en lugar del bloque) pasando la biblioteca;
+- el **netlist con jerarquía**: el de arriba más un `.subckt` por cada hoja
+  alcanzable (las hojas de las hojas incluidas), listo para leer o exportar;
+- el **informe de práctica**: un `Document` de `documents/` (enunciado,
+  componentes, netlist, hipótesis, pasos de transformación, resultados,
+  comparación teoría–simulación–medida y notas) que :func:`render_informe`
+  pasa a Markdown, HTML o LaTeX.
+
+Todo son funciones puras: nada de estado global, nada de E/S. La biblioteca de
+hojas (`{nombre: SubSheet}`) entra como argumento.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+
+from academic_core.documents import ast as A
+from academic_core.domain.engineering.circuit import BLOCK, Circuit
+from academic_core.domain.engineering.circuits.bloques import (
+    SubSheet, aplanar, subckt_text,
+)
+from academic_core.domain.engineering.circuits.contrato import EntradaInvalida
+
+__all__ = ["BomRow", "bom", "bom_csv", "netlist_jerarquico",
+           "informe_practica", "render_informe"]
+
+
+@dataclass(frozen=True)
+class BomRow:
+    """Una línea de la lista de materiales: un tipo con un valor, y sus refs."""
+
+    tipo: str
+    valor: str
+    unidad: str
+    referencias: tuple[str, ...]
+
+    @property
+    def cantidad(self) -> int:
+        return len(self.referencias)
+
+    def as_row(self) -> tuple[str, str, str, int, str]:
+        return (self.tipo, self.valor, self.unidad, self.cantidad,
+                ", ".join(self.referencias))
+
+
+# -- lista de materiales (BOM) ---------------------------------------------------------
+def bom(circuito: Circuit, biblioteca: dict[str, SubSheet] | None = None, *,
+        aplanar_jerarquia: bool = False) -> list[BomRow]:
+    """Las piezas agrupadas por tipo, valor y unidad, con sus referencias.
+
+    Con ``aplanar_jerarquia`` cada bloque se sustituye por su hoja (y las de
+    dentro), así que la lista lleva las piezas reales y no el bloque; hace falta
+    la ``biblioteca``. Sin aplanar, un bloque aparece como una línea ``X`` con
+    el nombre de su hoja como valor.
+    """
+    base = circuito
+    if aplanar_jerarquia and any(c.type.upper() == BLOCK
+                                 for c in circuito.components):
+        if not biblioteca:
+            raise EntradaInvalida(
+                "para aplanar la BOM hace falta la biblioteca de hojas")
+        base = aplanar(circuito, biblioteca)
+    grupos: dict[tuple[str, str, str], list[str]] = {}
+    for c in base.components:
+        tipo, valor, unidad = _clave_de(c)
+        grupos.setdefault((tipo, valor, unidad), []).append(c.ref.upper())
+    return [BomRow(t, v, u, tuple(sorted(refs)))
+            for (t, v, u), refs in sorted(grupos.items())]
+
+
+def bom_csv(filas: list[BomRow]) -> str:
+    """La lista de materiales como CSV (cabecera fija, referencias separadas por `;`)."""
+    lineas = ["Tipo,Valor,Unidad,Cantidad,Referencias"]
+    for r in filas:
+        lineas.append(",".join(_csv(campo) for campo in
+                               (r.tipo, r.valor, r.unidad, str(r.cantidad),
+                                "; ".join(r.referencias))))
+    return "\n".join(lineas) + "\n"
+
+
+# -- netlist con jerarquía -------------------------------------------------------------
+def netlist_jerarquico(circuito: Circuit,
+                       biblioteca: dict[str, SubSheet] | None = None) -> str:
+    """El netlist de arriba más un `.subckt` por cada hoja que alcanza.
+
+    El de arriba instancia los bloques por nombre (``X1 … hoja``); cada hoja que
+    aparece —y las que aparecen dentro de esas, en cualquier profundidad— viaja
+    como un bloque `.subckt … .ends`, así que el texto se lee entero sin abrir
+    la biblioteca. Una hoja desconocida o un ciclo se denuncian con el error de
+    `aplanar`.
+    """
+    biblioteca = biblioteca or {}
+    usadas = _hojas_alcanzables(circuito, biblioteca)
+    partes = [_cuerpo_sin_end(circuito.to_storage())]
+    for nombre in sorted(usadas):
+        partes.append(subckt_text(biblioteca[nombre]).rstrip("\n"))
+    return "\n".join(partes) + "\n.end\n"
+
+
+# -- informe de práctica ---------------------------------------------------------------
+def informe_practica(circuito: Circuit, biblioteca: dict[str, SubSheet] | None = None,
+                     *, titulo: str = "", enunciado: str = "", hipotesis: str = "",
+                     resultados=(), medidas=(), pasos=(), notas: str = "",
+                     aplanar_bom: bool = True) -> A.Document:
+    """El informe de práctica como `Document` de `documents/`.
+
+    ``resultados`` son pares ``(magnitud, valor)``; ``medidas`` son cuádruplas
+    ``(magnitud, teoría, simulación, medida)``; ``pasos`` es una lista de textos
+    (los pasos de transformación de §6.12). Las secciones que no tienen datos no
+    aparecen; el enunciado y las notas caen a «…» para que el documento nunca
+    salga vacío.
+    """
+    biblioteca = biblioteca or {}
+    nombre = titulo or circuito.name
+    filas = bom(circuito, biblioteca,
+                aplanar_jerarquia=aplanar_bom and bool(biblioteca))
+    hijos: list = [
+        A.heading(1, [A.text(nombre)]),
+        _seccion("Enunciado", *_parrafos(enunciado)),
+        _seccion("Componentes", _tabla_bom(filas)),
+        _seccion("Netlist", A.code_block(netlist_jerarquico(circuito, biblioteca), "spice")),
+    ]
+    if hipotesis:
+        hijos.append(_seccion("Hipótesis", *_parrafos(hipotesis)))
+    if pasos:
+        hijos.append(_seccion("Pasos de transformación", A.bullet_list(
+            [A.list_item(_parrafos(str(p))) for p in pasos], ordered=True)))
+    if resultados:
+        hijos.append(_seccion("Resultados", _tabla_resultados(resultados)))
+    if medidas:
+        hijos.append(_seccion("Comparación teoría–simulación–medida",
+                              _tabla_medidas(medidas)))
+    if notas or circuito.notes:
+        hijos.append(_seccion("Notas", *_parrafos(notas or circuito.notes)))
+    doc = A.Document(A.Metadata(title=nombre, origin="circuit:informe"),
+                     ({"parser": "circuits", "version": "7.9"},), tuple(hijos))
+    A.validate(doc)
+    return doc
+
+
+def render_informe(doc: A.Document, formato: str = "md") -> str:
+    """Renderiza el informe: ``md`` (por defecto), ``html`` o ``latex``.
+
+    El HTML y el LaTeX salen como documentos completos (con cabecera) para que
+    se guarden tal cual: el LaTeX compila a PDF con `pdflatex`.
+    """
+    from academic_core.documents import render_html, render_latex, render_markdown
+    f = (formato or "md").lower()
+    if f in ("md", "markdown"):
+        return render_markdown.render(doc)
+    if f == "html":
+        return _envoltura_html(render_html.render(doc), doc.meta.title)
+    if f in ("tex", "latex"):
+        return _envoltura_latex(render_latex.render(doc), doc.meta.title)
+    raise EntradaInvalida(f"formato de informe desconocido: {formato!r}")
+
+
+# -- helpers ---------------------------------------------------------------------------
+def _clave_de(c) -> tuple[str, str, str]:
+    """Tipo, valor y unidad de una pieza para agrupar (el bloque, por su hoja)."""
+    tipo = c.type.upper()
+    if tipo == BLOCK:
+        return tipo, str((c.parameters or {}).get("sheet", "")), ""
+    if c.value is None:
+        return tipo, "", ""
+    valor = format(c.value.value.normalize(), "f")
+    if "." in valor:
+        valor = valor.rstrip("0").rstrip(".")
+    unidad = c.value.unit.display
+    return tipo, valor, "" if unidad == "1" else unidad
+
+
+def _csv(campo: str) -> str:
+    if any(ch in campo for ch in ',"\n'):
+        return '"' + campo.replace('"', '""') + '"'
+    return campo
+
+
+def _cuerpo_sin_end(texto: str) -> str:
+    lineas = texto.splitlines()
+    if lineas and lineas[-1].strip() == ".end":
+        lineas = lineas[:-1]
+    return "\n".join(lineas)
+
+
+def _hojas_alcanzables(circuito: Circuit, biblioteca: dict[str, SubSheet]) -> set[str]:
+    out: set[str] = set()
+    cola = [circuito]
+    while cola:
+        actual = cola.pop()
+        for c in actual.components:
+            if c.type.upper() != BLOCK:
+                continue
+            nombre = str((c.parameters or {}).get("sheet", "")).strip()
+            if nombre in out:
+                continue
+            hoja = biblioteca.get(nombre)
+            if hoja is None:
+                raise EntradaInvalida(
+                    f"{c.ref}: la hoja {nombre!r} no está en la biblioteca")
+            out.add(nombre)
+            cola.append(hoja.circuito)
+    return out
+
+
+def _seccion(titulo: str, *cuerpo) -> A.Node:
+    return A.section(titulo, cuerpo)
+
+
+def _parrafos(texto: str) -> tuple:
+    lineas = [ln.strip() for ln in str(texto or "").splitlines() if ln.strip()]
+    if not lineas:
+        lineas = ["…"]
+    return tuple(A.paragraph([A.text(ln)]) for ln in lineas)
+
+
+def _tabla_bom(filas: list[BomRow]) -> A.Node:
+    cabecera = A.table_row([A.table_cell([A.text(t)], header=True) for t in
+                            ("Tipo", "Valor", "Unidad", "Cantidad", "Referencias")])
+    cuerpo = [A.table_row([A.table_cell([A.text(c)]) for c in
+                           (r.tipo, r.valor, r.unidad, str(r.cantidad),
+                            ", ".join(r.referencias))]) for r in filas]
+    return A.table(cabecera, cuerpo)
+
+
+def _tabla_resultados(resultados) -> A.Node:
+    cabecera = A.table_row([A.table_cell([A.text("Magnitud")], header=True),
+                            A.table_cell([A.text("Valor")], header=True)])
+    cuerpo = [A.table_row([A.table_cell([A.text(str(m))]),
+                           A.table_cell([A.text(str(v))])])
+              for m, v in resultados]
+    return A.table(cabecera, cuerpo)
+
+
+def _tabla_medidas(medidas) -> A.Node:
+    cabecera = A.table_row([A.table_cell([A.text(t)], header=True) for t in
+                            ("Magnitud", "Teoría", "Simulación", "Medida")])
+    cuerpo = [A.table_row([A.table_cell([A.text(str(c))]) for c in fila])
+              for fila in medidas]
+    return A.table(cabecera, cuerpo)
+
+
+def _envoltura_html(cuerpo: str, titulo: str) -> str:
+    from html import escape
+    return ("<!DOCTYPE html>\n<html lang=\"es\">\n<head>\n"
+            "<meta charset=\"utf-8\">\n"
+            f"<title>{escape(titulo)}</title>\n</head>\n<body>\n"
+            f"{cuerpo}\n</body>\n</html>\n")
+
+
+def _envoltura_latex(cuerpo: str, titulo: str) -> str:
+    from academic_core.documents.render_latex import escape
+    pre = ("% !TEX program = pdflatex\n"
+           "\\documentclass[11pt]{article}\n"
+           "\\usepackage[utf8]{inputenc}\n"
+           "\\usepackage[T1]{fontenc}\n"
+           "\\usepackage{amsmath}\n"
+           "\\usepackage{graphicx}\n"
+           "\\usepackage{booktabs}\n")
+    return (pre + "\\title{" + escape(titulo) + "}\n"
+            + "\\begin{document}\n\\maketitle\n" + cuerpo
+            + "\n\\end{document}\n")

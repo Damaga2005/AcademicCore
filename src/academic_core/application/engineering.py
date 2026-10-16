@@ -292,6 +292,42 @@ class EngineeringService:
             raise ValueError(f"unknown circuit: {circuit_name}")
         return compara_circuitos(viejo, actual)
 
+    # -- salidas e informes (§7.9) -------------------------------------------------
+    def _circuito_y_biblioteca(self, project: str, circuit_name: str):
+        circuito = self.repo.load_circuit(project, circuit_name)
+        if circuito is None:
+            raise ValueError(f"unknown circuit: {circuit_name}")
+        return circuito, self.load_bloques(project, circuit_name)
+
+    def bom(self, project: str, circuit_name: str, aplanar: bool = True) -> list:
+        """La lista de materiales del circuito (aplanada por defecto: piezas reales)."""
+        from academic_core.domain.engineering.circuits.salidas import bom
+        circuito, biblioteca = self._circuito_y_biblioteca(project, circuit_name)
+        return bom(circuito, biblioteca, aplanar_jerarquia=aplanar)
+
+    def bom_csv(self, project: str, circuit_name: str, aplanar: bool = True) -> str:
+        from academic_core.domain.engineering.circuits.salidas import bom, bom_csv
+        circuito, biblioteca = self._circuito_y_biblioteca(project, circuit_name)
+        return bom_csv(bom(circuito, biblioteca, aplanar_jerarquia=aplanar))
+
+    def netlist_jerarquico(self, project: str, circuit_name: str) -> str:
+        """El netlist de arriba más un `.subckt` por cada hoja que alcanza."""
+        from academic_core.domain.engineering.circuits.salidas import netlist_jerarquico
+        circuito, biblioteca = self._circuito_y_biblioteca(project, circuit_name)
+        return netlist_jerarquico(circuito, biblioteca)
+
+    def informe_practica(self, project: str, circuit_name: str, formato: str = "md",
+                         *, titulo: str = "", enunciado: str = "", hipotesis: str = "",
+                         notas: str = "") -> str:
+        """El informe de práctica (§7.9) como Markdown, HTML o LaTeX."""
+        from academic_core.domain.engineering.circuits.salidas import (
+            informe_practica, render_informe,
+        )
+        circuito, biblioteca = self._circuito_y_biblioteca(project, circuit_name)
+        doc = informe_practica(circuito, biblioteca, titulo=titulo,
+                               enunciado=enunciado, hipotesis=hipotesis, notas=notas)
+        return render_informe(doc, formato)
+
     def simulate_circuit(self, project: str, circuit_name: str,
                          analyses: tuple[Any, ...] = ("op",),
                          backend: S.SimulationBackend | None = None) -> S.SimulationResult:
