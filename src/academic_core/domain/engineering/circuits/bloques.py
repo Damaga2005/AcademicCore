@@ -16,11 +16,12 @@ padre que las alimenta. Todo son funciones puras: nada de estado global.
 
 from __future__ import annotations
 
+import json
 import re
 from dataclasses import dataclass
 
 from academic_core.domain.engineering.circuit import (
-    BLOCK, Circuit, Component,
+    BLOCK, Circuit, Component, block_interface,
 )
 from academic_core.domain.engineering.circuits.contrato import EntradaInvalida
 
@@ -169,4 +170,219 @@ def _ref_libre(tipo: str, usado: set[str]) -> str:
     return f"{letra}{n}"
 
 
-__all__ = ["SubSheet", "LIMITE_PROFUNDIDAD", "subckt_text", "aplanar"]
+# ---------------------------------------------------------------------------
+# Edición de la jerarquía (§7.7): crear un bloque desde la selección y salir
+# ---------------------------------------------------------------------------
+def redes_frontera(circuito: Circuit, refs) -> list[str]:
+    """Redes que la selección comparte con el resto: los futuros pines.
+
+    Una red interior solo toca piezas elegidas (queda dentro de la hoja); una
+    red de frontera tiene al menos un pin dentro y otro fuera, así que hay que
+    sacarla como pin para no cortar el circuito. Se devuelven ordenadas.
+    """
+    dentro = {r.upper() for r in refs}
+    interior: set[str] = set()
+    exterior: set[str] = set()
+    for c in circuito.components:
+        (interior if c.ref.upper() in dentro else exterior).update(c.pins.values())
+    return sorted(interior & exterior)
+
+
+def agrupa(circuito: Circuit, refs, nombre: str, pines=None, notas: str = ""
+           ) -> tuple[Circuit, SubSheet]:
+    """Mete la selección en una hoja nueva y deja un bloque `X<n>` en su lugar.
+
+    Devuelve ``(circuito_de_arriba, hoja)``; el que llama guarda la hoja en la
+    biblioteca. La interfaz son las **redes de frontera** (las que la selección
+    comparte con el resto): si no hay ninguna, la selección está desconectada
+    del circuito y un bloque sin pines no tendría sentido, así que se denuncia.
+
+    ``pines`` permite fijar la interfaz a mano: una lista ``[(red, lado), …]``
+    que debe cubrir exactamente la frontera (``lado`` es ``"l"`` o ``"r"``);
+    sin ella, los lados salen de dónde asoma cada red (izquierda o derecha del
+    centro de la selección) y, si no hay posiciones, se parten por la mitad.
+    """
+    dentro = {r.upper() for r in refs}
+    if not dentro:
+        raise EntradaInvalida("nada elegido: no hay nada que agrupar")
+    existentes = {c.ref.upper() for c in circuito.components}
+    faltan = sorted(dentro - existentes)
+    if faltan:
+        raise EntradaInvalida(f"no existen en el circuito: {faltan}")
+    frontera = redes_frontera(circuito, dentro)
+    if not frontera:
+        raise EntradaInvalida(
+            "la selección no se conecta con el resto: no habría pines de interfaz")
+    interfaz = _interfaz(circuito, dentro, frontera, pines)
+    hoja = SubSheet(nombre, tuple(interfaz),
+                    _subcircuito(circuito, dentro, nombre, notas), notas)
+    return _con_bloque(circuito, dentro, hoja), hoja
+
+
+def desagrupa(circuito: Circuit, ref: str, hoja: SubSheet) -> Circuit:
+    """Saca el contenido de un bloque de vuelta al circuito de arriba (§7.7).
+
+    Es la inversa de ``agrupa`` (un nivel): las piezas de la hoja entran con
+    referencias frescas; las redes de la interfaz se **funden** con la red del
+    padre que alimentaba al bloque y las interiores se prefijan con su ref
+    (``X1_n3``) para no chocar. Las posiciones se desplazan al anclaje del
+    bloque (la rotación y el reflejo del bloque no se rehacen: límite dicho).
+    """
+    comp = next((c for c in circuito.components if c.ref.upper() == ref.upper()),
+                None)
+    if comp is None:
+        raise EntradaInvalida(f"no existe el bloque {ref}")
+    if comp.type.upper() != BLOCK:
+        raise EntradaInvalida(f"{comp.ref} no es un bloque")
+    interfaz = {nombre_pin for nombre_pin, _lado in block_interface(comp)}
+    if interfaz != set(hoja.interfaz):
+        raise EntradaInvalida(
+            f"{comp.ref}: la interfaz no casa con la hoja {hoja.name!r}")
+    x0, y0 = _anclaje(comp)
+    prefijo = f"{comp.ref.upper()}_"
+    usados = {c.ref.upper() for c in circuito.components
+              if c.ref.upper() != comp.ref.upper()}
+    salida = Circuit(circuito.name)
+    salida.notes = circuito.notes
+    for c in hoja.circuito.components:
+        mapa = {p: (comp.pins[n] if n in interfaz else f"{prefijo}{n}")
+                for p, n in c.pins.items()}
+        md = dict(c.metadata or {})
+        if x0 is not None and isinstance(md.get("x"), int) and isinstance(md.get("y"), int):
+            md["x"], md["y"] = md["x"] + x0, md["y"] + y0
+        salida.add(Component(_ref_libre(c.type, usados), c.type, c.value, mapa,
+                             dict(c.parameters), md))
+    for c in circuito.components:
+        if c.ref.upper() != comp.ref.upper():
+            salida.add(c)
+    return salida
+
+
+def compara(a: SubSheet, b: SubSheet) -> tuple[str, ...]:
+    """Diferencias entre dos versiones de una hoja, en lenguaje llano.
+
+    No decide cuál es mejor: lista qué cambia (interfaz y netlist) en orden
+    estable, para que la UI o el informe de práctica lo muestren tal cual. Un
+    renombrado de referencias aparece como altas y bajas; es honesto.
+    """
+    out: list[str] = []
+    if a.name != b.name:
+        out.append(f"nombre: {a.name!r} → {b.name!r}")
+    ia, ib = dict(a.pins), dict(b.pins)
+    for n in sorted(set(ia) | set(ib)):
+        if n not in ib:
+            out.append(f"pin quitado: {n} ({ia[n]})")
+        elif n not in ia:
+            out.append(f"pin añadido: {n} ({ib[n]})")
+        elif ia[n] != ib[n]:
+            out.append(f"pin movido: {n} ({ia[n]} → {ib[n]})")
+    ca = {c.ref.upper(): c for c in a.circuito.components}
+    cb = {c.ref.upper(): c for c in b.circuito.components}
+    for r in sorted(set(ca) | set(cb)):
+        if r not in cb:
+            out.append(f"componente quitado: {r}")
+        elif r not in ca:
+            out.append(f"componente añadido: {r}")
+        elif _firma(ca[r]) != _firma(cb[r]):
+            out.append(f"componente cambiado: {r}")
+    if a.notas != b.notas:
+        out.append("notas cambiadas")
+    return tuple(out)
+
+
+def _firma(c: Component) -> tuple:
+    valor = c.value.compact() if c.value is not None else ""
+    return (c.type.upper(), valor, tuple(sorted(c.pins.items())),
+            json.dumps(c.parameters or {}, sort_keys=True, default=str))
+
+
+def _anclaje(c: Component) -> tuple[int | None, int | None]:
+    md = c.metadata or {}
+    if isinstance(md.get("x"), int) and isinstance(md.get("y"), int):
+        return md["x"], md["y"]
+    return None, None
+
+
+def _centro(c: Component) -> tuple[int, int] | None:
+    x, y = _anclaje(c)
+    return None if x is None else (x, y)
+
+
+def _subcircuito(circuito: Circuit, dentro: set[str], nombre: str,
+                 notas: str = "") -> Circuit:
+    """La hoja: una copia de las piezas elegidas, con su posición y su modelo."""
+    out = Circuit(nombre)
+    out.notes = notas
+    for c in circuito.components:
+        if c.ref.upper() in dentro:
+            out.add(Component(c.ref.upper(), c.type, c.value, dict(c.pins),
+                              dict(c.parameters), dict(c.metadata or {})))
+    return out
+
+
+def _centro_seleccion(circuito: Circuit, dentro: set[str]) -> tuple[int, int]:
+    puntos = [p for p in (_centro(c) for c in circuito.components
+                          if c.ref.upper() in dentro) if p is not None]
+    if not puntos:
+        return 0, 0
+    return (round(sum(p[0] for p in puntos) / len(puntos)),
+            round(sum(p[1] for p in puntos) / len(puntos)))
+
+
+def _con_bloque(circuito: Circuit, dentro: set[str], hoja: SubSheet) -> Circuit:
+    """El circuito de arriba sin la selección, con la instancia del bloque."""
+    usados = {c.ref.upper() for c in circuito.components}
+    ref = _ref_libre(BLOCK, usados)
+    out = Circuit(circuito.name)
+    out.notes = circuito.notes
+    for c in circuito.components:
+        if c.ref.upper() not in dentro:
+            out.add(c)
+    x, y = _centro_seleccion(circuito, dentro)
+    out.add(Component(ref, BLOCK, None, {n: n for n, _lado in hoja.pins},
+                      {"sheet": hoja.name,
+                       "pins": [[n, lado] for n, lado in hoja.pins]},
+                      {"x": x, "y": y, "rot": 0}))
+    return out
+
+
+def _interfaz(circuito: Circuit, dentro: set[str], frontera: list[str],
+              pines) -> list[tuple[str, str]]:
+    if pines is None:
+        return _interfaz_geometrica(circuito, dentro, frontera)
+    out = [(str(n).strip(), str(l).strip().lower()) for n, l in pines]
+    nombres = {n for n, _ in out}
+    sobra = sorted(nombres - set(frontera))
+    if sobra:
+        raise EntradaInvalida(
+            f"pines que no son frontera: {sobra} (frontera: {frontera})")
+    falta = sorted(set(frontera) - nombres)
+    if falta:
+        raise EntradaInvalida(f"faltan pines de frontera: {falta}")
+    return out
+
+
+def _interfaz_geometrica(circuito: Circuit, dentro: set[str],
+                         frontera: list[str]) -> list[tuple[str, str]]:
+    """Sitúa cada pin al lado por el que asoma su red; sin geometría, a medias."""
+    cx = _centro_seleccion(circuito, dentro)[0]
+    lado: dict[str, str] = {}
+    sin_geometria: list[str] = []
+    for n in frontera:
+        xs = [_centro(c)[0] for c in circuito.components
+              if c.ref.upper() not in dentro and n in c.pins.values()
+              and _centro(c) is not None]
+        if xs:
+            lado[n] = "l" if (sum(xs) / len(xs)) < cx else "r"
+        else:
+            sin_geometria.append(n)
+    mitad = (len(sin_geometria) + 1) // 2
+    for i, n in enumerate(sin_geometria):
+        lado[n] = "l" if i < mitad else "r"
+    izq = sorted(n for n in frontera if lado[n] == "l")
+    der = sorted(n for n in frontera if lado[n] == "r")
+    return [(n, "l") for n in izq] + [(n, "r") for n in der]
+
+
+__all__ = ["SubSheet", "LIMITE_PROFUNDIDAD", "subckt_text", "aplanar",
+           "redes_frontera", "agrupa", "desagrupa", "compara"]
