@@ -228,6 +228,8 @@ def test_signals_lab_panel_ui_creation(qtbot):
     panel.spin_fs.setValue(500.0)
     panel._run_sampling_analysis()
     assert "Informe de Muestreo" in panel.txt_sampling_res.toPlainText() or len(panel.txt_sampling_res.toHtml()) > 50
+    assert len(panel.plot_sampling.series) == 1
+    assert panel.plot_sampling.envelope_curve is not None
 
     # Test interactive execution of LTI Z-Plane tab
     panel.tabs.setCurrentIndex(1)
@@ -235,8 +237,90 @@ def test_signals_lab_panel_ui_creation(qtbot):
     panel.edit_a.setText("1.0, -0.7")
     panel._run_lti_analysis()
     assert "Análisis de Sistema Discreto" in panel.txt_lti_res.toPlainText() or len(panel.txt_lti_res.toHtml()) > 50
+    assert len(panel.plot_lti_zplane.poles) >= 1
+
+    # Test interactive execution of Convolution tab
+    panel.tabs.setCurrentIndex(2)
+    panel.edit_conv_x.setText("1.0, 1.0, 1.0")
+    panel.edit_conv_h.setText("0.5, 0.5")
+    panel._run_convolution()
+    assert len(panel.plot_conv.series) == 1
+    assert len(panel.plot_conv.series[0][2]) == 4  # 3 + 2 - 1 = 4
 
     # Test interactive execution of Filter Design tab
     panel.tabs.setCurrentIndex(3)
     panel._run_filter_design()
     assert len(panel.txt_filter_res.toHtml()) > 50
+    assert len(panel.plot_filter.freqs_F) == 128
+    assert len(panel.plot_filter.mag_db) == 128
+
+    # Test interactive execution of Radar tab
+    panel.tabs.setCurrentIndex(4)
+    panel._run_radar_detection()
+    assert len(panel.txt_radar_res.toHtml()) > 50
+    assert len(panel.plot_radar.tau_samples) > 0
+    assert panel.plot_radar.peak_delay is not None
+
+
+def test_signals_plots_widgets_and_svg_export(qtbot):
+    from academic_core.ui.signals_plots import (
+        CorrelationRadarPlotWidget,
+        FrequencyResponsePlotWidget,
+        PoleZeroPlotWidget,
+        StemPlotWidget,
+        export_frequency_response_svg,
+        export_pole_zero_svg,
+        export_radar_correlation_svg,
+        export_stem_svg,
+    )
+
+    # 1. PoleZeroPlotWidget rendering
+    pz = PoleZeroPlotWidget()
+    qtbot.addWidget(pz)
+    pz.resize(300, 300)
+    pz.set_data(poles=[complex(0.5, 0.5), complex(0.5, -0.5)], zeros=[complex(-1.0, 0.0)], roc_radius=math.sqrt(0.5))
+    pz.repaint()
+
+    # SVG export
+    svg_pz = export_pole_zero_svg(
+        poles=[complex(0.5, 0.5), complex(0.5, -0.5)],
+        zeros=[complex(-1.0, 0.0)],
+        roc_radius=math.sqrt(0.5),
+    )
+    assert "<svg" in svg_pz and "</svg>" in svg_pz
+    assert "circle" in svg_pz
+    assert "line" in svg_pz
+
+    # 2. StemPlotWidget rendering
+    stem = StemPlotWidget()
+    qtbot.addWidget(stem)
+    stem.resize(400, 200)
+    stem.set_discrete_series("s[n]", [0, 1, 2, 3], [1.0, 2.0, -1.0, 0.5])
+    stem.repaint()
+
+    # SVG export
+    svg_stem = export_stem_svg([0, 1, 2], [1.0, 0.5, -0.5])
+    assert "<svg" in svg_stem and "</svg>" in svg_stem
+
+    # 3. FrequencyResponsePlotWidget rendering
+    freq_plot = FrequencyResponsePlotWidget()
+    qtbot.addWidget(freq_plot)
+    freq_plot.resize(400, 200)
+    freq_plot.set_response([0.0, 0.25, 0.5], [0.0, -6.0, -40.0], template_bounds=(0.2, 0.3, 1.0, 30.0))
+    freq_plot.repaint()
+
+    # SVG export
+    svg_freq = export_frequency_response_svg([0.0, 0.25, 0.5], [0.0, -6.0, -40.0], template_bounds=(0.2, 0.3, 1.0, 30.0))
+    assert "<svg" in svg_freq and "</svg>" in svg_freq
+
+    # 4. CorrelationRadarPlotWidget rendering
+    radar_plot = CorrelationRadarPlotWidget()
+    qtbot.addWidget(radar_plot)
+    radar_plot.resize(400, 200)
+    radar_plot.set_correlation([0, 1, 2, 3, 4], [0.1, 0.2, 0.95, 0.2, 0.1], peak_delay=2, threshold=0.5)
+    radar_plot.repaint()
+
+    # SVG export
+    svg_radar = export_radar_correlation_svg([0, 1, 2, 3, 4], [0.1, 0.2, 0.95, 0.2, 0.1], peak_delay=2, threshold=0.5)
+    assert "<svg" in svg_radar and "</svg>" in svg_radar
+    assert "Objetivo: τ = 2" in svg_radar

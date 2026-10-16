@@ -12,6 +12,7 @@ los problemas de la asignatura Senyals i Sistemes (UPC):
 
 from __future__ import annotations
 
+import cmath
 import html
 import math
 from typing import Any, List, Optional
@@ -50,6 +51,12 @@ from academic_core.domain.engineering.signals.sampling import evaluate_sampling_
 from academic_core.domain.engineering.signals.template import FilterTemplate, FilterType
 from academic_core.domain.engineering.signals.transfer_function import TransferFunctionZ
 from academic_core.domain.engineering.signals.windows import WindowKind
+from academic_core.ui.signals_plots import (
+    CorrelationRadarPlotWidget,
+    FrequencyResponsePlotWidget,
+    PoleZeroPlotWidget,
+    StemPlotWidget,
+)
 
 
 class SignalsLabPanel(QWidget):
@@ -80,6 +87,13 @@ class SignalsLabPanel(QWidget):
         self.tabs.addTab(self._create_radar_tab(), "5. Radar y Filtro Adaptado")
 
         main_layout.addWidget(self.tabs)
+
+        # Pre-populate plots with initial analytical curves
+        self._run_sampling_analysis()
+        self._run_lti_analysis()
+        self._run_convolution()
+        self._run_filter_design()
+        self._run_radar_detection()
 
     # ---------------------------------------------------------------------------
     # Tab 1: Muestreo y Aliasing
@@ -116,12 +130,18 @@ class SignalsLabPanel(QWidget):
         ctrl_lay.addWidget(btn_eval_sampling)
         ctrl_lay.addStretch(1)
 
-        # Results browser
+        # Right splitter: Stem plot on top, HTML report on bottom
+        right_splitter = QSplitter(Qt.Orientation.Vertical)
+        self.plot_sampling = StemPlotWidget("Muestreo Discreto x[n] y Reconstrucción Continua x(t)")
         self.txt_sampling_res = QTextBrowser()
         self.txt_sampling_res.setOpenExternalLinks(True)
+        right_splitter.addWidget(self.plot_sampling)
+        right_splitter.addWidget(self.txt_sampling_res)
+        right_splitter.setStretchFactor(0, 1)
+        right_splitter.setStretchFactor(1, 1)
 
         lay.addWidget(ctrl_box, 1)
-        lay.addWidget(self.txt_sampling_res, 2)
+        lay.addWidget(right_splitter, 2)
         return w
 
     def _run_sampling_analysis(self) -> None:
@@ -167,6 +187,26 @@ class SignalsLabPanel(QWidget):
 
         self.txt_sampling_res.setHtml("".join(html_out))
 
+        # Update graphical stem plot with discrete samples and smooth continuous envelope
+        if hasattr(self, "plot_sampling"):
+            n_pts = 25
+            n_vals = list(range(n_pts))
+            discrete_vals = [
+                math.cos(2.0 * math.pi * (f1 / fs) * n) + (0.5 * math.cos(2.0 * math.pi * (f2 / fs) * n) if f2 > 0 else 0.0)
+                for n in n_vals
+            ]
+            t_cont_n = [i * (n_pts - 1) / 200.0 for i in range(201)]
+            y_cont = [
+                math.cos(2.0 * math.pi * (f1 / fs) * tn) + (0.5 * math.cos(2.0 * math.pi * (f2 / fs) * tn) if f2 > 0 else 0.0)
+                for tn in t_cont_n
+            ]
+            self.plot_sampling.set_discrete_series(
+                "x[n]",
+                n_vals,
+                discrete_vals,
+                envelope_curve=(t_cont_n, y_cont),
+            )
+
     # ---------------------------------------------------------------------------
     # Tab 2: Sistemas LTI y Plano Z
     # ---------------------------------------------------------------------------
@@ -197,9 +237,17 @@ class SignalsLabPanel(QWidget):
         ctrl_lay.addWidget(btn_eval_lti)
         ctrl_lay.addStretch(1)
 
+        # Right splitter: PoleZero plot on top, HTML report on bottom
+        right_splitter = QSplitter(Qt.Orientation.Vertical)
+        self.plot_lti_zplane = PoleZeroPlotWidget("Diagrama de Polos, Ceros y Región de Convergencia (Plano Z)")
         self.txt_lti_res = QTextBrowser()
+        right_splitter.addWidget(self.plot_lti_zplane)
+        right_splitter.addWidget(self.txt_lti_res)
+        right_splitter.setStretchFactor(0, 1)
+        right_splitter.setStretchFactor(1, 1)
+
         lay.addWidget(ctrl_box, 1)
-        lay.addWidget(self.txt_lti_res, 2)
+        lay.addWidget(right_splitter, 2)
         return w
 
     def _run_lti_analysis(self) -> None:
@@ -236,6 +284,15 @@ class SignalsLabPanel(QWidget):
 
         self.txt_lti_res.setHtml("".join(html_out))
 
+        # Update high-fidelity pole-zero plot
+        if hasattr(self, "plot_lti_zplane"):
+            self.plot_lti_zplane.set_data(
+                poles=poles,
+                zeros=zeros,
+                roc_radius=roc,
+                is_z_plane=True,
+            )
+
     # ---------------------------------------------------------------------------
     # Tab 3: Convolución Temporal
     # ---------------------------------------------------------------------------
@@ -260,9 +317,17 @@ class SignalsLabPanel(QWidget):
         ctrl_lay.addWidget(btn_conv)
         ctrl_lay.addStretch(1)
 
+        # Right splitter: Stem plot on top, HTML report on bottom
+        right_splitter = QSplitter(Qt.Orientation.Vertical)
+        self.plot_conv = StemPlotWidget("Resultado de Convolución Discreta y[n] = (x * h)[n]")
         self.txt_conv_res = QTextBrowser()
+        right_splitter.addWidget(self.plot_conv)
+        right_splitter.addWidget(self.txt_conv_res)
+        right_splitter.setStretchFactor(0, 1)
+        right_splitter.setStretchFactor(1, 1)
+
         lay.addWidget(ctrl_box, 1)
-        lay.addWidget(self.txt_conv_res, 2)
+        lay.addWidget(right_splitter, 2)
         return w
 
     def _run_convolution(self) -> None:
@@ -273,23 +338,46 @@ class SignalsLabPanel(QWidget):
             self.txt_conv_res.setHtml("<p style='color:red;'>Error de formato en las muestras.</p>")
             return
 
-        res = self.svc.convolve_discrete(x_vals, h_vals)
-        y_lin = res.values
+        sig_x = Signal(
+            kind=SignalKind.DIGITAL,
+            axis=Axis(origin=0.0, step=1.0, count=len(x_vals), unit="sample"),
+            values=tuple(x_vals),
+        )
+        sig_h = Signal(
+            kind=SignalKind.DIGITAL,
+            axis=Axis(origin=0.0, step=1.0, count=len(h_vals), unit="sample"),
+            values=tuple(h_vals),
+        )
+
+        res = self.svc.convolve_discrete(sig_x, sig_h, mode="linear")
+        y_lin = list(res.signal.values)
         L_lin = res.length
 
-        circ_res = self.svc.convolve_circular(x_vals, h_vals, N=max(len(x_vals), len(h_vals)))
+        circ_res = self.svc.convolve_discrete(
+            sig_x, sig_h, mode="circular", circular_N=max(len(x_vals), len(h_vals))
+        )
+        circ_vals = circ_res.circular_values
+        N_circ = circ_res.N
 
         html_out = [
             f"<h3>Resultados de Convolución Discreta</h3>",
             f"<p><b>Longitud de x[n]</b>: {len(x_vals)} | <b>Longitud de h[n]</b>: {len(h_vals)}</p>",
             f"<p><b>Longitud de convolución lineal</b>: L_y = L_x + L_h - 1 = <b>{L_lin} muestras</b></p>",
             f"<h4>Salida Lineal y[n] = x[n] * h[n]:</h4>",
-            f"<p><code>{list(y_lin)}</code></p>",
-            f"<h4>Convolución Circular (N = {circ_res.N_dft}):</h4>",
-            f"<p><code>{list(circ_res.values)}</code></p>",
+            f"<p><code>{y_lin}</code></p>",
+            f"<h4>Convolución Circular (N = {N_circ}):</h4>",
+            f"<p><code>{circ_vals}</code></p>",
             f"<p><i>Nota: Para evitar solapamiento circular (aliasing en tiempo), N_dft debe ser &ge; {L_lin}.</i></p>",
         ]
         self.txt_conv_res.setHtml("".join(html_out))
+
+        # Update graphical stem plot with convolution samples
+        if hasattr(self, "plot_conv"):
+            self.plot_conv.set_discrete_series(
+                "y[n]",
+                list(range(len(y_lin))),
+                list(y_lin),
+            )
 
     # ---------------------------------------------------------------------------
     # Tab 4: Diseño de Filtros
@@ -333,9 +421,17 @@ class SignalsLabPanel(QWidget):
         ctrl_lay.addWidget(btn_design)
         ctrl_lay.addStretch(1)
 
+        # Right splitter: FrequencyResponse plot on top, HTML report on bottom
+        right_splitter = QSplitter(Qt.Orientation.Vertical)
+        self.plot_filter = FrequencyResponsePlotWidget("Respuesta en Frecuencia |H(F)| y Plantilla de Tolerancia")
         self.txt_filter_res = QTextBrowser()
+        right_splitter.addWidget(self.plot_filter)
+        right_splitter.addWidget(self.txt_filter_res)
+        right_splitter.setStretchFactor(0, 1)
+        right_splitter.setStretchFactor(1, 1)
+
         lay.addWidget(ctrl_box, 1)
-        lay.addWidget(self.txt_filter_res, 2)
+        lay.addWidget(right_splitter, 2)
         return w
 
     def _run_filter_design(self) -> None:
@@ -379,6 +475,25 @@ class SignalsLabPanel(QWidget):
         ]
         self.txt_filter_res.setHtml("".join(html_out))
 
+        # Evaluate |H(F)| in dB across 128 points
+        if hasattr(self, "plot_filter"):
+            num_eval = 128
+            freqs_F = [i * 0.5 / (num_eval - 1) for i in range(num_eval)]
+            mag_db: List[float] = []
+            b_fir = fir_res.b_coefficients
+            for F_val in freqs_F:
+                w_val = 2.0 * math.pi * F_val
+                H_val = sum(bk * cmath.exp(-1j * w_val * k) for k, bk in enumerate(b_fir))
+                mag = abs(H_val)
+                db = 20.0 * math.log10(max(1e-5, mag))
+                mag_db.append(db)
+
+            self.plot_filter.set_response(
+                freqs_F=freqs_F,
+                mag_db=mag_db,
+                template_bounds=(fp, fa, ap, aa),
+            )
+
     # ---------------------------------------------------------------------------
     # Tab 5: Radar y Filtro Adaptado
     # ---------------------------------------------------------------------------
@@ -413,9 +528,17 @@ class SignalsLabPanel(QWidget):
         ctrl_lay.addWidget(btn_radar)
         ctrl_lay.addStretch(1)
 
+        # Right splitter: CorrelationRadar plot on top, HTML report on bottom
+        right_splitter = QSplitter(Qt.Orientation.Vertical)
+        self.plot_radar = CorrelationRadarPlotWidget("Correlación Cruzada Radar r_xy[τ] y Detección de Blanco")
         self.txt_radar_res = QTextBrowser()
+        right_splitter.addWidget(self.plot_radar)
+        right_splitter.addWidget(self.txt_radar_res)
+        right_splitter.setStretchFactor(0, 1)
+        right_splitter.setStretchFactor(1, 1)
+
         lay.addWidget(ctrl_box, 1)
-        lay.addWidget(self.txt_radar_res, 2)
+        lay.addWidget(right_splitter, 2)
         return w
 
     def _run_radar_detection(self) -> None:
@@ -457,3 +580,24 @@ class SignalsLabPanel(QWidget):
             "<p><i>Principio: La correlación cruzada con el pulso transmitido concentra la energía en el instante exacto de llegada, maximizando la relación señal a ruido (SNR).</i></p>",
         ]
         self.txt_radar_res.setHtml("".join(html_out))
+
+        # Compute cross-correlation r_xy[tau] for visualization
+        if hasattr(self, "plot_radar"):
+            tau_range = list(range(len(rx_vals)))
+            r_xy: List[float] = []
+            for tau in tau_range:
+                corr_val = sum(
+                    rx_vals[tau + i] * s_vals[i]
+                    for i in range(len(s_vals))
+                    if tau + i < len(rx_vals)
+                )
+                r_xy.append(corr_val)
+
+            th_val = 0.5 * max(r_xy) if r_xy else 1.0
+            self.plot_radar.set_correlation(
+                tau_samples=tau_range,
+                corr_values=r_xy,
+                peak_delay=report.sample_delay,
+                threshold=th_val,
+            )
+

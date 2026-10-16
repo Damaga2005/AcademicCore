@@ -264,35 +264,48 @@ signals = app.signals
 
 ---
 
-## 4. Panel de Interfaz de Usuario: `SignalsLabPanel` (PySide6)
+## 4. Panel de Interfaz de Usuario y Motor Gráfico de Alta Fidelidad
 
-El laboratorio interactivo está implementado en [`src/academic_core/ui/signals_lab.py`](file:///C:/Users/dmart/Documents/AcademicCore-signals/src/academic_core/ui/signals_lab.py) y registrado en las rutas (`engineering/signals`) y en el menú global de módulos.
+### 4.1 Motor Gráfico (`src/academic_core/ui/signals_plots.py`)
+Para garantizar representaciones visuales realistas, modernas, fieles a la teoría de DSP y sin dependencias externas pesadas (cero dependencias de matplotlib), el laboratorio incluye un motor gráfico vectorial nativo basado en PySide6 `QPainter` y generadores SVG standalone:
 
-Cuenta con **5 pestañas interactivas de experimentación**:
-1. **Muestreo y Aliasing**:
-   - Ajuste de frecuencia de señal $f_0$, frecuencia de muestreo $f_m$ y tipo de reconstrucción (Ideal Sinc, ZOH, Triangular).
-   - Detección visual en tiempo real de aliasing con frecuencias aparentes calculadas.
-2. **Sistemas LTI y Plano Z**:
-   - Definición interactiva de coeficientes del numerador $B(z)$ y denominador $A(z)$.
-   - Gráfico de polos y ceros sobre el círculo unidad con círculo de radio unitario.
-   - Veredicto de estabilidad y región de convergencia ($\text{ROC}$).
-   - Descomposición automática en fracciones simples y fórmula analítica de $h[n]$.
-3. **Convolución Temporal**:
-   - Selección de señales de entrada (Pulsos rectangulares, triangulares, exponenciales, escalones).
-   - Convolución paso a paso animada y descomposición en regímenes temporales de respuesta.
-4. **Filtros FIR e IIR**:
-   - Selector de plantilla: frecuencias de corte $f_p, f_a$ y atenuaciones $\alpha_p, \alpha_a$.
-   - Comparador entre familias FIR (Hamming, Kaiser) e IIR (Butterworth, Chebyshev, Elíptico).
-   - Curva de respuesta en frecuencia con líneas de tolerancia superpuestas y aviso de estabilidad numérica en órdenes altos.
-5. **Radar y Filtro Adaptado**:
-   - Inyección de pulso transmitido y canal con retardo temporal $D$, atenuación $\alpha$ y ruido.
-   - Gráfica de correlación cruzada en tiempo real detectando el retardo con exactitud de submuestra y telemetría Doppler.
+1. **`PoleZeroPlotWidget` / `export_pole_zero_svg`**:
+   - Plano complejo $Z$ (o plano $s$) con renderizado antialiased.
+   - Círculo unidad $|z| = 1.0$ destacado en azul Google (`#4285f4`) de trazo grueso.
+   - Ceros representados como anillos 'O' celestes (`#1a73e8`).
+   - Polos representados como cruces 'X' rojas vivas (`#d93025`).
+   - Sombreado translúcido de la Región de Convergencia Causal (ROC: $|z| > \max |p_k|$).
+   - Anillos concéntricos de referencia ($|z| = 0.5, 1.0, 1.5$) e indicador visual de estabilidad BIBO.
+
+2. **`StemPlotWidget` / `export_stem_svg`**:
+   - Gráfico discreto *stem-and-leaf* auténtico para $x[n], h[n], y[n]$.
+   - Línea base de cero horizontal, vástagos verticales y cabezas circulares antialiased.
+   - Superposición opcional de la envolvente continua analógica reconstruida en línea discontinua suave.
+   - Ticks dinámicos en el eje temporal entero $n$.
+
+3. **`FrequencyResponsePlotWidget` / `export_frequency_response_svg`**:
+   - Curva de respuesta en magnitud $|H(F)|$ en escala logarítmica de decibelios (dB) vs. frecuencia normalizada $F \in [0, 0.5]$.
+   - Máscaras sombreadas de la plantilla de tolerancia: banda de paso $[-\alpha_p, 0]\text{ dB}$ en verde suave hasta $F_p$ y banda eliminada $\le -\alpha_a\text{ dB}$ en rojo suave a partir de $F_a$.
+   - Líneas de corte discontinuas para $F_p$ y $F_a$.
+
+4. **`CorrelationRadarPlotWidget` / `export_radar_correlation_svg`**:
+   - Visualizador de correlación cruzada radar $r_{xy}[\tau]$ con piso de ruido.
+   - Línea de umbral de detección $\eta$ en amarillo discontinuo.
+   - Badge indicador con círculo rojo y llamada de texto con el retardo exacto detectado $\tau = D$.
+
+### 4.2 Panel Interactivo (`SignalsLabPanel`)
+Implementado en [`src/academic_core/ui/signals_lab.py`](file:///C:/Users/dmart/Documents/AcademicCore-signals/src/academic_core/ui/signals_lab.py), cuenta con un layout responsive en `QSplitter` vertical con controles a la izquierda y en la derecha la gráfica gráfica interactiva superior con el informe matemático inferior:
+1. **Muestreo y Aliasing**: Muestra el stem plot de las muestras discretas $x[n]$ y la curva analógica continua superpuesta, detectando repliegue espectral.
+2. **Sistemas LTI y Plano Z**: Dibuja el diagrama de polos, ceros, ROC sombreada y estabilidad del filtro $H(z)$.
+3. **Convolución Temporal**: Grafica la secuencia discreta resultante $y[n] = (x * h)[n]$ con sus longitudes y regímenes.
+4. **Filtros FIR e IIR**: Proyecta la curva $|H(F)|$ en dB encajada en la plantilla de tolerancia $(F_p, F_a, \alpha_p, \alpha_a)$.
+5. **Radar y Filtro Adaptado**: Renderiza la curva de correlación cruzada del eco radar con callout en el pico del blanco.
 
 ---
 
 ## 5. Batería Completa de Verificación y Auditoría
 
-La totalidad de los 40 problemas de examen de referencia (`ES-01` a `ES-40`) y la funcionalidad del motor se auditan automáticamente mediante pytest.
+La totalidad de los 40 problemas de examen de referencia (`ES-01` a `ES-40`), la biblioteca matemática y los componentes gráficos se auditan automáticamente mediante pytest.
 
 ### Ejecución de las Pruebas:
 Para reproducir la verificación completa, ejecute el siguiente comando en el terminal:
@@ -307,15 +320,16 @@ python -m pytest tests/test_signals_domain_core.py tests/test_signals_inverse_re
 platform win32 -- Python 3.12.10, pytest-9.1.1, pluggy-1.6.0
 PySide6 6.11.2 -- Qt runtime 6.11.2 -- Qt compiled 6.11.2
 
-tests\test_signals_domain_core.py ...........                            [ 12%]
-tests\test_signals_inverse_read_and_lti.py ..........                    [ 23%]
-tests\test_signals_exam_acceptance.py ........................           [ 49%]
-tests\test_signals_service.py ......                                     [ 56%]
-tests\test_signals_transfer_function_and_ui.py ........                  [ 64%]
-tests\test_signals_multirate_quantize_stft.py ........                   [ 73%]
-tests\test_signals_calculators_dtmf_welch.py ........................    [100%]
+tests\test_signals_calculators_dtmf_welch.py ........................    [ 26%]
+tests\test_signals_domain_core.py ...........                            [ 38%]
+tests\test_signals_exam_acceptance.py ........................           [ 64%]
+tests\test_signals_inverse_read_and_lti.py ..........                    [ 75%]
+tests\test_signals_multirate_quantize_stft.py ........                   [ 83%]
+tests\test_signals_service.py ......                                     [ 90%]
+tests\test_signals_transfer_function_and_ui.py .........                 [100%]
 
-============================= 91 passed in 2.70s ==============================
+============================= 92 passed in 3.40s ==============================
 ```
 
-**91 de 91 pruebas superadas al 100%**, confirmando la solidez matemática, determinismo numérico y ausencia de regresiones en toda la arquitectura de AcademicCore.
+**92 de 92 pruebas superadas al 100%**, confirmando la solidez matemática, determinismo numérico, fidelidad gráfica y ausencia de regresiones en toda la arquitectura de AcademicCore.
+
