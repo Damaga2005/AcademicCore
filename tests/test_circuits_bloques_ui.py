@@ -147,3 +147,27 @@ def test_los_botones_se_encienden_cuando_toca(qtbot, core, monkeypatch):
     assert panel.btn_ungroup.isEnabled() and panel.btn_enter.isEnabled()
     panel._enter_block()
     assert panel.btn_exit.isEnabled()
+
+
+def test_compartir_publica_y_traer_avisa(qtbot, core, monkeypatch):
+    panel = _panel(qtbot, core, _div())
+    avisos = []
+    monkeypatch.setattr("academic_core.ui.engineering.information",
+                        lambda parent, title, message, *a, **k: avisos.append(message))
+    _name(monkeypatch, "tramo")
+    _select(panel, "R1", "R2")
+    panel._agrupa()
+    assert panel.btn_share.isEnabled() and panel.btn_pull.isEnabled()
+    panel._compartir()
+    assert set(core.engineering.load_biblioteca("P")) == {"tramo"}
+    assert "tramo" in avisos[-1]
+    panel._traer()                        # este circuito ya tiene la hoja
+    assert "No hay hojas nuevas" in avisos[-1]
+
+
+def test_compartir_y_traer_piden_circuito(qtbot, core):
+    panel = _panel(qtbot, core, _div())
+    assert panel.btn_share.isEnabled() and panel.btn_pull.isEnabled()
+    panel.circuit_name = None
+    panel._sync_actions()
+    assert not panel.btn_share.isEnabled() and not panel.btn_pull.isEnabled()

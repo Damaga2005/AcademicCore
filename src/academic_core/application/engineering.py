@@ -292,12 +292,74 @@ class EngineeringService:
             raise ValueError(f"unknown circuit: {circuit_name}")
         return compara_circuitos(viejo, actual)
 
+    def compare_versions(self, project: str, circuit_name: str, a: int, b: int) -> tuple[str, ...]:
+        """Differences between two stored versions (from ``a`` to ``b``), in plain words."""
+        from academic_core.domain.engineering.circuits.bloques import compara_circuitos
+        ra = self.repo.get_version(project, circuit_name, a)
+        rb = self.repo.get_version(project, circuit_name, b)
+        if ra is None:
+            raise ValueError(f"unknown version: {a}")
+        if rb is None:
+            raise ValueError(f"unknown version: {b}")
+        return compara_circuitos(Circuit.from_storage(ra["netlist"], circuit_name),
+                                 Circuit.from_storage(rb["netlist"], circuit_name))
+
+    # -- biblioteca de bloques compartida (§7.7) -----------------------------------
+    def load_biblioteca(self, project: str) -> dict:
+        """La biblioteca de hojas compartida del proyecto (``{}`` si aún no tiene)."""
+        from academic_core.domain.engineering.circuits.bloques import biblioteca_de_json
+        return biblioteca_de_json(self.repo.load_project_bloques(project))
+
+    def save_biblioteca(self, project: str, biblioteca: dict) -> None:
+        """Guarda la biblioteca compartida del proyecto."""
+        from academic_core.domain.engineering.circuits.bloques import biblioteca_a_json
+        self.repo.save_project_bloques(project, biblioteca_a_json(biblioteca))
+
+    def _biblioteca_efectiva(self, project: str, circuit_name: str) -> dict:
+        """Las hojas que el circuito puede usar: la del proyecto más la suya (gana la suya)."""
+        comun = self.load_biblioteca(project)
+        comun.update(self.load_bloques(project, circuit_name))
+        return comun
+
+    def compartir_bloques(self, project: str, circuit_name: str) -> list[str]:
+        """Publica las hojas del circuito en la biblioteca del proyecto; devuelve las nuevas.
+
+        Lo que ya estaba se **reemplaza** por la versión del circuito: compartir es
+        publicar la copia que se está editando.
+        """
+        del_circuito = self.load_bloques(project, circuit_name)
+        comun = self.load_biblioteca(project)
+        nuevas = [n for n in del_circuito if n not in comun]
+        comun.update(del_circuito)
+        self.save_biblioteca(project, comun)
+        return sorted(nuevas)
+
+    def usar_bloques(self, project: str, circuit_name: str) -> list[str]:
+        """Trae a este circuito las hojas del proyecto que aún no tiene; devuelve las nuevas.
+
+        Las hojas que el circuito ya tiene **no** se tocan (una copia local puede
+        estar a medias a propósito).
+        """
+        from academic_core.domain.engineering.circuits.bloques import biblioteca_a_json
+        del_circuito = self.load_bloques(project, circuit_name)
+        comun = self.load_biblioteca(project)
+        nuevas = [n for n in comun if n not in del_circuito]
+        if not nuevas:
+            return []
+        circuito = self.repo.load_circuit(project, circuit_name)
+        if circuito is None:
+            raise ValueError(f"unknown circuit: {circuit_name}")
+        del_circuito.update({n: comun[n] for n in nuevas})
+        self.repo.save_circuit(project, circuito, circuito.notes or "",
+                               biblioteca_a_json(del_circuito))
+        return sorted(nuevas)
+
     # -- salidas e informes (§7.9) -------------------------------------------------
     def _circuito_y_biblioteca(self, project: str, circuit_name: str):
         circuito = self.repo.load_circuit(project, circuit_name)
         if circuito is None:
             raise ValueError(f"unknown circuit: {circuit_name}")
-        return circuito, self.load_bloques(project, circuit_name)
+        return circuito, self._biblioteca_efectiva(project, circuit_name)
 
     def bom(self, project: str, circuit_name: str, aplanar: bool = True) -> list:
         """La lista de materiales del circuito (aplanada por defecto: piezas reales)."""

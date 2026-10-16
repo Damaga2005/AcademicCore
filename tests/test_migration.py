@@ -335,7 +335,7 @@ def test_real_migration_files_split_cleanly():
     package, not just synthetic examples."""
     from academic_core.infrastructure.database import _MIGRATIONS, _split_statements
 
-    assert len(_MIGRATIONS) == 23  # 022_engineering_bloques (CI-4 §7.7), 023_circuit_versions (§7.12)
+    assert len(_MIGRATIONS) == 24  # 023_circuit_versions (§7.12), 024_project_bloques (§7.7)
     for name in _MIGRATIONS:
         sql = resources.files("academic_core.infrastructure.migrations").joinpath(name).read_text(encoding="utf-8")
         stmts = _split_statements(sql)

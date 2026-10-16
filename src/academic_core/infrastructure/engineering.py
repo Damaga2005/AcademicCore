@@ -86,6 +86,23 @@ class EngineeringRepository:
         cx.close()
         return (r["bloques"] if r and r["bloques"] else "[]")
 
+    # -- shared block library of a project (§7.7) --------------------------------
+    def save_project_bloques(self, project: str, bloques: str) -> None:
+        """Upsert the project-shared block library (JSON list of sheets)."""
+        cx = self.db.connect()
+        cx.execute("INSERT INTO project_bloques(project, bloques) VALUES (?,?)"
+                   " ON CONFLICT(project) DO UPDATE SET bloques=excluded.bloques",
+                   (project, bloques))
+        cx.commit(); cx.close()
+
+    def load_project_bloques(self, project: str) -> str:
+        """The project-shared block library as JSON (``'[]'`` if the project has none)."""
+        cx = self.db.connect()
+        r = cx.execute("SELECT bloques FROM project_bloques WHERE project=?",
+                       (project,)).fetchone()
+        cx.close()
+        return (r["bloques"] if r and r["bloques"] else "[]")
+
     def circuits_of(self, project: str) -> list[str]:
         cx = self.db.connect()
         rows = cx.execute("SELECT name FROM circuits WHERE project=? ORDER BY name",

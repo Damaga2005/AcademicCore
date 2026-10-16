@@ -139,3 +139,47 @@ def test_sin_versiones_lo_dice(qtbot, core, monkeypatch):
                         lambda *a, **k: abierto.append(1))
     panel._versions()
     assert avisos and not abierto
+
+
+def test_el_dialogo_compara_dos_versiones_entre_si(qtbot):
+    from academic_core.ui.versions import VersionsDialog
+    filas = [{"version": 2, "label": "", "timestamp": "", "componentes": 2, "hojas": 0},
+             {"version": 1, "label": "", "timestamp": "", "componentes": 3, "hojas": 0}]
+    dlg = VersionsDialog(None, filas,
+                         comparar=lambda v: (f"con la actual: v{v}",),
+                         comparar_dos=lambda a, b: (f"de v{a} a v{b}",))
+    qtbot.addWidget(dlg)
+    assert dlg.con.currentData() is None                 # arranca comparando con la actual
+    dlg._compara()
+    assert dlg.output.toPlainText() == "con la actual: v2"
+    dlg.con.setCurrentIndex(dlg.con.findData(1))         # ahora contra la v1
+    dlg._compara()
+    assert dlg.output.toPlainText() == "de v2 a v1" and dlg.action == "compare"
+
+
+def test_sin_diferencias_entre_dos_versiones_lo_dice(qtbot):
+    from academic_core.ui.versions import VersionsDialog
+    filas = [{"version": 2, "label": "", "timestamp": "", "componentes": 1, "hojas": 0},
+             {"version": 1, "label": "", "timestamp": "", "componentes": 1, "hojas": 0}]
+    dlg = VersionsDialog(None, filas, comparar=lambda v: (),
+                         comparar_dos=lambda a, b: ())
+    qtbot.addWidget(dlg)
+    dlg.con.setCurrentIndex(dlg.con.findData(1))
+    dlg._compara()
+    assert "Sin diferencias entre v2 y v1" in dlg.output.toPlainText()
+
+
+def test_compare_versions_por_el_servicio(qtbot, core):
+    panel = _panel(qtbot, core, _div())
+    core.engineering.snapshot_circuit("P", "div", "completo")   # v1
+    from academic_core.domain.engineering.circuit import Circuit, Component
+    from academic_core.domain.engineering.units import parse_quantity as q
+    corto = Circuit("div")
+    corto.add(Component("V1", "V", q("5 V"), {"+": "in", "-": "0"}, {}, {"x": 0, "y": 0}))
+    core.engineering.repo.save_circuit("P", corto)
+    core.engineering.snapshot_circuit("P", "div", "corto")      # v2
+    dif = core.engineering.compare_versions("P", "div", 1, 2)
+    assert dif and any("quitado" in d or "renombra" in d for d in dif)
+    # de v2 a v1 es el viaje contrario
+    vuelta = core.engineering.compare_versions("P", "div", 2, 1)
+    assert vuelta and vuelta != dif

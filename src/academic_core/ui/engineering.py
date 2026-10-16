@@ -148,6 +148,14 @@ class EngineeringPanel(QWidget):
             b.setProperty("class", "subtle")
             b.setToolTip(tip)
             edit.addWidget(b)
+        edit.addSpacing(12)
+        self.btn_share = QPushButton("Compartir")
+        self.btn_pull = QPushButton("Traer")
+        for b, tip in ((self.btn_share, "Publicar las hojas de este circuito en la biblioteca del proyecto"),
+                       (self.btn_pull, "Traer a este circuito las hojas que ya tiene el proyecto")):
+            b.setProperty("class", "subtle")
+            b.setToolTip(tip)
+            edit.addWidget(b)
         self.crumb = QLabel("")
         self.crumb.setProperty("role", "crumb-current")
         edit.addWidget(self.crumb)
@@ -274,6 +282,8 @@ class EngineeringPanel(QWidget):
         self.btn_ungroup.clicked.connect(self._desagrupa)
         self.btn_enter.clicked.connect(self._enter_block)
         self.btn_exit.clicked.connect(self._exit_block)
+        self.btn_share.clicked.connect(self._compartir)
+        self.btn_pull.clicked.connect(self._traer)
         self.btn_snapshot.clicked.connect(self._snapshot)
         self.btn_versions.clicked.connect(self._versions)
         # Scoped to the schematic page: the netlist editor keeps its own Ctrl+A/C/V/X.
@@ -307,6 +317,8 @@ class EngineeringPanel(QWidget):
         self.btn_outputs.setEnabled(bool(self.project and self.circuit_name))
         self.btn_snapshot.setEnabled(bool(self.project and self.circuit_name))
         self.btn_versions.setEnabled(bool(self.project and self.circuit_name))
+        self.btn_share.setEnabled(bool(self.project and self.circuit_name))
+        self.btn_pull.setEnabled(bool(self.project and self.circuit_name))
         for b, tip in ((self.btn_new_ckt, "Elige o crea primero un proyecto"),
                        (self.btn_add_comp, "Elige primero un circuito"),
                        (self.btn_equiv, "Elige un circuito primero")):
@@ -749,7 +761,13 @@ class EngineeringPanel(QWidget):
             except Exception as e:  # el diálogo nunca debe romper por una comparación
                 return (f"no se pudo comparar: {e}",)
 
-        dlg = VersionsDialog(self, rows, comparar=comparar)
+        def comparar_dos(a: int, b: int) -> tuple[str, ...]:
+            try:
+                return self.eng.compare_versions(project, nombre, a, b)
+            except Exception as e:
+                return (f"no se pudo comparar: {e}",)
+
+        dlg = VersionsDialog(self, rows, comparar=comparar, comparar_dos=comparar_dos)
         dlg.exec()
         if dlg.action != "restore" or dlg.selected_version is None:
             return
@@ -765,6 +783,37 @@ class EngineeringPanel(QWidget):
         self._refresh_detail()
         information(self, "Versión restaurada",
                     f"El circuito «{nombre}» vuelve a la versión v{dlg.selected_version}.")
+
+    # -- biblioteca de bloques del proyecto (§7.7) -----------------------------------------
+    def _compartir(self) -> None:
+        """Publica las hojas de este circuito en la biblioteca del proyecto."""
+        if not (self.project and self.circuit_name):
+            return
+        try:
+            nuevas = self.eng.compartir_bloques(self.project, self.circuit_name)
+        except Exception as e:
+            show_ui_error(self, e, "Biblioteca del proyecto")
+            return
+        information(self, "Biblioteca del proyecto",
+                    (f"Hojas publicadas: {', '.join(nuevas)}." if nuevas
+                     else "El proyecto ya tenía esas hojas (se han actualizado)."))
+
+    def _traer(self) -> None:
+        """Trae a este circuito las hojas que ya tiene el proyecto."""
+        if not (self.project and self.circuit_name):
+            return
+        try:
+            nuevas = self.eng.usar_bloques(self.project, self.circuit_name)
+        except Exception as e:
+            show_ui_error(self, e, "Biblioteca del proyecto")
+            return
+        if not nuevas:
+            information(self, "Biblioteca del proyecto",
+                        "No hay hojas nuevas que traer.")
+            return
+        self._bloques = self.eng.load_bloques(self.project, self.circuit_name)
+        information(self, "Biblioteca del proyecto",
+                    f"Hojas traídas: {', '.join(nuevas)}.")
 
     # -- salidas e informes (§7.9) ---------------------------------------------------------
     def _outputs(self) -> None:

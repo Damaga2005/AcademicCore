@@ -170,3 +170,29 @@ def test_salidas_con_bloque_aplanan_y_declaran_el_subckt(tmp_path):
     # sin aplanar, el bloque es una línea `X`
     assert "X,etapa" in core.engineering.bom_csv("lab1", "divisor", aplanar=False)
     assert ".subckt etapa" in core.engineering.netlist_jerarquico("lab1", "divisor")
+
+
+def test_la_biblioteca_del_proyecto_se_comparte_entre_circuitos(tmp_path):
+    from academic_core.domain.engineering.circuits.bloques import (
+        agrupa, biblioteca_a_json,
+    )
+    core = _app(tmp_path)
+    core.engineering.create_project("lab1")
+    padre, hoja = agrupa(_divider(), {"R2"}, "etapa")
+    core.engineering.save_circuit("lab1", padre, bloques=biblioteca_a_json({"etapa": hoja}))
+    # publicar el circuito deja la hoja en la biblioteca del proyecto
+    assert core.engineering.compartir_bloques("lab1", "divisor") == ["etapa"]
+    assert set(core.engineering.load_biblioteca("lab1")) == {"etapa"}
+    # otro circuito del proyecto instancia la MISMA hoja pero no tiene copia local
+    otro, _ = agrupa(_divider(), {"R2"}, "etapa")
+    otro.name = "otro"
+    core.engineering.save_circuit("lab1", otro, bloques="[]")
+    # el proyecto la resuelve sin copiarla (fallback): el subckt sale y la BOM aplana
+    assert ".subckt etapa" in core.engineering.netlist_jerarquico("lab1", "otro")
+    assert "X,etapa" in core.engineering.bom_csv("lab1", "otro", aplanar=False)
+    assert "X" not in core.engineering.bom_csv("lab1", "otro")
+    assert set(core.engineering.load_bloques("lab1", "otro")) == set()
+    # …y traer la copia a local la deja explícita en el circuito
+    assert core.engineering.usar_bloques("lab1", "otro") == ["etapa"]
+    assert set(core.engineering.load_bloques("lab1", "otro")) == {"etapa"}
+    assert core.engineering.usar_bloques("lab1", "otro") == []       # ya la tiene

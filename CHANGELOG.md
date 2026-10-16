@@ -1,5 +1,16 @@
 # Changelog
 
+## 2026-10-16 — Circuits CI-4 ola 9: biblioteca del proyecto y dos versiones frente a frente
+
+Cierra los dos límites que quedaban abiertos de CI-4 (olas 6–8): la biblioteca de bloques deja de ser solo del circuito, y dos versiones guardadas se pueden comparar **entre sí**, no solo con la actual.
+
+- **Biblioteca compartida del proyecto.** La tabla `project_bloques` (migración 024) guarda las hojas del proyecto. En el panel, **«Compartir»** publica las hojas del circuito (reemplaza por la copia editada) y **«Traer»** copia a este circuito las que aún no tiene **sin** tocar las locales (`compartir_bloques`/`usar_bloques`).
+- **Un circuito puede usar una hoja del proyecto.** Al componer las salidas (§7.9) la biblioteca efectiva es **proyecto ∪ circuito** (gana la del circuito), así que una hoja publicada se resuelve sin copiarla; la BOM aplanada y el `.subckt` salen igual.
+- **Dos versiones frente a frente.** `compare_versions(project, name, a, b)` compara dos netlists guardados con la misma `compara_circuitos`; el diálogo «Versiones…» gana un selector para elegir «la actual» o una versión concreta. El caso de §7.12 (versión → actual) sigue siendo el que sale por defecto.
+- **El versionado sigue siendo del circuito.** Cada versión sigue fotografiando netlist, notas y la biblioteca **del circuito**; la biblioteca del proyecto es un contexto del que se copia, no parte de la foto.
+
+Pruebas: 1 de aplicación (`tests/test_eng_persist.py`), 2 de UI de bloques (`tests/test_circuits_bloques_ui.py`), 4 de UI de versiones (`tests/test_circuit_versions_ui.py`) y el recuento de migraciones (`tests/test_migration.py`). Gate en `docs/gates/GATE-CIRCUITS-LAB-CI4-9.md`.
+
 ## 2026-10-16 — Circuits CI-4 A4 ola 8: el cable explícito (cables, uniones y conectividad)
 
 Cierra el límite «el cable explícito (A4) sigue aparcado» que arrastraban las olas 6 y 7: el documento geométrico deja de *implicar* la conexión por el nombre de red y pasa a llevar los **tramos** y las **uniones** explícitos, con la conectividad **deducida de la geometría** y comprobada contra el netlist.
