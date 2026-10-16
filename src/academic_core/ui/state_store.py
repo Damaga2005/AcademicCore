@@ -16,6 +16,7 @@ from PySide6.QtCore import QSettings
 
 RECENT_ROUTES_KEY = "shell/recent_routes"
 RECENT_ROUTES_LIMIT = 8
+SCHEMATIC_STYLE_KEY = "circuits/schematic_style"
 
 
 def shell_settings() -> QSettings:
@@ -26,6 +27,19 @@ def shell_settings() -> QSettings:
         Path(data_dir).mkdir(parents=True, exist_ok=True)
         return QSettings(str(Path(data_dir) / "ui-state.ini"), QSettings.Format.IniFormat)
     return QSettings("Academic Core", "Academic Core")
+
+
+def schematic_style(settings: QSettings | None = None) -> str:
+    """The stored IEC/ANSI choice for the schematic canvas ("" if never chosen).
+
+    It is a UI preference, not part of the circuit: the netlist and
+    ``circuits/1`` never change when the drawing style does."""
+    return str((settings or shell_settings()).value(SCHEMATIC_STYLE_KEY, "")).strip().lower()
+
+
+def set_schematic_style(style_id: str, settings: QSettings | None = None) -> None:
+    """Persist the chosen style; also a valid slot for ``style_chosen``."""
+    (settings or shell_settings()).setValue(SCHEMATIC_STYLE_KEY, str(style_id).strip().lower())
 
 
 def now_iso() -> str:

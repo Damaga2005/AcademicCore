@@ -1,0 +1,331 @@
+# SPDX-License-Identifier: MIT
+"""CI-0 (formato pendiente) / CI-4 base: esquema `circuits/1` (Anexo B.1).
+
+`SchematicDoc`: componentes con posición de dibujo, modelos, cables,
+análisis, etiquetas y meta — sin Qt, solo datos. Dos digests: el funcional
+(sin posiciones: lo que se simula) y el de dibujo (con posiciones: lo que
+se ve). Versión `schema` con rechazo de mayor desconocida; `\r\n` se
+normaliza (E-21); valores en texto exacto validados contra el lector
+estricto de CI-0.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import json
+from dataclasses import dataclass, field
+
+from academic_core.domain.engineering.circuit import Circuit, Component
+from academic_core.domain.engineering.circuit import (
+    BLOCK, COMPONENT_PINS, block_interface,
+)
+from academic_core.domain.engineering.circuits.contrato import (
+    EntradaInvalida, magnitud,
+)
+
+FORMATO = "circuits/1"
+SCHEMA = 1
+
+
+@dataclass
+class EsquemaEntry:
+    """Un componente del esquema (el `pos` puede ser None: auto-coloca CI-4)."""
+
+    id: str
+    tipo: str
+    nodos: list
+    valor: str = ""
+    unidad: str = ""
+    tol: str = ""
+    pos: list | None = None
+    rot: int = 0
+    mirror: str = ""            # "" | "h" | "v": reflejo del símbolo (solo dibujo)
+    modelo: str = ""
+    params: dict = field(default_factory=dict)
+    #: Solo para `tipo == "X"` (bloque): la interfaz de la hoja,
+    #: `[[pin, "l"|"r"], ...]`, en el mismo orden que `nodos`.
+    pines: list = field(default_factory=list)
+
+
+@dataclass
+class SchematicDoc:
+    titulo: str = ""
+    asignatura: str = ""
+    bloque: str = ""
+    componentes: list = field(default_factory=list)  # EsquemaEntry
+    modelos: list = field(default_factory=list)      # dicts id/tipo/params
+    cables: list = field(default_factory=list)
+    analisis: list = field(default_factory=list)
+    modo_dibujo: str = ""
+    etiquetas: list = field(default_factory=list)
+    notas: str = ""
+    convenciones: dict = field(default_factory=dict)
+    #: Hojas reutilizables (bloques §7.7), en su forma de `circuits/1`:
+    #: `nombre`, `pines`, `netlist`, `notas`. Vacío en los esquemas planos.
+    bloques: list = field(default_factory=list)
+
+    def valida(self) -> list[str]:
+        """Errores de forma (vacío = válido)."""
+        fallos = []
+        ids = [c.id.upper() for c in self.componentes]
+        if len(set(ids)) != len(ids):
+            fallos.append("ids de componente duplicados")
+        from academic_core.domain.engineering.circuit import _REF_RE
+        for c in self.componentes:
+            if not _REF_RE.match(c.id.upper()):
+                fallos.append(f"id {c.id!r} no es LETRA+dígitos")
+            if not c.nodos:
+                fallos.append(f"{c.id} sin nudos")
+            if c.valor:
+                try:
+                    magnitud(c.valor, c.unidad or "1", c.id)
+                except EntradaInvalida as exc:
+                    fallos.append(f"{c.id}: {exc}")
+            if c.pos is not None and (
+                    len(c.pos) != 2 or
+                    not all(isinstance(x, int) for x in c.pos)):
+                fallos.append(f"{c.id}: pos no es [x, y] enteros")
+            if c.mirror not in ("", "h", "v"):
+                fallos.append(f"{c.id}: espejo {c.mirror!r} no es '', 'h' ni 'v'")
+            if (c.tipo or "").upper() == BLOCK:
+                fallos.extend(_valida_bloque_entry(c))
+        nombres = [str(b.get("nombre", "")) for b in self.bloques
+                   if isinstance(b, dict)]
+        if len(nombres) != len(self.bloques):
+            fallos.append("bloques mal formados: no son objetos")
+        elif len(set(nombres)) != len(nombres):
+            fallos.append("bloques con nombre repetido")
+        from academic_core.domain.engineering.circuits.bloques import SubSheet
+        for b in self.bloques:
+            if not isinstance(b, dict):
+                continue
+            try:
+                SubSheet.desde_entrada(b)
+            except ValueError as exc:
+                fallos.append(f"bloque: {exc}")
+        return fallos
+
+    def digest_funcional(self) -> str:
+        """Sin posiciones: lo que se simula."""
+        partes = [self.titulo, self.asignatura, self.bloque]
+        for c in sorted(self.componentes, key=lambda c: c.id.upper()):
+            campos = [c.id.upper(), c.tipo, c.valor, c.unidad, c.modelo,
+                      ",".join(c.nodos),
+                      json.dumps(c.params, sort_keys=True)]
+            if (c.tipo or "").upper() == BLOCK:
+                # La interfaz forma parte de lo que se simula (decide el
+                # reparto de pines del bloque), pero solo se añade a los
+                # bloques: los digests de los esquemas planos no cambian.
+                campos.append(json.dumps(c.pines))
+            partes.append("|".join(campos))
+        for b in sorted(self.bloques, key=lambda b: str(b.get("nombre", ""))):
+            # Una hoja distinta cambia lo que se simula, aunque el dibujo de
+            # arriba sea el mismo.
+            partes.append("hoja|" + json.dumps(b, sort_keys=True))
+        return "sha256:" + hashlib.sha256(
+            "\n".join(partes).encode()).hexdigest()[:16]
+
+    def digest_dibujo(self) -> str:
+        """Con posiciones: lo que se ve."""
+        partes = [self.digest_funcional()]
+        for c in sorted(self.componentes, key=lambda c: c.id.upper()):
+            partes.append(f"{c.id.upper()}@{c.pos}:{c.rot}:{c.mirror}")
+        return "sha256:" + hashlib.sha256(
+            "\n".join(partes).encode()).hexdigest()[:16]
+
+    def to_json(self) -> str:
+        doc = {
+            "format": FORMATO,
+            "schema": SCHEMA,
+            "id": self.digest_funcional(),
+            "meta": {"titulo": self.titulo, "asignatura": self.asignatura,
+                     "bloque": self.bloque, "convencion": self.convenciones},
+            "componentes": [
+                {k: v for k, v in {
+                    "id": c.id, "tipo": c.tipo, "valor": c.valor,
+                    "unidad": c.unidad, "tol": c.tol, "nodos": c.nodos,
+                    "pos": c.pos, "rot": c.rot, "mirror": c.mirror,
+                    "modelo": c.modelo,
+                    "params": c.params, "pines": c.pines}.items()
+                 if v not in ("", [], {})}
+                for c in sorted(self.componentes,
+                                key=lambda c: c.id.upper())],
+            "modelos": self.modelos,
+            "cables": self.cables,
+            "analisis": self.analisis,
+            "modo_dibujo": self.modo_dibujo,
+            "etiquetas": self.etiquetas,
+            "notas": self.notas,
+        }
+        if self.bloques:
+            # Solo aparece cuando hay jerarquía: un esquema plano serializa
+            # byte a byte igual que antes de A1.
+            doc["bloques"] = self.bloques
+        return json.dumps(doc, ensure_ascii=False, sort_keys=True, indent=1)
+
+    @classmethod
+    def from_json(cls, texto: str) -> "SchematicDoc":
+        try:
+            doc = json.loads(texto.replace("\r\n", "\n"))
+        except ValueError as exc:
+            raise EntradaInvalida(f"JSON roto: {exc}") from None
+        if doc.get("format") != FORMATO:
+            raise EntradaInvalida(
+                f"formato {doc.get('format')!r}; se esperaba {FORMATO!r}")
+        schema = doc.get("schema", 0)
+        if not isinstance(schema, int) or schema < 1:
+            raise EntradaInvalida(f"schema malo: {schema!r}")
+        if schema > SCHEMA:
+            raise EntradaInvalida(
+                f"schema {schema} mayor que {SCHEMA}: actualiza el programa")
+        meta = doc.get("meta", {})
+        out = cls(titulo=meta.get("titulo", ""),
+                  asignatura=meta.get("asignatura", ""),
+                  bloque=meta.get("bloque", ""),
+                  modelos=doc.get("modelos", []),
+                  cables=doc.get("cables", []),
+                  analisis=doc.get("analisis", []),
+                  modo_dibujo=doc.get("modo_dibujo", ""),
+                  etiquetas=doc.get("etiquetas", []),
+                  notas=doc.get("notas", ""),
+                  convenciones=meta.get("convencion", {}),
+                  bloques=list(doc.get("bloques", [])))
+        for c in doc.get("componentes", []):
+            out.componentes.append(EsquemaEntry(
+                id=c["id"], tipo=c.get("tipo", ""), nodos=list(c["nodos"]),
+                valor=c.get("valor", ""), unidad=c.get("unidad", ""),
+                tol=c.get("tol", ""), pos=c.get("pos"),
+                rot=c.get("rot", 0), mirror=c.get("mirror", ""),
+                modelo=c.get("modelo", ""),
+                params=dict(c.get("params", {})),
+                pines=[list(p) for p in c.get("pines", [])]))
+        fallos = out.valida()
+        if fallos:
+            raise EntradaInvalida("; ".join(fallos))
+        return out
+
+    def to_circuit(self, con_layout: bool = False) -> Circuit:
+        """Al modelo canónico.
+
+        Sin `con_layout` las posiciones no viajan (como siempre: solo
+        dibujo). Con `con_layout` cada posición va a `metadata` (x, y,
+        rot) y el reflejo a `mirror` para que el editor la recupere tal
+        cual.
+        """
+        from academic_core.domain.engineering.units import Quantity
+        c = Circuit(self.titulo or "esquema")
+        for e in self.componentes:
+            t = e.tipo.upper()
+            md: dict = {}
+            if con_layout and e.pos is not None:
+                md = {"x": e.pos[0], "y": e.pos[1], "rot": e.rot}
+            if con_layout and e.mirror:
+                md["mirror"] = e.mirror
+            if t == BLOCK:
+                if len(e.pines) != len(e.nodos):
+                    raise EntradaInvalida(
+                        f"{e.id}: {len(e.nodos)} nudos para {len(e.pines)} pines de bloque")
+                if not str((e.params or {}).get("sheet", "")).strip():
+                    raise EntradaInvalida(f"{e.id}: bloque sin hoja")
+                pins = {}
+                interfaz = []
+                for item, net in zip(e.pines, e.nodos):
+                    pin, lado = str(item[0]), str(item[1])
+                    pins[pin] = net
+                    interfaz.append([pin, lado])
+                params = {"pins": interfaz}
+                params.update(e.params)
+                c.add(Component(e.id.upper(), BLOCK, None, pins, params, md))
+                continue
+            pines = COMPONENT_PINS.get(t)
+            if pines is None:
+                raise EntradaInvalida(f"tipo {e.tipo!r} sin pines")
+            if len(e.nodos) != len(pines):
+                raise EntradaInvalida(
+                    f"{e.id}: {len(e.nodos)} nudos para {len(pines)} pines")
+            valor = None
+            if e.valor:
+                q = magnitud(e.valor, e.unidad or "1", e.id)
+                valor = Quantity(q.value, q.unit)
+            comp = Component(e.id.upper(), t, valor, dict(zip(pines, e.nodos)),
+                             {}, md)
+            if e.modelo:
+                comp.parameters["spice_model_name"] = e.modelo
+            comp.parameters.update(e.params)
+            c.add(comp)
+        return c
+
+    @classmethod
+    def from_circuit(cls, circuito: Circuit, titulo: str = "",
+                     pos: dict | None = None,
+                     rot: dict | None = None,
+                     mirror: dict | None = None) -> "SchematicDoc":
+        """Al esquema (pos Maps ref→[x, y]; rot ref→grados; mirror ref→''|'h'|'v'; None = auto).
+
+        Sin mapas explícitos se leen de `metadata` (x, y, rot, mirror):
+        el circuito ya sabe dónde está cada cosa y el esquema lo respeta.
+        """
+        md_pos = {c.ref.upper(): [c.metadata["x"], c.metadata["y"]]
+                  for c in circuito.components
+                  if isinstance((c.metadata or {}).get("x"), int)
+                  and isinstance((c.metadata or {}).get("y"), int)}
+        md_rot = {c.ref.upper(): c.metadata["rot"]
+                  for c in circuito.components
+                  if isinstance((c.metadata or {}).get("rot"), int)}
+        md_mirror = {c.ref.upper(): c.metadata["mirror"]
+                     for c in circuito.components
+                     if (c.metadata or {}).get("mirror") in ("h", "v")}
+        out = cls(titulo=titulo or circuito.name)
+        for comp in sorted(circuito.components, key=lambda c: c.ref.upper()):
+            key = comp.ref.upper()
+            pr = pos.get(key) if pos is not None else md_pos.get(key)
+            rr = rot.get(key, 0) if rot is not None else md_rot.get(key, 0)
+            mr = mirror.get(key, "") if mirror is not None else md_mirror.get(key, "")
+            if comp.type.upper() == BLOCK:
+                interfaz = block_interface(comp)
+                out.componentes.append(EsquemaEntry(
+                    id=key, tipo=BLOCK, nodos=[comp.pins[p] for p, _ in interfaz],
+                    pos=pr, rot=rr, mirror=mr,
+                    pines=[[p, lado] for p, lado in interfaz],
+                    params={k: str(v) for k, v in comp.parameters.items()
+                            if k != "pins"}))
+                continue
+            pines = COMPONENT_PINS[comp.type.upper()]
+            nodos = [comp.pins[p] for p in pines]
+            valor, unidad = "", ""
+            if comp.value is not None:
+                valor, unidad = str(comp.value.value), comp.value.unit.display
+            out.componentes.append(EsquemaEntry(
+                id=key, tipo=comp.type.upper(), nodos=nodos,
+                valor=valor, unidad=unidad, pos=pr, rot=rr, mirror=mr,
+                modelo=comp.parameters.get("spice_model_name", ""),
+                params={k: str(v) for k, v in comp.parameters.items()
+                        if k != "spice_model_name"}))
+        return out
+
+    def biblioteca(self) -> dict:
+        """Las hojas del documento como `{nombre: SubSheet}` para `aplanar`."""
+        from academic_core.domain.engineering.circuits.bloques import SubSheet
+        return {str(b.get("nombre")): SubSheet.desde_entrada(b)
+                for b in self.bloques}
+
+
+def _valida_bloque_entry(c: EsquemaEntry) -> list[str]:
+    """Chequeos de forma de una instancia de bloque en `circuits/1`."""
+    fallos = []
+    if not c.pines:
+        fallos.append(f"{c.id}: bloque sin interfaz")
+        return fallos
+    if len(c.pines) != len(c.nodos):
+        fallos.append(
+            f"{c.id}: {len(c.nodos)} nudos para {len(c.pines)} pines de bloque")
+    for item in c.pines:
+        if not (isinstance(item, (list, tuple)) and len(item) == 2
+                and str(item[0]).strip() and str(item[1]) in ("l", "r")):
+            fallos.append(f"{c.id}: pin de bloque mal formado {item!r}")
+    if not str((c.params or {}).get("sheet", "")).strip():
+        fallos.append(f"{c.id}: bloque sin hoja")
+    return fallos
+
+
+__all__ = ["FORMATO", "SCHEMA", "EsquemaEntry", "SchematicDoc"]

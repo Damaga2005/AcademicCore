@@ -32,13 +32,23 @@ LENGTH = (0, 1, 0, 0, 0, 0, 0)
 # Appended last so every previously valid parse is untouched.
 MASS = (1, 0, 0, 0, 0, 0, 0)
 FORCE = (1, 1, -2, 0, 0, 0, 0)
+# CI-0 limits (additive only): absolute temperature (kelvin; the Θ slot was
+# empty until now), thermal resistance (K/W) and slew rate (V/s). Appended
+# last for the same ordering reason. K/W and V/s are registered as ATOMIC
+# symbols: there is deliberately no general compound parser, so "mK/W" and
+# "mV/s" work through the normal prefix rule while anything else with a
+# slash still fails. Only absolute K exists: no Celsius (it needs an
+# offset, not a factor).
+TEMPERATURE = (0, 0, 0, 0, 1, 0, 0)
+THERMAL_RESISTANCE = (-1, -2, 3, 0, 1, 0, 0)
+SLEW_RATE = (1, 2, -4, -1, 0, 0, 0)
 
 DIM_NAMES = {
     DIMENSIONLESS: "dimensionless", VOLTAGE: "voltage", CURRENT: "current",
     RESISTANCE: "resistance", ADMITTANCE: "admittance", POWER: "power", CAPACITANCE: "capacitance",
     INDUCTANCE: "inductance", FREQUENCY: "frequency", TIME: "time",
     CHARGE: "charge", ENERGY: "energy", LENGTH: "length",
-    MASS: "mass", FORCE: "force",
+    MASS: "mass", FORCE: "force", TEMPERATURE: "temperature",
 }
 
 PREFIXES = {"f": "-15", "p": "-12", "n": "-9", "u": "-6", "µ": "-6", "m": "-3", "c": "-2",
@@ -70,6 +80,13 @@ _BASE_UNITS = {
     "g": (MASS, "1"),
     "N": (FORCE, "1"),
     "rad": (DIMENSIONLESS, "1"),
+    # CI-0 limits (additive only, appended last): kelvin, thermal
+    # resistance and slew rate as atomic symbols (see the dimension
+    # comment above). Longest-match-first keeps "V/s" ahead of "s" and
+    # "K/W" ahead of "W", so "mV/s" and "mK/W" take the normal prefix.
+    "K": (TEMPERATURE, "1"),
+    "K/W": (THERMAL_RESISTANCE, "1"),
+    "V/s": (SLEW_RATE, "1"),
 }
 _ALIASES = {"Ω": "ohm", "Ω": "ohm", "Ωs": "ohm", "v": "V", "a": "A", "w": "W",
             "f": "F", "h": "H", "hz": "Hz", "HZ": "Hz", "sec": "s", "volt": "V",
@@ -80,7 +97,9 @@ _ALIASES = {"Ω": "ohm", "Ω": "ohm", "Ωs": "ohm", "v": "V", "a": "A", "w": "W
             # F16 additive only.
             "gram": "g", "grams": "g", "kilogram": "kg", "kilograms": "kg",
             "newton": "N", "newtons": "N", "radian": "rad", "radians": "rad",
-            "meter": "m", "meters": "m", "metre": "m", "metres": "m"}
+            "meter": "m", "meters": "m", "metre": "m", "metres": "m",
+            # CI-0 limits (additive only).
+            "kelvin": "K", "Kelvin": "K"}
 
 
 class UnitError(ValueError):

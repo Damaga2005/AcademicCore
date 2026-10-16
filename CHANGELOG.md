@@ -1,5 +1,184 @@
 # Changelog
 
+## 2026-10-15 — Circuits CI-4 (A1 ola 2): el símbolo fino del bloque
+
+Primera mitad de la ola de edición de bloques (§7.7): un bloque ya se dibuja como un símbolo de verdad, con cuerpo a la medida, rabillos, relleno y jerarquía de rótulos. Sigue **sin gestos** de edición (crear desde la selección, entrar/salir, comparar versiones).
+
+- **Cuerpo por interfaz, con rabillos**: `block_box(iface)` deja los pines en las columnas ±3, retira el cuerpo a ±2.4 y el hueco se dibuja como un rabillo (igual que los demás símbolos llevan de su cuerpo al pin); el alto despeja la fila de pin más externa con un margen y nunca baja de una rejilla. `draw_symbol` gana un `iface` opcional y sin él cae al cuerpo mínimo, así que el icono, la vista previa y los demás símbolos no cambian.
+- **Se lee como un bloque**: el cuerpo va relleno con el tono de superficie (tapa la rejilla de puntos y lo separa de las piezas primitivas); la referencia, con la letra grande y el color de la pieza, y el nombre de la hoja y los pines, con la pequeña y apagada.
+- **Texto sin girar**: el cuerpo gira y se refleja con la pieza, pero el texto se coloca aparte (`block_pins`/`block_labels`) y se lee siempre en horizontal. Referencia y nombre van encima del cuerpo en el marco de la pieza: de pie se apilan sobre él y girado un cuarto se leen como dos líneas a su lado, siempre lejos de los pines (que viven en las columnas locales). Cada nombre de pin cae dentro, junto a su borde, y el de la hoja se acorta si no cabe.
+- **Solo dibujo**: `block_pins`/`block_labels` son datos sin Qt (texto, punto, lado y papel), así que la colocación se prueba sin pintar; ni el dominio ni `circuits/1` se tocan.
+- Pruebas: `test_circuits_ci4_ui.py` (37, +5). Gate `GATE-CIRCUITS-LAB-CI4-2.md` §9.
+
+## 2026-10-15 — Circuits CI-4 (A1 ola 1): bloques, dominio y formato
+
+Abre el límite «sin jerarquía» por su mitad de datos: un **bloque** ya es un componente, viaja en `circuits/1` y se puede aplanar. Sin UI de edición todavía (crear desde la selección, entrar/salir, símbolo fino).
+
+- **Tipo `X`**: una sola pieza con la hoja de dentro; la interfaz la declara la instancia (`parameters["pins"] = [[nombre, "l"|"r"], ...]` + `parameters["sheet"]`) y no lleva valor. `block_interface`/`pin_order` y validación; netlist `X1 in=n1 gnd=0 out=n2 div` (pares `name=net`) con ida y vuelta.
+- **`circuits/bloques.py`**: `SubSheet` (valida su interfaz; cada pin **es** la red interna que lo lleva), `subckt_text` (exporta la hoja como `.subckt`) y `aplanar(circuito, biblioteca, limite=16)`, que conserva las refs de arriba, da refs frescas a lo que entra por un bloque y prefija las redes internas (`X1_mid`) salvo los pines de la interfaz, que se funden con la red del padre. Errores explicados: hoja desconocida, ciclo y profundidad mayor que el límite (§7.14).
+- **Formato `circuits/1` aditivo**: `EsquemaEntry.pines` y `SchematicDoc.bloques` (con `biblioteca()` para aplanar). Las claves solo se emiten si no están vacías, así un esquema plano serializa igual y su digest no cambia; el digest funcional solo crece para bloques y hojas.
+- **Aplicación y portapapeles**: `PIN_OFFSETS["X"] = {}` con `_pin_offsets` (columnas a ±3, reparto simétrico), `pin_positions` gira/refleja como cualquier pieza y `place_block` coloca una instancia con redes frescas; copiar/pegar conserva interfaz y hoja.
+- **UI solo defensiva**: un glifo (caja) para `X` en `draw_symbol`; no hay entrada en la paleta ni operaciones de creación/entrada/salida.
+- Pruebas: `test_circuits_bloques.py` (25, nuevas). Gate `GATE-CIRCUITS-LAB-CI4-2.md` §8.
+
+## 2026-10-15 — Circuits CI-4 ola 2 (A6): pegado especial
+
+Cierra el límite «no hay pegado especial» con dos variantes del pegado, sin tocar el formato `circuits/1`:
+
+- **Duplicar** (`E.duplica`, Ctrl+D): copiar y pegar la selección en un paso, con refs y redes frescas y desplazamiento de 8 rejillas; no toca el portapapeles del sistema.
+- **Pegar en sitio** (Ctrl+Mayús+V): refs frescas pero las coordenadas del original, para traer un bloque de otro circuito conservando su sitio.
+- **Un solo camino** (`_apply_paste`): las tres formas pasan por el historial (un paso de deshacer), guardan y dejan seleccionadas las refs nuevas.
+- Pruebas: `test_circuits_ci4.py` (37) y `test_circuits_ci4_ui.py` (32). Gate `GATE-CIRCUITS-LAB-CI4-2.md` §7.
+
+## 2026-10-15 — Circuits CI-4 ola 2 (A5): culling de pintado y minimapa
+
+Cierra el límite «sin minimapa ni culling de pintado» (§7.12):
+
+- **Culling de pintado**: `paintEvent` criba piezas (índice espacial), cables (caja de sus puntos) y pines (caja visible con margen) contra `visible_grid_box`; durante un arrastre no culla porque el índice solo se rehace al soltar.
+- **Minimapa neutral**: nueva pieza `ui/canvas/minimap.py` (`MiniMap`, sin Qt) que ajusta el dibujo a un rectángulo sin deformarlo, da el rectángulo de la vista y traduce un clic a rejilla.
+- **UI**: el lienzo pinta el minimapa en la esquina superior derecha (solo si el dibujo no cabe entero) con cada pieza y la ventana actual; un clic o arrastre dentro recentra la vista.
+- Pruebas: `test_canvas_contract.py` (23) y `test_circuits_ci4_ui.py` (29). Gate `GATE-CIRCUITS-LAB-CI4-2.md` §6.
+
+## 2026-10-15 — Circuits CI-4 ola 2 (A3): alinear, repartir y espejo
+
+Cierra el límite «sin alinear/distribuir ni espejo por lote» con operaciones puras y su UI:
+
+- **Alinear** (`S.align`): seis ejes (`left`/`right`/`top`/`bottom`/`cx`/`cy`) por **cuerpo** (ancla más pines), no por ancla; el extremo que fija el borde no se mueve.
+- **Repartir** (`S.distribute`): centros iguales entre los dos extremos, en `h` o `v`; pide 3 piezas o más.
+- **Espejo** (`S.mirror`): nuevo dato `mirror` (`"h"`/`"v"`) en la `metadata` del componente, simétrico a `x`/`y`/`rot`; se aplica en el marco propio antes de rotar, viaja en `circuits/1` (`EsquemaEntry.mirror`, fuera cuando está vacío) y sobrevive a copiar/pegar. Tecla `E` (Mayús+`E` vertical) y botón; alterna por toda la selección.
+- **Repartir con hueco** (`S.space`): separación fija cuerpo a cuerpo (`gap = 0` los toca), el primero quieto; **a rejilla** (`S.snap`): anclajes al múltiplo de `step` más cercano. Ambos piden el número en un diálogo y un valor inválido no toca el circuito.
+- **UI**: diez botones en la paleta habilitados según la selección (1/2/3 piezas); cada arreglo pasa por `_arrange` → un paso de deshacer.
+- Pruebas: `test_schematic_editor.py` (32), `test_circuits_ci4.py` (35, formato del espejo) y `test_circuits_ci4_ui.py` (26). Gate `GATE-CIRCUITS-LAB-CI4-2.md` §5.
+
+## 2026-10-15 — Circuits CI-4 ola 2 (seguimiento): robustez del editor
+
+Pasada de deuda sobre el propio código de la ola 2, sin cambiar el contrato del núcleo:
+
+- Atajos `Ctrl+Z/Y/C/X/V/A` acotados a `SchematicPage` (`WidgetWithChildrenShortcut`): con el foco en el netlist ya no pisan su copiar/pegar/seleccionar.
+- Se retira la señal `moved` (un disparo por componente, sin consumidor); el arrastre queda en `moved_many` `(refs, dx, dz)`.
+- Borrar un proyecto descarta sus historiales (`_hists`).
+- `Historial.registra(nuevo)`: «Añadir componente» deja de tirar el historial y pasa a ser deshacible.
+- El estilo IEC/ANSI se recuerda entre sesiones (`state_store`, sin tocar `circuits/1`); la rueda desplaza (Ctrl: zoom; Mayús: horizontal).
+
+- Pruebas: `test_circuits_ci4.py` (31), `test_canvas_contract.py` (20) y `test_circuits_ci4_ui.py` (18). Gate `GATE-CIRCUITS-LAB-CI4-2.md` §4.
+
+## 2026-10-15 — Circuits CI-4 ola 2: editor en UI y núcleo de lienzo compartido
+
+Segunda ola de CI-4: nace el núcleo de lienzo compartido de §3.8.1 (`ui/canvas/`, neutral y sin Qt: viewport, índice espacial, selección, enrutado ortogonal, estilos IEC/ANSI y motor de reglas) y `ui/schematic.py` pasa a ser su cliente. El panel gana deshacer/rehacer (historial del dominio), selección múltiple (Ctrl/Mayús+clic, Ctrl+A, recuadro por dirección), portapapeles con refs frescas, DRC en vivo y el conmutador IEC/ANSI.
+
+- Decisiones: el editor reusa `editor.Historial` (no una pila paralela) y `editor.drc` (un solo motor DRC); el estilo es de la vista, no toca `circuits/1`; un arrastre de la selección es **un** paso de deshacer (`moved_many`); `_pan`/`_zoom` siguen existiendo como propiedades sobre el `Viewport`.
+- 34 pruebas nuevas (`tests/test_canvas_contract.py` 20 + `tests/test_circuits_ci4_ui.py` 14); gate `GATE-CIRCUITS-LAB-CI4-2.md`. Las 63 de lienzo/panel siguen verdes. Siguiente: CI-3 ola 2 (animación sobre el núcleo) o el resto de CI-4 (§7.7 jerarquía, §7.9 salidas).
+
+## 2026-10-14 — Circuits CI-3 ola 1: dibujo dinámico (dominio)
+
+Nueve modos de análisis como datos puros (`dibujo.py`): DC, media banda, transitorio/conmutación, pequeña señal (D/Q/M/J), Thévenin, fasores, dos puertos y diodo por tramos. Cada modo explica sus sustituciones y se comprueba por motor real.
+
+- Siete puntos: media banda que no fundía, fuente DC que desaparecía en vez de ir a tierra, signo de la G del híbrido-π (convención canónica), "sin nudos" cuando todo cuadraba exacto, `ac_mag` que solve_ac ignora, degenerancia medida por autocurto, nudos huérfanos.
+- Degenerancias dichas, no ocultadas: paso bajo en media banda, sin fuente AC, nada que transformar.
+- 30 pruebas (`tests/test_circuits_ci3.py`); gate `GATE-CIRCUITS-LAB-CI3-1.md`. Siguiente: ola 2 (animación sobre ui/schematic.py).
+
+## 2026-10-14 — Circuits CI-4 ola 1: dominio del editor
+
+Primera ola de CI-4 (§7, sin UI): historial deshacer/rehacer, selección múltiple, portapapeles con refs/redes frescas, DRC eléctrico (4 errores + 4 avisos), biblioteca de 15 tipos consistente con la app y layout que viaja en `circuits/1` (pos/rot, por defecto intacto).
+
+- 29 pruebas (`tests/test_circuits_ci4.py`); gate `GATE-CIRCUITS-LAB-CI4-1.md`. Siguiente: ola 2 (UI sobre SchematicView) o CI-3.
+
+## 2026-10-14 — Circuits CI-8 ola 4: analógico (§14.2.4)
+
+Cuarta ola de CI-8: 10 calculadoras (op-amp real, realimentación, filtro pasivo, Sallen-Key, orden Butterworth, Wien/555, Schmitt, espejo, ADC, ruido+Friis) con segundos caminos no circulares (compleja, racionales, descomposiciones).
+
+- Decisiones: sin motor control en estática (grado 0 rechazado); Butterworth perdona 0.05 dB en Ap (3.0103 por construcción); 555 con tolerancia 0.5 %.
+- 24 pruebas (`tests/test_circuits_ci8_ola4.py`); gate `GATE-CIRCUITS-LAB-CI8-4.md`. CI-8 cubre §14.2.1–14.2.4 salvo modelos de CI-9. Siguiente: CI-4 (editor) o CI-9.
+
+## 2026-10-14 — Circuits CI-8 ola 3: dispositivos (§14.2.3)
+
+Tercera ola de CI-8: 12 calculadoras (Si, PN, diodo+Q, zéner, rectificador, BJT Q/ps, MOS Q/ps/triodo, JFET, parásitas/fT, térmica) verificadas contra Newton/Ebers-Moll/nivel 1/cuadrático/pequeña señal o identidad ejecutada.
+
+- Siete puntos: float en ni(T), signo JFET, carga de base en BJT-Q, rama de triodo del MOS (A = −K·RD²), raíz espuria de Newton (se evalúa el punto, no se re-resuelve), regiones en inglés, tolerancia exponencial 1e-3.
+- Convenios del motor fijados: Kp = 2K, ramas M1:D/J1:D, dimensiones propias de Kp/Lambda.
+- 30 pruebas (`tests/test_circuits_ci8_ola3.py`); gate `GATE-CIRCUITS-LAB-CI8-3.md`. Siguiente: ola 4 (§14.2.4 analógico) o CI-4.
+
+## 2026-10-14 — Circuits CI-8 ola 2: alterna, unidades y diseño con serie E
+
+Segunda ola de CI-8 (§14.2.1 resto AC, §14.2.2 resto, §14.3 diseño): 15 calculadoras (impedancia con MNA complejo, fasores ×4, potencia con corrección de fp, resonancia, trifásica, trafo ideal, colores 4/5/6, LC geométrica, Thevenin↔Norton, neper, prefijos, dimensional, cifras, tolerancias con GUM, divisor inverso E12/E24).
+
+- Decisiones: n de libro (N1/N2) con 1/n al motor; colores con tolerancia siempre en cols[n−1]; geometría en SI plano; f1/f2 por banda estrecha declarada.
+- Dos expectativas mías corregidas (Q paralelo 31.62, 5 bandas con cifras=5); ningún bug de valores en el código nuevo.
+- 51 pruebas (`tests/test_circuits_ci8_ola2.py`); gate `GATE-CIRCUITS-LAB-CI8-2.md`. Siguiente: ola 3 (§14.2.3–14.2.4 con CI-9) o CI-4 (editor).
+
+## 2026-10-14 — Circuits CI-8 ola 1: calculadoras base con segundo camino
+
+Primera ola de CI-8 (§14.2.1 DC/tiempo, §14.2.2 dB, §14.2.4 op-amp ideal): 13 calculadoras con ficha B.4, traza con motivo, validez, digest y segundo camino ejecutado (MNA sellado, ida y vuelta, exhaustivo, transitorio numérico, muestreo Decimal), más registro `CALC` con buscador (§14.4).
+
+- Nueve bugs en código nuevo (Fraction a Quantity, ref RL, orden Δ→Y en los dos sentidos, mayúscula de elemento, refs del sumador/restador, `_res` desplazados en dB, adimensional imposible, `float` aceptado en `magnitud`, paso ciego en el gemelo RLC).
+- Hallazgo upstream para F8-L: el TR de producción explota en una banda de `h` en el RLC serie (E=1e8 desde el paso 1); la calculadora lo rodea con pico corto + final analítico. Tabla y repro en el gate.
+- 47 pruebas (`tests/test_circuits_ci8.py`); gate `GATE-CIRCUITS-LAB-CI8-1.md`. Siguiente: ola 2 (resto de §14.2.1 AC + inversas de diseño §14.3).
+
+## 2026-10-14 — Circuits CI-6 núcleo: todos los análisis con pasos y segundo camino
+
+Núcleo de dominio de CI-6 (§8): `simulacion.py` despacha OP, DC, AC, TRAN, MC, WORST, SENS y PARAM sobre los motores certificados, con traza común, medidas de forma de onda y verificación independiente por análisis (extremos-OP, fasorial, TR/TR/2, semilla repetida).
+
+- Tres puntos (endpoints al revés, TR contra BE a paso grueso, numérico que arranca del permanente) y una expectativa (5 ms no son ∞).
+- 10 pruebas (`tests/test_circuits_ci6_sim.py`); gate `GATE-CIRCUITS-LAB-CI6.md`. Sin ruido (CI-9) ni gráficas (CI-7).
+
+Dos entregas: `schematic.py` cierra el sexto entregable de CI-0 (formato `circuits/1` con digests funcional/dibujo) y `spice.py` adelanta el núcleo de CI-5 (subconjunto B.6 en las dos direcciones, verificado contra el `.cir`/`.out` real de CCE: 8 nudos + 4 corrientes cuadran con PSpice).
+
+- Caza mayor: I/G/F entregan al revés que SPICE (sin negar, V(1) sale +14.25); `4K7` infijo, M de mili, `1F` femto, VHELP renombrado, `.INCLUDE` rechazado.
+- 11 pruebas (`tests/test_circuits_spice.py`); gates actualizados + `GATE-CIRCUITS-LAB-CI0-CI5.md`.
+
+Séptima ola de CI-2 (§5/§15): registro ejecutable de 22 apartados con fuente citada (BJT por divisor, RC, trifásica, fasores, Bode, λ/4, Smith, buck, Routh, GUM, ADC...), cada uno corriendo por su motor con tolerancia y dimensión. Lo ausente, listado.
+
+- Nueva entrada de catálogo `ec:potencia-trifasica` (estaba en el Anexo A y faltaba).
+- 4 pruebas (`tests/test_circuits_ci2_examenes.py`, 22 casos dentro); gate `GATE-CIRCUITS-LAB-CI2-7.md`.
+
+Sexta ola de CI-2 (§5): asíntotas por contribuciones, curva real en Decimal-50, errores explícitos por esquina y lectura inversa a H(s) con chequeo de fase (la magnitud sola no fija la fase: se declara la ambigüedad). Sketch RC sin valores con hipótesis de desacople.
+
+- 8 pruebas (`tests/test_circuits_ci2_bode.py`); gate `GATE-CIRCUITS-LAB-CI2-6.md`. Sigue: exámenes reales.
+
+Quinta ola de CI-2 (§4.9): `solve_fasorial` con convenio (pico/eficaz, e^+jωt), impedancias por rama, vuelta al tiempo y potencia con balance; segundo camino EXACT contra HIGH_PRECISION (o conservación+residuales si EXACT no aplica).
+
+- 7 pruebas (`tests/test_circuits_ci2_fasores.py`); gate `GATE-CIRCUITS-LAB-CI2-5.md`. Sigue: Bode/síntesis, exámenes.
+
+Cuarta ola de CI-2 (§4.8, base): polinomios en `Fraction`, raíces racionales, residuos por cover-up/derivadas, cuadráticas por coeficientes indeterminados, antitransformada en Decimal-50 y valor final con Routh certificado. Recombinación exacta en puntos sembrados y RC al escalón contra el canónico.
+
+- Cinco bugs (cociente vacío, M sobre el resto, ejemplo con raíz, t_exp y sen_cos).
+- 18 pruebas (`tests/test_circuits_ci2_laplace.py`); gate `GATE-CIRCUITS-LAB-CI2-4.md`. Sigue: fasores con pasos (§4.9).
+
+Tercera ola de CI-2 (§4.7.7): `solve_con_diodos` parte cada tramo en el instante donde el diodo cruza su umbral (despeje τ·ln), con frontera exacta resuelta por dirección, clavado sin dinámica y verificación numérica por subintervalo. Lo que no cruza dentro no parte.
+
+- Seis bugs (signo del despeje, ping-pong de frontera, τ=0 clavado, sondas en plano, muestreo a 28 cifras, fin infinito en `_D`).
+- 6 pruebas (`tests/test_circuits_ci2_diodo_t.py`); gate `GATE-CIRCUITS-LAB-CI2-3.md`. Sigue: Laplace (§4.8).
+
+Segunda ola de CI-2 (§4.6, solo D): enumeración 2^n (n ≤ 8) de ideal/Vγ/Vγ+Rs con orden heurístico por Vth, cada estado resuelto lineal sellado y comprobado (ON: i(A→K) ≥ 0; OFF: Vth ≤ Vγ por puerto, que quitar flota y flotar no confirma). REFUTADA con contraejemplo, INCONSISTENT_MODEL con intentos, frontera exacta avisada.
+
+- Endurece CI-1: NODAL con dos fuentes acopladas (KCL por cualquier terminal), KCL combinada solo donde cierra (propagar fijos primero), y `analyze_thevenin/norton` mapeado a excepciones (devuelven estado, no lanzan).
+- 12 pruebas (`tests/test_circuits_ci2_tramos.py`); gate `GATE-CIRCUITS-LAB-CI2-2.md`. Sigue: instante de diodo (§4.7.7), Laplace, fasores con pasos, exámenes.
+
+Primera ola de CI-2 (§4.7): tres constantes por tramo con la conmutación como cambio de circuito (sin componente interruptor: llega con CI-4). Rth por Thevenin certificado, permanente por puerto (Vth/In: el abierto flotaría en MNA), continuidad exacta entre tramos y verificación contra el transitorio numérico con `ic` (misma EDO, misma condición).
+
+- Seis bugs cazados (permanente flotante, reducción de una R, `traza or Traza()`, corto con henrios, signo del corto, Fraction+Decimal en `evalua`).
+- 13 pruebas (`tests/test_circuits_ci2_transitorio.py`); gate `GATE-CIRCUITS-LAB-CI2-1.md`. Siguen: diodos con instante (§4.6), Laplace, fasores con pasos, exámenes reales.
+
+Tubería `resolver_dc` (clasificar→verificar) con 7 métodos DC: serie/paralelo con vuelta atrás, Millman, nodal con supernudo, mallas fundamentales, MNA certificado con pasos, superposición por linealidad y Thevenin/Norton. Selector por coste con justificación (por qué este, por qué no otros, empate→NODAL); superposición solo a petición o con objetivo APORTES. Segundo camino cruzado NODAL↔MNA más KCL/KVL/Tellegen por `invariantes`; la discrepancia es error interno, nunca demostración falsa. Traza convertible a E0 sin tocar `symbolic/steps.py`.
+
+- Decisiones: mallas = ciclos fundamentales (no ventanas planas); Thevenin del puerto tal cual (6 V/1 k con carga, 8 V/4.3 k sin ella); equivalentes con los exactos del motor.
+- Seis bugs cazados por la propia red, cuatro de signo (KCL nodal, mutuo de mallas, nudo medio y corriente de Millman, doble negación en reducción).
+- 30 pruebas (`tests/test_circuits_ci1.py`); gate en `docs/gates/GATE-CIRCUITS-LAB-CI1.md`. Siguiente: CI-2.
+
+Segunda vuelta sobre el catálogo de CI-0: los tres límites honestos de la primera se han hecho, cada uno donde corresponde.
+
+- **π constante del motor** (`engcalc/6.1 → 6.2`): nombre reservado adimensional (Machin vía `math.trig.decimal_pi`, misma precisión que sin/cos/exp), fuera de `Equation.variables`, con el entorno ganando si lo fija. Habilitó `ec:resonancia-f0-hz` y `ec:slew-fmax` como evaluables.
+- **Kelvin y tasas en `units.py`** (aditivo al final, ningún parse previo cambia): `K`, `K/W` y `V/s` como símbolos atómicos, sin parser general de compuestos (`V/us` sigue fallando) y sin Celsius (lleva offset). Habilitó `ec:termica-tj`. Al hacerlo se cazó que `Ta` se lee como tera-amperio (la entrada usa `Tamb`) y que `SLEW_RATE` iba con el signo mal (V·s en vez de V/s).
+- **Complejos verificados contra su motor**, no en el de cadenas: Smith contra `rf/smith.py` (100/50 → 1/3), potencia contra `ac/power.py` (P=10, Q=0, pf=1), Zl/Zc contra `ac/impedance.py` (j·2π fase +90°, −j·159.15 fase −90°).
+- Catálogo en 81 entradas (56 evaluables, 25 documentadas); 10 pruebas nuevas (61 en `tests/test_circuits_ecuaciones_ci0.py`).
+
+Cierra el quinto entregable de CI-0 (`src/academic_core/domain/engineering/circuits/ecuaciones.py`, 80 entradas): cada ley del Anexo A es un dato que se autovalida al arrancar — la expresión se evalúa con el motor real en puntos de prueba y tiene que dar la dimensión declarada y el valor esperado. 52 evaluables (A.1 completa, transitorios, eficaz/dB/estrella, Shockley, V_bi, Miller, GBW, Friis, ADC, λ/4, ROE, buck/boost, trafo, GUM) y 28 documentadas con motivo y responsable (KCL/KVL como instancias de sus leyes N-arias, diferenciales temporales, complejos, dimensiones compuestas sin símbolo como A/V² o K/W, procedimientos como Routh).
+
+- **Tres cruces independientes** para no comprobarse a sí mismo: el divisor lo resuelve el MNA de producción (8 V exactos), el RC se compara con el canónico resuelto a mano (25 cifras), serie/paralelo/divisor con `electronics.calc`. Lo reutilizado de F6/F8-A se comprueba por equivalencia evaluada, no copiando la cadena.
+- **Variables de una letra renombradas donde chocan con unidades** (`I→I1`, `C→C1`, `s→sdesv`, `nn→nide`, `G/H→Gol/Hfb`, `fs→fsw`): el motor da prioridad al entorno sobre el símbolo, pero al leer la expresión `C` parece un culombio; la validación exige variables declaradas = variables usadas para que el renombrado muerda. La sugerencia de `busca` ahora va por fragmentos.
+- **Límites honestos:** sin π ni kelvin en `units.py` no hay f0 en Hz, slew-rate ni térmica; sin complejos no hay fasores ni Smith (el módulo real sí se evalúa). La validez la declara el dato y la comprobará cada calculadora.
+- 51 pruebas nuevas (`tests/test_circuits_ecuaciones_ci0.py`); CI-0 queda en 5 de 6 (falta `circuits/1`, que espera al `SchematicDoc` de CI-4).
+
 ## 2026-10-14 — MathLab: Certificación M-06 al 100%, módulos de ampliación v2, Espacios de Hilbert L² y Trayectorias Ortogonales
 
 - **Certificación M-06 (Càlcul Vectorial, Pau Martín 2022 al 100%).** Auditoría exhaustiva página a página contra las notas canónicas de la ETSETB-UPC (pp. 22–96). Se añaden preimágenes topológicas en ℝⁿ (`rn.preimagen`, Props. 2.15/2.16), detección analítica de pérdida de rango en ligaduras de Lagrange rg(Dg) < m, diferenciabilidad formal con acotación del resto en coordenadas esféricas, integrales de Green sobre dominios con múltiples componentes de frontera y las 6 demostraciones axiomáticas del Cap. 9 en `teoremas_calculo`.
@@ -18,7 +197,7 @@
 - **Trayectorias ortogonales** (`trayectorias.py`). Cálculo formal de la EDO ortogonal y resolución de familias de curvas perpendiculares en coordenadas cartesianas (m₁·m₂ = −1) y polares (tan ψ_ort = −cot ψ), validado con los problemas canónicos de Jorge Jiménez Urroz (ETSETB-UPC).
 - **Auditoría de calidad y catálogo.** 121 operaciones registradas y auditadas en `pulido.audita(medir=True)` con 0 fallos, 0 lentas, 0 no deterministas y 0 sin muestra canónica.
 
-
+## 2026-10-13 — MathLab M-06: auditoría de cálculo vectorial, quínticas por radicales y (ln n!)²
 
 Auditoría de M-06 contra el temario de *Càlcul Vectorial* (capítulos 0–9) buscando respuestas falsas. El PDF de los apuntes no estaba disponible en la sesión: la cobertura se trazó por capítulos y queda **NO CERTIFICADA** hasta contrastarlo página a página (`COVERAGE_CATALOG.md`, M-06).
 

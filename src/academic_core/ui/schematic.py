@@ -4,7 +4,12 @@
 The canvas draws and asks; it never decides. Wires are not stored: two pins are joined when they
 share a net name, so every connection the student draws is a rename in the netlist and the drawing
 is always what the solver will get. Edits leave as signals (``place_requested``, ``changed`` ...);
-the panel applies them through ``application.schematic`` and saves.
+the panel applies them through ``application.schematic`` (and ``circuits.editor`` for multi-part
+edits) and saves.
+
+Since CI-4 ola 2 it is a *client* of the shared canvas core (``academic_core.ui.canvas``): the
+viewport, the spatial index, the selection set, the orthogonal router and the symbol styles come
+from there, so DL-3 can reuse them. The core knows nothing of resistors; this module does.
 """
 
 from __future__ import annotations
@@ -12,22 +17,127 @@ from __future__ import annotations
 import math
 
 from PySide6.QtCore import QPointF, QRectF, QSize, Qt, Signal
-from PySide6.QtGui import QColor, QFont, QIcon, QPainter, QPainterPath, QPen, QPixmap, QPolygonF
+from PySide6.QtGui import (
+    QColor, QFont, QFontMetricsF, QIcon, QPainter, QPainterPath, QPen, QPixmap, QPolygonF,
+)
 from PySide6.QtWidgets import (
     QButtonGroup, QFrame, QLabel, QPushButton, QScrollArea, QVBoxLayout, QWidget,
 )
 
 from academic_core.application import schematic as S
+from academic_core.ui.canvas import MiniMap, Selection, SpatialIndex, Viewport, get_style, orthogonal
+from academic_core.ui.canvas.geometry import Bounds
+from academic_core.ui.canvas.styles import SymbolStyle
 
 GRID = 20
 PIN_HIT = 8
 MARGIN = 3  # grid units of breathing room around the drawing
+MINIMAP_W = 168      # mini-map corner, in device pixels
+MINIMAP_H = 120
+MINIMAP_PAD = 10     # distance to the widget's corner
+
+# -- blocks (a sub-sheet seen as one symbol, §7.7) ----------------------------------------------------
+BLOCK_COLUMN = 3.0     # where a pin meets a wire: its column in the piece's frame
+BLOCK_STUB = 0.6       # length of the lead drawn from the body out to that column
+BLOCK_BODY = BLOCK_COLUMN - BLOCK_STUB   # half-width of the body (2.4; the stub fills the gap)
+BLOCK_MARGIN = 0.7     # clearance from the outermost pin row to the body edge
+BLOCK_MIN_HALF = 1.0   # smallest half-height, so the body is never a bare line
+BLOCK_SHEET_GAP = 0.8  # the sheet name sits this far off the body edge
+BLOCK_LINE = 0.9       # ...and the reference this much further out (the two stack)
+
+
+def block_box(iface) -> tuple[float, float, float, float]:
+    """The drawn body of a block in grid units, from its pin interface.
+
+    Pins sit on the ``BLOCK_COLUMN`` columns of the piece's own frame (see
+    ``application.schematic._block_offsets``); the body stops at ``BLOCK_BODY``
+    and the gap is a short stub, the way the other symbols lead from their body
+    out to their pins. The height clears the outermost pin row with a margin,
+    and never drops below one grid unit so the body is never a bare line.
+    """
+    izq = sum(1 for _n, lado in iface if lado == "l")
+    der = sum(1 for _n, lado in iface if lado == "r")
+    filas = max(izq, der, 1)
+    medio = max(float(filas - 1) + BLOCK_MARGIN, BLOCK_MIN_HALF)
+    return (-BLOCK_BODY, -medio, BLOCK_BODY, medio)
+
+
+def _block_frame(comp, pos) -> tuple[float, float]:
+    """Half-extents ``(hx, hy)`` of a block's body in the rotated frame."""
+    x0, y0, x1, y1 = block_box(S.block_interface(comp))
+    hx, hy = (x1 - x0) / 2.0, (y1 - y0) / 2.0
+    if (pos[2] // 90) % 4 in (1, 3):        # a quarter turn swaps the body sides
+        hx, hy = hy, hx
+    return hx, hy
+
+
+def block_pins(comp, pos) -> list[tuple[str, str, tuple[float, float], tuple[float, float]]]:
+    """``[(pin, side, pin_point, edge_point), ...]`` of a block, in grid units.
+
+    ``side`` is where the body lies from the pin: ``"e"``/``"w"`` for a pin
+    column (the stub is horizontal), ``"s"``/``"n"`` for a pin row once the
+    block is turned a quarter (the stub is vertical). ``edge_point`` is where
+    that stub meets the body. Laid out from the absolute pin positions, so
+    rotation and mirror come out right; each pin lies on the one axis that
+    leaves the body.
+    """
+    x, y, _rot = pos
+    hx, hy = _block_frame(comp, pos)
+    out = []
+    for pin, (gx, gy) in sorted(S.pin_positions(comp, pos).items()):
+        dx, dy = gx - x, gy - y
+        if abs(dx) > hx:                    # a pin column: outside the body sideways
+            lado = "e" if dx < 0 else "w"
+            borde = (x - hx, gy) if dx < 0 else (x + hx, gy)
+        else:                               # a pin row: the block is turned a quarter
+            lado = "s" if dy < 0 else "n"
+            borde = (gx, y - hy) if dy < 0 else (gx, y + hy)
+        out.append((pin, lado, (float(gx), float(gy)), borde))
+    return out
+
+
+def block_labels(comp, pos) -> list[tuple[str, tuple[float, float], str, str]]:
+    """The annotations of a block: ``[(text, (gx, gy), side, role), ...]``.
+
+    ``side`` says where the text sits relative to its point — ``"e"`` (to the
+    right), ``"w"`` (left) or ``"c"`` (centred) — so the painter only turns grid
+    into pixels. The reference and the sheet name go **above the body in the
+    piece's own frame**: upright they stack over it, and turned a quarter they
+    read as two lines at its side — either way they clear the pins, which always
+    live on the local columns. Each pin name sits on the body edge next to its
+    pin, reading inwards. Roles are ``"ref"``, ``"sheet"`` and ``"pin"``.
+    """
+    x, y, rot = pos
+    medio = block_box(S.block_interface(comp))[3]        # the body extent, before turning
+    fuera = medio + BLOCK_SHEET_GAP                    # how far the near line clears the body
+    dx, dy = S.rotate_offset((0, -1), rot)             # where the piece's "up" points
+    if dx:                                             # turned a quarter: the label lies beside
+        ax = float(x + dx * fuera)
+        lado = "e" if dx > 0 else "w"
+        ref = (ax, y - BLOCK_LINE / 2.0)
+        abajo = (ax, y + BLOCK_LINE / 2.0)
+    else:                                              # upright (or upside down): stacked over
+        lado = "c"
+        ref = (float(x), float(y + dy * (fuera + BLOCK_LINE)))
+        abajo = (float(x), float(y + dy * fuera))
+    out = [(comp.ref.upper(), ref, lado, "ref")]
+    sheet = str((comp.parameters or {}).get("sheet", ""))
+    if sheet:
+        out.append((sheet, abajo, lado, "sheet"))
+    out.extend((pin, borde, lado_pin, "pin") for pin, lado_pin, _punto, borde in block_pins(comp, pos))
+    return out
 
 
 # -- symbols -----------------------------------------------------------------------------------------
-def draw_symbol(p: QPainter, ctype: str, u: float, polarity: str = "") -> None:
-    """Draw ``ctype`` centred on the origin; ``u`` is one grid unit in pixels. Pins sit at +-2u."""
+def draw_symbol(p: QPainter, ctype: str, u: float, polarity: str = "",
+                style: SymbolStyle | None = None, iface=None) -> None:
+    """Draw ``ctype`` centred on the origin; ``u`` is one grid unit in pixels. Pins sit at +-2u.
+
+    ``style`` only changes the glyphs that differ between standards (the resistor).
+    ``iface`` is a block's pin interface, which sizes its box; without one the
+    box is the smallest (§7.7)."""
     t = ctype.upper()
+    est = style or get_style(None)
     line = p.drawLine
 
     def seg(x1, y1, x2, y2):
@@ -50,7 +160,11 @@ def draw_symbol(p: QPainter, ctype: str, u: float, polarity: str = "") -> None:
 
     p.setBrush(Qt.BrushStyle.NoBrush)
     if t == "R":
-        poly([(-2, 0), (-1, 0), (-0.75, -0.4), (-0.25, 0.4), (0.25, -0.4), (0.75, 0.4), (1, 0), (2, 0)])
+        if est.resistor == "zigzag":
+            poly([(-2, 0), (-1, 0), (-0.75, -0.4), (-0.25, 0.4), (0.25, -0.4), (0.75, 0.4), (1, 0), (2, 0)])
+        else:  # IEC 60617: a plain rectangle with leads
+            seg(-2, 0, -1, 0); seg(1, 0, 2, 0)
+            p.drawRect(QRectF(-1 * u, -0.4 * u, 2 * u, 0.8 * u))
     elif t == "C":
         seg(-2, 0, -0.25, 0); seg(0.25, 0, 2, 0); seg(-0.25, -0.6, -0.25, 0.6); seg(0.25, -0.6, 0.25, 0.6)
     elif t == "L":
@@ -101,6 +215,13 @@ def draw_symbol(p: QPainter, ctype: str, u: float, polarity: str = "") -> None:
                 path.arcTo(QRectF(side * 1.0 * u - 0.25 * u, (-1 + i * 0.5) * u, 0.5 * u, 0.5 * u), 90, -180 * side)
             p.drawPath(path)
         seg(-0.1, -1, -0.1, 1); seg(0.1, -1, 0.1, 1)
+    elif t == "X":
+        # Bloque (§7.7): el cuerpo lo dimensiona la interfaz de la instancia y
+        # el lienzo le da el relleno (trae el pincel puesto); los rabillos hasta
+        # el pin, el nombre de la hoja, la referencia y las etiquetas los pinta
+        # aparte, sin girar, para que se lean con la pieza rotada o reflejada.
+        x0, y0, x1, y1 = block_box(iface or ())
+        p.drawRect(QRectF(x0 * u, y0 * u, (x1 - x0) * u, (y1 - y0) * u))
 
 
 def ground_symbol(p: QPainter, u: float) -> None:
@@ -110,14 +231,15 @@ def ground_symbol(p: QPainter, u: float) -> None:
         p.drawLine(QPointF(-half * u, y), QPointF(half * u, y))
 
 
-def symbol_icon(ctype: str, colour: QColor, size: int = 34) -> QIcon:
+def symbol_icon(ctype: str, colour: QColor, size: int = 34,
+                style: SymbolStyle | None = None) -> QIcon:
     pm = QPixmap(size * 2, size * 2)
     pm.fill(Qt.GlobalColor.transparent)
     p = QPainter(pm)
     p.setRenderHint(QPainter.RenderHint.Antialiasing)
     p.setPen(QPen(colour, 2.4))
     p.translate(size, size)
-    draw_symbol(p, ctype, size / 2.9)
+    draw_symbol(p, ctype, size / 2.9, style=style)
     p.end()
     pm.setDevicePixelRatio(2)
     return QIcon(pm)
@@ -128,14 +250,16 @@ class SchematicView(QWidget):
     """Draws a circuit and turns mouse and keys into edit requests."""
 
     place_requested = Signal(str, int, int)        # type, grid x, grid y
-    moved = Signal(str, int, int)                  # ref, grid x, grid y
+    moved_many = Signal(object)                    # ((refs...), dx, dz): one edit for the whole drag
     connect_requested = Signal(object, object)     # (ref, pin), (ref, pin)
     ground_requested = Signal(str, str)
     detach_requested = Signal(str, str)
     rotate_requested = Signal(str)
     delete_requested = Signal(str)
+    arrange_requested = Signal(str)                # "align:left", "distribute:h", "mirror:v" ...
     edit_requested = Signal(str)                   # double click: change value / model
     rename_net_requested = Signal(str)             # net name
+    selection_changed = Signal(object)             # frozenset of refs
     tool_changed = Signal(str)
     hint = Signal(str)
 
@@ -144,29 +268,38 @@ class SchematicView(QWidget):
         self.circuit = None
         self.tool = "select"                       # select | wire | ground | place:<type>
         self.layout: dict[str, tuple[int, int, int]] = {}
-        self.selected: str | None = None
+        self.selection = Selection()               # multi-selection of refs (canvas core)
+        self.style = get_style(None)               # IEC by default (D5)
         self.voltages: dict[str, str] = {}         # net -> "2.5 V", shown after a run
-        self._zoom, self._pan = 1.0, QPointF(0, 0)
-        self._drag: tuple[str, QPointF, tuple[int, int, int]] | None = None
+        self.viewport = Viewport(grid=GRID)
+        self._index = SpatialIndex(cell=8.0)
+        self._drag: tuple[QPointF, dict[str, tuple[int, int, int]]] | None = None
+        self._marquee: QRectF | None = None
+        self._marquee_origin: QPointF | None = None
         self._wire_from: tuple[str, str] | None = None
         self._cursor = QPointF()
         self._hover_pin: tuple[str, str] | None = None
         self._panning: QPointF | None = None
+        self._minimap_drag = False
         self._auto_fit = True
         self.setMouseTracking(True)
         self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
         self.setMinimumSize(300, 280)
         self.setAccessibleName("Editor de esquemas")
         self.setAccessibleDescription("Lienzo del esquema. Elige una herramienta en la paleta y haz clic; "
-                                      "Supr borra, R gira, Esc vuelve a seleccionar.")
+                                      "Supr borra, R gira, E refleja, Esc vuelve a seleccionar. Mayús+clic "
+                                      "o arrastrar en vacío seleccionan varios.")
 
     # -- data ------------------------------------------------------------------------------------
     def set_circuit(self, circuit, fit: bool = True) -> None:
         self.circuit = circuit
         self.layout = S.layout(circuit) if circuit is not None else {}
-        if self.selected and (circuit is None or self.selected not in self.layout):
-            self.selected = None
+        if circuit is not None:
+            vivas = {c.ref.upper() for c in circuit.components}
+            if self.selection.ids - vivas:
+                self._set_selection(Selection(frozenset(self.selection.ids & vivas)), notify=False)
         self._wire_from = None
+        self._rebuild_index()
         if fit:
             self._auto_fit = True
             self.fit()
@@ -176,12 +309,45 @@ class SchematicView(QWidget):
         self.voltages = dict(voltages)
         self.update()
 
+    def set_style(self, style: str | SymbolStyle) -> None:
+        self.style = get_style(style if isinstance(style, str) else style.id)
+        self.update()
+
+    def style_id(self) -> str:
+        return self.style.id
+
+    def select_all(self) -> None:
+        if self.circuit is not None:
+            self._set_selection(Selection(frozenset(c.ref.upper() for c in self.circuit.components)))
+
+    def clear_selection(self) -> None:
+        self._set_selection(Selection())
+
+    def _set_selection(self, selection: Selection, notify: bool = True) -> None:
+        self.selection = selection
+        if notify:
+            self.selection_changed.emit(frozenset(selection.ids))
+        self.update()
+
+    @property
+    def selected(self) -> str | None:
+        return next(iter(self.selection.ids)) if len(self.selection.ids) == 1 else None
+
+    @selected.setter
+    def selected(self, ref: str | None) -> None:
+        self._set_selection(Selection(frozenset({ref})) if ref else Selection())
+
+    @property
+    def selected_refs(self) -> tuple[str, ...]:
+        return tuple(sorted(self.selection.ids))
+
     def set_tool(self, tool: str) -> None:
         self.tool = tool
         self._wire_from = None
         self.setCursor(Qt.CursorShape.ArrowCursor if tool == "select" else Qt.CursorShape.CrossCursor)
         self.tool_changed.emit(tool)
-        self.hint.emit({"select": "Clic en un componente: seleccionar. Arrastra para moverlo; arrastra desde un pin para cablear.",
+        self.hint.emit({"select": "Clic: seleccionar. Mayús+clic: añadir a la selección; arrastra en vacío para "
+                                  "un recuadro; arrastra desde un pin para cablear.",
                         "wire": "Cable: clic en un pin y luego en otro para conectarlos.",
                         "ground": "Tierra: clic en un pin para conectarlo al nodo 0."}.get(
                             tool, "Clic en el lienzo para colocar. Esc termina."))
@@ -190,14 +356,33 @@ class SchematicView(QWidget):
     # -- geometry --------------------------------------------------------------------------------
     @property
     def u(self) -> float:
-        return GRID * self._zoom
+        return self.viewport.unit()
+
+    @property
+    def _pan(self) -> QPointF:  # kept as a name the tests and callers already use
+        return QPointF(self.viewport.pan_x, self.viewport.pan_y)
+
+    @_pan.setter
+    def _pan(self, value: QPointF) -> None:
+        self.viewport.pan_x, self.viewport.pan_y = value.x(), value.y()
+
+    @property
+    def _zoom(self) -> float:
+        return self.viewport.zoom
+
+    @_zoom.setter
+    def _zoom(self, value: float) -> None:
+        self.viewport.zoom = value
 
     def to_px(self, gx: float, gy: float) -> QPointF:
-        return QPointF(gx * self.u, gy * self.u) + self._pan
+        return QPointF(*self.viewport.to_px(gx, gy))
 
     def to_grid(self, pt: QPointF) -> tuple[int, int]:
-        q = pt - self._pan
-        return round(q.x() / self.u), round(q.y() / self.u)
+        return self.viewport.to_grid(pt.x(), pt.y())
+
+    def _to_grid_f(self, pt: QPointF) -> tuple[float, float]:
+        u = self.u
+        return (pt.x() - self.viewport.pan_x) / u, (pt.y() - self.viewport.pan_y) / u
 
     def _pins(self) -> dict[tuple[str, str], tuple[int, int]]:
         out = {}
@@ -209,16 +394,86 @@ class SchematicView(QWidget):
                 out[(ref, pin)] = pos
         return out
 
+    def _body_bounds(self, ref: str) -> Bounds:
+        comp = next(c for c in self.circuit.components if c.ref.upper() == ref)
+        x, y, _ = self.layout[ref]
+        pts = [(x, y), *S.pin_positions(comp, self.layout[ref]).values()]
+        return Bounds.of(pts, pad=0.4)
+
+    def _rebuild_index(self) -> None:
+        self._index = SpatialIndex(cell=8.0)
+        if self.circuit is None:
+            return
+        for c in self.circuit.components:
+            ref = c.ref.upper()
+            if ref in self.layout:
+                self._index.insert(ref, self._body_bounds(ref))
+
     def fit(self) -> None:
         pts = list(self._pins().values())
-        if not pts:
-            self._zoom, self._pan = 1.0, QPointF(self.width() / 2, self.height() / 2)
-            return
-        xs, ys = [p[0] for p in pts], [p[1] for p in pts]
-        w, h = (max(xs) - min(xs) + 2 * MARGIN) * GRID, (max(ys) - min(ys) + 2 * MARGIN) * GRID
-        self._zoom = max(0.3, min(1.5, min(self.width() / w, self.height() / h)))
-        cx, cy = (max(xs) + min(xs)) / 2, (max(ys) + min(ys)) / 2
-        self._pan = QPointF(self.width() / 2 - cx * self.u, self.height() / 2 - cy * self.u)
+        if pts:
+            self.viewport.fit(pts, self.width(), self.height(), margin=MARGIN)
+        else:
+            self.viewport.zoom = 1.0
+            self.viewport.pan_x = self.width() / 2
+            self.viewport.pan_y = self.height() / 2
+
+    # -- culling and mini-map --------------------------------------------------------------------
+    def _visible_refs(self, vis: Bounds) -> set[str] | None:
+        """Refs whose body may touch ``vis``; ``None`` while dragging (draw all).
+
+        The index is only rebuilt on release, so mid-drag it is stale; the
+        part under the mouse must answer at once, and a circuit you drag by
+        hand is a small one, so a drag simply skips culling.
+        """
+        if self._drag is not None:
+            return None
+        return set(self._index.query(vis))
+
+    def _content_bounds(self) -> Bounds | None:
+        """Whole drawing in grid units, slightly padded; ``None`` if empty."""
+        pts = list(self._pins().values())
+        return Bounds.of(pts, pad=2.0) if pts else None
+
+    def _minimap(self) -> MiniMap | None:
+        """Overview of the drawing plus the current view, or ``None``.
+
+        Shown only when the drawing does not already fit on screen, so a small
+        circuit is not cluttered with a map of itself.
+        """
+        if self.circuit is None or not self.circuit.components:
+            return None
+        content = self._content_bounds()
+        if content is None:
+            return None
+        if self.width() < MINIMAP_W + 3 * MINIMAP_PAD or self.height() < MINIMAP_H + 3 * MINIMAP_PAD:
+            return None
+        view = self.viewport.visible_grid_box(self.width(), self.height())
+        if content.width <= view.width and content.height <= view.height:
+            return None
+        rect = (self.width() - MINIMAP_W - MINIMAP_PAD, MINIMAP_PAD,
+                float(MINIMAP_W), float(MINIMAP_H))
+        return MiniMap(content, view, rect)
+
+    def centre_on(self, gx: float, gy: float) -> None:
+        """Put grid point ``(gx, gy)`` at the widget's centre (mini-map click)."""
+        self._auto_fit = False
+        u = self.u
+        self.viewport.pan_x = self.width() / 2.0 - gx * u
+        self.viewport.pan_y = self.height() / 2.0 - gy * u
+
+    def _minimap_jump(self, pt: QPointF) -> bool:
+        """Pan to the mini-map point under ``pt``; ``True`` if it was inside."""
+        mm = self._minimap()
+        if mm is None:
+            return False
+        x, y, w, h = mm.rect
+        if not (x <= pt.x() <= x + w and y <= pt.y() <= y + h):
+            return False
+        gx, gy = mm.grid_at(pt.x(), pt.y())
+        self.centre_on(gx, gy)
+        self.update()
+        return True
 
     def resizeEvent(self, _e) -> None:  # noqa: N802 - Qt override
         if self.circuit is not None and self._auto_fit:
@@ -232,20 +487,54 @@ class SchematicView(QWidget):
                 best, dist = key, d
         return best
 
-    def _body_rect(self, ref: str) -> QRectF:
-        comp = next(c for c in self.circuit.components if c.ref.upper() == ref)
-        pos = S.pin_positions(comp, self.layout[ref])
-        x, y, _ = self.layout[ref]
-        xs = [v[0] for v in pos.values()] + [x]
-        ys = [v[1] for v in pos.values()] + [y]
-        a, b = self.to_px(min(xs), min(ys)), self.to_px(max(xs), max(ys))
-        return QRectF(a, b).normalized().adjusted(-6, -6, 6, 6)
-
     def _component_at(self, pt: QPointF) -> str | None:
         if self.circuit is None:
             return None
-        hits = [c.ref.upper() for c in self.circuit.components if self._body_rect(c.ref.upper()).contains(pt)]
+        fx, fy = self._to_grid_f(pt)
+        hits = self._index.at(fx, fy)
         return hits[-1] if hits else None
+
+    def _draw_block(self, p: QPainter, comp, label_font: QFont, pen: QPen,
+                    ink: QColor, dim: QColor) -> None:
+        """Leads, sheet name, reference and pin names of a block, kept upright.
+
+        The body comes from ``draw_symbol`` inside the piece's own frame, so it
+        turns and mirrors with it; the leads and the text are placed from
+        ``block_pins``/``block_labels`` in absolute grid, which keeps them
+        readable whatever the orientation. The reference and the sheet name
+        stack above the body (in the piece's frame, so they clear the pins) and
+        each pin name reads inwards from its own edge.
+        """
+        pos = self.layout[comp.ref.upper()]
+        hx, _hy = _block_frame(comp, pos)
+        ancho = max(0.0, 2.0 * hx * self.u - 10.0)   # the sheet name never spills out of the body
+        p.setPen(pen)
+        for _pin, _lado, (gx, gy), (ex, ey) in block_pins(comp, pos):
+            p.drawLine(self.to_px(gx, gy), self.to_px(ex, ey))
+        ref_font = QFont(label_font)
+        small = QFont(label_font)
+        small.setPointSizeF(max(7.0, label_font.pointSizeF() * 0.85))
+        ref_fm, fm = QFontMetricsF(ref_font), QFontMetricsF(small)
+        for text, (gx, gy), side, role in block_labels(comp, pos):
+            q = self.to_px(gx, gy)
+            font, metrics = (ref_font, ref_fm) if role == "ref" else (small, fm)
+            p.setFont(font)
+            if role == "sheet" and metrics.horizontalAdvance(text) > ancho:
+                text = metrics.elidedText(text, Qt.TextElideMode.ElideMiddle, ancho)
+            w = metrics.horizontalAdvance(text)
+            asc, desc = metrics.ascent(), metrics.descent()
+            if side == "c":
+                at = QPointF(q.x() - w / 2.0, q.y() + (asc - desc) / 2.0)
+            elif side == "e":
+                at = QPointF(q.x() + 5.0, q.y() + (asc - desc) / 2.0)
+            elif side == "w":
+                at = QPointF(q.x() - 5.0 - w, q.y() + (asc - desc) / 2.0)
+            elif side == "n":
+                at = QPointF(q.x() - w / 2.0, q.y() - 5.0)
+            else:  # "s": below its pin, inside the body
+                at = QPointF(q.x() - w / 2.0, q.y() + asc + 5.0)
+            p.setPen(ink if role == "ref" else dim)
+            p.drawText(at, text)
 
     # -- painting --------------------------------------------------------------------------------
     def paintEvent(self, _e) -> None:  # noqa: N802 - Qt override
@@ -259,8 +548,8 @@ class SchematicView(QWidget):
         p.setPen(QPen(QColor(tk.hairline), 1.4))
         step = self.u
         if step >= 8:
-            x0 = self._pan.x() % step
-            y0 = self._pan.y() % step
+            x0 = self.viewport.pan_x % step
+            y0 = self.viewport.pan_y % step
             x = x0
             while x < self.width():
                 y = y0
@@ -280,19 +569,22 @@ class SchematicView(QWidget):
         pins = self._pins()
         nets = S.nets_of(self.circuit)
         label_font = QFont(p.font())
-        label_font.setPointSizeF(max(8.0, 9.0 * self._zoom))
-        # wires: one elbow chain per net; ground is drawn as symbols instead
+        label_font.setPointSizeF(max(8.0, 9.0 * self.viewport.zoom))
+        # culling: only paint what the viewport can show (§7.12)
+        vis = self.viewport.visible_grid_box(self.width(), self.height()).padded(2.0)
+        visible = self._visible_refs(vis)
+        # wires: one orthogonal chain per net; ground is drawn as symbols instead
         p.setPen(QPen(ink, 2, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap, Qt.PenJoinStyle.RoundJoin))
         for net, members in nets.items():
             pts = sorted({pins[m] for m in members})
+            if not pts or not Bounds.of(pts).intersects(vis):
+                continue
             if net == S.GROUND:
                 for gx, gy in pts:
                     p.save(); p.translate(self.to_px(gx, gy)); ground_symbol(p, self.u); p.restore()
                 continue
             for a, b in zip(pts, pts[1:]):
-                pa, pb = self.to_px(*a), self.to_px(*b)
-                mid = (pa.x() + pb.x()) / 2
-                p.drawPolyline(QPolygonF([pa, QPointF(mid, pa.y()), QPointF(mid, pb.y()), pb]))
+                p.drawPolyline(QPolygonF([self.to_px(*pt) for pt in orthogonal(a, b)]))
             if len(pts) >= 3:
                 p.setBrush(ink)
                 for pt in pts:
@@ -301,15 +593,31 @@ class SchematicView(QWidget):
         # components
         for c in self.circuit.components:
             ref = c.ref.upper()
+            if visible is not None and ref not in visible:
+                continue
             x, y, rot = self.layout[ref]
-            chosen = ref == self.selected
+            chosen = self.selection.has(ref)
             p.save()
             p.translate(self.to_px(x, y))
             p.rotate(rot)
-            p.setPen(QPen(accent if chosen else ink, 2.4 if chosen else 2))
-            draw_symbol(p, c.type, self.u, str((c.parameters or {}).get("polarity", "")))
+            mir = S.mirror_of(c)
+            if mir == "h":
+                p.scale(-1, 1)
+            elif mir == "v":
+                p.scale(1, -1)
+            pen = QPen(accent if chosen else ink, 2.4 if chosen else 2)
+            p.setPen(pen)
+            es_bloque = c.type.upper() == S.BLOCK
+            if es_bloque:
+                p.setBrush(QColor(tk.hairline))   # a faint sheet fill inside the body
+            draw_symbol(p, c.type, self.u, str((c.parameters or {}).get("polarity", "")),
+                        style=self.style,
+                        iface=S.block_interface(c) if es_bloque else None)
             p.restore()
             p.setFont(label_font)
+            if es_bloque:
+                self._draw_block(p, c, label_font, pen, accent if chosen else ink, dim)
+                continue
             pp = S.pin_positions(c, self.layout[ref]).values()
             vertical = (max(v[1] for v in pp) - min(v[1] for v in pp)) > (max(v[0] for v in pp) - min(v[0] for v in pp))
             centre = self.to_px(x, y)
@@ -324,6 +632,8 @@ class SchematicView(QWidget):
         # pins and net names
         named_done = set()
         for (ref, pin), (gx, gy) in pins.items():
+            if not vis.contains(gx, gy):
+                continue
             comp = next(c for c in self.circuit.components if c.ref.upper() == ref)
             net = comp.pins[pin]
             where = self.to_px(gx, gy)
@@ -345,13 +655,40 @@ class SchematicView(QWidget):
         if self._wire_from and self._wire_from in pins:
             p.setPen(QPen(accent, 1.6, Qt.PenStyle.DashLine))
             p.drawLine(self.to_px(*pins[self._wire_from]), self._cursor)
+        if self._marquee is not None:
+            p.setPen(QPen(accent, 1.2, Qt.PenStyle.DashLine))
+            p.setBrush(QColor(accent.red(), accent.green(), accent.blue(), 30))
+            p.drawRect(self._marquee.normalized())
+            p.setBrush(Qt.BrushStyle.NoBrush)
         if self.tool.startswith("place:"):
             gx, gy = self.to_grid(self._cursor)
             p.save()
             p.translate(self.to_px(gx, gy))
             p.setOpacity(0.55)
             p.setPen(QPen(accent, 2))
-            draw_symbol(p, self.tool.split(":", 1)[1], self.u)
+            draw_symbol(p, self.tool.split(":", 1)[1], self.u, style=self.style)
+            p.restore()
+        mm = self._minimap()
+        if mm is not None:
+            mx, my, mw, mh = mm.rect
+            p.save()
+            p.setClipRect(QRectF(mx, my, mw, mh))
+            p.setPen(QPen(QColor(tk.hairline), 1))
+            p.setBrush(QColor(tk.card))
+            p.drawRect(QRectF(mx, my, mw, mh))
+            p.setPen(Qt.PenStyle.NoPen)
+            p.setBrush(dim)
+            for c in self.circuit.components:
+                ref = c.ref.upper()
+                if ref not in self.layout:
+                    continue
+                x, y, _ = self.layout[ref]
+                dx, dy, dw, dh = mm.device_box(Bounds(x - 2, y - 2, x + 2, y + 2))
+                p.drawRect(QRectF(dx, dy, max(dw, 1.5), max(dh, 1.5)))
+            p.setBrush(Qt.BrushStyle.NoBrush)
+            p.setPen(QPen(accent, 1.2))
+            vx, vy, vw, vh = mm.view_rect()
+            p.drawRect(QRectF(vx, vy, vw, vh))
             p.restore()
         p.end()
 
@@ -362,6 +699,9 @@ class SchematicView(QWidget):
         if e.button() == Qt.MouseButton.MiddleButton:
             self._panning = pt
             self._auto_fit = False
+            return
+        if e.button() == Qt.MouseButton.LeftButton and self._minimap_jump(pt):
+            self._minimap_drag = True
             return
         if self.circuit is None:
             return
@@ -392,41 +732,77 @@ class SchematicView(QWidget):
             gx, gy = self.to_grid(pt)
             self.place_requested.emit(self.tool.split(":", 1)[1], gx, gy)
             return
-        # select tool: a pin starts a wire, a body selects and may drag
-        if pin:
+        # select tool
+        mods = e.modifiers() & (Qt.KeyboardModifier.ShiftModifier | Qt.KeyboardModifier.ControlModifier)
+        if pin and not mods:
             self._wire_from = pin
             self.update()
             return
-        ref = self._component_at(pt)
-        self.selected = ref
-        if ref:
-            self._drag = (ref, pt, self.layout[ref])
+        ref = pin[0] if (pin and mods) else self._component_at(pt)
+        if ref is None:
+            if not mods:
+                self._set_selection(Selection())
+            self._marquee_origin = pt
+            self._marquee = QRectF(pt, pt)
+            self.update()
+            return
+        if mods:
+            self._set_selection(self.selection.toggle(ref))
+            return
+        if not self.selection.has(ref):
+            self._set_selection(Selection(frozenset({ref})))
+        self._drag = (pt, {r: self.layout[r] for r in self.selection.ids if r in self.layout})
         self.update()
 
     def mouseMoveEvent(self, e) -> None:  # noqa: N802 - Qt override
         pt = e.position()
         self._cursor = pt
+        if self._minimap_drag:
+            self._minimap_jump(pt)
+            return
         if self._panning is not None:
-            self._pan += pt - self._panning
+            self.viewport.pan_by(pt.x() - self._panning.x(), pt.y() - self._panning.y())
             self._panning = pt
+        elif self._marquee is not None:
+            self._marquee = QRectF(self._marquee.topLeft(), pt)
         elif self._drag:
-            ref, origin, start = self._drag
+            origin, starts = self._drag
             dx = round((pt.x() - origin.x()) / self.u)
             dy = round((pt.y() - origin.y()) / self.u)
-            self.layout[ref] = (start[0] + dx, start[1] + dy, start[2])
+            for ref, (sx, sy, rot) in starts.items():
+                self.layout[ref] = (sx + dx, sy + dy, rot)
         else:
             self._hover_pin = self._pin_at(pt) if self.circuit is not None else None
         self.update()
 
     def mouseReleaseEvent(self, e) -> None:  # noqa: N802 - Qt override
+        if self._minimap_drag:
+            self._minimap_drag = False
+            return
         if e.button() == Qt.MouseButton.MiddleButton:
             self._panning = None
             return
-        if self._drag:
-            ref, _origin, start = self._drag
+        if self._marquee is not None:
+            origin = self._marquee_origin or self._marquee.topLeft()
+            self._marquee = None
+            self._marquee_origin = None
+            a = self._to_grid_f(origin)
+            b = self._to_grid_f(e.position())
+            box = Bounds(min(a[0], b[0]), min(a[1], b[1]), max(a[0], b[0]), max(a[1], b[1]))
+            mode = "inside" if (b[0] >= a[0] and b[1] >= a[1]) else "touch"
+            picked = Selection().marquee(self._index, box, mode)
+            if self.selection and (e.modifiers() & Qt.KeyboardModifier.ShiftModifier):
+                picked = self.selection.add(*picked.ids)
+            self._set_selection(picked)
+        elif self._drag:
+            origin, starts = self._drag
             self._drag = None
-            if self.layout[ref] != start:
-                self.moved.emit(ref, self.layout[ref][0], self.layout[ref][1])
+            dx = round((e.position().x() - origin.x()) / self.u)
+            dz = round((e.position().y() - origin.y()) / self.u)
+            changed = [ref for ref in sorted(starts) if self.layout[ref] != starts[ref]]
+            if changed:
+                self._rebuild_index()
+                self.moved_many.emit((tuple(changed), dx, dz))
         elif self._wire_from and self.tool == "select":
             target = self._pin_at(e.position())
             a, self._wire_from = self._wire_from, None
@@ -447,22 +823,32 @@ class SchematicView(QWidget):
             self.edit_requested.emit(ref)
 
     def wheelEvent(self, e) -> None:  # noqa: N802 - Qt override
-        if e.modifiers() & Qt.KeyboardModifier.ControlModifier:
-            self._auto_fit = False
-            before = self.to_grid(e.position())
-            self._zoom = max(0.4, min(2.5, self._zoom * (1.12 if e.angleDelta().y() > 0 else 1 / 1.12)))
-            after = self.to_px(*before)
-            self._pan += e.position() - after
-            self.update()
+        delta = e.angleDelta()
+        mods = e.modifiers()
+        self._auto_fit = False
+        if mods & Qt.KeyboardModifier.ControlModifier:
+            self.viewport.zoom_at(1.12 if delta.y() > 0 else 1 / 1.12,
+                                  e.position().x(), e.position().y())
+        elif mods & Qt.KeyboardModifier.ShiftModifier:
+            self.viewport.pan_by(delta.y() + delta.x(), 0)     # horizontal scroll
+        else:
+            self.viewport.pan_by(delta.x(), delta.y())         # vertical scroll
+        self.update()
 
     def keyPressEvent(self, e) -> None:  # noqa: N802 - Qt override
         if e.key() == Qt.Key.Key_Escape:
             self._wire_from = None
             self.set_tool("select")
-        elif e.key() in (Qt.Key.Key_Delete, Qt.Key.Key_Backspace) and self.selected:
-            self.delete_requested.emit(self.selected)
-        elif e.key() == Qt.Key.Key_R and self.selected:
-            self.rotate_requested.emit(self.selected)
+            self._set_selection(Selection())
+        elif e.key() in (Qt.Key.Key_Delete, Qt.Key.Key_Backspace) and self.selection:
+            for ref in sorted(self.selection.ids):
+                self.delete_requested.emit(ref)
+        elif e.key() == Qt.Key.Key_R and self.selection:
+            for ref in sorted(self.selection.ids):
+                self.rotate_requested.emit(ref)
+        elif e.key() == Qt.Key.Key_E and self.selection:
+            axis = "v" if e.modifiers() & Qt.KeyboardModifier.ShiftModifier else "h"
+            self.arrange_requested.emit(f"mirror:{axis}")
         elif e.key() == Qt.Key.Key_W:
             self.set_tool("wire")
         elif e.key() == Qt.Key.Key_G:
@@ -479,14 +865,17 @@ GROUPS = (("Pasivos", "RCL"), ("Fuentes", "VIEGHF"), ("Semiconductores", "DQMJ")
 
 
 class SchematicPalette(QScrollArea):
-    """Tools on the left of the canvas: select, wire, ground, then every component type."""
+    """Tools on the left of the canvas: select, wire, ground, style, then every component type."""
 
     tool_chosen = Signal(str)
+    style_chosen = Signal(str)
+    arrange_chosen = Signal(str)                   # "align:left", "distribute:h", "mirror:v" ...
 
     def __init__(self, names: dict[str, str], parent=None):
         super().__init__(parent)
         from academic_core.ui.theme import current_tokens
-        ink = QColor(current_tokens().ink)
+        self._tokens = current_tokens()
+        ink = QColor(self._tokens.ink)
         self.setWidgetResizable(True)
         self.setFixedWidth(152)
         self.setFrameShape(QFrame.Shape.NoFrame)
@@ -497,6 +886,9 @@ class SchematicPalette(QScrollArea):
         self.group = QButtonGroup(self)
         self.group.setExclusive(True)
         self.buttons: dict[str, QPushButton] = {}
+        self.style_group = QButtonGroup(self)
+        self.style_group.setExclusive(True)
+        self.style_buttons: dict[str, QPushButton] = {}
 
         def add(tool: str, text: str, icon: QIcon | None = None, tip: str = "") -> None:
             b = QPushButton(text)
@@ -520,9 +912,45 @@ class SchematicPalette(QScrollArea):
             lay.addWidget(label)
 
         heading("Herramientas")
-        add("select", "Seleccionar", tip="Seleccionar y mover (Esc)")
+        add("select", "Seleccionar", tip="Seleccionar y mover (Esc). Mayús+clic o recuadro: varios")
         add("wire", "Cable", tip="Conectar dos pines (W)")
         add("ground", "Tierra", tip="Conectar un pin al nodo 0 (G)")
+        heading("Estilo")
+        for sid, nombre in (("iec", "IEC (por defecto)"), ("ansi", "ANSI/IEEE")):
+            b = QPushButton(nombre)
+            b.setCheckable(True)
+            b.setProperty("role", "section")
+            b.setAccessibleName(f"Estilo {nombre}")
+            b.setStyleSheet("text-align:left; padding:2px 6px;")
+            b.clicked.connect(lambda _c=False, s=sid: self.style_chosen.emit(s))
+            self.style_group.addButton(b)
+            self.style_buttons[sid] = b
+            lay.addWidget(b)
+        self.style_buttons["iec"].setChecked(True)
+        heading("Alinear")
+        self.arrange_buttons: dict[str, QPushButton] = {}
+        for code, text, tip in (
+                ("align:left", "Alinear ⇤", "Alinear a la izquierda (bordes)"),
+                ("align:cx", "Centrar ↔", "Centrar en horizontal"),
+                ("align:right", "Alinear ⇥", "Alinear a la derecha (bordes)"),
+                ("align:top", "Arriba ⤒", "Alinear arriba"),
+                ("align:cy", "Centrar ↕", "Centrar en vertical"),
+                ("align:bottom", "Abajo ⤓", "Alinear abajo"),
+                ("distribute:h", "Repartir ⇹", "Repartir en horizontal (3 o más)"),
+                ("distribute:v", "Repartir ⇳", "Repartir en vertical (3 o más)"),
+                ("mirror:h", "Espejo ↔", "Reflejar izquierda-derecha (E)"),
+                ("mirror:v", "Espejo ↕", "Reflejar arriba-abajo (Mayús+E)"),
+                ("space:h", "Hueco ↔", "Repartir con un hueco fijo en horizontal (pide la separación)"),
+                ("space:v", "Hueco ↕", "Repartir con un hueco fijo en vertical (pide la separación)"),
+                ("snap:g", "A rejilla", "Llevar los anclajes a la rejilla (pide el paso)")):
+            b = QPushButton(text)
+            b.setProperty("role", "section")
+            b.setAccessibleName(tip)
+            b.setToolTip(tip)
+            b.setStyleSheet("text-align:left; padding:2px 6px;")
+            b.clicked.connect(lambda _c=False, code=code: self.arrange_chosen.emit(code))
+            self.arrange_buttons[code] = b
+            lay.addWidget(b)
         for title, types in GROUPS:
             heading(title)
             for t in types:
@@ -536,9 +964,17 @@ class SchematicPalette(QScrollArea):
         if b:
             b.setChecked(True)
 
+    def sync_style(self, style_id: str) -> None:
+        b = self.style_buttons.get(style_id)
+        if b:
+            b.setChecked(True)
+
 
 class SchematicPage(QWidget):
     """Palette + canvas + a one-line hint, wired together."""
+
+    style_chosen = Signal(str)
+    arrange_chosen = Signal(str)                   # re-emitted from the palette (the panel applies it)
 
     def __init__(self, names: dict[str, str], parent=None):
         super().__init__(parent)
@@ -560,4 +996,11 @@ class SchematicPage(QWidget):
         self.palette.tool_chosen.connect(self.canvas.set_tool)
         self.canvas.tool_changed.connect(self.palette.sync)
         self.canvas.hint.connect(self.hint.setText)
+        self.palette.style_chosen.connect(self._style)
+        self.palette.arrange_chosen.connect(self.arrange_chosen)
         self.canvas.set_tool("select")
+
+    def _style(self, style_id: str) -> None:
+        self.canvas.set_style(style_id)
+        self.palette.sync_style(style_id)
+        self.style_chosen.emit(style_id)

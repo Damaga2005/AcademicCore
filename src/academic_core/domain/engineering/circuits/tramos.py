@@ -1,0 +1,369 @@
+# SPDX-License-Identifier: MIT
+"""CI-2 ola 2 (§4.6): diodos a tramos con estados comprobados.
+
+Solo diodos (ideal, Vγ, Vγ+Rs); BJT/MOS/op-amp llegan con CI-9. Se enumeran
+los 2^n estados (n ≤ 8; más allá, Newton sin pasos), se ordenan con
+heurística (el estado que sugiere el circuito con todos apagados va
+primero), cada estado se resuelve lineal con CI-1 sellado y se comprueba su
+condición con los números: ON exige i(A→K) ≥ 0, OFF exige v(A)−v(K) ≤ Vγ.
+Lo que falla queda como REFUTADA con el valor que lo contradice («¿condueix
+el díode? no, perquè i = −0,3 mA»); si nada cuadra, INCONSISTENT_MODEL con
+los intentos (nunca se muestra un estado violado).
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+from fractions import Fraction
+
+from academic_core.domain.engineering.circuit import Circuit, Component
+from academic_core.domain.engineering.circuits.contrato import EntradaInvalida
+from academic_core.domain.engineering.circuits.metodo_comun import (
+    SolucionDC, a_fraccion,
+)
+from academic_core.domain.engineering.circuits.pasos import Hipotesis, Traza
+from academic_core.domain.engineering.circuits.solver import resolver_dc
+from academic_core.domain.engineering.mna.errors import UnsupportedElementError
+from academic_core.domain.engineering.units import Quantity, parse_unit
+
+
+class ModeloInconsistente(ValueError):
+    """Ningún estado a tramos es consistente (INCONSISTENT_MODEL §4.13).
+
+    Lleva los intentos refutados: no es un callejón sin explicación.
+    """
+
+    def __init__(self, mensaje: str, refutados: tuple):
+        super().__init__(mensaje)
+        self.refutados = refutados
+
+
+@dataclass(frozen=True)
+class ModeloDiodo:
+    """El modelo a tramos de un diodo."""
+
+    ref: str
+    kind: str = "VGAMMA"  # IDEAL | VGAMMA | VGAMMA_RS
+    vgamma: Fraction = Fraction(7, 10)
+    rs: Fraction = Fraction(0)
+
+    def __post_init__(self):
+        if self.kind not in ("IDEAL", "VGAMMA", "VGAMMA_RS"):
+            raise EntradaInvalida(
+                f"modelo {self.kind!r} para {self.ref}; son IDEAL, VGAMMA "
+                f"o VGAMMA_RS")
+        if self.kind == "IDEAL" and (self.vgamma != 0 or self.rs != 0):
+            raise EntradaInvalida("IDEAL no lleva Vγ ni Rs")
+        if self.vgamma < 0 or self.rs < 0:
+            raise EntradaInvalida("Vγ y Rs no son negativos")
+
+
+@dataclass
+class SolucionTramos:
+    estados: dict = field(default_factory=dict)  # ref -> "ON" | "OFF"
+    solucion: SolucionDC | None = None
+    refutados: tuple = ()          # ((estados, motivo), ...)
+    alternativas: int = 0          # otros consistentes además del primero
+
+
+def _qty(frac: Fraction, unidad: str) -> Quantity:
+    """Fraction a Quantity: la división va en Decimal ambiente (Vγ y Rs
+    habituales —0,7; 100— son exactos; una fracción no finita se redondea
+    a 28 cifras, muy por debajo de cualquier tolerancia de comprobación)."""
+    from decimal import Decimal
+    return Quantity(Decimal(frac.numerator) / Decimal(frac.denominator),
+                    parse_unit(unidad))
+
+
+def _medio_libre(nets: set, ref: str) -> str:
+    k = 0
+    while f"{ref}_M{k}" in nets:
+        k += 1
+    return f"{ref}_M{k}"
+
+
+def _nuevo_ref(usados: set, letra: str) -> str:
+    k = 9000
+    while f"{letra}{k}" in usados:
+        k += 1
+    usados.add(f"{letra}{k}")
+    return f"{letra}{k}"
+
+
+def _equivalente(circuito: Circuit, modelos: dict[str, ModeloDiodo],
+                 estado: dict[str, str]):
+    """El circuito lineal del estado + qué sustituta lleva cada diodo ON
+    (para leer después su corriente A→K)."""
+    etiqueta = ",".join(f"{r}={e}" for r, e in sorted(estado.items()) if r in modelos)
+    copia = Circuit(f"{circuito.name} [{etiqueta}]")
+    usados = {c.ref.upper() for c in circuito.components}
+    sustitutas: dict[str, str] = {}
+    for c in circuito.components:
+        if c.ref.upper() not in modelos:
+            copia.add(c)
+            continue
+        mod = modelos[c.ref.upper()]
+        a, k = c.pins["A"], c.pins["K"]
+        if estado[c.ref.upper()] == "OFF":
+            continue
+        if mod.kind == "IDEAL":
+            v = _nuevo_ref(usados, "V")
+            copia.add(Component(v, "V", _qty(Fraction(0), "V"),
+                                {"+": a, "-": k}))
+            sustitutas[c.ref.upper()] = v
+        elif mod.kind == "VGAMMA":
+            v = _nuevo_ref(usados, "V")
+            copia.add(Component(v, "V", _qty(mod.vgamma, "V"),
+                                {"+": a, "-": k}))
+            sustitutas[c.ref.upper()] = v
+        else:
+            medio = _medio_libre(set(copia.nets) | {a, k}, c.ref.upper())
+            v = _nuevo_ref(usados, "V")
+            r = _nuevo_ref(usados, "R")
+            copia.add(Component(v, "V", _qty(mod.vgamma, "V"),
+                                {"+": a, "-": medio}))
+            copia.add(Component(r, "R", _qty(mod.rs, "ohm"),
+                                {"1": medio, "2": k}))
+            sustitutas[c.ref.upper()] = v
+    return copia, sustitutas
+
+
+def _vth_sin_diodo(circuito: Circuit, comp) -> Fraction:
+    """Tensión en bornes del diodo con él quitado (lo que vería apagado).
+
+    Quitar la rama puede dejar nudos flotando: entonces no hay Vth que
+    mirar y el estado no se confirma por aquí.
+    """
+    from academic_core.domain.engineering.thevenin import (
+        TheveninPort, analyze_thevenin,
+    )
+    from academic_core.domain.engineering.thevenin.result import (
+        EquivalentStatus,
+    )
+    base = Circuit(f"{circuito.name}-sin-{comp.ref}")
+    for c in circuito.components:
+        if c.ref.upper() != comp.ref.upper():
+            base.add(c)
+    base.nets.update(circuito.nets)
+    res = analyze_thevenin(base, TheveninPort(comp.pins["A"], comp.pins["K"]))
+    if res.status not in (EquivalentStatus.SOLVED, EquivalentStatus.VERIFIED):
+        raise UnsupportedElementError(
+            f"sin Vth en bornes de {comp.ref}: {res.status.value} "
+            f"({'; '.join(res.diagnostics)})")
+    return res._v_th_exact
+
+
+def _adivina(circuito: Circuit, modelos: dict[str, ModeloDiodo],
+             traza: Traza) -> dict[str, str]:
+    """Heurística de orden: el que ve más de Vγ quitado supone ON. Es solo
+    orden (la comprobación decide)."""
+    sup = {}
+    for r, mod in modelos.items():
+        comp = next(c for c in circuito.components
+                    if c.ref.upper() == r.upper())
+        vgamma = Fraction(0) if mod.kind == "IDEAL" else mod.vgamma
+        try:
+            v = _vth_sin_diodo(circuito, comp)
+        except Exception:
+            sup[r] = "OFF"
+            continue
+        sup[r] = "ON" if v > vgamma else "OFF"
+    traza.anade("ASSUME", "TRAMOS", "orden con heurística",
+                despues="; ".join(f"{r}={e}" for r, e in sup.items()),
+                motivo="el que ya supera Vγ quitado probablemente conduce")
+    return sup
+
+
+def _prueba_todo_off(circuito: Circuit, modelos: dict[str, ModeloDiodo],
+                      est: dict, traza: Traza):
+    """Todo apagado: cada diodo se mira por su puerto (Vth con él quitado).
+    Sin resolver mutilados que flotan."""
+    for r, mod in modelos.items():
+        comp = next(c for c in circuito.components
+                    if c.ref.upper() == r.upper())
+        vgamma = Fraction(0) if mod.kind == "IDEAL" else mod.vgamma
+        try:
+            v = _vth_sin_diodo(circuito, comp)
+        except Exception as exc:
+            return False, f"{r} OFF sin Vth que mirar ({exc})", None, {}
+        if v > vgamma:
+            return False, (f"{r} OFF con V(A)−V(K) = {v} > {vgamma}: "
+                            f"debería conducir"), None, {}
+    traza.anade("CHECK_ASSUMPTION", "TRAMOS", "estado " + _fmt_est(est),
+                despues="todos bajo Vγ en sus puertos",
+                motivo="apagados coherentes")
+    return True, "", None, {}
+
+
+def _prueba_mixto(circuito: Circuit, modelos: dict[str, ModeloDiodo],
+                  est: dict, traza: Traza):
+    equiv, sustitutas = _equivalente(circuito, modelos, est)
+    try:
+        inf = resolver_dc(equiv)
+    except Exception as exc:
+        return False, f"no resuelve: {exc}", None, {}
+    traza.pasos.extend(inf.traza.pasos)
+    ok, motivo = _comprueba_equiv(circuito, modelos, est, sustitutas, inf)
+    return ok, motivo, inf, sustitutas
+
+
+def _comprueba_equiv(circuito: Circuit, modelos: dict[str, ModeloDiodo],
+                     estado: dict[str, str], sustitutas: dict, inf
+                     ) -> tuple[bool, str]:
+    """Condiciones con la solución del equivalente: ON con i(A→K) ≥ 0
+    (la sustituta va + en A: su +→− ES A→K), OFF con V(A)−V(K) ≤ Vγ.
+    Terminal ausente = no confirmable = REFUTADA (el 0 por defecto
+    fingiría una comprobación)."""
+    for r, mod in modelos.items():
+        comp = next(c for c in circuito.components
+                    if c.ref.upper() == r.upper())
+        a, k = comp.pins["A"], comp.pins["K"]
+        vgamma = Fraction(0) if mod.kind == "IDEAL" else mod.vgamma
+        if estado[r] == "ON":
+            i = inf.solucion.corrientes.get(sustitutas[r])
+            if i is None or i < 0:
+                return False, (f"{r} ON con i(A→K) = {i}: la corriente "
+                                f"va al revés")
+        else:
+            if a not in inf.solucion.tensiones or \
+                    k not in inf.solucion.tensiones:
+                return False, (f"{r} OFF sin tensión que mirar "
+                                f"(nudo flotante)")
+            v = inf.solucion.tensiones[a] - inf.solucion.tensiones[k]
+            if v > vgamma:
+                return False, (f"{r} OFF con V(A)−V(K) = {v} > "
+                                f"{vgamma}: debería conducir")
+    return True, ""
+
+
+def solve_piecewise(circuito: Circuit, modelos: dict[str, ModeloDiodo],
+                    traza: Traza | None = None) -> SolucionTramos:
+    """Enumera estados, comprueba cada uno y devuelve el consistente."""
+    traza = Traza() if traza is None else traza
+    for r in modelos:
+        comp = next((c for c in circuito.components
+                     if c.ref.upper() == r.upper()), None)
+        if comp is None:
+            raise EntradaInvalida(f"no hay ningún {r} en {circuito.name}")
+        if comp.type.upper() != "D":
+            raise EntradaInvalida(f"{r} no es un diodo (es {comp.type})")
+    if len(modelos) > 8:
+        raise UnsupportedElementError(
+            f"{len(modelos)} diodos: 2^n estados no se enumeran (n ≤ 8); "
+            f"el punto va por Newton sin pasos")
+    if not modelos:
+        raise EntradaInvalida("sin diodos no hay tramos que probar")
+    refs = sorted(modelos)
+    sugerido = _adivina(circuito, modelos, traza)
+    estados = []
+    for bits in range(2 ** len(refs)):
+        estados.append({r: ("ON" if (bits >> i) & 1 else "OFF")
+                        for i, r in enumerate(refs)})
+    # el sugerido primero; el resto en orden binario determinista
+    estados.sort(key=lambda e: (0 if e == sugerido else 1,
+                               [e[r] for r in refs]))
+    consistentes = []
+    refutados = []
+    for est in estados:
+        if all(e == "OFF" for e in est.values()):
+            ok, motivo, inf, sustitutas = _prueba_todo_off(
+                circuito, modelos, est, traza)
+        else:
+            ok, motivo, inf, sustitutas = _prueba_mixto(
+                circuito, modelos, est, traza)
+        marca = "CONFIRMADA" if ok else "REFUTADA"
+        traza.anade("CHECK_ASSUMPTION", "TRAMOS",
+                    "estado " + _fmt_est(est),
+                    despues=f"{marca}" + (f": {motivo}" if motivo else ""),
+                    hipotesis=tuple(Hipotesis(f"{r} {e}", "SUPUESTA")
+                                    for r, e in sorted(est.items())))
+        if ok:
+            consistentes.append((est, inf, sustitutas))
+        else:
+            refutados.append((dict(est), motivo))
+    if not consistentes:
+        raise ModeloInconsistente(
+            "ningún estado a tramos cuadra; prueba un modelo con Rs "
+            "(ideal + resistencia en serie suaviza la contradicción)",
+            tuple(refutados))
+    (est, inf, sustitutas), resto = consistentes[0], consistentes[1:]
+    if resto:
+        traza.anade("ASSUME", "TRAMOS",
+                    f"{len(resto)} estado(s) también consistente(s)",
+                    despues="; ".join(_fmt_est(e) for e, _i, _s in resto),
+                    motivo="biestabilidad o frontera exacta: se muestra el "
+                           "primero y se avisa, no se elige en silencio")
+    if inf is None:
+        # todo OFF confirmado por puertos: tensiones solo donde el resto
+        # del circuito las fija (los flotantes sin el diodo no se inventan)
+        sol = _mapea_off(circuito, modelos, est, traza)
+    else:
+        sol = _mapea(circuito, modelos, est, inf, sustitutas)
+    return SolucionTramos(estados=dict(est), solucion=sol,
+                          refutados=tuple(refutados),
+                          alternativas=len(resto))
+
+
+def _fmt_est(est: dict) -> str:
+    return ",".join(f"{r}={e}" for r, e in sorted(est.items()))
+
+
+def _mapea_off(circuito: Circuit, modelos: dict[str, ModeloDiodo],
+               estado: dict, traza: Traza) -> SolucionDC:
+    """Todo OFF: intenta el circuito sin diodos; si flota, tensiones
+    parciales (referencia + fuentes a ref) sin inventar el resto."""
+    from academic_core.domain.engineering.circuits.metodo_comun import (
+        halla_ref,
+    )
+    ref = halla_ref(circuito)
+    base = Circuit(f"{circuito.name}-sin-diodos")
+    for c in circuito.components:
+        if c.ref.upper() not in modelos:
+            base.add(c)
+    try:
+        inf = resolver_dc(base)
+        traza.pasos.extend(inf.traza.pasos)
+        tensiones = dict(inf.solucion.tensiones)
+        corrientes = {c.ref.upper(): inf.solucion.corrientes[c.ref.upper()]
+                      for c in circuito.components
+                      if c.ref.upper() not in modelos}
+    except Exception as exc:
+        traza.anade("RESULT", "TRAMOS", "tensiones parciales",
+                    despues=f"sin diodos no resuelve ({exc}): solo lo fijo",
+                    motivo="los flotantes no se inventan")
+        tensiones = {ref: Fraction(0)}
+        corrientes = {}
+        for c in circuito.components:
+            if c.type.upper() == "V":
+                p, m = c.pins["+"], c.pins["-"]
+                if m == ref:
+                    tensiones[p] = a_fraccion(c.value, c.ref)
+    for r in modelos:
+        corrientes[r] = Fraction(0)
+    return SolucionDC(tensiones=tensiones, corrientes=corrientes,
+                      metodo="TRAMOS")
+
+
+def _mapea(circuito: Circuit, modelos: dict[str, ModeloDiodo],
+           estado: dict[str, str], inf, sustitutas: dict) -> SolucionDC:
+    """Solución con refs originales: D lleva su A→K, el resto igual, y los
+    artefactos del equivalente (sustitutas, nudos medios) no salen."""
+    nets_orig = set(circuito.nets)
+    tensiones = {k: v for k, v in inf.solucion.tensiones.items()
+                 if k in nets_orig}
+    corrientes = {}
+    for c in circuito.components:
+        r = c.ref.upper()
+        if r in modelos:
+            if estado[r] == "OFF":
+                corrientes[r] = Fraction(0)
+            else:
+                corrientes[r] = inf.solucion.corrientes[sustitutas[r]]
+        else:
+            corrientes[r] = inf.solucion.corrientes[r]
+    return SolucionDC(tensiones=tensiones, corrientes=corrientes,
+                      metodo="TRAMOS")
+
+
+__all__ = ["ModeloDiodo", "ModeloInconsistente", "SolucionTramos",
+           "solve_piecewise"]

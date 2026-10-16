@@ -1,8 +1,8 @@
-# Gate: CI-0 Cimientos del laboratorio de circuitos
+# Gate: CI-0 Cimientos del laboratorio de circuitos (COMPLETA 6/6)
 
-Fecha: 2026-10-09 · Spec: `docs/labs/CIRCUITS_LAB.md` §14.1, §20.2, §20.4 · Código: `src/academic_core/domain/engineering/circuits/`
+Fecha: 2026-10-09 · Ampliación 2026-10-14 · Spec: `docs/labs/CIRCUITS_LAB.md` §14.1, Anexo A, Anexo B.1, §20.2, §20.4 · Código: `src/academic_core/domain/engineering/circuits/`
 
-Este gate **no certifica el laboratorio de circuitos**: certifica sus cimientos, y ni siquiera todos. **CI-0 va a medias: 4 de sus 6 entregables.** Faltan el catálogo de ecuaciones con unidades y validez, y el formato `circuits/1` (B.1). No hay ninguna calculadora de circuitos todavía. Lo que se certifica es que las cuatro piezas hechas hacen lo que prometen, y que fallan a propósito cuando no.
+Este gate **no certifica el laboratorio de circuitos**: certifica sus cimientos, ahora los seis. **CI-0 completa 6 de 6** (el formato `circuits/1` lo trae `schematic.py`; detalle en `GATE-CIRCUITS-LAB-CI0-CI5.md`). No hay ninguna calculadora de circuitos todavía.
 
 ## 1. Veredicto
 
@@ -24,14 +24,30 @@ Este gate **no certifica el laboratorio de circuitos**: certifica sus cimientos,
 | `test_eng_security` ampliado | ✔ | 5 pruebas nuevas: sin `eval`/`exec`/`subprocess`, sin reloj ni azar ni fichero, inyección rechazada |
 | Determinismo (P1) | ✔ | Misma entrada, mismo `digest`, comprobado en las pruebas |
 
-**96 pruebas** en `tests/test_mathlab_circuits_ci0.py` + 5 en `tests/test_eng_security.py`.
+**96 pruebas** en `tests/test_mathlab_circuits_ci0.py` + **61** en `tests/test_circuits_ecuaciones_ci0.py` + 5 en `tests/test_eng_security.py`.
 
 ### Entregables de CI-0 que faltan
 
 | Entregable | Estado | Por qué no bloquea |
 |---|---|---|
-| Catálogo de ecuaciones con unidades y validez | Pendiente | Es catálogo de datos. El contrato ya sabe declarar la validez (`contrato.Validez`); lo que falta es la lista de fórmulas |
-| Formato `circuits/1` (B.1) | Pendiente | Serialización de esquemáticos. Depende del `SchematicDoc` de CI-4, así que estaba mal colocado en CI-0 en el spec |
+| Catálogo de ecuaciones con unidades y validez | ✔ (2026-10-14) | Hecho: `ecuaciones.py`, 81 entradas (56 evaluables, 25 documentadas con motivo y responsable); ver §5 |
+| Formato `circuits/1` (B.1) | ✔ (2026-10-14) | Hecho: `schematic.py` (ida/vuelta, digests funcional/dibujo); ver `GATE-CIRCUITS-LAB-CI0-CI5.md` |
+
+## 5. El catálogo de ecuaciones (ampliación 2026-10-14)
+
+Cada ley del Anexo A es un dato en `ecuaciones.py` que se autovalida al arrancar: la expresión se evalúa con el motor real en puntos de prueba y tiene que dar la dimensión declarada y el valor esperado. 56 evaluables (A.1 completa, transitorios, rms/dB/estrella/trifásica, Shockley, V_bi, Miller, GBW, Friis, ADC, λ/4, ROE, buck/boost, trafo, GUM, más f0 en Hz, slew-rate y térmica tras caer los límites) y 25 documentadas con motivo y responsable (KCL/KVL como instancias de 3/2 ramas de sus leyes N-arias, diferenciales temporales, complejos, dimensiones compuestas sin símbolo, procedimientos).
+
+Tres cruces independientes para no comprobarse a sí mismo: el divisor lo resuelve el MNA de producción (8 V exactos), el RC se compara con el canónico resuelto a mano (25 cifras), serie/paralelo/divisor con `electronics.calc`. Lo reutilizado de F6/F8-A se comprueba por equivalencia evaluada, no por copiar la cadena: el catálogo renombra variables de una letra (`I→I1`, `C→C1`, `s→sdesv`, `nn→nide`, `G/H→Gol/Hfb`, `fs→fsw`, `Ta→Tamb`) porque chocan con unidades al leerlas, y la validación exige que variables declaradas = variables usadas, que es lo que hace morder a ese renombrado.
+
+### 5 bis. Los límites declarados (2026-10-14, segunda vuelta)
+
+Los tres límites honestos de §5 se han hecho, cada uno donde corresponde:
+
+1. **π es constante del motor** (`engcalc/6.1 → 6.2`): `pi` es nombre reservado adimensional (Machin vía `math.trig.decimal_pi`, misma precisión que sin/cos/exp), nunca aparece en `Equation.variables` y el entorno sigue ganando si lo fija. Ensanchamiento del lenguaje como el de 6.1, versión movida con él. Habilitó `ec:resonancia-f0-hz` y `ec:slew-fmax`.
+2. **Kelvin y tasas en unidades** (patrón aditivo al final, sin tocar ningún parse previo): `K`, `K/W` y `V/s` como símbolos atómicos —deliberadamente sin parser general de compuestos, así que `V/us` o `K/W2` siguen fallando—. Solo existe K absoluto (sin Celsius: lleva offset). Habilitó `ec:termica-tj`. Al hacerlo se cazó que `Ta` se lee como tera-amperio: la entrada usa `Tamb`.
+3. **Los complejos se quedan fuera del motor de cadenas por arquitectura** y se verifican contra su motor en tests: `ec:smith-gamma` contra `rf/smith.py` (100/50 da 1/3 con vuelta exacta), `ec:potencia-compleja-s` contra `ac/power.py` (P=10, Q=0, pf=1), `ec:fasor-zl/zc` contra `ac/impedance.py` (1 mH a 1 kHz da j·2π fase +90°; 1 µF da −j·159.15 fase −90°).
+
+Lo que sigue pendiente de verdad: la validez la declara el dato y la comprobará cada calculadora (CI-8); los modelos de dispositivos llegan con CI-9; Routh/Barkhausen son procedimientos de sus módulos.
 
 ## 2. Las cuatro cosas que este bloque sabe hacer y las anteriores no
 

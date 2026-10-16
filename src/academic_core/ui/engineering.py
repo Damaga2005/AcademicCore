@@ -13,6 +13,7 @@ The panel is one page of the pinned 13 and hosts two workspaces:
 from __future__ import annotations
 
 from PySide6.QtCore import Qt
+from PySide6.QtGui import QColor, QKeySequence, QShortcut
 from PySide6.QtWidgets import (
     QAbstractItemView, QButtonGroup, QHBoxLayout, QHeaderView, QLabel,
     QListWidgetItem, QPushButton, QStackedWidget, QTableWidget, QTableWidgetItem,
@@ -20,11 +21,14 @@ from PySide6.QtWidgets import (
 )
 
 from academic_core.application import schematic as S
+from academic_core.domain.engineering.circuits import editor as E
+from academic_core.ui.canvas import Selection
 from academic_core.ui.dialogs import prompt_form
 from academic_core.ui.schematic import SchematicPage
 from academic_core.ui.errors import show_ui_error
 from academic_core.ui.state import UiState
-from academic_core.ui.theme import apply_status_style
+from academic_core.ui.state_store import schematic_style, set_schematic_style
+from academic_core.ui.theme import apply_status_style, current_tokens
 from academic_core.ui.workspace import EmptyState, HintList, KeyValueList, Metric, Panel
 
 COMPONENT_COLUMNS = ("Ref", "Tipo", "Valor", "Pines")
@@ -55,6 +59,8 @@ class EngineeringPanel(QWidget):
         self.state = UiState.IDLE
         self._pnames: list[str] = []
         self._cnames: list[str] = []
+        self._hists: dict = {}            # (project, circuit) -> editor.Historial
+        self._clipboard: str = ""         # a `circuits/1` document copied from the schematic
 
         outer = QVBoxLayout(self)
         outer.setContentsMargins(0, 0, 0, 0)
@@ -99,6 +105,30 @@ class EngineeringPanel(QWidget):
         tools.addWidget(self.pill)
         root.addLayout(tools)
 
+        # Edit row: undo/redo and clipboard over the schematic selection ---------------------
+        edit = QHBoxLayout()
+        edit.setSpacing(8)
+        self.btn_undo = QPushButton("Deshacer")
+        self.btn_redo = QPushButton("Rehacer")
+        self.btn_copy = QPushButton("Copiar")
+        self.btn_cut = QPushButton("Cortar")
+        self.btn_paste = QPushButton("Pegar")
+        self.btn_paste_in = QPushButton("Pegar en sitio")
+        self.btn_dup = QPushButton("Duplicar")
+        for b, tip in ((self.btn_undo, "Deshacer el último cambio (Ctrl+Z)"),
+                       (self.btn_redo, "Rehacer (Ctrl+Y)"),
+                       (self.btn_copy, "Copiar la selección (Ctrl+C)"),
+                       (self.btn_cut, "Cortar la selección (Ctrl+X)"),
+                       (self.btn_paste, "Pegar con refs frescas, desplazado (Ctrl+V)"),
+                       (self.btn_paste_in, "Pegar con refs frescas, en las mismas coordenadas "
+                                           "(Ctrl+Mayús+V)"),
+                       (self.btn_dup, "Duplicar la selección desplazada, en un paso (Ctrl+D)")):
+            b.setProperty("class", "subtle")
+            b.setToolTip(tip)
+            edit.addWidget(b)
+        edit.addStretch(1)
+        root.addLayout(edit)
+
         body = QHBoxLayout()
         body.setSpacing(16)
         root.addLayout(body, 1)
@@ -139,6 +169,12 @@ class EngineeringPanel(QWidget):
         self.view_stack = QStackedWidget()
         self.schematic = SchematicPage({t: n for t, n in self.eng.component_types()})
         self._wire_schematic(self.schematic.canvas)
+        stored_style = schematic_style()
+        if stored_style:  # remember IEC/ANSI between sessions (a view preference)
+            self.schematic.canvas.set_style(stored_style)
+            self.schematic.palette.sync_style(stored_style)
+        self.schematic.style_chosen.connect(set_schematic_style)
+        self.schematic.palette.arrange_chosen.connect(self._arrange)
         self.empty = EmptyState("Ningún circuito elegido")
         self.components_table = _table(COMPONENT_COLUMNS, "Componentes")
         self.detail = QTextEdit(readOnly=True)
@@ -163,6 +199,13 @@ class EngineeringPanel(QWidget):
         self.calc_table = _table(CALC_COLUMNS, "Cálculos")
         self.calc_table.setMinimumHeight(120)
         results.add(self.calc_table, 1)
+        drc_title = QLabel("DRC en vivo")
+        drc_title.setProperty("role", "key")
+        results.add(drc_title)
+        self.drc = HintList("Sin hallazgos del DRC: la red está limpia.")
+        self.drc.setAccessibleName("DRC")
+        self.drc.setMinimumHeight(90)
+        results.add(self.drc, 1)
         self.backend_label = QLabel("Motores: sin comprobar")
         self.backend_label.setObjectName("CardStatus")
         self.backend_label.setWordWrap(True)
@@ -179,6 +222,24 @@ class EngineeringPanel(QWidget):
         self.btn_calc.clicked.connect(self._calculate)
         self.btn_sim.clicked.connect(self._backend_status)
         self.view_group.idClicked.connect(lambda _id: self._show_view())
+        self.btn_undo.clicked.connect(self._undo)
+        self.btn_redo.clicked.connect(self._redo)
+        self.btn_copy.clicked.connect(self._copy_selection)
+        self.btn_cut.clicked.connect(self._cut_selection)
+        self.btn_paste.clicked.connect(self._paste_clipboard)
+        self.btn_paste_in.clicked.connect(self._paste_in_place)
+        self.btn_dup.clicked.connect(self._duplicate_selection)
+        # Scoped to the schematic page: the netlist editor keeps its own Ctrl+A/C/V/X.
+        self._edit_shortcuts: list[QShortcut] = []
+        for seq, slot in (("Ctrl+Z", self._undo), ("Ctrl+Y", self._redo),
+                          ("Ctrl+Shift+Z", self._redo), ("Ctrl+C", self._copy_selection),
+                          ("Ctrl+X", self._cut_selection), ("Ctrl+V", self._paste_clipboard),
+                          ("Ctrl+Shift+V", self._paste_in_place), ("Ctrl+D", self._duplicate_selection),
+                          ("Ctrl+A", self._select_all)):
+            sc = QShortcut(QKeySequence(seq), self.schematic)
+            sc.setContext(Qt.ShortcutContext.WidgetWithChildrenShortcut)
+            sc.activated.connect(slot)
+            self._edit_shortcuts.append(sc)
 
     def set_workspace(self, name: str) -> None:
         """``circuits`` or ``aerospace`` (routes engineering/circuits|aerospace)."""
@@ -200,6 +261,23 @@ class EngineeringPanel(QWidget):
                        (self.btn_add_comp, "Elige primero un circuito"),
                        (self.btn_equiv, "Elige un circuito primero")):
             b.setToolTip("" if b.isEnabled() else tip)
+        self._sync_edit_actions()
+
+    def _sync_edit_actions(self) -> None:
+        hist = self._hists.get(self._hist_key())
+        on = bool(self.project and self.circuit_name)
+        n_sel = len(self.schematic.canvas.selection.ids)
+        self.btn_undo.setEnabled(on and hist is not None and hist.puede_deshacer)
+        self.btn_redo.setEnabled(on and hist is not None and hist.puede_rehacer)
+        self.btn_copy.setEnabled(on and n_sel > 0)
+        self.btn_cut.setEnabled(on and n_sel > 0)
+        self.btn_paste.setEnabled(on and bool(self._clipboard))
+        self.btn_paste_in.setEnabled(on and bool(self._clipboard))
+        self.btn_dup.setEnabled(on and n_sel > 0)
+        for code, b in self.schematic.palette.arrange_buttons.items():
+            need = 1 if (code.startswith("mirror") or code.startswith("snap")) else (
+                2 if (code.startswith("align") or code.startswith("space")) else 3)
+            b.setEnabled(on and n_sel >= need)
 
     # -- projects ---------------------------------------------------------------------------
     def refresh_projects(self) -> None:
@@ -226,11 +304,13 @@ class EngineeringPanel(QWidget):
         i = self.projects.currentRow()
         if not (0 <= i < len(self._pnames)):
             return
+        name = self._pnames[i]
         try:
-            self.eng.repo.delete_project(self._pnames[i])
+            self.eng.repo.delete_project(name)
         except Exception as e:
             show_ui_error(self, e, "Eliminar proyecto")
             return
+        self._hists = {k: v for k, v in self._hists.items() if k[0] != name}
         self.project = None
         self.circuit_name = None
         self.circuits.clear()
@@ -263,6 +343,7 @@ class EngineeringPanel(QWidget):
         except Exception as e:
             show_ui_error(self, e, "Circuito")
             return
+        self._invalidate_history()
         self._select_project()
         if v["name"] in self._cnames:
             self.circuits.setCurrentRow(self._cnames.index(v["name"]))
@@ -293,43 +374,168 @@ class EngineeringPanel(QWidget):
             return
         pins = {pin: str(v[f"pin:{pin}"]).strip() for pin, _ in spec.pins}
         raw = {p.key: v[f"param:{p.key}"] for p in spec.params}
+        self._history()  # create it *before* adding, so the form edit is undoable
         try:
             if not all(pins.values()):
                 raise ValueError("escribe el nodo de cada terminal (0 es tierra)")
             params = self.eng.make_parameters(spec.type, raw)
-            self.eng.add_component(self.project, self.circuit_name, spec.type, v["ref"],
-                                   v.get("value", ""), pins, params)
+            nuevo = self.eng.add_component(self.project, self.circuit_name, spec.type, v["ref"],
+                                           v.get("value", ""), pins, params)
         except Exception as e:
             show_ui_error(self, e, "Componente")
             return
+        nuevo = S.freeze_layout(nuevo)
+        self.eng.repo.save_circuit(self.project, nuevo)
+        hist = self._hists.get(self._hist_key())
+        if hist is not None:
+            hist.registra(nuevo)
         self._refresh_detail()
 
     # -- schematic editing -------------------------------------------------------------------
     def _wire_schematic(self, canvas) -> None:
         canvas.place_requested.connect(self._sch_place)
-        canvas.moved.connect(lambda ref, x, y: self._edit(S.move, ref, x, y))
+        canvas.moved_many.connect(self._sch_move)
         canvas.connect_requested.connect(lambda a, b: self._edit(S.connect, a, b))
         canvas.ground_requested.connect(lambda ref, pin: self._edit(S.ground, ref, pin))
         canvas.detach_requested.connect(lambda ref, pin: self._edit(S.detach, ref, pin))
         canvas.rotate_requested.connect(lambda ref: self._edit(S.rotate, ref))
-        canvas.delete_requested.connect(lambda ref: self._edit(S.delete, ref))
+        canvas.delete_requested.connect(self._sch_delete)
         canvas.edit_requested.connect(self._sch_edit)
         canvas.rename_net_requested.connect(self._sch_rename)
+        canvas.arrange_requested.connect(self._arrange)
+        canvas.selection_changed.connect(lambda _refs: self._sync_edit_actions())
+
+    # -- history and clipboard ---------------------------------------------------------------
+    def _hist_key(self) -> tuple:
+        return (self.project, self.circuit_name)
+
+    def _history(self) -> E.Historial | None:
+        """The current circuit's history, created lazily from what is stored."""
+        if not (self.project and self.circuit_name):
+            return None
+        key = self._hist_key()
+        hist = self._hists.get(key)
+        if hist is None:
+            circuit = S.freeze_layout(self.eng.repo.load_circuit(self.project, self.circuit_name))
+            hist = E.Historial(circuit)
+            self._hists[key] = hist
+        return hist
+
+    def _invalidate_history(self) -> None:
+        self._hists.pop(self._hist_key(), None)
 
     def _edit(self, fn, *args) -> bool:
-        """Apply one pure schematic operation to the stored circuit and save the result."""
-        if not (self.project and self.circuit_name):
+        """Apply one reversible operation through the history and save the result."""
+        hist = self._history()
+        if hist is None:
             return False
         try:
-            circuit = S.freeze_layout(self.eng.repo.load_circuit(self.project, self.circuit_name))
-            new = fn(circuit, *args)
+            new = hist.aplica(fn, *args)
             self.eng.repo.save_circuit(self.project, new)
         except Exception as e:
             show_ui_error(self, e, "Componente")
             self._refresh_detail(keep_view=True)
             return False
+        self._selection_after(new)
         self._refresh_detail(keep_view=True)
         return True
+
+    def _selection_after(self, new) -> None:
+        """Keep only the refs that still exist in the canvas selection."""
+        canvas = self.schematic.canvas
+        vivas = {c.ref.upper() for c in new.components}
+        keep = {r for r in canvas.selection.ids if r in vivas}
+        if keep != set(canvas.selection.ids):
+            canvas.selection = Selection(frozenset(keep))
+
+    def _sch_delete(self, ref: str) -> None:
+        """Delete one ref; the canvas emits one per selected component."""
+        self._edit(S.delete, ref)
+
+    def _undo(self) -> None:
+        hist = self._history()
+        if hist is not None and hist.deshacer():
+            self.eng.repo.save_circuit(self.project, hist.actual)
+            self._refresh_detail(keep_view=True)
+
+    def _redo(self) -> None:
+        hist = self._history()
+        if hist is not None and hist.rehacer():
+            self.eng.repo.save_circuit(self.project, hist.actual)
+            self._refresh_detail(keep_view=True)
+
+    def _selected(self) -> E.Seleccion:
+        return E.Seleccion(frozenset(self.schematic.canvas.selection.ids))
+
+    def _select_all(self) -> None:
+        if self.project and self.circuit_name:
+            self.schematic.canvas.select_all()
+
+    def _copy_selection(self) -> None:
+        hist = self._history()
+        sel = self._selected()
+        if hist is None or not sel.refs:
+            return
+        try:
+            self._clipboard = E.copia(hist.actual, sel)
+            from PySide6.QtWidgets import QApplication
+            QApplication.clipboard().setText(self._clipboard)
+        except Exception as e:
+            show_ui_error(self, e, "Copiar")
+            return
+        self._sync_edit_actions()
+
+    def _cut_selection(self) -> None:
+        self._copy_selection()
+        if not self._clipboard:
+            return
+        hist = self._history()
+        sel = self._selected()
+        if hist is None or not sel.refs:
+            return
+        if self._edit(lambda c: E.suprime(c, sel)):
+            self.schematic.canvas.clear_selection()
+
+    def _clipboard_text(self) -> str:
+        """What a paste would use: our own copy first, then the system clipboard."""
+        from PySide6.QtWidgets import QApplication
+        return self._clipboard or QApplication.clipboard().text()
+
+    def _paste_clipboard(self) -> None:
+        self._paste_text("Pegar", 8, 8)
+
+    def _paste_in_place(self) -> None:
+        """Paste with fresh refs but the original coordinates (another circuit's layout)."""
+        self._paste_text("Pegar en sitio", 0, 0)
+
+    def _paste_text(self, title: str, dx: int, dz: int) -> None:
+        text = self._clipboard_text()
+        if not text:
+            return
+        self._apply_paste(lambda c: E.pega(c, text, dx, dz), title)
+
+    def _duplicate_selection(self) -> None:
+        """Copy + paste the selection in one step (Ctrl+D); no clipboard round-trip."""
+        sel = self._selected()
+        if not sel.refs:
+            return
+        self._apply_paste(lambda c: E.duplica(c, sel), "Duplicar")
+
+    def _apply_paste(self, fn, title: str) -> None:
+        """One reversible paste-like step; the freshly added refs become the selection."""
+        hist = self._history()
+        if hist is None:
+            return
+        antes = {c.ref.upper() for c in hist.actual.components}
+        try:
+            nuevo = hist.aplica(fn)
+        except Exception as e:
+            show_ui_error(self, e, title)
+            return
+        self.eng.repo.save_circuit(self.project, nuevo)
+        nuevas = {c.ref.upper() for c in nuevo.components} - antes
+        self.schematic.canvas.selection = Selection(frozenset(nuevas))
+        self._refresh_detail(keep_view=True)
 
     def _sch_place(self, ctype: str, gx: int, gy: int) -> None:
         spec = self.eng.component_spec(ctype)
@@ -347,6 +553,53 @@ class EngineeringPanel(QWidget):
             show_ui_error(self, e, "Componente")
             return
         self._edit(lambda c: S.place(c, spec, gx, gy, params))
+
+    def _sch_move(self, payload) -> None:
+        """One drag = one reversible step, whatever the selection size."""
+        refs, dx, dz = payload
+        if refs and (dx or dz):
+            self._edit(E.mueve, E.Seleccion(frozenset(refs)), dx, dz)
+
+    def _arrange(self, code: str) -> None:
+        """Align, distribute, space, snap or mirror the selection as one reversible step (A3)."""
+        refs = self.schematic.canvas.selected_refs
+        if not refs:
+            return
+        kind, _, arg = code.partition(":")
+        if kind == "align":
+            self._edit(lambda c: S.align(c, refs, arg))
+        elif kind == "distribute":
+            self._edit(lambda c: S.distribute(c, refs, arg))
+        elif kind == "mirror":
+            self._edit(lambda c: S.mirror(c, refs, arg))
+        elif kind == "space":
+            gap = self._ask_int("Separación", "Hueco entre cuerpos (unidades de rejilla)", "2", "Repartir")
+            if gap is not None:
+                self._edit(lambda c: S.space(c, refs, arg, gap))
+        elif kind == "snap":
+            step = self._ask_int("Rejilla", "Paso de rejilla", "4", "Alinear", minimum=1)
+            if step is not None:
+                self._edit(lambda c: S.snap(c, refs, step))
+
+    def _ask_int(self, title: str, label: str, default: str, primary: str,
+                 minimum: int = 0) -> int | None:
+        """Ask for a whole number (>= ``minimum``) with the app's form; None if cancelled.
+
+        ``_edit`` never opens modals of its own, so a bad value fails here as
+        a plain message instead of a traceback.
+        """
+        v = prompt_form(self, title, [("n", label, default, "text")], primary=primary)
+        if not v:
+            return None
+        try:
+            n = int(str(v["n"]).strip())
+        except (TypeError, ValueError):
+            show_ui_error(self, ValueError("escribe un número entero"), title)
+            return None
+        if n < minimum:
+            show_ui_error(self, ValueError(f"el número debe ser {minimum} o más"), title)
+            return None
+        return n
 
     def _sch_edit(self, ref: str) -> None:
         """Double click: change the value, or the model parameters of a semiconductor."""
@@ -479,11 +732,29 @@ class EngineeringPanel(QWidget):
             rows.append(("Estructura", f"no disponible ({to_ui_error(e).error_code})"))
         self.facts.set_rows(rows)
         self._fill_components(circuit)
+        self._fill_drc(circuit)
         self.schematic.canvas.set_circuit(circuit, fit=not keep_view)
         self.detail.setPlainText(circuit.to_netlist().rstrip())
         self._fill_calculations()
+        self._sync_edit_actions()
         self.status.setText(f"{self.project} / {self.circuit_name}")
         self._show_view()
+
+    def _fill_drc(self, circuit) -> None:
+        """Live DRC under the results: the domain rule set, shown as found."""
+        tk = current_tokens()
+        hallazgos = E.drc(circuit)
+        self.drc.clear()
+        for h in hallazgos:
+            item = QListWidgetItem(h.linea())
+            item.setForeground(QColor(tk.error_ink if h.severidad == "error" else tk.warning_ink))
+            item.setToolTip(h.motivo)
+            self.drc.addItem(item)
+        errores = sum(1 for h in hallazgos if h.severidad == "error")
+        avisos = sum(1 for h in hallazgos if h.severidad == "aviso")
+        self.drc.setAccessibleDescription(f"{errores} errores, {avisos} avisos")
+        self.drc.set_hint(f"{errores} errores y {avisos} avisos" if hallazgos
+                          else "Sin hallazgos del DRC: la red está limpia.")
 
     def _fill_components(self, circuit) -> None:
         comps = sorted(circuit.components, key=lambda c: c.ref.upper())

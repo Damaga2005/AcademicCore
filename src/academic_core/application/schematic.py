@@ -14,6 +14,7 @@ import re
 from dataclasses import replace
 
 from academic_core.domain.engineering.circuit import COMPONENT_PINS, Circuit, Component
+from academic_core.domain.engineering.circuit import BLOCK, block_interface
 from academic_core.domain.engineering.units import parse_quantity
 
 GROUND = "0"
@@ -32,6 +33,7 @@ PIN_OFFSETS: dict[str, dict[str, tuple[int, int]]] = {
     "H": {"+": (0, -2), "-": (0, 2)}, "F": {"+": (0, -2), "-": (0, 2)},
     "O": {"+": (-2, -1), "-": (-2, 1), "o": (2, 0)},
     "T": {"1": (-2, -1), "2": (-2, 1), "3": (2, -1), "4": (2, 1)},
+    BLOCK: {},          # los pines de un bloque los declara la instancia
 }
 assert all(set(PIN_OFFSETS[t]) == set(COMPONENT_PINS[t]) for t in COMPONENT_PINS), "pin map out of sync"
 
@@ -44,6 +46,16 @@ def rotate_offset(offset: tuple[int, int], rot: int) -> tuple[int, int]:
     return x, y
 
 
+def mirror_offset(offset: tuple[int, int], mirror: str) -> tuple[int, int]:
+    """Reflect a grid offset in the component's own frame ('h': left-right, 'v': up-down)."""
+    x, y = offset
+    if mirror == "h":
+        x = -x
+    elif mirror == "v":
+        y = -y
+    return x, y
+
+
 def placement(comp: Component) -> tuple[int, int, int] | None:
     m = comp.metadata or {}
     if "x" in m and "y" in m:
@@ -51,12 +63,42 @@ def placement(comp: Component) -> tuple[int, int, int] | None:
     return None
 
 
+def mirror_of(comp: Component) -> str:
+    """The reflection stored for a component ('' when it is not mirrored)."""
+    m = str((comp.metadata or {}).get("mirror", ""))
+    return m if m in ("h", "v") else ""
+
+
+def _block_offsets(comp: Component) -> dict[str, tuple[int, int]]:
+    """A block's pins: left and right columns, two units apart, centred.
+
+    The interface says which side each pin sits on and its order; the vertical
+    spread is symmetric (``2i - (k-1)``) so it stays on the grid and the
+    drawing is stable whatever the interface is.
+    """
+    out: dict[str, tuple[int, int]] = {}
+    for lado, x in (("l", -3), ("r", 3)):
+        pines = [p for p, l in block_interface(comp) if l == lado]
+        k = len(pines)
+        for i, pin in enumerate(pines):
+            out[pin] = (x, 2 * i - (k - 1))
+    return out
+
+
+def _pin_offsets(comp: Component) -> dict[str, tuple[int, int]]:
+    """Pin offsets before rotation: the type's table, or the block's interface."""
+    if comp.type.upper() == BLOCK:
+        return _block_offsets(comp)
+    return PIN_OFFSETS[comp.type.upper()]
+
+
 def pin_positions(comp: Component, pos: tuple[int, int, int]) -> dict[str, tuple[int, int]]:
-    """Absolute grid position of every pin of ``comp`` placed at ``pos``."""
+    """Absolute grid position of every pin of ``comp`` placed at ``pos`` (mirror applied first)."""
     x, y, rot = pos
+    mir = mirror_of(comp)
     return {pin: (x + dx, y + dy)
-            for pin, off in PIN_OFFSETS[comp.type.upper()].items()
-            for dx, dy in [rotate_offset(off, rot)]}
+            for pin, off in _pin_offsets(comp).items()
+            for dx, dy in [rotate_offset(mirror_offset(off, mir), rot)]}
 
 
 def layout(circuit: Circuit) -> dict[str, tuple[int, int, int]]:
@@ -136,6 +178,28 @@ def place(circuit: Circuit, spec, x: int, y: int, parameters: dict, ref: str = "
     return _rebuild(circuit, [*circuit.components, comp])
 
 
+def place_block(circuit: Circuit, hoja, x: int, y: int, ref: str = "") -> Circuit:
+    """Add a block instance of ``hoja`` at (x, y); every pin starts on its own fresh net.
+
+    The instance carries the sheet name and the interface (names and sides),
+    so the drawing, the netlist and the format know the block without
+    consulting the library.
+    """
+    used = set(circuit.nets)
+    pins = {}
+    for pin, _lado in hoja.pins:
+        n = 1
+        while f"n{n}" in used:
+            n += 1
+        used.add(f"n{n}")
+        pins[pin] = f"n{n}"
+    comp = Component((ref or next_ref(circuit, BLOCK)).upper(), BLOCK, None, pins,
+                     {"sheet": hoja.name,
+                      "pins": [[p, lado] for p, lado in hoja.pins]},
+                     {"x": int(x), "y": int(y), "rot": 0})
+    return _rebuild(circuit, [*circuit.components, comp])
+
+
 def move(circuit: Circuit, ref: str, x: int, y: int) -> Circuit:
     c = _get(circuit, ref)
     return _swap(circuit, ref, replace(c, metadata={**c.metadata, "x": int(x), "y": int(y),
@@ -146,6 +210,170 @@ def rotate(circuit: Circuit, ref: str) -> Circuit:
     c = _get(circuit, ref)
     p = placement(c) or layout(circuit)[c.ref.upper()]
     return _swap(circuit, ref, replace(c, metadata={**c.metadata, "x": p[0], "y": p[1], "rot": (p[2] + 90) % 360}))
+
+
+# -- arreglo y reflejo (A3): alinear, repartir, espejo -----------------------------------------------
+def _body(circuit: Circuit, ref: str) -> tuple[int, int, int, int]:
+    """``(left, top, right, bottom)`` of a part: its anchor plus every pin."""
+    c = _get(circuit, ref)
+    pos = placement(c) or layout(circuit)[c.ref.upper()]
+    pts = [pos[:2], *pin_positions(c, pos).values()]
+    xs = [pt[0] for pt in pts]
+    ys = [pt[1] for pt in pts]
+    return min(xs), min(ys), max(xs), max(ys)
+
+
+def _snap(value: int, step: int) -> int:
+    """Nearest multiple of ``step`` (ties round away from zero, no banker's surprise)."""
+    q, r = divmod(value, step)
+    return (q + 1) * step if 2 * r >= step else q * step
+
+
+ALIGN_EDGES = ("left", "right", "top", "bottom", "cx", "cy")
+DISTRIBUTE_AXES = ("h", "v")
+
+
+def align(circuit: Circuit, refs, edge: str) -> Circuit:
+    """Line up the selection on a common edge or centre, by body not by anchor.
+
+    ``edge`` is ``left``, ``right``, ``cx`` (horizontal centre), ``top``,
+    ``bottom`` or ``cy`` (vertical centre). Two parts is the minimum: one
+    has nothing to line up with (returned unchanged).
+    """
+    if edge not in ALIGN_EDGES:
+        raise ValueError(f"alineación desconocida: {edge!r}")
+    refs = [r.upper() for r in refs]
+    if len(refs) < 2:
+        return circuit
+    box = {r: _body(circuit, r) for r in refs}
+    lefts = min(b[0] for b in box.values())
+    rights = max(b[2] for b in box.values())
+    tops = min(b[1] for b in box.values())
+    bottoms = max(b[3] for b in box.values())
+    out = circuit
+    for r in refs:
+        left, top, right, bottom = box[r]
+        x, y, _rot = placement(_get(out, r)) or layout(out)[r]
+        dx = dy = 0
+        if edge == "left":
+            dx = lefts - left
+        elif edge == "right":
+            dx = rights - right
+        elif edge == "cx":
+            dx = round((lefts + rights) / 2 - (left + right) / 2)
+        elif edge == "top":
+            dy = tops - top
+        elif edge == "bottom":
+            dy = bottoms - bottom
+        elif edge == "cy":
+            dy = round((tops + bottoms) / 2 - (top + bottom) / 2)
+        if dx or dy:
+            out = move(out, r, x + dx, y + dy)
+    return out
+
+
+def distribute(circuit: Circuit, refs, axis: str) -> Circuit:
+    """Space the selection evenly by centres, keeping the two extremes.
+
+    ``axis`` is ``h`` (horizontal) or ``v`` (vertical). Three parts is the
+    minimum: with two there is nothing in between (returned unchanged).
+    """
+    if axis not in DISTRIBUTE_AXES:
+        raise ValueError(f"reparto desconocido: {axis!r}")
+    refs = [r.upper() for r in refs]
+    if len(refs) < 3:
+        return circuit
+    box = {r: _body(circuit, r) for r in refs}
+    centre = {r: ((box[r][0] + box[r][2]) / 2 if axis == "h"
+                  else (box[r][1] + box[r][3]) / 2) for r in refs}
+    order = sorted(refs, key=lambda r: (centre[r], r))
+    lo, hi = centre[order[0]], centre[order[-1]]
+    step = (hi - lo) / (len(order) - 1)
+    out = circuit
+    for i, r in enumerate(order[1:-1], start=1):
+        x, y, _rot = placement(_get(out, r)) or layout(out)[r]
+        delta = round(lo + step * i) - round(centre[r])
+        out = move(out, r, x + delta, y) if axis == "h" else move(out, r, x, y + delta)
+    return out
+
+
+def space(circuit: Circuit, refs, axis: str, gap: int) -> Circuit:
+    """Separate the selection by a fixed gap between bodies, first one still.
+
+    ``axis`` is ``h`` or ``v``; ``gap`` is the empty space between adjacent
+    bodies in grid units (0 makes them touch). Parts are ordered by their
+    leading edge; the first stays put and each following one is placed a
+    ``gap`` after the previous one's trailing edge.
+    """
+    if axis not in DISTRIBUTE_AXES:
+        raise ValueError(f"reparto desconocido: {axis!r}")
+    if not isinstance(gap, int) or gap < 0:
+        raise ValueError("el hueco es un entero de rejilla ≥ 0")
+    refs = [r.upper() for r in refs]
+    if len(refs) < 2:
+        return circuit
+    box = {r: _body(circuit, r) for r in refs}
+    order = sorted(refs, key=lambda r: (box[r][0] if axis == "h" else box[r][1], r))
+    out = circuit
+    cursor: int | None = None
+    for r in order:
+        left, top, right, bottom = box[r]
+        x, y, _rot = placement(_get(out, r)) or layout(out)[r]
+        if cursor is None:                       # the first stays and sets the cursor
+            cursor = right if axis == "h" else bottom
+            continue
+        if axis == "h":
+            out = move(out, r, x + (cursor + gap - left), y)
+            cursor = cursor + gap + (right - left)
+        else:
+            out = move(out, r, x, y + (cursor + gap - top))
+            cursor = cursor + gap + (bottom - top)
+    return out
+
+
+def snap(circuit: Circuit, refs, step: int = 1) -> Circuit:
+    """Pull the selection's anchors onto multiples of ``step`` (align to the grid).
+
+    Positions already are whole grid units, so ``step=1`` is a no-op; a
+    coarser ``step`` (4, 8...) tidies a messy drawing onto a visible grid.
+    """
+    if not isinstance(step, int) or step < 1:
+        raise ValueError("el paso de rejilla es un entero ≥ 1")
+    refs = [r.upper() for r in refs]
+    if not refs:
+        return circuit
+    out = circuit
+    for r in refs:
+        x, y, _rot = placement(_get(out, r)) or layout(out)[r]
+        nx, ny = _snap(x, step), _snap(y, step)
+        if (nx, ny) != (x, y):
+            out = move(out, r, nx, ny)
+    return out
+
+
+def mirror(circuit: Circuit, refs, axis: str = "h") -> Circuit:
+    """Reflect the selection in its own frame; pressing again clears that axis.
+
+    ``axis`` is ``h`` (left-right) or ``v`` (up-down). The decision is made
+    for the whole selection: if every part is already mirrored on that
+    axis it clears it, otherwise all end on it — one press, one step.
+    """
+    if axis not in ("h", "v"):
+        raise ValueError(f"espejo desconocido: {axis!r}")
+    refs = [r.upper() for r in refs]
+    if not refs:
+        return circuit
+    comps = [_get(circuit, r) for r in refs]
+    value = "" if all(mirror_of(c) == axis for c in comps) else axis
+    out = circuit
+    for c in comps:
+        md = dict(c.metadata or {})
+        if value:
+            md["mirror"] = value
+        else:
+            md.pop("mirror", None)
+        out = _swap(out, c.ref, replace(c, metadata=md))
+    return out
 
 
 def delete(circuit: Circuit, ref: str) -> Circuit:

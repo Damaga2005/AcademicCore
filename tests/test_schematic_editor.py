@@ -91,6 +91,146 @@ def test_every_component_type_has_pins_in_the_editor():
     assert {t: set(p) for t, p in S.PIN_OFFSETS.items()} == {t: set(p) for t, p in COMPONENT_PINS.items()}
 
 
+# -- A3: align / distribute / mirror -------------------------------------------------------------------
+def _at_ref(circuit, ref):
+    return next(x for x in circuit.components if x.ref == ref)
+
+
+def _two_r(core, x1=4, y1=4, x2=20, y2=12):
+    return _place(core, _place(core, core.engineering.new_circuit("t"), "R", x1, y1), "R", x2, y2)
+
+
+def test_mirror_reflects_pins_about_the_anchor(core):
+    from academic_core.application import schematic as S
+    c = _place(core, core.engineering.new_circuit("t"), "Q", 10, 10)
+    ax, ay, _ = S.placement(_at_ref(c, "Q1"))
+    before = S.pin_positions(_at_ref(c, "Q1"), (ax, ay, 0))
+    c2 = S.mirror(c, ["Q1"], "h")
+    after = S.pin_positions(_at_ref(c2, "Q1"), (ax, ay, 0))
+    assert after == {pin: (2 * ax - x, y) for pin, (x, y) in before.items()}
+    assert S.mirror_of(_at_ref(c2, "Q1")) == "h"
+
+
+def test_mirror_vertical_reflects_about_the_anchor(core):
+    from academic_core.application import schematic as S
+    c = _place(core, core.engineering.new_circuit("t"), "R", 10, 10)
+    ax, ay, _ = S.placement(_at_ref(c, "R1"))
+    before = S.pin_positions(_at_ref(c, "R1"), (ax, ay, 0))
+    after = S.pin_positions(_at_ref(S.mirror(c, ["R1"], "v"), "R1"), (ax, ay, 0))
+    assert after == {pin: (x, 2 * ay - y) for pin, (x, y) in before.items()}
+
+
+def test_mirror_toggles_the_same_axis_and_clears_it(core):
+    from academic_core.application import schematic as S
+    c = _place(core, core.engineering.new_circuit("t"), "R", 4, 4)
+    c = S.mirror(c, ["R1"], "h")
+    assert S.mirror_of(_at_ref(c, "R1")) == "h"
+    c = S.mirror(c, ["R1"], "h")
+    assert "mirror" not in _at_ref(c, "R1").metadata
+
+
+def test_align_left_lines_the_bodies_up(core):
+    from academic_core.application import schematic as S
+    c = S.align(_two_r(core), ["R1", "R2"], "left")
+    assert S._body(c, "R1")[0] == S._body(c, "R2")[0]
+
+
+def test_align_right_keeps_the_rightmost_part_still(core):
+    from academic_core.application import schematic as S
+    base = _two_r(core)
+    x2 = S.placement(_at_ref(base, "R2"))
+    c = S.align(base, ["R1", "R2"], "right")
+    assert S.placement(_at_ref(c, "R2")) == x2
+    assert S._body(c, "R1")[2] == S._body(c, "R2")[2]
+
+
+def test_align_centres_share_the_axis(core):
+    from academic_core.application import schematic as S
+    c = S.align(_two_r(core), ["R1", "R2"], "cy")
+    cy = [(S._body(c, r)[1] + S._body(c, r)[3]) / 2 for r in ("R1", "R2")]
+    assert cy[0] == cy[1]
+
+
+def test_align_with_one_part_is_a_no_op(core):
+    from academic_core.application import schematic as S
+    c = _place(core, core.engineering.new_circuit("t"), "R", 4, 4)
+    assert S.align(c, ["R1"], "left").to_storage() == c.to_storage()
+
+
+def test_distribute_keeps_the_extremes_and_evens_the_gaps(core):
+    from academic_core.application import schematic as S
+    c = _place(core, _two_r(core, 0, 0, 30, 0), "R", 8, 0)  # R1 (0,0), R2 (30,0), R3 (8,0)
+    c = S.distribute(c, ["R1", "R2", "R3"], "h")
+    centres = {r: (S._body(c, r)[0] + S._body(c, r)[2]) / 2 for r in ("R1", "R2", "R3")}
+    assert centres["R1"] == 0 and centres["R2"] == 30
+    assert round(centres["R3"] - centres["R1"]) == round(centres["R2"] - centres["R3"])
+
+
+def test_distribute_with_two_parts_is_a_no_op(core):
+    from academic_core.application import schematic as S
+    c = _two_r(core)
+    assert S.distribute(c, ["R1", "R2"], "h").to_storage() == c.to_storage()
+
+
+def test_arrange_rejects_an_unknown_axis(core):
+    from academic_core.application import schematic as S
+    c = _two_r(core)
+    for call in (lambda: S.align(c, ["R1", "R2"], "diagonal"),
+                 lambda: S.distribute(c, ["R1", "R2", "R3"], "z"),
+                 lambda: S.mirror(c, ["R1"], "z")):
+        with pytest.raises(ValueError):
+            call()
+
+
+def test_space_sets_a_fixed_gap_and_keeps_the_first(core):
+    from academic_core.application import schematic as S
+    c = _place(core, _two_r(core, 0, 0, 30, 0), "R", 8, 0)  # R1 (0,0), R2 (30,0), R3 (8,0)
+    c = S.space(c, ["R1", "R2", "R3"], "h", 4)
+    box = {r: S._body(c, r) for r in ("R1", "R2", "R3")}
+    assert S.placement(_at_ref(c, "R1")) == (0, 0, 0)          # the first stays
+    assert box["R3"][0] - box["R1"][2] == 4
+    assert box["R2"][0] - box["R3"][2] == 4
+
+
+def test_space_with_zero_gap_makes_the_bodies_touch(core):
+    from academic_core.application import schematic as S
+    c = S.space(_two_r(core, 0, 0, 40, 0), ["R1", "R2"], "h", 0)
+    b1, b2 = S._body(c, "R1"), S._body(c, "R2")
+    assert b2[0] == b1[2]
+
+
+def test_space_rejects_a_negative_gap(core):
+    from academic_core.application import schematic as S
+    with pytest.raises(ValueError):
+        S.space(_two_r(core), ["R1", "R2"], "h", -1)
+
+
+def test_space_with_one_part_is_a_no_op(core):
+    from academic_core.application import schematic as S
+    c = _place(core, core.engineering.new_circuit("t"), "R", 4, 4)
+    assert S.space(c, ["R1"], "h", 6).to_storage() == c.to_storage()
+
+
+def test_snap_pulls_the_anchors_onto_the_step(core):
+    from academic_core.application import schematic as S
+    c = _two_r(core, 3, 5, 11, 9)  # anchors off the step-4 grid
+    c = S.snap(c, ["R1", "R2"], 4)
+    assert S.placement(_at_ref(c, "R1")) == (4, 4, 0)
+    assert S.placement(_at_ref(c, "R2")) == (12, 8, 0)
+
+
+def test_snap_step_one_is_a_no_op(core):
+    from academic_core.application import schematic as S
+    c = _two_r(core, 3, 5, 11, 9)
+    assert S.snap(c, ["R1", "R2"], 1).to_storage() == c.to_storage()
+
+
+def test_snap_rejects_a_bad_step(core):
+    from academic_core.application import schematic as S
+    with pytest.raises(ValueError):
+        S.snap(_two_r(core), ["R1"], 0)
+
+
 # -- canvas gestures -----------------------------------------------------------------------------------
 def _view(qtbot, core, circuit):
     from academic_core.ui.schematic import SchematicView
@@ -166,15 +306,16 @@ def test_ground_tool_right_click_and_keys(qtbot, core):
     assert x.args == ["R1"]
 
 
-def test_dragging_a_body_reports_its_new_grid_position(qtbot, core):
+def test_dragging_a_body_reports_the_move_as_one_step(qtbot, core):
     from PySide6.QtCore import Qt
     from PySide6.QtTest import QTest
     v = _view(qtbot, core, _two_resistors(core))
     QTest.mousePress(v, Qt.MouseButton.LeftButton, pos=_at(v, 4, 4))
     QTest.mouseMove(v, _at(v, 7, 7))
-    with qtbot.waitSignal(v.moved) as m:
+    with qtbot.waitSignal(v.moved_many) as m:
         QTest.mouseRelease(v, Qt.MouseButton.LeftButton, pos=_at(v, 7, 7))
-    assert m.args == ["R1", 7, 7]
+    assert m.args == [(("R1",), 3, 3)]
+    assert v.layout["R1"][:2] == (7, 7)
 
 
 def test_double_click_a_body_edits_it_and_a_pin_names_its_net(qtbot, core):
