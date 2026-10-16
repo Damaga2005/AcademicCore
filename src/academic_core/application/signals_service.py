@@ -124,6 +124,34 @@ from academic_core.domain.engineering.signals.welch import (
     estimate_psd_welch,
 )
 from academic_core.domain.engineering.signals.windows import WindowKind
+from academic_core.domain.engineering.signals.trs_analog import (
+    AMReport,
+    FMReport,
+    analyze_am_modulation,
+    analyze_fm_modulation,
+)
+from academic_core.domain.engineering.signals.trs_noise_link import (
+    FriisCascadeReport,
+    LinkBudgetParameters,
+    LinkBudgetReport,
+    StageNoise,
+    compute_free_space_path_loss,
+    compute_friis_cascade,
+    compute_link_budget,
+)
+from academic_core.domain.engineering.signals.trs_digital import (
+    ConstellationPoint,
+    EyeDiagramData,
+    LineCodeType,
+    ModulationKind,
+    compute_ber,
+    compute_ber_curve,
+    compute_line_code_psd,
+    generate_eye_diagram_traces,
+    generate_line_code_waveform,
+    get_constellation_ideal_points,
+    simulate_noisy_constellation,
+)
 from academic_core.logging_config import get_logger
 
 logger = get_logger("academic_core.application.signals")
@@ -489,6 +517,115 @@ class SignalsService:
     def effective_duration(tau_seconds: float, attenuation_ratio: float = 100.0) -> float:
         """Calculate effective impulse response duration t_eff = tau * ln(ratio)."""
         return effective_impulse_duration(tau_seconds=tau_seconds, attenuation_ratio=attenuation_ratio)
+
+    # -----------------------------------------------------------------------
+    # TRS: Transmissió de Senyals Facade Methods
+    # -----------------------------------------------------------------------
+
+    @staticmethod
+    def trs_analyze_am(
+        ac: float,
+        m: float,
+        fm: float,
+        fc: float,
+        pm: float = 0.5,
+    ) -> AMReport:
+        """Analyze AM (DSB-LC / DSB-SC) modulation, power efficiency, and diagonal clipping."""
+        return analyze_am_modulation(ac=ac, m=m, fm=fm, fc=fc, pm=pm)
+
+    @staticmethod
+    def trs_analyze_fm(
+        fc: float,
+        delta_f: float,
+        fm: float,
+        deemphasis_tau: float = 50e-6,
+    ) -> FMReport:
+        """Analyze FM modulation, Carson bandwidth, Bessel powers, and de-emphasis gain."""
+        return analyze_fm_modulation(fc=fc, delta_f=delta_f, fm=fm, deemphasis_tau=deemphasis_tau)
+
+    @staticmethod
+    def trs_friis_cascade(
+        stages: Sequence[StageNoise],
+        t0: float = 290.0,
+    ) -> FriisCascadeReport:
+        """Compute Friis cascade noise factor, noise figure, and equivalent temperature."""
+        return compute_friis_cascade(stages=stages, t0=t0)
+
+    @staticmethod
+    def trs_link_budget(params: LinkBudgetParameters) -> LinkBudgetReport:
+        """Compute complete radio link budget with free-space path loss and fade margin."""
+        return compute_link_budget(params=params)
+
+    @staticmethod
+    def trs_line_code(
+        bits: Sequence[int],
+        code: LineCodeType = LineCodeType.NRZ_POLAR,
+        samples_per_bit: int = 16,
+        amplitude: float = 1.0,
+    ) -> Tuple[List[float], List[float]]:
+        """Generate discrete-time waveform for baseband line code."""
+        return generate_line_code_waveform(bits=bits, code=code, samples_per_bit=samples_per_bit, amplitude=amplitude)
+
+    @staticmethod
+    def trs_line_code_psd(
+        code: LineCodeType,
+        f_vals: Sequence[float],
+        rb: float = 1000.0,
+        amplitude: float = 1.0,
+    ) -> List[float]:
+        """Compute analytical Power Spectral Density for line code."""
+        return compute_line_code_psd(code=code, f_vals=f_vals, rb=rb, amplitude=amplitude)
+
+    @staticmethod
+    def trs_eye_diagram(
+        bits: Optional[Sequence[int]] = None,
+        t_sym: float = 1.0,
+        alpha: float = 0.35,
+        samples_per_symbol: int = 32,
+        num_traces: int = 36,
+        pulse_type: str = "rc",
+    ) -> EyeDiagramData:
+        """Generate folded eye diagram traces, opening height, and jitter margin."""
+        return generate_eye_diagram_traces(
+            bits=bits,
+            t_sym=t_sym,
+            alpha=alpha,
+            samples_per_symbol=samples_per_symbol,
+            num_traces=num_traces,
+            pulse_type=pulse_type,
+        )
+
+    @staticmethod
+    def trs_constellation_ideal(kind: ModulationKind) -> List[ConstellationPoint]:
+        """Get ideal normalized constellation points with Gray mapping."""
+        return get_constellation_ideal_points(kind=kind)
+
+    @staticmethod
+    def trs_simulate_constellation(
+        kind: ModulationKind,
+        eb_n0_db: float,
+        num_symbols: int = 500,
+        phase_jitter_deg: float = 0.0,
+        seed: Optional[int] = 42,
+    ) -> List[Tuple[float, float]]:
+        """Simulate noisy received I/Q constellation cloud through AWGN channel."""
+        return simulate_noisy_constellation(
+            kind=kind,
+            eb_n0_db=eb_n0_db,
+            num_symbols=num_symbols,
+            phase_jitter_deg=phase_jitter_deg,
+            seed=seed,
+        )
+
+    @staticmethod
+    def trs_ber(kind: ModulationKind, eb_n0_db: float) -> float:
+        """Calculate analytical Bit Error Rate (BER) for modulation."""
+        return compute_ber(kind=kind, eb_n0_db=eb_n0_db)
+
+    @staticmethod
+    def trs_ber_curve(kind: ModulationKind, eb_n0_range_db: Sequence[float]) -> List[float]:
+        """Calculate complete BER waterfall curve over range of Eb/N0."""
+        return compute_ber_curve(kind=kind, eb_n0_range_db=eb_n0_range_db)
 
 
 

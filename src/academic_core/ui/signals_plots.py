@@ -1660,3 +1660,932 @@ def export_spectrogram_svg(
     svg.append(f'<rect x="{ml}" y="{mt}" width="{pw}" height="{ph}" fill="none" stroke="#5f6368" stroke-width="1"/>')
     svg.append("</svg>")
     return "\n".join(svg)
+
+
+# ---------------------------------------------------------------------------
+# 12. ConstellationPlotWidget (TRS: I/Q Complex Plane & AWGN Scatter Cloud)
+# ---------------------------------------------------------------------------
+
+class ConstellationPlotWidget(QWidget):
+    """Diagrama de Constel·lació I/Q al pla complex amb punts ideals, fronteres i soroll AWGN."""
+
+    def __init__(self, title: str = "Diagrama de Constelación I/Q", parent: Optional[QWidget] = None):
+        super().__init__(parent)
+        self.title = title
+        self.modulation_kind = "QPSK"
+        self.ideal_points: List[Tuple[str, float, float]] = []  # (bits, i, q)
+        self.noisy_points: List[Tuple[float, float]] = []       # (i, q)
+        self.eb_n0_db: float = 10.0
+        self.pb_theoretical: float = 0.0
+        self.show_boundaries: bool = True
+        self.setMinimumHeight(240)
+        self.setAccessibleName(title)
+
+    def set_constellation_data(
+        self,
+        modulation_kind: str,
+        ideal_points: Sequence[Tuple[str, float, float]],
+        noisy_points: Sequence[Tuple[float, float]],
+        eb_n0_db: float,
+        pb_theoretical: float = 0.0,
+    ) -> None:
+        """Set constellation configuration and simulated noisy points."""
+        self.modulation_kind = modulation_kind
+        self.ideal_points = list(ideal_points)
+        self.noisy_points = list(noisy_points)
+        self.eb_n0_db = eb_n0_db
+        self.pb_theoretical = pb_theoretical
+        self.update()
+
+    def paintEvent(self, event: Any) -> None:
+        p = QPainter(self)
+        p.setRenderHint(QPainter.Antialiasing, True)
+        tk = current_tokens()
+
+        p.fillRect(self.rect(), QBrush(QColor(tk.bg_primary)))
+
+        # Header Title
+        p.setFont(QFont(p.font().family(), 10, QFont.Weight.Bold))
+        p.setPen(QColor(tk.text_primary))
+        p.drawText(12, 20, self.title)
+
+        # Plot viewport
+        ml, mr, mt, mb = 40, 30, 32, 28
+        w = max(10, self.width() - ml - mr)
+        h = max(10, self.height() - mt - mb)
+        side = min(w, h)
+        cx = ml + w / 2.0
+        cy = mt + h / 2.0
+        plot_rect = QRectF(cx - side / 2.0, cy - side / 2.0, side, side)
+
+        # Background frame
+        p.fillRect(plot_rect, QBrush(QColor(tk.bg_secondary)))
+        p.setPen(QPen(QColor(tk.border), 1))
+        p.drawRect(plot_rect)
+
+        # Coordinate scale
+        scale_val = 1.6
+        if self.ideal_points:
+            max_coord = max(max(abs(i), abs(q)) for _, i, q in self.ideal_points)
+            scale_val = max(1.2, max_coord * 1.35)
+
+        def sx(i_val: float) -> float:
+            return cx + (i_val / scale_val) * (side / 2.0)
+
+        def sy(q_val: float) -> float:
+            return cy - (q_val / scale_val) * (side / 2.0)
+
+        # Axes
+        p.setPen(QPen(QColor(tk.secondary), 1.0, Qt.PenStyle.DashLine))
+        p.drawLine(QPointF(plot_rect.left(), cy), QPointF(plot_rect.right(), cy))
+        p.drawLine(QPointF(cx, plot_rect.top()), QPointF(cx, plot_rect.bottom()))
+
+        # Unit circle reference
+        p.setPen(QPen(QColor(tk.border), 1.0, Qt.PenStyle.DotLine))
+        p.setBrush(Qt.BrushStyle.NoBrush)
+        r_unit = (1.0 / scale_val) * (side / 2.0)
+        p.drawEllipse(QPointF(cx, cy), r_unit, r_unit)
+
+        # Decision boundaries
+        if self.show_boundaries:
+            p.setPen(QPen(QColor(tk.border), 0.9, Qt.PenStyle.DashDotLine))
+            mod_up = self.modulation_kind.upper()
+            if "BPSK" in mod_up:
+                p.drawLine(QPointF(cx, plot_rect.top()), QPointF(cx, plot_rect.bottom()))
+            elif "QPSK" in mod_up:
+                p.drawLine(QPointF(plot_rect.left(), cy), QPointF(plot_rect.right(), cy))
+                p.drawLine(QPointF(cx, plot_rect.top()), QPointF(cx, plot_rect.bottom()))
+            elif "8-PSK" in mod_up or "PSK8" in mod_up:
+                for k in range(8):
+                    angle = (2 * k + 1) * math.pi / 8.0
+                    rx = cx + math.cos(angle) * (side / 2.0)
+                    ry = cy - math.sin(angle) * (side / 2.0)
+                    p.drawLine(QPointF(cx, cy), QPointF(rx, ry))
+            elif "16-QAM" in mod_up or "QAM16" in mod_up:
+                norm16 = 1.0 / math.sqrt(10.0)
+                for b_val in [-2.0 * norm16, 0.0, 2.0 * norm16]:
+                    p.drawLine(QPointF(sx(b_val), plot_rect.top()), QPointF(sx(b_val), plot_rect.bottom()))
+                    p.drawLine(QPointF(plot_rect.left(), sy(b_val)), QPointF(plot_rect.right(), sy(b_val)))
+
+        # Noisy symbol scatter cloud
+        cloud_color = QColor(tk.accent)
+        cloud_color.setAlpha(110)
+        p.setBrush(QBrush(cloud_color))
+        p.setPen(Qt.PenStyle.NoPen)
+        for i_val, q_val in self.noisy_points:
+            px, py = sx(i_val), sy(q_val)
+            if plot_rect.contains(px, py):
+                p.drawEllipse(QPointF(px, py), 2.2, 2.2)
+
+        # Ideal constellation markers and bit labels
+        p.setFont(QFont(p.font().family(), 8, QFont.Weight.Bold))
+        for bits, i_val, q_val in self.ideal_points:
+            px, py = sx(i_val), sy(q_val)
+            # Dot
+            p.setBrush(QBrush(QColor(tk.danger)))
+            p.setPen(QPen(QColor(tk.bg_primary), 1.5))
+            p.drawEllipse(QPointF(px, py), 4.5, 4.5)
+            # Bit text
+            p.setPen(QColor(tk.text_primary))
+            offset_x = 7 if i_val >= 0 else -28
+            offset_y = -7 if q_val >= 0 else 12
+            p.drawText(QRectF(px + offset_x, py + offset_y, 40, 16), int(Qt.AlignmentFlag.AlignLeft), bits)
+
+        # Info badge (top right)
+        badge_text = f"{self.modulation_kind} | Eb/N0={self.eb_n0_db:.1f} dB"
+        if self.pb_theoretical > 0:
+            badge_text += f" | Pb={self.pb_theoretical:.2e}"
+        p.setFont(QFont(p.font().family(), 8, QFont.Weight.Bold))
+        p.setPen(QPen(QColor(tk.border), 1))
+        p.setBrush(QBrush(QColor(tk.bg_secondary)))
+        bw = 190.0 if self.pb_theoretical > 0 else 140.0
+        badge_rect = QRectF(self.width() - bw - 15, 8, bw, 20)
+        p.drawRoundedRect(badge_rect, 4, 4)
+        p.setPen(QColor(tk.accent))
+        p.drawText(badge_rect, int(Qt.AlignmentFlag.AlignCenter), badge_text)
+
+
+# ---------------------------------------------------------------------------
+# 13. EyeDiagramPlotWidget (TRS: Baseband Eye Diagram & Synchronized Traces)
+# ---------------------------------------------------------------------------
+
+class EyeDiagramPlotWidget(QWidget):
+    """Diagrama d'Ull (Eye Diagram) amb superposició de traces temporals i mètriques d'obertura."""
+
+    def __init__(self, title: str = "Diagrama de Ojo (Eye Diagram)", parent: Optional[QWidget] = None):
+        super().__init__(parent)
+        self.title = title
+        self.traces: List[List[float]] = []
+        self.t_trace: List[float] = []
+        self.alpha: float = 0.35
+        self.eye_height: float = 0.8
+        self.eye_width: float = 0.7
+        self.max_isi: float = 0.1
+        self.setMinimumHeight(240)
+        self.setAccessibleName(title)
+
+    def set_eye_data(
+        self,
+        t_trace: Sequence[float],
+        traces: Sequence[Sequence[float]],
+        alpha: float,
+        eye_height: float,
+        eye_width: float,
+        max_isi: float,
+    ) -> None:
+        """Set folded traces and calculated opening metrics."""
+        self.t_trace = list(t_trace)
+        self.traces = [list(tr) for tr in traces]
+        self.alpha = alpha
+        self.eye_height = eye_height
+        self.eye_width = eye_width
+        self.max_isi = max_isi
+        self.update()
+
+    def paintEvent(self, event: Any) -> None:
+        p = QPainter(self)
+        p.setRenderHint(QPainter.Antialiasing, True)
+        tk = current_tokens()
+
+        p.fillRect(self.rect(), QBrush(QColor(tk.bg_primary)))
+
+        # Header Title
+        p.setFont(QFont(p.font().family(), 10, QFont.Weight.Bold))
+        p.setPen(QColor(tk.text_primary))
+        p.drawText(12, 20, self.title)
+
+        ml, mr, mt, mb = 45, 30, 32, 28
+        pw = max(10, self.width() - ml - mr)
+        ph = max(10, self.height() - mt - mb)
+        plot_rect = QRectF(ml, mt, pw, ph)
+
+        p.fillRect(plot_rect, QBrush(QColor(tk.bg_secondary)))
+        p.setPen(QPen(QColor(tk.border), 1))
+        p.drawRect(plot_rect)
+
+        if not self.traces or not self.t_trace:
+            p.setPen(QColor(tk.text_secondary))
+            p.drawText(plot_rect, int(Qt.AlignmentFlag.AlignCenter), "Sin trazas de ojo")
+            return
+
+        min_t, max_t = min(self.t_trace), max(self.t_trace)
+        max_v = max(1.2, max(max(abs(v) for v in tr) for tr in self.traces) * 1.1)
+
+        def sx(t_val: float) -> float:
+            return ml + (t_val - min_t) / max(1e-6, max_t - min_t) * pw
+
+        def sy(v_val: float) -> float:
+            return mt + ph / 2.0 - (v_val / max_v) * (ph / 2.0)
+
+        # Baseline y = 0
+        p.setPen(QPen(QColor(tk.secondary), 1.0, Qt.PenStyle.DashLine))
+        y0 = sy(0.0)
+        p.drawLine(QPointF(ml, y0), QPointF(ml + pw, y0))
+
+        # Optimum sampling instant line at t = 0
+        x_mid = sx(0.0)
+        p.setPen(QPen(QColor(tk.danger), 1.2, Qt.PenStyle.DashDotLine))
+        p.drawLine(QPointF(x_mid, mt), QPointF(x_mid, mt + ph))
+
+        # Render all folded traces
+        trace_color = QColor(tk.accent)
+        trace_color.setAlpha(85)
+        p.setPen(QPen(trace_color, 1.4))
+
+        for tr in self.traces:
+            path = QPainterPath()
+            first = True
+            for t_val, v_val in zip(self.t_trace, tr):
+                pt = QPointF(sx(t_val), sy(v_val))
+                if first:
+                    path.moveTo(pt)
+                    first = False
+                else:
+                    path.lineTo(pt)
+            p.drawPath(path)
+
+        # Dimension Bracket for Eye Height at t = 0
+        half_h = self.eye_height / 2.0
+        y_top = sy(half_h)
+        y_bot = sy(-half_h)
+        p.setPen(QPen(QColor(tk.success), 2.0))
+        p.drawLine(QPointF(x_mid + 8, y_top), QPointF(x_mid + 8, y_bot))
+        p.drawLine(QPointF(x_mid + 4, y_top), QPointF(x_mid + 12, y_top))
+        p.drawLine(QPointF(x_mid + 4, y_bot), QPointF(x_mid + 12, y_bot))
+
+        # Dimension text
+        p.setFont(QFont(p.font().family(), 8, QFont.Weight.Bold))
+        p.setPen(QColor(tk.success))
+        p.drawText(QRectF(x_mid + 14, y_top - 2, 80, 16), int(Qt.AlignmentFlag.AlignLeft), f"Apertura {self.eye_height:.2f}")
+
+        # Info badge
+        badge_text = f"Roll-off α={self.alpha:.2f} | Apertura={self.eye_height * 100:.1f}% | ISI máx={self.max_isi * 100:.1f}%"
+        p.setFont(QFont(p.font().family(), 8, QFont.Weight.Bold))
+        p.setPen(QPen(QColor(tk.border), 1))
+        p.setBrush(QBrush(QColor(tk.bg_secondary)))
+        badge_rect = QRectF(self.width() - 250 - 15, 8, 250, 20)
+        p.drawRoundedRect(badge_rect, 4, 4)
+        p.setPen(QColor(tk.accent))
+        p.drawText(badge_rect, int(Qt.AlignmentFlag.AlignCenter), badge_text)
+
+
+# ---------------------------------------------------------------------------
+# 14. BERWaterfallPlotWidget (TRS: Logarithmic BER Waterfall Curves)
+# ---------------------------------------------------------------------------
+
+class BERWaterfallPlotWidget(QWidget):
+    """Corbes de Cascada de BER en escala semilogarítmica vs Eb/N0 amb el límit de Shannon."""
+
+    def __init__(self, title: str = "Curvas de Cascada BER (Waterfall)", parent: Optional[QWidget] = None):
+        super().__init__(parent)
+        self.title = title
+        self.curves: Dict[str, Tuple[List[float], List[float], QColor]] = {}
+        self.active_eb_n0: Optional[float] = None
+        self.active_modulation: Optional[str] = None
+        self.min_ebn0: float = -2.0
+        self.max_ebn0: float = 16.0
+        self.min_log_ber: float = -8.0  # 10^-8
+        self.max_log_ber: float = 0.0   # 10^0
+        self.setMinimumHeight(240)
+        self.setAccessibleName(title)
+
+    def set_curve(self, name: str, ebn0_vals: Sequence[float], ber_vals: Sequence[float], color: QColor) -> None:
+        """Add or update a BER curve."""
+        self.curves[name] = (list(ebn0_vals), list(ber_vals), color)
+        self.update()
+
+    def set_active_operating_point(self, modulation: str, eb_n0_db: float) -> None:
+        """Highlight current operating point."""
+        self.active_modulation = modulation
+        self.active_eb_n0 = eb_n0_db
+        self.update()
+
+    def paintEvent(self, event: Any) -> None:
+        p = QPainter(self)
+        p.setRenderHint(QPainter.Antialiasing, True)
+        tk = current_tokens()
+
+        p.fillRect(self.rect(), QBrush(QColor(tk.bg_primary)))
+
+        # Header Title
+        p.setFont(QFont(p.font().family(), 10, QFont.Weight.Bold))
+        p.setPen(QColor(tk.text_primary))
+        p.drawText(12, 20, self.title)
+
+        ml, mr, mt, mb = 55, 30, 32, 30
+        pw = max(10, self.width() - ml - mr)
+        ph = max(10, self.height() - mt - mb)
+        plot_rect = QRectF(ml, mt, pw, ph)
+
+        p.fillRect(plot_rect, QBrush(QColor(tk.bg_secondary)))
+        p.setPen(QPen(QColor(tk.border), 1))
+        p.drawRect(plot_rect)
+
+        def sx(ebn0: float) -> float:
+            return ml + (ebn0 - self.min_ebn0) / (self.max_ebn0 - self.min_ebn0) * pw
+
+        def sy(ber: float) -> float:
+            safe_ber = max(1e-12, min(1.0, ber))
+            log_b = math.log10(safe_ber)
+            norm = (log_b - self.min_log_ber) / (self.max_log_ber - self.min_log_ber)
+            return mt + ph - norm * ph
+
+        # Logarithmic grid lines (10^0 to 10^-8)
+        p.setFont(QFont(p.font().family(), 7))
+        for exp in range(int(self.min_log_ber), int(self.max_log_ber) + 1):
+            y_pos = mt + ph - (exp - self.min_log_ber) / (self.max_log_ber - self.min_log_ber) * ph
+            p.setPen(QPen(QColor(tk.border), 0.8, Qt.PenStyle.DotLine))
+            p.drawLine(QPointF(ml, y_pos), QPointF(ml + pw, y_pos))
+            p.setPen(QColor(tk.text_secondary))
+            lbl = f"10^{exp}" if exp != 0 else "1.0"
+            p.drawText(QRectF(ml - 48, y_pos - 7, 44, 14), int(Qt.AlignmentFlag.AlignRight), lbl)
+
+        # X-axis ticks
+        for e_tick in range(int(self.min_ebn0), int(self.max_ebn0) + 1, 2):
+            x_pos = sx(float(e_tick))
+            p.setPen(QPen(QColor(tk.border), 0.8, Qt.PenStyle.DotLine))
+            p.drawLine(QPointF(x_pos, mt), QPointF(x_pos, mt + ph))
+            p.setPen(QColor(tk.text_secondary))
+            p.drawText(QRectF(x_pos - 15, mt + ph + 4, 30, 14), int(Qt.AlignmentFlag.AlignCenter), f"{e_tick}")
+
+        # Shannon Capacity Limit Line at -1.59 dB
+        shannon_x = sx(-1.59)
+        if plot_rect.left() <= shannon_x <= plot_rect.right():
+            p.setPen(QPen(QColor(tk.danger), 1.5, Qt.PenStyle.DashLine))
+            p.drawLine(QPointF(shannon_x, mt), QPointF(shannon_x, mt + ph))
+            p.setFont(QFont(p.font().family(), 7, QFont.Weight.Bold))
+            p.setPen(QColor(tk.danger))
+            p.drawText(QRectF(shannon_x + 3, mt + 4, 90, 14), int(Qt.AlignmentFlag.AlignLeft), "Shannon -1.59 dB")
+
+        # Service threshold guidelines: 10^-3 (Voice) and 10^-6 (Data)
+        for th_val, th_name in [(1e-3, "Voz (10⁻³)"), (1e-6, "Datos (10⁻⁶)")]:
+            y_th = sy(th_val)
+            p.setPen(QPen(QColor(tk.warning), 1.0, Qt.PenStyle.DashDotLine))
+            p.drawLine(QPointF(ml, y_th), QPointF(ml + pw, y_th))
+            p.setFont(QFont(p.font().family(), 7))
+            p.setPen(QColor(tk.warning))
+            p.drawText(QRectF(ml + pw - 75, y_th - 14, 70, 12), int(Qt.AlignmentFlag.AlignRight), th_name)
+
+        # Draw BER Curves
+        for name, (eb_vals, ber_vals, col) in self.curves.items():
+            path = QPainterPath()
+            first = True
+            for e, b in zip(eb_vals, ber_vals):
+                if e < self.min_ebn0 or e > self.max_ebn0:
+                    continue
+                pt = QPointF(sx(e), sy(b))
+                if first:
+                    path.moveTo(pt)
+                    first = False
+                else:
+                    path.lineTo(pt)
+            is_active = (self.active_modulation is not None and self.active_modulation.upper() in name.upper())
+            pen_w = 2.4 if is_active else 1.5
+            p.setPen(QPen(col, pen_w))
+            p.drawPath(path)
+
+        # Highlight Active Operating Point
+        if self.active_eb_n0 is not None and self.active_modulation:
+            for name, (eb_vals, ber_vals, col) in self.curves.items():
+                if self.active_modulation.upper() in name.upper():
+                    # Interpolate or find closest
+                    closest_idx = min(range(len(eb_vals)), key=lambda k: abs(eb_vals[k] - self.active_eb_n0))
+                    pt_x = sx(eb_vals[closest_idx])
+                    pt_y = sy(ber_vals[closest_idx])
+                    p.setBrush(QBrush(col))
+                    p.setPen(QPen(QColor(tk.bg_primary), 2.0))
+                    p.drawEllipse(QPointF(pt_x, pt_y), 5.5, 5.5)
+                    break
+
+        # Legend Box (top right)
+        legend_x = self.width() - 110 - 15
+        legend_y = mt + 8
+        p.setFont(QFont(p.font().family(), 7, QFont.Weight.Bold))
+        for i, (name, (_, _, col)) in enumerate(self.curves.items()):
+            ly = legend_y + i * 14
+            p.setPen(Qt.PenStyle.NoPen)
+            p.setBrush(QBrush(col))
+            p.drawRect(QRectF(legend_x, ly + 2, 10, 8))
+            p.setPen(QColor(tk.text_primary))
+            p.drawText(QRectF(legend_x + 14, ly, 95, 12), int(Qt.AlignmentFlag.AlignLeft), name)
+
+
+# ---------------------------------------------------------------------------
+# 15. SmithChartPlotWidget (TRS: Transmission Lines & Smith Chart)
+# ---------------------------------------------------------------------------
+
+class SmithChartPlotWidget(QWidget):
+    """Carta de Smith vectorial interactiva amb cercles r, arcs x, punt z_L i cercle de ROE."""
+
+    def __init__(self, title: str = "Carta de Smith (Líneas de Transmisión)", parent: Optional[QWidget] = None):
+        super().__init__(parent)
+        self.title = title
+        self.z_load_norm = complex(1.2, 0.6)
+        self.z0_system: float = 50.0
+        self.vswr: float = 1.0
+        self.gamma_mag: float = 0.0
+        self.gamma_ang_deg: float = 0.0
+        self.setMinimumHeight(250)
+        self.setAccessibleName(title)
+        self._recompute_reflection()
+
+    def _recompute_reflection(self) -> None:
+        zl = self.z_load_norm
+        num = zl - 1.0
+        den = zl + 1.0
+        gamma = num / den if abs(den) > 1e-12 else complex(1.0, 0.0)
+        self.gamma_mag = min(1.0, abs(gamma))
+        self.gamma_ang_deg = math.degrees(cmath.phase(gamma))
+        if self.gamma_mag < 0.9999:
+            self.vswr = (1.0 + self.gamma_mag) / (1.0 - self.gamma_mag)
+        else:
+            self.vswr = 99.9
+
+    def set_load_impedance(self, r_norm: float, x_norm: float, z0: float = 50.0) -> None:
+        """Set normalized load impedance z_L = r + j*x and reference Z0."""
+        self.z_load_norm = complex(max(0.0, r_norm), x_norm)
+        self.z0_system = z0
+        self._recompute_reflection()
+        self.update()
+
+    def paintEvent(self, event: Any) -> None:
+        p = QPainter(self)
+        p.setRenderHint(QPainter.Antialiasing, True)
+        tk = current_tokens()
+
+        p.fillRect(self.rect(), QBrush(QColor(tk.bg_primary)))
+
+        # Header Title
+        p.setFont(QFont(p.font().family(), 10, QFont.Weight.Bold))
+        p.setPen(QColor(tk.text_primary))
+        p.drawText(12, 20, self.title)
+
+        ml, mr, mt, mb = 35, 35, 32, 28
+        w = max(10, self.width() - ml - mr)
+        h = max(10, self.height() - mt - mb)
+        side = min(w, h)
+        cx = ml + w / 2.0
+        cy = mt + h / 2.0
+        r_unit = side / 2.0 - 4.0
+
+        p.fillRect(QRectF(cx - side / 2.0, cy - side / 2.0, side, side), QBrush(QColor(tk.bg_secondary)))
+
+        # Outer unit circle |Gamma| = 1 (r = 0)
+        p.setBrush(Qt.BrushStyle.NoBrush)
+        p.setPen(QPen(QColor(tk.border), 1.5))
+        p.drawEllipse(QPointF(cx, cy), r_unit, r_unit)
+
+        # Real axis (horizontal diameter)
+        p.setPen(QPen(QColor(tk.secondary), 1.0))
+        p.drawLine(QPointF(cx - r_unit, cy), QPointF(cx + r_unit, cy))
+
+        # Constant Resistance Circles: r / (r + 1)
+        # Center in Gamma: (r / (r + 1), 0), Radius: 1 / (r + 1)
+        r_values = [0.2, 0.5, 1.0, 2.0, 5.0]
+        p.setPen(QPen(QColor(tk.border), 0.8, Qt.PenStyle.DotLine))
+        for r_val in r_values:
+            uc = r_val / (r_val + 1.0)
+            rho = 1.0 / (r_val + 1.0)
+            center_x = cx + uc * r_unit
+            center_y = cy
+            radius_px = rho * r_unit
+            p.drawEllipse(QPointF(center_x, center_y), radius_px, radius_px)
+
+        # Constant Reactance Arcs: x values
+        # Center in Gamma: (1.0, 1 / x), Radius: 1 / |x|
+        # Clipped inside unit circle
+        p.save()
+        clip_path = QPainterPath()
+        clip_path.addEllipse(QPointF(cx, cy), r_unit, r_unit)
+        p.setClipPath(clip_path)
+
+        x_values = [0.2, 0.5, 1.0, 2.0]
+        for x_val in x_values:
+            for sign in [1.0, -1.0]:
+                x_signed = sign * x_val
+                center_x = cx + 1.0 * r_unit
+                center_y = cy - (1.0 / x_signed) * r_unit
+                radius_px = (1.0 / abs(x_signed)) * r_unit
+                p.drawEllipse(QPointF(center_x, center_y), radius_px, radius_px)
+        p.restore()
+
+        # Constant VSWR (ROE) Circle: centered at origin with radius |Gamma| * r_unit
+        if self.gamma_mag > 1e-4:
+            p.setPen(QPen(QColor(tk.accent), 1.3, Qt.PenStyle.DashLine))
+            vswr_rad = self.gamma_mag * r_unit
+            p.drawEllipse(QPointF(cx, cy), vswr_rad, vswr_rad)
+
+        # Load impedance point Gamma = u + j*v
+        gamma = (self.z_load_norm - 1.0) / (self.z_load_norm + 1.0)
+        u_px = cx + gamma.real * r_unit
+        v_px = cy - gamma.imag * r_unit
+
+        # Vector line from center to Gamma
+        p.setPen(QPen(QColor(tk.danger), 1.6))
+        p.drawLine(QPointF(cx, cy), QPointF(u_px, v_px))
+
+        # Marker dot for z_L
+        p.setBrush(QBrush(QColor(tk.danger)))
+        p.setPen(QPen(QColor(tk.bg_primary), 1.5))
+        p.drawEllipse(QPointF(u_px, v_px), 5.0, 5.0)
+
+        # Admittance dual point y_L (diametrically opposite on VSWR circle)
+        y_u_px = cx - gamma.real * r_unit
+        y_v_px = cy + gamma.imag * r_unit
+        p.setBrush(QBrush(QColor(tk.success)))
+        p.drawEllipse(QPointF(y_u_px, y_v_px), 4.0, 4.0)
+
+        # Labels for z_L and y_L
+        p.setFont(QFont(p.font().family(), 8, QFont.Weight.Bold))
+        p.setPen(QColor(tk.danger))
+        p.drawText(QRectF(u_px + 8, v_px - 8, 40, 16), int(Qt.AlignmentFlag.AlignLeft), "z_L")
+        p.setPen(QColor(tk.success))
+        p.drawText(QRectF(y_u_px + 8, y_v_px - 8, 40, 16), int(Qt.AlignmentFlag.AlignLeft), "y_L")
+
+        # Info badge
+        zl_actual = self.z_load_norm * self.z0_system
+        sign_str = "+" if zl_actual.imag >= 0 else "-"
+        badge_text = f"Z_L={zl_actual.real:.1f}{sign_str}j{abs(zl_actual.imag):.1f} Ω | |Γ|={self.gamma_mag:.3f} ∠{self.gamma_ang_deg:.1f}° | ROE={self.vswr:.2f}"
+        p.setFont(QFont(p.font().family(), 8, QFont.Weight.Bold))
+        p.setPen(QPen(QColor(tk.border), 1))
+        p.setBrush(QBrush(QColor(tk.bg_secondary)))
+        badge_rect = QRectF(self.width() - 280 - 15, 8, 280, 20)
+        p.drawRoundedRect(badge_rect, 4, 4)
+        p.setPen(QColor(tk.accent))
+        p.drawText(badge_rect, int(Qt.AlignmentFlag.AlignCenter), badge_text)
+
+
+# ---------------------------------------------------------------------------
+# 16. LinkBudgetPlotWidget (TRS: Power Level Waterfall & Fade Margin)
+# ---------------------------------------------------------------------------
+
+class LinkBudgetPlotWidget(QWidget):
+    """Diagrama de Nivell de Potència del Balanç d'Enllaç (Cascada dBm i marge de desvaniment)."""
+
+    def __init__(self, title: str = "Balanç d'Enllaç (Cascada de Potències)", parent: Optional[QWidget] = None):
+        super().__init__(parent)
+        self.title = title
+        self.waterfall_levels: List[Tuple[str, float]] = []
+        self.noise_floor_dbm: float = -110.0
+        self.sensitivity_dbm: float = -95.0
+        self.fade_margin_db: float = 15.0
+        self.setMinimumHeight(240)
+        self.setAccessibleName(title)
+
+    def set_budget_data(
+        self,
+        waterfall_levels: Sequence[Tuple[str, float]],
+        noise_floor_dbm: float,
+        sensitivity_dbm: float,
+        fade_margin_db: float,
+    ) -> None:
+        """Set link power levels and margin parameters."""
+        self.waterfall_levels = list(waterfall_levels)
+        self.noise_floor_dbm = noise_floor_dbm
+        self.sensitivity_dbm = sensitivity_dbm
+        self.fade_margin_db = fade_margin_db
+        self.update()
+
+    def paintEvent(self, event: Any) -> None:
+        p = QPainter(self)
+        p.setRenderHint(QPainter.Antialiasing, True)
+        tk = current_tokens()
+
+        p.fillRect(self.rect(), QBrush(QColor(tk.bg_primary)))
+
+        # Header Title
+        p.setFont(QFont(p.font().family(), 10, QFont.Weight.Bold))
+        p.setPen(QColor(tk.text_primary))
+        p.drawText(12, 20, self.title)
+
+        ml, mr, mt, mb = 55, 30, 32, 35
+        pw = max(10, self.width() - ml - mr)
+        ph = max(10, self.height() - mt - mb)
+        plot_rect = QRectF(ml, mt, pw, ph)
+
+        p.fillRect(plot_rect, QBrush(QColor(tk.bg_secondary)))
+        p.setPen(QPen(QColor(tk.border), 1))
+        p.drawRect(plot_rect)
+
+        if not self.waterfall_levels:
+            p.setPen(QColor(tk.text_secondary))
+            p.drawText(plot_rect, int(Qt.AlignmentFlag.AlignCenter), "Sin datos de balance de enlace")
+            return
+
+        all_vals = [v for _, v in self.waterfall_levels] + [self.noise_floor_dbm, self.sensitivity_dbm]
+        min_p = min(all_vals) - 10.0
+        max_p = max(all_vals) + 10.0
+
+        def sy(dbm: float) -> float:
+            norm = (dbm - min_p) / max(1.0, max_p - min_p)
+            return mt + ph - norm * ph
+
+        # Grid lines
+        p.setFont(QFont(p.font().family(), 7))
+        step_grid = 20.0
+        start_g = math.ceil(min_p / step_grid) * step_grid
+        curr_g = start_g
+        while curr_g <= max_p:
+            y_g = sy(curr_g)
+            p.setPen(QPen(QColor(tk.border), 0.8, Qt.PenStyle.DotLine))
+            p.drawLine(QPointF(ml, y_g), QPointF(ml + pw, y_g))
+            p.setPen(QColor(tk.text_secondary))
+            p.drawText(QRectF(ml - 48, y_g - 7, 44, 14), int(Qt.AlignmentFlag.AlignRight), f"{int(curr_g)} dBm")
+            curr_g += step_grid
+
+        # Noise Floor guideline
+        y_nf = sy(self.noise_floor_dbm)
+        p.setPen(QPen(QColor(tk.secondary), 1.0, Qt.PenStyle.DashDotLine))
+        p.drawLine(QPointF(ml, y_nf), QPointF(ml + pw, y_nf))
+        p.setPen(QColor(tk.secondary))
+        p.drawText(QRectF(ml + 6, y_nf - 14, 100, 12), int(Qt.AlignmentFlag.AlignLeft), f"N_floor ({self.noise_floor_dbm:.1f} dBm)")
+
+        # Sensitivity guideline
+        y_sens = sy(self.sensitivity_dbm)
+        p.setPen(QPen(QColor(tk.warning), 1.2, Qt.PenStyle.DashLine))
+        p.drawLine(QPointF(ml, y_sens), QPointF(ml + pw, y_sens))
+        p.setPen(QColor(tk.warning))
+        p.drawText(QRectF(ml + 6, y_sens - 14, 100, 12), int(Qt.AlignmentFlag.AlignLeft), f"Sensibilitat ({self.sensitivity_dbm:.1f} dBm)")
+
+        # Stepped waterfall bars
+        n_steps = len(self.waterfall_levels)
+        col_w = pw / float(n_steps)
+        p.setFont(QFont(p.font().family(), 8, QFont.Weight.Bold))
+
+        pts_line: List[QPointF] = []
+        for i, (name, dbm_val) in enumerate(self.waterfall_levels):
+            x_bar = ml + i * col_w
+            y_val = sy(dbm_val)
+            center_x = x_bar + col_w / 2.0
+            pts_line.append(QPointF(center_x, y_val))
+
+            # Vertical bar
+            bar_rect = QRectF(center_x - col_w * 0.35, min(y_val, sy(0.0)), col_w * 0.7, abs(y_val - sy(0.0)))
+            b_col = QColor(tk.accent)
+            b_col.setAlpha(120)
+            p.setBrush(QBrush(b_col))
+            p.setPen(QPen(QColor(tk.accent), 1.5))
+            p.drawRoundedRect(bar_rect, 3, 3)
+
+            # Value label
+            p.setPen(QColor(tk.text_primary))
+            p.drawText(QRectF(center_x - 30, y_val - 16, 60, 14), int(Qt.AlignmentFlag.AlignCenter), f"{dbm_val:.1f}")
+
+            # Step name
+            p.setFont(QFont(p.font().family(), 7))
+            p.setPen(QColor(tk.text_secondary))
+            p.drawText(QRectF(center_x - col_w * 0.48, mt + ph + 4, col_w * 0.96, 26), int(Qt.AlignmentFlag.AlignHCenter | Qt.AlignmentFlag.AlignTop), name)
+
+        # Connection line
+        p.setPen(QPen(QColor(tk.accent), 2.0))
+        for k in range(len(pts_line) - 1):
+            p.drawLine(pts_line[k], pts_line[k + 1])
+
+        # Fade margin bracket on Rx
+        prx_val = next((v for nm, v in self.waterfall_levels if "P_rx" in nm or "Prx" in nm), self.waterfall_levels[-1][1])
+        y_prx = sy(prx_val)
+        margin_col = QColor(tk.success) if self.fade_margin_db >= 0 else QColor(tk.danger)
+        rx_center_x = pts_line[-2].x() if len(pts_line) >= 2 else pts_line[-1].x()
+
+        p.setPen(QPen(margin_col, 2.0))
+        p.drawLine(QPointF(rx_center_x + 20, y_prx), QPointF(rx_center_x + 20, y_sens))
+        p.drawLine(QPointF(rx_center_x + 15, y_prx), QPointF(rx_center_x + 25, y_prx))
+        p.drawLine(QPointF(rx_center_x + 15, y_sens), QPointF(rx_center_x + 25, y_sens))
+
+        p.setFont(QFont(p.font().family(), 8, QFont.Weight.Bold))
+        p.setPen(margin_col)
+        p.drawText(QRectF(rx_center_x + 28, (y_prx + y_sens) / 2.0 - 8, 90, 16), int(Qt.AlignmentFlag.AlignLeft), f"Marge {self.fade_margin_db:+.1f} dB")
+
+        # Info badge
+        status_txt = "VIABLE" if self.fade_margin_db >= 0 else "NO VIABLE"
+        badge_text = f"Estat: {status_txt} | Marge de Desvaniment={self.fade_margin_db:+.1f} dB"
+        p.setPen(QPen(QColor(tk.border), 1))
+        p.setBrush(QBrush(QColor(tk.bg_secondary)))
+        badge_rect = QRectF(self.width() - 260 - 15, 8, 260, 20)
+        p.drawRoundedRect(badge_rect, 4, 4)
+        p.setPen(margin_col)
+        p.drawText(badge_rect, int(Qt.AlignmentFlag.AlignCenter), badge_text)
+
+
+# ---------------------------------------------------------------------------
+# Standalone Vector SVG Generators for TRS Plots (Pure Python)
+# ---------------------------------------------------------------------------
+
+def export_constellation_svg(
+    modulation_kind: str,
+    ideal_points: Sequence[Tuple[str, float, float]],
+    noisy_points: Sequence[Tuple[float, float]],
+    eb_n0_db: float,
+    pb_theoretical: float = 0.0,
+    width: int = 400,
+    height: int = 400,
+) -> str:
+    """Generate standalone vector SVG for I/Q constellation and noisy scatter cloud."""
+    ml, mr, mt, mb = 40, 30, 35, 30
+    w, h = width - ml - mr, height - mt - mb
+    side = min(w, h)
+    cx, cy = ml + w / 2.0, mt + h / 2.0
+    scale_val = 1.6
+    if ideal_points:
+        max_c = max(max(abs(i), abs(q)) for _, i, q in ideal_points)
+        scale_val = max(1.2, max_c * 1.35)
+
+    def sx(i_val: float) -> float:
+        return cx + (i_val / scale_val) * (side / 2.0)
+
+    def sy(q_val: float) -> float:
+        return cy - (q_val / scale_val) * (side / 2.0)
+
+    r_unit = (1.0 / scale_val) * (side / 2.0)
+
+    svg = [
+        f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} {height}" width="{width}" height="{height}" style="background:#1e1e24; font-family:sans-serif;">',
+        f'<text x="12" y="22" fill="#e8eaed" font-size="12" font-weight="bold">Constel·lació I/Q: {modulation_kind} (Eb/N0={eb_n0_db:.1f} dB)</text>',
+        f'<rect x="{cx - side/2.0:.1f}" y="{cy - side/2.0:.1f}" width="{side:.1f}" height="{side:.1f}" fill="#16161a" stroke="#3c4043" stroke-width="1"/>',
+        f'<line x1="{cx - side/2.0:.1f}" y1="{cy:.1f}" x2="{cx + side/2.0:.1f}" y2="{cy:.1f}" stroke="#5f6368" stroke-dasharray="3,3"/>',
+        f'<line x1="{cx:.1f}" y1="{cy - side/2.0:.1f}" x2="{cx:.1f}" y2="{cy + side/2.0:.1f}" stroke="#5f6368" stroke-dasharray="3,3"/>',
+        f'<circle cx="{cx:.1f}" cy="{cy:.1f}" r="{r_unit:.1f}" fill="none" stroke="#3c4043" stroke-dasharray="2,2"/>',
+    ]
+
+    # Noisy points
+    for i_val, q_val in noisy_points:
+        px, py = sx(i_val), sy(q_val)
+        if cx - side / 2.0 <= px <= cx + side / 2.0 and cy - side / 2.0 <= py <= cy + side / 2.0:
+            svg.append(f'<circle cx="{px:.1f}" cy="{py:.1f}" r="2" fill="#1a73e8" fill-opacity="0.45"/>')
+
+    # Ideal points
+    for bits, i_val, q_val in ideal_points:
+        px, py = sx(i_val), sy(q_val)
+        svg.append(f'<circle cx="{px:.1f}" cy="{py:.1f}" r="4.5" fill="#ea4335" stroke="#ffffff" stroke-width="1"/>')
+        ox = 6 if i_val >= 0 else -24
+        oy = -6 if q_val >= 0 else 14
+        svg.append(f'<text x="{px + ox:.1f}" y="{py + oy:.1f}" fill="#ffffff" font-size="9" font-weight="bold">{bits}</text>')
+
+    svg.append("</svg>")
+    return "\n".join(svg)
+
+
+def export_eye_diagram_svg(
+    t_trace: Sequence[float],
+    traces: Sequence[Sequence[float]],
+    alpha: float,
+    eye_height: float,
+    width: int = 500,
+    height: int = 250,
+) -> str:
+    """Generate standalone vector SVG for baseband Eye Diagram."""
+    ml, mr, mt, mb = 45, 30, 32, 28
+    pw, ph = width - ml - mr, height - mt - mb
+    if not traces or not t_trace:
+        return f'<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="{height}"><text x="20" y="30" fill="#999">Sin trazas</text></svg>'
+
+    min_t, max_t = min(t_trace), max(t_trace)
+    max_v = max(1.2, max(max(abs(v) for v in tr) for tr in traces) * 1.1)
+
+    def sx(t_val: float) -> float:
+        return ml + (t_val - min_t) / max(1e-6, max_t - min_t) * pw
+
+    def sy(v_val: float) -> float:
+        return mt + ph / 2.0 - (v_val / max_v) * (ph / 2.0)
+
+    svg = [
+        f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} {height}" width="{width}" height="{height}" style="background:#1e1e24; font-family:sans-serif;">',
+        f'<text x="12" y="20" fill="#e8eaed" font-size="12" font-weight="bold">Diagrama de Ojo (α={alpha:.2f}, Apertura={eye_height*100:.1f}%)</text>',
+        f'<rect x="{ml}" y="{mt}" width="{pw}" height="{ph}" fill="#16161a" stroke="#3c4043" stroke-width="1"/>',
+        f'<line x1="{ml}" y1="{sy(0.0):.1f}" x2="{ml + pw}" y2="{sy(0.0):.1f}" stroke="#5f6368" stroke-dasharray="3,3"/>',
+        f'<line x1="{sx(0.0):.1f}" y1="{mt}" x2="{sx(0.0):.1f}" y2="{mt + ph}" stroke="#ea4335" stroke-dasharray="3,3"/>',
+    ]
+
+    for tr in traces:
+        pts = " ".join(f"{sx(t):.1f},{sy(v):.1f}" for t, v in zip(t_trace, tr))
+        svg.append(f'<polyline points="{pts}" fill="none" stroke="#1a73e8" stroke-width="1.2" stroke-opacity="0.35"/>')
+
+    svg.append("</svg>")
+    return "\n".join(svg)
+
+
+def export_ber_waterfall_svg(
+    curves: Dict[str, Tuple[Sequence[float], Sequence[float], str]],
+    width: int = 500,
+    height: int = 300,
+) -> str:
+    """Generate standalone vector SVG for BER waterfall logarithmic curves."""
+    ml, mr, mt, mb = 55, 30, 32, 30
+    pw, ph = width - ml - mr, height - mt - mb
+    min_eb, max_eb = -2.0, 16.0
+    min_log, max_log = -8.0, 0.0
+
+    def sx(e: float) -> float:
+        return ml + (e - min_eb) / (max_eb - min_eb) * pw
+
+    def sy(b: float) -> float:
+        safe_b = max(1e-12, min(1.0, b))
+        log_b = math.log10(safe_b)
+        norm = (log_b - min_log) / (max_log - min_log)
+        return mt + ph - norm * ph
+
+    svg = [
+        f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} {height}" width="{width}" height="{height}" style="background:#1e1e24; font-family:sans-serif;">',
+        f'<text x="12" y="20" fill="#e8eaed" font-size="12" font-weight="bold">Curvas de Cascada BER (Waterfall)</text>',
+        f'<rect x="{ml}" y="{mt}" width="{pw}" height="{ph}" fill="#16161a" stroke="#3c4043" stroke-width="1"/>',
+    ]
+
+    # Grid
+    for exp in range(int(min_log), int(max_log) + 1):
+        y_pos = mt + ph - (exp - min_log) / (max_log - min_log) * ph
+        svg.append(f'<line x1="{ml}" y1="{y_pos:.1f}" x2="{ml + pw}" y2="{y_pos:.1f}" stroke="#3c4043" stroke-dasharray="2,2"/>')
+        svg.append(f'<text x="{ml - 8}" y="{y_pos + 4:.1f}" fill="#9aa0a6" font-size="9" text-anchor="end">10^{exp}</text>')
+
+    # Shannon limit
+    shannon_x = sx(-1.59)
+    if ml <= shannon_x <= ml + pw:
+        svg.append(f'<line x1="{shannon_x:.1f}" y1="{mt}" x2="{shannon_x:.1f}" y2="{mt + ph}" stroke="#ea4335" stroke-dasharray="4,3"/>')
+        svg.append(f'<text x="{shannon_x + 4:.1f}" y="{mt + 14}" fill="#ea4335" font-size="8" font-weight="bold">Shannon -1.59 dB</text>')
+
+    for name, (eb_vals, ber_vals, hex_col) in curves.items():
+        pts = " ".join(f"{sx(e):.1f},{sy(b):.1f}" for e, b in zip(eb_vals, ber_vals) if min_eb <= e <= max_eb)
+        svg.append(f'<polyline points="{pts}" fill="none" stroke="{hex_col}" stroke-width="2"/>')
+
+    svg.append("</svg>")
+    return "\n".join(svg)
+
+
+def export_smith_chart_svg(
+    z_load_norm: complex,
+    z0: float = 50.0,
+    width: int = 400,
+    height: int = 400,
+) -> str:
+    """Generate standalone vector SVG for Smith Chart and load reflection."""
+    ml, mr, mt, mb = 30, 30, 30, 30
+    w, h = width - ml - mr, height - mt - mb
+    side = min(w, h)
+    cx, cy = ml + w / 2.0, mt + h / 2.0
+    r_unit = side / 2.0 - 4.0
+
+    gamma = (z_load_norm - 1.0) / (z_load_norm + 1.0)
+    mag_g = min(1.0, abs(gamma))
+    u_px = cx + gamma.real * r_unit
+    v_px = cy - gamma.imag * r_unit
+
+    svg = [
+        f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} {height}" width="{width}" height="{height}" style="background:#1e1e24; font-family:sans-serif;">',
+        f'<text x="12" y="20" fill="#e8eaed" font-size="12" font-weight="bold">Carta de Smith (|Γ|={mag_g:.3f})</text>',
+        f'<circle cx="{cx:.1f}" cy="{cy:.1f}" r="{r_unit:.1f}" fill="#16161a" stroke="#3c4043" stroke-width="1.5"/>',
+        f'<line x1="{cx - r_unit:.1f}" y1="{cy:.1f}" x2="{cx + r_unit:.1f}" y2="{cy:.1f}" stroke="#5f6368"/>',
+    ]
+
+    for r_val in [0.2, 0.5, 1.0, 2.0]:
+        uc = r_val / (r_val + 1.0)
+        rho = 1.0 / (r_val + 1.0)
+        svg.append(f'<circle cx="{cx + uc * r_unit:.1f}" cy="{cy:.1f}" r="{rho * r_unit:.1f}" fill="none" stroke="#3c4043" stroke-dasharray="2,2"/>')
+
+    # VSWR circle
+    if mag_g > 1e-4:
+        svg.append(f'<circle cx="{cx:.1f}" cy="{cy:.1f}" r="{mag_g * r_unit:.1f}" fill="none" stroke="#1a73e8" stroke-dasharray="4,3"/>')
+
+    # Vector and marker
+    svg.append(f'<line x1="{cx:.1f}" y1="{cy:.1f}" x2="{u_px:.1f}" y2="{v_px:.1f}" stroke="#ea4335" stroke-width="2"/>')
+    svg.append(f'<circle cx="{u_px:.1f}" cy="{v_px:.1f}" r="4.5" fill="#ea4335" stroke="#ffffff" stroke-width="1"/>')
+    svg.append(f'<text x="{u_px + 7:.1f}" y="{v_px - 4:.1f}" fill="#ffffff" font-size="10" font-weight="bold">z_L</text>')
+    svg.append("</svg>")
+    return "\n".join(svg)
+
+
+def export_link_budget_svg(
+    waterfall_levels: Sequence[Tuple[str, float]],
+    fade_margin_db: float,
+    width: int = 500,
+    height: int = 250,
+) -> str:
+    """Generate standalone vector SVG for Link Budget stepped waterfall."""
+    ml, mr, mt, mb = 55, 30, 32, 35
+    pw, ph = width - ml - mr, height - mt - mb
+    if not waterfall_levels:
+        return f'<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="{height}"><text x="20" y="30" fill="#999">Sin datos</text></svg>'
+
+    vals = [v for _, v in waterfall_levels]
+    min_p, max_p = min(vals) - 10.0, max(vals) + 10.0
+
+    def sy(dbm: float) -> float:
+        norm = (dbm - min_p) / max(1.0, max_p - min_p)
+        return mt + ph - norm * ph
+
+    svg = [
+        f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} {height}" width="{width}" height="{height}" style="background:#1e1e24; font-family:sans-serif;">',
+        f'<text x="12" y="20" fill="#e8eaed" font-size="12" font-weight="bold">Balanç d\'Enllaç (Marge: {fade_margin_db:+.1f} dB)</text>',
+        f'<rect x="{ml}" y="{mt}" width="{pw}" height="{ph}" fill="#16161a" stroke="#3c4043" stroke-width="1"/>',
+    ]
+
+    col_w = pw / float(len(waterfall_levels))
+    for i, (name, dbm_val) in enumerate(waterfall_levels):
+        center_x = ml + (i + 0.5) * col_w
+        y_val = sy(dbm_val)
+        y_zero = sy(0.0)
+        by = min(y_val, y_zero)
+        bh = abs(y_val - y_zero)
+        svg.append(f'<rect x="{center_x - col_w*0.35:.1f}" y="{by:.1f}" width="{col_w*0.7:.1f}" height="{bh:.1f}" fill="#1a73e8" fill-opacity="0.5" stroke="#1a73e8"/>')
+        svg.append(f'<text x="{center_x:.1f}" y="{y_val - 5:.1f}" fill="#ffffff" font-size="9" font-weight="bold" text-anchor="middle">{dbm_val:.1f}</text>')
+
+    svg.append("</svg>")
+    return "\n".join(svg)

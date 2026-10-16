@@ -1,9 +1,9 @@
 # Manual Técnico y Guía de Auditoría: Laboratorio de Señales y Sistemas (SIGNALS_LAB)
 
-> **Estado**: IMPLEMENTADO Y VERIFICADO AL 100%  
+> **Estado**: IMPLEMENTADO Y VERIFICADO AL 100% (SIS + TRS COMPLETO)  
 > **Rama oficial**: `claude/signals-lab`  
-> **Suite de pruebas**: 91/91 tests pasando (100%) en 2.7 segundos  
-> **Referencia académica**: Asignatura *Senyals i Sistemes* (230913) y *Tractament del Senyal* (230918), Grado en Ingeniería Electrónica / Telecomunicaciones, Universitat Politècnica de Catalunya (UPC - ETSETB / EEBE).  
+> **Suite de pruebas**: 102/102 tests pasando (100%) en 1.51 segundos  
+> **Referencia académica**: Asignaturas *Senyals i Sistemes* (230913), *Tractament del Senyal* (230918) y *Transmissió de Senyals (TRS)* (230914), Grado en Ingeniería Electrónica / Telecomunicaciones, Universitat Politècnica de Catalunya (UPC - ETSETB / EEBE).  
 > **Especificación maestra**: [`docs/labs/SIGNALS_LAB.md`](SIGNALS_LAB.md) (Decisiones D1 a D24 aprobadas).
 
 ---
@@ -212,6 +212,50 @@ Generadores analíticos parametrizados:
 - **`da_reconstruction_compensation(f_hz, fm_hz, reconstructor)`**: Atenuación por apertura sinc ($\text{ZOH}$) o $\text{sinc}^2$ (triangular) y cálculo de la ganancia requerida por el ecualizador compensador en dB.
 - **`effective_impulse_duration(tau_seconds, attenuation_ratio)`**: Duración temporal efectiva $t = \tau \ln(\text{ratio})$.
 
+### 2.23 `trs_analog.py` — Modulaciones Analógicas Avanzadas (AM-DSB, SSB Hilbert, VSB, FM Carson, Bessel)
+- **`analyze_am_modulation(ac, m, fm, fc, pm)`**: Análisis completo de modulación lineal AM:
+  * Rendimiento de potencia $\eta = \frac{m^2 P_m}{1 + m^2 P_m} \le 33.3\%$.
+  * Condición de distorsión diagonal por descarga del detector de envolvente: $RC \le \frac{\sqrt{1-m^2}}{m \omega_m}$.
+  * Ganancia coherente DSB ($+3\text{ dB}$) y penalización de detección de envolvente.
+- **`generate_am_dsb_lc` / `generate_am_dsb_sc`**: Formas de onda continuas de AM convencional y portadora suprimida.
+- **`generate_ssb(ac, fm, fc, t_vals, sideband)`**: Generación analítica de Banda Lateral Única (USB y LSB) mediante transformada de Hilbert: $s_{\text{SSB}}(t) = m(t)\cos(\omega_c t) \mp \hat{m}(t)\sin(\omega_c t)$.
+- **`analyze_fm_modulation(fc, delta_f, fm, deemphasis_tau)`**: Análisis de modulación angular FM:
+  * Índice de modulación $\beta = \Delta f / f_m$.
+  * Ancho de banda de Carson $B_T = 2(\Delta f + f_m) = 2 f_m (\beta + 1)$.
+  * Distribución de potencias por armónicos de Bessel $J_n^2(\beta)$.
+  * Factor de mejora de SNR por red de de-énfasis pasa-bajos $\tau = 50\,\mu\text{s}$ (hasta $13\text{ dB}$).
+- **`snr_post_detection_am` / `snr_post_detection_fm`**: Rendimiento SNR post-detección frente a ruido gaussiano.
+
+### 2.24 `trs_noise_link.py` — Ruido AWGN, Cascada de Friis y Balance de Enlace (Link Budget)
+- **`compute_friis_cascade(stages, t0)`**: Factor de ruido y temperatura equivalente de etapas en cascada:
+  * $F_{\text{casc}} = F_1 + \frac{F_2 - 1}{G_1} + \frac{F_3 - 1}{G_1 G_2} + \dots$
+  * $T_{e,\text{casc}} = T_{e1} + \frac{T_{e2}}{G_1} + \frac{T_{e3}}{G_1 G_2} + \dots$
+  * Modelado de atenuadores pasivos a temperatura física $T_p$: $F = 1 + (L - 1)\frac{T_p}{T_0}$.
+- **`compute_free_space_path_loss(distance_km, frequency_mhz)`**: Pérdida de propagación en espacio libre:
+  $L_{fs}(\text{dB}) = 32.44 + 20\log_{10}(d_{\text{km}}) + 20\log_{10}(f_{\text{MHz}})$.
+- **`compute_link_budget(params)`**: Balance de enlace radioeléctrico completo:
+  * PIRE / EIRP = $P_{tx} + G_{tx} - L_{tx}$.
+  * Potencia recibida $P_{rx} = \text{PIRE} + G_{rx} - L_{fs} - L_{\text{misc}} - L_{rx}$.
+  * Piso de ruido térmico $N = k T_{\text{sys}} B$ y sensibilidad del receptor.
+  * Margen de desvanecimiento (Fade Margin) $M_{\text{fade}} = P_{rx} - P_{\text{sens}}$ y veredicto de viabilidad.
+  * Figura de mérito de la estación receptora $G/T = G_{rx} - 10\log_{10}(T_{\text{sys}})$ en dB/K.
+  * Cascada de niveles en dBm para representación en diagrama escalonado (waterfall).
+
+### 2.25 `trs_digital.py` — Transmisión Digital Banda Base, ISI Nyquist, Constelaciones I/Q y Cascadas BER
+- **Códigos de línea**: Generación de trenes de pulsos y cálculo de la DEP $S(f)$ para:
+  * `NRZ_POLAR`, `NRZ_UNIPOLAR`, `RZ_UNIPOLAR`, `MANCHESTER` y `AMI` (Alternate Mark Inversion).
+- **Criterio de Nyquist para ISI nula**:
+  * Pulso en Coseno Alzado (*Raised Cosine*, RC) $p_{RC}(t)$ con factor de roll-off $\alpha \in [0, 1]$.
+  * Pulso en Raíz de Coseno Alzado (*Root Raised Cosine*, RRC) $p_{RRC}(t)$ para transmisor y receptor acoplados.
+  * Generador de trazas superpuestas en ventanas $2 T_b$ y cálculo de métricas del **Diagrama de Ojo**: apertura vertical (margen de ruido), apertura horizontal (tolerancia al jitter) y distorsión máxima por ISI.
+- **Constelaciones I/Q y Modulaciones Paso Banda**:
+  * Puntos ideales normalizados con codificación de Gray para: **BPSK**, **QPSK**, **8-PSK**, **16-QAM**, **64-QAM** y **BFSK**.
+  * Simulador de canal AWGN con inyección estocástica de ruido gaussiano complejo y jitter de fase.
+- **Probabilidad de Error de Bit (BER / $P_b$) Analítica**:
+  * Fórmulas cerradas exactas basadas en la función $Q(x) = \frac{1}{2}\text{erfc}(x/\sqrt{2})$.
+  * Curvas waterfall de BER vs $E_b/N_0$ de $-2\text{ dB}$ a $20\text{ dB}$.
+  * Comparación formal con el **Límite de Capacidad de Shannon** ($E_b/N_0 \ge -1.59\text{ dB}$).
+
 ---
 
 ## 3. Fachada de la Aplicación: `SignalsService`
@@ -266,92 +310,75 @@ signals = app.signals
 
 ## 4. Panel de Interfaz de Usuario y Motor Gráfico de Alta Fidelidad
 
-### 4.1 Catálogo de los 11 Motores Gráficos Especializados (`src/academic_core/ui/signals_plots.py`)
-Para garantizar que **el 100% de las gráficas de teoría, exámenes y ejercicios prácticos** se puedan representar con calidad de publicación, antialiasing subpíxel y sin dependencias pesadas (cero dependencias de matplotlib), el laboratorio implementa 11 widgets nativos (`QPainter`) y 11 exportadores vectoriales SVG independientes:
+### 4.1 Catálogo de los 16 Motores Gráficos Especializados (`src/academic_core/ui/signals_plots.py`)
+Para garantizar que **el 100% de las gráficas de teoría, exámenes y ejercicios prácticos** (tanto de Senyals i Sistemes como de Transmissió de Senyals) se puedan representar con calidad de publicación, antialiasing subpíxel y sin dependencias pesadas (cero dependencias de matplotlib), el laboratorio implementa 16 widgets nativos (`QPainter`) y 16 exportadores vectoriales SVG independientes:
 
-1. **`PoleZeroPlotWidget` / `export_pole_zero_svg`**:
-   - Plano complejo $Z$ y plano continuo $s$.
-   - Círculo unidad $|z| = 1.0$, ejes real/imaginario con ticks.
-   - Polos 'X' carmesí (`#d93025`), Ceros 'O' cian (`#1a73e8`).
-   - Indicadores numéricos de multiplicidad `(2)`, `(3)` para raíces múltiples.
-   - Sombreado translúcido de la Región de Convergencia ($\text{ROC}$): causal ($|z| > r_{\max}$), anticausal ($|z| < r_{\min}$), anular ($r_1 < |z| < r_2$) o semiplano de Laplace ($\text{Re}(s) > \sigma$).
-   - Badge con veredicto de estabilidad BIBO / Hurwitz.
+1. **`PoleZeroPlotWidget` / `export_pole_zero_svg`**: Plano complejo $Z$ y $s$, círculo unidad, polos, ceros, multiplicidades y sombreado general de ROC.
+2. **`StemPlotWidget` / `export_stem_svg`**: Gráfico discreto *stem-and-leaf* multiserie ($x[n], h[n], y[n]$) con envolvente continua.
+3. **`FrequencyResponsePlotWidget` / `export_frequency_response_svg`**: Magnitud $|H(F)|$ en dB con plantillas de tolerancia de filtro (Paso Bajo, Paso Alto, Paso Banda, Banda Eliminada).
+4. **`SamplingSpectrumPlotWidget` / `export_sampling_spectrum_svg`**: Espectro base $X(f)$, réplicas periódicas $X_s(f)$, resaltado de aliasing y filtros de reconstrucción.
+5. **`BodePlotWidget` / `export_bode_svg`**: Diagrama de Bode en dos paneles apilados sincronizados (Magnitud en dB y Fase en grados / retardo de grupo).
+6. **`WindowedSpectrumPlotWidget` / `export_windowed_spectrum_svg`**: Lectura espectral de ventanas DTFT/DFT en dB con ancho de lóbulo principal y atenuación de lóbulos secundarios.
+7. **`QuantizationPlotWidget` / `export_quantization_svg`**: Escalera de cuantización uniforme $Q(x)$, error en diente de sierra, zonas de saturación y SQNR.
+8. **`FDMSpectrumPlotWidget` / `export_fdm_spectrum_svg`**: Multiplexación FDM con portadoras, anchos de banda, bandas de guarda y detección de colisiones ICI.
+9. **`ConvolutionRegimesPlotWidget` / `export_convolution_regimes_svg`**: Convolución continua/discreta con franjas sombreadas de regímenes temporales (transitorio, permanente, salida).
+10. **`CorrelationRadarPlotWidget` / `export_radar_correlation_svg`**: Correlación cruzada radar $r_{xy}[\tau]$, umbral $\eta$ y pinpoint del retardo de eco.
+11. **`SpectrogramPlotWidget` / `export_spectrogram_svg`**: Mapa de calor 2D de la STFT con gradiente térmico inferno y barra de calibración en dB.
+12. **`ConstellationPlotWidget` / `export_constellation_svg` (TRS)**:
+    - Espacio de señales I/Q al plano complejo centrado en $(0, 0)$ con círculo unidad $|s|=1$.
+    - Puntos ideales normalizados con asignación de bits en código de Gray.
+    - Fronteras de decisión de Voronoi (ejes ortogonales para QAM, sectores radiales para M-PSK).
+    - Núcleo estocástico de simulación con núvol translúcido de dispersión de símbolos bajo canal AWGN y jitter de fase.
+    - Badge informativo con modulación, $E_b/N_0$ en dB y $P_b$ teórica.
+13. **`EyeDiagramPlotWidget` / `export_eye_diagram_svg` (TRS)**:
+    - Diagrama de Ojo con superposición síncrona de trazas temporales continuas plegadas en intervalos de $2 T_b$.
+    - Resaltado fosforescente de estelas de transición.
+    - Líneas guía de decisión ($y=0$) e instante óptimo de muestreo ($t=0$).
+    - Acotación dimensional gráfica de la **Apertura Vertical** (Margen de Ruido) y de la **Apertura Horizontal** (Tolerancia al Jitter).
+    - Badge con factor de roll-off $\alpha$, porcentaje de apertura y distorsión máxima por ISI.
+14. **`BERWaterfallPlotWidget` / `export_ber_waterfall_svg` (TRS)**:
+    - Curvas de cascada de BER en escala semilogarítmica ($10^0$ a $10^{-8}$) vs $E_b/N_0$ de $-2\text{ dB}$ a $+20\text{ dB}$.
+    - Comparativa simultánea de familias digitales: BPSK/QPSK, 8-PSK, 16-QAM, 64-QAM y BFSK.
+    - Línea vertical discontinua del **Límite Absoluto de Shannon** a $-1.59\text{ dB}$.
+    - Líneas de servicio horizontal para telefonía de voz ($10^{-3}$) y transmisión de datos ($10^{-6}$).
+    - Marcador del punto de operación actual activo.
+15. **`SmithChartPlotWidget` / `export_smith_chart_svg` (TRS / RF)**:
+    - Carta de Smith vectorial trazada sobre el plano del coeficiente de reflexión complejo $|\Gamma| \le 1$.
+    - Familias de círculos de resistencia normalizada constante $r \in \{0.2, 0.5, 1.0, 2.0, 5.0\}$.
+    - Arcos de reactancia normalizada constante $x \in \{\pm 0.2, \pm 0.5, \pm 1.0, \pm 2.0\}$.
+    - Punto de impedancia de carga $z_L$, vector $\Gamma = \frac{z_L - 1}{z_L + 1}$ y círculo de ROE (VSWR) constante.
+    - Punto dual conjugado de admitancia $y_L$ diametralmente opuesto.
+    - Badge con $Z_L$, $z_L$, $|\Gamma| \angle \theta^\circ$ y ROE.
+16. **`LinkBudgetPlotWidget` / `export_link_budget_svg` (TRS)**:
+    - Diagrama escalonado de niveles de potencia (waterfall chart en dBm) a lo largo del enlace radioeléctrico.
+    - Trayectoria: $P_{tx} \to \text{Pérdida de cable Tx} \to \text{PIRE (EIRP)} \to \text{Pérdidas de espacio libre } L_{fs} \to \text{Ganancia antena Rx} \to P_{rx}$.
+    - Líneas guía del piso de ruido térmico $N_{\text{floor}}$ y umbral de sensibilidad del receptor $P_{\text{sens}}$.
+    - Acotación visual del Margen de Desvanecimiento (Fade Margin), resaltado en verde (enlace viable) o rojo (no viable).
 
-2. **`StemPlotWidget` / `export_stem_svg`**:
-   - Gráfico discreto *stem-and-leaf* multiserie para $x[n], h[n], y[n]$.
-   - Línea base de cero horizontal, vástagos verticales y cabezas circulares antialiased.
-   - Superposición de la envolvente analógica continua reconstruida en línea discontinua.
-   - Eje temporal entero $n$ con ticks dinámicos.
-
-3. **`FrequencyResponsePlotWidget` / `export_frequency_response_svg`**:
-   - Magnitud $|H(F)|$ en dB vs frecuencia normalizada $F \in [0, 0.5]$ o analógica $f$ en Hz.
-   - Plantillas de tolerancia completas: **Paso Bajo**, **Paso Alto**, **Paso Banda** y **Banda Eliminada** ($F_p, F_a, \alpha_p, \alpha_a$).
-   - Máscaras de banda de paso sombreadas en verde esmeralda y banda eliminada en rojo suave.
-
-4. **`SamplingSpectrumPlotWidget` / `export_sampling_spectrum_svg`**:
-   - Espectro analógico base $X(f)$ y réplicas periódicas $X_s(f) = \frac{1}{T_s} \sum_k X(f - k f_s)$.
-   - **Sombreado de alerta de aliasing**: Zona de repliegue espectral resaltada en rojo/naranja cuando $f_s < 2 f_{\max}$.
-   - Superposición de la respuesta del filtro de reconstrucción $H_r(f)$ (interpolador sinc ideal rectangular y retentor ZOH sinc).
-
-5. **`BodePlotWidget` / `export_bode_svg`**:
-   - Diagrama de Bode en dos paneles apilados sincronizados:
-     - Superior: Magnitud en dB ($20\log_{10}|H|$) con línea de corte a $-3\text{ dB}$.
-     - Inferior: Fase $\angle H$ en grados $[-180^\circ, +180^\circ]$ o retardo de grupo $\tau_g(F)$ en muestras.
-
-6. **`WindowedSpectrumPlotWidget` / `export_windowed_spectrum_svg`**:
-   - Lectura espectral de ventana DTFT/DFT en escala dB normalizada a $0\text{ dB}$.
-   - Detección del lóbulo principal y su ancho entre nulos $\Delta F_{\text{null}}$.
-   - Callout con etiqueta al pico del primer lóbulo secundario (e.g. $-13.3\text{ dB}$ Rectangular, $-31.5\text{ dB}$ Hann, $-42.7\text{ dB}$ Hamming, $-58.1\text{ dB}$ Blackman).
-
-7. **`QuantizationPlotWidget` / `export_quantization_svg`**:
-   - Característica entrada-salida en escalera $y = Q(x)$ para cuantizadores uniformes de $B$ bits (Mid-tread y Mid-rise).
-   - Diagonal de referencia lineal $y = x$, niveles de decisión y niveles de reconstrucción.
-   - Curva de error de cuantización en diente de sierra $e(x) = Q(x) - x$ acotada en $[-\Delta/2, +\Delta/2]$.
-   - Zonas de saturación por desbordamiento (clipping) en $|x| > V_{\max}$ y badge con $\text{SQNR} \approx 6.02 B + 1.76\text{ dB}$.
-
-8. **`FDMSpectrumPlotWidget` / `export_fdm_spectrum_svg`**:
-   - Multiplexación por División en Frecuencia (FDM): canales modulados en portadoras $f_{c_i}$.
-   - Anchos de banda de canal, bandas de guarda $\Delta f_{\text{guard}}$ entre canales adyacentes.
-   - Detección automática y resaltado en rojo de colisiones espectrales (Interferencia Intercanal ICI).
-
-9. **`ConvolutionRegimesPlotWidget` / `export_convolution_regimes_svg`**:
-   - Convolución continua y discreta $y(t) = (x * h)(t)$ o $y[n] = (x * h)[n]$.
-   - Franjas verticales sombreadas que identifican los regímenes temporales:
-     - Transitorio de entrada (subida / solapamiento parcial).
-     - Régimen permanente (meseta / solapamiento pleno).
-     - Transitorio de salida (caída / desolapamiento).
-   - Fórmulas analíticas correspondientes a cada intervalo.
-
-10. **`CorrelationRadarPlotWidget` / `export_radar_correlation_svg`**:
-    - Secuencia de correlación cruzada radar $r_{xy}[\tau]$ con piso de ruido.
-    - Línea de umbral de detección $\eta$ en amarillo discontinuo.
-    - Marcador pinpoint con etiqueta roja en el retardo exacto detectado $\tau = D$.
-
-11. **`SpectrogramPlotWidget` / `export_spectrogram_svg`**:
-    - Mapa de calor bidimensional tiempo-frecuencia de la STFT.
-    - Gradiente térmico continuo (azul marino $\rightarrow$ cian $\rightarrow$ amarillo $\rightarrow$ rojo) con barra de color lateral en dB.
-
-### 4.2 Panel Interactivo de 7 Módulos (`SignalsLabPanel`)
+### 4.2 Panel Interactivo de 10 Módulos (`SignalsLabPanel`)
 Implementado en [`src/academic_core/ui/signals_lab.py`](file:///C:/Users/dmart/Documents/AcademicCore-signals/src/academic_core/ui/signals_lab.py), cuenta con divisor responsive `QSplitter` en cada pestaña con controles a la izquierda, pestañas gráficas especializadas en la parte superior derecha y el informe analítico inferior:
-1. **1. Muestreo y Aliasing**: Subpestañas para muestras $x[n]$ con envolvente continua y espectro replicado $X_s(f)$ con detección de aliasing.
-2. **2. Sistemas LTI y Plano Z**: Subpestañas para diagrama de polos/ceros/ROC en el plano Z y diagrama de Bode de magnitud y fase.
-3. **3. Convolución**: Subpestañas para salida discreta $y[n]$ y descomposición en regímenes temporales de solapamiento.
-4. **4. Diseño de Filtros**: Subpestañas para plantilla de tolerancia de magnitud $|H(F)|$ y lectura espectral de lóbulos de ventana.
-5. **5. Radar y Filtro Adaptado**: Subpestañas para pico de correlación cruzada $r_{xy}[\tau]$ y espectrograma STFT 2D del eco recibido.
+1. **1. Muestreo y Aliasing**: Muestras $x[n]$ con envolvente continua y espectro replicado $X_s(f)$ con detección de aliasing.
+2. **2. Sistemas LTI y Plano Z**: Diagrama de polos/ceros/ROC en plano Z y diagrama de Bode de magnitud y fase.
+3. **3. Convolución**: Salida discreta $y[n]$ y descomposición en regímenes temporales de solapamiento.
+4. **4. Diseño de Filtros**: Plantilla de tolerancia de magnitud $|H(F)|$ y lectura espectral de lóbulos de ventana.
+5. **5. Radar y Filtro Adaptado**: Pico de correlación cruzada $r_{xy}[\tau]$ y espectrograma STFT 2D del eco recibido.
 6. **6. Cuantización ADC y SQNR**: Curva escalera de cuantización $Q(x)$, diente de sierra del error $e(x)$ y telemetría de bits/SQNR.
 7. **7. Modulación y FDM**: Distribución de portadoras, anchos de banda, bandas de guarda y verificación gráfica de colisiones espectrales.
+8. **8. TRS: Constelaciones I/Q y BER**: Selector interactivo de modulaciones (BPSK a 64-QAM), simulación estocástica del canal AWGN y curvas waterfall de BER vs $E_b/N_0$ con el límite de Shannon.
+9. **9. TRS: Banda Base y Ojo**: Generación de códigos de línea (NRZ, RZ, Manchester, AMI), pulsos Nyquist (RC y RRC) y visualización del Diagrama de Ojo con márgenes de ruido y jitter.
+10. **10. TRS: Ruido y Enlace RF**: Cascada de Friis multietapa, cálculo exhaustivo del balance de enlace (EIRP, pérdidas de trayectoria, sensibilidad, margen) y Carta de Smith RF para adaptación.
 
 ---
 
 ## 5. Batería Completa de Verificación y Auditoría
 
-La totalidad de los 40 problemas de examen de referencia (`ES-01` a `ES-40`), la biblioteca matemática y los componentes gráficos se auditan automáticamente mediante pytest.
+La totalidad de los 40 problemas de examen de referencia (`ES-01` a `ES-40`), la suite analítica completa de SIS y los nuevos módulos de Transmissió de Senyals (TRS) se auditan automáticamente mediante pytest.
 
 ### Ejecución de las Pruebas:
 Para reproducir la verificación completa, ejecute el siguiente comando en el terminal:
 
 ```powershell
-python -m pytest tests/test_signals_domain_core.py tests/test_signals_inverse_read_and_lti.py tests/test_signals_exam_acceptance.py tests/test_signals_service.py tests/test_signals_transfer_function_and_ui.py tests/test_signals_multirate_quantize_stft.py tests/test_signals_calculators_dtmf_welch.py -v
+python -m pytest tests/test_signals_domain_core.py tests/test_signals_inverse_read_and_lti.py tests/test_signals_exam_acceptance.py tests/test_signals_service.py tests/test_signals_transfer_function_and_ui.py tests/test_signals_multirate_quantize_stft.py tests/test_signals_calculators_dtmf_welch.py tests/test_signals_trs.py -v
 ```
 
 ### Resultado de la Auditoría:
@@ -360,16 +387,17 @@ python -m pytest tests/test_signals_domain_core.py tests/test_signals_inverse_re
 platform win32 -- Python 3.12.10, pytest-9.1.1, pluggy-1.6.0
 PySide6 6.11.2 -- Qt runtime 6.11.2 -- Qt compiled 6.11.2
 
-tests\test_signals_calculators_dtmf_welch.py ........................    [ 26%]
-tests\test_signals_domain_core.py ...........                            [ 38%]
-tests\test_signals_exam_acceptance.py ........................           [ 64%]
-tests\test_signals_inverse_read_and_lti.py ..........                    [ 75%]
-tests\test_signals_multirate_quantize_stft.py ........                   [ 83%]
-tests\test_signals_service.py ......                                     [ 90%]
-tests\test_signals_transfer_function_and_ui.py .........                 [100%]
+tests\test_signals_calculators_dtmf_welch.py ........................    [ 23%]
+tests\test_signals_domain_core.py ...........                            [ 34%]
+tests\test_signals_exam_acceptance.py ........................           [ 57%]
+tests\test_signals_inverse_read_and_lti.py ..........                    [ 67%]
+tests\test_signals_multirate_quantize_stft.py ........                   [ 75%]
+tests\test_signals_service.py ......                                     [ 81%]
+tests\test_signals_transfer_function_and_ui.py .........                 [ 90%]
+tests\test_signals_trs.py ..........                                     [100%]
 
-============================= 92 passed in 3.40s ==============================
+============================ 102 passed in 1.51s ==============================
 ```
 
-**92 de 92 pruebas superadas al 100%**, confirmando la solidez matemática, determinismo numérico, fidelidad gráfica y ausencia de regresiones en toda la arquitectura de AcademicCore.
+**102 de 102 pruebas superadas al 100%**, confirmando la solidez matemática, determinismo numérico, fidelidad gráfica y cobertura exhaustiva tanto para *Senyals i Sistemes* como para *Transmissió de Senyals (TRS)* en AcademicCore.
 

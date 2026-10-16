@@ -20,6 +20,7 @@ import math
 from typing import Any, List, Optional, Tuple
 
 from PySide6.QtCore import Qt
+from PySide6.QtGui import QColor
 from PySide6.QtWidgets import (
     QComboBox,
     QDoubleSpinBox,
@@ -52,15 +53,49 @@ from academic_core.domain.engineering.signals.stft import compute_spectrogram, c
 from academic_core.domain.engineering.signals.template import FilterTemplate, FilterType
 from academic_core.domain.engineering.signals.transfer_function import TransferFunctionZ
 from academic_core.domain.engineering.signals.windows import WindowKind
+from academic_core.domain.engineering.signals.trs_analog import (
+    AMReport,
+    FMReport,
+    analyze_am_modulation,
+    analyze_fm_modulation,
+)
+from academic_core.domain.engineering.signals.trs_digital import (
+    ConstellationPoint,
+    EyeDiagramData,
+    LineCodeType,
+    ModulationKind,
+    compute_ber,
+    compute_ber_curve,
+    compute_line_code_psd,
+    generate_eye_diagram_traces,
+    generate_line_code_waveform,
+    get_constellation_ideal_points,
+    shannon_spectral_efficiency,
+    simulate_noisy_constellation,
+)
+from academic_core.domain.engineering.signals.trs_noise_link import (
+    FriisCascadeReport,
+    LinkBudgetParameters,
+    LinkBudgetReport,
+    StageNoise,
+    compute_free_space_path_loss,
+    compute_friis_cascade,
+    compute_link_budget,
+)
 from academic_core.ui.signals_plots import (
+    BERWaterfallPlotWidget,
     BodePlotWidget,
+    ConstellationPlotWidget,
     ConvolutionRegimesPlotWidget,
     CorrelationRadarPlotWidget,
+    EyeDiagramPlotWidget,
     FDMSpectrumPlotWidget,
     FrequencyResponsePlotWidget,
+    LinkBudgetPlotWidget,
     PoleZeroPlotWidget,
     QuantizationPlotWidget,
     SamplingSpectrumPlotWidget,
+    SmithChartPlotWidget,
     SpectrogramPlotWidget,
     StemPlotWidget,
     WindowedSpectrumPlotWidget,
@@ -86,7 +121,7 @@ class SignalsLabPanel(QWidget):
         header.setStyleSheet("font-size: 16px; font-weight: bold; color: #1a73e8; margin-bottom: 4px;")
         main_layout.addWidget(header)
 
-        # Tabs for laboratory experiments (7 comprehensive modules)
+        # Tabs for laboratory experiments (10 comprehensive modules: 7 SIS + 3 TRS)
         self.tabs = QTabWidget()
         self.tabs.addTab(self._create_sampling_tab(), "1. Muestreo y Aliasing")
         self.tabs.addTab(self._create_lti_zplane_tab(), "2. Sistemas LTI y Plano Z")
@@ -95,6 +130,9 @@ class SignalsLabPanel(QWidget):
         self.tabs.addTab(self._create_radar_tab(), "5. Radar y Filtro Adaptado")
         self.tabs.addTab(self._create_quantization_tab(), "6. Cuantización ADC")
         self.tabs.addTab(self._create_fdm_tab(), "7. Modulación y FDM")
+        self.tabs.addTab(self._create_trs_constellation_tab(), "8. TRS: Constelaciones I/Q y BER")
+        self.tabs.addTab(self._create_trs_eye_tab(), "9. TRS: Banda Base y Ojo")
+        self.tabs.addTab(self._create_trs_noise_link_tab(), "10. TRS: Ruido y Enlace RF")
 
         main_layout.addWidget(self.tabs)
 
@@ -106,6 +144,9 @@ class SignalsLabPanel(QWidget):
         self._run_radar_detection()
         self._run_quantization()
         self._run_fdm()
+        self._run_trs_constellation()
+        self._run_trs_eye()
+        self._run_trs_noise_link()
 
     # ---------------------------------------------------------------------------
     # Tab 1: Muestreo y Aliasing (Stem + Replicated Spectrum Xs(f))
@@ -844,3 +885,448 @@ class SignalsLabPanel(QWidget):
                 ("Ch 3", self.spin_fc3.value(), self.spin_b3.value(), None),
             ]
             self.plot_fdm.set_channels(ch_data)
+
+    # ---------------------------------------------------------------------------
+    # Tab 8: TRS Constelaciones I/Q y Curvas de BER (Waterfall)
+    # ---------------------------------------------------------------------------
+    def _create_trs_constellation_tab(self) -> QWidget:
+        w = QWidget()
+        lay = QHBoxLayout(w)
+
+        ctrl_box = QGroupBox("Parámetros Modulación Digital TRS")
+        ctrl_lay = QVBoxLayout(ctrl_box)
+
+        ctrl_lay.addWidget(QLabel("Modulación Digital:"))
+        self.combo_trs_mod = QComboBox()
+        self.combo_trs_mod.addItems(["QPSK", "BPSK", "8-PSK", "16-QAM", "64-QAM", "BFSK"])
+        self.combo_trs_mod.currentIndexChanged.connect(self._run_trs_constellation)
+        ctrl_lay.addWidget(self.combo_trs_mod)
+
+        ctrl_lay.addWidget(QLabel("Eb/N0 (dB):"))
+        self.spin_trs_ebn0 = QDoubleSpinBox()
+        self.spin_trs_ebn0.setRange(-2.0, 25.0)
+        self.spin_trs_ebn0.setValue(9.0)
+        self.spin_trs_ebn0.setSingleStep(0.5)
+        self.spin_trs_ebn0.valueChanged.connect(self._run_trs_constellation)
+        ctrl_lay.addWidget(self.spin_trs_ebn0)
+
+        ctrl_lay.addWidget(QLabel("Jitter de Fase (°):"))
+        self.spin_trs_jitter = QDoubleSpinBox()
+        self.spin_trs_jitter.setRange(0.0, 15.0)
+        self.spin_trs_jitter.setValue(0.0)
+        self.spin_trs_jitter.setSingleStep(0.5)
+        self.spin_trs_jitter.valueChanged.connect(self._run_trs_constellation)
+        ctrl_lay.addWidget(self.spin_trs_jitter)
+
+        ctrl_lay.addWidget(QLabel("Símbolos Simulados:"))
+        self.spin_trs_syms = QSpinBox()
+        self.spin_trs_syms.setRange(100, 2000)
+        self.spin_trs_syms.setValue(600)
+        self.spin_trs_syms.setSingleStep(100)
+        self.spin_trs_syms.valueChanged.connect(self._run_trs_constellation)
+        ctrl_lay.addWidget(self.spin_trs_syms)
+
+        btn_eval = QPushButton("Simular Canal y Recalcular")
+        btn_eval.clicked.connect(self._run_trs_constellation)
+        ctrl_lay.addWidget(btn_eval)
+        ctrl_lay.addStretch(1)
+
+        right_splitter = QSplitter(Qt.Orientation.Vertical)
+        plot_tabs = QTabWidget()
+        self.plot_trs_constellation = ConstellationPlotWidget("Diagrama de Constelación I/Q")
+        self.plot_trs_ber = BERWaterfallPlotWidget("Curvas de Cascada BER (Waterfall)")
+        plot_tabs.addTab(self.plot_trs_constellation, "Constelación I/Q")
+        plot_tabs.addTab(self.plot_trs_ber, "Curvas BER vs Eb/N0")
+
+        self.txt_trs_const_res = QTextBrowser()
+        right_splitter.addWidget(plot_tabs)
+        right_splitter.addWidget(self.txt_trs_const_res)
+        right_splitter.setStretchFactor(0, 3)
+        right_splitter.setStretchFactor(1, 2)
+
+        lay.addWidget(ctrl_box, 1)
+        lay.addWidget(right_splitter, 2)
+        return w
+
+    def _run_trs_constellation(self) -> None:
+        if not hasattr(self, "combo_trs_mod"):
+            return
+
+        mod_str = self.combo_trs_mod.currentText()
+        kind_map = {
+            "BPSK": ModulationKind.BPSK,
+            "QPSK": ModulationKind.QPSK,
+            "8-PSK": ModulationKind.PSK8,
+            "16-QAM": ModulationKind.QAM16,
+            "64-QAM": ModulationKind.QAM64,
+            "BFSK": ModulationKind.BFSK,
+        }
+        kind = kind_map.get(mod_str, ModulationKind.QPSK)
+        ebn0_db = self.spin_trs_ebn0.value()
+        jitter_deg = self.spin_trs_jitter.value()
+        n_syms = self.spin_trs_syms.value()
+
+        ideal_pts = get_constellation_ideal_points(kind)
+        noisy_pts = simulate_noisy_constellation(
+            kind=kind,
+            eb_n0_db=ebn0_db,
+            num_symbols=n_syms,
+            phase_jitter_deg=jitter_deg,
+            seed=42,
+        )
+        pb = compute_ber(kind, ebn0_db)
+
+        # Update Constellation Plot
+        if hasattr(self, "plot_trs_constellation"):
+            pts_tuple = [(p.bits, p.i, p.q) for p in ideal_pts]
+            self.plot_trs_constellation.set_constellation_data(
+                modulation_kind=mod_str,
+                ideal_points=pts_tuple,
+                noisy_points=noisy_pts,
+                eb_n0_db=ebn0_db,
+                pb_theoretical=pb,
+            )
+
+        # Update BER Waterfall Plot
+        if hasattr(self, "plot_trs_ber"):
+            eb_range = [-2.0 + 0.5 * k for k in range(37)]  # -2 to 16 dB
+            colors = {
+                ModulationKind.BPSK: ("BPSK / QPSK", QColor(26, 115, 232)),
+                ModulationKind.PSK8: ("8-PSK", QColor(0, 180, 216)),
+                ModulationKind.QAM16: ("16-QAM", QColor(244, 180, 0)),
+                ModulationKind.QAM64: ("64-QAM", QColor(234, 67, 53)),
+                ModulationKind.BFSK: ("BFSK", QColor(15, 157, 88)),
+            }
+            for m_k, (nm, col) in colors.items():
+                curve_ber = compute_ber_curve(m_k, eb_range)
+                self.plot_trs_ber.set_curve(nm, eb_range, curve_ber, col)
+            self.plot_trs_ber.set_active_operating_point(mod_str, ebn0_db)
+
+        # Bits per symbol and spectral efficiency
+        k_bits = {"BPSK": 1, "QPSK": 2, "8-PSK": 3, "16-QAM": 4, "64-QAM": 6, "BFSK": 1}.get(mod_str, 2)
+        es_n0_db = ebn0_db + 10.0 * math.log10(k_bits)
+        shannon_eta = shannon_spectral_efficiency(ebn0_db)
+
+        html_out = [
+            f"<h3>Análisis de Modulación Digital TRS: {mod_str}</h3>",
+            f"<p><b>Probabilidad de Error de Bit Teórica (Pb / BER)</b>: <span style='color: #1a73e8; font-weight: bold; font-size: 15px;'>{pb:.3e}</span></p>",
+            f"<p><b>Eficiencia Espectral Máxima</b>: <b>{k_bits} bit/s/Hz</b> | <b>Es/N0</b>: <b>{es_n0_db:.2f} dB</b> (k = {k_bits} bits/símbolo)</p>",
+            f"<p><b>Capacidad de Shannon Teórica</b>: <b>{shannon_eta:.2f} bit/s/Hz</b> a Eb/N0 = {ebn0_db:.1f} dB (Límite absoluto: -1.59 dB)</p>",
+            "<hr>",
+            "<h4>Propiedades de la Constelación:</h4>",
+            "<ul>",
+            f"<li><b>Número de símbolos M</b>: {2**k_bits if mod_str != 'BFSK' else 2}</li>",
+            f"<li><b>Codificación de bits</b>: Gray (símbolos adyacentes difieren en solo 1 bit)</li>",
+            f"<li><b>Degradación por Jitter de Fase</b>: {jitter_deg:.1f}°</li>",
+            "</ul>",
+        ]
+        self.txt_trs_const_res.setHtml("".join(html_out))
+
+    # ---------------------------------------------------------------------------
+    # Tab 9: TRS Banda Base y Diagrama de Ojo
+    # ---------------------------------------------------------------------------
+    def _create_trs_eye_tab(self) -> QWidget:
+        w = QWidget()
+        lay = QHBoxLayout(w)
+
+        ctrl_box = QGroupBox("Parámetros Banda Base y Pulso")
+        ctrl_lay = QVBoxLayout(ctrl_box)
+
+        ctrl_lay.addWidget(QLabel("Código de Línea:"))
+        self.combo_trs_line_code = QComboBox()
+        self.combo_trs_line_code.addItems(["NRZ-Polar", "NRZ-Unipolar", "RZ-Unipolar", "Manchester", "AMI"])
+        self.combo_trs_line_code.currentIndexChanged.connect(self._run_trs_eye)
+        ctrl_lay.addWidget(self.combo_trs_line_code)
+
+        ctrl_lay.addWidget(QLabel("Forma de Pulso Nyquist:"))
+        self.combo_trs_pulse = QComboBox()
+        self.combo_trs_pulse.addItems(["Coseno Alzado (RC)", "Raíz Coseno Alzado (RRC)"])
+        self.combo_trs_pulse.currentIndexChanged.connect(self._run_trs_eye)
+        ctrl_lay.addWidget(self.combo_trs_pulse)
+
+        ctrl_lay.addWidget(QLabel("Factor de Roll-off (α):"))
+        self.spin_trs_alpha = QDoubleSpinBox()
+        self.spin_trs_alpha.setRange(0.0, 1.0)
+        self.spin_trs_alpha.setValue(0.35)
+        self.spin_trs_alpha.setSingleStep(0.05)
+        self.spin_trs_alpha.valueChanged.connect(self._run_trs_eye)
+        ctrl_lay.addWidget(self.spin_trs_alpha)
+
+        ctrl_lay.addWidget(QLabel("Tasa de Bit Rb (kbps):"))
+        self.spin_trs_rb = QDoubleSpinBox()
+        self.spin_trs_rb.setRange(1.0, 1000.0)
+        self.spin_trs_rb.setValue(100.0)
+        self.spin_trs_rb.setSingleStep(10.0)
+        self.spin_trs_rb.valueChanged.connect(self._run_trs_eye)
+        ctrl_lay.addWidget(self.spin_trs_rb)
+
+        btn_eval = QPushButton("Generar y Recalcular")
+        btn_eval.clicked.connect(self._run_trs_eye)
+        ctrl_lay.addWidget(btn_eval)
+        ctrl_lay.addStretch(1)
+
+        right_splitter = QSplitter(Qt.Orientation.Vertical)
+        plot_tabs = QTabWidget()
+        self.plot_trs_eye = EyeDiagramPlotWidget("Diagrama de Ojo (Eye Diagram)")
+        self.plot_trs_line_code = StemPlotWidget("Forma de Onda del Código de Línea x(t)")
+        plot_tabs.addTab(self.plot_trs_eye, "Diagrama de Ojo")
+        plot_tabs.addTab(self.plot_trs_line_code, "Forma de Onda de Bits")
+
+        self.txt_trs_eye_res = QTextBrowser()
+        right_splitter.addWidget(plot_tabs)
+        right_splitter.addWidget(self.txt_trs_eye_res)
+        right_splitter.setStretchFactor(0, 3)
+        right_splitter.setStretchFactor(1, 2)
+
+        lay.addWidget(ctrl_box, 1)
+        lay.addWidget(right_splitter, 2)
+        return w
+
+    def _run_trs_eye(self) -> None:
+        if not hasattr(self, "combo_trs_line_code"):
+            return
+
+        code_str = self.combo_trs_line_code.currentText()
+        code_map = {
+            "NRZ-Polar": LineCodeType.NRZ_POLAR,
+            "NRZ-Unipolar": LineCodeType.NRZ_UNIPOLAR,
+            "RZ-Unipolar": LineCodeType.RZ_UNIPOLAR,
+            "Manchester": LineCodeType.MANCHESTER,
+            "AMI": LineCodeType.AMI,
+        }
+        c_type = code_map.get(code_str, LineCodeType.NRZ_POLAR)
+        pulse_str = "rc" if "Coseno Alzado (RC)" in self.combo_trs_pulse.currentText() else "rrc"
+        alpha = self.spin_trs_alpha.value()
+        rb_kbps = self.spin_trs_rb.value()
+        rb_hz = rb_kbps * 1000.0
+
+        # Bit sequence for test
+        test_bits = [1, 0, 1, 1, 0, 0, 1, 0, 1, 0, 1, 1, 0, 1, 0, 0, 1, 1, 1, 0]
+        t_vals, v_vals = generate_line_code_waveform(test_bits, code=c_type, samples_per_bit=16, amplitude=1.0)
+
+        # Eye diagram
+        eye_data = generate_eye_diagram_traces(
+            bits=None,
+            t_sym=1.0,
+            alpha=alpha,
+            samples_per_symbol=32,
+            num_traces=36,
+            pulse_type=pulse_str,
+        )
+
+        if hasattr(self, "plot_trs_eye"):
+            self.plot_trs_eye.set_eye_data(
+                t_trace=eye_data.t_trace,
+                traces=eye_data.traces,
+                alpha=alpha,
+                eye_height=eye_data.eye_height,
+                eye_width=eye_data.eye_width,
+                max_isi=eye_data.max_isi_distortion,
+            )
+
+        if hasattr(self, "plot_trs_line_code"):
+            # Sample discrete points
+            indices = list(range(len(test_bits)))
+            sampled_vals = [1.0 if b else 0.0 for b in test_bits]
+            self.plot_trs_line_code.set_discrete_series(
+                name="x[n] Bits",
+                n_indices=indices,
+                values=sampled_vals,
+                color=QColor(26, 115, 232),
+                envelope_curve=(t_vals[:len(test_bits) * 16], v_vals[:len(test_bits) * 16]),
+            )
+
+        bw_nyquist = (1.0 + alpha) * (rb_hz / 2.0)
+        bw_min = rb_hz / 2.0
+
+        html_out = [
+            f"<h3>Transmisión Digital Banda Base: {code_str}</h3>",
+            f"<p><b>Apertura Vertical del Ojo (Margen de Ruido)</b>: <span style='color: #188038; font-weight: bold; font-size: 15px;'>{eye_data.eye_height * 100:.1f}%</span></p>",
+            f"<p><b>Distorsión Máxima por ISI Residual</b>: <b>{eye_data.max_isi_distortion * 100:.1f}%</b> | <b>Tolerancia al Jitter</b>: <b>{eye_data.eye_width * 100:.1f}%</b></p>",
+            f"<p><b>Ancho de Banda de Transmisión B</b>: <b>{bw_nyquist / 1000.0:.2f} kHz</b> (Nyquist mínimo: {bw_min / 1000.0:.2f} kHz con α={alpha:.2f})</p>",
+            "<hr>",
+            "<h4>Características del Código de Línea:</h4>",
+            "<ul>",
+            f"<li><b>Nivel de Continua (DC)</b>: {'Nulo (transparente)' if c_type in (LineCodeType.NRZ_POLAR, LineCodeType.MANCHESTER, LineCodeType.AMI) else 'Presente'}</li>",
+            f"<li><b>Extracción de Sincronismo de Reloj</b>: {'Excelente (transiciones garantizadas)' if c_type == LineCodeType.MANCHESTER else 'Dependiente de la densidad de transiciones'}</li>",
+            "</ul>",
+        ]
+        self.txt_trs_eye_res.setHtml("".join(html_out))
+
+    # ---------------------------------------------------------------------------
+    # Tab 10: TRS Ruido, Cascada y Balance de Enlace (Friis & Link Budget)
+    # ---------------------------------------------------------------------------
+    def _create_trs_noise_link_tab(self) -> QWidget:
+        w = QWidget()
+        lay = QHBoxLayout(w)
+
+        ctrl_box = QGroupBox("Parámetros del Enlace RF y Ruido")
+        ctrl_lay = QVBoxLayout(ctrl_box)
+
+        ctrl_lay.addWidget(QLabel("Preset de Enlace:"))
+        self.combo_trs_preset = QComboBox()
+        self.combo_trs_preset.addItems(["Radioenlace Terrestre 2.4 GHz", "Estación Satelital 12 GHz", "Enlace Microondas 5.8 GHz"])
+        self.combo_trs_preset.currentIndexChanged.connect(self._apply_trs_link_preset)
+        ctrl_lay.addWidget(self.combo_trs_preset)
+
+        ctrl_lay.addWidget(QLabel("Potencia Tx (dBm):"))
+        self.spin_trs_ptx = QDoubleSpinBox()
+        self.spin_trs_ptx.setRange(-30.0, 60.0)
+        self.spin_trs_ptx.setValue(30.0)
+        self.spin_trs_ptx.valueChanged.connect(self._run_trs_noise_link)
+        ctrl_lay.addWidget(self.spin_trs_ptx)
+
+        ctrl_lay.addWidget(QLabel("Ganancia Antena Tx (dBi):"))
+        self.spin_trs_gtx = QDoubleSpinBox()
+        self.spin_trs_gtx.setRange(0.0, 50.0)
+        self.spin_trs_gtx.setValue(15.0)
+        self.spin_trs_gtx.valueChanged.connect(self._run_trs_noise_link)
+        ctrl_lay.addWidget(self.spin_trs_gtx)
+
+        ctrl_lay.addWidget(QLabel("Distancia (km):"))
+        self.spin_trs_dist = QDoubleSpinBox()
+        self.spin_trs_dist.setRange(0.1, 1000.0)
+        self.spin_trs_dist.setValue(25.0)
+        self.spin_trs_dist.valueChanged.connect(self._run_trs_noise_link)
+        ctrl_lay.addWidget(self.spin_trs_dist)
+
+        ctrl_lay.addWidget(QLabel("Frecuencia (MHz):"))
+        self.spin_trs_freq = QDoubleSpinBox()
+        self.spin_trs_freq.setRange(10.0, 60000.0)
+        self.spin_trs_freq.setValue(2400.0)
+        self.spin_trs_freq.valueChanged.connect(self._run_trs_noise_link)
+        ctrl_lay.addWidget(self.spin_trs_freq)
+
+        ctrl_lay.addWidget(QLabel("Ganancia Antena Rx (dBi):"))
+        self.spin_trs_grx = QDoubleSpinBox()
+        self.spin_trs_grx.setRange(0.0, 60.0)
+        self.spin_trs_grx.setValue(18.0)
+        self.spin_trs_grx.valueChanged.connect(self._run_trs_noise_link)
+        ctrl_lay.addWidget(self.spin_trs_grx)
+
+        ctrl_lay.addWidget(QLabel("Figura de Ruido Rx (dB):"))
+        self.spin_trs_nf = QDoubleSpinBox()
+        self.spin_trs_nf.setRange(0.5, 20.0)
+        self.spin_trs_nf.setValue(4.0)
+        self.spin_trs_nf.valueChanged.connect(self._run_trs_noise_link)
+        ctrl_lay.addWidget(self.spin_trs_nf)
+
+        ctrl_lay.addWidget(QLabel("Ancho de Banda (MHz):"))
+        self.spin_trs_bw = QDoubleSpinBox()
+        self.spin_trs_bw.setRange(0.01, 500.0)
+        self.spin_trs_bw.setValue(20.0)
+        self.spin_trs_bw.valueChanged.connect(self._run_trs_noise_link)
+        ctrl_lay.addWidget(self.spin_trs_bw)
+
+        btn_eval = QPushButton("Recalcular Balance")
+        btn_eval.clicked.connect(self._run_trs_noise_link)
+        ctrl_lay.addWidget(btn_eval)
+        ctrl_lay.addStretch(1)
+
+        right_splitter = QSplitter(Qt.Orientation.Vertical)
+        plot_tabs = QTabWidget()
+        self.plot_trs_link_budget = LinkBudgetPlotWidget("Balanç d'Enllaç (Cascada de Potències)")
+        self.plot_trs_smith = SmithChartPlotWidget("Carta de Smith (Adaptació d'Impedàncies)")
+        plot_tabs.addTab(self.plot_trs_link_budget, "Balanç d'Enllaç (dBm)")
+        plot_tabs.addTab(self.plot_trs_smith, "Carta de Smith RF")
+
+        self.txt_trs_link_res = QTextBrowser()
+        right_splitter.addWidget(plot_tabs)
+        right_splitter.addWidget(self.txt_trs_link_res)
+        right_splitter.setStretchFactor(0, 3)
+        right_splitter.setStretchFactor(1, 2)
+
+        lay.addWidget(ctrl_box, 1)
+        lay.addWidget(right_splitter, 2)
+        return w
+
+    def _apply_trs_link_preset(self) -> None:
+        idx = self.combo_trs_preset.currentIndex()
+        if idx == 0:  # Terrestre 2.4 GHz
+            self.spin_trs_ptx.setValue(30.0)
+            self.spin_trs_gtx.setValue(15.0)
+            self.spin_trs_dist.setValue(25.0)
+            self.spin_trs_freq.setValue(2400.0)
+            self.spin_trs_grx.setValue(18.0)
+            self.spin_trs_nf.setValue(4.0)
+            self.spin_trs_bw.setValue(20.0)
+        elif idx == 1:  # Satelital 12 GHz
+            self.spin_trs_ptx.setValue(45.0)
+            self.spin_trs_gtx.setValue(40.0)
+            self.spin_trs_dist.setValue(36000.0)
+            self.spin_trs_freq.setValue(12000.0)
+            self.spin_trs_grx.setValue(42.0)
+            self.spin_trs_nf.setValue(1.5)
+            self.spin_trs_bw.setValue(36.0)
+        elif idx == 2:  # Microondas 5.8 GHz
+            self.spin_trs_ptx.setValue(23.0)
+            self.spin_trs_gtx.setValue(24.0)
+            self.spin_trs_dist.setValue(15.0)
+            self.spin_trs_freq.setValue(5800.0)
+            self.spin_trs_grx.setValue(24.0)
+            self.spin_trs_nf.setValue(3.5)
+            self.spin_trs_bw.setValue(40.0)
+        self._run_trs_noise_link()
+
+    def _run_trs_noise_link(self) -> None:
+        if not hasattr(self, "spin_trs_ptx"):
+            return
+
+        params = LinkBudgetParameters(
+            ptx_dbm=self.spin_trs_ptx.value(),
+            gtx_dbi=self.spin_trs_gtx.value(),
+            tx_losses_db=1.5,
+            distance_km=self.spin_trs_dist.value(),
+            frequency_mhz=self.spin_trs_freq.value(),
+            grx_dbi=self.spin_trs_grx.value(),
+            rx_losses_db=1.0,
+            bandwidth_hz=self.spin_trs_bw.value() * 1e6,
+            rx_noise_figure_db=self.spin_trs_nf.value(),
+            required_snr_db=12.0,
+            antenna_temp_k=290.0,
+            misc_losses_db=0.5,
+        )
+
+        rep = compute_link_budget(params)
+
+        # Friis Cascade example for Rx chain
+        stages = [
+            StageNoise("LNA", gain_db=20.0, noise_figure_db=params.rx_noise_figure_db),
+            StageNoise("Filtre", gain_db=-2.0, noise_figure_db=2.0),
+            StageNoise("Mesclador", gain_db=10.0, noise_figure_db=7.0),
+        ]
+        friis_rep = compute_friis_cascade(stages)
+
+        if hasattr(self, "plot_trs_link_budget"):
+            self.plot_trs_link_budget.set_budget_data(
+                waterfall_levels=rep.level_waterfall,
+                noise_floor_dbm=rep.thermal_noise_floor_dbm,
+                sensitivity_dbm=rep.receiver_sensitivity_dbm,
+                fade_margin_db=rep.fade_margin_db,
+            )
+
+        if hasattr(self, "plot_trs_smith"):
+            self.plot_trs_smith.set_load_impedance(r_norm=1.4, x_norm=0.7, z0=50.0)
+
+        viable_color = "#188038" if rep.link_viable else "#d93025"
+        viable_text = "ENLACE VIABLE (Margen Positivo)" if rep.link_viable else "ENLACE NO VIABLE (Potencia Insuficiente)"
+
+        html_out = [
+            f"<h3>Balanç d'Enllaç de Ràdio (Link Budget)</h3>",
+            f"<p><b>Estado del Enlace</b>: <span style='color: {viable_color}; font-weight: bold; font-size: 15px;'>{viable_text}</span></p>",
+            f"<p><b>Margen de Desvanecimiento (Fade Margin)</b>: <span style='color: {viable_color}; font-weight: bold; font-size: 14px;'>{rep.fade_margin_db:+.2f} dB</span></p>",
+            "<hr>",
+            "<h4>Resumen de Potencias y Pérdidas:</h4>",
+            "<ul>",
+            f"<li><b>PIRE / EIRP</b>: <b>{rep.eirp_dbm:.2f} dBm</b></li>",
+            f"<li><b>Pérdidas de Espacio Libre (Lfs)</b>: <b>{rep.free_space_loss_db:.2f} dB</b> (d = {params.distance_km:.1f} km, f = {params.frequency_mhz:.1f} MHz)</li>",
+            f"<li><b>Potencia Recibida (Prx)</b>: <b>{rep.prx_dbm:.2f} dBm</b></li>",
+            f"<li><b>Piso de Ruido Térmico</b>: <b>{rep.thermal_noise_floor_dbm:.2f} dBm</b></li>",
+            f"<li><b>Sensibilidad del Receptor</b>: <b>{rep.receiver_sensitivity_dbm:.2f} dBm</b> (SNRreq = {params.required_snr_db:.1f} dB)</li>",
+            f"<li><b>Figura de Mérito G/T</b>: <b>{rep.g_over_t_dbk:.2f} dB/K</b></li>",
+            "</ul>",
+            "<hr>",
+            f"<h4>Cascada de Friis del Receptor:</h4>",
+            f"<p>Ganancia total: <b>{friis_rep.total_gain_db:.1f} dB</b> | Figura de Ruido Cascada: <b>{friis_rep.cascade_noise_figure_db:.2f} dB</b> | Te: <b>{friis_rep.cascade_equivalent_temp_k:.1f} K</b></p>",
+        ]
+        self.txt_trs_link_res.setHtml("".join(html_out))
