@@ -441,8 +441,10 @@ def reconecta(circuit: Circuit, desde: tuple[str, str],
 
 def rename_net(circuit: Circuit, old: str, new: str) -> Circuit:
     new = new.strip()
-    if not new or not re.fullmatch(r"[A-Za-z0-9_]+", new):
-        raise ValueError("el nombre del nodo solo puede usar letras, números y _")
+    # un nombre de red normal o una **línea de bus** (`A[3]`); el bus se deduce del nombre (ola 11)
+    from academic_core.domain.engineering.circuits.buses import es_nombre_de_bus
+    if not new or not (re.fullmatch(r"[A-Za-z0-9_]+", new) or es_nombre_de_bus(new)):
+        raise ValueError("el nombre del nodo solo puede usar letras, números, _ y un bus como A[3]")
     return _merge(circuit, new, old)  # naming a net after an existing one joins the two
 
 

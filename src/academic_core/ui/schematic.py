@@ -37,10 +37,21 @@ from academic_core.ui.canvas.styles import SymbolStyle
 
 GRID = 20
 PIN_HIT = 8
+WIRE_HIT = 6  # device pixels: how close a click must be to a wire to count as on it
 MARGIN = 3  # grid units of breathing room around the drawing
 MINIMAP_W = 168      # mini-map corner, in device pixels
 MINIMAP_H = 120
 MINIMAP_PAD = 10     # distance to the widget's corner
+
+
+def _dist_segmento(p: QPointF, a: QPointF, b: QPointF) -> float:
+    """Distancia (en píxeles) del punto ``p`` al segmento ``a``–``b``."""
+    dx, dy = b.x() - a.x(), b.y() - a.y()
+    if dx == 0 and dy == 0:
+        return math.hypot(p.x() - a.x(), p.y() - a.y())
+    t = ((p.x() - a.x()) * dx + (p.y() - a.y()) * dy) / (dx * dx + dy * dy)
+    t = max(0.0, min(1.0, t))
+    return math.hypot(p.x() - (a.x() + t * dx), p.y() - (a.y() + t * dy))
 
 # -- blocks (a sub-sheet seen as one symbol, §7.7) ----------------------------------------------------
 BLOCK_COLUMN = 3.0     # where a pin meets a wire: its column in the piece's frame
@@ -603,6 +614,30 @@ class SchematicView(QWidget):
         hits = self._index.at(fx, fy)
         return hits[-1] if hits else None
 
+    def _tramos(self, net: str, gp) -> list:
+        """Los puntos (en px) del cable de una red, tramo a tramo, tal como se dibuja."""
+        pts: list = []
+        for a, b in zip(gp, gp[1:]):
+            pts.extend(self.to_px(*q) for q in orthogonal(a, b))
+        return pts
+
+    def _net_at(self, pt: QPointF) -> str | None:
+        """La red cuyo cable pasa bajo el cursor (§7.2): sirve para ponerle una etiqueta."""
+        if self.circuit is None:
+            return None
+        pins = self._pins()
+        best, dist = None, WIRE_HIT
+        for net, members in S.nets_of(self.circuit).items():
+            if net == S.GROUND:
+                continue
+            gp = sorted({pins[m] for m in members})
+            seg = self._tramos(net, gp)
+            for u, v in zip(seg, seg[1:]):
+                d = _dist_segmento(pt, u, v)
+                if d < dist:
+                    best, dist = net, d
+        return best
+
     def _draw_block(self, p: QPainter, comp, label_font: QFont, pen: QPen,
                     ink: QColor, dim: QColor) -> None:
         """Leads, sheet name, reference and pin names of a block, kept upright.
@@ -740,6 +775,22 @@ class SchematicView(QWidget):
                     p.drawText(at, texto)
                     p.drawLine(QPointF(left - 2.0, top - 6.0), QPointF(left - 8.0, top + 2.0))
                 p.setFont(label_font)
+            # etiquetas de red: el nombre de cada red con nombre, sobre su cable (§7.2, ola 13)
+            if self.layers["redes"]:
+                p.setFont(label_font)
+                for net, members in nets.items():
+                    if net == S.GROUND or S.is_auto_net(net) or S.base_de_bus(net):
+                        continue
+                    gp = sorted({pins[m] for m in members})
+                    if len(gp) < 2 or not Bounds.of(gp).intersects(vis):
+                        continue
+                    seg = self._tramos(net, gp)
+                    if len(seg) < 2:
+                        continue
+                    u, v = seg[(len(seg) - 1) // 2], seg[(len(seg) - 1) // 2 + 1]
+                    p.setPen(dim)
+                    p.drawText(QPointF((u.x() + v.x()) / 2.0 + 4.0,
+                                       (u.y() + v.y()) / 2.0 - 4.0), net)
         # components
         if self.layers["esquema"]:
             for c in self.circuit.components:
@@ -1085,6 +1136,10 @@ class SchematicView(QWidget):
         ref = self._component_at(e.position())
         if ref:
             self.edit_requested.emit(ref)
+            return
+        net = self._net_at(e.position())     # doble clic sobre un cable: ponerle etiqueta (§7.2)
+        if net:
+            self.rename_net_requested.emit(net)
 
     def wheelEvent(self, e) -> None:  # noqa: N802 - Qt override
         delta = e.angleDelta()

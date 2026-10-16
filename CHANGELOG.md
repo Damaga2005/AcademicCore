@@ -1,5 +1,15 @@
 # Changelog
 
+## 2026-10-16 — Circuits CI-4 §7.2 ola 13: las etiquetas de red (y nombrar líneas de bus)
+
+Cierra el último punto declarado de la fila «Cableado» de §7.2 —las **etiquetas de red**— y, de paso, el hueco que la ola 11 dejaba: al ser la etiqueta el *nombre* de la red (P8), `rename_net` no admitía `A[3]`, así que un bus **no se podía crear desde la UI**.
+
+- **La etiqueta es el nombre; el nombre une (P8).** No hay objetos «etiqueta» ni sitio donde guardarlos: poner una etiqueta es **nombrar** la red, y dos etiquetas con el mismo nombre **unen** las redes —exactamente lo que pide §6.3(d)—. El nombre ya se guardaba en el netlist.
+- **El lienzo las pinta y las pide.** Cada red **con nombre** lleva su nombre escrito sobre el cable (las automáticas `n1`, `n2`… no, ni las líneas de bus, que ya llevan la etiqueta de grupo de la ola 11), y el **doble clic sobre un cable** pide el nombre de esa red (el doble clic sobre un pin ya lo hacía). Ambos por el mismo `rename_net_requested` y el mismo paso de deshacer.
+- **Nombrar ya admite buses.** `rename_net` acepta la sintaxis `A[3]` además de los nombres normales, así que nombrar dos redes `D[1]` y `D[0]` da el bus `D[1:0]` (y el DRC lo vigila). Sigue rechazando `A[3:0]`, `A[03]`, `a b`… y vacíos.
+
+Pruebas: 15 en `tests/test_circuits_etiquetas.py` (nombrar normal y línea de bus, crear un bus nombrando, nombres rechazados, encontrar el cable bajo el cursor, doble clic que etiqueta el cable y el que sigue editando el cuerpo del componente, y el pintado de las redes con nombre frente a las automáticas). Gate en `docs/gates/GATE-CIRCUITS-LAB-CI4-13.md`.
+
 ## 2026-10-16 — Circuits CI-4 §7.2 ola 12: reconectar arrastrando un cable
 
 Cierra el último límite que quedaba declarado del editor (`GATE-CIRCUITS-LAB-CI4-11.md` §3): **reconectar arrastrando un cable** para mixto analógico-digital. Con el modelo canónico (P8) no hay objetos «cable» que mover, así que reconectar es **mover el extremo**: el pin del que arrastras deja su red y pasa a la del pin donde sueltas.

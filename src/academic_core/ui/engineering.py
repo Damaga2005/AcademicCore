@@ -1000,7 +1000,8 @@ class EngineeringPanel(QWidget):
         if net == S.GROUND:
             return
         v = prompt_form(self, "Component", [("name", "Nombre del nodo", "" if S.is_auto_net(net) else net, "text")],
-                        context="Un nombre como in u out aparece luego al elegir el nodo de salida.",
+                        context="Un nombre como in u out aparece luego al elegir el nodo de salida; "
+                                "una línea de bus se escribe A[3].",
                         primary="Nombrar")
         if v and v["name"].strip():
             self._edit(S.rename_net, net, v["name"])
