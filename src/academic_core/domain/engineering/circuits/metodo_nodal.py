@@ -194,7 +194,9 @@ def _kcl_grupo(circuito: Circuit, comps: dict, miembros: list,
                 # Is entra en +: sale del nudo −im si nudo es +
                 sale = -im if redes[0] == nudo else im
                 rhs -= sale
-                partes.append(f"{sale:+}·{c.ref}")
+                # signo explícito sin depender de `f"{Fraction:+}"`, que Python 3.12
+                # rechaza (los formatos de `Fraction` son los de coma flotante).
+                partes.append(f"{'+' if sale >= 0 else ''}{sale}·{c.ref}")
             elif t == "V":
                 redes = [c.pins["+"], c.pins["-"]]
                 if nudo not in redes:

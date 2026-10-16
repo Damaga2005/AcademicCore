@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-10-16 — Circuits: arreglo del formato de `Fraction` en el método nodal (Python 3.12)
+
+`metodo_nodal.py` escribía el término de una fuente de corriente con `f"{sale:+}·…"`, donde `sale` es un `Fraction`; Python 3.12 solo admite en `Fraction` los formatos de coma flotante y rechazaba el `+` a secas (`ValueError: Invalid format specifier`). Ahora el signo se pone a mano (`"+"` si es no negativo), con el mismo texto de siempre. Cierra el único test rojo ajeno a los gates (`test_circuits_spice.py::test_signo_i_ida_y_vuelta`); `metodo_mallas.py` no se toca porque allí el factor es un `int` (±1).
+
 ## 2026-10-16 — Circuits CI-4 ola 9: biblioteca del proyecto y dos versiones frente a frente
 
 Cierra los dos límites que quedaban abiertos de CI-4 (olas 6–8): la biblioteca de bloques deja de ser solo del circuito, y dos versiones guardadas se pueden comparar **entre sí**, no solo con la actual.
