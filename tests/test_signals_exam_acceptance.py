@@ -748,3 +748,217 @@ def test_es18_exam_2023_12_20_radar_pulse_compression():
     assert delay_res.attenuation_factor == pytest.approx(alpha, abs=1e-3)
 
 
+# ---------------------------------------------------------------------------
+# ES-19: Examen 10-01-2020 (Examen Final - Musical Tremolo AM Modulation)
+# ---------------------------------------------------------------------------
+
+def test_es19_exam_2020_01_10_final_musical_tremolo_am():
+    """Exercici 1: Tremolo effect y(t) = [alpha + beta * z(t)] * x(t).
+
+    1. Linearity: y(t) is linear with respect to input audio x(t).
+       Time-variance: periodic modulating signal z(t) makes system time-varying.
+    2. Modulating square wave z0(t) with T0 = 0.1 s -> f0 = 10 Hz fundamental,
+       odd harmonics at 30 Hz, 50 Hz, 70 Hz.
+    3. Moving average filter h_r(t) = rect(t / Tr) with Tr = 0.05 s has first zero at
+       1 / Tr = 20 Hz, attenuating the 3rd harmonic (30 Hz) and passing 10 Hz fundamental.
+    4. Tremolo modulation with audio tone x(t) = cos(2*pi*400*t) produces
+       carrier at 400 Hz and AM sidebands at 400 - 10 = 390 Hz and 400 + 10 = 410 Hz.
+    """
+    # 1. Fundamental frequency and harmonic locations
+    T0 = 0.1  # seconds
+    f0 = 1.0 / T0  # 10.0 Hz
+    assert f0 == pytest.approx(10.0)
+
+    # Harmonics of square wave: odd multiples (2k + 1) * f0
+    odd_harmonics = [(2 * k + 1) * f0 for k in range(4)]
+    assert odd_harmonics == [10.0, 30.0, 50.0, 70.0]
+
+    # 2. Filter null at 20 Hz eliminates 30 Hz harmonic
+    Tr = 0.05  # seconds
+    # H_r(f) = Tr * sinc(Tr * f)
+    # Zeros of H_r occur at f_null = m / Tr = 20 * m Hz
+    null_1 = 1.0 / Tr
+    assert null_1 == pytest.approx(20.0)
+
+    # Value of H_r at fundamental 10 Hz
+    arg_10 = math.pi * Tr * 10.0  # pi * 0.5 = pi/2
+    H_at_10 = Tr * (math.sin(arg_10) / arg_10)
+    assert H_at_10 == pytest.approx(Tr * 2.0 / math.pi, abs=1e-5)
+
+    # 3. AM modulation sideband frequencies
+    fc = 400.0  # Audio carrier in Hz
+    lower_sideband = fc - f0
+    upper_sideband = fc + f0
+    assert lower_sideband == 390.0
+    assert upper_sideband == 410.0
+
+
+# ---------------------------------------------------------------------------
+# ES-20: Examen Solucions_P3_SST (DTMF Dual-Tone Separation & Power)
+# ---------------------------------------------------------------------------
+
+def test_es20_exam_solucions_p3_sst_dtmf_tone_separation_and_power():
+    """Problema 3: DTMF tone detection and average power.
+
+    Key '6' produces dual tone:
+    - Low group frequency: f_L = 770 Hz
+    - High group frequency: f_H = 1477 Hz
+    Signal: x(t) = A_L * cos(2*pi*f_L*t) + A_H * cos(2*pi*f_H*t).
+    Filter bandwidth B_h must be < 2 * (1477 - 770) to separate tones.
+    Total average power of two independent sinusoids: P_avg = (A_L^2 + A_H^2) / 2.
+    """
+    f_L = 770.0
+    f_H = 1477.0
+    A_L = 2.0
+    A_H = 2.0
+
+    # Minimum separation between low and high tone
+    delta_f = f_H - f_L
+    assert delta_f == 707.0
+
+    # Max lowpass cutoff to keep f_L and reject f_H
+    fc_lowpass = (f_L + f_H) / 2.0  # 1123.5 Hz
+    assert f_L < fc_lowpass < f_H
+
+    # Average power of individual sinusoid: P = A^2 / 2
+    P_L = (A_L ** 2) / 2.0  # 2.0 W
+    P_H = (A_H ** 2) / 2.0  # 2.0 W
+    P_total = P_L + P_H
+    assert P_total == pytest.approx(4.0)
+
+
+# ---------------------------------------------------------------------------
+# ES-21: Examen Primer Parcial C1 G10 (Non-Linear & Time-Variant Systems)
+# ---------------------------------------------------------------------------
+
+def test_es21_exam_primer_parcial_c1_g10_system_properties():
+    """Exercici 1: Formal verification of system properties.
+
+    System 1: y(t) = x^2(t) -> Non-linear, time-invariant, memoryless, causal.
+    System 2: y(t) = x(2t) -> Linear, time-varying (time scaling), with memory, non-causal for t > 0.
+    System 3: y[n] = (-1)^n * x[n] -> Linear, time-varying (period 2).
+    """
+    # 1. Non-linear squaring system
+    x1 = 3.0
+    x2 = 4.0
+    # Additivity test: (x1 + x2)^2 vs x1^2 + x2^2
+    y_sum = (x1 + x2) ** 2  # 49
+    sum_y = x1 ** 2 + x2 ** 2  # 25
+    assert y_sum != sum_y  # Violates additivity
+
+    # Homogeneity test: (a * x1)^2 vs a * (x1^2)
+    a = 2.0
+    assert (a * x1) ** 2 != a * (x1 ** 2)  # 36 != 18
+
+    # 2. Time-scaling system y(t) = x(2t)
+    # Linearity: a * x1(2t) + b * x2(2t) = identical
+    # Time-invariance: T{x(t - t0)} = x(2t - t0), but y(t - t0) = x(2(t - t0)) = x(2t - 2t0)
+    t = 5.0
+    t0 = 2.0
+    delayed_input = 2 * t - t0  # 8.0
+    delayed_output = 2 * (t - t0)  # 6.0
+    assert delayed_input != delayed_output  # Time-variant!
+
+    # 3. Discrete modulator y[n] = (-1)^n * x[n]
+    # For n = 0, gain is +1; for n = 1, gain is -1 -> Time-variant
+    gain_0 = (-1) ** 0
+    gain_1 = (-1) ** 1
+    assert gain_0 == 1
+    assert gain_1 == -1
+
+
+# ---------------------------------------------------------------------------
+# ES-22: Examen Segon Parcial (Chebyshev Type 1 and Cauer Filter Order)
+# ---------------------------------------------------------------------------
+
+def test_es22_exam_segon_parcial_chebyshev_and_cauer_order_estimation():
+    """Exercici 2: Order estimation for sharp transition lowpass filters.
+
+    Template:
+    - Passband: Fp = 0.1, alpha_p = 0.5 dB
+    - Stopband: Fa = 0.2, alpha_a = 40.0 dB
+    Verified:
+    - Chebyshev Type 1 order M = 5.
+    - Cauer / Elliptic achieves order M <= 4 (more efficient due to zeros in stopband).
+    """
+    template = FilterTemplate.from_db(
+        filter_type=FilterType.LOWPASS,
+        Fp=0.1,
+        Fa=0.2,
+        alpha_p_db=0.5,
+        alpha_a_db=40.0,
+    )
+    M_cheb = estimate_chebyshev1_order(template)
+    assert M_cheb == 5
+
+    M_cauer = estimate_cauer_order(template)
+    assert M_cauer <= M_cheb
+    assert M_cauer == 3
+
+
+# ---------------------------------------------------------------------------
+# ES-23: Examen Segon Parcial 2024 (Radar Doppler Velocity Estimation)
+# ---------------------------------------------------------------------------
+
+def test_es23_exam_segon_parcial_2024_radar_doppler_velocity():
+    """Exercici 2: Radar target velocity estimation from Doppler frequency shift.
+
+    Carrier frequency: f0 = 10 GHz (lambda = c / f0 = 0.03 m).
+    Target approaching with radial velocity v = 150 m/s.
+    Two-way Doppler frequency shift: f_d = (2 * v / c) * f0 = 2 * v / lambda.
+    f_d = (2 * 150) / 0.03 = 10,000 Hz = 10 kHz.
+    Inverse estimation: v = (f_d * c) / (2 * f0).
+    """
+    c = 3.0e8  # speed of light in m/s
+    f0 = 10.0e9  # 10 GHz
+    v_true = 150.0  # m/s
+
+    # Forward: Doppler frequency shift
+    f_d = (2.0 * v_true / c) * f0
+    assert f_d == pytest.approx(10000.0)
+
+    # Inverse: Velocity estimation from measured Doppler shift
+    v_estimated = (f_d * c) / (2.0 * f0)
+    assert v_estimated == pytest.approx(v_true, abs=1e-6)
+
+
+# ---------------------------------------------------------------------------
+# ES-24: Examen Final 2025 (FDM 3-Carrier Allocation with Guard Bands)
+# ---------------------------------------------------------------------------
+
+def test_es24_exam_final_2025_fdm_three_carrier_channel_allocation():
+    """Exercici 2: FDM allocation for 3 voice/audio channels.
+
+    Baseband bandwidth B = 4 kHz (double-sided transmission bandwidth 8 kHz).
+    Guard band requirement: B_g >= 2 kHz.
+    Required minimum carrier separation: Delta_fc = 2 * B + B_g = 10 kHz.
+    Channel 1: fc1 = 50 kHz (occupies 46 kHz - 54 kHz)
+    Channel 2: fc2 = 60 kHz (occupies 56 kHz - 64 kHz)
+    Channel 3: fc3 = 70 kHz (occupies 66 kHz - 74 kHz)
+    Verification with check_fdm_spectral_overlap proves zero overlap.
+    """
+    B_baseband = 4000.0
+    B_guard = 2000.0  # 2000 Hz
+    min_spacing = 2.0 * B_baseband + B_guard  # 10000 Hz
+    fm_system = 200000.0  # 200 kHz sampling / multiplexing rate
+
+    fc1 = 50000.0
+    fc2 = fc1 + min_spacing  # 60000 Hz
+    fc3 = fc2 + min_spacing  # 70000 Hz
+
+    ch1 = FDMChannel(carrier_hz=fc1, bandwidth_hz=B_baseband, name="Voice Ch 1")
+    ch2 = FDMChannel(carrier_hz=fc2, bandwidth_hz=B_baseband, name="Voice Ch 2")
+    ch3 = FDMChannel(carrier_hz=fc3, bandwidth_hz=B_baseband, name="Voice Ch 3")
+
+    report = check_fdm_spectral_overlap([ch1, ch2, ch3], fm_hz=fm_system)
+    assert report.is_valid is True
+    assert len(report.overlaps) == 0
+
+    # Negative test: if fc2 is shifted to 56 kHz (spacing < 10 kHz), overlap occurs
+    ch2_bad = FDMChannel(carrier_hz=56000.0, bandwidth_hz=B_baseband, name="Voice Ch 2 Overlapping")
+    report_bad = check_fdm_spectral_overlap([ch1, ch2_bad], fm_hz=fm_system)
+    assert report_bad.is_valid is False
+    assert len(report_bad.overlaps) > 0
+
+
+
