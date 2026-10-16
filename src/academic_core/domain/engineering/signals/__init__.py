@@ -6,6 +6,19 @@ Complies with SIGNALS_LAB specification and UPC ETSETB 230913 curriculum.
 from __future__ import annotations
 
 from academic_core.domain.engineering.signals.backend import backend
+from academic_core.domain.engineering.signals.calculators import (
+    DACorrectionInfo,
+    DecibelReport,
+    FilterTolerances,
+    SpectralResolutionInfo,
+    alpha_to_delta,
+    da_reconstruction_compensation,
+    db_calculator,
+    db_to_ratio,
+    delta_to_alpha,
+    effective_impulse_duration,
+    spectral_resolution_calculator,
+)
 from academic_core.domain.engineering.signals.conv import (
     analog_conv_bounds,
     apparent_frequency,
@@ -28,6 +41,14 @@ from academic_core.domain.engineering.signals.conv_view import (
     circular_convolve_discrete,
     exponential_step_regimes,
     linear_convolve_discrete,
+)
+from academic_core.domain.engineering.signals.dtmf import (
+    DTMF_HIGH_FREQS,
+    DTMF_KEYPAD,
+    DTMF_LOW_FREQS,
+    DTMFDetectionResult,
+    detect_dtmf_key,
+    generate_dtmf_tone,
 )
 from academic_core.domain.engineering.signals.errors import SignalsError, SignalsStatus
 from academic_core.domain.engineering.signals.fir_design import (
@@ -143,6 +164,10 @@ from academic_core.domain.engineering.signals.transfer_function import (
     TransferFunctionZ,
     find_polynomial_roots,
     residuez,
+)
+from academic_core.domain.engineering.signals.welch import (
+    WelchPSDResult,
+    estimate_psd_welch,
 )
 from academic_core.domain.engineering.signals.windows import (
     WindowKind,
@@ -282,6 +307,28 @@ __all__ = [
     "FourierSeriesReport",
     "residuez",
     "ResidueZResult",
+    # DTMF Signaling
+    "DTMF_KEYPAD",
+    "DTMF_LOW_FREQS",
+    "DTMF_HIGH_FREQS",
+    "DTMFDetectionResult",
+    "generate_dtmf_tone",
+    "detect_dtmf_key",
+    # Welch PSD Estimation
+    "WelchPSDResult",
+    "estimate_psd_welch",
+    # Calculators
+    "DecibelReport",
+    "db_calculator",
+    "db_to_ratio",
+    "SpectralResolutionInfo",
+    "spectral_resolution_calculator",
+    "FilterTolerances",
+    "alpha_to_delta",
+    "delta_to_alpha",
+    "DACorrectionInfo",
+    "da_reconstruction_compensation",
+    "effective_impulse_duration",
 ]
 
 

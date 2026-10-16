@@ -88,23 +88,45 @@ def estimate_chebyshev1_order(template: FilterTemplate) -> int:
     return max(1, int(math.ceil(num / denom)))
 
 
+def _elliptic_k(k: float) -> float:
+    """Complete elliptic integral of the first kind K(k) via Arithmetic-Geometric Mean (AGM)."""
+    if k >= 1.0:
+        return 1e12
+    if k <= 0.0:
+        return math.pi / 2.0
+    a = 1.0
+    b = math.sqrt(max(1e-15, 1.0 - k * k))
+    for _ in range(12):
+        a_next = 0.5 * (a + b)
+        b_next = math.sqrt(a * b)
+        a, b = a_next, b_next
+        if abs(a - b) < 1e-14:
+            break
+    return (math.pi / 2.0) / a
+
+
 def estimate_cauer_order(template: FilterTemplate) -> int:
-    """Estimate minimum order M for Cauer / Elliptic lowpass filter."""
+    """Estimate minimum order M for Cauer / Elliptic lowpass filter using exact degree equation."""
     omega_p = math.tan(math.pi * template.Fp)
     omega_a = math.tan(math.pi * template.Fa)
+    if omega_a <= omega_p:
+        raise SignalsError(SignalsStatus.INVALID, "Fa must be > Fp for lowpass filter")
     k = omega_p / omega_a
 
     eps_p = 10.0 ** (template.alpha_p_db / 10.0) - 1.0
     eps_a = 10.0 ** (template.alpha_a_db / 10.0) - 1.0
+    if eps_p <= 0 or eps_a <= eps_p:
+        raise SignalsError(SignalsStatus.INVALID, "Stopband attenuation must be greater than passband ripple")
     k1 = math.sqrt(eps_p / eps_a)
 
-    # First order approximation using complete elliptic integral ratio
-    # K(k)/K'(k) ≈ pi / (ln(16 / (1 - k^2))) for k close to 1
-    # Gives the sharpest drop and lowest order
-    cheb_order = estimate_chebyshev1_order(template)
-    # Cauer is typically ~60% of Chebyshev order for steep transitions
-    cauer_approx = max(2, int(round(cheb_order * 0.6)))
-    return min(cheb_order, cauer_approx)
+    k_prime = math.sqrt(max(1e-15, 1.0 - k * k))
+    k1_prime = math.sqrt(max(1e-15, 1.0 - k1 * k1))
+
+    # Degree equation: N = ceil( (K(k) * K(k1')) / (K(k') * K(k1)) )
+    num = _elliptic_k(k) * _elliptic_k(k1_prime)
+    denom = _elliptic_k(k_prime) * _elliptic_k(k1)
+    N_approx = num / denom
+    return max(1, int(math.ceil(N_approx)))
 
 
 def design_butterworth_iir(template: FilterTemplate) -> IIRDesignResult:

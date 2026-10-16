@@ -893,7 +893,7 @@ def test_es22_exam_segon_parcial_chebyshev_and_cauer_order_estimation():
 
     M_cauer = estimate_cauer_order(template)
     assert M_cauer <= M_cheb
-    assert M_cauer == 3
+    assert M_cauer == 4
 
 
 # ---------------------------------------------------------------------------

@@ -19,12 +19,30 @@ from academic_core.domain.engineering.signals.conv import (
     fold_frequency,
     linear_conv_bounds,
 )
+from academic_core.domain.engineering.signals.calculators import (
+    DACorrectionInfo,
+    DecibelReport,
+    FilterTolerances,
+    SpectralResolutionInfo,
+    alpha_to_delta,
+    da_reconstruction_compensation,
+    db_calculator,
+    db_to_ratio,
+    delta_to_alpha,
+    effective_impulse_duration,
+    spectral_resolution_calculator,
+)
 from academic_core.domain.engineering.signals.conv_view import (
     CircularConvResult,
     DiscreteConvResult,
     circular_convolve_discrete,
     exponential_step_regimes,
     linear_convolve_discrete,
+)
+from academic_core.domain.engineering.signals.dtmf import (
+    DTMFDetectionResult,
+    detect_dtmf_key,
+    generate_dtmf_tone,
 )
 from academic_core.domain.engineering.signals.errors import SignalsError, SignalsStatus
 from academic_core.domain.engineering.signals.fir_design import (
@@ -100,6 +118,10 @@ from academic_core.domain.engineering.signals.transfer_function import (
     TransferFunctionS,
     TransferFunctionZ,
     residuez,
+)
+from academic_core.domain.engineering.signals.welch import (
+    WelchPSDResult,
+    estimate_psd_welch,
 )
 from academic_core.domain.engineering.signals.windows import WindowKind
 from academic_core.logging_config import get_logger
@@ -399,5 +421,74 @@ class SignalsService:
     ) -> ResidueZResult:
         """Compute partial fraction expansion residues and closed-form h[n] formula."""
         return residuez(b=b, a=a)
+
+    @staticmethod
+    def generate_dtmf(
+        key: str,
+        duration_s: float = 0.05,
+        fm: float = 8000.0,
+        amplitude: float = 1.0,
+    ) -> Signal:
+        """Generate dual-tone multi-frequency (DTMF) keypad signal."""
+        return generate_dtmf_tone(key=key, duration_s=duration_s, fm=fm, amplitude=amplitude)
+
+    @staticmethod
+    def detect_dtmf(
+        signal: Signal,
+        window_kind: WindowKind = WindowKind.HAMMING,
+    ) -> DTMFDetectionResult:
+        """Detect DTMF symbol from audio signal using Goertzel tone detector."""
+        return detect_dtmf_key(signal=signal, window_kind=window_kind)
+
+    @staticmethod
+    def estimate_psd_welch(
+        signal: Signal,
+        segment_length: int = 128,
+        overlap_fraction: float = 0.5,
+        window_kind: WindowKind = WindowKind.HANN,
+        n_fft: Optional[int] = None,
+    ) -> WelchPSDResult:
+        """Compute Welch averaged periodogram power spectral density."""
+        return estimate_psd_welch(
+            signal=signal,
+            segment_length=segment_length,
+            overlap_fraction=overlap_fraction,
+            window_kind=window_kind,
+            n_fft=n_fft,
+        )
+
+    @staticmethod
+    def calculate_db(ratio: float) -> DecibelReport:
+        """Convert linear ratio to amplitude and power decibels."""
+        return db_calculator(ratio=ratio)
+
+    @staticmethod
+    def spectral_resolution(
+        L: int,
+        fm_hz: float,
+        window_kind: WindowKind = WindowKind.HAMMING,
+    ) -> SpectralResolutionInfo:
+        """Calculate main lobe width and tone resolution for given window."""
+        return spectral_resolution_calculator(L=L, fm_hz=fm_hz, window_kind=window_kind)
+
+    @staticmethod
+    def filter_tolerances(alpha_p_db: float, alpha_a_db: float) -> FilterTolerances:
+        """Convert alpha_p and alpha_a (dB) to linear delta_p and delta_a."""
+        return alpha_to_delta(alpha_p_db=alpha_p_db, alpha_a_db=alpha_a_db)
+
+    @staticmethod
+    def da_aperture_compensation(
+        f_hz: float,
+        fm_hz: float,
+        reconstructor: ReconstructorKind = ReconstructorKind.ZERO_ORDER_HOLD,
+    ) -> DACorrectionInfo:
+        """Calculate D/A sinc roll-off and required equalizer compensation gain."""
+        return da_reconstruction_compensation(f_hz=f_hz, fm_hz=fm_hz, reconstructor=reconstructor)
+
+    @staticmethod
+    def effective_duration(tau_seconds: float, attenuation_ratio: float = 100.0) -> float:
+        """Calculate effective impulse response duration t_eff = tau * ln(ratio)."""
+        return effective_impulse_duration(tau_seconds=tau_seconds, attenuation_ratio=attenuation_ratio)
+
 
 
