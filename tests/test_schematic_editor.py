@@ -272,13 +272,13 @@ def test_two_clicks_with_the_wire_tool_ask_to_connect_two_pins(qtbot, core):
     assert got.args == [("R1", "2"), ("R2", "1")]
 
 
-def test_dragging_from_a_pin_with_the_select_tool_also_wires(qtbot, core):
+def test_dragging_from_a_pin_with_the_select_tool_reconnects_it(qtbot, core):
     from PySide6.QtCore import Qt
     from PySide6.QtTest import QTest
     v = _view(qtbot, core, _two_resistors(core))
     QTest.mousePress(v, Qt.MouseButton.LeftButton, pos=_at(v, 6, 4))
     QTest.mouseMove(v, _at(v, 9, 4))
-    with qtbot.waitSignal(v.connect_requested) as got:
+    with qtbot.waitSignal(v.reconnect_requested) as got:
         QTest.mouseRelease(v, Qt.MouseButton.LeftButton, pos=_at(v, 12, 4))
     assert got.args == [("R1", "2"), ("R2", "1")]
 

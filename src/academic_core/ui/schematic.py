@@ -270,6 +270,7 @@ class SchematicView(QWidget):
     place_requested = Signal(str, int, int)        # type, grid x, grid y
     moved_many = Signal(object)                    # ((refs...), dx, dz): one edit for the whole drag
     connect_requested = Signal(object, object)     # (ref, pin), (ref, pin)
+    reconnect_requested = Signal(object, object)   # (ref, pin), (ref, pin): mover el extremo
     ground_requested = Signal(str, str)
     detach_requested = Signal(str, str)
     rotate_requested = Signal(str)
@@ -446,7 +447,7 @@ class SchematicView(QWidget):
         self.setCursor(Qt.CursorShape.ArrowCursor if tool == "select" else Qt.CursorShape.CrossCursor)
         self.tool_changed.emit(tool)
         self.hint.emit({"select": "Clic: seleccionar. Mayús+clic: añadir a la selección; arrastra en vacío para "
-                                  "un recuadro; arrastra desde un pin para cablear.",
+                                  "un recuadro; arrastra desde un pin hasta otro para reconectar el cable.",
                         "wire": "Cable: clic en un pin y luego en otro para conectarlos.",
                         "ground": "Tierra: clic en un pin para conectarlo al nodo 0."}.get(
                             tool, "Clic en el lienzo para colocar. Esc termina."))
@@ -1069,7 +1070,8 @@ class SchematicView(QWidget):
             target = self._pin_at(e.position())
             a, self._wire_from = self._wire_from, None
             if target and target != a:
-                self.connect_requested.emit(a, target)
+                # arrastrar desde un pin **reconecta** ese extremo (lo mueve), no funde las redes (§7.2)
+                self.reconnect_requested.emit(a, target)
         self.update()
 
     def mouseDoubleClickEvent(self, e) -> None:  # noqa: N802 - Qt override

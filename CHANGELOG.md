@@ -1,5 +1,15 @@
 # Changelog
 
+## 2026-10-16 — Circuits CI-4 §7.2 ola 12: reconectar arrastrando un cable
+
+Cierra el último límite que quedaba declarado del editor (`GATE-CIRCUITS-LAB-CI4-11.md` §3): **reconectar arrastrando un cable** para mixto analógico-digital. Con el modelo canónico (P8) no hay objetos «cable» que mover, así que reconectar es **mover el extremo**: el pin del que arrastras deja su red y pasa a la del pin donde sueltas.
+
+- **`reconecta` mueve, `connect` funde.** `application/schematic.py::reconecta(desde, hasta)` es `detach` + `connect` sobre un único pin: solo cambia el pin arrastrado; el resto de su red se queda junto y el resto de la red de destino tampoco se toca. `connect` (la herramienta de cable, dos clics) sigue **fundiendo** las dos redes enteras. Si ya comparten red —o es el mismo pin— no cambia nada.
+- **Un gesto, un paso de deshacer.** Arrastrar con la herramienta de selección desde un pin hasta otro (`_wire_from` → `reconnect_requested`) pide la reconexión, que el panel aplica por el historial (`_edit`), así que se deshace de una vez; soltar en vacío la cancela. El lienzo ya enseñaba el cable elástico desde el origen.
+- **El modelo no gana estado.** No hay hilo paralelo ni metadatos nuevos: los cables siguen derivándose de las redes (P8), y el netlist, el aplanado y la exportación SPICE no cambian.
+
+Pruebas: 9 en `tests/test_circuits_reconectar.py` (mover el extremo frente a fundir, no-op en la misma red/mismo pin, tierra en ambos sentidos, ref/pin inexistentes, y los gestos: arrastre que reconecta, soltar en vacío y la herramienta de cable que funde). Se actualiza el gesto de `tests/test_schematic_editor.py` que antes esperaba `connect_requested` y ahora `reconnect_requested`. Gate en `docs/gates/GATE-CIRCUITS-LAB-CI4-12.md`.
+
 ## 2026-10-16 — Circuits CI-4 §7.2 ola 11: los buses (`A[3:0]`)
 
 Cierra uno de los dos límites que dejaba abiertos el cierre de CI-4 (`GATE-CIRCUITS-LAB-CI4-10.md` §3): el **bus** para mixto analógico-digital. En el modelo canónico (P8) la conexión *es* el nombre de red, así que un bus no se declara aparte ni se guarda: se **deduce** de las redes `A[3]`, `A[2]`, … y se comprueba, se pinta y se resalta como un grupo.

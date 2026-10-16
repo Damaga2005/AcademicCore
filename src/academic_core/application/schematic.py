@@ -423,6 +423,22 @@ def detach(circuit: Circuit, ref: str, pin: str) -> Circuit:
     return _swap(circuit, ref, replace(c, pins={**c.pins, pin: fresh_net(circuit)}))
 
 
+def reconecta(circuit: Circuit, desde: tuple[str, str],
+              hasta: tuple[str, str]) -> Circuit:
+    """Reconecta arrastrando un cable: **mueve** el extremo ``desde`` a la red de ``hasta``.
+
+    Es distinto de :func:`connect`, que **funde** las dos redes enteras. Aquí solo
+    cambia ``desde``: deja su red (el resto de esa red se queda junto) y pasa a la
+    de ``hasta`` (cuyo resto tampoco se toca). Es ``detach`` + ``connect``; si ya
+    comparten red (o es el mismo pin) no hay nada que mover y se devuelve igual.
+    """
+    if desde == hasta:
+        return circuit
+    if _net_of(circuit, *desde) == _net_of(circuit, *hasta):
+        return circuit
+    return connect(detach(circuit, *desde), desde, hasta)
+
+
 def rename_net(circuit: Circuit, old: str, new: str) -> Circuit:
     new = new.strip()
     if not new or not re.fullmatch(r"[A-Za-z0-9_]+", new):

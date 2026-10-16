@@ -476,6 +476,7 @@ class EngineeringPanel(QWidget):
         canvas.place_requested.connect(self._sch_place)
         canvas.moved_many.connect(self._sch_move)
         canvas.connect_requested.connect(lambda a, b: self._edit(S.connect, a, b))
+        canvas.reconnect_requested.connect(lambda a, b: self._edit(S.reconecta, a, b))
         canvas.ground_requested.connect(lambda ref, pin: self._edit(S.ground, ref, pin))
         canvas.detach_requested.connect(lambda ref, pin: self._edit(S.detach, ref, pin))
         canvas.rotate_requested.connect(lambda ref: self._edit(S.rotate, ref))
