@@ -83,6 +83,9 @@ class AcademicApp:
         # -- E0 explainable execution (traces of real runs -> explanations) --
         from academic_core.application.explain_service import ExplainService
         self.explain = ExplainService(self.engineering, self.digital)
+        # -- Signals and Systems Laboratory service --
+        from academic_core.application.signals_service import SignalsService
+        self.signals = SignalsService()
         # -- F4.1 academic management (one app, one DB, subject-centred) --
         from academic_core.application.academic_mgmt import (
             CareerService, CourseMaterialService, EvaluationService, PlanningService,

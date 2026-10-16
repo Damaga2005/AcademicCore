@@ -72,6 +72,14 @@ from academic_core.domain.engineering.signals.spectral_read import (
 )
 from academic_core.domain.engineering.signals.spectrum import SpectrumResult, compute_spectrum
 from academic_core.domain.engineering.signals.template import FilterTemplate, FilterType
+from academic_core.domain.engineering.signals.transfer_function import (
+    BodePlotData,
+    FourierSeriesAnalyzer,
+    FourierSeriesReport,
+    PoleZeroPlotData,
+    TransferFunctionS,
+    TransferFunctionZ,
+)
 from academic_core.domain.engineering.signals.windows import WindowKind
 from academic_core.logging_config import get_logger
 
@@ -243,3 +251,52 @@ class SignalsService:
             distance_meters=distance,
             correlation_peak=delay_res.peak_correlation,
         )
+
+    @staticmethod
+    def analyze_transfer_function_z(
+        b: Sequence[Union[float, complex]],
+        a: Sequence[Union[float, complex]] = (1.0,),
+        fm_hz: Optional[float] = None,
+        num_bode_points: int = 512,
+    ) -> Dict[str, Any]:
+        """Comprehensive analysis of discrete LTI transfer function H(z) = B(z)/A(z)."""
+        tf = TransferFunctionZ(b=b, a=a, fm_hz=fm_hz)
+        return {
+            "poles": tf.poles(),
+            "zeros": tf.zeros(),
+            "is_stable": tf.is_stable,
+            "roc_infimum": tf.roc_infimum,
+            "order_M": tf.order_M,
+            "order_N": tf.order_N,
+            "bode": tf.frequency_response(num_points=num_bode_points),
+            "pole_zero_plot": tf.pole_zero_plot_data(),
+            "impulse_response_32": tf.impulse_response(length=32),
+            "step_response_32": tf.step_response(length=32),
+        }
+
+    @staticmethod
+    def analyze_transfer_function_s(
+        num: Sequence[Union[float, complex]],
+        den: Sequence[Union[float, complex]] = (1.0,),
+        omega_min: float = 0.1,
+        omega_max: float = 1000.0,
+    ) -> Dict[str, Any]:
+        """Comprehensive analysis of continuous LTI transfer function H(s) = N(s)/D(s)."""
+        tf = TransferFunctionS(num=num, den=den)
+        return {
+            "poles": tf.poles(),
+            "zeros": tf.zeros(),
+            "is_stable": tf.is_stable,
+            "bode": tf.frequency_response(omega_min=omega_min, omega_max=omega_max),
+        }
+
+    @staticmethod
+    def analyze_fourier_series(
+        func: Callable[[float], float],
+        T0: float,
+        max_harmonic: int = 10,
+    ) -> FourierSeriesReport:
+        """Decompose periodic continuous function into Fourier series harmonics."""
+        analyzer = FourierSeriesAnalyzer(T0=T0)
+        return analyzer.analyze_function(func=func, max_harmonic_K=max_harmonic)
+

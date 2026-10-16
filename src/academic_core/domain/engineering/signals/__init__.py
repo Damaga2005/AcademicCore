@@ -114,6 +114,15 @@ from academic_core.domain.engineering.signals.template import (
     FilterTemplate,
     FilterType,
 )
+from academic_core.domain.engineering.signals.transfer_function import (
+    BodePlotData,
+    FourierSeriesAnalyzer,
+    FourierSeriesReport,
+    PoleZeroPlotData,
+    TransferFunctionS,
+    TransferFunctionZ,
+    find_polynomial_roots,
+)
 from academic_core.domain.engineering.signals.windows import (
     WindowKind,
     WindowSpec,
@@ -226,4 +235,13 @@ __all__ = [
     "estimate_cauer_order",
     "design_butterworth_iir",
     "sv_iir_d2",
+    # Transfer Functions & Fourier Series
+    "find_polynomial_roots",
+    "PoleZeroPlotData",
+    "BodePlotData",
+    "TransferFunctionZ",
+    "TransferFunctionS",
+    "FourierSeriesAnalyzer",
+    "FourierSeriesReport",
 ]
+
