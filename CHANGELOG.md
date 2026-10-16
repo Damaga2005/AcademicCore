@@ -1,5 +1,15 @@
 # Changelog
 
+## 2026-10-16 — Circuits CI-5: SPICE en el editor (importar y exportar, §7.9/§B.6)
+
+El núcleo de dominio de CI-5 (leer y escribir SPICE de subconjunto, verificado contra el `.out` real de CCE) ya estaba hecho desde CI-0. Faltaba la **interfaz**: aquí se lleva al editor, en las dos direcciones.
+
+- **Exportar**: la cuarta vista de «Salidas…» es el **netlist SPICE** del circuito (`EngineeringService.spice_netlist` → `spice.genera_spice`), con «Copiar» y «Exportar…» a `.cir`, igual que la BOM, el netlist con jerarquía y el informe. §7.9 ya listaba el netlist SPICE entre las salidas; ahora se ve y se guarda.
+- **Importar**: botón **«Importar SPICE…»** con un cuadro para **pegar** el netlist (`ui/spice.py`, vista sin lógica: solo devuelve nombre y texto). El servicio lo trae como **circuito nuevo** del proyecto (`importar_spice` → `spice.parse_spice`), lo **desambigua** (`título` o el nombre pedido; `(2)`, `(3)`… si ya existe) y devuelve el **informe** de lo que no se pudo traer (líneas ignoradas, modelos, análisis, avisos). Sin `QFileDialog`: se pega, no se abre un fichero.
+- **Sin tocar el dominio ni el formato**: `parse_spice`/`genera_spice` ya estaban probados; esta ola solo los expone. Un circuito con bloques sigue exportando con la línea-comentario honesta (`* X1 (X) sin SPICE nativo`).
+
+Pruebas: 11 en `tests/test_circuits_spice_ui.py` (exportar, ida y vuelta por el servicio, importar creando circuito, desambiguación de nombre, `.include` anotado, el diálogo —nombre/texto y pegar—, el panel que importa y selecciona, y el SPICE que llega a Salidas) y `test_circuit_outputs_ui.py` actualizado a las cuatro vistas. Gate en `docs/gates/GATE-CIRCUITS-LAB-CI5-UI.md`.
+
 ## 2026-10-16 — Circuits CI-4 §7.2 ola 13: las etiquetas de red (y nombrar líneas de bus)
 
 Cierra el último punto declarado de la fila «Cableado» de §7.2 —las **etiquetas de red**— y, de paso, el hueco que la ola 11 dejaba: al ser la etiqueta el *nombre* de la red (P8), `rename_net` no admitía `A[3]`, así que un bus **no se podía crear desde la UI**.

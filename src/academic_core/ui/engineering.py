@@ -29,6 +29,7 @@ from academic_core.ui.canvas import Selection
 from academic_core.ui.dialogs import information, prompt_form
 from academic_core.ui.outputs import OutputsDialog
 from academic_core.ui.schematic import SchematicPage, TransformPage
+from academic_core.ui.spice import SpiceImportDialog
 from academic_core.ui.errors import show_ui_error
 from academic_core.ui.state import UiState
 from academic_core.ui.state_store import schematic_style, set_schematic_style
@@ -96,12 +97,15 @@ class EngineeringPanel(QWidget):
         self.btn_equiv = QPushButton("Thévenin/Norton…")
         self.btn_equiv.setToolTip("Equivalente visto desde dos nodos del circuito (motor F8-C, exacto)")
         self.btn_outputs = QPushButton("Salidas…")
-        self.btn_outputs.setToolTip("Lista de materiales (BOM), netlist con jerarquía e informe de práctica")
+        self.btn_outputs.setToolTip("Lista de materiales (BOM), netlist con jerarquía, informe "
+                                    "de práctica y netlist SPICE (§B.6)")
+        self.btn_import_spice = QPushButton("Importar SPICE…")
+        self.btn_import_spice.setToolTip("Traer un netlist SPICE como circuito nuevo del proyecto")
         self.btn_calc = QPushButton("Calcular…")
         self.btn_calc.setProperty("class", "primary")
         self.btn_sim = QPushButton("Estado de los motores")
         for b in (self.btn_new_proj, self.btn_new_ckt, self.btn_add_comp, self.btn_equiv,
-                  self.btn_outputs):
+                  self.btn_outputs, self.btn_import_spice):
             tools.addWidget(b)
         tools.addSpacing(8)
         tools.addWidget(self.btn_calc)
@@ -269,6 +273,7 @@ class EngineeringPanel(QWidget):
         self.btn_add_comp.clicked.connect(self._add_component)
         self.btn_equiv.clicked.connect(self._equivalent)
         self.btn_outputs.clicked.connect(self._outputs)
+        self.btn_import_spice.clicked.connect(self._importar_spice)
         self.circuits.currentRowChanged.connect(lambda _i: self._select_circuit())
         self.btn_calc.clicked.connect(self._calculate)
         self.btn_sim.clicked.connect(self._backend_status)
@@ -318,6 +323,7 @@ class EngineeringPanel(QWidget):
         self.btn_add_comp.setEnabled(bool(self.project and self.circuit_name))
         self.btn_equiv.setEnabled(bool(self.project and self.circuit_name))
         self.btn_outputs.setEnabled(bool(self.project and self.circuit_name))
+        self.btn_import_spice.setEnabled(bool(self.project))
         self.btn_snapshot.setEnabled(bool(self.project and self.circuit_name))
         self.btn_versions.setEnabled(bool(self.project and self.circuit_name))
         self.btn_share.setEnabled(bool(self.project and self.circuit_name))
@@ -874,6 +880,7 @@ class EngineeringPanel(QWidget):
                 "bom": self.eng.bom_csv(project, nombre),
                 "netlist": self.eng.netlist_jerarquico(project, nombre),
                 "informe": self.eng.informe_practica(project, nombre, "md"),
+                "spice": self.eng.spice_netlist(project, nombre),
             }
         except Exception as e:
             show_ui_error(self, e, "Salidas")
@@ -881,9 +888,34 @@ class EngineeringPanel(QWidget):
         dlg = OutputsDialog(self, textos, exportar=self._exportar_salida)
         dlg.exec()
 
+    def _importar_spice(self) -> None:
+        """Traer un netlist SPICE como circuito nuevo del proyecto (§B.6, CI-5)."""
+        if not self.project:
+            show_ui_error(self, ValueError("elige primero un proyecto"), "SPICE")
+            return
+        dlg = SpiceImportDialog(self, nombre=self.circuit_name or "importado")
+        if not dlg.exec():
+            return
+        nombre, texto = dlg.datos()
+        if not texto.strip():
+            information(self, "SPICE", "No hay nada que importar: pega un netlist.")
+            return
+        try:
+            nombre, informe = self.eng.importar_spice(self.project, texto, nombre)
+        except Exception as e:
+            show_ui_error(self, e, "Importar SPICE")
+            return
+        self._invalidate_history()
+        self._select_project()
+        if nombre in self._cnames:
+            self.circuits.setCurrentRow(self._cnames.index(nombre))
+        information(self, "SPICE importado",
+                    f"El circuito «{nombre}» se añadió al proyecto. {informe.linea()}.")
+
     _SALIDA_FILTROS = {"bom": ("CSV (*.csv)", ".csv"),
                        "netlist": ("Netlist (*.cir *.net)", ".cir"),
-                       "informe": ("Markdown (*.md)", ".md")}
+                       "informe": ("Markdown (*.md)", ".md"),
+                       "spice": ("SPICE (*.cir *.sp)", ".cir")}
 
     def _exportar_salida(self, clave: str, texto: str) -> None:
         """Guardar una salida en disco; el filtro sale de la pestaña activa."""

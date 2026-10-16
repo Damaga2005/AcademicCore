@@ -243,6 +243,31 @@ class EngineeringService:
             raise ValueError(f"unknown circuit: {circuit_name}")
         return circuit.to_netlist()
 
+    # -- SPICE de subconjunto (§B.6, CI-5) -----------------------------------------------
+    def spice_netlist(self, project: str, circuit_name: str) -> str:
+        """El circuito como netlist SPICE canónico: lo que lee un simulador de fuera."""
+        from academic_core.domain.engineering.circuits.spice import genera_spice
+        circuito, _biblioteca = self._circuito_y_biblioteca(project, circuit_name)
+        return genera_spice(circuito)
+
+    def importar_spice(self, project: str, texto: str, nombre: str = "") -> tuple:
+        """Trae un netlist SPICE como circuito **nuevo** del proyecto (§B.6).
+
+        Devuelve ``(nombre, informe)``: el nombre con el que quedó el circuito
+        (el título del netlist o el que se pida, desambiguado con ``(2)``, ``(3)``…
+        si ya existe) y el informe de lo que la importación no pudo traer.
+        """
+        from academic_core.domain.engineering.circuits.spice import parse_spice
+        circuito, informe = parse_spice(texto, nombre or "importado")
+        existentes = set(self.repo.circuits_of(project))
+        base = (circuito.name or "importado").strip() or "importado"
+        nombre_final, n = base, 2
+        while nombre_final in existentes:
+            nombre_final, n = f"{base} ({n})", n + 1
+        circuito.name = nombre_final
+        self.save_circuit(project, circuito, notes="Importado de SPICE")
+        return nombre_final, informe
+
     # -- versionado ligero (§7.12) -------------------------------------------------
     def snapshot_circuit(self, project: str, circuit_name: str, label: str = "",
                          keep: int = 50) -> int:

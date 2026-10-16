@@ -15,16 +15,18 @@ from PySide6.QtWidgets import (
 from academic_core.ui.dialogs import DialogFrame
 
 #: clave -> título de la pestaña, en el orden en que se muestran.
-SALIDAS = (("bom", "Lista de materiales"), ("netlist", "Netlist"), ("informe", "Informe"))
+SALIDAS = (("bom", "Lista de materiales"), ("netlist", "Netlist"),
+           ("informe", "Informe"), ("spice", "Netlist SPICE"))
 
 
 class OutputsDialog(DialogFrame):
-    """Las tres vistas de texto del circuito, con «Copiar» y «Exportar…»."""
+    """Las vistas de texto del circuito, con «Copiar» y «Exportar…»."""
 
     def __init__(self, parent, textos: dict, *, exportar=None):
         super().__init__(
             parent, "Salidas del circuito",
-            context="Lista de materiales, netlist con jerarquía e informe de práctica.",
+            context="Lista de materiales, netlist con jerarquía, informe de práctica "
+                    "y netlist SPICE (§B.6).",
             primary="Cerrar", secondary=None)
         self.exportar = exportar
         self._claves = [clave for clave, _ in SALIDAS]

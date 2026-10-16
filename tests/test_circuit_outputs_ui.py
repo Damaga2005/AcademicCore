@@ -51,16 +51,19 @@ def _panel(qtbot, core, circuit):
     return panel
 
 
-def test_el_dialogo_muestra_las_tres_salidas(qtbot):
+def test_el_dialogo_muestra_las_salidas(qtbot):
     from academic_core.ui.outputs import OutputsDialog, SALIDAS
-    textos = {"bom": "Tipo,Valor\n", "netlist": "* c\n.end\n", "informe": "# c\n"}
+    textos = {"bom": "Tipo,Valor\n", "netlist": "* c\n.end\n", "informe": "# c\n",
+              "spice": "R1 a b 1k\n.end\n"}
     dlg = OutputsDialog(None, textos)
     qtbot.addWidget(dlg)
-    assert [clave for clave, _ in SALIDAS] == ["bom", "netlist", "informe"]
-    assert dlg.tabs.count() == 3
+    assert [clave for clave, _ in SALIDAS] == ["bom", "netlist", "informe", "spice"]
+    assert dlg.tabs.count() == 4
     assert dlg.clave() == "bom" and dlg.texto() == "Tipo,Valor\n"
     dlg.tabs.setCurrentIndex(2)
     assert dlg.clave() == "informe" and dlg.texto() == "# c\n"
+    dlg.tabs.setCurrentIndex(3)
+    assert dlg.clave() == "spice" and dlg.texto() == "R1 a b 1k\n.end\n"
     assert not dlg.btn_export.isEnabled()          # sin exportar inyectado
 
 
