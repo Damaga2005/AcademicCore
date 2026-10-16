@@ -454,3 +454,73 @@ def nets_of(circuit: Circuit) -> dict[str, list[tuple[str, str]]]:
 
 def is_auto_net(name: str) -> bool:
     return bool(_AUTO_NET.match(name))
+
+
+# -- cableado explícito (A4, §6.3 y §7.2) ----------------------------------------------
+def anclas(circuit: Circuit) -> dict[str, tuple[int, int]]:
+    """``{"R1.1": (x, y)}``: la posición de rejilla del anclaje de cada pin."""
+    out: dict[str, tuple[int, int]] = {}
+    lay = layout(circuit)
+    for c in circuit.components:
+        ref = c.ref.upper()
+        for pin, pt in pin_positions(c, lay[ref]).items():
+            out[f"{ref}.{pin}"] = pt
+    return out
+
+
+def red_de_pin(circuit: Circuit) -> dict[str, str]:
+    """``{"R1.1": "N1"}``: la red declarada de cada pin (sin la tierra, §6.3)."""
+    out: dict[str, str] = {}
+    for c in circuit.components:
+        ref = c.ref.upper()
+        for pin, net in c.pins.items():
+            if net != GROUND:
+                out[f"{ref}.{pin}"] = net
+    return out
+
+
+def cableado_de(circuit: Circuit) -> dict:
+    """Los cables y las uniones explícitos del circuito (§6.3, §7.2).
+
+    Agrupa los anclajes de los pines por red (la tierra se dibuja con símbolos,
+    no con cables), los enruta en ortogonal con el motor de dominio y devuelve
+    ``{"cables": [...], "junctions": [...]}`` listo para `SchematicDoc`.
+    """
+    from academic_core.domain.engineering.circuits.cableado import cables_de_redes
+    pts = anclas(circuit)
+    redes: dict[str, list] = {}
+    for c in circuit.components:
+        ref = c.ref.upper()
+        for pin, net in c.pins.items():
+            if net != GROUND:
+                redes.setdefault(net, []).append(pts[f"{ref}.{pin}"])
+    cables, uniones = cables_de_redes(redes)
+    return {"cables": cables, "junctions": uniones}
+
+
+def comprueba_cableado(circuit: Circuit) -> list[str]:
+    """§6.3(c): la conectividad deducida de la geometría coincide con el netlist.
+
+    Vacío = todo cuadra. Con un documento retocado a mano, los errores son
+    ``SCHEMATIC_NET_MISMATCH`` nombrando las dos redes en conflicto.
+    """
+    from academic_core.domain.engineering.circuits.cableado import (
+        comprueba_conectividad,
+    )
+    cab = cableado_de(circuit)
+    return comprueba_conectividad(cab["cables"], cab["junctions"],
+                                  anclas(circuit), red_de_pin(circuit))
+
+
+def esquema_con_cables(circuit: Circuit, titulo: str = "", **kw):
+    """El esquema `circuits/1` con sus cables y uniones explícitos (§3.8.1).
+
+    Es ``SchematicDoc.from_circuit`` más el cableado de :func:`cableado_de`:
+    el documento geométrico lleva la conexión, no solo los símbolos.
+    """
+    from academic_core.domain.engineering.circuits.schematic import SchematicDoc
+    doc = SchematicDoc.from_circuit(circuit, titulo, **kw)
+    cab = cableado_de(circuit)
+    doc.cables = cab["cables"]
+    doc.junctions = cab["junctions"]
+    return doc

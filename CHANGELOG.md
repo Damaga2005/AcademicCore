@@ -1,5 +1,17 @@
 # Changelog
 
+## 2026-10-16 — Circuits CI-4 A4 ola 8: el cable explícito (cables, uniones y conectividad)
+
+Cierra el límite «el cable explícito (A4) sigue aparcado» que arrastraban las olas 6 y 7: el documento geométrico deja de *implicar* la conexión por el nombre de red y pasa a llevar los **tramos** y las **uniones** explícitos, con la conectividad **deducida de la geometría** y comprobada contra el netlist.
+
+- **El circuito sigue siendo canónico (P8); el cable es su dibujo explícito.** No hay un modelo de hilos paralelo: los cables y las uniones se **derivan** del `Circuit`. Así la comprobación de §6.3c compara lo derivado con lo declarado, y el netlist, el solver y la persistencia no cambian.
+- **Un cruce sin punto no conecta (§6.3b).** `circuits/cableado.py` une solo **extremos** de tramo y **uniones** explícitas: dos cables que se cruzan a media altura no se tocan, y una unión en el cruce sí los une (y entonces, si van a redes distintas, la comprobación lo denuncia). Es la regla hecha código, no un detalle de pintado.
+- **La conectividad se deduce y se comprueba (`SCHEMATIC_NET_MISMATCH`).** `comprueba_conectividad` denuncia los pines de la misma red que no quedan unidos y los de redes distintas que la geometría une, nombrando las dos redes en conflicto.
+- **El esquema `circuits/1` lleva el cableado.** `SchematicDoc.junctions` (nuevo) se serializa **solo cuando existe**, igual que los bloques; el digest de dibujo distingue el cableado, el funcional no. `esquema_con_cables` produce el documento con cables y uniones, y `valida()` rechaza los mal formados.
+- **Resaltado de toda la red (§7.2).** Al pasar el ratón por un pin se encienden todos los pines y el tramo de su red (`_net_hover`); es una lectura, no toca el circuito.
+
+Pruebas: 14 de dominio/aplicación (`tests/test_circuits_cableado.py`) y 2 de UI (`tests/test_circuits_ci4_ui.py`). Gate en `docs/gates/GATE-CIRCUITS-LAB-CI4-8.md`.
+
 ## 2026-10-16 — Circuits CI-4 §7.9 ola 7: salidas del circuito (BOM, netlist e informe)
 
 Cierra el límite «salidas §7.9 pendientes» que dejó la ola 6: el circuito se puede **sacar de la aplicación** —lista de materiales, netlist con jerarquía e informe de práctica— listo para copiar o exportar.

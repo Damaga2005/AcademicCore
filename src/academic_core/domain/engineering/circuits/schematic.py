@@ -55,6 +55,9 @@ class SchematicDoc:
     componentes: list = field(default_factory=list)  # EsquemaEntry
     modelos: list = field(default_factory=list)      # dicts id/tipo/params
     cables: list = field(default_factory=list)
+    #: Uniones explícitas (§6.3b): `[[x, y], …]`, los puntos donde dos o más
+    #: tramos se juntan de verdad. Un cruce sin punto **no** conecta.
+    junctions: list = field(default_factory=list)
     analisis: list = field(default_factory=list)
     modo_dibujo: str = ""
     etiquetas: list = field(default_factory=list)
@@ -89,6 +92,7 @@ class SchematicDoc:
                 fallos.append(f"{c.id}: espejo {c.mirror!r} no es '', 'h' ni 'v'")
             if (c.tipo or "").upper() == BLOCK:
                 fallos.extend(_valida_bloque_entry(c))
+        fallos.extend(_valida_geometria(self.cables, self.junctions))
         nombres = [str(b.get("nombre", "")) for b in self.bloques
                    if isinstance(b, dict)]
         if len(nombres) != len(self.bloques):
@@ -130,6 +134,11 @@ class SchematicDoc:
         partes = [self.digest_funcional()]
         for c in sorted(self.componentes, key=lambda c: c.id.upper()):
             partes.append(f"{c.id.upper()}@{c.pos}:{c.rot}:{c.mirror}")
+        if self.cables or self.junctions:
+            # El cableado solo cuenta cuando existe: un esquema plano conserva
+            # su digest de dibujo byte a byte como antes de A4.
+            partes.append("cables|" + json.dumps(self.cables, sort_keys=True))
+            partes.append("uniones|" + json.dumps(self.junctions, sort_keys=True))
         return "sha256:" + hashlib.sha256(
             "\n".join(partes).encode()).hexdigest()[:16]
 
@@ -161,6 +170,10 @@ class SchematicDoc:
             # Solo aparece cuando hay jerarquía: un esquema plano serializa
             # byte a byte igual que antes de A1.
             doc["bloques"] = self.bloques
+        if self.junctions:
+            # Igual que los bloques: las uniones solo aparecen cuando existen
+            # (§6.3b); un esquema sin cables reserializa como siempre.
+            doc["junctions"] = self.junctions
         return json.dumps(doc, ensure_ascii=False, sort_keys=True, indent=1)
 
     @classmethod
@@ -184,6 +197,7 @@ class SchematicDoc:
                   bloque=meta.get("bloque", ""),
                   modelos=doc.get("modelos", []),
                   cables=doc.get("cables", []),
+                  junctions=doc.get("junctions", []),
                   analisis=doc.get("analisis", []),
                   modo_dibujo=doc.get("modo_dibujo", ""),
                   etiquetas=doc.get("etiquetas", []),
@@ -308,6 +322,25 @@ class SchematicDoc:
         from academic_core.domain.engineering.circuits.bloques import SubSheet
         return {str(b.get("nombre")): SubSheet.desde_entrada(b)
                 for b in self.bloques}
+
+
+def _valida_geometria(cables: list, junctions: list) -> list[str]:
+    """Chequeos de forma de los cables y las uniones (§6.3b)."""
+    fallos = []
+    for i, c in enumerate(cables):
+        if not isinstance(c, dict) or set(c) != {"de", "a"}:
+            fallos.append(f"cable {i}: no es un objeto con 'de' y 'a'")
+            continue
+        for clave in ("de", "a"):
+            v = c[clave]
+            if not (isinstance(v, (list, tuple)) and len(v) == 2
+                    and all(isinstance(n, int) for n in v)):
+                fallos.append(f"cable {i}: {clave} no es [x, y] enteros")
+    for i, u in enumerate(junctions):
+        if not (isinstance(u, (list, tuple)) and len(u) == 2
+                and all(isinstance(n, int) for n in u)):
+            fallos.append(f"unión {i}: no es [x, y] enteros")
+    return fallos
 
 
 def _valida_bloque_entry(c: EsquemaEntry) -> list[str]:

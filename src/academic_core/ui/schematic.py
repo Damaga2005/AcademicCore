@@ -493,6 +493,15 @@ class SchematicView(QWidget):
                 out[(ref, pin)] = pos
         return out
 
+    def _net_hover(self) -> str | None:
+        """La red del pin bajo el cursor; el resaltado de toda la red (§7.2, A4)."""
+        if self.circuit is None or self._hover_pin is None:
+            return None
+        href, hpin = self._hover_pin
+        comp = next((c for c in self.circuit.components
+                     if c.ref.upper() == href), None)
+        return comp.pins.get(hpin) if comp is not None else None
+
     def _body_bounds(self, ref: str) -> Bounds:
         comp = next(c for c in self.circuit.components if c.ref.upper() == ref)
         x, y, _ = self.layout[ref]
@@ -667,6 +676,8 @@ class SchematicView(QWidget):
                        "Circuito vacío. Elige un componente en la paleta y haz clic aquí para colocarlo.")
         pins = self._pins()
         nets = S.nets_of(self.circuit)
+        # whole-net highlight: hovering a pin lights up every pin and wire of its net (§7.2, A4)
+        hover_net = self._net_hover()
         label_font = QFont(p.font())
         label_font.setPointSizeF(max(8.0, 9.0 * self.viewport.zoom))
         # culling: only paint what the viewport can show (§7.12)
@@ -674,7 +685,9 @@ class SchematicView(QWidget):
         visible = self._visible_refs(vis)
         # wires: one orthogonal chain per net; ground is drawn as symbols instead
         if self.layers["esquema"]:
-            p.setPen(QPen(ink, 2, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap, Qt.PenJoinStyle.RoundJoin))
+            base_pen = QPen(ink, 2, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap, Qt.PenJoinStyle.RoundJoin)
+            hot_pen = QPen(accent, 3, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap, Qt.PenJoinStyle.RoundJoin)
+            p.setPen(base_pen)
             for net, members in nets.items():
                 pts = sorted({pins[m] for m in members})
                 if not pts or not Bounds.of(pts).intersects(vis):
@@ -684,13 +697,18 @@ class SchematicView(QWidget):
                         for gx, gy in pts:
                             p.save(); p.translate(self.to_px(gx, gy)); ground_symbol(p, self.u); p.restore()
                     continue
+                caliente = hover_net is not None and net == hover_net
+                if caliente:
+                    p.setPen(hot_pen)
                 for a, b in zip(pts, pts[1:]):
                     p.drawPolyline(QPolygonF([self.to_px(*pt) for pt in orthogonal(a, b)]))
-                if len(pts) >= 3:
-                    p.setBrush(ink)
+                if len(pts) >= 3 or caliente:
+                    p.setBrush(accent if caliente else ink)
                     for pt in pts:
                         p.drawEllipse(self.to_px(*pt), 3, 3)
                     p.setBrush(Qt.BrushStyle.NoBrush)
+                if caliente:
+                    p.setPen(base_pen)
         # components
         if self.layers["esquema"]:
             for c in self.circuit.components:
@@ -795,7 +813,8 @@ class SchematicView(QWidget):
             net = comp.pins[pin]
             where = self.to_px(gx, gy)
             wired = len(nets[net]) > 1 or net == S.GROUND
-            hot = self._hover_pin == (ref, pin) or self._wire_from == (ref, pin)
+            hot = (self._hover_pin == (ref, pin) or self._wire_from == (ref, pin)
+                   or (hover_net is not None and net == hover_net and net != S.GROUND))
             p.setPen(QPen(accent if hot else (ink if wired else QColor(tk.warning_ink)), 1.8))
             p.setBrush(accent if hot else (ink if wired else QColor(tk.card)))
             p.drawEllipse(where, 4 if hot else 3, 4 if hot else 3)
