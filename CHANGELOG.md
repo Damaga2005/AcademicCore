@@ -1,5 +1,15 @@
 # Changelog
 
+## 2026-10-16 — Circuits CI-4 §7.7 ola 4: el marco de la hoja y los renombrados
+
+Cierra dos límites que dejó escritos la ola 3: `desagrupa` no rehacía la colocación del bloque (rotación/reflejo) y `compara` no casaba renombrados. Sigue siendo **dominio puro**.
+
+- **La hoja guarda su propio marco.** `agrupa` ponía el bloque en el centro de la selección pero la hoja copiaba las coordenadas absolutas, así que el ida y vuelta salía desplazado; ahora la hoja guarda sus piezas **relativas al anclaje** (el anclaje es su origen). `agrupa`→`desagrupa` devuelve cada pieza **a su sitio exacto**, también en posiciones.
+- **`desagrupa` rehace la rotación y el reflejo del bloque.** Los puntos de la hoja se llevan al padre con la transformación `R(rot)∘M(mir)` del bloque (la misma que usa el dibujo de sus pines), y el giro y el espejo de cada pieza se **componen** con los del bloque: sin reflejo en el bloque los giros suman; con reflejo, `M·R = R⁻¹·M` invierte el giro del hijo y los espejos se combinan (dos iguales se cancelan, «h» con «v» es media vuelta).
+- **`compara` reconoce renombrados inequívocos.** Una baja y un alta con la misma firma (tipo, valor, pines y parámetros) que son la única de su firma en cada lado se dicen «renombrado»; si hay ambigüedad, se cuentan como baja y alta, que es lo honesto. Se documenta como inferencia: `compara` no exige identidad estable.
+- **Límites que quedan** (olas siguientes): sin UI de bloques (gestos y persistencia de la biblioteca), sin versionado ligero (§7.12) y sin entrar a editar hojas anidadas.
+- 7 pruebas nuevas (`tests/test_circuits_bloques_edicion.py`, 29); `test_circuits_bloques.py` (25), `test_circuits_ci4*.py`, `test_canvas_contract.py`, `test_schematic_editor.py`, `test_circuits_ci3*.py`, `test_ux_engineering.py`, `test_ui_engineering.py`, `test_architecture.py` y `test_eng_security.py` verdes (304 en el lote). Gate `GATE-CIRCUITS-LAB-CI4-4.md`.
+
 ## 2026-10-16 — Circuits CI-4 §7.7 ola 3: crear un bloque desde la selección y salir
 
 La mitad de datos que faltaba en la edición de bloques: ya se colocaba y se aplanaba un bloque, pero no había forma de **crear** la jerarquía desde un dibujo. `circuits/bloques.py` gana `redes_frontera`, `agrupa`, `desagrupa` y `compara`. Es **dominio puro**: sin Qt, sin persistencia y sin gestos (eso es la ola de UI que sigue).

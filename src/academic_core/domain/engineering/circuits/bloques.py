@@ -201,6 +201,10 @@ def agrupa(circuito: Circuit, refs, nombre: str, pines=None, notas: str = ""
     que debe cubrir exactamente la frontera (``lado`` es ``"l"`` o ``"r"``);
     sin ella, los lados salen de dónde asoma cada red (izquierda o derecha del
     centro de la selección) y, si no hay posiciones, se parten por la mitad.
+
+    La hoja guarda sus piezas **en su propio marco**: el anclaje (el centro de
+    la selección) pasa a ser su origen, así que el bloque se coloca en ese
+    punto y ``desagrupa`` devuelve cada pieza justo a su sitio.
     """
     dentro = {r.upper() for r in refs}
     if not dentro:
@@ -214,9 +218,10 @@ def agrupa(circuito: Circuit, refs, nombre: str, pines=None, notas: str = ""
         raise EntradaInvalida(
             "la selección no se conecta con el resto: no habría pines de interfaz")
     interfaz = _interfaz(circuito, dentro, frontera, pines)
+    ancla = _centro_seleccion(circuito, dentro)
     hoja = SubSheet(nombre, tuple(interfaz),
-                    _subcircuito(circuito, dentro, nombre, notas), notas)
-    return _con_bloque(circuito, dentro, hoja), hoja
+                    _subcircuito(circuito, dentro, nombre, ancla, notas), notas)
+    return _con_bloque(circuito, dentro, hoja, ancla), hoja
 
 
 def desagrupa(circuito: Circuit, ref: str, hoja: SubSheet) -> Circuit:
@@ -225,8 +230,10 @@ def desagrupa(circuito: Circuit, ref: str, hoja: SubSheet) -> Circuit:
     Es la inversa de ``agrupa`` (un nivel): las piezas de la hoja entran con
     referencias frescas; las redes de la interfaz se **funden** con la red del
     padre que alimentaba al bloque y las interiores se prefijan con su ref
-    (``X1_n3``) para no chocar. Las posiciones se desplazan al anclaje del
-    bloque (la rotación y el reflejo del bloque no se rehacen: límite dicho).
+    (``X1_n3``) para no chocar. Las posiciones de la hoja (en su marco) se
+    llevan al del padre **rehaciendo la rotación y el reflejo** del bloque
+    (también en cada pieza: su giro y su espejo se componen con los del bloque),
+    así que deshacer un ``agrupa`` devuelve cada pieza a su sitio exacto.
     """
     comp = next((c for c in circuito.components if c.ref.upper() == ref.upper()),
                 None)
@@ -239,6 +246,8 @@ def desagrupa(circuito: Circuit, ref: str, hoja: SubSheet) -> Circuit:
         raise EntradaInvalida(
             f"{comp.ref}: la interfaz no casa con la hoja {hoja.name!r}")
     x0, y0 = _anclaje(comp)
+    rot_b = int((comp.metadata or {}).get("rot", 0))
+    mir_b = _espejo_de(comp)
     prefijo = f"{comp.ref.upper()}_"
     usados = {c.ref.upper() for c in circuito.components
               if c.ref.upper() != comp.ref.upper()}
@@ -249,7 +258,15 @@ def desagrupa(circuito: Circuit, ref: str, hoja: SubSheet) -> Circuit:
                 for p, n in c.pins.items()}
         md = dict(c.metadata or {})
         if x0 is not None and isinstance(md.get("x"), int) and isinstance(md.get("y"), int):
-            md["x"], md["y"] = md["x"] + x0, md["y"] + y0
+            dx, dy = _rota(_refleja((md["x"], md["y"]), mir_b), rot_b)
+            md["x"], md["y"] = x0 + dx, y0 + dy
+            rot_e, mir_e = _compone(rot_b, mir_b,
+                                    int(md.get("rot", 0)), _espejo_de(c))
+            md["rot"] = rot_e
+            if mir_e:
+                md["mirror"] = mir_e
+            else:
+                md.pop("mirror", None)
         salida.add(Component(_ref_libre(c.type, usados), c.type, c.value, mapa,
                              dict(c.parameters), md))
     for c in circuito.components:
@@ -263,7 +280,10 @@ def compara(a: SubSheet, b: SubSheet) -> tuple[str, ...]:
 
     No decide cuál es mejor: lista qué cambia (interfaz y netlist) en orden
     estable, para que la UI o el informe de práctica lo muestren tal cual. Un
-    renombrado de referencias aparece como altas y bajas; es honesto.
+    **renombrado** de referencia se reconoce cuando es inequívoco —la pieza que
+    falta y la que aparece tienen la misma firma (tipo, valor, pines y
+    parámetros) y son la única de su firma en cada lado— y se dice «renombrado»;
+    si hay ambigüedad, se cuenta como baja y alta, que es lo honesto.
     """
     out: list[str] = []
     if a.name != b.name:
@@ -278,16 +298,41 @@ def compara(a: SubSheet, b: SubSheet) -> tuple[str, ...]:
             out.append(f"pin movido: {n} ({ia[n]} → {ib[n]})")
     ca = {c.ref.upper(): c for c in a.circuito.components}
     cb = {c.ref.upper(): c for c in b.circuito.components}
-    for r in sorted(set(ca) | set(cb)):
-        if r not in cb:
+    quitados = {r: ca[r] for r in ca if r not in cb}
+    anadidos = {r: cb[r] for r in cb if r not in ca}
+    renombrados = _casa_renombrados(quitados, anadidos)
+    casados_a = {r for r, _ in renombrados}
+    casados_b = {s for _, s in renombrados}
+    for r, s in renombrados:
+        out.append(f"componente renombrado: {r} → {s}")
+    for r in sorted(quitados):
+        if r not in casados_a:
             out.append(f"componente quitado: {r}")
-        elif r not in ca:
+    for r in sorted(anadidos):
+        if r not in casados_b:
             out.append(f"componente añadido: {r}")
-        elif _firma(ca[r]) != _firma(cb[r]):
+    for r in sorted(set(ca) & set(cb)):
+        if _firma(ca[r]) != _firma(cb[r]):
             out.append(f"componente cambiado: {r}")
     if a.notas != b.notas:
         out.append("notas cambiadas")
     return tuple(out)
+
+
+def _casa_renombrados(quitados: dict, anadidos: dict) -> list[tuple[str, str]]:
+    """Empareja una baja con un alta de firma idéntica si no hay duda."""
+    por_firma_a: dict[tuple, list[str]] = {}
+    por_firma_b: dict[tuple, list[str]] = {}
+    for r, c in quitados.items():
+        por_firma_a.setdefault(_firma(c), []).append(r)
+    for r, c in anadidos.items():
+        por_firma_b.setdefault(_firma(c), []).append(r)
+    pares = []
+    for firma, refs_a in por_firma_a.items():
+        refs_b = por_firma_b.get(firma, [])
+        if len(refs_a) == 1 and len(refs_b) == 1:
+            pares.append((refs_a[0], refs_b[0]))
+    return sorted(pares)
 
 
 def _firma(c: Component) -> tuple:
@@ -308,15 +353,62 @@ def _centro(c: Component) -> tuple[int, int] | None:
     return None if x is None else (x, y)
 
 
+def _rota(punto: tuple[int, int], rot: int) -> tuple[int, int]:
+    """Gira un punto (o un desplazamiento) de rejilla un múltiplo de 90°."""
+    x, y = punto
+    for _ in range((int(rot) // 90) % 4):
+        x, y = -y, x
+    return x, y
+
+
+def _refleja(punto: tuple[int, int], mir: str) -> tuple[int, int]:
+    """Refleja en el marco de la pieza ('h' izquierda-derecha, 'v' arriba-abajo)."""
+    x, y = punto
+    if mir == "h":
+        x = -x
+    elif mir == "v":
+        y = -y
+    return x, y
+
+
+def _espejo_de(c: Component) -> str:
+    m = str((c.metadata or {}).get("mirror", ""))
+    return m if m in ("h", "v") else ""
+
+
+def _compone(rot_b: int, mir_b: str, rot_i: int, mir_i: str) -> tuple[int, str]:
+    """Giro y espejo equivalentes de meter la pieza ``i`` en el bloque ``b``.
+
+    La transformación del bloque es ``R(rot_b)∘M(mir_b)``. Sin reflejo en el
+    bloque los giros **suman** (``M`` es la identidad): ``R(rot_b+rot_i)∘M(mir_i)``.
+    Con reflejo, un reflejo invierte el giro (``M·R = R⁻¹·M``) y queda
+    ``R(rot_b−rot_i)∘(M(mir_b)·M(mir_i))``: dos espejos iguales se cancelan,
+    «h» con «v» es media vuelta, y uno solo se conserva.
+    """
+    rot_b, rot_i = int(rot_b), int(rot_i)
+    if not mir_b:
+        return (rot_b + rot_i) % 360, mir_i
+    rot = (rot_b - rot_i) % 360
+    if not mir_i:
+        return rot, mir_b
+    if mir_i == mir_b:
+        return rot, ""
+    return (rot + 180) % 360, ""
+
+
 def _subcircuito(circuito: Circuit, dentro: set[str], nombre: str,
-                 notas: str = "") -> Circuit:
-    """La hoja: una copia de las piezas elegidas, con su posición y su modelo."""
+                 ancla: tuple[int, int] = (0, 0), notas: str = "") -> Circuit:
+    """La hoja: las piezas elegidas en su propio marco (el anclaje es el origen)."""
     out = Circuit(nombre)
     out.notes = notas
     for c in circuito.components:
         if c.ref.upper() in dentro:
+            md = dict(c.metadata or {})
+            if isinstance(md.get("x"), int) and isinstance(md.get("y"), int):
+                md["x"] -= ancla[0]
+                md["y"] -= ancla[1]
             out.add(Component(c.ref.upper(), c.type, c.value, dict(c.pins),
-                              dict(c.parameters), dict(c.metadata or {})))
+                              dict(c.parameters), md))
     return out
 
 
@@ -329,7 +421,8 @@ def _centro_seleccion(circuito: Circuit, dentro: set[str]) -> tuple[int, int]:
             round(sum(p[1] for p in puntos) / len(puntos)))
 
 
-def _con_bloque(circuito: Circuit, dentro: set[str], hoja: SubSheet) -> Circuit:
+def _con_bloque(circuito: Circuit, dentro: set[str], hoja: SubSheet,
+                ancla: tuple[int, int]) -> Circuit:
     """El circuito de arriba sin la selección, con la instancia del bloque."""
     usados = {c.ref.upper() for c in circuito.components}
     ref = _ref_libre(BLOCK, usados)
@@ -338,7 +431,7 @@ def _con_bloque(circuito: Circuit, dentro: set[str], hoja: SubSheet) -> Circuit:
     for c in circuito.components:
         if c.ref.upper() not in dentro:
             out.add(c)
-    x, y = _centro_seleccion(circuito, dentro)
+    x, y = ancla
     out.add(Component(ref, BLOCK, None, {n: n for n, _lado in hoja.pins},
                       {"sheet": hoja.name,
                        "pins": [[n, lado] for n, lado in hoja.pins]},

@@ -24,6 +24,7 @@ from academic_core.domain.engineering.circuits.bloques import (
 )
 from academic_core.domain.engineering.circuits.contrato import EntradaInvalida
 from academic_core.domain.engineering.units import parse_quantity as q
+from academic_core.application.schematic import mirror, rotate
 
 
 def comp(ref, tipo, valor, pines, md=None, params=None):
@@ -257,3 +258,80 @@ def test_compara_mueve_un_pin_de_lado():
     b = _hoja("div", [("in", "l"), ("out", "r")],
               [comp("R1", "R", "1 kohm", {"1": "in", "2": "out"})])
     assert "pin movido: out (l → r)" in compara(a, b)
+
+
+# ---------------------------------------------------------------------------
+# La hoja guarda su marco y desagrupar rehace el giro y el reflejo
+# ---------------------------------------------------------------------------
+def test_la_hoja_guarda_sus_piezas_en_su_propio_marco():
+    _, hoja = agrupa(fila(), {"R1", "R2"}, "tramo")   # anclaje (12, 10)
+    r1 = next(x for x in hoja.circuito.components if x.ref == "R1")
+    assert (r1.metadata["x"], r1.metadata["y"]) == (-2, 0)
+    r2 = next(x for x in hoja.circuito.components if x.ref == "R2")
+    assert (r2.metadata["x"], r2.metadata["y"]) == (2, 0)
+
+
+def test_ida_y_vuelta_conserva_las_posiciones():
+    c = fila()
+    padre, hoja = agrupa(c, {"R1", "R2"}, "tramo")
+    vuelta = desagrupa(padre, "X1", hoja)
+    pos = {x.ref: (x.metadata["x"], x.metadata["y"]) for x in vuelta.components}
+    assert pos["R1"] == (10, 10)
+    assert pos["R2"] == (14, 10)
+
+
+def test_desagrupar_rehace_la_rotacion_del_bloque():
+    padre, hoja = agrupa(fila(), {"R1", "R2"}, "tramo")
+    padre = rotate(padre, "X1")                      # el bloque gira un cuarto
+    vuelta = desagrupa(padre, "X1", hoja)
+    pos = {x.ref: (x.metadata["x"], x.metadata["y"], x.metadata.get("rot", 0))
+           for x in vuelta.components}
+    assert pos["R1"] == (12, 8, 90)
+    assert pos["R2"] == (12, 12, 90)
+
+
+def test_desagrupar_rehace_el_reflejo_del_bloque():
+    padre, hoja = agrupa(fila(), {"R1", "R2"}, "tramo")
+    padre = mirror(padre, {"X1"}, "h")               # el bloque se refleja
+    vuelta = desagrupa(padre, "X1", hoja)
+    por_ref = {x.ref: x for x in vuelta.components}
+    assert (por_ref["R1"].metadata["x"], por_ref["R1"].metadata["mirror"]) == (14, "h")
+    assert (por_ref["R2"].metadata["x"], por_ref["R2"].metadata["mirror"]) == (10, "h")
+
+
+def test_desagrupar_compone_el_giro_de_la_pieza_con_el_del_bloque():
+    # R1 nace girado 90; con el bloque girado otro cuarto queda a 180.
+    c = Circuit("girada")
+    c.add(comp("V1", "V", "5 V", {"+": "a", "-": "0"}, md={"x": 0, "y": 0}))
+    c.add(comp("R1", "R", "1 kohm", {"1": "a", "2": "b"},
+               md={"x": 4, "y": 0, "rot": 90}))
+    c.add(comp("R2", "R", "1 kohm", {"1": "b", "2": "0"}, md={"x": 8, "y": 0}))
+    padre, hoja = agrupa(c, {"R1"}, "etapa")         # frontera {a, b}, sin interior
+    padre = rotate(padre, "X1")
+    vuelta = desagrupa(padre, "X1", hoja)
+    r1 = next(x for x in vuelta.components if x.type == "R")
+    assert r1.metadata["rot"] == 180
+
+
+# ---------------------------------------------------------------------------
+# Comparar: casar renombrados inequívocos
+# ---------------------------------------------------------------------------
+def test_compara_reconoce_un_renombrado_inequivoco():
+    a = _hoja("div", [("in", "l"), ("out", "r")],
+              [comp("R1", "R", "1 kohm", {"1": "in", "2": "out"})])
+    b = _hoja("div", [("in", "l"), ("out", "r")],
+              [comp("R5", "R", "1 kohm", {"1": "in", "2": "out"})])
+    assert compara(a, b) == ("componente renombrado: R1 → R5",)
+
+
+def test_compara_no_casa_renombrados_ambiguos():
+    a = _hoja("div", [("in", "l"), ("out", "r")],
+              [comp("R1", "R", "1 kohm", {"1": "in", "2": "out"}),
+               comp("R2", "R", "1 kohm", {"1": "in", "2": "out"})])
+    b = _hoja("div", [("in", "l"), ("out", "r")],
+              [comp("R3", "R", "1 kohm", {"1": "in", "2": "out"})])
+    lineas = compara(a, b)
+    assert not any(ln.startswith("componente renombrado") for ln in lineas)
+    assert "componente quitado: R1" in lineas
+    assert "componente quitado: R2" in lineas
+    assert "componente añadido: R3" in lineas
