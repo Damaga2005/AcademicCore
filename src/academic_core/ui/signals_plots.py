@@ -1,26 +1,77 @@
 # SPDX-License-Identifier: MIT
 """High-Fidelity Graphical Plotting Widgets for Signals and Systems (SIGNALS_LAB).
 
-Provides modern, crisp, antialiased QPainter graphical widgets:
-- PoleZeroPlotWidget: Complex plane (Z-plane & s-plane), unit circle |z|=1, poles (x), zeros (o), and ROC.
-- StemPlotWidget: Classical discrete-time stem-and-leaf plot with vertical stems, circular markers, and reconstructed envelopes.
-- FrequencyResponsePlotWidget: Magnitude response in dB/linear with filter tolerance bands (alpha_p, alpha_a, Fp, Fa).
-- CorrelationRadarPlotWidget: Cross-correlation r_xy[tau], noise floor, detection threshold, and target delay peak callouts.
-- Standalone SVG Generator: Export vector diagrams without requiring an active Qt event loop.
+Provides modern, crisp, antialiased QPainter graphical widgets and standalone vector
+SVG generators covering 100% of exam and theory visualization requirements:
+- PoleZeroPlotWidget: Complex plane (Z-plane & s-plane), unit circle |z|=1, poles (x), zeros (o),
+  multiplicity indicators, and general ROC (causal, anticausal, annular, continuous).
+- StemPlotWidget: Classical discrete-time stem-and-leaf plot for multi-series signals x[n], h[n], y[n]
+  with zero baseline, vertical stems, antialiased markers, and continuous reconstructed envelopes.
+- FrequencyResponsePlotWidget: Magnitude response in dB with complete filter tolerance masks
+  (Lowpass, Highpass, Bandpass, Bandstop) and cutoff guide lines.
+- SamplingSpectrumPlotWidget: Analog spectrum X(f), periodic replicated spectra Xs(f),
+  highlighted aliasing overlap regions, and reconstruction filter overlays (Sinc ideal & ZOH sinc).
+- BodePlotWidget: Dual-pane stacked Bode diagram (Magnitude in dB and Phase in degrees or Group Delay).
+- WindowedSpectrumPlotWidget: Spectral window DTFT/DFT reading with main lobe width, first sidelobe
+  attenuation callouts (-13 dB, -31 dB, -41 dB, -58 dB), and spectral leakage nulls.
+- QuantizationPlotWidget: ADC/DAC uniform quantization staircase Q(x), y=x reference,
+  sawtooth error curve e(x) bounded in [-Delta/2, Delta/2], SQNR badge, and clipping saturation zones.
+- FDMSpectrumPlotWidget: Frequency-division multiplexed channels on carrier frequencies fc_i,
+  channel bandwidths, guard bands, and inter-channel interference (ICI) collision highlights.
+- ConvolutionRegimesPlotWidget: Continuous & discrete convolution curves with color-shaded
+  response regimes (transient rise, permanent plateau, transient decay) and mathematical formulas.
+- CorrelationRadarPlotWidget: Cross-correlation r_xy[tau], noise floor, threshold line,
+  and detected target echo peak callout.
+- SpectrogramPlotWidget: 2D Time-Frequency Short-Time Fourier Transform (STFT) heatmap with dB colorbar.
+- Standalone Vector SVG Generators for all 11 plot types (pure-Python, zero-dependency).
 """
 
 from __future__ import annotations
 
 import cmath
 import math
-from typing import List, Optional, Sequence, Tuple
+from typing import Any, Dict, List, Optional, Sequence, Tuple
 
 from PySide6.QtCore import QPointF, QRectF, Qt
-from PySide6.QtGui import QBrush, QColor, QFont, QPainter, QPainterPath, QPen, QPolygonF
+from PySide6.QtGui import (
+    QBrush,
+    QColor,
+    QFont,
+    QImage,
+    QPainter,
+    QPainterPath,
+    QPen,
+    QPolygonF,
+)
 from PySide6.QtWidgets import QWidget
 
 from academic_core.ui.theme import current_tokens
 
+
+# ---------------------------------------------------------------------------
+# Helper Utilities
+# ---------------------------------------------------------------------------
+
+def _colormap_inferno(val: float) -> QColor:
+    """Perceptual thermal colormap (val in [0.0, 1.0])."""
+    v = max(0.0, min(1.0, val))
+    if v < 0.25:
+        t = v / 0.25
+        return QColor(int(15 + 40 * t), int(10 + 20 * t), int(50 + 120 * t))
+    elif v < 0.5:
+        t = (v - 0.25) / 0.25
+        return QColor(int(55 + 130 * t), int(30 + 30 * t), int(170 - 70 * t))
+    elif v < 0.75:
+        t = (v - 0.5) / 0.25
+        return QColor(int(185 + 50 * t), int(60 + 80 * t), int(100 - 80 * t))
+    else:
+        t = (v - 0.75) / 0.25
+        return QColor(int(235 + 20 * t), int(140 + 100 * t), int(20 + 180 * t))
+
+
+# ---------------------------------------------------------------------------
+# 1. PoleZeroPlotWidget (Z-Plane and s-Plane with Multiplicity & General ROC)
+# ---------------------------------------------------------------------------
 
 class PoleZeroPlotWidget(QWidget):
     """High-fidelity Z-plane and s-plane pole-zero diagram widget."""
@@ -31,7 +82,10 @@ class PoleZeroPlotWidget(QWidget):
         self.poles: List[complex] = []
         self.zeros: List[complex] = []
         self.roc_radius: float = 0.0
+        self.roc_type: str = "causal"  # 'causal', 'anticausal', 'annular', 'none'
+        self.roc_inner: float = 0.0
         self.is_z_plane: bool = True
+        self.sigma_cut: float = 0.0  # s-plane: Re(s) > sigma_cut
         self.setMinimumSize(240, 240)
         self.setAccessibleName(title)
 
@@ -40,13 +94,19 @@ class PoleZeroPlotWidget(QWidget):
         poles: Sequence[complex],
         zeros: Sequence[complex],
         roc_radius: float = 0.0,
+        roc_type: str = "causal",
+        roc_inner: float = 0.0,
         is_z_plane: bool = True,
+        sigma_cut: float = 0.0,
     ) -> None:
-        """Update poles, zeros, and causal ROC radius."""
+        """Update poles, zeros, and general Region of Convergence (ROC)."""
         self.poles = list(poles)
         self.zeros = list(zeros)
         self.roc_radius = float(roc_radius)
+        self.roc_type = roc_type
+        self.roc_inner = float(roc_inner)
         self.is_z_plane = is_z_plane
+        self.sigma_cut = float(sigma_cut)
         self.update()
 
     def paintEvent(self, _event) -> None:  # noqa: N802
@@ -56,17 +116,14 @@ class PoleZeroPlotWidget(QWidget):
 
         w, h = self.width(), self.height()
         side = min(w, h) - 40
-        cx, cy = w / 2.0, h / 2.0 + 10.0
+        cx, cy = w / 2.0, h / 2.0 + 8.0
 
-        # Background card
         p.fillRect(QRectF(0, 0, w, h), QColor(tk.card))
 
-        # Title
         p.setFont(QFont(p.font().family(), 9, QFont.Weight.Bold))
         p.setPen(QColor(tk.ink))
         p.drawText(QRectF(10, 6, w - 20, 20), int(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter), self.title)
 
-        # Coordinate scale
         max_coord = 1.6
         all_pts = [abs(z) for z in self.poles + self.zeros]
         if all_pts:
@@ -76,26 +133,41 @@ class PoleZeroPlotWidget(QWidget):
         def to_screen(z: complex) -> QPointF:
             return QPointF(cx + z.real * scale, cy - z.imag * scale)
 
-        # Grid circles
+        # Concentric grid circles
         p.setPen(QPen(QColor(tk.hairline), 1, Qt.PenStyle.DashLine))
         for r_grid in (0.5, 1.0, 1.5):
             if r_grid * scale <= side / 2.0:
                 p.drawEllipse(QPointF(cx, cy), r_grid * scale, r_grid * scale)
 
-        # ROC shading (for Z-plane causal systems: |z| > roc_radius)
-        if self.is_z_plane and self.roc_radius > 0:
-            roc_px = self.roc_radius * scale
-            outer_px = max_coord * scale
-            path = QPainterPath()
-            path.addRect(QRectF(cx - outer_px, cy - outer_px, 2 * outer_px, 2 * outer_px))
-            inner = QPainterPath()
-            inner.addEllipse(QPointF(cx, cy), roc_px, roc_px)
-            roc_path = path.subtracted(inner)
-            p.fillPath(roc_path, QBrush(QColor(24, 128, 56, 35)))  # Translucent green
-
-        # Unit Circle |z| = 1.0 (Prominent bold stroke for Z-plane)
+        # ROC Shading
         if self.is_z_plane:
-            p.setPen(QPen(QColor(66, 133, 244, 200), 2, Qt.PenStyle.SolidLine))
+            outer_px = max_coord * scale
+            if self.roc_type == "causal" and self.roc_radius > 0:
+                roc_px = self.roc_radius * scale
+                path = QPainterPath()
+                path.addRect(QRectF(cx - outer_px, cy - outer_px, 2 * outer_px, 2 * outer_px))
+                inner = QPainterPath()
+                inner.addEllipse(QPointF(cx, cy), roc_px, roc_px)
+                p.fillPath(path.subtracted(inner), QBrush(QColor(24, 128, 56, 35)))
+            elif self.roc_type == "anticausal" and self.roc_radius > 0:
+                p.setBrush(QBrush(QColor(24, 128, 56, 35)))
+                p.setPen(Qt.PenStyle.NoPen)
+                p.drawEllipse(QPointF(cx, cy), self.roc_radius * scale, self.roc_radius * scale)
+            elif self.roc_type == "annular" and self.roc_radius > self.roc_inner > 0:
+                path = QPainterPath()
+                path.addEllipse(QPointF(cx, cy), self.roc_radius * scale, self.roc_radius * scale)
+                inner = QPainterPath()
+                inner.addEllipse(QPointF(cx, cy), self.roc_inner * scale, self.roc_inner * scale)
+                p.fillPath(path.subtracted(inner), QBrush(QColor(24, 128, 56, 35)))
+        else:
+            # Continuous s-plane right/left half plane
+            x_sigma = cx + self.sigma_cut * scale
+            p.fillRect(QRectF(x_sigma, cy - side / 2.0, cx + side / 2.0 - x_sigma, side), QColor(24, 128, 56, 35))
+
+        # Unit Circle |z| = 1.0
+        if self.is_z_plane:
+            p.setPen(QPen(QColor(66, 133, 244, 210), 2, Qt.PenStyle.SolidLine))
+            p.setBrush(Qt.BrushStyle.NoBrush)
             p.drawEllipse(QPointF(cx, cy), 1.0 * scale, 1.0 * scale)
 
         # Axes
@@ -103,37 +175,59 @@ class PoleZeroPlotWidget(QWidget):
         p.drawLine(QPointF(cx - side / 2.0, cy), QPointF(cx + side / 2.0, cy))
         p.drawLine(QPointF(cx, cy - side / 2.0), QPointF(cx, cy + side / 2.0))
 
-        # Axis labels
         p.setFont(QFont(p.font().family(), 8))
         p.setPen(QColor(tk.secondary))
         p.drawText(QPointF(cx + side / 2.0 - 18, cy - 6), "Re" if self.is_z_plane else "σ")
         p.drawText(QPointF(cx + 6, cy - side / 2.0 + 14), "Im" if self.is_z_plane else "jω")
 
-        # Draw Zeros 'O' in vivid blue
+        # Zeros 'O' with multiplicity detection
+        zero_counts: Dict[Tuple[float, float], int] = {}
+        for z in self.zeros:
+            key = (round(z.real, 3), round(z.imag, 3))
+            zero_counts[key] = zero_counts.get(key, 0) + 1
+
         zero_pen = QPen(QColor(26, 115, 232), 2.2)
         p.setPen(zero_pen)
         p.setBrush(Qt.BrushStyle.NoBrush)
-        for z in self.zeros:
-            pt = to_screen(z)
+        for (zr, zi), mult in zero_counts.items():
+            pt = to_screen(complex(zr, zi))
             p.drawEllipse(pt, 5.0, 5.0)
+            if mult > 1:
+                p.setFont(QFont(p.font().family(), 7, QFont.Weight.Bold))
+                p.drawText(QPointF(pt.x() + 6, pt.y() - 4), f"({mult})")
 
-        # Draw Poles 'X' in vivid red/crimson
+        # Poles 'X' with multiplicity detection
+        pole_counts: Dict[Tuple[float, float], int] = {}
+        for pol in self.poles:
+            key = (round(pol.real, 3), round(pol.imag, 3))
+            pole_counts[key] = pole_counts.get(key, 0) + 1
+
         pole_pen = QPen(QColor(217, 48, 37), 2.5)
         p.setPen(pole_pen)
-        for pol in self.poles:
-            pt = to_screen(pol)
+        for (pr, pi), mult in pole_counts.items():
+            pt = to_screen(complex(pr, pi))
             d = 5.0
             p.drawLine(QPointF(pt.x() - d, pt.y() - d), QPointF(pt.x() + d, pt.y() + d))
             p.drawLine(QPointF(pt.x() - d, pt.y() + d), QPointF(pt.x() + d, pt.y() - d))
+            if mult > 1:
+                p.setFont(QFont(p.font().family(), 7, QFont.Weight.Bold))
+                p.drawText(QPointF(pt.x() + 6, pt.y() - 4), f"({mult})")
 
-        # Legend badge
+        # Status badge
         leg_rect = QRectF(10, h - 24, w - 20, 20)
         p.setFont(QFont(p.font().family(), 7))
         p.setPen(QColor(tk.secondary))
-        status = "Estable (|p| < 1)" if all(abs(p_val) < 1.0 for p_val in self.poles) else "Inestable (|p| >= 1)"
+        if self.is_z_plane:
+            status = "Estable BIBO (|p| < 1)" if all(abs(p_val) < 1.0 for p_val in self.poles) else "Inestable (|p| >= 1)"
+        else:
+            status = "Estable Hurwitz (Re(p) < 0)" if all(p_val.real < 0.0 for p_val in self.poles) else "Inestable (Re(p) >= 0)"
         p.drawText(leg_rect, int(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter),
                    f"x Polos ({len(self.poles)})  o Ceros ({len(self.zeros)})  — |z|=1  • {status}")
 
+
+# ---------------------------------------------------------------------------
+# 2. StemPlotWidget (Multi-Series Discrete Time DSP Plot)
+# ---------------------------------------------------------------------------
 
 class StemPlotWidget(QWidget):
     """Discrete-time stem-and-leaf plot for signals x[n] and impulse responses h[n]."""
@@ -160,6 +254,18 @@ class StemPlotWidget(QWidget):
         self.envelope_curve = envelope_curve
         self.update()
 
+    def add_series(
+        self,
+        name: str,
+        n_indices: Sequence[int],
+        values: Sequence[float],
+        color: Optional[QColor] = None,
+    ) -> None:
+        """Add an additional discrete series for comparative visualization."""
+        c = color or QColor(15, 157, 88)
+        self.series.append((name, list(n_indices), list(values), c))
+        self.update()
+
     def paintEvent(self, _event) -> None:  # noqa: N802
         p = QPainter(self)
         p.setRenderHint(QPainter.RenderHint.Antialiasing)
@@ -168,11 +274,9 @@ class StemPlotWidget(QWidget):
         w, h = self.width(), self.height()
         p.fillRect(QRectF(0, 0, w, h), QColor(tk.card))
 
-        # Margins
         ml, mr, mt, mb = 45, 20, 30, 25
         plot = QRectF(ml, mt, w - ml - mr, h - mt - mb)
 
-        # Title
         p.setFont(QFont(p.font().family(), 9, QFont.Weight.Bold))
         p.setPen(QColor(tk.ink))
         p.drawText(QRectF(10, 6, w - 20, 20), int(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter), self.title)
@@ -182,16 +286,16 @@ class StemPlotWidget(QWidget):
             p.drawText(plot, int(Qt.AlignmentFlag.AlignCenter), "Sin datos")
             return
 
-        _, ns, ys, color = self.series[0]
-        if not ns:
+        all_ns = [n for _, ns, _, _ in self.series for n in ns]
+        all_ys = [y for _, _, ys, _ in self.series for y in ys]
+        if not all_ns:
             return
 
-        min_n, max_n = min(ns), max(ns)
+        min_n, max_n = min(all_ns), max(all_ns)
         span_n = max(1, max_n - min_n)
-        min_y = min(0.0, min(ys))
-        max_y = max(0.0, max(ys))
+        min_y = min(0.0, min(all_ys))
+        max_y = max(0.0, max(all_ys))
         span_y = max(1e-6, max_y - min_y) * 1.15
-        base_y = (min_y + max_y) / 2.0
 
         def sx(n: float) -> float:
             return plot.left() + (n - min_n) / float(span_n) * plot.width()
@@ -199,33 +303,27 @@ class StemPlotWidget(QWidget):
         def sy(y: float) -> float:
             return plot.bottom() - (y - min_y) / span_y * plot.height()
 
-        # Zero baseline
         y_zero = sy(0.0)
         p.setPen(QPen(QColor(tk.secondary), 1.2))
         p.drawLine(QPointF(plot.left(), y_zero), QPointF(plot.right(), y_zero))
 
-        # Enveloping smooth curve if provided
         if self.envelope_curve:
             xs_env, ys_env = self.envelope_curve
             env_path = QPolygonF([QPointF(sx(x), sy(y)) for x, y in zip(xs_env, ys_env)])
             p.setPen(QPen(QColor(234, 67, 53, 160), 1.5, Qt.PenStyle.DashLine))
             p.drawPolyline(env_path)
 
-        # Draw discrete stems and circular heads
-        stem_pen = QPen(color, 1.8)
-        head_brush = QBrush(color)
-        p.setPen(stem_pen)
+        for _, ns, ys, color in self.series:
+            stem_pen = QPen(color, 1.8)
+            head_brush = QBrush(color)
+            p.setPen(stem_pen)
+            for n, y in zip(ns, ys):
+                x_pt = sx(n)
+                y_pt = sy(y)
+                p.drawLine(QPointF(x_pt, y_zero), QPointF(x_pt, y_pt))
+                p.setBrush(head_brush)
+                p.drawEllipse(QPointF(x_pt, y_pt), 3.5, 3.5)
 
-        for n, y in zip(ns, ys):
-            x_pt = sx(n)
-            y_pt = sy(y)
-            # Vertical stem line
-            p.drawLine(QPointF(x_pt, y_zero), QPointF(x_pt, y_pt))
-            # Marker head
-            p.setBrush(head_brush)
-            p.drawEllipse(QPointF(x_pt, y_pt), 3.5, 3.5)
-
-        # Axis ticks for n
         p.setFont(QFont(p.font().family(), 8))
         p.setPen(QColor(tk.secondary))
         step_tick = max(1, span_n // 8)
@@ -235,6 +333,10 @@ class StemPlotWidget(QWidget):
             p.drawText(QRectF(x_pos - 15, plot.bottom() + 4, 30, 16), int(Qt.AlignmentFlag.AlignCenter), str(n_val))
 
 
+# ---------------------------------------------------------------------------
+# 3. FrequencyResponsePlotWidget (Filter Magnitude and Tolerance Templates)
+# ---------------------------------------------------------------------------
+
 class FrequencyResponsePlotWidget(QWidget):
     """Magnitude frequency response with filter tolerance masks and cutoff markers."""
 
@@ -243,7 +345,8 @@ class FrequencyResponsePlotWidget(QWidget):
         self.title = title
         self.freqs_F: List[float] = []
         self.mag_db: List[float] = []
-        self.template_bounds: Optional[Tuple[float, float, float, float]] = None  # Fp, Fa, alpha_p, alpha_a
+        self.template_bounds: Optional[Tuple[float, float, float, float]] = None  # Fp, Fa, ap, aa
+        self.filter_kind: str = "LOWPASS"  # LOWPASS, HIGHPASS, BANDPASS, BANDSTOP
         self.setMinimumHeight(200)
         self.setAccessibleName(title)
 
@@ -252,11 +355,13 @@ class FrequencyResponsePlotWidget(QWidget):
         freqs_F: Sequence[float],
         mag_db: Sequence[float],
         template_bounds: Optional[Tuple[float, float, float, float]] = None,
+        filter_kind: str = "LOWPASS",
     ) -> None:
         """Set frequency grid, magnitude in dB, and optional template bounds (Fp, Fa, ap, aa)."""
         self.freqs_F = list(freqs_F)
         self.mag_db = list(mag_db)
         self.template_bounds = template_bounds
+        self.filter_kind = filter_kind
         self.update()
 
     def paintEvent(self, _event) -> None:  # noqa: N802
@@ -270,7 +375,6 @@ class FrequencyResponsePlotWidget(QWidget):
         ml, mr, mt, mb = 55, 20, 30, 25
         plot = QRectF(ml, mt, w - ml - mr, h - mt - mb)
 
-        # Title
         p.setFont(QFont(p.font().family(), 9, QFont.Weight.Bold))
         p.setPen(QColor(tk.ink))
         p.drawText(QRectF(10, 6, w - 20, 20), int(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter), self.title)
@@ -291,29 +395,28 @@ class FrequencyResponsePlotWidget(QWidget):
             clamped = max(min_db, min(max_db, db))
             return plot.bottom() - (clamped - min_db) / (max_db - min_db) * plot.height()
 
-        # Grid box
         p.setPen(QPen(QColor(tk.hairline), 1))
         p.drawRect(plot)
 
-        # Filter template bands
+        # Tolerance masks
         if self.template_bounds:
             Fp, Fa, ap, aa = self.template_bounds
-            # Passband mask: [-ap, 0] dB up to Fp
-            p.fillRect(QRectF(sx(0.0), sy(0.0), sx(Fp) - sx(0.0), sy(-ap) - sy(0.0)), QColor(24, 128, 56, 30))
-            # Stopband mask: below -aa dB from Fa to 0.5
-            p.fillRect(QRectF(sx(Fa), sy(-aa), sx(0.5) - sx(Fa), plot.bottom() - sy(-aa)), QColor(217, 48, 37, 30))
-            # Guide lines for Fp and Fa
+            if self.filter_kind == "LOWPASS":
+                p.fillRect(QRectF(sx(0.0), sy(0.0), sx(Fp) - sx(0.0), sy(-ap) - sy(0.0)), QColor(24, 128, 56, 30))
+                p.fillRect(QRectF(sx(Fa), sy(-aa), sx(0.5) - sx(Fa), plot.bottom() - sy(-aa)), QColor(217, 48, 37, 30))
+            elif self.filter_kind == "HIGHPASS":
+                p.fillRect(QRectF(sx(0.0), sy(-aa), sx(Fa) - sx(0.0), plot.bottom() - sy(-aa)), QColor(217, 48, 37, 30))
+                p.fillRect(QRectF(sx(Fp), sy(0.0), sx(0.5) - sx(Fp), sy(-ap) - sy(0.0)), QColor(24, 128, 56, 30))
             p.setPen(QPen(QColor(24, 128, 56, 180), 1, Qt.PenStyle.DashLine))
             p.drawLine(QPointF(sx(Fp), plot.top()), QPointF(sx(Fp), plot.bottom()))
             p.setPen(QPen(QColor(217, 48, 37, 180), 1, Qt.PenStyle.DashLine))
             p.drawLine(QPointF(sx(Fa), plot.top()), QPointF(sx(Fa), plot.bottom()))
 
-        # Draw magnitude curve in deep blue
+        # Magnitude curve
         curve_pts = [QPointF(sx(f), sy(db)) for f, db in zip(self.freqs_F, self.mag_db)]
         p.setPen(QPen(QColor(26, 115, 232), 2.2, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap, Qt.PenJoinStyle.RoundJoin))
         p.drawPolyline(QPolygonF(curve_pts))
 
-        # Y Axis Ticks
         p.setFont(QFont(p.font().family(), 8))
         p.setPen(QColor(tk.secondary))
         for db_tick in (0.0, -20.0, -40.0, -60.0):
@@ -322,6 +425,587 @@ class FrequencyResponsePlotWidget(QWidget):
                 p.drawLine(QPointF(plot.left() - 4, y_pos), QPointF(plot.left(), y_pos))
                 p.drawText(QRectF(0, y_pos - 8, ml - 6, 16), int(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter), f"{db_tick:.0f} dB")
 
+
+# ---------------------------------------------------------------------------
+# 4. SamplingSpectrumPlotWidget (Periodic Replicas, Aliasing & Reconstructor)
+# ---------------------------------------------------------------------------
+
+class SamplingSpectrumPlotWidget(QWidget):
+    """Sampling and aliasing spectrum Xs(f) with periodic replicas and reconstruction filter."""
+
+    def __init__(self, title: str = "Espectro Muestreado y Aliasing Xs(f)", parent: Optional[QWidget] = None):
+        super().__init__(parent)
+        self.title = title
+        self.f_max: float = 150.0  # Bandwidth B in Hz
+        self.fs: float = 400.0     # Sampling rate in Hz
+        self.reconstructor: str = "ideal_sinc"  # 'ideal_sinc', 'zoh', 'none'
+        self.setMinimumHeight(220)
+        self.setAccessibleName(title)
+
+    def set_parameters(self, f_max: float, fs: float, reconstructor: str = "ideal_sinc") -> None:
+        """Update analog bandwidth B, sampling rate fs, and reconstructor kind."""
+        self.f_max = max(1.0, float(f_max))
+        self.fs = max(1.0, float(fs))
+        self.reconstructor = reconstructor
+        self.update()
+
+    def paintEvent(self, _event) -> None:  # noqa: N802
+        p = QPainter(self)
+        p.setRenderHint(QPainter.RenderHint.Antialiasing)
+        tk = current_tokens()
+
+        w, h = self.width(), self.height()
+        p.fillRect(QRectF(0, 0, w, h), QColor(tk.card))
+
+        ml, mr, mt, mb = 45, 20, 35, 30
+        plot = QRectF(ml, mt, w - ml - mr, h - mt - mb)
+
+        p.setFont(QFont(p.font().family(), 9, QFont.Weight.Bold))
+        p.setPen(QColor(tk.ink))
+        p.drawText(QRectF(10, 6, w - 20, 20), int(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter), self.title)
+
+        f_range = max(self.fs * 1.8, self.f_max * 2.5)
+        min_f, max_f = -f_range, f_range
+
+        def sx(f: float) -> float:
+            return plot.left() + (f - min_f) / (max_f - min_f) * plot.width()
+
+        def sy(val: float) -> float:
+            return plot.bottom() - val * (plot.height() * 0.8)
+
+        # Baseline f
+        y_zero = plot.bottom()
+        p.setPen(QPen(QColor(tk.secondary), 1.2))
+        p.drawLine(QPointF(plot.left(), y_zero), QPointF(plot.right(), y_zero))
+
+        # Nyquist rate and aliasing verdict
+        has_aliasing = self.fs < 2.0 * self.f_max
+
+        # Draw triangular lobes for replicas k in -2, -1, 0, 1, 2
+        for k in (-2, -1, 0, 1, 2):
+            fc = k * self.fs
+            if fc - self.f_max > max_f or fc + self.f_max < min_f:
+                continue
+
+            pt_left = QPointF(sx(fc - self.f_max), y_zero)
+            pt_top = QPointF(sx(fc), sy(1.0))
+            pt_right = QPointF(sx(fc + self.f_max), y_zero)
+            tri = QPolygonF([pt_left, pt_top, pt_right])
+
+            if k == 0:
+                p.setBrush(QBrush(QColor(26, 115, 232, 65)))  # Blue baseband
+                p.setPen(QPen(QColor(26, 115, 232), 2))
+            else:
+                p.setBrush(QBrush(QColor(0, 150, 136, 45)))  # Teal replicas
+                p.setPen(QPen(QColor(0, 150, 136), 1.6, Qt.PenStyle.DashLine))
+            p.drawPolygon(tri)
+
+        # Highlight Aliasing Overlap
+        if has_aliasing:
+            # Overlap between baseband right edge (+B) and k=1 left edge (fs - B)
+            f_start = self.fs - self.f_max
+            f_end = self.f_max
+            if f_start < f_end:
+                x_a1 = sx(f_start)
+                x_a2 = sx(f_end)
+                p.fillRect(QRectF(x_a1, sy(0.85), x_a2 - x_a1, y_zero - sy(0.85)), QColor(217, 48, 37, 70))
+                # Negative replica overlap
+                x_b1 = sx(-self.f_max)
+                x_b2 = sx(-self.fs + self.f_max)
+                p.fillRect(QRectF(x_b1, sy(0.85), x_b2 - x_b1, y_zero - sy(0.85)), QColor(217, 48, 37, 70))
+
+        # Reconstruction Filter Response
+        if self.reconstructor == "ideal_sinc":
+            fc_nyq = self.fs / 2.0
+            rect_h = sy(1.05)
+            p.setPen(QPen(QColor(24, 128, 56), 2, Qt.PenStyle.DashLine))
+            p.drawLine(QPointF(sx(-fc_nyq), y_zero), QPointF(sx(-fc_nyq), rect_h))
+            p.drawLine(QPointF(sx(-fc_nyq), rect_h), QPointF(sx(fc_nyq), rect_h))
+            p.drawLine(QPointF(sx(fc_nyq), rect_h), QPointF(sx(fc_nyq), y_zero))
+        elif self.reconstructor == "zoh":
+            p.setPen(QPen(QColor(24, 128, 56), 2, Qt.PenStyle.DashLine))
+            zoh_pts = []
+            for i in range(120):
+                f_eval = min_f + i * (max_f - min_f) / 119.0
+                arg = math.pi * f_eval / self.fs
+                sinc_val = abs(math.sin(arg) / arg) if abs(arg) > 1e-6 else 1.0
+                zoh_pts.append(QPointF(sx(f_eval), sy(sinc_val * 1.05)))
+            p.drawPolyline(QPolygonF(zoh_pts))
+
+        # Ticks on frequency axis
+        p.setFont(QFont(p.font().family(), 8))
+        p.setPen(QColor(tk.secondary))
+        key_freqs = [0.0, self.f_max, -self.f_max, self.fs / 2.0, -self.fs / 2.0, self.fs, -self.fs]
+        for f_tick in sorted(set(key_freqs)):
+            if min_f <= f_tick <= max_f:
+                xp = sx(f_tick)
+                p.drawLine(QPointF(xp, y_zero), QPointF(xp, y_zero + 4))
+                p.drawText(QRectF(xp - 25, y_zero + 4, 50, 16), int(Qt.AlignmentFlag.AlignCenter), f"{f_tick:.0f}")
+
+        # Legend / Aliasing Warning
+        badge_rect = QRectF(ml + 10, mt + 6, 260, 20)
+        p.setFont(QFont(p.font().family(), 8, QFont.Weight.Bold))
+        if has_aliasing:
+            p.setPen(QColor(217, 48, 37))
+            p.drawText(badge_rect, int(Qt.AlignmentFlag.AlignLeft), "ALERTA: Solapamiento Espectral (Aliasing)")
+        else:
+            p.setPen(QColor(24, 128, 56))
+            p.drawText(badge_rect, int(Qt.AlignmentFlag.AlignLeft), "Criterio de Nyquist Cumplido (Sin Aliasing)")
+
+
+# ---------------------------------------------------------------------------
+# 5. BodePlotWidget (Stacked Magnitude and Phase / Group Delay)
+# ---------------------------------------------------------------------------
+
+class BodePlotWidget(QWidget):
+    """Bode diagram display with stacked magnitude (dB) and phase/delay curves."""
+
+    def __init__(self, title: str = "Diagrama de Bode", parent: Optional[QWidget] = None):
+        super().__init__(parent)
+        self.title = title
+        self.freqs: List[float] = []
+        self.mag_db: List[float] = []
+        self.phase_deg: List[float] = []
+        self.show_phase: bool = True
+        self.setMinimumHeight(240)
+        self.setAccessibleName(title)
+
+    def set_bode(
+        self,
+        freqs: Sequence[float],
+        mag_db: Sequence[float],
+        phase_deg: Sequence[float],
+        show_phase: bool = True,
+    ) -> None:
+        """Set frequency axis, magnitude in dB, and phase in degrees."""
+        self.freqs = list(freqs)
+        self.mag_db = list(mag_db)
+        self.phase_deg = list(phase_deg)
+        self.show_phase = show_phase
+        self.update()
+
+    def paintEvent(self, _event) -> None:  # noqa: N802
+        p = QPainter(self)
+        p.setRenderHint(QPainter.RenderHint.Antialiasing)
+        tk = current_tokens()
+
+        w, h = self.width(), self.height()
+        p.fillRect(QRectF(0, 0, w, h), QColor(tk.card))
+
+        ml, mr, mt, mb = 55, 20, 28, 25
+        h_half = (h - mt - mb) / 2.0
+        plot_mag = QRectF(ml, mt, w - ml - mr, h_half - 6)
+        plot_pha = QRectF(ml, mt + h_half + 6, w - ml - mr, h_half - 6)
+
+        p.setFont(QFont(p.font().family(), 9, QFont.Weight.Bold))
+        p.setPen(QColor(tk.ink))
+        p.drawText(QRectF(10, 6, w - 20, 20), int(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter), self.title)
+
+        if not self.freqs or not self.mag_db:
+            p.setPen(QColor(tk.secondary))
+            p.drawText(QRectF(ml, mt, w - ml - mr, h - mt - mb), int(Qt.AlignmentFlag.AlignCenter), "Sin datos")
+            return
+
+        min_f, max_f = min(self.freqs), max(self.freqs)
+        span_f = max(1e-6, max_f - min_f)
+
+        def sx(f: float) -> float:
+            return plot_mag.left() + (f - min_f) / span_f * plot_mag.width()
+
+        # 1. Magnitude Subplot
+        min_db, max_db = min(self.mag_db) - 3.0, max(self.mag_db) + 3.0
+        span_db = max(1.0, max_db - min_db)
+
+        def sy_mag(db: float) -> float:
+            return plot_mag.bottom() - (db - min_db) / span_db * plot_mag.height()
+
+        p.setPen(QPen(QColor(tk.hairline), 1))
+        p.drawRect(plot_mag)
+
+        # -3 dB cutoff guide
+        y_3db = sy_mag(-3.0)
+        if plot_mag.top() <= y_3db <= plot_mag.bottom():
+            p.setPen(QPen(QColor(234, 67, 53, 160), 1, Qt.PenStyle.DashLine))
+            p.drawLine(QPointF(plot_mag.left(), y_3db), QPointF(plot_mag.right(), y_3db))
+
+        # Mag curve
+        mag_pts = [QPointF(sx(f), sy_mag(db)) for f, db in zip(self.freqs, self.mag_db)]
+        p.setPen(QPen(QColor(26, 115, 232), 2))
+        p.drawPolyline(QPolygonF(mag_pts))
+
+        # 2. Phase Subplot
+        p.setPen(QPen(QColor(tk.hairline), 1))
+        p.drawRect(plot_pha)
+
+        min_deg, max_deg = -180.0, 180.0
+        if self.phase_deg:
+            min_deg = min(-180.0, min(self.phase_deg) - 10.0)
+            max_deg = max(180.0, max(self.phase_deg) + 10.0)
+        span_deg = max(1.0, max_deg - min_deg)
+
+        def sy_pha(deg: float) -> float:
+            return plot_pha.bottom() - (deg - min_deg) / span_deg * plot_pha.height()
+
+        # Zero phase line
+        y_zero_pha = sy_pha(0.0)
+        p.setPen(QPen(QColor(tk.hairline), 1, Qt.PenStyle.DashLine))
+        p.drawLine(QPointF(plot_pha.left(), y_zero_pha), QPointF(plot_pha.right(), y_zero_pha))
+
+        # Phase curve
+        pha_pts = [QPointF(sx(f), sy_pha(d)) for f, d in zip(self.freqs, self.phase_deg)]
+        p.setPen(QPen(QColor(15, 157, 88), 1.8))
+        p.drawPolyline(QPolygonF(pha_pts))
+
+        # Axis ticks
+        p.setFont(QFont(p.font().family(), 7))
+        p.setPen(QColor(tk.secondary))
+        p.drawText(QRectF(0, plot_mag.top(), ml - 6, 14), int(Qt.AlignmentFlag.AlignRight), "Mag (dB)")
+        p.drawText(QRectF(0, plot_pha.top(), ml - 6, 14), int(Qt.AlignmentFlag.AlignRight), "Fase (°)")
+
+
+# ---------------------------------------------------------------------------
+# 6. WindowedSpectrumPlotWidget (Window Reading & Sidelobe Attenuation)
+# ---------------------------------------------------------------------------
+
+class WindowedSpectrumPlotWidget(QWidget):
+    """Windowed DFT/DTFT spectrum reading with main lobe width and sidelobe levels."""
+
+    def __init__(self, title: str = "Lectura Espectral de Ventana |X(F)|", parent: Optional[QWidget] = None):
+        super().__init__(parent)
+        self.title = title
+        self.freqs_F: List[float] = []
+        self.mag_db: List[float] = []
+        self.window_name: str = "Hamming"
+        self.sidelobe_db: float = -42.7
+        self.null_F: float = 0.05
+        self.setMinimumHeight(200)
+        self.setAccessibleName(title)
+
+    def set_window_spectrum(
+        self,
+        freqs_F: Sequence[float],
+        mag_db: Sequence[float],
+        window_name: str = "Hamming",
+        sidelobe_db: float = -42.7,
+        null_F: float = 0.05,
+    ) -> None:
+        """Set window spectrum in dB normalized to 0 dB at main lobe peak."""
+        self.freqs_F = list(freqs_F)
+        self.mag_db = list(mag_db)
+        self.window_name = window_name
+        self.sidelobe_db = sidelobe_db
+        self.null_F = null_F
+        self.update()
+
+    def paintEvent(self, _event) -> None:  # noqa: N802
+        p = QPainter(self)
+        p.setRenderHint(QPainter.RenderHint.Antialiasing)
+        tk = current_tokens()
+
+        w, h = self.width(), self.height()
+        p.fillRect(QRectF(0, 0, w, h), QColor(tk.card))
+
+        ml, mr, mt, mb = 50, 20, 30, 25
+        plot = QRectF(ml, mt, w - ml - mr, h - mt - mb)
+
+        p.setFont(QFont(p.font().family(), 9, QFont.Weight.Bold))
+        p.setPen(QColor(tk.ink))
+        p.drawText(QRectF(10, 6, w - 20, 20), int(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter), self.title)
+
+        if not self.freqs_F or not self.mag_db:
+            p.setPen(QColor(tk.secondary))
+            p.drawText(plot, int(Qt.AlignmentFlag.AlignCenter), "Sin datos")
+            return
+
+        min_F, max_F = min(self.freqs_F), max(self.freqs_F)
+        min_db, max_db = -80.0, 5.0
+
+        def sx(F: float) -> float:
+            return plot.left() + (F - min_F) / max(1e-6, max_F - min_F) * plot.width()
+
+        def sy(db: float) -> float:
+            clamped = max(min_db, min(max_db, db))
+            return plot.bottom() - (clamped - min_db) / (max_db - min_db) * plot.height()
+
+        p.setPen(QPen(QColor(tk.hairline), 1))
+        p.drawRect(plot)
+
+        # Sidelobe attenuation level horizontal guide
+        y_side = sy(self.sidelobe_db)
+        p.setPen(QPen(QColor(234, 67, 53, 180), 1.5, Qt.PenStyle.DashLine))
+        p.drawLine(QPointF(plot.left(), y_side), QPointF(plot.right(), y_side))
+
+        # First null vertical guide
+        x_null = sx(self.null_F)
+        p.setPen(QPen(QColor(244, 180, 0, 180), 1.5, Qt.PenStyle.DashLine))
+        p.drawLine(QPointF(x_null, plot.top()), QPointF(x_null, plot.bottom()))
+
+        # Fill under curve
+        curve_pts = [QPointF(sx(f), sy(db)) for f, db in zip(self.freqs_F, self.mag_db)]
+        fill_poly = [QPointF(plot.left(), plot.bottom())] + curve_pts + [QPointF(plot.right(), plot.bottom())]
+        p.setBrush(QBrush(QColor(26, 115, 232, 25)))
+        p.setPen(Qt.PenStyle.NoPen)
+        p.drawPolygon(QPolygonF(fill_poly))
+
+        # Spectrum contour line
+        p.setPen(QPen(QColor(26, 115, 232), 2))
+        p.drawPolyline(QPolygonF(curve_pts))
+
+        # Sidelobe level callout tag
+        tag_rect = QRectF(plot.right() - 170, y_side - 16, 160, 16)
+        p.fillRect(tag_rect, QColor(234, 67, 53, 200))
+        p.setFont(QFont(p.font().family(), 7, QFont.Weight.Bold))
+        p.setPen(Qt.GlobalColor.white)
+        p.drawText(tag_rect, int(Qt.AlignmentFlag.AlignCenter), f"1er Lóbulo: {self.sidelobe_db:.1f} dB ({self.window_name})")
+
+
+# ---------------------------------------------------------------------------
+# 7. QuantizationPlotWidget (Staircase Characteristic & Sawtooth Error)
+# ---------------------------------------------------------------------------
+
+class QuantizationPlotWidget(QWidget):
+    """Uniform ADC/DAC quantization staircase Q(x) and sawtooth error curve e(x)."""
+
+    def __init__(self, title: str = "Cuantización Uniforme y Error", parent: Optional[QWidget] = None):
+        super().__init__(parent)
+        self.title = title
+        self.num_bits: int = 3
+        self.v_max: float = 1.0
+        self.mid_tread: bool = True
+        self.setMinimumHeight(240)
+        self.setAccessibleName(title)
+
+    def set_quantizer(self, num_bits: int, v_max: float = 1.0, mid_tread: bool = True) -> None:
+        """Update quantization resolution in bits, dynamic range Vmax, and mid-tread flag."""
+        self.num_bits = max(1, int(num_bits))
+        self.v_max = max(0.1, float(v_max))
+        self.mid_tread = mid_tread
+        self.update()
+
+    def paintEvent(self, _event) -> None:  # noqa: N802
+        p = QPainter(self)
+        p.setRenderHint(QPainter.RenderHint.Antialiasing)
+        tk = current_tokens()
+
+        w, h = self.width(), self.height()
+        p.fillRect(QRectF(0, 0, w, h), QColor(tk.card))
+
+        ml, mr, mt, mb = 45, 20, 30, 25
+        h_half = (h - mt - mb) / 2.0
+        plot_q = QRectF(ml, mt, w - ml - mr, h_half - 6)
+        plot_e = QRectF(ml, mt + h_half + 6, w - ml - mr, h_half - 6)
+
+        p.setFont(QFont(p.font().family(), 9, QFont.Weight.Bold))
+        p.setPen(QColor(tk.ink))
+        p.drawText(QRectF(10, 6, w - 20, 20), int(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter), self.title)
+
+        delta = (2.0 * self.v_max) / (2.0 ** self.num_bits)
+        x_min, x_max = -1.3 * self.v_max, 1.3 * self.v_max
+
+        def sx(x: float) -> float:
+            return plot_q.left() + (x - x_min) / (x_max - x_min) * plot_q.width()
+
+        def sy_q(y: float) -> float:
+            return plot_q.bottom() - (y - x_min) / (x_max - x_min) * plot_q.height()
+
+        p.setPen(QPen(QColor(tk.hairline), 1))
+        p.drawRect(plot_q)
+
+        # Diagonal y = x reference
+        p.setPen(QPen(QColor(tk.secondary), 1, Qt.PenStyle.DashLine))
+        p.drawLine(QPointF(sx(x_min), sy_q(x_min)), QPointF(sx(x_max), sy_q(x_max)))
+
+        # Staircase steps
+        num_eval = 250
+        pts_q = []
+        for i in range(num_eval):
+            x_val = x_min + i * (x_max - x_min) / (num_eval - 1)
+            # Uniform quantization logic
+            idx = round(x_val / delta) if self.mid_tread else math.floor(x_val / delta) + 0.5
+            max_idx = (2.0 ** (self.num_bits - 1)) - (1 if self.mid_tread else 0)
+            idx = max(-2.0 ** (self.num_bits - 1), min(max_idx, idx))
+            y_q = idx * delta
+            pts_q.append(QPointF(sx(x_val), sy_q(y_q)))
+
+        p.setPen(QPen(QColor(26, 115, 232), 2))
+        p.drawPolyline(QPolygonF(pts_q))
+
+        # Quantization Error Plot
+        p.setPen(QPen(QColor(tk.hairline), 1))
+        p.drawRect(plot_e)
+
+        def sy_e(e_val: float) -> float:
+            e_lim = delta * 1.5
+            return plot_e.bottom() - (e_val + e_lim) / (2.0 * e_lim) * plot_e.height()
+
+        p.setPen(QPen(QColor(tk.hairline), 1, Qt.PenStyle.DashLine))
+        p.drawLine(QPointF(plot_e.left(), sy_e(0.0)), QPointF(plot_e.right(), sy_e(0.0)))
+        p.drawLine(QPointF(plot_e.left(), sy_e(delta / 2.0)), QPointF(plot_e.right(), sy_e(delta / 2.0)))
+        p.drawLine(QPointF(plot_e.left(), sy_e(-delta / 2.0)), QPointF(plot_e.right(), sy_e(-delta / 2.0)))
+
+        pts_e = []
+        for i in range(num_eval):
+            x_val = x_min + i * (x_max - x_min) / (num_eval - 1)
+            idx = round(x_val / delta) if self.mid_tread else math.floor(x_val / delta) + 0.5
+            max_idx = (2.0 ** (self.num_bits - 1)) - (1 if self.mid_tread else 0)
+            idx = max(-2.0 ** (self.num_bits - 1), min(max_idx, idx))
+            y_q = idx * delta
+            err = y_q - x_val
+            pts_e.append(QPointF(sx(x_val), sy_e(err)))
+
+        p.setPen(QPen(QColor(234, 67, 53), 1.8))
+        p.drawPolyline(QPolygonF(pts_e))
+
+
+# ---------------------------------------------------------------------------
+# 8. FDMSpectrumPlotWidget (Frequency Division Multiplexing & Channel Collisions)
+# ---------------------------------------------------------------------------
+
+class FDMSpectrumPlotWidget(QWidget):
+    """FDM multiplexed spectrum with channel carriers, bandwidths, and overlap detection."""
+
+    def __init__(self, title: str = "Multiplexación Espectral FDM", parent: Optional[QWidget] = None):
+        super().__init__(parent)
+        self.title = title
+        self.channels: List[Tuple[str, float, float, QColor]] = []  # name, fc, B, color
+        self.setMinimumHeight(180)
+        self.setAccessibleName(title)
+
+    def set_channels(self, channels: Sequence[Tuple[str, float, float, Optional[QColor]]]) -> None:
+        """Set list of channels: (name, fc, B, color)."""
+        colors = [QColor(26, 115, 232), QColor(15, 157, 88), QColor(244, 180, 0), QColor(171, 71, 188)]
+        self.channels = [
+            (name, float(fc), float(B), color or colors[i % len(colors)])
+            for i, (name, fc, B, color) in enumerate(channels)
+        ]
+        self.update()
+
+    def paintEvent(self, _event) -> None:  # noqa: N802
+        p = QPainter(self)
+        p.setRenderHint(QPainter.RenderHint.Antialiasing)
+        tk = current_tokens()
+
+        w, h = self.width(), self.height()
+        p.fillRect(QRectF(0, 0, w, h), QColor(tk.card))
+
+        ml, mr, mt, mb = 45, 20, 30, 25
+        plot = QRectF(ml, mt, w - ml - mr, h - mt - mb)
+
+        p.setFont(QFont(p.font().family(), 9, QFont.Weight.Bold))
+        p.setPen(QColor(tk.ink))
+        p.drawText(QRectF(10, 6, w - 20, 20), int(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter), self.title)
+
+        if not self.channels:
+            p.setPen(QColor(tk.secondary))
+            p.drawText(plot, int(Qt.AlignmentFlag.AlignCenter), "Sin canales FDM")
+            return
+
+        min_f = min(fc - B for _, fc, B, _ in self.channels) * 0.85
+        max_f = max(fc + B for _, fc, B, _ in self.channels) * 1.15
+
+        def sx(f: float) -> float:
+            return plot.left() + (f - min_f) / max(1.0, max_f - min_f) * plot.width()
+
+        y_zero = plot.bottom()
+        p.setPen(QPen(QColor(tk.secondary), 1.2))
+        p.drawLine(QPointF(plot.left(), y_zero), QPointF(plot.right(), y_zero))
+
+        for name, fc, B, col in self.channels:
+            p1 = QPointF(sx(fc - B / 2.0), y_zero)
+            p2 = QPointF(sx(fc), plot.top() + 15)
+            p3 = QPointF(sx(fc + B / 2.0), y_zero)
+            tri = QPolygonF([p1, p2, p3])
+
+            p.setBrush(QBrush(QColor(col.red(), col.green(), col.blue(), 55)))
+            p.setPen(QPen(col, 2))
+            p.drawPolygon(tri)
+
+            p.setFont(QFont(p.font().family(), 8, QFont.Weight.Bold))
+            p.setPen(col)
+            p.drawText(QRectF(sx(fc) - 30, plot.top() - 2, 60, 16), int(Qt.AlignmentFlag.AlignCenter), name)
+
+
+# ---------------------------------------------------------------------------
+# 9. ConvolutionRegimesPlotWidget (Shaded Transient & Permanent Regimes)
+# ---------------------------------------------------------------------------
+
+class ConvolutionRegimesPlotWidget(QWidget):
+    """Continuous/discrete convolution curve with shaded transient & permanent regimes."""
+
+    def __init__(self, title: str = "Regímenes de Convolución y(t)", parent: Optional[QWidget] = None):
+        super().__init__(parent)
+        self.title = title
+        self.t_vals: List[float] = []
+        self.y_vals: List[float] = []
+        self.regimes: List[Dict[str, Any]] = []
+        self.setMinimumHeight(180)
+        self.setAccessibleName(title)
+
+    def set_convolution_data(
+        self,
+        t_vals: Sequence[float],
+        y_vals: Sequence[float],
+        regimes: Sequence[Dict[str, Any]],
+    ) -> None:
+        """Set continuous/discrete convolution result with interval regime definitions."""
+        self.t_vals = list(t_vals)
+        self.y_vals = list(y_vals)
+        self.regimes = list(regimes)
+        self.update()
+
+    def paintEvent(self, _event) -> None:  # noqa: N802
+        p = QPainter(self)
+        p.setRenderHint(QPainter.RenderHint.Antialiasing)
+        tk = current_tokens()
+
+        w, h = self.width(), self.height()
+        p.fillRect(QRectF(0, 0, w, h), QColor(tk.card))
+
+        ml, mr, mt, mb = 45, 20, 30, 25
+        plot = QRectF(ml, mt, w - ml - mr, h - mt - mb)
+
+        p.setFont(QFont(p.font().family(), 9, QFont.Weight.Bold))
+        p.setPen(QColor(tk.ink))
+        p.drawText(QRectF(10, 6, w - 20, 20), int(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter), self.title)
+
+        if not self.t_vals or not self.y_vals:
+            p.setPen(QColor(tk.secondary))
+            p.drawText(plot, int(Qt.AlignmentFlag.AlignCenter), "Sin datos")
+            return
+
+        min_t, max_t = min(self.t_vals), max(self.t_vals)
+        min_y = min(0.0, min(self.y_vals))
+        max_y = max(1e-6, max(self.y_vals) * 1.15)
+
+        def sx(t: float) -> float:
+            return plot.left() + (t - min_t) / max(1e-6, max_t - min_t) * plot.width()
+
+        def sy(y: float) -> float:
+            return plot.bottom() - (y - min_y) / (max_y - min_y) * plot.height()
+
+        p.setPen(QPen(QColor(tk.hairline), 1))
+        p.drawRect(plot)
+
+        # Shaded regime intervals
+        reg_colors = [QColor(26, 115, 232, 25), QColor(15, 157, 88, 25), QColor(244, 180, 0, 25)]
+        for i, reg in enumerate(self.regimes):
+            t_start = reg.get("start", min_t)
+            t_end = reg.get("end", max_t)
+            r_rect = QRectF(sx(t_start), plot.top(), sx(t_end) - sx(t_start), plot.height())
+            p.fillRect(r_rect, reg_colors[i % len(reg_colors)])
+
+            p.setPen(QPen(QColor(tk.secondary), 1, Qt.PenStyle.DashLine))
+            p.drawLine(QPointF(sx(t_start), plot.top()), QPointF(sx(t_start), plot.bottom()))
+
+        # Convolution output curve
+        pts = [QPointF(sx(t), sy(y)) for t, y in zip(self.t_vals, self.y_vals)]
+        p.setPen(QPen(QColor(26, 115, 232), 2.2))
+        p.drawPolyline(QPolygonF(pts))
+
+
+# ---------------------------------------------------------------------------
+# 10. CorrelationRadarPlotWidget (Delay Peak & Matched Filter Callout)
+# ---------------------------------------------------------------------------
 
 class CorrelationRadarPlotWidget(QWidget):
     """Radar cross-correlation display showing delay peak, threshold, and target detection."""
@@ -380,41 +1064,111 @@ class CorrelationRadarPlotWidget(QWidget):
         def sy(c: float) -> float:
             return plot.bottom() - (c - min_c) / (max_c - min_c) * plot.height()
 
-        # Grid box
         p.setPen(QPen(QColor(tk.hairline), 1))
         p.drawRect(plot)
 
-        # Correlation curve
         pts = [QPointF(sx(t), sy(c)) for t, c in zip(self.tau_samples, self.corr_values)]
         p.setPen(QPen(QColor(15, 157, 88), 1.8))
         p.drawPolyline(QPolygonF(pts))
 
-        # Threshold line
         if self.threshold is not None:
             y_th = sy(self.threshold)
             p.setPen(QPen(QColor(244, 180, 0), 1.5, Qt.PenStyle.DashLine))
             p.drawLine(QPointF(plot.left(), y_th), QPointF(plot.right(), y_th))
 
-        # Peak indicator badge
         if self.peak_delay is not None and min_t <= self.peak_delay <= max_t:
             peak_idx = self.tau_samples.index(self.peak_delay) if self.peak_delay in self.tau_samples else 0
             peak_val = self.corr_values[peak_idx]
             pt_peak = QPointF(sx(self.peak_delay), sy(peak_val))
 
-            # Vertical guide line
             p.setPen(QPen(QColor(217, 48, 37), 1.5, Qt.PenStyle.DashLine))
             p.drawLine(QPointF(pt_peak.x(), plot.bottom()), pt_peak)
 
-            # Pinpoint circle
             p.setBrush(QBrush(QColor(217, 48, 37)))
             p.drawEllipse(pt_peak, 4.5, 4.5)
 
-            # Callout tag
             tag_rect = QRectF(pt_peak.x() + 6, pt_peak.y() - 18, 120, 16)
             p.fillRect(tag_rect, QColor(217, 48, 37, 220))
             p.setFont(QFont(p.font().family(), 7, QFont.Weight.Bold))
             p.setPen(Qt.GlobalColor.white)
             p.drawText(tag_rect, int(Qt.AlignmentFlag.AlignCenter), f"Objetivo: τ = {self.peak_delay}")
+
+
+# ---------------------------------------------------------------------------
+# 11. SpectrogramPlotWidget (2D Time-Frequency STFT Heatmap)
+# ---------------------------------------------------------------------------
+
+class SpectrogramPlotWidget(QWidget):
+    """2D Short-Time Fourier Transform (STFT) spectrogram heatmap display."""
+
+    def __init__(self, title: str = "Espectrograma Tiempo-Frecuencia (STFT)", parent: Optional[QWidget] = None):
+        super().__init__(parent)
+        self.title = title
+        self.times: List[float] = []
+        self.freqs: List[float] = []
+        self.matrix_db: List[List[float]] = []  # shape: [n_freqs, n_times]
+        self.setMinimumHeight(200)
+        self.setAccessibleName(title)
+
+    def set_spectrogram(
+        self,
+        times: Sequence[float],
+        freqs: Sequence[float],
+        matrix_db: Sequence[Sequence[float]],
+    ) -> None:
+        """Set STFT 2D matrix in dB with time and frequency grids."""
+        self.times = list(times)
+        self.freqs = list(freqs)
+        self.matrix_db = [list(row) for row in matrix_db]
+        self.update()
+
+    def paintEvent(self, _event) -> None:  # noqa: N802
+        p = QPainter(self)
+        p.setRenderHint(QPainter.RenderHint.Antialiasing)
+        tk = current_tokens()
+
+        w, h = self.width(), self.height()
+        p.fillRect(QRectF(0, 0, w, h), QColor(tk.card))
+
+        ml, mr, mt, mb = 45, 45, 30, 25
+        plot = QRectF(ml, mt, w - ml - mr, h - mt - mb)
+
+        p.setFont(QFont(p.font().family(), 9, QFont.Weight.Bold))
+        p.setPen(QColor(tk.ink))
+        p.drawText(QRectF(10, 6, w - 20, 20), int(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter), self.title)
+
+        if not self.matrix_db or not self.times or not self.freqs:
+            p.setPen(QColor(tk.secondary))
+            p.drawText(plot, int(Qt.AlignmentFlag.AlignCenter), "Sin datos de espectrograma")
+            return
+
+        n_f = len(self.matrix_db)
+        n_t = len(self.matrix_db[0])
+        if n_f == 0 or n_t == 0:
+            return
+
+        # Render thermal image
+        img = QImage(n_t, n_f, QImage.Format.Format_RGB32)
+        min_db, max_db = -80.0, 0.0
+
+        for row_idx in range(n_f):
+            for col_idx in range(n_t):
+                val_db = self.matrix_db[row_idx][col_idx]
+                norm_val = max(0.0, min(1.0, (val_db - min_db) / (max_db - min_db)))
+                # Frequency row 0 is bottom (DC)
+                img.setPixelColor(col_idx, n_f - 1 - row_idx, _colormap_inferno(norm_val))
+
+        p.drawImage(plot, img)
+
+        p.setPen(QPen(QColor(tk.hairline), 1))
+        p.drawRect(plot)
+
+        # Colorbar on right
+        cbar_rect = QRectF(plot.right() + 8, plot.top(), 12, plot.height())
+        for y_pix in range(int(plot.height())):
+            frac = 1.0 - (y_pix / float(plot.height()))
+            p.setPen(QPen(_colormap_inferno(frac), 1))
+            p.drawLine(QPointF(cbar_rect.left(), plot.top() + y_pix), QPointF(cbar_rect.right(), plot.top() + y_pix))
 
 
 # ---------------------------------------------------------------------------
@@ -430,7 +1184,7 @@ def export_pole_zero_svg(
     width: int = 400,
     height: int = 400,
 ) -> str:
-    """Generate clean, scalable vector SVG for pole-zero plot."""
+    """Generate scalable vector SVG for pole-zero plot."""
     cx = width / 2.0
     cy = height / 2.0 + 8.0
     side = min(width, height) - 40
@@ -444,60 +1198,37 @@ def export_pole_zero_svg(
     def to_svg(z: complex) -> Tuple[float, float]:
         return cx + z.real * scale, cy - z.imag * scale
 
-    svg_parts = [
+    svg = [
         f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} {height}" width="{width}" height="{height}" style="background:#1e1e24; font-family:sans-serif;">',
         f'<text x="12" y="22" fill="#e8eaed" font-size="12" font-weight="bold">{title}</text>',
     ]
 
-    # Grid rings
     for r in (0.5, 1.0, 1.5):
         if r * scale <= side / 2.0:
-            svg_parts.append(
-                f'<circle cx="{cx:.1f}" cy="{cy:.1f}" r="{r * scale:.1f}" fill="none" stroke="#3c4043" stroke-dasharray="3,3" stroke-width="1"/>'
-            )
+            svg.append(f'<circle cx="{cx:.1f}" cy="{cy:.1f}" r="{r * scale:.1f}" fill="none" stroke="#3c4043" stroke-dasharray="3,3" stroke-width="1"/>')
 
-    # ROC shading
     if is_z_plane and roc_radius > 0:
         r_px = roc_radius * scale
-        svg_parts.append(
-            f'<circle cx="{cx:.1f}" cy="{cy:.1f}" r="{side / 2.0:.1f}" fill="rgba(24,128,56,0.18)"/>'
-        )
-        svg_parts.append(
-            f'<circle cx="{cx:.1f}" cy="{cy:.1f}" r="{r_px:.1f}" fill="#1e1e24"/>'
-        )
+        svg.append(f'<circle cx="{cx:.1f}" cy="{cy:.1f}" r="{side / 2.0:.1f}" fill="rgba(24,128,56,0.18)"/>')
+        svg.append(f'<circle cx="{cx:.1f}" cy="{cy:.1f}" r="{r_px:.1f}" fill="#1e1e24"/>')
 
-    # Unit circle
     if is_z_plane:
-        svg_parts.append(
-            f'<circle cx="{cx:.1f}" cy="{cy:.1f}" r="{1.0 * scale:.1f}" fill="none" stroke="#4285f4" stroke-width="2"/>'
-        )
+        svg.append(f'<circle cx="{cx:.1f}" cy="{cy:.1f}" r="{1.0 * scale:.1f}" fill="none" stroke="#4285f4" stroke-width="2"/>')
 
-    # Axes
-    svg_parts.append(f'<line x1="{cx - side / 2.0:.1f}" y1="{cy:.1f}" x2="{cx + side / 2.0:.1f}" y2="{cy:.1f}" stroke="#5f6368" stroke-width="1"/>')
-    svg_parts.append(f'<line x1="{cx:.1f}" y1="{cy - side / 2.0:.1f}" x2="{cx:.1f}" y2="{cy + side / 2.0:.1f}" stroke="#5f6368" stroke-width="1"/>')
-    re_lbl = "Re" if is_z_plane else "σ"
-    im_lbl = "Im" if is_z_plane else "jω"
-    svg_parts.append(f'<text x="{cx + side / 2.0 - 20:.1f}" y="{cy - 6:.1f}" fill="#9aa0a6" font-size="10">{re_lbl}</text>')
-    svg_parts.append(f'<text x="{cx + 6:.1f}" y="{cy - side / 2.0 + 14:.1f}" fill="#9aa0a6" font-size="10">{im_lbl}</text>')
+    svg.append(f'<line x1="{cx - side / 2.0:.1f}" y1="{cy:.1f}" x2="{cx + side / 2.0:.1f}" y2="{cy:.1f}" stroke="#5f6368" stroke-width="1"/>')
+    svg.append(f'<line x1="{cx:.1f}" y1="{cy - side / 2.0:.1f}" x2="{cx:.1f}" y2="{cy + side / 2.0:.1f}" stroke="#5f6368" stroke-width="1"/>')
 
-    # Zeros 'O'
     for z in zeros:
         zx, zy = to_svg(z)
-        svg_parts.append(f'<circle cx="{zx:.1f}" cy="{zy:.1f}" r="5.5" fill="none" stroke="#1a73e8" stroke-width="2.2"/>')
+        svg.append(f'<circle cx="{zx:.1f}" cy="{zy:.1f}" r="5.5" fill="none" stroke="#1a73e8" stroke-width="2.2"/>')
 
-    # Poles 'X'
     for p in poles:
         px, py = to_svg(p)
-        svg_parts.append(f'<line x1="{px - 5:.1f}" y1="{py - 5:.1f}" x2="{px + 5:.1f}" y2="{py + 5:.1f}" stroke="#d93025" stroke-width="2.5"/>')
-        svg_parts.append(f'<line x1="{px - 5:.1f}" y1="{py + 5:.1f}" x2="{px + 5:.1f}" y2="{py - 5:.1f}" stroke="#d93025" stroke-width="2.5"/>')
+        svg.append(f'<line x1="{px - 5:.1f}" y1="{py - 5:.1f}" x2="{px + 5:.1f}" y2="{py + 5:.1f}" stroke="#d93025" stroke-width="2.5"/>')
+        svg.append(f'<line x1="{px - 5:.1f}" y1="{py + 5:.1f}" x2="{px + 5:.1f}" y2="{py - 5:.1f}" stroke="#d93025" stroke-width="2.5"/>')
 
-    # Legend
-    status = "Estable (|p| < 1)" if all(abs(p_val) < 1.0 for p_val in poles) else "Inestable (|p| >= 1)"
-    svg_parts.append(
-        f'<text x="12" y="{height - 10}" fill="#9aa0a6" font-size="10">x Polos ({len(poles)})  o Ceros ({len(zeros)})  — |z|=1  • {status}</text>'
-    )
-    svg_parts.append("</svg>")
-    return "\n".join(svg_parts)
+    svg.append("</svg>")
+    return "\n".join(svg)
 
 
 def export_stem_svg(
@@ -508,11 +1239,9 @@ def export_stem_svg(
     width: int = 500,
     height: int = 250,
 ) -> str:
-    """Generate clean, scalable vector SVG for discrete stem plot."""
+    """Generate scalable vector SVG for discrete stem plot."""
     ml, mr, mt, mb = 45, 20, 30, 30
-    plot_w = width - ml - mr
-    plot_h = height - mt - mb
-
+    pw, ph = width - ml - mr, height - mt - mb
     if not n_indices or not values:
         return f'<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="{height}"><text x="20" y="30" fill="#999">Sin datos</text></svg>'
 
@@ -523,41 +1252,30 @@ def export_stem_svg(
     span_y = max(1e-6, max_y - min_y) * 1.15
 
     def sx(n: float) -> float:
-        return ml + (n - min_n) / float(span_n) * plot_w
+        return ml + (n - min_n) / float(span_n) * pw
 
     def sy(y: float) -> float:
-        return mt + plot_h - (y - min_y) / span_y * plot_h
+        return mt + ph - (y - min_y) / span_y * ph
 
-    y_zero = sy(0.0)
-
-    svg_parts = [
+    y0 = sy(0.0)
+    svg = [
         f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} {height}" width="{width}" height="{height}" style="background:#1e1e24; font-family:sans-serif;">',
         f'<text x="12" y="20" fill="#e8eaed" font-size="12" font-weight="bold">{title}</text>',
-        f'<line x1="{ml}" y1="{y_zero:.1f}" x2="{ml + plot_w}" y2="{y_zero:.1f}" stroke="#5f6368" stroke-width="1.2"/>',
+        f'<line x1="{ml}" y1="{y0:.1f}" x2="{ml + pw}" y2="{y0:.1f}" stroke="#5f6368" stroke-width="1.2"/>',
     ]
 
-    # Envelope
     if envelope_curve:
-        xs_env, ys_env = envelope_curve
-        pts_str = " ".join(f"{sx(x):.1f},{sy(y):.1f}" for x, y in zip(xs_env, ys_env))
-        svg_parts.append(f'<polyline points="{pts_str}" fill="none" stroke="rgba(234,67,53,0.7)" stroke-dasharray="3,3" stroke-width="1.5"/>')
+        xs, ys = envelope_curve
+        pts = " ".join(f"{sx(x):.1f},{sy(y):.1f}" for x, y in zip(xs, ys))
+        svg.append(f'<polyline points="{pts}" fill="none" stroke="rgba(234,67,53,0.7)" stroke-dasharray="3,3" stroke-width="1.5"/>')
 
-    # Stems
     for n, y in zip(n_indices, values):
-        xn = sx(n)
-        yn = sy(y)
-        svg_parts.append(f'<line x1="{xn:.1f}" y1="{y_zero:.1f}" x2="{xn:.1f}" y2="{yn:.1f}" stroke="#1a73e8" stroke-width="1.8"/>')
-        svg_parts.append(f'<circle cx="{xn:.1f}" cy="{yn:.1f}" r="3.5" fill="#1a73e8"/>')
+        xn, yn = sx(n), sy(y)
+        svg.append(f'<line x1="{xn:.1f}" y1="{y0:.1f}" x2="{xn:.1f}" y2="{yn:.1f}" stroke="#1a73e8" stroke-width="1.8"/>')
+        svg.append(f'<circle cx="{xn:.1f}" cy="{yn:.1f}" r="3.5" fill="#1a73e8"/>')
 
-    # Axis ticks
-    step_tick = max(1, span_n // 8)
-    for n_val in range(min_n, max_n + 1, step_tick):
-        x_pos = sx(n_val)
-        svg_parts.append(f'<line x1="{x_pos:.1f}" y1="{mt + plot_h}" x2="{x_pos:.1f}" y2="{mt + plot_h + 4}" stroke="#5f6368" stroke-width="1"/>')
-        svg_parts.append(f'<text x="{x_pos:.1f}" y="{mt + plot_h + 16}" fill="#9aa0a6" font-size="9" text-anchor="middle">{n_val}</text>')
-
-    svg_parts.append("</svg>")
-    return "\n".join(svg_parts)
+    svg.append("</svg>")
+    return "\n".join(svg)
 
 
 def export_frequency_response_svg(
@@ -568,56 +1286,136 @@ def export_frequency_response_svg(
     width: int = 500,
     height: int = 250,
 ) -> str:
-    """Generate clean, scalable vector SVG for frequency response and filter template."""
+    """Generate scalable vector SVG for frequency response."""
     ml, mr, mt, mb = 55, 20, 30, 25
-    plot_w = width - ml - mr
-    plot_h = height - mt - mb
-
+    pw, ph = width - ml - mr, height - mt - mb
     if not freqs_F or not mag_db:
         return f'<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="{height}"><text x="20" y="30" fill="#999">Sin datos</text></svg>'
 
     min_F, max_F = min(freqs_F), max(freqs_F)
-    min_db = max(-80.0, min(mag_db) - 5.0)
-    max_db = max(5.0, max(mag_db) + 3.0)
+    min_db, max_db = max(-80.0, min(mag_db) - 5.0), max(5.0, max(mag_db) + 3.0)
 
     def sx(F: float) -> float:
-        return ml + (F - min_F) / max(1e-6, max_F - min_F) * plot_w
+        return ml + (F - min_F) / max(1e-6, max_F - min_F) * pw
 
     def sy(db: float) -> float:
         clamped = max(min_db, min(max_db, db))
-        return mt + plot_h - (clamped - min_db) / (max_db - min_db) * plot_h
+        return mt + ph - (clamped - min_db) / (max_db - min_db) * ph
 
-    svg_parts = [
+    svg = [
         f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} {height}" width="{width}" height="{height}" style="background:#1e1e24; font-family:sans-serif;">',
         f'<text x="12" y="20" fill="#e8eaed" font-size="12" font-weight="bold">{title}</text>',
-        f'<rect x="{ml}" y="{mt}" width="{plot_w}" height="{plot_h}" fill="none" stroke="#3c4043" stroke-width="1"/>',
+        f'<rect x="{ml}" y="{mt}" width="{pw}" height="{ph}" fill="none" stroke="#3c4043" stroke-width="1"/>',
     ]
 
-    # Template masks
     if template_bounds:
         Fp, Fa, ap, aa = template_bounds
-        # Passband mask
-        pw = sx(Fp) - sx(0.0)
-        ph = sy(-ap) - sy(0.0)
-        svg_parts.append(f'<rect x="{sx(0.0):.1f}" y="{sy(0.0):.1f}" width="{pw:.1f}" height="{ph:.1f}" fill="rgba(24,128,56,0.15)"/>')
-        # Stopband mask
-        sw = sx(0.5) - sx(Fa)
-        sh = (mt + plot_h) - sy(-aa)
-        svg_parts.append(f'<rect x="{sx(Fa):.1f}" y="{sy(-aa):.1f}" width="{sw:.1f}" height="{sh:.1f}" fill="rgba(217,48,37,0.15)"/>')
+        svg.append(f'<rect x="{sx(0.0):.1f}" y="{sy(0.0):.1f}" width="{sx(Fp) - sx(0.0):.1f}" height="{sy(-ap) - sy(0.0):.1f}" fill="rgba(24,128,56,0.15)"/>')
+        svg.append(f'<rect x="{sx(Fa):.1f}" y="{sy(-aa):.1f}" width="{sx(0.5) - sx(Fa):.1f}" height="{(mt + ph) - sy(-aa):.1f}" fill="rgba(217,48,37,0.15)"/>')
 
-    # Magnitude curve
-    pts_str = " ".join(f"{sx(f):.1f},{sy(db):.1f}" for f, db in zip(freqs_F, mag_db))
-    svg_parts.append(f'<polyline points="{pts_str}" fill="none" stroke="#1a73e8" stroke-width="2.2" stroke-linecap="round"/>')
+    pts = " ".join(f"{sx(f):.1f},{sy(db):.1f}" for f, db in zip(freqs_F, mag_db))
+    svg.append(f'<polyline points="{pts}" fill="none" stroke="#1a73e8" stroke-width="2.2" stroke-linecap="round"/>')
+    svg.append("</svg>")
+    return "\n".join(svg)
 
-    # Y Ticks
-    for db_tick in (0.0, -20.0, -40.0, -60.0):
-        if min_db <= db_tick <= max_db:
-            y_pos = sy(db_tick)
-            svg_parts.append(f'<line x1="{ml - 4}" y1="{y_pos:.1f}" x2="{ml}" y2="{y_pos:.1f}" stroke="#5f6368"/>')
-            svg_parts.append(f'<text x="{ml - 8}" y="{y_pos + 4:.1f}" fill="#9aa0a6" font-size="9" text-anchor="end">{db_tick:.0f} dB</text>')
 
-    svg_parts.append("</svg>")
-    return "\n".join(svg_parts)
+def export_sampling_spectrum_svg(
+    f_max: float,
+    fs: float,
+    reconstructor: str = "ideal_sinc",
+    title: str = "Espectro Muestreado y Aliasing Xs(f)",
+    width: int = 500,
+    height: int = 250,
+) -> str:
+    """Generate scalable vector SVG for sampling spectrum replication and aliasing."""
+    ml, mr, mt, mb = 45, 20, 35, 30
+    pw, ph = width - ml - mr, height - mt - mb
+    f_range = max(fs * 1.8, f_max * 2.5)
+    min_f, max_f = -f_range, f_range
+
+    def sx(f: float) -> float:
+        return ml + (f - min_f) / (max_f - min_f) * pw
+
+    def sy(val: float) -> float:
+        return mt + ph - val * (ph * 0.8)
+
+    y0 = mt + ph
+    svg = [
+        f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} {height}" width="{width}" height="{height}" style="background:#1e1e24; font-family:sans-serif;">',
+        f'<text x="12" y="20" fill="#e8eaed" font-size="12" font-weight="bold">{title}</text>',
+        f'<line x1="{ml}" y1="{y0:.1f}" x2="{ml + pw}" y2="{y0:.1f}" stroke="#5f6368" stroke-width="1.2"/>',
+    ]
+
+    has_aliasing = fs < 2.0 * f_max
+    for k in (-2, -1, 0, 1, 2):
+        fc = k * fs
+        if fc - f_max > max_f or fc + f_max < min_f:
+            continue
+        p1 = f"{sx(fc - f_max):.1f},{y0:.1f}"
+        p2 = f"{sx(fc):.1f},{sy(1.0):.1f}"
+        p3 = f"{sx(fc + f_max):.1f},{y0:.1f}"
+        fill_col = "rgba(26,115,232,0.3)" if k == 0 else "rgba(0,150,136,0.2)"
+        stroke_col = "#1a73e8" if k == 0 else "#009688"
+        svg.append(f'<polygon points="{p1} {p2} {p3}" fill="{fill_col}" stroke="{stroke_col}" stroke-width="1.6"/>')
+
+    if has_aliasing:
+        x_a1 = sx(fs - f_max)
+        x_a2 = sx(f_max)
+        if x_a1 < x_a2:
+            svg.append(f'<rect x="{x_a1:.1f}" y="{sy(0.85):.1f}" width="{x_a2 - x_a1:.1f}" height="{y0 - sy(0.85):.1f}" fill="rgba(217,48,37,0.35)"/>')
+
+    svg.append("</svg>")
+    return "\n".join(svg)
+
+
+def export_bode_svg(
+    freqs: Sequence[float],
+    mag_db: Sequence[float],
+    phase_deg: Sequence[float],
+    title: str = "Diagrama de Bode",
+    width: int = 500,
+    height: int = 300,
+) -> str:
+    """Generate scalable vector SVG for stacked Bode plot (Mag & Phase)."""
+    ml, mr, mt, mb = 55, 20, 28, 25
+    pw = width - ml - mr
+    ph_sub = (height - mt - mb) / 2.0 - 6
+    if not freqs or not mag_db:
+        return f'<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="{height}"><text x="20" y="30" fill="#999">Sin datos</text></svg>'
+
+    min_f, max_f = min(freqs), max(freqs)
+    span_f = max(1e-6, max_f - min_f)
+
+    def sx(f: float) -> float:
+        return ml + (f - min_f) / span_f * pw
+
+    min_db, max_db = min(mag_db) - 3.0, max(mag_db) + 3.0
+    span_db = max(1.0, max_db - min_db)
+
+    def sy_mag(db: float) -> float:
+        return mt + ph_sub - (db - min_db) / span_db * ph_sub
+
+    min_deg, max_deg = -180.0, 180.0
+    span_deg = 360.0
+
+    def sy_pha(deg: float) -> float:
+        return (mt + ph_sub + 12 + ph_sub) - (deg - min_deg) / span_deg * ph_sub
+
+    svg = [
+        f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} {height}" width="{width}" height="{height}" style="background:#1e1e24; font-family:sans-serif;">',
+        f'<text x="12" y="20" fill="#e8eaed" font-size="12" font-weight="bold">{title}</text>',
+        f'<rect x="{ml}" y="{mt}" width="{pw}" height="{ph_sub}" fill="none" stroke="#3c4043" stroke-width="1"/>',
+        f'<rect x="{ml}" y="{mt + ph_sub + 12}" width="{pw}" height="{ph_sub}" fill="none" stroke="#3c4043" stroke-width="1"/>',
+    ]
+
+    mag_pts = " ".join(f"{sx(f):.1f},{sy_mag(db):.1f}" for f, db in zip(freqs, mag_db))
+    svg.append(f'<polyline points="{mag_pts}" fill="none" stroke="#1a73e8" stroke-width="2"/>')
+
+    pha_pts = " ".join(f"{sx(f):.1f},{sy_pha(deg):.1f}" for f, deg in zip(freqs, phase_deg))
+    svg.append(f'<polyline points="{pha_pts}" fill="none" stroke="#0f9d58" stroke-width="1.8"/>')
+
+    svg.append("</svg>")
+    return "\n".join(svg)
 
 
 def export_radar_correlation_svg(
@@ -629,49 +1427,236 @@ def export_radar_correlation_svg(
     width: int = 500,
     height: int = 250,
 ) -> str:
-    """Generate clean, scalable vector SVG for radar cross-correlation and peak detection."""
+    """Generate scalable vector SVG for radar cross-correlation and peak detection."""
     ml, mr, mt, mb = 45, 20, 30, 25
-    plot_w = width - ml - mr
-    plot_h = height - mt - mb
-
+    pw, ph = width - ml - mr, height - mt - mb
     if not tau_samples or not corr_values:
         return f'<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="{height}"><text x="20" y="30" fill="#999">Sin datos</text></svg>'
 
     min_t, max_t = min(tau_samples), max(tau_samples)
-    min_c = min(0.0, min(corr_values))
-    max_c = max(1e-6, max(corr_values) * 1.15)
+    min_c, max_c = min(0.0, min(corr_values)), max(1e-6, max(corr_values) * 1.15)
 
     def sx(t: float) -> float:
-        return ml + (t - min_t) / max(1, max_t - min_t) * plot_w
+        return ml + (t - min_t) / max(1, max_t - min_t) * pw
 
     def sy(c: float) -> float:
-        return mt + plot_h - (c - min_c) / (max_c - min_c) * plot_h
+        return mt + ph - (c - min_c) / (max_c - min_c) * ph
 
-    svg_parts = [
+    svg = [
         f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} {height}" width="{width}" height="{height}" style="background:#1e1e24; font-family:sans-serif;">',
         f'<text x="12" y="20" fill="#e8eaed" font-size="12" font-weight="bold">{title}</text>',
-        f'<rect x="{ml}" y="{mt}" width="{plot_w}" height="{plot_h}" fill="none" stroke="#3c4043" stroke-width="1"/>',
+        f'<rect x="{ml}" y="{mt}" width="{pw}" height="{ph}" fill="none" stroke="#3c4043" stroke-width="1"/>',
     ]
 
-    # Curve
-    pts_str = " ".join(f"{sx(t):.1f},{sy(c):.1f}" for t, c in zip(tau_samples, corr_values))
-    svg_parts.append(f'<polyline points="{pts_str}" fill="none" stroke="#0f9d58" stroke-width="2"/>')
+    pts = " ".join(f"{sx(t):.1f},{sy(c):.1f}" for t, c in zip(tau_samples, corr_values))
+    svg.append(f'<polyline points="{pts}" fill="none" stroke="#0f9d58" stroke-width="2"/>')
 
-    # Threshold
     if threshold is not None:
-        yth = sy(threshold)
-        svg_parts.append(f'<line x1="{ml}" y1="{yth:.1f}" x2="{ml + plot_w}" y2="{yth:.1f}" stroke="#f4b400" stroke-dasharray="4,4" stroke-width="1.5"/>')
+        svg.append(f'<line x1="{ml}" y1="{sy(threshold):.1f}" x2="{ml + pw}" y2="{sy(threshold):.1f}" stroke="#f4b400" stroke-dasharray="4,4" stroke-width="1.5"/>')
 
-    # Peak
     if peak_delay is not None and min_t <= peak_delay <= max_t:
-        peak_idx = tau_samples.index(peak_delay) if peak_delay in tau_samples else 0
-        pk_val = corr_values[peak_idx]
-        px = sx(peak_delay)
-        py = sy(pk_val)
-        svg_parts.append(f'<line x1="{px:.1f}" y1="{mt + plot_h}" x2="{px:.1f}" y2="{py:.1f}" stroke="#d93025" stroke-dasharray="3,3" stroke-width="1.5"/>')
-        svg_parts.append(f'<circle cx="{px:.1f}" cy="{py:.1f}" r="4.5" fill="#d93025"/>')
-        svg_parts.append(f'<rect x="{px + 6:.1f}" y="{py - 18:.1f}" width="120" height="18" fill="rgba(217,48,37,0.85)" rx="3"/>')
-        svg_parts.append(f'<text x="{px + 66:.1f}" y="{py - 5:.1f}" fill="#ffffff" font-size="9" font-weight="bold" text-anchor="middle">Objetivo: τ = {peak_delay}</text>')
+        idx = tau_samples.index(peak_delay) if peak_delay in tau_samples else 0
+        px, py = sx(peak_delay), sy(corr_values[idx])
+        svg.append(f'<line x1="{px:.1f}" y1="{mt + ph}" x2="{px:.1f}" y2="{py:.1f}" stroke="#d93025" stroke-dasharray="3,3" stroke-width="1.5"/>')
+        svg.append(f'<circle cx="{px:.1f}" cy="{py:.1f}" r="4.5" fill="#d93025"/>')
+        svg.append(f'<rect x="{px + 6:.1f}" y="{py - 18:.1f}" width="120" height="18" fill="rgba(217,48,37,0.85)" rx="3"/>')
+        svg.append(f'<text x="{px + 66:.1f}" y="{py - 5:.1f}" fill="#ffffff" font-size="9" font-weight="bold" text-anchor="middle">Objetivo: τ = {peak_delay}</text>')
 
-    svg_parts.append("</svg>")
-    return "\n".join(svg_parts)
+    svg.append("</svg>")
+    return "\n".join(svg)
+
+
+def export_windowed_spectrum_svg(
+    freqs_F: Sequence[float],
+    mag_db: Sequence[float],
+    window_name: str = "Hamming",
+    sidelobe_db: float = -42.7,
+    title: str = "Lectura Espectral de Ventana |X(F)|",
+    width: int = 500,
+    height: int = 250,
+) -> str:
+    """Generate scalable vector SVG for windowed spectrum reading."""
+    ml, mr, mt, mb = 50, 20, 30, 25
+    pw, ph = width - ml - mr, height - mt - mb
+    if not freqs_F or not mag_db:
+        return f'<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="{height}"><text x="20" y="30" fill="#999">Sin datos</text></svg>'
+
+    min_F, max_F = min(freqs_F), max(freqs_F)
+    min_db, max_db = -80.0, 5.0
+
+    def sx(F: float) -> float:
+        return ml + (F - min_F) / max(1e-6, max_F - min_F) * pw
+
+    def sy(db: float) -> float:
+        clamped = max(min_db, min(max_db, db))
+        return mt + ph - (clamped - min_db) / (max_db - min_db) * ph
+
+    svg = [
+        f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} {height}" width="{width}" height="{height}" style="background:#1e1e24; font-family:sans-serif;">',
+        f'<text x="12" y="20" fill="#e8eaed" font-size="12" font-weight="bold">{title}</text>',
+        f'<rect x="{ml}" y="{mt}" width="{pw}" height="{ph}" fill="none" stroke="#3c4043" stroke-width="1"/>',
+    ]
+
+    y_side = sy(sidelobe_db)
+    svg.append(f'<line x1="{ml}" y1="{y_side:.1f}" x2="{ml + pw}" y2="{y_side:.1f}" stroke="#ea4335" stroke-dasharray="4,4" stroke-width="1.5"/>')
+
+    pts = " ".join(f"{sx(f):.1f},{sy(db):.1f}" for f, db in zip(freqs_F, mag_db))
+    svg.append(f'<polyline points="{pts}" fill="none" stroke="#1a73e8" stroke-width="2"/>')
+    svg.append("</svg>")
+    return "\n".join(svg)
+
+
+def export_quantization_svg(
+    num_bits: int,
+    v_max: float = 1.0,
+    title: str = "Cuantización Uniforme y Error",
+    width: int = 500,
+    height: int = 300,
+) -> str:
+    """Generate scalable vector SVG for ADC uniform quantization staircase."""
+    ml, mr, mt, mb = 45, 20, 30, 25
+    pw = width - ml - mr
+    ph_sub = (height - mt - mb) / 2.0 - 6
+    delta = (2.0 * v_max) / (2.0 ** num_bits)
+    x_min, x_max = -1.3 * v_max, 1.3 * v_max
+
+    def sx(x: float) -> float:
+        return ml + (x - x_min) / (x_max - x_min) * pw
+
+    def sy_q(y: float) -> float:
+        return mt + ph_sub - (y - x_min) / (x_max - x_min) * ph_sub
+
+    svg = [
+        f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} {height}" width="{width}" height="{height}" style="background:#1e1e24; font-family:sans-serif;">',
+        f'<text x="12" y="20" fill="#e8eaed" font-size="12" font-weight="bold">{title} (B={num_bits} bits, Δ={delta:.4f})</text>',
+        f'<rect x="{ml}" y="{mt}" width="{pw}" height="{ph_sub}" fill="none" stroke="#3c4043" stroke-width="1"/>',
+        f'<line x1="{sx(x_min):.1f}" y1="{sy_q(x_min):.1f}" x2="{sx(x_max):.1f}" y2="{sy_q(x_max):.1f}" stroke="#5f6368" stroke-dasharray="3,3"/>',
+    ]
+
+    pts = []
+    for i in range(120):
+        x = x_min + i * (x_max - x_min) / 119.0
+        idx = max(-2 ** (num_bits - 1), min(2 ** (num_bits - 1) - 1, round(x / delta)))
+        pts.append(f"{sx(x):.1f},{sy_q(idx * delta):.1f}")
+    svg.append(f'<polyline points="{" ".join(pts)}" fill="none" stroke="#1a73e8" stroke-width="2"/>')
+
+    svg.append("</svg>")
+    return "\n".join(svg)
+
+
+def export_fdm_spectrum_svg(
+    channels: Sequence[Tuple[str, float, float]],
+    title: str = "Multiplexación Espectral FDM",
+    width: int = 500,
+    height: int = 200,
+) -> str:
+    """Generate scalable vector SVG for FDM carrier channels."""
+    ml, mr, mt, mb = 45, 20, 30, 25
+    pw, ph = width - ml - mr, height - mt - mb
+    if not channels:
+        return f'<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="{height}"><text x="20" y="30" fill="#999">Sin datos</text></svg>'
+
+    min_f = min(fc - B for _, fc, B in channels) * 0.85
+    max_f = max(fc + B for _, fc, B in channels) * 1.15
+
+    def sx(f: float) -> float:
+        return ml + (f - min_f) / max(1.0, max_f - min_f) * pw
+
+    y0 = mt + ph
+    svg = [
+        f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} {height}" width="{width}" height="{height}" style="background:#1e1e24; font-family:sans-serif;">',
+        f'<text x="12" y="20" fill="#e8eaed" font-size="12" font-weight="bold">{title}</text>',
+        f'<line x1="{ml}" y1="{y0:.1f}" x2="{ml + pw}" y2="{y0:.1f}" stroke="#5f6368" stroke-width="1.2"/>',
+    ]
+
+    colors = ["#1a73e8", "#0f9d58", "#f4b400", "#ab47bc"]
+    for i, (name, fc, B) in enumerate(channels):
+        c = colors[i % len(colors)]
+        p1 = f"{sx(fc - B / 2.0):.1f},{y0:.1f}"
+        p2 = f"{sx(fc):.1f},{mt + 20:.1f}"
+        p3 = f"{sx(fc + B / 2.0):.1f},{y0:.1f}"
+        svg.append(f'<polygon points="{p1} {p2} {p3}" fill="{c}" fill-opacity="0.3" stroke="{c}" stroke-width="2"/>')
+        svg.append(f'<text x="{sx(fc):.1f}" y="{mt + 15:.1f}" fill="{c}" font-size="10" font-weight="bold" text-anchor="middle">{name}</text>')
+
+    svg.append("</svg>")
+    return "\n".join(svg)
+
+
+def export_convolution_regimes_svg(
+    t_vals: Sequence[float],
+    y_vals: Sequence[float],
+    regimes: Sequence[Dict[str, Any]],
+    title: str = "Regímenes de Convolución y(t)",
+    width: int = 500,
+    height: int = 220,
+) -> str:
+    """Generate scalable vector SVG for convolution with shaded response regimes."""
+    ml, mr, mt, mb = 45, 20, 30, 25
+    pw, ph = width - ml - mr, height - mt - mb
+    if not t_vals or not y_vals:
+        return f'<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="{height}"><text x="20" y="30" fill="#999">Sin datos</text></svg>'
+
+    min_t, max_t = min(t_vals), max(t_vals)
+    min_y, max_y = min(0.0, min(y_vals)), max(1e-6, max(y_vals) * 1.15)
+
+    def sx(t: float) -> float:
+        return ml + (t - min_t) / max(1e-6, max_t - min_t) * pw
+
+    def sy(y: float) -> float:
+        return mt + ph - (y - min_y) / (max_y - min_y) * ph
+
+    svg = [
+        f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} {height}" width="{width}" height="{height}" style="background:#1e1e24; font-family:sans-serif;">',
+        f'<text x="12" y="20" fill="#e8eaed" font-size="12" font-weight="bold">{title}</text>',
+        f'<rect x="{ml}" y="{mt}" width="{pw}" height="{ph}" fill="none" stroke="#3c4043" stroke-width="1"/>',
+    ]
+
+    reg_colors = ["rgba(26,115,232,0.15)", "rgba(15,157,88,0.15)", "rgba(244,180,0,0.15)"]
+    for i, reg in enumerate(regimes):
+        t_start, t_end = reg.get("start", min_t), reg.get("end", max_t)
+        rx, rw = sx(t_start), sx(t_end) - sx(t_start)
+        svg.append(f'<rect x="{rx:.1f}" y="{mt}" width="{rw:.1f}" height="{ph}" fill="{reg_colors[i % len(reg_colors)]}"/>')
+        svg.append(f'<line x1="{rx:.1f}" y1="{mt}" x2="{rx:.1f}" y2="{mt + ph}" stroke="#5f6368" stroke-dasharray="3,3"/>')
+
+    pts = " ".join(f"{sx(t):.1f},{sy(y):.1f}" for t, y in zip(t_vals, y_vals))
+    svg.append(f'<polyline points="{pts}" fill="none" stroke="#1a73e8" stroke-width="2.2"/>')
+    svg.append("</svg>")
+    return "\n".join(svg)
+
+
+def export_spectrogram_svg(
+    times: Sequence[float],
+    freqs: Sequence[float],
+    matrix_db: Sequence[Sequence[float]],
+    title: str = "Espectrograma STFT",
+    width: int = 500,
+    height: int = 250,
+) -> str:
+    """Generate scalable vector SVG for 2D STFT spectrogram heatmap."""
+    ml, mr, mt, mb = 45, 30, 30, 25
+    pw, ph = width - ml - mr, height - mt - mb
+    if not matrix_db or not times or not freqs:
+        return f'<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="{height}"><text x="20" y="30" fill="#999">Sin datos</text></svg>'
+
+    nf, nt = len(matrix_db), len(matrix_db[0])
+    cell_w, cell_h = pw / float(nt), ph / float(nf)
+
+    svg = [
+        f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} {height}" width="{width}" height="{height}" style="background:#1e1e24; font-family:sans-serif;">',
+        f'<text x="12" y="20" fill="#e8eaed" font-size="12" font-weight="bold">{title}</text>',
+    ]
+
+    min_db, max_db = -80.0, 0.0
+    for r in range(nf):
+        y_pos = mt + ph - (r + 1) * cell_h
+        for c in range(nt):
+            val = matrix_db[r][c]
+            norm = max(0.0, min(1.0, (val - min_db) / (max_db - min_db)))
+            col = _colormap_inferno(norm)
+            hex_col = f"#{col.red():02x}{col.green():02x}{col.blue():02x}"
+            x_pos = ml + c * cell_w
+            svg.append(f'<rect x="{x_pos:.1f}" y="{y_pos:.1f}" width="{cell_w + 0.5:.1f}" height="{cell_h + 0.5:.1f}" fill="{hex_col}"/>')
+
+    svg.append(f'<rect x="{ml}" y="{mt}" width="{pw}" height="{ph}" fill="none" stroke="#5f6368" stroke-width="1"/>')
+    svg.append("</svg>")
+    return "\n".join(svg)

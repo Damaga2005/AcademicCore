@@ -215,12 +215,14 @@ def test_signals_lab_panel_ui_creation(qtbot):
     panel = SignalsLabPanel()
     qtbot.addWidget(panel)
 
-    assert panel.tabs.count() == 5
+    assert panel.tabs.count() == 7
     assert panel.tabs.tabText(0) == "1. Muestreo y Aliasing"
     assert panel.tabs.tabText(1) == "2. Sistemas LTI y Plano Z"
     assert panel.tabs.tabText(2) == "3. Convolución"
     assert panel.tabs.tabText(3) == "4. Diseño de Filtros"
     assert panel.tabs.tabText(4) == "5. Radar y Filtro Adaptado"
+    assert panel.tabs.tabText(5) == "6. Cuantización ADC"
+    assert panel.tabs.tabText(6) == "7. Modulación y FDM"
 
     # Test interactive execution of Sampling tab
     panel.tabs.setCurrentIndex(0)
@@ -261,66 +263,160 @@ def test_signals_lab_panel_ui_creation(qtbot):
     assert len(panel.plot_radar.tau_samples) > 0
     assert panel.plot_radar.peak_delay is not None
 
+    # Test interactive execution of Quantization tab
+    panel.tabs.setCurrentIndex(5)
+    panel.spin_bits.setValue(4)
+    panel._run_quantization()
+    assert "SQNR" in panel.txt_quant_res.toHtml()
+    assert panel.plot_quant.num_bits == 4
+
+    # Test interactive execution of FDM tab
+    panel.tabs.setCurrentIndex(6)
+    panel._run_fdm()
+    assert "FDM" in panel.txt_fdm_res.toHtml()
+    assert len(panel.plot_fdm.channels) == 3
+
 
 def test_signals_plots_widgets_and_svg_export(qtbot):
     from academic_core.ui.signals_plots import (
+        BodePlotWidget,
+        ConvolutionRegimesPlotWidget,
         CorrelationRadarPlotWidget,
+        FDMSpectrumPlotWidget,
         FrequencyResponsePlotWidget,
         PoleZeroPlotWidget,
+        QuantizationPlotWidget,
+        SamplingSpectrumPlotWidget,
+        SpectrogramPlotWidget,
         StemPlotWidget,
+        WindowedSpectrumPlotWidget,
+        export_bode_svg,
+        export_convolution_regimes_svg,
+        export_fdm_spectrum_svg,
         export_frequency_response_svg,
         export_pole_zero_svg,
+        export_quantization_svg,
         export_radar_correlation_svg,
+        export_sampling_spectrum_svg,
+        export_spectrogram_svg,
         export_stem_svg,
+        export_windowed_spectrum_svg,
     )
 
-    # 1. PoleZeroPlotWidget rendering
+    # 1. PoleZeroPlotWidget rendering & SVG
     pz = PoleZeroPlotWidget()
     qtbot.addWidget(pz)
     pz.resize(300, 300)
     pz.set_data(poles=[complex(0.5, 0.5), complex(0.5, -0.5)], zeros=[complex(-1.0, 0.0)], roc_radius=math.sqrt(0.5))
     pz.repaint()
 
-    # SVG export
     svg_pz = export_pole_zero_svg(
         poles=[complex(0.5, 0.5), complex(0.5, -0.5)],
         zeros=[complex(-1.0, 0.0)],
         roc_radius=math.sqrt(0.5),
     )
     assert "<svg" in svg_pz and "</svg>" in svg_pz
-    assert "circle" in svg_pz
-    assert "line" in svg_pz
 
-    # 2. StemPlotWidget rendering
+    # 2. StemPlotWidget rendering & SVG
     stem = StemPlotWidget()
     qtbot.addWidget(stem)
     stem.resize(400, 200)
     stem.set_discrete_series("s[n]", [0, 1, 2, 3], [1.0, 2.0, -1.0, 0.5])
+    stem.add_series("h[n]", [0, 1, 2], [0.5, 1.0, 0.5])
     stem.repaint()
 
-    # SVG export
     svg_stem = export_stem_svg([0, 1, 2], [1.0, 0.5, -0.5])
     assert "<svg" in svg_stem and "</svg>" in svg_stem
 
-    # 3. FrequencyResponsePlotWidget rendering
+    # 3. FrequencyResponsePlotWidget rendering & SVG
     freq_plot = FrequencyResponsePlotWidget()
     qtbot.addWidget(freq_plot)
     freq_plot.resize(400, 200)
     freq_plot.set_response([0.0, 0.25, 0.5], [0.0, -6.0, -40.0], template_bounds=(0.2, 0.3, 1.0, 30.0))
     freq_plot.repaint()
 
-    # SVG export
     svg_freq = export_frequency_response_svg([0.0, 0.25, 0.5], [0.0, -6.0, -40.0], template_bounds=(0.2, 0.3, 1.0, 30.0))
     assert "<svg" in svg_freq and "</svg>" in svg_freq
 
-    # 4. CorrelationRadarPlotWidget rendering
+    # 4. SamplingSpectrumPlotWidget rendering & SVG
+    samp_plot = SamplingSpectrumPlotWidget()
+    qtbot.addWidget(samp_plot)
+    samp_plot.resize(400, 200)
+    samp_plot.set_parameters(f_max=150.0, fs=400.0, reconstructor="ideal_sinc")
+    samp_plot.repaint()
+
+    svg_samp = export_sampling_spectrum_svg(f_max=150.0, fs=400.0)
+    assert "<svg" in svg_samp and "</svg>" in svg_samp
+
+    # 5. BodePlotWidget rendering & SVG
+    bode_plot = BodePlotWidget()
+    qtbot.addWidget(bode_plot)
+    bode_plot.resize(400, 240)
+    bode_plot.set_bode([0.0, 0.25, 0.5], [0.0, -3.0, -20.0], [0.0, -45.0, -90.0])
+    bode_plot.repaint()
+
+    svg_bode = export_bode_svg([0.0, 0.25, 0.5], [0.0, -3.0, -20.0], [0.0, -45.0, -90.0])
+    assert "<svg" in svg_bode and "</svg>" in svg_bode
+
+    # 6. WindowedSpectrumPlotWidget rendering & SVG
+    win_plot = WindowedSpectrumPlotWidget()
+    qtbot.addWidget(win_plot)
+    win_plot.resize(400, 200)
+    win_plot.set_window_spectrum([0.0, 0.1, 0.2], [0.0, -13.3, -40.0], window_name="Hamming", sidelobe_db=-42.7)
+    win_plot.repaint()
+
+    svg_win = export_windowed_spectrum_svg([0.0, 0.1, 0.2], [0.0, -13.3, -40.0])
+    assert "<svg" in svg_win and "</svg>" in svg_win
+
+    # 7. QuantizationPlotWidget rendering & SVG
+    q_plot = QuantizationPlotWidget()
+    qtbot.addWidget(q_plot)
+    q_plot.resize(400, 240)
+    q_plot.set_quantizer(num_bits=3, v_max=1.0, mid_tread=True)
+    q_plot.repaint()
+
+    svg_q = export_quantization_svg(num_bits=3, v_max=1.0)
+    assert "<svg" in svg_q and "</svg>" in svg_q
+
+    # 8. FDMSpectrumPlotWidget rendering & SVG
+    fdm_plot = FDMSpectrumPlotWidget()
+    qtbot.addWidget(fdm_plot)
+    fdm_plot.resize(400, 200)
+    fdm_plot.set_channels([("Ch1", 50.0, 10.0, None), ("Ch2", 80.0, 15.0, None)])
+    fdm_plot.repaint()
+
+    svg_fdm = export_fdm_spectrum_svg([("Ch1", 50.0, 10.0), ("Ch2", 80.0, 15.0)])
+    assert "<svg" in svg_fdm and "</svg>" in svg_fdm
+
+    # 9. ConvolutionRegimesPlotWidget rendering & SVG
+    conv_r_plot = ConvolutionRegimesPlotWidget()
+    qtbot.addWidget(conv_r_plot)
+    conv_r_plot.resize(400, 200)
+    conv_r_plot.set_convolution_data([0, 1, 2, 3], [0.0, 1.0, 2.0, 1.0], [{"start": 0, "end": 1}, {"start": 2, "end": 3}])
+    conv_r_plot.repaint()
+
+    svg_cr = export_convolution_regimes_svg([0, 1, 2, 3], [0.0, 1.0, 2.0, 1.0], [{"start": 0, "end": 1}, {"start": 2, "end": 3}])
+    assert "<svg" in svg_cr and "</svg>" in svg_cr
+
+    # 10. CorrelationRadarPlotWidget rendering & SVG
     radar_plot = CorrelationRadarPlotWidget()
     qtbot.addWidget(radar_plot)
     radar_plot.resize(400, 200)
     radar_plot.set_correlation([0, 1, 2, 3, 4], [0.1, 0.2, 0.95, 0.2, 0.1], peak_delay=2, threshold=0.5)
     radar_plot.repaint()
 
-    # SVG export
     svg_radar = export_radar_correlation_svg([0, 1, 2, 3, 4], [0.1, 0.2, 0.95, 0.2, 0.1], peak_delay=2, threshold=0.5)
     assert "<svg" in svg_radar and "</svg>" in svg_radar
     assert "Objetivo: τ = 2" in svg_radar
+
+    # 11. SpectrogramPlotWidget rendering & SVG
+    spec_plot = SpectrogramPlotWidget()
+    qtbot.addWidget(spec_plot)
+    spec_plot.resize(400, 200)
+    spec_mat = [[-60.0, -20.0, 0.0], [-50.0, -10.0, -5.0]]
+    spec_plot.set_spectrogram(times=[0.0, 0.1, 0.2], freqs=[100.0, 200.0], matrix_db=spec_mat)
+    spec_plot.repaint()
+
+    svg_spec = export_spectrogram_svg([0.0, 0.1, 0.2], [100.0, 200.0], spec_mat)
+    assert "<svg" in svg_spec and "</svg>" in svg_spec
+

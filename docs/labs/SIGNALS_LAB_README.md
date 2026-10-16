@@ -266,40 +266,80 @@ signals = app.signals
 
 ## 4. Panel de Interfaz de Usuario y Motor Gráfico de Alta Fidelidad
 
-### 4.1 Motor Gráfico (`src/academic_core/ui/signals_plots.py`)
-Para garantizar representaciones visuales realistas, modernas, fieles a la teoría de DSP y sin dependencias externas pesadas (cero dependencias de matplotlib), el laboratorio incluye un motor gráfico vectorial nativo basado en PySide6 `QPainter` y generadores SVG standalone:
+### 4.1 Catálogo de los 11 Motores Gráficos Especializados (`src/academic_core/ui/signals_plots.py`)
+Para garantizar que **el 100% de las gráficas de teoría, exámenes y ejercicios prácticos** se puedan representar con calidad de publicación, antialiasing subpíxel y sin dependencias pesadas (cero dependencias de matplotlib), el laboratorio implementa 11 widgets nativos (`QPainter`) y 11 exportadores vectoriales SVG independientes:
 
 1. **`PoleZeroPlotWidget` / `export_pole_zero_svg`**:
-   - Plano complejo $Z$ (o plano $s$) con renderizado antialiased.
-   - Círculo unidad $|z| = 1.0$ destacado en azul Google (`#4285f4`) de trazo grueso.
-   - Ceros representados como anillos 'O' celestes (`#1a73e8`).
-   - Polos representados como cruces 'X' rojas vivas (`#d93025`).
-   - Sombreado translúcido de la Región de Convergencia Causal (ROC: $|z| > \max |p_k|$).
-   - Anillos concéntricos de referencia ($|z| = 0.5, 1.0, 1.5$) e indicador visual de estabilidad BIBO.
+   - Plano complejo $Z$ y plano continuo $s$.
+   - Círculo unidad $|z| = 1.0$, ejes real/imaginario con ticks.
+   - Polos 'X' carmesí (`#d93025`), Ceros 'O' cian (`#1a73e8`).
+   - Indicadores numéricos de multiplicidad `(2)`, `(3)` para raíces múltiples.
+   - Sombreado translúcido de la Región de Convergencia ($\text{ROC}$): causal ($|z| > r_{\max}$), anticausal ($|z| < r_{\min}$), anular ($r_1 < |z| < r_2$) o semiplano de Laplace ($\text{Re}(s) > \sigma$).
+   - Badge con veredicto de estabilidad BIBO / Hurwitz.
 
 2. **`StemPlotWidget` / `export_stem_svg`**:
-   - Gráfico discreto *stem-and-leaf* auténtico para $x[n], h[n], y[n]$.
+   - Gráfico discreto *stem-and-leaf* multiserie para $x[n], h[n], y[n]$.
    - Línea base de cero horizontal, vástagos verticales y cabezas circulares antialiased.
-   - Superposición opcional de la envolvente continua analógica reconstruida en línea discontinua suave.
-   - Ticks dinámicos en el eje temporal entero $n$.
+   - Superposición de la envolvente analógica continua reconstruida en línea discontinua.
+   - Eje temporal entero $n$ con ticks dinámicos.
 
 3. **`FrequencyResponsePlotWidget` / `export_frequency_response_svg`**:
-   - Curva de respuesta en magnitud $|H(F)|$ en escala logarítmica de decibelios (dB) vs. frecuencia normalizada $F \in [0, 0.5]$.
-   - Máscaras sombreadas de la plantilla de tolerancia: banda de paso $[-\alpha_p, 0]\text{ dB}$ en verde suave hasta $F_p$ y banda eliminada $\le -\alpha_a\text{ dB}$ en rojo suave a partir de $F_a$.
-   - Líneas de corte discontinuas para $F_p$ y $F_a$.
+   - Magnitud $|H(F)|$ en dB vs frecuencia normalizada $F \in [0, 0.5]$ o analógica $f$ en Hz.
+   - Plantillas de tolerancia completas: **Paso Bajo**, **Paso Alto**, **Paso Banda** y **Banda Eliminada** ($F_p, F_a, \alpha_p, \alpha_a$).
+   - Máscaras de banda de paso sombreadas en verde esmeralda y banda eliminada en rojo suave.
 
-4. **`CorrelationRadarPlotWidget` / `export_radar_correlation_svg`**:
-   - Visualizador de correlación cruzada radar $r_{xy}[\tau]$ con piso de ruido.
-   - Línea de umbral de detección $\eta$ en amarillo discontinuo.
-   - Badge indicador con círculo rojo y llamada de texto con el retardo exacto detectado $\tau = D$.
+4. **`SamplingSpectrumPlotWidget` / `export_sampling_spectrum_svg`**:
+   - Espectro analógico base $X(f)$ y réplicas periódicas $X_s(f) = \frac{1}{T_s} \sum_k X(f - k f_s)$.
+   - **Sombreado de alerta de aliasing**: Zona de repliegue espectral resaltada en rojo/naranja cuando $f_s < 2 f_{\max}$.
+   - Superposición de la respuesta del filtro de reconstrucción $H_r(f)$ (interpolador sinc ideal rectangular y retentor ZOH sinc).
 
-### 4.2 Panel Interactivo (`SignalsLabPanel`)
-Implementado en [`src/academic_core/ui/signals_lab.py`](file:///C:/Users/dmart/Documents/AcademicCore-signals/src/academic_core/ui/signals_lab.py), cuenta con un layout responsive en `QSplitter` vertical con controles a la izquierda y en la derecha la gráfica gráfica interactiva superior con el informe matemático inferior:
-1. **Muestreo y Aliasing**: Muestra el stem plot de las muestras discretas $x[n]$ y la curva analógica continua superpuesta, detectando repliegue espectral.
-2. **Sistemas LTI y Plano Z**: Dibuja el diagrama de polos, ceros, ROC sombreada y estabilidad del filtro $H(z)$.
-3. **Convolución Temporal**: Grafica la secuencia discreta resultante $y[n] = (x * h)[n]$ con sus longitudes y regímenes.
-4. **Filtros FIR e IIR**: Proyecta la curva $|H(F)|$ en dB encajada en la plantilla de tolerancia $(F_p, F_a, \alpha_p, \alpha_a)$.
-5. **Radar y Filtro Adaptado**: Renderiza la curva de correlación cruzada del eco radar con callout en el pico del blanco.
+5. **`BodePlotWidget` / `export_bode_svg`**:
+   - Diagrama de Bode en dos paneles apilados sincronizados:
+     - Superior: Magnitud en dB ($20\log_{10}|H|$) con línea de corte a $-3\text{ dB}$.
+     - Inferior: Fase $\angle H$ en grados $[-180^\circ, +180^\circ]$ o retardo de grupo $\tau_g(F)$ en muestras.
+
+6. **`WindowedSpectrumPlotWidget` / `export_windowed_spectrum_svg`**:
+   - Lectura espectral de ventana DTFT/DFT en escala dB normalizada a $0\text{ dB}$.
+   - Detección del lóbulo principal y su ancho entre nulos $\Delta F_{\text{null}}$.
+   - Callout con etiqueta al pico del primer lóbulo secundario (e.g. $-13.3\text{ dB}$ Rectangular, $-31.5\text{ dB}$ Hann, $-42.7\text{ dB}$ Hamming, $-58.1\text{ dB}$ Blackman).
+
+7. **`QuantizationPlotWidget` / `export_quantization_svg`**:
+   - Característica entrada-salida en escalera $y = Q(x)$ para cuantizadores uniformes de $B$ bits (Mid-tread y Mid-rise).
+   - Diagonal de referencia lineal $y = x$, niveles de decisión y niveles de reconstrucción.
+   - Curva de error de cuantización en diente de sierra $e(x) = Q(x) - x$ acotada en $[-\Delta/2, +\Delta/2]$.
+   - Zonas de saturación por desbordamiento (clipping) en $|x| > V_{\max}$ y badge con $\text{SQNR} \approx 6.02 B + 1.76\text{ dB}$.
+
+8. **`FDMSpectrumPlotWidget` / `export_fdm_spectrum_svg`**:
+   - Multiplexación por División en Frecuencia (FDM): canales modulados en portadoras $f_{c_i}$.
+   - Anchos de banda de canal, bandas de guarda $\Delta f_{\text{guard}}$ entre canales adyacentes.
+   - Detección automática y resaltado en rojo de colisiones espectrales (Interferencia Intercanal ICI).
+
+9. **`ConvolutionRegimesPlotWidget` / `export_convolution_regimes_svg`**:
+   - Convolución continua y discreta $y(t) = (x * h)(t)$ o $y[n] = (x * h)[n]$.
+   - Franjas verticales sombreadas que identifican los regímenes temporales:
+     - Transitorio de entrada (subida / solapamiento parcial).
+     - Régimen permanente (meseta / solapamiento pleno).
+     - Transitorio de salida (caída / desolapamiento).
+   - Fórmulas analíticas correspondientes a cada intervalo.
+
+10. **`CorrelationRadarPlotWidget` / `export_radar_correlation_svg`**:
+    - Secuencia de correlación cruzada radar $r_{xy}[\tau]$ con piso de ruido.
+    - Línea de umbral de detección $\eta$ en amarillo discontinuo.
+    - Marcador pinpoint con etiqueta roja en el retardo exacto detectado $\tau = D$.
+
+11. **`SpectrogramPlotWidget` / `export_spectrogram_svg`**:
+    - Mapa de calor bidimensional tiempo-frecuencia de la STFT.
+    - Gradiente térmico continuo (azul marino $\rightarrow$ cian $\rightarrow$ amarillo $\rightarrow$ rojo) con barra de color lateral en dB.
+
+### 4.2 Panel Interactivo de 7 Módulos (`SignalsLabPanel`)
+Implementado en [`src/academic_core/ui/signals_lab.py`](file:///C:/Users/dmart/Documents/AcademicCore-signals/src/academic_core/ui/signals_lab.py), cuenta con divisor responsive `QSplitter` en cada pestaña con controles a la izquierda, pestañas gráficas especializadas en la parte superior derecha y el informe analítico inferior:
+1. **1. Muestreo y Aliasing**: Subpestañas para muestras $x[n]$ con envolvente continua y espectro replicado $X_s(f)$ con detección de aliasing.
+2. **2. Sistemas LTI y Plano Z**: Subpestañas para diagrama de polos/ceros/ROC en el plano Z y diagrama de Bode de magnitud y fase.
+3. **3. Convolución**: Subpestañas para salida discreta $y[n]$ y descomposición en regímenes temporales de solapamiento.
+4. **4. Diseño de Filtros**: Subpestañas para plantilla de tolerancia de magnitud $|H(F)|$ y lectura espectral de lóbulos de ventana.
+5. **5. Radar y Filtro Adaptado**: Subpestañas para pico de correlación cruzada $r_{xy}[\tau]$ y espectrograma STFT 2D del eco recibido.
+6. **6. Cuantización ADC y SQNR**: Curva escalera de cuantización $Q(x)$, diente de sierra del error $e(x)$ y telemetría de bits/SQNR.
+7. **7. Modulación y FDM**: Distribución de portadoras, anchos de banda, bandas de guarda y verificación gráfica de colisiones espectrales.
 
 ---
 
