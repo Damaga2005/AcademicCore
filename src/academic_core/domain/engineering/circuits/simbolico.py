@@ -543,13 +543,13 @@ def _excitado(circuito: Circuit, entrada: str, comun: str):
 
 
 def _valores_reales(circuito: Circuit, simbolos: dict | None) -> dict:
-    """Símbolo -> valor (``Fraction``) del elemento R/L/C que lo lleva (§4.11)."""
+    """Símbolo -> valor (``Fraction`` en base) de R/L/C y de las ganancias E/G/H/F."""
     por_ref = {str(ref): str(sym) for ref, sym in (simbolos or {}).items()}
     reales = {}
     for c in circuito.components:
         ref = str(c.ref)
-        if (ref in por_ref and c.type.upper() in ("R", "L", "C")
-                and c.value is not None):
+        if (ref in por_ref and c.value is not None
+                and c.type.upper() in ("R", "L", "C", "E", "G", "H", "F")):
             reales[por_ref[ref]] = _ohm(c.value)
     return reales
 
@@ -720,6 +720,15 @@ def _resistivo(circuito: Circuit, simbolos: dict, valores: dict, s: Fraction,
             z = s * v if t == "L" else (Fraction(1) / (s * v) if t == "C" else v)
             n += 1
             chk.add(Component(f"R{n}", "R", Quantity(_dec(z), ohm), dict(c.pins)))
+        elif t in ("E", "G", "H", "F"):
+            # Fuente dependiente: se conserva el control y la ganancia pasa a ser
+            # el número sembrado (o su valor), en su unidad base (1, S u ohm).
+            nombre = simbolos.get(c.ref)
+            g = valores[nombre] if nombre in valores else _ohm(c.value)
+            chk.add(Component(c.ref, t, Quantity(_dec(g), parse_unit(c.value.unit.base)),
+                              dict(c.pins), dict(c.parameters)))
+        elif t == "O":
+            chk.add(c)                       # op-amp ideal: ni valor ni parámetros
         elif t == "V":
             puerto = test is not None and set(c.pins.values()) == {test[0], test[1]}
             if puerto:

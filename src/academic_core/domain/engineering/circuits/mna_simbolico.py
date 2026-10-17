@@ -27,6 +27,7 @@ from __future__ import annotations
 from fractions import Fraction
 
 from academic_core.domain.engineering.circuit import Circuit, Component
+from academic_core.domain.engineering.mna.dependent import VOLTAGE_BRANCH_TYPES
 from academic_core.domain.engineering.circuits.simbolico import (
     TOPE_SIMBOLOS, Cociente, InformeSimbolico, Neg, Paso, Producto, Serie, Valor,
     _comprueba_h, _comprueba_z, _dec, _ohm_unit, _ref_libre, _valores_reales,
@@ -192,6 +193,11 @@ def _ast_poli(p):
 def _ast_ratio(num, den):
     if not den or den == _UNO:
         return _ast_poli(num)
+    if len(den) == 1 and () in den:
+        # Denominador constante (red toda numérica): se divide exacto, para no
+        # escribir `1/1/2000` (que se leería `(1/1)/2000`).
+        c = den[()]
+        return _ast_poli({m: v / c for m, v in num.items()})
     return Cociente(_ast_poli(num), _ast_poli(den))
 
 
@@ -215,16 +221,37 @@ def _adm(c: Component, simbolos: dict):
             else {_mono([("s", 1)]): _ohm(c)})
 
 
-def _mna(circuito: Circuit, simbolos: dict, ref: str, activa: str | None = None):
-    """Arma el MNA: nodos (menos la referencia) y una incógnita por fuente de tensión.
+def _ganancia(c: Component, simbolos: dict):
+    """La ganancia de una fuente dependiente: su símbolo o su número (una constante)."""
+    sym = simbolos.get(c.ref)
+    return {_mono([(str(sym), 1)]): _F(1)} if sym else {(): _ohm(c)}
 
-    Las fuentes de corriente se **anulan** (abierto) y las de tensión también
-    (corto, rama a 0 V), salvo ``activa`` —la de entrada de `H(s)`—, que impone 1 V.
+
+class _Fuera(Exception):
+    """Un caso que este módulo no cubre: se declara, no se aproxima."""
+
+
+def _mna(circuito: Circuit, simbolos: dict, ref: str, activa: str | None = None):
+    """Arma el MNA simbólico: nudos (menos la referencia) y una incógnita por rama.
+
+    Una «rama» es cada elemento de ``VOLTAGE_BRANCH_TYPES`` (V, E, H, O): la
+    fuente independiente V, las dependientes de salida de tensión **E** (VCVS) y
+    **H** (CCVS) y el op-amp ideal **O**; todas ellas llevan su corriente
+    auxiliar, como en el motor numérico. Las dependientes de salida de corriente
+    **G** (VCCS) y **F** (CCCS) se estampan al estilo Norton, sin incógnita nueva.
+    Las fuentes **independientes** se anulan (tensión a corto, rama a 0 V;
+    corriente a abierto), salvo ``activa`` —la de entrada de `H(s)`—, que impone
+    1 V. El control (``cp``/``cn`` o ``control_ref``) se copia del motor.
+
+    Devuelve ``(A, z, idx, kidx, nudos, ramas)``, o lanza :class:`_Fuera` si el
+    caso (p. ej. un control por L, C, diodo o transformador) no entra.
     """
     nodos = [nn for nn in sorted(circuito.nets) if nn != ref]
     idx = {nn: i for i, nn in enumerate(nodos)}
-    vs = [c for c in circuito.components if c.type.upper() == "V"]
-    n = len(nodos) + len(vs)
+    ramas = sorted(c.ref for c in circuito.components
+                   if c.type.upper() in VOLTAGE_BRANCH_TYPES)
+    kidx = {rr: len(nodos) + j for j, rr in enumerate(ramas)}
+    n = len(nodos) + len(ramas)
     A = [[{} for _ in range(n)] for _ in range(n)]
     z = [{} for _ in range(n)]
 
@@ -232,37 +259,136 @@ def _mna(circuito: Circuit, simbolos: dict, ref: str, activa: str | None = None)
         if i is not None and j is not None:
             A[i][j] = _suma(A[i][j], p)
 
+    def par(c: Component, clave: str) -> str:
+        v = dict(c.parameters).get(clave)
+        if not isinstance(v, str) or not v.strip():
+            raise _Fuera(f"{c.ref}: falta el control {clave!r}")
+        return v
+
+    by_ref = {c.ref.upper(): c for c in circuito.components}
+    resueltos: dict = {}
+
+    def control(ref_up: str, activos: tuple = ()):
+        """Forma lineal de la corriente de rama controlada: ``({nudo: coef}, {rama: coef}, const)``."""
+        if ref_up in resueltos:
+            return resueltos[ref_up]
+        if ref_up in activos:
+            raise _Fuera(f"control de corriente circular por {ref_up}")
+        objetivo = by_ref.get(ref_up)
+        if objetivo is None:
+            raise _Fuera(f"control_ref {ref_up} no es un elemento del circuito")
+        t = objetivo.type.upper()
+        cero = {}
+        if t in VOLTAGE_BRANCH_TYPES and t != "O":
+            form = ({}, {objetivo.ref: _UNO}, cero)
+        elif t == "O":
+            form = ({}, {objetivo.ref: _neg(_UNO)}, cero)
+        elif t == "R":
+            y = _adm(objetivo, simbolos)
+            a, b = objetivo.pins["1"], objetivo.pins["2"]
+            form = ({a: y, b: _neg(y)}, {}, cero)
+        elif t == "I":
+            form = ({}, {}, cero)            # anulada: abierta, sin corriente
+        elif t == "G":
+            gm = _ganancia(objetivo, simbolos)
+            form = ({par(objetivo, "cp"): _neg(gm), par(objetivo, "cn"): gm}, {}, cero)
+        elif t == "F":
+            beta = _ganancia(objetivo, simbolos)
+            sub = control(par(objetivo, "control_ref").upper(), activos + (ref_up,))
+            form = ({nn: _neg(_prod(beta, v)) for nn, v in sub[0].items()},
+                    {rr: _neg(_prod(beta, v)) for rr, v in sub[1].items()},
+                    _neg(_prod(beta, sub[2])))
+        else:
+            raise _Fuera(f"{objetivo.ref}: tipo {t} no puede llevar corriente de control")
+        resueltos[ref_up] = form
+        return form
+
+    def aplica(fila, form, escala, *, negar: bool):
+        nets, auxs, const = form
+        s = -1 if negar else 1
+        for nn, coef in nets.items():
+            j = idx.get(nn)
+            if j is not None:
+                t_ = _prod(escala, coef)
+                A[fila][j] = _suma(A[fila][j], t_ if s > 0 else _neg(t_))
+        for rr, coef in auxs.items():
+            kk = kidx.get(rr)
+            if kk is not None:
+                t_ = _prod(escala, coef)
+                A[fila][kk] = _suma(A[fila][kk], t_ if s > 0 else _neg(t_))
+        t_ = _prod(escala, const)            # rhs -= s·escala·const
+        z[fila] = _suma(z[fila], _neg(t_) if s > 0 else t_)
+
     for c in circuito.components:
-        if c.type.upper() in ("R", "L", "C"):
+        t = c.type.upper()
+        if t in ("R", "L", "C"):
             y = _adm(c, simbolos)
             i, j = idx.get(c.pins["1"]), idx.get(c.pins["2"])
             st(i, i, y)
             st(j, j, y)
             st(i, j, _neg(y))
             st(j, i, _neg(y))
-    for k, c in enumerate(vs):
-        r = len(nodos) + k
-        i, j = idx.get(c.pins["+"]), idx.get(c.pins["-"])
-        st(i, r, _UNO)
-        st(j, r, _neg(_UNO))
-        st(r, i, _UNO)
-        st(r, j, _neg(_UNO))
-        if activa is not None and c.ref == activa:
-            z[r] = _suma(z[r], _UNO)
-    return A, z, idx, len(nodos), len(vs)
+        elif t in ("V", "E", "H"):
+            i, j = idx.get(c.pins["+"]), idx.get(c.pins["-"])
+            k = kidx[c.ref]
+            st(i, k, _UNO)
+            st(k, i, _UNO)
+            st(j, k, _neg(_UNO))
+            st(k, j, _neg(_UNO))
+            if t == "V":
+                if activa is not None and c.ref == activa:
+                    z[k] = _suma(z[k], _UNO)
+            elif t == "E":                    # V(+) - V(-) - μ·(Vcp - Vcn) = 0
+                mu = _ganancia(c, simbolos)
+                st(k, idx.get(par(c, "cp")), _neg(mu))
+                st(k, idx.get(par(c, "cn")), mu)
+            else:                             # H: V(+) - V(-) - r·Icontrol = 0
+                r = _ganancia(c, simbolos)
+                aplica(k, control(par(c, "control_ref").upper()), r, negar=True)
+        elif t == "O":                        # V(+) - V(-) = 0, corriente i_o en "o"
+            k = kidx[c.ref]
+            st(idx.get(c.pins["o"]), k, _neg(_UNO))
+            st(k, idx.get(c.pins["+"]), _UNO)
+            st(k, idx.get(c.pins["-"]), _neg(_UNO))
+        elif t == "G":                        # J = gm·(Vcp - Vcn) hacia "+"
+            gm = _ganancia(c, simbolos)
+            i, j = idx.get(c.pins["+"]), idx.get(c.pins["-"])
+            icp, icn = idx.get(par(c, "cp")), idx.get(par(c, "cn"))
+            st(i, icp, _neg(gm))
+            st(i, icn, gm)
+            st(j, icp, gm)
+            st(j, icn, _neg(gm))
+        elif t == "F":                        # J = β·Icontrol hacia "+"
+            beta = _ganancia(c, simbolos)
+            form = control(par(c, "control_ref").upper())
+            i, j = idx.get(c.pins["+"]), idx.get(c.pins["-"])
+            if i is not None:
+                aplica(i, form, beta, negar=True)
+            if j is not None:
+                aplica(j, form, beta, negar=False)
+        elif t == "I":
+            continue                          # anulada: abierta
+        else:
+            raise _Fuera(f"{c.ref}: tipo {t} fuera del MNA simbólico")
+    return A, z, idx, kidx, len(nodos), len(ramas)
 
 
 def _en_alcance(circuito: Circuit, simbolos: dict) -> bool:
-    """Solo R, L, C (con valor) y fuentes independientes V/I, y ≤ `TOPE_SIMBOLOS`."""
+    """R, L, C (con valor), fuentes V/I y dependientes E/G/H/F/O, y ≤ tope de símbolos.
+
+    Un tipo fuera de esta lista (diodo, transistor, transformador, bloque) no es
+    del módulo y el informe del otro camino manda. El control se valida al armar
+    (:class:`_Fuera`), no aquí.
+    """
     syms: set = set()
     for c in circuito.components:
         t = c.type.upper()
-        if t in ("R", "L", "C"):
+        if t in ("R", "L", "C", "E", "G", "H", "F"):
             if c.value is None:
                 return False
             if simbolos.get(c.ref):
                 syms.add(str(simbolos[c.ref]))
-        elif t not in ("V", "I"):
+        elif t not in ("V", "I", "O"):
             return False
     return len(syms) <= TOPE_SIMBOLOS
 
@@ -299,7 +425,10 @@ def equivalente_mna(circuito: Circuit, positivo: str, negativo: str,
     simbolos = dict(simbolos or {})
     if not _en_alcance(circuito, simbolos):
         return None
-    A, z, idx, nudos, fuentes = _mna(circuito, simbolos, negativo)
+    try:
+        A, z, idx, _k, nudos, ramas = _mna(circuito, simbolos, negativo)
+    except _Fuera:
+        return None
     n = len(A)
     if n == 0:
         return None
@@ -316,7 +445,7 @@ def equivalente_mna(circuito: Circuit, positivo: str, negativo: str,
     num, den = _normaliza(nums[ia], den)
     ast = _ast_ratio(num, den)
     pasos = (Paso("MNA simbólico",
-                  f"{n} incógnitas ({nudos} nudos + {fuentes} fuentes), "
+                  f"{n} incógnitas ({nudos} nudos + {ramas} ramas), "
                   "admitancias en s"),
              Paso("Cramer", "determinantes sobre monomios en s y símbolos"))
     comprobacion = _comprueba_z(circuito, positivo, negativo, ast, simbolos)
@@ -347,7 +476,11 @@ def _preparada(circuito: Circuit, entrada: str, comun: str):
                               {"+": entrada, "-": comun}))
         elif t == "V":
             chk.add(Component(c.ref, "V", parse_quantity("0 V"), dict(c.pins)))
-        elif t != "I":
+        elif t == "I":
+            # Se anula a 0 A, pero se conserva: un `control_ref` puede nombrarla.
+            chk.add(Component(c.ref, "I", parse_quantity("0 A"),
+                              dict(c.pins), dict(c.parameters)))
+        else:
             chk.add(c)
     if not fuentes:
         chk.add(Component(puerto, "V", parse_quantity("1 V"),
@@ -374,7 +507,10 @@ def transferencia_mna(circuito: Circuit, entrada: str, salida: str, comun: str,
     chk, puerto = _preparada(circuito, entrada, comun)
     if chk is None:
         return None
-    A, z, idx, nudos, fuentes = _mna(chk, simbolos, comun, activa=puerto)
+    try:
+        A, z, idx, _k, nudos, ramas = _mna(chk, simbolos, comun, activa=puerto)
+    except _Fuera:
+        return None
     n = len(A)
     if n == 0:
         return None
@@ -391,7 +527,7 @@ def transferencia_mna(circuito: Circuit, entrada: str, salida: str, comun: str,
     ast = _ast_ratio(num, den)
     pasos = (Paso("MNA simbólico",
                   f"la entrada excita con 1 V; {n} incógnitas "
-                  f"({nudos} nudos + {fuentes} fuentes)"),
+                  f"({nudos} nudos + {ramas} ramas)"),
              Paso("Cramer", "determinantes sobre monomios en s y símbolos"))
     comprobacion = _comprueba_h(chk, entrada, salida, comun, ast, simbolos)
     if not comprobacion.startswith("coincide"):

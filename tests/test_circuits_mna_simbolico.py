@@ -145,10 +145,12 @@ def test_el_contraste_a_jw_del_no_divisor():
 # Los límites que quedan: se declaran, no se aproximan
 # --------------------------------------------------------------------------- #
 
-def test_una_fuente_dependiente_sigue_declarandose():
-    # La VCVS (E) no está en el alcance del MNA simbólico (ola de `Av0`).
-    c = _c(_v("V1", "1 V", "in", "0"), Component("E1", "E", q("2"), {"+": "out", "-": "0"}),
-           _r("R1", "1 kohm", "in", "out"), _r("R2", "1 kohm", "out", "0"))
+def test_un_tipo_fuera_de_alcance_sigue_declarandose():
+    # Un diodo no es del MNA simbólico (ni el motor lineal lo lleva sin punto de
+    # trabajo): se declara, no se aproxima.
+    c = _c(_v("V1", "1 V", "in", "0"), _r("R1", "1 kohm", "in", "out"),
+           _r("R2", "1 kohm", "out", "0"),
+           Component("D1", "D", None, {"A": "out", "K": "0"}))
     r = sim.funcion_transferencia(c, "in", "out", "0", _sims(c))
     assert r.estado == "UNSUPPORTED"
     assert "cubre R, L, C, V e I" in r.texto

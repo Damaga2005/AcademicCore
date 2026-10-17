@@ -1,5 +1,18 @@
 # Changelog
 
+## 2026-10-17 — Circuits CI-2 ola 14: el MNA simbólico con fuentes dependientes (E/G/H/F y op-amp, `Av0`) (§4.11/§4.12)
+
+La ola 13 dejó el MNA simbólico sin fuentes **dependientes**: un puente ya salía, pero un amplificador con `Av0`/`gm` —lo que los exámenes piden— se declaraba. Aquí se cierra: las cuatro fuentes lineales controladas (**E** VCVS, **G** VCCS, **H** CCVS, **F** CCCS) y el op-amp ideal **O** entran en el MNA simbólico, con la ganancia como **símbolo** o número.
+
+- **`domain/engineering/circuits/mna_simbolico.py`**: el estampado **copia** el del motor numérico (`mna/problem.py`, §F8-E) y reutiliza `VOLTAGE_BRANCH_TYPES` de `mna/dependent.py` (que existe justo para que el DC y el CA no diverjan). Cada **E**/**H**/**O** aporta su incógnita de rama (como una V); **G** y **F** se estampan al estilo Norton; la corriente de control de **F**/**H** se resuelve por **recursión** sobre la rama del `control_ref` (`cp`/`cn` para E/G, `control_ref` para H/F). Un control **circular** se detecta en la recursión (`_Fuera`) y se declara, no se cuelga.
+- **`Av0` sin tipos nuevos**: la ganancia es `c.value` —adimensional para E/F, S para G, ohm para H— y su **símbolo** sale de `simbolos[c.ref]` como el de una resistencia. Así la `Av0` de un op-amp de ganancia finita es una **VCVS con ganancia simbólica**; el op-amp ideal (`O`, nullor) también entra. El resultado sigue siendo una **razón de polinomios** en el mismo árbol del §4.11, así que el contraste a `s = jω` (ola 12) lo evalúa sin cambios.
+- **Segundo camino arreglado** (§4.12): `_resistivo` **descartaba** las dependientes en el transformado numérico, con lo que el contraste de Thévenin/`resolver_dc`/CA habría desmentido a un MNA correcto. Ahora las conserva con su ganancia sembrada (en su unidad base `1`/`S`/`ohm`), de modo que Thévenin (`Z`), `resolver_dc` (`H`) y el motor de CA comprueban **de verdad**; `_valores_reales` incluye la ganancia para la doble vista numérica.
+- **`_ast_ratio` divide el denominador constante**: una red toda numérica daba `Cociente(num, Valor("1/2000"))`, que se lee `(1/1)/2000` —falso—; ahora se divide exacto (`1 kΩ // (−1/gm)` → `2000`), sin cambiar ninguna razón simbólica.
+- **`application/engineering.py`**: `_simbolos` incluye las ganancias E/G/H/F, así el servicio sirve un amplificador con `R1`, `R2`… y su ganancia `E1` simbólica. La UI no recalcula nada.
+- **Estados honestos**: control circular, control por L/C/diodo, ganancia sin valor y tipo fuera de alcance (diodo, transistor, transformador `T`) → no es del módulo y el informe del otro camino manda; > `TOPE_MNA = 8` → `LIMIT_EXCEEDED`. **No se aproxima** nada.
+
+Comprobado contra el motor exacto en la VCVS (`H = A`), el op-amp inversor (`H = −R2/R1`), la VCCS (admitancia negativa `−R1/(R1·gm−1)`), la CCCS y la CCVS, la ganancia numérica y a `s = jω` con un VCVS. **13 pruebas nuevas** en `tests/test_circuits_mna_dependientes.py`; **1 actualizada** en `tests/test_circuits_mna_simbolico.py` (codificaba el límite anterior: una VCVS **sin** control). Gate en `docs/gates/GATE-CIRCUITS-LAB-CI2-14.md`. Queda: el **transformador `T`** en el simbólico y el **barrido** de frecuencias desde la UI.
+
 ## 2026-10-17 — Circuits CI-2 ola 13: el MNA simbólico, o el puente deja de declararse (§4.11/§4.12)
 
 Desde la ola 8, `simbolico.py` reducía serie/paralelo y **declaraba** lo que no cerraba —un **puente**—. Aquí se ataca de raíz: un **análisis nodal modificado (MNA) simbólico** resuelve la red **arbitraria** de dos puertos y da `Z(s)`/`H(s)` como **razón exacta de polinomios** en `s` y en los símbolos. Es la primera rebanada del MNA simbólico que el §4.11 apuntaba como laguna; las **fuentes dependientes** (`Av0`) quedan para la siguiente.

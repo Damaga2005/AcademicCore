@@ -240,9 +240,14 @@ class EngineeringService:
             diagnostics=tuple(t.diagnostics or r.diagnostics or ()))
 
     def _simbolos(self, circuito: Circuit) -> dict:
-        """Cada elemento con valor lleva su propio símbolo: ``R1`` → ``R1``."""
+        """Cada elemento con valor lleva su propio símbolo: ``R1`` → ``R1``.
+
+        Incluye las **ganancias** de las fuentes dependientes (E/G/H/F): así un
+        amplificador op-amp sale con `R1`, `R2`… y un VCVS con su ganancia `E1`.
+        """
         return {c.ref: c.ref for c in circuito.components
-                if c.type.upper() in ("R", "L", "C") and c.value is not None}
+                if c.type.upper() in ("R", "L", "C", "E", "G", "H", "F")
+                and c.value is not None}
 
     def equivalente_simbolico(self, project: str, circuit_name: str,
                               positive: str, negative: str) -> SimbolicoView:
