@@ -2633,6 +2633,8 @@ class ConstellationPlotWidget(QWidget):
         self.eb_n0_db: float = 10.0
         self.pb_theoretical: float = 0.0
         self.show_boundaries: bool = True
+        self.evm_report: Optional[Any] = None
+        self.mapping_scheme: str = "gray"
         self.setMinimumHeight(240)
         self.setAccessibleName(title)
 
@@ -2643,6 +2645,8 @@ class ConstellationPlotWidget(QWidget):
         noisy_points: Sequence[Tuple[float, float]],
         eb_n0_db: float,
         pb_theoretical: float = 0.0,
+        evm_report: Optional[Any] = None,
+        mapping_scheme: str = "gray",
     ) -> None:
         """Set constellation configuration and simulated noisy points."""
         self.modulation_kind = modulation_kind
@@ -2650,6 +2654,8 @@ class ConstellationPlotWidget(QWidget):
         self.noisy_points = list(noisy_points)
         self.eb_n0_db = eb_n0_db
         self.pb_theoretical = pb_theoretical
+        self.evm_report = evm_report
+        self.mapping_scheme = mapping_scheme
         self.update()
 
     def paintEvent(self, event: Any) -> None:
@@ -2671,11 +2677,16 @@ class ConstellationPlotWidget(QWidget):
         p.drawText(QRectF(12, 6, w_full - 24, 22), int(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter), self.title)
 
         # Info badge (top right)
-        badge_text = f"{self.modulation_kind} | Eb/N0={self.eb_n0_db:.1f} dB"
-        if self.pb_theoretical > 0:
-            badge_text += f" | Pb={self.pb_theoretical:.2e}"
+        if self.evm_report is not None:
+            badge_text = f"{self.modulation_kind} ({self.mapping_scheme.upper()}) | EVM={self.evm_report.evm_rms_pct:.1f}% | MER={self.evm_report.mer_db:.1f} dB"
+            bw = 310.0
+        else:
+            badge_text = f"{self.modulation_kind} | Eb/N0={self.eb_n0_db:.1f} dB"
+            if self.pb_theoretical > 0:
+                badge_text += f" | Pb={self.pb_theoretical:.2e}"
+            bw = 220.0 if self.pb_theoretical > 0 else 150.0
+
         p.setFont(QFont(p.font().family(), 7.5, QFont.Weight.Bold))
-        bw = 210.0 if self.pb_theoretical > 0 else 150.0
         badge_rect = QRectF(w_full - bw - 12, 6, bw, 20)
         p.setBrush(QBrush(QColor(tk.field)))
         p.setPen(QPen(QColor(tk.hairline), 1))
@@ -2760,6 +2771,24 @@ class ConstellationPlotWidget(QWidget):
                 for b_val in [-2.0 * norm16, 0.0, 2.0 * norm16]:
                     p.drawLine(QPointF(sx(b_val), plot_rect.top()), QPointF(sx(b_val), plot_rect.bottom()))
                     p.drawLine(QPointF(plot_rect.left(), sy(b_val)), QPointF(plot_rect.right(), sy(b_val)))
+            elif "64-QAM" in mod_up or "QAM64" in mod_up:
+                norm64 = 1.0 / math.sqrt(42.0)
+                for b_k in range(-6, 7, 2):
+                    b_val = float(b_k) * norm64
+                    p.drawLine(QPointF(sx(b_val), plot_rect.top()), QPointF(sx(b_val), plot_rect.bottom()))
+                    p.drawLine(QPointF(plot_rect.left(), sy(b_val)), QPointF(plot_rect.right(), sy(b_val)))
+            elif "256-QAM" in mod_up or "QAM256" in mod_up:
+                norm256 = 1.0 / math.sqrt(170.0)
+                for b_k in range(-14, 15, 2):
+                    b_val = float(b_k) * norm256
+                    p.drawLine(QPointF(sx(b_val), plot_rect.top()), QPointF(sx(b_val), plot_rect.bottom()))
+                    p.drawLine(QPointF(plot_rect.left(), sy(b_val)), QPointF(plot_rect.right(), sy(b_val)))
+            elif "16-APSK" in mod_up or "APSK16" in mod_up:
+                gamma = 2.6
+                r1 = math.sqrt(16.0 / (4.0 + 12.0 * (gamma ** 2)))
+                r_mid = (r1 + gamma * r1) / 2.0
+                p_r_mid = (r_mid / scale_val) * (side / 2.0)
+                p.drawEllipse(QPointF(cx, cy), p_r_mid, p_r_mid)
 
         # Noisy symbol scatter cloud
         cloud_color = QColor(tk.accent)
@@ -2772,18 +2801,20 @@ class ConstellationPlotWidget(QWidget):
                 p.drawEllipse(QPointF(px, py), 2.2, 2.2)
 
         # Ideal constellation markers and bit labels
-        p.setFont(QFont(p.font().family(), 8, QFont.Weight.Bold))
+        p.setFont(QFont(p.font().family(), 7.5, QFont.Weight.Bold))
+        draw_labels = len(self.ideal_points) <= 32
         for bits, i_val, q_val in self.ideal_points:
             px, py = sx(i_val), sy(q_val)
             # Dot
             p.setBrush(QBrush(QColor(tk.error_ink)))
-            p.setPen(QPen(QColor(tk.card), 1.5))
-            p.drawEllipse(QPointF(px, py), 4.5, 4.5)
-            # Bit text
-            p.setPen(QColor(tk.ink))
-            offset_x = 7 if i_val >= 0 else -28
-            offset_y = -7 if q_val >= 0 else 12
-            p.drawText(QRectF(px + offset_x, py + offset_y, 40, 16), int(Qt.AlignmentFlag.AlignLeft), bits)
+            p.setPen(QPen(QColor(tk.card), 1.2))
+            p.drawEllipse(QPointF(px, py), 4.0 if draw_labels else 2.5, 4.0 if draw_labels else 2.5)
+            # Bit text (when not overwhelming)
+            if draw_labels:
+                p.setPen(QColor(tk.ink))
+                offset_x = 6 if i_val >= 0 else -28
+                offset_y = -6 if q_val >= 0 else 12
+                p.drawText(QRectF(px + offset_x, py + offset_y, 40, 16), int(Qt.AlignmentFlag.AlignLeft), bits)
 
 
 # ---------------------------------------------------------------------------
@@ -2791,7 +2822,7 @@ class ConstellationPlotWidget(QWidget):
 # ---------------------------------------------------------------------------
 
 class EyeDiagramPlotWidget(QWidget):
-    """Diagrama d'Ull (Eye Diagram) amb superposició de traces temporals i mètriques d'obertura."""
+    """Diagrama d'Ull (Eye Diagram) amb superposició de traces temporals, mapa de calor de persistència DSO i màscara ITU-T."""
 
     def __init__(self, title: str = "Diagrama de Ojo (Eye Diagram)", parent: Optional[QWidget] = None):
         super().__init__(parent)
@@ -2802,6 +2833,10 @@ class EyeDiagramPlotWidget(QWidget):
         self.eye_height: float = 0.8
         self.eye_width: float = 0.7
         self.max_isi: float = 0.1
+        self.persistence_data: Optional[Any] = None
+        self.display_mode: str = "vector"  # "vector", "phosphor_heat", "phosphor_green"
+        self.mask_region: Optional[Any] = None
+        self.show_mask: bool = True
         self.setMinimumHeight(240)
         self.setAccessibleName(title)
 
@@ -2821,7 +2856,57 @@ class EyeDiagramPlotWidget(QWidget):
         self.eye_height = eye_height
         self.eye_width = eye_width
         self.max_isi = max_isi
+        self.persistence_data = None
         self.update()
+
+    def set_persistence_data(
+        self,
+        data: Any,
+        alpha: float = 0.35,
+        mask: Optional[Any] = None,
+        display_mode: str = "phosphor_heat",
+    ) -> None:
+        """Set 2D persistence density matrix and DSO metrics."""
+        self.persistence_data = data
+        self.alpha = alpha
+        self.eye_height = getattr(data, "eye_height", 0.8)
+        self.eye_width = getattr(data, "eye_width", 0.7)
+        self.mask_region = mask
+        self.display_mode = display_mode
+        self.update()
+
+    @staticmethod
+    def _get_phosphor_color(val: float, mode: str) -> QColor:
+        v = max(0.0, min(1.0, val))
+        if mode == "phosphor_green":
+            # Classic CRT DSO: Dark green -> Bright neon -> White
+            if v <= 0.05:
+                return QColor(10, 20, 12, int(v * 20.0 * 180))
+            elif v <= 0.4:
+                frac = (v - 0.05) / 0.35
+                return QColor(int(10 + frac * 20), int(20 + frac * 160), int(12 + frac * 40))
+            elif v <= 0.8:
+                frac = (v - 0.4) / 0.4
+                return QColor(int(30 + frac * 120), int(180 + frac * 65), int(52 + frac * 120))
+            else:
+                frac = (v - 0.8) / 0.2
+                return QColor(int(150 + frac * 105), int(245 + frac * 10), int(172 + frac * 83))
+        else:
+            # Phosphor Inferno (Heatmap): Navy -> Violet -> Crimson -> Orange -> Gold -> White
+            if v <= 0.05:
+                return QColor(15, 12, 28, int(v * 20.0 * 200))
+            elif v <= 0.25:
+                frac = (v - 0.05) / 0.2
+                return QColor(int(15 + frac * 50), int(12 + frac * 10), int(28 + frac * 90))
+            elif v <= 0.5:
+                frac = (v - 0.25) / 0.25
+                return QColor(int(65 + frac * 135), int(22 + frac * 18), int(118 - frac * 38))
+            elif v <= 0.75:
+                frac = (v - 0.5) / 0.25
+                return QColor(int(200 + frac * 45), int(40 + frac * 130), int(80 - frac * 60))
+            else:
+                frac = (v - 0.75) / 0.25
+                return QColor(int(245 + frac * 10), int(170 + frac * 85), int(20 + frac * 235))
 
     def paintEvent(self, event: Any) -> None:
         p = QPainter(self)
@@ -2842,9 +2927,16 @@ class EyeDiagramPlotWidget(QWidget):
         p.drawText(QRectF(12, 6, w_full - 24, 22), int(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter), self.title)
 
         # Info badge (top right)
-        badge_text = f"Roll-off α={self.alpha:.2f} | Apertura={self.eye_height * 100:.1f}% | ISI={self.max_isi * 100:.1f}%"
+        if self.persistence_data is not None:
+            jit_pp = getattr(self.persistence_data, "jitter_pp_sec", 0.0) * 1000.0
+            q_val = getattr(self.persistence_data, "q_factor", 0.0)
+            badge_text = f"α={self.alpha:.2f} | Apertura={self.eye_height * 100:.1f}% | Jitter={jit_pp:.1f}ps | Q={q_val:.1f}"
+            bw = 340.0
+        else:
+            badge_text = f"Roll-off α={self.alpha:.2f} | Apertura={self.eye_height * 100:.1f}% | ISI={self.max_isi * 100:.1f}%"
+            bw = 270.0
+
         p.setFont(QFont(p.font().family(), 7.5, QFont.Weight.Bold))
-        bw = 270.0
         badge_rect = QRectF(w_full - bw - 12, 6, bw, 20)
         p.setBrush(QBrush(QColor(tk.field)))
         p.setPen(QPen(QColor(tk.hairline), 1))
@@ -2861,19 +2953,33 @@ class EyeDiagramPlotWidget(QWidget):
         p.setPen(QPen(QColor(tk.hairline), 1))
         p.drawRect(plot_rect)
 
-        if not self.traces or not self.t_trace:
+        if not self.traces and self.persistence_data is None:
             p.setPen(QColor(tk.secondary))
             p.drawText(plot_rect, int(Qt.AlignmentFlag.AlignCenter), "Sin trazas de ojo")
             return
 
-        min_t, max_t = min(self.t_trace), max(self.t_trace)
-        max_v = max(1.2, max(max(abs(v) for v in tr) for tr in self.traces) * 1.1)
+        min_t, max_t = (-1.0, 1.0) if not self.t_trace else (min(self.t_trace), max(self.t_trace))
+        max_v = 1.4
+        if self.traces:
+            max_v = max(1.2, max(max(abs(v) for v in tr) for tr in self.traces) * 1.1)
 
         def sx(t_val: float) -> float:
             return ml + (t_val - min_t) / max(1e-6, max_t - min_t) * pw
 
         def sy(v_val: float) -> float:
             return mt + ph / 2.0 - (v_val / max_v) * (ph / 2.0)
+
+        # 1. Phosphor Persistence Heatmap (Raster rendering via QImage)
+        if self.persistence_data is not None and self.display_mode in ("phosphor_heat", "phosphor_green"):
+            gw = self.persistence_data.grid_width
+            gh = self.persistence_data.grid_height
+            img = QImage(gw, gh, QImage.Format.Format_ARGB32)
+            for r in range(gh):
+                for c in range(gw):
+                    val = self.persistence_data.density_matrix[r][c]
+                    col = self._get_phosphor_color(val, self.display_mode)
+                    img.setPixelColor(c, r, col)
+            p.drawImage(plot_rect, img)
 
         # Left Y-axis amplitude ticks & labels
         p.setFont(QFont(p.font().family(), 7))
@@ -2904,22 +3010,49 @@ class EyeDiagramPlotWidget(QWidget):
         p.setPen(QPen(QColor(tk.error_ink), 1.2, Qt.PenStyle.DashDotLine))
         p.drawLine(QPointF(x_mid, mt), QPointF(x_mid, mt + ph))
 
-        # Render all folded traces
-        trace_color = QColor(tk.accent)
-        trace_color.setAlpha(85)
-        p.setPen(QPen(trace_color, 1.4))
+        # 2. Vector traces (if vector mode or fallback)
+        if self.traces and (self.display_mode == "vector" or self.persistence_data is None):
+            trace_color = QColor(tk.accent)
+            trace_color.setAlpha(85)
+            p.setPen(QPen(trace_color, 1.4))
 
-        for tr in self.traces:
-            path = QPainterPath()
-            first = True
-            for t_val, v_val in zip(self.t_trace, tr):
-                pt = QPointF(sx(t_val), sy(v_val))
-                if first:
-                    path.moveTo(pt)
-                    first = False
-                else:
-                    path.lineTo(pt)
-            p.drawPath(path)
+            for tr in self.traces:
+                path = QPainterPath()
+                first = True
+                for t_val, v_val in zip(self.t_trace, tr):
+                    pt = QPointF(sx(t_val), sy(v_val))
+                    if first:
+                        path.moveTo(pt)
+                        first = False
+                    else:
+                        path.lineTo(pt)
+                p.drawPath(path)
+
+        # 3. ITU-T Eye Mask Polygon
+        if self.mask_region is not None and self.show_mask:
+            poly = self.mask_region.inner_polygon_normalized
+            poly_pts = [QPointF(sx(tn), sy(vn)) for tn, vn in poly]
+            p.setBrush(QBrush(QColor(217, 48, 37, 45)))
+            p.setPen(QPen(QColor(217, 48, 37, 210), 1.4, Qt.PenStyle.DashLine))
+            p.drawPolygon(QPolygonF(poly_pts))
+
+            # Upper and Lower boundaries
+            p.setPen(QPen(QColor(217, 48, 37, 180), 1.0, Qt.PenStyle.DotLine))
+            p.drawLine(QPointF(plot_rect.left(), sy(self.mask_region.upper_limit_v)), QPointF(plot_rect.right(), sy(self.mask_region.upper_limit_v)))
+            p.drawLine(QPointF(plot_rect.left(), sy(self.mask_region.lower_limit_v)), QPointF(plot_rect.right(), sy(self.mask_region.lower_limit_v)))
+
+            # Pass / Fail badge
+            pass_status = getattr(self.persistence_data, "mask_pass", True) if self.persistence_data else True
+            viol_count = getattr(self.persistence_data, "mask_violations_count", 0) if self.persistence_data else 0
+            status_text = f"PASS: 0 Violaciones" if pass_status else f"FAIL: {viol_count} Violaciones"
+            status_color = QColor(tk.success_ink) if pass_status else QColor(tk.error_ink)
+            p.setFont(QFont(p.font().family(), 7, QFont.Weight.Bold))
+            p.setBrush(QBrush(QColor(tk.field)))
+            p.setPen(QPen(status_color, 1.2))
+            badge_m = QRectF(plot_rect.right() - 145, plot_rect.top() + 6, 140, 18)
+            p.drawRoundedRect(badge_m, 3, 3)
+            p.setPen(status_color)
+            p.drawText(badge_m, int(Qt.AlignmentFlag.AlignCenter), status_text)
 
         # Dimension Bracket for Eye Height at t = 0
         half_h = self.eye_height / 2.0
@@ -2953,6 +3086,7 @@ class BERWaterfallPlotWidget(QWidget):
         self.max_ebn0: float = 16.0
         self.min_log_ber: float = -8.0  # 10^-8
         self.max_log_ber: float = 0.0   # 10^0
+        self.monte_carlo_points: List[Tuple[float, float, float, float, str, QColor]] = []
         self.setMinimumHeight(240)
         self.setAccessibleName(title)
 
@@ -2965,6 +3099,24 @@ class BERWaterfallPlotWidget(QWidget):
         """Highlight current operating point."""
         self.active_modulation = modulation
         self.active_eb_n0 = eb_n0_db
+        self.update()
+
+    def add_monte_carlo_point(
+        self,
+        eb_n0_db: float,
+        ber_emp: float,
+        ci_low: float,
+        ci_high: float,
+        label: str,
+        color: QColor,
+    ) -> None:
+        """Add an empirical Monte Carlo measurement with Wilson score 95% confidence intervals."""
+        self.monte_carlo_points.append((eb_n0_db, ber_emp, ci_low, ci_high, label, color))
+        self.update()
+
+    def clear_monte_carlo_points(self) -> None:
+        """Clear all empirical Monte Carlo points."""
+        self.monte_carlo_points.clear()
         self.update()
 
     def paintEvent(self, event: Any) -> None:
@@ -3092,6 +3244,32 @@ class BERWaterfallPlotWidget(QWidget):
                     p.setPen(QPen(QColor(tk.card), 1.8))
                     p.drawEllipse(QPointF(pt_x, pt_y), 4.5, 4.5)
                     break
+
+        # Draw Empirical Monte Carlo Points with Wilson Score Confidence Intervals
+        for eb_val, ber_val, ci_low, ci_high, lbl, col in self.monte_carlo_points:
+            if eb_val < self.min_ebn0 or eb_val > self.max_ebn0:
+                continue
+            xp = sx(eb_val)
+            yp = sy(ber_val)
+            y_low = sy(max(1e-12, ci_low))
+            y_high = sy(max(1e-12, ci_high))
+
+            # Error bar line
+            p.setPen(QPen(col, 1.6))
+            p.drawLine(QPointF(xp, y_low), QPointF(xp, y_high))
+            p.drawLine(QPointF(xp - 3.5, y_low), QPointF(xp + 3.5, y_low))
+            p.drawLine(QPointF(xp - 3.5, y_high), QPointF(xp + 3.5, y_high))
+
+            # Diamond marker
+            diamond = QPolygonF([
+                QPointF(xp, yp - 4.5),
+                QPointF(xp + 4.5, yp),
+                QPointF(xp, yp + 4.5),
+                QPointF(xp - 4.5, yp),
+            ])
+            p.setBrush(QBrush(col))
+            p.setPen(QPen(QColor(tk.card), 1.2))
+            p.drawPolygon(diamond)
 
         # Legend Box (top right inside plot)
         if self.curves:

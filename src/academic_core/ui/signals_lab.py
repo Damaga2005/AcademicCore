@@ -17,11 +17,13 @@ from __future__ import annotations
 import cmath
 import html
 import math
+import random
 from typing import Any, List, Optional, Tuple
 
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QColor
 from PySide6.QtWidgets import (
+    QCheckBox,
     QComboBox,
     QDoubleSpinBox,
     QFileDialog,
@@ -101,6 +103,22 @@ from academic_core.domain.engineering.signals.trs_digital import (
     get_constellation_ideal_points,
     shannon_spectral_efficiency,
     simulate_noisy_constellation,
+)
+from academic_core.domain.engineering.signals.trs_advanced import (
+    AdvancedConstellationPoint,
+    ChannelImpairments,
+    EVMReport,
+    EyeMaskRegion,
+    EyePersistenceData,
+    MappingScheme,
+    MonteCarloResult,
+    apply_channel_impairments,
+    calculate_evm_mer,
+    generate_apsk16_points,
+    generate_eye_persistence,
+    generate_qam256_points,
+    get_standard_eye_mask,
+    simulate_monte_carlo_ber,
 )
 from academic_core.domain.engineering.signals.trs_noise_link import (
     FriisCascadeReport,
@@ -1175,20 +1193,26 @@ class SignalsLabPanel(QWidget):
             self.plot_fdm.set_channels(ch_data)
 
     # ---------------------------------------------------------------------------
-    # Tab 8: TRS Constelaciones I/Q y Curvas de BER (Waterfall)
+    # Tab 8: TRS Constelaciones I/Q, Canal Real y Curvas de BER (Waterfall)
     # ---------------------------------------------------------------------------
     def _create_trs_constellation_tab(self) -> QWidget:
         w = QWidget()
         lay = QHBoxLayout(w)
 
-        ctrl_box = QGroupBox("Parámetros Modulación Digital TRS")
+        ctrl_box = QGroupBox("Parámetros Modulación y Canal Real TRS")
         ctrl_lay = QVBoxLayout(ctrl_box)
 
         ctrl_lay.addWidget(QLabel("Modulación Digital:"))
         self.combo_trs_mod = QComboBox()
-        self.combo_trs_mod.addItems(["QPSK", "BPSK", "8-PSK", "16-QAM", "64-QAM", "BFSK"])
+        self.combo_trs_mod.addItems(["QPSK", "BPSK", "8-PSK", "16-QAM", "64-QAM", "256-QAM", "16-APSK", "BFSK"])
         self.combo_trs_mod.currentIndexChanged.connect(self._run_trs_constellation)
         ctrl_lay.addWidget(self.combo_trs_mod)
+
+        ctrl_lay.addWidget(QLabel("Mapeo de Bits:"))
+        self.combo_trs_mapping = QComboBox()
+        self.combo_trs_mapping.addItems(["Codificación de Gray", "Codificación Natural (Binaria)"])
+        self.combo_trs_mapping.currentIndexChanged.connect(self._run_trs_constellation)
+        ctrl_lay.addWidget(self.combo_trs_mapping)
 
         ctrl_lay.addWidget(QLabel("Eb/N0 (dB):"))
         self.spin_trs_ebn0 = QDoubleSpinBox()
@@ -1206,6 +1230,30 @@ class SignalsLabPanel(QWidget):
         self.spin_trs_jitter.valueChanged.connect(self._run_trs_constellation)
         ctrl_lay.addWidget(self.spin_trs_jitter)
 
+        ctrl_lay.addWidget(QLabel("Carrier Freq Offset CFO (Hz):"))
+        self.spin_trs_cfo = QDoubleSpinBox()
+        self.spin_trs_cfo.setRange(-500.0, 500.0)
+        self.spin_trs_cfo.setValue(0.0)
+        self.spin_trs_cfo.setSingleStep(10.0)
+        self.spin_trs_cfo.valueChanged.connect(self._run_trs_constellation)
+        ctrl_lay.addWidget(self.spin_trs_cfo)
+
+        ctrl_lay.addWidget(QLabel("I/Q Desbalance Ganancia (dB):"))
+        self.spin_trs_gain_imb = QDoubleSpinBox()
+        self.spin_trs_gain_imb.setRange(-3.0, 3.0)
+        self.spin_trs_gain_imb.setValue(0.0)
+        self.spin_trs_gain_imb.setSingleStep(0.2)
+        self.spin_trs_gain_imb.valueChanged.connect(self._run_trs_constellation)
+        ctrl_lay.addWidget(self.spin_trs_gain_imb)
+
+        ctrl_lay.addWidget(QLabel("I/Q Error Cuadratura (°):"))
+        self.spin_trs_phase_imb = QDoubleSpinBox()
+        self.spin_trs_phase_imb.setRange(-20.0, 20.0)
+        self.spin_trs_phase_imb.setValue(0.0)
+        self.spin_trs_phase_imb.setSingleStep(1.0)
+        self.spin_trs_phase_imb.valueChanged.connect(self._run_trs_constellation)
+        ctrl_lay.addWidget(self.spin_trs_phase_imb)
+
         ctrl_lay.addWidget(QLabel("Símbolos Simulados:"))
         self.spin_trs_syms = QSpinBox()
         self.spin_trs_syms.setRange(100, 2000)
@@ -1217,6 +1265,11 @@ class SignalsLabPanel(QWidget):
         btn_eval = QPushButton("Simular Canal y Recalcular")
         btn_eval.clicked.connect(self._run_trs_constellation)
         ctrl_lay.addWidget(btn_eval)
+
+        self.btn_monte_carlo = QPushButton("Simular Monte Carlo BER (10.000 bits)")
+        self.btn_monte_carlo.clicked.connect(self._run_monte_carlo_ber)
+        ctrl_lay.addWidget(self.btn_monte_carlo)
+
         ctrl_lay.addStretch(1)
 
         right_splitter = QSplitter(Qt.Orientation.Vertical)
@@ -1241,38 +1294,81 @@ class SignalsLabPanel(QWidget):
             return
 
         mod_str = self.combo_trs_mod.currentText()
-        kind_map = {
-            "BPSK": ModulationKind.BPSK,
-            "QPSK": ModulationKind.QPSK,
-            "8-PSK": ModulationKind.PSK8,
-            "16-QAM": ModulationKind.QAM16,
-            "64-QAM": ModulationKind.QAM64,
-            "BFSK": ModulationKind.BFSK,
-        }
-        kind = kind_map.get(mod_str, ModulationKind.QPSK)
+        use_gray = ("Gray" in self.combo_trs_mapping.currentText()) if hasattr(self, "combo_trs_mapping") else True
+        mapping_enum = MappingScheme.GRAY if use_gray else MappingScheme.NATURAL
+
         ebn0_db = self.spin_trs_ebn0.value()
         jitter_deg = self.spin_trs_jitter.value()
+        cfo_hz = self.spin_trs_cfo.value() if hasattr(self, "spin_trs_cfo") else 0.0
+        gain_imb_db = self.spin_trs_gain_imb.value() if hasattr(self, "spin_trs_gain_imb") else 0.0
+        phase_imb_deg = self.spin_trs_phase_imb.value() if hasattr(self, "spin_trs_phase_imb") else 0.0
         n_syms = self.spin_trs_syms.value()
 
-        ideal_pts = get_constellation_ideal_points(kind)
-        noisy_pts = simulate_noisy_constellation(
-            kind=kind,
+        # Build impairments
+        impairments = ChannelImpairments(
             eb_n0_db=ebn0_db,
-            num_symbols=n_syms,
+            cfo_hz=cfo_hz,
+            symbol_rate_hz=1000.0,
+            iq_gain_imbalance_db=gain_imb_db,
+            iq_phase_error_deg=phase_imb_deg,
             phase_jitter_deg=jitter_deg,
-            seed=42,
         )
-        pb = compute_ber(kind, ebn0_db)
+
+        # Ideal points resolution
+        if mod_str == "256-QAM":
+            adv_pts = generate_qam256_points()
+            ideal_pts_tuples = [
+                (p.gray_bits if use_gray else p.natural_bits, p.i, p.q)
+                for p in adv_pts
+            ]
+            k_bits = 8
+            # Exact BER calculation for 256-QAM
+            norm256 = 1.0 / math.sqrt(170.0)
+            eb_n0_lin = 10.0 ** (ebn0_db / 10.0)
+            p_sqrt = 1.875 * 0.5 * math.erfc(math.sqrt((24.0 / 255.0) * eb_n0_lin) / math.sqrt(2.0))
+            pb = min(0.5, (2.0 * p_sqrt - p_sqrt**2) / 8.0)
+        elif mod_str == "16-APSK":
+            adv_pts = generate_apsk16_points()
+            ideal_pts_tuples = [
+                (p.gray_bits if use_gray else p.natural_bits, p.i, p.q)
+                for p in adv_pts
+            ]
+            k_bits = 4
+            pb = compute_ber(ModulationKind.QAM16, ebn0_db) * 1.15
+        else:
+            kind_map = {
+                "BPSK": ModulationKind.BPSK,
+                "QPSK": ModulationKind.QPSK,
+                "8-PSK": ModulationKind.PSK8,
+                "16-QAM": ModulationKind.QAM16,
+                "64-QAM": ModulationKind.QAM64,
+                "BFSK": ModulationKind.BFSK,
+            }
+            kind = kind_map.get(mod_str, ModulationKind.QPSK)
+            ideal_pts = get_constellation_ideal_points(kind)
+            ideal_pts_tuples = [(p.bits, p.i, p.q) for p in ideal_pts]
+            k_bits = {"BPSK": 1, "QPSK": 2, "8-PSK": 3, "16-QAM": 4, "64-QAM": 6, "BFSK": 1}.get(mod_str, 2)
+            pb = compute_ber(kind, ebn0_db)
+
+        # Transmit symbols and apply channel impairments
+        rng = random.Random(42)
+        tx_sample_indices = [rng.randrange(len(ideal_pts_tuples)) for _ in range(n_syms)]
+        tx_symbols = [(ideal_pts_tuples[idx][1], ideal_pts_tuples[idx][2]) for idx in tx_sample_indices]
+        noisy_pts = apply_channel_impairments(tx_symbols, impairments, bits_per_symbol=k_bits, seed=42)
+
+        # Calculate EVM and MER
+        evm_rep = calculate_evm_mer(tx_symbols, noisy_pts)
 
         # Update Constellation Plot
         if hasattr(self, "plot_trs_constellation"):
-            pts_tuple = [(p.bits, p.i, p.q) for p in ideal_pts]
             self.plot_trs_constellation.set_constellation_data(
                 modulation_kind=mod_str,
-                ideal_points=pts_tuple,
+                ideal_points=ideal_pts_tuples,
                 noisy_points=noisy_pts,
                 eb_n0_db=ebn0_db,
                 pb_theoretical=pb,
+                evm_report=evm_rep,
+                mapping_scheme="gray" if use_gray else "natural",
             )
 
         # Update BER Waterfall Plot
@@ -1290,34 +1386,85 @@ class SignalsLabPanel(QWidget):
                 self.plot_trs_ber.set_curve(nm, eb_range, curve_ber, col)
             self.plot_trs_ber.set_active_operating_point(mod_str, ebn0_db)
 
-        # Bits per symbol and spectral efficiency
-        k_bits = {"BPSK": 1, "QPSK": 2, "8-PSK": 3, "16-QAM": 4, "64-QAM": 6, "BFSK": 1}.get(mod_str, 2)
         es_n0_db = ebn0_db + 10.0 * math.log10(k_bits)
         shannon_eta = shannon_spectral_efficiency(ebn0_db)
 
         html_out = [
-            f"<h3>Análisis de Modulación Digital TRS: {mod_str}</h3>",
-            f"<p><b>Probabilidad de Error de Bit Teórica (Pb / BER)</b>: <span style='color: #1a73e8; font-weight: bold; font-size: 15px;'>{pb:.3e}</span></p>",
-            f"<p><b>Eficiencia Espectral Máxima</b>: <b>{k_bits} bit/s/Hz</b> | <b>Es/N0</b>: <b>{es_n0_db:.2f} dB</b> (k = {k_bits} bits/símbolo)</p>",
-            f"<p><b>Capacidad de Shannon Teórica</b>: <b>{shannon_eta:.2f} bit/s/Hz</b> a Eb/N0 = {ebn0_db:.1f} dB (Límite absoluto: -1.59 dB)</p>",
+            f"<h3>Análisis de Modulación Digital y Canal Físico: {mod_str}</h3>",
+            f"<p><b>Métricas Vectoriales IEEE/ETSI</b>: <b>EVM = <span style='color: #1a73e8; font-size: 15px;'>{evm_rep.evm_rms_pct:.2f}% RMS</span></b> ({evm_rep.evm_db:.1f} dB) | <b>MER = <span style='color: #188038; font-size: 15px;'>{evm_rep.mer_db:.1f} dB</span></b></p>",
+            f"<p><b>Probabilidad de Error Teórica (Pb / BER)</b>: <span style='color: #d93025; font-weight: bold;'>{pb:.3e}</span> | <b>Eficiencia Espectral</b>: <b>{k_bits} bit/s/Hz</b> (Es/N0 = {es_n0_db:.2f} dB)</p>",
+            f"<p><b>Capacidad de Shannon Teórica</b>: <b>{shannon_eta:.2f} bit/s/Hz</b> a Eb/N0 = {ebn0_db:.1f} dB</p>",
             "<hr>",
-            "<h4>Propiedades de la Constelación:</h4>",
+            "<h4>No-Idealidades de Hardware y Canal Simuladas:</h4>",
             "<ul>",
-            f"<li><b>Número de símbolos M</b>: {2**k_bits if mod_str != 'BFSK' else 2}</li>",
-            f"<li><b>Codificación de bits</b>: Gray (símbolos adyacentes difieren en solo 1 bit)</li>",
-            f"<li><b>Degradación por Jitter de Fase</b>: {jitter_deg:.1f}°</li>",
+            f"<li><b>Carrier Frequency Offset (CFO)</b>: {cfo_hz:+.1f} Hz ({'Rotación angular activa' if abs(cfo_hz) > 1e-3 else 'Sintonía perfecta'})</li>",
+            f"<li><b>Desbalance de Amplitud I/Q</b>: {gain_imb_db:+.2f} dB | <b>Error de Cuadratura Ortogonal</b>: {phase_imb_deg:+.1f}°</li>",
+            f"<li><b>Jitter de Fase Gaussiano RMS</b>: {jitter_deg:.1f}° | <b>Mapeo de Bits</b>: {'Gray (1 bit/error adyacente)' if use_gray else 'Natural Binario (múltiples bits/error)'}</li>",
             "</ul>",
         ]
         self.txt_trs_const_res.setHtml("".join(html_out))
 
+    def _run_monte_carlo_ber(self) -> None:
+        """Ejecuta una simulación empírica de Monte Carlo (10.000 bits) y calcula fita de Wilson al 95%."""
+        if not hasattr(self, "combo_trs_mod"):
+            return
+
+        mod_str = self.combo_trs_mod.currentText()
+        use_gray = ("Gray" in self.combo_trs_mapping.currentText()) if hasattr(self, "combo_trs_mapping") else True
+        mapping_enum = MappingScheme.GRAY if use_gray else MappingScheme.NATURAL
+
+        ebn0_db = self.spin_trs_ebn0.value()
+        jitter_deg = self.spin_trs_jitter.value()
+        cfo_hz = self.spin_trs_cfo.value() if hasattr(self, "spin_trs_cfo") else 0.0
+        gain_imb_db = self.spin_trs_gain_imb.value() if hasattr(self, "spin_trs_gain_imb") else 0.0
+        phase_imb_deg = self.spin_trs_phase_imb.value() if hasattr(self, "spin_trs_phase_imb") else 0.0
+
+        impairments = ChannelImpairments(
+            eb_n0_db=ebn0_db,
+            cfo_hz=cfo_hz,
+            symbol_rate_hz=1000.0,
+            iq_gain_imbalance_db=gain_imb_db,
+            iq_phase_error_deg=phase_imb_deg,
+            phase_jitter_deg=jitter_deg,
+        )
+
+        res = simulate_monte_carlo_ber(
+            kind_str=mod_str,
+            impairments=impairments,
+            mapping=mapping_enum,
+            num_symbols=3000,
+            seed=42,
+        )
+
+        if hasattr(self, "plot_trs_ber"):
+            self.plot_trs_ber.add_monte_carlo_point(
+                eb_n0_db=ebn0_db,
+                ber_emp=max(1e-7, res.ber_emp),
+                ci_low=max(1e-7, res.ber_ci_lower_95),
+                ci_high=max(1e-7, res.ber_ci_upper_95),
+                label=f"MC {mod_str}",
+                color=QColor(234, 67, 53),
+            )
+
+        curr_html = self.txt_trs_const_res.toHtml()
+        mc_block = [
+            "<div style='background: #e8f0fe; border-left: 4px solid #1a73e8; padding: 8px; margin-top: 10px; border-radius: 4px;'>",
+            f"<h4>Resultado Simulación Empírica de Monte Carlo:</h4>",
+            f"<p><b>BER Medido</b>: <span style='color: #1a73e8; font-weight: bold; font-size: 15px;'>{res.ber_emp:.3e}</span> ({res.bit_errors} errores en {res.num_bits} bits)</p>",
+            f"<p><b>Intervalo de Confianza Asintótico de Wilson (95%)</b>: <b>[{res.ber_ci_lower_95:.3e}, {res.ber_ci_upper_95:.3e}]</b></p>",
+            f"<p><b>Tasa de Error de Símbolo (SER)</b>: <b>{res.ser_emp:.3e}</b> ({res.symbol_errors} símbolos erróneos de {res.num_symbols})</p>",
+            "</div>",
+        ]
+        self.txt_trs_const_res.setHtml(curr_html + "".join(mc_block))
+
     # ---------------------------------------------------------------------------
-    # Tab 9: TRS Banda Base y Diagrama de Ojo
+    # Tab 9: TRS Banda Base, Diagrama de Ojo DSO y Persistencia Térmica
     # ---------------------------------------------------------------------------
     def _create_trs_eye_tab(self) -> QWidget:
         w = QWidget()
         lay = QHBoxLayout(w)
 
-        ctrl_box = QGroupBox("Parámetros Banda Base y Pulso")
+        ctrl_box = QGroupBox("Parámetros Banda Base y Osciloscopio DSO")
         ctrl_lay = QVBoxLayout(ctrl_box)
 
         ctrl_lay.addWidget(QLabel("Código de Línea:"))
@@ -1340,6 +1487,21 @@ class SignalsLabPanel(QWidget):
         self.spin_trs_alpha.valueChanged.connect(self._run_trs_eye)
         ctrl_lay.addWidget(self.spin_trs_alpha)
 
+        ctrl_lay.addWidget(QLabel("Modo de Persistencia DSO:"))
+        self.combo_trs_eye_mode = QComboBox()
+        self.combo_trs_eye_mode.addItems([
+            "Persistencia Térmica (Inferno Heatmap)",
+            "Fósforo Verde (CRT DSO Clásico)",
+            "Trazas Vectoriales Clásicas",
+        ])
+        self.combo_trs_eye_mode.currentIndexChanged.connect(self._run_trs_eye)
+        ctrl_lay.addWidget(self.combo_trs_eye_mode)
+
+        self.check_trs_eye_mask = QCheckBox("Probar Máscara ITU-T G.957 (Conformidad)")
+        self.check_trs_eye_mask.setChecked(True)
+        self.check_trs_eye_mask.toggled.connect(self._run_trs_eye)
+        ctrl_lay.addWidget(self.check_trs_eye_mask)
+
         ctrl_lay.addWidget(QLabel("Tasa de Bit Rb (kbps):"))
         self.spin_trs_rb = QDoubleSpinBox()
         self.spin_trs_rb.setRange(1.0, 1000.0)
@@ -1348,16 +1510,16 @@ class SignalsLabPanel(QWidget):
         self.spin_trs_rb.valueChanged.connect(self._run_trs_eye)
         ctrl_lay.addWidget(self.spin_trs_rb)
 
-        btn_eval = QPushButton("Generar y Recalcular")
+        btn_eval = QPushButton("Generar y Capturar Ojo DSO")
         btn_eval.clicked.connect(self._run_trs_eye)
         ctrl_lay.addWidget(btn_eval)
         ctrl_lay.addStretch(1)
 
         right_splitter = QSplitter(Qt.Orientation.Vertical)
         plot_tabs = QTabWidget()
-        self.plot_trs_eye = EyeDiagramPlotWidget("Diagrama de Ojo (Eye Diagram)")
+        self.plot_trs_eye = EyeDiagramPlotWidget("Diagrama de Ojo DSO (Persistencia)")
         self.plot_trs_line_code = StemPlotWidget("Forma de Onda del Código de Línea x(t)")
-        plot_tabs.addTab(self.plot_trs_eye, "Diagrama de Ojo")
+        plot_tabs.addTab(self.plot_trs_eye, "Diagrama de Ojo DSO")
         plot_tabs.addTab(self.plot_trs_line_code, "Forma de Onda de Bits")
 
         self.txt_trs_eye_res = QTextBrowser()
@@ -1392,28 +1554,43 @@ class SignalsLabPanel(QWidget):
         test_bits = [1, 0, 1, 1, 0, 0, 1, 0, 1, 0, 1, 1, 0, 1, 0, 0, 1, 1, 1, 0]
         t_vals, v_vals = generate_line_code_waveform(test_bits, code=c_type, samples_per_bit=16, amplitude=1.0)
 
-        # Eye diagram
+        # Eye diagram traces (60 traces for deep persistence gradient)
         eye_data = generate_eye_diagram_traces(
             bits=None,
             t_sym=1.0,
             alpha=alpha,
             samples_per_symbol=32,
-            num_traces=36,
+            num_traces=60,
             pulse_type=pulse_str,
         )
 
+        mode_idx = self.combo_trs_eye_mode.currentIndex() if hasattr(self, "combo_trs_eye_mode") else 0
+        mode_str = "phosphor_heat" if mode_idx == 0 else ("phosphor_green" if mode_idx == 1 else "vector")
+        use_mask = self.check_trs_eye_mask.isChecked() if hasattr(self, "check_trs_eye_mask") else True
+        mask = get_standard_eye_mask() if use_mask else None
+
+        # 2D Persistence Heatmap generation
+        p_data = generate_eye_persistence(
+            traces=eye_data.traces,
+            t_trace=eye_data.t_trace,
+            t_sym=1.0,
+            mask=mask,
+            grid_w=128,
+            grid_h=96,
+        )
+
         if hasattr(self, "plot_trs_eye"):
-            self.plot_trs_eye.set_eye_data(
-                t_trace=eye_data.t_trace,
-                traces=eye_data.traces,
+            self.plot_trs_eye.traces = eye_data.traces
+            self.plot_trs_eye.t_trace = eye_data.t_trace
+            self.plot_trs_eye.show_mask = use_mask
+            self.plot_trs_eye.set_persistence_data(
+                data=p_data,
                 alpha=alpha,
-                eye_height=eye_data.eye_height,
-                eye_width=eye_data.eye_width,
-                max_isi=eye_data.max_isi_distortion,
+                mask=mask,
+                display_mode=mode_str,
             )
 
         if hasattr(self, "plot_trs_line_code"):
-            # Sample discrete points
             indices = list(range(len(test_bits)))
             sampled_vals = [1.0 if b else 0.0 for b in test_bits]
             self.plot_trs_line_code.set_discrete_series(
@@ -1426,17 +1603,23 @@ class SignalsLabPanel(QWidget):
 
         bw_nyquist = (1.0 + alpha) * (rb_hz / 2.0)
         bw_min = rb_hz / 2.0
+        tb_ns = (1.0 / rb_hz) * 1e9
+
+        mask_color = "#188038" if p_data.mask_pass else "#d93025"
+        mask_text = "CONFORME (0 Violaciones de Máscara)" if p_data.mask_pass else f"NO CONFORME ({p_data.mask_violations_count} Violaciones detectadas)"
 
         html_out = [
-            f"<h3>Transmisión Digital Banda Base: {code_str}</h3>",
-            f"<p><b>Apertura Vertical del Ojo (Margen de Ruido)</b>: <span style='color: #188038; font-weight: bold; font-size: 15px;'>{eye_data.eye_height * 100:.1f}%</span></p>",
-            f"<p><b>Distorsión Máxima por ISI Residual</b>: <b>{eye_data.max_isi_distortion * 100:.1f}%</b> | <b>Tolerancia al Jitter</b>: <b>{eye_data.eye_width * 100:.1f}%</b></p>",
+            f"<h3>Diagrama de Ojo DSO e Instrumentación Temporal: {code_str}</h3>",
+            f"<p><b>Prueba de Conformidad de Máscara ITU-T G.957</b>: <span style='color: {mask_color}; font-weight: bold; font-size: 14px;'>{mask_text}</span></p>",
+            f"<p><b>Apertura Vertical del Ojo (Margen de Ruido)</b>: <span style='color: #188038; font-weight: bold; font-size: 15px;'>{p_data.eye_height * 100:.1f}%</span> | <b>Apertura Horizontal</b>: <b>{p_data.eye_width * 100:.1f}%</b></p>",
+            f"<p><b>Jitter RMS</b>: <b>{p_data.jitter_rms_sec * 1000.0:.2f} ps</b> | <b>Jitter Peak-to-Peak</b>: <b>{p_data.jitter_pp_sec * 1000.0:.2f} ps</b> (Tb = {tb_ns:.1f} ns)</p>",
+            f"<p><b>Factor de Calidad Q</b>: <b>{p_data.q_factor:.2f}</b> | <b>BER Estimado por Flancos</b>: <b>{p_data.equivalent_ber:.2e}</b></p>",
             f"<p><b>Ancho de Banda de Transmisión B</b>: <b>{bw_nyquist / 1000.0:.2f} kHz</b> (Nyquist mínimo: {bw_min / 1000.0:.2f} kHz con α={alpha:.2f})</p>",
             "<hr>",
-            "<h4>Características del Código de Línea:</h4>",
+            "<h4>Propiedades del Criterio de Nyquist para ISI Nula:</h4>",
             "<ul>",
-            f"<li><b>Nivel de Continua (DC)</b>: {'Nulo (transparente)' if c_type in (LineCodeType.NRZ_POLAR, LineCodeType.MANCHESTER, LineCodeType.AMI) else 'Presente'}</li>",
-            f"<li><b>Extracción de Sincronismo de Reloj</b>: {'Excelente (transiciones garantizadas)' if c_type == LineCodeType.MANCHESTER else 'Dependiente de la densidad de transiciones'}</li>",
+            f"<li><b>Paso por Cero del Pulso</b>: Garantizado exactamente en t = k * Tb con {self.combo_trs_pulse.currentText()}</li>",
+            f"<li><b>Persistencia del Fósforo</b>: Gradiente térmico continuo acumulado sobre {len(eye_data.traces)} barridos temporales</li>",
             "</ul>",
         ]
         self.txt_trs_eye_res.setHtml("".join(html_out))

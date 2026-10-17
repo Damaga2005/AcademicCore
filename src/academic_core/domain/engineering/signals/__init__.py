@@ -201,6 +201,24 @@ from academic_core.domain.engineering.signals.transfer_function import (
     find_polynomial_roots,
     residuez,
 )
+from academic_core.domain.engineering.signals.trs_advanced import (
+    AdvancedConstellationPoint,
+    ChannelImpairments,
+    EVMReport,
+    EyeMaskRegion,
+    EyePersistenceData,
+    MappingScheme,
+    MonteCarloResult,
+    apply_channel_impairments,
+    calculate_evm_mer,
+    generate_apsk16_points,
+    generate_eye_persistence,
+    generate_qam256_points,
+    get_gray_code_table,
+    get_standard_eye_mask,
+    simulate_monte_carlo_ber,
+    wilson_score_interval,
+)
 from academic_core.domain.engineering.signals.welch import (
     WelchPSDResult,
     estimate_psd_welch,
@@ -396,6 +414,23 @@ __all__ = [
     "HarmonicComponent",
     "SmoothingWindow",
     "WaveformPreset",
+    # TRS Avanzado (Canal Real, Heatmap Ojo, EVM, Monte Carlo)
+    "AdvancedConstellationPoint",
+    "ChannelImpairments",
+    "EVMReport",
+    "EyeMaskRegion",
+    "EyePersistenceData",
+    "MappingScheme",
+    "MonteCarloResult",
+    "apply_channel_impairments",
+    "calculate_evm_mer",
+    "generate_apsk16_points",
+    "generate_eye_persistence",
+    "generate_qam256_points",
+    "get_gray_code_table",
+    "get_standard_eye_mask",
+    "simulate_monte_carlo_ber",
+    "wilson_score_interval",
 ]
 
 
