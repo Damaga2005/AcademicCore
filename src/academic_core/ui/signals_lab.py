@@ -289,11 +289,14 @@ class SignalsLabPanel(QWidget):
             f_app = apparent_frequency(f_orig, fs)
             F_norm = f_to_F(f_app, fs)
             aliased = (f_orig > fs / 2.0)
+            # sin comillas escapadas dentro del f-string: Python 3.11 no las admite
+            etiqueta = ('<span style="color:#d93025;">(Repliegue)</span>' if aliased
+                        else '<span style="color:#188038;">(Exacta)</span>')
             html_out.append(
                 f"<li><b>Frecuencia original {f_orig:.1f} Hz</b>: "
                 f"Frecuencia aparente = <b>{f_app:.2f} Hz</b> | "
                 f"Frecuencia normalizada F = <b>{F_norm:.4f}</b> "
-                f"{'<span style=\"color:#d93025;\">(Repliegue)</span>' if aliased else '<span style=\"color:#188038;\">(Exacta)</span>'}</li>"
+                f"{etiqueta}</li>"
             )
 
         html_out.append("</ul>")
