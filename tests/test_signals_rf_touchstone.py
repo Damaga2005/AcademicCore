@@ -227,24 +227,86 @@ def test_single_stub_already_matched():
 # ---------------------------------------------------------------------------
 
 def test_double_stub_matching():
-    """Verify double-stub matching and forbidden conductance boundary."""
+    """Verify double-stub matching, exact Zin=Z0 matching condition, and forbidden boundary."""
     z0 = 50.0
     f0 = 1e9
     spacing = 0.375  # 3*lambda/8
+    theta = 2.0 * math.pi * spacing
+    tan_th = math.tan(theta)
 
-    # Matchable load
+    # 1. Matchable load with short stubs
     z_load = complex(60.0, 20.0)
-    rep = solve_double_stub_matching(z_load, z0=z0, f_hz=f0, spacing_lambda=spacing)
-    assert rep.is_matchable
-    assert len(rep.solutions) > 0
+    rep_short = solve_double_stub_matching(z_load, z0=z0, f_hz=f0, spacing_lambda=spacing, stub_type="short")
+    assert rep_short.is_matchable
+    assert len(rep_short.solutions) == 2
 
-    # Unmatchable load (very high conductance g_L > 1/sin^2(theta))
+    y_load = 1.0 / (z_load / z0)
+    for l1_lam, l2_lam in rep_short.solutions:
+        assert 0.0 <= l1_lam < 0.5
+        assert 0.0 <= l2_lam < 0.5
+
+        # Short stub susceptance: y_stub = -j * cot(2*pi*l_lambda)
+        tan_bl1 = math.tan(2.0 * math.pi * l1_lam)
+        b1_stub = -1.0 / tan_bl1 if abs(tan_bl1) > 1e-9 else 0.0
+
+        # Admittance at node 1 (load + stub 1)
+        y1 = y_load + complex(0.0, b1_stub)
+
+        # Propagate across transmission line of length d: y2 = (y1 + j*tan(th)) / (1 + j*y1*tan(th))
+        num = y1 + complex(0.0, tan_th)
+        den = 1.0 + complex(0.0, tan_th) * y1
+        y2 = num / den
+
+        # Re{y2} MUST be identically 1.0 (on the matching circle)
+        assert y2.real == pytest.approx(1.0, abs=1e-4)
+
+        # Short stub 2 susceptance cancels Im{y2}
+        tan_bl2 = math.tan(2.0 * math.pi * l2_lam)
+        b2_stub = -1.0 / tan_bl2 if abs(tan_bl2) > 1e-9 else 0.0
+
+        y_in = y2 + complex(0.0, b2_stub)
+        assert y_in.real == pytest.approx(1.0, abs=1e-4)
+        assert y_in.imag == pytest.approx(0.0, abs=1e-4)
+
+    # 2. Matchable load with open stubs
+    rep_open = solve_double_stub_matching(z_load, z0=z0, f_hz=f0, spacing_lambda=spacing, stub_type="open")
+    assert rep_open.is_matchable
+    assert len(rep_open.solutions) == 2
+
+    for l1_lam, l2_lam in rep_open.solutions:
+        # Open stub susceptance: y_stub = +j * tan(2*pi*l_lambda)
+        b1_stub = math.tan(2.0 * math.pi * l1_lam)
+        y1 = y_load + complex(0.0, b1_stub)
+        num = y1 + complex(0.0, tan_th)
+        den = 1.0 + complex(0.0, tan_th) * y1
+        y2 = num / den
+        assert y2.real == pytest.approx(1.0, abs=1e-4)
+
+        b2_stub = math.tan(2.0 * math.pi * l2_lam)
+        y_in = y2 + complex(0.0, b2_stub)
+        assert y_in.real == pytest.approx(1.0, abs=1e-4)
+        assert y_in.imag == pytest.approx(0.0, abs=1e-4)
+
+    # 3. Unmatchable load (very high conductance g_L > 1/sin^2(theta))
     # theta = 2*pi*3/8 = 3*pi/4, sin(3*pi/4) = 1/sqrt(2), sin^2 = 0.5 => g_limit = 2.0
     # If ZL = 10 Ohm, z_norm = 0.2, y_norm = 5.0 > 2.0 => forbidden region!
     z_unmatchable = complex(10.0, 0.0)
     rep_unmatch = solve_double_stub_matching(z_unmatchable, z0=z0, f_hz=f0, spacing_lambda=spacing)
     assert not rep_unmatch.is_matchable
     assert len(rep_unmatch.solutions) == 0
+
+    # 4. Pure reactive load rejection (Re{ZL} <= 0)
+    with pytest.raises(ValueError, match="strictly positive"):
+        solve_double_stub_matching(complex(0.0, 50.0), z0=z0, f_hz=f0)
+
+
+def test_single_stub_reactive_load_rejection():
+    """Verify single-stub matching rejects purely reactive or negative resistance loads."""
+    with pytest.raises(ValueError, match="strictly positive"):
+        solve_single_stub_matching(complex(0.0, 50.0), z0=50.0)
+
+    with pytest.raises(ValueError, match="strictly positive"):
+        solve_single_stub_matching(complex(-10.0, 0.0), z0=50.0)
 
 
 # ---------------------------------------------------------------------------
@@ -421,6 +483,25 @@ def test_touchstone_parser_comments_and_wrapping():
     assert abs(sweep.s_matrices[0].s11) == pytest.approx(0.1, rel=1e-3)
     # Check S21 magnitude: -1.5 dB => 10^(-1.5/20) ~ 0.8414
     assert abs(sweep.s_matrices[0].s21) == pytest.approx(10.0 ** (-1.5 / 20.0), rel=1e-3)
+
+
+def test_touchstone_unordered_frequencies_sorting():
+    """Verify Touchstone parser sorts non-monotonic frequency rows in strictly increasing order."""
+    unordered_data = """
+# GHz S DB R 50
+ 3.0  -10.0  0.0   -1.0  0.0   -1.0  0.0   -10.0  0.0
+ 1.0  -30.0  0.0   -0.1  0.0   -0.1  0.0   -30.0  0.0
+ 2.0  -20.0  0.0   -0.5  0.0   -0.5  0.0   -20.0  0.0
+"""
+    sweep = parse_touchstone_s2p(unordered_data)
+    assert len(sweep.frequencies_hz) == 3
+    assert sweep.frequencies_hz[0] == 1.0e9
+    assert sweep.frequencies_hz[1] == 2.0e9
+    assert sweep.frequencies_hz[2] == 3.0e9
+    # The minimum S11 must correspond to 1.0 GHz (-30 dB)
+    f_dip, s11_dip = sweep.min_s11()
+    assert f_dip == 1.0e9
+    assert s11_dip == pytest.approx(-30.0, rel=1e-3)
 
 
 # ---------------------------------------------------------------------------

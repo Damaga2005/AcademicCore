@@ -235,7 +235,13 @@ def solve_single_stub_matching(
             trajectory_solution2=[],
         )
 
-    # Pure reactive load: |Gamma| = 1
+    # Pure reactive or active load: Re{Z_L} <= 0 cannot be matched with a lossless stub tuner
+    if z_load.real <= 1e-9:
+        raise ValueError(
+            f"Load impedance Re{{Z_L}} = {z_load.real:.4f} must be strictly positive (passive load with dissipation) for lossless stub matching."
+        )
+
+    # Near total reflection safeguard for numerical stability
     if abs(mag_gamma - 1.0) < 1e-6:
         mag_gamma = 0.9999
 
@@ -467,16 +473,21 @@ def solve_double_stub_matching(
             solutions=[],
         )
 
+    if z_load.real <= 1e-9:
+        raise ValueError(
+            f"Load impedance Re{{Z_L}} = {z_load.real:.4f} must be strictly positive (passive load with dissipation) for double-stub matching."
+        )
+
     # Standard analytical solution (Pozar Microwave Engineering Eq 5.16-5.17)
     # y1 = g_L + j*(b_L + b1)
     # After distance d: Re{y2} = 1
     # Solves for b1:
-    disc = (1.0 - g_l) * sin2 + (cos_theta - math.sqrt(g_l * (1.0 - g_l * sin2)))**2  # auxiliary check
-    term = math.sqrt(max(0.0, (1.0 - g_l) / (g_l * sin2) + 1.0))
+    radicand = max(0.0, g_l * (1.0 - g_l * sin2))
+    term = math.sqrt(radicand)
     # Two values of b1:
     b1_sol = [
-        -b_l + (cos_theta - math.sqrt(max(0.0, g_l * (1.0 + (g_l - 1.0) / sin2)))) / sin_theta,
-        -b_l + (cos_theta + math.sqrt(max(0.0, g_l * (1.0 + (g_l - 1.0) / sin2)))) / sin_theta,
+        -b_l + (cos_theta - term) / sin_theta,
+        -b_l + (cos_theta + term) / sin_theta,
     ]
 
     sols: List[Tuple[float, float]] = []
@@ -484,7 +495,7 @@ def solve_double_stub_matching(
         # Then calculate b2 from matching condition at stub 2
         y1 = complex(g_l, b_l + b1)
         # Transform y1 across line of length d:
-        # y2_prime = (y1 + j*tan(theta)) / (1 + j*y1*tan(theta))
+        # y2 = (y1 + j*tan(theta)) / (1 + j*y1*tan(theta))
         tan_th = math.tan(theta)
         num = y1 + complex(0.0, tan_th)
         den = 1.0 + complex(0.0, tan_th) * y1
@@ -494,9 +505,11 @@ def solve_double_stub_matching(
         # Convert b1 and b2 to stub lengths l1 and l2
         def b_to_l(b_val: float) -> float:
             if stub_type == "short":
-                beta_l = math.atan(1.0 / b_val) if abs(b_val) > 1e-9 else math.pi / 2.0
+                # y_stub = -j*cot(beta*l) = j*b_val => tan(beta*l) = -1/b_val
+                beta_l = math.atan(-1.0 / b_val) if abs(b_val) > 1e-9 else math.pi / 2.0
             else:
-                beta_l = math.atan(-b_val)
+                # y_stub = j*tan(beta*l) = j*b_val => tan(beta*l) = b_val
+                beta_l = math.atan(b_val)
             if beta_l < 0.0:
                 beta_l += math.pi
             return (beta_l / (2.0 * math.pi)) % 0.5
@@ -1053,6 +1066,12 @@ def parse_touchstone_s2p(content: str) -> SParameterSweep:
 
         frequencies.append(freq_hz)
         matrices.append(SMatrix(s11=s11, s21=s21, s12=s12, s22=s22, z0=r_ref))
+
+    if len(frequencies) > 1:
+        # Standard Touchstone specification requires monotonically increasing frequency points
+        sorted_pairs = sorted(zip(frequencies, matrices), key=lambda pair: pair[0])
+        frequencies = [p[0] for p in sorted_pairs]
+        matrices = [p[1] for p in sorted_pairs]
 
     return SParameterSweep(frequencies_hz=frequencies, s_matrices=matrices)
 
