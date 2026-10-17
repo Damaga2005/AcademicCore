@@ -21,11 +21,8 @@ Basado en las notas canónicas de Equacions Diferencials i Transformades
 
 from __future__ import annotations
 
-import math
 import re
 from dataclasses import dataclass
-from fractions import Fraction
-from typing import Any
 
 from academic_core.domain.engineering.mathlab import derive_mv as DM
 from academic_core.domain.engineering.mathlab import limite as LM
@@ -101,7 +98,6 @@ def trayectorias_ortogonales(ecuacion: str, constante: str = "c",
         # 3. r = c*(1 + cos(theta)) -> r = K*(1 - cos(theta))
         # 4. r = c*exp(k*theta) -> r = K*exp(-theta/k)
         # 5. r = c*theta -> r^2 + 2*ln(theta) = K o r = K*exp(-theta^2/2)
-        r_var = "r"
         th_var = "theta" if "theta" in ec_norm else "th"
 
         if "cos" in ec_norm and "1" not in ec_norm and ("2" in ec_norm or "c" in ec_norm):
@@ -239,7 +235,6 @@ def trayectorias_ortogonales(ecuacion: str, constante: str = "c",
         # F_x y F_y
         fx = LM._limpio(DM.differentiate(expr, var_x))
         fy = LM._limpio(DM.differentiate(expr, var_y))
-        fc = LM._limpio(DM.differentiate(expr, constante))
 
         edo_orig = f"y' = -({mx.pretty(fx)}) / ({mx.pretty(fy)})"
         edo_ort = f"y' = ({mx.pretty(fy)}) / ({mx.pretty(fx)})"
@@ -248,5 +243,5 @@ def trayectorias_ortogonales(ecuacion: str, constante: str = "c",
         trace.regla("cartesiana.diferenciacion_general", f"F_x = {mx.pretty(fx)}, F_y = {mx.pretty(fy)}")
         trace.regla("cartesiana.pendiente_ortogonal", f"Pendiente ortogonal m_ort = -1/m = {edo_ort}")
 
-        sello = V.Seal(V.VERIFIED, "formulación canónica de la EDO ortogonal por derivación implícita", f"m1*m2 = -1")
+        sello = V.Seal(V.VERIFIED, "formulación canónica de la EDO ortogonal por derivación implícita", "m1*m2 = -1")
         return ResultadoTrayectorias(ecuacion, edo_orig, edo_ort, fam_ort, "cartesianas", [], trace, sello)

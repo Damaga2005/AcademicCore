@@ -536,3 +536,92 @@ def densidad_gaussiana_2d(mu, S):
         q = (s22 * dx * dx - 2 * s12 * dx * dy + s11 * dy * dy) / det
         return math.exp(-q / 2) / (2 * math.pi * math.sqrt(det))
     return f
+
+
+# ---------------------------------------------------------------------------
+# función generatriz de probabilidad (y la de momentos)
+# ---------------------------------------------------------------------------
+
+
+@dataclass(frozen=True)
+class Generatriz:
+    G: str            # G_X(z) = E[z^X]
+    M: str            # M_X(t) = G_X(e^t)
+    media: Fraction
+    varianza: Fraction
+
+    def texto(self) -> str:
+        return (f"G(z) = {self.G}; M(t) = {self.M}; E[X] = G′(1) = {self.media}; "
+                f"Var X = G″(1) + G′(1) − G′(1)² = {self.varianza}")
+
+
+def generatriz(ley: str | None = None, parametros: dict | None = None,
+               pmf: dict | None = None, trace: Trace | None = None) -> Generatriz:
+    """G_X(z) = E[z^X] de una ley con nombre o de una pmf finita sobre enteros ≥ 0.
+
+    E[X] = G′(1) y Var X = G″(1) + G′(1) − G′(1)². Segundo camino: se derivan G
+    simbólicamente y se evalúan en z = 1, y el resultado se contrasta con la
+    media y la varianza calculadas directamente (Σ k·p_k con la pmf, o la
+    fórmula de la ley).
+    """
+    from academic_core.domain.engineering.mathlab import derive_mv as DM
+    from academic_core.domain.engineering.mathlab import multiple as MI
+    from academic_core.domain.engineering.mathlab import mvexpr as mx
+
+    trace = trace if trace is not None else Trace()
+    params = dict(parametros or {})
+    if pmf is not None:
+        ks: list[tuple[int, Fraction]] = []
+        for k, v in dict(pmf).items():
+            kk = Fraction(str(k))
+            if kk.denominator != 1 or kk < 0:
+                raise _error("BAD_INPUT", "la función generatriz de probabilidad pide valores enteros ≥ 0")
+            ks.append((int(kk), P.fraccion(v, f"P(X = {k})")))
+        if any(p < 0 for _, p in ks) or sum(p for _, p in ks) != 1:
+            raise _error("BAD_INPUT", "las probabilidades son ≥ 0 y suman 1")
+        ks.sort()
+        G = " + ".join(f"{p}·z^{k}" for k, p in ks if p)
+        media = sum(k * p for k, p in ks)
+        varianza = sum(k * k * p for k, p in ks) - media ** 2
+        trace.regla("generatriz.pmf", f"G(z) = Σ p_k z^k = {G}")
+    else:
+        nombre = P.ALIAS.get(str(ley or "").lower())
+        if nombre == "binomial":
+            n = int(P.fraccion(params.get("n"), "n"))
+            p = P.fraccion(params.get("p"), "p")
+            G, media, varianza = f"(1 - {p} + {p}*z)^{n}", n * p, n * p * (1 - p)
+        elif nombre == "bernoulli":
+            p = P.fraccion(params.get("p"), "p")
+            G, media, varianza = f"1 - {p} + {p}*z", p, p * (1 - p)
+        elif nombre == "poisson":
+            lam = P.fraccion(params.get("lambda", params.get("λ")), "λ")
+            G, media, varianza = f"exp({lam}*(z - 1))", lam, lam
+        elif nombre == "geometrica":
+            p = P.fraccion(params.get("p"), "p")
+            desde = int(params.get("desde", 1))
+            if desde not in (0, 1) or p <= 0:
+                raise _error("BAD_INPUT", "geométrica: p > 0 y desde 0 (fracasos) o 1 (ensayos)")
+            q = 1 - p
+            if desde == 1:
+                G, media = f"{p}*z/(1 - {q}*z)", 1 / p
+            else:
+                G, media = f"{p}/(1 - {q}*z)", q / p
+            varianza = q / p ** 2
+        else:
+            raise _error("BAD_INPUT", "función generatriz: «pmf» finita o ley binomial, "
+                         "bernoulli, poisson o geometrica")
+        trace.regla("generatriz.ley", f"{nombre}: G(z) = {G}",
+                    why="G_X(z) = E[z^X] de la ley, en forma cerrada")
+    Gx = MI.leer(G.replace("·", "*"))
+    d1 = DM.differentiate(Gx, "z")
+    d2 = DM.differentiate(d1, "z")
+    g1 = mx.valor_real(d1, {"z": 1.0})
+    g2 = mx.valor_real(d2, {"z": 1.0})
+    var_g = g2 + g1 - g1 ** 2
+    if abs(g1 - float(media)) > 1e-9 * max(1.0, abs(float(media))) or \
+            abs(var_g - float(varianza)) > 1e-9 * max(1.0, abs(float(varianza))):
+        raise _error("INTERNAL", "G′(1) o G″(1) no coinciden con la media o la varianza directas")
+    trace.verificacion("generatriz.momentos",
+                       f"G′(1) = {g1:.10g} = E[X]; G″(1) + G′(1) − G′(1)² = {var_g:.10g} = Var X")
+    M = mx.text(MI._limpio(mx.substitute(Gx, "z", mx.Call("exp", (mx.Sym("t"),)))))
+    return Generatriz(mx.text(MI._limpio(Gx)), M, media, varianza)

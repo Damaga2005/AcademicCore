@@ -1231,16 +1231,15 @@ def criticos_composicion(f: mx.Expr, vars: list[str], trace: Trace | None = None
                     why="regla de la cadena: ∇f = 0 ⇔ ∇w = 0 o φ′(w) = 0")
         gw = [_d(w, v, trace) for v in vars]
         pts = []
-        if any(mx.variables(g) for g in gw) or True:
-            try:
-                sols = S.resolver(gw, list(vars), trace)
-            except UnsupportedError:
-                sols = None
-            if sols is None:
-                continue
-            for s_ in sols:
-                punto = tuple(_coord(s_[v]) for v in vars)
-                pts.append((punto, _clase_compuesta(f, w, phi, d1, d2, W, vars, punto, trace)))
+        try:
+            sols = S.resolver(gw, list(vars), trace)
+        except UnsupportedError:
+            sols = None
+        if sols is None:
+            continue
+        for s_ in sols:
+            punto = tuple(_coord(s_[v]) for v in vars)
+            pts.append((punto, _clase_compuesta(f, w, phi, d1, d2, W, vars, punto, trace)))
         ceros = RZ.ceros(mx.substitute(d1, W, mx.Sym("w")), "w")
         curvas = []
         aislados_w = []

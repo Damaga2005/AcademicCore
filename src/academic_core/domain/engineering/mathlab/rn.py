@@ -658,7 +658,6 @@ def preimagen(expr, condicion_o_intervalo: str, vars: list[str] | None = None,
     """
     trace = trace if trace is not None else Trace()
     f = _expr(expr)
-    variables = list(vars) if vars else sorted(mx.variables(f))
     cond = str(condicion_o_intervalo).strip()
 
     tipo_int = None

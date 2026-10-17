@@ -25,12 +25,11 @@ from __future__ import annotations
 
 import math
 from dataclasses import dataclass
-from fractions import Fraction
 
 from academic_core.domain.engineering.mathlab import mvexpr as mx
 from academic_core.domain.engineering.mathlab import verify as V
 from academic_core.domain.engineering.mathlab.trace import Trace
-from academic_core.errors import UnsupportedError, ValidationError
+from academic_core.errors import ValidationError
 
 
 def _error(codigo: str, mensaje: str) -> ValidationError:
@@ -91,8 +90,6 @@ def laplace_rectangulo(a: float = 1.0, b: float = 1.0, f_arriba: str = "sin(pi*x
 
         if abs(An) > 1e-6:
             # Term: An * sin(n*pi*x/a) * sinh(n*pi*y/a) / sinh(n*pi*b/a)
-            sh_b = math.sinh(n * math.pi * b / a)
-            coef_norm = An / sh_b if sh_b != 0 else An
             t_str = f"{An:.4f}·sen({n}πx/{a})·senh({n}πy/{a})/senh({n}π{b}/{a})"
             terminos_str.append(t_str)
             modos.append(ModoEDP(n, 0, An, n * math.pi / a, t_str))
@@ -157,7 +154,6 @@ def calor_2d(a: float = 1.0, b: float = 1.0, difusividad: float = 1.0,
             lambda_nm = difusividad * math.pi * math.pi * (n * n / (a * a) + m * m / (b * b))
 
             if abs(Cnm) > 1e-5:
-                decae = math.exp(-lambda_nm * t_val)
                 t_str = f"{Cnm:.4f}·sen({n}πx/{a})·sen({m}πy/{b})·e^{{-{lambda_nm:.2f}t}}"
                 terminos_str.append(t_str)
                 modos.append(ModoEDP(n, m, Cnm, lambda_nm, t_str))

@@ -710,6 +710,7 @@ def tiempo_real(tareas: list, trace: Trace | None = None) -> dict:
                 break
         rtas[i] = Rn
     planificable = all(rtas[i] <= ts[i]["D"] for i in orden)
+    cronograma = None
     # segundo camino: cronograma sobre el hiperperiodo (periodos enteros)
     if hp > 200000:
         trace.aviso("sen.tr_simulacion",
@@ -722,6 +723,7 @@ def tiempo_real(tareas: list, trace: Trace | None = None) -> dict:
         rem = [0] * n
         ddl = [0] * n
         miss = False
+        cronograma = []      # tarea que ocupa la CPU en cada instante (None: libre)
         for tick in range(hp):
             for i in orden:
                 if tick % Ti[i] == 0:
@@ -729,10 +731,13 @@ def tiempo_real(tareas: list, trace: Trace | None = None) -> dict:
                         miss = True  # llegó el periodo con trabajo pendiente
                     rem[i] += Ci[i]
                     ddl[i] = tick + Di[i]
+            corre = None
             for i in orden:
                 if rem[i] > 0:
                     rem[i] -= 1
+                    corre = i
                     break
+            cronograma.append(corre)
             for i in range(n):
                 if rem[i] > 0 and tick + 1 > ddl[i]:
                     miss = True
@@ -747,5 +752,17 @@ def tiempo_real(tareas: list, trace: Trace | None = None) -> dict:
                        f"U = {U:.4g} (cota {cota:.4g}); RTA = "
                        + ", ".join(f"{rtas[i]:.4g}" for i in orden)
                        + f"; hiperperiodo {hp}")
+    gantt = None
+    if cronograma is not None:
+        # diagrama de Gantt: tramos [inicio, fin) consecutivos de cada tarea
+        gantt = []
+        inicio = 0
+        for t_ in range(1, len(cronograma) + 1):
+            if t_ == len(cronograma) or cronograma[t_] != cronograma[inicio]:
+                if cronograma[inicio] is not None:
+                    gantt.append((cronograma[inicio], inicio, t_))
+                inicio = t_
+        trace.regla("sen.tr_gantt", "Gantt: " + ", ".join(
+            f"τ{i + 1} [{a}, {b})" for i, a, b in gantt[:40]))
     return {"U": U, "cota_ll": cota, "liu_layland": ll, "rta": rtas,
-            "hiperperiodo": hp, "planificable": planificable}
+            "hiperperiodo": hp, "planificable": planificable, "gantt": gantt}

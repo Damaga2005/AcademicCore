@@ -27,6 +27,7 @@ mismo ejercicio, y las pistas son graduadas (de menos a más ayuda).
 
 from __future__ import annotations
 
+import dataclasses
 import math
 from dataclasses import dataclass, field
 from fractions import Fraction
@@ -63,6 +64,7 @@ class Veredicto:
     detalle: str
     sello: str = V.VERIFIED
     pistas_usadas: tuple[int, ...] = ()
+    evidencia: str = ""   # la prueba usada, si se pidió con ``con_evidencia``
 
     def texto(self) -> str:
         marca = "✔" if self.correcto else "✘"
@@ -192,6 +194,19 @@ def corrige(ex: Ejercicio, respuesta, *, con_evidencia: bool = False) -> Veredic
     ``con_evidencia`` devuelve además la prueba que se usó, para que el
     estudiante vea *por qué* se acepta: la forma normal común o las muestras.
     """
+    v = _corrige(ex, respuesta)
+    if not con_evidencia:
+        return v
+    if ex.tipo in ("expresion", "demostracion"):
+        ea, eb = mx.parse(str(respuesta)), mx.parse(str(ex.solucion))
+        prueba = (f"respuesta en forma canónica: {mx.text(ea)}; solución: {mx.text(eb)}; "
+                  f"{v.metodo}: {v.detalle}")
+    else:
+        prueba = f"{v.metodo}: {v.detalle}"
+    return dataclasses.replace(v, evidencia=prueba)
+
+
+def _corrige(ex: Ejercicio, respuesta) -> Veredicto:
     if ex.tipo not in TIPOS:
         raise _error("BAD_INPUT", f"tipo de entrega desconocido: {ex.tipo}")
     if respuesta is None or (isinstance(respuesta, str) and not respuesta.strip()):

@@ -514,6 +514,118 @@ def _verifica_moore_penrose(A, P, trace) -> None:
     trace.verificacion("algebra.penrose", "AA⁺A = A, A⁺AA⁺ = A⁺, (AA⁺)ᵀ = AA⁺, (A⁺A)ᵀ = A⁺A")
 
 
+def _prod(X, Y):
+    return [[sum(X[i][k] * Y[k][j] for k in range(len(Y))) for j in range(len(Y[0]))]
+            for i in range(len(X))]
+
+
+def _t(X):
+    return [list(c) for c in zip(*X)]
+
+
+def _identidad(n: int) -> list[list[Fraction]]:
+    return [[Fraction(int(i == j)) for j in range(n)] for i in range(n)]
+
+
+def proyector(generadores, trace: Trace | None = None) -> dict:
+    """Proyector ortogonal sobre W = ⟨generadores⟩ y la simetría respecto de W.
+
+    Con A cuyas columnas generan W, P = A·A⁺ (vale para cualquier rango: si A
+    tiene rango columna completo es A(AᵀA)⁻¹Aᵀ). Q = I − P proyecta sobre W⊥ y
+    S = 2P − I es la reflexión respecto de W. Se comprueban P² = P, Pᵀ = P,
+    P·A = A, S² = I y traza P = dim W.
+    """
+    trace = trace if trace is not None else Trace()
+    V = _a_frac(generadores)
+    if not V or not V[0] or any(len(v) != len(V[0]) for v in V):
+        raise _error("BAD_INPUT", "los generadores son vectores de la misma dimensión")
+    if all(x == 0 for v in V for x in v):
+        raise _error("BAD_INPUT", "W = {0}: hace falta algún generador no nulo")
+    A = _t(V)                       # los generadores, como columnas
+    n = len(A)
+    P = _prod(A, pseudoinversa(A, trace))
+    trace.regla("algebra.proyector", "P = A·A⁺ (columnas de A = generadores de W)",
+                why="A·A⁺ es el proyector ortogonal sobre la imagen de A; con rango "
+                    "columna completo es la fórmula del curso A(AᵀA)⁻¹Aᵀ")
+    I = _identidad(n)
+    Q = [[I[i][j] - P[i][j] for j in range(n)] for i in range(n)]
+    S = [[2 * P[i][j] - I[i][j] for j in range(n)] for i in range(n)]
+    dim = sum(P[i][i] for i in range(n))
+    if _prod(P, P) != P or P != _t(P) or _prod(P, A) != A or _prod(S, S) != I \
+            or dim.denominator != 1:
+        raise _error("INTERNAL", "el proyector no cumple P² = P, Pᵀ = P, PA = A o S² = I")
+    trace.verificacion("algebra.proyector_prop",
+                       f"P² = P, Pᵀ = P, P·A = A, S² = I, traza P = dim W = {dim}")
+    return {"P": P, "Q": Q, "S": S, "dim": int(dim)}
+
+
+def analiza_proyector(M, trace: Trace | None = None) -> dict:
+    """Propiedades de una matriz cuadrada dada: ¿proyector (M² = M), ortogonal
+    (además Mᵀ = M), simetría (M² = I) y, si lo es, ortogonal (Mᵀ = M)?"""
+    trace = trace if trace is not None else Trace()
+    M = _a_frac(M)
+    n = _cuadrada(M)
+    I = _identidad(n)
+    M2 = _prod(M, M)
+    sim = M == _t(M)
+    idem = M2 == M
+    invol = M2 == I
+    r = {"idempotente": idem, "simetrica": sim, "involutiva": invol,
+         "proyector_ortogonal": idem and sim, "simetria_ortogonal": invol and sim}
+    if idem:
+        r["rango"] = int(sum(M[i][i] for i in range(n)))  # traza de un proyector
+    trace.verificacion("algebra.analiza_proyector",
+                       f"M² = M: {idem}; Mᵀ = M: {sim}; M² = I: {invol}")
+    return r
+
+
+def nilpotente(A, trace: Trace | None = None) -> dict:
+    """¿Es A nilpotente? Índice m (mínimo con Aᵐ = 0) y estructura de Jordan.
+
+    Por las potencias: rangos r_j = rg(Aʲ); el número de bloques de Jordan de
+    tamaño ≥ j es r_{j−1} − r_j. Segundo camino: un nilpotente tiene polinomio
+    característico λⁿ (todos los autovalores nulos) y la suma de los tamaños de
+    bloque es n.
+    """
+    from academic_core.domain.engineering.mathlab import lineal as L
+
+    trace = trace if trace is not None else Trace()
+    A = _a_frac(A)
+    n = _cuadrada(A)
+    K = L.cuerpo("Q")
+
+    def rg(X):
+        return L.rango([[K.de(x) for x in f] for f in X], K)
+
+    rangos = [n]
+    P = A
+    m = None
+    for j in range(1, n + 1):
+        rangos.append(rg(P))
+        trace.regla("algebra.nilpotente", f"rg(A^{j}) = {rangos[-1]}")
+        if rangos[-1] == 0:
+            m = j
+            break
+        P = _prod(P, A)
+    caract = polinomio_caracteristico(A)
+    solo_cero = all(c == 0 for c in caract[:-1])      # mónico: p(λ) = λⁿ
+    if (m is not None) != solo_cero:
+        raise _error("INTERNAL", "el índice de nilpotencia y el característico no concuerdan")
+    if m is None:
+        trace.verificacion("algebra.nilpotente_no", "Aⁿ ≠ 0: no es nilpotente "
+                           "(algún autovalor no nulo)")
+        return {"nilpotente": False}
+    al_menos = [rangos[j - 1] - rangos[j] for j in range(1, m + 1)]   # bloques de tamaño ≥ j
+    bloques = {j: al_menos[j - 1] - (al_menos[j] if j < m else 0) for j in range(1, m + 1)}
+    bloques = {j: c for j, c in bloques.items() if c}
+    if sum(j * c for j, c in bloques.items()) != n:
+        raise _error("INTERNAL", "los bloques de Jordan no suman n")
+    trace.verificacion("algebra.nilpotente_si",
+                       f"A^{m} = 0 y A^{m - 1} ≠ 0; característico λ^{n}; bloques "
+                       + ", ".join(f"{c}×J{j}" for j, c in sorted(bloques.items())))
+    return {"nilpotente": True, "indice": m, "rangos": rangos, "bloques": bloques}
+
+
 # ---------------------------------------------------------------------------
 # espectro no racional y matrices defectivas: ℚ(α) exacto y forma de Jordan
 # ---------------------------------------------------------------------------
