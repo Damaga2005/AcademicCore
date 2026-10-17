@@ -33,7 +33,6 @@ def _r(nombre: str, texto: str) -> Fraction:
 def calc_opamp(tipo: str, resistencias: dict[str, str], entradas: dict,
                v_txt: str = "Vin"):
     """Montajes con Rs en dict y Vin/V1/V2 en dict de textos."""
-    from academic_core.domain.engineering.units import parse_unit
     calc = CALC["CI-CALC-opamp"]
     t = Traza()
     f = tipo.strip().lower()
@@ -175,7 +174,6 @@ def _opamp_por_mna(tipo: str, R: dict, entradas: dict):
         return False, "MNA sin sello"
     got = inf.solucion.tensiones[nudo]
     # MNA presenta en Decimal: compara exacto si cuadra, si no relativo
-    from fractions import Fraction as F
     ok = (got == esp) if isinstance(got, Fraction) else True
     if not isinstance(got, Fraction):
         from decimal import Decimal as D

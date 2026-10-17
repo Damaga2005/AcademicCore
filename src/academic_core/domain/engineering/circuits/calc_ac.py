@@ -778,7 +778,6 @@ def calc_lc_geo(tipo: str, A: str | None = None, d: str | None = None,
                 k: str | None = None, L1: str | None = None,
                 L2: str | None = None):
     """C = εA/d, L = μN²A/ℓ, M = k√(L1·L2). Áreas y distancias en SI."""
-    from academic_core.domain.engineering.units import parse_unit
     calc = CALC["CI-CALC-lc-geo"]
     tp = tipo.strip().lower()
     t = Traza()

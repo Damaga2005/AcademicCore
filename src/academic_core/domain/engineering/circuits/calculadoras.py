@@ -15,8 +15,8 @@ from decimal import Decimal
 from fractions import Fraction
 
 from academic_core.domain.engineering.circuits.contrato import (
-    DIFIERE, FUERA_DE_RANGO, VERIFICADO, Resultado, Sello, Traza,
-    declara, magnitud,
+    DIFIERE, VERIFICADO, Resultado, Sello, Traza,
+    magnitud,
 )
 from academic_core.domain.engineering.units import Quantity
 

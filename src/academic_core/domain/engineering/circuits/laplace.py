@@ -341,7 +341,6 @@ def _ajusta_cuadratica(resto: Poli, den: Poli, cuad: tuple
     if any(rr):
         raise EntradaInvalida("la cuadrática no divide al denominador")
     # resto = (A·s+B)·M  →  sistema 2×2 en dos puntos exactos (0 y 1)
-    import itertools
     r0 = _eval(resto, Fraction(0))
     r1 = _eval(resto, Fraction(1))
     m0 = _eval(m, Fraction(0))

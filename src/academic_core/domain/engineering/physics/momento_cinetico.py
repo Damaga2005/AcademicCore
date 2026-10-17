@@ -13,11 +13,10 @@ from typing import Any
 from academic_core.domain.engineering.mathlab.trace import Trace
 from academic_core.domain.engineering.mathlab.verify import (
     DISCREPANT,
-    NUMERIC_ONLY,
     VERIFIED,
     Seal,
 )
-from academic_core.domain.engineering.physics.contrato import error, unsupported
+from academic_core.domain.engineering.physics.contrato import error
 
 
 def _cross(u: tuple[float, float, float], v: tuple[float, float, float]) -> tuple[float, float, float]:

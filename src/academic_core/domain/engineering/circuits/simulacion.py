@@ -13,14 +13,13 @@ from __future__ import annotations
 import hashlib
 from dataclasses import dataclass, field
 from decimal import Decimal
-from fractions import Fraction
 
 from academic_core.domain.engineering.circuit import Circuit, Component
 from academic_core.domain.engineering.circuits.contrato import EntradaInvalida
 from academic_core.domain.engineering.circuits.invariantes import (
     InvarianteRota,
 )
-from academic_core.domain.engineering.circuits.pasos import Sello, Traza
+from academic_core.domain.engineering.circuits.pasos import Traza
 
 TIPOS = ("OP", "DC", "AC", "TRAN", "MC", "WORST", "SENS", "PARAM")
 
@@ -117,8 +116,7 @@ def _op(circuito: Circuit, params: dict, traza: Traza) -> ResultadoSim:
 
 def _dc(circuito: Circuit, params: dict, traza: Traza) -> ResultadoSim:
     from academic_core.domain.engineering.mna.analysis import (
-        GridSpec, ObservableSpec, ParamAddress, SweepConfig, SweepStatus,
-        solve_dc_sweep,
+        ObservableSpec, ParamAddress, SweepConfig, solve_dc_sweep,
     )
     from academic_core.domain.engineering.circuits.solver import resolver_dc
     grid = _rejilla(params)
@@ -166,9 +164,6 @@ def _rejilla(params: dict):
 
 def _con_valor(circuito: Circuit, ref: str, valor: Decimal) -> Circuit:
     """Copia con una fuente al valor dado (para el extremo de control)."""
-    from academic_core.domain.engineering.circuits.metodo_comun import (
-        a_fraccion,
-    )
     from academic_core.domain.engineering.units import Quantity
     copia = Circuit(f"{circuito.name}@{ref}={valor}")
     for c in circuito.components:
@@ -366,10 +361,9 @@ def _sens(circuito: Circuit, params: dict, traza: Traza) -> ResultadoSim:
 
 def _param(circuito: Circuit, params: dict, traza: Traza) -> ResultadoSim:
     from academic_core.domain.engineering.mna.analysis import (
-        GridSpec, ObservableSpec, ParamAddress, ParamSweepConfig,
+        ObservableSpec, ParamAddress, ParamSweepConfig,
         solve_param_sweep,
     )
-    from academic_core.domain.engineering.circuits.solver import resolver_dc
     grid = _rejilla(params)
     obs = tuple(ObservableSpec("node_voltage", n)
                 for n in params.get("mira", ["out"]))

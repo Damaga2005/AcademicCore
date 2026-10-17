@@ -21,11 +21,8 @@ Basado en las notas canónicas de Equacions Diferencials i Transformades
 
 from __future__ import annotations
 
-import math
 import re
 from dataclasses import dataclass
-from fractions import Fraction
-from typing import Any
 
 from academic_core.domain.engineering.mathlab import derive_mv as DM
 from academic_core.domain.engineering.mathlab import limite as LM

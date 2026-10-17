@@ -119,8 +119,6 @@ _FUNCTIONS: dict[str, tuple[tuple[str, ...], int | None]] = {
     "Si": (("Si",), 1),
     "Ci": (("Ci",), 1),
     "Ei": (("Ei",), 1),
-    # coeficientes de series cerradas (Σ ... /(2k+1)!): Γ(z + 1) en lo numérico
-    "factorial": (("factorial",), 1),
     "FresnelS": (("FresnelS", "fresnels"), 1),
     "FresnelC": (("FresnelC", "fresnelc"), 1),
     # ML-8: escalón y delta (la delta no tiene valor numérico: ninguna comprobación
@@ -1400,7 +1398,6 @@ _FN_NUMERIC = {
     "Wm1": lambda z: complex(_lambert(_real(z), -1)),
     "erf": lambda z: complex(math.erf(_real(z))),
     "gamma": lambda z: complex(_gamma(_real(z))),
-    "factorial": lambda z: complex(_gamma(_real(z) + 1)),
     "erfi": lambda z: complex(_erfi(_real(z))),
     "Si": lambda z: complex(_si(_real(z))),
     "Ci": lambda z: complex(_ci(_real(z))),

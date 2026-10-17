@@ -164,7 +164,6 @@ def calc_diodo(is_: str = "1e-14 A", n: str = "1",
                vt: str = "25.85 mV", vd: str | None = None,
                vcc: str | None = None, r: str | None = None):
     """Shockley I(Vd), r_d y punto Q con resistencia de carga."""
-    from academic_core.domain.engineering.mna.diode import DiodeParams
     calc = CALC["CI-CALC-diodo"]
     Is = _q(is_, "A", "Is")
     nn = _q(n, "1", "n")

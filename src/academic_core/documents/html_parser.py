@@ -23,7 +23,7 @@ CALLOUT_TYPES = {
     "attention": "IMPORTANT", "atencion": "IMPORTANT", "atencio": "IMPORTANT",
     "tip": "TIP", "consejo": "TIP", "consell": "TIP", "clau": "TIP",
     "note": "NOTE", "nota": "NOTE", "info": "NOTE",
-    "important": "IMPORTANT", "importante": "IMPORTANT", "important": "IMPORTANT",
+    "important": "IMPORTANT", "importante": "IMPORTANT",
     "example": "EXAMPLE", "exemple": "EXAMPLE", "ejemplo": "EXAMPLE",
     "question": "QUESTION", "pregunta": "QUESTION",
 }

@@ -18,7 +18,7 @@ from academic_core.domain.engineering.mathlab.verify import (
     VERIFIED,
     Seal,
 )
-from academic_core.domain.engineering.physics.contrato import error, unsupported
+from academic_core.domain.engineering.physics.contrato import error
 
 # Constantes físicas fundamentales (CODATA / UPC)
 G_GRAV = 6.67430e-11       # N m^2 / kg^2

@@ -14,7 +14,6 @@ from typing import Any
 from academic_core.domain.engineering.mathlab.trace import Trace
 from academic_core.domain.engineering.mathlab.verify import (
     DISCREPANT,
-    NUMERIC_ONLY,
     VERIFIED,
     Seal,
 )

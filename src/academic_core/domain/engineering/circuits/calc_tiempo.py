@@ -76,7 +76,7 @@ def _tau_por_numerico(kind: str, R: Fraction, X: Fraction):
     from academic_core.domain.engineering.mna.transient import (
         TransientConfig, TransientStatus, solve_transient,
     )
-    from academic_core.domain.engineering.units import Quantity, parse_unit
+    from academic_core.domain.engineering.units import parse_unit
     c = Circuit("tau-num")
     c.add(Component("V1", "V", Quantity(D(1), parse_unit("V")),
                     {"+": "n1", "-": "0"}))
@@ -199,7 +199,7 @@ def _mp_por_numerico(R, L, C, serie, mp):
     from academic_core.domain.engineering.mna.transient import (
         TransientConfig, TransientStatus, solve_transient,
     )
-    from academic_core.domain.engineering.units import Quantity, parse_unit
+    from academic_core.domain.engineering.units import parse_unit
     if mp is None:
         return True, "sin sobreoscilación que medir (no subamortiguado)"
     qd = lambda f: D(f.numerator) / D(f.denominator)

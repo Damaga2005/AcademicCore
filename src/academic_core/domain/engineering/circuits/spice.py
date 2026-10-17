@@ -24,13 +24,13 @@ from dataclasses import dataclass, field
 from decimal import Decimal
 
 from academic_core.domain.engineering.circuit import (
-    COMPONENT_PINS, Circuit, CircuitError, Component, _REF_RE,
+    Circuit, CircuitError, Component, _REF_RE,
 )
 from academic_core.domain.engineering.circuits.contrato import (
-    EntradaInvalida, magnitud,
+    EntradaInvalida,
 )
 from academic_core.domain.engineering.units import (
-    Quantity, parse_quantity, parse_unit,
+    Quantity, parse_unit,
 )
 
 #: sufijo SPICE → exponente (insensible a caja; M es mili, MEG es mega)
