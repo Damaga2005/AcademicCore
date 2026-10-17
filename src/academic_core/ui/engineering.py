@@ -105,6 +105,9 @@ class EngineeringPanel(QWidget):
         self.btn_hs = QPushButton("H(s)…")
         self.btn_hs.setToolTip("La función de transferencia H(s) = V_salida/V_entrada de un "
                                "divisor, en símbolos (§4.12)")
+        self.btn_jw = QPushButton("H(jω)…")
+        self.btn_jw.setToolTip("La H(s) del divisor evaluada en s = jω, contrastada con el "
+                               "motor de CA: magnitud y fase (§4.12)")
         self.btn_outputs = QPushButton("Salidas…")
         self.btn_outputs.setToolTip("Lista de materiales (BOM), netlist con jerarquía, informe "
                                     "de práctica y netlist SPICE (§B.6)")
@@ -117,8 +120,8 @@ class EngineeringPanel(QWidget):
         self.btn_calc.setProperty("class", "primary")
         self.btn_sim = QPushButton("Estado de los motores")
         for b in (self.btn_new_proj, self.btn_new_ckt, self.btn_add_comp, self.btn_equiv,
-                  self.btn_laplace, self.btn_hs, self.btn_outputs, self.btn_import_spice,
-                  self.btn_oracle):
+                  self.btn_laplace, self.btn_hs, self.btn_jw, self.btn_outputs,
+                  self.btn_import_spice, self.btn_oracle):
             tools.addWidget(b)
         tools.addSpacing(8)
         tools.addWidget(self.btn_calc)
@@ -290,6 +293,7 @@ class EngineeringPanel(QWidget):
         self.btn_equiv.clicked.connect(self._equivalent)
         self.btn_laplace.clicked.connect(self._laplace)
         self.btn_hs.clicked.connect(self._transferencia)
+        self.btn_jw.clicked.connect(self._contraste_frecuencia)
         self.btn_outputs.clicked.connect(self._outputs)
         self.btn_import_spice.clicked.connect(self._importar_spice)
         self.btn_oracle.clicked.connect(self._contrastar_ngspice)
@@ -1345,6 +1349,53 @@ class EngineeringPanel(QWidget):
         if sim.pasos:
             filas.append(("Reducción", "\n".join(sim.pasos)))
         filas.append(("Contraste (motor exacto)", sim.comprobacion))
+        return filas
+
+    def _contraste_frecuencia(self) -> None:
+        """`H(s)` del divisor en `s = jω`, contra el motor de CA (§4.12).
+
+        Pide la entrada, la salida, el común y la frecuencia, y muestra
+        `|H(jω)|∠φ` con el veredicto del contraste frente al MNA complejo del
+        motor. El servicio declara lo que no cubre; la vista no inventa nada.
+        """
+        if not self.project or not self.circuit_name:
+            show_ui_error(self, ValueError("elige un proyecto y un circuito"), "H(jω)")
+            return
+        circuit = self.eng.repo.load_circuit(self.project, self.circuit_name)
+        choices = [(n, n) for n in sorted(circuit.nets)]
+        v = prompt_form(self, "H(jω)",
+                        [("entrada", "Entrada (V_entrada)", choices, "combo"),
+                         ("salida", "Salida (V_salida)", choices, "combo"),
+                         ("comun", "Común (referencia)", choices, "combo"),
+                         ("frecuencia", "Frecuencia (p. ej. 1 kHz)", "1 kHz", "text")],
+                        context="H(s) en s = jω: la magnitud y la fase del divisor, "
+                                "contrastadas con el motor de CA. Lo que no se cubra "
+                                "se declara, no se aproxima.",
+                        primary="Contrastar")
+        if not v:
+            return
+        try:
+            sim = self.eng.contraste_frecuencia(self.project, self.circuit_name,
+                                                v["entrada"], v["salida"], v["comun"],
+                                                v["frecuencia"])
+        except Exception as e:
+            ui = show_ui_error(self, e, "H(jω)")
+            self._set_state(UiState.ERROR, f"ERROR {ui.error_code}")
+            return
+        self.en_s.set_rows(self._filas_jw(sim, v["entrada"], v["salida"], v["frecuencia"]))
+        self.en_s.show()
+        self._set_state(UiState.SUCCESS, "ÉXITO" if sim.ok else "AVISO")
+
+    @staticmethod
+    def _filas_jw(sim, entrada: str, salida: str, frecuencia: str) -> list:
+        """Las filas del contraste a `s = jω` (§4.12)."""
+        head = f"H(jω): {entrada} → {salida} @ {frecuencia}"
+        if not sim.ok:
+            return [(head, f"{sim.estado}: {sim.comprobacion or sim.texto}")]
+        filas = [(head, sim.texto)]
+        if sim.valor:
+            filas.append(("|H(jω)|∠φ", sim.valor))
+        filas.append(("Contraste (motor de CA)", sim.comprobacion))
         return filas
 
     def _select_circuit(self) -> None:

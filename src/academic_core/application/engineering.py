@@ -275,6 +275,24 @@ class EngineeringService:
         r = funcion_transferencia(circuito, entrada, salida, comun, self._simbolos(circuito))
         return _simbolico_view(r)
 
+    def contraste_frecuencia(self, project: str, circuit_name: str, entrada: str,
+                             salida: str, comun: str,
+                             frecuencia: str) -> SimbolicoView:
+        """`H(s)` en `s = jω`, contra el motor de CA (§4.12, tercer camino).
+
+        Evalúa la `H(s)` simbólica del divisor en `s = jω` (con el mismo π y el
+        mismo `DecimalComplex` que el motor) y la contrasta con el MNA complejo
+        del motor de CA a esa frecuencia. Devuelve `|H(jω)|∠φ` y el veredicto;
+        lo que no sea comparable se declara.
+        """
+        from academic_core.domain.engineering.circuits.simbolico import (
+            contraste_frecuencia,
+        )
+        circuito, _biblioteca = self._circuito_y_biblioteca(project, circuit_name)
+        r = contraste_frecuencia(circuito, entrada, salida, comun, frecuencia,
+                                 self._simbolos(circuito))
+        return _simbolico_view(r)
+
     def respuesta_laplace(self, project: str, circuit_name: str, nodo: str,
                           condiciones: dict | None = None,
                           previo: bool = False) -> LaplaceView:

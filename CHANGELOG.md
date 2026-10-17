@@ -1,5 +1,18 @@
 # Changelog
 
+## 2026-10-17 — Circuits CI-2 ola 12: el contraste de `H(s)` a `s = jω` (·, §4.12)
+
+La ola 9 dejó la `H(s) = Z2/(Z1+Z2)` del divisor contrastada en `s` **reales** contra el motor exacto (Thévenin/MNA) y apuntó que **el contraste a `s = jω`** —para `|H(jω)|` y la fase— seguía pendiente. Aquí se cierra: la misma `H(s)` se evalúa en `s = jω` y se compara **fasor a fasor** con el **MNA complejo** del motor de CA.
+
+- **`domain/engineering/circuits/simbolico.py`**: `contraste_frecuencia(circuito, entrada, salida, común, frecuencia, símbolos)` toma la `H(s)` del divisor, la evalúa en `s = jω` y la contrasta con `ac.response.frequency_response` a esa frecuencia (devolución `SOLVED` con `|H(jω)|∠φ` o `UNSUPPORTED`/`INVALID_INPUT` con el motivo). El contraste es **cartesiano** (más fuerte que comparar magnitud y fase por separado) con `rel ≤ 1e-12`.
+- **`ω` es irracional: el camino se declara.** `s = jω` no cabe ni en `Fraction` ni en `RationalComplex`; la evaluación usa el **mismo** `DecimalComplex` y **el mismo π** que el motor (`ACOperatingPoint.from_frequency`), de modo que la única diferencia posible sea la del camino y nunca la de π. No se finge exactitud: el número es de precisión de trabajo.
+- **La entrada no falsea el cociente**: se fuerza la fuente de la rama de entrada a 1 V (fase 0) —el cociente no depende de la amplitud ni del desfase— y se garantiza el nudo de referencia `0`; si no hay fuente entre la entrada y el común, se añade una de prueba (como el segundo camino de la ola 9). R, L y C van tal cual: el motor los lleva a `R`, `jωL` y `1/(jωC)` con su `ω`.
+- **`evalua` pasa a ser de campo**: la coacción del valor de cada símbolo es un parámetro (`convierte=Fraction` por defecto), así el mismo árbol sirve para el camino real y para los fasores **sin cambiar** el comportamiento real (con regresión que lo fija).
+- **Estados honestos**: dos fuentes en la rama de entrada es ambiguo → `UNSUPPORTED`; frecuencia no `f > 0` en Hz (o de otra dimensión, o `float`) → `INVALID_INPUT`; red que no es un divisor → se propaga el `UNSUPPORTED` del divisor. **No se aproxima** nada.
+- **Servicio y UI**: `EngineeringService.contraste_frecuencia` devuelve `SimbolicoView`; el botón **«H(jω)…»** (junto a «H(s)…») pide entrada, salida, común y frecuencia y lleva `|H(jω)|∠φ` y el veredicto a «Resultados». `FORM_COPY` gana «H(jω)»; la UI no recalcula nada.
+
+Comprobado contra el MNA complejo del motor en el divisor RC, RL y resistivo, en un barrido de frecuencias, y contra la `H(jω)` analítica (`1/(1+s·R·C)`) a 1e-30. **21 pruebas nuevas** en `tests/test_circuits_ci2_jw.py`, **1** en `tests/test_circuits_simbolico.py` (servicio) y **1** en `tests/test_ux_engineering.py` (vista). Gate en `docs/gates/GATE-CIRCUITS-LAB-CI2-12.md`. Queda: el **MNA simbólico** completo (`Av0`, fuentes dependientes) y el barrido de frecuencias desde la UI.
+
 ## 2026-10-17 — Circuits CI-3 ola 4: el modo `s` (M6) — el circuito transformado, dibujado (§6.6.5, `TR-S-1`)
 
 La fila CI-2 listaba como falta «el dibujo del circuito transformado (el modo `s` de `dibujo.py`)». Aquí se cierra, y se cierra **sin inventar un dibujo**: en un `s` **real** toda impedancia es una resistencia (`s·L`, `1/(s·C)`) y cada **condición inicial** es una fuente, así que el transformado se vuelve **resistivo** y se dibuja con sus valores exactos.

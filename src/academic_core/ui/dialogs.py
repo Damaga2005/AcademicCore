@@ -149,6 +149,8 @@ FORM_COPY = {
                 "V(s), los polos y x(t) con la tabla, más los teoremas de valor inicial y final.", "Resolver"),
     "H(s)": ("Función de transferencia H(s)",
              "El cociente V_salida/V_entrada de un divisor, con los valores en símbolos.", "Calcular"),
+    "H(jω)": ("La H(s) del divisor en s = jω",
+              "La magnitud y la fase a esa frecuencia, contrastadas con el motor de CA.", "Contrastar"),
     "Calculate": ("Calcular", "Resuelve la ecuación con los datos que das.", "Calcular"),
 }
 

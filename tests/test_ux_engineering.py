@@ -227,6 +227,23 @@ def test_hs_view_shows_the_symbolic_gain(qtbot, tmp_path, monkeypatch):
     assert not panel.en_s.isHidden() and panel.pill.text() == "ÉXITO"
 
 
+def test_jw_view_shows_the_magnitude_and_contrast(qtbot, tmp_path, monkeypatch):
+    """§4.12: H(s) en s = jω, contrastada con el motor de CA (magnitud y fase)."""
+    from academic_core.ui import engineering
+    core, panel = _eng(qtbot, tmp_path)
+    _with_circuit(core, panel)
+    monkeypatch.setattr(engineering, "prompt_form", lambda *a, **k: {
+        "entrada": "in", "salida": "out", "comun": "0", "frecuencia": "1 kHz"})
+    panel._contraste_frecuencia()
+    r = core.engineering.contraste_frecuencia("Demo", "Divisor", "in", "out", "0", "1 kHz")
+    rows = dict(panel.en_s.rows)
+    assert r.estado == "SOLVED"
+    assert rows["H(jω): in → out @ 1 kHz"] == r.texto
+    assert rows["|H(jω)|∠φ"] == r.valor and "∠" in r.valor
+    assert "Contraste (motor de CA)" in rows
+    assert not panel.en_s.isHidden() and panel.pill.text() == "ÉXITO"
+
+
 def test_the_s_view_is_cleared_when_the_circuit_changes(qtbot, tmp_path, monkeypatch):
     from academic_core.ui import engineering
     core, panel = _eng(qtbot, tmp_path)

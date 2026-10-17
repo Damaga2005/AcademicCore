@@ -382,6 +382,15 @@ def test_el_servicio_da_h_de_s(core):
     assert v.comprobacion.startswith("coincide")
 
 
+def test_el_servicio_da_h_en_jw_contrastada(core):
+    core.engineering.create_project("P")
+    core.engineering.save_circuit("P", _divisor_rc())
+    v = core.engineering.contraste_frecuencia("P", "red", "in", "out", "0", "1 kHz")
+    assert v.ok and v.texto == "1/(s*C1)/(R1+1/(s*C1))"
+    assert "∠" in v.valor and v.valor.endswith("rad")
+    assert v.comprobacion.startswith("coincide con el motor de CA")
+
+
 
 # --------------------------------------------------------------------------- #
 # La vista: el equivalente simbólico dentro del diálogo Thévenin/Norton

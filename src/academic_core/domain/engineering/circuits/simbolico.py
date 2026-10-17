@@ -21,6 +21,14 @@ transformado se vuelve resistivo y lo resuelve el motor **exacto** —Thévenin
 el contraste es exacto salvo el último dígito de `Decimal` (se acepta `rel ≤ 1e-12`),
 y si no coincide, el informe lo dice. No hay Qt.
 
+**Tercer camino, a `s = jω`.** `ω = 2πf` es irracional, así que `s = jω` no cabe
+ni en `Fraction` ni en `RationalComplex`: la evaluación usa el **mismo**
+`DecimalComplex` y **el mismo π** que el motor de CA
+(`ACOperatingPoint.from_frequency`), de modo que `H(jω)` y la respuesta del MNA
+complejo (`ac.response.frequency_response`) solo puedan diferir por el **camino**
+(fórmula del divisor vs sistema completo), nunca por π. Es lo que contrasta
+`contraste_frecuencia`.
+
 Cap declarado: ≤ 12 símbolos (§4.11); por encima, se declara `LIMIT_EXCEEDED`.
 """
 
@@ -33,7 +41,7 @@ from random import Random
 
 from academic_core.domain.engineering.circuit import Circuit, Component
 from academic_core.domain.engineering.units import (
-    Quantity, parse_quantity, parse_unit,
+    FREQUENCY, Quantity, parse_quantity, parse_unit,
 )
 
 #: Tope de símbolos del §4.11: por encima, no se inventa una expresión.
@@ -45,6 +53,9 @@ PUNTOS_S = (Fraction(1, 80), Fraction(1, 8), Fraction(8), Fraction(800))
 VALORES_SEMILLA = (10, 100, 1000, 10000)
 #: Tolerancia relativa del contraste: `Decimal` no da más de ~28 cifras.
 TOLERANCIA = Fraction(1, 10 ** 12)
+#: Tolerancia relativa del contraste a `s = jω` (§4.12): los dos caminos son
+#: `Decimal` de precisión de trabajo (50 cifras), así que 1e-12 sobra.
+TOLERANCIA_FASOR = Decimal("1e-12")
 _SEMILLA = 20261016
 _OHM = None
 
@@ -115,26 +126,32 @@ def texto_de(expr, prec: int) -> str:
     return f"({cuerpo})" if p < prec else cuerpo
 
 
-def evalua(expr, valores: dict) -> Fraction:
-    """Sustituye los símbolos de ``valores`` (o el número propio) y calcula."""
+def evalua(expr, valores: dict, convierte=Fraction):
+    """Sustituye los símbolos de ``valores`` (o el número propio) y calcula.
+
+    ``convierte`` es la coacción de cada símbolo al campo de trabajo: por
+    defecto ``Fraction`` (el camino real); para `s = jω` se pasa la identidad
+    (:func:`_sin_coaccion`), porque los valores ya viven en el campo de los
+    fasores. Así el mismo árbol sirve para los dos campos (§4.12).
+    """
     if isinstance(expr, Valor):
         if expr.numero is not None:
             return expr.numero
         try:
-            return Fraction(valores[expr.texto])
+            return convierte(valores[expr.texto])
         except KeyError:
             raise KeyError(f"falta el valor del símbolo {expr.texto!r}") from None
     if isinstance(expr, Serie):
-        return evalua(expr.izq, valores) + evalua(expr.der, valores)
+        return evalua(expr.izq, valores, convierte) + evalua(expr.der, valores, convierte)
     if isinstance(expr, Producto):
-        return evalua(expr.izq, valores) * evalua(expr.der, valores)
+        return evalua(expr.izq, valores, convierte) * evalua(expr.der, valores, convierte)
     if isinstance(expr, Cociente):
-        d = evalua(expr.den, valores)
+        d = evalua(expr.den, valores, convierte)
         if d == 0:
             raise ZeroDivisionError(f"división por cero en {texto(expr)}")
-        return evalua(expr.num, valores) / d
-    a = evalua(expr.izq, valores)
-    b = evalua(expr.der, valores)
+        return evalua(expr.num, valores, convierte) / d
+    a = evalua(expr.izq, valores, convierte)
+    b = evalua(expr.der, valores, convierte)
     if a + b == 0:
         raise ZeroDivisionError(f"paralelo de impedancia nula: {texto(expr)}")
     return a * b / (a + b)
@@ -362,6 +379,180 @@ def funcion_transferencia(circuito: Circuit, entrada: str, salida: str, comun: s
     return InformeSimbolico("SOLVED", h, texto(h), _junta(pasos1, pasos2), comprobacion)
 
 
+def contraste_frecuencia(circuito: Circuit, entrada: str, salida: str, comun: str,
+                         frecuencia, simbolos: dict | None = None) -> InformeSimbolico:
+    """Contrasta `H(s)` en `s = jω` con el motor de CA (§4.12, tercer camino).
+
+    Toma la `H(s)` del divisor (:func:`funcion_transferencia`), la evalúa en
+    `s = jω` y compara el fasor con el **MNA complejo** del motor de CA
+    (``ac.response.frequency_response``) a esa frecuencia. `ω = 2πf` es
+    irracional, así que `s = jω` no cabe en `Fraction` ni en `RationalComplex`:
+    la evaluación usa el **mismo** `DecimalComplex` y **el mismo π** que el motor
+    (``ACOperatingPoint.from_frequency``), de modo que la única diferencia
+    posible sea la del **camino**, nunca la de π.
+
+    Devuelve ``SOLVED`` con la doble vista `|H(jω)|∠φ` si los dos fasores
+    coinciden (relativo ≤ ``TOLERANCIA_FASOR``); si no, `UNSUPPORTED` (o
+    `INVALID_INPUT` si la frecuencia no es `f > 0` en Hz).
+    """
+    informe = funcion_transferencia(circuito, entrada, salida, comun, simbolos)
+    if informe.estado != "SOLVED":
+        motivo = informe.comprobacion or informe.texto or "no se pudo formar H(s)"
+        return InformeSimbolico(informe.estado, None, informe.texto, informe.pasos,
+                                f"no comparable: {motivo}")
+    h = informe.expresion
+
+    try:
+        q = frecuencia if isinstance(frecuencia, Quantity) else parse_quantity(frecuencia)
+    except Exception:  # float, texto raro… fuera del dominio declarado
+        q = None
+    if not isinstance(q, Quantity) or q.dimension != FREQUENCY or q.to_base() <= 0:
+        return InformeSimbolico("INVALID_INPUT", h, informe.texto, informe.pasos,
+                                f"la frecuencia debe ser f > 0 en Hz: {frecuencia!r}")
+
+    chk, puerto = _excitado(circuito, entrada, comun)
+    if chk is None:
+        return InformeSimbolico("UNSUPPORTED", h, informe.texto, informe.pasos,
+                                "no comparable: dos fuentes de tensión en la rama de "
+                                "entrada (entrada/común)")
+
+    from academic_core.domain.engineering.ac.operating_point import ACOperatingPoint
+    from academic_core.domain.engineering.ac.response import (
+        Endpoint, ResponseDefinition, frequency_response,
+    )
+    from academic_core.domain.engineering.ac.topology import reference_net
+    from academic_core.domain.engineering.math.decimal_complex import DecimalComplex
+
+    try:
+        op = ACOperatingPoint.from_frequency(q, reference_net(chk.nets))
+        definicion = ResponseDefinition(
+            "transfer", (Endpoint("voltage", entrada, comun),
+                         Endpoint("voltage", salida, comun), puerto))
+        res = frequency_response(chk, definicion, [q])
+    except Exception as exc:  # el motor no cubre este caso: se declara, no se falla
+        return InformeSimbolico("UNSUPPORTED", h, informe.texto, informe.pasos,
+                                f"no comparable: {exc}")
+    punto = res.points[0]
+    if punto.value is None or not punto.value.defined:
+        return InformeSimbolico("UNSUPPORTED", h, informe.texto, informe.pasos,
+                                f"no comparable: {punto.diagnostic}")
+
+    reales = _valores_reales(circuito, simbolos)
+    try:
+        nuestro = evalua(h, {**reales, "s": DecimalComplex(Decimal(0), op.omega)},
+                         convierte=_sin_coaccion)
+    except ZeroDivisionError:
+        return InformeSimbolico("UNSUPPORTED", h, informe.texto, informe.pasos,
+                                "no comparable: H(s) tiene un polo en s=jω")
+    nuestro = _fasor_decimal(nuestro)
+    motor = _fasor_decimal(punto.value.value)
+    if not (_coincide_dec(nuestro.re, motor.re) and _coincide_dec(nuestro.im, motor.im)):
+        return InformeSimbolico("UNSUPPORTED", h, informe.texto, informe.pasos,
+                                f"NO COINCIDE en s=jω: simbólico {_fasor(nuestro)} vs "
+                                f"motor {_fasor(motor)}")
+    mod, fase = nuestro.modulus(), nuestro.phase()
+    return InformeSimbolico("SOLVED", h, informe.texto, informe.pasos,
+                            f"coincide con el motor de CA en s=jω (f={q.format()}): "
+                            f"{_corto(mod)}∠{_corto(fase)} rad",
+                            f"{_corto(mod)}∠{_corto(fase)} rad")
+
+
+def _sin_coaccion(v):
+    """Deja el valor como está: sus símbolos ya viven en el campo de trabajo."""
+    return v
+
+
+def _excitado(circuito: Circuit, entrada: str, comun: str):
+    """Copia lista para el motor de CA: la entrada excitada con 1 V (fase 0).
+
+    Fuerza la fuente de tensión entre ``entrada`` y ``común`` a 1 V —el cociente
+    no depende de la amplitud, pero así no hay fuente nula ni desfase que entren
+    en él— y garantiza un nudo de referencia ``0``. R, L y C se conservan tal
+    cual: el motor las lleva a `R`, `jωL` y `1/(jωC)` con su propio `ω`.
+
+    Devuelve ``(circuito, ref_fuente)``; ``(None, None)`` si la rama de entrada
+    lleva **dos** fuentes de tensión (sería ambiguo: una quedaría a 0 V = corto).
+    """
+    chk = Circuit(f"{circuito.name}·jω")
+    puerto = None
+    for c in circuito.components:
+        if c.type.upper() == "V" and set(c.pins.values()) == {entrada, comun}:
+            if puerto is not None:
+                return None, None
+            chk.add(Component(c.ref, "V", parse_quantity("1 V"), dict(c.pins)))
+            puerto = c.ref
+        else:
+            chk.add(c)
+    if puerto is None:
+        puerto = _ref_libre(chk, "V")
+        chk.add(Component(puerto, "V", parse_quantity("1 V"),
+                          {"+": entrada, "-": comun}))
+    if not any(nn.strip().upper() in ("0", "GND") for nn in chk.nets):
+        chk.add(Component(_ref_libre(chk, "V"), "V", parse_quantity("0 V"),
+                          {"+": "0", "-": comun}))
+    return chk, puerto
+
+
+def _valores_reales(circuito: Circuit, simbolos: dict | None) -> dict:
+    """Símbolo -> valor (``Fraction``) del elemento R/L/C que lo lleva (§4.11)."""
+    por_ref = {str(ref): str(sym) for ref, sym in (simbolos or {}).items()}
+    reales = {}
+    for c in circuito.components:
+        ref = str(c.ref)
+        if (ref in por_ref and c.type.upper() in ("R", "L", "C")
+                and c.value is not None):
+            reales[por_ref[ref]] = _ohm(c.value)
+    return reales
+
+
+def _fasor_decimal(z):
+    """Lleva un real exacto o un fasor a ``DecimalComplex`` de trabajo (§4.12).
+
+    ``RationalComplex`` se promociona una sola vez (exacto → aproximado, en el
+    único sentido permitido); un ``Fraction``/``int`` real se convierte bajo el
+    contexto de trabajo.
+    """
+    from academic_core.domain.engineering.math.decimal_complex import DecimalComplex
+    from academic_core.domain.engineering.math.rational import RationalComplex
+    from academic_core.domain.engineering.math.trig import make_context
+
+    if isinstance(z, DecimalComplex):
+        return z
+    if isinstance(z, RationalComplex):
+        return z.to_decimal()
+    if isinstance(z, int) and not isinstance(z, bool):
+        return DecimalComplex(Decimal(z), Decimal(0))
+    if isinstance(z, Fraction):
+        ctx = make_context()
+        return DecimalComplex(
+            ctx.divide(Decimal(z.numerator), Decimal(z.denominator)), Decimal(0))
+    raise TypeError(f"no es un fasor ni un real exacto: {type(z).__name__}")
+
+
+def _coincide_dec(a: Decimal, b: Decimal) -> bool:
+    """Igualdad exacta o relativa ≤ ``TOLERANCIA_FASOR`` (los dos son `Decimal`)."""
+    from academic_core.domain.engineering.math.trig import make_context
+
+    if a == b:
+        return True
+    m = max(a.copy_abs(), b.copy_abs())
+    if m == 0:
+        return False
+    ctx = make_context()
+    return ctx.divide(ctx.subtract(a, b).copy_abs(), m) <= TOLERANCIA_FASOR
+
+
+def _corto(d: Decimal) -> str:
+    """Un `Decimal` para leer, con 6 cifras significativas."""
+    return format(d, ".6g")
+
+
+def _fasor(z) -> str:
+    """Un fasor cartesiano (`DecimalComplex`) para leer."""
+    signo = "+" if z.im >= 0 else "−"
+    return f"{_corto(z.re)} {signo} j{_corto(z.im.copy_abs())}"
+
+
 def _poda(bordes: list, rp: str, rn: str) -> list:
     """Quita ramas que terminan en punta (no llevan corriente): no cambian Z_eq."""
     cambio = True
@@ -587,6 +778,7 @@ def _comprueba_h(circuito: Circuit, entrada: str, salida: str, comun: str, h,
 
 __all__ = [
     "Cociente", "InformeSimbolico", "PUNTOS_S", "Paralelo", "Paso", "Producto",
-    "Serie", "TOPE_SIMBOLOS", "Valor", "equivalente_simbolico", "evalua",
-    "funcion_transferencia", "simbolos_de", "texto", "texto_de",
+    "Serie", "TOLERANCIA_FASOR", "TOPE_SIMBOLOS", "Valor", "contraste_frecuencia",
+    "equivalente_simbolico", "evalua", "funcion_transferencia", "simbolos_de",
+    "texto", "texto_de",
 ]
