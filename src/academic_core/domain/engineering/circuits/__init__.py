@@ -27,7 +27,8 @@ paquete viaja con ella sin más cambios.
 from academic_core.domain.engineering.circuits import (
     bode, cableado, calc_ac, calc_analogico, calc_dc, calc_dispositivos, calc_opamp,
     calc_tiempo, calc_unidades, calculadoras, canonicos, contrato,
-    dibujo, ecuaciones, editor, examenes, fasores, invariantes, laplace,
+    dibujo, ecuaciones, editor, examenes, fasores, grafo_simbolico,
+    invariantes, laplace,
     pasos, perfil, salidas, schematic, selector, simulacion, sintesis, solver,
     spice, tramos, transitorio,
 )

@@ -1,5 +1,17 @@
 # Changelog
 
+## 2026-10-17 — Circuits CI-3 ola 5: la vista simbólica del transformado (M6, §6.6.5 `TR-S-1`, §6.4)
+
+La ola 4 dibujaba el transformado en un `s` **real** con sus valores numéricos y **declaraba** la vista **simbólica** —la etiqueta del **símbolo**— porque pedía el grafo de valores simbólicos de §6.4, que no existía. Aquí se cierra, y se cierra **sin dibujar un número que no es**: cada elemento se etiqueta con su **símbolo** (`s*L1`, `1/(s*C1)`, `V1/s`) y el grafo se **certifica** contra el transformado numérico.
+
+- **`domain/engineering/circuits/grafo_simbolico.py`** (nuevo): el **grafo de valores simbólicos** del modo M6 (versión `circuit-symbolic/1`, §6.4): elementos `{ref, tipo, etiqueta, pines, origen, regla}`, inmutables, deterministas y serializables. `construye_laplace` lo **deriva del mismo** transformado que resuelve el motor (`laplace_circuito.circuito_en_s`): corre el numérico una vez para fijar topología y refs, y cada elemento recibe su etiqueta del §4.11 (`simbolico._impedancia`/`texto`): `R1`, `s*L1`, `1/(s*C1)`, `V1/s`, y las c.i. como fuentes (`C1*v_C1(0⁻)`, `-i_L1(0⁻)/s`). `agrupa_por_origen` y `circuito_de_dibujo` lo vierten al dibujo.
+- **Segundo camino exacto** (la invariante de §6.4): cada etiqueta, evaluada en varios `s` **reales** (`PUNTOS_S`) con el valor de sus símbolos, da el **valor exacto** del elemento del transformado numérico en ese `s`; si en algún punto no cuadra, el grafo se **declara** (no se dibuja). Así el dibujo simbólico no es una copia paralela: es el mismo circuito, certificado.
+- **`domain/engineering/circuits/dibujo.py`**: nuevo modo **`laplace_simbolico`** (familia M6) en `MODOS`/`LEYENDAS`/`_REGLA` (11 modos). `a_laplace_simbolico(circuito, condiciones, escalon)` dibuja cada elemento sin `value` y con la etiqueta en `parameters["simbolico"]`; arma el paso a paso por grupos de origen con la regla fina `TR-S-1` y sus `destinos`, y deja el grafo en `datos`.
+- **`ui/schematic.py`**: `etiqueta_valor(comp)` decide el texto bajo el símbolo —`parameters["simbolico"]` si lo hay, si no el valor, si no la polaridad—; el lienzo la usa para pintar y la UI **no recalcula** nada. **`ui/engineering.py`**: `_ask_transform_params("laplace_simbolico")` pide solo las condiciones iniciales (ni un `s`, la vista es simbólica).
+- **Estados honestos**: tipos fuera de R/L/C/V/I → se **declara** («eso es CI-9/CI-5»); una fuente sin valor, idem (el motor la rechaza y no se aproxima). El `TransformedGraph` **completo** de §6.4 (`nodes`/`removed`/`equivalences`/`steps`) queda pendiente.
+
+Comprobado que el dibujo simbólico es la **misma** topología (refs/tipos/pines) que el transformado numérico y que cada etiqueta evalúa al valor exacto en los cuatro `s` reales; con RC/RL/divisor y con/sin condiciones iniciales, el round-trip por el almacén y las declaraciones. **28 pruebas nuevas** en `tests/test_circuits_ci3_ola5.py` y **3 + 1 caso** en `tests/test_circuits_ci3_ui.py`. Gate en `docs/gates/GATE-CIRCUITS-LAB-CI3-5.md`.
+
 ## 2026-10-17 — Circuits CI-2 ola 16: el transformador ideal `T` en el MNA simbólico (§4.11/§4.12)
 
 Las olas 14 y 15 dejaban el **transformador ideal `T`** fuera del MNA simbólico (el motor numérico ya lo llevaba, §F8-G). Era la última pieza que faltaba del §4.11; aquí se cierra: `T` entra con sus **dos** incógnitas de rama (una por devanado) y la razón de espiras sale simbólica o numérica.

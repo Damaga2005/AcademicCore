@@ -1139,6 +1139,20 @@ class EngineeringPanel(QWidget):
                 return None
             cond = {r: v[f"c:{r}"] for r in dyn if str(v[f"c:{r}"]).strip()}
             return {"s": v["s"] or "8", "condiciones": cond}
+        if modo == "laplace_simbolico":
+            dyn = [c.ref for c in circuit.components
+                   if c.type.upper() in ("C", "L")]
+            fields = [(f"c:{r}", f"{r} (condición inicial)", "", "text")
+                      for r in dyn]
+            v = prompt_form(self, "Transformar", fields,
+                            context="Vista simbólica: cada elemento se dibuja "
+                                    "con su etiqueta (s*L1, 1/(s*C1), V1/s) y no "
+                                    "con un número; las c.i. van como fuentes.",
+                            primary="Transformar")
+            if v is None:
+                return None
+            cond = {r: v[f"c:{r}"] for r in dyn if str(v[f"c:{r}"]).strip()}
+            return {"condiciones": cond}
         if modo in ("transitorio", "conmutacion"):
             dyn = [c.ref for c in circuit.components
                    if c.type.upper() in ("C", "L")]

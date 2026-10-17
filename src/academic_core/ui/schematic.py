@@ -145,6 +145,23 @@ def block_labels(comp, pos) -> list[tuple[str, tuple[float, float], str, str]]:
     return out
 
 
+def etiqueta_valor(comp) -> str:
+    """The text under the symbol: the symbolic label if there is one (§6.6.5).
+
+    The symbolic view of the transformed circuit carries ``parameters["simbolico"]``
+    (``s*L1``, ``1/(s*C1)``…); when present it wins over the numeric value, and
+    the fallbacks are unchanged (the value, or the polarity of a semiconductor).
+    The string always comes from the domain — the canvas never recalculates.
+    """
+    params = comp.parameters or {}
+    simbolico = str(params.get("simbolico") or "")
+    if simbolico:
+        return simbolico
+    if comp.value is not None:
+        return comp.value.compact()
+    return str(params.get("polarity", ""))
+
+
 # -- symbols -----------------------------------------------------------------------------------------
 def draw_symbol(p: QPainter, ctype: str, u: float, polarity: str = "",
                 style: SymbolStyle | None = None, iface=None) -> None:
@@ -849,7 +866,7 @@ class SchematicView(QWidget):
                 sub_at = ref_at + (QPointF(0, self.u * 0.8) if vertical else QPointF(0, self.u * 2.4))
                 p.setPen(col)
                 p.drawText(ref_at, ref)
-                sub = c.value.compact() if c.value is not None else str((c.parameters or {}).get("polarity", ""))
+                sub = etiqueta_valor(c)
                 if sub and self.layers["valores"]:
                     p.setPen(dim)
                     p.drawText(sub_at, sub)

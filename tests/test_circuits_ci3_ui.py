@@ -83,6 +83,7 @@ CASES = [
     ("media_banda", lambda: acoplada(), {}),
     ("transitorio", lambda: rc(), {"condiciones": {"C1": "3 V"}}),
     ("laplace", lambda: rc(), {"s": "8", "condiciones": {"C1": "3 V"}}),
+    ("laplace_simbolico", lambda: rc(), {"condiciones": {"C1": "3 V"}}),
     ("pequena_senal", lambda: diodo_ac(), {}),
     ("diodo_tramos", lambda: diodo_ac(), {"estados": {"D1": "ON"}}),
 ]
@@ -333,6 +334,48 @@ def test_el_panel_calcula_los_pasos_del_modo_s(qtbot, core):
     assert pasos and pasos[-1].circuito.to_storage() == certificado.circuito.to_storage()
     assert not any(c.type.upper() in ("L", "C")
                    for c in pasos[-1].circuito.components)
+
+
+def test_la_vista_simbolica_no_pide_s_solo_condiciones(qtbot, core, monkeypatch):
+    panel = _panel(qtbot, core)
+    visto = {}
+
+    def falso(_parent, titulo, campos, **_kw):
+        visto["claves"] = [c[0] for c in campos]
+        return {c[0]: "2 V" for c in campos if c[0].startswith("c:")}
+
+    monkeypatch.setattr("academic_core.ui.engineering.prompt_form", falso)
+    params = panel._ask_transform_params("laplace_simbolico")
+    # ni un `s`: la vista simbólica no sustituye un número
+    assert visto["claves"] and all(k.startswith("c:") for k in visto["claves"])
+    assert set(params) == {"condiciones"}
+
+
+def test_el_panel_calcula_los_pasos_del_modo_simbolico(qtbot, core):
+    panel = _panel(qtbot, core)
+    panel._transform_pasos("laplace_simbolico", condiciones={"C1": "3 V"})
+    pasos = panel.transform.pasos
+    certificado = _B().transformacion(panel._current_circuit(),
+                                      "laplace_simbolico",
+                                      condiciones={"C1": "3 V"})
+    assert pasos and pasos[-1].circuito.to_storage() == certificado.circuito.to_storage()
+    # el dibujo lleva la etiqueta del símbolo, no un valor
+    vals = {c.parameters.get("simbolico") for c in pasos[-1].circuito.components}
+    assert "1/(s*C1)" in vals and "V1/s" in vals
+    assert all(c.value is None for c in pasos[-1].circuito.components)
+
+
+def test_la_etiqueta_del_lienzo_prefiere_lo_simbolico():
+    from academic_core.domain.engineering.circuit import Component
+    from academic_core.domain.engineering.units import parse_quantity as q
+    from academic_core.ui.schematic import etiqueta_valor
+    simb = Component("R2", "R", None, {"1": "o", "2": "0"},
+                     {"simbolico": "1/(s*C1)"})
+    assert etiqueta_valor(simb) == "1/(s*C1)"
+    num = Component("R1", "R", q("1 kohm"), {"1": "a", "2": "o"})
+    assert etiqueta_valor(num) == num.value.compact()   # sin símbolo, el valor
+    pol = Component("D1", "D", None, {"A": "b", "K": "0"}, {"polarity": "Vγ"})
+    assert etiqueta_valor(pol) == "Vγ"                  # el respaldo de siempre
 
 
 def test_al_cambiar_de_circuito_se_rehace_la_transformacion(qtbot, core):

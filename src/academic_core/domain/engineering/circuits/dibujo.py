@@ -21,7 +21,8 @@ from academic_core.domain.engineering.units import Quantity, parse_unit
 
 MODOS = (
     "continua", "media_banda", "transitorio", "pequena_senal", "thevenin",
-    "fasores", "laplace", "dos_puertos", "diodo_tramos", "conmutacion",
+    "fasores", "laplace", "laplace_simbolico", "dos_puertos", "diodo_tramos",
+    "conmutacion",
 )
 
 LEYENDAS = {
@@ -32,6 +33,7 @@ LEYENDAS = {
     "thevenin": "toda la red vista como Vth + Rth desde el puerto",
     "fasores": "misma topología en régimen sinusoidal (una frecuencia)",
     "laplace": "transformado en s real (resistivo): s·L, 1/(s·C) y las c.i. como fuentes",
+    "laplace_simbolico": "transformado en s con etiquetas simbólicas: s*L1, 1/(s*C1), V1/s",
     "dos_puertos": "misma red con la matriz del cuadripolo calculada",
     "diodo_tramos": "cada diodo según su estado supuesto (ON/OFF/Vγ)",
     "conmutacion": "circuito del tramo con fuentes de estado inicial",
@@ -85,7 +87,8 @@ class Transformacion:
 _REGLA = {
     "continua": "M1", "media_banda": "M2a", "pequena_senal": "M2a",
     "transitorio": "M4", "conmutacion": "M4", "thevenin": "M3",
-    "fasores": "M5", "laplace": "M6", "dos_puertos": "M7",
+    "fasores": "M5", "laplace": "M6", "laplace_simbolico": "M6",
+    "dos_puertos": "M7",
     "diodo_tramos": "M8",
 }
 
@@ -963,6 +966,70 @@ def a_laplace(circuito: Circuit, s, condiciones: dict | None = None,
                           datos={"s": str(sigma), "escalon": escalon})
 
 
+def a_laplace_simbolico(circuito: Circuit, condiciones: dict | None = None,
+                        escalon: bool = True, _col: "_Colector | None" = None
+                        ) -> Transformacion:
+    """El transformado en `s` con etiquetas **simbólicas** (M6, §6.6.5).
+
+    La ola 4 dibujaba el transformado en un `s` **real** con sus valores
+    numéricos; aquí no hay `s` numérico: cada elemento se dibuja con la etiqueta
+    de su **símbolo** —`R1`, `s*L1`, `1/(s*C1)`, `V1/s`— y las condiciones
+    iniciales como fuentes simbólicas (`−i_L1(0⁻)/s`, `C1*v_C1(0⁻)`).
+
+    El grafo de valores simbólicos (`grafo_simbolico`, §6.4) se **deriva del
+    mismo** transformado que resuelve el motor (`circuito_en_s`) y un **segundo
+    camino exacto** lo certifica: al sustituir `s = σ` (real) cada etiqueta da el
+    valor exacto del elemento del transformado numérico en ese `σ`. Lo que no
+    entra (fuera de R/L/C/V/I) o no cuadra se **declara**; nunca se dibuja un
+    número que no es.
+    """
+    from academic_core.domain.engineering.circuits import grafo_simbolico as G
+
+    iniciales = _inicial_en_s(circuito, condiciones)
+    grafo, motivo = G.construye_laplace(circuito, iniciales, escalon)
+    if grafo is None:
+        return Transformacion("laplace_simbolico", circuito, (), False, motivo)
+
+    por_ref = {c.ref: c for c in circuito.components}
+    etiq = grafo.etiquetas()
+    grupos = G.agrupa_por_origen(grafo)
+    nombre = f"{circuito.name}·s(simbolico)"
+
+    sust: list[Sustitucion] = []
+    acumuladas: list = []
+    for ref, elems in grupos:
+        acumuladas = [*acumuladas, *elems]
+        oc = por_ref.get(ref)
+        t = oc.type.upper() if oc is not None else ""
+        if t == "R":
+            continue    # no cambia: el paso 0 ya lo trae
+        if t in ("L", "C"):
+            antes = "bobina" if t == "L" else "condensador"
+            motivo_p = ("en s la bobina es s·L (en serie con −L·i(0⁻))"
+                        if t == "L" else
+                        "en s el condensador es 1/(s·C) (en serie con v(0⁻)/s)")
+            despues = etiq[elems[0].ref]
+            if len(elems) > 1:
+                despues += f" ∥ {etiq[elems[1].ref]} (c.i. como fuente)"
+        else:           # V, I: la DC como escalón
+            antes = "fuente DC"
+            u0 = "V₀/s" if t == "V" else "I₀/s"
+            motivo_p = f"la transformada unilateral de una DC es {u0}"
+            despues = etiq[elems[0].ref]
+        sup = Sustitucion(ref, antes, despues, motivo_p, "TR-S-1",
+                          tuple(e.ref for e in elems))
+        sust.append(sup)
+        if _col is not None:
+            _col.paso(G.circuito_de_dibujo(grafo, nombre, acumuladas), sup)
+
+    final = G.circuito_de_dibujo(grafo, nombre)
+    return Transformacion(
+        "laplace_simbolico", final, tuple(sust),
+        datos={"grafo": grafo.to_dict(), "puntos": grafo.puntos,
+               "etiquetas": etiq, "escalon": bool(escalon),
+               "comprobacion": grafo.comprobacion})
+
+
 # ---------------------------------------------------------------------------
 # Dos puertos: la matriz del cuadripolo, calculada
 # ---------------------------------------------------------------------------
@@ -1096,6 +1163,9 @@ def _transforma(circuito: Circuit, modo: str, *, col: "_Colector | None" = None,
     if modo == "laplace":
         return a_laplace(circuito, kw["s"], kw.get("condiciones", {}),
                          kw.get("escalon", True), _col=col)
+    if modo == "laplace_simbolico":
+        return a_laplace_simbolico(circuito, kw.get("condiciones", {}),
+                                   kw.get("escalon", True), _col=col)
     if modo == "dos_puertos":
         return a_dos_puertos(circuito, kw["a1"], kw["b1"], kw["a2"], kw["b2"],
                              kw.get("f", "1 kHz"),
@@ -1190,5 +1260,6 @@ __all__ = ["MODOS", "LEYENDAS", "Sustitucion", "Transformacion", "Paso",
            "Pregunta", "pregunta",
            "a_continua", "a_media_banda", "a_transitorio", "a_conmutacion",
            "a_pequena_senal", "a_thevenin", "a_fasores", "a_laplace",
+           "a_laplace_simbolico",
            "a_dos_puertos",
            "a_diodo_tramos", "transformacion", "pasos"]
