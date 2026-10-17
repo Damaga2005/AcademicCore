@@ -320,6 +320,19 @@ def equivalente_simbolico(circuito: Circuit, positivo: str, negativo: str,
     return InformeSimbolico("SOLVED", expr, texto(expr), tuple(pasos), comprobacion, valor)
 
 
+def _junta(a: tuple, b: tuple) -> tuple:
+    """Los pasos de las dos reducciones, sin repetir el mismo hecho dos veces.
+
+    La fuente que **excita** el divisor se aparta en las dos reducciones (`Z1` y
+    `Z2`), así que su paso sale idéntico en ambas y se muestra una sola vez.
+    """
+    out = list(a)
+    for p in b:
+        if p not in out:
+            out.append(p)
+    return tuple(out)
+
+
 def funcion_transferencia(circuito: Circuit, entrada: str, salida: str, comun: str,
                           simbolos: dict | None = None) -> InformeSimbolico:
     """``H(s) = V_salida/V_entrada`` para un **divisor** (Z1 serie, Z2 a común).
@@ -345,8 +358,8 @@ def funcion_transferencia(circuito: Circuit, entrada: str, salida: str, comun: s
         # La fórmula del divisor es una hipótesis: si el motor la desmiente, se declara.
         return InformeSimbolico("UNSUPPORTED", None,
                                 f"la red no se comporta como un divisor: {comprobacion}",
-                                tuple(pasos1) + tuple(pasos2))
-    return InformeSimbolico("SOLVED", h, texto(h), tuple(pasos1) + tuple(pasos2), comprobacion)
+                                _junta(pasos1, pasos2))
+    return InformeSimbolico("SOLVED", h, texto(h), _junta(pasos1, pasos2), comprobacion)
 
 
 def _poda(bordes: list, rp: str, rn: str) -> list:

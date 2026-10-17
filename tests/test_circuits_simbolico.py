@@ -305,6 +305,13 @@ def test_la_fuente_de_entrada_se_aparta_no_se_anula():
     assert not any(p.regla == "fuente de tensión a corto" for p in r.pasos)
 
 
+def test_el_paso_de_la_excitacion_sale_una_vez():
+    # la fuente se aparta en las dos reducciones (Z1 y Z2): un hecho, un paso
+    r = _h(_divisor_rc())
+    excit = [p for p in r.pasos if p.regla == "excitación"]
+    assert len(excit) == 1
+
+
 def test_el_divisor_resistivo_es_el_ganador_de_tension():
     c = _c(_r("R1", "2 kohm", "in", "out"), _r("R2", "3 kohm", "out", "0"))
     r = _h(c)
