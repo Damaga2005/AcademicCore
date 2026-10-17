@@ -1,6 +1,6 @@
 # Catálogo maestro de cobertura de Laboratorios
 
-Fecha: 2026-10-01
+Fecha de revisión documental: 2026-10-18 (versión base: 2026-10-01)
 
 Este documento establece el nivel de exhaustividad obligatorio para los cinco laboratorios de AcademicCore. Su objetivo es evitar el patrón detectado en trigonometría: un documento puede declarar un área amplia sin haber descompuesto todas sus familias, casos límite, verificaciones y criterios de completitud.
 
@@ -1322,3 +1322,8 @@ Encontró dos bugs reales que ninguna otra prueba veía:
 - **El bucle de Taylor leía el término de orden k con la derivada de orden k+1**
   mientras el coeficiente salía como recíproco. Dos fallos que se cancelaban, que
   es la razón por la que todo valor intermedio parecía plausible.
+
+
+## 6. Revisión documental del 2026-10-18
+
+La revisión detectó documentación de estado que debe reconciliarse con la evidencia ejecutable: MathLab enumera 121 calculadoras, mientras el gate fechado el 2026-10-09 certifica 80 operaciones registradas en aquella ejecución; SignalsLab conserva un recuento de 91 tests fechado el 2026-10-16 pese a los cambios/integración registrados el 2026-10-17. Estos números son históricos, no resultados de CI actuales. Antes de elevar un bloque a **CERTIFICADO**, repetir las suites y gates sobre el commit que se pretende certificar y actualizar aquí el recuento, fecha y alcance exactos. Esta revisión no modifica el estado de Circuitos.
