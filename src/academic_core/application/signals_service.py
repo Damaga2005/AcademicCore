@@ -155,6 +155,26 @@ from academic_core.domain.engineering.signals.trs_digital import (
     get_constellation_ideal_points,
     simulate_noisy_constellation,
 )
+from academic_core.domain.engineering.signals.rf_lines import (
+    DoubleStubReport,
+    SMatrix,
+    SParameterSweep,
+    SingleStubReport,
+    StubSolution,
+    calculate_propagation_constant,
+    calculate_return_loss_db,
+    calculate_vswr,
+    calculate_wavelength,
+    cascade_s_matrices,
+    export_touchstone_s2p,
+    input_impedance_line,
+    load_reflection_coefficient,
+    parse_touchstone_s2p,
+    reflection_at_distance,
+    simulate_stub_matched_network,
+    solve_double_stub_matching,
+    solve_single_stub_matching,
+)
 from academic_core.logging_config import get_logger
 
 logger = get_logger("academic_core.application.signals")
@@ -785,6 +805,121 @@ class SignalsService:
     def trs_ber_curve(kind: ModulationKind, eb_n0_range_db: Sequence[float]) -> List[float]:
         """Calculate complete BER waterfall curve over range of Eb/N0."""
         return compute_ber_curve(kind=kind, eb_n0_range_db=eb_n0_range_db)
+
+    # -----------------------------------------------------------------------
+    # RF, Transmission Lines, Stub Matching & S-Parameters (.s2p)
+    # -----------------------------------------------------------------------
+
+    @staticmethod
+    def trs_rf_wavelength(f_hz: float, vp: float = 299792458.0) -> float:
+        """Calculate wavelength lambda = vp / f (meters)."""
+        return calculate_wavelength(f_hz=f_hz, vp=vp)
+
+    @staticmethod
+    def trs_rf_reflection(z_load: complex, z0: float = 50.0) -> Tuple[complex, float, float]:
+        """Calculate load reflection coefficient Gamma, VSWR, and Return Loss (dB)."""
+        gamma = load_reflection_coefficient(z_load=z_load, z0=z0)
+        vswr_val = calculate_vswr(gamma)
+        rl_db = calculate_return_loss_db(gamma)
+        return gamma, vswr_val, rl_db
+
+    @staticmethod
+    def trs_rf_input_impedance(
+        z_load: complex,
+        z0: float,
+        f_hz: float,
+        distance_m: float,
+        vp: float = 299792458.0,
+        alpha_db_m: float = 0.0,
+    ) -> complex:
+        """Calculate input impedance of transmission line section."""
+        gamma_prop = calculate_propagation_constant(f_hz=f_hz, vp=vp, alpha_db_m=alpha_db_m)
+        return input_impedance_line(z_load=z_load, z0=z0, gamma_prop=gamma_prop, distance_m=distance_m)
+
+    @staticmethod
+    def trs_rf_single_stub(
+        z_load: complex,
+        z0: float = 50.0,
+        f_hz: float = 1e9,
+        vp: float = 299792458.0,
+        topology: str = "shunt",
+        stub_type: str = "short",
+    ) -> SingleStubReport:
+        """Solve single-stub impedance matching network."""
+        return solve_single_stub_matching(
+            z_load=z_load,
+            z0=z0,
+            f_hz=f_hz,
+            vp=vp,
+            topology=topology,
+            stub_type=stub_type,
+        )
+
+    @staticmethod
+    def trs_rf_double_stub(
+        z_load: complex,
+        z0: float = 50.0,
+        f_hz: float = 1e9,
+        vp: float = 299792458.0,
+        spacing_lambda: float = 0.375,
+        stub_type: str = "short",
+    ) -> DoubleStubReport:
+        """Solve double-stub impedance matching network."""
+        return solve_double_stub_matching(
+            z_load=z_load,
+            z0=z0,
+            f_hz=f_hz,
+            vp=vp,
+            spacing_lambda=spacing_lambda,
+            stub_type=stub_type,
+        )
+
+    @staticmethod
+    def trs_rf_simulate_stub_network(
+        f_start_hz: float,
+        f_stop_hz: float,
+        n_points: int,
+        z_load: complex,
+        z0: float,
+        vp: float,
+        solution: StubSolution,
+        topology: str = "shunt",
+        stub_type: str = "short",
+    ) -> SParameterSweep:
+        """Simulate broadband S-parameters for stub matched network."""
+        return simulate_stub_matched_network(
+            f_start_hz=f_start_hz,
+            f_stop_hz=f_stop_hz,
+            n_points=n_points,
+            z_load=z_load,
+            z0=z0,
+            vp=vp,
+            solution=solution,
+            topology=topology,
+            stub_type=stub_type,
+        )
+
+    @staticmethod
+    def trs_rf_parse_s2p(content: str) -> SParameterSweep:
+        """Parse Touchstone v1.1 2-port (.s2p) file."""
+        return parse_touchstone_s2p(content=content)
+
+    @staticmethod
+    def trs_rf_export_s2p(
+        sweep: SParameterSweep,
+        freq_unit: str = "GHZ",
+        format_type: str = "DB",
+        r_ref: float = 50.0,
+        comment_header: str = "",
+    ) -> str:
+        """Export SParameterSweep to Touchstone v1.1 2-port (.s2p) format."""
+        return export_touchstone_s2p(
+            sweep=sweep,
+            freq_unit=freq_unit,
+            format_type=format_type,
+            r_ref=r_ref,
+            comment_header=comment_header,
+        )
 
 
 
