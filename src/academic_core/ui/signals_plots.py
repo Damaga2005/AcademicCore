@@ -3859,6 +3859,258 @@ class AudioSpectrumPlotWidget(QWidget):
 
 
 # ---------------------------------------------------------------------------
+# 20. HarmonicBarPlotWidget (Fourier Series Harmonic Magnitudes & Phases)
+# ---------------------------------------------------------------------------
+
+class HarmonicBarPlotWidget(QWidget):
+    """Bar chart displaying harmonic amplitudes |c_k| with Parseval energy callout."""
+
+    def __init__(self, title: str = "Distribución Espectral de Armónicos |c_k|", parent: Optional[QWidget] = None):
+        super().__init__(parent)
+        self.title = title
+        self.harmonics: List[Tuple[int, float, float]] = []  # (k, freq_hz, magnitude)
+        self.a0: float = 0.0
+        self.f0: float = 440.0
+        self.total_energy: float = 1.0
+        self.setMinimumHeight(180)
+        self.setAccessibleName(title)
+
+    def set_harmonics(
+        self,
+        harmonics: Sequence[Tuple[int, float, float]],
+        a0: float = 0.0,
+        f0: float = 440.0,
+        title: Optional[str] = None,
+    ) -> None:
+        if title:
+            self.title = title
+        self.harmonics = list(harmonics)
+        self.a0 = a0
+        self.f0 = f0
+        self.total_energy = a0 * a0 + sum(0.5 * m * m for _, _, m in self.harmonics)
+        self.update()
+
+    def paintEvent(self, _event) -> None:  # noqa: N802
+        p = QPainter(self)
+        p.setRenderHint(QPainter.RenderHint.Antialiasing)
+        p.setRenderHint(QPainter.RenderHint.TextAntialiasing)
+        tk = current_tokens()
+
+        w, h = self.width(), self.height()
+        p.fillRect(QRectF(0, 0, w, h), QColor(tk.card))
+        p.setPen(QPen(QColor(tk.hairline), 1))
+        p.setBrush(Qt.BrushStyle.NoBrush)
+        p.drawRoundedRect(QRectF(0.5, 0.5, w - 1.0, h - 1.0), 6.0, 6.0)
+
+        # Title
+        p.setFont(QFont(p.font().family(), 9, QFont.Weight.Bold))
+        p.setPen(QColor(tk.ink))
+        p.drawText(QRectF(12, 6, w - 24, 22), int(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter), self.title)
+
+        # Callout: fundamental frequency f0 and Parseval power
+        p.setFont(QFont(p.font().family(), 8, QFont.Weight.Bold))
+        p.setPen(QColor("#8ab4f8"))
+        p.drawText(QRectF(w - 240, 6, 228, 22), int(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter), f"f0 = {self.f0:.1f} Hz | P_total = {self.total_energy:.3f} W")
+
+        ml, mr, mt, mb = 45, 20, 32, 28
+        pw = max(10, w - ml - mr)
+        ph = max(10, h - mt - mb)
+
+        p.fillRect(QRectF(ml, mt, pw, ph), QColor("#121318"))
+        p.setPen(QPen(QColor(tk.hairline), 1))
+        p.drawRect(QRectF(ml, mt, pw, ph))
+
+        if not self.harmonics:
+            return
+
+        max_mag = max([m for _, _, m in self.harmonics] + [abs(self.a0), 0.1])
+        n_bars = len(self.harmonics)
+        col_w = pw / float(max(1, n_bars))
+        bar_w = max(2.0, col_w * 0.7)
+
+        # Draw grid lines: 25%, 50%, 75%, 100%
+        p.setFont(QFont(p.font().family(), 7))
+        for frac in [0.25, 0.5, 0.75, 1.0]:
+            gy = mt + ph - frac * ph
+            p.setPen(QPen(QColor("#2c2d33"), 1, Qt.PenStyle.DashLine))
+            p.drawLine(QPointF(ml, gy), QPointF(ml + pw, gy))
+            p.setPen(QColor("#9aa0a6"))
+            p.drawText(QRectF(ml - 38, gy - 6, 32, 12), int(Qt.AlignmentFlag.AlignRight), f"{frac * max_mag:.2f}")
+
+        for i, (k, freq_hz, mag) in enumerate(self.harmonics):
+            cx = ml + (i + 0.5) * col_w
+            bh = max(1.0, (mag / max_mag) * ph)
+            by = mt + ph - bh
+
+            # Alternate bar colors for odd/even harmonics
+            bar_color = QColor("#8ab4f8") if (k % 2 == 1) else QColor("#81c995")
+            p.fillRect(QRectF(cx - bar_w / 2.0, by, bar_w, bh), bar_color)
+            p.setPen(QPen(QColor("#ffffff"), 0.8))
+            p.drawRect(QRectF(cx - bar_w / 2.0, by, bar_w, bh))
+
+            # Amplitude on top if bar is wide enough
+            if col_w > 18 and mag > 0.05:
+                p.setFont(QFont(p.font().family(), 6.5))
+                p.setPen(QColor("#ffffff"))
+                p.drawText(QRectF(cx - col_w / 2.0, by - 11, col_w, 10), int(Qt.AlignmentFlag.AlignCenter), f"{mag:.2f}")
+
+            # Harmonic index label below
+            p.setFont(QFont(p.font().family(), 7))
+            p.setPen(QColor("#9aa0a6"))
+            p.drawText(QRectF(cx - col_w / 2.0, mt + ph + 4, col_w, 14), int(Qt.AlignmentFlag.AlignCenter), f"{k}")
+
+
+# ---------------------------------------------------------------------------
+# 21. GibbsOscilloscopeWidget (Gibbs Phenomenon & Lanczos Smoothing Display)
+# ---------------------------------------------------------------------------
+
+class GibbsOscilloscopeWidget(QWidget):
+    """Oscilloscope visualizing Gibbs phenomenon ripple, peak overshoot, and Lanczos smoothing."""
+
+    def __init__(self, title: str = "Fenómeno de Gibbs: Rizado y Aproximación σ de Lanczos", parent: Optional[QWidget] = None):
+        super().__init__(parent)
+        self.title = title
+        self.t_points: List[float] = []
+        self.y_truncated: List[float] = []
+        self.y_smoothed: List[float] = []
+        self.y_ideal: List[float] = []
+        self.peak_t: float = 0.0
+        self.peak_val: float = 1.0
+        self.nominal_plateau: float = 1.0
+        self.overshoot_pct: float = 8.95
+        self.num_harmonics_K: int = 15
+        self.setMinimumHeight(200)
+        self.setAccessibleName(title)
+
+    def set_data(
+        self,
+        t_points: Sequence[float],
+        y_truncated: Sequence[float],
+        y_smoothed: Optional[Sequence[float]] = None,
+        y_ideal: Optional[Sequence[float]] = None,
+        peak_t: float = 0.0,
+        peak_val: float = 1.089,
+        nominal_plateau: float = 1.0,
+        overshoot_pct: float = 8.95,
+        num_harmonics_K: int = 15,
+        title: Optional[str] = None,
+    ) -> None:
+        if title:
+            self.title = title
+        self.t_points = list(t_points)
+        self.y_truncated = list(y_truncated)
+        self.y_smoothed = list(y_smoothed) if y_smoothed is not None else []
+        self.y_ideal = list(y_ideal) if y_ideal is not None else []
+        self.peak_t = peak_t
+        self.peak_val = peak_val
+        self.nominal_plateau = nominal_plateau
+        self.overshoot_pct = overshoot_pct
+        self.num_harmonics_K = num_harmonics_K
+        self.update()
+
+    def paintEvent(self, _event) -> None:  # noqa: N802
+        p = QPainter(self)
+        p.setRenderHint(QPainter.RenderHint.Antialiasing)
+        p.setRenderHint(QPainter.RenderHint.TextAntialiasing)
+        tk = current_tokens()
+
+        w, h = self.width(), self.height()
+        p.fillRect(QRectF(0, 0, w, h), QColor(tk.card))
+        p.setPen(QPen(QColor(tk.hairline), 1))
+        p.setBrush(Qt.BrushStyle.NoBrush)
+        p.drawRoundedRect(QRectF(0.5, 0.5, w - 1.0, h - 1.0), 6.0, 6.0)
+
+        # Title
+        p.setFont(QFont(p.font().family(), 9, QFont.Weight.Bold))
+        p.setPen(QColor(tk.ink))
+        p.drawText(QRectF(12, 6, w - 24, 22), int(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter), self.title)
+
+        # Badge: Overshoot percentage
+        p.setFont(QFont(p.font().family(), 8, QFont.Weight.Bold))
+        badge_color = QColor("#f28b82") if self.overshoot_pct > 3.0 else QColor("#81c995")
+        p.setPen(badge_color)
+        badge_txt = f"Sobreoscilación Gibbs: +{self.overshoot_pct:.2f}% (K = {self.num_harmonics_K})"
+        p.drawText(QRectF(w - 280, 6, 268, 22), int(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter), badge_txt)
+
+        ml, mr, mt, mb = 45, 20, 32, 26
+        pw = max(10, w - ml - mr)
+        ph = max(10, h - mt - mb)
+
+        p.fillRect(QRectF(ml, mt, pw, ph), QColor("#0d0e12"))
+        p.setPen(QPen(QColor(tk.hairline), 1))
+        p.drawRect(QRectF(ml, mt, pw, ph))
+
+        if not self.t_points or not self.y_truncated:
+            return
+
+        t_min = min(self.t_points)
+        t_max = max(self.t_points)
+        t_span = max(1e-9, t_max - t_min)
+
+        y_all = self.y_truncated + self.y_smoothed + self.y_ideal + [self.nominal_plateau * 1.15, -self.nominal_plateau * 1.15]
+        y_min = min(y_all)
+        y_max = max(y_all)
+        y_span = max(1e-9, y_max - y_min)
+
+        def sx(t_val: float) -> float:
+            return ml + ((t_val - t_min) / t_span) * pw
+
+        def sy(y_val: float) -> float:
+            return mt + ph - ((y_val - y_min) / y_span) * ph
+
+        # Zero line & Plateau reference line
+        y0_pos = sy(0.0)
+        p.setPen(QPen(QColor("#3c4043"), 1, Qt.PenStyle.DashLine))
+        p.drawLine(QPointF(ml, y0_pos), QPointF(ml + pw, y0_pos))
+
+        yp_pos = sy(self.nominal_plateau)
+        p.setPen(QPen(QColor("#5f6368"), 1, Qt.PenStyle.DotLine))
+        p.drawLine(QPointF(ml, yp_pos), QPointF(ml + pw, yp_pos))
+
+        p.setFont(QFont(p.font().family(), 7))
+        p.setPen(QColor("#9aa0a6"))
+        p.drawText(QRectF(ml + 4, yp_pos - 12, 100, 12), int(Qt.AlignmentFlag.AlignLeft), f"Meseta nominal (+{self.nominal_plateau:.2f})")
+
+        # Theoretical Gibbs bound line (+8.95%)
+        ygibbs = sy(self.nominal_plateau * 1.08949)
+        p.setPen(QPen(QColor("#f28b82"), 1, Qt.PenStyle.DashLine))
+        p.drawLine(QPointF(ml, ygibbs), QPointF(ml + pw, ygibbs))
+        p.setPen(QColor("#f28b82"))
+        p.drawText(QRectF(ml + pw - 150, ygibbs - 12, 146, 12), int(Qt.AlignmentFlag.AlignRight), "Límite Gibbs (+8.95%)")
+
+        # 1. Ideal waveform (translucent gray/white dashed)
+        if self.y_ideal:
+            p.setPen(QPen(QColor(255, 255, 255, 90), 1.2, Qt.PenStyle.DashLine))
+            pts_id = [QPointF(sx(t), sy(y)) for t, y in zip(self.t_points, self.y_ideal)]
+            for k in range(len(pts_id) - 1):
+                p.drawLine(pts_id[k], pts_id[k + 1])
+
+        # 2. Smoothed curve (green #81c995)
+        if self.y_smoothed:
+            p.setPen(QPen(QColor("#81c995"), 1.8))
+            pts_sm = [QPointF(sx(t), sy(y)) for t, y in zip(self.t_points, self.y_smoothed)]
+            for k in range(len(pts_sm) - 1):
+                p.drawLine(pts_sm[k], pts_sm[k + 1])
+
+        # 3. Truncated curve with Gibbs ringing (cyan #8ab4f8)
+        p.setPen(QPen(QColor("#8ab4f8"), 2.0))
+        pts_tr = [QPointF(sx(t), sy(y)) for t, y in zip(self.t_points, self.y_truncated)]
+        for k in range(len(pts_tr) - 1):
+            p.drawLine(pts_tr[k], pts_tr[k + 1])
+
+        # Peak indicator dot
+        if self.peak_t > 0:
+            px = sx(self.peak_t)
+            py = sy(self.peak_val)
+            p.setBrush(QBrush(QColor("#f28b82")))
+            p.setPen(QPen(QColor("#ffffff"), 1.5))
+            p.drawEllipse(QPointF(px, py), 4.0, 4.0)
+            p.setFont(QFont(p.font().family(), 7.5, QFont.Weight.Bold))
+            p.setPen(QColor("#f28b82"))
+            p.drawText(QRectF(px + 6, py - 14, 110, 14), int(Qt.AlignmentFlag.AlignLeft), f"Pico: {self.peak_val:.3f}")
+
+
+# ---------------------------------------------------------------------------
 # Standalone Vector SVG Generators for TRS Plots (Pure Python)
 # ---------------------------------------------------------------------------
 

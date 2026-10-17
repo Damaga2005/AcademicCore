@@ -75,6 +75,17 @@ from academic_core.domain.engineering.signals.audio_lab import (
     save_wav_file,
     write_wav_bytes,
 )
+from academic_core.domain.engineering.signals.fourier_synth import (
+    GIBBS_CONSTANT,
+    GIBBS_OVERSHOOT_PERCENT,
+    FourierSeriesSynthesizer,
+    GaborUncertaintyEngine,
+    GaborUncertaintyReport,
+    GibbsAnalysisReport,
+    HarmonicComponent,
+    SmoothingWindow,
+    WaveformPreset,
+)
 from academic_core.domain.engineering.signals.errors import SignalsError, SignalsStatus
 from academic_core.domain.engineering.signals.fir_design import (
     FIRDesignResult,
@@ -375,6 +386,16 @@ __all__ = [
     "DTMFStreamDecoder",
     "DTMFBurst",
     "AudioPlaybackService",
+    # Fourier Synthesizer & Gibbs
+    "GIBBS_CONSTANT",
+    "GIBBS_OVERSHOOT_PERCENT",
+    "FourierSeriesSynthesizer",
+    "GaborUncertaintyEngine",
+    "GaborUncertaintyReport",
+    "GibbsAnalysisReport",
+    "HarmonicComponent",
+    "SmoothingWindow",
+    "WaveformPreset",
 ]
 
 

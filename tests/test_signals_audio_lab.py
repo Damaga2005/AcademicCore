@@ -235,9 +235,10 @@ def test_signals_lab_tab11_ui_integration(qtbot, monkeypatch):
     qtbot.addWidget(panel)
     panel.resize(900, 650)
 
-    # 1. Verify Tab 11 exists
-    assert panel.tabs.count() == 11
+    # 1. Verify Tab 11 and 12 exist
+    assert panel.tabs.count() == 12
     assert "11. Laboratorio Acústico" in panel.tabs.tabText(10)
+    assert "12. Síntesis de Fourier" in panel.tabs.tabText(11)
     panel.tabs.setCurrentIndex(10)
 
     # 2. Test mode switching
