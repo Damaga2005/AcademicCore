@@ -1,10 +1,10 @@
 # Manual Técnico y Guía de Auditoría: Laboratorio de Circuitos Electrónicos (CIRCUITS_LAB)
 
 > **Estado**: EN IMPLEMENTACIÓN ACTIVA — CI-0 completa (6/6), CI-1 hecha (motor DC),
-> CI-2 en curso (olas 1–16), CI-8 en curso (olas 1–4), CI-4 olas 1–13, CI-3 olas 1–7,
+> CI-2 en curso (olas 1–16), CI-8 en curso (olas 1–4), CI-4 olas 1–13, CI-3 cerrada (olas 1–9; TR-S-2 de §13 fuera),
 > CI-5 (SPICE import/export y contraste opcional con ngspice).  
 > **Rama oficial**: `claude/circuits-continuacion`  
-> **Suite de pruebas**: 934/934 pruebas de circuitos (dominio, aplicación y UI) en verde (100 %)  
+> **Suite de pruebas**: 944/944 pruebas de circuitos (dominio, aplicación y UI) en verde (100 %)  
 > **Referencia académica**: Grado en Ingeniería Electrónica de Telecomunicación (UPC):
 > CCE (Componentes y Circuitos Electrónicos), AC (Análisis de Circuitos), DE (Dispositivos
 > Electrónicos), PSPICE (Simulación y Análisis mediante PSPICE), CA (Circuitos Analógicos),

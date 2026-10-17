@@ -1,5 +1,16 @@
 # Changelog
 
+## 2026-10-17 — Circuits CI-3 cerrada (olas 1–9)
+
+El dibujo dinámico queda cerrado: 11 modos con sustituciones explicadas y
+comprobadas, vista simbólica del transformado (TR-S-1), grafo transformado
+completo de §6.4 (con `virtual_ground` y puertos de dos puertos), capas L0–L9,
+L10 (ruido) y L12 (anotaciones), y el solver independiente del grafo en DC lineal
+(T6-2). `TR-S-2` (vista de bloques para CT, §13) se declara fuera —pertenece a
+la fase de control.
+
+Batería de circuitos: **944/944** en verde.
+
 ## 2026-10-17 — Circuits CI-3 ola 9: T6-2, solver independiente del `TransformedGraph` (DC lineal)
 
 El `TransformedGraph` (ola 6) es un segundo camino: resolverlo por MNA sin pasar
