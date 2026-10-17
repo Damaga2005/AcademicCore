@@ -99,11 +99,34 @@ class Producto:
     der: object
 
 
+@dataclass(frozen=True, init=False)
+class Suma:
+    """Suma simbólica de dos ganancias/expresiones: ``izq + der``."""
+
+    izq: object
+    der: object
+
+    def __init__(self, izq=None, der=None, *, left=None, right=None):
+        if left is not None:
+            izq = left
+        if right is not None:
+            der = right
+        object.__setattr__(self, "izq", izq)
+        object.__setattr__(self, "der", der)
+
+    @property
+    def left(self):
+        return self.izq
+
+    @property
+    def right(self):
+        return self.der
+
+
 @dataclass(frozen=True)
 class Cociente:
     num: object
     den: object
-
 
 @dataclass(frozen=True)
 class Neg:
@@ -132,6 +155,9 @@ def texto_de(expr, prec: int) -> str:
     elif isinstance(expr, Paralelo):
         cuerpo = f"{texto_de(expr.izq, 2)}//{texto_de(expr.der, 2)}"
         p = 2
+    elif isinstance(expr, Suma):
+        cuerpo = f"{texto_de(expr.izq, 1)}+{texto_de(expr.der, 1)}"
+        p = 1
     elif isinstance(expr.der, Neg):
         # suma con signo: `a-b`, con `b` parentizado si es una suma
         cuerpo = f"{texto_de(expr.izq, 1)}-{texto_de(expr.der.x, 2)}"
@@ -163,6 +189,8 @@ def evalua(expr, valores: dict, convierte=Fraction):
         return evalua(expr.izq, valores, convierte) + evalua(expr.der, valores, convierte)
     if isinstance(expr, Producto):
         return evalua(expr.izq, valores, convierte) * evalua(expr.der, valores, convierte)
+    if isinstance(expr, Suma):
+        return evalua(expr.izq, valores, convierte) + evalua(expr.der, valores, convierte)
     if isinstance(expr, Cociente):
         d = evalua(expr.den, valores, convierte)
         if d == 0:
@@ -983,8 +1011,8 @@ def _comprueba_h(circuito: Circuit, entrada: str, salida: str, comun: str, h,
 
 __all__ = [
     "Cociente", "InformeBarrido", "InformeSimbolico", "Neg", "PUNTOS_S",
-    "Paralelo", "Paso", "Producto", "PuntoBarrido", "Serie", "TOLERANCIA_FASOR",
-    "TOPE_SIMBOLOS", "Valor", "barrido_frecuencia", "contraste_frecuencia",
-    "equivalente_simbolico", "evalua", "funcion_transferencia", "simbolos_de",
-    "texto", "texto_de",
+    "Paralelo", "Paso", "Producto", "PuntoBarrido", "Serie", "Suma",
+    "TOLERANCIA_FASOR", "TOPE_SIMBOLOS", "Valor", "barrido_frecuencia",
+    "contraste_frecuencia", "equivalente_simbolico", "evalua",
+    "funcion_transferencia", "simbolos_de", "texto", "texto_de",
 ]

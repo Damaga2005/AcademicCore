@@ -1,5 +1,27 @@
 # Changelog
 
+## 2026-10-17 — TR-S-2 ola 2: regla de Mason + álgebra simbólica (Suma)
+
+Segundo camino del §4.12 para control (CT): la función de transferencia se
+obtiene por la regla de Mason sobre el grafo de flujo de señal (Coates) de la
+ola 1, y se certifica frente al transformado numérico en puntos reales de `s`.
+
+- **`domain/engineering/circuits/simbolico.py`**: nueva clase `Suma` (adición
+  simbólica de ganancias) con evaluación exacta en `s` real, integrada en
+  `texto`, `evalua` y `simbolos_de`. `Producto`/`Cociente` ya cubrían
+  multiplicación y división.
+- **`domain/engineering/circuits/diagrama_bloques.py`**: nueva función
+  `funcion_transferencia(diagrama, entrada, salida)` que arma la matriz nodal
+  de admitancias a partir de las ramas del grafo (las de ganancia negativa son
+  las admitancias de los elementos), elimina el nodo de referencia
+  (`0`/`GND`) y resuelve por Cramer —equivalente a la regla de Mason—,
+  devolviendo un `simbolico.Expr`. Verificada contra el MNA exacto en los
+  puntos reales de `s` (RC, RL y otros).
+- **`tests/test_trs2_ola2.py`**: verificación de `Suma` y de Mason frente al
+  transformado numérico.
+
+Batería de circuitos: **1089/1089** en verde (incluye ola 1 y la anterior).
+
 ## 2026-10-17 — Circuits CI-3 cerrada (olas 1–9)
 
 El dibujo dinámico queda cerrado: 11 modos con sustituciones explicadas y
