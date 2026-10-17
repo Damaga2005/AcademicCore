@@ -322,11 +322,13 @@ class SchematicView(QWidget):
         self.read_only = False                     # the transform view draws but does not edit
         self.highlights: dict[str, str] = {}       # ref -> changed|new|removed (transform view)
         self.ghosts: list = []                     # [(ctype, pos, ref, reason)] drawn faint (L6)
+        self.anotaciones: list = []                # anotaciones del usuario (L12, §6.3)
         self.layers: dict[str, bool] = {           # toggleable drawing layers (§6.8.1)
             "esquema": True, "valores": True, "redes": True,
             "sustituciones": True, "fantasmas": False,
             "resultados": True, "region": True, "hipotesis": True,
             "puertos": True, "potencia": False, "fase": True,
+            "ruido": False, "anotaciones": True,
         }
         self.capas: dict = {}                      # datos por capa del paso (L3/L4/L7/L8/L9/L11)
         self._anim: dict | None = None             # morph: fundido del elemento sustituido
@@ -376,6 +378,15 @@ class SchematicView(QWidget):
         """Refs of the current step (``ref -> role``) and the ghosts it left (L5/L6)."""
         self.highlights = dict(highlights or {})
         self.ghosts = list(ghosts or [])
+        self.update()
+
+    def set_anotaciones(self, anotaciones: list | None = None) -> None:
+        """Anotaciones del usuario que dibuja la capa L12 (§6.3).
+
+        Cada una es ``{kind, anchor, data}`` con ``kind`` en ``text`` / ``arrow``
+        / ``region`` / ``probe`` / ``note``. Solo **dibujo**: no toca el circuito.
+        """
+        self.anotaciones = list(anotaciones or [])
         self.update()
 
     def set_layers(self, **layers) -> None:
@@ -953,6 +964,16 @@ class SchematicView(QWidget):
                     at = self.to_px(x, y) + QPointF(self.u * 1.1, self.u * 1.9)
                     p.setPen(dim)
                     p.drawText(at, cap["potencia"][ref])
+        if self.layers["ruido"] and cap.get("ruido"):
+            # L10 (§6.8.1): contribución de ruido por fuente; solo M11 la llena.
+            p.setFont(label_font)
+            for c in self.circuit.components:
+                ref = c.ref.upper()
+                if ref in cap["ruido"] and ref in self.layout:
+                    x, y, _rot = self.layout[ref]
+                    at = self.to_px(x, y) + QPointF(-self.u * 1.4, self.u * 2.4)
+                    p.setPen(QColor(tk.warning_ink))
+                    p.drawText(at, cap["ruido"][ref])
         if self.layers["puertos"] and cap.get("puertos"):
             p.setFont(label_font)
             for net in cap["puertos"]:
@@ -980,6 +1001,9 @@ class SchematicView(QWidget):
                 p.setPen(dim)
                 fm = p.fontMetrics()
                 p.drawText(self.width() - fm.horizontalAdvance(txt) - 8, 16, txt)
+        if self.layers["anotaciones"] and self.anotaciones:
+            self._pinta_anotaciones(p, label_font, accent,
+                                    QColor(tk.warning_ink))
         # wire being drawn / component about to be placed
         if self._wire_from and self._wire_from in pins:
             p.setPen(QPen(accent, 1.6, Qt.PenStyle.DashLine))
@@ -1020,6 +1044,54 @@ class SchematicView(QWidget):
             p.drawRect(QRectF(vx, vy, vw, vh))
             p.restore()
         p.end()
+
+    def _pinta_anotaciones(self, p, font, accent, aviso) -> None:
+        """Dibuja las anotaciones del usuario (L12, §6.3): texto, flechas, regiones.
+
+        Nunca solo color: la flecha lleva punta y la región va punteada, así que
+        se leen también en escala de grises (§17 accesibilidad).
+        """
+        def punto(v) -> bool:
+            return (isinstance(v, (list, tuple)) and len(v) == 2
+                    and all(isinstance(n, (int, float)) for n in v))
+
+        p.setFont(font)
+        for a in self.anotaciones:
+            if not isinstance(a, dict):
+                continue
+            kind = str(a.get("kind", "")).lower()
+            datos = a.get("data") or {}
+            if kind == "region":
+                pts = datos.get("puntos") or []
+                if len(pts) >= 3 and all(punto(x) for x in pts):
+                    p.setPen(QPen(aviso, 1.6, Qt.PenStyle.DashLine))
+                    p.setBrush(QColor(aviso.red(), aviso.green(), aviso.blue(), 28))
+                    p.drawPolygon(QPolygonF([self.to_px(*x) for x in pts]))
+                    p.setBrush(Qt.BrushStyle.NoBrush)
+                    txt = str(datos.get("texto", ""))
+                    if txt:
+                        p.setPen(aviso)
+                        p.drawText(self.to_px(*pts[0]) + QPointF(4, -4), txt)
+            elif kind == "arrow":
+                a0, b0 = datos.get("a"), datos.get("b")
+                if punto(a0) and punto(b0):
+                    pa, pb = self.to_px(*a0), self.to_px(*b0)
+                    p.setPen(QPen(accent, 2.0))
+                    p.drawLine(pa, pb)
+                    ang = math.atan2(pb.y() - pa.y(), pb.x() - pa.x())
+                    largo = max(6.0, self.u * 0.9)
+                    for s in (1.0, -1.0):
+                        tip = QPointF(pb.x() - largo * math.cos(ang - s * 0.42),
+                                      pb.y() - largo * math.sin(ang - s * 0.42))
+                        p.drawLine(pb, tip)
+                    txt = str(datos.get("texto", ""))
+                    if txt:
+                        p.drawText((pa + pb) / 2 + QPointF(4, -6), txt)
+            else:  # text / note / probe
+                ancla = a.get("anchor")
+                if punto(ancla):
+                    p.setPen(aviso if kind == "probe" else accent)
+                    p.drawText(self.to_px(*ancla), str(datos.get("texto", "")))
 
     # -- mouse -----------------------------------------------------------------------------------
     def mousePressEvent(self, e) -> None:  # noqa: N802 - Qt override
@@ -1360,7 +1432,9 @@ LAYER_LABELS = (
     ("hipotesis", "L7 Hipótesis", True),
     ("puertos", "L8 Puertos", True),
     ("potencia", "L9 Potencia", False),
+    ("ruido", "L10 Ruido", False),
     ("fase", "L11 Fase", True),
+    ("anotaciones", "L12 Anotaciones", True),
 )
 SPEEDS = (("0,5×", 0.5), ("1×", 1.0), ("2×", 2.0))
 REPRODUCCION = (("Manual", "manual"), ("Automática", "auto"),

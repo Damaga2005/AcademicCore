@@ -26,6 +26,10 @@ from academic_core.domain.engineering.circuits.contrato import (
 FORMATO = "circuits/1"
 SCHEMA = 1
 
+#: Tipos de anotación del esquema (§6.3 L12): texto, flecha, región, sonda o
+#: nota. Una anotación es **dibujo**: no cambia lo que se simula.
+ANOTACION_KINDS = ("text", "arrow", "region", "probe", "note")
+
 
 @dataclass
 class EsquemaEntry:
@@ -58,6 +62,9 @@ class SchematicDoc:
     #: Uniones explícitas (§6.3b): `[[x, y], …]`, los puntos donde dos o más
     #: tramos se juntan de verdad. Un cruce sin punto **no** conecta.
     junctions: list = field(default_factory=list)
+    #: Anotaciones del usuario (§6.3 L12): `{kind, anchor, data}` con `kind` en
+    #: `ANOTACION_KINDS`. Solo dibujo: no cambian lo que se simula.
+    anotaciones: list = field(default_factory=list)
     analisis: list = field(default_factory=list)
     modo_dibujo: str = ""
     etiquetas: list = field(default_factory=list)
@@ -93,6 +100,7 @@ class SchematicDoc:
             if (c.tipo or "").upper() == BLOCK:
                 fallos.extend(_valida_bloque_entry(c))
         fallos.extend(_valida_geometria(self.cables, self.junctions))
+        fallos.extend(_valida_anotaciones(self.anotaciones))
         nombres = [str(b.get("nombre", "")) for b in self.bloques
                    if isinstance(b, dict)]
         if len(nombres) != len(self.bloques):
@@ -139,6 +147,10 @@ class SchematicDoc:
             # su digest de dibujo byte a byte como antes de A4.
             partes.append("cables|" + json.dumps(self.cables, sort_keys=True))
             partes.append("uniones|" + json.dumps(self.junctions, sort_keys=True))
+        if self.anotaciones:
+            # Como los cables: las anotaciones solo cuentan cuando existen.
+            partes.append("anotaciones|" + json.dumps(self.anotaciones,
+                                                       sort_keys=True))
         return "sha256:" + hashlib.sha256(
             "\n".join(partes).encode()).hexdigest()[:16]
 
@@ -174,6 +186,9 @@ class SchematicDoc:
             # Igual que los bloques: las uniones solo aparecen cuando existen
             # (§6.3b); un esquema sin cables reserializa como siempre.
             doc["junctions"] = self.junctions
+        if self.anotaciones:
+            # Idem (L12): las anotaciones solo aparecen cuando existen.
+            doc["annotations"] = self.anotaciones
         return json.dumps(doc, ensure_ascii=False, sort_keys=True, indent=1)
 
     @classmethod
@@ -198,6 +213,7 @@ class SchematicDoc:
                   modelos=doc.get("modelos", []),
                   cables=doc.get("cables", []),
                   junctions=doc.get("junctions", []),
+                  anotaciones=list(doc.get("annotations", [])),
                   analisis=doc.get("analisis", []),
                   modo_dibujo=doc.get("modo_dibujo", ""),
                   etiquetas=doc.get("etiquetas", []),
@@ -343,6 +359,43 @@ def _valida_geometria(cables: list, junctions: list) -> list[str]:
     return fallos
 
 
+def _es_punto(v) -> bool:
+    """¿Es `[x, y]` con enteros?"""
+    return (isinstance(v, (list, tuple)) and len(v) == 2
+            and all(isinstance(n, int) for n in v))
+
+
+def _valida_anotaciones(anotaciones: list) -> list[str]:
+    """Chequeos de forma de las anotaciones del usuario (§6.3, L12)."""
+    fallos = []
+    for i, a in enumerate(anotaciones):
+        if not isinstance(a, dict):
+            fallos.append(f"anotación {i}: no es un objeto")
+            continue
+        kind = str(a.get("kind", "")).lower()
+        if kind not in ANOTACION_KINDS:
+            fallos.append(f"anotación {i}: kind {kind!r} no es {ANOTACION_KINDS}")
+            continue
+        if "anchor" in a and not _es_punto(a["anchor"]):
+            fallos.append(f"anotación {i}: anchor no es [x, y] enteros")
+        datos = a.get("data", {})
+        if not isinstance(datos, dict):
+            fallos.append(f"anotación {i}: data no es un objeto")
+            continue
+        if kind in ("text", "note", "probe"):
+            if not str(datos.get("texto", "")).strip():
+                fallos.append(f"anotación {i}: texto vacío")
+        elif kind == "arrow":
+            if not _es_punto(datos.get("a")) or not _es_punto(datos.get("b")):
+                fallos.append(f"anotación {i}: flecha sin 'a' y 'b' [x, y]")
+        elif kind == "region":
+            puntos = datos.get("puntos")
+            if not (isinstance(puntos, list) and len(puntos) >= 3
+                    and all(_es_punto(p) for p in puntos)):
+                fallos.append(f"anotación {i}: región con menos de 3 puntos")
+    return fallos
+
+
 def _valida_bloque_entry(c: EsquemaEntry) -> list[str]:
     """Chequeos de forma de una instancia de bloque en `circuits/1`."""
     fallos = []
@@ -361,4 +414,4 @@ def _valida_bloque_entry(c: EsquemaEntry) -> list[str]:
     return fallos
 
 
-__all__ = ["FORMATO", "SCHEMA", "EsquemaEntry", "SchematicDoc"]
+__all__ = ["FORMATO", "SCHEMA", "ANOTACION_KINDS", "EsquemaEntry", "SchematicDoc"]

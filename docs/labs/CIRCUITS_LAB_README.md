@@ -1,10 +1,10 @@
 # Manual Técnico y Guía de Auditoría: Laboratorio de Circuitos Electrónicos (CIRCUITS_LAB)
 
 > **Estado**: EN IMPLEMENTACIÓN ACTIVA — CI-0 completa (6/6), CI-1 hecha (motor DC),
-> CI-2 en curso (olas 1–16), CI-8 en curso (olas 1–4), CI-4 olas 1–13, CI-3 olas 1–6,
+> CI-2 en curso (olas 1–16), CI-8 en curso (olas 1–4), CI-4 olas 1–13, CI-3 olas 1–7,
 > CI-5 (SPICE import/export y contraste opcional con ngspice).  
 > **Rama oficial**: `claude/circuits-continuacion`  
-> **Suite de pruebas**: 902/902 pruebas de circuitos (dominio, aplicación y UI) en verde (100 %)  
+> **Suite de pruebas**: 934/934 pruebas de circuitos (dominio, aplicación y UI) en verde (100 %)  
 > **Referencia académica**: Grado en Ingeniería Electrónica de Telecomunicación (UPC):
 > CCE (Componentes y Circuitos Electrónicos), AC (Análisis de Circuitos), DE (Dispositivos
 > Electrónicos), PSPICE (Simulación y Análisis mediante PSPICE), CA (Circuitos Analógicos),
@@ -341,6 +341,8 @@ divergir del motor numérico. Un control **circular** se detecta y se declara (`
 - `familia(...)`: la familia §6.5/§6.6 del modo (`M2a`…), o `""` si no existe.
 - `grafo(...)`: el **grafo transformado completo** de §6.4 del modo (delega en `grafo_transformado`,
   CI-3 ola 6).
+- `ruido_de(...)`: normaliza la contribución de ruido por fuente (L10, §6.8.1) a `{ref: texto}`. El
+  enganche de datos de la capa; hoy ningún modo la calcula (M11, CI-9).
 
 ### 2.29 `editor.py` — Dominio del editor: historial, selección y DRC (§7)
 
@@ -360,7 +362,9 @@ divergir del motor numérico. Un control **circular** se detecta y se declara (`
 ### 2.30 `schematic.py` — Esquema `circuits/1` (Anexo B.1)
 
 - **`EsquemaEntry`**: un componente del esquema (el `pos` puede ser `None`: auto-coloca CI-4).
-- **`SchematicDoc`**: el documento de esquema.
+- **`SchematicDoc`**: el documento de esquema. Lleva `anotaciones` (§6.3, L12: texto, flechas, regiones del
+  usuario) como clave `annotations` del `circuits/1`, **solo dibujo** (no cambia lo que se simula).
+- **`ANOTACION_KINDS`**: los tipos de anotación admitidos (`text`, `arrow`, `region`, `probe`, `note`).
 
 ### 2.31 `bloques.py` — Hojas y bloques: una hoja con interfaz de pines vista como símbolo (§7.7)
 
@@ -940,6 +944,18 @@ Cada uno está cerrado con su gate en `docs/gates/`.
     **vacío**. Y lo que no entra —`virtual_ground`, puertos de dos puertos, `equations` por paso y el
     solver propio del grafo (**T6-2**)— se **declara**, no se rellena.
 
+### 7.8 Capas que faltaban (CI-3, ola 7)
+
+27. **L10 es una capa sin solver.** El ruido es hoy especificación y parser de ngspice (CI-9); no existe
+    el modo M11 que lo resuelva. La capa se implementa igual (checkbox «L10 Ruido», OFF por defecto) y
+    su enganche de datos —`dibujo.ruido_de` y `capas["ruido"]` en el paso de resultado, vacío por
+    defecto—, de modo que cuando llegue M11 solo tenga que llenar el mapa. Ningún modo lo emite hoy y
+    así se comprueba.
+28. **L12 son anotaciones del documento, no del cálculo.** `SchematicDoc.anotaciones` (clave
+    `annotations` del `circuits/1`) guarda texto, flechas y regiones del usuario; son **dibujo**: no
+    cambian lo que se simula, así que no entran en el digest funcional (solo en el de dibujo). El lienzo
+    las dibuja por defecto (ON) y el usuario las crea/edita como datos del esquema.
+
 ---
 
 ## 8. Especificación Maestra y Documentos de Gate
@@ -949,7 +965,7 @@ Cada uno está cerrado con su gate en `docs/gates/`.
 - **Gates de las olas** (en `docs/gates/`): `GATE-CIRCUITS-LAB-CI2-8.md` … `GATE-CIRCUITS-LAB-CI2-16.md`
   (simbólico, Laplace, `H(jω)`, barrido y transformador `T`), `GATE-CIRCUITS-LAB-CI3-4.md` (modo `s`),
   `GATE-CIRCUITS-LAB-CI3-5.md` (vista simbólica), `GATE-CIRCUITS-LAB-CI3-6.md` (grafo transformado
-  completo), `GATE-CIRCUITS-LAB-CI5-NGSPICE.md` (contraste con
+  completo), `GATE-CIRCUITS-LAB-CI3-7.md` (capas L10/L12), `GATE-CIRCUITS-LAB-CI5-NGSPICE.md` (contraste con
   ngspice) y los gates de fase `GATE-F8A.md` … `GATE-F8Q-FINAL.md` de los motores reutilizados.
 - **Registro de cambios**: [`CHANGELOG.md`](../../CHANGELOG.md) — cada ola con su alcance, estados
   honestos y recuento de pruebas.

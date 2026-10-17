@@ -1224,11 +1224,24 @@ def grafo(circuito: Circuit, modo: str, **kw):
     return construye(circuito, modo, **kw)
 
 
+def ruido_de(contribuciones) -> dict:
+    """``{ref: texto}`` de la contribución de ruido de cada fuente (L10, §6.8.1).
+
+    La capa L10 solo la llena el modo **M11** (ruido), que hoy **no existe**
+    (solo hay especificación y parser de ngspice, CI-9): esto es el **enganche
+    de datos**, no un cálculo. Normaliza una lista ``[(ref, texto), …]`` o un
+    ``{ref: texto}`` a ``{ref: texto}`` sin inventar ninguna cantidad.
+    """
+    if isinstance(contribuciones, dict):
+        return {str(k): str(v) for k, v in contribuciones.items()}
+    return {str(ref): str(texto) for ref, texto in contribuciones}
+
+
 def _capas_resultado(modo: str, tr: Transformacion, kw: dict) -> dict:
     """Datos de capa del paso final (resultado/puertos/fase), según el modo."""
     capas: dict = {
         "resultados": {}, "potencia": {}, "region": {}, "hipotesis": [],
-        "puertos": [], "fase": {},
+        "puertos": [], "fase": {}, "ruido": {},
     }
     if modo in _MODOS_DC:
         res = _dc_resumen(tr.circuito)
@@ -1246,6 +1259,9 @@ def _capas_resultado(modo: str, tr: Transformacion, kw: dict) -> dict:
         det = (tr.datos or {}).get("ac", "")
         if det:
             capas["hipotesis"] = [f"✓ punto Q y AC: {det}"]
+    if kw.get("ruido"):
+        # L10 (§6.8.1): contribución de ruido por fuente, solo la llena M11.
+        capas["ruido"] = ruido_de(kw["ruido"])
     return capas
 
 
@@ -1304,4 +1320,4 @@ __all__ = ["MODOS", "LEYENDAS", "Sustitucion", "Transformacion", "Paso",
            "a_laplace_simbolico",
            "a_dos_puertos",
            "a_diodo_tramos", "transformacion", "pasos",
-           "familia", "grafo"]
+           "familia", "grafo", "ruido_de"]

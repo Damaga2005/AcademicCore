@@ -1,5 +1,14 @@
 # Changelog
 
+## 2026-10-17 — Circuits CI-3 ola 7: capas L10 (ruido) y L12 (anotaciones)
+
+Se cierran las dos capas de §6.8.1 que quedaban sin implementar, cada una con su verdad:
+
+- **L10 Ruido («contribución por fuente», solo M11).** No hay solver de ruido (CI-9/M11); la capa se implementa igual y su **enganche de datos** en el dominio (`dibujo.ruido_de` normaliza un `{ref: texto}` y el paso de resultado lleva siempre `capas["ruido"]`, vacío por defecto). El lienzo la pinta (checkbox «L10 Ruido», OFF por defecto) solo cuando llega un mapa. Ningún modo la emite hoy y así se comprueba.
+- **L12 Anotaciones (texto, flechas, regiones del usuario, §6.3).** `SchematicDoc.anotaciones` (clave `annotations` del `circuits/1`, aditiva, **solo dibujo**: no cambia lo que se simula) con `ANOTACION_KINDS`, validación (`_valida_anotaciones`) y digest de dibujo. El lienzo las dibuja por defecto (ON): texto, flecha con punta, región punteada con relleno tenue. `SchematicView.anotaciones` + `set_anotaciones(...)` y la capa `("anotaciones", "L12 Anotaciones", True)` en `LAYER_LABELS`.
+
+**32 pruebas nuevas** en `tests/test_circuits_ci3_ola7.py` (dominio + UI). Batería de circuitos: **934/934** (902 de base + 32). Gate en `docs/gates/GATE-CIRCUITS-LAB-CI3-7.md`.
+
 ## 2026-10-17 — Circuits CI-3 ola 6: el grafo transformado completo de §6.4, para todos los modos
 
 La ola 5 construyó sólo el **subconjunto** del `TransformedGraph` que la vista simbólica del modo M6 pedía —el grafo de **valores simbólicos**— y **declaró** pendiente el grafo **completo** (`nodes`/`merged_from`, `removed`, `equivalences`, `steps`, contexto con punto Q). Aquí se cierra: un grafo **uniforme** para los **11 modos**, **derivado de la secuencia certificada** (no recalcula física).
