@@ -1,5 +1,8 @@
 # AcademicCore — Roadmap Maestro + Plan de Implementación
 
+> **Control de estado de laboratorios (revisión documental: 2026-10-18).** Para el estado detallado, prevalece el documento específico de cada laboratorio en `docs/labs/`, junto con sus gates, tests y CI del commit revisado. Los recuentos históricos no deben copiarse como certificación vigente: el gate de MathLab fechado el 2026-10-09 registra 80 operaciones certificadas en esa ejecución, y la ficha de SignalsLab registra 91 tests el 2026-10-16 antes de los cambios del 2026-10-17. Ambos estados necesitan una ejecución actual para declarar cifras vigentes. Las fases de MathLab son ML-0 a ML-22: 23 fases. Esta revisión no altera el estado de Circuitos.
+
+
 > **Proyecto**: AcademicCore  
 > **Documento**: Roadmap Maestro + Plan de Implementación  
 > **Estado**: En Desarrollo Activo — orden de implementación consolidado y actualizado
