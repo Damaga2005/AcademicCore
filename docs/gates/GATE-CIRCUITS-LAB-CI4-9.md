@@ -64,3 +64,7 @@ Ninguno de los que dejaron las olas 6, 7 y 8. Quedan, del laboratorio, cosas
 declaradas en §7.2/§7.7 y no prometidas aquí: **buses** (`A[3:0]`), **reconectar
 arrastrando un cable**, y una **biblioteca de hojas editable** como catálogo
 propio (hoy entrar/salir edita la del circuito, y compartir la publica).
+
+## Erratas (auditoría 2026-10-17)
+
+- `tests/test_circuit_versions_ui.py` ganó 3 pruebas en esta ola, no 4 (9 en total).

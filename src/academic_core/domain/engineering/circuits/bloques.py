@@ -155,7 +155,8 @@ def _aplana(destino: Circuit, circuito: Circuit, biblioteca: dict,
         sub = f"{prefijo}{c.ref.upper()}_"
         mapa = {nombre_pin: pines[nombre_pin] for nombre_pin in hoja.interfaz}
         for red in hoja.circuito.nets:
-            mapa.setdefault(red, f"{sub}{red}")
+            # la tierra es global: no se prefija (antes X1_0 quedaba flotante)
+            mapa.setdefault(red, red if red.upper() in ("0", "GND") else f"{sub}{red}")
         _aplana(destino, hoja.circuito, biblioteca, sub, limite, nivel + 1,
                 (*camino, nombre), mapa, usado)
 

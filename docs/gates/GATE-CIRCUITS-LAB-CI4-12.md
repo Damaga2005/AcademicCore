@@ -67,3 +67,8 @@ aparte, la **etiqueta de red libre** sobre el lienzo (el otro punto de la fila
 «Cableado»), que depende de un sitio donde guardarla: el `Circuit` no tiene
 metadatos propios y la red hoy ya lleva su nombre en el netlist. Se deja
 declarado en §7.2 y §6.3, no como hecho.
+
+## Erratas (auditoría 2026-10-17)
+
+- `tests/test_circuits_reconectar.py` tiene 8 pruebas, no 9.
+- La «etiqueta de red suelta» que se da por pendiente quedó cerrada en CI4-13.

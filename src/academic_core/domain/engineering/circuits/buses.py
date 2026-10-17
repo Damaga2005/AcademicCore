@@ -110,9 +110,17 @@ def revisa_buses(redes) -> list[tuple[str, str, str]]:
     """
     out: list[tuple[str, str, str]] = []
     for bus in buses_de(redes).values():
-        faltan = bus.faltan
-        if faltan:
-            lineas = ", ".join(miembro(bus.nombre, i) for i in faltan)
+        n_faltan = bus.ancho - len(set(bus.presentes))
+        if n_faltan > 0:
+            # se nombran como mucho 8 huecos: A[0] y A[100000000] tardaban más de
+            # un minuto y el mensaje pesaba decenas de MB
+            hay, primeros = set(bus.presentes), []
+            for i in range(bus.msb, bus.lsb - 1, -1):
+                if i not in hay:
+                    primeros.append(miembro(bus.nombre, i))
+                    if len(primeros) == 8:
+                        break
+            lineas = ", ".join(primeros) + (f" y {n_faltan - 8} más" if n_faltan > 8 else "")
             out.append(("SCHEMATIC_BUS_GAP", bus.etiqueta,
                         f"el bus salta {lineas} "
                         f"({bus.ancho} líneas con {len(bus.presentes)} conectadas)"))

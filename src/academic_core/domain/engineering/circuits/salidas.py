@@ -98,6 +98,11 @@ def netlist_jerarquico(circuito: Circuit,
     """
     biblioteca = biblioteca or {}
     usadas = _hojas_alcanzables(circuito, biblioteca)
+    if usadas:
+        # el ciclo (A dentro de B dentro de A) lo denuncia `aplanar`; sin esto se
+        # emitían los dos .subckt recursivos como si fuera un netlist válido
+        from academic_core.domain.engineering.circuits.bloques import aplanar
+        aplanar(circuito, biblioteca)
     partes = [_cuerpo_sin_end(circuito.to_storage())]
     for nombre in sorted(usadas):
         partes.append(subckt_text(biblioteca[nombre]).rstrip("\n"))
@@ -170,11 +175,27 @@ def _clave_de(c) -> tuple[str, str, str]:
         return tipo, str((c.parameters or {}).get("sheet", "")), ""
     if c.value is None:
         return tipo, "", ""
-    valor = format(c.value.value.normalize(), "f")
+    # forma canónica de ingeniería: 1000 Ω y 1 kΩ son la misma pieza (antes salían
+    # en dos filas de la lista de materiales)
+    from academic_core.domain.engineering.units import parse_unit
+
+    unidad, valor_q = c.value.unit, c.value.value
+    base = (valor_q * unidad.factor).normalize()
+    if unidad.base and base:
+        exp3 = (base.adjusted() // 3) * 3
+        prefijos = {-15: "f", -12: "p", -9: "n", -6: "u", -3: "m", 0: "", 3: "k",
+                    6: "M", 9: "G", 12: "T"}
+        if exp3 in prefijos:
+            try:
+                unidad = parse_unit(prefijos[exp3] + unidad.base)
+                valor_q = (base / unidad.factor).normalize()
+            except Exception:  # noqa: BLE001 - unidad sin prefijos: se deja como venía
+                unidad, valor_q = c.value.unit, c.value.value
+    valor = format(valor_q.normalize(), "f")
     if "." in valor:
         valor = valor.rstrip("0").rstrip(".")
-    unidad = c.value.unit.display
-    return tipo, valor, "" if unidad == "1" else unidad
+    unidad_txt = unidad.display
+    return tipo, valor, "" if unidad_txt == "1" else unidad_txt
 
 
 def _csv(campo: str) -> str:

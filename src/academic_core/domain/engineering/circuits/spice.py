@@ -94,6 +94,9 @@ def _valor_spice(texto: str, unidad: str) -> Quantity:
         base = Decimal(numero)
     except Exception:
         raise EntradaInvalida(f"valor SPICE malo: {texto!r}") from None
+    if base and not -60 <= base.adjusted() <= 60:
+        # 1e9999999999 se leía y luego `genera_spice` reventaba con Overflow
+        raise EntradaInvalida(f"valor SPICE fuera de rango: {texto!r}")
     if not cola:
         return Quantity(base, parse_unit(unidad))
     # infijo 4K7 / 2M2 / 2MEG2 / 47R5: dígitos-letras-dígitos (MEG vale
@@ -162,8 +165,15 @@ def parse_spice(texto: str, nombre: str = "spice") -> tuple[Circuit, InformeSpic
         s = l.strip()
         if i == 0 and s and not s.startswith((".", "*")):
             titulo = s
+            if _es_ref(s.split()[0]) and len(s.split()) >= 3:
+                inf.avisos.append(f"la primera línea es el título en SPICE: «{s}» no se "
+                                  "ha leído como elemento (pon un título delante)")
             continue
         cuerpo.append(l)
+    # .MODEL puede ir en cualquier parte: se leen todos antes que los elementos
+    for l in cuerpo:
+        if l.strip().upper().startswith(".MODEL"):
+            _lee_model(l.strip(), inf)
     subs: dict[str, _Subckt] = {}
     c = Circuit(nombre if not titulo else titulo)
     en_sub: str | None = None
@@ -177,8 +187,7 @@ def parse_spice(texto: str, nombre: str = "spice") -> tuple[Circuit, InformeSpic
         if up == ".END":
             break
         if up.startswith(".MODEL"):
-            _lee_model(s, inf)
-            continue
+            continue                       # ya leído arriba
         if up.startswith(".SUBCKT"):
             resto = s.split()
             if len(resto) >= 3:
@@ -293,6 +302,8 @@ def _linea(s: str, c: Circuit, inf: InformeSpice, subs: dict) -> None:
         comp = Component(ref, "D", None, {"A": toks[1], "K": toks[2]})
         if len(toks) >= 4 and toks[3].upper() in inf.modelos:
             _aplica_modelo_d(comp, inf.modelos[toks[3].upper()], inf)
+            comp.parameters["spice_model_name"] = toks[3].upper()
+            comp.parameters["spice_model_type"] = inf.modelos[toks[3].upper()]["tipo"]
         c.add(comp)
     elif letra in ("Q", "M", "J") and len(toks) >= 4:
         _semi(toks, c, inf)
@@ -345,6 +356,10 @@ def _fuente(toks: list, c: Circuit, inf: InformeSpice) -> None:
             valor = _valor_spice(toks[3], unidad)
         except EntradaInvalida:
             pass
+    if valor is None and tran is not None:
+        # SIN/PULSE/... sin DC: el valor DC por defecto de SPICE es 0
+        valor = Quantity(Decimal(0), parse_unit(unidad))
+        inf.avisos.append(f"{ref}: sin DC explícito, DC = 0 (por defecto en SPICE)")
     if valor is None:
         raise EntradaInvalida(
             f"{ref}: sin DC ni AC legible ({resto!r})")
@@ -406,6 +421,7 @@ def _semi(toks: list, c: Circuit, inf: InformeSpice) -> None:
             comp.parameters["spice_model"] = dict(
                 inf.modelos[nombre]["params"])
             comp.parameters["spice_model_name"] = nombre
+            comp.parameters["spice_model_type"] = inf.modelos[nombre]["tipo"]
         else:
             inf.avisos.append(f"{ref}: modelo {nombre} no declarado")
     c.add(comp)
@@ -440,6 +456,12 @@ def _instancia_x(toks: list, c: Circuit, inf: InformeSpice,
             contador[0] += 1
         return refmap[ref_local]
 
+    # cada instancia tiene sus nudos internos: X1_n, X2_n (antes las dos
+    # instancias compartían `n` y el circuito importado era otro)
+    prefijo = f"{toks[0].upper()}_"
+    internos = {t for l in sub.lineas for t in l.split()[1:]}
+    for t in internos:
+        mapa.setdefault(t, f"{prefijo}{t}")
     for linea in sub.lineas:
         _linea_sub(linea, nueva, mapa, c, inf)
     inf.avisos.append(f"{toks[0]}: {nombre} expandido "
@@ -483,8 +505,18 @@ def _spice_val(q) -> str:
     if "." in s:
         s = s.rstrip("0").rstrip(".")
     if q.unit.prefix:
-        return f"{s}{q.unit.prefix}{q.unit.base}"
+        # en SPICE la M sola es MILI: `1Mohm` volvía como 0,001 Ω. Se escribe el
+        # sufijo SPICE de cada prefijo SI (y µ como U)
+        suf = _SUF_DE_PREFIJO.get(q.unit.prefix)
+        if suf is None:
+            return format((q.value * q.unit.factor).normalize(), "f")
+        return f"{s}{suf}{q.unit.base}"
     return s
+
+
+#: prefijo SI → sufijo SPICE inequívoco
+_SUF_DE_PREFIJO = {"T": "t", "G": "g", "M": "meg", "k": "k", "m": "m", "u": "u",
+                   "µ": "u", "n": "n", "p": "p", "f": "f"}
 
 
 def genera_spice(circuito: Circuit) -> str:
@@ -560,6 +592,17 @@ def genera_spice(circuito: Circuit) -> str:
             lineas.append(f"* {comp.ref.upper()} ideal (ver rf/lines.py)")
         else:  # pragma: no cover - tipos del modelo canónico, todos arriba
             lineas.append(f"* {comp.ref.upper()} ({t}) sin SPICE nativo")
+    # las tarjetas .MODEL de los semiconductores (antes se perdían al exportar)
+    modelos = {}
+    for comp in circuito.components:
+        nombre = comp.parameters.get("spice_model_name")
+        if nombre and nombre not in modelos:
+            params = comp.parameters.get("spice_model") or {}
+            modelos[nombre] = (comp.parameters.get("spice_model_type", comp.type.upper()),
+                               " ".join(f"{k}={v}" for k, v in params.items()))
+    for nombre in sorted(modelos):
+        tipo, params = modelos[nombre]
+        lineas.append(f".MODEL {nombre} {tipo}({params})")
     lineas.append(".OP")
     lineas.append(".end")
     return "\n".join(lineas) + "\n"

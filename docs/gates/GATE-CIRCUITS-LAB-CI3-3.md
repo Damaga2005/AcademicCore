@@ -101,3 +101,7 @@ y la suite de circuitos completa.
 - La opacidad del morph se restablece a `1.0` **también** en la rama de
   bloques (que hace `continue`) para que un bloque nunca herede una
   opacidad parcial; es una mejora inocua sobre el original.
+
+## Erratas (auditoría 2026-10-17)
+
+- `tests/test_circuits_ci3.py` tiene 26 pruebas, no 30.

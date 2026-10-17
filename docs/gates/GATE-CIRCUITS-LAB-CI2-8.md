@@ -63,3 +63,7 @@ el servicio y la vista en el diálogo—. Sin regresiones en el lote del área.
   (para `Av0 = −gm·RD/(1+gm·RS1)` hace falta el MNA simbólico).
 - **Sin `s`.** R, L y C se tratan como en DC (solo R); el constructor transformado
   de Laplace (`H(s)`, §4.12) y la tabla/antitransformada siguen pendientes.
+
+## Erratas (auditoría 2026-10-17)
+
+- La comparación con `analyze_thevenin` no es exacta: `simbolico._coincide` acepta una diferencia relativa ≤ 10⁻¹² (`TOLERANCIA`), porque el motor pasa por `Decimal`. Es lo que ya dice el gate CI2-9 §2.5.
