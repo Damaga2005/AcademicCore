@@ -318,3 +318,10 @@ def test_signals_lab_tab8_and_tab9_advanced_execution(qtbot):
     lab._run_trs_eye()
     assert lab.plot_trs_eye.persistence_data is not None
     assert "ITU-T G.957" in lab.txt_trs_eye_res.toHtml()
+
+
+def test_wilson_score_interval_respeta_el_nivel_de_confianza():
+    """El parámetro confidence se usa: a mayor confianza, intervalo más ancho."""
+    lo90, hi90 = wilson_score_interval(100, 1000, confidence=0.90)
+    lo99, hi99 = wilson_score_interval(100, 1000, confidence=0.99)
+    assert hi99 - lo99 > hi90 - lo90

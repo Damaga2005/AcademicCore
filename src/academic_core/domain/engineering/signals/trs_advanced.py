@@ -29,6 +29,7 @@ from __future__ import annotations
 
 import enum
 import math
+from statistics import NormalDist
 import random
 from dataclasses import dataclass
 from typing import List, Optional, Sequence, Tuple
@@ -545,7 +546,9 @@ def wilson_score_interval(errors: int, total_trials: int, confidence: float = 0.
     """Calcula el intervalo asintótico de confianza binomial de Wilson (Edwin B. Wilson, 1927)."""
     if total_trials <= 0:
         return 0.0, 1.0
-    z = 1.95996398454  # Para 95% bilateral (alpha = 0.05)
+    if not 0.0 < confidence < 1.0:
+        raise ValueError("confidence debe estar en (0, 1)")
+    z = NormalDist().inv_cdf(0.5 + confidence / 2.0)  # bilateral: 1.95996… para 95 %
     p = float(errors) / float(total_trials)
     n = float(total_trials)
 
@@ -553,8 +556,9 @@ def wilson_score_interval(errors: int, total_trials: int, confidence: float = 0.
     center = (p + (z * z) / (2.0 * n)) / denominator
     margin = (z * math.sqrt((p * (1.0 - p) / n) + (z * z) / (4.0 * n * n))) / denominator
 
-    low = max(0.0, center - margin)
-    high = min(1.0, center + margin)
+    # en los extremos la cota es exacta (0 errores → 0, todos → 1), sin residuo de redondeo
+    low = 0.0 if errors <= 0 else max(0.0, center - margin)
+    high = 1.0 if errors >= total_trials else min(1.0, center + margin)
     return low, high
 
 
