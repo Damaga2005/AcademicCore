@@ -259,9 +259,12 @@ def _directa(circuito: Circuit, fuente, traza: Traza,
                 FloatingCircuitError,
             )
             raise FloatingCircuitError("fuente y R sin par común")
+        # la corriente sale por «+» y vuelve por «−» a través de R: V(+) − V(−) = I·R
+        # sea cual sea el orden de los pines de R (antes se invertía con R al revés
+        # y daba una diferencia de −2·I·R; auditoría 2026-10-17)
         v = im * rv
-        tensiones[pines[0]] = v if redes[0] == pines[0] else -v
-        tensiones[pines[1]] = Fraction(0) if redes[0] == pines[0] else v
+        tensiones[pines[0]] = v
+        tensiones[pines[1]] = Fraction(0)
         corrientes[r.ref.upper()] = im if redes[0] == pines[0] else -im
         traza.anade("SOLVE", metodo, f"par único {fuente.ref}+{r.ref}",
                     despues=f"V = {fmt_frac(v, 'V')}",
