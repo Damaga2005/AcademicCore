@@ -41,6 +41,7 @@ from academic_core.domain.engineering.signals.conv import (
     F_to_f,
     mag_to_db,
     db_to_mag,
+    sinc,
 )
 from academic_core.domain.engineering.signals.conv_view import (
     linear_convolve_discrete,
@@ -113,6 +114,19 @@ from academic_core.domain.engineering.signals.trs_noise_link import (
 from academic_core.domain.engineering.signals.windows import WindowKind, get_window_samples
 from academic_core.application.signals_service import SignalsService
 from academic_core.domain.engineering.signals.multirate import resample_rational
+from academic_core.domain.engineering.signals.lti import EchoFIR
+from academic_core.domain.engineering.signals.biquad_sos import BiquadCascade, CodeGenerator
+from academic_core.domain.engineering.signals.audio_lab import (
+    AudioDitherQuantizer,
+    DitherKind,
+    AcousticAliasingEngine,
+)
+from academic_core.domain.engineering.mathlab.senales import (
+    ceros_eco,
+    modulo_eco,
+    sinc as mathlab_sinc,
+    periodo_comun,
+)
 from academic_core.ui.signals_plots import (
     export_stem_svg,
     export_pole_zero_svg,
@@ -671,4 +685,120 @@ def test_audit_phase3_advanced_svg_visualizations():
     matrix_time_freq = [[-10.0, -20.0], [-15.0, -25.0], [-12.0, -22.0]]
     spec_svg = export_spectrogram_svg(times, freqs, matrix_time_freq)
     assert "<rect" in spec_svg
+
+
+# ===========================================================================
+# 13. Phase 4 Deduplication, Mathematical Correctness, and Boundary Audit
+# ===========================================================================
+
+def test_audit_phase4_mathlab_sinc_and_eco_unification():
+    """Verify sinc and echo calculations are deduplicated and match mathlab.senales."""
+    # 1. sinc(0) == 1.0, sinc(0.5) == 2 / pi
+    assert sinc(0.0) == 1.0
+    assert sinc(0.5) == pytest.approx(2.0 / math.pi)
+    assert sinc(1.0) == pytest.approx(0.0, abs=1e-12)
+    assert mathlab_sinc(0.5) == sinc(0.5)
+
+    # 2. EchoFIR zeros and magnitude squared match mathlab
+    a = 0.6
+    L = 5
+    echo = EchoFIR(a=a, L=L)
+    expected_zeros = ceros_eco(a, L)
+    zeros_calc = echo.zeros()
+    assert len(zeros_calc) == len(expected_zeros)
+    for z_calc, z_exp in zip(zeros_calc, expected_zeros):
+        assert z_calc == pytest.approx(z_exp, abs=1e-12)
+
+    for F_val in [0.0, 0.1, 0.25, 0.5]:
+        assert echo.mag_squared(F_val) == pytest.approx(modulo_eco(a, L, F_val), abs=1e-12)
+
+    # 3. sinc_t library generator uses unified sinc
+    st = sinc_t(A=3.0, T=0.25, t0=1.0, dt=0.25, t_start=0.5, t_end=1.5)
+    # At t = 1.0 (index 2): (1.0 - 1.0)/0.25 = 0 -> value = 3.0 * sinc(0) = 3.0
+    assert st.values[2] == pytest.approx(3.0)
+    # At t = 1.125 (t-t0 = 0.125, /0.25 = 0.5) -> value = 3.0 * (2/pi) = 6/pi
+    st_half = sinc_t(A=3.0, T=0.25, t0=1.0, dt=0.25, t_start=1.125, t_end=1.125)
+    assert st_half.values[0] == pytest.approx(6.0 / math.pi)
+
+
+def test_audit_phase4_spectral_read_periodo_comun():
+    """Verify solve_inverse_spectrum calculates exact harmonic fundamental period via mathlab.senales.periodo_comun."""
+    # Two harmonic tones: 100 Hz and 150 Hz with fs = 1000 Hz, N = 1000
+    # Bin 100 = 100 Hz, Bin 150 = 150 Hz
+    # Fundamental frequency should be gcd(100, 150) = 50 Hz, period = 1/50 = 0.02 s
+    res = solve_inverse_spectrum(
+        N=1000,
+        peaks=[(100, 10.0), (150, 10.0)],
+        L_hint=100,
+        fm=1000.0,
+    )
+    assert res.fundamental_hz == pytest.approx(50.0, abs=1e-6)
+    assert res.fundamental_F == pytest.approx(0.05, abs=1e-6)
+
+
+def test_audit_phase4_biquad_from_tf_leading_zero_gain():
+    """Verify BiquadCascade.from_tf handles numerator polynomials with leading zeros without losing gain."""
+    # Transfer function with 1-sample delay in numerator: b = [0.0, 0.8, 0.4], a = [1.0, -0.5, 0.06]
+    b = [0.0, 0.8, 0.4]
+    a = [1.0, -0.5, 0.06]
+    cascade = BiquadCascade.from_tf(b=b, a=a, fm_hz=44100.0)
+    assert cascade.gain == pytest.approx(0.8)
+    assert len(cascade.sections) > 0
+
+    # Test C code generators with empty / degenerate cascade (max(1, num_sec) dimension guard)
+    empty_cascade = BiquadCascade(gain=1.0, sections=[], fm_hz=44100.0)
+    c_cmsis = CodeGenerator.generate_c_cmsis_dsp(empty_cascade)
+    assert "biquad_filter_coeffs[5]" in c_cmsis
+    assert "biquad_filter_state[4]" in c_cmsis
+
+    c_standalone = CodeGenerator.generate_c_standalone(empty_cascade)
+    assert "stages[1]" in c_standalone
+
+
+def test_audit_phase4_fm_zero_deviation():
+    """Verify analyze_fm_modulation allows unmodulated carrier limit delta_f = 0.0 without error."""
+    fm_res = analyze_fm_modulation(fc=100e6, delta_f=0.0, fm=1000.0)
+    assert fm_res.beta == 0.0
+    assert fm_res.carson_bandwidth == pytest.approx(2000.0)  # 2 * (0 + 1000)
+
+    # Negative deviation must still raise ValueError
+    with pytest.raises(ValueError):
+        analyze_fm_modulation(fc=100e6, delta_f=-1.0, fm=1000.0)
+
+
+def test_audit_phase4_backend_arange_drift_and_zero_guard():
+    """Verify backend.arange rejects step=0 and avoids floating-point roundoff drift."""
+    # step = 0 must raise ValueError
+    with pytest.raises(ValueError):
+        backend.arange(0.0, 10.0, 0.0)
+
+    # 1000 elements from 0 to 1 with step 0.001
+    arr = backend.arange(0.0, 1.0, 0.001)
+    assert len(arr) == 1000
+    assert arr[0] == pytest.approx(0.0)
+    assert arr[500] == pytest.approx(0.5, abs=1e-12)
+    assert arr[-1] == pytest.approx(0.999, abs=1e-12)
+
+
+def test_audit_phase4_audio_dither_quantizer_empty_guard():
+    """Verify AudioDitherQuantizer.quantize gracefully handles empty sample inputs."""
+    res = AudioDitherQuantizer.quantize([], bits=16, dither_kind=DitherKind.TPDF)
+    assert res.quantized_samples == []
+    assert res.error_samples == []
+    assert res.bits == 16
+    assert res.sqnr_db == 0.0
+    assert res.thd_pct == 0.0
+    assert res.theoretical_sqnr_db == pytest.approx(6.02 * 16 + 1.76)
+
+
+def test_audit_phase4_acoustic_aliasing_apparent_frequency_unification():
+    """Verify AcousticAliasingEngine delegates dominant alias to apparent_frequency."""
+    f0 = 7000.0
+    fs = 8000.0
+    aliases, dom_alias = AcousticAliasingEngine.calculate_aliases(f0, fs)
+    expected_apparent = apparent_frequency(f0, fs)
+    assert dom_alias == expected_apparent
+    assert dom_alias == pytest.approx(1000.0)
+    assert 1000.0 in aliases
+
 

@@ -13,7 +13,6 @@ import math
 from dataclasses import dataclass
 from typing import Dict, List, Optional, Tuple
 
-from academic_core.domain.engineering.signals.backend import backend
 from academic_core.domain.engineering.signals.errors import SignalsError, SignalsStatus
 from academic_core.domain.engineering.signals.model import Axis, Signal, SignalKind
 from academic_core.domain.engineering.signals.windows import WindowKind, get_window_samples

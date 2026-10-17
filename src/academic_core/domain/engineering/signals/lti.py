@@ -10,12 +10,10 @@ import cmath
 import math
 import random
 from dataclasses import dataclass
-from typing import Callable, List, Optional, Sequence as TypingSequence, Tuple, Union
+from typing import Callable, List, Sequence as TypingSequence, Tuple
 
-from academic_core.domain.engineering.signals.backend import backend
-from academic_core.domain.engineering.signals.conv import F_to_f, f_to_F, mag_to_db
+from academic_core.domain.engineering.mathlab.senales import ceros_eco, modulo_eco
 from academic_core.domain.engineering.signals.errors import SignalsError, SignalsStatus
-from academic_core.domain.engineering.signals.library import delta_n, pulse_pL
 from academic_core.domain.engineering.signals.model import Axis, Signal, SignalKind
 
 
@@ -147,10 +145,7 @@ class EchoFIR:
         """Return the L zeros of H(z) = 1 + a*z^{-L} = 0."""
         if abs(self.a) < 1e-12:
             return []
-        r = self.zero_magnitude
-        base_angle = cmath.phase(complex(-self.a, 0.0)) / self.L
-        step = 2.0 * math.pi / self.L
-        return [cmath.rect(r, base_angle + k * step) for k in range(self.L)]
+        return ceros_eco(self.a, self.L)
 
     def freq_response(self, F: float) -> complex:
         """H(F) = 1 + a * e^{-j*2*pi*L*F}."""
@@ -159,7 +154,7 @@ class EchoFIR:
 
     def mag_squared(self, F: float) -> float:
         """|H(F)|^2 = 1 + a^2 + 2*a*cos(2*pi*L*F)."""
-        return 1.0 + self.a ** 2 + 2.0 * self.a * math.cos(2.0 * math.pi * self.L * F)
+        return modulo_eco(self.a, self.L, F)
 
     def impulse_response(self, count: int = 150) -> Signal:
         """h[n] = delta[n] + a * delta[n - L]."""

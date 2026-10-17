@@ -11,9 +11,12 @@ from __future__ import annotations
 
 import math
 from dataclasses import dataclass
+from fractions import Fraction
+from functools import reduce
 from typing import List, Optional, Tuple
 
-from academic_core.domain.engineering.signals.conv import F_to_f, k_to_F, mag_to_db
+from academic_core.domain.engineering.mathlab.senales import periodo_comun
+from academic_core.domain.engineering.signals.conv import F_to_f
 from academic_core.domain.engineering.signals.errors import SignalsError, SignalsStatus
 from academic_core.domain.engineering.signals.windows import WindowKind
 
@@ -159,16 +162,20 @@ def solve_inverse_spectrum(
     fund_F = None
     fund_hz = None
     if len(tones) >= 2:
-        freqs_F = [t.F for t in tones]
-        # Check greatest common divisor ratio
-        scale = 10000
-        int_F = [round(f * scale) for f in freqs_F]
-        common = math.gcd(*int_F)
-        fund_F = common / float(scale)
-        if fm is not None:
+        ac_tones = [t for t in tones if t.bin_k > 0]
+        if len(ac_tones) >= 2:
+            periods = [Fraction(N, t.bin_k) for t in ac_tones]
+            t0 = reduce(periodo_comun, periods)
+            fund_F = float(1 / t0)
+        elif len(ac_tones) == 1:
+            fund_F = ac_tones[0].F
+        else:
+            fund_F = 0.0
+
+        if fund_F is not None and fm is not None:
             fund_hz = fund_F * fm
             steps.append(f"5. Frecuencia fundamental deducida: F0 = {fund_F:.4f}, f0 = {fund_hz:.2f} Hz")
-        else:
+        elif fund_F is not None:
             steps.append(f"5. Frecuencia fundamental deducida: F0 = {fund_F:.4f}")
 
     # 5. Average Power: A_i^2 for DC (k=0), A_i^2 / 2 for AC (k > 0)

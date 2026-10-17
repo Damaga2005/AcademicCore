@@ -15,8 +15,7 @@ from __future__ import annotations
 
 import math
 from dataclasses import dataclass
-from typing import Dict, Optional, Tuple
-
+from academic_core.domain.engineering.signals.conv import sinc
 from academic_core.domain.engineering.signals.errors import SignalsError, SignalsStatus
 from academic_core.domain.engineering.signals.sampling import ReconstructorKind
 from academic_core.domain.engineering.signals.windows import WindowKind, analyze_window
@@ -166,10 +165,7 @@ def da_reconstruction_compensation(
     if fm_hz <= 0.0:
         raise SignalsError(SignalsStatus.INVALID, "fm must be positive")
     F = f_hz / fm_hz
-    if abs(F) < 1e-12:
-        sinc_val = 1.0
-    else:
-        sinc_val = math.sin(math.pi * F) / (math.pi * F)
+    sinc_val = sinc(F)
 
     if reconstructor == ReconstructorKind.ZERO_ORDER_HOLD:
         h_mag = abs(sinc_val)

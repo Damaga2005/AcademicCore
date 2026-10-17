@@ -11,11 +11,11 @@ from __future__ import annotations
 
 import math
 from dataclasses import dataclass
-from typing import List, Optional, Sequence
+from typing import List, Optional
 
-from academic_core.domain.engineering.signals.conv import linear_conv_bounds
+from academic_core.domain.engineering.signals.conv import sinc
 from academic_core.domain.engineering.signals.errors import SignalsError, SignalsStatus
-from academic_core.domain.engineering.signals.model import Axis, Signal, SignalKind
+from academic_core.domain.engineering.signals.model import Axis, Signal
 from academic_core.domain.engineering.signals.windows import WindowKind, get_window_samples
 
 
@@ -35,14 +35,6 @@ class MultirateReport:
     output_length: int
 
 
-def _sinc(x: float) -> float:
-    """Normalized scalar sinc: sinc(x) = sin(pi*x)/(pi*x), sinc(0) = 1.0."""
-    if abs(x) < 1e-12:
-        return 1.0
-    px = math.pi * x
-    return math.sin(px) / px
-
-
 def _design_multirate_filter(cutoff_F: float, gain: float, length_L: int) -> List[float]:
     """Design linear-phase lowpass FIR filter with sinc kernel and Hamming window."""
     if length_L % 2 == 0:
@@ -54,7 +46,7 @@ def _design_multirate_filter(cutoff_F: float, gain: float, length_L: int) -> Lis
     for n in range(length_L):
         delay_n = n - M_half
         # h_ideal[n] = 2 * Fc * sinc(2 * Fc * (n - M_half))
-        sinc_val = _sinc(2.0 * cutoff_F * delay_n)
+        sinc_val = sinc(2.0 * cutoff_F * delay_n)
         h[n] = gain * (2.0 * cutoff_F) * sinc_val * w_ham[n]
 
     # Normalize DC gain to exact `gain`

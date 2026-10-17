@@ -29,9 +29,11 @@ Provides:
 from __future__ import annotations
 
 import math
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from enum import Enum
-from typing import Callable, Dict, List, Optional, Sequence, Tuple
+from typing import List, Sequence, Tuple
+
+from academic_core.domain.engineering.signals.conv import sinc
 
 
 # ---------------------------------------------------------------------------
@@ -256,12 +258,8 @@ class FourierSeriesSynthesizer:
             return 1.0
 
         if window == SmoothingWindow.LANCZOS_SIGMA:
-            # Lanczos sigma: sigma_k = sinc(k / K) = sin(pi * k / K) / (pi * k / K)
-            ratio = k / float(K)
-            if ratio == 0.0:
-                return 1.0
-            arg = math.pi * ratio
-            return math.sin(arg) / arg
+            # Lanczos sigma: sigma_k = sinc(k / K)
+            return sinc(k / float(K))
 
         elif window == SmoothingWindow.FEJER_CESARO:
             # Fejér arithmetic mean: w_k = 1 - k / K

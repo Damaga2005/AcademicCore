@@ -16,8 +16,8 @@ from enum import Enum
 from typing import List, Optional, Sequence, Tuple
 
 from academic_core.domain.engineering.signals.backend import backend
+from academic_core.domain.engineering.signals.conv import sinc
 from academic_core.domain.engineering.signals.errors import SignalsError, SignalsStatus
-from academic_core.domain.engineering.signals.model import Axis, Signal, SignalKind
 from academic_core.domain.engineering.signals.template import FilterTemplate, FilterType
 from academic_core.domain.engineering.signals.windows import WindowKind, get_window_samples
 
@@ -241,11 +241,7 @@ def design_fir_window(
 
     for n in range(L):
         k = n - M_half
-        # Sinc evaluation
-        if abs(k) < 1e-12:
-            h_ideal = two_B
-        else:
-            h_ideal = math.sin(pi * two_B * k) / (pi * k)
+        h_ideal = two_B * sinc(two_B * k)
 
         if filter_type == FilterType.HIGHPASS:
             # Spectral inversion: delta[n - M/2] - lowpass

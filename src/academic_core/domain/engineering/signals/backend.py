@@ -45,18 +45,26 @@ class BackendAdapter:
         return [1.0] * count
 
     def arange(self, start: float, stop: float, step: float = 1.0) -> List[float]:
+        if step == 0.0:
+            raise ValueError("arange: step must not be zero")
         if self.has_numpy:
             return np.arange(start, stop, step).tolist()
         result = []
-        cur = start
+        k = 0
         if step > 0:
-            while cur < stop - 1e-12:
-                result.append(cur)
-                cur += step
-        elif step < 0:
-            while cur > stop + 1e-12:
-                result.append(cur)
-                cur += step
+            while True:
+                val = start + k * step
+                if val >= stop - 1e-12:
+                    break
+                result.append(val)
+                k += 1
+        else:
+            while True:
+                val = start + k * step
+                if val <= stop + 1e-12:
+                    break
+                result.append(val)
+                k += 1
         return result
 
     def linspace(self, start: float, stop: float, num: int) -> List[float]:

@@ -17,7 +17,7 @@ from enum import Enum
 from typing import List, Optional, Tuple
 
 from academic_core.domain.engineering.signals.errors import SignalsError, SignalsStatus
-from academic_core.domain.engineering.signals.template import FilterTemplate, FilterType
+from academic_core.domain.engineering.signals.template import FilterTemplate
 
 
 class IIRFamily(str, Enum):

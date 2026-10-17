@@ -6,14 +6,12 @@ energy, power, mean, RMS, symmetries, transformations (shift, reflect, scale).
 
 from __future__ import annotations
 
-import cmath
 import math
 from dataclasses import dataclass
 from enum import Enum
-from typing import Any, List, Optional, Sequence as TypingSequence, Tuple, Union
+from typing import List, Optional, Tuple, Union
 
 from academic_core.domain.engineering.signals.backend import backend
-from academic_core.domain.engineering.signals.conv import linear_conv_bounds
 from academic_core.domain.engineering.signals.errors import SignalsError, SignalsStatus
 
 

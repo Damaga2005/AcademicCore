@@ -9,9 +9,8 @@ from __future__ import annotations
 import cmath
 import math
 from dataclasses import dataclass
-from typing import List, Optional, Tuple, Union
+from typing import List
 
-from academic_core.domain.engineering.signals.backend import backend
 from academic_core.domain.engineering.signals.errors import SignalsError, SignalsStatus
 
 

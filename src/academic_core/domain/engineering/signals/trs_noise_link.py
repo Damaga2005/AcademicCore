@@ -17,8 +17,8 @@ Cobreix el temari de soroll i enllaços de ràdio de TRS (ETSETB / UPC):
 from __future__ import annotations
 
 import math
-from dataclasses import dataclass, field
-from typing import List, Optional, Sequence, Tuple
+from dataclasses import dataclass
+from typing import List, Sequence, Tuple
 
 
 # Constants físiques universals

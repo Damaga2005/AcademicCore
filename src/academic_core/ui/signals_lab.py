@@ -18,7 +18,7 @@ import cmath
 import html
 import math
 import random
-from typing import Any, List, Optional, Tuple
+from typing import List, Optional
 
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QColor
@@ -54,7 +54,6 @@ from academic_core.domain.engineering.signals.audio_lab import (
     DTMFStreamDecoder,
     load_wav_file,
     save_wav_file,
-    write_wav_bytes,
 )
 from academic_core.domain.engineering.signals.dtmf import (
     DTMF_KEYPAD,
@@ -63,55 +62,32 @@ from academic_core.domain.engineering.signals.dtmf import (
 )
 from academic_core.domain.engineering.signals.biquad_sos import (
     BiquadCascade,
-    BiquadSection,
     CodeGenerator,
     FixedPointQuantizer,
 )
-from academic_core.domain.engineering.signals.conv import F_to_f, f_to_F, mag_to_db
-from academic_core.domain.engineering.signals.fir_design import estimate_firpm_order
-from academic_core.domain.engineering.signals.iir_design import (
-    estimate_butterworth_order,
-    estimate_cauer_order,
-    estimate_chebyshev1_order,
-)
+from academic_core.domain.engineering.signals.conv import f_to_F
 from academic_core.domain.engineering.signals.model import Axis, Signal, SignalKind
 from academic_core.domain.engineering.signals.modulation import FDMChannel, check_fdm_spectral_overlap
 from academic_core.domain.engineering.signals.errors import SignalsError
-from academic_core.domain.engineering.signals.quantize import uniform_quantize
 from academic_core.domain.engineering.signals.sampling import evaluate_sampling_nyquist
 from academic_core.domain.engineering.signals.spectrum import compute_spectrum
-from academic_core.domain.engineering.signals.stft import compute_spectrogram, compute_stft
+from academic_core.domain.engineering.signals.stft import compute_spectrogram
 from academic_core.domain.engineering.signals.template import FilterTemplate, FilterType
 from academic_core.domain.engineering.signals.transfer_function import TransferFunctionZ
 from academic_core.domain.engineering.signals.windows import WindowKind, get_window_samples
-from academic_core.domain.engineering.signals.trs_analog import (
-    AMReport,
-    FMReport,
-    analyze_am_modulation,
-    analyze_fm_modulation,
-)
 from academic_core.domain.engineering.signals.trs_digital import (
-    ConstellationPoint,
-    EyeDiagramData,
     LineCodeType,
     ModulationKind,
     compute_ber,
     compute_ber_curve,
-    compute_line_code_psd,
     generate_eye_diagram_traces,
     generate_line_code_waveform,
     get_constellation_ideal_points,
     shannon_spectral_efficiency,
-    simulate_noisy_constellation,
 )
 from academic_core.domain.engineering.signals.trs_advanced import (
-    AdvancedConstellationPoint,
     ChannelImpairments,
-    EVMReport,
-    EyeMaskRegion,
-    EyePersistenceData,
     MappingScheme,
-    MonteCarloResult,
     apply_channel_impairments,
     calculate_evm_mer,
     generate_apsk16_points,
@@ -121,34 +97,22 @@ from academic_core.domain.engineering.signals.trs_advanced import (
     simulate_monte_carlo_ber,
 )
 from academic_core.domain.engineering.signals.trs_noise_link import (
-    FriisCascadeReport,
     LinkBudgetParameters,
-    LinkBudgetReport,
     StageNoise,
-    compute_free_space_path_loss,
     compute_friis_cascade,
     compute_link_budget,
 )
 from academic_core.domain.engineering.signals.rf_lines import (
-    DoubleStubReport,
-    SMatrix,
     SParameterSweep,
     SingleStubReport,
     StubSolution,
-    calculate_propagation_constant,
     calculate_return_loss_db,
-    calculate_vswr,
-    calculate_wavelength,
     export_touchstone_s2p,
-    load_reflection_coefficient,
     parse_touchstone_s2p,
     simulate_stub_matched_network,
-    solve_double_stub_matching,
     solve_single_stub_matching,
 )
 from academic_core.domain.engineering.signals.fourier_synth import (
-    GIBBS_CONSTANT,
-    GIBBS_OVERSHOOT_PERCENT,
     FourierSeriesSynthesizer,
     GaborUncertaintyEngine,
     SmoothingWindow,
@@ -177,7 +141,6 @@ from academic_core.ui.signals_plots import (
     SpectrogramPlotWidget,
     StemPlotWidget,
     WindowedSpectrumPlotWidget,
-    export_s_parameters_svg,
 )
 
 

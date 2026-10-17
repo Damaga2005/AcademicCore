@@ -7,10 +7,9 @@ periodic pulse trains, and discrete sequences like p_L[n] with n0 != 0.
 from __future__ import annotations
 
 import math
-from typing import Callable, List, Optional, Tuple, Union
+from typing import Optional
 
-from academic_core.domain.engineering.signals.backend import backend
-from academic_core.domain.engineering.signals.conv import f_to_F
+from academic_core.domain.engineering.signals.conv import sinc
 from academic_core.domain.engineering.signals.errors import SignalsError, SignalsStatus
 from academic_core.domain.engineering.signals.model import Axis, Signal, SignalKind
 
@@ -149,14 +148,7 @@ def sinc_t(
         raise SignalsError(SignalsStatus.INVALID, "T and dt must be > 0")
     count = int(round((t_end - t_start) / dt)) + 1
     axis = Axis(origin=t_start, step=dt, count=count, unit="s")
-    vals = []
-    pi = math.pi
-    for t in axis.points():
-        x = (t - t0) / T
-        if abs(x) < 1e-12:
-            vals.append(float(A))
-        else:
-            vals.append(float(A) * math.sin(pi * x) / (pi * x))
+    vals = [float(A) * sinc((t - t0) / T) for t in axis.points()]
     return Signal(
         kind=SignalKind.ANALOG_MODEL,
         axis=axis,

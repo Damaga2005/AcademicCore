@@ -20,9 +20,8 @@ from __future__ import annotations
 
 import cmath
 import math
-import re
 from dataclasses import dataclass, field
-from typing import Dict, List, Optional, Sequence, Tuple, Union
+from typing import List, Tuple
 
 
 # Physical constants

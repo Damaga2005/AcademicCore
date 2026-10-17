@@ -12,10 +12,10 @@ from __future__ import annotations
 import math
 from dataclasses import dataclass
 from enum import Enum
-from typing import List, Optional, Tuple, Union
+from typing import List, Optional, Tuple
 
 from academic_core.domain.engineering.signals.backend import backend
-from academic_core.domain.engineering.signals.conv import apparent_frequency, f_to_F, fold_frequency
+from academic_core.domain.engineering.signals.conv import apparent_frequency, sinc
 from academic_core.domain.engineering.signals.errors import SignalsError, SignalsStatus
 from academic_core.domain.engineering.signals.model import Axis, Signal, SignalKind
 
@@ -132,11 +132,7 @@ def reconstruct_continuous(
 
             if reconstructor == ReconstructorKind.IDEAL_SINC:
                 for i, t in enumerate(fine_times):
-                    diff = fm * (t - t_center)
-                    if abs(diff) < 1e-12:
-                        out_vals[i] += xv
-                    else:
-                        out_vals[i] += xv * math.sin(pi * diff) / (pi * diff)
+                    out_vals[i] += xv * sinc(fm * (t - t_center))
 
             elif reconstructor == ReconstructorKind.ZERO_ORDER_HOLD:
                 # Box of width Tm centered at t_center + Tm/2 -> [t_center, t_center + Tm)

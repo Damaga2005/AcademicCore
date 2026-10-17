@@ -13,7 +13,25 @@ from __future__ import annotations
 import math
 from typing import Tuple
 
+from academic_core.domain.engineering.mathlab.senales import sinc
 from academic_core.domain.engineering.signals.errors import SignalsError, SignalsStatus
+
+
+__all__ = [
+    "sinc",
+    "f_to_F",
+    "F_to_f",
+    "F_to_k",
+    "k_to_F",
+    "k_to_f",
+    "fold_frequency",
+    "apparent_frequency",
+    "mag_to_db",
+    "db_to_mag",
+    "power_to_db",
+    "db_to_power",
+    "linear_conv_bounds",
+]
 
 
 def f_to_F(f_hz: float, fm_hz: float) -> float:

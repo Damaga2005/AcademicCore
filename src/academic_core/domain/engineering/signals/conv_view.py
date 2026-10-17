@@ -6,14 +6,13 @@ and circular vs linear convolution overlap detection.
 
 from __future__ import annotations
 
-import math
 from dataclasses import dataclass
-from typing import List, Optional, Tuple, Union
+from typing import List, Tuple
 
 from academic_core.domain.engineering.signals.backend import backend
 from academic_core.domain.engineering.signals.conv import linear_conv_bounds
 from academic_core.domain.engineering.signals.errors import SignalsError, SignalsStatus
-from academic_core.domain.engineering.signals.model import Axis, Signal, SignalKind
+from academic_core.domain.engineering.signals.model import Signal, SignalKind
 
 
 @dataclass(frozen=True)

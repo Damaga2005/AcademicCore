@@ -18,7 +18,7 @@ from dataclasses import dataclass
 from typing import Callable, List, Optional, Sequence, Tuple, Union
 
 from academic_core.domain.engineering.signals.backend import backend
-from academic_core.domain.engineering.signals.conv import F_to_f, f_to_F, mag_to_db
+from academic_core.domain.engineering.signals.conv import F_to_f
 from academic_core.domain.engineering.signals.errors import SignalsError, SignalsStatus
 
 

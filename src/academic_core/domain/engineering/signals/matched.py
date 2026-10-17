@@ -7,14 +7,11 @@ and radar/propagation delay estimation via DFT.
 
 from __future__ import annotations
 
-import math
 from dataclasses import dataclass
-from typing import List, Optional, Tuple, Union
+from typing import Optional
 
 from academic_core.domain.engineering.signals.backend import backend
-from academic_core.domain.engineering.signals.conv import F_to_f
-from academic_core.domain.engineering.signals.errors import SignalsError, SignalsStatus
-from academic_core.domain.engineering.signals.model import Axis, Signal, SignalKind
+from academic_core.domain.engineering.signals.model import Signal
 
 
 @dataclass(frozen=True)

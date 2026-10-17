@@ -20,7 +20,9 @@ import enum
 import math
 import random
 from dataclasses import dataclass
-from typing import Any, Dict, List, Optional, Sequence, Tuple
+from typing import List, Optional, Sequence, Tuple
+
+from academic_core.domain.engineering.signals.conv import sinc
 
 
 # ---------------------------------------------------------------------------
@@ -122,11 +124,6 @@ def compute_line_code_psd(
     a2_tb = (amplitude**2) * tb
     res: List[float] = []
 
-    def sinc(x: float) -> float:
-        if abs(x) < 1e-12:
-            return 1.0
-        return math.sin(math.pi * x) / (math.pi * x)
-
     for f in f_vals:
         ft = f * tb
         s_val = 0.0
@@ -178,9 +175,9 @@ def raised_cosine_pulse(t: float, t_sym: float, alpha: float) -> float:
     # Singularitats a 1 - (2*alpha*tau)^2 = 0 => tau = +- 1 / (2*alpha)
     if alpha > 1e-6 and abs(abs(2.0 * alpha * tau) - 1.0) < 1e-5:
         # Per la regla de L'Hôpital: (pi / 4) * sinc(1 / (2*alpha))
-        return (math.pi / 4.0) * (math.sin(math.pi / (2.0 * alpha)) / (math.pi / (2.0 * alpha)))
+        return (math.pi / 4.0) * sinc(1.0 / (2.0 * alpha))
 
-    sinc_val = math.sin(math.pi * tau) / (math.pi * tau)
+    sinc_val = sinc(tau)
     num = math.cos(math.pi * alpha * tau)
     den = 1.0 - (2.0 * alpha * tau) ** 2
     return sinc_val * (num / den)

@@ -21,7 +21,7 @@ from __future__ import annotations
 
 import math
 from dataclasses import dataclass
-from typing import Dict, List, Optional, Sequence, Tuple
+from typing import Dict, List, Sequence
 
 
 # ---------------------------------------------------------------------------
@@ -208,8 +208,8 @@ def analyze_fm_modulation(
         fm: Freqüència del senyal modulador (Hz).
         deemphasis_tau: Constant de temps de la xarxa de de-èmfasi (50 us a Europa, 75 us als EUA).
     """
-    if fc <= 0 or delta_f <= 0 or fm <= 0:
-        raise ValueError("Tots els paràmetres de freqüència han de ser positius.")
+    if fc <= 0 or delta_f < 0 or fm <= 0:
+        raise ValueError("fc i fm han de ser estrictament positius, i delta_f >= 0.")
 
     # Índex de modulació beta = Delta_f / fm
     beta = delta_f / fm

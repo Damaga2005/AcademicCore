@@ -13,7 +13,6 @@ from dataclasses import dataclass
 from enum import Enum
 from typing import Optional
 
-from academic_core.domain.engineering.signals.conv import F_to_f, f_to_F
 from academic_core.domain.engineering.signals.errors import SignalsError, SignalsStatus
 
 

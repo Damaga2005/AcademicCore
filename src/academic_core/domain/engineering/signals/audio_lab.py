@@ -30,16 +30,16 @@ import math
 import random
 import struct
 import wave
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from enum import Enum
 from typing import Dict, List, Optional, Sequence, Tuple
 
 from academic_core.domain.engineering.signals.biquad_sos import BiquadCascade, BiquadSection
+from academic_core.domain.engineering.signals.conv import apparent_frequency
 from academic_core.domain.engineering.signals.dtmf import (
     DTMF_HIGH_FREQS,
     DTMF_KEYPAD,
     DTMF_LOW_FREQS,
-    DTMFDetectionResult,
     _goertzel_magnitude,
 )
 from academic_core.domain.engineering.signals.errors import SignalsError, SignalsStatus
@@ -295,23 +295,15 @@ class AcousticAliasingEngine:
     @staticmethod
     def calculate_aliases(f0: float, fs: float, max_order: int = 3) -> Tuple[List[float], float]:
         """Calculate folded alias frequencies |f0 - k*fs| falling in baseband [0, fs/2]."""
-        nyquist = fs / 2.0
         aliases: List[float] = []
         for k in range(-max_order, max_order + 1):
             f_fold = abs(f0 + k * fs)
-            # Fold back into [0, nyquist] via triangle wave folding:
-            rem = f_fold % fs
-            if rem > nyquist:
-                folded = fs - rem
-            else:
-                folded = rem
+            folded = apparent_frequency(f_fold, fs)
             if folded not in aliases:
                 aliases.append(folded)
 
         aliases.sort()
-        # The primary audible alias is the fold of f0 into [0, nyquist]
-        rem0 = f0 % fs
-        dom_alias = (fs - rem0) if rem0 > nyquist else rem0
+        dom_alias = apparent_frequency(f0, fs)
         return aliases, dom_alias
 
     @classmethod
@@ -404,6 +396,16 @@ class AudioDitherQuantizer:
     ) -> DitherResult:
         """Quantize audio samples to B bits and compute SQNR and THD."""
         b = max(1, min(16, int(bits)))
+        if not samples:
+            return DitherResult(
+                bits=b,
+                dither_kind=dither_kind,
+                quantized_samples=[],
+                error_samples=[],
+                sqnr_db=0.0,
+                thd_pct=0.0,
+                theoretical_sqnr_db=6.02 * b + 1.76,
+            )
         rng = random.Random(seed)
 
         # Number of quantization levels L = 2^B
