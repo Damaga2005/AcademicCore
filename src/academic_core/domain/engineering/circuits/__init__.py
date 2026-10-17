@@ -28,7 +28,7 @@ from academic_core.domain.engineering.circuits import (
     bode, cableado, calc_ac, calc_analogico, calc_dc, calc_dispositivos, calc_opamp,
     calc_tiempo, calc_unidades, calculadoras, canonicos, contrato,
     dibujo, ecuaciones, editor, examenes, fasores, grafo_simbolico,
-    grafo_transformado,
+    grafo_solver, grafo_transformado,
     invariantes, laplace,
     pasos, perfil, salidas, schematic, selector, simulacion, sintesis, solver,
     spice, tramos, transitorio,
@@ -41,4 +41,4 @@ __all__ = ["contrato", "invariantes", "canonicos", "ecuaciones", "pasos",
            "calc_dc", "calc_tiempo", "calc_opamp", "calc_ac",
            "calc_unidades", "calc_dispositivos", "calc_analogico",
            "editor", "dibujo", "salidas",
-           "grafo_simbolico", "grafo_transformado"]
+           "grafo_simbolico", "grafo_solver", "grafo_transformado"]
