@@ -143,6 +143,15 @@ def _discreta(peticion: C.Peticion) -> C.Resultado:
         if r["gantt"]:
             exacto += "; Gantt: " + ", ".join(f"τ{i + 1} [{a}, {b})" for i, a, b in r["gantt"])
         return _ok(peticion, trace, exacto, "tiempo real", f"RTA = {r['rta']}", grafica=g)
+    if calculo == "complejidad":
+        # {"calculo": "complejidad", "f": "n*ln(n)", "g": "n^2"} o {"funciones": [...]}
+        if "funciones" in e:
+            cls = D.ordena_crecimiento([str(f) for f in e["funciones"]], str(e.get("var", "n")),
+                                       trace)
+            return _ok(peticion, trace, " ≺ ".join(" ~ ".join(c) for c in cls),
+                       "orden por límites de cocientes", "comprobado numéricamente")
+        r = D.compara_crecimiento(str(e["f"]), str(e["g"]), str(e.get("var", "n")), trace)
+        return _ok(peticion, trace, r["relacion"], "límite del cociente", f"L = {r['limite']}")
     raise C.error("BAD_INPUT", f"cálculo desconocido: {calculo}")
 
 

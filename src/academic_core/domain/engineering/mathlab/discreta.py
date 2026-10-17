@@ -766,3 +766,74 @@ def tiempo_real(tareas: list, trace: Trace | None = None) -> dict:
             f"τ{i + 1} [{a}, {b})" for i, a, b in gantt[:40]))
     return {"U": U, "cota_ll": cota, "liu_layland": ll, "rta": rtas,
             "hiperperiodo": hp, "planificable": planificable, "gantt": gantt}
+
+
+# ---------------------------------------------------------------------------
+# complejidad asintótica (§15.6 G, auditoría 2026-10-17)
+# ---------------------------------------------------------------------------
+
+
+def compara_crecimiento(f: str, g: str, var: str = "n", trace: Trace | None = None) -> dict:
+    """Relación asintótica de f frente a g por L = lim_{n→∞} f/g.
+
+    L = 0 ⇒ f ∈ o(g) ⊂ O(g); 0 < L < ∞ ⇒ f ∈ Θ(g); L = ∞ ⇒ f ∈ ω(g) ⊂ Ω(g).
+    Segundo camino: el cociente evaluado en n = 10³, 10⁶ (o hasta donde sea
+    finito) va en la dirección que dice el límite.
+    """
+    from academic_core.domain.engineering.mathlab import contract as C
+    from academic_core.domain.engineering.mathlab import mvexpr as mx
+
+    trace = trace if trace is not None else Trace()
+    cociente = f"({f})/({g})"
+    L = str(C.calcular(C.Peticion("limite", {"expr": cociente, "var": var,
+                                              "punto": "oo"})).exacto)
+    if L in ("+∞", "oo", "∞"):
+        clase, rel = "ω", f"{f} ∈ ω({g}) ⊂ Ω({g}): crece estrictamente más rápido"
+    elif L in ("0",):
+        clase, rel = "o", f"{f} ∈ o({g}) ⊂ O({g}): crece estrictamente más despacio"
+    elif L.startswith("-") or "no existe" in L:
+        raise _error("BAD_INPUT", f"lim f/g = {L}: compara funciones positivas de coste")
+    else:
+        clase, rel = "Θ", f"{f} ∈ Θ({g}) (lim f/g = {L})"
+    trace.regla("complejidad.limite", f"lim_{{{var}→∞}} {cociente} = {L}",
+                why="el cociente decide el orden de crecimiento")
+    e = mx.parse(cociente)
+    vals = []
+    for x in (1e2, 1e3, 1e6):
+        try:
+            v = mx.valor_real(e, {var: x})
+        except (OverflowError, ValueError):
+            v = None
+        if v is not None and math.isfinite(v):
+            vals.append(v)
+    if len(vals) >= 2:
+        crece = vals[-1] > vals[0]
+        if (clase == "ω" and not crece) or (clase == "o" and crece and vals[-1] > 1e-12):
+            raise _error("DISCREPANT", "el cociente numérico no va hacia donde dice el límite")
+        trace.verificacion("complejidad.numerico",
+                           "f/g en n = " + ", ".join(f"{v:.4g}" for v in vals))
+    return {"limite": L, "clase": clase, "relacion": rel}
+
+
+def ordena_crecimiento(funciones: list[str], var: str = "n",
+                       trace: Trace | None = None) -> list[list[str]]:
+    """Ordena por crecimiento asintótico (de menor a mayor); las Θ-equivalentes
+    van juntas en la misma clase. Inserción con comparaciones por límite."""
+    trace = trace if trace is not None else Trace()
+    clases: list[list[str]] = []
+    for f in funciones:
+        puesto = False
+        for i, cl in enumerate(clases):
+            r = compara_crecimiento(f, cl[0], var, trace)["clase"]
+            if r == "Θ":
+                cl.append(f)
+                puesto = True
+                break
+            if r == "o":
+                clases.insert(i, [f])
+                puesto = True
+                break
+        if not puesto:
+            clases.append([f])
+    trace.verificacion("complejidad.orden", " ≺ ".join(" ~ ".join(c) for c in clases))
+    return clases

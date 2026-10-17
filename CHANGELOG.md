@@ -1,5 +1,26 @@
 # Changelog
 
+## 2026-10-17 — MathLab: auditoría de las tablas de MATH_LAB.md (13 huecos y T-23)
+
+Revisión fila a fila de §4, §8.2 y §14–15 frente al código (unas 580 filas); los «faltantes» se comprobaron a mano antes de implementar nada (varios eran falsos: oscilador con Q, topología de conjuntos, IPv4, D(p‖q), corrección de continuidad…). Lo que faltaba de verdad, cada pieza con su segundo camino:
+
+- **[E] Curva como intersección de dos superficies** (`vectorial`, `tangente_curva` con `{F, G}`): T = ∇F × ∇G, recta tangente, plano normal y regularidad por el rango de la jacobiana.
+- **[E] Competición de exponenciales** (`probabilidad`, `competicion_exponencial`): min ~ Exp(Σλ), P(gana i) = λᵢ/Σλ.
+- **[E] Estimador lineal óptimo** (`lmmse`) con el principio de ortogonalidad exacto, y **E[X | Y = y] continua** (`esperanza_condicional`) con límites que dependen de y.
+- **[E] Descomposición w = v_F + v_G** y su unicidad (`espacios`, `descomposicion`).
+- **[E] Subespacios sobre ℂ** (`suma_interseccion` con `cuerpo: "C"`), exactos en ℚ(i).
+- **[E] Producto escalar con matriz de Gram**: Gram-Schmidt con ese producto (`gram_schmidt_producto`) y valores del parámetro por Sylvester (`producto_escalar`).
+- **[E] SVD exacta con U y V** (`algebra`, `svd`) cuando AᵀA tiene espectro racional; si no, se declina diciendo por qué.
+- **Triángulos** (`triangulo`): seno, coseno y el caso ambiguo (0, 1 o 2 triángulos).
+- **Porcentajes** (`porcentajes`): regla de tres directa e inversa, variación y variaciones encadenadas.
+- **Impuestos por tramos marginales** (`impuestos`), con tipo medio, marginal y el error del tipo único.
+- **Transformaciones de gráficas** (`transformacion_grafica`): a·f(b(x − c)) + d paso a paso, con las dos gráficas.
+- **Capas de redes** (`aprende`): salida de convolución, nº de parámetros, Batch Norm y dropout invertido.
+- **Complejidad** (`discreta`, `complejidad`): o, Θ, ω por el límite del cociente y orden de una lista de funciones.
+- **T-23 corregido**: la especificación decía que no había asíntotas horizontales ni oblicuas y sí las hay. Al revisarlo apareció un error real: las verticales en un punto guardado como expresión (`x = 3` de `1/(x − 3)`) se sondeaban en `x = 0` y se perdían; `graficas._coordenada` ya lee la expresión.
+- `MATH_LAB.md`: nueva sección «Capacidad implementada — auditoría de tablas (2026-10-17)».
+- Pruebas: `test_mathlab_auditoria_tablas.py` (26).
+
 ## 2026-10-17 — MathLab: lo que faltaba de MATH_LAB.md, piezas a medias y código muerto
 
 Auditoría de MathLab en `main`: los tests y ~95 casos contrastados con SymPy/SciPy no dieron errores de cálculo; sí faltaban tipos de ejercicio que la especificación pide.

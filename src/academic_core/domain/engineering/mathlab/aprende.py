@@ -1081,3 +1081,102 @@ def multi_head_attention(q: list[list[float]], k: list[list[float]], v: list[lis
 
     return ResultadoAtencion(pesos, out, d_k, trace, sello)
 
+
+
+# ---------------------------------------------------------------------------
+# capas a mano: convolución, parámetros, Batch Norm y dropout (auditoría 2026-10-17)
+# ---------------------------------------------------------------------------
+
+
+def salida_convolucion(W: int, K: int, P: int = 0, S: int = 1,
+                       trace: Trace | None = None) -> int:
+    """O = ⌊(W − K + 2P)/S⌋ + 1. Segundo camino: contar las posiciones del filtro
+    deslizándolo de S en S sobre la entrada rellenada."""
+    trace = trace if trace is not None else Trace()
+    W, K, P, S = int(W), int(K), int(P), int(S)
+    if W <= 0 or K <= 0 or P < 0 or S <= 0 or K > W + 2 * P:
+        raise _error("BAD_INPUT", "W, K, S > 0, P ≥ 0 y el filtro cabe en la entrada rellenada")
+    O = (W - K + 2 * P) // S + 1
+    cuenta = len(range(0, W + 2 * P - K + 1, S))
+    if cuenta != O:
+        raise _error("INTERNAL", "la fórmula y el conteo de posiciones no coinciden")
+    trace.regla("conv.salida", f"O = ⌊({W} − {K} + 2·{P})/{S}⌋ + 1 = {O}")
+    trace.verificacion("conv.conteo", f"{cuenta} posiciones del filtro")
+    return O
+
+
+def parametros_red(capas: list[dict], trace: Trace | None = None) -> dict:
+    """Parámetros entrenables: densa n_in·n_out + n_out; conv K·K·C_in·C_out + C_out;
+    Batch Norm 2·C (γ, β). Segundo camino: suma de pesos y sesgos por separado."""
+    trace = trace if trace is not None else Trace()
+    total, pesos, sesgos, detalle = 0, 0, 0, []
+    for i, c in enumerate(capas):
+        tipo = str(c.get("tipo", "densa"))
+        if tipo == "densa":
+            w, b = int(c["entrada"]) * int(c["salida"]), int(c["salida"])
+        elif tipo == "conv":
+            k = int(c["k"])
+            w, b = k * k * int(c["c_in"]) * int(c["c_out"]), int(c["c_out"])
+        elif tipo in ("batchnorm", "bn"):
+            w, b = int(c["canales"]), int(c["canales"])       # γ y β
+        else:
+            raise _error("BAD_INPUT", "tipo de capa: densa, conv o batchnorm")
+        pesos, sesgos, total = pesos + w, sesgos + b, total + w + b
+        detalle.append((tipo, w + b))
+        trace.regla("red.parametros", f"capa {i + 1} ({tipo}): {w} + {b} = {w + b}")
+    if pesos + sesgos != total:
+        raise _error("INTERNAL", "pesos + sesgos ≠ total")
+    trace.verificacion("red.parametros_total", f"{pesos} pesos + {sesgos} sesgos = {total}")
+    return {"total": total, "pesos": pesos, "sesgos": sesgos, "detalle": detalle}
+
+
+def batch_norm(lote: list, gamma=1, beta=0, eps=1e-5, trace: Trace | None = None) -> dict:
+    """x̂ = (x − μ_B)/√(σ²_B + ε); y = γ·x̂ + β (σ² con 1/m, la del lote).
+    Segundo camino: x̂ tiene media 0 y varianza σ²/(σ² + ε) ≈ 1."""
+    trace = trace if trace is not None else Trace()
+    xs = [_f(x) for x in lote]
+    if len(xs) < 2:
+        raise _error("BAD_INPUT", "un lote de al menos dos valores")
+    m = len(xs)
+    mu = sum(xs) / m
+    var = sum((x - mu) ** 2 for x in xs) / m
+    g, b, e = _f(gamma), _f(beta), _f(eps)
+    xh = [(x - mu) / math.sqrt(var + e) for x in xs]
+    ys = [g * v + b for v in xh]
+    if abs(sum(xh) / m) > 1e-9 or abs(sum(v * v for v in xh) / m - var / (var + e)) > 1e-9:
+        raise _error("INTERNAL", "x̂ no queda con media 0 y varianza σ²/(σ²+ε)")
+    trace.regla("bn.lote", f"μ_B = {mu:.6g}, σ²_B = {var:.6g} (1/m)")
+    trace.verificacion("bn.normalizado", "x̂: media 0, varianza σ²/(σ² + ε)")
+    return {"media": mu, "varianza": var, "normalizado": xh, "salida": ys}
+
+
+def dropout(p, activaciones: list | None = None, semilla: int = 1,
+            trace: Trace | None = None) -> dict:
+    """Dropout invertido: en entrenamiento cada unidad se anula con prob. p y las
+    que quedan se escalan por 1/(1 − p), así E[salida] = entrada y en inferencia
+    no se toca nada. Segundo camino: la media de muchas máscaras sembradas."""
+    from academic_core.domain.engineering.mathlab import eventos as EV
+
+    trace = trace if trace is not None else Trace()
+    p = _Q(p)
+    if not 0 <= p < 1:
+        raise _error("BAD_INPUT", "0 ≤ p < 1")
+    escala = 1 / (1 - p)
+    trace.regla("dropout.escala", f"escala = 1/(1 − {p}) = {escala}",
+                why="compensa las unidades apagadas para que la esperanza no cambie")
+    a = [_f(x) for x in (activaciones or [1.0])]
+    gen = EV.Generador(int(semilla))
+    N = 20000
+    medias = [0.0] * len(a)
+    for _ in range(N):
+        for i, x in enumerate(a):
+            if gen.uniforme() >= float(p):
+                medias[i] += x * float(escala)
+    medias = [v / N for v in medias]
+    for x, mval in zip(a, medias):
+        if abs(mval - x) > 0.05 * max(1.0, abs(x)):
+            raise _error("INTERNAL", "la media de las máscaras no recupera la activación")
+    trace.verificacion("dropout.esperanza",
+                       f"media de {N} máscaras sembradas ≈ activación (" +
+                       ", ".join(f"{v:.3g}" for v in medias) + ")")
+    return {"escala": escala, "medias": medias}

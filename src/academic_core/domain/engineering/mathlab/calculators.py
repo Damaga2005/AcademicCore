@@ -1065,7 +1065,7 @@ def _lineal(peticion: C.Peticion) -> C.Resultado:
     if calculo in ("suma", "traspuesta"):
         return _matrices_ops(peticion, e, calculo)
     if calculo in ("autovalores", "jordan", "pseudoinversa", "minimos", "proyector",
-                   "simetria", "analizar_proyector", "nilpotente") and "matriz" in e:
+                   "simetria", "analizar_proyector", "nilpotente", "svd") and "matriz" in e:
         # estos cálculos viven en «algebra»: se reenvían en vez de dar
         # «cálculo desconocido» (auditoría 2026-10-17)
         return _algebra(C.Peticion("algebra", e, peticion.convenciones, peticion.nivel,
@@ -1498,7 +1498,9 @@ def _espacios(peticion: C.Peticion) -> C.Resultado:
 
     ``{"calculo": "suma_interseccion"|"ecuaciones"|"cartesianas"|"cambio_base"|
     "matriz_base"|"aplicacion"|"nucleo_imagen"|"antiimagen"|"proyeccion"|
-    "ortogonal"|"distancia"|"invariante"|"parametro"|"singulares", ...}``.
+    "ortogonal"|"distancia"|"invariante"|"parametro"|"singulares"|"descomposicion"|
+    "gram_schmidt_producto"|"producto_escalar", ...}``; «suma_interseccion» admite
+    ``"cuerpo": "C"``.
     """
     from academic_core.domain.engineering.mathlab import espacios as EV
     from academic_core.domain.engineering.mathlab import mvexpr as _mx
@@ -1509,7 +1511,7 @@ def _espacios(peticion: C.Peticion) -> C.Resultado:
                       "suma_interseccion, ecuaciones, cartesianas, cambio_base, "
                       "matriz_base, aplicacion, nucleo_imagen, antiimagen, "
                       "proyeccion, ortogonal, distancia, invariante, parametro, "
-                      "singulares")
+                      "singulares, descomposicion, gram_schmidt_producto, producto_escalar")
     calculo = str(e["calculo"])
     trace = Trace()
     trace.metodo(f"espacios.{calculo}",
@@ -1527,11 +1529,29 @@ def _espacios(peticion: C.Peticion) -> C.Resultado:
             raise C.error("BAD_INPUT", f"falta la lista '{clave}'")
         return v
 
-    if calculo == "suma_interseccion":
+    if calculo == "suma_interseccion" and str(e.get("cuerpo", "Q")).upper() not in ("Q", "R"):
+        # sobre ℂ (o un cuerpo finito): {"cuerpo": "C", "F": [["1", "i"]], ...}
+        r = EV.suma_interseccion_en(_vecs("F"), _vecs("G"), str(e["cuerpo"]), trace)
+        texto = (f"sobre {r['cuerpo']}: F+G = {r['suma']} (dim {r['dim_suma']}); "
+                 f"F∩G = {r['interseccion']} (dim {r['dim_int']})"
+                 + ("; suma directa" if r["directa"] else ""))
+    elif calculo == "suma_interseccion":
         F = _vecs("F")
         G = _vecs("G")
         r = EV.suma_interseccion(F, G, trace)
         texto = r.texto()
+    elif calculo == "descomposicion":
+        r = EV.descomposicion(_vecs("w"), _vecs("F"), _vecs("G"), trace)
+        texto = (f"w = ({', '.join(map(str, r['v_F']))}) + ({', '.join(map(str, r['v_G']))})"
+                 + ("; única (F ⊕ G)" if r["unica"] else "; no única: F ∩ G ≠ {0}"))
+    elif calculo == "gram_schmidt_producto":
+        base = EV.gram_schmidt_producto(_vecs("vectores"), _vecs("gram"), trace)
+        texto = "⟨" + ", ".join("(" + ", ".join(str(x) for x in u) + ")" for u in base) + \
+            "⟩ ortogonal para ⟨u, v⟩ = uᵀGv"
+    elif calculo == "producto_escalar":
+        r = EV.producto_escalar_parametro(_vecs("gram"), str(e.get("parametro", "a")), trace)
+        texto = (f"menores principales {', '.join(r['menores'])}; producto escalar para "
+                 f"{e.get('parametro', 'a')} ∈ {r['valores']}")
     elif calculo == "ecuaciones":
         ecs = [str(x) for x in _vecs("ecuaciones")]
         vars = [str(v) for v in e.get("vars", ["x", "y", "z"])]
@@ -1617,7 +1637,7 @@ def _algebra(peticion: C.Peticion) -> C.Resultado:
     cuadrados y pseudoinversa — todo exacto sobre ℚ.
 
     ``{"calculo": "autovalores"|"diagonalizar"|"gram_schmidt"|"cramer"|
-    "minimos"|"pseudoinversa"|"proyector"|"simetria"|"analizar_proyector"|"nilpotente",
+    "minimos"|"pseudoinversa"|"proyector"|"simetria"|"analizar_proyector"|"nilpotente"|"svd",
     "matriz": [[...]], "b": [...]}``. Para «proyector» y «simetria», cada fila de
     ``matriz`` es un generador del subespacio W.
     """
@@ -1631,7 +1651,7 @@ def _algebra(peticion: C.Peticion) -> C.Resultado:
     if not isinstance(e, dict) or "calculo" not in e or "matriz" not in e:
         raise C.error("BAD_INPUT", "se espera {'calculo': ..., 'matriz': ...}; cálculos: "
                       "autovalores, diagonalizar, jordan, gram_schmidt, cramer, minimos, "
-                      "pseudoinversa, proyector, simetria, analizar_proyector, nilpotente, "
+                      "pseudoinversa, proyector, simetria, analizar_proyector, nilpotente, svd, "
                       "factorizar (con 'expr')")
     from fractions import Fraction
 
@@ -1711,6 +1731,11 @@ def _algebra(peticion: C.Peticion) -> C.Resultado:
             texto = f"P = {_m(r['P'])}; I − P = {_m(r['Q'])} (dim W = {r['dim']})"
         else:
             texto = f"S = 2P − I = {_m(r['S'])}; P = {_m(r['P'])} (dim W = {r['dim']})"
+    elif calculo == "svd":
+        r = AL.svd(A, trace)
+        cols = lambda X: " | ".join("(" + ", ".join(c) + ")" for c in X)  # noqa: E731
+        texto = (f"Σ = diag({', '.join(r['sigma'])}); U = [{cols(r['U'])}]; "
+                 f"V = [{cols(r['V'])}] (SVD reducida, rango {r['rango']}; columnas entre «|»)")
     elif calculo == "nilpotente":
         r = AL.nilpotente(A, trace)
         if not r["nilpotente"]:
@@ -6163,9 +6188,14 @@ def _vectorial_calc(peticion: C.Peticion) -> C.Resultado:
 
         if calculo == "tangente_curva":
             curva = dato("curva")
-            if not isinstance(curva, dict) or "r" not in curva:
-                raise C.error("BAD_INPUT", "curva: {'r': [...], 't': 't'} y 't0'")
-            r = DF.recta_tangente(curva["r"], str(curva.get("t", "t")), dato("t0"), trace)
+            if isinstance(curva, dict) and "F" in curva and "G" in curva:
+                # curva como intersección de dos superficies F = 0, G = 0
+                r = DF.tangente_interseccion(curva["F"], curva["G"], dato("punto"), trace)
+            elif not isinstance(curva, dict) or "r" not in curva:
+                raise C.error("BAD_INPUT", "curva: {'r': [...], 't': 't'} y 't0', o "
+                              "{'F': ..., 'G': ...} y 'punto'")
+            else:
+                r = DF.recta_tangente(curva["r"], str(curva.get("t", "t")), dato("t0"), trace)
         else:
             tipo = str(e.get("tipo", "parametrico"))
             if tipo == "parametrico":

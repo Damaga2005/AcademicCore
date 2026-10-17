@@ -633,8 +633,15 @@ def _coordenada(punto: D.Punto) -> float:
 
     A π-point stores the COEFFICIENT of π, so ``1/4·π`` is stored as ``1/4`` and
     has to be multiplied before it can be handed to ``evaluate``. Sampling at the
-    stored value puts the probe three radians from the pole it is testing.
+    stored value puts the probe three radians from the pole it is testing. A point
+    stored as an EXPRESSION (``x = 3`` of ``1/(x − 3)``) has coefficient 0, and
+    reading the coefficient put the probe at 0 and lost the vertical asymptote
+    (auditoría 2026-10-17).
     """
+    if punto.expresion is not None:
+        v = mx.valor_real(punto.expresion, {})
+        if v is not None:
+            return float(v)
     return float(punto.coeficiente) * (PI if punto.es_pi else 1.0)
 
 
