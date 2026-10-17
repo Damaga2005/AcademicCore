@@ -1,6 +1,6 @@
 # Laboratorio de Diseño Digital — Especificación de diseño
 
-Estado: **aprobada en lo esencial (decididas D1, D2, D3, D4, D8, D9, D11, D12, D13, D14, D16, D17, D18 y D19; pendientes D5 y D6 con recomendación, y D7, D10 y D15; ver §20.3, §22.12 y §22.13)**, sin implementación iniciada · Fecha: 2026-09-30 · Revisión: hardware objetivo y visión local con Ollama · Ruta de UI: `engineering/digital-logic` (id estable, ver §23.6) · **Ampliado el 2026-09-30 con la §22 (conceptos de las guías docentes; sin HDL, decisión D11)** · **Alineado el 2026-10-01 con `MATH_LAB.md` v2, `SIGNALS_LAB.md` y `CIRCUITS_LAB.md` (nueva §23 «Relación con otros laboratorios»; las decisiones D1 a D16 no cambian)**
+Estado: **especificación aprobada en lo esencial; implementación integral del laboratorio no acreditada por esta revisión documental**. Las decisiones abiertas siguen enumeradas en §20.3, §22.12 y §22.13; la existencia de una ruta de UI (`engineering/digital-logic`) no demuestra por sí sola que el motor, simulador, importación y verificadores descritos estén implementados. Fecha de diseño base: 2026-09-30 · Revisión documental: 2026-10-18 · Ruta de UI documentada: `engineering/digital-logic`.
 Ámbito: convertir la página «Lógica digital» en un laboratorio completo de diseño digital: dibujar, simular, comprobar, explicar paso a paso, reducir con álgebra de Boole, calcular, importar por imagen y exportar.
 
 ---
