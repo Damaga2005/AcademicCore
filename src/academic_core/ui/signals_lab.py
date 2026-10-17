@@ -18,7 +18,7 @@ import cmath
 import html
 import math
 import random
-from typing import List, Optional
+from typing import Dict, List, Optional
 
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QColor
