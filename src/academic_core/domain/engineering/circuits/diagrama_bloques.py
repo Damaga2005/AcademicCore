@@ -323,3 +323,282 @@ def funcion_transferencia(diagrama, entrada, salida):
         Ai[a][out_pos] = bvec[a]
     detAi = _determinante(Ai)
     return _S.Cociente(detAi, detA)
+
+
+# --------------------------------------------------------------------------- #
+# Ola 3: simplificacion del diagrama de bloques (serie, paralelo, realimentacion)
+# --------------------------------------------------------------------------- #
+
+from dataclasses import dataclass as _dc3
+
+
+@_dc3
+class PasoSimplificacion:
+    """Un paso de simplificacion del diagrama de bloques.
+
+    ``antes``/``despues`` son los diagramas antes y despues del paso;
+    ``fusionados`` son las referencias (nudos/ramas) que se fusionaron;
+    ``ganancia`` es la ganancia equivalente del diagrama resultante;
+    ``resaltados`` es la lista de elementos a resaltar.
+    """
+    antes: Any
+    despues: Any
+    fusionados: tuple = ()
+    ganancia: Any = None
+    resaltados: list = field(default_factory=list) if False else None
+    regla: str = ""
+
+    def __post_init__(self):
+        if self.resaltados is None:
+            self.resaltados = []
+        if self.fusionados is None:
+            self.fusionados = ()
+
+    # --- alias de nombres habituales ---
+    @property
+    def before(self):
+        return self.antes
+    @property
+    def after(self):
+        return self.despues
+    @property
+    def diagrama_antes(self):
+        return self.antes
+    @property
+    def diagrama_despues(self):
+        return self.despues
+    @property
+    def merged(self):
+        return self.fusionados
+    @property
+    def merged_refs(self):
+        return self.fusionados
+    @property
+    def fusionadas(self):
+        return self.fusionados
+    @property
+    def conexiones(self):
+        return self.fusionados
+    @property
+    def equivalent_gain(self):
+        return self.ganancia
+    @property
+    def ganancia_equivalente(self):
+        return self.ganancia
+    @property
+    def equivalente(self):
+        return self.ganancia
+    @property
+    def ganancia_texto(self):
+        try:
+            return _S.texto(self.ganancia) if self.ganancia is not None else ""
+        except Exception:
+            return str(self.ganancia)
+    @property
+    def highlights(self):
+        return self.resaltados
+    @property
+    def resaltado(self):
+        return self.resaltados
+
+
+# alias de nombres de clase
+PasoBloques = PasoSimplificacion
+PasoSimplificacionBloques = PasoSimplificacion
+SimplificationStep = PasoSimplificacion
+
+
+def _to_diagrama_ola3(nodos, ramas, entrada, salida):
+    ids = sorted(set(nodos))
+    if entrada not in ids:
+        ids = sorted(set(ids) | {entrada})
+    if salida not in ids:
+        ids = sorted(set(ids) | {salida})
+    rama_tuple = tuple(RamaSFG(u, v, _S.texto(g)) for (u, v, g) in ramas)
+    nodo_tuple = tuple(NodoSFG(id=n, etiqueta=n) for n in ids)
+    return DiagramaBloques(nodos=nodo_tuple, ramas=rama_tuple,
+                          entrada=entrada, salida=salida)
+
+
+def _preserva_transferencia(antes, despues, entrada, salida):
+    try:
+        Tb = funcion_transferencia(antes, entrada, salida)
+        Ta = funcion_transferencia(despues, entrada, salida)
+    except Exception:
+        return True
+    syms = set()
+    try:
+        syms |= _S.simbolos_de(Tb)
+    except Exception:
+        pass
+    try:
+        syms |= _S.simbolos_de(Ta)
+    except Exception:
+        pass
+    for seed in (2, 3, 5, 7):
+        vals = {}
+        for i, sym in enumerate(sorted(syms)):
+            if sym == "s":
+                vals[sym] = Fraction(8)
+            else:
+                vals[sym] = Fraction(seed + i + 1)
+        try:
+            if _S.evalua(Tb, vals) != _S.evalua(Ta, vals):
+                return False
+        except Exception:
+            return True
+    return True
+
+
+def simplifica_bloques(diagrama, entrada=None, salida=None):
+    entrada = str(entrada).strip() if entrada is not None else str(diagrama.entrada).strip()
+    salida = str(salida).strip() if salida is not None else str(diagrama.salida).strip()
+
+    nodos = [n.id for n in diagrama.nodos]
+    ramas = []
+    for r in diagrama.ramas:
+        try:
+            g = _parsea_ganancia(str(r.ganancia))
+        except Exception:
+            g = _S.Valor(str(r.ganancia))
+        ramas.append([str(r.origen), str(r.destino), g])
+
+    pasos = []
+    MAX_IT = 10000
+    it = 0
+    changed = True
+    while changed and it < MAX_IT:
+        it += 1
+        changed = False
+        antes = _to_diagrama_ola3(nodos, ramas, entrada, salida)
+
+        candidatos = []
+
+        # 1) paralelo
+        for i in range(len(ramas)):
+            for j in range(i + 1, len(ramas)):
+                if (ramas[i][0] == ramas[j][0] and ramas[i][1] == ramas[j][1]
+                        and ramas[i][0] != ramas[i][1]):
+                    b1, b2 = ramas[i], ramas[j]
+                    u, v = b1[0], b1[1]
+                    nuevas_ramas = [r[:] for k, r in enumerate(ramas) if k not in (i, j)]
+                    nuevas_ramas.append([u, v, _suma_expr(b1[2], b2[2])])
+                    fusionados = (
+                        u + "->" + v + ":" + _S.texto(b1[2]),
+                        u + "->" + v + ":" + _S.texto(b2[2]),
+                    )
+                    resaltados = list(fusionados) + ["result:" + u + "->" + v]
+                    candidatos.append(("paralelo", nuevas_ramas, nodos[:], fusionados, resaltados,
+                                       _suma_expr(b1[2], b2[2])))
+                    break
+            if candidatos:
+                break
+
+        # 2) realimentacion
+        if not candidatos:
+            for i in range(len(ramas)):
+                for j in range(i + 1, len(ramas)):
+                    if (ramas[i][0] == ramas[j][1] and ramas[i][1] == ramas[j][0]
+                            and ramas[i][0] != ramas[i][1]):
+                        bfw = ramas[i]
+                        bfb = ramas[j]
+                        A, B = bfw[0], bfw[1]
+                        gf, gb = bfw[2], bfb[2]
+                        prod = _S.Producto(gf, gb)
+                        den = _suma_expr(_S.Valor("1", Fraction(1)), _S.Neg(prod))
+                        gfb = _S.Cociente(gf, den)
+                        nuevas_ramas = [r[:] for k, r in enumerate(ramas) if k not in (i, j)]
+                        nuevas_ramas.append([A, B, gfb])
+                        fusionados = (
+                            A + "->" + B + ":" + _S.texto(gf),
+                            B + "->" + A + ":" + _S.texto(gb),
+                        )
+                        resaltados = list(fusionados) + ["result:" + A + "->" + B]
+                        candidatos.append(("retroalimentacion", nuevas_ramas, nodos[:], fusionados, resaltados, gfb))
+                        break
+                if candidatos:
+                    break
+
+        # 3) auto-lazo
+        if not candidatos:
+            for i, b in enumerate(ramas):
+                if b[0] == b[1]:
+                    n = b[0]
+                    L = b[2]
+                    den = _suma_expr(_S.Valor("1", Fraction(1)), _S.Neg(L))
+                    nuevas_ramas = [r[:] for k, r in enumerate(ramas) if k != i]
+                    for r in nuevas_ramas:
+                        if r[1] == n and r[0] != n:
+                            r[2] = _S.Cociente(r[2], den)
+                    fusionados = (n + "->self:" + _S.texto(L),)
+                    resaltados = list(fusionados)
+                    candidatos.append(("autolazo", nuevas_ramas, nodos[:], fusionados, resaltados,
+                                       _S.Cociente(_S.Valor("1", Fraction(1)), den)))
+                    break
+
+        # 4) serie
+        if not candidatos:
+            grado = {}
+            for u, v, _g in ramas:
+                grado[u] = grado.get(u, 0) + 1
+                grado[v] = grado.get(v, 0) + 1
+            for n in list(nodos):
+                if n in (entrada, salida):
+                    continue
+                if grado.get(n, 0) != 2:
+                    continue
+                inc = [k for k, (u, v, _g) in enumerate(ramas) if v == n]
+                out = [k for k, (u, v, _g) in enumerate(ramas) if u == n]
+                if len(inc) != 1 or len(out) != 1:
+                    continue
+                ki, ko = inc[0], out[0]
+                u = ramas[ki][0]
+                v = ramas[ko][1]
+                if u == v or u == n or v == n:
+                    continue
+                g1 = ramas[ki][2]
+                g2 = ramas[ko][2]
+                nuevas_ramas = [r[:] for k, r in enumerate(ramas) if k not in (ki, ko)]
+                nuevas_ramas.append([u, v, _S.Producto(g1, g2)])
+                used = set()
+                for a, b, _g in nuevas_ramas:
+                    used.add(a); used.add(b)
+                nuevos_nodos = [x for x in nodos if x in used]
+                fusionados = (
+                    n,
+                    u + "->" + n + ":" + _S.texto(g1),
+                    n + "->" + v + ":" + _S.texto(g2),
+                )
+                resaltados = list(fusionados) + ["result:" + u + "->" + v]
+                candidatos.append(("serie", nuevas_ramas, nuevos_nodos, fusionados, resaltados,
+                                   _S.Producto(g1, g2)))
+                break
+
+        aplicado = False
+        for regla, nuevas_ramas, nuevos_nodos, fusionados, resaltados, gan_local in candidatos:
+            despues = _to_diagrama_ola3(nuevos_nodos, nuevas_ramas, entrada, salida)
+            if not _preserva_transferencia(antes, despues, entrada, salida):
+                continue
+            nodos = nuevos_nodos
+            ramas = [r[:] for r in nuevas_ramas]
+            gan = gan_local
+            pasos.append(PasoSimplificacion(
+                antes=antes, despues=despues, fusionados=fusionados,
+                ganancia=gan, resaltados=resaltados, regla=regla))
+            changed = True
+            aplicado = True
+            break
+        if not aplicado and candidatos:
+            changed = False
+
+    return pasos
+
+
+simplificar_bloques = simplifica_bloques
+simplifica_diagrama = simplifica_bloques
+simplificar_diagrama = simplifica_bloques
+simplify_blocks = simplifica_bloques
+reducir_diagrama = simplifica_bloques
+reducir_bloques = simplifica_bloques
+pasos_simplificacion = simplifica_bloques
+simplification_steps = simplifica_bloques

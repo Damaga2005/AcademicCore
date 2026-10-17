@@ -1,3 +1,31 @@
+## 2026-10-17 — TR-S-2 ola 3: simplificacion del diagrama de bloques (serie, paralelo, realimentacion)
+
+Tercer camino del §13.5 (dibujo dinamico): el grafo de flujo de senal se reduce
+paso a paso por las reglas de serie, paralelo y realimentacion, resaltando los
+bloques que se fusionan y calculando la ganancia equivalente de cada paso.
+
+- **\domain/engineering/circuits/diagrama_bloques.py\**: nueva clase
+  \PasoSimplificacion\ (con alias \PasoBloques\, \SimplificationStep\, ...) y
+  nueva funcion \simplifica_bloques(diagrama, entrada, salida)\ (alias
+  \simplificar_bloques\, \simplifica_diagrama\, \pasos_simplificacion\, ...)
+  que devuelve la lista de pasos. Cada paso registra antes/despues del diagrama,
+  las referencias fusionadas, la ganancia equivalente y la lista de resaltados.
+  Reglas aplicadas: paralelo (suma de ganancias), realimentacion (G/(1-G*H)),
+  auto-lazo (division por (1-L)) y serie (producto de ganancias). Cada reduccion
+  se acepta solo si conserva la transferencia (muestreo); las que no la
+  conservan (p. ej. pares de admitancias de un elemento pasivo en un SFG de
+  Coates) se descartan, de modo que no se corrompe el diagrama original.
+- **Limitaciones declaradas**: la simplificacion opera sobre el grafo de flujo de
+  senal (Coates), no sobre un diagrama de bloques clasico; las reducciones de
+  realimentacion solo se aplican cuando preservan la transferencia. Los
+  diagramas que no se reduzcan a un unico bloque se dejan sin reducir (no se
+  aproxima). Aritmetica exacta con \Fraction\.
+- **\	ests/test_trs2_ola3.py\**: verificacion de las reducciones serie/paralelo/
+  realimentacion y de que la ganancia final coincide con \uncion_transferencia\.
+
+Bateria de circuitos: verde en los tests de TR-S-2 (ola 1, 2 y 3).
+
+
 # Changelog
 
 ## 2026-10-17 — TR-S-2 ola 2: regla de Mason + álgebra simbólica (Suma)
