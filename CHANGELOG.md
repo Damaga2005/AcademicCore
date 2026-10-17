@@ -1,5 +1,18 @@
 # Changelog
 
+## 2026-10-16 — Circuits CI-2 ola 11: la vista en `s` en la UI (`V(s)`/`x(t)` y `H(s)`, §4.8/§4.12)
+
+Las olas 9 y 10 dejaron el dominio y el servicio hechos, y sus gates apuntaron dos pendientes de **interfaz**: la vista de `H(s)` y la de `V(s)`/`x(t)`. Aquí se cierran, sin recalcular nada en la UI.
+
+- **`ui/engineering.py`**: dos botones nuevos en la barra del editor. **«Laplace…»** pide el **nudo** y las condiciones iniciales —reposo, **del régimen permanente anterior** (lo mide el servicio, un solo almacenador) o a mano (`C1=5; L1=3`, leído como `Fraction` exacta)— y llama a `respuesta_laplace`. **«H(s)…»** pide **entrada**, **salida** y **común** y llama a `funcion_transferencia`. Los dos llevan el resultado a «Resultados» (un `KeyValueList` nuevo que reemplaza al anterior, como el Thévenin/Norton de la ola 9) y se **limpian al cambiar de circuito**: no queda un resultado viejo a la vista.
+- **La vista de Laplace muestra el desarrollo**: `V(s)`, los **polos** (`s`, `s·(s+1000)`, `s·(s²+s+1)`), `x(t)`, los **teoremas** de valor inicial/final (`x(0⁺) y x(∞)`), **los pasos** de §4.8 (transformar, MNA, fracciones parciales y tabla, teoremas, segunda vía) y el **sello** del segundo camino. Lo que el servicio declara (`UNSUPPORTED`, `LIMIT_EXCEEDED`, `INVALID_INPUT`) se ve como estado y motivo: nunca un cero falso.
+- **La vista de `H(s)` muestra la fórmula del divisor** (`R2/(R1+R2)`, `1/(s*C1)/(R1+1/(s*C1))`…), su **reducción** paso a paso y el **contraste** contra el motor exacto; si la red no es un divisor, estado y motivo.
+- **`application/engineering.py`**: `LaplaceView` lleva ya la traza en **`pasos`** (las líneas de §4.8), para que la vista muestre el desarrollo y no solo el resultado.
+- **`ui/dialogs.py`**: `FORM_COPY` gana «Laplace» y «H(s)»; el test que exige copy para todo formulario pasa.
+- **`ui/engineering.py`**: `Fraction` para leer las condiciones a mano; los botones se habilitan con proyecto y circuito, como el resto.
+
+Comprobado con la vista comparada **fila a fila** contra el servicio (`respuesta_laplace`, `funcion_transferencia`): la UI no recalcula nada. 5 pruebas nuevas en `tests/test_ux_engineering.py`. Gate en `docs/gates/GATE-CIRCUITS-LAB-CI2-11.md`. Queda: el **dibujo** del circuito transformado (modo `s`), el contraste a `s = jω` y el **MNA simbólico** completo.
+
 ## 2026-10-16 — Circuits CI-2 ola 10: el circuito transformado, resuelto (de `V(s)` a `x(t)`, §4.8/§4.12)
 
 La ola 4 dejó la tabla y las fracciones parciales sobre un `N(s)/D(s)` ya dado; la ola 9, el constructor transformado (`L → s·L`, `C → 1/(s·C)`). Faltaba **resolver el circuito transformado** y volver al tiempo: aquí se cierra, con aritmética racional **exacta** en `s`.

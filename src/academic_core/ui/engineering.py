@@ -12,6 +12,8 @@ The panel is one page of the pinned 13 and hosts two workspaces:
 
 from __future__ import annotations
 
+from fractions import Fraction
+
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QColor, QKeySequence, QShortcut
 from PySide6.QtWidgets import (
@@ -97,6 +99,12 @@ class EngineeringPanel(QWidget):
         self.btn_add_comp = QPushButton("Añadir componente")
         self.btn_equiv = QPushButton("Thévenin/Norton…")
         self.btn_equiv.setToolTip("Equivalente visto desde dos nodos del circuito (motor F8-C, exacto)")
+        self.btn_laplace = QPushButton("Laplace…")
+        self.btn_laplace.setToolTip("La tensión de un nudo en el tiempo: V(s) exacta, los polos y "
+                                    "x(t) con la tabla, más los teoremas de valor inicial y final (§4.8)")
+        self.btn_hs = QPushButton("H(s)…")
+        self.btn_hs.setToolTip("La función de transferencia H(s) = V_salida/V_entrada de un "
+                               "divisor, en símbolos (§4.12)")
         self.btn_outputs = QPushButton("Salidas…")
         self.btn_outputs.setToolTip("Lista de materiales (BOM), netlist con jerarquía, informe "
                                     "de práctica y netlist SPICE (§B.6)")
@@ -109,7 +117,8 @@ class EngineeringPanel(QWidget):
         self.btn_calc.setProperty("class", "primary")
         self.btn_sim = QPushButton("Estado de los motores")
         for b in (self.btn_new_proj, self.btn_new_ckt, self.btn_add_comp, self.btn_equiv,
-                  self.btn_outputs, self.btn_import_spice, self.btn_oracle):
+                  self.btn_laplace, self.btn_hs, self.btn_outputs, self.btn_import_spice,
+                  self.btn_oracle):
             tools.addWidget(b)
         tools.addSpacing(8)
         tools.addWidget(self.btn_calc)
@@ -251,6 +260,9 @@ class EngineeringPanel(QWidget):
         self.equiv = KeyValueList()  # Thevenin / Norton of the last port asked for
         self.equiv.hide()
         results.add(self.equiv)
+        self.en_s = KeyValueList()  # la vista en s: V(s)/x(t) o H(s) del último análisis (§4.8)
+        self.en_s.hide()
+        results.add(self.en_s)
         self.last_calc = Metric("Último cálculo")
         self.last_calc.hide()
         results.add(self.last_calc)
@@ -276,6 +288,8 @@ class EngineeringPanel(QWidget):
         self.btn_new_ckt.clicked.connect(self._new_circuit)
         self.btn_add_comp.clicked.connect(self._add_component)
         self.btn_equiv.clicked.connect(self._equivalent)
+        self.btn_laplace.clicked.connect(self._laplace)
+        self.btn_hs.clicked.connect(self._transferencia)
         self.btn_outputs.clicked.connect(self._outputs)
         self.btn_import_spice.clicked.connect(self._importar_spice)
         self.btn_oracle.clicked.connect(self._contrastar_ngspice)
@@ -327,6 +341,8 @@ class EngineeringPanel(QWidget):
         self.btn_new_ckt.setEnabled(bool(self.project))
         self.btn_add_comp.setEnabled(bool(self.project and self.circuit_name))
         self.btn_equiv.setEnabled(bool(self.project and self.circuit_name))
+        self.btn_laplace.setEnabled(bool(self.project and self.circuit_name))
+        self.btn_hs.setEnabled(bool(self.project and self.circuit_name))
         self.btn_outputs.setEnabled(bool(self.project and self.circuit_name))
         self.btn_import_spice.setEnabled(bool(self.project))
         self.btn_oracle.setEnabled(bool(self.project and self.circuit_name))
@@ -337,7 +353,9 @@ class EngineeringPanel(QWidget):
         self.btn_library.setEnabled(bool(self.project and self.circuit_name))
         for b, tip in ((self.btn_new_ckt, "Elige o crea primero un proyecto"),
                        (self.btn_add_comp, "Elige primero un circuito"),
-                       (self.btn_equiv, "Elige un circuito primero")):
+                       (self.btn_equiv, "Elige un circuito primero"),
+                       (self.btn_laplace, "Elige un circuito primero"),
+                       (self.btn_hs, "Elige un circuito primero")):
             b.setToolTip("" if b.isEnabled() else tip)
         self._sync_edit_actions()
 
@@ -1199,6 +1217,120 @@ class EngineeringPanel(QWidget):
         filas.append(("Contraste (motor exacto)", sim.comprobacion))
         return filas
 
+    def _laplace(self) -> None:
+        """La tensión de un nudo en el tiempo, del circuito transformado (§4.8).
+
+        Pide el nudo y las condiciones iniciales (a mano o del régimen
+        permanente anterior) y muestra `V(s)`, los polos, `x(t)`, los teoremas
+        de valor inicial/final, los pasos y el sello. El servicio declara lo que
+        no cubre; la vista no inventa nada.
+        """
+        if not self.project or not self.circuit_name:
+            show_ui_error(self, ValueError("elige un proyecto y un circuito"), "Laplace")
+            return
+        circuit = self.eng.repo.load_circuit(self.project, self.circuit_name)
+        nets = sorted(circuit.nets)
+        if not nets:
+            show_ui_error(self, ValueError("el circuito no tiene nodos"), "Laplace")
+            return
+        choices = [(n, n) for n in nets]
+        v = prompt_form(self, "Laplace",
+                        [("nodo", "Nudo (su tensión)", choices, "combo"),
+                         ("previo", "Condiciones iniciales",
+                          [("Reposo: todas a cero", "no"),
+                           ("Del régimen permanente anterior", "si")], "combo"),
+                         ("condiciones", "A mano: C1=5; L1=3", "", "text")],
+                        context="La tensión del nudo en el tiempo: V(s), los polos y x(t). "
+                                "Lo que no se cubra se declara, no se aproxima.",
+                        primary="Resolver")
+        if not v:
+            return
+        try:
+            iniciales = self._condiciones(v["condiciones"], v["previo"] == "si")
+            r = self.eng.respuesta_laplace(self.project, self.circuit_name, v["nodo"],
+                                           condiciones=iniciales,
+                                           previo=(v["previo"] == "si"))
+        except Exception as e:
+            ui = show_ui_error(self, e, "Laplace")
+            self._set_state(UiState.ERROR, f"ERROR {ui.error_code}")
+            return
+        self.en_s.set_rows(self._filas_laplace(r))
+        self.en_s.show()
+        self._set_state(UiState.SUCCESS, "ÉXITO" if r.ok else "AVISO")
+
+    @staticmethod
+    def _condiciones(texto: str, previo: bool) -> dict | None:
+        """`C1=5; L1=3` → `{ref: Fraction}`; `None` = que las ponga el servicio."""
+        if previo:  # del régimen permanente anterior: lo mide el servicio
+            return None
+        out = {}
+        for parte in (texto or "").split(";"):
+            if "=" not in parte:
+                continue
+            ref, _, val = parte.partition("=")
+            out[ref.strip()] = Fraction(val.strip().replace(",", "."))
+        return out
+
+    @staticmethod
+    def _filas_laplace(r) -> list:
+        """Las filas de la vista en s (§4.8): V(s), polos, x(t), teoremas, pasos y sello."""
+        head = f"V({r.nodo}, s) y x(t)"
+        if not r.ok:
+            return [(head, r.estado), ("Motivo", r.motivo or "—")]
+        filas = [(head, r.vs_texto)]
+        if r.polos:
+            filas.append(("Polos", r.polos))
+        filas.append(("x(t)", r.xt_texto))
+        filas.append(("x(0⁺) y x(∞)",
+                      f"{r.inicial or '—'} y {r.final or 'no definido'}"))
+        if r.pasos:
+            filas.append(("Pasos", "\n".join(r.pasos)))
+        if r.comprobacion:
+            filas.append(("Comprobación", r.comprobacion))
+        if r.sello:
+            filas.append(("Sello", r.sello))
+        return filas
+
+    def _transferencia(self) -> None:
+        """`H(s) = V_salida/V_entrada` de un divisor, en símbolos (§4.12)."""
+        if not self.project or not self.circuit_name:
+            show_ui_error(self, ValueError("elige un proyecto y un circuito"), "H(s)")
+            return
+        circuit = self.eng.repo.load_circuit(self.project, self.circuit_name)
+        choices = [(n, n) for n in sorted(circuit.nets)]
+        v = prompt_form(self, "H(s)",
+                        [("entrada", "Entrada (V_entrada)", choices, "combo"),
+                         ("salida", "Salida (V_salida)", choices, "combo"),
+                         ("comun", "Común (referencia)", choices, "combo")],
+                        context="H(s) = V_salida / V_entrada de un divisor, con los valores "
+                                "en símbolos y el contraste del motor exacto.",
+                        primary="Calcular")
+        if not v:
+            return
+        try:
+            sim = self.eng.funcion_transferencia(self.project, self.circuit_name,
+                                                 v["entrada"], v["salida"], v["comun"])
+        except Exception as e:
+            ui = show_ui_error(self, e, "H(s)")
+            self._set_state(UiState.ERROR, f"ERROR {ui.error_code}")
+            return
+        self.en_s.set_rows(self._filas_hs(sim, v["entrada"], v["salida"]))
+        self.en_s.show()
+        self._set_state(UiState.SUCCESS, "ÉXITO" if sim.ok else "AVISO")
+
+    @staticmethod
+    def _filas_hs(sim, entrada: str, salida: str) -> list:
+        """Las filas de la función de transferencia (§4.12)."""
+        head = f"H(s): {entrada} → {salida}"
+        if not sim.ok:
+            return [(head, f"{sim.estado}: {sim.comprobacion or sim.texto}")]
+        expr = sim.texto + (f" = {sim.valor}" if sim.valor else "")
+        filas = [(head, expr)]
+        if sim.pasos:
+            filas.append(("Reducción", "\n".join(sim.pasos)))
+        filas.append(("Contraste (motor exacto)", sim.comprobacion))
+        return filas
+
     def _select_circuit(self) -> None:
         i = self.circuits.currentRow()
         self.circuit_name = self._cnames[i] if 0 <= i < len(self._cnames) else None
@@ -1239,6 +1371,7 @@ class EngineeringPanel(QWidget):
         self.calc_table.setRowCount(0)
         self.last_calc.hide()
         self.equiv.hide()
+        self.en_s.hide()
         self._keep_view = keep_view
         if not self.project or not self.circuit_name:
             self._empty_state()

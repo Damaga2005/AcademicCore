@@ -138,6 +138,7 @@ class LaplaceView:
     comprobacion: str = ""   # el segundo camino (MNA en s real + recombinación)
     motivo: str = ""         # por qué no se resolvió, cuando no se resolvió
     sello: str = ""          # el veredicto §4.12 en una línea
+    pasos: tuple = ()        # la traza §4.8 (transformar, resolver, antitransformar…)
 
     @property
     def ok(self) -> bool:
@@ -149,7 +150,8 @@ def _laplace_view(r) -> LaplaceView:
         estado=r.estado, nodo=r.nodo, vs_texto=r.vs_texto, polos=r.polos,
         xt_texto=r.xt_texto, inicial=r.inicial, final=r.final,
         comprobacion=r.comprobacion, motivo=r.motivo,
-        sello=r.sello.linea() if r.sello is not None else "")
+        sello=r.sello.linea() if r.sello is not None else "",
+        pasos=tuple(p.linea() for p in r.traza.pasos))
 
 
 class EngineeringService:
