@@ -516,7 +516,7 @@ def leer(texto: str, var: str = "t", trace: Trace | None = None,
             resto += antes + "1"
             cursor = fin
         resto += termino[cursor:]
-        resto = re.sub(r"(?<![\w.])1\s*\*\s*", "", resto).strip()
+        resto = re.sub(r"(?<![\w.^])1\s*\*\s*", "", resto).strip()
         resto = re.sub(r"\*\s*1(?![\w.^])", "", resto).strip() or "1"
         if resto.startswith(("*", "/")):
             resto = "1" + resto

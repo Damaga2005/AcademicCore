@@ -216,13 +216,24 @@ class Directa:
     abscisa: float | None             # Re s > abscisa (None: toda s)
     abscisa_txt: str
     señal: object                     # la distribución leída
+    especiales: list = field(default_factory=list)  # list[(retardo, expr_s)]
+    periodo: mx.Expr | None = None
 
     def expr(self) -> mx.Expr:
         total = None
         for f in self.fracciones:
             e = f.expr()
             total = e if total is None else mx.Add(total, e)
-        return limpio(total) if total is not None else mx.Num(Fraction(0))
+        for a, e in self.especiales:
+            term = e
+            if not Q.es_cero(a):
+                term = mx.Mul(mx.Call("exp", (limpio(mx.Neg(mx.Mul(a, mx.Sym(S)))),)), term)
+            total = term if total is None else mx.Add(total, term)
+        total_e = limpio(total) if total is not None else mx.Num(Fraction(0))
+        if self.periodo is not None:
+            den_per = mx.Sub(mx.Num(Fraction(1)), mx.Call("exp", (limpio(mx.Neg(mx.Mul(self.periodo, mx.Sym(S)))),)))
+            return limpio(mx.Div(total_e, den_per))
+        return total_e
 
     def agrupada_texto(self) -> list[tuple[mx.Expr, str]]:
         """[(a, «N(s)/D(s)»)] sumando las fracciones de cada retardo sobre ℚ[s]."""
@@ -232,7 +243,7 @@ class Directa:
         for f in self.fracciones:
             grupos.setdefault(mx.text(f.retardo), [f.retardo, []])[1].append(f)
         out = []
-        for a, fs in sorted(grupos.values(), key=lambda g: float(mx.valor_real(g[0], {}))):
+        for a, fs in sorted(grupos.values(), key=lambda g: float(mx.valor_real(g[0], {}) or 0.0)):
             if not all(isinstance(f.den[0], Fraction) for f in fs):
                 out.append((a, mx.text(_racional(mx.Add(*[f.expr() for f in fs]))
                                        if len(fs) == 2 else self._suma_expr(fs))))
@@ -296,7 +307,7 @@ class Directa:
             else:
                 grupos[clave] = (f.retardo, r)
         return [(a, _racional(r)) for a, r in sorted(
-            grupos.values(), key=lambda g: float(mx.valor_real(g[0], {})))]
+            grupos.values(), key=lambda g: float(mx.valor_real(g[0], {}) or 0.0))]
 
     def texto(self) -> str:
         partes = []
@@ -305,7 +316,15 @@ class Directa:
                 partes.append(r)
             else:
                 partes.append(f"{_exp_retardo(a)}·{r if r.startswith('(') or ' ' not in r else '(' + r + ')'}")
+        for a, e in self.especiales:
+            et = mx.text(e)
+            if Q.es_cero(a):
+                partes.append(et)
+            else:
+                partes.append(f"{_exp_retardo(a)}·({et})")
         cuerpo = " + ".join(partes) or "0"
+        if self.periodo is not None:
+            cuerpo = f"({cuerpo}) / (1 - {_exp_retardo(self.periodo)})"
         return f"F(s) = {cuerpo}; región de convergencia: {self.abscisa_txt}"
 
 
@@ -380,12 +399,198 @@ def _lee_senal(texto: str, t: str, trace: Trace):
     return DI.leer(texto_plano, t, trace)
 
 
-def transformada(texto: str, t: str = "t", trace: Trace | None = None) -> Directa:
+def _separa_sumandos(e: mx.Expr) -> list[tuple[int, mx.Expr]]:
+    out = []
+    def rec(nd, s):
+        if isinstance(nd, mx.Add):
+            rec(nd.left, s)
+            rec(nd.right, s)
+        elif isinstance(nd, mx.Sub):
+            rec(nd.left, s)
+            rec(nd.right, -s)
+        elif isinstance(nd, mx.Neg):
+            rec(nd.arg, -s)
+        else:
+            out.append((s, nd))
+    rec(e, 1)
+    return out
+
+
+def _potencia_t(e: mx.Expr, t: str) -> tuple[Fraction | None, mx.Expr] | None:
+    if isinstance(e, mx.Sym) and e.name == t:
+        return Fraction(1), mx.Num(Fraction(1))
+    if isinstance(e, mx.Root) and isinstance(e.radicand, mx.Sym) and e.radicand.name == t:
+        return Fraction(1, e.degree), mx.Div(mx.Num(Fraction(1)), mx.Num(Fraction(e.degree)))
+    if isinstance(e, mx.Pow) and isinstance(e.base, mx.Sym) and e.base.name == t:
+        v = mx.exact_value(e.exponent)
+        return (Fraction(v), e.exponent) if v is not None else (None, e.exponent)
+    if isinstance(e, mx.Div) and not mx.depends(e.left, t):
+        p = _potencia_t(e.right, t)
+        if p is not None:
+            val, expr = p
+            return (-val if val is not None else None), mx.Neg(expr)
+    if isinstance(e, mx.Mul):
+        p1 = _potencia_t(e.left, t)
+        p2 = _potencia_t(e.right, t)
+        if p1 is not None and p2 is not None:
+            v1, e1 = p1
+            v2, e2 = p2
+            v_tot = (v1 + v2) if (v1 is not None and v2 is not None) else None
+            return v_tot, mx.Add(e1, e2)
+        if p1 is not None and not mx.depends(e.right, t):
+            return p1
+        if p2 is not None and not mx.depends(e.left, t):
+            return p2
+    return None
+
+
+def _extrae_factores_especial(e: mx.Expr, t: str):
+    consts = []
+    beta = mx.Num(Fraction(0))
+    t_terms = []
+
+    def walk(nd):
+        nonlocal beta
+        if isinstance(nd, mx.Mul):
+            walk(nd.left)
+            walk(nd.right)
+            return
+        if isinstance(nd, mx.Neg):
+            consts.append(mx.Num(Fraction(-1)))
+            walk(nd.arg)
+            return
+        if not mx.depends(nd, t):
+            consts.append(nd)
+            return
+        arg = None
+        if isinstance(nd, mx.Call) and nd.name == "exp":
+            arg = nd.args[0]
+        elif isinstance(nd, mx.Pow) and nd.base == mx.Const("e"):
+            arg = nd.exponent
+        if arg is not None:
+            lin = Q._lineal(arg, t)
+            if lin is not None:
+                m, c0 = lin
+                if not Q.es_cero(c0):
+                    consts.append(mx.Call("exp", (c0,)))
+                beta = mx.Add(beta, m)
+                return
+        t_terms.append(nd)
+
+    walk(e)
+    c_tot = mx.Num(Fraction(1))
+    for c in consts:
+        c_tot = mx.Mul(c_tot, c)
+    t_tot = mx.Num(Fraction(1))
+    for tt in t_terms:
+        t_tot = mx.Mul(t_tot, tt)
+    return Q.limpio(c_tot), Q.limpio(beta), Q.limpio(t_tot)
+
+
+def _transforma_especial(expr: mx.Expr, t: str, trace: Trace | None = None) -> tuple[mx.Expr, float | None, mx.Expr | None] | None:
+    from academic_core.domain.engineering.mathlab import gamma as GM
+
+    c, beta, tt = _extrae_factores_especial(expr, t)
+    S_sym = mx.Sym(S)
+    s_shift = S_sym if Q.es_cero(beta) else mx.Sub(S_sym, beta)
+    al_val = float(mx.valor_real(beta, {})) if mx.valor_real(beta, {}) is not None else None
+    al_simb = beta if mx.variables(beta) else None
+
+    # Caso 1: ln(t)
+    if isinstance(tt, mx.Call) and tt.name == "ln" and tt.args and isinstance(tt.args[0], mx.Sym) and tt.args[0].name == t:
+        num = mx.Sub(mx.Neg(mx.Const("gamma")), mx.Call("ln", (s_shift,)))
+        res = limpio(mx.Mul(c, mx.Div(num, s_shift)))
+        if trace:
+            trace.regla("laplace.logaritmo", f"L{{{mx.text(expr)}}} = {mx.text(res)}",
+                        why="L{ln(t)} = (−γ − ln s)/s y traslación en s")
+        return res, al_val or 0.0, al_simb
+
+    # Caso 2: t^alpha
+    pot = _potencia_t(tt, t)
+    if pot is not None:
+        al_num, al_expr = pot
+        if al_num is not None and al_num <= -1:
+            raise _no(f"t^{al_num} no es integrable en el origen (se requiere α > −1)")
+        a_mas_1 = al_num + 1 if al_num is not None else None
+        if a_mas_1 is not None and a_mas_1.denominator in (1, 2) and a_mas_1 > 0:
+            g_val = GM.gamma(mx.Num(a_mas_1))
+        elif a_mas_1 is not None and a_mas_1 == int(a_mas_1) and a_mas_1 >= 1:
+            g_val = mx.Num(Fraction(math.factorial(int(a_mas_1) - 1)))
+        else:
+            g_val = mx.Call("gamma", (limpio(mx.Add(al_expr, mx.Num(Fraction(1)))),))
+
+        if a_mas_1 == Fraction(1, 2):
+            den = mx.Root(2, s_shift)
+        elif a_mas_1 == Fraction(3, 2):
+            den = mx.Mul(s_shift, mx.Root(2, s_shift))
+        elif a_mas_1 == Fraction(5, 2):
+            den = mx.Mul(mx.Pow(s_shift, mx.Num(2)), mx.Root(2, s_shift))
+        elif a_mas_1 is not None:
+            den = mx.Pow(s_shift, mx.Num(a_mas_1))
+        else:
+            den = mx.Pow(s_shift, limpio(mx.Add(al_expr, mx.Num(Fraction(1)))))
+
+        res = limpio(mx.Mul(c, mx.Div(g_val, den)))
+        if trace:
+            trace.regla("laplace.potencia_fraccionaria", f"L{{{mx.text(expr)}}} = {mx.text(res)}",
+                        why="L{t^α} = Γ(α+1)/s^(α+1) con α > −1 y traslación en s")
+        return res, al_val or 0.0, al_simb
+
+    return None
+
+
+def _es_singular_en_cero(D) -> bool:
+    for tr in D.tramos:
+        if tr.desde is None or (tr.desde.x is not None and tr.desde.x <= 0):
+            for n in _hojas(tr.expr):
+                if isinstance(n, mx.Call) and n.name == "ln":
+                    return True
+                if isinstance(n, mx.Div) and mx.depends(n.right, D.var):
+                    return True
+                if isinstance(n, mx.Pow) and isinstance(n.base, mx.Sym) and n.base.name == D.var:
+                    v = mx.exact_value(n.exponent)
+                    if v is not None and v < 0:
+                        return True
+    return False
+
+
+def transformada(texto: str, t: str = "t", trace: Trace | None = None, periodo: float | str | mx.Expr | None = None) -> Directa:
     """L{f}(s) = ∫₀⁻^∞ e^{−st} f(t) dt."""
-    trace = trace if trace is not None else Trace()
+    if not isinstance(trace, Trace) and trace is not None and periodo is None:
+        periodo = trace
+        trace = Trace()
+    else:
+        trace = trace if trace is not None else Trace()
+    T_expr = None
+    if periodo is not None:
+        T_expr = mx.parse(str(periodo)) if isinstance(periodo, (str, int, float, Fraction)) else periodo
+        val_T = mx.valor_real(T_expr, {})
+        if val_T is not None and val_T <= 0:
+            raise _error("PARAMETRO_INVALIDO", f"El período T = {mx.text(T_expr)} debe ser estrictamente positivo")
+
     D = _lee_senal(texto, t, trace)
+    if T_expr is not None:
+        val_T = mx.valor_real(T_expr, {})
+        necesita_recorte = False
+        if val_T is not None:
+            for tr in D.tramos:
+                if not Q.es_cero(tr.expr):
+                    if tr.hasta is None or tr.hasta.x > val_T:
+                        necesita_recorte = True
+                        break
+            for imp in D.impulsos:
+                if imp.posicion.x >= val_T:
+                    necesita_recorte = True
+                    break
+        if necesita_recorte:
+            texto_rec = f"({texto}) * (u({t}) - u({t} - ({mx.text(T_expr)})))"
+            D = _lee_senal(texto_rec, t, trace)
+
     fracs: list[Fraccion] = []
+    especiales: list[tuple[mx.Expr, mx.Expr]] = []
     abscisa = None
+    alfas_simb = []
+
     for tramo in D.tramos:
         if Q.es_cero(tramo.expr):
             continue
@@ -394,28 +599,93 @@ def transformada(texto: str, t: str = "t", trace: Trace | None = None) -> Direct
         if b is not None and b.x <= 0:
             continue
         a_expr = mx.Num(Fraction(0)) if a is None or a.x <= 0 else a.expr
-        g = Q.leer(mx.substitute(tramo.expr, t, mx.Sym("t")) if t != "t" else tramo.expr, "t")
-        desde = Q.desplaza(g, a_expr)
-        for term in desde:
-            fr = transformada_termino(term)
-            fracs.append(Fraccion(a_expr, fr.num, fr.den))
-        trace.regla("laplace.tramo", f"{mx.text(tramo.expr)} en ({mx.text(a_expr)}, "
-                    f"{'+∞' if b is None else mx.text(b.expr)}): e^(−{mx.text(a_expr)}s)·"
-                    f"L{{g({t} + {mx.text(a_expr)})}}" + ("" if b is None else
-                                                         f" − e^(−{mx.text(b.expr)}s)·L{{g({t} + "
-                                                         f"{mx.text(b.expr)})}}"),
-                    why="g·[u(t − a) − u(t − b)] y el segundo teorema de traslación: "
-                        "L{g(t)·u(t − a)} = e^(−as)·L{g(t + a)}")
-        if b is None:
-            for term in g:
-                al = mx.valor_real(term.alfa, {})
-                if al is not None and (abscisa is None or al > abscisa):
-                    abscisa = float(al)
-        else:
-            hasta = Q.desplaza(g, b.expr)
-            for term in hasta:
+
+        subst_total = mx.substitute(tramo.expr, t, mx.Sym("t")) if t != "t" else tramo.expr
+        es_cuasi_total = False
+        try:
+            g_total = Q.leer(subst_total, "t")
+            es_cuasi_total = True
+        except UnsupportedError:
+            pass
+
+        if es_cuasi_total:
+            if not g_total:
+                continue
+            desde = Q.desplaza(g_total, a_expr)
+            for term in desde:
                 fr = transformada_termino(term)
-                fracs.append(Fraccion(b.expr, [limpio(mx.Neg(c)) for c in fr.num], fr.den))
+                fracs.append(Fraccion(a_expr, fr.num, fr.den))
+            trace.regla("laplace.tramo", f"{mx.text(tramo.expr)} en ({mx.text(a_expr)}, "
+                        f"{'+∞' if b is None else mx.text(b.expr)}): e^(−{mx.text(a_expr)}s)·"
+                        f"L{{g({t} + {mx.text(a_expr)})}}" + ("" if b is None else
+                                                             f" − e^(−{mx.text(b.expr)}s)·L{{g({t} + "
+                                                             f"{mx.text(b.expr)})}}"),
+                        why="g·[u(t − a) − u(t − b)] y el segundo teorema de traslación: "
+                            "L{g(t)·u(t − a)} = e^(−as)·L{g(t + a)}")
+            if b is None:
+                for term in g_total:
+                    al = mx.valor_real(term.alfa, {})
+                    if al is not None and (abscisa is None or al > abscisa):
+                        abscisa = float(al)
+                    elif mx.variables(term.alfa):
+                        alfas_simb.append(term.alfa)
+            else:
+                hasta = Q.desplaza(g_total, b.expr)
+                for term in hasta:
+                    fr = transformada_termino(term)
+                    fracs.append(Fraccion(b.expr, [limpio(mx.Neg(c)) for c in fr.num], fr.den))
+        else:
+            sumandos = _separa_sumandos(tramo.expr)
+            for signo, s_expr in sumandos:
+                c_term = s_expr if signo > 0 else mx.Neg(s_expr)
+                subst = mx.substitute(c_term, t, mx.Sym("t")) if t != "t" else c_term
+                es_cuasi = False
+                try:
+                    g = Q.leer(subst, "t")
+                    es_cuasi = True
+                except UnsupportedError:
+                    pass
+
+                if es_cuasi:
+                    if not g:
+                        continue
+                    desde = Q.desplaza(g, a_expr)
+                    for term in desde:
+                        fr = transformada_termino(term)
+                        fracs.append(Fraccion(a_expr, fr.num, fr.den))
+                    trace.regla("laplace.tramo", f"{mx.text(c_term)} en ({mx.text(a_expr)}, "
+                                f"{'+∞' if b is None else mx.text(b.expr)}): e^(−{mx.text(a_expr)}s)·"
+                                f"L{{g({t} + {mx.text(a_expr)})}}" + ("" if b is None else
+                                                                     f" − e^(−{mx.text(b.expr)}s)·L{{g({t} + "
+                                                                     f"{mx.text(b.expr)})}}"),
+                                why="g·[u(t − a) − u(t − b)] y el segundo teorema de traslación: "
+                                    "L{g(t)·u(t − a)} = e^(−as)·L{g(t + a)}")
+                    if b is None:
+                        for term in g:
+                            al = mx.valor_real(term.alfa, {})
+                            if al is not None and (abscisa is None or al > abscisa):
+                                abscisa = float(al)
+                            elif mx.variables(term.alfa):
+                                alfas_simb.append(term.alfa)
+                    else:
+                        hasta = Q.desplaza(g, b.expr)
+                        for term in hasta:
+                            fr = transformada_termino(term)
+                            fracs.append(Fraccion(b.expr, [limpio(mx.Neg(c)) for c in fr.num], fr.den))
+                else:
+                    spec = _transforma_especial(c_term, t, trace)
+                    if spec is None:
+                        raise _no(f"«{mx.text(c_term)}» no tiene transformada conocida en la tabla")
+                    F_s, al_val, al_simb = spec
+                    especiales.append((a_expr, F_s))
+                    if b is None:
+                        if al_val is not None and (abscisa is None or al_val > abscisa):
+                            abscisa = float(al_val)
+                        if al_simb is not None:
+                            alfas_simb.append(al_simb)
+                    else:
+                        especiales.append((b.expr, limpio(mx.Neg(F_s))))
+
     for imp in D.impulsos:
         if imp.posicion.x < 0:
             continue
@@ -425,25 +695,37 @@ def transformada(texto: str, t: str = "t", trace: Trace | None = None) -> Direct
         trace.regla("laplace.delta", f"L{{δ{'′' * imp.orden}({t} − {imp.posicion})}} = "
                     f"s^{imp.orden}·e^(−{imp.posicion}·s)",
                     why="propiedad de criba de la delta (convenio 0⁻: la delta en 0 cuenta)")
-    if abscisa is None:
+
+    if T_expr is not None:
+        txt = "Re s > 0"
+        abscisa = 0.0 if abscisa is None or abscisa < 0.0 else abscisa
+        trace.regla("laplace.periodica",
+                    f"f({t}) periódica de período T = {mx.text(T_expr)}: F(s) = F₀(s) / (1 − e^(−{mx.text(T_expr)}·s))",
+                    why="teorema de la transformada de funciones periódicas: "
+                        "L{f}(s) = 1/(1 − e^(−sT)) · ∫₀ᵀ f(t)e^(−st) dt")
+    elif abscisa is None and not alfas_simb:
         txt = "toda s (señal de soporte acotado)"
+    elif alfas_simb:
+        txt = f"Re s > Re({mx.text(alfas_simb[0])})" if len(alfas_simb) == 1 else "Re s > máx Re α"
     else:
         al = Fraction(abscisa).limit_denominator(10 ** 6)
         txt = f"Re s > {al if abs(float(al) - abscisa) < 1e-12 else f'{abscisa:.10g}'}"
-    r = Directa(fracs, abscisa, txt, D)
+    r = Directa(fracs, abscisa, txt, D, especiales, periodo=T_expr)
     trace.regla("laplace.resultado", r.texto(),
-                why="tabla: L{tⁿe^(αt)cos βt} = n!·Re[(s−α+iβ)^(n+1)]/((s−α)²+β²)^(n+1) "
-                    "y la parte imaginaria para el seno")
+                why="tabla operacional de Laplace (cuasipolinomios, potencias fraccionarias, logaritmos)")
     _verifica_directa(D, r, t, trace)
     return r
 
 
-def valor_senal(D, t: float) -> float:
+def valor_senal(D, t: float, env: dict | None = None) -> float:
+    env_eval = {D.var: t}
+    if env:
+        env_eval.update(env)
     total = 0.0
     for tramo in D.tramos:
         if tramo.contiene(t):
             try:
-                v = mx.valor_real(tramo.expr, {D.var: t})
+                v = mx.valor_real(tramo.expr, env_eval)
             except (OverflowError, ValueError):
                 v = None
             total += float(v) if v is not None else 0.0
@@ -451,35 +733,86 @@ def valor_senal(D, t: float) -> float:
 
 
 def _verifica_directa(D, r: Directa, t: str, trace: Trace) -> None:
+    F = r.expr()
+    vars_senal = {v for tr in D.tramos for v in mx.variables(tr.expr)}
+    params = sorted((mx.variables(F) | vars_senal) - {S, t, D.var})
+    param_env = {p_name: 0.7 + 0.4 * i for i, p_name in enumerate(params)}
 
     base = 0.0 if r.abscisa is None else r.abscisa
-    F = r.expr()
+    for tr in D.tramos:
+        if tr.hasta is None and not Q.es_cero(tr.expr):
+            subst = mx.substitute(tr.expr, t, mx.Sym("t")) if t != "t" else tr.expr
+            try:
+                for term in Q.leer(subst, "t"):
+                    val = mx.valor_real(term.alfa, param_env)
+                    if val is not None and float(val) > base:
+                        base = float(val)
+            except UnsupportedError:
+                pass
+
     peor = 0.0
     probados = 0
     cortes = sorted({0.0} | {p.x for tr in D.tramos for p in (tr.desde, tr.hasta)
                              if p is not None and p.x > 0})
+    singular = _es_singular_en_cero(D)
+
     for s in (base + 1.3, base + 2.7, base + 4.1):
         total = 0.0
         tramos = list(zip(cortes, cortes[1:])) + [(cortes[-1], None)]
         for a, b in tramos:
             if b is None:
-                # [a, ∞): t = a + u/(1 − u), u ∈ [0, 1)
-                def g(u, a=a):
-                    if u >= 1:
-                        return 0.0
-                    tt = a + u / (1 - u)
-                    try:
-                        return math.exp(-s * tt) * valor_senal(D, tt) / (1 - u) ** 2
-                    except (OverflowError, ValueError):
-                        return 0.0      # cola: la integral converge (s en la región)
-                total += _cuadratura(g, 0.0, 1.0)
+                # [a, ∞): t = a + u/(1 − u) o regularización t = (u/(1−u))²
+                if a == 0.0 and singular:
+                    def g_sing(u, s=s):
+                        if u <= 0 or u >= 1:
+                            return 0.0
+                        tt = (u / (1 - u)) ** 2
+                        try:
+                            val = math.exp(-s * tt) * valor_senal(D, tt, param_env)
+                            return val * 2 * u / (1 - u) ** 3
+                        except (OverflowError, ValueError):
+                            return 0.0
+                    total += _cuadratura(g_sing, 0.0, 1.0)
+                else:
+                    def g(u, a=a, s=s):
+                        if u >= 1:
+                            return 0.0
+                        tt = a + u / (1 - u)
+                        try:
+                            return math.exp(-s * tt) * valor_senal(D, tt, param_env) / (1 - u) ** 2
+                        except (OverflowError, ValueError):
+                            return 0.0
+                    total += _cuadratura(g, 0.0, 1.0)
             else:
-                total += _cuadratura(lambda x: math.exp(-s * x) * valor_senal(D, x), a, b)
+                if a == 0.0 and singular:
+                    def g_finito(u, b=b, s=s):
+                        if u <= 0 or u >= 1:
+                            return 0.0
+                        tt = b * (u ** 2)
+                        try:
+                            val = math.exp(-s * tt) * valor_senal(D, tt, param_env)
+                            return val * 2 * b * u
+                        except (OverflowError, ValueError):
+                            return 0.0
+                    total += _cuadratura(g_finito, 0.0, 1.0)
+                else:
+                    total += _cuadratura(lambda x, s=s: math.exp(-s * x) * valor_senal(D, x, param_env), a, b)
         for imp in D.impulsos:
             if imp.posicion.x >= 0:
-                area = float(mx.valor_real(imp.area, {}))
+                area = float(mx.valor_real(imp.area, param_env) or 0.0)
                 total += area * (s ** imp.orden) * math.exp(-s * imp.posicion.x)
-        exacto = mx.valor_real(F, {S: s})
+
+        if r.periodo is not None:
+            T_val = mx.valor_real(r.periodo, param_env)
+            if T_val is not None:
+                try:
+                    total = total / (1.0 - math.exp(-s * float(T_val)))
+                except (OverflowError, ZeroDivisionError):
+                    pass
+
+        env_s = dict(param_env)
+        env_s[S] = s
+        exacto = mx.valor_real(F, env_s)
         if exacto is None:
             continue
         probados += 1
@@ -754,6 +1087,8 @@ class Inversa:
     aproximada: bool = False
     simbolicas: list = field(default_factory=list)    # cuasi con raíces nombradas (o None)
     definiciones: list = field(default_factory=list)  # [(nombre, raíz exacta)]
+    periodo: mx.Expr | None = None
+    dividido_por_t: bool = False
 
     def expr(self) -> mx.Expr:
         total = None
@@ -767,7 +1102,10 @@ class Inversa:
                 d = mx.Call("delta" + "1" * 0, (limpio(mx.Sub(T, a)),))
                 g = mx.Add(g, mx.Mul(c, d)) if orden == 0 else g
             total = g if total is None else mx.Add(total, g)
-        return limpio(total) if total is not None else mx.Num(Fraction(0))
+        total_e = limpio(total) if total is not None else mx.Num(Fraction(0))
+        if self.dividido_por_t:
+            return limpio(mx.Div(total_e, mx.Sym(self.t)))
+        return total_e
 
     def texto(self) -> str:
         partes = []
@@ -782,10 +1120,79 @@ class Inversa:
             for orden, c in imp:
                 d = f"δ{'′' * orden}{desplazado}"
                 partes.append(d if mx.exact_value(c) == 1 else f"{mx.pretty(c)}·{d}")
-        texto = "f(t) = " + (" + ".join(partes) if partes else "0") + " (t ≥ 0)"
+        cuerpo = " + ".join(partes) if partes else "0"
+        if self.periodo is not None:
+            texto = f"f(t) periódica de período T = {mx.pretty(self.periodo)}, con f₀(t) = {cuerpo} en [0, {mx.pretty(self.periodo)}) (t ≥ 0)"
+        elif self.dividido_por_t:
+            texto = f"f(t) = ({cuerpo}) / {self.t} (t > 0)"
+        else:
+            texto = f"f(t) = {cuerpo} (t ≥ 0)"
         if self.definiciones:
             texto += " donde " + "; ".join(f"{n} = {mx.pretty(e)}" for n, e in self.definiciones)
         return decimales(texto) + (" (coeficientes numéricos)" if self.aproximada else "")
+
+
+def _coeficiente_lineal_s(arg: mx.Expr, s: str) -> mx.Expr | None:
+    """Si arg es de la forma k·s (o −k·s), devuelve k."""
+    if isinstance(arg, mx.Sym) and arg.name == s:
+        return mx.Num(Fraction(1))
+    if isinstance(arg, mx.Neg):
+        sub = _coeficiente_lineal_s(arg.arg, s)
+        return limpio(mx.Neg(sub)) if sub is not None else None
+    if isinstance(arg, mx.Mul):
+        if isinstance(arg.right, mx.Sym) and arg.right.name == s and not mx.depends(arg.left, s):
+            return limpio(arg.left)
+        if isinstance(arg.left, mx.Sym) and arg.left.name == s and not mx.depends(arg.right, s):
+            return limpio(arg.right)
+    if isinstance(arg, mx.Div) and not mx.depends(arg.right, s):
+        sub = _coeficiente_lineal_s(arg.left, s)
+        return limpio(mx.Div(sub, arg.right)) if sub is not None else None
+    return None
+
+
+def _es_exp(e: mx.Expr) -> mx.Expr | None:
+    if isinstance(e, mx.Call) and e.name == "exp" and len(e.args) == 1:
+        return e.args[0]
+    if isinstance(e, mx.Pow) and e.base == mx.Const("e"):
+        return e.exponent
+    return None
+
+
+def _es_factor_periodico(d: mx.Expr, s: str) -> tuple[mx.Expr, mx.Expr] | None:
+    """(T, mult_num) si d es un factor de periodicidad (1 - e^(-Ts) o 1 + e^(-Ts))."""
+    if isinstance(d, mx.Sub):
+        v_l = mx.exact_value(d.left)
+        arg_r = _es_exp(d.right)
+        if v_l == 1 and arg_r is not None:
+            k = _coeficiente_lineal_s(arg_r, s)
+            if k is not None:
+                T = limpio(mx.Neg(k))
+                val = mx.valor_real(T, {})
+                if val is None or val > 0:
+                    return T, mx.Num(Fraction(1))
+        v_r = mx.exact_value(d.right)
+        arg_l = _es_exp(d.left)
+        if v_r == 1 and arg_l is not None:
+            k = _coeficiente_lineal_s(arg_l, s)
+            if k is not None:
+                T = limpio(mx.Neg(k))
+                val = mx.valor_real(T, {})
+                if val is None or val > 0:
+                    return T, mx.Num(Fraction(-1))
+    if isinstance(d, mx.Add):
+        for uno_cand, exp_cand in ((d.left, d.right), (d.right, d.left)):
+            if mx.exact_value(uno_cand) == 1:
+                arg = _es_exp(exp_cand)
+                if arg is not None:
+                    k = _coeficiente_lineal_s(arg, s)
+                    if k is not None:
+                        a = limpio(mx.Neg(k))
+                        val = mx.valor_real(a, {})
+                        if val is None or val > 0:
+                            T = limpio(mx.Mul(mx.Num(Fraction(2)), a))
+                            mult = mx.Sub(mx.Num(Fraction(1)), mx.Call("exp", (arg,)))
+                            return T, mult
+    return None
 
 
 def _separa_retardos(F: mx.Expr, s: str) -> list[tuple[mx.Expr, mx.Expr]]:
@@ -872,7 +1279,7 @@ def _separa_retardos(F: mx.Expr, s: str) -> list[tuple[mx.Expr, mx.Expr]]:
         for r in restos[1:]:
             total = mx.Add(total, r)
         out.append((a, _racional(total)))
-    out.sort(key=lambda g: float(mx.valor_real(g[0], {})))
+    out.sort(key=lambda g: float(mx.valor_real(g[0], {}) or 0.0))
     _ = P
     return out
 
@@ -943,9 +1350,13 @@ def _coefs(e: mx.Expr, s: str) -> list:
 
 
 def _p_comprueba(p, e, s) -> bool:
+    params = sorted((mx.variables(_p_expr(p, s)) | mx.variables(e)) - {s})
+    env_base = {p_name: 1.37 + 0.5 * i for i, p_name in enumerate(params)}
     for x in (0.37, 1.91, -2.3):
-        a = mx.valor_real(_p_expr(p, s), {s: x})
-        b = mx.valor_real(e, {s: x})
+        env = dict(env_base)
+        env[s] = x
+        a = mx.valor_real(_p_expr(p, s), env)
+        b = mx.valor_real(e, env)
         if a is None or b is None or abs(a - b) > 1e-9 * max(1.0, abs(b)):
             return False
     return True
@@ -956,6 +1367,70 @@ def inversa(F: mx.Expr | str, s: str = S, t: str = "t", trace: Trace | None = No
     trace = trace if trace is not None else Trace()
     if isinstance(F, str):
         F = mx.parse(mx.normaliza_entrada(F))
+
+    # 1. Comprobar si F(s) contiene operadores trascendentes: ln, atan, etc.
+    ops_transc = {"ln", "log", "atan", "arctan", "arccot"}
+    if any(isinstance(x, mx.Call) and x.name in ops_transc for x in _hojas(F)):
+        from academic_core.domain.engineering.mathlab import derive_mv as DM
+        dF = limpio(mx.Neg(DM.differentiate(F, s)))
+        G = _racional(dF)
+        trace.regla("laplace.inversa_derivada_s",
+                    f"F(s) contiene funciones trascendentes: L⁻¹{{F(s)}} = (1/{t})·L⁻¹{{−F'(s)}} con "
+                    f"−F'(s) = {mx.text(G)}",
+                    why="propiedad de diferenciación en frecuencia: L{t·f(t)} = −F'(s)")
+        g_inv = inversa(G, s=s, t=t, trace=trace)
+        r = Inversa(piezas=g_inv.piezas, t=t, texto_simples=g_inv.texto_simples,
+                    aproximada=g_inv.aproximada, simbolicas=g_inv.simbolicas,
+                    definiciones=g_inv.definiciones, dividido_por_t=True)
+        trace.regla("laplace.inversa", r.texto(),
+                    why="división por t según L{t·f(t)} = −F'(s)")
+        _verifica_inversa(F, r, s, trace)
+        return r
+
+    # 2. Comprobar si F(s) contiene factor periódico en el denominador
+    from academic_core.domain.engineering.mathlab import impropia as IM
+    nums, dens = IM._factores_mul_div(F)
+    factor_per = None
+    idx_per = -1
+    for i, d in enumerate(dens):
+        fper = _es_factor_periodico(d, s)
+        if fper is not None:
+            factor_per = fper
+            idx_per = i
+            break
+
+    if factor_per is not None:
+        T, mult_num = factor_per
+        dens_resto = [d for i, d in enumerate(dens) if i != idx_per]
+        nums_total = list(nums)
+        if not (isinstance(mult_num, mx.Num) and mult_num.value == 1):
+            nums_total.append(mult_num)
+
+        prod_num = nums_total[0]
+        for n in nums_total[1:]:
+            prod_num = mx.Mul(prod_num, n)
+
+        if dens_resto:
+            prod_den = dens_resto[0]
+            for d in dens_resto[1:]:
+                prod_den = mx.Mul(prod_den, d)
+            F0 = limpio(mx.Div(prod_num, prod_den))
+        else:
+            F0 = limpio(prod_num)
+
+        trace.regla("laplace.inversa_periodica",
+                    f"F(s) tiene factor de periodicidad 1 − e^(−{mx.text(T)}·s) en el denominador: "
+                    f"señal periódica de período T = {mx.text(T)} con pulso base F₀(s) = {mx.text(F0)}",
+                    why="teorema de la transformada de funciones periódicas: L{f_periódica} = F₀(s)/(1 − e^(−sT))")
+        f0_inv = inversa(F0, s=s, t=t, trace=trace)
+        r = Inversa(piezas=f0_inv.piezas, t=t, texto_simples=f0_inv.texto_simples,
+                    aproximada=f0_inv.aproximada, simbolicas=f0_inv.simbolicas,
+                    definiciones=f0_inv.definiciones, periodo=T)
+        trace.regla("laplace.inversa", r.texto(),
+                    why="señal periódica construida a partir de su pulso fundamental")
+        _verifica_inversa(F, r, s, trace)
+        return r
+
     piezas = []
     textos = []
     aproximada = False
@@ -1022,13 +1497,29 @@ def _verifica_inversa(F: mx.Expr, r: Inversa, s: str, trace: Trace) -> None:
     G = total if total is not None else mx.Num(Fraction(0))
     if s != S:
         G = mx.substitute(G, S, mx.Sym(s))
+
+    if r.periodo is not None:
+        den_per = mx.Sub(mx.Num(Fraction(1)), mx.Call("exp", (limpio(mx.Neg(mx.Mul(r.periodo, mx.Sym(s)))),)))
+        G = mx.Div(G, den_per)
+
     peor = 0.0
-    for x in (2.3, 3.7, 5.9, 8.1):
-        a = mx.valor_real(G, {s: x})
-        b = mx.valor_real(F, {s: x})
-        if a is None or b is None:
-            raise _error("DISCREPANT", "la inversa no se puede volver a transformar")
-        peor = max(peor, abs(a - b) / max(1.0, abs(b)))
+    if r.dividido_por_t:
+        from academic_core.domain.engineering.mathlab import derive_mv as DM
+        dF = limpio(mx.Neg(DM.differentiate(F, s)))
+        for x in (2.3, 3.7, 5.9, 8.1):
+            a = mx.valor_real(G, {s: x})
+            b = mx.valor_real(dF, {s: x})
+            if a is None or b is None:
+                raise _error("DISCREPANT", "la derivada de la inversa no se puede evaluar")
+            peor = max(peor, abs(a - b) / max(1.0, abs(b)))
+    else:
+        for x in (2.3, 3.7, 5.9, 8.1):
+            a = mx.valor_real(G, {s: x})
+            b = mx.valor_real(F, {s: x})
+            if a is None or b is None:
+                raise _error("DISCREPANT", "la inversa no se puede volver a transformar")
+            peor = max(peor, abs(a - b) / max(1.0, abs(b)))
+
     if peor > (1e-7 if r.aproximada else 1e-9):
         raise _error("DISCREPANT", f"L{{f}} ≠ F (desviación {peor:.3g})")
     trace.verificacion("laplace.ida_vuelta", f"L{{f}} vuelve a dar F(s) en 4 valores de s "

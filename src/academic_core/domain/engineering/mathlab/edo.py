@@ -730,9 +730,10 @@ def _pitagoras_partido(e):
 
 
 def _a_sec(e):
-    """1/cos u → sec u, 1/sen u → csc u (las primitivas de tabla)."""
-    if isinstance(e, mx.Div) and isinstance(e.right, mx.Call) and e.right.name in ("cos", "sin"):
-        nombre = "sec" if e.right.name == "cos" else "csc"
+    """1/cos u → sec u, 1/sen u → csc u, 1/sech u → cosh u... (las primitivas de tabla)."""
+    recip = {"cos": "sec", "sin": "csc", "sech": "cosh", "csch": "sinh", "cosh": "sech", "sinh": "csch"}
+    if isinstance(e, mx.Div) and isinstance(e.right, mx.Call) and e.right.name in recip:
+        nombre = recip[e.right.name]
         return mx.Mul(_a_sec(e.left), mx.Call(nombre, e.right.args))
     if isinstance(e, (mx.Add, mx.Sub, mx.Mul)):
         return type(e)(_a_sec(e.left), _a_sec(e.right))
@@ -1068,7 +1069,22 @@ def _eq0(e: mx.Expr) -> bool:
         testigo: mx.Expr = mx.Sym(vs[0])
         for v in vs[1:]:
             testigo = mx.Add(testigo, mx.Sym(v))
-        return bool(V.check_equivalence(mx.Add(limpio(e), testigo), testigo)[0])
+        if bool(V.check_equivalence(mx.Add(limpio(e), testigo), testigo)[0]):
+            return True
+        pts_ok = 0
+        for offset in (0.5, 1.2, 2.3, 3.7):
+            env = {v: offset + 0.17 * i for i, v in enumerate(vs)}
+            try:
+                val = mx.valor_real(limpio(e), env)
+                if val is not None:
+                    num_val = val.real if isinstance(val, complex) else val
+                    if abs(num_val) < 1e-11:
+                        pts_ok += 1
+                    else:
+                        return False
+            except Exception:
+                continue
+        return pts_ok >= 2
     except Exception:  # noqa: BLE001
         return False
 
@@ -1079,12 +1095,49 @@ def _d(e, v):
     return limpio(DM.differentiate(e, v))
 
 
+def _simplifica_raiz_exp(node: mx.Expr) -> mx.Expr:
+    from academic_core.domain.engineering.mathlab import impropia as IM
+
+    if isinstance(node, mx.Root) and node.degree == 2:
+        nums, dens = IM._factores_mul_div(node.radicand)
+        exp_nums = [f for f in nums if isinstance(f, mx.Call) and f.name == "exp"]
+        exp_dens = [f for f in dens if isinstance(f, mx.Call) and f.name == "exp"]
+        if exp_nums or exp_dens:
+            rem_nums = [f for f in nums if f not in exp_nums]
+            rem_dens = [f for f in dens if f not in exp_dens]
+            rem_num = rem_nums[0] if rem_nums else mx.Num(Fraction(1))
+            for f in rem_nums[1:]:
+                rem_num = mx.Mul(rem_num, f)
+            rem_den = rem_dens[0] if rem_dens else mx.Num(Fraction(1))
+            for f in rem_dens[1:]:
+                rem_den = mx.Mul(rem_den, f)
+            rem_root = mx.Root(2, mx.Div(rem_num, rem_den))
+            prod = rem_root
+            for f in exp_nums:
+                half_u = mx.Mul(mx.Num(Fraction(1, 2)), f.args[0])
+                prod = mx.Mul(prod, mx.Call("exp", (half_u,)))
+            for f in exp_dens:
+                half_u = mx.Mul(mx.Num(Fraction(1, 2)), f.args[0])
+                prod = mx.Div(prod, mx.Call("exp", (half_u,)))
+            return prod
+    if isinstance(node, (mx.Add, mx.Sub, mx.Mul, mx.Div)):
+        return type(node)(_simplifica_raiz_exp(node.left), _simplifica_raiz_exp(node.right))
+    if isinstance(node, mx.Neg):
+        return mx.Neg(_simplifica_raiz_exp(node.arg))
+    if isinstance(node, mx.Pow):
+        return mx.Pow(_simplifica_raiz_exp(node.base), _simplifica_raiz_exp(node.exponent))
+    if isinstance(node, mx.Call):
+        return mx.Call(node.name, tuple(_simplifica_raiz_exp(a) for a in node.args))
+    return node
+
+
 def _prim(e, v):
     from academic_core.domain.engineering.mathlab import integracion as IN
     from academic_core.domain.engineering.mathlab import multiple as MI
 
     try:
-        return MI._limpio(IN.primitiva(MI._limpio(e), v))
+        e_in = _simplifica_raiz_exp(MI._limpio(e))
+        return MI._limpio(IN.primitiva(e_in, v))
     except Exception as exc:  # noqa: BLE001
         raise _no(f"sin primitiva exacta de {mx.text(e)} en d{v} ({exc})") from None
 
@@ -1262,7 +1315,9 @@ def _separable(F, M, N, t, y, trace):
             continue
         if Q.es_cero(h) if not mx.variables(h) else False:
             continue
-        if any(mx.valor_real(h, {y: z}) is None for z in (0.37, 1.3)):
+        vars_h = mx.variables(h) - {y, t}
+        env_params = {v: 1.23 + 0.17 * i for i, v in enumerate(sorted(vars_h))}
+        if any(mx.valor_real(h, {**env_params, y: z}) is None for z in (0.37, 1.3)):
             continue        # F(t₀, y) no está definida (t₀ = 0 en 1/t)
         try:
             g = _bonito(mx.Div(F, h))
@@ -1285,9 +1340,9 @@ def _separable(F, M, N, t, y, trace):
     pasos = [f"soluciones constantes: y = {', '.join(ceros)}"] if ceros else []
     if pasos:
         trace.regla("edo1.equilibrios", pasos[0], why="h(y) = 0 anula y′")
-    if explicita is not None:
-        return PrimerOrden("separable", f"y = {mx.text(explicita)}", explicita, None, pasos)
     imp = _bonito(mx.Sub(H, G))
+    if explicita is not None:
+        return PrimerOrden("separable", f"y = {mx.text(explicita)}", explicita, imp, pasos)
     return PrimerOrden("separable", f"{mx.text(imp)} = C", None, imp, pasos)
 
 
@@ -1386,6 +1441,72 @@ def _despeja(H: mx.Expr, G: mx.Expr, y: str) -> mx.Expr | None:
         if lin is not None and not Q.es_cero(lin[0]):
             m, c = lin
             return _bonito(mx.Div(mx.Sub(mx.Div(mx.Num(Fraction(1)), mx.Add(G, C)), c), m))
+
+    # Factores multiplicativos generales: c1·exp(k·y) = G + C o c1·y^2 = G + C
+    from academic_core.domain.engineering.mathlab import impropia as IM
+    nums, dens = IM._factores_mul_div(Hs)
+    y_facs_num = [x for x in nums if mx.depends(x, y)]
+    y_facs_den = [x for x in dens if mx.depends(x, y)]
+    c_num = [x for x in nums if not mx.depends(x, y)]
+    c_den = [x for x in dens if not mx.depends(x, y)]
+
+    c_prod = c_num[0] if c_num else mx.Num(Fraction(1))
+    for c in c_num[1:]:
+        c_prod = mx.Mul(c_prod, c)
+    den_prod = c_den[0] if c_den else mx.Num(Fraction(1))
+    for d in c_den[1:]:
+        den_prod = mx.Mul(den_prod, d)
+    c1 = _bonito(mx.Div(c_prod, den_prod))
+
+    if len(y_facs_num) == 1 and not y_facs_den:
+        yf = y_facs_num[0]
+        # c1·exp(k·y) = G + C  →  y = (1/k)·ln((G + C)/c1)
+        if isinstance(yf, mx.Call) and yf.name == "exp":
+            arg = yf.args[0]
+            lin_arg = Q._lineal(arg, y)
+            if lin_arg is not None and not Q.es_cero(lin_arg[0]):
+                k_val, _ = lin_arg
+                ratio = _bonito(mx.Div(mx.Add(G, C), c1))
+                return _bonito(mx.Div(mx.Call("ln", (ratio,)), k_val))
+
+        # c1·y^2 = G + C  →  y = sqrt((G + C)/c1)
+        if isinstance(yf, mx.Pow) and isinstance(yf.base, mx.Sym) and yf.base.name == y and mx.exact_value(yf.exponent) == 2:
+            ratio = _bonito(mx.Div(mx.Add(G, C), c1))
+            return _bonito(mx.Root(2, ratio))
+
+    elif not y_facs_num and len(y_facs_den) == 1:
+        yf = y_facs_den[0]
+        # c1 / exp(k·y) = G + C  →  exp(k·y) = c1 / (G + C)  →  y = (1/k)·ln(c1 / (G + C))
+        if isinstance(yf, mx.Call) and yf.name == "exp":
+            arg = yf.args[0]
+            lin_arg = Q._lineal(arg, y)
+            if lin_arg is not None and not Q.es_cero(lin_arg[0]):
+                k_val, _ = lin_arg
+                ratio = _bonito(mx.Div(c1, mx.Add(G, C)))
+                return _bonito(mx.Div(mx.Call("ln", (ratio,)), k_val))
+
+        # c1 / y^2 = G + C  →  y = sqrt(c1 / (G + C))
+        if isinstance(yf, mx.Pow) and isinstance(yf.base, mx.Sym) and yf.base.name == y and mx.exact_value(yf.exponent) == 2:
+            ratio = _bonito(mx.Div(c1, mx.Add(G, C)))
+            return _bonito(mx.Root(2, ratio))
+
+    # ln|sqrt(y^2 + 1) + y| = G + C (arcsinh)
+    if isinstance(Hs, mx.Call) and Hs.name == "ln":
+        arg = Hs.args[0]
+        if isinstance(arg, mx.Call) and arg.name == "abs":
+            arg = arg.args[0]
+        if isinstance(arg, mx.Add):
+            for r_cand, s_cand in ((arg.left, arg.right), (arg.right, arg.left)):
+                if isinstance(s_cand, mx.Sym) and s_cand.name == y:
+                    rad = r_cand.radicand if isinstance(r_cand, mx.Root) else (r_cand.base if isinstance(r_cand, mx.Pow) else None)
+                    if rad is not None and isinstance(rad, mx.Add) and any(mx.exact_value(u) == 1 for u in (rad.left, rad.right)):
+                        other = rad.right if mx.exact_value(rad.left) == 1 else rad.left
+                        if isinstance(other, mx.Pow) and isinstance(other.base, mx.Sym) and other.base.name == y and mx.exact_value(other.exponent) == 2:
+                            if isinstance(G, mx.Call) and G.name == "ln":
+                                t_var = G.args[0]
+                                return _bonito(mx.Sub(mx.Div(mx.Mul(K, t_var), mx.Num(Fraction(2))),
+                                                      mx.Div(mx.Num(Fraction(1)), mx.Mul(mx.Num(Fraction(2)), mx.Mul(K, t_var)))))
+                            return _bonito(mx.Call("sinh", (mx.Add(G, C),)))
     return None
 
 
@@ -1489,18 +1610,32 @@ def _con_inicial(r: PrimerOrden, t, y, inicial, trace) -> PrimerOrden:
             return r
         from academic_core.domain.engineering.mathlab import ecuacion_general as EG
 
-        ecu = _bonito(mx.Sub(mx.substitute(e, t, t0), y0))
-        try:
-            sols = EG.resolver(ecu, cte).soluciones
-        except Exception as exc:  # noqa: BLE001
-            raise _no(f"no se despeja {cte} de la condición inicial ({exc})") from None
-        sols = [s_ for s_ in sols if s_.exacta is not None]
-        if not sols:
-            # p. ej. 4·ln2 + 4·C = 0: lineal con constante trascendente
-            sols = _despeje_lineal(ecu, cte, trace)
-        if not sols:
+        valor = None
+        # Vía 1: potencial implícito r.implicita(t0, y0) fija la constante directamente si satisface la condición
+        if r.implicita is not None and cte in mx.variables(e):
+            cand_c = limpio(mx.substitute(mx.substitute(r.implicita, t, t0), y, y0))
+            cand_sol = _bonito(mx.substitute(e, cte, cand_c))
+            diff = mx.Sub(mx.substitute(cand_sol, t, t0), y0)
+            if _eq0(diff):
+                valor = cand_c
+
+        # Vía 2: resolvedor de ecuaciones generales o despeje lineal
+        if valor is None:
+            ecu = _bonito(mx.Sub(mx.substitute(e, t, t0), y0))
+            sols = []
+            try:
+                sols = EG.resolver(ecu, cte).soluciones
+                sols = [s_ for s_ in sols if s_.exacta is not None]
+            except Exception:  # noqa: BLE001
+                sols = []
+            if not sols:
+                # p. ej. 4·ln2 + 4·C = 0: lineal con constante trascendente o parámetros libres
+                sols = _despeje_lineal(ecu, cte, trace)
+            if sols:
+                valor = sols[0].exacta
+
+        if valor is None:
             raise _no(f"la condición inicial no fija {cte}")
-        valor = sols[0].exacta
         sol = _bonito(mx.substitute(e, cte, valor))
         trace.regla("edo1.pvi", f"{y}({mx.text(t0)}) = {mx.text(y0)} ⇒ {cte} = {mx.text(valor)}")
         intervalo = _intervalo_maximo(sol, t, t0)
@@ -1513,7 +1648,7 @@ def _con_inicial(r: PrimerOrden, t, y, inicial, trace) -> PrimerOrden:
                         why="la solución de un PVI es la del intervalo que contiene a "
                             f"{mx.text(t0)} donde la fórmula existe; más allá de un polo "
                             "la fórmula describe otra solución distinta")
-        return PrimerOrden(r.tipo, texto, sol, None, r.pasos)
+        return PrimerOrden(r.tipo, texto, sol, r.implicita, r.pasos)
     phi0 = _bonito(mx.substitute(mx.substitute(r.implicita, t, t0), y, y0))
     trace.regla("edo1.pvi", f"Φ({mx.text(t0)}, {mx.text(y0)}) = {mx.text(phi0)} = C")
     return PrimerOrden(r.tipo, f"{mx.text(r.implicita)} = {mx.text(phi0)}", None,
@@ -1593,15 +1728,21 @@ def _verifica1(r: PrimerOrden, F, t, y, trace) -> None:
 
 def _verifica_puntos(res, t, sol, y=None) -> None:
     """Último recurso: el residuo se anula en puntos (constantes C, K = valores)."""
-    env_base = {"C": 0.7, "K": 1.3}
+    vars_res = mx.variables(res)
+    params = sorted(vars_res - {t, y or "", "C", "K", "C1", "C2"})
+    env_base = {"C": 0.7, "K": 1.3, "C1": 1.1, "C2": 0.9}
+    for i, p_name in enumerate(params):
+        env_base[p_name] = 2.0 + 0.5 * i
     malos = 0
     probados = 0
-    for tv in (0.35, 0.8, 1.6):
+    for tv in (0.2, 0.5, 0.8, 1.4):
         for yv in ((0.5, 1.2) if y else (None,)):
             env = dict(env_base)
             env[t] = tv
             if y:
                 env[y] = yv
+            if sol is not None and mx.valor_real(sol, env) is None:
+                continue
             v = mx.valor_real(res, env)
             if v is None:
                 continue
@@ -2135,9 +2276,146 @@ def wronskiano(funciones: list[str], t: str = "t", trace: Trace | None = None) -
     return W
 
 
-def reduccion_orden(ecuacion: str, y1: str, t: str = "t", trace: Trace | None = None) -> mx.Expr:
-    """y″ + p(t)y′ + q(t)y = 0 con y₁ conocida: y₂ = y₁·∫e^{−∫p}/y₁² dt."""
+@dataclass
+class SolucionOrden2:
+    tipo: str               # "autonoma" o "semi_autonoma"
+    solucion: str           # texto legible de la solución
+    explicita: mx.Expr | None
+    implicita: mx.Expr | None
+    solucion_p: str         # solución intermedia de p
+
+
+def _verifica_orden_dos(ec: Ecuacion, y_sol: mx.Expr, trace: Trace) -> None:
+    from academic_core.domain.engineering.mathlab import derive_mv as DM
+    y1 = limpio(DM.differentiate(y_sol, ec.t))
+    y2 = limpio(DM.differentiate(y1, ec.t))
+    subst_E = mx.substitute(ec.E, _simbolo(0), y_sol)
+    subst_E = mx.substitute(subst_E, _simbolo(1), y1)
+    subst_E = mx.substitute(subst_E, _simbolo(2), y2)
+    subst_E = limpio(subst_E)
+    if _eq0(subst_E):
+        trace.verificacion("edo2.verificacion_simbolica", "E(t, y, y′, y″) ≡ 0 exactamente",
+                           why="sustitución de la solución en la ecuación diferencial")
+        return
+
+    vars_E = mx.variables(subst_E)
+    params = sorted(vars_E - {ec.t, "C", "C1", "C2", "K"})
+    env_base = {"C": 0.7, "C1": 1.2, "C2": -0.5, "K": 1.4}
+    for i, p_name in enumerate(params):
+        env_base[p_name] = 1.7 + 0.6 * i
+
+    probados = malos = 0
+    for tv in (0.2, 0.4, 0.7, 1.1, 1.5):
+        env = dict(env_base)
+        env[ec.t] = tv
+        v = mx.valor_real(subst_E, env)
+        if v is None:
+            continue
+        probados += 1
+        if abs(v) > 1e-6:
+            malos += 1
+    if malos or probados < 2:
+        raise _error("DISCREPANT", "la solución no verifica la ecuación (desviación residual)")
+    trace.verificacion("edo2.verificacion_puntos",
+                       f"E(t, y, y′, y″) = 0 verificado en {probados} puntos numéricos",
+                       why="evaluación numérica en el dominio")
+
+
+def orden_dos_reducible(texto: str, t: str = "t", y: str = "y", inicial: tuple | None = None,
+                        trace: Trace | None = None) -> SolucionOrden2:
+    """Resuelve ecuaciones de orden 2 reducibles:
+    1. Autónomas F(y, y′, y″) = 0 (falta t): cambio y′ = p(y), y″ = p·dp/dy.
+    2. Sin variable dependiente F(t, y′, y″) = 0 (falta y): cambio y′ = p(t), y″ = p′(t).
+    """
     trace = trace if trace is not None else Trace()
+    ec = leer(texto, t, y)
+    if ec.orden != 2:
+        raise _error("BAD_INPUT", "la reducción de orden autónoma/semi-autónoma es para orden 2")
+
+    falta_t = t not in mx.variables(ec.E)
+    falta_y = _simbolo(0) not in mx.variables(ec.E)
+
+    if not falta_t and not falta_y:
+        raise _no("la ecuación depende explícitamente tanto de la variable independiente como de y; "
+                  "no es reducible por ausencia de t o y")
+
+    if falta_t:
+        # F(y, y', y'') = 0: autónoma
+        trace.regla("edo2.autonoma", f"Ecuación autónoma (falta {t}): cambio y′ = p({y}), y″ = p·dp/d{y}",
+                    why=f"reduce el orden a 1 tomando {y} como variable independiente")
+        E_p = mx.substitute(ec.E, _simbolo(2), mx.Mul(mx.Sym("p"), mx.Sym("p_prime")))
+        E_p = mx.substitute(E_p, _simbolo(1), mx.Sym("p"))
+        E_p = mx.substitute(E_p, _simbolo(0), mx.Sym(y))
+
+        raw_txt = mx.text(limpio(E_p)).replace("p_prime", "p'")
+        texto_p = f"{raw_txt} = 0"
+        init_p = None
+        if inicial is not None:
+            init_p = (str(inicial[1]), str(inicial[2]))
+
+        r_p = primer_orden(texto_p, t=y, y="p", inicial=init_p, trace=trace)
+
+        p_expr = r_p.explicita
+        if p_expr is None and r_p.implicita is not None:
+            p_expr = _despeja(r_p.implicita, mx.Num(Fraction(0)), "p")
+        if p_expr is None:
+            raise _no(f"no se puede despejar explícitamente p({y}) a partir de {r_p.solucion}")
+
+        trace.regla("edo2.separacion", f"Segunda etapa: d{y}/d{t} = {mx.text(p_expr)} (separable)",
+                    why="resolución de la ecuación en cuadraturas para y")
+        if inicial is None and "C" in mx.variables(p_expr):
+            p_expr = mx.substitute(p_expr, "C", mx.Sym("C1"))
+        eq_y_txt = f"{y}' = {mx.text(p_expr)}"
+        init_y = (str(inicial[0]), str(inicial[1])) if inicial is not None else None
+        r_y = primer_orden(eq_y_txt, t=t, y=y, inicial=init_y, trace=trace)
+
+        y_sol_expr = r_y.explicita if r_y.explicita is not None else r_y.implicita
+        _verifica_orden_dos(ec, y_sol_expr, trace)
+        return SolucionOrden2("autonoma", r_y.solucion, r_y.explicita, r_y.implicita, r_p.solucion)
+
+    else:
+        # F(t, y', y'') = 0: semi-autónoma (falta y)
+        trace.regla("edo2.sin_y", f"Falta {y}: cambio y′ = p({t}), y″ = p′({t})",
+                    why=f"reduce el orden a 1 en la variable p = {y}′")
+        E_p = mx.substitute(ec.E, _simbolo(2), mx.Sym("p_prime"))
+        E_p = mx.substitute(E_p, _simbolo(1), mx.Sym("p"))
+        raw_txt = mx.text(limpio(E_p)).replace("p_prime", "p'")
+        texto_p = f"{raw_txt} = 0"
+        init_p = None
+        if inicial is not None:
+            init_p = (str(inicial[0]), str(inicial[2]))
+
+        r_p = primer_orden(texto_p, t=t, y="p", inicial=init_p, trace=trace)
+        p_expr = r_p.explicita
+        if p_expr is None and r_p.implicita is not None:
+            p_expr = _despeja(r_p.implicita, mx.Num(Fraction(0)), "p")
+        if p_expr is None:
+            raise _no(f"no se puede despejar explícitamente p({t}) a partir de {r_p.solucion}")
+
+        trace.regla("edo2.integracion", f"Segunda etapa: {y}({t}) = ∫ {mx.text(p_expr)} d{t} + C₂",
+                    why=f"integración directa de la derivada p = {y}′")
+        p_simpl = _sin_abs(_a_sec(p_expr))
+        prim_p = _prim(p_simpl, t)
+
+        C2 = mx.Sym("C2")
+        if inicial is not None:
+            t0e, y0e = mx.parse(str(inicial[0])), mx.parse(str(inicial[1]))
+            prim_t0 = mx.substitute(prim_p, t, t0e)
+            c2_val = _bonito(mx.Sub(y0e, prim_t0))
+            y_sol_expr = _bonito(mx.Add(prim_p, c2_val))
+        else:
+            y_sol_expr = _bonito(mx.Add(prim_p, C2))
+
+        _verifica_orden_dos(ec, y_sol_expr, trace)
+        sol_txt = f"{y} = {mx.text(y_sol_expr)}"
+        return SolucionOrden2("semi_autonoma", sol_txt, y_sol_expr, None, r_p.solucion)
+
+
+def reduccion_orden(ecuacion: str, y1: str | None = None, t: str = "t", trace: Trace | None = None):
+    """y″ + p(t)y′ + q(t)y = 0 con y₁ conocida o reducción autónoma/sin y."""
+    trace = trace if trace is not None else Trace()
+    if y1 is None:
+        return orden_dos_reducible(ecuacion, t=t, trace=trace)
     ec = leer(ecuacion, t)
     if ec.orden != 2:
         raise _error("BAD_INPUT", "la reducción de orden es para orden 2")

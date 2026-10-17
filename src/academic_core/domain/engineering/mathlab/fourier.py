@@ -26,7 +26,7 @@ n o f; Parseval de la serie frente a sumas parciales.
 from __future__ import annotations
 
 import math
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from fractions import Fraction
 
 from academic_core.domain.engineering.mathlab import cuasipolinomios as Q
@@ -251,9 +251,16 @@ class Serie:
     especiales: dict           # n → (aₙ, bₙ) donde la fórmula general no vale
     parseval: mx.Expr          # Σ(aₙ² + bₙ²) exacto
     t: str = "t"
+    piezas: list = field(default_factory=list)
 
     def omega0(self) -> mx.Expr:
         return _bonito(mx.Div(mx.Mul(mx.Num(2), mx.Const("pi")), self.T))
+
+    def deducir_suma(self, x0: str | float | mx.Expr = 0, trace: Trace | None = None) -> DeduccionSuma:
+        return deducir_suma(self, x0, trace)
+
+    def deducir_parseval(self, trace: Trace | None = None) -> DeduccionSuma:
+        return deducir_parseval(self, trace)
 
     def texto(self) -> str:
         w = mx.text(self.omega0())
@@ -317,7 +324,7 @@ def serie(tramos, t: str = "t", trace: Trace | None = None) -> Serie:
     parseval = _bonito(mx.Sub(energia, mx.Div(mx.Pow(a0, mx.Num(2)), mx.Num(2))))
     trace.regla("fourier.parseval", f"(2/T)∫f² = {mx.text(energia)} = a₀²/2 + Σ(aₙ² + bₙ²) ⇒ "
                 f"Σ(aₙ² + bₙ²) = {mx.text(parseval)}", why="identidad de Parseval")
-    s = Serie(T, a0, an, bn, especiales, parseval, t)
+    s = Serie(T, a0, an, bn, especiales, parseval, t, piezas)
     _verifica_serie(piezas, s, trace)
     return s
 
@@ -374,6 +381,8 @@ def suma_en(s: Serie, t0, trace: Trace | None = None, piezas=None) -> str:
     termino = _bonito(n_entero(_bonito(mx.Add(mx.Mul(s.an, mx.Call("cos", (arg,))),
                                               mx.Mul(s.bn, mx.Call("sin", (arg,)))))))
     texto = f"a₀/2 + Σₙ {mx.text(termino)}"
+    if piezas is None and s.piezas:
+        piezas = s.piezas
     if piezas is not None:
         T = float(mx.valor_real(s.T, {}))
         a = float(mx.valor_real(piezas[0][1], {}))
@@ -384,6 +393,159 @@ def suma_en(s: Serie, t0, trace: Trace | None = None, piezas=None) -> str:
     trace.regla("fourier.evaluacion", texto, why="Dirichlet: la serie converge a la media de "
                                                  "los límites laterales")
     return texto
+
+
+@dataclass
+class DeduccionSuma:
+    metodo: str              # "dirichlet" o "parseval"
+    serie_texto: str         # ej. "Σ 1/(2n-1)²"
+    valor_exacto: mx.Expr    # ej. 1/8*pi^2
+    valor_numerico: float    # 1.2337...
+    ecuacion: str            # texto explicativo del despeje
+    pasos: list[str] = field(default_factory=list)
+
+    def texto(self) -> str:
+        return f"{self.serie_texto} = {mx.text(self.valor_exacto)} ≈ {self.valor_numerico:.8g}"
+
+
+def _es_cero_val(node: mx.Expr) -> bool:
+    try:
+        v = mx.valor_real(node, {})
+        return v is not None and abs(v) < 1e-12
+    except Exception:
+        return False
+
+
+def _valor_dirichlet(piezas, T_expr: mx.Expr, x0_expr: mx.Expr) -> mx.Expr:
+    """Calcula el valor exacto de Dirichlet (f(x0⁻) + f(x0⁺))/2 usando la extensión periódica."""
+    T_val = float(mx.valor_real(T_expr, {}))
+    a_val = float(mx.valor_real(piezas[0][1], {}))
+    x0_val = float(mx.valor_real(x0_expr, {}))
+
+    # Reducir x0 al periodo base [a, a + T)
+    x_mod = a_val + ((x0_val - a_val) % T_val)
+
+    # Si coincide con el extremo izquierdo 'a' (o derecho 'a+T')
+    if abs(x_mod - a_val) < 1e-7 or abs(x_mod - (a_val + T_val)) < 1e-7:
+        val_der = mx.substitute(piezas[0][0], "t", piezas[0][1])
+        val_izq = mx.substitute(piezas[-1][0], "t", piezas[-1][2])
+        return _bonito(mx.Div(mx.Add(val_izq, val_der), mx.Num(2)))
+
+    for idx, (e, lo, hi) in enumerate(piezas):
+        lv = float(mx.valor_real(lo, {}))
+        hv = float(mx.valor_real(hi, {}))
+        # En la frontera entre dos piezas: x_mod ≈ hi ≈ lo_siguiente
+        if abs(x_mod - hv) < 1e-7 and idx + 1 < len(piezas):
+            val_izq = mx.substitute(e, "t", hi)
+            val_der = mx.substitute(piezas[idx + 1][0], "t", piezas[idx + 1][1])
+            return _bonito(mx.Div(mx.Add(val_izq, val_der), mx.Num(2)))
+        # En el interior de la pieza
+        if lv - 1e-7 <= x_mod <= hv + 1e-7:
+            diff = mx.Num(Fraction(round((x0_val - x_mod) / T_val)))
+            x_periodo = _bonito(mx.Sub(x0_expr, mx.Mul(diff, T_expr)))
+            return _bonito(mx.substitute(e, "t", x_periodo))
+
+    izq_num = _f_periodica(piezas, x0_val - 1e-9, T_val, a_val)
+    der_num = _f_periodica(piezas, x0_val + 1e-9, T_val, a_val)
+    media = (izq_num + der_num) / 2.0
+    return _bonito(mx.Num(Fraction(round(media * 1000000), 1000000)))
+
+
+def _analiza_termino_serie(termino_n: mx.Expr, n_sym: str = "n") -> tuple[mx.Expr, str, int, str]:
+    """Identifica el factor constante exterior c_ext, potencia p y tipo de serie (impares, todos, alternada)."""
+    u = [_bonito(mx.substitute(termino_n, n_sym, mx.Num(k))) for k in range(1, 7)]
+    if _es_cero_val(u[1]) and _es_cero_val(u[3]) and not _es_cero_val(u[0]):
+        r3 = float(mx.valor_real(u[0], {}) / mx.valor_real(u[2], {}))
+        p = int(round(math.log(abs(r3)) / math.log(3)))
+        p_str = "²" if p == 2 else ("⁴" if p == 4 else f"^{p}")
+        return u[0], f"Σ 1/(2n-1){p_str}", p, "impares"
+    elif not _es_cero_val(u[0]) and not _es_cero_val(u[1]):
+        r2 = float(mx.valor_real(u[0], {}) / mx.valor_real(u[1], {}))
+        if r2 > 0:
+            p = int(round(math.log(r2) / math.log(2)))
+            p_str = "²" if p == 2 else ("⁴" if p == 4 else f"^{p}")
+            return u[0], f"Σ 1/n{p_str}", p, "todos"
+        else:
+            p = int(round(math.log(-r2) / math.log(2)))
+            p_str = "²" if p == 2 else ("⁴" if p == 4 else f"^{p}")
+            return u[0], f"Σ (-1)^(n+1)/n{p_str}", p, "alternada"
+    return u[0], "Σ T_n", 1, "general"
+
+
+def _verifica_suma_numerica(tipo: str, p: int, v_num: float, trace: Trace) -> None:
+    """Verifica que la suma parcial numérica de 1000 términos coincida con el valor deducido."""
+    suma_parcial = 0.0
+    if tipo == "impares":
+        for k in range(1, 1001):
+            suma_parcial += 1.0 / ((2 * k - 1) ** p)
+    elif tipo == "todos":
+        for k in range(1, 1001):
+            suma_parcial += 1.0 / (k ** p)
+    elif tipo == "alternada":
+        signo = 1.0
+        for k in range(1, 1001):
+            suma_parcial += signo / (k ** p)
+            signo = -signo
+
+    tol = 0.005 if p <= 2 else 1e-6
+    diff = abs(suma_parcial - v_num)
+    if diff > tol:
+        raise _error("DISCREPANT", f"la suma deducida ({v_num}) discrepa de la suma parcial ({suma_parcial})")
+    trace.verificacion("fourier.verificacion_serie",
+                       f"suma parcial (N=1000) = {suma_parcial:.8g} frente a exacto {v_num:.8g} (dif {diff:.2e})",
+                       why="comprobación numérica de la serie deducida")
+
+
+def deducir_suma(s: Serie, x0: str | float | mx.Expr = 0, trace: Trace | None = None) -> DeduccionSuma:
+    """Deduce el valor exacto de la serie numérica evaluando en x₀ vía teorema de Dirichlet."""
+    trace = trace if trace is not None else Trace()
+    x0e = mx.parse(mx.normaliza_entrada(str(x0))) if not isinstance(x0, mx.Expr) else x0
+
+    if s.piezas:
+        v_dir = _valor_dirichlet(s.piezas, s.T, x0e)
+    else:
+        v_dir = mx.Num(Fraction(0))
+
+    arg = limpio(mx.Mul(mx.Sym(N), mx.Mul(s.omega0(), x0e)))
+    termino = _bonito(n_entero(_bonito(mx.Add(mx.Mul(s.an, mx.Call("cos", (arg,))),
+                                              mx.Mul(s.bn, mx.Call("sin", (arg,)))))))
+
+    c_ext, serie_txt, p, tipo = _analiza_termino_serie(termino, N)
+
+    a0_half = _bonito(mx.Div(s.a0, mx.Num(2)))
+    target = _bonito(mx.Sub(v_dir, a0_half))
+    s_exacta = _bonito(mx.Div(target, c_ext))
+    v_num = float(mx.valor_real(s_exacta, {}))
+
+    c_txt = mx.text(c_ext)
+    signo_c = "" if c_txt.startswith("-") else "+ "
+    eq_txt = (f"f({mx.text(x0e)}) = {mx.text(a0_half)} {signo_c}{c_txt} · {serie_txt} = {mx.text(v_dir)} "
+              f"⇒ {serie_txt} = {mx.text(s_exacta)}")
+
+    trace.regla("fourier.deduccion_dirichlet", eq_txt,
+                why="convergencia puntual de Dirichlet en x₀ permite despejar la suma de la serie numérica")
+    _verifica_suma_numerica(tipo, p, v_num, trace)
+    return DeduccionSuma("dirichlet", serie_txt, s_exacta, v_num, eq_txt, [eq_txt])
+
+
+def deducir_parseval(s: Serie, trace: Trace | None = None) -> DeduccionSuma:
+    """Deduce el valor exacto de la serie numérica de coeficientes al cuadrado vía Parseval."""
+    trace = trace if trace is not None else Trace()
+
+    termino_cuad = _bonito(n_entero(_bonito(mx.Add(mx.Pow(s.an, mx.Num(2)), mx.Pow(s.bn, mx.Num(2))))))
+    c_ext, serie_txt, p, tipo = _analiza_termino_serie(termino_cuad, N)
+
+    s_exacta = _bonito(mx.Div(s.parseval, c_ext))
+    v_num = float(mx.valor_real(s_exacta, {}))
+
+    c_txt = mx.text(c_ext)
+    eq_txt = (f"Parseval: Σ (aₙ² + bₙ²) = {c_txt} · {serie_txt} = {mx.text(s.parseval)} "
+              f"⇒ {serie_txt} = {mx.text(s_exacta)}")
+
+    trace.regla("fourier.deduccion_parseval", eq_txt,
+                why="la identidad de Parseval Σ(aₙ² + bₙ²) = (2/T)∫f² − a₀²/2 fija la suma de potencias cuartas")
+    _verifica_suma_numerica(tipo, p, v_num, trace)
+    return DeduccionSuma("parseval", serie_txt, s_exacta, v_num, eq_txt, [eq_txt])
 
 
 # ---------------------------------------------------------------------------
