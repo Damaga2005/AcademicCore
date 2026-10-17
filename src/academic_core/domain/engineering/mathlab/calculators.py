@@ -2158,9 +2158,6 @@ def _con_de_moivre(texto: str) -> tuple[mx.Expr, str]:
                 pass
             continue
         expr = mx.substitute(expr, nombre, st)
-        continue
-        st = mx.parse(f"sqrt(2*pi*({mx.text(a)}))*(({mx.text(a)})/e)^({mx.text(a)})")
-        expr = mx.substitute(expr, nombre, st)
     return expr, f"De Moivre: k! ~ √(2πk)·(k/e)^k ({len(T.factoriales)} factorial(es))"
 
 

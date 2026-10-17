@@ -868,8 +868,11 @@ def triangulacio_radar_directe_i_reflexio_terra(entrada: dict[str, Any], traza: 
     # L_TS + L_SA = (H_T + H_A) / sin(ang_reflex)
     # Según resolución oficial:
     # c * Delta_T = (H_T + H_A)/sin(60°) - (H_A - H_T)/sin(45°)
-    ang1_rad = math.radians(45.0)
-    ang2_rad = math.radians(60.0)
+    # el rayo reflejado forma theta2 − 90° con la horizontal (150° → 60°)
+    ang1_rad = math.radians(theta1_deg)
+    ang2_rad = math.radians(theta2_deg - 90.0)
+    if not (0.0 < ang1_rad < math.pi / 2 and 0.0 < ang2_rad < math.pi / 2):
+        raise error("BAD_INPUT", "theta1 debe estar en (0°, 90°) y theta2 en (90°, 180°)")
 
     c_dt = C_LIGHT * dt_retard_s
 

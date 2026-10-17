@@ -103,7 +103,7 @@ def desde_texto(texto: str, var: str = "x", trace: Trace | None = None) -> Polin
         grado = sum(e_ for _, e_ in mono)
         coeficientes[grado] += coeff
     resultado = normalizar(coeficientes)
-    trace.regla("polinomio.lectura", f"el polinomio se lee con {texto(var) if False else var}",
+    trace.regla("polinomio.lectura", f"el polinomio se lee con {var}",
                 before=texto, after=representar(resultado, var),
                 why=("se agrupan los términos de la misma potencia y se lee el polinomio "
                      "como una lista de coeficientes, del grado mayor al menor"))

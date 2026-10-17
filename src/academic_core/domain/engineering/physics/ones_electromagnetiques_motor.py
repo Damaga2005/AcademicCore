@@ -186,13 +186,9 @@ def calculadora_ona_plana_general(entrada: dict[str, Any], traza: Trace) -> dict
 
     # Si se dio una condición de contorno temporal instantánea para fijar la fase/amplitud
     # e.g., E_inst(r0, t0) = 0 => Re[ E(r0) * e^{j w t0} ] = 0
+    # no se aplica: antes se calculaba un ajuste de fase y se descartaba en silencio
     if "condicion_anulacion_instantanea" in entrada:
-        cond = entrada["condicion_anulacion_instantanea"]
-        r0 = cond.get("posicion", [0.0, 0.0, 0.0])
-        t0 = float(cond.get("tiempo_s", 0.0))
-        fase_spatiotemporal = omega * t0 - (k_in[0] * r0[0] + k_in[1] * r0[1] + k_in[2] * r0[2])
-        # Permite ajustar fase global
-        ajuste_fase = cmath.exp(1j * fase_spatiotemporal)
+        raise error("BAD_INPUT", "condicion_anulacion_instantanea no está soportada")
 
     # Campo Magnético derivado: H = (1/eta) * u_k x E
     Hx = (u_k[1] * Ez - u_k[2] * Ey) / eta

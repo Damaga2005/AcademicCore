@@ -171,3 +171,18 @@ def test_motor_camps_curvilinis_i_descomposicio():
     v_t = res_trans.valores
     assert math.isclose(v_t["norma"], 10.0, rel_tol=1e-4)
     assert res_trans.sello.verdict == VERIFIED
+
+
+def test_ona_plana_rechaza_condicion_de_fase_no_soportada():
+    """La condición de anulación instantánea no se aplicaba: ahora se rechaza en vez de ignorarse."""
+    from academic_core.errors import ValidationError
+    with pytest.raises(ValidationError, match="condicion_anulacion_instantanea"):
+        calcular({
+        "operacion": "calculadora_ona_plana_general",
+        "entrada": {
+            "frecuencia": 2.0e8,
+            "k_vec": [0.0, 0.0, 1.0],
+            "campo_E": {"Ex": {"re": 1.0, "im": 0.0}},
+            "condicion_anulacion_instantanea": {"posicion": [0.0, 0.0, 0.0], "tiempo_s": 0.0},
+        },
+        })
