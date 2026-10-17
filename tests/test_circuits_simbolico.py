@@ -7,7 +7,8 @@ mismo valor sale del motor **exacto** —de Thévenin para `Z`, del MNA para `H`
 que no usa estas reglas. El truco: en un `s` **real** toda impedancia (`s·L`,
 `1/(s·C)`) es una resistencia, así que el circuito transformado es resistivo y el
 motor exacto lo resuelve. Lo que no sea serie/paralelo (un puente) o no sea un
-divisor se declara y **no se aproxima**.
+divisor lo resuelve el **MNA simbólico** (`mna_simbolico.py`); solo lo que tampoco
+entre en su alcance se declara y **no se aproxima**.
 """
 
 from __future__ import annotations
@@ -109,16 +110,19 @@ def test_un_corto_entre_los_terminales_da_cero():
 
 
 # --------------------------------------------------------------------------- #
-# Lo que no se puede reducir: se declara, no se aproxima
+# Lo que serie/paralelo no cierra: lo resuelve el MNA simbólico
 # --------------------------------------------------------------------------- #
 
-def test_el_puente_se_declara_y_no_se_aproxima():
+def test_el_puente_lo_resuelve_el_mna_simbolico():
+    # El puente no se reduce serie/paralelo: sale una razón exacta de polinomios.
     c = _c(_r("R1", "2 kohm", "a", "x"), _r("R2", "3 kohm", "x", "b"),
            _r("R3", "4 kohm", "a", "y"), _r("R4", "5 kohm", "y", "b"),
            _r("R5", "6 kohm", "x", "y"))
     r = sim.equivalente_simbolico(c, "a", "b", {f"R{i}": f"R{i}" for i in range(1, 6)})
-    assert r.estado == "UNSUPPORTED" and r.expresion is None
-    assert "no es serie/paralelo" in r.texto and "no se aproxima" in r.comprobacion
+    assert r.estado == "SOLVED"
+    assert r.comprobacion.startswith("coincide con el motor exacto")
+    assert r.valor.endswith("Ω")
+    assert any(p.regla == "MNA simbólico" for p in r.pasos)
 
 
 def test_circuito_abierto():
@@ -327,13 +331,14 @@ def test_la_escalera_con_paralelo_final_es_un_divisor():
     assert r.texto == "(R3//R4)/(R1+R2+R3//R4)"
 
 
-def test_si_la_red_no_es_un_divisor_se_declara():
-    # Un tercer camino directo in→0 rompe la hipótesis del divisor.
+def test_si_la_red_no_es_un_divisor_lo_resuelve_el_mna():
+    # Un tercer camino directo in→0 rompe la hipótesis del divisor: el MNA
+    # simbólico da la H(s) exacta (aquí la fuente fija `in`, así que R3 no manda).
     c = _c(_r("R1", "2 kohm", "in", "out"), _r("R2", "3 kohm", "out", "0"),
            _r("R3", "4 kohm", "in", "0"))
     r = _h(c)
-    assert r.estado == "UNSUPPORTED" and r.expresion is None
-    assert "no se comporta como un divisor" in r.texto
+    assert r.estado == "SOLVED" and r.texto == "R2/(R1+R2)"
+    assert r.comprobacion.startswith("coincide")
 
 
 def test_h_con_terminales_invalidos():

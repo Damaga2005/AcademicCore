@@ -250,8 +250,9 @@ class EngineeringService:
 
         Reduce serie/paralelo una red pasiva (fuentes anuladas) y escribe el
         resultado en formato UPC (`R1//R2+R3`, `R+s*L`, `1/(s*C)//R`),
-        contrastándolo con el motor exacto. Lo que no sea serie/paralelo se
-        declara `UNSUPPORTED`; no se aproxima.
+        contrastándolo con el motor exacto. Lo que no se reduzca —un puente— lo
+        resuelve el **MNA simbólico** como razón exacta de polinomios; solo lo
+        que tampoco entre en su alcance se declara `UNSUPPORTED`; no se aproxima.
         """
         from academic_core.domain.engineering.circuits.simbolico import (
             equivalente_simbolico,
@@ -266,7 +267,8 @@ class EngineeringService:
 
         Reduce `Z(entrada→salida)` y `Z(salida→común)` y escribe
         `H(s) = Z2/(Z1+Z2)`, contrastándolo con el MNA exacto excitado por una
-        fuente de prueba de 1 V. Si la red no es un divisor, se declara.
+        fuente de prueba de 1 V. Si la red no es un divisor, la resuelve el
+        **MNA simbólico**; solo si tampoco entra en su alcance se declara.
         """
         from academic_core.domain.engineering.circuits.simbolico import (
             funcion_transferencia,

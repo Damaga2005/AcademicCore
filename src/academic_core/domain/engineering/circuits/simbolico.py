@@ -5,8 +5,10 @@ El MNA numérico (`mna/solver.py`) resuelve con `Fraction` a partir de `Quantity
 numéricas; los exámenes, en cambio, piden **expresiones** (`R_th = R1//R2+R3`,
 `H(s)`, `Z(s)`). Aquí no hay un CAS completo: se reduce la red de dos terminales
 aplicando, mientras se pueda, las dos reglas (serie y paralelo) y se escribe el
-resultado en el **formato estilo UPC** (paralelos con `//`). Lo que no sea
-reducible serie/paralelo —un puente, por ejemplo— **se declara** y no se aproxima.
+resultado en el **formato estilo UPC** (paralelos con `//`). Lo que no cierre
+serie/paralelo —un puente, por ejemplo— lo resuelve el **MNA simbólico**
+(:mod:`.mna_simbolico`) como razón exacta de polinomios; solo si tampoco entra
+en su alcance se **declara** y no se aproxima.
 
 **Constructor transformado.** Cada elemento se lleva a su impedancia en `s`:
 `R → R`, `L → s·L`, `C → 1/(s·C)`; las fuentes se **anulan** como manda Thévenin
@@ -103,6 +105,13 @@ class Cociente:
     den: object
 
 
+@dataclass(frozen=True)
+class Neg:
+    """El opuesto de una expresión: las sumas con signo del MNA simbólico."""
+
+    x: object
+
+
 def texto(expr) -> str:
     """Escribe la expresión en formato UPC: ``R1//R2+R3``, ``s*L1``, ``1/(s*C1)``."""
     return texto_de(expr, 0)
@@ -111,6 +120,9 @@ def texto(expr) -> str:
 def texto_de(expr, prec: int) -> str:
     if isinstance(expr, Valor):
         cuerpo, p = expr.texto, 4
+    elif isinstance(expr, Neg):
+        cuerpo = f"-{texto_de(expr.x, 3)}"
+        p = 3
     elif isinstance(expr, Producto):
         cuerpo = f"{texto_de(expr.izq, 3)}*{texto_de(expr.der, 3)}"
         p = 3
@@ -120,6 +132,10 @@ def texto_de(expr, prec: int) -> str:
     elif isinstance(expr, Paralelo):
         cuerpo = f"{texto_de(expr.izq, 2)}//{texto_de(expr.der, 2)}"
         p = 2
+    elif isinstance(expr.der, Neg):
+        # suma con signo: `a-b`, con `b` parentizado si es una suma
+        cuerpo = f"{texto_de(expr.izq, 1)}-{texto_de(expr.der.x, 2)}"
+        p = 1
     else:
         cuerpo = f"{texto_de(expr.izq, 1)}+{texto_de(expr.der, 1)}"
         p = 1
@@ -141,6 +157,8 @@ def evalua(expr, valores: dict, convierte=Fraction):
             return convierte(valores[expr.texto])
         except KeyError:
             raise KeyError(f"falta el valor del símbolo {expr.texto!r}") from None
+    if isinstance(expr, Neg):
+        return -evalua(expr.x, valores, convierte)
     if isinstance(expr, Serie):
         return evalua(expr.izq, valores, convierte) + evalua(expr.der, valores, convierte)
     if isinstance(expr, Producto):
@@ -160,6 +178,8 @@ def evalua(expr, valores: dict, convierte=Fraction):
 def simbolos_de(expr) -> set:
     if isinstance(expr, Valor):
         return set() if expr.numero is not None else {expr.texto}
+    if isinstance(expr, Neg):
+        return simbolos_de(expr.x)
     if isinstance(expr, Cociente):
         return simbolos_de(expr.num) | simbolos_de(expr.den)
     return simbolos_de(expr.izq) | simbolos_de(expr.der)
@@ -320,12 +340,17 @@ def equivalente_simbolico(circuito: Circuit, positivo: str, negativo: str,
     """Impedancia equivalente entre dos nodos (R, L, C), en `s`, formato UPC.
 
     ``simbolos`` asocia ``ref`` (``R1``) a su símbolo (``R1``, ``Rs``…); los
-    elementos que no aparezcan llevan su valor numérico. Las fuentes se anulan y
-    lo que no sea serie/paralelo (un puente) se declara `UNSUPPORTED`.
+    elementos que no aparezcan llevan su valor numérico. Las fuentes se anulan.
+    Primero se reduce serie/paralelo (`R1//R2+R3`); lo que no cierre —un puente—
+    lo resuelve el **MNA simbólico** (:mod:`.mna_simbolico`), y solo si tampoco
+    entra en su alcance se declara `UNSUPPORTED`.
     """
     reales: dict = {}
     estado, expr, pasos, reales, detalle = _construye(circuito, positivo, negativo, simbolos)
     if estado != "SOLVED":
+        alt = _mna_z(circuito, positivo, negativo, simbolos)
+        if alt is not None:
+            return alt
         return InformeSimbolico(estado, None, detalle, tuple(pasos), detalle)
     comprobacion = _comprueba_z(circuito, positivo, negativo, expr, dict(simbolos or {}))
     valor = ""
@@ -335,6 +360,14 @@ def equivalente_simbolico(circuito: Circuit, positivo: str, negativo: str,
         except ZeroDivisionError:
             valor = ""
     return InformeSimbolico("SOLVED", expr, texto(expr), tuple(pasos), comprobacion, valor)
+
+
+def _mna_z(circuito: Circuit, positivo: str, negativo: str, simbolos):
+    """El MNA simbólico, importado tarde (él importa de aquí: sin ciclo)."""
+    from academic_core.domain.engineering.circuits.mna_simbolico import (
+        equivalente_mna,
+    )
+    return equivalente_mna(circuito, positivo, negativo, simbolos)
 
 
 def _junta(a: tuple, b: tuple) -> tuple:
@@ -356,7 +389,9 @@ def funcion_transferencia(circuito: Circuit, entrada: str, salida: str, comun: s
 
     Se reduce `Z(entrada→salida)` y `Z(salida→común)` y se escribe
     `H(s) = Z2/(Z1+Z2)`. El segundo camino (motor exacto con una fuente de prueba
-    de 1 V) comprueba que la red **es** un divisor; si no lo es, se declara.
+    de 1 V) comprueba que la red **es** un divisor; si no lo es, la red la
+    resuelve el **MNA simbólico** (:mod:`.mna_simbolico`) y solo si tampoco entra
+    en su alcance se declara.
     """
     if str(entrada).strip() == str(comun).strip() or str(salida).strip() == str(comun).strip():
         return InformeSimbolico("INVALID_INPUT", None,
@@ -366,17 +401,31 @@ def funcion_transferencia(circuito: Circuit, entrada: str, salida: str, comun: s
     e2, z2, pasos2, _r2, det2 = _construye(circuito, salida, comun, simbolos,
                                            fuentes=(entrada, comun))
     if e1 != "SOLVED" or e2 != "SOLVED":
+        alt = _mna_h(circuito, entrada, salida, comun, simbolos)
+        if alt is not None:
+            return alt
         malo = det1 if e1 != "SOLVED" else det2
         return InformeSimbolico("UNSUPPORTED", None,
                                 f"no se reduce a un divisor: {malo}", tuple(pasos1))
     h = Cociente(z2, Serie(z1, z2))
     comprobacion = _comprueba_h(circuito, entrada, salida, comun, h, dict(simbolos or {}))
     if not comprobacion.startswith("coincide"):
-        # La fórmula del divisor es una hipótesis: si el motor la desmiente, se declara.
+        # La fórmula del divisor es una hipótesis: la red, si el MNA la cubre, manda.
+        alt = _mna_h(circuito, entrada, salida, comun, simbolos)
+        if alt is not None:
+            return alt
         return InformeSimbolico("UNSUPPORTED", None,
                                 f"la red no se comporta como un divisor: {comprobacion}",
                                 _junta(pasos1, pasos2))
     return InformeSimbolico("SOLVED", h, texto(h), _junta(pasos1, pasos2), comprobacion)
+
+
+def _mna_h(circuito: Circuit, entrada: str, salida: str, comun: str, simbolos):
+    """El MNA simbólico para `H(s)`, importado tarde (sin ciclo con este módulo)."""
+    from academic_core.domain.engineering.circuits.mna_simbolico import (
+        transferencia_mna,
+    )
+    return transferencia_mna(circuito, entrada, salida, comun, simbolos)
 
 
 def contraste_frecuencia(circuito: Circuit, entrada: str, salida: str, comun: str,
@@ -777,8 +826,8 @@ def _comprueba_h(circuito: Circuit, entrada: str, salida: str, comun: str, h,
 
 
 __all__ = [
-    "Cociente", "InformeSimbolico", "PUNTOS_S", "Paralelo", "Paso", "Producto",
-    "Serie", "TOLERANCIA_FASOR", "TOPE_SIMBOLOS", "Valor", "contraste_frecuencia",
-    "equivalente_simbolico", "evalua", "funcion_transferencia", "simbolos_de",
-    "texto", "texto_de",
+    "Cociente", "InformeSimbolico", "Neg", "PUNTOS_S", "Paralelo", "Paso",
+    "Producto", "Serie", "TOLERANCIA_FASOR", "TOPE_SIMBOLOS", "Valor",
+    "contraste_frecuencia", "equivalente_simbolico", "evalua",
+    "funcion_transferencia", "simbolos_de", "texto", "texto_de",
 ]

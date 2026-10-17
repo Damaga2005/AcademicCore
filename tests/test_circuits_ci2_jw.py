@@ -140,12 +140,14 @@ def test_la_frecuencia_debe_ser_f_positiva_en_hz(f):
     assert r.comprobacion.startswith("la frecuencia debe ser f > 0 en Hz")
 
 
-def test_si_la_red_no_es_un_divisor_se_propaga():
+def test_la_red_no_divisora_tambien_se_contrasta_a_jw():
+    # Un tercer camino directo in→0 rompe la hipótesis del divisor: la resuelve
+    # el MNA simbólico y a jω se contrasta con el motor de CA como cualquier otra.
     c = _c(_r("R1", "2 kohm", "in", "out"), _r("R2", "3 kohm", "out", "0"),
            _r("R3", "4 kohm", "in", "0"))
     r = _jω(c)
-    assert r.estado == "UNSUPPORTED" and r.expresion is None
-    assert r.comprobacion.startswith("no comparable")
+    assert r.estado == "SOLVED"
+    assert r.comprobacion.startswith("coincide con el motor de CA")
 
 
 def test_terminales_invalidos_no_se_comparan():
