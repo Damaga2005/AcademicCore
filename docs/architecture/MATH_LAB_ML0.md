@@ -2,8 +2,7 @@
 
 Estado: **ML-0 implementada y verificada** · Especificación: `MATH_LAB.md` §10
 
-El laboratorio de matemáticas son 23 fases (ML-0 … ML-22) con un esfuerzo
-total de varios meses. Este documento describe **lo que está construido**, cómo
+El laboratorio de matemáticas se organiza en **23 fases (ML-0 … ML-22)**. Las referencias a «24 fases» en documentos anteriores son un error de recuento y deben leerse como 23. Este documento describe ML-0 y no certifica por sí solo las demás fases. Este documento describe **lo que está construido**, cómo
 se usa, y lo que **no** existe todavía, para que nadie tenga que leer el código
 para saber qué esperar.
 
@@ -129,3 +128,6 @@ Esto es ML-0, no el laboratorio completo. **No** está implementado:
 El orden de fases y el contenido exacto de cada una están en `MATH_LAB.md` §10.
 La siguiente fase natural es **ML-1** (bloque 0: aritmética y álgebra
 elemental), que solo necesita `Trace` y `contract`, ya entregados.
+
+
+> Revisión documental: 2026-10-18. El gate de MathLab sigue siendo evidencia histórica fechada el 2026-10-09 (80 operaciones); las ampliaciones posteriores requieren volver a ejecutar la certificación antes de actualizar el estado global.
