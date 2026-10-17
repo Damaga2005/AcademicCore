@@ -390,7 +390,7 @@ def _elemento(c, net_id: dict, proc: tuple, familia: str) -> ElementoGrafo:
 
 
 def _nodos(final: Circuit, net_id: dict, fundidos: dict, modo: str,
-           kw: dict) -> tuple:
+           kw: dict, virtuales: tuple = ()) -> tuple:
     out = []
     for net in net_id:
         role = "normal"
@@ -399,6 +399,14 @@ def _nodos(final: Circuit, net_id: dict, fundidos: dict, modo: str,
                 role = "port+"
             elif net == kw.get("polo_b"):
                 role = "port-"
+        elif modo == "dos_puertos":
+            if net in (kw.get("a1"), kw.get("a2")):
+                role = "port+"
+            elif net in (kw.get("b1"), kw.get("b2")):
+                role = "port-"
+        if role == "normal" and net.upper() not in _TIERRA and net.upper() in {str(v).upper()
+                                                for v in virtuales}:
+            role = "virtual_ground"
         if role == "normal" and net.upper() in _TIERRA and fundidos.get(net):
             role = "ground_ac"
         out.append(NodoGrafo(net_id[net], net, fundidos.get(net, ()), role))
@@ -528,7 +536,8 @@ def construye(circuito: Circuit, modo: str, **kw) -> GrafoTransformado:
     return GrafoTransformado(
         modo=modo, familia=familia,
         contexto=_contexto(modo, familia, kw, tr, pasos),
-        nodos=_nodos(final, net_id, _fusiones(pasos), modo, kw),
+        nodos=_nodos(final, net_id, _fusiones(pasos), modo, kw,
+                     (tr.datos or {}).get("virtual_grounds", ())),
         elementos=elementos,
         eliminados=_eliminados(circuito, elementos, proc, familia, tr),
         equivalencias=_equivalencias(pasos, tr),

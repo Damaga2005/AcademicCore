@@ -701,13 +701,39 @@ def a_pequena_senal(circuito: Circuit, f: str = "1 kHz",
         return Transformacion("pequena_senal", nuevo, tuple(sust), False,
                               "sin fuente de alterna que lo excite: marca "
                               "la fuente con su magnitud de fasor")
+    # Tierras virtuales: nudos (no tierra física ni rail de alimentación DC)
+    # cuya tensión de alterna es ~0 (§6.4). Solo pequeña señal.
     ok, det = _ps_por_ac(circuito, nuevo, f, ss)
     if not ok:
         return Transformacion("pequena_senal", nuevo, tuple(sust), False,
                               det)
+    supply_rails = set()
+    for c in circuito.components:
+        if c.type.upper() in ("V", "I") and "ac_mag" not in (c.parameters or {}):
+            for n in (c.pins or {}).values():
+                supply_rails.add(str(n))
+    virtuales = []
+    for nv in getattr(ss, "node_voltages", ()) or ():
+        node = nv.node
+        if node is None:
+            continue
+        ns = str(node)
+        if ns.upper() in ("0", "GND") or ns in supply_rails:
+            continue
+        ph = getattr(nv, "phasor", None)
+        val = ph if not hasattr(ph, "value") else ph.value
+        if val is None:
+            continue
+        try:
+            mag2 = val.re * val.re + val.im * val.im
+        except Exception:
+            continue
+        if mag2 < (Decimal("1e-9") ** 2):
+            virtuales.append(ns)
     return Transformacion("pequena_senal", nuevo, tuple(sust),
                           datos={"f": f, "ac": det,
-                                 "punto_q": _punto_q(ss)})
+                                 "punto_q": _punto_q(ss),
+                                 "virtual_grounds": tuple(sorted(virtuales))})
 
 
 def _ps_por_ac(original: Circuit, incremental: Circuit, f: str,
