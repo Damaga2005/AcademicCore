@@ -237,8 +237,10 @@ def _mna(circuito: Circuit, simbolos: dict, ref: str, activa: str | None = None)
     Una «rama» es cada elemento de ``VOLTAGE_BRANCH_TYPES`` (V, E, H, O): la
     fuente independiente V, las dependientes de salida de tensión **E** (VCVS) y
     **H** (CCVS) y el op-amp ideal **O**; todas ellas llevan su corriente
-    auxiliar, como en el motor numérico. Las dependientes de salida de corriente
-    **G** (VCCS) y **F** (CCCS) se estampan al estilo Norton, sin incógnita nueva.
+    auxiliar, como en el motor numérico. El **transformador ideal T** lleva
+    **dos** incógnitas, una por devanado. Las dependientes de salida de
+    corriente **G** (VCCS) y **F** (CCCS) se estampan al estilo Norton, sin
+    incógnita nueva.
     Las fuentes **independientes** se anulan (tensión a corto, rama a 0 V;
     corriente a abierto), salvo ``activa`` —la de entrada de `H(s)`—, que impone
     1 V. El control (``cp``/``cn`` o ``control_ref``) se copia del motor.
@@ -248,8 +250,14 @@ def _mna(circuito: Circuit, simbolos: dict, ref: str, activa: str | None = None)
     """
     nodos = [nn for nn in sorted(circuito.nets) if nn != ref]
     idx = {nn: i for i, nn in enumerate(nodos)}
-    ramas = sorted(c.ref for c in circuito.components
-                   if c.type.upper() in VOLTAGE_BRANCH_TYPES)
+    ramas: list = []
+    for c in sorted(circuito.components, key=lambda cc: cc.ref.upper()):
+        t = c.type.upper()
+        if t in VOLTAGE_BRANCH_TYPES:
+            ramas.append(c.ref)                 # una incógnita por rama (V/E/H/O)
+        elif t == "T":
+            ramas.append(f"{c.ref}:1")          # transformador: primario (1→2)
+            ramas.append(f"{c.ref}:2")          # y secundario (3→4)
     kidx = {rr: len(nodos) + j for j, rr in enumerate(ramas)}
     n = len(nodos) + len(ramas)
     A = [[{} for _ in range(n)] for _ in range(n)]
@@ -366,6 +374,25 @@ def _mna(circuito: Circuit, simbolos: dict, ref: str, activa: str | None = None)
                 aplica(i, form, beta, negar=True)
             if j is not None:
                 aplica(j, form, beta, negar=False)
+        elif t == "T":
+            # Transformador ideal (razón `n`, simbólica o numérica): dos incógnitas
+            # de rama (i1: 1→2, i2: 3→4). Fila k1: V(3)-V(4) - n·(V(1)-V(2)) = 0;
+            # fila k2: i1 + n·i2 = 0. Estampado **copiado** del motor numérico
+            # (`mna/problem.py` §F8-G) para que no pueda divergir.
+            n_ratio = _ganancia(c, simbolos)
+            p1, p2 = idx.get(c.pins["1"]), idx.get(c.pins["2"])
+            s1, s2 = idx.get(c.pins["3"]), idx.get(c.pins["4"])
+            k1, k2 = kidx[f"{c.ref}:1"], kidx[f"{c.ref}:2"]
+            st(p1, k1, _UNO)
+            st(p2, k1, _neg(_UNO))
+            st(s1, k2, _UNO)
+            st(s2, k2, _neg(_UNO))
+            st(k1, s1, _UNO)
+            st(k1, s2, _neg(_UNO))
+            st(k1, p1, _neg(n_ratio))
+            st(k1, p2, n_ratio)
+            st(k2, k1, _UNO)
+            st(k2, k2, n_ratio)
         elif t == "I":
             continue                          # anulada: abierta
         else:
@@ -374,16 +401,16 @@ def _mna(circuito: Circuit, simbolos: dict, ref: str, activa: str | None = None)
 
 
 def _en_alcance(circuito: Circuit, simbolos: dict) -> bool:
-    """R, L, C (con valor), fuentes V/I y dependientes E/G/H/F/O, y ≤ tope de símbolos.
+    """R, L, C (con valor), fuentes V/I, dependientes E/G/H/F/O y transformador T.
 
-    Un tipo fuera de esta lista (diodo, transistor, transformador, bloque) no es
-    del módulo y el informe del otro camino manda. El control se valida al armar
+    Un tipo fuera de esta lista (diodo, transistor, bloque) no es del módulo y el
+    informe del otro camino manda. El control se valida al armar
     (:class:`_Fuera`), no aquí.
     """
     syms: set = set()
     for c in circuito.components:
         t = c.type.upper()
-        if t in ("R", "L", "C", "E", "G", "H", "F"):
+        if t in ("R", "L", "C", "E", "G", "H", "F", "T"):
             if c.value is None:
                 return False
             if simbolos.get(c.ref):

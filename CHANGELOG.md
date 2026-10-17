@@ -1,5 +1,15 @@
 # Changelog
 
+## 2026-10-17 — Circuits CI-2 ola 16: el transformador ideal `T` en el MNA simbólico (§4.11/§4.12)
+
+Las olas 14 y 15 dejaban el **transformador ideal `T`** fuera del MNA simbólico (el motor numérico ya lo llevaba, §F8-G). Era la última pieza que faltaba del §4.11; aquí se cierra: `T` entra con sus **dos** incógnitas de rama (una por devanado) y la razón de espiras sale simbólica o numérica.
+
+- **`domain/engineering/circuits/mna_simbolico.py`**: `T` aporta **dos** incógnitas de rama (una por devanado, `1→2` y `3→4`) y su estampado **copia** el del motor numérico (`mna/problem.py` §F8-G): la fila `k1` impone `V(3)-V(4) - n·(V(1)-V(2)) = 0` y la `k2`, `i1 + n·i2 = 0`. La razón `n` es `c.value` (adimensional) y su **símbolo** sale de `simbolos[c.ref]` como el de una resistencia, así que sale `Z = R/n1²` o su número exacto. `_en_alcance` admite `T`.
+- **`domain/engineering/circuits/simbolico.py`** (segundo camino, §4.12): `_resistivo` **conserva** el transformador con su razón (en su unidad base `1`) —antes lo **descartaba**, con lo que el contraste habría mentido— y `_valores_reales` incluye la razón, de modo que Thévenin (`Z`) y `resolver_dc` (`H`) —que ya llevan `T`— lo certifican en varios `s` reales.
+- **Estados honestos**: usar un devanado como **corriente de control** de otra fuente (`control_ref` a un `T`) se detecta en `control()` y se declara (`_Fuera` → `UNSUPPORTED`); el motor numérico también lo rechaza (`dependent.py`). **No se aproxima** nada.
+
+Comprobado contra el motor exacto: la **ley de reflexión** en los dos sentidos (`R/n²` visto del secundario, `n²·R` del primario), la razón **simbólica** (`R/n1²`), la `H` del transformador (`V(out)/V(in) = n`), las dos incógnitas de rama y lo que se declara. **7 pruebas nuevas** en `tests/test_circuits_mna_transformador.py`. Gate en `docs/gates/GATE-CIRCUITS-LAB-CI2-16.md`.
+
 ## 2026-10-17 — Circuits CI-2 ola 15: el barrido de `|H(jω)|∠φ` desde la UI (§4.12)
 
 La ola 12 contrastaba la `H(s)` simbólica en **una** frecuencia; aquí se **barre**: el mismo contraste, reutilizado, sobre un grid logarítmico completo, y con la tabla de puntos en la UI.
