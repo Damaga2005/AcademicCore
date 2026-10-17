@@ -1,5 +1,12 @@
 # Changelog
 
+## 2026-10-17 — Circuits: tres errores de cálculo (portados de la auditoría de la rama de circuitos)
+
+- **DC, fuente de corriente con «+» a tierra y una sola R**: el método serie-paralelo daba `V(n) = 4 V` en vez de `−2 V`; el segundo camino lo rechazaba y un circuito válido acababa en error.
+- **R = 0**: el método nodal se caía con `ZeroDivisionError`; ahora `resolver_dc` da un error claro.
+- **Fasores de un circuito solo resistivo**: `AttributeError` al comparar EXACT con HIGH_PRECISION.
+- Pruebas: `test_circuits_auditoria.py` (10).
+
 ## 2026-10-17 — MathLab: auditoría de las tablas de MATH_LAB.md (13 huecos y T-23)
 
 Revisión fila a fila de §4, §8.2 y §14–15 frente al código (unas 580 filas); los «faltantes» se comprobaron a mano antes de implementar nada (varios eran falsos: oscilador con Q, topología de conjuntos, IPv4, D(p‖q), corrección de continuidad…). Lo que faltaba de verdad, cada pieza con su segundo camino:

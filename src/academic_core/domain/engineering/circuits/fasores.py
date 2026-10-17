@@ -128,7 +128,7 @@ def _compara(hp, ex) -> str:
     malos = []
     for a, b in zip(sorted(hp.node_voltages, key=lambda v: v.node),
                     sorted(ex.node_voltages, key=lambda v: v.node)):
-        ma, mb = magnitude(a.voltage), magnitude(b.voltage)
+        ma, mb = magnitude(a.phasor), magnitude(b.phasor)
         if ma == 0 and mb == 0:
             continue
         if abs(ma - mb) / max(abs(ma), abs(mb)) > D("1e-9"):
