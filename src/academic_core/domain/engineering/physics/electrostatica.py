@@ -180,10 +180,8 @@ def dipol_electric_eixos(entrada: dict[str, Any], traza: Trace) -> dict[str, Any
             raise error("SINGULARITY", "Punto sobre una de las cargas del dipolo")
         if abs_z > a:
             Ez = K_COULOMB * (2.0 * abs_z * p_momento) / ((z ** 2 - a ** 2) ** 2)
-            if z < -a:
-                Ez = -Ez if False else Ez  # Nota: la diapositiva demuestra que para z < -a también apunta hacia +k
-                # Diapositiva 6: se pueden unificar para |z| > a: E = +k * 2|z|p / (z-a)^2(z+a)^2 k
-                Ez = K_COULOMB * (2.0 * abs_z * p_momento) / ((z ** 2 - a ** 2) ** 2)
+            # Diapositiva 6: para z < -a el campo también apunta hacia +k, así que
+            # E = +k · 2|z|p / (z−a)²(z+a)² vale para todo |z| > a
             Ez_aprox = K_COULOMB * (2.0 * p_momento) / (abs_z ** 3)
         else:
             # -a < z < a

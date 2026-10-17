@@ -171,6 +171,12 @@ class AcademicMainWindow(QMainWindow):
             return PhysicsLabPanel(app)
         self.physics_panel = _PaginaDiferida(_physics_lab)  # PHYSICS_LAB
         self.tabs.addTab(self.physics_panel, "Física")
+
+        def _signals_lab():
+            from academic_core.ui.signals_lab import SignalsLabPanel
+            return SignalsLabPanel(getattr(app, "signals", None))
+        self.signals_panel = _PaginaDiferida(_signals_lab)  # SIGNALS_LAB
+        self.tabs.addTab(self.signals_panel, "Señales")
         self.dashboard_panel.navigate.connect(self._navigate)
         config_tab = QWidget()
         config_outer = QVBoxLayout(config_tab)
@@ -384,7 +390,7 @@ class AcademicMainWindow(QMainWindow):
             "mastery": self.practice_panel,
             "circuits": self.engineering_panel, "analysis": self.simulation_panel,
             "lab": self.virtual_lab_panel, "digital": self.logic_analyzer_panel,
-            "math": self.math_panel, "physics": self.physics_panel,
+            "math": self.math_panel, "physics": self.physics_panel, "signals": self.signals_panel,
             "aerospace": self.engineering_panel, "settings": self.settings_panel,
         }
         self._restoring = True

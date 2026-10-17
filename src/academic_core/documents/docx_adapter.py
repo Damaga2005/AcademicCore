@@ -145,7 +145,7 @@ def parse_docx(data: bytes, put=None, filename: str = "") -> tuple[A.Document, l
                     if cells:
                         rows.append(A.table_row(cells))
                 if rows:
-                    header = rows[0] if False else None  # DOCX has no header flag; body only
+                    header = None  # DOCX has no header flag; body only
                     blocks.append(A.table(header, rows))
             elif kind in ("sectPr",):
                 continue

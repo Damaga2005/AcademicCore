@@ -258,7 +258,6 @@ class Directa:
             # coeficientes enteros en el denominador y líder positivo
             escala_ = Fraction(math.lcm(*[c.denominator for c in D]))
             lider = D[-1] * escala_
-            escala_ = escala_ / abs(lider) * abs(lider).denominator if False else escala_
             if lider < 0:
                 escala_ = -escala_
             D = [c * escala_ for c in D]

@@ -1,5 +1,18 @@
 # Changelog
 
+## 2026-10-17 — Auditoría de código y tests; integración del laboratorio de señales
+
+Se integra `claude/signals-lab` (laboratorio de señales, ver `docs/labs/SIGNALS_LAB.md`) junto con una auditoría de código muerto, errores y fórmulas en `main` y en señales.
+
+- **Radar con rayo directo y reflejado** (`ones_electromagnetiques_pulsades.py`, P1.1.12): los ángulos `theta1_deg`/`theta2_deg` se ignoraban (45° y 60° fijos en el código). Ahora se usan (el rayo reflejado forma `theta2 − 90°` con la horizontal; el caso del examen da lo mismo) y un ángulo fuera de rango es `BAD_INPUT`.
+- **Onda plana** (`ones_electromagnetiques_motor.py`): `condicion_anulacion_instantanea` calculaba un ajuste de fase y lo descartaba sin aplicarlo; ahora se rechaza con `BAD_INPUT` en vez de dar un campo que no cumple la condición.
+- **Intervalo de Wilson** (`signals/trs_advanced.py`): el parámetro `confidence` se ignoraba (siempre 95 %); ahora `z` sale de la normal inversa, y las cotas en los extremos son exactas (0 errores → 0, todos → 1).
+- **Código muerto retirado** (sin cambio de comportamiento): ramas `if False`, código tras `return`/`continue`, claves de diccionario repetidas (`factorial` en `mvexpr.py`, `important` en `html_parser.py`) y el doble cálculo del campo del dipolo en `electrostatica.py`. `Dict` se importa en `ui/signals_lab.py`.
+- **Página de Señales**: la ruta «Ingeniería → Señales y Sistemas» existía sin página registrada (abrirla daba `KeyError: 'signals'`); ahora es la pestaña «Señales», cargada en diferido como Matemáticas y Física.
+- **Señales sigue el tema**: `ui/signals_lab.py` y `ui/signals_plots.py` tenían 364 colores fijos (paleta oscura propia). Ahora leen los tokens de `theme.py` a través de `theme.live` (acento, éxito, error, aviso, fondos y bordes), así que cambian con el modo claro/oscuro; los botones usan las clases `primary`/`danger` del tema. Un f-string no válido en Python 3.11 se reescribe.
+- Pruebas de regresión: `test_physics_ones_pulsades.py`, `test_physics_ones_motor.py`, `test_signals_trs_advanced.py`.
+- Pendiente (no cambiado): la rama radar de `ones_electromagnetiques_motor.py` devuelve estimaciones fijas; cuatro comprobaciones por segundo camino se calculan sin compararse (`electrostatica.py`, `oscilaciones.py`, `cinematica.py`); `biquad_sos.q_factor` usa la aproximación 1/(2(1−r)).
+
 ## 2026-10-15 — Circuits CI-4 (A1 ola 2): el símbolo fino del bloque
 
 Primera mitad de la ola de edición de bloques (§7.7): un bloque ya se dibuja como un símbolo de verdad, con cuerpo a la medida, rabillos, relleno y jerarquía de rótulos. Sigue **sin gestos** de edición (crear desde la selección, entrar/salir, comparar versiones).

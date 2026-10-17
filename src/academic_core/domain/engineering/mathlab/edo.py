@@ -88,7 +88,6 @@ def leer(texto: str, t: str = "t", y: str = "y") -> Ecuacion:
     if "=" not in texto:
         texto = texto + " = 0"
     lhs, rhs = texto.split("=", 1)
-    rhs_original = rhs.strip()
 
     def sustituye(s: str) -> str:
         s = s.replace("**", "^").replace("’", "'").replace("′", "'").replace("″", "''")
@@ -139,7 +138,6 @@ def leer(texto: str, t: str = "t", y: str = "y") -> Ecuacion:
         recon = mx.Num(Fraction(0))
         for k, a in enumerate(coefs):
             recon = mx.Add(recon, mx.Mul(a, mx.Sym(_simbolo(k))))
-        from academic_core.domain.engineering.mathlab import verify as V
 
         try:
             dif = mx.Sub(mx.Sub(recon, f), E)
@@ -147,8 +145,6 @@ def leer(texto: str, t: str = "t", y: str = "y") -> Ecuacion:
         except Exception:  # noqa: BLE001
             ok = False
         lineal = ok
-        _ = V
-    f_texto = rhs_original if lineal and not mx.depends(El, t) or True else ""
     # el segundo miembro para Laplace: f como texto (con u y δ)
     f_texto = mx.text(f) if lineal else ""
     return Ecuacion(t, y, n, coefs, f, f_texto, lineal, E)
@@ -1233,8 +1229,6 @@ def _lineal1(F, M, N, t, y, trace):
         return None
     P = _bonito(mx.Neg(dF))
     q = _bonito(mx.substitute(F, y, mx.Num(Fraction(0))))
-    if not mx.depends(q, t) and not mx.depends(P, t) and False:
-        return None
     if Q.es_cero(P) if not mx.variables(P) else False:
         sol = _bonito(mx.Add(_prim(q, t), mx.Sym("C")))
         trace.regla("edo1.integral", f"y′ = {mx.text(q)} ⇒ y = {mx.text(sol)}")
