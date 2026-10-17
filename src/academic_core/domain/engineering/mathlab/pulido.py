@@ -349,7 +349,7 @@ class Auditoria:
 
     @property
     def certifica(self) -> bool:
-        return self.comprobadas > 0 and not self.fallos
+        return self.comprobadas > 0 and not self.fallos and not self.sin_muestra
 
     def texto(self) -> str:
         if not self.comprobadas:
