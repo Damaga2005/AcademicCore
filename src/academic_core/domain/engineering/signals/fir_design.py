@@ -277,6 +277,11 @@ def design_fir_frequency_sampling(
     """
     if N <= 0:
         raise SignalsError(SignalsStatus.INVALID, "N must be positive")
+    if filter_type == FilterType.HIGHPASS and N % 2 == 0:
+        raise SignalsError(
+            SignalsStatus.INVALID,
+            "Highpass FIR filter via frequency sampling requires odd length N (even order M) to avoid forced zero at omega=pi (Type II symmetry)",
+        )
 
     k_B = int(round(cutoff_F * N))
     H_k: List[complex] = []

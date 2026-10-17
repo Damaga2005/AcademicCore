@@ -608,9 +608,19 @@ class BodePlotWidget(QWidget):
 
         min_f, max_f = min(self.freqs), max(self.freqs)
         span_f = max(1e-6, max_f - min_f)
+        is_log_f = min_f > 0.0 and (max_f / min_f) >= 8.0
 
-        def sx(f: float) -> float:
-            return plot_mag.left() + (f - min_f) / span_f * plot_mag.width()
+        if is_log_f:
+            log_min_f = math.log10(min_f)
+            log_max_f = math.log10(max_f)
+            span_log_f = max(1e-6, log_max_f - log_min_f)
+
+            def sx(f: float) -> float:
+                safe_f = max(min_f, f)
+                return plot_mag.left() + (math.log10(safe_f) - log_min_f) / span_log_f * plot_mag.width()
+        else:
+            def sx(f: float) -> float:
+                return plot_mag.left() + (f - min_f) / span_f * plot_mag.width()
 
         # 1. Magnitude Subplot
         min_db, max_db = min(self.mag_db) - 3.0, max(self.mag_db) + 3.0
@@ -1119,7 +1129,12 @@ class SpectrogramPlotWidget(QWidget):
         """Set STFT 2D matrix in dB with time and frequency grids."""
         self.times = list(times)
         self.freqs = list(freqs)
-        self.matrix_db = [list(row) for row in matrix_db]
+        mat = [list(row) for row in matrix_db]
+        # Auto-detect orientation: if passed as [n_times][n_freqs], transpose to [n_freqs][n_times]
+        if mat and len(times) > 0 and len(freqs) > 0:
+            if len(mat) == len(times) and len(mat[0]) == len(freqs):
+                mat = [[mat[m][k] for m in range(len(times))] for k in range(len(freqs))]
+        self.matrix_db = mat
         self.update()
 
     def paintEvent(self, _event) -> None:  # noqa: N802
@@ -1372,6 +1387,24 @@ def export_sampling_spectrum_svg(
         if x_a1 < x_a2:
             svg.append(f'<rect x="{x_a1:.1f}" y="{sy(0.85):.1f}" width="{x_a2 - x_a1:.1f}" height="{y0 - sy(0.85):.1f}" fill="rgba(217,48,37,0.35)"/>')
 
+    # Reconstruction Filter Response
+    if reconstructor == "ideal_sinc":
+        fc_nyq = fs / 2.0
+        rect_h = sy(1.05)
+        p1 = f"{sx(-fc_nyq):.1f},{y0:.1f}"
+        p2 = f"{sx(-fc_nyq):.1f},{rect_h:.1f}"
+        p3 = f"{sx(fc_nyq):.1f},{rect_h:.1f}"
+        p4 = f"{sx(fc_nyq):.1f},{y0:.1f}"
+        svg.append(f'<polyline points="{p1} {p2} {p3} {p4}" fill="none" stroke="#188038" stroke-width="2" stroke-dasharray="4,3"/>')
+    elif reconstructor == "zoh":
+        zoh_pts = []
+        for i in range(80):
+            f_eval = min_f + i * (max_f - min_f) / 79.0
+            arg = math.pi * f_eval / fs
+            sinc_val = abs(math.sin(arg) / arg) if abs(arg) > 1e-6 else 1.0
+            zoh_pts.append(f"{sx(f_eval):.1f},{sy(sinc_val * 1.05):.1f}")
+        svg.append(f'<polyline points="{" ".join(zoh_pts)}" fill="none" stroke="#188038" stroke-width="2" stroke-dasharray="4,3"/>')
+
     svg.append("</svg>")
     return "\n".join(svg)
 
@@ -1393,9 +1426,19 @@ def export_bode_svg(
 
     min_f, max_f = min(freqs), max(freqs)
     span_f = max(1e-6, max_f - min_f)
+    is_log_f = min_f > 0.0 and (max_f / min_f) >= 8.0
 
-    def sx(f: float) -> float:
-        return ml + (f - min_f) / span_f * pw
+    if is_log_f:
+        log_min_f = math.log10(min_f)
+        log_max_f = math.log10(max_f)
+        span_log_f = max(1e-6, log_max_f - log_min_f)
+
+        def sx(f: float) -> float:
+            safe_f = max(min_f, f)
+            return ml + (math.log10(safe_f) - log_min_f) / span_log_f * pw
+    else:
+        def sx(f: float) -> float:
+            return ml + (f - min_f) / span_f * pw
 
     min_db, max_db = min(mag_db) - 3.0, max(mag_db) + 3.0
     span_db = max(1.0, max_db - min_db)
@@ -1646,7 +1689,11 @@ def export_spectrogram_svg(
     if not matrix_db or not times or not freqs:
         return f'<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="{height}"><text x="20" y="30" fill="#999">Sin datos</text></svg>'
 
-    nf, nt = len(matrix_db), len(matrix_db[0])
+    mat = [list(row) for row in matrix_db]
+    if len(mat) == len(times) and len(mat[0]) == len(freqs):
+        mat = [[mat[m][k] for m in range(len(times))] for k in range(len(freqs))]
+
+    nf, nt = len(mat), len(mat[0])
     cell_w, cell_h = pw / float(nt), ph / float(nf)
 
     svg = [
@@ -1658,7 +1705,7 @@ def export_spectrogram_svg(
     for r in range(nf):
         y_pos = mt + ph - (r + 1) * cell_h
         for c in range(nt):
-            val = matrix_db[r][c]
+            val = mat[r][c]
             norm = max(0.0, min(1.0, (val - min_db) / (max_db - min_db)))
             col = _colormap_inferno(norm)
             hex_col = f"#{col.red():02x}{col.green():02x}{col.blue():02x}"
@@ -2543,19 +2590,37 @@ def export_smith_chart_svg(
         f'<line x1="{cx - r_unit:.1f}" y1="{cy:.1f}" x2="{cx + r_unit:.1f}" y2="{cy:.1f}" stroke="#5f6368"/>',
     ]
 
+    svg.append(f'<defs><clipPath id="smith-clip"><circle cx="{cx:.1f}" cy="{cy:.1f}" r="{r_unit:.1f}"/></clipPath></defs>')
+
+    # Constant resistance circles
     for r_val in [0.2, 0.5, 1.0, 2.0]:
         uc = r_val / (r_val + 1.0)
         rho = 1.0 / (r_val + 1.0)
         svg.append(f'<circle cx="{cx + uc * r_unit:.1f}" cy="{cy:.1f}" r="{rho * r_unit:.1f}" fill="none" stroke="#3c4043" stroke-dasharray="2,2"/>')
 
+    # Constant reactance arcs clipped inside unit circle
+    for x_val in [0.2, 0.5, 1.0, 2.0]:
+        for sign in (1.0, -1.0):
+            x_signed = sign * x_val
+            c_x = cx + 1.0 * r_unit
+            c_y = cy - (1.0 / x_signed) * r_unit
+            rad_px = (1.0 / abs(x_signed)) * r_unit
+            svg.append(f'<circle cx="{c_x:.1f}" cy="{c_y:.1f}" r="{rad_px:.1f}" fill="none" stroke="#3c4043" stroke-dasharray="2,2" clip-path="url(#smith-clip)"/>')
+
     # VSWR circle
     if mag_g > 1e-4:
         svg.append(f'<circle cx="{cx:.1f}" cy="{cy:.1f}" r="{mag_g * r_unit:.1f}" fill="none" stroke="#1a73e8" stroke-dasharray="4,3"/>')
 
-    # Vector and marker
+    # Vector and marker for z_L
     svg.append(f'<line x1="{cx:.1f}" y1="{cy:.1f}" x2="{u_px:.1f}" y2="{v_px:.1f}" stroke="#ea4335" stroke-width="2"/>')
     svg.append(f'<circle cx="{u_px:.1f}" cy="{v_px:.1f}" r="4.5" fill="#ea4335" stroke="#ffffff" stroke-width="1"/>')
     svg.append(f'<text x="{u_px + 7:.1f}" y="{v_px - 4:.1f}" fill="#ffffff" font-size="10" font-weight="bold">z_L</text>')
+
+    # Admittance marker y_L
+    y_u_px = cx - gamma.real * r_unit
+    y_v_px = cy + gamma.imag * r_unit
+    svg.append(f'<circle cx="{y_u_px:.1f}" cy="{y_v_px:.1f}" r="4" fill="#0f9d58" stroke="#ffffff" stroke-width="1"/>')
+    svg.append(f'<text x="{y_u_px + 7:.1f}" y="{y_v_px - 4:.1f}" fill="#0f9d58" font-size="10" font-weight="bold">y_L</text>')
     svg.append("</svg>")
     return "\n".join(svg)
 
@@ -2586,14 +2651,19 @@ def export_link_budget_svg(
     ]
 
     col_w = pw / float(len(waterfall_levels))
+    y_zero = sy(0.0)
+    svg.append(f'<line x1="{ml}" y1="{y_zero:.1f}" x2="{ml + pw}" y2="{y_zero:.1f}" stroke="#5f6368" stroke-dasharray="3,3"/>')
+
     for i, (name, dbm_val) in enumerate(waterfall_levels):
         center_x = ml + (i + 0.5) * col_w
         y_val = sy(dbm_val)
-        y_zero = sy(0.0)
         by = min(y_val, y_zero)
-        bh = abs(y_val - y_zero)
+        bh = max(1.0, abs(y_val - y_zero))
         svg.append(f'<rect x="{center_x - col_w*0.35:.1f}" y="{by:.1f}" width="{col_w*0.7:.1f}" height="{bh:.1f}" fill="#1a73e8" fill-opacity="0.5" stroke="#1a73e8"/>')
         svg.append(f'<text x="{center_x:.1f}" y="{y_val - 5:.1f}" fill="#ffffff" font-size="9" font-weight="bold" text-anchor="middle">{dbm_val:.1f}</text>')
+        # Render step name under each bar
+        short_name = name.split("(")[0].strip()
+        svg.append(f'<text x="{center_x:.1f}" y="{mt + ph + 16:.1f}" fill="#9aa0a6" font-size="8" text-anchor="middle">{short_name}</text>')
 
     svg.append("</svg>")
     return "\n".join(svg)

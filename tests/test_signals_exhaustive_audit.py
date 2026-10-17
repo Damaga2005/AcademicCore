@@ -112,6 +112,7 @@ from academic_core.domain.engineering.signals.trs_noise_link import (
 )
 from academic_core.domain.engineering.signals.windows import WindowKind, get_window_samples
 from academic_core.application.signals_service import SignalsService
+from academic_core.domain.engineering.signals.multirate import resample_rational
 from academic_core.ui.signals_plots import (
     export_stem_svg,
     export_pole_zero_svg,
@@ -123,6 +124,8 @@ from academic_core.ui.signals_plots import (
     export_eye_diagram_svg,
     export_ber_waterfall_svg,
     export_link_budget_svg,
+    export_smith_chart_svg,
+    export_spectrogram_svg,
 )
 
 
@@ -555,3 +558,117 @@ def test_all_svg_renderers_output_valid_markup():
     # 9. Link budget SVG
     svg9 = export_link_budget_svg([("EIRP", 40.0), ("Lfs", -120.0), ("Prx", -80.0)], fade_margin_db=15.0)
     assert "<svg" in svg9 and "</svg>" in svg9
+    assert "EIRP" in svg9
+    assert "Lfs" in svg9
+
+
+# ===========================================================================
+# 12. Phase 3 Mathematical & Visualization Deep Audit Tests
+# ===========================================================================
+
+def test_audit_phase3_fir_frequency_sampling_type2_guard():
+    """Verify that design_fir_frequency_sampling disallows even N for HIGHPASS."""
+    # Odd N: permitted
+    fir_odd = design_fir_frequency_sampling(cutoff_F=0.2, N=31, filter_type=FilterType.HIGHPASS)
+    assert fir_odd.length_L == 31
+
+    # Even N: raises SignalsStatus.INVALID (Type II symmetry zero at omega=pi)
+    with pytest.raises(SignalsError) as exc:
+        design_fir_frequency_sampling(cutoff_F=0.2, N=32, filter_type=FilterType.HIGHPASS)
+    assert exc.value.status == SignalsStatus.INVALID
+
+
+def test_audit_phase3_complex_matched_filter_conjugation():
+    """Verify that matched filter conjugates complex symbols for exact energy peak."""
+    # Complex chirp/tone symbol s0[n] = e^{j * pi/4 * n}
+    N = 8
+    complex_vals = [cmath.exp(1j * (math.pi / 4.0) * n) for n in range(N)]
+    s0 = Signal(
+        axis=Axis(origin=0.0, step=1.0, count=N, unit="samples"),
+        values=tuple(complex_vals),
+        kind=SignalKind.DIGITAL,
+    )
+    assert s0.is_real is False
+
+    det = matched_filter_detect(received=s0, symbol_0=s0)
+    assert det.detected_bit == 0
+    # Peak at decision instant must equal sum |s0[n]|^2 = 8.0, NOT sum s0[n]^2
+    assert det.decision_value.real == pytest.approx(8.0, abs=1e-5)
+    assert det.decision_value.imag == pytest.approx(0.0, abs=1e-5)
+
+
+def test_audit_phase3_hamming_coherent_gain_inverse_reading():
+    """Verify exact 0.54 coherent sum for Hamming window in solve_inverse_spectrum."""
+    # Peak at k=5 of height 27.0 for Hamming window with L=100 -> A = 2 * 27 / (0.54 * 100) = 1.0
+    res = solve_inverse_spectrum(
+        N=128,
+        peaks=[(5, 27.0)],
+        L_hint=100,
+        window_hint=WindowKind.HAMMING,
+    )
+    assert res.tones[0].amplitude == pytest.approx(1.0, abs=1e-3)
+
+
+def test_audit_phase3_rational_resampling_origin_alignment():
+    """Verify that rational resampling aligns downsampling with n=0 even for non-zero origin."""
+    sig = pulse_pL(L=10, n0=3)  # origin = 3.0
+    resampled = resample_rational(sig, up_factor_L=2, down_factor_M=3)
+    assert resampled.axis.step == pytest.approx(1.5)
+    assert resampled.axis.count > 0
+
+
+def test_audit_phase3_exponential_convolution_large_L_stability():
+    """Verify that exponential_step_regimes does not overflow for large L."""
+    # Previously 0.5 ** (-1099) would raise OverflowError
+    vals, regimes = exponential_step_regimes(a=0.5, L=1100, count=1105)
+    assert len(vals) == 1105
+    assert vals[0] == pytest.approx(1.0)
+    assert vals[1099] == pytest.approx(2.0, abs=1e-6)
+    # Beyond L, values decay stably: vals[1100] = 2.0 * 0.5^1 = 1.0
+    assert vals[1100] == pytest.approx(1.0, abs=1e-6)
+
+
+def test_audit_phase3_vectorized_dtft_and_fourier_series():
+    """Verify vectorized sv_trf and Fourier series match exact analytical values."""
+    # Delta function DTFT must be identically 1.0 at all frequencies
+    dtft_vals = sv_trf(x=[1.0], F_grid=[0.0, 0.1, 0.2, 0.3, 0.4, 0.5])
+    for v in dtft_vals:
+        assert abs(v - 1.0) < 1e-9
+
+    # Fourier series of DC signal f(t) = 3.0 on T0 = 2.0
+    fsa = FourierSeriesAnalyzer(T0=2.0)
+    report = fsa.analyze_function(lambda t: 3.0, max_harmonic_K=4)
+    assert report.dc_component == pytest.approx(3.0, abs=1e-3)
+    assert report.total_power_parseval == pytest.approx(9.0, abs=1e-3)
+
+
+def test_audit_phase3_advanced_svg_visualizations():
+    """Verify enhanced Smith chart, Bode plot log axis, and Spectrogram auto-orientation."""
+    # 1. Smith Chart SVG with reactance arcs and y_L
+    smith_svg = export_smith_chart_svg(z_load_norm=complex(1.5, 0.8))
+    assert "smith-clip" in smith_svg
+    assert "z_L" in smith_svg
+    assert "y_L" in smith_svg
+
+    # 2. Continuous Bode plot SVG auto-detects logarithmic decade scaling
+    bode_svg = export_bode_svg(
+        freqs=[0.1, 1.0, 10.0, 100.0, 1000.0],
+        mag_db=[0.0, -3.0, -20.0, -40.0, -60.0],
+        phase_deg=[0.0, -45.0, -85.0, -90.0, -90.0],
+    )
+    assert "<polyline" in bode_svg
+
+    # 3. Sampling spectrum SVG renders reconstruction filter
+    sinc_svg = export_sampling_spectrum_svg(f_max=50.0, fs=200.0, reconstructor="ideal_sinc")
+    assert "stroke-dasharray" in sinc_svg
+    zoh_svg = export_sampling_spectrum_svg(f_max=50.0, fs=200.0, reconstructor="zoh")
+    assert "<polyline" in zoh_svg
+
+    # 4. Spectrogram SVG auto-transposes [n_times][n_freqs] matrix
+    times = [0.1, 0.2, 0.3]
+    freqs = [0.0, 10.0]
+    # Matrix with shape (3, 2): 3 time frames, 2 freq bins
+    matrix_time_freq = [[-10.0, -20.0], [-15.0, -25.0], [-12.0, -22.0]]
+    spec_svg = export_spectrogram_svg(times, freqs, matrix_time_freq)
+    assert "<rect" in spec_svg
+

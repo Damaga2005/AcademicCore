@@ -198,15 +198,21 @@ def resample_rational(
     filtered = backend.convolve(zero_inserted, h_unified)
     filtered_aligned = filtered[delay : delay + len(zero_inserted)]
 
-    # 3. Downsample by M
-    resampled = [filtered_aligned[i] for i in range(0, len(filtered_aligned), M)]
+    # 3. Downsample by M with origin alignment
+    step_orig = signal.axis.step if signal.axis.step > 0 else 1.0
+    n_start = int(round(signal.axis.origin / step_orig)) if signal.axis.unit == "s" else int(round(signal.axis.origin))
+    m_0 = n_start * L
+    first_idx = (-m_0) % M
+    resampled = [filtered_aligned[i] for i in range(first_idx, len(filtered_aligned), M)]
 
     new_fm = (signal.fm * L / M) if signal.fm is not None else None
     new_step = signal.axis.step * M / L
+    m_start = (m_0 + first_idx) // M
+    new_origin = float(m_start) if signal.axis.unit != "s" else float(m_start * new_step)
 
     return Signal(
         kind=signal.kind,
-        axis=Axis(origin=signal.axis.origin, step=new_step, count=len(resampled), unit=signal.axis.unit),
+        axis=Axis(origin=new_origin, step=new_step, count=len(resampled), unit=signal.axis.unit),
         values=tuple(resampled),
         fm=new_fm,
         unit=signal.unit,

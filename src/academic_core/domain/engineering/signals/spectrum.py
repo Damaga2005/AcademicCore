@@ -40,6 +40,16 @@ def sv_trf(
     if len(n_indices) != Lx:
         raise SignalsError(SignalsStatus.DIMENSION_MISMATCH, "n and x must have equal length")
 
+    if backend.has_numpy:
+        import numpy as np  # type: ignore
+        F_arr = np.asarray(F_grid, dtype=float)
+        n_arr = np.asarray(n_indices, dtype=float)
+        x_arr = np.asarray(x, dtype=complex)
+        phase_mat = -2.0 * math.pi * np.outer(F_arr, n_arr)
+        kernel = np.exp(1j * phase_mat)
+        res = kernel @ x_arr
+        return [complex(z) for z in res.tolist()]
+
     out: List[complex] = []
     two_pi = 2.0 * math.pi
     for F in F_grid:

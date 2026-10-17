@@ -120,8 +120,12 @@ def solve_inverse_spectrum(
     elif window_kind == WindowKind.TRIANGULAR:
         M = (L - 1) / 2.0
         sum_w = M if M > 0 else float(L)
-    elif window_kind in (WindowKind.HANN, WindowKind.HAMMING):
+    elif window_kind == WindowKind.HANN:
         sum_w = float(L) / 2.0
+    elif window_kind == WindowKind.HAMMING:
+        sum_w = 0.54 * float(L)
+    elif window_kind == WindowKind.BLACKMAN:
+        sum_w = 0.42 * float(L)
     else:
         sum_w = float(L)
 

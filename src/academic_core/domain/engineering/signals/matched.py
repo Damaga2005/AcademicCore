@@ -129,13 +129,25 @@ def matched_filter_detect(
     At decision sample (L - 1), y0[L - 1] = r_s0(0) = E_s0.
     """
     if symbol_0.axis.origin == 0.0:
-        # Causal symbol on [0, end]: causal matched filter h[n] = s0[L - 1 - n]
+        # Causal symbol on [0, end]: causal matched filter h[n] = s0*[L - 1 - n]
         h0_sig = symbol_0.reflect().shift(symbol_0.axis.end)
         default_decision = int(symbol_0.axis.end)
     else:
-        # Centered or arbitrary origin: h(t) = s0(-t)
+        # Centered or arbitrary origin: h(t) = s0*(-t)
         h0_sig = symbol_0.reflect()
         default_decision = 0
+
+    # Ensure complex conjugation for matched filtering h[n] = s*[L - 1 - n]
+    if not symbol_0.is_real:
+        conj_values = tuple(v.conjugate() if isinstance(v, complex) else v for v in h0_sig.values)
+        h0_sig = Signal(
+            kind=h0_sig.kind,
+            axis=h0_sig.axis,
+            values=conj_values,
+            fm=h0_sig.fm,
+            unit=h0_sig.unit,
+            name=f"{h0_sig.name}_conj",
+        )
 
     y_out = received.convolve(h0_sig)
     dec_coord = float(decision_sample) if decision_sample is not None else float(default_decision)

@@ -138,13 +138,13 @@ def exponential_step_regimes(a: float, L: int, count: int = 50) -> Tuple[List[fl
         return vals, regimes
 
     denom = 1.0 - a
-    scale_perm = (a ** (-(L - 1)) - a) / denom
+    scale_perm = (1.0 - (a ** L)) / denom
 
     for n in range(count):
         if n < L:
             vals[n] = (1.0 - a ** (n + 1)) / denom
         else:
-            vals[n] = scale_perm * (a ** n)
+            vals[n] = scale_perm * (a ** (n - L + 1))
 
     regimes = [
         ConvolutionRegime(

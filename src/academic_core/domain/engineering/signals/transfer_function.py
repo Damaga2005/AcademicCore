@@ -449,22 +449,32 @@ class FourierSeriesAnalyzer:
             max_harmonic_K = 0
 
         dt = self.T0 / quad_points
-        t_samples = [i * dt for i in range(quad_points)]
-        f_samples = [func(t) for t in t_samples]
 
-        c_k_list: List[Tuple[int, complex]] = []
-        powers: List[Tuple[int, float]] = []
-
-        for k in range(-max_harmonic_K, max_harmonic_K + 1):
-            # Numerical integration via trapezoid rule
-            two_pi_k_f0 = 2.0 * math.pi * k * self.f0
-            integral = complex(0.0, 0.0)
-            for t, val in zip(t_samples, f_samples):
-                integral += val * cmath.exp(-1j * two_pi_k_f0 * t) * dt
-            ck = integral / self.T0
-            c_k_list.append((k, ck))
-            p_k = abs(ck) ** 2
-            powers.append((k, p_k))
+        if backend.has_numpy:
+            import numpy as np  # type: ignore
+            t_samples = [i * dt for i in range(quad_points)]
+            f_samples = [func(t) for t in t_samples]
+            t_arr = np.asarray(t_samples, dtype=float)
+            f_arr = np.asarray(f_samples, dtype=float)
+            k_arr = np.arange(-max_harmonic_K, max_harmonic_K + 1, dtype=float)
+            phases = -2.0 * math.pi * self.f0 * np.outer(k_arr, t_arr)
+            # Matrix multiplication integrates all harmonics simultaneously
+            ck_arr = (np.exp(1j * phases) @ f_arr) * (dt / self.T0)
+            c_k_list = [(int(k), complex(c)) for k, c in zip(k_arr, ck_arr)]
+            powers = [(int(k), float(abs(c) ** 2)) for k, c in zip(k_arr, ck_arr)]
+        else:
+            t_samples = [i * dt for i in range(quad_points)]
+            f_samples = [func(t) for t in t_samples]
+            c_k_list = []
+            powers = []
+            for k in range(-max_harmonic_K, max_harmonic_K + 1):
+                two_pi_k_f0 = 2.0 * math.pi * k * self.f0
+                integral = complex(0.0, 0.0)
+                for t, val in zip(t_samples, f_samples):
+                    integral += val * cmath.exp(-1j * two_pi_k_f0 * t) * dt
+                ck = integral / self.T0
+                c_k_list.append((k, ck))
+                powers.append((k, abs(ck) ** 2))
 
         total_power = sum(p for _, p in powers)
         c0 = [ck for idx, ck in c_k_list if idx == 0][0].real
