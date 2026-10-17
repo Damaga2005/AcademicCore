@@ -244,6 +244,26 @@ def test_jw_view_shows_the_magnitude_and_contrast(qtbot, tmp_path, monkeypatch):
     assert not panel.en_s.isHidden() and panel.pill.text() == "ÉXITO"
 
 
+def test_barrido_view_lists_the_points(qtbot, tmp_path, monkeypatch):
+    """§4.12 (ola 15): el barrido de |H(jω)|∠φ sobre el grid, punto a punto."""
+    from academic_core.ui import engineering
+    core, panel = _eng(qtbot, tmp_path)
+    _with_circuit(core, panel)
+    monkeypatch.setattr(engineering, "prompt_form", lambda *a, **k: {
+        "entrada": "in", "salida": "out", "comun": "0",
+        "desde": "1 Hz", "por_decada": "10", "decadas": "3"})
+    panel._barrido_frecuencia()
+    r = core.engineering.barrido_frecuencia("Demo", "Divisor", "in", "out", "0",
+                                            "1 Hz", "10", "3")
+    rows = dict(panel.en_s.rows)
+    assert r.ok and len(r.puntos) == 31
+    head = f"Barrido: in → out | H(s) = {r.h_texto}"
+    assert rows[head] == "31 puntos"
+    assert rows["1 Hz"] == r.puntos[0][1] and rows["1000 Hz"] == r.puntos[-1][1]
+    assert rows["Contraste (motor de CA)"] == r.comprobacion
+    assert not panel.en_s.isHidden() and panel.pill.text() == "ÉXITO"
+
+
 def test_the_s_view_is_cleared_when_the_circuit_changes(qtbot, tmp_path, monkeypatch):
     from academic_core.ui import engineering
     core, panel = _eng(qtbot, tmp_path)

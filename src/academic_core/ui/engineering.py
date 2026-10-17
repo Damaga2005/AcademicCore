@@ -108,6 +108,10 @@ class EngineeringPanel(QWidget):
         self.btn_jw = QPushButton("H(jω)…")
         self.btn_jw.setToolTip("La H(s) del divisor evaluada en s = jω, contrastada con el "
                                "motor de CA: magnitud y fase (§4.12)")
+        self.btn_barrido = QPushButton("Barrido…")
+        self.btn_barrido.setToolTip("Barre |H(jω)|∠φ de H(s) sobre un grid logarítmico "
+                                    "de frecuencias, contrastado punto a punto con el motor "
+                                    "de CA (§4.12)")
         self.btn_outputs = QPushButton("Salidas…")
         self.btn_outputs.setToolTip("Lista de materiales (BOM), netlist con jerarquía, informe "
                                     "de práctica y netlist SPICE (§B.6)")
@@ -120,8 +124,8 @@ class EngineeringPanel(QWidget):
         self.btn_calc.setProperty("class", "primary")
         self.btn_sim = QPushButton("Estado de los motores")
         for b in (self.btn_new_proj, self.btn_new_ckt, self.btn_add_comp, self.btn_equiv,
-                  self.btn_laplace, self.btn_hs, self.btn_jw, self.btn_outputs,
-                  self.btn_import_spice, self.btn_oracle):
+                  self.btn_laplace, self.btn_hs, self.btn_jw, self.btn_barrido,
+                  self.btn_outputs, self.btn_import_spice, self.btn_oracle):
             tools.addWidget(b)
         tools.addSpacing(8)
         tools.addWidget(self.btn_calc)
@@ -294,6 +298,7 @@ class EngineeringPanel(QWidget):
         self.btn_laplace.clicked.connect(self._laplace)
         self.btn_hs.clicked.connect(self._transferencia)
         self.btn_jw.clicked.connect(self._contraste_frecuencia)
+        self.btn_barrido.clicked.connect(self._barrido_frecuencia)
         self.btn_outputs.clicked.connect(self._outputs)
         self.btn_import_spice.clicked.connect(self._importar_spice)
         self.btn_oracle.clicked.connect(self._contrastar_ngspice)
@@ -1395,6 +1400,55 @@ class EngineeringPanel(QWidget):
         filas = [(head, sim.texto)]
         if sim.valor:
             filas.append(("|H(jω)|∠φ", sim.valor))
+        filas.append(("Contraste (motor de CA)", sim.comprobacion))
+        return filas
+
+    def _barrido_frecuencia(self) -> None:
+        """Barre `|H(jω)|∠φ` de `H(s)` sobre un grid logarítmico (§4.12, ola 15).
+
+        Pide entrada, salida, común y el grid (desde, puntos por década, décadas),
+        y muestra `|H(jω)|∠φ` en cada frecuencia con el veredicto del contraste
+        frente al motor de CA. Reutiliza el mismo contraste que «H(jω)…»; lo que
+        el servicio declare se muestra tal cual.
+        """
+        if not self.project or not self.circuit_name:
+            show_ui_error(self, ValueError("elige un proyecto y un circuito"), "Barrido")
+            return
+        circuit = self.eng.repo.load_circuit(self.project, self.circuit_name)
+        choices = [(n, n) for n in sorted(circuit.nets)]
+        v = prompt_form(self, "Barrido",
+                        [("entrada", "Entrada (V_entrada)", choices, "combo"),
+                         ("salida", "Salida (V_salida)", choices, "combo"),
+                         ("comun", "Común (referencia)", choices, "combo"),
+                         ("desde", "Desde (p. ej. 1 Hz)", "10 Hz", "text"),
+                         ("por_decada", "Puntos por década", "10", "text"),
+                         ("decadas", "Décadas", "3", "text")],
+                        context="Barre |H(jω)|∠φ de H(s) sobre un grid logarítmico, "
+                                "contrastado punto a punto con el motor de CA. Lo que "
+                                "no se cubra se declara, no se aproxima.",
+                        primary="Barrer")
+        if not v:
+            return
+        try:
+            sim = self.eng.barrido_frecuencia(self.project, self.circuit_name,
+                                              v["entrada"], v["salida"], v["comun"],
+                                              v["desde"], v["por_decada"], v["decadas"])
+        except Exception as e:
+            ui = show_ui_error(self, e, "Barrido")
+            self._set_state(UiState.ERROR, f"ERROR {ui.error_code}")
+            return
+        self.en_s.set_rows(self._filas_barrido(sim, v["entrada"], v["salida"]))
+        self.en_s.show()
+        self._set_state(UiState.SUCCESS, "ÉXITO" if sim.ok else "AVISO")
+
+    @staticmethod
+    def _filas_barrido(sim, entrada: str, salida: str) -> list:
+        """Las filas del barrido a `s = jω` (§4.12): una por frecuencia."""
+        head = f"Barrido: {entrada} → {salida} | H(s) = {sim.h_texto}"
+        if not sim.puntos:
+            return [(head, f"{sim.estado}: {sim.comprobacion}")]
+        filas = [(head, f"{len(sim.puntos)} puntos")]
+        filas.extend((f, valor) for f, valor, _ok in sim.puntos)
         filas.append(("Contraste (motor de CA)", sim.comprobacion))
         return filas
 

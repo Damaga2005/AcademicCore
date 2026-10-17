@@ -126,6 +126,29 @@ def _simbolico_view(r) -> SimbolicoView:
 
 
 @dataclass(frozen=True)
+class BarridoView:
+    """El barrido de `|H(jω)|∠φ` (§4.12, ola 15): cadenas planas, sin fasores."""
+    estado: str                        # SOLVED | UNSUPPORTED | INVALID_INPUT
+    h_texto: str = ""                  # la H(s) que se barre
+    puntos: tuple = ()                 # ((f, "|H(jω)|∠φ rad" | motivo, ok), ...)
+    comprobacion: str = ""             # el veredicto del contraste con el motor de CA
+
+    @property
+    def ok(self) -> bool:
+        return self.estado == "SOLVED"
+
+
+def _barrido_view(r) -> BarridoView:
+    """El informe del barrido, en cadenas planas (fila = frecuencia, valor, ok)."""
+    filas = []
+    for p in r.puntos:
+        valor = f"{p.modulo}∠{p.fase} rad" if p.modulo else p.nota
+        filas.append((p.frecuencia, valor, p.coincide))
+    return BarridoView(estado=r.estado, h_texto=r.h_texto,
+                       puntos=tuple(filas), comprobacion=r.comprobacion)
+
+
+@dataclass(frozen=True)
 class LaplaceView:
     """Respuesta temporal por Laplace (§4.8): cadenas planas, sin el racional."""
     estado: str              # SOLVED | UNSUPPORTED | LIMIT_EXCEEDED | INVALID_INPUT
@@ -299,6 +322,30 @@ class EngineeringService:
         r = contraste_frecuencia(circuito, entrada, salida, comun, frecuencia,
                                  self._simbolos(circuito))
         return _simbolico_view(r)
+
+    def barrido_frecuencia(self, project: str, circuit_name: str, entrada: str,
+                           salida: str, comun: str, desde: str,
+                           por_decada: str = "10", decadas: str = "3") -> BarridoView:
+        """`|H(jω)|∠φ` de `H(s)` sobre un grid logarítmico (§4.12, ola 15).
+
+        Reutiliza el contraste a `s = jω`: arma el grid con ``ac.bode.log_frequencies``
+        (`desde` con `por_decada` puntos por década durante `decadas` décadas) y barre
+        la `H(s)` simbólica contra el motor de CA **una sola vez** con toda la lista.
+        Solo es `SOLVED` si **todos** los puntos coinciden; lo que no entre se declara.
+        """
+        from academic_core.domain.engineering.ac.bode import log_frequencies
+        from academic_core.domain.engineering.circuits.simbolico import (
+            barrido_frecuencia,
+        )
+        circuito, _biblioteca = self._circuito_y_biblioteca(project, circuit_name)
+        try:
+            ppd, dec = int(str(por_decada).strip()), int(str(decadas).strip())
+            frecuencias = log_frequencies(desde, ppd, ppd * dec + 1)
+        except Exception as exc:  # grid imposible: se declara, no se falla
+            return BarridoView(estado="INVALID_INPUT", comprobacion=str(exc))
+        r = barrido_frecuencia(circuito, entrada, salida, comun, frecuencias,
+                               self._simbolos(circuito))
+        return _barrido_view(r)
 
     def respuesta_laplace(self, project: str, circuit_name: str, nodo: str,
                           condiciones: dict | None = None,

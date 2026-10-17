@@ -37,7 +37,7 @@ Cap declarado: ≤ 12 símbolos (§4.11); por encima, se declara `LIMIT_EXCEEDED
 from __future__ import annotations
 
 from dataclasses import dataclass
-from decimal import Decimal
+from decimal import ROUND_HALF_EVEN, Context, Decimal
 from fractions import Fraction
 from random import Random
 
@@ -213,6 +213,32 @@ class InformeSimbolico:
         if self.valor:
             cola += f" = {self.valor}"
         return cola.strip()
+
+
+@dataclass(frozen=True)
+class PuntoBarrido:
+    """Un punto del barrido de `H(jω)`: la frecuencia, `|H|∠φ` y si coincidió."""
+
+    frecuencia: str
+    modulo: str = ""
+    fase: str = ""
+    coincide: bool = False
+    nota: str = ""
+
+
+@dataclass(frozen=True)
+class InformeBarrido:
+    """El barrido de `|H(jω)|∠φ` de `H(s)` (ola 15, reutiliza el contraste a `jω`)."""
+
+    estado: str            # SOLVED | UNSUPPORTED | INVALID_INPUT
+    h_texto: str = ""      # la H(s) que se barre
+    puntos: tuple = ()     # PuntoBarrido
+    comprobacion: str = ""
+
+    def linea(self) -> str:
+        if self.estado != "SOLVED":
+            return f"{self.estado}: {self.comprobacion}"
+        return f"{len(self.puntos)} puntos · {self.comprobacion}"
 
 
 def _ohm(q: Quantity) -> Fraction:
@@ -451,11 +477,8 @@ def contraste_frecuencia(circuito: Circuit, entrada: str, salida: str, comun: st
                                 f"no comparable: {motivo}")
     h = informe.expresion
 
-    try:
-        q = frecuencia if isinstance(frecuencia, Quantity) else parse_quantity(frecuencia)
-    except Exception:  # float, texto raro… fuera del dominio declarado
-        q = None
-    if not isinstance(q, Quantity) or q.dimension != FREQUENCY or q.to_base() <= 0:
+    q = _a_hz(frecuencia)
+    if q is None:
         return InformeSimbolico("INVALID_INPUT", h, informe.texto, informe.pasos,
                                 f"la frecuencia debe ser f > 0 en Hz: {frecuencia!r}")
 
@@ -487,13 +510,10 @@ def contraste_frecuencia(circuito: Circuit, entrada: str, salida: str, comun: st
                                 f"no comparable: {punto.diagnostic}")
 
     reales = _valores_reales(circuito, simbolos)
-    try:
-        nuestro = evalua(h, {**reales, "s": DecimalComplex(Decimal(0), op.omega)},
-                         convierte=_sin_coaccion)
-    except ZeroDivisionError:
+    nuestro = _evaluar_jw(h, reales, op.omega)
+    if nuestro is None:
         return InformeSimbolico("UNSUPPORTED", h, informe.texto, informe.pasos,
                                 "no comparable: H(s) tiene un polo en s=jω")
-    nuestro = _fasor_decimal(nuestro)
     motor = _fasor_decimal(punto.value.value)
     if not (_coincide_dec(nuestro.re, motor.re) and _coincide_dec(nuestro.im, motor.im)):
         return InformeSimbolico("UNSUPPORTED", h, informe.texto, informe.pasos,
@@ -504,6 +524,132 @@ def contraste_frecuencia(circuito: Circuit, entrada: str, salida: str, comun: st
                             f"coincide con el motor de CA en s=jω (f={q.format()}): "
                             f"{_corto(mod)}∠{_corto(fase)} rad",
                             f"{_corto(mod)}∠{_corto(fase)} rad")
+
+
+def _a_hz(frecuencia):
+    """La frecuencia como `Quantity` en Hz con `f > 0`, o `None` si no lo es.
+
+    `float`, texto que no parsea o una magnitud con la dimensión equivocada se
+    declaran fuera del dominio: no se coaccionan.
+    """
+    try:
+        q = frecuencia if isinstance(frecuencia, Quantity) else parse_quantity(frecuencia)
+    except Exception:
+        return None
+    if not isinstance(q, Quantity) or q.dimension != FREQUENCY or q.to_base() <= 0:
+        return None
+    return q
+
+
+def _etiqueta_hz(q: Quantity) -> str:
+    """La frecuencia para **leer** en la tabla del barrido (6 cifras significativas).
+
+    Es una etiqueta: el punto se resuelve y se contrasta con la frecuencia exacta
+    del grid; solo el texto se acorta para que una tabla de barrido se lea.
+    """
+    ctx = Context(prec=6, rounding=ROUND_HALF_EVEN)
+    v = ctx.plus(q.to_base()).normalize(ctx)
+    return f"{v:f} Hz"
+
+
+def _evaluar_jw(h, reales: dict, omega: Decimal):
+    """Evalúa `H(s)` en `s = jω` y lo lleva a `DecimalComplex`; `None` si hay polo.
+
+    `ω` viene del motor (`ACOperatingPoint.from_frequency`): el mismo `DecimalComplex`
+    y el mismo π que él, así la única diferencia posible es la del **camino**.
+    """
+    from academic_core.domain.engineering.math.decimal_complex import DecimalComplex
+    try:
+        z = evalua(h, {**reales, "s": DecimalComplex(Decimal(0), omega)},
+                   convierte=_sin_coaccion)
+    except ZeroDivisionError:
+        return None
+    return _fasor_decimal(z)
+
+
+def barrido_frecuencia(circuito: Circuit, entrada: str, salida: str, comun: str,
+                       frecuencias, simbolos: dict | None = None) -> InformeBarrido:
+    """Barre `|H(jω)|∠φ` de `H(s)` sobre una lista de frecuencias (ola 15, §4.12).
+
+    **Reutiliza el contraste a `s = jω`** de la ola 12: la misma `H(s)`, el mismo
+    `DecimalComplex` y el mismo π que el motor, y una sola llamada al motor de CA
+    (`ac.response.frequency_response`) con **toda** la lista. Cada punto se compara
+    fasor a fasor; el barrido es `SOLVED` solo si **todos** coinciden (estricto).
+
+    Las frecuencias se pasan **explícitas** (el grid logarítmico lo arma el
+    servicio con `ac.bode.log_frequencies`): así el dominio no inventa puntos. Una
+    frecuencia que no sea `f > 0` en Hz → `INVALID_INPUT`; una `H(s)` que no se
+    forme, o dos fuentes en la rama de entrada → el `UNSUPPORTED` del contraste.
+    """
+    informe = funcion_transferencia(circuito, entrada, salida, comun, simbolos)
+    h = informe.expresion
+    if informe.estado != "SOLVED":
+        motivo = informe.comprobacion or informe.texto or "no se pudo formar H(s)"
+        return InformeBarrido(informe.estado, informe.texto, (),
+                              f"no comparable: {motivo}")
+    qs = []
+    for f in frecuencias:
+        q = _a_hz(f)
+        if q is None:
+            return InformeBarrido("INVALID_INPUT", informe.texto, (),
+                                  f"cada frecuencia debe ser f > 0 en Hz: {f!r}")
+        qs.append(q)
+    if not qs:
+        return InformeBarrido("INVALID_INPUT", informe.texto, (), "sin frecuencias que barrer")
+
+    chk, puerto = _excitado(circuito, entrada, comun)
+    if chk is None:
+        return InformeBarrido("UNSUPPORTED", informe.texto, (),
+                              "no comparable: dos fuentes de tensión en la rama "
+                              "de entrada (entrada/común)")
+
+    from academic_core.domain.engineering.ac.operating_point import ACOperatingPoint
+    from academic_core.domain.engineering.ac.response import (
+        Endpoint, ResponseDefinition, frequency_response,
+    )
+    from academic_core.domain.engineering.ac.topology import reference_net
+
+    ref = reference_net(chk.nets)
+    definicion = ResponseDefinition(
+        "transfer", (Endpoint("voltage", entrada, comun),
+                     Endpoint("voltage", salida, comun), puerto))
+    try:
+        res = frequency_response(chk, definicion, qs)
+    except Exception as exc:  # el motor no cubre este caso: se declara, no se falla
+        return InformeBarrido("UNSUPPORTED", informe.texto, (), f"no comparable: {exc}")
+
+    reales = _valores_reales(circuito, simbolos)
+    puntos, fallos = [], 0
+    for q, punto in zip(qs, res.points):
+        etiqueta = _etiqueta_hz(q)
+        if punto.value is None or not punto.value.defined:
+            puntos.append(PuntoBarrido(etiqueta, nota=f"punto no resuelto: {punto.diagnostic}"))
+            fallos += 1
+            continue
+        nuestro = _evaluar_jw(h, reales,
+                              ACOperatingPoint.from_frequency(q, ref).omega)
+        if nuestro is None:
+            puntos.append(PuntoBarrido(etiqueta, nota="H(s) tiene un polo en s=jω"))
+            fallos += 1
+            continue
+        motor = _fasor_decimal(punto.value.value)
+        coincide = (_coincide_dec(nuestro.re, motor.re)
+                    and _coincide_dec(nuestro.im, motor.im))
+        mod, fase = nuestro.modulus(), nuestro.phase()
+        puntos.append(PuntoBarrido(
+            etiqueta, _corto(mod), _corto(fase), coincide,
+            "" if coincide else f"NO COINCIDE: simbólico {_fasor(nuestro)} vs "
+                                f"motor {_fasor(motor)}"))
+        if not coincide:
+            fallos += 1
+    rango = f"{_etiqueta_hz(qs[0])}–{_etiqueta_hz(qs[-1])}"
+    if fallos:
+        return InformeBarrido(
+            "UNSUPPORTED", informe.texto, tuple(puntos),
+            f"{fallos} de {len(qs)} puntos no coinciden con el motor de CA ({rango})")
+    return InformeBarrido(
+        "SOLVED", informe.texto, tuple(puntos),
+        f"coincide con el motor de CA en los {len(qs)} puntos ({rango})")
 
 
 def _sin_coaccion(v):
@@ -835,8 +981,9 @@ def _comprueba_h(circuito: Circuit, entrada: str, salida: str, comun: str, h,
 
 
 __all__ = [
-    "Cociente", "InformeSimbolico", "Neg", "PUNTOS_S", "Paralelo", "Paso",
-    "Producto", "Serie", "TOLERANCIA_FASOR", "TOPE_SIMBOLOS", "Valor",
-    "contraste_frecuencia", "equivalente_simbolico", "evalua",
-    "funcion_transferencia", "simbolos_de", "texto", "texto_de",
+    "Cociente", "InformeBarrido", "InformeSimbolico", "Neg", "PUNTOS_S",
+    "Paralelo", "Paso", "Producto", "PuntoBarrido", "Serie", "TOLERANCIA_FASOR",
+    "TOPE_SIMBOLOS", "Valor", "barrido_frecuencia", "contraste_frecuencia",
+    "equivalente_simbolico", "evalua", "funcion_transferencia", "simbolos_de",
+    "texto", "texto_de",
 ]

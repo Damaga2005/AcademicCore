@@ -1,5 +1,17 @@
 # Changelog
 
+## 2026-10-17 — Circuits CI-2 ola 15: el barrido de `|H(jω)|∠φ` desde la UI (§4.12)
+
+La ola 12 contrastaba la `H(s)` simbólica en **una** frecuencia; aquí se **barre**: el mismo contraste, reutilizado, sobre un grid logarítmico completo, y con la tabla de puntos en la UI.
+
+- **`domain/engineering/circuits/simbolico.py`**: `barrido_frecuencia(circuito, entrada, salida, común, frecuencias, símbolos)` toma la misma `H(s)` del contraste, la evalúa en `s = jω` con el **mismo** `DecimalComplex` y el **mismo** π que el motor, y la compara **punto a punto** con el MNA complejo de `ac.frequency_response` — pero con **una sola** llamada al motor con **toda** la lista (no se reconstruye el sistema por frecuencia). Cada punto da `|H(jω)|` y `φ`; el barrido es `SOLVED` **solo si todos** coinciden (estricto). El trozo común se factoriza: `_a_hz` (validar `f > 0` en Hz) y `_evaluar_jw` (evaluar `H(s)` en `s = jω`) los comparten el contraste de un punto y el barrido, para que no puedan divergir.
+- **Frecuencias explícitas**: el dominio **no inventa** puntos (recibe la lista); el grid logarítmico lo arma el servicio con `ac.bode.log_frequencies` (`desde`, puntos por década, décadas → `f_k = f₀·10^{k/ppd}`). La etiqueta de cada fila se acorta a 6 cifras **solo para leer**; el punto se resuelve y se contrasta con la frecuencia exacta.
+- **`application/engineering.py`**: `BarridoView` (cadenas planas: filas `(f, "|H(jω)|∠φ rad", ok)`) y `barrido_frecuencia(...)`, que arma el grid y devuelve el informe; un grid imposible (`desde` que no parsea, etc.) → `INVALID_INPUT`, no una excepción.
+- **`ui/engineering.py`**: botón **«Barrido…»** (entrada, salida, común, desde, puntos por década, décadas) que lleva la tabla de puntos y el veredicto a «Resultados»; la UI no recalcula, solo muestra lo del servicio.
+- **Estados honestos**: frecuencia que no sea `f > 0` en Hz o lista vacía → `INVALID_INPUT`; `H(s)` que no se forma, dos fuentes en la rama de entrada o un punto sin resolver → el `UNSUPPORTED` del contraste, con el motivo. **No se aproxima** nada.
+
+Comprobado con un RC (baja monótona, coincide en los 31 puntos del grid y un punto suelto coincide con el contraste de la ola 12), un divisor sin fuente, un **puente** con un condensador (H vía MNA simbólico), una **VCVS** (|H| llana = A) y lo que se declara. **10 pruebas nuevas** en `tests/test_circuits_barrido_jw.py` y **1** en `tests/test_ux_engineering.py`. Gate en `docs/gates/GATE-CIRCUITS-LAB-CI2-15.md`.
+
 ## 2026-10-17 — Circuits CI-2 ola 14: el MNA simbólico con fuentes dependientes (E/G/H/F y op-amp, `Av0`) (§4.11/§4.12)
 
 La ola 13 dejó el MNA simbólico sin fuentes **dependientes**: un puente ya salía, pero un amplificador con `Av0`/`gm` —lo que los exámenes piden— se declaraba. Aquí se cierra: las cuatro fuentes lineales controladas (**E** VCVS, **G** VCCS, **H** CCVS, **F** CCCS) y el op-amp ideal **O** entran en el MNA simbólico, con la ganancia como **símbolo** o número.
