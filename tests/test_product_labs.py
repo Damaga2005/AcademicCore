@@ -20,7 +20,7 @@ def test_modules_come_from_real_services(qtbot, tmp_path):
     core = _core(tmp_path)
     mods = module_index(core)
     by_id = {m["id"]: m for m in mods}
-    assert set(by_id) == {"digital-logic", "electronics", "aerospace"}
+    assert set(by_id) == {"digital-logic", "electronics", "aerospace", "signals"}
     assert by_id["digital-logic"]["entries"] == [d.key for d in core.digital.demos()]
     assert by_id["electronics"]["entries"] == list(core.exercises.library_keys())
     assert all(len(m["entries"]) > 0 for m in mods)

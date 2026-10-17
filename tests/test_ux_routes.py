@@ -17,7 +17,7 @@ def test_every_page_of_the_ia_is_reachable():
     targets = {r.target for r in routes.ROUTES}
     assert targets == {"dashboard", "overview", "activities", "grades", "planning", "mastery", "library",
                        "documents", "math", "physics", "exercises", "sessions", "plan", "circuits", "analysis",
-                       "lab", "digital", "aerospace", "settings"}
+                       "lab", "digital", "aerospace", "signals", "settings"}
 
 
 def test_areas_and_sections():
@@ -27,7 +27,7 @@ def test_areas_and_sections():
         "Matemáticas", "Física"]
     assert [r.label for r in routes.sections("practice")] == ["Ejercicios", "Sesiones", "Plan"]
     assert [r.label for r in routes.sections("engineering")] == [
-        "Circuitos", "Análisis", "Laboratorio", "Lógica digital", "Aeroespacial"]
+        "Circuitos", "Análisis", "Laboratorio", "Lógica digital", "Aeroespacial", "Señales y Sistemas"]
     assert routes.sections("home") == ()
 
 
