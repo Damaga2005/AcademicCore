@@ -49,6 +49,7 @@ ROUTES: tuple[Route, ...] = (
     Route("engineering/lab", "engineering", "Laboratorio", "lab"),
     Route("engineering/digital-logic", "engineering", "Lógica digital", "digital"),
     Route("engineering/aerospace", "engineering", "Aeroespacial", "aerospace"),
+    Route("engineering/signals", "engineering", "Señales y Sistemas", "signals"),
     Route("settings", "settings", "Ajustes", "settings", section=False),
 )
 
@@ -74,6 +75,7 @@ LEGACY: dict[str, str] = {
     "lab": "engineering/lab",
     "logic": "engineering/digital-logic",
     "aerospace": "engineering/aerospace",
+    "signals": "engineering/signals",
     "settings": "settings",
 }
 
