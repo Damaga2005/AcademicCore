@@ -45,6 +45,7 @@ from PySide6.QtGui import (
 )
 from PySide6.QtWidgets import QWidget
 
+from academic_core.ui.theme import live as _C
 from academic_core.ui.theme import current_tokens
 
 
@@ -1904,44 +1905,44 @@ def export_pole_zero_svg(
     if is_z_plane:
         is_stable = all(abs(p) < 0.9999 for p in poles_c) if poles_c else True
         stab_text = "BIBO Estable (|p| &lt; 1)" if is_stable else "Inestable (|p| &ge; 1)"
-        stab_col = "#0f9d58" if is_stable else "#ea4335"
+        stab_col = f"{_C.success_ink}" if is_stable else f"{_C.error_ink}"
     else:
         is_stable = all(p.real < -1e-5 for p in poles_c) if poles_c else True
         stab_text = "Hurwitz Estable (Re &lt; 0)" if is_stable else "Inestable (Re &ge; 0)"
-        stab_col = "#0f9d58" if is_stable else "#ea4335"
+        stab_col = f"{_C.success_ink}" if is_stable else f"{_C.error_ink}"
 
     svg = [
-        f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} {height}" width="{width}" height="{height}" style="background:#1e1e24; font-family:sans-serif;">',
-        f'<rect x="0.5" y="0.5" width="{width - 1.0:.1f}" height="{height - 1.0:.1f}" rx="6" fill="#1e1e24" stroke="#3c4043"/>',
-        f'<text x="12" y="22" fill="#e8eaed" font-size="12" font-weight="bold">{title}</text>',
-        f'<rect x="{width - 165}" y="8" width="155" height="18" rx="4" fill="#16161a" stroke="#3c4043"/>',
+        f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} {height}" width="{width}" height="{height}f" style="background:{_C.card}; font-family:sans-serif;">',
+        f'<rect x="0.5" y="0.5" width="{width - 1.0:.1f}" height="{height - 1.0:.1f}f" rx="6" fill="{_C.card}" stroke="{_C.hairline}"/>',
+        f'<text x="12" y="22" fill="{_C.ink}" font-size="12" font-weight="bold">{title}</text>',
+        f'<rect x="{width - 165}f" y="8" width="155" height="18" rx="4" fill="{_C.ground}" stroke="{_C.hairline}"/>',
         f'<text x="{width - 87}" y="21" fill="{stab_col}" font-size="9" font-weight="bold" text-anchor="middle">{stab_text}</text>',
-        f'<rect x="{cx - side / 2.0:.1f}" y="{cy - side / 2.0:.1f}" width="{side:.1f}" height="{side:.1f}" rx="4" fill="#16161a" stroke="#3c4043"/>',
+        f'<rect x="{cx - side / 2.0:.1f}" y="{cy - side / 2.0:.1f}" width="{side:.1f}" height="{side:.1f}f" rx="4" fill="{_C.ground}" stroke="{_C.hairline}"/>',
     ]
 
     for r in (0.5, 1.0, 1.5):
         if r * scale <= side / 2.0:
-            svg.append(f'<circle cx="{cx:.1f}" cy="{cy:.1f}" r="{r * scale:.1f}" fill="none" stroke="#3c4043" stroke-dasharray="3,3" stroke-width="0.8"/>')
+            svg.append(f'<circle cx="{cx:.1f}" cy="{cy:.1f}" r="{r * scale:.1f}f" fill="none" stroke="{_C.hairline}" stroke-dasharray="3,3" stroke-width="0.8"/>')
 
     if is_z_plane and roc_radius > 0:
         r_px = roc_radius * scale
         svg.append(f'<circle cx="{cx:.1f}" cy="{cy:.1f}" r="{side / 2.0:.1f}" fill="rgba(24,128,56,0.18)"/>')
-        svg.append(f'<circle cx="{cx:.1f}" cy="{cy:.1f}" r="{r_px:.1f}" fill="#16161a"/>')
+        svg.append(f'<circle cx="{cx:.1f}" cy="{cy:.1f}" r="{r_px:.1f}f" fill="{_C.ground}"/>')
 
     if is_z_plane:
-        svg.append(f'<circle cx="{cx:.1f}" cy="{cy:.1f}" r="{1.0 * scale:.1f}" fill="none" stroke="#1a73e8" stroke-width="1.8"/>')
+        svg.append(f'<circle cx="{cx:.1f}" cy="{cy:.1f}" r="{1.0 * scale:.1f}f" fill="none" stroke="{_C.accent}" stroke-width="1.8"/>')
 
-    svg.append(f'<line x1="{cx - side / 2.0:.1f}" y1="{cy:.1f}" x2="{cx + side / 2.0:.1f}" y2="{cy:.1f}" stroke="#5f6368" stroke-width="1"/>')
-    svg.append(f'<line x1="{cx:.1f}" y1="{cy - side / 2.0:.1f}" x2="{cx:.1f}" y2="{cy + side / 2.0:.1f}" stroke="#5f6368" stroke-width="1"/>')
+    svg.append(f'<line x1="{cx - side / 2.0:.1f}" y1="{cy:.1f}" x2="{cx + side / 2.0:.1f}" y2="{cy:.1f}f" stroke="{_C.secondary}" stroke-width="1"/>')
+    svg.append(f'<line x1="{cx:.1f}" y1="{cy - side / 2.0:.1f}" x2="{cx:.1f}" y2="{cy + side / 2.0:.1f}f" stroke="{_C.secondary}" stroke-width="1"/>')
 
     for z in zeros_c:
         zx, zy = to_svg(z)
-        svg.append(f'<circle cx="{zx:.1f}" cy="{zy:.1f}" r="5.5" fill="none" stroke="#1a73e8" stroke-width="2.2"/>')
+        svg.append(f'<circle cx="{zx:.1f}" cy="{zy:.1f}f" r="5.5" fill="none" stroke="{_C.accent}" stroke-width="2.2"/>')
 
     for p in poles_c:
         px, py = to_svg(p)
-        svg.append(f'<line x1="{px - 5:.1f}" y1="{py - 5:.1f}" x2="{px + 5:.1f}" y2="{py + 5:.1f}" stroke="#ea4335" stroke-width="2.5"/>')
-        svg.append(f'<line x1="{px - 5:.1f}" y1="{py + 5:.1f}" x2="{px + 5:.1f}" y2="{py - 5:.1f}" stroke="#d93025" stroke-width="2.5"/>')
+        svg.append(f'<line x1="{px - 5:.1f}" y1="{py - 5:.1f}" x2="{px + 5:.1f}" y2="{py + 5:.1f}f" stroke="{_C.error_ink}" stroke-width="2.5"/>')
+        svg.append(f'<line x1="{px - 5:.1f}" y1="{py + 5:.1f}" x2="{px + 5:.1f}" y2="{py - 5:.1f}f" stroke="{_C.error_ink}" stroke-width="2.5"/>')
 
     svg.append("</svg>")
     return "\n".join(svg)
@@ -1975,21 +1976,21 @@ def export_stem_svg(
 
     y0 = sy(0.0)
     svg = [
-        f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} {height}" width="{width}" height="{height}" style="background:#1e1e24; font-family:sans-serif;">',
-        f'<rect x="0.5" y="0.5" width="{width - 1.0:.1f}" height="{height - 1.0:.1f}" rx="6" fill="#1e1e24" stroke="#3c4043"/>',
-        f'<text x="12" y="22" fill="#e8eaed" font-size="12" font-weight="bold">{title}</text>',
-        f'<rect x="{ml}" y="{mt}" width="{pw}" height="{ph}" fill="#16161a" stroke="#3c4043" stroke-width="1"/>',
+        f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} {height}" width="{width}" height="{height}f" style="background:{_C.card}; font-family:sans-serif;">',
+        f'<rect x="0.5" y="0.5" width="{width - 1.0:.1f}" height="{height - 1.0:.1f}f" rx="6" fill="{_C.card}" stroke="{_C.hairline}"/>',
+        f'<text x="12" y="22" fill="{_C.ink}" font-size="12" font-weight="bold">{title}</text>',
+        f'<rect x="{ml}" y="{mt}" width="{pw}" height="{ph}f" fill="{_C.ground}" stroke="{_C.hairline}" stroke-width="1"/>',
     ]
 
     # Horizontal zero baseline & grid lines
-    svg.append(f'<line x1="{ml}" y1="{y0:.1f}" x2="{ml + pw}" y2="{y0:.1f}" stroke="#5f6368" stroke-width="1.2"/>')
+    svg.append(f'<line x1="{ml}" y1="{y0:.1f}" x2="{ml + pw}" y2="{y0:.1f}f" stroke="{_C.secondary}" stroke-width="1.2"/>')
 
     # Y-axis ticks
     for y_tick in (max_y, max_y / 2.0, 0.0, min_y / 2.0, min_y):
         if abs(y_tick) > 1e-6 or y_tick == 0.0:
             yp = sy(y_tick)
-            svg.append(f'<line x1="{ml}" y1="{yp:.1f}" x2="{ml + pw}" y2="{yp:.1f}" stroke="#3c4043" stroke-dasharray="2,2" stroke-width="0.7"/>')
-            svg.append(f'<text x="{ml - 6}" y="{yp + 3:.1f}" fill="#9aa0a6" font-size="8" text-anchor="end">{y_tick:.2g}</text>')
+            svg.append(f'<line x1="{ml}" y1="{yp:.1f}" x2="{ml + pw}" y2="{yp:.1f}f" stroke="{_C.hairline}" stroke-dasharray="2,2" stroke-width="0.7"/>')
+            svg.append(f'<text x="{ml - 6}" y="{yp + 3:.1f}f" fill="{_C.secondary}" font-size="8" text-anchor="end">{y_tick:.2g}</text>')
 
     if envelope_curve:
         xs, ys = envelope_curve
@@ -1999,9 +2000,9 @@ def export_stem_svg(
     # Stems and points
     for n, y in zip(n_indices, values):
         xn, yn = sx(n), sy(y)
-        svg.append(f'<line x1="{xn:.1f}" y1="{y0:.1f}" x2="{xn:.1f}" y2="{yn:.1f}" stroke="#1a73e8" stroke-width="1.8"/>')
-        svg.append(f'<circle cx="{xn:.1f}" cy="{yn:.1f}" r="4" fill="#1a73e8" stroke="#16161a" stroke-width="1"/>')
-        svg.append(f'<text x="{xn:.1f}" y="{mt + ph + 15:.1f}" fill="#9aa0a6" font-size="8" text-anchor="middle">{n}</text>')
+        svg.append(f'<line x1="{xn:.1f}" y1="{y0:.1f}" x2="{xn:.1f}" y2="{yn:.1f}f" stroke="{_C.accent}" stroke-width="1.8"/>')
+        svg.append(f'<circle cx="{xn:.1f}" cy="{yn:.1f}f" r="4" fill="{_C.accent}" stroke="{_C.ground}" stroke-width="1"/>')
+        svg.append(f'<text x="{xn:.1f}" y="{mt + ph + 15:.1f}f" fill="{_C.secondary}" font-size="8" text-anchor="middle">{n}</text>')
 
     svg.append("</svg>")
     return "\n".join(svg)
@@ -2032,35 +2033,35 @@ def export_frequency_response_svg(
         return mt + ph - (clamped - min_db) / (max_db - min_db) * ph
 
     svg = [
-        f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} {height}" width="{width}" height="{height}" style="background:#1e1e24; font-family:sans-serif;">',
-        f'<rect x="0.5" y="0.5" width="{width - 1.0:.1f}" height="{height - 1.0:.1f}" rx="6" fill="#1e1e24" stroke="#3c4043"/>',
-        f'<text x="12" y="22" fill="#e8eaed" font-size="12" font-weight="bold">{title}</text>',
-        f'<rect x="{ml}" y="{mt}" width="{pw}" height="{ph}" fill="#16161a" stroke="#3c4043" stroke-width="1"/>',
+        f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} {height}" width="{width}" height="{height}f" style="background:{_C.card}; font-family:sans-serif;">',
+        f'<rect x="0.5" y="0.5" width="{width - 1.0:.1f}" height="{height - 1.0:.1f}f" rx="6" fill="{_C.card}" stroke="{_C.hairline}"/>',
+        f'<text x="12" y="22" fill="{_C.ink}" font-size="12" font-weight="bold">{title}</text>',
+        f'<rect x="{ml}" y="{mt}" width="{pw}" height="{ph}f" fill="{_C.ground}" stroke="{_C.hairline}" stroke-width="1"/>',
     ]
 
     # Y-axis dB gridlines
     for db_val in (0.0, -20.0, -40.0, -60.0, -80.0):
         if min_db <= db_val <= max_db:
             yp = sy(db_val)
-            svg.append(f'<line x1="{ml}" y1="{yp:.1f}" x2="{ml + pw}" y2="{yp:.1f}" stroke="#3c4043" stroke-dasharray="2,2" stroke-width="0.8"/>')
-            svg.append(f'<text x="{ml - 6}" y="{yp + 3:.1f}" fill="#9aa0a6" font-size="8" text-anchor="end">{int(db_val)}</text>')
+            svg.append(f'<line x1="{ml}" y1="{yp:.1f}" x2="{ml + pw}" y2="{yp:.1f}f" stroke="{_C.hairline}" stroke-dasharray="2,2" stroke-width="0.8"/>')
+            svg.append(f'<text x="{ml - 6}" y="{yp + 3:.1f}f" fill="{_C.secondary}" font-size="8" text-anchor="end">{int(db_val)}</text>')
 
     # X-axis normalized frequency ticks
     for i in range(6):
         f_val = min_F + i * (max_F - min_F) / 5.0
         xp = sx(f_val)
-        svg.append(f'<line x1="{xp:.1f}" y1="{mt}" x2="{xp:.1f}" y2="{mt + ph}" stroke="#3c4043" stroke-dasharray="2,2" stroke-width="0.8"/>')
-        svg.append(f'<text x="{xp:.1f}" y="{mt + ph + 15:.1f}" fill="#9aa0a6" font-size="8" text-anchor="middle">{f_val:.2f}</text>')
+        svg.append(f'<line x1="{xp:.1f}" y1="{mt}" x2="{xp:.1f}" y2="{mt + ph}f" stroke="{_C.hairline}" stroke-dasharray="2,2" stroke-width="0.8"/>')
+        svg.append(f'<text x="{xp:.1f}" y="{mt + ph + 15:.1f}f" fill="{_C.secondary}" font-size="8" text-anchor="middle">{f_val:.2f}</text>')
 
     if template_bounds:
         Fp, Fa, ap, aa = template_bounds
         svg.append(f'<rect x="{sx(0.0):.1f}" y="{sy(0.0):.1f}" width="{sx(Fp) - sx(0.0):.1f}" height="{sy(-ap) - sy(0.0):.1f}" fill="rgba(24,128,56,0.18)"/>')
         svg.append(f'<rect x="{sx(Fa):.1f}" y="{sy(-aa):.1f}" width="{sx(0.5) - sx(Fa):.1f}" height="{(mt + ph) - sy(-aa):.1f}" fill="rgba(217,48,37,0.18)"/>')
-        svg.append(f'<text x="{sx(Fp):.1f}" y="{sy(0.0) - 4:.1f}" fill="#0f9d58" font-size="8" font-weight="bold" text-anchor="middle">Fp={Fp:.2f}</text>')
-        svg.append(f'<text x="{sx(Fa):.1f}" y="{sy(-aa) - 4:.1f}" fill="#ea4335" font-size="8" font-weight="bold" text-anchor="middle">Fa={Fa:.2f}</text>')
+        svg.append(f'<text x="{sx(Fp):.1f}" y="{sy(0.0) - 4:.1f}f" fill="{_C.success_ink}" font-size="8" font-weight="bold" text-anchor="middle">Fp={Fp:.2f}</text>')
+        svg.append(f'<text x="{sx(Fa):.1f}" y="{sy(-aa) - 4:.1f}f" fill="{_C.error_ink}" font-size="8" font-weight="bold" text-anchor="middle">Fa={Fa:.2f}</text>')
 
     pts = " ".join(f"{sx(f):.1f},{sy(db):.1f}" for f, db in zip(freqs_F, mag_db))
-    svg.append(f'<polyline points="{pts}" fill="none" stroke="#1a73e8" stroke-width="2.2" stroke-linecap="round"/>')
+    svg.append(f'<polyline points="{pts}f" fill="none" stroke="{_C.accent}" stroke-width="2.2" stroke-linecap="round"/>')
     svg.append("</svg>")
     return "\n".join(svg)
 
@@ -2089,16 +2090,16 @@ def export_sampling_spectrum_svg(
     has_aliasing = fs < 2.0 * f_max
     nyq_rate = 2.0 * f_max
     status_txt = f"Aliasing (fs &lt; 2·f_max={nyq_rate:.1f})" if has_aliasing else f"Nyquist OK (fs &ge; 2·f_max={nyq_rate:.1f})"
-    status_col = "#ea4335" if has_aliasing else "#0f9d58"
+    status_col = f"{_C.error_ink}" if has_aliasing else f"{_C.success_ink}"
 
     svg = [
-        f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} {height}" width="{width}" height="{height}" style="background:#1e1e24; font-family:sans-serif;">',
-        f'<rect x="0.5" y="0.5" width="{width - 1.0:.1f}" height="{height - 1.0:.1f}" rx="6" fill="#1e1e24" stroke="#3c4043"/>',
-        f'<text x="12" y="22" fill="#e8eaed" font-size="12" font-weight="bold">{title}</text>',
-        f'<rect x="{width - 245}" y="8" width="235" height="18" rx="4" fill="#16161a" stroke="#3c4043"/>',
+        f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} {height}" width="{width}" height="{height}f" style="background:{_C.card}; font-family:sans-serif;">',
+        f'<rect x="0.5" y="0.5" width="{width - 1.0:.1f}" height="{height - 1.0:.1f}f" rx="6" fill="{_C.card}" stroke="{_C.hairline}"/>',
+        f'<text x="12" y="22" fill="{_C.ink}" font-size="12" font-weight="bold">{title}</text>',
+        f'<rect x="{width - 245}f" y="8" width="235" height="18" rx="4" fill="{_C.ground}" stroke="{_C.hairline}"/>',
         f'<text x="{width - 127}" y="21" fill="{status_col}" font-size="8.5" font-weight="bold" text-anchor="middle">{status_txt}</text>',
-        f'<rect x="{ml}" y="{mt}" width="{pw}" height="{ph}" fill="#16161a" stroke="#3c4043" stroke-width="1"/>',
-        f'<line x1="{ml}" y1="{y0:.1f}" x2="{ml + pw}" y2="{y0:.1f}" stroke="#5f6368" stroke-width="1.2"/>',
+        f'<rect x="{ml}" y="{mt}" width="{pw}" height="{ph}f" fill="{_C.ground}" stroke="{_C.hairline}" stroke-width="1"/>',
+        f'<line x1="{ml}" y1="{y0:.1f}" x2="{ml + pw}" y2="{y0:.1f}f" stroke="{_C.secondary}" stroke-width="1.2"/>',
     ]
 
     for k in (-2, -1, 0, 1, 2):
@@ -2109,7 +2110,7 @@ def export_sampling_spectrum_svg(
         p2 = f"{sx(fc):.1f},{sy(1.0):.1f}"
         p3 = f"{sx(fc + f_max):.1f},{y0:.1f}"
         fill_col = "rgba(26,115,232,0.3)" if k == 0 else "rgba(0,150,136,0.2)"
-        stroke_col = "#1a73e8" if k == 0 else "#009688"
+        stroke_col = f"{_C.accent}" if k == 0 else f"{_C.series4}"
         svg.append(f'<polygon points="{p1} {p2} {p3}" fill="{fill_col}" stroke="{stroke_col}" stroke-width="1.6"/>')
 
     if has_aliasing:
@@ -2126,8 +2127,8 @@ def export_sampling_spectrum_svg(
         p2 = f"{sx(-fc_nyq):.1f},{rect_h:.1f}"
         p3 = f"{sx(fc_nyq):.1f},{rect_h:.1f}"
         p4 = f"{sx(fc_nyq):.1f},{y0:.1f}"
-        svg.append(f'<polyline points="{p1} {p2} {p3} {p4}" fill="none" stroke="#188038" stroke-width="2" stroke-dasharray="4,3"/>')
-        svg.append(f'<text x="{sx(fc_nyq):.1f}" y="{rect_h - 4:.1f}" fill="#188038" font-size="8" font-weight="bold">H_r sinc</text>')
+        svg.append(f'<polyline points="{p1} {p2} {p3} {p4}f" fill="none" stroke="{_C.success_ink}" stroke-width="2" stroke-dasharray="4,3"/>')
+        svg.append(f'<text x="{sx(fc_nyq):.1f}" y="{rect_h - 4:.1f}f" fill="{_C.success_ink}" font-size="8" font-weight="bold">H_r sinc</text>')
     elif reconstructor == "zoh":
         zoh_pts = []
         for i in range(80):
@@ -2135,8 +2136,8 @@ def export_sampling_spectrum_svg(
             arg = math.pi * f_eval / fs
             sinc_val = abs(math.sin(arg) / arg) if abs(arg) > 1e-6 else 1.0
             zoh_pts.append(f"{sx(f_eval):.1f},{sy(sinc_val * 1.05):.1f}")
-        svg.append(f'<polyline points="{" ".join(zoh_pts)}" fill="none" stroke="#188038" stroke-width="2" stroke-dasharray="4,3"/>')
-        svg.append(f'<text x="{sx(fs/2.0):.1f}" y="{sy(1.05) - 4:.1f}" fill="#188038" font-size="8" font-weight="bold">H_r ZOH</text>')
+        svg.append(f'<polyline points="{" ".join(zoh_pts)}f" fill="none" stroke="{_C.success_ink}" stroke-width="2" stroke-dasharray="4,3"/>')
+        svg.append(f'<text x="{sx(fs/2.0):.1f}" y="{sy(1.05) - 4:.1f}f" fill="{_C.success_ink}" font-size="8" font-weight="bold">H_r ZOH</text>')
 
     svg.append("</svg>")
     return "\n".join(svg)
@@ -2186,13 +2187,13 @@ def export_bode_svg(
         return (mt + ph_sub + 12 + ph_sub) - (deg - min_deg) / span_deg * ph_sub
 
     svg = [
-        f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} {height}" width="{width}" height="{height}" style="background:#1e1e24; font-family:sans-serif;">',
-        f'<rect x="0.5" y="0.5" width="{width - 1.0:.1f}" height="{height - 1.0:.1f}" rx="6" fill="#1e1e24" stroke="#3c4043"/>',
-        f'<text x="12" y="22" fill="#e8eaed" font-size="12" font-weight="bold">{title}</text>',
-        f'<rect x="{ml}" y="{mt}" width="{pw}" height="{ph_sub}" fill="#16161a" stroke="#3c4043" stroke-width="1"/>',
-        f'<rect x="{ml}" y="{mt + ph_sub + 12}" width="{pw}" height="{ph_sub}" fill="#16161a" stroke="#3c4043" stroke-width="1"/>',
-        f'<text x="{ml + 6}" y="{mt + 14}" fill="#1a73e8" font-size="8" font-weight="bold">|H(f)| [dB]</text>',
-        f'<text x="{ml + 6}" y="{mt + ph_sub + 26}" fill="#0f9d58" font-size="8" font-weight="bold">∠H(f) [°]</text>',
+        f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} {height}" width="{width}" height="{height}f" style="background:{_C.card}; font-family:sans-serif;">',
+        f'<rect x="0.5" y="0.5" width="{width - 1.0:.1f}" height="{height - 1.0:.1f}f" rx="6" fill="{_C.card}" stroke="{_C.hairline}"/>',
+        f'<text x="12" y="22" fill="{_C.ink}" font-size="12" font-weight="bold">{title}</text>',
+        f'<rect x="{ml}" y="{mt}" width="{pw}" height="{ph_sub}f" fill="{_C.ground}" stroke="{_C.hairline}" stroke-width="1"/>',
+        f'<rect x="{ml}" y="{mt + ph_sub + 12}" width="{pw}" height="{ph_sub}f" fill="{_C.ground}" stroke="{_C.hairline}" stroke-width="1"/>',
+        f'<text x="{ml + 6}" y="{mt + 14}f" fill="{_C.accent}" font-size="8" font-weight="bold">|H(f)| [dB]</text>',
+        f'<text x="{ml + 6}" y="{mt + ph_sub + 26}f" fill="{_C.success_ink}" font-size="8" font-weight="bold">∠H(f) [°]</text>',
     ]
 
     # Frequency decade lines
@@ -2203,16 +2204,16 @@ def export_bode_svg(
             f_val = 10.0 ** dec
             if min_f <= f_val <= max_f:
                 xp = sx(f_val)
-                svg.append(f'<line x1="{xp:.1f}" y1="{mt}" x2="{xp:.1f}" y2="{mt + ph_sub}" stroke="#3c4043" stroke-dasharray="2,2" stroke-width="0.8"/>')
-                svg.append(f'<line x1="{xp:.1f}" y1="{mt + ph_sub + 12}" x2="{xp:.1f}" y2="{mt + 2 * ph_sub + 12}" stroke="#3c4043" stroke-dasharray="2,2" stroke-width="0.8"/>')
+                svg.append(f'<line x1="{xp:.1f}" y1="{mt}" x2="{xp:.1f}" y2="{mt + ph_sub}f" stroke="{_C.hairline}" stroke-dasharray="2,2" stroke-width="0.8"/>')
+                svg.append(f'<line x1="{xp:.1f}" y1="{mt + ph_sub + 12}" x2="{xp:.1f}" y2="{mt + 2 * ph_sub + 12}f" stroke="{_C.hairline}" stroke-dasharray="2,2" stroke-width="0.8"/>')
                 lbl = f"10^{dec}" if dec != 0 else "1"
-                svg.append(f'<text x="{xp:.1f}" y="{mt + 2 * ph_sub + 24:.1f}" fill="#9aa0a6" font-size="8" text-anchor="middle">{lbl}</text>')
+                svg.append(f'<text x="{xp:.1f}" y="{mt + 2 * ph_sub + 24:.1f}f" fill="{_C.secondary}" font-size="8" text-anchor="middle">{lbl}</text>')
 
     mag_pts = " ".join(f"{sx(f):.1f},{sy_mag(db):.1f}" for f, db in zip(freqs, mag_db))
-    svg.append(f'<polyline points="{mag_pts}" fill="none" stroke="#1a73e8" stroke-width="2"/>')
+    svg.append(f'<polyline points="{mag_pts}f" fill="none" stroke="{_C.accent}" stroke-width="2"/>')
 
     pha_pts = " ".join(f"{sx(f):.1f},{sy_pha(deg):.1f}" for f, deg in zip(freqs, phase_deg))
-    svg.append(f'<polyline points="{pha_pts}" fill="none" stroke="#0f9d58" stroke-width="1.8"/>')
+    svg.append(f'<polyline points="{pha_pts}f" fill="none" stroke="{_C.success_ink}" stroke-width="1.8"/>')
 
     svg.append("</svg>")
     return "\n".join(svg)
@@ -2248,54 +2249,54 @@ def export_radar_correlation_svg(
 
     if threshold is not None:
         det_txt = f"Detección: τ = {peak_delay} (SNR Alto)" if peak_val >= threshold else "Alerta: Señal Bajo Umbral"
-        det_col = "#0f9d58" if peak_val >= threshold else "#f4b400"
+        det_col = f"{_C.success_ink}" if peak_val >= threshold else f"{_C.warning_ink}"
     else:
         det_txt = f"Pico: τ = {peak_delay}"
-        det_col = "#1a73e8"
+        det_col = f"{_C.accent}"
 
     svg = [
-        f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} {height}" width="{width}" height="{height}" style="background:#1e1e24; font-family:sans-serif;">',
-        f'<rect x="0.5" y="0.5" width="{width - 1.0:.1f}" height="{height - 1.0:.1f}" rx="6" fill="#1e1e24" stroke="#3c4043"/>',
-        f'<text x="12" y="22" fill="#e8eaed" font-size="12" font-weight="bold">{title}</text>',
-        f'<rect x="{width - 225}" y="8" width="215" height="18" rx="4" fill="#16161a" stroke="#3c4043"/>',
+        f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} {height}" width="{width}" height="{height}f" style="background:{_C.card}; font-family:sans-serif;">',
+        f'<rect x="0.5" y="0.5" width="{width - 1.0:.1f}" height="{height - 1.0:.1f}f" rx="6" fill="{_C.card}" stroke="{_C.hairline}"/>',
+        f'<text x="12" y="22" fill="{_C.ink}" font-size="12" font-weight="bold">{title}</text>',
+        f'<rect x="{width - 225}f" y="8" width="215" height="18" rx="4" fill="{_C.ground}" stroke="{_C.hairline}"/>',
         f'<text x="{width - 117}" y="21" fill="{det_col}" font-size="8.5" font-weight="bold" text-anchor="middle">{det_txt}</text>',
-        f'<rect x="{ml}" y="{mt}" width="{pw}" height="{ph}" fill="#16161a" stroke="#3c4043" stroke-width="1"/>',
+        f'<rect x="{ml}" y="{mt}" width="{pw}" height="{ph}f" fill="{_C.ground}" stroke="{_C.hairline}" stroke-width="1"/>',
     ]
 
     # Y-axis ticks
     for i in range(4):
         c_val = min_c + i * (max_c - min_c) / 3.0
         yp = sy(c_val)
-        svg.append(f'<line x1="{ml}" y1="{yp:.1f}" x2="{ml + pw}" y2="{yp:.1f}" stroke="#3c4043" stroke-dasharray="2,2" stroke-width="0.8"/>')
-        svg.append(f'<text x="{ml - 6}" y="{yp + 3:.1f}" fill="#9aa0a6" font-size="8" text-anchor="end">{c_val:.2f}</text>')
+        svg.append(f'<line x1="{ml}" y1="{yp:.1f}" x2="{ml + pw}" y2="{yp:.1f}f" stroke="{_C.hairline}" stroke-dasharray="2,2" stroke-width="0.8"/>')
+        svg.append(f'<text x="{ml - 6}" y="{yp + 3:.1f}f" fill="{_C.secondary}" font-size="8" text-anchor="end">{c_val:.2f}</text>')
 
     # X-axis delay ticks
     step_t = max(1, (max_t - min_t) // 5)
     for t_val in range(min_t, max_t + 1, step_t):
         xp = sx(t_val)
-        svg.append(f'<line x1="{xp:.1f}" y1="{mt}" x2="{xp:.1f}" y2="{mt + ph}" stroke="#3c4043" stroke-dasharray="2,2" stroke-width="0.8"/>')
-        svg.append(f'<text x="{xp:.1f}" y="{mt + ph + 15:.1f}" fill="#9aa0a6" font-size="8" text-anchor="middle">{t_val}</text>')
+        svg.append(f'<line x1="{xp:.1f}" y1="{mt}" x2="{xp:.1f}" y2="{mt + ph}f" stroke="{_C.hairline}" stroke-dasharray="2,2" stroke-width="0.8"/>')
+        svg.append(f'<text x="{xp:.1f}" y="{mt + ph + 15:.1f}f" fill="{_C.secondary}" font-size="8" text-anchor="middle">{t_val}</text>')
 
     # Fill under curve
     pts_pairs = [f"{sx(t):.1f},{sy(c):.1f}" for t, c in zip(tau_samples, corr_values)]
     fill_pts = f"{ml:.1f},{sy(min_c):.1f} " + " ".join(pts_pairs) + f" {ml + pw:.1f},{sy(min_c):.1f}"
     svg.append(f'<polygon points="{fill_pts}" fill="rgba(15,157,88,0.2)"/>')
-    svg.append(f'<polyline points="{" ".join(pts_pairs)}" fill="none" stroke="#0f9d58" stroke-width="2"/>')
+    svg.append(f'<polyline points="{" ".join(pts_pairs)}f" fill="none" stroke="{_C.success_ink}" stroke-width="2"/>')
 
     if threshold is not None:
         y_th = sy(threshold)
-        svg.append(f'<line x1="{ml}" y1="{y_th:.1f}" x2="{ml + pw}" y2="{y_th:.1f}" stroke="#f4b400" stroke-dasharray="4,4" stroke-width="1.5"/>')
-        svg.append(f'<rect x="{ml + pw - 105}" y="{y_th - 16:.1f}" width="100" height="14" fill="#1e1e24" stroke="#f4b400" rx="2"/>')
-        svg.append(f'<text x="{ml + pw - 55}" y="{y_th - 5:.1f}" fill="#f4b400" font-size="7.5" font-weight="bold" text-anchor="middle">Umbral = {threshold:.2f}</text>')
+        svg.append(f'<line x1="{ml}" y1="{y_th:.1f}" x2="{ml + pw}" y2="{y_th:.1f}f" stroke="{_C.warning_ink}" stroke-dasharray="4,4" stroke-width="1.5"/>')
+        svg.append(f'<rect x="{ml + pw - 105}" y="{y_th - 16:.1f}f" width="100" height="14" fill="{_C.card}" stroke="{_C.warning_ink}" rx="2"/>')
+        svg.append(f'<text x="{ml + pw - 55}" y="{y_th - 5:.1f}f" fill="{_C.warning_ink}" font-size="7.5" font-weight="bold" text-anchor="middle">Umbral = {threshold:.2f}</text>')
 
     if peak_delay is not None and min_t <= peak_delay <= max_t:
         px, py = sx(peak_delay), sy(peak_val)
-        svg.append(f'<line x1="{px:.1f}" y1="{mt + ph}" x2="{px:.1f}" y2="{py:.1f}" stroke="#d93025" stroke-dasharray="3,3" stroke-width="1.5"/>')
-        svg.append(f'<circle cx="{px:.1f}" cy="{py:.1f}" r="7" fill="rgba(217,48,37,0.3)" stroke="#d93025" stroke-width="1"/>')
-        svg.append(f'<circle cx="{px:.1f}" cy="{py:.1f}" r="4" fill="#d93025"/>')
+        svg.append(f'<line x1="{px:.1f}" y1="{mt + ph}" x2="{px:.1f}" y2="{py:.1f}f" stroke="{_C.error_ink}" stroke-dasharray="3,3" stroke-width="1.5"/>')
+        svg.append(f'<circle cx="{px:.1f}" cy="{py:.1f}f" r="7" fill="rgba(217,48,37,0.3)" stroke="{_C.error_ink}" stroke-width="1"/>')
+        svg.append(f'<circle cx="{px:.1f}" cy="{py:.1f}f" r="4" fill="{_C.error_ink}"/>')
         tag_x = min(ml + pw - 135, max(ml, px + 8))
         svg.append(f'<rect x="{tag_x:.1f}" y="{py - 18:.1f}" width="130" height="16" fill="rgba(217,48,37,0.9)" rx="3"/>')
-        svg.append(f'<text x="{tag_x + 65:.1f}" y="{py - 6:.1f}" fill="#ffffff" font-size="8" font-weight="bold" text-anchor="middle">Objetivo: τ = {peak_delay} (r={peak_val:.2f})</text>')
+        svg.append(f'<text x="{tag_x + 65:.1f}" y="{py - 6:.1f}f" fill="{_C.accent_ink}" font-size="8" font-weight="bold" text-anchor="middle">Objetivo: τ = {peak_delay} (r={peak_val:.2f})</text>')
 
     svg.append("</svg>")
     return "\n".join(svg)
@@ -2327,36 +2328,36 @@ def export_windowed_spectrum_svg(
         return mt + ph - (clamped - min_db) / (max_db - min_db) * ph
 
     svg = [
-        f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} {height}" width="{width}" height="{height}" style="background:#1e1e24; font-family:sans-serif;">',
-        f'<rect x="0.5" y="0.5" width="{width - 1.0:.1f}" height="{height - 1.0:.1f}" rx="6" fill="#1e1e24" stroke="#3c4043"/>',
-        f'<text x="12" y="22" fill="#e8eaed" font-size="12" font-weight="bold">{title}</text>',
-        f'<rect x="{width - 215}" y="8" width="205" height="18" rx="4" fill="#16161a" stroke="#3c4043"/>',
-        f'<text x="{width - 112}" y="21" fill="#1a73e8" font-size="8.5" font-weight="bold" text-anchor="middle">Ventana: {window_name} ({abs(sidelobe_db):.1f} dB)</text>',
-        f'<rect x="{ml}" y="{mt}" width="{pw}" height="{ph}" fill="#16161a" stroke="#3c4043" stroke-width="1"/>',
+        f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} {height}" width="{width}" height="{height}f" style="background:{_C.card}; font-family:sans-serif;">',
+        f'<rect x="0.5" y="0.5" width="{width - 1.0:.1f}" height="{height - 1.0:.1f}f" rx="6" fill="{_C.card}" stroke="{_C.hairline}"/>',
+        f'<text x="12" y="22" fill="{_C.ink}" font-size="12" font-weight="bold">{title}</text>',
+        f'<rect x="{width - 215}f" y="8" width="205" height="18" rx="4" fill="{_C.ground}" stroke="{_C.hairline}"/>',
+        f'<text x="{width - 112}f" y="21" fill="{_C.accent}" font-size="8.5" font-weight="bold" text-anchor="middle">Ventana: {window_name} ({abs(sidelobe_db):.1f} dB)</text>',
+        f'<rect x="{ml}" y="{mt}" width="{pw}" height="{ph}f" fill="{_C.ground}" stroke="{_C.hairline}" stroke-width="1"/>',
     ]
 
     # Y-axis dB ticks
     for db_tick in (0.0, -20.0, -40.0, -60.0, -80.0):
         yp = sy(db_tick)
-        svg.append(f'<line x1="{ml}" y1="{yp:.1f}" x2="{ml + pw}" y2="{yp:.1f}" stroke="#3c4043" stroke-dasharray="2,2" stroke-width="0.8"/>')
-        svg.append(f'<text x="{ml - 6}" y="{yp + 3:.1f}" fill="#9aa0a6" font-size="8" text-anchor="end">{int(db_tick)}</text>')
+        svg.append(f'<line x1="{ml}" y1="{yp:.1f}" x2="{ml + pw}" y2="{yp:.1f}f" stroke="{_C.hairline}" stroke-dasharray="2,2" stroke-width="0.8"/>')
+        svg.append(f'<text x="{ml - 6}" y="{yp + 3:.1f}f" fill="{_C.secondary}" font-size="8" text-anchor="end">{int(db_tick)}</text>')
 
     # X-axis normalized frequency ticks
     for i in range(6):
         f_val = min_F + i * (max_F - min_F) / 5.0
         xp = sx(f_val)
-        svg.append(f'<line x1="{xp:.1f}" y1="{mt}" x2="{xp:.1f}" y2="{mt + ph}" stroke="#3c4043" stroke-dasharray="2,2" stroke-width="0.8"/>')
-        svg.append(f'<text x="{xp:.1f}" y="{mt + ph + 15:.1f}" fill="#9aa0a6" font-size="8" text-anchor="middle">{f_val:.2f}</text>')
+        svg.append(f'<line x1="{xp:.1f}" y1="{mt}" x2="{xp:.1f}" y2="{mt + ph}f" stroke="{_C.hairline}" stroke-dasharray="2,2" stroke-width="0.8"/>')
+        svg.append(f'<text x="{xp:.1f}" y="{mt + ph + 15:.1f}f" fill="{_C.secondary}" font-size="8" text-anchor="middle">{f_val:.2f}</text>')
 
     y_side = sy(sidelobe_db)
-    svg.append(f'<line x1="{ml}" y1="{y_side:.1f}" x2="{ml + pw}" y2="{y_side:.1f}" stroke="#ea4335" stroke-dasharray="4,4" stroke-width="1.5"/>')
+    svg.append(f'<line x1="{ml}" y1="{y_side:.1f}" x2="{ml + pw}" y2="{y_side:.1f}f" stroke="{_C.error_ink}" stroke-dasharray="4,4" stroke-width="1.5"/>')
     svg.append(f'<rect x="{ml + pw - 175}" y="{y_side - 16:.1f}" width="170" height="15" fill="rgba(234,67,53,0.85)" rx="3"/>')
-    svg.append(f'<text x="{ml + pw - 90}" y="{y_side - 5:.1f}" fill="#ffffff" font-size="7.5" font-weight="bold" text-anchor="middle">1er Lóbulo: {sidelobe_db:.1f} dB ({window_name})</text>')
+    svg.append(f'<text x="{ml + pw - 90}" y="{y_side - 5:.1f}f" fill="{_C.accent_ink}" font-size="7.5" font-weight="bold" text-anchor="middle">1er Lóbulo: {sidelobe_db:.1f} dB ({window_name})</text>')
 
     pts_pairs = [f"{sx(f):.1f},{sy(db):.1f}" for f, db in zip(freqs_F, mag_db)]
     fill_pts = f"{ml:.1f},{sy(min_db):.1f} " + " ".join(pts_pairs) + f" {ml + pw:.1f},{sy(min_db):.1f}"
     svg.append(f'<polygon points="{fill_pts}" fill="rgba(26,115,232,0.18)"/>')
-    svg.append(f'<polyline points="{" ".join(pts_pairs)}" fill="none" stroke="#1a73e8" stroke-width="2"/>')
+    svg.append(f'<polyline points="{" ".join(pts_pairs)}f" fill="none" stroke="{_C.accent}" stroke-width="2"/>')
     svg.append("</svg>")
     return "\n".join(svg)
 
@@ -2389,31 +2390,31 @@ def export_quantization_svg(
         return (mt + ph_sub + gap + ph_sub) - (e + e_lim) / (2.0 * e_lim) * ph_sub
 
     svg = [
-        f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} {height}" width="{width}" height="{height}" style="background:#1e1e24; font-family:sans-serif;">',
-        f'<rect x="0.5" y="0.5" width="{width - 1.0:.1f}" height="{height - 1.0:.1f}" rx="6" fill="#1e1e24" stroke="#3c4043"/>',
-        f'<text x="12" y="22" fill="#e8eaed" font-size="12" font-weight="bold">{title}</text>',
-        f'<rect x="{width - 250}" y="8" width="240" height="18" rx="4" fill="#16161a" stroke="#3c4043"/>',
-        f'<text x="{width - 130}" y="21" fill="#1a73e8" font-size="8.5" font-weight="bold" text-anchor="middle">B={num_bits} bits | Δ={delta:.3f}V | SQNR≈{sqnr_db:.1f} dB</text>',
-        f'<rect x="{ml}" y="{mt}" width="{pw}" height="{ph_sub}" fill="#16161a" stroke="#3c4043" stroke-width="1"/>',
-        f'<rect x="{ml}" y="{mt + ph_sub + gap}" width="{pw}" height="{ph_sub}" fill="#16161a" stroke="#3c4043" stroke-width="1"/>',
-        f'<text x="{ml + 6}" y="{mt + 14}" fill="#1a73e8" font-size="8" font-weight="bold">Q(x) [Escalón ADC]</text>',
-        f'<text x="{ml + 6}" y="{mt + ph_sub + gap + 14}" fill="#ea4335" font-size="8" font-weight="bold">e(x) = Q(x) - x [Error]</text>',
+        f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} {height}" width="{width}" height="{height}f" style="background:{_C.card}; font-family:sans-serif;">',
+        f'<rect x="0.5" y="0.5" width="{width - 1.0:.1f}" height="{height - 1.0:.1f}f" rx="6" fill="{_C.card}" stroke="{_C.hairline}"/>',
+        f'<text x="12" y="22" fill="{_C.ink}" font-size="12" font-weight="bold">{title}</text>',
+        f'<rect x="{width - 250}f" y="8" width="240" height="18" rx="4" fill="{_C.ground}" stroke="{_C.hairline}"/>',
+        f'<text x="{width - 130}f" y="21" fill="{_C.accent}" font-size="8.5" font-weight="bold" text-anchor="middle">B={num_bits} bits | Δ={delta:.3f}V | SQNR≈{sqnr_db:.1f} dB</text>',
+        f'<rect x="{ml}" y="{mt}" width="{pw}" height="{ph_sub}f" fill="{_C.ground}" stroke="{_C.hairline}" stroke-width="1"/>',
+        f'<rect x="{ml}" y="{mt + ph_sub + gap}" width="{pw}" height="{ph_sub}f" fill="{_C.ground}" stroke="{_C.hairline}" stroke-width="1"/>',
+        f'<text x="{ml + 6}" y="{mt + 14}f" fill="{_C.accent}" font-size="8" font-weight="bold">Q(x) [Escalón ADC]</text>',
+        f'<text x="{ml + 6}" y="{mt + ph_sub + gap + 14}f" fill="{_C.error_ink}" font-size="8" font-weight="bold">e(x) = Q(x) - x [Error]</text>',
     ]
 
     # Y-axis ticks for Q(x)
     for y_val, lbl in [(v_max, f"+{v_max:.1f}"), (0.0, "0"), (-v_max, f"-{v_max:.1f}")]:
         yp = sy_q(y_val)
-        svg.append(f'<line x1="{ml}" y1="{yp:.1f}" x2="{ml + pw}" y2="{yp:.1f}" stroke="#3c4043" stroke-dasharray="2,2" stroke-width="0.8"/>')
-        svg.append(f'<text x="{ml - 6}" y="{yp + 3:.1f}" fill="#9aa0a6" font-size="8" text-anchor="end">{lbl}</text>')
+        svg.append(f'<line x1="{ml}" y1="{yp:.1f}" x2="{ml + pw}" y2="{yp:.1f}f" stroke="{_C.hairline}" stroke-dasharray="2,2" stroke-width="0.8"/>')
+        svg.append(f'<text x="{ml - 6}" y="{yp + 3:.1f}f" fill="{_C.secondary}" font-size="8" text-anchor="end">{lbl}</text>')
 
     # Y-axis ticks for e(x)
     for e_val, lbl in [(delta / 2.0, "+Δ/2"), (0.0, "0"), (-delta / 2.0, "-Δ/2")]:
         yp = sy_e(e_val)
-        svg.append(f'<line x1="{ml}" y1="{yp:.1f}" x2="{ml + pw}" y2="{yp:.1f}" stroke="#3c4043" stroke-dasharray="2,2" stroke-width="0.8"/>')
-        svg.append(f'<text x="{ml - 6}" y="{yp + 3:.1f}" fill="#9aa0a6" font-size="8" text-anchor="end">{lbl}</text>')
+        svg.append(f'<line x1="{ml}" y1="{yp:.1f}" x2="{ml + pw}" y2="{yp:.1f}f" stroke="{_C.hairline}" stroke-dasharray="2,2" stroke-width="0.8"/>')
+        svg.append(f'<text x="{ml - 6}" y="{yp + 3:.1f}f" fill="{_C.secondary}" font-size="8" text-anchor="end">{lbl}</text>')
 
     # Diagonal y = x reference
-    svg.append(f'<line x1="{sx(x_min):.1f}" y1="{sy_q(x_min):.1f}" x2="{sx(x_max):.1f}" y2="{sy_q(x_max):.1f}" stroke="#5f6368" stroke-dasharray="3,3"/>')
+    svg.append(f'<line x1="{sx(x_min):.1f}" y1="{sy_q(x_min):.1f}" x2="{sx(x_max):.1f}" y2="{sy_q(x_max):.1f}f" stroke="{_C.secondary}" stroke-dasharray="3,3"/>')
 
     pts_q = []
     pts_e = []
@@ -2424,8 +2425,8 @@ def export_quantization_svg(
         pts_q.append(f"{sx(x):.1f},{sy_q(y_q):.1f}")
         pts_e.append(f"{sx(x):.1f},{sy_e(y_q - x):.1f}")
 
-    svg.append(f'<polyline points="{" ".join(pts_q)}" fill="none" stroke="#1a73e8" stroke-width="2"/>')
-    svg.append(f'<polyline points="{" ".join(pts_e)}" fill="none" stroke="#ea4335" stroke-width="1.8"/>')
+    svg.append(f'<polyline points="{" ".join(pts_q)}f" fill="none" stroke="{_C.accent}" stroke-width="2"/>')
+    svg.append(f'<polyline points="{" ".join(pts_e)}f" fill="none" stroke="{_C.error_ink}" stroke-width="1.8"/>')
 
     svg.append("</svg>")
     return "\n".join(svg)
@@ -2451,16 +2452,16 @@ def export_fdm_spectrum_svg(
 
     y0 = mt + ph
     svg = [
-        f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} {height}" width="{width}" height="{height}" style="background:#1e1e24; font-family:sans-serif;">',
-        f'<rect x="0.5" y="0.5" width="{width - 1.0:.1f}" height="{height - 1.0:.1f}" rx="6" fill="#1e1e24" stroke="#3c4043"/>',
-        f'<text x="12" y="22" fill="#e8eaed" font-size="12" font-weight="bold">{title}</text>',
-        f'<rect x="{width - 215}" y="8" width="205" height="18" rx="4" fill="#16161a" stroke="#3c4043"/>',
-        f'<text x="{width - 112}" y="21" fill="#0f9d58" font-size="8.5" font-weight="bold" text-anchor="middle">FDM: {len(channels)} Canales Activos</text>',
-        f'<rect x="{ml}" y="{mt}" width="{pw}" height="{ph}" fill="#16161a" stroke="#3c4043" stroke-width="1"/>',
-        f'<line x1="{ml}" y1="{y0:.1f}" x2="{ml + pw}" y2="{y0:.1f}" stroke="#5f6368" stroke-width="1.2"/>',
+        f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} {height}" width="{width}" height="{height}f" style="background:{_C.card}; font-family:sans-serif;">',
+        f'<rect x="0.5" y="0.5" width="{width - 1.0:.1f}" height="{height - 1.0:.1f}f" rx="6" fill="{_C.card}" stroke="{_C.hairline}"/>',
+        f'<text x="12" y="22" fill="{_C.ink}" font-size="12" font-weight="bold">{title}</text>',
+        f'<rect x="{width - 215}f" y="8" width="205" height="18" rx="4" fill="{_C.ground}" stroke="{_C.hairline}"/>',
+        f'<text x="{width - 112}f" y="21" fill="{_C.success_ink}" font-size="8.5" font-weight="bold" text-anchor="middle">FDM: {len(channels)} Canales Activos</text>',
+        f'<rect x="{ml}" y="{mt}" width="{pw}" height="{ph}f" fill="{_C.ground}" stroke="{_C.hairline}" stroke-width="1"/>',
+        f'<line x1="{ml}" y1="{y0:.1f}" x2="{ml + pw}" y2="{y0:.1f}f" stroke="{_C.secondary}" stroke-width="1.2"/>',
     ]
 
-    colors = ["#1a73e8", "#0f9d58", "#f4b400", "#ab47bc"]
+    colors = [f"{_C.accent}", f"{_C.success_ink}", f"{_C.warning_ink}", f"{_C.series2}"]
     for i, (name, fc, B) in enumerate(channels):
         c = colors[i % len(colors)]
         p1 = f"{sx(fc - B / 2.0):.1f},{y0:.1f}"
@@ -2469,7 +2470,7 @@ def export_fdm_spectrum_svg(
         svg.append(f'<polygon points="{p1} {p2} {p3}" fill="{c}" fill-opacity="0.3" stroke="{c}" stroke-width="2"/>')
         svg.append(f'<line x1="{sx(fc):.1f}" y1="{mt + 20:.1f}" x2="{sx(fc):.1f}" y2="{y0:.1f}" stroke="{c}" stroke-dasharray="2,2"/>')
         svg.append(f'<text x="{sx(fc):.1f}" y="{mt + 15:.1f}" fill="{c}" font-size="9" font-weight="bold" text-anchor="middle">{name}</text>')
-        svg.append(f'<text x="{sx(fc):.1f}" y="{y0 + 15:.1f}" fill="#9aa0a6" font-size="7.5" text-anchor="middle">fc={fc:.1f}</text>')
+        svg.append(f'<text x="{sx(fc):.1f}" y="{y0 + 15:.1f}f" fill="{_C.secondary}" font-size="7.5" text-anchor="middle">fc={fc:.1f}</text>')
 
     svg.append("</svg>")
     return "\n".join(svg)
@@ -2500,27 +2501,27 @@ def export_convolution_regimes_svg(
         return mt + ph - (y - min_y) / (max_y - min_y) * ph
 
     svg = [
-        f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} {height}" width="{width}" height="{height}" style="background:#1e1e24; font-family:sans-serif;">',
-        f'<rect x="0.5" y="0.5" width="{width - 1.0:.1f}" height="{height - 1.0:.1f}" rx="6" fill="#1e1e24" stroke="#3c4043"/>',
-        f'<text x="12" y="22" fill="#e8eaed" font-size="12" font-weight="bold">{title}</text>',
-        f'<rect x="{width - 215}" y="8" width="205" height="18" rx="4" fill="#16161a" stroke="#3c4043"/>',
-        f'<text x="{width - 112}" y="21" fill="#1a73e8" font-size="8.5" font-weight="bold" text-anchor="middle">Regímenes: {len(regimes)} | y_máx = {max_val:.2f}</text>',
-        f'<rect x="{ml}" y="{mt}" width="{pw}" height="{ph}" fill="#16161a" stroke="#3c4043" stroke-width="1"/>',
+        f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} {height}" width="{width}" height="{height}f" style="background:{_C.card}; font-family:sans-serif;">',
+        f'<rect x="0.5" y="0.5" width="{width - 1.0:.1f}" height="{height - 1.0:.1f}f" rx="6" fill="{_C.card}" stroke="{_C.hairline}"/>',
+        f'<text x="12" y="22" fill="{_C.ink}" font-size="12" font-weight="bold">{title}</text>',
+        f'<rect x="{width - 215}f" y="8" width="205" height="18" rx="4" fill="{_C.ground}" stroke="{_C.hairline}"/>',
+        f'<text x="{width - 112}f" y="21" fill="{_C.accent}" font-size="8.5" font-weight="bold" text-anchor="middle">Regímenes: {len(regimes)} | y_máx = {max_val:.2f}</text>',
+        f'<rect x="{ml}" y="{mt}" width="{pw}" height="{ph}f" fill="{_C.ground}" stroke="{_C.hairline}" stroke-width="1"/>',
     ]
 
     # Y-axis ticks
     for i in range(4):
         y_val = min_y + i * (max_y - min_y) / 3.0
         yp = sy(y_val)
-        svg.append(f'<line x1="{ml}" y1="{yp:.1f}" x2="{ml + pw}" y2="{yp:.1f}" stroke="#3c4043" stroke-dasharray="2,2" stroke-width="0.8"/>')
-        svg.append(f'<text x="{ml - 6}" y="{yp + 3:.1f}" fill="#9aa0a6" font-size="8" text-anchor="end">{y_val:.2f}</text>')
+        svg.append(f'<line x1="{ml}" y1="{yp:.1f}" x2="{ml + pw}" y2="{yp:.1f}f" stroke="{_C.hairline}" stroke-dasharray="2,2" stroke-width="0.8"/>')
+        svg.append(f'<text x="{ml - 6}" y="{yp + 3:.1f}f" fill="{_C.secondary}" font-size="8" text-anchor="end">{y_val:.2f}</text>')
 
     # X-axis ticks
     for i in range(5):
         t_val = min_t + i * (max_t - min_t) / 4.0
         xp = sx(t_val)
-        svg.append(f'<line x1="{xp:.1f}" y1="{mt}" x2="{xp:.1f}" y2="{mt + ph}" stroke="#3c4043" stroke-dasharray="2,2" stroke-width="0.8"/>')
-        svg.append(f'<text x="{xp:.1f}" y="{mt + ph + 15:.1f}" fill="#9aa0a6" font-size="8" text-anchor="middle">{t_val:.2g}</text>')
+        svg.append(f'<line x1="{xp:.1f}" y1="{mt}" x2="{xp:.1f}" y2="{mt + ph}f" stroke="{_C.hairline}" stroke-dasharray="2,2" stroke-width="0.8"/>')
+        svg.append(f'<text x="{xp:.1f}" y="{mt + ph + 15:.1f}f" fill="{_C.secondary}" font-size="8" text-anchor="middle">{t_val:.2g}</text>')
 
     reg_colors = ["rgba(26,115,232,0.18)", "rgba(15,157,88,0.18)", "rgba(244,180,0,0.18)", "rgba(171,71,188,0.18)"]
     for i, reg in enumerate(regimes):
@@ -2528,13 +2529,13 @@ def export_convolution_regimes_svg(
         rx, rw = sx(t_start), sx(t_end) - sx(t_start)
         reg_name = reg.get("name", f"Régimen {i+1}")
         svg.append(f'<rect x="{rx:.1f}" y="{mt}" width="{rw:.1f}" height="{ph}" fill="{reg_colors[i % len(reg_colors)]}"/>')
-        svg.append(f'<line x1="{rx:.1f}" y1="{mt}" x2="{rx:.1f}" y2="{mt + ph}" stroke="#5f6368" stroke-dasharray="3,3"/>')
-        svg.append(f'<text x="{rx + rw / 2.0:.1f}" y="{mt + 14:.1f}" fill="#e8eaed" font-size="7.5" font-weight="bold" text-anchor="middle">{reg_name}</text>')
+        svg.append(f'<line x1="{rx:.1f}" y1="{mt}" x2="{rx:.1f}" y2="{mt + ph}f" stroke="{_C.secondary}" stroke-dasharray="3,3"/>')
+        svg.append(f'<text x="{rx + rw / 2.0:.1f}" y="{mt + 14:.1f}f" fill="{_C.ink}" font-size="7.5" font-weight="bold" text-anchor="middle">{reg_name}</text>')
 
     pts_pairs = [f"{sx(t):.1f},{sy(y):.1f}" for t, y in zip(t_vals, y_vals)]
     fill_pts = f"{ml:.1f},{sy(min_y):.1f} " + " ".join(pts_pairs) + f" {ml + pw:.1f},{sy(min_y):.1f}"
     svg.append(f'<polygon points="{fill_pts}" fill="rgba(26,115,232,0.18)"/>')
-    svg.append(f'<polyline points="{" ".join(pts_pairs)}" fill="none" stroke="#1a73e8" stroke-width="2.2"/>')
+    svg.append(f'<polyline points="{" ".join(pts_pairs)}f" fill="none" stroke="{_C.accent}" stroke-width="2.2"/>')
     svg.append("</svg>")
     return "\n".join(svg)
 
@@ -2561,11 +2562,11 @@ def export_spectrogram_svg(
     cell_w, cell_h = pw / float(nt), ph / float(nf)
 
     svg = [
-        f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} {height}" width="{width}" height="{height}" style="background:#1e1e24; font-family:sans-serif;">',
-        f'<rect x="0.5" y="0.5" width="{width - 1.0:.1f}" height="{height - 1.0:.1f}" rx="6" fill="#1e1e24" stroke="#3c4043"/>',
-        f'<text x="12" y="22" fill="#e8eaed" font-size="12" font-weight="bold">{title}</text>',
-        f'<rect x="{width - 215}" y="8" width="205" height="18" rx="4" fill="#16161a" stroke="#3c4043"/>',
-        f'<text x="{width - 112}" y="21" fill="#1a73e8" font-size="8.5" font-weight="bold" text-anchor="middle">Malla STFT: {nt}×{nf} (Inferno)</text>',
+        f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} {height}" width="{width}" height="{height}f" style="background:{_C.card}; font-family:sans-serif;">',
+        f'<rect x="0.5" y="0.5" width="{width - 1.0:.1f}" height="{height - 1.0:.1f}f" rx="6" fill="{_C.card}" stroke="{_C.hairline}"/>',
+        f'<text x="12" y="22" fill="{_C.ink}" font-size="12" font-weight="bold">{title}</text>',
+        f'<rect x="{width - 215}f" y="8" width="205" height="18" rx="4" fill="{_C.ground}" stroke="{_C.hairline}"/>',
+        f'<text x="{width - 112}f" y="21" fill="{_C.accent}" font-size="8.5" font-weight="bold" text-anchor="middle">Malla STFT: {nt}×{nf} (Inferno)</text>',
     ]
 
     min_db, max_db = -80.0, 0.0
@@ -2579,7 +2580,7 @@ def export_spectrogram_svg(
             x_pos = ml + c * cell_w
             svg.append(f'<rect x="{x_pos:.1f}" y="{y_pos:.1f}" width="{cell_w + 0.5:.1f}" height="{cell_h + 0.5:.1f}" fill="{hex_col}"/>')
 
-    svg.append(f'<rect x="{ml}" y="{mt}" width="{pw}" height="{ph}" fill="none" stroke="#3c4043" stroke-width="1"/>')
+    svg.append(f'<rect x="{ml}" y="{mt}" width="{pw}" height="{ph}f" fill="none" stroke="{_C.hairline}" stroke-width="1"/>')
 
     # Colorbar on right
     cbar_x = ml + pw + 8
@@ -2589,14 +2590,14 @@ def export_spectrogram_svg(
         col = _colormap_inferno(frac)
         hex_col = f"#{col.red():02x}{col.green():02x}{col.blue():02x}"
         svg.append(f'<line x1="{cbar_x}" y1="{mt + y_pix}" x2="{cbar_x + cbar_w}" y2="{mt + y_pix}" stroke="{hex_col}" stroke-width="1"/>')
-    svg.append(f'<rect x="{cbar_x}" y="{mt}" width="{cbar_w}" height="{ph}" fill="none" stroke="#3c4043" stroke-width="1"/>')
-    svg.append(f'<text x="{cbar_x + cbar_w / 2.0:.1f}" y="{mt - 4}" fill="#9aa0a6" font-size="7" font-weight="bold" text-anchor="middle">dB</text>')
+    svg.append(f'<rect x="{cbar_x}" y="{mt}" width="{cbar_w}" height="{ph}f" fill="none" stroke="{_C.hairline}" stroke-width="1"/>')
+    svg.append(f'<text x="{cbar_x + cbar_w / 2.0:.1f}" y="{mt - 4}f" fill="{_C.secondary}" font-size="7" font-weight="bold" text-anchor="middle">dB</text>')
 
     # Colorbar dB scale labels
     for db_val in (0.0, -20.0, -40.0, -60.0, -80.0):
         frac = (db_val - min_db) / (max_db - min_db)
         yp = mt + ph - frac * ph
-        svg.append(f'<text x="{cbar_x + cbar_w + 4}" y="{yp + 3:.1f}" fill="#9aa0a6" font-size="7">{int(db_val)}</text>')
+        svg.append(f'<text x="{cbar_x + cbar_w + 4}" y="{yp + 3:.1f}f" fill="{_C.secondary}" font-size="7">{int(db_val)}</text>')
 
     # Left Y-axis frequency labels
     min_f, max_f = min(freqs), max(freqs)
@@ -2604,14 +2605,14 @@ def export_spectrogram_svg(
         f_val = min_f + i * (max_f - min_f) / 4.0
         yp = mt + ph - i * ph / 4.0
         lbl = f"{f_val/1000.0:.1f}k" if max_f >= 1000.0 else f"{int(f_val)}"
-        svg.append(f'<text x="{ml - 6}" y="{yp + 3:.1f}" fill="#9aa0a6" font-size="8" text-anchor="end">{lbl}</text>')
+        svg.append(f'<text x="{ml - 6}" y="{yp + 3:.1f}f" fill="{_C.secondary}" font-size="8" text-anchor="end">{lbl}</text>')
 
     # Bottom X-axis time labels
     min_t, max_t = min(times), max(times)
     for i in range(5):
         t_val = min_t + i * (max_t - min_t) / 4.0
         xp = ml + i * pw / 4.0
-        svg.append(f'<text x="{xp:.1f}" y="{mt + ph + 15:.1f}" fill="#9aa0a6" font-size="8" text-anchor="middle">{t_val:.2g}s</text>')
+        svg.append(f'<text x="{xp:.1f}" y="{mt + ph + 15:.1f}f" fill="{_C.secondary}" font-size="8" text-anchor="middle">{t_val:.2g}s</text>')
 
     svg.append("</svg>")
     return "\n".join(svg)
@@ -4015,7 +4016,7 @@ class DTMFPowerPlotWidget(QWidget):
 
         # Status Badges
         if self.detected_key:
-            badge_color = QColor("#188038") if self.is_valid else QColor("#d93025")
+            badge_color = QColor(f"{_C.success_ink}") if self.is_valid else QColor(f"{_C.error_ink}")
             badge_text = f"TECLA: [ {self.detected_key} ] | Twist: {self.twist_db:+.1f} dB"
             p.setFont(QFont(p.font().family(), 8, QFont.Weight.Bold))
             p.setPen(badge_color)
@@ -4026,7 +4027,7 @@ class DTMFPowerPlotWidget(QWidget):
         ph = max(10, h - mt - mb)
 
         # Draw plot background
-        p.fillRect(QRectF(ml, mt, pw, ph), QColor("#16161a"))
+        p.fillRect(QRectF(ml, mt, pw, ph), QColor(f"{_C.ground}"))
         p.setPen(QPen(QColor(tk.hairline), 1))
         p.drawRect(QRectF(ml, mt, pw, ph))
 
@@ -4043,22 +4044,22 @@ class DTMFPowerPlotWidget(QWidget):
         # Threshold line
         th_y = mt + ph - (self.threshold / max_val) * ph
         if mt <= th_y <= mt + ph:
-            p.setPen(QPen(QColor("#f4b400"), 1, Qt.PenStyle.DashLine))
+            p.setPen(QPen(QColor(f"{_C.warning_ink}"), 1, Qt.PenStyle.DashLine))
             p.drawLine(QPointF(ml, th_y), QPointF(ml + pw, th_y))
             p.setFont(QFont(p.font().family(), 7))
-            p.setPen(QColor("#f4b400"))
+            p.setPen(QColor(f"{_C.warning_ink}"))
             p.drawText(QRectF(ml + 4, th_y - 12, 100, 12), int(Qt.AlignmentFlag.AlignLeft), "Umbral")
 
         # Group separator line
         sep_x = ml + pw / 2.0
-        p.setPen(QPen(QColor("#3c4043"), 1, Qt.PenStyle.DotLine))
+        p.setPen(QPen(QColor(f"{_C.hairline}"), 1, Qt.PenStyle.DotLine))
         p.drawLine(QPointF(sep_x, mt), QPointF(sep_x, mt + ph))
 
         # Labels for Groups
         p.setFont(QFont(p.font().family(), 7.5, QFont.Weight.Bold))
-        p.setPen(QColor("#8ab4f8"))
+        p.setPen(QColor(f"{_C.accent_text}"))
         p.drawText(QRectF(ml, mt + 2, pw / 2.0, 14), int(Qt.AlignmentFlag.AlignCenter), "Grupo Bajo (Filas)")
-        p.setPen(QColor("#81c995"))
+        p.setPen(QColor(f"{_C.success_ink}"))
         p.drawText(QRectF(sep_x, mt + 2, pw / 2.0, 14), int(Qt.AlignmentFlag.AlignCenter), "Grupo Alto (Columnas)")
 
         n_bars = 8
@@ -4072,11 +4073,11 @@ class DTMFPowerPlotWidget(QWidget):
 
             is_active = (i < 4 and f == best_low_f and mag >= self.threshold) or (i >= 4 and f == best_high_f and mag >= self.threshold)
             if is_active:
-                fill_col = QColor("#8ab4f8") if i < 4 else QColor("#81c995")
-                border_col = QColor("#ffffff")
+                fill_col = QColor(f"{_C.accent_text}") if i < 4 else QColor(f"{_C.success_ink}")
+                border_col = QColor(f"{_C.accent_ink}")
             else:
-                fill_col = QColor("#2b2c33")
-                border_col = QColor("#3c4043")
+                fill_col = QColor(f"{_C.field}")
+                border_col = QColor(f"{_C.hairline}")
 
             p.fillRect(QRectF(cx - bar_w / 2.0, by, bar_w, bar_h), fill_col)
             p.setPen(QPen(border_col, 1))
@@ -4085,12 +4086,12 @@ class DTMFPowerPlotWidget(QWidget):
             # Value text on top
             if mag > 0.005:
                 p.setFont(QFont(p.font().family(), 7))
-                p.setPen(QColor("#ffffff") if is_active else QColor("#9aa0a6"))
+                p.setPen(QColor(f"{_C.accent_ink}") if is_active else QColor(f"{_C.secondary}"))
                 p.drawText(QRectF(cx - col_w / 2.0, by - 12, col_w, 12), int(Qt.AlignmentFlag.AlignCenter), f"{mag:.3f}")
 
             # Frequency label below
             p.setFont(QFont(p.font().family(), 7.5))
-            p.setPen(QColor("#e8eaed") if is_active else QColor("#9aa0a6"))
+            p.setPen(QColor(f"{_C.ink}") if is_active else QColor(f"{_C.secondary}"))
             p.drawText(QRectF(cx - col_w / 2.0, mt + ph + 4, col_w, 14), int(Qt.AlignmentFlag.AlignCenter), f"{int(f)}")
 
 
@@ -4146,24 +4147,24 @@ class AudioOscilloscopeWidget(QWidget):
         ph = max(10, h - mt - mb)
 
         # Dark grid background
-        p.fillRect(QRectF(ml, mt, pw, ph), QColor("#0d0e12"))
+        p.fillRect(QRectF(ml, mt, pw, ph), QColor(f"{_C.ground}"))
         p.setPen(QPen(QColor(tk.hairline), 1))
         p.drawRect(QRectF(ml, mt, pw, ph))
 
         # Center line y = 0
         mid_y = mt + ph / 2.0
-        p.setPen(QPen(QColor("#3c4043"), 1, Qt.PenStyle.DashLine))
+        p.setPen(QPen(QColor(f"{_C.hairline}"), 1, Qt.PenStyle.DashLine))
         p.drawLine(QPointF(ml, mid_y), QPointF(ml + pw, mid_y))
 
         # Clipping lines +/- 1.0
         top_clip_y = mt + 4
         bot_clip_y = mt + ph - 4
-        p.setPen(QPen(QColor("#5f6368"), 1, Qt.PenStyle.DotLine))
+        p.setPen(QPen(QColor(f"{_C.secondary}"), 1, Qt.PenStyle.DotLine))
         p.drawLine(QPointF(ml, top_clip_y), QPointF(ml + pw, top_clip_y))
         p.drawLine(QPointF(ml, bot_clip_y), QPointF(ml + pw, bot_clip_y))
 
         p.setFont(QFont(p.font().family(), 7))
-        p.setPen(QColor("#9aa0a6"))
+        p.setPen(QColor(f"{_C.secondary}"))
         p.drawText(QRectF(ml - 38, mt, 32, 12), int(Qt.AlignmentFlag.AlignRight), "+1.0")
         p.drawText(QRectF(ml - 38, mid_y - 6, 32, 12), int(Qt.AlignmentFlag.AlignRight), "0.0")
         p.drawText(QRectF(ml - 38, mt + ph - 12, 32, 12), int(Qt.AlignmentFlag.AlignRight), "-1.0")
@@ -4172,7 +4173,7 @@ class AudioOscilloscopeWidget(QWidget):
         samples_to_show = self.proc_samples if self.proc_samples else self.orig_samples
         if not samples_to_show:
             p.setFont(QFont(p.font().family(), 8))
-            p.setPen(QColor("#9aa0a6"))
+            p.setPen(QColor(f"{_C.secondary}"))
             p.drawText(QRectF(ml, mt, pw, ph), int(Qt.AlignmentFlag.AlignCenter), "No hay señal de audio cargada.")
             return
 
@@ -4191,8 +4192,8 @@ class AudioOscilloscopeWidget(QWidget):
             for k in range(len(pts_orig) - 1):
                 p.drawLine(pts_orig[k], pts_orig[k + 1])
 
-        # Draw primary trace (green #81c995 or blue #8ab4f8)
-        trace_col = QColor("#81c995") if self.proc_samples else QColor("#8ab4f8")
+        # Draw primary trace (success or accent colour)
+        trace_col = QColor(f"{_C.success_ink}") if self.proc_samples else QColor(f"{_C.accent_text}")
         p.setPen(QPen(trace_col, 1.5))
         pts_main = []
         for i in range(0, min(n_pts, disp_count * step), step):
@@ -4205,7 +4206,7 @@ class AudioOscilloscopeWidget(QWidget):
         # Duration label
         dur_ms = (n_pts / float(self.sample_rate)) * 1000.0
         p.setFont(QFont(p.font().family(), 7.5))
-        p.setPen(QColor("#9aa0a6"))
+        p.setPen(QColor(f"{_C.secondary}"))
         p.drawText(QRectF(ml + pw - 120, mt + ph + 4, 116, 14), int(Qt.AlignmentFlag.AlignRight), f"Duración: {dur_ms:.1f} ms")
 
 
@@ -4310,14 +4311,14 @@ class AudioSpectrumPlotWidget(QWidget):
             if self.thd_pct is not None:
                 callout += f" | THD: {self.thd_pct:.2f}%"
             p.setFont(QFont(p.font().family(), 8, QFont.Weight.Bold))
-            p.setPen(QColor("#8ab4f8"))
+            p.setPen(QColor(f"{_C.accent_text}"))
             p.drawText(QRectF(w - 220, 6, 208, 22), int(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter), callout)
 
         ml, mr, mt, mb = 45, 20, 32, 24
         pw = max(10, w - ml - mr)
         ph = max(10, h - mt - mb)
 
-        p.fillRect(QRectF(ml, mt, pw, ph), QColor("#121318"))
+        p.fillRect(QRectF(ml, mt, pw, ph), QColor(f"{_C.ground}"))
         p.setPen(QPen(QColor(tk.hairline), 1))
         p.drawRect(QRectF(ml, mt, pw, ph))
 
@@ -4325,9 +4326,9 @@ class AudioSpectrumPlotWidget(QWidget):
         p.setFont(QFont(p.font().family(), 7))
         for db in grid_dbs:
             gy = mt + ((-db) / 100.0) * ph
-            p.setPen(QPen(QColor("#2c2d33"), 1, Qt.PenStyle.DashLine))
+            p.setPen(QPen(QColor(f"{_C.field}"), 1, Qt.PenStyle.DashLine))
             p.drawLine(QPointF(ml, gy), QPointF(ml + pw, gy))
-            p.setPen(QColor("#9aa0a6"))
+            p.setPen(QColor(f"{_C.secondary}"))
             p.drawText(QRectF(ml - 38, gy - 6, 32, 12), int(Qt.AlignmentFlag.AlignRight), f"{int(db)}")
 
         if not self.freqs or not self.mags_db:
@@ -4351,13 +4352,13 @@ class AudioSpectrumPlotWidget(QWidget):
 
         # Curve stroke
         p.setBrush(Qt.BrushStyle.NoBrush)
-        p.setPen(QPen(QColor("#8ab4f8"), 1.8))
+        p.setPen(QPen(QColor(f"{_C.accent_text}"), 1.8))
         for k in range(len(line_pts) - 1):
             p.drawLine(line_pts[k], line_pts[k + 1])
 
         # Frequency axis labels
         p.setFont(QFont(p.font().family(), 7.5))
-        p.setPen(QColor("#9aa0a6"))
+        p.setPen(QColor(f"{_C.secondary}"))
         p.drawText(QRectF(ml, mt + ph + 4, 60, 14), int(Qt.AlignmentFlag.AlignLeft), "0 Hz")
         p.drawText(QRectF(ml + pw / 2.0 - 40, mt + ph + 4, 80, 14), int(Qt.AlignmentFlag.AlignCenter), f"{int(nyquist/2)} Hz")
         p.drawText(QRectF(ml + pw - 90, mt + ph + 4, 86, 14), int(Qt.AlignmentFlag.AlignRight), f"Nyquist {int(nyquist)} Hz")
@@ -4414,14 +4415,14 @@ class HarmonicBarPlotWidget(QWidget):
 
         # Callout: fundamental frequency f0 and Parseval power
         p.setFont(QFont(p.font().family(), 8, QFont.Weight.Bold))
-        p.setPen(QColor("#8ab4f8"))
+        p.setPen(QColor(f"{_C.accent_text}"))
         p.drawText(QRectF(w - 240, 6, 228, 22), int(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter), f"f0 = {self.f0:.1f} Hz | P_total = {self.total_energy:.3f} W")
 
         ml, mr, mt, mb = 45, 20, 32, 28
         pw = max(10, w - ml - mr)
         ph = max(10, h - mt - mb)
 
-        p.fillRect(QRectF(ml, mt, pw, ph), QColor("#121318"))
+        p.fillRect(QRectF(ml, mt, pw, ph), QColor(f"{_C.ground}"))
         p.setPen(QPen(QColor(tk.hairline), 1))
         p.drawRect(QRectF(ml, mt, pw, ph))
 
@@ -4437,9 +4438,9 @@ class HarmonicBarPlotWidget(QWidget):
         p.setFont(QFont(p.font().family(), 7))
         for frac in [0.25, 0.5, 0.75, 1.0]:
             gy = mt + ph - frac * ph
-            p.setPen(QPen(QColor("#2c2d33"), 1, Qt.PenStyle.DashLine))
+            p.setPen(QPen(QColor(f"{_C.field}"), 1, Qt.PenStyle.DashLine))
             p.drawLine(QPointF(ml, gy), QPointF(ml + pw, gy))
-            p.setPen(QColor("#9aa0a6"))
+            p.setPen(QColor(f"{_C.secondary}"))
             p.drawText(QRectF(ml - 38, gy - 6, 32, 12), int(Qt.AlignmentFlag.AlignRight), f"{frac * max_mag:.2f}")
 
         for i, (k, freq_hz, mag) in enumerate(self.harmonics):
@@ -4448,20 +4449,20 @@ class HarmonicBarPlotWidget(QWidget):
             by = mt + ph - bh
 
             # Alternate bar colors for odd/even harmonics
-            bar_color = QColor("#8ab4f8") if (k % 2 == 1) else QColor("#81c995")
+            bar_color = QColor(f"{_C.accent_text}") if (k % 2 == 1) else QColor(f"{_C.success_ink}")
             p.fillRect(QRectF(cx - bar_w / 2.0, by, bar_w, bh), bar_color)
-            p.setPen(QPen(QColor("#ffffff"), 0.8))
+            p.setPen(QPen(QColor(f"{_C.accent_ink}"), 0.8))
             p.drawRect(QRectF(cx - bar_w / 2.0, by, bar_w, bh))
 
             # Amplitude on top if bar is wide enough
             if col_w > 18 and mag > 0.05:
                 p.setFont(QFont(p.font().family(), 6.5))
-                p.setPen(QColor("#ffffff"))
+                p.setPen(QColor(f"{_C.accent_ink}"))
                 p.drawText(QRectF(cx - col_w / 2.0, by - 11, col_w, 10), int(Qt.AlignmentFlag.AlignCenter), f"{mag:.2f}")
 
             # Harmonic index label below
             p.setFont(QFont(p.font().family(), 7))
-            p.setPen(QColor("#9aa0a6"))
+            p.setPen(QColor(f"{_C.secondary}"))
             p.drawText(QRectF(cx - col_w / 2.0, mt + ph + 4, col_w, 14), int(Qt.AlignmentFlag.AlignCenter), f"{k}")
 
 
@@ -4532,7 +4533,7 @@ class GibbsOscilloscopeWidget(QWidget):
 
         # Badge: Overshoot percentage
         p.setFont(QFont(p.font().family(), 8, QFont.Weight.Bold))
-        badge_color = QColor("#f28b82") if self.overshoot_pct > 3.0 else QColor("#81c995")
+        badge_color = QColor(f"{_C.error_ink}") if self.overshoot_pct > 3.0 else QColor(f"{_C.success_ink}")
         p.setPen(badge_color)
         badge_txt = f"Sobreoscilación Gibbs: +{self.overshoot_pct:.2f}% (K = {self.num_harmonics_K})"
         p.drawText(QRectF(w - 280, 6, 268, 22), int(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter), badge_txt)
@@ -4541,7 +4542,7 @@ class GibbsOscilloscopeWidget(QWidget):
         pw = max(10, w - ml - mr)
         ph = max(10, h - mt - mb)
 
-        p.fillRect(QRectF(ml, mt, pw, ph), QColor("#0d0e12"))
+        p.fillRect(QRectF(ml, mt, pw, ph), QColor(f"{_C.ground}"))
         p.setPen(QPen(QColor(tk.hairline), 1))
         p.drawRect(QRectF(ml, mt, pw, ph))
 
@@ -4565,22 +4566,22 @@ class GibbsOscilloscopeWidget(QWidget):
 
         # Zero line & Plateau reference line
         y0_pos = sy(0.0)
-        p.setPen(QPen(QColor("#3c4043"), 1, Qt.PenStyle.DashLine))
+        p.setPen(QPen(QColor(f"{_C.hairline}"), 1, Qt.PenStyle.DashLine))
         p.drawLine(QPointF(ml, y0_pos), QPointF(ml + pw, y0_pos))
 
         yp_pos = sy(self.nominal_plateau)
-        p.setPen(QPen(QColor("#5f6368"), 1, Qt.PenStyle.DotLine))
+        p.setPen(QPen(QColor(f"{_C.secondary}"), 1, Qt.PenStyle.DotLine))
         p.drawLine(QPointF(ml, yp_pos), QPointF(ml + pw, yp_pos))
 
         p.setFont(QFont(p.font().family(), 7))
-        p.setPen(QColor("#9aa0a6"))
+        p.setPen(QColor(f"{_C.secondary}"))
         p.drawText(QRectF(ml + 4, yp_pos - 12, 100, 12), int(Qt.AlignmentFlag.AlignLeft), f"Meseta nominal (+{self.nominal_plateau:.2f})")
 
         # Theoretical Gibbs bound line (+8.95%)
         ygibbs = sy(self.nominal_plateau * 1.08949)
-        p.setPen(QPen(QColor("#f28b82"), 1, Qt.PenStyle.DashLine))
+        p.setPen(QPen(QColor(f"{_C.error_ink}"), 1, Qt.PenStyle.DashLine))
         p.drawLine(QPointF(ml, ygibbs), QPointF(ml + pw, ygibbs))
-        p.setPen(QColor("#f28b82"))
+        p.setPen(QColor(f"{_C.error_ink}"))
         p.drawText(QRectF(ml + pw - 150, ygibbs - 12, 146, 12), int(Qt.AlignmentFlag.AlignRight), "Límite Gibbs (+8.95%)")
 
         # 1. Ideal waveform (translucent gray/white dashed)
@@ -4590,15 +4591,15 @@ class GibbsOscilloscopeWidget(QWidget):
             for k in range(len(pts_id) - 1):
                 p.drawLine(pts_id[k], pts_id[k + 1])
 
-        # 2. Smoothed curve (green #81c995)
+        # 2. Smoothed curve (success colour)
         if self.y_smoothed:
-            p.setPen(QPen(QColor("#81c995"), 1.8))
+            p.setPen(QPen(QColor(f"{_C.success_ink}"), 1.8))
             pts_sm = [QPointF(sx(t), sy(y)) for t, y in zip(self.t_points, self.y_smoothed)]
             for k in range(len(pts_sm) - 1):
                 p.drawLine(pts_sm[k], pts_sm[k + 1])
 
-        # 3. Truncated curve with Gibbs ringing (cyan #8ab4f8)
-        p.setPen(QPen(QColor("#8ab4f8"), 2.0))
+        # 3. Truncated curve with Gibbs ringing (accent colour)
+        p.setPen(QPen(QColor(f"{_C.accent_text}"), 2.0))
         pts_tr = [QPointF(sx(t), sy(y)) for t, y in zip(self.t_points, self.y_truncated)]
         for k in range(len(pts_tr) - 1):
             p.drawLine(pts_tr[k], pts_tr[k + 1])
@@ -4607,11 +4608,11 @@ class GibbsOscilloscopeWidget(QWidget):
         if self.peak_t > 0:
             px = sx(self.peak_t)
             py = sy(self.peak_val)
-            p.setBrush(QBrush(QColor("#f28b82")))
-            p.setPen(QPen(QColor("#ffffff"), 1.5))
+            p.setBrush(QBrush(QColor(f"{_C.error_ink}")))
+            p.setPen(QPen(QColor(f"{_C.accent_ink}"), 1.5))
             p.drawEllipse(QPointF(px, py), 4.0, 4.0)
             p.setFont(QFont(p.font().family(), 7.5, QFont.Weight.Bold))
-            p.setPen(QColor("#f28b82"))
+            p.setPen(QColor(f"{_C.error_ink}"))
             p.drawText(QRectF(px + 6, py - 14, 110, 14), int(Qt.AlignmentFlag.AlignLeft), f"Pico: {self.peak_val:.3f}")
 
 
@@ -4655,28 +4656,28 @@ def export_constellation_svg(
     badge_x = width - bw - 12
 
     svg = [
-        f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} {height}" width="{width}" height="{height}" style="background:#1e1e24; font-family:sans-serif;">',
-        f'<rect x="0.5" y="0.5" width="{width - 1}" height="{height - 1}" rx="6" ry="6" fill="#1e1e24" stroke="#3c4043" stroke-width="1"/>',
-        f'<text x="12" y="22" fill="#e8eaed" font-size="11" font-weight="bold">Constel·lació I/Q: {modulation_kind}</text>',
-        f'<rect x="{badge_x}" y="8" width="{bw}" height="20" rx="4" ry="4" fill="#16161a" stroke="#3c4043" stroke-width="1"/>',
-        f'<text x="{badge_x + bw/2.0:.1f}" y="22" fill="#1a73e8" font-size="9" font-weight="bold" text-anchor="middle">{badge_txt}</text>',
-        f'<rect x="{plot_x:.1f}" y="{plot_y:.1f}" width="{side:.1f}" height="{side:.1f}" fill="#16161a" stroke="#3c4043" stroke-width="1"/>',
-        f'<line x1="{plot_x:.1f}" y1="{cy:.1f}" x2="{plot_x + side:.1f}" y2="{cy:.1f}" stroke="#5f6368" stroke-dasharray="3,3"/>',
-        f'<line x1="{cx:.1f}" y1="{plot_y:.1f}" x2="{cx:.1f}" y2="{plot_y + side:.1f}" stroke="#5f6368" stroke-dasharray="3,3"/>',
-        f'<circle cx="{cx:.1f}" cy="{cy:.1f}" r="{r_unit:.1f}" fill="none" stroke="#3c4043" stroke-dasharray="2,2"/>',
+        f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} {height}" width="{width}" height="{height}f" style="background:{_C.card}; font-family:sans-serif;">',
+        f'<rect x="0.5" y="0.5" width="{width - 1}" height="{height - 1}f" rx="6" ry="6" fill="{_C.card}" stroke="{_C.hairline}" stroke-width="1"/>',
+        f'<text x="12" y="22" fill="{_C.ink}" font-size="11" font-weight="bold">Constel·lació I/Q: {modulation_kind}</text>',
+        f'<rect x="{badge_x}" y="8" width="{bw}f" height="20" rx="4" ry="4" fill="{_C.ground}" stroke="{_C.hairline}" stroke-width="1"/>',
+        f'<text x="{badge_x + bw/2.0:.1f}f" y="22" fill="{_C.accent}" font-size="9" font-weight="bold" text-anchor="middle">{badge_txt}</text>',
+        f'<rect x="{plot_x:.1f}" y="{plot_y:.1f}" width="{side:.1f}" height="{side:.1f}f" fill="{_C.ground}" stroke="{_C.hairline}" stroke-width="1"/>',
+        f'<line x1="{plot_x:.1f}" y1="{cy:.1f}" x2="{plot_x + side:.1f}" y2="{cy:.1f}f" stroke="{_C.secondary}" stroke-dasharray="3,3"/>',
+        f'<line x1="{cx:.1f}" y1="{plot_y:.1f}" x2="{cx:.1f}" y2="{plot_y + side:.1f}f" stroke="{_C.secondary}" stroke-dasharray="3,3"/>',
+        f'<circle cx="{cx:.1f}" cy="{cy:.1f}" r="{r_unit:.1f}f" fill="none" stroke="{_C.hairline}" stroke-dasharray="2,2"/>',
     ]
 
     for tick_val in (-1.0, -0.5, 0.5, 1.0):
         if abs(tick_val) <= scale_val:
             tx = sx(tick_val)
             ty = sy(tick_val)
-            svg.append(f'<line x1="{tx:.1f}" y1="{cy - 3:.1f}" x2="{tx:.1f}" y2="{cy + 3:.1f}" stroke="#5f6368"/>')
-            svg.append(f'<text x="{tx:.1f}" y="{cy + 13:.1f}" fill="#9aa0a6" font-size="8" text-anchor="middle">{tick_val:+.1f}</text>')
-            svg.append(f'<line x1="{cx - 3:.1f}" y1="{ty:.1f}" x2="{cx + 3:.1f}" y2="{ty:.1f}" stroke="#5f6368"/>')
-            svg.append(f'<text x="{cx + 6:.1f}" y="{ty + 3:.1f}" fill="#9aa0a6" font-size="8" text-anchor="start">{tick_val:+.1f}</text>')
+            svg.append(f'<line x1="{tx:.1f}" y1="{cy - 3:.1f}" x2="{tx:.1f}" y2="{cy + 3:.1f}f" stroke="{_C.secondary}"/>')
+            svg.append(f'<text x="{tx:.1f}" y="{cy + 13:.1f}f" fill="{_C.secondary}" font-size="8" text-anchor="middle">{tick_val:+.1f}</text>')
+            svg.append(f'<line x1="{cx - 3:.1f}" y1="{ty:.1f}" x2="{cx + 3:.1f}" y2="{ty:.1f}f" stroke="{_C.secondary}"/>')
+            svg.append(f'<text x="{cx + 6:.1f}" y="{ty + 3:.1f}f" fill="{_C.secondary}" font-size="8" text-anchor="start">{tick_val:+.1f}</text>')
 
-    svg.append(f'<text x="{plot_x + side - 6:.1f}" y="{cy - 6:.1f}" fill="#9aa0a6" font-size="9" font-weight="bold" text-anchor="end">I</text>')
-    svg.append(f'<text x="{cx + 6:.1f}" y="{plot_y + 14:.1f}" fill="#9aa0a6" font-size="9" font-weight="bold" text-anchor="start">Q</text>')
+    svg.append(f'<text x="{plot_x + side - 6:.1f}" y="{cy - 6:.1f}f" fill="{_C.secondary}" font-size="9" font-weight="bold" text-anchor="end">I</text>')
+    svg.append(f'<text x="{cx + 6:.1f}" y="{plot_y + 14:.1f}f" fill="{_C.secondary}" font-size="9" font-weight="bold" text-anchor="start">Q</text>')
 
     mod_up = modulation_kind.upper()
     if "8-PSK" in mod_up or "PSK8" in mod_up:
@@ -4684,26 +4685,26 @@ def export_constellation_svg(
             ang = (2 * k + 1) * math.pi / 8.0
             rx = cx + math.cos(ang) * (side / 2.0)
             ry = cy - math.sin(ang) * (side / 2.0)
-            svg.append(f'<line x1="{cx:.1f}" y1="{cy:.1f}" x2="{rx:.1f}" y2="{ry:.1f}" stroke="#3c4043" stroke-dasharray="4,2"/>')
+            svg.append(f'<line x1="{cx:.1f}" y1="{cy:.1f}" x2="{rx:.1f}" y2="{ry:.1f}f" stroke="{_C.hairline}" stroke-dasharray="4,2"/>')
     elif "16-QAM" in mod_up or "QAM16" in mod_up:
         norm16 = 1.0 / math.sqrt(10.0)
         for b_val in [-2.0 * norm16, 2.0 * norm16]:
             bx = sx(b_val)
             by = sy(b_val)
-            svg.append(f'<line x1="{bx:.1f}" y1="{plot_y:.1f}" x2="{bx:.1f}" y2="{plot_y + side:.1f}" stroke="#3c4043" stroke-dasharray="3,2"/>')
-            svg.append(f'<line x1="{plot_x:.1f}" y1="{by:.1f}" x2="{plot_x + side:.1f}" y2="{by:.1f}" stroke="#3c4043" stroke-dasharray="3,2"/>')
+            svg.append(f'<line x1="{bx:.1f}" y1="{plot_y:.1f}" x2="{bx:.1f}" y2="{plot_y + side:.1f}f" stroke="{_C.hairline}" stroke-dasharray="3,2"/>')
+            svg.append(f'<line x1="{plot_x:.1f}" y1="{by:.1f}" x2="{plot_x + side:.1f}" y2="{by:.1f}f" stroke="{_C.hairline}" stroke-dasharray="3,2"/>')
 
     for i_val, q_val in noisy_points:
         px, py = sx(i_val), sy(q_val)
         if plot_x <= px <= plot_x + side and plot_y <= py <= plot_y + side:
-            svg.append(f'<circle cx="{px:.1f}" cy="{py:.1f}" r="2.2" fill="#1a73e8" fill-opacity="0.45"/>')
+            svg.append(f'<circle cx="{px:.1f}" cy="{py:.1f}f" r="2.2" fill="{_C.accent}" fill-opacity="0.45"/>')
 
     for bits, i_val, q_val in ideal_points:
         px, py = sx(i_val), sy(q_val)
-        svg.append(f'<circle cx="{px:.1f}" cy="{py:.1f}" r="4.5" fill="#ea4335" stroke="#ffffff" stroke-width="1.2"/>')
+        svg.append(f'<circle cx="{px:.1f}" cy="{py:.1f}f" r="4.5" fill="{_C.error_ink}" stroke="{_C.accent_ink}" stroke-width="1.2"/>')
         ox = 7 if i_val >= 0 else -24
         oy = -6 if q_val >= 0 else 14
-        svg.append(f'<text x="{px + ox:.1f}" y="{py + oy:.1f}" fill="#ffffff" font-size="9" font-weight="bold">{bits}</text>')
+        svg.append(f'<text x="{px + ox:.1f}" y="{py + oy:.1f}f" fill="{_C.accent_ink}" font-size="9" font-weight="bold">{bits}</text>')
 
     svg.append("</svg>")
     return "\n".join(svg)
@@ -4737,43 +4738,43 @@ def export_eye_diagram_svg(
     badge_txt = f"α={alpha:.2f} | Apertura={eye_height * 100:.1f}%"
 
     svg = [
-        f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} {height}" width="{width}" height="{height}" style="background:#1e1e24; font-family:sans-serif;">',
-        f'<rect x="0.5" y="0.5" width="{width - 1}" height="{height - 1}" rx="6" ry="6" fill="#1e1e24" stroke="#3c4043" stroke-width="1"/>',
-        '<text x="12" y="22" fill="#e8eaed" font-size="11" font-weight="bold">Diagrama de Ojo (Eye Diagram)</text>',
-        f'<rect x="{badge_x}" y="8" width="{bw}" height="20" rx="4" ry="4" fill="#16161a" stroke="#3c4043" stroke-width="1"/>',
-        f'<text x="{badge_x + bw/2.0:.1f}" y="22" fill="#1a73e8" font-size="9" font-weight="bold" text-anchor="middle">{badge_txt}</text>',
-        f'<rect x="{ml}" y="{mt}" width="{pw}" height="{ph}" fill="#16161a" stroke="#3c4043" stroke-width="1"/>',
+        f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} {height}" width="{width}" height="{height}f" style="background:{_C.card}; font-family:sans-serif;">',
+        f'<rect x="0.5" y="0.5" width="{width - 1}" height="{height - 1}f" rx="6" ry="6" fill="{_C.card}" stroke="{_C.hairline}" stroke-width="1"/>',
+        f'<text x="12" y="22" fill="{_C.ink}" font-size="11" font-weight="bold">Diagrama de Ojo (Eye Diagram)</text>',
+        f'<rect x="{badge_x}" y="8" width="{bw}f" height="20" rx="4" ry="4" fill="{_C.ground}" stroke="{_C.hairline}" stroke-width="1"/>',
+        f'<text x="{badge_x + bw/2.0:.1f}f" y="22" fill="{_C.accent}" font-size="9" font-weight="bold" text-anchor="middle">{badge_txt}</text>',
+        f'<rect x="{ml}" y="{mt}" width="{pw}" height="{ph}f" fill="{_C.ground}" stroke="{_C.hairline}" stroke-width="1"/>',
     ]
 
     for v_tick in (1.0, 0.5, 0.0, -0.5, -1.0):
         yp = sy(v_tick)
-        svg.append(f'<line x1="{ml}" y1="{yp:.1f}" x2="{ml + pw}" y2="{yp:.1f}" stroke="#3c4043" stroke-dasharray="2,2"/>')
-        svg.append(f'<text x="{ml - 8}" y="{yp + 3:.1f}" fill="#9aa0a6" font-size="8" text-anchor="end">{v_tick:+.1f}</text>')
+        svg.append(f'<line x1="{ml}" y1="{yp:.1f}" x2="{ml + pw}" y2="{yp:.1f}f" stroke="{_C.hairline}" stroke-dasharray="2,2"/>')
+        svg.append(f'<text x="{ml - 8}" y="{yp + 3:.1f}f" fill="{_C.secondary}" font-size="8" text-anchor="end">{v_tick:+.1f}</text>')
 
     labels_x = ["-Tb", "-Tb/2", "0", "+Tb/2", "+Tb"]
     for i in range(5):
         t_val = min_t + i * (max_t - min_t) / 4.0
         xp = sx(t_val)
-        svg.append(f'<line x1="{xp:.1f}" y1="{mt}" x2="{xp:.1f}" y2="{mt + ph}" stroke="#3c4043" stroke-dasharray="2,2"/>')
+        svg.append(f'<line x1="{xp:.1f}" y1="{mt}" x2="{xp:.1f}" y2="{mt + ph}f" stroke="{_C.hairline}" stroke-dasharray="2,2"/>')
         lbl = labels_x[i] if i < len(labels_x) else f"{t_val:.1f}"
-        svg.append(f'<text x="{xp:.1f}" y="{mt + ph + 15:.1f}" fill="#9aa0a6" font-size="8" text-anchor="middle">{lbl}</text>')
+        svg.append(f'<text x="{xp:.1f}" y="{mt + ph + 15:.1f}f" fill="{_C.secondary}" font-size="8" text-anchor="middle">{lbl}</text>')
 
-    svg.append(f'<line x1="{ml}" y1="{sy(0.0):.1f}" x2="{ml + pw}" y2="{sy(0.0):.1f}" stroke="#5f6368" stroke-dasharray="3,3"/>')
+    svg.append(f'<line x1="{ml}" y1="{sy(0.0):.1f}" x2="{ml + pw}" y2="{sy(0.0):.1f}f" stroke="{_C.secondary}" stroke-dasharray="3,3"/>')
 
     x_mid = sx(0.0)
-    svg.append(f'<line x1="{x_mid:.1f}" y1="{mt}" x2="{x_mid:.1f}" y2="{mt + ph}" stroke="#ea4335" stroke-dasharray="3,3"/>')
+    svg.append(f'<line x1="{x_mid:.1f}" y1="{mt}" x2="{x_mid:.1f}" y2="{mt + ph}f" stroke="{_C.error_ink}" stroke-dasharray="3,3"/>')
 
     for tr in traces:
         pts = " ".join(f"{sx(t):.1f},{sy(v):.1f}" for t, v in zip(t_trace, tr))
-        svg.append(f'<polyline points="{pts}" fill="none" stroke="#1a73e8" stroke-width="1.3" stroke-opacity="0.35"/>')
+        svg.append(f'<polyline points="{pts}f" fill="none" stroke="{_C.accent}" stroke-width="1.3" stroke-opacity="0.35"/>')
 
     half_h = eye_height / 2.0
     y_top = sy(half_h)
     y_bot = sy(-half_h)
-    svg.append(f'<line x1="{x_mid + 8:.1f}" y1="{y_top:.1f}" x2="{x_mid + 8:.1f}" y2="{y_bot:.1f}" stroke="#0f9d58" stroke-width="2"/>')
-    svg.append(f'<line x1="{x_mid + 4:.1f}" y1="{y_top:.1f}" x2="{x_mid + 12:.1f}" y2="{y_top:.1f}" stroke="#0f9d58" stroke-width="2"/>')
-    svg.append(f'<line x1="{x_mid + 4:.1f}" y1="{y_bot:.1f}" x2="{x_mid + 12:.1f}" y2="{y_bot:.1f}" stroke="#0f9d58" stroke-width="2"/>')
-    svg.append(f'<text x="{x_mid + 16:.1f}" y="{(y_top + y_bot)/2.0 + 4:.1f}" fill="#0f9d58" font-size="8" font-weight="bold">Apertura: {eye_height:.2f}</text>')
+    svg.append(f'<line x1="{x_mid + 8:.1f}" y1="{y_top:.1f}" x2="{x_mid + 8:.1f}" y2="{y_bot:.1f}f" stroke="{_C.success_ink}" stroke-width="2"/>')
+    svg.append(f'<line x1="{x_mid + 4:.1f}" y1="{y_top:.1f}" x2="{x_mid + 12:.1f}" y2="{y_top:.1f}f" stroke="{_C.success_ink}" stroke-width="2"/>')
+    svg.append(f'<line x1="{x_mid + 4:.1f}" y1="{y_bot:.1f}" x2="{x_mid + 12:.1f}" y2="{y_bot:.1f}f" stroke="{_C.success_ink}" stroke-width="2"/>')
+    svg.append(f'<text x="{x_mid + 16:.1f}" y="{(y_top + y_bot)/2.0 + 4:.1f}f" fill="{_C.success_ink}" font-size="8" font-weight="bold">Apertura: {eye_height:.2f}</text>')
 
     svg.append("</svg>")
     return "\n".join(svg)
@@ -4800,34 +4801,34 @@ def export_ber_waterfall_svg(
         return mt + ph - norm * ph
 
     svg = [
-        f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} {height}" width="{width}" height="{height}" style="background:#1e1e24; font-family:sans-serif;">',
-        f'<rect x="0.5" y="0.5" width="{width - 1}" height="{height - 1}" rx="6" ry="6" fill="#1e1e24" stroke="#3c4043" stroke-width="1"/>',
-        '<text x="12" y="22" fill="#e8eaed" font-size="11" font-weight="bold">Curvas de Cascada BER (Waterfall)</text>',
-        f'<rect x="{ml}" y="{mt}" width="{pw}" height="{ph}" fill="#16161a" stroke="#3c4043" stroke-width="1"/>',
+        f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} {height}" width="{width}" height="{height}f" style="background:{_C.card}; font-family:sans-serif;">',
+        f'<rect x="0.5" y="0.5" width="{width - 1}" height="{height - 1}f" rx="6" ry="6" fill="{_C.card}" stroke="{_C.hairline}" stroke-width="1"/>',
+        f'<text x="12" y="22" fill="{_C.ink}" font-size="11" font-weight="bold">Curvas de Cascada BER (Waterfall)</text>',
+        f'<rect x="{ml}" y="{mt}" width="{pw}" height="{ph}f" fill="{_C.ground}" stroke="{_C.hairline}" stroke-width="1"/>',
     ]
 
     for exp in range(int(min_log), int(max_log) + 1):
         y_pos = mt + ph - (exp - min_log) / (max_log - min_log) * ph
-        svg.append(f'<line x1="{ml}" y1="{y_pos:.1f}" x2="{ml + pw}" y2="{y_pos:.1f}" stroke="#3c4043" stroke-dasharray="2,2"/>')
+        svg.append(f'<line x1="{ml}" y1="{y_pos:.1f}" x2="{ml + pw}" y2="{y_pos:.1f}f" stroke="{_C.hairline}" stroke-dasharray="2,2"/>')
         lbl = f"10^{exp}" if exp != 0 else "1.0"
-        svg.append(f'<text x="{ml - 8}" y="{y_pos + 3:.1f}" fill="#9aa0a6" font-size="8" text-anchor="end">{lbl}</text>')
+        svg.append(f'<text x="{ml - 8}" y="{y_pos + 3:.1f}f" fill="{_C.secondary}" font-size="8" text-anchor="end">{lbl}</text>')
 
     for e_tick in range(int(min_eb), int(max_eb) + 1, 2):
         x_pos = sx(float(e_tick))
-        svg.append(f'<line x1="{x_pos:.1f}" y1="{mt}" x2="{x_pos:.1f}" y2="{mt + ph}" stroke="#3c4043" stroke-dasharray="2,2"/>')
-        svg.append(f'<text x="{x_pos:.1f}" y="{mt + ph + 13:.1f}" fill="#9aa0a6" font-size="8" text-anchor="middle">{e_tick}</text>')
+        svg.append(f'<line x1="{x_pos:.1f}" y1="{mt}" x2="{x_pos:.1f}" y2="{mt + ph}f" stroke="{_C.hairline}" stroke-dasharray="2,2"/>')
+        svg.append(f'<text x="{x_pos:.1f}" y="{mt + ph + 13:.1f}f" fill="{_C.secondary}" font-size="8" text-anchor="middle">{e_tick}</text>')
 
-    svg.append(f'<text x="{ml + pw/2.0:.1f}" y="{mt + ph + 26:.1f}" fill="#9aa0a6" font-size="8" font-weight="bold" text-anchor="middle">Eb / N0 [dB]</text>')
+    svg.append(f'<text x="{ml + pw/2.0:.1f}" y="{mt + ph + 26:.1f}f" fill="{_C.secondary}" font-size="8" font-weight="bold" text-anchor="middle">Eb / N0 [dB]</text>')
 
     shannon_x = sx(-1.59)
     if ml <= shannon_x <= ml + pw:
-        svg.append(f'<line x1="{shannon_x:.1f}" y1="{mt}" x2="{shannon_x:.1f}" y2="{mt + ph}" stroke="#ea4335" stroke-dasharray="4,3" stroke-width="1.5"/>')
-        svg.append(f'<text x="{shannon_x + 4:.1f}" y="{mt + 14}" fill="#ea4335" font-size="8" font-weight="bold">Shannon -1.59 dB</text>')
+        svg.append(f'<line x1="{shannon_x:.1f}" y1="{mt}" x2="{shannon_x:.1f}" y2="{mt + ph}f" stroke="{_C.error_ink}" stroke-dasharray="4,3" stroke-width="1.5"/>')
+        svg.append(f'<text x="{shannon_x + 4:.1f}" y="{mt + 14}f" fill="{_C.error_ink}" font-size="8" font-weight="bold">Shannon -1.59 dB</text>')
 
     for th_val, th_name in [(1e-3, "Voz (10⁻³)"), (1e-6, "Datos (10⁻⁶)")]:
         y_th = sy(th_val)
-        svg.append(f'<line x1="{ml}" y1="{y_th:.1f}" x2="{ml + pw}" y2="{y_th:.1f}" stroke="#f4b400" stroke-dasharray="4,2"/>')
-        svg.append(f'<text x="{ml + pw - 6}" y="{y_th - 4:.1f}" fill="#f4b400" font-size="7" font-weight="bold" text-anchor="end">{th_name}</text>')
+        svg.append(f'<line x1="{ml}" y1="{y_th:.1f}" x2="{ml + pw}" y2="{y_th:.1f}f" stroke="{_C.warning_ink}" stroke-dasharray="4,2"/>')
+        svg.append(f'<text x="{ml + pw - 6}" y="{y_th - 4:.1f}f" fill="{_C.warning_ink}" font-size="7" font-weight="bold" text-anchor="end">{th_name}</text>')
 
     for name, (eb_vals, ber_vals, hex_col) in curves.items():
         pts = " ".join(f"{sx(e):.1f},{sy(b):.1f}" for e, b in zip(eb_vals, ber_vals) if min_eb <= e <= max_eb)
@@ -4838,11 +4839,11 @@ def export_ber_waterfall_svg(
         leg_h = 8 + len(curves) * 14
         leg_x = ml + pw - leg_w - 6
         leg_y = mt + 6
-        svg.append(f'<rect x="{leg_x}" y="{leg_y}" width="{leg_w}" height="{leg_h}" rx="4" ry="4" fill="#1e1e24" stroke="#3c4043" stroke-width="1"/>')
+        svg.append(f'<rect x="{leg_x}" y="{leg_y}" width="{leg_w}" height="{leg_h}f" rx="4" ry="4" fill="{_C.card}" stroke="{_C.hairline}" stroke-width="1"/>')
         for i, (name, (_, _, hex_col)) in enumerate(curves.items()):
             ly = leg_y + 8 + i * 14
             svg.append(f'<rect x="{leg_x + 6}" y="{ly - 5}" width="10" height="6" rx="1" ry="1" fill="{hex_col}"/>')
-            svg.append(f'<text x="{leg_x + 20}" y="{ly}" fill="#e8eaed" font-size="8" font-weight="bold">{name}</text>')
+            svg.append(f'<text x="{leg_x + 20}" y="{ly}f" fill="{_C.ink}" font-size="8" font-weight="bold">{name}</text>')
 
     svg.append("</svg>")
     return "\n".join(svg)
@@ -4875,27 +4876,27 @@ def export_smith_chart_svg(
     badge_x = width - bw - 12
 
     svg = [
-        f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} {height}" width="{width}" height="{height}" style="background:#1e1e24; font-family:sans-serif;">',
-        f'<rect x="0.5" y="0.5" width="{width - 1}" height="{height - 1}" rx="6" ry="6" fill="#1e1e24" stroke="#3c4043" stroke-width="1"/>',
-        '<text x="12" y="22" fill="#e8eaed" font-size="11" font-weight="bold">Carta de Smith (Líneas de Transmisión)</text>',
-        f'<rect x="{badge_x}" y="8" width="{bw}" height="20" rx="4" ry="4" fill="#16161a" stroke="#3c4043" stroke-width="1"/>',
-        f'<text x="{badge_x + bw/2.0:.1f}" y="22" fill="#1a73e8" font-size="9" font-weight="bold" text-anchor="middle">{badge_txt}</text>',
-        f'<rect x="{cx - side/2.0:.1f}" y="{cy - side/2.0:.1f}" width="{side:.1f}" height="{side:.1f}" fill="#16161a" stroke="#3c4043" stroke-width="1"/>',
+        f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} {height}" width="{width}" height="{height}f" style="background:{_C.card}; font-family:sans-serif;">',
+        f'<rect x="0.5" y="0.5" width="{width - 1}" height="{height - 1}f" rx="6" ry="6" fill="{_C.card}" stroke="{_C.hairline}" stroke-width="1"/>',
+        f'<text x="12" y="22" fill="{_C.ink}" font-size="11" font-weight="bold">Carta de Smith (Líneas de Transmisión)</text>',
+        f'<rect x="{badge_x}" y="8" width="{bw}f" height="20" rx="4" ry="4" fill="{_C.ground}" stroke="{_C.hairline}" stroke-width="1"/>',
+        f'<text x="{badge_x + bw/2.0:.1f}f" y="22" fill="{_C.accent}" font-size="9" font-weight="bold" text-anchor="middle">{badge_txt}</text>',
+        f'<rect x="{cx - side/2.0:.1f}" y="{cy - side/2.0:.1f}" width="{side:.1f}" height="{side:.1f}f" fill="{_C.ground}" stroke="{_C.hairline}" stroke-width="1"/>',
         f'<defs><clipPath id="smith-clip"><circle cx="{cx:.1f}" cy="{cy:.1f}" r="{r_unit:.1f}"/></clipPath></defs>',
-        f'<circle cx="{cx:.1f}" cy="{cy:.1f}" r="{r_unit:.1f}" fill="none" stroke="#3c4043" stroke-width="1.5"/>',
-        f'<line x1="{cx - r_unit:.1f}" y1="{cy:.1f}" x2="{cx + r_unit:.1f}" y2="{cy:.1f}" stroke="#5f6368"/>',
+        f'<circle cx="{cx:.1f}" cy="{cy:.1f}" r="{r_unit:.1f}f" fill="none" stroke="{_C.hairline}" stroke-width="1.5"/>',
+        f'<line x1="{cx - r_unit:.1f}" y1="{cy:.1f}" x2="{cx + r_unit:.1f}" y2="{cy:.1f}f" stroke="{_C.secondary}"/>',
     ]
 
     r_values = [0.2, 0.5, 1.0, 2.0, 5.0]
     for r_val in r_values:
         uc = r_val / (r_val + 1.0)
         rho = 1.0 / (r_val + 1.0)
-        svg.append(f'<circle cx="{cx + uc * r_unit:.1f}" cy="{cy:.1f}" r="{rho * r_unit:.1f}" fill="none" stroke="#3c4043" stroke-dasharray="2,2"/>')
+        svg.append(f'<circle cx="{cx + uc * r_unit:.1f}" cy="{cy:.1f}" r="{rho * r_unit:.1f}f" fill="none" stroke="{_C.hairline}" stroke-dasharray="2,2"/>')
         u_tick = (r_val - 1.0) / (r_val + 1.0)
         tx = cx + u_tick * r_unit
-        svg.append(f'<text x="{tx:.1f}" y="{cy - 3:.1f}" fill="#9aa0a6" font-size="7" text-anchor="middle">{r_val}</text>')
+        svg.append(f'<text x="{tx:.1f}" y="{cy - 3:.1f}f" fill="{_C.secondary}" font-size="7" text-anchor="middle">{r_val}</text>')
 
-    svg.append(f'<text x="{cx + r_unit - 3:.1f}" y="{cy - 3:.1f}" fill="#9aa0a6" font-size="8" text-anchor="end">∞</text>')
+    svg.append(f'<text x="{cx + r_unit - 3:.1f}" y="{cy - 3:.1f}f" fill="{_C.secondary}" font-size="8" text-anchor="end">∞</text>')
 
     for x_val in [0.2, 0.5, 1.0, 2.0]:
         for sign in (1.0, -1.0):
@@ -4903,19 +4904,19 @@ def export_smith_chart_svg(
             c_x = cx + 1.0 * r_unit
             c_y = cy - (1.0 / x_signed) * r_unit
             rad_px = (1.0 / abs(x_signed)) * r_unit
-            svg.append(f'<circle cx="{c_x:.1f}" cy="{c_y:.1f}" r="{rad_px:.1f}" fill="none" stroke="#3c4043" stroke-dasharray="2,2" clip-path="url(#smith-clip)"/>')
+            svg.append(f'<circle cx="{c_x:.1f}" cy="{c_y:.1f}" r="{rad_px:.1f}f" fill="none" stroke="{_C.hairline}" stroke-dasharray="2,2" clip-path="url(#smith-clip)"/>')
 
     if mag_g > 1e-4:
-        svg.append(f'<circle cx="{cx:.1f}" cy="{cy:.1f}" r="{mag_g * r_unit:.1f}" fill="none" stroke="#1a73e8" stroke-dasharray="4,3"/>')
+        svg.append(f'<circle cx="{cx:.1f}" cy="{cy:.1f}" r="{mag_g * r_unit:.1f}f" fill="none" stroke="{_C.accent}" stroke-dasharray="4,3"/>')
 
-    svg.append(f'<line x1="{cx:.1f}" y1="{cy:.1f}" x2="{u_px:.1f}" y2="{v_px:.1f}" stroke="#ea4335" stroke-width="1.8"/>')
-    svg.append(f'<circle cx="{u_px:.1f}" cy="{v_px:.1f}" r="4.5" fill="#ea4335" stroke="#1e1e24" stroke-width="1.5"/>')
-    svg.append(f'<text x="{u_px + 8:.1f}" y="{v_px - 4:.1f}" fill="#ea4335" font-size="9" font-weight="bold">z_L</text>')
+    svg.append(f'<line x1="{cx:.1f}" y1="{cy:.1f}" x2="{u_px:.1f}" y2="{v_px:.1f}f" stroke="{_C.error_ink}" stroke-width="1.8"/>')
+    svg.append(f'<circle cx="{u_px:.1f}" cy="{v_px:.1f}f" r="4.5" fill="{_C.error_ink}" stroke="{_C.card}" stroke-width="1.5"/>')
+    svg.append(f'<text x="{u_px + 8:.1f}" y="{v_px - 4:.1f}f" fill="{_C.error_ink}" font-size="9" font-weight="bold">z_L</text>')
 
     y_u_px = cx - gamma.real * r_unit
     y_v_px = cy + gamma.imag * r_unit
-    svg.append(f'<circle cx="{y_u_px:.1f}" cy="{y_v_px:.1f}" r="4" fill="#0f9d58" stroke="#1e1e24" stroke-width="1.2"/>')
-    svg.append(f'<text x="{y_u_px + 8:.1f}" y="{y_v_px - 4:.1f}" fill="#0f9d58" font-size="9" font-weight="bold">y_L</text>')
+    svg.append(f'<circle cx="{y_u_px:.1f}" cy="{y_v_px:.1f}f" r="4" fill="{_C.success_ink}" stroke="{_C.card}" stroke-width="1.2"/>')
+    svg.append(f'<text x="{y_u_px + 8:.1f}" y="{y_v_px - 4:.1f}f" fill="{_C.success_ink}" font-size="9" font-weight="bold">y_L</text>')
 
     svg.append("</svg>")
     return "\n".join(svg)
@@ -4947,18 +4948,18 @@ def export_link_budget_svg(
 
     is_viable = fade_margin_db >= 0
     status_txt = "VIABLE" if is_viable else "NO VIABLE"
-    status_col = "#0f9d58" if is_viable else "#ea4335"
+    status_col = f"{_C.success_ink}" if is_viable else f"{_C.error_ink}"
     badge_txt = f"Estat: {status_txt} | Marge={fade_margin_db:+.1f} dB"
     bw = 230
     badge_x = width - bw - 12
 
     svg = [
-        f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} {height}" width="{width}" height="{height}" style="background:#1e1e24; font-family:sans-serif;">',
-        f'<rect x="0.5" y="0.5" width="{width - 1}" height="{height - 1}" rx="6" ry="6" fill="#1e1e24" stroke="#3c4043" stroke-width="1"/>',
-        '<text x="12" y="22" fill="#e8eaed" font-size="11" font-weight="bold">Balanç d\'Enllaç (Cascada de Potències)</text>',
-        f'<rect x="{badge_x}" y="8" width="{bw}" height="20" rx="4" ry="4" fill="#16161a" stroke="#3c4043" stroke-width="1"/>',
+        f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} {height}" width="{width}" height="{height}f" style="background:{_C.card}; font-family:sans-serif;">',
+        f'<rect x="0.5" y="0.5" width="{width - 1}" height="{height - 1}f" rx="6" ry="6" fill="{_C.card}" stroke="{_C.hairline}" stroke-width="1"/>',
+        f'<text x="12" y="22" fill="{_C.ink}" font-size="11" font-weight="bold">Balanç d\'Enllaç (Cascada de Potències)</text>',
+        f'<rect x="{badge_x}" y="8" width="{bw}f" height="20" rx="4" ry="4" fill="{_C.ground}" stroke="{_C.hairline}" stroke-width="1"/>',
         f'<text x="{badge_x + bw/2.0:.1f}" y="22" fill="{status_col}" font-size="9" font-weight="bold" text-anchor="middle">{badge_txt}</text>',
-        f'<rect x="{ml}" y="{mt}" width="{pw}" height="{ph}" fill="#16161a" stroke="#3c4043" stroke-width="1"/>',
+        f'<rect x="{ml}" y="{mt}" width="{pw}" height="{ph}f" fill="{_C.ground}" stroke="{_C.hairline}" stroke-width="1"/>',
     ]
 
     step_grid = 20.0
@@ -4966,21 +4967,21 @@ def export_link_budget_svg(
     curr_g = start_g
     while curr_g <= max_p:
         yg = sy(curr_g)
-        svg.append(f'<line x1="{ml}" y1="{yg:.1f}" x2="{ml + pw}" y2="{yg:.1f}" stroke="#3c4043" stroke-dasharray="2,2"/>')
-        svg.append(f'<text x="{ml - 8}" y="{yg + 3:.1f}" fill="#9aa0a6" font-size="8" text-anchor="end">{int(curr_g)} dBm</text>')
+        svg.append(f'<line x1="{ml}" y1="{yg:.1f}" x2="{ml + pw}" y2="{yg:.1f}f" stroke="{_C.hairline}" stroke-dasharray="2,2"/>')
+        svg.append(f'<text x="{ml - 8}" y="{yg + 3:.1f}f" fill="{_C.secondary}" font-size="8" text-anchor="end">{int(curr_g)} dBm</text>')
         curr_g += step_grid
 
     y_zero = sy(0.0)
     if mt <= y_zero <= mt + ph:
-        svg.append(f'<line x1="{ml}" y1="{y_zero:.1f}" x2="{ml + pw}" y2="{y_zero:.1f}" stroke="#5f6368" stroke-dasharray="3,3"/>')
+        svg.append(f'<line x1="{ml}" y1="{y_zero:.1f}" x2="{ml + pw}" y2="{y_zero:.1f}f" stroke="{_C.secondary}" stroke-dasharray="3,3"/>')
 
     y_nf = sy(noise_floor_dbm)
-    svg.append(f'<line x1="{ml}" y1="{y_nf:.1f}" x2="{ml + pw}" y2="{y_nf:.1f}" stroke="#5f6368" stroke-dasharray="4,2"/>')
-    svg.append(f'<text x="{ml + 6}" y="{y_nf - 4:.1f}" fill="#9aa0a6" font-size="7">N_floor ({noise_floor_dbm:.1f} dBm)</text>')
+    svg.append(f'<line x1="{ml}" y1="{y_nf:.1f}" x2="{ml + pw}" y2="{y_nf:.1f}f" stroke="{_C.secondary}" stroke-dasharray="4,2"/>')
+    svg.append(f'<text x="{ml + 6}" y="{y_nf - 4:.1f}f" fill="{_C.secondary}" font-size="7">N_floor ({noise_floor_dbm:.1f} dBm)</text>')
 
     y_sens = sy(sensitivity_dbm)
-    svg.append(f'<line x1="{ml}" y1="{y_sens:.1f}" x2="{ml + pw}" y2="{y_sens:.1f}" stroke="#f4b400" stroke-dasharray="4,2"/>')
-    svg.append(f'<text x="{ml + 6}" y="{y_sens - 4:.1f}" fill="#f4b400" font-size="7" font-weight="bold">Sensibilitat ({sensitivity_dbm:.1f} dBm)</text>')
+    svg.append(f'<line x1="{ml}" y1="{y_sens:.1f}" x2="{ml + pw}" y2="{y_sens:.1f}f" stroke="{_C.warning_ink}" stroke-dasharray="4,2"/>')
+    svg.append(f'<text x="{ml + 6}" y="{y_sens - 4:.1f}f" fill="{_C.warning_ink}" font-size="7" font-weight="bold">Sensibilitat ({sensitivity_dbm:.1f} dBm)</text>')
 
     n_steps = len(waterfall_levels)
     col_w = pw / float(n_steps)
@@ -4993,14 +4994,14 @@ def export_link_budget_svg(
         by = min(y_val, y_zero)
         bh = max(2.0, abs(y_val - y_zero))
         bar_w = col_w * 0.7
-        svg.append(f'<rect x="{center_x - bar_w/2.0:.1f}" y="{by:.1f}" width="{bar_w:.1f}" height="{bh:.1f}" rx="3" ry="3" fill="#1a73e8" fill-opacity="0.45" stroke="#1a73e8" stroke-width="1.5"/>')
-        svg.append(f'<text x="{center_x:.1f}" y="{y_val - 6:.1f}" fill="#ffffff" font-size="8" font-weight="bold" text-anchor="middle">{dbm_val:.1f}</text>')
+        svg.append(f'<rect x="{center_x - bar_w/2.0:.1f}" y="{by:.1f}" width="{bar_w:.1f}" height="{bh:.1f}f" rx="3" ry="3" fill="{_C.accent}" fill-opacity="0.45" stroke="{_C.accent}" stroke-width="1.5"/>')
+        svg.append(f'<text x="{center_x:.1f}" y="{y_val - 6:.1f}f" fill="{_C.accent_ink}" font-size="8" font-weight="bold" text-anchor="middle">{dbm_val:.1f}</text>')
         short_name = name.split("(")[0].strip()
-        svg.append(f'<text x="{center_x:.1f}" y="{mt + ph + 16:.1f}" fill="#9aa0a6" font-size="8" text-anchor="middle">{short_name}</text>')
+        svg.append(f'<text x="{center_x:.1f}" y="{mt + ph + 16:.1f}f" fill="{_C.secondary}" font-size="8" text-anchor="middle">{short_name}</text>')
 
     if len(pts_line) > 1:
         line_pts = " ".join(f"{x:.1f},{y:.1f}" for x, y in pts_line)
-        svg.append(f'<polyline points="{line_pts}" fill="none" stroke="#1a73e8" stroke-width="2"/>')
+        svg.append(f'<polyline points="{line_pts}f" fill="none" stroke="{_C.accent}" stroke-width="2"/>')
 
     y_prx = sy(prx_val)
     rx_center_x = pts_line[-2][0] if len(pts_line) >= 2 else pts_line[-1][0]
@@ -5046,20 +5047,20 @@ def export_s_parameters_svg(
     badge_x = width - bw - 12
 
     svg = [
-        f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} {height}" width="{width}" height="{height}" style="background:#1e1e24; font-family:sans-serif;">',
-        f'<rect x="0.5" y="0.5" width="{width - 1}" height="{height - 1}" rx="6" ry="6" fill="#1e1e24" stroke="#3c4043" stroke-width="1"/>',
-        '<text x="12" y="22" fill="#e8eaed" font-size="11" font-weight="bold">Paràmetres S (S11 Reflexió &amp; S21 Transmissió)</text>',
-        f'<rect x="{badge_x}" y="8" width="{bw}" height="20" rx="4" ry="4" fill="#16161a" stroke="#3c4043" stroke-width="1"/>',
-        f'<text x="{badge_x + bw/2.0:.1f}" y="22" fill="#00e5ff" font-size="9" font-weight="bold" text-anchor="middle">{dip_text}</text>',
-        f'<rect x="{ml}" y="{mt}" width="{pw}" height="{ph}" fill="#16161a" stroke="#3c4043" stroke-width="1"/>',
+        f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} {height}" width="{width}" height="{height}f" style="background:{_C.card}; font-family:sans-serif;">',
+        f'<rect x="0.5" y="0.5" width="{width - 1}" height="{height - 1}f" rx="6" ry="6" fill="{_C.card}" stroke="{_C.hairline}" stroke-width="1"/>',
+        f'<text x="12" y="22" fill="{_C.ink}" font-size="11" font-weight="bold">Paràmetres S (S11 Reflexió &amp; S21 Transmissió)</text>',
+        f'<rect x="{badge_x}" y="8" width="{bw}f" height="20" rx="4" ry="4" fill="{_C.ground}" stroke="{_C.hairline}" stroke-width="1"/>',
+        f'<text x="{badge_x + bw/2.0:.1f}f" y="22" fill="{_C.accent}" font-size="9" font-weight="bold" text-anchor="middle">{dip_text}</text>',
+        f'<rect x="{ml}" y="{mt}" width="{pw}" height="{ph}f" fill="{_C.ground}" stroke="{_C.hairline}" stroke-width="1"/>',
     ]
 
     for db_lvl in (-50.0, -40.0, -30.0, -20.0, -10.0, 0.0):
         yg = sy(db_lvl)
-        stroke_color = "#ea4335" if db_lvl == -10.0 else ("#5f6368" if db_lvl == 0.0 else "#3c4043")
+        stroke_color = f"{_C.error_ink}" if db_lvl == -10.0 else (f"{_C.secondary}" if db_lvl == 0.0 else f"{_C.hairline}")
         dash = ' stroke-dasharray="3,3"' if db_lvl != 0.0 else ""
         svg.append(f'<line x1="{ml}" y1="{yg:.1f}" x2="{ml + pw}" y2="{yg:.1f}" stroke="{stroke_color}"{dash}/>')
-        svg.append(f'<text x="{ml - 8}" y="{yg + 3:.1f}" fill="#9aa0a6" font-size="8" text-anchor="end">{int(db_lvl)} dB</text>')
+        svg.append(f'<text x="{ml - 8}" y="{yg + 3:.1f}f" fill="{_C.secondary}" font-size="8" text-anchor="end">{int(db_lvl)} dB</text>')
 
     f_div = 1e9 if f_max >= 1e9 else (1e6 if f_max >= 1e6 else 1.0)
     f_unit = "GHz" if f_max >= 1e9 else ("MHz" if f_max >= 1e6 else "Hz")
@@ -5068,21 +5069,21 @@ def export_s_parameters_svg(
         frac = i / 4.0
         fc = f_min + frac * (f_max - f_min)
         xg = ml + frac * pw
-        svg.append(f'<line x1="{xg:.1f}" y1="{mt}" x2="{xg:.1f}" y2="{mt + ph}" stroke="#3c4043" stroke-dasharray="2,2"/>')
-        svg.append(f'<text x="{xg:.1f}" y="{mt + ph + 16:.1f}" fill="#9aa0a6" font-size="8" text-anchor="middle">{fc / f_div:.2f} {f_unit}</text>')
+        svg.append(f'<line x1="{xg:.1f}" y1="{mt}" x2="{xg:.1f}" y2="{mt + ph}f" stroke="{_C.hairline}" stroke-dasharray="2,2"/>')
+        svg.append(f'<text x="{xg:.1f}" y="{mt + ph + 16:.1f}f" fill="{_C.secondary}" font-size="8" text-anchor="middle">{fc / f_div:.2f} {f_unit}</text>')
 
     if s21_db and len(s21_db) == len(frequencies_hz):
         pts21 = " ".join(f"{sx(f):.1f},{sy(v):.1f}" for f, v in zip(frequencies_hz, s21_db))
-        svg.append(f'<polyline points="{pts21}" fill="none" stroke="#ff9100" stroke-width="1.8"/>')
+        svg.append(f'<polyline points="{pts21}f" fill="none" stroke="{_C.warning_ink}" stroke-width="1.8"/>')
 
     if s11_db and len(s11_db) == len(frequencies_hz):
         pts11 = " ".join(f"{sx(f):.1f},{sy(v):.1f}" for f, v in zip(frequencies_hz, s11_db))
-        svg.append(f'<polyline points="{pts11}" fill="none" stroke="#00e5ff" stroke-width="2.2"/>')
+        svg.append(f'<polyline points="{pts11}f" fill="none" stroke="{_C.accent}" stroke-width="2.2"/>')
 
     if min_s11_point:
         xd = sx(min_s11_point[0])
         yd = sy(min_s11_point[1])
-        svg.append(f'<circle cx="{xd:.1f}" cy="{yd:.1f}" r="4" fill="#00e5ff" stroke="#1e1e24" stroke-width="1.5"/>')
+        svg.append(f'<circle cx="{xd:.1f}" cy="{yd:.1f}f" r="4" fill="{_C.accent}" stroke="{_C.card}" stroke-width="1.5"/>')
 
     svg.append("</svg>")
     return "\n".join(svg)

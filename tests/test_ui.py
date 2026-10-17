@@ -15,9 +15,10 @@ def test_main_window_boots_with_real_domain(qtbot, tmp_path, monkeypatch):
     win = AcademicMainWindow(core)
     qtbot.addWidget(win)
     assert "Academic Core" in win.windowTitle()
-    assert win.tabs.count() == 16  # 16 pages: the 13 F15 pages + Practice (F9-F12) + Math lab (MATH_LAB §9) + Physics lab (PHYSICS_LAB)
-    assert win.tabs.tabText(win.tabs.count() - 4) == "Analizador lógico"
-    assert win.tabs.tabText(win.tabs.count() - 3) == "Matemáticas"
-    assert win.tabs.tabText(win.tabs.count() - 2) == "Física"
+    assert win.tabs.count() == 17  # 17 pages: the 13 F15 pages + Practice (F9-F12) + Math lab (MATH_LAB §9) + Physics lab (PHYSICS_LAB) + Signals lab (SIGNALS_LAB)
+    assert win.tabs.tabText(win.tabs.count() - 5) == "Analizador lógico"
+    assert win.tabs.tabText(win.tabs.count() - 4) == "Matemáticas"
+    assert win.tabs.tabText(win.tabs.count() - 3) == "Física"
+    assert win.tabs.tabText(win.tabs.count() - 2) == "Señales"
     assert win.tree.topLevelItemCount() >= 1  # demo hierarchy present
     assert "Elige una asignatura" in win.tab_overview.toPlainText()

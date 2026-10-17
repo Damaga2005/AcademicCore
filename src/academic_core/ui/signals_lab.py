@@ -42,6 +42,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from academic_core.ui.theme import live as _C
 from academic_core.application.signals_service import SignalsService
 from academic_core.domain.engineering.signals.audio_lab import (
     AcousticAliasingEngine,
@@ -160,7 +161,7 @@ class SignalsLabPanel(QWidget):
 
         # Header title
         header = QLabel("Laboratorio de Señales y Sistemas (ETSETB / UPC)")
-        header.setStyleSheet("font-size: 16px; font-weight: bold; color: #1a73e8; margin-bottom: 4px;")
+        header.setStyleSheet(f"font-size: 16px; font-weight: bold; color: {_C.accent}; margin-bottom: 4px;")
         main_layout.addWidget(header)
 
         # Tabs for laboratory experiments (11 comprehensive modules: 7 SIS + 3 TRS + 1 Audio/DTMF)
@@ -223,18 +224,16 @@ class SignalsLabPanel(QWidget):
         ctrl_lay.addWidget(self.spin_fs)
 
         btn_eval_sampling = QPushButton("Analizar Muestreo y Aliasing")
-        btn_eval_sampling.setStyleSheet("background-color: #1a73e8; color: white; font-weight: bold; padding: 6px;")
+        btn_eval_sampling.setProperty("class", "primary")
         btn_eval_sampling.clicked.connect(self._run_sampling_analysis)
         ctrl_lay.addWidget(btn_eval_sampling)
 
         btn_play_alias = QPushButton("🔊 Escuchar Tono (Aliasing Acústico)")
         btn_play_alias.setToolTip("Sintetiza la señal analógica y la reproduce a través de la frecuencia de muestreo seleccionada para percibir auditivamente el plegamiento.")
-        btn_play_alias.setStyleSheet("background-color: #188038; color: white; font-weight: bold; padding: 6px;")
         btn_play_alias.clicked.connect(self._play_sampling_audio)
         ctrl_lay.addWidget(btn_play_alias)
 
         btn_stop_audio = QPushButton("⏹ Detener Audio")
-        btn_stop_audio.setStyleSheet("background-color: #3c4043; color: white; padding: 4px;")
         btn_stop_audio.clicked.connect(AudioPlaybackService.stop)
         ctrl_lay.addWidget(btn_stop_audio)
         ctrl_lay.addStretch(1)
@@ -277,7 +276,7 @@ class SignalsLabPanel(QWidget):
             f"<p><b>Frecuencia máxima de entrada (f_max)</b>: {f_max:.1f} Hz<br>",
             f"<b>Tasa de Nyquist requerida (2 * f_max)</b>: {nyq_rate:.1f} Hz</p>",
             f"<p><b>Criterio de Nyquist cumplido</b>: "
-            f"<span style='color: {'#188038' if is_clean else '#d93025'}; font-weight: bold;'>"
+            f"<span style='color: {f'{_C.success_ink}' if is_clean else f'{_C.error_ink}'}; font-weight: bold;'>"
             f"{'SÍ (Sin Aliasing)' if is_clean else 'NO (Existe Aliasing)'}</span></p>",
             "<hr>",
             "<h4>Desglose por Frecuencia de Entrada:</h4>",
@@ -290,8 +289,8 @@ class SignalsLabPanel(QWidget):
             F_norm = f_to_F(f_app, fs)
             aliased = (f_orig > fs / 2.0)
             # sin comillas escapadas dentro del f-string: Python 3.11 no las admite
-            etiqueta = ('<span style="color:#d93025;">(Repliegue)</span>' if aliased
-                        else '<span style="color:#188038;">(Exacta)</span>')
+            etiqueta = (f'<span style="color:{_C.error_ink};">(Repliegue)</span>' if aliased
+                        else f'<span style="color:{_C.success_ink};">(Exacta)</span>')
             html_out.append(
                 f"<li><b>Frecuencia original {f_orig:.1f} Hz</b>: "
                 f"Frecuencia aparente = <b>{f_app:.2f} Hz</b> | "
@@ -377,13 +376,12 @@ class SignalsLabPanel(QWidget):
         ctrl_lay.addWidget(self.combo_qbits)
 
         btn_eval_lti = QPushButton("Analizar Polos, Ceros y Estabilidad")
-        btn_eval_lti.setStyleSheet("background-color: #1a73e8; color: white; font-weight: bold; padding: 6px;")
+        btn_eval_lti.setProperty("class", "primary")
         btn_eval_lti.clicked.connect(self._run_lti_analysis)
         ctrl_lay.addWidget(btn_eval_lti)
 
         # Bode Group Delay toggle button
         self.btn_toggle_gd = QPushButton("Ver Retardo de Grupo τ_g(f)")
-        self.btn_toggle_gd.setStyleSheet("background-color: #3c4043; color: #e8eaed; font-size: 11px; padding: 4px;")
         self.btn_toggle_gd.clicked.connect(self._toggle_group_delay)
         ctrl_lay.addWidget(self.btn_toggle_gd)
 
@@ -481,7 +479,7 @@ class SignalsLabPanel(QWidget):
         is_stable = cascade.is_stable
         roc = max([abs(p) for p in poles] + [0.0])
         status = "ESTABLE BIBO" if is_stable else "INESTABLE"
-        color = "#188038" if is_stable else "#d93025"
+        color = f"{_C.success_ink}" if is_stable else f"{_C.error_ink}"
 
         html_out = [
             f"<h3>Diseño Interactivo de Filtro LTI (Tiempo Real)</h3>",
@@ -521,7 +519,7 @@ class SignalsLabPanel(QWidget):
         html_out = [
             f"<h3>Código de Implementación Generado: {lang}</h3>",
             f"<p>Copia y pega este bloque en tu proyecto embebido o entorno de simulación:</p>",
-            f"<pre style='background:#16161a; color:#8ab4f8; padding:10px; border-radius:4px; font-family:monospace;'>{escaped}</pre>",
+            f"<pre style='background:{_C.ground}; color:{_C.accent_text}; padding:10px; border-radius:4px; font-family:monospace;'>{escaped}</pre>",
         ]
         self.txt_lti_res.setHtml("".join(html_out))
 
@@ -555,14 +553,14 @@ class SignalsLabPanel(QWidget):
         html_out = [
             f"<h3>Análisis de Sistema Discreto H(z) y Biquads SOS</h3>",
             f"<p><b>Orden Numerador M</b>: {tf.order_M} | <b>Orden Denominador N</b>: {tf.order_N} | <b>Secciones de 2º Orden (SOS)</b>: {cascade.num_sections}</p>",
-            f"<p><b>Estabilidad BIBO</b>: <span style='color: {'#188038' if is_stable else '#d93025'}; font-weight: bold;'>"
+            f"<p><b>Estabilidad BIBO</b>: <span style='color: {f'{_C.success_ink}' if is_stable else f'{_C.error_ink}'}; font-weight: bold;'>"
             f"{'ESTABLE (Todos los polos dentro del círculo unidad |p| < 1)' if is_stable else 'INESTABLE (Existen polos fuera o sobre |z| = 1)'}</span><br>",
             f"<b>Región de Convergencia Causal (ROC)</b>: {{z : |z| &gt; {roc:.4f}}}</p>",
             "<hr>",
             "<h4>Descomposición Óptima en Secciones de Segundo Orden (Biquads SOS):</h4>",
             f"<p><b>Ganancia Global g</b>: {cascade.gain:.6f}</p>",
-            "<table border='1' cellspacing='0' cellpadding='5' style='border-color:#3c4043; border-collapse:collapse; width:100%; font-size:11px;'>",
-            "<tr style='background:#1e1e24; color:#e8eaed;'><th>Sección</th><th>Numerador (b0, b1, b2)</th><th>Denominador (1, a1, a2)</th><th>Factor Q</th><th>F0 normalizada</th></tr>",
+            f"<table border='1' cellspacing='0' cellpadding='5' style='border-color:{_C.hairline}; border-collapse:collapse; width:100%; font-size:11px;'>",
+            f"<tr style='background:{_C.card}; color:{_C.ink};'><th>Sección</th><th>Numerador (b0, b1, b2)</th><th>Denominador (1, a1, a2)</th><th>Factor Q</th><th>F0 normalizada</th></tr>",
         ]
 
         for idx, sec in enumerate(cascade.sections):
@@ -576,9 +574,9 @@ class SignalsLabPanel(QWidget):
         html_out.append("</table>")
 
         if q_report is not None:
-            q_color = "#188038" if q_report.is_stable_quantized else "#d93025"
+            q_color = f"{_C.success_ink}" if q_report.is_stable_quantized else f"{_C.error_ink}"
             q_stat = "ESTABLE" if q_report.is_stable_quantized else "INESTABLE (Desbordamiento de polos)"
-            lc_str = f"<span style='color:#d93025; font-weight:bold;'>DETECTADO (Amplitud = {q_report.limit_cycle_amplitude:.4f})</span>" if q_report.limit_cycle_detected else "<span style='color:#188038;'>No detectado (Decaimiento a 0)</span>"
+            lc_str = f"<span style='color:{_C.error_ink}; font-weight:bold;'>DETECTADO (Amplitud = {q_report.limit_cycle_amplitude:.4f})</span>" if q_report.limit_cycle_detected else f"<span style='color:{_C.success_ink};'>No detectado (Decaimiento a 0)</span>"
             html_out.extend([
                 "<hr>",
                 f"<h4>Efectos de Cuantización en Punto Fijo ({q_report.bits} bits / Q{q_report.fractional_bits}):</h4>",
@@ -638,7 +636,7 @@ class SignalsLabPanel(QWidget):
         ctrl_lay.addWidget(self.edit_conv_h)
 
         btn_conv = QPushButton("Calcular Convolución Lineal y Circular")
-        btn_conv.setStyleSheet("background-color: #1a73e8; color: white; font-weight: bold; padding: 6px;")
+        btn_conv.setProperty("class", "primary")
         btn_conv.clicked.connect(self._run_convolution)
         ctrl_lay.addWidget(btn_conv)
         ctrl_lay.addStretch(1)
@@ -760,7 +758,7 @@ class SignalsLabPanel(QWidget):
         ctrl_lay.addWidget(self.spin_aa)
 
         btn_design = QPushButton("Estimar Órdenes y Diseñar Filtro")
-        btn_design.setStyleSheet("background-color: #1a73e8; color: white; font-weight: bold; padding: 6px;")
+        btn_design.setProperty("class", "primary")
         btn_design.clicked.connect(self._run_filter_design)
         ctrl_lay.addWidget(btn_design)
         ctrl_lay.addStretch(1)
@@ -892,7 +890,7 @@ class SignalsLabPanel(QWidget):
         ctrl_lay.addWidget(self.spin_radar_fs)
 
         btn_radar = QPushButton("Simular Eco y Detección de Retardo")
-        btn_radar.setStyleSheet("background-color: #1a73e8; color: white; font-weight: bold; padding: 6px;")
+        btn_radar.setProperty("class", "primary")
         btn_radar.clicked.connect(self._run_radar_detection)
         ctrl_lay.addWidget(btn_radar)
         ctrl_lay.addStretch(1)
@@ -1015,7 +1013,7 @@ class SignalsLabPanel(QWidget):
         ctrl_lay.addWidget(self.combo_q_type)
 
         btn_eval_q = QPushButton("Analizar Cuantización y SQNR")
-        btn_eval_q.setStyleSheet("background-color: #1a73e8; color: white; font-weight: bold; padding: 6px;")
+        btn_eval_q.setProperty("class", "primary")
         btn_eval_q.clicked.connect(self._run_quantization)
         ctrl_lay.addWidget(btn_eval_q)
 
@@ -1026,12 +1024,10 @@ class SignalsLabPanel(QWidget):
 
         btn_play_q = QPushButton("🔊 Escuchar Audio Cuantizado")
         btn_play_q.setToolTip("Escucha el efecto de reducir la resolución en bits y comprueba cómo el dither TPDF o noise shaping elimina la distorsión armónica.")
-        btn_play_q.setStyleSheet("background-color: #188038; color: white; font-weight: bold; padding: 6px;")
         btn_play_q.clicked.connect(self._play_quantization_audio)
         ctrl_lay.addWidget(btn_play_q)
 
         btn_stop_q = QPushButton("⏹ Detener Audio")
-        btn_stop_q.setStyleSheet("background-color: #3c4043; color: white; padding: 4px;")
         btn_stop_q.clicked.connect(AudioPlaybackService.stop)
         ctrl_lay.addWidget(btn_stop_q)
         ctrl_lay.addStretch(1)
@@ -1062,7 +1058,7 @@ class SignalsLabPanel(QWidget):
             f"<p><b>Paso de cuantización (Delta)</b>: <b>{delta:.6f} V</b><br>",
             f"<b>Número de niveles de cuantización (2^B)</b>: <b>{2 ** num_bits} niveles</b><br>",
             f"<b>Potencia de ruido de cuantización (sigma_e^2 = Delta^2 / 12)</b>: {noise_power:.8f} V²</p>",
-            f"<p><b>Relación Señal a Ruido Teórica (SQNR)</b>: <span style='color:#188038; font-weight:bold; font-size:14px;'>"
+            f"<p><b>Relación Señal a Ruido Teórica (SQNR)</b>: <span style='color:{_C.success_ink}; font-weight:bold; font-size:14px;'>"
             f"SQNR ≈ 6.02·B + 1.76 = {sqnr_db:.2f} dB</span></p>",
             "<hr>",
             "<p><i>Propiedades de Examen:</i><br>",
@@ -1127,7 +1123,7 @@ class SignalsLabPanel(QWidget):
         ctrl_lay.addWidget(self.spin_b3)
 
         btn_eval_fdm = QPushButton("Verificar Solapamiento y Espectro FDM")
-        btn_eval_fdm.setStyleSheet("background-color: #1a73e8; color: white; font-weight: bold; padding: 6px;")
+        btn_eval_fdm.setProperty("class", "primary")
         btn_eval_fdm.clicked.connect(self._run_fdm)
         ctrl_lay.addWidget(btn_eval_fdm)
         ctrl_lay.addStretch(1)
@@ -1155,7 +1151,7 @@ class SignalsLabPanel(QWidget):
 
         html_out = [
             f"<h3>Verificación de Multiplexación Espectral FDM</h3>",
-            f"<p><b>Estado de Interferencia Intercanal (ICI)</b>: <span style='color: {'#d93025' if has_overlap else '#188038'}; font-weight: bold; font-size: 14px;'>"
+            f"<p><b>Estado de Interferencia Intercanal (ICI)</b>: <span style='color: {f'{_C.error_ink}' if has_overlap else f'{_C.success_ink}'}; font-weight: bold; font-size: 14px;'>"
             f"{'EXISTE SOLAPAMIENTO / COLISIÓN ESPECTRAL' if has_overlap else 'SIN SOLAPAMIENTO (Canales Ortogonales en Frecuencia)'}</span></p>",
             f"<p><b>Frecuencia de muestreo requerida mínima</b>: <b>{report.min_required_fm / 1000.0:.2f} kHz</b></p>",
             "<hr>",
@@ -1376,8 +1372,8 @@ class SignalsLabPanel(QWidget):
 
         html_out = [
             f"<h3>Análisis de Modulación Digital y Canal Físico: {mod_str}</h3>",
-            f"<p><b>Métricas Vectoriales IEEE/ETSI</b>: <b>EVM = <span style='color: #1a73e8; font-size: 15px;'>{evm_rep.evm_rms_pct:.2f}% RMS</span></b> ({evm_rep.evm_db:.1f} dB) | <b>MER = <span style='color: #188038; font-size: 15px;'>{evm_rep.mer_db:.1f} dB</span></b></p>",
-            f"<p><b>Probabilidad de Error Teórica (Pb / BER)</b>: <span style='color: #d93025; font-weight: bold;'>{pb:.3e}</span> | <b>Eficiencia Espectral</b>: <b>{k_bits} bit/s/Hz</b> (Es/N0 = {es_n0_db:.2f} dB)</p>",
+            f"<p><b>Métricas Vectoriales IEEE/ETSI</b>: <b>EVM = <span style='color: {_C.accent}; font-size: 15px;'>{evm_rep.evm_rms_pct:.2f}% RMS</span></b> ({evm_rep.evm_db:.1f} dB) | <b>MER = <span style='color: {_C.success_ink}; font-size: 15px;'>{evm_rep.mer_db:.1f} dB</span></b></p>",
+            f"<p><b>Probabilidad de Error Teórica (Pb / BER)</b>: <span style='color: {_C.error_ink}; font-weight: bold;'>{pb:.3e}</span> | <b>Eficiencia Espectral</b>: <b>{k_bits} bit/s/Hz</b> (Es/N0 = {es_n0_db:.2f} dB)</p>",
             f"<p><b>Capacidad de Shannon Teórica</b>: <b>{shannon_eta:.2f} bit/s/Hz</b> a Eb/N0 = {ebn0_db:.1f} dB</p>",
             "<hr>",
             "<h4>No-Idealidades de Hardware y Canal Simuladas:</h4>",
@@ -1433,9 +1429,9 @@ class SignalsLabPanel(QWidget):
 
         curr_html = self.txt_trs_const_res.toHtml()
         mc_block = [
-            "<div style='background: #e8f0fe; border-left: 4px solid #1a73e8; padding: 8px; margin-top: 10px; border-radius: 4px;'>",
+            f"<div style='background: {_C.selection}; border-left: 4px solid {_C.accent}; padding: 8px; margin-top: 10px; border-radius: 4px;'>",
             f"<h4>Resultado Simulación Empírica de Monte Carlo:</h4>",
-            f"<p><b>BER Medido</b>: <span style='color: #1a73e8; font-weight: bold; font-size: 15px;'>{res.ber_emp:.3e}</span> ({res.bit_errors} errores en {res.num_bits} bits)</p>",
+            f"<p><b>BER Medido</b>: <span style='color: {_C.accent}; font-weight: bold; font-size: 15px;'>{res.ber_emp:.3e}</span> ({res.bit_errors} errores en {res.num_bits} bits)</p>",
             f"<p><b>Intervalo de Confianza Asintótico de Wilson (95%)</b>: <b>[{res.ber_ci_lower_95:.3e}, {res.ber_ci_upper_95:.3e}]</b></p>",
             f"<p><b>Tasa de Error de Símbolo (SER)</b>: <b>{res.ser_emp:.3e}</b> ({res.symbol_errors} símbolos erróneos de {res.num_symbols})</p>",
             "</div>",
@@ -1590,13 +1586,13 @@ class SignalsLabPanel(QWidget):
         bw_min = rb_hz / 2.0
         tb_ns = (1.0 / rb_hz) * 1e9
 
-        mask_color = "#188038" if p_data.mask_pass else "#d93025"
+        mask_color = f"{_C.success_ink}" if p_data.mask_pass else f"{_C.error_ink}"
         mask_text = "CONFORME (0 Violaciones de Máscara)" if p_data.mask_pass else f"NO CONFORME ({p_data.mask_violations_count} Violaciones detectadas)"
 
         html_out = [
             f"<h3>Diagrama de Ojo DSO e Instrumentación Temporal: {code_str}</h3>",
             f"<p><b>Prueba de Conformidad de Máscara ITU-T G.957</b>: <span style='color: {mask_color}; font-weight: bold; font-size: 14px;'>{mask_text}</span></p>",
-            f"<p><b>Apertura Vertical del Ojo (Margen de Ruido)</b>: <span style='color: #188038; font-weight: bold; font-size: 15px;'>{p_data.eye_height * 100:.1f}%</span> | <b>Apertura Horizontal</b>: <b>{p_data.eye_width * 100:.1f}%</b></p>",
+            f"<p><b>Apertura Vertical del Ojo (Margen de Ruido)</b>: <span style='color: {_C.success_ink}; font-weight: bold; font-size: 15px;'>{p_data.eye_height * 100:.1f}%</span> | <b>Apertura Horizontal</b>: <b>{p_data.eye_width * 100:.1f}%</b></p>",
             f"<p><b>Jitter RMS</b>: <b>{p_data.jitter_rms_sec * 1000.0:.2f} ps</b> | <b>Jitter Peak-to-Peak</b>: <b>{p_data.jitter_pp_sec * 1000.0:.2f} ps</b> (Tb = {tb_ns:.1f} ns)</p>",
             f"<p><b>Factor de Calidad Q</b>: <b>{p_data.q_factor:.2f}</b> | <b>BER Estimado por Flancos</b>: <b>{p_data.equivalent_ber:.2e}</b></p>",
             f"<p><b>Ancho de Banda de Transmisión B</b>: <b>{bw_nyquist / 1000.0:.2f} kHz</b> (Nyquist mínimo: {bw_min / 1000.0:.2f} kHz con α={alpha:.2f})</p>",
@@ -1907,7 +1903,7 @@ class SignalsLabPanel(QWidget):
             "<hr>",
             f"<h4>Solucions de Disseny ({self.combo_trs_topology.currentText()} - {self.combo_trs_stub_term.currentText()}):</h4>",
             "<table border='1' cellspacing='0' cellpadding='6' style='border-collapse:collapse; width:100%;'>",
-            "<tr style='background-color:#2a2b36; color:#00e5ff; font-weight:bold;'>"
+            f"<tr style='background-color:{_C.field}; color:{_C.accent}; font-weight:bold;'>"
             "<th>Solució</th><th>Distància d (λ)</th><th>Distància d (mm)</th>"
             "<th>Longitud Stub l (λ)</th><th>Longitud Stub l (mm)</th><th>Susceptància / Reactància</th><th>Z_in Matched</th></tr>",
         ]
@@ -1924,7 +1920,7 @@ class SignalsLabPanel(QWidget):
                 f"<td><b>{s.stub_length_lambda:.4f} λ</b></td>"
                 f"<td><b>{l_mm:.2f} mm</b></td>"
                 f"<td>{s.stub_susceptance:+.3f}</td>"
-                f"<td style='color:#0f9d58; font-weight:bold;'>50.0 + j0.0 Ω (ROE=1.00)</td>"
+                f"<td style='color:{_C.success_ink}; font-weight:bold;'>50.0 + j0.0 Ω (ROE=1.00)</td>"
                 f"</tr>"
             )
 
@@ -2031,7 +2027,7 @@ class SignalsLabPanel(QWidget):
         with open(filename, "w", encoding="utf-8") as f:
             f.write(s2p_text)
 
-        self.txt_trs_link_res.append(f"<p style='color:#0f9d58;'><b>Fletxer Touchstone exportat correctament:</b> {filename}</p>")
+        self.txt_trs_link_res.append(f"<p style='color:{_C.success_ink};'><b>Fletxer Touchstone exportat correctament:</b> {filename}</p>")
 
     def _import_touchstone_s2p(self) -> None:
         filename, _ = QFileDialog.getOpenFileName(
@@ -2114,7 +2110,7 @@ class SignalsLabPanel(QWidget):
         if hasattr(self, "plot_tabs_trs"):
             self.plot_tabs_trs.setCurrentIndex(0)
 
-        viable_color = "#188038" if rep.link_viable else "#d93025"
+        viable_color = f"{_C.success_ink}" if rep.link_viable else f"{_C.error_ink}"
         viable_text = "ENLACE VIABLE (Margen Positivo)" if rep.link_viable else "ENLACE NO VIABLE (Potencia Insuficiente)"
 
         html_out = [
@@ -2180,8 +2176,8 @@ class SignalsLabPanel(QWidget):
             for c, key in enumerate(row):
                 btn = QPushButton(key)
                 btn.setStyleSheet(
-                    "background-color: #2b2c33; color: #8ab4f8; font-weight: bold; font-size: 13px; "
-                    "padding: 8px; border: 1px solid #3c4043; border-radius: 4px;"
+                    f"background-color: {_C.field}; color: {_C.accent_text}; font-weight: bold; font-size: 13px; "
+                    f"padding: 8px; border: 1px solid {_C.hairline}; border-radius: 4px;"
                 )
                 btn.clicked.connect(lambda _checked=False, k=key: self._on_dtmf_key_clicked(k))
                 self._dtmf_buttons[key] = btn
@@ -2217,7 +2213,7 @@ class SignalsLabPanel(QWidget):
         lay_dtmf.addLayout(twist_hlay)
 
         btn_dial_seq = QPushButton("▶ Marcar y Decodificar Cadena DTMF")
-        btn_dial_seq.setStyleSheet("background-color: #1a73e8; color: white; font-weight: bold; padding: 6px;")
+        btn_dial_seq.setProperty("class", "primary")
         btn_dial_seq.clicked.connect(self._run_dtmf_sequence_analysis)
         lay_dtmf.addWidget(btn_dial_seq)
         lay_dtmf.addStretch(1)
@@ -2240,12 +2236,11 @@ class SignalsLabPanel(QWidget):
         lay_alias.addWidget(self.spin_alias_fs)
 
         btn_play_orig_alias = QPushButton("🔊 Escuchar Tono Original (f0)")
-        btn_play_orig_alias.setStyleSheet("background-color: #1a73e8; color: white; padding: 6px;")
+        btn_play_orig_alias.setProperty("class", "primary")
         btn_play_orig_alias.clicked.connect(lambda: self._run_aliasing_audio_analysis("original"))
         lay_alias.addWidget(btn_play_orig_alias)
 
         btn_play_fold_alias = QPushButton("🔊 Escuchar Tono con Aliasing Muestreado")
-        btn_play_fold_alias.setStyleSheet("background-color: #188038; color: white; font-weight: bold; padding: 6px;")
         btn_play_fold_alias.clicked.connect(lambda: self._run_aliasing_audio_analysis("aliased"))
         lay_alias.addWidget(btn_play_fold_alias)
         lay_alias.addStretch(1)
@@ -2277,17 +2272,15 @@ class SignalsLabPanel(QWidget):
         lay_dither.addWidget(self.combo_dither_mode)
 
         btn_eval_dither = QPushButton("Analizar Espectro y SQNR")
-        btn_eval_dither.setStyleSheet("background-color: #1a73e8; color: white; padding: 6px;")
+        btn_eval_dither.setProperty("class", "primary")
         btn_eval_dither.clicked.connect(lambda: self._run_dither_audio_analysis(play=False))
         lay_dither.addWidget(btn_eval_dither)
 
         btn_play_dither = QPushButton("🔊 Reproducir Audio Cuantizado")
-        btn_play_dither.setStyleSheet("background-color: #188038; color: white; font-weight: bold; padding: 6px;")
         btn_play_dither.clicked.connect(lambda: self._run_dither_audio_analysis(play=True))
         lay_dither.addWidget(btn_play_dither)
 
         btn_play_orig_dither = QPushButton("🔊 Reproducir Audio Original")
-        btn_play_orig_dither.setStyleSheet("background-color: #2b2c33; color: white; padding: 6px;")
         btn_play_orig_dither.clicked.connect(self._play_dither_orig_audio)
         lay_dither.addWidget(btn_play_orig_dither)
         lay_dither.addStretch(1)
@@ -2320,17 +2313,15 @@ class SignalsLabPanel(QWidget):
         lay_filt.addWidget(self.combo_filter_sig)
 
         btn_eval_filt = QPushButton("Analizar Filtro")
-        btn_eval_filt.setStyleSheet("background-color: #1a73e8; color: white; padding: 6px;")
+        btn_eval_filt.setProperty("class", "primary")
         btn_eval_filt.clicked.connect(lambda: self._run_filter_audio_analysis(play=False))
         lay_filt.addWidget(btn_eval_filt)
 
         btn_play_filt = QPushButton("🔊 Escuchar Audio Filtrado")
-        btn_play_filt.setStyleSheet("background-color: #188038; color: white; font-weight: bold; padding: 6px;")
         btn_play_filt.clicked.connect(lambda: self._run_filter_audio_analysis(play=True))
         lay_filt.addWidget(btn_play_filt)
 
         btn_play_orig_filt = QPushButton("🔊 Escuchar Original")
-        btn_play_orig_filt.setStyleSheet("background-color: #2b2c33; color: white; padding: 6px;")
         btn_play_orig_filt.clicked.connect(self._play_filter_orig_audio)
         lay_filt.addWidget(btn_play_orig_filt)
         lay_filt.addStretch(1)
@@ -2341,22 +2332,20 @@ class SignalsLabPanel(QWidget):
         lay_wav = QVBoxLayout(page_wav)
         lay_wav.setContentsMargins(0, 4, 0, 0)
         btn_load_wav = QPushButton("📁 Cargar Archivo .WAV...")
-        btn_load_wav.setStyleSheet("background-color: #1a73e8; color: white; padding: 6px;")
+        btn_load_wav.setProperty("class", "primary")
         btn_load_wav.clicked.connect(self._load_wav_file_dialog)
         lay_wav.addWidget(btn_load_wav)
 
         btn_export_wav = QPushButton("💾 Exportar Buffer Actual a .WAV...")
-        btn_export_wav.setStyleSheet("background-color: #2b2c33; color: white; padding: 6px;")
         btn_export_wav.clicked.connect(self._export_wav_file_dialog)
         lay_wav.addWidget(btn_export_wav)
 
         btn_play_buf = QPushButton("🔊 Reproducir Buffer de Audio Actual")
-        btn_play_buf.setStyleSheet("background-color: #188038; color: white; font-weight: bold; padding: 6px;")
         btn_play_buf.clicked.connect(self._play_current_buffer)
         lay_wav.addWidget(btn_play_buf)
 
         self.lbl_wav_info = QLabel("Buffer: vacío (genere o cargue audio)")
-        self.lbl_wav_info.setStyleSheet("color: #9aa0a6; font-size: 11px;")
+        self.lbl_wav_info.setStyleSheet(f"color: {_C.secondary}; font-size: 11px;")
         lay_wav.addWidget(self.lbl_wav_info)
         lay_wav.addStretch(1)
         self.stack_audio_ctrls.addWidget(page_wav)
@@ -2364,7 +2353,7 @@ class SignalsLabPanel(QWidget):
         ctrl_lay.addWidget(self.stack_audio_ctrls)
 
         btn_stop = QPushButton("⏹ Detener Toda Reproducción")
-        btn_stop.setStyleSheet("background-color: #d93025; color: white; font-weight: bold; padding: 6px;")
+        btn_stop.setProperty("class", "danger")
         btn_stop.clicked.connect(AudioPlaybackService.stop)
         ctrl_lay.addWidget(btn_stop)
         ctrl_lay.addStretch(1)
@@ -2431,7 +2420,7 @@ class SignalsLabPanel(QWidget):
         self.plot_audio_spec.set_audio(samples=sig.values, sample_rate=int(fm))
 
         fl, fh = DTMF_KEYPAD.get(key, (0.0, 0.0))
-        valid_color = "#188038" if det.is_valid else "#d93025"
+        valid_color = f"{_C.success_ink}" if det.is_valid else f"{_C.error_ink}"
         html_out = [
             f"<h3>Señalización DTMF ITU-T Q.23: Tecla '{key}'</h3>",
             f"<p><b>Frecuencia Grupo Bajo</b>: <b>{fl:.1f} Hz</b> | <b>Frecuencia Grupo Alto</b>: <b>{fh:.1f} Hz</b></p>",
@@ -2480,7 +2469,7 @@ class SignalsLabPanel(QWidget):
 
         expected_clean = seq.upper().replace("-", "").replace(" ", "").replace(",", "")
         match = decoded_str == expected_clean
-        stat_col = "#188038" if match else "#d93025"
+        stat_col = f"{_C.success_ink}" if match else f"{_C.error_ink}"
         html_out = [
             f"<h3>Resultado de Decodificación de Secuencia DTMF</h3>",
             f"<p><b>Cadena Original</b>: <code>{seq}</code><br>",
@@ -2488,8 +2477,8 @@ class SignalsLabPanel(QWidget):
             f"<b>Concordancia</b>: <span style='color:{stat_col}; font-weight:bold;'>{'100% CORRECTA' if match else 'ERROR DE RECEPCIÓN'}</span> | <b>SNR Canal</b>: {snr:.1f} dB</p>",
             "<hr>",
             "<h4>Ráfagas Detectadas (Goertzel Streaming):</h4>",
-            "<table border='1' cellspacing='0' cellpadding='4' style='border-color:#3c4043; border-collapse:collapse; width:100%; font-size:11px;'>",
-            "<tr style='background:#1e1e24; color:#e8eaed;'><th>Símbolo</th><th>Inicio (s)</th><th>Fin (s)</th><th>Duración (ms)</th><th>Twist (dB)</th><th>f_low (Hz)</th><th>f_high (Hz)</th></tr>",
+            f"<table border='1' cellspacing='0' cellpadding='4' style='border-color:{_C.hairline}; border-collapse:collapse; width:100%; font-size:11px;'>",
+            f"<tr style='background:{_C.card}; color:{_C.ink};'><th>Símbolo</th><th>Inicio (s)</th><th>Fin (s)</th><th>Duración (ms)</th><th>Twist (dB)</th><th>f_low (Hz)</th><th>f_high (Hz)</th></tr>",
         ]
         for b in bursts:
             html_out.append(
@@ -2521,13 +2510,13 @@ class SignalsLabPanel(QWidget):
         else:
             AudioPlaybackService.play_samples(res.original_samples, sample_rate=44100)
 
-        alias_col = "#d93025" if res.has_aliasing else "#188038"
+        alias_col = f"{_C.error_ink}" if res.has_aliasing else f"{_C.success_ink}"
         alias_stat = "ALIASED (f0 > fs/2: Se produce repliegue espectral)" if res.has_aliasing else "SIN ALIASING (f0 < fs/2)"
         html_out = [
             f"<h3>Demostrador de Aliasing Acústico y Repliegue</h3>",
             f"<p><b>Estado Espectral</b>: <span style='color:{alias_col}; font-weight:bold;'>{alias_stat}</span><br>",
             f"<b>Frecuencia original f0</b>: {f0:.1f} Hz | <b>Frecuencia de Nyquist (fs/2)</b>: {res.nyquist_freq:.1f} Hz<br>",
-            f"<b>Frecuencia percibida al reproducir</b>: <span style='color:#1a73e8; font-weight:bold; font-size:14px;'>{res.dominant_alias:.1f} Hz</span></p>",
+            f"<b>Frecuencia percibida al reproducir</b>: <span style='color:{_C.accent}; font-weight:bold; font-size:14px;'>{res.dominant_alias:.1f} Hz</span></p>",
             "<hr>",
             "<h4>Réplicas Espectrales en Banda Base [0, fs/2]:</h4>",
             "<ul>" + "".join(f"<li>Frecuencia aparente: <b>{fa:.1f} Hz</b></li>" for fa in res.theoretical_aliases) + "</ul>",
@@ -2726,24 +2715,21 @@ class SignalsLabPanel(QWidget):
         ctrl_lay.addWidget(self.combo_fourier_smooth)
 
         btn_eval_fourier = QPushButton("Sintetizar Serie de Fourier")
-        btn_eval_fourier.setStyleSheet("background-color: #1a73e8; color: white; font-weight: bold; padding: 6px;")
+        btn_eval_fourier.setProperty("class", "primary")
         btn_eval_fourier.clicked.connect(lambda: self._run_fourier_synth_analysis())
         ctrl_lay.addWidget(btn_eval_fourier)
 
         btn_play_fourier = QPushButton("🔊 Escuchar Timbre Sintetizado")
         btn_play_fourier.setToolTip("Reproduce el audio del timbre armónico sintetizado con K armónicos.")
-        btn_play_fourier.setStyleSheet("background-color: #188038; color: white; font-weight: bold; padding: 6px;")
         btn_play_fourier.clicked.connect(lambda: self._play_fourier_audio(smoothed=False))
         ctrl_lay.addWidget(btn_play_fourier)
 
         btn_play_smoothed = QPushButton("🔊 Escuchar con Filtro Lanczos")
         btn_play_smoothed.setToolTip("Reproduce el audio suavizado sin el rizado de alta frecuencia de Gibbs.")
-        btn_play_smoothed.setStyleSheet("background-color: #2b2c33; color: #8ab4f8; font-weight: bold; padding: 6px;")
         btn_play_smoothed.clicked.connect(lambda: self._play_fourier_audio(smoothed=True))
         ctrl_lay.addWidget(btn_play_smoothed)
 
         btn_stop_fourier = QPushButton("⏹ Detener Audio")
-        btn_stop_fourier.setStyleSheet("background-color: #3c4043; color: white; padding: 4px;")
         btn_stop_fourier.clicked.connect(AudioPlaybackService.stop)
         ctrl_lay.addWidget(btn_stop_fourier)
         ctrl_lay.addStretch(1)
@@ -2842,14 +2828,14 @@ class SignalsLabPanel(QWidget):
 
         total_p = a0 * a0 + sum(0.5 * h.magnitude * h.magnitude for h in harmonics)
         smooth_str = self.combo_fourier_smooth.currentText()
-        gibbs_col = "#f28b82" if report.has_gibbs_ripple else "#81c995"
+        gibbs_col = f"{_C.error_ink}" if report.has_gibbs_ripple else f"{_C.success_ink}"
 
         html_out = [
             f"<h3>Síntesis de Fourier y Análisis del Fenómeno de Gibbs (K = {K})</h3>",
             f"<p><b>Forma de Onda</b>: {self.combo_fourier_preset.currentText()} | <b>Frecuencia f0</b>: {f0:.1f} Hz (T0 = {t0*1000:.2f} ms)</p>",
             f"<p><b>Sobreoscilación Medida</b>: <span style='color:{gibbs_col}; font-weight:bold; font-size:14px;'>+{report.measured_overshoot_pct:.2f}%</span> (Límite teórico de Wilbraham-Gibbs: <b>+8.949%</b>)<br>",
             f"<b>Instante del primer pico</b>: t_peak = {report.measured_peak_time_sec*1000:.3f} ms (Teórico T0/(2K) = {report.theoretical_peak_time_sec*1000:.3f} ms)<br>",
-            f"<b>Atenuación de Rizado</b>: <span style='color:#188038; font-weight:bold;'>{report.attenuation_at_peak_pct:.1f}%</span> con filtro: <i>{smooth_str}</i></p>",
+            f"<b>Atenuación de Rizado</b>: <span style='color:{_C.success_ink}; font-weight:bold;'>{report.attenuation_at_peak_pct:.1f}%</span> con filtro: <i>{smooth_str}</i></p>",
             "<hr>",
             "<h4>Balance de Potencia (Teorema de Parseval):</h4>",
             f"<p>Potencia en los primeros {K} armónicos: <b>{total_p:.4f} W</b> | Componente continua a0: <b>{a0:.4f} V</b></p>",

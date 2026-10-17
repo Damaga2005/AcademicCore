@@ -159,6 +159,23 @@ def current_tokens() -> Tokens:
     return DARK if resolve_mode(settings.value(APPEARANCE_KEY, "system")) == "dark" else LIGHT
 
 
+class _LiveTokens:
+    """Read-only view of the current theme: ``live.accent`` → the token of the active mode.
+
+    ``live.seriesN`` is the N-th categorical colour. Read at draw time, so a page
+    painted after a theme change takes the new colours.
+    """
+
+    def __getattr__(self, name: str) -> str:
+        t = current_tokens()
+        if name.startswith("series") and name[6:].isdigit():
+            return t.series[int(name[6:]) % len(t.series)]
+        return getattr(t, name)
+
+
+live = _LiveTokens()
+
+
 def status_colors(state: str, tokens: Tokens) -> tuple[str, str]:
     """(background, foreground) for a UiState name. Unknown states stay idle."""
     bg_attr, fg_attr = _STATE_BG.get(str(state).upper(), ("idle_bg", "idle_ink"))
