@@ -21,7 +21,7 @@ from academic_core.domain.engineering.units import Quantity, parse_unit
 
 MODOS = (
     "continua", "media_banda", "transitorio", "pequena_senal", "thevenin",
-    "fasores", "dos_puertos", "diodo_tramos", "conmutacion",
+    "fasores", "laplace", "dos_puertos", "diodo_tramos", "conmutacion",
 )
 
 LEYENDAS = {
@@ -31,6 +31,7 @@ LEYENDAS = {
     "pequena_senal": "punto Q → circuito incremental (rd, híbrido-π)",
     "thevenin": "toda la red vista como Vth + Rth desde el puerto",
     "fasores": "misma topología en régimen sinusoidal (una frecuencia)",
+    "laplace": "transformado en s real (resistivo): s·L, 1/(s·C) y las c.i. como fuentes",
     "dos_puertos": "misma red con la matriz del cuadripolo calculada",
     "diodo_tramos": "cada diodo según su estado supuesto (ON/OFF/Vγ)",
     "conmutacion": "circuito del tramo con fuentes de estado inicial",
@@ -84,7 +85,8 @@ class Transformacion:
 _REGLA = {
     "continua": "M1", "media_banda": "M2a", "pequena_senal": "M2a",
     "transitorio": "M4", "conmutacion": "M4", "thevenin": "M3",
-    "fasores": "M5", "dos_puertos": "M7", "diodo_tramos": "M8",
+    "fasores": "M5", "laplace": "M6", "dos_puertos": "M7",
+    "diodo_tramos": "M8",
 }
 
 # Modos cuyo estado es una red lineal DC: se pueden anotar V de nodo (L3) y
@@ -865,6 +867,103 @@ def a_fasores(circuito: Circuit, f: str,
 
 
 # ---------------------------------------------------------------------------
+# Dominio s: el transformado en s real, dibujado (§6.6.5, TR-S-1)
+# ---------------------------------------------------------------------------
+
+def _inicial_en_s(circuito: Circuit, condiciones: dict | None) -> dict:
+    """Las condiciones iniciales como `Fraction` en unidades base (V, A).
+
+    Acepta lo que se escribe: un número (`Fraction`/`int`), un `Quantity` o un
+    texto con unidad (`«3 V»`, `«2 mA»`), como hacen los modos de dibujo.
+    """
+    from academic_core.domain.engineering.circuits.contrato import magnitud
+
+    unidades = {c.ref.upper(): ("V" if c.type.upper() == "C" else "A")
+                for c in circuito.components if c.type.upper() in ("C", "L")}
+    out: dict = {}
+    for k, v in (condiciones or {}).items():
+        ref = str(k).upper()
+        u = unidades.get(ref)
+        if u is None:      # no hay tal almacenador: se ignora el dato sobrante
+            continue
+        if isinstance(v, bool):
+            raise EntradaInvalida(f"{ref}: un booleano no es una condición "
+                                  f"inicial")
+        if isinstance(v, float):
+            # P1 también aquí: un float ya viene redondeado; se dice con la
+            # forma buena en vez de arrastrarlo.
+            raise EntradaInvalida(
+                f"{ref} llegó como float ({v!r}); el dominio calcula exacto. "
+                f"Escríbelo como texto («0,5 V») o como fracción exacta")
+        if isinstance(v, Quantity):
+            out[ref] = Fraction(v.to_base())
+        elif isinstance(v, str):
+            out[ref] = Fraction(magnitud(v, u, ref).to_base())
+        else:
+            out[ref] = Fraction(v)
+    return out
+
+
+def a_laplace(circuito: Circuit, s, condiciones: dict | None = None,
+              escalon: bool = True, _col: "_Colector | None" = None
+              ) -> Transformacion:
+    """El circuito transformado en un `s` **real**, dibujado (M6, §6.6.5).
+
+    En `s` real toda impedancia es una resistencia (`s·L`, `1/(s·C)`) y cada
+    condición inicial es una fuente, así que el transformado se vuelve
+    **resistivo** y se dibuja con sus valores exactos: es el **mismo** circuito
+    que resuelve el segundo camino de §4.8/§4.12 (`circuito_en_s`), del que
+    esta vista toma su paso a paso. Pedir un `s` real (y no la variable
+    simbólica) es lo que cabe en el modelo de dibujo —`Component.value` es un
+    número—; la vista **simbólica** (`s·L` como etiqueta del símbolo) pide el
+    grafo de valores simbólicos de §6.4, y aquí se **declara** en vez de
+    dibujar algo que no es.
+    """
+    from academic_core.domain.engineering.circuits.laplace_circuito import (
+        TIPOS, circuito_en_s,
+    )
+    from academic_core.domain.engineering.circuits.solver import resolver_dc
+
+    fuera = sorted({c.type.upper() for c in circuito.components
+                    if c.type.upper() not in TIPOS})
+    if fuera:
+        return Transformacion(
+            "laplace", circuito, (), False,
+            f"el transformado a s cubre R, L, C, V e I; fuera: "
+            f"{', '.join(fuera)} (eso es CI-9/CI-5)")
+    try:
+        sigma = Fraction(str(s).strip().replace(",", "."))
+    except (ValueError, ZeroDivisionError):
+        raise EntradaInvalida(f"s: un número real (dado {s!r})")
+    if sigma <= 0:
+        raise EntradaInvalida("s real positiva (donde el transformado es "
+                              "resistivo y se dibuja)")
+    iniciales = _inicial_en_s(circuito, condiciones)
+
+    sust: list[Sustitucion] = []
+
+    def emitir(estado, ref, antes, despues, motivo, regla, destinos):
+        sup = Sustitucion(ref, antes, despues, motivo, regla, destinos)
+        sust.append(sup)
+        if _col is not None:
+            _col.paso(estado, sup)
+
+    chk = circuito_en_s(circuito, sigma, iniciales, escalon, emitir=emitir)
+    if any(x.type.upper() in ("L", "C") for x in chk.components):
+        return Transformacion("laplace", chk, tuple(sust), False,
+                              "quedó dinámica sin sustituir")
+    # segundo camino: el transformado resistivo lo resuelve el motor exacto
+    try:
+        resolver_dc(chk)
+    except Exception as exc:  # noqa: BLE001 - cualquier rechazo del motor se declara
+        return Transformacion(
+            "laplace", chk, tuple(sust), False,
+            f"el transformado en s={sigma} no se resuelve: {exc}")
+    return Transformacion("laplace", chk, tuple(sust),
+                          datos={"s": str(sigma), "escalon": escalon})
+
+
+# ---------------------------------------------------------------------------
 # Dos puertos: la matriz del cuadripolo, calculada
 # ---------------------------------------------------------------------------
 
@@ -994,6 +1093,9 @@ def _transforma(circuito: Circuit, modo: str, *, col: "_Colector | None" = None,
         return a_thevenin(circuito, kw["polo_a"], kw["polo_b"], _col=col)
     if modo == "fasores":
         return a_fasores(circuito, kw["f"], _col=col)
+    if modo == "laplace":
+        return a_laplace(circuito, kw["s"], kw.get("condiciones", {}),
+                         kw.get("escalon", True), _col=col)
     if modo == "dos_puertos":
         return a_dos_puertos(circuito, kw["a1"], kw["b1"], kw["a2"], kw["b2"],
                              kw.get("f", "1 kHz"),
@@ -1087,5 +1189,6 @@ def pasos(circuito: Circuit, modo: str, **kw) -> tuple:
 __all__ = ["MODOS", "LEYENDAS", "Sustitucion", "Transformacion", "Paso",
            "Pregunta", "pregunta",
            "a_continua", "a_media_banda", "a_transitorio", "a_conmutacion",
-           "a_pequena_senal", "a_thevenin", "a_fasores", "a_dos_puertos",
+           "a_pequena_senal", "a_thevenin", "a_fasores", "a_laplace",
+           "a_dos_puertos",
            "a_diodo_tramos", "transformacion", "pasos"]

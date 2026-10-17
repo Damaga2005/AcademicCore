@@ -1114,6 +1114,22 @@ class EngineeringPanel(QWidget):
                             context="Una sola frecuencia para todo el esquema.",
                             primary="Transformar")
             return None if v is None else {"f": v["f"] or "1 kHz"}
+        if modo == "laplace":
+            dyn = [c.ref for c in circuit.components
+                   if c.type.upper() in ("C", "L")]
+            fields = [("s", "s (real)", "8", "text")]
+            fields += [(f"c:{r}", f"{r} (condición inicial)", "", "text")
+                       for r in dyn]
+            v = prompt_form(self, "Transformar", fields,
+                            context="En s real toda impedancia es una "
+                                    "resistencia (s·L, 1/(s·C)): el transformado "
+                                    "se dibuja con sus valores exactos y las c.i. "
+                                    "como fuentes.",
+                            primary="Transformar")
+            if v is None:
+                return None
+            cond = {r: v[f"c:{r}"] for r in dyn if str(v[f"c:{r}"]).strip()}
+            return {"s": v["s"] or "8", "condiciones": cond}
         if modo in ("transitorio", "conmutacion"):
             dyn = [c.ref for c in circuit.components
                    if c.type.upper() in ("C", "L")]

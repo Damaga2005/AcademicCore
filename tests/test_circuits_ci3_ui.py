@@ -82,6 +82,7 @@ CASES = [
     ("continua", lambda: acoplada(), {}),
     ("media_banda", lambda: acoplada(), {}),
     ("transitorio", lambda: rc(), {"condiciones": {"C1": "3 V"}}),
+    ("laplace", lambda: rc(), {"s": "8", "condiciones": {"C1": "3 V"}}),
     ("pequena_senal", lambda: diodo_ac(), {}),
     ("diodo_tramos", lambda: diodo_ac(), {"estados": {"D1": "ON"}}),
 ]
@@ -294,6 +295,44 @@ def test_los_modos_sin_entradas_no_piden_nada(qtbot, core):
     panel = _panel(qtbot, core)
     assert panel._ask_transform_params("continua") == {}
     assert panel._ask_transform_params("media_banda") == {}
+
+
+def test_laplace_pide_la_s_y_las_condiciones_iniciales(qtbot, core, monkeypatch):
+    panel = _panel(qtbot, core)
+    visto = {}
+
+    def falso(_parent, titulo, campos, **_kw):
+        visto["titulo"] = titulo
+        visto["claves"] = [c[0] for c in campos]
+        return {"s": "4", **{c[0]: "2 V" for c in campos
+                             if c[0].startswith("c:")}}
+
+    monkeypatch.setattr("academic_core.ui.engineering.prompt_form", falso)
+    params = panel._ask_transform_params("laplace")
+    assert visto["titulo"] == "Transformar"
+    assert visto["claves"][0] == "s"                 # siempre pide el s real
+    assert any(k.startswith("c:") for k in visto["claves"])   # y las c.i.
+    assert params["s"] == "4"
+    assert set(params["condiciones"]) == {k[2:] for k in visto["claves"]
+                                          if k.startswith("c:")}
+
+
+def test_laplace_cancelado_no_da_parametros(qtbot, core, monkeypatch):
+    panel = _panel(qtbot, core)
+    monkeypatch.setattr("academic_core.ui.engineering.prompt_form",
+                        lambda *_a, **_k: None)
+    assert panel._ask_transform_params("laplace") is None
+
+
+def test_el_panel_calcula_los_pasos_del_modo_s(qtbot, core):
+    panel = _panel(qtbot, core)
+    panel._transform_pasos("laplace", s="8", condiciones={"C1": "3 V"})
+    pasos = panel.transform.pasos
+    certificado = _B().transformacion(panel._current_circuit(), "laplace",
+                                      s="8", condiciones={"C1": "3 V"})
+    assert pasos and pasos[-1].circuito.to_storage() == certificado.circuito.to_storage()
+    assert not any(c.type.upper() in ("L", "C")
+                   for c in pasos[-1].circuito.components)
 
 
 def test_al_cambiar_de_circuito_se_rehace_la_transformacion(qtbot, core):

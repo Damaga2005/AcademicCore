@@ -234,7 +234,7 @@ def _como_racional(x) -> Racional:
 
 __all__ = [
     "InformeLaplace", "PUNTOS_S", "Racional", "TIPOS", "TOPE_INCOGNITAS",
-    "condiciones_previas", "resolver_laplace", "tension_en_s",
+    "circuito_en_s", "condiciones_previas", "resolver_laplace", "tension_en_s",
 ]
 
 
@@ -533,13 +533,18 @@ def _comprueba_recombina(v: Racional, terminos, traza: Traza) -> tuple:
     return True, texto
 
 
-def _circuito_en_s(circuito: Circuit, s: Fraction, iniciales: dict,
-                   escalon: bool = True) -> Circuit:
+def circuito_en_s(circuito: Circuit, s: Fraction, iniciales: dict,
+                  escalon: bool = True, emitir=None) -> Circuit:
     """El transformado en un `s` **real**: resistencias, y las c.i. en fuentes.
 
     `L → s·L` en serie con `−L·i₀` pasa a `R = s·L` en paralelo con la fuente
     `−i₀/s`; `C → 1/(s·C)` en serie con `v₀/s`, a `R = 1/(s·C)` con `v₀·C`.
     Las fuentes DC entran como `V₀/s` (`I₀/s`), igual que en el MNA en `s`.
+
+    ``emitir`` (opcional) se llama **tras sustituir cada elemento** con
+    ``(estado, ref, antes, despues, motivo, regla, destinos)`` y el circuito
+    parcial ya montado, para que el dibujo dinámico (§6.6.5 TR-S-1) arme su
+    paso a paso **sin repetir** esta construcción.
     """
     ohm, amp = parse_unit("ohm"), parse_unit("A")
     chk = Circuit(f"{circuito.name}·s={_num(s)}")
@@ -552,6 +557,15 @@ def _circuito_en_s(circuito: Circuit, s: Fraction, iniciales: dict,
         usados.add(f"{letra}{k}")
         return f"{letra}{k}"
 
+    def foto() -> Circuit:
+        # instantánea barata: los `Component` son frozen, así que se comparte
+        return Circuit(chk.name, list(chk.components), set(chk.nets), chk.notes)
+
+    def avisa(ref, antes, despues, motivo, destinos=()):
+        if emitir is not None:
+            emitir(foto(), ref, antes, despues, motivo, "TR-S-1",
+                   tuple(destinos))
+
     for c in circuito.components:
         t = c.type.upper()
         if t == "R":
@@ -561,26 +575,47 @@ def _circuito_en_s(circuito: Circuit, s: Fraction, iniciales: dict,
             # serie con −L·i₀, que como Norton es esa R con la fuente −i₀/s
             v = a_fraccion(c.value, c.ref)
             i0 = _condicion(iniciales, c.ref)
-            chk.add(Component(libre("R"), "R", Quantity(_dec(s * v), ohm),
+            rref = libre("R")
+            chk.add(Component(rref, "R", Quantity(_dec(s * v), ohm),
                               dict(c.pins)))
+            despues = f"s·L = {_num(s * v)} Ω"
+            destinos = [rref]
             if i0:
-                chk.add(Component(libre("I"), "I",
-                                  Quantity(_dec(-i0 / s), amp),
+                iref = libre("I")
+                chk.add(Component(iref, "I", Quantity(_dec(-i0 / s), amp),
                                   {"+": c.pins["1"], "-": c.pins["2"]}))
+                despues += f" ∥ {_num(-i0 / s)} A (c.i. como fuente)"
+                destinos.append(iref)
+            avisa(c.ref, "bobina", despues,
+                  "en s la bobina es s·L en serie con −L·i(0⁻)", destinos)
         elif t == "C":
             v = a_fraccion(c.value, c.ref)
             v0 = _condicion(iniciales, c.ref)
-            chk.add(Component(libre("R"), "R", Quantity(_dec(1 / (s * v)), ohm),
+            rref = libre("R")
+            chk.add(Component(rref, "R", Quantity(_dec(1 / (s * v)), ohm),
                               dict(c.pins)))
+            despues = f"1/(s·C) = {_num(1 / (s * v))} Ω"
+            destinos = [rref]
             if v0:
-                chk.add(Component(libre("I"), "I", Quantity(_dec(v0 * v), amp),
+                iref = libre("I")
+                chk.add(Component(iref, "I", Quantity(_dec(v0 * v), amp),
                                   {"+": c.pins["1"], "-": c.pins["2"]}))
+                despues += f" ∥ {_num(v0 * v)} A (c.i. como fuente)"
+                destinos.append(iref)
+            avisa(c.ref, "condensador", despues,
+                  "en s el condensador es 1/(s·C) en serie con v(0⁻)/s",
+                  destinos)
         else:  # V, I: la fuente DC es un escalón (V₀/s, I₀/s)
             valor = a_fraccion(c.value, c.ref)
+            v_s = valor / s if escalon else valor
             unidad = parse_unit("V" if t == "V" else "A")
-            chk.add(Component(c.ref, t,
-                              Quantity(_dec(valor / s if escalon else valor),
-                                       unidad), dict(c.pins)))
+            chk.add(Component(c.ref, t, Quantity(_dec(v_s), unidad),
+                              dict(c.pins)))
+            if escalon:
+                avisa(c.ref, f"fuente DC de {_num(valor)} "
+                             f"{'V' if t == 'V' else 'A'}",
+                      f"{_num(v_s)} {'V' if t == 'V' else 'A'} (escalón /s)",
+                      "la transformada unilateral de una DC es V₀/s")
     return chk
 
 
@@ -601,7 +636,7 @@ def _comprueba_mna(circuito: Circuit, nodo: str, v: Racional, iniciales: dict,
             objetivo = v.evalua(s)
         except ZeroDivisionError:  # un polo justo en el punto: no comparable
             continue
-        chk = _circuito_en_s(circuito, s, iniciales, escalon)
+        chk = circuito_en_s(circuito, s, iniciales, escalon)
         try:
             sol = resolver_dc(chk).solucion.tensiones
         except Exception as exc:  # el motor no cubre el caso: se declara

@@ -1,5 +1,17 @@
 # Changelog
 
+## 2026-10-17 — Circuits CI-3 ola 4: el modo `s` (M6) — el circuito transformado, dibujado (§6.6.5, `TR-S-1`)
+
+La fila CI-2 listaba como falta «el dibujo del circuito transformado (el modo `s` de `dibujo.py`)». Aquí se cierra, y se cierra **sin inventar un dibujo**: en un `s` **real** toda impedancia es una resistencia (`s·L`, `1/(s·C)`) y cada **condición inicial** es una fuente, así que el transformado se vuelve **resistivo** y se dibuja con sus valores exactos.
+
+- **`domain/engineering/circuits/dibujo.py`**: nuevo modo **`laplace`** (M6) en `MODOS`/`LEYENDAS`/`_REGLA`, con la regla fina **`TR-S-1`**. `a_laplace(circuito, s, condiciones=None, escalon=True)` dibuja el transformado en un `s` real: `L → R = s·L` (+ su fuente `−i₀/s`), `C → R = 1/(s·C)` (+ su fuente `C·v₀`), y la fuente DC como **escalón** `V₀/s`. Se declara lo que no cabe: tipos fuera de R/L/C/V/I («eso es CI-9/CI-5») y un `s` no real-positivo.
+- **`domain/engineering/circuits/laplace_circuito.py`**: `_circuito_en_s` pasa a **pública** (`circuito_en_s`) y gana un parámetro opcional **`emitir`** que avisa tras sustituir cada elemento con el circuito parcial y sus textos, para que el dibujo arme el **paso a paso sin repetir** la construcción. El modo llama a esta función —el **mismo** transformado que resuelve el segundo camino de §4.12— y lo **re-resuelve** con el motor exacto (`resolver_dc`); si no resuelve, lo declara.
+- **Igualdad certificada**: `test_laplace_es_el_transformado_certificado_de_ci2` fija que el dibujo es el transformado certificado (`to_storage` idéntico) sobre RC con/sin c.i., RL y divisor. El paso a paso cierra en el resultado y lleva la regla fina `TR-S-1` y sus `destinos`.
+- **`ui/engineering.py`**: `_ask_transform_params("laplace")` pide el `s` (defecto `8`) y la condición inicial de cada `C`/`L` (opcional; sin ella, reposo). El modo aparece solo en el selector de «Transformar» y el panel dibuja sus pasos como cualquier otro; la UI no recalcula nada.
+- **Límite honesto declarado**: la vista **simbólica** (`s·L` como etiqueta del símbolo, con `s` variable) **no cabe** en `Component.value` (un número) y pide el grafo de valores simbólicos de §6.4 (`GElement`), que no existe: queda **declarada** en la leyenda, la docstring y el gate, en vez de dibujar algo que no es.
+
+Comprobado contra el transformado certificado de §4.12 y con el motor exacto sobre los estados. **22 pruebas nuevas** en `tests/test_circuits_ci3_ola4.py` (dominio) y **3 + 1 caso** en `tests/test_circuits_ci3_ui.py`. Gate en `docs/gates/GATE-CIRCUITS-LAB-CI3-4.md`. Queda: la vista simbólica del transformado (§6.4) y, en CI-2, el contraste a `s = jω` y el MNA simbólico completo (`Av0`).
+
 ## 2026-10-16 — Circuits CI-2 ola 11: la vista en `s` en la UI (`V(s)`/`x(t)` y `H(s)`, §4.8/§4.12)
 
 Las olas 9 y 10 dejaron el dominio y el servicio hechos, y sus gates apuntaron dos pendientes de **interfaz**: la vista de `H(s)` y la de `V(s)`/`x(t)`. Aquí se cierran, sin recalcular nada en la UI.
