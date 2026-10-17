@@ -625,3 +625,123 @@ def generatriz(ley: str | None = None, parametros: dict | None = None,
                        f"G′(1) = {g1:.10g} = E[X]; G″(1) + G′(1) − G′(1)² = {var_g:.10g} = Var X")
     M = mx.text(MI._limpio(mx.substitute(Gx, "z", mx.Call("exp", (mx.Sym("t"),)))))
     return Generatriz(mx.text(MI._limpio(Gx)), M, media, varianza)
+
+
+# ---------------------------------------------------------------------------
+# competición de exponenciales, estimador lineal óptimo y E[X | Y] continua
+# ---------------------------------------------------------------------------
+
+
+def competicion_exponencial(tasas: list, trace: Trace | None = None) -> dict:
+    """X_i ~ Exp(λ_i) independientes: min X_i ~ Exp(Σλ) y P(gana i) = λ_i/Σλ.
+
+    Segundo camino: P(X_i sea el mínimo) = ∫₀^∞ λ_i e^{−λ_i t}·Π_{j≠i} e^{−λ_j t} dt
+    integrada numéricamente (Simpson en [0, 40/Σλ]) frente a la fórmula exacta.
+    """
+    trace = trace if trace is not None else Trace()
+    lam = [P.fraccion(v, f"λ_{i + 1}") for i, v in enumerate(tasas)]
+    if len(lam) < 2 or any(v <= 0 for v in lam):
+        raise _error("BAD_INPUT", "al menos dos tasas λ > 0")
+    total = sum(lam)
+    trace.regla("exp.minimo", f"P(min > t) = Π e^(−λ_i t) = e^(−{total}t) ⇒ min ~ Exp({total})",
+                why="independencia: el mínimo supera t solo si todas lo superan")
+    gana = [v / total for v in lam]
+    trace.regla("exp.gana", "P(X_i = min) = λ_i/Σλ = " + ", ".join(map(str, gana)))
+    T = 40.0 / float(total)
+    n = 4000
+    h = T / n
+    for i, li in enumerate(lam):
+        def g(t, li=float(li)):
+            return li * math.exp(-float(total) * t)
+        s = g(0) + g(T) + sum((4 if k % 2 else 2) * g(k * h) for k in range(1, n))
+        if abs(s * h / 3 - float(gana[i])) > 1e-6:
+            raise _error("INTERNAL", "la integral no confirma P(gana i)")
+    trace.verificacion("exp.gana_integral", "∫ λ_i e^(−Σλ t) dt coincide con λ_i/Σλ")
+    return {"tasa_min": total, "media_min": 1 / total, "gana": gana}
+
+
+def lmmse(media_x, media_y: list, cov_xy: list, cov_yy: list, var_x,
+          trace: Trace | None = None) -> dict:
+    """Estimador lineal óptimo X̂ = μ_X + hᵀ(Y − μ_Y) con Σ_YY·h = Σ_YX.
+
+    ECM = σ²_X − hᵀΣ_YX. Segundo camino: principio de ortogonalidad,
+    Cov(X − X̂, Y_j) = Σ_XY_j − (Σ_YY·h)_j = 0 exactamente, y ECM ≥ 0.
+    """
+    from academic_core.domain.engineering.mathlab import algebra as AL
+
+    trace = trace if trace is not None else Trace()
+    my = [P.fraccion(v, "μ_Y") for v in media_y]
+    cxy = [P.fraccion(v, "Σ_XY") for v in cov_xy]
+    Cyy = [[P.fraccion(v, "Σ_YY") for v in f] for f in cov_yy]
+    mx_, vx = P.fraccion(media_x, "μ_X"), P.fraccion(var_x, "σ²_X")
+    n = len(my)
+    if not (len(cxy) == n and len(Cyy) == n and all(len(f) == n for f in Cyy)):
+        raise _error("BAD_INPUT", "dimensiones de μ_Y, Σ_XY y Σ_YY incoherentes")
+    if any(Cyy[i][j] != Cyy[j][i] for i in range(n) for j in range(n)):
+        raise _error("BAD_INPUT", "Σ_YY tiene que ser simétrica")
+    try:
+        h = AL.cramer(Cyy, cxy, trace)
+    except Exception as exc:   # Σ_YY singular: Y redundante
+        raise _error("BAD_INPUT", "Σ_YY singular: alguna Y es combinación de las otras") from exc
+    ecm = vx - sum(a * b for a, b in zip(h, cxy))
+    for j in range(n):
+        if cxy[j] - sum(Cyy[j][k] * h[k] for k in range(n)) != 0:
+            raise _error("INTERNAL", "no se cumple el principio de ortogonalidad")
+    if ecm < 0:
+        raise _error("BAD_INPUT", "ECM < 0: las covarianzas no son coherentes")
+    trace.verificacion("lmmse.ortogonalidad", "Cov(X − X̂, Y) = 0 para cada Y; ECM ≥ 0")
+    const = mx_ - sum(a * b for a, b in zip(h, my))
+    return {"h": h, "constante": const, "ecm": ecm}
+
+
+def esperanza_condicional(densidad: str, desde: str, hasta: str, y_valor=None,
+                          trace: Trace | None = None) -> dict:
+    """E[X | Y = y] = ∫ x·f(x, y) dx / ∫ f(x, y) dx sobre el soporte de X dado y.
+
+    Las dos integrales se hacen exactas con el motor (los límites pueden depender
+    de y). Segundo camino: en un y de prueba, el cociente de Simpson numérico.
+    """
+    from academic_core.domain.engineering.mathlab import contract as C
+    from academic_core.domain.engineering.mathlab import mvexpr as mx
+
+    trace = trace if trace is not None else Trace()
+
+    def integra(expr):
+        r = C.calcular(C.Peticion("integrar", {"expr": expr, "var": "x",
+                                               "desde": str(desde), "hasta": str(hasta)}))
+        return mx.parse(str(r.exacto).replace("·", "*").replace("²", "^2").replace("³", "^3"))
+
+    f = str(densidad)
+    num = integra(f"x*({f})")
+    den = integra(f)
+    from academic_core.domain.engineering.mathlab import multiple as MI
+    E = MI._limpio(mx.Div(num, den))
+    trace.regla("condicional.cociente", f"∫x·f dx = {mx.text(num)}; f_Y(y) = ∫f dx = "
+                f"{mx.text(den)}; E[X|Y=y] = {mx.text(E)}",
+                why="la condicional es f(x, y)/f_Y(y); su media es el cociente")
+    # segundo camino numérico en un y interior
+    fx = mx.parse(f)
+    ys = [y_valor] if y_valor is not None else ["1/2", "1/3"]
+    for yv in ys:
+        yf = float(Fraction(str(yv)))
+        a = mx.valor_real(mx.parse(str(desde)), {"y": yf})
+        b = mx.valor_real(mx.parse(str(hasta)), {"y": yf})
+        if a is None or b is None or not b > a:
+            continue
+        n = 2000
+        h = (b - a) / n
+        def w(k):
+            return 1 if k in (0, n) else (4 if k % 2 else 2)
+        pts = [a + k * h for k in range(n + 1)]
+        vf = [mx.valor_real(fx, {"x": x, "y": yf}) or 0.0 for x in pts]
+        I0 = sum(w(k) * vf[k] for k in range(n + 1))
+        I1 = sum(w(k) * pts[k] * vf[k] for k in range(n + 1))
+        if I0 > 0:
+            ev = mx.valor_real(E, {"y": yf})
+            if ev is None or abs(ev - I1 / I0) > 1e-6 * max(1.0, abs(ev)):
+                raise _error("INTERNAL", "E[X|Y] no coincide con la cuadratura")
+            trace.verificacion("condicional.numerico", f"y = {yv}: cuadratura {I1 / I0:.8g}")
+    valor = None
+    if y_valor is not None:
+        valor = mx.text(MI._limpio(mx.substitute(E, "y", MI.leer(str(y_valor)))))
+    return {"E": mx.text(E), "f_Y": mx.text(den), "valor": valor}

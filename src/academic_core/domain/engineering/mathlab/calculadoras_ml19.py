@@ -153,6 +153,22 @@ def _aprende(peticion: C.Peticion) -> C.Resultado:
                          e.get("puntos", []), trace)
         return _ok(peticion, trace, f"margen = {r['margen']:.6g}",
                    "SVM (margen/KKT)", f"mín y·f = {r['min_yf']:.6g}")
+    if calculo == "convolucion_salida":
+        O = A.salida_convolucion(e.get("W", 32), e.get("K", 3), e.get("P", 0), e.get("S", 1), trace)
+        return _ok(peticion, trace, f"O = {O}", "⌊(W − K + 2P)/S⌋ + 1", "conteo de posiciones")
+    if calculo == "parametros":
+        r = A.parametros_red(e.get("capas", []), trace)
+        return _ok(peticion, trace, f"{r['total']} parámetros ({r['pesos']} pesos + "
+                   f"{r['sesgos']} sesgos)", "conteo por capas", str(r["detalle"]))
+    if calculo == "batch_norm":
+        r = A.batch_norm(e.get("lote", [1, 2, 3]), e.get("gamma", 1), e.get("beta", 0),
+                         e.get("eps", "0.00001"), trace)
+        return _ok(peticion, trace, "y = (" + ", ".join(f"{v:.6g}" for v in r["salida"]) + ")",
+                   "Batch Norm del lote", f"μ = {r['media']:.6g}, σ² = {r['varianza']:.6g}")
+    if calculo == "dropout":
+        r = A.dropout(e.get("p", "0.5"), e.get("activaciones"), int(e.get("semilla", 1)), trace)
+        return _ok(peticion, trace, f"escala = 1/(1 − p) = {r['escala']}",
+                   "dropout invertido", "esperanza conservada (máscaras sembradas)")
     raise C.error("BAD_INPUT", f"cálculo desconocido: {calculo}")
 
 

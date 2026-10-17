@@ -626,6 +626,80 @@ def nilpotente(A, trace: Trace | None = None) -> dict:
     return {"nilpotente": True, "indice": m, "rangos": rangos, "bloques": bloques}
 
 
+def _raiz_txt(q: Fraction) -> str:
+    """√q exacta y simplificada como texto: √(a/b) = √(a·b)/b, sacando cuadrados."""
+    import math as _m
+
+    a, b = q.numerator * q.denominator, q.denominator
+    fuera, dentro = 1, a
+    k = 2
+    while k * k <= dentro:
+        while dentro % (k * k) == 0:
+            dentro //= k * k
+            fuera *= k
+        k += 1
+    c = Fraction(fuera, b)
+    if dentro == 1:
+        return str(c)
+    return f"{c}*sqrt({dentro})" if c != 1 else f"sqrt({dentro})"
+
+
+def svd(A, trace: Trace | None = None) -> dict:
+    """SVD reducida exacta A = U·Σ·Vᵀ (r = rango) cuando AᵀA tiene espectro racional.
+
+    σᵢ = √λᵢ con λᵢ los autovalores no nulos de AᵀA; vᵢ, base ortonormal de cada
+    autoespacio (Gram-Schmidt exacto y normalización con raíces); uᵢ = A·vᵢ/σᵢ.
+    Segundo camino: con los valores numéricos, U·Σ·Vᵀ = A, UᵀU = I y VᵀV = I.
+    """
+    from academic_core.domain.engineering.mathlab import multiple as MI
+    from academic_core.domain.engineering.mathlab import mvexpr as mx
+
+    trace = trace if trace is not None else Trace()
+    A = _a_frac(A)
+    if not A or not A[0] or any(len(f) != len(A[0]) for f in A):
+        raise _error("BAD_INPUT", "matriz rectangular no vacía")
+    m, n = len(A), len(A[0])
+    B = _prod(_t(A), A)
+    vals = autovalores(B, trace)
+    if any(not isinstance(v, Fraction) for v in vals):
+        raise _no("AᵀA con autovalores irracionales: la SVD exacta con U y V no se "
+                  "escribe aquí; los valores singulares sí (espacios, «singulares»)")
+    distintos = sorted({v for v in vals if v > 0}, reverse=True)
+    trace.regla("algebra.svd_ata", f"AᵀA = {B}; λ = " + ", ".join(map(str, sorted(vals, reverse=True))),
+                why="los valores singulares son las raíces de los autovalores de AᵀA")
+    sig, Vt, Ut = [], [], []          # textos exactos
+    sig_n, V_n, U_n = [], [], []      # valores numéricos para la comprobación
+    for lam in distintos:
+        base = autovectores(B, lam, trace)
+        orto = gram_schmidt(base, trace) if len(base) > 1 else base
+        for v in orto:
+            nv = sum(x * x for x in v)
+            s_txt = _raiz_txt(lam)
+            v_txt = [f"({x})/({_raiz_txt(nv)})" for x in v]
+            Av = [sum(A[i][j] * v[j] for j in range(n)) for i in range(m)]
+            # u = A·v/(‖v‖·σ), con ‖v‖σ = √(nv·λ)
+            u_txt = [f"({x})/({_raiz_txt(nv * lam)})" for x in Av]
+            sig.append(mx.text(MI._limpio(MI.leer(s_txt))))
+            Vt.append([mx.text(MI._limpio(MI.leer(t))) for t in v_txt])
+            Ut.append([mx.text(MI._limpio(MI.leer(t))) for t in u_txt])
+            sig_n.append(float(lam) ** 0.5)
+            V_n.append([float(x) / float(nv) ** 0.5 for x in v])
+            U_n.append([float(x) / float(nv * lam) ** 0.5 for x in Av])
+    r = len(sig)
+    for i in range(m):
+        for j in range(n):
+            val = sum(U_n[k][i] * sig_n[k] * V_n[k][j] for k in range(r))
+            if abs(val - float(A[i][j])) > 1e-9:
+                raise _error("INTERNAL", "U·Σ·Vᵀ ≠ A")
+    for X in (U_n, V_n):
+        for a in range(r):
+            for b in range(r):
+                if abs(sum(x * y for x, y in zip(X[a], X[b])) - (1.0 if a == b else 0.0)) > 1e-9:
+                    raise _error("INTERNAL", "U o V no tienen columnas ortonormales")
+    trace.verificacion("algebra.svd_ok", f"U·Σ·Vᵀ = A, UᵀU = VᵀV = I (r = {r})")
+    return {"sigma": sig, "U": Ut, "V": Vt, "rango": r}
+
+
 # ---------------------------------------------------------------------------
 # espectro no racional y matrices defectivas: ℚ(α) exacto y forma de Jordan
 # ---------------------------------------------------------------------------

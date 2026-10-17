@@ -123,6 +123,30 @@ def _probabilidad(peticion: C.Peticion) -> C.Resultado:
             trace.regla("ie.independencia", f"{'∩'.join(k)}: P = {e['datos'][k]} "
                                             f"{'=' if si else '≠'} producto {prod}")
         return _ok(peticion, trace, exacto, "regiones de Venn exactas", str(r["union"]))
+    if calculo == "competicion_exponencial":
+        # {"calculo": "competicion_exponencial", "tasas": [1, 2]}
+        r = B.competicion_exponencial(e["tasas"], trace)
+        exacto = {"min ~ Exp": str(r["tasa_min"]), "E[min]": str(r["media_min"]),
+                  **{f"P(gana {i + 1})": str(g) for i, g in enumerate(r["gana"])}}
+        return _ok(peticion, trace, exacto, "fórmula exacta e integral numérica",
+                   f"min ~ Exp({r['tasa_min']})", aproximado=float(r["media_min"]))
+    if calculo == "lmmse":
+        # {"calculo": "lmmse", "media_x": 0, "media_y": [0], "cov_xy": [1],
+        #  "cov_yy": [[2]], "var_x": 1}
+        r = B.lmmse(e["media_x"], e["media_y"], e["cov_xy"], e["cov_yy"], e["var_x"], trace)
+        terminos = " + ".join(f"{h}·(Y{j + 1})" for j, h in enumerate(r["h"]))
+        exacto = {"X̂": f"{r['constante']} + {terminos}", "h": ", ".join(map(str, r["h"])),
+                  "ECM": str(r["ecm"])}
+        return _ok(peticion, trace, exacto, "principio de ortogonalidad exacto",
+                   f"ECM = {r['ecm']}", aproximado=float(r["ecm"]))
+    if calculo == "esperanza_condicional":
+        # {"calculo": "esperanza_condicional", "densidad": "x+y", "desde": "0", "hasta": "1"}
+        r = B.esperanza_condicional(e["densidad"], e.get("desde", "0"), e.get("hasta", "1"),
+                                    e.get("y"), trace)
+        exacto = {"E[X|Y=y]": r["E"], "f_Y(y)": r["f_Y"]}
+        if r["valor"] is not None:
+            exacto[f"E[X|Y={e.get('y')}]"] = r["valor"]
+        return _ok(peticion, trace, exacto, "integrales exactas y cuadratura numérica", r["E"])
     if calculo == "generatriz":
         # {"calculo": "generatriz", "pmf": {"0": "1/4", "1": "1/2", "2": "1/4"}}
         # o {"calculo": "generatriz", "ley": "poisson", "parametros": {"lambda": 3}}

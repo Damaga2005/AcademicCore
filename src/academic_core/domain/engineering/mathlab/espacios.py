@@ -546,3 +546,230 @@ def valores_singulares(A, trace: Trace | None = None) -> list[mx.Expr]:
             raise _error("INTERNAL", "σ² ≠ λ")
     trace.verificacion("espacios.sigma2", "σᵢ² = λᵢ comprobado")
     return sigmas
+
+
+# ---------------------------------------------------------------------------
+# auditoría 2026-10-17: ℂ, descomposición en suma directa y productos escalares
+# ---------------------------------------------------------------------------
+
+
+def _en_K(vects, K) -> list[list]:
+    if not isinstance(vects, list) or not vects or not all(isinstance(v, (list, tuple))
+                                                           for v in vects):
+        raise _error("BAD_INPUT", "lista de vectores no vacía")
+    M = [[K.de(x if not isinstance(x, (int, float)) else x) for x in v] for v in vects]
+    if any(len(v) != len(M[0]) for v in M):
+        raise _error("BAD_INPUT", "todos los vectores con la misma dimensión")
+    return M
+
+
+def _base_K(V, K) -> list[list]:
+    """Los vectores independientes de V (en orden), por los pivotes de [v₁ … v_k]."""
+    from academic_core.domain.engineering.mathlab import lineal as L
+
+    A = [[V[j][i] for j in range(len(V))] for i in range(len(V[0]))]
+    E = L.escalonar(A, K)
+    return [V[j] for j in E.pivotes]
+
+
+def suma_interseccion_en(F, G, cuerpo: str = "C", trace: Trace | None = None) -> dict:
+    """F + G y F ∩ G sobre el cuerpo dado (ℂ = ℚ(i) exacto), con Grassmann.
+
+    Igual que :func:`suma_interseccion` pero con escalares de ``cuerpo``.
+    Segundo camino: cada vector de F ∩ G no sube el rango de F ni el de G, y
+    dim F + dim G − dim(F∩G) = dim(F+G).
+    """
+    from academic_core.domain.engineering.mathlab import lineal as L
+
+    trace = trace if trace is not None else Trace()
+    K = L.cuerpo(cuerpo)
+    Fm, Gm = _en_K(F, K), _en_K(G, K)
+    if len(Fm[0]) != len(Gm[0]):
+        raise _error("BAD_INPUT", "F y G tienen que vivir en el mismo ambiente")
+    n = len(Fm[0])
+    bF, bG = _base_K(Fm, K), _base_K(Gm, K)
+    bS = _base_K(bF + bG, K)
+    k, m = len(bF), len(bG)
+    A = [[(bF[j][i] if j < k else K.resta(K.cero(), bG[j - k][i])) for j in range(k + m)]
+         for i in range(n)]
+    ker = L.nucleo(A, K, trace)
+    comunes = []
+    for w in ker:
+        v = [K.cero()] * n
+        for j in range(k):
+            v = [K.suma(x, K.mul(w[j], y)) for x, y in zip(v, bF[j])]
+        comunes.append(v)
+    bI = _base_K(comunes, K) if comunes else []
+    if k + m - len(bI) != len(bS):
+        raise _error("INTERNAL", "Grassmann no cuadra")
+
+    def rg(V):
+        return L.rango([[V[j][i] for j in range(len(V))] for i in range(n)], K) if V else 0
+    for v in bI:
+        if rg(bF + [v]) != k or rg(bG + [v]) != m:
+            raise _error("INTERNAL", "un vector de F∩G no está en F o en G")
+    trace.verificacion("espacios.grassmann_K",
+                       f"sobre {K.nombre}: {k} + {m} − {len(bI)} = {len(bS)} (Grassmann)")
+
+    def txt(V):
+        return "⟨" + ", ".join("(" + ", ".join(K.texto(x) for x in v) + ")" for v in V) + "⟩"
+    return {"suma": txt(bS), "interseccion": txt(bI) if bI else "{0}", "dim_f": k,
+            "dim_g": m, "dim_suma": len(bS), "dim_int": len(bI), "directa": not bI,
+            "cuerpo": K.nombre}
+
+
+def descomposicion(w, F, G, trace: Trace | None = None) -> dict:
+    """w = v_F + v_G con v_F ∈ F y v_G ∈ G; única si y solo si F ∩ G = {0}.
+
+    Se resuelve [F | G]·(a, b) = w exacto. Segundo camino: v_F + v_G = w, y
+    cada parte está en su subespacio.
+    """
+    from academic_core.domain.engineering.mathlab import lineal as L
+
+    trace = trace if trace is not None else Trace()
+    bF, _ = base_de(F, trace)
+    bG, _ = base_de(G, trace)
+    wv = _fracs([w])[0]
+    n = len(wv)
+    if len(bF[0]) != n or len(bG[0]) != n:
+        raise _error("BAD_INPUT", "w, F y G en el mismo ambiente")
+    k, m = len(bF), len(bG)
+    A = [[(bF[j][i] if j < k else bG[j - k][i]) for j in range(k + m)] for i in range(n)]
+    K = _K()
+    sis = L.resolver_sistema(_a_matriz(A), [K.de(x) for x in wv], K, trace)
+    if sis.particular is None:
+        raise _error("BAD_INPUT", "w no está en F + G: no se puede descomponer")
+    c = [Fraction(x) for x in sis.particular]
+    vF = [sum(c[j] * bF[j][i] for j in range(k)) for i in range(n)]
+    vG = [sum(c[k + j] * bG[j][i] for j in range(m)) for i in range(n)]
+    if [a + b for a, b in zip(vF, vG)] != wv or not contiene(vF, bF) or not contiene(vG, bG):
+        raise _error("INTERNAL", "v_F + v_G ≠ w o alguna parte fuera de su subespacio")
+    unica = not sis.nucleo
+    trace.regla("espacios.descomposicion",
+                f"w = ({', '.join(map(str, vF))}) + ({', '.join(map(str, vG))})",
+                why="coordenadas de w en la unión de las bases de F y G")
+    trace.verificacion("espacios.descomposicion_ok",
+                       "v_F + v_G = w; " + ("única: F ∩ G = {0} (suma directa)" if unica else
+                                            "NO única: F ∩ G ≠ {0}, se da una de infinitas"))
+    return {"v_F": vF, "v_G": vG, "unica": unica}
+
+
+def _producto_G(u, v, Gm) -> Fraction:
+    return sum(u[i] * Gm[i][j] * v[j] for i in range(len(u)) for j in range(len(v)))
+
+
+def gram_schmidt_producto(vects, gram, trace: Trace | None = None) -> list[list[Fraction]]:
+    """Gram-Schmidt con ⟨u, v⟩ = uᵀ·G·v (G la matriz de Gram del producto).
+
+    Antes se comprueba que G define un producto escalar: simétrica y definida
+    positiva por Sylvester (todos los menores principales > 0). Segundo camino:
+    ⟨uᵢ, uⱼ⟩_G = 0 para i ≠ j, exacto.
+    """
+    from academic_core.domain.engineering.mathlab import lineal as L
+
+    trace = trace if trace is not None else Trace()
+    Gm = _fracs(gram)
+    n = len(Gm)
+    if any(len(f) != n for f in Gm) or any(Gm[i][j] != Gm[j][i] for i in range(n)
+                                           for j in range(n)):
+        raise _error("BAD_INPUT", "la matriz de Gram es cuadrada y simétrica")
+    menores = [Fraction(L.determinante(_a_matriz([f[:k] for f in Gm[:k]]), _K()))
+               for k in range(1, n + 1)]
+    trace.regla("espacios.sylvester", "menores principales: " + ", ".join(map(str, menores)),
+                why="Sylvester: G definida positiva ⇔ todos los menores principales > 0")
+    if any(d <= 0 for d in menores):
+        raise _error("BAD_INPUT", "G no es definida positiva (Sylvester): no es un producto escalar")
+    V = _fracs(vects)
+    if len(V[0]) != n:
+        raise _error("BAD_INPUT", "los vectores tienen la dimensión de G")
+    orto: list[list[Fraction]] = []
+    for i, v in enumerate(V):
+        u = list(v)
+        for w_ in orto:
+            c = _producto_G(v, w_, Gm) / _producto_G(w_, w_, Gm)
+            u = [a - c * b for a, b in zip(u, w_)]
+        if all(x == 0 for x in u):
+            raise _error("DEPENDENT", f"v_{i + 1} es combinación de los anteriores")
+        orto.append(u)
+        trace.regla("espacios.gs_G", f"u_{i + 1} = v_{i + 1} − Σ ⟨v_{i + 1}, u_j⟩_G/⟨u_j, u_j⟩_G·u_j")
+    for i in range(len(orto)):
+        for j in range(i + 1, len(orto)):
+            if _producto_G(orto[i], orto[j], Gm) != 0:
+                raise _error("INTERNAL", "la base no es G-ortogonal")
+    trace.verificacion("espacios.gs_G_ok", "⟨uᵢ, uⱼ⟩_G = 0 para i ≠ j (exacto)")
+    return orto
+
+
+def producto_escalar_parametro(gram, parametro: str, trace: Trace | None = None) -> dict:
+    """¿Para qué valores del parámetro es G (con letras) un producto escalar?
+
+    Simétrica para todo valor y, por Sylvester, Δ₁ > 0, …, Δₙ > 0. Cada menor es
+    un polinomio en el parámetro; los intervalos donde todos son positivos se
+    obtienen entre ceros consecutivos, decidiendo el signo en un punto interior.
+    Segundo camino: en un punto de cada intervalo aceptado, los autovalores
+    numéricos de G son todos positivos.
+    """
+    from academic_core.domain.engineering.mathlab import algebra as AL
+    from academic_core.domain.engineering.mathlab import multiple as MI
+
+    trace = trace if trace is not None else Trace()
+    E = [[MI.leer(str(x)) for x in f] for f in gram]
+    n = len(E)
+    if any(len(f) != n for f in E):
+        raise _error("BAD_INPUT", "matriz cuadrada")
+    for i in range(n):
+        for j in range(i + 1, n):
+            if mx.text(MI._limpio(mx.Sub(E[i][j], E[j][i]))) != "0":
+                raise _error("BAD_INPUT", "G no es simétrica: no hay producto escalar para ningún valor")
+
+    def det(M):
+        if len(M) == 1:
+            return M[0][0]
+        s = mx.Num(Fraction(0))
+        for j in range(len(M)):
+            menor = [f[:j] + f[j + 1:] for f in M[1:]]
+            t = mx.Mul(M[0][j], det(menor))
+            s = mx.Add(s, t) if j % 2 == 0 else mx.Sub(s, t)
+        return MI._limpio(s)
+    menores = [det([f[:k] for f in E[:k]]) for k in range(1, n + 1)]
+    trace.regla("espacios.sylvester_param",
+                "Δ = " + ", ".join(mx.text(d) for d in menores),
+                why="Sylvester sobre los menores principales, que dependen del parámetro")
+    cortes: dict[float, str] = {}      # valor → texto exacto del cero
+    for d in menores:
+        if parametro not in mx.variables(d):
+            continue
+        from academic_core.domain.engineering.mathlab import contract as C
+
+        try:
+            sol = C.calcular(C.Peticion("resolver", {"ecuacion": f"{mx.text(d)} = 0",
+                                                     "var": parametro})).exacto
+        except Exception as exc:  # noqa: BLE001
+            raise _error("UNSUPPORTED", f"no se saben los ceros de {mx.text(d)}") from exc
+        for z in (sol if isinstance(sol, (list, tuple)) else [sol]):
+            ze = MI.leer(str(z))
+            v = mx.valor_real(ze, {})
+            if v is None or mx.variables(ze):
+                continue                                    # ceros no reales
+            cortes.setdefault(round(float(v), 12), mx.text(ze))
+
+    def ok(a: float) -> bool:
+        vals = [mx.valor_real(d, {parametro: a}) for d in menores]
+        return all(v is not None and v > 0 for v in vals)
+    bordes = [-math.inf] + sorted(cortes) + [math.inf]
+    tramos = []
+    for lo, hi in zip(bordes, bordes[1:]):
+        t = (lo + hi) / 2 if math.isfinite(lo) and math.isfinite(hi) else \
+            (hi - 1 if math.isfinite(hi) else (lo + 1 if math.isfinite(lo) else 0.0))
+        if ok(t):
+            Gn = [[mx.valor_real(x, {parametro: t}) for x in f] for f in E]
+            if any(z.real <= 0 for z in AL.autovalores_numericos(
+                    [[Fraction(v).limit_denominator(10 ** 12) for v in f] for f in Gn])):
+                raise _error("INTERNAL", "Sylvester y los autovalores no concuerdan")
+            tramos.append((lo, hi))
+    def fmt(v):
+        return "−∞" if v == -math.inf else "+∞" if v == math.inf else cortes[v]
+    texto = " ∪ ".join(f"({fmt(a)}, {fmt(b)})" for a, b in tramos) or "ningún valor"
+    trace.verificacion("espacios.sylvester_param_ok",
+                       f"{parametro} ∈ {texto}; autovalores positivos en cada tramo")
+    return {"menores": [mx.text(d) for d in menores], "valores": texto}
