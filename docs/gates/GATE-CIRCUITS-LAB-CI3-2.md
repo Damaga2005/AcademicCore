@@ -80,3 +80,7 @@ regresiones: `test_circuits_ci3.py` (30), `test_circuits_ci4*.py`,
   ignora el botón izquierdo y el `keyPressEvent` traduce las flechas a la
   señal `navegar` (−1/+1 pasos). Pan y zoom (botón central, rueda) no se
   ven afectados.
+
+## Erratas (auditoría 2026-10-17)
+
+- `tests/test_circuits_ci3.py` tiene 26 pruebas, no 30.

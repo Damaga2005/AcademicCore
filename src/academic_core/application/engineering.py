@@ -306,7 +306,12 @@ class EngineeringService:
     def spice_netlist(self, project: str, circuit_name: str) -> str:
         """El circuito como netlist SPICE canónico: lo que lee un simulador de fuera."""
         from academic_core.domain.engineering.circuits.spice import genera_spice
-        circuito, _biblioteca = self._circuito_y_biblioteca(project, circuit_name)
+        circuito, biblioteca = self._circuito_y_biblioteca(project, circuit_name)
+        if any(c.type.upper() == "X" for c in circuito.components):
+            # SPICE no conoce las hojas del editor: se exporta el circuito aplanado
+            # (antes el bloque salía como un comentario y su contenido se perdía)
+            from academic_core.domain.engineering.circuits.bloques import aplanar
+            circuito = aplanar(circuito, biblioteca)
         return genera_spice(circuito)
 
     def importar_spice(self, project: str, texto: str, nombre: str = "") -> tuple:

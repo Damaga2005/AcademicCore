@@ -67,3 +67,7 @@ versiones, persistencia, migraciones y el borde de arquitectura F15-018).
 - **Subcircuitos propios en el `.cir`**: los `.SUBCKT` de un netlist de fuera se
   **expanden** al importar; reexportar no rehace el `.subckt` (el subconjunto
   declarado de B.6 lo dice).
+
+## Erratas (auditoría 2026-10-17)
+
+- El contraste con ngspice («Punto de trabajo», gate CI5-NGSPICE) funciona con cualquier circuito del proyecto, también con los importados: el límite §3 (a) quedó superado.

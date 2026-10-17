@@ -68,6 +68,18 @@ class InformeDC:
         return "\n".join(lineas)
 
 
+def _valida_resistencias(circuito: Circuit) -> None:
+    """R ≤ 0 se rechaza antes de elegir método: el nodal dividía por R = 0 y se
+    caía con ZeroDivisionError, el MNA ya lo rechazaba (auditoría 2026-10-17)."""
+    from academic_core.domain.engineering.circuits.contrato import EntradaInvalida
+    from academic_core.domain.engineering.circuits.metodo_comun import a_fraccion
+
+    for c in circuito.components:
+        if c.type.upper() == "R" and a_fraccion(c.value, c.ref) <= 0:
+            raise EntradaInvalida(f"{c.ref}: la resistencia tiene que ser > 0 (un "
+                                  "cortocircuito se dibuja con un cable, no con R = 0)")
+
+
 def resolver_dc(circuito: Circuit, objetivo: str = "DC_OP",
                 puerto: tuple | None = None,
                 metodo: str | None = None) -> InformeDC:
@@ -78,6 +90,7 @@ def resolver_dc(circuito: Circuit, objetivo: str = "DC_OP",
         )
         raise EntradaInvalida(
             f"objetivo {objetivo!r}; son {', '.join(OBJETIVOS)}")
+    _valida_resistencias(circuito)
     traza = Traza()
     perfil = clasifica(circuito, objetivo, puerto)
     traza.anade("CLASSIFY", "—",

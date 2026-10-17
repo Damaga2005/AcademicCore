@@ -78,3 +78,7 @@ regresiones: `test_circuits_bloques.py` (25), `test_circuits_ci4*.py`,
    (§7.12) es de otra ola.
 5. **Un nivel.** `agrupa`/`desagrupa` mueven un nivel; la anidación a más
    profundidad la resuelve `aplanar` con su límite (§7.14), que ya estaba.
+
+## Erratas (auditoría 2026-10-17)
+
+- `tests/test_circuits_bloques.py` tiene hoy 26 pruebas (25 al cerrar esta ola).

@@ -1,5 +1,20 @@
 # Changelog
 
+## 2026-10-17 — Circuits: auditoría de la rama (errores de cálculo, SPICE, bloques y cableado)
+
+Contraste de ~65 circuitos con un MNA independiente y pruebas de estrés de SPICE, bloques, buses y cableado. Errores reales corregidos (cada uno con su prueba en `test_circuits_auditoria.py`, 22):
+
+- **DC, fuente de corriente con «+» a tierra y una sola R**: el método serie-paralelo daba `V(n) = 4 V` en vez de `−2 V` (invertía la tensión si la R estaba dibujada al revés); el segundo camino lo rechazaba y un circuito válido acababa en error.
+- **R = 0**: el método nodal se caía con `ZeroDivisionError`; ahora `resolver_dc` lo rechaza con un error claro (un cortocircuito se dibuja con un cable).
+- **Fasores de un circuito solo resistivo**: `AttributeError` al comparar EXACT con HIGH_PRECISION (leía `.voltage`; el campo es `.phasor`).
+- **Cableado automático**: con pines de dos redes alternados en la misma fila, las uniones de una caían sobre el cable de otra (≈55 % de circuitos pequeños aleatorios fallaban su propia comprobación). Las redes en conflicto se reencaminan por un raíl propio; quedan ≈2 de 2400 casos, que el comprobador sigue denunciando.
+- **Bloques**: la tierra dentro de una hoja se renombraba (`X1_0`) y quedaba flotante; `netlist_jerarquico` no rechazaba ciclos de bloques.
+- **SPICE**: el mega se exportaba como `M` (mili en SPICE: 1 MΩ volvía como 1 mΩ), ahora `meg`; exponentes absurdos se rechazan al leer (antes reventaba la exportación); cada instancia `X` tiene sus nudos internos (dos instancias compartían `n`); fuentes solo transitorias (`SIN(...)`) tienen DC = 0 en vez de descartarse; `.MODEL` se lee en cualquier posición y se exporta; aviso si la primera línea (el título) parece un elemento; la exportación aplana los bloques en vez de dejarlos como comentario.
+- **Buses**: un hueco enorme (`A[0]`, `A[100000000]`) colgaba más de un minuto; el aviso nombra como mucho 8 líneas.
+- **Lista de materiales**: 1000 Ω y 1 kΩ salían en dos filas.
+- **UI**: el diálogo «Renombrar hoja» no tenía su texto en `FORM_COPY` (fallaba `test_ux_dialogs`).
+- **Documentación**: estados desfasados en `CIRCUITS_LAB.md` (Laplace transformado, circuitos a trozos, Bode y síntesis ya hechos; `valida()`) y erratas en los gates CI2-8, CI3-2/3, CI4-3/6/9/11/12 y CI5-UI (comparación con tolerancia 1e-12, recuentos de pruebas).
+
 ## 2026-10-16 — Circuits CI-2 ola 9: constructor transformado (`Z(s)` y `H(s)`, §4.11/§4.12)
 
 La ola 8 dejaba un límite explícito: **sin `s`**. Aquí se ataca. Cada elemento se lleva a su impedancia en el dominio `s` (`R → R`, `L → s·L`, `C → 1/(s·C)`) y salen la impedancia equivalente `Z(s)` y la función de transferencia `H(s)` de un divisor.
