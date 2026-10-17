@@ -1,10 +1,10 @@
 # Manual Técnico y Guía de Auditoría: Laboratorio de Circuitos Electrónicos (CIRCUITS_LAB)
 
 > **Estado**: EN IMPLEMENTACIÓN ACTIVA — CI-0 completa (6/6), CI-1 hecha (motor DC),
-> CI-2 en curso (olas 1–16), CI-8 en curso (olas 1–4), CI-4 olas 1–13, CI-3 olas 1–5,
+> CI-2 en curso (olas 1–16), CI-8 en curso (olas 1–4), CI-4 olas 1–13, CI-3 olas 1–6,
 > CI-5 (SPICE import/export y contraste opcional con ngspice).  
 > **Rama oficial**: `claude/circuits-continuacion`  
-> **Suite de pruebas**: 842/842 pruebas de circuitos (dominio, aplicación y UI) en verde (100 %)  
+> **Suite de pruebas**: 902/902 pruebas de circuitos (dominio, aplicación y UI) en verde (100 %)  
 > **Referencia académica**: Grado en Ingeniería Electrónica de Telecomunicación (UPC):
 > CCE (Componentes y Circuitos Electrónicos), AC (Análisis de Circuitos), DE (Dispositivos
 > Electrónicos), PSPICE (Simulación y Análisis mediante PSPICE), CA (Circuitos Analógicos),
@@ -87,7 +87,7 @@ principios innegociables bajo los cuales se ha construido todo el código (hered
 
 ## 2. Inventario Exhaustivo Módulo por Módulo (`domain/engineering/circuits/`)
 
-A continuación se detallan los **45 módulos de dominio** del paquete propio del laboratorio,
+A continuación se detallan los **46 módulos de dominio** del paquete propio del laboratorio,
 `src/academic_core/domain/engineering/circuits/`, sin omitir ninguna función ni clase pública. Los
 motores compartidos que el laboratorio **reutiliza** (`mna/`, `ac/`, `thevenin/`, `rf/`, `control/`)
 se resumen en §3.
@@ -327,7 +327,8 @@ divergir del motor numérico. Un control **circular** se detecta y se declara (`
   - `a_media_banda(...)`: media banda con cada sustitución registrada.
   - `a_transitorio(...)`: circuito del instante con C/L a fuentes (condición dada).
   - `a_conmutacion(...)`: circuito del tramo tras conmutar (misma física, otro instante).
-  - `a_pequena_senal(...)`: punto Q → circuito incremental con la comprobación en AC.
+  - `a_pequena_senal(...)`: punto Q → circuito incremental con la comprobación en AC (expone su
+    punto Q en `datos["punto_q"]` para el contexto del grafo de §6.4).
   - `a_thevenin(...)`: toda la red lineal como su equivalente en el puerto dado.
   - `a_fasores(...)`: el esquema en régimen sinusoidal: topología intacta, convenio fijo.
   - `a_laplace(...)`: el circuito transformado en un `s` **real**, dibujado (M6, §6.6.5).
@@ -337,6 +338,9 @@ divergir del motor numérico. Un control **circular** se detecta y se declara (`
   - `a_diodo_tramos(...)`: cada diodo según su estado supuesto (hipótesis explícita).
 - `transformacion(...)`: el resultado certificado de un modo (sin paso a paso).
 - `pasos(...)`: la transformación como estados completos y reversibles.
+- `familia(...)`: la familia §6.5/§6.6 del modo (`M2a`…), o `""` si no existe.
+- `grafo(...)`: el **grafo transformado completo** de §6.4 del modo (delega en `grafo_transformado`,
+  CI-3 ola 6).
 
 ### 2.29 `editor.py` — Dominio del editor: historial, selección y DRC (§7)
 
@@ -504,6 +508,27 @@ divergir del motor numérico. Un control **circular** se detecta y se declara (`
   se cubre.
 - `agrupa_por_origen(...)` y `circuito_de_dibujo(...)`: vierten el grafo al dibujo (misma topología +
   `parameters["simbolico"]`). Sin Qt.
+
+### 2.46 `grafo_transformado.py` — El grafo transformado completo de §6.4 (CI-3 ola 6)
+
+- **`Origen`**: la **procedencia** de un elemento (`source_refs`, `rule_id`, `step_id`, `reason_id`).
+- **`NodoGrafo`**: un nudo del grafo final: `{id, net, merged_from, role}` (`role` ∈ `normal` /
+  `ground_ac` / `virtual_ground` / `port+` / `port-`).
+- **`ElementoGrafo`**: un elemento final con su `params` (valor `Quantity.format()` + parámetros), sus
+  `pins` (a **ids de nodo**), su `origin` y su `style` (`unchanged`/`replaced`/`new`/`removed_ghost`/
+  `shorted`/`opened`/`zeroed`).
+- **`Fantasma`**: lo eliminado (`{source_ref, how, rule_id}`; `how` ∈ `open`/`short`/`zeroed`/`replaced`).
+- **`Equivalencia`**: una regla aplicada (`{rule_id, before, after, formula_id, note}`).
+- **`PasoGrafo`**: un paso de la animación §6.10 (`{id, index, title, rule_id, highlights, assumptions,
+  duration_ms, easing}`), con `refs`.
+- **`ContextoTransformado`**: `{familia, freq_band, omega, s, puerto, t_switch, punto_q, region_activa,
+  hipotesis, convenios}`.
+- **`GrafoTransformado`**: el grafo inmutable, determinista y **serializable** (`to_dict`,
+  `circuit-transform/1`): `nodo(net)`, `elemento(ref)`, `por_estilo(estilo)`, `redes()`.
+- `construye(circuito, modo, **kw)`: lo **deriva de la secuencia certificada** (`dibujo.pasos` /
+  `transformacion`) para los **11 modos** —numera nodos, deduce las fusiones de cortocircuito
+  (`_funde`), asigna la procedencia de cada elemento y traduce las `Sustitucion` a `Equivalencia`—
+  **sin recalcular física**. Sin Qt.
 
 ---
 
@@ -752,14 +777,14 @@ Cuadros de diálogo del laboratorio (`ui/dialogs.py` define `DialogFrame`/`Messa
 ## 6. Batería Completa de Verificación y Auditoría
 
 La lógica del laboratorio se audita automáticamente con pytest, en tres niveles (dominio, aplicación y
-UI). La batería de circuitos vive en **41 ficheros** `tests/test_circuits*.py`:
+UI). La batería de circuitos vive en **42 ficheros** `tests/test_circuits*.py`:
 
 | Nivel / fase | Ficheros de prueba |
 |---|---|
 | **CI-0 / CI-1** (contrato, canónicos, ecuaciones, motor DC) | `test_circuits_ecuaciones_ci0.py`, `test_circuits_ci1.py` |
 | **CI-2** (fasores, transitorios, tramos, Laplace, Bode, exámenes) | `test_circuits_ci2_fasores.py`, `test_circuits_ci2_transitorio.py`, `test_circuits_ci2_tramos.py`, `test_circuits_ci2_diodo_t.py`, `test_circuits_ci2_laplace.py`, `test_circuits_ci2_laplace_circuito.py`, `test_circuits_ci2_bode.py`, `test_circuits_ci2_examenes.py`, `test_circuits_ci2_jw.py` |
 | **CI-2 simbólico** (§4.11/§4.12) | `test_circuits_simbolico.py`, `test_circuits_mna_simbolico.py`, `test_circuits_mna_dependientes.py`, `test_circuits_mna_transformador.py`, `test_circuits_barrido_jw.py` |
-| **CI-3** (dibujo dinámico, dominio y UI) | `test_circuits_ci3.py`, `test_circuits_ci3_ola4.py`, `test_circuits_ci3_ola5.py`, `test_circuits_ci3_ui.py`, `test_circuits_ci3_ui_ola3.py` |
+| **CI-3** (dibujo dinámico, dominio y UI) | `test_circuits_ci3.py`, `test_circuits_ci3_ola4.py`, `test_circuits_ci3_ola5.py`, `test_circuits_ci3_ola6.py`, `test_circuits_ci3_ui.py`, `test_circuits_ci3_ui_ola3.py` |
 | **CI-4** (editor, bloques, buses, cableado, salidas) | `test_circuits_bloques.py`, `test_circuits_bloques_edicion.py`, `test_circuits_bloques_ui.py`, `test_circuits_biblioteca.py`, `test_circuits_biblioteca_ui.py`, `test_circuits_buses.py`, `test_circuits_cableado.py`, `test_circuits_etiquetas.py`, `test_circuits_reconectar.py`, `test_circuits_salidas.py` |
 | **CI-5** (SPICE y contraste ngspice) | `test_circuits_spice.py`, `test_circuits_spice_ui.py`, `test_circuits_ngspice_ui.py` |
 | **CI-6** (simulación) | `test_circuits_ci6_sim.py` |
@@ -779,15 +804,24 @@ python -m pytest (Get-ChildItem tests/test_circuits*.py).FullName -q
 
 ```text
 $ python -m pytest (Get-ChildItem tests/test_circuits*.py).FullName -q
-........................................................................ [ 76%]
-........................................................................ [ 85%]
-........................................................................ [ 94%]
-..................................................                       [100%]
-842 passed in 199.70s
+........................................................................ [  7%]
+........................................................................ [ 15%]
+........................................................................ [ 23%]
+........................................................................ [ 31%]
+........................................................................ [ 39%]
+........................................................................ [ 47%]
+........................................................................ [ 55%]
+........................................................................ [ 63%]
+........................................................................ [ 71%]
+........................................................................ [ 79%]
+........................................................................ [ 87%]
+........................................................................ [ 95%]
+......................................                                   [100%]
+902 passed in 120.12s
 ```
 
 La misma corrida, registrada con `--junitxml`, confirma de forma independiente
-`tests=842`, `failures=0`, `errors=0`, `skipped=0` en 199,70 s. Cubre dominio, aplicación y UI
+`tests=902`, `failures=0`, `errors=0`, `skipped=0` en 120,12 s. Cubre dominio, aplicación y UI
 (la UI, con el backend «offscreen» de Qt).
 
 ---
@@ -883,7 +917,28 @@ Cada uno está cerrado con su gate en `docs/gates/`.
     sin valor se **declara** (el motor la rechaza); no se aproxima.
 22. **El grafo completo de §6.4 queda declarado.** Se implementa el **subconjunto** que la vista M6
     pide —el grafo de **valores** simbólicos (`circuit-symbolic/1`)—, no el `TransformedGraph` entero
-    (`nodes`/`removed`/`equivalences`/`steps`/contexto), que sigue pendiente y así se anota en la spec.
+    (`nodes`/`removed`/`equivalences`/`steps`/contexto), que la ola 5 declara pendiente y **cierra la
+    ola 6** (§7.7).
+
+### 7.7 Grafo transformado completo (CI-3, ola 6)
+
+23. **El grafo se deriva, no se recalcula.** `grafo_transformado.construye` pide la secuencia
+    certificada (`dibujo.pasos`) y el resultado (`dibujo.transformacion`) y sólo le da forma de grafo:
+    numera nodos, deduce las fusiones y asigna procedencias. La física sigue siendo la del modo, ya
+    verificada por su propio segundo camino; el grafo no abre un camino paralelo que pudiera divergir.
+24. **Las fusiones sólo salen de un cortocircuito.** Un «cortocircuito» funde dos nudos (`_funde`); el
+    grafo se queda con el nudo que **desaparece** y lo cuelga del que queda, resolviendo la cadena
+    transitiva. No cuenta un simple **recableado** (Thévenin, puertos), así que `merged_from` no se
+    infla con nudos que sólo se re-cablearon.
+25. **Un ref que reaparece creado por otra cosa es un fantasma.** Thévenin renombra su `V1`/`R1`; como
+    la procedencia de esos elementos apunta a `red` (la sustitución colectiva) y no a `V1`/`R1`, los
+    originales **sí** quedan como fantasmas —no se dan por vivos por coincidir la ref—. Un modo sin
+    pasos intermedios cuelga su única sustitución del paso de resultado, deduplicando **por contenido**
+    (no por identidad: `pasos` y `transformacion` corren el modo por separado).
+26. **El punto Q se expone, no se inventa.** Sólo la pequeña señal calcula punto Q; `a_pequena_senal`
+    lo publica en `datos["punto_q"]` y el contexto lo toma. Donde el modo no lo calcula, el contexto va
+    **vacío**. Y lo que no entra —`virtual_ground`, puertos de dos puertos, `equations` por paso y el
+    solver propio del grafo (**T6-2**)— se **declara**, no se rellena.
 
 ---
 
@@ -893,7 +948,8 @@ Cada uno está cerrado con su gate en `docs/gates/`.
   D1–D47, fases CI-0 … CI-16 (§21.2) y matriz de cobertura (Anexo D).
 - **Gates de las olas** (en `docs/gates/`): `GATE-CIRCUITS-LAB-CI2-8.md` … `GATE-CIRCUITS-LAB-CI2-16.md`
   (simbólico, Laplace, `H(jω)`, barrido y transformador `T`), `GATE-CIRCUITS-LAB-CI3-4.md` (modo `s`),
-  `GATE-CIRCUITS-LAB-CI3-5.md` (vista simbólica), `GATE-CIRCUITS-LAB-CI5-NGSPICE.md` (contraste con
+  `GATE-CIRCUITS-LAB-CI3-5.md` (vista simbólica), `GATE-CIRCUITS-LAB-CI3-6.md` (grafo transformado
+  completo), `GATE-CIRCUITS-LAB-CI5-NGSPICE.md` (contraste con
   ngspice) y los gates de fase `GATE-F8A.md` … `GATE-F8Q-FINAL.md` de los motores reutilizados.
 - **Registro de cambios**: [`CHANGELOG.md`](../../CHANGELOG.md) — cada ola con su alcance, estados
   honestos y recuento de pruebas.

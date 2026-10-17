@@ -533,6 +533,28 @@ def a_conmutacion(circuito: Circuit, condiciones: dict,
 # Pequeña señal: Q por Newton, incremental dibujado y comprobado en AC
 # ---------------------------------------------------------------------------
 
+def _punto_q(ss) -> dict:
+    """Punto Q por dispositivo, para el contexto del grafo (§6.4)."""
+    pq = {
+        "diodo": {p.ref: {"Vd0": str(p.v_d0), "Id0": str(p.i_d0),
+                          "rd": str(p.r_d), "tipo": p.kind}
+                  for p in ss.diode_parameters},
+        "bjt": {p.ref: {"Vbe0": str(p.v_be0), "Vce0": str(p.v_ce0),
+                        "Ic0": str(p.i_c0), "Ib0": str(p.i_b0),
+                        "gm": str(p.g_m), "rpi": str(p.r_pi)}
+                for p in ss.bjt_parameters},
+        "mosfet": {p.ref: {"region": p.region, "Vgs0": str(p.v_gs0),
+                           "Vds0": str(p.v_ds0), "Id0": str(p.i_d0),
+                           "gm": str(p.g_m), "gds": str(p.g_ds)}
+                   for p in ss.mosfet_parameters},
+        "jfet": {p.ref: {"region": p.region, "Vgs0": str(p.v_gs0),
+                         "Vds0": str(p.v_ds0), "Id0": str(p.i_d0),
+                         "gm": str(p.g_m), "gds": str(p.g_ds)}
+                 for p in ss.jfet_parameters},
+    }
+    return {k: v for k, v in pq.items() if v}
+
+
 def a_pequena_senal(circuito: Circuit, f: str = "1 kHz",
                     _col: "_Colector | None" = None) -> Transformacion:
     """Punto Q → circuito incremental con la comprobación en AC.
@@ -684,7 +706,8 @@ def a_pequena_senal(circuito: Circuit, f: str = "1 kHz",
         return Transformacion("pequena_senal", nuevo, tuple(sust), False,
                               det)
     return Transformacion("pequena_senal", nuevo, tuple(sust),
-                          datos={"f": f, "ac": det})
+                          datos={"f": f, "ac": det,
+                                 "punto_q": _punto_q(ss)})
 
 
 def _ps_por_ac(original: Circuit, incremental: Circuit, f: str,
@@ -1183,6 +1206,24 @@ def transformacion(circuito: Circuit, modo: str, **kw) -> Transformacion:
     return _transforma(circuito, modo, **kw)
 
 
+def familia(modo: str) -> str:
+    """La familia (§6.5/§6.6) del modo (``M2a``…), o ``""`` si no existe."""
+    return _REGLA.get((modo or "").strip().lower(), "")
+
+
+def grafo(circuito: Circuit, modo: str, **kw):
+    """El **grafo transformado** completo del modo (§6.4, CI-3 ola 6).
+
+    Se deriva de la secuencia certificada (:func:`pasos`): el dominio del
+    dibujo no recalcula física, solo le da forma de grafo (nodos con sus
+    fusiones, procedencia de cada elemento, equivalencias y pasos).
+    """
+    from academic_core.domain.engineering.circuits.grafo_transformado import (
+        construye,
+    )
+    return construye(circuito, modo, **kw)
+
+
 def _capas_resultado(modo: str, tr: Transformacion, kw: dict) -> dict:
     """Datos de capa del paso final (resultado/puertos/fase), según el modo."""
     capas: dict = {
@@ -1262,4 +1303,5 @@ __all__ = ["MODOS", "LEYENDAS", "Sustitucion", "Transformacion", "Paso",
            "a_pequena_senal", "a_thevenin", "a_fasores", "a_laplace",
            "a_laplace_simbolico",
            "a_dos_puertos",
-           "a_diodo_tramos", "transformacion", "pasos"]
+           "a_diodo_tramos", "transformacion", "pasos",
+           "familia", "grafo"]
