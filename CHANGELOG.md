@@ -1,5 +1,21 @@
 # Changelog
 
+## 2026-10-17 — Circuits CI-3 ola 8: `virtual_ground` y puertos de dos puertos en el grafo (§6.4)
+
+Cierre del pendiente de la ola 6: el enum de roles ya distinguía `virtual_ground` y
+`port±`, pero no se asignaban.
+
+- **Dos puertos**: sus cuatro nudos (`a1`, `b1`, `a2`, `b2`) quedan marcados como
+  `port+`/`port-` (el `+` de cada puerto y el `-` de cada puerto).
+- **Tierra virtual**: en pequeña señal, un nudo que no es tierra física ni rail de
+  alimentación DC y cuya tensión de alterna es ~0 se marca `virtual_ground`. La
+  tensión sale de `SmallSignalACResult.node_voltages`; un rail DC (terminal de una
+  fuente V/I sin `ac_mag`) se excluye por construcción, así que no se inventan
+  tierras virtuales en los rails de alimentación.
+
+**6 pruebas nuevas** en `tests/test_circuits_ci3_ola8.py`. Batería de circuitos:
+**940/940** (934 de base + 6).
+
 ## 2026-10-17 — Circuits CI-3 ola 7: capas L10 (ruido) y L12 (anotaciones)
 
 Se cierran las dos capas de §6.8.1 que quedaban sin implementar, cada una con su verdad:
