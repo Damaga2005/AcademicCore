@@ -415,6 +415,16 @@ class BiquadCascade:
 
         return y
 
+    filter_signal = filter
+
+
+def group_delay(
+    b: Sequence[float], a: Sequence[float], num_points: int = 128, fm_hz: Optional[float] = None
+) -> Tuple[List[float], List[float], List[float]]:
+    """Compute normalized frequencies, group delay in samples, and phase delay for rational transfer function B(z)/A(z)."""
+    cascade = BiquadCascade.from_tf(b=b, a=a, fm_hz=fm_hz)
+    return cascade.group_delay(num_points=num_points)
+
 
 # ---------------------------------------------------------------------------
 # Fixed-Point Quantization & Limit-Cycle Engine

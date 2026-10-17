@@ -374,8 +374,8 @@ def test_signals_lab_panel_has_all_10_tabs(qtbot):
     qtbot.addWidget(panel)
     panel.show()
 
-    assert panel.tabs.count() == 10
-    tab_names = [panel.tabs.tabText(i) for i in range(10)]
+    assert panel.tabs.count() == 11
+    tab_names = [panel.tabs.tabText(i) for i in range(11)]
     assert "1. Muestreo y Aliasing" in tab_names[0]
     assert "2. Sistemas LTI y Plano Z" in tab_names[1]
     assert "3. Convolución" in tab_names[2]

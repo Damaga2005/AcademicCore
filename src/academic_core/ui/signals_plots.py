@@ -3447,6 +3447,418 @@ class LinkBudgetPlotWidget(QWidget):
 
 
 # ---------------------------------------------------------------------------
+# 17. DTMFPowerPlotWidget (ITU-T Q.23 Dual-Tone Goertzel Spectral Power Bars)
+# ---------------------------------------------------------------------------
+
+class DTMFPowerPlotWidget(QWidget):
+    """Visualizes the 8 standard ITU-T DTMF tone powers with threshold and key decoding."""
+
+    def __init__(self, title: str = "Espectro de Potencias DTMF (Algoritmo de Goertzel - ITU-T Q.23)", parent: Optional[QWidget] = None):
+        super().__init__(parent)
+        self.title = title
+        self.low_powers: Dict[float, float] = {697.0: 0.0, 770.0: 0.0, 852.0: 0.0, 941.0: 0.0}
+        self.high_powers: Dict[float, float] = {1209.0: 0.0, 1336.0: 0.0, 1477.0: 0.0, 1633.0: 0.0}
+        self.detected_key: Optional[str] = None
+        self.twist_db: float = 0.0
+        self.is_valid: bool = False
+        self.threshold: float = 0.02
+        self.setMinimumHeight(200)
+        self.setAccessibleName(title)
+
+    def set_powers(
+        self,
+        low_powers: Dict[float, float],
+        high_powers: Dict[float, float],
+        detected_key: Optional[str] = None,
+        twist_db: float = 0.0,
+        is_valid: bool = False,
+        threshold: float = 0.02,
+    ) -> None:
+        self.low_powers = dict(low_powers)
+        self.high_powers = dict(high_powers)
+        self.detected_key = detected_key
+        self.twist_db = twist_db
+        self.is_valid = is_valid
+        self.threshold = threshold
+        self.update()
+
+    def set_empty(self) -> None:
+        self.set_powers(
+            {f: 0.0 for f in [697.0, 770.0, 852.0, 941.0]},
+            {f: 0.0 for f in [1209.0, 1336.0, 1477.0, 1633.0]},
+            detected_key=None,
+            twist_db=0.0,
+            is_valid=False,
+        )
+
+    def paintEvent(self, _event) -> None:  # noqa: N802
+        p = QPainter(self)
+        p.setRenderHint(QPainter.RenderHint.Antialiasing)
+        p.setRenderHint(QPainter.RenderHint.TextAntialiasing)
+        tk = current_tokens()
+
+        w, h = self.width(), self.height()
+        p.fillRect(QRectF(0, 0, w, h), QColor(tk.card))
+        p.setPen(QPen(QColor(tk.hairline), 1))
+        p.setBrush(Qt.BrushStyle.NoBrush)
+        p.drawRoundedRect(QRectF(0.5, 0.5, w - 1.0, h - 1.0), 6.0, 6.0)
+
+        # Header Title
+        p.setFont(QFont(p.font().family(), 9, QFont.Weight.Bold))
+        p.setPen(QColor(tk.ink))
+        p.drawText(QRectF(12, 6, w - 24, 22), int(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter), self.title)
+
+        # Status Badges
+        if self.detected_key:
+            badge_color = QColor("#188038") if self.is_valid else QColor("#d93025")
+            badge_text = f"TECLA: [ {self.detected_key} ] | Twist: {self.twist_db:+.1f} dB"
+            p.setFont(QFont(p.font().family(), 8, QFont.Weight.Bold))
+            p.setPen(badge_color)
+            p.drawText(QRectF(w - 240, 6, 228, 22), int(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter), badge_text)
+
+        ml, mr, mt, mb = 45, 20, 36, 30
+        pw = max(10, w - ml - mr)
+        ph = max(10, h - mt - mb)
+
+        # Draw plot background
+        p.fillRect(QRectF(ml, mt, pw, ph), QColor("#16161a"))
+        p.setPen(QPen(QColor(tk.hairline), 1))
+        p.drawRect(QRectF(ml, mt, pw, ph))
+
+        # 8 Bars: 4 low, 4 high
+        low_keys = [697.0, 770.0, 852.0, 941.0]
+        high_keys = [1209.0, 1336.0, 1477.0, 1633.0]
+        all_freqs = low_keys + high_keys
+        all_mags = [self.low_powers.get(f, 0.0) for f in low_keys] + [self.high_powers.get(f, 0.0) for f in high_keys]
+
+        max_val = max(all_mags + [self.threshold * 1.5, 0.1])
+        best_low_f = max(self.low_powers.items(), key=lambda it: it[1])[0] if any(v > 1e-6 for v in self.low_powers.values()) else None
+        best_high_f = max(self.high_powers.items(), key=lambda it: it[1])[0] if any(v > 1e-6 for v in self.high_powers.values()) else None
+
+        # Threshold line
+        th_y = mt + ph - (self.threshold / max_val) * ph
+        if mt <= th_y <= mt + ph:
+            p.setPen(QPen(QColor("#f4b400"), 1, Qt.PenStyle.DashLine))
+            p.drawLine(QPointF(ml, th_y), QPointF(ml + pw, th_y))
+            p.setFont(QFont(p.font().family(), 7))
+            p.setPen(QColor("#f4b400"))
+            p.drawText(QRectF(ml + 4, th_y - 12, 100, 12), int(Qt.AlignmentFlag.AlignLeft), "Umbral")
+
+        # Group separator line
+        sep_x = ml + pw / 2.0
+        p.setPen(QPen(QColor("#3c4043"), 1, Qt.PenStyle.DotLine))
+        p.drawLine(QPointF(sep_x, mt), QPointF(sep_x, mt + ph))
+
+        # Labels for Groups
+        p.setFont(QFont(p.font().family(), 7.5, QFont.Weight.Bold))
+        p.setPen(QColor("#8ab4f8"))
+        p.drawText(QRectF(ml, mt + 2, pw / 2.0, 14), int(Qt.AlignmentFlag.AlignCenter), "Grupo Bajo (Filas)")
+        p.setPen(QColor("#81c995"))
+        p.drawText(QRectF(sep_x, mt + 2, pw / 2.0, 14), int(Qt.AlignmentFlag.AlignCenter), "Grupo Alto (Columnas)")
+
+        n_bars = 8
+        col_w = pw / float(n_bars)
+        bar_w = col_w * 0.65
+
+        for i, (f, mag) in enumerate(zip(all_freqs, all_mags)):
+            cx = ml + (i + 0.5) * col_w
+            bar_h = max(2.0, (mag / max_val) * ph)
+            by = mt + ph - bar_h
+
+            is_active = (i < 4 and f == best_low_f and mag >= self.threshold) or (i >= 4 and f == best_high_f and mag >= self.threshold)
+            if is_active:
+                fill_col = QColor("#8ab4f8") if i < 4 else QColor("#81c995")
+                border_col = QColor("#ffffff")
+            else:
+                fill_col = QColor("#2b2c33")
+                border_col = QColor("#3c4043")
+
+            p.fillRect(QRectF(cx - bar_w / 2.0, by, bar_w, bar_h), fill_col)
+            p.setPen(QPen(border_col, 1))
+            p.drawRect(QRectF(cx - bar_w / 2.0, by, bar_w, bar_h))
+
+            # Value text on top
+            if mag > 0.005:
+                p.setFont(QFont(p.font().family(), 7))
+                p.setPen(QColor("#ffffff") if is_active else QColor("#9aa0a6"))
+                p.drawText(QRectF(cx - col_w / 2.0, by - 12, col_w, 12), int(Qt.AlignmentFlag.AlignCenter), f"{mag:.3f}")
+
+            # Frequency label below
+            p.setFont(QFont(p.font().family(), 7.5))
+            p.setPen(QColor("#e8eaed") if is_active else QColor("#9aa0a6"))
+            p.drawText(QRectF(cx - col_w / 2.0, mt + ph + 4, col_w, 14), int(Qt.AlignmentFlag.AlignCenter), f"{int(f)}")
+
+
+# ---------------------------------------------------------------------------
+# 18. AudioOscilloscopeWidget (High-Resolution Oscilloscope with Dual Traces)
+# ---------------------------------------------------------------------------
+
+class AudioOscilloscopeWidget(QWidget):
+    """High-resolution time-domain oscilloscope for audio signals with dual traces and clipping indicators."""
+
+    def __init__(self, title: str = "Osciloscopio de Audio (Dominio Temporal)", parent: Optional[QWidget] = None):
+        super().__init__(parent)
+        self.title = title
+        self.orig_samples: List[float] = []
+        self.proc_samples: List[float] = []
+        self.sample_rate: int = 44100
+        self.setMinimumHeight(180)
+        self.setAccessibleName(title)
+
+    def set_audio(
+        self,
+        orig_samples: Sequence[float],
+        proc_samples: Optional[Sequence[float]] = None,
+        sample_rate: int = 44100,
+        title: Optional[str] = None,
+    ) -> None:
+        if title:
+            self.title = title
+        self.orig_samples = list(orig_samples)
+        self.proc_samples = list(proc_samples) if proc_samples is not None else []
+        self.sample_rate = max(1000, sample_rate)
+        self.update()
+
+    def paintEvent(self, _event) -> None:  # noqa: N802
+        p = QPainter(self)
+        p.setRenderHint(QPainter.RenderHint.Antialiasing)
+        p.setRenderHint(QPainter.RenderHint.TextAntialiasing)
+        tk = current_tokens()
+
+        w, h = self.width(), self.height()
+        p.fillRect(QRectF(0, 0, w, h), QColor(tk.card))
+        p.setPen(QPen(QColor(tk.hairline), 1))
+        p.setBrush(Qt.BrushStyle.NoBrush)
+        p.drawRoundedRect(QRectF(0.5, 0.5, w - 1.0, h - 1.0), 6.0, 6.0)
+
+        # Title & legend
+        p.setFont(QFont(p.font().family(), 9, QFont.Weight.Bold))
+        p.setPen(QColor(tk.ink))
+        p.drawText(QRectF(12, 6, w - 24, 22), int(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter), self.title)
+
+        ml, mr, mt, mb = 45, 20, 32, 24
+        pw = max(10, w - ml - mr)
+        ph = max(10, h - mt - mb)
+
+        # Dark grid background
+        p.fillRect(QRectF(ml, mt, pw, ph), QColor("#0d0e12"))
+        p.setPen(QPen(QColor(tk.hairline), 1))
+        p.drawRect(QRectF(ml, mt, pw, ph))
+
+        # Center line y = 0
+        mid_y = mt + ph / 2.0
+        p.setPen(QPen(QColor("#3c4043"), 1, Qt.PenStyle.DashLine))
+        p.drawLine(QPointF(ml, mid_y), QPointF(ml + pw, mid_y))
+
+        # Clipping lines +/- 1.0
+        top_clip_y = mt + 4
+        bot_clip_y = mt + ph - 4
+        p.setPen(QPen(QColor("#5f6368"), 1, Qt.PenStyle.DotLine))
+        p.drawLine(QPointF(ml, top_clip_y), QPointF(ml + pw, top_clip_y))
+        p.drawLine(QPointF(ml, bot_clip_y), QPointF(ml + pw, bot_clip_y))
+
+        p.setFont(QFont(p.font().family(), 7))
+        p.setPen(QColor("#9aa0a6"))
+        p.drawText(QRectF(ml - 38, mt, 32, 12), int(Qt.AlignmentFlag.AlignRight), "+1.0")
+        p.drawText(QRectF(ml - 38, mid_y - 6, 32, 12), int(Qt.AlignmentFlag.AlignRight), "0.0")
+        p.drawText(QRectF(ml - 38, mt + ph - 12, 32, 12), int(Qt.AlignmentFlag.AlignRight), "-1.0")
+
+        # Determine how many samples to display (max 1000 for smooth crisp render)
+        samples_to_show = self.proc_samples if self.proc_samples else self.orig_samples
+        if not samples_to_show:
+            p.setFont(QFont(p.font().family(), 8))
+            p.setPen(QColor("#9aa0a6"))
+            p.drawText(QRectF(ml, mt, pw, ph), int(Qt.AlignmentFlag.AlignCenter), "No hay señal de audio cargada.")
+            return
+
+        n_pts = len(samples_to_show)
+        disp_count = min(n_pts, 800)
+        step = max(1, n_pts // disp_count)
+
+        # Draw original trace in translucent blue if processed trace exists
+        if self.proc_samples and self.orig_samples:
+            p.setPen(QPen(QColor(138, 180, 248, 120), 1.2))
+            pts_orig = []
+            for i in range(0, min(len(self.orig_samples), disp_count * step), step):
+                x = ml + (i / float(n_pts)) * pw
+                y = mid_y - max(-1.2, min(1.2, self.orig_samples[i])) * (ph * 0.45)
+                pts_orig.append(QPointF(x, y))
+            for k in range(len(pts_orig) - 1):
+                p.drawLine(pts_orig[k], pts_orig[k + 1])
+
+        # Draw primary trace (green #81c995 or blue #8ab4f8)
+        trace_col = QColor("#81c995") if self.proc_samples else QColor("#8ab4f8")
+        p.setPen(QPen(trace_col, 1.5))
+        pts_main = []
+        for i in range(0, min(n_pts, disp_count * step), step):
+            x = ml + (i / float(n_pts)) * pw
+            y = mid_y - max(-1.2, min(1.2, samples_to_show[i])) * (ph * 0.45)
+            pts_main.append(QPointF(x, y))
+        for k in range(len(pts_main) - 1):
+            p.drawLine(pts_main[k], pts_main[k + 1])
+
+        # Duration label
+        dur_ms = (n_pts / float(self.sample_rate)) * 1000.0
+        p.setFont(QFont(p.font().family(), 7.5))
+        p.setPen(QColor("#9aa0a6"))
+        p.drawText(QRectF(ml + pw - 120, mt + ph + 4, 116, 14), int(Qt.AlignmentFlag.AlignRight), f"Duración: {dur_ms:.1f} ms")
+
+
+# ---------------------------------------------------------------------------
+# 19. AudioSpectrumPlotWidget (FFT Magnitude Spectrum in dBFS)
+# ---------------------------------------------------------------------------
+
+class AudioSpectrumPlotWidget(QWidget):
+    """FFT magnitude spectrum analyzer in dBFS with peak marker and harmonics callouts."""
+
+    def __init__(self, title: str = "Espectro de Frecuencia FFT (Magnitud en dBFS)", parent: Optional[QWidget] = None):
+        super().__init__(parent)
+        self.title = title
+        self.freqs: List[float] = []
+        self.mags_db: List[float] = []
+        self.sample_rate: int = 44100
+        self.thd_pct: Optional[float] = None
+        self.peak_freq: Optional[float] = None
+        self.setMinimumHeight(180)
+        self.setAccessibleName(title)
+
+    def set_audio(
+        self,
+        samples: Sequence[float],
+        sample_rate: int = 44100,
+        thd_pct: Optional[float] = None,
+        peak_freq: Optional[float] = None,
+    ) -> None:
+        self.sample_rate = max(1000, sample_rate)
+        self.thd_pct = thd_pct
+        self.peak_freq = peak_freq
+
+        n_samples = len(samples)
+        if n_samples < 16:
+            self.freqs, self.mags_db = [], []
+            self.update()
+            return
+
+        window_len = min(n_samples, 1024)
+        x = list(samples[:window_len])
+        two_pi = 2.0 * math.pi
+        w_hann = [0.5 * (1.0 - math.cos(two_pi * n / (window_len - 1))) for n in range(window_len)]
+        x_w = [x[n] * w_hann[n] for n in range(window_len)]
+
+        n_bins = 128
+        nyquist = self.sample_rate / 2.0
+        freqs: List[float] = []
+        mags_db: List[float] = []
+
+        best_mag = -999.0
+        best_f = 0.0
+
+        for k in range(n_bins):
+            f = (k + 0.5) * (nyquist / n_bins)
+            # Goertzel power calculation
+            N = len(x_w)
+            k_bin = f / self.sample_rate * N
+            omega = 2.0 * math.pi * k_bin / N
+            coeff = 2.0 * math.cos(omega)
+            s_prev, s_prev2 = 0.0, 0.0
+            for val in x_w:
+                s = val + coeff * s_prev - s_prev2
+                s_prev2 = s_prev
+                s_prev = s
+            pwr = s_prev * s_prev + s_prev2 * s_prev2 - coeff * s_prev * s_prev2
+            mag = math.sqrt(max(0.0, pwr)) / N
+
+            db = 20.0 * math.log10(max(1e-6, mag * 2.0))
+            db = max(-100.0, min(10.0, db))
+            freqs.append(f)
+            mags_db.append(db)
+            if db > best_mag:
+                best_mag = db
+                best_f = f
+
+        self.freqs = freqs
+        self.mags_db = mags_db
+        if peak_freq is None:
+            self.peak_freq = best_f
+
+        self.update()
+
+    def paintEvent(self, _event) -> None:  # noqa: N802
+        p = QPainter(self)
+        p.setRenderHint(QPainter.RenderHint.Antialiasing)
+        p.setRenderHint(QPainter.RenderHint.TextAntialiasing)
+        tk = current_tokens()
+
+        w, h = self.width(), self.height()
+        p.fillRect(QRectF(0, 0, w, h), QColor(tk.card))
+        p.setPen(QPen(QColor(tk.hairline), 1))
+        p.setBrush(Qt.BrushStyle.NoBrush)
+        p.drawRoundedRect(QRectF(0.5, 0.5, w - 1.0, h - 1.0), 6.0, 6.0)
+
+        # Header Title & THD callout
+        p.setFont(QFont(p.font().family(), 9, QFont.Weight.Bold))
+        p.setPen(QColor(tk.ink))
+        p.drawText(QRectF(12, 6, w - 24, 22), int(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter), self.title)
+
+        if self.peak_freq is not None:
+            callout = f"Pico f0: {self.peak_freq:.0f} Hz"
+            if self.thd_pct is not None:
+                callout += f" | THD: {self.thd_pct:.2f}%"
+            p.setFont(QFont(p.font().family(), 8, QFont.Weight.Bold))
+            p.setPen(QColor("#8ab4f8"))
+            p.drawText(QRectF(w - 220, 6, 208, 22), int(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter), callout)
+
+        ml, mr, mt, mb = 45, 20, 32, 24
+        pw = max(10, w - ml - mr)
+        ph = max(10, h - mt - mb)
+
+        p.fillRect(QRectF(ml, mt, pw, ph), QColor("#121318"))
+        p.setPen(QPen(QColor(tk.hairline), 1))
+        p.drawRect(QRectF(ml, mt, pw, ph))
+
+        grid_dbs = [0.0, -20.0, -40.0, -60.0, -80.0, -100.0]
+        p.setFont(QFont(p.font().family(), 7))
+        for db in grid_dbs:
+            gy = mt + ((-db) / 100.0) * ph
+            p.setPen(QPen(QColor("#2c2d33"), 1, Qt.PenStyle.DashLine))
+            p.drawLine(QPointF(ml, gy), QPointF(ml + pw, gy))
+            p.setPen(QColor("#9aa0a6"))
+            p.drawText(QRectF(ml - 38, gy - 6, 32, 12), int(Qt.AlignmentFlag.AlignRight), f"{int(db)}")
+
+        if not self.freqs or not self.mags_db:
+            return
+
+        nyquist = self.sample_rate / 2.0
+        poly_pts = [QPointF(ml, mt + ph)]
+        line_pts = []
+        for f, db in zip(self.freqs, self.mags_db):
+            x = ml + (f / nyquist) * pw
+            y = mt + ((-db) / 100.0) * ph
+            pt = QPointF(x, y)
+            poly_pts.append(pt)
+            line_pts.append(pt)
+        poly_pts.append(QPointF(ml + pw, mt + ph))
+
+        # Area fill
+        p.setBrush(QBrush(QColor(138, 180, 248, 40)))
+        p.setPen(Qt.PenStyle.NoPen)
+        p.drawPolygon(QPolygonF(poly_pts))
+
+        # Curve stroke
+        p.setBrush(Qt.BrushStyle.NoBrush)
+        p.setPen(QPen(QColor("#8ab4f8"), 1.8))
+        for k in range(len(line_pts) - 1):
+            p.drawLine(line_pts[k], line_pts[k + 1])
+
+        # Frequency axis labels
+        p.setFont(QFont(p.font().family(), 7.5))
+        p.setPen(QColor("#9aa0a6"))
+        p.drawText(QRectF(ml, mt + ph + 4, 60, 14), int(Qt.AlignmentFlag.AlignLeft), "0 Hz")
+        p.drawText(QRectF(ml + pw / 2.0 - 40, mt + ph + 4, 80, 14), int(Qt.AlignmentFlag.AlignCenter), f"{int(nyquist/2)} Hz")
+        p.drawText(QRectF(ml + pw - 90, mt + ph + 4, 86, 14), int(Qt.AlignmentFlag.AlignRight), f"Nyquist {int(nyquist)} Hz")
+
+
+# ---------------------------------------------------------------------------
 # Standalone Vector SVG Generators for TRS Plots (Pure Python)
 # ---------------------------------------------------------------------------
 

@@ -215,7 +215,7 @@ def test_signals_lab_panel_ui_creation(qtbot):
     panel = SignalsLabPanel()
     qtbot.addWidget(panel)
 
-    assert panel.tabs.count() == 10
+    assert panel.tabs.count() == 11
     assert panel.tabs.tabText(0) == "1. Muestreo y Aliasing"
     assert panel.tabs.tabText(1) == "2. Sistemas LTI y Plano Z"
     assert panel.tabs.tabText(2) == "3. Convolución"
@@ -226,6 +226,7 @@ def test_signals_lab_panel_ui_creation(qtbot):
     assert "8. TRS: Constelaciones I/Q y BER" in panel.tabs.tabText(7)
     assert "9. TRS: Banda Base y Ojo" in panel.tabs.tabText(8)
     assert "10. TRS: Ruido y Enlace RF" in panel.tabs.tabText(9)
+    assert "11. Laboratorio Acústico" in panel.tabs.tabText(10)
 
     # Test interactive execution of Sampling tab
     panel.tabs.setCurrentIndex(0)

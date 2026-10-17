@@ -50,6 +50,31 @@ from academic_core.domain.engineering.signals.dtmf import (
     detect_dtmf_key,
     generate_dtmf_tone,
 )
+from academic_core.domain.engineering.signals.biquad_sos import (
+    BiquadCascade,
+    BiquadSection,
+    CodeGenerator,
+    FixedPointQuantizer,
+    QuantizationReport,
+    group_delay,
+)
+from academic_core.domain.engineering.signals.audio_lab import (
+    AcousticAliasingEngine,
+    AliasingResult,
+    AudioDitherQuantizer,
+    AudioFilterEngine,
+    AudioPlaybackService,
+    AudioSynthesizer,
+    DitherKind,
+    DitherResult,
+    DTMFBurst,
+    DTMFSequenceDialer,
+    DTMFStreamDecoder,
+    load_wav_bytes,
+    load_wav_file,
+    save_wav_file,
+    write_wav_bytes,
+)
 from academic_core.domain.engineering.signals.errors import SignalsError, SignalsStatus
 from academic_core.domain.engineering.signals.fir_design import (
     FIRDesignResult,
@@ -327,8 +352,29 @@ __all__ = [
     "alpha_to_delta",
     "delta_to_alpha",
     "DACorrectionInfo",
-    "da_reconstruction_compensation",
-    "effective_impulse_duration",
+    # Biquad SOS & Fixed-Point
+    "BiquadSection",
+    "BiquadCascade",
+    "FixedPointQuantizer",
+    "QuantizationReport",
+    "CodeGenerator",
+    "group_delay",
+    # Audio Lab & Psychoacoustics
+    "write_wav_bytes",
+    "save_wav_file",
+    "load_wav_bytes",
+    "load_wav_file",
+    "AudioSynthesizer",
+    "AcousticAliasingEngine",
+    "AliasingResult",
+    "AudioDitherQuantizer",
+    "DitherKind",
+    "DitherResult",
+    "AudioFilterEngine",
+    "DTMFSequenceDialer",
+    "DTMFStreamDecoder",
+    "DTMFBurst",
+    "AudioPlaybackService",
 ]
 
 
