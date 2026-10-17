@@ -242,15 +242,18 @@ def fracciones_parciales(num: Poli, den: Poli, traza=None
             coef = val / Fraction(factorial(mm))
             if coef == 0:
                 continue
+            # El polo está en s = r, así que el par de la tabla es e^(r·t)
+            # (en `params` va −r, que es el decaimiento que usa `Termino.evalua`);
+            # con r = 0 el exponencial es 1 y no se escribe.
+            expo = "" if r == 0 else f"·e^({r}·t)"
             if j == 1:
                 terminos.append(Termino(
-                    "exp", (coef, -r),
-                    f"{coef}·e^({-r}·t)"))
+                    "exp", (coef, -r), f"{coef}{expo}"))
             else:
                 k2 = coef / Fraction(factorial(j - 1))
                 terminos.append(Termino(
                     "t_exp", (k2, -r, j - 1),
-                    f"{k2}·t^{j - 1}·e^({-r}·t)"))
+                    f"{k2}·t^{j - 1}{expo}"))
             if traza is not None:
                 traza.anade("SOLVE", "LAPLACE",
                             f"residuo en s = {r} (orden {j})",
@@ -270,10 +273,12 @@ def fracciones_parciales(num: Poli, den: Poli, traza=None
         # (A/a)(s−σ)/((s−σ)²+ω²) + (B/a+(A/a)σ)/((s−σ)²+ω²)
         k_cos = A / a
         k_sin = B / a + k_cos * sig
+        # ω = √(w2); si w2 no es entero, el paréntesis evita leer √3/4.
+        w = f"√{w2}" if w2.denominator == 1 else f"√({w2})"
         terminos.append(Termino(
             "sen_cos", (k_cos, k_sin, sig, w2),
-            f"e^({sig}·t)·({k_cos}·cos(√{w2}·t)"
-            f"+({k_sin})/√{w2}·sin(√{w2}·t))"))
+            f"e^({sig}·t)·({k_cos}·cos({w}·t)"
+            f"+({k_sin}/{w})·sin({w}·t))"))
         if traza is not None:
             traza.anade("SOLVE", "LAPLACE", "cuadrática irreducible",
                         despues=f"({A}·s+{B})/({a}·s²+{b}·s+{c})",
@@ -402,6 +407,36 @@ def valor_final(num: Poli, den: Poli) -> Fraction:
         f"integrador de orden {m}: sin valor final finito")
 
 
+# --------------------------------------------------------------------------- #
+# Álgebra de polinomios, pública para el resto de CI-2 (§4.8, ola 10)
+# --------------------------------------------------------------------------- #
+
+#: Los mismos exactos de arriba, con nombre público: la ola 10 (`laplace_circuito`)
+#: construye funciones racionales en `s` (V(s) de un circuito) sobre ellos.
+suma = _suma
+resta = _resta
+multiplica = _mul
+divide = _divmod
+evalua = _eval
+deriva = _deriv
+grado = _grado
+limpia = _limpia
+
+
+def mcd(a: Poli, b: Poli) -> Poli:
+    """Máximo común divisor **mónico** de dos polinomios (Euclides exacto).
+
+    El divisor de cero es el polinomio 1: simplificar por él no cambia nada.
+    """
+    a, b = _limpia(list(a)), _limpia(list(b))
+    while not (len(b) == 1 and b[0] == 0):
+        _coc, resto = _divmod(a, b)
+        a, b = b, resto
+    if len(a) == 1 and a[0] == 0:  # pragma: no cover - no ocurre con den ≠ 0
+        return (_UNO,)
+    return tuple(c / a[0] for c in a)
+
+
 #: tabla de consulta (documentación con forma canónica, no motor: los
 #: pares con parámetros simbólicos no se evalúan; lo evaluable va por
 #: `fracciones_parciales` + `Termino.evalua`)
@@ -415,5 +450,6 @@ TABLA = (
 )
 
 
-__all__ = ["factoriza", "fracciones_parciales", "valor_inicial",
-           "valor_final", "Termino", "TABLA"]
+__all__ = ["divide", "deriva", "evalua", "factoriza", "fracciones_parciales",
+           "grado", "limpia", "mcd", "multiplica", "resta", "suma",
+           "valor_final", "valor_inicial", "Poli", "Termino", "TABLA"]

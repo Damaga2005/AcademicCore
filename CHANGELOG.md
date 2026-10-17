@@ -1,5 +1,20 @@
 # Changelog
 
+## 2026-10-16 — Circuits CI-2 ola 10: el circuito transformado, resuelto (de `V(s)` a `x(t)`, §4.8/§4.12)
+
+La ola 4 dejó la tabla y las fracciones parciales sobre un `N(s)/D(s)` ya dado; la ola 9, el constructor transformado (`L → s·L`, `C → 1/(s·C)`). Faltaba **resolver el circuito transformado** y volver al tiempo: aquí se cierra, con aritmética racional **exacta** en `s`.
+
+- **`domain/engineering/circuits/laplace_circuito.py`** (nuevo): cada elemento va a su impedancia/admitancia en `s` y cada **condición inicial** a su fuente (`C` con `v_C(0⁻)`: `1/(s·C)` en serie con `v_C(0⁻)/s`; `L` con `i_L(0⁻)`: `s·L` en serie con `−L·i_L(0⁻)`). Se monta el **MNA en `s`** con los convenios de `mna/problem.py` y se resuelve por Gauss-Jordan sobre funciones racionales (`Racional`: polinomios con `Fraction`, canónicos por el mcd, denominador mónico) — sin `float` y sin CAS.
+- **`V_nodo(s)`, polos y `x(t)`**: el denominador se factoriza (`s·(s+1000)`, `s·(s^2+s+1)`) y la descomposición en fracciones parciales se antitransforma con la tabla de la ola 4. El RC de 1 kΩ y 1 µF al escalón de 5 V sale `5000/(s²+1000·s) → 5−5·e^(−1000·t)`, que en `t = τ` coincide con el canónico `rc_escalon` a 50 dígitos.
+- **Segundo camino independiente y exacto** (§4.12): en un `s` **real** toda impedancia (`s·L`, `1/(s·C)`) es una resistencia y las condiciones iniciales, fuentes numéricas, así que el transformado es **resistivo** y lo resuelve el motor exacto (`resolver_dc`) — cuarto `s` de `1/80` a `800`. Además, la descomposición se **recombina** en el plano `s` con igualdad exacta. Los dos caminos van al **sello** (`verificado`).
+- **Teoremas y régimen previo**: `x(0⁺)` y `x(∞)` por los teoremas de valor inicial/final (el final exige polos estables por Routh, como en la ola 4); `condiciones_previas` da `v_C(0⁻)` (condensador abierto → `Vth`) e `i_L(0⁻)` (bobina en corto → `I_N`) del motor certificado, con un solo almacenador.
+- **Convenio declarado**: la fuente DC entra como **escalón** (`V₀/s`, `I₀/s`), que es lo que vale la transformada unilateral de una constante para `t ≥ 0`; el pasado va en las condiciones iniciales. Un divisor resistivo sale `8/s → 8` constante. El modo `escalon=False` (fuente ya puesta) queda disponible.
+- **Estados honestos**: `UNSUPPORTED` para lo que no cubre (dependientes, diodos, transistores, op-amp, trafos), `LIMIT_EXCEEDED` por encima de 8 incógnitas, `INVALID_INPUT` con nudo inexistente, sin referencia o sistema singular. **No se aproxima** nada.
+- **Servicio**: `EngineeringService.respuesta_laplace(project, circuito, nudo, condiciones=None, previo=False)` devuelve `LaplaceView` (cadenas planas: `V(s)`, polos, `x(t)`, teoremas, comprobación y sello).
+- **`laplace.py`**: el álgebra de polinomios pasa a **pública** (`suma`, `multiplica`, `divide`, `evalua`, `deriva`, `grado`, `limpia`, `mcd`) y se corrigen **dos textos** (el valor no cambiaba): la fórmula del par exponencial escribía `e^(−r·t)` con el polo en `s = r` (debía ser `e^(r·t)`) y la cuadrática con `ω² = 3/4` se leía «√3/4» (ahora `√(3/4)`).
+
+Comprobado contra el canónico `rc_escalon` (a 50 dígitos en `t = τ`), contra las fórmulas a mano (RL, divisor, dos respuestas libres) y contra el motor numérico `TRAN` en un RLC de 2.º orden con polos reales y complejos. Pruebas: 30 en `tests/test_circuits_ci2_laplace_circuito.py`. Gate en `docs/gates/GATE-CIRCUITS-LAB-CI2-10.md`. Queda: el MNA simbólico completo (`Av0`), la **vista** de `V(s)`/`x(t)` (y la de `H(s)`) en la UI, y el contraste a `s = jω` con `ac.frequency_response`.
+
 ## 2026-10-16 — Circuits CI-2 ola 9: constructor transformado (`Z(s)` y `H(s)`, §4.11/§4.12)
 
 La ola 8 dejaba un límite explícito: **sin `s`**. Aquí se ataca. Cada elemento se lleva a su impedancia en el dominio `s` (`R → R`, `L → s·L`, `C → 1/(s·C)`) y salen la impedancia equivalente `Z(s)` y la función de transferencia `H(s)` de un divisor.

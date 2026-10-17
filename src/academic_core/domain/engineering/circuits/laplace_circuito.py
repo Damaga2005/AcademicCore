@@ -1,0 +1,784 @@
+# SPDX-License-Identifier: MIT
+"""CI-2 ola 10 (§4.8): el circuito transformado, **resuelto** — de `V(s)` a `x(t)`.
+
+La ola 4 dejó la tabla y las fracciones parciales (sobre un `N(s)/D(s)` ya dado) y
+la ola 9 dejó el constructor transformado (`L → s·L`, `C → 1/(s·C)`) con `Z(s)` y
+`H(s)` de un divisor. Faltaba el paso que ata las dos: **resolver el circuito
+transformado** y volver al tiempo con la tabla.
+
+Aquí se hace, con **aritmética racional exacta en `s`** (nunca `float`):
+
+1. Cada elemento va a su impedancia (o admitancia) en `s` y cada **condición
+   inicial** a su fuente: `C` con `v_C(0⁻)` es `1/(s·C)` en serie con `v_C(0⁻)/s`;
+   `L` con `i_L(0⁻)` es `s·L` en serie con `−L·i_L(0⁻)`.
+2. Se monta el **MNA en `s`** con los mismos convenios que `mna/problem.py` y se
+   resuelve por eliminación de Gauss sobre **funciones racionales** (polinomios
+   con coeficientes `Fraction` simplificados por su mcd: los grados no crecen).
+3. `V_nodo(s)` se descompone en fracciones parciales (`laplace.fracciones_parciales`)
+   y se **antitransforma** con la tabla (`Termino.evalua` da el valor numérico).
+
+**Convenio declarado (Transformada unilateral, t ≥ 0).** Una fuente DC entrega
+`V₀/s` (o `I₀/s`): el escalón desde cero, que es lo que la transformada unilateral
+de una constante para `t ≥ 0` vale, y lo que el alumno calcula «para t > 0». El
+pasado del circuito no desaparece: va en las condiciones iniciales.
+
+**Segundo camino independiente y exacto (§4.12).** En un `s` **real** toda
+impedancia es una resistencia (`s·L` y `1/(s·C)` son números), así que el circuito
+transformado se vuelve **resistivo** y lo resuelve el motor exacto ya certificado
+(`resolver_dc`, MNA con `Fraction`) — con las mismas fuentes `V₀/s` y las
+condiciones iniciales como fuentes. Se contrasta `V_nodo(s)` en cuatro `s` reales
+(de `1/80` a `800`); además se **recombina** la descomposición en el plano `s`
+(igualdad exacta). Si algo no cuadra, el sello lo dice: nunca se muestra como bueno.
+
+**Alcance honesto.** Valores numéricos (sin símbolos: eso es el MNA simbólico,
+XL) y elementos `R`, `L`, `C`, `V`, `I`. Dependientes, diodos, transistores,
+op-amp, interruptores y transformadores se **declaran** `UNSUPPORTED` con el
+motivo, y por encima del tope de incógnitas `LIMIT_EXCEEDED`. No hay Qt.
+"""
+
+from __future__ import annotations
+
+import hashlib
+from dataclasses import dataclass, field
+from decimal import Decimal
+from fractions import Fraction
+
+from academic_core.domain.engineering.circuit import Circuit, Component
+from academic_core.domain.engineering.circuits import laplace as L
+from academic_core.domain.engineering.circuits.contrato import EntradaInvalida
+from academic_core.domain.engineering.circuits.metodo_comun import (
+    a_fraccion, halla_ref,
+)
+from academic_core.domain.engineering.circuits.pasos import (
+    Hipotesis, Sello, Traza,
+)
+from academic_core.domain.engineering.mna.errors import (
+    MissingReferenceError, UnsupportedElementError,
+)
+from academic_core.domain.engineering.units import Quantity, parse_unit
+
+_CERO = Fraction(0)
+_UNO = Fraction(1)
+
+#: tope de incógnitas del MNA en `s` (nudos + corrientes de fuentes de tensión):
+#: §4.15 da traza explicada completa hasta 8 nudos, y se cuenta lo mismo
+TOPE_INCOGNITAS = 8
+#: puntos reales de `s` del segundo camino (los mismos de la ola 9)
+PUNTOS_S = (Fraction(1, 80), Fraction(1, 8), Fraction(8), Fraction(800))
+#: tolerancia relativa del contraste en `s` real (`Decimal` no da más)
+TOLERANCIA = Fraction(1, 10 ** 12)
+#: tipos que el transformado sabe llevar a `s`
+TIPOS = ("R", "L", "C", "V", "I")
+
+_ESTADOS = ("SOLVED", "UNSUPPORTED", "LIMIT_EXCEEDED", "INVALID_INPUT")
+
+
+def _dec(v) -> Decimal:
+    v = Fraction(v)
+    return Decimal(v.numerator) / Decimal(v.denominator)
+
+
+def _num(v) -> str:
+    """Un número para leer en un mensaje, sin notación científica rara."""
+    return f"{float(v):g}"
+
+
+def _frac_texto(v: Fraction) -> str:
+    """Un exacto como lo escribiría un alumno: entero o fracción."""
+    v = Fraction(v)
+    return (str(v.numerator) if v.denominator == 1
+            else f"{v.numerator}/{v.denominator}")
+
+
+# --------------------------------------------------------------------------- #
+# Funciones racionales en `s` (num/den de polinomios con `Fraction`)
+# --------------------------------------------------------------------------- #
+
+def _normaliza(num, den) -> tuple:
+    """`num/den` en forma canónica: mónica, sin factores comunes, cero = 0/1."""
+    num = L.limpia([Fraction(c) for c in num])
+    den = L.limpia([Fraction(c) for c in den])
+    if len(den) == 1 and den[0] == 0:
+        raise EntradaInvalida("denominador nulo en una función racional")
+    if len(num) == 1 and num[0] == 0:
+        return (_CERO,), (_UNO,)
+    g = L.mcd(num, den)
+    qn, rn = L.divide(num, g)
+    qd, rd = L.divide(den, g)
+    if any(rn) or any(rd):  # pragma: no cover - el mcd divide exacto
+        raise EntradaInvalida("la simplificación por el mcd dejó resto")
+    lc = qd[0]
+    return tuple(c / lc for c in qn), tuple(c / lc for c in qd)
+
+
+def _es_monomio(p) -> bool:
+    """¿Le queda algún término además del de mayor grado? (`3·s` sí, `s+1` no)."""
+    return all(c == 0 for c in p[1:])
+
+
+def _coef(c: Fraction) -> str:
+    return str(c.numerator) if c.denominator == 1 else f"{c.numerator}/{c.denominator}"
+
+
+def _poli_texto(p) -> str:
+    """Un polinomio en `s`, legible: `s^2+1000*s+1`, `2*s`, `5`."""
+    n = L.grado(p)
+    partes: list[tuple[str, str]] = []
+    for i, c in enumerate(p):
+        if c == 0:
+            continue
+        pot = n - i
+        if pot == 0:
+            cuerpo = _coef(abs(c))
+        elif pot == 1:
+            cuerpo = "s" if abs(c) == 1 else f"{_coef(abs(c))}*s"
+        else:
+            cuerpo = f"s^{pot}" if abs(c) == 1 else f"{_coef(abs(c))}*s^{pot}"
+        partes.append(("-" if c < 0 else "+", cuerpo))
+    if not partes:
+        return "0"
+    texto = ("-" if partes[0][0] == "-" else "") + partes[0][1]
+    for signo, cuerpo in partes[1:]:
+        texto += f" {signo} {cuerpo}"
+    return texto
+
+
+@dataclass(frozen=True)
+class Racional:
+    """Una función racional exacta en `s`, en forma canónica (`Racional.de`).
+
+    `num` y `den` son `Poli` (coeficientes `Fraction`, de mayor a menor grado),
+    `den` mónico y coprimos: dos racionales iguales son **iguales como dato**,
+    así que comparar y hashear funciona sin tolerancias.
+    """
+
+    num: tuple
+    den: tuple
+
+    def __post_init__(self):
+        num, den = _normaliza(self.num, self.den)
+        object.__setattr__(self, "num", num)
+        object.__setattr__(self, "den", den)
+
+    @classmethod
+    def de(cls, num, den) -> "Racional":
+        return cls(tuple(Fraction(c) for c in num), tuple(Fraction(c) for c in den))
+
+    @classmethod
+    def const(cls, x) -> "Racional":
+        return cls((Fraction(x),), (_UNO,))
+
+    @classmethod
+    def en_s(cls, k=_UNO, pot: int = 1) -> "Racional":
+        """`k/s^pot`: la fuente DC de la transformada unilateral (`k/s`)."""
+        if pot < 1:
+            raise EntradaInvalida(f"potencia de s no válida: {pot}")
+        return cls((Fraction(k),), (Fraction(1),) + (_CERO,) * pot)
+
+    @property
+    def cero(self) -> bool:
+        return self.num == (_CERO,)
+
+    def __add__(self, otro) -> "Racional":
+        o = _como_racional(otro)
+        return Racional(
+            L.suma(L.multiplica(self.num, o.den), L.multiplica(o.num, self.den)),
+            L.multiplica(self.den, o.den))
+
+    def __neg__(self) -> "Racional":
+        return Racional(tuple(-c for c in self.num), self.den)
+
+    def __sub__(self, otro) -> "Racional":
+        return self + (-_como_racional(otro))
+
+    def __mul__(self, otro) -> "Racional":
+        o = _como_racional(otro)
+        return Racional(L.multiplica(self.num, o.num),
+                        L.multiplica(self.den, o.den))
+
+    def __truediv__(self, otro) -> "Racional":
+        o = _como_racional(otro)
+        if o.cero:
+            raise ZeroDivisionError(f"división por cero en s: {self.texto()}")
+        return Racional(L.multiplica(self.num, o.den),
+                        L.multiplica(self.den, o.num))
+
+    def evalua(self, s) -> Fraction:
+        """El valor exacto en un `s` real (el único que usa el segundo camino)."""
+        if isinstance(s, float):
+            raise EntradaInvalida("s como float no entra: el exacto se exige")
+        s = Fraction(s)
+        d = L.evalua(self.den, s)
+        if d == 0:
+            raise ZeroDivisionError(f"polo en s = {_num(s)}: {self.texto()}")
+        return L.evalua(self.num, s) / d
+
+    def texto(self) -> str:
+        """`5000/(s+1000)`, `1/s`, `(s+1)/(s^2+3*s+2)`, `(1/2)/s`."""
+        num = _poli_texto(self.num)
+        if self.den == (_UNO,):
+            return num
+        den = _poli_texto(self.den)
+        # el paréntesis evita leer «1/2/s» o «s + 1/s + 2» de dos maneras
+        if "/" in num or (L.grado(self.num) > 0 and not _es_monomio(self.num)):
+            num = f"({num})"
+        if not _es_monomio(self.den):
+            den = f"({den})"
+        return f"{num}/{den}"
+
+
+def _como_racional(x) -> Racional:
+    """Un `Racional` se queda; un número se vuelve constante."""
+    return x if isinstance(x, Racional) else Racional.const(x)
+
+
+__all__ = [
+    "InformeLaplace", "PUNTOS_S", "Racional", "TIPOS", "TOPE_INCOGNITAS",
+    "condiciones_previas", "resolver_laplace", "tension_en_s",
+]
+
+
+# --------------------------------------------------------------------------- #
+# El MNA en `s` (mismos convenios que `mna/problem.py`, en racionales)
+# --------------------------------------------------------------------------- #
+
+def _iniciales(condiciones) -> dict:
+    return {str(k).upper(): Fraction(v) for k, v in (condiciones or {}).items()}
+
+
+def _condicion(iniciales: dict, ref: str) -> Fraction:
+    """La condición inicial del elemento; 0 si no se dio (reposo)."""
+    for k in (ref.upper(), ref):
+        if k in iniciales:
+            return Fraction(iniciales[k])
+    return _CERO
+
+
+def _sin_elemento(circuito: Circuit, ref: str) -> Circuit:
+    copia = Circuit(f"{circuito.name}-sin-{ref}")
+    for c in circuito.components:
+        if c.ref.upper() != ref.upper():
+            copia.add(c)
+    copia.nets.update(circuito.nets)
+    return copia
+
+
+def _mna_en_s(circuito: Circuit, iniciales: dict, escalon: bool = True):
+    """El sistema `A(s)·x = z(s)` del circuito transformado, en racionales.
+
+    ``escalon``: las fuentes DC entran como `V₀/s` (escalón a t = 0), que es el
+    convenio de la transformada unilateral para `t ≥ 0`; con `False` entran como
+    `V₀` (la fuente ya estaba puesta y la respuesta es la libre).
+    """
+    for c in circuito.components:
+        if c.type.upper() not in TIPOS:
+            raise UnsupportedElementError(
+                f"{c.ref}: el transformado de Laplace cubre R, L, C, V e I "
+                f"(tipo {c.type.upper()} fuera: eso es CI-9/CI-5)")
+    ref = halla_ref(circuito)
+    nodos = tuple(sorted(n for n in circuito.nets if n != ref))
+    fuentes_v = tuple(sorted(
+        c.ref for c in circuito.components if c.type.upper() == "V"))
+    n = len(nodos) + len(fuentes_v)
+    if n > TOPE_INCOGNITAS:
+        raise EntradaInvalida(
+            f"el sistema en s tiene {n} incógnitas y el tope es "
+            f"{TOPE_INCOGNITAS}: resuélvelo por bloques")
+    indice = {nn: i for i, nn in enumerate(nodos)}
+    indice.update({r: len(nodos) + j for j, r in enumerate(fuentes_v)})
+
+    cero = Racional.const(0)
+    matriz = [[cero] * n for _ in range(n)]
+    rhs = [cero] * n
+
+    def idx(nn):
+        return indice.get(nn)
+
+    def rama(a: str, b: str, y: Racional, inyecta: Racional) -> None:
+        """Una rama a→b con admitancia `y` y el término `y·E` que inyecta."""
+        ia, ib = idx(a), idx(b)
+        if ia is not None:
+            matriz[ia][ia] += y
+        if ib is not None:
+            matriz[ib][ib] += y
+        if ia is not None and ib is not None:
+            matriz[ia][ib] -= y
+            matriz[ib][ia] -= y
+        if ia is not None:
+            rhs[ia] += inyecta
+        if ib is not None:
+            rhs[ib] -= inyecta
+
+    for c in circuito.components:
+        t = c.type.upper()
+        if t == "R":
+            r = a_fraccion(c.value, c.ref)
+            if r <= 0:
+                raise EntradaInvalida(f"{c.ref}: R = {_num(r)} Ω no es positiva")
+            rama(c.pins["1"], c.pins["2"], Racional.const(1 / r),
+                 Racional.const(0))
+        elif t == "L":
+            v = a_fraccion(c.value, c.ref)
+            if v <= 0:
+                raise EntradaInvalida(f"{c.ref}: L = {_num(v)} H no es positiva")
+            i0 = _condicion(iniciales, c.ref)
+            y = _normaliza((_UNO,), (v, _CERO))          # 1/(s·L)
+            # V = s·L·I − L·i(0⁻): la c.i. es una fuente en serie, E = −L·i0
+            rama(c.pins["1"], c.pins["2"], Racional(*y),
+                 Racional(*y) * Racional.const(-v * i0))
+        elif t == "C":
+            v = a_fraccion(c.value, c.ref)
+            if v <= 0:
+                raise EntradaInvalida(f"{c.ref}: C = {_num(v)} F no es positiva")
+            v0 = _condicion(iniciales, c.ref)
+            y = _normaliza((v, _CERO), (_UNO,))          # s·C
+            # I = s·C·V − C·v(0⁻): E = v0/s → y·E = C·v0 (constante)
+            rama(c.pins["1"], c.pins["2"], Racional(*y),
+                 Racional(*y) * Racional.en_s(v0))
+        elif t == "V":
+            vs = a_fraccion(c.value, c.ref)
+            k = indice[c.ref]
+            ia, ib = idx(c.pins["+"]), idx(c.pins["-"])
+            uno = Racional.const(1)
+            if ia is not None:
+                matriz[ia][k] += uno
+                matriz[k][ia] += uno
+            if ib is not None:
+                matriz[ib][k] -= uno
+                matriz[k][ib] -= uno
+            rhs[k] += Racional.en_s(vs) if escalon else Racional.const(vs)
+        else:  # I
+            is_ = a_fraccion(c.value, c.ref)
+            ia, ib = idx(c.pins["+"]), idx(c.pins["-"])
+            inyecta = Racional.en_s(is_) if escalon else Racional.const(is_)
+            if ia is not None:
+                rhs[ia] += inyecta
+            if ib is not None:
+                rhs[ib] -= inyecta
+    return nodos, fuentes_v, matriz, rhs, indice, ref
+
+
+def _coste(entrada: Racional) -> tuple:
+    """Cuánto ocupa una entrada: se elige pivote por lo barato (determinista)."""
+    return (L.grado(entrada.num) + L.grado(entrada.den), len(entrada.num),
+            len(entrada.den))
+
+
+def _resuelve(matriz: list, rhs: list) -> list:
+    """Gauss-Jordan exacto sobre racionales, con pivote barato y determinista."""
+    n = len(rhs)
+    a = [list(matriz[i]) + [rhs[i]] for i in range(n)]
+    for k in range(n):
+        mejor = None
+        for i in range(k, n):
+            if a[i][k].cero:
+                continue
+            coste = (_coste(a[i][k]), i)
+            if mejor is None or coste < mejor[0]:
+                mejor = (coste, i)
+        if mejor is None:
+            raise EntradaInvalida(
+                f"sistema singular en s en la columna {k}: revisa lazos de "
+                f"fuentes de tensión o nudos colgantes")
+        i0 = mejor[1]
+        a[k], a[i0] = a[i0], a[k]
+        piv = a[k][k]
+        for j in range(k, n + 1):
+            a[k][j] = a[k][j] / piv
+        for i in range(n):
+            if i == k:
+                continue
+            f = a[i][k]
+            if f.cero:
+                continue
+            for j in range(k, n + 1):
+                a[i][j] = a[i][j] - f * a[k][j]
+    return [a[i][n] for i in range(n)]
+
+
+def tension_en_s(circuito: Circuit, nodo: str, condiciones=None,
+                 escalon: bool = True) -> Racional:
+    """`V_nodo(s)` del circuito transformado, exacto (§4.8 pasos 1-2).
+
+    ``condiciones`` asocia `ref` del elemento a su condición inicial
+    (`C` → `v_C(0⁻)`, `L` → `i_L(0⁻)`); lo que no aparezca parte del reposo.
+    """
+    iniciales = _iniciales(condiciones)
+    nodos, _f, matriz, rhs, indice, ref = _mna_en_s(circuito, iniciales, escalon)
+    if nodo == ref:
+        return Racional.const(0)
+    if nodo not in indice or nodo not in nodos:
+        raise EntradaInvalida(
+            f"el circuito {circuito.name!r} no tiene el nudo {nodo!r} "
+            f"(hay {', '.join(sorted(circuito.nets))})")
+    return _resuelve(matriz, rhs)[indice[nodo]]
+
+
+# --------------------------------------------------------------------------- #
+# El informe: `V(s)`, los términos, `x(t)` y el sello
+# --------------------------------------------------------------------------- #
+
+@dataclass(frozen=True)
+class InformeLaplace:
+    """Lo que deja resolver el circuito transformado (§4.8)."""
+
+    estado: str                    # SOLVED | UNSUPPORTED | LIMIT_EXCEEDED | INVALID_INPUT
+    nodo: str = ""
+    vs_texto: str = ""             # V_nodo(s)
+    polos: str = ""                # la factorización del denominador
+    terminos: tuple = ()           # los sumandos de x(t) (laplace.Termino)
+    xt_texto: str = ""             # x(t), la antitransformada
+    inicial: str = ""              # x(0⁺) por el teorema del valor inicial
+    final: str = ""                # x(∞) por el del valor final (si aplica)
+    comprobacion: str = ""
+    motivo: str = ""
+    sello: Sello | None = None
+    traza: Traza = field(default_factory=Traza)
+    digest: str = ""
+
+    def __post_init__(self):
+        if self.estado not in _ESTADOS:
+            raise ValueError(f"estado de Laplace malo: {self.estado!r}")
+
+    @property
+    def ok(self) -> bool:
+        return self.estado == "SOLVED"
+
+    def evalua(self, t) -> Decimal:
+        """`x(t)` numérico: la suma de los sumandos, a 50 dígitos de trabajo."""
+        from academic_core.domain.engineering.circuits.contrato import (
+            con_precision,
+        )
+        with con_precision():
+            return sum((term.evalua(t) for term in self.terminos), Decimal(0))
+
+    def linea(self) -> str:
+        if self.estado != "SOLVED":
+            return f"{self.estado}: {self.motivo or self.comprobacion}"
+        cola = f"V({self.nodo}, s) = {self.vs_texto}"
+        if self.xt_texto:
+            cola += f"\n{self.nodo}(t) = {self.xt_texto}"
+        if self.sello is not None:
+            cola += f"\n{self.sello.linea()}"
+        return cola
+
+
+def _polos_texto(den) -> str:
+    """El denominador en factores: `(s+2)·(s+3)`, o el motivo si no factoriza."""
+    try:
+        lineales, cuad = L.factoriza(den)
+    except EntradaInvalida as exc:
+        return str(exc)
+    partes = []
+    for r, m in lineales:
+        if r == 0:
+            factor = "s"
+        elif -r > 0:
+            factor = f"(s+{_frac_texto(-r)})"
+        else:
+            factor = f"(s−{_frac_texto(r)})"
+        partes.append(factor + (f"^{m}" if m > 1 else ""))
+    if cuad is not None:
+        partes.append(f"({_poli_texto(cuad)})")
+    return "·".join(partes) if partes else _poli_texto(den)
+
+
+def _junta_formulas(terminos) -> str:
+    """`5−5·e^(−1000·t)` en vez de `5 + −5·e^(−1000·t)`."""
+    trozos = [t.formula for t in terminos if t.formula]
+    if not trozos:
+        return "0"
+    texto = trozos[0]
+    for trozo in trozos[1:]:
+        if trozo.startswith("-"):
+            texto += f"−{trozo[1:]}"
+        else:
+            texto += f"+{trozo}"
+    return texto
+
+
+def _termino_en_s(term, s: Fraction) -> Fraction:
+    """El sumando, de vuelta al plano `s` (para recombinar y comprobar)."""
+    from math import factorial
+    if term.kind == "delta":
+        return Fraction(term.params[0])
+    if term.kind == "exp":
+        k, a = term.params
+        return Fraction(k) / (s + a)
+    if term.kind == "t_exp":
+        k, a, pot = term.params
+        return Fraction(k) * factorial(int(pot)) / (s + a) ** (int(pot) + 1)
+    kc, ks, sig, w2 = term.params
+    return (Fraction(kc) * (s - sig) + Fraction(ks)) / ((s - sig) ** 2 + Fraction(w2))
+
+
+def _comprueba_recombina(v: Racional, terminos, traza: Traza) -> tuple:
+    """La descomposición, recombinada en `s`, es `V(s)` (igualdad exacta)."""
+    vistos = 0
+    for s in (Fraction(3), Fraction(1, 2), Fraction(7, 3)):
+        try:
+            objetivo = v.evalua(s)
+        except ZeroDivisionError:
+            continue
+        suma = sum((_termino_en_s(t, s) for t in terminos), _CERO)
+        if suma != objetivo:
+            return False, (f"la descomposición no recombina en s={_num(s)}: "
+                           f"{_num(suma)} frente a {_num(objetivo)}")
+        vistos += 1
+    texto = (f"la descomposición recombina exacto en {vistos} punto(s) del "
+             f"plano s")
+    traza.anade("VERIFY", "LAPLACE", "recombinación exacta en el plano s",
+                despues=texto,
+                motivo="los residuos reconstruyen V(s), no se aproxima")
+    return True, texto
+
+
+def _circuito_en_s(circuito: Circuit, s: Fraction, iniciales: dict,
+                   escalon: bool = True) -> Circuit:
+    """El transformado en un `s` **real**: resistencias, y las c.i. en fuentes.
+
+    `L → s·L` en serie con `−L·i₀` pasa a `R = s·L` en paralelo con la fuente
+    `−i₀/s`; `C → 1/(s·C)` en serie con `v₀/s`, a `R = 1/(s·C)` con `v₀·C`.
+    Las fuentes DC entran como `V₀/s` (`I₀/s`), igual que en el MNA en `s`.
+    """
+    ohm, amp = parse_unit("ohm"), parse_unit("A")
+    chk = Circuit(f"{circuito.name}·s={_num(s)}")
+    usados = {c.ref.upper() for c in circuito.components}
+
+    def libre(letra: str) -> str:
+        k = 1
+        while f"{letra}{k}" in usados:
+            k += 1
+        usados.add(f"{letra}{k}")
+        return f"{letra}{k}"
+
+    for c in circuito.components:
+        t = c.type.upper()
+        if t == "R":
+            chk.add(Component(c.ref, "R", c.value, dict(c.pins)))
+        elif t == "L":
+            # el ref cambia con el tipo (el formato lo exige): L1 → s·L1 = R en
+            # serie con −L·i₀, que como Norton es esa R con la fuente −i₀/s
+            v = a_fraccion(c.value, c.ref)
+            i0 = _condicion(iniciales, c.ref)
+            chk.add(Component(libre("R"), "R", Quantity(_dec(s * v), ohm),
+                              dict(c.pins)))
+            if i0:
+                chk.add(Component(libre("I"), "I",
+                                  Quantity(_dec(-i0 / s), amp),
+                                  {"+": c.pins["1"], "-": c.pins["2"]}))
+        elif t == "C":
+            v = a_fraccion(c.value, c.ref)
+            v0 = _condicion(iniciales, c.ref)
+            chk.add(Component(libre("R"), "R", Quantity(_dec(1 / (s * v)), ohm),
+                              dict(c.pins)))
+            if v0:
+                chk.add(Component(libre("I"), "I", Quantity(_dec(v0 * v), amp),
+                                  {"+": c.pins["1"], "-": c.pins["2"]}))
+        else:  # V, I: la fuente DC es un escalón (V₀/s, I₀/s)
+            valor = a_fraccion(c.value, c.ref)
+            unidad = parse_unit("V" if t == "V" else "A")
+            chk.add(Component(c.ref, t,
+                              Quantity(_dec(valor / s if escalon else valor),
+                                       unidad), dict(c.pins)))
+    return chk
+
+
+def _coincide(a: Fraction, b: Fraction) -> bool:
+    if a == b:
+        return True
+    m = max(abs(a), abs(b))
+    return m != 0 and abs(a - b) / m <= TOLERANCIA
+
+
+def _comprueba_mna(circuito: Circuit, nodo: str, v: Racional, iniciales: dict,
+                   traza: Traza, escalon: bool = True) -> tuple:
+    """Contraste con el motor exacto: en `s` real el transformado es resistivo."""
+    from academic_core.domain.engineering.circuits.solver import resolver_dc
+    vistos = 0
+    for s in PUNTOS_S:
+        try:
+            objetivo = v.evalua(s)
+        except ZeroDivisionError:  # un polo justo en el punto: no comparable
+            continue
+        chk = _circuito_en_s(circuito, s, iniciales, escalon)
+        try:
+            sol = resolver_dc(chk).solucion.tensiones
+        except Exception as exc:  # el motor no cubre el caso: se declara
+            return False, f"no comprobable en s={_num(s)}: {exc}"
+        dado = sol.get(nodo, _CERO)
+        if not _coincide(objetivo, dado):
+            return False, (f"NO COINCIDE en s={_num(s)}: transformado "
+                           f"{_num(objetivo)} V frente a motor exacto "
+                           f"{_num(dado)} V")
+        vistos += 1
+    texto = f"el MNA exacto coincide en {vistos} punto(s) reales de s"
+    traza.anade("VERIFY", "LAPLACE", "MNA exacto en s real (transformado resistivo)",
+                despues=texto,
+                motivo="el motor de DC resuelve el transformado sin usar "
+                       "las fracciones parciales")
+    return True, texto
+
+
+def resolver_laplace(circuito: Circuit, nodo: str, condiciones=None,
+                     escalon: bool = True, traza: Traza | None = None
+                     ) -> InformeLaplace:
+    """Resuelve el circuito transformado y vuelve al tiempo (§4.8).
+
+    Devuelve el informe con `V(s)`, la descomposición, `x(t)`, los teoremas de
+    valor inicial/final y el sello del segundo camino. Lo que no cubre se
+    **declara** (`UNSUPPORTED`, `LIMIT_EXCEEDED`, `INVALID_INPUT`), nunca se
+    aproxima en silencio.
+    """
+    traza = Traza() if traza is None else traza
+    iniciales = _iniciales(condiciones)
+    traza.anade("CLASSIFY", "LAPLACE", "circuito transformado a s",
+                antes=f"{len(circuito.components)} elemento(s)",
+                sustitucion="R→R, L→s·L, C→1/(s·C)",
+                motivo="la transformada unilateral convierte la EDO en álgebra")
+    if iniciales:
+        traza.anade("ASSUME", "LAPLACE", "condiciones iniciales dadas",
+                    sustitucion="; ".join(
+                        f"{k}(0⁻)={_frac_texto(v)}"
+                        for k, v in sorted(iniciales.items())),
+                    hipotesis=(Hipotesis(
+                        "continuidad de V_C e I_L en t = 0", "CONFIRMADA"),),
+                    motivo="la c.i. entra como fuente, el resto no salta")
+    try:
+        nodos, fuentes_v, matriz, rhs, _indice, ref = _mna_en_s(
+            circuito, iniciales, escalon)
+    except UnsupportedElementError as exc:
+        return InformeLaplace("UNSUPPORTED", nodo, motivo=str(exc), traza=traza)
+    except MissingReferenceError as exc:
+        return InformeLaplace("INVALID_INPUT", nodo, motivo=str(exc), traza=traza)
+    except EntradaInvalida as exc:
+        estado = ("LIMIT_EXCEEDED" if "tope" in str(exc) else "INVALID_INPUT")
+        return InformeLaplace(estado, nodo, motivo=str(exc), traza=traza)
+    if nodo == ref:
+        return InformeLaplace(
+            "SOLVED", nodo, vs_texto="0", xt_texto="0",
+            motivo="el nudo es la referencia: su tensión es 0 por definición",
+            traza=traza)
+    if nodo not in nodos:
+        return InformeLaplace(
+            "INVALID_INPUT", nodo,
+            motivo=f"el circuito no tiene el nudo {nodo!r}: hay "
+                   f"{', '.join(sorted(circuito.nets))}", traza=traza)
+    traza.anade("FORMULATE", "LAPLACE", "MNA en s",
+                antes=f"{len(nodos)} nudos + {len(fuentes_v)} fuentes V",
+                despues=f"matriz {len(rhs)}×{len(rhs)} de funciones racionales",
+                sustitucion="fuentes DC como escalón (V₀/s, I₀/s)" if escalon
+                else "fuentes constantes (V₀)",
+                motivo="los convenios son los de mna/problem.py, en racionales")
+    try:
+        sol = _resuelve(matriz, rhs)
+    except EntradaInvalida as exc:
+        return InformeLaplace("INVALID_INPUT", nodo, motivo=str(exc),
+                              traza=traza)
+    v = sol[nodos.index(nodo)]
+    traza.anade("SOLVE", "LAPLACE", "eliminación exacta en s",
+                despues=f"V({nodo}, s) = {v.texto()}",
+                motivo="Gauss-Jordan sobre funciones racionales simplificadas "
+                       "por su mcd")
+    polos = _polos_texto(v.den)
+    if v.cero:
+        traza.anade("RESULT", "LAPLACE", "respuesta nula",
+                    motivo="V(s) = 0: el nudo no ve señal")
+        return InformeLaplace("SOLVED", nodo, "0", polos, (), "0", "0", "0",
+                              "V(s) = 0: el nudo no ve señal",
+                              sello=Sello("verificado", "V(s) = 0",
+                                          "no hay nada que antitransformar"),
+                              traza=traza)
+    try:
+        # `fracciones_parciales` devuelve los sumandos y el resto de la división;
+        # que la descomposición **está completa** lo dice la recombinación de
+        # abajo (exacta), no el resto: la impropia más allá de δ ya se rechaza
+        # dentro de `fracciones_parciales`.
+        terminos = tuple(L.fracciones_parciales(v.num, v.den, traza)[0])
+    except EntradaInvalida as exc:
+        return InformeLaplace(
+            "UNSUPPORTED", nodo, v.texto(), polos, motivo=str(exc),
+            traza=traza)
+    xt = _junta_formulas(terminos)
+    traza.anade("SOLVE", "LAPLACE", "fracciones parciales y tabla",
+                antes=f"V(s) = {v.texto()}",
+                despues=f"{nodo}(t) = {xt}",
+                sustitucion=polos,
+                motivo="cada residuo es un par de la tabla de Laplace")
+    inicial = final = ""
+    try:
+        inicial = _frac_texto(L.valor_inicial(v.num, v.den))
+    except EntradaInvalida:
+        inicial = ""
+    try:
+        final = _frac_texto(L.valor_final(v.num, v.den))
+    except EntradaInvalida as exc:
+        final = f"(no aplica: {exc})"
+    traza.anade("CHECK_ASSUMPTION", "LAPLACE", "teoremas de valor inicial y final",
+                despues=f"x(0⁺) = {inicial or '—'}; x(∞) = {final or '—'}",
+                motivo="los teoremas comprueban el resultado sin antitransformar")
+    ok_rec, txt_rec = _comprueba_recombina(v, terminos, traza)
+    if not ok_rec:
+        return InformeLaplace("UNSUPPORTED", nodo, v.texto(), polos, terminos,
+                              xt, inicial, final, txt_rec,
+                              motivo=txt_rec, traza=traza)
+    ok_mna, txt_mna = _comprueba_mna(circuito, nodo, v, iniciales, traza, escalon)
+    comprobacion = "; ".join(t for t in (txt_rec, txt_mna) if t)
+    sello = Sello(
+        "verificado" if ok_mna else "no_verificado",
+        "MNA exacto en s real + recombinación exacta",
+        comprobacion or txt_mna)
+    traza.anade("VERIFY", "LAPLACE", "sello del segundo camino",
+                despues=sello.linea(),
+                motivo="un resultado sin segundo camino no se muestra como bueno")
+    digest = hashlib.sha256("\n".join([
+        circuito.to_netlist(), nodo, v.texto(), xt, str(escalon)]).encode(
+    )).hexdigest()[:16]
+    return InformeLaplace("SOLVED", nodo, v.texto(), polos, terminos, xt,
+                          inicial, final, comprobacion,
+                          sello=sello, traza=traza, digest=digest)
+
+
+def condiciones_previas(circuito: Circuit, traza: Traza | None = None) -> dict:
+    """`v_C(0⁻)` e `i_L(0⁻)` del régimen permanente **previo** (§4.8 paso 2).
+
+    Un solo almacenador (con dos, el régimen permanente previo no se mide
+    elemento a elemento: se dan las condiciones a mano). El condensador abierto
+    ve su `V_th` y la bobina en corto su `I_N`, ambos del motor certificado.
+    """
+    from academic_core.domain.engineering.thevenin import (
+        TheveninPort, analyze_norton, analyze_thevenin,
+    )
+    from academic_core.domain.engineering.thevenin.result import (
+        EquivalentStatus,
+    )
+    traza = Traza() if traza is None else traza
+    guardan = [c for c in circuito.components if c.type.upper() in ("C", "L")]
+    if not guardan:
+        raise EntradaInvalida("no hay C ni L: no hay condiciones que calcular")
+    if len(guardan) > 1:
+        raise UnsupportedElementError(
+            f"hay {', '.join(sorted(c.ref for c in guardan))}: dos "
+            f"almacenadores es orden 2; da las condiciones iniciales a mano")
+    c = guardan[0]
+    base = _sin_elemento(circuito, c.ref)
+    a, b = c.pins["1"], c.pins["2"]
+    if c.type.upper() == "C":
+        res = analyze_thevenin(base, TheveninPort(a, b))
+        if res.status not in (EquivalentStatus.SOLVED, EquivalentStatus.VERIFIED):
+            raise UnsupportedElementError(
+                f"sin régimen previo para {c.ref}: {res.status.value} "
+                f"({'; '.join(res.diagnostics)})")
+        traza.anade("SOLVE", "LAPLACE", f"permanente previo: {c.ref} abierto",
+                    despues=f"v_C(0⁻) = Vth = {res._v_th_exact} V",
+                    motivo="sin corriente por el condensador en DC")
+        return {c.ref.upper(): Fraction(res._v_th_exact)}
+    res = analyze_norton(base, TheveninPort(a, b))
+    if res.status not in (EquivalentStatus.SOLVED, EquivalentStatus.VERIFIED):
+        raise UnsupportedElementError(
+            f"sin régimen previo para {c.ref}: {res.status.value} "
+            f"({'; '.join(res.diagnostics)})")
+    traza.anade("SOLVE", "LAPLACE", f"permanente previo: {c.ref} en corto",
+                despues=f"i_L(0⁻) = In = {res._i_n_exact} A",
+                motivo="sin tensión en la bobina en DC")
+    return {c.ref.upper(): Fraction(res._i_n_exact)}

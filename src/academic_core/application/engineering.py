@@ -125,6 +125,33 @@ def _simbolico_view(r) -> SimbolicoView:
         comprobacion=r.comprobacion, valor=r.valor)
 
 
+@dataclass(frozen=True)
+class LaplaceView:
+    """Respuesta temporal por Laplace (§4.8): cadenas planas, sin el racional."""
+    estado: str              # SOLVED | UNSUPPORTED | LIMIT_EXCEEDED | INVALID_INPUT
+    nodo: str = ""           # el nudo cuya tensión se antitransforma
+    vs_texto: str = ""       # V_nodo(s) exacta
+    polos: str = ""          # el denominador en factores
+    xt_texto: str = ""       # x(t) por la tabla
+    inicial: str = ""        # x(0⁺) por el teorema del valor inicial
+    final: str = ""          # x(∞) por el del valor final
+    comprobacion: str = ""   # el segundo camino (MNA en s real + recombinación)
+    motivo: str = ""         # por qué no se resolvió, cuando no se resolvió
+    sello: str = ""          # el veredicto §4.12 en una línea
+
+    @property
+    def ok(self) -> bool:
+        return self.estado == "SOLVED"
+
+
+def _laplace_view(r) -> LaplaceView:
+    return LaplaceView(
+        estado=r.estado, nodo=r.nodo, vs_texto=r.vs_texto, polos=r.polos,
+        xt_texto=r.xt_texto, inicial=r.inicial, final=r.final,
+        comprobacion=r.comprobacion, motivo=r.motivo,
+        sello=r.sello.linea() if r.sello is not None else "")
+
+
 class EngineeringService:
     def __init__(self, repo, authoring_store=None):
         self.repo = repo
@@ -245,6 +272,27 @@ class EngineeringService:
         circuito, _biblioteca = self._circuito_y_biblioteca(project, circuit_name)
         r = funcion_transferencia(circuito, entrada, salida, comun, self._simbolos(circuito))
         return _simbolico_view(r)
+
+    def respuesta_laplace(self, project: str, circuit_name: str, nodo: str,
+                          condiciones: dict | None = None,
+                          previo: bool = False) -> LaplaceView:
+        """La tensión de un nudo en el tiempo, por Laplace (§4.8, ola 10).
+
+        Resuelve el **circuito transformado** (`L → s·L`, `C → 1/(s·C)`, con las
+        condiciones iniciales como fuentes), descompone `V_nodo(s)` en fracciones
+        parciales y antitransforma con la tabla. Con ``previo`` las condiciones
+        salen del régimen permanente anterior (un solo almacenador). Verifica con
+        el MNA exacto en `s` real y la recombinación; lo que no cubre lo declara.
+        """
+        from academic_core.domain.engineering.circuits.laplace_circuito import (
+            condiciones_previas, resolver_laplace,
+        )
+        circuito, _biblioteca = self._circuito_y_biblioteca(project, circuit_name)
+        iniciales = condiciones
+        if previo:
+            iniciales = condiciones_previas(circuito)
+        r = resolver_laplace(circuito, nodo, iniciales)
+        return _laplace_view(r)
 
     def backend_status_lines(self) -> list[str]:
         lines = [f"null: detected={self.backend.detect()} (NOT IMPLEMENTED, F7)"]
