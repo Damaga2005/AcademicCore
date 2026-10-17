@@ -32,7 +32,7 @@ import cmath
 import math
 from typing import Any, Dict, List, Optional, Sequence, Tuple
 
-from PySide6.QtCore import QPointF, QRectF, Qt
+from PySide6.QtCore import QPointF, QRectF, Qt, Signal
 from PySide6.QtGui import (
     QBrush,
     QColor,
@@ -76,6 +76,8 @@ def _colormap_inferno(val: float) -> QColor:
 class PoleZeroPlotWidget(QWidget):
     """High-fidelity Z-plane and s-plane pole-zero diagram widget."""
 
+    pole_zero_changed = Signal(object, object)  # emits (poles: list[complex], zeros: list[complex])
+
     def __init__(self, title: str = "Diagrama de Polos y Ceros (Plano Z)", parent: Optional[QWidget] = None):
         super().__init__(parent)
         self.title = title
@@ -86,8 +88,17 @@ class PoleZeroPlotWidget(QWidget):
         self.roc_inner: float = 0.0
         self.is_z_plane: bool = True
         self.sigma_cut: float = 0.0  # s-plane: Re(s) > sigma_cut
+        self.interactive: bool = True
+        self.conjugate_lock: bool = True
+        self._dragged_kind: Optional[str] = None  # 'pole' or 'zero'
+        self._dragged_idx: Optional[int] = None
+        self._dragged_conj_idx: Optional[int] = None
+        self._last_cx: float = 120.0
+        self._last_cy: float = 120.0
+        self._last_scale: float = 50.0
         self.setMinimumSize(240, 240)
         self.setAccessibleName(title)
+        self.setMouseTracking(True)
 
     def set_data(
         self,
@@ -109,26 +120,162 @@ class PoleZeroPlotWidget(QWidget):
         self.sigma_cut = float(sigma_cut)
         self.update()
 
+    def _screen_to_complex(self, pt: QPointF) -> complex:
+        re = (pt.x() - self._last_cx) / max(1e-4, self._last_scale)
+        im = -(pt.y() - self._last_cy) / max(1e-4, self._last_scale)
+        return complex(re, im)
+
+    def mousePressEvent(self, event: Any) -> None:
+        if not self.interactive:
+            super().mousePressEvent(event)
+            return
+
+        pos = event.position() if hasattr(event, "position") else event.pos()
+        best_dist = 12.0
+        best_kind = None
+        best_idx = None
+
+        for i, p in enumerate(self.poles):
+            sp = QPointF(self._last_cx + p.real * self._last_scale, self._last_cy - p.imag * self._last_scale)
+            d = math.hypot(pos.x() - sp.x(), pos.y() - sp.y())
+            if d < best_dist:
+                best_dist = d
+                best_kind = "pole"
+                best_idx = i
+
+        for i, z in enumerate(self.zeros):
+            sp = QPointF(self._last_cx + z.real * self._last_scale, self._last_cy - z.imag * self._last_scale)
+            d = math.hypot(pos.x() - sp.x(), pos.y() - sp.y())
+            if d < best_dist:
+                best_dist = d
+                best_kind = "zero"
+                best_idx = i
+
+        if best_kind is not None and best_idx is not None:
+            self._dragged_kind = best_kind
+            self._dragged_idx = best_idx
+            root_list = self.poles if best_kind == "pole" else self.zeros
+            target = root_list[best_idx]
+            self._dragged_conj_idx = None
+            if self.conjugate_lock and abs(target.imag) > 1e-4:
+                for j, other in enumerate(root_list):
+                    if j != best_idx and abs(other - target.conjugate()) < 1e-4:
+                        self._dragged_conj_idx = j
+                        break
+        else:
+            self._dragged_kind = None
+            self._dragged_idx = None
+            self._dragged_conj_idx = None
+
+        super().mousePressEvent(event)
+
+    def mouseMoveEvent(self, event: Any) -> None:
+        if self._dragged_kind is not None and self._dragged_idx is not None:
+            pos = event.position() if hasattr(event, "position") else event.pos()
+            c_val = self._screen_to_complex(pos)
+
+            re = c_val.real
+            im = c_val.imag
+            if abs(im) < 0.04:
+                im = 0.0
+
+            if self.is_z_plane:
+                rad = math.hypot(re, im)
+                if abs(rad - 1.0) < 0.04:
+                    ang = math.atan2(im, re)
+                    re = math.cos(ang)
+                    im = math.sin(ang)
+
+            new_root = complex(round(re, 4), round(im, 4))
+            root_list = self.poles if self._dragged_kind == "pole" else self.zeros
+            if self._dragged_idx < len(root_list):
+                root_list[self._dragged_idx] = new_root
+
+            if self._dragged_conj_idx is not None and self._dragged_conj_idx < len(root_list):
+                root_list[self._dragged_conj_idx] = new_root.conjugate()
+
+            if self.poles:
+                self.roc_radius = max(abs(p) for p in self.poles)
+
+            self.pole_zero_changed.emit(list(self.poles), list(self.zeros))
+            self.update()
+            return
+
+        super().mouseMoveEvent(event)
+
+    def mouseReleaseEvent(self, event: Any) -> None:
+        self._dragged_kind = None
+        self._dragged_idx = None
+        self._dragged_conj_idx = None
+        super().mouseReleaseEvent(event)
+
+    def mouseDoubleClickEvent(self, event: Any) -> None:
+        if not self.interactive:
+            super().mouseDoubleClickEvent(event)
+            return
+
+        pos = event.position() if hasattr(event, "position") else event.pos()
+        c_val = self._screen_to_complex(pos)
+        re = round(c_val.real, 4)
+        im = round(c_val.imag, 4)
+        if abs(im) < 0.04:
+            im = 0.0
+
+        is_shift = bool(event.modifiers() & Qt.KeyboardModifier.ShiftModifier)
+        if is_shift:
+            self.zeros.append(complex(re, im))
+            if abs(im) > 0.04:
+                self.zeros.append(complex(re, -im))
+        else:
+            self.poles.append(complex(re, im))
+            if abs(im) > 0.04:
+                self.poles.append(complex(re, -im))
+
+        if self.poles:
+            self.roc_radius = max(abs(p) for p in self.poles)
+
+        self.pole_zero_changed.emit(list(self.poles), list(self.zeros))
+        self.update()
+        super().mouseDoubleClickEvent(event)
+
     def paintEvent(self, _event) -> None:  # noqa: N802
         p = QPainter(self)
         p.setRenderHint(QPainter.RenderHint.Antialiasing)
+        p.setRenderHint(QPainter.RenderHint.TextAntialiasing)
         tk = current_tokens()
 
         w, h = self.width(), self.height()
-        side = min(w, h) - 40
-        cx, cy = w / 2.0, h / 2.0 + 8.0
+        side = min(w, h) - 44
+        cx, cy = w / 2.0, h / 2.0 + 6.0
+        plot_rect = QRectF(cx - side / 2.0, cy - side / 2.0, side, side)
 
+        # Outer Card with rounded corners and hairline border
         p.fillRect(QRectF(0, 0, w, h), QColor(tk.card))
+        p.setPen(QPen(QColor(tk.hairline), 1))
+        p.drawRoundedRect(QRectF(0.5, 0.5, w - 1.0, h - 1.0), 6, 6)
 
+        # Inner Plot Canvas (Double-Bezel Architecture)
+        p.fillRect(plot_rect, QColor(tk.field))
+        p.setPen(QPen(QColor(tk.hairline), 1))
+        p.drawRoundedRect(plot_rect, 4, 4)
+
+        # Header Title
         p.setFont(QFont(p.font().family(), 9, QFont.Weight.Bold))
         p.setPen(QColor(tk.ink))
-        p.drawText(QRectF(10, 6, w - 20, 20), int(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter), self.title)
+        p.drawText(QRectF(12, 8, w - 24, 18), int(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter), self.title)
+        if self.interactive:
+            p.setFont(QFont(p.font().family(), 6.5))
+            p.setPen(QColor(tk.secondary))
+            p.drawText(QRectF(w - 200, 8, 188, 18), int(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter), "Doble-clic: añade | Arrastra raíz")
 
         max_coord = 1.6
         all_pts = [abs(z) for z in self.poles + self.zeros]
         if all_pts:
             max_coord = max(max_coord, max(all_pts) * 1.25)
         scale = (side / 2.0) / max_coord
+        self._last_cx = cx
+        self._last_cy = cy
+        self._last_scale = scale
 
         def to_screen(z: complex) -> QPointF:
             return QPointF(cx + z.real * scale, cy - z.imag * scale)
@@ -166,7 +313,7 @@ class PoleZeroPlotWidget(QWidget):
 
         # Unit Circle |z| = 1.0
         if self.is_z_plane:
-            p.setPen(QPen(QColor(66, 133, 244, 210), 2, Qt.PenStyle.SolidLine))
+            p.setPen(QPen(QColor(tk.accent), 1.8, Qt.PenStyle.SolidLine))
             p.setBrush(Qt.BrushStyle.NoBrush)
             p.drawEllipse(QPointF(cx, cy), 1.0 * scale, 1.0 * scale)
 
@@ -214,15 +361,22 @@ class PoleZeroPlotWidget(QWidget):
                 p.drawText(QPointF(pt.x() + 6, pt.y() - 4), f"({mult})")
 
         # Status badge
-        leg_rect = QRectF(10, h - 24, w - 20, 20)
-        p.setFont(QFont(p.font().family(), 7))
-        p.setPen(QColor(tk.secondary))
+        leg_rect = QRectF(12, h - 25, w - 24, 20)
+        p.setPen(QPen(QColor(tk.hairline), 1))
+        p.setBrush(QBrush(QColor(tk.field)))
+        p.drawRoundedRect(leg_rect, 4, 4)
+        p.setFont(QFont(p.font().family(), 7.5, QFont.Weight.Bold))
         if self.is_z_plane:
-            status = "Estable BIBO (|p| < 1)" if all(abs(p_val) < 1.0 for p_val in self.poles) else "Inestable (|p| >= 1)"
+            is_stable = all(abs(p_val) < 1.0 for p_val in self.poles)
+            status = "Estable BIBO (|p| < 1)" if is_stable else "Inestable (|p| >= 1)"
+            status_col = QColor(tk.success_ink) if is_stable else QColor(tk.error_ink)
         else:
-            status = "Estable Hurwitz (Re(p) < 0)" if all(p_val.real < 0.0 for p_val in self.poles) else "Inestable (Re(p) >= 0)"
-        p.drawText(leg_rect, int(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter),
-                   f"x Polos ({len(self.poles)})  o Ceros ({len(self.zeros)})  — |z|=1  • {status}")
+            is_stable = all(p_val.real < 0.0 for p_val in self.poles)
+            status = "Estable Hurwitz (Re(p) < 0)" if is_stable else "Inestable (Re(p) >= 0)"
+            status_col = QColor(tk.success_ink) if is_stable else QColor(tk.error_ink)
+        p.setPen(status_col)
+        p.drawText(leg_rect, int(Qt.AlignmentFlag.AlignCenter),
+                   f"x Polos ({len(self.poles)})  o Ceros ({len(self.zeros)})  —  |z|=1  •  {status}")
 
 
 # ---------------------------------------------------------------------------
@@ -269,17 +423,28 @@ class StemPlotWidget(QWidget):
     def paintEvent(self, _event) -> None:  # noqa: N802
         p = QPainter(self)
         p.setRenderHint(QPainter.RenderHint.Antialiasing)
+        p.setRenderHint(QPainter.RenderHint.TextAntialiasing)
         tk = current_tokens()
 
         w, h = self.width(), self.height()
-        p.fillRect(QRectF(0, 0, w, h), QColor(tk.card))
 
-        ml, mr, mt, mb = 45, 20, 30, 25
+        # Outer card container
+        p.fillRect(QRectF(0, 0, w, h), QColor(tk.card))
+        p.setPen(QPen(QColor(tk.hairline), 1))
+        p.drawRoundedRect(QRectF(0.5, 0.5, w - 1.0, h - 1.0), 6, 6)
+
+        ml, mr, mt, mb = 48, 20, 30, 26
         plot = QRectF(ml, mt, w - ml - mr, h - mt - mb)
 
+        # Inner Plot Canvas (Double-Bezel Architecture)
+        p.fillRect(plot, QColor(tk.field))
+        p.setPen(QPen(QColor(tk.hairline), 1))
+        p.drawRoundedRect(plot, 4, 4)
+
+        # Header Title
         p.setFont(QFont(p.font().family(), 9, QFont.Weight.Bold))
         p.setPen(QColor(tk.ink))
-        p.drawText(QRectF(10, 6, w - 20, 20), int(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter), self.title)
+        p.drawText(QRectF(12, 8, w - 24, 18), int(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter), self.title)
 
         if not self.series:
             p.setPen(QColor(tk.secondary))
@@ -307,12 +472,23 @@ class StemPlotWidget(QWidget):
         p.setPen(QPen(QColor(tk.secondary), 1.2))
         p.drawLine(QPointF(plot.left(), y_zero), QPointF(plot.right(), y_zero))
 
+        # Y-axis amplitude ticks on the left
+        p.setFont(QFont(p.font().family(), 7.5))
+        p.setPen(QColor(tk.secondary))
+        y_ticks = [min_y, 0.0, max_y] if min_y < 0 < max_y else [min_y, max_y]
+        for y_t in sorted(set(round(val, 2) for val in y_ticks)):
+            y_pos = sy(y_t)
+            p.drawLine(QPointF(plot.left() - 4, y_pos), QPointF(plot.left(), y_pos))
+            p.drawText(QRectF(0, y_pos - 7, ml - 6, 14), int(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter), f"{y_t:.1g}")
+
+        # Continuous envelope curve
         if self.envelope_curve:
             xs_env, ys_env = self.envelope_curve
             env_path = QPolygonF([QPointF(sx(x), sy(y)) for x, y in zip(xs_env, ys_env)])
             p.setPen(QPen(QColor(234, 67, 53, 160), 1.5, Qt.PenStyle.DashLine))
             p.drawPolyline(env_path)
 
+        # Stems
         for _, ns, ys, color in self.series:
             stem_pen = QPen(color, 1.8)
             head_brush = QBrush(color)
@@ -322,9 +498,12 @@ class StemPlotWidget(QWidget):
                 y_pt = sy(y)
                 p.drawLine(QPointF(x_pt, y_zero), QPointF(x_pt, y_pt))
                 p.setBrush(head_brush)
-                p.drawEllipse(QPointF(x_pt, y_pt), 3.5, 3.5)
+                p.setPen(QPen(QColor(tk.card), 1.0))
+                p.drawEllipse(QPointF(x_pt, y_pt), 3.8, 3.8)
+                p.setPen(stem_pen)
 
-        p.setFont(QFont(p.font().family(), 8))
+        # X-axis ticks (sample index n)
+        p.setFont(QFont(p.font().family(), 7.5))
         p.setPen(QColor(tk.secondary))
         step_tick = max(1, span_n // 8)
         for n_val in range(min_n, max_n + 1, step_tick):
@@ -367,17 +546,28 @@ class FrequencyResponsePlotWidget(QWidget):
     def paintEvent(self, _event) -> None:  # noqa: N802
         p = QPainter(self)
         p.setRenderHint(QPainter.RenderHint.Antialiasing)
+        p.setRenderHint(QPainter.RenderHint.TextAntialiasing)
         tk = current_tokens()
 
         w, h = self.width(), self.height()
-        p.fillRect(QRectF(0, 0, w, h), QColor(tk.card))
 
-        ml, mr, mt, mb = 55, 20, 30, 25
+        # Outer card container
+        p.fillRect(QRectF(0, 0, w, h), QColor(tk.card))
+        p.setPen(QPen(QColor(tk.hairline), 1))
+        p.drawRoundedRect(QRectF(0.5, 0.5, w - 1.0, h - 1.0), 6, 6)
+
+        ml, mr, mt, mb = 55, 20, 30, 26
         plot = QRectF(ml, mt, w - ml - mr, h - mt - mb)
 
+        # Inner Plot Canvas (Double-Bezel Architecture)
+        p.fillRect(plot, QColor(tk.field))
+        p.setPen(QPen(QColor(tk.hairline), 1))
+        p.drawRoundedRect(plot, 4, 4)
+
+        # Header Title
         p.setFont(QFont(p.font().family(), 9, QFont.Weight.Bold))
         p.setPen(QColor(tk.ink))
-        p.drawText(QRectF(10, 6, w - 20, 20), int(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter), self.title)
+        p.drawText(QRectF(12, 8, w - 24, 18), int(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter), self.title)
 
         if not self.freqs_F or not self.mag_db:
             p.setPen(QColor(tk.secondary))
@@ -395,9 +585,6 @@ class FrequencyResponsePlotWidget(QWidget):
             clamped = max(min_db, min(max_db, db))
             return plot.bottom() - (clamped - min_db) / (max_db - min_db) * plot.height()
 
-        p.setPen(QPen(QColor(tk.hairline), 1))
-        p.drawRect(plot)
-
         # Tolerance masks
         if self.template_bounds:
             Fp, Fa, ap, aa = self.template_bounds
@@ -411,19 +598,32 @@ class FrequencyResponsePlotWidget(QWidget):
             p.drawLine(QPointF(sx(Fp), plot.top()), QPointF(sx(Fp), plot.bottom()))
             p.setPen(QPen(QColor(217, 48, 37, 180), 1, Qt.PenStyle.DashLine))
             p.drawLine(QPointF(sx(Fa), plot.top()), QPointF(sx(Fa), plot.bottom()))
+            p.setFont(QFont(p.font().family(), 7, QFont.Weight.Bold))
+            p.setPen(QColor(24, 128, 56))
+            p.drawText(QPointF(sx(Fp) - 8, plot.top() + 12), "Fp")
+            p.setPen(QColor(217, 48, 37))
+            p.drawText(QPointF(sx(Fa) - 8, plot.top() + 12), "Fa")
 
         # Magnitude curve
         curve_pts = [QPointF(sx(f), sy(db)) for f, db in zip(self.freqs_F, self.mag_db)]
         p.setPen(QPen(QColor(26, 115, 232), 2.2, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap, Qt.PenJoinStyle.RoundJoin))
         p.drawPolyline(QPolygonF(curve_pts))
 
-        p.setFont(QFont(p.font().family(), 8))
+        # Y-axis ticks in dB
+        p.setFont(QFont(p.font().family(), 7.5))
         p.setPen(QColor(tk.secondary))
         for db_tick in (0.0, -20.0, -40.0, -60.0):
             if min_db <= db_tick <= max_db:
                 y_pos = sy(db_tick)
                 p.drawLine(QPointF(plot.left() - 4, y_pos), QPointF(plot.left(), y_pos))
-                p.drawText(QRectF(0, y_pos - 8, ml - 6, 16), int(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter), f"{db_tick:.0f} dB")
+                p.drawText(QRectF(0, y_pos - 7, ml - 6, 14), int(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter), f"{db_tick:.0f} dB")
+
+        # X-axis ticks in normalized frequency F
+        for F_tick in (0.0, 0.1, 0.2, 0.3, 0.4, 0.5):
+            if min_F <= F_tick <= max_F:
+                x_pos = sx(F_tick)
+                p.drawLine(QPointF(x_pos, plot.bottom()), QPointF(x_pos, plot.bottom() + 4))
+                p.drawText(QRectF(x_pos - 15, plot.bottom() + 4, 30, 16), int(Qt.AlignmentFlag.AlignCenter), f"{F_tick:.1f}")
 
 
 # ---------------------------------------------------------------------------
@@ -452,17 +652,28 @@ class SamplingSpectrumPlotWidget(QWidget):
     def paintEvent(self, _event) -> None:  # noqa: N802
         p = QPainter(self)
         p.setRenderHint(QPainter.RenderHint.Antialiasing)
+        p.setRenderHint(QPainter.RenderHint.TextAntialiasing)
         tk = current_tokens()
 
         w, h = self.width(), self.height()
+
+        # Outer card container
         p.fillRect(QRectF(0, 0, w, h), QColor(tk.card))
+        p.setPen(QPen(QColor(tk.hairline), 1))
+        p.drawRoundedRect(QRectF(0.5, 0.5, w - 1.0, h - 1.0), 6, 6)
 
         ml, mr, mt, mb = 45, 20, 35, 30
         plot = QRectF(ml, mt, w - ml - mr, h - mt - mb)
 
+        # Inner Plot Canvas (Double-Bezel Architecture)
+        p.fillRect(plot, QColor(tk.field))
+        p.setPen(QPen(QColor(tk.hairline), 1))
+        p.drawRoundedRect(plot, 4, 4)
+
+        # Header Title
         p.setFont(QFont(p.font().family(), 9, QFont.Weight.Bold))
         p.setPen(QColor(tk.ink))
-        p.drawText(QRectF(10, 6, w - 20, 20), int(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter), self.title)
+        p.drawText(QRectF(12, 8, w - 24, 18), int(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter), self.title)
 
         f_range = max(self.fs * 1.8, self.f_max * 2.5)
         min_f, max_f = -f_range, f_range
@@ -502,14 +713,12 @@ class SamplingSpectrumPlotWidget(QWidget):
 
         # Highlight Aliasing Overlap
         if has_aliasing:
-            # Overlap between baseband right edge (+B) and k=1 left edge (fs - B)
             f_start = self.fs - self.f_max
             f_end = self.f_max
             if f_start < f_end:
                 x_a1 = sx(f_start)
                 x_a2 = sx(f_end)
                 p.fillRect(QRectF(x_a1, sy(0.85), x_a2 - x_a1, y_zero - sy(0.85)), QColor(217, 48, 37, 70))
-                # Negative replica overlap
                 x_b1 = sx(-self.f_max)
                 x_b2 = sx(-self.fs + self.f_max)
                 p.fillRect(QRectF(x_b1, sy(0.85), x_b2 - x_b1, y_zero - sy(0.85)), QColor(217, 48, 37, 70))
@@ -522,6 +731,9 @@ class SamplingSpectrumPlotWidget(QWidget):
             p.drawLine(QPointF(sx(-fc_nyq), y_zero), QPointF(sx(-fc_nyq), rect_h))
             p.drawLine(QPointF(sx(-fc_nyq), rect_h), QPointF(sx(fc_nyq), rect_h))
             p.drawLine(QPointF(sx(fc_nyq), rect_h), QPointF(sx(fc_nyq), y_zero))
+            p.setFont(QFont(p.font().family(), 7, QFont.Weight.Bold))
+            p.setPen(QColor(24, 128, 56))
+            p.drawText(QPointF(sx(fc_nyq) + 4, rect_h + 12), "H_r sinc")
         elif self.reconstructor == "zoh":
             p.setPen(QPen(QColor(24, 128, 56), 2, Qt.PenStyle.DashLine))
             zoh_pts = []
@@ -531,9 +743,12 @@ class SamplingSpectrumPlotWidget(QWidget):
                 sinc_val = abs(math.sin(arg) / arg) if abs(arg) > 1e-6 else 1.0
                 zoh_pts.append(QPointF(sx(f_eval), sy(sinc_val * 1.05)))
             p.drawPolyline(QPolygonF(zoh_pts))
+            p.setFont(QFont(p.font().family(), 7, QFont.Weight.Bold))
+            p.setPen(QColor(24, 128, 56))
+            p.drawText(QPointF(sx(self.fs / 2.0) + 4, sy(0.7)), "H_r ZOH")
 
         # Ticks on frequency axis
-        p.setFont(QFont(p.font().family(), 8))
+        p.setFont(QFont(p.font().family(), 7.5))
         p.setPen(QColor(tk.secondary))
         key_freqs = [0.0, self.f_max, -self.f_max, self.fs / 2.0, -self.fs / 2.0, self.fs, -self.fs]
         for f_tick in sorted(set(key_freqs)):
@@ -542,15 +757,18 @@ class SamplingSpectrumPlotWidget(QWidget):
                 p.drawLine(QPointF(xp, y_zero), QPointF(xp, y_zero + 4))
                 p.drawText(QRectF(xp - 25, y_zero + 4, 50, 16), int(Qt.AlignmentFlag.AlignCenter), f"{f_tick:.0f}")
 
-        # Legend / Aliasing Warning
-        badge_rect = QRectF(ml + 10, mt + 6, 260, 20)
-        p.setFont(QFont(p.font().family(), 8, QFont.Weight.Bold))
-        if has_aliasing:
-            p.setPen(QColor(217, 48, 37))
-            p.drawText(badge_rect, int(Qt.AlignmentFlag.AlignLeft), "ALERTA: Solapamiento Espectral (Aliasing)")
-        else:
-            p.setPen(QColor(24, 128, 56))
-            p.drawText(badge_rect, int(Qt.AlignmentFlag.AlignLeft), "Criterio de Nyquist Cumplido (Sin Aliasing)")
+        # Legend / Aliasing Warning (Pill Badge)
+        badge_rect = QRectF(ml + 10, mt + 8, 270, 20)
+        p.setPen(QPen(QColor(tk.hairline), 1))
+        badge_bg = QColor(217, 48, 37, 28) if has_aliasing else QColor(24, 128, 56, 28)
+        p.setBrush(QBrush(badge_bg))
+        p.drawRoundedRect(badge_rect, 4, 4)
+
+        p.setFont(QFont(p.font().family(), 7.5, QFont.Weight.Bold))
+        text_col = QColor(tk.error_ink) if has_aliasing else QColor(tk.success_ink)
+        p.setPen(text_col)
+        badge_msg = "ALERTA: Solapamiento Espectral (Aliasing)" if has_aliasing else "Criterio de Nyquist Cumplido (Sin Aliasing)"
+        p.drawText(badge_rect, int(Qt.AlignmentFlag.AlignCenter), badge_msg)
 
 
 # ---------------------------------------------------------------------------
@@ -566,7 +784,9 @@ class BodePlotWidget(QWidget):
         self.freqs: List[float] = []
         self.mag_db: List[float] = []
         self.phase_deg: List[float] = []
+        self.group_delay_samples: Optional[List[float]] = None
         self.show_phase: bool = True
+        self.show_group_delay: bool = False
         self.setMinimumHeight(240)
         self.setAccessibleName(title)
 
@@ -576,30 +796,52 @@ class BodePlotWidget(QWidget):
         mag_db: Sequence[float],
         phase_deg: Sequence[float],
         show_phase: bool = True,
+        group_delay_samples: Optional[Sequence[float]] = None,
     ) -> None:
-        """Set frequency axis, magnitude in dB, and phase in degrees."""
+        """Set frequency axis, magnitude in dB, phase in degrees, and group delay."""
         self.freqs = list(freqs)
         self.mag_db = list(mag_db)
         self.phase_deg = list(phase_deg)
+        self.group_delay_samples = list(group_delay_samples) if group_delay_samples is not None else None
         self.show_phase = show_phase
+        self.update()
+
+    def set_group_delay_mode(self, show_delay: bool) -> None:
+        """Toggle between Phase in degrees and Group Delay in samples."""
+        self.show_group_delay = show_delay
         self.update()
 
     def paintEvent(self, _event) -> None:  # noqa: N802
         p = QPainter(self)
         p.setRenderHint(QPainter.RenderHint.Antialiasing)
+        p.setRenderHint(QPainter.RenderHint.TextAntialiasing)
         tk = current_tokens()
 
         w, h = self.width(), self.height()
-        p.fillRect(QRectF(0, 0, w, h), QColor(tk.card))
 
-        ml, mr, mt, mb = 55, 20, 28, 25
+        # Outer card container
+        p.fillRect(QRectF(0, 0, w, h), QColor(tk.card))
+        p.setPen(QPen(QColor(tk.hairline), 1))
+        p.drawRoundedRect(QRectF(0.5, 0.5, w - 1.0, h - 1.0), 6, 6)
+
+        ml, mr, mt, mb = 55, 20, 28, 28
         h_half = (h - mt - mb) / 2.0
         plot_mag = QRectF(ml, mt, w - ml - mr, h_half - 6)
         plot_pha = QRectF(ml, mt + h_half + 6, w - ml - mr, h_half - 6)
 
+        # Inner Plot Canvases (Double-Bezel Architecture)
+        p.fillRect(plot_mag, QColor(tk.field))
+        p.setPen(QPen(QColor(tk.hairline), 1))
+        p.drawRoundedRect(plot_mag, 4, 4)
+
+        p.fillRect(plot_pha, QColor(tk.field))
+        p.setPen(QPen(QColor(tk.hairline), 1))
+        p.drawRoundedRect(plot_pha, 4, 4)
+
+        # Header Title
         p.setFont(QFont(p.font().family(), 9, QFont.Weight.Bold))
         p.setPen(QColor(tk.ink))
-        p.drawText(QRectF(10, 6, w - 20, 20), int(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter), self.title)
+        p.drawText(QRectF(12, 8, w - 24, 18), int(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter), self.title)
 
         if not self.freqs or not self.mag_db:
             p.setPen(QColor(tk.secondary))
@@ -629,48 +871,128 @@ class BodePlotWidget(QWidget):
         def sy_mag(db: float) -> float:
             return plot_mag.bottom() - (db - min_db) / span_db * plot_mag.height()
 
-        p.setPen(QPen(QColor(tk.hairline), 1))
-        p.drawRect(plot_mag)
-
         # -3 dB cutoff guide
         y_3db = sy_mag(-3.0)
         if plot_mag.top() <= y_3db <= plot_mag.bottom():
             p.setPen(QPen(QColor(234, 67, 53, 160), 1, Qt.PenStyle.DashLine))
             p.drawLine(QPointF(plot_mag.left(), y_3db), QPointF(plot_mag.right(), y_3db))
+            p.setFont(QFont(p.font().family(), 7))
+            p.setPen(QColor(234, 67, 53, 200))
+            p.drawText(QPointF(plot_mag.left() + 6, y_3db - 3), "-3 dB")
 
         # Mag curve
         mag_pts = [QPointF(sx(f), sy_mag(db)) for f, db in zip(self.freqs, self.mag_db)]
         p.setPen(QPen(QColor(26, 115, 232), 2))
         p.drawPolyline(QPolygonF(mag_pts))
 
-        # 2. Phase Subplot
-        p.setPen(QPen(QColor(tk.hairline), 1))
-        p.drawRect(plot_pha)
-
-        min_deg, max_deg = -180.0, 180.0
-        if self.phase_deg:
-            min_deg = min(-180.0, min(self.phase_deg) - 10.0)
-            max_deg = max(180.0, max(self.phase_deg) + 10.0)
-        span_deg = max(1.0, max_deg - min_deg)
-
-        def sy_pha(deg: float) -> float:
-            return plot_pha.bottom() - (deg - min_deg) / span_deg * plot_pha.height()
-
-        # Zero phase line
-        y_zero_pha = sy_pha(0.0)
-        p.setPen(QPen(QColor(tk.hairline), 1, Qt.PenStyle.DashLine))
-        p.drawLine(QPointF(plot_pha.left(), y_zero_pha), QPointF(plot_pha.right(), y_zero_pha))
-
-        # Phase curve
-        pha_pts = [QPointF(sx(f), sy_pha(d)) for f, d in zip(self.freqs, self.phase_deg)]
-        p.setPen(QPen(QColor(15, 157, 88), 1.8))
-        p.drawPolyline(QPolygonF(pha_pts))
-
-        # Axis ticks
+        # Mag Y-axis ticks
         p.setFont(QFont(p.font().family(), 7))
         p.setPen(QColor(tk.secondary))
-        p.drawText(QRectF(0, plot_mag.top(), ml - 6, 14), int(Qt.AlignmentFlag.AlignRight), "Mag (dB)")
-        p.drawText(QRectF(0, plot_pha.top(), ml - 6, 14), int(Qt.AlignmentFlag.AlignRight), "Fase (°)")
+        for db_t in (0.0, -20.0, -40.0, -60.0):
+            if min_db <= db_t <= max_db:
+                yp = sy_mag(db_t)
+                p.drawLine(QPointF(plot_mag.left() - 4, yp), QPointF(plot_mag.left(), yp))
+                p.drawText(QRectF(0, yp - 7, ml - 6, 14), int(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter), f"{db_t:.0f}")
+
+        # Subplot 1 Badge
+        p.setFont(QFont(p.font().family(), 7, QFont.Weight.Bold))
+        p.setPen(QColor(tk.secondary))
+        p.drawText(QRectF(plot_mag.right() - 80, plot_mag.top() + 4, 76, 14), int(Qt.AlignmentFlag.AlignRight), "|H(f)| [dB]")
+
+        # 2. Phase or Group Delay Subplot
+        if self.show_group_delay and self.group_delay_samples:
+            min_gd = min(0.0, min(self.group_delay_samples) - 0.5)
+            max_gd = max(4.0, max(self.group_delay_samples) + 0.5)
+            span_gd = max(1.0, max_gd - min_gd)
+
+            def sy_gd(g: float) -> float:
+                return plot_pha.bottom() - (g - min_gd) / span_gd * plot_pha.height()
+
+            # Zero delay line
+            y_zero_gd = sy_gd(0.0)
+            if plot_pha.top() <= y_zero_gd <= plot_pha.bottom():
+                p.setPen(QPen(QColor(tk.hairline), 1, Qt.PenStyle.DashLine))
+                p.drawLine(QPointF(plot_pha.left(), y_zero_gd), QPointF(plot_pha.right(), y_zero_gd))
+
+            gd_pts = [QPointF(sx(f), sy_gd(g)) for f, g in zip(self.freqs, self.group_delay_samples)]
+            p.setPen(QPen(QColor(15, 157, 88), 1.8))
+            p.drawPolyline(QPolygonF(gd_pts))
+
+            # Y-axis ticks in samples
+            p.setFont(QFont(p.font().family(), 7))
+            p.setPen(QColor(tk.secondary))
+            step_gd = max(1.0, round(span_gd / 4.0))
+            curr_gd = math.ceil(min_gd / step_gd) * step_gd
+            while curr_gd <= max_gd:
+                yp = sy_gd(curr_gd)
+                p.drawLine(QPointF(plot_pha.left() - 4, yp), QPointF(plot_pha.left(), yp))
+                p.drawText(QRectF(0, yp - 7, ml - 6, 14), int(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter), f"{curr_gd:.1f}")
+                curr_gd += step_gd
+
+            # Subplot 2 Badge
+            p.setFont(QFont(p.font().family(), 7, QFont.Weight.Bold))
+            p.setPen(QColor(tk.secondary))
+            p.drawText(QRectF(plot_pha.right() - 110, plot_pha.top() + 4, 106, 14), int(Qt.AlignmentFlag.AlignRight), "τ_g(f) [muestras]")
+        else:
+            min_deg, max_deg = -180.0, 180.0
+            if self.phase_deg:
+                min_deg = min(-180.0, min(self.phase_deg) - 10.0)
+                max_deg = max(180.0, max(self.phase_deg) + 10.0)
+            span_deg = max(1.0, max_deg - min_deg)
+
+            def sy_pha(deg: float) -> float:
+                return plot_pha.bottom() - (deg - min_deg) / span_deg * plot_pha.height()
+
+            # Zero phase line
+            y_zero_pha = sy_pha(0.0)
+            p.setPen(QPen(QColor(tk.hairline), 1, Qt.PenStyle.DashLine))
+            p.drawLine(QPointF(plot_pha.left(), y_zero_pha), QPointF(plot_pha.right(), y_zero_pha))
+
+            # Phase curve
+            pha_pts = [QPointF(sx(f), sy_pha(d)) for f, d in zip(self.freqs, self.phase_deg)]
+            p.setPen(QPen(QColor(15, 157, 88), 1.8))
+            p.drawPolyline(QPolygonF(pha_pts))
+
+            # Phase Y-axis ticks
+            p.setFont(QFont(p.font().family(), 7))
+            p.setPen(QColor(tk.secondary))
+            for deg_t in (-180.0, -90.0, 0.0, 90.0, 180.0):
+                if min_deg <= deg_t <= max_deg:
+                    yp = sy_pha(deg_t)
+                    p.drawLine(QPointF(plot_pha.left() - 4, yp), QPointF(plot_pha.left(), yp))
+                    p.drawText(QRectF(0, yp - 7, ml - 6, 14), int(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter), f"{deg_t:.0f}°")
+
+            # Subplot 2 Badge
+            p.setFont(QFont(p.font().family(), 7, QFont.Weight.Bold))
+            p.setPen(QColor(tk.secondary))
+            p.drawText(QRectF(plot_pha.right() - 80, plot_pha.top() + 4, 76, 14), int(Qt.AlignmentFlag.AlignRight), "∠H(f) [°]")
+
+
+        # Frequency X-axis ticks & vertical grid lines through both subplots
+        p.setFont(QFont(p.font().family(), 7.5))
+        if is_log_f:
+            start_dec = math.floor(log_min_f)
+            end_dec = math.ceil(log_max_f)
+            for dec in range(int(start_dec), int(end_dec) + 1):
+                f_val = 10.0 ** dec
+                if min_f <= f_val <= max_f:
+                    xp = sx(f_val)
+                    p.setPen(QPen(QColor(tk.hairline), 0.8, Qt.PenStyle.DotLine))
+                    p.drawLine(QPointF(xp, plot_mag.top()), QPointF(xp, plot_mag.bottom()))
+                    p.drawLine(QPointF(xp, plot_pha.top()), QPointF(xp, plot_pha.bottom()))
+                    p.setPen(QColor(tk.secondary))
+                    lbl = f"10^{dec}" if dec != 0 else "1"
+                    p.drawText(QRectF(xp - 20, plot_pha.bottom() + 4, 40, 16), int(Qt.AlignmentFlag.AlignCenter), lbl)
+        else:
+            step_f = span_f / 5.0
+            for i in range(6):
+                f_val = min_f + i * step_f
+                xp = sx(f_val)
+                p.setPen(QPen(QColor(tk.hairline), 0.8, Qt.PenStyle.DotLine))
+                p.drawLine(QPointF(xp, plot_mag.top()), QPointF(xp, plot_mag.bottom()))
+                p.drawLine(QPointF(xp, plot_pha.top()), QPointF(xp, plot_pha.bottom()))
+                p.setPen(QColor(tk.secondary))
+                p.drawText(QRectF(xp - 20, plot_pha.bottom() + 4, 40, 16), int(Qt.AlignmentFlag.AlignCenter), f"{f_val:.2g}")
 
 
 # ---------------------------------------------------------------------------
@@ -710,17 +1032,36 @@ class WindowedSpectrumPlotWidget(QWidget):
     def paintEvent(self, _event) -> None:  # noqa: N802
         p = QPainter(self)
         p.setRenderHint(QPainter.RenderHint.Antialiasing)
+        p.setRenderHint(QPainter.RenderHint.TextAntialiasing)
         tk = current_tokens()
 
         w, h = self.width(), self.height()
+        # Double-bezel outer card framing
         p.fillRect(QRectF(0, 0, w, h), QColor(tk.card))
-
-        ml, mr, mt, mb = 50, 20, 30, 25
-        plot = QRectF(ml, mt, w - ml - mr, h - mt - mb)
+        p.setPen(QPen(QColor(tk.hairline), 1))
+        p.setBrush(Qt.BrushStyle.NoBrush)
+        p.drawRoundedRect(QRectF(0.5, 0.5, w - 1.0, h - 1.0), 6.0, 6.0)
 
         p.setFont(QFont(p.font().family(), 9, QFont.Weight.Bold))
         p.setPen(QColor(tk.ink))
-        p.drawText(QRectF(10, 6, w - 20, 20), int(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter), self.title)
+        p.drawText(QRectF(12, 6, w - 24, 22), int(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter), self.title)
+
+        # Top-right window pill badge
+        badge_text = f"Ventana: {self.window_name} | Atenuación: {abs(self.sidelobe_db):.1f} dB"
+        p.setFont(QFont(p.font().family(), 7.5, QFont.Weight.Bold))
+        badge_w = 210.0
+        badge_rect = QRectF(w - badge_w - 12, 6, badge_w, 20)
+        p.setBrush(QBrush(QColor(tk.field)))
+        p.setPen(QPen(QColor(tk.hairline), 1))
+        p.drawRoundedRect(badge_rect, 4.0, 4.0)
+        p.setPen(QColor(tk.accent))
+        p.drawText(badge_rect, int(Qt.AlignmentFlag.AlignCenter), badge_text)
+
+        ml, mr, mt, mb = 52, 20, 32, 28
+        plot = QRectF(ml, mt, w - ml - mr, h - mt - mb)
+        p.fillRect(plot, QColor(tk.field))
+        p.setPen(QPen(QColor(tk.hairline), 1))
+        p.drawRect(plot)
 
         if not self.freqs_F or not self.mag_db:
             p.setPen(QColor(tk.secondary))
@@ -737,23 +1078,46 @@ class WindowedSpectrumPlotWidget(QWidget):
             clamped = max(min_db, min(max_db, db))
             return plot.bottom() - (clamped - min_db) / (max_db - min_db) * plot.height()
 
-        p.setPen(QPen(QColor(tk.hairline), 1))
-        p.drawRect(plot)
+        # Y-axis dB grid lines and tick labels
+        p.setFont(QFont(p.font().family(), 7.5))
+        for db_tick in (0.0, -20.0, -40.0, -60.0, -80.0):
+            yp = sy(db_tick)
+            p.setPen(QPen(QColor(tk.hairline), 0.8, Qt.PenStyle.DotLine))
+            p.drawLine(QPointF(plot.left(), yp), QPointF(plot.right(), yp))
+            p.setPen(QColor(tk.secondary))
+            p.drawText(QRectF(plot.left() - 48, yp - 7, 44, 14), int(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter), f"{int(db_tick)}")
+
+        # X-axis normalized frequency ticks and labels
+        span_F = max(1e-6, max_F - min_F)
+        num_ticks = 6
+        step_F = span_F / (num_ticks - 1)
+        for i in range(num_ticks):
+            f_val = min_F + i * step_F
+            xp = sx(f_val)
+            p.setPen(QPen(QColor(tk.hairline), 0.8, Qt.PenStyle.DotLine))
+            p.drawLine(QPointF(xp, plot.top()), QPointF(xp, plot.bottom()))
+            p.setPen(QColor(tk.secondary))
+            p.drawText(QRectF(xp - 20, plot.bottom() + 4, 40, 16), int(Qt.AlignmentFlag.AlignCenter), f"{f_val:.2f}")
 
         # Sidelobe attenuation level horizontal guide
         y_side = sy(self.sidelobe_db)
-        p.setPen(QPen(QColor(234, 67, 53, 180), 1.5, Qt.PenStyle.DashLine))
+        p.setPen(QPen(QColor(234, 67, 53, 200), 1.5, Qt.PenStyle.DashLine))
         p.drawLine(QPointF(plot.left(), y_side), QPointF(plot.right(), y_side))
 
         # First null vertical guide
         x_null = sx(self.null_F)
-        p.setPen(QPen(QColor(244, 180, 0, 180), 1.5, Qt.PenStyle.DashLine))
-        p.drawLine(QPointF(x_null, plot.top()), QPointF(x_null, plot.bottom()))
+        if plot.left() <= x_null <= plot.right():
+            p.setPen(QPen(QColor(244, 180, 0, 220), 1.5, Qt.PenStyle.DashLine))
+            p.drawLine(QPointF(x_null, plot.top()), QPointF(x_null, plot.bottom()))
+            # Null callout tag at top of null line
+            p.setFont(QFont(p.font().family(), 7, QFont.Weight.Bold))
+            p.setPen(QColor(244, 180, 0))
+            p.drawText(QRectF(x_null + 4, plot.top() + 4, 75, 14), int(Qt.AlignmentFlag.AlignLeft), f"F_n={self.null_F:.3f}")
 
         # Fill under curve
         curve_pts = [QPointF(sx(f), sy(db)) for f, db in zip(self.freqs_F, self.mag_db)]
         fill_poly = [QPointF(plot.left(), plot.bottom())] + curve_pts + [QPointF(plot.right(), plot.bottom())]
-        p.setBrush(QBrush(QColor(26, 115, 232, 25)))
+        p.setBrush(QBrush(QColor(26, 115, 232, 28)))
         p.setPen(Qt.PenStyle.NoPen)
         p.drawPolygon(QPolygonF(fill_poly))
 
@@ -762,8 +1126,11 @@ class WindowedSpectrumPlotWidget(QWidget):
         p.drawPolyline(QPolygonF(curve_pts))
 
         # Sidelobe level callout tag
-        tag_rect = QRectF(plot.right() - 170, y_side - 16, 160, 16)
-        p.fillRect(tag_rect, QColor(234, 67, 53, 200))
+        tag_w = 175.0
+        tag_rect = QRectF(plot.right() - tag_w - 6, y_side - 18, tag_w, 16)
+        p.setBrush(QBrush(QColor(234, 67, 53, 220)))
+        p.setPen(Qt.PenStyle.NoPen)
+        p.drawRoundedRect(tag_rect, 3.0, 3.0)
         p.setFont(QFont(p.font().family(), 7, QFont.Weight.Bold))
         p.setPen(Qt.GlobalColor.white)
         p.drawText(tag_rect, int(Qt.AlignmentFlag.AlignCenter), f"1er Lóbulo: {self.sidelobe_db:.1f} dB ({self.window_name})")
@@ -795,22 +1162,49 @@ class QuantizationPlotWidget(QWidget):
     def paintEvent(self, _event) -> None:  # noqa: N802
         p = QPainter(self)
         p.setRenderHint(QPainter.RenderHint.Antialiasing)
+        p.setRenderHint(QPainter.RenderHint.TextAntialiasing)
         tk = current_tokens()
 
         w, h = self.width(), self.height()
+        # Double-bezel outer card framing
         p.fillRect(QRectF(0, 0, w, h), QColor(tk.card))
-
-        ml, mr, mt, mb = 45, 20, 30, 25
-        h_half = (h - mt - mb) / 2.0
-        plot_q = QRectF(ml, mt, w - ml - mr, h_half - 6)
-        plot_e = QRectF(ml, mt + h_half + 6, w - ml - mr, h_half - 6)
+        p.setPen(QPen(QColor(tk.hairline), 1))
+        p.setBrush(Qt.BrushStyle.NoBrush)
+        p.drawRoundedRect(QRectF(0.5, 0.5, w - 1.0, h - 1.0), 6.0, 6.0)
 
         p.setFont(QFont(p.font().family(), 9, QFont.Weight.Bold))
         p.setPen(QColor(tk.ink))
-        p.drawText(QRectF(10, 6, w - 20, 20), int(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter), self.title)
+        p.drawText(QRectF(12, 6, w - 24, 22), int(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter), self.title)
 
         delta = (2.0 * self.v_max) / (2.0 ** self.num_bits)
-        x_min, x_max = -1.3 * self.v_max, 1.3 * self.v_max
+        sqnr_db = 6.02 * self.num_bits + 1.76
+        tread_str = "Mid-tread" if self.mid_tread else "Mid-rise"
+        badge_text = f"B={self.num_bits} bits | Δ={delta:.3f} V | SQNR≈{sqnr_db:.1f} dB ({tread_str})"
+        p.setFont(QFont(p.font().family(), 7.5, QFont.Weight.Bold))
+        badge_w = 260.0
+        badge_rect = QRectF(w - badge_w - 12, 6, badge_w, 20)
+        p.setBrush(QBrush(QColor(tk.field)))
+        p.setPen(QPen(QColor(tk.hairline), 1))
+        p.drawRoundedRect(badge_rect, 4.0, 4.0)
+        p.setPen(QColor(tk.accent))
+        p.drawText(badge_rect, int(Qt.AlignmentFlag.AlignCenter), badge_text)
+
+        ml, mr, mt, mb = 52, 20, 32, 28
+        h_total = h - mt - mb
+        gap = 12.0
+        h_sub = (h_total - gap) / 2.0
+        plot_q = QRectF(ml, mt, w - ml - mr, h_sub)
+        plot_e = QRectF(ml, mt + h_sub + gap, w - ml - mr, h_sub)
+
+        p.fillRect(plot_q, QColor(tk.field))
+        p.setPen(QPen(QColor(tk.hairline), 1))
+        p.drawRect(plot_q)
+
+        p.fillRect(plot_e, QColor(tk.field))
+        p.setPen(QPen(QColor(tk.hairline), 1))
+        p.drawRect(plot_e)
+
+        x_min, x_max = -1.25 * self.v_max, 1.25 * self.v_max
 
         def sx(x: float) -> float:
             return plot_q.left() + (x - x_min) / (x_max - x_min) * plot_q.width()
@@ -818,19 +1212,43 @@ class QuantizationPlotWidget(QWidget):
         def sy_q(y: float) -> float:
             return plot_q.bottom() - (y - x_min) / (x_max - x_min) * plot_q.height()
 
-        p.setPen(QPen(QColor(tk.hairline), 1))
-        p.drawRect(plot_q)
+        def sy_e(e_val: float) -> float:
+            e_lim = delta * 1.4
+            return plot_e.bottom() - (e_val + e_lim) / (2.0 * e_lim) * plot_e.height()
+
+        # Subplot Header Badges
+        p.setFont(QFont(p.font().family(), 7.5, QFont.Weight.Bold))
+        p.setBrush(QBrush(QColor(tk.card)))
+        p.setPen(QPen(QColor(tk.hairline), 0.8))
+        q_tag = QRectF(plot_q.left() + 6, plot_q.top() + 4, 120, 16)
+        p.drawRoundedRect(q_tag, 3.0, 3.0)
+        p.setPen(QColor(tk.accent))
+        p.drawText(q_tag, int(Qt.AlignmentFlag.AlignCenter), "Q(x) [Escalón ADC]")
+
+        p.setPen(QPen(QColor(tk.hairline), 0.8))
+        e_tag = QRectF(plot_e.left() + 6, plot_e.top() + 4, 150, 16)
+        p.drawRoundedRect(e_tag, 3.0, 3.0)
+        p.setPen(QColor(tk.error_ink))
+        p.drawText(e_tag, int(Qt.AlignmentFlag.AlignCenter), "e(x) = Q(x) - x [Error]")
+
+        # Y-axis ticks for plot_q (+Vmax, 0, -Vmax)
+        p.setFont(QFont(p.font().family(), 7))
+        for y_val, lbl in [(self.v_max, f"+{self.v_max:.1f}"), (0.0, "0"), (-self.v_max, f"-{self.v_max:.1f}")]:
+            yp = sy_q(y_val)
+            p.setPen(QPen(QColor(tk.hairline), 0.8, Qt.PenStyle.DotLine))
+            p.drawLine(QPointF(plot_q.left(), yp), QPointF(plot_q.right(), yp))
+            p.setPen(QColor(tk.secondary))
+            p.drawText(QRectF(plot_q.left() - 48, yp - 7, 44, 14), int(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter), lbl)
 
         # Diagonal y = x reference
         p.setPen(QPen(QColor(tk.secondary), 1, Qt.PenStyle.DashLine))
         p.drawLine(QPointF(sx(x_min), sy_q(x_min)), QPointF(sx(x_max), sy_q(x_max)))
 
-        # Staircase steps
+        # Staircase steps on plot_q
         num_eval = 250
         pts_q = []
         for i in range(num_eval):
             x_val = x_min + i * (x_max - x_min) / (num_eval - 1)
-            # Uniform quantization logic
             idx = round(x_val / delta) if self.mid_tread else math.floor(x_val / delta) + 0.5
             max_idx = (2.0 ** (self.num_bits - 1)) - (1 if self.mid_tread else 0)
             idx = max(-2.0 ** (self.num_bits - 1), min(max_idx, idx))
@@ -840,19 +1258,15 @@ class QuantizationPlotWidget(QWidget):
         p.setPen(QPen(QColor(26, 115, 232), 2))
         p.drawPolyline(QPolygonF(pts_q))
 
-        # Quantization Error Plot
-        p.setPen(QPen(QColor(tk.hairline), 1))
-        p.drawRect(plot_e)
+        # Y-axis ticks for plot_e (+Delta/2, 0, -Delta/2)
+        for e_val, lbl in [(delta / 2.0, "+Δ/2"), (0.0, "0"), (-delta / 2.0, "-Δ/2")]:
+            yp = sy_e(e_val)
+            p.setPen(QPen(QColor(tk.hairline), 0.8, Qt.PenStyle.DotLine))
+            p.drawLine(QPointF(plot_e.left(), yp), QPointF(plot_e.right(), yp))
+            p.setPen(QColor(tk.secondary))
+            p.drawText(QRectF(plot_e.left() - 48, yp - 7, 44, 14), int(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter), lbl)
 
-        def sy_e(e_val: float) -> float:
-            e_lim = delta * 1.5
-            return plot_e.bottom() - (e_val + e_lim) / (2.0 * e_lim) * plot_e.height()
-
-        p.setPen(QPen(QColor(tk.hairline), 1, Qt.PenStyle.DashLine))
-        p.drawLine(QPointF(plot_e.left(), sy_e(0.0)), QPointF(plot_e.right(), sy_e(0.0)))
-        p.drawLine(QPointF(plot_e.left(), sy_e(delta / 2.0)), QPointF(plot_e.right(), sy_e(delta / 2.0)))
-        p.drawLine(QPointF(plot_e.left(), sy_e(-delta / 2.0)), QPointF(plot_e.right(), sy_e(-delta / 2.0)))
-
+        # Sawtooth error on plot_e
         pts_e = []
         for i in range(num_eval):
             x_val = x_min + i * (x_max - x_min) / (num_eval - 1)
@@ -865,6 +1279,15 @@ class QuantizationPlotWidget(QWidget):
 
         p.setPen(QPen(QColor(234, 67, 53), 1.8))
         p.drawPolyline(QPolygonF(pts_e))
+
+        # X-axis ticks below plot_e (-Vmax, -Vmax/2, 0, +Vmax/2, +Vmax)
+        for x_val in [-self.v_max, -self.v_max / 2.0, 0.0, self.v_max / 2.0, self.v_max]:
+            xp = sx(x_val)
+            p.setPen(QPen(QColor(tk.hairline), 0.8, Qt.PenStyle.DotLine))
+            p.drawLine(QPointF(xp, plot_q.top()), QPointF(xp, plot_q.bottom()))
+            p.drawLine(QPointF(xp, plot_e.top()), QPointF(xp, plot_e.bottom()))
+            p.setPen(QColor(tk.secondary))
+            p.drawText(QRectF(xp - 20, plot_e.bottom() + 4, 40, 16), int(Qt.AlignmentFlag.AlignCenter), f"{x_val:.2g}")
 
 
 # ---------------------------------------------------------------------------
@@ -893,17 +1316,50 @@ class FDMSpectrumPlotWidget(QWidget):
     def paintEvent(self, _event) -> None:  # noqa: N802
         p = QPainter(self)
         p.setRenderHint(QPainter.RenderHint.Antialiasing)
+        p.setRenderHint(QPainter.RenderHint.TextAntialiasing)
         tk = current_tokens()
 
         w, h = self.width(), self.height()
+        # Double-bezel outer card framing
         p.fillRect(QRectF(0, 0, w, h), QColor(tk.card))
-
-        ml, mr, mt, mb = 45, 20, 30, 25
-        plot = QRectF(ml, mt, w - ml - mr, h - mt - mb)
+        p.setPen(QPen(QColor(tk.hairline), 1))
+        p.setBrush(Qt.BrushStyle.NoBrush)
+        p.drawRoundedRect(QRectF(0.5, 0.5, w - 1.0, h - 1.0), 6.0, 6.0)
 
         p.setFont(QFont(p.font().family(), 9, QFont.Weight.Bold))
         p.setPen(QColor(tk.ink))
-        p.drawText(QRectF(10, 6, w - 20, 20), int(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter), self.title)
+        p.drawText(QRectF(12, 6, w - 24, 22), int(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter), self.title)
+
+        # Detect channel collisions/overlaps
+        sorted_ch = sorted(self.channels, key=lambda c: c[1])
+        overlap_regions = []
+        for i in range(len(sorted_ch) - 1):
+            ch1 = sorted_ch[i]
+            ch2 = sorted_ch[i + 1]
+            right1 = ch1[1] + ch1[2] / 2.0
+            left2 = ch2[1] - ch2[2] / 2.0
+            if right1 > left2:
+                overlap_regions.append((left2, right1, ch1[0], ch2[0]))
+
+        # Status badge at top-right
+        p.setFont(QFont(p.font().family(), 7.5, QFont.Weight.Bold))
+        badge_w = 230.0
+        badge_rect = QRectF(w - badge_w - 12, 6, badge_w, 20)
+        p.setBrush(QBrush(QColor(tk.field)))
+        p.setPen(QPen(QColor(tk.hairline), 1))
+        p.drawRoundedRect(badge_rect, 4.0, 4.0)
+        if overlap_regions:
+            p.setPen(QColor(tk.error_ink))
+            p.drawText(badge_rect, int(Qt.AlignmentFlag.AlignCenter), f"Alerta: Solape ({len(overlap_regions)} colisiones)")
+        else:
+            p.setPen(QColor(tk.success_ink))
+            p.drawText(badge_rect, int(Qt.AlignmentFlag.AlignCenter), f"FDM: {len(self.channels)} Canales Ortogonales")
+
+        ml, mr, mt, mb = 45, 20, 32, 28
+        plot = QRectF(ml, mt, w - ml - mr, h - mt - mb)
+        p.fillRect(plot, QColor(tk.field))
+        p.setPen(QPen(QColor(tk.hairline), 1))
+        p.drawRect(plot)
 
         if not self.channels:
             p.setPen(QColor(tk.secondary))
@@ -917,12 +1373,20 @@ class FDMSpectrumPlotWidget(QWidget):
             return plot.left() + (f - min_f) / max(1.0, max_f - min_f) * plot.width()
 
         y_zero = plot.bottom()
-        p.setPen(QPen(QColor(tk.secondary), 1.2))
-        p.drawLine(QPointF(plot.left(), y_zero), QPointF(plot.right(), y_zero))
 
+        # Overlap zones shaded in red
+        for left_f, right_f, _, _ in overlap_regions:
+            x1, x2 = sx(left_f), sx(right_f)
+            ov_rect = QRectF(x1, plot.top(), x2 - x1, plot.height())
+            p.fillRect(ov_rect, QColor(234, 67, 53, 40))
+            p.setPen(QPen(QColor(234, 67, 53, 140), 1, Qt.PenStyle.DashLine))
+            p.drawLine(QPointF(x1, plot.top()), QPointF(x1, plot.bottom()))
+            p.drawLine(QPointF(x2, plot.top()), QPointF(x2, plot.bottom()))
+
+        # Channel triangles and labels
         for name, fc, B, col in self.channels:
             p1 = QPointF(sx(fc - B / 2.0), y_zero)
-            p2 = QPointF(sx(fc), plot.top() + 15)
+            p2 = QPointF(sx(fc), plot.top() + 18)
             p3 = QPointF(sx(fc + B / 2.0), y_zero)
             tri = QPolygonF([p1, p2, p3])
 
@@ -930,9 +1394,28 @@ class FDMSpectrumPlotWidget(QWidget):
             p.setPen(QPen(col, 2))
             p.drawPolygon(tri)
 
-            p.setFont(QFont(p.font().family(), 8, QFont.Weight.Bold))
+            # Center carrier guideline
+            p.setPen(QPen(col, 1, Qt.PenStyle.DotLine))
+            p.drawLine(QPointF(sx(fc), plot.top() + 18), QPointF(sx(fc), y_zero))
+
+            # Channel tag pill
+            p.setFont(QFont(p.font().family(), 7.5, QFont.Weight.Bold))
+            lbl_w = 64.0
+            lbl_rect = QRectF(sx(fc) - lbl_w / 2.0, plot.top() + 2, lbl_w, 15)
+            p.setBrush(QBrush(QColor(tk.card)))
+            p.setPen(QPen(col, 1))
+            p.drawRoundedRect(lbl_rect, 3.0, 3.0)
             p.setPen(col)
-            p.drawText(QRectF(sx(fc) - 30, plot.top() - 2, 60, 16), int(Qt.AlignmentFlag.AlignCenter), name)
+            p.drawText(lbl_rect, int(Qt.AlignmentFlag.AlignCenter), name)
+
+            # Frequency tick label below baseline
+            p.setFont(QFont(p.font().family(), 7))
+            p.setPen(QColor(tk.secondary))
+            p.drawText(QRectF(sx(fc) - 25, y_zero + 4, 50, 14), int(Qt.AlignmentFlag.AlignCenter), f"fc={fc:.1f}")
+
+        # Baseline
+        p.setPen(QPen(QColor(tk.secondary), 1.2))
+        p.drawLine(QPointF(plot.left(), y_zero), QPointF(plot.right(), y_zero))
 
 
 # ---------------------------------------------------------------------------
@@ -966,17 +1449,25 @@ class ConvolutionRegimesPlotWidget(QWidget):
     def paintEvent(self, _event) -> None:  # noqa: N802
         p = QPainter(self)
         p.setRenderHint(QPainter.RenderHint.Antialiasing)
+        p.setRenderHint(QPainter.RenderHint.TextAntialiasing)
         tk = current_tokens()
 
         w, h = self.width(), self.height()
+        # Double-bezel outer card framing
         p.fillRect(QRectF(0, 0, w, h), QColor(tk.card))
-
-        ml, mr, mt, mb = 45, 20, 30, 25
-        plot = QRectF(ml, mt, w - ml - mr, h - mt - mb)
+        p.setPen(QPen(QColor(tk.hairline), 1))
+        p.setBrush(Qt.BrushStyle.NoBrush)
+        p.drawRoundedRect(QRectF(0.5, 0.5, w - 1.0, h - 1.0), 6.0, 6.0)
 
         p.setFont(QFont(p.font().family(), 9, QFont.Weight.Bold))
         p.setPen(QColor(tk.ink))
-        p.drawText(QRectF(10, 6, w - 20, 20), int(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter), self.title)
+        p.drawText(QRectF(12, 6, w - 24, 22), int(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter), self.title)
+
+        ml, mr, mt, mb = 52, 20, 32, 28
+        plot = QRectF(ml, mt, w - ml - mr, h - mt - mb)
+        p.fillRect(plot, QColor(tk.field))
+        p.setPen(QPen(QColor(tk.hairline), 1))
+        p.drawRect(plot)
 
         if not self.t_vals or not self.y_vals:
             p.setPen(QColor(tk.secondary))
@@ -987,30 +1478,85 @@ class ConvolutionRegimesPlotWidget(QWidget):
         min_y = min(0.0, min(self.y_vals))
         max_y = max(1e-6, max(self.y_vals) * 1.15)
 
+        # Top-right summary pill badge
+        max_val = max(self.y_vals)
+        max_idx = self.y_vals.index(max_val)
+        t_peak = self.t_vals[max_idx]
+        badge_text = f"Regímenes: {len(self.regimes)} | y_máx = {max_val:.2f} (t={t_peak:.2f})"
+        p.setFont(QFont(p.font().family(), 7.5, QFont.Weight.Bold))
+        badge_w = 230.0
+        badge_rect = QRectF(w - badge_w - 12, 6, badge_w, 20)
+        p.setBrush(QBrush(QColor(tk.field)))
+        p.setPen(QPen(QColor(tk.hairline), 1))
+        p.drawRoundedRect(badge_rect, 4.0, 4.0)
+        p.setPen(QColor(tk.accent))
+        p.drawText(badge_rect, int(Qt.AlignmentFlag.AlignCenter), badge_text)
+
         def sx(t: float) -> float:
             return plot.left() + (t - min_t) / max(1e-6, max_t - min_t) * plot.width()
 
         def sy(y: float) -> float:
             return plot.bottom() - (y - min_y) / (max_y - min_y) * plot.height()
 
-        p.setPen(QPen(QColor(tk.hairline), 1))
-        p.drawRect(plot)
+        # Y-axis ticks and labels
+        p.setFont(QFont(p.font().family(), 7))
+        for i in range(4):
+            y_tick = min_y + i * (max_y - min_y) / 3.0
+            yp = sy(y_tick)
+            p.setPen(QPen(QColor(tk.hairline), 0.8, Qt.PenStyle.DotLine))
+            p.drawLine(QPointF(plot.left(), yp), QPointF(plot.right(), yp))
+            p.setPen(QColor(tk.secondary))
+            p.drawText(QRectF(plot.left() - 48, yp - 7, 44, 14), int(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter), f"{y_tick:.2f}")
 
-        # Shaded regime intervals
-        reg_colors = [QColor(26, 115, 232, 25), QColor(15, 157, 88, 25), QColor(244, 180, 0, 25)]
+        # X-axis ticks and labels
+        for i in range(5):
+            t_tick = min_t + i * (max_t - min_t) / 4.0
+            xp = sx(t_tick)
+            p.setPen(QPen(QColor(tk.hairline), 0.8, Qt.PenStyle.DotLine))
+            p.drawLine(QPointF(xp, plot.top()), QPointF(xp, plot.bottom()))
+            p.setPen(QColor(tk.secondary))
+            p.drawText(QRectF(xp - 20, plot.bottom() + 4, 40, 16), int(Qt.AlignmentFlag.AlignCenter), f"{t_tick:.2g}")
+
+        # Shaded regime intervals with labels
+        reg_colors = [QColor(26, 115, 232, 30), QColor(15, 157, 88, 30), QColor(244, 180, 0, 30), QColor(171, 71, 188, 30)]
         for i, reg in enumerate(self.regimes):
             t_start = reg.get("start", min_t)
             t_end = reg.get("end", max_t)
-            r_rect = QRectF(sx(t_start), plot.top(), sx(t_end) - sx(t_start), plot.height())
+            x_st, x_en = sx(t_start), sx(t_end)
+            r_rect = QRectF(x_st, plot.top(), x_en - x_st, plot.height())
             p.fillRect(r_rect, reg_colors[i % len(reg_colors)])
 
             p.setPen(QPen(QColor(tk.secondary), 1, Qt.PenStyle.DashLine))
-            p.drawLine(QPointF(sx(t_start), plot.top()), QPointF(sx(t_start), plot.bottom()))
+            p.drawLine(QPointF(x_st, plot.top()), QPointF(x_st, plot.bottom()))
+
+            # Regime name pill at top
+            reg_name = reg.get("name", f"Régimen {i+1}")
+            p.setFont(QFont(p.font().family(), 7, QFont.Weight.Bold))
+            rw = min(90.0, max(45.0, (x_en - x_st) * 0.85))
+            rx = x_st + ((x_en - x_st) - rw) / 2.0
+            r_pill = QRectF(rx, plot.top() + 4, rw, 15)
+            p.setBrush(QBrush(QColor(tk.card)))
+            p.setPen(QPen(QColor(tk.hairline), 0.8))
+            p.drawRoundedRect(r_pill, 3.0, 3.0)
+            p.setPen(QColor(tk.ink))
+            p.drawText(r_pill, int(Qt.AlignmentFlag.AlignCenter), reg_name)
+
+        # Fill under convolution curve
+        curve_pts = [QPointF(sx(t), sy(y)) for t, y in zip(self.t_vals, self.y_vals)]
+        fill_poly = [QPointF(plot.left(), sy(min_y))] + curve_pts + [QPointF(plot.right(), sy(min_y))]
+        p.setBrush(QBrush(QColor(26, 115, 232, 25)))
+        p.setPen(Qt.PenStyle.NoPen)
+        p.drawPolygon(QPolygonF(fill_poly))
 
         # Convolution output curve
-        pts = [QPointF(sx(t), sy(y)) for t, y in zip(self.t_vals, self.y_vals)]
         p.setPen(QPen(QColor(26, 115, 232), 2.2))
-        p.drawPolyline(QPolygonF(pts))
+        p.drawPolyline(QPolygonF(curve_pts))
+
+        # Peak indicator
+        pt_peak = QPointF(sx(t_peak), sy(max_val))
+        p.setBrush(QBrush(QColor(tk.accent)))
+        p.setPen(QPen(QColor(tk.card), 1.5))
+        p.drawEllipse(pt_peak, 4.0, 4.0)
 
 
 # ---------------------------------------------------------------------------
@@ -1047,17 +1593,25 @@ class CorrelationRadarPlotWidget(QWidget):
     def paintEvent(self, _event) -> None:  # noqa: N802
         p = QPainter(self)
         p.setRenderHint(QPainter.RenderHint.Antialiasing)
+        p.setRenderHint(QPainter.RenderHint.TextAntialiasing)
         tk = current_tokens()
 
         w, h = self.width(), self.height()
+        # Double-bezel outer card framing
         p.fillRect(QRectF(0, 0, w, h), QColor(tk.card))
-
-        ml, mr, mt, mb = 45, 20, 30, 25
-        plot = QRectF(ml, mt, w - ml - mr, h - mt - mb)
+        p.setPen(QPen(QColor(tk.hairline), 1))
+        p.setBrush(Qt.BrushStyle.NoBrush)
+        p.drawRoundedRect(QRectF(0.5, 0.5, w - 1.0, h - 1.0), 6.0, 6.0)
 
         p.setFont(QFont(p.font().family(), 9, QFont.Weight.Bold))
         p.setPen(QColor(tk.ink))
-        p.drawText(QRectF(10, 6, w - 20, 20), int(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter), self.title)
+        p.drawText(QRectF(12, 6, w - 24, 22), int(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter), self.title)
+
+        ml, mr, mt, mb = 52, 20, 32, 28
+        plot = QRectF(ml, mt, w - ml - mr, h - mt - mb)
+        p.fillRect(plot, QColor(tk.field))
+        p.setPen(QPen(QColor(tk.hairline), 1))
+        p.drawRect(plot)
 
         if not self.tau_samples or not self.corr_values:
             p.setPen(QColor(tk.secondary))
@@ -1074,34 +1628,98 @@ class CorrelationRadarPlotWidget(QWidget):
         def sy(c: float) -> float:
             return plot.bottom() - (c - min_c) / (max_c - min_c) * plot.height()
 
+        # Target detection calculation & top-right status badge
+        p.setFont(QFont(p.font().family(), 7.5, QFont.Weight.Bold))
+        badge_w = 230.0
+        badge_rect = QRectF(w - badge_w - 12, 6, badge_w, 20)
+        p.setBrush(QBrush(QColor(tk.field)))
         p.setPen(QPen(QColor(tk.hairline), 1))
-        p.drawRect(plot)
+        p.drawRoundedRect(badge_rect, 4.0, 4.0)
 
+        peak_val = 0.0
+        if self.peak_delay is not None and self.peak_delay in self.tau_samples:
+            idx = self.tau_samples.index(self.peak_delay)
+            peak_val = self.corr_values[idx]
+
+        if self.threshold is not None:
+            if peak_val >= self.threshold:
+                p.setPen(QColor(tk.success_ink))
+                p.drawText(badge_rect, int(Qt.AlignmentFlag.AlignCenter), f"Detección: τ = {self.peak_delay} (SNR Alto)")
+            else:
+                p.setPen(QColor(tk.warning_ink))
+                p.drawText(badge_rect, int(Qt.AlignmentFlag.AlignCenter), "Alerta: Señal Bajo Umbral")
+        else:
+            p.setPen(QColor(tk.accent))
+            p.drawText(badge_rect, int(Qt.AlignmentFlag.AlignCenter), f"Pico: τ = {self.peak_delay} | r = {peak_val:.2f}")
+
+        # Y-axis ticks and labels
+        p.setFont(QFont(p.font().family(), 7))
+        for i in range(4):
+            c_tick = min_c + i * (max_c - min_c) / 3.0
+            yp = sy(c_tick)
+            p.setPen(QPen(QColor(tk.hairline), 0.8, Qt.PenStyle.DotLine))
+            p.drawLine(QPointF(plot.left(), yp), QPointF(plot.right(), yp))
+            p.setPen(QColor(tk.secondary))
+            p.drawText(QRectF(plot.left() - 48, yp - 7, 44, 14), int(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter), f"{c_tick:.2f}")
+
+        # X-axis delay ticks and labels
+        step_t = max(1, (max_t - min_t) // 5)
+        for t_val in range(min_t, max_t + 1, step_t):
+            xp = sx(t_val)
+            p.setPen(QPen(QColor(tk.hairline), 0.8, Qt.PenStyle.DotLine))
+            p.drawLine(QPointF(xp, plot.top()), QPointF(xp, plot.bottom()))
+            p.setPen(QColor(tk.secondary))
+            p.drawText(QRectF(xp - 20, plot.bottom() + 4, 40, 16), int(Qt.AlignmentFlag.AlignCenter), f"{t_val}")
+
+        # Fill under correlation curve
         pts = [QPointF(sx(t), sy(c)) for t, c in zip(self.tau_samples, self.corr_values)]
-        p.setPen(QPen(QColor(15, 157, 88), 1.8))
+        fill_poly = [QPointF(plot.left(), sy(min_c))] + pts + [QPointF(plot.right(), sy(min_c))]
+        p.setBrush(QBrush(QColor(15, 157, 88, 25)))
+        p.setPen(Qt.PenStyle.NoPen)
+        p.drawPolygon(QPolygonF(fill_poly))
+
+        # Correlation curve
+        p.setPen(QPen(QColor(15, 157, 88), 2.0))
         p.drawPolyline(QPolygonF(pts))
 
+        # Detection Threshold Line with label
         if self.threshold is not None:
             y_th = sy(self.threshold)
             p.setPen(QPen(QColor(244, 180, 0), 1.5, Qt.PenStyle.DashLine))
             p.drawLine(QPointF(plot.left(), y_th), QPointF(plot.right(), y_th))
 
+            th_tag = QRectF(plot.right() - 110, y_th - 16, 105, 14)
+            p.setBrush(QBrush(QColor(tk.card)))
+            p.setPen(QPen(QColor(244, 180, 0), 0.8))
+            p.drawRoundedRect(th_tag, 2.0, 2.0)
+            p.setFont(QFont(p.font().family(), 6.5, QFont.Weight.Bold))
+            p.setPen(QColor(244, 180, 0))
+            p.drawText(th_tag, int(Qt.AlignmentFlag.AlignCenter), f"Umbral = {self.threshold:.2f}")
+
+        # Target Peak Pin with Halo Ring
         if self.peak_delay is not None and min_t <= self.peak_delay <= max_t:
-            peak_idx = self.tau_samples.index(self.peak_delay) if self.peak_delay in self.tau_samples else 0
-            peak_val = self.corr_values[peak_idx]
             pt_peak = QPointF(sx(self.peak_delay), sy(peak_val))
 
             p.setPen(QPen(QColor(217, 48, 37), 1.5, Qt.PenStyle.DashLine))
             p.drawLine(QPointF(pt_peak.x(), plot.bottom()), pt_peak)
 
-            p.setBrush(QBrush(QColor(217, 48, 37)))
-            p.drawEllipse(pt_peak, 4.5, 4.5)
+            # Halo Ring
+            p.setBrush(QBrush(QColor(217, 48, 37, 45)))
+            p.setPen(QPen(QColor(217, 48, 37), 1.2))
+            p.drawEllipse(pt_peak, 7.5, 7.5)
 
-            tag_rect = QRectF(pt_peak.x() + 6, pt_peak.y() - 18, 120, 16)
-            p.fillRect(tag_rect, QColor(217, 48, 37, 220))
+            p.setBrush(QBrush(QColor(217, 48, 37)))
+            p.drawEllipse(pt_peak, 4.0, 4.0)
+
+            tag_w = 140.0
+            tag_x = min(plot.right() - tag_w, max(plot.left(), pt_peak.x() + 8))
+            tag_rect = QRectF(tag_x, pt_peak.y() - 18, tag_w, 16)
+            p.setBrush(QBrush(QColor(217, 48, 37, 230)))
+            p.setPen(Qt.PenStyle.NoPen)
+            p.drawRoundedRect(tag_rect, 3.0, 3.0)
             p.setFont(QFont(p.font().family(), 7, QFont.Weight.Bold))
             p.setPen(Qt.GlobalColor.white)
-            p.drawText(tag_rect, int(Qt.AlignmentFlag.AlignCenter), f"Objetivo: τ = {self.peak_delay}")
+            p.drawText(tag_rect, int(Qt.AlignmentFlag.AlignCenter), f"Objetivo: τ = {self.peak_delay} (r={peak_val:.2f})")
 
 
 # ---------------------------------------------------------------------------
@@ -1140,19 +1758,27 @@ class SpectrogramPlotWidget(QWidget):
     def paintEvent(self, _event) -> None:  # noqa: N802
         p = QPainter(self)
         p.setRenderHint(QPainter.RenderHint.Antialiasing)
+        p.setRenderHint(QPainter.RenderHint.TextAntialiasing)
         tk = current_tokens()
 
         w, h = self.width(), self.height()
+        # Double-bezel outer card framing
         p.fillRect(QRectF(0, 0, w, h), QColor(tk.card))
-
-        ml, mr, mt, mb = 45, 45, 30, 25
-        plot = QRectF(ml, mt, w - ml - mr, h - mt - mb)
+        p.setPen(QPen(QColor(tk.hairline), 1))
+        p.setBrush(Qt.BrushStyle.NoBrush)
+        p.drawRoundedRect(QRectF(0.5, 0.5, w - 1.0, h - 1.0), 6.0, 6.0)
 
         p.setFont(QFont(p.font().family(), 9, QFont.Weight.Bold))
         p.setPen(QColor(tk.ink))
-        p.drawText(QRectF(10, 6, w - 20, 20), int(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter), self.title)
+        p.drawText(QRectF(12, 6, w - 24, 22), int(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter), self.title)
+
+        ml, mr, mt, mb = 56, 56, 32, 28
+        plot = QRectF(ml, mt, w - ml - mr, h - mt - mb)
 
         if not self.matrix_db or not self.times or not self.freqs:
+            p.fillRect(plot, QColor(tk.field))
+            p.setPen(QPen(QColor(tk.hairline), 1))
+            p.drawRect(plot)
             p.setPen(QColor(tk.secondary))
             p.drawText(plot, int(Qt.AlignmentFlag.AlignCenter), "Sin datos de espectrograma")
             return
@@ -1161,6 +1787,16 @@ class SpectrogramPlotWidget(QWidget):
         n_t = len(self.matrix_db[0])
         if n_f == 0 or n_t == 0:
             return
+
+        # Top-right STFT info badge
+        p.setFont(QFont(p.font().family(), 7.5, QFont.Weight.Bold))
+        badge_w = 230.0
+        badge_rect = QRectF(w - badge_w - 12, 6, badge_w, 20)
+        p.setBrush(QBrush(QColor(tk.field)))
+        p.setPen(QPen(QColor(tk.hairline), 1))
+        p.drawRoundedRect(badge_rect, 4.0, 4.0)
+        p.setPen(QColor(tk.accent))
+        p.drawText(badge_rect, int(Qt.AlignmentFlag.AlignCenter), f"Malla STFT: {n_t}×{n_f} (Inferno)")
 
         # Render thermal image
         img = QImage(n_t, n_f, QImage.Format.Format_RGB32)
@@ -1176,7 +1812,31 @@ class SpectrogramPlotWidget(QWidget):
         p.drawImage(plot, img)
 
         p.setPen(QPen(QColor(tk.hairline), 1))
+        p.setBrush(Qt.BrushStyle.NoBrush)
         p.drawRect(plot)
+
+        min_f, max_f = min(self.freqs), max(self.freqs)
+        min_t, max_t = min(self.times), max(self.times)
+
+        # Left Y-axis frequency ticks and labels
+        p.setFont(QFont(p.font().family(), 7))
+        for i in range(5):
+            f_val = min_f + i * (max_f - min_f) / 4.0
+            yp = plot.bottom() - i * plot.height() / 4.0
+            p.setPen(QPen(QColor(tk.hairline), 0.8, Qt.PenStyle.DotLine))
+            p.drawLine(QPointF(plot.left(), yp), QPointF(plot.right(), yp))
+            p.setPen(QColor(tk.secondary))
+            lbl = f"{f_val/1000.0:.1f}k" if max_f >= 1000.0 else f"{int(f_val)}"
+            p.drawText(QRectF(plot.left() - 50, yp - 7, 46, 14), int(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter), lbl)
+
+        # Bottom X-axis time ticks and labels
+        for i in range(5):
+            t_val = min_t + i * (max_t - min_t) / 4.0
+            xp = plot.left() + i * plot.width() / 4.0
+            p.setPen(QPen(QColor(tk.hairline), 0.8, Qt.PenStyle.DotLine))
+            p.drawLine(QPointF(xp, plot.top()), QPointF(xp, plot.bottom()))
+            p.setPen(QColor(tk.secondary))
+            p.drawText(QRectF(xp - 22, plot.bottom() + 4, 44, 16), int(Qt.AlignmentFlag.AlignCenter), f"{t_val:.2g}s")
 
         # Colorbar on right
         cbar_rect = QRectF(plot.right() + 8, plot.top(), 12, plot.height())
@@ -1184,6 +1844,25 @@ class SpectrogramPlotWidget(QWidget):
             frac = 1.0 - (y_pix / float(plot.height()))
             p.setPen(QPen(_colormap_inferno(frac), 1))
             p.drawLine(QPointF(cbar_rect.left(), plot.top() + y_pix), QPointF(cbar_rect.right(), plot.top() + y_pix))
+
+        p.setPen(QPen(QColor(tk.hairline), 1))
+        p.setBrush(Qt.BrushStyle.NoBrush)
+        p.drawRect(cbar_rect)
+
+        # Colorbar dB scale ticks & labels
+        p.setFont(QFont(p.font().family(), 6.5))
+        for db_val in (0.0, -20.0, -40.0, -60.0, -80.0):
+            frac = (db_val - min_db) / (max_db - min_db)
+            yp = plot.bottom() - frac * plot.height()
+            p.setPen(QPen(QColor(tk.hairline), 0.8))
+            p.drawLine(QPointF(cbar_rect.right(), yp), QPointF(cbar_rect.right() + 3, yp))
+            p.setPen(QColor(tk.secondary))
+            p.drawText(QRectF(cbar_rect.right() + 5, yp - 6, 28, 12), int(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter), f"{int(db_val)}")
+
+        # Unit tag above colorbar
+        p.setFont(QFont(p.font().family(), 6.5, QFont.Weight.Bold))
+        p.setPen(QColor(tk.secondary))
+        p.drawText(QRectF(cbar_rect.left() - 4, plot.top() - 14, 24, 12), int(Qt.AlignmentFlag.AlignCenter), "dB")
 
 
 # ---------------------------------------------------------------------------
@@ -1221,22 +1900,36 @@ def export_pole_zero_svg(
     def to_svg(z: complex) -> Tuple[float, float]:
         return cx + z.real * scale, cy - z.imag * scale
 
+    # Check stability
+    if is_z_plane:
+        is_stable = all(abs(p) < 0.9999 for p in poles_c) if poles_c else True
+        stab_text = "BIBO Estable (|p| &lt; 1)" if is_stable else "Inestable (|p| &ge; 1)"
+        stab_col = "#0f9d58" if is_stable else "#ea4335"
+    else:
+        is_stable = all(p.real < -1e-5 for p in poles_c) if poles_c else True
+        stab_text = "Hurwitz Estable (Re &lt; 0)" if is_stable else "Inestable (Re &ge; 0)"
+        stab_col = "#0f9d58" if is_stable else "#ea4335"
+
     svg = [
         f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} {height}" width="{width}" height="{height}" style="background:#1e1e24; font-family:sans-serif;">',
+        f'<rect x="0.5" y="0.5" width="{width - 1.0:.1f}" height="{height - 1.0:.1f}" rx="6" fill="#1e1e24" stroke="#3c4043"/>',
         f'<text x="12" y="22" fill="#e8eaed" font-size="12" font-weight="bold">{title}</text>',
+        f'<rect x="{width - 165}" y="8" width="155" height="18" rx="4" fill="#16161a" stroke="#3c4043"/>',
+        f'<text x="{width - 87}" y="21" fill="{stab_col}" font-size="9" font-weight="bold" text-anchor="middle">{stab_text}</text>',
+        f'<rect x="{cx - side / 2.0:.1f}" y="{cy - side / 2.0:.1f}" width="{side:.1f}" height="{side:.1f}" rx="4" fill="#16161a" stroke="#3c4043"/>',
     ]
 
     for r in (0.5, 1.0, 1.5):
         if r * scale <= side / 2.0:
-            svg.append(f'<circle cx="{cx:.1f}" cy="{cy:.1f}" r="{r * scale:.1f}" fill="none" stroke="#3c4043" stroke-dasharray="3,3" stroke-width="1"/>')
+            svg.append(f'<circle cx="{cx:.1f}" cy="{cy:.1f}" r="{r * scale:.1f}" fill="none" stroke="#3c4043" stroke-dasharray="3,3" stroke-width="0.8"/>')
 
     if is_z_plane and roc_radius > 0:
         r_px = roc_radius * scale
         svg.append(f'<circle cx="{cx:.1f}" cy="{cy:.1f}" r="{side / 2.0:.1f}" fill="rgba(24,128,56,0.18)"/>')
-        svg.append(f'<circle cx="{cx:.1f}" cy="{cy:.1f}" r="{r_px:.1f}" fill="#1e1e24"/>')
+        svg.append(f'<circle cx="{cx:.1f}" cy="{cy:.1f}" r="{r_px:.1f}" fill="#16161a"/>')
 
     if is_z_plane:
-        svg.append(f'<circle cx="{cx:.1f}" cy="{cy:.1f}" r="{1.0 * scale:.1f}" fill="none" stroke="#4285f4" stroke-width="2"/>')
+        svg.append(f'<circle cx="{cx:.1f}" cy="{cy:.1f}" r="{1.0 * scale:.1f}" fill="none" stroke="#1a73e8" stroke-width="1.8"/>')
 
     svg.append(f'<line x1="{cx - side / 2.0:.1f}" y1="{cy:.1f}" x2="{cx + side / 2.0:.1f}" y2="{cy:.1f}" stroke="#5f6368" stroke-width="1"/>')
     svg.append(f'<line x1="{cx:.1f}" y1="{cy - side / 2.0:.1f}" x2="{cx:.1f}" y2="{cy + side / 2.0:.1f}" stroke="#5f6368" stroke-width="1"/>')
@@ -1247,7 +1940,7 @@ def export_pole_zero_svg(
 
     for p in poles_c:
         px, py = to_svg(p)
-        svg.append(f'<line x1="{px - 5:.1f}" y1="{py - 5:.1f}" x2="{px + 5:.1f}" y2="{py + 5:.1f}" stroke="#d93025" stroke-width="2.5"/>')
+        svg.append(f'<line x1="{px - 5:.1f}" y1="{py - 5:.1f}" x2="{px + 5:.1f}" y2="{py + 5:.1f}" stroke="#ea4335" stroke-width="2.5"/>')
         svg.append(f'<line x1="{px - 5:.1f}" y1="{py + 5:.1f}" x2="{px + 5:.1f}" y2="{py - 5:.1f}" stroke="#d93025" stroke-width="2.5"/>')
 
     svg.append("</svg>")
@@ -1263,7 +1956,7 @@ def export_stem_svg(
     height: int = 250,
 ) -> str:
     """Generate scalable vector SVG for discrete stem plot."""
-    ml, mr, mt, mb = 45, 20, 30, 30
+    ml, mr, mt, mb = 45, 20, 32, 28
     pw, ph = width - ml - mr, height - mt - mb
     if not n_indices or not values:
         return f'<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="{height}"><text x="20" y="30" fill="#999">Sin datos</text></svg>'
@@ -1283,19 +1976,32 @@ def export_stem_svg(
     y0 = sy(0.0)
     svg = [
         f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} {height}" width="{width}" height="{height}" style="background:#1e1e24; font-family:sans-serif;">',
-        f'<text x="12" y="20" fill="#e8eaed" font-size="12" font-weight="bold">{title}</text>',
-        f'<line x1="{ml}" y1="{y0:.1f}" x2="{ml + pw}" y2="{y0:.1f}" stroke="#5f6368" stroke-width="1.2"/>',
+        f'<rect x="0.5" y="0.5" width="{width - 1.0:.1f}" height="{height - 1.0:.1f}" rx="6" fill="#1e1e24" stroke="#3c4043"/>',
+        f'<text x="12" y="22" fill="#e8eaed" font-size="12" font-weight="bold">{title}</text>',
+        f'<rect x="{ml}" y="{mt}" width="{pw}" height="{ph}" fill="#16161a" stroke="#3c4043" stroke-width="1"/>',
     ]
+
+    # Horizontal zero baseline & grid lines
+    svg.append(f'<line x1="{ml}" y1="{y0:.1f}" x2="{ml + pw}" y2="{y0:.1f}" stroke="#5f6368" stroke-width="1.2"/>')
+
+    # Y-axis ticks
+    for y_tick in (max_y, max_y / 2.0, 0.0, min_y / 2.0, min_y):
+        if abs(y_tick) > 1e-6 or y_tick == 0.0:
+            yp = sy(y_tick)
+            svg.append(f'<line x1="{ml}" y1="{yp:.1f}" x2="{ml + pw}" y2="{yp:.1f}" stroke="#3c4043" stroke-dasharray="2,2" stroke-width="0.7"/>')
+            svg.append(f'<text x="{ml - 6}" y="{yp + 3:.1f}" fill="#9aa0a6" font-size="8" text-anchor="end">{y_tick:.2g}</text>')
 
     if envelope_curve:
         xs, ys = envelope_curve
         pts = " ".join(f"{sx(x):.1f},{sy(y):.1f}" for x, y in zip(xs, ys))
         svg.append(f'<polyline points="{pts}" fill="none" stroke="rgba(234,67,53,0.7)" stroke-dasharray="3,3" stroke-width="1.5"/>')
 
+    # Stems and points
     for n, y in zip(n_indices, values):
         xn, yn = sx(n), sy(y)
         svg.append(f'<line x1="{xn:.1f}" y1="{y0:.1f}" x2="{xn:.1f}" y2="{yn:.1f}" stroke="#1a73e8" stroke-width="1.8"/>')
-        svg.append(f'<circle cx="{xn:.1f}" cy="{yn:.1f}" r="3.5" fill="#1a73e8"/>')
+        svg.append(f'<circle cx="{xn:.1f}" cy="{yn:.1f}" r="4" fill="#1a73e8" stroke="#16161a" stroke-width="1"/>')
+        svg.append(f'<text x="{xn:.1f}" y="{mt + ph + 15:.1f}" fill="#9aa0a6" font-size="8" text-anchor="middle">{n}</text>')
 
     svg.append("</svg>")
     return "\n".join(svg)
@@ -1310,7 +2016,7 @@ def export_frequency_response_svg(
     height: int = 250,
 ) -> str:
     """Generate scalable vector SVG for frequency response."""
-    ml, mr, mt, mb = 55, 20, 30, 25
+    ml, mr, mt, mb = 52, 20, 32, 28
     pw, ph = width - ml - mr, height - mt - mb
     if not freqs_F or not mag_db:
         return f'<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="{height}"><text x="20" y="30" fill="#999">Sin datos</text></svg>'
@@ -1327,14 +2033,31 @@ def export_frequency_response_svg(
 
     svg = [
         f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} {height}" width="{width}" height="{height}" style="background:#1e1e24; font-family:sans-serif;">',
-        f'<text x="12" y="20" fill="#e8eaed" font-size="12" font-weight="bold">{title}</text>',
-        f'<rect x="{ml}" y="{mt}" width="{pw}" height="{ph}" fill="none" stroke="#3c4043" stroke-width="1"/>',
+        f'<rect x="0.5" y="0.5" width="{width - 1.0:.1f}" height="{height - 1.0:.1f}" rx="6" fill="#1e1e24" stroke="#3c4043"/>',
+        f'<text x="12" y="22" fill="#e8eaed" font-size="12" font-weight="bold">{title}</text>',
+        f'<rect x="{ml}" y="{mt}" width="{pw}" height="{ph}" fill="#16161a" stroke="#3c4043" stroke-width="1"/>',
     ]
+
+    # Y-axis dB gridlines
+    for db_val in (0.0, -20.0, -40.0, -60.0, -80.0):
+        if min_db <= db_val <= max_db:
+            yp = sy(db_val)
+            svg.append(f'<line x1="{ml}" y1="{yp:.1f}" x2="{ml + pw}" y2="{yp:.1f}" stroke="#3c4043" stroke-dasharray="2,2" stroke-width="0.8"/>')
+            svg.append(f'<text x="{ml - 6}" y="{yp + 3:.1f}" fill="#9aa0a6" font-size="8" text-anchor="end">{int(db_val)}</text>')
+
+    # X-axis normalized frequency ticks
+    for i in range(6):
+        f_val = min_F + i * (max_F - min_F) / 5.0
+        xp = sx(f_val)
+        svg.append(f'<line x1="{xp:.1f}" y1="{mt}" x2="{xp:.1f}" y2="{mt + ph}" stroke="#3c4043" stroke-dasharray="2,2" stroke-width="0.8"/>')
+        svg.append(f'<text x="{xp:.1f}" y="{mt + ph + 15:.1f}" fill="#9aa0a6" font-size="8" text-anchor="middle">{f_val:.2f}</text>')
 
     if template_bounds:
         Fp, Fa, ap, aa = template_bounds
-        svg.append(f'<rect x="{sx(0.0):.1f}" y="{sy(0.0):.1f}" width="{sx(Fp) - sx(0.0):.1f}" height="{sy(-ap) - sy(0.0):.1f}" fill="rgba(24,128,56,0.15)"/>')
-        svg.append(f'<rect x="{sx(Fa):.1f}" y="{sy(-aa):.1f}" width="{sx(0.5) - sx(Fa):.1f}" height="{(mt + ph) - sy(-aa):.1f}" fill="rgba(217,48,37,0.15)"/>')
+        svg.append(f'<rect x="{sx(0.0):.1f}" y="{sy(0.0):.1f}" width="{sx(Fp) - sx(0.0):.1f}" height="{sy(-ap) - sy(0.0):.1f}" fill="rgba(24,128,56,0.18)"/>')
+        svg.append(f'<rect x="{sx(Fa):.1f}" y="{sy(-aa):.1f}" width="{sx(0.5) - sx(Fa):.1f}" height="{(mt + ph) - sy(-aa):.1f}" fill="rgba(217,48,37,0.18)"/>')
+        svg.append(f'<text x="{sx(Fp):.1f}" y="{sy(0.0) - 4:.1f}" fill="#0f9d58" font-size="8" font-weight="bold" text-anchor="middle">Fp={Fp:.2f}</text>')
+        svg.append(f'<text x="{sx(Fa):.1f}" y="{sy(-aa) - 4:.1f}" fill="#ea4335" font-size="8" font-weight="bold" text-anchor="middle">Fa={Fa:.2f}</text>')
 
     pts = " ".join(f"{sx(f):.1f},{sy(db):.1f}" for f, db in zip(freqs_F, mag_db))
     svg.append(f'<polyline points="{pts}" fill="none" stroke="#1a73e8" stroke-width="2.2" stroke-linecap="round"/>')
@@ -1351,7 +2074,7 @@ def export_sampling_spectrum_svg(
     height: int = 250,
 ) -> str:
     """Generate scalable vector SVG for sampling spectrum replication and aliasing."""
-    ml, mr, mt, mb = 45, 20, 35, 30
+    ml, mr, mt, mb = 45, 20, 34, 30
     pw, ph = width - ml - mr, height - mt - mb
     f_range = max(fs * 1.8, f_max * 2.5)
     min_f, max_f = -f_range, f_range
@@ -1363,13 +2086,21 @@ def export_sampling_spectrum_svg(
         return mt + ph - val * (ph * 0.8)
 
     y0 = mt + ph
+    has_aliasing = fs < 2.0 * f_max
+    nyq_rate = 2.0 * f_max
+    status_txt = f"Aliasing (fs &lt; 2·f_max={nyq_rate:.1f})" if has_aliasing else f"Nyquist OK (fs &ge; 2·f_max={nyq_rate:.1f})"
+    status_col = "#ea4335" if has_aliasing else "#0f9d58"
+
     svg = [
         f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} {height}" width="{width}" height="{height}" style="background:#1e1e24; font-family:sans-serif;">',
-        f'<text x="12" y="20" fill="#e8eaed" font-size="12" font-weight="bold">{title}</text>',
+        f'<rect x="0.5" y="0.5" width="{width - 1.0:.1f}" height="{height - 1.0:.1f}" rx="6" fill="#1e1e24" stroke="#3c4043"/>',
+        f'<text x="12" y="22" fill="#e8eaed" font-size="12" font-weight="bold">{title}</text>',
+        f'<rect x="{width - 245}" y="8" width="235" height="18" rx="4" fill="#16161a" stroke="#3c4043"/>',
+        f'<text x="{width - 127}" y="21" fill="{status_col}" font-size="8.5" font-weight="bold" text-anchor="middle">{status_txt}</text>',
+        f'<rect x="{ml}" y="{mt}" width="{pw}" height="{ph}" fill="#16161a" stroke="#3c4043" stroke-width="1"/>',
         f'<line x1="{ml}" y1="{y0:.1f}" x2="{ml + pw}" y2="{y0:.1f}" stroke="#5f6368" stroke-width="1.2"/>',
     ]
 
-    has_aliasing = fs < 2.0 * f_max
     for k in (-2, -1, 0, 1, 2):
         fc = k * fs
         if fc - f_max > max_f or fc + f_max < min_f:
@@ -1396,6 +2127,7 @@ def export_sampling_spectrum_svg(
         p3 = f"{sx(fc_nyq):.1f},{rect_h:.1f}"
         p4 = f"{sx(fc_nyq):.1f},{y0:.1f}"
         svg.append(f'<polyline points="{p1} {p2} {p3} {p4}" fill="none" stroke="#188038" stroke-width="2" stroke-dasharray="4,3"/>')
+        svg.append(f'<text x="{sx(fc_nyq):.1f}" y="{rect_h - 4:.1f}" fill="#188038" font-size="8" font-weight="bold">H_r sinc</text>')
     elif reconstructor == "zoh":
         zoh_pts = []
         for i in range(80):
@@ -1404,6 +2136,7 @@ def export_sampling_spectrum_svg(
             sinc_val = abs(math.sin(arg) / arg) if abs(arg) > 1e-6 else 1.0
             zoh_pts.append(f"{sx(f_eval):.1f},{sy(sinc_val * 1.05):.1f}")
         svg.append(f'<polyline points="{" ".join(zoh_pts)}" fill="none" stroke="#188038" stroke-width="2" stroke-dasharray="4,3"/>')
+        svg.append(f'<text x="{sx(fs/2.0):.1f}" y="{sy(1.05) - 4:.1f}" fill="#188038" font-size="8" font-weight="bold">H_r ZOH</text>')
 
     svg.append("</svg>")
     return "\n".join(svg)
@@ -1418,7 +2151,7 @@ def export_bode_svg(
     height: int = 300,
 ) -> str:
     """Generate scalable vector SVG for stacked Bode plot (Mag & Phase)."""
-    ml, mr, mt, mb = 55, 20, 28, 25
+    ml, mr, mt, mb = 55, 20, 32, 28
     pw = width - ml - mr
     ph_sub = (height - mt - mb) / 2.0 - 6
     if not freqs or not mag_db:
@@ -1454,10 +2187,26 @@ def export_bode_svg(
 
     svg = [
         f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} {height}" width="{width}" height="{height}" style="background:#1e1e24; font-family:sans-serif;">',
-        f'<text x="12" y="20" fill="#e8eaed" font-size="12" font-weight="bold">{title}</text>',
-        f'<rect x="{ml}" y="{mt}" width="{pw}" height="{ph_sub}" fill="none" stroke="#3c4043" stroke-width="1"/>',
-        f'<rect x="{ml}" y="{mt + ph_sub + 12}" width="{pw}" height="{ph_sub}" fill="none" stroke="#3c4043" stroke-width="1"/>',
+        f'<rect x="0.5" y="0.5" width="{width - 1.0:.1f}" height="{height - 1.0:.1f}" rx="6" fill="#1e1e24" stroke="#3c4043"/>',
+        f'<text x="12" y="22" fill="#e8eaed" font-size="12" font-weight="bold">{title}</text>',
+        f'<rect x="{ml}" y="{mt}" width="{pw}" height="{ph_sub}" fill="#16161a" stroke="#3c4043" stroke-width="1"/>',
+        f'<rect x="{ml}" y="{mt + ph_sub + 12}" width="{pw}" height="{ph_sub}" fill="#16161a" stroke="#3c4043" stroke-width="1"/>',
+        f'<text x="{ml + 6}" y="{mt + 14}" fill="#1a73e8" font-size="8" font-weight="bold">|H(f)| [dB]</text>',
+        f'<text x="{ml + 6}" y="{mt + ph_sub + 26}" fill="#0f9d58" font-size="8" font-weight="bold">∠H(f) [°]</text>',
     ]
+
+    # Frequency decade lines
+    if is_log_f:
+        start_dec = math.floor(log_min_f)
+        end_dec = math.ceil(log_max_f)
+        for dec in range(int(start_dec), int(end_dec) + 1):
+            f_val = 10.0 ** dec
+            if min_f <= f_val <= max_f:
+                xp = sx(f_val)
+                svg.append(f'<line x1="{xp:.1f}" y1="{mt}" x2="{xp:.1f}" y2="{mt + ph_sub}" stroke="#3c4043" stroke-dasharray="2,2" stroke-width="0.8"/>')
+                svg.append(f'<line x1="{xp:.1f}" y1="{mt + ph_sub + 12}" x2="{xp:.1f}" y2="{mt + 2 * ph_sub + 12}" stroke="#3c4043" stroke-dasharray="2,2" stroke-width="0.8"/>')
+                lbl = f"10^{dec}" if dec != 0 else "1"
+                svg.append(f'<text x="{xp:.1f}" y="{mt + 2 * ph_sub + 24:.1f}" fill="#9aa0a6" font-size="8" text-anchor="middle">{lbl}</text>')
 
     mag_pts = " ".join(f"{sx(f):.1f},{sy_mag(db):.1f}" for f, db in zip(freqs, mag_db))
     svg.append(f'<polyline points="{mag_pts}" fill="none" stroke="#1a73e8" stroke-width="2"/>')
@@ -1479,7 +2228,7 @@ def export_radar_correlation_svg(
     height: int = 250,
 ) -> str:
     """Generate scalable vector SVG for radar cross-correlation and peak detection."""
-    ml, mr, mt, mb = 45, 20, 30, 25
+    ml, mr, mt, mb = 52, 20, 34, 28
     pw, ph = width - ml - mr, height - mt - mb
     if not tau_samples or not corr_values:
         return f'<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="{height}"><text x="20" y="30" fill="#999">Sin datos</text></svg>'
@@ -1493,25 +2242,60 @@ def export_radar_correlation_svg(
     def sy(c: float) -> float:
         return mt + ph - (c - min_c) / (max_c - min_c) * ph
 
-    svg = [
-        f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} {height}" width="{width}" height="{height}" style="background:#1e1e24; font-family:sans-serif;">',
-        f'<text x="12" y="20" fill="#e8eaed" font-size="12" font-weight="bold">{title}</text>',
-        f'<rect x="{ml}" y="{mt}" width="{pw}" height="{ph}" fill="none" stroke="#3c4043" stroke-width="1"/>',
-    ]
-
-    pts = " ".join(f"{sx(t):.1f},{sy(c):.1f}" for t, c in zip(tau_samples, corr_values))
-    svg.append(f'<polyline points="{pts}" fill="none" stroke="#0f9d58" stroke-width="2"/>')
+    peak_val = 0.0
+    if peak_delay is not None and peak_delay in tau_samples:
+        peak_val = corr_values[tau_samples.index(peak_delay)]
 
     if threshold is not None:
-        svg.append(f'<line x1="{ml}" y1="{sy(threshold):.1f}" x2="{ml + pw}" y2="{sy(threshold):.1f}" stroke="#f4b400" stroke-dasharray="4,4" stroke-width="1.5"/>')
+        det_txt = f"Detección: τ = {peak_delay} (SNR Alto)" if peak_val >= threshold else "Alerta: Señal Bajo Umbral"
+        det_col = "#0f9d58" if peak_val >= threshold else "#f4b400"
+    else:
+        det_txt = f"Pico: τ = {peak_delay}"
+        det_col = "#1a73e8"
+
+    svg = [
+        f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} {height}" width="{width}" height="{height}" style="background:#1e1e24; font-family:sans-serif;">',
+        f'<rect x="0.5" y="0.5" width="{width - 1.0:.1f}" height="{height - 1.0:.1f}" rx="6" fill="#1e1e24" stroke="#3c4043"/>',
+        f'<text x="12" y="22" fill="#e8eaed" font-size="12" font-weight="bold">{title}</text>',
+        f'<rect x="{width - 225}" y="8" width="215" height="18" rx="4" fill="#16161a" stroke="#3c4043"/>',
+        f'<text x="{width - 117}" y="21" fill="{det_col}" font-size="8.5" font-weight="bold" text-anchor="middle">{det_txt}</text>',
+        f'<rect x="{ml}" y="{mt}" width="{pw}" height="{ph}" fill="#16161a" stroke="#3c4043" stroke-width="1"/>',
+    ]
+
+    # Y-axis ticks
+    for i in range(4):
+        c_val = min_c + i * (max_c - min_c) / 3.0
+        yp = sy(c_val)
+        svg.append(f'<line x1="{ml}" y1="{yp:.1f}" x2="{ml + pw}" y2="{yp:.1f}" stroke="#3c4043" stroke-dasharray="2,2" stroke-width="0.8"/>')
+        svg.append(f'<text x="{ml - 6}" y="{yp + 3:.1f}" fill="#9aa0a6" font-size="8" text-anchor="end">{c_val:.2f}</text>')
+
+    # X-axis delay ticks
+    step_t = max(1, (max_t - min_t) // 5)
+    for t_val in range(min_t, max_t + 1, step_t):
+        xp = sx(t_val)
+        svg.append(f'<line x1="{xp:.1f}" y1="{mt}" x2="{xp:.1f}" y2="{mt + ph}" stroke="#3c4043" stroke-dasharray="2,2" stroke-width="0.8"/>')
+        svg.append(f'<text x="{xp:.1f}" y="{mt + ph + 15:.1f}" fill="#9aa0a6" font-size="8" text-anchor="middle">{t_val}</text>')
+
+    # Fill under curve
+    pts_pairs = [f"{sx(t):.1f},{sy(c):.1f}" for t, c in zip(tau_samples, corr_values)]
+    fill_pts = f"{ml:.1f},{sy(min_c):.1f} " + " ".join(pts_pairs) + f" {ml + pw:.1f},{sy(min_c):.1f}"
+    svg.append(f'<polygon points="{fill_pts}" fill="rgba(15,157,88,0.2)"/>')
+    svg.append(f'<polyline points="{" ".join(pts_pairs)}" fill="none" stroke="#0f9d58" stroke-width="2"/>')
+
+    if threshold is not None:
+        y_th = sy(threshold)
+        svg.append(f'<line x1="{ml}" y1="{y_th:.1f}" x2="{ml + pw}" y2="{y_th:.1f}" stroke="#f4b400" stroke-dasharray="4,4" stroke-width="1.5"/>')
+        svg.append(f'<rect x="{ml + pw - 105}" y="{y_th - 16:.1f}" width="100" height="14" fill="#1e1e24" stroke="#f4b400" rx="2"/>')
+        svg.append(f'<text x="{ml + pw - 55}" y="{y_th - 5:.1f}" fill="#f4b400" font-size="7.5" font-weight="bold" text-anchor="middle">Umbral = {threshold:.2f}</text>')
 
     if peak_delay is not None and min_t <= peak_delay <= max_t:
-        idx = tau_samples.index(peak_delay) if peak_delay in tau_samples else 0
-        px, py = sx(peak_delay), sy(corr_values[idx])
+        px, py = sx(peak_delay), sy(peak_val)
         svg.append(f'<line x1="{px:.1f}" y1="{mt + ph}" x2="{px:.1f}" y2="{py:.1f}" stroke="#d93025" stroke-dasharray="3,3" stroke-width="1.5"/>')
-        svg.append(f'<circle cx="{px:.1f}" cy="{py:.1f}" r="4.5" fill="#d93025"/>')
-        svg.append(f'<rect x="{px + 6:.1f}" y="{py - 18:.1f}" width="120" height="18" fill="rgba(217,48,37,0.85)" rx="3"/>')
-        svg.append(f'<text x="{px + 66:.1f}" y="{py - 5:.1f}" fill="#ffffff" font-size="9" font-weight="bold" text-anchor="middle">Objetivo: τ = {peak_delay}</text>')
+        svg.append(f'<circle cx="{px:.1f}" cy="{py:.1f}" r="7" fill="rgba(217,48,37,0.3)" stroke="#d93025" stroke-width="1"/>')
+        svg.append(f'<circle cx="{px:.1f}" cy="{py:.1f}" r="4" fill="#d93025"/>')
+        tag_x = min(ml + pw - 135, max(ml, px + 8))
+        svg.append(f'<rect x="{tag_x:.1f}" y="{py - 18:.1f}" width="130" height="16" fill="rgba(217,48,37,0.9)" rx="3"/>')
+        svg.append(f'<text x="{tag_x + 65:.1f}" y="{py - 6:.1f}" fill="#ffffff" font-size="8" font-weight="bold" text-anchor="middle">Objetivo: τ = {peak_delay} (r={peak_val:.2f})</text>')
 
     svg.append("</svg>")
     return "\n".join(svg)
@@ -1527,7 +2311,7 @@ def export_windowed_spectrum_svg(
     height: int = 250,
 ) -> str:
     """Generate scalable vector SVG for windowed spectrum reading."""
-    ml, mr, mt, mb = 50, 20, 30, 25
+    ml, mr, mt, mb = 52, 20, 34, 28
     pw, ph = width - ml - mr, height - mt - mb
     if not freqs_F or not mag_db:
         return f'<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="{height}"><text x="20" y="30" fill="#999">Sin datos</text></svg>'
@@ -1544,15 +2328,35 @@ def export_windowed_spectrum_svg(
 
     svg = [
         f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} {height}" width="{width}" height="{height}" style="background:#1e1e24; font-family:sans-serif;">',
-        f'<text x="12" y="20" fill="#e8eaed" font-size="12" font-weight="bold">{title}</text>',
-        f'<rect x="{ml}" y="{mt}" width="{pw}" height="{ph}" fill="none" stroke="#3c4043" stroke-width="1"/>',
+        f'<rect x="0.5" y="0.5" width="{width - 1.0:.1f}" height="{height - 1.0:.1f}" rx="6" fill="#1e1e24" stroke="#3c4043"/>',
+        f'<text x="12" y="22" fill="#e8eaed" font-size="12" font-weight="bold">{title}</text>',
+        f'<rect x="{width - 215}" y="8" width="205" height="18" rx="4" fill="#16161a" stroke="#3c4043"/>',
+        f'<text x="{width - 112}" y="21" fill="#1a73e8" font-size="8.5" font-weight="bold" text-anchor="middle">Ventana: {window_name} ({abs(sidelobe_db):.1f} dB)</text>',
+        f'<rect x="{ml}" y="{mt}" width="{pw}" height="{ph}" fill="#16161a" stroke="#3c4043" stroke-width="1"/>',
     ]
+
+    # Y-axis dB ticks
+    for db_tick in (0.0, -20.0, -40.0, -60.0, -80.0):
+        yp = sy(db_tick)
+        svg.append(f'<line x1="{ml}" y1="{yp:.1f}" x2="{ml + pw}" y2="{yp:.1f}" stroke="#3c4043" stroke-dasharray="2,2" stroke-width="0.8"/>')
+        svg.append(f'<text x="{ml - 6}" y="{yp + 3:.1f}" fill="#9aa0a6" font-size="8" text-anchor="end">{int(db_tick)}</text>')
+
+    # X-axis normalized frequency ticks
+    for i in range(6):
+        f_val = min_F + i * (max_F - min_F) / 5.0
+        xp = sx(f_val)
+        svg.append(f'<line x1="{xp:.1f}" y1="{mt}" x2="{xp:.1f}" y2="{mt + ph}" stroke="#3c4043" stroke-dasharray="2,2" stroke-width="0.8"/>')
+        svg.append(f'<text x="{xp:.1f}" y="{mt + ph + 15:.1f}" fill="#9aa0a6" font-size="8" text-anchor="middle">{f_val:.2f}</text>')
 
     y_side = sy(sidelobe_db)
     svg.append(f'<line x1="{ml}" y1="{y_side:.1f}" x2="{ml + pw}" y2="{y_side:.1f}" stroke="#ea4335" stroke-dasharray="4,4" stroke-width="1.5"/>')
+    svg.append(f'<rect x="{ml + pw - 175}" y="{y_side - 16:.1f}" width="170" height="15" fill="rgba(234,67,53,0.85)" rx="3"/>')
+    svg.append(f'<text x="{ml + pw - 90}" y="{y_side - 5:.1f}" fill="#ffffff" font-size="7.5" font-weight="bold" text-anchor="middle">1er Lóbulo: {sidelobe_db:.1f} dB ({window_name})</text>')
 
-    pts = " ".join(f"{sx(f):.1f},{sy(db):.1f}" for f, db in zip(freqs_F, mag_db))
-    svg.append(f'<polyline points="{pts}" fill="none" stroke="#1a73e8" stroke-width="2"/>')
+    pts_pairs = [f"{sx(f):.1f},{sy(db):.1f}" for f, db in zip(freqs_F, mag_db)]
+    fill_pts = f"{ml:.1f},{sy(min_db):.1f} " + " ".join(pts_pairs) + f" {ml + pw:.1f},{sy(min_db):.1f}"
+    svg.append(f'<polygon points="{fill_pts}" fill="rgba(26,115,232,0.18)"/>')
+    svg.append(f'<polyline points="{" ".join(pts_pairs)}" fill="none" stroke="#1a73e8" stroke-width="2"/>')
     svg.append("</svg>")
     return "\n".join(svg)
 
@@ -1565,11 +2369,14 @@ def export_quantization_svg(
     height: int = 300,
 ) -> str:
     """Generate scalable vector SVG for ADC uniform quantization staircase."""
-    ml, mr, mt, mb = 45, 20, 30, 25
+    ml, mr, mt, mb = 52, 20, 34, 28
     pw = width - ml - mr
-    ph_sub = (height - mt - mb) / 2.0 - 6
+    h_total = height - mt - mb
+    gap = 12.0
+    ph_sub = (h_total - gap) / 2.0
     delta = (2.0 * v_max) / (2.0 ** num_bits)
-    x_min, x_max = -1.3 * v_max, 1.3 * v_max
+    x_min, x_max = -1.25 * v_max, 1.25 * v_max
+    sqnr_db = 6.02 * num_bits + 1.76
 
     def sx(x: float) -> float:
         return ml + (x - x_min) / (x_max - x_min) * pw
@@ -1577,19 +2384,48 @@ def export_quantization_svg(
     def sy_q(y: float) -> float:
         return mt + ph_sub - (y - x_min) / (x_max - x_min) * ph_sub
 
+    def sy_e(e: float) -> float:
+        e_lim = delta * 1.4
+        return (mt + ph_sub + gap + ph_sub) - (e + e_lim) / (2.0 * e_lim) * ph_sub
+
     svg = [
         f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} {height}" width="{width}" height="{height}" style="background:#1e1e24; font-family:sans-serif;">',
-        f'<text x="12" y="20" fill="#e8eaed" font-size="12" font-weight="bold">{title} (B={num_bits} bits, Δ={delta:.4f})</text>',
-        f'<rect x="{ml}" y="{mt}" width="{pw}" height="{ph_sub}" fill="none" stroke="#3c4043" stroke-width="1"/>',
-        f'<line x1="{sx(x_min):.1f}" y1="{sy_q(x_min):.1f}" x2="{sx(x_max):.1f}" y2="{sy_q(x_max):.1f}" stroke="#5f6368" stroke-dasharray="3,3"/>',
+        f'<rect x="0.5" y="0.5" width="{width - 1.0:.1f}" height="{height - 1.0:.1f}" rx="6" fill="#1e1e24" stroke="#3c4043"/>',
+        f'<text x="12" y="22" fill="#e8eaed" font-size="12" font-weight="bold">{title}</text>',
+        f'<rect x="{width - 250}" y="8" width="240" height="18" rx="4" fill="#16161a" stroke="#3c4043"/>',
+        f'<text x="{width - 130}" y="21" fill="#1a73e8" font-size="8.5" font-weight="bold" text-anchor="middle">B={num_bits} bits | Δ={delta:.3f}V | SQNR≈{sqnr_db:.1f} dB</text>',
+        f'<rect x="{ml}" y="{mt}" width="{pw}" height="{ph_sub}" fill="#16161a" stroke="#3c4043" stroke-width="1"/>',
+        f'<rect x="{ml}" y="{mt + ph_sub + gap}" width="{pw}" height="{ph_sub}" fill="#16161a" stroke="#3c4043" stroke-width="1"/>',
+        f'<text x="{ml + 6}" y="{mt + 14}" fill="#1a73e8" font-size="8" font-weight="bold">Q(x) [Escalón ADC]</text>',
+        f'<text x="{ml + 6}" y="{mt + ph_sub + gap + 14}" fill="#ea4335" font-size="8" font-weight="bold">e(x) = Q(x) - x [Error]</text>',
     ]
 
-    pts = []
+    # Y-axis ticks for Q(x)
+    for y_val, lbl in [(v_max, f"+{v_max:.1f}"), (0.0, "0"), (-v_max, f"-{v_max:.1f}")]:
+        yp = sy_q(y_val)
+        svg.append(f'<line x1="{ml}" y1="{yp:.1f}" x2="{ml + pw}" y2="{yp:.1f}" stroke="#3c4043" stroke-dasharray="2,2" stroke-width="0.8"/>')
+        svg.append(f'<text x="{ml - 6}" y="{yp + 3:.1f}" fill="#9aa0a6" font-size="8" text-anchor="end">{lbl}</text>')
+
+    # Y-axis ticks for e(x)
+    for e_val, lbl in [(delta / 2.0, "+Δ/2"), (0.0, "0"), (-delta / 2.0, "-Δ/2")]:
+        yp = sy_e(e_val)
+        svg.append(f'<line x1="{ml}" y1="{yp:.1f}" x2="{ml + pw}" y2="{yp:.1f}" stroke="#3c4043" stroke-dasharray="2,2" stroke-width="0.8"/>')
+        svg.append(f'<text x="{ml - 6}" y="{yp + 3:.1f}" fill="#9aa0a6" font-size="8" text-anchor="end">{lbl}</text>')
+
+    # Diagonal y = x reference
+    svg.append(f'<line x1="{sx(x_min):.1f}" y1="{sy_q(x_min):.1f}" x2="{sx(x_max):.1f}" y2="{sy_q(x_max):.1f}" stroke="#5f6368" stroke-dasharray="3,3"/>')
+
+    pts_q = []
+    pts_e = []
     for i in range(120):
         x = x_min + i * (x_max - x_min) / 119.0
         idx = max(-2 ** (num_bits - 1), min(2 ** (num_bits - 1) - 1, round(x / delta)))
-        pts.append(f"{sx(x):.1f},{sy_q(idx * delta):.1f}")
-    svg.append(f'<polyline points="{" ".join(pts)}" fill="none" stroke="#1a73e8" stroke-width="2"/>')
+        y_q = idx * delta
+        pts_q.append(f"{sx(x):.1f},{sy_q(y_q):.1f}")
+        pts_e.append(f"{sx(x):.1f},{sy_e(y_q - x):.1f}")
+
+    svg.append(f'<polyline points="{" ".join(pts_q)}" fill="none" stroke="#1a73e8" stroke-width="2"/>')
+    svg.append(f'<polyline points="{" ".join(pts_e)}" fill="none" stroke="#ea4335" stroke-width="1.8"/>')
 
     svg.append("</svg>")
     return "\n".join(svg)
@@ -1602,7 +2438,7 @@ def export_fdm_spectrum_svg(
     height: int = 200,
 ) -> str:
     """Generate scalable vector SVG for FDM carrier channels."""
-    ml, mr, mt, mb = 45, 20, 30, 25
+    ml, mr, mt, mb = 45, 20, 34, 28
     pw, ph = width - ml - mr, height - mt - mb
     if not channels:
         return f'<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="{height}"><text x="20" y="30" fill="#999">Sin datos</text></svg>'
@@ -1616,7 +2452,11 @@ def export_fdm_spectrum_svg(
     y0 = mt + ph
     svg = [
         f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} {height}" width="{width}" height="{height}" style="background:#1e1e24; font-family:sans-serif;">',
-        f'<text x="12" y="20" fill="#e8eaed" font-size="12" font-weight="bold">{title}</text>',
+        f'<rect x="0.5" y="0.5" width="{width - 1.0:.1f}" height="{height - 1.0:.1f}" rx="6" fill="#1e1e24" stroke="#3c4043"/>',
+        f'<text x="12" y="22" fill="#e8eaed" font-size="12" font-weight="bold">{title}</text>',
+        f'<rect x="{width - 215}" y="8" width="205" height="18" rx="4" fill="#16161a" stroke="#3c4043"/>',
+        f'<text x="{width - 112}" y="21" fill="#0f9d58" font-size="8.5" font-weight="bold" text-anchor="middle">FDM: {len(channels)} Canales Activos</text>',
+        f'<rect x="{ml}" y="{mt}" width="{pw}" height="{ph}" fill="#16161a" stroke="#3c4043" stroke-width="1"/>',
         f'<line x1="{ml}" y1="{y0:.1f}" x2="{ml + pw}" y2="{y0:.1f}" stroke="#5f6368" stroke-width="1.2"/>',
     ]
 
@@ -1627,7 +2467,9 @@ def export_fdm_spectrum_svg(
         p2 = f"{sx(fc):.1f},{mt + 20:.1f}"
         p3 = f"{sx(fc + B / 2.0):.1f},{y0:.1f}"
         svg.append(f'<polygon points="{p1} {p2} {p3}" fill="{c}" fill-opacity="0.3" stroke="{c}" stroke-width="2"/>')
-        svg.append(f'<text x="{sx(fc):.1f}" y="{mt + 15:.1f}" fill="{c}" font-size="10" font-weight="bold" text-anchor="middle">{name}</text>')
+        svg.append(f'<line x1="{sx(fc):.1f}" y1="{mt + 20:.1f}" x2="{sx(fc):.1f}" y2="{y0:.1f}" stroke="{c}" stroke-dasharray="2,2"/>')
+        svg.append(f'<text x="{sx(fc):.1f}" y="{mt + 15:.1f}" fill="{c}" font-size="9" font-weight="bold" text-anchor="middle">{name}</text>')
+        svg.append(f'<text x="{sx(fc):.1f}" y="{y0 + 15:.1f}" fill="#9aa0a6" font-size="7.5" text-anchor="middle">fc={fc:.1f}</text>')
 
     svg.append("</svg>")
     return "\n".join(svg)
@@ -1642,13 +2484,14 @@ def export_convolution_regimes_svg(
     height: int = 220,
 ) -> str:
     """Generate scalable vector SVG for convolution with shaded response regimes."""
-    ml, mr, mt, mb = 45, 20, 30, 25
+    ml, mr, mt, mb = 52, 20, 34, 28
     pw, ph = width - ml - mr, height - mt - mb
     if not t_vals or not y_vals:
         return f'<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="{height}"><text x="20" y="30" fill="#999">Sin datos</text></svg>'
 
     min_t, max_t = min(t_vals), max(t_vals)
     min_y, max_y = min(0.0, min(y_vals)), max(1e-6, max(y_vals) * 1.15)
+    max_val = max(y_vals)
 
     def sx(t: float) -> float:
         return ml + (t - min_t) / max(1e-6, max_t - min_t) * pw
@@ -1658,19 +2501,40 @@ def export_convolution_regimes_svg(
 
     svg = [
         f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} {height}" width="{width}" height="{height}" style="background:#1e1e24; font-family:sans-serif;">',
-        f'<text x="12" y="20" fill="#e8eaed" font-size="12" font-weight="bold">{title}</text>',
-        f'<rect x="{ml}" y="{mt}" width="{pw}" height="{ph}" fill="none" stroke="#3c4043" stroke-width="1"/>',
+        f'<rect x="0.5" y="0.5" width="{width - 1.0:.1f}" height="{height - 1.0:.1f}" rx="6" fill="#1e1e24" stroke="#3c4043"/>',
+        f'<text x="12" y="22" fill="#e8eaed" font-size="12" font-weight="bold">{title}</text>',
+        f'<rect x="{width - 215}" y="8" width="205" height="18" rx="4" fill="#16161a" stroke="#3c4043"/>',
+        f'<text x="{width - 112}" y="21" fill="#1a73e8" font-size="8.5" font-weight="bold" text-anchor="middle">Regímenes: {len(regimes)} | y_máx = {max_val:.2f}</text>',
+        f'<rect x="{ml}" y="{mt}" width="{pw}" height="{ph}" fill="#16161a" stroke="#3c4043" stroke-width="1"/>',
     ]
 
-    reg_colors = ["rgba(26,115,232,0.15)", "rgba(15,157,88,0.15)", "rgba(244,180,0,0.15)"]
+    # Y-axis ticks
+    for i in range(4):
+        y_val = min_y + i * (max_y - min_y) / 3.0
+        yp = sy(y_val)
+        svg.append(f'<line x1="{ml}" y1="{yp:.1f}" x2="{ml + pw}" y2="{yp:.1f}" stroke="#3c4043" stroke-dasharray="2,2" stroke-width="0.8"/>')
+        svg.append(f'<text x="{ml - 6}" y="{yp + 3:.1f}" fill="#9aa0a6" font-size="8" text-anchor="end">{y_val:.2f}</text>')
+
+    # X-axis ticks
+    for i in range(5):
+        t_val = min_t + i * (max_t - min_t) / 4.0
+        xp = sx(t_val)
+        svg.append(f'<line x1="{xp:.1f}" y1="{mt}" x2="{xp:.1f}" y2="{mt + ph}" stroke="#3c4043" stroke-dasharray="2,2" stroke-width="0.8"/>')
+        svg.append(f'<text x="{xp:.1f}" y="{mt + ph + 15:.1f}" fill="#9aa0a6" font-size="8" text-anchor="middle">{t_val:.2g}</text>')
+
+    reg_colors = ["rgba(26,115,232,0.18)", "rgba(15,157,88,0.18)", "rgba(244,180,0,0.18)", "rgba(171,71,188,0.18)"]
     for i, reg in enumerate(regimes):
         t_start, t_end = reg.get("start", min_t), reg.get("end", max_t)
         rx, rw = sx(t_start), sx(t_end) - sx(t_start)
+        reg_name = reg.get("name", f"Régimen {i+1}")
         svg.append(f'<rect x="{rx:.1f}" y="{mt}" width="{rw:.1f}" height="{ph}" fill="{reg_colors[i % len(reg_colors)]}"/>')
         svg.append(f'<line x1="{rx:.1f}" y1="{mt}" x2="{rx:.1f}" y2="{mt + ph}" stroke="#5f6368" stroke-dasharray="3,3"/>')
+        svg.append(f'<text x="{rx + rw / 2.0:.1f}" y="{mt + 14:.1f}" fill="#e8eaed" font-size="7.5" font-weight="bold" text-anchor="middle">{reg_name}</text>')
 
-    pts = " ".join(f"{sx(t):.1f},{sy(y):.1f}" for t, y in zip(t_vals, y_vals))
-    svg.append(f'<polyline points="{pts}" fill="none" stroke="#1a73e8" stroke-width="2.2"/>')
+    pts_pairs = [f"{sx(t):.1f},{sy(y):.1f}" for t, y in zip(t_vals, y_vals)]
+    fill_pts = f"{ml:.1f},{sy(min_y):.1f} " + " ".join(pts_pairs) + f" {ml + pw:.1f},{sy(min_y):.1f}"
+    svg.append(f'<polygon points="{fill_pts}" fill="rgba(26,115,232,0.18)"/>')
+    svg.append(f'<polyline points="{" ".join(pts_pairs)}" fill="none" stroke="#1a73e8" stroke-width="2.2"/>')
     svg.append("</svg>")
     return "\n".join(svg)
 
@@ -1684,7 +2548,7 @@ def export_spectrogram_svg(
     height: int = 250,
 ) -> str:
     """Generate scalable vector SVG for 2D STFT spectrogram heatmap."""
-    ml, mr, mt, mb = 45, 30, 30, 25
+    ml, mr, mt, mb = 56, 56, 34, 28
     pw, ph = width - ml - mr, height - mt - mb
     if not matrix_db or not times or not freqs:
         return f'<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="{height}"><text x="20" y="30" fill="#999">Sin datos</text></svg>'
@@ -1698,7 +2562,10 @@ def export_spectrogram_svg(
 
     svg = [
         f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} {height}" width="{width}" height="{height}" style="background:#1e1e24; font-family:sans-serif;">',
-        f'<text x="12" y="20" fill="#e8eaed" font-size="12" font-weight="bold">{title}</text>',
+        f'<rect x="0.5" y="0.5" width="{width - 1.0:.1f}" height="{height - 1.0:.1f}" rx="6" fill="#1e1e24" stroke="#3c4043"/>',
+        f'<text x="12" y="22" fill="#e8eaed" font-size="12" font-weight="bold">{title}</text>',
+        f'<rect x="{width - 215}" y="8" width="205" height="18" rx="4" fill="#16161a" stroke="#3c4043"/>',
+        f'<text x="{width - 112}" y="21" fill="#1a73e8" font-size="8.5" font-weight="bold" text-anchor="middle">Malla STFT: {nt}×{nf} (Inferno)</text>',
     ]
 
     min_db, max_db = -80.0, 0.0
@@ -1712,7 +2579,40 @@ def export_spectrogram_svg(
             x_pos = ml + c * cell_w
             svg.append(f'<rect x="{x_pos:.1f}" y="{y_pos:.1f}" width="{cell_w + 0.5:.1f}" height="{cell_h + 0.5:.1f}" fill="{hex_col}"/>')
 
-    svg.append(f'<rect x="{ml}" y="{mt}" width="{pw}" height="{ph}" fill="none" stroke="#5f6368" stroke-width="1"/>')
+    svg.append(f'<rect x="{ml}" y="{mt}" width="{pw}" height="{ph}" fill="none" stroke="#3c4043" stroke-width="1"/>')
+
+    # Colorbar on right
+    cbar_x = ml + pw + 8
+    cbar_w = 12
+    for y_pix in range(int(ph)):
+        frac = 1.0 - (y_pix / float(ph))
+        col = _colormap_inferno(frac)
+        hex_col = f"#{col.red():02x}{col.green():02x}{col.blue():02x}"
+        svg.append(f'<line x1="{cbar_x}" y1="{mt + y_pix}" x2="{cbar_x + cbar_w}" y2="{mt + y_pix}" stroke="{hex_col}" stroke-width="1"/>')
+    svg.append(f'<rect x="{cbar_x}" y="{mt}" width="{cbar_w}" height="{ph}" fill="none" stroke="#3c4043" stroke-width="1"/>')
+    svg.append(f'<text x="{cbar_x + cbar_w / 2.0:.1f}" y="{mt - 4}" fill="#9aa0a6" font-size="7" font-weight="bold" text-anchor="middle">dB</text>')
+
+    # Colorbar dB scale labels
+    for db_val in (0.0, -20.0, -40.0, -60.0, -80.0):
+        frac = (db_val - min_db) / (max_db - min_db)
+        yp = mt + ph - frac * ph
+        svg.append(f'<text x="{cbar_x + cbar_w + 4}" y="{yp + 3:.1f}" fill="#9aa0a6" font-size="7">{int(db_val)}</text>')
+
+    # Left Y-axis frequency labels
+    min_f, max_f = min(freqs), max(freqs)
+    for i in range(5):
+        f_val = min_f + i * (max_f - min_f) / 4.0
+        yp = mt + ph - i * ph / 4.0
+        lbl = f"{f_val/1000.0:.1f}k" if max_f >= 1000.0 else f"{int(f_val)}"
+        svg.append(f'<text x="{ml - 6}" y="{yp + 3:.1f}" fill="#9aa0a6" font-size="8" text-anchor="end">{lbl}</text>')
+
+    # Bottom X-axis time labels
+    min_t, max_t = min(times), max(times)
+    for i in range(5):
+        t_val = min_t + i * (max_t - min_t) / 4.0
+        xp = ml + i * pw / 4.0
+        svg.append(f'<text x="{xp:.1f}" y="{mt + ph + 15:.1f}" fill="#9aa0a6" font-size="8" text-anchor="middle">{t_val:.2g}s</text>')
+
     svg.append("</svg>")
     return "\n".join(svg)
 
@@ -1755,19 +2655,38 @@ class ConstellationPlotWidget(QWidget):
     def paintEvent(self, event: Any) -> None:
         p = QPainter(self)
         p.setRenderHint(QPainter.RenderHint.Antialiasing)
+        p.setRenderHint(QPainter.RenderHint.TextAntialiasing)
         tk = current_tokens()
 
-        p.fillRect(self.rect(), QBrush(QColor(tk.card)))
+        w_full, h_full = self.width(), self.height()
+        # Double-bezel outer card framing
+        p.fillRect(QRectF(0, 0, w_full, h_full), QColor(tk.card))
+        p.setPen(QPen(QColor(tk.hairline), 1))
+        p.setBrush(Qt.BrushStyle.NoBrush)
+        p.drawRoundedRect(QRectF(0.5, 0.5, w_full - 1.0, h_full - 1.0), 6.0, 6.0)
 
         # Header Title
-        p.setFont(QFont(p.font().family(), 10, QFont.Weight.Bold))
+        p.setFont(QFont(p.font().family(), 9, QFont.Weight.Bold))
         p.setPen(QColor(tk.ink))
-        p.drawText(12, 20, self.title)
+        p.drawText(QRectF(12, 6, w_full - 24, 22), int(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter), self.title)
+
+        # Info badge (top right)
+        badge_text = f"{self.modulation_kind} | Eb/N0={self.eb_n0_db:.1f} dB"
+        if self.pb_theoretical > 0:
+            badge_text += f" | Pb={self.pb_theoretical:.2e}"
+        p.setFont(QFont(p.font().family(), 7.5, QFont.Weight.Bold))
+        bw = 210.0 if self.pb_theoretical > 0 else 150.0
+        badge_rect = QRectF(w_full - bw - 12, 6, bw, 20)
+        p.setBrush(QBrush(QColor(tk.field)))
+        p.setPen(QPen(QColor(tk.hairline), 1))
+        p.drawRoundedRect(badge_rect, 4.0, 4.0)
+        p.setPen(QColor(tk.accent))
+        p.drawText(badge_rect, int(Qt.AlignmentFlag.AlignCenter), badge_text)
 
         # Plot viewport
-        ml, mr, mt, mb = 40, 30, 32, 28
-        w = max(10, self.width() - ml - mr)
-        h = max(10, self.height() - mt - mb)
+        ml, mr, mt, mb = 40, 30, 34, 28
+        w = max(10, w_full - ml - mr)
+        h = max(10, h_full - mt - mb)
         side = min(w, h)
         cx = ml + w / 2.0
         cy = mt + h / 2.0
@@ -1794,6 +2713,26 @@ class ConstellationPlotWidget(QWidget):
         p.setPen(QPen(QColor(tk.secondary), 1.0, Qt.PenStyle.DashLine))
         p.drawLine(QPointF(plot_rect.left(), cy), QPointF(plot_rect.right(), cy))
         p.drawLine(QPointF(cx, plot_rect.top()), QPointF(cx, plot_rect.bottom()))
+
+        # Axis ticks & labels
+        p.setFont(QFont(p.font().family(), 6.5))
+        for tick_val in (-1.0, -0.5, 0.5, 1.0):
+            if abs(tick_val) <= scale_val:
+                # I axis tick
+                tx = sx(tick_val)
+                p.setPen(QPen(QColor(tk.secondary), 0.8))
+                p.drawLine(QPointF(tx, cy - 3), QPointF(tx, cy + 3))
+                p.drawText(QRectF(tx - 15, cy + 4, 30, 12), int(Qt.AlignmentFlag.AlignCenter), f"{tick_val:+.1f}")
+                # Q axis tick
+                ty = sy(tick_val)
+                p.drawLine(QPointF(cx - 3, ty), QPointF(cx + 3, ty))
+                p.drawText(QRectF(cx + 5, ty - 6, 25, 12), int(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter), f"{tick_val:+.1f}")
+
+        # Axis titles
+        p.setFont(QFont(p.font().family(), 7, QFont.Weight.Bold))
+        p.setPen(QColor(tk.secondary))
+        p.drawText(QRectF(plot_rect.right() - 25, cy - 16, 20, 14), int(Qt.AlignmentFlag.AlignRight), "I")
+        p.drawText(QRectF(cx + 6, plot_rect.top() + 4, 20, 14), int(Qt.AlignmentFlag.AlignLeft), "Q")
 
         # Unit circle reference
         p.setPen(QPen(QColor(tk.hairline), 1.0, Qt.PenStyle.DotLine))
@@ -1846,19 +2785,6 @@ class ConstellationPlotWidget(QWidget):
             offset_y = -7 if q_val >= 0 else 12
             p.drawText(QRectF(px + offset_x, py + offset_y, 40, 16), int(Qt.AlignmentFlag.AlignLeft), bits)
 
-        # Info badge (top right)
-        badge_text = f"{self.modulation_kind} | Eb/N0={self.eb_n0_db:.1f} dB"
-        if self.pb_theoretical > 0:
-            badge_text += f" | Pb={self.pb_theoretical:.2e}"
-        p.setFont(QFont(p.font().family(), 8, QFont.Weight.Bold))
-        p.setPen(QPen(QColor(tk.hairline), 1))
-        p.setBrush(QBrush(QColor(tk.field)))
-        bw = 190.0 if self.pb_theoretical > 0 else 140.0
-        badge_rect = QRectF(self.width() - bw - 15, 8, bw, 20)
-        p.drawRoundedRect(badge_rect, 4, 4)
-        p.setPen(QColor(tk.accent))
-        p.drawText(badge_rect, int(Qt.AlignmentFlag.AlignCenter), badge_text)
-
 
 # ---------------------------------------------------------------------------
 # 13. EyeDiagramPlotWidget (TRS: Baseband Eye Diagram & Synchronized Traces)
@@ -1900,18 +2826,35 @@ class EyeDiagramPlotWidget(QWidget):
     def paintEvent(self, event: Any) -> None:
         p = QPainter(self)
         p.setRenderHint(QPainter.RenderHint.Antialiasing)
+        p.setRenderHint(QPainter.RenderHint.TextAntialiasing)
         tk = current_tokens()
 
-        p.fillRect(self.rect(), QBrush(QColor(tk.card)))
+        w_full, h_full = self.width(), self.height()
+        # Double-bezel outer card framing
+        p.fillRect(QRectF(0, 0, w_full, h_full), QColor(tk.card))
+        p.setPen(QPen(QColor(tk.hairline), 1))
+        p.setBrush(Qt.BrushStyle.NoBrush)
+        p.drawRoundedRect(QRectF(0.5, 0.5, w_full - 1.0, h_full - 1.0), 6.0, 6.0)
 
         # Header Title
-        p.setFont(QFont(p.font().family(), 10, QFont.Weight.Bold))
+        p.setFont(QFont(p.font().family(), 9, QFont.Weight.Bold))
         p.setPen(QColor(tk.ink))
-        p.drawText(12, 20, self.title)
+        p.drawText(QRectF(12, 6, w_full - 24, 22), int(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter), self.title)
 
-        ml, mr, mt, mb = 45, 30, 32, 28
-        pw = max(10, self.width() - ml - mr)
-        ph = max(10, self.height() - mt - mb)
+        # Info badge (top right)
+        badge_text = f"Roll-off α={self.alpha:.2f} | Apertura={self.eye_height * 100:.1f}% | ISI={self.max_isi * 100:.1f}%"
+        p.setFont(QFont(p.font().family(), 7.5, QFont.Weight.Bold))
+        bw = 270.0
+        badge_rect = QRectF(w_full - bw - 12, 6, bw, 20)
+        p.setBrush(QBrush(QColor(tk.field)))
+        p.setPen(QPen(QColor(tk.hairline), 1))
+        p.drawRoundedRect(badge_rect, 4.0, 4.0)
+        p.setPen(QColor(tk.accent))
+        p.drawText(badge_rect, int(Qt.AlignmentFlag.AlignCenter), badge_text)
+
+        ml, mr, mt, mb = 52, 25, 34, 28
+        pw = max(10, w_full - ml - mr)
+        ph = max(10, h_full - mt - mb)
         plot_rect = QRectF(ml, mt, pw, ph)
 
         p.fillRect(plot_rect, QBrush(QColor(tk.field)))
@@ -1931,6 +2874,25 @@ class EyeDiagramPlotWidget(QWidget):
 
         def sy(v_val: float) -> float:
             return mt + ph / 2.0 - (v_val / max_v) * (ph / 2.0)
+
+        # Left Y-axis amplitude ticks & labels
+        p.setFont(QFont(p.font().family(), 7))
+        for v_tick in (1.0, 0.5, 0.0, -0.5, -1.0):
+            yp = sy(v_tick)
+            p.setPen(QPen(QColor(tk.hairline), 0.8, Qt.PenStyle.DotLine))
+            p.drawLine(QPointF(ml, yp), QPointF(ml + pw, yp))
+            p.setPen(QColor(tk.secondary))
+            p.drawText(QRectF(ml - 48, yp - 7, 44, 14), int(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter), f"{v_tick:+.1f}")
+
+        # Bottom X-axis time ticks
+        for i in range(5):
+            t_val = min_t + i * (max_t - min_t) / 4.0
+            xp = sx(t_val)
+            p.setPen(QPen(QColor(tk.hairline), 0.8, Qt.PenStyle.DotLine))
+            p.drawLine(QPointF(xp, mt), QPointF(xp, mt + ph))
+            p.setPen(QColor(tk.secondary))
+            lbl = "-Tb" if i == 0 else ("-Tb/2" if i == 1 else ("0" if i == 2 else ("+Tb/2" if i == 3 else "+Tb")))
+            p.drawText(QRectF(xp - 20, mt + ph + 4, 40, 16), int(Qt.AlignmentFlag.AlignCenter), lbl)
 
         # Baseline y = 0
         p.setPen(QPen(QColor(tk.secondary), 1.0, Qt.PenStyle.DashLine))
@@ -1969,19 +2931,9 @@ class EyeDiagramPlotWidget(QWidget):
         p.drawLine(QPointF(x_mid + 4, y_bot), QPointF(x_mid + 12, y_bot))
 
         # Dimension text
-        p.setFont(QFont(p.font().family(), 8, QFont.Weight.Bold))
+        p.setFont(QFont(p.font().family(), 7.5, QFont.Weight.Bold))
         p.setPen(QColor(tk.success_ink))
-        p.drawText(QRectF(x_mid + 14, y_top - 2, 80, 16), int(Qt.AlignmentFlag.AlignLeft), f"Apertura {self.eye_height:.2f}")
-
-        # Info badge
-        badge_text = f"Roll-off α={self.alpha:.2f} | Apertura={self.eye_height * 100:.1f}% | ISI máx={self.max_isi * 100:.1f}%"
-        p.setFont(QFont(p.font().family(), 8, QFont.Weight.Bold))
-        p.setPen(QPen(QColor(tk.hairline), 1))
-        p.setBrush(QBrush(QColor(tk.field)))
-        badge_rect = QRectF(self.width() - 250 - 15, 8, 250, 20)
-        p.drawRoundedRect(badge_rect, 4, 4)
-        p.setPen(QColor(tk.accent))
-        p.drawText(badge_rect, int(Qt.AlignmentFlag.AlignCenter), badge_text)
+        p.drawText(QRectF(x_mid + 15, (y_top + y_bot) / 2.0 - 8, 90, 16), int(Qt.AlignmentFlag.AlignLeft), f"Apertura: {self.eye_height:.2f}")
 
 
 # ---------------------------------------------------------------------------
@@ -2018,18 +2970,36 @@ class BERWaterfallPlotWidget(QWidget):
     def paintEvent(self, event: Any) -> None:
         p = QPainter(self)
         p.setRenderHint(QPainter.RenderHint.Antialiasing)
+        p.setRenderHint(QPainter.RenderHint.TextAntialiasing)
         tk = current_tokens()
 
-        p.fillRect(self.rect(), QBrush(QColor(tk.card)))
+        w_full, h_full = self.width(), self.height()
+        # Double-bezel outer card framing
+        p.fillRect(QRectF(0, 0, w_full, h_full), QColor(tk.card))
+        p.setPen(QPen(QColor(tk.hairline), 1))
+        p.setBrush(Qt.BrushStyle.NoBrush)
+        p.drawRoundedRect(QRectF(0.5, 0.5, w_full - 1.0, h_full - 1.0), 6.0, 6.0)
 
         # Header Title
-        p.setFont(QFont(p.font().family(), 10, QFont.Weight.Bold))
+        p.setFont(QFont(p.font().family(), 9, QFont.Weight.Bold))
         p.setPen(QColor(tk.ink))
-        p.drawText(12, 20, self.title)
+        p.drawText(QRectF(12, 6, w_full - 24, 22), int(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter), self.title)
 
-        ml, mr, mt, mb = 55, 30, 32, 30
-        pw = max(10, self.width() - ml - mr)
-        ph = max(10, self.height() - mt - mb)
+        # Active operating point pill badge at top right
+        if self.active_eb_n0 is not None and self.active_modulation:
+            p.setFont(QFont(p.font().family(), 7.5, QFont.Weight.Bold))
+            badge_text = f"Punto: {self.active_modulation} @ {self.active_eb_n0:.1f} dB"
+            bw = 180.0
+            badge_rect = QRectF(w_full - bw - 12, 6, bw, 20)
+            p.setBrush(QBrush(QColor(tk.field)))
+            p.setPen(QPen(QColor(tk.hairline), 1))
+            p.drawRoundedRect(badge_rect, 4.0, 4.0)
+            p.setPen(QColor(tk.accent))
+            p.drawText(badge_rect, int(Qt.AlignmentFlag.AlignCenter), badge_text)
+
+        ml, mr, mt, mb = 56, 25, 34, 32
+        pw = max(10, w_full - ml - mr)
+        ph = max(10, h_full - mt - mb)
         plot_rect = QRectF(ml, mt, pw, ph)
 
         p.fillRect(plot_rect, QBrush(QColor(tk.field)))
@@ -2053,7 +3023,7 @@ class BERWaterfallPlotWidget(QWidget):
             p.drawLine(QPointF(ml, y_pos), QPointF(ml + pw, y_pos))
             p.setPen(QColor(tk.secondary))
             lbl = f"10^{exp}" if exp != 0 else "1.0"
-            p.drawText(QRectF(ml - 48, y_pos - 7, 44, 14), int(Qt.AlignmentFlag.AlignRight), lbl)
+            p.drawText(QRectF(ml - 48, y_pos - 7, 44, 14), int(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter), lbl)
 
         # X-axis ticks
         for e_tick in range(int(self.min_ebn0), int(self.max_ebn0) + 1, 2):
@@ -2063,6 +3033,11 @@ class BERWaterfallPlotWidget(QWidget):
             p.setPen(QColor(tk.secondary))
             p.drawText(QRectF(x_pos - 15, mt + ph + 4, 30, 14), int(Qt.AlignmentFlag.AlignCenter), f"{e_tick}")
 
+        # Axis unit label below X-axis
+        p.setFont(QFont(p.font().family(), 7, QFont.Weight.Bold))
+        p.setPen(QColor(tk.secondary))
+        p.drawText(QRectF(ml, mt + ph + 16, pw, 14), int(Qt.AlignmentFlag.AlignCenter), "Eb / N0 [dB]")
+
         # Shannon Capacity Limit Line at -1.59 dB
         shannon_x = sx(-1.59)
         if plot_rect.left() <= shannon_x <= plot_rect.right():
@@ -2070,16 +3045,16 @@ class BERWaterfallPlotWidget(QWidget):
             p.drawLine(QPointF(shannon_x, mt), QPointF(shannon_x, mt + ph))
             p.setFont(QFont(p.font().family(), 7, QFont.Weight.Bold))
             p.setPen(QColor(tk.error_ink))
-            p.drawText(QRectF(shannon_x + 3, mt + 4, 90, 14), int(Qt.AlignmentFlag.AlignLeft), "Shannon -1.59 dB")
+            p.drawText(QRectF(shannon_x + 3, mt + 4, 95, 14), int(Qt.AlignmentFlag.AlignLeft), "Shannon -1.59 dB")
 
         # Service threshold guidelines: 10^-3 (Voice) and 10^-6 (Data)
         for th_val, th_name in [(1e-3, "Voz (10⁻³)"), (1e-6, "Datos (10⁻⁶)")]:
             y_th = sy(th_val)
             p.setPen(QPen(QColor(tk.warning_ink), 1.0, Qt.PenStyle.DashDotLine))
             p.drawLine(QPointF(ml, y_th), QPointF(ml + pw, y_th))
-            p.setFont(QFont(p.font().family(), 7))
+            p.setFont(QFont(p.font().family(), 6.5, QFont.Weight.Bold))
             p.setPen(QColor(tk.warning_ink))
-            p.drawText(QRectF(ml + pw - 75, y_th - 14, 70, 12), int(Qt.AlignmentFlag.AlignRight), th_name)
+            p.drawText(QRectF(ml + pw - 80, y_th - 14, 75, 12), int(Qt.AlignmentFlag.AlignRight), th_name)
 
         # Draw BER Curves
         for name, (eb_vals, ber_vals, col) in self.curves.items():
@@ -2095,34 +3070,47 @@ class BERWaterfallPlotWidget(QWidget):
                 else:
                     path.lineTo(pt)
             is_active = (self.active_modulation is not None and self.active_modulation.upper() in name.upper())
-            pen_w = 2.4 if is_active else 1.5
+            pen_w = 2.4 if is_active else 1.6
             p.setPen(QPen(col, pen_w))
             p.drawPath(path)
 
-        # Highlight Active Operating Point
+        # Highlight Active Operating Point with glowing halo
         if self.active_eb_n0 is not None and self.active_modulation:
             for name, (eb_vals, ber_vals, col) in self.curves.items():
                 if self.active_modulation.upper() in name.upper():
-                    # Interpolate or find closest
                     closest_idx = min(range(len(eb_vals)), key=lambda k: abs(eb_vals[k] - self.active_eb_n0))
                     pt_x = sx(eb_vals[closest_idx])
                     pt_y = sy(ber_vals[closest_idx])
+                    # Halo
+                    halo_col = QColor(col)
+                    halo_col.setAlpha(45)
+                    p.setBrush(QBrush(halo_col))
+                    p.setPen(QPen(col, 1.2))
+                    p.drawEllipse(QPointF(pt_x, pt_y), 8.0, 8.0)
+                    # Core dot
                     p.setBrush(QBrush(col))
-                    p.setPen(QPen(QColor(tk.card), 2.0))
-                    p.drawEllipse(QPointF(pt_x, pt_y), 5.5, 5.5)
+                    p.setPen(QPen(QColor(tk.card), 1.8))
+                    p.drawEllipse(QPointF(pt_x, pt_y), 4.5, 4.5)
                     break
 
-        # Legend Box (top right)
-        legend_x = self.width() - 110 - 15
-        legend_y = mt + 8
-        p.setFont(QFont(p.font().family(), 7, QFont.Weight.Bold))
-        for i, (name, (_, _, col)) in enumerate(self.curves.items()):
-            ly = legend_y + i * 14
-            p.setPen(Qt.PenStyle.NoPen)
-            p.setBrush(QBrush(col))
-            p.drawRect(QRectF(legend_x, ly + 2, 10, 8))
-            p.setPen(QColor(tk.ink))
-            p.drawText(QRectF(legend_x + 14, ly, 95, 12), int(Qt.AlignmentFlag.AlignLeft), name)
+        # Legend Box (top right inside plot)
+        if self.curves:
+            leg_w = 115.0
+            leg_h = 8 + len(self.curves) * 15
+            legend_x = plot_rect.right() - leg_w - 6
+            legend_y = plot_rect.top() + 6
+            p.setBrush(QBrush(QColor(tk.card)))
+            p.setPen(QPen(QColor(tk.hairline), 0.8))
+            p.drawRoundedRect(QRectF(legend_x, legend_y, leg_w, leg_h), 4.0, 4.0)
+
+            p.setFont(QFont(p.font().family(), 7, QFont.Weight.Bold))
+            for i, (name, (_, _, col)) in enumerate(self.curves.items()):
+                ly = legend_y + 6 + i * 15
+                p.setPen(Qt.PenStyle.NoPen)
+                p.setBrush(QBrush(col))
+                p.drawRoundedRect(QRectF(legend_x + 6, ly + 2, 12, 8), 2.0, 2.0)
+                p.setPen(QColor(tk.ink))
+                p.drawText(QRectF(legend_x + 22, ly, leg_w - 26, 12), int(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter), name)
 
 
 # ---------------------------------------------------------------------------
@@ -2166,22 +3154,41 @@ class SmithChartPlotWidget(QWidget):
     def paintEvent(self, event: Any) -> None:
         p = QPainter(self)
         p.setRenderHint(QPainter.RenderHint.Antialiasing)
+        p.setRenderHint(QPainter.RenderHint.TextAntialiasing)
         tk = current_tokens()
 
-        p.fillRect(self.rect(), QBrush(QColor(tk.card)))
+        w_full, h_full = self.width(), self.height()
+        # Double-bezel outer card framing
+        p.fillRect(QRectF(0, 0, w_full, h_full), QColor(tk.card))
+        p.setPen(QPen(QColor(tk.hairline), 1))
+        p.setBrush(Qt.BrushStyle.NoBrush)
+        p.drawRoundedRect(QRectF(0.5, 0.5, w_full - 1.0, h_full - 1.0), 6.0, 6.0)
 
         # Header Title
-        p.setFont(QFont(p.font().family(), 10, QFont.Weight.Bold))
+        p.setFont(QFont(p.font().family(), 9, QFont.Weight.Bold))
         p.setPen(QColor(tk.ink))
-        p.drawText(12, 20, self.title)
+        p.drawText(QRectF(12, 6, w_full - 24, 22), int(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter), self.title)
 
-        ml, mr, mt, mb = 35, 35, 32, 28
-        w = max(10, self.width() - ml - mr)
-        h = max(10, self.height() - mt - mb)
+        # Info badge at top right
+        zl_actual = self.z_load_norm * self.z0_system
+        sign_str = "+" if zl_actual.imag >= 0 else "-"
+        badge_text = f"Z_L={zl_actual.real:.1f}{sign_str}j{abs(zl_actual.imag):.1f} Ω | |Γ|={self.gamma_mag:.3f} ∠{self.gamma_ang_deg:.1f}° | ROE={self.vswr:.2f}"
+        p.setFont(QFont(p.font().family(), 7.5, QFont.Weight.Bold))
+        bw = 295.0
+        badge_rect = QRectF(w_full - bw - 12, 6, bw, 20)
+        p.setBrush(QBrush(QColor(tk.field)))
+        p.setPen(QPen(QColor(tk.hairline), 1))
+        p.drawRoundedRect(badge_rect, 4.0, 4.0)
+        p.setPen(QColor(tk.accent))
+        p.drawText(badge_rect, int(Qt.AlignmentFlag.AlignCenter), badge_text)
+
+        ml, mr, mt, mb = 35, 35, 34, 28
+        w = max(10, w_full - ml - mr)
+        h = max(10, h_full - mt - mb)
         side = min(w, h)
         cx = ml + w / 2.0
         cy = mt + h / 2.0
-        r_unit = side / 2.0 - 4.0
+        r_unit = side / 2.0 - 6.0
 
         p.fillRect(QRectF(cx - side / 2.0, cy - side / 2.0, side, side), QBrush(QColor(tk.field)))
 
@@ -2195,9 +3202,9 @@ class SmithChartPlotWidget(QWidget):
         p.drawLine(QPointF(cx - r_unit, cy), QPointF(cx + r_unit, cy))
 
         # Constant Resistance Circles: r / (r + 1)
-        # Center in Gamma: (r / (r + 1), 0), Radius: 1 / (r + 1)
         r_values = [0.2, 0.5, 1.0, 2.0, 5.0]
         p.setPen(QPen(QColor(tk.hairline), 0.8, Qt.PenStyle.DotLine))
+        p.setFont(QFont(p.font().family(), 6))
         for r_val in r_values:
             uc = r_val / (r_val + 1.0)
             rho = 1.0 / (r_val + 1.0)
@@ -2206,15 +3213,26 @@ class SmithChartPlotWidget(QWidget):
             radius_px = rho * r_unit
             p.drawEllipse(QPointF(center_x, center_y), radius_px, radius_px)
 
+            # Axis tick label on horizontal diameter
+            u_tick = (r_val - 1.0) / (r_val + 1.0)
+            tx = cx + u_tick * r_unit
+            p.setPen(QColor(tk.secondary))
+            p.drawText(QRectF(tx - 12, cy + 2, 24, 10), int(Qt.AlignmentFlag.AlignCenter), f"{r_val:.1g}")
+            p.setPen(QPen(QColor(tk.hairline), 0.8, Qt.PenStyle.DotLine))
+
+        # Outer edge labels "0" and "∞"
+        p.setPen(QColor(tk.secondary))
+        p.drawText(QRectF(cx - r_unit - 14, cy - 6, 12, 12), int(Qt.AlignmentFlag.AlignCenter), "0")
+        p.drawText(QRectF(cx + r_unit + 2, cy - 6, 12, 12), int(Qt.AlignmentFlag.AlignCenter), "∞")
+
         # Constant Reactance Arcs: x values
-        # Center in Gamma: (1.0, 1 / x), Radius: 1 / |x|
-        # Clipped inside unit circle
         p.save()
         clip_path = QPainterPath()
         clip_path.addEllipse(QPointF(cx, cy), r_unit, r_unit)
         p.setClipPath(clip_path)
 
         x_values = [0.2, 0.5, 1.0, 2.0]
+        p.setPen(QPen(QColor(tk.hairline), 0.7, Qt.PenStyle.DotLine))
         for x_val in x_values:
             for sign in [1.0, -1.0]:
                 x_signed = sign * x_val
@@ -2224,9 +3242,9 @@ class SmithChartPlotWidget(QWidget):
                 p.drawEllipse(QPointF(center_x, center_y), radius_px, radius_px)
         p.restore()
 
-        # Constant VSWR (ROE) Circle: centered at origin with radius |Gamma| * r_unit
+        # Constant VSWR (ROE) Circle
         if self.gamma_mag > 1e-4:
-            p.setPen(QPen(QColor(tk.accent), 1.3, Qt.PenStyle.DashLine))
+            p.setPen(QPen(QColor(tk.accent), 1.4, Qt.PenStyle.DashLine))
             vswr_rad = self.gamma_mag * r_unit
             p.drawEllipse(QPointF(cx, cy), vswr_rad, vswr_rad)
 
@@ -2251,23 +3269,11 @@ class SmithChartPlotWidget(QWidget):
         p.drawEllipse(QPointF(y_u_px, y_v_px), 4.0, 4.0)
 
         # Labels for z_L and y_L
-        p.setFont(QFont(p.font().family(), 8, QFont.Weight.Bold))
+        p.setFont(QFont(p.font().family(), 7.5, QFont.Weight.Bold))
         p.setPen(QColor(tk.error_ink))
         p.drawText(QRectF(u_px + 8, v_px - 8, 40, 16), int(Qt.AlignmentFlag.AlignLeft), "z_L")
         p.setPen(QColor(tk.success_ink))
         p.drawText(QRectF(y_u_px + 8, y_v_px - 8, 40, 16), int(Qt.AlignmentFlag.AlignLeft), "y_L")
-
-        # Info badge
-        zl_actual = self.z_load_norm * self.z0_system
-        sign_str = "+" if zl_actual.imag >= 0 else "-"
-        badge_text = f"Z_L={zl_actual.real:.1f}{sign_str}j{abs(zl_actual.imag):.1f} Ω | |Γ|={self.gamma_mag:.3f} ∠{self.gamma_ang_deg:.1f}° | ROE={self.vswr:.2f}"
-        p.setFont(QFont(p.font().family(), 8, QFont.Weight.Bold))
-        p.setPen(QPen(QColor(tk.hairline), 1))
-        p.setBrush(QBrush(QColor(tk.field)))
-        badge_rect = QRectF(self.width() - 280 - 15, 8, 280, 20)
-        p.drawRoundedRect(badge_rect, 4, 4)
-        p.setPen(QColor(tk.accent))
-        p.drawText(badge_rect, int(Qt.AlignmentFlag.AlignCenter), badge_text)
 
 
 # ---------------------------------------------------------------------------
@@ -2304,18 +3310,37 @@ class LinkBudgetPlotWidget(QWidget):
     def paintEvent(self, event: Any) -> None:
         p = QPainter(self)
         p.setRenderHint(QPainter.RenderHint.Antialiasing)
+        p.setRenderHint(QPainter.RenderHint.TextAntialiasing)
         tk = current_tokens()
 
-        p.fillRect(self.rect(), QBrush(QColor(tk.card)))
+        w_full, h_full = self.width(), self.height()
+        # Double-bezel outer card framing
+        p.fillRect(QRectF(0, 0, w_full, h_full), QColor(tk.card))
+        p.setPen(QPen(QColor(tk.hairline), 1))
+        p.setBrush(Qt.BrushStyle.NoBrush)
+        p.drawRoundedRect(QRectF(0.5, 0.5, w_full - 1.0, h_full - 1.0), 6.0, 6.0)
 
         # Header Title
-        p.setFont(QFont(p.font().family(), 10, QFont.Weight.Bold))
+        p.setFont(QFont(p.font().family(), 9, QFont.Weight.Bold))
         p.setPen(QColor(tk.ink))
-        p.drawText(12, 20, self.title)
+        p.drawText(QRectF(12, 6, w_full - 24, 22), int(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter), self.title)
 
-        ml, mr, mt, mb = 55, 30, 32, 35
-        pw = max(10, self.width() - ml - mr)
-        ph = max(10, self.height() - mt - mb)
+        # Top-right viability status badge
+        status_txt = "VIABLE" if self.fade_margin_db >= 0 else "NO VIABLE"
+        margin_col = QColor(tk.success_ink) if self.fade_margin_db >= 0 else QColor(tk.error_ink)
+        badge_text = f"Estat: {status_txt} | Marge={self.fade_margin_db:+.1f} dB"
+        p.setFont(QFont(p.font().family(), 7.5, QFont.Weight.Bold))
+        bw = 230.0
+        badge_rect = QRectF(w_full - bw - 12, 6, bw, 20)
+        p.setBrush(QBrush(QColor(tk.field)))
+        p.setPen(QPen(QColor(tk.hairline), 1))
+        p.drawRoundedRect(badge_rect, 4.0, 4.0)
+        p.setPen(margin_col)
+        p.drawText(badge_rect, int(Qt.AlignmentFlag.AlignCenter), badge_text)
+
+        ml, mr, mt, mb = 56, 30, 34, 35
+        pw = max(10, w_full - ml - mr)
+        ph = max(10, h_full - mt - mb)
         plot_rect = QRectF(ml, mt, pw, ph)
 
         p.fillRect(plot_rect, QBrush(QColor(tk.field)))
@@ -2335,7 +3360,7 @@ class LinkBudgetPlotWidget(QWidget):
             norm = (dbm - min_p) / max(1.0, max_p - min_p)
             return mt + ph - norm * ph
 
-        # Grid lines
+        # Grid lines and dBm ticks
         p.setFont(QFont(p.font().family(), 7))
         step_grid = 20.0
         start_g = math.ceil(min_p / step_grid) * step_grid
@@ -2345,27 +3370,34 @@ class LinkBudgetPlotWidget(QWidget):
             p.setPen(QPen(QColor(tk.hairline), 0.8, Qt.PenStyle.DotLine))
             p.drawLine(QPointF(ml, y_g), QPointF(ml + pw, y_g))
             p.setPen(QColor(tk.secondary))
-            p.drawText(QRectF(ml - 48, y_g - 7, 44, 14), int(Qt.AlignmentFlag.AlignRight), f"{int(curr_g)} dBm")
+            p.drawText(QRectF(ml - 48, y_g - 7, 44, 14), int(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter), f"{int(curr_g)} dBm")
             curr_g += step_grid
+
+        # 0 dBm reference line
+        y_zero = sy(0.0)
+        if mt <= y_zero <= mt + ph:
+            p.setPen(QPen(QColor(tk.secondary), 0.8, Qt.PenStyle.DashLine))
+            p.drawLine(QPointF(ml, y_zero), QPointF(ml + pw, y_zero))
 
         # Noise Floor guideline
         y_nf = sy(self.noise_floor_dbm)
         p.setPen(QPen(QColor(tk.secondary), 1.0, Qt.PenStyle.DashDotLine))
         p.drawLine(QPointF(ml, y_nf), QPointF(ml + pw, y_nf))
+        p.setFont(QFont(p.font().family(), 6.5))
         p.setPen(QColor(tk.secondary))
-        p.drawText(QRectF(ml + 6, y_nf - 14, 100, 12), int(Qt.AlignmentFlag.AlignLeft), f"N_floor ({self.noise_floor_dbm:.1f} dBm)")
+        p.drawText(QRectF(ml + 6, y_nf - 13, 130, 12), int(Qt.AlignmentFlag.AlignLeft), f"N_floor ({self.noise_floor_dbm:.1f} dBm)")
 
         # Sensitivity guideline
         y_sens = sy(self.sensitivity_dbm)
         p.setPen(QPen(QColor(tk.warning_ink), 1.2, Qt.PenStyle.DashLine))
         p.drawLine(QPointF(ml, y_sens), QPointF(ml + pw, y_sens))
+        p.setFont(QFont(p.font().family(), 6.5, QFont.Weight.Bold))
         p.setPen(QColor(tk.warning_ink))
-        p.drawText(QRectF(ml + 6, y_sens - 14, 100, 12), int(Qt.AlignmentFlag.AlignLeft), f"Sensibilitat ({self.sensitivity_dbm:.1f} dBm)")
+        p.drawText(QRectF(ml + 6, y_sens - 13, 140, 12), int(Qt.AlignmentFlag.AlignLeft), f"Sensibilitat ({self.sensitivity_dbm:.1f} dBm)")
 
         # Stepped waterfall bars
         n_steps = len(self.waterfall_levels)
         col_w = pw / float(n_steps)
-        p.setFont(QFont(p.font().family(), 8, QFont.Weight.Bold))
 
         pts_line: List[QPointF] = []
         for i, (name, dbm_val) in enumerate(self.waterfall_levels):
@@ -2375,19 +3407,22 @@ class LinkBudgetPlotWidget(QWidget):
             pts_line.append(QPointF(center_x, y_val))
 
             # Vertical bar
-            bar_rect = QRectF(center_x - col_w * 0.35, min(y_val, sy(0.0)), col_w * 0.7, abs(y_val - sy(0.0)))
+            bar_y = min(y_val, y_zero)
+            bar_h = max(2.0, abs(y_val - y_zero))
+            bar_rect = QRectF(center_x - col_w * 0.35, bar_y, col_w * 0.7, bar_h)
             b_col = QColor(tk.accent)
             b_col.setAlpha(120)
             p.setBrush(QBrush(b_col))
             p.setPen(QPen(QColor(tk.accent), 1.5))
-            p.drawRoundedRect(bar_rect, 3, 3)
+            p.drawRoundedRect(bar_rect, 3.0, 3.0)
 
             # Value label
+            p.setFont(QFont(p.font().family(), 7.5, QFont.Weight.Bold))
             p.setPen(QColor(tk.ink))
-            p.drawText(QRectF(center_x - 30, y_val - 16, 60, 14), int(Qt.AlignmentFlag.AlignCenter), f"{dbm_val:.1f}")
+            p.drawText(QRectF(center_x - 30, y_val - 15, 60, 14), int(Qt.AlignmentFlag.AlignCenter), f"{dbm_val:.1f}")
 
             # Step name
-            p.setFont(QFont(p.font().family(), 7))
+            p.setFont(QFont(p.font().family(), 6.5))
             p.setPen(QColor(tk.secondary))
             p.drawText(QRectF(center_x - col_w * 0.48, mt + ph + 4, col_w * 0.96, 26), int(Qt.AlignmentFlag.AlignHCenter | Qt.AlignmentFlag.AlignTop), name)
 
@@ -2399,7 +3434,6 @@ class LinkBudgetPlotWidget(QWidget):
         # Fade margin bracket on Rx
         prx_val = next((v for nm, v in self.waterfall_levels if "P_rx" in nm or "Prx" in nm), self.waterfall_levels[-1][1])
         y_prx = sy(prx_val)
-        margin_col = QColor(tk.success_ink) if self.fade_margin_db >= 0 else QColor(tk.error_ink)
         rx_center_x = pts_line[-2].x() if len(pts_line) >= 2 else pts_line[-1].x()
 
         p.setPen(QPen(margin_col, 2.0))
@@ -2407,19 +3441,9 @@ class LinkBudgetPlotWidget(QWidget):
         p.drawLine(QPointF(rx_center_x + 15, y_prx), QPointF(rx_center_x + 25, y_prx))
         p.drawLine(QPointF(rx_center_x + 15, y_sens), QPointF(rx_center_x + 25, y_sens))
 
-        p.setFont(QFont(p.font().family(), 8, QFont.Weight.Bold))
+        p.setFont(QFont(p.font().family(), 7.5, QFont.Weight.Bold))
         p.setPen(margin_col)
         p.drawText(QRectF(rx_center_x + 28, (y_prx + y_sens) / 2.0 - 8, 90, 16), int(Qt.AlignmentFlag.AlignLeft), f"Marge {self.fade_margin_db:+.1f} dB")
-
-        # Info badge
-        status_txt = "VIABLE" if self.fade_margin_db >= 0 else "NO VIABLE"
-        badge_text = f"Estat: {status_txt} | Marge de Desvaniment={self.fade_margin_db:+.1f} dB"
-        p.setPen(QPen(QColor(tk.hairline), 1))
-        p.setBrush(QBrush(QColor(tk.field)))
-        badge_rect = QRectF(self.width() - 260 - 15, 8, 260, 20)
-        p.drawRoundedRect(badge_rect, 4, 4)
-        p.setPen(margin_col)
-        p.drawText(badge_rect, int(Qt.AlignmentFlag.AlignCenter), badge_text)
 
 
 # ---------------------------------------------------------------------------
@@ -2452,27 +3476,63 @@ def export_constellation_svg(
         return cy - (q_val / scale_val) * (side / 2.0)
 
     r_unit = (1.0 / scale_val) * (side / 2.0)
+    plot_x = cx - side / 2.0
+    plot_y = cy - side / 2.0
+
+    badge_txt = f"{modulation_kind} | Eb/N0={eb_n0_db:.1f} dB"
+    if pb_theoretical > 0:
+        badge_txt += f" | Pb={pb_theoretical:.2e}"
+    bw = 210 if pb_theoretical > 0 else 150
+    badge_x = width - bw - 12
 
     svg = [
         f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} {height}" width="{width}" height="{height}" style="background:#1e1e24; font-family:sans-serif;">',
-        f'<text x="12" y="22" fill="#e8eaed" font-size="12" font-weight="bold">Constel·lació I/Q: {modulation_kind} (Eb/N0={eb_n0_db:.1f} dB)</text>',
-        f'<rect x="{cx - side/2.0:.1f}" y="{cy - side/2.0:.1f}" width="{side:.1f}" height="{side:.1f}" fill="#16161a" stroke="#3c4043" stroke-width="1"/>',
-        f'<line x1="{cx - side/2.0:.1f}" y1="{cy:.1f}" x2="{cx + side/2.0:.1f}" y2="{cy:.1f}" stroke="#5f6368" stroke-dasharray="3,3"/>',
-        f'<line x1="{cx:.1f}" y1="{cy - side/2.0:.1f}" x2="{cx:.1f}" y2="{cy + side/2.0:.1f}" stroke="#5f6368" stroke-dasharray="3,3"/>',
+        f'<rect x="0.5" y="0.5" width="{width - 1}" height="{height - 1}" rx="6" ry="6" fill="#1e1e24" stroke="#3c4043" stroke-width="1"/>',
+        f'<text x="12" y="22" fill="#e8eaed" font-size="11" font-weight="bold">Constel·lació I/Q: {modulation_kind}</text>',
+        f'<rect x="{badge_x}" y="8" width="{bw}" height="20" rx="4" ry="4" fill="#16161a" stroke="#3c4043" stroke-width="1"/>',
+        f'<text x="{badge_x + bw/2.0:.1f}" y="22" fill="#1a73e8" font-size="9" font-weight="bold" text-anchor="middle">{badge_txt}</text>',
+        f'<rect x="{plot_x:.1f}" y="{plot_y:.1f}" width="{side:.1f}" height="{side:.1f}" fill="#16161a" stroke="#3c4043" stroke-width="1"/>',
+        f'<line x1="{plot_x:.1f}" y1="{cy:.1f}" x2="{plot_x + side:.1f}" y2="{cy:.1f}" stroke="#5f6368" stroke-dasharray="3,3"/>',
+        f'<line x1="{cx:.1f}" y1="{plot_y:.1f}" x2="{cx:.1f}" y2="{plot_y + side:.1f}" stroke="#5f6368" stroke-dasharray="3,3"/>',
         f'<circle cx="{cx:.1f}" cy="{cy:.1f}" r="{r_unit:.1f}" fill="none" stroke="#3c4043" stroke-dasharray="2,2"/>',
     ]
 
-    # Noisy points
+    for tick_val in (-1.0, -0.5, 0.5, 1.0):
+        if abs(tick_val) <= scale_val:
+            tx = sx(tick_val)
+            ty = sy(tick_val)
+            svg.append(f'<line x1="{tx:.1f}" y1="{cy - 3:.1f}" x2="{tx:.1f}" y2="{cy + 3:.1f}" stroke="#5f6368"/>')
+            svg.append(f'<text x="{tx:.1f}" y="{cy + 13:.1f}" fill="#9aa0a6" font-size="8" text-anchor="middle">{tick_val:+.1f}</text>')
+            svg.append(f'<line x1="{cx - 3:.1f}" y1="{ty:.1f}" x2="{cx + 3:.1f}" y2="{ty:.1f}" stroke="#5f6368"/>')
+            svg.append(f'<text x="{cx + 6:.1f}" y="{ty + 3:.1f}" fill="#9aa0a6" font-size="8" text-anchor="start">{tick_val:+.1f}</text>')
+
+    svg.append(f'<text x="{plot_x + side - 6:.1f}" y="{cy - 6:.1f}" fill="#9aa0a6" font-size="9" font-weight="bold" text-anchor="end">I</text>')
+    svg.append(f'<text x="{cx + 6:.1f}" y="{plot_y + 14:.1f}" fill="#9aa0a6" font-size="9" font-weight="bold" text-anchor="start">Q</text>')
+
+    mod_up = modulation_kind.upper()
+    if "8-PSK" in mod_up or "PSK8" in mod_up:
+        for k in range(8):
+            ang = (2 * k + 1) * math.pi / 8.0
+            rx = cx + math.cos(ang) * (side / 2.0)
+            ry = cy - math.sin(ang) * (side / 2.0)
+            svg.append(f'<line x1="{cx:.1f}" y1="{cy:.1f}" x2="{rx:.1f}" y2="{ry:.1f}" stroke="#3c4043" stroke-dasharray="4,2"/>')
+    elif "16-QAM" in mod_up or "QAM16" in mod_up:
+        norm16 = 1.0 / math.sqrt(10.0)
+        for b_val in [-2.0 * norm16, 2.0 * norm16]:
+            bx = sx(b_val)
+            by = sy(b_val)
+            svg.append(f'<line x1="{bx:.1f}" y1="{plot_y:.1f}" x2="{bx:.1f}" y2="{plot_y + side:.1f}" stroke="#3c4043" stroke-dasharray="3,2"/>')
+            svg.append(f'<line x1="{plot_x:.1f}" y1="{by:.1f}" x2="{plot_x + side:.1f}" y2="{by:.1f}" stroke="#3c4043" stroke-dasharray="3,2"/>')
+
     for i_val, q_val in noisy_points:
         px, py = sx(i_val), sy(q_val)
-        if cx - side / 2.0 <= px <= cx + side / 2.0 and cy - side / 2.0 <= py <= cy + side / 2.0:
-            svg.append(f'<circle cx="{px:.1f}" cy="{py:.1f}" r="2" fill="#1a73e8" fill-opacity="0.45"/>')
+        if plot_x <= px <= plot_x + side and plot_y <= py <= plot_y + side:
+            svg.append(f'<circle cx="{px:.1f}" cy="{py:.1f}" r="2.2" fill="#1a73e8" fill-opacity="0.45"/>')
 
-    # Ideal points
     for bits, i_val, q_val in ideal_points:
         px, py = sx(i_val), sy(q_val)
-        svg.append(f'<circle cx="{px:.1f}" cy="{py:.1f}" r="4.5" fill="#ea4335" stroke="#ffffff" stroke-width="1"/>')
-        ox = 6 if i_val >= 0 else -24
+        svg.append(f'<circle cx="{px:.1f}" cy="{py:.1f}" r="4.5" fill="#ea4335" stroke="#ffffff" stroke-width="1.2"/>')
+        ox = 7 if i_val >= 0 else -24
         oy = -6 if q_val >= 0 else 14
         svg.append(f'<text x="{px + ox:.1f}" y="{py + oy:.1f}" fill="#ffffff" font-size="9" font-weight="bold">{bits}</text>')
 
@@ -2489,7 +3549,7 @@ def export_eye_diagram_svg(
     height: int = 250,
 ) -> str:
     """Generate standalone vector SVG for baseband Eye Diagram."""
-    ml, mr, mt, mb = 45, 30, 32, 28
+    ml, mr, mt, mb = 52, 25, 34, 28
     pw, ph = width - ml - mr, height - mt - mb
     if not traces or not t_trace:
         return f'<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="{height}"><text x="20" y="30" fill="#999">Sin trazas</text></svg>'
@@ -2503,17 +3563,48 @@ def export_eye_diagram_svg(
     def sy(v_val: float) -> float:
         return mt + ph / 2.0 - (v_val / max_v) * (ph / 2.0)
 
+    bw = 220
+    badge_x = width - bw - 12
+    badge_txt = f"α={alpha:.2f} | Apertura={eye_height * 100:.1f}%"
+
     svg = [
         f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} {height}" width="{width}" height="{height}" style="background:#1e1e24; font-family:sans-serif;">',
-        f'<text x="12" y="20" fill="#e8eaed" font-size="12" font-weight="bold">Diagrama de Ojo (α={alpha:.2f}, Apertura={eye_height*100:.1f}%)</text>',
+        f'<rect x="0.5" y="0.5" width="{width - 1}" height="{height - 1}" rx="6" ry="6" fill="#1e1e24" stroke="#3c4043" stroke-width="1"/>',
+        '<text x="12" y="22" fill="#e8eaed" font-size="11" font-weight="bold">Diagrama de Ojo (Eye Diagram)</text>',
+        f'<rect x="{badge_x}" y="8" width="{bw}" height="20" rx="4" ry="4" fill="#16161a" stroke="#3c4043" stroke-width="1"/>',
+        f'<text x="{badge_x + bw/2.0:.1f}" y="22" fill="#1a73e8" font-size="9" font-weight="bold" text-anchor="middle">{badge_txt}</text>',
         f'<rect x="{ml}" y="{mt}" width="{pw}" height="{ph}" fill="#16161a" stroke="#3c4043" stroke-width="1"/>',
-        f'<line x1="{ml}" y1="{sy(0.0):.1f}" x2="{ml + pw}" y2="{sy(0.0):.1f}" stroke="#5f6368" stroke-dasharray="3,3"/>',
-        f'<line x1="{sx(0.0):.1f}" y1="{mt}" x2="{sx(0.0):.1f}" y2="{mt + ph}" stroke="#ea4335" stroke-dasharray="3,3"/>',
     ]
+
+    for v_tick in (1.0, 0.5, 0.0, -0.5, -1.0):
+        yp = sy(v_tick)
+        svg.append(f'<line x1="{ml}" y1="{yp:.1f}" x2="{ml + pw}" y2="{yp:.1f}" stroke="#3c4043" stroke-dasharray="2,2"/>')
+        svg.append(f'<text x="{ml - 8}" y="{yp + 3:.1f}" fill="#9aa0a6" font-size="8" text-anchor="end">{v_tick:+.1f}</text>')
+
+    labels_x = ["-Tb", "-Tb/2", "0", "+Tb/2", "+Tb"]
+    for i in range(5):
+        t_val = min_t + i * (max_t - min_t) / 4.0
+        xp = sx(t_val)
+        svg.append(f'<line x1="{xp:.1f}" y1="{mt}" x2="{xp:.1f}" y2="{mt + ph}" stroke="#3c4043" stroke-dasharray="2,2"/>')
+        lbl = labels_x[i] if i < len(labels_x) else f"{t_val:.1f}"
+        svg.append(f'<text x="{xp:.1f}" y="{mt + ph + 15:.1f}" fill="#9aa0a6" font-size="8" text-anchor="middle">{lbl}</text>')
+
+    svg.append(f'<line x1="{ml}" y1="{sy(0.0):.1f}" x2="{ml + pw}" y2="{sy(0.0):.1f}" stroke="#5f6368" stroke-dasharray="3,3"/>')
+
+    x_mid = sx(0.0)
+    svg.append(f'<line x1="{x_mid:.1f}" y1="{mt}" x2="{x_mid:.1f}" y2="{mt + ph}" stroke="#ea4335" stroke-dasharray="3,3"/>')
 
     for tr in traces:
         pts = " ".join(f"{sx(t):.1f},{sy(v):.1f}" for t, v in zip(t_trace, tr))
-        svg.append(f'<polyline points="{pts}" fill="none" stroke="#1a73e8" stroke-width="1.2" stroke-opacity="0.35"/>')
+        svg.append(f'<polyline points="{pts}" fill="none" stroke="#1a73e8" stroke-width="1.3" stroke-opacity="0.35"/>')
+
+    half_h = eye_height / 2.0
+    y_top = sy(half_h)
+    y_bot = sy(-half_h)
+    svg.append(f'<line x1="{x_mid + 8:.1f}" y1="{y_top:.1f}" x2="{x_mid + 8:.1f}" y2="{y_bot:.1f}" stroke="#0f9d58" stroke-width="2"/>')
+    svg.append(f'<line x1="{x_mid + 4:.1f}" y1="{y_top:.1f}" x2="{x_mid + 12:.1f}" y2="{y_top:.1f}" stroke="#0f9d58" stroke-width="2"/>')
+    svg.append(f'<line x1="{x_mid + 4:.1f}" y1="{y_bot:.1f}" x2="{x_mid + 12:.1f}" y2="{y_bot:.1f}" stroke="#0f9d58" stroke-width="2"/>')
+    svg.append(f'<text x="{x_mid + 16:.1f}" y="{(y_top + y_bot)/2.0 + 4:.1f}" fill="#0f9d58" font-size="8" font-weight="bold">Apertura: {eye_height:.2f}</text>')
 
     svg.append("</svg>")
     return "\n".join(svg)
@@ -2525,7 +3616,7 @@ def export_ber_waterfall_svg(
     height: int = 300,
 ) -> str:
     """Generate standalone vector SVG for BER waterfall logarithmic curves."""
-    ml, mr, mt, mb = 55, 30, 32, 30
+    ml, mr, mt, mb = 56, 25, 34, 32
     pw, ph = width - ml - mr, height - mt - mb
     min_eb, max_eb = -2.0, 16.0
     min_log, max_log = -8.0, 0.0
@@ -2541,25 +3632,48 @@ def export_ber_waterfall_svg(
 
     svg = [
         f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} {height}" width="{width}" height="{height}" style="background:#1e1e24; font-family:sans-serif;">',
-        '<text x="12" y="20" fill="#e8eaed" font-size="12" font-weight="bold">Curvas de Cascada BER (Waterfall)</text>',
+        f'<rect x="0.5" y="0.5" width="{width - 1}" height="{height - 1}" rx="6" ry="6" fill="#1e1e24" stroke="#3c4043" stroke-width="1"/>',
+        '<text x="12" y="22" fill="#e8eaed" font-size="11" font-weight="bold">Curvas de Cascada BER (Waterfall)</text>',
         f'<rect x="{ml}" y="{mt}" width="{pw}" height="{ph}" fill="#16161a" stroke="#3c4043" stroke-width="1"/>',
     ]
 
-    # Grid
     for exp in range(int(min_log), int(max_log) + 1):
         y_pos = mt + ph - (exp - min_log) / (max_log - min_log) * ph
         svg.append(f'<line x1="{ml}" y1="{y_pos:.1f}" x2="{ml + pw}" y2="{y_pos:.1f}" stroke="#3c4043" stroke-dasharray="2,2"/>')
-        svg.append(f'<text x="{ml - 8}" y="{y_pos + 4:.1f}" fill="#9aa0a6" font-size="9" text-anchor="end">10^{exp}</text>')
+        lbl = f"10^{exp}" if exp != 0 else "1.0"
+        svg.append(f'<text x="{ml - 8}" y="{y_pos + 3:.1f}" fill="#9aa0a6" font-size="8" text-anchor="end">{lbl}</text>')
 
-    # Shannon limit
+    for e_tick in range(int(min_eb), int(max_eb) + 1, 2):
+        x_pos = sx(float(e_tick))
+        svg.append(f'<line x1="{x_pos:.1f}" y1="{mt}" x2="{x_pos:.1f}" y2="{mt + ph}" stroke="#3c4043" stroke-dasharray="2,2"/>')
+        svg.append(f'<text x="{x_pos:.1f}" y="{mt + ph + 13:.1f}" fill="#9aa0a6" font-size="8" text-anchor="middle">{e_tick}</text>')
+
+    svg.append(f'<text x="{ml + pw/2.0:.1f}" y="{mt + ph + 26:.1f}" fill="#9aa0a6" font-size="8" font-weight="bold" text-anchor="middle">Eb / N0 [dB]</text>')
+
     shannon_x = sx(-1.59)
     if ml <= shannon_x <= ml + pw:
-        svg.append(f'<line x1="{shannon_x:.1f}" y1="{mt}" x2="{shannon_x:.1f}" y2="{mt + ph}" stroke="#ea4335" stroke-dasharray="4,3"/>')
+        svg.append(f'<line x1="{shannon_x:.1f}" y1="{mt}" x2="{shannon_x:.1f}" y2="{mt + ph}" stroke="#ea4335" stroke-dasharray="4,3" stroke-width="1.5"/>')
         svg.append(f'<text x="{shannon_x + 4:.1f}" y="{mt + 14}" fill="#ea4335" font-size="8" font-weight="bold">Shannon -1.59 dB</text>')
+
+    for th_val, th_name in [(1e-3, "Voz (10⁻³)"), (1e-6, "Datos (10⁻⁶)")]:
+        y_th = sy(th_val)
+        svg.append(f'<line x1="{ml}" y1="{y_th:.1f}" x2="{ml + pw}" y2="{y_th:.1f}" stroke="#f4b400" stroke-dasharray="4,2"/>')
+        svg.append(f'<text x="{ml + pw - 6}" y="{y_th - 4:.1f}" fill="#f4b400" font-size="7" font-weight="bold" text-anchor="end">{th_name}</text>')
 
     for name, (eb_vals, ber_vals, hex_col) in curves.items():
         pts = " ".join(f"{sx(e):.1f},{sy(b):.1f}" for e, b in zip(eb_vals, ber_vals) if min_eb <= e <= max_eb)
         svg.append(f'<polyline points="{pts}" fill="none" stroke="{hex_col}" stroke-width="2"/>')
+
+    if curves:
+        leg_w = 110
+        leg_h = 8 + len(curves) * 14
+        leg_x = ml + pw - leg_w - 6
+        leg_y = mt + 6
+        svg.append(f'<rect x="{leg_x}" y="{leg_y}" width="{leg_w}" height="{leg_h}" rx="4" ry="4" fill="#1e1e24" stroke="#3c4043" stroke-width="1"/>')
+        for i, (name, (_, _, hex_col)) in enumerate(curves.items()):
+            ly = leg_y + 8 + i * 14
+            svg.append(f'<rect x="{leg_x + 6}" y="{ly - 5}" width="10" height="6" rx="1" ry="1" fill="{hex_col}"/>')
+            svg.append(f'<text x="{leg_x + 20}" y="{ly}" fill="#e8eaed" font-size="8" font-weight="bold">{name}</text>')
 
     svg.append("</svg>")
     return "\n".join(svg)
@@ -2572,33 +3686,48 @@ def export_smith_chart_svg(
     height: int = 400,
 ) -> str:
     """Generate standalone vector SVG for Smith Chart and load reflection."""
-    ml, mr, mt, mb = 30, 30, 30, 30
+    ml, mr, mt, mb = 35, 35, 34, 28
     w, h = width - ml - mr, height - mt - mb
     side = min(w, h)
     cx, cy = ml + w / 2.0, mt + h / 2.0
-    r_unit = side / 2.0 - 4.0
+    r_unit = side / 2.0 - 6.0
 
-    gamma = (z_load_norm - 1.0) / (z_load_norm + 1.0)
+    gamma = (z_load_norm - 1.0) / (z_load_norm + 1.0) if abs(z_load_norm + 1.0) > 1e-12 else complex(1.0, 0.0)
     mag_g = min(1.0, abs(gamma))
+    vswr = (1.0 + mag_g) / max(1e-4, 1.0 - mag_g) if mag_g < 0.9999 else 99.9
+
     u_px = cx + gamma.real * r_unit
     v_px = cy - gamma.imag * r_unit
 
+    zl_actual = z_load_norm * z0
+    sign_str = "+" if zl_actual.imag >= 0 else "-"
+    badge_txt = f"Z_L={zl_actual.real:.1f}{sign_str}j{abs(zl_actual.imag):.1f} Ω | |Γ|={mag_g:.3f} | ROE={vswr:.2f}"
+    bw = 270
+    badge_x = width - bw - 12
+
     svg = [
         f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} {height}" width="{width}" height="{height}" style="background:#1e1e24; font-family:sans-serif;">',
-        f'<text x="12" y="20" fill="#e8eaed" font-size="12" font-weight="bold">Carta de Smith (|Γ|={mag_g:.3f})</text>',
-        f'<circle cx="{cx:.1f}" cy="{cy:.1f}" r="{r_unit:.1f}" fill="#16161a" stroke="#3c4043" stroke-width="1.5"/>',
+        f'<rect x="0.5" y="0.5" width="{width - 1}" height="{height - 1}" rx="6" ry="6" fill="#1e1e24" stroke="#3c4043" stroke-width="1"/>',
+        '<text x="12" y="22" fill="#e8eaed" font-size="11" font-weight="bold">Carta de Smith (Líneas de Transmisión)</text>',
+        f'<rect x="{badge_x}" y="8" width="{bw}" height="20" rx="4" ry="4" fill="#16161a" stroke="#3c4043" stroke-width="1"/>',
+        f'<text x="{badge_x + bw/2.0:.1f}" y="22" fill="#1a73e8" font-size="9" font-weight="bold" text-anchor="middle">{badge_txt}</text>',
+        f'<rect x="{cx - side/2.0:.1f}" y="{cy - side/2.0:.1f}" width="{side:.1f}" height="{side:.1f}" fill="#16161a" stroke="#3c4043" stroke-width="1"/>',
+        f'<defs><clipPath id="smith-clip"><circle cx="{cx:.1f}" cy="{cy:.1f}" r="{r_unit:.1f}"/></clipPath></defs>',
+        f'<circle cx="{cx:.1f}" cy="{cy:.1f}" r="{r_unit:.1f}" fill="none" stroke="#3c4043" stroke-width="1.5"/>',
         f'<line x1="{cx - r_unit:.1f}" y1="{cy:.1f}" x2="{cx + r_unit:.1f}" y2="{cy:.1f}" stroke="#5f6368"/>',
     ]
 
-    svg.append(f'<defs><clipPath id="smith-clip"><circle cx="{cx:.1f}" cy="{cy:.1f}" r="{r_unit:.1f}"/></clipPath></defs>')
-
-    # Constant resistance circles
-    for r_val in [0.2, 0.5, 1.0, 2.0]:
+    r_values = [0.2, 0.5, 1.0, 2.0, 5.0]
+    for r_val in r_values:
         uc = r_val / (r_val + 1.0)
         rho = 1.0 / (r_val + 1.0)
         svg.append(f'<circle cx="{cx + uc * r_unit:.1f}" cy="{cy:.1f}" r="{rho * r_unit:.1f}" fill="none" stroke="#3c4043" stroke-dasharray="2,2"/>')
+        u_tick = (r_val - 1.0) / (r_val + 1.0)
+        tx = cx + u_tick * r_unit
+        svg.append(f'<text x="{tx:.1f}" y="{cy - 3:.1f}" fill="#9aa0a6" font-size="7" text-anchor="middle">{r_val}</text>')
 
-    # Constant reactance arcs clipped inside unit circle
+    svg.append(f'<text x="{cx + r_unit - 3:.1f}" y="{cy - 3:.1f}" fill="#9aa0a6" font-size="8" text-anchor="end">∞</text>')
+
     for x_val in [0.2, 0.5, 1.0, 2.0]:
         for sign in (1.0, -1.0):
             x_signed = sign * x_val
@@ -2607,20 +3736,18 @@ def export_smith_chart_svg(
             rad_px = (1.0 / abs(x_signed)) * r_unit
             svg.append(f'<circle cx="{c_x:.1f}" cy="{c_y:.1f}" r="{rad_px:.1f}" fill="none" stroke="#3c4043" stroke-dasharray="2,2" clip-path="url(#smith-clip)"/>')
 
-    # VSWR circle
     if mag_g > 1e-4:
         svg.append(f'<circle cx="{cx:.1f}" cy="{cy:.1f}" r="{mag_g * r_unit:.1f}" fill="none" stroke="#1a73e8" stroke-dasharray="4,3"/>')
 
-    # Vector and marker for z_L
-    svg.append(f'<line x1="{cx:.1f}" y1="{cy:.1f}" x2="{u_px:.1f}" y2="{v_px:.1f}" stroke="#ea4335" stroke-width="2"/>')
-    svg.append(f'<circle cx="{u_px:.1f}" cy="{v_px:.1f}" r="4.5" fill="#ea4335" stroke="#ffffff" stroke-width="1"/>')
-    svg.append(f'<text x="{u_px + 7:.1f}" y="{v_px - 4:.1f}" fill="#ffffff" font-size="10" font-weight="bold">z_L</text>')
+    svg.append(f'<line x1="{cx:.1f}" y1="{cy:.1f}" x2="{u_px:.1f}" y2="{v_px:.1f}" stroke="#ea4335" stroke-width="1.8"/>')
+    svg.append(f'<circle cx="{u_px:.1f}" cy="{v_px:.1f}" r="4.5" fill="#ea4335" stroke="#1e1e24" stroke-width="1.5"/>')
+    svg.append(f'<text x="{u_px + 8:.1f}" y="{v_px - 4:.1f}" fill="#ea4335" font-size="9" font-weight="bold">z_L</text>')
 
-    # Admittance marker y_L
     y_u_px = cx - gamma.real * r_unit
     y_v_px = cy + gamma.imag * r_unit
-    svg.append(f'<circle cx="{y_u_px:.1f}" cy="{y_v_px:.1f}" r="4" fill="#0f9d58" stroke="#ffffff" stroke-width="1"/>')
-    svg.append(f'<text x="{y_u_px + 7:.1f}" y="{y_v_px - 4:.1f}" fill="#0f9d58" font-size="10" font-weight="bold">y_L</text>')
+    svg.append(f'<circle cx="{y_u_px:.1f}" cy="{y_v_px:.1f}" r="4" fill="#0f9d58" stroke="#1e1e24" stroke-width="1.2"/>')
+    svg.append(f'<text x="{y_u_px + 8:.1f}" y="{y_v_px - 4:.1f}" fill="#0f9d58" font-size="9" font-weight="bold">y_L</text>')
+
     svg.append("</svg>")
     return "\n".join(svg)
 
@@ -2632,38 +3759,87 @@ def export_link_budget_svg(
     height: int = 250,
 ) -> str:
     """Generate standalone vector SVG for Link Budget stepped waterfall."""
-    ml, mr, mt, mb = 55, 30, 32, 35
+    ml, mr, mt, mb = 56, 30, 34, 35
     pw, ph = width - ml - mr, height - mt - mb
     if not waterfall_levels:
         return f'<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="{height}"><text x="20" y="30" fill="#999">Sin datos</text></svg>'
 
     vals = [v for _, v in waterfall_levels]
-    min_p, max_p = min(vals) - 10.0, max(vals) + 10.0
+    noise_floor_dbm = -110.0
+    prx_val = next((v for nm, v in waterfall_levels if "P_rx" in nm or "Prx" in nm), waterfall_levels[-1][1])
+    sensitivity_dbm = prx_val - fade_margin_db if abs(fade_margin_db) > 1e-4 else -95.0
+
+    all_vals = vals + [noise_floor_dbm, sensitivity_dbm]
+    min_p, max_p = min(all_vals) - 10.0, max(all_vals) + 10.0
 
     def sy(dbm: float) -> float:
         norm = (dbm - min_p) / max(1.0, max_p - min_p)
         return mt + ph - norm * ph
 
+    is_viable = fade_margin_db >= 0
+    status_txt = "VIABLE" if is_viable else "NO VIABLE"
+    status_col = "#0f9d58" if is_viable else "#ea4335"
+    badge_txt = f"Estat: {status_txt} | Marge={fade_margin_db:+.1f} dB"
+    bw = 230
+    badge_x = width - bw - 12
+
     svg = [
         f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} {height}" width="{width}" height="{height}" style="background:#1e1e24; font-family:sans-serif;">',
-        f'<text x="12" y="20" fill="#e8eaed" font-size="12" font-weight="bold">Balanç d\'Enllaç (Marge: {fade_margin_db:+.1f} dB)</text>',
+        f'<rect x="0.5" y="0.5" width="{width - 1}" height="{height - 1}" rx="6" ry="6" fill="#1e1e24" stroke="#3c4043" stroke-width="1"/>',
+        '<text x="12" y="22" fill="#e8eaed" font-size="11" font-weight="bold">Balanç d\'Enllaç (Cascada de Potències)</text>',
+        f'<rect x="{badge_x}" y="8" width="{bw}" height="20" rx="4" ry="4" fill="#16161a" stroke="#3c4043" stroke-width="1"/>',
+        f'<text x="{badge_x + bw/2.0:.1f}" y="22" fill="{status_col}" font-size="9" font-weight="bold" text-anchor="middle">{badge_txt}</text>',
         f'<rect x="{ml}" y="{mt}" width="{pw}" height="{ph}" fill="#16161a" stroke="#3c4043" stroke-width="1"/>',
     ]
 
-    col_w = pw / float(len(waterfall_levels))
+    step_grid = 20.0
+    start_g = math.ceil(min_p / step_grid) * step_grid
+    curr_g = start_g
+    while curr_g <= max_p:
+        yg = sy(curr_g)
+        svg.append(f'<line x1="{ml}" y1="{yg:.1f}" x2="{ml + pw}" y2="{yg:.1f}" stroke="#3c4043" stroke-dasharray="2,2"/>')
+        svg.append(f'<text x="{ml - 8}" y="{yg + 3:.1f}" fill="#9aa0a6" font-size="8" text-anchor="end">{int(curr_g)} dBm</text>')
+        curr_g += step_grid
+
     y_zero = sy(0.0)
-    svg.append(f'<line x1="{ml}" y1="{y_zero:.1f}" x2="{ml + pw}" y2="{y_zero:.1f}" stroke="#5f6368" stroke-dasharray="3,3"/>')
+    if mt <= y_zero <= mt + ph:
+        svg.append(f'<line x1="{ml}" y1="{y_zero:.1f}" x2="{ml + pw}" y2="{y_zero:.1f}" stroke="#5f6368" stroke-dasharray="3,3"/>')
+
+    y_nf = sy(noise_floor_dbm)
+    svg.append(f'<line x1="{ml}" y1="{y_nf:.1f}" x2="{ml + pw}" y2="{y_nf:.1f}" stroke="#5f6368" stroke-dasharray="4,2"/>')
+    svg.append(f'<text x="{ml + 6}" y="{y_nf - 4:.1f}" fill="#9aa0a6" font-size="7">N_floor ({noise_floor_dbm:.1f} dBm)</text>')
+
+    y_sens = sy(sensitivity_dbm)
+    svg.append(f'<line x1="{ml}" y1="{y_sens:.1f}" x2="{ml + pw}" y2="{y_sens:.1f}" stroke="#f4b400" stroke-dasharray="4,2"/>')
+    svg.append(f'<text x="{ml + 6}" y="{y_sens - 4:.1f}" fill="#f4b400" font-size="7" font-weight="bold">Sensibilitat ({sensitivity_dbm:.1f} dBm)</text>')
+
+    n_steps = len(waterfall_levels)
+    col_w = pw / float(n_steps)
+    pts_line = []
 
     for i, (name, dbm_val) in enumerate(waterfall_levels):
         center_x = ml + (i + 0.5) * col_w
         y_val = sy(dbm_val)
+        pts_line.append((center_x, y_val))
         by = min(y_val, y_zero)
-        bh = max(1.0, abs(y_val - y_zero))
-        svg.append(f'<rect x="{center_x - col_w*0.35:.1f}" y="{by:.1f}" width="{col_w*0.7:.1f}" height="{bh:.1f}" fill="#1a73e8" fill-opacity="0.5" stroke="#1a73e8"/>')
-        svg.append(f'<text x="{center_x:.1f}" y="{y_val - 5:.1f}" fill="#ffffff" font-size="9" font-weight="bold" text-anchor="middle">{dbm_val:.1f}</text>')
-        # Render step name under each bar
+        bh = max(2.0, abs(y_val - y_zero))
+        bar_w = col_w * 0.7
+        svg.append(f'<rect x="{center_x - bar_w/2.0:.1f}" y="{by:.1f}" width="{bar_w:.1f}" height="{bh:.1f}" rx="3" ry="3" fill="#1a73e8" fill-opacity="0.45" stroke="#1a73e8" stroke-width="1.5"/>')
+        svg.append(f'<text x="{center_x:.1f}" y="{y_val - 6:.1f}" fill="#ffffff" font-size="8" font-weight="bold" text-anchor="middle">{dbm_val:.1f}</text>')
         short_name = name.split("(")[0].strip()
         svg.append(f'<text x="{center_x:.1f}" y="{mt + ph + 16:.1f}" fill="#9aa0a6" font-size="8" text-anchor="middle">{short_name}</text>')
 
+    if len(pts_line) > 1:
+        line_pts = " ".join(f"{x:.1f},{y:.1f}" for x, y in pts_line)
+        svg.append(f'<polyline points="{line_pts}" fill="none" stroke="#1a73e8" stroke-width="2"/>')
+
+    y_prx = sy(prx_val)
+    rx_center_x = pts_line[-2][0] if len(pts_line) >= 2 else pts_line[-1][0]
+    svg.append(f'<line x1="{rx_center_x + 20:.1f}" y1="{y_prx:.1f}" x2="{rx_center_x + 20:.1f}" y2="{y_sens:.1f}" stroke="{status_col}" stroke-width="2"/>')
+    svg.append(f'<line x1="{rx_center_x + 15:.1f}" y1="{y_prx:.1f}" x2="{rx_center_x + 25:.1f}" y2="{y_prx:.1f}" stroke="{status_col}" stroke-width="2"/>')
+    svg.append(f'<line x1="{rx_center_x + 15:.1f}" y1="{y_sens:.1f}" x2="{rx_center_x + 25:.1f}" y2="{y_sens:.1f}" stroke="{status_col}" stroke-width="2"/>')
+    svg.append(f'<text x="{rx_center_x + 28:.1f}" y="{(y_prx + y_sens)/2.0 + 4:.1f}" fill="{status_col}" font-size="8" font-weight="bold">Marge {fade_margin_db:+.1f} dB</text>')
+
     svg.append("</svg>")
     return "\n".join(svg)
+
