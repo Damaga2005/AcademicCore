@@ -386,20 +386,21 @@ python -m pytest tests/test_signals_domain_core.py tests/test_signals_inverse_re
 ============================= test session starts =============================
 platform win32 -- Python 3.14.6, pytest-9.1.1, pluggy-1.6.0
 PySide6 6.11.1 -- Qt runtime 6.11.1 -- Qt compiled 6.11.1
-
+```
 tests\test_signals_service.py .........                                  [  8%]
-tests\test_signals_trs.py ..........                                     [ 18%]
-tests\test_signals_domain_core.py ...........                            [ 28%]
-tests\test_signals_exam_acceptance.py ........................           [ 51%]
-tests\test_signals_inverse_read_and_lti.py ..........                    [ 60%]
-tests\test_signals_multirate_quantize_stft.py ........                   [ 68%]
-tests\test_signals_calculators_dtmf_welch.py ........................    [ 91%]
-tests\test_signals_transfer_function_and_ui.py .........                 [100%]
+tests\test_signals_trs.py ..........                                     [ 16%]
+tests\test_signals_domain_core.py ...........                            [ 25%]
+tests\test_signals_exam_acceptance.py ........................           [ 45%]
+tests\test_signals_inverse_read_and_lti.py ..........                    [ 53%]
+tests\test_signals_multirate_quantize_stft.py ........                   [ 60%]
+tests\test_signals_calculators_dtmf_welch.py ........................    [ 80%]
+tests\test_signals_transfer_function_and_ui.py .........                 [ 88%]
+tests\test_signals_exhaustive_audit.py ...............                   [100%]
 
-============================ 105 passed in 14.71s =============================
+============================ 120 passed in 12.36s =============================
 ```
 
-**105 de 105 pruebas superadas al 100%**, confirmando la solidez matemática, determinismo numérico, fidelidad gráfica y cobertura exhaustiva tanto para *Senyals i Sistemes* como para *Transmissió de Senyals (TRS)* en AcademicCore.
+**120 de 120 pruebas superadas al 100%**, confirmando la solidez matemática, determinismo numérico, fidelidad gráfica y cobertura exhaustiva tanto para *Senyals i Sistemes* como para *Transmissió de Senyals (TRS)* en AcademicCore.
 
 ---
 
@@ -447,5 +448,35 @@ Se expusieron y verificaron formalmente todos los métodos canónicos documentad
 8. **Resiliencia en Interfaz Gráfica (`signals_lab.py`)**:
    - Captura y reporte amigable de `SignalsError` en callbacks de diseño de filtros.
    - Cálculo del espectro DTFT de la ventana pura en `plot_window_spec` en lugar de reutilizar la respuesta del filtro paso bajo.
+
+### 6.4 Auditoría Extensa de Motores de Cálculo y Procedimiento (Fase 2)
+1. **Potencia en Componente Continua DC (`spectral_read.py`)**:
+   - La potencia media de una componente continua es $P_{\text{DC}} = A_0^2$ (en lugar de $A_0^2 / 2$ propio de senoides alternas). Se sincronizó formalmente en la estimación global de potencia de `solve_inverse_spectrum`.
+2. **Simetría FIR Tipo II en Filtros Paso Alto (`fir_design.py`)**:
+   - Los filtros lineales de fase Tipo II (simetría par, longitud par $L$, orden impar $M$) presentan un cero idénticamente nulo en $\omega = \pi$. Se añadió la validación matemática preventiva prohibiendo $L$ par en filtros paso alto y lanzando `SignalsError(SignalsStatus.INVALID, ...)`.
+3. **Análisis de Regímenes de Convolución en Señales Unitarias y Casos Singulares (`conv_view.py`)**:
+   - Se blindó la identificación de `transient_rise` y `transient_decay` exigiendo $L_{\min} > 1$, evitando intervalos degenerados con índices invertidos.
+   - En `exponential_step_regimes`, se manejó analíticamente $a = 0$ ($x[n] = \delta[n]$, $y[n] = p_L[n]$) y se validó $L > 0, \text{count} > 0$.
+4. **Validación de Plantillas IIR (`iir_design.py`)**:
+   - Se extendió a `estimate_butterworth_order` y `estimate_chebyshev1_order` la comprobación de coherencia en atenuaciones ($\alpha_a > \alpha_p > 0$), evitando excepciones internas de dominio matemático en funciones trascendentes (`log10`, `acosh`).
+5. **Corrección de Bins Interiores en Estimador de Welch (`welch.py`)**:
+   - En FFTs de longitud impar `n_fft`, el bin `n_fft // 2` no corresponde a la frecuencia de Nyquist sino a un bin interior con simetría conjugada. Se corrigió el factor de doblado single-sided a `0 < k < (n_fft / 2.0)`, y se robusteció el cálculo de potencia temporal para señales complejas (`abs(v)**2`).
+6. **Cuantización Uniforme de Señales Complejas (`quantize.py`)**:
+   - Añadida verificación preventiva `if not signal.is_real: raise SignalsError(SignalsStatus.NOT_REAL, ...)` para evitar errores de tipo en las comparaciones de tensión de umbral.
+7. **Determinismo en Raíces de Polinomios y Formato de `residuez` (`transfer_function.py`)**:
+   - Se sincronizó la ordenación de raíces complejas de `find_polynomial_roots` en la rama NumPy para garantizar determinismo idéntico a la implementación Durand-Kerner en pure-Python.
+   - En `residuez`, se blindó la evaluación ante polos en el origen ($z = 0$) y se reformateó la salida analítica de $h[n]$ suprimiendo signos dobles ` + -`.
+8. **Optimización de Soporte Compacto en Reconstrucción D/A (`sampling.py`)**:
+   - En `reconstruct_continuous`, los algoritmos de retención de orden cero (ZOH) y reconstrucción lineal triangular se optimizaron iterando únicamente sobre el soporte compacto no nulo de cada muestra en lugar de toda la rejilla temporal fina, acelerando la ejecución en órdenes de magnitud. Para reconstrucción sinc ideal, se incorporó vectorización optimizada con `numpy.sinc`.
+9. **Validación de Parámetros de Canal y Enlace Radioeléctrico (`modulation.py`, `matched.py`, `trs_noise_link.py`)**:
+   - Validación de anchos de banda positivos en demodulación coherente AM y multiplexación FDM.
+   - Guardia ante `sample_rate <= 0` en cálculo de retardo propagado.
+   - Validación estricta de `bandwidth_hz > 0` en balance de enlace de Friis (`compute_link_budget`).
+10. **Compatibilidad Polimórfica en Renderizadores SVG (`signals_plots.py`)**:
+    - `export_pole_zero_svg` ahora acepta tanto números complejos nativos como tuplas de coordenadas `(real, imag)`.
+    - Eliminadas variables locales huérfanas y corregidos literales de cadena estáticos.
+11. **Batería de Pruebas de Auditoría Exhaustiva**:
+    - Se creó el módulo `tests/test_signals_exhaustive_audit.py` con 15 pruebas dedicadas que estresan todos los motores matemáticos y renderizadores SVG.
+
 
 

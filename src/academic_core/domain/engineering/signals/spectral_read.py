@@ -167,9 +167,12 @@ def solve_inverse_spectrum(
         else:
             steps.append(f"5. Frecuencia fundamental deducida: F0 = {fund_F:.4f}")
 
-    # 5. Average Power
-    total_power = sum((t.amplitude ** 2) / 2.0 for t in tones)
-    steps.append(f"6. Potencia media total: Px = sum(A_i^2 / 2) = {total_power:.4f} W")
+    # 5. Average Power: A_i^2 for DC (k=0), A_i^2 / 2 for AC (k > 0)
+    total_power = sum(
+        (t.amplitude ** 2) if t.bin_k == 0 else ((t.amplitude ** 2) / 2.0)
+        for t in tones
+    )
+    steps.append(f"6. Potencia media total: Px = sum(A_i^2/2 [AC] + A_0^2 [DC]) = {total_power:.4f} W")
 
     return InverseReadingResult(
         window_kind=window_kind,

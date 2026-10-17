@@ -10,12 +10,12 @@ from __future__ import annotations
 
 import math
 from dataclasses import dataclass
-from typing import List, Optional, Tuple
+from typing import List, Tuple
 
-from academic_core.domain.engineering.signals.conv import F_to_f, f_to_F
+from academic_core.domain.engineering.signals.conv import f_to_F
 from academic_core.domain.engineering.signals.errors import SignalsError, SignalsStatus
 from academic_core.domain.engineering.signals.library import sinc_t
-from academic_core.domain.engineering.signals.model import Axis, Signal, SignalKind
+from academic_core.domain.engineering.signals.model import Signal, SignalKind
 
 
 def modulate_am(signal: Signal, f0_hz: float) -> Signal:
@@ -61,6 +61,9 @@ def demodulate_am(
     bandwidth_hz: float,
 ) -> Signal:
     """Coherent demodulation: multiply by 2*cos(2*pi*f0*t) and ideal low-pass filter."""
+    if bandwidth_hz <= 0:
+        raise SignalsError(SignalsStatus.INVALID, "bandwidth_hz must be > 0 for demodulation")
+
     # Step 1: Multiply by carrier
     mult_sig = modulate_am(modulated, f0_hz).scale_amplitude(2.0)
 
@@ -121,6 +124,8 @@ def check_fdm_spectral_overlap(
     bands: List[Tuple[float, float, str]] = []
 
     for ch in sorted_ch:
+        if ch.bandwidth_hz <= 0:
+            raise SignalsError(SignalsStatus.INVALID, f"Channel '{ch.name}' bandwidth_hz must be > 0")
         if ch.carrier_hz == 0.0:
             b_low = 0.0
             b_high = ch.bandwidth_hz
@@ -141,7 +146,6 @@ def check_fdm_spectral_overlap(
         if high1 > low2:
             overlaps.append((name1, name2, f"Overlap between {high1:.1f} Hz and {low2:.1f} Hz"))
 
-    total_bw = sum(2.0 * ch.bandwidth_hz for ch in channels)
     min_fm = 2.0 * (max(ch.carrier_hz + ch.bandwidth_hz for ch in channels) if channels else 0.0)
 
     return FDMReport(

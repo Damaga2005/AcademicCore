@@ -1176,8 +1176,8 @@ class SpectrogramPlotWidget(QWidget):
 # ---------------------------------------------------------------------------
 
 def export_pole_zero_svg(
-    poles: Sequence[complex],
-    zeros: Sequence[complex],
+    poles: Sequence[complex | Tuple[float, float]],
+    zeros: Sequence[complex | Tuple[float, float]],
     roc_radius: float = 0.0,
     is_z_plane: bool = True,
     title: str = "Diagrama de Polos y Ceros (Plano Z)",
@@ -1189,8 +1189,16 @@ def export_pole_zero_svg(
     cy = height / 2.0 + 8.0
     side = min(width, height) - 40
 
+    def _to_c(pt: complex | Tuple[float, float]) -> complex:
+        if isinstance(pt, (tuple, list)) and len(pt) >= 2:
+            return complex(pt[0], pt[1])
+        return complex(pt)
+
+    poles_c = [_to_c(p) for p in poles]
+    zeros_c = [_to_c(z) for z in zeros]
+
     max_coord = 1.6
-    all_pts = [abs(z) for z in list(poles) + list(zeros)]
+    all_pts = [abs(z) for z in poles_c + zeros_c]
     if all_pts:
         max_coord = max(max_coord, max(all_pts) * 1.25)
     scale = (side / 2.0) / max_coord
@@ -1218,11 +1226,11 @@ def export_pole_zero_svg(
     svg.append(f'<line x1="{cx - side / 2.0:.1f}" y1="{cy:.1f}" x2="{cx + side / 2.0:.1f}" y2="{cy:.1f}" stroke="#5f6368" stroke-width="1"/>')
     svg.append(f'<line x1="{cx:.1f}" y1="{cy - side / 2.0:.1f}" x2="{cx:.1f}" y2="{cy + side / 2.0:.1f}" stroke="#5f6368" stroke-width="1"/>')
 
-    for z in zeros:
+    for z in zeros_c:
         zx, zy = to_svg(z)
         svg.append(f'<circle cx="{zx:.1f}" cy="{zy:.1f}" r="5.5" fill="none" stroke="#1a73e8" stroke-width="2.2"/>')
 
-    for p in poles:
+    for p in poles_c:
         px, py = to_svg(p)
         svg.append(f'<line x1="{px - 5:.1f}" y1="{py - 5:.1f}" x2="{px + 5:.1f}" y2="{py + 5:.1f}" stroke="#d93025" stroke-width="2.5"/>')
         svg.append(f'<line x1="{px - 5:.1f}" y1="{py + 5:.1f}" x2="{px + 5:.1f}" y2="{py - 5:.1f}" stroke="#d93025" stroke-width="2.5"/>')
@@ -1395,7 +1403,7 @@ def export_bode_svg(
     def sy_mag(db: float) -> float:
         return mt + ph_sub - (db - min_db) / span_db * ph_sub
 
-    min_deg, max_deg = -180.0, 180.0
+    min_deg = -180.0
     span_deg = 360.0
 
     def sy_pha(deg: float) -> float:
@@ -2486,7 +2494,7 @@ def export_ber_waterfall_svg(
 
     svg = [
         f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} {height}" width="{width}" height="{height}" style="background:#1e1e24; font-family:sans-serif;">',
-        f'<text x="12" y="20" fill="#e8eaed" font-size="12" font-weight="bold">Curvas de Cascada BER (Waterfall)</text>',
+        '<text x="12" y="20" fill="#e8eaed" font-size="12" font-weight="bold">Curvas de Cascada BER (Waterfall)</text>',
         f'<rect x="{ml}" y="{mt}" width="{pw}" height="{ph}" fill="#16161a" stroke="#3c4043" stroke-width="1"/>',
     ]
 

@@ -60,15 +60,16 @@ def linear_convolve_discrete(x: Signal, h: Signal) -> DiscreteConvResult:
     if x.axis.count > 0 and h.axis.count > 0:
         L_min = min(x.axis.count, h.axis.count)
         L_max = max(x.axis.count, h.axis.count)
-        # Stage 1: Entrance / partial overlap
-        regimes.append(
-            ConvolutionRegime(
-                start_idx=n_ini,
-                end_idx=n_ini + L_min - 2,
-                name="transient_rise",
-                formula_latex=r"0 \le n < L_{\min}-1",
+        # Stage 1: Entrance / partial overlap (only if L_min > 1)
+        if L_min > 1:
+            regimes.append(
+                ConvolutionRegime(
+                    start_idx=n_ini,
+                    end_idx=n_ini + L_min - 2,
+                    name="transient_rise",
+                    formula_latex=r"0 \le n < L_{\min}-1",
+                )
             )
-        )
         # Stage 2: Full overlap / plateau
         if L_max >= L_min:
             regimes.append(
@@ -79,15 +80,16 @@ def linear_convolve_discrete(x: Signal, h: Signal) -> DiscreteConvResult:
                     formula_latex=r"L_{\min}-1 \le n \le L_{\max}-1",
                 )
             )
-        # Stage 3: Exit / decay
-        regimes.append(
-            ConvolutionRegime(
-                start_idx=n_ini + L_max,
-                end_idx=n_fin,
-                name="transient_decay",
-                formula_latex=r"L_{\max} \le n < L_x + L_h - 1",
+        # Stage 3: Exit / decay (only if L_min > 1)
+        if L_min > 1:
+            regimes.append(
+                ConvolutionRegime(
+                    start_idx=n_ini + L_max,
+                    end_idx=n_fin,
+                    name="transient_decay",
+                    formula_latex=r"L_{\max} \le n < L_x + L_h - 1",
+                )
             )
-        )
 
     return DiscreteConvResult(
         signal=y_sig,
@@ -106,9 +108,35 @@ def exponential_step_regimes(a: float, L: int, count: int = 50) -> Tuple[List[fl
     For 0 <= n < L: y[n] = (1 - a^{n+1}) / (1 - a)   [Transient]
     For n >= L:     y[n] = (a^{-(L-1)} - a) / (1 - a) * a^n [Permanent]
     """
+    if L <= 0 or count <= 0:
+        raise SignalsError(SignalsStatus.INVALID, "L and count must be positive integers")
     if abs(a - 1.0) < 1e-12:
         raise SignalsError(SignalsStatus.INVALID, "a cannot be 1 in exponential formula")
+
     vals = [0.0] * count
+    if abs(a) < 1e-12:
+        # a == 0: x[n] = delta[n], so y[n] = delta[n] * p_L[n] = p_L[n]
+        for n in range(min(L, count)):
+            vals[n] = 1.0
+        regimes = [
+            ConvolutionRegime(
+                start_idx=0,
+                end_idx=min(L - 1, count - 1),
+                name="transient",
+                formula_latex=r"y[n] = p_L[n]",
+            )
+        ]
+        if count > L:
+            regimes.append(
+                ConvolutionRegime(
+                    start_idx=L,
+                    end_idx=count - 1,
+                    name="permanent",
+                    formula_latex=r"y[n] = 0",
+                )
+            )
+        return vals, regimes
+
     denom = 1.0 - a
     scale_perm = (a ** (-(L - 1)) - a) / denom
 
@@ -121,17 +149,20 @@ def exponential_step_regimes(a: float, L: int, count: int = 50) -> Tuple[List[fl
     regimes = [
         ConvolutionRegime(
             start_idx=0,
-            end_idx=L - 1,
+            end_idx=min(L - 1, count - 1),
             name="transient",
             formula_latex=r"y[n] = \frac{1 - a^{n+1}}{1 - a}",
         ),
-        ConvolutionRegime(
-            start_idx=L,
-            end_idx=count - 1,
-            name="permanent",
-            formula_latex=r"y[n] = \frac{a^{-(L-1)} - a}{1 - a} a^n",
-        ),
     ]
+    if count > L:
+        regimes.append(
+            ConvolutionRegime(
+                start_idx=L,
+                end_idx=count - 1,
+                name="permanent",
+                formula_latex=r"y[n] = \frac{a^{-(L-1)} - a}{1 - a} a^n",
+            )
+        )
     return vals, regimes
 
 

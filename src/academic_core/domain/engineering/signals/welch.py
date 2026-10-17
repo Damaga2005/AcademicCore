@@ -82,7 +82,7 @@ def estimate_psd_welch(
         norm_factor = 1.0 / (fm * sum_w2)
         for k in range(num_bins):
             mag2 = (fft_vals[k].real ** 2 + fft_vals[k].imag ** 2) * norm_factor
-            if 0 < k < (n_fft // 2):
+            if 0 < k < (n_fft / 2.0):
                 mag2 *= 2.0
             psd_accum[k] += mag2
 
@@ -105,7 +105,7 @@ def estimate_psd_welch(
         integrated_power += psd_v2[i] * df
 
     # Empirical time domain power
-    time_power = sum(v * v for v in vals) / float(N_total)
+    time_power = sum(abs(v) ** 2 for v in vals) / float(N_total)
     power_disc = (
         abs(integrated_power - time_power) / max(1e-12, time_power) * 100.0
         if time_power > 1e-12

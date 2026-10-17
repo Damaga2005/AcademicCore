@@ -10,7 +10,7 @@ import cmath
 import math
 import random
 from dataclasses import dataclass
-from typing import Callable, List, Optional, Tuple, Union
+from typing import Callable, List, Optional, Sequence as TypingSequence, Tuple, Union
 
 from academic_core.domain.engineering.signals.backend import backend
 from academic_core.domain.engineering.signals.conv import F_to_f, f_to_F, mag_to_db

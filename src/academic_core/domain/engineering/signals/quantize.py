@@ -57,6 +57,9 @@ def uniform_quantize(
     full_scale = v_max - v_min
     delta = full_scale / float(num_levels)
 
+    if not signal.is_real:
+        raise SignalsError(SignalsStatus.NOT_REAL, "Uniform quantization requires real-valued signals")
+
     vals = signal.values
     n_pts = len(vals)
     if n_pts == 0:

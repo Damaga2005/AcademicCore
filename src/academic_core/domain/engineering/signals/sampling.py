@@ -88,6 +88,11 @@ def reconstruct_continuous(
     if discrete_signal.fm is None or discrete_signal.fm <= 0:
         raise SignalsError(SignalsStatus.INVALID, "Discrete signal must have fm specified for reconstruction")
 
+    if discrete_signal.axis.count == 0 or len(discrete_signal.values) == 0:
+        raise SignalsError(SignalsStatus.EMPTY, "Discrete signal cannot be empty for reconstruction")
+    if not discrete_signal.is_real:
+        raise SignalsError(SignalsStatus.NOT_REAL, "reconstruct_continuous requires real-valued signals")
+
     fm = float(discrete_signal.fm)
     Tm = 1.0 / fm
     start_n = discrete_signal.axis.origin
@@ -105,32 +110,52 @@ def reconstruct_continuous(
     out_vals = [0.0] * count_t
     pi = math.pi
 
-    for n_idx, x_val in enumerate(discrete_signal.values):
-        if x_val == 0.0:
-            continue
-        n = start_n + n_idx
-        t_center = n * Tm
+    if reconstructor == ReconstructorKind.IDEAL_SINC and backend.has_numpy:
+        import numpy as np  # type: ignore
 
-        if reconstructor == ReconstructorKind.IDEAL_SINC:
-            for i, t in enumerate(fine_times):
-                diff = fm * (t - t_center)
-                if abs(diff) < 1e-12:
-                    out_vals[i] += float(x_val)
-                else:
-                    out_vals[i] += float(x_val) * math.sin(pi * diff) / (pi * diff)
+        t_arr = np.array(fine_times)
+        y_arr = np.zeros(count_t, dtype=float)
+        for n_idx, x_val in enumerate(discrete_signal.values):
+            if abs(x_val) < 1e-15:
+                continue
+            n = start_n + n_idx
+            t_center = n * Tm
+            y_arr += float(x_val) * np.sinc(fm * (t_arr - t_center))
+        out_vals = y_arr.tolist()
+    else:
+        for n_idx, x_val in enumerate(discrete_signal.values):
+            if abs(x_val) < 1e-15:
+                continue
+            n = start_n + n_idx
+            t_center = n * Tm
+            xv = float(x_val)
 
-        elif reconstructor == ReconstructorKind.ZERO_ORDER_HOLD:
-            # Box of width Tm centered at t_center + Tm/2 -> [t_center, t_center + Tm]
-            for i, t in enumerate(fine_times):
-                if 0.0 <= (t - t_center) < Tm:
-                    out_vals[i] += float(x_val)
+            if reconstructor == ReconstructorKind.IDEAL_SINC:
+                for i, t in enumerate(fine_times):
+                    diff = fm * (t - t_center)
+                    if abs(diff) < 1e-12:
+                        out_vals[i] += xv
+                    else:
+                        out_vals[i] += xv * math.sin(pi * diff) / (pi * diff)
 
-        elif reconstructor == ReconstructorKind.LINEAR_TRIANGULAR:
-            # Triangle of base 2*Tm centered at t_center -> [t_center - Tm, t_center + Tm]
-            for i, t in enumerate(fine_times):
-                dist = abs(t - t_center)
-                if dist <= Tm:
-                    out_vals[i] += float(x_val) * (1.0 - dist / Tm)
+            elif reconstructor == ReconstructorKind.ZERO_ORDER_HOLD:
+                # Box of width Tm centered at t_center + Tm/2 -> [t_center, t_center + Tm)
+                idx_start = max(0, int(math.ceil((t_center - t_min - 1e-12) / dt_fine)))
+                idx_end = min(count_t, int(math.ceil((t_center + Tm - t_min - 1e-12) / dt_fine)))
+                for i in range(idx_start, idx_end):
+                    t = fine_times[i]
+                    if 0.0 <= (t - t_center) < Tm:
+                        out_vals[i] += xv
+
+            elif reconstructor == ReconstructorKind.LINEAR_TRIANGULAR:
+                # Triangle of base 2*Tm centered at t_center -> [t_center - Tm, t_center + Tm]
+                idx_start = max(0, int(math.floor((t_center - Tm - t_min) / dt_fine)))
+                idx_end = min(count_t, int(math.ceil((t_center + Tm - t_min) / dt_fine)) + 1)
+                for i in range(idx_start, idx_end):
+                    t = fine_times[i]
+                    dist = abs(t - t_center)
+                    if dist <= Tm:
+                        out_vals[i] += xv * (1.0 - dist / Tm)
 
     return Signal(
         kind=SignalKind.ANALOG_MODEL,

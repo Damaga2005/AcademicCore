@@ -64,6 +64,8 @@ def estimate_butterworth_order(template: FilterTemplate) -> int:
 
     eps_p = 10.0 ** (template.alpha_p_db / 10.0) - 1.0
     eps_a = 10.0 ** (template.alpha_a_db / 10.0) - 1.0
+    if eps_p <= 0 or eps_a <= eps_p:
+        raise SignalsError(SignalsStatus.INVALID, "Stopband attenuation must be greater than passband ripple")
 
     M = math.ceil(math.log10(eps_a / eps_p) / (2.0 * math.log10(omega_a / omega_p)))
     return max(1, int(M))
@@ -78,6 +80,8 @@ def estimate_chebyshev1_order(template: FilterTemplate) -> int:
 
     eps_p = 10.0 ** (template.alpha_p_db / 10.0) - 1.0
     eps_a = 10.0 ** (template.alpha_a_db / 10.0) - 1.0
+    if eps_p <= 0 or eps_a <= eps_p:
+        raise SignalsError(SignalsStatus.INVALID, "Stopband attenuation must be greater than passband ripple")
 
     ratio_eps = math.sqrt(eps_a / eps_p)
     ratio_w = omega_a / omega_p

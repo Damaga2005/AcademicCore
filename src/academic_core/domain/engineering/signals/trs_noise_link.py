@@ -171,6 +171,9 @@ def compute_free_space_path_loss(distance_km: float, frequency_mhz: float) -> fl
 
 def compute_link_budget(params: LinkBudgetParameters) -> LinkBudgetReport:
     """Calcula el balanç d'enllaç complet amb cascada de potències i marge de desvaniment."""
+    if params.bandwidth_hz <= 0:
+        raise ValueError("L'amplada de banda (bandwidth_hz) ha de ser estrictament positiva.")
+
     # Longitud d'ona lambda = c / f
     f_hz = params.frequency_mhz * 1e6
     lam = LIGHT_SPEED / f_hz

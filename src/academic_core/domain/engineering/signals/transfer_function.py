@@ -36,7 +36,11 @@ def find_polynomial_roots(
     if backend.has_numpy:
         import numpy as np  # type: ignore
         r = np.roots(coeffs)
-        return [complex(z) for z in r.tolist()]
+        roots_c = [
+            complex(z.real if abs(z.real) > 1e-14 else 0.0, z.imag if abs(z.imag) > 1e-14 else 0.0)
+            for z in r.tolist()
+        ]
+        return sorted(roots_c, key=lambda z: (round(z.real, 6), round(z.imag, 6)))
 
     # Strip leading zero coefficients
     c_list = [complex(x) for x in coeffs]
@@ -544,8 +548,12 @@ def residuez(
 
     residues: List[complex] = []
     for i, p_i in enumerate(poles):
+        if abs(p_i) < 1e-12:
+            residues.append(complex(0.0, 0.0))
+            continue
+
         num_at_p = complex(0.0, 0.0)
-        p_inv = 1.0 / p_i if abs(p_i) > 1e-15 else complex(1e15, 0.0)
+        p_inv = 1.0 / p_i
         for k_idx, bk in enumerate(rem_b):
             num_at_p += bk * (p_inv ** k_idx)
 
@@ -558,7 +566,7 @@ def residuez(
             r_i = num_at_p / denom_at_p
         else:
             # Handle pole multiplicity/clustering via tiny perturbation
-            p_pert = p_i * (1.0 + 1e-6) if abs(p_i) > 1e-6 else complex(1e-6, 1e-6)
+            p_pert = p_i * (1.0 + 1e-6)
             p_pert_inv = 1.0 / p_pert
             num_pert = sum(bk * (p_pert_inv ** k_idx) for k_idx, bk in enumerate(rem_b))
             denom_pert = complex(1.0, 0.0)
@@ -569,17 +577,23 @@ def residuez(
         residues.append(r_i)
 
     formula_parts: List[str] = []
+
+    def _add_term(term_str: str, is_negative: bool = False) -> None:
+        if not formula_parts:
+            formula_parts.append(f"-{term_str}" if is_negative else term_str)
+        else:
+            formula_parts.append(f" - {term_str}" if is_negative else f" + {term_str}")
+
     for j, k_val in enumerate(direct_terms):
         if abs(k_val) > 1e-6:
-            sign = " + " if formula_parts else ""
-            if j == 0:
-                formula_parts.append(f"{sign}{k_val:.4f} * delta[n]")
-            else:
-                formula_parts.append(f"{sign}{k_val:.4f} * delta[n - {j}]")
+            tag = "delta[n]" if j == 0 else f"delta[n - {j}]"
+            _add_term(f"{abs(k_val):.4f} * {tag}", is_negative=(k_val < 0))
 
     visited = set()
     for i, (p, r) in enumerate(zip(poles, residues)):
         if i in visited:
+            continue
+        if abs(r) < 1e-6:
             continue
         conj_idx = None
         for j in range(i + 1, len(poles)):
@@ -587,7 +601,6 @@ def residuez(
                 conj_idx = j
                 break
 
-        sign = " + " if formula_parts else ""
         if conj_idx is not None and abs(p.imag) > 1e-5:
             visited.add(i)
             visited.add(conj_idx)
@@ -596,17 +609,24 @@ def residuez(
             theta = cmath.phase(p)
             phi = cmath.phase(r)
             phi_str = f" + {phi:.4f}" if phi >= 0 else f" - {abs(phi):.4f}"
-            formula_parts.append(
-                f"{sign}{A_r:.4f} * ({r_pole:.4f})^n * cos({theta:.4f} * n{phi_str}) * u[n]"
+            _add_term(
+                f"{A_r:.4f} * ({r_pole:.4f})^n * cos({theta:.4f} * n{phi_str}) * u[n]",
+                is_negative=False,
             )
         else:
             visited.add(i)
             if abs(r.imag) < 1e-5:
                 r_val = r.real
                 p_val = p.real
-                formula_parts.append(f"{sign}{r_val:.4f} * ({p_val:.4f})^n * u[n]")
+                _add_term(
+                    f"{abs(r_val):.4f} * ({p_val:.4f})^n * u[n]",
+                    is_negative=(r_val < 0),
+                )
             else:
-                formula_parts.append(f"{sign}({r.real:.4f} + {r.imag:.4f}j) * ({p.real:.4f} + {p.imag:.4f}j)^n * u[n]")
+                _add_term(
+                    f"({r.real:.4f} + {r.imag:.4f}j) * ({p.real:.4f} + {p.imag:.4f}j)^n * u[n]",
+                    is_negative=False,
+                )
 
     formula_str = "h[n] = " + "".join(formula_parts) if formula_parts else "h[n] = 0"
     is_stable = all(abs(p) < (1.0 - 1e-7) for p in poles)

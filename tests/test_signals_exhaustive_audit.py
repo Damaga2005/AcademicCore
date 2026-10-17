@@ -1,0 +1,557 @@
+# SPDX-License-Identifier: MIT
+"""Exhaustive Audit & Procedure Sampling Test Suite for Signals Lab.
+
+Exercises all domain calculation engines, numerical edge cases, optimizations,
+and procedural representations:
+- Linear and circular convolution, regime decomposition, energy conservation
+- Spectral analysis, DFT/FFT, Parseval checks, Welch PSD, STFT
+- Inverse spectral reading (DC and AC tone power conservation)
+- Transfer functions Z and S, root finding, residuez h[n] analytical vs numerical equivalence
+- Filter design: FIR (Window, Freq Sampling) and IIR (Butterworth, Chebyshev I, Cauer)
+- Sampling, aliasing folding, and continuous reconstruction (SINC, ZOH, LINEAR)
+- ADC Quantization (Mid-tread, Mid-rise, SQNR, ENOB, clipping)
+- Modulation (AM, coherent demodulation, FDM channel spectral overlap)
+- Matched filtering & radar delay estimation
+- TRS Telecom: Analog (AM/FM Carson), Digital (QAM/PSK constellations, Eye diagrams, BER), RF Link (Friis & Link budget)
+- SVG Plot renderers
+"""
+
+import math
+import cmath
+import pytest
+
+from academic_core.domain.engineering.signals.backend import backend
+from academic_core.domain.engineering.signals.errors import SignalsError, SignalsStatus
+from academic_core.domain.engineering.signals.model import Axis, Signal, SignalKind
+from academic_core.domain.engineering.signals.library import (
+    delta_n,
+    unit_step_n,
+    pulse_pL,
+    cosine_n,
+    sinc_t,
+    rect_pulse_t,
+    tri_pulse_t,
+    exponential_n,
+)
+from academic_core.domain.engineering.signals.conv import (
+    linear_conv_bounds,
+    fold_frequency,
+    apparent_frequency,
+    f_to_F,
+    F_to_f,
+    mag_to_db,
+    db_to_mag,
+)
+from academic_core.domain.engineering.signals.conv_view import (
+    linear_convolve_discrete,
+    circular_convolve_discrete,
+    exponential_step_regimes,
+)
+from academic_core.domain.engineering.signals.spectral_read import solve_inverse_spectrum
+from academic_core.domain.engineering.signals.spectrum import (
+    compute_spectrum,
+    sv_trf,
+    dft_matrix,
+)
+from academic_core.domain.engineering.signals.welch import estimate_psd_welch
+from academic_core.domain.engineering.signals.stft import compute_stft
+from academic_core.domain.engineering.signals.quantize import uniform_quantize
+from academic_core.domain.engineering.signals.sampling import (
+    ReconstructorKind,
+    evaluate_sampling_nyquist,
+    reconstruct_continuous,
+)
+from academic_core.domain.engineering.signals.transfer_function import (
+    TransferFunctionZ,
+    TransferFunctionS,
+    FourierSeriesAnalyzer,
+    find_polynomial_roots,
+    residuez,
+)
+from academic_core.domain.engineering.signals.template import FilterTemplate, FilterType
+from academic_core.domain.engineering.signals.fir_design import (
+    design_fir_window,
+    design_fir_frequency_sampling,
+    estimate_firpm_order,
+)
+from academic_core.domain.engineering.signals.iir_design import (
+    design_butterworth_iir,
+    estimate_butterworth_order,
+    estimate_chebyshev1_order,
+    estimate_cauer_order,
+    sv_iir_d2,
+)
+from academic_core.domain.engineering.signals.matched import (
+    estimate_channel_delay,
+    matched_filter_detect,
+)
+from academic_core.domain.engineering.signals.modulation import (
+    FDMChannel,
+    check_fdm_spectral_overlap,
+    demodulate_am,
+    modulate_am,
+)
+from academic_core.domain.engineering.signals.trs_analog import (
+    analyze_am_modulation,
+    analyze_fm_modulation,
+)
+from academic_core.domain.engineering.signals.trs_digital import (
+    ModulationKind,
+    LineCodeType,
+    get_constellation_ideal_points,
+    simulate_noisy_constellation,
+    generate_eye_diagram_traces,
+    compute_line_code_psd,
+)
+from academic_core.domain.engineering.signals.trs_noise_link import (
+    StageNoise,
+    compute_friis_cascade,
+    LinkBudgetParameters,
+    compute_link_budget,
+    compute_free_space_path_loss,
+)
+from academic_core.domain.engineering.signals.windows import WindowKind, get_window_samples
+from academic_core.application.signals_service import SignalsService
+from academic_core.ui.signals_plots import (
+    export_stem_svg,
+    export_pole_zero_svg,
+    export_bode_svg,
+    export_frequency_response_svg,
+    export_sampling_spectrum_svg,
+    export_quantization_svg,
+    export_constellation_svg,
+    export_eye_diagram_svg,
+    export_ber_waterfall_svg,
+    export_link_budget_svg,
+)
+
+
+# ===========================================================================
+# 1. Convolution, Bounds, and Procedural Regimes Audit
+# ===========================================================================
+
+def test_convolution_associative_and_commutative():
+    x = pulse_pL(L=3, n0=0)
+    h = pulse_pL(L=2, n0=1)
+    # Commutativity: x * h == h * x
+    c1 = x.convolve(h)
+    c2 = h.convolve(x)
+    assert c1.values == c2.values
+    assert c1.axis.origin == c2.axis.origin == 1.0
+    assert c1.axis.count == 4  # 3 + 2 - 1
+
+    # Sum product theorem: sum(y) == sum(x) * sum(h)
+    sum_x = sum(x.values)
+    sum_h = sum(h.values)
+    sum_y = sum(c1.values)
+    assert sum_y == pytest.approx(sum_x * sum_h)
+
+
+def test_convolution_with_regimes_edge_cases():
+    # 1. Single sample signals (L=1)
+    s1 = Signal(kind=SignalKind.DIGITAL, axis=Axis(origin=0, step=1, count=1), values=(3.0,))
+    s2 = Signal(kind=SignalKind.DIGITAL, axis=Axis(origin=0, step=1, count=1), values=(4.0,))
+    decomp = linear_convolve_discrete(s1, s2)
+    assert decomp.signal.values == (12.0,)
+    assert len(decomp.regimes) == 1
+    assert decomp.regimes[0].name == "plateau"
+
+    # 2. Asymmetric pulse overlap: L1=5, L2=2
+    p5 = pulse_pL(L=5)
+    p2 = pulse_pL(L=2)
+    d = linear_convolve_discrete(p5, p2)
+    assert d.signal.values == (1.0, 2.0, 2.0, 2.0, 2.0, 1.0)
+    assert len(d.regimes) == 3
+    assert d.regimes[0].name == "transient_rise"
+    assert d.regimes[1].name == "plateau"
+    assert d.regimes[2].name == "transient_decay"
+
+    # 3. Exponential step regimes with a = 0.0 and positive a
+    vals0, reg0 = exponential_step_regimes(a=0.0, L=4, count=6)
+    assert vals0 == [1.0, 1.0, 1.0, 1.0, 0.0, 0.0]
+    assert len(reg0) == 2
+
+    # Verify invalid inputs raise SignalsError
+    with pytest.raises(SignalsError) as exc:
+        exponential_step_regimes(a=0.5, L=0, count=6)
+    assert exc.value.status == SignalsStatus.INVALID
+
+
+def test_circular_convolution_aliasing_detection():
+    x = pulse_pL(L=3)
+    h = pulse_pL(L=3)
+    # Linear length is 3 + 3 - 1 = 5
+    # For N = 5: clean
+    c_clean = circular_convolve_discrete(list(x.values), list(h.values), N=5)
+    assert c_clean.has_aliasing is False
+    assert c_clean.L_linear == 5
+    assert tuple(c_clean.circular_values) == (1.0, 2.0, 3.0, 2.0, 1.0)
+
+    # For N = 4: aliased (wrap-around of index 4 into index 0: 1.0 + 1.0 = 2.0)
+    c_aliased = circular_convolve_discrete(list(x.values), list(h.values), N=4)
+    assert c_aliased.has_aliasing is True
+    assert tuple(c_aliased.circular_values) == (2.0, 2.0, 3.0, 2.0)
+
+
+# ===========================================================================
+# 2. Spectral Reading & Tone Power Verification
+# ===========================================================================
+
+def test_spectral_reading_dc_and_ac_power():
+    # 1. Spectral reading with DC peak at k=0 (mag=50.0) and AC tone at k=2 (mag=20.0)
+    # Using rectangular window of length L=10 (sum_w = 10.0)
+    # DC: A_0 = mag / sum_w = 50.0 / 10.0 = 5.0 -> Power = A_0^2 = 25.0 W
+    # AC: A_1 = 2 * mag / sum_w = 2 * 20.0 / 10.0 = 4.0 -> Power = A_1^2 / 2 = 8.0 W
+    # Total power = 25.0 + 8.0 = 33.0 W
+    res = solve_inverse_spectrum(
+        N=64,
+        peaks=[(0, 50.0), (2, 20.0)],
+        L_hint=10,
+        window_hint=WindowKind.RECTANGULAR,
+        fm=1000.0,
+    )
+    assert len(res.tones) == 2
+    dc_tone = [t for t in res.tones if t.bin_k == 0][0]
+    ac_tone = [t for t in res.tones if t.bin_k == 2][0]
+
+    assert dc_tone.amplitude == pytest.approx(5.0)
+    assert ac_tone.amplitude == pytest.approx(4.0)
+    assert res.average_power == pytest.approx(33.0)
+
+
+# ===========================================================================
+# 3. Transfer Functions Z & S and Closed-Form Residuez Audit
+# ===========================================================================
+
+def test_transfer_function_roots_and_residuez_equivalence():
+    # H(z) = (1 - 0.2*z^-1) / (1 - 0.7*z^-1)
+    # Impulse response: h[0] = 1, h[n] = 0.5 * (0.7)^n for n >= 1
+    tf = TransferFunctionZ(b=[1.0, -0.2], a=[1.0, -0.7])
+    res = tf.residues()
+    assert res.is_stable is True
+    assert len(res.poles) == 1
+    assert res.poles[0].real == pytest.approx(0.7)
+
+    # Numerical difference equation filter impulse response
+    h_num = tf.impulse_response(length=10)
+    assert h_num[0] == pytest.approx(1.0)
+    assert h_num[1] == pytest.approx(0.5)
+    assert h_num[2] == pytest.approx(0.5 * 0.7)
+    assert h_num[3] == pytest.approx(0.5 * 0.49)
+
+    # Check analytical formula string formatting has no " + -"
+    assert " + -" not in res.formula_text
+    assert "- -" not in res.formula_text
+
+
+def test_transfer_function_s_and_fourier_series():
+    # Simple lowpass filter H(s) = 10 / (s + 10)
+    tf_s = TransferFunctionS(num=[10.0], den=[1.0, 10.0])
+    assert tf_s.is_stable is True
+    assert tf_s.evaluate_s(complex(0.0, 0.0)) == pytest.approx(1.0)
+    # -3 dB cutoff at w = 10 rad/s
+    h_w10 = tf_s.evaluate_s(complex(0.0, 10.0))
+    assert abs(h_w10) == pytest.approx(1.0 / math.sqrt(2.0), abs=1e-3)
+
+    # Fourier series on DC offset sine
+    analyzer = FourierSeriesAnalyzer(T0=1.0)
+    report = analyzer.analyze_function(lambda t: 3.0 + 2.0 * math.sin(2.0 * math.pi * t), max_harmonic_K=3)
+    assert report.dc_component == pytest.approx(3.0, abs=1e-3)
+    # Fundamental harmonic |c_1| = 1.0 (since 2*sin(w0*t) = -j*e^jw0t + j*e^-jw0t)
+    c1 = [ck for k, ck in report.c_k if k == 1][0]
+    assert abs(c1) == pytest.approx(1.0, abs=1e-2)
+
+
+# ===========================================================================
+# 4. Filter Design Symmetry & Order Estimation Audit
+# ===========================================================================
+
+def test_fir_highpass_even_length_forbidden():
+    # FIR Highpass with even length L has Type II symmetry: H(pi) = 0 identically.
+    # Must raise SignalsError(SignalsStatus.INVALID, ...)
+    with pytest.raises(SignalsError) as exc:
+        design_fir_window(cutoff_F=0.25, L=20, window_kind=WindowKind.HAMMING, filter_type=FilterType.HIGHPASS)
+    assert exc.value.status == SignalsStatus.INVALID
+    assert "odd length" in str(exc.value).lower()
+
+    # Odd length L=21 must succeed
+    fir_hp = design_fir_window(cutoff_F=0.25, L=21, window_kind=WindowKind.HAMMING, filter_type=FilterType.HIGHPASS)
+    assert fir_hp.L == 21
+    # Check frequency response at Nyquist (F = 0.5) has passband gain ~ 1.0 (0 dB)
+    tf = TransferFunctionZ(b=fir_hp.b_coefficients, a=[1.0])
+    resp = tf.frequency_response(num_points=101)
+    assert resp.mag_linear[-1] == pytest.approx(1.0, abs=0.05)
+
+
+def test_iir_design_and_validation():
+    # Valid lowpass template
+    tmpl = FilterTemplate.from_db(
+        filter_type=FilterType.LOWPASS,
+        Fp=0.1,
+        Fa=0.2,
+        alpha_p_db=0.5,
+        alpha_a_db=30.0,
+    )
+    # Check orders
+    M_b = estimate_butterworth_order(tmpl)
+    M_ch = estimate_chebyshev1_order(tmpl)
+    M_cauer = estimate_cauer_order(tmpl)
+    assert M_b >= M_ch >= M_cauer >= 1
+
+    # Check invalid templates raise SignalsError(SignalsStatus.INVALID)
+    # 1. Stopband attenuation <= Passband ripple
+    bad_tmpl = FilterTemplate.from_db(
+        filter_type=FilterType.LOWPASS,
+        Fp=0.1,
+        Fa=0.2,
+        alpha_p_db=20.0,
+        alpha_a_db=10.0,
+    )
+    with pytest.raises(SignalsError) as exc_b:
+        estimate_butterworth_order(bad_tmpl)
+    assert exc_b.value.status == SignalsStatus.INVALID
+
+    with pytest.raises(SignalsError) as exc_ch:
+        estimate_chebyshev1_order(bad_tmpl)
+    assert exc_ch.value.status == SignalsStatus.INVALID
+
+    # Design filter and verify stability
+    res_b = design_butterworth_iir(tmpl)
+    assert res_b.is_stable is True
+    assert len(res_b.sos) > 0
+
+    # Filter with Direct Form II sv_iir_d2
+    x_in = [1.0, 0.0, 0.0, 0.0, 0.0]
+    y_out, final_state = sv_iir_d2(x_in, res_b.b_poly, res_b.a_poly)
+    assert len(y_out) == len(x_in)
+    assert abs(y_out[0]) > 0.0
+
+
+# ===========================================================================
+# 5. Sampling, Reconstruction & D/A Models Audit
+# ===========================================================================
+
+def test_sampling_and_reconstruction_engines():
+    # Create a clean sampled sinusoid
+    fs = 1000.0
+    f_tone = 100.0
+    sig = cosine_n(A=2.0, F=f_tone / fs, count=40, fm=fs)
+
+    # 1. Whittaker-Shannon SINC reconstruction
+    sinc_rec = reconstruct_continuous(sig, reconstructor=ReconstructorKind.IDEAL_SINC, dt_fine=0.0005)
+    assert sinc_rec.kind == SignalKind.ANALOG_MODEL
+    assert len(sinc_rec.values) > 0
+    # Peak amplitude should be close to 2.0 in the center
+    center_idx = len(sinc_rec.values) // 2
+    assert max(sinc_rec.values[center_idx - 5 : center_idx + 5]) == pytest.approx(2.0, abs=0.15)
+
+    # 2. Zero-Order Hold (ZOH) reconstruction
+    zoh_rec = reconstruct_continuous(sig, reconstructor=ReconstructorKind.ZERO_ORDER_HOLD, dt_fine=0.0005)
+    assert len(zoh_rec.values) == len(sinc_rec.values)
+
+    # 3. Linear Triangular reconstruction
+    lin_rec = reconstruct_continuous(sig, reconstructor=ReconstructorKind.LINEAR_TRIANGULAR, dt_fine=0.0005)
+    assert len(lin_rec.values) == len(sinc_rec.values)
+
+    # 4. Empty signal validation
+    empty_sig = Signal(kind=SignalKind.DIGITAL, axis=Axis(0, 1, 0), values=(), fm=100.0)
+    with pytest.raises(SignalsError) as exc:
+        reconstruct_continuous(empty_sig)
+    assert exc.value.status == SignalsStatus.EMPTY
+
+
+# ===========================================================================
+# 6. ADC Quantization, SQNR & ENOB Audit
+# ===========================================================================
+
+def test_quantization_sqnr_enob_and_clipping():
+    # Full scale sine in [-1, 1]
+    sig = cosine_n(A=1.0, F=0.05, count=1000, fm=10000.0)
+    # 8-bit quantization: theoretical SQNR ~ 6.02 * 8 + 1.76 = 49.92 dB
+    q_res = uniform_quantize(sig, num_bits=8, v_min=-1.0, v_max=1.0, mid_tread=True)
+    assert q_res.num_bits == 8
+    assert q_res.num_levels == 256
+    assert q_res.is_clipped is False
+    assert q_res.measured_sqnr_db == pytest.approx(49.92, abs=3.0)
+    assert q_res.enob == pytest.approx(8.0, abs=0.5)
+
+    # Overloaded signal (A=1.5 > v_max=1.0)
+    sig_over = cosine_n(A=1.5, F=0.05, count=200, fm=1000.0)
+    q_over = uniform_quantize(sig_over, num_bits=4, v_min=-1.0, v_max=1.0)
+    assert q_over.is_clipped is True
+    assert q_over.clipped_samples_count > 0
+
+
+# ===========================================================================
+# 7. Modulation & Frequency Multiplexing (FDM) Audit
+# ===========================================================================
+
+def test_am_coherent_demodulation_and_fdm():
+    # Baseband message: cosine at 20 Hz
+    fm_sample = 2000.0
+    msg = cosine_n(A=1.0, F=20.0 / fm_sample, count=200, fm=fm_sample)
+    # Modulate to carrier 200 Hz
+    mod = modulate_am(msg, f0_hz=200.0)
+    assert mod.values != msg.values
+
+    # Demodulate with coherent demodulator
+    demod = demodulate_am(mod, f0_hz=200.0, bandwidth_hz=50.0)
+    assert demod.fm == fm_sample
+    assert len(demod.values) > 0
+
+    # Demodulate with invalid bandwidth <= 0 raises SignalsError
+    with pytest.raises(SignalsError) as exc:
+        demodulate_am(mod, f0_hz=200.0, bandwidth_hz=0.0)
+    assert exc.value.status == SignalsStatus.INVALID
+
+    # FDM Channel overlap checker
+    ch1 = FDMChannel(name="Voice", bandwidth_hz=4000.0, carrier_hz=0.0)
+    ch2 = FDMChannel(name="Data", bandwidth_hz=10000.0, carrier_hz=20000.0)
+    report = check_fdm_spectral_overlap([ch1, ch2], fm_hz=80000.0)
+    assert report.is_valid is True
+    assert report.channels_count == 2
+
+
+# ===========================================================================
+# 8. Matched Filter & Radar Delay Estimation Audit
+# ===========================================================================
+
+def test_radar_delay_and_matched_filter():
+    tx = pulse_pL(L=16, n0=0)
+    # Delay received by 24 samples in buffer
+    rx_vals = [0.0] * 24 + list(tx.values) + [0.0] * 10
+    rx = Signal(
+        axis=Axis(origin=0.0, step=1.0, count=len(rx_vals), unit="samples"),
+        values=tuple(rx_vals),
+        kind=SignalKind.DIGITAL,
+        fm=1000.0,
+    )
+    res = estimate_channel_delay(tx, rx, fm=1000.0)
+    assert res.delay_samples == 24
+    assert res.delay_seconds == pytest.approx(0.024)
+    assert res.attenuation_factor == pytest.approx(1.0, abs=1e-3)
+
+    # Matched filter binary decision
+    s0 = pulse_pL(L=10)
+    det = matched_filter_detect(received=s0, symbol_0=s0)
+    assert det.detected_bit == 0
+    assert det.energy_symbol == pytest.approx(10.0)
+
+
+# ===========================================================================
+# 9. TRS Telecom (Analog, Digital Constellations, Eye & Link Budget)
+# ===========================================================================
+
+def test_trs_telecom_modules():
+    # 1. Analog FM Carson bandwidth
+    fm_rep = analyze_fm_modulation(fc=100e6, delta_f=75000.0, fm=15000.0)
+    assert fm_rep.beta == pytest.approx(5.0)
+    assert fm_rep.carson_bandwidth == pytest.approx(180000.0)  # 2*(75 + 15) kHz
+
+    # 2. Digital QPSK constellation and Eye Diagram
+    ideal_pts = get_constellation_ideal_points(ModulationKind.QPSK)
+    assert len(ideal_pts) == 4
+    noisy_pts = simulate_noisy_constellation(ModulationKind.QPSK, eb_n0_db=20.0, num_symbols=100)
+    assert len(noisy_pts) == 100
+
+    eye = generate_eye_diagram_traces(
+        bits=[0, 1, 1, 0, 1, 0, 0, 1, 1, 1, 0, 0] * 5,
+        pulse_type="rc",
+        samples_per_symbol=16,
+    )
+    assert len(eye.traces) > 0
+
+    # 3. RF Link budget and Friis cascade
+    st1 = StageNoise(name="LNA", gain_db=20.0, noise_figure_db=1.5)
+    st2 = StageNoise(name="Mixer", gain_db=-6.0, noise_figure_db=8.0)
+    casc = compute_friis_cascade([st1, st2])
+    assert casc.total_gain_db == pytest.approx(14.0)
+    assert casc.cascade_noise_figure_db > 1.5
+    assert casc.cascade_noise_figure_db < 2.0  # LNA suppresses mixer noise
+
+    params = LinkBudgetParameters(
+        ptx_dbm=30.0,
+        gtx_dbi=12.0,
+        tx_losses_db=1.0,
+        distance_km=10.0,
+        frequency_mhz=2400.0,
+        grx_dbi=12.0,
+        rx_losses_db=1.0,
+        bandwidth_hz=20e6,
+        rx_noise_figure_db=4.0,
+        required_snr_db=10.0,
+    )
+    link = compute_link_budget(params)
+    assert link.eirp_dbm == pytest.approx(41.0)
+    assert link.free_space_loss_db == pytest.approx(120.05, abs=0.5)
+
+
+# ===========================================================================
+# 10. Welch PSD and Parseval Discrepancy Audit
+# ===========================================================================
+
+def test_welch_psd_odd_and_even_fft():
+    # Generate stationary noise or sine
+    sig = cosine_n(A=2.0, F=0.1, count=512, fm=1000.0)
+    # Even n_fft
+    psd_even = estimate_psd_welch(sig, segment_length=128, n_fft=256)
+    assert psd_even.power_discrepancy_percent < 5.0
+    assert psd_even.integrated_power == pytest.approx(psd_even.time_domain_power, rel=0.08)
+
+    # Odd n_fft
+    psd_odd = estimate_psd_welch(sig, segment_length=128, n_fft=255)
+    assert len(psd_odd.freqs_hz) == (255 // 2) + 1
+
+
+# ===========================================================================
+# 11. SVG Plot Renderers Smoke Test
+# ===========================================================================
+
+def test_all_svg_renderers_output_valid_markup():
+    # 1. Stem SVG
+    svg1 = export_stem_svg([0, 1, 2, 3], [1.0, 2.0, 1.0, 0.5])
+    assert "<svg" in svg1 and "</svg>" in svg1
+
+    # 2. Pole-zero SVG (Z-plane and S-plane)
+    svg2 = export_pole_zero_svg(poles=[(0.5, 0.0)], zeros=[(0.0, 0.0)], is_z_plane=True)
+    assert "<svg" in svg2 and "</svg>" in svg2
+    svg2s = export_pole_zero_svg(poles=[(-1.0, 0.0)], zeros=[], is_z_plane=False)
+    assert "<svg" in svg2s and "</svg>" in svg2s
+
+    # 3. Bode SVG
+    svg3 = export_bode_svg([0.0, 0.25, 0.5], [0.0, -3.0, -20.0], [0.0, -45.0, -90.0])
+    assert "<svg" in svg3 and "</svg>" in svg3
+
+    # 4. Frequency response SVG
+    svg4 = export_frequency_response_svg([0.0, 0.25, 0.5], [0.0, -3.0, -40.0])
+    assert "<svg" in svg4 and "</svg>" in svg4
+
+    # 5. Sampling spectrum SVG
+    svg5 = export_sampling_spectrum_svg(f_max=100.0, fs=300.0)
+    assert "<svg" in svg5 and "</svg>" in svg5
+
+    # 6. Quantization SVG
+    svg6 = export_quantization_svg(num_bits=3, v_max=1.0)
+    assert "<svg" in svg6 and "</svg>" in svg6
+
+    # 7. Constellation SVG
+    svg7 = export_constellation_svg(
+        modulation_kind="QPSK",
+        ideal_points=[("00", 1.0, 1.0), ("01", -1.0, 1.0)],
+        noisy_points=[(0.7, 0.7), (-0.7, 0.7)],
+        eb_n0_db=20.0,
+    )
+    assert "<svg" in svg7 and "</svg>" in svg7
+
+    # 8. Eye diagram SVG
+    svg8 = export_eye_diagram_svg(
+        t_trace=[-1.0, 0.0, 1.0],
+        traces=[[0.0, 1.0, 0.0], [0.0, -1.0, 0.0]],
+        alpha=0.35,
+        eye_height=1.5,
+    )
+    assert "<svg" in svg8 and "</svg>" in svg8
+
+    # 9. Link budget SVG
+    svg9 = export_link_budget_svg([("EIRP", 40.0), ("Lfs", -120.0), ("Prx", -80.0)], fade_margin_db=15.0)
+    assert "<svg" in svg9 and "</svg>" in svg9

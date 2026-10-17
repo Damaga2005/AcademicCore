@@ -92,7 +92,7 @@ def estimate_channel_delay(
     attenuation = peak_val / Ex if Ex > 0 else 1.0
 
     sample_rate = fm or transmitted.fm or received.fm
-    delay_sec = (peak_idx / float(sample_rate)) if sample_rate is not None else None
+    delay_sec = (peak_idx / float(sample_rate)) if (sample_rate is not None and sample_rate > 0) else None
 
     return DelayEstimationResult(
         delay_samples=peak_idx,

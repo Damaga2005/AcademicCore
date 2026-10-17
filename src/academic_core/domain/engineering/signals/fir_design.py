@@ -223,6 +223,11 @@ def design_fir_window(
 
     if not isinstance(L, int) or L <= 0:
         raise SignalsError(SignalsStatus.INVALID, "Filter length L must be a positive integer")
+    if filter_type == FilterType.HIGHPASS and L % 2 == 0:
+        raise SignalsError(
+            SignalsStatus.INVALID,
+            "Highpass FIR filter requires odd length L (even order M) to avoid mandatory zero at omega=pi (Type II symmetry)",
+        )
     if not (0.0 < cutoff_F < 0.5):
         raise SignalsError(SignalsStatus.INVALID, "Cutoff frequency must lie in (0, 0.5)")
 
