@@ -24,7 +24,8 @@ Implementación analítica y determinista:
 from __future__ import annotations
 
 import math
-from dataclasses import dataclass
+from dataclasses import dataclass, field
+from fractions import Fraction
 from typing import Any
 
 from academic_core.domain.engineering.mathlab import verify as V

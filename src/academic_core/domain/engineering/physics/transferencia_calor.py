@@ -14,10 +14,11 @@ from typing import Any
 from academic_core.domain.engineering.mathlab.trace import Trace
 from academic_core.domain.engineering.mathlab.verify import (
     DISCREPANT,
+    NUMERIC_ONLY,
     VERIFIED,
     Seal,
 )
-from academic_core.domain.engineering.physics.contrato import error
+from academic_core.domain.engineering.physics.contrato import error, unsupported
 
 #: Constante de Stefan-Boltzmann (SI: W / (m^2 K^4))
 SIGMA_STEFAN = 5.670374419e-8

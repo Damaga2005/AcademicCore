@@ -10,7 +10,7 @@ coste es n fuentes × sistema.
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 from academic_core.domain.engineering.circuit import Circuit
 from academic_core.domain.engineering.circuits import (

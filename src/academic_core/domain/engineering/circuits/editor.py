@@ -12,10 +12,11 @@ solucionador no debe encontrarse por sorpresa.
 from __future__ import annotations
 
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, field
+from decimal import Decimal
 
 from academic_core.domain.engineering.circuit import (
-    BLOCK, COMPONENT_PINS, Circuit, Component,
+    BLOCK, COMPONENT_PINS, Circuit, CircuitError, Component,
 )
 from academic_core.domain.engineering.circuits.contrato import (
     EntradaInvalida,

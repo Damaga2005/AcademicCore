@@ -16,11 +16,13 @@ from typing import Any
 from academic_core.domain.engineering.mathlab.contract import Graph
 from academic_core.domain.engineering.mathlab.trace import (
     PASO,
+    LEVELS,
     Trace,
 )
 from academic_core.domain.engineering.mathlab.verify import (
     DISCREPANT,
     NUMERIC_ONLY,
+    VERIFIED,
     Seal,
 )
 from academic_core.errors import UnsupportedError, ValidationError

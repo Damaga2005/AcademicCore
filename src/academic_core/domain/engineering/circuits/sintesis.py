@@ -11,12 +11,12 @@ etapas RC desacopladas con la hipótesis escrita (efecto de carga, F13-14).
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from decimal import Decimal
 from fractions import Fraction
 
 from academic_core.domain.engineering.circuits.bode import (
-    Esquina, FormaBode, fase_asintotica, magnitud_asintotica,
+    Esquina, FormaBode, fase_asintotica, magnitud_asintotica, magnitud_real,
 )
 from academic_core.domain.engineering.circuits.contrato import EntradaInvalida
 from academic_core.domain.engineering.circuits.pasos import Traza

@@ -10,7 +10,7 @@ no se afirma: en esquina simple ∓3 dB, en segundo orden 20·log10(Q).
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from decimal import Decimal
 from fractions import Fraction
 

@@ -25,11 +25,12 @@ from __future__ import annotations
 
 import math
 from dataclasses import dataclass
+from fractions import Fraction
 
 from academic_core.domain.engineering.mathlab import mvexpr as mx
 from academic_core.domain.engineering.mathlab import verify as V
 from academic_core.domain.engineering.mathlab.trace import Trace
-from academic_core.errors import ValidationError
+from academic_core.errors import UnsupportedError, ValidationError
 
 
 def _error(codigo: str, mensaje: str) -> ValidationError:

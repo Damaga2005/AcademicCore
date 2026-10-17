@@ -12,7 +12,7 @@ from __future__ import annotations
 from dataclasses import replace
 from fractions import Fraction
 
-from academic_core.domain.engineering.circuit import Circuit
+from academic_core.domain.engineering.circuit import Circuit, Component
 from academic_core.domain.engineering.circuits.metodo_comun import (
     SolucionDC, a_fraccion, fmt_frac,
 )

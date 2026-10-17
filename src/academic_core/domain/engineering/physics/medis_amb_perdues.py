@@ -35,6 +35,7 @@ import math
 from typing import Any
 
 from academic_core.domain.engineering.physics.contrato import (
+    DISCREPANT,
     VERIFIED,
     Seal,
     Trace,

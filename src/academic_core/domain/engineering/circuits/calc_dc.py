@@ -13,10 +13,10 @@ from fractions import Fraction
 
 from academic_core.domain.engineering.circuit import Circuit, Component
 from academic_core.domain.engineering.circuits.calculadoras import (
-    CALC, Calculadora, _base, _mag, _res, busca, registra,
+    CALC, Calculadora, _base, _mag, _q, _res, busca, registra,
 )
 from academic_core.domain.engineering.circuits.contrato import (
-    Traza, con_precision,
+    Traza, con_precision, declara,
 )
 from academic_core.domain.engineering.units import Quantity
 
@@ -194,7 +194,7 @@ def calc_serie_paralelo(valores: str, conexion: str, elemento: str = "R",
 def _req_por_mna(vals: list, con: str, unidad: str):
     """Monta fuente 1 + red y compara V/I contra Req."""
     from academic_core.domain.engineering.circuits.solver import resolver_dc
-    from academic_core.domain.engineering.units import parse_unit
+    from academic_core.domain.engineering.units import Quantity, parse_unit
     c = Circuit("verif")
     if con == "serie":
         c.add(Component("V1", "V", Quantity(Decimal(1), parse_unit("V")),
@@ -273,7 +273,7 @@ def calc_divisor(vin: str, r1: str, r2: str, rl: str | None = None):
 
 def _divisor_por_mna(Vi, R1, R2, RL):
     from academic_core.domain.engineering.circuits.solver import resolver_dc
-    from academic_core.domain.engineering.units import parse_unit
+    from academic_core.domain.engineering.units import Quantity, parse_unit
     try:
         c = Circuit("divisor-mna")
         d = lambda f: Quantity(Decimal(f.numerator) / Decimal(f.denominator),
@@ -380,7 +380,7 @@ def calc_wheatstone(r1, r2, r3, r4, vs):
 
 def _puente_por_mna(R, Vs):
     from academic_core.domain.engineering.circuits.solver import resolver_dc
-    from academic_core.domain.engineering.units import parse_unit
+    from academic_core.domain.engineering.units import Quantity, parse_unit
     r1, r2, r3, r4 = R
     d = lambda f: Quantity(Decimal(f.numerator) / Decimal(f.denominator),
                            parse_unit("ohm"))
@@ -504,6 +504,7 @@ def calc_millman(ramas: str):
 
 def _millman_por_mna(ramas: str):
     from academic_core.domain.engineering.circuits.solver import resolver_dc
+    from academic_core.domain.engineering.units import Quantity, parse_unit
     c = Circuit("millman-mna")
     n = [0]
     for br in ramas.split(";"):

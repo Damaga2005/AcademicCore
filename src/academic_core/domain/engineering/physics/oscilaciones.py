@@ -15,10 +15,11 @@ from typing import Any
 from academic_core.domain.engineering.mathlab.trace import Trace
 from academic_core.domain.engineering.mathlab.verify import (
     DISCREPANT,
+    NUMERIC_ONLY,
     VERIFIED,
     Seal,
 )
-from academic_core.domain.engineering.physics.contrato import error
+from academic_core.domain.engineering.physics.contrato import error, unsupported
 
 
 def oscilador_armonico_simple(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:

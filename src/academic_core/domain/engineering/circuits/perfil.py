@@ -12,7 +12,7 @@ from dataclasses import dataclass
 
 from academic_core.domain.engineering.circuit import Circuit
 from academic_core.domain.engineering.circuits.metodo_comun import (
-    halla_ref,
+    LINEALES, halla_ref,
 )
 
 #: objetivos que entiende CI-1
