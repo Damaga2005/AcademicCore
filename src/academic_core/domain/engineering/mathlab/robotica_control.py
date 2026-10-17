@@ -19,7 +19,6 @@ from __future__ import annotations
 
 import math
 from dataclasses import dataclass
-from typing import Any
 
 from academic_core.domain.engineering.mathlab import verify as V
 from academic_core.domain.engineering.mathlab.trace import Trace
@@ -169,7 +168,6 @@ def pid_discreto(error_historial: list[float], kp: float, ki: float, kd: float,
                  why="acción lineal ponderada con integración y derivación numérica")
     trace.regla("pid.formula", f"u[k] = Kp·e[k] + Ki·∫e dt + Kd·de/dt (método={met}, Ts={ts})")
 
-    k_actual = len(error_historial) - 1
     e_actual = error_historial[-1]
     e_prev = error_historial[-2] if len(error_historial) > 1 else e_actual
 

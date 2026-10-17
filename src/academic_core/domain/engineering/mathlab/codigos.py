@@ -490,8 +490,32 @@ def codigo_lineal(G: list[list[int]], trace: Trace | None = None) -> dict:
     d = pesos[0]
     trace.verificacion("sen.codigo_ght",
                        f"G·Hᵀ = 0; {2 ** k} palabras; d = {d}")
+    cot = cotas_codigo(n, k, d, trace)
     return {"H": Hh, "palabras": pals, "n": n, "k": k, "d": d,
-            "detecta": d - 1, "corrige": (d - 1) // 2}
+            "detecta": d - 1, "corrige": (d - 1) // 2, **cot}
+
+
+def cotas_codigo(n: int, k: int, d: int, trace: Trace | None = None) -> dict:
+    """Cotas de un código binario [n, k, d]: Singleton d ≤ n − k + 1 (MDS si se
+    alcanza) y Hamming (empaquetado) 2ᵏ·Σ_{i≤t} C(n, i) ≤ 2ⁿ (perfecto si se
+    alcanza), con t = ⌊(d − 1)/2⌋. Un código que las viola no existe."""
+    trace = trace if trace is not None else Trace()
+    n, k, d = _ent(n, "n"), _ent(k, "k"), _ent(d, "d")
+    if not (1 <= k <= n and 1 <= d <= n):
+        raise _error("BAD_INPUT", "1 ≤ k ≤ n y 1 ≤ d ≤ n")
+    t = (d - 1) // 2
+    singleton = n - k + 1
+    bola = sum(math.comb(n, i) for i in range(t + 1))
+    if d > singleton or 2 ** k * bola > 2 ** n:
+        raise _error("BAD_INPUT", f"no existe un código binario [{n},{k},{d}]: "
+                     f"Singleton pide d ≤ {singleton}; Hamming, 2^{k}·{bola} ≤ 2^{n}")
+    mds = d == singleton
+    perfecto = 2 ** k * bola == 2 ** n
+    trace.verificacion("sen.cotas",
+                       f"Singleton: d = {d} ≤ n − k + 1 = {singleton}"
+                       f"{' (MDS)' if mds else ''}; Hamming: 2^{k}·{bola} ≤ 2^{n}"
+                       f"{' (perfecto)' if perfecto else ''}")
+    return {"singleton": singleton, "mds": mds, "esfera": bola, "perfecto": perfecto}
 
 
 def sindrome(H: list[list[int]], r: list[int],
@@ -723,6 +747,72 @@ def k_anonimato(registros: list[dict], quasis: list[str],
         raise _error("DISCREPANT", "las clases no reparten todos los registros")
     trace.verificacion("sen.kanon_k", f"k alcanzado = {kmin}")
     return {"k": kmin, "clases": len(clases)}
+
+
+def microagregacion(registros: list, k: int, trace: Trace | None = None) -> dict:
+    """Microagregación MDAV: grupos de al menos k registros sustituidos por su centroide.
+
+    Con el centroide global, el registro más lejano r forma grupo con sus k − 1
+    vecinos más cercanos, y el más lejano a r con los suyos; se repite hasta que
+    quedan menos de 2k (un grupo, o dos si quedan entre 2k y 3k − 1). La pérdida de
+    información es SSE/SST. Se comprueba que cada grupo tiene ≥ k registros, que
+    todo registro está en un grupo y que la media global no cambia.
+    """
+    trace = trace if trace is not None else Trace()
+    trace.metodo("sen.microagregacion", "MDAV: grupos de ≥ k vecinos sustituidos por su media",
+                 why="cada registro publicado coincide con al menos k − 1 más: k-anonimato "
+                     "en los atributos numéricos con la menor distorsión posible")
+    X = [[_Q(v) for v in (r if isinstance(r, (list, tuple)) else [r])] for r in registros]
+    k = _ent(k, "k")
+    if k < 2 or len(X) < k or any(len(r) != len(X[0]) for r in X):
+        raise _error("BAD_INPUT", "k ≥ 2, al menos k registros, todos con los mismos atributos")
+
+    def media(idx):
+        return [sum(X[i][j] for i in idx) / len(idx) for j in range(len(X[0]))]
+
+    def d2(a, b):
+        return sum((x - y) ** 2 for x, y in zip(a, b))
+
+    resto = list(range(len(X)))
+    grupos: list[list[int]] = []
+
+    def grupo_de(centro):
+        orden = sorted(resto, key=lambda i: (d2(X[i], centro), i))
+        g = orden[:k]
+        for i in g:
+            resto.remove(i)
+        grupos.append(sorted(g))
+
+    while len(resto) >= 3 * k:
+        c = media(resto)
+        r = max(resto, key=lambda i: (d2(X[i], c), -i))
+        grupo_de(X[r])
+        s_ = max(resto, key=lambda i: (d2(X[i], X[r]), -i))
+        grupo_de(X[s_])
+    if len(resto) >= 2 * k:
+        c = media(resto)
+        r = max(resto, key=lambda i: (d2(X[i], c), -i))
+        grupo_de(X[r])
+    if resto:
+        grupos.append(sorted(resto))
+    publicado = [None] * len(X)
+    for g in grupos:
+        m = media(g)
+        for i in g:
+            publicado[i] = m
+    total = media(list(range(len(X))))
+    sst = sum(d2(r, total) for r in X)
+    sse = sum(d2(X[i], publicado[i]) for i in range(len(X)))
+    if any(len(g) < k for g in grupos) or sorted(i for g in grupos for i in g) != list(range(len(X))) \
+            or media(list(range(len(X)))) != [sum(p[j] for p in publicado) / len(X)
+                                              for j in range(len(X[0]))]:
+        raise _error("DISCREPANT", "algún grupo con menos de k o la media global cambia")
+    perdida = sse / sst if sst else Fraction(0)
+    trace.verificacion("sen.microagregacion_k",
+                       f"{len(grupos)} grupos, todos con ≥ {k}; media global intacta; "
+                       f"pérdida SSE/SST = {float(perdida):.4g}")
+    return {"grupos": grupos, "publicado": publicado, "perdida": perdida,
+            "aviso": AVISO_PEDAGOGICO}
 
 
 def dp_laplace(datos: list[float], f_suma, epsilon: float, semilla: int = 1,

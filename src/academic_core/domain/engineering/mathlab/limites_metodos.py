@@ -784,22 +784,28 @@ def resolver_taylor(expr: mx.Expr, var: str, punto: str, lado: int = 1, orden_ma
     except Exception:
         return None
 
-    desarrollos_txt = []
+    import re
+
+    from academic_core.domain.engineering.mathlab import series as SE
+
     texto_expr = mx.text(expr)
-    if "tan" in texto_expr:
-        desarrollos_txt.append("tan(x) = x + (1/3)·x³ + (2/15)·x⁵ + o(x⁵)")
-    if "sin" in texto_expr:
-        desarrollos_txt.append("sin(x) = x - (1/6)·x³ + (1/120)·x⁵ + o(x⁵)")
-    if "cos" in texto_expr:
-        desarrollos_txt.append("cos(x) = 1 - (1/2)·x² + (1/24)·x⁴ + o(x⁴)")
-    if "asin" in texto_expr:
-        desarrollos_txt.append("asin(x) = x + (1/6)·x³ + (3/40)·x⁵ + o(x⁵)")
-    if "atan" in texto_expr:
-        desarrollos_txt.append("atan(x) = x - (1/3)·x³ + (1/5)·x⁵ + o(x⁵)")
-    if "exp" in texto_expr:
-        desarrollos_txt.append("exp(x) = 1 + x + (1/2)·x² + (1/6)·x³ + o(x³)")
-    if "ln" in texto_expr:
-        desarrollos_txt.append("ln(1 + x) = x - (1/2)·x² + (1/3)·x³ + o(x³)")
+    presentes = set(re.findall(r"\b([a-z]+)\(", texto_expr))
+    # desarrollos fijos solo para las que la tabla de series no conoce
+    _FIJOS = {"asin": "asin(x) = x + (1/6)·x³ + (3/40)·x⁵ + o(x⁵)",
+              "atan": "atan(x) = x - (1/3)·x³ + (1/5)·x⁵ + o(x⁵)"}
+    desarrollos_txt = []
+    for nombre in ("sin", "cos", "tan", "exp", "sinh", "cosh", "ln", "asin", "atan"):
+        if nombre not in presentes:
+            continue
+        if nombre in _FIJOS:
+            desarrollos_txt.append(_FIJOS[nombre])
+            continue
+        try:   # hasta el orden pedido (orden_max), de la tabla exacta de series
+            serie = SE.maclaurin(nombre, orden_max, "x")
+        except Exception:  # noqa: BLE001 - sin serie conocida: no se escribe
+            continue
+        arg = "1 + x" if nombre == "ln" else "x"
+        desarrollos_txt.append(f"{nombre}({arg}) = {mx.text(serie.polinomio)} + o(x^{orden_max})")
 
     if not desarrollos_txt:
         return None

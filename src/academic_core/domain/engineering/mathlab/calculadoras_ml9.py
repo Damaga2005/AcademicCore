@@ -89,7 +89,8 @@ def _ventana(d: P.Distribucion) -> tuple[float, float]:
 def _probabilidad(peticion: C.Peticion) -> C.Resultado:
     """``{"calculo": "bayes", "previas": {...}, "verosimilitudes": {...}, "evidencia": "D"}``,
     ``{"calculo": "combinatoria", "tipo": "combinaciones", "n": 5, "k": 2}`` o
-    ``{"calculo": "inclusion_exclusion", "datos": {"A": ..., "AB": ...}}``."""
+    ``{"calculo": "inclusion_exclusion", "datos": {"A": ..., "AB": ...}}`` o
+    ``{"calculo": "generatriz", "pmf": {...}}`` / ``{"calculo": "generatriz", "ley": ..., "parametros": {...}}``."""
     from academic_core.domain.engineering.mathlab import prob_basica as B
 
     e = _dict(peticion, "probabilidad")
@@ -122,6 +123,13 @@ def _probabilidad(peticion: C.Peticion) -> C.Resultado:
             trace.regla("ie.independencia", f"{'∩'.join(k)}: P = {e['datos'][k]} "
                                             f"{'=' if si else '≠'} producto {prod}")
         return _ok(peticion, trace, exacto, "regiones de Venn exactas", str(r["union"]))
+    if calculo == "generatriz":
+        # {"calculo": "generatriz", "pmf": {"0": "1/4", "1": "1/2", "2": "1/4"}}
+        # o {"calculo": "generatriz", "ley": "poisson", "parametros": {"lambda": 3}}
+        r = B.generatriz(e.get("ley"), e.get("parametros"), e.get("pmf"), trace)
+        exacto = {"G(z)": r.G, "M(t)": r.M, "E[X]": str(r.media), "Var X": str(r.varianza)}
+        return _ok(peticion, trace, exacto, "G′(1) y G″(1) frente a los momentos directos",
+                   r.texto(), aproximado=float(r.media))
     if calculo in _LEYES:
         # {"calculo": "binomial", "n": 10, "p": "1/2", "k": 3} → P(X = 3) (auditoría
         # 2026-10-13: la ley estaba en «variable_aleatoria» y aquí no se encontraba)

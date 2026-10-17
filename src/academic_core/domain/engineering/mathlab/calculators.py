@@ -1064,6 +1064,12 @@ def _lineal(peticion: C.Peticion) -> C.Resultado:
                                    "cálculos: rango, determinante, inversa, nucleo, sistema")
     if calculo in ("suma", "traspuesta"):
         return _matrices_ops(peticion, e, calculo)
+    if calculo in ("autovalores", "jordan", "pseudoinversa", "minimos", "proyector",
+                   "simetria", "analizar_proyector", "nilpotente") and "matriz" in e:
+        # estos cálculos viven en «algebra»: se reenvían en vez de dar
+        # «cálculo desconocido» (auditoría 2026-10-17)
+        return _algebra(C.Peticion("algebra", e, peticion.convenciones, peticion.nivel,
+                                   peticion.semilla, peticion.limites, peticion.cifras))
     if calculo in ("determinante", "inversa", "sistema") and (
             _con_letras(e.get("matriz")) or _con_letras(e.get("b") or [])):
         return _lineal_simbolico(peticion, e)
@@ -1611,7 +1617,9 @@ def _algebra(peticion: C.Peticion) -> C.Resultado:
     cuadrados y pseudoinversa — todo exacto sobre ℚ.
 
     ``{"calculo": "autovalores"|"diagonalizar"|"gram_schmidt"|"cramer"|
-    "minimos"|"pseudoinversa", "matriz": [[...]], "b": [...]}``.
+    "minimos"|"pseudoinversa"|"proyector"|"simetria"|"analizar_proyector"|"nilpotente",
+    "matriz": [[...]], "b": [...]}``. Para «proyector» y «simetria», cada fila de
+    ``matriz`` es un generador del subespacio W.
     """
     from academic_core.domain.engineering.mathlab import algebra as AL
     from academic_core.errors import UnsupportedError
@@ -1623,7 +1631,8 @@ def _algebra(peticion: C.Peticion) -> C.Resultado:
     if not isinstance(e, dict) or "calculo" not in e or "matriz" not in e:
         raise C.error("BAD_INPUT", "se espera {'calculo': ..., 'matriz': ...}; cálculos: "
                       "autovalores, diagonalizar, jordan, gram_schmidt, cramer, minimos, "
-                      "pseudoinversa, factorizar (con 'expr')")
+                      "pseudoinversa, proyector, simetria, analizar_proyector, nilpotente, "
+                      "factorizar (con 'expr')")
     from fractions import Fraction
 
     def _ent(valor, que: str):
@@ -1692,6 +1701,34 @@ def _algebra(peticion: C.Peticion) -> C.Resultado:
     elif calculo == "pseudoinversa":
         P = AL.pseudoinversa(A, trace)
         texto = "[" + "; ".join(", ".join(str(v) for v in f) for f in P) + "]"
+    elif calculo in ("proyector", "simetria"):
+        # 'matriz': una fila por generador de W
+        r = AL.proyector(A, trace)
+
+        def _m(X):
+            return "[" + "; ".join(", ".join(str(v) for v in f) for f in X) + "]"
+        if calculo == "proyector":
+            texto = f"P = {_m(r['P'])}; I − P = {_m(r['Q'])} (dim W = {r['dim']})"
+        else:
+            texto = f"S = 2P − I = {_m(r['S'])}; P = {_m(r['P'])} (dim W = {r['dim']})"
+    elif calculo == "nilpotente":
+        r = AL.nilpotente(A, trace)
+        if not r["nilpotente"]:
+            texto = "no es nilpotente"
+        else:
+            texto = (f"nilpotente de índice {r['indice']}; rangos de Aʲ: "
+                     f"{', '.join(map(str, r['rangos']))}; Jordan: "
+                     + ", ".join(f"{c} bloque(s) de tamaño {j}"
+                                 for j, c in sorted(r["bloques"].items())))
+    elif calculo == "analizar_proyector":
+        r = AL.analiza_proyector(A, trace)
+        partes = [("proyector ortogonal" if r["proyector_ortogonal"] else
+                   "proyector (oblicuo)" if r["idempotente"] else "no es proyector"),
+                  ("simetría ortogonal" if r["simetria_ortogonal"] else
+                   "simetría (oblicua)" if r["involutiva"] else "no es simetría")]
+        if "rango" in r:
+            partes.append(f"rango = traza = {r['rango']}")
+        texto = "; ".join(partes)
     else:
         raise C.error("BAD_INPUT", f"cálculo desconocido «{calculo}»")
     sello = V.Seal(V.VERIFIED, "comprobado por un segundo camino",
@@ -5527,21 +5564,20 @@ def _impropia(integrando: mx.Expr, var: str, a: float, b: float, singulares,
                 extremos.append(directo)
                 continue
             todos_evaluables = False
-            if True:
-                limite = _limite_lateral(F, var, c, lado)
-                if limite is None:
-                    return None
-                if limite[0] == "diverge":
-                    mensaje = (f"la integral es impropia en {var} ≈ {c:.10g} y DIVERGE: la "
-                               "primitiva no tiene límite finito al acercarse a ese punto")
-                    trace.aviso("integral.diverge", mensaje)
-                    # el veredicto ES el resultado: «verificado» sin valor violaba el
-                    # contrato (validar_forma: «sin valor exacto ni aproximado»)
-                    return (f"diverge (impropia en {var} ≈ {c:.10g})", None,
-                            V.Seal(V.VERIFIED, "integral impropia divergente", mensaje),
-                            None, None)
-                extremos.append(limite[1])
-                error += limite[2]
+            limite = _limite_lateral(F, var, c, lado)
+            if limite is None:
+                return None
+            if limite[0] == "diverge":
+                mensaje = (f"la integral es impropia en {var} ≈ {c:.10g} y DIVERGE: la "
+                           "primitiva no tiene límite finito al acercarse a ese punto")
+                trace.aviso("integral.diverge", mensaje)
+                # el veredicto ES el resultado: «verificado» sin valor violaba el
+                # contrato (validar_forma: «sin valor exacto ni aproximado»)
+                return (f"diverge (impropia en {var} ≈ {c:.10g})", None,
+                        V.Seal(V.VERIFIED, "integral impropia divergente", mensaje),
+                        None, None)
+            extremos.append(limite[1])
+            error += limite[2]
         total += extremos[1] - extremos[0]
     total *= signo
     cuadratura, error_cuadratura = None, 0.0
@@ -5638,8 +5674,7 @@ def _barrow_comprobado(integrando: mx.Expr, primitiva: mx.Expr, var: str,
     return valor, corregido, None
 
 
-def _simpson(integrando: mx.Expr, var: str, a, b, trace: Trace,
-             panels: int = 64) -> tuple[float, float] | None:
+def _simpson(integrando: mx.Expr, var: str, a, b, trace: Trace) -> tuple[float, float] | None:
     """The numeric value of a definite integral without an exact antiderivative.
 
     Named for what it replaced. Composite Simpson with a Richardson estimate used
@@ -6270,7 +6305,7 @@ def _numericos_calc(peticion: C.Peticion) -> C.Resultado:
     """ML-4: radio de convergencia, raíces, Lambert W, sistemas, ajustes y EDO.
 
     ``{"calculo": "radio"|"secante"|"regula_falsi"|"raices"|"lambert"|"x_exp"|"lu"|
-    "jacobi"|"gauss_seidel"|"newton_dd"|"ajuste_polinomico"|"ajuste_linealizado"|
+    "jacobi"|"gauss_seidel"|"newton_dd"|"spline"|"ajuste_polinomico"|"ajuste_linealizado"|
     "gauss_newton"|"minimax"|"edo", ...}``.
     """
     from academic_core.domain.engineering.mathlab import numericos as NU
@@ -6279,7 +6314,7 @@ def _numericos_calc(peticion: C.Peticion) -> C.Resultado:
     if not isinstance(e, dict) or "calculo" not in e:
         raise C.error("BAD_INPUT", "se espera {'calculo': ..., ...}; cálculos: radio, "
                       "secante, regula_falsi, raices, lambert, x_exp, lu, jacobi, "
-                      "gauss_seidel, newton_dd, ajuste_polinomico, ajuste_linealizado, "
+                      "gauss_seidel, newton_dd, spline, ajuste_polinomico, ajuste_linealizado, "
                       "gauss_newton, minimax, edo")
     calculo = str(e["calculo"])
     trace = Trace()
@@ -6341,6 +6376,9 @@ def _numericos_calc(peticion: C.Peticion) -> C.Resultado:
         texto, exacto_ok = t.texto(), False
     elif calculo == "newton_dd":
         texto = "P(x) = " + mx.pretty(NU.newton_divididas(dato("puntos"), var, trace))
+    elif calculo == "spline":
+        texto = NU.spline_cubico(dato("puntos"), str(e.get("tipo", "natural")),
+                                 e.get("d0"), e.get("dn"), trace).texto(var)
     elif calculo == "ajuste_polinomico":
         texto = NU.ajuste_polinomico(dato("puntos"), int(dato("grado")), trace).texto()
     elif calculo == "ajuste_linealizado":

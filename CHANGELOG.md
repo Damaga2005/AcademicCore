@@ -1,5 +1,20 @@
 # Changelog
 
+## 2026-10-17 — MathLab: lo que faltaba de MATH_LAB.md, piezas a medias y código muerto
+
+Auditoría de MathLab en `main`: los tests y ~95 casos contrastados con SymPy/SciPy no dieron errores de cálculo; sí faltaban tipos de ejercicio que la especificación pide.
+
+- **Proyector y simetría** (`algebra`, §15.1 Álgebra Lineal n.º 8): `{"calculo": "proyector"|"simetria", "matriz": generadores de W}` da P = A·A⁺ (cualquier rango), I − P y S = 2P − I; `"analizar_proyector"` dice si una matriz es proyector (ortogonal u oblicuo) o simetría. Se comprueban P² = P, Pᵀ = P, PA = A, S² = I y traza P = dim W.
+- **Endomorfismos nilpotentes** (`algebra`, `"nilpotente"`): índice de nilpotencia y bloques de Jordan por los rangos de las potencias; contraste con el característico λⁿ.
+- **Splines cúbicos** (`numericos`, `"spline"`, natural o sujeto con `d0`/`dn`): exactos en ℚ por momentos; se comprueban interpolación, continuidad de S, S′ y S″ y la frontera. Coinciden con `scipy.interpolate.CubicSpline`.
+- **Función generatriz** (`probabilidad`, `"generatriz"`): G(z) y M(t) de una pmf finita o de binomial, Bernoulli, Poisson y geométrica (desde 0 o 1); E[X] = G′(1) y Var X contrastadas con los momentos directos.
+- **Diagrama de Gantt** en tiempo real (`discreta`, `"tiempo_real"`): los tramos de ejecución del cronograma sobre el hiperperiodo, en texto y como gráfica.
+- **Cotas de Singleton y Hamming** (`codigos`): el código lineal dice si es MDS o perfecto; `"cotas"` lo hace con `n, k, d` y rechaza los códigos que no pueden existir.
+- **Microagregación MDAV** (`codigos`, `"microagregacion"`): grupos de ≥ k registros sustituidos por su centroide y pérdida SSE/SST; media global intacta.
+- **A medias, conectado**: `lineal` con `"autovalores"` (y Jordan, pseudoinversa, mínimos, proyector…) se reenvía a `algebra` en vez de dar «cálculo desconocido»; el límite por Taylor usa de verdad `orden_max` con la tabla exacta de series (y ya no confunde `asin` con `sin`); `corrige(..., con_evidencia=True)` devuelve la prueba en `Veredicto.evidencia`.
+- **Código muerto retirado**: ramas `if True`, un `return` inalcanzable y una sección vacía en `verify.py`, el parámetro sin uso `panels` de `_simpson`, variables e importaciones sin uso. `coef_norm` en `edp.py` se comprobó antes de quitarla: la evaluación ya divide por senh(nπb/a).
+- Pruebas: `test_mathlab_auditoria_2026_10_17.py` (30).
+
 ## 2026-10-17 — Auditoría de código y tests; integración del laboratorio de señales
 
 Se integra `claude/signals-lab` (laboratorio de señales, ver `docs/labs/SIGNALS_LAB.md`) junto con una auditoría de código muerto, errores y fórmulas en `main` y en señales.

@@ -373,11 +373,6 @@ def numeric_agreement(a: mx.Expr, b: mx.Expr, *,
 
 
 # ---------------------------------------------------------------------------
-# the two paths a calculator uses
-# ---------------------------------------------------------------------------
-
-
-# ---------------------------------------------------------------------------
 # T-21: the numeric fallback, with its error declared
 # ---------------------------------------------------------------------------
 
@@ -403,8 +398,6 @@ class Aproximacion:
         digitos = max(0, -int(math.floor(math.log10(self.error)))) if self.error \
             else self.cifras
         return f"{self.valor.real:.{digitos}g} ± {self.error:.1e} ({self.cifras} cifras)"
-
-        return True
 
 
 def sensibilidad(e: mx.Expr, var: str, x: float, paso: float = 2.0 ** -30) -> float:
