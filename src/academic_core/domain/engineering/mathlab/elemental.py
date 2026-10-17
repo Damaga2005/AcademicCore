@@ -157,6 +157,9 @@ def triangulo(datos: dict, trace: Trace | None = None) -> list[dict]:
 def regla_de_tres(a, b, c, tipo: str = "directa", trace: Trace | None = None) -> Fraction:
     """a → b como c → x. Directa: x = b·c/a; inversa: x = a·b/c."""
     trace = trace if trace is not None else Trace()
+    trace.metodo("tres.proporcion", f"regla de tres {tipo}",
+                 why="si las magnitudes son proporcionales el cociente se conserva; si son "
+                     "inversamente proporcionales, el producto")
     a, b, c = _Q(a, "a"), _Q(b, "b"), _Q(c, "c")
     if 0 in (a, c):
         raise _error("BAD_INPUT", "a y c no pueden ser 0")
@@ -179,6 +182,8 @@ def regla_de_tres(a, b, c, tipo: str = "directa", trace: Trace | None = None) ->
 def variacion_porcentual(inicial, final, trace: Trace | None = None) -> Fraction:
     """(final − inicial)/inicial·100; segundo camino: inicial·(1 + p/100) = final."""
     trace = trace if trace is not None else Trace()
+    trace.metodo("porcentaje.variacion", "(final − inicial)/inicial · 100",
+                 why="el porcentaje se mide siempre sobre el valor de partida")
     i, f = _Q(inicial, "inicial"), _Q(final, "final")
     if i == 0:
         raise _error("BAD_INPUT", "con valor inicial 0 la variación porcentual no está definida")
@@ -192,6 +197,8 @@ def variacion_porcentual(inicial, final, trace: Trace | None = None) -> Fraction
 def encadenadas(porcentajes: list, trace: Trace | None = None) -> Fraction:
     """Variaciones sucesivas p₁, p₂, …: factor Π(1 + pᵢ/100); NO se suman."""
     trace = trace if trace is not None else Trace()
+    trace.metodo("porcentaje.encadenado", "producto de los factores 1 + p/100",
+                 why="cada variación actúa sobre el valor ya cambiado, así que se multiplican")
     ps = [_Q(p, "porcentaje") for p in porcentajes]
     factor = Fraction(1)
     for p in ps:
@@ -221,6 +228,9 @@ def impuestos(base, tramos: list, trace: Trace | None = None) -> dict:
     del tramo de la base por el exceso).
     """
     trace = trace if trace is not None else Trace()
+    trace.metodo("impuestos.marginal", "cada tramo grava solo la parte de la base que cae en él",
+                 why="así subir de tramo nunca reduce el neto; aplicar el tipo del último "
+                     "tramo a toda la base es el error típico")
     B = _Q(base, "la base")
     if B < 0:
         raise _error("BAD_INPUT", "base ≥ 0")
@@ -282,6 +292,9 @@ def transformacion_grafica(f: str, a=1, b=1, c=0, d=0, var: str = "x",
     from academic_core.domain.engineering.mathlab import multiple as MI
 
     trace = trace if trace is not None else Trace()
+    trace.metodo("grafica.transformacion", "g(x) = a·f(b·(x − c)) + d, de dentro afuera",
+                 why="los cambios en x (c, b) actúan sobre el argumento y van al revés de "
+                     "lo que parecen; los de y (a, d) actúan sobre el valor")
     a, b, c, d = (_Q(v, n) for v, n in ((a, "a"), (b, "b"), (c, "c"), (d, "d")))
     if a == 0 or b == 0:
         raise _error("BAD_INPUT", "a y b no pueden ser 0 (la gráfica se aplastaría)")
