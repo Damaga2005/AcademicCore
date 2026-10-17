@@ -1,5 +1,26 @@
 # Changelog
 
+## 2026-10-17 — Circuits CI-3 ola 9: T6-2, solver independiente del `TransformedGraph` (DC lineal)
+
+El `TransformedGraph` (ola 6) es un segundo camino: resolverlo por MNA sin pasar
+por `Circuit` ni por el solver original debe dar las mismas tensiones de nodo.
+Esta ola implementa el solver DC lineal (R, V, I) sobre el grafo.
+
+- **`domain/engineering/circuits/grafo_solver.py`** (nuevo): `resuelve_dc(grafico)`
+  construye la matriz `A x = z` a partir de los `elementos` del grafo (sus
+  `params` y sus `pins` a ids de nodo) y la resuelve con el mismo `solve_exact`
+  (Gauss-Jordan exacto sobre `Fraction`) que el motor: conductancias de R, restricción
+  de tensión + auxiliar de V, inyección de I. Devuelve `ResultadoGrafoDC` con las
+  tensiones de nodo (la referencia a 0).
+- **Verificado** contra `solve_linear_dc` en varios circuitos (divisor, fuente de
+  corriente): coincidencia exacta (tolerancia 1e-9).
+- **Declarado** (no aproximado): no lineales (D, Q, M, J), AC (fasores),
+  transitorio, Laplace, fuentes dependientes (E, G, H, F), op-amp (O),
+  transformador (T), reactivos en DC (se asume que el transformado ya los sustituyó).
+
+**4 pruebas nuevas** en `tests/test_circuits_ci3_ola9.py`. Batería de circuitos:
+**944/944** (940 de base + 4).
+
 ## 2026-10-17 — Circuits CI-3 ola 8: `virtual_ground` y puertos de dos puertos en el grafo (§6.4)
 
 Cierre del pendiente de la ola 6: el enum de roles ya distinguía `virtual_ground` y
