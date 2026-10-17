@@ -3172,3 +3172,12 @@ de E0/E01.
   SQLite+CAS, engines interfaces (resource/document/pdf/ai/providers/
   engineering), Qt skeleton executable, config system, 6 test files.
 - Gates: fast suite + migration contract + reproducibility + boundary test.
+
+
+## 2026-10-18 — Auditoría documental de laboratorios (sin Circuitos)
+
+- Reconciliado el recuento de fases de MathLab: ML-0 a ML-22 son 23 fases, no 24.
+- Aclarado que el gate de MathLab del 2026-10-09 certificó 80 operaciones en esa ejecución; las ampliaciones del 2026-10-17 requieren volver a ejecutar el gate antes de declarar certificadas las 121 calculadoras enumeradas.
+- Señalado el recuento de SignalsLab (91 tests, fechado el 2026-10-16) como histórico, dado que hubo cambios/integración el 2026-10-17. No se inventa un recuento nuevo: queda pendiente de una ejecución actual de la suite.
+- Actualizados el índice de laboratorios, catálogo de cobertura, fichas de Diseño Digital y Aeroespacial y roadmap para distinguir especificación, implementación y certificación.
+- No se modificó `docs/labs/CIRCUITS_LAB.md` ni se alteró el estado de Circuitos. No se ejecutó CI en esta revisión documental.
