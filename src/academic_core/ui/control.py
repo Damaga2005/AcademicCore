@@ -1,0 +1,785 @@
+# SPDX-License-Identifier: MIT
+"""§13.5 dibujo dinámico del bloque de control: las 3 vistas coordinadas.
+
+Esta ola es **solo el dibujo** del panel de control. Los datos ya existen en
+el dominio F8-P1: el lugar de las raíces y los polos de lazo cerrado
+(``control/plots.py::sample_locus``), la respuesta al escalón
+(``plots.py::step_curve``), el Bode (``plots.py::bode_sweep``), el Nyquist
+(``plots.py::nyquist_curve``), la narrativa regla a regla
+(``control/locus.py::locus_steps``), el veredicto de Routh del lazo cerrado
+(``control/stability.py::routh_of_tf``) y los márgenes
+(``control/margins.py::margins``). Aquí no se recalcula nada: cada curva se
+pinta tal cual viene, y lo que el motor declara (``ControlStatus``) se muestra
+como texto en el veredicto en vez de inventar un número.
+
+Estilo calcado de ``ui/bloques.py``: funciones puras ``pinta_*`` que reciben un
+``QPainter`` y un ``QRectF`` (la aritmética de píxeles puede ser de coma
+flotante, es UI; el dominio no), ``mapea`` como transformación de coordenadas
+comprobable sin pintar, y un pequeño ``QWidget`` por lienzo. La página
+``ControlPage`` ata el deslizador de ``K`` a las cuatro vistas —plano s,
+escalón, Bode y Nyquist— para que todas se muevan con la misma ganancia.
+"""
+
+from __future__ import annotations
+
+import math
+from decimal import Decimal, InvalidOperation
+
+from PySide6.QtCore import QPointF, QRectF, QSize, Qt
+from PySide6.QtGui import (
+    QColor, QFont, QPainter, QPainterPath, QPen,
+)
+from PySide6.QtWidgets import (
+    QComboBox, QGridLayout, QHBoxLayout, QLabel, QLineEdit, QPushButton,
+    QSlider, QTextEdit, QVBoxLayout, QWidget,
+)
+
+from academic_core.domain.engineering.control import plots
+from academic_core.domain.engineering.control.errors import ControlError, ControlStatus
+from academic_core.domain.engineering.control.locus import locus_steps
+from academic_core.domain.engineering.control.margins import margins
+from academic_core.domain.engineering.control.stability import routh_of_tf
+from academic_core.domain.engineering.control.tf import feedback, make_tf
+
+
+# --------------------------------------------------------------------------- #
+# Paleta (solo dibujo)
+# --------------------------------------------------------------------------- #
+
+_FONDO_REJILLA = QColor("#e2e8f0")
+_EJE = QColor("#94a3b8")
+_BORDE = QColor("#cbd5e1")
+_RAMA = QColor("#2563eb")
+_POLO = QColor("#1f2933")
+_CERO = QColor("#0d9488")
+_CERRADO = QColor("#c2410c")
+_CRUCE = QColor("#b45309")
+_CURVA = QColor("#2563eb")
+_MARCADOR = QColor("#c2410c")
+_TEXTO = QColor("#1f2933")
+_REFERENCIA = QColor("#f1a30b")
+
+
+def mapea(rect, xmin, xmax, ymin, ymax, x, y):
+    """Mapea el punto de valor ``(x, y)`` a píxeles dentro de ``rect``.
+
+    ``rect`` es un ``QRectF``; ``y`` se invierte (el sentido positivo va hacia
+    arriba). Función pura: mismas entradas, mismas salidas. Los extremos del
+    rectángulo corresponden a ``(xmin, ymin)`` abajo-izquierda y ``(xmax, ymax)``
+    arriba-derecha.
+    """
+    x0 = float(rect.left())
+    y0 = float(rect.top())
+    ancho = float(rect.width())
+    alto = float(rect.height())
+    fx = 0.0 if xmax == xmin else (float(x) - float(xmin)) / (float(xmax) - float(xmin))
+    fy = 0.0 if ymax == ymin else (float(y) - float(ymin)) / (float(ymax) - float(ymin))
+    return (x0 + fx * ancho, y0 + alto - fy * alto)
+
+
+def _fin(valor):
+    """``float`` finito de una cadena/Decimal, o ``None`` si no es numérico."""
+    try:
+        v = float(valor)
+    except (TypeError, ValueError):
+        return None
+    if not math.isfinite(v):
+        return None
+    return v
+
+
+def _pares(datos):
+    """Lista de ``(x, y)`` finitos a partir de los ``(re_str, im_str)`` del dominio."""
+    out = []
+    for item in datos or ():
+        try:
+            re_s, im_s = item
+        except (TypeError, ValueError):
+            continue
+        x, y = _fin(re_s), _fin(im_s)
+        if x is None or y is None:
+            continue
+        out.append((x, y))
+    return out
+
+
+def _serie(datos):
+    """Lista de ``float`` finitos a partir de una tupla de cadenas del dominio."""
+    out = []
+    for valor in datos or ():
+        v = _fin(valor)
+        if v is not None:
+            out.append(v)
+    return out
+
+
+def _rango(valores, extra=()):
+    """Rango ``(lo, hi)`` con un 10 % de margen; incluye ``extra`` y el 0."""
+    vals = [v for v in valores if v is not None]
+    vals.extend(extra)
+    if not vals:
+        return (-1.0, 1.0)
+    lo, hi = min(vals), max(vals)
+    if hi <= lo:
+        d = 1.0 if lo == 0 else abs(lo) * 0.5
+        lo, hi = lo - d, hi + d
+    pad = (hi - lo) * 0.10
+    return (lo - pad, hi + pad)
+
+
+def _texto(painter, x, y, txt, color=_TEXTO, tam=8.5, centrado=True):
+    if not txt:
+        return
+    fuente = QFont(painter.font())
+    fuente.setPointSizeF(max(6.5, min(12.0, tam)))
+    painter.setFont(fuente)
+    painter.setPen(color)
+    bandera = int(Qt.AlignmentFlag.AlignCenter if centrado
+                  else (Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter))
+    caja = QRectF(x - 90.0, y - 9.0, 180.0, 18.0)
+    painter.drawText(caja, bandera, str(txt))
+
+
+def _marco(painter, rect, xmin, xmax, ymin, ymax, *, rejilla=True):
+    """Marco con rejilla tenue y ejes (real/jω o el cruce por 0)."""
+    painter.save()
+    painter.setBrush(Qt.BrushStyle.NoBrush)
+    painter.setPen(QPen(_BORDE, 1.0))
+    painter.drawRect(rect)
+    if rejilla and xmax > xmin and ymax > ymin:
+        painter.setPen(QPen(_FONDO_REJILLA, 0.8))
+        for i in range(1, 5):
+            fx = xmin + (xmax - xmin) * i / 5.0
+            px, _ = mapea(rect, xmin, xmax, ymin, ymax, fx, ymin)
+            painter.drawLine(QPointF(px, rect.top()), QPointF(px, rect.bottom()))
+            fy = ymin + (ymax - ymin) * i / 5.0
+            _, py = mapea(rect, xmin, xmax, ymin, ymax, xmin, fy)
+            painter.drawLine(QPointF(rect.left(), py), QPointF(rect.right(), py))
+    painter.setPen(QPen(_EJE, 1.2))
+    if xmin <= 0.0 <= xmax:
+        px, _ = mapea(rect, xmin, xmax, ymin, ymax, 0.0, ymin)
+        painter.drawLine(QPointF(px, rect.top()), QPointF(px, rect.bottom()))
+    if ymin <= 0.0 <= ymax:
+        _, py = mapea(rect, xmin, xmax, ymin, ymax, xmin, 0.0)
+        painter.drawLine(QPointF(rect.left(), py), QPointF(rect.right(), py))
+    painter.restore()
+
+
+def _linea(painter, rect, xmin, xmax, ymin, ymax, puntos, color, ancho=1.5):
+    if len(puntos) < 2:
+        return
+    camino = QPainterPath()
+    primero = mapea(rect, xmin, xmax, ymin, ymax, puntos[0][0], puntos[0][1])
+    camino.moveTo(primero[0], primero[1])
+    for (px, py) in puntos[1:]:
+        m = mapea(rect, xmin, xmax, ymin, ymax, px, py)
+        camino.lineTo(m[0], m[1])
+    painter.save()
+    painter.setBrush(Qt.BrushStyle.NoBrush)
+    painter.setPen(QPen(color, ancho))
+    painter.drawPath(camino)
+    painter.restore()
+
+
+def _cruz(painter, px, py, radio, color=_POLO):
+    painter.save()
+    painter.setPen(QPen(color, 1.8))
+    painter.drawLine(QPointF(px - radio, py - radio), QPointF(px + radio, py + radio))
+    painter.drawLine(QPointF(px - radio, py + radio), QPointF(px + radio, py - radio))
+    painter.restore()
+
+
+def _circulo(painter, px, py, radio, color=_CERO, relleno=False):
+    painter.save()
+    painter.setPen(QPen(color, 1.6))
+    painter.setBrush(color if relleno else Qt.BrushStyle.NoBrush)
+    painter.drawEllipse(QPointF(px, py), radio, radio)
+    painter.restore()
+
+
+# --------------------------------------------------------------------------- #
+# 1) Plano s (lugar de las raíces)
+# --------------------------------------------------------------------------- #
+
+def pinta_plano_s(painter, rect, *, polos=(), ceros=(), ramas=(), cerrado=(),
+                  cruces=(), gain=""):
+    """Pinta el plano s: polos abiertos ``×``, ceros ``○``, ramas del LGR,
+    polos de lazo cerrado rellenos y los cruces con jω resaltados.
+
+    Todas las coordenadas son los ``(re_str, im_str)`` del dominio; ``cruces``
+    son ``(omega_str, gain_str)`` y se marcan en ``s = ±jω``. Con datos vacíos
+    o declarados se dibujan solo los ejes.
+    """
+    if painter is None:
+        return
+    polos_p = _pares(polos)
+    ceros_p = _pares(ceros)
+    cerrado_p = _pares(cerrado)
+    ramas_p = [_pares(rama) for rama in (ramas or ())]
+    omegas = []
+    for cruce in cruces or ():
+        try:
+            om = _fin(cruce[0])
+        except (TypeError, IndexError):
+            continue
+        if om is not None:
+            omegas.append(om)
+
+    xs = [p[0] for p in polos_p] + [z[0] for z in ceros_p] + [c[0] for c in cerrado_p]
+    ys = [p[1] for p in polos_p] + [z[1] for z in ceros_p] + [c[1] for c in cerrado_p]
+    for rama in ramas_p:
+        xs.extend(p[0] for p in rama)
+        ys.extend(p[1] for p in rama)
+    for om in omegas:
+        xs.append(0.0)
+        ys.extend((om, -om))
+    xmin, xmax = _rango(xs, extra=(0.0,))
+    ymin, ymax = _rango(ys, extra=(0.0,))
+
+    _marco(painter, rect, xmin, xmax, ymin, ymax)
+
+    # Ramas del lugar de las raíces (debajo de los marcadores).
+    for rama in ramas_p:
+        _linea(painter, rect, xmin, xmax, ymin, ymax, rama, _RAMA, 1.4)
+
+    # Cruces con jω resaltados.
+    for om in omegas:
+        for signo in (1.0, -1.0):
+            px, py = mapea(rect, xmin, xmax, ymin, ymax, 0.0, signo * om)
+            _circulo(painter, px, py, 4.0, _CRUCE, relleno=True)
+
+    # Ceros (○) antes que los polos (×).
+    for (px_v, py_v) in ceros_p:
+        px, py = mapea(rect, xmin, xmax, ymin, ymax, px_v, py_v)
+        _circulo(painter, px, py, 4.5, _CERO, relleno=False)
+    for (px_v, py_v) in polos_p:
+        px, py = mapea(rect, xmin, xmax, ymin, ymax, px_v, py_v)
+        _cruz(painter, px, py, 4.5, _POLO)
+
+    # Polos de lazo cerrado a la ganancia actual (rellenos, encima).
+    for (px_v, py_v) in cerrado_p:
+        px, py = mapea(rect, xmin, xmax, ymin, ymax, px_v, py_v)
+        _circulo(painter, px, py, 4.0, _CERRADO, relleno=True)
+
+    if gain:
+        _texto(painter, rect.left() + 46.0, rect.top() + 12.0, "K = " + str(gain),
+               _TEXTO, 9.0)
+
+
+# --------------------------------------------------------------------------- #
+# 2) Respuesta al escalón
+# --------------------------------------------------------------------------- #
+
+def pinta_escalon(painter, rect, *, tiempos=(), valores=()):
+    """Pinta la curva del escalón de lazo cerrado con sus ejes."""
+    if painter is None:
+        return
+    ts = _serie(tiempos)
+    vs = _serie(valores)
+    puntos = list(zip(ts, vs))
+    xmin, xmax = _rango([t for (t, _v) in puntos], extra=(0.0,))
+    ymin, ymax = _rango([v for (_t, v) in puntos], extra=(0.0,))
+    _marco(painter, rect, xmin, xmax, ymin, ymax)
+    if ymin <= 1.0 <= ymax:
+        _, py = mapea(rect, xmin, xmax, ymin, ymax, xmin, 1.0)
+        painter.save()
+        painter.setPen(QPen(_REFERENCIA, 1.0, Qt.PenStyle.DashLine))
+        painter.drawLine(QPointF(rect.left(), py), QPointF(rect.right(), py))
+        painter.restore()
+    _linea(painter, rect, xmin, xmax, ymin, ymax, puntos, _CURVA, 1.6)
+    _texto(painter, rect.left() + 46.0, rect.top() + 12.0, "escalón", _TEXTO, 9.0)
+
+
+# --------------------------------------------------------------------------- #
+# 3) Bode (magnitud y fase superpuestas, eje ω logarítmico compartido)
+# --------------------------------------------------------------------------- #
+
+def pinta_bode(painter, rect, *, omega=(), magnitud_db=(), fase_deg=()):
+    """Pinta dos sub-gráficos apilados (|L| en dB y fase en grados) con el
+    eje log-ω compartido y las referencias de 0 dB y −180°."""
+    if painter is None:
+        return
+    omegas = _serie(omega)
+    mags = _serie(magnitud_db)
+    fases = _serie(fase_deg)
+
+    lx = [math.log10(o) for o in omegas if o > 0.0]
+    n = min(len(lx), len(mags), len(fases)) if lx else 0
+    puntos_mag = [(lx[i], mags[i]) for i in range(n)]
+    puntos_fase = [(lx[i], fases[i]) for i in range(n)]
+
+    alto = float(rect.height())
+    hueco = 22.0
+    mitad = max(1.0, (alto - hueco) / 2.0)
+    rect_mag = QRectF(rect.left(), rect.top(), rect.width(), mitad)
+    rect_fase = QRectF(rect.left(), rect.top() + mitad + hueco,
+                       rect.width(), max(1.0, alto - mitad - hueco))
+
+    if puntos_mag:
+        lxmin, lxmax = _rango([p[0] for p in puntos_mag])
+    else:
+        lxmin, lxmax = -2.0, 2.0
+    lx_min = min(lxmin, lxmax)
+    lx_max = max(lxmin, lxmax)
+
+    if puntos_mag:
+        mag_min, mag_max = _rango([p[1] for p in puntos_mag], extra=(0.0,))
+    else:
+        mag_min, mag_max = -40.0, 40.0
+    if puntos_fase:
+        f_min, f_max = _rango([p[1] for p in puntos_fase], extra=(-180.0,))
+    else:
+        f_min, f_max = -270.0, 0.0
+
+    if mag_min <= 0.0 <= mag_max:
+        _, py = mapea(rect_mag, lx_min, lx_max, mag_min, mag_max, lx_min, 0.0)
+        painter.save()
+        painter.setPen(QPen(_REFERENCIA, 1.0, Qt.PenStyle.DashLine))
+        painter.drawLine(QPointF(rect_mag.left(), py), QPointF(rect_mag.right(), py))
+        painter.restore()
+    if f_min <= -180.0 <= f_max:
+        _, py = mapea(rect_fase, lx_min, lx_max, f_min, f_max, lx_min, -180.0)
+        painter.save()
+        painter.setPen(QPen(_REFERENCIA, 1.0, Qt.PenStyle.DashLine))
+        painter.drawLine(QPointF(rect_fase.left(), py), QPointF(rect_fase.right(), py))
+        painter.restore()
+
+    _marco(painter, rect_mag, lx_min, lx_max, mag_min, mag_max)
+    _linea(painter, rect_mag, lx_min, lx_max, mag_min, mag_max, puntos_mag, _CURVA, 1.6)
+    _texto(painter, rect_mag.left() + 46.0, rect_mag.top() + 10.0, "|L| (dB)",
+           _TEXTO, 8.5)
+
+    _marco(painter, rect_fase, lx_min, lx_max, f_min, f_max)
+    _linea(painter, rect_fase, lx_min, lx_max, f_min, f_max, puntos_fase, _CURVA, 1.6)
+    _texto(painter, rect_fase.left() + 52.0, rect_fase.top() + 10.0, "fase (°)",
+           _TEXTO, 8.5)
+
+
+# --------------------------------------------------------------------------- #
+# 4) Nyquist
+# --------------------------------------------------------------------------- #
+
+def pinta_nyquist(painter, rect, *, puntos=(), marcador=("-1", "0"), n=None, p=None,
+                  resaltado=None):
+    """Pinta la curva de Nyquist, el marcador abierto en −1 y el texto ``n``/``p``.
+
+    ``resaltado`` es un índice entero de ``puntos`` (el punto animado actual).
+    """
+    if painter is None:
+        return
+    pts = _pares(puntos)
+    try:
+        mx = _fin(marcador[0])
+        my = _fin(marcador[1])
+    except (TypeError, IndexError):
+        mx, my = -1.0, 0.0
+    if mx is None:
+        mx = -1.0
+    if my is None:
+        my = 0.0
+
+    xs = [x for (x, _y) in pts] + [mx]
+    ys = [y for (_x, y) in pts] + [my]
+    xmin, xmax = _rango(xs, extra=(0.0,))
+    ymin, ymax = _rango(ys, extra=(0.0,))
+
+    _marco(painter, rect, xmin, xmax, ymin, ymax)
+    _linea(painter, rect, xmin, xmax, ymin, ymax, pts, _CURVA, 1.5)
+
+    if isinstance(resaltado, int) and 0 <= resaltado < len(pts):
+        px, py = mapea(rect, xmin, xmax, ymin, ymax, pts[resaltado][0], pts[resaltado][1])
+        _circulo(painter, px, py, 4.0, _CRUCE, relleno=True)
+
+    px, py = mapea(rect, xmin, xmax, ymin, ymax, mx, my)
+    _circulo(painter, px, py, 5.0, _MARCADOR, relleno=False)
+    _texto(painter, px, py - 11.0, "-1", _MARCADOR, 9.0)
+
+    if n is not None or p is not None:
+        etiqueta = "n = " + str(n) + ",  p = " + str(p)
+        _texto(painter, rect.left() + 58.0, rect.top() + 12.0, etiqueta, _TEXTO, 9.0)
+
+
+# --------------------------------------------------------------------------- #
+# El lienzo de un solo pintor
+# --------------------------------------------------------------------------- #
+
+class Lienzo(QWidget):
+    """Widget de solo lectura que pinta lo que le fije ``set_pintor``.
+
+    ``set_pintor`` guarda un ``callable(painter, QRectF)`` (o ``None`` para
+    dejarlo en blanco) y ``paintEvent`` lo invoca dentro de un rectángulo con
+    márgenes. No decide nada del dominio: dibuja.
+    """
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self._pintor = None
+        self.setMinimumSize(240, 180)
+        self.setAccessibleName("Lienzo de control")
+
+    def set_pintor(self, pintor) -> None:
+        self._pintor = pintor if callable(pintor) else None
+        self.update()
+
+    def pintor(self):
+        return self._pintor
+
+    def minimumSizeHint(self) -> QSize:  # noqa: N802 — override de Qt
+        return QSize(240, 180)
+
+    def paintEvent(self, evento) -> None:  # noqa: N802 — override de Qt
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+        painter.fillRect(self.rect(), self.palette().base().color())
+        if self._pintor is not None:
+            rect = QRectF(self.rect()).adjusted(14.0, 12.0, -14.0, -12.0)
+            self._pintor(painter, rect)
+        painter.end()
+
+
+# --------------------------------------------------------------------------- #
+# La página: 3 vistas coordinadas + panel de pasos
+# --------------------------------------------------------------------------- #
+
+def _estado(status) -> str:
+    if isinstance(status, ControlStatus):
+        return status.value
+    return str(status)
+
+
+class ControlPage(QWidget):
+    """Panel del bloque de control (§13.5): K + plano s/escalón/Bode/Nyquist.
+
+    Los datos vienen íntegros del dominio (``plots``, ``locus_steps``,
+    ``routh_of_tf``, ``margins``); esta página solo los reparte entre los
+    lienzos y el panel de pasos. Un ``K`` deslizante mueve las cuatro vistas a
+    la vez y, si el motor declara algo (entrada inválida, lazo inestable o
+    marginal), el veredicto muestra el ``detail``/``status`` en vez de un número
+    inventado.
+    """
+
+    PRESETS = (
+        ("K/(s(s+1)(s+2))", "1", "1 3 2 0"),
+        ("100/(s^2+10s+100)", "100", "1 10 100"),
+        ("K/(s+1)", "1", "1 1"),
+    )
+    K_MIN = Decimal("0.01")
+    K_MAX = Decimal("100")
+    SLIDER_MAX = 1000
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self._num = tuple(ControlPage.PRESETS[0][1].split())
+        self._den = tuple(ControlPage.PRESETS[0][2].split())
+        self._k = Decimal("1")
+        self.ultimo_splane = None
+        self.ultimo_escalon = None
+        self.ultimo_bode = None
+        self.ultimo_nyquist = None
+        self.ultimo_pasos = None
+        self.ultimo_routh = None
+        self.ultimo_margenes = None
+        self.ultimo_veredicto = ""
+        self._construye()
+        self.recompute()
+
+    # -- construcción -------------------------------------------------------
+    def _construye(self) -> None:
+        raiz = QVBoxLayout(self)
+        raiz.setContentsMargins(8, 8, 8, 8)
+        raiz.setSpacing(8)
+
+        fila = QHBoxLayout()
+        fila.setSpacing(8)
+        fila.addWidget(QLabel("Numerador"))
+        self.num_edit = QLineEdit(" ".join(self._num))
+        self.num_edit.setAccessibleName("Coeficientes del numerador")
+        self.num_edit.setMaximumWidth(150)
+        fila.addWidget(self.num_edit)
+        fila.addWidget(QLabel("Denominador"))
+        self.den_edit = QLineEdit(" ".join(self._den))
+        self.den_edit.setAccessibleName("Coeficientes del denominador")
+        self.den_edit.setMaximumWidth(220)
+        fila.addWidget(self.den_edit)
+
+        self.presets = QComboBox()
+        self.presets.setAccessibleName("Ejemplos de función de transferencia")
+        for nombre, num, den in ControlPage.PRESETS:
+            self.presets.addItem(nombre, (num, den))
+        fila.addWidget(self.presets)
+
+        fila.addWidget(QLabel("K"))
+        self.slider = QSlider(Qt.Orientation.Horizontal)
+        self.slider.setAccessibleName("Ganancia K (escala logarítmica)")
+        self.slider.setMinimum(0)
+        self.slider.setMaximum(ControlPage.SLIDER_MAX)
+        self.slider.setValue(self._pos_de_k(self._k))
+        self.slider.setMinimumWidth(160)
+        fila.addWidget(self.slider)
+
+        self.k_edit = QLineEdit(str(self._k))
+        self.k_edit.setReadOnly(True)
+        self.k_edit.setAccessibleName("Valor exacto de K")
+        self.k_edit.setMaximumWidth(130)
+        fila.addWidget(self.k_edit)
+
+        self.boton_pasos = QPushButton("Ver el paso")
+        self.boton_pasos.setCheckable(True)
+        self.boton_pasos.setAccessibleName("Ver el paso")
+        fila.addWidget(self.boton_pasos)
+
+        self.veredicto = QLabel("sin datos")
+        self.veredicto.setWordWrap(True)
+        self.veredicto.setObjectName("CardStatus")
+        self.veredicto.setAccessibleName("Veredicto del lazo")
+        fila.addWidget(self.veredicto, 1)
+        raiz.addLayout(fila)
+
+        cuerpo = QHBoxLayout()
+        cuerpo.setSpacing(8)
+        rejilla = QGridLayout()
+        rejilla.setSpacing(6)
+        self.lienzo_s = Lienzo()
+        self.lienzo_s.setAccessibleName("Plano s y lugar de las raíces")
+        self.lienzo_escalon = Lienzo()
+        self.lienzo_escalon.setAccessibleName("Respuesta al escalón")
+        self.lienzo_bode = Lienzo()
+        self.lienzo_bode.setAccessibleName("Bode de lazo abierto")
+        self.lienzo_nyquist = Lienzo()
+        self.lienzo_nyquist.setAccessibleName("Nyquist de lazo abierto")
+        rejilla.addWidget(self.lienzo_s, 0, 0)
+        rejilla.addWidget(self.lienzo_escalon, 0, 1)
+        rejilla.addWidget(self.lienzo_bode, 1, 0)
+        rejilla.addWidget(self.lienzo_nyquist, 1, 1)
+        cuerpo.addLayout(rejilla, 3)
+
+        self.panel_pasos = QTextEdit(readOnly=True)
+        self.panel_pasos.setAccessibleName("Pasos del lugar de las raíces")
+        self.panel_pasos.setProperty("role", "mono")
+        self.panel_pasos.setMinimumWidth(240)
+        cuerpo.addWidget(self.panel_pasos, 2)
+        raiz.addLayout(cuerpo, 1)
+
+        # Conexiones al final: los lienzos y el panel ya existen.
+        self.num_edit.editingFinished.connect(self._leer_edits)
+        self.den_edit.editingFinished.connect(self._leer_edits)
+        self.presets.currentIndexChanged.connect(self._aplicar_preset)
+        self.slider.valueChanged.connect(self._slider_movido)
+        self.slider.sliderReleased.connect(self.recompute)
+        self.boton_pasos.toggled.connect(self._toggle_pasos)
+        self.panel_pasos.setVisible(False)
+
+    # -- K en escala logarítmica -------------------------------------------
+    def _k_de_pos(self, pos: int) -> Decimal:
+        lo = math.log10(float(ControlPage.K_MIN))
+        hi = math.log10(float(ControlPage.K_MAX))
+        t = min(1.0, max(0.0, pos / float(ControlPage.SLIDER_MAX)))
+        valor = 10.0 ** (lo + t * (hi - lo))
+        return Decimal(f"{valor:.6g}")
+
+    def _pos_de_k(self, k: Decimal) -> int:
+        try:
+            lg = math.log10(float(k))
+        except (ValueError, OverflowError):
+            return 0
+        lo = math.log10(float(ControlPage.K_MIN))
+        hi = math.log10(float(ControlPage.K_MAX))
+        if hi <= lo:
+            return 0
+        t = (lg - lo) / (hi - lo)
+        return int(round(min(1.0, max(0.0, t)) * ControlPage.SLIDER_MAX))
+
+    def _slider_movido(self, pos: int) -> None:
+        """Mueve ``K`` y su etiqueta al instante; recalcula al soltar el deslizador."""
+        self._k = self._k_de_pos(pos)
+        self.k_edit.setText(str(self._k))
+
+    def _toggle_pasos(self, activo: bool) -> None:
+        self.panel_pasos.setVisible(bool(activo))
+
+    # -- entrada ------------------------------------------------------------
+    def _leer_edits(self) -> None:
+        self._num = tuple(t for t in self.num_edit.text().split() if t)
+        self._den = tuple(t for t in self.den_edit.text().split() if t)
+        self.recompute()
+
+    def _aplicar_preset(self, indice: int) -> None:
+        datos = self.presets.itemData(indice)
+        if not datos:
+            return
+        num, den = datos
+        self._num = tuple(num.split())
+        self._den = tuple(den.split())
+        self.num_edit.setText(num)
+        self.den_edit.setText(den)
+        self.recompute()
+
+    def set_loop(self, num_coeffs, den_coeffs) -> None:
+        """Fija numerador y denominador (cadenas) y recalcula las vistas."""
+        self._num = tuple(str(c).strip() for c in num_coeffs)
+        self._den = tuple(str(c).strip() for c in den_coeffs)
+        self.num_edit.setText(" ".join(self._num))
+        self.den_edit.setText(" ".join(self._den))
+        self.recompute()
+
+    def set_gain(self, k) -> None:
+        """Fija la ganancia exacta ``K`` (str/Decimal/int) y recalcula."""
+        try:
+            valor = Decimal(str(k).strip())
+        except (InvalidOperation, ValueError, AttributeError, TypeError):
+            valor = None
+        if valor is None or not valor.is_finite() or valor <= 0:
+            self._k = None
+            self.k_edit.setText(str(k))
+        else:
+            self._k = valor
+            self.k_edit.setText(str(valor))
+            self.slider.blockSignals(True)
+            self.slider.setValue(self._pos_de_k(valor))
+            self.slider.blockSignals(False)
+        self.recompute()
+
+    # -- cálculo y reparto --------------------------------------------------
+    def _declarar(self, status, detail: str) -> None:
+        self.ultimo_veredicto = _estado(status) + ": " + str(detail)
+        self.veredicto.setText(self.ultimo_veredicto)
+        for lienzo in (self.lienzo_s, self.lienzo_escalon, self.lienzo_bode,
+                       self.lienzo_nyquist):
+            lienzo.set_pintor(None)
+        self.panel_pasos.setPlainText(self.ultimo_veredicto)
+
+    def recompute(self) -> None:
+        """Reparte los datos del dominio entre los cuatro lienzos y los textos."""
+        self.ultimo_splane = None
+        self.ultimo_escalon = None
+        self.ultimo_bode = None
+        self.ultimo_nyquist = None
+        self.ultimo_pasos = None
+        self.ultimo_routh = None
+        self.ultimo_margenes = None
+
+        if self._k is None:
+            self._declarar(ControlStatus.INVALID, "K debe ser un número positivo")
+            return
+
+        k = self._k
+        try:
+            base = make_tf(list(self._num), list(self._den))
+        except ControlError as exc:
+            self._declarar(exc.status, str(exc))
+            return
+        except Exception as exc:  # entrada del usuario: nunca dejar caer la UI
+            self._declarar(ControlStatus.INVALID, str(exc))
+            return
+        try:
+            lazo = make_tf(base.num.scale(k), base.den)
+        except ControlError as exc:
+            self._declarar(exc.status, str(exc))
+            return
+
+        # Datos del dominio (nada se recalcula aquí).
+        sp = plots.sample_locus(base, gain=k)
+        # ``step_curve`` escala su propio lazo por la ganancia: se le pasa la
+        # planta sin escalar y la K exacta, para que el escalón corresponda a
+        # la misma ganancia que las demás vistas.
+        esc = plots.step_curve(base, k)
+        bode = plots.bode_sweep(lazo)
+        nyq = plots.nyquist_curve(lazo)
+
+        self.ultimo_splane = sp
+        self.ultimo_escalon = esc
+        self.ultimo_bode = bode
+        self.ultimo_nyquist = nyq
+
+        try:
+            self.ultimo_pasos = locus_steps(base)
+        except ControlError:
+            self.ultimo_pasos = None
+        try:
+            self.ultimo_routh = routh_of_tf(feedback(lazo))
+        except ControlError:
+            self.ultimo_routh = None
+        try:
+            self.ultimo_margenes = margins(lazo)
+        except ControlError:
+            self.ultimo_margenes = None
+
+        self._pinta(sp, esc, bode, nyq)
+        self._escribe(sp, esc, bode, nyq)
+
+    def _pinta(self, sp, esc, bode, nyq) -> None:
+        if sp is not None and sp.status == ControlStatus.COMPLETED:
+
+            def pintar_s(painter, rect, _sp=sp):
+                pinta_plano_s(painter, rect, polos=_sp.polos, ceros=_sp.ceros,
+                              ramas=_sp.ramas, cerrado=_sp.cerrado,
+                              cruces=_sp.cruces, gain=_sp.gain)
+
+            self.lienzo_s.set_pintor(pintar_s)
+        else:
+            self.lienzo_s.set_pintor(None)
+
+        if esc is not None and esc.status == ControlStatus.COMPLETED:
+
+            def pintar_esc(painter, rect, _esc=esc):
+                pinta_escalon(painter, rect, tiempos=_esc.tiempos, valores=_esc.valores)
+
+            self.lienzo_escalon.set_pintor(pintar_esc)
+        else:
+            self.lienzo_escalon.set_pintor(None)
+
+        if bode is not None and bode.status == ControlStatus.COMPLETED:
+
+            def pintar_bode(painter, rect, _b=bode):
+                pinta_bode(painter, rect, omega=_b.omega,
+                           magnitud_db=_b.magnitud_db, fase_deg=_b.fase_deg)
+
+            self.lienzo_bode.set_pintor(pintar_bode)
+        else:
+            self.lienzo_bode.set_pintor(None)
+
+        if nyq is not None and nyq.status == ControlStatus.COMPLETED:
+
+            def pintar_nyq(painter, rect, _n=nyq):
+                pinta_nyquist(painter, rect, puntos=_n.puntos,
+                              marcador=_n.marcador, n=_n.n, p=_n.p)
+
+            self.lienzo_nyquist.set_pintor(pintar_nyq)
+        else:
+            self.lienzo_nyquist.set_pintor(None)
+
+    def _escribe(self, sp, esc, bode, nyq) -> None:
+        partes = []
+        if self.ultimo_routh is not None:
+            partes.append("Routh lazo cerrado: " + self.ultimo_routh.verdict
+                          + " (" + self.ultimo_routh.detail + ")")
+        if self.ultimo_margenes is not None:
+            mar = self.ultimo_margenes
+            gm = mar.gain_margin if mar.gain_margin else "n/d"
+            gm_db = (" (" + mar.gain_margin_db + " dB)") if mar.gain_margin_db else ""
+            pm = mar.phase_margin_deg if mar.phase_margin_deg else "n/d"
+            partes.append("MG " + gm + gm_db + " a ω_pc=" + (mar.omega_pc or "n/d")
+                          + "; MF " + pm + "° a ω_gc=" + (mar.omega_gc or "n/d"))
+        if nyq is not None:
+            partes.append("Nyquist n=" + str(nyq.n) + ", p=" + str(nyq.p)
+                          + ", z=" + str(nyq.z)
+                          + (" (estable)" if nyq.estable else " (inestable)"))
+        for etiqueta, rep in (("plano s", sp), ("escalón", esc),
+                              ("Bode", bode), ("Nyquist", nyq)):
+            if rep is not None and rep.status != ControlStatus.COMPLETED:
+                partes.append(etiqueta + " " + _estado(rep.status) + ": " + rep.detail)
+        self.ultimo_veredicto = " | ".join(partes) if partes else "sin datos"
+        self.veredicto.setText(self.ultimo_veredicto)
+
+        lineas = []
+        if self.ultimo_pasos is not None:
+            pasos = self.ultimo_pasos
+            lineas.append("Lugar de las raíces — " + _estado(pasos.status)
+                          + ": " + pasos.detail)
+            for i, paso in enumerate(pasos.steps, 1):
+                lineas.append(str(i) + ". [" + paso.regla + "] " + paso.texto)
+        else:
+            lineas.append("Sin narrativa del lugar de las raíces.")
+        lineas.append("")
+        lineas.append(self.ultimo_veredicto)
+        self.panel_pasos.setPlainText("\n".join(lineas))
