@@ -1,32 +1,85 @@
-## 2026-10-17 — TR-S-2 ola 3: simplificacion del diagrama de bloques (serie, paralelo, realimentacion)
-
-Tercer camino del §13.5 (dibujo dinamico): el grafo de flujo de senal se reduce
-paso a paso por las reglas de serie, paralelo y realimentacion, resaltando los
-bloques que se fusionan y calculando la ganancia equivalente de cada paso.
-
-- **\domain/engineering/circuits/diagrama_bloques.py\**: nueva clase
-  \PasoSimplificacion\ (con alias \PasoBloques\, \SimplificationStep\, ...) y
-  nueva funcion \simplifica_bloques(diagrama, entrada, salida)\ (alias
-  \simplificar_bloques\, \simplifica_diagrama\, \pasos_simplificacion\, ...)
-  que devuelve la lista de pasos. Cada paso registra antes/despues del diagrama,
-  las referencias fusionadas, la ganancia equivalente y la lista de resaltados.
-  Reglas aplicadas: paralelo (suma de ganancias), realimentacion (G/(1-G*H)),
-  auto-lazo (division por (1-L)) y serie (producto de ganancias). Cada reduccion
-  se acepta solo si conserva la transferencia (muestreo); las que no la
-  conservan (p. ej. pares de admitancias de un elemento pasivo en un SFG de
-  Coates) se descartan, de modo que no se corrompe el diagrama original.
-- **Limitaciones declaradas**: la simplificacion opera sobre el grafo de flujo de
-  senal (Coates), no sobre un diagrama de bloques clasico; las reducciones de
-  realimentacion solo se aplican cuando preservan la transferencia. Los
-  diagramas que no se reduzcan a un unico bloque se dejan sin reducir (no se
-  aproxima). Aritmetica exacta con \Fraction\.
-- **\	ests/test_trs2_ola3.py\**: verificacion de las reducciones serie/paralelo/
-  realimentacion y de que la ganancia final coincide con \uncion_transferencia\.
-
-Bateria de circuitos: verde en los tests de TR-S-2 (ola 1, 2 y 3).
-
-
 # Changelog
+
+## 2026-10-17 — TR-S-2 ola 5: render de la vista de bloques en el lienzo
+
+Quinto paso del §13.5 (dibujo dinámico): la vista de bloques del transformado se
+dibuja en la interfaz y se integra con la pestaña del transformado. El grafo de
+flujo de señal (Coates) se pinta con los nudos como señales y las ramas como
+flechas con su ganancia.
+
+- **`ui/bloques.py`** (nuevo): `niveles_de` y `dispone_nodos` (disposición por
+  niveles, pura y determinista), `pinta_diagrama_bloques(painter, diagrama, rect, …)`
+  (nudos como círculos, ramas como flechas etiquetadas con su ganancia, resaltado
+  opcional) y `BloquesView(QWidget)`.
+- **`ui/schematic.py`**: `TransformPage` gana un botón conmutable «Vista de
+  bloques» y un `QStackedWidget` (lienzo ↔ vista de bloques). Se habilita solo
+  cuando la derivación es posible (`construye_bloques`); si no, queda
+  deshabilitado (UNSUPPORTED declarado). No cambia las capas ni el dibujo
+  existentes.
+- **`tests/test_circuits_trs2_ola5_ui.py`** (14): `dispone_nodos`, render de
+  `pinta_diagrama_bloques`/`BloquesView` en offscreen y el conmutador de
+  `TransformPage`.
+
+Batería de circuitos (`tests/test_circuits*.py`): **988/988** en verde (944 de base + 44 de TR-S-2), 0 fallos, 0 errores, 0 skips.
+
+## 2026-10-17 — TR-S-2 ola 4: regla de Mason completa + bloques clásicos (sumador/toma)
+
+Cuarto paso del §13.5: la función de transferencia se recalcula por la regla de
+Mason **literal** (caminos directos, lazos y productos de lazos que no se tocan)
+y se contrasta con la resolución por Cramer de la ola 2; además, el grafo de flujo
+de señal se reescribe con los bloques clásicos (ganancia, sumador, toma, fuente).
+
+- **`diagrama_bloques.py`**: `mason_terminos` (→ `TerminosMason` con `caminos`,
+  `lazos`, `delta`, `numerador`), `funcion_transferencia_mason`, `verifica_mason`
+  (contraste Cramer↔Mason por evaluación exacta en puntos reales de `s`, sin
+  `float`) y `bloques_clasicos` (→ `DiagramaClasico` con `BloqueGanancia`,
+  `Sumador`, `Toma`, `Fuente`).
+- **Honesto**: el grafo de Coates en crudo no es un grafo de Mason bien planteado
+  (sus ramas de ganancia positiva son vestigiales); `mason_terminos` deriva el
+  grafo de flujo nodal en forma normal `M = I − A` y corre Mason literal sobre él.
+  El número de caminos/lazos está acotado (`LIMITE_CAMINOS`/`LIMITE_LAZOS`); al
+  excederse se declara `LIMIT_EXCEEDED`, nunca se trunca en silencio.
+- **`tests/test_circuits_trs2_ola4.py`** (15): caminos/lazos en RC/RL, lazos no
+  tocantes (escalera), Mason==Cramer en varios `s`, `LIMIT_EXCEEDED` y bloques
+  clásicos.
+
+## 2026-10-17 — TR-S-2 ola 3: simplificación del diagrama de bloques (serie, paralelo, realimentación)
+
+Tercer paso del §13.5 (dibujo dinámico): el grafo de flujo de señal se reduce paso
+a paso por las reglas de serie, paralelo y realimentación, resaltando los bloques
+que se fusionan y calculando la ganancia equivalente de cada paso.
+
+- **`domain/engineering/circuits/diagrama_bloques.py`**: nueva clase
+  `PasoSimplificacion` (alias `PasoBloques`, `SimplificationStep`, …) y nueva
+  función `simplifica_bloques(diagrama, entrada, salida)` (alias
+  `simplificar_bloques`, `simplifica_diagrama`, `pasos_simplificacion`, …) que
+  devuelve la lista de pasos. Cada paso registra antes/después, las referencias
+  fusionadas, la ganancia equivalente y la lista de resaltados. Reglas aplicadas:
+  paralelo (suma), realimentación (G/(1−G·H)), auto-lazo (1/(1−L)) y serie
+  (producto). Cada reducción se acepta solo si conserva la transferencia; las que
+  no la conservan (p. ej. pares de admitancias de un elemento pasivo en un SFG de
+  Coates) se descartan, de modo que no se corrompe el diagrama original.
+- **Limitaciones declaradas**: la simplificación opera sobre el grafo de flujo de
+  señal (Coates), no sobre un diagrama de bloques clásico; los diagramas que no se
+  reduzcan a un único bloque se dejan sin reducir (no se aproxima). Aritmética
+  exacta con `Fraction`.
+- **`tests/test_circuits_trs2_ola3.py`** (6): serie, paralelo, realimentación y
+  auto-lazo, y que cada paso conserva la función de transferencia.
+
+## 2026-10-17 — TR-S-2 ola 1: estructura de datos + derivación del grafo de flujo de señal
+
+Primer paso del §6.6.5: el transformado de Laplace (TR-S-1) se reescribe como un
+**grafo de flujo de señal** (Coates) sobre los nudos del circuito, del que se
+obtiene la función de transferencia equivalente.
+
+- **`domain/engineering/circuits/diagrama_bloques.py`** (nuevo, versión
+  `block-view/1`): `NodoSFG`, `RamaSFG` y `DiagramaBloques` (con
+  `to_dict`/`from_dict`), más `construye_bloques(circuito, …, entrada, salida)`
+  que construye el grafo simbólico (TR-S-1) y lo reescribe como grafo de flujo
+  (nudos = tensiones de nodo; ramas = admitancias con su ganancia simbólica).
+  Elementos fuera de R/L/C/V/I se declaran.
+- **`tests/test_circuits_trs2_ola1.py`** (4): derivación, serialización, nudos del
+  circuito y declaración de lo no soportado.
 
 ## 2026-10-17 — TR-S-2 ola 2: regla de Mason + álgebra simbólica (Suma)
 
@@ -48,7 +101,7 @@ ola 1, y se certifica frente al transformado numérico en puntos reales de `s`.
 - **`tests/test_trs2_ola2.py`**: verificación de `Suma` y de Mason frente al
   transformado numérico.
 
-Batería de circuitos: **1089/1089** en verde (incluye ola 1 y la anterior).
+Batería de circuitos (`tests/test_circuits*.py`): verde (los tests de TR-S-2 ola 1 y ola 2 se suman a la batería previa de 944 sin romperla).
 
 ## 2026-10-17 — Circuits CI-3 cerrada (olas 1–9)
 

@@ -1,10 +1,10 @@
 # Manual Técnico y Guía de Auditoría: Laboratorio de Circuitos Electrónicos (CIRCUITS_LAB)
 
 > **Estado**: EN IMPLEMENTACIÓN ACTIVA — CI-0 completa (6/6), CI-1 hecha (motor DC),
-> CI-2 en curso (olas 1–16), CI-8 en curso (olas 1–4), CI-4 olas 1–13, CI-3 cerrada (olas 1–9; TR-S-2 de §13 fuera),
+> CI-2 en curso (olas 1–16), CI-8 en curso (olas 1–4), CI-4 olas 1–13, CI-3 cerrada (olas 1–9) + TR-S-2 hecho (vista de bloques, olas 1–5),
 > CI-5 (SPICE import/export y contraste opcional con ngspice).  
 > **Rama oficial**: `claude/circuits-continuacion`  
-> **Suite de pruebas**: 944/944 pruebas de circuitos (dominio, aplicación y UI) en verde (100 %)  
+> **Suite de pruebas**: 988/988 pruebas de circuitos (dominio, aplicación y UI) en verde (100 %)  
 > **Referencia académica**: Grado en Ingeniería Electrónica de Telecomunicación (UPC):
 > CCE (Componentes y Circuitos Electrónicos), AC (Análisis de Circuitos), DE (Dispositivos
 > Electrónicos), PSPICE (Simulación y Análisis mediante PSPICE), CA (Circuitos Analógicos),
@@ -534,6 +534,36 @@ divergir del motor numérico. Un control **circular** se detecta y se declara (`
   (`_funde`), asigna la procedencia de cada elemento y traduce las `Sustitucion` a `Equivalencia`—
   **sin recalcular física**. Sin Qt.
 
+### 2.47 `diagrama_bloques.py` — La vista de bloques / grafo de flujo de señal (TR-S-2, §6.6.5, olas 1–5)
+
+- **`NodoSFG`**, **`RamaSFG`**, **`DiagramaBloques`**: el grafo de flujo de señal inmutable, determinista
+  y **serializable** (`to_dict`/`from_dict`, versión `block-view/1`). Los nudos son las **tensiones de
+  nodo**; las ramas son las **admitancias** entre ellos con su ganancia simbólica.
+- `construye_bloques(circuito, …, entrada, salida)`: **deriva** el grafo del transformado simbólico
+  (TR-S-1) de `grafo_simbolico`. Elementos fuera de R/L/C/V/I se **declaran**. Sin Qt.
+- **`funcion_transferencia(diagrama, entrada, salida)`**: la función de transferencia por Cramer sobre la
+  matriz nodal de admitancias (equivalente a la regla de Mason), como `simbolico.Expr`.
+- **`mason_terminos`** (→ `TerminosMason`: `caminos`, `lazos`, `delta`, `numerador`),
+  **`funcion_transferencia_mason`** y **`verifica_mason`**: la regla de Mason **literal** (caminos
+  directos, lazos y productos de lazos que no se tocan) sobre el grafo nodal en forma normal `M = I − A`,
+  contrastada con Cramer por evaluación exacta en puntos reales de `s` (sin `float`). El número de
+  caminos/lazos está **acotado**; al excederse se declara `LIMIT_EXCEEDED`, nunca se trunca en silencio.
+- **`simplifica_bloques`** (→ lista de `PasoSimplificacion`): reduce el diagrama paso a paso por serie
+  (producto), paralelo (suma), realimentación (`G/(1−G·H)`) y auto-lazo (`1/(1−L)`), registrando
+  antes/después, refs fusionadas, ganancia equivalente y resaltados. Cada reducción se acepta **solo si
+  conserva** la transferencia; lo que no se reduce se deja sin reducir (no se aproxima).
+- **`bloques_clasicos`** (→ `DiagramaClasico` con `BloqueGanancia`, `Sumador`, `Toma`, `Fuente`):
+  reescribe el grafo con los bloques clásicos de un diagrama de bloques.
+
+### 2.48 `ui/bloques.py` — El render del grafo de flujo de señal (TR-S-2, ola 5)
+
+- `niveles_de(diagrama, entrada)` y `dispone_nodos(diagrama, rect)`: disposición por **niveles** (pura y
+  determinista; los nudos se colocan en columnas según su distancia a la entrada).
+- `pinta_diagrama_bloques(painter, diagrama, rect, *, escala, resaltados, colores)`: pinta los nudos
+  (círculos con su etiqueta) y las ramas (flechas con su ganancia), con resaltado opcional.
+- `BloquesView(QWidget)`: panel que muestra un `DiagramaBloques`. `TransformPage` lo ofrece con el
+  conmutador «Vista de bloques» (habilitado solo cuando la derivación es posible).
+
 ---
 
 ## 3. Los Motores Compartidos del Dominio (`mna/`, `ac/`, `thevenin/`, `rf/`, `control/`)
@@ -781,15 +811,16 @@ Cuadros de diálogo del laboratorio (`ui/dialogs.py` define `DialogFrame`/`Messa
 ## 6. Batería Completa de Verificación y Auditoría
 
 La lógica del laboratorio se audita automáticamente con pytest, en tres niveles (dominio, aplicación y
-UI). La batería de circuitos vive en **42 ficheros** `tests/test_circuits*.py`:
+UI). La batería de circuitos vive en **50 ficheros** `tests/test_circuits*.py`:
 
 | Nivel / fase | Ficheros de prueba |
 |---|---|
 | **CI-0 / CI-1** (contrato, canónicos, ecuaciones, motor DC) | `test_circuits_ecuaciones_ci0.py`, `test_circuits_ci1.py` |
 | **CI-2** (fasores, transitorios, tramos, Laplace, Bode, exámenes) | `test_circuits_ci2_fasores.py`, `test_circuits_ci2_transitorio.py`, `test_circuits_ci2_tramos.py`, `test_circuits_ci2_diodo_t.py`, `test_circuits_ci2_laplace.py`, `test_circuits_ci2_laplace_circuito.py`, `test_circuits_ci2_bode.py`, `test_circuits_ci2_examenes.py`, `test_circuits_ci2_jw.py` |
 | **CI-2 simbólico** (§4.11/§4.12) | `test_circuits_simbolico.py`, `test_circuits_mna_simbolico.py`, `test_circuits_mna_dependientes.py`, `test_circuits_mna_transformador.py`, `test_circuits_barrido_jw.py` |
-| **CI-3** (dibujo dinámico, dominio y UI) | `test_circuits_ci3.py`, `test_circuits_ci3_ola4.py`, `test_circuits_ci3_ola5.py`, `test_circuits_ci3_ola6.py`, `test_circuits_ci3_ui.py`, `test_circuits_ci3_ui_ola3.py` |
-| **CI-4** (editor, bloques, buses, cableado, salidas) | `test_circuits_bloques.py`, `test_circuits_bloques_edicion.py`, `test_circuits_bloques_ui.py`, `test_circuits_biblioteca.py`, `test_circuits_biblioteca_ui.py`, `test_circuits_buses.py`, `test_circuits_cableado.py`, `test_circuits_etiquetas.py`, `test_circuits_reconectar.py`, `test_circuits_salidas.py` |
+| **CI-3** (dibujo dinámico, dominio y UI) | `test_circuits_ci3.py`, `test_circuits_ci3_ola4.py`, `test_circuits_ci3_ola5.py`, `test_circuits_ci3_ola6.py`, `test_circuits_ci3_ola7.py`, `test_circuits_ci3_ola8.py`, `test_circuits_ci3_ola9.py`, `test_circuits_ci3_ui.py`, `test_circuits_ci3_ui_ola3.py` |
+| **TR-S-2** (vista de bloques / grafo de flujo de señal) | `test_circuits_trs2_ola1.py`, `test_circuits_trs2_ola2.py`, `test_circuits_trs2_ola3.py`, `test_circuits_trs2_ola4.py`, `test_circuits_trs2_ola5_ui.py` |
+| **CI-4** (editor, bloques, buses, cableado, salidas) | `test_circuits_bloques.py`, `test_circuits_bloques_edicion.py`, `test_circuits_bloques_ui.py`, `test_circuits_ci4.py`, `test_circuits_ci4_ui.py`, `test_circuits_biblioteca.py`, `test_circuits_biblioteca_ui.py`, `test_circuits_buses.py`, `test_circuits_cableado.py`, `test_circuits_etiquetas.py`, `test_circuits_reconectar.py`, `test_circuits_salidas.py` |
 | **CI-5** (SPICE y contraste ngspice) | `test_circuits_spice.py`, `test_circuits_spice_ui.py`, `test_circuits_ngspice_ui.py` |
 | **CI-6** (simulación) | `test_circuits_ci6_sim.py` |
 | **CI-8** (calculadoras DC/AC/tiempo/dispositivos/analógico) | `test_circuits_ci8.py`, `test_circuits_ci8_ola2.py`, `test_circuits_ci8_ola3.py`, `test_circuits_ci8_ola4.py` |
@@ -956,6 +987,22 @@ Cada uno está cerrado con su gate en `docs/gates/`.
     cambian lo que se simula, así que no entran en el digest funcional (solo en el de dibujo). El lienzo
     las dibuja por defecto (ON) y el usuario las crea/edita como datos del esquema.
 
+### 7.9 La vista de bloques / grafo de flujo de señal (TR-S-2, olas 1–5)
+
+29. **El grafo de Coates en crudo no es un grafo de Mason bien planteado.** Sus ramas de ganancia
+    positiva son vestigiales; solo las de ganancia negativa llevan las admitancias de los elementos. Por
+    eso `mason_terminos` **no** corre Mason sobre la lista de aristas cruda, sino sobre el grafo nodal en
+    forma normal `M = I − A` (nodo de entrada eliminado → fuente). La transferencia de Mason se contrasta
+    con la de Cramer (`verifica_mason`) por evaluación exacta en puntos reales de `s`.
+30. **La simplificación no corrompe el diagrama.** Cada reducción (serie/paralelo/realimentación/
+    auto-lazo) se acepta **solo si conserva** la función de transferencia (se muestrea); las que no la
+    conservan se descartan, y lo que no se reduce a un único bloque se deja **sin reducir**. Nada se
+    aproxima.
+31. **Los topes se declaran.** El número de caminos/lazos está **acotado**; al excederse se devuelve
+    `LIMIT_EXCEEDED` y `funcion_transferencia_mason` **falla** —no trunca en silencio—.
+32. **Lo no cubierto se declara.** Fuera de R/L/C/V/I y los grafos sin nodo de referencia se declaran; la
+    UI deshabilita «Vista de bloques» cuando la derivación no es posible.
+
 ---
 
 ## 8. Especificación Maestra y Documentos de Gate
@@ -965,7 +1012,8 @@ Cada uno está cerrado con su gate en `docs/gates/`.
 - **Gates de las olas** (en `docs/gates/`): `GATE-CIRCUITS-LAB-CI2-8.md` … `GATE-CIRCUITS-LAB-CI2-16.md`
   (simbólico, Laplace, `H(jω)`, barrido y transformador `T`), `GATE-CIRCUITS-LAB-CI3-4.md` (modo `s`),
   `GATE-CIRCUITS-LAB-CI3-5.md` (vista simbólica), `GATE-CIRCUITS-LAB-CI3-6.md` (grafo transformado
-  completo), `GATE-CIRCUITS-LAB-CI3-7.md` (capas L10/L12), `GATE-CIRCUITS-LAB-CI5-NGSPICE.md` (contraste con
+  completo), `GATE-CIRCUITS-LAB-CI3-7.md` (capas L10/L12), `GATE-CIRCUITS-LAB-TRS2.md` (vista de bloques,
+  olas 1–5), `GATE-CIRCUITS-LAB-CI5-NGSPICE.md` (contraste con
   ngspice) y los gates de fase `GATE-F8A.md` … `GATE-F8Q-FINAL.md` de los motores reutilizados.
 - **Registro de cambios**: [`CHANGELOG.md`](../../CHANGELOG.md) — cada ola con su alcance, estados
   honestos y recuento de pruebas.
