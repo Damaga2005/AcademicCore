@@ -1064,12 +1064,6 @@ def _lineal(peticion: C.Peticion) -> C.Resultado:
                                    "cálculos: rango, determinante, inversa, nucleo, sistema")
     if calculo in ("suma", "traspuesta"):
         return _matrices_ops(peticion, e, calculo)
-    if calculo in ("autovalores", "jordan", "pseudoinversa", "minimos", "proyector",
-                   "simetria", "analizar_proyector", "nilpotente", "svd") and "matriz" in e:
-        # estos cálculos viven en «algebra»: se reenvían en vez de dar
-        # «cálculo desconocido» (auditoría 2026-10-17)
-        return _algebra(C.Peticion("algebra", e, peticion.convenciones, peticion.nivel,
-                                   peticion.semilla, peticion.limites, peticion.cifras))
     if calculo in ("determinante", "inversa", "sistema") and (
             _con_letras(e.get("matriz")) or _con_letras(e.get("b") or [])):
         return _lineal_simbolico(peticion, e)
@@ -1498,9 +1492,7 @@ def _espacios(peticion: C.Peticion) -> C.Resultado:
 
     ``{"calculo": "suma_interseccion"|"ecuaciones"|"cartesianas"|"cambio_base"|
     "matriz_base"|"aplicacion"|"nucleo_imagen"|"antiimagen"|"proyeccion"|
-    "ortogonal"|"distancia"|"invariante"|"parametro"|"singulares"|"descomposicion"|
-    "gram_schmidt_producto"|"producto_escalar", ...}``; «suma_interseccion» admite
-    ``"cuerpo": "C"``.
+    "ortogonal"|"distancia"|"invariante"|"parametro"|"singulares", ...}``.
     """
     from academic_core.domain.engineering.mathlab import espacios as EV
     from academic_core.domain.engineering.mathlab import mvexpr as _mx
@@ -1511,7 +1503,7 @@ def _espacios(peticion: C.Peticion) -> C.Resultado:
                       "suma_interseccion, ecuaciones, cartesianas, cambio_base, "
                       "matriz_base, aplicacion, nucleo_imagen, antiimagen, "
                       "proyeccion, ortogonal, distancia, invariante, parametro, "
-                      "singulares, descomposicion, gram_schmidt_producto, producto_escalar")
+                      "singulares")
     calculo = str(e["calculo"])
     trace = Trace()
     trace.metodo(f"espacios.{calculo}",
@@ -1529,29 +1521,11 @@ def _espacios(peticion: C.Peticion) -> C.Resultado:
             raise C.error("BAD_INPUT", f"falta la lista '{clave}'")
         return v
 
-    if calculo == "suma_interseccion" and str(e.get("cuerpo", "Q")).upper() not in ("Q", "R"):
-        # sobre ℂ (o un cuerpo finito): {"cuerpo": "C", "F": [["1", "i"]], ...}
-        r = EV.suma_interseccion_en(_vecs("F"), _vecs("G"), str(e["cuerpo"]), trace)
-        texto = (f"sobre {r['cuerpo']}: F+G = {r['suma']} (dim {r['dim_suma']}); "
-                 f"F∩G = {r['interseccion']} (dim {r['dim_int']})"
-                 + ("; suma directa" if r["directa"] else ""))
-    elif calculo == "suma_interseccion":
+    if calculo == "suma_interseccion":
         F = _vecs("F")
         G = _vecs("G")
         r = EV.suma_interseccion(F, G, trace)
         texto = r.texto()
-    elif calculo == "descomposicion":
-        r = EV.descomposicion(_vecs("w"), _vecs("F"), _vecs("G"), trace)
-        texto = (f"w = ({', '.join(map(str, r['v_F']))}) + ({', '.join(map(str, r['v_G']))})"
-                 + ("; única (F ⊕ G)" if r["unica"] else "; no única: F ∩ G ≠ {0}"))
-    elif calculo == "gram_schmidt_producto":
-        base = EV.gram_schmidt_producto(_vecs("vectores"), _vecs("gram"), trace)
-        texto = "⟨" + ", ".join("(" + ", ".join(str(x) for x in u) + ")" for u in base) + \
-            "⟩ ortogonal para ⟨u, v⟩ = uᵀGv"
-    elif calculo == "producto_escalar":
-        r = EV.producto_escalar_parametro(_vecs("gram"), str(e.get("parametro", "a")), trace)
-        texto = (f"menores principales {', '.join(r['menores'])}; producto escalar para "
-                 f"{e.get('parametro', 'a')} ∈ {r['valores']}")
     elif calculo == "ecuaciones":
         ecs = [str(x) for x in _vecs("ecuaciones")]
         vars = [str(v) for v in e.get("vars", ["x", "y", "z"])]
@@ -1637,9 +1611,7 @@ def _algebra(peticion: C.Peticion) -> C.Resultado:
     cuadrados y pseudoinversa — todo exacto sobre ℚ.
 
     ``{"calculo": "autovalores"|"diagonalizar"|"gram_schmidt"|"cramer"|
-    "minimos"|"pseudoinversa"|"proyector"|"simetria"|"analizar_proyector"|"nilpotente"|"svd",
-    "matriz": [[...]], "b": [...]}``. Para «proyector» y «simetria», cada fila de
-    ``matriz`` es un generador del subespacio W.
+    "minimos"|"pseudoinversa", "matriz": [[...]], "b": [...]}``.
     """
     from academic_core.domain.engineering.mathlab import algebra as AL
     from academic_core.errors import UnsupportedError
@@ -1651,8 +1623,7 @@ def _algebra(peticion: C.Peticion) -> C.Resultado:
     if not isinstance(e, dict) or "calculo" not in e or "matriz" not in e:
         raise C.error("BAD_INPUT", "se espera {'calculo': ..., 'matriz': ...}; cálculos: "
                       "autovalores, diagonalizar, jordan, gram_schmidt, cramer, minimos, "
-                      "pseudoinversa, proyector, simetria, analizar_proyector, nilpotente, svd, "
-                      "factorizar (con 'expr')")
+                      "pseudoinversa, factorizar (con 'expr')")
     from fractions import Fraction
 
     def _ent(valor, que: str):
@@ -1721,39 +1692,6 @@ def _algebra(peticion: C.Peticion) -> C.Resultado:
     elif calculo == "pseudoinversa":
         P = AL.pseudoinversa(A, trace)
         texto = "[" + "; ".join(", ".join(str(v) for v in f) for f in P) + "]"
-    elif calculo in ("proyector", "simetria"):
-        # 'matriz': una fila por generador de W
-        r = AL.proyector(A, trace)
-
-        def _m(X):
-            return "[" + "; ".join(", ".join(str(v) for v in f) for f in X) + "]"
-        if calculo == "proyector":
-            texto = f"P = {_m(r['P'])}; I − P = {_m(r['Q'])} (dim W = {r['dim']})"
-        else:
-            texto = f"S = 2P − I = {_m(r['S'])}; P = {_m(r['P'])} (dim W = {r['dim']})"
-    elif calculo == "svd":
-        r = AL.svd(A, trace)
-        cols = lambda X: " | ".join("(" + ", ".join(c) + ")" for c in X)  # noqa: E731
-        texto = (f"Σ = diag({', '.join(r['sigma'])}); U = [{cols(r['U'])}]; "
-                 f"V = [{cols(r['V'])}] (SVD reducida, rango {r['rango']}; columnas entre «|»)")
-    elif calculo == "nilpotente":
-        r = AL.nilpotente(A, trace)
-        if not r["nilpotente"]:
-            texto = "no es nilpotente"
-        else:
-            texto = (f"nilpotente de índice {r['indice']}; rangos de Aʲ: "
-                     f"{', '.join(map(str, r['rangos']))}; Jordan: "
-                     + ", ".join(f"{c} bloque(s) de tamaño {j}"
-                                 for j, c in sorted(r["bloques"].items())))
-    elif calculo == "analizar_proyector":
-        r = AL.analiza_proyector(A, trace)
-        partes = [("proyector ortogonal" if r["proyector_ortogonal"] else
-                   "proyector (oblicuo)" if r["idempotente"] else "no es proyector"),
-                  ("simetría ortogonal" if r["simetria_ortogonal"] else
-                   "simetría (oblicua)" if r["involutiva"] else "no es simetría")]
-        if "rango" in r:
-            partes.append(f"rango = traza = {r['rango']}")
-        texto = "; ".join(partes)
     else:
         raise C.error("BAD_INPUT", f"cálculo desconocido «{calculo}»")
     sello = V.Seal(V.VERIFIED, "comprobado por un segundo camino",
@@ -2220,6 +2158,9 @@ def _con_de_moivre(texto: str) -> tuple[mx.Expr, str]:
                 pass
             continue
         expr = mx.substitute(expr, nombre, st)
+        continue
+        st = mx.parse(f"sqrt(2*pi*({mx.text(a)}))*(({mx.text(a)})/e)^({mx.text(a)})")
+        expr = mx.substitute(expr, nombre, st)
     return expr, f"De Moivre: k! ~ √(2πk)·(k/e)^k ({len(T.factoriales)} factorial(es))"
 
 
@@ -2622,6 +2563,127 @@ def _calc_limite(peticion: C.Peticion) -> C.Resultado:
     return _finalizar(peticion, trace, r.texto(), aproximado=None, sello=sello)
 
 
+def _grafica_estudio(f: mx.Expr, var: str, est, n_puntos: int = 240) -> C.Graph | None:
+    """Polilínea exacta de f(x) y sus asíntotas, partida en polos y discontinuidades."""
+    import re
+    from fractions import Fraction
+
+    try:
+        features: list[float] = []
+        for p in getattr(est, "extremos", ()):
+            if hasattr(p, "x") and hasattr(p.x, "x"):
+                features.append(p.x.x)
+        for p in getattr(est, "inflexiones", ()):
+            if hasattr(p, "x") and hasattr(p.x, "x"):
+                features.append(p.x.x)
+
+        polos: list[float] = []
+        asintotas = getattr(est, "asintotas", ())
+        for a in asintotas:
+            m = re.search(r"vertical\s+" + re.escape(var) + r"\s*=\s*([-\d\.]+)", a)
+            if m:
+                polos.append(float(m.group(1)))
+        polos = sorted(set(polos))
+        features.extend(polos)
+
+        dom = getattr(est, "dominio", None)
+        if dom and hasattr(dom, "tramos"):
+            for t in dom.tramos:
+                if t.a is not None and hasattr(t.a, "x"):
+                    features.append(t.a.x)
+                if t.b is not None and hasattr(t.b, "x"):
+                    features.append(t.b.x)
+
+        if features:
+            xmin, xmax = min(features), max(features)
+            span = max(xmax - xmin, 4.0)
+            x_start = xmin - span * 0.35
+            x_end = xmax + span * 0.35
+        else:
+            x_start, x_end = -5.0, 5.0
+
+        if dom and hasattr(dom, "tramos") and len(dom.tramos) == 1:
+            t0 = dom.tramos[0]
+            if t0.a is not None and t0.b is None:
+                x_start = max(x_start, t0.a.x + (0.01 if not t0.cerrado_a else 0.0))
+            elif t0.a is None and t0.b is not None:
+                x_end = min(x_end, t0.b.x - (0.01 if not t0.cerrado_b else 0.0))
+            elif t0.a is not None and t0.b is not None:
+                x_start = max(x_start, t0.a.x)
+                x_end = min(x_end, t0.b.x)
+
+        if x_end <= x_start:
+            x_end = x_start + 1.0
+
+        paso = (x_end - x_start) / (n_puntos - 1)
+        xs: list[float] = []
+        ys: list[float] = []
+        rotos: set[int] = set()
+
+        for k in range(n_puntos):
+            x = x_start + k * paso
+            xs.append(x)
+            if dom and hasattr(dom, "contiene") and not dom.contiene(x):
+                ys.append(float("nan"))
+                continue
+            try:
+                val = mx.valor_real(f, {var: x})
+                if val is None or val != val or abs(val) > 1e10:
+                    ys.append(float("nan"))
+                else:
+                    ys.append(float(val))
+            except Exception:
+                ys.append(float("nan"))
+
+        for i in range(len(ys) - 1):
+            if ys[i] != ys[i] or ys[i + 1] != ys[i + 1] or abs(ys[i]) > 1e6 or abs(ys[i + 1]) > 1e6:
+                rotos.add(i)
+            for p in polos:
+                if xs[i] <= p <= xs[i + 1]:
+                    rotos.add(i)
+
+        series = [C.Serie(f"y = {mx.pretty(f)}", tuple(xs), tuple(ys), tuple(sorted(rotos)))]
+
+        asintotas_vistas: set[str] = set()
+        for a in asintotas:
+            mh = re.search(r"horizontal\s+y\s*=\s*([-\d\.\/]+)", a)
+            if mh:
+                txt_h = mh.group(1)
+                if txt_h not in asintotas_vistas:
+                    asintotas_vistas.add(txt_h)
+                    try:
+                        yh = float(Fraction(txt_h))
+                        series.append(C.Serie(f"asíntota y = {txt_h}", (x_start, x_end), (yh, yh)))
+                    except Exception:
+                        pass
+            mo = re.search(r"oblicua\s+y\s*=\s*([^\s]+(?:\s*[\+\-]\s*[^\s]+)*)\s+en", a)
+            if mo:
+                txt_o = mo.group(1).strip()
+                if txt_o not in asintotas_vistas:
+                    asintotas_vistas.add(txt_o)
+                    try:
+                        expr_o = mx.parse(txt_o)
+                        y_start = float(mx.valor_real(expr_o, {var: x_start}))
+                        y_end = float(mx.valor_real(expr_o, {var: x_end}))
+                        series.append(C.Serie(f"asíntota y = {txt_o}", (x_start, x_end), (y_start, y_end)))
+                    except Exception:
+                        pass
+
+        num_ext = len(getattr(est, "extremos", ()))
+        num_inf = len(getattr(est, "inflexiones", ()))
+        return C.Graph(
+            series=tuple(series),
+            x_label=var,
+            y_label="y",
+            description=(
+                f"Estudio gráfico de {mx.pretty(f)} con {num_ext} extremos, "
+                f"{num_inf} puntos de inflexión y {len(asintotas)} asíntotas"
+            ),
+        )
+    except Exception:
+        return None
+
+
 def _estudio(peticion: C.Peticion) -> C.Resultado:
     """ML-2 (T7): the complete study of f — ``{"expr": "x*exp(-x)", "var": "x"}``."""
     from academic_core.domain.engineering.mathlab import estudio as ES
@@ -2639,8 +2701,9 @@ def _estudio(peticion: C.Peticion) -> C.Resultado:
     avisos = tuple(est.avisos) if est.avisos else ()
     if not est.completo:
         sello = V.Seal(V.NUMERIC_ONLY, sello.method, sello.detail)
+    grafica = _grafica_estudio(f, var, est)
     return _finalizar(peticion, trace, est.texto(), aproximado=None, sello=sello,
-                      avisos=avisos)
+                      avisos=avisos, grafica=grafica)
 
 
 def _sello_estudio(f, var, est) -> V.Seal:
@@ -3038,6 +3101,42 @@ def _serie(peticion: C.Peticion) -> C.Resultado:
     return _finalizar(peticion, trace, texto, aproximado=None, sello=sello)
 
 
+def _grafica_taylor(f: mx.Expr, P: mx.Expr, var: str, a, x0=None, n_puntos: int = 120) -> C.Graph | None:
+    try:
+        a_val = float(mx.valor_real(a, {}))
+        if x0 is not None:
+            x0_val = float(mx.valor_real(x0, {}))
+            delta = max(abs(x0_val - a_val) * 1.5, 2.0)
+        else:
+            delta = 2.5
+        x_start = a_val - delta
+        x_end = a_val + delta
+        paso = (x_end - x_start) / (n_puntos - 1)
+        xs, ys_f, ys_p = [], [], []
+        rotos_f: list[int] = []
+        for k in range(n_puntos):
+            x = x_start + k * paso
+            xs.append(x)
+            vf = mx.valor_real(f, {var: x})
+            vp = mx.valor_real(P, {var: x})
+            ys_f.append(float("nan") if vf is None or vf != vf or abs(vf) > 1e8 else float(vf))
+            ys_p.append(float("nan") if vp is None or vp != vp or abs(vp) > 1e8 else float(vp))
+        for i in range(len(ys_f) - 1):
+            if ys_f[i] != ys_f[i] or ys_f[i + 1] != ys_f[i + 1] or abs(ys_f[i]) > 1e6 or abs(ys_f[i + 1]) > 1e6:
+                rotos_f.append(i)
+        return C.Graph(
+            series=(
+                C.Serie(f"f({var}) = {mx.pretty(f)}", tuple(xs), tuple(ys_f), tuple(rotos_f)),
+                C.Serie(f"P({var}) = {mx.pretty(P)}", tuple(xs), tuple(ys_p)),
+            ),
+            x_label=var,
+            y_label="y",
+            description=f"Aproximación de Taylor de {mx.pretty(f)} mediante {mx.pretty(P)} centrada en {var} = {mx.text(a)}",
+        )
+    except Exception:
+        return None
+
+
 def _taylor(peticion: C.Peticion) -> C.Resultado:
     """ML-2 (T6): ``{"expr": "exp(x)", "centro": "0", "orden": 3, "x0": "1/2"}`` or
     ``{"expr", "centro", "x0", "tolerancia": 1e-6}`` for the least order."""
@@ -3073,7 +3172,8 @@ def _taylor(peticion: C.Peticion) -> C.Resultado:
             intervalo = (_expr(str(lo)), _expr(str(hi)))
         if x0 is None and intervalo is None:
             texto, sello, P = _taylor_polinomio(f, var, a, int(e.get("orden", 3)), trace)
-            return _finalizar(peticion, trace, texto, aproximado=None, sello=sello, expr=P)
+            grafica = _grafica_taylor(f, P, var, a)
+            return _finalizar(peticion, trace, texto, aproximado=None, sello=sello, expr=P, grafica=grafica)
         r = TL.aproximar(f, var, a, int(e.get("orden", 3)), x0, intervalo, trace)
     if x0 is not None:
         real = TL.error_real(f, var, r, x0)
@@ -3084,7 +3184,8 @@ def _taylor(peticion: C.Peticion) -> C.Resultado:
                  else V.Seal(V.DISCREPANT, "error real", f"{real:.4g} > {cota:.4g}"))
     else:
         sello = V.Seal(V.VERIFIED, "coeficientes exactos; M por Weierstrass", "")
-    return _finalizar(peticion, trace, r.texto(var), aproximado=None, sello=sello, expr=r.P)
+    grafica = _grafica_taylor(f, r.P, var, a, x0)
+    return _finalizar(peticion, trace, r.texto(var), aproximado=None, sello=sello, expr=r.P, grafica=grafica)
 
 
 def _taylor_polinomio(f, var, a, n, trace):
@@ -3687,7 +3788,36 @@ def _primitiva_metodo_op(peticion: C.Peticion) -> C.Resultado:
     ok, detalle = PR.comprueba(F, f, var)
     trace.verificacion("primitiva.derivada", detalle)
     sello = V.Seal(V.VERIFIED if ok else V.DISCREPANT, "derivando la primitiva", detalle)
-    return _finalizar(peticion, trace, F, aproximado=None, sello=sello)
+    grafica = _grafica_primitiva(f, F, var) if F is not None else None
+    return _finalizar(peticion, trace, F, aproximado=None, sello=sello, grafica=grafica)
+
+
+def _grafica_area_entre(f: mx.Expr, g: mx.Expr, var: str, a, b, n_puntos: int = 120) -> C.Graph | None:
+    try:
+        xa, xb = float(mx.valor_real(a, {})), float(mx.valor_real(b, {}))
+        x_min, x_max = min(xa, xb), max(xa, xb)
+        margin = max((x_max - x_min) * 0.15, 0.5)
+        x_start, x_end = x_min - margin, x_max + margin
+        paso = (x_end - x_start) / (n_puntos - 1)
+        xs, ys_f, ys_g = [], [], []
+        for k in range(n_puntos):
+            x = x_start + k * paso
+            xs.append(x)
+            vf = mx.valor_real(f, {var: x})
+            vg = mx.valor_real(g, {var: x})
+            ys_f.append(float("nan") if vf is None or vf != vf else float(vf))
+            ys_g.append(float("nan") if vg is None or vg != vg else float(vg))
+        return C.Graph(
+            series=(
+                C.Serie(f"f({var}) = {mx.pretty(f)}", tuple(xs), tuple(ys_f)),
+                C.Serie(f"g({var}) = {mx.pretty(g)}", tuple(xs), tuple(ys_g)),
+            ),
+            x_label=var,
+            y_label="y",
+            description=f"Área entre {mx.pretty(f)} y {mx.pretty(g)} en el intervalo [{mx.text(a)}, {mx.text(b)}]",
+        )
+    except Exception:
+        return None
 
 
 def _aplicacion_integral(peticion: C.Peticion) -> C.Resultado:
@@ -3703,16 +3833,18 @@ def _aplicacion_integral(peticion: C.Peticion) -> C.Resultado:
     _una_variable(f, var)
     trace = Trace()
     trace.metodo(f"aplicacion_integral.{tipo}",
-                 "el área, el volumen o la longitud seessen integral",
+                 "el área, el volumen o la longitud se hacen integral",
                  why="en las tres la respuesta es un área: la del recorte entre "
                      "dos curvas, la del cuerpo de revolución (π·f²) o la de "
                      "la franja (√(1 + f′²)). Reducirlas a una integral es lo que "
                      "permite usar las técnicas anteriores en lugar de un "
                      "cálculo aparte para cada problema")
+    grafica = None
     if tipo == "area":
         g = _expr(str(e.get("g", "0")))
         _una_variable(g, var, "g")
         r = CX.area_entre(f, g, var, a, b, trace)
+        grafica = _grafica_area_entre(f, g, var, a, b)
     elif tipo == "volumen":
         r = CX.volumen_revolucion(f, var, a, b, str(e.get("eje", "x")), trace)
     elif tipo == "longitud":
@@ -3726,7 +3858,7 @@ def _aplicacion_integral(peticion: C.Peticion) -> C.Resultado:
         ok = abs(exacto - r.aproximado) < 1e-7 * max(1.0, abs(exacto))
         sello = V.Seal(V.VERIFIED if ok else V.DISCREPANT, "Barrow frente a Simpson",
                        f"{exacto:.10g} / {r.aproximado:.10g}")
-    return _finalizar(peticion, trace, r.texto(), aproximado=None, sello=sello)
+    return _finalizar(peticion, trace, r.texto(), aproximado=None, sello=sello, grafica=grafica)
 
 # ---------------------------------------------------------------------------
 # T-11, T-12, T-13: ramas, ecuaciones e inecuaciones
@@ -4338,6 +4470,24 @@ def _complejo(peticion: C.Peticion) -> C.Resultado:
     from academic_core.domain.engineering.mathlab import complejos as K
 
     entrada = peticion.entrada
+    if isinstance(entrada, dict) and (entrada.get("calculo") == "lugar_geometrico" or entrada.get("ecuacion") or "=" in str(entrada.get("expr", "")) or "=" in str(entrada.get("z", ""))):
+        ecuacion = str(entrada.get("ecuacion") or entrada.get("expr") or entrada.get("z") or "")
+        trace = Trace()
+        _objetivo_declarado(trace, "complejos")
+        res_lg = K.resolver_lugar_geometrico(ecuacion, trace)
+        sello = V.Seal(V.VERIFIED if res_lg.verificacion_dual else V.NUMERIC_ONLY,
+                       res_lg.sello, res_lg.descripcion)
+        return _finalizar(peticion, trace, f"{res_lg.descripcion}: {res_lg.ecuacion_cartesiana}",
+                          aproximado=None, sello=sello, grafica=res_lg.grafica)
+    if isinstance(entrada, str) and "=" in entrada:
+        trace = Trace()
+        _objetivo_declarado(trace, "complejos")
+        res_lg = K.resolver_lugar_geometrico(entrada, trace)
+        sello = V.Seal(V.VERIFIED if res_lg.verificacion_dual else V.NUMERIC_ONLY,
+                       res_lg.sello, res_lg.descripcion)
+        return _finalizar(peticion, trace, f"{res_lg.descripcion}: {res_lg.ecuacion_cartesiana}",
+                          aproximado=None, sello=sello, grafica=res_lg.grafica)
+
     if isinstance(entrada, dict):
         texto_z = str(entrada.get("z") or entrada.get("complejo") or entrada.get("expr") or "")
         forma = str(entrada.get("forma") or "rectangular")
@@ -5230,8 +5380,9 @@ def _integral_definida(integrando: mx.Expr, var: str, bounds, trace: Trace,
             sello = V.Seal(V.VERIFIED, "primitiva comprobada derivando y cuadratura "
                            "tanh-sinh independiente", f"{mx.text(res.exacto)} ≈ "
                            f"{res.numerico:.12g}")
+            grafica = _grafica_area(integrando, var, low, high, float(res.numerico), 0.0)
             return (res.exacto, complex(valor if valor is not None else res.numerico), sello,
-                    None, None)
+                    grafica, None)
     except Exception:  # noqa: BLE001 - el camino de siempre sigue debajo
         pass
     lo_exacto = mx.exact_value(low)
@@ -5589,20 +5740,21 @@ def _impropia(integrando: mx.Expr, var: str, a: float, b: float, singulares,
                 extremos.append(directo)
                 continue
             todos_evaluables = False
-            limite = _limite_lateral(F, var, c, lado)
-            if limite is None:
-                return None
-            if limite[0] == "diverge":
-                mensaje = (f"la integral es impropia en {var} ≈ {c:.10g} y DIVERGE: la "
-                           "primitiva no tiene límite finito al acercarse a ese punto")
-                trace.aviso("integral.diverge", mensaje)
-                # el veredicto ES el resultado: «verificado» sin valor violaba el
-                # contrato (validar_forma: «sin valor exacto ni aproximado»)
-                return (f"diverge (impropia en {var} ≈ {c:.10g})", None,
-                        V.Seal(V.VERIFIED, "integral impropia divergente", mensaje),
-                        None, None)
-            extremos.append(limite[1])
-            error += limite[2]
+            if True:
+                limite = _limite_lateral(F, var, c, lado)
+                if limite is None:
+                    return None
+                if limite[0] == "diverge":
+                    mensaje = (f"la integral es impropia en {var} ≈ {c:.10g} y DIVERGE: la "
+                               "primitiva no tiene límite finito al acercarse a ese punto")
+                    trace.aviso("integral.diverge", mensaje)
+                    # el veredicto ES el resultado: «verificado» sin valor violaba el
+                    # contrato (validar_forma: «sin valor exacto ni aproximado»)
+                    return (f"diverge (impropia en {var} ≈ {c:.10g})", None,
+                            V.Seal(V.VERIFIED, "integral impropia divergente", mensaje),
+                            None, None)
+                extremos.append(limite[1])
+                error += limite[2]
         total += extremos[1] - extremos[0]
     total *= signo
     cuadratura, error_cuadratura = None, 0.0
@@ -5699,7 +5851,8 @@ def _barrow_comprobado(integrando: mx.Expr, primitiva: mx.Expr, var: str,
     return valor, corregido, None
 
 
-def _simpson(integrando: mx.Expr, var: str, a, b, trace: Trace) -> tuple[float, float] | None:
+def _simpson(integrando: mx.Expr, var: str, a, b, trace: Trace,
+             panels: int = 64) -> tuple[float, float] | None:
     """The numeric value of a definite integral without an exact antiderivative.
 
     Named for what it replaced. Composite Simpson with a Richardson estimate used
@@ -6188,14 +6341,9 @@ def _vectorial_calc(peticion: C.Peticion) -> C.Resultado:
 
         if calculo == "tangente_curva":
             curva = dato("curva")
-            if isinstance(curva, dict) and "F" in curva and "G" in curva:
-                # curva como intersección de dos superficies F = 0, G = 0
-                r = DF.tangente_interseccion(curva["F"], curva["G"], dato("punto"), trace)
-            elif not isinstance(curva, dict) or "r" not in curva:
-                raise C.error("BAD_INPUT", "curva: {'r': [...], 't': 't'} y 't0', o "
-                              "{'F': ..., 'G': ...} y 'punto'")
-            else:
-                r = DF.recta_tangente(curva["r"], str(curva.get("t", "t")), dato("t0"), trace)
+            if not isinstance(curva, dict) or "r" not in curva:
+                raise C.error("BAD_INPUT", "curva: {'r': [...], 't': 't'} y 't0'")
+            r = DF.recta_tangente(curva["r"], str(curva.get("t", "t")), dato("t0"), trace)
         else:
             tipo = str(e.get("tipo", "parametrico"))
             if tipo == "parametrico":
@@ -6335,7 +6483,7 @@ def _numericos_calc(peticion: C.Peticion) -> C.Resultado:
     """ML-4: radio de convergencia, raíces, Lambert W, sistemas, ajustes y EDO.
 
     ``{"calculo": "radio"|"secante"|"regula_falsi"|"raices"|"lambert"|"x_exp"|"lu"|
-    "jacobi"|"gauss_seidel"|"newton_dd"|"spline"|"ajuste_polinomico"|"ajuste_linealizado"|
+    "jacobi"|"gauss_seidel"|"newton_dd"|"ajuste_polinomico"|"ajuste_linealizado"|
     "gauss_newton"|"minimax"|"edo", ...}``.
     """
     from academic_core.domain.engineering.mathlab import numericos as NU
@@ -6344,7 +6492,7 @@ def _numericos_calc(peticion: C.Peticion) -> C.Resultado:
     if not isinstance(e, dict) or "calculo" not in e:
         raise C.error("BAD_INPUT", "se espera {'calculo': ..., ...}; cálculos: radio, "
                       "secante, regula_falsi, raices, lambert, x_exp, lu, jacobi, "
-                      "gauss_seidel, newton_dd, spline, ajuste_polinomico, ajuste_linealizado, "
+                      "gauss_seidel, newton_dd, ajuste_polinomico, ajuste_linealizado, "
                       "gauss_newton, minimax, edo")
     calculo = str(e["calculo"])
     trace = Trace()
@@ -6406,9 +6554,6 @@ def _numericos_calc(peticion: C.Peticion) -> C.Resultado:
         texto, exacto_ok = t.texto(), False
     elif calculo == "newton_dd":
         texto = "P(x) = " + mx.pretty(NU.newton_divididas(dato("puntos"), var, trace))
-    elif calculo == "spline":
-        texto = NU.spline_cubico(dato("puntos"), str(e.get("tipo", "natural")),
-                                 e.get("d0"), e.get("dn"), trace).texto(var)
     elif calculo == "ajuste_polinomico":
         texto = NU.ajuste_polinomico(dato("puntos"), int(dato("grado")), trace).texto()
     elif calculo == "ajuste_linealizado":

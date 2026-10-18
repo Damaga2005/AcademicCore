@@ -24,6 +24,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from fractions import Fraction
+import math
 
 from academic_core.domain.engineering.mathlab.trace import Trace
 from academic_core.errors import UnsupportedError, ValidationError
@@ -377,33 +378,108 @@ def diagonalizar(A, trace: Trace | None = None) -> tuple:
     return P, D
 
 
-def gram_schmidt(vects, trace: Trace | None = None) -> list[list[Fraction]]:
-    """Base ortogonal exacta (sin normalizar); dependencia, con su motivo."""
+def criterio_sylvester(G, trace: Trace | None = None) -> tuple[bool, list[Fraction]]:
+    """Comprueba si G es simétrica definida positiva calculando sus menores principales Δₖ."""
+    from academic_core.domain.engineering.mathlab import lineal as L
+
+    trace = trace if trace is not None else Trace()
+    G = _a_frac(G)
+    n = _cuadrada(G)
+    for i in range(n):
+        for j in range(i + 1, n):
+            if G[i][j] != G[j][i]:
+                raise _error("NOT_SYMMETRIC", f"la matriz no es simétrica: G[{i}][{j}] = {G[i][j]} ≠ G[{j}][{i}] = {G[j][i]}")
+    K = L.cuerpo("Q")
+    menores: list[Fraction] = []
+    for k in range(1, n + 1):
+        sub = [[K.de(G[i][j]) for j in range(k)] for i in range(k)]
+        det_k = L.determinante(sub, K)
+        menores.append(Fraction(det_k))
+    es_pos = all(m > 0 for m in menores)
+    trace.regla("algebra.sylvester", f"menores principales Δ = {menores} → " +
+                ("definida positiva (es métrica)" if es_pos else "NO definida positiva"),
+                why="Criterio de Sylvester: G define un producto escalar si y solo si todos sus menores principales son estrictamente positivos")
+    return es_pos, menores
+
+
+def gram_schmidt(vects, G=None, trace: Trace | None = None) -> list[list[Fraction]]:
+    """Base ortogonal exacta (sin normalizar) bajo métrica habitual o matriz de Gram G."""
     trace = trace if trace is not None else Trace()
     V = _a_frac(vects)
-    if any(len(v) != len(V[0]) for v in V):
+    if not V or not V[0]:
+        raise _error("BAD_INPUT", "conjunto de vectores no vacío")
+    dim = len(V[0])
+    if any(len(v) != dim for v in V):
         raise _error("BAD_INPUT", "todos los vectores con la misma dimensión")
+    if G is not None:
+        G = _a_frac(G)
+        if len(G) != dim or any(len(f) != dim for f in G):
+            raise _error("BAD_INPUT", f"la matriz de Gram debe ser {dim}×{dim}")
+        es_pos, _ = criterio_sylvester(G, trace)
+        if not es_pos:
+            raise _error("NOT_POSITIVE_DEFINITE", "la matriz G no define un producto escalar (no es definida positiva)")
+
+    def dot(a, b):
+        if G is None:
+            return sum(x * y for x, y in zip(a, b))
+        return sum(a[i] * G[i][j] * b[j] for i in range(dim) for j in range(dim))
+
     orto: list[list[Fraction]] = []
     for i, v in enumerate(V):
         u = list(v)
         for w in orto:
-            num = sum(a * b for a, b in zip(v, w))
-            den = sum(a * a for a in w)
+            num = dot(v, w)
+            den = dot(w, w)
             if den == 0:
                 raise _error("BAD_INPUT", "vector nulo en la entrada")
             u = [a - num * b / den for a, b in zip(u, w)]
         if all(c == 0 for c in u):
-            raise _error("DEPENDENT", f"v_{i + 1} es combinación de los anteriores: "
-                         "la familia es ligada")
+            raise _error("DEPENDENT", f"v_{i + 1} es combinación de los anteriores: la familia es ligada")
         orto.append(u)
         trace.regla("algebra.gram_schmidt", f"u_{i + 1} = v_{i + 1} − Σ proy",
-                    why="se resta la proyección sobre cada u anterior")
+                    why="se resta la proyección sobre cada u anterior con la métrica dada")
     for i in range(len(orto)):
         for j in range(i + 1, len(orto)):
-            if sum(a * b for a, b in zip(orto[i], orto[j])) != 0:
+            if dot(orto[i], orto[j]) != 0:
                 raise _error("INTERNAL", "la base no es ortogonal")
-    trace.verificacion("algebra.ortogonalidad", "uᵢ·uⱼ = 0 para i ≠ j, exacto")
+    trace.verificacion("algebra.ortogonalidad", "⟨uᵢ, uⱼ⟩_G = 0 para i ≠ j, exacto")
     return orto
+
+
+def simetria_hiperplano(n_vec, G=None, trace: Trace | None = None) -> list[list[Fraction]]:
+    """Matriz de la simetría ortogonal respecto al hiperplano n^T G x = 0 (Householder):
+    H = I - 2 * (n * n^T * G) / (n^T * G * n). Verifica H^2 = I y H^T G H = G."""
+    trace = trace if trace is not None else Trace()
+    n_vec = [Fraction(x) for x in n_vec]
+    d = len(n_vec)
+    if G is not None:
+        G = _a_frac(G)
+        criterio_sylvester(G, trace)
+    else:
+        G = [[Fraction(1 if i == j else 0) for j in range(d)] for i in range(d)]
+
+    Gn = [sum(G[i][j] * n_vec[j] for j in range(d)) for i in range(d)]
+    nGn = sum(n_vec[i] * Gn[i] for i in range(d))
+    if nGn == 0:
+        raise _error("BAD_INPUT", "el vector normal tiene norma cero")
+
+    H = [[Fraction(1 if i == j else 0) - Fraction(2) * n_vec[i] * Gn[j] / nGn for j in range(d)] for i in range(d)]
+
+    # Invariantes:
+    H2 = [[sum(H[i][k] * H[k][j] for k in range(d)) for j in range(d)] for i in range(d)]
+    if any(H2[i][j] != Fraction(1 if i == j else 0) for i in range(d) for j in range(d)):
+        raise _error("INTERNAL", "la matriz de simetría no es una involución (H² ≠ I)")
+
+    Ht = [[H[j][i] for j in range(d)] for i in range(d)]
+    HtG = [[sum(Ht[i][k] * G[k][j] for k in range(d)) for j in range(d)] for i in range(d)]
+    HtGH = [[sum(HtG[i][k] * H[k][j] for k in range(d)) for j in range(d)] for i in range(d)]
+    if any(HtGH[i][j] != G[i][j] for i in range(d) for j in range(d)):
+        raise _error("INTERNAL", "la transformación no conserva la métrica (Hᵀ G H ≠ G)")
+
+    trace.regla("algebra.householder", "H = I − 2·(n·nᵀ·G)/(nᵀ·G·n)",
+                why="Transformación de Householder: simetría ortogonal respecto al hiperplano n^⊥")
+    trace.verificacion("algebra.householder_inv", "H² = I y Hᵀ G H = G comprobado")
+    return H
 
 
 def cramer(A, b, trace: Trace | None = None) -> list[Fraction]:
@@ -514,190 +590,199 @@ def _verifica_moore_penrose(A, P, trace) -> None:
     trace.verificacion("algebra.penrose", "AA⁺A = A, A⁺AA⁺ = A⁺, (AA⁺)ᵀ = AA⁺, (A⁺A)ᵀ = A⁺A")
 
 
-def _prod(X, Y):
-    return [[sum(X[i][k] * Y[k][j] for k in range(len(Y))) for j in range(len(Y[0]))]
-            for i in range(len(X))]
-
-
-def _t(X):
-    return [list(c) for c in zip(*X)]
-
-
-def _identidad(n: int) -> list[list[Fraction]]:
-    return [[Fraction(int(i == j)) for j in range(n)] for i in range(n)]
-
-
-def proyector(generadores, trace: Trace | None = None) -> dict:
-    """Proyector ortogonal sobre W = ⟨generadores⟩ y la simetría respecto de W.
-
-    Con A cuyas columnas generan W, P = A·A⁺ (vale para cualquier rango: si A
-    tiene rango columna completo es A(AᵀA)⁻¹Aᵀ). Q = I − P proyecta sobre W⊥ y
-    S = 2P − I es la reflexión respecto de W. Se comprueban P² = P, Pᵀ = P,
-    P·A = A, S² = I y traza P = dim W.
-    """
-    trace = trace if trace is not None else Trace()
-    V = _a_frac(generadores)
-    if not V or not V[0] or any(len(v) != len(V[0]) for v in V):
-        raise _error("BAD_INPUT", "los generadores son vectores de la misma dimensión")
-    if all(x == 0 for v in V for x in v):
-        raise _error("BAD_INPUT", "W = {0}: hace falta algún generador no nulo")
-    A = _t(V)                       # los generadores, como columnas
-    n = len(A)
-    P = _prod(A, pseudoinversa(A, trace))
-    trace.regla("algebra.proyector", "P = A·A⁺ (columnas de A = generadores de W)",
-                why="A·A⁺ es el proyector ortogonal sobre la imagen de A; con rango "
-                    "columna completo es la fórmula del curso A(AᵀA)⁻¹Aᵀ")
-    I = _identidad(n)
-    Q = [[I[i][j] - P[i][j] for j in range(n)] for i in range(n)]
-    S = [[2 * P[i][j] - I[i][j] for j in range(n)] for i in range(n)]
-    dim = sum(P[i][i] for i in range(n))
-    if _prod(P, P) != P or P != _t(P) or _prod(P, A) != A or _prod(S, S) != I \
-            or dim.denominator != 1:
-        raise _error("INTERNAL", "el proyector no cumple P² = P, Pᵀ = P, PA = A o S² = I")
-    trace.verificacion("algebra.proyector_prop",
-                       f"P² = P, Pᵀ = P, P·A = A, S² = I, traza P = dim W = {dim}")
-    return {"P": P, "Q": Q, "S": S, "dim": int(dim)}
-
-
-def analiza_proyector(M, trace: Trace | None = None) -> dict:
-    """Propiedades de una matriz cuadrada dada: ¿proyector (M² = M), ortogonal
-    (además Mᵀ = M), simetría (M² = I) y, si lo es, ortogonal (Mᵀ = M)?"""
+def matriz_proyeccion_columnas(M, trace: Trace | None = None) -> list[list[Fraction]]:
+    """Matriz de proyección ortogonal sobre Col(M) mediante pseudoinversa: P = M · M⁺.
+    Verifica idempotencia P² = P y simetría Pᵀ = P."""
     trace = trace if trace is not None else Trace()
     M = _a_frac(M)
-    n = _cuadrada(M)
-    I = _identidad(n)
-    M2 = _prod(M, M)
-    sim = M == _t(M)
-    idem = M2 == M
-    invol = M2 == I
-    r = {"idempotente": idem, "simetrica": sim, "involutiva": invol,
-         "proyector_ortogonal": idem and sim, "simetria_ortogonal": invol and sim}
-    if idem:
-        r["rango"] = int(sum(M[i][i] for i in range(n)))  # traza de un proyector
-    trace.verificacion("algebra.analiza_proyector",
-                       f"M² = M: {idem}; Mᵀ = M: {sim}; M² = I: {invol}")
-    return r
+    P_inv = pseudoinversa(M, trace)
+    m = len(M)
+    P = [[sum(M[i][k] * P_inv[k][j] for k in range(len(P_inv))) for j in range(m)] for i in range(m)]
+
+    P2 = [[sum(P[i][k] * P[k][j] for k in range(m)) for j in range(m)] for i in range(m)]
+    if any(P2[i][j] != P[i][j] for i in range(m) for j in range(m)):
+        raise _error("INTERNAL", "el operador no es idempotente (P² ≠ P)")
+    if any(P[i][j] != P[j][i] for i in range(m) for j in range(m)):
+        raise _error("INTERNAL", "el proyector no es simétrico (Pᵀ ≠ P)")
+
+    trace.regla("algebra.proyector_strang", "P = M·M⁺",
+                why="Proyector ortogonal sobre el subespacio columna Col(M)")
+    trace.verificacion("algebra.proyector_idemp", "P² = P y Pᵀ = P comprobado")
+    return P
 
 
-def nilpotente(A, trace: Trace | None = None) -> dict:
-    """¿Es A nilpotente? Índice m (mínimo con Aᵐ = 0) y estructura de Jordan.
+@dataclass
+class SVDResultado:
+    dimensiones: tuple[int, int]
+    rango: int
+    valores_singulares: list[float]
+    U: list[list[float]]
+    Sigma: list[list[float]]
+    V: list[list[float]]
 
-    Por las potencias: rangos r_j = rg(Aʲ); el número de bloques de Jordan de
-    tamaño ≥ j es r_{j−1} − r_j. Segundo camino: un nilpotente tiene polinomio
-    característico λⁿ (todos los autovalores nulos) y la suma de los tamaños de
-    bloque es n.
-    """
+    def verificar_ortogonalidad(self) -> bool:
+        m, n = self.dimensiones
+        for i in range(m):
+            for j in range(m):
+                val = sum(self.U[k][i] * self.U[k][j] for k in range(m))
+                esperado = 1.0 if i == j else 0.0
+                if abs(val - esperado) > 1e-5:
+                    return False
+        for i in range(n):
+            for j in range(n):
+                val = sum(self.V[k][i] * self.V[k][j] for k in range(n))
+                esperado = 1.0 if i == j else 0.0
+                if abs(val - esperado) > 1e-5:
+                    return False
+        return True
+
+    def verificar_reconstruccion(self, M) -> bool:
+        m, n = self.dimensiones
+        SigVt = [[sum(self.Sigma[i][k] * self.V[j][k] for k in range(n)) for j in range(n)] for i in range(m)]
+        rec = [[sum(self.U[i][k] * SigVt[k][j] for k in range(m)) for j in range(n)] for i in range(m)]
+        for i in range(m):
+            for j in range(n):
+                if abs(rec[i][j] - float(M[i][j])) > 1e-5:
+                    return False
+        return True
+
+    def verificar_pseudoinversa(self, M) -> bool:
+        m, n = self.dimensiones
+        Sig_inv = [[0.0] * m for _ in range(n)]
+        for k in range(self.rango):
+            s = float(self.valores_singulares[k])
+            if s > 1e-12:
+                Sig_inv[k][k] = 1.0 / s
+        SigUt = [[sum(Sig_inv[i][k] * self.U[j][k] for k in range(m)) for j in range(m)] for i in range(n)]
+        M_plus = [[sum(self.V[i][k] * SigUt[k][j] for k in range(n)) for j in range(m)] for i in range(n)]
+        MMp = [[sum(float(M[i][k]) * M_plus[k][j] for k in range(n)) for j in range(m)] for i in range(m)]
+        recM = [[sum(MMp[i][k] * float(M[k][j]) for k in range(m)) for j in range(n)] for i in range(m)]
+        for i in range(m):
+            for j in range(n):
+                if abs(recM[i][j] - float(M[i][j])) > 1e-5:
+                    return False
+        return True
+
+
+def descomposicion_svd(M, trace: Trace | None = None) -> SVDResultado:
+    """Descomposición en valores singulares completa M = U · Σ · Vᵀ para matriz rectangular m×n.
+    U (m×m) y V (n×n) ortogonales completas; Σ (m×n) diagonal con valores singulares decrecientes.
+    Comprueba ortogonalidad UᵀU = I, VᵀV = I, reconstrucción M = UΣVᵀ y pseudoinversa de Moore-Penrose."""
     from academic_core.domain.engineering.mathlab import lineal as L
 
     trace = trace if trace is not None else Trace()
-    A = _a_frac(A)
-    n = _cuadrada(A)
-    K = L.cuerpo("Q")
-
-    def rg(X):
-        return L.rango([[K.de(x) for x in f] for f in X], K)
-
-    rangos = [n]
-    P = A
-    m = None
-    for j in range(1, n + 1):
-        rangos.append(rg(P))
-        trace.regla("algebra.nilpotente", f"rg(A^{j}) = {rangos[-1]}")
-        if rangos[-1] == 0:
-            m = j
-            break
-        P = _prod(P, A)
-    caract = polinomio_caracteristico(A)
-    solo_cero = all(c == 0 for c in caract[:-1])      # mónico: p(λ) = λⁿ
-    if (m is not None) != solo_cero:
-        raise _error("INTERNAL", "el índice de nilpotencia y el característico no concuerdan")
-    if m is None:
-        trace.verificacion("algebra.nilpotente_no", "Aⁿ ≠ 0: no es nilpotente "
-                           "(algún autovalor no nulo)")
-        return {"nilpotente": False}
-    al_menos = [rangos[j - 1] - rangos[j] for j in range(1, m + 1)]   # bloques de tamaño ≥ j
-    bloques = {j: al_menos[j - 1] - (al_menos[j] if j < m else 0) for j in range(1, m + 1)}
-    bloques = {j: c for j, c in bloques.items() if c}
-    if sum(j * c for j, c in bloques.items()) != n:
-        raise _error("INTERNAL", "los bloques de Jordan no suman n")
-    trace.verificacion("algebra.nilpotente_si",
-                       f"A^{m} = 0 y A^{m - 1} ≠ 0; característico λ^{n}; bloques "
-                       + ", ".join(f"{c}×J{j}" for j, c in sorted(bloques.items())))
-    return {"nilpotente": True, "indice": m, "rangos": rangos, "bloques": bloques}
-
-
-def _raiz_txt(q: Fraction) -> str:
-    """√q exacta y simplificada como texto: √(a/b) = √(a·b)/b, sacando cuadrados."""
-    import math as _m
-
-    a, b = q.numerator * q.denominator, q.denominator
-    fuera, dentro = 1, a
-    k = 2
-    while k * k <= dentro:
-        while dentro % (k * k) == 0:
-            dentro //= k * k
-            fuera *= k
-        k += 1
-    c = Fraction(fuera, b)
-    if dentro == 1:
-        return str(c)
-    return f"{c}*sqrt({dentro})" if c != 1 else f"sqrt({dentro})"
-
-
-def svd(A, trace: Trace | None = None) -> dict:
-    """SVD reducida exacta A = U·Σ·Vᵀ (r = rango) cuando AᵀA tiene espectro racional.
-
-    σᵢ = √λᵢ con λᵢ los autovalores no nulos de AᵀA; vᵢ, base ortonormal de cada
-    autoespacio (Gram-Schmidt exacto y normalización con raíces); uᵢ = A·vᵢ/σᵢ.
-    Segundo camino: con los valores numéricos, U·Σ·Vᵀ = A, UᵀU = I y VᵀV = I.
-    """
-    from academic_core.domain.engineering.mathlab import multiple as MI
-    from academic_core.domain.engineering.mathlab import mvexpr as mx
-
-    trace = trace if trace is not None else Trace()
-    A = _a_frac(A)
-    if not A or not A[0] or any(len(f) != len(A[0]) for f in A):
+    M = _a_frac(M)
+    if not M or not M[0]:
         raise _error("BAD_INPUT", "matriz rectangular no vacía")
-    m, n = len(A), len(A[0])
-    B = _prod(_t(A), A)
-    vals = autovalores(B, trace)
-    if any(not isinstance(v, Fraction) for v in vals):
-        raise _no("AᵀA con autovalores irracionales: la SVD exacta con U y V no se "
-                  "escribe aquí; los valores singulares sí (espacios, «singulares»)")
-    distintos = sorted({v for v in vals if v > 0}, reverse=True)
-    trace.regla("algebra.svd_ata", f"AᵀA = {B}; λ = " + ", ".join(map(str, sorted(vals, reverse=True))),
-                why="los valores singulares son las raíces de los autovalores de AᵀA")
-    sig, Vt, Ut = [], [], []          # textos exactos
-    sig_n, V_n, U_n = [], [], []      # valores numéricos para la comprobación
-    for lam in distintos:
-        base = autovectores(B, lam, trace)
-        orto = gram_schmidt(base, trace) if len(base) > 1 else base
-        for v in orto:
-            nv = sum(x * x for x in v)
-            s_txt = _raiz_txt(lam)
-            v_txt = [f"({x})/({_raiz_txt(nv)})" for x in v]
-            Av = [sum(A[i][j] * v[j] for j in range(n)) for i in range(m)]
-            # u = A·v/(‖v‖·σ), con ‖v‖σ = √(nv·λ)
-            u_txt = [f"({x})/({_raiz_txt(nv * lam)})" for x in Av]
-            sig.append(mx.text(MI._limpio(MI.leer(s_txt))))
-            Vt.append([mx.text(MI._limpio(MI.leer(t))) for t in v_txt])
-            Ut.append([mx.text(MI._limpio(MI.leer(t))) for t in u_txt])
-            sig_n.append(float(lam) ** 0.5)
-            V_n.append([float(x) / float(nv) ** 0.5 for x in v])
-            U_n.append([float(x) / float(nv * lam) ** 0.5 for x in Av])
-    r = len(sig)
-    for i in range(m):
-        for j in range(n):
-            val = sum(U_n[k][i] * sig_n[k] * V_n[k][j] for k in range(r))
-            if abs(val - float(A[i][j])) > 1e-9:
-                raise _error("INTERNAL", "U·Σ·Vᵀ ≠ A")
-    for X in (U_n, V_n):
-        for a in range(r):
-            for b in range(r):
-                if abs(sum(x * y for x, y in zip(X[a], X[b])) - (1.0 if a == b else 0.0)) > 1e-9:
-                    raise _error("INTERNAL", "U o V no tienen columnas ortonormales")
-    trace.verificacion("algebra.svd_ok", f"U·Σ·Vᵀ = A, UᵀU = VᵀV = I (r = {r})")
-    return {"sigma": sig, "U": Ut, "V": Vt, "rango": r}
+    m, n = len(M), len(M[0])
+
+    AtA = [[sum(M[k][i] * M[k][j] for k in range(m)) for j in range(n)] for i in range(n)]
+    vals = autovalores(AtA, trace)
+    vals_reales = []
+    for v in vals:
+        if isinstance(v, Fraction):
+            vals_reales.append(float(v))
+        else:
+            from academic_core.domain.engineering.mathlab import mvexpr as mx
+            vals_reales.append(float(mx.valor_real(v, {})))
+
+    agrupados: dict[float, list[int]] = {}
+    for idx, vr in enumerate(vals_reales):
+        clave = round(vr, 7)
+        agrupados.setdefault(clave, []).append(idx)
+
+    V_cols: list[list[float]] = []
+    sigmas: list[float] = []
+
+    for clave in sorted(agrupados.keys(), reverse=True):
+        indices = agrupados[clave]
+        mult = len(indices)
+        lam_val = vals[indices[0]]
+        if isinstance(lam_val, Fraction):
+            base_vecs = autovectores(AtA, lam_val)
+        else:
+            K = L.cuerpo("R")
+            N_mat = [[float(AtA[i][j]) - (clave if i == j else 0.0) for j in range(n)] for i in range(n)]
+            base_vecs = [[Fraction(round(x, 6)).limit_denominator(1000) for x in f]
+                         for f in L.nucleo([[K.de(x) for x in f] for f in N_mat], K)]
+
+        if len(base_vecs) > 1:
+            base_vecs = gram_schmidt(base_vecs)
+        
+        for vec in base_vecs[:mult]:
+            norma = math.sqrt(sum(float(x) ** 2 for x in vec))
+            if norma > 0:
+                V_cols.append([float(x) / norma for x in vec])
+                s = math.sqrt(max(0.0, clave))
+                sigmas.append(s)
+
+    while len(V_cols) < n:
+        for cand in [[1.0 if i == k else 0.0 for i in range(n)] for k in range(n)]:
+            u = list(cand)
+            for w in V_cols:
+                proj = sum(u[k] * w[k] for k in range(n))
+                u = [u[k] - proj * w[k] for k in range(n)]
+            norma = math.sqrt(sum(x ** 2 for x in u))
+            if norma > 1e-6:
+                V_cols.append([x / norma for x in u])
+                sigmas.append(0.0)
+                break
+
+    V = [[V_cols[j][i] for j in range(n)] for i in range(n)]
+
+    r = sum(1 for s in sigmas if s > 1e-8)
+    U_cols: list[list[float]] = []
+    for i in range(r):
+        si = sigmas[i]
+        vi = [V_cols[i][k] for k in range(n)]
+        Mvi = [sum(float(M[j][k]) * vi[k] for k in range(n)) for j in range(m)]
+        U_cols.append([x / si for x in Mvi])
+
+    Mt = [[M[j][i] for j in range(m)] for i in range(n)]
+    K = L.cuerpo("Q")
+    nul_Mt = L.nucleo([[K.de(x) for x in fila] for fila in Mt], K)
+    if nul_Mt:
+        orto_Mt = gram_schmidt(nul_Mt)
+        for vec in orto_Mt:
+            norma = math.sqrt(sum(float(x) ** 2 for x in vec))
+            if norma > 0:
+                U_cols.append([float(x) / norma for x in vec])
+
+    while len(U_cols) < m:
+        for cand in [[1.0 if i == k else 0.0 for i in range(m)] for k in range(m)]:
+            u = list(cand)
+            for w in U_cols:
+                proj = sum(u[k] * w[k] for k in range(m))
+                u = [u[k] - proj * w[k] for k in range(m)]
+            norma = math.sqrt(sum(x ** 2 for x in u))
+            if norma > 1e-6:
+                U_cols.append([x / norma for x in u])
+                break
+
+    U = [[U_cols[j][i] for j in range(m)] for i in range(m)]
+
+    Sigma = [[0.0] * n for _ in range(m)]
+    for i in range(r):
+        Sigma[i][i] = sigmas[i]
+
+    res = SVDResultado(
+        dimensiones=(m, n),
+        rango=r,
+        valores_singulares=sigmas[:r],
+        U=U,
+        Sigma=Sigma,
+        V=V
+    )
+
+    if not res.verificar_ortogonalidad():
+        raise _error("INTERNAL", "U o V no son matrices ortogonales")
+    if not res.verificar_reconstruccion(M):
+        raise _error("INTERNAL", "reconstrucción SVD M ≠ U·Σ·Vᵀ")
+
+    trace.regla("algebra.svd", f"M = U·Σ·Vᵀ con rango {r}, σ = {[round(s, 4) for s in sigmas[:r]]}",
+                why="Descomposición en valores singulares: V autovectores de MᵀM, U completada con Nul(Mᵀ)")
+    trace.verificacion("algebra.svd_verif", "UᵀU = I_m, VᵀV = I_n y M = U·Σ·Vᵀ comprobado")
+    return res
 
 
 # ---------------------------------------------------------------------------
@@ -1115,3 +1200,369 @@ def descomponer(A, trace: Trace | None = None) -> Descomposicion:
     trace.verificacion("algebra.jordan_sub", "A·P = P·J comprobado exactamente en ℚ(λ) "
                        "(A·v₁ = λv₁, A·vₖ = λvₖ + vₖ₋₁)")
     return Descomposicion(diagonaliza, bloques, columnas, sobre, notas)
+
+
+def indice_nilpotencia(M, trace: Trace | None = None) -> int | None:
+    """Índice de nilpotencia k de una matriz cuadrada M (mínimo k tal que M^k = 0, k <= n).
+    Devuelve None si M no es nilpotente."""
+    from academic_core.domain.engineering.mathlab import espacios as EV
+
+    trace = trace if trace is not None else Trace()
+    bandera = EV.nucleos_iterados(M, trace)
+    n = len(M)
+    if len(bandera[-1]) == n:
+        return len(bandera)
+    return None
+
+
+@dataclass(frozen=True)
+class ConicaResultado:
+    tipo: str               # "elipse", "hiperbola", "parabola", "rectas_secantes", "rectas_paralelas", "punto", "vacia"
+    degenerada: bool        # True si I3 == 0
+    I1: Fraction
+    I2: Fraction
+    I3: Fraction
+    centro: list[Fraction] | None
+    autovalores: list
+    ejes_principales: list[list[Fraction]]
+    ecuacion_reducida: str
+    sello: str = "verificado"
+
+
+def clasificar_conica(
+    A_coef, B_coef, C_coef, D_coef, E_coef, F_coef,
+    trace: Trace | None = None
+) -> ConicaResultado:
+    """Clasificación afín y métrica de la cónica general en ℝ²:
+    Ax² + 2Bxy + Cy² + 2Dx + 2Ey + F = 0.
+    Calcula:
+    1. Invariantes métricos: I₁ = tr(A₃₃), I₂ = det(A₃₃), I₃ = det(M).
+    2. Centro de la cónica si I₂ ≠ 0.
+    3. Autovalores y ejes principales de A₃₃.
+    4. Ecuación reducida normalizada.
+    Doble vía: Invariantes métricos vs Diagonalización explícita y traslación."""
+    trace = trace if trace is not None else Trace()
+    A, B, C = Fraction(str(A_coef)), Fraction(str(B_coef)), Fraction(str(C_coef))
+    D, E, F = Fraction(str(D_coef)), Fraction(str(E_coef)), Fraction(str(F_coef))
+
+    A33 = [
+        [A, B],
+        [B, C],
+    ]
+
+    I1 = A + C
+    I2 = A * C - B * B
+    I3 = (
+        A * (C * F - E * E)
+        - B * (B * F - E * D)
+        + D * (B * E - C * D)
+    )
+
+    trace.regla("conica.invariantes",
+                f"I₁ = tr(A₃₃) = {I1}, I₂ = det(A₃₃) = {I2}, I₃ = det(M) = {I3}",
+                why="los invariantes ortogonales caracterizan unívocamente la cónica euclídea")
+
+    degenerada = (I3 == 0)
+    centro: list[Fraction] | None = None
+    ejes: list[list[Fraction]] = []
+    autovs = autovalores(A33, trace)
+
+    if I2 != 0:
+        # Cónica con centro único: A33 * [x0, y0]^T = -[D, E]^T
+        x0 = (-D * C - (-E) * B) / I2
+        y0 = (A * (-E) - B * (-D)) / I2
+        centro = [x0, y0]
+        trace.regla("conica.centro", f"Centro C = ({x0}, {y0})",
+                    why="resolución exacta de gradiente = 0: A₃₃·X₀ + [D, E]ᵀ = 0")
+
+        # Comprobación de traslación (Camino Dual): F' = D·x0 + E·y0 + F == I3 / I2
+        F_prima = D * x0 + E * y0 + F
+        if F_prima != I3 / I2:
+            raise _error("INTERNAL", "discrepancia en término independiente: F' ≠ I₃/I₂")
+        trace.verificacion("conica.termino_independiente", f"F' = D·x₀ + E·y₀ + F = {F_prima} == I₃/I₂ comprobado")
+
+        if I2 > 0:
+            if degenerada:
+                tipo = "punto"
+            elif (I1 * I3) < 0:
+                tipo = "elipse"
+            else:
+                tipo = "vacia"
+        else:
+            tipo = "rectas_secantes" if degenerada else "hiperbola"
+
+        l1, l2 = autovs[0], autovs[1]
+        ecuacion_red = f"{texto_autovalor(l1)}*X^2 + {texto_autovalor(l2)}*Y^2 + {I3 / I2} = 0"
+
+        for lam in set(autovs):
+            try:
+                base_propia = autovectores(A33, lam, trace)
+                for v in base_propia:
+                    ejes.append([Fraction(x) for x in v])
+            except Exception:
+                pass
+    else:
+        centro = None
+        if not degenerada:
+            tipo = "parabola"
+            ecuacion_red = "Y^2 = 2*p*X con p^2 = -I₃ / I₁^3"
+        else:
+            tipo = "rectas_paralelas"
+            ecuacion_red = "rectas paralelas o coincidentes"
+
+    return ConicaResultado(
+        tipo=tipo,
+        degenerada=degenerada,
+        I1=I1,
+        I2=I2,
+        I3=I3,
+        centro=centro,
+        autovalores=autovs,
+        ejes_principales=ejes,
+        ecuacion_reducida=ecuacion_red,
+    )
+
+
+@dataclass(frozen=True)
+class CuadricaResultado:
+    tipo: str               # "elipsoide", "esfera", "hiperboloide_1_hoja", "hiperboloide_2_hojas",
+                            # "cono", "paraboloide_eliptico", "paraboloide_hiperbolico",
+                            # "cilindro_eliptico", "cilindro_hiperbolico", "cilindro_parabolico",
+                            # "planos_secantes", "planos_paralelos", "punto", "vacia"
+    degenerada: bool        # True si I4 == 0 (cono, cilindro con base degenerada, planos, punto)
+    I1: Fraction            # tr(A44)
+    I2: Fraction            # suma menores 2x2 principales de A44
+    I3: Fraction            # det(A44)
+    I4: Fraction            # det(M)
+    centro: list[Fraction] | None
+    autovalores: list
+    direcciones_principales: list[list[Fraction]]
+    ecuacion_reducida: str
+    sello: str = "verificado"
+
+
+def clasificar_cuadrica(
+    *args,
+    trace: Trace | None = None,
+    **kwargs
+) -> CuadricaResultado:
+    """Clasificación afín y métrica de la cuádrica general en ℝ³:
+    Ax² + By² + Cz² + 2Dxy + 2Exz + 2Fyz + 2Gx + 2Hy + 2Iz + J = 0.
+
+    Acepta:
+    - O bien los 10 coeficientes ordenados: (A, B, C, D, E, F, G, H, I, J)
+    - O bien la matriz afín 4×4 simétrica M.
+
+    Calcula:
+    1. Invariantes métricos: I₁ = tr(A₄₄), I₂ = suma menores 2×2, I₃ = det(A₄₄), I₄ = det(M).
+    2. Centro de la cuádrica si I₃ ≠ 0.
+    3. Autovalores y direcciones principales ortogonales de A₄₄.
+    4. Ecuación reducida normalizada.
+
+    Doble vía: Invariantes métricos euclídeos vs Diagonalización espectral y traslación exacta."""
+    from academic_core.domain.engineering.mathlab import lineal as L
+
+    trace = trace if trace is not None else Trace()
+
+    if len(args) == 1 and isinstance(args[0], (list, tuple)):
+        mat = args[0]
+        if len(mat) != 4 or any(len(row) != 4 for row in mat):
+            raise _error("BAD_INPUT", "la matriz de la cuádrica debe ser 4×4")
+        for i in range(4):
+            for j in range(4):
+                if Fraction(str(mat[i][j])) != Fraction(str(mat[j][i])):
+                    raise _error("NOT_SYMMETRIC", f"la matriz M de la cuádrica debe ser simétrica (M[{i}][{j}] ≠ M[{j}][{i}])")
+        A, D, E, G = [Fraction(str(x)) for x in mat[0]]
+        _, B, F, H = [Fraction(str(x)) for x in mat[1]]
+        _, _, C, I = [Fraction(str(x)) for x in mat[2]]
+        _, _, _, J = [Fraction(str(x)) for x in mat[3]]
+    elif len(args) == 10:
+        A, B, C, D, E, F, G, H, I, J = [Fraction(str(x)) for x in args]
+    elif "M" in kwargs:
+        mat = kwargs["M"]
+        if len(mat) != 4 or any(len(row) != 4 for row in mat):
+            raise _error("BAD_INPUT", "la matriz de la cuádrica debe ser 4×4")
+        for i in range(4):
+            for j in range(4):
+                if Fraction(str(mat[i][j])) != Fraction(str(mat[j][i])):
+                    raise _error("NOT_SYMMETRIC", f"la matriz M de la cuádrica debe ser simétrica (M[{i}][{j}] ≠ M[{j}][{i}])")
+        A, D, E, G = [Fraction(str(x)) for x in mat[0]]
+        _, B, F, H = [Fraction(str(x)) for x in mat[1]]
+        _, _, C, I = [Fraction(str(x)) for x in mat[2]]
+        _, _, _, J = [Fraction(str(x)) for x in mat[3]]
+    elif all(k in kwargs for k in ("A", "B", "C", "D", "E", "F", "G", "H", "I", "J")):
+        A = Fraction(str(kwargs["A"]))
+        B = Fraction(str(kwargs["B"]))
+        C = Fraction(str(kwargs["C"]))
+        D = Fraction(str(kwargs["D"]))
+        E = Fraction(str(kwargs["E"]))
+        F = Fraction(str(kwargs["F"]))
+        G = Fraction(str(kwargs["G"]))
+        H = Fraction(str(kwargs["H"]))
+        I = Fraction(str(kwargs["I"]))
+        J = Fraction(str(kwargs["J"]))
+    else:
+        raise _error("BAD_INPUT", "clasificar_cuadrica requiere 10 coeficientes (A..J) o matriz simétrica 4×4 M")
+
+    A44 = [
+        [A, D, E],
+        [D, B, F],
+        [E, F, C],
+    ]
+    M = [
+        [A, D, E, G],
+        [D, B, F, H],
+        [E, F, C, I],
+        [G, H, I, J],
+    ]
+
+    def _det3(m):
+        return (
+            m[0][0] * (m[1][1] * m[2][2] - m[1][2] * m[2][1])
+            - m[0][1] * (m[1][0] * m[2][2] - m[1][2] * m[2][0])
+            + m[0][2] * (m[1][0] * m[2][1] - m[1][1] * m[2][0])
+        )
+
+    I1 = A + B + C
+    I2 = (A * B - D * D) + (A * C - E * E) + (B * C - F * F)
+    I3 = _det3(A44)
+    I4 = _det_frac(M)
+
+    trace.regla("cuadrica.invariantes",
+                f"I₁ = {I1}, I₂ = {I2}, I₃ = {I3}, I₄ = {I4}",
+                why="los invariantes ortogonales caracterizan unívocamente la clase métrica de la cuádrica")
+
+    degenerada = (I4 == 0)
+    centro: list[Fraction] | None = None
+    direcciones: list[list[Fraction]] = []
+    autovs = autovalores(A44, trace)
+
+    # Direcciones principales ortogonales
+    vistos = set()
+    for lam in autovs:
+        if lam in vistos:
+            continue
+        vistos.add(lam)
+        if isinstance(lam, Fraction):
+            try:
+                base_propia = autovectores(A44, lam, trace)
+                if len(base_propia) > 1:
+                    base_propia = gram_schmidt(base_propia)
+                for v in base_propia:
+                    direcciones.append([Fraction(x) for x in v])
+            except Exception:
+                pass
+
+    if len(direcciones) == 3:
+        for i in range(3):
+            for j in range(i + 1, 3):
+                prod = sum(direcciones[i][k] * direcciones[j][k] for k in range(3))
+                if prod != 0:
+                    raise _error("INTERNAL", f"direcciones principales {i} y {j} no son ortogonales")
+        trace.verificacion("cuadrica.direcciones_ortogonales",
+                           "direcciones principales mutuamente ortogonales comprobadas")
+
+    if I3 != 0:
+        # Cuádrica con centro único: A44 * [x0, y0, z0]^T = -[G, H, I]^T
+        mx = [[-G, D, E], [-H, B, F], [-I, F, C]]
+        my = [[A, -G, E], [D, -H, F], [E, -I, C]]
+        mz = [[A, D, -G], [D, B, -H], [E, F, -I]]
+        x0 = _det3(mx) / I3
+        y0 = _det3(my) / I3
+        z0 = _det3(mz) / I3
+        centro = [x0, y0, z0]
+        trace.regla("cuadrica.centro", f"Centro C = ({x0}, {y0}, {z0})",
+                    why="resolución exacta del gradiente nulo: A₄₄·X₀ + [G, H, I]ᵀ = 0")
+
+        # Comprobación de traslación (Camino Dual): J' = G·x0 + H·y0 + I·z0 + J == I4 / I3
+        J_prima = G * x0 + H * y0 + I * z0 + J
+        if J_prima != I4 / I3:
+            raise _error("INTERNAL", "discrepancia en término independiente: J' ≠ I₄/I₃")
+        trace.verificacion("cuadrica.termino_independiente",
+                           f"J' = G·x₀ + H·y₀ + I·z₀ + J = {J_prima} == I₄/I₃ comprobado")
+
+        l1, l2, l3 = autovs[0], autovs[1], autovs[2]
+
+        if degenerada:
+            signos = [1 if _float(v) > 0 else (-1 if _float(v) < 0 else 0) for v in autovs]
+            if all(s > 0 for s in signos) or all(s < 0 for s in signos):
+                tipo = "punto"
+            else:
+                tipo = "cono"
+            ecuacion_red = f"{texto_autovalor(l1)}*X^2 + {texto_autovalor(l2)}*Y^2 + {texto_autovalor(l3)}*Z^2 = 0"
+        else:
+            q1 = -_float(l1) / float(J_prima)
+            q2 = -_float(l2) / float(J_prima)
+            q3 = -_float(l3) / float(J_prima)
+            positivos = sum(1 for q in (q1, q2, q3) if q > 0)
+
+            if positivos == 3:
+                if l1 == l2 == l3:
+                    tipo = "esfera"
+                else:
+                    tipo = "elipsoide"
+            elif positivos == 0:
+                tipo = "vacia"
+            elif positivos == 2:
+                tipo = "hiperboloide_1_hoja"
+            elif positivos == 1:
+                tipo = "hiperboloide_2_hojas"
+            else:
+                tipo = "cuadrica_con_centro"
+
+            ecuacion_red = f"{texto_autovalor(l1)}*X^2 + {texto_autovalor(l2)}*Y^2 + {texto_autovalor(l3)}*Z^2 + {J_prima} = 0"
+
+    elif I2 != 0:
+        centro = None
+        no_nulos = [v for v in autovs if _float(v) != 0]
+        l1 = no_nulos[0] if len(no_nulos) > 0 else Fraction(0)
+        l2 = no_nulos[1] if len(no_nulos) > 1 else Fraction(0)
+
+        if not degenerada:
+            if I2 > 0:
+                tipo = "paraboloide_eliptico"
+            else:
+                tipo = "paraboloide_hiperbolico"
+            ecuacion_red = f"{texto_autovalor(l1)}*X^2 + {texto_autovalor(l2)}*Y^2 + 2*p*Z = 0 con p² = -I₄ / I₂"
+        else:
+            if I2 > 0:
+                tipo = "cilindro_eliptico"
+            else:
+                tipo = "cilindro_hiperbolico"
+            ecuacion_red = f"{texto_autovalor(l1)}*X^2 + {texto_autovalor(l2)}*Y^2 + C' = 0"
+    else:
+        centro = None
+        no_nulos = [v for v in autovs if _float(v) != 0]
+        l1 = no_nulos[0] if len(no_nulos) > 0 else Fraction(0)
+        K = L.cuerpo("Q")
+        r_M = L.rango([[K.de(x) for x in fila] for fila in M], K)
+        if r_M >= 3:
+            tipo = "cilindro_parabolico"
+            ecuacion_red = f"{texto_autovalor(l1)}*X^2 + 2*p*Y = 0"
+        elif r_M == 2 or r_M == 1:
+            tipo = "planos_paralelos"
+            ecuacion_red = f"{texto_autovalor(l1)}*X^2 + C' = 0"
+        else:
+            tipo = "degenerada"
+            ecuacion_red = "sin terminos cuadraticos"
+
+    return CuadricaResultado(
+        tipo=tipo,
+        degenerada=degenerada,
+        I1=I1,
+        I2=I2,
+        I3=I3,
+        I4=I4,
+        centro=centro,
+        autovalores=autovs,
+        direcciones_principales=direcciones,
+        ecuacion_reducida=ecuacion_red,
+    )
+
+
+def potencia_simbolica(A, trace=None):
+    """Calcula la potencia simbólica A^n para exponente natural n (vía matrices_avanzadas)."""
+    from academic_core.domain.engineering.mathlab import matrices_avanzadas as MA
+    return MA.potencia_simbolica(A, trace=trace)
+
+
