@@ -2,9 +2,11 @@
 
 > **Estado**: EN IMPLEMENTACIÓN ACTIVA — CI-0 completa (6/6), CI-1 hecha (motor DC),
 > CI-2 en curso (olas 1–16), CI-8 en curso (olas 1–4), CI-4 olas 1–13, CI-3 cerrada (olas 1–9) + TR-S-2 hecho (vista de bloques, olas 1–5),
+> CI-12.1 olas 1–3 (control con pasos: Routh paramétrico, LGR con pasos, Nyquist — motor `control/`),
 > CI-5 (SPICE import/export y contraste opcional con ngspice).  
 > **Rama oficial**: `claude/circuits-continuacion`  
-> **Suite de pruebas**: 988/988 pruebas de circuitos (dominio, aplicación y UI) en verde (100 %)  
+> **Suite de pruebas**: 988/988 pruebas de circuitos (dominio, aplicación y UI) en verde (100 %),
+> más 53/53 pruebas del motor de control CI-12.1 (`tests/test_f8p1_control_ci12_*.py`)  
 > **Referencia académica**: Grado en Ingeniería Electrónica de Telecomunicación (UPC):
 > CCE (Componentes y Circuitos Electrónicos), AC (Análisis de Circuitos), DE (Dispositivos
 > Electrónicos), PSPICE (Simulación y Análisis mediante PSPICE), CA (Circuitos Analógicos),
@@ -564,6 +566,32 @@ divergir del motor numérico. Un control **circular** se detecta y se declara (`
 - `BloquesView(QWidget)`: panel que muestra un `DiagramaBloques`. `TransformPage` lo ofrece con el
   conmutador «Vista de bloques» (habilitado solo cuando la derivación es posible).
 
+### 2.49 El motor de control con pasos (`control/stability.py`, `locus.py`, `margins.py` — CI-12.1, olas 1–3)
+
+CI-12.1 amplía el motor SISO `control/` (F8-P1) —exacto, sin `float`— con lo que faltaba de §13.3:
+
+- **`routh_gain_range(den, num)`** (→ `GainRangeResult`): Routh **paramétrico** en la ganancia `K` para el
+  lazo `L = K·num/den`. Cada entrada de la tabla es una **función racional de `K`** con coeficientes
+  `Fraction`; las condiciones de la primera columna se resuelven por raíces reales y signos en los
+  intervalos. Devuelve el rango de estabilidad (`0 < K < 6`), `K_crit`, la primera columna, y el
+  polinomio auxiliar `A(s)` con sus cruces `±jω`. **Nunca** da un rango adivinado.
+- **`hurwitz_determinants(poly)`** (→ `HurwitzResult`): los determinantes Δ_k exactos (Gauss sobre
+  `Fraction`); estable ⇔ coeficiente director > 0 y todos los Δ_k > 0.
+- **`jury_of_poly(poly)`** (→ `JuryResult`): criterio de **Jury** para sistemas discretos (`|z| < 1`);
+  por encima de un grado razonable se declara `UNSUPPORTED` en vez de adivinar.
+- **`locus_steps(loop)`** (→ `LocusSteps`/`LocusStep`): el lugar de las raíces **regla a regla** (ramas,
+  simetría, segmentos del eje real, asíntotas —solo si `n ≠ m`—, puntos de ruptura válidos y rechazados,
+  ángulos de salida/llegada, cruce `jω` y `K` por condición de módulo), reutilizando las funciones ya
+  existentes; la regla que no se puede calcular se declara.
+- **`nyquist(loop)`** (→ `NyquistReport`): principio del argumento sobre el contorno de Nyquist (eje `jω`
+  con **indentaciones** en los polos imaginarios, arco grande), índice de rotación alrededor de `−1`
+  (convención `n` horario, `z = p + n`), y **contraste con Routh** del lazo cerrado; si disienten →
+  `INCONSISTENT`.
+
+Caso dorado (§13.10.4): `s³ + 3s² + 2s + K` → `0 < K < 6`, `K_crit = 6`, `A(s) = 3s² + 6 → s = ±j√2`;
+LGR `K/(s(s+1)(s+2))` → asíntotas 60°/180°/300°, centroide `−1`, ruptura `−0,4226` (`K = 0,385`), cruce
+`ω = √2`, `K = 6`; Nyquist con `K = 1` → `P = 0`, `N = 0`, `Z = 0` (coincide con Routh).
+
 ---
 
 ## 3. Los Motores Compartidos del Dominio (`mna/`, `ac/`, `thevenin/`, `rf/`, `control/`)
@@ -659,10 +687,12 @@ por las fases F8. Esta sección los resume; el detalle por función vive en cada
 - **`tf.py`**: `TransferFunctionTF`, `make_tf`, `series`, `parallel`, `feedback`, `feedback_positive`,
   `sensitivity`, `complementary`, `ZPK`, `tf_to_zpk`, `zpk_to_tf`, `cancellation_report`.
 - **`poly.py`**: `Polynomial`, `make_polynomial`, `durand_kerner_roots`, `validate_roots`.
-- **`stability.py`**: `routh_of_poly`, `routh_of_tf`, `pole_inventory`.
+- **`stability.py`**: `routh_of_poly`, `routh_of_tf`, `pole_inventory`, `routh_gain_range`
+  (Routh paramétrico en `K`), `hurwitz_determinants`, `jury_of_poly`.
 - **`locus.py`**: `asymptote_report`, `angle_condition`, `magnitude_gain`, `locus_point`, `locus`,
-  `breakaway_points`, `jw_crossings`.
-- **`margins.py`**: `gain_crossovers`, `phase_crossovers`, `phase_crossover_bisection`, `margins`.
+  `breakaway_points`, `jw_crossings`, `locus_steps` (las reglas del LGR una a una).
+- **`margins.py`**: `gain_crossovers`, `phase_crossovers`, `phase_crossover_bisection`, `margins`,
+  `nyquist` (principio del argumento, contrastado con Routh).
 - **`pid.py`**: `PIDController`, `pid_parallel`, `pid_ideal`, `pid_series`, `ziegler_nichols`,
   `ultimate_gain`, `closed_loop`.
 - **`response.py`**: `step_response`, `impulse_response`, `first_order_step`, `first_order_impulse`,
@@ -1003,6 +1033,18 @@ Cada uno está cerrado con su gate en `docs/gates/`.
 32. **Lo no cubierto se declara.** Fuera de R/L/C/V/I y los grafos sin nodo de referencia se declaran; la
     UI deshabilita «Vista de bloques» cuando la derivación no es posible.
 
+### 7.10 El control con pasos (CI-12.1, olas 1–3)
+
+33. **El rango de `K` no se adivina.** `routh_gain_range` construye la tabla **simbólica** en `K` y resuelve
+    las desigualdades de la primera columna por raíces y signos por intervalos; si no puede acotar, lo
+    declara. La estabilidad se decide con la primera columna **completa**, no con una muestra.
+34. **Tres caminos que deben coincidir.** `K_crit` de Routh, el cruce `jω` del lugar de las raíces y el
+    margen de ganancia `1/|L(jω_pc)|` dan lo mismo (§13.10.4): `K_crit = 6 = K(cruce jω) = 1/GM`. Nyquist
+    cierra el triángulo contra Routh del lazo cerrado (`z = p + n`); la discrepancia se marca
+    `INCONSISTENT`.
+35. **Jury, sin trampas.** El criterio discreto se construye con la tabla de Jury; fuera del grado
+    soportado se declara `UNSUPPORTED` en vez de asumir estabilidad.
+
 ---
 
 ## 8. Especificación Maestra y Documentos de Gate
@@ -1013,7 +1055,8 @@ Cada uno está cerrado con su gate en `docs/gates/`.
   (simbólico, Laplace, `H(jω)`, barrido y transformador `T`), `GATE-CIRCUITS-LAB-CI3-4.md` (modo `s`),
   `GATE-CIRCUITS-LAB-CI3-5.md` (vista simbólica), `GATE-CIRCUITS-LAB-CI3-6.md` (grafo transformado
   completo), `GATE-CIRCUITS-LAB-CI3-7.md` (capas L10/L12), `GATE-CIRCUITS-LAB-TRS2.md` (vista de bloques,
-  olas 1–5), `GATE-CIRCUITS-LAB-CI5-NGSPICE.md` (contraste con
+  olas 1–5), `GATE-CIRCUITS-LAB-CI12-1.md` (control con pasos: Routh paramétrico, LGR, Nyquist),
+  `GATE-CIRCUITS-LAB-CI5-NGSPICE.md` (contraste con
   ngspice) y los gates de fase `GATE-F8A.md` … `GATE-F8Q-FINAL.md` de los motores reutilizados.
 - **Registro de cambios**: [`CHANGELOG.md`](../../CHANGELOG.md) — cada ola con su alcance, estados
   honestos y recuento de pruebas.

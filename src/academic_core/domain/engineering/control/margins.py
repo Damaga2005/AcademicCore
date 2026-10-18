@@ -22,13 +22,18 @@ from dataclasses import dataclass
 from decimal import Decimal
 
 from academic_core.domain.engineering.control.errors import ControlError, ControlStatus
-from academic_core.domain.engineering.control.tf import TransferFunctionTF
+from academic_core.domain.engineering.control.poly import durand_kerner_roots
+from academic_core.domain.engineering.control.stability import routh_of_tf
+from academic_core.domain.engineering.control.tf import TransferFunctionTF, feedback
 from academic_core.domain.engineering.math import (
     DecimalComplex,
     decimal_atan2,
+    decimal_cos,
     decimal_pi,
+    decimal_sin,
     make_context,
 )
+from academic_core.domain.engineering.math.logarithm import decimal_nth_root
 
 BISECT_REL_TOL = Decimal("1e-12")
 SCAN_W_MIN = Decimal("1e-6")
@@ -355,5 +360,348 @@ def margins(loop: TransferFunctionTF, observer=None) -> MarginsReport:
         gc_bracket=gc_bracket,
         gm_status=gm_status,
         pm_status=pm_status,
+        detail="; ".join(detail_parts),
+    )
+
+
+# ---------------------------------------------------------------------------
+# Nyquist by the argument principle (spec 13.3.6, CI-CT-06 / CI-CT-07).
+#
+# Convention (declared once, repeated on the report): the Nyquist contour is
+# the standard CLOCKWISE boundary of the open right half-plane -- the
+# imaginary axis traversed with increasing omega (negative omega first), closed
+# by a large arc of radius ``omega_max`` through the RHP -- with small
+# right-bulging semicircles (indentations) around every pole of L that lies ON
+# the imaginary axis so those poles stay outside the enclosed region.
+#
+# ``n`` is the NET NUMBER OF CLOCKWISE ENCIRCLEMENTS of the critical point -1
+# by L on that contour, so ``z = p + n`` holds with ``p`` the open-loop RHP
+# poles and ``z`` the unstable closed-loop RHP poles.  The implemented rotation
+# index is R = Delta arg(L + 1) / (2*pi) along the contour, and n = -R.
+# ---------------------------------------------------------------------------
+
+NYQUIST_OMEGA_MAX = Decimal("1e4")
+NYQUIST_POINTS_PER_DECADE = 100
+NYQUIST_MAX_POINTS_PER_DECADE = 2000
+NYQUIST_INDENT_POINTS = 48
+NYQUIST_ARC_POINTS = 120
+NYQUIST_INDENT_RADIUS = Decimal("1e-4")
+NYQUIST_JWAXIS_TOL = Decimal("1e-15")
+NYQUIST_INTEGRAL_TOL = Decimal("0.25")
+NYQUIST_MAX_CONTOUR_POINTS = 200000
+
+
+def _positive_decimal(value: object, label: str) -> Decimal:
+    if isinstance(value, bool):
+        raise ControlError(ControlStatus.INVALID, label + " rejects bool")
+    if isinstance(value, Decimal):
+        out = value
+    elif isinstance(value, int):
+        out = Decimal(value)
+    elif isinstance(value, str):
+        try:
+            out = Decimal(value.strip())
+        except Exception as exc:
+            raise ControlError(ControlStatus.INVALID, label + " bad numeric string") from exc
+    else:
+        raise ControlError(ControlStatus.INVALID, label + " must be Decimal/int/str")
+    if not out.is_finite() or out <= 0:
+        raise ControlError(ControlStatus.INVALID, label + " must be finite and positive")
+    return out
+
+
+def _jomega_axis_poles(loop: TransferFunctionTF) -> tuple:
+    """(omega, multiplicity) groups of the denominator roots with re ~ 0.
+
+    Detection is a Durand-Kerner root pass on the denominator; a root counts as
+    an imaginary-axis pole when |Re(root)| <= NYQUIST_JWAXIS_TOL.  The
+    tolerance is absolute (a genuinely just-off-axis pole closer than 1e-15 is
+    treated as an on-axis pole).  Roots are grouped so a multiple pole at the
+    same omega is a single indentation.
+    """
+    res = durand_kerner_roots(loop.den)
+    if res.status != ControlStatus.COMPLETED:
+        raise ControlError(res.status, "Nyquist: denominator roots did not converge")
+    omegas: list = []
+    for z in res.roots:
+        if z.re.copy_abs() <= NYQUIST_JWAXIS_TOL:
+            omega = z.im
+            if omega.copy_abs() <= NYQUIST_JWAXIS_TOL:
+                omega = Decimal(0)
+            omegas.append(omega)
+    omegas.sort()
+    groups: list = []
+    for w in omegas:
+        if groups and (w - groups[-1][0]).copy_abs() <= NYQUIST_JWAXIS_TOL:
+            omega, mult = groups[-1]
+            groups[-1] = (omega, mult + 1)
+        else:
+            groups.append((w, 1))
+    return tuple(groups)
+
+
+def _pole_indent_radius(omega_p: Decimal, signed_poles: list, omega_max: Decimal, ctx) -> Decimal:
+    base = ctx.multiply(NYQUIST_INDENT_RADIUS, ctx.add(Decimal(1), omega_p.copy_abs()))
+    radius = base
+    for other in signed_poles:
+        if other == omega_p:
+            continue
+        gap = ctx.subtract(other, omega_p).copy_abs()
+        cand = ctx.divide(gap, Decimal(4))
+        if cand < radius:
+            radius = cand
+    cap = ctx.divide(omega_max, Decimal(100))
+    if cap < radius:
+        radius = cap
+    return radius
+
+
+def _axis_segment(a: Decimal, b: Decimal, ratio: Decimal, per_decade: int, ctx) -> list:
+    """Increasing omega values from a to b (a < b), geometrically in |omega|."""
+    if b <= a:
+        return []
+    if a < 0 < b:
+        # Segment straddles 0 with no pole there: uniform sampling.
+        n = per_decade
+        out = []
+        span = ctx.subtract(b, a)
+        for i in range(n + 1):
+            frac = ctx.divide(Decimal(i), Decimal(n))
+            out.append(ctx.add(a, ctx.multiply(span, frac)))
+        return out
+    if a >= 0:
+        out = [a]
+        x = a
+        guard = 0
+        while True:
+            x = ctx.multiply(x, ratio)
+            guard += 1
+            if guard > NYQUIST_MAX_CONTOUR_POINTS:
+                raise ControlError(ControlStatus.MAX_ITERATIONS, "Nyquist: contour sub-sampling overflow")
+            if x >= b:
+                break
+            out.append(x)
+        out.append(b)
+        return out
+    # both negative: mirror to positives, sample, mirror back.
+    mags = _axis_segment(ctx.minus(b), ctx.minus(a), ratio, per_decade, ctx)
+    return [ctx.minus(m) for m in reversed(mags)]
+
+
+def _indent_points(omega_p: Decimal, radius: Decimal, ctx) -> list:
+    """Right-bulging semicircle j*omega_p + radius*exp(j*phi), phi in [-pi/2, pi/2]."""
+    pi = decimal_pi(ctx)
+    half = ctx.divide(pi, Decimal(2))
+    n = NYQUIST_INDENT_POINTS
+    out = []
+    for k in range(n + 1):
+        frac = ctx.divide(Decimal(k), Decimal(n))
+        phi = ctx.add(ctx.minus(half), ctx.multiply(pi, frac))
+        c = decimal_cos(phi, ctx)
+        s = decimal_sin(phi, ctx)
+        out.append(DecimalComplex(ctx.multiply(radius, c), ctx.add(omega_p, ctx.multiply(radius, s))))
+    return out
+
+
+def _arc_points(radius: Decimal, ctx) -> list:
+    """Large RHP arc radius*exp(j*theta), theta from +pi/2 down to -pi/2."""
+    pi = decimal_pi(ctx)
+    half = ctx.divide(pi, Decimal(2))
+    n = NYQUIST_ARC_POINTS
+    out = []
+    for k in range(n + 1):
+        frac = ctx.divide(Decimal(k), Decimal(n))
+        theta = ctx.subtract(half, ctx.multiply(pi, frac))
+        out.append(DecimalComplex(ctx.multiply(radius, decimal_cos(theta, ctx)),
+                                  ctx.multiply(radius, decimal_sin(theta, ctx))))
+    return out
+
+
+def _nyquist_contour(omega_max: Decimal, signed_poles: list, per_decade: int,
+                     ctx) -> tuple:
+    """Ordered (label, points) pieces of the clockwise RHP contour."""
+    ratio = decimal_nth_root(Decimal(10), per_decade, ctx)
+    radii = {wp: _pole_indent_radius(wp, signed_poles, omega_max, ctx) for wp in signed_poles}
+    pieces: list = []
+    cursor = ctx.minus(omega_max)
+    for wp in sorted(signed_poles):
+        radius = radii[wp]
+        lo = ctx.subtract(wp, radius)
+        hi = ctx.add(wp, radius)
+        if lo > cursor:
+            ws = _axis_segment(cursor, lo, ratio, per_decade, ctx)
+            pts = [DecimalComplex(Decimal(0), w) for w in ws]
+            pieces.append(("jomega axis " + str(cursor) + " -> " + str(lo), pts))
+        pieces.append(("indent jomega=" + str(wp) + " r=" + str(radius),
+                       _indent_points(wp, radius, ctx)))
+        cursor = hi
+    if cursor < omega_max:
+        ws = _axis_segment(cursor, omega_max, ratio, per_decade, ctx)
+        pts = [DecimalComplex(Decimal(0), w) for w in ws]
+        pieces.append(("jomega axis " + str(cursor) + " -> " + str(omega_max), pts))
+    pieces.append(("large arc R=" + str(omega_max), _arc_points(omega_max, ctx)))
+    return tuple(pieces), ratio
+
+
+def _rotation_index(loop: TransferFunctionTF, pieces: tuple, ctx) -> tuple:
+    """Unwrapped phase change of L+1 around the contour, with a running trail."""
+    pi = decimal_pi(ctx)
+    two_pi = ctx.multiply(pi, Decimal(2))
+    total = Decimal(0)
+    prev = None
+    detail: list = []
+    zeros = 0
+    for label, pts in pieces:
+        for s in pts:
+            try:
+                value = loop.evaluate(s) + DecimalComplex(Decimal(1), Decimal(0))
+            except ControlError:
+                continue
+            if value.is_zero_exact():
+                zeros += 1
+                continue
+            phase = decimal_atan2(value.im, value.re, ctx)
+            if prev is not None:
+                delta = ctx.subtract(phase, prev)
+                if delta > pi:
+                    delta = ctx.subtract(delta, two_pi)
+                elif delta < ctx.minus(pi):
+                    delta = ctx.add(delta, two_pi)
+                total = ctx.add(total, delta)
+            prev = phase
+        detail.append((label, str(ctx.divide(total, two_pi))))
+    return total, tuple(detail), zeros
+
+
+@dataclass(frozen=True)
+class NyquistReport:
+    """Nyquist (argument-principle) verdict for a loop L(s).
+
+    Convention: ``n`` is the net number of CLOCKWISE encirclements of -1 by L
+    on the clockwise RHP contour, so ``z = p + n`` with ``p`` the open-loop RHP
+    poles and ``z`` the closed-loop RHP poles.  ``n`` is the negative of the
+    rotation index R = Delta arg(L + 1)/(2*pi).  ``crossings`` lists each pole
+    of L found on the imaginary axis and the semicircle used to indent around
+    it; ``encirclements_detail`` is the running rotation index at the end of
+    every contour piece.  The closed-loop count is cross-checked against
+    ``routh_of_tf(feedback(loop))``; a disagreement is reported as
+    ``ControlStatus.INCONSISTENT`` rather than hidden.
+    """
+
+    p: int
+    n: int
+    z: int
+    stable: bool
+    crossings: tuple
+    encirclements_detail: tuple
+    convention: str
+    status: ControlStatus
+    detail: str = ""
+
+
+def nyquist(loop: TransferFunctionTF, *, omega_max=None, points=None) -> NyquistReport:
+    """Evaluate L on the Nyquist contour and count encirclements of -1.
+
+    ``omega_max`` caps the sampled imaginary-axis frequency (default
+    ``NYQUIST_OMEGA_MAX``); the contour mirrors it to negative omega and closes
+    with a large RHP arc.  ``points`` is the number of samples per decade on
+    the imaginary axis (default ``NYQUIST_POINTS_PER_DECADE``).  Poles of L on
+    the jw axis are detected from the denominator roots (|Re| <= 1e-15) and
+    indented with a small right-bulging semicircle, so the argument principle
+    applies with ``p`` counting only strict RHP poles.
+
+    ``n`` is the number of clockwise encirclements of -1 and ``z = p + n``.
+    The rotation index is cross-checked against Routh on ``feedback(loop)``;
+    disagreement sets ``ControlStatus.INCONSISTENT``.  A non-integral rotation
+    index sets ``ControlStatus.NUMERIC_ERROR``.  Bad input raises a
+    ``ControlError`` with ``ControlStatus.INVALID``.
+    """
+    if not isinstance(loop, TransferFunctionTF):
+        raise ControlError(ControlStatus.INVALID, "nyquist needs a loop TF")
+    ctx = make_context()
+    if omega_max is None:
+        omax = NYQUIST_OMEGA_MAX
+    else:
+        omax = _positive_decimal(omega_max, "omega_max")
+    if points is None:
+        per_decade = NYQUIST_POINTS_PER_DECADE
+    else:
+        if isinstance(points, bool) or not isinstance(points, int):
+            raise ControlError(ControlStatus.INVALID, "points must be an int")
+        if points < 2 or points > NYQUIST_MAX_POINTS_PER_DECADE:
+            raise ControlError(
+                ControlStatus.INVALID,
+                "points must be in [2, " + str(NYQUIST_MAX_POINTS_PER_DECADE) + "]",
+            )
+        per_decade = points
+
+    routh_loop = routh_of_tf(loop)
+    p = routh_loop.rhp_count
+    groups = _jomega_axis_poles(loop)
+    signed_poles = sorted({w for w, _mult in groups})
+    pieces, _ratio = _nyquist_contour(omax, signed_poles, per_decade, ctx)
+
+    crossings: list = []
+    for omega, mult in sorted(groups, key=lambda gm: gm[0]):
+        radius = _pole_indent_radius(omega, signed_poles, omax, ctx)
+        crossings.append((
+            str(omega), str(mult), str(radius), "180",
+            "right (into the RHP)",
+            "semicircle j*w_p + r*exp(j*phi), phi in [-pi/2, pi/2]",
+        ))
+
+    total_arg, detail_trail, zeros = _rotation_index(loop, pieces, ctx)
+    two_pi = ctx.multiply(decimal_pi(ctx), Decimal(2))
+    rotation = ctx.divide(total_arg, two_pi)
+    nearest = ctx.to_integral_value(rotation)
+    deviation = ctx.subtract(rotation, nearest).copy_abs()
+
+    detail_parts: list = []
+    status = ControlStatus.COMPLETED
+    if deviation > NYQUIST_INTEGRAL_TOL:
+        status = ControlStatus.NUMERIC_ERROR
+        n = 0
+        z = p
+        detail_parts.append("rotation index R=" + str(rotation) + " is not integral")
+    else:
+        n = -int(nearest)
+        z = p + n
+
+    convention = ("n = clockwise encirclements of -1; z = p + n; "
+                  "R = Delta arg(L+1)/(2*pi); n = -R")
+    detail_parts.insert(0, "R=" + str(rotation) + ", p=" + str(p) + ", n=" + str(n) + ", z=" + str(z))
+    if zeros:
+        detail_parts.append("contour crossed a closed-loop zero " + str(zeros) + " time(s)")
+    if groups:
+        detail_parts.append("jomega-axis indentations: " + str(len(groups)))
+    else:
+        detail_parts.append("no jomega-axis poles")
+
+    if status == ControlStatus.COMPLETED:
+        try:
+            closed = feedback(loop)
+            routh_closed = routh_of_tf(closed)
+            z_routh = routh_closed.rhp_count
+            if z_routh == z:
+                detail_parts.append("agrees with Routh of feedback (" + routh_closed.verdict + ", z=" + str(z_routh) + ")")
+            else:
+                status = ControlStatus.INCONSISTENT
+                detail_parts.append(
+                    "Routh of feedback gives z=" + str(z_routh) + " (" + routh_closed.verdict
+                    + "), Nyquist gives z=" + str(z)
+                )
+        except ControlError as exc:
+            status = ControlStatus.UNSUPPORTED
+            detail_parts.append("closed-loop Routh cross-check unavailable: " + str(exc))
+
+    return NyquistReport(
+        p=p,
+        n=n,
+        z=z,
+        stable=(z == 0),
+        crossings=tuple(crossings),
+        encirclements_detail=detail_trail,
+        convention=convention,
+        status=status,
         detail="; ".join(detail_parts),
     )

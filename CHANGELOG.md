@@ -1,5 +1,44 @@
 # Changelog
 
+## 2026-10-18 — CI-12.1 olas 1–3: control con pasos (Routh paramétrico, LGR, Nyquist)
+
+Primeras olas de la fase de control (§13, CI-12.1; CI-CT-04, CI-CT-05, CI-CT-06/07).
+Se amplía el motor SISO `control/` (F8-P1) —exacto, sin `float`— con las piezas que
+faltaban de §13.3, cada una verificada contra el caso dorado de §13.10.4.
+
+- **`control/stability.py`** (ola 1) — Routh **paramétrico**:
+  - `routh_gain_range(den, num)` (→ `GainRangeResult`): tabla de Routh **simbólica en
+    `K`** para el lazo `L = K·num/den` (cada entrada es una función racional de `K` con
+    coeficientes `Fraction`); resuelve las desigualdades de la primera columna por raíces
+    reales y signos por intervalos. Devuelve `ranges` (`0 < K < 6`), `k_crit` (6),
+    `first_column` (`[1, 3, (6−K)/3, K]`), `aux_poly` (`3s²+6`) y `aux_roots` (`±j√2`).
+    Nunca da un rango adivinado.
+  - `hurwitz_determinants(poly)` (→ `HurwitzResult`): determinantes Δ_k exactos.
+  - `jury_of_poly(poly)` (→ `JuryResult`): criterio de Jury (`|z| < 1`); fuera de un grado
+    razonable se declara `UNSUPPORTED`.
+- **`control/locus.py`** (ola 2) — lugar de las raíces **con pasos**:
+  - `locus_steps(loop)` (→ `LocusSteps`/`LocusStep`): las reglas una a una (`ramas`,
+    `simetria`, `eje_real`, `asintotas` —solo si `n ≠ m`—, `ruptura` —válidos y rechazados—,
+    `salida`/`llegada`, `cruce_jw`, `modulo`), reutilizando `asymptote_report`/
+    `breakaway_points`/`jw_crossings`. Lo no calculable se declara `UNSUPPORTED`.
+- **`control/margins.py`** (ola 3) — **Nyquist**:
+  - `nyquist(loop)` (→ `NyquistReport`): principio del argumento sobre el contorno de
+    Nyquist (eje `jω` con **indentaciones** en los polos imaginarios), índice de rotación
+    alrededor de `−1` (`n` horario, `z = p + n`) y **contraste con Routh** del lazo cerrado
+    (si disienten → `INCONSISTENT`).
+- **`control/__init__.py`**: se exportan los símbolos nuevos.
+
+Caso dorado verificado: `s³+3s²+2s+K → 0 < K < 6`, `K_crit = 6 = K(cruce jω) = 1/GM`;
+LGR `K/(s(s+1)(s+2))` → asíntotas 60/180/300°, centroide `−1`, ruptura `−0,4226`
+(`K = 0,385`), cruce `ω = √2`, `K = 6`; Nyquist `K = 1` → `P = N = Z = 0`.
+
+Pruebas nuevas: `tests/test_f8p1_control_ci12_routh.py` (22),
+`tests/test_f8p1_control_ci12_locus.py` (14), `tests/test_f8p1_control_ci12_nyquist.py` (17):
+**53/53** en verde. Regresión `tests/test_f8p1_control.py` sin cambios.
+
+Pendiente de CI-12.1: la capa de **pasos lab/UI** (CI-CT-01/02/03) y la conexión
+circuito → `control/` en la aplicación.
+
 ## 2026-10-17 — TR-S-2 ola 5: render de la vista de bloques en el lienzo
 
 Quinto paso del §13.5 (dibujo dinámico): la vista de bloques del transformado se
