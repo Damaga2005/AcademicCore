@@ -15,6 +15,10 @@ Since CI-3 ola 2 the same canvas also draws *transformations*: the ``TransformPa
 step sequence the domain hands it (``circuits.dibujo.pasos``), and ``SchematicView`` gains
 drawing layers, per-step highlights and vanished-part ghosts. The transform canvas is read-only:
 it draws states, it never edits them.
+
+Since TR-S-2 ola 5 the ``TransformPage`` can also show the *block / signal-flow graph* of the
+transformed circuit (``ui/bloques.py``) behind an optional «Vista de bloques» toggle, without
+touching the schematic layers or the existing drawing.
 """
 
 from __future__ import annotations
@@ -27,10 +31,11 @@ from PySide6.QtGui import (
 )
 from PySide6.QtWidgets import (
     QButtonGroup, QCheckBox, QComboBox, QFrame, QHBoxLayout, QLabel, QListWidget,
-    QPushButton, QScrollArea, QSlider, QVBoxLayout, QWidget,
+    QPushButton, QScrollArea, QSlider, QStackedWidget, QVBoxLayout, QWidget,
 )
 
 from academic_core.application import schematic as S
+from academic_core.ui.bloques import BloquesView
 from academic_core.ui.canvas import MiniMap, Selection, SpatialIndex, Viewport, get_style, orthogonal
 from academic_core.ui.canvas.geometry import Bounds
 from academic_core.ui.canvas.styles import SymbolStyle
@@ -1470,6 +1475,14 @@ class TransformPage(QWidget):
         self.canvas.read_only = True
         self.canvas.setAccessibleName("Transformación paso a paso")
 
+        # TR-S-2 ola 5: vista de bloques (grafo de flujo de señal) del
+        # transformado. Es una capa opcional sobre el mismo lienzo: la pila
+        # muestra el esquema (por defecto) o el grafo de bloques.
+        self.bloques = BloquesView()
+        self.pila = QStackedWidget()
+        self.pila.addWidget(self.canvas)
+        self.pila.addWidget(self.bloques)
+
         right = QVBoxLayout()
         right.setSpacing(6)
         picker = QHBoxLayout()
@@ -1524,6 +1537,12 @@ class TransformPage(QWidget):
         ctrl.addWidget(self.btn_next)
         ctrl.addWidget(self.btn_play)
         ctrl.addWidget(self.btn_calc)
+        self.btn_bloques = QPushButton("Vista de bloques")
+        self.btn_bloques.setCheckable(True)
+        self.btn_bloques.setProperty("role", "section")
+        self.btn_bloques.setAccessibleName("Vista de bloques")
+        self.btn_bloques.setEnabled(False)
+        ctrl.addWidget(self.btn_bloques)
         self.speed = QComboBox()
         self.speed.setAccessibleName("Velocidad")
         for label, ms in SPEEDS:
@@ -1558,7 +1577,7 @@ class TransformPage(QWidget):
         lay.addStretch(1)
         right.addLayout(lay)
 
-        root.addWidget(self.canvas, 1)
+        root.addWidget(self.pila, 1)
         root.addLayout(right)
 
         self._timer = QTimer(self)
@@ -1574,6 +1593,7 @@ class TransformPage(QWidget):
         self.speed.currentIndexChanged.connect(self._speed_changed)
         self.rep.currentIndexChanged.connect(self._rep_changed)
         self.canvas.navegar.connect(self._navegar)
+        self.btn_bloques.toggled.connect(self._bloques_toggled)
         self._apply_layers()
         if self.reduced_motion:
             self.btn_play.setToolTip("Movimiento reducido: avanza con Anterior y Siguiente")
@@ -1606,6 +1626,7 @@ class TransformPage(QWidget):
             self.descripcion.setText("Sin pasos: elige un modo.")
             self.datos.clear()
             self._update_controls()
+            self._refresca_bloques()
             return
         if self._rep_mode() == "examen":
             self.steps.setVisible(False)
@@ -1613,6 +1634,7 @@ class TransformPage(QWidget):
         else:
             self.steps.setVisible(True)
             self.go(0)
+        self._refresca_bloques()
 
     def go(self, i: int) -> None:
         """Show step ``i`` (clamped). Going back is just showing an earlier state."""
@@ -1641,7 +1663,66 @@ class TransformPage(QWidget):
         if self._timer.isActive() and i >= len(self.pasos) - 1:
             self._stop()
         self._update_controls()
+        self._refresca_bloques()
         self.step_changed.emit(i)
+
+    # -- vista de bloques (TR-S-2 ola 5) -------------------------------------------------------
+    def construye_diagrama_bloques(self):
+        """Deriva el grafo de flujo de señal del circuito del paso actual.
+
+        Llama a ``diagrama_bloques.construye_bloques`` sobre el circuito que
+        el lienzo está mostrando. Devuelve el ``DiagramaBloques`` o ``None`` si
+        no se puede derivar (transformado no soportado: se declara, no se
+        fuerza).
+        """
+        circuito = getattr(self.canvas, "circuit", None)
+        if circuito is None:
+            return None
+        try:
+            from academic_core.domain.engineering.circuits.diagrama_bloques import (
+                construye_bloques,
+            )
+            return construye_bloques(circuito, {})
+        except Exception:
+            return None
+
+    def set_diagrama_bloques(self, diagrama, resaltados=()) -> None:
+        """Coloca un diagrama de bloques ya construido en la vista (o ``None``)."""
+        self.bloques.set_diagrama(diagrama, resaltados)
+        self.btn_bloques.setEnabled(diagrama is not None)
+        if diagrama is None and self.btn_bloques.isChecked():
+            self.btn_bloques.setChecked(False)
+
+    def _refresca_bloques(self) -> None:
+        """Mantiene la vista de bloques en sintonía con el paso mostrado."""
+        diagrama = self.construye_diagrama_bloques()
+        soportado = diagrama is not None
+        self.btn_bloques.setEnabled(soportado)
+        self.btn_bloques.setToolTip(
+            "" if soportado
+            else "El transformado de este circuito no admite vista de bloques")
+        if not soportado:
+            if self.btn_bloques.isChecked():
+                self.btn_bloques.setChecked(False)
+            self.pila.setCurrentWidget(self.canvas)
+            return
+        self.bloques.set_diagrama(diagrama)
+        if self.btn_bloques.isChecked():
+            self.pila.setCurrentWidget(self.bloques)
+
+    def _bloques_toggled(self, activo: bool) -> None:
+        if not activo:
+            self.pila.setCurrentWidget(self.canvas)
+            return
+        diagrama = self.construye_diagrama_bloques()
+        if diagrama is None:
+            self.btn_bloques.setToolTip(
+                "El transformado de este circuito no admite vista de bloques")
+            self.btn_bloques.setChecked(False)
+            self.pila.setCurrentWidget(self.canvas)
+            return
+        self.bloques.set_diagrama(diagrama)
+        self.pila.setCurrentWidget(self.bloques)
 
     def _recolocar(self, paso, i: int) -> None:
         """Drop the new parts in the slot the substituted one left (§6.9)."""
