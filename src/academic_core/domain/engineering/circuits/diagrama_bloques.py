@@ -8,9 +8,13 @@ simbólicas (`s*L1`, `1/(s*C1)`, `V1/s`); esta vista lo reescribe como un
 obtiene la función de transferencia equivalente por la regla de Mason. Es el
 segundo camino del §4.12 para control (CT).
 
-Ola 1 (esta): estructura de datos + derivación desde el grafo simbólico +
-serialización. La regla de Mason (ola 2), la simplificación de diagrama de
-bloques (ola 3) y el render (ola 4) se declaran pendientes.
+Olas: la 1 da la estructura de datos y la derivación desde el grafo simbólico
+(con serialización); la 2, la función de transferencia por Cramer sobre la
+matriz nodal (equivalente a Mason); la 3, la simplificación paso a paso
+(serie/paralelo/realimentación). **Ola 4**: la regla de Mason *literal*
+(pedagógica) —caminos directos, lazos, cofactores y `Δ`, con cap declarado— y la
+reducción a **bloques clásicos** (ganancia / sumador / toma / fuente). El render
+se declara pendiente (pertenece a otra ola).
 
 **Alcance honesto.** Elementos R, L, C, V, I (los que §4.11 soporta); lo demás
 (dependientes, diodos, transistores, op-amp, transformadores) se declara
@@ -602,3 +606,517 @@ reducir_diagrama = simplifica_bloques
 reducir_bloques = simplifica_bloques
 pasos_simplificacion = simplifica_bloques
 simplification_steps = simplifica_bloques
+
+
+# --------------------------------------------------------------------------- #
+# Ola 4: regla de Mason literal (pedagógica) + bloques clásicos
+# --------------------------------------------------------------------------- #
+#
+# Declaración honesta. El grafo de la ola 1 es una lista de aristas tipo Coates:
+# cada elemento pasivo aporta DOS ramas, ``b->a`` con ``+Y`` y ``a->b`` con
+# ``-Y``. Las ramas de ganancia positiva son vestigiales; la información útil
+# está en las de ganancia negativa (la admitancia del elemento). Aplicar la
+# regla de Mason *tal cual* a esa lista NO reproduce la función de transferencia
+# nodal (los caminos/lazos que salen no dan el cociente de Cramer). Por eso
+# :func:`mason_terminos` construye, a partir de esas admitancias, el **grafo de
+# flujo nodal en forma normal** ``M = I - A`` (``A`` = matriz nodal reducida al
+# eliminar el nudo de entrada, que pasa a ser la fuente), que SÍ es un grafo de
+# señal de Mason: sus caminos directos, sus lazos y sus cofactores dan, al
+# aplicarlos literalmente, ``T = Σ P_k·Δ_k / Δ``, igual que la regla de Cramer
+# de la ola 2. El cap (:data:`LIMITE_CAMINOS`, :data:`LIMITE_LAZOS`) se declara:
+# si se supera, el resultado es ``LIMIT_EXCEEDED`` (nunca truncado en silencio).
+
+#: Tope de caminos directos que se enumeran antes de declarar el límite.
+LIMITE_CAMINOS = 64
+#: Tope de lazos que se enumeran antes de declarar el límite.
+LIMITE_LAZOS = 16
+#: Estado de un resultado completo.
+ESTADO_SOLVED = "SOLVED"
+#: Estado declarado cuando se supera un tope (nunca truncado en silencio).
+LIMIT_EXCEEDED = "LIMIT_EXCEEDED"
+
+_VALOR_CERO = _S.Valor("0", Fraction(0))
+_VALOR_UNO = _S.Valor("1", Fraction(1))
+
+
+class _LimiteExcedido(Exception):
+    """Se ha superado un tope de enumeración (se declara, no se trunca)."""
+
+
+def _es_uno(expr) -> bool:
+    return isinstance(expr, _S.Valor) and expr.numero == 1
+
+
+def _neg(expr):
+    """El opuesto de una expresión, normalizando el cero (``-0`` es ``0``).
+
+    Sin esta normalización, ``-Valor("0")`` no lo detecta :func:`_es_cero` y
+    aparecerían ramas de ganancia nula (y caminos/lazos espurios).
+    """
+    if _es_cero(expr):
+        return _VALOR_CERO
+    return _S.Neg(expr)
+
+
+def _nodos_y_admitancias(diagrama):
+    """``(nudos no referencia, índice, matriz nodal Y)`` del diagrama.
+
+    Igual que la construcción de :func:`funcion_transferencia`: solo las ramas
+    con ganancia negativa son las admitancias de los elementos.
+    """
+    nodos_todos = [n.id for n in diagrama.nodos]
+    nodos = [nid for nid in nodos_todos if not _es_referencia(nid)]
+    indice = {nid: i for i, nid in enumerate(nodos)}
+    n = len(nodos)
+    Y = [[_VALOR_CERO for _ in range(n)] for _ in range(n)]
+    for rama in diagrama.ramas:
+        gstr = str(rama.ganancia).strip()
+        if not gstr.startswith("-"):
+            continue
+        mag_str = gstr[1:].strip()
+        if mag_str.startswith("(") and mag_str.endswith(")"):
+            mag_str = mag_str[1:-1].strip()
+        u = str(rama.origen).strip()
+        v = str(rama.destino).strip()
+        ru, rv = _es_referencia(u), _es_referencia(v)
+        if ru and rv:
+            continue
+        try:
+            gmag = _parsea_ganancia(mag_str)
+        except Exception:
+            continue
+        if ru or rv:
+            nodo = v if ru else u
+            if nodo in indice:
+                i = indice[nodo]
+                Y[i][i] = _suma_expr(Y[i][i], gmag)
+        else:
+            if u not in indice or v not in indice:
+                continue
+            iu, iv = indice[u], indice[v]
+            Y[iu][iu] = _suma_expr(Y[iu][iu], gmag)
+            Y[iv][iv] = _suma_expr(Y[iv][iv], gmag)
+            Y[iu][iv] = _suma_expr(Y[iu][iv], _S.Neg(gmag))
+            Y[iv][iu] = _suma_expr(Y[iv][iu], _S.Neg(gmag))
+    return nodos, indice, Y
+
+
+def _grafo_mason(diagrama, entrada, salida):
+    """Grafo de señal de Mason en forma normal ``M = I - A``.
+
+    Devuelve ``(nudos, ramas, adj)``. ``ramas`` es ``{nudo: [(destino, Expr)]}``
+    con los auto-lazos y las ramas cruzadas; ``adj`` añade la **fuente** (la
+    entrada eliminada) como nudo origen de las ramas ``b_a = -Y[a][entrada]``.
+    """
+    nodos, indice, Y = _nodos_y_admitancias(diagrama)
+    if entrada not in indice and not _es_referencia(entrada):
+        raise ValueError(f"el nodo de entrada {entrada!r} no está en el diagrama")
+    if salida not in indice and not _es_referencia(salida):
+        raise ValueError(f"el nodo de salida {salida!r} no está en el diagrama")
+    k = indice[entrada]
+    otros = [i for i in range(len(nodos)) if i != k]
+    nodos_m = [nodos[i] for i in otros]
+    m = len(otros)
+    ramas = {na: [] for na in nodos_m}
+    for a in range(m):
+        na = nodos_m[a]
+        for b in range(m):
+            Aab = Y[otros[a]][otros[b]]
+            gan = (_suma_expr(_VALOR_UNO, _neg(Aab)) if a == b
+                   else _neg(Aab))
+            if not _es_cero(gan):
+                ramas[na].append((nodos_m[b], gan))
+    adj = {n: list(ramas[n]) for n in nodos_m}
+    fuente = []
+    for a in range(m):
+        b_a = _neg(Y[otros[a]][k])
+        if not _es_cero(b_a):
+            fuente.append((nodos_m[a], b_a))
+    adj[entrada] = fuente
+    return nodos_m, ramas, adj
+
+
+def _enumera_caminos(adj, inicio, fin):
+    """Caminos directos simples (sin repetir nudo) de ``inicio`` a ``fin``."""
+    res = []
+
+    def dfs(nodo, vistos, camino, gan):
+        if nodo == fin and len(camino) > 1:
+            if len(res) >= LIMITE_CAMINOS:
+                raise _LimiteExcedido("caminos directos")
+            res.append((tuple(camino), gan))
+            return
+        for v, g in adj.get(nodo, ()):
+            if v == nodo or v in vistos:
+                continue
+            dfs(v, vistos | {v}, camino + [v], _S.Producto(gan, g))
+
+    dfs(inicio, {inicio}, [inicio], _VALOR_UNO)
+    return res
+
+
+def _enumera_lazos(ramas, nodos_m):
+    """Lazos elementales (incluidos los auto-lazos), cada uno una sola vez."""
+    idx = {n: i for i, n in enumerate(nodos_m)}
+    res = []
+
+    def dfs(inicio, nodo, camino, gan, vistos):
+        for v, g in ramas.get(nodo, ()):
+            if v == inicio:
+                if len(res) >= LIMITE_LAZOS:
+                    raise _LimiteExcedido("lazos")
+                res.append((tuple(camino), _S.Producto(gan, g)))
+            elif v not in vistos and idx.get(v, -1) > idx[inicio]:
+                dfs(inicio, v, camino + [v], _S.Producto(gan, g),
+                    vistos | {v})
+
+    for s in nodos_m:
+        dfs(s, s, [s], _VALOR_UNO, {s})
+    return res
+
+
+def _delta_de(lazos, excluir):
+    """``Δ = 1 - Σ L_i + Σ L_iL_j - …`` con los lazos que no tocan ``excluir``.
+
+    Solo las combinaciones de lazos **mutuamente disjuntos** (los que no tocan)
+    contribuyen; el orden llega hasta el mayor que exista.
+    """
+    cand = [(frozenset(p), g) for (p, g) in lazos
+            if not (frozenset(p) & excluir)]
+    total = _VALOR_CERO
+
+    def rec(i, usados, prod, orden):
+        nonlocal total
+        if i == len(cand):
+            termino = prod if orden % 2 == 0 else _neg(prod)
+            total = _suma_expr(total, termino)
+            return
+        rec(i + 1, usados, prod, orden)
+        s, g = cand[i]
+        if not (s & usados):
+            rec(i + 1, usados | s, _S.Producto(prod, g), orden + 1)
+
+    rec(0, frozenset(), _VALOR_UNO, 0)
+    return total
+
+
+@dataclass(frozen=True)
+class CaminoMason:
+    """Un camino directo de Mason: sus nudos, su ganancia y su cofactor ``Δ_k``."""
+    nodos: tuple
+    ganancia: object
+    cofactor: object = None
+    lazos_no_tocantes: tuple = ()
+
+    def to_dict(self) -> dict:
+        return {
+            "nodos": list(self.nodos),
+            "ganancia": _S.texto(self.ganancia) if self.ganancia is not None else "",
+            "cofactor": _S.texto(self.cofactor) if self.cofactor is not None else "",
+            "lazos_no_tocantes": [list(p) for p in self.lazos_no_tocantes],
+        }
+
+
+@dataclass(frozen=True)
+class LazoMason:
+    """Un lazo: sus nudos (secuencia que cierra) y su ganancia."""
+    nodos: tuple
+    ganancia: object
+
+    def to_dict(self) -> dict:
+        return {"nodos": list(self.nodos),
+                "ganancia": _S.texto(self.ganancia) if self.ganancia is not None else ""}
+
+
+@dataclass(frozen=True)
+class TerminosMason:
+    """Los términos de la regla de Mason (literal, pedagógica).
+
+    ``T = numerador/Δ`` con ``numerador = Σ P_k·Δ_k`` y
+    ``Δ = 1 - Σ L_i + Σ L_iL_j - …``. Si se supera un tope de enumeración,
+    ``estado`` es ``LIMIT_EXCEEDED`` y no se devuelve un resultado truncado.
+    """
+    caminos: tuple = ()
+    lazos: tuple = ()
+    delta: object = None
+    numerador: object = None
+    entrada: str = ""
+    salida: str = ""
+    estado: str = ESTADO_SOLVED
+    motivo: str = ""
+
+    def funcion(self):
+        """``T = numerador/Δ`` como ``simbolico.Expr``."""
+        if self.estado != ESTADO_SOLVED:
+            return None
+        if self.delta is None:
+            return None
+        if _es_uno(self.delta):
+            return self.numerador
+        return _S.Cociente(self.numerador, self.delta)
+
+    def to_dict(self) -> dict:
+        return {
+            "entrada": self.entrada,
+            "salida": self.salida,
+            "estado": self.estado,
+            "motivo": self.motivo,
+            "delta": _S.texto(self.delta) if self.delta is not None else "",
+            "numerador": _S.texto(self.numerador) if self.numerador is not None else "",
+            "funcion": (lambda T: _S.texto(T) if T is not None else "")(self.funcion()),
+            "caminos": [c.to_dict() for c in self.caminos],
+            "lazos": [l.to_dict() for l in self.lazos],
+        }
+
+
+def mason_terminos(diagrama, entrada, salida) -> TerminosMason:
+    """Enumeración literal de Mason: caminos, lazos, cofactores y ``Δ``.
+
+    Lista los caminos directos de ``entrada`` a ``salida`` y los lazos del grafo
+    de flujo de señal (en forma normal ``M = I - A``, ver la nota de la ola 4),
+    y devuelve ``numerador = Σ P_k·Δ_k`` y ``Δ``. El cap de caminos/lazos se
+    declara con ``LIMIT_EXCEEDED``; nunca se trunca en silencio.
+    """
+    entrada = str(entrada).strip()
+    salida = str(salida).strip()
+    _, indice, _Y = _nodos_y_admitancias(diagrama)
+    if entrada not in indice and not _es_referencia(entrada):
+        raise ValueError(f"el nodo de entrada {entrada!r} no está en el diagrama")
+    if salida not in indice and not _es_referencia(salida):
+        raise ValueError(f"el nodo de salida {salida!r} no está en el diagrama")
+    if _es_referencia(entrada) or _es_referencia(salida):
+        return TerminosMason(entrada=entrada, salida=salida, delta=_VALOR_UNO,
+                             numerador=_VALOR_CERO,
+                             motivo="entrada o salida en la referencia: T = 0")
+    if entrada == salida:
+        return TerminosMason(entrada=entrada, salida=salida, delta=_VALOR_UNO,
+                             numerador=_VALOR_UNO,
+                             motivo="entrada == salida: T = 1")
+    try:
+        nodos_m, ramas, adj = _grafo_mason(diagrama, entrada, salida)
+        caminos_crudos = _enumera_caminos(adj, entrada, salida)
+        lazos_crudos = _enumera_lazos(ramas, nodos_m)
+    except _LimiteExcedido as exc:
+        return TerminosMason(
+            entrada=entrada, salida=salida, estado=LIMIT_EXCEEDED,
+            motivo=f"tope de enumeración superado ({exc}); no se trunca")
+
+    delta = _delta_de(lazos_crudos, frozenset())
+    caminos = []
+    numerador = _VALOR_CERO
+    for camino, gan in caminos_crudos:
+        no_tocan = [l for l in lazos_crudos
+                    if not (frozenset(l[0]) & set(camino))]
+        dk = _delta_de(lazos_crudos, set(camino))
+        numerador = _suma_expr(numerador, _S.Producto(gan, dk))
+        caminos.append(CaminoMason(
+            nodos=camino, ganancia=gan, cofactor=dk,
+            lazos_no_tocantes=tuple(l[0] for l in no_tocan)))
+    lazos = [LazoMason(nodos=p, ganancia=g) for (p, g) in lazos_crudos]
+    return TerminosMason(caminos=tuple(caminos), lazos=tuple(lazos),
+                         delta=delta, numerador=numerador,
+                         entrada=entrada, salida=salida)
+
+
+def funcion_transferencia_mason(diagrama, entrada, salida):
+    """``T`` calculada **literalmente** por Mason (:func:`mason_terminos`).
+
+    Sirve de contraste de :func:`funcion_transferencia` (Cramer): ambas deben
+    coincidir (contrastado con :func:`verifica_mason`). Si se supera el cap de
+    enumeración, se declara con ``ValueError`` (no se aproxima).
+    """
+    t = mason_terminos(diagrama, entrada, salida)
+    if t.estado != ESTADO_SOLVED:
+        raise ValueError(f"mason: {t.estado}: {t.motivo}")
+    return t.funcion()
+
+
+def verifica_mason(diagrama, entrada, salida, puntos=None):
+    """Contrasta Cramer y Mason en varios ``s`` reales (aritmética exacta).
+
+    Evalúa las dos funciones de transferencia (``Fraction``) en varios puntos
+    reales de ``s`` y con valores enteros para los demás símbolos; devuelve
+    ``(coincide, detalle)``. Sin ``float`` en ningún paso.
+    """
+    if puntos is None:
+        base = tuple(getattr(_S, "PUNTOS_S", (Fraction(1),)))
+        puntos = tuple(sorted(set(base + (Fraction(1), Fraction(2), Fraction(3)))))
+    try:
+        T_cramer = funcion_transferencia(diagrama, entrada, salida)
+        T_mason = funcion_transferencia_mason(diagrama, entrada, salida)
+    except Exception as exc:  # lo que no se cubre se declara, no se aproxima
+        return False, f"no comparable: {exc}"
+    if T_cramer is None or T_mason is None:
+        return False, "no comparable: función de transferencia no formada"
+    syms = set()
+    for expr in (T_cramer, T_mason):
+        try:
+            syms |= _S.simbolos_de(expr)
+        except Exception:
+            pass
+    otros = sorted(syms - {"s"})
+    vistos = 0
+    for s in puntos:
+        vals = {sim: Fraction(2 + i) for i, sim in enumerate(otros)}
+        if "s" in syms:
+            vals["s"] = Fraction(s)
+        try:
+            a = _S.evalua(T_cramer, vals)
+            b = _S.evalua(T_mason, vals)
+        except (ZeroDivisionError, KeyError):
+            continue
+        if a != b:
+            return False, f"NO COINCIDE en s={s}: Cramer {a} vs Mason {b}"
+        vistos += 1
+    if not vistos:
+        return False, "no comparable: ningún punto real de s evita el polo"
+    return True, f"coincide en {vistos} punto(s) reales de s"
+
+
+# --------------------------------------------------------------------------- #
+# Ola 4: bloques clásicos (ganancia / sumador / toma / fuente)
+# --------------------------------------------------------------------------- #
+
+#: Versión del formato del diagrama clásico.
+VERSION_CLASICO = "bloques-clasicos/1"
+
+
+@dataclass(frozen=True)
+class BloqueGanancia:
+    """Un bloque de ganancia: una rama ``origen -> destino`` con su ganancia."""
+    id: str
+    origen: str
+    destino: str
+    ganancia: str
+    tipo: str = "ganancia"
+
+    def to_dict(self) -> dict:
+        return {"tipo": self.tipo, "id": self.id, "origen": self.origen,
+                "destino": self.destino, "ganancia": self.ganancia}
+
+
+@dataclass(frozen=True)
+class Sumador:
+    """Un sumador: un nudo cuya señal es la suma de sus ramas entrantes."""
+    id: str
+    nodo: str
+    entradas: tuple = ()
+    tipo: str = "sumador"
+
+    def to_dict(self) -> dict:
+        return {"tipo": self.tipo, "id": self.id, "nodo": self.nodo,
+                "entradas": list(self.entradas)}
+
+
+@dataclass(frozen=True)
+class Toma:
+    """Una toma de señal: un nudo cuya señal alimenta varias ramas salientes."""
+    id: str
+    nodo: str
+    salidas: tuple = ()
+    tipo: str = "toma"
+
+    def to_dict(self) -> dict:
+        return {"tipo": self.tipo, "id": self.id, "nodo": self.nodo,
+                "salidas": list(self.salidas)}
+
+
+@dataclass(frozen=True)
+class Fuente:
+    """La fuente: el nudo de entrada del diagrama."""
+    id: str
+    nodo: str
+    tipo: str = "fuente"
+
+    def to_dict(self) -> dict:
+        return {"tipo": self.tipo, "id": self.id, "nodo": self.nodo}
+
+
+@dataclass(frozen=True)
+class DiagramaClasico:
+    """El SFG reescrito con bloques clásicos y sus conexiones (serializable)."""
+    bloques: tuple = ()
+    conexiones: tuple = ()
+    entrada: str = ""
+    salida: str = ""
+    version: str = VERSION_CLASICO
+
+    def to_dict(self) -> dict:
+        return {
+            "version": self.version,
+            "entrada": self.entrada,
+            "salida": self.salida,
+            "bloques": [b.to_dict() for b in self.bloques],
+            "conexiones": [list(c) for c in self.conexiones],
+        }
+
+    @classmethod
+    def from_dict(cls, d: dict) -> "DiagramaClasico":
+        bloques = []
+        for b in d.get("bloques", ()):
+            t = b.get("tipo")
+            if t == "ganancia":
+                bloques.append(BloqueGanancia(
+                    b["id"], b["origen"], b["destino"], b["ganancia"]))
+            elif t == "sumador":
+                bloques.append(Sumador(
+                    b["id"], b["nodo"], tuple(b.get("entradas", ()))))
+            elif t == "toma":
+                bloques.append(Toma(
+                    b["id"], b["nodo"], tuple(b.get("salidas", ()))))
+            elif t == "fuente":
+                bloques.append(Fuente(b["id"], b["nodo"]))
+        conexiones = tuple(tuple(c) for c in d.get("conexiones", ()))
+        return cls(bloques=tuple(bloques), conexiones=conexiones,
+                   entrada=d.get("entrada", ""), salida=d.get("salida", ""),
+                   version=d.get("version", VERSION_CLASICO))
+
+
+def bloques_clasicos(diagrama, entrada=None, salida=None) -> DiagramaClasico:
+    """Reescribe el SFG con **bloques clásicos** de diagrama de bloques.
+
+    Cada rama es un :class:`BloqueGanancia`; un nudo con 2+ ramas entrantes es
+    un :class:`Sumador` (su señal es la suma); un nudo cuya señal alimenta 2+
+    ramas salientes es una :class:`Toma`; la entrada es la :class:`Fuente`.
+    ``entrada``/``salida`` son opcionales (por defecto, las del diagrama).
+    """
+    entrada = (str(entrada).strip() if entrada is not None
+               else str(diagrama.entrada).strip())
+    salida = (str(salida).strip() if salida is not None
+              else str(diagrama.salida).strip())
+
+    entrantes, salientes = {}, {}
+    for r in diagrama.ramas:
+        u = str(r.origen).strip()
+        v = str(r.destino).strip()
+        entrantes.setdefault(v, []).append(u)
+        salientes.setdefault(u, []).append(v)
+
+    bloques = []
+    conexiones = []
+    for i, r in enumerate(diagrama.ramas):
+        u = str(r.origen).strip()
+        v = str(r.destino).strip()
+        g = str(r.ganancia)
+        bloques.append(BloqueGanancia(f"G{i}:{u}->{v}", u, v, g))
+        conexiones.append((u, v, g))
+    for nodo in sorted(entrantes):
+        if len(entrantes[nodo]) >= 2:
+            bloques.append(Sumador(f"S:{nodo}", nodo,
+                                   tuple(sorted(entrantes[nodo]))))
+    for nodo in sorted(salientes):
+        if len(salientes[nodo]) >= 2:
+            bloques.append(Toma(f"T:{nodo}", nodo,
+                                tuple(sorted(salientes[nodo]))))
+    bloques.append(Fuente(f"F:{entrada}", entrada))
+    return DiagramaClasico(bloques=tuple(bloques),
+                           conexiones=tuple(conexiones),
+                           entrada=entrada, salida=salida)
+
+
+# alias de nombres habituales
+mason = funcion_transferencia_mason
+mason_literal = funcion_transferencia_mason
+bloques = bloques_clasicos
+clasico = bloques_clasicos
+diagrama_clasico = bloques_clasicos
