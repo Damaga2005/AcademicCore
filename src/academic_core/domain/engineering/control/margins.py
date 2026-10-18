@@ -33,6 +33,7 @@ from academic_core.domain.engineering.math import (
     decimal_sin,
     make_context,
 )
+from academic_core.domain.engineering.math.logarithm import decimal_log10
 from academic_core.domain.engineering.math.logarithm import decimal_nth_root
 
 BISECT_REL_TOL = Decimal("1e-12")
@@ -705,3 +706,265 @@ def nyquist(loop: TransferFunctionTF, *, omega_max=None, points=None) -> Nyquist
         status=status,
         detail="; ".join(detail_parts),
     )
+
+
+# -*- coding: utf-8 -*-
+
+from dataclasses import dataclass
+from decimal import Decimal
+
+# appended to margins.py
+@dataclass(frozen=True)
+class NicholsReport:
+    curva: tuple
+    m_circulos: tuple
+    n_circulos: tuple
+    m_valores: tuple
+    n_valores: tuple
+    critico: tuple
+    margenes: "MarginsReport"
+    estable: bool
+    status: "ControlStatus"
+    detail: str = ""
+
+
+def _as_decimal_value(value, label):
+    if isinstance(value, bool):
+        raise ControlError(ControlStatus.INVALID, label + " rejects bool")
+    if isinstance(value, Decimal):
+        out = value
+    elif isinstance(value, int):
+        out = Decimal(value)
+    elif isinstance(value, str):
+        try:
+            out = Decimal(value.strip())
+        except Exception as exc:
+            raise ControlError(ControlStatus.INVALID, label + " bad numeric string") from exc
+    else:
+        raise ControlError(ControlStatus.INVALID, label + " must be Decimal/int/str")
+    if not out.is_finite():
+        raise ControlError(ControlStatus.INVALID, label + " must be finite")
+    return out
+
+
+def _log_grid(desde, hasta, por_decada):
+    ctx = make_context()
+    ratio = decimal_nth_root(Decimal(10), por_decada, ctx)
+    out = [desde]
+    current = desde
+    guard = 0
+    max_points = 100000
+    while True:
+        guard += 1
+        if guard > max_points:
+            raise ControlError(ControlStatus.MAX_ITERATIONS, "nichols: grid overflow")
+        current = ctx.multiply(current, ratio)
+        if current >= hasta:
+            break
+        out.append(ctx.plus(current))
+    if out[-1] != hasta:
+        out.append(hasta)
+    # de-duplicate adjacent equals
+    dedup = []
+    for w in out:
+        if not dedup or w != dedup[-1]:
+            dedup.append(w)
+    return dedup
+
+
+def _deg_to_rad(deg, ctx):
+    pi = decimal_pi(ctx)
+    return ctx.divide(ctx.multiply(deg, pi), Decimal(180))
+
+
+_NICHOLS_M_DEFAULT = (Decimal("0.5"), Decimal("1.0"), Decimal("2.0"),
+                      Decimal("3.0"), Decimal("6.0"))
+_NICHOLS_N_DEFAULT = (Decimal("-60"), Decimal("-30"), Decimal("30"),
+                      Decimal("60"))
+
+
+def nichols(loop, *, desde=Decimal("0.01"), hasta=Decimal("1000"),
+            por_decada=12, m_valores=None, n_valores=None):
+    if not isinstance(loop, TransferFunctionTF):
+        raise ControlError(ControlStatus.INVALID, "nichols needs a loop TF")
+    desde_d = _positive_decimal(desde, "desde")
+    hasta_d = _positive_decimal(hasta, "hasta")
+    if hasta_d <= desde_d:
+        raise ControlError(ControlStatus.INVALID, "desde < hasta required")
+    if isinstance(por_decada, bool) or not isinstance(por_decada, int):
+        raise ControlError(ControlStatus.INVALID, "por_decada must be an int")
+    if por_decada < 1 or por_decada > 1000:
+        raise ControlError(ControlStatus.INVALID, "por_decada out of range")
+
+    if m_valores is None:
+        m_list = list(_NICHOLS_M_DEFAULT)
+    else:
+        if isinstance(m_valores, (str, bytes)):
+            raise ControlError(ControlStatus.INVALID, "m_valores must be iterable")
+        m_list = []
+        try:
+            for v in m_valores:
+                m_list.append(_as_decimal_value(v, "M"))
+        except ControlError:
+            raise
+        except Exception as exc:
+            raise ControlError(ControlStatus.INVALID, "m_valores bad") from exc
+
+    if n_valores is None:
+        n_list = list(_NICHOLS_N_DEFAULT)
+    else:
+        if isinstance(n_valores, (str, bytes)):
+            raise ControlError(ControlStatus.INVALID, "n_valores must be iterable")
+        n_list = []
+        try:
+            for v in n_valores:
+                n_list.append(_as_decimal_value(v, "N"))
+        except ControlError:
+            raise
+        except Exception as exc:
+            raise ControlError(ControlStatus.INVALID, "n_valores bad") from exc
+
+    ctx = make_context()
+    status = ControlStatus.COMPLETED
+    detail_parts = []
+
+    # Closed-loop stability via Routh of feedback(loop).
+    estable = False
+    try:
+        closed = feedback(loop)
+        routh_closed = routh_of_tf(closed)
+        estable = (routh_closed.rhp_count == 0)
+    except ControlError as exc:
+        status = ControlStatus.UNSUPPORTED
+        detail_parts.append("stability unavailable: " + str(exc))
+
+    # Margins.
+    try:
+        margenes = margins(loop)
+    except ControlError as exc:
+        status = ControlStatus.UNSUPPORTED
+        margenes = MarginsReport(
+            gain_margin="", gain_margin_db="", omega_pc="", phase_margin_deg="",
+            omega_gc="", delay_margin_s="", gm_bracket=(), gc_bracket=(),
+            gm_status="UNSUPPORTED", pm_status="UNSUPPORTED",
+            detail=str(exc),
+        )
+        detail_parts.append("margins unavailable: " + str(exc))
+
+    # Nichols curve of L(jw).
+    grid = _log_grid(desde_d, hasta_d, por_decada)
+    curva = []
+    for w in grid:
+        try:
+            L = _eval_jw(loop, w)
+        except ControlError:
+            continue
+        phase = _wrapped_phase_deg(L)
+        mod = L.modulus()
+        if mod == 0:
+            gain_str = str(Decimal("-Infinity"))
+        else:
+            gain_db = ctx.multiply(Decimal(20), decimal_log10(mod, ctx))
+            gain_str = str(gain_db)
+        curva.append((str(phase), gain_str))
+    curva = tuple(curva)
+
+    # M circles.
+    two_pi = ctx.multiply(decimal_pi(ctx), Decimal(2))
+    n_points = 72
+    m_circulos = []
+    for M in m_list:
+        curve = []
+        try:
+            denom = ctx.subtract(Decimal(1), ctx.multiply(M, M))
+            if denom == 0:
+                # Vertical segment u = -1/2.
+                for k in range(n_points):
+                    frac = ctx.divide(Decimal(k), Decimal(n_points - 1)) if n_points > 1 else Decimal(0)
+                    v = ctx.add(Decimal(-10), ctx.multiply(Decimal(20), frac))
+                    u = Decimal("-0.5")
+                    r2 = ctx.add(ctx.multiply(u, u), ctx.multiply(v, v))
+                    if r2 <= Decimal("1e-70"):
+                        continue
+                    mod_pt = ctx.sqrt(r2)
+                    phase_pt = _wrapped_phase_deg(DecimalComplex(u, v))
+                    gain_pt = ctx.multiply(Decimal(20), decimal_log10(mod_pt, ctx))
+                    curve.append((str(phase_pt), str(gain_pt)))
+            else:
+                # -M^2/(1-M^2)
+                center_u = ctx.divide(ctx.multiply(Decimal(-1), ctx.multiply(M, M)), denom)
+                radius = ctx.divide(M.copy_abs(), denom.copy_abs())
+                for k in range(n_points):
+                    theta = ctx.divide(ctx.multiply(two_pi, Decimal(k)), Decimal(n_points))
+                    c = decimal_cos(theta, ctx)
+                    s = decimal_sin(theta, ctx)
+                    u = ctx.add(center_u, ctx.multiply(radius, c))
+                    v = ctx.multiply(radius, s)
+                    r2 = ctx.add(ctx.multiply(u, u), ctx.multiply(v, v))
+                    if r2 <= Decimal("1e-70"):
+                        continue
+                    mod_pt = ctx.sqrt(r2)
+                    phase_pt = _wrapped_phase_deg(DecimalComplex(u, v))
+                    gain_pt = ctx.multiply(Decimal(20), decimal_log10(mod_pt, ctx))
+                    curve.append((str(phase_pt), str(gain_pt)))
+        except Exception as exc:
+            status = ControlStatus.UNSUPPORTED
+            detail_parts.append("M circle failed: " + str(exc))
+        if not curve:
+            # try not to leave empty for default; but mark unsupported
+            status = ControlStatus.UNSUPPORTED
+            detail_parts.append("empty M circle for M=" + str(M))
+        m_circulos.append(tuple(curve))
+    m_circulos = tuple(m_circulos)
+
+    # N circles.
+    n_circulos = []
+    for Ndeg in n_list:
+        curve = []
+        try:
+            Nrad = _deg_to_rad(Ndeg, ctx)
+            sinN = decimal_sin(Nrad, ctx)
+            cosN = decimal_cos(Nrad, ctx)
+            if sinN == 0:
+                raise ControlError(ControlStatus.UNSUPPORTED, "N degenerates (sin N = 0)")
+            cotN = ctx.divide(cosN, sinN)
+            center_y = ctx.divide(cotN, Decimal(2))
+            radius = ctx.divide(Decimal(1), ctx.multiply(Decimal(2), sinN.copy_abs()))
+            for k in range(n_points):
+                theta = ctx.divide(ctx.multiply(two_pi, Decimal(k)), Decimal(n_points))
+                c = decimal_cos(theta, ctx)
+                s = decimal_sin(theta, ctx)
+                u = ctx.add(Decimal("-0.5"), ctx.multiply(radius, c))
+                v = ctx.add(center_y, ctx.multiply(radius, s))
+                r2 = ctx.add(ctx.multiply(u, u), ctx.multiply(v, v))
+                if r2 <= Decimal("1e-70"):
+                    continue
+                mod_pt = ctx.sqrt(r2)
+                phase_pt = _wrapped_phase_deg(DecimalComplex(u, v))
+                gain_pt = ctx.multiply(Decimal(20), decimal_log10(mod_pt, ctx))
+                curve.append((str(phase_pt), str(gain_pt)))
+        except Exception as exc:
+            status = ControlStatus.UNSUPPORTED
+            detail_parts.append("N circle failed: " + str(exc))
+        if not curve:
+            status = ControlStatus.UNSUPPORTED
+            detail_parts.append("empty N circle for N=" + str(Ndeg))
+        n_circulos.append(tuple(curve))
+    n_circulos = tuple(n_circulos)
+
+    m_valores_str = tuple(str(M) for M in m_list)
+    n_valores_str = tuple(str(N) for N in n_list)
+
+    report = NicholsReport(
+        curva=curva,
+        m_circulos=m_circulos,
+        n_circulos=n_circulos,
+        m_valores=m_valores_str,
+        n_valores=n_valores_str,
+        critico=("-180", "0"),
+        margenes=margenes,
+        estable=estable,
+        status=status,
+        detail="; ".join(detail_parts),
+    )
+    return report

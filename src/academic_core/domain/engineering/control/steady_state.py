@@ -27,10 +27,13 @@ and, when the hypothesis fails, returns ``applicable=False`` with no
 ``e_ss`` instead of a meaningless value (spec 13.3.3 requires the solver
 to warn).
 
-Out of scope (declared, not faked): the error due to a step disturbance
-at the plant input. ``Y/D = G/(1 + L)`` needs the plant ``G`` separately
-from the loop ``L = G C``; with only ``L`` the result would be
-ambiguous, so it is not invented here.
+Steady-state error due to a step disturbance at the plant input (spec
+13.3.3, "Perturbaciones") is supported for the step case: with unity
+negative feedback and ``D(s)`` entering at the plant input,
+``E = (R - D)/(1 + L)``; for ``R = 0`` and a step disturbance
+``D(s) = 1/s``, ``e_ss = -1/(1 + K_p)`` (zero for type >= 1). Only the
+step disturbance is supported this wave; the ramp disturbance is declared
+``UNSUPPORTED`` (not faked).
 
 Everything is exact (Decimal/Fraction); no float anywhere.
 """
@@ -299,4 +302,122 @@ def steady_state_error(loop: TransferFunctionTF, input_kind: object) -> SteadySt
         input_kind=kind, e_ss=e_ss, closed_loop_stable=True, applicable=True,
         constants=consts, steps=tuple(steps), status=ControlStatus.COMPLETED,
         detail="final-value theorem applies (closed loop stable, no j-omega pole)",
+    )
+
+
+@dataclass(frozen=True)
+class DisturbanceError:
+    """Steady-state error due to a disturbance at the plant input."""
+
+    kind: str
+    e_ss: str
+    closed_loop_stable: bool
+    applicable: bool
+    system_type: int
+    status: ControlStatus
+    detail: str = ""
+    steps: tuple = ()
+
+
+def _canonical_disturbance_kind(input_kind: object) -> str:
+    if not isinstance(input_kind, str):
+        raise ControlError(ControlStatus.INVALID, "disturbance kind must be a string")
+    key = input_kind.strip().lower()
+    if key in ("step", "escalon", "escalón"):
+        return "step"
+    if key in ("ramp", "rampa"):
+        return "ramp"
+    raise ControlError(ControlStatus.INVALID, "unknown disturbance kind: " + input_kind)
+
+
+def disturbance_error(loop: object, kind: str = "escalon") -> DisturbanceError:
+    """Steady-state error due to a step disturbance at the plant input.
+
+    Unity negative feedback with the disturbance ``D(s)`` entering at the
+    plant input: ``Y = L/(1+L) R + L/(1+L) D`` and
+    ``E = R - Y = (R - D)/(1 + L)``. For a step disturbance
+    ``D(s) = 1/s`` with ``R = 0``, ``E(s) = -1/((1+L) s)`` and the
+    final-value theorem gives ``e_ss = -1/(1 + K_p)`` with
+    ``K_p = lim_{s->0} L(s)`` (zero for type >= 1 systems).
+
+    Only the step disturbance is supported this wave; the ramp disturbance
+    is declared ``UNSUPPORTED`` (not faked).
+    """
+    h = _as_loop(loop)
+    knd = _canonical_disturbance_kind(kind)
+
+    asc_num = _asc_frac(h.num.coeffs)
+    asc_den = _asc_frac(h.den.coeffs)
+    st = _origin_order(asc_den)
+    kp = _limit(asc_num, asc_den, 0)
+
+    steps: list = []
+    steps.append("system type = " + str(st) + " (integrators: denominator s=0 multiplicity)")
+    steps.append("limit_{s->0} L(s) = " + _fmt(kp) + "  ->  K_p = " + _fmt(kp))
+
+    if knd == "ramp":
+        steps.append("ramp disturbance declared UNSUPPORTED this wave (only step supported)")
+        return DisturbanceError(
+            kind=knd, e_ss="", closed_loop_stable=False, applicable=False,
+            system_type=st, status=ControlStatus.UNSUPPORTED,
+            detail="ramp disturbance not supported this wave (only step disturbance)",
+            steps=tuple(steps),
+        )
+
+    # Step disturbance: gate on closed-loop stability (final-value theorem).
+    try:
+        stable, agree, verdict, open_lhp, dk_ok = _closed_loop_check(h)
+    except ControlError as exc:
+        steps.append("closed-loop check failed: " + str(exc))
+        return DisturbanceError(
+            kind=knd, e_ss="", closed_loop_stable=False, applicable=False,
+            system_type=st, status=exc.status,
+            detail="closed-loop stability undetermined: " + str(exc),
+            steps=tuple(steps),
+        )
+
+    if dk_ok:
+        steps.append("closed loop: Routh " + verdict + ", Durand-Kerner open-LHP = "
+                     + str(open_lhp))
+    else:
+        steps.append("closed loop: Routh " + verdict + ", Durand-Kerner cross-check unavailable")
+
+    if not stable:
+        steps.append("final-value theorem hypothesis FAILED (closed-loop poles must lie "
+                     "strictly in the open left half-plane) -> e_ss declared non-applicable")
+        if agree:
+            status = ControlStatus.UNSUPPORTED
+            detail = ("closed loop not stable (Routh " + verdict
+                      + "); final-value theorem does not apply, no e_ss returned")
+        else:
+            status = ControlStatus.INCONSISTENT
+            detail = "Routh and Durand-Kerner disagree on closed-loop stability"
+        return DisturbanceError(
+            kind=knd, e_ss="", closed_loop_stable=False, applicable=False,
+            system_type=st, status=status, detail=detail, steps=tuple(steps),
+        )
+
+    # Step disturbance formula: e_ss = -1/(1 + K_p).
+    if kp == INF:
+        ess = Fraction(0)
+        formula = "e_ss = -1/(1 + K_p), K_p = inf -> e_ss = 0"
+    else:
+        denom = Fraction(1) + kp
+        if denom == 0:
+            ess = INF
+            formula = "e_ss = -1/(1 + K_p), 1 + K_p = 0 -> e_ss = inf"
+        else:
+            ess = -Fraction(1) / denom
+            formula = "e_ss = -1/(1 + K_p) = -1/(1 + " + str(kp) + ")"
+
+    e_ss_value = _value(ess)
+    e_ss_str = INF if e_ss_value == INF else str(e_ss_value)
+    steps.append(formula)
+    steps.append("closed-loop stable (Routh STABLE); final-value theorem applies")
+    steps.append("e_ss = " + e_ss_str)
+    return DisturbanceError(
+        kind=knd, e_ss=e_ss_str, closed_loop_stable=True, applicable=True,
+        system_type=st, status=ControlStatus.COMPLETED,
+        detail="final-value theorem applies (closed loop stable, no j-omega pole)",
+        steps=tuple(steps),
     )

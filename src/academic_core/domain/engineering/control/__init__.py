@@ -14,9 +14,11 @@ from academic_core.domain.engineering.control.locus import (
     magnitude_gain,
 )
 from academic_core.domain.engineering.control.margins import (
+    NicholsReport,
     NyquistReport,
     gain_crossovers,
     margins as compute_margins,
+    nichols,
     nyquist,
     phase_crossover_bisection,
     phase_crossovers,
@@ -86,8 +88,10 @@ from academic_core.domain.engineering.control.statespace import (
     tf_to_ss,
 )
 from academic_core.domain.engineering.control.steady_state import (
+    DisturbanceError,
     ErrorConstants,
     SteadyStateError,
+    disturbance_error,
     error_constants,
     steady_state_error,
     system_type,
@@ -157,6 +161,8 @@ __all__ = [
     "compute_margins",
     "nyquist",
     "NyquistReport",
+    "nichols",
+    "NicholsReport",
     "pid_parallel",
     "pid_ideal",
     "pid_series",
@@ -194,6 +200,8 @@ __all__ = [
     "ErrorConstants",
     "steady_state_error",
     "SteadyStateError",
+    "disturbance_error",
+    "DisturbanceError",
     "SCHEMA",
     "ControlDocument",
     "dumps",
