@@ -64,15 +64,17 @@ regresiones: `tests/test_f8p1_control.py` (F8-P1) sigue verde.
 
 ## 3. Qué **no** entra (y así se declara)
 
-- **Nichols / círculos M**: no en estas olas (márgenes y Nyquist sí); se declara.
-- **Error por perturbación en escalón** (§13.3.3): no en esta ola; se declara en el módulo.
+- **Nichols / círculos M**: implementado en `margins.nichols` (`NicholsReport`, 15 tests) — ya no se declara.
+- **Error por perturbación en escalón** (§13.3.3): implementado en `steady_state.disturbance_error` (`DisturbanceError`, 13 tests) — ya no se declara.
 - **Grado fuera de rango**: Jury declara `UNSUPPORTED` en vez de asumir estabilidad; el
   rango de `K` que no se puede acotar se declara, nunca se adivina.
 - **LGR sin regla calculable** (p. ej. ángulo de salida sin polos complejos): el paso se
   marca `UNSUPPORTED` y se explica; no se omite en silencio.
 - **Lazo cerrado inestable/marginal**: `step_specifications` y `steady_state_error` lo
   declaran en vez de devolver una medida o un `e_ss` sin sentido.
-- **CI-CT-15 (Mason orientado a control)**: cubierto por TR-S-2 en el laboratorio; el motor `control/` no lo duplica.\n- **Puente circuito -> H(s) de control / espacio de estados** (13.3.1): opcion aparte, no entra en CI-12.1.\n- **Integracion de la vista 'Control' en el panel de ingenieria** (5a pestana): opcion posterior.
+- **CI-CT-15 (Mason orientado a control)**: cubierto por TR-S-2 en el laboratorio; el motor `control/` no lo duplica.
+- **Puente circuito -> H(s) de control** (13.3.1): implementado en `circuits/control_bridge.py` (`circuito_a_transferencia`, `ControlBridgeReport`, 6 tests) — exacto, sin `float`.
+- **Integracion de la vista 'Control' en el panel de ingenieria** (5a pestana): opcion posterior.
 - Aritmética exacta (`Fraction`/`Decimal`), sin `float`.
 
 ## 4. Pruebas
@@ -85,3 +87,10 @@ ruptura, cruce `jω`, indentación de Nyquist y los casos `INVALID`/`UNSUPPORTED
 Verde: **129/129** (0 fallos, 0 errores, 0 skips). El caso dorado da el triple contraste
 declarado en la spec: `K_crit = 6 = K(cruce jω) = 1/GM`.
 
+
+## 5. Extensiones posteriores (Nichols, perturbacion en escalon, puente)
+
+- margins.nichols(loop) (15 tests): carta de Nichols con circulos M/N, margenes y estabilidad.
+- steady_state.disturbance_error(loop, kind) (13 tests): error por perturbacion en escalon.
+- circuits/control_bridge.circuito_a_transferencia(...) (6 tests): H(s) exacta desde un circuito.
+- Total de pruebas nuevas del bloque: 163/163 (129 + 15 + 13 + 6).

@@ -4075,7 +4075,7 @@ Reglas: cada transformación enumera **qué sustituye a qué y por qué**; los d
 | Función de transferencia, polos y ceros, operaciones | `domain/engineering/control/tf.py`, `poly.py` | Existe |
 | Routh, inventario de polos | `control/stability.py` | Existe (Routh numérico, **paramétrico** con rango de `K`, **Hurwitz** y **Jury**, con pasos — CI-12.1 olas 1) |
 | Lugar de las raíces (asíntotas, ángulo, ruptura, cruces jω) | `control/locus.py` | Existe **con pasos** (`locus_steps`: ramas, simetría, eje real, asíntotas, ruptura, salida/llegada, cruce jω, módulo — CI-12.1 ola 2) |
-| Márgenes de estabilidad | `control/margins.py` | Existe; **Nyquist** (principio del argumento, con indentaciones, contrastado con Routh) hecho en CI-12.1 ola 3; **falta** Nichols |
+| Márgenes de estabilidad | `control/margins.py` | Existe; **Nyquist** (principio del argumento, con indentaciones, contrastado con Routh) hecho en CI-12.1 ola 3; **Nichols** hecho (`nichols`) |
 | PID y Ziegler-Nichols | `control/pid.py` | Existe |
 | Espacio de estados (tf↔ss, ctrb/obsv, autovalores) | `control/statespace.py` | Existe; **falta** Ackermann, observador, Lyapunov, `e^{At}` explicado, discretización |
 | Respuesta temporal y especificaciones | `control/response.py` | Existe; **con pasos y medidas sobre la curva** (`first_order_metrics`, `zeta_from_overshoot`, `step_specifications`, polos dominantes y cancelación) — CI-12.1 ola 4 |

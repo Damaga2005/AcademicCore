@@ -2,11 +2,11 @@
 
 > **Estado**: EN IMPLEMENTACIÓN ACTIVA — CI-0 completa (6/6), CI-1 hecha (motor DC),
 > CI-2 en curso (olas 1–16), CI-8 en curso (olas 1–4), CI-4 olas 1–13, CI-3 cerrada (olas 1–9) + TR-S-2 hecho (vista de bloques, olas 1–5),
-> CI-12.1 olas 1–3 (control con pasos: Routh paramétrico, LGR con pasos, Nyquist — motor `control/`),
+> CI-12.1 olas 1–4 + Nichols, error por perturbación y puente circuito->control (motor `control/`),
 > CI-5 (SPICE import/export y contraste opcional con ngspice).  
 > **Rama oficial**: `claude/circuits-continuacion`  
 > **Suite de pruebas**: 988/988 pruebas de circuitos (dominio, aplicación y UI) en verde (100 %),
-> más 129/129 pruebas del motor de control CI-12.1 (`tests/test_f8p1_control_ci12_*.py`)  
+> más 163/163 pruebas del motor de control CI-12.1 (`tests/test_f8p1_control_ci12_*.py`)  
 > **Referencia académica**: Grado en Ingeniería Electrónica de Telecomunicación (UPC):
 > CCE (Componentes y Circuitos Electrónicos), AC (Análisis de Circuitos), DE (Dispositivos
 > Electrónicos), PSPICE (Simulación y Análisis mediante PSPICE), CA (Circuitos Analógicos),
@@ -587,6 +587,8 @@ CI-12.1 amplía el motor SISO `control/` (F8-P1) —exacto, sin `float`— con l
   con **indentaciones** en los polos imaginarios, arco grande), índice de rotación alrededor de `−1`
   (convención `n` horario, `z = p + n`), y **contraste con Routh** del lazo cerrado; si disienten →
   `INCONSISTENT`.
+- **`nichols(loop)`** (→ `NicholsReport`): carta de Nichols con círculos M/N y margenes, reutilizando
+  `margins` (15 tests).
 
 Caso dorado (§13.10.4): `s³ + 3s² + 2s + K` → `0 < K < 6`, `K_crit = 6`, `A(s) = 3s² + 6 → s = ±j√2`;
 LGR `K/(s(s+1)(s+2))` → asíntotas 60°/180°/300°, centroide `−1`, ruptura `−0,4226` (`K = 0,385`), cruce
@@ -608,9 +610,17 @@ CI-12.1 ola 4 cierra CI-CT-01/02/03:
   exactos) y **`steady_state_error(loop, input_kind)`** (→ `SteadyStateError`): `e_ss` según el tipo y la
   entrada, con la **hipótesis del valor final comprobada** contra Routh; si el lazo cerrado no es estable
   no se devuelve `e_ss` (`applicable = False`).
+- **`disturbance_error(loop, kind)`** (→ `DisturbanceError`): error por perturbación en escalón
+  (13 tests).
 
 Caso verificado: `ω_n = 10`, `ζ = 0,5` → `M_p = 16,30 %`, `t_p = 0,363 s`, `t_s ≈ 0,8 s`;
 `L = K/(s(s+1)(s+2))` (tipo 1) → `K_v = K/2`, rampa `e_ss = 2/K`.
+
+### 2.51 Puente circuito -> H(s) (`circuits/control_bridge.py`)
+
+- **`circuito_a_transferencia(circuito, entrada, salida, comun)`** (→ `ControlBridgeReport`): construye la
+  `H(s)` exacta desde un circuito mediante el MNA simbólico, con validación de redes y declaración de
+  los casos no soportados. Exacto, sin `float` (6 tests).
 
 ---
 
@@ -712,14 +722,14 @@ por las fases F8. Esta sección los resume; el detalle por función vive en cada
 - **`locus.py`**: `asymptote_report`, `angle_condition`, `magnitude_gain`, `locus_point`, `locus`,
   `breakaway_points`, `jw_crossings`, `locus_steps` (las reglas del LGR una a una).
 - **`margins.py`**: `gain_crossovers`, `phase_crossovers`, `phase_crossover_bisection`, `margins`,
-  `nyquist` (principio del argumento, contrastado con Routh).
+  `nyquist` (principio del argumento, contrastado con Routh), `nichols` (carta de Nichols).
 - **`pid.py`**: `PIDController`, `pid_parallel`, `pid_ideal`, `pid_series`, `ziegler_nichols`,
   `ultimate_gain`, `closed_loop`.
 - **`response.py`**: `step_response`, `impulse_response`, `first_order_step`, `first_order_impulse`,
   `second_order_metrics`, `decimal_exp`, `decimal_ln`, `first_order_metrics`, `zeta_from_overshoot`,
   `step_specifications`, `dominant_poles`, `pole_zero_cancellation`.
 - **`steady_state.py`**: `system_type`, `error_constants` (`Kp`/`Kv`/`Ka`), `steady_state_error`
-  (valor final con la hipótesis comprobada).
+  (valor final con la hipótesis comprobada), `disturbance_error`.
 - **`plots.py`**: `sample_locus`, `step_curve`, `bode_sweep`, `nyquist_curve` (datos de trazado
   exactos para las vistas coordinadas del §13.5).
 - **`statespace.py`**: `StateSpace`, `make_statespace`, `tf_to_ss`, `ss_to_tf`, `ctrb_rank`,
