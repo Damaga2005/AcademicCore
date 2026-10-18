@@ -588,47 +588,6 @@ def plano_tangente_implicito(F, punto: dict, trace: Trace | None = None) -> Tang
                     "∇F(p) ≠ 0 (función implícita)")
 
 
-def tangente_interseccion(F, G, punto: dict, trace: Trace | None = None) -> Tangente:
-    """Curva C = {F = 0} ∩ {G = 0} en p: recta tangente y plano normal.
-
-    C es regular en p si la jacobiana de (F, G) tiene rango 2, es decir, si
-    T = ∇F(p) × ∇G(p) ≠ 0 (función implícita); T es entonces la dirección
-    tangente. Segundo camino: T·∇F(p) = T·∇G(p) = 0 exactamente.
-    """
-    trace = trace if trace is not None else Trace()
-    F, G = _leer(F), _leer(G)
-    vars_ = ["x", "y", "z"]
-    p = _punto(punto, vars_)
-    for nombre, S in (("F", F), ("G", G)):
-        Sp = _exacto(_sust(S, p))
-        if Sp is None or not _es_cero(_num(Sp) if isinstance(Sp, Fraction) else Sp):
-            raise _error("DOMAIN", f"el punto no está en la superficie {nombre} = 0")
-    gF = [_num(v) for v in _valores([_d(F, x) for x in vars_], p)]
-    gG = [_num(v) for v in _valores([_d(G, x) for x in vars_], p)]
-
-    def cruz(i, j):
-        return _exacto(_limpio(mx.Sub(mx.Mul(gF[i], gG[j]), mx.Mul(gF[j], gG[i]))))
-    T = [cruz(1, 2), cruz(2, 0), cruz(0, 1)]
-    pt = tuple(_txt(_exacto(p[x])) for x in vars_)
-    tt = tuple(_txt(x) for x in T)
-    trace.regla("dif.interseccion", f"∇F(p) = ({', '.join(_txt(_exacto(x)) for x in gF)}), "
-                f"∇G(p) = ({', '.join(_txt(_exacto(x)) for x in gG)}); T = ∇F × ∇G = "
-                f"({', '.join(tt)})",
-                why="la tangente es perpendicular a las dos normales")
-    if all(_es_cero(x if not isinstance(x, Fraction) else x) for x in T):
-        return Tangente(False, pt, tt, "", "∇F(p) y ∇G(p) son paralelos (rango de la "
-                        "jacobiana < 2): la intersección no es una curva regular en p")
-    for g in (gF, gG):
-        prod = _exacto(_limpio(mx.Add(mx.Add(mx.Mul(_num(T[0]), g[0]), mx.Mul(_num(T[1]), g[1])),
-                                      mx.Mul(_num(T[2]), g[2]))))
-        if prod is None or not _es_cero(prod if isinstance(prod, Fraction) else prod):
-            raise _error("INTERNAL", "T no es perpendicular a las normales")
-    trace.verificacion("dif.interseccion_t", "T·∇F(p) = T·∇G(p) = 0; rango de la jacobiana 2")
-    recta = "(x, y, z) = (" + ", ".join(pt) + ") + λ·(" + ", ".join(tt) + ")"
-    return Tangente(True, pt, tt, f"recta tangente: {recta}; plano normal: {_plano(tt, pt)}",
-                    "rango de la jacobiana de (F, G) = 2 (función implícita)")
-
-
 def plano_tangente_grafica(f, punto: dict, valor=None, trace: Trace | None = None) -> Tangente:
     trace = trace if trace is not None else Trace()
     f = _leer(f)
@@ -645,3 +604,15 @@ def plano_tangente_grafica(f, punto: dict, valor=None, trace: Trace | None = Non
     normal = (fx, fy, "-1")
     return Tangente(True, pz, normal, f"plano tangente: z = {_txt(fp)} + {fx}·(x − {pt[0]}) "
                     f"+ {fy}·(y − {pt[1]}); normal ({fx}, {fy}, −1)", "f diferenciable en p")
+
+
+# ---------------------------------------------------------------------------
+# GAP C1 (Certificación UPC): Derivación de Integrales por Regla de Leibniz
+# ---------------------------------------------------------------------------
+
+from academic_core.domain.engineering.mathlab.integracion import (
+    DerivadaLeibnizResultado,
+    IntegralDefinida,
+    derivada_integral_leibniz,
+)
+
