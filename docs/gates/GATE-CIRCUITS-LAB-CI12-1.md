@@ -34,8 +34,8 @@ motor SISO `control/` (F8-P1) ya existía; estas olas añaden lo que §13.1 decl
 | Nyquist **contrastado con Routh** (si disiente → `INCONSISTENT`) | ✅ | idem |
 | Sin `float` en el dominio | ✅ | revisión + pruebas AST (todo `Fraction`/`Decimal`) |
 
-**109 pruebas nuevas** en `tests/test_f8p1_control_ci12_routh.py` (22), `…_locus.py` (14),
-`…_nyquist.py` (17), `…_response.py` (35) y `…_steady.py` (21): **109/109** en verde. Sin
+**129 pruebas nuevas** en `tests/test_f8p1_control_ci12_routh.py` (22), `…_locus.py` (14),
+`…_nyquist.py` (17), `…_response.py` (35) y `…_steady.py` (21): **129/129** en verde. Sin
 regresiones: `tests/test_f8p1_control.py` (F8-P1) sigue verde.
 
 ## 2. Qué construye (y qué no)
@@ -72,7 +72,7 @@ regresiones: `tests/test_f8p1_control.py` (F8-P1) sigue verde.
   marca `UNSUPPORTED` y se explica; no se omite en silencio.
 - **Lazo cerrado inestable/marginal**: `step_specifications` y `steady_state_error` lo
   declaran en vez de devolver una medida o un `e_ss` sin sentido.
-- **Capa de pasos lab/UI y CI-CT-15 orientado a Mason**: pendientes dentro de CI-12.1.
+- **CI-CT-15 (Mason orientado a control)**: cubierto por TR-S-2 en el laboratorio; el motor `control/` no lo duplica.\n- **Puente circuito -> H(s) de control / espacio de estados** (13.3.1): opcion aparte, no entra en CI-12.1.\n- **Integracion de la vista 'Control' en el panel de ingenieria** (5a pestana): opcion posterior.
 - Aritmética exacta (`Fraction`/`Decimal`), sin `float`.
 
 ## 4. Pruebas
@@ -82,6 +82,6 @@ regresiones: `tests/test_f8p1_control.py` (F8-P1) sigue verde.
 medición frente a analítico, tipos de sistema y gating del valor final, asíntotas,
 ruptura, cruce `jω`, indentación de Nyquist y los casos `INVALID`/`UNSUPPORTED`.
 
-Verde: **109/109** (0 fallos, 0 errores, 0 skips). El caso dorado da el triple contraste
+Verde: **129/129** (0 fallos, 0 errores, 0 skips). El caso dorado da el triple contraste
 declarado en la spec: `K_crit = 6 = K(cruce jω) = 1/GM`.
 
