@@ -72,3 +72,8 @@ ingeniería, diálogos, persistencia y migración).
 4. **Las versiones no se comparan entre sí** (solo una versión con la actual):
    `compara_circuitos` lo permitiría, pero la IU ofrece de momento el caso que
    pide §7.12 («¿qué he cambiado desde esta foto?»).
+
+## Erratas (auditoría 2026-10-17)
+
+- `compara` no llama a `compara_circuitos`: las dos comparten el núcleo `_diferencias_componentes` y cada una repite la comprobación de notas. Mismo criterio, pero no hay reutilización directa.
+- `test_migration.py` fija ahora 24 migraciones (la 024 llegó después); 23 era correcto al escribir este gate.

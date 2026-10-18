@@ -53,19 +53,78 @@ def cables_de_redes(redes: dict[str, list]) -> tuple[list[dict], list[list[int]]
     tramo a los dos lados, así que son **uniones** (un punto = conecta). Una red
     con menos de dos pines no dibuja cable.
     """
+    puntos_de = {red: sorted({_punto(p) for p in redes[red]}) for red in sorted(redes)}
+    por_red = {red: _cadena(pts) for red, pts in puntos_de.items() if len(pts) >= 2}
+    # Si dos redes acaban unidas (pines alternados en la misma fila: la unión de una
+    # cae sobre el cable de la otra), las redes en conflicto se reencaminan por un
+    # raíl horizontal propio bajo todo el dibujo, con bajadas verticales. Las demás
+    # conservan su trazado (auditoría 2026-10-17: 3 R en paralelo fallaban).
+    todos = [p for pts in puntos_de.values() for p in pts]
+    fondo = max((p[1] for p in todos), default=0)
+    techo = min((p[1] for p in todos), default=0)
+    abajo = arriba = 0
+    con_rail: set[str] = set()
+    for _ in range(4 * len(por_red) + 4):
+        malas = _en_conflicto(por_red, puntos_de)
+        if not malas:
+            break
+        # primero las que aún van en cadena: su codo puede caer en un pin ajeno
+        red = sorted(malas, key=lambda r: (r in con_rail, r))[0]
+        con_rail.add(red)
+        # un raíl nuevo por debajo o por encima de todo: el que deje menos conflictos
+        candidatos = []
+        for j in range(1, 5):
+            candidatos.append((abajo + j, 0, _por_rail(puntos_de[red], fondo + 2 * (abajo + j))))
+            candidatos.append((0, arriba + j, _por_rail(puntos_de[red], techo - 2 * (arriba + j))))
+        da, dr, mejor = min(candidatos, key=lambda c: len(
+            _en_conflicto({**por_red, red: c[2]}, puntos_de)))
+        abajo, arriba = max(abajo, da), max(arriba, dr)
+        por_red[red] = mejor
     cables: list[dict] = []
     uniones: list[list[int]] = []
-    for red in sorted(redes):
-        puntos = sorted({_punto(p) for p in redes[red]})
-        if len(puntos) < 2:
-            continue
-        for a, b in zip(puntos, puntos[1:]):
-            for u, v in _tramos(a, b):
-                cables.append({"de": [u[0], u[1]], "a": [v[0], v[1]]})
-        for p in puntos[1:-1]:
-            if [p[0], p[1]] not in uniones:
-                uniones.append([p[0], p[1]])
+    for red in sorted(por_red):
+        cs, us = por_red[red]
+        cables += cs
+        for u in us:
+            if u not in uniones:
+                uniones.append(u)
     return cables, uniones
+
+
+def _cadena(puntos: list[Punto]) -> tuple[list[dict], list[list[int]]]:
+    """La red como cadena por sus puntos ordenados: los interiores son uniones."""
+    cables = [{"de": [u[0], u[1]], "a": [v[0], v[1]]}
+              for a, b in zip(puntos, puntos[1:]) for u, v in _tramos(a, b)]
+    return cables, [[p[0], p[1]] for p in puntos[1:-1]]
+
+
+def _por_rail(puntos: list[Punto], y: int) -> tuple[list[dict], list[list[int]]]:
+    """Bajada vertical de cada pin a un raíl horizontal en ``y``. El raíl se parte
+    en tramos entre bajadas consecutivas: cada pin queda unido por extremos de
+    tramo, y solo se marcan uniones donde se juntan tres tramos."""
+    xs = sorted({p[0] for p in puntos})
+    cables = [{"de": [p[0], p[1]], "a": [p[0], y]} for p in puntos if p[1] != y]
+    cables += [{"de": [a, y], "a": [b, y]} for a, b in zip(xs, xs[1:])]
+    uniones = [[x, y] for x in xs[1:-1]]
+    return cables, uniones
+
+
+def _en_conflicto(por_red: dict, puntos_de: dict) -> set[str]:
+    """Redes cuyos pines la geometría no deja como en el netlist."""
+    cables = [c for cs, _ in por_red.values() for c in cs]
+    uniones = [u for _, us in por_red.values() for u in us]
+    raiz = grupos_de(cables, uniones)
+    dueno: dict[Punto, str] = {}
+    malas: set[str] = set()
+    for red, pts in puntos_de.items():
+        raices = {raiz.get(p, p) for p in pts}
+        if len(raices) > 1:
+            malas.add(red)
+        for r in raices:
+            if r in dueno and dueno[r] != red:
+                malas |= {red, dueno[r]}
+            dueno.setdefault(r, red)
+    return malas
 
 
 # -- conectividad deducida de la geometría ---------------------------------------------

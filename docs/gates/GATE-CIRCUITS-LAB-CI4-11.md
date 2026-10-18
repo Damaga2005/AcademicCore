@@ -64,3 +64,7 @@ de arquitectura F15-018).
 De §7.2/§7.7 queda por cerrar **reconectar arrastrando un cable** (y, como se
 dijo arriba, una etiqueta de red suelta editable en el lienzo, que depende de un
 sitio donde guardarla). Los buses quedan cerrados con esta ola.
+
+## Erratas (auditoría 2026-10-17)
+
+- La «etiqueta de red suelta» que se da por pendiente quedó cerrada en CI4-13.
