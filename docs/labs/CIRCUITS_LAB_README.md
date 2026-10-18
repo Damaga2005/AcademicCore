@@ -6,7 +6,7 @@
 > CI-5 (SPICE import/export y contraste opcional con ngspice).  
 > **Rama oficial**: `claude/circuits-continuacion`  
 > **Suite de pruebas**: 988/988 pruebas de circuitos (dominio, aplicación y UI) en verde (100 %),
-> más 109/109 pruebas del motor de control CI-12.1 (`tests/test_f8p1_control_ci12_*.py`)  
+> más 129/129 pruebas del motor de control CI-12.1 (`tests/test_f8p1_control_ci12_*.py`)  
 > **Referencia académica**: Grado en Ingeniería Electrónica de Telecomunicación (UPC):
 > CCE (Componentes y Circuitos Electrónicos), AC (Análisis de Circuitos), DE (Dispositivos
 > Electrónicos), PSPICE (Simulación y Análisis mediante PSPICE), CA (Circuitos Analógicos),
@@ -720,6 +720,8 @@ por las fases F8. Esta sección los resume; el detalle por función vive en cada
   `step_specifications`, `dominant_poles`, `pole_zero_cancellation`.
 - **`steady_state.py`**: `system_type`, `error_constants` (`Kp`/`Kv`/`Ka`), `steady_state_error`
   (valor final con la hipótesis comprobada).
+- **`plots.py`**: `sample_locus`, `step_curve`, `bode_sweep`, `nyquist_curve` (datos de trazado
+  exactos para las vistas coordinadas del §13.5).
 - **`statespace.py`**: `StateSpace`, `make_statespace`, `tf_to_ss`, `ss_to_tf`, `ctrb_rank`,
   `obsv_rank`, `ss_eigenvalues`.
 - **`report.py`**: `ControlDocument`, `dumps`, `loads`, `compare`, `replay`.
