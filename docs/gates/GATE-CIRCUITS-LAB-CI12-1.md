@@ -1,9 +1,10 @@
-# Gate: CI-12.1 olas 1–3 — Control con pasos (Routh paramétrico, LGR, Nyquist)
+# Gate: CI-12.1 olas 1–4 — Control con pasos (Routh, LGR, Nyquist, respuesta y errores)
 
-Fecha: 2026-10-18 · Spec: `docs/labs/CIRCUITS_LAB.md` §13.3.4 (CI-CT-04),
-§13.3.5 (CI-CT-05), §13.3.6 (CI-CT-06/07), §13.10.4 (caso dorado), §21.2.1 (CI-12.1)
-· Código: `src/academic_core/domain/engineering/control/stability.py`,
-`locus.py`, `margins.py` y `__init__.py`.
+Fecha: 2026-10-18 · Spec: `docs/labs/CIRCUITS_LAB.md` §13.3.2 (CI-CT-01, CI-CT-02),
+§13.3.3 (CI-CT-03), §13.3.4 (CI-CT-04), §13.3.5 (CI-CT-05), §13.3.6 (CI-CT-06/07),
+§13.10.4 (caso dorado), §21.2.1 (CI-12.1) · Código:
+`src/academic_core/domain/engineering/control/stability.py`, `locus.py`, `margins.py`,
+`response.py`, `steady_state.py` (nuevo) y `__init__.py`.
 
 Primeras olas de `CI-12.1` («Control: Routh paramétrico, LGR con pasos, Nyquist»). El
 motor SISO `control/` (F8-P1) ya existía; estas olas añaden lo que §13.1 declaraba como
@@ -13,60 +14,74 @@ motor SISO `control/` (F8-P1) ya existía; estas olas añaden lo que §13.1 decl
 
 | Criterio | Estado | Cómo se comprueba |
 |---|---|---|
+| Primer orden: `t_r = τ·ln 9`, `t_s(2 %) = τ·ln 50`, `t_95 = τ·ln 20` | ✅ | `test_f8p1_control_ci12_response.py` (`first_order_metrics`) |
+| Inversión `ζ = −ln M_p/√(π² + ln² M_p)` | ✅ | idem (`zeta_from_overshoot`) |
+| Especificaciones **medidas sobre la curva** y contrastadas con lo analítico | ✅ | idem (`step_specifications`) |
+| Lazo cerrado inestable/marginal → declarado, no medido | ✅ | idem (`step_specifications`) |
+| Polos dominantes y cancelación cero-polo | ✅ | idem (`dominant_poles`, `pole_zero_cancellation`) |
+| Tipo del sistema (nº de integradores) | ✅ | `test_f8p1_control_ci12_steady.py` (`system_type`) |
+| `Kp`/`Kv`/`Ka` por límites exactos (`"inf"` al divergir) | ✅ | idem (`error_constants`) |
+| `e_ss` de escalón/rampa/parábola con la **hipótesis del valor final comprobada** | ✅ | idem (`steady_state_error` vs `routh_of_tf(feedback)`) |
+| Lazo cerrado inestable → sin `e_ss` (`applicable = False`) | ✅ | idem |
 | Rango de `K` por Routh **paramétrico** (`0 < K < 6`) | ✅ | `test_f8p1_control_ci12_routh.py` (`routh_gain_range`) |
 | Primera columna simbólica `[1, 3, (6−K)/3, K]` | ✅ | idem (`first_column`) |
 | `K_crit = 6` y polinomio auxiliar `A(s) = 3s²+6 → ±j√2` | ✅ | idem (`k_crit`, `aux_poly`, `aux_roots`) |
 | Determinantes de **Hurwitz** Δ_k exactos | ✅ | idem (`hurwitz_determinants`) |
 | Criterio de **Jury** (`|z| < 1`), grado alto declarado | ✅ | idem (`jury_of_poly`) |
 | LGR **regla a regla** (ramas→…→módulo) | ✅ | `test_f8p1_control_ci12_locus.py` (`locus_steps`) |
-| Asíntotas 60/180/300°, centroide `−1` | ✅ | idem |
-| Ruptura `−0,4226` válida (`K = 0,385`), `−1,577` rechazada | ✅ | idem |
-| Cruce `jω` `ω = √2`, `K = 6` | ✅ | idem |
-| **Nyquist** por el argumento, `n` horario, `z = p + n` | ✅ | `test_f8p1_control_ci12_nyquist.py` (`nyquist`) |
-| Indentación de polos en `jω` | ✅ | idem (caso `1/(s(s+1))`) |
+| Asíntotas 60/180/300°, centroide `−1`; ruptura `−0,4226` (`K = 0,385`); cruce `ω = √2`, `K = 6` | ✅ | idem |
+| **Nyquist** por el argumento, `n` horario, `z = p + n`, con indentaciones | ✅ | `test_f8p1_control_ci12_nyquist.py` (`nyquist`) |
 | Nyquist **contrastado con Routh** (si disiente → `INCONSISTENT`) | ✅ | idem |
-| Sin `float` en el dominio | ✅ | revisión + pruebas (todo `Fraction`/`Decimal`) |
+| Sin `float` en el dominio | ✅ | revisión + pruebas AST (todo `Fraction`/`Decimal`) |
 
-**53 pruebas nuevas** en `tests/test_f8p1_control_ci12_routh.py` (22),
-`…_locus.py` (14) y `…_nyquist.py` (17): **53/53** en verde. Sin regresiones:
-`tests/test_f8p1_control.py` (F8-P1) sigue verde.
+**109 pruebas nuevas** en `tests/test_f8p1_control_ci12_routh.py` (22), `…_locus.py` (14),
+`…_nyquist.py` (17), `…_response.py` (35) y `…_steady.py` (21): **109/109** en verde. Sin
+regresiones: `tests/test_f8p1_control.py` (F8-P1) sigue verde.
 
 ## 2. Qué construye (y qué no)
 
-1. **Routh paramétrico (ola 1, `stability.py`).** `routh_gain_range(den, num)` arma la
+1. **Respuesta temporal y especificaciones (ola 4, `response.py`).** `first_order_metrics`
+   da las constantes de primer orden; `zeta_from_overshoot` la inversión; `step_specifications`
+   **mide** `M_p`/`t_p`/`t_r`/`t_s` sobre la curva del escalón y las contrasta con
+   `second_order_metrics`; `dominant_poles` y `pole_zero_cancellation` completan §13.3.2.
+2. **Errores en régimen permanente (ola 4, `steady_state.py`, nuevo).** `system_type`,
+   `error_constants` (`Kp`/`Kv`/`Ka`) y `steady_state_error`; la hipótesis del teorema del
+   valor final se comprueba contra Routh del lazo cerrado y, si falla, no se devuelve `e_ss`.
+3. **Routh paramétrico (ola 1, `stability.py`).** `routh_gain_range(den, num)` arma la
    tabla de Routh del polinomio característico `den(s) + K·num(s)` con cada entrada como
    **función racional de `K`** (coeficientes `Fraction`); las condiciones de la primera
    columna se resuelven hallando las raíces reales (exactas hasta grado 2, si no
-   Durand-Kerner) y probando el signo en cada intervalo. Devuelve `ranges`, `k_crit`,
-   `first_column`, `aux_poly`/`aux_roots` y `steps`. `hurwitz_determinants` da los Δ_k
+   Durand-Kerner) y probando el signo en cada intervalo. `hurwitz_determinants` da los Δ_k
    exactos; `jury_of_poly` da el criterio discreto con su tabla.
-2. **LGR con pasos (ola 2, `locus.py`).** `locus_steps(loop)` produce `LocusSteps` con
+4. **LGR con pasos (ola 2, `locus.py`).** `locus_steps(loop)` produce `LocusSteps` con
    `LocusStep(regla, texto, datos, status)` en orden: `ramas`, `simetria`, `eje_real`,
    `asintotas` (solo si `n ≠ m`), `ruptura` (válidos y rechazados), `salida`/`llegada`,
    `cruce_jw` y `modulo`, reutilizando las funciones ya existentes (no las duplica).
-3. **Nyquist (ola 3, `margins.py`).** `nyquist(loop)` recorre el contorno de Nyquist
+5. **Nyquist (ola 3, `margins.py`).** `nyquist(loop)` recorre el contorno de Nyquist
    (eje `jω`, arco grande, **indentaciones** en los polos imaginarios), cuenta las
-   vueltas alrededor de `−1` por el índice de rotación (cambio de fase desenvuelto/2π),
-   con `n` = vueltas horarias y `z = p + n`, y **contrasta** `z` con `routh_of_tf` del
-   lazo cerrado.
+   vueltas alrededor de `−1` por el índice de rotación, con `n` = vueltas horarias y
+   `z = p + n`, y **contrasta** `z` con `routh_of_tf` del lazo cerrado.
 
 ## 3. Qué **no** entra (y así se declara)
 
 - **Nichols / círculos M**: no en estas olas (márgenes y Nyquist sí); se declara.
+- **Error por perturbación en escalón** (§13.3.3): no en esta ola; se declara en el módulo.
 - **Grado fuera de rango**: Jury declara `UNSUPPORTED` en vez de asumir estabilidad; el
   rango de `K` que no se puede acotar se declara, nunca se adivina.
 - **LGR sin regla calculable** (p. ej. ángulo de salida sin polos complejos): el paso se
   marca `UNSUPPORTED` y se explica; no se omite en silencio.
-- **Capa de pasos lab/UI y CI-CT-01/02/03** (respuesta temporal como especificación y
-  errores en régimen permanente): pendientes dentro de CI-12.1.
+- **Lazo cerrado inestable/marginal**: `step_specifications` y `steady_state_error` lo
+  declaran en vez de devolver una medida o un `e_ss` sin sentido.
+- **Capa de pasos lab/UI y CI-CT-15 orientado a Mason**: pendientes dentro de CI-12.1.
 - Aritmética exacta (`Fraction`/`Decimal`), sin `float`.
 
 ## 4. Pruebas
 
-`tests/test_f8p1_control_ci12_routh.py` (22), `…_locus.py` (14),
-`…_nyquist.py` (17): caso dorado de §13.10.4 (rango de `K`, `K_crit`, `A(s)`, asíntotas,
-ruptura, cruce `jω`), segundo ejemplo, casos `INVALID`/`UNSUPPORTED` e indentación de
-Nyquist.
+`tests/test_f8p1_control_ci12_routh.py` (22), `…_locus.py` (14), `…_nyquist.py` (17),
+`…_response.py` (35) y `…_steady.py` (21): casos dorados de §13.3.2/§13.3.3/§13.10.4,
+medición frente a analítico, tipos de sistema y gating del valor final, asíntotas,
+ruptura, cruce `jω`, indentación de Nyquist y los casos `INVALID`/`UNSUPPORTED`.
 
-Verde: **53/53** (0 fallos, 0 errores, 0 skips). El caso dorado da el triple contraste
+Verde: **109/109** (0 fallos, 0 errores, 0 skips). El caso dorado da el triple contraste
 declarado en la spec: `K_crit = 6 = K(cruce jω) = 1/GM`.
+

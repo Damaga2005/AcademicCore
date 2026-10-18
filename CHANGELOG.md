@@ -1,5 +1,33 @@
 # Changelog
 
+## 2026-10-18 — CI-12.1 ola 4: respuesta temporal, especificaciones y errores en régimen permanente
+
+Cuarta ola de la fase de control (§13, CI-12.1; CI-CT-01, CI-CT-02 y CI-CT-03). Sobre el motor SISO exacto
+(`Decimal`, sin `float`).
+
+- **`control/response.py`** (CI-CT-01/02):
+  - `first_order_metrics(k, tau)` (→ `FirstOrderMetrics`): `t_r(10-90 %) = τ·ln 9`, `t_s(2 %) = τ·ln 50`,
+    `t_95 = τ·ln 20`.
+  - `zeta_from_overshoot(M_p)`: la inversión `ζ = −ln M_p/√(π² + ln² M_p)`.
+  - `step_specifications(loop)` (→ `StepSpecs`): **mide** sobre la curva del escalón (`M_p`, `t_p`, `t_r`,
+    `t_s`, valor final) y lo contrasta con la referencia analítica (`second_order_metrics`); inestable o
+    marginal → declarado, no medido.
+  - `dominant_poles(loop)` (→ `DominantPoleReport`) y `pole_zero_cancellation(loop, tol)`
+    (→ `CancellationReport`).
+  - `decimal_ln` (logaritmo natural en `Decimal`, para las fórmulas en `ln`).
+- **`control/steady_state.py`** (nuevo, CI-CT-03): `system_type(loop)` (nº de integradores),
+  `error_constants(loop)` (→ `ErrorConstants`: `Kp`, `Kv`, `Ka` por límites exactos, `"inf"` al divergir) y
+  `steady_state_error(loop, input_kind)` (→ `SteadyStateError`): `e_ss` de escalón/rampa/parábola con los
+  pasos; la **hipótesis del valor final se comprueba** contra `routh_of_tf(feedback(loop))` y, si no se
+  cumple, no se devuelve `e_ss` (`applicable = False`).
+- **`control/__init__.py`**: se exportan los símbolos nuevos.
+
+Caso verificado: `ω_n = 10`, `ζ = 0,5` → `M_p = 16,30 %`, `t_p = 0,363 s`, `t_s ≈ 0,8 s`;
+`zeta_from_overshoot(0,1630) ≈ 0,5`; `L = K/(s(s+1)(s+2))` (tipo 1) → `K_v = K/2`, rampa `e_ss = 2/K`.
+
+Pruebas nuevas: `tests/test_f8p1_control_ci12_response.py` (35) y `tests/test_f8p1_control_ci12_steady.py`
+(21): **56/56** en verde. Regresión `tests/test_f8p1_control.py` sin cambios.
+
 ## 2026-10-18 — CI-12.1 olas 1–3: control con pasos (Routh paramétrico, LGR, Nyquist)
 
 Primeras olas de la fase de control (§13, CI-12.1; CI-CT-04, CI-CT-05, CI-CT-06/07).

@@ -6,7 +6,7 @@
 > CI-5 (SPICE import/export y contraste opcional con ngspice).  
 > **Rama oficial**: `claude/circuits-continuacion`  
 > **Suite de pruebas**: 988/988 pruebas de circuitos (dominio, aplicación y UI) en verde (100 %),
-> más 53/53 pruebas del motor de control CI-12.1 (`tests/test_f8p1_control_ci12_*.py`)  
+> más 109/109 pruebas del motor de control CI-12.1 (`tests/test_f8p1_control_ci12_*.py`)  
 > **Referencia académica**: Grado en Ingeniería Electrónica de Telecomunicación (UPC):
 > CCE (Componentes y Circuitos Electrónicos), AC (Análisis de Circuitos), DE (Dispositivos
 > Electrónicos), PSPICE (Simulación y Análisis mediante PSPICE), CA (Circuitos Analógicos),
@@ -592,6 +592,26 @@ Caso dorado (§13.10.4): `s³ + 3s² + 2s + K` → `0 < K < 6`, `K_crit = 6`, `A
 LGR `K/(s(s+1)(s+2))` → asíntotas 60°/180°/300°, centroide `−1`, ruptura `−0,4226` (`K = 0,385`), cruce
 `ω = √2`, `K = 6`; Nyquist con `K = 1` → `P = 0`, `N = 0`, `Z = 0` (coincide con Routh).
 
+### 2.50 Respuesta temporal, especificaciones y errores en régimen permanente (`response.py`, `steady_state.py` — CI-12.1, ola 4)
+
+CI-12.1 ola 4 cierra CI-CT-01/02/03:
+
+- **`first_order_metrics(k, tau)`** (→ `FirstOrderMetrics`): `t_r(10-90 %) = τ·ln 9`,
+  `t_s(2 %) = τ·ln 50`, `t_95 = τ·ln 20` (con sus coeficientes 2,197/3,912/2,996).
+- **`zeta_from_overshoot(M_p)`**: la **inversión** `ζ = −ln M_p/√(π² + ln² M_p)`.
+- **`step_specifications(loop)`** (→ `StepSpecs`): muestrea el escalón del lazo cerrado y **mide** sobre la
+  curva `M_p`, `t_p`, `t_r`, `t_s` y el valor final, contrastándolos con la referencia analítica
+  (`second_order_metrics`); un lazo cerrado inestable o marginal se **declara**, no se mide.
+- **`dominant_poles(loop)`** y **`pole_zero_cancellation(loop, tol)`**: polos dominantes y cancelaciones
+  cero-polo declaradas. (`tf.cancellation_report` da además la política exacta por mcd.)
+- **`system_type(loop)`**, **`error_constants(loop)`** (→ `ErrorConstants`: `Kp`, `Kv`, `Ka` por límites
+  exactos) y **`steady_state_error(loop, input_kind)`** (→ `SteadyStateError`): `e_ss` según el tipo y la
+  entrada, con la **hipótesis del valor final comprobada** contra Routh; si el lazo cerrado no es estable
+  no se devuelve `e_ss` (`applicable = False`).
+
+Caso verificado: `ω_n = 10`, `ζ = 0,5` → `M_p = 16,30 %`, `t_p = 0,363 s`, `t_s ≈ 0,8 s`;
+`L = K/(s(s+1)(s+2))` (tipo 1) → `K_v = K/2`, rampa `e_ss = 2/K`.
+
 ---
 
 ## 3. Los Motores Compartidos del Dominio (`mna/`, `ac/`, `thevenin/`, `rf/`, `control/`)
@@ -696,7 +716,10 @@ por las fases F8. Esta sección los resume; el detalle por función vive en cada
 - **`pid.py`**: `PIDController`, `pid_parallel`, `pid_ideal`, `pid_series`, `ziegler_nichols`,
   `ultimate_gain`, `closed_loop`.
 - **`response.py`**: `step_response`, `impulse_response`, `first_order_step`, `first_order_impulse`,
-  `second_order_metrics`, `decimal_exp`.
+  `second_order_metrics`, `decimal_exp`, `decimal_ln`, `first_order_metrics`, `zeta_from_overshoot`,
+  `step_specifications`, `dominant_poles`, `pole_zero_cancellation`.
+- **`steady_state.py`**: `system_type`, `error_constants` (`Kp`/`Kv`/`Ka`), `steady_state_error`
+  (valor final con la hipótesis comprobada).
 - **`statespace.py`**: `StateSpace`, `make_statespace`, `tf_to_ss`, `ss_to_tf`, `ctrb_rank`,
   `obsv_rank`, `ss_eigenvalues`.
 - **`report.py`**: `ControlDocument`, `dumps`, `loads`, `compare`, `replay`.
@@ -1044,6 +1067,12 @@ Cada uno está cerrado con su gate en `docs/gates/`.
     `INCONSISTENT`.
 35. **Jury, sin trampas.** El criterio discreto se construye con la tabla de Jury; fuera del grado
     soportado se declara `UNSUPPORTED` en vez de asumir estabilidad.
+36. **Las especificaciones se miden, no se afirman.** `step_specifications` mide `M_p`, `t_p`, `t_r`, `t_s`
+    y el valor final **sobre la curva** del escalón y los contrasta con la referencia analítica; un lazo
+    cerrado inestable o marginal no se mide, se declara.
+37. **El error en régimen permanente exige la hipótesis.** `steady_state_error` comprueba el teorema del
+    valor final (lazo cerrado estable) contra Routh antes de devolver `e_ss`; si la hipótesis no se cumple,
+    devuelve `applicable = False` en vez de un número sin sentido.
 
 ---
 
@@ -1055,7 +1084,8 @@ Cada uno está cerrado con su gate en `docs/gates/`.
   (simbólico, Laplace, `H(jω)`, barrido y transformador `T`), `GATE-CIRCUITS-LAB-CI3-4.md` (modo `s`),
   `GATE-CIRCUITS-LAB-CI3-5.md` (vista simbólica), `GATE-CIRCUITS-LAB-CI3-6.md` (grafo transformado
   completo), `GATE-CIRCUITS-LAB-CI3-7.md` (capas L10/L12), `GATE-CIRCUITS-LAB-TRS2.md` (vista de bloques,
-  olas 1–5), `GATE-CIRCUITS-LAB-CI12-1.md` (control con pasos: Routh paramétrico, LGR, Nyquist),
+  olas 1–5), `GATE-CIRCUITS-LAB-CI12-1.md` (control con pasos: Routh paramétrico, LGR, Nyquist, respuesta
+  temporal/especificaciones y errores en régimen permanente),
   `GATE-CIRCUITS-LAB-CI5-NGSPICE.md` (contraste con
   ngspice) y los gates de fase `GATE-F8A.md` … `GATE-F8Q-FINAL.md` de los motores reutilizados.
 - **Registro de cambios**: [`CHANGELOG.md`](../../CHANGELOG.md) — cada ola con su alcance, estados
