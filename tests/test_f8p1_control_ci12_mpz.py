@@ -86,11 +86,36 @@ class TestMatchedPoleZero:
         assert approx(r.tf.evaluate(z).modulus(), h.evaluate(
             DecimalComplex(D(0), D(1))).modulus(), D("1e-25"))
 
-    def test_complex_poles_declared(self):
-        # 1/(s^2 + 2 s + 2): poles -1 +- j.
+    def test_complex_poles_supported(self):
+        # 1/(s^2 + 2 s + 2): poles -1 +- j. den(z) = z^2 - 2 e^{-T} cos T z + e^{-2T}.
         h = make_tf((D(1),), (D(1), D(2), D(2)))
+        r = DI.matched_pole_zero(h, D(1))
+        assert r.status == ControlStatus.COMPLETED
+        two = CTX.multiply(D(2), CTX.multiply(decimal_exp(D(-1), CTX),
+                                              decimal_cos(D(1), CTX)))
+        mag = CTX.multiply(decimal_exp(D(-1), CTX), decimal_exp(D(-1), CTX))
+        assert r.tf.den.coeffs == (D(1), CTX.minus(two), mag)
+        assert len(r.poles) == 2
+        assert all(isinstance(p, DecimalComplex) for p in r.poles)
+        assert approx(r.poles[0].re, r.poles[1].re)
+        assert approx(r.poles[0].im, CTX.minus(r.poles[1].im))
+        dc = CTX.divide(sum(r.tf.num.coeffs), sum(r.tf.den.coeffs))
+        assert approx(dc, D("0.5"), D("1e-25"))       # H(0) = 1/2
+        assert DI.is_discrete_stable(r.tf.den.coeffs) is True
+
+    def test_complex_zeros_supported(self):
+        # (s + 1)/(s^2 + 2 s + 2): a real zero at -1 and complex poles.
+        h = make_tf((D(1), D(1)), (D(1), D(2), D(2)))
+        r = DI.matched_pole_zero(h, D(1))
+        assert r.status == ControlStatus.COMPLETED
+        dc = CTX.divide(sum(r.tf.num.coeffs), sum(r.tf.den.coeffs))
+        assert approx(dc, D("0.5"), D("1e-25"))       # H(0) = 1/2
+        assert r.tf.num.degree == 2 and r.tf.den.degree == 2
+
+    def test_unpaired_complex_root_declared(self):
+        ctx = make_context()
         with pytest.raises(ControlError) as exc:
-            DI.matched_pole_zero(h, D(1))
+            DI._poly_from_complex_roots([DecimalComplex(D(1), D(1))], ctx)
         assert exc.value.status == ControlStatus.UNSUPPORTED
 
     def test_rejects_bad_time(self):

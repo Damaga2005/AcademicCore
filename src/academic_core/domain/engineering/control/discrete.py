@@ -339,14 +339,6 @@ def is_discrete_stable(den: Sequence[object]) -> bool:
 # Matched pole-zero (MPZ) discretisation
 # --------------------------------------------------------------------------
 
-def _poly_from_roots(roots: Sequence[Decimal], ctx) -> list:
-    """Ascending coefficients of ``prod_k (z - roots[k])``."""
-    asc = [Decimal(1)]
-    for root in roots:
-        asc = _poly_mul(asc, [ctx.minus(root), Decimal(1)], ctx)
-    return asc
-
-
 def _poly_eval(asc: list, x: Decimal, ctx) -> Decimal:
     acc = Decimal(0)
     for coeff in reversed(asc):
@@ -359,6 +351,65 @@ def _poly_eval_complex(asc: list, z: DecimalComplex) -> DecimalComplex:
     for coeff in reversed(asc):
         acc = acc * z + DecimalComplex(coeff, Decimal(0))
     return acc
+
+
+def _discrete_map(s_value: DecimalComplex, time: Decimal, ctx) -> DecimalComplex:
+    """Map ``s`` to ``z = e^{sT}`` exactly for a real ``s``, else complex."""
+    if s_value.im.copy_abs() <= COMPLEX_TOL:
+        return DecimalComplex(decimal_exp(ctx.multiply(s_value.re, time), ctx),
+                              Decimal(0))
+    exp_re = decimal_exp(ctx.multiply(s_value.re, time), ctx)
+    arg = ctx.multiply(s_value.im, time)
+    return DecimalComplex(ctx.multiply(exp_re, decimal_cos(arg, ctx)),
+                          ctx.multiply(exp_re, decimal_sin(arg, ctx)))
+
+
+def _is_real(z: DecimalComplex) -> bool:
+    return z.im.copy_abs() <= COMPLEX_TOL
+
+
+def _as_number(z: DecimalComplex):
+    """Return ``z`` as a ``Decimal`` when real, else as ``DecimalComplex``."""
+    return z.re if _is_real(z) else z
+
+
+def _poly_from_complex_roots(roots: Sequence[DecimalComplex], ctx) -> list:
+    """Ascending real coefficients of ``prod_k (z - roots[k])``.
+
+    Complex roots must come in conjugate pairs; each pair contributes the real
+    quadratic factor ``z^2 - 2 Re(r) z + |r|^2``. An unpaired complex root is
+    declared ``UNSUPPORTED`` (a real polynomial cannot have one).
+    """
+    asc = [Decimal(1)]
+    pending = list(roots)
+    used = [False] * len(pending)
+    for index, root in enumerate(pending):
+        if used[index]:
+            continue
+        if _is_real(root):
+            asc = _poly_mul(asc, [ctx.minus(root.re), Decimal(1)], ctx)
+            used[index] = True
+            continue
+        partner = None
+        for other in range(index + 1, len(pending)):
+            if used[other]:
+                continue
+            candidate = pending[other]
+            if (ctx.add(candidate.im, root.im).copy_abs() <= COMPLEX_TOL
+                    and ctx.subtract(candidate.re, root.re).copy_abs() <= COMPLEX_TOL):
+                partner = other
+                break
+        if partner is None:
+            raise ControlError(ControlStatus.UNSUPPORTED,
+                               "unpaired complex root in pole/zero map")
+        conjugate = pending[partner]
+        total = ctx.add(conjugate.re, root.re)               # = 2 Re(r)
+        magnitude = ctx.add(ctx.multiply(root.re, root.re),
+                            ctx.multiply(root.im, root.im))   # = |r|^2
+        asc = _poly_mul(asc, [magnitude, ctx.minus(total), Decimal(1)], ctx)
+        used[index] = True
+        used[partner] = True
+    return asc
 
 
 @dataclass(frozen=True)
@@ -397,7 +448,9 @@ def matched_pole_zero(h: TransferFunctionTF, t: object,
     ``z = -1``. The gain is chosen so that the discrete transfer function
     matches ``H(0)`` at ``z = 1`` -- or ``|H(j omega)|`` at ``z = e^{j omega T}``
     when ``match_at = omega`` is given (required when ``H`` has a pole at the
-    origin). Complex poles/zeros are declared ``UNSUPPORTED``.
+    origin). Complex poles/zeros are supported and combined into real
+    quadratic factors (conjugate pairs); the reported ``poles``/``zeros`` keep
+    real numbers as ``Decimal`` and complex ones as ``DecimalComplex``.
     """
     if not isinstance(h, TransferFunctionTF):
         raise ControlError(ControlStatus.INVALID, "matched_pole_zero needs a TF")
@@ -406,38 +459,22 @@ def matched_pole_zero(h: TransferFunctionTF, t: object,
         raise ControlError(ControlStatus.INVALID, "t > 0 required")
     ctx = make_context()
     zpk = tf_to_zpk(h)
-    for pole in zpk.poles:
-        if pole.im.copy_abs() > COMPLEX_TOL:
-            raise ControlError(ControlStatus.UNSUPPORTED,
-                               "complex poles are not supported yet")
-    for zero in zpk.zeros:
-        if zero.im.copy_abs() > COMPLEX_TOL:
-            raise ControlError(ControlStatus.UNSUPPORTED,
-                               "complex zeros are not supported yet")
-    s_poles = [pole.re for pole in zpk.poles]
-    s_zeros = [zero.re for zero in zpk.zeros]
-    degree = len(s_poles) - len(s_zeros)
+    degree = len(zpk.poles) - len(zpk.zeros)
     if degree < 0:
         raise ControlError(ControlStatus.INVALID, "H(s) must be proper")
 
-    z_poles = [decimal_exp(ctx.multiply(p, time), ctx) for p in s_poles]
-    z_zeros = [decimal_exp(ctx.multiply(c, time), ctx) for c in s_zeros]
-    z_zeros = z_zeros + [Decimal(-1)] * degree          # zeros at infinity -> z = -1
+    z_poles = [_discrete_map(pole, time, ctx) for pole in zpk.poles]
+    z_zeros = [_discrete_map(zero, time, ctx) for zero in zpk.zeros]
+    z_zeros = z_zeros + [DecimalComplex(Decimal(-1), Decimal(0))] * degree
 
-    num_asc = _poly_from_roots(z_zeros, ctx)
-    den_asc = _poly_from_roots(z_poles, ctx)
+    num_asc = _poly_from_complex_roots(z_zeros, ctx)
+    den_asc = _poly_from_complex_roots(z_poles, ctx)
 
     if match_at is None:
-        if any(p == 0 for p in s_poles):
+        if any(pole.is_zero(COMPLEX_TOL) for pole in zpk.poles):
             raise ControlError(ControlStatus.INVALID,
                                "H has a pole at s=0: pass match_at (frequency)")
-        h_zero_num = zpk.gain
-        h_zero_den = Decimal(1)
-        for c in s_zeros:
-            h_zero_num = ctx.multiply(h_zero_num, ctx.minus(c))
-        for p in s_poles:
-            h_zero_den = ctx.multiply(h_zero_den, ctx.minus(p))
-        h_at_zero = ctx.divide(h_zero_num, h_zero_den)
+        h_at_zero = h.evaluate(DecimalComplex(Decimal(0), Decimal(0))).re
         unit_at_one = ctx.divide(_poly_eval(num_asc, Decimal(1), ctx),
                                  _poly_eval(den_asc, Decimal(1), ctx))
         gain = ctx.divide(h_at_zero, unit_at_one)
@@ -459,7 +496,9 @@ def matched_pole_zero(h: TransferFunctionTF, t: object,
     scaled_num = tuple(ctx.multiply(gain, v) for v in num_desc)
     tf = make_tf(scaled_num, den_desc)
     return MatchedPoleZeroResult(
-        tf=tf, t=time, gain=gain, poles=tuple(z_poles), zeros=tuple(z_zeros),
+        tf=tf, t=time, gain=gain,
+        poles=tuple(_as_number(v) for v in z_poles),
+        zeros=tuple(_as_number(v) for v in z_zeros),
         match_at=frequency,
         detail="z = e^{sT} pole/zero map, "
                + str(degree) + " zero(s) added at z = -1, gain matched "
