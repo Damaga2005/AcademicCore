@@ -1,5 +1,16 @@
 # Changelog
 
+## 2026-10-19 — CI-12.2 ola 12: vista gráfica de la discretización (plano z + escalón discreto)
+
+Duodécima ola de `CI-12.2` (`ui/control.py`).
+
+- La pestaña **«Discretización»** gana dos lienzos: el **plano z** (círculo unidad, polos `×`
+  y ceros `○` del modelo discreto, vía `tf_to_zpk`) y el **escalón discreto** de lazo cerrado
+  (`discrete_analysis.step_response`). Nueva función pura `pinta_plano_z` (el círculo unidad se
+  dibuja en coordenadas de datos); el escalón reutiliza `pinta_escalon`.
+- La UI sigue sin recalcular nada; un modelo inválido o declarado limpia ambos lienzos.
+- Pruebas: `tests/test_circuits_ci12_disc_pid_ui.py` (15, +2), sin regresiones.
+
 ## 2026-10-19 — CI-12.2 ola 11: pestañas «Discretización» y «PID» en la vista Control
 
 Undécima ola de `CI-12.2` (`ui/control.py`).

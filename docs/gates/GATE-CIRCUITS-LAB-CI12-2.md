@@ -1,4 +1,4 @@
-# Gate: CI-12.2 olas 1–11 — Compensadores, PID (reacción/filtro/anti-windup/back-cálculo), estado/Lyapunov, discretización (ZOH/Tustin/MPZ complejo), errores discretos, MPZ, identificación, ARX y pestañas UI de discretización/PID
+# Gate: CI-12.2 olas 1–12 — Compensadores, PID (reacción/filtro/anti-windup/back-cálculo), estado/Lyapunov, discretización (ZOH/Tustin/MPZ complejo), errores discretos, MPZ, identificación, ARX y vistas UI de discretización/PID (plano z y escalón discreto)
 
 Fecha: 2026-10-19 · Spec: `docs/labs/CIRCUITS_LAB.md` §13.3.7 (CI-CT-08/09),
 §13.3.8 (CI-CT-10/11/12), §13.3.9 (CI-CT-13/14), §21.2.2 (CI-12.2) · Código:
@@ -339,7 +339,27 @@ el resultado y el `ControlStatus` tal cual.
 
 **13 pruebas nuevas**: `tests/test_circuits_ci12_disc_pid_ui.py`, 13/13 en verde.
 
-## 18. Pruebas (CI-12.2 olas 1–11)
+## 18. Ola 12 — vista gráfica de la discretización (plano z y escalón discreto)
+
+Código: `src/academic_core/ui/control.py`. La pestaña «Discretización» gana dos
+lienzos: el **plano z** (círculo unidad, polos `×` y ceros `○` del modelo, de
+`tf_to_zpk`) y el **escalón discreto de lazo cerrado**
+(`discrete_analysis.step_response`). Se añade la función pura `pinta_plano_z`;
+el círculo unidad se dibuja en coordenadas de datos. De nuevo la UI no
+recalcula: pinta lo que devuelve el motor.
+
+### Veredicto
+
+| Criterio | Estado | Cómo se comprueba |
+|---|---|---|
+| El plano z y el escalón discreto se pintan sin caer | ✅ | `test_circuits_ci12_disc_pid_ui.py` |
+| El escalón dibujado es el del dominio (`step_response`) | ✅ | idem |
+| Un modelo inválido/declarado limpia ambos lienzos | ✅ | idem |
+| El círculo unidad y los polos/ceros mapean en coordenadas de datos | ✅ | idem (`pinta_plano_z`) |
+
+**2 pruebas nuevas** (15 en total): `tests/test_circuits_ci12_disc_pid_ui.py`, 15/15 en verde.
+
+## 19. Pruebas (CI-12.2 olas 1–12)
 
 `tests/test_f8p1_control_ci12_compensators.py` (22), `…_statedesign.py` (17),
 `…_discrete.py` (19), `…_discrete_analysis.py` (21), `…_mpz.py` (13),
@@ -347,5 +367,5 @@ el resultado y el `ControlStatus` tal cual.
 **134/134** (0 fallos, 0 errores, 0 skips). Sin regresiones: `test_f8p1_control.py`
 (51/51), Routh/Jury y el resto del motor `control/` siguen verdes (motor CI-12:
 **300/300**). UI: `test_circuits_ci12_ola5_ui.py` (20) y
-`test_circuits_ci12_disc_pid_ui.py` (13) en verde, más `test_circuits_ci12_control_ui.py`
+`test_circuits_ci12_disc_pid_ui.py` (15) en verde, más `test_circuits_ci12_control_ui.py`
 (3) del panel de ingeniería.

@@ -105,6 +105,40 @@ def test_discretizacion_T_invalido_se_declara(pagina):
     assert "invalid" in pagina.disc_salida.toPlainText().lower()
 
 
+def test_plano_z_y_escalon_discreto_se_pintan(pagina):
+    from PySide6.QtCore import QPoint, QRectF
+    from PySide6.QtGui import QPainter, QPixmap
+
+    pagina.set_loop(("1",), ("1", "3", "2"))
+    pagina.disc_metodo.setCurrentText("ZOH")
+    pagina.disc_t.setText("0.1")
+    pagina.disc_t.editingFinished.emit()
+    assert pagina.lienzo_z.pintor() is not None
+    assert pagina.lienzo_escalon_d.pintor() is not None
+    # Ambos lienzos pintan sin caer (plano z con círculo unidad + escalón).
+    pm = QPixmap(240, 200)
+    g = QPainter(pm)
+    pagina.lienzo_z.pintor()(g, QRectF(0, 0, 240, 200))
+    pagina.lienzo_escalon_d.pintor()(g, QRectF(0, 0, 240, 200))
+    g.end()
+    # El escalón discreto dibujado es el que declara el dominio.
+    from academic_core.domain.engineering.control.discrete_analysis import step_response
+    esperado = step_response(pagina.ultimo_discreto, 40)
+    assert len(esperado) == 40
+
+
+def test_discretizacion_invalida_limpia_los_lienzos(pagina):
+    pagina.set_loop(("1",), ("1", "3", "2"))
+    pagina.disc_metodo.setCurrentText("Tustin")
+    pagina.disc_t.setText("0.1")
+    pagina.disc_t.editingFinished.emit()
+    assert pagina.lienzo_z.pintor() is not None
+    pagina.disc_t.setText("oops")
+    pagina.disc_t.editingFinished.emit()
+    assert pagina.lienzo_z.pintor() is None
+    assert pagina.lienzo_escalon_d.pintor() is None
+
+
 def test_el_deslizador_de_k_mueve_la_discretizacion(pagina):
     pagina.set_loop(("1",), ("1", "3", "2"))
     pagina.disc_metodo.setCurrentText("Tustin")

@@ -38,6 +38,7 @@ from academic_core.domain.engineering.control import plots
 from academic_core.domain.engineering.control.discrete import (
     is_discrete_stable, matched_pole_zero, tustin, zoh,
 )
+from academic_core.domain.engineering.control.discrete_analysis import step_response
 from academic_core.domain.engineering.control.errors import ControlError, ControlStatus
 from academic_core.domain.engineering.control.locus import locus_steps
 from academic_core.domain.engineering.control.margins import margins
@@ -48,7 +49,7 @@ from academic_core.domain.engineering.control.stability import routh_of_tf
 from academic_core.domain.engineering.control.statespace import (
     make_statespace, ss_to_tf, tf_to_ss,
 )
-from academic_core.domain.engineering.control.tf import feedback, make_tf
+from academic_core.domain.engineering.control.tf import feedback, make_tf, tf_to_zpk
 
 
 # --------------------------------------------------------------------------- #
@@ -273,6 +274,50 @@ def pinta_plano_s(painter, rect, *, polos=(), ceros=(), ramas=(), cerrado=(),
     if gain:
         _texto(painter, rect.left() + 46.0, rect.top() + 12.0, "K = " + str(gain),
                _TEXTO, 9.0)
+
+
+# --------------------------------------------------------------------------- #
+# 1b) Plano z (polos y ceros del modelo discreto)
+# --------------------------------------------------------------------------- #
+
+def pinta_plano_z(painter, rect, *, polos=(), ceros=(), titulo="plano z"):
+    """Pinta el plano z: círculo unidad, polos ``×`` y ceros ``○``.
+
+    Las coordenadas son los ``(re_str, im_str)`` del dominio. El círculo unidad
+    se dibuja en coordenadas de datos (una elipse en píxeles si el lienzo no es
+    cuadrado). Sin datos se dibujan solo los ejes y el círculo unidad.
+    """
+    if painter is None:
+        return
+    polos_p = _pares(polos)
+    ceros_p = _pares(ceros)
+    r = 1.3
+    for (x, y) in polos_p + ceros_p:
+        r = max(r, abs(x) * 1.12, abs(y) * 1.12)
+    xmin, xmax = -r, r
+    ymin, ymax = -r, r
+
+    _marco(painter, rect, xmin, xmax, ymin, ymax, rejilla=False)
+
+    centro = mapea(rect, xmin, xmax, ymin, ymax, 0.0, 0.0)
+    borde_x = mapea(rect, xmin, xmax, ymin, ymax, 1.0, 0.0)
+    borde_y = mapea(rect, xmin, xmax, ymin, ymax, 0.0, 1.0)
+    rx = abs(borde_x[0] - centro[0])
+    ry = abs(borde_y[1] - centro[1])
+    painter.save()
+    painter.setBrush(Qt.BrushStyle.NoBrush)
+    painter.setPen(QPen(_EJE, 1.2))
+    painter.drawEllipse(QPointF(centro[0], centro[1]), rx, ry)
+    painter.restore()
+
+    for (px_v, py_v) in ceros_p:
+        px, py = mapea(rect, xmin, xmax, ymin, ymax, px_v, py_v)
+        _circulo(painter, px, py, 4.5, _CERO, relleno=False)
+    for (px_v, py_v) in polos_p:
+        px, py = mapea(rect, xmin, xmax, ymin, ymax, px_v, py_v)
+        _cruz(painter, px, py, 4.5, _POLO)
+
+    _texto(painter, rect.left() + 46.0, rect.top() + 12.0, titulo, _TEXTO, 9.0)
 
 
 # --------------------------------------------------------------------------- #
@@ -622,13 +667,23 @@ class ControlPage(QWidget):
         fila.addStretch(1)
         caja.addLayout(fila)
 
+        graficos = QHBoxLayout()
+        self.lienzo_z = Lienzo()
+        self.lienzo_z.setAccessibleName("Plano z del modelo discreto")
+        self.lienzo_escalon_d = Lienzo()
+        self.lienzo_escalon_d.setAccessibleName("Escalón discreto")
+        graficos.addWidget(self.lienzo_z)
+        graficos.addWidget(self.lienzo_escalon_d)
+        caja.addLayout(graficos, 3)
+
         self.disc_salida = QTextEdit(readOnly=True)
         self.disc_salida.setAccessibleName("Modelo discreto")
         self.disc_salida.setProperty("role", "mono")
         caja.addWidget(self.disc_salida, 1)
 
         nota = QLabel("Se discretiza el lazo L(s) = K·N(s)/D(s) con los valores de "
-                      "arriba; el resultado y su estabilidad los declara el motor.")
+                      "arriba; el modelo, su plano z y su escalón discreto (lazo "
+                      "cerrado) los declara el motor.")
         nota.setWordWrap(True)
         caja.addWidget(nota)
 
@@ -777,6 +832,8 @@ class ControlPage(QWidget):
         self.ultimo_discreto = None
         self.ultimo_ajuste_pid = None
         self.ultimo_antiwindup = None
+        self.lienzo_z.set_pintor(None)
+        self.lienzo_escalon_d.set_pintor(None)
         self.disc_salida.setPlainText(self.ultimo_veredicto)
         self.pid_salida.setPlainText(self.ultimo_veredicto)
 
@@ -928,6 +985,8 @@ class ControlPage(QWidget):
         llamada viene de la propia pestaña se reconstruye desde los campos.
         """
         self.ultimo_discreto = None
+        self.lienzo_z.set_pintor(None)
+        self.lienzo_escalon_d.set_pintor(None)
         if lazo is None:
             try:
                 base = make_tf(list(self._num), list(self._den))
@@ -975,6 +1034,24 @@ class ControlPage(QWidget):
             "den(z) = " + "  ".join(str(c) for c in tf.den.coeffs),
             "estable (|z| < 1): " + ("sí" if estable else "no"),
         ]))
+
+        # Plano z (polos/ceros del modelo) y escalón discreto de lazo cerrado.
+        try:
+            zpk = tf_to_zpk(tf)
+            polos = tuple((str(z.re), str(z.im)) for z in zpk.poles)
+            ceros = tuple((str(z.re), str(z.im)) for z in zpk.zeros)
+        except ControlError:
+            polos, ceros = (), ()
+        try:
+            valores = step_response(tf, 40)
+            tiempos = tuple(str(k) for k in range(len(valores)))
+        except ControlError:
+            valores, tiempos = (), ()
+        self.lienzo_z.set_pintor(
+            lambda p, r, _p=polos, _c=ceros: pinta_plano_z(p, r, polos=_p, ceros=_c))
+        self.lienzo_escalon_d.set_pintor(
+            lambda p, r, _t=tiempos, _v=valores: pinta_escalon(
+                p, r, tiempos=_t, valores=_v))
 
     # -- pestaña «PID» ------------------------------------------------------
     def _actualizar_pid(self) -> None:

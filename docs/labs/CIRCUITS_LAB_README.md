@@ -3,13 +3,13 @@
 > **Estado**: EN IMPLEMENTACIÓN ACTIVA — CI-0 completa (6/6), CI-1 hecha (motor DC),
 > CI-2 en curso (olas 1–16), CI-8 en curso (olas 1–4), CI-4 olas 1–13, CI-3 cerrada (olas 1–9) + TR-S-2 hecho (vista de bloques, olas 1–5),
 > CI-12.1 olas 1–4 + Nichols, error por perturbación y puente circuito->control (motor `control/`),
-> CI-12.2 olas 1–11 (compensadores; PID con curva de reacción, filtro derivativo, anti-windup y back-cálculo;
+> CI-12.2 olas 1–12 (compensadores; PID con curva de reacción, filtro derivativo, anti-windup y back-cálculo;
 > Ackermann/observador/Lyapunov; exponencial de matriz, ZOH y Tustin; errores y escalón discretos;
 > emparejamiento polo-cero con polos/ceros complejos; identificación por escalón y regresión ARX;
-> pestañas de discretización/PID en la vista Control),
+> pestañas de discretización/PID con plano z y escalón discreto en la vista Control),
 > CI-5 (SPICE import/export y contraste opcional con ngspice).  
 > **Rama oficial**: `claude/circuits-continuacion`  
-> **Suite de pruebas**: 1001/1001 pruebas de circuitos (dominio, aplicación y UI) en verde (100 %),
+> **Suite de pruebas**: 1003/1003 pruebas de circuitos (dominio, aplicación y UI) en verde (100 %),
 > más 300/300 pruebas del motor de control CI-12 (`tests/test_f8p1_control_ci12_*.py`)  
 > **Referencia académica**: Grado en Ingeniería Electrónica de Telecomunicación (UPC):
 > CCE (Componentes y Circuitos Electrónicos), AC (Análisis de Circuitos), DE (Dispositivos
@@ -714,14 +714,17 @@ Caso verificado: `ω_n = 10`, `ζ = 0,5` → `M_p = 16,30 %`, `t_p = 0,363 s`, `
   del 1.er orden discreto equivalente.
 - Pruebas: `tests/test_f8p1_control_ci12_arx.py` (9).
 
-### 2.60 Discretización y PID en la vista Control (`ui/control.py` — CI-12.2, ola 11)
+### 2.60 Discretización y PID en la vista Control (`ui/control.py` — CI-12.2, olas 11–12)
 
 - La página **`ControlPage`** pasa a tener tres pestañas: «Lugar de las raíces» (la clásica),
-  **«Discretización»** (ZOH/Tustin/MPZ del lazo `L(s) = K·N(s)/D(s)`, con `T` y `ω` de MPZ) y
-  **«PID»** (curva de reacción Z-N, filtro derivativo `N` y simulación del integrador con
-  anti-windup condicional/back-cálculo/sin él). La UI **no recalcula nada**: muestra el resultado
-  y el `ControlStatus` del motor.
-- Pruebas: `tests/test_circuits_ci12_disc_pid_ui.py` (13).
+  **«Discretización»** (ZOH/Tustin/MPZ del lazo `L(s) = K·N(s)/D(s)`, con `T` y `ω` de MPZ,
+  el veredicto de estabilidad `|z| < 1`, el **plano z** con el círculo unidad y el **escalón
+  discreto** de lazo cerrado) y **«PID»** (curva de reacción Z-N, filtro derivativo `N` y
+  simulación del integrador con anti-windup condicional/back-cálculo/sin él). La UI **no
+  recalcula nada**: muestra el resultado y el `ControlStatus` del motor.
+- Función pura nueva `pinta_plano_z` (círculo unidad en coordenadas de datos); el escalón
+  discreto reutiliza `pinta_escalon`.
+- Pruebas: `tests/test_circuits_ci12_disc_pid_ui.py` (15).
 
 ---
 
