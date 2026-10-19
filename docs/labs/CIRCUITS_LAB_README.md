@@ -3,11 +3,11 @@
 > **Estado**: EN IMPLEMENTACIÓN ACTIVA — CI-0 completa (6/6), CI-1 hecha (motor DC),
 > CI-2 en curso (olas 1–16), CI-8 en curso (olas 1–4), CI-4 olas 1–13, CI-3 cerrada (olas 1–9) + TR-S-2 hecho (vista de bloques, olas 1–5),
 > CI-12.1 olas 1–4 + Nichols, error por perturbación y puente circuito->control (motor `control/`),
-> CI-12.2 olas 1–2 (compensadores de avance/retardo; Ackermann, observador y Lyapunov),
+> CI-12.2 olas 1–3 (compensadores; Ackermann/observador/Lyapunov; exponencial de matriz, ZOH y Tustin),
 > CI-5 (SPICE import/export y contraste opcional con ngspice).  
 > **Rama oficial**: `claude/circuits-continuacion`  
 > **Suite de pruebas**: 988/988 pruebas de circuitos (dominio, aplicación y UI) en verde (100 %),
-> más 205/205 pruebas del motor de control CI-12 (`tests/test_f8p1_control_ci12_*.py`)  
+> más 224/224 pruebas del motor de control CI-12 (`tests/test_f8p1_control_ci12_*.py`)  
 > **Referencia académica**: Grado en Ingeniería Electrónica de Telecomunicación (UPC):
 > CCE (Componentes y Circuitos Electrónicos), AC (Análisis de Circuitos), DE (Dispositivos
 > Electrónicos), PSPICE (Simulación y Análisis mediante PSPICE), CA (Circuitos Analógicos),
@@ -649,6 +649,20 @@ Caso verificado: `ω_n = 10`, `ζ = 0,5` → `M_p = 16,30 %`, `t_p = 0,363 s`, `
   (`A = [[0,1],[-2,-3]]`, `Q = I` → `P = [[5/4,1/4],[1/4,1/4]]`); caso singular declarado.
 - Pruebas: `tests/test_f8p1_control_ci12_statedesign.py` (17).
 
+### 2.54 Discretización: exponencial de matriz, ZOH y Tustin (`control/discrete.py` — CI-12.2, ola 3)
+
+- **`matrix_exponential(A, t)`** (→ `e^{At}`): interpolación de Lagrange sobre los autovalores
+  reales distintos; cumple `e^{A·0} = I` y `det e^{At} = e^{tr(A) t}`. Repetidos o complejos se
+  declaran `UNSUPPORTED`.
+- **`zoh(A, B, T)`** (→ `ZohDiscretization`): `Φ = e^{AT}` y `Γ = (∫₀ᵀ e^{Aτ}dτ)·B`; dorado
+  `1/(s+1)` → `Φ = e^{−T}`, `Γ = 1 − e^{−T}`.
+- **`tustin(h, T, prewarp=…)`** (→ `TustinResult`): sustitución bilineal `s = c(z−1)/(z+1)`, con
+  prewarping `c = ω_p/tan(ω_p T/2)` que reproduce `H(jω_p)` en la rejilla; dorado `1/(s+1)`, `T=1`
+  → `(z+1)/(3z−1)`.
+- **`is_discrete_stable(den)`**: `|z| < 1` por Jury. Incluye la **corrección del signo de Jury**
+  para grado impar (`(−1)^n F(−1)`), que invertía el veredicto.
+- Pruebas: `tests/test_f8p1_control_ci12_discrete.py` (19).
+
 ---
 
 ## 3. Los Motores Compartidos del Dominio (`mna/`, `ac/`, `thevenin/`, `rf/`, `control/`)
@@ -765,6 +779,8 @@ por las fases F8. Esta sección los resume; el detalle por función vive en cada
   `obsv_rank`, `ss_eigenvalues`.
 - **`state_design.py`**: `place_poles`, `ackermann_gain`, `observer_gain`, `lyapunov`,
   `lyapunov_stability` (`LyapunovResult`) — realimentación de estado, observador y Lyapunov.
+- **`discrete.py`**: `matrix_exponential`, `zoh` (`ZohDiscretization`), `tustin` (`TustinResult`),
+  `is_discrete_stable` — exponencial de matriz, ZOH, bilineal y Jury.
 - **`report.py`**: `ControlDocument`, `dumps`, `loads`, `compare`, `replay`.
 
 ### 3.7 Explicabilidad: `domain/execution/`

@@ -1,14 +1,15 @@
-# Gate: CI-12.2 olas 1–2 — Compensadores y realimentación de estado / Lyapunov
+# Gate: CI-12.2 olas 1–3 — Compensadores, estado/Lyapunov y discretización
 
 Fecha: 2026-10-19 · Spec: `docs/labs/CIRCUITS_LAB.md` §13.3.7 (CI-CT-08),
-§13.3.8 (CI-CT-11/12), §21.2.2 (CI-12.2) · Código:
+§13.3.8 (CI-CT-10/11/12), §13.3.9 (CI-CT-13), §21.2.2 (CI-12.2) · Código:
 `src/academic_core/domain/engineering/control/compensators.py`,
-`state_design.py` (nuevos) y `__init__.py`.
+`state_design.py`, `discrete.py` (nuevos) y `__init__.py` (+ corrección de
+`stability.jury_of_poly`).
 
 Primeras olas de `CI-12.2` («Compensación, PID, estado, Ackermann, Lyapunov, ZOH»).
-Ola 1: diseño de los compensadores de primer orden de §13.3.7. Ola 2: realimentación
-de estado por Ackermann y por igualación de coeficientes, observador por dualidad y
-ecuación de Lyapunov. Todo con aritmética exacta (`Fraction`/`Decimal`).
+Ola 1: compensadores de primer orden de §13.3.7. Ola 2: realimentación de estado
+(Ackermann y coeficientes), observador y Lyapunov. Ola 3: exponencial de matriz,
+ZOH y Tustin. Todo con aritmética exacta (`Fraction`/`Decimal`).
 
 ## 1. Veredicto
 
@@ -106,3 +107,46 @@ Código: `src/academic_core/domain/engineering/control/state_design.py` (nuevo).
 `tests/test_f8p1_control_ci12_compensators.py` (22) y `tests/test_f8p1_control_ci12_statedesign.py`
 (17). Verde: **39/39** (0 fallos, 0 errores, 0 skips). Sin regresiones: `test_f8p1_control.py`
 (51/51) y el resto del motor `control/` siguen verdes.
+
+## 7. Ola 3 — exponencial de matriz, ZOH y Tustin
+
+Código: `src/academic_core/domain/engineering/control/discrete.py` (nuevo).
+
+### Veredicto
+
+| Criterio | Estado | Cómo se comprueba |
+|---|---|---|
+| `e^{At}` por interpolación de Lagrange (autovalores reales distintos) | ✅ | `test_f8p1_control_ci12_discrete.py` (`matrix_exponential`) |
+| `e^{A·0} = I` | ✅ | idem |
+| `det e^{At} = e^{tr(A) t}` | ✅ | idem |
+| Autovalores repetidos o complejos → declarados `UNSUPPORTED` | ✅ | idem |
+| ZOH `Φ = e^{AT}`, `Γ = (∫₀ᵀ e^{Aτ}dτ)·B` | ✅ | idem (`zoh`) |
+| Dorado `1/(s+1)` → `Φ = e^{−T}`, `Γ = 1 − e^{−T}` | ✅ | idem |
+| Polos discretos `z = e^{λT}` | ✅ | idem (2.º orden `1/((s+1)(s+2))`) |
+| Tustin `s = c(z−1)/(z+1)` y prewarping `c = ω_p/tan(ω_p T/2)` | ✅ | idem (`tustin`) |
+| Dorado `1/(s+1)`, `T=1` → `(z+1)/(3z−1)` | ✅ | idem |
+| Prewarping reproduce `H(jω_p)` en la rejilla (`z = e^{jω_p T}`) | ✅ | idem (módulo y fase) |
+| Estabilidad discreta `\|z\| < 1` por Jury | ✅ | idem (`is_discrete_stable`) |
+| Sin `float` en el dominio | ✅ | pruebas AST del módulo y del fichero de pruebas |
+
+**19 pruebas nuevas**: `tests/test_f8p1_control_ci12_discrete.py`, 19/19 en verde.
+
+### Corrección en `stability.jury_of_poly`
+
+La condición de Jury `(−1)^n F(−1) > 0` se calculaba como `F(−1)` (sin el factor
+`(−1)^n`), lo que **invertía el veredicto para grado impar**. La estabilidad discreta de la
+ola 3 (`3z−1`, grado 1) lo destapó. Corregido a `Σᵢ (−1)^i cᵢ` (idéntico para grado par,
+correcto para impar); se añade la regresión de grado impar y las 22 pruebas de Routh/Jury
+siguen verdes.
+
+### Qué **no** entra (aún)
+
+- **Emparejamiento polo-cero** y errores en régimen permanente discretos: ola siguiente.
+- **Identificación por escalón y ARX (CI-CT-14)**: ola siguiente.
+- **`e^{At}` con autovalores repetidos o complejos**: declarado (`UNSUPPORTED`), no se adivina.
+
+## 8. Pruebas (CI-12.2 olas 1–3)
+
+`tests/test_f8p1_control_ci12_compensators.py` (22), `…_statedesign.py` (17) y
+`…_discrete.py` (19). Verde: **58/58** (0 fallos, 0 errores, 0 skips). Sin regresiones:
+`test_f8p1_control.py` (51/51), Routh/Jury y el resto del motor `control/` siguen verdes.

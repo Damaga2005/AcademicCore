@@ -976,8 +976,9 @@ def jury_of_poly(poly: Polynomial) -> JuryResult:
     f_one = sum(coeffs)
     conditions.append("F(1) = " + str(f_one) + " > 0")
     ok = ok and f_one > 0
-    signed_filter = [(-1) ** (n - i) * c for i, c in enumerate(coeffs)]
-    f_neg = sum(signed_filter)
+    # The Jury condition is (-1)^n F(-1) > 0; with c_i multiplying z^{n-i}
+    # this equals sum_i (-1)^i c_i (F(-1) alone has the wrong sign for odd n).
+    f_neg = sum(((-1) ** i) * c for i, c in enumerate(coeffs))
     conditions.append("(-1)^n F(-1) = " + str(f_neg) + " > 0")
     ok = ok and f_neg > 0
     conditions.append("|a_n| = " + str(abs(coeffs[-1])) + " < a_0 = "

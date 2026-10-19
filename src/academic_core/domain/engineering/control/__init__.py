@@ -5,6 +5,14 @@ from academic_core.domain.engineering.control.compensators import (
     lag_compensator,
     lead_compensator,
 )
+from academic_core.domain.engineering.control.discrete import (
+    TustinResult,
+    ZohDiscretization,
+    is_discrete_stable,
+    matrix_exponential,
+    tustin,
+    zoh,
+)
 from academic_core.domain.engineering.control.errors import ControlError, ControlStatus
 from academic_core.domain.engineering.control.locus import (
     LocusStep,
@@ -201,6 +209,12 @@ __all__ = [
     "lyapunov",
     "lyapunov_stability",
     "LyapunovResult",
+    "matrix_exponential",
+    "zoh",
+    "ZohDiscretization",
+    "tustin",
+    "TustinResult",
+    "is_discrete_stable",
     "decimal_exp",
     "decimal_ln",
     "step_response",

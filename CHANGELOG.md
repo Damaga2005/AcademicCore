@@ -1,5 +1,19 @@
 # Changelog
 
+## 2026-10-19 — CI-12.2 ola 3: exponencial de matriz, ZOH, Tustin y Jury (fix)
+
+Tercera ola de `CI-12.2` (§13.3.8-9, CI-CT-10/13). Exacto, sin `float`.
+
+- **`control/discrete.py`** (nuevo): `matrix_exponential(A, t)` (`e^{At}` por interpolación de
+  Lagrange; `e^{A·0}=I`, `det e^{At}=e^{tr(A)t}`), `zoh(A, B, T)` (`Φ=e^{AT}`, `Γ=(∫₀ᵀe^{Aτ}dτ)B`;
+  dorado `1/(s+1)` → `Φ=e^{−T}`, `Γ=1−e^{−T}`) y `tustin(h, T, prewarp)` (`s=c(z−1)/(z+1)`;
+  dorado `1/(s+1)`, `T=1` → `(z+1)/(3z−1)`, prewarping reproduce `H(jω_p)`). `is_discrete_stable`
+  decide `|z|<1` por Jury.
+- **Fix en `stability.jury_of_poly`**: la condición `(−1)^n F(−1)>0` se calculaba como `F(−1)`,
+  invirtiendo el veredicto para **grado impar**; corregida a `Σᵢ(−1)^i cᵢ`. Regresión de grado
+  impar añadida; Routh/Jury (22) siguen verdes.
+- Pruebas: `tests/test_f8p1_control_ci12_discrete.py` (19), sin regresiones en el motor `control/`.
+
 ## 2026-10-19 — CI-12.2 ola 2: realimentación de estado, observador y Lyapunov
 
 Segunda ola de `CI-12.2` (§13.3.8, CI-CT-11/12). Exacto sobre `Fraction`, sin `float`.
