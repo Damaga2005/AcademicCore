@@ -59,10 +59,7 @@ from academic_core.domain.engineering.control.identification import (
 from academic_core.domain.engineering.control.canonical import (
     controllable_canonical_form, modal_canonical_form, observable_canonical_form,
 )
-from academic_core.domain.engineering.control.jet import (
-    jet_add, jet_const, jet_cos, jet_exp, jet_log1p, jet_sin, jet_tan, jet_var,
-    linearize_jets,
-)
+from academic_core.domain.engineering.control.symbolic import linearize_expresion
 from academic_core.domain.engineering.control.kalman import (
     hidden_modes,
     kalman_decomposition,
@@ -952,8 +949,9 @@ class ControlPage(QWidget):
         # Datos de la linealización (una o dos variables, polinomios racionales).
         self._campos_nl = {}
         fila_nl = QHBoxLayout()
-        for etiqueta, predeterminado, ancho in (("N", "1 0 0", 110),
-                                               ("D", "1 0 1", 110),
+        for etiqueta, predeterminado, ancho in (("E", "sen(x)", 130),
+                                               ("N", "1 0 0", 100),
+                                               ("D", "1 0 1", 100),
                                                ("x0", "1", 60),
                                                ("u0", "1", 60)):
             lab = QLabel(etiqueta)
@@ -966,14 +964,8 @@ class ControlPage(QWidget):
         self.nl_tipo = QComboBox()
         self.nl_tipo.setAccessibleName("Tipo de no linealidad")
         self.nl_tipo.addItem("Racional (N/D)", "racional")
-        self.nl_tipo.addItem("Trascendental (serie)", "trascendental")
-        self.nl_funcion = QComboBox()
-        self.nl_funcion.setAccessibleName("Función trascendental")
-        for etiqueta, clave in (("sin", "sin"), ("cos", "cos"), ("exp", "exp"),
-                                ("tan", "tan"), ("log(1+t)", "log1p")):
-            self.nl_funcion.addItem(etiqueta, clave)
+        self.nl_tipo.addItem("Expresión exacta", "expresion")
         fila_nl.addWidget(self.nl_tipo)
-        fila_nl.addWidget(self.nl_funcion)
         fila_nl.addStretch(1)
         caja.addLayout(fila_nl)
 
@@ -1539,31 +1531,25 @@ class ControlPage(QWidget):
     def _linealizacion_del_motor(self):
         """Linealiza la no linealidad que declara la pestaña.
 
-        Con ``x0`` vacío es una no linealidad **estática** ``y = f(u)`` (se
-        devuelve la ganancia ``df/du``); con ``x0`` es **dinámica**
-        ``ẋ = f(x, u)`` de un estado, con ``N`` y ``D`` como matrices
-        ``[i][j] = coef de x^i·u^j``.  Con el tipo «Trascendental» la función
-        se toma de su **serie de Taylor** (``sin``, ``cos``, ``exp``, ``tan``,
-        ``log(1+t)``), exacta donde su argumento se anula.
+        Con el tipo «Racional» la no linealidad es ``N/D`` (polinomios
+        racionales) y la linealización es la del motor exacto; con el tipo
+        «Expresión exacta» es una expresión del motor simbólico (``sen(x)``,
+        ``-x+u^2``…) y la respuesta son **expresiones exactas** (``cos(1)``), no
+        decimales.
         """
         n_txt = self._campos_nl["N"][1].text().strip()
         d_txt = self._campos_nl["D"][1].text().strip()
+        e_txt = self._campos_nl["E"][1].text().strip()
         x0_txt = self._campos_nl["x0"][1].text().strip()
         u0_txt = self._campos_nl["u0"][1].text().strip()
-        if self.nl_tipo.currentData() == "trascendental":
+        if self.nl_tipo.currentData() == "expresion":
+            if not e_txt:
+                raise ControlError(ControlStatus.INVALID, "E requerido")
             if not x0_txt:
                 raise ControlError(ControlStatus.INVALID, "x0 requerido")
             x0 = _parse_lista(x0_txt)
-            u0 = _parse_lista(u0_txt) if u0_txt else []
-            if len(x0) != 1:
-                raise ControlError(ControlStatus.INVALID,
-                                   "esta vista admite un solo estado")
-            # El argumento fiel es x0 + δx; la serie es exacta donde se anula.
-            argumento = jet_add(jet_const(x0[0]), jet_var(0))
-            funciones = {"sin": jet_sin, "cos": jet_cos, "exp": jet_exp,
-                         "tan": jet_tan, "log1p": jet_log1p}
-            serie = funciones[self.nl_funcion.currentData()](argumento)
-            return linearize_jets([serie], x0, u0)
+            u0 = _parse_lista(u0_txt) if u0_txt else [Decimal(0)]
+            return linearize_expresion([e_txt], x0, u0)
         if not n_txt:
             raise ControlError(ControlStatus.INVALID, "N requerido")
         if not u0_txt:
@@ -1618,14 +1604,21 @@ class ControlPage(QWidget):
             lab.setVisible(visible)
             campo.setVisible(visible)
         self.nl_tipo.setVisible(metodo == "lineal")
-        trascendental = (metodo == "lineal"
-                         and self.nl_tipo.currentData() == "trascendental")
-        self.nl_funcion.setVisible(trascendental)
-        racional = (metodo == "lineal" and not trascendental)
+        expresion = (metodo == "lineal"
+                     and self.nl_tipo.currentData() == "expresion")
+        racional = (metodo == "lineal" and not expresion)
+        for etiqueta in ("E",):
+            lab, campo = self._campos_nl[etiqueta]
+            lab.setVisible(expresion)
+            campo.setVisible(expresion)
         for etiqueta in ("N", "D"):
             lab, campo = self._campos_nl[etiqueta]
             lab.setVisible(racional)
             campo.setVisible(racional)
+        for etiqueta in ("x0", "u0"):
+            lab, campo = self._campos_nl[etiqueta]
+            lab.setVisible(metodo == "lineal")
+            campo.setVisible(metodo == "lineal")
         self.lienzo_fases.setVisible(metodo == "clasif")
         self.lienzo_fases.set_pintor(None)
         usa_polos = metodo in ("place", "ackermann", "observer", "integral")

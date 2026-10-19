@@ -1,5 +1,29 @@
 # Changelog
 
+## 2026-10-19 — CI-12.2 (segunda tanda, ola 30): la linealización simbólica exacta (motor de `mathlab`)
+
+- **Búsqueda en el repo antes de escribir**: el motor simbólico de `mathlab` ya sabía esto.
+  `mvexpr` trae el parser de expresiones y guarda las trascendentales como **expresiones exactas**
+  (`sen(1)` no es un decimal, es el valor exacto) y `derive_mv` trae las derivadas exactas. Con eso la
+  linealización trascendental deja de declarar «solo en el centro de la serie» y es exacta en
+  **cualquier** punto.
+- Nuevo `control/symbolic.py`: `linearize_expresion(expresiones, x0, u0, variables_estado,
+  variables_entrada)` → `SymbolicLinearization` con `A = ∂f/∂x`, `B = ∂f/∂u` y `f(x₀, u₀)` como
+  expresiones exactas (`cos(1)`, `sen(1)`, `1/2·sen(3)`) o como número racional cuando lo hay; y
+  `linearize_taylor(...)`, la misma linealización por series de Taylor exactas
+  (`mathlab.serie_formal`) expandidas en el punto.
+- **Se borra `control/jet.py`**, escrito a mano en la ola 27: duplicaba el álgebra de series que
+  `mathlab.serie_formal` ya tenía, y con menos alcance.
+- La vista Control: el tipo «Expresión exacta» de la linealización (campo «E») da `A = cos(1)` y
+  `f = sen(1)` en la pantalla, sin redondear.
+- Pruebas: `tests/test_f8p1_control_ci12_canonical.py` (25) y
+  `tests/test_circuits_ci12_disc_pid_ui.py` (45). Motor CI-12: **388/388** (439/439 con
+  `test_f8p1_control.py`).
+- **Guard P-035 afinado**: «no second engine» buscaba el substring `jacobi` y saltaba con la palabra
+  española «jacobiano» (la matriz de derivadas parciales). Ahora busca **palabra suelta**
+  (`\bjacobi\b`): sigue detectando un `def jacobi(...)` o un `import jacobi`, y no confunde un
+  nombre matemático con un segundo motor.
+
 ## 2026-10-19 — CI-12.2 (segunda tanda, ola 29): los números algebraicos de `mathlab` en el motor de control
 
 - **Reutilización, no duplicación**: el repo ya tenía el motor de números algebraicos

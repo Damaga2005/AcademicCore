@@ -530,25 +530,28 @@ def test_estado_modos_ocultos_coinciden_con_el_dominio(pagina):
     assert "detectable: sí" in pagina.est_salida.toPlainText()
 
 
-def test_estado_linealizacion_trascendental(pagina):
+def test_estado_linealizacion_expresion_exacta(pagina):
     pagina.est_metodo.setCurrentIndex(7)          # Linealización
     pagina.est_metodo.currentIndexChanged.emit(7)
-    pagina.nl_tipo.setCurrentIndex(1)             # Trascendental
+    pagina.nl_tipo.setCurrentIndex(1)             # Expresión exacta
     pagina.nl_tipo.currentIndexChanged.emit(1)
-    pagina._campos_nl["x0"][1].setText("0")
+    pagina._campos_nl["E"][1].setText("sen(x)")
+    pagina._campos_nl["x0"][1].setText("1")
     pagina._campos_nl["u0"][1].setText("0")
     pagina._actualizar_estado()
     res = pagina.ultimo_linealizacion
     assert res is not None
-    assert res.a == ((D(1),),)                    # sin'(0) = 1
+    assert res.a == (("cos(1)",),)                 # exacto, no un decimal
+    assert res.values == ("sen(1)",)
     texto = pagina.est_salida.toPlainText()
-    assert "A = 1" in texto
+    assert "A = cos(1)" in texto
+    assert "sen(1)" in texto
 
-    # Fuera del origen la serie no es exacta: el motor lo declara.
-    pagina._campos_nl["x0"][1].setText("1")
+    # Una expresión que no se analiza se declara.
+    pagina._campos_nl["E"][1].setText("sen(")
     pagina._actualizar_estado()
     assert pagina.ultimo_linealizacion is None
-    assert "unsupported" in pagina.est_salida.toPlainText().lower()
+    assert "invalid" in pagina.est_salida.toPlainText().lower()
 
 
 # ---------------------------------------------------------------------------

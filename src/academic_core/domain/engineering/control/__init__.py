@@ -60,25 +60,6 @@ from academic_core.domain.engineering.control.canonical import (
     modal_canonical_form,
     observable_canonical_form,
 )
-from academic_core.domain.engineering.control.jet import (
-    Jet,
-    jet_add,
-    jet_const,
-    jet_cos,
-    jet_div,
-    jet_exp,
-    jet_inv,
-    jet_linear,
-    jet_log1p,
-    jet_mul,
-    jet_pow,
-    jet_sin,
-    jet_sub,
-    jet_tan,
-    jet_value_grad,
-    jet_var,
-    linearize_jets,
-)
 from academic_core.domain.engineering.control.kalman import (
     HiddenModes,
     KalmanDecomposition,
@@ -180,6 +161,11 @@ from academic_core.domain.engineering.control.statespace import (
     ss_eigenvalues,
     ss_to_tf,
     tf_to_ss,
+)
+from academic_core.domain.engineering.control.symbolic import (
+    SymbolicLinearization,
+    linearize_expresion,
+    linearize_taylor,
 )
 from academic_core.domain.engineering.control.steady_state import (
     DisturbanceError,
@@ -320,6 +306,9 @@ __all__ = [
     "jet_tan",
     "jet_log1p",
     "jet_value_grad",
+    "SymbolicLinearization",
+    "linearize_expresion",
+    "linearize_taylor",
     "place_poles",
     "ackermann_gain",
     "integral_action",

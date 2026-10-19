@@ -24,7 +24,6 @@ from pathlib import Path
 import pytest
 
 from academic_core.domain.engineering.control import canonical as CA
-from academic_core.domain.engineering.control import jet as JT
 from academic_core.domain.engineering.control.errors import ControlError, ControlStatus
 from academic_core.domain.engineering.control.kalman import hidden_modes
 from academic_core.domain.engineering.control.statespace import make_statespace
@@ -33,8 +32,8 @@ D = Decimal
 F = Fraction
 CANONICAL_MODULE = (Path(__file__).resolve().parents[1] / "src" / "academic_core"
                      / "domain" / "engineering" / "control" / "canonical.py")
-JET_MODULE = (Path(__file__).resolve().parents[1] / "src" / "academic_core"
-              / "domain" / "engineering" / "control" / "jet.py")
+SYMBOLIC_MODULE = (Path(__file__).resolve().parents[1] / "src" / "academic_core"
+                   / "domain" / "engineering" / "control" / "symbolic.py")
 
 
 def _ss(a, b, c):
@@ -167,58 +166,51 @@ class TestHiddenModes:
 # CI-CT-12: series de Taylor exactas (jets)
 # --------------------------------------------------------------------------
 
-class TestJets:
-    def test_sin_cos_exp_at_the_origin(self):
-        assert JT.linearize_jets([JT.jet_sin(JT.jet_var(0))], [F(0)], [F(0)]).a == ((F(1),),)
-        assert JT.linearize_jets([JT.jet_cos(JT.jet_var(0))], [F(0)], [F(0)]).a == ((F(0),),)
-        assert JT.linearize_jets([JT.jet_exp(JT.jet_var(0))], [F(0)], [F(0)]).a == ((F(1),),)
-        assert JT.linearize_jets([JT.jet_log1p(JT.jet_var(0))], [F(0)], [F(0)]).a == ((F(1),),)
-        assert JT.linearize_jets([JT.jet_tan(JT.jet_var(0))], [F(0)], [F(0)]).a == ((F(1),),)
+class TestSymbolic:
+    """Linealización con el motor simbólico de mathlab (expresiones exactas)."""
+
+    def test_sen_at_a_point_is_exact(self):
+        from academic_core.domain.engineering.control.symbolic import linearize_expresion
+        res = linearize_expresion(["sen(x)"], [F(1)], [F(0)])
+        assert res.a == (("cos(1)",),)
+        assert res.values == ("sen(1)",)
+
+    def test_rational_expression_gives_the_number(self):
+        from academic_core.domain.engineering.control.symbolic import linearize_expresion
+        res = linearize_expresion(["x^2"], [F(2)], [F(0)])
+        assert res.a == (("4",),)
+        assert res.numeric == ((F(4), F(0)),)
 
     def test_pendulum_small_angle(self):
-        eqs = [JT.jet_var(1), JT.jet_scale(JT.jet_sin(JT.jet_var(0)), F(-1))]
-        res = JT.linearize_jets(eqs, [F(0), F(0)], [F(0)])
-        assert res.a == ((F(0), F(1)), (F(-1), F(0)))
-        assert res.equilibrium is True
+        from academic_core.domain.engineering.control.symbolic import linearize_expresion
+        res = linearize_expresion(["x2", "-sen(x1)"], [F(0), F(0)], [F(0)],
+                                  variables_estado=("x1", "x2"),
+                                  variables_entrada=("u",))
+        assert res.a == (("0", "1"), ("-cos(0)", "0"))
 
-    def test_argument_that_does_not_vanish_is_declared(self):
-        argumento = JT.jet_add(JT.jet_var(0), JT.jet_const(F(1)))
+    def test_input_derivative(self):
+        from academic_core.domain.engineering.control.symbolic import linearize_expresion
+        res = linearize_expresion(["-x+u^2"], [F(1)], [F(3)])
+        assert res.a == (("-1",),)
+        assert res.b == (("6",),)
+        assert res.values == ("8",)
+
+    def test_expression_that_does_not_parse_is_declared(self):
+        from academic_core.domain.engineering.control.symbolic import linearize_expresion
         with pytest.raises(ControlError) as exc:
-            JT.jet_sin(argumento)
-        assert exc.value.status == ControlStatus.UNSUPPORTED
+            linearize_expresion(["sen("], [F(0)], [F(0)])
+        assert exc.value.status == ControlStatus.INVALID
 
-    def test_algebra(self):
-        # (1 + x^2) * x  ->  valor 0, derivada 1
-        producto = JT.jet_mul(JT.jet_add(JT.jet_const(F(1)),
-                                         JT.jet_pow(JT.jet_var(0), 2)),
-                              JT.jet_var(0))
-        valor, gradiente = JT.jet_value_grad(producto, 1)
-        assert valor == F(0)
-        assert gradiente == (F(1),)
-
-    def test_inverse_series(self):
-        # 1 / (1 + x)  ->  derivada -1 en el origen
-        inversa = JT.jet_inv(JT.jet_add(JT.jet_const(F(1)), JT.jet_var(0)))
-        valor, gradiente = JT.jet_value_grad(inversa, 1)
-        assert valor == F(1)
-        assert gradiente == (F(-1),)
-
-    def test_multivariate(self):
-        # f(x1, u) = x1 * u  ->  en el punto (2; 3): d/dx1 = 3, d/du = 2
-        producto = JT.jet_mul(
-            JT.jet_add(JT.jet_const(F(2)), JT.jet_var(0)),
-            JT.jet_add(JT.jet_const(F(3)), JT.jet_var(1)))
-        res = JT.linearize_jets([producto], [F(2)], [F(3)])
-        assert res.a == ((F(3),),)
-        assert res.b == ((F(2),),)
-
-    def test_rejects_non_jet(self):
-        with pytest.raises(ControlError):
-            JT.linearize_jets(["nope"], [F(0)], [F(0)])
+    def test_taylor_path(self):
+        from academic_core.domain.engineering.control.symbolic import linearize_taylor
+        res = linearize_taylor(["x^2"], [F(2)], [F(0)])
+        assert res.a == (("4",),)
+        assert res.values == ("4",)
 
     def test_rejects_empty_equations(self):
+        from academic_core.domain.engineering.control.symbolic import linearize_expresion
         with pytest.raises(ControlError):
-            JT.linearize_jets([], [F(0)], [F(0)])
+            linearize_expresion([], [F(0)], [F(0)])
 
 
 # --------------------------------------------------------------------------
@@ -240,7 +232,7 @@ def _float_violations(path: Path) -> list:
 class TestExactness:
     def test_modules_no_float(self):
         assert _float_violations(CANONICAL_MODULE) == []
-        assert _float_violations(JET_MODULE) == []
+        assert _float_violations(SYMBOLIC_MODULE) == []
 
     def test_test_file_no_float(self):
         assert _float_violations(Path(__file__)) == []
@@ -253,5 +245,5 @@ class TestExports:
         assert CT.observable_canonical_form is CA.observable_canonical_form
         assert CT.modal_canonical_form is CA.modal_canonical_form
         assert CT.hidden_modes is hidden_modes
-        assert CT.linearize_jets is JT.linearize_jets
-        assert CT.Jet is JT.Jet
+        assert CT.linearize_expresion is not None
+        assert CT.SymbolicLinearization is not None

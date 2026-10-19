@@ -257,18 +257,66 @@ por par complejo). Dorado: `A = [[0,1],[-1,-1]]` → polos exactos
 
 **1 prueba nueva** (26 en total): `tests/test_f8p1_control_ci12_canonical.py`, 26/26 en verde.
 
-## 12. Pruebas (CI-12.2, olas 21–29)
+## 12. Ola 30 — la linealización simbólica exacta (motor de `mathlab`)
+
+Código: `src/academic_core/domain/engineering/control/symbolic.py` (nuevo).
+
+Búsqueda en el repo antes de escribir: el motor simbólico de `mathlab` ya sabia
+esto. `mvexpr` trae el **parser** de expresiones y guarda las trascendentales
+como **expresiones exactas** (`sen(1)` no es un decimal: es el valor exacto), y
+`derive_mv` trae las derivadas exactas. Así que la linealización trascendental
+deja de declarar «solo en el centro de la serie» y es exacta en **cualquier**
+punto:
+
+* `linearize_expresion(expresiones, x0, u0, variables_estado, variables_entrada)`
+  → `SymbolicLinearization`: `A = ∂f/∂x`, `B = ∂f/∂u` y `f(x₀, u₀)` como
+  **expresiones exactas** (`cos(1)`, `sen(1)`, `1/2·sen(3)`) o como número
+  racional cuando lo hay.
+* `linearize_taylor(...)` → la misma linealización por **series de Taylor
+  exactas** (`mathlab.serie_formal`), expandidas en el punto de operación.
+
+Dorado: `sen(x)` en `x = 1` → `A = cos(1)` y `f = sen(1)` (exactos, no
+aproximados); `-x + u²` en `(1; 3)` → `A = −1`, `B = 6`, `f = 8`; el péndulo
+`ẋ1 = x2`, `ẋ2 = −sen(x1)` → `A = [[0, 1], [−cos(x1), 0]]`.
+
+**El módulo `control/jet.py`, escrito a mano en la ola 27, se borra**: duplicaba
+el álgebra de series que `mathlab.serie_formal` ya tenía, y con menos alcance.
+
+### Veredicto
+
+| Criterio | Estado | Cómo se comprueba |
+|---|---|---|
+| `sen(x)` en `x = 1` → `A = cos(1)`, `f = sen(1)` (exacto) | ✅ | `test_f8p1_control_ci12_canonical.py` |
+| Expresión racional → el número, con su valor racional | ✅ | idem |
+| Derivada respecto a la entrada | ✅ | idem |
+| Camino por series de Taylor | ✅ | idem |
+| Expresión que no se analiza → `INVALID` | ✅ | idem |
+
+**25 en total**: `tests/test_f8p1_control_ci12_canonical.py`, 25/25 en verde.
+
+## 13. Pruebas (CI-12.2, olas 21–30)
 
 `tests/test_f8p1_control_ci12_nonlinear.py` (21), `…_kalman.py` (12),
-`…_statedesign.py` (25), `…_canonical.py` (26) y
-`tests/test_circuits_ci12_disc_pid_ui.py` (45). Verde: **84/84** en el dominio
-nuevo y **45/45** en la UI, sin regresiones (motor CI-12: **389/389**; con
-`test_f8p1_control.py`, **440/440**).
+`…_statedesign.py` (25), `…_canonical.py` (25) y
+`tests/test_circuits_ci12_disc_pid_ui.py` (45). Verde: **83/83** en el dominio
+nuevo y **45/45** en la UI, sin regresiones (motor CI-12: **388/388**; con
+`test_f8p1_control.py`, **439/439**).
 
-## 13. Lo que queda abierto
+## 14. Política de reutilización
 
-La linealización cubre lo racional exacto y las trascendentales en el centro de
-su serie; quedan las trascendentales en un punto genérico (harían falta
-números algebraicos **transcendentes**, no algebraicos), las formas de Kalman
-canónicas como modelos alternativos y la observabilidad con autocancelación más
-allá del veredicto de detectabilidad.
+Al cerrar esta puerta queda escrito el criterio que se aplicó en las olas 25–30
+y que se sigue: **antes de escribir aritmética nueva en el dominio `control/`,
+se busca en los módulos de `mathlab`** (`algebraico.py`, `algebra.py`,
+`serie_formal.py`, `mvexpr.py`, `derive_mv.py`, `raices.py`, `taylor_lagrange.py`,
+`lineal.py`) y en `domain/engineering/math/`; si ya existe, se **reutiliza**, y
+si no, se declara el hueco. Así se avoided duplicar el motor de números
+algebraicos, el de series formales y el simbólico, que ya estaban certificados.
+
+## 15. Lo que queda abierto
+
+La linealización cubre lo racional exacto y **cualquier** expresión del motor
+simbólico (con sus transcendendentales exactas); quedan las formas de Kalman
+canónicas como modelos alternativos al lado de la descomposición, la
+observabilidad con autocancelación más allá del veredicto de detectabilidad y
+la linealización de un sistema cuya no linealidad no se pueda escribir como
+expresión del motor.

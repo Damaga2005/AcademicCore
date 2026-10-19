@@ -15,8 +15,8 @@
 > (dominio, aplicación y UI) en verde (100 %); con la selección amplia
 > `pytest tests/ -k circuits` son **1223/1223** (añade `test_mathlab_circuits_ci0.py`,
 > semiconductores y demás),  
-> más 389/389 pruebas del motor de control CI-12 (`tests/test_f8p1_control_ci12_*.py`),
-> que con `test_f8p1_control.py` (CI-12.1) suman 440/440  
+> más 388/388 pruebas del motor de control CI-12 (`tests/test_f8p1_control_ci12_*.py`),
+> que con `test_f8p1_control.py` (CI-12.1) suman 439/439  
 > **Referencia académica**: Grado en Ingeniería Electrónica de Telecomunicación (UPC):
 > CCE (Componentes y Circuitos Electrónicos), AC (Análisis de Circuitos), DE (Dispositivos
 > Electrónicos), PSPICE (Simulación y Análisis mediante PSPICE), CA (Circuitos Analógicos),
@@ -804,9 +804,11 @@ Caso verificado: `ω_n = 10`, `ζ = 0,5` → `M_p = 16,30 %`, `t_p = 0,363 s`, `
 - **Modos ocultos y detectabilidad** (`control/kalman.py`): `hidden_modes(ss)` → `HiddenModes` con
   los modos ocultos (subespacios «cu» + «uu»), su polinomio característico exacto, el veredicto de
   Routh y si el sistema es detectable (si la autocancelación es inofensiva).
-- **Linealización trascendental** (`control/jet.py`): series de Taylor exactas en los incrementos
-  del punto de operación, con `sin`, `cos`, `tan`, `exp` y `log(1+t)` y álgebra de series. La serie
-  es exacta donde su argumento se anula; en otro punto el motor declara `UNSUPPORTED`.
+- **Linealización trascendental** (`control/symbolic.py`): el motor simbólico de `mathlab`
+  (`mvexpr` con su parser y sus trascendentales **exactas**, `derive_mv` con las derivadas y
+  `serie_formal` con las series) linealiza `ẋ = f(x, u)` en **cualquier** punto: `A = ∂f/∂x` y
+  `B = ∂f/∂u` salen como expresiones exactas (`cos(1)`, `sen(1)`) o como número racional cuando lo
+  hay. `linearize_expresion` y `linearize_taylor` → `SymbolicLinearization`.
 - En la vista Control: los métodos «Formas canónicas» y «Modos ocultos» y el tipo
   «Trascendental» de la linealización, en la pestaña **«Estado»**.
 - Pruebas: `tests/test_f8p1_control_ci12_canonical.py` (25) y
@@ -948,8 +950,9 @@ por las fases F8. Esta sección los resume; el detalle por función vive en cada
   modelo en forma de Kalman; `hidden_modes` (`HiddenModes`) — modos ocultos y detectabilidad.
 - **`canonical.py`**: `controllable_canonical_form`, `observable_canonical_form`,
   `modal_canonical_form` (`CanonicalForm`) — formas canónicas de estado.
-- **`jet.py`**: `Jet`, `linearize_jets` y las series `jet_sin`/`jet_cos`/`jet_tan`/`jet_exp`/
-  `jet_log1p` — linealización trascendental exacta.
+- **`jet.py`**: (retirado; lo sustituye el motor simbólico de `mathlab`).
+- **`symbolic.py`**: `linearize_expresion`, `linearize_taylor` (`SymbolicLinearization`) — linealización
+  con el motor simbólico exacto de `mathlab`.
 - **`report.py`**: `ControlDocument`, `dumps`, `loads`, `compare`, `replay`.
 
 ### 3.7 Explicabilidad: `domain/execution/`
