@@ -18,6 +18,14 @@ flotante, es UI; el dominio no), ``mapea`` como transformación de coordenadas
 comprobable sin pintar, y un pequeño ``QWidget`` por lienzo. La página
 ``ControlPage`` ata el deslizador de ``K`` a las cuatro vistas —plano s,
 escalón, Bode y Nyquist— para que todas se muevan con la misma ganancia.
+
+Junto a esa vista clásica, la página lleva cinco pestañas más que muestran
+otros tantos resultados del motor tal cual: «Compensación» (adelanto, atraso y
+su serie, con el Bode del compensador), «Estado» (colocación de polos,
+Ackermann, observador y Lyapunov), «Discretización» (ZOH/Tustin/MPZ, con el
+plano z y el escalón discreto), «PID» (curva de reacción, filtro derivativo y
+anti-windup) e «Identificación» (escalón de 1.er/2.º orden y ARX). Ninguna
+recalcula: llama al dominio y enseña su ``ControlStatus``.
 """
 
 from __future__ import annotations
@@ -52,6 +60,9 @@ from academic_core.domain.engineering.control.pid import (
     pid_with_derivative_filter, simulate_pid, ziegler_nichols_reaction,
 )
 from academic_core.domain.engineering.control.stability import routh_of_tf
+from academic_core.domain.engineering.control.state_design import (
+    ackermann_gain, lyapunov, lyapunov_stability, observer_gain, place_poles,
+)
 from academic_core.domain.engineering.control.statespace import (
     make_statespace, ss_to_tf, tf_to_ss,
 )
@@ -166,6 +177,50 @@ def _parse_pares(texto):
             raise ControlError(ControlStatus.INVALID,
                                "línea " + str(numero) + ": número no válido")
     return pares
+
+
+def _parse_matriz(texto):
+    """Lee una matriz de ``Decimal`` (filas por salto de línea o ``;``).
+
+    Los elementos van separados por espacios o comas; los decimales, con ``.``.
+    Ignora líneas vacías y comentarios (``#``). Lanza ``INVALID`` si no es
+    rectangular o si un elemento no es numérico.
+    """
+    filas = []
+    for raw in str(texto).splitlines():
+        linea = raw.strip()
+        if not linea or linea.startswith("#"):
+            continue
+        for trozo in linea.split(";"):
+            trozo = trozo.strip()
+            if not trozo:
+                continue
+            partes = trozo.replace(",", " ").split()
+            try:
+                filas.append([Decimal(p) for p in partes])
+            except (InvalidOperation, ValueError):
+                raise ControlError(ControlStatus.INVALID,
+                                   "número no válido en la matriz")
+    if not filas:
+        raise ControlError(ControlStatus.INVALID, "matriz vacía")
+    ancho = len(filas[0])
+    if ancho == 0 or any(len(fila) != ancho for fila in filas):
+        raise ControlError(ControlStatus.INVALID, "la matriz debe ser rectangular")
+    return filas
+
+
+def _parse_lista(texto):
+    """Lee una lista de ``Decimal`` (espacio, coma o ``;``); decimales con ``.``."""
+    partes = str(texto).replace(";", " ").replace(",", " ").split()
+    valores = []
+    for parte in partes:
+        try:
+            valores.append(Decimal(parte))
+        except (InvalidOperation, ValueError):
+            raise ControlError(ControlStatus.INVALID, "número no válido en la lista")
+    if not valores:
+        raise ControlError(ControlStatus.INVALID, "lista vacía")
+    return valores
 
 
 def _texto(painter, x, y, txt, color=_TEXTO, tam=8.5, centrado=True):
@@ -588,10 +643,13 @@ class ControlPage(QWidget):
         self.ultimo_identificacion = None
         self.ultimo_compensador = None
         self.ultimo_compensador_tf = None
+        self.ultimo_ganancia = None
+        self.ultimo_liapunov = None
         self.ultimo_veredicto = ""
         self._construye()
         self.recompute()
         self._actualizar_compensacion()
+        self._actualizar_estado()
         self._actualizar_identificacion()
 
     # -- construcción -------------------------------------------------------
@@ -671,16 +729,17 @@ class ControlPage(QWidget):
         cuerpo.addWidget(self.panel_pasos, 2)
         self.panel_pasos.setVisible(False)
 
-        # La vista de control reúne cinco pestañas: el lugar de las raíces (la
-        # vista clásica) y las vistas de compensación/dominio digital/PID/
-        # identificación, que muestran los resultados del motor tal cual (aquí
-        # no se recalcula nada).
+        # La vista de control reúne seis pestañas: el lugar de las raíces (la
+        # vista clásica) y las vistas de compensación/estado/dominio digital/
+        # PID/identificación, que muestran los resultados del motor tal cual
+        # (aquí no se recalcula nada).
         self.tabs = QTabWidget()
         self.tabs.setAccessibleName("Vistas de control")
         pagina_raices = QWidget()
         pagina_raices.setLayout(cuerpo)
         self.tabs.addTab(pagina_raices, "Lugar de las raíces")
         self.tabs.addTab(self._tab_compensacion(), "Compensación")
+        self.tabs.addTab(self._tab_estado(), "Estado")
         self.tabs.addTab(self._tab_discretizacion(), "Discretización")
         self.tabs.addTab(self._tab_pid(), "PID")
         self.tabs.addTab(self._tab_identificacion(), "Identificación")
@@ -752,6 +811,74 @@ class ControlPage(QWidget):
         for clave in ("phi", "wm", "t_lead", "beta", "t_lag"):
             self._campos_comp[clave][1].editingFinished.connect(
                 self._actualizar_compensacion)
+        return pagina
+
+    # -- pestaña «Estado» ---------------------------------------------------
+    def _tab_estado(self) -> QWidget:
+        pagina = QWidget()
+        caja = QVBoxLayout(pagina)
+        caja.setContentsMargins(8, 8, 8, 8)
+        caja.setSpacing(8)
+
+        fila = QHBoxLayout()
+        fila.addWidget(QLabel("Diseño"))
+        self.est_metodo = QComboBox()
+        self.est_metodo.setAccessibleName("Diseño de estado")
+        self.est_metodo.addItem("Colocar polos (K)", "place")
+        self.est_metodo.addItem("Ackermann (K)", "ackermann")
+        self.est_metodo.addItem("Observador (L)", "observer")
+        self.est_metodo.addItem("Lyapunov (A, Q)", "lyapunov")
+        fila.addWidget(self.est_metodo)
+        self.est_polos_label = QLabel("Polos deseados")
+        fila.addWidget(self.est_polos_label)
+        self.est_polos = QLineEdit("-4 -5")
+        self.est_polos.setAccessibleName("Polos deseados")
+        self.est_polos.setMaximumWidth(180)
+        fila.addWidget(self.est_polos)
+        fila.addStretch(1)
+        caja.addLayout(fila)
+
+        rejilla = QGridLayout()
+        rejilla.setSpacing(6)
+        self._campos_estado = {}
+
+        def _campo_estado(fila_indice, col, etiqueta, predeterminado):
+            lab = QLabel(etiqueta)
+            campo = QTextEdit()
+            campo.setAccessibleName("Estado " + etiqueta)
+            campo.setProperty("role", "mono")
+            campo.setPlainText(predeterminado)
+            campo.setMinimumHeight(54)
+            campo.setMaximumWidth(150)
+            rejilla.addWidget(lab, fila_indice, col)
+            rejilla.addWidget(campo, fila_indice, col + 1)
+            self._campos_estado[etiqueta] = (lab, campo)
+            return campo
+
+        self.est_a = _campo_estado(0, 0, "A", "0 1\n-2 -3")
+        self.est_b = _campo_estado(0, 2, "B", "0\n1")
+        self.est_c = _campo_estado(1, 0, "C", "1 0")
+        self.est_q = _campo_estado(1, 2, "Q", "1 0\n0 1")
+        caja.addLayout(rejilla)
+
+        self.est_salida = QTextEdit(readOnly=True)
+        self.est_salida.setAccessibleName("Diseño de estado (resultado)")
+        self.est_salida.setProperty("role", "mono")
+        caja.addWidget(self.est_salida, 1)
+
+        nota = QLabel("A (n×n), B (n×1), C (1×n) y Q (n×n); polos deseados separados "
+                      "por espacios. Filas por salto de línea o «;», decimales con «.». "
+                      "El motor coloca los polos (Ackermann o por coeficientes), diseña "
+                      "el observador por dualidad o resuelve Lyapunov.")
+        nota.setWordWrap(True)
+        caja.addWidget(nota)
+
+        self.est_metodo.currentIndexChanged.connect(
+            lambda _index: self._actualizar_estado())
+        self.est_polos.editingFinished.connect(self._actualizar_estado)
+        for etiqueta in ("A", "B", "C", "Q"):
+            self._campos_estado[etiqueta][1].textChanged.connect(
+                self._actualizar_estado)
         return pagina
 
     # -- pestaña «Discretización» ------------------------------------------
@@ -1244,6 +1371,70 @@ class ControlPage(QWidget):
                            magnitud_db=_b.magnitud_db, fase_deg=_b.fase_deg)
 
             self.lienzo_comp.set_pintor(pintar_bode_comp)
+
+    # -- pestaña «Estado» ---------------------------------------------------
+    def _actualizar_estado(self) -> None:
+        """Coloca polos, diseña el observador o resuelve Lyapunov (todo del motor)."""
+        self.ultimo_ganancia = None
+        self.ultimo_liapunov = None
+        metodo = self.est_metodo.currentData()
+        visibles = {
+            "place": ("A", "B"),
+            "ackermann": ("A", "B"),
+            "observer": ("A", "C"),
+            "lyapunov": ("A", "Q"),
+        }[metodo]
+        for etiqueta, (lab, campo) in self._campos_estado.items():
+            visible = etiqueta in visibles
+            lab.setVisible(visible)
+            campo.setVisible(visible)
+        usa_polos = metodo in ("place", "ackermann", "observer")
+        self.est_polos.setVisible(usa_polos)
+        self.est_polos_label.setVisible(usa_polos)
+
+        try:
+            a = _parse_matriz(self.est_a.toPlainText())
+            if metodo == "lyapunov":
+                q_txt = self.est_q.toPlainText().strip()
+                resultado = (lyapunov(a, _parse_matriz(q_txt)) if q_txt
+                             else lyapunov_stability(a))
+            else:
+                polos = _parse_lista(self.est_polos.text())
+                if metodo == "observer":
+                    ganancia = observer_gain(
+                        a, _parse_matriz(self.est_c.toPlainText()), polos)
+                else:
+                    b = _parse_matriz(self.est_b.toPlainText())
+                    ganancia = (ackermann_gain(a, b, polos) if metodo == "ackermann"
+                                else place_poles(a, b, polos))
+        except ControlError as exc:
+            self.est_salida.setPlainText(_estado(exc.status) + ": " + str(exc))
+            return
+        except (InvalidOperation, ValueError, AttributeError) as exc:
+            self.est_salida.setPlainText("INVALID: " + str(exc))
+            return
+
+        if metodo == "lyapunov":
+            self.ultimo_liapunov = resultado
+            lineas = ["Lyapunov A^T P + P A = -Q"]
+            lineas.append("estable (P definida positiva): "
+                          + ("sí" if resultado.stable else "no"))
+            lineas.append("menores principales = "
+                          + "  ".join(str(m) for m in resultado.minors))
+            lineas.append("P:")
+            lineas.extend("  " + "  ".join(str(v) for v in fila) for fila in resultado.p)
+            lineas.append("Q:")
+            lineas.extend("  " + "  ".join(str(v) for v in fila) for fila in resultado.q)
+        else:
+            self.ultimo_ganancia = ganancia
+            filas = ganancia if metodo == "observer" else (ganancia,)
+            titulo = "L (observador)" if metodo == "observer" else (
+                "K (Ackermann)" if metodo == "ackermann" else "K (por coeficientes)")
+            lineas = [titulo + ":"]
+            lineas.extend("  " + "  ".join(str(v) for v in fila) for fila in filas)
+            lineas.append("eig(A - L C) en los polos deseados" if metodo == "observer"
+                          else "u = -K x coloca eig(A - B K) en los polos deseados")
+        self.est_salida.setPlainText("\n".join(lineas))
 
     # -- pestaña «Discretización» ------------------------------------------
     def _actualizar_discretizacion(self, lazo=None) -> None:

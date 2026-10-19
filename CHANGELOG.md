@@ -1,5 +1,21 @@
 # Changelog
 
+## 2026-10-19 — CI-12.2 ola 16: corrección de `place_poles` y pestaña «Estado» (CI-CT-11/12)
+
+Decimosexta ola de `CI-12.2` (`control/state_design.py` y `ui/control.py`).
+
+- **Bug**: `place_poles` (ajuste por coeficientes) ignoraba la cascada `k_j = d_j − c_j − Σ_{i<j} c_i·k_{j−i}`
+  de la base alcanzable, así que solo coincidía con Ackermann cuando `A` ya estaba en esa base. Con
+  `A = [[0,1],[−2,−3]]`, `B = [0;1]` y polos `−4, −5` devolvía `K = (36, 6)` en vez de `(18, 6)`.
+  Corregido: ambos métodos coinciden y `eig(A − BK)` son los polos deseados. El observador por
+  dualidad, que se apoya en `place_poles`, también queda corregido (`L = (6, 0)` y
+  `eig(A − LC) = {−4, −5}` en el caso anterior).
+- Nueva tercera pestaña **«Estado»**: colocar polos (coeficientes), Ackermann, observador por dualidad
+  (`L = Kᵀ`) y Lyapunov (`AᵀP + PA = −Q`, con `Q` opcional y veredicto de `P` definida positiva).
+  Los campos se muestran/ocultan según el método; la UI no recalcula.
+- Pruebas: `tests/test_f8p1_control_ci12_statedesign.py` (20, +3) y
+  `tests/test_circuits_ci12_disc_pid_ui.py` (29, +5), sin regresiones.
+
 ## 2026-10-19 — CI-12.2 ola 15: pestaña «Compensación» en la vista Control (CI-CT-08)
 
 Decimoquinta ola de `CI-12.2` (`ui/control.py`).

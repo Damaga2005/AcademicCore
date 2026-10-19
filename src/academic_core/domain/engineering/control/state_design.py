@@ -234,7 +234,18 @@ def place_poles(a: Sequence[Sequence[object]], b: Sequence[Sequence[object]],
     current = _char_poly_coeffs(matrix)
     ctrb = _controllability(matrix, bvec)
     ctrb_inv = _inv_fraction(ctrb)
-    gain_c = [desired[i + 1] - current[i + 1] for i in range(n)]
+    # In the reachable basis T = [B, AB, ...] the closed-loop coefficients obey
+    # the cascade k_1 = d_1 - c_1 and k_j = d_j - c_j - sum_{i<j} c_i k_{j-i};
+    # skipping the sum only coincides with Ackermann when A is already in that
+    # basis (c_1 = ... = 0).
+    coefs_a = [current[i + 1] for i in range(n)]
+    coefs_d = [desired[i + 1] for i in range(n)]
+    gain_c = []
+    for j in range(1, n + 1):
+        valor = coefs_d[j - 1] - coefs_a[j - 1]
+        for i in range(1, j):
+            valor -= coefs_a[i - 1] * gain_c[j - i - 1]
+        gain_c.append(valor)
     scaled = _mmul((tuple(gain_c),), ctrb_inv)
     return _decimal_row(scaled[0])
 

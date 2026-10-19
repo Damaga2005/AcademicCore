@@ -1,4 +1,4 @@
-# Gate: CI-12.2 olas 1–15 — Compensadores, PID (reacción/filtro/anti-windup/back-cálculo), estado/Lyapunov, discretización (ZOH/Tustin/MPZ complejo), errores discretos, MPZ, identificación (escalón y ARX) y vistas UI de compensación/discretización/PID/identificación (plano z y escalón discreto)
+# Gate: CI-12.2 olas 1–16 — Compensadores, PID (reacción/filtro/anti-windup/back-cálculo), estado/Lyapunov, discretización (ZOH/Tustin/MPZ complejo), errores discretos, MPZ, identificación (escalón y ARX) y vistas UI de compensación/estado/discretización/PID/identificación (plano z y escalón discreto)
 
 Fecha: 2026-10-19 · Spec: `docs/labs/CIRCUITS_LAB.md` §13.3.7 (CI-CT-08/09),
 §13.3.8 (CI-CT-10/11/12), §13.3.9 (CI-CT-13/14), §21.2.2 (CI-12.2) · Código:
@@ -19,6 +19,8 @@ back-calculation. Ola 11: pestañas «Discretización» y «PID» en la vista Co
 Ola 12: plano z y escalón discreto en la pestaña «Discretización». Ola 13: corrección
 de `ArxFit.discrete_tf` (CI-CT-14). Ola 14: pestaña «Identificación» en la vista Control.
 Ola 15: pestaña «Compensación» (diseño de adelanto/atraso/serie y su Bode).
+Ola 16: corrección de `place_poles` (cascada de coeficientes) y pestaña «Estado»
+(olos, observador y Lyapunov).
 Todo con aritmética exacta (`Fraction`/`Decimal`).
 
 ## 1. Veredicto
@@ -423,13 +425,44 @@ campos se muestran/ocultan según el método; la UI no recalcula.
 
 **4 pruebas nuevas** (24 en total): `tests/test_circuits_ci12_disc_pid_ui.py`, 24/24 en verde.
 
-## 22. Pruebas (CI-12.2 olas 1–15)
+## 22. Ola 16 — corrección de `place_poles` y pestaña «Estado» (CI-CT-11/12)
 
-`tests/test_f8p1_control_ci12_compensators.py` (22), `…_statedesign.py` (17),
+Código: `src/academic_core/domain/engineering/control/state_design.py` y
+`src/academic_core/ui/control.py` (tercera pestaña). La UI de estado (A, B, C, Q
+y polos deseados) destapó un **bug**: `place_poles` (ajuste por coeficientes)
+ignoraba la cascada `k_j = d_j − c_j − Σ_{i<j} c_i·k_{j−i}` de la base alcanzable,
+de modo que solo coincidía con Ackermann cuando `A` ya estaba en esa base
+(`c_1 = … = 0`). Con `A = [[0,1],[−2,−3]]`, `B = [0;1]` y polos `−4, −5` devolvía
+`K = (36, 6)` en vez de `(18, 6)`; ahora ambos métodos coinciden y `eig(A − BK)`
+son los polos deseados.
+
+La pestaña **«Estado»** ofrece colocar polos (coeficientes), Ackermann, observador
+por dualidad (`L = Kᵀ`) y Lyapunov (`AᵀP + PA = −Q`, con `Q` opcional y
+veredicto de `P` definida positiva). La UI no recalcula: muestra lo que devuelve
+el motor.
+
+### Veredicto
+
+| Criterio | Estado | Cómo se comprueba |
+|---|---|---|
+| `place_poles` = `ackermann_gain` fuera de la base canónica | ✅ | `test_f8p1_control_ci12_statedesign.py` |
+| `eig(A − BK)` = polos deseados con `A` genérica | ✅ | idem |
+| El observador por dualidad también coloca los polos (`L = Kᵀ`) | ✅ | idem |
+| La UI coloca polos, Ackermann y observador como el dominio | ✅ | `test_circuits_ci12_disc_pid_ui.py` |
+| Lyapunov: `P`, menores principales y estabilidad como el dominio | ✅ | idem |
+| Los campos se muestran/ocultan según el método | ✅ | idem |
+| Matriz no rectangular o no numérica → `INVALID` | ✅ | idem |
+
+**3 pruebas nuevas** (20 en total): `tests/test_f8p1_control_ci12_statedesign.py`, 20/20 en verde.
+**5 pruebas nuevas** (29 en total): `tests/test_circuits_ci12_disc_pid_ui.py`, 29/29 en verde.
+
+## 23. Pruebas (CI-12.2 olas 1–16)
+
+`tests/test_f8p1_control_ci12_compensators.py` (22), `…_statedesign.py` (20),
 `…_discrete.py` (19), `…_discrete_analysis.py` (21), `…_mpz.py` (13),
 `…_identification.py` (14), `…_arx.py` (10) y `…_pid_reaction.py` (19). Verde:
-**135/135** (0 fallos, 0 errores, 0 skips). Sin regresiones: `test_f8p1_control.py`
+**138/138** (0 fallos, 0 errores, 0 skips). Sin regresiones: `test_f8p1_control.py`
 (51/51), Routh/Jury y el resto del motor `control/` siguen verdes (motor CI-12:
-**301/301**). UI: `test_circuits_ci12_ola5_ui.py` (20) y
-`test_circuits_ci12_disc_pid_ui.py` (24) en verde, más `test_circuits_ci12_control_ui.py`
+**304/304**). UI: `test_circuits_ci12_ola5_ui.py` (20) y
+`test_circuits_ci12_disc_pid_ui.py` (29) en verde, más `test_circuits_ci12_control_ui.py`
 (3) del panel de ingeniería.

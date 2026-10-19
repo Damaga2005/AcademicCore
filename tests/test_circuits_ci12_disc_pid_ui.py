@@ -38,13 +38,13 @@ def pagina(qtbot):
 
 
 # ---------------------------------------------------------------------------
-# Estructura: cinco pestañas
+# Estructura: seis pestañas
 # ---------------------------------------------------------------------------
 
-def test_cinco_pestanas(pagina):
+def test_seis_pestanas(pagina):
     nombres = [pagina.tabs.tabText(i) for i in range(pagina.tabs.count())]
-    assert nombres == ["Lugar de las raíces", "Compensación", "Discretización",
-                       "PID", "Identificación"]
+    assert nombres == ["Lugar de las raíces", "Compensación", "Estado",
+                       "Discretización", "PID", "Identificación"]
 
 
 # ---------------------------------------------------------------------------
@@ -222,6 +222,80 @@ def test_compensacion_invalida_se_declara(pagina):
     pagina.comp_phi.editingFinished.emit()
     assert pagina.ultimo_compensador is None
     assert "invalid" in pagina.comp_salida.toPlainText().lower()
+
+
+# ---------------------------------------------------------------------------
+# Estado: colocación de polos, observador y Lyapunov
+# ---------------------------------------------------------------------------
+
+def test_estado_colocar_polos_coincide_con_el_dominio(pagina):
+    from academic_core.domain.engineering.control.state_design import place_poles
+
+    esperado = place_poles([[D(0), D(1)], [D(-2), D(-3)]], [[D(0)], [D(1)]],
+                            [D(-4), D(-5)])
+    assert pagina.ultimo_ganancia == esperado
+    assert pagina.ultimo_ganancia == (D(18), D(6))
+    assert "K" in pagina.est_salida.toPlainText()
+
+
+def test_estado_ackermann_y_observador(pagina):
+    from academic_core.domain.engineering.control.state_design import (
+        ackermann_gain, observer_gain,
+    )
+
+    pagina.est_metodo.setCurrentIndex(1)          # Ackermann
+    pagina.est_metodo.currentIndexChanged.emit(1)
+    assert pagina.ultimo_ganancia == ackermann_gain(
+        [[D(0), D(1)], [D(-2), D(-3)]], [[D(0)], [D(1)]], [D(-4), D(-5)])
+
+    pagina.est_metodo.setCurrentIndex(2)          # Observador
+    pagina.est_metodo.currentIndexChanged.emit(2)
+    esperado = observer_gain([[D(0), D(1)], [D(-2), D(-3)]], [[D(1), D(0)]],
+                              [D(-4), D(-5)])
+    assert pagina.ultimo_ganancia == esperado
+    assert "L" in pagina.est_salida.toPlainText()
+
+
+def test_estado_lyapunov(pagina):
+    from academic_core.domain.engineering.control.state_design import (
+        lyapunov_stability,
+    )
+
+    pagina.est_metodo.setCurrentIndex(3)          # Lyapunov
+    pagina.est_metodo.currentIndexChanged.emit(3)
+    esperado = lyapunov_stability([[D(0), D(1)], [D(-2), D(-3)]])
+    res = pagina.ultimo_liapunov
+    assert res is not None
+    assert res.p == esperado.p
+    assert res.minors == esperado.minors
+    assert res.stable is True
+    assert "P:" in pagina.est_salida.toPlainText()
+
+
+def test_estado_campos_por_metodo(pagina):
+    indice = next(i for i in range(pagina.tabs.count())
+                  if pagina.tabs.tabText(i) == "Estado")
+    pagina.tabs.setCurrentIndex(indice)
+    assert pagina.est_b.isVisibleTo(pagina)
+    assert not pagina.est_c.isVisibleTo(pagina)
+    pagina.est_metodo.setCurrentIndex(2)          # Observador
+    pagina.est_metodo.currentIndexChanged.emit(2)
+    assert not pagina.est_b.isVisibleTo(pagina)
+    assert pagina.est_c.isVisibleTo(pagina)
+    pagina.est_metodo.setCurrentIndex(3)          # Lyapunov
+    pagina.est_metodo.currentIndexChanged.emit(3)
+    assert not pagina.est_c.isVisibleTo(pagina)
+    assert pagina.est_q.isVisibleTo(pagina)
+
+
+def test_estado_matriz_invalida_se_declara(pagina):
+    pagina.est_a.setPlainText("0 1\n2")           # no rectangular
+    assert pagina.ultimo_ganancia is None
+    assert "invalid" in pagina.est_salida.toPlainText().lower()
+
+    pagina.est_a.setPlainText("0 1\noops -3")
+    assert pagina.ultimo_ganancia is None
+    assert "invalid" in pagina.est_salida.toPlainText().lower()
 
 
 # ---------------------------------------------------------------------------

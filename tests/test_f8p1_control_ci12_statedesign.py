@@ -55,6 +55,22 @@ class TestPolePlacement:
         b = [[0], [0], [1]]
         assert SD.ackermann_gain(a, b, [-1, -2, -3]) == SD.place_poles(a, b, [-1, -2, -3])
 
+    def test_both_methods_agree_outside_the_canonical_basis(self):
+        # Coeff. matching must cascade c_i k_{j-i}; without it the two methods
+        # only agree when A already sits in the reachable basis.
+        a = [[0, 1], [-2, -3]]
+        b = [[0], [1]]
+        assert SD.place_poles(a, b, [-4, -5]) == SD.ackermann_gain(a, b, [-4, -5])
+        assert SD.place_poles(a, b, [-4, -5]) == (Decimal(18), Decimal(6))
+
+    def test_non_canonical_closed_loop_eigenvalues_are_desired(self):
+        a = [[0, 1], [-2, -3]]
+        b = [[0], [1]]
+        k = SD.place_poles(a, b, [-4, -5])
+        ak = [[a[i][j] - b[i][0] * k[j] for j in range(2)] for i in range(2)]
+        assert _approx(_eig(ak, [[0], [0]], [[1, 0]])[0], Decimal(-5))
+        assert _approx(_eig(ak, [[0], [0]], [[1, 0]])[1], Decimal(-4))
+
     def test_closed_loop_eigenvalues_are_desired(self):
         k = SD.ackermann_gain(A_GOLD, B_GOLD, [-1, -2])
         ak = [[A_GOLD[i][j] - B_GOLD[i][0] * k[j] for j in range(2)] for i in range(2)]
@@ -91,6 +107,17 @@ class TestObserver:
     def test_rejects_bad_c_shape(self):
         with pytest.raises(ControlError):
             SD.observer_gain(A_GOLD, [[1], [1]], [-3, -4])
+
+    def test_observer_outside_the_canonical_basis(self):
+        # Duality inherits the coefficient cascade: L must place the poles.
+        a = [[0, 1], [-2, -3]]
+        c = [[1, 0]]
+        l_gain = SD.observer_gain(a, c, [-4, -5])
+        assert l_gain == ((Decimal(6),), (Decimal(0),))
+        al = [[a[i][j] - l_gain[i][0] * c[0][j] for j in range(2)] for i in range(2)]
+        eigs = _eig(al, [[0], [0]], [[1, 0]])
+        assert _approx(eigs[0], Decimal(-5))
+        assert _approx(eigs[1], Decimal(-4))
 
 
 # --------------------------------------------------------------------------
