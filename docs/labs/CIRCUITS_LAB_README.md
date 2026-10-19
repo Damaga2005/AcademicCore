@@ -6,7 +6,7 @@
 > CI-5 (SPICE import/export y contraste opcional con ngspice).  
 > **Rama oficial**: `claude/circuits-continuacion`  
 > **Suite de pruebas**: 988/988 pruebas de circuitos (dominio, aplicación y UI) en verde (100 %),
-> más 163/163 pruebas del motor de control CI-12.1 (`tests/test_f8p1_control_ci12_*.py`)  
+> más 166/166 pruebas del motor de control CI-12.1 (`tests/test_f8p1_control_ci12_*.py`)  
 > **Referencia académica**: Grado en Ingeniería Electrónica de Telecomunicación (UPC):
 > CCE (Componentes y Circuitos Electrónicos), AC (Análisis de Circuitos), DE (Dispositivos
 > Electrónicos), PSPICE (Simulación y Análisis mediante PSPICE), CA (Circuitos Analógicos),
@@ -621,6 +621,8 @@ Caso verificado: `ω_n = 10`, `ζ = 0,5` → `M_p = 16,30 %`, `t_p = 0,363 s`, `
 - **`circuito_a_transferencia(circuito, entrada, salida, comun)`** (→ `ControlBridgeReport`): construye la
   `H(s)` exacta desde un circuito mediante el MNA simbólico, con validación de redes y declaración de
   los casos no soportados. Exacto, sin `float` (6 tests).
+- **Vista `Control`** en `ui/engineering.py`: quinta vista del panel (`btn_view_control` → `control`),
+  con la `ControlPage` de §13.5 (3 tests).
 
 ---
 

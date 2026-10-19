@@ -28,6 +28,7 @@ from academic_core.domain.engineering.circuits import dibujo as D
 from academic_core.domain.engineering.circuits import editor as E
 from academic_core.ui.biblioteca import BibliotecaDialog
 from academic_core.ui.canvas import Selection
+from academic_core.ui.control import ControlPage
 from academic_core.ui.dialogs import information, prompt_form
 from academic_core.ui.outputs import OutputsDialog
 from academic_core.ui.oracle import OracleDialog
@@ -229,8 +230,11 @@ class EngineeringPanel(QWidget):
         self.btn_view_netlist = QPushButton("Netlist")
         self.btn_view_transform = QPushButton("Transformar")
         self.btn_view_transform.setToolTip("El circuito transformado según el modo, paso a paso")
+        self.btn_view_control = QPushButton("Control")
+        self.btn_view_control.setToolTip("El bloque de control (13.5): K, plano s, escalon, Bode y Nyquist")
         for i, b in enumerate((self.btn_view_schematic, self.btn_view_components,
-                               self.btn_view_netlist, self.btn_view_transform)):
+                               self.btn_view_netlist, self.btn_view_transform,
+                               self.btn_view_control)):
             b.setProperty("role", "section")
             b.setCheckable(True)
             self.view_group.addButton(b, i)
@@ -254,8 +258,10 @@ class EngineeringPanel(QWidget):
         self.detail.setObjectName("Output")
         self.detail.setProperty("role", "mono")
         self.detail.setAccessibleName("Netlist")
+        self.control = ControlPage()
+        self.control_page = self.control  # alias for callers that prefer the explicit name
         for w in (self.empty, self.schematic, self.components_table, self.detail,
-                  self.transform):
+                  self.transform, self.control):
             self.view_stack.addWidget(w)
         view.add(self.view_stack, 1)
         body.addWidget(view, 5)
@@ -1477,7 +1483,9 @@ class EngineeringPanel(QWidget):
 
     # -- views ------------------------------------------------------------------------------------
     def _show_view(self) -> None:
-        if not (self.project and self.circuit_name):
+        if self.btn_view_control.isChecked():
+            self.view_stack.setCurrentWidget(self.control)
+        elif not (self.project and self.circuit_name):
             self.view_stack.setCurrentWidget(self.empty)
         elif self.btn_view_netlist.isChecked():
             self.view_stack.setCurrentWidget(self.detail)

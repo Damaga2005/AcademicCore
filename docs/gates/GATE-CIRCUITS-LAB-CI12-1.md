@@ -74,7 +74,7 @@ regresiones: `tests/test_f8p1_control.py` (F8-P1) sigue verde.
   declaran en vez de devolver una medida o un `e_ss` sin sentido.
 - **CI-CT-15 (Mason orientado a control)**: cubierto por TR-S-2 en el laboratorio; el motor `control/` no lo duplica.
 - **Puente circuito -> H(s) de control** (13.3.1): implementado en `circuits/control_bridge.py` (`circuito_a_transferencia`, `ControlBridgeReport`, 6 tests) — exacto, sin `float`.
-- **Integracion de la vista 'Control' en el panel de ingenieria** (5a pestana): opcion posterior.
+- **Integracion de la vista 'Control' en el panel de ingenieria** (5a pestana): hecha (`btn_view_control` → `EngineeringPanel.control`, 3 tests).
 - Aritmética exacta (`Fraction`/`Decimal`), sin `float`.
 
 ## 4. Pruebas
@@ -93,4 +93,5 @@ declarado en la spec: `K_crit = 6 = K(cruce jω) = 1/GM`.
 - margins.nichols(loop) (15 tests): carta de Nichols con circulos M/N, margenes y estabilidad.
 - steady_state.disturbance_error(loop, kind) (13 tests): error por perturbacion en escalon.
 - circuits/control_bridge.circuito_a_transferencia(...) (6 tests): H(s) exacta desde un circuito.
-- Total de pruebas nuevas del bloque: 163/163 (129 + 15 + 13 + 6).
+- Vista Control en ui/engineering.py (3 tests): btn_view_control y EngineeringPanel.control.
+- Total de pruebas nuevas del bloque: 166/166 (129 + 15 + 13 + 6 + 3).

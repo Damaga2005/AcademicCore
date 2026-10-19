@@ -1,5 +1,13 @@
 # Changelog
 
+## 2026-10-19 — CI-12.1: vista «Control» en el panel de ingeniería
+
+La `ControlPage` de §13.5 entra como quinta vista del panel de ingeniería, sin recalcular nada:
+
+- `EngineeringPanel` crea `control` (y el alias `control_page`), añade `btn_view_control` al
+  `view_group` y lo muestra en `view_stack`; la vista no exige tener un circuito abierto.
+- Pruebas: `tests/test_circuits_ci12_control_ui.py` (3), sin regresiones en las vistas de circuito.
+
 ## 2026-10-18 — CI-12.1 ola 4: respuesta temporal, especificaciones y errores en régimen permanente
 
 Cuarta ola de la fase de control (§13, CI-12.1; CI-CT-01, CI-CT-02 y CI-CT-03). Sobre el motor SISO exacto
