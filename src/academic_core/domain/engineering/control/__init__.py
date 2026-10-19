@@ -24,6 +24,12 @@ from academic_core.domain.engineering.control.discrete_analysis import (
     system_type as discrete_system_type,
 )
 from academic_core.domain.engineering.control.errors import ControlError, ControlStatus
+from academic_core.domain.engineering.control.identification import (
+    FirstOrderFit,
+    SecondOrderFit,
+    first_order_fit,
+    second_order_fit,
+)
 from academic_core.domain.engineering.control.locus import (
     LocusStep,
     LocusSteps,
@@ -233,6 +239,10 @@ __all__ = [
     "discrete_steady_state_error",
     "DiscreteSteadyStateError",
     "discrete_step_response",
+    "first_order_fit",
+    "FirstOrderFit",
+    "second_order_fit",
+    "SecondOrderFit",
     "decimal_exp",
     "decimal_ln",
     "step_response",

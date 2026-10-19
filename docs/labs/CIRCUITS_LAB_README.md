@@ -3,12 +3,12 @@
 > **Estado**: EN IMPLEMENTACIÓN ACTIVA — CI-0 completa (6/6), CI-1 hecha (motor DC),
 > CI-2 en curso (olas 1–16), CI-8 en curso (olas 1–4), CI-4 olas 1–13, CI-3 cerrada (olas 1–9) + TR-S-2 hecho (vista de bloques, olas 1–5),
 > CI-12.1 olas 1–4 + Nichols, error por perturbación y puente circuito->control (motor `control/`),
-> CI-12.2 olas 1–5 (compensadores; Ackermann/observador/Lyapunov; exponencial de matriz, ZOH y Tustin;
-> errores y escalón discretos; emparejamiento polo-cero),
+> CI-12.2 olas 1–6 (compensadores; Ackermann/observador/Lyapunov; exponencial de matriz, ZOH y Tustin;
+> errores y escalón discretos; emparejamiento polo-cero; identificación por escalón),
 > CI-5 (SPICE import/export y contraste opcional con ngspice).  
 > **Rama oficial**: `claude/circuits-continuacion`  
 > **Suite de pruebas**: 988/988 pruebas de circuitos (dominio, aplicación y UI) en verde (100 %),
-> más 256/256 pruebas del motor de control CI-12 (`tests/test_f8p1_control_ci12_*.py`)  
+> más 270/270 pruebas del motor de control CI-12 (`tests/test_f8p1_control_ci12_*.py`)  
 > **Referencia académica**: Grado en Ingeniería Electrónica de Telecomunicación (UPC):
 > CCE (Componentes y Circuitos Electrónicos), AC (Análisis de Circuitos), DE (Dispositivos
 > Electrónicos), PSPICE (Simulación y Análisis mediante PSPICE), CA (Circuitos Analógicos),
@@ -683,6 +683,14 @@ Caso verificado: `ω_n = 10`, `ζ = 0,5` → `M_p = 16,30 %`, `t_p = 0,363 s`, `
   tiene un polo en el origen). Polos/ceros complejos → `UNSUPPORTED`.
 - Pruebas: `tests/test_f8p1_control_ci12_mpz.py` (11).
 
+### 2.57 Identificación por escalón (`control/identification.py` — CI-12.2, ola 6)
+
+- **`first_order_fit(t, T, A=1, t_s=0, T_f=None)`** (→ `FirstOrderFit`): mínimos cuadrados
+  sobre `ln((T_f−T_i)/(T_f−T_k)) = (t−t_s−L)/τ`; devuelve `K = (T_f−T_i)/A`, `τ` y el retardo `L`.
+- **`second_order_fit(t, T, A=1, t_s=0, T_f=None)`** (→ `SecondOrderFit`): `K` del valor final,
+  `ζ` del sobrepaso del primer pico y `ω_n = π/(t_p√(1−ζ²))`. Respuesta monótona → `UNSUPPORTED`.
+- Pruebas: `tests/test_f8p1_control_ci12_identification.py` (14).
+
 ---
 
 ## 3. Los Motores Compartidos del Dominio (`mna/`, `ac/`, `thevenin/`, `rf/`, `control/`)
@@ -804,6 +812,8 @@ por las fases F8. Esta sección los resume; el detalle por función vive en cada
   ZOH, bilineal, Jury y emparejamiento polo-cero.
 - **`discrete_analysis.py`**: `discrete_system_type`, `discrete_error_constants`, `discrete_steady_state_error`,
   `discrete_step_response` (`DiscreteErrorConstants`, `DiscreteSteadyStateError`) — errores discretos.
+- **`identification.py`**: `first_order_fit`, `second_order_fit` (`FirstOrderFit`, `SecondOrderFit`) —
+  identificación de `K`, `τ`, retardo, `ζ`, `ω_n` a partir de la respuesta al escalón.
 - **`report.py`**: `ControlDocument`, `dumps`, `loads`, `compare`, `replay`.
 
 ### 3.7 Explicabilidad: `domain/execution/`

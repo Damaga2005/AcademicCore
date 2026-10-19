@@ -1,17 +1,18 @@
-# Gate: CI-12.2 olas 1–5 — Compensadores, estado/Lyapunov, discretización, errores discretos y MPZ
+# Gate: CI-12.2 olas 1–6 — Compensadores, estado/Lyapunov, discretización, errores discretos, MPZ e identificación
 
 Fecha: 2026-10-19 · Spec: `docs/labs/CIRCUITS_LAB.md` §13.3.7 (CI-CT-08),
-§13.3.8 (CI-CT-10/11/12), §13.3.9 (CI-CT-13), §21.2.2 (CI-12.2) · Código:
+§13.3.8 (CI-CT-10/11/12), §13.3.9 (CI-CT-13/14), §21.2.2 (CI-12.2) · Código:
 `src/academic_core/domain/engineering/control/compensators.py`,
-`state_design.py`, `discrete.py`, `discrete_analysis.py` (nuevos) y `__init__.py`
-(+ corrección de `stability.jury_of_poly`).
+`state_design.py`, `discrete.py`, `discrete_analysis.py`, `identification.py`
+(nuevos) y `__init__.py` (+ corrección de `stability.jury_of_poly`).
 
 Primeras olas de `CI-12.2` («Compensación, PID, estado, Ackermann, Lyapunov, ZOH»).
 Ola 1: compensadores de primer orden de §13.3.7. Ola 2: realimentación de estado
 (Ackermann y coeficientes), observador y Lyapunov. Ola 3: exponencial de matriz,
 ZOH y Tustin. Ola 4: errores en régimen permanente discretos (tipo, `K_p`/`K_v`/`K_a`,
 `e_ss`) y respuesta al escalón discreta exacta. Ola 5: emparejamiento polo-cero (MPZ).
-Todo con aritmética exacta (`Fraction`/`Decimal`).
+Ola 6: identificación por escalón (1.er y 2.º orden). Todo con aritmética exacta
+(`Fraction`/`Decimal`).
 
 ## 1. Veredicto
 
@@ -209,12 +210,40 @@ Código: `src/academic_core/domain/engineering/control/discrete.py` (`matched_po
 
 - **MPZ con polos/ceros complejos**: declarado (`UNSUPPORTED`); requiere emparejar
   pares conjugados.
-- **Identificación por escalón y ARX (CI-CT-14)**: ola siguiente.
 
-## 12. Pruebas (CI-12.2 olas 1–5)
+## 12. Ola 6 — identificación por escalón (CI-CT-14)
+
+Código: `src/academic_core/domain/engineering/control/identification.py` (nuevo).
+Cierra el apartado de identificación de §13.3.9 (modelos de 1.er y 2.º orden a la
+respuesta al escalón).
+
+### Veredicto
+
+| Criterio | Estado | Cómo se comprueba |
+|---|---|---|
+| 1.er orden: mínimos cuadrados sobre `ln((T_f−T_i)/(T_f−T_k)) = (t−t_s−L)/τ` | ✅ | `test_f8p1_control_ci12_identification.py` |
+| Recupera `τ = 2` y `L = 0` de `1 − e^{−t/2}` | ✅ | idem (`1e-20`) |
+| Recupera el retardo `L = 1` de un 1.er orden con retardo | ✅ | idem |
+| `K` desde la amplitud de entrada (`K = (T_f−T_i)/A`) | ✅ | idem (`A = 2` → `K = 0.5`) |
+| `T_f` estimado del tramo final si no se da | ✅ | idem (horizonte largo) |
+| 2.º orden: `ζ` del sobrepaso del primer pico, `ω_n = π/(t_p√(1−ζ²))` | ✅ | idem (recupera `ζ = 0.5`, `ω_n = 2`) |
+| Respuesta monótona (sin sobrepaso) → declarada `UNSUPPORTED` | ✅ | idem |
+| Sin `float` en el dominio | ✅ | pruebas AST |
+
+**14 pruebas nuevas**: `tests/test_f8p1_control_ci12_identification.py`, 14/14 en verde.
+
+### Qué **no** entra (aún)
+
+- **Regresión ARX** (modelo discreto `y[k] = a y[k−1] + b u[k−1]`): ola siguiente.
+- **Curva de reacción de Ziegler-Nichols** (tangente en el punto de inflexión),
+  **anti-windup** y **filtro derivativo**: completan CI-CT-09, ola siguiente.
+- La identificación depende de un buen `T_f`; si no se da, la precisión de `τ` está
+  limitada por la estimación del tramo final (documentado).
+
+## 13. Pruebas (CI-12.2 olas 1–6)
 
 `tests/test_f8p1_control_ci12_compensators.py` (22), `…_statedesign.py` (17),
-`…_discrete.py` (19), `…_discrete_analysis.py` (21) y `…_mpz.py` (11). Verde:
-**90/90** (0 fallos, 0 errores, 0 skips). Sin regresiones: `test_f8p1_control.py`
-(51/51), Routh/Jury y el resto del motor `control/` siguen verdes (motor CI-12:
-**256/256**).
+`…_discrete.py` (19), `…_discrete_analysis.py` (21), `…_mpz.py` (11) y
+`…_identification.py` (14). Verde: **104/104** (0 fallos, 0 errores, 0 skips).
+Sin regresiones: `test_f8p1_control.py` (51/51), Routh/Jury y el resto del motor
+`control/` siguen verdes (motor CI-12: **270/270**).

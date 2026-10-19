@@ -1,0 +1,271 @@
+# SPDX-License-Identifier: MIT
+"""F8-P1 step-response identification (CI-CT-14, spec 13.3.9).
+
+Fit first- and second-order models to a sampled step response, all in exact
+arithmetic (``Fraction``/``Decimal``):
+
+* :func:`first_order_fit` -- least squares on the log-linearised model
+  ``ln((T_f - T_i)/(T_f - T_k)) = (t_k - t_s - L)/tau``. The slope gives ``tau``
+  and the intercept the transport delay ``L``; the gain is ``(T_f - T_i)/A``.
+  (This is the spec's ``ln((T_f - T)/(T_f - T_i))`` relation, written with the
+  sign that keeps ``tau > 0``.)
+* :func:`second_order_fit` -- ``K`` from the final value, ``zeta`` from the
+  first-peak overshoot and ``omega_n`` from the peak time.
+
+No ``float`` anywhere; unsupported shapes (no overshoot, too few samples,
+non-increasing times) are declared instead of guessed.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from decimal import Decimal
+from fractions import Fraction
+from typing import Sequence
+
+from academic_core.domain.engineering.control.errors import ControlError, ControlStatus
+from academic_core.domain.engineering.control.response import (
+    decimal_ln,
+    zeta_from_overshoot,
+)
+from academic_core.domain.engineering.math import decimal_pi, decimal_sqrt, make_context
+
+#: How many tail samples average into the final value.
+TAIL_MIN = 3
+#: Samples at or below this fraction of the rise are treated as "still at T_i".
+RISE_MARGIN = Decimal("1e-12")
+
+
+def _req_decimal(value: object, label: str) -> Decimal:
+    if isinstance(value, bool):
+        raise ControlError(ControlStatus.INVALID, label + " rejects bool")
+    if isinstance(value, Decimal):
+        out = value
+    elif isinstance(value, int):
+        out = Decimal(value)
+    elif isinstance(value, str):
+        try:
+            out = Decimal(value.strip())
+        except Exception as exc:
+            raise ControlError(ControlStatus.INVALID, label + " bad string") from exc
+    else:
+        raise ControlError(ControlStatus.INVALID, label + " must be Decimal/int/str")
+    if not out.is_finite():
+        raise ControlError(ControlStatus.INVALID, label + " must be finite")
+    return out
+
+
+def _prepare(times: Sequence[object], values: Sequence[object]) -> tuple:
+    if not isinstance(times, (tuple, list)) or not isinstance(values, (tuple, list)):
+        raise ControlError(ControlStatus.INVALID, "times and values must be sequences")
+    if len(times) != len(values):
+        raise ControlError(ControlStatus.INVALID, "times and values must have equal length")
+    if len(times) < 3:
+        raise ControlError(ControlStatus.INVALID, "need at least 3 samples")
+    t = tuple(_req_decimal(x, "times") for x in times)
+    v = tuple(_req_decimal(x, "values") for x in values)
+    for i in range(1, len(t)):
+        if t[i] <= t[i - 1]:
+            raise ControlError(ControlStatus.INVALID, "times must be strictly increasing")
+    return t, v
+
+
+def _final_value(v: tuple) -> Decimal:
+    ctx = make_context()
+    count = max(TAIL_MIN, len(v) // 10)
+    tail = v[-count:]
+    total = Decimal(0)
+    for item in tail:
+        total = ctx.add(total, item)
+    return ctx.divide(total, Decimal(len(tail)))
+
+
+def _initial_value(t: tuple, v: tuple, step_time: Decimal) -> Decimal:
+    choice = v[0]
+    for ti, vi in zip(t, v):
+        if ti <= step_time:
+            choice = vi
+        else:
+            break
+    return choice
+
+
+def _frac_of(value: Decimal) -> Fraction:
+    return Fraction(value)
+
+
+def _decimal_of(value: Fraction) -> Decimal:
+    ctx = make_context()
+    return ctx.divide(Decimal(value.numerator), Decimal(value.denominator))
+
+
+@dataclass(frozen=True)
+class FirstOrderFit:
+    """First-order-plus-dead-time fit of a sampled step response."""
+
+    gain: Decimal
+    tau: Decimal
+    delay: Decimal
+    initial_value: Decimal
+    final_value: Decimal
+    samples_used: int
+    residual_rms: Decimal
+    status: ControlStatus = ControlStatus.COMPLETED
+    detail: str = ""
+
+    def to_dict(self) -> dict:
+        return {
+            "gain": str(self.gain),
+            "tau": str(self.tau),
+            "delay": str(self.delay),
+            "initial_value": str(self.initial_value),
+            "final_value": str(self.final_value),
+            "samples_used": self.samples_used,
+            "residual_rms": str(self.residual_rms),
+            "status": self.status.value,
+            "detail": self.detail,
+        }
+
+
+def first_order_fit(times: Sequence[object], values: Sequence[object],
+                    input_amplitude: object = 1,
+                    step_time: object = 0,
+                    final_value: object | None = None) -> FirstOrderFit:
+    """Least-squares first-order (``K``, ``tau``) + delay ``L`` from a step."""
+    t, v = _prepare(times, values)
+    amp = _req_decimal(input_amplitude, "input_amplitude")
+    if amp == 0:
+        raise ControlError(ControlStatus.INVALID, "input_amplitude must be non-zero")
+    step = _req_decimal(step_time, "step_time")
+    if step < t[0] or step > t[-1]:
+        raise ControlError(ControlStatus.INVALID, "step_time must lie inside the samples")
+    t_i = _initial_value(t, v, step)
+    t_f = _final_value(v) if final_value is None else _req_decimal(final_value, "final_value")
+    if t_f == t_i:
+        raise ControlError(ControlStatus.UNSUPPORTED, "response has no rise")
+    gain = _decimal_of(_frac_of(t_f - t_i) / _frac_of(amp))
+
+    span = t_f - t_i
+    xs: list = []
+    zs: list = []
+    for ti, vi in zip(t, v):
+        if ti <= step:
+            continue
+        r = (t_f - vi) / span              # in (0, 1) strictly between T_i and T_f
+        if r <= RISE_MARGIN or r >= (1 - RISE_MARGIN):
+            continue
+        # ln((T_f - T_i)/(T_f - T_k)) = -ln(r) = (t - t_s - L)/tau
+        x = _frac_of(ti - step)
+        z = _frac_of(decimal_ln(r).copy_negate())
+        xs.append(x)
+        zs.append(z)
+    n = len(xs)
+    if n < 2:
+        raise ControlError(ControlStatus.UNSUPPORTED,
+                           "not enough samples strictly between T_i and T_f")
+
+    sum_x = sum(xs, Fraction(0))
+    sum_z = sum(zs, Fraction(0))
+    sum_xx = sum((x * x for x in xs), Fraction(0))
+    sum_xz = sum((x * z for x, z in zip(xs, zs)), Fraction(0))
+    denom = Fraction(n) * sum_xx - sum_x * sum_x
+    if denom == 0:
+        raise ControlError(ControlStatus.UNSUPPORTED, "degenerate time samples")
+    slope = (Fraction(n) * sum_xz - sum_x * sum_z) / denom
+    intercept = (sum_z - slope * sum_x) / Fraction(n)
+    if slope == 0:
+        raise ControlError(ControlStatus.UNSUPPORTED, "flat log response: no time constant")
+    tau = Fraction(1) / slope
+    delay = -intercept / slope
+
+    residual_sq = sum(((z - (slope * x + intercept)) ** 2 for x, z in zip(xs, zs)),
+                      Fraction(0))
+    rms = decimal_sqrt(_decimal_of(residual_sq / Fraction(n)))
+    return FirstOrderFit(
+        gain=gain, tau=_decimal_of(tau), delay=_decimal_of(delay),
+        initial_value=t_i, final_value=t_f, samples_used=n, residual_rms=rms,
+        detail="least squares on ln((T_f - T_i)/(T_f - T_k)) = (t - t_s - L)/tau",
+    )
+
+
+@dataclass(frozen=True)
+class SecondOrderFit:
+    """Second-order fit (``K``, ``zeta``, ``omega_n``) of a step response."""
+
+    gain: Decimal
+    zeta: Decimal
+    omega_n: Decimal
+    overshoot: Decimal
+    peak_time: Decimal
+    initial_value: Decimal
+    final_value: Decimal
+    status: ControlStatus = ControlStatus.COMPLETED
+    detail: str = ""
+
+    def to_dict(self) -> dict:
+        return {
+            "gain": str(self.gain),
+            "zeta": str(self.zeta),
+            "omega_n": str(self.omega_n),
+            "overshoot": str(self.overshoot),
+            "peak_time": str(self.peak_time),
+            "initial_value": str(self.initial_value),
+            "final_value": str(self.final_value),
+            "status": self.status.value,
+            "detail": self.detail,
+        }
+
+
+def second_order_fit(times: Sequence[object], values: Sequence[object],
+                     input_amplitude: object = 1,
+                     step_time: object = 0,
+                     final_value: object | None = None) -> SecondOrderFit:
+    """``K``, ``zeta``, ``omega_n`` from the first-peak overshoot and peak time."""
+    t, v = _prepare(times, values)
+    amp = _req_decimal(input_amplitude, "input_amplitude")
+    if amp == 0:
+        raise ControlError(ControlStatus.INVALID, "input_amplitude must be non-zero")
+    step = _req_decimal(step_time, "step_time")
+    if step < t[0] or step > t[-1]:
+        raise ControlError(ControlStatus.INVALID, "step_time must lie inside the samples")
+    t_i = _initial_value(t, v, step)
+    t_f = _final_value(v) if final_value is None else _req_decimal(final_value, "final_value")
+    if t_f == t_i:
+        raise ControlError(ControlStatus.UNSUPPORTED, "response has no rise")
+    gain = _decimal_of(_frac_of(t_f - t_i) / _frac_of(amp))
+
+    rising = t_f > t_i
+    peak_index = None
+    for index, (ti, vi) in enumerate(zip(t, v)):
+        if ti <= step:
+            continue
+        if peak_index is None:
+            peak_index = index
+            continue
+        better = vi > v[peak_index] if rising else vi < v[peak_index]
+        if better:
+            peak_index = index
+    if peak_index is None:
+        raise ControlError(ControlStatus.UNSUPPORTED, "no samples after the step")
+
+    peak_value = v[peak_index]
+    peak_time = t[peak_index] - step
+    overshoot = _decimal_of(
+        abs(_frac_of(peak_value - t_f)) / abs(_frac_of(t_f - t_i)))
+    if overshoot == 0:
+        raise ControlError(ControlStatus.UNSUPPORTED,
+                           "no overshoot: not an underdamped second order")
+    zeta = zeta_from_overshoot(overshoot)
+    if zeta <= 0 or zeta >= 1:
+        raise ControlError(ControlStatus.UNSUPPORTED,
+                           "overshoot gives zeta outside (0, 1)")
+    root = decimal_sqrt(Decimal(1) - zeta * zeta)
+    if root == 0 or peak_time == 0:
+        raise ControlError(ControlStatus.UNSUPPORTED, "degenerate peak time")
+    ctx = make_context()
+    omega_n = ctx.divide(decimal_pi(ctx), ctx.multiply(root, peak_time))
+    return SecondOrderFit(
+        gain=gain, zeta=zeta, omega_n=omega_n, overshoot=overshoot,
+        peak_time=peak_time, initial_value=t_i, final_value=t_f,
+        detail="zeta from the first-peak overshoot, omega_n = pi/(t_p sqrt(1 - zeta^2))",
+    )

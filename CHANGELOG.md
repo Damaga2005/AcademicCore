@@ -1,5 +1,18 @@
 # Changelog
 
+## 2026-10-19 — CI-12.2 ola 6: identificación por escalón (CI-CT-14)
+
+Sexta ola de `CI-12.2` (§13.3.9). Exacto, sin `float`.
+
+- **`control/identification.py`** (nuevo): `first_order_fit` (mínimos cuadrados sobre
+  `ln((T_f−T_i)/(T_f−T_k)) = (t−t_s−L)/τ`; `K`, `τ` y retardo `L`) y `second_order_fit`
+  (`K` del valor final, `ζ` del sobrepaso del primer pico, `ω_n = π/(t_p√(1−ζ²))`).
+  Dorados: recupera `τ = 2`, `L = 0/1` y `ζ = 0.5`, `ω_n = 2` de respuestas exactas.
+  Respuesta monótona (sin sobrepaso) → `UNSUPPORTED`.
+- Exportado desde `control/__init__.py` como `first_order_fit`, `second_order_fit`
+  (`FirstOrderFit`, `SecondOrderFit`).
+- Pruebas: `tests/test_f8p1_control_ci12_identification.py` (14), sin regresiones.
+
 ## 2026-10-19 — CI-12.2 ola 5: emparejamiento polo-cero (MPZ, CI-CT-13)
 
 Quinta ola de `CI-12.2` (§13.3.9). Exacto, sin `float`.
