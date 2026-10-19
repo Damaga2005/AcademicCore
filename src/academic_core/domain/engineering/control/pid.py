@@ -24,6 +24,7 @@ from academic_core.domain.engineering.control.margins import phase_crossover_bis
 from academic_core.domain.engineering.control.tf import (
     TransferFunctionTF,
     feedback,
+    make_tf,
     series,
 )
 from academic_core.domain.engineering.math import decimal_pi, make_context
@@ -252,3 +253,195 @@ def closed_loop(plant: TransferFunctionTF,
     if isinstance(compensator, TransferFunctionTF):
         return feedback(series(compensator, plant))
     raise ControlError(ControlStatus.INVALID, "closed loop needs a PIDController or TF compensator")
+
+
+# --------------------------------------------------------------------------
+# Ziegler-Nichols reaction curve (open loop): K, tau, L from the step
+# --------------------------------------------------------------------------
+
+#: Classic open-loop (reaction-curve) constants, as multiplicative factors.
+ZN_REACTION_TABLE = {
+    "P": {"kp": "1.0", "ti": "", "td": ""},
+    "PI": {"kp": "0.9", "ti": "L/0.3", "td": ""},
+    "PID": {"kp": "1.2", "ti": "2 L", "td": "0.5 L"},
+}
+
+
+def ziegler_nichols_reaction(k: object, tau: object, delay: object,
+                             kind: str) -> ZieglerNicholsResult:
+    """Z-N open-loop (reaction-curve) tuning from ``K``, ``tau`` and delay ``L``.
+
+    Constants (documented, not magic):
+
+        P    Kp = tau/(K L)
+        PI   Kp = 0.9 tau/(K L),  Ti = L/0.3
+        PID  Kp = 1.2 tau/(K L),  Ti = 2 L,  Td = 0.5 L
+    """
+    if kind not in ("P", "PI", "PID"):
+        raise ControlError(ControlStatus.INVALID, "Z-N kind in {P, PI, PID} required")
+    k_d = _req_decimal(k, "K")
+    tau_d = _req_decimal(tau, "tau")
+    l_d = _req_decimal(delay, "L")
+    if k_d == 0:
+        raise ControlError(ControlStatus.INVALID, "K must be non-zero")
+    if tau_d <= 0:
+        raise ControlError(ControlStatus.INVALID, "tau > 0 required")
+    if l_d <= 0:
+        raise ControlError(ControlStatus.INVALID, "L > 0 required")
+    ctx = make_context()
+    base = ctx.divide(tau_d, ctx.multiply(k_d, l_d))
+    if kind == "P":
+        kp = base
+        return ZieglerNicholsResult(
+            kind=kind, kp=str(kp), ti="", td="", ki="", kd="",
+            compensator=PIDController(kp=kp, ki=Decimal(0), kd=Decimal(0),
+                                      form="ziegler-nichols"),
+        )
+    if kind == "PI":
+        kp = ctx.multiply(Decimal("0.9"), base)
+        ti = ctx.divide(l_d, Decimal("0.3"))
+        ki = ctx.divide(kp, ti)
+        return ZieglerNicholsResult(
+            kind=kind, kp=str(kp), ti=str(ti), td="", ki=str(ki), kd="",
+            compensator=PIDController(kp=kp, ki=ki, kd=Decimal(0),
+                                      form="ziegler-nichols", ti=ti),
+        )
+    kp = ctx.multiply(Decimal("1.2"), base)
+    ti = ctx.multiply(Decimal(2), l_d)
+    td = ctx.multiply(Decimal("0.5"), l_d)
+    ki = ctx.divide(kp, ti)
+    kd = ctx.multiply(kp, td)
+    return ZieglerNicholsResult(
+        kind=kind, kp=str(kp), ti=str(ti), td=str(td), ki=str(ki), kd=str(kd),
+        compensator=PIDController(kp=kp, ki=ki, kd=kd,
+                                  form="ziegler-nichols", ti=ti, td=td),
+    )
+
+
+# --------------------------------------------------------------------------
+# Derivative filter (real PD) and anti-windup simulation
+# --------------------------------------------------------------------------
+
+def pid_with_derivative_filter(kp: object, ti: object, td: object,
+                               n: object) -> TransferFunctionTF:
+    """Ideal PID with a real derivative filter ``Td s/(1 + Td s / N)``.
+
+    ``C(s) = Kp (1 + 1/(Ti s) + Td s/(1 + (Td/N) s))`` as an exact proper TF:
+    numerator ``[Ti a + Ti Td, Ti + a, 1]`` over ``[Ti a, Ti, 0]`` with
+    ``a = Td/N`` (so the filter pole is at ``-N/Td`` and the high-frequency
+    gain tends to ``Kp (1 + N)``).
+    """
+    p = _req_decimal(kp, "Kp")
+    ti_d = _req_decimal(ti, "Ti")
+    td_d = _req_decimal(td, "Td")
+    n_d = _req_decimal(n, "N")
+    if ti_d <= 0:
+        raise ControlError(ControlStatus.INVALID, "Ti > 0 required")
+    if td_d <= 0:
+        raise ControlError(ControlStatus.INVALID, "Td > 0 required for the filter")
+    if n_d <= 0:
+        raise ControlError(ControlStatus.INVALID, "N > 0 required")
+    ctx = make_context()
+    a = ctx.divide(td_d, n_d)
+    num = (ctx.add(ctx.multiply(ti_d, a), ctx.multiply(ti_d, td_d)),
+           ctx.add(ti_d, a),
+           Decimal(1))
+    den = (ctx.multiply(ti_d, a), ti_d, Decimal(0))
+    scaled_num = tuple(ctx.multiply(p, value) for value in num)
+    return make_tf(scaled_num, den)
+
+
+@dataclass(frozen=True)
+class PIDSimulation:
+    """Exact open-loop PID update over an error sequence, with optional saturation."""
+
+    kp: Decimal
+    ki: Decimal
+    kd: Decimal
+    dt: Decimal
+    u_min: Decimal | None
+    u_max: Decimal | None
+    anti_windup: bool
+    output: tuple
+    unsaturated: tuple
+    integral: tuple
+    saturated: tuple
+    detail: str = ""
+
+    def to_dict(self) -> dict:
+        return {
+            "kp": str(self.kp),
+            "ki": str(self.ki),
+            "kd": str(self.kd),
+            "dt": str(self.dt),
+            "u_min": "" if self.u_min is None else str(self.u_min),
+            "u_max": "" if self.u_max is None else str(self.u_max),
+            "anti_windup": self.anti_windup,
+            "output": [str(v) for v in self.output],
+            "unsaturated": [str(v) for v in self.unsaturated],
+            "saturated": list(self.saturated),
+        }
+
+
+def simulate_pid(errors, kp: object, ki: object, kd: object, dt: object,
+                 u_min: object | None = None, u_max: object | None = None,
+                 anti_windup: bool = False) -> PIDSimulation:
+    """Clamped-integration PID update: shows windup and how anti-windup avoids it.
+
+    The derivative is a backward difference of the error; the integral
+    accumulates ``ki e dt`` and is **frozen** (conditional integration) when the
+    actuator is saturated and the error pushes further into saturation.
+    """
+    if not isinstance(errors, (tuple, list)) or len(errors) == 0:
+        raise ControlError(ControlStatus.INVALID, "errors must be a non-empty sequence")
+    seq = tuple(_req_decimal(e, "errors") for e in errors)
+    p = _req_decimal(kp, "Kp")
+    i = _req_decimal(ki, "Ki")
+    d = _req_decimal(kd, "Kd")
+    step = _req_decimal(dt, "dt")
+    if step <= 0:
+        raise ControlError(ControlStatus.INVALID, "dt > 0 required")
+    lo = None if u_min is None else _req_decimal(u_min, "u_min")
+    hi = None if u_max is None else _req_decimal(u_max, "u_max")
+    if lo is not None and hi is not None and lo > hi:
+        raise ControlError(ControlStatus.INVALID, "u_min <= u_max required")
+    ctx = make_context()
+
+    def clamp(value: Decimal) -> Decimal:
+        if lo is not None and value < lo:
+            return lo
+        if hi is not None and value > hi:
+            return hi
+        return value
+
+    output: list = []
+    unsaturated: list = []
+    integral_seq: list = []
+    saturated: list = []
+    integral = Decimal(0)
+    prev = Decimal(0)
+    for index, error in enumerate(seq):
+        derivative = (Decimal(0) if index == 0
+                      else ctx.divide(ctx.subtract(error, prev), step))
+        candidate = ctx.add(integral, ctx.multiply(ctx.multiply(i, error), step))
+        raw = ctx.add(ctx.add(ctx.multiply(p, error), candidate),
+                      ctx.multiply(d, derivative))
+        clamped = clamp(raw)
+        if anti_windup and clamped != raw and ctx.multiply(
+                ctx.subtract(raw, clamped), error) > 0:
+            committed = integral
+        else:
+            committed = candidate
+        output.append(clamped)
+        unsaturated.append(raw)
+        integral_seq.append(committed)
+        saturated.append(clamped != raw)
+        integral = committed
+        prev = error
+    detail = ("conditional integration (freeze when saturated and the error pushes "
+              "further into saturation)" if anti_windup else "plain integrator (winds up)")
+    return PIDSimulation(
+        kp=p, ki=i, kd=d, dt=step, u_min=lo, u_max=hi, anti_windup=anti_windup,
+        output=tuple(output), unsaturated=tuple(unsaturated),
+        integral=tuple(integral_seq), saturated=tuple(saturated), detail=detail,
+    )

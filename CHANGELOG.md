@@ -1,5 +1,19 @@
 # Changelog
 
+## 2026-10-19 — CI-12.2 ola 7: PID curva de reacción, filtro derivativo y anti-windup (CI-CT-09)
+
+Séptima ola de `CI-12.2` (§13.3.7). Exacto, sin `float`.
+
+- **`control/pid.py`**: `ziegler_nichols_reaction(K, τ, L, kind)` (curva de reacción:
+  `P: Kp=τ/(KL)`; `PI: Kp=0.9τ/(KL), Ti=L/0.3`; `PID: Kp=1.2τ/(KL), Ti=2L, Td=0.5L`),
+  `pid_with_derivative_filter(Kp, Ti, Td, N)` (PID ideal con filtro derivativo real como TF
+  propio exacto) y `simulate_pid(...)` (`PIDSimulation`, actualización PID con saturación y
+  anti-windup por integración condicional). Dorado: `Kp=Ti=Td=1, N=8` → num `(9/8, 9/8, 1)`,
+  den `(1/8, 1, 0)`; anti-windup congela el integrador al saturar.
+- Exportado desde `control/__init__.py` como `ziegler_nichols_reaction`, `ZN_REACTION_TABLE`,
+  `pid_with_derivative_filter`, `simulate_pid`, `PIDSimulation`.
+- Pruebas: `tests/test_f8p1_control_ci12_pid_reaction.py` (15), sin regresiones.
+
 ## 2026-10-19 — CI-12.2 ola 6: identificación por escalón (CI-CT-14)
 
 Sexta ola de `CI-12.2` (§13.3.9). Exacto, sin `float`.

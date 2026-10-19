@@ -54,14 +54,19 @@ from academic_core.domain.engineering.control.margins import (
 )
 from academic_core.domain.engineering.control.pid import (
     PIDController,
+    PIDSimulation,
     UltimatePoint,
+    ZN_REACTION_TABLE,
     ZieglerNicholsResult,
     closed_loop,
     pid_ideal,
     pid_parallel,
     pid_series,
+    pid_with_derivative_filter,
+    simulate_pid,
     ultimate_gain,
     ziegler_nichols,
+    ziegler_nichols_reaction,
 )
 from academic_core.domain.engineering.control.poly import (
     MAX_POLY_DEGREE,
@@ -212,6 +217,11 @@ __all__ = [
     "ziegler_nichols",
     "ultimate_gain",
     "closed_loop",
+    "ziegler_nichols_reaction",
+    "ZN_REACTION_TABLE",
+    "pid_with_derivative_filter",
+    "simulate_pid",
+    "PIDSimulation",
     "StateSpace",
     "make_statespace",
     "tf_to_ss",

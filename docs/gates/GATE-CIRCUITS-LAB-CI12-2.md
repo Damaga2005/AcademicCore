@@ -1,17 +1,18 @@
-# Gate: CI-12.2 olas 1–6 — Compensadores, estado/Lyapunov, discretización, errores discretos, MPZ e identificación
+# Gate: CI-12.2 olas 1–7 — Compensadores, PID (reacción/filtro/anti-windup), estado/Lyapunov, discretización, errores discretos, MPZ e identificación
 
-Fecha: 2026-10-19 · Spec: `docs/labs/CIRCUITS_LAB.md` §13.3.7 (CI-CT-08),
+Fecha: 2026-10-19 · Spec: `docs/labs/CIRCUITS_LAB.md` §13.3.7 (CI-CT-08/09),
 §13.3.8 (CI-CT-10/11/12), §13.3.9 (CI-CT-13/14), §21.2.2 (CI-12.2) · Código:
 `src/academic_core/domain/engineering/control/compensators.py`,
-`state_design.py`, `discrete.py`, `discrete_analysis.py`, `identification.py`
-(nuevos) y `__init__.py` (+ corrección de `stability.jury_of_poly`).
+`pid.py`, `state_design.py`, `discrete.py`, `discrete_analysis.py`,
+`identification.py` (nuevos) y `__init__.py` (+ corrección de `stability.jury_of_poly`).
 
 Primeras olas de `CI-12.2` («Compensación, PID, estado, Ackermann, Lyapunov, ZOH»).
 Ola 1: compensadores de primer orden de §13.3.7. Ola 2: realimentación de estado
 (Ackermann y coeficientes), observador y Lyapunov. Ola 3: exponencial de matriz,
 ZOH y Tustin. Ola 4: errores en régimen permanente discretos (tipo, `K_p`/`K_v`/`K_a`,
 `e_ss`) y respuesta al escalón discreta exacta. Ola 5: emparejamiento polo-cero (MPZ).
-Ola 6: identificación por escalón (1.er y 2.º orden). Todo con aritmética exacta
+Ola 6: identificación por escalón (1.er y 2.º orden). Ola 7: PID (curva de reacción
+de Ziegler-Nichols, filtro derivativo y anti-windup). Todo con aritmética exacta
 (`Fraction`/`Decimal`).
 
 ## 1. Veredicto
@@ -234,16 +235,37 @@ respuesta al escalón).
 
 ### Qué **no** entra (aún)
 
-- **Regresión ARX** (modelo discreto `y[k] = a y[k−1] + b u[k−1]`): ola siguiente.
-- **Curva de reacción de Ziegler-Nichols** (tangente en el punto de inflexión),
-  **anti-windup** y **filtro derivativo**: completan CI-CT-09, ola siguiente.
+- **Regresión ARX** (modelo discreto `y[k] = a y[k−1] + b u[k−1]`): pendiente.
 - La identificación depende de un buen `T_f`; si no se da, la precisión de `τ` está
   limitada por la estimación del tramo final (documentado).
 
-## 13. Pruebas (CI-12.2 olas 1–6)
+## 13. Ola 7 — PID: curva de reacción, filtro derivativo y anti-windup (CI-CT-09)
+
+Código: `src/academic_core/domain/engineering/control/pid.py` (ampliado).
+Completa el apartado PID de §13.3.7.
+
+### Veredicto
+
+| Criterio | Estado | Cómo se comprueba |
+|---|---|---|
+| Z-N curva de reacción: `P: Kp=τ/(KL)`, `PI: 0.9τ/(KL), Ti=L/0.3`, `PID: 1.2τ/(KL), Ti=2L, Td=0.5L` | ✅ | `test_f8p1_control_ci12_pid_reaction.py` |
+| Filtro derivativo `Td s/(1 + (Td/N)s)` como TF propio exacto | ✅ | idem (`Kp=Ti=Td=1, N=8` → num `(9/8,9/8,1)`, den `(1/8,1,0)`) |
+| Ganancia en alta frecuencia → `Kp(1+N)`; polo del filtro en `−N/Td` | ✅ | idem |
+| Anti-windup (integración condicional): congela el integrador al saturar | ✅ | idem (`simulate_pid`) |
+| Sin anti-windup el integrador «se enrolla» (windup) | ✅ | idem |
+| Sin `float` en el dominio | ✅ | pruebas AST |
+
+**15 pruebas nuevas**: `tests/test_f8p1_control_ci12_pid_reaction.py`, 15/15 en verde.
+
+### Qué **no** entra (aún)
+
+- **Regresión ARX** (`y[k] = a y[k−1] + b u[k−1]`): pendiente.
+- **Anti-windup por back-calculation**: solo se implementa la integración condicional.
+
+## 14. Pruebas (CI-12.2 olas 1–7)
 
 `tests/test_f8p1_control_ci12_compensators.py` (22), `…_statedesign.py` (17),
-`…_discrete.py` (19), `…_discrete_analysis.py` (21), `…_mpz.py` (11) y
-`…_identification.py` (14). Verde: **104/104** (0 fallos, 0 errores, 0 skips).
-Sin regresiones: `test_f8p1_control.py` (51/51), Routh/Jury y el resto del motor
-`control/` siguen verdes (motor CI-12: **270/270**).
+`…_discrete.py` (19), `…_discrete_analysis.py` (21), `…_mpz.py` (11),
+`…_identification.py` (14) y `…_pid_reaction.py` (15). Verde: **119/119** (0 fallos,
+0 errores, 0 skips). Sin regresiones: `test_f8p1_control.py` (51/51), Routh/Jury y
+el resto del motor `control/` siguen verdes (motor CI-12: **285/285**).
