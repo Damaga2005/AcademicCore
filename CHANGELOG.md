@@ -1,5 +1,21 @@
 # Changelog
 
+## 2026-10-19 — CI-12.2: cierre de la puerta (olas 1–20)
+
+- `CI-12.2` queda **cerrado**: las siete familias de `CI-CT-08` a `CI-CT-14` están en el motor
+  exacto (`Fraction`/`Decimal`), con los casos no soportados declarados y su superficie completa en
+  la vista Control (seis pestañas: Lugar de las raíces, Compensación, Estado, Discretización, PID e
+  Identificación). El detalle por ola vive en `docs/gates/GATE-CIRCUITS-LAB-CI12-2.md`.
+- **Bugs corregidos** (los destapó la propia UI): `stability.jury_of_poly` (signo en grado impar),
+  `ArxFit.discrete_tf` (numerador invertido) y `place_poles` (cascada de coeficientes de la base
+  alcanzable, que arrastraba a `observer_gain`).
+- **Suite completa verificada**: los 56 ficheros `tests/test_circuits*.py` suman **1072/1072** en
+  verde; con la selección amplia `pytest tests/ -k circuits` son **1217/1217**. El motor de control
+  CI-12 va por **328/328**.
+- Fuera de alcance para una fase posterior: la linealización por jacobianos de sistemas no lineales
+  arbitrarios (no representable en aritmética exacta), las formas de Kalman y la acción integral por
+  estado aumentado.
+
 ## 2026-10-19 — CI-12.2 ola 20: Ziegler-Nichols de oscilación sostenida en la vista Control (CI-CT-09)
 
 Vigésima ola de `CI-12.2` (`ui/control.py`).

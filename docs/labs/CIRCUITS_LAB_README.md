@@ -10,7 +10,10 @@
 > pestañas de compensación/estado/discretización/PID/identificación con Bode del compensador, plano z, escalón discreto y error en régimen permanente en la vista Control),
 > CI-5 (SPICE import/export y contraste opcional con ngspice).  
 > **Rama oficial**: `claude/circuits-continuacion`  
-> **Suite de pruebas**: 1027/1027 pruebas de circuitos (dominio, aplicación y UI) en verde (100 %),
+> **Suite de pruebas**: 1072/1072 pruebas de los 56 ficheros `tests/test_circuits*.py`
+> (dominio, aplicación y UI) en verde (100 %); con la selección amplia
+> `pytest tests/ -k circuits` son **1217/1217** (añade `test_mathlab_circuits_ci0.py`,
+> semiconductores y demás),  
 > más 328/328 pruebas del motor de control CI-12 (`tests/test_f8p1_control_ci12_*.py`)  
 > **Referencia académica**: Grado en Ingeniería Electrónica de Telecomunicación (UPC):
 > CCE (Componentes y Circuitos Electrónicos), AC (Análisis de Circuitos), DE (Dispositivos

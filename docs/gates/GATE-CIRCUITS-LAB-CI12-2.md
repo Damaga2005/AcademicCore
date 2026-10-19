@@ -567,3 +567,35 @@ Sin regresiones: `test_f8p1_control.py` (51/51), Routh/Jury y el resto del motor
 `control/` siguen verdes (motor CI-12: **328/328**). UI:
 `test_circuits_ci12_ola5_ui.py` (20) y `test_circuits_ci12_disc_pid_ui.py` (39)
 en verde, más `test_circuits_ci12_control_ui.py` (3) del panel de ingeniería.
+
+**Suite completa**: los 56 ficheros `tests/test_circuits*.py` suman **1072/1072**
+en verde (dominio, aplicación y UI); con la selección amplia
+`pytest tests/ -k circuits` son **1217/1217** (añade `test_mathlab_circuits_ci0.py`,
+los semiconductores y demás).
+
+## 29. Cierre de CI-12.2
+
+Con la ola 20 queda **cerrado** `CI-12.2`: las siete familias de `CI-CT-08` a
+`CI-CT-14` están en el motor exacto, con aritmética `Fraction`/`Decimal`, sus
+casos no soportados declarados en vez de aproximados, y su superficie completa
+en la vista Control.
+
+| Ítem | Funciones | Motor | Pestaña |
+|---|---|---|---|
+| CI-CT-08 | `lead_compensator`, `lag_compensator` | `control/compensators.py` | Compensación |
+| CI-CT-09 | `ziegler_nichols_reaction`, `ultimate_gain` + `ziegler_nichols`, `pid_with_derivative_filter`, `simulate_pid` | `control/pid.py` | PID |
+| CI-CT-10 | `make_statespace`, `tf_to_ss`, `matrix_exponential`, `zoh`, `tustin` | `control/statespace.py`, `control/discrete.py` | Estado / Discretización |
+| CI-CT-11 | `place_poles`, `ackermann_gain`, `observer_gain`, `controllability_matrix`, `observability_matrix` | `control/state_design.py`, `control/statespace.py` | Estado |
+| CI-CT-12 | `lyapunov`, `lyapunov_stability`, `classify_eigenvalues`, `phase_portrait`, `closed_loop_matrix` | `control/state_design.py`, `control/statespace.py` | Estado |
+| CI-CT-13 | `matched_pole_zero` (polos/ceros complejos), `is_discrete_stable` (Jury) | `control/discrete.py` | Discretización |
+| CI-CT-14 | `first_order_fit`, `second_order_fit`, `arx_fit` | `control/identification.py` | Identificación |
+
+**Bugs corregidos** al cerrar la puerta — los tres los destapó la propia UI:
+`stability.jury_of_poly` (signo en grado impar), `ArxFit.discrete_tf` (numerador
+invertido, solo válido con `na = nb = 1`) y `place_poles` (cascada de coeficientes
+de la base alcanzable; arrastraba también a `observer_gain`, que se apoya en él).
+
+**Fuera de alcance**: la linealización por jacobianos de un sistema no lineal
+arbitrario (con `sin` o `exp`) no es representable con aritmética exacta; queda
+para una fase con representación simbólica. El resto del spec §13.3.8 (formas de
+Kalman y acción integral por estado aumentado) sigue abierto para CI-12.3.
