@@ -25,11 +25,22 @@ from academic_core.domain.engineering.control.response import decimal_exp
 from academic_core.domain.engineering.control.stability import jury_of_poly
 from academic_core.domain.engineering.control.poly import Polynomial
 from academic_core.domain.engineering.control.statespace import StateSpace, ss_eigenvalues
-from academic_core.domain.engineering.control.tf import TransferFunctionTF, make_tf
-from academic_core.domain.engineering.math import decimal_cos, decimal_sin, make_context
+from academic_core.domain.engineering.control.tf import (
+    TransferFunctionTF,
+    make_tf,
+    tf_to_zpk,
+)
+from academic_core.domain.engineering.math import (
+    DecimalComplex,
+    decimal_cos,
+    decimal_sin,
+    make_context,
+)
 
 Matrix = tuple
 EIG_TOL = Decimal("1e-25")
+#: Imaginary part below this is treated as "real" for matched pole-zero mapping.
+COMPLEX_TOL = Decimal("1e-40")
 
 
 def _req_decimal(value: object, label: str) -> Decimal:
@@ -322,3 +333,136 @@ def is_discrete_stable(den: Sequence[object]) -> bool:
     if result.status != ControlStatus.COMPLETED:
         raise ControlError(result.status, "Jury did not complete")
     return result.stable
+
+
+# --------------------------------------------------------------------------
+# Matched pole-zero (MPZ) discretisation
+# --------------------------------------------------------------------------
+
+def _poly_from_roots(roots: Sequence[Decimal], ctx) -> list:
+    """Ascending coefficients of ``prod_k (z - roots[k])``."""
+    asc = [Decimal(1)]
+    for root in roots:
+        asc = _poly_mul(asc, [ctx.minus(root), Decimal(1)], ctx)
+    return asc
+
+
+def _poly_eval(asc: list, x: Decimal, ctx) -> Decimal:
+    acc = Decimal(0)
+    for coeff in reversed(asc):
+        acc = ctx.add(ctx.multiply(acc, x), coeff)
+    return acc
+
+
+def _poly_eval_complex(asc: list, z: DecimalComplex) -> DecimalComplex:
+    acc = DecimalComplex(Decimal(0), Decimal(0))
+    for coeff in reversed(asc):
+        acc = acc * z + DecimalComplex(coeff, Decimal(0))
+    return acc
+
+
+@dataclass(frozen=True)
+class MatchedPoleZeroResult:
+    """Matched pole-zero discretisation ``H_d(z)`` of a continuous ``H(s)``."""
+
+    tf: TransferFunctionTF
+    t: Decimal
+    gain: Decimal
+    poles: tuple
+    zeros: tuple
+    match_at: Decimal | None = None
+    status: ControlStatus = ControlStatus.COMPLETED
+    detail: str = ""
+
+    def to_dict(self) -> dict:
+        return {
+            "num": [str(v) for v in self.tf.num.coeffs],
+            "den": [str(v) for v in self.tf.den.coeffs],
+            "t": str(self.t),
+            "gain": str(self.gain),
+            "poles": [str(v) for v in self.poles],
+            "zeros": [str(v) for v in self.zeros],
+            "match_at": "" if self.match_at is None else str(self.match_at),
+            "status": self.status.value,
+            "detail": self.detail,
+        }
+
+
+def matched_pole_zero(h: TransferFunctionTF, t: object,
+                      match_at: object | None = None) -> MatchedPoleZeroResult:
+    """Map poles/zeros by ``z = e^{sT}``, add ``z = -1`` zeros and fix the gain.
+
+    Every pole ``p`` and finite zero ``c`` of ``H(s)`` maps to ``e^{pT}`` and
+    ``e^{cT}``; the ``n - m`` zeros at infinity become ``n - m`` zeros at
+    ``z = -1``. The gain is chosen so that the discrete transfer function
+    matches ``H(0)`` at ``z = 1`` -- or ``|H(j omega)|`` at ``z = e^{j omega T}``
+    when ``match_at = omega`` is given (required when ``H`` has a pole at the
+    origin). Complex poles/zeros are declared ``UNSUPPORTED``.
+    """
+    if not isinstance(h, TransferFunctionTF):
+        raise ControlError(ControlStatus.INVALID, "matched_pole_zero needs a TF")
+    time = _req_decimal(t, "t")
+    if time <= 0:
+        raise ControlError(ControlStatus.INVALID, "t > 0 required")
+    ctx = make_context()
+    zpk = tf_to_zpk(h)
+    for pole in zpk.poles:
+        if pole.im.copy_abs() > COMPLEX_TOL:
+            raise ControlError(ControlStatus.UNSUPPORTED,
+                               "complex poles are not supported yet")
+    for zero in zpk.zeros:
+        if zero.im.copy_abs() > COMPLEX_TOL:
+            raise ControlError(ControlStatus.UNSUPPORTED,
+                               "complex zeros are not supported yet")
+    s_poles = [pole.re for pole in zpk.poles]
+    s_zeros = [zero.re for zero in zpk.zeros]
+    degree = len(s_poles) - len(s_zeros)
+    if degree < 0:
+        raise ControlError(ControlStatus.INVALID, "H(s) must be proper")
+
+    z_poles = [decimal_exp(ctx.multiply(p, time), ctx) for p in s_poles]
+    z_zeros = [decimal_exp(ctx.multiply(c, time), ctx) for c in s_zeros]
+    z_zeros = z_zeros + [Decimal(-1)] * degree          # zeros at infinity -> z = -1
+
+    num_asc = _poly_from_roots(z_zeros, ctx)
+    den_asc = _poly_from_roots(z_poles, ctx)
+
+    if match_at is None:
+        if any(p == 0 for p in s_poles):
+            raise ControlError(ControlStatus.INVALID,
+                               "H has a pole at s=0: pass match_at (frequency)")
+        h_zero_num = zpk.gain
+        h_zero_den = Decimal(1)
+        for c in s_zeros:
+            h_zero_num = ctx.multiply(h_zero_num, ctx.minus(c))
+        for p in s_poles:
+            h_zero_den = ctx.multiply(h_zero_den, ctx.minus(p))
+        h_at_zero = ctx.divide(h_zero_num, h_zero_den)
+        unit_at_one = ctx.divide(_poly_eval(num_asc, Decimal(1), ctx),
+                                 _poly_eval(den_asc, Decimal(1), ctx))
+        gain = ctx.divide(h_at_zero, unit_at_one)
+        frequency = None
+    else:
+        frequency = _req_decimal(match_at, "match_at")
+        if frequency <= 0:
+            raise ControlError(ControlStatus.INVALID, "match_at > 0 required")
+        w = frequency
+        continuous = h.evaluate(DecimalComplex(Decimal(0), w)).modulus()
+        grid = DecimalComplex(decimal_cos(ctx.multiply(w, time), ctx),
+                              decimal_sin(ctx.multiply(w, time), ctx))
+        unit_mag = _poly_eval_complex(num_asc, grid).modulus()
+        unit_mag = ctx.divide(unit_mag, _poly_eval_complex(den_asc, grid).modulus())
+        gain = ctx.divide(continuous, unit_mag)
+
+    num_desc = tuple(v for v in reversed(num_asc))
+    den_desc = tuple(v for v in reversed(den_asc))
+    scaled_num = tuple(ctx.multiply(gain, v) for v in num_desc)
+    tf = make_tf(scaled_num, den_desc)
+    return MatchedPoleZeroResult(
+        tf=tf, t=time, gain=gain, poles=tuple(z_poles), zeros=tuple(z_zeros),
+        match_at=frequency,
+        detail="z = e^{sT} pole/zero map, "
+               + str(degree) + " zero(s) added at z = -1, gain matched "
+               + ("at DC (z = 1)" if frequency is None
+                  else "at omega = " + str(frequency)),
+    )

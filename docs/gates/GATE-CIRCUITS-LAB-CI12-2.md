@@ -1,4 +1,4 @@
-# Gate: CI-12.2 olas 1–4 — Compensadores, estado/Lyapunov, discretización y errores discretos
+# Gate: CI-12.2 olas 1–5 — Compensadores, estado/Lyapunov, discretización, errores discretos y MPZ
 
 Fecha: 2026-10-19 · Spec: `docs/labs/CIRCUITS_LAB.md` §13.3.7 (CI-CT-08),
 §13.3.8 (CI-CT-10/11/12), §13.3.9 (CI-CT-13), §21.2.2 (CI-12.2) · Código:
@@ -10,8 +10,8 @@ Primeras olas de `CI-12.2` («Compensación, PID, estado, Ackermann, Lyapunov, Z
 Ola 1: compensadores de primer orden de §13.3.7. Ola 2: realimentación de estado
 (Ackermann y coeficientes), observador y Lyapunov. Ola 3: exponencial de matriz,
 ZOH y Tustin. Ola 4: errores en régimen permanente discretos (tipo, `K_p`/`K_v`/`K_a`,
-`e_ss`) y respuesta al escalón discreta exacta. Todo con aritmética exacta
-(`Fraction`/`Decimal`).
+`e_ss`) y respuesta al escalón discreta exacta. Ola 5: emparejamiento polo-cero (MPZ).
+Todo con aritmética exacta (`Fraction`/`Decimal`).
 
 ## 1. Veredicto
 
@@ -185,4 +185,36 @@ no aplicable; `1/(z−1)` → `K_p = inf`, `K_v = 1` (con `T = 1`).
 `tests/test_f8p1_control_ci12_compensators.py` (22), `…_statedesign.py` (17),
 `…_discrete.py` (19) y `…_discrete_analysis.py` (21). Verde: **79/79** (0 fallos,
 0 errores, 0 skips). Sin regresiones: `test_f8p1_control.py` (51/51), Routh/Jury y
-el resto del motor `control/` siguen verdes (motor CI-12: **245/245**).
+el resto del motor `control/` siguen verdes.
+
+## 11. Ola 5 — emparejamiento polo-cero (MPZ)
+
+Código: `src/academic_core/domain/engineering/control/discrete.py` (`matched_pole_zero`).
+
+### Veredicto
+
+| Criterio | Estado | Cómo se comprueba |
+|---|---|---|
+| Polos y ceros finitos mapean por `z = e^{sT}` | ✅ | `test_f8p1_control_ci12_mpz.py` |
+| Los `n − m` ceros en el infinito → `n − m` ceros en `z = −1` | ✅ | idem |
+| Ganancia por coincidencia de `H(0)` en `z = 1` | ✅ | idem (`1/(s+1)`, `1/((s+1)(s+2))`) |
+| Polo en `s = 0` exige `match_at` (frecuencia) → `\|H(jω)\|` en `z = e^{jωT}` | ✅ | idem (integrador `1/s`) |
+| Sistema estable → polos discretos dentro del círculo unidad | ✅ | idem (`is_discrete_stable`) |
+| Polos/ceros complejos → declarados `UNSUPPORTED` | ✅ | idem (`1/(s²+2s+2)`) |
+| Sin `float` en el dominio | ✅ | pruebas AST |
+
+**11 pruebas nuevas**: `tests/test_f8p1_control_ci12_mpz.py`, 11/11 en verde.
+
+### Qué **no** entra (aún)
+
+- **MPZ con polos/ceros complejos**: declarado (`UNSUPPORTED`); requiere emparejar
+  pares conjugados.
+- **Identificación por escalón y ARX (CI-CT-14)**: ola siguiente.
+
+## 12. Pruebas (CI-12.2 olas 1–5)
+
+`tests/test_f8p1_control_ci12_compensators.py` (22), `…_statedesign.py` (17),
+`…_discrete.py` (19), `…_discrete_analysis.py` (21) y `…_mpz.py` (11). Verde:
+**90/90** (0 fallos, 0 errores, 0 skips). Sin regresiones: `test_f8p1_control.py`
+(51/51), Routh/Jury y el resto del motor `control/` siguen verdes (motor CI-12:
+**256/256**).

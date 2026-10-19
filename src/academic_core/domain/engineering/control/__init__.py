@@ -6,9 +6,11 @@ from academic_core.domain.engineering.control.compensators import (
     lead_compensator,
 )
 from academic_core.domain.engineering.control.discrete import (
+    MatchedPoleZeroResult,
     TustinResult,
     ZohDiscretization,
     is_discrete_stable,
+    matched_pole_zero,
     matrix_exponential,
     tustin,
     zoh,
@@ -223,6 +225,8 @@ __all__ = [
     "tustin",
     "TustinResult",
     "is_discrete_stable",
+    "matched_pole_zero",
+    "MatchedPoleZeroResult",
     "discrete_system_type",
     "discrete_error_constants",
     "DiscreteErrorConstants",

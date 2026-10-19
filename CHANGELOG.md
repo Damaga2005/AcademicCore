@@ -1,5 +1,17 @@
 # Changelog
 
+## 2026-10-19 — CI-12.2 ola 5: emparejamiento polo-cero (MPZ, CI-CT-13)
+
+Quinta ola de `CI-12.2` (§13.3.9). Exacto, sin `float`.
+
+- **`control/discrete.py`**: `matched_pole_zero(H, T, match_at=…)` (`MatchedPoleZeroResult`)
+  mapea polos/ceros finitos por `z = e^{sT}`, añade `n − m` ceros en `z = −1` y fija la ganancia
+  por coincidencia de `H(0)` en `z = 1` (o `|H(jω)|` en `z = e^{jωT}` si se da `match_at`,
+  obligatorio con polo en el origen). Dorados: `1/(s+1)` → ganancia `(1−e^{−T})/2`; `1/((s+1)(s+2))`
+  → polos `e^{−T}, e^{−2T}` y dos ceros en `−1`. Polos/ceros complejos → `UNSUPPORTED`.
+- Exportado desde `control/__init__.py` como `matched_pole_zero`, `MatchedPoleZeroResult`.
+- Pruebas: `tests/test_f8p1_control_ci12_mpz.py` (11), sin regresiones.
+
 ## 2026-10-19 — CI-12.2 ola 4: errores y escalón discretos (CI-CT-13)
 
 Cuarta ola de `CI-12.2` (§13.3.9). Exacto, sin `float`.
