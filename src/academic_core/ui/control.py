@@ -1682,14 +1682,17 @@ class ControlPage(QWidget):
                                           + ": " + str(exc))
                             continue
                         lineas.append(nombre + ": A' =")
-                        lineas.extend("  " + "  ".join(str(v) for v in fila)
-                                      for fila in forma.a)
-                        lineas.append("  B' = "
-                                      + "  ".join("  ".join(str(v) for v in fila)
-                                                  for fila in forma.b))
-                        lineas.append("  C' = "
-                                      + "  ".join("  ".join(str(v) for v in fila)
-                                                  for fila in forma.c))
+                        if forma.a:
+                            lineas.extend("  " + "  ".join(str(v) for v in fila)
+                                          for fila in forma.a)
+                            lineas.append("  B' = "
+                                          + "  ".join("  ".join(str(v) for v in fila)
+                                                      for fila in forma.b))
+                            lineas.append("  C' = "
+                                          + "  ".join("  ".join(str(v) for v in fila)
+                                                      for fila in forma.c))
+                        else:
+                            lineas.append("  " + forma.detail)
                         if forma.poles:
                             lineas.append("  polos = " + ", ".join(forma.poles))
                     self.est_salida.setPlainText("\n".join(lineas))

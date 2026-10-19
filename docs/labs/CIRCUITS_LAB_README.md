@@ -15,8 +15,8 @@
 > (dominio, aplicación y UI) en verde (100 %); con la selección amplia
 > `pytest tests/ -k circuits` son **1223/1223** (añade `test_mathlab_circuits_ci0.py`,
 > semiconductores y demás),  
-> más 388/388 pruebas del motor de control CI-12 (`tests/test_f8p1_control_ci12_*.py`),
-> que con `test_f8p1_control.py` (CI-12.1) suman 439/439  
+> más 389/389 pruebas del motor de control CI-12 (`tests/test_f8p1_control_ci12_*.py`),
+> que con `test_f8p1_control.py` (CI-12.1) suman 440/440  
 > **Referencia académica**: Grado en Ingeniería Electrónica de Telecomunicación (UPC):
 > CCE (Componentes y Circuitos Electrónicos), AC (Análisis de Circuitos), DE (Dispositivos
 > Electrónicos), PSPICE (Simulación y Análisis mediante PSPICE), CA (Circuitos Analógicos),
@@ -797,8 +797,10 @@ Caso verificado: `ω_n = 10`, `ζ = 0,5` → `M_p = 16,30 %`, `t_p = 0,363 s`, `
 
 - **Formas canónicas** (`control/canonical.py`): `controllable_canonical_form` (alcanzable,
   `B_c = e_1`), `observable_canonical_form` (`C_o = e_1^T`) y `modal_canonical_form` (bloques
-  reales de 1×1 y 2×2), con la transformación que las produce. La forma modal es exacta solo con
-  autovalores **verificados** en `Q(i)` y distintos; si no, `UNSUPPORTED`.
+  reales de 1×1 y 2×2), con la transformación que las produce. La forma modal **reutiliza el motor
+  de números algebraicos de `mathlab`** (`mathlab/algebra.py`): el espectro es exacto (racionales,
+  cuadráticas en `Q(√r)`, cúbicas por Cardano y cuarticas por Ferrari) y la forma modal o de
+  Jordan sale exacta sobre `Q(α)`; si no se puede escribir, se declara.
 - **Modos ocultos y detectabilidad** (`control/kalman.py`): `hidden_modes(ss)` → `HiddenModes` con
   los modos ocultos (subespacios «cu» + «uu»), su polinomio característico exacto, el veredicto de
   Routh y si el sistema es detectable (si la autocancelación es inofensiva).

@@ -223,18 +223,52 @@ polinomio, el veredicto de Routh y la detectabilidad) y el tipo «Trascendental�
 en la linealización (`sin`, `cos`, `exp`, `tan`, `log(1+t)`), que declara cuando
 el punto no es el centro de la serie.
 
-## 11. Pruebas (CI-12.2, olas 21–28)
+## 11. Ola 29 — los números algebraicos de `mathlab` en el motor de control
+
+Código: `src/academic_core/domain/engineering/control/canonical.py`.
+
+El repo **ya tenía** el motor de números algebraicos: `mathlab/algebraico.py`
+(«Números algebraicos exactos en torres de extensiones cuadráticas») y
+`mathlab/algebra.py` (`autovalores`, `autovectores`, `diagonalizar`,
+`descomponer` con las cadenas de Jordan). El control lo **reutiliza** en vez de
+duplicar aritmética:
+
+* `mathlab.algebra.autovalores(A)` da el espectro **exacto**: racionales
+  (`Fraction`), cuadráticas en `Q(√r)`, cúbicas por **Cardano** y cuarticas por
+  **Ferrari**; un factor irreducible de grado ≥ 5 se declara `UNSUPPORTED`.
+* `mathlab.algebra.descomponer(A)` da la **forma modal o de Jordan exacta** sobre
+  `Q(α)`: los bloques y las cadenas de la base, como texto.
+
+Con eso, `modal_canonical_form` deja de declarar «autovalores no racionales»:
+la forma modal es exacta siempre que el motor algebraico la sepa escribir, y el
+caso racional se sigue dando además en forma numérica (diagonal con bloque 2×2
+por par complejo). Dorado: `A = [[0,1],[-1,-1]]` → polos exactos
+`−1/2 ± 1/2·√3·i` y las cadenas exactas en `Q(√3)`; `A` con característica
+`λ³ − λ − 1` → bloques y cadenas exactas sobre `Q(λ)`.
+
+### Veredicto
+
+| Criterio | Estado | Cómo se comprueba |
+|---|---|---|
+| Forma modal exacta con espectro cuadrático (`Q(√3)`) | ✅ | `test_f8p1_control_ci12_canonical.py` |
+| Forma de Jordan exacta con autovalor repetido | ✅ | idem |
+| Cúbica irreducible: bloques y cadenas en `Q(λ)` | ✅ | idem |
+| Las formas controlable y observable no dependen del espectro | ✅ | idem |
+
+**1 prueba nueva** (26 en total): `tests/test_f8p1_control_ci12_canonical.py`, 26/26 en verde.
+
+## 12. Pruebas (CI-12.2, olas 21–29)
 
 `tests/test_f8p1_control_ci12_nonlinear.py` (21), `…_kalman.py` (12),
-`…_statedesign.py` (25), `…_canonical.py` (25) y
-`tests/test_circuits_ci12_disc_pid_ui.py` (45). Verde: **83/83** en el dominio
-nuevo y **45/45** en la UI, sin regresiones (motor CI-12: **388/388**; con
-`test_f8p1_control.py`, **439/439**).
+`…_statedesign.py` (25), `…_canonical.py` (26) y
+`tests/test_circuits_ci12_disc_pid_ui.py` (45). Verde: **84/84** en el dominio
+nuevo y **45/45** en la UI, sin regresiones (motor CI-12: **389/389**; con
+`test_f8p1_control.py`, **440/440**).
 
-## 12. Lo que queda abierto
+## 13. Lo que queda abierto
 
 La linealización cubre lo racional exacto y las trascendentales en el centro de
 su serie; quedan las trascendentales en un punto genérico (harían falta
-números algebraicos), las formas de Kalman **canónicas** como modelos
-alternativos y la observabilidad con autocancelación más allá del veredicto de
-detectabilidad.
+números algebraicos **transcendentes**, no algebraicos), las formas de Kalman
+canónicas como modelos alternativos y la observabilidad con autocancelación más
+allá del veredicto de detectabilidad.

@@ -103,17 +103,29 @@ class TestCanonicalForms:
         assert res.a == ((D(0), D(-1)), (D(1), D(0)))
         assert _similar(res.transform, res.a, a) is True
 
-    def test_irrational_poles_are_declared(self):
+    def test_irrational_poles_are_exact(self):
+        # Espectro cuadrático: la forma modal exacta vive en Q(sqrt(3)).
         a = ((D(0), D(1)), (D(-1), D(-1)))
-        with pytest.raises(ControlError) as exc:
-            CA.modal_canonical_form(_ss(a, ((D(0),), (D(1),)), ((D(1), D(0)),)))
-        assert exc.value.status == ControlStatus.UNSUPPORTED
+        res = CA.modal_canonical_form(_ss(a, ((D(0),), (D(1),)), ((D(1), D(0)),)))
+        assert res.a == ()                      # no hay forma numérica racional
+        assert len(res.poles) == 2
+        assert all("√3" in polo for polo in res.poles)
+        assert res.blocks                      # los bloques exactos
+        assert res.columns                     # las cadenas de la base
+        assert "√3" in res.detail
 
-    def test_repeated_poles_are_declared(self):
+    def test_repeated_poles_give_the_jordan_form(self):
         a = ((D(0), D(1)), (D(0), D(0)))
-        with pytest.raises(ControlError) as exc:
-            CA.modal_canonical_form(_ss(a, ((D(0),), (D(1),)), ((D(1), D(0)),)))
-        assert exc.value.status == ControlStatus.UNSUPPORTED
+        res = CA.modal_canonical_form(_ss(a, ((D(0),), (D(1),)), ((D(1), D(0)),)))
+        assert res.blocks == (("0", 2, 1),)     # J2(0)
+        assert "no diagonaliza" in res.detail
+
+    def test_irreducible_cubic_is_exact_over_the_symbolic_lambda(self):
+        a = ((D(0), D(1), D(0)), (D(0), D(0), D(1)), (D(1), D(1), D(0)))
+        res = CA.modal_canonical_form(_ss(a, ((D(0),), (D(0),), (D(1),)),
+                                           ((D(1), D(0), D(0)),)))
+        assert res.poles == ("λ [λ^3 − λ − 1 = 0]",)
+        assert res.columns                     # las cadenas exactas en Q(λ)
 
     def test_rejects_non_statespace(self):
         with pytest.raises(ControlError):

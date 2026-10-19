@@ -1,5 +1,20 @@
 # Changelog
 
+## 2026-10-19 — CI-12.2 (segunda tanda, ola 29): los números algebraicos de `mathlab` en el motor de control
+
+- **Reutilización, no duplicación**: el repo ya tenía el motor de números algebraicos
+  (`mathlab/algebraico.py`, torres de extensiones cuadráticas; `mathlab/algebra.py`, con
+  `autovalores`, `autovectores`, `diagonalizar` y `descomponer` con las cadenas de Jordan). El
+  control lo **reutiliza** en `control/canonical.py` en vez de escribir una segunda aritmética.
+- `modal_canonical_form` deja de declarar «autovalores no racionales»: la forma modal es exacta
+  siempre que el motor algebraico la sepa escribir —racionales, cuadráticas en `Q(√r)`, cúbicas por
+  **Cardano** y cuarticas por **Ferrari**— con los bloques y las cadenas exactas sobre `Q(α)`. El
+  caso racional se sigue dando además en forma numérica (diagonal, con bloque 2×2 por par complejo).
+- Dorado: `A = [[0,1],[-1,-1]]` → polos exactos `−1/2 ± 1/2·√3·i`; característica `λ³ − λ − 1` →
+  bloques y cadenas exactas en `Q(λ)`. Las formas controlable y observable ya no dependen del
+  espectro (si no se pueden dar los polos exactos, se da el polinomio característico).
+- Pruebas: `tests/test_f8p1_control_ci12_canonical.py` (26, +1).
+
 ## 2026-10-19 — CI-12.2 (segunda tanda, olas 25–28): formas canónicas, modos ocultos y series de Taylor
 
 Tercera tanda de `CI-12.2` sobre lo que quedaba abierto de §13.3.8.

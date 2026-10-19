@@ -188,7 +188,8 @@ class CanonicalForm:
 
     ``a``/``b``/``c``/``d`` are the transformed model and ``transform`` the
     matrix ``T`` with ``A' = T^-1 A T``; ``poles`` are the eigenvalues when
-    they could be stated exactly.
+    they could be stated exactly.  When the spectrum is irrational the exact
+    form comes in the text of ``blocks``/``columns`` (the body ``Q(alpha)``).
     """
 
     kind: str
@@ -198,6 +199,8 @@ class CanonicalForm:
     d: tuple
     transform: tuple
     poles: tuple
+    blocks: tuple = ()
+    columns: tuple = ()
     detail: str = ""
     status: ControlStatus = ControlStatus.COMPLETED
 
@@ -210,9 +213,39 @@ class CanonicalForm:
             "d": [[str(v) for v in fila] for fila in self.d],
             "transform": [[str(v) for v in fila] for fila in self.transform],
             "poles": [str(p) for p in self.poles],
+            "blocks": [[str(x) for x in bloque] for bloque in self.blocks],
+            "columns": [str(c) for c in self.columns],
             "detail": self.detail,
             "status": self.status.value,
         }
+
+
+def _polos_exactos(a: list) -> tuple:
+    """Autovalores exactos de una matriz racional, como texto.
+
+    Se reutiliza el motor de ``mathlab.algebra``: racionales, cuadráticas en
+    ``Q(sqrt(r))``, cúbicas por Cardano y cuarticas por Ferrari; un factor
+    irreducible de grado >= 5 se declara ``UNSUPPORTED``.
+    """
+    from academic_core.domain.engineering.mathlab import algebra as ALG
+    try:
+        valores = ALG.autovalores(a)
+    except Exception as exc:
+        raise ControlError(ControlStatus.UNSUPPORTED,
+                           "the exact spectrum is not available: " + str(exc))
+    return tuple(ALG.texto_autovalor(v) for v in valores)
+
+
+def _polos_o_polinomio(a: list) -> tuple:
+    """Autovalores exactos si se pueden; si no, el polinomio característico."""
+    try:
+        return _polos_exactos(a)
+    except ControlError:
+        coefs = _char_poly(a)
+        return ("raíces de " + " + ".join(
+            (str(c) + "·s^" + str(i)) if i > 1 else
+            (str(c) if i == 1 else str(c))
+            for i, c in enumerate(reversed(coefs)) if c != 0),)
 
 
 def _modelo(ss: StateSpace) -> tuple:
@@ -271,7 +304,7 @@ def controllable_canonical_form(ss: StateSpace) -> CanonicalForm:
         raise ControlError(ControlStatus.SINGULAR,
                            "the pair (A, B) is not controllable: " + str(exc))
     c_c = _multiplica(c, t)
-    polos = tuple(str(-coefs[j + 1]) for j in range(n))
+    polos = _polos_o_polinomio(a)
     return CanonicalForm(
         kind="controlable", a=_decimal(a_c), b=_decimal(b_c), c=_decimal(c_c),
         d=_decimal(d), transform=_decimal(t), poles=polos,
@@ -302,7 +335,7 @@ def observable_canonical_form(ss: StateSpace) -> CanonicalForm:
                            "the pair (A, C) is not observable: " + str(exc))
     b_o = _multiplica(_inversa(t), b)
     c_final = _multiplica(c, t)
-    polos = tuple(str(-coefs[j + 1]) for j in range(n))
+    polos = _polos_o_polinomio(a)
     return CanonicalForm(
         kind="observable", a=_decimal(a_o), b=_decimal(b_o), c=_decimal(c_final),
         d=_decimal(d), transform=_decimal(t), poles=polos,
@@ -404,11 +437,35 @@ def _vector_propio(a: list, lam: tuple) -> list:
 def modal_canonical_form(ss: StateSpace) -> CanonicalForm:
     """Modal (real Jordan) canonical form of ``(A, B, C, D)``.
 
-    It is exact only when the eigenvalues belong to ``Q(i)`` and are
-    distinct; otherwise the engine declares ``UNSUPPORTED`` (it never
-    approximates an irrational eigenvalue).
+    When the spectrum is rational the form is given numerically and exactly
+    (diagonal, with a 2x2 block per complex pair).  When it is not, the exact
+    form comes from the ``mathlab`` algebraic engine: the blocks over
+    ``Q(alpha)`` (``Q(sqrt(r))`` for a quadratic, Cardano or Ferrari for a
+    cubic or a quartic) and the chains of the change of basis, as text.
     """
     a, b, c, d, n = _modelo(ss)
+    try:
+        return _modal_racional(a, b, c, d, n)
+    except ControlError as exc:
+        if exc.status != ControlStatus.UNSUPPORTED:
+            raise
+    from academic_core.domain.engineering.mathlab import algebra as ALG
+    try:
+        descomp = ALG.descomponer(a)
+    except Exception as exc:
+        raise ControlError(ControlStatus.UNSUPPORTED,
+                           "the exact modal form is not available: " + str(exc))
+    return CanonicalForm(
+        kind="modal", a=(), b=(), c=(), d=_decimal(d), transform=(),
+        poles=tuple(bloque.valor for bloque in descomp.bloques),
+        blocks=tuple((bloque.valor, bloque.tamano, bloque.veces)
+                     for bloque in descomp.bloques),
+        columns=tuple(descomp.columnas),
+        detail=descomp.texto())
+
+
+def _modal_racional(a: list, b: list, c: list, d: list, n: int) -> CanonicalForm:
+    """Forma modal con el espectro racional (numérica y exacta)."""
     valores = _autovalores_racionales(a)
     bloques = []
     usados = [False] * len(valores)
