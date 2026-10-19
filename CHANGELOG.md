@@ -24,8 +24,9 @@ Monte Carlo»).
 - Pruebas: `tests/test_f8p1_control_ci12_nonlinear.py` (21, nuevo),
   `tests/test_f8p1_control_ci12_kalman.py` (12, nuevo),
   `tests/test_f8p1_control_ci12_statedesign.py` (25, +5) y
-  `tests/test_circuits_ci12_disc_pid_ui.py` (42, +3). Motor CI-12: **366/366**; circuitos:
-  **1075/1075** (`test_circuits*.py`) y **1220/1220** (`-k circuits`).
+  `tests/test_circuits_ci12_disc_pid_ui.py` (42, +3). Motor CI-12: **363/363** (414/414 con
+  `test_f8p1_control.py`); circuitos: **1075/1075** (`test_circuits*.py`) y **1220/1220**
+  (`-k circuits`).
 - Detalle en `docs/gates/GATE-CIRCUITS-LAB-CI12-2B.md`.
 
 ## 2026-10-19 — CI-12.2: cierre de la puerta (olas 1–20)
@@ -39,7 +40,7 @@ Monte Carlo»).
   alcanzable, que arrastraba a `observer_gain`).
 - **Suite completa verificada**: los 56 ficheros `tests/test_circuits*.py` suman **1072/1072** en
   verde; con la selección amplia `pytest tests/ -k circuits` son **1217/1217**. El motor de control
-  CI-12 va por **328/328**.
+  CI-12 va por **363/363** (414/414 con `test_f8p1_control.py`).
 - Fuera de alcance para una fase posterior: la linealización por jacobianos de sistemas no lineales
   arbitrarios (no representable en aritmética exacta), las formas de Kalman y la acción integral por
   estado aumentado.

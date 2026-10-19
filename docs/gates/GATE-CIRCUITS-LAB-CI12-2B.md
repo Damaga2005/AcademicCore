@@ -141,7 +141,7 @@ que aparece es lo que devuelve el motor.
 `tests/test_f8p1_control_ci12_nonlinear.py` (21), `…_kalman.py` (12) y
 `…_statedesign.py` (25, +5). Verde: **58/58** (0 fallos, 0 errores, 0 skips).
 Sin regresiones: `test_f8p1_control.py` (51/51) y el resto del motor `control/`
-siguen verdes (motor CI-12: **366/366**). UI:
+siguen verdes (motor CI-12: **363/363**; con `test_f8p1_control.py`, **414/414**). UI:
 `test_circuits_ci12_disc_pid_ui.py` (42) en verde, más
 `test_circuits_ci12_ola5_ui.py` (20) y `test_circuits_ci12_control_ui.py` (3).
 
