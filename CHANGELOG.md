@@ -1,5 +1,19 @@
 # Changelog
 
+## 2026-10-19 — CI-12.2 ola 4: errores y escalón discretos (CI-CT-13)
+
+Cuarta ola de `CI-12.2` (§13.3.9). Exacto, sin `float`.
+
+- **`control/discrete_analysis.py`** (nuevo): `system_type` (multiplicidad del polo en `z=1`),
+  `error_constants` (`K_p`, `K_v=(z−1)/T·G`, `K_a=(z−1)²/T²·G`), `steady_state_error` (`e_ss`
+  por el teorema del valor final **discreto**, condicionado a bucle cerrado dentro del círculo
+  unidad; inestable → `applicable=False`) y `step_response` (respuesta al escalón exacta por la
+  ecuación en diferencias). Dorados: Tustin de `1/(s+1)` → `K_p=1`, `e_ss` escalón `=1/2`,
+  respuesta `(1/4, 1/2, 1/2, …)`.
+- Exportado desde `control/__init__.py` como `discrete_system_type`, `discrete_error_constants`,
+  `discrete_steady_state_error`, `discrete_step_response`.
+- Pruebas: `tests/test_f8p1_control_ci12_discrete_analysis.py` (21), sin regresiones.
+
 ## 2026-10-19 — CI-12.2 ola 3: exponencial de matriz, ZOH, Tustin y Jury (fix)
 
 Tercera ola de `CI-12.2` (§13.3.8-9, CI-CT-10/13). Exacto, sin `float`.

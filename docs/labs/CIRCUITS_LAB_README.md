@@ -3,11 +3,12 @@
 > **Estado**: EN IMPLEMENTACIÓN ACTIVA — CI-0 completa (6/6), CI-1 hecha (motor DC),
 > CI-2 en curso (olas 1–16), CI-8 en curso (olas 1–4), CI-4 olas 1–13, CI-3 cerrada (olas 1–9) + TR-S-2 hecho (vista de bloques, olas 1–5),
 > CI-12.1 olas 1–4 + Nichols, error por perturbación y puente circuito->control (motor `control/`),
-> CI-12.2 olas 1–3 (compensadores; Ackermann/observador/Lyapunov; exponencial de matriz, ZOH y Tustin),
+> CI-12.2 olas 1–4 (compensadores; Ackermann/observador/Lyapunov; exponencial de matriz, ZOH y Tustin;
+> errores y escalón discretos),
 > CI-5 (SPICE import/export y contraste opcional con ngspice).  
 > **Rama oficial**: `claude/circuits-continuacion`  
 > **Suite de pruebas**: 988/988 pruebas de circuitos (dominio, aplicación y UI) en verde (100 %),
-> más 224/224 pruebas del motor de control CI-12 (`tests/test_f8p1_control_ci12_*.py`)  
+> más 245/245 pruebas del motor de control CI-12 (`tests/test_f8p1_control_ci12_*.py`)  
 > **Referencia académica**: Grado en Ingeniería Electrónica de Telecomunicación (UPC):
 > CCE (Componentes y Circuitos Electrónicos), AC (Análisis de Circuitos), DE (Dispositivos
 > Electrónicos), PSPICE (Simulación y Análisis mediante PSPICE), CA (Circuitos Analógicos),
@@ -663,6 +664,17 @@ Caso verificado: `ω_n = 10`, `ζ = 0,5` → `M_p = 16,30 %`, `t_p = 0,363 s`, `
   para grado impar (`(−1)^n F(−1)`), que invertía el veredicto.
 - Pruebas: `tests/test_f8p1_control_ci12_discrete.py` (19).
 
+### 2.55 Errores en régimen permanente discretos (`control/discrete_analysis.py` — CI-12.2, ola 4)
+
+- **`discrete_system_type(G)`**: multiplicidad del polo en `z = 1`.
+- **`discrete_error_constants(G, T)`** (→ `DiscreteErrorConstants`): `K_p = lim_{z→1} G(z)`,
+  `K_v = lim_{z→1} (z−1)/T·G(z)`, `K_a = lim_{z→1} (z−1)²/T²·G(z)`, exactos (`Fraction`).
+- **`discrete_steady_state_error(G, kind, T)`** (→ `DiscreteSteadyStateError`): `e_ss` por el
+  teorema del valor final **discreto**, condicionado a que el bucle cerrado esté dentro del
+  círculo unidad (Jury + Durand-Kerner). Bucle inestable → `applicable=False`, sin `e_ss`.
+- **`discrete_step_response(G, n)`**: respuesta al escalón exacta por la ecuación en diferencias.
+- Pruebas: `tests/test_f8p1_control_ci12_discrete_analysis.py` (21).
+
 ---
 
 ## 3. Los Motores Compartidos del Dominio (`mna/`, `ac/`, `thevenin/`, `rf/`, `control/`)
@@ -781,6 +793,8 @@ por las fases F8. Esta sección los resume; el detalle por función vive en cada
   `lyapunov_stability` (`LyapunovResult`) — realimentación de estado, observador y Lyapunov.
 - **`discrete.py`**: `matrix_exponential`, `zoh` (`ZohDiscretization`), `tustin` (`TustinResult`),
   `is_discrete_stable` — exponencial de matriz, ZOH, bilineal y Jury.
+- **`discrete_analysis.py`**: `discrete_system_type`, `discrete_error_constants`, `discrete_steady_state_error`,
+  `discrete_step_response` (`DiscreteErrorConstants`, `DiscreteSteadyStateError`) — errores discretos.
 - **`report.py`**: `ControlDocument`, `dumps`, `loads`, `compare`, `replay`.
 
 ### 3.7 Explicabilidad: `domain/execution/`

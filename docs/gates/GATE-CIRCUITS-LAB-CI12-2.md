@@ -1,15 +1,17 @@
-# Gate: CI-12.2 olas 1–3 — Compensadores, estado/Lyapunov y discretización
+# Gate: CI-12.2 olas 1–4 — Compensadores, estado/Lyapunov, discretización y errores discretos
 
 Fecha: 2026-10-19 · Spec: `docs/labs/CIRCUITS_LAB.md` §13.3.7 (CI-CT-08),
 §13.3.8 (CI-CT-10/11/12), §13.3.9 (CI-CT-13), §21.2.2 (CI-12.2) · Código:
 `src/academic_core/domain/engineering/control/compensators.py`,
-`state_design.py`, `discrete.py` (nuevos) y `__init__.py` (+ corrección de
-`stability.jury_of_poly`).
+`state_design.py`, `discrete.py`, `discrete_analysis.py` (nuevos) y `__init__.py`
+(+ corrección de `stability.jury_of_poly`).
 
 Primeras olas de `CI-12.2` («Compensación, PID, estado, Ackermann, Lyapunov, ZOH»).
 Ola 1: compensadores de primer orden de §13.3.7. Ola 2: realimentación de estado
 (Ackermann y coeficientes), observador y Lyapunov. Ola 3: exponencial de matriz,
-ZOH y Tustin. Todo con aritmética exacta (`Fraction`/`Decimal`).
+ZOH y Tustin. Ola 4: errores en régimen permanente discretos (tipo, `K_p`/`K_v`/`K_a`,
+`e_ss`) y respuesta al escalón discreta exacta. Todo con aritmética exacta
+(`Fraction`/`Decimal`).
 
 ## 1. Veredicto
 
@@ -150,3 +152,37 @@ siguen verdes.
 `tests/test_f8p1_control_ci12_compensators.py` (22), `…_statedesign.py` (17) y
 `…_discrete.py` (19). Verde: **58/58** (0 fallos, 0 errores, 0 skips). Sin regresiones:
 `test_f8p1_control.py` (51/51), Routh/Jury y el resto del motor `control/` siguen verdes.
+
+## 9. Ola 4 — errores en régimen permanente discretos y escalón
+
+Código: `src/academic_core/domain/engineering/control/discrete_analysis.py` (nuevo).
+
+### Veredicto
+
+| Criterio | Estado | Cómo se comprueba |
+|---|---|---|
+| Tipo = multiplicidad del polo en `z = 1` | ✅ | `test_f8p1_control_ci12_discrete_analysis.py` (`discrete_system_type`) |
+| `K_p = lim_{z→1} G(z)` | ✅ | idem (`discrete_error_constants`) |
+| `K_v = lim_{z→1} (z−1)/T·G(z)`, `K_a = lim_{z→1} (z−1)²/T²·G(z)` | ✅ | idem |
+| `e_ss`: escalón `1/(1+K_p)`, rampa `1/K_v`, parábola `1/K_a` | ✅ | idem (`discrete_steady_state_error`) |
+| Teorema del valor final **discreto**, condicionado a bucle cerrado dentro del círculo unidad | ✅ | idem (Jury + Durand-Kerner) |
+| Bucle inestable → `applicable=False`, sin `e_ss` inventado | ✅ | idem |
+| Respuesta al escalón discreta exacta (ecuación en diferencias) | ✅ | idem (`discrete_step_response`) |
+| Sin `float` en el dominio | ✅ | pruebas AST del módulo y del fichero de pruebas |
+
+**21 pruebas nuevas**: `tests/test_f8p1_control_ci12_discrete_analysis.py`, 21/21 en verde.
+Dorados: Tustin de `1/(s+1)` → `K_p = 1`, `e_ss` escalón `= 1/2` y respuesta exacta
+`(1/4, 1/2, 1/2, …)`; doble integrador (tipo 2) con bucle inestable → declarado
+no aplicable; `1/(z−1)` → `K_p = inf`, `K_v = 1` (con `T = 1`).
+
+### Qué **no** entra (aún)
+
+- **Emparejamiento polo-cero (matched pole-zero)**: ola siguiente.
+- **Identificación por escalón y ARX (CI-CT-14)**: ola siguiente.
+
+## 10. Pruebas (CI-12.2 olas 1–4)
+
+`tests/test_f8p1_control_ci12_compensators.py` (22), `…_statedesign.py` (17),
+`…_discrete.py` (19) y `…_discrete_analysis.py` (21). Verde: **79/79** (0 fallos,
+0 errores, 0 skips). Sin regresiones: `test_f8p1_control.py` (51/51), Routh/Jury y
+el resto del motor `control/` siguen verdes (motor CI-12: **245/245**).

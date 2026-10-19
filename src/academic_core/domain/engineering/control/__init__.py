@@ -13,6 +13,14 @@ from academic_core.domain.engineering.control.discrete import (
     tustin,
     zoh,
 )
+from academic_core.domain.engineering.control.discrete_analysis import (
+    DiscreteErrorConstants,
+    DiscreteSteadyStateError,
+    error_constants as discrete_error_constants,
+    steady_state_error as discrete_steady_state_error,
+    step_response as discrete_step_response,
+    system_type as discrete_system_type,
+)
 from academic_core.domain.engineering.control.errors import ControlError, ControlStatus
 from academic_core.domain.engineering.control.locus import (
     LocusStep,
@@ -215,6 +223,12 @@ __all__ = [
     "tustin",
     "TustinResult",
     "is_discrete_stable",
+    "discrete_system_type",
+    "discrete_error_constants",
+    "DiscreteErrorConstants",
+    "discrete_steady_state_error",
+    "DiscreteSteadyStateError",
+    "discrete_step_response",
     "decimal_exp",
     "decimal_ln",
     "step_response",
