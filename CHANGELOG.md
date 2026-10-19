@@ -1,5 +1,18 @@
 # Changelog
 
+## 2026-10-19 — CI-12.2 ola 8: regresión ARX (CI-CT-14)
+
+Octava ola de `CI-12.2` (§13.3.9). Exacto, sin `float`.
+
+- **`control/identification.py`**: `arx_fit(inputs, outputs, na=1, nb=1)` (`ArxFit`) —
+  identificación del modelo `y[k] = Σ aᵢ y[k−i] + Σ bⱼ u[k−j]` por mínimos cuadrados
+  exactos (ecuaciones normales resueltas con Gauss-Jordan sobre `Fraction`); datos no
+  excitantes → `UNSUPPORTED`. Métodos `discrete_tf()` (`G(z) = B(z)/A(z)`) y
+  `first_order_gain_tau(dt)` → `(K, τ)`. Dorado: recupera el ZOH de `1/(s+1)` con `τ = 1`
+  y un 2.º orden `y[k] = 0.5 y[k−1] + 0.2 y[k−2] + 0.3 u[k−1]` exactamente.
+- Exportado desde `control/__init__.py` como `arx_fit`, `ArxFit`.
+- Pruebas: `tests/test_f8p1_control_ci12_arx.py` (9), sin regresiones.
+
 ## 2026-10-19 — CI-12.2 ola 7: PID curva de reacción, filtro derivativo y anti-windup (CI-CT-09)
 
 Séptima ola de `CI-12.2` (§13.3.7). Exacto, sin `float`.

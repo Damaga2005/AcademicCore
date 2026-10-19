@@ -3,13 +3,13 @@
 > **Estado**: EN IMPLEMENTACIÓN ACTIVA — CI-0 completa (6/6), CI-1 hecha (motor DC),
 > CI-2 en curso (olas 1–16), CI-8 en curso (olas 1–4), CI-4 olas 1–13, CI-3 cerrada (olas 1–9) + TR-S-2 hecho (vista de bloques, olas 1–5),
 > CI-12.1 olas 1–4 + Nichols, error por perturbación y puente circuito->control (motor `control/`),
-> CI-12.2 olas 1–7 (compensadores; PID con curva de reacción, filtro derivativo y anti-windup;
+> CI-12.2 olas 1–8 (compensadores; PID con curva de reacción, filtro derivativo y anti-windup;
 > Ackermann/observador/Lyapunov; exponencial de matriz, ZOH y Tustin; errores y escalón discretos;
 > emparejamiento polo-cero; identificación por escalón),
 > CI-5 (SPICE import/export y contraste opcional con ngspice).  
 > **Rama oficial**: `claude/circuits-continuacion`  
 > **Suite de pruebas**: 988/988 pruebas de circuitos (dominio, aplicación y UI) en verde (100 %),
-> más 285/285 pruebas del motor de control CI-12 (`tests/test_f8p1_control_ci12_*.py`)  
+> más 294/294 pruebas del motor de control CI-12 (`tests/test_f8p1_control_ci12_*.py`)  
 > **Referencia académica**: Grado en Ingeniería Electrónica de Telecomunicación (UPC):
 > CCE (Componentes y Circuitos Electrónicos), AC (Análisis de Circuitos), DE (Dispositivos
 > Electrónicos), PSPICE (Simulación y Análisis mediante PSPICE), CA (Circuitos Analógicos),
@@ -702,6 +702,15 @@ Caso verificado: `ω_n = 10`, `ζ = 0,5` → `M_p = 16,30 %`, `t_p = 0,363 s`, `
   actualización PID exacta con saturación y **anti-windup** por integración condicional.
 - Pruebas: `tests/test_f8p1_control_ci12_pid_reaction.py` (15).
 
+### 2.59 Regresión ARX (`control/identification.py` — CI-12.2, ola 8)
+
+- **`arx_fit(inputs, outputs, na=1, nb=1)`** (→ `ArxFit`): identificación exacta del modelo
+  `y[k] = Σ aᵢ y[k−i] + Σ bⱼ u[k−j]` por **mínimos cuadrados** (ecuaciones normales resueltas
+  con Gauss-Jordan sobre `Fraction`). Datos no excitantes (normales singulares) → `UNSUPPORTED`.
+- **`ArxFit.discrete_tf()`**: `G(z) = B(z)/A(z)`; **`ArxFit.first_order_gain_tau(dt)`**: `(K, τ)`
+  del 1.er orden discreto equivalente.
+- Pruebas: `tests/test_f8p1_control_ci12_arx.py` (9).
+
 ---
 
 ## 3. Los Motores Compartidos del Dominio (`mna/`, `ac/`, `thevenin/`, `rf/`, `control/`)
@@ -823,8 +832,9 @@ por las fases F8. Esta sección los resume; el detalle por función vive en cada
   ZOH, bilineal, Jury y emparejamiento polo-cero.
 - **`discrete_analysis.py`**: `discrete_system_type`, `discrete_error_constants`, `discrete_steady_state_error`,
   `discrete_step_response` (`DiscreteErrorConstants`, `DiscreteSteadyStateError`) — errores discretos.
-- **`identification.py`**: `first_order_fit`, `second_order_fit` (`FirstOrderFit`, `SecondOrderFit`) —
-  identificación de `K`, `τ`, retardo, `ζ`, `ω_n` a partir de la respuesta al escalón.
+- **`identification.py`**: `first_order_fit`, `second_order_fit`, `arx_fit` (`FirstOrderFit`,
+  `SecondOrderFit`, `ArxFit`) — identificación de `K`, `τ`, retardo, `ζ`, `ω_n` (escalón) y
+  regresión ARX del modelo discreto.
 - **`pid.py`**: `ziegler_nichols_reaction`, `pid_with_derivative_filter`, `simulate_pid`
   (`PIDSimulation`) — curva de reacción, filtro derivativo y anti-windup.
 - **`report.py`**: `ControlDocument`, `dumps`, `loads`, `compare`, `replay`.

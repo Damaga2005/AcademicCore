@@ -25,8 +25,10 @@ from academic_core.domain.engineering.control.discrete_analysis import (
 )
 from academic_core.domain.engineering.control.errors import ControlError, ControlStatus
 from academic_core.domain.engineering.control.identification import (
+    ArxFit,
     FirstOrderFit,
     SecondOrderFit,
+    arx_fit,
     first_order_fit,
     second_order_fit,
 )
@@ -253,6 +255,8 @@ __all__ = [
     "FirstOrderFit",
     "second_order_fit",
     "SecondOrderFit",
+    "arx_fit",
+    "ArxFit",
     "decimal_exp",
     "decimal_ln",
     "step_response",

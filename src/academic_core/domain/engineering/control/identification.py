@@ -269,3 +269,142 @@ def second_order_fit(times: Sequence[object], values: Sequence[object],
         peak_time=peak_time, initial_value=t_i, final_value=t_f,
         detail="zeta from the first-peak overshoot, omega_n = pi/(t_p sqrt(1 - zeta^2))",
     )
+
+
+# --------------------------------------------------------------------------
+# ARX regression (exact least squares on the difference equation)
+# --------------------------------------------------------------------------
+
+def _solve_exact(matrix: list, rhs: list) -> list:
+    """Exact Gauss-Jordan solve of ``matrix x = rhs`` over ``Fraction``."""
+    n = len(matrix)
+    aug = [list(matrix[i]) + [rhs[i]] for i in range(n)]
+    for col in range(n):
+        pivot = None
+        for row in range(col, n):
+            if aug[row][col] != 0:
+                pivot = row
+                break
+        if pivot is None:
+            raise ControlError(ControlStatus.UNSUPPORTED,
+                               "singular normal equations: not identifiable")
+        aug[col], aug[pivot] = aug[pivot], aug[col]
+        inv = Fraction(1) / aug[col][col]
+        aug[col] = [value * inv for value in aug[col]]
+        for row in range(n):
+            if row != col and aug[row][col] != 0:
+                factor = aug[row][col]
+                aug[row] = [aug[row][c] - factor * aug[col][c] for c in range(n + 1)]
+    return [aug[i][n] for i in range(n)]
+
+
+@dataclass(frozen=True)
+class ArxFit:
+    """Exact ARX model ``y[k] = sum a_i y[k-i] + sum b_j u[k-j]``."""
+
+    a: tuple
+    b: tuple
+    na: int
+    nb: int
+    rows: int
+    residual_rms: Decimal
+    status: ControlStatus = ControlStatus.COMPLETED
+    detail: str = ""
+
+    def to_dict(self) -> dict:
+        return {
+            "a": [str(v) for v in self.a],
+            "b": [str(v) for v in self.b],
+            "na": self.na,
+            "nb": self.nb,
+            "rows": self.rows,
+            "residual_rms": str(self.residual_rms),
+            "status": self.status.value,
+            "detail": self.detail,
+        }
+
+    def discrete_tf(self) -> "TransferFunctionTF":
+        """Discrete TF ``G(z) = B(z)/A(z)`` implied by the fitted coefficients."""
+        from academic_core.domain.engineering.control.tf import make_tf
+
+        n = max(self.na, self.nb)
+        den = [Decimal(1)] + [Decimal(0)] * n
+        for i, ai in enumerate(self.a):
+            den[1 + i] = -ai
+        num = [Decimal(0)] * n
+        for j, bj in enumerate(self.b):
+            num[n - 1 - j] = bj
+        return make_tf(tuple(num), tuple(den))
+
+    def first_order_gain_tau(self, dt: object) -> tuple:
+        """``(gain, tau)`` of the continuous first-order equivalent (``na = nb = 1``)."""
+        if self.na != 1 or self.nb != 1:
+            raise ControlError(ControlStatus.UNSUPPORTED,
+                               "first_order_gain_tau needs na = nb = 1")
+        step = _req_decimal(dt, "dt")
+        a1 = self.a[0]
+        b1 = self.b[0]
+        if a1 == 1:
+            raise ControlError(ControlStatus.UNSUPPORTED, "pole at z = 1: not first order")
+        ctx = make_context()
+        gain = ctx.divide(b1, ctx.subtract(Decimal(1), a1))
+        if a1 <= 0:
+            raise ControlError(ControlStatus.UNSUPPORTED, "pole at z <= 0: no real tau")
+        tau = ctx.divide(ctx.minus(step), decimal_ln(a1))
+        return gain, tau
+
+
+def arx_fit(inputs: Sequence[object], outputs: Sequence[object],
+            na: int = 1, nb: int = 1) -> ArxFit:
+    """Exact ARX least squares: ``y[k] = Σ a_i y[k−i] + Σ b_j u[k−j]``.
+
+    Regressors are the ``na`` past outputs and ``nb`` past inputs; the normal
+    equations are solved exactly over ``Fraction`` (Gauss-Jordan). A singular
+    normal matrix (not identifiable from the data) is declared ``UNSUPPORTED``.
+    """
+    if not isinstance(inputs, (tuple, list)) or not isinstance(outputs, (tuple, list)):
+        raise ControlError(ControlStatus.INVALID, "inputs and outputs must be sequences")
+    if len(inputs) != len(outputs):
+        raise ControlError(ControlStatus.INVALID, "inputs and outputs must have equal length")
+    if isinstance(na, bool) or isinstance(nb, bool) or not isinstance(na, int) \
+            or not isinstance(nb, int):
+        raise ControlError(ControlStatus.INVALID, "na and nb must be ints")
+    if na < 1 or nb < 1:
+        raise ControlError(ControlStatus.INVALID, "na >= 1 and nb >= 1 required")
+    u = tuple(_req_decimal(x, "inputs") for x in inputs)
+    y = tuple(_req_decimal(x, "outputs") for x in outputs)
+    params = na + nb
+    start = max(na, nb)
+    rows = len(y) - start
+    if rows < params:
+        raise ControlError(ControlStatus.UNSUPPORTED,
+                           "not enough rows for " + str(params) + " parameters")
+
+    regressors: list = []
+    targets: list = []
+    for k in range(start, len(y)):
+        phi = [_frac_of(y[k - i]) for i in range(1, na + 1)]
+        phi += [_frac_of(u[k - j]) for j in range(1, nb + 1)]
+        regressors.append(phi)
+        targets.append(_frac_of(y[k]))
+
+    normal = [[Fraction(0)] * params for _ in range(params)]
+    rhs = [Fraction(0)] * params
+    for phi, target in zip(regressors, targets):
+        for i in range(params):
+            for j in range(params):
+                normal[i][j] += phi[i] * phi[j]
+            rhs[i] += phi[i] * target
+
+    theta = _solve_exact(normal, rhs)
+    residual_sq = Fraction(0)
+    for phi, target in zip(regressors, targets):
+        predicted = sum((phi[i] * theta[i] for i in range(params)), Fraction(0))
+        residual_sq += (target - predicted) ** 2
+    rms = decimal_sqrt(_decimal_of(residual_sq / Fraction(rows)))
+    return ArxFit(
+        a=tuple(_decimal_of(v) for v in theta[:na]),
+        b=tuple(_decimal_of(v) for v in theta[na:]),
+        na=na, nb=nb, rows=rows, residual_rms=rms,
+        detail="exact ARX least squares (normal equations over Fraction)",
+    )

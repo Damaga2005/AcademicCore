@@ -1,4 +1,4 @@
-# Gate: CI-12.2 olas 1–7 — Compensadores, PID (reacción/filtro/anti-windup), estado/Lyapunov, discretización, errores discretos, MPZ e identificación
+# Gate: CI-12.2 olas 1–8 — Compensadores, PID (reacción/filtro/anti-windup), estado/Lyapunov, discretización, errores discretos, MPZ, identificación y ARX
 
 Fecha: 2026-10-19 · Spec: `docs/labs/CIRCUITS_LAB.md` §13.3.7 (CI-CT-08/09),
 §13.3.8 (CI-CT-10/11/12), §13.3.9 (CI-CT-13/14), §21.2.2 (CI-12.2) · Código:
@@ -12,8 +12,8 @@ Ola 1: compensadores de primer orden de §13.3.7. Ola 2: realimentación de esta
 ZOH y Tustin. Ola 4: errores en régimen permanente discretos (tipo, `K_p`/`K_v`/`K_a`,
 `e_ss`) y respuesta al escalón discreta exacta. Ola 5: emparejamiento polo-cero (MPZ).
 Ola 6: identificación por escalón (1.er y 2.º orden). Ola 7: PID (curva de reacción
-de Ziegler-Nichols, filtro derivativo y anti-windup). Todo con aritmética exacta
-(`Fraction`/`Decimal`).
+de Ziegler-Nichols, filtro derivativo y anti-windup). Ola 8: regresión ARX (mínimos
+cuadrados exactos). Todo con aritmética exacta (`Fraction`/`Decimal`).
 
 ## 1. Veredicto
 
@@ -259,13 +259,33 @@ Completa el apartado PID de §13.3.7.
 
 ### Qué **no** entra (aún)
 
-- **Regresión ARX** (`y[k] = a y[k−1] + b u[k−1]`): pendiente.
 - **Anti-windup por back-calculation**: solo se implementa la integración condicional.
 
-## 14. Pruebas (CI-12.2 olas 1–7)
+## 14. Ola 8 — regresión ARX (CI-CT-14)
+
+Código: `src/academic_core/domain/engineering/control/identification.py` (`arx_fit`).
+Cierra el apartado «mínimos cuadrados con regresión ARX» de §13.3.9.
+
+### Veredicto
+
+| Criterio | Estado | Cómo se comprueba |
+|---|---|---|
+| ARX exacto `y[k] = Σ aᵢ y[k−i] + Σ bⱼ u[k−j]` por mínimos cuadrados | ✅ | `test_f8p1_control_ci12_arx.py` |
+| Ecuaciones normales resueltas exactamente (Gauss-Jordan sobre `Fraction`) | ✅ | idem |
+| Recupera el modelo ZOH de `1/(s+1)` (`a₁ = e^{−T/2}`, `b₁ = 1−e^{−T/2}`) | ✅ | idem |
+| `first_order_gain_tau` → `(K, τ)` de un 1.er orden discreto | ✅ | idem (`K = 1`, `τ = 1`) |
+| `discrete_tf` reproduce `G(z) = B(z)/A(z)` y su estabilidad | ✅ | idem (`is_discrete_stable`) |
+| 2.º orden recuperado exactamente (`a = (0.5, 0.2)`, `b = (0.3)`) | ✅ | idem |
+| Datos no excitantes (normales singulares) → `UNSUPPORTED` | ✅ | idem |
+| Sin `float` en el dominio | ✅ | pruebas AST |
+
+**9 pruebas nuevas**: `tests/test_f8p1_control_ci12_arx.py`, 9/9 en verde.
+
+## 15. Pruebas (CI-12.2 olas 1–8)
 
 `tests/test_f8p1_control_ci12_compensators.py` (22), `…_statedesign.py` (17),
 `…_discrete.py` (19), `…_discrete_analysis.py` (21), `…_mpz.py` (11),
-`…_identification.py` (14) y `…_pid_reaction.py` (15). Verde: **119/119** (0 fallos,
-0 errores, 0 skips). Sin regresiones: `test_f8p1_control.py` (51/51), Routh/Jury y
-el resto del motor `control/` siguen verdes (motor CI-12: **285/285**).
+`…_identification.py` (14), `…_arx.py` (9) y `…_pid_reaction.py` (15). Verde:
+**128/128** (0 fallos, 0 errores, 0 skips). Sin regresiones: `test_f8p1_control.py`
+(51/51), Routh/Jury y el resto del motor `control/` siguen verdes (motor CI-12:
+**294/294**).
