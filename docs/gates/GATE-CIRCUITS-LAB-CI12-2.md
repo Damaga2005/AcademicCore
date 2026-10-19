@@ -1,4 +1,4 @@
-# Gate: CI-12.2 olas 1–16 — Compensadores, PID (reacción/filtro/anti-windup/back-cálculo), estado/Lyapunov, discretización (ZOH/Tustin/MPZ complejo), errores discretos, MPZ, identificación (escalón y ARX) y vistas UI de compensación/estado/discretización/PID/identificación (plano z y escalón discreto)
+# Gate: CI-12.2 olas 1–18 — Compensadores, PID (reacción/filtro/anti-windup/back-cálculo), estado/Lyapunov, discretización (ZOH/Tustin/MPZ complejo), errores discretos, MPZ, identificación (escalón y ARX) y vistas UI de compensación/estado/discretización/PID/identificación (plano z, escalón discreto, error en régimen permanente y clasificación del origen)
 
 Fecha: 2026-10-19 · Spec: `docs/labs/CIRCUITS_LAB.md` §13.3.7 (CI-CT-08/09),
 §13.3.8 (CI-CT-10/11/12), §13.3.9 (CI-CT-13/14), §21.2.2 (CI-12.2) · Código:
@@ -20,7 +20,10 @@ Ola 12: plano z y escalón discreto en la pestaña «Discretización». Ola 13: 
 de `ArxFit.discrete_tf` (CI-CT-14). Ola 14: pestaña «Identificación» en la vista Control.
 Ola 15: pestaña «Compensación» (diseño de adelanto/atraso/serie y su Bode).
 Ola 16: corrección de `place_poles` (cascada de coeficientes) y pestaña «Estado»
-(olos, observador y Lyapunov).
+(olos, observador y Lyapunov). Ola 17: error en régimen permanente discreto
+(escalón/rampa/parábola) en la pestaña «Discretización». Ola 18: clasificación
+del origen (nodo/silla/foco/centro) y matrices 𝒞/𝒪 explícitas, en el motor y
+en la pestaña «Estado».
 Todo con aritmética exacta (`Fraction`/`Decimal`).
 
 ## 1. Veredicto
@@ -456,13 +459,60 @@ el motor.
 **3 pruebas nuevas** (20 en total): `tests/test_f8p1_control_ci12_statedesign.py`, 20/20 en verde.
 **5 pruebas nuevas** (29 en total): `tests/test_circuits_ci12_disc_pid_ui.py`, 29/29 en verde.
 
-## 23. Pruebas (CI-12.2 olas 1–16)
+## 23. Ola 17 — error en régimen permanente discreto en la vista Control (CI-CT-12)
+
+Código: `src/academic_core/ui/control.py`. La pestaña «Discretización» gana un
+selector de entrada (**escalón**, **rampa**, **parábola**) y muestra el error en
+régimen permanente que declara el motor (`discrete_analysis.steady_state_error`):
+tipo de sistema (polos en `z = 1`), `K_p`/`K_v`/`K_a`, `e_ss`, si es aplicable y
+los pasos (Jury, Durable-Kerner y la hipótesis del teorema del valor final). Con
+lazo cerrado inestable el motor declara `e_ss` **no aplicable** en vez de inventar
+un número. La UI no recalcula.
+
+### Veredicto
+
+| Criterio | Estado | Cómo se comprueba |
+|---|---|---|
+| `e_ss` y las constantes coinciden con el dominio | ✅ | `test_circuits_ci12_disc_pid_ui.py` |
+| La entrada cambia el error (escalón / rampa / parábola) | ✅ | idem |
+| Lazo cerrado inestable → «no aplica» | ✅ | idem |
+
+**3 pruebas nuevas** (32 en total): `tests/test_circuits_ci12_disc_pid_ui.py`, 32/32 en verde.
+
+## 25. Ola 18 — clasificación del origen y matrices de controlabilidad/observabilidad (CI-CT-12)
+
+Código: `src/academic_core/domain/engineering/control/statespace.py` y
+`src/academic_core/ui/control.py`. El spec §13.3.8 pide clasificar el origen
+(**nodo**, **silla**, **foco**, **centro**) por autovalores y exponer 𝒞 y 𝒪; el
+motor solo tenía los rangos. Ahora:
+
+* `classify_eigenvalues(ss)` → `EigenClassification` (`kind`, `eigenvalues`,
+  `stable`, `marginal`, `detail`): autovalores reales de signo mixto → silla;
+  del mismo signo → nodo; par complejo → foco, o centro si su parte real es
+  nula (neutral, marginal); autovalor nulo → caso degenerado declarado.
+* `controllability_matrix(ss)` y `observability_matrix(ss)` devuelven 𝒞 y 𝒪
+  explícitos (los rangos ya existían y no cambian).
+* La pestaña **«Estado»** gana el método «Clasificación y controlabilidad»:
+  autovalores, tipo de origen, estabilidad y los rangos de 𝒞 y 𝒪.
+
+### Veredicto
+
+| Criterio | Estado | Cómo se comprueba |
+|---|---|---|
+| Nodo / silla / foco / centro / degenerado bien clasificados | ✅ | `test_f8p1_control_ci12_classification.py` |
+| 𝒞 y 𝒪 explícitos y coherentes con sus rangos | ✅ | idem |
+| La UI muestra la clasificación del dominio | ✅ | `test_circuits_ci12_disc_pid_ui.py` |
+
+**16 pruebas nuevas**: `tests/test_f8p1_control_ci12_classification.py`, 16/16 en verde.
+**2 pruebas nuevas** (34 en total): `tests/test_circuits_ci12_disc_pid_ui.py`, 34/34 en verde.
+
+## 26. Pruebas (CI-12.2 olas 1–18)
 
 `tests/test_f8p1_control_ci12_compensators.py` (22), `…_statedesign.py` (20),
 `…_discrete.py` (19), `…_discrete_analysis.py` (21), `…_mpz.py` (13),
-`…_identification.py` (14), `…_arx.py` (10) y `…_pid_reaction.py` (19). Verde:
-**138/138** (0 fallos, 0 errores, 0 skips). Sin regresiones: `test_f8p1_control.py`
-(51/51), Routh/Jury y el resto del motor `control/` siguen verdes (motor CI-12:
-**304/304**). UI: `test_circuits_ci12_ola5_ui.py` (20) y
-`test_circuits_ci12_disc_pid_ui.py` (29) en verde, más `test_circuits_ci12_control_ui.py`
-(3) del panel de ingeniería.
+`…_identification.py` (14), `…_arx.py` (10), `…_pid_reaction.py` (19) y
+`…_classification.py` (16). Verde: **154/154** (0 fallos, 0 errores, 0 skips).
+Sin regresiones: `test_f8p1_control.py` (51/51), Routh/Jury y el resto del motor
+`control/` siguen verdes (motor CI-12: **320/320**). UI:
+`test_circuits_ci12_ola5_ui.py` (20) y `test_circuits_ci12_disc_pid_ui.py` (34)
+en verde, más `test_circuits_ci12_control_ui.py` (3) del panel de ingeniería.

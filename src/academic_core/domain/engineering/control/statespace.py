@@ -20,7 +20,10 @@ from academic_core.domain.engineering.control.poly import (
     durand_kerner_roots,
 )
 from academic_core.domain.engineering.control.tf import TransferFunctionTF
-from academic_core.domain.engineering.math import make_context
+from academic_core.domain.engineering.math import DecimalComplex, make_context
+
+#: Tolerance below which a real or imaginary part counts as zero.
+EIGEN_TOL = Decimal("1e-18")
 
 
 def _req_matrix(values: Sequence[Sequence[object]], label: str) -> tuple:
@@ -274,30 +277,27 @@ def _fraction_rank(rows: tuple) -> int:
     return rank
 
 
-def ctrb_rank(ss: StateSpace) -> int:
-    if not isinstance(ss, StateSpace):
-        raise ControlError(ControlStatus.INVALID, "ctrb needs a StateSpace")
+def _ctrb_rows(ss: StateSpace) -> tuple:
+    """Rows of ``[B, AB, ..., A^{n-1}B]`` (Decimal)."""
     ctx = make_context()
     n = ss.order
     cols: list = [tuple(row[0] for row in ss.b)]
     power = _identity(n)
     for _ in range(1, n):
         power = _mat_mul(ss.a, power, ctx)
-        vec = [Decimal(0)] * n
         b_col = [row[0] for row in ss.b]
+        vec = [Decimal(0)] * n
         for i in range(n):
             acc = Decimal(0)
             for j in range(n):
                 acc = ctx.add(acc, ctx.multiply(power[i][j], b_col[j]))
             vec[i] = acc
         cols.append(tuple(vec))
-    rows = tuple(tuple(cols[j][i] for j in range(n)) for i in range(n))
-    return _fraction_rank(rows)
+    return tuple(tuple(cols[j][i] for j in range(n)) for i in range(n))
 
 
-def obsv_rank(ss: StateSpace) -> int:
-    if not isinstance(ss, StateSpace):
-        raise ControlError(ControlStatus.INVALID, "obsv needs a StateSpace")
+def _obsv_rows(ss: StateSpace) -> tuple:
+    """Rows of ``[C; CA; ...; CA^{n-1}]`` (Decimal)."""
     ctx = make_context()
     n = ss.order
     c_row = ss.c[0]
@@ -312,7 +312,33 @@ def obsv_rank(ss: StateSpace) -> int:
                 acc = ctx.add(acc, ctx.multiply(c_row[t], power[t][j]))
             new_row[j] = acc
         rows.append(tuple(new_row))
-    return _fraction_rank(tuple(rows))
+    return tuple(rows)
+
+
+def controllability_matrix(ss: StateSpace) -> tuple:
+    """``[B, AB, ..., A^{n-1}B]`` as Decimal rows."""
+    if not isinstance(ss, StateSpace):
+        raise ControlError(ControlStatus.INVALID, "ctrb needs a StateSpace")
+    return _ctrb_rows(ss)
+
+
+def observability_matrix(ss: StateSpace) -> tuple:
+    """``[C; CA; ...; CA^{n-1}]`` as Decimal rows."""
+    if not isinstance(ss, StateSpace):
+        raise ControlError(ControlStatus.INVALID, "obsv needs a StateSpace")
+    return _obsv_rows(ss)
+
+
+def ctrb_rank(ss: StateSpace) -> int:
+    if not isinstance(ss, StateSpace):
+        raise ControlError(ControlStatus.INVALID, "ctrb needs a StateSpace")
+    return _fraction_rank(_ctrb_rows(ss))
+
+
+def obsv_rank(ss: StateSpace) -> int:
+    if not isinstance(ss, StateSpace):
+        raise ControlError(ControlStatus.INVALID, "obsv needs a StateSpace")
+    return _fraction_rank(_obsv_rows(ss))
 
 
 def ss_eigenvalues(ss: StateSpace) -> tuple:
@@ -323,3 +349,77 @@ def ss_eigenvalues(ss: StateSpace) -> tuple:
     if res.status != ControlStatus.COMPLETED:
         raise ControlError(res.status, "eigenvalue core did not converge")
     return res.roots
+
+
+@dataclass(frozen=True)
+class EigenClassification:
+    """Geometric type of the origin of a real LTI system and its stability.
+
+    ``kind`` is one of ``"nodo"``, ``"silla"``, ``"foco"``, ``"centro"`` or
+    ``"degenerate"``; ``stable`` says whether the origin is asymptotically
+    stable and ``marginal`` whether it is only neutrally stable (a centre or
+    purely imaginary eigenvalues).
+    """
+
+    kind: str
+    eigenvalues: tuple
+    stable: bool
+    marginal: bool
+    detail: str = ""
+    status: ControlStatus = ControlStatus.COMPLETED
+
+    def to_dict(self) -> dict:
+        return {
+            "kind": self.kind,
+            "eigenvalues": [z.to_dict() if hasattr(z, "to_dict") else str(z)
+                            for z in self.eigenvalues],
+            "stable": self.stable,
+            "marginal": self.marginal,
+            "detail": self.detail,
+            "status": self.status.value,
+        }
+
+
+def classify_eigenvalues(ss: StateSpace) -> EigenClassification:
+    """Classify the origin of a real LTI system from the eigenvalues of ``A``.
+
+    Real eigenvalues of mixed sign give a saddle (``silla``); real eigenvalues
+    of the same sign give a node (``nodo``); a complex pair gives a focus
+    (``foco``) unless its real part vanishes, which gives a centre
+    (``centro``). All-zero eigenvalues are declared ``degenerate``.
+    """
+    if not isinstance(ss, StateSpace):
+        raise ControlError(ControlStatus.INVALID, "classify needs a StateSpace")
+    eigs = ss_eigenvalues(ss)
+    tol = EIGEN_TOL
+    reales = [z.re for z in eigs if abs(z.im) <= tol]
+    pares = (len(eigs) - len(reales)) // 2
+    if not reales and not pares:
+        raise ControlError(ControlStatus.INVALID, "no eigenvalues to classify")
+    positivos = [r for r in reales if r > tol]
+    negativos = [r for r in reales if r < -tol]
+    nulos = [r for r in reales if abs(r) <= tol]
+    partes_re = [z.re for z in eigs]
+    estable = all(r < -tol for r in partes_re)
+    if pares:
+        if all(abs(r) <= tol for r in partes_re):
+            kind = "centro"
+            detalle = (str(len(reales)) + " autovalor(es) real(es) y " + str(pares)
+                       + " par(es) complejo(s) imaginario(s) puro(s): centro")
+        else:
+            kind = "foco"
+            detalle = (str(len(reales)) + " autovalor(es) real(es) y " + str(pares)
+                       + " par(es) complejo(s): foco")
+    elif positivos and negativos:
+        kind = "silla"
+        detalle = "autovalores reales de signo mixto: silla"
+    elif nulos:
+        kind = "degenerate"
+        detalle = "autovalor(es) nulo(s): caso degenerado"
+    else:
+        kind = "nodo"
+        detalle = ("autovalores reales del mismo signo: nodo estable" if estable
+                   else "autovalores reales del mismo signo: nodo inestable")
+    marginal = kind == "centro"
+    return EigenClassification(kind=kind, eigenvalues=eigs, stable=estable,
+                               marginal=marginal, detail=detalle)

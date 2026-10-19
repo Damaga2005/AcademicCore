@@ -1,5 +1,31 @@
 # Changelog
 
+## 2026-10-19 — CI-12.2 ola 18: clasificación del origen y matrices 𝒞/𝒪 (CI-CT-12)
+
+Decimoctava ola de `CI-12.2` (`control/statespace.py` y `ui/control.py`).
+
+- El spec §13.3.8 pide clasificar el origen (nodo, silla, foco, centro) por autovalores y exponer
+  𝒞 y 𝒪; el motor solo tenía los rangos. Ahora `classify_eigenvalues(ss)` → `EigenClassification`
+  (`kind`, `eigenvalues`, `stable`, `marginal`, `detail`): autovalores reales de signo mixto → silla;
+  del mismo signo → nodo; par complejo → foco, o centro si su parte real es nula (neutral); autovalor
+  nulo → caso degenerado declarado. Y `controllability_matrix(ss)`/`observability_matrix(ss)`
+  devuelven 𝒞 y 𝒪 explícitos (los rangos no cambian).
+- La pestaña **«Estado»** gana el método «Clasificación y controlabilidad»: autovalores, tipo de
+  origen, estabilidad y los rangos de 𝒞 y 𝒪.
+- Pruebas: `tests/test_f8p1_control_ci12_classification.py` (16, nuevo) y
+  `tests/test_circuits_ci12_disc_pid_ui.py` (34, +2), sin regresiones.
+
+## 2026-10-19 — CI-12.2 ola 17: error en régimen permanente discreto en la vista Control (CI-CT-12)
+
+Decimoséptima ola de `CI-12.2` (`ui/control.py`).
+
+- La pestaña **«Discretización»** gana un selector de entrada (escalón / rampa / parábola) y muestra
+  el error en régimen permanente que declara el motor (`discrete_analysis.steady_state_error`): tipo
+  de sistema (polos en `z = 1`), `K_p`/`K_v`/`K_a`, `e_ss`, si es aplicable y los pasos (Jury,
+  Durand-Kerner y la hipótesis del teorema del valor final). Con lazo cerrado inestable el motor
+  declara `e_ss` **no aplicable** en vez de inventar un número. La UI no recalcula.
+- Pruebas: `tests/test_circuits_ci12_disc_pid_ui.py` (32, +3), sin regresiones.
+
 ## 2026-10-19 — CI-12.2 ola 16: corrección de `place_poles` y pestaña «Estado» (CI-CT-11/12)
 
 Decimosexta ola de `CI-12.2` (`control/state_design.py` y `ui/control.py`).

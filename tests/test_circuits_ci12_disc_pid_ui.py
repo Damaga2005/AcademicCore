@@ -152,6 +152,54 @@ def test_el_deslizador_de_k_mueve_la_discretizacion(pagina):
     assert con_k1 != con_k5          # el lazo escalado por K cambia el modelo
 
 
+def test_discretizacion_error_en_regimen_permanente_coincide_con_el_dominio(pagina):
+    from academic_core.domain.engineering.control.discrete_analysis import (
+        steady_state_error,
+    )
+
+    pagina.set_loop(("1",), ("1", "1"))          # lazo cerrado estable
+    pagina.disc_metodo.setCurrentText("ZOH")
+    pagina.disc_t.setText("0.1")
+    pagina.disc_t.editingFinished.emit()
+    esperado = steady_state_error(pagina.ultimo_discreto, "step", D("0.1"))
+    error = pagina.ultimo_error_discreto
+    assert error is not None
+    assert error.e_ss == esperado.e_ss
+    assert error.constants.kp == esperado.constants.kp
+    assert error.constants.system_type == esperado.constants.system_type
+    assert error.applicable is True
+    texto = pagina.disc_salida.toPlainText()
+    assert "e_ss = " + str(error.e_ss) in texto
+    assert "K_p = " in texto
+
+
+def test_discretizacion_error_cambia_con_la_entrada(pagina):
+    pagina.set_loop(("1",), ("1", "1"))
+    pagina.disc_metodo.setCurrentText("ZOH")
+    pagina.disc_t.setText("0.1")
+    pagina.disc_t.editingFinished.emit()
+    pagina.disc_entrada.setCurrentIndex(1)        # Rampa
+    pagina.disc_entrada.currentIndexChanged.emit(1)
+    error = pagina.ultimo_error_discreto
+    assert error is not None
+    assert error.input_kind == "ramp"
+    assert error.e_ss == "inf"                    # tipo 0: K_v = 0
+    assert "inf" in pagina.disc_salida.toPlainText()
+
+
+def test_discretizacion_lazo_cerrado_inestable_declara_no_aplica(pagina):
+    pagina.set_loop(("1",), ("1", "3", "2", "0"))  # lazo cerrado inestable
+    pagina.disc_metodo.setCurrentText("ZOH")
+    pagina.disc_t.setText("0.1")
+    pagina.disc_t.editingFinished.emit()
+    error = pagina.ultimo_error_discreto
+    assert error is not None
+    assert error.applicable is False
+    assert error.closed_loop_stable is False
+    assert error.e_ss is None
+    assert "no aplica" in pagina.disc_salida.toPlainText()
+
+
 # ---------------------------------------------------------------------------
 # Compensación: el diseño del motor y su Bode
 # ---------------------------------------------------------------------------
@@ -296,6 +344,37 @@ def test_estado_matriz_invalida_se_declara(pagina):
     pagina.est_a.setPlainText("0 1\noops -3")
     assert pagina.ultimo_ganancia is None
     assert "invalid" in pagina.est_salida.toPlainText().lower()
+
+
+def test_estado_clasificacion_coincide_con_el_dominio(pagina):
+    from academic_core.domain.engineering.control.statespace import (
+        classify_eigenvalues, make_statespace,
+    )
+
+    pagina.est_metodo.setCurrentIndex(4)          # Clasificación
+    pagina.est_metodo.currentIndexChanged.emit(4)
+    esperado = classify_eigenvalues(make_statespace(
+        [[D(0), D(1)], [D(-2), D(-3)]], [[D(0)], [D(1)]], [[D(1), D(0)]],
+        [[D(0)]]))
+    res = pagina.ultimo_clasificacion
+    assert res is not None
+    assert res.kind == esperado.kind == "nodo"
+    assert res.stable is True
+    texto = pagina.est_salida.toPlainText()
+    assert "controlabilidad: rango 2 de 2" in texto
+    assert "observabilidad: rango 2 de 2" in texto
+
+
+def test_estado_clasificacion_cambia_con_A(pagina):
+    pagina.est_metodo.setCurrentIndex(4)          # Clasificación
+    pagina.est_metodo.currentIndexChanged.emit(4)
+    assert pagina.ultimo_clasificacion.kind == "nodo"
+    pagina.est_a.setPlainText("0 1\n1 0")
+    assert pagina.ultimo_clasificacion.kind == "silla"
+    pagina.est_a.setPlainText("0 1\n-1 0")
+    assert pagina.ultimo_clasificacion.kind == "centro"
+    pagina.est_a.setPlainText("0 1\n-1 -1")
+    assert pagina.ultimo_clasificacion.kind == "foco"
 
 
 # ---------------------------------------------------------------------------

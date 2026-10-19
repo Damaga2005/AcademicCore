@@ -49,7 +49,9 @@ from academic_core.domain.engineering.control.compensators import (
 from academic_core.domain.engineering.control.discrete import (
     is_discrete_stable, matched_pole_zero, tustin, zoh,
 )
-from academic_core.domain.engineering.control.discrete_analysis import step_response
+from academic_core.domain.engineering.control.discrete_analysis import (
+    step_response, steady_state_error,
+)
 from academic_core.domain.engineering.control.errors import ControlError, ControlStatus
 from academic_core.domain.engineering.control.identification import (
     FirstOrderFit, SecondOrderFit, arx_fit, first_order_fit, second_order_fit,
@@ -64,7 +66,8 @@ from academic_core.domain.engineering.control.state_design import (
     ackermann_gain, lyapunov, lyapunov_stability, observer_gain, place_poles,
 )
 from academic_core.domain.engineering.control.statespace import (
-    make_statespace, ss_to_tf, tf_to_ss,
+    EIGEN_TOL, classify_eigenvalues, controllability_matrix, ctrb_rank,
+    make_statespace, observability_matrix, obsv_rank, ss_to_tf, tf_to_ss,
 )
 from academic_core.domain.engineering.control.tf import (
     feedback, make_tf, series, tf_to_zpk,
@@ -587,6 +590,21 @@ def _estado(status) -> str:
     return str(status)
 
 
+def _fmt_numero(valor) -> str:
+    """``Decimal``, ``"inf"`` o ``None`` como texto legible (nunca «None»)."""
+    if valor is None:
+        return "no aplica"
+    return str(valor)
+
+
+def _fmt_autovalor(z) -> str:
+    """Autovalor complejo como texto (parte imaginaria nula → solo la real)."""
+    if abs(z.im) <= EIGEN_TOL:
+        return str(z.re)
+    signo = "+" if z.im >= 0 else "-"
+    return str(z.re) + " " + signo + " " + str(abs(z.im)) + " i"
+
+
 #: Ejemplo por defecto de la pestaña «Identificación»: escalón de un 1.er orden
 #: ``K = 2``, ``tau = 3``, ``A = 1`` muestreado en ``t = 0..10`` (solo demo).
 _EJEMPLO_ESCALON = "\n".join([
@@ -638,6 +656,7 @@ class ControlPage(QWidget):
         self.ultimo_routh = None
         self.ultimo_margenes = None
         self.ultimo_discreto = None
+        self.ultimo_error_discreto = None
         self.ultimo_ajuste_pid = None
         self.ultimo_antiwindup = None
         self.ultimo_identificacion = None
@@ -645,6 +664,7 @@ class ControlPage(QWidget):
         self.ultimo_compensador_tf = None
         self.ultimo_ganancia = None
         self.ultimo_liapunov = None
+        self.ultimo_clasificacion = None
         self.ultimo_veredicto = ""
         self._construye()
         self.recompute()
@@ -828,6 +848,7 @@ class ControlPage(QWidget):
         self.est_metodo.addItem("Ackermann (K)", "ackermann")
         self.est_metodo.addItem("Observador (L)", "observer")
         self.est_metodo.addItem("Lyapunov (A, Q)", "lyapunov")
+        self.est_metodo.addItem("Clasificación y controlabilidad", "clasif")
         fila.addWidget(self.est_metodo)
         self.est_polos_label = QLabel("Polos deseados")
         fila.addWidget(self.est_polos_label)
@@ -906,6 +927,13 @@ class ControlPage(QWidget):
         self.disc_match.setPlaceholderText("vacío = DC")
         self.disc_match.setMaximumWidth(120)
         fila.addWidget(self.disc_match)
+        fila.addWidget(QLabel("Entrada"))
+        self.disc_entrada = QComboBox()
+        self.disc_entrada.setAccessibleName("Entrada para el error en régimen permanente")
+        self.disc_entrada.addItem("Escalón", "step")
+        self.disc_entrada.addItem("Rampa", "ramp")
+        self.disc_entrada.addItem("Parábola", "parabola")
+        fila.addWidget(self.disc_entrada)
         fila.addStretch(1)
         caja.addLayout(fila)
 
@@ -924,12 +952,14 @@ class ControlPage(QWidget):
         caja.addWidget(self.disc_salida, 1)
 
         nota = QLabel("Se discretiza el lazo L(s) = K·N(s)/D(s) con los valores de "
-                      "arriba; el modelo, su plano z y su escalón discreto (lazo "
-                      "cerrado) los declara el motor.")
+                      "arriba; el modelo, su plano z, su escalón discreto (lazo "
+                      "cerrado) y el error en régimen permanente los declara el motor.")
         nota.setWordWrap(True)
         caja.addWidget(nota)
 
         self.disc_metodo.currentIndexChanged.connect(
+            lambda _index: self._actualizar_discretizacion())
+        self.disc_entrada.currentIndexChanged.connect(
             lambda _index: self._actualizar_discretizacion())
         self.disc_t.editingFinished.connect(self._actualizar_discretizacion)
         self.disc_match.editingFinished.connect(self._actualizar_discretizacion)
@@ -1143,6 +1173,7 @@ class ControlPage(QWidget):
             lienzo.set_pintor(None)
         self.panel_pasos.setPlainText(self.ultimo_veredicto)
         self.ultimo_discreto = None
+        self.ultimo_error_discreto = None
         self.ultimo_ajuste_pid = None
         self.ultimo_antiwindup = None
         self.lienzo_z.set_pintor(None)
@@ -1377,12 +1408,14 @@ class ControlPage(QWidget):
         """Coloca polos, diseña el observador o resuelve Lyapunov (todo del motor)."""
         self.ultimo_ganancia = None
         self.ultimo_liapunov = None
+        self.ultimo_clasificacion = None
         metodo = self.est_metodo.currentData()
         visibles = {
             "place": ("A", "B"),
             "ackermann": ("A", "B"),
             "observer": ("A", "C"),
             "lyapunov": ("A", "Q"),
+            "clasif": ("A", "B", "C"),
         }[metodo]
         for etiqueta, (lab, campo) in self._campos_estado.items():
             visible = etiqueta in visibles
@@ -1398,6 +1431,14 @@ class ControlPage(QWidget):
                 q_txt = self.est_q.toPlainText().strip()
                 resultado = (lyapunov(a, _parse_matriz(q_txt)) if q_txt
                              else lyapunov_stability(a))
+            elif metodo == "clasif":
+                modelo = make_statespace(
+                    a,
+                    _parse_matriz(self.est_b.toPlainText()),
+                    _parse_matriz(self.est_c.toPlainText()),
+                    [[0]],
+                )
+                resultado = classify_eigenvalues(modelo)
             else:
                 polos = _parse_lista(self.est_polos.text())
                 if metodo == "observer":
@@ -1414,7 +1455,26 @@ class ControlPage(QWidget):
             self.est_salida.setPlainText("INVALID: " + str(exc))
             return
 
-        if metodo == "lyapunov":
+        if metodo == "clasif":
+            self.ultimo_clasificacion = resultado
+            n = len(a)
+            lineas = ["Clasificación del origen — " + resultado.detail]
+            lineas.append("tipo = " + resultado.kind
+                          + " ; asintóticamente estable: "
+                          + ("sí" if resultado.stable else "no")
+                          + " ; neutral (marginal): "
+                          + ("sí" if resultado.marginal else "no"))
+            lineas.append("autovalores: " + "  ".join(
+                _fmt_autovalor(z) for z in resultado.eigenvalues))
+            lineas.append("controlabilidad: rango " + str(ctrb_rank(modelo))
+                          + " de " + str(n))
+            lineas.extend("  " + "  ".join(str(v) for v in fila)
+                          for fila in controllability_matrix(modelo))
+            lineas.append("observabilidad: rango " + str(obsv_rank(modelo))
+                          + " de " + str(n))
+            lineas.extend("  " + "  ".join(str(v) for v in fila)
+                          for fila in observability_matrix(modelo))
+        elif metodo == "lyapunov":
             self.ultimo_liapunov = resultado
             lineas = ["Lyapunov A^T P + P A = -Q"]
             lineas.append("estable (P definida positiva): "
@@ -1444,6 +1504,7 @@ class ControlPage(QWidget):
         llamada viene de la propia pestaña se reconstruye desde los campos.
         """
         self.ultimo_discreto = None
+        self.ultimo_error_discreto = None
         self.lienzo_z.set_pintor(None)
         self.lienzo_escalon_d.set_pintor(None)
         if lazo is None:
@@ -1486,13 +1547,37 @@ class ControlPage(QWidget):
             self.disc_salida.setPlainText("INVALID: " + str(exc))
             return
         self.ultimo_discreto = tf
+        self.ultimo_error_discreto = None
         estable = is_discrete_stable(tf.den.coeffs)
-        self.disc_salida.setPlainText("\n".join([
+        lineas = [
             cabecera,
             "num(z) = " + "  ".join(str(c) for c in tf.num.coeffs),
             "den(z) = " + "  ".join(str(c) for c in tf.den.coeffs),
             "estable (|z| < 1): " + ("sí" if estable else "no"),
-        ]))
+        ]
+        # Error en régimen permanente discreto: lo declara el motor.
+        try:
+            error = steady_state_error(tf, self.disc_entrada.currentData(), t)
+        except ControlError as exc:
+            error = None
+            lineas.append("")
+            lineas.append("error en régimen permanente: " + _estado(exc.status)
+                          + ": " + str(exc))
+        if error is not None:
+            self.ultimo_error_discreto = error
+            consts = error.constants
+            lineas.append("")
+            lineas.append("Error en régimen permanente (discreto) — " + error.detail)
+            lineas.append("tipo de sistema (polos en z=1) = " + str(consts.system_type))
+            lineas.append("K_p = " + _fmt_numero(consts.kp) + " ; K_v = "
+                          + _fmt_numero(consts.kv) + " ; K_a = "
+                          + _fmt_numero(consts.ka))
+            lineas.append("e_ss = " + _fmt_numero(error.e_ss)
+                          + " ; aplicable: " + ("sí" if error.applicable else "no")
+                          + " ; lazo cerrado estable: "
+                          + ("sí" if error.closed_loop_stable else "no"))
+            lineas.extend("  " + paso for paso in error.steps)
+        self.disc_salida.setPlainText("\n".join(lineas))
 
         # Plano z (polos/ceros del modelo) y escalón discreto de lazo cerrado.
         try:
