@@ -1,10 +1,11 @@
-# Gate: CI-12.2 olas 1–12 — Compensadores, PID (reacción/filtro/anti-windup/back-cálculo), estado/Lyapunov, discretización (ZOH/Tustin/MPZ complejo), errores discretos, MPZ, identificación, ARX y vistas UI de discretización/PID (plano z y escalón discreto)
+# Gate: CI-12.2 olas 1–14 — Compensadores, PID (reacción/filtro/anti-windup/back-cálculo), estado/Lyapunov, discretización (ZOH/Tustin/MPZ complejo), errores discretos, MPZ, identificación (escalón y ARX) y vistas UI de discretización/PID/identificación (plano z y escalón discreto)
 
 Fecha: 2026-10-19 · Spec: `docs/labs/CIRCUITS_LAB.md` §13.3.7 (CI-CT-08/09),
 §13.3.8 (CI-CT-10/11/12), §13.3.9 (CI-CT-13/14), §21.2.2 (CI-12.2) · Código:
 `src/academic_core/domain/engineering/control/compensators.py`,
 `pid.py`, `state_design.py`, `discrete.py`, `discrete_analysis.py`,
-`identification.py` (nuevos) y `__init__.py` (+ corrección de `stability.jury_of_poly`).
+`identification.py` (nuevos), `ui/control.py` y `__init__.py`
+(+ corrección de `stability.jury_of_poly` y de `ArxFit.discrete_tf`).
 
 Primeras olas de `CI-12.2` («Compensación, PID, estado, Ackermann, Lyapunov, ZOH»).
 Ola 1: compensadores de primer orden de §13.3.7. Ola 2: realimentación de estado
@@ -15,6 +16,8 @@ Ola 6: identificación por escalón (1.er y 2.º orden). Ola 7: PID (curva de re
 de Ziegler-Nichols, filtro derivativo y anti-windup). Ola 8: regresión ARX (mínimos
 cuadrados exactos). Ola 9: MPZ con polos/ceros complejos. Ola 10: anti-windup por
 back-calculation. Ola 11: pestañas «Discretización» y «PID» en la vista Control.
+Ola 12: plano z y escalón discreto en la pestaña «Discretización». Ola 13: corrección
+de `ArxFit.discrete_tf` (CI-CT-14). Ola 14: pestaña «Identificación» en la vista Control.
 Todo con aritmética exacta (`Fraction`/`Decimal`).
 
 ## 1. Veredicto
@@ -359,13 +362,52 @@ recalcula: pinta lo que devuelve el motor.
 
 **2 pruebas nuevas** (15 en total): `tests/test_circuits_ci12_disc_pid_ui.py`, 15/15 en verde.
 
-## 19. Pruebas (CI-12.2 olas 1–12)
+## 19. Ola 13 — corrección de `ArxFit.discrete_tf` (CI-CT-14)
+
+Código: `src/academic_core/domain/engineering/control/identification.py`. El
+`discrete_tf` de la ola 8 invertía el numerador y solo coincidía con `na = nb = 1`;
+para `na ≠ nb` producía un coeficiente líder cero y `make_tf` lo rechazaba. Ahora
+`B(z) = b₁·z^{n−1} + …` con `n = max(na, nb)` (ceros líderes descartados).
+Dorado: `na = 2, nb = 1` con `(a = 0.5, 0.2)`, `b = 0.3` → `num = (0.3, 0)`,
+`den = (1, −0.5, −0.2)`.
+
+### Veredicto
+
+| Criterio | Estado | Cómo se comprueba |
+|---|---|---|
+| `discrete_tf` correcto para `na ≠ nb` | ✅ | `test_f8p1_control_ci12_arx.py` |
+| `num`/`den` en orden descendente y estables | ✅ | idem |
+| Se conserva el caso dorado `na = nb = 1` | ✅ | idem |
+
+**1 prueba nueva** (10 en total): `tests/test_f8p1_control_ci12_arx.py`, 10/10 en verde.
+
+## 20. Ola 14 — pestaña «Identificación» en la vista Control
+
+Código: `src/academic_core/ui/control.py` (cuarta pestaña). Entrada de datos de dos
+columnas (`t y` para escalón, `u y` para ARX), y el motor identifica el modelo:
+`first_order_fit`/`second_order_fit` (con `A`, `t_s`, `T_f` opcional) o `arx_fit`
+(con `na`, `nb`, `dt`); muestra parámetros, `G(z)` y el equivalente continuo de 1.er
+orden. La UI no recalcula; los datos inválidos se declaran con la línea.
+
+### Veredicto
+
+| Criterio | Estado | Cómo se comprueba |
+|---|---|---|
+| Escalón 1.er orden coincide con el dominio | ✅ | `test_circuits_ci12_disc_pid_ui.py` |
+| ARX recupera los coeficientes exactos y muestra `G(z)` | ✅ | idem |
+| Los campos se muestran/ocultan según el método | ✅ | idem |
+| Datos no numéricos o con pocas muestras → `INVALID` | ✅ | idem |
+| Cuarta pestaña «Identificación» | ✅ | idem |
+
+**5 pruebas nuevas** (20 en total): `tests/test_circuits_ci12_disc_pid_ui.py`, 20/20 en verde.
+
+## 21. Pruebas (CI-12.2 olas 1–14)
 
 `tests/test_f8p1_control_ci12_compensators.py` (22), `…_statedesign.py` (17),
 `…_discrete.py` (19), `…_discrete_analysis.py` (21), `…_mpz.py` (13),
-`…_identification.py` (14), `…_arx.py` (9) y `…_pid_reaction.py` (19). Verde:
-**134/134** (0 fallos, 0 errores, 0 skips). Sin regresiones: `test_f8p1_control.py`
+`…_identification.py` (14), `…_arx.py` (10) y `…_pid_reaction.py` (19). Verde:
+**135/135** (0 fallos, 0 errores, 0 skips). Sin regresiones: `test_f8p1_control.py`
 (51/51), Routh/Jury y el resto del motor `control/` siguen verdes (motor CI-12:
-**300/300**). UI: `test_circuits_ci12_ola5_ui.py` (20) y
-`test_circuits_ci12_disc_pid_ui.py` (15) en verde, más `test_circuits_ci12_control_ui.py`
+**301/301**). UI: `test_circuits_ci12_ola5_ui.py` (20) y
+`test_circuits_ci12_disc_pid_ui.py` (20) en verde, más `test_circuits_ci12_control_ui.py`
 (3) del panel de ingeniería.

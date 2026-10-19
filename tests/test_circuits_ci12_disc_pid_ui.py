@@ -1,12 +1,13 @@
 # SPDX-License-Identifier: MIT
-"""CI-12.2: las pestañas «Discretización» y «PID» de la vista Control.
+"""CI-12.2: las pestañas «Discretización», «PID» e «Identificación» de la vista Control.
 
-La vista Control (`ui/control.py`) gana dos pestañas que **muestran** el
+La vista Control (`ui/control.py`) gana tres pestañas que **muestran** el
 resultado del motor F8-P1 tal cual: la discretización (ZOH/Tustin/MPZ) del
-lazo ``L(s) = K·N(s)/D(s)`` y el ajuste PID (curva de reacción de
-Ziegler-Nichols, filtro derivativo y anti-windup). Aquí se comprueba que la UI
-no recalcula nada (coincide con el dominio), que el deslizador de ``K`` mueve
-también estas pestañas y que lo que el motor declara se muestra sin inventar.
+lazo ``L(s) = K·N(s)/D(s)`` con su plano z y escalón discreto, el ajuste PID
+(curva de reacción de Ziegler-Nichols, filtro derivativo y anti-windup) y la
+identificación por escalón o ARX. Aquí se comprueba que la UI no recalcula
+nada (coincide con el dominio), que el deslizador de ``K`` mueve también estas
+pestañas y que lo que el motor declara se muestra sin inventar.
 """
 
 from __future__ import annotations
@@ -37,12 +38,12 @@ def pagina(qtbot):
 
 
 # ---------------------------------------------------------------------------
-# Estructura: tres pestañas
+# Estructura: cuatro pestañas
 # ---------------------------------------------------------------------------
 
-def test_tres_pestanas(pagina):
+def test_cuatro_pestanas(pagina):
     nombres = [pagina.tabs.tabText(i) for i in range(pagina.tabs.count())]
-    assert nombres == ["Lugar de las raíces", "Discretización", "PID"]
+    assert nombres == ["Lugar de las raíces", "Discretización", "PID", "Identificación"]
 
 
 # ---------------------------------------------------------------------------
@@ -213,6 +214,67 @@ def test_pid_entrada_invalida_se_declara(pagina):
     pagina.pid_k.editingFinished.emit()
     assert pagina.ultimo_ajuste_pid is None
     assert "invalid" in pagina.pid_salida.toPlainText().lower()
+
+
+# ---------------------------------------------------------------------------
+# Identificación: la UI muestra el modelo del motor
+# ---------------------------------------------------------------------------
+
+def test_identificacion_escalon_coincide_con_el_dominio(pagina):
+    from academic_core.domain.engineering.control.identification import first_order_fit
+    from academic_core.ui.control import _EJEMPLO_ESCALON, _parse_pares
+
+    pares = _parse_pares(_EJEMPLO_ESCALON)
+    esperado = first_order_fit([p[0] for p in pares], [p[1] for p in pares],
+                               input_amplitude=D("1"), step_time=D("0"))
+    res = pagina.ultimo_identificacion
+    assert res is not None
+    assert res.gain == esperado.gain
+    assert res.tau == esperado.tau
+    assert res.delay == esperado.delay
+    assert "Escalón 1.er orden" in pagina.id_salida.toPlainText()
+
+
+def test_identificacion_arx_recupera_coeficientes(pagina):
+    u = [D(1)] * 12
+    y = [D(0), D(0)]
+    for k in range(2, 12):
+        y.append(D("0.5") * y[k - 1] + D("0.2") * y[k - 2] + D("0.3") * u[k - 1])
+    filas = "\n".join(str(u[k]) + " " + str(y[k]) for k in range(12))
+    pagina.id_metodo.setCurrentIndex(2)          # ARX (u, y)
+    pagina.id_datos.setPlainText(filas)
+    pagina.id_na.setText("2")
+    pagina.id_nb.setText("1")
+    pagina.id_dt.setText("0.5")
+    pagina.id_na.editingFinished.emit()
+    res = pagina.ultimo_identificacion
+    assert res is not None
+    assert res.a == (D("0.5"), D("0.2"))
+    assert res.b == (D("0.3"),)
+    assert "ARX" in pagina.id_salida.toPlainText()
+    assert "num = 0.3  0" in pagina.id_salida.toPlainText()
+
+
+def test_identificacion_campos_por_metodo(pagina):
+    pagina.tabs.setCurrentIndex(3)               # pestaña «Identificación»
+    assert pagina.id_caja_escalon.isVisibleTo(pagina)
+    assert not pagina.id_caja_arx.isVisibleTo(pagina)
+    pagina.id_metodo.setCurrentIndex(2)
+    pagina.id_metodo.currentIndexChanged.emit(2)
+    assert not pagina.id_caja_escalon.isVisibleTo(pagina)
+    assert pagina.id_caja_arx.isVisibleTo(pagina)
+
+
+def test_identificacion_datos_invalidos_se_declaran(pagina):
+    pagina.id_datos.setPlainText("1 2 3")
+    assert pagina.ultimo_identificacion is None
+    assert "invalid" in pagina.id_salida.toPlainText().lower()
+
+
+def test_identificacion_pocas_muestras_se_declara(pagina):
+    pagina.id_datos.setPlainText("0 0\n1 1")
+    assert pagina.ultimo_identificacion is None
+    assert "invalid" in pagina.id_salida.toPlainText().lower()
 
 
 # ---------------------------------------------------------------------------

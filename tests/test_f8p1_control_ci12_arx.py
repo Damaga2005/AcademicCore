@@ -94,6 +94,19 @@ class TestArx:
         assert approx(fit.b[0], D("0.3"), D("1e-40"))
         assert fit.residual_rms == D(0)
 
+    def test_discrete_tf_second_order(self):
+        # G(z) = 0.3 z / (z^2 - 0.5 z - 0.2): descending num (0.3, 0), den (1, -0.5, -0.2).
+        a = [D("0.5"), D("0.2")]
+        b = [D("0.3")]
+        inputs = [D(1)] * 40
+        outputs = simulate(a, b, inputs, 2)
+        fit = ID.arx_fit(inputs, outputs, na=2, nb=1)
+        tf = fit.discrete_tf()
+        assert approx(tf.num.coeffs[0], D("0.3"), D("1e-40"))
+        assert tf.num.coeffs[1] == D(0)
+        assert tf.den.coeffs == (D(1), D("-0.5"), D("-0.2"))
+        assert DI.is_discrete_stable(tf.den.coeffs) is True
+
     def test_singular_data_declared(self):
         inputs = [D(0)] * 10
         outputs = [D(0)] * 10

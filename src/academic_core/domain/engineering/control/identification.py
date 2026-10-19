@@ -324,7 +324,12 @@ class ArxFit:
         }
 
     def discrete_tf(self) -> "TransferFunctionTF":
-        """Discrete TF ``G(z) = B(z)/A(z)`` implied by the fitted coefficients."""
+        """Discrete TF ``G(z) = B(z)/A(z)`` implied by the fitted coefficients.
+
+        From ``y[k] = sum a_i y[k-i] + sum b_j u[k-j]`` and ``n = max(na, nb)``,
+        ``A(z) = z^n - a_1 z^{n-1} - ... - a_na z^{n-na}`` and
+        ``B(z) = b_1 z^{n-1} + ... + b_nb z^{n-nb}`` (leading zeros dropped).
+        """
         from academic_core.domain.engineering.control.tf import make_tf
 
         n = max(self.na, self.nb)
@@ -333,7 +338,11 @@ class ArxFit:
             den[1 + i] = -ai
         num = [Decimal(0)] * n
         for j, bj in enumerate(self.b):
-            num[n - 1 - j] = bj
+            num[j] = bj
+        while len(num) > 1 and num[0] == 0:
+            num.pop(0)
+        if all(value == 0 for value in num):
+            raise ControlError(ControlStatus.UNSUPPORTED, "ARX numerator is zero")
         return make_tf(tuple(num), tuple(den))
 
     def first_order_gain_tau(self, dt: object) -> tuple:

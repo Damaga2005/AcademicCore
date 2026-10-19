@@ -40,6 +40,9 @@ from academic_core.domain.engineering.control.discrete import (
 )
 from academic_core.domain.engineering.control.discrete_analysis import step_response
 from academic_core.domain.engineering.control.errors import ControlError, ControlStatus
+from academic_core.domain.engineering.control.identification import (
+    FirstOrderFit, SecondOrderFit, arx_fit, first_order_fit, second_order_fit,
+)
 from academic_core.domain.engineering.control.locus import locus_steps
 from academic_core.domain.engineering.control.margins import margins
 from academic_core.domain.engineering.control.pid import (
@@ -135,6 +138,29 @@ def _rango(valores, extra=()):
         lo, hi = lo - d, hi + d
     pad = (hi - lo) * 0.10
     return (lo - pad, hi + pad)
+
+
+def _parse_pares(texto):
+    """Lee una tabla de dos columnas (espacio o ``;``) a una lista de ``Decimal``.
+
+    Ignora líneas vacías y comentarios (``#``). Lanza ``INVALID`` con el número de
+    línea si una fila no tiene exactamente dos números.
+    """
+    pares = []
+    for numero, raw in enumerate(str(texto).splitlines(), 1):
+        linea = raw.strip()
+        if not linea or linea.startswith("#"):
+            continue
+        partes = linea.replace(";", " ").split()
+        if len(partes) != 2:
+            raise ControlError(ControlStatus.INVALID,
+                               "línea " + str(numero) + ": se esperan 2 valores")
+        try:
+            pares.append((Decimal(partes[0]), Decimal(partes[1])))
+        except (InvalidOperation, ValueError):
+            raise ControlError(ControlStatus.INVALID,
+                               "línea " + str(numero) + ": número no válido")
+    return pares
 
 
 def _texto(painter, x, y, txt, color=_TEXTO, tam=8.5, centrado=True):
@@ -501,6 +527,24 @@ def _estado(status) -> str:
     return str(status)
 
 
+#: Ejemplo por defecto de la pestaña «Identificación»: escalón de un 1.er orden
+#: ``K = 2``, ``tau = 3``, ``A = 1`` muestreado en ``t = 0..10`` (solo demo).
+_EJEMPLO_ESCALON = "\n".join([
+    "# t   y   (escalón de un 1.er orden, K≈2, τ≈3)",
+    "0   0",
+    "1   0.566937",
+    "2   0.973165",
+    "3   1.264241",
+    "4   1.472806",
+    "5   1.622249",
+    "6   1.729329",
+    "7   1.806057",
+    "8   1.861034",
+    "9   1.900425",
+    "10  1.928652",
+])
+
+
 class ControlPage(QWidget):
     """Panel del bloque de control (§13.5): K + plano s/escalón/Bode/Nyquist.
 
@@ -536,9 +580,11 @@ class ControlPage(QWidget):
         self.ultimo_discreto = None
         self.ultimo_ajuste_pid = None
         self.ultimo_antiwindup = None
+        self.ultimo_identificacion = None
         self.ultimo_veredicto = ""
         self._construye()
         self.recompute()
+        self._actualizar_identificacion()
 
     # -- construcción -------------------------------------------------------
     def _construye(self) -> None:
@@ -617,9 +663,9 @@ class ControlPage(QWidget):
         cuerpo.addWidget(self.panel_pasos, 2)
         self.panel_pasos.setVisible(False)
 
-        # La vista de control reúne tres pestañas: el lugar de las raíces (la
-        # vista clásica) y las dos vistas de dominio digital/PID, que muestran
-        # los resultados del motor tal cual (aquí no se recalcula nada).
+        # La vista de control reúne cuatro pestañas: el lugar de las raíces (la
+        # vista clásica) y las vistas de dominio digital/PID/identificación, que
+        # muestran los resultados del motor tal cual (aquí no se recalcula nada).
         self.tabs = QTabWidget()
         self.tabs.setAccessibleName("Vistas de control")
         pagina_raices = QWidget()
@@ -627,6 +673,7 @@ class ControlPage(QWidget):
         self.tabs.addTab(pagina_raices, "Lugar de las raíces")
         self.tabs.addTab(self._tab_discretizacion(), "Discretización")
         self.tabs.addTab(self._tab_pid(), "PID")
+        self.tabs.addTab(self._tab_identificacion(), "Identificación")
         raiz.addWidget(self.tabs, 1)
         # El panel de pasos arranca oculto y solo aparece en la pestaña clásica.
         self.panel_pasos.setVisible(False)
@@ -749,6 +796,77 @@ class ControlPage(QWidget):
             campo.editingFinished.connect(self._actualizar_pid)
         self.pid_tipo.currentIndexChanged.connect(self._actualizar_pid)
         self.pid_modo.currentIndexChanged.connect(self._actualizar_pid)
+        return pagina
+
+    # -- pestaña «Identificación» -------------------------------------------
+    def _tab_identificacion(self) -> QWidget:
+        pagina = QWidget()
+        caja = QVBoxLayout(pagina)
+        caja.setContentsMargins(8, 8, 8, 8)
+        caja.setSpacing(8)
+
+        fila = QHBoxLayout()
+        fila.addWidget(QLabel("Método"))
+        self.id_metodo = QComboBox()
+        self.id_metodo.setAccessibleName("Método de identificación")
+        self.id_metodo.addItem("Escalón 1.er orden", "first")
+        self.id_metodo.addItem("Escalón 2.º orden", "second")
+        self.id_metodo.addItem("ARX (u, y)", "arx")
+        fila.addWidget(self.id_metodo)
+
+        def _campo(padre, etiqueta, predeterminado, ancho=70):
+            padre.addWidget(QLabel(etiqueta))
+            campo = QLineEdit(predeterminado)
+            campo.setAccessibleName("Identificación " + etiqueta)
+            campo.setMaximumWidth(ancho)
+            padre.addWidget(campo)
+            return campo
+
+        self.id_caja_escalon = QWidget()
+        ce = QHBoxLayout(self.id_caja_escalon)
+        ce.setContentsMargins(0, 0, 0, 0)
+        ce.setSpacing(6)
+        self.id_a = _campo(ce, "A", "1")
+        self.id_ts = _campo(ce, "t_s", "0")
+        self.id_tf = _campo(ce, "T_f", "", 90)
+        fila.addWidget(self.id_caja_escalon)
+
+        self.id_caja_arx = QWidget()
+        ca = QHBoxLayout(self.id_caja_arx)
+        ca.setContentsMargins(0, 0, 0, 0)
+        ca.setSpacing(6)
+        self.id_na = _campo(ca, "na", "1", 50)
+        self.id_nb = _campo(ca, "nb", "1", 50)
+        self.id_dt = _campo(ca, "dt", "1", 60)
+        fila.addWidget(self.id_caja_arx)
+
+        fila.addStretch(1)
+        caja.addLayout(fila)
+
+        self.id_datos = QTextEdit()
+        self.id_datos.setAccessibleName("Datos de identificación")
+        self.id_datos.setProperty("role", "mono")
+        self.id_datos.setPlainText(_EJEMPLO_ESCALON)
+        self.id_datos.setMinimumHeight(120)
+        caja.addWidget(self.id_datos, 2)
+
+        self.id_salida = QTextEdit(readOnly=True)
+        self.id_salida.setAccessibleName("Modelo identificado")
+        self.id_salida.setProperty("role", "mono")
+        caja.addWidget(self.id_salida, 1)
+
+        nota = QLabel("Datos de dos columnas (espacio o «;», decimales con «.»): "
+                      "«t y» para el escalón y «u y» para ARX. El motor identifica el "
+                      "modelo o declara por qué no puede.")
+        nota.setWordWrap(True)
+        caja.addWidget(nota)
+
+        self.id_metodo.currentIndexChanged.connect(
+            lambda _index: self._actualizar_identificacion())
+        self.id_datos.textChanged.connect(self._actualizar_identificacion)
+        for campo in (self.id_a, self.id_ts, self.id_tf, self.id_na, self.id_nb,
+                      self.id_dt):
+            campo.editingFinished.connect(self._actualizar_identificacion)
         return pagina
 
     # -- K en escala logarítmica -------------------------------------------
@@ -1125,3 +1243,77 @@ class ControlPage(QWidget):
         except (InvalidOperation, AttributeError):
             lineas.append("anti-windup: INVALID: U máx/Tt deben ser números")
         self.pid_salida.setPlainText("\n".join(lineas))
+
+    # -- pestaña «Identificación» -------------------------------------------
+    def _actualizar_identificacion(self) -> None:
+        """Identifica un modelo del motor (escalón 1.er/2.º orden o ARX)."""
+        self.ultimo_identificacion = None
+        metodo = self.id_metodo.currentData()
+        escalon = metodo != "arx"
+        self.id_caja_escalon.setVisible(escalon)
+        self.id_caja_arx.setVisible(not escalon)
+        try:
+            pares = _parse_pares(self.id_datos.toPlainText())
+        except ControlError as exc:
+            self.id_salida.setPlainText(_estado(exc.status) + ": " + str(exc))
+            return
+        if len(pares) < 3:
+            self.id_salida.setPlainText("INVALID: se necesitan al menos 3 muestras")
+            return
+        try:
+            if not escalon:
+                na = int(self.id_na.text().strip())
+                nb = int(self.id_nb.text().strip())
+                res = arx_fit([p[0] for p in pares], [p[1] for p in pares], na=na, nb=nb)
+            else:
+                amp = Decimal(self.id_a.text().strip())
+                ts = Decimal(self.id_ts.text().strip())
+                tf_txt = self.id_tf.text().strip()
+                tf_val = Decimal(tf_txt) if tf_txt else None
+                tiempos = [p[0] for p in pares]
+                valores = [p[1] for p in pares]
+                funcion = second_order_fit if metodo == "second" else first_order_fit
+                res = funcion(tiempos, valores, input_amplitude=amp,
+                              step_time=ts, final_value=tf_val)
+        except ControlError as exc:
+            self.id_salida.setPlainText(_estado(exc.status) + ": " + str(exc))
+            return
+        except (InvalidOperation, ValueError, AttributeError) as exc:
+            self.id_salida.setPlainText("INVALID: " + str(exc))
+            return
+        self.ultimo_identificacion = res
+        lineas = []
+        if isinstance(res, (FirstOrderFit, SecondOrderFit)):
+            lineas.append("Escalón " + ("2.º" if isinstance(res, SecondOrderFit)
+                                        else "1.er") + " orden — " + res.detail)
+            lineas.append("K = " + str(res.gain))
+            if isinstance(res, FirstOrderFit):
+                lineas.append("τ = " + str(res.tau) + " ; L = " + str(res.delay))
+            else:
+                lineas.append("ζ = " + str(res.zeta) + " ; ω_n = " + str(res.omega_n)
+                              + " ; sobrepaso = " + str(res.overshoot)
+                              + " ; t_p = " + str(res.peak_time))
+            lineas.append("T_i = " + str(res.initial_value)
+                          + " ; T_f = " + str(res.final_value))
+        else:
+            lineas.append("ARX — " + res.detail)
+            lineas.append("a = " + "  ".join(str(v) for v in res.a))
+            lineas.append("b = " + "  ".join(str(v) for v in res.b))
+            lineas.append("filas = " + str(res.rows) + " ; rms residual = "
+                          + str(res.residual_rms))
+            modelo = res.discrete_tf()
+            lineas.append("G(z) = B(z)/A(z):")
+            lineas.append("  num = " + "  ".join(str(c) for c in modelo.num.coeffs))
+            lineas.append("  den = " + "  ".join(str(c) for c in modelo.den.coeffs))
+            if res.na == 1 and res.nb == 1:
+                try:
+                    dt = Decimal(self.id_dt.text().strip())
+                    gain, tau = res.first_order_gain_tau(dt)
+                    lineas.append("equivalente continuo: K = " + str(gain)
+                                  + ", τ = " + str(tau))
+                except ControlError as exc:
+                    lineas.append("equivalente continuo: " + _estado(exc.status)
+                                  + ": " + str(exc))
+                except (InvalidOperation, AttributeError):
+                    lineas.append("equivalente continuo: INVALID: dt debe ser un número")
+        self.id_salida.setPlainText("\n".join(lineas))

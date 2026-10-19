@@ -1,5 +1,26 @@
 # Changelog
 
+## 2026-10-19 — CI-12.2 ola 14: pestaña «Identificación» en la vista Control
+
+Decimocuarta ola de `CI-12.2` (`ui/control.py`).
+
+- Cuarta pestaña **«Identificación»**: datos de dos columnas (`t y` para escalón, `u y` para
+  ARX) y el motor identifica el modelo — `first_order_fit`/`second_order_fit` (con `A`, `t_s` y
+  `T_f` opcional) o `arx_fit` (con `na`, `nb`, `dt`). Muestra los parámetros, `G(z)` y el
+  equivalente continuo de 1.er orden. Los campos se muestran/ocultan según el método y los datos
+  inválidos se declaran con el número de línea. La UI no recalcula; el parser es `_parse_pares`.
+- Pruebas: `tests/test_circuits_ci12_disc_pid_ui.py` (20, +5), sin regresiones.
+
+## 2026-10-19 — CI-12.2 ola 13: corrección de `ArxFit.discrete_tf` (CI-CT-14)
+
+Decimotercera ola de `CI-12.2` (`control/identification.py`).
+
+- **Bug**: `ArxFit.discrete_tf` invertía el numerador y solo funcionaba con `na = nb = 1`; para
+  `na ≠ nb` producía un coeficiente líder cero y `make_tf` lo rechazaba. Ahora
+  `B(z) = b₁·z^{n−1} + …` con `n = max(na, nb)` y ceros líderes descartados. Dorado:
+  `na = 2, nb = 1` con `(a = 0.5, 0.2)`, `b = 0.3` → `num = (0.3, 0)`, `den = (1, −0.5, −0.2)`.
+- Pruebas: `tests/test_f8p1_control_ci12_arx.py` (10, +1), sin regresiones.
+
 ## 2026-10-19 — CI-12.2 ola 12: vista gráfica de la discretización (plano z + escalón discreto)
 
 Duodécima ola de `CI-12.2` (`ui/control.py`).
