@@ -487,6 +487,70 @@ def test_estado_linealizacion_estatica_y_dinamica(pagina):
     assert res.values == esperado.values == (D("1.5"),)
 
 
+def test_estado_formas_canonicas_coinciden_con_el_dominio(pagina):
+    from academic_core.domain.engineering.control.canonical import (
+        controllable_canonical_form, modal_canonical_form, observable_canonical_form,
+    )
+    from academic_core.domain.engineering.control.statespace import make_statespace
+
+    pagina.est_metodo.setCurrentIndex(8)          # Formas canónicas
+    pagina.est_metodo.currentIndexChanged.emit(8)
+    pagina.est_a.setPlainText("0 1\n-2 -3")
+    pagina.est_b.setPlainText("0\n1")
+    pagina.est_c.setPlainText("1 0")
+    pagina.est_c.textChanged.emit()
+    modelo = make_statespace([[D(0), D(1)], [D(-2), D(-3)]], [[D(0)], [D(1)]],
+                             [[D(1), D(0)]], [[D(0)]])
+    texto = pagina.est_salida.toPlainText()
+    controlable = controllable_canonical_form(modelo)
+    observable = observable_canonical_form(modelo)
+    modal = modal_canonical_form(modelo)
+    assert "  ".join(str(v) for v in controlable.a[0]) in texto
+    assert "  ".join(str(v) for v in observable.a[0]) in texto
+    assert "  ".join(str(v) for v in modal.a[0]) in texto
+    assert ", ".join(modal.poles) in texto
+
+
+def test_estado_modos_ocultos_coinciden_con_el_dominio(pagina):
+    from academic_core.domain.engineering.control.kalman import hidden_modes
+    from academic_core.domain.engineering.control.statespace import make_statespace
+
+    pagina.est_metodo.setCurrentIndex(9)          # Modos ocultos
+    pagina.est_metodo.currentIndexChanged.emit(9)
+    pagina.est_a.setPlainText("0 1\n-2 -3")
+    pagina.est_b.setPlainText("0\n1")
+    pagina.est_c.setPlainText("0 0")             # salida muda: todo es oculto
+    pagina.est_c.textChanged.emit()
+    esperado = hidden_modes(make_statespace(
+        [[D(0), D(1)], [D(-2), D(-3)]], [[D(0)], [D(1)]], [[D(0), D(0)]], [[D(0)]]))
+    res = pagina.ultimo_ocultos
+    assert res is not None
+    assert res.verdict == esperado.verdict
+    assert res.detectable == esperado.detectable
+    assert "detectable: sí" in pagina.est_salida.toPlainText()
+
+
+def test_estado_linealizacion_trascendental(pagina):
+    pagina.est_metodo.setCurrentIndex(7)          # Linealización
+    pagina.est_metodo.currentIndexChanged.emit(7)
+    pagina.nl_tipo.setCurrentIndex(1)             # Trascendental
+    pagina.nl_tipo.currentIndexChanged.emit(1)
+    pagina._campos_nl["x0"][1].setText("0")
+    pagina._campos_nl["u0"][1].setText("0")
+    pagina._actualizar_estado()
+    res = pagina.ultimo_linealizacion
+    assert res is not None
+    assert res.a == ((D(1),),)                    # sin'(0) = 1
+    texto = pagina.est_salida.toPlainText()
+    assert "A = 1" in texto
+
+    # Fuera del origen la serie no es exacta: el motor lo declara.
+    pagina._campos_nl["x0"][1].setText("1")
+    pagina._actualizar_estado()
+    assert pagina.ultimo_linealizacion is None
+    assert "unsupported" in pagina.est_salida.toPlainText().lower()
+
+
 # ---------------------------------------------------------------------------
 # PID: ajuste, filtro y anti-windup
 # ---------------------------------------------------------------------------

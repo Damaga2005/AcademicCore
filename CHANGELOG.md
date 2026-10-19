@@ -1,5 +1,28 @@
 # Changelog
 
+## 2026-10-19 — CI-12.2 (segunda tanda, olas 25–28): formas canónicas, modos ocultos y series de Taylor
+
+Tercera tanda de `CI-12.2` sobre lo que quedaba abierto de §13.3.8.
+
+- **Ola 25 — formas canónicas** (`control/canonical.py`, nuevo): `controllable_canonical_form`
+  (alcanzable, `B_c = e_1`), `observable_canonical_form` (`C_o = e_1^T`) y `modal_canonical_form`
+  (bloques reales de 1×1 y 2×2), con la transformación que las produce. La forma modal es exacta
+  solo con autovalores **verificados** en `Q(i)` y distintos; si no, `UNSUPPORTED` (nunca se
+  aproxima un autovalor irracional ni se inventa una cadena de Jordan).
+- **Ola 26 — modos ocultos y detectabilidad** (`control/kalman.py`): `hidden_modes(ss)` da los
+  modos ocultos (subespacios «cu» + «uu»), su polinomio característico exacto, el veredicto de
+  Routh y si el sistema es **detectable** (si la autocancelación es inofensiva).
+- **Ola 27 — linealización trascendental** (`control/jet.py`, nuevo): series de Taylor exactas en
+  los incrementos del punto de operación, con `sin`, `cos`, `tan`, `exp` y `log(1+t)`. La serie es
+  exacta donde su argumento se anula; en otro punto el motor declara `UNSUPPORTED` en vez de
+  aproximar. Dorado: `sin'(0)=1`, `exp'(0)=1` y el péndulo linealizado `A = [[0,1],[−1,0]]`.
+- **Ola 28 — la vista Control**: la pestaña «Estado» suma «Formas canónicas» y «Modos ocultos», y
+  el tipo «Trascendental» en la linealización.
+- Pruebas: `tests/test_f8p1_control_ci12_canonical.py` (25, nuevo) y
+  `tests/test_circuits_ci12_disc_pid_ui.py` (45, +3). Motor CI-12: **388/388** (439/439 con
+  `test_f8p1_control.py`); circuitos: **1078/1078** (`test_circuits*.py`) y **1223/1223**
+  (`-k circuits`).
+
 ## 2026-10-19 — CI-12.2 (segunda tanda, olas 21–24): linealización, descomposición de Kalman y acción integral
 
 Segunda tanda de `CI-12.2` sobre los tres huecos que dejó el cierre de las olas 1–20

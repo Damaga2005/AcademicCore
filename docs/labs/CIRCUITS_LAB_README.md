@@ -8,15 +8,15 @@
 > exponencial de matriz, ZOH y Tustin; errores y escalón discretos; emparejamiento polo-cero con polos/ceros complejos;
 > identificación por escalón y regresión ARX;
 > pestañas de compensación/estado/discretización/PID/identificación con Bode del compensador, plano z, escalón discreto y error en régimen permanente en la vista Control),
-> CI-12.2 (segunda tanda, olas 21–24: linealización por jacobianos con no linealidades racionales exactas, descomposición de Kalman y acción integral por estado aumentado, con las tres en la vista Control),
+> CI-12.2 (segunda tanda, olas 21–28: linealización por jacobianos con no linealidades racionales exactas, descomposición de Kalman y acción integral por estado aumentado, formas canónicas (controlable/observable/modal), modos ocultos con detectabilidad y series de Taylor para las trascendentales, todo en la vista Control),
 > CI-5 (SPICE import/export y contraste opcional con ngspice).  
 > **Rama oficial**: `claude/circuits-continuacion`  
-> **Suite de pruebas**: 1075/1075 pruebas de los 56 ficheros `tests/test_circuits*.py`
+> **Suite de pruebas**: 1078/1078 pruebas de los 56 ficheros `tests/test_circuits*.py`
 > (dominio, aplicación y UI) en verde (100 %); con la selección amplia
-> `pytest tests/ -k circuits` son **1220/1220** (añade `test_mathlab_circuits_ci0.py`,
+> `pytest tests/ -k circuits` son **1223/1223** (añade `test_mathlab_circuits_ci0.py`,
 > semiconductores y demás),  
-> más 363/363 pruebas del motor de control CI-12 (`tests/test_f8p1_control_ci12_*.py`),
-> que con `test_f8p1_control.py` (CI-12.1) suman 414/414  
+> más 388/388 pruebas del motor de control CI-12 (`tests/test_f8p1_control_ci12_*.py`),
+> que con `test_f8p1_control.py` (CI-12.1) suman 439/439  
 > **Referencia académica**: Grado en Ingeniería Electrónica de Telecomunicación (UPC):
 > CCE (Componentes y Circuitos Electrónicos), AC (Análisis de Circuitos), DE (Dispositivos
 > Electrónicos), PSPICE (Simulación y Análisis mediante PSPICE), CA (Circuitos Analógicos),
@@ -776,12 +776,11 @@ Caso verificado: `ω_n = 10`, `ζ = 0,5` → `M_p = 16,30 %`, `t_p = 0,363 s`, `
   `tests/test_f8p1_control_ci12_classification.py` (24).
 
 ### 2.64 Linealización, Kalman y acción integral (`control/nonlinear.py`, `control/kalman.py`, `control/state_design.py` — CI-12.2, olas 21–24)
-
 - **Linealización por jacobianos** (`control/nonlinear.py`): el motor es exacto, así que la no
   linealidad **se declara** con polinomios racionales `f(z) = N(z)/D(z)` (`z = (x…, u…)`) y el
   Jacobiano sale de la regla del cociente en el punto de operación. `linearize(equations, x0, u0)`
   → `Linearization` (A, B, `f(x0,u0)`, equilibrio) y `static_linearization(equation, u0)` →
-  ganancia `df/du`. Las trascendentales (`sin`, `exp`) quedan **fuera de alcance**: no se aproximan.
+  ganancia `df/du`. Las trascendentales (`sin`, `exp`) las cubre la serie de Taylor de §2.65.
 - **Descomposición de Kalman** (`control/kalman.py`): `kalman_decomposition(ss)` →
   `KalmanDecomposition` con los subespacios **co**/**cu**/**uo**/**uu**, la transformación `T` y el
   modelo transformado (`T⁻¹AT`, `T⁻¹B`, `CT`); `Fraction` por dentro, `Decimal` fuera.
@@ -792,7 +791,24 @@ Caso verificado: `ω_n = 10`, `ζ = 0,5` → `M_p = 16,30 %`, `t_p = 0,363 s`, `
 - Pruebas: `tests/test_f8p1_control_ci12_nonlinear.py` (21),
   `tests/test_f8p1_control_ci12_kalman.py` (12),
   `tests/test_f8p1_control_ci12_statedesign.py` (25) y
-  `tests/test_circuits_ci12_disc_pid_ui.py` (42).
+  `tests/test_circuits_ci12_disc_pid_ui.py` (45).
+
+### 2.65 Formas canónicas, modos ocultos y series de Taylor (`control/canonical.py`, `control/jet.py` — CI-12.2, olas 25–27)
+
+- **Formas canónicas** (`control/canonical.py`): `controllable_canonical_form` (alcanzable,
+  `B_c = e_1`), `observable_canonical_form` (`C_o = e_1^T`) y `modal_canonical_form` (bloques
+  reales de 1×1 y 2×2), con la transformación que las produce. La forma modal es exacta solo con
+  autovalores **verificados** en `Q(i)` y distintos; si no, `UNSUPPORTED`.
+- **Modos ocultos y detectabilidad** (`control/kalman.py`): `hidden_modes(ss)` → `HiddenModes` con
+  los modos ocultos (subespacios «cu» + «uu»), su polinomio característico exacto, el veredicto de
+  Routh y si el sistema es detectable (si la autocancelación es inofensiva).
+- **Linealización trascendental** (`control/jet.py`): series de Taylor exactas en los incrementos
+  del punto de operación, con `sin`, `cos`, `tan`, `exp` y `log(1+t)` y álgebra de series. La serie
+  es exacta donde su argumento se anula; en otro punto el motor declara `UNSUPPORTED`.
+- En la vista Control: los métodos «Formas canónicas» y «Modos ocultos» y el tipo
+  «Trascendental» de la linealización, en la pestaña **«Estado»**.
+- Pruebas: `tests/test_f8p1_control_ci12_canonical.py` (25) y
+  `tests/test_circuits_ci12_disc_pid_ui.py` (45).
 
 ---
 
@@ -927,7 +943,11 @@ por las fases F8. Esta sección los resume; el detalle por función vive en cada
   `poly_from_dict`, `poly_from_coeffs`, `poly_from_matrix` — linealización exacta por
   jacobianos de no linealidades racionales.
 - **`kalman.py`**: `kalman_decomposition` (`KalmanDecomposition`) — subespacios co/cu/uo/uu y
-  modelo en forma de Kalman.
+  modelo en forma de Kalman; `hidden_modes` (`HiddenModes`) — modos ocultos y detectabilidad.
+- **`canonical.py`**: `controllable_canonical_form`, `observable_canonical_form`,
+  `modal_canonical_form` (`CanonicalForm`) — formas canónicas de estado.
+- **`jet.py`**: `Jet`, `linearize_jets` y las series `jet_sin`/`jet_cos`/`jet_tan`/`jet_exp`/
+  `jet_log1p` — linealización trascendental exacta.
 - **`report.py`**: `ControlDocument`, `dumps`, `loads`, `compare`, `replay`.
 
 ### 3.7 Explicabilidad: `domain/execution/`

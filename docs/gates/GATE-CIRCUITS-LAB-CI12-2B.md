@@ -145,12 +145,96 @@ siguen verdes (motor CI-12: **363/363**; con `test_f8p1_control.py`, **414/414**
 `test_circuits_ci12_disc_pid_ui.py` (42) en verde, más
 `test_circuits_ci12_ola5_ui.py` (20) y `test_circuits_ci12_control_ui.py` (3).
 
-**Suite completa**: los 56 ficheros `tests/test_circuits*.py` suman **1075/1075**
-en verde; con la selección amplia `pytest tests/ -k circuits` son **1220/1220**.
+**Suite completa**: los 56 ficheros `tests/test_circuits*.py` suman **1078/1078**
+en verde; con la selección amplia `pytest tests/ -k circuits` son **1223/1223**.
 
-## 7. Lo que queda abierto
+## 7. Ola 25 — formas canónicas de estado (CI-CT-11)
 
-La linealización cubre lo racional exacto; las no linealidades trascendentales
-(`sin`, `exp`) quedan fuera de alcance por aritmética exacta, y siguen
-pendientes las formas de Kalman **canónicas** (controlable, observable y modal
-como *modelos*, no como descomposición) y la observabilidad con autocancelación.
+Código: `src/academic_core/domain/engineering/control/canonical.py` (nuevo).
+
+El spec §13.3.8 pide el paso `tf ↔ ss` con formas canónicas **controlable**,
+**observable** y **modal**. Las tres, con la transformación que las produce:
+
+* `controllable_canonical_form(ss)` → forma alcanzable: `B_c = e_1`, la
+  subdiagonal de `A_c` es uno y su última columna lleva los coeficientes del
+  polinomio característico. La base sale de `T = 𝒞·𝒞_c⁻¹`.
+* `observable_canonical_form(ss)` → `C_o = e_1^T` y los coeficientes en la
+  primera columna de `A_o`; la base sale de `T = 𝒪⁻¹·𝒪_o`.
+* `modal_canonical_form(ss)` → forma modal real: bloques de 1×1 (autovalor real)
+  y de 2×2 (par complejo), con la base de autovectores sobre `Q(i)`.
+
+Dorado: `A = [[0,1],[-2,-3]]` → controlable `A_c = [[0,−2],[1,−3]]`,
+observable `A_o = [[−3,1],[−2,0]]` y modal `diag(−1,−2)`, y en los tres casos
+`T·A' = A·T` (el modelo transformado es semejante al original).
+
+**Límite honesto**: la forma modal es exacta solo si los autovalores están en
+`Q(i)` (el motor los **verifica** como raíces exactas del polinomio
+característico) y son distintos; si no, declara `UNSUPPORTED` — nunca
+aproxima un autovalor irracional ni inventa una cadena de Jordan.
+
+### Veredicto
+
+| Criterio | Estado | Cómo se comprueba |
+|---|---|---|
+| Forma controlable y observable semejantes al original | ✅ | `test_f8p1_control_ci12_canonical.py` |
+| `C_o = e_1^T` y `B_c = e_1` | ✅ | idem |
+| Forma modal: diagonal y bloque 2×2 | ✅ | idem |
+| Autovalores irracionales o repetidos → `UNSUPPORTED` | ✅ | idem |
+| `(A, B)` no controlable o `(A, C)` no observable → `SINGULAR` | ✅ | idem |
+
+## 8. Ola 26 — modos ocultos y detectabilidad (CI-CT-11)
+
+Código: `src/academic_core/domain/engineering/control/kalman.py`.
+
+`hidden_modes(ss)` → `HiddenModes`: los **modos ocultos** (la parte del estado
+que la salida no ve: los subespacios «cu» y «uu» de la descomposición de
+Kalman), su polinomio característico **exacto**, el veredicto de Routh y si el
+sistema es **detectable**. Un modo oculto estable hace la autocancelación
+inofensiva; uno inestable la hace dañina.
+
+Dorado: con `C = 0` y `A = [[0,1],[-2,-3]]` los dos estados son ocultos y el
+polinomio es `s² + 3s + 2` → `STABLE` → detectable; con `A = [[0,1],[2,−3]]` →
+`s² − 3s − 2` → `UNSTABLE` → no detectable.
+
+## 9. Ola 27 — linealización trascendental con series exactas (CI-CT-12)
+
+Código: `src/academic_core/domain/engineering/control/jet.py` (nuevo).
+
+Las trascendentales no se pueden derivar en aritmética exacta… salvo en su
+centro. El módulo representa la función por su **serie de Taylor** en los
+incrementos del punto de operación, con coeficientes racionales, y compone las
+series con las operaciones de álgebra (suma, producto, inversa por series,
+potencias) y con `sin`, `cos`, `tan`, `exp` y `log(1+t)`.
+
+La condición de exactitud es explícita: la serie de `sin` que el motor conoce es
+la de su centro, así que `sin(g(x))` **solo es exacta si `g` se anula en el
+punto de operación**; si no, el motor declara `UNSUPPORTED` en vez de devolver
+una aproximación.
+
+Dorado: `sin'(0) = 1`, `cos'(0) = 0`, `exp'(0) = 1`, `tan'(0) = 1`,
+`log(1+t)'|₀ = 1`; y el péndulo `ẋ1 = x2`, `ẋ2 = −sin(x1)` linealizado en el
+origen da `A = [[0,1],[−1,0]]` (la linealización de ángulo pequeño clásica).
+
+## 10. Ola 28 — todo en la vista Control
+
+Código: `src/academic_core/ui/control.py`. La pestaña «Estado» suma los métodos
+«Formas canónicas» (las tres, con la base y los polos), «Modos ocultos» (el
+polinomio, el veredicto de Routh y la detectabilidad) y el tipo «Trascendental»
+en la linealización (`sin`, `cos`, `exp`, `tan`, `log(1+t)`), que declara cuando
+el punto no es el centro de la serie.
+
+## 11. Pruebas (CI-12.2, olas 21–28)
+
+`tests/test_f8p1_control_ci12_nonlinear.py` (21), `…_kalman.py` (12),
+`…_statedesign.py` (25), `…_canonical.py` (25) y
+`tests/test_circuits_ci12_disc_pid_ui.py` (45). Verde: **83/83** en el dominio
+nuevo y **45/45** en la UI, sin regresiones (motor CI-12: **388/388**; con
+`test_f8p1_control.py`, **439/439**).
+
+## 12. Lo que queda abierto
+
+La linealización cubre lo racional exacto y las trascendentales en el centro de
+su serie; quedan las trascendentales en un punto genérico (harían falta
+números algebraicos), las formas de Kalman **canónicas** como modelos
+alternativos y la observabilidad con autocancelación más allá del veredicto de
+detectabilidad.

@@ -22,6 +22,7 @@ from typing import Sequence
 
 from academic_core.domain.engineering.control.errors import ControlError, ControlStatus
 from academic_core.domain.engineering.control.statespace import StateSpace
+from academic_core.domain.engineering.math import make_context
 
 
 def _frac(value: object) -> Fraction:
@@ -122,6 +123,107 @@ def _base_por_columnas(matriz: list) -> list:
         if not _en_espacio(base, columna):
             base.append(columna)
     return base
+
+
+@dataclass(frozen=True)
+class HiddenModes:
+    """Hidden (unobservable) modes and the detectability of the system.
+
+    ``polynomial`` is the exact characteristic polynomial of the hidden
+    subspace, ``verdict`` the Routh verdict of it (STABLE / MARGINAL /
+    UNSTABLE) and ``detectable`` says whether every hidden mode is stable —
+    that is, whether a self-cancellation is harmless.
+    """
+
+    polynomial: tuple
+    verdict: str
+    detectable: bool
+    dimension: int
+    detail: str = ""
+    status: ControlStatus = ControlStatus.COMPLETED
+
+    def to_dict(self) -> dict:
+        return {
+            "polynomial": [str(v) for v in self.polynomial],
+            "verdict": self.verdict,
+            "detectable": self.detectable,
+            "dimension": self.dimension,
+            "detail": self.detail,
+            "status": self.status.value,
+        }
+
+
+def hidden_modes(ss: StateSpace) -> HiddenModes:
+    """Unobservable modes of ``(A, B, C, D)`` and whether it is detectable.
+
+    The hidden modes live in the part of the state space that the output does
+    not see (the ``uo`` and ``uu`` subspaces of the Kalman decomposition).  A
+    hidden mode that is stable is harmless: the system is then *detectable* and
+    the self-cancellation can be ignored.  The verdict is the exact Routh one.
+    """
+    from academic_core.domain.engineering.control.canonical import _char_poly
+    from academic_core.domain.engineering.control.poly import Polynomial
+    from academic_core.domain.engineering.control.stability import routh_of_poly
+
+    descomp = kalman_decomposition(ss)
+    # Los modos ocultos viven en la parte no observable: «cu» + «uu».
+    base = list(descomp.cu) + list(descomp.uu)
+    n = len(base)
+    if n == 0:
+        return HiddenModes(polynomial=(Decimal(1),), verdict="STABLE",
+                           detectable=True, dimension=0,
+                           detail="todo el estado es observable: no hay modos ocultos")
+    a = _matriz_fractions(ss.a)
+    columnas = [[base[j][i] for j in range(n)] for i in range(n)]
+    try:
+        t_inversa = _inversa_filas(columnas)
+    except ControlError as exc:
+        raise ControlError(ControlStatus.SINGULAR,
+                           "the hidden basis is singular: " + str(exc))
+    a_u = _multiplica(_multiplica(t_inversa, a), columnas)
+    coefs = _char_poly(a_u)
+    ctx = make_context()
+    polinomio = Polynomial(coeffs=tuple(ctx.divide(Decimal(c.numerator),
+                                                 Decimal(c.denominator))
+                                        for c in coefs))
+    routh = routh_of_poly(polinomio)
+    detectable = routh.verdict == "STABLE"
+    detalle = ("modo(s) oculto(s) de dimensión " + str(n) + ": " + routh.verdict
+               + ("; la autocancelación es inofensiva (sistema detectable)"
+                  if detectable else
+                  "; la autocancelación es dañina (hay un modo oculto inestable)"))
+    return HiddenModes(polynomial=tuple(ctx.divide(Decimal(c.numerator),
+                                               Decimal(c.denominator))
+                                       for c in coefs),
+                       verdict=routh.verdict, detectable=detectable, dimension=n,
+                       detail=detalle)
+
+
+def _inversa_filas(matriz: list) -> list:
+    """Inversa exacta por Gauss-Jordan (coPIAtes racionales)."""
+    n = len(matriz)
+    ancho = len(matriz[0])
+    if n != ancho:
+        raise ControlError(ControlStatus.INVALID, "matrix must be square")
+    tabla = [list(matriz[i]) + [Fraction(1) if i == j else Fraction(0)
+                                for j in range(n)] for i in range(n)]
+    for columna in range(n):
+        pivote = None
+        for r in range(columna, n):
+            if tabla[r][columna] != 0:
+                pivote = r
+                break
+        if pivote is None:
+            raise ControlError(ControlStatus.SINGULAR, "singular matrix")
+        tabla[columna], tabla[pivote] = tabla[pivote], tabla[columna]
+        divisor = tabla[columna][columna]
+        tabla[columna] = [v / divisor for v in tabla[columna]]
+        for r in range(n):
+            if r != columna and tabla[r][columna] != 0:
+                factor = tabla[r][columna]
+                tabla[r] = [tabla[r][k] - factor * tabla[columna][k]
+                            for k in range(2 * n)]
+    return [fila[n:] for fila in tabla]
 
 
 @dataclass(frozen=True)

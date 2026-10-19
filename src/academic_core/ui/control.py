@@ -56,7 +56,17 @@ from academic_core.domain.engineering.control.errors import ControlError, Contro
 from academic_core.domain.engineering.control.identification import (
     FirstOrderFit, SecondOrderFit, arx_fit, first_order_fit, second_order_fit,
 )
-from academic_core.domain.engineering.control.kalman import kalman_decomposition
+from academic_core.domain.engineering.control.canonical import (
+    controllable_canonical_form, modal_canonical_form, observable_canonical_form,
+)
+from academic_core.domain.engineering.control.jet import (
+    jet_add, jet_const, jet_cos, jet_exp, jet_log1p, jet_sin, jet_tan, jet_var,
+    linearize_jets,
+)
+from academic_core.domain.engineering.control.kalman import (
+    hidden_modes,
+    kalman_decomposition,
+)
 from academic_core.domain.engineering.control.nonlinear import (
     Linearization,
     linearize,
@@ -715,6 +725,7 @@ class ControlPage(QWidget):
         self.ultimo_kalman = None
         self.ultimo_integral = None
         self.ultimo_linealizacion = None
+        self.ultimo_ocultos = None
         self.ultimo_veredicto = ""
         self._construye()
         self.recompute()
@@ -902,6 +913,8 @@ class ControlPage(QWidget):
         self.est_metodo.addItem("Integral (estado aumentado)", "integral")
         self.est_metodo.addItem("Kalman (subespacios)", "kalman")
         self.est_metodo.addItem("Linealización", "lineal")
+        self.est_metodo.addItem("Formas canónicas", "canonicas")
+        self.est_metodo.addItem("Modos ocultos", "ocultos")
         fila.addWidget(self.est_metodo)
         self.est_polos_label = QLabel("Polos deseados")
         fila.addWidget(self.est_polos_label)
@@ -950,6 +963,17 @@ class ControlPage(QWidget):
             fila_nl.addWidget(lab)
             fila_nl.addWidget(campo)
             self._campos_nl[etiqueta] = (lab, campo)
+        self.nl_tipo = QComboBox()
+        self.nl_tipo.setAccessibleName("Tipo de no linealidad")
+        self.nl_tipo.addItem("Racional (N/D)", "racional")
+        self.nl_tipo.addItem("Trascendental (serie)", "trascendental")
+        self.nl_funcion = QComboBox()
+        self.nl_funcion.setAccessibleName("Función trascendental")
+        for etiqueta, clave in (("sin", "sin"), ("cos", "cos"), ("exp", "exp"),
+                                ("tan", "tan"), ("log(1+t)", "log1p")):
+            self.nl_funcion.addItem(etiqueta, clave)
+        fila_nl.addWidget(self.nl_tipo)
+        fila_nl.addWidget(self.nl_funcion)
         fila_nl.addStretch(1)
         caja.addLayout(fila_nl)
 
@@ -1513,17 +1537,33 @@ class ControlPage(QWidget):
 
     # -- pestaña «Estado» ---------------------------------------------------
     def _linealizacion_del_motor(self):
-        """Linealiza la no linealidad racional que declara la pestaña.
+        """Linealiza la no linealidad que declara la pestaña.
 
         Con ``x0`` vacío es una no linealidad **estática** ``y = f(u)`` (se
         devuelve la ganancia ``df/du``); con ``x0`` es **dinámica**
         ``ẋ = f(x, u)`` de un estado, con ``N`` y ``D`` como matrices
-        ``[i][j] = coef de x^i·u^j``.
+        ``[i][j] = coef de x^i·u^j``.  Con el tipo «Trascendental» la función
+        se toma de su **serie de Taylor** (``sin``, ``cos``, ``exp``, ``tan``,
+        ``log(1+t)``), exacta donde su argumento se anula.
         """
         n_txt = self._campos_nl["N"][1].text().strip()
         d_txt = self._campos_nl["D"][1].text().strip()
         x0_txt = self._campos_nl["x0"][1].text().strip()
         u0_txt = self._campos_nl["u0"][1].text().strip()
+        if self.nl_tipo.currentData() == "trascendental":
+            if not x0_txt:
+                raise ControlError(ControlStatus.INVALID, "x0 requerido")
+            x0 = _parse_lista(x0_txt)
+            u0 = _parse_lista(u0_txt) if u0_txt else []
+            if len(x0) != 1:
+                raise ControlError(ControlStatus.INVALID,
+                                   "esta vista admite un solo estado")
+            # El argumento fiel es x0 + δx; la serie es exacta donde se anula.
+            argumento = jet_add(jet_const(x0[0]), jet_var(0))
+            funciones = {"sin": jet_sin, "cos": jet_cos, "exp": jet_exp,
+                         "tan": jet_tan, "log1p": jet_log1p}
+            serie = funciones[self.nl_funcion.currentData()](argumento)
+            return linearize_jets([serie], x0, u0)
         if not n_txt:
             raise ControlError(ControlStatus.INVALID, "N requerido")
         if not u0_txt:
@@ -1566,6 +1606,8 @@ class ControlPage(QWidget):
             "integral": ("A", "B", "C"),
             "kalman": ("A", "B", "C"),
             "lineal": (),
+            "canonicas": ("A", "B", "C"),
+            "ocultos": ("A", "B", "C"),
         }[metodo]
         for etiqueta, (lab, campo) in self._campos_estado.items():
             visible = etiqueta in visibles
@@ -1575,6 +1617,15 @@ class ControlPage(QWidget):
             visible = metodo == "lineal"
             lab.setVisible(visible)
             campo.setVisible(visible)
+        self.nl_tipo.setVisible(metodo == "lineal")
+        trascendental = (metodo == "lineal"
+                         and self.nl_tipo.currentData() == "trascendental")
+        self.nl_funcion.setVisible(trascendental)
+        racional = (metodo == "lineal" and not trascendental)
+        for etiqueta in ("N", "D"):
+            lab, campo = self._campos_nl[etiqueta]
+            lab.setVisible(racional)
+            campo.setVisible(racional)
         self.lienzo_fases.setVisible(metodo == "clasif")
         self.lienzo_fases.set_pintor(None)
         usa_polos = metodo in ("place", "ackermann", "observer", "integral")
@@ -1613,6 +1664,53 @@ class ControlPage(QWidget):
                         _parse_matriz(self.est_c.toPlainText()),
                         _parse_lista(self.est_polos.text()),
                     )
+                elif metodo == "canonicas":
+                    modelo = make_statespace(
+                        a,
+                        _parse_matriz(self.est_b.toPlainText()),
+                        _parse_matriz(self.est_c.toPlainText()),
+                        [[0]],
+                    )
+                    lineas = ["Formas canónicas del modelo"]
+                    for nombre, funcion in (("controlable", controllable_canonical_form),
+                                            ("observable", observable_canonical_form),
+                                            ("modal", modal_canonical_form)):
+                        try:
+                            forma = funcion(modelo)
+                        except ControlError as exc:
+                            lineas.append(nombre + ": " + _estado(exc.status)
+                                          + ": " + str(exc))
+                            continue
+                        lineas.append(nombre + ": A' =")
+                        lineas.extend("  " + "  ".join(str(v) for v in fila)
+                                      for fila in forma.a)
+                        lineas.append("  B' = "
+                                      + "  ".join("  ".join(str(v) for v in fila)
+                                                  for fila in forma.b))
+                        lineas.append("  C' = "
+                                      + "  ".join("  ".join(str(v) for v in fila)
+                                                  for fila in forma.c))
+                        if forma.poles:
+                            lineas.append("  polos = " + ", ".join(forma.poles))
+                    self.est_salida.setPlainText("\n".join(lineas))
+                    return
+                elif metodo == "ocultos":
+                    modelo = make_statespace(
+                        a,
+                        _parse_matriz(self.est_b.toPlainText()),
+                        _parse_matriz(self.est_c.toPlainText()),
+                        [[0]],
+                    )
+                    ocultos = hidden_modes(modelo)
+                    self.ultimo_ocultos = ocultos
+                    lineas = ["Modos ocultos — " + ocultos.detail]
+                    lineas.append("dimensión oculta = " + str(ocultos.dimension))
+                    lineas.append("polinomio característico = "
+                                  + "  ".join(str(v) for v in ocultos.polynomial))
+                    lineas.append("veredicto de Routh = " + ocultos.verdict)
+                    lineas.append("detectable: " + ("sí" if ocultos.detectable else "no"))
+                    self.est_salida.setPlainText("\n".join(lineas))
+                    return
                 else:
                     polos = _parse_lista(self.est_polos.text())
                     if metodo == "observer":
