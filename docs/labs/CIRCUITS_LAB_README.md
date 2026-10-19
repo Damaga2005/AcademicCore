@@ -3,10 +3,11 @@
 > **Estado**: EN IMPLEMENTACIÓN ACTIVA — CI-0 completa (6/6), CI-1 hecha (motor DC),
 > CI-2 en curso (olas 1–16), CI-8 en curso (olas 1–4), CI-4 olas 1–13, CI-3 cerrada (olas 1–9) + TR-S-2 hecho (vista de bloques, olas 1–5),
 > CI-12.1 olas 1–4 + Nichols, error por perturbación y puente circuito->control (motor `control/`),
+> CI-12.2 ola 1 (compensadores de avance y retardo),
 > CI-5 (SPICE import/export y contraste opcional con ngspice).  
 > **Rama oficial**: `claude/circuits-continuacion`  
 > **Suite de pruebas**: 988/988 pruebas de circuitos (dominio, aplicación y UI) en verde (100 %),
-> más 166/166 pruebas del motor de control CI-12.1 (`tests/test_f8p1_control_ci12_*.py`)  
+> más 188/188 pruebas del motor de control CI-12 (`tests/test_f8p1_control_ci12_*.py`)  
 > **Referencia académica**: Grado en Ingeniería Electrónica de Telecomunicación (UPC):
 > CCE (Componentes y Circuitos Electrónicos), AC (Análisis de Circuitos), DE (Dispositivos
 > Electrónicos), PSPICE (Simulación y Análisis mediante PSPICE), CA (Circuitos Analógicos),
@@ -624,6 +625,18 @@ Caso verificado: `ω_n = 10`, `ζ = 0,5` → `M_p = 16,30 %`, `t_p = 0,363 s`, `
 - **Vista `Control`** en `ui/engineering.py`: quinta vista del panel (`btn_view_control` → `control`),
   con la `ControlPage` de §13.5 (3 tests).
 
+### 2.52 Compensadores de avance y retardo (`control/compensators.py` — CI-12.2, ola 1)
+
+- **`lead_compensator(phi_m_deg, omega_m=… | T=…)`** (→ `CompensatorDesign`): adelanto
+  `(1 + sT)/(1 + sαT)` con `α = (1 − sin φ_m)/(1 + sin φ_m)`, `ω_m = 1/(T√α)` y `|C(jω_m)| = 1/√α`
+  (ejemplo `φ_m = 45°` → `α = 0,1716`). Exacto, sin `float`.
+- **`lag_compensator(beta, T)`** (→ `CompensatorDesign`): retardo `(1 + sT)/(1 + sβT)` con `β > 1`,
+  ganancia unidad en continua y atenuación `1/β` en alta frecuencia. **Errata corregida** en
+  §13.3.7: la forma escrita `(1 + sβT)/(1 + sT)` con `β > 1` adelanta fase y sube la ganancia
+  (es la de avance); el retardo real es su recíproca.
+- Un avance y un retardo se encadenan con `tf.series(lead.tf, lag.tf)`.
+- Pruebas: `tests/test_f8p1_control_ci12_compensators.py` (22).
+
 ---
 
 ## 3. Los Motores Compartidos del Dominio (`mna/`, `ac/`, `thevenin/`, `rf/`, `control/`)
@@ -727,6 +740,8 @@ por las fases F8. Esta sección los resume; el detalle por función vive en cada
   `nyquist` (principio del argumento, contrastado con Routh), `nichols` (carta de Nichols).
 - **`pid.py`**: `PIDController`, `pid_parallel`, `pid_ideal`, `pid_series`, `ziegler_nichols`,
   `ultimate_gain`, `closed_loop`.
+- **`compensators.py`**: `CompensatorDesign`, `lead_compensator`, `lag_compensator`
+  (diseño de avance/retardo de §13.3.7).
 - **`response.py`**: `step_response`, `impulse_response`, `first_order_step`, `first_order_impulse`,
   `second_order_metrics`, `decimal_exp`, `decimal_ln`, `first_order_metrics`, `zeta_from_overshoot`,
   `step_specifications`, `dominant_poles`, `pole_zero_cancellation`.

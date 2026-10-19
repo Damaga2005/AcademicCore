@@ -1,5 +1,10 @@
 """F8-P1 SISO LTI control layer (NEW): public surface."""
 
+from academic_core.domain.engineering.control.compensators import (
+    CompensatorDesign,
+    lag_compensator,
+    lead_compensator,
+)
 from academic_core.domain.engineering.control.errors import ControlError, ControlStatus
 from academic_core.domain.engineering.control.locus import (
     LocusStep,
@@ -163,6 +168,9 @@ __all__ = [
     "NyquistReport",
     "nichols",
     "NicholsReport",
+    "CompensatorDesign",
+    "lead_compensator",
+    "lag_compensator",
     "pid_parallel",
     "pid_ideal",
     "pid_series",

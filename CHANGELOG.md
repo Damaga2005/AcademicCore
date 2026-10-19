@@ -1,5 +1,17 @@
 # Changelog
 
+## 2026-10-19 — CI-12.2 ola 1: compensadores de avance y retardo
+
+Primera ola de `CI-12.2` (control: compensación y PID). Aritmética exacta (`Decimal`), sin `float`.
+
+- **`control/compensators.py`** (nuevo, CI-CT-08): `lead_compensator(phi_m_deg, omega_m | T)`
+  (adelanto `(1 + sT)/(1 + sαT)`, `α` del ángulo deseado, `ω_m = 1/(T√α)`, `|C(jω_m)| = 1/√α`;
+  ejemplo `φ_m = 45°` → `α = 0,1716`) y `lag_compensator(beta, T)` (retardo `(1 + sT)/(1 + sβT)`,
+  `β > 1`, DC unitaria y atenuación `1/β`). Devuelven `CompensatorDesign` con ceros, polos y pasos.
+- **Errata de §13.3.7**: la forma escrita `(1 + sβT)/(1 + sT)` con `β > 1` adelanta fase (es la de
+  avance); el retardo real es su recíproca, que es la implementada. Spec corregida.
+- Pruebas: `tests/test_f8p1_control_ci12_compensators.py` (22), sin regresiones en el motor `control/`.
+
 ## 2026-10-19 — CI-12.1: vista «Control» en el panel de ingeniería
 
 La `ControlPage` de §13.5 entra como quinta vista del panel de ingeniería, sin recalcular nada:
