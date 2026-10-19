@@ -3,14 +3,14 @@
 > **Estado**: EN IMPLEMENTACIÓN ACTIVA — CI-0 completa (6/6), CI-1 hecha (motor DC),
 > CI-2 en curso (olas 1–16), CI-8 en curso (olas 1–4), CI-4 olas 1–13, CI-3 cerrada (olas 1–9) + TR-S-2 hecho (vista de bloques, olas 1–5),
 > CI-12.1 olas 1–4 + Nichols, error por perturbación y puente circuito->control (motor `control/`),
-> CI-12.2 olas 1–19 (compensadores; PID con curva de reacción, filtro derivativo, anti-windup y back-cálculo;
+> CI-12.2 olas 1–20 (compensadores; PID con curva de reacción, oscilación sostenida, filtro derivativo, anti-windup y back-cálculo;
 > Ackermann/observador/Lyapunov (con fix de la cascada de `place_poles`); clasificación del origen, matrices 𝒞/𝒪 y plano de fases;
 > exponencial de matriz, ZOH y Tustin; errores y escalón discretos; emparejamiento polo-cero con polos/ceros complejos;
 > identificación por escalón y regresión ARX;
 > pestañas de compensación/estado/discretización/PID/identificación con Bode del compensador, plano z, escalón discreto y error en régimen permanente en la vista Control),
 > CI-5 (SPICE import/export y contraste opcional con ngspice).  
 > **Rama oficial**: `claude/circuits-continuacion`  
-> **Suite de pruebas**: 1024/1024 pruebas de circuitos (dominio, aplicación y UI) en verde (100 %),
+> **Suite de pruebas**: 1027/1027 pruebas de circuitos (dominio, aplicación y UI) en verde (100 %),
 > más 328/328 pruebas del motor de control CI-12 (`tests/test_f8p1_control_ci12_*.py`)  
 > **Referencia académica**: Grado en Ingeniería Electrónica de Telecomunicación (UPC):
 > CCE (Componentes y Circuitos Electrónicos), AC (Análisis de Circuitos), DE (Dispositivos
@@ -722,13 +722,14 @@ Caso verificado: `ω_n = 10`, `ζ = 0,5` → `M_p = 16,30 %`, `t_p = 0,363 s`, `
   **«Compensación»** (§2.62), **«Estado»** (§2.63), **«Discretización»** (ZOH/Tustin/MPZ del lazo
   `L(s) = K·N(s)/D(s)`, con `T` y `ω` de MPZ, el veredicto de estabilidad `|z| < 1`, el **plano z** con el
   círculo unidad, el **escalón discreto** de lazo cerrado y el **error en régimen
-  permanente** discreto con escalón/rampa/parábola), **«PID»** (curva de reacción Z-N, filtro
-  derivativo `N` y simulación del integrador con anti-windup condicional/back-cálculo/sin él) e
+  permanente** discreto con escalón/rampa/parábola), **«PID»** (curva de reacción Z-N o
+  **oscilación sostenida** (`K_u`, `P_u`, con el botón «K_u del lazo» que pide el punto crítico al
+  motor), filtro derivativo `N` y simulación del integrador con anti-windup condicional/back-cálculo/sin él) e
   **«Identificación»** (§2.61). La UI **no recalcula nada**: muestra el resultado y el
   `ControlStatus` del motor.
 - Función pura nueva `pinta_plano_z` (círculo unidad en coordenadas de datos); el escalón
   discreto reutiliza `pinta_escalon`.
-- Pruebas: `tests/test_circuits_ci12_disc_pid_ui.py` (36).
+- Pruebas: `tests/test_circuits_ci12_disc_pid_ui.py` (39).
 
 ### 2.61 Identificación en la vista Control (`ui/control.py` — CI-12.2, ola 14)
 
@@ -738,7 +739,7 @@ Caso verificado: `ω_n = 10`, `ζ = 0,5` → `M_p = 16,30 %`, `t_p = 0,363 s`, `
   `dt`). Muestra los parámetros, `G(z)` y el equivalente continuo de 1.er orden.
 - Los campos se muestran/ocultan según el método y los datos inválidos se declaran con el número de
   línea (`_parse_pares`); la UI no recalcula.
-- Pruebas: `tests/test_circuits_ci12_disc_pid_ui.py` (36).
+- Pruebas: `tests/test_circuits_ci12_disc_pid_ui.py` (39).
 
 ### 2.62 Compensación en la vista Control (`ui/control.py` — CI-12.2, ola 15)
 
@@ -747,7 +748,7 @@ Caso verificado: `ω_n = 10`, `ζ = 0,5` → `M_p = 16,30 %`, `t_p = 0,363 s`, `
   (compuesto con `tf.series`). Muestra ceros, polos, `α`/`β`, `ω_m`, `|C(jω_m)|`, los pasos y el
   `C(s)` resultante, y dibuja el **Bode del compensador** (`plots.bode_sweep`).
 - Los campos se muestran/ocultan según el método; la UI no recalcula.
-- Pruebas: `tests/test_circuits_ci12_disc_pid_ui.py` (36).
+- Pruebas: `tests/test_circuits_ci12_disc_pid_ui.py` (39).
 
 ### 2.63 Estado en la vista Control (`ui/control.py` — CI-12.2, olas 16, 18 y 19)
 
@@ -765,7 +766,7 @@ Caso verificado: `ω_n = 10`, `ζ = 0,5` → `M_p = 16,30 %`, `t_p = 0,363 s`, `
 - **Corrección**: `place_poles` ignoraba la cascada de coeficientes de la base alcanzable, así que
   solo coincidía con Ackermann cuando `A` ya estaba en esa base; con `A = [[0,1],[−2,−3]]` y polos
   `−4, −5` devolvía `K = (36, 6)` en vez de `(18, 6)`. Ahora ambos métodos coinciden.
-- Pruebas: `tests/test_circuits_ci12_disc_pid_ui.py` (36),
+- Pruebas: `tests/test_circuits_ci12_disc_pid_ui.py` (39),
   `tests/test_f8p1_control_ci12_statedesign.py` (20) y
   `tests/test_f8p1_control_ci12_classification.py` (24).
 

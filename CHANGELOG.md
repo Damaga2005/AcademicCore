@@ -1,5 +1,16 @@
 # Changelog
 
+## 2026-10-19 — CI-12.2 ola 20: Ziegler-Nichols de oscilación sostenida en la vista Control (CI-CT-09)
+
+Vigésima ola de `CI-12.2` (`ui/control.py`).
+
+- La pestaña **«PID»** gana el selector «Datos Z-N»: **curva de reacción** (`K`, `τ`, `L`) u
+  **oscilación sostenida** (`K_u`, `P_u`). El botón «K_u del lazo» pide al motor el punto crítico
+  de la planta actual (`ultimate_gain`): si no hay cruce de fase lo declara `UNSUPPORTED`; para
+  `1/((s+1)(s+2)(s+3))` da `K_u = 60`, `ω_u = √11`, `P_u = 2π/√11`. Los campos se muestran/ocultan
+  según la zona y la UI no recalcula.
+- Pruebas: `tests/test_circuits_ci12_disc_pid_ui.py` (39, +3), sin regresiones.
+
 ## 2026-10-19 — CI-12.2 ola 19: plano de fases y matriz de lazo cerrado (CI-CT-12)
 
 Decimonovena ola de `CI-12.2` (`control/statespace.py` y `ui/control.py`).

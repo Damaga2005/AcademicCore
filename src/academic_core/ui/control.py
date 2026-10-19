@@ -59,7 +59,8 @@ from academic_core.domain.engineering.control.identification import (
 from academic_core.domain.engineering.control.locus import locus_steps
 from academic_core.domain.engineering.control.margins import margins
 from academic_core.domain.engineering.control.pid import (
-    pid_with_derivative_filter, simulate_pid, ziegler_nichols_reaction,
+    pid_with_derivative_filter, simulate_pid, ultimate_gain, ziegler_nichols,
+    ziegler_nichols_reaction,
 )
 from academic_core.domain.engineering.control.stability import routh_of_tf
 from academic_core.domain.engineering.control.state_design import (
@@ -693,6 +694,7 @@ class ControlPage(QWidget):
         self.ultimo_error_discreto = None
         self.ultimo_ajuste_pid = None
         self.ultimo_antiwindup = None
+        self.ultimo_punto_crítico = None
         self.ultimo_identificacion = None
         self.ultimo_compensador = None
         self.ultimo_compensador_tf = None
@@ -1012,6 +1014,15 @@ class ControlPage(QWidget):
         caja.setContentsMargins(8, 8, 8, 8)
         caja.setSpacing(8)
 
+        def _campo(padre, etiqueta: str, predeterminado: str,
+                   ancho: int = 60) -> QLineEdit:
+            padre.addWidget(QLabel(etiqueta))
+            campo = QLineEdit(predeterminado)
+            campo.setAccessibleName("PID " + etiqueta)
+            campo.setMaximumWidth(ancho)
+            padre.addWidget(campo)
+            return campo
+
         fila = QHBoxLayout()
         fila.addWidget(QLabel("Tipo"))
         self.pid_tipo = QComboBox()
@@ -1020,47 +1031,71 @@ class ControlPage(QWidget):
             self.pid_tipo.addItem(etiqueta)
         self.pid_tipo.setCurrentText("PID")
         fila.addWidget(self.pid_tipo)
+        fila.addWidget(QLabel("Datos Z-N"))
+        self.pid_zona = QComboBox()
+        self.pid_zona.setAccessibleName("Origen de los datos Ziegler-Nichols")
+        self.pid_zona.addItem("Curva de reacción", "reaccion")
+        self.pid_zona.addItem("Oscilación sostenida", "oscilacion")
+        fila.addWidget(self.pid_zona)
+        fila.addStretch(1)
+        caja.addLayout(fila)
 
-        def _campo(etiqueta: str, predeterminado: str, ancho: int) -> QLineEdit:
-            fila.addWidget(QLabel(etiqueta))
-            campo = QLineEdit(predeterminado)
-            campo.setAccessibleName("PID " + etiqueta)
-            campo.setMaximumWidth(ancho)
-            fila.addWidget(campo)
-            return campo
+        fila_datos = QHBoxLayout()
+        self.pid_caja_reaccion = QWidget()
+        fr = QHBoxLayout(self.pid_caja_reaccion)
+        fr.setContentsMargins(0, 0, 0, 0)
+        fr.setSpacing(6)
+        self.pid_k = _campo(fr, "K", "2")
+        self.pid_tau = _campo(fr, "τ", "1")
+        self.pid_l = _campo(fr, "L", "0.5")
+        fila_datos.addWidget(self.pid_caja_reaccion)
 
-        self.pid_k = _campo("K", "2", 60)
-        self.pid_tau = _campo("τ", "1", 60)
-        self.pid_l = _campo("L", "0.5", 60)
-        self.pid_n = _campo("N", "10", 60)
-        self.pid_tt = _campo("Tt", "1", 60)
-        self.pid_umax = _campo("U máx", "10", 70)
-        fila.addWidget(QLabel("Anti-windup"))
+        self.pid_caja_oscilacion = QWidget()
+        fo = QHBoxLayout(self.pid_caja_oscilacion)
+        fo.setContentsMargins(0, 0, 0, 0)
+        fo.setSpacing(6)
+        self.pid_ku = _campo(fo, "K_u", "5")
+        self.pid_pu = _campo(fo, "P_u", "1")
+        self.pid_boton_ku = QPushButton("K_u del lazo")
+        self.pid_boton_ku.setAccessibleName("Calcular K_u del lazo actual")
+        fo.addWidget(self.pid_boton_ku)
+        fila_datos.addWidget(self.pid_caja_oscilacion)
+        fila_datos.addStretch(1)
+        caja.addLayout(fila_datos)
+
+        fila_aw = QHBoxLayout()
+        self.pid_n = _campo(fila_aw, "N (filtro)", "10")
+        self.pid_tt = _campo(fila_aw, "Tt", "1")
+        self.pid_umax = _campo(fila_aw, "U máx", "10", 70)
+        fila_aw.addWidget(QLabel("Anti-windup"))
         self.pid_modo = QComboBox()
         self.pid_modo.setAccessibleName("Modo anti-windup")
         self.pid_modo.addItem("Condicional", "conditional")
         self.pid_modo.addItem("Back-cálculo", "backcalc")
         self.pid_modo.addItem("Sin anti-windup", "off")
-        fila.addWidget(self.pid_modo)
-        fila.addStretch(1)
-        caja.addLayout(fila)
+        fila_aw.addWidget(self.pid_modo)
+        fila_aw.addStretch(1)
+        caja.addLayout(fila_aw)
 
         self.pid_salida = QTextEdit(readOnly=True)
         self.pid_salida.setAccessibleName("Ajuste PID y simulación anti-windup")
         self.pid_salida.setProperty("role", "mono")
         caja.addWidget(self.pid_salida, 1)
 
-        nota = QLabel("Curva de reacción de Ziegler-Nichols (K, τ, L): Kp/Ti/Td y "
-                      "el PID con filtro derivativo; abajo, la simulación del "
+        nota = QLabel("Ziegler-Nichols de curva de reacción (K, τ, L) o de oscilación "
+                      "sostenida (K_u, P_u, calculables del lazo con el botón); "
+                      "después, el PID con filtro derivativo y la simulación del "
                       "integrador ante un error unidad con saturación ±U máx.")
         nota.setWordWrap(True)
         caja.addWidget(nota)
 
         for campo in (self.pid_k, self.pid_tau, self.pid_l, self.pid_n,
-                      self.pid_tt, self.pid_umax):
+                      self.pid_tt, self.pid_umax, self.pid_ku, self.pid_pu):
             campo.editingFinished.connect(self._actualizar_pid)
         self.pid_tipo.currentIndexChanged.connect(self._actualizar_pid)
+        self.pid_zona.currentIndexChanged.connect(self._actualizar_pid)
         self.pid_modo.currentIndexChanged.connect(self._actualizar_pid)
+        self.pid_boton_ku.clicked.connect(self._calcular_ku)
         return pagina
 
     # -- pestaña «Identificación» -------------------------------------------
@@ -1664,27 +1699,59 @@ class ControlPage(QWidget):
                 p, r, tiempos=_t, valores=_v))
 
     # -- pestaña «PID» ------------------------------------------------------
-    def _actualizar_pid(self) -> None:
-        """Ajuste Z-N de curva de reacción, filtro derivativo y anti-windup."""
-        self.ultimo_ajuste_pid = None
-        self.ultimo_antiwindup = None
+    def _calcular_ku(self) -> None:
+        """K_u y P_u del lazo actual (bisección de fase del motor)."""
         try:
-            k = Decimal(self.pid_k.text().strip())
-            tau = Decimal(self.pid_tau.text().strip())
-            l = Decimal(self.pid_l.text().strip())
-        except (InvalidOperation, AttributeError):
-            self.pid_salida.setPlainText("INVALID: K, τ y L deben ser números")
+            planta = make_tf(list(self._num), list(self._den))
+        except ControlError as exc:
+            self.pid_salida.setPlainText(_estado(exc.status) + ": " + str(exc))
             return
         try:
-            ajuste = ziegler_nichols_reaction(k, tau, l, self.pid_tipo.currentText())
+            punto = ultimate_gain(planta)
         except ControlError as exc:
             self.pid_salida.setPlainText(_estado(exc.status) + ": " + str(exc))
             return
         except Exception as exc:
             self.pid_salida.setPlainText("INVALID: " + str(exc))
             return
+        self.pid_ku.setText(punto.ku)
+        self.pid_pu.setText(punto.period_u)
+        self.ultimo_punto_crítico = punto
+        self._actualizar_pid()
+
+    def _actualizar_pid(self) -> None:
+        """Ajuste Z-N, filtro derivativo y anti-windup (todo del motor)."""
+        self.ultimo_ajuste_pid = None
+        self.ultimo_antiwindup = None
+        zona = self.pid_zona.currentData()
+        self.pid_caja_reaccion.setVisible(zona == "reaccion")
+        self.pid_caja_oscilacion.setVisible(zona == "oscilacion")
+        try:
+            if zona == "oscilacion":
+                ku = Decimal(self.pid_ku.text().strip())
+                pu = Decimal(self.pid_pu.text().strip())
+                ajuste = ziegler_nichols(ku, pu, self.pid_tipo.currentText())
+                cabecera = ("Ziegler-Nichols de oscilación sostenida — " + ajuste.kind)
+            else:
+                k = Decimal(self.pid_k.text().strip())
+                tau = Decimal(self.pid_tau.text().strip())
+                l = Decimal(self.pid_l.text().strip())
+                ajuste = ziegler_nichols_reaction(k, tau, l, self.pid_tipo.currentText())
+                cabecera = "Curva de reacción de Ziegler-Nichols — " + ajuste.kind
+        except ControlError as exc:
+            self.pid_salida.setPlainText(_estado(exc.status) + ": " + str(exc))
+            return
+        except (InvalidOperation, AttributeError):
+            if zona == "oscilacion":
+                self.pid_salida.setPlainText("INVALID: K_u y P_u deben ser números")
+            else:
+                self.pid_salida.setPlainText("INVALID: K, τ y L deben ser números")
+            return
+        except Exception as exc:
+            self.pid_salida.setPlainText("INVALID: " + str(exc))
+            return
         self.ultimo_ajuste_pid = ajuste
-        lineas = ["Curva de reacción de Ziegler-Nichols — " + ajuste.kind,
+        lineas = [cabecera,
                   "Kp = " + ajuste.kp]
         for etiqueta, valor in (("Ti", ajuste.ti), ("Td", ajuste.td),
                                 ("Ki", ajuste.ki), ("Kd", ajuste.kd)):

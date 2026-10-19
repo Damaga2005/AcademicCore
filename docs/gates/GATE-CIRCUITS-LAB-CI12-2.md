@@ -1,4 +1,4 @@
-# Gate: CI-12.2 olas 1–19 — Compensadores, PID (reacción/filtro/anti-windup/back-cálculo), estado/Lyapunov, discretización (ZOH/Tustin/MPZ complejo), errores discretos, MPZ, identificación (escalón y ARX) y vistas UI de compensación/estado/discretización/PID/identificación (plano z, escalón discreto, error en régimen permanente, clasificación del origen y plano de fases)
+# Gate: CI-12.2 olas 1–20 — Compensadores, PID (reacción/filtro/anti-windup/back-cálculo/oscilación sostenida), estado/Lyapunov, discretización (ZOH/Tustin/MPZ complejo), errores discretos, MPZ, identificación (escalón y ARX) y vistas UI de compensación/estado/discretización/PID/identificación (plano z, escalón discreto, error en régimen permanente, clasificación del origen y plano de fases)
 
 Fecha: 2026-10-19 · Spec: `docs/labs/CIRCUITS_LAB.md` §13.3.7 (CI-CT-08/09),
 §13.3.8 (CI-CT-10/11/12), §13.3.9 (CI-CT-13/14), §21.2.2 (CI-12.2) · Código:
@@ -24,7 +24,8 @@ Ola 16: corrección de `place_poles` (cascada de coeficientes) y pestaña «Esta
 (escalón/rampa/parábola) en la pestaña «Discretización». Ola 18: clasificación
 del origen (nodo/silla/foco/centro) y matrices 𝒞/𝒪 explícitas, en el motor y
 en la pestaña «Estado». Ola 19: plano de fases (RK4 exacto) y matriz de lazo
-cerrado `A − B·K`.
+cerrado `A − B·K`. Ola 20: Ziegler-Nichols de oscilación sostenida (K_u, P_u) en
+la pestaña «PID».
 Todo con aritmética exacta (`Fraction`/`Decimal`).
 
 ## 1. Veredicto
@@ -536,7 +537,27 @@ a la clasificación. Ahora:
 **8 pruebas nuevas** (24 en total): `tests/test_f8p1_control_ci12_classification.py`, 24/24 en verde.
 **2 pruebas nuevas** (36 en total): `tests/test_circuits_ci12_disc_pid_ui.py`, 36/36 en verde.
 
-## 27. Pruebas (CI-12.2 olas 1–19)
+## 27. Ola 20 — Ziegler-Nichols de oscilación sostenida en la vista Control (CI-CT-09)
+
+Código: `src/academic_core/ui/control.py`. El motor ya tenía
+`ultimate_gain(plant)` (bisección del cruce de fase) y `ziegler_nichols(K_u, P_u,
+tipo)`; la pestaña «PID» solo ofrecía la curva de reacción. Ahora el selector
+«Datos Z-N» alterna entre **curva de reacción** (`K`, `τ`, `L`) y **oscilación
+sostenida** (`K_u`, `P_u`), con el botón «K_u del lazo» que pide al motor el
+punto crítico de la planta actual (si no hay cruce de fase, lo declara
+`UNSUPPORTED`; para `1/((s+1)(s+2)(s+3))` da `K_u = 60`, `ω_u = √11`, `P_u = 2π/√11`).
+
+### Veredicto
+
+| Criterio | Estado | Cómo se comprueba |
+|---|---|---|
+| La Z-N de oscilación sostenida coincide con el dominio | ✅ | `test_circuits_ci12_disc_pid_ui.py` |
+| «K_u del lazo» usa el motor y declara cuando no hay cruce | ✅ | idem |
+| Los campos se muestran/ocultan según la zona | ✅ | idem |
+
+**3 pruebas nuevas** (39 en total): `tests/test_circuits_ci12_disc_pid_ui.py`, 39/39 en verde.
+
+## 28. Pruebas (CI-12.2 olas 1–20)
 
 `tests/test_f8p1_control_ci12_compensators.py` (22), `…_statedesign.py` (20),
 `…_discrete.py` (19), `…_discrete_analysis.py` (21), `…_mpz.py` (13),
@@ -544,5 +565,5 @@ a la clasificación. Ahora:
 `…_classification.py` (24). Verde: **162/162** (0 fallos, 0 errores, 0 skips).
 Sin regresiones: `test_f8p1_control.py` (51/51), Routh/Jury y el resto del motor
 `control/` siguen verdes (motor CI-12: **328/328**). UI:
-`test_circuits_ci12_ola5_ui.py` (20) y `test_circuits_ci12_disc_pid_ui.py` (36)
+`test_circuits_ci12_ola5_ui.py` (20) y `test_circuits_ci12_disc_pid_ui.py` (39)
 en verde, más `test_circuits_ci12_control_ui.py` (3) del panel de ingeniería.

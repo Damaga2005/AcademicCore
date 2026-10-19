@@ -474,6 +474,54 @@ def test_pid_entrada_invalida_se_declara(pagina):
     assert "invalid" in pagina.pid_salida.toPlainText().lower()
 
 
+def test_pid_oscilacion_sostenida_coincide_con_el_dominio(pagina):
+    from academic_core.domain.engineering.control.pid import ziegler_nichols
+
+    pagina.pid_zona.setCurrentIndex(1)          # Oscilación sostenida
+    pagina.pid_zona.currentIndexChanged.emit(1)
+    pagina.pid_ku.setText("5")
+    pagina.pid_pu.setText("1")
+    pagina.pid_ku.editingFinished.emit()
+    esperado = ziegler_nichols(D("5"), D("1"), "PID")
+    ajuste = pagina.ultimo_ajuste_pid
+    assert ajuste is not None
+    assert ajuste.kp == esperado.kp
+    assert ajuste.ti == esperado.ti
+    assert ajuste.td == esperado.td
+    assert "oscilación sostenida" in pagina.pid_salida.toPlainText()
+
+
+def test_pid_ku_del_lazo_se_calcula_o_se_declara(pagina):
+    pagina.pid_zona.setCurrentIndex(1)
+    pagina.pid_zona.currentIndexChanged.emit(1)
+    # Planta de primer orden: no hay cruce de fase -> el motor lo declara.
+    pagina.set_loop(("1",), ("1", "1"))
+    pagina.pid_boton_ku.click()
+    assert pagina.ultimo_punto_crítico is None
+    assert "unsupported" in pagina.pid_salida.toPlainText().lower()
+
+    # Planta de tercer orden: el motor encuentra K_u y el periodo.
+    pagina.set_loop(("1",), ("1", "6", "11", "6"))
+    pagina.pid_boton_ku.click()
+    punto = pagina.ultimo_punto_crítico
+    assert punto is not None
+    assert abs(float(punto.ku) - 60.0) < 1e-6
+    assert pagina.pid_ku.text() == punto.ku
+    assert pagina.pid_pu.text() == punto.period_u
+
+
+def test_pid_campos_por_zona(pagina):
+    indice = next(i for i in range(pagina.tabs.count())
+                  if pagina.tabs.tabText(i) == "PID")
+    pagina.tabs.setCurrentIndex(indice)
+    assert pagina.pid_caja_reaccion.isVisibleTo(pagina)
+    assert not pagina.pid_caja_oscilacion.isVisibleTo(pagina)
+    pagina.pid_zona.setCurrentIndex(1)
+    pagina.pid_zona.currentIndexChanged.emit(1)
+    assert not pagina.pid_caja_reaccion.isVisibleTo(pagina)
+    assert pagina.pid_caja_oscilacion.isVisibleTo(pagina)
+
+
 # ---------------------------------------------------------------------------
 # Identificación: la UI muestra el modelo del motor
 # ---------------------------------------------------------------------------
