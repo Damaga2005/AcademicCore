@@ -3,13 +3,14 @@
 > **Estado**: EN IMPLEMENTACIÓN ACTIVA — CI-0 completa (6/6), CI-1 hecha (motor DC),
 > CI-2 en curso (olas 1–16), CI-8 en curso (olas 1–4), CI-4 olas 1–13, CI-3 cerrada (olas 1–9) + TR-S-2 hecho (vista de bloques, olas 1–5),
 > CI-12.1 olas 1–4 + Nichols, error por perturbación y puente circuito->control (motor `control/`),
-> CI-12.2 olas 1–8 (compensadores; PID con curva de reacción, filtro derivativo y anti-windup;
+> CI-12.2 olas 1–11 (compensadores; PID con curva de reacción, filtro derivativo, anti-windup y back-cálculo;
 > Ackermann/observador/Lyapunov; exponencial de matriz, ZOH y Tustin; errores y escalón discretos;
-> emparejamiento polo-cero; identificación por escalón),
+> emparejamiento polo-cero con polos/ceros complejos; identificación por escalón y regresión ARX;
+> pestañas de discretización/PID en la vista Control),
 > CI-5 (SPICE import/export y contraste opcional con ngspice).  
 > **Rama oficial**: `claude/circuits-continuacion`  
-> **Suite de pruebas**: 988/988 pruebas de circuitos (dominio, aplicación y UI) en verde (100 %),
-> más 294/294 pruebas del motor de control CI-12 (`tests/test_f8p1_control_ci12_*.py`)  
+> **Suite de pruebas**: 1001/1001 pruebas de circuitos (dominio, aplicación y UI) en verde (100 %),
+> más 300/300 pruebas del motor de control CI-12 (`tests/test_f8p1_control_ci12_*.py`)  
 > **Referencia académica**: Grado en Ingeniería Electrónica de Telecomunicación (UPC):
 > CCE (Componentes y Circuitos Electrónicos), AC (Análisis de Circuitos), DE (Dispositivos
 > Electrónicos), PSPICE (Simulación y Análisis mediante PSPICE), CA (Circuitos Analógicos),
@@ -681,8 +682,9 @@ Caso verificado: `ω_n = 10`, `ζ = 0,5` → `M_p = 16,30 %`, `t_p = 0,363 s`, `
 - **`matched_pole_zero(H, T, match_at=…)`** (→ `MatchedPoleZeroResult`): mapea polos y ceros
   finitos por `z = e^{sT}`, añade `n − m` ceros en `z = −1` y fija la ganancia para reproducir
   `H(0)` en `z = 1` (o `|H(jω)|` en `z = e^{jωT}` si se da `match_at`, obligatorio cuando `H`
-  tiene un polo en el origen). Polos/ceros complejos → `UNSUPPORTED`.
-- Pruebas: `tests/test_f8p1_control_ci12_mpz.py` (11).
+  tiene un polo en el origen). Polos/ceros **complejos soportados** (pares conjugados → factor
+  cuadrático real); una raíz compleja sin pareja → `UNSUPPORTED`.
+- Pruebas: `tests/test_f8p1_control_ci12_mpz.py` (13).
 
 ### 2.57 Identificación por escalón (`control/identification.py` — CI-12.2, ola 6)
 
@@ -698,9 +700,10 @@ Caso verificado: `ω_n = 10`, `ζ = 0,5` → `M_p = 16,30 %`, `t_p = 0,363 s`, `
   `P: Kp = τ/(KL)`; `PI: Kp = 0.9τ/(KL), Ti = L/0.3`; `PID: Kp = 1.2τ/(KL), Ti = 2L, Td = 0.5L`.
 - **`pid_with_derivative_filter(Kp, Ti, Td, N)`**: PID ideal con filtro derivativo real
   `Td s/(1 + (Td/N)s)` como TF propio exacto (polo en `−N/Td`, ganancia HF `→ Kp(1+N)`).
-- **`simulate_pid(errors, Kp, Ki, Kd, dt, u_min, u_max, anti_windup)`** (→ `PIDSimulation`):
-  actualización PID exacta con saturación y **anti-windup** por integración condicional.
-- Pruebas: `tests/test_f8p1_control_ci12_pid_reaction.py` (15).
+- **`simulate_pid(errors, Kp, Ki, Kd, dt, u_min, u_max, anti_windup, mode, tracking_time)`**
+  (→ `PIDSimulation`): actualización PID exacta con saturación y **anti-windup** —`mode="conditional"`
+  (congela el integrador) o `mode="backcalc"` (corrección `(dt/Tt)(u_sat − u_raw)` con `tracking_time`).
+- Pruebas: `tests/test_f8p1_control_ci12_pid_reaction.py` (19).
 
 ### 2.59 Regresión ARX (`control/identification.py` — CI-12.2, ola 8)
 
@@ -710,6 +713,15 @@ Caso verificado: `ω_n = 10`, `ζ = 0,5` → `M_p = 16,30 %`, `t_p = 0,363 s`, `
 - **`ArxFit.discrete_tf()`**: `G(z) = B(z)/A(z)`; **`ArxFit.first_order_gain_tau(dt)`**: `(K, τ)`
   del 1.er orden discreto equivalente.
 - Pruebas: `tests/test_f8p1_control_ci12_arx.py` (9).
+
+### 2.60 Discretización y PID en la vista Control (`ui/control.py` — CI-12.2, ola 11)
+
+- La página **`ControlPage`** pasa a tener tres pestañas: «Lugar de las raíces» (la clásica),
+  **«Discretización»** (ZOH/Tustin/MPZ del lazo `L(s) = K·N(s)/D(s)`, con `T` y `ω` de MPZ) y
+  **«PID»** (curva de reacción Z-N, filtro derivativo `N` y simulación del integrador con
+  anti-windup condicional/back-cálculo/sin él). La UI **no recalcula nada**: muestra el resultado
+  y el `ControlStatus` del motor.
+- Pruebas: `tests/test_circuits_ci12_disc_pid_ui.py` (13).
 
 ---
 
@@ -829,7 +841,7 @@ por las fases F8. Esta sección los resume; el detalle por función vive en cada
   `lyapunov_stability` (`LyapunovResult`) — realimentación de estado, observador y Lyapunov.
 - **`discrete.py`**: `matrix_exponential`, `zoh` (`ZohDiscretization`), `tustin` (`TustinResult`),
   `is_discrete_stable`, `matched_pole_zero` (`MatchedPoleZeroResult`) — exponencial de matriz,
-  ZOH, bilineal, Jury y emparejamiento polo-cero.
+  ZOH, bilineal, Jury y emparejamiento polo-cero (polos/ceros complejos incluidos).
 - **`discrete_analysis.py`**: `discrete_system_type`, `discrete_error_constants`, `discrete_steady_state_error`,
   `discrete_step_response` (`DiscreteErrorConstants`, `DiscreteSteadyStateError`) — errores discretos.
 - **`identification.py`**: `first_order_fit`, `second_order_fit`, `arx_fit` (`FirstOrderFit`,

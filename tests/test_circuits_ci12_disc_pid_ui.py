@@ -1,0 +1,195 @@
+# SPDX-License-Identifier: MIT
+"""CI-12.2: las pestañas «Discretización» y «PID» de la vista Control.
+
+La vista Control (`ui/control.py`) gana dos pestañas que **muestran** el
+resultado del motor F8-P1 tal cual: la discretización (ZOH/Tustin/MPZ) del
+lazo ``L(s) = K·N(s)/D(s)`` y el ajuste PID (curva de reacción de
+Ziegler-Nichols, filtro derivativo y anti-windup). Aquí se comprueba que la UI
+no recalcula nada (coincide con el dominio), que el deslizador de ``K`` mueve
+también estas pestañas y que lo que el motor declara se muestra sin inventar.
+"""
+
+from __future__ import annotations
+
+import os
+from decimal import Decimal
+
+os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+
+import pytest
+
+from academic_core.domain.engineering.control.discrete import (
+    matched_pole_zero, tustin,
+)
+from academic_core.domain.engineering.control.errors import ControlStatus
+from academic_core.domain.engineering.control.pid import ziegler_nichols_reaction
+from academic_core.domain.engineering.control.tf import make_tf
+from academic_core.ui.control import ControlPage
+
+D = Decimal
+
+
+@pytest.fixture()
+def pagina(qtbot):
+    page = ControlPage()
+    qtbot.addWidget(page)
+    return page
+
+
+# ---------------------------------------------------------------------------
+# Estructura: tres pestañas
+# ---------------------------------------------------------------------------
+
+def test_tres_pestanas(pagina):
+    nombres = [pagina.tabs.tabText(i) for i in range(pagina.tabs.count())]
+    assert nombres == ["Lugar de las raíces", "Discretización", "PID"]
+
+
+# ---------------------------------------------------------------------------
+# Discretización: la UI muestra el modelo del motor
+# ---------------------------------------------------------------------------
+
+def test_discretizacion_tustin_coincide_con_el_dominio(pagina):
+    pagina.set_loop(("1",), ("1", "3", "2"))
+    pagina.disc_metodo.setCurrentText("Tustin")
+    pagina.disc_t.setText("0.1")
+    pagina.disc_t.editingFinished.emit()
+    tf = pagina.ultimo_discreto
+    assert tf is not None
+    esperado = tustin(make_tf(("1",), ("1", "3", "2")), D("0.1")).tf
+    assert tf.num.coeffs == esperado.num.coeffs
+    assert tf.den.coeffs == esperado.den.coeffs
+    assert "Tustin" in pagina.disc_salida.toPlainText()
+    assert "num(z)" in pagina.disc_salida.toPlainText()
+
+
+def test_discretizacion_zoh_construye_el_modelo(pagina):
+    pagina.set_loop(("1",), ("1", "3", "2"))
+    pagina.disc_metodo.setCurrentText("ZOH")
+    pagina.disc_t.setText("0.1")
+    pagina.disc_t.editingFinished.emit()
+    assert pagina.ultimo_discreto is not None
+    assert "ZOH" in pagina.disc_salida.toPlainText()
+    assert "estable (|z| < 1)" in pagina.disc_salida.toPlainText()
+
+
+def test_discretizacion_mpz_necesita_match_at_con_polo_en_origen(pagina):
+    # L = K/(s(s+1)(s+2)) tiene un polo en s = 0: MPZ exige match_at.
+    pagina.set_loop(("1",), ("1", "3", "2", "0"))
+    pagina.disc_metodo.setCurrentText("MPZ")
+    pagina.disc_t.setText("0.1")
+    pagina.disc_match.setText("")
+    pagina.disc_t.editingFinished.emit()
+    assert pagina.ultimo_discreto is None
+    assert "invalid" in pagina.disc_salida.toPlainText().lower()
+
+
+def test_discretizacion_mpz_coincide_con_el_dominio(pagina):
+    pagina.set_loop(("1",), ("1", "3", "2"))
+    pagina.disc_metodo.setCurrentText("MPZ")
+    pagina.disc_t.setText("0.1")
+    pagina.disc_match.setText("1")
+    pagina.disc_match.editingFinished.emit()
+    tf = pagina.ultimo_discreto
+    esperado = matched_pole_zero(make_tf(("1",), ("1", "3", "2")), D("0.1"),
+                                 match_at=D("1")).tf
+    assert tf.num.coeffs == esperado.num.coeffs
+    assert tf.den.coeffs == esperado.den.coeffs
+
+
+def test_discretizacion_T_invalido_se_declara(pagina):
+    pagina.set_loop(("1",), ("1", "3", "2"))
+    pagina.disc_t.setText("oops")
+    pagina.disc_t.editingFinished.emit()
+    assert pagina.ultimo_discreto is None
+    assert "invalid" in pagina.disc_salida.toPlainText().lower()
+
+
+def test_el_deslizador_de_k_mueve_la_discretizacion(pagina):
+    pagina.set_loop(("1",), ("1", "3", "2"))
+    pagina.disc_metodo.setCurrentText("Tustin")
+    pagina.disc_t.setText("0.1")
+    pagina.set_gain("1")
+    con_k1 = pagina.ultimo_discreto.num.coeffs
+    pagina.set_gain("5")
+    con_k5 = pagina.ultimo_discreto.num.coeffs
+    assert con_k1 != con_k5          # el lazo escalado por K cambia el modelo
+
+
+# ---------------------------------------------------------------------------
+# PID: ajuste, filtro y anti-windup
+# ---------------------------------------------------------------------------
+
+def _configura_pid(pagina, k="2", tau="1", l="0.5", n="10", tt="2", umax="10"):
+    pagina.pid_k.setText(k)
+    pagina.pid_tau.setText(tau)
+    pagina.pid_l.setText(l)
+    pagina.pid_n.setText(n)
+    pagina.pid_tt.setText(tt)
+    pagina.pid_umax.setText(umax)
+    for campo in (pagina.pid_k, pagina.pid_tau, pagina.pid_l, pagina.pid_n,
+                  pagina.pid_tt, pagina.pid_umax):
+        campo.editingFinished.emit()
+
+
+def test_pid_curva_de_reaccion_coincide_con_el_dominio(pagina):
+    _configura_pid(pagina)
+    ajuste = pagina.ultimo_ajuste_pid
+    assert ajuste is not None and ajuste.kind == "PID"
+    esperado = ziegler_nichols_reaction(D("2"), D("1"), D("0.5"), "PID")
+    assert ajuste.kp == esperado.kp
+    assert ajuste.ti == esperado.ti
+    assert ajuste.td == esperado.td
+    texto = pagina.pid_salida.toPlainText()
+    assert "Curva de reacción" in texto
+    assert "PID con filtro derivativo" in texto
+
+
+def test_pid_antiwindup_condicional_congela_el_integrador(pagina):
+    _configura_pid(pagina)
+    pagina.pid_modo.setCurrentIndex(0)          # Condicional
+    pagina.pid_modo.currentIndexChanged.emit(0)
+    sim = pagina.ultimo_antiwindup
+    assert sim is not None and sim.anti_windup and sim.mode == "conditional"
+    # El integrador queda acotado (sin anti-windup crecería hasta 20·Ki).
+    assert sim.integral[-1] < D("20") * pagina.ultimo_ajuste_pid.compensator.ki
+
+
+def test_pid_antiwindup_backcalculo_es_acotado(pagina):
+    _configura_pid(pagina)
+    pagina.pid_modo.setCurrentIndex(1)          # Back-cálculo
+    pagina.pid_modo.currentIndexChanged.emit(1)
+    sim = pagina.ultimo_antiwindup
+    assert sim is not None and sim.mode == "backcalc"
+    assert sim.tracking_time == D("2")
+    assert sim.integral[-1] < D("20") * pagina.ultimo_ajuste_pid.compensator.ki
+
+
+def test_pid_sin_antiwindup_se_enrolla(pagina):
+    _configura_pid(pagina, k="1", tau="1", l="1")
+    pagina.pid_modo.setCurrentIndex(2)          # Sin anti-windup
+    pagina.pid_modo.currentIndexChanged.emit(2)
+    sim = pagina.ultimo_antiwindup
+    assert sim is not None and not sim.anti_windup
+    assert sim.integral[-1] > D("0")
+
+
+def test_pid_entrada_invalida_se_declara(pagina):
+    pagina.pid_k.setText("oops")
+    pagina.pid_k.editingFinished.emit()
+    assert pagina.ultimo_ajuste_pid is None
+    assert "invalid" in pagina.pid_salida.toPlainText().lower()
+
+
+# ---------------------------------------------------------------------------
+# La vista clásica sigue intacta
+# ---------------------------------------------------------------------------
+
+def test_las_pestanas_no_rompen_la_vista_clasica(pagina):
+    pagina.set_loop(("1",), ("1", "3", "2", "0"))
+    pagina.set_gain("1")
+    assert pagina.ultimo_splane is not None
+    assert pagina.ultimo_routh is not None
+    pagina.tabs.setCurrentIndex(2)
+    assert pagina.tabs.currentIndex() == 2
+    assert pagina.ultimo_escalon is not None

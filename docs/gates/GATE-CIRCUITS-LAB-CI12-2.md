@@ -1,4 +1,4 @@
-# Gate: CI-12.2 olas 1–8 — Compensadores, PID (reacción/filtro/anti-windup), estado/Lyapunov, discretización, errores discretos, MPZ, identificación y ARX
+# Gate: CI-12.2 olas 1–11 — Compensadores, PID (reacción/filtro/anti-windup/back-cálculo), estado/Lyapunov, discretización (ZOH/Tustin/MPZ complejo), errores discretos, MPZ, identificación, ARX y pestañas UI de discretización/PID
 
 Fecha: 2026-10-19 · Spec: `docs/labs/CIRCUITS_LAB.md` §13.3.7 (CI-CT-08/09),
 §13.3.8 (CI-CT-10/11/12), §13.3.9 (CI-CT-13/14), §21.2.2 (CI-12.2) · Código:
@@ -13,7 +13,9 @@ ZOH y Tustin. Ola 4: errores en régimen permanente discretos (tipo, `K_p`/`K_v`
 `e_ss`) y respuesta al escalón discreta exacta. Ola 5: emparejamiento polo-cero (MPZ).
 Ola 6: identificación por escalón (1.er y 2.º orden). Ola 7: PID (curva de reacción
 de Ziegler-Nichols, filtro derivativo y anti-windup). Ola 8: regresión ARX (mínimos
-cuadrados exactos). Todo con aritmética exacta (`Fraction`/`Decimal`).
+cuadrados exactos). Ola 9: MPZ con polos/ceros complejos. Ola 10: anti-windup por
+back-calculation. Ola 11: pestañas «Discretización» y «PID» en la vista Control.
+Todo con aritmética exacta (`Fraction`/`Decimal`).
 
 ## 1. Veredicto
 
@@ -202,15 +204,15 @@ Código: `src/academic_core/domain/engineering/control/discrete.py` (`matched_po
 | Ganancia por coincidencia de `H(0)` en `z = 1` | ✅ | idem (`1/(s+1)`, `1/((s+1)(s+2))`) |
 | Polo en `s = 0` exige `match_at` (frecuencia) → `\|H(jω)\|` en `z = e^{jωT}` | ✅ | idem (integrador `1/s`) |
 | Sistema estable → polos discretos dentro del círculo unidad | ✅ | idem (`is_discrete_stable`) |
-| Polos/ceros complejos → declarados `UNSUPPORTED` | ✅ | idem (`1/(s²+2s+2)`) |
+| Polos/ceros complejos soportados (pares conjugados → factor cuadrático real) | ✅ | idem (`1/(s²+2s+2)`, `(s+1)/(s²+2s+2)`) |
 | Sin `float` en el dominio | ✅ | pruebas AST |
 
-**11 pruebas nuevas**: `tests/test_f8p1_control_ci12_mpz.py`, 11/11 en verde.
+**13 pruebas nuevas**: `tests/test_f8p1_control_ci12_mpz.py`, 13/13 en verde.
 
 ### Qué **no** entra (aún)
 
-- **MPZ con polos/ceros complejos**: declarado (`UNSUPPORTED`); requiere emparejar
-  pares conjugados.
+- Raíz compleja sin pareja conjugada: declarada `UNSUPPORTED` (un polinomio real no
+  puede tenerla).
 
 ## 12. Ola 6 — identificación por escalón (CI-CT-14)
 
@@ -235,7 +237,7 @@ respuesta al escalón).
 
 ### Qué **no** entra (aún)
 
-- **Regresión ARX** (modelo discreto `y[k] = a y[k−1] + b u[k−1]`): pendiente.
+- **Regresión ARX** (modelo discreto `y[k] = a y[k−1] + b u[k−1]`): ola 8.
 - La identificación depende de un buen `T_f`; si no se da, la precisión de `τ` está
   limitada por la estimación del tramo final (documentado).
 
@@ -255,11 +257,11 @@ Completa el apartado PID de §13.3.7.
 | Sin anti-windup el integrador «se enrolla» (windup) | ✅ | idem |
 | Sin `float` en el dominio | ✅ | pruebas AST |
 
-**15 pruebas nuevas**: `tests/test_f8p1_control_ci12_pid_reaction.py`, 15/15 en verde.
+**19 pruebas nuevas**: `tests/test_f8p1_control_ci12_pid_reaction.py`, 19/19 en verde.
 
 ### Qué **no** entra (aún)
 
-- **Anti-windup por back-calculation**: solo se implementa la integración condicional.
+- **Anti-windup por back-calculation**: ola 10.
 
 ## 14. Ola 8 — regresión ARX (CI-CT-14)
 
@@ -281,11 +283,69 @@ Cierra el apartado «mínimos cuadrados con regresión ARX» de §13.3.9.
 
 **9 pruebas nuevas**: `tests/test_f8p1_control_ci12_arx.py`, 9/9 en verde.
 
-## 15. Pruebas (CI-12.2 olas 1–8)
+## 15. Ola 9 — MPZ con polos/ceros complejos (CI-CT-13)
+
+Código: `src/academic_core/domain/engineering/control/discrete.py`
+(`matched_pole_zero`, `_discrete_map`, `_poly_from_complex_roots`).
+
+### Veredicto
+
+| Criterio | Estado | Cómo se comprueba |
+|---|---|---|
+| Cada polo/cero complejo mapea por `z = e^{sT}` (módulo y fase) | ✅ | `test_f8p1_control_ci12_mpz.py` |
+| Pares conjugados → factor cuadrático real `z² − 2 Re(r) z + |r|²` | ✅ | idem (`1/(s²+2s+2)` → den exacto) |
+| Ceros complejos del numerador soportados | ✅ | idem (`(s+1)/(s²+2s+2)`, DC = 1/2) |
+| Raíz compleja sin pareja → declarada `UNSUPPORTED` | ✅ | idem |
+| El campo `poles`/`zeros` reales siguen siendo `Decimal`; los complejos `DecimalComplex` | ✅ | idem |
+
+**2 pruebas nuevas** (13 en total): `tests/test_f8p1_control_ci12_mpz.py`, 13/13 en verde.
+
+## 16. Ola 10 — anti-windup por back-calculation (CI-CT-09)
+
+Código: `src/academic_core/domain/engineering/control/pid.py` (`simulate_pid`).
+
+### Veredicto
+
+| Criterio | Estado | Cómo se comprueba |
+|---|---|---|
+| `mode="backcalc"`: corrección `(dt/Tt)(u_sat − u_raw)` | ✅ | `test_f8p1_control_ci12_pid_reaction.py` |
+| El integrador queda acotado (frente al windup sin anti-windup) | ✅ | idem |
+| `Tt` requerido y `> 0`; modo desconocido → `INVALID` | ✅ | idem |
+| Se conserva el modo condicional y el «sin anti-windup» | ✅ | idem |
+
+**4 pruebas nuevas** (19 en total): `tests/test_f8p1_control_ci12_pid_reaction.py`, 19/19 en verde.
+
+## 17. Ola 11 — pestañas «Discretización» y «PID» en la vista Control
+
+Código: `src/academic_core/ui/control.py`. La vista Control pasa a tener tres
+pestañas: «Lugar de las raíces» (la clásica), «Discretización» y «PID». La UI
+**no recalcula nada**: llama a `tustin`/`zoh`/`matched_pole_zero` y a
+`ziegler_nichols_reaction`/`pid_with_derivative_filter`/`simulate_pid` y muestra
+el resultado y el `ControlStatus` tal cual.
+
+### Veredicto
+
+| Criterio | Estado | Cómo se comprueba |
+|---|---|---|
+| Tres pestañas: raíces, discretización, PID | ✅ | `test_circuits_ci12_disc_pid_ui.py` |
+| Discretización Tustin/ZOH/MPZ coincide con el dominio | ✅ | idem (coeficientes idénticos) |
+| MPZ sin `match_at` con polo en el origen declara `INVALID` | ✅ | idem |
+| `T` no numérico declara `INVALID` | ✅ | idem |
+| El deslizador de `K` mueve también la discretización (`L(s) = K·N/D`) | ✅ | idem |
+| PID: curva de reacción coincide con el dominio | ✅ | idem |
+| Anti-windup condicional / back-cálculo / sin él (windup) | ✅ | idem |
+| Entrada PID inválida se declara sin caer | ✅ | idem |
+| La vista clásica sigue intacta | ✅ | idem + `test_circuits_ci12_ola5_ui.py` |
+
+**13 pruebas nuevas**: `tests/test_circuits_ci12_disc_pid_ui.py`, 13/13 en verde.
+
+## 18. Pruebas (CI-12.2 olas 1–11)
 
 `tests/test_f8p1_control_ci12_compensators.py` (22), `…_statedesign.py` (17),
-`…_discrete.py` (19), `…_discrete_analysis.py` (21), `…_mpz.py` (11),
-`…_identification.py` (14), `…_arx.py` (9) y `…_pid_reaction.py` (15). Verde:
-**128/128** (0 fallos, 0 errores, 0 skips). Sin regresiones: `test_f8p1_control.py`
+`…_discrete.py` (19), `…_discrete_analysis.py` (21), `…_mpz.py` (13),
+`…_identification.py` (14), `…_arx.py` (9) y `…_pid_reaction.py` (19). Verde:
+**134/134** (0 fallos, 0 errores, 0 skips). Sin regresiones: `test_f8p1_control.py`
 (51/51), Routh/Jury y el resto del motor `control/` siguen verdes (motor CI-12:
-**294/294**).
+**300/300**). UI: `test_circuits_ci12_ola5_ui.py` (20) y
+`test_circuits_ci12_disc_pid_ui.py` (13) en verde, más `test_circuits_ci12_control_ui.py`
+(3) del panel de ingeniería.

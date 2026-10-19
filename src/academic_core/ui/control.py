@@ -31,14 +31,23 @@ from PySide6.QtGui import (
 )
 from PySide6.QtWidgets import (
     QComboBox, QGridLayout, QHBoxLayout, QLabel, QLineEdit, QPushButton,
-    QSlider, QTextEdit, QVBoxLayout, QWidget,
+    QSlider, QTabWidget, QTextEdit, QVBoxLayout, QWidget,
 )
 
 from academic_core.domain.engineering.control import plots
+from academic_core.domain.engineering.control.discrete import (
+    is_discrete_stable, matched_pole_zero, tustin, zoh,
+)
 from academic_core.domain.engineering.control.errors import ControlError, ControlStatus
 from academic_core.domain.engineering.control.locus import locus_steps
 from academic_core.domain.engineering.control.margins import margins
+from academic_core.domain.engineering.control.pid import (
+    pid_with_derivative_filter, simulate_pid, ziegler_nichols_reaction,
+)
 from academic_core.domain.engineering.control.stability import routh_of_tf
+from academic_core.domain.engineering.control.statespace import (
+    make_statespace, ss_to_tf, tf_to_ss,
+)
 from academic_core.domain.engineering.control.tf import feedback, make_tf
 
 
@@ -479,6 +488,9 @@ class ControlPage(QWidget):
         self.ultimo_pasos = None
         self.ultimo_routh = None
         self.ultimo_margenes = None
+        self.ultimo_discreto = None
+        self.ultimo_ajuste_pid = None
+        self.ultimo_antiwindup = None
         self.ultimo_veredicto = ""
         self._construye()
         self.recompute()
@@ -558,7 +570,21 @@ class ControlPage(QWidget):
         self.panel_pasos.setProperty("role", "mono")
         self.panel_pasos.setMinimumWidth(240)
         cuerpo.addWidget(self.panel_pasos, 2)
-        raiz.addLayout(cuerpo, 1)
+        self.panel_pasos.setVisible(False)
+
+        # La vista de control reúne tres pestañas: el lugar de las raíces (la
+        # vista clásica) y las dos vistas de dominio digital/PID, que muestran
+        # los resultados del motor tal cual (aquí no se recalcula nada).
+        self.tabs = QTabWidget()
+        self.tabs.setAccessibleName("Vistas de control")
+        pagina_raices = QWidget()
+        pagina_raices.setLayout(cuerpo)
+        self.tabs.addTab(pagina_raices, "Lugar de las raíces")
+        self.tabs.addTab(self._tab_discretizacion(), "Discretización")
+        self.tabs.addTab(self._tab_pid(), "PID")
+        raiz.addWidget(self.tabs, 1)
+        # El panel de pasos arranca oculto y solo aparece en la pestaña clásica.
+        self.panel_pasos.setVisible(False)
 
         # Conexiones al final: los lienzos y el panel ya existen.
         self.num_edit.editingFinished.connect(self._leer_edits)
@@ -567,7 +593,108 @@ class ControlPage(QWidget):
         self.slider.valueChanged.connect(self._slider_movido)
         self.slider.sliderReleased.connect(self.recompute)
         self.boton_pasos.toggled.connect(self._toggle_pasos)
-        self.panel_pasos.setVisible(False)
+
+    # -- pestaña «Discretización» ------------------------------------------
+    def _tab_discretizacion(self) -> QWidget:
+        pagina = QWidget()
+        caja = QVBoxLayout(pagina)
+        caja.setContentsMargins(8, 8, 8, 8)
+        caja.setSpacing(8)
+
+        fila = QHBoxLayout()
+        fila.addWidget(QLabel("Método"))
+        self.disc_metodo = QComboBox()
+        self.disc_metodo.setAccessibleName("Método de discretización")
+        for etiqueta in ("ZOH", "Tustin", "MPZ"):
+            self.disc_metodo.addItem(etiqueta)
+        fila.addWidget(self.disc_metodo)
+        fila.addWidget(QLabel("T"))
+        self.disc_t = QLineEdit("0.1")
+        self.disc_t.setAccessibleName("Periodo de muestreo T")
+        self.disc_t.setMaximumWidth(90)
+        fila.addWidget(self.disc_t)
+        fila.addWidget(QLabel("ω para MPZ"))
+        self.disc_match = QLineEdit("")
+        self.disc_match.setAccessibleName("Frecuencia de ajuste (MPZ)")
+        self.disc_match.setPlaceholderText("vacío = DC")
+        self.disc_match.setMaximumWidth(120)
+        fila.addWidget(self.disc_match)
+        fila.addStretch(1)
+        caja.addLayout(fila)
+
+        self.disc_salida = QTextEdit(readOnly=True)
+        self.disc_salida.setAccessibleName("Modelo discreto")
+        self.disc_salida.setProperty("role", "mono")
+        caja.addWidget(self.disc_salida, 1)
+
+        nota = QLabel("Se discretiza el lazo L(s) = K·N(s)/D(s) con los valores de "
+                      "arriba; el resultado y su estabilidad los declara el motor.")
+        nota.setWordWrap(True)
+        caja.addWidget(nota)
+
+        self.disc_metodo.currentIndexChanged.connect(
+            lambda _index: self._actualizar_discretizacion())
+        self.disc_t.editingFinished.connect(self._actualizar_discretizacion)
+        self.disc_match.editingFinished.connect(self._actualizar_discretizacion)
+        return pagina
+
+    # -- pestaña «PID» ------------------------------------------------------
+    def _tab_pid(self) -> QWidget:
+        pagina = QWidget()
+        caja = QVBoxLayout(pagina)
+        caja.setContentsMargins(8, 8, 8, 8)
+        caja.setSpacing(8)
+
+        fila = QHBoxLayout()
+        fila.addWidget(QLabel("Tipo"))
+        self.pid_tipo = QComboBox()
+        self.pid_tipo.setAccessibleName("Tipo de controlador Z-N")
+        for etiqueta in ("P", "PI", "PID"):
+            self.pid_tipo.addItem(etiqueta)
+        self.pid_tipo.setCurrentText("PID")
+        fila.addWidget(self.pid_tipo)
+
+        def _campo(etiqueta: str, predeterminado: str, ancho: int) -> QLineEdit:
+            fila.addWidget(QLabel(etiqueta))
+            campo = QLineEdit(predeterminado)
+            campo.setAccessibleName("PID " + etiqueta)
+            campo.setMaximumWidth(ancho)
+            fila.addWidget(campo)
+            return campo
+
+        self.pid_k = _campo("K", "2", 60)
+        self.pid_tau = _campo("τ", "1", 60)
+        self.pid_l = _campo("L", "0.5", 60)
+        self.pid_n = _campo("N", "10", 60)
+        self.pid_tt = _campo("Tt", "1", 60)
+        self.pid_umax = _campo("U máx", "10", 70)
+        fila.addWidget(QLabel("Anti-windup"))
+        self.pid_modo = QComboBox()
+        self.pid_modo.setAccessibleName("Modo anti-windup")
+        self.pid_modo.addItem("Condicional", "conditional")
+        self.pid_modo.addItem("Back-cálculo", "backcalc")
+        self.pid_modo.addItem("Sin anti-windup", "off")
+        fila.addWidget(self.pid_modo)
+        fila.addStretch(1)
+        caja.addLayout(fila)
+
+        self.pid_salida = QTextEdit(readOnly=True)
+        self.pid_salida.setAccessibleName("Ajuste PID y simulación anti-windup")
+        self.pid_salida.setProperty("role", "mono")
+        caja.addWidget(self.pid_salida, 1)
+
+        nota = QLabel("Curva de reacción de Ziegler-Nichols (K, τ, L): Kp/Ti/Td y "
+                      "el PID con filtro derivativo; abajo, la simulación del "
+                      "integrador ante un error unidad con saturación ±U máx.")
+        nota.setWordWrap(True)
+        caja.addWidget(nota)
+
+        for campo in (self.pid_k, self.pid_tau, self.pid_l, self.pid_n,
+                      self.pid_tt, self.pid_umax):
+            campo.editingFinished.connect(self._actualizar_pid)
+        self.pid_tipo.currentIndexChanged.connect(self._actualizar_pid)
+        self.pid_modo.currentIndexChanged.connect(self._actualizar_pid)
+        return pagina
 
     # -- K en escala logarítmica -------------------------------------------
     def _k_de_pos(self, pos: int) -> Decimal:
@@ -647,6 +774,11 @@ class ControlPage(QWidget):
                        self.lienzo_nyquist):
             lienzo.set_pintor(None)
         self.panel_pasos.setPlainText(self.ultimo_veredicto)
+        self.ultimo_discreto = None
+        self.ultimo_ajuste_pid = None
+        self.ultimo_antiwindup = None
+        self.disc_salida.setPlainText(self.ultimo_veredicto)
+        self.pid_salida.setPlainText(self.ultimo_veredicto)
 
     def recompute(self) -> None:
         """Reparte los datos del dominio entre los cuatro lienzos y los textos."""
@@ -706,6 +838,10 @@ class ControlPage(QWidget):
 
         self._pinta(sp, esc, bode, nyq)
         self._escribe(sp, esc, bode, nyq)
+
+        # Las otras dos pestañas parten del mismo lazo exacto L(s) = K·N/D.
+        self._actualizar_discretizacion(lazo)
+        self._actualizar_pid()
 
     def _pinta(self, sp, esc, bode, nyq) -> None:
         if sp is not None and sp.status == ControlStatus.COMPLETED:
@@ -783,3 +919,132 @@ class ControlPage(QWidget):
         lineas.append("")
         lineas.append(self.ultimo_veredicto)
         self.panel_pasos.setPlainText("\n".join(lineas))
+
+    # -- pestaña «Discretización» ------------------------------------------
+    def _actualizar_discretizacion(self, lazo=None) -> None:
+        """Discretiza el lazo con el motor y muestra el modelo tal cual.
+
+        ``lazo`` lo pasa ``recompute`` (el L(s) exacto ya formado); cuando la
+        llamada viene de la propia pestaña se reconstruye desde los campos.
+        """
+        self.ultimo_discreto = None
+        if lazo is None:
+            try:
+                base = make_tf(list(self._num), list(self._den))
+                lazo = make_tf(base.num.scale(self._k), base.den) if self._k else None
+            except ControlError:
+                lazo = None
+            except Exception:
+                lazo = None
+        if lazo is None:
+            self.disc_salida.setPlainText("Sin lazo válido.")
+            return
+        try:
+            t = Decimal(self.disc_t.text().strip())
+        except (InvalidOperation, AttributeError):
+            self.disc_salida.setPlainText("INVALID: T debe ser un número")
+            return
+        metodo = self.disc_metodo.currentText()
+        try:
+            if metodo == "Tustin":
+                res = tustin(lazo, t)
+                tf = res.tf
+                cabecera = "Tustin (T = " + str(t) + ", c = " + str(res.c) + ")"
+            elif metodo == "MPZ":
+                texto = self.disc_match.text().strip()
+                match = Decimal(texto) if texto else None
+                res = matched_pole_zero(lazo, t, match_at=match)
+                tf = res.tf
+                cabecera = "MPZ (T = " + str(t) + "): " + res.detail
+            else:  # ZOH
+                ss = tf_to_ss(lazo)
+                zd = zoh(ss.a, ss.b, t)
+                tf = ss_to_tf(make_statespace(zd.phi, zd.gamma, ss.c, ss.d))
+                cabecera = "ZOH (T = " + str(t) + ")"
+        except ControlError as exc:
+            self.disc_salida.setPlainText(_estado(exc.status) + ": " + str(exc))
+            return
+        except Exception as exc:  # entrada del usuario: nunca dejar caer la UI
+            self.disc_salida.setPlainText("INVALID: " + str(exc))
+            return
+        self.ultimo_discreto = tf
+        estable = is_discrete_stable(tf.den.coeffs)
+        self.disc_salida.setPlainText("\n".join([
+            cabecera,
+            "num(z) = " + "  ".join(str(c) for c in tf.num.coeffs),
+            "den(z) = " + "  ".join(str(c) for c in tf.den.coeffs),
+            "estable (|z| < 1): " + ("sí" if estable else "no"),
+        ]))
+
+    # -- pestaña «PID» ------------------------------------------------------
+    def _actualizar_pid(self) -> None:
+        """Ajuste Z-N de curva de reacción, filtro derivativo y anti-windup."""
+        self.ultimo_ajuste_pid = None
+        self.ultimo_antiwindup = None
+        try:
+            k = Decimal(self.pid_k.text().strip())
+            tau = Decimal(self.pid_tau.text().strip())
+            l = Decimal(self.pid_l.text().strip())
+        except (InvalidOperation, AttributeError):
+            self.pid_salida.setPlainText("INVALID: K, τ y L deben ser números")
+            return
+        try:
+            ajuste = ziegler_nichols_reaction(k, tau, l, self.pid_tipo.currentText())
+        except ControlError as exc:
+            self.pid_salida.setPlainText(_estado(exc.status) + ": " + str(exc))
+            return
+        except Exception as exc:
+            self.pid_salida.setPlainText("INVALID: " + str(exc))
+            return
+        self.ultimo_ajuste_pid = ajuste
+        lineas = ["Curva de reacción de Ziegler-Nichols — " + ajuste.kind,
+                  "Kp = " + ajuste.kp]
+        for etiqueta, valor in (("Ti", ajuste.ti), ("Td", ajuste.td),
+                                ("Ki", ajuste.ki), ("Kd", ajuste.kd)):
+            if valor:
+                lineas.append(etiqueta + " = " + valor)
+
+        if ajuste.kind == "PID":
+            try:
+                n = Decimal(self.pid_n.text().strip())
+                filtro = pid_with_derivative_filter(
+                    ajuste.compensator.kp, ajuste.compensator.ti,
+                    ajuste.compensator.td, n)
+                lineas.append("PID con filtro derivativo (N = " + str(n) + "):")
+                lineas.append("  num = " + "  ".join(str(c) for c in filtro.num.coeffs))
+                lineas.append("  den = " + "  ".join(str(c) for c in filtro.den.coeffs))
+            except ControlError as exc:
+                lineas.append("filtro derivativo: " + _estado(exc.status) + ": " + str(exc))
+            except (InvalidOperation, AttributeError):
+                lineas.append("filtro derivativo: INVALID: N debe ser un número")
+
+        # Simulación del integrador ante un error unidad con saturación.
+        modo = self.pid_modo.currentData()
+        try:
+            umax = Decimal(self.pid_umax.text().strip())
+            if modo == "off":
+                sim = simulate_pid(
+                    [Decimal(1)] * 20, ajuste.compensator.kp, ajuste.compensator.ki,
+                    ajuste.compensator.kd, Decimal(1), u_min=-umax, u_max=umax,
+                    anti_windup=False)
+            elif modo == "backcalc":
+                tt = Decimal(self.pid_tt.text().strip())
+                sim = simulate_pid(
+                    [Decimal(1)] * 20, ajuste.compensator.kp, ajuste.compensator.ki,
+                    ajuste.compensator.kd, Decimal(1), u_min=-umax, u_max=umax,
+                    anti_windup=True, mode="backcalc", tracking_time=tt)
+            else:
+                sim = simulate_pid(
+                    [Decimal(1)] * 20, ajuste.compensator.kp, ajuste.compensator.ki,
+                    ajuste.compensator.kd, Decimal(1), u_min=-umax, u_max=umax,
+                    anti_windup=True)
+            self.ultimo_antiwindup = sim
+            lineas.append("Anti-windup " + self.pid_modo.currentText()
+                          + " (error unidad, |u| ≤ " + str(umax) + "):")
+            lineas.append("  integral final = " + str(sim.integral[-1])
+                          + " ; salida final = " + str(sim.output[-1]))
+        except ControlError as exc:
+            lineas.append("anti-windup: " + _estado(exc.status) + ": " + str(exc))
+        except (InvalidOperation, AttributeError):
+            lineas.append("anti-windup: INVALID: U máx/Tt deben ser números")
+        self.pid_salida.setPlainText("\n".join(lineas))

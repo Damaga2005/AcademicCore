@@ -1,5 +1,40 @@
 # Changelog
 
+## 2026-10-19 — CI-12.2 ola 11: pestañas «Discretización» y «PID» en la vista Control
+
+Undécima ola de `CI-12.2` (`ui/control.py`).
+
+- La página `ControlPage` pasa a tener **tres pestañas**: «Lugar de las raíces» (la clásica),
+  **«Discretización»** (ZOH/Tustin/MPZ del lazo `L(s) = K·N(s)/D(s)`, con `T` y `ω` de MPZ,
+  y el veredicto de estabilidad `|z| < 1`) y **«PID»** (curva de reacción Z-N de `K, τ, L`,
+  filtro derivativo `N` y simulación del integrador con anti-windup condicional/back-cálculo/
+  sin él). La UI **no recalcula nada**: muestra el resultado y el `ControlStatus` del motor.
+- Pruebas: `tests/test_circuits_ci12_disc_pid_ui.py` (13), sin regresiones (las vistas clásicas
+  siguen intactas).
+
+## 2026-10-19 — CI-12.2 ola 10: anti-windup por back-calculation (CI-CT-09)
+
+Décima ola de `CI-12.2` (§13.3.7). Exacto, sin `float`.
+
+- **`control/pid.py`**: `simulate_pid(..., mode="conditional"|"backcalc", tracking_time=…)` —
+  además de la integración condicional (congela el integrador), se añade **back-calculation**
+  (corrección `(dt/Tt)(u_sat − u_raw)` con `Tt = tracking_time > 0`). `PIDSimulation` gana los
+  campos `mode` y `tracking_time`. `Tt` es obligatorio en back-cálculo; un modo desconocido o
+  `Tt ≤ 0` → `INVALID`.
+- Pruebas: `tests/test_f8p1_control_ci12_pid_reaction.py` (19, +4), sin regresiones.
+
+## 2026-10-19 — CI-12.2 ola 9: MPZ con polos/ceros complejos (CI-CT-13)
+
+Novena ola de `CI-12.2` (§13.3.9). Exacto, sin `float`.
+
+- **`control/discrete.py`**: `matched_pole_zero` deja de declarar `UNSUPPORTED` los polos/ceros
+  complejos. Cada polo/cero mapea por `z = e^{sT}` (módulo y fase); los pares conjugados se
+  combinan en un factor cuadrático real `z² − 2 Re(r) z + |r|²`. Una raíz compleja sin pareja
+  (imposible en un polinomio real) sigue declarándose `UNSUPPORTED`. Los campos `poles`/`zeros`
+  mantienen `Decimal` para lo real y usan `DecimalComplex` para lo complejo. Dorado:
+  `1/(s²+2s+2)` con `T = 1` → `den = (1, −2e^{−1}cos 1, e^{−2})` y DC `= 1/2`.
+- Pruebas: `tests/test_f8p1_control_ci12_mpz.py` (13, +2), sin regresiones.
+
 ## 2026-10-19 — CI-12.2 ola 8: regresión ARX (CI-CT-14)
 
 Octava ola de `CI-12.2` (§13.3.9). Exacto, sin `float`.
