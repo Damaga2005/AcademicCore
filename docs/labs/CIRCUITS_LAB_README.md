@@ -8,13 +8,14 @@
 > exponencial de matriz, ZOH y Tustin; errores y escalón discretos; emparejamiento polo-cero con polos/ceros complejos;
 > identificación por escalón y regresión ARX;
 > pestañas de compensación/estado/discretización/PID/identificación con Bode del compensador, plano z, escalón discreto y error en régimen permanente en la vista Control),
+> CI-12.2 (segunda tanda, olas 21–24: linealización por jacobianos con no linealidades racionales exactas, descomposición de Kalman y acción integral por estado aumentado, con las tres en la vista Control),
 > CI-5 (SPICE import/export y contraste opcional con ngspice).  
 > **Rama oficial**: `claude/circuits-continuacion`  
-> **Suite de pruebas**: 1072/1072 pruebas de los 56 ficheros `tests/test_circuits*.py`
+> **Suite de pruebas**: 1075/1075 pruebas de los 56 ficheros `tests/test_circuits*.py`
 > (dominio, aplicación y UI) en verde (100 %); con la selección amplia
-> `pytest tests/ -k circuits` son **1217/1217** (añade `test_mathlab_circuits_ci0.py`,
+> `pytest tests/ -k circuits` son **1220/1220** (añade `test_mathlab_circuits_ci0.py`,
 > semiconductores y demás),  
-> más 328/328 pruebas del motor de control CI-12 (`tests/test_f8p1_control_ci12_*.py`)  
+> más 366/366 pruebas del motor de control CI-12 (`tests/test_f8p1_control_ci12_*.py`)  
 > **Referencia académica**: Grado en Ingeniería Electrónica de Telecomunicación (UPC):
 > CCE (Componentes y Circuitos Electrónicos), AC (Análisis de Circuitos), DE (Dispositivos
 > Electrónicos), PSPICE (Simulación y Análisis mediante PSPICE), CA (Circuitos Analógicos),
@@ -773,6 +774,25 @@ Caso verificado: `ω_n = 10`, `ζ = 0,5` → `M_p = 16,30 %`, `t_p = 0,363 s`, `
   `tests/test_f8p1_control_ci12_statedesign.py` (20) y
   `tests/test_f8p1_control_ci12_classification.py` (24).
 
+### 2.64 Linealización, Kalman y acción integral (`control/nonlinear.py`, `control/kalman.py`, `control/state_design.py` — CI-12.2, olas 21–24)
+
+- **Linealización por jacobianos** (`control/nonlinear.py`): el motor es exacto, así que la no
+  linealidad **se declara** con polinomios racionales `f(z) = N(z)/D(z)` (`z = (x…, u…)`) y el
+  Jacobiano sale de la regla del cociente en el punto de operación. `linearize(equations, x0, u0)`
+  → `Linearization` (A, B, `f(x0,u0)`, equilibrio) y `static_linearization(equation, u0)` →
+  ganancia `df/du`. Las trascendentales (`sin`, `exp`) quedan **fuera de alcance**: no se aproximan.
+- **Descomposición de Kalman** (`control/kalman.py`): `kalman_decomposition(ss)` →
+  `KalmanDecomposition` con los subespacios **co**/**cu**/**uo**/**uu**, la transformación `T` y el
+  modelo transformado (`T⁻¹AT`, `T⁻¹B`, `CT`); `Fraction` por dentro, `Decimal` fuera.
+- **Acción integral** (`control/state_design.py`): `integral_action(a, b, c, poles)` →
+  `IntegralAction` con el estado aumentado `[x; ξ]` (`ξ̇ = r − Cx`) y la ganancia `Kx`, `Ki`.
+- En la vista Control: los métodos «Integral (estado aumentado)», «Kalman (subespacios)» y
+  «Linealización» de la pestaña **«Estado»** (§2.63). La UI no recalcula.
+- Pruebas: `tests/test_f8p1_control_ci12_nonlinear.py` (21),
+  `tests/test_f8p1_control_ci12_kalman.py` (12),
+  `tests/test_f8p1_control_ci12_statedesign.py` (25) y
+  `tests/test_circuits_ci12_disc_pid_ui.py` (42).
+
 ---
 
 ## 3. Los Motores Compartidos del Dominio (`mna/`, `ac/`, `thevenin/`, `rf/`, `control/`)
@@ -890,7 +910,8 @@ por las fases F8. Esta sección los resume; el detalle por función vive en cada
   `classify_eigenvalues` (`EigenClassification`: nodo, silla, foco, centro o caso degenerado),
   `phase_portrait` (`PhasePortrait`: RK4 exacto del plano de fases) y `closed_loop_matrix` (`A − B·K`).
 - **`state_design.py`**: `place_poles`, `ackermann_gain`, `observer_gain`, `lyapunov`,
-  `lyapunov_stability` (`LyapunovResult`) — realimentación de estado, observador y Lyapunov.
+  `lyapunov_stability` (`LyapunovResult`), `integral_action` (`IntegralAction`: estado
+  aumentado y ganancia de la acción integral) — realimentación de estado, observador y Lyapunov.
 - **`discrete.py`**: `matrix_exponential`, `zoh` (`ZohDiscretization`), `tustin` (`TustinResult`),
   `is_discrete_stable`, `matched_pole_zero` (`MatchedPoleZeroResult`) — exponencial de matriz,
   ZOH, bilineal, Jury y emparejamiento polo-cero (polos/ceros complejos incluidos).
@@ -901,6 +922,11 @@ por las fases F8. Esta sección los resume; el detalle por función vive en cada
   regresión ARX del modelo discreto.
 - **`pid.py`**: `ziegler_nichols_reaction`, `pid_with_derivative_filter`, `simulate_pid`
   (`PIDSimulation`) — curva de reacción, filtro derivativo y anti-windup.
+- **`nonlinear.py`**: `linearize` (`Linearization`), `static_linearization`, `rational`,
+  `poly_from_dict`, `poly_from_coeffs`, `poly_from_matrix` — linealización exacta por
+  jacobianos de no linealidades racionales.
+- **`kalman.py`**: `kalman_decomposition` (`KalmanDecomposition`) — subespacios co/cu/uo/uu y
+  modelo en forma de Kalman.
 - **`report.py`**: `ControlDocument`, `dumps`, `loads`, `compare`, `replay`.
 
 ### 3.7 Explicabilidad: `domain/execution/`

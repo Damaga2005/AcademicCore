@@ -409,6 +409,84 @@ def test_estado_plano_de_fases_solo_en_clasificacion(pagina):
     assert not pagina.lienzo_fases.isVisibleTo(pagina)
 
 
+def test_estado_integral_coincide_con_el_dominio(pagina):
+    from academic_core.domain.engineering.control.state_design import integral_action
+
+    pagina.est_metodo.setCurrentIndex(5)          # Integral
+    pagina.est_metodo.currentIndexChanged.emit(5)
+    pagina.est_a.setPlainText("0 1\n0 0")
+    pagina.est_b.setPlainText("0\n1")
+    pagina.est_c.setPlainText("1 0")
+    pagina.est_polos.setText("-1 -2 -3")
+    pagina.est_polos.editingFinished.emit()
+    esperado = integral_action([[D(0), D(1)], [D(0), D(0)]], [[D(0)], [D(1)]],
+                                [[D(1), D(0)]], [D(-1), D(-2), D(-3)])
+    res = pagina.ultimo_integral
+    assert res is not None
+    assert res.a == esperado.a
+    assert res.b == esperado.b
+    assert res.k == esperado.k
+    assert res.ki == esperado.ki
+    texto = pagina.est_salida.toPlainText()
+    assert "Ki = 6" in texto
+
+
+def test_estado_kalman_coincide_con_el_dominio(pagina):
+    from academic_core.domain.engineering.control.kalman import kalman_decomposition
+    from academic_core.domain.engineering.control.statespace import make_statespace
+
+    pagina.est_metodo.setCurrentIndex(6)          # Kalman
+    pagina.est_metodo.currentIndexChanged.emit(6)
+    pagina.est_a.setPlainText("0 1\n0 0")
+    pagina.est_b.setPlainText("0\n1")
+    pagina.est_c.setPlainText("1 0")
+    pagina.est_c.textChanged.emit()
+    esperado = kalman_decomposition(make_statespace(
+        [[D(0), D(1)], [D(0), D(0)]], [[D(0)], [D(1)]], [[D(1), D(0)]], [[D(0)]]))
+    res = pagina.ultimo_kalman
+    assert res is not None
+    assert res.dimensions() == esperado.dimensions()
+    assert res.dimensions() == {"co": 2, "cu": 0, "uo": 0, "uu": 0}
+    assert "co/cu/uo/uu" in pagina.est_salida.toPlainText()
+
+
+def test_estado_linealizacion_estatica_y_dinamica(pagina):
+    from academic_core.domain.engineering.control.nonlinear import (
+        linearize, poly_from_coeffs, poly_from_matrix, rational,
+        static_linearization,
+    )
+
+    pagina.est_metodo.setCurrentIndex(7)          # Linealización
+    pagina.est_metodo.currentIndexChanged.emit(7)
+    # Estática: y = u^2/(1 + u^2) en u = 1 -> ganancia 1/2.
+    pagina._campos_nl["N"][1].setText("1 0 0")
+    pagina._campos_nl["D"][1].setText("1 0 1")
+    pagina._campos_nl["x0"][1].setText("")
+    pagina._campos_nl["u0"][1].setText("1")
+    pagina._actualizar_estado()
+    esperado = static_linearization(
+        rational(poly_from_coeffs([1, 0, 0]), poly_from_coeffs([1, 0, 1])), D(1))
+    res = pagina.ultimo_linealizacion
+    assert res is not None
+    assert res.b[0][0] == esperado[0]
+    assert "ganancia df/du = 1/2" in pagina.est_salida.toPlainText()
+
+    # Dinámica: f(x, u) = (x^2 + u)/(1 + x) en (1; 2) -> A = 1/4, B = 1/2.
+    pagina._campos_nl["N"][1].setText("0 1; 0 0; 1 0")
+    pagina._campos_nl["D"][1].setText("1 0; 1 0")
+    pagina._campos_nl["x0"][1].setText("1")
+    pagina._campos_nl["u0"][1].setText("2")
+    pagina._actualizar_estado()
+    esperado = linearize(
+        [rational(poly_from_matrix([[0, 1], [0, 0], [1, 0]]),
+                  poly_from_matrix([[1, 0], [1, 0]]))],
+        [D(1)], [D(2)])
+    res = pagina.ultimo_linealizacion
+    assert res.a == esperado.a == ((D("0.25"),),)
+    assert res.b == esperado.b == ((D("0.5"),),)
+    assert res.values == esperado.values == (D("1.5"),)
+
+
 # ---------------------------------------------------------------------------
 # PID: ajuste, filtro y anti-windup
 # ---------------------------------------------------------------------------

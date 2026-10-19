@@ -1,5 +1,33 @@
 # Changelog
 
+## 2026-10-19 — CI-12.2 (segunda tanda, olas 21–24): linealización, descomposición de Kalman y acción integral
+
+Segunda tanda de `CI-12.2` sobre los tres huecos que dejó el cierre de las olas 1–20
+(el identificador `CI-12.3` queda reservado por el spec §21.2.2 para «GUM con pasos y
+Monte Carlo»).
+
+- **Ola 21 — linealización por jacobianos** (`control/nonlinear.py`, nuevo): el motor es exacto,
+  así que la no linealidad **se declara** con polinomios racionales (`f(z) = N(z)/D(z)` con
+  `z = (x…, u…)`) y el Jacobiano sale de la regla del cociente en el punto de operación
+  (`∂f/∂z_k = (∂N/∂z_k·D − N·∂D/∂z_k)/D²`). `linearize(equations, x0, u0)` → `Linearization`
+  (A, B, `f(x0,u0)`, detección de equilibrio) y `static_linearization(equation, u0)` → ganancia
+  `df/du`. Las trascendentales (`sin`, `exp`) quedan **fuera de alcance**: no se aproximan.
+- **Ola 22 — acción integral por estado aumentado** (`control/state_design.py`):
+  `integral_action(a, b, c, poles)` → `IntegralAction` con `A' = [[A,0],[−C,0]]`,
+  `B' = [[B],[0]]` y la ganancia de Ackermann sobre el par aumentado (`Kx`, `Ki`).
+- **Ola 23 — descomposición de Kalman** (`control/kalman.py`, nuevo): `kalman_decomposition(ss)`
+  parte el estado en co/cu/uo/uu, da la base de cada subespacio, la transformación `T` y el
+  modelo transformado (`T⁻¹AT`, `T⁻¹B`, `CT`), todo con `Fraction` por dentro.
+- **Ola 24 — las tres en la vista Control** (`ui/control.py`): la pestaña «Estado» suma los
+  métodos «Integral (estado aumentado)», «Kalman (subespacios)» y «Linealización» (estática o
+  dinámica de un estado). La UI no recalcula.
+- Pruebas: `tests/test_f8p1_control_ci12_nonlinear.py` (21, nuevo),
+  `tests/test_f8p1_control_ci12_kalman.py` (12, nuevo),
+  `tests/test_f8p1_control_ci12_statedesign.py` (25, +5) y
+  `tests/test_circuits_ci12_disc_pid_ui.py` (42, +3). Motor CI-12: **366/366**; circuitos:
+  **1075/1075** (`test_circuits*.py`) y **1220/1220** (`-k circuits`).
+- Detalle en `docs/gates/GATE-CIRCUITS-LAB-CI12-2B.md`.
+
 ## 2026-10-19 — CI-12.2: cierre de la puerta (olas 1–20)
 
 - `CI-12.2` queda **cerrado**: las siete familias de `CI-CT-08` a `CI-CT-14` están en el motor

@@ -595,7 +595,13 @@ en la vista Control.
 invertido, solo válido con `na = nb = 1`) y `place_poles` (cascada de coeficientes
 de la base alcanzable; arrastraba también a `observer_gain`, que se apoya en él).
 
-**Fuera de alcance**: la linealización por jacobianos de un sistema no lineal
-arbitrario (con `sin` o `exp`) no es representable con aritmética exacta; queda
-para una fase con representación simbólica. El resto del spec §13.3.8 (formas de
-Kalman y acción integral por estado aumentado) sigue abierto para CI-12.3.
+**Fuera de alcance** (al cerrar esta puerta): la linealización por jacobianos de un sistema no
+lineal arbitrario (con `sin` o `exp`) no es representable con aritmética exacta; quedan para una
+fase con representación simbólica. El resto del spec §13.3.8 (formas de Kalman y acción integral
+por estado aumentado) sigue abierto para CI-12.3.
+
+> **Actualización**: esas tres cosas se abordaron después en
+> `docs/gates/GATE-CIRCUITS-LAB-CI12-2B.md` (segunda tanda de `CI-12.2`, olas 21–24):
+> linealización de no linealidades **racionales** exactas, descomposición de Kalman y acción
+> integral por estado aumentado. Lo que sigue abierto son las trascendentales (`sin`, `exp`), las
+> formas de Kalman **canónicas** y la observabilidad con autocancelación.

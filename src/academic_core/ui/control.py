@@ -56,6 +56,15 @@ from academic_core.domain.engineering.control.errors import ControlError, Contro
 from academic_core.domain.engineering.control.identification import (
     FirstOrderFit, SecondOrderFit, arx_fit, first_order_fit, second_order_fit,
 )
+from academic_core.domain.engineering.control.kalman import kalman_decomposition
+from academic_core.domain.engineering.control.nonlinear import (
+    Linearization,
+    linearize,
+    poly_from_coeffs,
+    poly_from_matrix,
+    rational,
+    static_linearization,
+)
 from academic_core.domain.engineering.control.locus import locus_steps
 from academic_core.domain.engineering.control.margins import margins
 from academic_core.domain.engineering.control.pid import (
@@ -64,7 +73,8 @@ from academic_core.domain.engineering.control.pid import (
 )
 from academic_core.domain.engineering.control.stability import routh_of_tf
 from academic_core.domain.engineering.control.state_design import (
-    ackermann_gain, lyapunov, lyapunov_stability, observer_gain, place_poles,
+    ackermann_gain, integral_action, lyapunov, lyapunov_stability, observer_gain,
+    place_poles,
 )
 from academic_core.domain.engineering.control.statespace import (
     EIGEN_TOL, classify_eigenvalues, closed_loop_matrix, controllability_matrix,
@@ -702,6 +712,9 @@ class ControlPage(QWidget):
         self.ultimo_liapunov = None
         self.ultimo_clasificacion = None
         self.ultimo_retrato = None
+        self.ultimo_kalman = None
+        self.ultimo_integral = None
+        self.ultimo_linealizacion = None
         self.ultimo_veredicto = ""
         self._construye()
         self.recompute()
@@ -886,6 +899,9 @@ class ControlPage(QWidget):
         self.est_metodo.addItem("Observador (L)", "observer")
         self.est_metodo.addItem("Lyapunov (A, Q)", "lyapunov")
         self.est_metodo.addItem("Clasificación y controlabilidad", "clasif")
+        self.est_metodo.addItem("Integral (estado aumentado)", "integral")
+        self.est_metodo.addItem("Kalman (subespacios)", "kalman")
+        self.est_metodo.addItem("Linealización", "lineal")
         fila.addWidget(self.est_metodo)
         self.est_polos_label = QLabel("Polos deseados")
         fila.addWidget(self.est_polos_label)
@@ -919,6 +935,23 @@ class ControlPage(QWidget):
         self.est_q = _campo_estado(1, 2, "Q", "1 0\n0 1")
         self.est_k = _campo_estado(2, 0, "K (opcional)", "")
         caja.addLayout(rejilla)
+
+        # Datos de la linealización (una o dos variables, polinomios racionales).
+        self._campos_nl = {}
+        fila_nl = QHBoxLayout()
+        for etiqueta, predeterminado, ancho in (("N", "1 0 0", 110),
+                                               ("D", "1 0 1", 110),
+                                               ("x0", "1", 60),
+                                               ("u0", "1", 60)):
+            lab = QLabel(etiqueta)
+            campo = QLineEdit(predeterminado)
+            campo.setAccessibleName("Linealización " + etiqueta)
+            campo.setMaximumWidth(ancho)
+            fila_nl.addWidget(lab)
+            fila_nl.addWidget(campo)
+            self._campos_nl[etiqueta] = (lab, campo)
+        fila_nl.addStretch(1)
+        caja.addLayout(fila_nl)
 
         self.lienzo_fases = Lienzo()
         self.lienzo_fases.setAccessibleName("Plano de fases")
@@ -1479,12 +1512,50 @@ class ControlPage(QWidget):
             self.lienzo_comp.set_pintor(pintar_bode_comp)
 
     # -- pestaña «Estado» ---------------------------------------------------
+    def _linealizacion_del_motor(self):
+        """Linealiza la no linealidad racional que declara la pestaña.
+
+        Con ``x0`` vacío es una no linealidad **estática** ``y = f(u)`` (se
+        devuelve la ganancia ``df/du``); con ``x0`` es **dinámica**
+        ``ẋ = f(x, u)`` de un estado, con ``N`` y ``D`` como matrices
+        ``[i][j] = coef de x^i·u^j``.
+        """
+        n_txt = self._campos_nl["N"][1].text().strip()
+        d_txt = self._campos_nl["D"][1].text().strip()
+        x0_txt = self._campos_nl["x0"][1].text().strip()
+        u0_txt = self._campos_nl["u0"][1].text().strip()
+        if not n_txt:
+            raise ControlError(ControlStatus.INVALID, "N requerido")
+        if not u0_txt:
+            raise ControlError(ControlStatus.INVALID, "u0 requerido")
+        u0 = _parse_lista(u0_txt)
+        if len(u0) != 1:
+            raise ControlError(ControlStatus.INVALID,
+                               "esta vista admite un solo punto de entrada")
+        if x0_txt:
+            num = poly_from_matrix(_parse_matriz(n_txt))
+            den = poly_from_matrix(_parse_matriz(d_txt)) if d_txt else ()
+            x0 = _parse_lista(x0_txt)
+            if len(x0) != 1:
+                raise ControlError(ControlStatus.INVALID,
+                                   "esta vista admite un solo estado")
+            return linearize([rational(num, den)], x0, u0)
+        num = poly_from_coeffs(_parse_lista(n_txt))
+        den = poly_from_coeffs(_parse_lista(d_txt)) if d_txt else ()
+        ganancia, valor = static_linearization(rational(num, den), u0[0])
+        return Linearization(a=(), b=((ganancia,),), values=(valor,),
+                             equilibrium=(valor == 0),
+                             detail="no linealidad estática: ganancia df/du")
+
     def _actualizar_estado(self) -> None:
         """Coloca polos, diseña el observador o resuelve Lyapunov (todo del motor)."""
         self.ultimo_ganancia = None
         self.ultimo_liapunov = None
         self.ultimo_clasificacion = None
         self.ultimo_retrato = None
+        self.ultimo_kalman = None
+        self.ultimo_integral = None
+        self.ultimo_linealizacion = None
         metodo = self.est_metodo.currentData()
         visibles = {
             "place": ("A", "B"),
@@ -1492,45 +1563,120 @@ class ControlPage(QWidget):
             "observer": ("A", "C"),
             "lyapunov": ("A", "Q"),
             "clasif": ("A", "B", "C", "K (opcional)"),
+            "integral": ("A", "B", "C"),
+            "kalman": ("A", "B", "C"),
+            "lineal": (),
         }[metodo]
         for etiqueta, (lab, campo) in self._campos_estado.items():
             visible = etiqueta in visibles
             lab.setVisible(visible)
             campo.setVisible(visible)
+        for etiqueta, (lab, campo) in self._campos_nl.items():
+            visible = metodo == "lineal"
+            lab.setVisible(visible)
+            campo.setVisible(visible)
         self.lienzo_fases.setVisible(metodo == "clasif")
         self.lienzo_fases.set_pintor(None)
-        usa_polos = metodo in ("place", "ackermann", "observer")
+        usa_polos = metodo in ("place", "ackermann", "observer", "integral")
         self.est_polos.setVisible(usa_polos)
         self.est_polos_label.setVisible(usa_polos)
 
         try:
-            a = _parse_matriz(self.est_a.toPlainText())
-            if metodo == "lyapunov":
-                q_txt = self.est_q.toPlainText().strip()
-                resultado = (lyapunov(a, _parse_matriz(q_txt)) if q_txt
-                             else lyapunov_stability(a))
-            elif metodo == "clasif":
-                modelo = make_statespace(
-                    a,
-                    _parse_matriz(self.est_b.toPlainText()),
-                    _parse_matriz(self.est_c.toPlainText()),
-                    [[0]],
-                )
-                resultado = classify_eigenvalues(modelo)
+            if metodo == "lineal":
+                resultado = self._linealizacion_del_motor()
             else:
-                polos = _parse_lista(self.est_polos.text())
-                if metodo == "observer":
-                    ganancia = observer_gain(
-                        a, _parse_matriz(self.est_c.toPlainText()), polos)
+                a = _parse_matriz(self.est_a.toPlainText())
+                if metodo == "lyapunov":
+                    q_txt = self.est_q.toPlainText().strip()
+                    resultado = (lyapunov(a, _parse_matriz(q_txt)) if q_txt
+                                 else lyapunov_stability(a))
+                elif metodo == "clasif":
+                    modelo = make_statespace(
+                        a,
+                        _parse_matriz(self.est_b.toPlainText()),
+                        _parse_matriz(self.est_c.toPlainText()),
+                        [[0]],
+                    )
+                    resultado = classify_eigenvalues(modelo)
+                elif metodo == "kalman":
+                    modelo = make_statespace(
+                        a,
+                        _parse_matriz(self.est_b.toPlainText()),
+                        _parse_matriz(self.est_c.toPlainText()),
+                        [[0]],
+                    )
+                    resultado = kalman_decomposition(modelo)
+                elif metodo == "integral":
+                    resultado = integral_action(
+                        a,
+                        _parse_matriz(self.est_b.toPlainText()),
+                        _parse_matriz(self.est_c.toPlainText()),
+                        _parse_lista(self.est_polos.text()),
+                    )
                 else:
-                    b = _parse_matriz(self.est_b.toPlainText())
-                    ganancia = (ackermann_gain(a, b, polos) if metodo == "ackermann"
-                                else place_poles(a, b, polos))
+                    polos = _parse_lista(self.est_polos.text())
+                    if metodo == "observer":
+                        ganancia = observer_gain(
+                            a, _parse_matriz(self.est_c.toPlainText()), polos)
+                    else:
+                        b = _parse_matriz(self.est_b.toPlainText())
+                        ganancia = (ackermann_gain(a, b, polos) if metodo == "ackermann"
+                                    else place_poles(a, b, polos))
         except ControlError as exc:
             self.est_salida.setPlainText(_estado(exc.status) + ": " + str(exc))
             return
         except (InvalidOperation, ValueError, AttributeError) as exc:
             self.est_salida.setPlainText("INVALID: " + str(exc))
+            return
+
+        if metodo == "lineal":
+            self.ultimo_linealizacion = resultado
+            lineas = ["Linealización (jacobiano exacto) — " + resultado.detail]
+            if resultado.a:
+                lineas.append("A = " + "  ".join(
+                    "  ".join(str(v) for v in fila) for fila in resultado.a))
+                lineas.append("B = " + "  ".join(
+                    "  ".join(str(v) for v in fila) for fila in resultado.b))
+            else:
+                lineas.append("ganancia df/du = " + "  ".join(
+                    str(v) for v in resultado.b[0]))
+            lineas.append("f(x0, u0) = "
+                          + ", ".join(str(v) for v in resultado.values))
+            self.est_salida.setPlainText("\n".join(lineas))
+            return
+        if metodo == "kalman":
+            self.ultimo_kalman = resultado
+            dims = resultado.dimensions()
+            lineas = ["Descomposición de Kalman — " + resultado.detail]
+            lineas.append("dimensiones co/cu/uo/uu = " + " / ".join(
+                str(dims[clave]) for clave in ("co", "cu", "uo", "uu")))
+            for nombre, base in (("co", resultado.co), ("cu", resultado.cu),
+                                 ("uo", resultado.uo), ("uu", resultado.uu)):
+                if not base:
+                    continue
+                lineas.append(nombre + ":")
+                lineas.extend("  " + "  ".join(str(v) for v in vec) for vec in base)
+            lineas.append("A' =")
+            lineas.extend("  " + "  ".join(str(v) for v in fila) for fila in resultado.a)
+            lineas.append("B' =")
+            lineas.extend("  " + "  ".join(str(v) for v in fila) for fila in resultado.b)
+            lineas.append("C' =")
+            lineas.extend("  " + "  ".join(str(v) for v in fila) for fila in resultado.c)
+            self.est_salida.setPlainText("\n".join(lineas))
+            return
+        if metodo == "integral":
+            self.ultimo_integral = resultado
+            lineas = ["Acción integral (estado aumentado) — " + resultado.detail]
+            lineas.append("A' =")
+            lineas.extend("  " + "  ".join(str(v) for v in fila) for fila in resultado.a)
+            lineas.append("B' =")
+            lineas.extend("  " + "  ".join(str(v) for v in fila) for fila in resultado.b)
+            lineas.append("C' =")
+            lineas.extend("  " + "  ".join(str(v) for v in fila) for fila in resultado.c)
+            lineas.append("K (aumentada) = " + "  ".join(str(v) for v in resultado.k))
+            lineas.append("Kx = " + "  ".join(str(v) for v in resultado.kx)
+                          + " ; Ki = " + "  ".join(str(v) for v in resultado.ki))
+            self.est_salida.setPlainText("\n".join(lineas))
             return
 
         if metodo == "clasif":

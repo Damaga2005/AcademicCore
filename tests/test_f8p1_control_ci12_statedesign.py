@@ -152,6 +152,50 @@ class TestLyapunov:
 
 
 # --------------------------------------------------------------------------
+# CI-CT-11: integral action by augmented state
+# --------------------------------------------------------------------------
+
+class TestIntegralAction:
+    def test_golden_augmented_model(self):
+        res = SD.integral_action([[0, 1], [0, 0]], [[0], [1]], [[1, 0]],
+                                 [-1, -2, -3])
+        assert res.a == ((0, 1, 0), (0, 0, 0), (-1, 0, 0))
+        assert res.b == ((0,), (1,), (0,))
+        assert res.c == ((1, 0, 0),)
+        assert res.kx == (Decimal(11), Decimal(6))
+        assert res.ki == (Decimal(6),)
+        assert res.status == ControlStatus.COMPLETED
+
+    def test_closed_loop_poles_are_the_desired_ones(self):
+        res = SD.integral_action([[0, 1], [0, 0]], [[0], [1]], [[1, 0]],
+                                 [-1, -2, -3])
+        a_aug = [[res.a[i][j] for j in range(3)] for i in range(3)]
+        b_aug = [[res.b[i][0]] for i in range(3)]
+        k = res.k
+        cerrada = [[a_aug[i][j] - b_aug[i][0] * k[j] for j in range(3)]
+                   for i in range(3)]
+        eigs = _eig(cerrada, [[0], [0], [0]], [[1, 0, 0]])
+        assert _approx(eigs[0], Decimal(-3))
+        assert _approx(eigs[1], Decimal(-2))
+        assert _approx(eigs[2], Decimal(-1))
+
+    def test_rejects_wrong_pole_count(self):
+        with pytest.raises(ControlError) as exc:
+            SD.integral_action([[0, 1], [0, 0]], [[0], [1]], [[1, 0]], [-1, -2])
+        assert exc.value.status == ControlStatus.INVALID
+
+    def test_rejects_bad_c_shape(self):
+        with pytest.raises(ControlError):
+            SD.integral_action([[0, 1], [0, 0]], [[0], [1]], [[1], [1]], [-1, -2, -3])
+
+    def test_to_dict(self):
+        data = SD.integral_action([[0, 1], [0, 0]], [[0], [1]], [[1, 0]],
+                                  [-1, -2, -3]).to_dict()
+        assert data["ki"] == ["6"]
+        assert data["status"] == ControlStatus.COMPLETED.value
+
+
+# --------------------------------------------------------------------------
 # Exactness and public surface
 # --------------------------------------------------------------------------
 

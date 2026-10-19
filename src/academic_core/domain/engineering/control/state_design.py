@@ -288,6 +288,75 @@ def observer_gain(a: Sequence[Sequence[object]], c: Sequence[Sequence[object]],
 
 
 @dataclass(frozen=True)
+class IntegralAction:
+    """Integral action by augmented state: the augmented model and its gain.
+
+    ``a``/``b``/``c`` are the augmented matrices (the integral state is the
+    last one) and ``k`` the augmented feedback ``u = -k [x; xi]``.  ``kx`` and
+    ``ki`` are the same gain written in the usual control law
+    ``u = -kx x + ki xi`` (so ``ki`` carries the opposite sign of ``k[n]``).
+    """
+
+    a: tuple
+    b: tuple
+    c: tuple
+    k: tuple
+    kx: tuple
+    ki: tuple
+    status: ControlStatus = ControlStatus.COMPLETED
+    detail: str = ""
+
+    def to_dict(self) -> dict:
+        return {
+            "a": [[str(v) for v in fila] for fila in self.a],
+            "b": [[str(v) for v in fila] for fila in self.b],
+            "c": [[str(v) for v in fila] for fila in self.c],
+            "k": [str(v) for v in self.k],
+            "kx": [str(v) for v in self.kx],
+            "ki": [str(v) for v in self.ki],
+            "status": self.status.value,
+            "detail": self.detail,
+        }
+
+
+def integral_action(a: Sequence[Sequence[object]], b: Sequence[Sequence[object]],
+                    c: Sequence[Sequence[object]], poles: Sequence[object]) -> IntegralAction:
+    """Integral action by augmenting the state with the output integral.
+
+    The augmented model is ``z = [x; xi]`` with ``x_dot = A x + B u`` and
+    ``xi_dot = r - C x``, that is ``A_a = [[A, 0], [-C, 0]]`` and
+    ``B_a = [[B], [0]]``.  The gain is Ackermann's on the augmented pair, so
+    the desired poles include the integral one.  One pole per augmented state
+    is required and the augmented pair must be controllable.
+    """
+    matriz = _frac_matrix(a, "A")
+    entrada = _frac_matrix(b, "B")
+    salida = _frac_matrix(c, "C")
+    n = _check_pair(matriz, entrada)
+    if len(salida) != 1 or len(salida[0]) != n:
+        raise ControlError(ControlStatus.INVALID, "C must be 1 x n")
+    if isinstance(poles, (str, bytes)) or not isinstance(poles, (tuple, list, set)):
+        raise ControlError(ControlStatus.INVALID, "poles must be a sequence")
+    lista_polos = list(poles)
+    if len(lista_polos) != n + 1:
+        raise ControlError(ControlStatus.INVALID,
+                           "one desired pole per augmented state (n + 1) is required")
+    cero = Fraction(0)
+    a_aug = tuple(list(matriz[i]) + [cero] for i in range(n))
+    a_aug = a_aug + (tuple([-salida[0][j] for j in range(n)] + [cero]),)
+    b_aug = tuple([entrada[i][0]] for i in range(n)) + ((cero,),)
+    ganancia = ackermann_gain(a_aug, b_aug, lista_polos)
+    kx = ganancia[:n]
+    ki = -ganancia[n]
+    c_aug = (tuple(list(salida[0]) + [cero]),)
+    return IntegralAction(
+        a=_decimal_matrix(a_aug), b=_decimal_matrix(b_aug), c=_decimal_matrix(c_aug),
+        k=ganancia, kx=kx, ki=(ki,),
+        detail="augmented state [x; xi] with xi_dot = r - C x; "
+               "u = -Kx x + Ki xi")
+
+
+@dataclass(frozen=True)
 class LyapunovResult:
     """Solution of ``A^T P + P A = -Q`` with its Sylvester verdict."""
 

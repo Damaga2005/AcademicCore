@@ -54,6 +54,20 @@ from academic_core.domain.engineering.control.margins import (
     phase_crossover_bisection,
     phase_crossovers,
 )
+from academic_core.domain.engineering.control.kalman import (
+    KalmanDecomposition,
+    kalman_decomposition,
+)
+from academic_core.domain.engineering.control.nonlinear import (
+    Linearization,
+    RationalEquation,
+    linearize,
+    poly_from_coeffs,
+    poly_from_dict,
+    poly_from_matrix,
+    rational,
+    static_linearization,
+)
 from academic_core.domain.engineering.control.pid import (
     PIDController,
     PIDSimulation,
@@ -115,8 +129,10 @@ from academic_core.domain.engineering.control.stability import (
     routh_of_tf,
 )
 from academic_core.domain.engineering.control.state_design import (
+    IntegralAction,
     LyapunovResult,
     ackermann_gain,
+    integral_action,
     lyapunov,
     lyapunov_stability,
     observer_gain,
@@ -245,8 +261,20 @@ __all__ = [
     "phase_portrait",
     "PhasePortrait",
     "closed_loop_matrix",
+    "linearize",
+    "static_linearization",
+    "rational",
+    "Linearization",
+    "RationalEquation",
+    "poly_from_dict",
+    "poly_from_coeffs",
+    "poly_from_matrix",
+    "kalman_decomposition",
+    "KalmanDecomposition",
     "place_poles",
     "ackermann_gain",
+    "integral_action",
+    "IntegralAction",
     "observer_gain",
     "lyapunov",
     "lyapunov_stability",
