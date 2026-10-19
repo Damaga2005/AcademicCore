@@ -1,5 +1,15 @@
 # Changelog
 
+## 2026-10-19 — CI-12.2 ola 2: realimentación de estado, observador y Lyapunov
+
+Segunda ola de `CI-12.2` (§13.3.8, CI-CT-11/12). Exacto sobre `Fraction`, sin `float`.
+
+- **`control/state_design.py`** (nuevo): `place_poles(A, B, poles)` (igualación de coeficientes en
+  forma canónica controlable) y `ackermann_gain(A, B, poles)` (`K = e_n·𝒞⁻¹·φ_d(A)`), que coinciden;
+  ejemplo dorado → `K = [2 3]`. `observer_gain(A, C, poles)` por dualidad (`L = Kᵀ`). `lyapunov(A, Q)`
+  y `lyapunov_stability(A)` resuelven `AᵀP + PA = −Q` por Kronecker y deciden `P > 0` por Sylvester.
+- Pruebas: `tests/test_f8p1_control_ci12_statedesign.py` (17), sin regresiones en el motor `control/`.
+
 ## 2026-10-19 — CI-12.2 ola 1: compensadores de avance y retardo
 
 Primera ola de `CI-12.2` (control: compensación y PID). Aritmética exacta (`Decimal`), sin `float`.

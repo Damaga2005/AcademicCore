@@ -83,6 +83,14 @@ from academic_core.domain.engineering.control.stability import (
     routh_of_poly,
     routh_of_tf,
 )
+from academic_core.domain.engineering.control.state_design import (
+    LyapunovResult,
+    ackermann_gain,
+    lyapunov,
+    lyapunov_stability,
+    observer_gain,
+    place_poles,
+)
 from academic_core.domain.engineering.control.statespace import (
     StateSpace,
     ctrb_rank,
@@ -187,6 +195,12 @@ __all__ = [
     "ctrb_rank",
     "obsv_rank",
     "ss_eigenvalues",
+    "place_poles",
+    "ackermann_gain",
+    "observer_gain",
+    "lyapunov",
+    "lyapunov_stability",
+    "LyapunovResult",
     "decimal_exp",
     "decimal_ln",
     "step_response",

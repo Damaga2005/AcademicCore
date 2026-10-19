@@ -3,11 +3,11 @@
 > **Estado**: EN IMPLEMENTACIÓN ACTIVA — CI-0 completa (6/6), CI-1 hecha (motor DC),
 > CI-2 en curso (olas 1–16), CI-8 en curso (olas 1–4), CI-4 olas 1–13, CI-3 cerrada (olas 1–9) + TR-S-2 hecho (vista de bloques, olas 1–5),
 > CI-12.1 olas 1–4 + Nichols, error por perturbación y puente circuito->control (motor `control/`),
-> CI-12.2 ola 1 (compensadores de avance y retardo),
+> CI-12.2 olas 1–2 (compensadores de avance/retardo; Ackermann, observador y Lyapunov),
 > CI-5 (SPICE import/export y contraste opcional con ngspice).  
 > **Rama oficial**: `claude/circuits-continuacion`  
 > **Suite de pruebas**: 988/988 pruebas de circuitos (dominio, aplicación y UI) en verde (100 %),
-> más 188/188 pruebas del motor de control CI-12 (`tests/test_f8p1_control_ci12_*.py`)  
+> más 205/205 pruebas del motor de control CI-12 (`tests/test_f8p1_control_ci12_*.py`)  
 > **Referencia académica**: Grado en Ingeniería Electrónica de Telecomunicación (UPC):
 > CCE (Componentes y Circuitos Electrónicos), AC (Análisis de Circuitos), DE (Dispositivos
 > Electrónicos), PSPICE (Simulación y Análisis mediante PSPICE), CA (Circuitos Analógicos),
@@ -637,6 +637,18 @@ Caso verificado: `ω_n = 10`, `ζ = 0,5` → `M_p = 16,30 %`, `t_p = 0,363 s`, `
 - Un avance y un retardo se encadenan con `tf.series(lead.tf, lag.tf)`.
 - Pruebas: `tests/test_f8p1_control_ci12_compensators.py` (22).
 
+### 2.53 Realimentación de estado, observador y Lyapunov (`control/state_design.py` — CI-12.2, ola 2)
+
+- **`place_poles(A, B, poles)`** y **`ackermann_gain(A, B, poles)`** (→ `K`, 1×n): colocación de
+  polos por igualación de coeficientes (forma canónica controlable) y por la fórmula de Ackermann
+  `K = e_n·𝒞⁻¹·φ_d(A)`; ambos coinciden. Ejemplo dorado `A=[[0,1],[0,0]]`, `B=[0;1]`, polos
+  `−1,−2` → `K = [2 3]`. Exacto (`Fraction`), sin `float`.
+- **`observer_gain(A, C, poles)`** (→ `L`, n×1): observador por dualidad sobre `(Aᵀ, Cᵀ)`, `L = Kᵀ`.
+- **`lyapunov(A, Q)`** / **`lyapunov_stability(A)`** (→ `LyapunovResult`): resuelve `AᵀP + PA = −Q`
+  como sistema lineal en las entradas de `P` (Kronecker) y decide `P > 0` por Sylvester
+  (`A = [[0,1],[-2,-3]]`, `Q = I` → `P = [[5/4,1/4],[1/4,1/4]]`); caso singular declarado.
+- Pruebas: `tests/test_f8p1_control_ci12_statedesign.py` (17).
+
 ---
 
 ## 3. Los Motores Compartidos del Dominio (`mna/`, `ac/`, `thevenin/`, `rf/`, `control/`)
@@ -751,6 +763,8 @@ por las fases F8. Esta sección los resume; el detalle por función vive en cada
   exactos para las vistas coordinadas del §13.5).
 - **`statespace.py`**: `StateSpace`, `make_statespace`, `tf_to_ss`, `ss_to_tf`, `ctrb_rank`,
   `obsv_rank`, `ss_eigenvalues`.
+- **`state_design.py`**: `place_poles`, `ackermann_gain`, `observer_gain`, `lyapunov`,
+  `lyapunov_stability` (`LyapunovResult`) — realimentación de estado, observador y Lyapunov.
 - **`report.py`**: `ControlDocument`, `dumps`, `loads`, `compare`, `replay`.
 
 ### 3.7 Explicabilidad: `domain/execution/`
