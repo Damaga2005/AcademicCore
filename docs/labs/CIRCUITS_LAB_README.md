@@ -3,13 +3,13 @@
 > **Estado**: EN IMPLEMENTACIÓN ACTIVA — CI-0 completa (6/6), CI-1 hecha (motor DC),
 > CI-2 en curso (olas 1–16), CI-8 en curso (olas 1–4), CI-4 olas 1–13, CI-3 cerrada (olas 1–9) + TR-S-2 hecho (vista de bloques, olas 1–5),
 > CI-12.1 olas 1–4 + Nichols, error por perturbación y puente circuito->control (motor `control/`),
-> CI-12.2 olas 1–14 (compensadores; PID con curva de reacción, filtro derivativo, anti-windup y back-cálculo;
+> CI-12.2 olas 1–15 (compensadores; PID con curva de reacción, filtro derivativo, anti-windup y back-cálculo;
 > Ackermann/observador/Lyapunov; exponencial de matriz, ZOH y Tustin; errores y escalón discretos;
 > emparejamiento polo-cero con polos/ceros complejos; identificación por escalón y regresión ARX;
-> pestañas de discretización/PID/identificación con plano z y escalón discreto en la vista Control),
+> pestañas de compensación/discretización/PID/identificación con Bode del compensador, plano z y escalón discreto en la vista Control),
 > CI-5 (SPICE import/export y contraste opcional con ngspice).  
 > **Rama oficial**: `claude/circuits-continuacion`  
-> **Suite de pruebas**: 1008/1008 pruebas de circuitos (dominio, aplicación y UI) en verde (100 %),
+> **Suite de pruebas**: 1012/1012 pruebas de circuitos (dominio, aplicación y UI) en verde (100 %),
 > más 301/301 pruebas del motor de control CI-12 (`tests/test_f8p1_control_ci12_*.py`)  
 > **Referencia académica**: Grado en Ingeniería Electrónica de Telecomunicación (UPC):
 > CCE (Componentes y Circuitos Electrónicos), AC (Análisis de Circuitos), DE (Dispositivos
@@ -717,25 +717,35 @@ Caso verificado: `ω_n = 10`, `ζ = 0,5` → `M_p = 16,30 %`, `t_p = 0,363 s`, `
 
 ### 2.60 Discretización y PID en la vista Control (`ui/control.py` — CI-12.2, olas 11–12)
 
-- La página **`ControlPage`** pasa a tener cuatro pestañas: «Lugar de las raíces» (la clásica),
-  **«Discretización»** (ZOH/Tustin/MPZ del lazo `L(s) = K·N(s)/D(s)`, con `T` y `ω` de MPZ,
-  el veredicto de estabilidad `|z| < 1`, el **plano z** con el círculo unidad y el **escalón
-  discreto** de lazo cerrado), **«PID»** (curva de reacción Z-N, filtro derivativo `N` y
-  simulación del integrador con anti-windup condicional/back-cálculo/sin él) e **«Identificación»**
-  (§2.61). La UI **no recalcula nada**: muestra el resultado y el `ControlStatus` del motor.
+- La página **`ControlPage`** pasa a tener cinco pestañas: «Lugar de las raíces» (la clásica),
+  **«Compensación»** (§2.62), **«Discretización»** (ZOH/Tustin/MPZ del lazo `L(s) = K·N(s)/D(s)`,
+  con `T` y `ω` de MPZ, el veredicto de estabilidad `|z| < 1`, el **plano z** con el círculo unidad
+  y el **escalón discreto** de lazo cerrado), **«PID»** (curva de reacción Z-N, filtro derivativo
+  `N` y simulación del integrador con anti-windup condicional/back-cálculo/sin él) e
+  **«Identificación»** (§2.61). La UI **no recalcula nada**: muestra el resultado y el
+  `ControlStatus` del motor.
 - Función pura nueva `pinta_plano_z` (círculo unidad en coordenadas de datos); el escalón
   discreto reutiliza `pinta_escalon`.
-- Pruebas: `tests/test_circuits_ci12_disc_pid_ui.py` (20).
+- Pruebas: `tests/test_circuits_ci12_disc_pid_ui.py` (24).
 
 ### 2.61 Identificación en la vista Control (`ui/control.py` — CI-12.2, ola 14)
 
-- Cuarta pestaña **«Identificación»**: una tabla de dos columnas (`t y` para el escalón, `u y` para
+- Pestaña **«Identificación»**: una tabla de dos columnas (`t y` para el escalón, `u y` para
   ARX; separador espacio o `;`, decimales con `.`) y el motor identifica el modelo —
   `first_order_fit`/`second_order_fit` (con `A`, `t_s` y `T_f` opcional) o `arx_fit` (con `na`, `nb`,
   `dt`). Muestra los parámetros, `G(z)` y el equivalente continuo de 1.er orden.
 - Los campos se muestran/ocultan según el método y los datos inválidos se declaran con el número de
   línea (`_parse_pares`); la UI no recalcula.
-- Pruebas: `tests/test_circuits_ci12_disc_pid_ui.py` (20).
+- Pruebas: `tests/test_circuits_ci12_disc_pid_ui.py` (24).
+
+### 2.62 Compensación en la vista Control (`ui/control.py` — CI-12.2, ola 15)
+
+- Pestaña **«Compensación»**: el motor diseña el compensador de primer orden — **adelanto**
+  (`lead_compensator(φ_m, ω_m|T)`), **atraso** (`lag_compensator(β, T)`) o **adelanto + atraso**
+  (compuesto con `tf.series`). Muestra ceros, polos, `α`/`β`, `ω_m`, `|C(jω_m)|`, los pasos y el
+  `C(s)` resultante, y dibuja el **Bode del compensador** (`plots.bode_sweep`).
+- Los campos se muestran/ocultan según el método; la UI no recalcula.
+- Pruebas: `tests/test_circuits_ci12_disc_pid_ui.py` (24).
 
 ---
 

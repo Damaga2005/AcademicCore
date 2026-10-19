@@ -35,6 +35,9 @@ from PySide6.QtWidgets import (
 )
 
 from academic_core.domain.engineering.control import plots
+from academic_core.domain.engineering.control.compensators import (
+    lag_compensator, lead_compensator,
+)
 from academic_core.domain.engineering.control.discrete import (
     is_discrete_stable, matched_pole_zero, tustin, zoh,
 )
@@ -52,7 +55,9 @@ from academic_core.domain.engineering.control.stability import routh_of_tf
 from academic_core.domain.engineering.control.statespace import (
     make_statespace, ss_to_tf, tf_to_ss,
 )
-from academic_core.domain.engineering.control.tf import feedback, make_tf, tf_to_zpk
+from academic_core.domain.engineering.control.tf import (
+    feedback, make_tf, series, tf_to_zpk,
+)
 
 
 # --------------------------------------------------------------------------- #
@@ -581,9 +586,12 @@ class ControlPage(QWidget):
         self.ultimo_ajuste_pid = None
         self.ultimo_antiwindup = None
         self.ultimo_identificacion = None
+        self.ultimo_compensador = None
+        self.ultimo_compensador_tf = None
         self.ultimo_veredicto = ""
         self._construye()
         self.recompute()
+        self._actualizar_compensacion()
         self._actualizar_identificacion()
 
     # -- construcción -------------------------------------------------------
@@ -663,14 +671,16 @@ class ControlPage(QWidget):
         cuerpo.addWidget(self.panel_pasos, 2)
         self.panel_pasos.setVisible(False)
 
-        # La vista de control reúne cuatro pestañas: el lugar de las raíces (la
-        # vista clásica) y las vistas de dominio digital/PID/identificación, que
-        # muestran los resultados del motor tal cual (aquí no se recalcula nada).
+        # La vista de control reúne cinco pestañas: el lugar de las raíces (la
+        # vista clásica) y las vistas de compensación/dominio digital/PID/
+        # identificación, que muestran los resultados del motor tal cual (aquí
+        # no se recalcula nada).
         self.tabs = QTabWidget()
         self.tabs.setAccessibleName("Vistas de control")
         pagina_raices = QWidget()
         pagina_raices.setLayout(cuerpo)
         self.tabs.addTab(pagina_raices, "Lugar de las raíces")
+        self.tabs.addTab(self._tab_compensacion(), "Compensación")
         self.tabs.addTab(self._tab_discretizacion(), "Discretización")
         self.tabs.addTab(self._tab_pid(), "PID")
         self.tabs.addTab(self._tab_identificacion(), "Identificación")
@@ -685,6 +695,64 @@ class ControlPage(QWidget):
         self.slider.valueChanged.connect(self._slider_movido)
         self.slider.sliderReleased.connect(self.recompute)
         self.boton_pasos.toggled.connect(self._toggle_pasos)
+
+    # -- pestaña «Compensación» ---------------------------------------------
+    def _tab_compensacion(self) -> QWidget:
+        pagina = QWidget()
+        caja = QVBoxLayout(pagina)
+        caja.setContentsMargins(8, 8, 8, 8)
+        caja.setSpacing(8)
+
+        fila = QHBoxLayout()
+        fila.addWidget(QLabel("Compensador"))
+        self.comp_metodo = QComboBox()
+        self.comp_metodo.setAccessibleName("Tipo de compensador")
+        self.comp_metodo.addItem("Adelanto", "lead")
+        self.comp_metodo.addItem("Atraso", "lag")
+        self.comp_metodo.addItem("Adelanto + atraso", "serie")
+        fila.addWidget(self.comp_metodo)
+
+        self._campos_comp = {}
+
+        def _campo(clave, etiqueta, predeterminado, ancho=80):
+            lab = QLabel(etiqueta)
+            campo = QLineEdit(predeterminado)
+            campo.setAccessibleName("Compensación " + etiqueta)
+            campo.setMaximumWidth(ancho)
+            fila.addWidget(lab)
+            fila.addWidget(campo)
+            self._campos_comp[clave] = (lab, campo)
+            return campo
+
+        self.comp_phi = _campo("phi", "φ_m (°)", "45")
+        self.comp_wm = _campo("wm", "ω_m", "3")
+        self.comp_t_lead = _campo("t_lead", "T (adelanto)", "")
+        self.comp_beta = _campo("beta", "β", "10")
+        self.comp_t_lag = _campo("t_lag", "T (atraso)", "1")
+        fila.addStretch(1)
+        caja.addLayout(fila)
+
+        self.lienzo_comp = Lienzo()
+        self.lienzo_comp.setAccessibleName("Bode del compensador")
+        caja.addWidget(self.lienzo_comp, 3)
+
+        self.comp_salida = QTextEdit(readOnly=True)
+        self.comp_salida.setAccessibleName("Compensador diseñado")
+        self.comp_salida.setProperty("role", "mono")
+        caja.addWidget(self.comp_salida, 2)
+
+        nota = QLabel("Adelanto: φ_m con ω_m (o T); atraso: β > 1 y T > 0; en serie, "
+                      "C(s) = C_adelanto(s)·C_atraso(s). La curva es el Bode del "
+                      "compensador; el motor diseña y declara ceros, polos y pasos.")
+        nota.setWordWrap(True)
+        caja.addWidget(nota)
+
+        self.comp_metodo.currentIndexChanged.connect(
+            lambda _index: self._actualizar_compensacion())
+        for clave in ("phi", "wm", "t_lead", "beta", "t_lag"):
+            self._campos_comp[clave][1].editingFinished.connect(
+                self._actualizar_compensacion)
+        return pagina
 
     # -- pestaña «Discretización» ------------------------------------------
     def _tab_discretizacion(self) -> QWidget:
@@ -1094,6 +1162,88 @@ class ControlPage(QWidget):
         lineas.append("")
         lineas.append(self.ultimo_veredicto)
         self.panel_pasos.setPlainText("\n".join(lineas))
+
+    # -- pestaña «Compensación» ---------------------------------------------
+    def _actualizar_compensacion(self) -> None:
+        """Diseña el/los compensadores y dibuja su Bode (todo del motor)."""
+        self.ultimo_compensador = None
+        self.ultimo_compensador_tf = None
+        self.lienzo_comp.set_pintor(None)
+        metodo = self.comp_metodo.currentData()
+        visibles = {
+            "lead": ("phi", "wm", "t_lead"),
+            "lag": ("beta", "t_lag"),
+            "serie": ("phi", "wm", "t_lead", "beta", "t_lag"),
+        }[metodo]
+        for clave, (lab, campo) in self._campos_comp.items():
+            visible = clave in visibles
+            lab.setVisible(visible)
+            campo.setVisible(visible)
+
+        try:
+            disenos = []
+            if metodo in ("lead", "serie"):
+                phi = Decimal(self.comp_phi.text().strip())
+                wm_txt = self.comp_wm.text().strip()
+                t_txt = self.comp_t_lead.text().strip()
+                if wm_txt:
+                    disenos.append(lead_compensator(phi, omega_m=Decimal(wm_txt)))
+                elif t_txt:
+                    disenos.append(lead_compensator(phi, T=Decimal(t_txt)))
+                else:
+                    raise ControlError(ControlStatus.INVALID,
+                                       "ω_m o T (adelanto) requerido")
+            if metodo in ("lag", "serie"):
+                disenos.append(lag_compensator(Decimal(self.comp_beta.text().strip()),
+                                               Decimal(self.comp_t_lag.text().strip())))
+        except ControlError as exc:
+            self.comp_salida.setPlainText(_estado(exc.status) + ": " + str(exc))
+            return
+        except (InvalidOperation, ValueError, AttributeError):
+            self.comp_salida.setPlainText(
+                "INVALID: φ_m, ω_m, T, β deben ser números")
+            return
+
+        total = disenos[0].tf
+        for diseno in disenos[1:]:
+            total = series(total, diseno.tf)
+        self.ultimo_compensador = disenos
+        self.ultimo_compensador_tf = total
+
+        lineas = []
+        for diseno in disenos:
+            titulo = "Adelanto" if diseno.kind == "lead" else "Atraso"
+            if diseno.detail:
+                titulo += " — " + diseno.detail
+            lineas.append(titulo)
+            lineas.append("  cero = " + str(diseno.zero) + " ; polo = " + str(diseno.pole)
+                          + " ; T = " + str(diseno.T))
+            if diseno.alpha is not None:
+                lineas.append("  α = " + str(diseno.alpha) + " ; φ_m = " + str(diseno.phi_m_deg)
+                              + "° ; ω_m = " + str(diseno.omega_m)
+                              + " ; |C(jω_m)| = " + str(diseno.gain_at_m))
+            if diseno.beta is not None:
+                lineas.append("  β = " + str(diseno.beta))
+            lineas.extend("  " + paso for paso in diseno.pasos)
+        if len(disenos) > 1:
+            lineas.append("C(s) en serie = C_adelanto(s)·C_atraso(s)")
+        lineas.append("num(C) = " + "  ".join(str(c) for c in total.num.coeffs))
+        lineas.append("den(C) = " + "  ".join(str(c) for c in total.den.coeffs))
+        self.comp_salida.setPlainText("\n".join(lineas))
+
+        try:
+            bode = plots.bode_sweep(total)
+        except ControlError as exc:
+            lineas.append("bode: " + _estado(exc.status) + ": " + str(exc))
+            self.comp_salida.setPlainText("\n".join(lineas))
+            return
+        if bode.status == ControlStatus.COMPLETED:
+
+            def pintar_bode_comp(painter, rect, _b=bode):
+                pinta_bode(painter, rect, omega=_b.omega,
+                           magnitud_db=_b.magnitud_db, fase_deg=_b.fase_deg)
+
+            self.lienzo_comp.set_pintor(pintar_bode_comp)
 
     # -- pestaña «Discretización» ------------------------------------------
     def _actualizar_discretizacion(self, lazo=None) -> None:

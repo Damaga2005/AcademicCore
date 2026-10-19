@@ -1,4 +1,4 @@
-# Gate: CI-12.2 olas 1–14 — Compensadores, PID (reacción/filtro/anti-windup/back-cálculo), estado/Lyapunov, discretización (ZOH/Tustin/MPZ complejo), errores discretos, MPZ, identificación (escalón y ARX) y vistas UI de discretización/PID/identificación (plano z y escalón discreto)
+# Gate: CI-12.2 olas 1–15 — Compensadores, PID (reacción/filtro/anti-windup/back-cálculo), estado/Lyapunov, discretización (ZOH/Tustin/MPZ complejo), errores discretos, MPZ, identificación (escalón y ARX) y vistas UI de compensación/discretización/PID/identificación (plano z y escalón discreto)
 
 Fecha: 2026-10-19 · Spec: `docs/labs/CIRCUITS_LAB.md` §13.3.7 (CI-CT-08/09),
 §13.3.8 (CI-CT-10/11/12), §13.3.9 (CI-CT-13/14), §21.2.2 (CI-12.2) · Código:
@@ -18,6 +18,7 @@ cuadrados exactos). Ola 9: MPZ con polos/ceros complejos. Ola 10: anti-windup po
 back-calculation. Ola 11: pestañas «Discretización» y «PID» en la vista Control.
 Ola 12: plano z y escalón discreto en la pestaña «Discretización». Ola 13: corrección
 de `ArxFit.discrete_tf` (CI-CT-14). Ola 14: pestaña «Identificación» en la vista Control.
+Ola 15: pestaña «Compensación» (diseño de adelanto/atraso/serie y su Bode).
 Todo con aritmética exacta (`Fraction`/`Decimal`).
 
 ## 1. Veredicto
@@ -383,7 +384,7 @@ Dorado: `na = 2, nb = 1` con `(a = 0.5, 0.2)`, `b = 0.3` → `num = (0.3, 0)`,
 
 ## 20. Ola 14 — pestaña «Identificación» en la vista Control
 
-Código: `src/academic_core/ui/control.py` (cuarta pestaña). Entrada de datos de dos
+Código: `src/academic_core/ui/control.py` (pestaña «Identificación»). Entrada de datos de dos
 columnas (`t y` para escalón, `u y` para ARX), y el motor identifica el modelo:
 `first_order_fit`/`second_order_fit` (con `A`, `t_s`, `T_f` opcional) o `arx_fit`
 (con `na`, `nb`, `dt`); muestra parámetros, `G(z)` y el equivalente continuo de 1.er
@@ -397,11 +398,32 @@ orden. La UI no recalcula; los datos inválidos se declaran con la línea.
 | ARX recupera los coeficientes exactos y muestra `G(z)` | ✅ | idem |
 | Los campos se muestran/ocultan según el método | ✅ | idem |
 | Datos no numéricos o con pocas muestras → `INVALID` | ✅ | idem |
-| Cuarta pestaña «Identificación» | ✅ | idem |
+| Pestaña «Identificación» | ✅ | idem |
 
 **5 pruebas nuevas** (20 en total): `tests/test_circuits_ci12_disc_pid_ui.py`, 20/20 en verde.
 
-## 21. Pruebas (CI-12.2 olas 1–14)
+## 21. Ola 15 — pestaña «Compensación» en la vista Control (CI-CT-08)
+
+Código: `src/academic_core/ui/control.py` (segunda pestaña). El motor diseña el
+compensador de primer orden: **adelanto** (`lead_compensator(φ_m, ω_m|T)`),
+**atraso** (`lag_compensator(β, T)`) o **adelanto + atraso** (compuesto con
+`tf.series`). Muestra ceros, polos, `α`/`β`, `ω_m` y `|C(jω_m)|`, los pasos y el
+`C(s)` resultante, y dibuja el **Bode del compensador** (`plots.bode_sweep`). Los
+campos se muestran/ocultan según el método; la UI no recalcula.
+
+### Veredicto
+
+| Criterio | Estado | Cómo se comprueba |
+|---|---|---|
+| El adelanto coincide con el dominio (TF, cero, polo, `α`) | ✅ | `test_circuits_ci12_disc_pid_ui.py` |
+| El atraso usa `β`; la serie es `C_adelanto(s)·C_atraso(s)` | ✅ | idem |
+| Bode del compensador dibujado | ✅ | idem |
+| Los campos se muestran/ocultan según el método | ✅ | idem |
+| Adelanto sin `ω_m` ni `T`, o número inválido → `INVALID` | ✅ | idem |
+
+**4 pruebas nuevas** (24 en total): `tests/test_circuits_ci12_disc_pid_ui.py`, 24/24 en verde.
+
+## 22. Pruebas (CI-12.2 olas 1–15)
 
 `tests/test_f8p1_control_ci12_compensators.py` (22), `…_statedesign.py` (17),
 `…_discrete.py` (19), `…_discrete_analysis.py` (21), `…_mpz.py` (13),
@@ -409,5 +431,5 @@ orden. La UI no recalcula; los datos inválidos se declaran con la línea.
 **135/135** (0 fallos, 0 errores, 0 skips). Sin regresiones: `test_f8p1_control.py`
 (51/51), Routh/Jury y el resto del motor `control/` siguen verdes (motor CI-12:
 **301/301**). UI: `test_circuits_ci12_ola5_ui.py` (20) y
-`test_circuits_ci12_disc_pid_ui.py` (20) en verde, más `test_circuits_ci12_control_ui.py`
+`test_circuits_ci12_disc_pid_ui.py` (24) en verde, más `test_circuits_ci12_control_ui.py`
 (3) del panel de ingeniería.

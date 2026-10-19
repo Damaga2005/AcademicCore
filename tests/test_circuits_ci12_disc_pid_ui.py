@@ -38,12 +38,13 @@ def pagina(qtbot):
 
 
 # ---------------------------------------------------------------------------
-# Estructura: cuatro pestañas
+# Estructura: cinco pestañas
 # ---------------------------------------------------------------------------
 
-def test_cuatro_pestanas(pagina):
+def test_cinco_pestanas(pagina):
     nombres = [pagina.tabs.tabText(i) for i in range(pagina.tabs.count())]
-    assert nombres == ["Lugar de las raíces", "Discretización", "PID", "Identificación"]
+    assert nombres == ["Lugar de las raíces", "Compensación", "Discretización",
+                       "PID", "Identificación"]
 
 
 # ---------------------------------------------------------------------------
@@ -152,6 +153,78 @@ def test_el_deslizador_de_k_mueve_la_discretizacion(pagina):
 
 
 # ---------------------------------------------------------------------------
+# Compensación: el diseño del motor y su Bode
+# ---------------------------------------------------------------------------
+
+def test_compensacion_adelanto_coincide_con_el_dominio(pagina):
+    from academic_core.domain.engineering.control.compensators import lead_compensator
+
+    esperado = lead_compensator(D("45"), omega_m=D("3"))
+    disenos = pagina.ultimo_compensador
+    assert disenos is not None and len(disenos) == 1
+    assert disenos[0].kind == "lead"
+    assert disenos[0].tf.num.coeffs == esperado.tf.num.coeffs
+    assert disenos[0].tf.den.coeffs == esperado.tf.den.coeffs
+    assert disenos[0].alpha == esperado.alpha
+    assert pagina.ultimo_compensador_tf.num.coeffs == esperado.tf.num.coeffs
+    texto = pagina.comp_salida.toPlainText()
+    assert "Adelanto" in texto and "α =" in texto
+    assert pagina.lienzo_comp.pintor() is not None
+
+
+def test_compensacion_atraso_y_serie(pagina):
+    from academic_core.domain.engineering.control.compensators import (
+        lag_compensator, lead_compensator,
+    )
+    from academic_core.domain.engineering.control.tf import series
+
+    pagina.comp_metodo.setCurrentIndex(1)          # Atraso
+    pagina.comp_metodo.currentIndexChanged.emit(1)
+    assert [d.kind for d in pagina.ultimo_compensador] == ["lag"]
+    assert pagina.ultimo_compensador[0].beta == D("10")
+
+    pagina.comp_metodo.setCurrentIndex(2)          # Adelanto + atraso
+    pagina.comp_metodo.currentIndexChanged.emit(2)
+    assert [d.kind for d in pagina.ultimo_compensador] == ["lead", "lag"]
+    esperado = series(lead_compensator(D("45"), omega_m=D("3")).tf,
+                      lag_compensator(D("10"), D("1")).tf)
+    assert pagina.ultimo_compensador_tf.num.coeffs == esperado.num.coeffs
+    assert pagina.ultimo_compensador_tf.den.coeffs == esperado.den.coeffs
+    assert "serie" in pagina.comp_salida.toPlainText()
+
+
+def test_compensacion_campos_por_metodo(pagina):
+    indice = next(i for i in range(pagina.tabs.count())
+                  if pagina.tabs.tabText(i) == "Compensación")
+    pagina.tabs.setCurrentIndex(indice)
+    assert pagina.comp_phi.isVisibleTo(pagina)
+    assert not pagina.comp_beta.isVisibleTo(pagina)
+    pagina.comp_metodo.setCurrentIndex(1)          # Atraso
+    pagina.comp_metodo.currentIndexChanged.emit(1)
+    assert not pagina.comp_phi.isVisibleTo(pagina)
+    assert pagina.comp_beta.isVisibleTo(pagina)
+    pagina.comp_metodo.setCurrentIndex(2)          # Serie
+    pagina.comp_metodo.currentIndexChanged.emit(2)
+    assert pagina.comp_phi.isVisibleTo(pagina)
+    assert pagina.comp_beta.isVisibleTo(pagina)
+
+
+def test_compensacion_invalida_se_declara(pagina):
+    pagina.comp_wm.setText("")
+    pagina.comp_t_lead.setText("")
+    pagina.comp_wm.editingFinished.emit()
+    assert pagina.ultimo_compensador is None
+    assert pagina.lienzo_comp.pintor() is None
+    assert "invalid" in pagina.comp_salida.toPlainText().lower()
+
+    pagina.comp_wm.setText("3")
+    pagina.comp_phi.setText("oops")
+    pagina.comp_phi.editingFinished.emit()
+    assert pagina.ultimo_compensador is None
+    assert "invalid" in pagina.comp_salida.toPlainText().lower()
+
+
+# ---------------------------------------------------------------------------
 # PID: ajuste, filtro y anti-windup
 # ---------------------------------------------------------------------------
 
@@ -256,7 +329,9 @@ def test_identificacion_arx_recupera_coeficientes(pagina):
 
 
 def test_identificacion_campos_por_metodo(pagina):
-    pagina.tabs.setCurrentIndex(3)               # pestaña «Identificación»
+    indice = next(i for i in range(pagina.tabs.count())
+                  if pagina.tabs.tabText(i) == "Identificación")
+    pagina.tabs.setCurrentIndex(indice)
     assert pagina.id_caja_escalon.isVisibleTo(pagina)
     assert not pagina.id_caja_arx.isVisibleTo(pagina)
     pagina.id_metodo.setCurrentIndex(2)

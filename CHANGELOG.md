@@ -1,5 +1,16 @@
 # Changelog
 
+## 2026-10-19 — CI-12.2 ola 15: pestaña «Compensación» en la vista Control (CI-CT-08)
+
+Decimoquinta ola de `CI-12.2` (`ui/control.py`).
+
+- Segunda pestaña **«Compensación»**: el motor diseña el compensador de primer orden —
+  **adelanto** (`lead_compensator(φ_m, ω_m|T)`), **atraso** (`lag_compensator(β, T)`) o
+  **adelanto + atraso** (compuesto con `tf.series`). Muestra ceros, polos, `α`/`β`, `ω_m`,
+  `|C(jω_m)|`, los pasos y el `C(s)` resultante, y dibuja el **Bode del compensador**
+  (`plots.bode_sweep`). Los campos se muestran/ocultan según el método; la UI no recalcula.
+- Pruebas: `tests/test_circuits_ci12_disc_pid_ui.py` (24, +4), sin regresiones.
+
 ## 2026-10-19 — CI-12.2 ola 14: pestaña «Identificación» en la vista Control
 
 Decimocuarta ola de `CI-12.2` (`ui/control.py`).
