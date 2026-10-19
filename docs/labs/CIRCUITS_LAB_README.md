@@ -3,15 +3,15 @@
 > **Estado**: EN IMPLEMENTACIÓN ACTIVA — CI-0 completa (6/6), CI-1 hecha (motor DC),
 > CI-2 en curso (olas 1–16), CI-8 en curso (olas 1–4), CI-4 olas 1–13, CI-3 cerrada (olas 1–9) + TR-S-2 hecho (vista de bloques, olas 1–5),
 > CI-12.1 olas 1–4 + Nichols, error por perturbación y puente circuito->control (motor `control/`),
-> CI-12.2 olas 1–18 (compensadores; PID con curva de reacción, filtro derivativo, anti-windup y back-cálculo;
-> Ackermann/observador/Lyapunov (con fix de la cascada de `place_poles`); clasificación del origen y matrices 𝒞/𝒪;
+> CI-12.2 olas 1–19 (compensadores; PID con curva de reacción, filtro derivativo, anti-windup y back-cálculo;
+> Ackermann/observador/Lyapunov (con fix de la cascada de `place_poles`); clasificación del origen, matrices 𝒞/𝒪 y plano de fases;
 > exponencial de matriz, ZOH y Tustin; errores y escalón discretos; emparejamiento polo-cero con polos/ceros complejos;
 > identificación por escalón y regresión ARX;
 > pestañas de compensación/estado/discretización/PID/identificación con Bode del compensador, plano z, escalón discreto y error en régimen permanente en la vista Control),
 > CI-5 (SPICE import/export y contraste opcional con ngspice).  
 > **Rama oficial**: `claude/circuits-continuacion`  
-> **Suite de pruebas**: 1022/1022 pruebas de circuitos (dominio, aplicación y UI) en verde (100 %),
-> más 320/320 pruebas del motor de control CI-12 (`tests/test_f8p1_control_ci12_*.py`)  
+> **Suite de pruebas**: 1024/1024 pruebas de circuitos (dominio, aplicación y UI) en verde (100 %),
+> más 328/328 pruebas del motor de control CI-12 (`tests/test_f8p1_control_ci12_*.py`)  
 > **Referencia académica**: Grado en Ingeniería Electrónica de Telecomunicación (UPC):
 > CCE (Componentes y Circuitos Electrónicos), AC (Análisis de Circuitos), DE (Dispositivos
 > Electrónicos), PSPICE (Simulación y Análisis mediante PSPICE), CA (Circuitos Analógicos),
@@ -728,7 +728,7 @@ Caso verificado: `ω_n = 10`, `ζ = 0,5` → `M_p = 16,30 %`, `t_p = 0,363 s`, `
   `ControlStatus` del motor.
 - Función pura nueva `pinta_plano_z` (círculo unidad en coordenadas de datos); el escalón
   discreto reutiliza `pinta_escalon`.
-- Pruebas: `tests/test_circuits_ci12_disc_pid_ui.py` (34).
+- Pruebas: `tests/test_circuits_ci12_disc_pid_ui.py` (36).
 
 ### 2.61 Identificación en la vista Control (`ui/control.py` — CI-12.2, ola 14)
 
@@ -738,7 +738,7 @@ Caso verificado: `ω_n = 10`, `ζ = 0,5` → `M_p = 16,30 %`, `t_p = 0,363 s`, `
   `dt`). Muestra los parámetros, `G(z)` y el equivalente continuo de 1.er orden.
 - Los campos se muestran/ocultan según el método y los datos inválidos se declaran con el número de
   línea (`_parse_pares`); la UI no recalcula.
-- Pruebas: `tests/test_circuits_ci12_disc_pid_ui.py` (34).
+- Pruebas: `tests/test_circuits_ci12_disc_pid_ui.py` (36).
 
 ### 2.62 Compensación en la vista Control (`ui/control.py` — CI-12.2, ola 15)
 
@@ -747,9 +747,9 @@ Caso verificado: `ω_n = 10`, `ζ = 0,5` → `M_p = 16,30 %`, `t_p = 0,363 s`, `
   (compuesto con `tf.series`). Muestra ceros, polos, `α`/`β`, `ω_m`, `|C(jω_m)|`, los pasos y el
   `C(s)` resultante, y dibuja el **Bode del compensador** (`plots.bode_sweep`).
 - Los campos se muestran/ocultan según el método; la UI no recalcula.
-- Pruebas: `tests/test_circuits_ci12_disc_pid_ui.py` (34).
+- Pruebas: `tests/test_circuits_ci12_disc_pid_ui.py` (36).
 
-### 2.63 Estado en la vista Control (`ui/control.py` — CI-12.2, olas 16 y 18)
+### 2.63 Estado en la vista Control (`ui/control.py` — CI-12.2, olas 16, 18 y 19)
 
 - Pestaña **«Estado»**: matrices `A` (n×n), `B` (n×1), `C` (1×n) y `Q` (n×n) más los polos
   deseados, y el motor resuelve **colocación de polos por coeficientes** (`place_poles`),
@@ -759,12 +759,15 @@ Caso verificado: `ω_n = 10`, `ζ = 0,5` → `M_p = 16,30 %`, `t_p = 0,363 s`, `
   foco, centro, caso degenerado) con las matrices 𝒞 y 𝒪 y sus rangos
   (`controllability_matrix`/`observability_matrix`). El parser de matrices es `_parse_matriz`
   (filas por salto de línea o `;`).
+- **Plano de fases**: el método «Clasificación y controlabilidad» pinta las trayectorias de
+  `ẋ = A x` que integra el motor con RK4 exacto (`phase_portrait`), y con el campo opcional
+  «K (opcional)» superpone la trayectoria del lazo cerrado `A − B·K` (`closed_loop_matrix`).
 - **Corrección**: `place_poles` ignoraba la cascada de coeficientes de la base alcanzable, así que
   solo coincidía con Ackermann cuando `A` ya estaba en esa base; con `A = [[0,1],[−2,−3]]` y polos
   `−4, −5` devolvía `K = (36, 6)` en vez de `(18, 6)`. Ahora ambos métodos coinciden.
-- Pruebas: `tests/test_circuits_ci12_disc_pid_ui.py` (34),
+- Pruebas: `tests/test_circuits_ci12_disc_pid_ui.py` (36),
   `tests/test_f8p1_control_ci12_statedesign.py` (20) y
-  `tests/test_f8p1_control_ci12_classification.py` (16).
+  `tests/test_f8p1_control_ci12_classification.py` (24).
 
 ---
 
@@ -880,7 +883,8 @@ por las fases F8. Esta sección los resume; el detalle por función vive en cada
   exactos para las vistas coordinadas del §13.5).
 - **`statespace.py`**: `StateSpace`, `make_statespace`, `tf_to_ss`, `ss_to_tf`, `ctrb_rank`,
   `obsv_rank`, `ss_eigenvalues`, `controllability_matrix`, `observability_matrix`,
-  `classify_eigenvalues` (`EigenClassification`: nodo, silla, foco, centro o caso degenerado).
+  `classify_eigenvalues` (`EigenClassification`: nodo, silla, foco, centro o caso degenerado),
+  `phase_portrait` (`PhasePortrait`: RK4 exacto del plano de fases) y `closed_loop_matrix` (`A − B·K`).
 - **`state_design.py`**: `place_poles`, `ackermann_gain`, `observer_gain`, `lyapunov`,
   `lyapunov_stability` (`LyapunovResult`) — realimentación de estado, observador y Lyapunov.
 - **`discrete.py`**: `matrix_exponential`, `zoh` (`ZohDiscretization`), `tustin` (`TustinResult`),

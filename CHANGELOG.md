@@ -1,5 +1,19 @@
 # Changelog
 
+## 2026-10-19 — CI-12.2 ola 19: plano de fases y matriz de lazo cerrado (CI-CT-12)
+
+Decimonovena ola de `CI-12.2` (`control/statespace.py` y `ui/control.py`).
+
+- `phase_portrait(ss, t_end, steps, seeds)` → `PhasePortrait`: integra `ẋ = A x` con **RK4 en
+  aritmética exacta** (`Decimal`, sin `float`) y devuelve las trayectorias del plano de fases. Solo
+  acepta sistemas de **dos estados** (si no, `INVALID`); una trayectoria que sale del recuadro
+  (`PHASE_LIMIT`) se corta y se declara como divergencia.
+- `closed_loop_matrix(a, b, k)` → `A − B·K` (matriz de lazo cerrado, exacta).
+- La pestaña **«Estado»** pinta el plano de fases (ejes, origen y trayectorias) y, con el campo
+  opcional «K (opcional)», superpone la trayectoria del lazo cerrado.
+- Pruebas: `tests/test_f8p1_control_ci12_classification.py` (24, +8) y
+  `tests/test_circuits_ci12_disc_pid_ui.py` (36, +2), sin regresiones.
+
 ## 2026-10-19 — CI-12.2 ola 18: clasificación del origen y matrices 𝒞/𝒪 (CI-CT-12)
 
 Decimoctava ola de `CI-12.2` (`control/statespace.py` y `ui/control.py`).

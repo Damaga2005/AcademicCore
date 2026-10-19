@@ -1,4 +1,4 @@
-# Gate: CI-12.2 olas 1–18 — Compensadores, PID (reacción/filtro/anti-windup/back-cálculo), estado/Lyapunov, discretización (ZOH/Tustin/MPZ complejo), errores discretos, MPZ, identificación (escalón y ARX) y vistas UI de compensación/estado/discretización/PID/identificación (plano z, escalón discreto, error en régimen permanente y clasificación del origen)
+# Gate: CI-12.2 olas 1–19 — Compensadores, PID (reacción/filtro/anti-windup/back-cálculo), estado/Lyapunov, discretización (ZOH/Tustin/MPZ complejo), errores discretos, MPZ, identificación (escalón y ARX) y vistas UI de compensación/estado/discretización/PID/identificación (plano z, escalón discreto, error en régimen permanente, clasificación del origen y plano de fases)
 
 Fecha: 2026-10-19 · Spec: `docs/labs/CIRCUITS_LAB.md` §13.3.7 (CI-CT-08/09),
 §13.3.8 (CI-CT-10/11/12), §13.3.9 (CI-CT-13/14), §21.2.2 (CI-12.2) · Código:
@@ -23,7 +23,8 @@ Ola 16: corrección de `place_poles` (cascada de coeficientes) y pestaña «Esta
 (olos, observador y Lyapunov). Ola 17: error en régimen permanente discreto
 (escalón/rampa/parábola) en la pestaña «Discretización». Ola 18: clasificación
 del origen (nodo/silla/foco/centro) y matrices 𝒞/𝒪 explícitas, en el motor y
-en la pestaña «Estado».
+en la pestaña «Estado». Ola 19: plano de fases (RK4 exacto) y matriz de lazo
+cerrado `A − B·K`.
 Todo con aritmética exacta (`Fraction`/`Decimal`).
 
 ## 1. Veredicto
@@ -506,13 +507,42 @@ motor solo tenía los rangos. Ahora:
 **16 pruebas nuevas**: `tests/test_f8p1_control_ci12_classification.py`, 16/16 en verde.
 **2 pruebas nuevas** (34 en total): `tests/test_circuits_ci12_disc_pid_ui.py`, 34/34 en verde.
 
-## 26. Pruebas (CI-12.2 olas 1–18)
+## 26. Ola 19 — plano de fases y matriz de lazo cerrado (CI-CT-12)
+
+Código: `src/academic_core/domain/engineering/control/statespace.py` y
+`src/academic_core/ui/control.py`. El spec §13.3.8 pide el **plano de fases** junto
+a la clasificación. Ahora:
+
+* `phase_portrait(ss, t_end, steps, seeds)` → `PhasePortrait`: integra `ẋ = A x`
+  con **RK4 en aritmética exacta** (`Decimal`, sin `float`) y devuelve las
+  trayectorias del plano de fases; solo se acepta un sistema de **dos estados**
+  (si no, `INVALID`) y una trayectoria que sale del recuadro (`PHASE_LIMIT`) se
+  corta y se declara como divergencia.
+* `closed_loop_matrix(a, b, k)` → `A − B·K` (matriz de lazo cerrado, exacta).
+* La pestaña **«Estado»»** pinta el plano de fases (ejes, origen y trayectorias);
+  con el campo opcional «K (opcional)» superpone la trayectoria del lazo cerrado.
+
+### Veredicto
+
+| Criterio | Estado | Cómo se comprueba |
+|---|---|---|
+| La trayectoria de un nodo decae al origen | ✅ | `test_f8p1_control_ci12_classification.py` |
+| Un centro conserva el radio (RK4) | ✅ | idem |
+| Una silla divergente se declara | ✅ | idem |
+| Un sistema de tres estados se declara `INVALID` | ✅ | idem |
+| `A − B·K` exacto | ✅ | idem |
+| El plano de fases se pinta y coincide con el motor | ✅ | `test_circuits_ci12_disc_pid_ui.py` |
+
+**8 pruebas nuevas** (24 en total): `tests/test_f8p1_control_ci12_classification.py`, 24/24 en verde.
+**2 pruebas nuevas** (36 en total): `tests/test_circuits_ci12_disc_pid_ui.py`, 36/36 en verde.
+
+## 27. Pruebas (CI-12.2 olas 1–19)
 
 `tests/test_f8p1_control_ci12_compensators.py` (22), `…_statedesign.py` (20),
 `…_discrete.py` (19), `…_discrete_analysis.py` (21), `…_mpz.py` (13),
 `…_identification.py` (14), `…_arx.py` (10), `…_pid_reaction.py` (19) y
-`…_classification.py` (16). Verde: **154/154** (0 fallos, 0 errores, 0 skips).
+`…_classification.py` (24). Verde: **162/162** (0 fallos, 0 errores, 0 skips).
 Sin regresiones: `test_f8p1_control.py` (51/51), Routh/Jury y el resto del motor
-`control/` siguen verdes (motor CI-12: **320/320**). UI:
-`test_circuits_ci12_ola5_ui.py` (20) y `test_circuits_ci12_disc_pid_ui.py` (34)
+`control/` siguen verdes (motor CI-12: **328/328**). UI:
+`test_circuits_ci12_ola5_ui.py` (20) y `test_circuits_ci12_disc_pid_ui.py` (36)
 en verde, más `test_circuits_ci12_control_ui.py` (3) del panel de ingeniería.

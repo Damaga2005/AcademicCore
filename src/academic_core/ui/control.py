@@ -66,8 +66,9 @@ from academic_core.domain.engineering.control.state_design import (
     ackermann_gain, lyapunov, lyapunov_stability, observer_gain, place_poles,
 )
 from academic_core.domain.engineering.control.statespace import (
-    EIGEN_TOL, classify_eigenvalues, controllability_matrix, ctrb_rank,
-    make_statespace, observability_matrix, obsv_rank, ss_to_tf, tf_to_ss,
+    EIGEN_TOL, classify_eigenvalues, closed_loop_matrix, controllability_matrix,
+    ctrb_rank, make_statespace, observability_matrix, obsv_rank, phase_portrait,
+    ss_to_tf, tf_to_ss,
 )
 from academic_core.domain.engineering.control.tf import (
     feedback, make_tf, series, tf_to_zpk,
@@ -410,6 +411,39 @@ def pinta_plano_z(painter, rect, *, polos=(), ceros=(), titulo="plano z"):
 
 
 # --------------------------------------------------------------------------- #
+# 1c) Plano de fases (trayectorias de un sistema de dos estados)
+# --------------------------------------------------------------------------- #
+
+def pinta_plano_fases(painter, rect, *, trayectorias=(), titulo="plano de fases"):
+    """Pinta el plano de fases: ejes, origen y las trayectorias.
+
+    Cada trayectoria es una secuencia de pares ``(x1, x2)`` del dominio; aquí
+    solo se convierten a píxeles (la aritmética de la imagen es de UI).
+    """
+    if painter is None:
+        return
+    puntos = []
+    for trayectoria in trayectorias or ():
+        for par in trayectoria:
+            puntos.append((float(par[0]), float(par[1])))
+    if not puntos:
+        return
+    xmin, xmax = _rango([p[0] for p in puntos], extra=(0.0,))
+    ymin, ymax = _rango([p[1] for p in puntos], extra=(0.0,))
+
+    _marco(painter, rect, xmin, xmax, ymin, ymax, rejilla=False)
+    for indice, trayectoria in enumerate(trayectorias or ()):
+        pixeles = [(float(par[0]), float(par[1])) for par in trayectoria]
+        if len(pixeles) < 2:
+            continue
+        _linea(painter, rect, xmin, xmax, ymin, ymax, pixeles,
+               _CURVA if indice == 0 else _REFERENCIA, 1.3)
+    px, py = mapea(rect, xmin, xmax, ymin, ymax, 0.0, 0.0)
+    _cruz(painter, px, py, 4.0, _POLO)
+    _texto(painter, rect.left() + 46.0, rect.top() + 12.0, titulo, _TEXTO, 9.0)
+
+
+# --------------------------------------------------------------------------- #
 # 2) Respuesta al escalón
 # --------------------------------------------------------------------------- #
 
@@ -665,6 +699,7 @@ class ControlPage(QWidget):
         self.ultimo_ganancia = None
         self.ultimo_liapunov = None
         self.ultimo_clasificacion = None
+        self.ultimo_retrato = None
         self.ultimo_veredicto = ""
         self._construye()
         self.recompute()
@@ -880,7 +915,12 @@ class ControlPage(QWidget):
         self.est_b = _campo_estado(0, 2, "B", "0\n1")
         self.est_c = _campo_estado(1, 0, "C", "1 0")
         self.est_q = _campo_estado(1, 2, "Q", "1 0\n0 1")
+        self.est_k = _campo_estado(2, 0, "K (opcional)", "")
         caja.addLayout(rejilla)
+
+        self.lienzo_fases = Lienzo()
+        self.lienzo_fases.setAccessibleName("Plano de fases")
+        caja.addWidget(self.lienzo_fases, 2)
 
         self.est_salida = QTextEdit(readOnly=True)
         self.est_salida.setAccessibleName("Diseño de estado (resultado)")
@@ -897,7 +937,7 @@ class ControlPage(QWidget):
         self.est_metodo.currentIndexChanged.connect(
             lambda _index: self._actualizar_estado())
         self.est_polos.editingFinished.connect(self._actualizar_estado)
-        for etiqueta in ("A", "B", "C", "Q"):
+        for etiqueta in ("A", "B", "C", "Q", "K (opcional)"):
             self._campos_estado[etiqueta][1].textChanged.connect(
                 self._actualizar_estado)
         return pagina
@@ -1409,18 +1449,21 @@ class ControlPage(QWidget):
         self.ultimo_ganancia = None
         self.ultimo_liapunov = None
         self.ultimo_clasificacion = None
+        self.ultimo_retrato = None
         metodo = self.est_metodo.currentData()
         visibles = {
             "place": ("A", "B"),
             "ackermann": ("A", "B"),
             "observer": ("A", "C"),
             "lyapunov": ("A", "Q"),
-            "clasif": ("A", "B", "C"),
+            "clasif": ("A", "B", "C", "K (opcional)"),
         }[metodo]
         for etiqueta, (lab, campo) in self._campos_estado.items():
             visible = etiqueta in visibles
             lab.setVisible(visible)
             campo.setVisible(visible)
+        self.lienzo_fases.setVisible(metodo == "clasif")
+        self.lienzo_fases.set_pintor(None)
         usa_polos = metodo in ("place", "ackermann", "observer")
         self.est_polos.setVisible(usa_polos)
         self.est_polos_label.setVisible(usa_polos)
@@ -1474,6 +1517,29 @@ class ControlPage(QWidget):
                           + " de " + str(n))
             lineas.extend("  " + "  ".join(str(v) for v in fila)
                           for fila in observability_matrix(modelo))
+            # Plano de fases: trayectoria de A y, si se da K, la del lazo cerrado.
+            try:
+                retrato = phase_portrait(modelo, t_end=Decimal("10"), steps=160)
+                self.ultimo_retrato = retrato
+                trazos = list(retrato.trajectories)
+                k_txt = self.est_k.toPlainText().strip()
+                if k_txt:
+                    k = _parse_lista(k_txt)
+                    a_cerrado = closed_loop_matrix(
+                        a, _parse_matriz(self.est_b.toPlainText()), k)
+                    cerrado = make_statespace(
+                        a_cerrado, _parse_matriz(self.est_b.toPlainText()),
+                        _parse_matriz(self.est_c.toPlainText()), [[0]])
+                    retrato_cerrado = phase_portrait(cerrado, t_end=Decimal("10"),
+                                                    steps=160)
+                    self.ultimo_retrato = retrato_cerrado
+                    trazos = list(retrato_cerrado.trajectories) + trazos
+                    lineas.append("lazo cerrado: K = " + "  ".join(str(v) for v in k))
+                lineas.append("plano de fases: " + retrato.kind)
+                self.lienzo_fases.set_pintor(
+                    lambda p, r, _t=trazos: pinta_plano_fases(p, r, trayectorias=_t))
+            except ControlError as exc:
+                lineas.append("plano de fases: " + _estado(exc.status) + ": " + str(exc))
         elif metodo == "lyapunov":
             self.ultimo_liapunov = resultado
             lineas = ["Lyapunov A^T P + P A = -Q"]

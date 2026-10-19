@@ -25,6 +25,9 @@ from academic_core.domain.engineering.math import DecimalComplex, make_context
 #: Tolerance below which a real or imaginary part counts as zero.
 EIGEN_TOL = Decimal("1e-18")
 
+#: Half-side of the box where a phase-plane trajectory is stopped.
+PHASE_LIMIT = Decimal("1e4")
+
 
 def _req_matrix(values: Sequence[Sequence[object]], label: str) -> tuple:
     if not isinstance(values, (tuple, list)) or len(values) == 0:
@@ -339,6 +342,134 @@ def obsv_rank(ss: StateSpace) -> int:
     if not isinstance(ss, StateSpace):
         raise ControlError(ControlStatus.INVALID, "obsv needs a StateSpace")
     return _fraction_rank(_obsv_rows(ss))
+
+
+@dataclass(frozen=True)
+class PhasePortrait:
+    """Phase-plane trajectories of a real two-state LTI system.
+
+    ``trajectories`` is a tuple of trajectories; each one is a tuple of
+    ``(x1, x2)`` Decimal pairs, ordered in time.
+    """
+
+    trajectories: tuple
+    kind: str
+    stable: bool
+    detail: str = ""
+    status: ControlStatus = ControlStatus.COMPLETED
+
+    def to_dict(self) -> dict:
+        return {
+            "trajectories": [[[str(x), str(y)] for (x, y) in traj]
+                             for traj in self.trajectories],
+            "kind": self.kind,
+            "stable": self.stable,
+            "detail": self.detail,
+            "status": self.status.value,
+        }
+
+
+def closed_loop_matrix(a: Sequence[Sequence[object]], b: Sequence[Sequence[object]],
+                       k: Sequence[object]) -> tuple:
+    """``A - B K`` as Decimal rows (the closed-loop state matrix)."""
+    matriz = _req_matrix(a, "A")
+    entrada = _req_matrix(b, "B")
+    n = len(matriz)
+    if len(entrada) != n or any(len(row) != 1 for row in entrada):
+        raise ControlError(ControlStatus.INVALID, "B must be n x 1")
+    if isinstance(k, (str, bytes)) or not isinstance(k, (tuple, list)):
+        raise ControlError(ControlStatus.INVALID, "K must be a sequence")
+    if len(k) != n:
+        raise ControlError(ControlStatus.INVALID, "K must have n entries")
+    ctx = make_context()
+    fila_k = []
+    for item in k:
+        if isinstance(item, bool):
+            raise ControlError(ControlStatus.INVALID, "K rejects bool")
+        if isinstance(item, Decimal):
+            fila_k.append(item)
+        elif isinstance(item, int):
+            fila_k.append(Decimal(item))
+        elif isinstance(item, str):
+            try:
+                fila_k.append(Decimal(item.strip()))
+            except Exception as exc:
+                raise ControlError(ControlStatus.INVALID, "K bad string") from exc
+        else:
+            raise ControlError(ControlStatus.INVALID, "K entries must be Decimal/int/str")
+    return tuple(tuple(ctx.subtract(matriz[i][j], ctx.multiply(entrada[i][0], fila_k[j]))
+                       for j in range(n)) for i in range(n))
+
+
+def _phase_step(a: tuple, x: tuple, h: Decimal, ctx) -> tuple:
+    """One RK4 step of ``x_dot = A x`` (Decimal, exact arithmetic)."""
+    def _ax(vec: tuple) -> tuple:
+        return tuple(ctx.add(sum(ctx.multiply(a[i][j], vec[j]) for j in range(len(vec))),
+                             Decimal(0)) for i in range(len(a)))
+
+    half = ctx.divide(h, Decimal(2))
+    sixth = ctx.divide(h, Decimal(6))
+    k1 = _ax(x)
+    k2 = _ax(tuple(ctx.add(x[i], ctx.multiply(half, k1[i])) for i in range(len(x))))
+    k3 = _ax(tuple(ctx.add(x[i], ctx.multiply(half, k2[i])) for i in range(len(x))))
+    k4 = _ax(tuple(ctx.add(x[i], ctx.multiply(h, k3[i])) for i in range(len(x))))
+    return tuple(ctx.add(x[i], ctx.multiply(sixth, ctx.add(
+        ctx.add(k1[i], ctx.multiply(Decimal(2), k2[i])),
+        ctx.add(ctx.multiply(Decimal(2), k3[i]), k4[i])))) for i in range(len(x)))
+
+
+def phase_portrait(ss: StateSpace, t_end: object = Decimal("10"), steps: int = 200,
+                   seeds: object = None) -> PhasePortrait:
+    """Phase-plane trajectories of ``x_dot = A x`` (RK4, exact arithmetic).
+
+    Only a two-state system has a phase plane; anything else is declared
+    ``INVALID``. The integration stops for a trajectory that leaves a box of
+    ``PHASE_LIMIT`` (a saddle diverges) and that is reported in the detail.
+    """
+    if not isinstance(ss, StateSpace):
+        raise ControlError(ControlStatus.INVALID, "phase portrait needs a StateSpace")
+    if ss.order != 2:
+        raise ControlError(ControlStatus.INVALID, "phase plane needs two states")
+    if isinstance(steps, bool) or not isinstance(steps, int) or steps < 1:
+        raise ControlError(ControlStatus.INVALID, "steps must be a positive int")
+    ctx = make_context()
+    try:
+        span = Decimal(t_end) if not isinstance(t_end, Decimal) else t_end
+    except Exception as exc:
+        raise ControlError(ControlStatus.INVALID, "t_end bad numeric string") from exc
+    if not span.is_finite() or span <= 0:
+        raise ControlError(ControlStatus.INVALID, "t_end must be positive")
+    if seeds is None:
+        semillas = ((Decimal(1), Decimal(0)), (Decimal(0), Decimal(1)),
+                    (Decimal(-1), Decimal(0)), (Decimal(0), Decimal(-1)))
+    else:
+        semillas = []
+        for par in seeds:
+            if not isinstance(par, (tuple, list)) or len(par) != 2:
+                raise ControlError(ControlStatus.INVALID, "seeds must be pairs")
+            semillas.append((Decimal(par[0]), Decimal(par[1])))
+        if not semillas:
+            raise ControlError(ControlStatus.INVALID, "seeds must not be empty")
+    h = ctx.divide(span, Decimal(steps))
+    limite = PHASE_LIMIT
+    trayectorias = []
+    divergidas = 0
+    for semilla in semillas:
+        x = semilla
+        puntos = [x]
+        for _ in range(steps):
+            x = _phase_step(ss.a, x, h, ctx)
+            puntos.append(x)
+            if max(abs(x[0]), abs(x[1])) > limite:
+                divergidas += 1
+                break
+        trayectorias.append(tuple(puntos))
+    clasificacion = classify_eigenvalues(ss)
+    detalle = clasificacion.detail
+    if divergidas:
+        detalle += "; " + str(divergidas) + " trayectoria(s) fuera del recuadro (divergencia)"
+    return PhasePortrait(trajectories=tuple(trayectorias), kind=clasificacion.kind,
+                         stable=clasificacion.stable, detail=detalle)
 
 
 def ss_eigenvalues(ss: StateSpace) -> tuple:

@@ -377,6 +377,38 @@ def test_estado_clasificacion_cambia_con_A(pagina):
     assert pagina.ultimo_clasificacion.kind == "foco"
 
 
+def test_estado_plano_de_fases_se_pinta(pagina):
+    from PySide6.QtCore import QRectF
+    from PySide6.QtGui import QPainter, QPixmap
+    from academic_core.domain.engineering.control.statespace import (
+        make_statespace, phase_portrait,
+    )
+
+    pagina.est_metodo.setCurrentIndex(4)          # Clasificación
+    pagina.est_metodo.currentIndexChanged.emit(4)
+    retrato = pagina.ultimo_retrato
+    assert retrato is not None
+    assert retrato.kind == "nodo"
+    assert pagina.lienzo_fases.pintor() is not None
+    pm = QPixmap(260, 200)
+    g = QPainter(pm)
+    pagina.lienzo_fases.pintor()(g, QRectF(0, 0, 260, 200))
+    g.end()
+    # El retrato mostrado es el del motor.
+    esperado = phase_portrait(make_statespace(
+        [[D(0), D(1)], [D(-2), D(-3)]], [[D(0)], [D(1)]], [[D(1), D(0)]],
+        [[D(0)]]))
+    assert retrato.kind == esperado.kind
+    assert len(retrato.trajectories) == len(esperado.trajectories)
+
+
+def test_estado_plano_de_fases_solo_en_clasificacion(pagina):
+    pagina.est_metodo.setCurrentIndex(0)          # Colocar polos
+    pagina.est_metodo.currentIndexChanged.emit(0)
+    assert pagina.lienzo_fases.pintor() is None
+    assert not pagina.lienzo_fases.isVisibleTo(pagina)
+
+
 # ---------------------------------------------------------------------------
 # PID: ajuste, filtro y anti-windup
 # ---------------------------------------------------------------------------

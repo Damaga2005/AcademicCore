@@ -136,6 +136,74 @@ class TestMatrices:
 
 
 # --------------------------------------------------------------------------
+# CI-CT-12: plano de fases y matriz de lazo cerrado
+# --------------------------------------------------------------------------
+
+class TestPhasePortrait:
+    def test_node_trajectory_decays(self):
+        ss = _ss(A_NODE, B, C)
+        retrato = SSP.phase_portrait(ss, t_end=D("8"), steps=200)
+        assert retrato.kind == "nodo"
+        assert len(retrato.trajectories) == 4
+        inicio = retrato.trajectories[0][0]
+        final = retrato.trajectories[0][-1]
+        norma_inicio = inicio[0] ** 2 + inicio[1] ** 2
+        norma_final = final[0] ** 2 + final[1] ** 2
+        assert norma_final < norma_inicio / 10000
+
+    def test_centre_keeps_the_radius(self):
+        ss = _ss(A_CENTRE, B, C)
+        retrato = SSP.phase_portrait(ss, t_end=D("6"), steps=200)
+        assert retrato.kind == "centro"
+        radio2 = [(x ** 2 + y ** 2) for (x, y) in retrato.trajectories[0]]
+        for valor in radio2:
+            assert abs(valor - radio2[0]) < D("1e-6")
+
+    def test_saddle_is_reported_as_diverging(self):
+        ss = _ss(A_SADDLE, B, C)
+        retrato = SSP.phase_portrait(ss, t_end=D("30"), steps=200)
+        assert retrato.kind == "silla"
+        assert "divergencia" in retrato.detail
+
+    def test_rejects_three_states(self):
+        ss = SSP.make_statespace(
+            ((D(0), D(1), D(0)), (D(0), D(0), D(1)), (D(-1), D(-2), D(-3))),
+            ((D(0),), (D(0),), (D(1),)),
+            ((D(1), D(0), D(0)),),
+            ((D(0),),),
+        )
+        with pytest.raises(ControlError) as exc:
+            SSP.phase_portrait(ss)
+        assert exc.value.status == ControlStatus.INVALID
+
+    def test_rejects_bad_steps(self):
+        with pytest.raises(ControlError):
+            SSP.phase_portrait(_ss(A_NODE, B, C), steps=0)
+
+    def test_to_dict(self):
+        data = SSP.phase_portrait(_ss(A_NODE, B, C), t_end=D("2"), steps=20).to_dict()
+        assert data["kind"] == "nodo"
+        assert len(data["trajectories"]) == 4
+        assert len(data["trajectories"][0]) == 21
+
+
+class TestClosedLoopMatrix:
+    def test_closed_loop_matrix(self):
+        a = ((D(0), D(1)), (D(-2), D(-3)))
+        b = ((D(0),), (D(1),))
+        assert SSP.closed_loop_matrix(a, b, (D(2), D(3))) == (
+            (D(0), D(1)), (D(-4), D(-6)))
+
+    def test_rejects_wrong_sizes(self):
+        with pytest.raises(ControlError):
+            SSP.closed_loop_matrix(((D(0), D(1)), (D(-2), D(-3))),
+                                   ((D(0),), (D(1),)), (D(2),))
+        with pytest.raises(ControlError):
+            SSP.closed_loop_matrix(((D(0), D(1)), (D(-2), D(-3))),
+                                   ((D(0), D(1)),), (D(2), D(3)))
+
+
+# --------------------------------------------------------------------------
 # Exactness and public surface
 # --------------------------------------------------------------------------
 
@@ -166,3 +234,6 @@ class TestExports:
         assert CT.controllability_matrix is SSP.controllability_matrix
         assert CT.observability_matrix is SSP.observability_matrix
         assert CT.EigenClassification is SSP.EigenClassification
+        assert CT.phase_portrait is SSP.phase_portrait
+        assert CT.PhasePortrait is SSP.PhasePortrait
+        assert CT.closed_loop_matrix is SSP.closed_loop_matrix
