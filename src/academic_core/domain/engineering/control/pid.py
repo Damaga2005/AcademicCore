@@ -366,6 +366,8 @@ class PIDSimulation:
     unsaturated: tuple
     integral: tuple
     saturated: tuple
+    mode: str = "conditional"
+    tracking_time: Decimal | None = None
     detail: str = ""
 
     def to_dict(self) -> dict:
@@ -377,6 +379,8 @@ class PIDSimulation:
             "u_min": "" if self.u_min is None else str(self.u_min),
             "u_max": "" if self.u_max is None else str(self.u_max),
             "anti_windup": self.anti_windup,
+            "mode": self.mode,
+            "tracking_time": "" if self.tracking_time is None else str(self.tracking_time),
             "output": [str(v) for v in self.output],
             "unsaturated": [str(v) for v in self.unsaturated],
             "saturated": list(self.saturated),
@@ -385,15 +389,23 @@ class PIDSimulation:
 
 def simulate_pid(errors, kp: object, ki: object, kd: object, dt: object,
                  u_min: object | None = None, u_max: object | None = None,
-                 anti_windup: bool = False) -> PIDSimulation:
+                 anti_windup: bool = False, mode: str = "conditional",
+                 tracking_time: object | None = None) -> PIDSimulation:
     """Clamped-integration PID update: shows windup and how anti-windup avoids it.
 
     The derivative is a backward difference of the error; the integral
-    accumulates ``ki e dt`` and is **frozen** (conditional integration) when the
-    actuator is saturated and the error pushes further into saturation.
+    accumulates ``ki e dt``. With ``anti_windup = True`` there are two schemes:
+
+    * ``mode = "conditional"`` — the integrator is **frozen** when the actuator
+      is saturated and the error pushes further into saturation;
+    * ``mode = "backcalc"`` — the integral is corrected by
+      ``(dt/Tt) (u_sat - u_raw)``, pulling the raw command back towards the
+      saturated value (``tracking_time = Tt`` required, ``Tt > 0``).
     """
     if not isinstance(errors, (tuple, list)) or len(errors) == 0:
         raise ControlError(ControlStatus.INVALID, "errors must be a non-empty sequence")
+    if mode not in ("conditional", "backcalc"):
+        raise ControlError(ControlStatus.INVALID, "mode in {conditional, backcalc} required")
     seq = tuple(_req_decimal(e, "errors") for e in errors)
     p = _req_decimal(kp, "Kp")
     i = _req_decimal(ki, "Ki")
@@ -405,6 +417,13 @@ def simulate_pid(errors, kp: object, ki: object, kd: object, dt: object,
     hi = None if u_max is None else _req_decimal(u_max, "u_max")
     if lo is not None and hi is not None and lo > hi:
         raise ControlError(ControlStatus.INVALID, "u_min <= u_max required")
+    tracking = None
+    if anti_windup and mode == "backcalc":
+        if tracking_time is None:
+            raise ControlError(ControlStatus.INVALID, "backcalc needs tracking_time")
+        tracking = _req_decimal(tracking_time, "tracking_time")
+        if tracking <= 0:
+            raise ControlError(ControlStatus.INVALID, "tracking_time > 0 required")
     ctx = make_context()
 
     def clamp(value: Decimal) -> Decimal:
@@ -427,9 +446,14 @@ def simulate_pid(errors, kp: object, ki: object, kd: object, dt: object,
         raw = ctx.add(ctx.add(ctx.multiply(p, error), candidate),
                       ctx.multiply(d, derivative))
         clamped = clamp(raw)
-        if anti_windup and clamped != raw and ctx.multiply(
-                ctx.subtract(raw, clamped), error) > 0:
-            committed = integral
+        if not anti_windup:
+            committed = candidate
+        elif mode == "backcalc":
+            correction = ctx.multiply(
+                ctx.divide(step, tracking), ctx.subtract(clamped, raw))
+            committed = ctx.add(candidate, correction)
+        elif clamped != raw and ctx.multiply(ctx.subtract(raw, clamped), error) > 0:
+            committed = integral            # conditional integration: freeze
         else:
             committed = candidate
         output.append(clamped)
@@ -438,10 +462,16 @@ def simulate_pid(errors, kp: object, ki: object, kd: object, dt: object,
         saturated.append(clamped != raw)
         integral = committed
         prev = error
-    detail = ("conditional integration (freeze when saturated and the error pushes "
-              "further into saturation)" if anti_windup else "plain integrator (winds up)")
+    if not anti_windup:
+        detail = "plain integrator (winds up)"
+    elif mode == "backcalc":
+        detail = "back-calculation with tracking time Tt = " + str(tracking)
+    else:
+        detail = ("conditional integration (freeze when saturated and the error "
+                  "pushes further into saturation)")
     return PIDSimulation(
         kp=p, ki=i, kd=d, dt=step, u_min=lo, u_max=hi, anti_windup=anti_windup,
+        mode=mode, tracking_time=tracking,
         output=tuple(output), unsaturated=tuple(unsaturated),
         integral=tuple(integral_seq), saturated=tuple(saturated), detail=detail,
     )

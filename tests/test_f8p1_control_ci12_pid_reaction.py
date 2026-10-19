@@ -136,6 +136,48 @@ class TestAntiWindup:
             P.simulate_pid([D(1)], D(1), D(1), D(0), D(1), u_min=D(1), u_max=D(-1))
 
 
+class TestAntiWindupBackCalculation:
+    def test_backcalc_bounds_the_integrator(self):
+        sim = P.simulate_pid([D(1)] * 12, D(1), D(1), D(0), D(1),
+                             u_min=D(-10), u_max=D(10), anti_windup=True,
+                             mode="backcalc", tracking_time=D(2))
+        assert sim.mode == "backcalc"
+        assert sim.tracking_time == D(2)
+        # Not windup: it converges to a finite fixed point (below the plain 12).
+        assert sim.integral[-1] < D(12)
+        assert sim.integral[-1] > sim.integral[8]
+        # Successive corrections halve (Tt = 2, dt = 1): 9 -> 9.5 -> 9.75 -> 9.875.
+        assert sim.integral[8] == D(9)
+        assert sim.integral[9] == D("9.5")
+        assert sim.integral[10] == D("9.75")
+        assert sim.integral[11] == D("9.875")
+
+    def test_backcalc_vs_conditional_vs_none(self):
+        args = ([D(1)] * 12, D(1), D(1), D(0), D(1))
+        kwargs = dict(u_min=D(-10), u_max=D(10))
+        none = P.simulate_pid(*args, **kwargs)
+        cond = P.simulate_pid(*args, anti_windup=True, **kwargs)
+        back = P.simulate_pid(*args, anti_windup=True, mode="backcalc",
+                              tracking_time=D(1), **kwargs)
+        assert none.integral[-1] == D(12)          # winds up
+        assert cond.integral[-1] == D(9)           # frozen
+        assert back.integral[-1] == D(9)           # Tt = Ti = Kp/Ki balances here
+
+    def test_backcalc_rejects_bad_tracking(self):
+        with pytest.raises(ControlError) as exc:
+            P.simulate_pid([D(1)], D(1), D(1), D(0), D(1), anti_windup=True,
+                           mode="backcalc")
+        assert exc.value.status == ControlStatus.INVALID
+        with pytest.raises(ControlError):
+            P.simulate_pid([D(1)], D(1), D(1), D(0), D(1), anti_windup=True,
+                           mode="backcalc", tracking_time=D(0))
+
+    def test_rejects_unknown_mode(self):
+        with pytest.raises(ControlError) as exc:
+            P.simulate_pid([D(1)], D(1), D(1), D(0), D(1), mode="nope")
+        assert exc.value.status == ControlStatus.INVALID
+
+
 # --------------------------------------------------------------------------
 # Exactness and public surface
 # --------------------------------------------------------------------------
