@@ -80,6 +80,49 @@ def test_parcial_2020_p4_barretes_coure_seccio_variable():
     assert res.grafica is not None
 
 
+def test_parcial_2020_p2_cilindre_potencial_delta_v():
+    """Parcial 15-04-2020 P2: Cilindro con rho uniforme. Delta_V = V(2R) - V(R/2) por Gauss y cuadratura."""
+    R = 0.04
+    rho = 2.0e-6
+    res = calcular({
+        "operacion": "densitat_volum_no_uniforme_esfera_cilindre",
+        "entrada": {
+            "geometria": "cilindre",
+            "n": 0,
+            "rho_0": rho,
+            "R2": R,
+            "delta_v_punts": [R / 2.0, 2.0 * R],
+        },
+    })
+    assert res.ok
+    assert res.sello.verdict == "verificado"
+    v = res.valores
+    factor = (rho * (R**2)) / (2.0 * 8.8541878128e-12)
+    delta_v_teor = -factor * (math.log(2.0) + 3.0 / 8.0)
+    assert math.isclose(v["delta_V_V"], delta_v_teor, rel_tol=1e-3)
+    assert math.isclose(v["delta_V_V"], -193.02, rel_tol=1e-2)
+
+
+def test_parcial_2020_p3_condensador_separacio():
+    """Parcial 15-04-2020 P3: Condensador conectado a Delta_V que se separa a 3d/2."""
+    res = calcular({
+        "operacion": "energia_densitat_i_forca_condensador",
+        "entrada": {
+            "area": 0.01,
+            "d0": 0.002,
+            "d_final": 0.003,  # 3/2 d0
+            "v0": 100.0,
+            "regimen": "bateria_connectada",
+        },
+    })
+    assert res.ok
+    assert res.sello.verdict == "verificado"
+    v = res.valores
+    assert math.isclose(v["factor_c"], 2.0 / 3.0, rel_tol=1e-5)
+    assert math.isclose(v["delta_u_ratio"], -1.0 / 3.0, rel_tol=1e-5)
+    assert math.isclose(v["factor_area_mantener_U"], 1.5, rel_tol=1e-5)
+
+
 def test_parcial_2022_p1_triangle_forces_i_energia():
     """Parcial 04-04-2022 P1: 3 cargas q, q, 2q en triángulo equilátero."""
     res = calcular({
@@ -240,14 +283,118 @@ def test_parcial_2025_p3_placa_conductora_intermitja():
     assert math.isclose(v_c["Q_final_C"], 2.0 * v_a["Q_final_C"], rel_tol=1e-5)
 
 
+def test_parcial_2024_p1_dos_varetes_ortogonals():
+    """Parcial 05-04-2024 P1: Dos varillas L=4cm con lambda=2uC/m en ejes x e y. Campo y fuerza en (2,2) cm."""
+    L = 0.04
+    lam = 2.0e-6
+    q_prova = 3.0e-9
+    res = calcular({
+        "operacion": "distribucio_lineal_no_uniforme_arc_varetes",
+        "entrada": {
+            "mode": "segments",
+            "segmentos": [
+                {"p1": [0.0, 0.0, 0.0], "p2": [L, 0.0, 0.0], "lambda": lam},
+                {"p1": [0.0, 0.0, 0.0], "p2": [0.0, L, 0.0], "lambda": lam},
+            ],
+            "punto_evaluacion": [L / 2.0, L / 2.0, 0.0],
+            "carga_prueba_q": q_prova,
+        },
+    })
+    assert res.ok
+    assert res.sello.verdict == "verificado"
+    v = res.valores
+    # En (L/2, L/2), la varilla del eje x crea Ey y la del eje y crea Ex
+    assert math.isclose(v["Ex_total_V_m"], 1.27e6, rel_tol=1e-2)
+    assert math.isclose(v["Ey_total_V_m"], 1.27e6, rel_tol=1e-2)
+    assert math.isclose(v["Fx_total_N"], 3.81e-3, rel_tol=1e-2)
+    assert math.isclose(v["Fy_total_N"], 3.81e-3, rel_tol=1e-2)
+
+
+def test_parcial_2025_p2_potencial_cub_gauss():
+    """Parcial 09-04-2025 P2: Potencial V(x,y,z) = -3x^3 - 2y - 2z. Flujo en cubo de lado a."""
+    a = 0.10
+    res = calcular({
+        "operacion": "potencial_polinomic_i_flux_cub",
+        "entrada": {
+            "coeficientes": {"x3": -3.0, "y": -2.0, "z": -2.0},
+            "a": a,
+        },
+    })
+    assert res.ok
+    assert res.sello.verdict == "verificado"
+    v = res.valores
+    phi_teor = 9.0 * (a**4)
+    assert math.isclose(v["flujo_total_gauss"], phi_teor, rel_tol=1e-4)
+    assert math.isclose(v["carga_encerrada_Q_C"], 8.8541878128e-12 * phi_teor, rel_tol=1e-2)
+
+
 def test_final_2021_p1_semicercle_uniforme():
     """Final 03-06-2021 P1: Semicírculo uniforme R=4cm, Q=10nC."""
-    # Ey = -2 k Q / (pi R^2), Vo = k Q / R = 2250 V
-    k = 1.0 / (4.0 * math.pi * 8.8541878128e-12)
-    v_teor = (k * 10.0e-9) / 0.04  # ~2247 V (2250 V con K=9e9)
-    assert math.isclose(v_teor, 2250.0, rel_tol=1e-2)
-    e_teor = (2.0 * k * 10.0e-9) / (math.pi * 0.04**2)  # ~3.58e4 V/m
-    assert math.isclose(e_teor, 35.8e3, rel_tol=1e-2)
+    R = 0.04
+    Q = 10.0e-9
+    res = calcular({
+        "operacion": "distribucio_lineal_no_uniforme_arc_varetes",
+        "entrada": {
+            "mode": "arc_uniform",
+            "R": R,
+            "Q": Q,
+            "angle_total_rad": math.pi,
+        },
+    })
+    assert res.ok
+    assert res.sello.verdict == "verificado"
+    v = res.valores
+    assert math.isclose(v["potencial_centre_V"], 2250.0, rel_tol=1e-2)
+    assert math.isclose(v["modul_E_total_V_m"], 35.8e3, rel_tol=1e-2)
+
+
+def test_final_2021_p2_closca_exterior_terra():
+    """Final 03-06-2021 P2: Esfera R1=2cm, R2=5cm, R3=6cm, Q1=10nC, closca a terra."""
+    res = calcular({
+        "operacion": "esferes_conductores_closca_connexio_terra",
+        "entrada": {
+            "R1": 0.02,
+            "R2": 0.05,
+            "R3": 0.06,
+            "Q1": 10.0e-9,
+            "Q2": 0.0,
+            "accio": "terra_exterior",
+        },
+    })
+    assert res.ok
+    v = res.valores
+    # V(R1) = k * Q1 * (1/R1 - 1/R2) = 2700 V, V(R2) = 0 V
+    assert math.isclose(v["V1_nou_terra_V"], 2700.0, rel_tol=1e-2)
+    assert math.isclose(v["V2_nou_terra_V"], 0.0, abs_tol=1e-5)
+    # U = 1/2 Q1 V1 = 13.5 uJ (13 uJ al manuscrit)
+    assert math.isclose(v["energia_nou_terra_J"] * 1e6, 13.5, rel_tol=1e-2)
+
+
+def test_final_2021_p4_solenoide_bobina_mutua():
+    """Final 03-06-2021 P4: Solenoide R1, l, N1 y bobina R2>>R1, N2. M21 = mu0*N1*N2*pi*R1^2 / l."""
+    mu0 = 4.0 * math.pi * 1e-7
+    R1 = 0.02
+    l_sol = 0.50
+    N1 = 500
+    N2 = 50
+    m_teor = (mu0 * N1 * N2 * math.pi * (R1**2)) / l_sol
+    assert m_teor > 0
+    # Comprobación con calculadora de inductancia mutua
+    res = calcular({
+        "operacion": "solenoide_amb_espira_giratoria_acoblament",
+        "entrada": {
+            "R": R1,
+            "L": l_sol,
+            "N1": float(N1),
+            "N2": float(N2),
+            "A": math.pi * (R1**2),
+            "I0": 2.0,
+            "omega": 100.0,
+            "alpha_deg": 0.0,
+        },
+    })
+    assert res.ok
+    assert math.isclose(res.valores["inductancia_mutua_maxima_H"], m_teor, rel_tol=1e-3)
 
 
 def test_final_2021_p3_lamines_cilindriques_energia():
@@ -333,6 +480,28 @@ def test_final_2022_p2_cable_bimetal_lic():
     assert math.isclose(v["I2_A"], 23.5, rel_tol=1e-2)
     assert math.isclose(v["I_total_A"], 28.1, rel_tol=1e-2)
     assert math.isclose(v["resistencia_total_Ohm"], 0.356, rel_tol=1e-2)
+
+
+def test_final_2022_p3_bobines_helmholtz():
+    """Final 03-06-2022 P3: Bobinas de Helmholtz separadas R. B_centro = (4/5)^(3/2) * mu0*I*N / R."""
+    I = 5.0
+    N = 100
+    R = 0.20
+    res = calcular({
+        "operacion": "espira_circular_i_bobina_helmholtz",
+        "entrada": {
+            "R": R,
+            "I": I,
+            "N": N,
+            "helmholtz": True,
+            "z": 0.0,
+        },
+    })
+    assert res.ok
+    assert res.sello.verdict == "verificado"
+    v = res.valores
+    assert math.isclose(v["factor_helmholtz"], 0.71554175, rel_tol=1e-4)
+    assert math.isclose(v["B_centre_T"], 0.00224794, rel_tol=1e-3)
 
 
 def test_final_2022_p4_cable_coaxial_energia_massis():
@@ -516,18 +685,21 @@ def test_final_2024_p4_solenoide_espira_giratoria():
 
 def test_m_net_cap6_p1_condensador_dielectric():
     """M. Net Cap. 6 P1: C=1.0 nF, A=500 cm2, eps_r=4.0, V=6.0 V."""
-    # d = eps_0 * eps_r * A / C = 8.854e-12 * 4.0 * 0.05 / 1e-9 ~ 1.77 mm (oficial: 1.8 mm)
-    eps_0 = 8.8541878128e-12
-    d_teor = (eps_0 * 4.0 * 0.05) / 1.0e-9
-    assert math.isclose(d_teor * 1e3, 1.77, rel_tol=1e-2)
-    # Q = C * V = 1e-9 * 6 = 6.0 nC
-    q_teor = 1e-9 * 6.0
-    assert math.isclose(q_teor * 1e9, 6.0, rel_tol=1e-5)
-    # E = V / d = 6 / 1.77e-3 ~ 3.39 kV/m (oficial: 3.4 kV/m)
-    e_teor = 6.0 / d_teor
-    assert math.isclose(e_teor * 1e-3, 3.39, rel_tol=1e-2)
-    # E0 = eps_r * E = 4 * 3.39 ~ 13.6 kV/m (oficial: 13.6 kV/m)
-    assert math.isclose(e_teor * 4.0 * 1e-3, 13.56, rel_tol=1e-2)
+    res = calcular({
+        "operacion": "condensador_amb_dielectric_polaritzacio",
+        "entrada": {
+            "C0_pF": 250.0,
+            "area_m2": 0.05,
+            "kappa": 4.0,
+            "V0": 6.0,
+            "regimen": "bateria_connectada",
+        },
+    })
+    assert res.ok
+    assert res.sello.verdict == "verificado"
+    v = res.valores
+    assert math.isclose(v["carga_nC"], 6.0, rel_tol=1e-5)
+    assert math.isclose(v["campo_electrico_V_m"], 3.39e3, rel_tol=1e-2)
 
 
 def test_auditoria_completa_laboratorio_fisica():
@@ -536,7 +708,7 @@ def test_auditoria_completa_laboratorio_fisica():
 
     res = audita_laboratorio_fisica()
     assert res["certifica"] is True
-    assert res["total_operaciones"] >= 189
+    assert res["total_operaciones"] >= 198
     assert res["comprobadas"] == res["total_operaciones"]
     assert res["sin_muestra"] == []
     assert res["fallos"] == []

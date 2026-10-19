@@ -154,6 +154,10 @@ def _probabilidad(peticion: C.Peticion) -> C.Resultado:
         exacto = {"G(z)": r.G, "M(t)": r.M, "E[X]": str(r.media), "Var X": str(r.varianza)}
         return _ok(peticion, trace, exacto, "G′(1) y G″(1) frente a los momentos directos",
                    r.texto(), aproximado=float(r.media))
+    if calculo in ("decision_bayes", "umbral_optimo", "bayes_continuo"):
+        r = B.decision_bayes_umbral(e, trace)
+        exacto = {k: f"{v:.10g}" if isinstance(v, float) else str(v) for k, v in r.items()}
+        return _ok(peticion, trace, exacto, "umbral óptimo de Bayes por MAP y búsqueda por sección áurea", "")
     if calculo in _LEYES:
         # {"calculo": "binomial", "n": 10, "p": "1/2", "k": 3} → P(X = 3) (auditoría
         # 2026-10-13: la ley estaba en «variable_aleatoria» y aquí no se encontraba)
@@ -500,6 +504,32 @@ def _vector_aleatorio(peticion: C.Peticion) -> C.Resultado:
         exacto = {"índices": r["indices"], "media": [str(v) for v in r["media"]],
                   "cov": [[str(v) for v in f] for f in r["cov"]]}
         return _ok(peticion, trace, exacto, "ortogonalidad del error (exacta)", "")
+    if calculo in ("trinomial", "multinomial"):
+        r = B.distribucion_trinomial(e["n"], e["p1"], e["p2"], e.get("k"), e.get("m"), trace)
+        exacto = {k: (str(v) if isinstance(v, (Fraction, int)) else v) for k, v in r.items() if k != "condicionada"}
+        if "condicionada" in r:
+            exacto["condicionada"] = {k: str(v) for k, v in r["condicionada"].items()}
+        return _ok(peticion, trace, exacto, "suma sobre el símplex discreto y covarianza analítica (exactas)", "")
+    if calculo in ("continuo_2d", "geometrico_2d"):
+        from academic_core.domain.engineering.mathlab import va_continua as VC
+        r = VC.vector_continuo_2d(e, trace)
+        exacto = {k: f"{v:.10g}" if isinstance(v, float) else str(v) for k, v in r.items()}
+        return _ok(peticion, trace, exacto, "integración simbólica y cuadratura 2D adaptativa independiente", "")
+    if calculo in ("jacobiano", "transformacion_2d"):
+        from academic_core.domain.engineering.mathlab import va_continua as VC
+        r = VC.transformacion_jacobiano_2d(e, trace)
+        exacto = {k: str(v) for k, v in r.items()}
+        return _ok(peticion, trace, exacto, "determinante Jacobiano y cuadratura numérica de la densidad transformada", "")
+    if calculo in ("orden", "estadisticos_orden", "orden_2d"):
+        from academic_core.domain.engineering.mathlab import va_continua as VC
+        r = VC.estadisticos_orden_2d(e, trace, peticion.semilla)
+        exacto = {k: f"{v:.10g}" if isinstance(v, float) else str(v) for k, v in r.items()}
+        return _ok(peticion, trace, exacto, "estadísticos de orden y geometría de la diferencia en [a, b]²", "")
+    if calculo in ("regresion_mmse", "mmse_continuo", "cola_sistema"):
+        from academic_core.domain.engineering.mathlab import va_continua as VC
+        r = VC.regresion_continua_mmse(e, trace, peticion.semilla)
+        exacto = {k: f"{v:.10g}" if isinstance(v, float) else str(v) for k, v in r.items()}
+        return _ok(peticion, trace, exacto, "curva MMSE óptima y recta LMMSE", "")
     raise C.error("BAD_INPUT", f"cálculo desconocido «{calculo}»")
 
 
@@ -650,6 +680,12 @@ def _estimador(peticion: C.Peticion) -> C.Resultado:
 
     e = _dict(peticion, "estimador")
     trace = Trace()
+    if e.get("asintotico") or e.get("comparar_ecm"):
+        res = E.comparar_ecm_asintotico(str(e["familia"]), str(e.get("parametro", "b")),
+                                        int(e.get("n", 100)), e)
+        exacto = {k: f"{v:.10g}" if isinstance(v, float) else str(v) for k, v in res.items()}
+        return _ok(peticion, trace, exacto, "comparación analítica formal de tasas asintóticas de ECM",
+                   res["justificacion"])
     r = E.estimadores(str(e["familia"]), e["datos"], trace, e)
     exacto = {**{f"momentos {k}": _t(v) for k, v in r.momentos.items()},
               **{f"MV {k}": _t(v) for k, v in r.mv.items()}}
@@ -672,13 +708,13 @@ def _estimador(peticion: C.Peticion) -> C.Resultado:
 @_con_discrepancia
 def _proceso(peticion: C.Peticion) -> C.Resultado:
     """``{"tipo": "poisson", "lambda": 2, "consulta": "conteo", "t": 3, "k": 4}``,
-    ``{"tipo": "paseo", "p": "1/2", "n": 6, "k": 2}`` o ``{"tipo": "va", "X": "A*cos(w*t+x)",
-    "variables": {"x": {"tipo": "uniforme", "a": 0, "b": "2*pi"}, ...}}``."""
+    ``{"tipo": "paseo", "p": "1/2", "n": 6, "k": 2}``, ``{"tipo": "wiener", ...}``,
+    ``{"tipo": "telegrafo", ...}`` o ``{"tipo": "va", "X": "A*cos(w*t+x)", ...}``."""
     from academic_core.domain.engineering.mathlab import procesos as PR
 
     e = _dict(peticion, "proceso")
     trace = Trace()
-    tipo = str(e.get("tipo", "poisson"))
+    tipo = str(e.get("tipo", "poisson")).lower()
     if tipo == "poisson":
         trace.metodo("proceso.poisson",
                      "conteo de llegadas por la fórmula de Poisson, "
@@ -694,6 +730,42 @@ def _proceso(peticion: C.Peticion) -> C.Resultado:
                              "simulación (demasiadas llegadas)", "", aproximado=r["valor"])
         return _ok(peticion, trace, {"valor": r["exacto"]}, "fórmula exacta y simulación "
                    "sembrada de las llegadas", r["simulacion"].texto(), aproximado=r["valor"])
+    if tipo in ("wiener", "browniano"):
+        r = PR.proceso_wiener(e, trace, peticion.semilla)
+        exacto = {k: f"{v:.10g}" if isinstance(v, float) else str(v) for k, v in r.items()}
+        return _ok(peticion, trace, exacto, "propiedades canónicas del proceso de Wiener y simulación sembrada", "")
+    if tipo in ("telegrafo", "telegrafica", "senal_telegrafica"):
+        r = PR.proceso_telegrafo(e, trace, peticion.semilla)
+        exacto = {k: f"{v:.10g}" if isinstance(v, float) else str(v) for k, v in r.items()}
+        return _ok(peticion, trace, exacto, "deducción analítica y simulación de saltos Poisson", "")
+    if tipo in ("media_movil", "ma"):
+        r = PR.media_movil_discreta(e, trace)
+        exacto = {k: str(v) for k, v in r.items()}
+        return _ok(peticion, trace, exacto, "autocorrelación analítica y cota de Schwarz", "")
+    if tipo in ("estimacion", "estimacion_estocastica", "lmmse", "mmse"):
+        r = PR.estimacion_estocastica(e, trace)
+        exacto = {k: str(v) for k, v in r.items()}
+        return _ok(peticion, trace, exacto, "principio de ortogonalidad (exacto)", "")
+    if tipo in ("puente", "poisson_puente"):
+        r = PR.poisson_puente(e, trace, peticion.semilla)
+        exacto = {k: f"{v:.10g}" if isinstance(v, float) else str(v) for k, v in r.items() if k != "simulacion"}
+        return _ok(peticion, trace, exacto, "puente de Poisson por ley binomial e incrementos independientes", "")
+    if tipo in ("thinning", "poisson_thinning"):
+        r = PR.poisson_thinning(e, trace, peticion.semilla)
+        exacto = {k: f"{v:.10g}" if isinstance(v, float) else str(v) for k, v in r.items()}
+        return _ok(peticion, trace, exacto, "Poisson thinning y teorema multinomial", "")
+    if tipo in ("competicion", "competicion_exponenciales", "race"):
+        r = PR.competicion_exponenciales(e, trace, peticion.semilla)
+        exacto = {k: f"{v:.10g}" if isinstance(v, float) else str(v) for k, v in r.items()}
+        return _ok(peticion, trace, exacto, "competición de exponenciales y falta de memoria", "")
+    if tipo in ("armonico", "cuadratura", "armonico_cuadratura"):
+        r = PR.proceso_armonico_cuadratura(e, trace, peticion.semilla)
+        exacto = {k: f"{v:.10g}" if isinstance(v, float) else str(v) for k, v in r.items()}
+        return _ok(peticion, trace, exacto, "proceso armónico en cuadratura y WSS", "")
+    if tipo in ("fsm_binario", "memoria_finita", "xor_bernoulli"):
+        r = PR.proceso_fsm_binario(e, trace, peticion.semilla)
+        exacto = {k: f"{v:.10g}" if isinstance(v, float) else str(v) for k, v in r.items()}
+        return _ok(peticion, trace, exacto, "FSM estocástica y condición de independencia", "")
     if tipo in ("paseo", "bernoulli", "pm1"):
         trace.metodo("proceso.paseo",
                      "distribución del valor tras n pasos, por enumeración de "
@@ -735,7 +807,7 @@ def _proceso(peticion: C.Peticion) -> C.Resultado:
                 "autocorrelación" + (f" (con {', '.join(libres)} = 1)" if libres else ""))
         return _ok(peticion, trace, exacto, "esperanzas exactas y simulación sembrada de "
                    "R(t1, t2)", "", grafica=grafica)
-    raise C.error("BAD_INPUT", f"proceso «{tipo}» (poisson, paseo o va)")
+    raise C.error("BAD_INPUT", f"proceso «{tipo}» (poisson, paseo, wiener, telegrafo, media_movil, estimacion o va)")
 
 
 @_con_discrepancia

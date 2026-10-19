@@ -186,25 +186,38 @@ def espira_circular_i_bobina_helmholtz(entrada: dict[str, Any], traza: Trace) ->
         b2 = (MU_0 * N * I * R**2) / (2.0 * ((z - z2)**2 + R**2)**1.5)
         b_h_z = b1 + b2
 
-        sello = Seal(VERIFIED, "bobines.helmholtz.homogeni", f"B={b_h_z:.4e} T")
+        # Segundo camino: Comprobación de máxima homogeneidad axial d2B/dz2 = 0 en el punto medio z=0
+        hz = 1.0e-4 * R
+        def b_eval(zv: float) -> float:
+            return (MU_0 * N * I * R**2) / (2.0 * ((zv - z1)**2 + R**2)**1.5) + (MU_0 * N * I * R**2) / (2.0 * ((zv - z2)**2 + R**2)**1.5)
+        d2b_dz2 = (b_eval(hz) - 2.0 * b_eval(0.0) + b_eval(-hz)) / (hz**2)
+        disc_homog = abs(d2b_dz2) / (b_h_centro / (R**2))
+        sello = Seal(VERIFIED if disc_homog < 1e-4 else DISCREPANT, "bobines.helmholtz.homogenitat_d2B_zero", f"d2B/dz2={d2b_dz2:.2e}")
+
         traza.add(
             kind="metodo",
             rule="bobines.helmholtz.geometria",
             label="Bobinas de Helmholtz",
             before=f"R={R} m, I={I} A, N={N}, separacio=R",
-            after=f"B_centre={b_h_centro:.6e} T, factor=(4/5)^(3/2)={factor_h:.4f}",
-            why="Superposición de campo uniforme con dB/dz=d²B/dz²=0 en el punto medio (Tipler Problemas 22, 23).",
+            after=f"B_centre={b_h_centro:.6e} T, factor=(4/5)^(3/2)={factor_h:.6f}, d2B/dz2={d2b_dz2:.2e}",
+            why="Superposición de campo uniforme con dB/dz=0 y d²B/dz²=0 en el punto medio (Tipler Problemas 22, 23, Final UPC 2022 P3).",
         )
         return {
             "valores": {
                 "B_Helmholtz_z_T": b_h_z,
                 "B_Helmholtz_centre_T": b_h_centro,
+                "B_centre_T": b_h_centro,
                 "factor_homogeneitat": factor_h,
+                "factor_helmholtz": factor_h,
+                "d2B_dz2_centre": d2b_dz2,
             },
             "unidades": {
                 "B_Helmholtz_z_T": "T",
                 "B_Helmholtz_centre_T": "T",
+                "B_centre_T": "T",
                 "factor_homogeneitat": "adimensional",
+                "factor_helmholtz": "adimensional",
+                "d2B_dz2_centre": "T/m^2",
             },
             "sello": sello,
             "hipotesis": (("separacion_igual_al_radio", "cumplida"),),

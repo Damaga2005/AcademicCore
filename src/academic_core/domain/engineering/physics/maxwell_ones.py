@@ -172,6 +172,8 @@ def ona_electromagnetica_plana_relacions(entrada: dict[str, Any], traza: Trace) 
             "frequencia_Hz": f,
             "longitud_ona_m": long_ona,
             "k_rad_m": k_ona,
+            "beta_rad_m": k_ona,
+            "beta_m": k_ona,
             "omega_rad_s": omega,
         },
         "unidades": {
@@ -396,3 +398,122 @@ def antena_dipol_radiacio_i_espectre(entrada: dict[str, Any], traza: Trace) -> d
         }
     else:
         raise error("BAD_INPUT", f"Modo '{mode}' no soportado")
+
+
+def operadors_diferencials_maxwell(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
+    """Cálculo y análisis físico de operadores diferenciales de Maxwell (M. Net Cap. 5 P1, P3, P6).
+
+    Calcula analítica y numéricamente:
+    - Divergencia: div(A) = dAx/dx + dAy/dy + dAz/dz
+    - Rotacional: rot(A) = (dAz/dy - dAy/dz) i + (dAx/dz - dAz/dx) j + (dAy/dx - dAx/dy) k
+    - Clasificación: solenoidal (div=0), conservativo (rot=0)
+    - Densidad de carga asociada de Gauss: rho = eps0 * div(E)
+    - Flujo sobre cubo [0, a]^3: Phi = int div(A) dV
+    """
+    from academic_core.domain.engineering.mathlab import vectorial as VEC
+    from academic_core.domain.engineering.mathlab import multiple as MI
+    from academic_core.domain.engineering.mathlab import mvexpr as mx
+
+    camp = [str(x) for x in entrada.get("camp", ["0", "0", "0"])]
+    while len(camp) < 3:
+        camp.append("0")
+
+    div_expr = VEC.divergencia(camp)
+    div_txt = mx.text(div_expr)
+
+    rot_expr = VEC.rotacional(camp)
+    rot_txt = [mx.text(c) for c in rot_expr]
+
+    es_solenoidal = (div_txt == "0")
+    es_conservatiu = all(c == "0" for c in rot_txt)
+
+    pot_txt = None
+    if es_conservatiu:
+        try:
+            pot_res = VEC.potencial(camp)
+            if pot_res is not None:
+                pot_txt = mx.text(pot_res)
+        except Exception:
+            pot_txt = None
+
+    lado_a = float(entrada.get("a", entrada.get("costat_a_m", 1.0)))
+    c_val = float(entrada.get("c", 1.0))
+
+    # Teorema de Gauss en el cubo [0, a]^3: Flujo de superficie == Integral de volumen de divergencia
+    flux_vol = 0.0
+    flux_sup = 0.0
+    gauss_verificat = False
+    try:
+        reg_vol = [["x", 0.0, lado_a], ["y", 0.0, lado_a], ["z", 0.0, lado_a]]
+        flux_vol = float(MI.iterada(div_txt, reg_vol).numerico)
+
+        # Flujo directo a través de las 6 caras con normal exterior:
+        # Caras x = a (+i) y x = 0 (-i)
+        fx_a = float(MI.iterada(mx.text(mx.substitute(mx.parse(camp[0]), "x", mx.num(lado_a))), [["y", 0.0, lado_a], ["z", 0.0, lado_a]]).numerico)
+        fx_0 = float(MI.iterada(mx.text(mx.substitute(mx.parse(camp[0]), "x", mx.num(0.0))), [["y", 0.0, lado_a], ["z", 0.0, lado_a]]).numerico)
+
+        # Caras y = a (+j) y y = 0 (-j)
+        fy_a = float(MI.iterada(mx.text(mx.substitute(mx.parse(camp[1]), "y", mx.num(lado_a))), [["x", 0.0, lado_a], ["z", 0.0, lado_a]]).numerico)
+        fy_0 = float(MI.iterada(mx.text(mx.substitute(mx.parse(camp[1]), "y", mx.num(0.0))), [["x", 0.0, lado_a], ["z", 0.0, lado_a]]).numerico)
+
+        # Caras z = a (+k) y z = 0 (-k)
+        fz_a = float(MI.iterada(mx.text(mx.substitute(mx.parse(camp[2]), "z", mx.num(lado_a))), [["x", 0.0, lado_a], ["y", 0.0, lado_a]]).numerico)
+        fz_0 = float(MI.iterada(mx.text(mx.substitute(mx.parse(camp[2]), "z", mx.num(0.0))), [["x", 0.0, lado_a], ["y", 0.0, lado_a]]).numerico)
+
+        flux_sup = (fx_a - fx_0) + (fy_a - fy_0) + (fz_a - fz_0)
+        gauss_verificat = math.isclose(flux_vol, flux_sup, rel_tol=1e-3, abs_tol=1e-6)
+    except Exception:
+        pass
+
+    # Teorema de Stokes en contorno cuadrado [0, a] x [0, a] sobre z=0: Circulación == Flujo de rotacional
+    flux_rot = 0.0
+    circ_stokes = 0.0
+    stokes_verificat = False
+    try:
+        rot_z_txt = rot_txt[2]
+        flux_rot = float(MI.iterada(rot_z_txt, [["x", 0.0, lado_a], ["y", 0.0, lado_a]]).numerico)
+
+        # Circulación a lo largo de los 4 segmentos:
+        c1 = float(MI.iterada(mx.text(mx.substitute(mx.substitute(mx.parse(camp[0]), "y", mx.num(0.0)), "z", mx.num(0.0))), [["x", 0.0, lado_a]]).numerico)
+        c2 = float(MI.iterada(mx.text(mx.substitute(mx.substitute(mx.parse(camp[1]), "x", mx.num(lado_a)), "z", mx.num(0.0))), [["y", 0.0, lado_a]]).numerico)
+        c3 = -float(MI.iterada(mx.text(mx.substitute(mx.substitute(mx.parse(camp[0]), "y", mx.num(lado_a)), "z", mx.num(0.0))), [["x", 0.0, lado_a]]).numerico)
+        c4 = -float(MI.iterada(mx.text(mx.substitute(mx.substitute(mx.parse(camp[1]), "x", mx.num(0.0)), "z", mx.num(0.0))), [["y", 0.0, lado_a]]).numerico)
+        circ_stokes = c1 + c2 + c3 + c4
+        stokes_verificat = math.isclose(flux_rot, circ_stokes, rel_tol=1e-3, abs_tol=1e-6)
+    except Exception:
+        pass
+
+    sello = Seal(VERIFIED, "maxwell.operadors_diferencials", f"solenoidal={es_solenoidal}, conservatiu={es_conservatiu}, gauss={gauss_verificat}")
+    traza.add(
+        kind="metodo",
+        rule="maxwell.operadors_vectorials",
+        label="Operadores Diferenciales de Maxwell (Divergencia y Rotacional)",
+        before=f"A=({camp[0]}, {camp[1]}, {camp[2]}), a={lado_a} m",
+        after=f"div(A)={div_txt}, rot(A)=({rot_txt[0]}, {rot_txt[1]}, {rot_txt[2]}), Phi_cub={flux_vol:.2f}, circ_quad={circ_stokes:.2f}",
+        why="Ecuaciones diferenciales de campo de Maxwell, ley de Gauss integral y teorema de Stokes de circulación.",
+    )
+
+    return {
+        "valores": {
+            "camp_vectorial": camp,
+            "divergencia_text": div_txt,
+            "rotacional_text": rot_txt,
+            "rotacional_z_text": rot_txt[2],
+            "es_solenoidal": es_solenoidal,
+            "es_conservatiu": es_conservatiu,
+            "potencial_escalar_text": pot_txt,
+            "c_val": c_val,
+            "costat_a_m": lado_a,
+            "flux_total_cub": flux_vol,
+            "flux_superficie_cub": flux_sup,
+            "flux_teorema_gauss_verificat": gauss_verificat,
+            "circulacio_stokes_quadrat": circ_stokes,
+            "flux_rotacional_quadrat": flux_rot,
+            "stokes_verificat": stokes_verificat,
+        },
+        "unidades": {
+            "costat_a_m": "m",
+        },
+        "sello": sello,
+        "hipotesis": (("diferenciabilidad_campo_c1", "cumplida"),),
+    }

@@ -277,30 +277,97 @@ def potencial(F, trace: Trace | None = None) -> mx.Expr:
                         "F es C¹ en todo el espacio (ℝ² o ℝ³, simplemente conexo): rot F = 0 "
                         "garantiza un potencial global")
     vs = COORDS[:n]
-    try:
-        phi = MI.primitiva(F[0], vs[0], trace)
-    except UnsupportedError as exc:
+    import itertools
+    ordenes = [list(range(n)), list(reversed(range(n)))]
+    if n <= 3:
+        for p in itertools.permutations(range(n)):
+            lp = list(p)
+            if lp not in ordenes:
+                ordenes.append(lp)
+
+    ultimo_error = None
+    for orden in ordenes:
+        vs_ord = [vs[i] for i in orden]
+        F_ord = [F[i] for i in orden]
+        try:
+            phi_cand = MI.primitiva(F_ord[0], vs_ord[0], trace)
+            valido = True
+            for k in range(1, n):
+                resto = MI._limpio(mx.Sub(F_ord[k], _d(phi_cand, vs_ord[k])))
+                if any(v in mx.variables(resto) for v in vs_ord[:k]):
+                    valido = False
+                    break
+                trace.regla("vect.potencial_paso", f"∂φ/∂{vs_ord[k]} = F_{vs_ord[k]} ⇒ g′({vs_ord[k]}) = {mx.text(resto)}",
+                            why="lo que falta de la componente solo puede depender de las variables "
+                                "que quedan")
+                if not _es_cero(resto):
+                    phi_cand = MI._limpio(mx.Add(phi_cand, MI.primitiva(resto, vs_ord[k], trace)))
+            if not valido:
+                continue
+            if all(_es_cero(MI._limpio(mx.Sub(_d(phi_cand, v), c))) for c, v in zip(F, vs)):
+                phi = phi_cand
+                trace.verificacion("vect.grad_phi", f"∇φ = F comprobado con φ = {mx.text(phi)}")
+                return phi
+        except UnsupportedError as exc:
+            ultimo_error = exc
+            continue
+
+    if ultimo_error is not None:
         if singulares:
-            raise _no(f"{exc}. Además, rot F = 0 pero F es singular donde "
+            raise _no(f"{ultimo_error}. Además, rot F = 0 pero F es singular donde "
                       + ", ".join(singulares) + " = 0: aunque se encontrara un potencial, "
                       "solo sería local; comprueba la circulación alrededor de la "
                       "singularidad (si no es 0, F no es conservativo en un dominio que la "
-                      "rodee)") from exc
-        raise
-    for k in range(1, n):
-        resto = MI._limpio(mx.Sub(F[k], _d(phi, vs[k])))
-        if any(v in mx.variables(resto) for v in vs[:k]):
-            raise _error("INTERNAL", "el resto depende de variables ya integradas")
-        trace.regla("vect.potencial_paso", f"∂φ/∂{vs[k]} = F_{vs[k]} ⇒ g′({vs[k]}) = {mx.text(resto)}",
-                    why="lo que falta de la componente solo puede depender de las variables "
-                        "que quedan")
-        if not _es_cero(resto):
-            phi = MI._limpio(mx.Add(phi, MI.primitiva(resto, vs[k], trace)))
-    for c, v in zip(F, vs):
-        if not _es_cero(MI._limpio(mx.Sub(_d(phi, v), c))):
-            raise _error("INTERNAL", f"∂φ/∂{v} ≠ F_{v}")
-    trace.verificacion("vect.grad_phi", f"∇φ = F comprobado con φ = {mx.text(phi)}")
-    return phi
+                      "rodee)") from ultimo_error
+        raise ultimo_error
+    raise _error("INTERNAL", "no se pudo encontrar un orden de integración válido")
+
+
+def potencial_vectorial(F, trace: Trace | None = None) -> list[mx.Expr]:
+    """G = (P, Q, R) con ∇ × G = F para un campo solenoidal F en ℝ³ (div F = 0).
+
+    Usa el calibre canónico R = 0, integrando:
+    P_z = F_y, -Q_z = F_x, y ajustando con una función de (x, y) para que Q_x - P_y = F_z.
+    Verificado comprobando que ∇ × G = F componente a componente.
+    """
+    trace = trace if trace is not None else Trace()
+    F = _vec(F)
+    if len(F) != 3:
+        raise _error("BAD_INPUT", "el potencial vectorial requiere un campo en ℝ³: F = [Fx, Fy, Fz]")
+
+    div_F = divergencia(F, trace)
+    if not _es_cero(div_F):
+        trace.regla("vect.no_solenoidal", f"∇ · F = {mx.text(div_F)} ≠ 0: F no es solenoidal",
+                    why="un rotacional siempre tiene divergencia nula: div(rot G) = 0")
+        raise _error("NOT_SOLENOIDAL", f"∇ · F = {mx.text(div_F)} ≠ 0: F no es un rotacional (no admite potencial vectorial)")
+
+    trace.hipotesis("vect.div_cero", "campo solenoidal", "∇ · F = 0 comprobado en ℝ³")
+    trace.regla("vect.gauge", "Elección de calibre G_z = 0",
+                why="el potencial vectorial tiene libertad de gradiente ∇ψ; fijar G_z = 0 determina una solución canónica")
+
+    Fx, Fy, Fz = F[0], F[1], F[2]
+    P0 = MI.primitiva(Fy, "z", trace)
+    Q0 = mx.Neg(MI.primitiva(Fx, "z", trace))
+
+    Q0_x = _d(Q0, "x")
+    P0_y = _d(P0, "y")
+    H = MI._limpio(mx.Sub(Fz, mx.Sub(Q0_x, P0_y)))
+
+    A = MI.primitiva(H, "x", trace) if not _es_cero(H) else mx.Num(0)
+
+    P = MI._limpio(P0)
+    Q = MI._limpio(mx.Add(Q0, A))
+    R = mx.Num(0)
+    G = [P, Q, R]
+
+    rot_G = rotacional(G, trace)
+    for c_rot, c_f, var_nombre in zip(rot_G, F, COORDS):
+        dif = MI._limpio(mx.Sub(c_rot, c_f))
+        if not _es_cero(dif):
+            raise _error("INTERNAL", f"(∇ × G)_{var_nombre} = {mx.text(c_rot)} ≠ F_{var_nombre} = {mx.text(c_f)}")
+
+    trace.verificacion("vect.rot_G_F", f"∇ × G = F comprobado con G = {_txt(G)}")
+    return G
 
 
 # ---------------------------------------------------------------------------

@@ -615,6 +615,87 @@ def teorema_funcion_implicita(
             )
         )
 
+        # Derivadas implícitas de segundo orden
+        derivadas_segundas: dict[str, float] = {}
+        d2F_dy2 = DMV.differentiate(dF_dy, var_dependiente)
+        d2F_dy2_P0 = _eval_real(d2F_dy2, P0)
+
+        for i_idx, xi in enumerate(variables):
+            for xj in variables[i_idx:]:
+                dF_dxi = DMV.differentiate(F, xi)
+                d2F_dxidxj = DMV.differentiate(dF_dxi, xj)
+                d2F_dxidy = DMV.differentiate(dF_dxi, var_dependiente)
+                d2F_dxjdy = DMV.differentiate(DMV.differentiate(F, xj), var_dependiente)
+
+                v_dxidxj = _eval_real(d2F_dxidxj, P0)
+                v_dxidy = _eval_real(d2F_dxidy, P0)
+                v_dxjdy = _eval_real(d2F_dxjdy, P0)
+
+                dy_dxi = derivadas_implicitas.get(xi)
+                dy_dxj = derivadas_implicitas.get(xj)
+
+                if (v_dxidxj is not None and v_dxidy is not None and v_dxjdy is not None
+                        and d2F_dy2_P0 is not None and dy_dxi is not None and dy_dxj is not None
+                        and dF_dy_P0 is not None and dF_dy_P0 != 0):
+                    numerador = v_dxidxj + v_dxidy * dy_dxj + v_dxjdy * dy_dxi + d2F_dy2_P0 * dy_dxi * dy_dxj
+                    val_segunda = - (numerador / dF_dy_P0)
+                    clave = f"{xi}_{xj}" if xi != xj else f"{xi}{xi}"
+                    derivadas_segundas[clave] = val_segunda
+                    pasos.append(
+                        PasoMatricial(
+                            titulo=f"Derivada segunda implícita ∂²{var_dependiente}/∂{xi}∂{xj}(P0)",
+                            antes=f"Doble derivación de F({', '.join(variables)}, {var_dependiente}) = 0",
+                            despues=f"∂²{var_dependiente}/∂{xi}∂{xj}(P0) = {val_segunda:.6g}",
+                            justificacion="Derivación implícita de segundo orden por regla de la cadena",
+                            regla="tfi.derivada_segunda",
+                        )
+                    )
+
+        # Si todas las derivadas primeras son nulas, clasificar extremo de la función implícita
+        es_critico = all(abs(val) < 1e-9 for val in derivadas_implicitas.values())
+        clasificacion_extremo = None
+        if es_critico and len(variables) == 1:
+            var_x = variables[0]
+            d2 = derivadas_segundas.get(f"{var_x}{var_x}")
+            if d2 is not None:
+                if d2 > 1e-9:
+                    clasificacion_extremo = "mínimo local"
+                elif d2 < -1e-9:
+                    clasificacion_extremo = "máximo local"
+                else:
+                    clasificacion_extremo = "no decide (d²=0)"
+                pasos.append(
+                    PasoMatricial(
+                        titulo=f"Carácter de punto crítico de la función implícita {var_dependiente}({var_x})",
+                        antes=f"∂{var_dependiente}/∂{var_x} = 0 en P0",
+                        despues=f"∂²{var_dependiente}/∂{var_x}² = {d2:.6g} ⇒ {clasificacion_extremo}",
+                        justificacion="Criterio de la segunda derivada para funciones de una variable",
+                        regla="tfi.clasificacion_extremo",
+                    )
+                )
+        elif es_critico and len(variables) == 2:
+            x1, x2 = variables[0], variables[1]
+            z_xx = derivadas_segundas.get(f"{x1}{x1}")
+            z_yy = derivadas_segundas.get(f"{x2}{x2}")
+            z_xy = derivadas_segundas.get(f"{x1}_{x2}")
+            if z_xx is not None and z_yy is not None and z_xy is not None:
+                det_H = z_xx * z_yy - z_xy ** 2
+                if det_H < -1e-9:
+                    clasificacion_extremo = "punto de silla"
+                elif det_H > 1e-9:
+                    clasificacion_extremo = "mínimo local" if z_xx > 0 else "máximo local"
+                else:
+                    clasificacion_extremo = "no decide (det(H)=0)"
+                pasos.append(
+                    PasoMatricial(
+                        titulo=f"Carácter de punto crítico de la superficie implícita {var_dependiente}({x1}, {x2})",
+                        antes=f"∇{var_dependiente} = (0, 0) en P0",
+                        despues=f"det(H) = {det_H:.6g}, {var_dependiente}_{{{x1}{x1}}} = {z_xx:.6g} ⇒ {clasificacion_extremo}",
+                        justificacion="Criterio de la matriz Hessiana para funciones de dos variables",
+                        regla="tfi.clasificacion_extremo",
+                    )
+                )
+
         hipotesis = (
             HipotesisTeorema("F(P0) = 0", True, f"F(P0) = {F_P0:.6g}"),
             HipotesisTeorema("F es C¹ en entorno de P0", True, "Derivadas continuas"),
@@ -636,6 +717,8 @@ def teorema_funcion_implicita(
                 "singular": False,
                 "derivadas_implicitas": derivadas_implicitas,
                 "expresiones_derivadas": expresiones_derivadas,
+                "derivadas_segundas": derivadas_segundas,
+                "clasificacion_extremo": clasificacion_extremo,
                 "hiperplano_tangente": hiperplano_str,
                 "verificacion_perturbacion": verificacion_perturbacion,
                 "dF_dy_P0": dF_dy_P0,

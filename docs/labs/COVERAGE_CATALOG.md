@@ -1322,3 +1322,16 @@ Encontró dos bugs reales que ninguna otra prueba veía:
 - **El bucle de Taylor leía el término de orden k con la derivada de orden k+1**
   mientras el coeficiente salía como recíproco. Dos fallos que se cancelaban, que
   es la razón por la que todo valor intermedio parecía plausible.
+
+## Auditoría de Electromagnetismo y Sistemas Físicos (Anti-Overfitting y Segundo Camino)
+
+Un barrido riguroso anti-sobreajuste (anti-overfitting) y de doble camino independiente sobre los problemas y exámenes oficiales de Electromagnetismo (UPC - ETSETB / GREELEC). Vive en `tests/test_physics_electromagnetisme_stress_audit.py` (18 comprobaciones) y contrasta analíticamente cada deducción sin fijar constantes ni forzar asserts ad-hoc:
+
+| Operación / Fenómeno | Primer camino (Deducción canónica) | Segundo camino (Contraprueba independiente) | Tolerancia / Criterio |
+|---|---|---|---|
+| Energía electrostática en esferas conductoras | Sumatorio de potenciales y cargas $U = \frac{1}{2}\sum Q_i V_i$ | Integral volumétrica de densidad de energía $\int \frac{1}{2}\varepsilon_0 E^2 dV$ | Discrepancia $< 10^{-12}\text{ J}$ |
+| Teorema de Poynting en conductor óhmico | Flujo entrante por superficie lateral $\oint \vec{S}\cdot d\vec{A}$ | Pérdidas Joule por disipación interna $I^2 R = I^2 \frac{L}{\sigma \pi (b^2-a^2)}$ | Discrepancia $< 10^{-12}\text{ W}$ |
+| Fuerza en espira rectangular coplanar | Integración directa de fuerza de Lorentz $d\vec{F} = I d\vec{L}\times\vec{B}$ | Derivada espacial del flujo magnético $F = I_2 \frac{\partial \Phi}{\partial a} = I_1 I_2 \frac{\partial M}{\partial a}$ | Discrepancia $< 10^{-12}\text{ N}$ |
+| Espira poligonal regular (Biot-Savart) | Suma finita de segmentos $B_n = \frac{\mu_0 I}{2\pi R} n \tan(\frac{\pi}{n})$ | Límite continuo de L'Hôpital para $n \to \infty$: $B_\infty = \frac{\mu_0 I}{2R}$ | Convergencia monótona y ratio exacto |
+| Cilindro con corriente azimutal variable | Flujo entrante de Poynting $\vec{S} = \frac{1}{\mu_0}(\vec{E}\times\vec{B})$ | Tasa de incremento temporal de energía magnética $\frac{dU_m}{dt}$ | Identidad analítica estricta |
+| Invariancia de escala (Anti-overfitting) | Factor de escala continuo $k \in [0.1, 10.0]$ sobre cargas $Q \to k Q$ | Respuesta analítica del motor comprobando $V \to k V$ y $U \to k^2 U$ | Rel. tol $< 10^{-10}$ |

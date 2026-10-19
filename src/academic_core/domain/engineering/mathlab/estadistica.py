@@ -239,6 +239,10 @@ def intervalo(e: dict, trace: Trace | None = None, semilla: int = 20261007) -> I
         return _ic_dif_medias(e, nivel, trace)
     if par == "dif_proporciones":
         return _ic_dif_prop(e, nivel, trace)
+    if par in ("cociente_varianzas", "razon_varianzas", "f_varianzas"):
+        return _ic_cociente_varianzas(e, nivel, trace)
+    if par == "poisson":
+        return _ic_poisson(e, nivel, trace, semilla)
     if par in ("tamano_media", "tamano_proporcion"):
         return _tamano(e, par, nivel, trace)
     raise _error("BAD_INPUT", f"parámetro «{par}» no reconocido")
@@ -449,6 +453,82 @@ def _tamano(e, par, nivel, trace) -> Intervalo:
     trace.verificacion("ic.tamano_min", f"con n = {n} el semiancho es {semi(n):.6g} ≤ {E}; con "
                                         f"n − 1 sería {semi(n - 1) if n > 1 else math.inf:.6g}")
     return Intervalo("el tamaño de muestra", n, n, n, nivel, {"z": q}, formula, exacto=str(n))
+
+
+def _ic_cociente_varianzas(e: dict, nivel: Fraction, trace: Trace) -> Intervalo:
+    def _extrae_s2_n(g: dict, nombre: str) -> tuple[int, Fraction]:
+        if "datos" in g:
+            d = descriptiva(g["datos"])
+            if d.var_n1 is None:
+                raise _error("BAD_INPUT", f"{nombre}: n ≥ 2 requerido")
+            return d.n, d.var_n1
+        n = int(P.fraccion(g["n"], f"n de {nombre}"))
+        if g.get("s2") is not None:
+            s2 = P.fraccion(g["s2"], f"s² de {nombre}")
+        elif g.get("s") is not None:
+            s2 = P.fraccion(g["s"], f"s de {nombre}") ** 2
+        else:
+            raise _error("BAD_INPUT", f"{nombre}: hace falta s² o s")
+        return n, s2
+
+    g1, g2 = e["grupo1"], e["grupo2"]
+    n1, s1 = _extrae_s2_n(g1, "grupo1")
+    n2, s2 = _extrae_s2_n(g2, "grupo2")
+    if n1 < 2 or n2 < 2:
+        raise _error("BAD_INPUT", "hacen falta tamaños de muestra n1 ≥ 2, n2 ≥ 2")
+    d1, d2 = n1 - 1, n2 - 1
+    a2 = float(1 - nivel) / 2
+    f_dist = P.distribucion("f", {"d1": d1, "d2": d2})
+    q_inf = f_dist.cuantil(a2)
+    q_sup = f_dist.cuantil(1 - a2)
+    trace.metodo("ic.cociente_varianzas", f"(s₁²/σ₁²)/(s₂²/σ₂²) ~ F({d1}, {d2})",
+                 why="bajo normalidad de ambas poblaciones independientes, el cociente de cuasivarianzas "
+                     "escaladas sigue una distribución F de Fisher-Snedecor con d1=n1-1 y d2=n2-1 g.l.")
+    trace.hipotesis("ic.normalidad_e_independencia", "poblaciones normales e independientes", "se asume")
+    _comprueba_cuantil("f", q_sup, 1 - a2, trace, d1=d1, d2=d2)
+    ratio = float(s1) / float(s2)
+    lo = ratio / q_sup
+    hi = ratio / q_inf
+    formula = f"[(s₁²/s₂²)/F_(1−α/2), (s₁²/s₂²)/F_(α/2)] con F = {q_sup:.6g} y {q_inf:.6g}"
+    trace.regla("ic.cociente_var_res", f"{formula} = [{lo:.6g}, {hi:.6g}]")
+    I = Intervalo("σ₁² / σ₂²", ratio, lo, hi, nivel, {"F_inf": q_inf, "F_sup": q_sup, "d1": d1, "d2": d2}, formula)
+    I.extra["desviacion_ratio"] = (math.sqrt(lo), math.sqrt(hi))
+    return I
+
+
+def _ic_poisson(e: dict, nivel: Fraction, trace: Trace, semilla: int = 20261007) -> Intervalo:
+    if "n" in e and ("k" in e or "total" in e):
+        n = int(P.fraccion(e["n"], "n"))
+        k = int(P.fraccion(e.get("k", e.get("total")), "total de eventos"))
+        lam = Fraction(k, n)
+    elif "lambda" in e:
+        lam = P.fraccion(e["lambda"], "λ")
+        n = int(P.fraccion(e.get("n", 1), "n"))
+    elif "media" in e:
+        lam = P.fraccion(e["media"], "media")
+        n = int(P.fraccion(e.get("n", 1), "n"))
+    else:
+        n, lam, _ = _resumen(e, trace)
+    if n <= 0 or lam < 0:
+        raise _error("BAD_INPUT", "n ≥ 1 y λ ≥ 0")
+    a2 = float(1 - nivel) / 2
+    q = _z(a2)
+    _comprueba_cuantil("normal", q, 1 - a2, trace)
+    se = math.sqrt(float(lam) / n)
+    ancho = q * se
+    lam_f = float(lam)
+    lo, hi = max(0.0, lam_f - ancho), lam_f + ancho
+    trace.metodo("ic.poisson_tcl", "λ̂ ± z_(α/2)·√(λ̂/n) (aproximación por el TCL)",
+                 why="por el Teorema Central del Límite (TCL), la media muestral de conteos de Poisson converge "
+                     "a una normal con media λ y varianza λ/n")
+    cumple = n * lam_f >= 10
+    trace.hipotesis("ic.poisson_condicion", f"n·λ̂ = {n * lam_f:.4g} (≥ 10 para TCL en Poisson)",
+                    "se cumple" if cumple else "NO se cumple: aproximación pobre")
+    formula = f"λ̂ ± z·√(λ̂/n) = {lam_f:.6g} ± {ancho:.6g}"
+    trace.regla("ic.poisson_res", f"{formula} = [{lo:.6g}, {hi:.6g}]")
+    I = Intervalo("el parámetro λ de Poisson", lam_f, lo, hi, nivel, {"z": q}, formula)
+    I.extra["condicion"] = cumple
+    return I
 
 
 # ---------------------------------------------------------------------------
@@ -747,11 +827,56 @@ def estimadores(familia: str, xs, trace: Trace | None = None, params: dict | Non
         rango = (float(mx_) / 2, float(mx_) * 2)
         why = ("U(0, θ): E[X] = θ/2 da θ̃ = 2x̄; la verosimilitud θ^(−n) decrece y solo vale "
                "si θ ≥ máx xᵢ, así que el máximo está en θ̂ = máx xᵢ (no se anula la derivada)")
+    elif fam in ("pareto", "pareto_2p"):
+        min_x = min(datos)
+        if "sigma" in params:
+            sig = P.fraccion(params["sigma"], "σ")
+            if any(x < sig for x in datos):
+                raise _error("BAD_INPUT", f"hay datos menores que σ = {sig}")
+            if m1 <= sig:
+                raise _error("BAD_INPUT", f"m1 = {m1} ≤ σ = {sig}: momento no válido para θ > 1")
+            th_mom = m1 / (m1 - sig)
+            mom = {"θ": th_mom, "σ": sig}
+            suma_ln = sum(math.log(float(x / sig)) for x in datos)
+            th_mv = Fraction(n) / Fraction(suma_ln).limit_denominator(10**6) if suma_ln > 0 else Fraction(1)
+            mv = {"θ": th_mv, "σ": sig}
+            logL = lambda t: n * math.log(t) + n * t * math.log(float(sig)) - (t + 1) * sum(math.log(float(x)) for x in datos)
+            rango = (max(1e-4, float(th_mv) / 4), float(th_mv) * 3 + 1e-4)
+            why = f"Pareto con σ={sig} fija: E[X]=θσ/(θ−1) da θ̃=x̄/(x̄−σ); ∂logL/∂θ = n/θ − Σln(xᵢ/σ) = 0 da θ̂ = n/Σln(xᵢ/σ)"
+        else:
+            r = m2 / (m1 * m1)
+            if r <= 1:
+                raise _error("BAD_INPUT", f"m2/m1² = {r} ≤ 1: varianza muestral no compatible con Pareto θ > 2")
+            th_mom = Fraction(1 + math.sqrt(float(r / (r - 1)))).limit_denominator(10**6)
+            sig_mom = m1 * (th_mom - 1) / th_mom
+            mom = {"θ": th_mom, "σ": sig_mom}
+            sig_mv = min_x
+            suma_ln = sum(math.log(float(x / sig_mv)) for x in datos)
+            th_mv = Fraction(n) / Fraction(suma_ln).limit_denominator(10**6) if suma_ln > 0 else Fraction(1)
+            mv = {"θ": th_mv, "σ": sig_mv}
+            logL = lambda t: n * math.log(t) + n * t * math.log(float(sig_mv)) - (t + 1) * sum(math.log(float(x)) for x in datos)
+            rango = (max(1e-4, float(th_mv) / 4), float(th_mv) * 3 + 1e-4)
+            why = "Pareto (θ, σ): MM resuelve m₁=θσ/(θ−1) y m₂=θσ²/(θ−2); MV maximiza L en σ fijando σ̂=mín xᵢ y derivando en θ"
+    elif fam == "laplace":
+        mu_val = P.fraccion(params.get("mu", 0), "μ")
+        m2_c = sum(((x - mu_val) ** 2 for x in datos), Fraction(0)) / n
+        if m2_c <= 0:
+            raise _error("BAD_INPUT", "varianza respecto a μ es 0")
+        lam_mom = Fraction(math.sqrt(2.0 / float(m2_c))).limit_denominator(10**6)
+        suma_abs = sum(abs(x - mu_val) for x in datos)
+        if suma_abs <= 0:
+            raise _error("BAD_INPUT", "todos los datos coinciden con μ")
+        lam_mv = Fraction(n, suma_abs)
+        mom = {"λ": lam_mom}
+        mv = {"λ": lam_mv}
+        logL = lambda l: n * math.log(l / 2) - l * float(suma_abs)
+        rango = (float(lam_mv) / 4, float(lam_mv) * 3)
+        why = f"Laplace: E[(X−μ)²] = 2/λ² da λ̃ = √(2/m₂); ∂logL/∂λ = n/λ − Σ|xᵢ−μ| = 0 da λ̂ = n/Σ|xᵢ−μ|"
     elif fam == "densidad":
         return _estimadores_densidad(params, datos, trace)
     else:
         raise _no(f"familia «{familia}» (poisson, exponencial, bernoulli, geometrica, binomial, "
-                  "normal, uniforme o densidad con parámetro)")
+                  "normal, uniforme, pareto, laplace o densidad con parámetro)")
     trace.metodo("est.formulas", "; ".join(f"momentos: {k} = {_num(v)}" for k, v in mom.items())
                  + "; " + "; ".join(f"MV: {k} = {_num(v)}" for k, v in mv.items()), why=why)
     # segundo camino: máximo numérico de log L (sección áurea) en el parámetro principal
@@ -829,3 +954,32 @@ def _estimadores_densidad(params: dict, datos: list[Fraction], trace: Trace) -> 
                      "ecuación de momentos numéricamente")
     trace.verificacion("est.score", f"∂ log L/∂{th} ≈ {dl:.3g} en el máximo")
     return Estimadores("densidad", {th: mom}, {th: mv}, logL, (lo, hi), numerico=True)
+
+
+def comparar_ecm_asintotico(familia: str, parametro: str, n: int, params: dict | None = None) -> dict:
+    """Auditoría de tasa de convergencia asintótica y comparación formal de ECM entre estimadores."""
+    params = params or {}
+    fam = familia.lower()
+    if fam in ("uniforme", "unif") and parametro in ("b", "θ", "theta"):
+        b = float(P.fraccion(params.get("b", params.get("θ", params.get("theta", 1))), "b"))
+        ecm_mom = (b ** 2) / (3.0 * n)
+        ecm_mv = (2.0 * b ** 2) / ((n + 1) * (n + 2))
+        ecm_ajustado = (b ** 2) / (n * (n + 2))
+        eficiencia_relativa = ecm_mom / ecm_mv  # O(n)
+        return {
+            "familia": "U(0, b)",
+            "n": n,
+            "b": b,
+            "ecm_momentos": ecm_mom,
+            "ecm_mv": ecm_mv,
+            "ecm_insesgado_ajustado": ecm_ajustado,
+            "tasa_momentos": "O(1/n)",
+            "tasa_mv": "O(1/n²)",
+            "eficiencia_relativa": eficiencia_relativa,
+            "justificacion": (
+                "El soporte de U(0, b) depende del parámetro b, violando las hipótesis de regularidad "
+                "de Cramér-Rao. El estimador MV (máximo muestral) converge a tasa O(1/n²), superando "
+                "asintóticamente a la tasa O(1/n) del método de los momentos."
+            ),
+        }
+    raise _no(f"comparación de ECM para «{familia}» con parámetro «{parametro}»")

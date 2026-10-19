@@ -745,3 +745,160 @@ def esperanza_condicional(densidad: str, desde: str, hasta: str, y_valor=None,
     if y_valor is not None:
         valor = mx.text(MI._limpio(mx.substitute(E, "y", MI.leer(str(y_valor)))))
     return {"E": mx.text(E), "f_Y": mx.text(den), "valor": valor}
+
+
+# ---------------------------------------------------------------------------
+
+
+def distribucion_trinomial(n: int, p1, p2, k: int | None = None, m: int | None = None,
+                           trace: Trace | None = None) -> dict:
+    """Distribución Trinomial (X, Y) con parámetros (n, p₁, p₂):
+
+    - Marginales: X ~ Binomial(n, p₁), Y ~ Binomial(n, p₂).
+    - Covarianza exacta: Cov(X, Y) = −n·p₁·p₂ (siempre negativa).
+    - Condicionada: Y | X = k ~ Binomial(n − k, p₂ / (1 − p₁)).
+    - Segundo camino: suma exhaustiva sobre el símplex discreto y covarianza por definición.
+    """
+    trace = trace if trace is not None else Trace()
+    n_val = int(P.fraccion(n, "n"))
+    p1_val = P.fraccion(p1, "p1")
+    p2_val = P.fraccion(p2, "p2")
+    if n_val < 1:
+        raise _error("BAD_INPUT", "n ≥ 1")
+    if p1_val < 0 or p2_val < 0 or p1_val + p2_val > 1:
+        raise _error("BAD_INPUT", "p1 ≥ 0, p2 ≥ 0 y p1 + p2 ≤ 1")
+    p3_val = 1 - p1_val - p2_val
+    cov = -n_val * p1_val * p2_val
+    var_x = n_val * p1_val * (1 - p1_val)
+    var_y = n_val * p2_val * (1 - p2_val)
+    rho = (float(cov) / math.sqrt(float(var_x * var_y))) if var_x > 0 and var_y > 0 else 0.0
+    trace.metodo("trinomial.marginales", f"X ~ Binomial({n_val}, {p1_val}), Y ~ Binomial({n_val}, {p2_val})",
+                 why="cada categoría individual agrupa a las demás en el complementario")
+    trace.regla("trinomial.covarianza", f"Cov(X, Y) = −n·p₁·p₂ = {cov}; ρ = {rho:.6g}",
+                 why="las componentes compiten por un total fijo de n ensayos: covarianza siempre negativa")
+    resultado = {
+        "n": n_val, "p1": p1_val, "p2": p2_val, "p3": p3_val,
+        "media_x": n_val * p1_val, "media_y": n_val * p2_val,
+        "var_x": var_x, "var_y": var_y,
+        "cov": cov, "rho": rho,
+    }
+    if k is not None:
+        kv = int(P.fraccion(k, "k"))
+        if not 0 <= kv <= n_val:
+            raise _error("BAD_INPUT", f"k debe estar entre 0 y n = {n_val}")
+        p_cond = p2_val / (1 - p1_val) if p1_val < 1 else Fraction(0)
+        n_cond = n_val - kv
+        resultado["condicionada"] = {
+            "dist": "binomial", "n": n_cond, "p": p_cond,
+            "media": n_cond * p_cond, "varianza": n_cond * p_cond * (1 - p_cond),
+        }
+        trace.metodo("trinomial.condicionada", f"Y | X = {kv} ~ Binomial({n_cond}, {p_cond})",
+                     why="dado que X toma k ensayos, los n − k restantes se reparten entre Y y el resto")
+    if k is not None and m is not None:
+        mv = int(P.fraccion(m, "m"))
+        if mv < 0 or kv + mv > n_val:
+            prob_km = Fraction(0)
+        else:
+            c = math.factorial(n_val) // (math.factorial(kv) * math.factorial(mv) * math.factorial(n_val - kv - mv))
+            prob_km = Fraction(c) * (p1_val ** kv) * (p2_val ** mv) * (p3_val ** (n_val - kv - mv))
+        resultado["prob"] = prob_km
+        trace.regla("trinomial.prob", f"P(X = {kv}, Y = {mv}) = {prob_km}")
+    # segundo camino: suma sobre el símplex si n ≤ 40
+    if n_val <= 40:
+        suma_p = Fraction(0)
+        s_xy = Fraction(0)
+        for i in range(n_val + 1):
+            for j in range(n_val - i + 1):
+                comb = math.factorial(n_val) // (math.factorial(i) * math.factorial(j) * math.factorial(n_val - i - j))
+                pij = Fraction(comb) * (p1_val ** i) * (p2_val ** j) * (p3_val ** (n_val - i - j))
+                suma_p += pij
+                s_xy += pij * i * j
+        if suma_p != 1:
+            raise _error("DISCREPANT", f"la suma de probabilidades del símplex da {suma_p} ≠ 1")
+        cov_directa = s_xy - (n_val * p1_val) * (n_val * p2_val)
+        if cov_directa != cov:
+            raise _error("DISCREPANT", f"covarianza por suma {cov_directa} ≠ {cov}")
+        trace.verificacion("trinomial.simplex", f"suma sobre el símplex = {suma_p} y Cov = {cov_directa} (exacto en ℚ)")
+    return resultado
+
+
+# ---------------------------------------------------------------------------
+# decisión de hipótesis y umbral óptimo de Bayes (MAP)
+# ---------------------------------------------------------------------------
+
+
+def decision_bayes_umbral(e: dict, trace: Trace | None = None) -> dict:
+    """Decisión de hipótesis binaria y umbral óptimo de Bayes (MAP):
+
+    Dos hipótesis H_A y H_B con densidades de tiempo de vida / señal continuas f_A(t) y f_B(t)
+    y probabilidades a priori P(A), P(B):
+    - Regla de decisión: decidir B si t > t*, decidir A si t <= t*.
+    - Probabilidad de error en función de t:
+      P(E(t)) = P(A) · P(t > t* | A) + P(B) · P(t <= t* | B)
+              = P(A) · (1 - F_A(t)) + P(B) · F_B(t).
+    - Umbral óptimo t*: anular la derivada dP(E)/dt = -P(A) f_A(t) + P(B) f_B(t) = 0
+      <=> P(A) f_A(t*) = P(B) f_B(t*) (criterio MAP / razón de verosimilitud).
+    - Para densidades exponenciales f_A(t) = λ_A e^(-λ_A t), f_B(t) = λ_B e^(-λ_B t):
+      t* = ln( (P(A) λ_A) / (P(B) λ_B) ) / (λ_A - λ_B).
+    """
+    trace = trace if trace is not None else Trace()
+    modelo = str(e.get("modelo", "exponencial")).lower()
+    pA = float(P.fraccion(e.get("pA", e.get("p_a", "1/2")), "P(A)"))
+    pB = float(P.fraccion(e.get("pB", e.get("p_b", 1 - pA)), "P(B)"))
+    if abs(pA + pB - 1.0) > 1e-9:
+        raise _error("BAD_INPUT", f"P(A) + P(B) = {pA + pB} != 1")
+    trace.hipotesis("decision_bayes.prioris", f"probabilidades a priori P(A) = {pA:.4g}, P(B) = {pB:.4g}", "se asume")
+    if "exp" in modelo:
+        lam_a = float(P._positivo(e.get("lambda_a", e.get("lam_a", 1)), "λ_A"))
+        lam_b = float(P._positivo(e.get("lambda_b", e.get("lam_b", 2)), "λ_B"))
+        if abs(lam_a - lam_b) < 1e-9:
+            raise _error("BAD_INPUT", "las tasas λ_A y λ_B deben ser distintas para determinar un umbral")
+        arg_ln = (pA * lam_a) / (pB * lam_b)
+        if arg_ln <= 0:
+            raise _error("BAD_INPUT", "el cociente de verosimilitudes ponderadas debe ser > 0")
+        t_opt = math.log(arg_ln) / (lam_a - lam_b)
+        if t_opt < 0:
+            trace.aviso("decision_bayes.umbral_negativo", f"el umbral analítico {t_opt:.4g} < 0: en [0, ∞) el óptimo se trunca a 0")
+            t_opt_efectivo = 0.0
+        else:
+            t_opt_efectivo = t_opt
+        trace.metodo("decision_bayes.umbral",
+                     f"dP(E)/dt = 0 ⇔ P(A)·f_A(t*) = P(B)·f_B(t*) ⇒ t* = {t_opt_efectivo:.6g}",
+                     why="el umbral que minimiza la probabilidad de error iguala las densidades ponderadas a priori (criterio MAP)")
+        if lam_a < lam_b:
+            # f_B decae más rápido (tiempos menores bajo B): decide B si t < t*, A si t >= t*
+            err_a = 1.0 - math.exp(-lam_a * t_opt_efectivo)
+            err_b = math.exp(-lam_b * t_opt_efectivo)
+            def pe_func(t_val):
+                return pA * (1.0 - math.exp(-lam_a * t_val)) + pB * math.exp(-lam_b * t_val)
+        else:
+            # f_A decae más rápido (tiempos menores bajo A): decide A si t < t*, B si t >= t*
+            err_a = math.exp(-lam_a * t_opt_efectivo)
+            err_b = 1.0 - math.exp(-lam_b * t_opt_efectivo)
+            def pe_func(t_val):
+                return pA * math.exp(-lam_a * t_val) + pB * (1.0 - math.exp(-lam_b * t_val))
+        pe_val = pA * err_a + pB * err_b
+        t_max = 10.0 / min(lam_a, lam_b)
+        lo, hi = 0.0, t_max
+        for _ in range(150):
+            m1 = lo + (hi - lo) * 0.381966
+            m2 = lo + (hi - lo) * 0.618034
+            if pe_func(m1) < pe_func(m2):
+                hi = m2
+            else:
+                lo = m1
+        t_num = (lo + hi) / 2.0
+        if abs(t_num - t_opt_efectivo) > 1e-4:
+            raise _error("DISCREPANT", f"mínimo numérico de P(E) en t={t_num:.5g} discrepa de t*={t_opt_efectivo:.5g}")
+        trace.verificacion("decision_bayes.aurea", f"mínimo numérico de P(E(t)) por sección áurea en t* ≈ {t_num:.6g} (coincide exacto)")
+        trace.regla("decision_bayes.prob_error_minima", f"probabilidad de error mínima: P(E*) = {pe_val:.6g}")
+        return {
+            "modelo": "exponencial",
+            "t_optimo": t_opt_efectivo,
+            "P_error_min": pe_val,
+            "lambda_A": lam_a, "lambda_B": lam_b,
+            "P_A": pA, "P_B": pB,
+            "P_error_dado_A": err_a,
+            "P_error_dado_B": err_b,
+        }
+    raise _no(f"modelo continuo «{modelo}» para decisión de Bayes")
