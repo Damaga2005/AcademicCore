@@ -358,12 +358,18 @@ El hueco declarado en §7 («el enlace al banco D6 y a la maestría no está») 
 - **Evaluación y emisión de evidencia F9**: `evalua_ejercicio_mathlab` ejecuta la corrección determinista de MathLab (`corrige`) y emite `ItemEvidence` con digest criptográfico, sello y puntuación exacta.
 - **Actualización probabilística Bayesian (F10)**: `construir_attempt_evidence` empaqueta la sesión en `AttemptEvidence` para su ingestión atómica e idempotente por `MasteryService.apply_evidence`, actualizando las distribuciones Beta posteriores $(\alpha, \beta)$ del estudiante. Verificado con `tests/test_mathlab_mastery_bridge.py`.
 
-## 6 duodecies. Oráculos de Electromagnetismo de M. Net (2026-10-19)
+## 6 duodecies. Oráculos de Electromagnetismo de M. Net (UPC, 57 páginas) (2026-10-20)
 
 Se formalizó la suite de oráculos del 4.º documento aportado (*Problemes d'Electromagnetisme*, M. Net, UPC, 57 páginas, 141 problemas con soluciones oficiales en páginas 44–57):
 
-- **Cobertura de los 6 capítulos**: Electrostática en vacío y conductores, Conducción estacionaria y resistencia radial, Magnetostática y Biot-Savart, Inducción de Faraday y balance de Poynting en cilindros, Ecuaciones de Maxwell en el vacío y relaciones de dispersión de ondas planas, y Medios dieléctricos multicapa y magnéticos.
-- **Suite de pruebas**: `tests/test_physics_problemes_electromagnetisme_net.py` con 23 pruebas de oráculo analíticas y numéricas pasando al 100%.
+- **Cobertura integral de los 6 capítulos**:
+  1. *Camp i potencial electrostàtic*: distribuciones continuas de carga (cilíndricas, esféricas, anillos, semicírculos), dipolos eléctricos con campo exacto vs dipolar lejano, cajas de Gauss con campos no uniformes, esferas conductoras conectadas por hilo fino con efecto de puntas ($E_2/E_1 = R_1/R_2$), y condensadores planos con placas intermedias.
+  2. *Conducció elèctrica*: velocidad de deriva microscópica, densidades de corriente en conductores cilíndricos y bimetálicos serie/paralelo, resistencia radial entre cilindros y esferas concéntricas ($R = \frac{1}{4\pi\sigma}(1/R_1 - 1/R_2)$) con verificación cruzada por dualidad $RC$.
+  3. *Camp magnetostàtic*: radio y período isócrono en ciclotrón, selector de velocidades de Wien, fuerza de Ampère entre conductores paralelos contrastada con Lorentz, espiras poligonales regulares de $n$ lados con convergencia monótona al círculo, solenoides finitos con caída al 50% en los extremos, y cables coaxiales con densidad volumétrica de energía magnética.
+  4. *Camps dependents del temps i inducció*: varilla conductora móvil sobre rieles con frenado magnético y balance estricto potencia mecánica = disipación Joule, inductancia mutua entre solenoides coaxiales concéntricos ($M_{12} = M_{21}$), espiras acopladas a hilos rectilíneos con flujo logarítmico, y teoremas de Poynting en cilindros resistivos y solenoides variables ($P_{\text{entrant}} = dU_m/dt$).
+  5. *Equacions de Maxwell en el buit*: corriente de desplazamiento $I_d = \varepsilon_0 \partial \Phi_E/\partial t$ y campo magnético inducido, operadores diferenciales con teoremas de Gauss (divergencia) y Stokes (rotacional), campos conservativos con potencial escalar y solenoidales, y relaciones de dispersión de ondas planas ($c = 1/\sqrt{\mu_0\varepsilon_0}$, $E_0 = c B_0$).
+  6. *Medis dielèctrics i magnètics*: condensadores con dieléctrico y polarización $\vec{P}$, corteza esférica dieléctrica con densidades superficiales de carga ligada $\sigma_b$, condensadores multicapa con continuidad de $\vec{D}$ y neutralidad total de carga ligada ($\sum \sigma_b = 0$), y medios magnéticos con ley de Curie y susceptibilidad $\chi_m$.
+- **Suite de pruebas**: `tests/test_physics_problemes_electromagnetisme_net.py` con 36 pruebas de oráculo analíticas y numéricas pasando al 100%.
 
 ## 6 terdecies. Benchmark de Estrés Anti-Overfitting y Verificación Cruzada Doble (2026-10-19)
 

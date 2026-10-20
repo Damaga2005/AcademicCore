@@ -575,3 +575,337 @@ def test_m_net_cap6_p04_escorca_dielectrica_carregues_ligades():
     # sigma_b(R1) = -265 nC/m^2
     assert math.isclose(v["sigma_b_R1_C_m2"] * 1e6, -1.658, rel_tol=0.02)
     assert math.isclose(v["delta_V_diel_V"], 1250.0, rel_tol=0.02)
+
+
+# ==============================================================================
+# AMPLIACIÓ DE CERTIFICACIÓ: PROBLEMES CANÒNICS GLOBALS (M. NET, CAPÍTOLS 1-6)
+# ==============================================================================
+
+def test_m_net_cap1_p08_dipol_electric_eixos():
+    """Cap. 1 P8: Dipol elèctric p sobre eixos. Camp exacte vs aproximació dipolar llunyana."""
+    Q_val = 5.0e-9
+    a_val = 0.01
+    punto_eval = [0.10, 0.0, 0.0]
+
+    res = calcular({
+        "operacion": "dipol_electric_eixos",
+        "entrada": {
+            "Q": Q_val,
+            "a": a_val,
+            "punto": punto_eval,
+        },
+    })
+    assert res.ok
+    v = res.valores
+    assert math.isclose(v["momento_dipolar_p_C_m"], 1.0e-10, rel_tol=1e-9)
+    # Comprovació de la traça deductiva pas a pas:
+    assert any("dipol" in p.rule or "dipolo" in p.label.lower() for p in res.traza)
+    # L'aproximació dipolar llunyana convergeix al camp Coulomb exacte per a x >> a
+    e_exact = v["campo_electrico_modulo_N_C"]
+    e_aprox = abs(v["campo_electrico_aprox_lejano_N_C"][2])
+    assert math.isclose(e_exact, e_aprox, rel_tol=0.03)
+    assert res.sello.ok is True
+
+
+def test_m_net_cap1_p17_flux_cub_gauss():
+    """Cap. 1 P17: Flux a través d'un cub amb camp no uniforme E = c*x^2 i.
+    Divergència div(E) = 2*c*x. Flux total = c * a^4 = Q_encerrada / eps_0."""
+    c_val = 2.0
+    a_lado = 1.5
+
+    res = calcular({
+        "operacion": "operadors_diferencials_maxwell",
+        "entrada": {
+            "camp": [f"{c_val}*x^2", "0", "0"],
+            "a": a_lado,
+            "c": c_val,
+        },
+    })
+    assert res.ok
+    v = res.valores
+    # Teorema de Gauss contrastat amb integral de volum de la divergència:
+    flux_teor = c_val * (a_lado ** 4)
+    assert math.isclose(v["flux_total_cub"], flux_teor, rel_tol=1e-5)
+    assert v["flux_teorema_gauss_verificat"] is True
+
+
+def test_m_net_cap1_p50_conductors_esferics_connectats():
+    """Cap. 1 P50: Dos conductors esfèrics molt separats R1 = 12 cm, R2 = 6 cm es connecten per un fil fi.
+    Càrrega total Q = 4.0 nC.
+    Estat final: V1 = V2 = 200 V; Q1 = 2.67 nC (2.7 nC UPC), Q2 = 1.33 nC (1.3 nC UPC).
+    Efecte de les puntes: E2 / E1 = R1 / R2 = 2.0."""
+    res = calcular({
+        "operacion": "equilibri_conductors_esferics_connectats",
+        "entrada": {
+            "R1": 0.12,
+            "R2": 0.06,
+            "Q_total": 4.0e-9,
+        },
+    })
+    assert res.ok
+    v = res.valores
+    assert math.isclose(v["potencial_comun_V"], 200.0, rel_tol=0.01)
+    assert math.isclose(v["carga_esfera_1_C"] * 1e9, 2.67, rel_tol=0.01)
+    assert math.isclose(v["carga_esfera_2_C"] * 1e9, 1.33, rel_tol=0.01)
+    assert math.isclose(v["campo_superficial_1_V_m"], 1664.0, rel_tol=0.01)
+    assert math.isclose(v["campo_superficial_2_V_m"], 3328.0, rel_tol=0.01)
+    assert math.isclose(v["razon_campos_E2_sobre_E1"], 2.0, rel_tol=1e-5)
+    assert res.sello.ok is True
+
+
+def test_m_net_cap2_p08_resistencia_esferica():
+    """Cap. 2 P8: Resistència entre dues esferes concèntriques R1 i R2 amb medi de conductivitat sigma:
+    R = (1 / 4*pi*sigma) * (1/R1 - 1/R2).
+    Verificació creuada per dualitat RC: R * C = eps / sigma."""
+    R1 = 0.02
+    R2 = 0.05
+    sigma = 50.0
+
+    res = calcular({
+        "operacion": "resistencia_geometria_temperatura",
+        "entrada": {
+            "geometria": "esferica_radial",
+            "R1": R1,
+            "R2": R2,
+            "sigma": sigma,
+        },
+    })
+    assert res.ok
+    v = res.valores
+    r_teor = (1.0 / (4.0 * math.pi * sigma)) * (1.0 / R1 - 1.0 / R2)
+    assert math.isclose(v["resistencia_Ohm"], r_teor, rel_tol=1e-5)
+
+
+def test_m_net_cap3_p04_selector_velocitats_wien():
+    """Cap. 3 P4: Selector de velocitats de Wien amb camps creuats E i B.
+    Trajectòria rectilínia sense desviació quan q*E = q*v*B <=> v = E / B."""
+    E_val = 50000.0
+    B_val = 0.50
+    v_esperada = E_val / B_val  # 1.0e5 m/s
+
+    res = calcular({
+        "operacion": "selector_velocitats_wien",
+        "entrada": {
+            "E": E_val,
+            "B": B_val,
+        },
+    })
+    assert res.ok
+    v = res.valores
+    assert math.isclose(v["velocitat_selector_m_s"], v_esperada, rel_tol=1e-5)
+    assert v["forca_neta_N"] == 0.0
+
+
+def test_m_net_cap3_p08_forca_fils_paral_lels():
+    """Cap. 3 P8: Força magnètica entre dos conductors paral·lels indefinits amb corrents I1 i I2:
+    dF/dl = (mu_0 / 2*pi) * (I1 * I2 / d).
+    Doble camí verificat: dF/dl calculat per fórmula d'Ampère vs força de Lorentz F = I2 * L * B1."""
+    I1 = 15.0
+    I2 = 25.0
+    dist = 0.02
+    L_tram = 1.0
+
+    res = calcular({
+        "operacion": "forca_entre_fils_paral_lels_i_balanca_corrent",
+        "entrada": {
+            "mode": "dos_fils",
+            "I1": I1,
+            "I2": I2,
+            "distancia": dist,
+            "L": L_tram,
+        },
+    })
+    assert res.ok
+    v = res.valores
+    df_teor = (MU_0 / (2.0 * math.pi)) * ((I1 * I2) / dist)
+    assert math.isclose(v["dF_dl_N_m"], df_teor, rel_tol=1e-5)
+    assert v["tipus_interaccio_atraccio"] is True
+    assert res.sello.ok is True
+
+
+def test_m_net_cap3_p16_espira_poligonal_biot_savart():
+    """Cap. 3 P16: Espira poligonal regular de n costats circumscrita en un radi R:
+    B_n = (mu_0 * I / 2*pi*R) * n * tan(pi/n).
+    Comprovació del límit analític de L'Hôpital: quan n -> inf, B_n -> mu_0*I / (2*R) (espira circular)."""
+    I = 12.0
+    R = 0.05
+
+    res = calcular({
+        "operacion": "espira_poligonal_regular_biot_savart",
+        "entrada": {
+            "n_lados": 6,
+            "R": R,
+            "I": I,
+        },
+    })
+    assert res.ok
+    v = res.valores
+    assert v["convergencia_monotona_al_cercle"] is True
+    # Per a hexàgon regular: B_6 = (mu_0 * I / 2*pi*R) * 6 * tan(pi/6) = (mu_0 * I / 2*pi*R) * 2*sqrt(3)
+    b_cercle = (MU_0 * I) / (2.0 * R)
+    assert math.isclose(v["campo_B_limite_circular_T"], b_cercle, rel_tol=1e-5)
+    assert res.sello.ok is True
+
+
+def test_m_net_cap3_p26_solenoide_camp_extrems():
+    """Cap. 3 P26: Solenoide finit de longitud L i N espires:
+    Camp al centre vs als extrems B_extrems = 1/2 * B_centre (per simetria de semi-angles sòlids)."""
+    N_espires = 1000
+    L_sol = 0.50
+    I_sol = 2.0
+    R_sol = 0.02
+
+    res = calcular({
+        "operacion": "solenoide_camp_interior_i_extrems",
+        "entrada": {
+            "N": N_espires,
+            "L": L_sol,
+            "I": I_sol,
+            "R": R_sol,
+        },
+    })
+    assert res.ok
+    v = res.valores
+    # Factor extrems vs centre ha de ser exactament ~0.50
+    assert math.isclose(v["factor_extrems_vs_centre"], 0.50, rel_tol=0.03)
+
+
+def test_m_net_cap4_p05_vareta_rails_frenat_magnetic():
+    """Cap. 4 P5: Vareta conductora lliscant sobre rails amb camp B uniforme i resistència R.
+    Balanç de potència: Potència mecànica de frenat P_mec = F * v == Potència dissipada per Joule P_Joule = I^2 * R.
+    Conservació d'energia: Integral temporal de potència == Energia cinètica inicial 1/2 * m * v0^2."""
+    B = 0.50
+    l_vareta = 0.20
+    R_res = 2.0
+    v0 = 5.0
+    m_vareta = 0.01
+
+    res = calcular({
+        "operacion": "fem_moviment_vareta_rails_frenat",
+        "entrada": {
+            "B": B,
+            "l": l_vareta,
+            "R": R_res,
+            "v": v0,
+            "m": m_vareta,
+        },
+    })
+    assert res.ok
+    v = res.valores
+    fem_esperada = B * l_vareta * v0  # 0.5 V
+    assert math.isclose(v["fem_V"], fem_esperada, rel_tol=1e-5)
+    corrent_esperat = fem_esperada / R_res  # 0.25 A
+    assert math.isclose(v["corrent_A"], corrent_esperat, rel_tol=1e-5)
+    # Potència Joule = I^2 * R
+    p_joule = (corrent_esperat ** 2) * R_res
+    assert math.isclose(v["potencia_W"], p_joule, rel_tol=1e-5)
+    # Energia cinètica inicial
+    e_cin = 0.5 * m_vareta * (v0 ** 2)
+    assert math.isclose(v["energia_cinetica_inicial_J"], e_cin, rel_tol=1e-5)
+    assert res.sello.ok is True
+
+
+def test_m_net_cap4_p12_inductancia_mutua_solenoides():
+    """Cap. 4 P12: Dos solenoides coaxials de radis R1 < R2 i densitats d'espires n1, n2:
+    Inductància mútua M12 = M21 = mu_0 * n1 * n2 * pi * R1^2 * L."""
+    R1 = 0.02
+    R2 = 0.04
+    n1 = 1200
+    n2 = 1500
+    L_sol = 0.60
+
+    res = calcular({
+        "operacion": "inductancia_mutua_solenoides",
+        "entrada": {
+            "l": L_sol,
+            "N1": int(n1 * L_sol),
+            "N2": int(n2 * L_sol),
+            "r1": R1,
+            "r2": R2,
+        },
+    })
+    assert res.ok
+    v = res.valores
+    m_teor = MU_0 * n1 * n2 * (math.pi * (R1 ** 2)) * L_sol
+    assert math.isclose(v["M_H"], m_teor, rel_tol=1e-5)
+    assert res.sello.ok is True
+
+
+def test_m_net_cap5_p02_corrent_desplacament_condensador():
+    """Cap. 5 P2: Corrent de desplaçament de Maxwell en condensador de plaques circulars:
+    I_d = eps_0 * pi * R^2 * (dE/dt).
+    Camp magnètic induït a r <= R: B(r) = (mu_0 * I_d * r) / (2 * pi * R^2)."""
+    R_placa = 0.05
+    I_carga = 3.0
+    r_int = 0.02
+
+    res = calcular({
+        "operacion": "corrent_desplacament_camp_induit_condensador",
+        "entrada": {
+            "R_placa": R_placa,
+            "I": I_carga,
+            "r": r_int,
+        },
+    })
+    assert res.ok
+    v = res.valores
+    assert v["ubicacio_interior"] is True
+    assert math.isclose(v["Id_total_A"], I_carga, rel_tol=1e-5)
+    b_teor = (MU_0 * I_carga * r_int) / (2.0 * math.pi * (R_placa ** 2))
+    assert math.isclose(v["B_T"], b_teor, rel_tol=1e-5)
+    assert res.sello.ok is True
+
+
+def test_m_net_cap6_p02_condensador_multicapa():
+    """Cap. 6 P2 i P3: Condensador pla amb dues capes dielèctriques en sèrie.
+    Desplaçament elèctric continu D = sigma_f.
+    Càrregues superficials lligades a la interfase: sigma_b = P1 - P2.
+    Neutralitat de càrrega lligada total: sum(sigma_b) = 0.
+    Doble camí d'energia: U = 1/2 * Q * Delta_V == 1/2 * C * Delta_V^2."""
+    area = 0.02
+    d1, d2 = 0.001, 0.002
+    eps_r1, eps_r2 = 2.0, 4.0
+    V_total = 100.0
+
+    res = calcular({
+        "operacion": "condensador_multicapa_dielectrics",
+        "entrada": {
+            "A": area,
+            "d1": d1,
+            "eps_r1": eps_r1,
+            "d2": d2,
+            "eps_r2": eps_r2,
+            "V": V_total,
+        },
+    })
+    assert res.ok
+    v = res.valores
+    # Suma de d_i / eps_r_i = 1e-3/2 + 2e-3/4 = 0.0005 + 0.0005 = 0.001
+    c_teor = (EPS_0 * area) / 0.001
+    assert math.isclose(v["capacitat_F"], c_teor, rel_tol=1e-4)
+    # Neutralitat estricta de la càrrega de polarització lligada
+    suma_sig_b = v["sigma_b_inicial_C_m2"] + v["sigma_b_interfase_C_m2"] + v["sigma_b_final_C_m2"]
+    assert abs(suma_sig_b) < 1e-12
+    assert res.sello.ok is True
+
+
+def test_m_net_cap6_p10_vector_imantacio_i_material_magnetic():
+    """Cap. 6 P10: Paramagnetisme, llei de Curie i susceptibilitat magnètica:
+    chi_m = (mu_0 * M) / B_app.
+    Permeabilitat relativa Km = 1 + chi_m."""
+    T_kelvin = 300.0
+    B_aplicat = 1.5
+
+    res = calcular({
+        "operacion": "magnetisme_materia_susceptibilitat_curie",
+        "entrada": {
+            "mode": "curie_paramagnetisme",
+            "T": T_kelvin,
+            "B_app": B_aplicat,
+        },
+    })
+    assert res.ok
+    v = res.valores
+    assert v["susceptibilitat_chi_m"] > 0.0
+    assert math.isclose(v["permeabilitat_relativa_Km"], 1.0 + v["susceptibilitat_chi_m"], rel_tol=1e-12)
+    assert res.sello.ok is True

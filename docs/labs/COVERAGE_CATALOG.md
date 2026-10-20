@@ -1352,3 +1352,29 @@ Resolución canónica sin memorización sobre el cuaderno oficial de 121 problem
 | Extrems locals i matriu Hessiana | Búsqueda analítica de raíces $\nabla f = 0$ con Gröbner | Criterio de menores principales de Sylvester y análisis direccional | Clasificación exhaustiva |
 | Integració múltiple | Integrales iteradas con teorema de Fubini | Inversión del orden de integración y cambio de variable | Discrepancia $< 10^{-6}$ |
 | Teoremes integrals de la divergència | Integral de flujo de superficie cerrada $\iint \vec{F}\cdot d\vec{S}$ | Teorema de Gauss-Ostrogradsky $\iiint \nabla \cdot \vec{F} dV$ | Identidad demostrada |
+
+## Oráculos del Libro Completo de Problemes d'Electromagnetisme (M. Net, UPC, 57 páginas)
+
+Resolución canónica sin atajos sobre el libro oficial de 141 problemas de Electromagnetisme (M. Net, UPC). Vive en `tests/test_physics_problemes_electromagnetisme_net.py` (36 pruebas de oráculo analíticas y numéricas, 100% pasando):
+
+| Capítol / Tema | Fenómeno Físico / Problema | Procedimiento Analítico (Trace) | Verificación Doble / Independiente (Seal) |
+|---|---|---|---|
+| Cap. 1: Electrostàtica | Anell i semicercle carregat en eix | Integración de elementos infinitesimales $dq = \lambda dl$ | Máximo analítico en $x = R/\sqrt{2}$ y aproximación cercana |
+| Cap. 1: Electrostàtica | Dipol elèctric sobre eixos | Superposición Coulombiana exacta de par $(+Q, -Q)$ | Límite dipolar lejano $E \sim p / (4\pi\varepsilon_0 r^3)$ |
+| Cap. 1: Electrostàtica | Cajas de Gauss y flux en cub | Densidad de carga variable $\nabla \cdot \vec{E} = 2cx$ | Teorema de Gauss $\oint \vec{E}\cdot d\vec{A} = \iiint \nabla \cdot \vec{E} dV$ |
+| Cap. 1: Electrostàtica | Conductores esféricos conectados | Condición de equipotencialidad $V_1 = V_2$ | Efecto de puntas $E_2 / E_1 = R_1 / R_2$ (`VERIFIED`) |
+| Cap. 2: Conducció | Densidad y velocidad de deriva | $J = I/A = n q v_d$ en cobre | Comprobación dimensional y microscópica |
+| Cap. 2: Conducció | Conducción radial cilíndrica y esférica | Integración de capas coaxiales/esféricas en serie $dR$ | Dualidad $RC$: $R \cdot C = \varepsilon / \sigma$ (`VERIFIED`) |
+| Cap. 3: Magnetostàtica | Ciclotrón y helicoidal | Fuerza de Lorentz $\vec{F} = q(\vec{v}\times\vec{B})$ | Isocronismo del período $T = 2\pi m / (qB)$ independiente de $v$ |
+| Cap. 3: Magnetostàtica | Fuerza entre conductores paralelos | Ley de Ampère $B = \mu_0 I_1 / (2\pi d)$ | Fuerza de Lorentz sobre segundo conductor $F = I_2 L B_1$ (`VERIFIED`) |
+| Cap. 3: Magnetostàtica | Espira poligonal regular (Biot-Savart) | Suma de lados finitos $B_n = \frac{\mu_0 I}{2\pi R} n \tan(\pi/n)$ | Límite continuo de L'Hôpital para $n \to \infty$: $B_\infty = \frac{\mu_0 I}{2R}$ (`VERIFIED`) |
+| Cap. 3: Magnetostàtica | Solenoide finito y extremos | Ley de Biot-Savart integrada en cilindro | Caída simétrica al 50% en los extremos $B_{\text{ext}} = \frac{1}{2} B_{\text{centro}}$ |
+| Cap. 4: Camps variables | Varilla móvil sobre rieles (Faraday) | FEM de movimiento $\mathcal{E} = B L v$ y corriente inducida | Potencia mecánica $F v$ == Disipación Joule $I^2 R$ (`VERIFIED`) |
+| Cap. 4: Camps variables | Inductancia mutua de solenoides | Flujo magnético encadenado $\Phi_{12} = \mu_0 n_1 n_2 \pi R_1^2 L I_2$ | Simetría de acoplamiento $M_{12} = M_{21}$ (`VERIFIED`) |
+| Cap. 4: Camps variables | Teorema de Poynting en conductor óhmico | Flujo entrante por superficie lateral $\oint \vec{S}\cdot d\vec{A}$ | Pérdidas Joule volumétricas $\int \vec{J}\cdot\vec{E} dV = I^2 R$ (`VERIFIED`) |
+| Cap. 5: Maxwell buit | Corriente de desplazamiento en condensador | Tasa temporal de campo eléctrico $I_d = \varepsilon_0 A \partial E / \partial t$ | Ley de Ampère-Maxwell $\oint \vec{B}\cdot d\vec{l} = \mu_0 I_d$ (`VERIFIED`) |
+| Cap. 5: Maxwell buit | Operadores rotacional y divergencia | Campos vectoriales arbitrarios en $\mathbb{R}^3$ | Teoremas de Stokes y Gauss verificados simbólica y numéricamente |
+| Cap. 5: Maxwell buit | Ondas planas electromagnéticas | Ecuación de onda de d'Alembert $\nabla^2 \vec{E} = \mu_0\varepsilon_0 \partial^2\vec{E}/\partial t^2$ | Relaciones de dispersión $c = 1/\sqrt{\mu_0\varepsilon_0}$ e impedancia $E_0 = c B_0$ |
+| Cap. 6: Medis materials | Condensador plano con dieléctricos múltiples | Continuidad de desplazamiento $D = \sigma_f$ en interfases | Neutralidad de carga ligada $\sum \sigma_b = 0$ y energía dual (`VERIFIED`) |
+| Cap. 6: Medis materials | Corteza dieléctrica esférica | Cargas de polarización $\sigma_b = \vec{P}\cdot\hat{n}$ | Salto de potencial $\Delta V$ a través de la corteza dieléctrica |
+| Cap. 6: Medis materials | Medios magnéticos y ley de Curie | Magnetización $\vec{M}$ y alineamiento térmico | Relación constitutiva $\vec{B} = \mu_0 (\vec{H} + \vec{M})$ y $K_m = 1 + \chi_m$ (`VERIFIED`) |

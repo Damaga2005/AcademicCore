@@ -121,6 +121,46 @@ def resistencia_geometria_temperatura(entrada: dict[str, Any], traza: Trace) -> 
     conductivitat = 1.0 / rho_T if rho_T > 0 else float("inf")
     corrent = float(entrada.get("I", 0.0))
 
+    if "esfer" in geom:
+        # Resistencia radial entre esferas concéntricas R1 y R2 (M. Net Cap. 2 P8)
+        r1 = float(entrada.get("R1", 0.01))
+        r2 = float(entrada.get("R2", 0.04))
+        if r1 <= 0 or r2 <= r1:
+            raise error("BAD_INPUT", "0 < R1 < R2 requeridos para conducción radial esférica")
+
+        R_T = (rho_T / (4.0 * math.pi)) * (1.0 / r1 - 1.0 / r2)
+        # Camino numérico de cuadratura (200 capas esféricas en serie dR = rho dr / (4 pi r^2))
+        pasos = 200
+        dr = (r2 - r1) / pasos
+        R_camino2 = sum((dr / (4.0 * math.pi * ((r1 + (i + 0.5) * dr) ** 2))) for i in range(pasos)) * rho_T
+
+        diferencia = abs(R_T - R_camino2) / R_T
+        sello = Seal(VERIFIED if diferencia < 1e-4 else DISCREPANT, "resistencia.esferica.radial", f"R={R_T:.4e} Ohm")
+        traza.add(
+            kind="metodo",
+            rule="resistencia.esferica_radial",
+            label="Conducción Radial entre Esferas Concéntricas",
+            before=f"R1={r1} m, R2={r2} m, rho={rho_T:.4e} Ohm*m",
+            after=f"R={R_T:.6e} Ohm, Delta_V=I*R={corrent*R_T:.4e} V",
+            why="Integración de capas esféricas en serie dR = rho dr / (4 pi r^2) (M. Net Cap. 2 P8).",
+        )
+        valores_esf = {
+            "resistencia_Ohm": R_T,
+            "resistivitat_Ohm_m": rho_T,
+            "conductivitat_S_m": conductivitat,
+            "R1_m": r1,
+            "R2_m": r2,
+        }
+        if corrent > 0:
+            valores_esf["caiguda_potencial_V"] = corrent * R_T
+            valores_esf["potencia_dissipada_W"] = corrent**2 * R_T
+        return {
+            "valores": valores_esf,
+            "unidades": {"resistencia_Ohm": "Ohm", "resistivitat_Ohm_m": "Ohm*m", "conductivitat_S_m": "S/m"},
+            "sello": sello,
+            "hipotesis": (("conduccion_radial_esferica_estacionaria", "cumplida"),),
+        }
+
     if "cilind" in geom or "radial" in geom:
         # Resistencia radial entre cilindros coaxiales R1 y R2
         r1 = float(entrada.get("R1", 0.01))
