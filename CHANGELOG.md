@@ -1,5 +1,14 @@
 # Changelog
 
+## 2026-10-20 — CI-2: cierre formal de CCE y Análisis de Circuitos
+
+- **CI-2 queda cerrada** tras 16 olas: la auditoría contra el alcance de §3 (transitorios y conmutación, fasores, potencia, Laplace, dos puertos, Bode, síntesis inversa, diodos a trozos, equivalente simbólico y los primeros exámenes reales) **no deja trabajo pendiente propio**.
+- **Los nueve entregables**, con su módulo, sus pruebas y su sitio en la UI: `transitorio.py` (644 l.), `tramos.py` (369 l.), `fasores.py` (142 l.), `laplace.py` (455 l.) + `laplace_circuito.py` (819 l.), `bode.py` (176 l.), `sintesis.py` (144 l.), `simbolico.py` (1018 l.) y `examenes.py` (320 l., 22 casos dorados). Los **dos puertos** (`ac/twoport.py`, 520 l.) y la **potencia** (`ac/power.py`, 390 l.) se **reutilizan** de F8 sin tocarlo.
+- **Pruebas**: 163 propias de CI-2 (119 en los nueve `test_circuits_ci2_*.py` + 44 de `test_circuits_simbolico.py`) y 162 reutilizadas (dos puertos 101, potencia 61); circuitos **1275/1275**.
+- **En la UI**: «Laplace…», «H(s)…», «H(jω)…», «Barrido…» y el modo «dos puertos» de «Thévenin/Norton…» ✓.
+- **Los límites que quedan son declarados o de otras fases**: los dispositivos fuera del MNA simbólico → CI-9; el dibujo del transformador → CI-3; los 6 casos de examen ausentes, **nombrados** en `AUSENTES` → CI-13, CI-9, CI-4/CI-7, RF y simulación.
+- Con este cierre quedan **cerradas** CI-0, CI-1, CI-2, CI-3, CI-12.2 y CI-12.3.
+
 ## 2026-10-20 — CI-12.3: la GUM con pasos y Monte Carlo (y la calculadora de tolerancias)
 
 - **Se abre la puerta que el spec reservaba** (§21.2.2): `CI-12.3` = «GUM con pasos y
