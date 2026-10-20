@@ -374,6 +374,13 @@ Se aplicó la filosofía estricta de certificación anti-sobreajuste (anti-overf
 - **Doble camino y verificación cruzada (`Seal` / `VERIFIED`)**: Contraprueba sistemática de magnitudes por dos métodos independientes (energía electrostática por suma discreta $\frac{1}{2}\sum Q_i V_i$ vs integral de campo $\frac{1}{2}\varepsilon_0 E^2$; flujo de Poynting entrante vs disipación Joule $I^2 R$; Biot-Savart discreto vs límite continuo de L'Hôpital).
 - **Suite de pruebas**: `tests/test_physics_electromagnetisme_stress_audit.py` con 18 comprobaciones exhaustivas en verde.
 
+## 6 quaterdecies. Cuaderno de Problemes de Càlcul Vectorial (ETSETB - UPC) (2026-10-20)
+
+Certificación y resolución canónica completa del cuaderno oficial de problemas de Càlcul Vectorial (UPC - ETSETB, 29 páginas, 121 problemas con respuestas oficiales):
+
+- **Secciones 1 a 7 certificadas**: Topología de $\mathbb{R}^n$, límites y continuidad multivariable con teorema de polares/acotación y feixos de camins, derivación multivariable y teoremas de inversión local/función implícita, aplicaciones geométricas y campos radiales, estudio local con polinomios de Taylor multivariables y clasificación de Hessianas (incluyendo degeneraciones y análisis direccional de sillas), integración múltiple con Fubini y cambio de variables, e integrales de línea/superficie con teoremas integrales de Gauss-Ostrogradsky y Green.
+- **Suite de pruebas de oráculo**: `tests/test_mathlab_problemes_calcul_vectorial.py` con 26 pruebas de oráculo analíticas y numéricas pasando al 100%.
+
 ## 7. Lo que NO se certifica aquí (y por qué)
 
 - **La interfaz**: el visor Qt (§6, §9) existe desde el 2026-10-10 y tiene sus

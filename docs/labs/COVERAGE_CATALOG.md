@@ -1335,3 +1335,20 @@ Un barrido riguroso anti-sobreajuste (anti-overfitting) y de doble camino indepe
 | Espira poligonal regular (Biot-Savart) | Suma finita de segmentos $B_n = \frac{\mu_0 I}{2\pi R} n \tan(\frac{\pi}{n})$ | Límite continuo de L'Hôpital para $n \to \infty$: $B_\infty = \frac{\mu_0 I}{2R}$ | Convergencia monótona y ratio exacto |
 | Cilindro con corriente azimutal variable | Flujo entrante de Poynting $\vec{S} = \frac{1}{\mu_0}(\vec{E}\times\vec{B})$ | Tasa de incremento temporal de energía magnética $\frac{dU_m}{dt}$ | Identidad analítica estricta |
 | Invariancia de escala (Anti-overfitting) | Factor de escala continuo $k \in [0.1, 10.0]$ sobre cargas $Q \to k Q$ | Respuesta analítica del motor comprobando $V \to k V$ y $U \to k^2 U$ | Rel. tol $< 10^{-10}$ |
+
+## Oráculos de Problemas Canónicos de Càlcul Vectorial (UPC - ETSETB)
+
+Resolución canónica sin memorización sobre el cuaderno oficial de 121 problemas de Càlcul Vectorial (ETSETB - UPC). Vive en `tests/test_mathlab_problemes_calcul_vectorial.py` (26 pruebas):
+
+| Tema / Problema | Procedimiento Analítico (Trace) | Segundo Camino / Oráculo (Seal) | Resultado |
+|---|---|---|---|
+| Dominis i Topologia d' $\mathbb{R}^n$ | Preimágenes por funciones continuas e interiores | Clasificación analítica de conjuntos abiertos/cerrados | Exacto |
+| Superfícies de nivell i quàdriques | Invariantes de signatura de matrices 3×3 cuadráticas | Centro y forma reducida canónica | Clasificación estricta |
+| Límits multivariables | Coordenadas polares con cota superior $r^k$ independiente de $\theta$ | Comprobación de no dependencia angular | Límit $0$ probado |
+| No existència de límit | Haces de curvas paramétricas (rectas $y=mx$, parábolas $y=\lambda x^2$) | Diferentes valores de límite según el parámetro | No existencia demostrada |
+| Teorema de la funció inversa | Matriu Jacobiana $J_g$ en $\mathbb{R}^3$ y determinante | Cálculo de la inversa $J^{-1}$ y comprobación $J \cdot J^{-1} = I$ | Verificado |
+| Teorema de la funció implícita | Gradientes de ligadura $\nabla F$ y cálculo de derivadas parciales | Derivadas segundas y plano tangente implícito | Verificado |
+| Polinomis de Taylor de grau 2 | Expansión multivariable exacta $f(a) + \nabla f \cdot h + \frac{1}{2}h^T H h$ | Evaluación numérica en entorno infinitesimal | Rel. err $< 10^{-4}$ |
+| Extrems locals i matriu Hessiana | Búsqueda analítica de raíces $\nabla f = 0$ con Gröbner | Criterio de menores principales de Sylvester y análisis direccional | Clasificación exhaustiva |
+| Integració múltiple | Integrales iteradas con teorema de Fubini | Inversión del orden de integración y cambio de variable | Discrepancia $< 10^{-6}$ |
+| Teoremes integrals de la divergència | Integral de flujo de superficie cerrada $\iint \vec{F}\cdot d\vec{S}$ | Teorema de Gauss-Ostrogradsky $\iiint \nabla \cdot \vec{F} dV$ | Identidad demostrada |
