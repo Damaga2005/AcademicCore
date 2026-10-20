@@ -297,10 +297,10 @@ el álgebra de series que `mathlab.serie_formal` ya tenía, y con menos alcance.
 ## 13. Pruebas (CI-12.2, olas 21–30)
 
 `tests/test_f8p1_control_ci12_nonlinear.py` (21), `…_kalman.py` (12),
-`…_statedesign.py` (25), `…_canonical.py` (25), `…_oraculos.py` (20) y
-`tests/test_circuits_ci12_disc_pid_ui.py` (45). Verde: **103/103** en el dominio
-nuevo y **45/45** en la UI, sin regresiones (motor CI-12: **408/408**; con
-`test_f8p1_control.py`, **459/459**).
+`…_statedesign.py` (25), `…_canonical.py` (25), `…_oraculos.py` (28) y
+`tests/test_circuits_ci12_disc_pid_ui.py` (45). Verde: **111/111** en el dominio
+nuevo y **45/45** en la UI, sin regresiones (motor CI-12: **416/416**; con
+`test_f8p1_control.py`, **467/467**).
 
 ### 13.1 Oráculos independientes
 
@@ -321,13 +321,18 @@ exacto contra la bisección numérica) y la solución de Lyapunov (residuo
   sobre la recta (con datos exactos `y[k] = 1 − 2^{−k}` y `T_f` por la cola,
   `τ = 1,3135` en vez de `1/ln 2 = 1,4427`, ≈ 9 %). Ahora el ajuste es de
   **mínimos cuadrados ponderados** con pesos `w_k = (T_f − T_k)²` (la inversa de
-  la varianza de `z_k`): el sesgo baja a **0,35 %** y con `final_value` declarado
-  el ajuste sigue siendo exacto.
+  la varianza de `z_k`) **y** el `T_f` estimado por **regresión lineal sobre toda
+  la curva** (la media de la cola está sesgada por el hueco que falta por
+  converger). Con datos exactos el ajuste sale **exacto**; con ruido uniforme
+  ±1 % y 300 realizaciones, el sesgo de `τ` es **−0,16 %** (desviación 1,46 %).
 * **`K_u` exacta por Routh**: `pid.ultimate_gain_routh(planta)` da el borde
   superior del intervalo de estabilidad (racional, sin bisección) y la
   frecuencia por el polinomio auxiliar; para `1/((s+1)(s+2)(s+3))` da
   `K_u = 60` y `ω_u = √11` exactos, frente a los `60,00000000003` de la
   bisección. La vista «K_u del lazo» usa ahora el camino exacto.
+* **La `K_u` numérica se verifica**: el cruce de fase se acepta solo si
+  `den(jω) + K·num(jω)` se anula ahí; una planta cuya fase solo se acerca a
+  −180° (`1/(s(s+1))`) ya no devuelve una `K_u` espurio.
 
 Cuatro cosas que conviene tener presentes (documentadas en
 `docs/labs/CIRCUITS_CI12_2_MATRIX.md` §4):
@@ -338,6 +343,15 @@ Cuatro cosas que conviene tener presentes (documentadas en
   relativo, no bit a bit.
 * El plano de fases es numérico (RK4): el error es del orden del paso⁴.
 * El parser de `mathlab` no admite notación científica (`1e-06`).
+
+### 13.3 Robustez de la interfaz (lo que el dominio no cubre)
+
+`tests/test_circuits_ci12_ui_robustez.py` (12) barre entradas inválidas en
+**todas** las pestañas (la UI debe declarar, no caerse ni inventar), comprueba
+que tiene nombre accesible cada lienzo y cada panel, y fija las reglas de
+visibilidad (qué campos se ven según el método). Al escribirlo apareció un
+defecto real de la UI: el selector «Datos Z-N» (racional / expresión exacta) no
+estaba conectado, así que cambiarlo no actualizaba nada.
 
 ## 14. Política de reutilización
 

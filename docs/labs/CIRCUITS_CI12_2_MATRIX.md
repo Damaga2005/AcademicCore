@@ -27,7 +27,7 @@ columna « Huecos » dice lo que queda sin cubrir.
 | **CI-CT-08** compensador de adelanto | `compensators.py::lead_compensator` | `0 < φ_m < 90`; exactamente uno de `ω_m` o `T` | `…_compensators` (22) | — (compara con la fórmula del spec: `α = (1−sin φ)/(1+sin φ)`) | verde | el atraso (`β > 1`) se declara, pero no tiene oráculo propio |
 | **CI-CT-08** retardo y retardo-avance | `compensators.py::lag_compensator` + `tf.series` | `β > 1`, `T > 0` | `…_compensators` (22) | — | verde | la composición serie se prueba por sus coeficientes, no por respuesta |
 | **CI-CT-09** Z-N de curva de reacción | `pid.py::ziegler_nichols_reaction` | `K, τ, L ≥ 0`; tipo en {P, PI, PID} | `…_pid_reaction` (19) | — | verde | — |
-| **CI-CT-09** Z-N de oscilación sostenida | `pid.py::ultimate_gain` (bisección) y `ultimate_gain_routh` (exacto) | la planta debe tener cruce de fase | `…_pid_reaction` (19) | **sí**: la `K_u` exacta de Routh contra la numérica de la bisección (`…_oraculos`) | verde | — |
+| **CI-CT-09** Z-N de oscilación sostenida | `pid.py::ultimate_gain` (bisección, **verificada**) y `ultimate_gain_routh` (Routh) | la planta debe tener cruce de fase | `…_pid_reaction` (19) | **sí**: la `K_u` exacta de Routh contra la numérica de la bisección, con plantas de **orden 1 a 5** (`…_oraculos`) | verde | en el orden 5 el borde es irracional: el camino exacto lo declara y el numérico lo da aproximado |
 | **CI-CT-09** PID con filtro derivativo y anti-windup | `pid.py::pid_with_derivative_filter`, `simulate_pid` | `N > 0`; `Tt > 0` en back-cálculo | `…_pid_reaction` (19) | — (el «sin anti-windup» se compara con el congelado) | verde | el back-cálculo se comprueba por su cota, no contra la solución continua |
 | **CI-CT-10** exponencial de matriz, ZOH, Tustin | `discrete.py::matrix_exponential`, `zoh`, `tustin` | autovalores reales distintos (la exponencial por polinomio) | `…_discrete` (19) | **sí**: el escalón discreto contra la forma cerrada y contra la simulación del modelo de estado (`…_oraculos`) | verde | la exponencial con autovalores complejos o repetidos se declara, sin oráculo |
 | **CI-CT-11** realimentación de estado | `state_design.py::place_poles`, `ackermann_gain` | `(A, B)` controlable; un polo por estado | `…_statedesign` (25) | **sí**: los dos métodos son caminos independientes y coinciden; la forma canónica se comprueba por semejanza (`…_canonical`) | verde | — |
@@ -43,38 +43,57 @@ columna « Huecos » dice lo que queda sin cubrir.
 | **CI-CT-12** plano de fases | `statespace.py::phase_portrait` | dos estados; RK4 truncado | `…_classification` (24) | **sí**: contra la solución analítica del oscilador armónico (`…_oraculos`) | verde | el retrato es numérico (RK4), no exacto: error del orden del paso⁴ |
 | **CI-CT-13** emparejamiento polo-cero (MPZ) | `discrete.py::matched_pole_zero` | polos/ceros complejos: se emparejan con conjugados | `…_mpz` (13) | — | verde | — |
 | **CI-CT-13** Jury y estabilidad discreta | `stability.py::jury_of_poly` | — | `…_routh` (22), `…_discrete` (19) | **parcial**: se contrasta con las raíces (Durand-Kerner) | verde | el signo del grado impar estaba corregido (ver el changelog) |
-| **CI-CT-14** identificación por escalón (1.º y 2.º orden) | `identification.py::first_order_fit`, `second_order_fit` | tiempos crecientes; `T_f` conocido o estimable por la cola | `…_identification` (14) | **sí**: contra un decayente geométrico analítico (`…_oraculos`) | verde | el ajuste **ya no** se sesga con `T_f` estimado (ponderación; ver §4.1) |
+| **CI-CT-14** identificación por escalón (1.º y 2.º orden) | `identification.py::first_order_fit`, `second_order_fit` | tiempos crecientes; `T_f` declarado o estimado por regresión lineal | `…_identification` (14) | **sí**: contra un decayente geométrico analítico y **con ruido** (300 realizaciones: sesgo y dispersión de `τ`) (`…_oraculos`) | verde | el ajuste es insesgado con ruido **si `T_f` se declara**; con `T_f` estimado también (ver §4.1) |
+| — | robustez de la interfaz (la capa que el dominio no cubre) | la UI no recalcula y no se cae | `test_circuits_ci12_ui_robustez` (12) | — (es comportamiento de UI, no de dominio) | verde | la UI solo prueba 12 behaviours propios; el resto se contrasta con el dominio |
 | **CI-CT-14** regresión ARX | `identification.py::arx_fit` | datos excitantes; sistema no singular | `…_arx` (10) | **parcial**: el residual es 0 sobre datos sintéticos | verde | el prefiltrado y la validación cruzada no están |
 | — | interfaz de usuario (6 pestañas) | la UI no recalcula: llama al dominio | `test_circuits_ci12_disc_pid_ui` (45) | **sí**: cada lectura de la UI se contrasta con el dominio | verde | la UI solo prueba 45 de las 402+ del dominio |
 
 ## 3. Lo que los oráculos SÍ cubre y lo que NO
 
-`tests/test_f8p1_control_ci12_oraculos.py` (20 pruebas) añade un camino de
+`tests/test_f8p1_control_ci12_oraculos.py` (28 pruebas) añade un camino de
 cálculo distinto para: el escalón discreto, el plano de fases, la descomposición
-de Kalman, la linealización simbólica, la identificación por escalón, la `K_u`
-(Routh contra bisección), la solución de Lyapunov (residuo, menores y otro
-solucionador) y la forma de Jordan.
+de Kalman, la linealización simbólica, la identificación por escalón (con y sin
+ruido), la `K_u` (Routh contra bisección, con plantas de orden 1 a 5), la
+solución de Lyapunov (residuo, menores y otro solucionador) y la forma de
+Jordan.
 
-**No** cubre: el comportamiento de la UI que no tenga contrapartida en el
-dominio, la Z-N con plantas de un orden distinto del tercero, y el
-comportamiento del motor ante datos con ruido (las pruebas usan datos exactos o
-sintéticos, no series medidas).
+`tests/test_circuits_ci12_ui_robustez.py` (12) cubre lo que **no** tiene
+contrapartida en el dominio: la UI no se cae con entradas inválidas (un barrido
+de basura en todas las pestañas), declara en vez de inventar, y sus reglas de
+visibilidad.
+
+**No** cubre: el comportamiento del motor ante datos con ruido de **otra
+distribución** (el caracterizado es uniforme), las plantas de la Z-N con más de
+cinco estados, y el comportamiento de la UI que no tenga ni regla del dominio
+ni regla de visibilidad.
 
 ## 4. Limitaciones medidas (no son fallos, son supuestos que hay que conocer)
 
-### 4.1 La identificación: el sesgo de `T_f` está **corregido** (ola 32)
+### 4.1 La identificación: el sesgo de `T_f` está **corregido** (olas 32 y 33)
 
 El ajuste log-lineal `z = −ln((T_f − T_i)/(T_f − T_k))` amplifica el error de
 `v_k` por `1/(T_f − v_k)`: los últimos puntos (donde `T_f − v_k` es diminuto)
 dominaban la recta y `τ` se sesgaba. Con datos exactos `y[k] = 1 − 2^{−k}` y
-`T_f` estimado por la cola, el ajuste sin ponderar daba `τ = 1,3135` frente al
+`T_f` estimado por la media de la cola, el ajuste daba `τ = 1,3135` frente al
 exacto `1/ln 2 = 1,4427` (≈ 9 % de error).
 
-Ahora el ajuste es de **mínimos cuadrados ponderados** con pesos
-`w_k = (T_f − T_k)²` (la inversa de la varianza de `z_k`), y el sesgo baja a
-**0,35 %** (`τ = 1,4376`); declarando `final_value` el ajuste sigue siendo
-exacto. Cubierto por `…_oraculos::TestOraculoIdentificacion` (que ahora fija
-el valor con y sin `T_f` declarado).
+Se corrigió por dos vías:
+
+1. **Ponderación** (ola 32): mínimos cuadrados con pesos `w_k = (T_f − T_k)²`
+   (la inversa de la varianza de `z_k`).
+2. **Estimador lineal del valor final** (ola 33): la media de la cola está
+   sesgada *a la baja* por el hueco que falta por converger (≈ 15 % del span con
+   20 muestras de `r = 0,9`), y ese sesgo se amplificaba en el ajuste
+   log-lineal. Ahora `T_f` se estima por **regresión lineal sobre toda la curva**
+   (la relación `y_{k+1} = T_f(1 − r) + r·y_k` es lineal: la recta da `r` y
+   `T_f = a/(1 − b)`), con la media de la cola como repliegue.
+
+Resultado con datos exactos: `T_f`, `τ` y `L` salen **exactos** (antes `τ`
+sesgaba un 30 %). Con ruido uniforme ±1 % y 300 realizaciones: sesgo de `τ`
+**−0,16 %**, dispersión **1,46 %**, `T_f` medio 1,99857 (exacto 2) y retardo
+medio +0,0004. Con `T_f` declarado, el sesgo es **−0,00 %**: el ajuste
+ponderado es insesgado. Cubierto por `…_oraculos::TestOraculoIdentificacionConRuido`.
+
 ### 4.2 La aritmética exacta trabaja a 50 dígitos
 
 Dos caminos de cálculo que dan el mismo resultado coinciden a ~`1e-28` relativo,
@@ -94,13 +113,31 @@ RK4 con aritmética `Decimal`: el error es del orden del paso⁴, no exacto.
 
 `1e-06` no se parsea: en las expresiones hay que escribir `0.000001`.
 
+### 4.6 La `K_u` numérica se **verifica** antes de darla por buena (ola 33)
+
+La bisección de fase daba por bueno un cruce espurio en plantas cuya fase solo
+*se acerca* a −180° (un integrador: `1/(s(s+1))` devolvía `K_u = 1e-12` con
+`ω = 1e-6`). Ahora el cruce se **verifica**: el polinomio del lazo cerrado
+`den(jω) + K·num(jω)` debe anularse ahí (relativo a los coeficientes); si no,
+se declara. Con esa verificación, `1/(s(s+1))` no da ganancia crítica ✗ (que es
+lo correcto: su lazo cerrado `s² + s + K` es estable para todo `K > 0`).
+
+### 4.7 Con orden ≥ 5 el borde de estabilidad puede ser irracional
+
+En `1/(s(s+1)(s+2)(s+3)(s+4))` el borde sale de `K² + 10020K − 302400 = 0`:
+es irracional, así que el camino exacto (Routh) **no** puede escribirlo como
+racional y declara; el numérico lo da aproximado (`30,0892849234`) y coincide
+con el extremo del intervalo estable que el Routh sí calcula. Es una limitación
+del camino exacto, no un fallo: queda dicho en la matriz.
+
 ## 5. Comandos y resultados de la última corrida
 
 ```
-python -m pytest tests/ -k "f8p1_control" -q        # 459/459
+python -m pytest tests/ -k "f8p1_control" -q        # 467/467
 python -m pytest tests/test_circuits_ci12_disc_pid_ui.py -q   # 45/45
-python -m pytest tests/ -k "circuits" -q             # 1223/1223
+python -m pytest tests/test_circuits_ci12_ui_robustez.py -q  # 12/12
+python -m pytest tests/ -k "circuits" -q             # 1235/1235
 ```
 
-El recuento por fichero (459 en el motor de control, 408 de ellos CI-12) está
+El recuento por fichero (467 en el motor de control, 416 de ellos CI-12) está
 en `docs/gates/GATE-CIRCUITS-LAB-CI12-2.md` §28 y `…-2B.md` §13.

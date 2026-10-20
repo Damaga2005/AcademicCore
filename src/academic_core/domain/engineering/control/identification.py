@@ -70,7 +70,48 @@ def _prepare(times: Sequence[object], values: Sequence[object]) -> tuple:
     return t, v
 
 
+def _final_value_por_modelo(v: tuple) -> Decimal:
+    """El valor final estimado por regresión lineal sobre toda la curva.
+
+    El modelo de primer orden cumple ``y_{k+1} = T_f(1 - r) + r·y_k`` con
+    ``r = e^{-Δt/τ}``, que es **lineal** en ``(T_f, r)``: la recta
+    ``y_{k+1} = a + b·y_k`` da ``b = r`` y ``T_f = a/(1 - b)``.  Regresando
+    sobre todos los pares consecutivos, el estimador usa toda la curva (la
+    media de la cola solo usa los últimos puntos y queda sesgada por el hueco
+    que aún no ha convergido).
+
+    Devuelve ``None`` si la regresión no es utilizable.
+    """
+    if len(v) < 3:
+        return None
+    xs = [Fraction(item) for item in v[:-1]]
+    ys = [Fraction(item) for item in v[1:]]
+    n = len(xs)
+    sum_x = sum(xs, Fraction(0))
+    sum_y = sum(ys, Fraction(0))
+    sum_xx = sum((x * x for x in xs), Fraction(0))
+    sum_xy = sum((x * y for x, y in zip(xs, ys)), Fraction(0))
+    denom = Fraction(n) * sum_xx - sum_x * sum_x
+    if denom == 0:
+        return None
+    b = (Fraction(n) * sum_xy - sum_x * sum_y) / denom
+    a = (sum_y - b * sum_x) / Fraction(n)
+    if b >= 1 or b < 0:
+        return None                      # r fuera de (0, 1): no es un 1.er orden
+    t_f = a / (1 - b)
+    return _decimal_of(t_f)
+
+
 def _final_value(v: tuple) -> Decimal:
+    """El valor final estimado por la media de la cola.
+
+    **Sesgo conocido**: la media de la cola queda por debajo del valor final
+    real en la cantidad que falta por converger (≈ 15 % del span con 20
+    muestras de un 1.er orden con r = 0,9).  Ese sesgo se amplifica en el
+    ajuste log-lineal, así que :func:`first_order_fit` usa el estimador
+    lineal de :func:`_final_value_por_modelo` y deja esta media solo como
+    repliegue.
+    """
     ctx = make_context()
     count = max(TAIL_MIN, len(v) // 10)
     tail = v[-count:]
@@ -127,25 +168,18 @@ class FirstOrderFit:
         }
 
 
-def first_order_fit(times: Sequence[object], values: Sequence[object],
-                    input_amplitude: object = 1,
-                    step_time: object = 0,
-                    final_value: object | None = None) -> FirstOrderFit:
-    """Least-squares first-order (``K``, ``tau``) + delay ``L`` from a step."""
-    t, v = _prepare(times, values)
-    amp = _req_decimal(input_amplitude, "input_amplitude")
-    if amp == 0:
-        raise ControlError(ControlStatus.INVALID, "input_amplitude must be non-zero")
-    step = _req_decimal(step_time, "step_time")
-    if step < t[0] or step > t[-1]:
-        raise ControlError(ControlStatus.INVALID, "step_time must lie inside the samples")
-    t_i = _initial_value(t, v, step)
-    t_f = _final_value(v) if final_value is None else _req_decimal(final_value, "final_value")
-    if t_f == t_i:
-        raise ControlError(ControlStatus.UNSUPPORTED, "response has no rise")
-    gain = _decimal_of(_frac_of(t_f - t_i) / _frac_of(amp))
+def _ajuste_log(t: tuple, v: tuple, step: Decimal, t_i: Decimal,
+                t_f: Decimal):
+    """Ajuste log-lineal ponderado con un ``T_f`` dado.
 
+    Devuelve ``(tau, delay, muestras, rms)`` o ``None`` si no hay puntos
+    utilizables.  Los pesos son ``(T_f - T_k)^2``: el error de
+    ``z = -ln((T_f - T_i)/(T_f - T_k))`` es el de ``v_k`` dividido por
+    ``T_f - T_k``, así que su varianza es proporcional a ``1/(T_f - T_k)^2``.
+    """
     span = t_f - t_i
+    if span == 0:
+        return None                      # respuesta plana: no hay subida que ajustar
     xs: list = []
     zs: list = []
     ws: list = []
@@ -155,21 +189,15 @@ def first_order_fit(times: Sequence[object], values: Sequence[object],
         r = (t_f - vi) / span              # in (0, 1) strictly between T_i and T_f
         if r <= RISE_MARGIN or r >= (1 - RISE_MARGIN):
             continue
-        # ln((T_f - T_i)/(T_f - T_k)) = -ln(r) = (t - t_s - L)/tau
         x = _frac_of(ti - step)
         z = _frac_of(decimal_ln(r).copy_negate())
-        # Peso = (T_f - T_k)^2: el error de z es el de v dividido por
-        # (T_f - T_k), así que su varianza es proporcional a 1/(T_f - T_k)^2.
-        # Sin ponderar, los últimos puntos (donde T_f - T_k es diminuto) mandan
-        # sobre el ajuste y el tau se sesga cuando T_f se estima.
         w = _frac_of(t_f - vi) ** 2
         xs.append(x)
         zs.append(z)
         ws.append(w)
     n = len(xs)
     if n < 2:
-        raise ControlError(ControlStatus.UNSUPPORTED,
-                           "not enough samples strictly between T_i and T_f")
+        return None
 
     sum_w = sum(ws, Fraction(0))
     sum_x = sum((w * x for w, x in zip(ws, xs)), Fraction(0))
@@ -178,22 +206,65 @@ def first_order_fit(times: Sequence[object], values: Sequence[object],
     sum_xz = sum((w * x * z for w, x, z in zip(ws, xs, zs)), Fraction(0))
     denom = sum_w * sum_xx - sum_x * sum_x
     if denom == 0:
-        raise ControlError(ControlStatus.UNSUPPORTED, "degenerate time samples")
+        return None
     slope = (sum_w * sum_xz - sum_x * sum_z) / denom
     intercept = (sum_z - slope * sum_x) / sum_w
     if slope == 0:
-        raise ControlError(ControlStatus.UNSUPPORTED, "flat log response: no time constant")
+        return None
     tau = Fraction(1) / slope
     delay = -intercept / slope
 
     residual_sq = sum((w * ((z - (slope * x + intercept)) ** 2)
                        for w, x, z in zip(ws, xs, zs)), Fraction(0))
     rms = decimal_sqrt(_decimal_of(residual_sq / sum_w))
+    return tau, delay, n, rms
+
+
+def first_order_fit(times: Sequence[object], values: Sequence[object],
+                    input_amplitude: object = 1,
+                    step_time: object = 0,
+                    final_value: object | None = None) -> FirstOrderFit:
+    """Least-squares first-order (``K``, ``tau``) + delay ``L`` from a step.
+
+    When ``final_value`` is not given it is estimated from the tail and then
+    **refined with the fitted model** (the tail average is biased low by the
+    gap that is still to converge, and that bias is amplified by the
+    log-linear transform).  The refinement is skipped when ``final_value`` is
+    declared.
+    """
+    t, v = _prepare(times, values)
+    amp = _req_decimal(input_amplitude, "input_amplitude")
+    if amp == 0:
+        raise ControlError(ControlStatus.INVALID, "input_amplitude must be non-zero")
+    step = _req_decimal(step_time, "step_time")
+    if step < t[0] or step > t[-1]:
+        raise ControlError(ControlStatus.INVALID, "step_time must lie inside the samples")
+    t_i = _initial_value(t, v, step)
+    declarado = final_value is not None
+    if declarado:
+        t_f = _req_decimal(final_value, "final_value")
+    else:
+        # Estimador lineal sobre toda la curva; la media de la cola es el
+        # repliegue (está sesgada por el hueco que falta por converger).
+        estimado = _final_value_por_modelo(v)
+        t_f = estimado if estimado is not None else _final_value(v)
+
+    ajuste = _ajuste_log(t, v, step, t_i, t_f)
+    if ajuste is None:
+        if t_f == t_i:
+            raise ControlError(ControlStatus.UNSUPPORTED, "response has no rise")
+        raise ControlError(ControlStatus.UNSUPPORTED,
+                           "not enough samples strictly between T_i and T_f")
+    tau, delay, n, rms = ajuste
+    gain = _decimal_of(_frac_of(t_f - t_i) / _frac_of(amp))
+    detalle = ("weighted least squares (weights = (T_f - T_k)^2) on "
+               "ln((T_f - T_i)/(T_f - T_k)) = (t - t_s - L)/tau")
+    if not declarado:
+        detalle += "; T_f estimated by linear regression on the whole curve"
     return FirstOrderFit(
         gain=gain, tau=_decimal_of(tau), delay=_decimal_of(delay),
         initial_value=t_i, final_value=t_f, samples_used=n, residual_rms=rms,
-        detail="weighted least squares (weights = (T_f - T_k)^2) on "
-               "ln((T_f - T_i)/(T_f - T_k)) = (t - t_s - L)/tau",
+        detail=detalle,
     )
 
 

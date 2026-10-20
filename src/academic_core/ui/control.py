@@ -987,6 +987,8 @@ class ControlPage(QWidget):
 
         self.est_metodo.currentIndexChanged.connect(
             lambda _index: self._actualizar_estado())
+        self.nl_tipo.currentIndexChanged.connect(
+            lambda _index: self._actualizar_estado())
         self.est_polos.editingFinished.connect(self._actualizar_estado)
         for etiqueta in ("A", "B", "C", "Q", "K (opcional)"):
             self._campos_estado[etiqueta][1].textChanged.connect(

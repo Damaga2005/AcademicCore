@@ -1,5 +1,29 @@
 # Changelog
 
+## 2026-10-20 — CI-12.2 (ola 33): cierre de los tres huecos restantes de la auditoría
+
+- **La Z-N con plantas de otros órdenes** (`…_oraculos`, 8 pruebas nuevas): orden 1 y 2 no tienen
+  ganancia crítica (se declara), orden 3 da `K_u = 60` y `ω_u = √11` exactos, orden 4 da
+  `K_u = 126` y `ω_u = √5` exactos, y en orden 5 el borde es irracional (`K² + 10020K − 302400 = 0`):
+  el camino exacto lo declara y el numérico coincide con el extremo del intervalo estable.
+- **La `K_u` numérica se verifica** (`pid.ultimate_gain`): el cruce de fase solo se acepta si
+  `den(jω) + K·num(jω)` se anula ahí. Una planta cuya fase solo *se acerca* a −180°
+  (`1/(s(s+1))`) ya no devuelve una `K_u` espurio (`1e-12` con `ω = 1e-6`).
+- **El sesgo de `T_f`, cerrado del todo**: la media de la cola está sesgada a la baja por el hueco
+  que falta por converger (≈ 15 % del span). Ahora `T_f` se estima por **regresión lineal sobre toda
+  la curva** (la relación `y_{k+1} = T_f(1 − r) + r·y_k` es lineal: `T_f = a/(1 − b)`), con la
+  media de la cola como repliegue. Con datos exactos el ajuste sale **exacto** (antes `τ` sesgaba
+  un 30 %); con ruido uniforme ±1 % y 300 realizaciones, el sesgo de `τ` es **−0,16 %** (desviación
+  1,46 %), el `T_f` medio 1,99857 (exacto 2) y el retardo medio +0,0004. Caracterizado en
+  `…_oraculos::TestOraculoIdentificacionConRuido` (ruido con LCG propio, determinista).
+- **Robustez de la interfaz** (`tests/test_circuits_ci12_ui_robustez.py`, 12 pruebas): lo que el
+  dominio no cubre — un barrido de entradas inválidas en **todas** las pestañas (la UI declara, no se
+  cae ni inventa), los nombres accesibles de los lienzos y paneles, y las reglas de visibilidad.
+  Al escribirlo apareció un defecto real: el selector «Datos Z-N» (racional / expresión exacta) no
+  estaba conectado, así que cambiarlo no actualizaba nada. Corregido.
+- Motor CI-12: **416/416** (467/467 con `test_f8p1_control.py`); UI **45/45** + **12/12** de
+  robustez; circuitos **1235/1235** (`-k circuits`).
+
 ## 2026-10-20 — CI-12.2 (ola 32): cierre de los huecos de la auditoría
 
 Cierra los tres huecos que dejó la auditoría (ola 31).

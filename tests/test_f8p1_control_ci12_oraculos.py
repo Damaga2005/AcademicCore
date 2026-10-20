@@ -34,6 +34,10 @@ from academic_core.domain.engineering.control import identification as ID
 from academic_core.domain.engineering.control import statespace as SS
 from academic_core.domain.engineering.control.errors import ControlError, ControlStatus
 from academic_core.domain.engineering.control.kalman import kalman_decomposition
+from academic_core.domain.engineering.control.pid import (
+    ultimate_gain,
+    ultimate_gain_routh,
+)
 from academic_core.domain.engineering.control.statespace import phase_portrait
 from academic_core.domain.engineering.control.symbolic import linearize_expresion
 from academic_core.domain.engineering.control.tf import make_tf
@@ -300,17 +304,19 @@ class TestOraculoIdentificacion:
         assert ajuste.samples_used == 12
         assert ajuste.status == ControlStatus.COMPLETED
 
-    def test_sin_valor_final_el_ajuste_se_sesga(self):
-        # Limitación documentada: al estimar T_f con la cola, el tau se aleja
-        # del valor exacto.  No es un fallo, pero sí un supuesto que hay que
-        # tener presente al usar la identificación.
+    def test_el_valor_final_estimado_da_el_mismo_ajuste(self):
+        # El estimador lineal del valor final (regresión sobre toda la curva)
+        # hace que la vía «T_f estimado» dé el MISMO ajuste que la vía «T_f
+        # declarado»: el sesgo que había (τ = 1,3135 frente a 1/ln 2) ha
+        # desaparecido por el estimador, no por el ajuste ponderado solo.
         tiempos = [D(k) for k in range(13)]
         valores = [D(1) - (D(1) / 2) ** k for k in range(13)]
         con_tf = ID.first_order_fit(tiempos, valores, input_amplitude=D(1),
                                     step_time=D(0), final_value=D(1))
         sin_tf = ID.first_order_fit(tiempos, valores, input_amplitude=D(1),
                                     step_time=D(0))
-        assert abs(float(sin_tf.tau) - float(con_tf.tau)) > 1e-3
+        assert abs(float(sin_tf.tau) - float(con_tf.tau)) < 1e-9
+        assert abs(float(sin_tf.gain) - float(con_tf.gain)) < 1e-9
 
 
 def mx_valor(expresion) -> float:
@@ -443,6 +449,147 @@ class TestOraculoJordan:
         descomp = ALG.descomponer([[D(v) for v in fila] for fila in a])
         assert not descomp.diagonaliza        # con autovalor repetido no diagonaliza
         assert res.columns == tuple(descomp.columnas)
+
+
+# --------------------------------------------------------------------------
+# Oráculo 9: la K_u con plantas de distintos órdenes
+# --------------------------------------------------------------------------
+
+class TestOraculoKuPorOrden:
+    """El punto crítico con plantas de orden 1 a 5.
+
+    Los valores esperados salen del Routh (o sea, de la aritmética exacta):
+    para ``1/((s+1)(s+2)(s+3))`` el borde es ``K_u = 60`` y la frecuencia
+    ``w_u^2 = 11``; para ``1/((s+1)(s+2)(s+3)(s+4))`` el borde es
+    ``K_u = 126`` y ``w_u^2 = 5``.
+    """
+
+    def _planta(self, den):
+        return make_tf((D(1),), den)
+
+    def test_orden_1_no_tiene_ganancia_critica(self):
+        planta = self._planta((D(1), D(1)))
+        with pytest.raises(ControlError):
+            ultimate_gain_routh(planta)
+        with pytest.raises(ControlError):
+            ultimate_gain(planta)
+
+    def test_orden_2_no_tiene_ganancia_critica(self):
+        # 1/(s(s+1)): la fase solo se acerca a -180°, no lo cruza; el motor
+        # no debe inventar una ganancia crítica espuria.
+        planta = self._planta((D(1), D(1), D(0)))
+        with pytest.raises(ControlError) as exc:
+            ultimate_gain(planta)
+        assert exc.value.status == ControlStatus.UNSUPPORTED
+        with pytest.raises(ControlError):
+            ultimate_gain_routh(planta)
+
+    def test_orden_3_valor_exacto(self):
+        planta = self._planta((D(1), D(6), D(11), D(6)))
+        exacto = ultimate_gain_routh(planta)
+        assert exacto.ku == "60"
+        assert abs(float(exacto.omega_u) - float(D(11) ** D("0.5"))) < 1e-9
+        numerico = ultimate_gain(planta)
+        assert abs(float(exacto.ku) - float(numerico.ku)) < 1e-9
+
+    def test_orden_4_valor_exacto(self):
+        planta = self._planta((D(1), D(10), D(35), D(50), D(24)))
+        exacto = ultimate_gain_routh(planta)
+        assert exacto.ku == "126"
+        assert abs(float(exacto.omega_u) - float(D(5) ** D("0.5"))) < 1e-9
+        numerico = ultimate_gain(planta)
+        assert abs(float(exacto.ku) - float(numerico.ku)) < 1e-9
+
+    def test_orden_5_el_borde_es_irracional_y_ambos_caminos_coinciden(self):
+        # El borde sale de K^2 + 10020 K - 302400 = 0: es irracional, así que
+        # el camino exacto no lo escribe como racional, pero el intervalo
+        # estable y la bisección tienen que coincidir.
+        planta = self._planta((D(1), D(10), D(35), D(50), D(24), D(0)))
+        with pytest.raises(ControlError):
+            ultimate_gain_routh(planta)
+        numerico = ultimate_gain(planta)
+        assert abs(float(numerico.ku) - 30.0892849234) < 1e-6
+        from academic_core.domain.engineering.control.stability import routh_gain_range
+        rango = routh_gain_range(planta.den.coeffs, planta.num.coeffs)
+        borde = max(r[1] for r in rango.ranges if isinstance(r[1], (Fraction, Decimal)))
+        assert abs(float(borde) - float(numerico.ku)) < 1e-6
+
+
+# --------------------------------------------------------------------------
+# Oráculo 10: el comportamiento de la identificación con datos con ruido
+# --------------------------------------------------------------------------
+
+def _ruido(seed: int, n: int, amplitud: Decimal):
+    """Ruido uniforme determinista (LCG propio: no depende del ``random``)."""
+    estado = seed & 0xFFFFFFFF
+    salida = []
+    for _ in range(n):
+        estado = (1103515245 * estado + 12345) & 0x7FFFFFFF
+        u = Decimal(estado) / Decimal(0x7FFFFFFF)      # en [0, 1)
+        salida.append((u - Decimal("0.5")) * 2 * amplitud)
+    return salida
+
+
+class TestOraculoIdentificacionConRuido:
+    """Caracterización del error y del sesgo con ruido (300 realizaciones).
+
+    Modelo: ``K = 2``, ``r = 0,9`` (y por tanto ``tau = -1/ln 0,9``), 20
+    muestras y ruido uniforme de amplitud ±1 % del span.
+    """
+
+    R = D("0.9")
+    K = D("2")
+    N = 20
+    TAU = D("9.49122158102990499")          # -1/ln(0.9) con 17 cifras
+
+    def _exactos(self):
+        return [self.K - self.K * self.R ** k for k in range(self.N)]
+
+    def test_el_ajuste_sin_ruido_es_exacto(self):
+        # Con el estimador lineal del valor final, el ajuste recovers the
+        # exact model: T_f, tau y L salen exactos.
+        ajuste = ID.first_order_fit([D(k) for k in range(self.N)], self._exactos(),
+                                    input_amplitude=D(1), step_time=D(0))
+        assert abs(ajuste.tau - self.TAU) < D("1e-12")
+        assert abs(ajuste.final_value - self.K) < D("1e-12")
+        assert abs(ajuste.delay) < D("1e-12")
+
+    def test_el_sesgo_con_ruido_es_pequeno(self):
+        # 300 realizaciones con ruido uniforme ±1 %: el sesgo de tau se queda
+        # por debajo del 1 % y la dispersión por debajo del 3 %.
+        exactos = self._exactos()
+        errores = []
+        retardos = []
+        valores_finales = []
+        for realizacion in range(300):
+            ruido = _ruido(20261020 + realizacion, self.N, D("0.01"))
+            datos = [v + w for v, w in zip(exactos, ruido)]
+            ajuste = ID.first_order_fit([D(k) for k in range(self.N)], datos,
+                                        input_amplitude=D(1), step_time=D(0))
+            errores.append((ajuste.tau - self.TAU) / self.TAU)
+            retardos.append(ajuste.delay)
+            valores_finales.append(ajuste.final_value)
+        n = len(errores)
+        sesgo = sum(errores) / n
+        assert abs(sesgo) < D("0.01")                # |sesgo| < 1 %
+        varianza = sum((e - sesgo) ** 2 for e in errores) / n
+        assert varianza ** D("0.5") < D("0.03")      # desviación < 3 %
+        assert abs(sum(retardos) / n) < D("0.01")
+        assert abs(sum(valores_finales) / n - self.K) < D("0.02")
+
+    def test_con_el_valor_final_declarado_el_sesgo_desaparece(self):
+        # Con T_f declarado, el sesgo es nulo (el ajuste ponderado es insesgado).
+        exactos = self._exactos()
+        errores = []
+        for realizacion in range(300):
+            ruido = _ruido(20261020 + realizacion, self.N, D("0.01"))
+            datos = [v + w for v, w in zip(exactos, ruido)]
+            ajuste = ID.first_order_fit([D(k) for k in range(self.N)], datos,
+                                        input_amplitude=D(1), step_time=D(0),
+                                        final_value=self.K)
+            errores.append((ajuste.tau - self.TAU) / self.TAU)
+        sesgo = sum(errores) / len(errores)
+        assert abs(sesgo) < D("0.005")               # |sesgo| < 0,5 %
 
 
 # --------------------------------------------------------------------------

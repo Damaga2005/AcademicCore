@@ -18,6 +18,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from decimal import Decimal
+from fractions import Fraction
 
 from academic_core.domain.engineering.control.errors import ControlError, ControlStatus
 from academic_core.domain.engineering.control.margins import phase_crossover_bisection
@@ -231,6 +232,11 @@ def ultimate_gain(plant: TransferFunctionTF) -> UltimatePoint:
     Ku is the magnitude gain at the first -180 deg crossing of the plant
     seen as the loop, Wu its frequency, Tu = 2 pi / Wu. Plants without a
     phase crossover have no finite Ku -> UNSUPPORTED.
+
+    The crossing is **verified**: the closed-loop polynomial
+    ``den(jw) + Ku·num(jw)`` must vanish at the crossing.  Without that check a
+    plant whose phase only *approaches* -180 deg (an integrator) would report a
+    spurious critical gain at a negligible frequency.
     """
     if not isinstance(plant, TransferFunctionTF):
         raise ControlError(ControlStatus.INVALID, "ultimate gain needs a plant TF")
@@ -240,9 +246,36 @@ def ultimate_gain(plant: TransferFunctionTF) -> UltimatePoint:
     ordered = sorted(found, key=lambda kv: kv[0])
     wu, ku = ordered[0]
     ctx = make_context()
+    if not _margen_estable(plant, wu, ku):
+        raise ControlError(
+            ControlStatus.UNSUPPORTED,
+            "the phase crossing is not a critical gain: the closed loop is not "
+            "marginally stable there")
     tu = ctx.divide(ctx.multiply(decimal_pi(ctx), Decimal(2)), wu)
     return UltimatePoint(ku=str(ku), omega_u=str(wu), period_u=str(tu),
-                         detail="phase-crossover bisection")
+                         detail="phase-crossover bisection (verified)")
+
+
+def _margen_estable(plant: TransferFunctionTF, wu: Decimal, ku: Decimal) -> bool:
+    """¿El lazo cerrado es marginalmente estable en ``(Ku, wu)``?
+
+    Se evalúa ``den(j·wu) + Ku·num(j·wu)`` y se exige que sea nulo **relativo**
+    a la magnitud de los coeficientes (el cruce puede haber salido de la
+    bisección con una precisión finita).
+    """
+    from academic_core.domain.engineering.math import DecimalComplex
+    ctx = make_context()
+    s = DecimalComplex(Decimal(0), wu)
+    valor = plant.den.evaluate(s) + plant.num.evaluate(s) * DecimalComplex(ku, Decimal(0))
+    magnitud = valor.modulus()
+    escala = Decimal(0)
+    for coeficiente in plant.den.coeffs:
+        escala = ctx.add(escala, abs(coeficiente))
+    for coeficiente in plant.num.coeffs:
+        escala = ctx.add(escala, abs(coeficiente))
+    if escala == 0:
+        return False
+    return magnitud <= escala * Decimal("1e-9")
 
 
 def ultimate_gain_routh(plant: TransferFunctionTF) -> UltimatePoint:
@@ -257,13 +290,16 @@ def ultimate_gain_routh(plant: TransferFunctionTF) -> UltimatePoint:
     if not isinstance(plant, TransferFunctionTF):
         raise ControlError(ControlStatus.INVALID, "ultimate gain needs a plant TF")
     rango = routh_gain_range(plant.den.coeffs, plant.num.coeffs)
-    if rango.k_crit is None:
+    bordes = [borde for borde in (r[1] for r in rango.ranges)
+              if isinstance(borde, (Fraction, Decimal))]
+    if not bordes:
         raise ControlError(
             ControlStatus.UNSUPPORTED,
             "no critical gain: the closed loop has no finite stability edge")
     if not rango.stable:
         raise ControlError(ControlStatus.UNSUPPORTED,
                            "the closed loop is unstable for every gain")
+    ku = max(bordes)
     omega = None
     for raiz in rango.aux_roots:
         if abs(raiz.im) > 0:
@@ -274,10 +310,11 @@ def ultimate_gain_routh(plant: TransferFunctionTF) -> UltimatePoint:
                            "no oscillation frequency at the critical gain")
     ctx = make_context()
     periodo = ctx.divide(ctx.multiply(decimal_pi(ctx), Decimal(2)), omega)
-    return UltimatePoint(ku=str(rango.k_crit), omega_u=str(omega),
+    exacto = isinstance(ku, Fraction)
+    return UltimatePoint(ku=str(ku), omega_u=str(omega),
                          period_u=str(periodo),
-                         detail="Routh: K_u exacta, "
-                                + str(rango.detail if hasattr(rango, "detail") else ""))
+                         detail=("Routh: K_u exacta" if exacto else
+                                 "Routh: K_u con borde irracional (aproximada)"))
 
 
 def closed_loop(plant: TransferFunctionTF,
