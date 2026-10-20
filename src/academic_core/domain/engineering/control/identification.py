@@ -148,6 +148,7 @@ def first_order_fit(times: Sequence[object], values: Sequence[object],
     span = t_f - t_i
     xs: list = []
     zs: list = []
+    ws: list = []
     for ti, vi in zip(t, v):
         if ti <= step:
             continue
@@ -157,34 +158,42 @@ def first_order_fit(times: Sequence[object], values: Sequence[object],
         # ln((T_f - T_i)/(T_f - T_k)) = -ln(r) = (t - t_s - L)/tau
         x = _frac_of(ti - step)
         z = _frac_of(decimal_ln(r).copy_negate())
+        # Peso = (T_f - T_k)^2: el error de z es el de v dividido por
+        # (T_f - T_k), así que su varianza es proporcional a 1/(T_f - T_k)^2.
+        # Sin ponderar, los últimos puntos (donde T_f - T_k es diminuto) mandan
+        # sobre el ajuste y el tau se sesga cuando T_f se estima.
+        w = _frac_of(t_f - vi) ** 2
         xs.append(x)
         zs.append(z)
+        ws.append(w)
     n = len(xs)
     if n < 2:
         raise ControlError(ControlStatus.UNSUPPORTED,
                            "not enough samples strictly between T_i and T_f")
 
-    sum_x = sum(xs, Fraction(0))
-    sum_z = sum(zs, Fraction(0))
-    sum_xx = sum((x * x for x in xs), Fraction(0))
-    sum_xz = sum((x * z for x, z in zip(xs, zs)), Fraction(0))
-    denom = Fraction(n) * sum_xx - sum_x * sum_x
+    sum_w = sum(ws, Fraction(0))
+    sum_x = sum((w * x for w, x in zip(ws, xs)), Fraction(0))
+    sum_z = sum((w * z for w, z in zip(ws, zs)), Fraction(0))
+    sum_xx = sum((w * x * x for w, x in zip(ws, xs)), Fraction(0))
+    sum_xz = sum((w * x * z for w, x, z in zip(ws, xs, zs)), Fraction(0))
+    denom = sum_w * sum_xx - sum_x * sum_x
     if denom == 0:
         raise ControlError(ControlStatus.UNSUPPORTED, "degenerate time samples")
-    slope = (Fraction(n) * sum_xz - sum_x * sum_z) / denom
-    intercept = (sum_z - slope * sum_x) / Fraction(n)
+    slope = (sum_w * sum_xz - sum_x * sum_z) / denom
+    intercept = (sum_z - slope * sum_x) / sum_w
     if slope == 0:
         raise ControlError(ControlStatus.UNSUPPORTED, "flat log response: no time constant")
     tau = Fraction(1) / slope
     delay = -intercept / slope
 
-    residual_sq = sum(((z - (slope * x + intercept)) ** 2 for x, z in zip(xs, zs)),
-                      Fraction(0))
-    rms = decimal_sqrt(_decimal_of(residual_sq / Fraction(n)))
+    residual_sq = sum((w * ((z - (slope * x + intercept)) ** 2)
+                       for w, x, z in zip(ws, xs, zs)), Fraction(0))
+    rms = decimal_sqrt(_decimal_of(residual_sq / sum_w))
     return FirstOrderFit(
         gain=gain, tau=_decimal_of(tau), delay=_decimal_of(delay),
         initial_value=t_i, final_value=t_f, samples_used=n, residual_rms=rms,
-        detail="least squares on ln((T_f - T_i)/(T_f - T_k)) = (t - t_s - L)/tau",
+        detail="weighted least squares (weights = (T_f - T_k)^2) on "
+               "ln((T_f - T_i)/(T_f - T_k)) = (t - t_s - L)/tau",
     )
 
 

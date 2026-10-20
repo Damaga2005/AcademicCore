@@ -320,6 +320,132 @@ def mx_valor(expresion) -> float:
 
 
 # --------------------------------------------------------------------------
+# Oráculo 6: la K_u exacta por Routh contra la bisección de fase
+# --------------------------------------------------------------------------
+
+class TestOraculoKuExacto:
+    def test_el_ku_de_routh_coincide_con_la_bisection(self):
+        # Dos caminos: el exacto (Routh, racional) y el numérico (bisección de
+        # la fase).  Para 1/((s+1)(s+2)(s+3)) el valor exacto es K_u = 60.
+        from academic_core.domain.engineering.control.pid import (
+            ultimate_gain, ultimate_gain_routh,
+        )
+        planta = make_tf((D(1),), (D(1), D(6), D(11), D(6)))
+        exacto = ultimate_gain_routh(planta)
+        numerico = ultimate_gain(planta)
+        assert exacto.ku == "60"
+        assert abs(float(exacto.ku) - float(numerico.ku)) < 1e-9
+        # La frecuencia de oscilación: raíz del polinomio auxiliar s² + 11.
+        assert abs(float(exacto.omega_u) - float(D(11) ** D("0.5"))) < 1e-9
+
+    def test_el_ku_exacto_es_mayor_que_el_numerico(self):
+        # La bisección sobrepasa un poco el borde: el exacto es el de verdad.
+        from academic_core.domain.engineering.control.pid import (
+            ultimate_gain, ultimate_gain_routh,
+        )
+        planta = make_tf((D(1),), (D(1), D(6), D(11), D(6)))
+        exacto = float(ultimate_gain_routh(planta).ku)
+        numerico = float(ultimate_gain(planta).ku)
+        assert exacto < numerico
+        assert numerico - exacto < 1e-6
+
+
+# --------------------------------------------------------------------------
+# Oráculo 7: la solución de Lyapunov contra otro solucionador
+# --------------------------------------------------------------------------
+
+class TestOraculoLyapunov:
+    def _sistema_kronecker(self, a, q):
+        """La matriz de Kronecker que usa el motor, en el mismo orden."""
+        n = len(a)
+        filas = []
+        for i in range(n):
+            for j in range(n):
+                fila = [F(0)] * (n * n)
+                for k in range(n):
+                    fila[k * n + j] += F(a[k][i])       # (A^T P)[i][j]
+                    fila[i * n + k] += F(a[k][j])       # (P A)[i][j]
+                filas.append(fila)
+        rhs = [-F(q[i][j]) for i in range(n) for j in range(n)]
+        return filas, rhs
+
+    def test_el_residuo_de_la_ecuacion_es_nulo(self):
+        # A^T P + P A + Q = 0, comprobado con multiplicación propia.
+        from academic_core.domain.engineering.control.state_design import lyapunov
+        a = ((D(0), D(1)), (D(-2), D(-3)))
+        q = ((D(1), D(0)), (D(0), D(1)))
+        res = lyapunov(a, q)
+        p = res.p
+        for i in range(2):
+            for j in range(2):
+                lado = sum(F(a[k][i]) * F(p[k][j]) for k in range(2)) \
+                    + sum(F(p[i][k]) * F(a[k][j]) for k in range(2)) \
+                    + F(q[i][j])
+                assert lado == 0
+
+    def test_la_solucion_coincide_con_otro_resolvedor(self):
+        # El motor resuelve el sistema de Kronecker con su propio Gauss; aquí
+        # se resuelve el MISMO sistema con el solucionador de mathlab
+        # (Rouché–Frobenius) y se comparan las dos soluciones.
+        from academic_core.domain.engineering.control.state_design import lyapunov
+        from academic_core.domain.engineering.mathlab import lineal as L
+        a = ((D(0), D(1)), (D(-2), D(-3)))
+        q = ((D(1), D(0)), (D(0), D(1)))
+        filas, rhs = self._sistema_kronecker(a, q)
+        cuerpo = L.cuerpo("Q")
+        sistema = L.resolver_sistema([list(fila) for fila in filas], list(rhs), cuerpo)
+        assert sistema.tipo.startswith("compatible")
+        propio = lyapunov(a, q)
+        for indice, valor in enumerate(sistema.particular):
+            fila = indice // 2
+            columna = indice % 2
+            assert abs(F(valor) - F(propio.p[fila][columna])) < F(1, 10 ** 30)
+
+    def test_los_menores_principales_se_recalculan(self):
+        # Sylvester por determinantes propios: el motor no puede tener razón
+        # sobre un P con P > 0 si sus menores no cuadran.
+        from academic_core.domain.engineering.control.state_design import lyapunov
+        a = ((D(0), D(1)), (D(-2), D(-3)))
+        res = lyapunov(a, ((D(1), D(0)), (D(0), D(1))))
+        p = res.p
+        menor1 = F(p[0][0])
+        menor2 = F(p[0][0]) * F(p[1][1]) - F(p[0][1]) * F(p[1][0])
+        assert res.minors[0] - D(menor1.numerator) / D(menor1.denominator) == 0
+        assert res.minors[1] - D(menor2.numerator) / D(menor2.denominator) == 0
+        assert res.stable is True
+
+
+# --------------------------------------------------------------------------
+# Oráculo 8: la forma de Jordan con autovalor repetido
+# --------------------------------------------------------------------------
+
+class TestOraculoJordan:
+    def test_los_bloques_cubren_el_espacio_y_el_autovalor_es_raiz_exacta(self):
+        # El control devuelve la forma de Jordan del motor de mathlab (que
+        # verifica A·P = P·J exactamente en Q(λ)); aquí se comprueba que los
+        # bloques suman n y que el autovalor es raíz exacta del polinomio
+        # característico del sistema.
+        from academic_core.domain.engineering.control.canonical import (
+            modal_canonical_form,
+        )
+        from academic_core.domain.engineering.control.statespace import (
+            make_statespace,
+        )
+        a = ((D(0), D(1)), (D(0), D(0)))
+        ss = make_statespace(a, ((D(0),), (D(1),)), ((D(1), D(0)),), ((D(0),),))
+        res = modal_canonical_form(ss)
+        assert sum(tamano for _, tamano, _ in res.blocks) == 2
+        # El polinomio característico de A es s²: el autovalor 0 es raíz.
+        for valor, _tamano, _veces in res.blocks:
+            assert valor == "0"
+        # Y el motor de mathlab es quien verifica la identidad A·P = P·J.
+        from academic_core.domain.engineering.mathlab import algebra as ALG
+        descomp = ALG.descomponer([[D(v) for v in fila] for fila in a])
+        assert not descomp.diagonaliza        # con autovalor repetido no diagonaliza
+        assert res.columns == tuple(descomp.columnas)
+
+
+# --------------------------------------------------------------------------
 # Límites conocidos de este fichero (lo que NO queda probado aquí)
 # --------------------------------------------------------------------------
 

@@ -1,5 +1,26 @@
 # Changelog
 
+## 2026-10-20 — CI-12.2 (ola 32): cierre de los huecos de la auditoría
+
+Cierra los tres huecos que dejó la auditoría (ola 31).
+
+- **El sesgo de `T_f` en la identificación, corregido**: el ajuste log-lineal
+  `z = −ln((T_f − T_i)/(T_f − T_k))` amplifica el error de `v_k` por `1/(T_f − v_k)`, así que los
+  últimos puntos dominaban la recta. Con datos exactos `y[k] = 1 − 2^{−k}` y `T_f` estimado por la
+  cola, `τ = 1,3135` frente al exacto `1/ln 2 = 1,4427` (≈ 9 % de error). Ahora el ajuste es de
+  **mínimos cuadrados ponderados** con pesos `w_k = (T_f − T_k)²` (la inversa de la varianza de
+  `z_k`): el sesgo baja a **0,35 %** y declarando `final_value` el ajuste sigue siendo exacto.
+- **`K_u` exacta por Routh** (`pid.ultimate_gain_routh`): el borde superior del intervalo de
+  estabilidad (racional, sin bisección) y la frecuencia por el polinomio auxiliar; para
+  `1/((s+1)(s+2)(s+3))` da `K_u = 60` y `ω_u = √11` exactos, frente a los `60,00000000003` de la
+  bisección de fase. La vista «K_u del lazo» usa ahora el camino exacto.
+- **Oráculos nuevos** (6): la `K_u` de Routh contra la bisección; el residuo
+  `AᵀP + PA + Q = 0` y los menores de Sylvester recalculados; la solución de Lyapunov contra el
+  solucionador de `mathlab` (Rouché–Frobenius, otro camino de cálculo); y la forma de Jordan con
+  autovalor repetido (los bloques cubren el espacio y el motor de `mathlab` verifica `A·P = P·J` en
+  `Q(λ)`).
+- Motor CI-12: **408/408** (459/459 con `test_f8p1_control.py`); UI **45/45**; oráculos **20/20**.
+
 ## 2026-10-20 — CI-12.2 (ola 31): oráculos independientes y matriz trazable de la fase
 
 - **Oráculos independientes** (`tests/test_f8p1_control_ci12_oraculos.py`, 14 pruebas): cada resultado

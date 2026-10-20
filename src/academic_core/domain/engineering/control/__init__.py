@@ -89,6 +89,7 @@ from academic_core.domain.engineering.control.pid import (
     pid_with_derivative_filter,
     simulate_pid,
     ultimate_gain,
+    ultimate_gain_routh,
     ziegler_nichols,
     ziegler_nichols_reaction,
 )
@@ -250,6 +251,7 @@ __all__ = [
     "pid_ideal",
     "pid_series",
     "PIDController",
+    "ultimate_gain_routh",
     "UltimatePoint",
     "ZieglerNicholsResult",
     "ziegler_nichols",

@@ -21,6 +21,7 @@ from decimal import Decimal
 
 from academic_core.domain.engineering.control.errors import ControlError, ControlStatus
 from academic_core.domain.engineering.control.margins import phase_crossover_bisection
+from academic_core.domain.engineering.control.stability import routh_gain_range
 from academic_core.domain.engineering.control.tf import (
     TransferFunctionTF,
     feedback,
@@ -242,6 +243,41 @@ def ultimate_gain(plant: TransferFunctionTF) -> UltimatePoint:
     tu = ctx.divide(ctx.multiply(decimal_pi(ctx), Decimal(2)), wu)
     return UltimatePoint(ku=str(ku), omega_u=str(wu), period_u=str(tu),
                          detail="phase-crossover bisection")
+
+
+def ultimate_gain_routh(plant: TransferFunctionTF) -> UltimatePoint:
+    """Ultimate gain **exacto** by the Routh criterion.
+
+    ``K_u`` is the upper edge of the gain interval where the unity-feedback
+    closed loop is stable (a rational number, no bisection), and the
+    oscillation frequency comes from the auxiliary polynomial of the zero row.
+    This is the exact path; :func:`ultimate_gain` is the numeric one, and the
+    two are contrasted against each other.
+    """
+    if not isinstance(plant, TransferFunctionTF):
+        raise ControlError(ControlStatus.INVALID, "ultimate gain needs a plant TF")
+    rango = routh_gain_range(plant.den.coeffs, plant.num.coeffs)
+    if rango.k_crit is None:
+        raise ControlError(
+            ControlStatus.UNSUPPORTED,
+            "no critical gain: the closed loop has no finite stability edge")
+    if not rango.stable:
+        raise ControlError(ControlStatus.UNSUPPORTED,
+                           "the closed loop is unstable for every gain")
+    omega = None
+    for raiz in rango.aux_roots:
+        if abs(raiz.im) > 0:
+            omega = abs(raiz.im)
+            break
+    if omega is None:
+        raise ControlError(ControlStatus.UNSUPPORTED,
+                           "no oscillation frequency at the critical gain")
+    ctx = make_context()
+    periodo = ctx.divide(ctx.multiply(decimal_pi(ctx), Decimal(2)), omega)
+    return UltimatePoint(ku=str(rango.k_crit), omega_u=str(omega),
+                         period_u=str(periodo),
+                         detail="Routh: K_u exacta, "
+                                + str(rango.detail if hasattr(rango, "detail") else ""))
 
 
 def closed_loop(plant: TransferFunctionTF,

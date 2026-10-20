@@ -75,8 +75,8 @@ from academic_core.domain.engineering.control.nonlinear import (
 from academic_core.domain.engineering.control.locus import locus_steps
 from academic_core.domain.engineering.control.margins import margins
 from academic_core.domain.engineering.control.pid import (
-    pid_with_derivative_filter, simulate_pid, ultimate_gain, ziegler_nichols,
-    ziegler_nichols_reaction,
+    pid_with_derivative_filter, simulate_pid, ultimate_gain, ultimate_gain_routh,
+    ziegler_nichols, ziegler_nichols_reaction,
 )
 from academic_core.domain.engineering.control.stability import routh_of_tf
 from academic_core.domain.engineering.control.state_design import (
@@ -1947,7 +1947,12 @@ class ControlPage(QWidget):
             self.pid_salida.setPlainText(_estado(exc.status) + ": " + str(exc))
             return
         try:
-            punto = ultimate_gain(planta)
+            # Primero el camino exacto (Routh); si no hay borde de estabilidad,
+            # se intenta la bisección de fase.
+            try:
+                punto = ultimate_gain_routh(planta)
+            except ControlError:
+                punto = ultimate_gain(planta)
         except ControlError as exc:
             self.pid_salida.setPlainText(_estado(exc.status) + ": " + str(exc))
             return

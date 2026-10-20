@@ -297,30 +297,46 @@ el álgebra de series que `mathlab.serie_formal` ya tenía, y con menos alcance.
 ## 13. Pruebas (CI-12.2, olas 21–30)
 
 `tests/test_f8p1_control_ci12_nonlinear.py` (21), `…_kalman.py` (12),
-`…_statedesign.py` (25), `…_canonical.py` (25), `…_oraculos.py` (14, nuevo) y
-`tests/test_circuits_ci12_disc_pid_ui.py` (45). Verde: **97/97** en el dominio
-nuevo y **45/45** en la UI, sin regresiones (motor CI-12: **402/402**; con
-`test_f8p1_control.py`, **453/453**).
+`…_statedesign.py` (25), `…_canonical.py` (25), `…_oraculos.py` (20) y
+`tests/test_circuits_ci12_disc_pid_ui.py` (45). Verde: **103/103** en el dominio
+nuevo y **45/45** en la UI, sin regresiones (motor CI-12: **408/408**; con
+`test_f8p1_control.py`, **459/459**).
 
-### 13.1 Oráculos independientes (nuevo)
+### 13.1 Oráculos independientes
 
 `tests/test_f8p1_control_ci12_oraculos.py` añade la evidencia que faltaba: un
 cálculo **distinto** del que usa el motor para el escalón discreto (forma cerrada
 y simulación del modelo de estado), el plano de fases (solución analítica del
 oscilador armónico), la descomposición de Kalman (semejanza `T·A' = A·T` e
 invariancia de cada subespacio), la linealización simbólica (diferencias
-finitas) y la identificación (decayente geométrico analítico).
+finitas), la identificación (decayente geométrico analítico), la `K_u` (Routh
+exacto contra la bisección numérica) y la solución de Lyapunov (residuo
+`AᵀP + PA + Q = 0`, menores de Sylvester recalculados y el solucionador de
+`mathlab`, que es Rouché–Frobenius).
 
-Al escribirlos saltaron cuatro cosas que conviene tener presentes (todas
-documentadas en `docs/labs/CIRCUITS_CI12_2_MATRIX.md` §4):
+### 13.2 Lo que se corrigió al escribir los oráculos
+
+* **El sesgo de `T_f` en la identificación**: el ajuste log-lineal amplifica el
+  error de `v_k` por `1/(T_f − v_k)`, de modo que los últimos puntos mandaban
+  sobre la recta (con datos exactos `y[k] = 1 − 2^{−k}` y `T_f` por la cola,
+  `τ = 1,3135` en vez de `1/ln 2 = 1,4427`, ≈ 9 %). Ahora el ajuste es de
+  **mínimos cuadrados ponderados** con pesos `w_k = (T_f − T_k)²` (la inversa de
+  la varianza de `z_k`): el sesgo baja a **0,35 %** y con `final_value` declarado
+  el ajuste sigue siendo exacto.
+* **`K_u` exacta por Routh**: `pid.ultimate_gain_routh(planta)` da el borde
+  superior del intervalo de estabilidad (racional, sin bisección) y la
+  frecuencia por el polinomio auxiliar; para `1/((s+1)(s+2)(s+3))` da
+  `K_u = 60` y `ω_u = √11` exactos, frente a los `60,00000000003` de la
+  bisección. La vista «K_u del lazo» usa ahora el camino exacto.
+
+Cuatro cosas que conviene tener presentes (documentadas en
+`docs/labs/CIRCUITS_CI12_2_MATRIX.md` §4):
 
 * `step_response` opera sobre un TF **discreto** (cierra el lazo y resuelve la
   ecuación en diferencias); con un TF continuo da otra cosa.
 * La aritmética exacta trabaja a 50 dígitos: dos caminos coinciden a ~`1e-28`
   relativo, no bit a bit.
-* **La identificación sesga si no se declara `T_f`**: con datos exactos
-  `y[k] = 1 − 2^{−k}` y `T_f` estimado por la cola, `τ = 1,3135` en vez de
-  `1/ln 2 = 1,4427` (≈ 9 %); declarando `final_value` el ajuste es exacto.
+* El plano de fases es numérico (RK4): el error es del orden del paso⁴.
 * El parser de `mathlab` no admite notación científica (`1e-06`).
 
 ## 14. Política de reutilización
