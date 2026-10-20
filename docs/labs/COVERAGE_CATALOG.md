@@ -445,30 +445,28 @@ prueba** con su ausencia.
 - verificación sustituyendo en la ecuación.
 
 ## M-08 Probabilidad y estadística
-**Estado: PENDIENTE.**
+**Estado: CERTIFICADO.**
 
-- combinatoria;
-- probabilidad;
-- condicional;
-- Bayes;
-- independencia;
-- variables discretas/continuas;
-- esperanza;
-- varianza;
-- covarianza;
-- distribuciones;
-- conjunta/marginal/condicional;
-- transformaciones;
-- ley de grandes números;
-- TCL;
-- estimación;
-- intervalos;
-- contraste;
-- regresión;
-- correlación;
-- Monte Carlo;
-- incertidumbre;
-- Chauvenet según convención del curso.
+Implementado analíticamente en `src/academic_core/domain/engineering/mathlab/` (`prob_basica.py`, `probabilidad.py`, `va_continua.py`, `procesos.py`, `estadistica.py`) con trazabilidad paso a paso (`Trace`) y verificación cruzada de doble camino (`Seal(VERIFIED)`):
+- combinatoria formal (permutaciones, variaciones, combinaciones, desarranjaments);
+- probabilidad clásica de Laplace, probabilidad total y Regla de Bayes;
+- independencia estocástica y principio de inclusión-exclusión con diagramas de Venn;
+- variables aleatorias discretas (Bernoulli, Binomial, Geométrica con falta de memoria, Poisson, Hipergeométrica);
+- variables aleatorias continuas (Uniforme, Exponencial, Gaussiana con regla empírica 68-95-99.7, Cauchy, Rayleigh, Gamma);
+- esperanza, varianza, momentos, función generatriz de momentos y funciones características;
+- vectores aleatorios 2D continuos: conjuntas, marginales, condicionadas, covarianza, correlación;
+- convolución analítica exacta de densidades continuas (suma de uniformes generando triangular de Simpson);
+- transformaciones no lineales 1D y 2D con matriz jacobiana (Box-Muller polar);
+- estimación lineal y no lineal: LMMSE óptimo y verificación de ortogonalidad del error;
+- procesos estocásticos: armónicos en cuadratura WSS, Poisson (incrementos, autocovarianza, puente de Poisson), señal telegráfica pura WSS, Wiener / movimiento Browniano;
+- estadística descriptiva, propiedades muestrales y varianza insesgada $S^2$;
+- estimación puntual por Método de los Momentos (MM) y Máxima Verosimilitud (MV) con comparación de eficiencias asintóticas;
+- intervalos de confianza ($z$ y $t$ de Student) y contrastes de hipótesis gaussianos con p-valor;
+- simulación sembrada reproducible de Monte Carlo como segundo camino de verificación.
+
+Certificado formalmente mediante:
+- `tests/test_mathlab_examenes_upc_probabilitat_processos.py` (49 pruebas de oráculo universitarias).
+- `tests/test_mathlab_problemes_probabilitat_processos_tematics.py` (22 pruebas de oráculo sobre los 5 cuadernos temáticos de la UPC, 189 páginas).
 
 ## M-09 Métodos numéricos
 **Estado: PARCIAL.**

@@ -18,7 +18,7 @@ Las cuatro cosas que ML-11 debía cerrar son **comprobaciones que se ejecutan**,
 | **Robustez** | `audita_robustez`: basura a las 121 y rechazo con motivo | **0 errores internos hallados** |
 | Certificación (§8.4) | `certifica` sobre **todas** las operaciones registradas | **121 comprobadas, 0 fallos, 0 sin muestra** |
 | **Banco D6 y Maestría F10 (§7)** | `mathlab_bridge` + `MasteryService.apply_evidence` | **Integración bidireccional certificada** |
-| **Oráculos UPC (ETSETB)** | Exámenes Càlcul Vectorial + Electromagnetismo M. Net | **49 pruebas de oráculo universitarias en verde** |
+| **Oráculos UPC (ETSETB)** | Exámenes + Cuadernos Temáticos (Càlcul Vectorial, Electromagnetisme M. Net, Probabilitat i Processos) | **224 pruebas de oráculo universitarias en verde** |
 
 Reproducir:
 
@@ -387,6 +387,17 @@ Certificación y resolución canónica completa del cuaderno oficial de problema
 - **Secciones 1 a 7 certificadas**: Topología de $\mathbb{R}^n$, límites y continuidad multivariable con teorema de polares/acotación y feixos de camins, derivación multivariable y teoremas de inversión local/función implícita, aplicaciones geométricas y campos radiales, estudio local con polinomios de Taylor multivariables y clasificación de Hessianas (incluyendo degeneraciones y análisis direccional de sillas), integración múltiple con Fubini y cambio de variables, e integrales de línea/superficie con teoremas integrales de Gauss-Ostrogradsky y Green.
 - **Suite de pruebas de oráculo**: `tests/test_mathlab_problemes_calcul_vectorial.py` con 26 pruebas de oráculo analíticas y numéricas pasando al 100%.
 
+## 6 quindecies. Cuadernos Temáticos de Probabilitat i Processos (ETSETB - UPC, 189 páginas) (2026-10-20)
+
+Certificación integral y resolución canónica deductiva de la colección completa de Cuadernos de Problemas Temáticos de Probabilitat i Processos (ETSETB - UPC, 189 páginas distribuidas en 5 temas):
+
+- **Tema 1: Probabilitat (37 páginas)**: Combinatoria formal, probabilidad clásica de Laplace, Teorema de la Probabilidad Total y Regla de Bayes, problema clásico de correspondencia / desarranjaments (derangements con límite $n!/e$), y principio de inclusión-exclusión para 3 sucesos auditando particiones en diagramas de Venn.
+- **Tema 2: Variables Aleatòries 1D (40 páginas)**: Variable Geométrica $G(p)$ con propiedad de falta de memoria, variable Binomial $B(n, p)$ con convergencia a Poisson ($\lambda = np$), regla empírica 68-95-99.7 de densidades gaussianas, y transformaciones no lineales 1D (distribución de Cauchy estándar a partir de $U(-\pi/2, \pi/2)$ vía $\tan \theta$).
+- **Tema 4: Vectors Aleatoris 2D (43 páginas)**: Vectores uniformes continuos sobre regiones poligonales y curvas (triángulos, círculos), variables incorreladas pero estocásticamente dependientes, convolución analítica exacta de densidades continuas ($U(-1/2, 1/2) * U(-1/2, 1/2)$ generando la triangular de Simpson en $[-1, 1]$), transformación Box-Muller 2D con Jacobiano polar $r$ generando Rayleigh y Uniforme independientes, y estimación lineal óptima LMMSE con verificación del principio de ortogonalidad $E[(X - \hat{X})Y] = 0$.
+- **Tema 5 / 9: Processos Estocàstics (22 páginas)**: Procesos armónicos en cuadratura WSS con potencia y autocorrelación $R_X(\tau) = \sigma^2 \cos(\omega_0 \tau)$, proceso de Poisson con autocovarianza $\lambda \min(t_1, t_2)$ y propiedad del puente de Poisson ($N(t)|N(t_2) \sim \text{Binomial}$), señal telegráfica de Poisson pura $Y(t) = B(-1)^{N(t)}$ WSS con potencia 1 y decaimiento exponencial $e^{-2\lambda |\tau|}$, y proceso de Wiener / movimiento Browniano estándar con correlación $\rho = \sqrt{\min/\max}$.
+- **Tema 7: Estadística (47 páginas)**: Estadística descriptiva, propiedades muestrales y varianza muestral insesgada $S^2$ vs sesgada, estimadores por Método de los Momentos (MM) y Máxima Verosimilitud (MV) para la ley exponencial, eficiencia asintótica y comparación $O(1/n)$ vs $O(1/n^2)$ violando regularidad en uniformes, intervalos de confianza con $t$ de Student, y contrastes de hipótesis gaussianos con cálculo de estadístico y p-valor.
+- **Suite de pruebas de oráculo**: `tests/test_mathlab_problemes_probabilitat_processos_tematics.py` con 22 pruebas de oráculo analíticas y numéricas pasando al 100%.
+
 ## 7. Lo que NO se certifica aquí (y por qué)
 
 - **La interfaz**: el visor Qt (§6, §9) existe desde el 2026-10-10 y tiene sus
@@ -414,6 +425,8 @@ Certificación y resolución canónica completa del cuaderno oficial de problema
 | Exámenes UPC Càlcul Vectorial + Potencial Vectorial + 2.º Orden | `tests/test_mathlab_examenes_upc.py` |
 | Enlace Banco D6 y Maestría F10 | `src/academic_core/application/mathlab_bridge.py` |
 | Oráculos Electromagnetismo M. Net (UPC) | `tests/test_physics_problemes_electromagnetisme_net.py` |
+| Oráculos Càlcul Vectorial Cuaderno (UPC) | `tests/test_mathlab_problemes_calcul_vectorial.py` |
+| Oráculos Probabilitat i Processos Cuadernos Temáticos (UPC) | `tests/test_mathlab_problemes_probabilitat_processos_tematics.py` |
 
 ## 9. Cierre
 
