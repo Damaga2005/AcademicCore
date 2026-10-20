@@ -298,9 +298,9 @@ el álgebra de series que `mathlab.serie_formal` ya tenía, y con menos alcance.
 
 `tests/test_f8p1_control_ci12_nonlinear.py` (21), `…_kalman.py` (12),
 `…_statedesign.py` (25), `…_canonical.py` (25), `…_oraculos.py` (30) y
-`tests/test_circuits_ci12_disc_pid_ui.py` (45). Verde: **117/117** en el dominio
-nuevo y **45/45** en la UI, sin regresiones (motor CI-12: **422/422**; con
-`test_f8p1_control.py`, **473/473**).
+`tests/test_circuits_ci12_disc_pid_ui.py` (45). Verde: **126/126** en el dominio
+nuevo y **45/45** en la UI, sin regresiones (motor CI-12: **429/429**; con
+`test_f8p1_control.py`, **480/480**).
 
 ### 13.1 Oráculos independientes
 
@@ -378,6 +378,20 @@ algebraicos, el de series formales y el simbólico, que ya estaban certificados.
 (ítem del spec → implementación → supuestos → pruebas → oráculo independiente
 → resultado → huecos) y recoge las limitaciones medidas.
 
+### 13.4 Lo que se cerró en la ola 36
+
+* **Las tres formas canónicas como modelos, con ida y vuelta**: `canonical_forms(ss)` devuelve
+  controlable, observable y modal con su transformación, y `rebuild(forma)` reconstruye el modelo
+  original **exactamente** (`A = T·A'·T⁻¹`, `B = T·B'`, `C = C'·T⁻¹`): la comprobación de que la
+  forma canónica describe el mismo sistema. Si una forma no existe (par no controlable u
+  observable), se dice en vez de fallar.
+* **Ruido correlacionado más allá del AR(1)**: se caracterizó el **AR(2)** (sesgo mediano de `τ` =
+  −0,18 %) y el **ruido multiplicativo** (errores en las variables), que **sí** sesga: ≈ −2,4 % en
+  `τ` y ≈ −1,5 % en la ganancia, frente a ≤ 0,5 % con ruido aditivo. Es el sesgo clásico de EIV:
+  un límite **del método**, no del motor (y ahora dicho y fijado por una prueba).
+* **Plantas de la Z-N de orden 3 a 7**: los dos caminos (Routh exacto y bisección numérica)
+  coinciden a ~`1e-12` relativo en todos ellos.
+
 ## 16. Lo que queda abierto
 
 La linealización cubre lo racional exacto y **cualquier** expresión del motor
@@ -385,11 +399,11 @@ simbólico, con sus trascendentales **exactas**: la expresión *es* la respuesta
 exacta (por Lindemann–Weierstrass, `sen(1)` no tiene forma cerrada con
 radicales, así que no cabe en un racional ni en un algebraico). Quedan:
 
-- las formas de Kalman **canónicas** como modelos alternativos al lado de la
-  descomposición;
-- la caracterización del error de la identificación con ruido **correlacionado en
-  el tiempo** más allá del AR(1) medido;
-- las plantas de la Z-N con más de cinco estados (donde el borde puede ser de
-  grado alto).
+- las plantas de la Z-N con **más de siete** estados (donde el borde puede ser de
+  grado muy alto y el camino exacto solo puede nombrarlo);
+- el ruido de la identificación **proporcional a la señal** (errores en las
+  variables), que sesga ≈ 2,4 %: es un límite **del método**, no del motor;
+- el comportamiento de la UI que no sea ni dominio ni regla de visibilidad (la
+  apariencia no es comprobable con pytest).
 
 La matriz trazable completa está en `docs/labs/CIRCUITS_CI12_2_MATRIX.md`.

@@ -117,6 +117,57 @@ def _decimal(matriz) -> tuple:
     return tuple(ctx.divide(Decimal(v.numerator), Decimal(v.denominator)) for v in matriz)
 
 
+def canonical_forms(ss: StateSpace) -> dict:
+    """Las tres formas canónicas del modelo, con su transformación.
+
+    Devuelve un diccionario con las claves ``"controlable"``,
+    ``"observable"`` y ``"modal"``.  Cada valor es un :class:`CanonicalForm` con
+    la forma (A', B', C', D'), la transformación ``T`` (con ``A' = T⁻¹AT``) y los
+    polos.  Si alguna forma no existe (el par no es controlable/observable, o el
+    espectro no se puede escribir exacto), su valor es ``None`` y el motivo
+    queda en la forma disponible.
+    """
+    if not isinstance(ss, StateSpace):
+        raise ControlError(ControlStatus.INVALID, "canonical forms need a StateSpace")
+    salida = {}
+    for nombre, funcion in (("controlable", controllable_canonical_form),
+                            ("observable", observable_canonical_form),
+                            ("modal", modal_canonical_form)):
+        try:
+            salida[nombre] = funcion(ss)
+        except ControlError:
+            salida[nombre] = None
+    return salida
+
+
+def rebuild(form: CanonicalForm):
+    """El modelo original a partir de una forma canónica y su ``T``.
+
+    Inversa de la transformación: ``A = T·A'·T⁻¹``, ``B = T·B'``, ``C = C'·T⁻¹``,
+    ``D = D'``.  Es la comprobación de que la forma canónica describe el mismo
+    sistema (ida y vuelta exacta).
+    """
+    if not isinstance(form, CanonicalForm):
+        raise ControlError(ControlStatus.INVALID, "rebuild needs a CanonicalForm")
+    if not form.transform:
+        raise ControlError(ControlStatus.UNSUPPORTED,
+                           "the form has no numeric transformation to invert")
+    t = [[Fraction(v) for v in fila] for fila in form.transform]
+    try:
+        t_inversa = _inversa(t)
+    except ControlError as exc:
+        raise ControlError(ControlStatus.SINGULAR,
+                           "the transformation is singular: " + str(exc)) from exc
+    a_c = [[Fraction(v) for v in fila] for fila in form.a]
+    b_c = [[Fraction(v) for v in fila] for fila in form.b]
+    c_c = [[Fraction(v) for v in fila] for fila in form.c]
+    a = _multiplica(_multiplica(t, a_c), t_inversa)
+    b = _multiplica(t, b_c)
+    c = _multiplica(c_c, t_inversa)
+    d = [[Fraction(v) for v in fila] for fila in form.d]
+    return (_decimal(a), _decimal(b), _decimal(c), _decimal(d))
+
+
 def _char_poly(a: list) -> list:
     """Coeficientes ``[1, c1, ..., cn]`` del polinomio característico (Newton)."""
     n = len(a)

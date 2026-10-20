@@ -1,5 +1,21 @@
 # Changelog
 
+## 2026-10-20 — CI-12.2 (ola 36): formas canónicas con ida y vuelta, ruido correlacionado y plantas de orden alto
+
+- **Las tres formas canónicas como modelos, con ida y vuelta** (`control/canonical.py`):
+  `canonical_forms(ss)` devuelve las tres (controlable, observable y modal) con su transformación, y
+  `rebuild(forma)` reconstruye el modelo original **exactamente** (`A = T·A'·T⁻¹`, `B = T·B'`,
+  `C = C'·T⁻¹`): la comprobación de que la forma canónica describe el mismo sistema. Si una forma no
+  existe (par no controlable/observable), se dice en vez de fallar.
+- **Ruido correlacionado más allá del AR(1)**: se caracterizó también el **AR(2)** (sesgo mediano de
+  `τ` = −0,18 %) y el **ruido multiplicativo** (errores en las variables): este último **sí** sesga
+  (≈ −2,4 % en `τ` y ≈ −1,5 % en la ganancia, frente a ≤ 0,5 % con ruido aditivo). Es el sesgo clásico
+  de EIV: un límite **del método**, no del motor — y ahora está dicho y fijado por una prueba.
+- **Plantas de la Z-N de orden 3 a 7**: los dos caminos (Routh exacto y bisección numérica) coinciden
+  a ~`1e-12` relativo en todos ellos ✓ (el borde puede ser irracional, pero los dos lo calculan).
+- Pruebas: `…_oraculos.py` (40, +6) y `…_canonical.py` (30, +4). Motor CI-12: **429/429**
+  (479/479 con `test_f8p1_control.py`).
+
 ## 2026-10-20 — CI-12.2 (ola 35): la linealización trascendental, exacta y legible
 
 - **La limitación de las trascendentales queda cerrada**: la linealización de una no linealidad

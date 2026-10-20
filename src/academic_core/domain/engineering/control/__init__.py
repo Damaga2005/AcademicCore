@@ -56,9 +56,11 @@ from academic_core.domain.engineering.control.margins import (
 )
 from academic_core.domain.engineering.control.canonical import (
     CanonicalForm,
+    canonical_forms,
     controllable_canonical_form,
     modal_canonical_form,
     observable_canonical_form,
+    rebuild,
 )
 from academic_core.domain.engineering.control.kalman import (
     HiddenModes,
@@ -292,6 +294,8 @@ __all__ = [
     "observable_canonical_form",
     "modal_canonical_form",
     "CanonicalForm",
+    "canonical_forms",
+    "rebuild",
     "Jet",
     "linearize_jets",
     "jet_const",

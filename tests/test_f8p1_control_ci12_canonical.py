@@ -214,6 +214,63 @@ class TestSymbolic:
             linearize_expresion([], [F(0)], [F(0)])
 
 
+class TestFormasCanonicas:
+    """Las tres formas canónicas como modelos, con ida y vuelta."""
+
+    def test_las_tres_formas_y_su_transformacion(self):
+        from academic_core.domain.engineering.control.canonical import canonical_forms
+        a = ((D(0), D(1)), (D(-2), D(-3)))
+        b = ((D(0),), (D(1),))
+        c = ((D(1), D(0)),)
+        ss = make_statespace(a, b, c, ((D(0),),))
+        formas = canonical_forms(ss)
+        assert set(formas) == {"controlable", "observable", "modal"}
+        for nombre, forma in formas.items():
+            assert forma is not None, nombre
+            assert forma.transform, nombre
+            assert forma.a, nombre
+
+    def test_ida_y_vuelta_exacta_en_las_tres_formas(self):
+        # A = T·A'·T⁻¹ debe devolver el modelo original, exactamente.
+        from academic_core.domain.engineering.control.canonical import (
+            canonical_forms,
+            rebuild,
+        )
+        a = ((D(0), D(1)), (D(-2), D(-3)))
+        b = ((D(0),), (D(1),))
+        c = ((D(1), D(0)),)
+        ss = make_statespace(a, b, c, ((D(0),),))
+        for nombre, forma in canonical_forms(ss).items():
+            if forma is None:
+                continue
+            a_rec, b_rec, c_rec, d_rec = rebuild(forma)
+            assert a_rec == a, nombre
+            assert b_rec == b, nombre
+            assert c_rec == c, nombre
+            assert d_rec == ((D(0),),), nombre
+
+    def test_la_forma_modal_es_diagonal_en_el_espectro_racional(self):
+        from academic_core.domain.engineering.control.canonical import (
+            modal_canonical_form,
+        )
+        ss = make_statespace(((D(0), D(1)), (D(-2), D(-3))), ((D(0),), (D(1),)),
+                             ((D(1), D(0)),), ((D(0),),))
+        forma = modal_canonical_form(ss)
+        assert forma.a == ((D(-1), D(0)), (D(0), D(-2)))
+        assert forma.poles == ("-1", "-2")
+
+    def test_una_forma_inexistente_no_revienta(self):
+        # B = 0: el par (A, B) no es controlable, así que la forma controlable
+        # no existe (se dice), pero la observable sí.
+        from academic_core.domain.engineering.control.canonical import canonical_forms
+        ss = make_statespace(((D(0), D(1)), (D(-2), D(-3))), ((D(0),), (D(0),)),
+                             ((D(1), D(0)),), ((D(0),),))
+        formas = canonical_forms(ss)
+        assert formas["controlable"] is None
+        assert formas["observable"] is not None
+        assert formas["modal"] is not None
+
+
 # --------------------------------------------------------------------------
 # Exactness and public surface
 # --------------------------------------------------------------------------

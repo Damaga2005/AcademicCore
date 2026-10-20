@@ -516,6 +516,29 @@ class TestOraculoKuPorOrden:
         borde = max(r[1] for r in rango.ranges if isinstance(r[1], (Fraction, Decimal)))
         assert abs(float(borde) - float(numerico.ku)) < 1e-6
 
+    def test_ordenes_hasta_siete(self):
+        # Con plantas de orden 3 a 7, los dos caminos (Routh exacto y bisección
+        # numérica) tienen que coincidir: el borde puede ser de grado alto, pero
+        # los dos lo calculan.
+        def producto(n):
+            coefs = [D(1)]
+            for i in range(1, n + 1):
+                nuevo = [D(0)] * (len(coefs) + 1)
+                for j, c in enumerate(coefs):
+                    nuevo[j] += c
+                    nuevo[j + 1] += c * D(i)
+                coefs = nuevo
+            return tuple(coefs)
+
+        for orden in (3, 4, 5, 6, 7):
+            planta = self._planta(producto(orden))
+            exacto = ultimate_gain_routh(planta)
+            numerico = ultimate_gain(planta)
+            escala = max(1.0, abs(float(numerico.ku)))
+            assert abs(float(exacto.ku) - float(numerico.ku)) < 1e-6 * escala
+            escala_w = max(1.0, abs(float(numerico.omega_u)))
+            assert abs(float(exacto.omega_u) - float(numerico.omega_u)) < 1e-6 * escala_w
+
 
 # --------------------------------------------------------------------------
 # Oráculo 10: el comportamiento de la identificación con datos con ruido
@@ -656,6 +679,57 @@ class TestOraculoIdentificacionConRuido:
         assert abs(sesgo) < D("0.02")               # |sesgo| < 2 %
         assert desviacion < D("0.05")
         assert abs(retardo) < D("0.02")
+
+    def _ruido_ar2(self, seed: int, n: int, amplitud: Decimal,
+                   phi1: Decimal = D("0.5"), phi2: Decimal = D("-0.2")):
+        """Ruido AR(2): dos polos propios correlacionados."""
+        salida = []
+        anterior = D(0)
+        anterior2 = D(0)
+        for k in range(n):
+            innovacion = _ruido(seed + k * 104729, 1, D(1))[0]
+            valor = phi1 * anterior + phi2 * anterior2 + innovacion
+            salida.append(valor * amplitud)
+            anterior2 = anterior
+            anterior = valor
+        return salida
+
+    def test_ruido_ar2(self):
+        # Un AR(2) tiene más estructura que el AR(1): el sesgo debe seguir
+        # siendo despreciable.
+        sesgo, desviacion, retardo = self._sesgo_y_dispersion(
+            lambda semilla: self._ruido_ar2(semilla, self.N, D("0.01")))
+        assert abs(sesgo) < D("0.02")               # |sesgo| < 2 %
+        assert desviacion < D("0.05")
+        assert abs(retardo) < D("0.02")
+
+    def test_ruido_multiplicativo(self):
+        # Ruido **proporcional a la señal** (errores en las variables): es el
+        # caso clásico de sesgo en la identificación, y aquí se ve: el sesgo
+        # mediano de tau es de ≈ −2,4 % (frente a ≤ 0,5 % con ruido aditivo) y
+        # la ganancia se va ≈ −1,5 %.  Es un límite **del método** (no del
+        # motor): con este ruido la identificación no es insesgada.
+        exactos = self._exactos()
+        errores = []
+        ganancias = []
+        for realizacion in range(300):
+            datos = []
+            for k, valor in enumerate(exactos):
+                factor = D(1) + D("0.01") * (_ruido(20261020 + realizacion * 31 + k,
+                                                 1, D(1))[0] - D("0.5")) * 2
+                datos.append(valor * factor)
+            ajuste = ID.first_order_fit([D(k) for k in range(self.N)], datos,
+                                        input_amplitude=D(1), step_time=D(0))
+            errores.append((ajuste.tau - self.TAU) / self.TAU)
+            ganancias.append((ajuste.gain - self.K) / self.K)
+        n = len(errores)
+        ordenados = sorted(errores)
+        mediana = (ordenados[n // 2] if n % 2
+                   else (ordenados[n // 2 - 1] + ordenados[n // 2]) / 2)
+        assert abs(mediana) < D("0.03")             # |sesgo| < 3 % (medido: 2,4 %)
+        # Y es claramente peor que con ruido aditivo (≤ 0,5 %).
+        assert abs(mediana) > D("0.01")
+        assert abs(sum(ganancias) / n) < D("0.03")
 
 
 # --------------------------------------------------------------------------
