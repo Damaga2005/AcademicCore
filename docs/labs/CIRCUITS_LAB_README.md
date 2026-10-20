@@ -15,8 +15,8 @@
 > (dominio, aplicación y UI) en verde (100 %); con la selección amplia
 > `pytest tests/ -k circuits` son **1223/1223** (añade `test_mathlab_circuits_ci0.py`,
 > semiconductores y demás),  
-> más 388/388 pruebas del motor de control CI-12 (`tests/test_f8p1_control_ci12_*.py`),
-> que con `test_f8p1_control.py` (CI-12.1) suman 439/439  
+> más 402/402 pruebas del motor de control CI-12 (`tests/test_f8p1_control_ci12_*.py`),
+> que con `test_f8p1_control.py` (CI-12.1) suman 453/453  
 > **Referencia académica**: Grado en Ingeniería Electrónica de Telecomunicación (UPC):
 > CCE (Componentes y Circuitos Electrónicos), AC (Análisis de Circuitos), DE (Dispositivos
 > Electrónicos), PSPICE (Simulación y Análisis mediante PSPICE), CA (Circuitos Analógicos),
@@ -771,9 +771,13 @@ Caso verificado: `ω_n = 10`, `ζ = 0,5` → `M_p = 16,30 %`, `t_p = 0,363 s`, `
 - **Corrección**: `place_poles` ignoraba la cascada de coeficientes de la base alcanzable, así que
   solo coincidía con Ackermann cuando `A` ya estaba en esa base; con `A = [[0,1],[−2,−3]]` y polos
   `−4, −5` devolvía `K = (36, 6)` en vez de `(18, 6)`. Ahora ambos métodos coinciden.
-- Pruebas: `tests/test_circuits_ci12_disc_pid_ui.py` (39),
-  `tests/test_f8p1_control_ci12_statedesign.py` (20) y
+- Pruebas: `tests/test_circuits_ci12_disc_pid_ui.py` (45),
+  `tests/test_f8p1_control_ci12_statedesign.py` (25) y
   `tests/test_f8p1_control_ci12_classification.py` (24).
+
+**Matriz trazable de la fase**: `docs/labs/CIRCUITS_CI12_2_MATRIX.md` inventaría el alcance de
+CI-12.2 (ítem del spec → implementación → supuestos → pruebas → **oráculo independiente** → resultado
+→ huecos) y recoge las limitaciones medidas.
 
 ### 2.64 Linealización, Kalman y acción integral (`control/nonlinear.py`, `control/kalman.py`, `control/state_design.py` — CI-12.2, olas 21–24)
 - **Linealización por jacobianos** (`control/nonlinear.py`): el motor es exacto, así que la no

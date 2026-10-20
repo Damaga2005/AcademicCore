@@ -297,10 +297,31 @@ el álgebra de series que `mathlab.serie_formal` ya tenía, y con menos alcance.
 ## 13. Pruebas (CI-12.2, olas 21–30)
 
 `tests/test_f8p1_control_ci12_nonlinear.py` (21), `…_kalman.py` (12),
-`…_statedesign.py` (25), `…_canonical.py` (25) y
-`tests/test_circuits_ci12_disc_pid_ui.py` (45). Verde: **83/83** en el dominio
-nuevo y **45/45** en la UI, sin regresiones (motor CI-12: **388/388**; con
-`test_f8p1_control.py`, **439/439**).
+`…_statedesign.py` (25), `…_canonical.py` (25), `…_oraculos.py` (14, nuevo) y
+`tests/test_circuits_ci12_disc_pid_ui.py` (45). Verde: **97/97** en el dominio
+nuevo y **45/45** en la UI, sin regresiones (motor CI-12: **402/402**; con
+`test_f8p1_control.py`, **453/453**).
+
+### 13.1 Oráculos independientes (nuevo)
+
+`tests/test_f8p1_control_ci12_oraculos.py` añade la evidencia que faltaba: un
+cálculo **distinto** del que usa el motor para el escalón discreto (forma cerrada
+y simulación del modelo de estado), el plano de fases (solución analítica del
+oscilador armónico), la descomposición de Kalman (semejanza `T·A' = A·T` e
+invariancia de cada subespacio), la linealización simbólica (diferencias
+finitas) y la identificación (decayente geométrico analítico).
+
+Al escribirlos saltaron cuatro cosas que conviene tener presentes (todas
+documentadas en `docs/labs/CIRCUITS_CI12_2_MATRIX.md` §4):
+
+* `step_response` opera sobre un TF **discreto** (cierra el lazo y resuelve la
+  ecuación en diferencias); con un TF continuo da otra cosa.
+* La aritmética exacta trabaja a 50 dígitos: dos caminos coinciden a ~`1e-28`
+  relativo, no bit a bit.
+* **La identificación sesga si no se declara `T_f`**: con datos exactos
+  `y[k] = 1 − 2^{−k}` y `T_f` estimado por la cola, `τ = 1,3135` en vez de
+  `1/ln 2 = 1,4427` (≈ 9 %); declarando `final_value` el ajuste es exacto.
+* El parser de `mathlab` no admite notación científica (`1e-06`).
 
 ## 14. Política de reutilización
 
@@ -311,6 +332,12 @@ se busca en los módulos de `mathlab`** (`algebraico.py`, `algebra.py`,
 `lineal.py`) y en `domain/engineering/math/`; si ya existe, se **reutiliza**, y
 si no, se declara el hueco. Así se avoided duplicar el motor de números
 algebraicos, el de series formales y el simbólico, que ya estaban certificados.
+
+## 15. Matriz trazable
+
+`docs/labs/CIRCUITS_CI12_2_MATRIX.md` inventaría el alcance de la fase
+(ítem del spec → implementación → supuestos → pruebas → oráculo independiente
+→ resultado → huecos) y recoge las limitaciones medidas.
 
 ## 15. Lo que queda abierto
 

@@ -564,9 +564,10 @@ punto crítico de la planta actual (si no hay cruce de fase, lo declara
 `…_identification.py` (14), `…_arx.py` (10), `…_pid_reaction.py` (19) y
 `…_classification.py` (24). Verde: **162/162** (0 fallos, 0 errores, 0 skips).
 Sin regresiones: `test_f8p1_control.py` (51/51), Routh/Jury y el resto del motor
-`control/` siguen verdes (motor CI-12: **363/363**; con `test_f8p1_control.py`,
-**414/414**). UI:
-`test_circuits_ci12_ola5_ui.py` (20) y `test_circuits_ci12_disc_pid_ui.py` (39)
+`control/` siguen verdes (motor CI-12: **402/402**; con `test_f8p1_control.py`,
+**453/453**; el reparto por fichero y la evidencia, en
+`docs/labs/CIRCUITS_CI12_2_MATRIX.md`). UI:
+`test_circuits_ci12_ola5_ui.py` (20) y `test_circuits_ci12_disc_pid_ui.py` (45)
 en verde, más `test_circuits_ci12_control_ui.py` (3) del panel de ingeniería.
 
 **Suite completa**: los 56 ficheros `tests/test_circuits*.py` suman **1072/1072**

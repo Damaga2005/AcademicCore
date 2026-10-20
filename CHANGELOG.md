@@ -1,5 +1,27 @@
 # Changelog
 
+## 2026-10-20 — CI-12.2 (ola 31): oráculos independientes y matriz trazable de la fase
+
+- **Oráculos independientes** (`tests/test_f8p1_control_ci12_oraculos.py`, 14 pruebas): cada resultado
+  clave del motor se contrasta ahora con un **camino de cálculo distinto** — el escalón discreto
+  contra la forma cerrada del modelo de estado y contra su simulación; el plano de fases contra la
+  solución analítica del oscilador armónico; la descomposición de Kalman por semejanza
+  (`T·A' = A·T`) e invariancia de cada subespacio; la linealización simbólica contra diferencias
+  finitas; y la identificación contra un decayente geométrico analítico.
+- **Matriz trazable** (`docs/labs/CIRCUITS_CI12_2_MATRIX.md`): inventario de la fase (ítem del spec →
+  implementación → supuestos → pruebas → oráculo independiente → resultado → huecos) y las
+  limitaciones medidas.
+- **Cuatro hallazgos al escribir los oráculos** (documentados, no bugs del motor):
+  1. `step_response` opera sobre un TF **discreto** (cierra el lazo y resuelve la ecuación en
+     diferencias); con un TF continuo da otra cosa.
+  2. La aritmética exacta trabaja a 50 dígitos: dos caminos de cálculo que dan el mismo resultado
+     coinciden a ~`1e-28` relativo, no bit a bit.
+  3. **La identificación sesga si no se declara `T_f`**: con datos exactos `y[k] = 1 − 2^{−k}` y
+     `T_f` estimado por la cola, `τ = 1,3135` en vez de `1/ln 2 = 1,4427` (≈ 9 % de error);
+     declarando `final_value` el ajuste es exacto. Ahora hay una prueba que lo fija.
+  4. El parser de `mathlab` no admite notación científica (`1e-06`).
+- Motor CI-12: **402/402** (453/453 con `test_f8p1_control.py`); UI **45/45**.
+
 ## 2026-10-19 — CI-12.2 (segunda tanda, ola 30): la linealización simbólica exacta (motor de `mathlab`)
 
 - **Búsqueda en el repo antes de escribir**: el motor simbólico de `mathlab` ya sabía esto.
