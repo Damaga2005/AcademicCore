@@ -116,6 +116,10 @@ class EngineeringPanel(QWidget):
         self.btn_outputs = QPushButton("Salidas…")
         self.btn_outputs.setToolTip("Lista de materiales (BOM), netlist con jerarquía, informe "
                                     "de práctica y netlist SPICE (§B.6)")
+        self.btn_gum = QPushButton("Incertidumbre (GUM)…")
+        self.btn_gum.setToolTip("El flujo de la GUM con pasos: modelo de medida, balance, "
+                                "resultado, verificación por Monte Carlo y la calculadora de "
+                                "tolerancias (§13.4.1 y §13.7)")
         self.btn_import_spice = QPushButton("Importar SPICE…")
         self.btn_import_spice.setToolTip("Traer un netlist SPICE como circuito nuevo del proyecto")
         self.btn_oracle = QPushButton("Punto de trabajo…")
@@ -126,7 +130,7 @@ class EngineeringPanel(QWidget):
         self.btn_sim = QPushButton("Estado de los motores")
         for b in (self.btn_new_proj, self.btn_new_ckt, self.btn_add_comp, self.btn_equiv,
                   self.btn_laplace, self.btn_hs, self.btn_jw, self.btn_barrido,
-                  self.btn_outputs, self.btn_import_spice, self.btn_oracle):
+                  self.btn_outputs, self.btn_gum, self.btn_import_spice, self.btn_oracle):
             tools.addWidget(b)
         tools.addSpacing(8)
         tools.addWidget(self.btn_calc)
@@ -306,6 +310,7 @@ class EngineeringPanel(QWidget):
         self.btn_jw.clicked.connect(self._contraste_frecuencia)
         self.btn_barrido.clicked.connect(self._barrido_frecuencia)
         self.btn_outputs.clicked.connect(self._outputs)
+        self.btn_gum.clicked.connect(self._incertidumbre_gum)
         self.btn_import_spice.clicked.connect(self._importar_spice)
         self.btn_oracle.clicked.connect(self._contrastar_ngspice)
         self.circuits.currentRowChanged.connect(lambda _i: self._select_circuit())
@@ -926,6 +931,14 @@ class EngineeringPanel(QWidget):
             return
         dlg = OutputsDialog(self, textos, exportar=self._exportar_salida)
         dlg.exec()
+
+    def _incertidumbre_gum(self) -> None:
+        """El flujo de la GUM con pasos y la calculadora de tolerancias (CI-12.3).
+
+        El diálogo llama al dominio y muestra su resultado; aquí solo se abre.
+        """
+        from academic_core.ui.metrology import MetrologyDialog
+        MetrologyDialog(self).exec()
 
     def _importar_spice(self) -> None:
         """Traer un netlist SPICE como circuito nuevo del proyecto (§B.6, CI-5)."""

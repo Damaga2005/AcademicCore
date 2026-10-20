@@ -48,6 +48,15 @@ from academic_core.domain.engineering.metrology.o5_traceability import (
     canonical_json,
     chain_digest,
 )
+from academic_core.domain.engineering.metrology.o6_tolerances import (
+    ResultadoTolerancias,
+    Tolerancia,
+    analizar_tolerancias,
+)
+from academic_core.domain.engineering.metrology.o7_montecarlo import (
+    ResultadoMonteCarlo,
+    simular_gum,
+)
 from academic_core.domain.engineering.metrology.report import (
     EQUIVALENT,
     INVALID_SERIALIZATION,
@@ -81,6 +90,11 @@ __all__ = [
     "MetrologyReport",
     "TraceChain",
     "TraceNode",
+    "Tolerancia",
+    "ResultadoTolerancias",
+    "analizar_tolerancias",
+    "ResultadoMonteCarlo",
+    "simular_gum",
     "type_a",
     "type_a_from_waveform",
     "type_b_explicit",

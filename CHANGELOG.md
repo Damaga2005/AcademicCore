@@ -1,5 +1,31 @@
 # Changelog
 
+## 2026-10-20 — CI-12.3: la GUM con pasos y Monte Carlo (y la calculadora de tolerancias)
+
+- **Se abre la puerta que el spec reservaba** (§21.2.2): `CI-12.3` = «GUM con pasos y
+  Monte Carlo» (CI-ME-01 a 03; §13.4.1 y §13.7). El dominio (GUM, Monte Carlo,
+  tolerancias) ya existía de la certificación F8-O; faltaban las piezas del spec y la vista.
+- **Lo que faltaba de §13.4.1**: el tipo B **en U** (`a/√2`), el tipo B por **resolución** del
+  instrumento (`a = res/2`) y el tipo B por **exactitud** («± (% lectura + % fondo de escala)»).
+- **La calculadora de tolerancias de §13.7**: peor caso `Σ|c_i|·Δ_i`, RSS `√Σ(c_i·Δ_i)²`,
+  rendimiento `P(especificación)` con la normal y por simulación, y la convención «±3σ»
+  **declarada** (es una convención, no una verdad: el solver la dice).
+- **El Monte Carlo sembrado que verifica el GUM** (GUM-S1): `u_MC` contra la `u_c` analítica, el
+  intervalo de cobertura y el veredicto («confirma el GUM» o «no lo confirma»).
+- **El aviso de no normalidad**: si la salida simulada no es normal (asimetría o curtosis fuera de
+  rango), el motor lo dice en vez de suponer que lo es. Medido: la suma de dos uniformes tiene
+  curtosis 1,885 (la normal, 3) → el motor avisa ✓.
+- **La vista**: `ui/metrology.py` con los cinco pasos (modelo, balance, resultado, Monte Carlo y
+  tolerancias), abierta desde el panel de ingeniería con «Incertidumbre (GUM)…». La vista llama al
+  dominio y una entrada inválida **se declara** en vez de romper la ventana.
+- **Reutilización** (no se reescribe estadística): `mathlab.eventos.Generador` (SplitMix64
+  sembrado), `mathlab.probabilidad` (normal, t de Student, Φ), `mathlab.estadistica.descriptiva`
+  (media y varianza exactas en `Fraction`) y el muestreo correlacionado certificado de F8-O.
+- Pruebas: `test_circuits_ci12_3_metrologia.py` (24, oráculos independientes, con los **dos
+  ejemplos verificados del spec**) y `test_circuits_ci12_3_metrologia_ui.py` (10). F7-B7 **80/80** y
+  F8-O **70/70** sin tocar (las guardas O-033/O-060/O-064 siguen verdes con los módulos nuevos);
+  circuitos **1275/1275**.
+
 ## 2026-10-20 — CI-12.2 (ola 38): la Z-N hasta orden 20 (y rápida) y el renderizado de la UI comprobado
 
 - **El camino exacto de la `K_u`, rehecho**: ya no reconstruye la tabla de Routh

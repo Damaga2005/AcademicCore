@@ -13,7 +13,7 @@
 > **Rama oficial**: `claude/circuits-continuacion`  
 > **Suite de pruebas**: 1078/1078 pruebas de los 56 ficheros `tests/test_circuits*.py`
 > (dominio, aplicación y UI) en verde (100 %); con la selección amplia
-> `pytest tests/ -k circuits` son **1241/1241** (añade `test_mathlab_circuits_ci0.py`,
+> `pytest tests/ -k circuits` son **1275/1275** (añade `test_mathlab_circuits_ci0.py`,
 > semiconductores y demás),  
 > más 432/432 pruebas del motor de control CI-12 (`tests/test_f8p1_control_ci12_*.py`),
 > que con `test_f8p1_control.py` (CI-12.1) suman 483/483  
@@ -834,8 +834,28 @@ CI-12.2 (ítem del spec → implementación → supuestos → pruebas → **orá
   ejecutara sin pintar pasaría las pruebas de dominio ✗. Hallazgo menor: el **primer render de un
   widget recién mostrado sale incompleto** (17 colores frente a 110) porque el layout aún no está
   asentado → hace falta un render de calentamiento ✓.
-- Pruebas: `tests/test_f8p1_control_ci12_oraculos.py` (39) y
+- Pruebas: `tests/test_f8p1_control_ci12_oraculos.py` (40) y
   `tests/test_circuits_ci12_ui_render.py` (6).
+
+### 2.67 La GUM con pasos y el Monte Carlo que la verifica (CI-12.3)
+
+- **Los tipos B que faltaban** (`engineering/gum.py`): `type_b_ushape` (la «en U»: `a/√2`),
+  `type_b_resolution` (el instrumento redondea: `a = res/2`) y `type_b_accuracy` («± (% lectura +
+  % fondo de escala)»), con sus fábricas `InputQuantity.from_ushape`, `.from_resolution` y
+  `.from_accuracy`.
+- **La calculadora de tolerancias** (`engineering/metrology/o6_tolerances.py`): peor caso
+  `Σ|c_i|·Δ_i`, RSS `√Σ(c_i·Δ_i)²`, el paso de tolerancia a desviación típica según la
+  distribución declarada y el rendimiento `P(especificación)` con la normal y por simulación. La
+  convención «±3σ» de la normal se **declara**, no se supone.
+- **El Monte Carlo sembrado que verifica el GUM** (`engineering/metrology/o7_montecarlo.py`):
+  `u_MC` contra la `u_c` analítica, el intervalo de cobertura y el veredicto; avisa si la salida
+  simulada **no es normal** (asimetría o curtosis fuera de rango).
+- **En la vista**: `ui/metrology.py`, un diálogo con los cinco pasos (modelo, balance, resultado,
+  Monte Carlo y tolerancias), que se abre desde el panel de ingeniería con «Incertidumbre (GUM)…».
+- Reutilización: `mathlab.eventos.Generador`, `mathlab.probabilidad`, `mathlab.estadistica` y el
+  muestreo correlacionado certificado de F8-O (aquí no se reescribe estadística).
+- Pruebas: `tests/test_circuits_ci12_3_metrologia.py` (24) y
+  `tests/test_circuits_ci12_3_metrologia_ui.py` (10).
 
 ---
 
