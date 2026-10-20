@@ -52,9 +52,19 @@ class SymbolicLinearization:
         }
 
 
+def _simplificar(expresion):
+    """Simplifica una expresión con el motor de ``mathlab`` (si puede)."""
+    from academic_core.domain.engineering.mathlab import limite as LM
+    try:
+        return LM._limpio(expresion)
+    except Exception:
+        return expresion
+
+
 def _texto(expresion) -> str:
     """Texto de una expresión exacta (o su valor racional si lo hay)."""
     from academic_core.domain.engineering.mathlab import mvexpr as mx
+    expresion = _simplificar(expresion)
     exacto = mx.exact_value(expresion)
     if exacto is not None:
         return str(exacto)
@@ -64,7 +74,7 @@ def _texto(expresion) -> str:
 def _racional(expresion):
     """El valor racional de una expresión, si lo tiene."""
     from academic_core.domain.engineering.mathlab import mvexpr as mx
-    return mx.exact_value(expresion)
+    return mx.exact_value(_simplificar(expresion))
 
 
 def linearize_expresion(expresiones: Sequence[str], x0: Sequence[object],

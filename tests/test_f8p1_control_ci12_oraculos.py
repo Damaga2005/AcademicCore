@@ -659,6 +659,50 @@ class TestOraculoIdentificacionConRuido:
 
 
 # --------------------------------------------------------------------------
+# Oráculo 11: la linealización trascendental es exacta (como expresión)
+# --------------------------------------------------------------------------
+
+class TestOraculoTranscendental:
+    """La no linealidad trascendental se linealiza **exactamente**.
+
+    El resultado no es un decimal sino la expresión exacta (``cos(1)``): por
+    Lindemann–Weierstrass, ``sen(1)`` es trascendente y **no** tiene forma
+    cerrada con radicales, así que la expresión es el máximo exacto posible.
+    """
+
+    def test_la_derivada_es_la_expresion_exacta(self):
+        from academic_core.domain.engineering.control.symbolic import linearize_expresion
+        res = linearize_expresion(["sen(x)"], [F(1)], [F(0)])
+        assert "cos(1)" in res.a[0][0]
+        assert "sen(1)" in res.values[0]
+        # Sin decimales: la expresión es el objeto exacto.
+        assert "1." not in res.a[0][0]
+
+    def test_una_expresion_mixta_racional_y_trascendental(self):
+        # f(x) = (-sen(x) + x^2)/(1 + x): racional y trascendental a la vez.
+        from academic_core.domain.engineering.control.symbolic import linearize_expresion
+        res = linearize_expresion(["(-sen(x) + x^2)/(1 + x)"], [F(1)], [F(0)])
+        assert "cos(1)" in res.a[0][0]
+        assert "sen(1)" in res.a[0][0]
+        # Y el resultado viene simplificado (sin potencias de 1 sin evaluating).
+        assert "1^" not in res.a[0][0]
+
+    def test_el_pendulo_linealizado_en_el_origen(self):
+        from academic_core.domain.engineering.control.symbolic import linearize_expresion
+        res = linearize_expresion(["x2", "-sen(x1)"], [F(0), F(0)], [F(0)],
+                                  variables_estado=("x1", "x2"),
+                                  variables_entrada=("u",))
+        # El simplificador evalúa cos(0) = 1: la linealización clásica.
+        assert res.a == (("0", "1"), ("-1", "0"))
+
+    def test_el_valor_racional_cuando_lo_es(self):
+        from academic_core.domain.engineering.control.symbolic import linearize_expresion
+        res = linearize_expresion(["x^2"], [F(2)], [F(0)])
+        assert res.a == (("4",),)
+        assert res.numeric == ((F(4), F(0)),)
+
+
+# --------------------------------------------------------------------------
 # Límites conocidos de este fichero (lo que NO queda probado aquí)
 # --------------------------------------------------------------------------
 

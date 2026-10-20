@@ -298,9 +298,9 @@ el álgebra de series que `mathlab.serie_formal` ya tenía, y con menos alcance.
 
 `tests/test_f8p1_control_ci12_nonlinear.py` (21), `…_kalman.py` (12),
 `…_statedesign.py` (25), `…_canonical.py` (25), `…_oraculos.py` (30) y
-`tests/test_circuits_ci12_disc_pid_ui.py` (45). Verde: **113/113** en el dominio
-nuevo y **45/45** en la UI, sin regresiones (motor CI-12: **418/418**; con
-`test_f8p1_control.py`, **469/469**).
+`tests/test_circuits_ci12_disc_pid_ui.py` (45). Verde: **117/117** en el dominio
+nuevo y **45/45** en la UI, sin regresiones (motor CI-12: **422/422**; con
+`test_f8p1_control.py`, **473/473**).
 
 ### 13.1 Oráculos independientes
 
@@ -378,11 +378,18 @@ algebraicos, el de series formales y el simbólico, que ya estaban certificados.
 (ítem del spec → implementación → supuestos → pruebas → oráculo independiente
 → resultado → huecos) y recoge las limitaciones medidas.
 
-## 15. Lo que queda abierto
+## 16. Lo que queda abierto
 
 La linealización cubre lo racional exacto y **cualquier** expresión del motor
-simbólico (con sus transcendendentales exactas); quedan las formas de Kalman
-canónicas como modelos alternativos al lado de la descomposición, la
-observabilidad con autocancelación más allá del veredicto de detectabilidad y
-la linealización de un sistema cuya no linealidad no se pueda escribir como
-expresión del motor.
+simbólico, con sus trascendentales **exactas**: la expresión *es* la respuesta
+exacta (por Lindemann–Weierstrass, `sen(1)` no tiene forma cerrada con
+radicales, así que no cabe en un racional ni en un algebraico). Quedan:
+
+- las formas de Kalman **canónicas** como modelos alternativos al lado de la
+  descomposición;
+- la caracterización del error de la identificación con ruido **correlacionado en
+  el tiempo** más allá del AR(1) medido;
+- las plantas de la Z-N con más de cinco estados (donde el borde puede ser de
+  grado alto).
+
+La matriz trazable completa está en `docs/labs/CIRCUITS_CI12_2_MATRIX.md`.

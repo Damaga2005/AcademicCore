@@ -186,7 +186,8 @@ class TestSymbolic:
         res = linearize_expresion(["x2", "-sen(x1)"], [F(0), F(0)], [F(0)],
                                   variables_estado=("x1", "x2"),
                                   variables_entrada=("u",))
-        assert res.a == (("0", "1"), ("-cos(0)", "0"))
+        # El resultado viene simplificado: cos(0) se evalúa a 1.
+        assert res.a == (("0", "1"), ("-1", "0"))
 
     def test_input_derivative(self):
         from academic_core.domain.engineering.control.symbolic import linearize_expresion

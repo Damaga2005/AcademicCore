@@ -63,9 +63,9 @@ de basura en todas las pestañas), declara en vez de inventar, y sus reglas de
 visibilidad.
 
 **No** cubre: el comportamiento del motor ante datos con ruido de **otra
-distribución** (el caracterizado es uniforme), las plantas de la Z-N con más de
-cinco estados, y el comportamiento de la UI que no tenga ni regla del dominio
-ni regla de visibilidad.
+distribución** (las caracterizadas son uniforme, gaussiana y autocorrelacionada),
+las plantas de la Z-N con más de cinco estados, y el comportamiento de la UI
+que no tenga ni regla del dominio ni regla de visibilidad.
 
 ## 4. Limitaciones medidas (no son fallos, son supuestos que hay que conocer)
 
@@ -152,14 +152,31 @@ un mal estimador: con la misma distribución da −0,74 % o −2,59 % según la
 semilla. La caracterización usa la **mediana**, que es estable (aquí: −0,22 %).
 
 
+### 4.9 Las trascendentales: exactas **como expresión**, y eso es el tope
+
+Una no linealidad trascendental **sí** se linealiza exactamente: el camino
+simbólico (`control/symbolic.py`, sobre el motor de `mathlab`) devuelve la
+expresión exacta, no un decimal — ``∂/∂x sen(x) = cos(1)``, y para una mezcla
+racional y trascendental ``f(x) = (−sen(x) + x²)/(1 + x)`` da
+``A = −1/2·cos(1) + 1/4·sen(1) + 3/4`` (simplificado ✓).
+
+**Lo que no existe no es un hueco del motor, es mathematics**: por
+Lindemann–Weierstrass, ``sen(1)`` es **trascendente**, así que no tiene forma
+cerrada con radicales ni es un número algebraico. La expresión exacta *es* la
+respuesta exacta ✓, y el motor no la sustituye por un decimal (su filosofía es no
+aproximar en el dominio) ✓. Si se quiere un valor numérico, el motor de
+`mathlab` lo da (`valor_real`) como aproximación **etiquetada** ✓.
+
+Cubierto por `…_oraculos::TestOraculoTranscendental`.
+
 ## 5. Comandos y resultados de la última corrida
 
 ```
-python -m pytest tests/ -k "f8p1_control" -q        # 469/469
+python -m pytest tests/ -k "f8p1_control" -q        # 473/473
 python -m pytest tests/test_circuits_ci12_disc_pid_ui.py -q   # 45/45
 python -m pytest tests/test_circuits_ci12_ui_robustez.py -q  # 12/12
 python -m pytest tests/ -k "circuits" -q             # 1235/1235
 ```
 
-El recuento por fichero (469 en el motor de control, 418 de ellos CI-12) está
+El recuento por fichero (473 en el motor de control, 422 de ellos CI-12) está
 en `docs/gates/GATE-CIRCUITS-LAB-CI12-2.md` §28 y `…-2B.md` §13.

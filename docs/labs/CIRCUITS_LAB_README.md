@@ -16,7 +16,7 @@
 > `pytest tests/ -k circuits` son **1235/1235** (añade `test_mathlab_circuits_ci0.py`,
 > semiconductores y demás),  
 > más 418/418 pruebas del motor de control CI-12 (`tests/test_f8p1_control_ci12_*.py`),
-> que con `test_f8p1_control.py` (CI-12.1) suman 469/469  
+> que con `test_f8p1_control.py` (CI-12.1) suman 473/473  
 > **Referencia académica**: Grado en Ingeniería Electrónica de Telecomunicación (UPC):
 > CCE (Componentes y Circuitos Electrónicos), AC (Análisis de Circuitos), DE (Dispositivos
 > Electrónicos), PSPICE (Simulación y Análisis mediante PSPICE), CA (Circuitos Analógicos),

@@ -1,5 +1,19 @@
 # Changelog
 
+## 2026-10-20 — CI-12.2 (ola 35): la linealización trascendental, exacta y legible
+
+- **La limitación de las trascendentales queda cerrada**: la linealización de una no linealidad
+  trascendental **es exacta** —el camino simbólico devuelve la expresión, no un decimal— y ahora
+  además sale **simplificada** (con el simplificador del motor de `mathlab`, que se usa sin
+  modificarlo): `f(x) = (−sen(x) + x²)/(1 + x)` da `A = −1/2·cos(1) + 1/4·sen(1) + 3/4` (antes
+  `((−cos(1) + 2·1¹)·(1 + 1) − …)/(1 + 1)²`).
+- **Por qué no hay más**: por Lindemann–Weierstrass, `sen(1)` es trascendente, así que no tiene
+  forma cerrada con radicales ni es un número algebraico. La expresión exacta *es* la respuesta
+  exacta, y el motor no la cambia por un decimal (el dominio no aproxima). Si se quiere un valor
+  numérico, `mathlab.valor_real` lo da como aproximación **etiquetada**.
+- Pruebas: `…_oraculos.py` (34, +4) con el caso mixto racional+trascendental, la derivada
+  exacta, el péndulo linealizado (`A = [[0,1],[−1,0]]`) y el valor racional cuando lo es.
+
 ## 2026-10-20 — CI-12.2 (ola 34): el borde irracional, dicho exacto, y el sesgo con ruido caracterizado
 
 Cierra los dos últimos huecos de la auditoría.

@@ -564,8 +564,8 @@ punto crítico de la planta actual (si no hay cruce de fase, lo declara
 `…_identification.py` (14), `…_arx.py` (10), `…_pid_reaction.py` (19) y
 `…_classification.py` (24). Verde: **162/162** (0 fallos, 0 errores, 0 skips).
 Sin regresiones: `test_f8p1_control.py` (51/51), Routh/Jury y el resto del motor
-`control/` siguen verdes (motor CI-12: **418/418**; con `test_f8p1_control.py`,
-**469/469**; el reparto por fichero y la evidencia, en
+`control/` siguen verdes (motor CI-12: **422/422**; con `test_f8p1_control.py`,
+**473/473**; el reparto por fichero y la evidencia, en
 `docs/labs/CIRCUITS_CI12_2_MATRIX.md`). UI:
 `test_circuits_ci12_ola5_ui.py` (20) y `test_circuits_ci12_disc_pid_ui.py` (45)
 en verde, más `test_circuits_ci12_control_ui.py` (3) del panel de ingeniería.
@@ -603,7 +603,10 @@ fase con representación simbólica. El resto del spec §13.3.8 (formas de Kalma
 por estado aumentado) sigue abierto para CI-12.3.
 
 > **Actualización**: esas tres cosas se abordaron después en
-> `docs/gates/GATE-CIRCUITS-LAB-CI12-2B.md` (segunda tanda de `CI-12.2`, olas 21–24):
+> `docs/gates/GATE-CIRCUITS-LAB-CI12-2B.md` (segunda tanda de `CI-12.2`, olas 21–34):
 > linealización de no linealidades **racionales** exactas, descomposición de Kalman y acción
-> integral por estado aumentado. Lo que sigue abierto son las trascendentales (`sin`, `exp`), las
-> formas de Kalman **canónicas** y la observabilidad con autocancelación.
+> integral por estado aumentado; y en la ola 34, la linealización **simbólica** con sus
+> trascendentales exactas (la expresión *es* la respuesta exacta, porque por
+> Lindemann–Weierstrass `sen(1)` no tiene forma cerrada con radicales). Lo que sigue abierto son
+> las formas de Kalman **canónicas**, el ruido correlacionado más allá del AR(1) medido y las
+> plantas de la Z-N con más de cinco estados.
