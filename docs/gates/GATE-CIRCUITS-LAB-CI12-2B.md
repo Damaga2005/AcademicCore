@@ -1,4 +1,4 @@
-# Gate: CI-12.2 (segunda tanda, olas 21–24) — Linealización, descomposición de Kalman y acción integral (CI-CT-11/12)
+# Gate: CI-12.2 (segunda tanda, olas 21–38) — Linealización, descomposición de Kalman y acción integral (CI-CT-11/12)
 
 Fecha: 2026-10-19 · Spec: `docs/labs/CIRCUITS_LAB.md` §13.3.8 (CI-CT-10 a 12),
 §21.2.2 · Código: `src/academic_core/domain/engineering/control/nonlinear.py`
@@ -378,7 +378,7 @@ algebraicos, el de series formales y el simbólico, que ya estaban certificados.
 (ítem del spec → implementación → supuestos → pruebas → oráculo independiente
 → resultado → huecos) y recoge las limitaciones medidas.
 
-### 13.4 Lo que se cerró en la ola 36
+### 15.1 Lo que se cerró en la ola 36
 
 * **Las tres formas canónicas como modelos, con ida y vuelta**: `canonical_forms(ss)` devuelve
   controlable, observable y modal con su transformación, y `rebuild(forma)` reconstruye el modelo
@@ -392,7 +392,7 @@ algebraicos, el de series formales y el simbólico, que ya estaban certificados.
 * **Plantas de la Z-N de orden 3 a 7**: los dos caminos (Routh exacto y bisección numérica)
   coinciden a ~`1e-12` relativo en todos ellos.
 
-### 13.5 Y de orden 8 a 10 (ola 37)
+### 15.2 Y de orden 8 a 10 (ola 37)
 
 Los dos caminos siguen coincidiendo a ~`1e-12` relativo ✓ y, con orden 8, el borde —de grado
 alto— lo nombra el camino exacto como raíz algebraica: «`K_u = −(40320·x⁴ − 118124·x³ + 22449·x² −
@@ -400,7 +400,40 @@ alto— lo nombra el camino exacto como raíz algebraica: «`K_u = −(40320·x�
 `(1.8579692027…, 1.8579692064…)`» ✓. El camino exacto tarda ~1,3 s en órdenes 9–10 ✓ (anotado en
 la matriz, §4.11).
 
-## 16. Lo que queda abierto
+## 16. Ola 38 - la Z-N hasta orden 20 (y rápida) y el renderizado de la UI
+
+### 16.1 El camino exacto, rehecho sobre la eliminación de ω
+
+El camino exacto de la `K_u` reconstruía la **tabla de Routh simbólica** sobre `Q` y su coste se
+disparaba con el orden: 7,9 s (orden 12), 54 s (orden 15) y **266 s (orden 20)** ✗. Ahora usa la
+**eliminación de ω** sobre la condición de margen `den(j·w) + K·num(j·w) = 0`: separando las
+partes real e imaginaria y eliminando `K` sale un polinomio racional `q(x)` en `x = w^2`, cuyas
+raíces **racionales** dan la `K_u` exacta (y, si no hay ninguna, la `K_u` algebraica se nombra
+como raíz ✓).
+
+Coste nuevo: **0,11 s** (orden 12), **0,51 s** (orden 15) y **1,53 s** (orden 20) ✓ — **175× más
+rápido** ✓. Verificado hasta orden 20 ✓, con los dos caminos (exacto y bisección numérica)
+coincidiendo a ~`1e-12` relativo ✓.
+
+### 16.2 El renderizado de la UI, comprobado
+
+`tests/test_circuits_ci12_ui_render.py` (6) renderiza los lienzos y comprueba que **dibujan**
+(no son planos), que el dibujo es **determinista** (la misma imagen dos veces) y que los controles
+no se solapan ✓: la evidencia que el dominio no puede dar (un `pinta_*` que se ejecutara sin
+pintar pasaría las pruebas de dominio ✗).
+
+Hallazgo menor al escribirlo: el **primer render de un widget recién mostrado sale incompleto**
+(17 colores frente a 110 ✗) porque el layout todavía no está asentado → hace falta un render de
+calentamiento ✓ (queda anotado en el propio test).
+
+### 16.3 Recuento
+
+Pruebas: `…_oraculos.py` (40, +1: el orden 20 y el lazo no estabilizable) y `…_ui_render.py`
+(6, nuevo). Verde: motor CI-12
+**432/432**; con `test_f8p1_control.py`, **483/483**; UI **45/45** + **12/12** + **6/6**;
+circuitos **1241/1241** (`-k circuits`).
+
+## 17. Lo que queda abierto
 
 La linealización cubre lo racional exacto y **cualquier** expresión del motor
 simbólico, con sus trascendentales **exactas**: la expresión *es* la respuesta
@@ -410,9 +443,10 @@ radicales, así que no cabe en un racional ni en un algebraico). Quedan:
 - el ruido de la identificación **proporcional a la señal** (errores en las
   variables), que sesga ≈ 2,4 %: es un límite **del método**, no del motor, y
   está asumido y dicho;
-- las plantas de la Z-N con **más de diez** estados (no medido: el coste del
-  camino exacto crece con el orden);
-- el comportamiento de la UI que no sea ni dominio ni regla de visibilidad (la
-  apariencia no es comprobable con pytest).
+- las plantas de la Z-N con **más de veinte** estados (no medido: el coste
+  crece con el orden);
+- la **apariencia** de la UI más allá de que los lienzos pinten (el color exacto
+  y la composición no son comprobables con pytest; harían falta imágenes de
+  referencia).
 
 La matriz trazable completa está en `docs/labs/CIRCUITS_CI12_2_MATRIX.md`.

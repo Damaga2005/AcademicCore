@@ -22,7 +22,6 @@ from fractions import Fraction
 
 from academic_core.domain.engineering.control.errors import ControlError, ControlStatus
 from academic_core.domain.engineering.control.margins import phase_crossover_bisection
-from academic_core.domain.engineering.control.stability import routh_gain_range
 from academic_core.domain.engineering.control.tf import (
     TransferFunctionTF,
     feedback,
@@ -302,6 +301,36 @@ def _texto_polinomio(coefs, variable: str = "x") -> str:
     return texto
 
 
+def _lazo_estable(plant: TransferFunctionTF, k: Fraction) -> bool:
+    """¿Es estable el lazo cerrado ``den + K·num`` con esa ganancia?
+
+    Criterio de Hurwitz **exacto** (los determinantes de la matriz de Hurwitz,
+    en `Fraction`): comprueba que el lazo es estable para una ganancia dada.
+    """
+    from academic_core.domain.engineering.control.poly import make_polynomial
+    from academic_core.domain.engineering.control.stability import (
+        hurwitz_determinants,
+    )
+    den = [Fraction(c) for c in plant.den.coeffs]
+    num = [Fraction(c) for c in plant.num.coeffs]
+    largo = max(len(den), len(num))
+    # Los coeficientes van en orden descendente: el más corto se rellena por
+    # delante (los términos de baja grado van al final).
+    den = [Fraction(0)] * (largo - len(den)) + den
+    num = [Fraction(0)] * (largo - len(num)) + num
+    coeffs = [c + k * m for c, m in zip(den, num)]
+    while len(coeffs) > 1 and coeffs[-1] == 0:
+        coeffs.pop()
+    if len(coeffs) < 2:
+        return False
+    if coeffs[0] == 0:
+        # El polinomio del lazo pierde grado (planta impropia): el lazo no es
+        # estabilizable con ganancia proporcional.
+        return False
+    veredicto = hurwitz_determinants(make_polynomial(coeffs))
+    return bool(veredicto.all_positive and veredicto.leading_positive)
+
+
 def _candidatos_margen(plant: TransferFunctionTF) -> list:
     """Los candidatos al punto crítico: ``(x, K)`` con ``x = w^2``.
 
@@ -358,7 +387,7 @@ def _ganancia_critica_algebraica(plant: TransferFunctionTF, k_numerica) -> str:
     ctx = make_context()
     mejor = min(candidatos, key=lambda par: abs(par[1] - Fraction(k_numerica)))
     x, k = mejor
-    if k == Fraction(k_numerica):
+    if _poly_eval(q, x) == 0:
         return ""                      # el borde es racional: ya se sabe exacto
     centro = ctx.divide(Decimal(x.numerator), Decimal(x.denominator))
     radio = (centro / Decimal(10 ** 9)) if centro != 0 else Decimal("1e-9")
@@ -419,55 +448,84 @@ def _margen_estable(plant: TransferFunctionTF, wu: Decimal, ku: Decimal) -> bool
     return magnitud <= escala * Decimal("1e-9")
 
 
-def ultimate_gain_routh(plant: TransferFunctionTF) -> UltimatePoint:
-    """Ultimate gain **exacto** by the Routh criterion.
+def _raices_racionales(p, pistas=()) -> list:
+    """Las raíces racionales de un polinomio con coeficientes racionales.
 
-    ``K_u`` is the upper edge of the gain interval where the unity-feedback
-    closed loop is stable (a rational number, no bisection), and the
-    oscillation frequency comes from the auxiliary polynomial of the zero row.
-    This is the exact path; :func:`ultimate_gain` is the numeric one, and the
-    two are contrasted against each other.
+    Se guía con las pistas numéricas (las raíces aproximadas): para cada
+    pista se toma el racional más cercano con denominador acotado y se
+    comprueba **exactamente** que es raíz.  Así el coste no depende del grado
+    (enumerar los divisores del teorema de la raíz racional sí).
+    """
+    salida = []
+    for pista in pistas:
+        try:
+            candidato = Fraction(pista).limit_denominator(1000)
+        except Exception:
+            continue
+        if _poly_eval(p, candidato) == 0 and candidato not in salida:
+            salida.append(candidato)
+    return salida
+
+
+def ultimate_gain_routh(plant: TransferFunctionTF) -> UltimatePoint:
+    """Punto crítico **exacto** de la ganancia (y su frecuencia).
+
+    El camino es la **eliminación de ω** sobre la condición de margen
+    ``den(j·w) + K·num(j·w) = 0``: separando las partes real e imaginaria y
+    eliminindo ``K`` se obtiene un polinomio racional ``q(x)`` en ``x = w^2``.
+    Sus raíces **racionales** dan la ``K_u`` exacta; si no hay ninguna, la
+    ``K_u`` es algebraica y se nombra como tal (la misma convención que la
+    forma modal).
+
+    Es el camino rápido (no reconstruye la tabla de Routh simbólica), así que
+    aguanta plantas de orden alto.
     """
     if not isinstance(plant, TransferFunctionTF):
         raise ControlError(ControlStatus.INVALID, "ultimate gain needs a plant TF")
-    rango = routh_gain_range(plant.den.coeffs, plant.num.coeffs)
-    bordes = [borde for borde in (r[1] for r in rango.ranges)
-              if isinstance(borde, (Fraction, Decimal))]
-    if not bordes:
+    q, a_d, a_n, candidatos = _candidatos_margen(plant)
+    if not q:
         raise ControlError(
             ControlStatus.UNSUPPORTED,
             "no critical gain: the closed loop has no finite stability edge")
-    if not rango.stable:
+    ctx = make_context()
+    # Raíces racionales de q: dan la K_u exacta.
+    pistas = [x for x, _k in candidatos]
+    exactas = []
+    for x in _raices_racionales(q, pistas):
+        if a_n:
+            k = -_poly_eval(a_d, x) / _poly_eval(a_n, x)
+        else:
+            continue
+        if k > 0:
+            exactas.append((x, k))
+    if exactas:
+        x, ku = min(exactas, key=lambda par: par[1])
+        if not _lazo_estable(plant, ku / 2):
+            raise ControlError(ControlStatus.UNSUPPORTED,
+                               "the closed loop is unstable for every gain")
+        omega = (Decimal(x.numerator) / Decimal(x.denominator)) ** Decimal("0.5")
+        periodo = ctx.divide(ctx.multiply(decimal_pi(ctx), Decimal(2)), omega)
+        return UltimatePoint(ku=str(ku), omega_u=str(omega),
+                             period_u=str(periodo),
+                             detail="Routh: K_u exacta (eliminación de w)")
+    # Sin raíz racional: el borde es algebraico; se nombra.
+    positivos = [par for par in candidatos if par[1] > 0]
+    if not positivos:
+        raise ControlError(
+            ControlStatus.UNSUPPORTED,
+            "no critical gain: the closed loop has no finite stability edge")
+    x, ku = min(positivos, key=lambda par: par[1])
+    if not _lazo_estable(plant, ku / 2):
         raise ControlError(ControlStatus.UNSUPPORTED,
                            "the closed loop is unstable for every gain")
-    ku = max(bordes)
-    omega = None
-    for raiz in rango.aux_roots:
-        if abs(raiz.im) > 0:
-            omega = abs(raiz.im)
-            break
-    if omega is None:
-        # El borde es irracional: la frecuencia sale de la eliminación de w.
-        _q, _a_d, _a_n, candidatos = _candidatos_margen(plant)
-        if not candidatos:
-            raise ControlError(ControlStatus.UNSUPPORTED,
-                               "no oscillation frequency at the critical gain")
-        x, k_candidato = min(
-            candidatos, key=lambda par: abs(par[1] - Fraction(ku)))
-        omega = (Decimal(x.numerator) / Decimal(x.denominator)) ** Decimal("0.5")
-    ctx = make_context()
+    omega = (Decimal(x.numerator) / Decimal(x.denominator)) ** Decimal("0.5")
     periodo = ctx.divide(ctx.multiply(decimal_pi(ctx), Decimal(2)), omega)
-    exacto = isinstance(ku, Fraction)
-    detalle = ("Routh: K_u exacta" if exacto else
-               "Routh: K_u con borde irracional (aproximada)")
-    if not exacto:
-        # El borde no es racional: se dice exactamente lo que es (una raíz
-        # algebraica) en vez de dar solo el decimal.
-        algebraica = _ganancia_critica_algebraica(plant, ku)
-        if algebraica:
-            detalle += "; " + algebraica
-    return UltimatePoint(ku=str(ku), omega_u=str(omega),
-                         period_u=str(periodo), detail=detalle)
+    detalle = "Routh: K_u con borde irracional (aproximada)"
+    algebraica = _ganancia_critica_algebraica(plant, ku)
+    if algebraica:
+        detalle += "; " + algebraica
+    return UltimatePoint(ku=str(ctx.divide(Decimal(ku.numerator), Decimal(ku.denominator))),
+                         omega_u=str(omega), period_u=str(periodo), detail=detalle)
 
 
 def closed_loop(plant: TransferFunctionTF,

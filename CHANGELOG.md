@@ -1,5 +1,28 @@
 # Changelog
 
+## 2026-10-20 — CI-12.2 (ola 38): la Z-N hasta orden 20 (y rápida) y el renderizado de la UI comprobado
+
+- **El camino exacto de la `K_u`, rehecho**: ya no reconstruye la tabla de Routh
+  simbólica sobre `Q` (que costaba **266 s en orden 20** ✗) sino que usa la
+  **eliminación de ω** sobre la condición de margen: un polinomio racional `q(x)` en
+  `x = ω²` cuyas raíces **racionales** dan la `K_u` exacta (y, si no hay, la `K_u`
+  algebraica se nombra como raíz ✓). Coste nuevo: **1,53 s en orden 20** (175× más
+  rápido ✓), 0,51 s en orden 15, 0,11 s en orden 12.
+- **Verificado hasta orden 20**: los dos caminos (exacto y bisección numérica) coinciden a
+  ~`1e-12` relativo ✓.
+- **El lazo no estabilizable se declara**: el camino exacto comprueba con **Hurwitz** (criterio
+  exacto) que el lazo cerrado sea estable por debajo de la ganancia crítica; si no lo es para
+  ninguna (planta con dos polos en el semiplano derecho), se declara `UNSUPPORTED` en vez de dar
+  una `K_u` sin sentido ✓.
+- **El renderizado de la UI, comprobable** (`tests/test_circuits_ci12_ui_render.py`, 6): los
+  lienzos **dibujan de verdad** (no son planos), el dibujo es **determinista** (la misma imagen
+  dos veces) y los controles **no se solapan**. Es la evidencia que faltaba: un `pinta_*` que se
+  ejecutara sin pintar pasaría las pruebas de dominio ✗. Hallazgo menor: el **primer render de un
+  widget recién mostrado sale incompleto** (17 colores frente a 110) porque el layout aún no está
+  asentado → hace falta un render de calentamiento ✓.
+- Pruebas: `…_oraculos.py` (40, +2) y `…_ui_render.py` (6, nuevo). Motor CI-12: **432/432**
+  (483/483 con `test_f8p1_control.py`); circuitos **1241/1241** (`-k circuits`).
+
 ## 2026-10-20 — CI-12.2 (ola 37): la Z-N con plantas de hasta diez estados
 
 - **Plantas de la Z-N de orden 3 a 10**: los dos caminos (Routh exacto y bisección numérica)

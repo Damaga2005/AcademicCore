@@ -13,10 +13,10 @@
 > **Rama oficial**: `claude/circuits-continuacion`  
 > **Suite de pruebas**: 1078/1078 pruebas de los 56 ficheros `tests/test_circuits*.py`
 > (dominio, aplicación y UI) en verde (100 %); con la selección amplia
-> `pytest tests/ -k circuits` son **1235/1235** (añade `test_mathlab_circuits_ci0.py`,
+> `pytest tests/ -k circuits` son **1241/1241** (añade `test_mathlab_circuits_ci0.py`,
 > semiconductores y demás),  
-> más 418/418 pruebas del motor de control CI-12 (`tests/test_f8p1_control_ci12_*.py`),
-> que con `test_f8p1_control.py` (CI-12.1) suman 480/480  
+> más 432/432 pruebas del motor de control CI-12 (`tests/test_f8p1_control_ci12_*.py`),
+> que con `test_f8p1_control.py` (CI-12.1) suman 483/483  
 > **Referencia académica**: Grado en Ingeniería Electrónica de Telecomunicación (UPC):
 > CCE (Componentes y Circuitos Electrónicos), AC (Análisis de Circuitos), DE (Dispositivos
 > Electrónicos), PSPICE (Simulación y Análisis mediante PSPICE), CA (Circuitos Analógicos),
@@ -797,7 +797,7 @@ CI-12.2 (ítem del spec → implementación → supuestos → pruebas → **orá
   `tests/test_f8p1_control_ci12_statedesign.py` (25) y
   `tests/test_circuits_ci12_disc_pid_ui.py` (45).
 
-### 2.65 Formas canónicas, modos ocultos y series de Taylor (`control/canonical.py`, `control/jet.py` — CI-12.2, olas 25–27)
+### 2.65 Formas canónicas, modos ocultos y series de Taylor (`control/canonical.py`, `control/symbolic.py` — CI-12.2, olas 25–27)
 
 - **Formas canónicas** (`control/canonical.py`): `controllable_canonical_form` (alcanzable,
   `B_c = e_1`), `observable_canonical_form` (`C_o = e_1^T`) y `modal_canonical_form` (bloques
@@ -817,6 +817,25 @@ CI-12.2 (ítem del spec → implementación → supuestos → pruebas → **orá
   «Trascendental» de la linealización, en la pestaña **«Estado»**.
 - Pruebas: `tests/test_f8p1_control_ci12_canonical.py` (25) y
   `tests/test_circuits_ci12_disc_pid_ui.py` (45).
+
+### 2.66 La Z-N hasta orden 20 (rápida) y el renderizado de la UI comprobado (CI-12.2, ola 38)
+
+- **El camino exacto de la `K_u`, rehecho** (`control/pid.py`): ya no reconstruye la tabla de Routh
+  simbólica sobre `Q` (que costaba **266 s en orden 20** ✗) sino que usa la **eliminación de ω** sobre
+  la condición de margen `den(j·w) + K·num(j·w) = 0`: sale un polinomio racional `q(x)` en `x = ω²`
+  cuyas raíces **racionales** dan la `K_u` exacta (y, si no hay ninguna, la `K_u` algebraica se
+  nombra como raíz ✓). Coste nuevo: **1,53 s en orden 20** (175× más rápido ✓), 0,51 s en orden 15,
+  0,11 s en orden 12.
+- **Verificado hasta orden 20**: los dos caminos (exacto y bisección numérica) coinciden a ~`1e-12`
+  relativo ✓.
+- **El renderizado de la UI, comprobable** (`tests/test_circuits_ci12_ui_render.py`, 6): los lienzos
+  **dibujan de verdad** (no son planos), el dibujo es **determinista** (la misma imagen dos veces) y
+  los controles **no se solapan**. Es la evidencia que el dominio no puede dar: un `pinta_*` que se
+  ejecutara sin pintar pasaría las pruebas de dominio ✗. Hallazgo menor: el **primer render de un
+  widget recién mostrado sale incompleto** (17 colores frente a 110) porque el layout aún no está
+  asentado → hace falta un render de calentamiento ✓.
+- Pruebas: `tests/test_f8p1_control_ci12_oraculos.py` (39) y
+  `tests/test_circuits_ci12_ui_render.py` (6).
 
 ---
 
@@ -1325,4 +1344,3 @@ Cada uno está cerrado con su gate en `docs/gates/`.
   ngspice) y los gates de fase `GATE-F8A.md` … `GATE-F8Q-FINAL.md` de los motores reutilizados.
 - **Registro de cambios**: [`CHANGELOG.md`](../../CHANGELOG.md) — cada ola con su alcance, estados
   honestos y recuento de pruebas.
-

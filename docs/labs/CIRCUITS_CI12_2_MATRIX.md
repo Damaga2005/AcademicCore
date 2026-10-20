@@ -62,11 +62,16 @@ contrapartida en el dominio: la UI no se cae con entradas inválidas (un barrido
 de basura en todas las pestañas), declara en vez de inventar, y sus reglas de
 visibilidad.
 
+`tests/test_circuits_ci12_ui_render.py` (6) cubre el **renderizado**: los lienzos
+dibujan de verdad (no son planos), el dibujo es determinista y los controles no se
+solapan.
+
 **No** cubre: el comportamiento del motor ante datos con ruido de **otra
 distribución** (las caracterizadas son uniforme, gaussiana, AR(1), AR(2) y
-multiplicativa), las plantas de la Z-N con **más de diez** estados (§4.11), y el
-comportamiento de la UI que no tenga ni regla del dominio ni regla de
-visibilidad.
+multiplicativa), las plantas de la Z-N con **más de veinte** estados (§4.11), y la
+apariencia de la UI más allá de que los lienzos pinten (§4.12: el color exacto,
+la tipografía y la composición **no** son comprobables con pytest — harían falta
+pruebas de regresión visual con imágenes de referencia).
 
 ## 4. Limitaciones medidas (no son fallos, son supuestos que hay que conocer)
 
@@ -134,6 +139,13 @@ La bisección de fase daba por bueno un cruce espurio en plantas cuya fase solo
 se declara. Con esa verificación, `1/(s(s+1))` no da ganancia crítica ✗ (que es
 lo correcto: su lazo cerrado `s² + s + K` es estable para todo `K > 0`).
 
+Y el camino exacto hace lo mismo desde el otro lado: comprueba con **Hurwitz**
+(criterio exacto, determinantes en `Fraction`) que el lazo cerrado sea estable
+para una ganancia por debajo de la crítica; si no lo es para ninguna —una
+planta con dos polos en el semiplano derecho, que la ganancia proporcional no
+puede estabilizar—, se **declara** en vez de dar una `K_u` sin sentido ✓
+(fijado por `…_oraculos::test_el_lazo_no_estabilizable_se_declara`).
+
 ### 4.7 Con orden ≥ 5 el borde de estabilidad puede ser irracional
 
 En `1/(s(s+1)(s+2)(s+3)(s+4))` el borde sale de `K² + 10020K − 302400 = 0`:
@@ -170,17 +182,6 @@ aproximar en el dominio) ✓. Si se quiere un valor numérico, el motor de
 
 Cubierto por `…_oraculos::TestOraculoTranscendental`.
 
-### 4.11 La Z-N con plantas de orden alto: cuesta, pero funciona
-
-El camino exacto (Routh) construye la tabla simbólica sobre `Q` y sus puntos de
-ruptura son raíces de polinomios de grado `n−1` en `K`: con orden 9–10 eso
-cuesta **~1,3 s** por llamada (el numérico, ~0,4 s). Se ha medido hasta orden
-10 ✓ y los dos caminos coinciden a ~`1e-12` relativo ✓; con orden 8 el borde
-—de grado alto— lo nombra el camino exacto como raíz algebraica ✓.
-
-Por encima de diez estados no se ha medido: el coste crece y el beneficio es
-académico. Queda como límite declarado ✓.
-
 ### 4.10 El ruido **multiplicativo** sí sesga (límite del método, no del motor)
 
 Con ruido **proporcional a la señal** (errores en las variables, el caso clásico
@@ -191,14 +192,50 @@ variables: **no lo arregla el motor**, es una propiedad del método; lo que sí 
 el motor es **decirlo** (la matriz lo recoge y la prueba lo fija). Con este
 ruido, la identificación **no** es insesgada y hay que decirlo en el informe.
 
+### 4.11 La Z-N con plantas de orden alto: aguanta, y rápido
+
+El camino exacto (Routh) se reconstruyó sobre la **eliminación de ω** (la
+condición de margen `den(j·w) + K·num(j·w) = 0`, separando partes real e
+imaginaria y eliminando `K`), que da un polinomio racional `q(x)` en `x = w^2`:
+sus raíces **racionales** dan la `K_u` exacta y, si no hay ninguna, la `K_u` es
+algebraica y se nombra como tal.
+
+Antes ese camino reconstruía la tabla de Routh simbólica sobre `Q` y su coste
+**se disparaba**: 7,9 s en orden 12, 54 s en orden 15 y **266 s en orden 20**
+✗. Con la eliminación de ω: **0,11 s**, **0,51 s** y **1,53 s** respectivamente
+✓ (175× más rápido ✓). Se ha medido hasta orden 20 ✓ y los dos caminos
+(Routh exacto y bisección numérica) coinciden a ~`1e-12` relativo ✓; con orden 8
+el borde —de grado alto— lo nombra el camino exacto como raíz algebraica ✓.
+
+Por encima de veinte estados no se ha medido: el coste crece con el orden y el
+beneficio es académico. Queda como límite declarado ✓.
+
+### 4.12 La UI: el **renderizado** sí es comprobable
+
+Lo que la UI muestra ya está contrastado con el dominio ✓, pero faltaba
+comprobar que los lienzos **dibujan de verdad** (un `pinta_*` que se ejecutara
+sin pintar pasaría las pruebas de dominio ✗). Con
+`tests/test_circuits_ci12_ui_render.py` se renderizan los lienzos a imagen y se
+comprueba que: no son planos ✓, que el dibujo es **determinista** ✓ (la misma
+imagen dos veces) y que los controles **no se solapan** ✓.
+
+Hallazgo menor al escribirlo: el **primer render de un widget recién mostrado
+sale incompleto** (17 colores frente a 110 ✗) porque el layout todavía no está
+asentado; hay que hacer un render de calentamiento ✓ (queda anotado en el
+propio test).
+
+Lo que **no** llega: el color exacto, la tipografía y la composición (harían
+falta imágenes de referencia, es decir, pruebas de regresión visual).
+
 ## 5. Comandos y resultados de la última corrida
 
 ```
-python -m pytest tests/ -k "f8p1_control" -q        # 481/481
+python -m pytest tests/ -k "f8p1_control" -q        # 483/483
 python -m pytest tests/test_circuits_ci12_disc_pid_ui.py -q   # 45/45
 python -m pytest tests/test_circuits_ci12_ui_robustez.py -q  # 12/12
-python -m pytest tests/ -k "circuits" -q             # 1235/1235
+python -m pytest tests/test_circuits_ci12_ui_render.py -q     # 6/6
+python -m pytest tests/ -k "circuits" -q             # 1241/1241
 ```
 
-El recuento por fichero (481 en el motor de control, 430 de ellos CI-12) está
+El recuento por fichero (483 en el motor de control, 432 de ellos CI-12) está
 en `docs/gates/GATE-CIRCUITS-LAB-CI12-2.md` §28 y `…-2B.md` §13.

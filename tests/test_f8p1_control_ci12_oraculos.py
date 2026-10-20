@@ -521,6 +521,15 @@ class TestOraculoKuPorOrden:
         # bisección numérica) tienen que coincidir: el borde puede ser de
         # grado alto (hasta un polinomio de grado 7 en x), pero los dos lo
         # calculan.
+        self._compara_caminos((3, 4, 5, 6, 7, 8, 9, 10))
+
+    def test_orden_veinte(self):
+        # Con orden 20 el camino exacto tarda ~1,5 s (antes: minutos, porque
+        # reconstruía la tabla de Routh simbólica); los dos caminos siguen
+        # coincidiendo.
+        self._compara_caminos((20,))
+
+    def _compara_caminos(self, ordenes) -> None:
         def producto(n):
             coefs = [D(1)]
             for i in range(1, n + 1):
@@ -531,7 +540,7 @@ class TestOraculoKuPorOrden:
                 coefs = nuevo
             return tuple(coefs)
 
-        for orden in (3, 4, 5, 6, 7, 8, 9, 10):
+        for orden in ordenes:
             planta = self._planta(producto(orden))
             exacto = ultimate_gain_routh(planta)
             numerico = ultimate_gain(planta)
@@ -558,6 +567,16 @@ class TestOraculoKuPorOrden:
         assert "raíz de" in exacto.detail
         assert "x^3" in exacto.detail      # el polinomio en x es de grado 3
         assert "x^4" in exacto.detail      # y el cociente de la K, de grado 4
+
+    def test_el_lazo_no_estabilizable_se_declara(self):
+        # Una planta con dos polos en el semiplano derecho no se estabiliza con
+        # ganancia proporcional: la `K_u` no existe y el motor lo dice, en vez
+        # de dar un número.
+        planta = make_tf((D(1),), (D(-2), D(2), D(-4), D(1)))
+        with pytest.raises(ControlError) as excinfo:
+            ultimate_gain_routh(planta)
+        assert excinfo.value.status == ControlStatus.UNSUPPORTED
+        assert "unstable for every gain" in str(excinfo.value)
 
 
 # --------------------------------------------------------------------------
