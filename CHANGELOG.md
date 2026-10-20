@@ -1,5 +1,16 @@
 # Changelog
 
+## 2026-10-20 — CI-12.2 (ola 37): la Z-N con plantas de hasta diez estados
+
+- **Plantas de la Z-N de orden 3 a 10**: los dos caminos (Routh exacto y bisección numérica)
+  coinciden a ~`1e-12` relativo en **todos** ellos ✓. Con orden 8 el borde es de grado alto y el
+  camino exacto lo nombra exactamente: «`K_u = −(40320·x⁴ − 118124·x³ + 22449·x² − 546·x + 1)` con `x`
+  la raíz de `−109584·x³ + 67284·x² − 4536·x + 36 = 0` en `(1.8579692027…, 1.8579692064…)`» — la misma
+  convención que la forma modal ✓.
+- Coste: el camino exacto tarda ~1,3 s en órdenes 9–10 (la tabla de Routh simbólica sobre Q); el
+  numérico, ~0,4 s. Queda anotado en la matriz (§4.11).
+- Pruebas: `…_oraculos.py` (38, +2). Motor CI-12: **430/430** (481/481 con `test_f8p1_control.py`).
+
 ## 2026-10-20 — CI-12.2 (ola 36): formas canónicas con ida y vuelta, ruido correlacionado y plantas de orden alto
 
 - **Las tres formas canónicas como modelos, con ida y vuelta** (`control/canonical.py`):
@@ -13,7 +24,7 @@
   de EIV: un límite **del método**, no del motor — y ahora está dicho y fijado por una prueba.
 - **Plantas de la Z-N de orden 3 a 7**: los dos caminos (Routh exacto y bisección numérica) coinciden
   a ~`1e-12` relativo en todos ellos ✓ (el borde puede ser irracional, pero los dos lo calculan).
-- Pruebas: `…_oraculos.py` (40, +6) y `…_canonical.py` (30, +4). Motor CI-12: **429/429**
+- Pruebas: `…_oraculos.py` (40, +6) y `…_canonical.py` (30, +4). Motor CI-12: **430/430**
   (479/479 con `test_f8p1_control.py`).
 
 ## 2026-10-20 — CI-12.2 (ola 35): la linealización trascendental, exacta y legible

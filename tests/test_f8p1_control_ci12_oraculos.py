@@ -516,10 +516,11 @@ class TestOraculoKuPorOrden:
         borde = max(r[1] for r in rango.ranges if isinstance(r[1], (Fraction, Decimal)))
         assert abs(float(borde) - float(numerico.ku)) < 1e-6
 
-    def test_ordenes_hasta_siete(self):
-        # Con plantas de orden 3 a 7, los dos caminos (Routh exacto y bisección
-        # numérica) tienen que coincidir: el borde puede ser de grado alto, pero
-        # los dos lo calculan.
+    def test_ordenes_hasta_diez(self):
+        # Con plantas de orden 3 a 10, los dos caminos (Routh exacto y
+        # bisección numérica) tienen que coincidir: el borde puede ser de
+        # grado alto (hasta un polinomio de grado 7 en x), pero los dos lo
+        # calculan.
         def producto(n):
             coefs = [D(1)]
             for i in range(1, n + 1):
@@ -530,7 +531,7 @@ class TestOraculoKuPorOrden:
                 coefs = nuevo
             return tuple(coefs)
 
-        for orden in (3, 4, 5, 6, 7):
+        for orden in (3, 4, 5, 6, 7, 8, 9, 10):
             planta = self._planta(producto(orden))
             exacto = ultimate_gain_routh(planta)
             numerico = ultimate_gain(planta)
@@ -538,6 +539,25 @@ class TestOraculoKuPorOrden:
             assert abs(float(exacto.ku) - float(numerico.ku)) < 1e-6 * escala
             escala_w = max(1.0, abs(float(numerico.omega_u)))
             assert abs(float(exacto.omega_u) - float(numerico.omega_u)) < 1e-6 * escala_w
+
+    def test_el_borde_de_orden_alto_se_dice_exacto(self):
+        # Con orden 8 el borde es de grado alto: el camino exacto lo nombra
+        # (una raíz de un polinomio en x) en vez de dar solo el decimal.
+        def producto(n):
+            coefs = [D(1)]
+            for i in range(1, n + 1):
+                nuevo = [D(0)] * (len(coefs) + 1)
+                for j, c in enumerate(coefs):
+                    nuevo[j] += c
+                    nuevo[j + 1] += c * D(i)
+                coefs = nuevo
+            return tuple(coefs)
+
+        planta = self._planta(producto(8))
+        exacto = ultimate_gain_routh(planta)
+        assert "raíz de" in exacto.detail
+        assert "x^3" in exacto.detail      # el polinomio en x es de grado 3
+        assert "x^4" in exacto.detail      # y el cociente de la K, de grado 4
 
 
 # --------------------------------------------------------------------------

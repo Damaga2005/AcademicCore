@@ -64,7 +64,7 @@ visibilidad.
 
 **No** cubre: el comportamiento del motor ante datos con ruido de **otra
 distribución** (las caracterizadas son uniforme, gaussiana, AR(1), AR(2) y
-multiplicativa), las plantas de la Z-N con **más de siete** estados, y el
+multiplicativa), las plantas de la Z-N con **más de diez** estados (§4.11), y el
 comportamiento de la UI que no tenga ni regla del dominio ni regla de
 visibilidad.
 
@@ -170,6 +170,17 @@ aproximar en el dominio) ✓. Si se quiere un valor numérico, el motor de
 
 Cubierto por `…_oraculos::TestOraculoTranscendental`.
 
+### 4.11 La Z-N con plantas de orden alto: cuesta, pero funciona
+
+El camino exacto (Routh) construye la tabla simbólica sobre `Q` y sus puntos de
+ruptura son raíces de polinomios de grado `n−1` en `K`: con orden 9–10 eso
+cuesta **~1,3 s** por llamada (el numérico, ~0,4 s). Se ha medido hasta orden
+10 ✓ y los dos caminos coinciden a ~`1e-12` relativo ✓; con orden 8 el borde
+—de grado alto— lo nombra el camino exacto como raíz algebraica ✓.
+
+Por encima de diez estados no se ha medido: el coste crece y el beneficio es
+académico. Queda como límite declarado ✓.
+
 ### 4.10 El ruido **multiplicativo** sí sesga (límite del método, no del motor)
 
 Con ruido **proporcional a la señal** (errores en las variables, el caso clásico
@@ -183,11 +194,11 @@ ruido, la identificación **no** es insesgada y hay que decirlo en el informe.
 ## 5. Comandos y resultados de la última corrida
 
 ```
-python -m pytest tests/ -k "f8p1_control" -q        # 480/480
+python -m pytest tests/ -k "f8p1_control" -q        # 481/481
 python -m pytest tests/test_circuits_ci12_disc_pid_ui.py -q   # 45/45
 python -m pytest tests/test_circuits_ci12_ui_robustez.py -q  # 12/12
 python -m pytest tests/ -k "circuits" -q             # 1235/1235
 ```
 
-El recuento por fichero (480 en el motor de control, 429 de ellos CI-12) está
+El recuento por fichero (481 en el motor de control, 430 de ellos CI-12) está
 en `docs/gates/GATE-CIRCUITS-LAB-CI12-2.md` §28 y `…-2B.md` §13.

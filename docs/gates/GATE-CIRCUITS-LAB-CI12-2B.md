@@ -298,9 +298,9 @@ el álgebra de series que `mathlab.serie_formal` ya tenía, y con menos alcance.
 
 `tests/test_f8p1_control_ci12_nonlinear.py` (21), `…_kalman.py` (12),
 `…_statedesign.py` (25), `…_canonical.py` (25), `…_oraculos.py` (30) y
-`tests/test_circuits_ci12_disc_pid_ui.py` (45). Verde: **126/126** en el dominio
-nuevo y **45/45** en la UI, sin regresiones (motor CI-12: **429/429**; con
-`test_f8p1_control.py`, **480/480**).
+`tests/test_circuits_ci12_disc_pid_ui.py` (45). Verde: **125/125** en el dominio
+nuevo y **45/45** en la UI, sin regresiones (motor CI-12: **430/430**; con
+`test_f8p1_control.py`, **481/481**).
 
 ### 13.1 Oráculos independientes
 
@@ -392,6 +392,14 @@ algebraicos, el de series formales y el simbólico, que ya estaban certificados.
 * **Plantas de la Z-N de orden 3 a 7**: los dos caminos (Routh exacto y bisección numérica)
   coinciden a ~`1e-12` relativo en todos ellos.
 
+### 13.5 Y de orden 8 a 10 (ola 37)
+
+Los dos caminos siguen coincidiendo a ~`1e-12` relativo ✓ y, con orden 8, el borde —de grado
+alto— lo nombra el camino exacto como raíz algebraica: «`K_u = −(40320·x⁴ − 118124·x³ + 22449·x² −
+546·x + 1)` con `x` la raíz de `−109584·x³ + 67284·x² − 4536·x + 36 = 0` en
+`(1.8579692027…, 1.8579692064…)`» ✓. El camino exacto tarda ~1,3 s en órdenes 9–10 ✓ (anotado en
+la matriz, §4.11).
+
 ## 16. Lo que queda abierto
 
 La linealización cubre lo racional exacto y **cualquier** expresión del motor
@@ -399,10 +407,11 @@ simbólico, con sus trascendentales **exactas**: la expresión *es* la respuesta
 exacta (por Lindemann–Weierstrass, `sen(1)` no tiene forma cerrada con
 radicales, así que no cabe en un racional ni en un algebraico). Quedan:
 
-- las plantas de la Z-N con **más de siete** estados (donde el borde puede ser de
-  grado muy alto y el camino exacto solo puede nombrarlo);
 - el ruido de la identificación **proporcional a la señal** (errores en las
-  variables), que sesga ≈ 2,4 %: es un límite **del método**, no del motor;
+  variables), que sesga ≈ 2,4 %: es un límite **del método**, no del motor, y
+  está asumido y dicho;
+- las plantas de la Z-N con **más de diez** estados (no medido: el coste del
+  camino exacto crece con el orden);
 - el comportamiento de la UI que no sea ni dominio ni regla de visibilidad (la
   apariencia no es comprobable con pytest).
 
