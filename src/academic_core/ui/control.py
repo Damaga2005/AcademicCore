@@ -1965,6 +1965,10 @@ class ControlPage(QWidget):
         self.pid_pu.setText(punto.period_u)
         self.ultimo_punto_crítico = punto
         self._actualizar_pid()
+        if punto.detail and "Routh" in punto.detail:
+            # El camino exacto explica cómo es la K_u (racional o algebraica).
+            self.pid_salida.setPlainText(
+                self.pid_salida.toPlainText() + "\n\nPunto crítico: " + punto.detail)
 
     def _actualizar_pid(self) -> None:
         """Ajuste Z-N, filtro derivativo y anti-windup (todo del motor)."""

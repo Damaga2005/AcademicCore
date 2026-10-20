@@ -226,6 +226,147 @@ class UltimatePoint:
     detail: str = ""
 
 
+def _partes_pares(coeffs) -> tuple:
+    """Parte par e impar de un polinomio, en la variable ``x = w^2``.
+
+    Devuelve ``(A, B)`` con ``p(j·w) = A(w^2) + j·w·B(w^2)``.  Los coeficientes
+    del dominio van en orden **descendente**: se recorre al revés para que los
+    índices sean los grados.
+    """
+    par: list = []
+    impar: list = []
+    for k, coeficiente in enumerate(reversed(coeffs)):
+        if k % 2 == 0:
+            par.append(coeficiente * (Fraction(-1) ** (k // 2)))
+        else:
+            impar.append(coeficiente * (Fraction(-1) ** ((k - 1) // 2)))
+    return par, impar
+
+
+def _poly_trim(p) -> list:
+    """Quita los coeficientes nulos de la cima (orden ascendente)."""
+    lista = list(p)
+    while lista and lista[-1] == 0:
+        lista.pop()
+    return lista
+
+
+def _poly_add(a, b) -> list:
+    largo = max(len(a), len(b))
+    return _poly_trim([(a[i] if i < len(a) else Fraction(0))
+                       + (b[i] if i < len(b) else Fraction(0))
+                       for i in range(largo)])
+
+
+def _poly_mul(a, b) -> list:
+    if not a or not b:
+        return []
+    salida = [Fraction(0)] * (len(a) + len(b) - 1)
+    for i, ca in enumerate(a):
+        if ca == 0:
+            continue
+        for j, cb in enumerate(b):
+            salida[i + j] += ca * cb
+    return _poly_trim(salida)
+
+
+def _poly_eval(p, x: Fraction) -> Fraction:
+    total = Fraction(0)
+    for coeficiente in reversed(p):
+        total = total * x + coeficiente
+    return total
+
+
+def _texto_polinomio(coefs, variable: str = "x") -> str:
+    """Un polinomio como texto legible (``x^2 + 3·x - 2``)."""
+    partes = []
+    grado = len(coefs) - 1
+    for i, coeficiente in enumerate(coefs):
+        if coeficiente == 0:
+            continue
+        exponente = grado - i
+        magnitud = abs(coeficiente)
+        if exponente == 0:
+            termino = str(magnitud)
+        elif exponente == 1:
+            termino = variable if magnitud == 1 else str(magnitud) + "·" + variable
+        else:
+            termino = (variable + "^" + str(exponente) if magnitud == 1
+                       else str(magnitud) + "·" + variable + "^" + str(exponente))
+        partes.append((coeficiente, termino))
+    if not partes:
+        return "0"
+    texto = ("-" if partes[0][0] < 0 else "") + partes[0][1]
+    for coeficiente, termino in partes[1:]:
+        texto += (" + " if coeficiente > 0 else " - ") + termino
+    return texto
+
+
+def _candidatos_margen(plant: TransferFunctionTF) -> list:
+    """Los candidatos al punto crítico: ``(x, K)`` con ``x = w^2``.
+
+    La condición de margen es ``den(j·w) + K·num(j·w) = 0``.  Separando
+    partes real e imaginaria y eliminando ``K`` se obtiene un polinomio racional
+    ``q(x)`` en ``x = w^2``; sus raíces dan los candidatos y
+    ``K = -A_d(x)/A_n(x)`` (o ``-B_d(x)/B_n(x)``).  Todo exacto salvo la
+    búsqueda de las raíces de ``q``, que es numérica.
+    """
+    den = [Fraction(c) for c in plant.den.coeffs]
+    num = [Fraction(c) for c in plant.num.coeffs]
+    a_d, b_d = _partes_pares(den)
+    a_n, b_n = _partes_pares(num)
+    q = _poly_add(_poly_mul(a_d, b_n), [-c for c in _poly_mul(b_d, a_n)])
+    if not q:
+        return [], [], [], []
+    from academic_core.domain.engineering.control.poly import (
+        Polynomial,
+        durand_kerner_roots,
+    )
+    ctx = make_context()
+    # `Polynomial` espera los coeficientes en orden descendente; aquí se trabaja
+    # en orden ascendente.
+    raices = durand_kerner_roots(Polynomial(coeffs=tuple(
+        ctx.divide(Decimal(c.numerator), Decimal(c.denominator))
+        for c in reversed(q))))
+    if raices.status != ControlStatus.COMPLETED:
+        return q, a_d, a_n, []
+    candidatos = []
+    for raiz in raices.roots:
+        x = Fraction(raiz.re)
+        if raiz.im.copy_abs() > Decimal("1e-20") or x < 0:
+            continue
+        if a_n:
+            k = -_poly_eval(a_d, x) / _poly_eval(a_n, x)
+        elif b_n:
+            k = -_poly_eval(b_d, x) / _poly_eval(b_n, x)
+        else:
+            continue
+        candidatos.append((x, k))
+    return q, a_d, a_n, candidatos
+
+
+def _ganancia_critica_algebraica(plant: TransferFunctionTF, k_numerica) -> str:
+    """El texto exacto de la ``K_u`` cuando su borde es irracional.
+
+    La ``K`` es entonces una raíz algebraica: se dice exactamente lo que es
+    (``-A_d(x)/A_n(x)`` con ``x`` la raíz de ``q(x) = 0`` en un intervalo
+    aislante) en vez de dar solo el decimal.
+    """
+    q, a_d, a_n, candidatos = _candidatos_margen(plant)
+    if not q or not candidatos:
+        return ""
+    ctx = make_context()
+    mejor = min(candidatos, key=lambda par: abs(par[1] - Fraction(k_numerica)))
+    x, k = mejor
+    if k == Fraction(k_numerica):
+        return ""                      # el borde es racional: ya se sabe exacto
+    centro = ctx.divide(Decimal(x.numerator), Decimal(x.denominator))
+    radio = (centro / Decimal(10 ** 9)) if centro != 0 else Decimal("1e-9")
+    return ("K_u = −(" + _texto_polinomio(a_d) + ")/(" + _texto_polinomio(a_n)
+            + ") con x la raíz de " + _texto_polinomio(q) + " = 0 en ("
+            + str(centro - radio) + ", " + str(centro + radio) + ")")
+
+
 def ultimate_gain(plant: TransferFunctionTF) -> UltimatePoint:
     """Ultimate gain from the loop phase crossover (Routh cross-checked by callers).
 
@@ -306,15 +447,27 @@ def ultimate_gain_routh(plant: TransferFunctionTF) -> UltimatePoint:
             omega = abs(raiz.im)
             break
     if omega is None:
-        raise ControlError(ControlStatus.UNSUPPORTED,
-                           "no oscillation frequency at the critical gain")
+        # El borde es irracional: la frecuencia sale de la eliminación de w.
+        _q, _a_d, _a_n, candidatos = _candidatos_margen(plant)
+        if not candidatos:
+            raise ControlError(ControlStatus.UNSUPPORTED,
+                               "no oscillation frequency at the critical gain")
+        x, k_candidato = min(
+            candidatos, key=lambda par: abs(par[1] - Fraction(ku)))
+        omega = (Decimal(x.numerator) / Decimal(x.denominator)) ** Decimal("0.5")
     ctx = make_context()
     periodo = ctx.divide(ctx.multiply(decimal_pi(ctx), Decimal(2)), omega)
     exacto = isinstance(ku, Fraction)
+    detalle = ("Routh: K_u exacta" if exacto else
+               "Routh: K_u con borde irracional (aproximada)")
+    if not exacto:
+        # El borde no es racional: se dice exactamente lo que es (una raíz
+        # algebraica) en vez de dar solo el decimal.
+        algebraica = _ganancia_critica_algebraica(plant, ku)
+        if algebraica:
+            detalle += "; " + algebraica
     return UltimatePoint(ku=str(ku), omega_u=str(omega),
-                         period_u=str(periodo),
-                         detail=("Routh: K_u exacta" if exacto else
-                                 "Routh: K_u con borde irracional (aproximada)"))
+                         period_u=str(periodo), detail=detalle)
 
 
 def closed_loop(plant: TransferFunctionTF,

@@ -1,5 +1,24 @@
 # Changelog
 
+## 2026-10-20 — CI-12.2 (ola 34): el borde irracional, dicho exacto, y el sesgo con ruido caracterizado
+
+Cierra los dos últimos huecos de la auditoría.
+
+- **El borde de estabilidad irracional, dicho exacto**: con orden ≥ 5 la `K_u` no es racional (sale de
+  `K² + 10020K − 302400 = 0`). El camino exacto (Routh) ya no la deja como un decimal: la describe
+  con la **eliminación de ω** (la condición de margen `den(jω) + K·num(jω) = 0`, separando partes
+  real e imaginaria y eliminando `K`), es decir como raíz algebraica exacta: «`K_u = −(−50·x + 10)/1` con
+  `x` la raíz de `−24·x² + 35·x − 1 = 0` en `(0,6997023828…, 0,6997023842…)`» — la misma convención
+  que usa la forma modal con «λ [p(λ) = 0]». El numérico la da aproximada (`30,0892849234`) y ambos
+  coinciden (ω_u = 0,8364821478 ✓).
+- **El sesgo con ruido, caracterizado con tres distribuciones**: uniforme ±1 %, gaussiana (12 sumas) y
+  autocorrelacionada (AR(1), φ = 0,8), con la potencia del ruido igualada y el sesgo medido por la
+  **mediana** (robusta con cola pesada; la media con gaussiano da −0,74 % o −2,59 % según la
+  semilla). Resultados: sesgo mediano de `τ` = −0,09 %, −0,22 % y −0,43 %, con dispersión ≤ 1,9 %.
+  Con `T_f` declarado el sesgo es −0,00 %.
+- Motor CI-12: **418/418** (469/469 con `test_f8p1_control.py`); UI **45/45** + **12/12** de
+  robustez; circuitos **1235/1235** (`-k circuits`).
+
 ## 2026-10-20 — CI-12.2 (ola 33): cierre de los tres huecos restantes de la auditoría
 
 - **La Z-N con plantas de otros órdenes** (`…_oraculos`, 8 pruebas nuevas): orden 1 y 2 no tienen

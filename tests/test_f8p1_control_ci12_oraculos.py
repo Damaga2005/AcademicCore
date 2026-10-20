@@ -502,13 +502,15 @@ class TestOraculoKuPorOrden:
 
     def test_orden_5_el_borde_es_irracional_y_ambos_caminos_coinciden(self):
         # El borde sale de K^2 + 10020 K - 302400 = 0: es irracional, así que
-        # el camino exacto no lo escribe como racional, pero el intervalo
-        # estable y la bisección tienen que coincidir.
+        # el camino exacto lo dice como raíz algebraica y el numérico lo da
+        # aproximado; los dos tienen que coincidir.
         planta = self._planta((D(1), D(10), D(35), D(50), D(24), D(0)))
-        with pytest.raises(ControlError):
-            ultimate_gain_routh(planta)
+        exacto = ultimate_gain_routh(planta)
+        assert "raíz de" in exacto.detail
+        assert "x^2" in exacto.detail
         numerico = ultimate_gain(planta)
-        assert abs(float(numerico.ku) - 30.0892849234) < 1e-6
+        assert abs(float(exacto.ku) - float(numerico.ku)) < 1e-6
+        assert abs(float(exacto.omega_u) - float(numerico.omega_u)) < 1e-6
         from academic_core.domain.engineering.control.stability import routh_gain_range
         rango = routh_gain_range(planta.den.coeffs, planta.num.coeffs)
         borde = max(r[1] for r in rango.ranges if isinstance(r[1], (Fraction, Decimal)))
@@ -590,6 +592,70 @@ class TestOraculoIdentificacionConRuido:
             errores.append((ajuste.tau - self.TAU) / self.TAU)
         sesgo = sum(errores) / len(errores)
         assert abs(sesgo) < D("0.005")               # |sesgo| < 0,5 %
+
+    # -- otras distribuciones de ruido ------------------------------------
+    def _ruido_gaussiano(self, seed: int, n: int, amplitud: Decimal):
+        """Normal aproximada por la suma de 12 uniformes (determinista)."""
+        salida = []
+        for k in range(n):
+            uniformes = _ruido(seed + k * 7919, 12, D(1))
+            suma = sum(uniformes, D(0))
+            salida.append(suma * D(3) * amplitud)
+        return salida
+
+    def _ruido_correlacionado(self, seed: int, n: int, amplitud: Decimal,
+                               phi: Decimal = D("0.8")):
+        """Ruido autocorrelacionado (AR(1) con ``phi``)."""
+        salida = []
+        previo = D(0)
+        for k in range(n):
+            innovacion = _ruido(seed + k * 104729, 1, D(1))[0]
+            previo = phi * previo + innovacion
+            salida.append(previo * amplitud)
+        return salida
+
+    def _sesgo_y_dispersion(self, generador) -> tuple:
+        """(mediana del sesgo, dispersión, retardo medio) de 300 realizaciones.
+
+        La **mediana** se usa para el sesgo porque con ruido gaussiano la
+        muestra tiene cola pesada y la media es un mal estimador del centro.
+        """
+        exactos = self._exactos()
+        errores = []
+        retardos = []
+        for realizacion in range(300):
+            datos = [v + w for v, w in zip(exactos, generador(20261020 + realizacion))]
+            ajuste = ID.first_order_fit([D(k) for k in range(self.N)], datos,
+                                        input_amplitude=D(1), step_time=D(0))
+            errores.append((ajuste.tau - self.TAU) / self.TAU)
+            retardos.append(ajuste.delay)
+        ordenados = sorted(errores)
+        n = len(ordenados)
+        mediana = (ordenados[n // 2] if n % 2
+                   else (ordenados[n // 2 - 1] + ordenados[n // 2]) / 2)
+        media = sum(errores) / n
+        varianza = sum((e - media) ** 2 for e in errores) / n
+        return mediana, varianza ** D("0.5"), sum(retardos) / n
+
+    def test_ruido_gaussiano(self):
+        # El sesgo de la transformada logarítmica (Jensen) aparece, pero sigue
+        # siendo pequeño; la dispersión es la mayor de las tres.  La amplitud
+        # se calibra para que la desviación típica sea la misma que en el
+        # ruido uniforme (±1 % del span), y así la comparación es justa.
+        sesgo, desviacion, retardo = self._sesgo_y_dispersion(
+            lambda semilla: self._ruido_gaussiano(semilla, self.N, D("0.001")))
+        assert abs(sesgo) < D("0.02")               # |sesgo| < 2 %
+        assert desviacion < D("0.05")                # desviación < 5 %
+        assert abs(retardo) < D("0.02")
+
+    def test_ruido_correlacionado(self):
+        # El ruido autocorrelacionado no sesga (el sesgo era del estimador de
+        # T_f, no del ruido) y su dispersión es intermedia.
+        sesgo, desviacion, retardo = self._sesgo_y_dispersion(
+            lambda semilla: self._ruido_correlacionado(semilla, self.N, D("0.01")))
+        assert abs(sesgo) < D("0.02")               # |sesgo| < 2 %
+        assert desviacion < D("0.05")
+        assert abs(retardo) < D("0.02")
 
 
 # --------------------------------------------------------------------------

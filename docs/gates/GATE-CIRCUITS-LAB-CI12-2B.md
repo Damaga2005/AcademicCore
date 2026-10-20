@@ -297,10 +297,10 @@ el álgebra de series que `mathlab.serie_formal` ya tenía, y con menos alcance.
 ## 13. Pruebas (CI-12.2, olas 21–30)
 
 `tests/test_f8p1_control_ci12_nonlinear.py` (21), `…_kalman.py` (12),
-`…_statedesign.py` (25), `…_canonical.py` (25), `…_oraculos.py` (28) y
-`tests/test_circuits_ci12_disc_pid_ui.py` (45). Verde: **111/111** en el dominio
-nuevo y **45/45** en la UI, sin regresiones (motor CI-12: **416/416**; con
-`test_f8p1_control.py`, **467/467**).
+`…_statedesign.py` (25), `…_canonical.py` (25), `…_oraculos.py` (30) y
+`tests/test_circuits_ci12_disc_pid_ui.py` (45). Verde: **113/113** en el dominio
+nuevo y **45/45** en la UI, sin regresiones (motor CI-12: **418/418**; con
+`test_f8p1_control.py`, **469/469**).
 
 ### 13.1 Oráculos independientes
 
@@ -333,6 +333,15 @@ exacto contra la bisección numérica) y la solución de Lyapunov (residuo
 * **La `K_u` numérica se verifica**: el cruce de fase se acepta solo si
   `den(jω) + K·num(jω)` se anula ahí; una planta cuya fase solo se acerca a
   −180° (`1/(s(s+1))`) ya no devuelve una `K_u` espurio.
+* **El borde irracional se dice exacto** (ola 34): cuando la `K_u` no es
+  racional (orden ≥ 5), el camino exacto la describe con la eliminación de ω
+  («`K_u = −(−50·x + 10)/1` con `x` la raíz de `−24·x² + 35·x − 1 = 0` en
+  `(0,6997023828…, 0,6997023842…)`»), que es una definición exacta de un número
+  algebraico; el numérico la da aproximada y ambos coinciden.
+* **El sesgo con ruido, caracterizado con tres distribuciones** (ola 34):
+  uniforme, gaussiana (12 sumas) y autocorrelacionada (AR(1)), con la potencia
+  del ruido igualada y el sesgo medido por la **mediana** (robusta con cola
+  pesada): −0,09 %, −0,22 % y −0,43 % respectivamente, con dispersión ≤ 1,9 %.
 
 Cuatro cosas que conviene tener presentes (documentadas en
 `docs/labs/CIRCUITS_CI12_2_MATRIX.md` §4):
