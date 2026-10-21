@@ -14,7 +14,7 @@
 > **Rama oficial**: `claude/circuits-continuacion`  
 > **Suite de pruebas**: 1078/1078 pruebas de los 56 ficheros `tests/test_circuits*.py`
 > (dominio, aplicación y UI) en verde (100 %); con la selección amplia
-> `pytest tests/ -k circuits` son **1350/1350** (añade `test_mathlab_circuits_ci0.py`,
+> `pytest tests/ -k circuits` son **1355/1355** (añade `test_mathlab_circuits_ci0.py`,
 > semiconductores y demás),  
 > más 432/432 pruebas del motor de control CI-12 (`tests/test_f8p1_control_ci12_*.py`),
 > que con `test_f8p1_control.py` (CI-12.1) suman 483/483  
@@ -905,6 +905,12 @@ CI-12.2 (ítem del spec → implementación → supuestos → pruebas → **orá
 - **La carta de Smith** (`ui/smith.py`): la rejilla de circunferencias de resistencia constante y arcos de reactancia constante ✓, el punto de carga ✓ y el círculo de ROE ✓. La geometría la da el motor de RF (`rf.smith` ✓); la geometría **pura** (`layout_smith` ✓) permite comprobarla exactamente ✓.
 - **Conectado**: botón «Carta de Smith…» en el panel de ingeniería ✓.
 - Pruebas: `tests/test_circuits_ci7_smith.py` (10).
+
+### 2.74 El multímetro (CI-7, ola 6)
+
+- **Las lecturas de la corrida en tabla** (`ui/meter.py`): magnitud, valor, unidad y estado ✓. La página de simulación ya pedía el voltímetro ✓ y la corrida ya traía las medidas ✓ — pero se enseñaban como texto suelto ✓.
+- **Una lectura fallida se dice fallida** ✓: «—» con su estado y su motivo ✓, nunca un 0 ✓.
+- Pruebas: `tests/test_circuits_ci7_multimetro.py` (5).
 
 ---
 

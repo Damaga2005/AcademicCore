@@ -1,5 +1,14 @@
 # Changelog
 
+## 2026-10-20 — CI-7 (ola 6): el multímetro
+
+- **El multímetro** (`ui/meter.py`): las lecturas de la corrida en **tabla** ✓ (magnitud, valor, unidad y estado ✓). La
+  página de simulación **ya pedía** el voltímetro ✓ y la corrida **ya traía** las medidas ✓, pero la vista las
+  enseñaba como texto suelto ✓, sin tabla ✓ y sin el motivo del fallo ✓.
+- **Una lectura fallida se dice fallida** ✓: un `None` es «—» con su estado y su motivo ✓ — **nunca un 0** ✓
+  (un fallo no es un cero ✓). Conectado a la página de simulación ✓.
+- Pruebas: `tests/test_circuits_ci7_multimetro.py` (5) ✓; circuitos **1355/1355**.
+
 ## 2026-10-20 — CI-7 (ola 5): la carta de Smith
 
 - **La carta de Smith** (`ui/smith.py`): la rejilla de **circunferencias de resistencia constante** y **arcos de reactancia constante** ✓, el eje real ✓, el círculo unidad ✓, el **punto de carga** con su etiqueta ✓ y el **círculo de ROE** ✓. La geometría la da el motor de RF (`rf.smith` ✓) y aquí solo se pinta ✓, con la geometría **pura** (`layout_smith`, sin Qt ✓) para poder comprobarse exactamente ✓.

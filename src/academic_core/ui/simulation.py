@@ -112,6 +112,10 @@ class SimulationPanel(QWidget):
         self.barrido = SweepPlot()
         self.barrido.setVisible(False)
         self.kit.experiment.body.addWidget(self.barrido)
+        # -- CI-7: el multimetro (las lecturas de la corrida) ---------------------
+        from academic_core.ui.meter import MeterPanel
+        self.multimetro = MeterPanel()
+        self.kit.experiment.body.addWidget(self.multimetro)
         self.refresh_circuits()
         self._sync_analysis(self.analysis.currentText())
 
@@ -275,6 +279,7 @@ class SimulationPanel(QWidget):
         self._pintar_osciloscopio(result)
         self._pintar_bode(result)
         self._pintar_barrido(result)
+        self.multimetro.fijar(getattr(result.run, "measurements", ()))
         self.kit.presenter.show_run(result.run)
         self._set_state(UiState.SUCCESS, "ÉXITO")
 
