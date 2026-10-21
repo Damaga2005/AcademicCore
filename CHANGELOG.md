@@ -1,5 +1,13 @@
 # Changelog
 
+## 2026-10-20 — CI-7 (ola 5): la carta de Smith
+
+- **La carta de Smith** (`ui/smith.py`): la rejilla de **circunferencias de resistencia constante** y **arcos de reactancia constante** ✓, el eje real ✓, el círculo unidad ✓, el **punto de carga** con su etiqueta ✓ y el **círculo de ROE** ✓. La geometría la da el motor de RF (`rf.smith` ✓) y aquí solo se pinta ✓, con la geometría **pura** (`layout_smith`, sin Qt ✓) para poder comprobarse exactamente ✓.
+- **Verificado contra el propio motor**: el círculo de `R = 1` tiene el centro en ½ y el radio ½ ✓ (el mapa `|Γ − r/(r+1)| = 1/(r+1)` ✓), el de `R = 0` **es** la circunferencia unidad ✓, y una carga puramente resistiva `Z = Z0/3` da `Γ = −1/2` ✓ — el mismo número que da `rf.smith.z_to_gamma_full` ✓.
+- **Conectado**: botón «Carta de Smith…» en el panel de ingeniería ✓, con la impedancia de carga y la referencia como entrada ✓.
+- **Declarado**: se dibuja la carta de **impedancia** (Z ✓); la de **admitancia** (Y ✓) y las **trayectorias** (la rotación a lo largo de la línea sin pérdidas ✓, que el motor tiene ✓) quedan para la ola siguiente ✓.
+- Pruebas: `tests/test_circuits_ci7_smith.py` (10) ✓; circuitos **1350/1350**.
+
 ## 2026-10-20 — CI-7 (ola 4): la curva I-V con su recta de carga y el punto de operacion
 
 - **La curva I-V del diodo, con su recta de carga y el punto de operacion**

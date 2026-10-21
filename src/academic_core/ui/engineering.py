@@ -12,6 +12,8 @@ The panel is one page of the pinned 13 and hosts two workspaces:
 
 from __future__ import annotations
 
+from decimal import Decimal
+
 from fractions import Fraction
 
 from PySide6.QtCore import Qt
@@ -30,6 +32,22 @@ from academic_core.ui.biblioteca import BibliotecaDialog
 from academic_core.ui.canvas import Selection
 from academic_core.ui.control import ControlPage
 from academic_core.ui.dialogs import information, prompt_form
+def _complejo_ohm(texto: str):
+    """«50 + j20 ohm» (o «50 ohm») como impedancia compleja ✓."""
+    from academic_core.domain.engineering.math.decimal_complex import (
+        DecimalComplex,
+    )
+    from academic_core.domain.engineering.units import parse_quantity
+    limpio = str(texto).strip()
+    if " " in limpio and "+j" in limpio.replace(" ", ""):
+        partes = limpio.replace(" ", "").split("+j")
+        real = parse_quantity(partes[0] if "ohm" in partes[0] else partes[0] + " ohm")
+        imag = parse_quantity(partes[1] if "ohm" in partes[1] else partes[1] + " ohm")
+        return DecimalComplex(real.to_base(), imag.to_base())
+    cantidad = parse_quantity(limpio)
+    return DecimalComplex(cantidad.to_base(), Decimal(0))
+
+
 from academic_core.ui.iv import IvDialog
 from academic_core.ui.outputs import OutputsDialog
 from academic_core.ui.oracle import OracleDialog
@@ -117,6 +135,9 @@ class EngineeringPanel(QWidget):
         self.btn_outputs = QPushButton("Salidas…")
         self.btn_outputs.setToolTip("Lista de materiales (BOM), netlist con jerarquía, informe "
                                     "de práctica y netlist SPICE (§B.6)")
+        self.btn_smith = QPushButton("Carta de Smith…")
+        self.btn_smith.setToolTip("La impedancia de carga sobre la carta de Smith, con la "
+                                  "rejilla y el círculo de ROE (§17.5)")
         self.btn_iv = QPushButton("Curva I-V…")
         self.btn_iv.setToolTip("La caracteristica I-V del diodo con su recta de carga y "
                                "el punto de operacion (§17.5)")
@@ -134,7 +155,7 @@ class EngineeringPanel(QWidget):
         self.btn_sim = QPushButton("Estado de los motores")
         for b in (self.btn_new_proj, self.btn_new_ckt, self.btn_add_comp, self.btn_equiv,
                   self.btn_laplace, self.btn_hs, self.btn_jw, self.btn_barrido,
-                  self.btn_outputs, self.btn_gum, self.btn_iv,
+                  self.btn_outputs, self.btn_gum, self.btn_iv, self.btn_smith,
                   self.btn_import_spice, self.btn_oracle):
             tools.addWidget(b)
         tools.addSpacing(8)
@@ -317,6 +338,7 @@ class EngineeringPanel(QWidget):
         self.btn_outputs.clicked.connect(self._outputs)
         self.btn_gum.clicked.connect(self._incertidumbre_gum)
         self.btn_iv.clicked.connect(self._curva_i_v)
+        self.btn_smith.clicked.connect(self._carta_smith)
         self.btn_import_spice.clicked.connect(self._importar_spice)
         self.btn_oracle.clicked.connect(self._contrastar_ngspice)
         self.circuits.currentRowChanged.connect(lambda _i: self._select_circuit())
@@ -937,6 +959,38 @@ class EngineeringPanel(QWidget):
             return
         dlg = OutputsDialog(self, textos, exportar=self._exportar_salida)
         dlg.exec()
+
+    def _carta_smith(self) -> None:
+        """La carta de Smith de una impedancia de carga (CI-7 §17.5)."""
+        from academic_core.domain.engineering.rf.smith import z_to_gamma_full
+        from academic_core.ui.dialogs import prompt_form
+        from academic_core.ui.smith import SmithDialog
+
+        datos = prompt_form(
+            self, "Carta de Smith",
+            [("zl", "Impedancia de carga (R + jX)", "50 + j0 ohm", "text"),
+             ("z0", "Impedancia de referencia", "50 ohm", "text")],
+            context="La carga sobre la carta de Smith: la rejilla de resistencias y "
+                    "reactancias constantes y el círculo de ROE (§17.5).",
+            primary="Dibujar")
+        if datos is None:
+            return
+        try:
+            zl = _complejo_ohm(str(datos["zl"]))
+            z0 = _complejo_ohm(str(datos["z0"]))
+        except Exception as exc:  # noqa: BLE001 — la entrada se declara
+            show_ui_error(self, exc, "Carta de Smith")
+            return
+        if z0.re == 0 and z0.im == 0:
+            show_ui_error(self, ValueError("la referencia no puede ser cero"),
+                          "Carta de Smith")
+            return
+        try:
+            gamma = z_to_gamma_full(zl, z0)
+        except Exception as exc:  # noqa: BLE001 — el motor explica su error
+            show_ui_error(self, exc, "Carta de Smith")
+            return
+        SmithDialog(self, gamma, f"Z = {datos['zl']}, Z0 = {datos['z0']}").exec()
 
     def _curva_i_v(self) -> None:
         """La caracteristica I-V del circuito con diodos (CI-7 §17.5)."""
