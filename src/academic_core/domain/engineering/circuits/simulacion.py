@@ -110,6 +110,53 @@ def espectro_de_onda(tiempos, valores, max_puntos: int = TOPO_ESPECTRO
     return Espectro(tuple(puntos), fs, len(valores), n, detalle)
 
 
+@dataclass(frozen=True)
+class DiagramaOjo:
+    """Los tramos del diagrama de ojo: una lista de tramos por periodo ✓."""
+
+    tramos: tuple = ()            # (muestras del tramo, ...) ✓
+    periodo: Decimal = Decimal(0)
+    n_muestras: int = 0
+    detalle: str = ""
+    status: str = "SOLVED"
+
+
+def diagrama_ojo(tiempos, valores, periodo, max_tramos: int = 64
+                 ) -> DiagramaOjo:
+    """El diagrama de ojo de una onda muestreada ✓.
+
+    ``periodo`` es el tiempo de un simbolo ✓.  La señal se parte en trozos de
+    ese periodo ✓ y cada trozo se dibuja desde el origen ✓.  Si hay mas
+    tramos que ``max_tramos`` ✓ se toman los primeros ✓ (y se dice ✓: el ojo
+    se ve igual ✓, con menos superposicion ✓).
+    """
+    if not tiempos or len(tiempos) != len(valores):
+        raise EntradaInvalida("el diagrama de ojo necesita muestras parejas")
+    periodo = Decimal(str(periodo))
+    if periodo <= 0:
+        raise EntradaInvalida("el periodo del ojo debe ser positivo")
+    t0 = Decimal(str(tiempos[0]))
+    total = Decimal(str(tiempos[-1])) - t0
+    if total < periodo:
+        raise EntradaInvalida("la señal no llega a un periodo entero")
+    n_tramos = int(total / periodo) + 1
+    n_tramos = min(n_tramos, max_tramos)
+    tramos = []
+    for indice in range(n_tramos):
+        inicio = t0 + Decimal(indice) * periodo
+        fin = inicio + periodo
+        puntos = []
+        for t, v in zip(tiempos, valores):
+            if inicio <= t < fin:
+                puntos.append((t - inicio, v))
+        if puntos:
+            tramos.append(tuple(puntos))
+    detalle = f"{len(tramos)} tramos de {periodo} s"
+    if n_tramos == max_tramos and int(total / periodo) + 1 > max_tramos:
+        detalle += f" (tope de {max_tramos} aplicado)"
+    return DiagramaOjo(tuple(tramos), periodo, len(valores), detalle)
+
+
 def _digest(*partes) -> str:
     return hashlib.sha256("\n".join(
         str(p) for p in partes).encode()).hexdigest()[:16]

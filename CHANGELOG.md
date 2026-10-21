@@ -1,5 +1,13 @@
 # Changelog
 
+## 2026-10-20 — CI-7 (ola 11): el diagrama de ojo
+
+- **El diagrama de ojo** (`circuits/simulacion.py::diagrama_ojo` + `ui/eye.py`): superpone los **tramos de un periodo** de la señal ✅ — se parte la señal en trozos de un periodo ✅ y cada trozo se dibuja desde el origen ✅, que es lo que hace que el ojo se vea a la vez ✅.
+- El **periodo del símbolo** es del usuario ✅ (una caja en la vista ✅ que recalcula al cambiarla ✅). Conectado a la simulación ✅ (sale de la forma de onda de la corrida ✅).
+- **Verificado**: una onda cuadrada da dos niveles y todos los tramos empiezan en el origen ✅. El **tope de tramos** (64 ✅) se aplica y se dice ✅.
+- Con esta ola quedan **hechos todos los gráficos** de §17.5 que el laboratorio puede sostener ✅. Quedan **tres cosas** y las tres dependen de otras fases ✅: los **parámetros S** (motor de CI-10.1 ✅), el **generador** y el **trazador** (CI-13 y CI-9 ✅) y las **asíntotas** del Bode (las tiene que dar el servicio ✅).
+- Pruebas: `tests/test_circuits_ci7_ojo.py` (7) ✅; circuitos **1391/1391**.
+
 ## 2026-10-20 — CI-7 (ola 10): el espectro (el analizador de espectro)
 
 - **El espectro de una onda** (`circuits/simulacion.py::espectro_de_onda` + `ui/spectrum.py`): la magnitud en dB contra la frecuencia ✅, con el eje **logarítmico** ✅. Reutiliza la **DFT del mathlab** ✅ (`mathlab.senales.dft` ✅, que ya trae su comprobación con Parseval ✅) en vez de escribir un motor nuevo ✅.

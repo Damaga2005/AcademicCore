@@ -126,6 +126,11 @@ class SimulationPanel(QWidget):
         self.espectro = SpectrumPlot()
         self.espectro.setVisible(False)
         self.kit.experiment.body.addWidget(self.espectro)
+        # -- CI-7: el diagrama de ojo -----------------------------------------------
+        from academic_core.ui.eye import EyePlot
+        self.ojo = EyePlot()
+        self.ojo.setVisible(False)
+        self.kit.experiment.body.addWidget(self.ojo)
         self.refresh_circuits()
         self._sync_analysis(self.analysis.currentText())
 
@@ -292,6 +297,7 @@ class SimulationPanel(QWidget):
         self.multimetro.fijar(getattr(result.run, "measurements", ()))
         self._pintar_nyquist(result)
         self._pintar_espectro(result)
+        self._pintar_ojo(result)
         self.kit.presenter.show_run(result.run)
         self._set_state(UiState.SUCCESS, "ÉXITO")
 
@@ -306,6 +312,18 @@ class SimulationPanel(QWidget):
                 self.scope.setVisible(True)
                 return
         self.scope.setVisible(False)
+
+    def _pintar_ojo(self, result) -> None:
+        """Si la corrida trae la forma de onda, se dibuja su diagrama de ojo."""
+        from academic_core.domain.engineering.lab.model import ScopeData
+        for lectura in getattr(result.run, "readings", ()) or ():
+            datos = getattr(lectura, "data", None)
+            if isinstance(datos, ScopeData) and datos.channels:
+                canal = datos.channels[0]
+                self.ojo.fijar((canal.times, canal.coupled))
+                self.ojo.setVisible(True)
+                return
+        self.ojo.setVisible(False)
 
     def _pintar_espectro(self, result) -> None:
         """Si la corrida trae la forma de onda, se calcula su espectro (CI-7).
