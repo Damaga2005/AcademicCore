@@ -36,7 +36,8 @@ from decimal import Decimal
 from PySide6.QtCore import QPoint, QPointF, QRectF, Qt
 from PySide6.QtGui import QColor, QPainter, QPen, QPolygonF
 from PySide6.QtWidgets import (
-    QAbstractItemView, QHeaderView, QTableWidget, QTableWidgetItem, QWidget,
+    QAbstractItemView, QHeaderView, QLabel, QTableWidget, QTableWidgetItem,
+    QVBoxLayout, QWidget,
 )
 
 #: Los estilos de trazo: el color nunca es la única señal (§17.7 ✓).
@@ -259,6 +260,16 @@ class PlotWidget(QWidget):
         self.setMinimumHeight(220)
         self.setAccessibleName("Gráfica")
         self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
+        # La lectura del trazador (el cursor que lee la curva ✓) ✓.
+        self.etiqueta_lectura = QLabel("")
+        self.etiqueta_lectura.setWordWrap(True)
+        self.etiqueta_lectura.setAccessibleName("Lectura del trazador")
+        self.etiqueta_lectura.setObjectName("CardStatus")
+        raiz = QVBoxLayout(self)
+        raiz.setContentsMargins(0, 0, 0, 0)
+        raiz.setSpacing(2)
+        raiz.addWidget(self, 1)
+        raiz.addWidget(self.etiqueta_lectura)
 
     # -- datos ---------------------------------------------------------------
     def fijar(self, ejes: Ejes, curvas, cursores: tuple = (),
@@ -268,7 +279,12 @@ class PlotWidget(QWidget):
         self.curvas = tuple(curvas)
         self.cursores = tuple(cursores)
         self.marcadores = tuple(marcadores)
+        self._actualiza_lectura()
         self.update()
+
+    def _actualiza_lectura(self) -> None:
+        """Refresca la lectura del trazador ✓."""
+        self.etiqueta_lectura.setText(self.lectura_del_trazador())
 
     # -- zoom y pan ---------------------------------------------------------
     def rueda(self, delta: int) -> None:
@@ -349,6 +365,41 @@ class PlotWidget(QWidget):
             if etiqueta:
                 pintor.drawText(QPointF(px + 8, py - 6), etiqueta)
         pintor.end()
+
+    # -- el trazador: la lectura bajo el cursor -------------------------------
+    def valor_en(self, x: Decimal):
+        """El valor de la curva en esa abscisa ✓ (el *trazador* ✓).
+
+        Devuelve ``(valor, nombre_curva)`` ✓ con la **interpolacion lineal**
+        entre las muestras vecinas ✓ (o ``(None, "")`` si no hay curva ahi ✓).
+        """
+        if not self.curvas:
+            return None, ""
+        objetivo = Decimal(str(x))
+        for indice, curva in enumerate(self.curvas):
+            puntos = sorted(curva.puntos, key=lambda p: p[0])
+            if not puntos:
+                continue
+            if objetivo < puntos[0][0] or objetivo > puntos[-1][0]:
+                continue
+            for (x0, y0), (x1, y1) in zip(puntos, puntos[1:]):
+                if x0 <= objetivo <= x1:
+                    if x1 == x0:
+                        return y0, curva.nombre
+                    t = (objetivo - x0) / (x1 - x0)
+                    return y0 + t * (y1 - y0), curva.nombre
+        return None, ""
+
+    def lectura_del_trazador(self):
+        """La lectura del trazador en texto ✓ (o el aviso de que no hay ✓)."""
+        cursores = self.cursores
+        if not cursores:
+            return "sin cursor: ponlo para leer la curva"
+        x = cursores[0].x
+        valor, nombre = self.valor_en(x)
+        if valor is None:
+            return f"en x = {x} no hay ninguna curva"
+        return f"x = {x} · {nombre} = {valor}"
 
     # -- accesibilidad -------------------------------------------------------
     def tabla_datos(self) -> QTableWidget:

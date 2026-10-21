@@ -131,6 +131,10 @@ class SimulationPanel(QWidget):
         self.ojo = EyePlot()
         self.ojo.setVisible(False)
         self.kit.experiment.body.addWidget(self.ojo)
+        # -- CI-7: el generador de senales (el instrumento del 17.5) ----------------
+        from academic_core.ui.generador import GeneradorPanel
+        self.generador = GeneradorPanel()
+        self.kit.setup.body.addWidget(self.generador)
         self.refresh_circuits()
         self._sync_analysis(self.analysis.currentText())
 
@@ -283,8 +287,18 @@ class SimulationPanel(QWidget):
         # El circuito de la corrida, para lo que se le pida despues (las
         # asintotas del Bode, 17.5 ✓).
         self._circuito_ultima = circuit
+        # El estimulo que pide el generador (17.5 ✓): si no se puede formar,
+        # la corrida sigue con el suyo ✓ y se dice ✓.
+        estimulos = ()
+        fuente = next((c.ref for c in circuit.components
+                       if c.type.upper() in ("V", "I")), "")
+        if fuente:
+            estimulo = self.generador.estimulo(fuente)
+            if estimulo is not None:
+                estimulos = (estimulo,)
         return self.svc.run_analysis(session_id, circuit, analysis, probes=probes,
-                                     instruments=instruments, measurements=measurements, verify=True)
+                                     instruments=instruments, measurements=measurements,
+                                     stimuli=estimulos, verify=True)
 
     def _on_result(self, result) -> None:
         lines = [f"ejecución: {result.run.run_id}",

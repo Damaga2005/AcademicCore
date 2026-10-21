@@ -14,7 +14,7 @@
 > **Rama oficial**: `claude/circuits-continuacion`  
 > **Suite de pruebas**: 1078/1078 pruebas de los 56 ficheros `tests/test_circuits*.py`
 > (dominio, aplicación y UI) en verde (100 %); con la selección amplia
-> `pytest tests/ -k circuits` son **1396/1396** (añade `test_mathlab_circuits_ci0.py`,
+> `pytest tests/ -k circuits` son **1406/1406** (añade `test_mathlab_circuits_ci0.py`,
 > semiconductores y demás),  
 > más 432/432 pruebas del motor de control CI-12 (`tests/test_f8p1_control_ci12_*.py`),
 > que con `test_f8p1_control.py` (CI-12.1) suman 483/483  
@@ -952,6 +952,14 @@ CI-12.2 (ítem del spec → implementación → supuestos → pruebas → **orá
 - **Verificado**: el filtro RC tiene su esquina en `1/(RC)` ✓ y su asintota pasa de 0 a −20 dB/dec ✓.
 - Conectado a la página de simulación ✓.
 - Pruebas: `tests/test_circuits_ci7_asintotas.py` (5).
+
+### 2.81 Los tres instrumentos que faltaban y el cierre de CI-7 (CI-7, ola 13)
+
+- **El trazador** de curvas ✓: la lectura bajo el cursor, en el núcleo ✓ (`PlotWidget.valor_en` ✓), con interpolación lineal ✓.
+- **La carta de Smith en Y** ✓, además de la de Z ✓, con el criterio certificado de `rf.smith.y_to_gamma` ✓.
+- **El generador de señales** ✓, sobre el generador ya certificado ✓ (`lab.stimulus.function_generator` ✓): senoide ✓, pulso ✓, cuadrada ✓ y continua ✓.
+- **CI-7 queda cerrada** ✓: el §17.5 revisado ítem por ítem ✓ en `GATE-CIRCUITS-LAB-CI7-CIERRE.md` ✓. Solo queda fuera los **parámetros S** ✓ (motor de CI-10.2 ✓).
+- Pruebas: `tests/test_circuits_ci7_instrumentos.py` (10).
 
 ---
 

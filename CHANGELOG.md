@@ -1,5 +1,12 @@
 # Changelog
 
+## 2026-10-20 — CI-7: cierre formal (gráficas e instrumentos)
+
+- **CI-7 queda cerrada** tras 13 olas ✓: el §17.5 revisado **ítem por ítem** ✓ — forma de onda con cursores y medidas ✓, Bode con asíntotas superpuestas ✓, Nyquist ✓, lugar de raíces ✓ y polo-cero ✓ (en la página de control ✓), Smith en Z **e Y** ✓ con VSWR y trayectorias ✓, curvas I-V y rectas de carga ✓, diagrama de ojo ✓, espectro ✓ y diagrama de bloques con la fórmula de Mason ✓ — y los **cinco instrumentos** ✓: osciloscopio ✓, **generador** ✓, multímetro ✓, analizador de espectro ✓ y **trazador** ✓. Todo sobre el **núcleo compartido** (`ui/plot.py` ✓) con zoom/pan ✓, escala log ✓, marcadores ✓, exportación ✓ y tabla de datos ✓.
+- **La ola 13** (`tests/test_circuits_ci7_instrumentos.py`, 10 ✓) cierra los tres que faltaban ✓: el **trazador** (la lectura bajo el cursor, en el núcleo ✓), la **carta en Y** (con el criterio certificado de `rf.smith.y_to_gamma` ✓) y el **generador de señales** (sobre el generador ya certificado `lab.stimulus.function_generator` ✓: senoide ✓, pulso ✓, cuadrada ✓ y continua ✓, con amplitud ✓, frecuencia ✓, desfase ✓ y ciclo de trabajo ✓).
+- **Un solo ítem queda fuera**: los **parámetros S** ✓ — su motor (la conversión de la red a `S` ✓) es de **CI-10.2** ✓, la fase de alta frecuencia ✓; escribirlo aquí duplicaría un motor de otra fase ✗.
+- Pruebas: circuitos **1406/1406** ✓.
+
 ## 2026-10-20 — CI-7 (ola 12): las asíntotas superpuestas del Bode
 
 - **El Bode lleva sus asíntotas** (`circuits/asintotas.py` + `ui/bode.py` ✓), que el §17.5 pedía ✓. **Sin motor nuevo** ✓: se encadenan el **puente** circuito → H(s) ✓, el zpk ✓, la `FormaBode` ✓ y la magnitud asintótica ✓ — los cuatro ya estaban certificados ✓ (la magnitud asintótica estaba **escrita pero sin consumidor** ✓).

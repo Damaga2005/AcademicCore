@@ -1002,7 +1002,9 @@ class EngineeringPanel(QWidget):
             [("zl", "Impedancia de carga (R + jX)", "50 + j0 ohm", "text"),
              ("z0", "Impedancia de referencia", "50 ohm", "text"),
              ("beta_l", "Longitud electrica de la linea (grados; 0 = sin linea)",
-              "0", "text")],
+              "0", "text"),
+             ("carta", "Carta", [("z", "Impedancia (Z)"), ("y", "Admitancia (Y)")],
+              "combo")],
             context="La carga sobre la carta de Smith: la rejilla de resistencias y "
                     "reactancias constantes y el círculo de ROE (§17.5).",
             primary="Dibujar")
@@ -1018,8 +1020,15 @@ class EngineeringPanel(QWidget):
             show_ui_error(self, ValueError("la referencia no puede ser cero"),
                           "Carta de Smith")
             return
+        admisible = str(datos.get("carta", "z")) == "y"
         try:
-            gamma = z_to_gamma_full(zl, z0)
+            if admisible:
+                from academic_core.domain.engineering.circuits.smith import (
+                    gamma_admisible,
+                )
+                gamma = gamma_admisible(zl, z0)
+            else:
+                gamma = z_to_gamma_full(zl, z0)
         except Exception as exc:  # noqa: BLE001 — el motor explica su error
             show_ui_error(self, exc, "Carta de Smith")
             return
@@ -1040,7 +1049,7 @@ class EngineeringPanel(QWidget):
                 show_ui_error(self, exc, "Carta de Smith")
                 return
         SmithDialog(self, gamma, f"Z = {datos['zl']}, Z0 = {datos['z0']}",
-                    trayectoria).exec()
+                    trayectoria, admisible=admisible).exec()
 
     def _curva_i_v(self) -> None:
         """La caracteristica I-V del circuito con diodos (CI-7 §17.5)."""

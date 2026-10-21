@@ -53,3 +53,19 @@ def trayectoria_smith(gamma_carga, beta_l: Decimal, pasos: int = 24) -> tuple:
                                   Decimal(1), ctx)
         puntos.append(PuntoTrayectoria(gamma.re, gamma.im, fraccion))
     return tuple(puntos)
+
+def gamma_admisible(z, z0):
+    """El coeficiente de reflexion de **admitancia** (la carta en Y ✓).
+
+    Es el motor de RF el que lo calcula (``rf.smith.y_to_gamma`` ✓, con su
+    criterio certificado ✓) aplicado a la admitancia normalizada ``y = 1/z`` ✓.
+    """
+    from academic_core.domain.engineering.math.decimal_complex import (
+        DecimalComplex,
+    )
+    from academic_core.domain.engineering.rf.smith import normalize, y_to_gamma
+    z_norm = normalize(z, z0)
+    if z_norm.is_zero_exact():
+        raise ValueError("Z = 0 no tiene admancia finita")
+    y_norm = DecimalComplex.one() / z_norm
+    return y_to_gamma(y_norm)

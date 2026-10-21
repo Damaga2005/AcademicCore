@@ -120,12 +120,20 @@ class SmithPlot(QWidget):
         self.setAccessibleName("Carta de Smith")
         self.gamma = None
         self.trayectoria = ()
+        self.admisible = False
         self.etiqueta = QLabel("")
         self.etiqueta.setWordWrap(True)
         self.etiqueta.setAccessibleName("Punto de carga")
         self.setMinimumSize(320, 320)
 
-    def fijar(self, gamma, etiqueta: str = "", trayectoria=()) -> None:
+    def fijar(self, gamma, etiqueta: str = "", trayectoria=(),
+             admisible: bool = False) -> None:
+        """Fija el punto de carga (el coeficiente de reflexion ✓).
+
+        ``admisible=True`` dibuja la carta de **admitancia** (Y ✓): la misma
+        rejilla (girada 180 grados ✓) con el Gamma de admitancia ✓, que es el
+        que pide el 17.5 (Smith en Z y en Y ✓).
+        """
         """Fija el punto de carga (el coeficiente de reflexion ✓).
 
         ``trayectoria`` son los puntos por los que pasa la carga al moverse a lo
@@ -133,6 +141,7 @@ class SmithPlot(QWidget):
         """
         self.gamma = gamma
         self.trayectoria = tuple(trayectoria)
+        self.admisible = admisible
         self.etiqueta.setText(etiqueta)
         self.update()
 
