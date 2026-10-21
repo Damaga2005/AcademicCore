@@ -1,5 +1,26 @@
 # Changelog
 
+## 2026-10-20 — CI-2 (límites): la razón del MNA simbólico, canónica y medida
+
+- **La expresión canónica** (límite cerrado): la razón del MNA simbólico se
+  **normaliza** — el contenido entero se cancela, el MCD en `s` se cancela cuando
+  no hay símbolos libres (Euclides exacto sobre `Q[s]`), y con símbolos libres el
+  denominador queda **mónico**. Ahora `10/n1²` y `1/(1/10·n1·n1)` —la misma razón—
+  se escriben **igual** ✓. El orden importa: la forma mónica va antes del recorte
+  del monomio común (al revés quedaban dos textos distintos ✗).
+- **El determinante, menos factorial** (límite mejorado y medido): la expansión
+  por cofactores elige ahora la **línea más dispersa** (la matriz del MNA es
+  dispersa ✓). El tope de 8 incógnitas **se mantiene**, y queda **justificado con
+  medida**: 10 incógnitas = **14 s** (inservible en la UI ✗) y 12 = 26 min ✗✗.
+- **Lo que no se puede cerrar aquí, y por qué**: los no lineales (el MNA simbólico
+  ya cubre el circuito incremental; falta un constructor reutilizable sin
+  excitación de alterna → **CI-9**) y el dibujo del transformador en el simbólico
+  (son dos incógnitas de rama → **CI-3**). Los 6 casos de examen ausentes siguen
+  nombrados en `AUSENTES` → CI-13, CI-9, CI-4/CI-7, RF ✓.
+- Pruebas: `tests/test_circuits_mna_simbolico_limites.py` (8, con el determinante
+  contrastado contra un **oráculo independiente**: la expansión ingenua ✓). Las 74
+  previas del MNA simbólico en verde ✓; circuitos **1283/1283**.
+
 ## 2026-10-20 — CI-2: cierre formal de CCE y Análisis de Circuitos
 
 - **CI-2 queda cerrada** tras 16 olas: la auditoría contra el alcance de §3 (transitorios y conmutación, fasores, potencia, Laplace, dos puertos, Bode, síntesis inversa, diodos a trozos, equivalente simbólico y los primeros exámenes reales) **no deja trabajo pendiente propio**.

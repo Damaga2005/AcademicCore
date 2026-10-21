@@ -88,8 +88,27 @@ def _const(k: Fraction):
 _UNO = _const(1)
 
 
+def _dispersidad(A):
+    """El número de términos no nulos de cada fila y de cada columna.
+
+    La matriz del MNA es **dispersa**: cada elemento aporta dos términos y cada
+    fuente una incógnita, así que las filas tienen pocas entradas no nulas.
+    Expandir por la más dispersa (o por su columna) baja el coste del recursivo
+    de `n!` a del orden del producto de las dispersidades.
+    """
+    n = len(A)
+    filas = [sum(1 for x in fila if x) for fila in A]
+    columnas = [sum(1 for i in range(n) if A[i][j]) for j in range(n)]
+    return filas, columnas
+
+
 def _det(A):
-    """Determinante por cofactores (sin divisiones: vale sobre polinomios)."""
+    """Determinante por cofactores, **expandiendo por la línea más dispersa**.
+
+    Sin divisiones: vale sobre polinomios. La expansión elige la fila o la
+    columna con menos términos no nulos (la matriz del MNA es dispersa), así que
+    el coste es del orden del producto de las dispersidades y no `n!`.
+    """
     n = len(A)
     if n == 0:
         return _UNO
@@ -97,7 +116,23 @@ def _det(A):
         return A[0][0]
     if n == 2:
         return _suma(_prod(A[0][0], A[1][1]), _neg(_prod(A[0][1], A[1][0])))
-    r: dict = {}
+    filas, columnas = _dispersidad(A)
+    min_fila = min(range(n), key=lambda i: filas[i])
+    min_col = min(range(n), key=lambda j: columnas[j])
+    if columnas[min_col] < filas[min_fila]:
+        # Expande por la columna `min_col`: el cofactor es la misma matriz
+        # menor con la columna retirada, y el signo lleva la transposición.
+        r: dict = {}
+        for i in range(n):
+            if not A[i][min_col]:
+                continue
+            menor = [[A[k][c] for c in range(n) if c != min_col]
+                     for k in range(n) if k != i]
+            t = _prod(A[i][min_col], _det(menor))
+            signo = (min_col + i) % 2
+            r = _suma(r, t if signo == 0 else _neg(t))
+        return r
+    r = {}
     for j in range(n):
         if not A[0][j]:
             continue
@@ -118,17 +153,166 @@ def _cramer(A, z):
     return nums, den
 
 
+def _mcd(a: int, b: int) -> int:
+    """El máximo común divisor de dos enteros."""
+    while b:
+        a, b = b, a % b
+    return abs(a)
+
+
+def _mcd_rat(a: Fraction, b: Fraction) -> Fraction:
+    """El máximo común divisor de dos racionales (el menor múltiplo común, dividido)."""
+    num = _mcd(a.numerator, b.numerator)
+    den = a.denominator * b.denominator // _mcd(a.denominator, b.denominator)
+    return Fraction(num, den)
+
+
+def _contenido(p) -> Fraction:
+    """El contenido de un polinomio: el MCD de sus coeficientes, como racional."""
+    num = 1
+    den = 1
+    for c in p.values():
+        num = _mcd(num, abs(c.numerator))
+        den = _mcd(den, c.denominator)
+    return Fraction(num, den) if num and den else Fraction(1)
+
+
+def _libre(p) -> bool:
+    """¿El polinomio tiene algún símbolo libre aparte de `s`?"""
+    return any(v != "s" for m in p for v, _e in m)
+
+
+def _por_grado(p) -> dict:
+    """Los coeficientes del polinomio agrupados por el exponente de `s`."""
+    grados: dict = {}
+    for m, c in p.items():
+        e = dict(m).get("s", 0)
+        grados[e] = grados.get(e, Fraction(0)) + c
+    return grados
+
+
+def _como_lista(p) -> list:
+    """El polinomio como lista de coeficientes por grado de `s` (grado 0 primero)."""
+    grados = _por_grado(p)
+    if not grados:
+        return []
+    return [grados.get(e, Fraction(0))
+            for e in range(min(grados), max(grados) + 1)]
+
+
+def _resto_racional(a: list, b: list) -> list:
+    """El resto de dividir `a` entre `b` (coeficientes racionales, exacto).
+
+    La lista va de grado bajo a grado alto ✓, así que el coeficiente principal
+    es el **último** ✓; los ceros de grado bajo se recortan en cada paso, que
+    es lo que mantiene el bucle bien formado ✓.
+    """
+    r = list(a)
+    while len(r) >= len(b) and any(r):
+        k = r[-1] / b[-1]
+        for i in range(len(b)):
+            r[len(r) - len(b) + i] -= k * b[i]
+        while r and r[-1] == 0:
+            r.pop()
+    return r
+
+
+def _mcd_racionales(a: list, b: list) -> list:
+    """El MCD de dos polinomios con coeficientes racionales (Euclides exacto)."""
+    a, b = list(a), list(b)
+    while any(b):
+        a, b = b, _resto_racional(a, b)
+    if a and a[-1]:
+        k = a[-1]
+        a = [x / k for x in a]
+    return a
+
+
+def _divide_racionales(p: list, g: list) -> list:
+    """El cociente exacto de `p` entre `g` (los dos con coeficientes racionales)."""
+    r = list(p)
+    out = [Fraction(0)] * (len(r) - len(g) + 1)
+    while len(r) >= len(g) and any(r):
+        k = r[-1] / g[-1]
+        pos = len(r) - len(g)
+        out[pos] = k
+        for i in range(len(g)):
+            r[pos + i] -= k * g[i]
+        while r and r[-1] == 0:
+            r.pop()
+    return out
+
+
+def _de_lista_a_polinomio(lista: list, desplazamiento: int) -> dict:
+    """De una lista de coeficientes por grado a polinomio (con `s` desplazado)."""
+    out: dict = {}
+    for i, c in enumerate(lista):
+        if c:
+            out[_mono([("s", i + desplazamiento)])] = c
+    return out
+
+
+def _cancela_comun(num, den):
+    """Cancela el factor común de la razón: el contenido y, si no hay símbolos
+    libres, el MCD en `s`.
+
+    El contenido (el MCD de los coeficientes) se cancela siempre ✓: es lo que
+    hace que `10/n1²` y `1/(1/10·n1·n1)` —la misma razón— se escriban igual ✓.
+    El **MCD en `s`** solo se puede calcular exacto cuando los coeficientes son
+    racionales (sin símbolos libres ✓); con símbolos libres el factor polinómico
+    común puede quedar sin cancelar ✓, y eso se declara (§4.11).
+    """
+    if not den:
+        return num, den
+    cn, cd = _contenido(num), _contenido(den)
+    comun = _mcd_rat(cn, cd)
+    if comun != 1:
+        num = {m: c / comun for m, c in num.items()}
+        den = {m: c / comun for m, c in den.items()}
+    if num and den and not _libre(num) and not _libre(den):
+        # Sin símbolos libres los coeficientes son racionales: el MCD en `s`
+        # es exacto y se puede cancelar.
+        gn, gd = _por_grado(num), _por_grado(den)
+        comun_s = _mcd_racionales(_como_lista(num), _como_lista(den))
+        if len(comun_s) > 1:
+            # El MCD es mónico y de grado ≥ 1: se divide exactamente (es un
+            # factor común ✓) y se restituye el desplazamiento de cada lado.
+            base_n = min(gn) if gn else 0
+            base_d = min(gd) if gd else 0
+            ord_n = _como_lista(num)
+            ord_d = _como_lista(den)
+            comun_ord = _mcd_racionales(ord_n, ord_d)
+            if len(comun_ord) > 1:
+                cn2 = _divide_racionales(ord_n, comun_ord)
+                cd2 = _divide_racionales(ord_d, comun_ord)
+                num = _de_lista_a_polinomio(cn2, base_n)
+                den = _de_lista_a_polinomio(cd2, base_d)
+    if num and den and (_libre(num) or _libre(den)):
+        # Con símbolos libres el contenido entero no fija la unidad racional:
+        # la forma **mónica** sí (el coeficiente principal del denominador a 1).
+        principal = _lider(den)
+        if principal and principal != 1:
+            num = {m: c / principal for m, c in num.items()}
+            den = {m: c / principal for m, c in den.items()}
+    return num, den
+
+
 def _normaliza(num, den):
     """Un solo desplazamiento: exponentes ≥ 0, sin monomio común y signo fijado.
 
     Multiplicar numerador y denominador por el **mismo** monomio no cambia la
     razón; con el mínimo exponente de cada variable (contando la ausencia como
-    0) se limpian los negativos y se cancela el factor común de una vez. Es todo
-    lo que se puede cancelar sin GCD de polinomios (§ límite declarado): un factor
-    común **polinómico** (no monomial) puede quedar sin cancelar.
+    0) se limpian los negativos y se cancela el factor común de una vez. Además
+    se cancela el **factor común polinómico**: el contenido (siempre ✓) y el MCD
+    en `s` (cuando no hay símbolos libres ✓); con símbolos libres el factor
+    polinómico puede quedar sin cancelar ✓, y se declara (§4.11).
     """
     if not den:
         return num, den
+    # Primero el factor comun (contenido, MCD en `s` y forma monica) y despues
+    # el monomio: al reves, `10/n1^2` y `1/(1/10*n1^2)` —la misma razon—
+    #_acaban_ en dos textos distintos.
+    num, den = _cancela_comun(num, den)
     monos = list(num) + list(den)
     # Mínimo exponente de cada variable contando la **ausencia como 0**: limpia
     # los negativos (ausencia → 0) y, si **todas** las llevan, cancela el monomio
