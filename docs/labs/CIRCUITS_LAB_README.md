@@ -14,7 +14,7 @@
 > **Rama oficial**: `claude/circuits-continuacion`  
 > **Suite de pruebas**: 1078/1078 pruebas de los 56 ficheros `tests/test_circuits*.py`
 > (dominio, aplicación y UI) en verde (100 %); con la selección amplia
-> `pytest tests/ -k circuits` son **1355/1355** (añade `test_mathlab_circuits_ci0.py`,
+> `pytest tests/ -k circuits` son **1363/1363** (añade `test_mathlab_circuits_ci0.py`,
 > semiconductores y demás),  
 > más 432/432 pruebas del motor de control CI-12 (`tests/test_f8p1_control_ci12_*.py`),
 > que con `test_f8p1_control.py` (CI-12.1) suman 483/483  
@@ -911,6 +911,12 @@ CI-12.2 (ítem del spec → implementación → supuestos → pruebas → **orá
 - **Las lecturas de la corrida en tabla** (`ui/meter.py`): magnitud, valor, unidad y estado ✓. La página de simulación ya pedía el voltímetro ✓ y la corrida ya traía las medidas ✓ — pero se enseñaban como texto suelto ✓.
 - **Una lectura fallida se dice fallida** ✓: «—» con su estado y su motivo ✓, nunca un 0 ✓.
 - Pruebas: `tests/test_circuits_ci7_multimetro.py` (5).
+
+### 2.75 La curva de Nyquist (CI-7, ola 7)
+
+- **La trayectoria de `H(jω)`** (`circuits/nyquist.py` + `ui/nyquist.py`): sale del `BodeData` que la corrida ya traía ✓ — **sin motor nuevo** ✓ — con el **punto crítico (−1)** y el **punto de arranque (ω → 0)** como marcadores nombrados ✓.
+- Conectado a la página de simulación ✓.
+- Pruebas: `tests/test_circuits_ci7_nyquist.py` (8).
 
 ---
 

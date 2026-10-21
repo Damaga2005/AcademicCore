@@ -1,5 +1,16 @@
 # Changelog
 
+## 2026-10-20 — CI-7 (ola 7): la curva de Nyquist
+
+- **La trayectoria de Nyquist** (`circuits/nyquist.py` + `ui/nyquist.py`): sale del `BodeData` que la
+  corrida **ya traía** ✓ (magnitud y fase ✓), **sin motor nuevo** ✓ — `|H| = 10^(dB/20)` y
+  `H = |H|·(cos φ + j sin φ)` ✓, con el trigonométrico **exacto** del repo ✓.
+- El **punto crítico (−1)** y el **punto de arranque (ω → 0)** van como **marcadores nombrados** ✓
+  (el color nunca es la única señal ✓, §17.7 ✓), y la vista resume la trayectoria en texto ✓.
+- Los puntos **sin** magnitud o sin fase se saltan ✓: un punto fallido no es un punto ✓.
+- Conectado a la página de simulación ✓.
+- Pruebas: `tests/test_circuits_ci7_nyquist.py` (8) ✓; circuitos **1363/1363**.
+
 ## 2026-10-20 — CI-7 (ola 6): el multímetro
 
 - **El multímetro** (`ui/meter.py`): las lecturas de la corrida en **tabla** ✓ (magnitud, valor, unidad y estado ✓). La

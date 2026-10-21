@@ -1,0 +1,75 @@
+"""CI-7: la vista de la curva de Nyquist."""
+
+from __future__ import annotations
+
+from decimal import Decimal
+
+from PySide6.QtWidgets import QLabel, QTabWidget, QVBoxLayout, QWidget
+
+from academic_core.ui.plot import COLORES, Curva, Ejes, Marcador, PlotWidget
+
+
+class NyquistPlot(QWidget):
+    """La trayectoria de Nyquist con el punto crítico y el de arranque ✓."""
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self.setAccessibleName("Curva de Nyquist")
+
+        self.grafica = PlotWidget()
+        self.grafica.setAccessibleName("Nyquist")
+
+        self.etiqueta = QLabel("")
+        self.etiqueta.setWordWrap(True)
+        self.etiqueta.setAccessibleName("Lectura de la Nyquist")
+
+        self.pestanas = QTabWidget()
+        self.pestanas.setAccessibleName("Nyquist")
+        self.pestanas.addTab(self.grafica, "Nyquist")
+        self.pestanas.addTab(self.grafica.tabla_datos(), "Datos")
+        self.pestanas.currentChanged.connect(self._al_cambiar_pestana)
+
+        raiz = QVBoxLayout(self)
+        raiz.setContentsMargins(0, 0, 0, 0)
+        raiz.addWidget(self.pestanas, 1)
+        raiz.addWidget(self.etiqueta)
+
+    def _al_cambiar_pestana(self, indice: int) -> None:
+        """La pestaña de datos se reconstruye al entrar ✓."""
+        if indice == 1:
+            tabla = self.grafica.tabla_datos()
+            self.pestanas.removeTab(1)
+            self.pestanas.insertTab(1, tabla, "Datos")
+
+    def fijar(self, resultado) -> None:
+        """Pinta la trayectoria con el -1 critico y el punto de arranque ✓."""
+        puntos = tuple((Decimal(str(p.re)), Decimal(str(p.im)))
+                       for p in getattr(resultado, "puntos", ()))
+        marcadores = []
+        critico = getattr(resultado, "critico", (Decimal(-1), Decimal(0)))
+        marcadores.append(Marcador(Decimal(str(critico[0])),
+                                   Decimal(str(critico[1])), "−1"))
+        inicio = getattr(resultado, "inicio", None)
+        if inicio:
+            marcadores.append(Marcador(Decimal(str(inicio[0])),
+                                       Decimal(str(inicio[1])), "ω→0"))
+        ejes = Ejes(etiqueta_x="Re", etiqueta_izq="Im")
+        curvas = ()
+        if puntos:
+            curvas = (Curva(nombre="H(jω)", puntos=puntos, eje="izq",
+                            estilo="continua", color=COLORES[0]),)
+        self.grafica.fijar(ejes, curvas, (), tuple(marcadores))
+        self.etiqueta.setText(self._texto(resultado))
+        self.pestanas.setTabText(1, "Datos")
+
+    @staticmethod
+    def _texto(resultado) -> str:
+        """La lectura en texto (§17.7 ✓: el resumen verbal ✓)."""
+        puntos = getattr(resultado, "puntos", ())
+        if not puntos:
+            return "sin puntos: la respuesta en frecuencia no trajo datos"
+        primero = puntos[0]
+        ultimo = puntos[-1]
+        return (f"trayectoria: {len(puntos)} puntos · "
+                f"empieza en ({primero.re}, {primero.im}) y acaba en "
+                f"({ultimo.re}, {ultimo.im})")

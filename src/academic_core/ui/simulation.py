@@ -116,6 +116,11 @@ class SimulationPanel(QWidget):
         from academic_core.ui.meter import MeterPanel
         self.multimetro = MeterPanel()
         self.kit.experiment.body.addWidget(self.multimetro)
+        # -- CI-7: la curva de Nyquist (la trayectoria de H(jω)) -------------------
+        from academic_core.ui.nyquist import NyquistPlot
+        self.nyquist = NyquistPlot()
+        self.nyquist.setVisible(False)
+        self.kit.experiment.body.addWidget(self.nyquist)
         self.refresh_circuits()
         self._sync_analysis(self.analysis.currentText())
 
@@ -280,6 +285,7 @@ class SimulationPanel(QWidget):
         self._pintar_bode(result)
         self._pintar_barrido(result)
         self.multimetro.fijar(getattr(result.run, "measurements", ()))
+        self._pintar_nyquist(result)
         self.kit.presenter.show_run(result.run)
         self._set_state(UiState.SUCCESS, "ÉXITO")
 
@@ -294,6 +300,24 @@ class SimulationPanel(QWidget):
                 self.scope.setVisible(True)
                 return
         self.scope.setVisible(False)
+
+    def _pintar_nyquist(self, result) -> None:
+        """Si la corrida trae la respuesta en frecuencia, se pinta su Nyquist.
+
+        La trayectoria sale del Bode (magnitud y fase) ✓: no hace falta otro
+        motor ✓.
+        """
+        from academic_core.domain.engineering.circuits.nyquist import (
+            nyquist_desde_bode,
+        )
+        from academic_core.domain.engineering.lab.model import BodeData
+        for lectura in getattr(result.run, "readings", ()) or ():
+            datos = getattr(lectura, "data", None)
+            if isinstance(datos, BodeData):
+                self.nyquist.fijar(nyquist_desde_bode(datos))
+                self.nyquist.setVisible(True)
+                return
+        self.nyquist.setVisible(False)
 
     def _pintar_barrido(self, result) -> None:
         """Si la corrida trae la curva del barrido, se pinta (CI-7 §17.5)."""
