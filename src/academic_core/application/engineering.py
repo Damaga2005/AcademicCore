@@ -138,6 +138,15 @@ def _simbolico_view(r) -> SimbolicoView:
 
 
 @dataclass(frozen=True)
+class MasonView:
+    """Los terminos de la regla de Mason, en cadenas planas."""
+
+    estado: str                        # SOLVED | LIMIT_EXCEEDED | UNSUPPORTED
+    motivo: str = ""
+    terminos: dict = None              # el to_dict() del dominio
+
+
+@dataclass(frozen=True)
 class IvView:
     """La caracteristica I-V con su recta de carga, en cadenas planas."""
 
@@ -815,6 +824,27 @@ class EngineeringService:
             i_op, v_op = solucion.interseccion
             operacion = f"i = {i_op} A, v = {v_op} V"
         return IvView("SOLVED", solucion.detalle, solucion, operacion)
+
+    # -- CI-7: la regla de Mason (CI-CT-15) ----------------------------------------
+    def mason(self, project: str, circuit_name: str, entrada: str,
+              salida: str) -> MasonView:
+        """Los terminos de la regla de Mason del circuito, en cadenas planas.
+
+        El dominio enumera los **caminos directos**, los **lazos** y sus
+        **cofactores**, y da ``T = (Σ P_k·Δ_k)/Δ`` ✓; aqui solo se aplana para
+        la vista ✓.
+        """
+        from academic_core.domain.engineering.circuits.diagrama_bloques import (
+            construye_bloques,
+            mason_terminos,
+        )
+        circuito, _biblioteca = self._circuito_y_biblioteca(project, circuit_name)
+        try:
+            diagrama = construye_bloques(circuito, entrada=entrada, salida=salida)
+            terminos = mason_terminos(diagrama, entrada, salida)
+        except Exception as exc:  # noqa: BLE001 — el motor explica su error
+            return MasonView("UNSUPPORTED", str(exc))
+        return MasonView(terminos.estado, terminos.motivo, terminos.to_dict())
 
     # -- structural circuit analysis (F7-B8) --------------------------------------
     def analyze_circuit_structure(

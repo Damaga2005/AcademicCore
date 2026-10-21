@@ -14,7 +14,7 @@
 > **Rama oficial**: `claude/circuits-continuacion`  
 > **Suite de pruebas**: 1078/1078 pruebas de los 56 ficheros `tests/test_circuits*.py`
 > (dominio, aplicación y UI) en verde (100 %); con la selección amplia
-> `pytest tests/ -k circuits` son **1371/1371** (añade `test_mathlab_circuits_ci0.py`,
+> `pytest tests/ -k circuits` son **1377/1377** (añade `test_mathlab_circuits_ci0.py`,
 > semiconductores y demás),  
 > más 432/432 pruebas del motor de control CI-12 (`tests/test_f8p1_control_ci12_*.py`),
 > que con `test_f8p1_control.py` (CI-12.1) suman 483/483  
@@ -924,6 +924,13 @@ CI-12.2 (ítem del spec → implementación → supuestos → pruebas → **orá
 - **Verificado**: `|Γ|` no cambia ✓ y el ángulo cambia `−2·βl` ✓.
 - Conectado al botón de la carta ✓.
 - Pruebas: `tests/test_circuits_ci7_trayectoria.py` (8).
+
+### 2.77 La regla de Mason en la vista (CI-7, ola 9)
+
+- **La regla de Mason, enseñada** (`ui/mason.py`): los caminos directos con su ganancia y su cofactor, los lazos y `T = Σ P_k·Δ_k / Δ`. El dominio ya enumeraba los términos (`circuits/diagrama_bloques.mason_terminos`); lo que faltaba era la vista.
+- **Con segundo camino**: `verifica_mason` contrasta Mason con Cramer en varios `s` reales (exacto) ✓.
+- Conectado: botón «Regla de Mason…» en el panel de ingeniería ✓.
+- Pruebas: `tests/test_circuits_ci7_mason.py` (6).
 
 ---
 

@@ -1,5 +1,13 @@
 # Changelog
 
+## 2026-10-20 — CI-7 (ola 9): la regla de Mason en la vista (CI-CT-15)
+
+- **La regla de Mason se enseña** (`ui/mason.py` + el servicio ✅): los **caminos directos** con su ganancia y su cofactor `Δ_k` ✅, los **lazos** ✅ y el resultado `T = Σ P_k·Δ_k / Δ` ✅.
+- **El hallazgo**: el dominio **ya tenía** la enumeración literal de Mason ✅ (`circuits/diagrama_bloques.mason_terminos` ✅, con `verifica_mason` ✅ como segundo camino contra Cramer ✅) pero **ninguna vista lo enseñaba** ✅ — y el spec daba el **CI-CT-15** por pendiente en CI-12.1 ✅. Esta ola no escribe un motor nuevo ✅: **conecta el que hay** ✅.
+- **Oráculo**: el segundo camino del propio dominio ✅ — Mason contra Cramer en varios `s` reales ✅, con aritmética exacta ✅.
+- Conectado: botón «Regla de Mason…» en el panel de ingeniería ✅.
+- Pruebas: `tests/test_circuits_ci7_mason.py` (6) ✓; circuitos **1377/1377**.
+
 ## 2026-10-20 — CI-7 (ola 8): la trayectoria en la carta de Smith
 
 - **La trayectoria de la carga** (`circuits/smith.py::trayectoria_smith` + `ui/smith.py`): cuando la carga se

@@ -135,6 +135,9 @@ class EngineeringPanel(QWidget):
         self.btn_outputs = QPushButton("Salidas…")
         self.btn_outputs.setToolTip("Lista de materiales (BOM), netlist con jerarquía, informe "
                                     "de práctica y netlist SPICE (§B.6)")
+        self.btn_mason = QPushButton("Regla de Mason…")
+        self.btn_mason.setToolTip("Los caminos directos, los lazos y T = Σ P_k·Δ_k / Δ del "
+                                  "grafo de flujo de señal del circuito (CI-CT-15)")
         self.btn_smith = QPushButton("Carta de Smith…")
         self.btn_smith.setToolTip("La impedancia de carga sobre la carta de Smith, con la "
                                   "rejilla y el círculo de ROE (§17.5)")
@@ -156,7 +159,7 @@ class EngineeringPanel(QWidget):
         for b in (self.btn_new_proj, self.btn_new_ckt, self.btn_add_comp, self.btn_equiv,
                   self.btn_laplace, self.btn_hs, self.btn_jw, self.btn_barrido,
                   self.btn_outputs, self.btn_gum, self.btn_iv, self.btn_smith,
-                  self.btn_import_spice, self.btn_oracle):
+                  self.btn_mason, self.btn_import_spice, self.btn_oracle):
             tools.addWidget(b)
         tools.addSpacing(8)
         tools.addWidget(self.btn_calc)
@@ -339,6 +342,7 @@ class EngineeringPanel(QWidget):
         self.btn_gum.clicked.connect(self._incertidumbre_gum)
         self.btn_iv.clicked.connect(self._curva_i_v)
         self.btn_smith.clicked.connect(self._carta_smith)
+        self.btn_mason.clicked.connect(self._mason)
         self.btn_import_spice.clicked.connect(self._importar_spice)
         self.btn_oracle.clicked.connect(self._contrastar_ngspice)
         self.circuits.currentRowChanged.connect(lambda _i: self._select_circuit())
@@ -959,6 +963,33 @@ class EngineeringPanel(QWidget):
             return
         dlg = OutputsDialog(self, textos, exportar=self._exportar_salida)
         dlg.exec()
+
+    def _mason(self) -> None:
+        """Los terminos de la regla de Mason del circuito (CI-CT-15)."""
+        if not (self.project and self.circuit_name):
+            return
+        from academic_core.ui.dialogs import prompt_form
+        from academic_core.ui.mason import MasonDialog
+        project, nombre = self.project, self.circuit_name
+        red = self.eng.repo.load_circuit(project, nombre)
+        if red is None:
+            return
+        nodos = sorted(red.nets)
+        datos = prompt_form(
+            self, "Regla de Mason",
+            [("entrada", "Nudo de entrada", nodos, "combo"),
+             ("salida", "Nudo de salida", nodos, "combo")],
+            context="Los caminos directos, los lazos y T = Σ P_k·Δ_k / Δ del grafo de "
+                    "flujo de señal del circuito (CI-CT-15).",
+            primary="Calcular")
+        if datos is None:
+            return
+        vista = self.eng.mason(project, nombre, str(datos["entrada"]),
+                               str(datos["salida"]))
+        if vista.estado != "SOLVED":
+            show_ui_error(self, ValueError(vista.motivo or vista.estado), "Mason")
+            return
+        MasonDialog(self, vista).exec()
 
     def _carta_smith(self) -> None:
         """La carta de Smith de una impedancia de carga (CI-7 §17.5)."""
