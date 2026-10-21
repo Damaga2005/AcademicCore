@@ -825,6 +825,27 @@ class EngineeringService:
             operacion = f"i = {i_op} A, v = {v_op} V"
         return IvView("SOLVED", solucion.detalle, solucion, operacion)
 
+    # -- CI-7: las asintotas del Bode (17.5) --------------------------------------
+    def asintotas_bode(self, circuito, entrada: str, salida: str,
+                       comun: str, simbolos: dict | None = None) -> IvView:
+        """Las asintotas de la magnitud del circuito, en cadenas planas.
+
+        El dominio encadena el puente circuito -> H(s) con las esquinas y la
+        magnitud asintotica ya certificadas ✓; aqui solo se aplana ✓.
+        """
+        from academic_core.domain.engineering.circuits.asintotas import (
+            asintotas_de_circuito,
+        )
+        try:
+            resultado = asintotas_de_circuito(circuito, entrada, salida, comun,
+                                              simbolos)
+        except Exception as exc:  # noqa: BLE001 — el motor explica su error
+            return IvView("UNSUPPORTED", str(exc))
+        puntos = tuple((a.w_inicio, a.intercepto) for a in resultado.asintotas)
+        pendientes = sorted({a.pendiente for a in resultado.asintotas})
+        return IvView("SOLVED", resultado.detalle, resultado,
+                      " · ".join(f"pendiente {p:+d} dB/dec" for p in pendientes))
+
     # -- CI-7: la regla de Mason (CI-CT-15) ----------------------------------------
     def mason(self, project: str, circuit_name: str, entrada: str,
               salida: str) -> MasonView:

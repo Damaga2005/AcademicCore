@@ -54,8 +54,12 @@ class BodePlot(QWidget):
             self.pestanas.removeTab(1)
             self.pestanas.insertTab(1, tabla, "Datos")
 
-    def fijar(self, bode) -> None:
-        """Pinta un ``BodeData`` ✓: magnitud, fase y banda de paso ✓."""
+    def fijar(self, bode, asintotas=None) -> None:
+        """Pinta un ``BodeData`` ✓: magnitud, fase y banda de paso ✓.
+
+        ``asintotas`` son los puntos de la asintota de la magnitud ✓ (el §17.5
+        las pide superpuestas ✓): van con su propio estilo ✓.
+        """
         magnitud = []
         fase = []
         for punto in getattr(bode, "points", ()):
@@ -75,6 +79,13 @@ class BodePlot(QWidget):
             curvas.append(Curva(nombre="fase", puntos=tuple(fase),
                                  eje="der", estilo="discontinua",
                                  color=COLORES[1]))
+        if asintotas:
+            puntos_asintota = tuple(
+                (Decimal(str(w)), Decimal(str(v))) for w, v in asintotas)
+            if puntos_asintota:
+                curvas.append(Curva(nombre="asíntota", puntos=puntos_asintota,
+                                    eje="izq", estilo="punteada",
+                                    color=COLORES[3]))
         cursores = []
         for atributo, etiqueta in (("bandwidth_lo_hz", "paso"),
                                    ("bandwidth_hi_hz", "paso")):

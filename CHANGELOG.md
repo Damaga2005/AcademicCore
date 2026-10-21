@@ -1,5 +1,13 @@
 # Changelog
 
+## 2026-10-20 — CI-7 (ola 12): las asíntotas superpuestas del Bode
+
+- **El Bode lleva sus asíntotas** (`circuits/asintotas.py` + `ui/bode.py` ✓), que el §17.5 pedía ✓. **Sin motor nuevo** ✓: se encadenan el **puente** circuito → H(s) ✓, el zpk ✓, la `FormaBode` ✓ y la magnitud asintótica ✓ — los cuatro ya estaban certificados ✓ (la magnitud asintótica estaba **escrita pero sin consumidor** ✓).
+- **Verificado**: un filtro RC tiene su esquina en `1/(RC)` ✓ y su asintota pasa de 0 a **−20 dB/dec** ✓; la ganancia de alta frecuencia es `1/(RC)` ✓.
+- Conectado: la página de simulación las pide al servicio ✓ sobre el circuito de la corrida ✓, y van superpuestas con su propio estilo ✓ (el color nunca es la única señal ✓).
+- **Declarado**: el **cero en el origen** (el del paso banda ✓) no es una esquina ✓ y la `FormaBode` no lo expresa ✗ → la pendiente de baja frecuencia de esa red no se dibuja ✓.
+- Pruebas: `tests/test_circuits_ci7_asintotas.py` (5) ✓; circuitos **1396/1396**.
+
 ## 2026-10-20 — CI-7 (ola 11): el diagrama de ojo
 
 - **El diagrama de ojo** (`circuits/simulacion.py::diagrama_ojo` + `ui/eye.py`): superpone los **tramos de un periodo** de la señal ✅ — se parte la señal en trozos de un periodo ✅ y cada trozo se dibuja desde el origen ✅, que es lo que hace que el ojo se vea a la vez ✅.

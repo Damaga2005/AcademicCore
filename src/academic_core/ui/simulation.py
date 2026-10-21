@@ -280,6 +280,9 @@ class SimulationPanel(QWidget):
                     ParamAddress("V1", "value"),
                     GridSpec.linear(_D("0"), _D("5"), _D("1")),
                     observables=(ObservableSpec("node_voltage", "n2"),)))
+        # El circuito de la corrida, para lo que se le pida despues (las
+        # asintotas del Bode, 17.5 ✓).
+        self._circuito_ultima = circuit
         return self.svc.run_analysis(session_id, circuit, analysis, probes=probes,
                                      instruments=instruments, measurements=measurements, verify=True)
 
@@ -379,15 +382,32 @@ class SimulationPanel(QWidget):
         self.barrido.setVisible(False)
 
     def _pintar_bode(self, result) -> None:
-        """Si la corrida trae la respuesta en frecuencia, se pinta (CI-7 §17.5)."""
+        """Si la corrida trae la respuesta en frecuencia, se pinta (CI-7 §17.5).
+
+        Las **asintotas** de la magnitud (§17.5 ✓) se piden al servicio, que
+        las calcula sobre el circuito de la corrida ✓.
+        """
         from academic_core.domain.engineering.lab.model import BodeData
         for lectura in getattr(result.run, "readings", ()) or ():
             datos = getattr(lectura, "data", None)
             if isinstance(datos, BodeData):
-                self.bode.fijar(datos)
+                self.bode.fijar(datos, self._asintotas_del_bode())
                 self.bode.setVisible(True)
                 return
         self.bode.setVisible(False)
+
+    def _asintotas_del_bode(self):
+        """Las asintotas del circuito de la ultima corrida (si las hay ✓)."""
+        circuito = getattr(self, "_circuito_ultima", None)
+        if circuito is None:
+            return None
+        try:
+            vista = self.eng.asintotas_bode(circuito, "in", "out", "0")
+        except Exception:  # noqa: BLE001 — sin asintotas se sigue
+            return None
+        if vista.estado != "SOLVED":
+            return None
+        return tuple((a.w_inicio, a.intercepto) for a in vista.solucion.asintotas)
 
     @staticmethod
     def _medidas_de_la_onda(datos):
