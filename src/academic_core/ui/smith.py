@@ -17,11 +17,10 @@ from dataclasses import dataclass
 from decimal import Decimal
 
 from PySide6.QtCore import QPointF, QRectF, Qt
-from PySide6.QtGui import QColor, QPainter, QPen
-from PySide6.QtWidgets import QLabel, QTabWidget, QVBoxLayout, QWidget
+from PySide6.QtGui import QColor, QPainter, QPen, QPolygonF
+from PySide6.QtWidgets import QLabel, QWidget
 
 from academic_core.ui.dialogs import DialogFrame
-from academic_core.ui.plot import PlotWidget
 
 #: Las resistencias normalizadas cuya circunferencia se dibuja ✓.
 RESISTENCIAS = (Decimal(0), Decimal("0.2"), Decimal("0.5"), Decimal(1),
@@ -49,13 +48,15 @@ class TrazoSmith:
     eje_real: tuple = ()        # (x0, y0, x1, y1) del eje real
     unidad: tuple = ()          # (cx, cy, r) del círculo unidad
     carga: tuple | None = None  # (x, y, etiqueta)
-    roe: tuple | None = None    # (x, y, r) del círculo de ROE
+    roe: tuple | None = None    # (x, y, r) del círculo de ROE (o VSWR)
+    trayectoria: tuple = ()      # los puntos por los que pasa la carga
     rect: tuple = ()
     vacio: bool = True
 
 
 def layout_smith(gamma, ancho: int = 480, alto: int = 480,
-                 margenes: tuple = (30, 30, 30, 30)) -> TrazoSmith:
+                 margenes: tuple = (30, 30, 30, 30),
+                 trayectoria: tuple = ()) -> TrazoSmith:
     """La geometría de la carta de Smith ✓: círculos, ejes y punto de carga ✓.
 
     ``gamma`` es el coeficiente de reflexión (complejo ✓) del punto de carga ✓.
@@ -93,17 +94,20 @@ def layout_smith(gamma, ancho: int = 480, alto: int = 480,
         gx = cx + float(gamma.re) * radio
         gy = cy - float(gamma.im) * radio
         carga = (gx, gy, "carga")
-        # El circulo de ROE pasa por la carga y por el centro (|Gamma| constante ✓).
+        # El circulo de ROE (que es el de VSWR: 1/|Gamma|) pasa por la carga ✓.
         modulo = float(gamma.modulus())
         roe = (cx, cy, max(modulo * radio, 0.0))
     else:
         roe = None
+    puntos_trayectoria = tuple(
+        (cx + float(p.re) * radio, cy - float(p.im) * radio) for p in trayectoria)
     return TrazoSmith(
         circulos=tuple(circulos),
         eje_real=(cx - radio, cy, cx + radio, cy),
         unidad=(cx, cy, radio),
         carga=carga,
         roe=roe,
+        trayectoria=puntos_trayectoria,
         rect=(izq, arriba, ancho - der, alto - abajo),
         vacio=False)
 
@@ -115,20 +119,27 @@ class SmithPlot(QWidget):
         super().__init__(parent)
         self.setAccessibleName("Carta de Smith")
         self.gamma = None
+        self.trayectoria = ()
         self.etiqueta = QLabel("")
         self.etiqueta.setWordWrap(True)
         self.etiqueta.setAccessibleName("Punto de carga")
         self.setMinimumSize(320, 320)
 
-    def fijar(self, gamma, etiqueta: str = "") -> None:
-        """Fija el punto de carga (el coeficiente de reflexion ✓)."""
+    def fijar(self, gamma, etiqueta: str = "", trayectoria=()) -> None:
+        """Fija el punto de carga (el coeficiente de reflexion ✓).
+
+        ``trayectoria`` son los puntos por los que pasa la carga al moverse a lo
+        largo de la línea sin pérdidas ✓ (el motor los da ✓).
+        """
         self.gamma = gamma
+        self.trayectoria = tuple(trayectoria)
         self.etiqueta.setText(etiqueta)
         self.update()
 
     def trazo(self) -> TrazoSmith:
         """La geometría actual ✓."""
-        return layout_smith(self.gamma, max(1, self.width()), max(1, self.height()))
+        return layout_smith(self.gamma, max(1, self.width()), max(1, self.height()),
+                            trayectoria=self.trayectoria)
 
     def paintEvent(self, event) -> None:  # noqa: N802 — Qt override
         pintor = QPainter(self)
@@ -167,18 +178,24 @@ class SmithPlot(QWidget):
             pintor.drawEllipse(QPointF(px, py), 5, 5)
             if etiqueta:
                 pintor.drawText(QPointF(px + 8, py - 6), etiqueta)
+        # la trayectoria de la carga al moverse por la linea (su propio estilo ✓)
+        if trazo.trayectoria:
+            pintor.setPen(QPen(QColor("#d97fff"), 2, Qt.PenStyle.DotLine))
+            poligono = QPolygonF([QPointF(px, py) for px, py in trazo.trayectoria])
+            pintor.drawPolyline(poligono)
         pintor.end()
 
 
 class SmithDialog(DialogFrame):
     """El diálogo de la carta de Smith ✓."""
 
-    def __init__(self, parent, gamma, etiqueta: str = ""):
+    def __init__(self, parent, gamma, etiqueta: str = "", trayectoria=()):
         super().__init__(
             parent, "Carta de Smith",
             context="La impedancia de carga sobre la carta, con la rejilla de "
-                    "resistencias y reactancias constantes y el círculo de ROE (§17.5).",
+                    "resistencias y reactancias constantes, el círculo de ROE (VSWR) y la "
+                    "trayectoria si la carga se mueve por una línea sin pérdidas (§17.5).",
             primary="Cerrar", secondary=None, min_width=560)
         self.grafica = SmithPlot()
-        self.grafica.fijar(gamma, etiqueta)
+        self.grafica.fijar(gamma, etiqueta, trayectoria)
         self.body.addWidget(self.grafica)

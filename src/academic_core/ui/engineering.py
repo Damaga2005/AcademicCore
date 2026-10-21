@@ -969,7 +969,9 @@ class EngineeringPanel(QWidget):
         datos = prompt_form(
             self, "Carta de Smith",
             [("zl", "Impedancia de carga (R + jX)", "50 + j0 ohm", "text"),
-             ("z0", "Impedancia de referencia", "50 ohm", "text")],
+             ("z0", "Impedancia de referencia", "50 ohm", "text"),
+             ("beta_l", "Longitud electrica de la linea (grados; 0 = sin linea)",
+              "0", "text")],
             context="La carga sobre la carta de Smith: la rejilla de resistencias y "
                     "reactancias constantes y el círculo de ROE (§17.5).",
             primary="Dibujar")
@@ -990,7 +992,24 @@ class EngineeringPanel(QWidget):
         except Exception as exc:  # noqa: BLE001 — el motor explica su error
             show_ui_error(self, exc, "Carta de Smith")
             return
-        SmithDialog(self, gamma, f"Z = {datos['zl']}, Z0 = {datos['z0']}").exec()
+        trayectoria = ()
+        try:
+            beta_l = Decimal(str(datos.get("beta_l", "0") or "0"))
+        except Exception:
+            show_ui_error(self, ValueError("la longitud electrica no es un numero"),
+                          "Carta de Smith")
+            return
+        if beta_l != 0:
+            from academic_core.domain.engineering.circuits.smith import (
+                trayectoria_smith,
+            )
+            try:
+                trayectoria = trayectoria_smith(gamma, beta_l)
+            except Exception as exc:  # noqa: BLE001 — el motor explica su error
+                show_ui_error(self, exc, "Carta de Smith")
+                return
+        SmithDialog(self, gamma, f"Z = {datos['zl']}, Z0 = {datos['z0']}",
+                    trayectoria).exec()
 
     def _curva_i_v(self) -> None:
         """La caracteristica I-V del circuito con diodos (CI-7 §17.5)."""

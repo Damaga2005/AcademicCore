@@ -1,5 +1,20 @@
 # Changelog
 
+## 2026-10-20 — CI-7 (ola 8): la trayectoria en la carta de Smith
+
+- **La trayectoria de la carga** (`circuits/smith.py::trayectoria_smith` + `ui/smith.py`): cuando la carga se
+  mueve a lo largo de una **línea sin pérdidas**, su `Γ` **rota** sobre el círculo de ROE ✓. El giro lo
+  hace el motor de RF con el mismo mapa que el resto ✓ (`rf.smith.rotate_along_line` ✓); aquí solo se le
+  da la longitud eléctrica en grados ✓.
+- **Verificado con las dos propiedades del giro** ✓: `|Γ|` no cambia ✓ (12 puntos ✓) y el ángulo
+  cambia `−2·βl` ✓ (con `βl = 45°` el `Γ` gira `−90°` ✓). El círculo de ROE queda con su nombre de
+  **VSWR** ✓ (`1/|Γ|` ✓).
+- **Conectado**: el botón de la carta pide la longitud eléctrica ✓ y la trayectoria se dibuja con su
+  propio estilo ✓ (el color nunca es la única señal ✓).
+- Declarado: la línea es **sin pérdidas** ✓ (con pérdidas la trayectoria sería una espiral ✗) y se
+  dibuja la carta de **impedancia** (Z ✓); la de admitancia (Y ✓) queda para la ola siguiente ✓.
+- Pruebas: `tests/test_circuits_ci7_trayectoria.py` (8) ✓; circuitos **1371/1371**.
+
 ## 2026-10-20 — CI-7 (ola 7): la curva de Nyquist
 
 - **La trayectoria de Nyquist** (`circuits/nyquist.py` + `ui/nyquist.py`): sale del `BodeData` que la

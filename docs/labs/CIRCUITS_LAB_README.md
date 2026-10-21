@@ -14,7 +14,7 @@
 > **Rama oficial**: `claude/circuits-continuacion`  
 > **Suite de pruebas**: 1078/1078 pruebas de los 56 ficheros `tests/test_circuits*.py`
 > (dominio, aplicación y UI) en verde (100 %); con la selección amplia
-> `pytest tests/ -k circuits` son **1363/1363** (añade `test_mathlab_circuits_ci0.py`,
+> `pytest tests/ -k circuits` son **1371/1371** (añade `test_mathlab_circuits_ci0.py`,
 > semiconductores y demás),  
 > más 432/432 pruebas del motor de control CI-12 (`tests/test_f8p1_control_ci12_*.py`),
 > que con `test_f8p1_control.py` (CI-12.1) suman 483/483  
@@ -917,6 +917,13 @@ CI-12.2 (ítem del spec → implementación → supuestos → pruebas → **orá
 - **La trayectoria de `H(jω)`** (`circuits/nyquist.py` + `ui/nyquist.py`): sale del `BodeData` que la corrida ya traía ✓ — **sin motor nuevo** ✓ — con el **punto crítico (−1)** y el **punto de arranque (ω → 0)** como marcadores nombrados ✓.
 - Conectado a la página de simulación ✓.
 - Pruebas: `tests/test_circuits_ci7_nyquist.py` (8).
+
+### 2.76 La trayectoria en la carta de Smith (CI-7, ola 8)
+
+- **La carga moviéndose por una línea sin pérdidas** (`circuits/smith.py`): su `Γ` **rota** sobre el círculo de ROE ✓ (el de VSWR ✓). El giro lo hace el motor de RF ✓; el dominio solo da la longitud eléctrica ✓.
+- **Verificado**: `|Γ|` no cambia ✓ y el ángulo cambia `−2·βl` ✓.
+- Conectado al botón de la carta ✓.
+- Pruebas: `tests/test_circuits_ci7_trayectoria.py` (8).
 
 ---
 
