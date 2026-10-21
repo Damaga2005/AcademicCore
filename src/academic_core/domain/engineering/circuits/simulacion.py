@@ -11,6 +11,7 @@ numérico (llega con los modelos de CI-9) y sin gráficas (CI-7).
 from __future__ import annotations
 
 import hashlib
+import math
 from dataclasses import dataclass, field
 from decimal import Decimal
 from fractions import Fraction
@@ -48,6 +49,65 @@ class ResultadoSim:
     segundo: str = ""
     digest: str = ""
     traza: Traza = field(default_factory=Traza)
+
+
+#: Tope de muestras del espectro (la DFT es O(N^2) ✓).
+TOPO_ESPECTRO = 256
+
+
+@dataclass(frozen=True)
+class Espectro:
+    """El espectro de una onda: los puntos (frecuencia, dB) y su detalle ✓."""
+
+    puntos: tuple = ()            # ((frecuencia Hz, dB), ...)
+    fs: Decimal = Decimal(0)     # la frecuencia de muestreo ✓
+    n_muestras: int = 0
+    n_usadas: int = 0
+    detalle: str = ""
+    status: str = "SOLVED"
+
+
+def espectro_de_onda(tiempos, valores, max_puntos: int = TOPO_ESPECTRO
+                     ) -> Espectro:
+    """El espectro de amplitudes de una onda muestreada ✓.
+
+    ``tiempos`` y ``valores`` son las muestras ✓ (en Decimal ✓).  Se calcula la
+    DFT con el motor del mathlab ✓ y se devuelven las frecuencias (exactas ✓)
+    y las magnitudes en dB (numericas ✗, declarado ✓).
+
+    Si las muestras superan ``max_puntos`` ✓ se deciman ✓ (pasos iguales ✓) y
+    se dice ✓.
+    """
+    from academic_core.domain.engineering.mathlab.senales import dft
+    if not tiempos or len(tiempos) != len(valores):
+        raise EntradaInvalida("el espectro necesita muestras parejas")
+    n = len(valores)
+    if n < 4:
+        raise EntradaInvalida("el espectro necesita al menos cuatro muestras")
+    dt = Decimal(str(tiempos[1])) - Decimal(str(tiempos[0]))
+    if dt <= 0:
+        raise EntradaInvalida("las muestras no avanzan en el tiempo")
+    fs = Decimal(1) / dt
+    paso = 1
+    if n > max_puntos:
+        paso = (n + max_puntos - 1) // max_puntos
+        n = (n + paso - 1) // paso
+    # Al decimar, el paso de muestreo cambia y con el la frecuencia de
+    # muestreo: las frecuencias del espectro salen de la efectiva.
+    fs = fs / Decimal(paso)
+    muestreados = [float(valores[i]) for i in range(0, len(valores), paso)][:n]
+    transformada = dft(muestreados)
+    puntos = []
+    for indice, valor in enumerate(transformada):
+        frecuencia = fs * Decimal(indice) / Decimal(n)
+        magnitud = abs(valor)
+        if magnitud <= 0:
+            puntos.append((frecuencia, Decimal("-999")))
+        else:
+            puntos.append((frecuencia, Decimal(str(20 * math.log10(magnitud)))))
+    detalle = (f"{n} muestras de {len(valores)}"
+               + (f" (decimadas cada {paso})" if paso > 1 else ""))
+    return Espectro(tuple(puntos), fs, len(valores), n, detalle)
 
 
 def _digest(*partes) -> str:

@@ -121,6 +121,11 @@ class SimulationPanel(QWidget):
         self.nyquist = NyquistPlot()
         self.nyquist.setVisible(False)
         self.kit.experiment.body.addWidget(self.nyquist)
+        # -- CI-7: el espectro de la onda (el analizador de espectro) --------------
+        from academic_core.ui.spectrum import SpectrumPlot
+        self.espectro = SpectrumPlot()
+        self.espectro.setVisible(False)
+        self.kit.experiment.body.addWidget(self.espectro)
         self.refresh_circuits()
         self._sync_analysis(self.analysis.currentText())
 
@@ -286,6 +291,7 @@ class SimulationPanel(QWidget):
         self._pintar_barrido(result)
         self.multimetro.fijar(getattr(result.run, "measurements", ()))
         self._pintar_nyquist(result)
+        self._pintar_espectro(result)
         self.kit.presenter.show_run(result.run)
         self._set_state(UiState.SUCCESS, "ÉXITO")
 
@@ -300,6 +306,30 @@ class SimulationPanel(QWidget):
                 self.scope.setVisible(True)
                 return
         self.scope.setVisible(False)
+
+    def _pintar_espectro(self, result) -> None:
+        """Si la corrida trae la forma de onda, se calcula su espectro (CI-7).
+
+        El espectro lo calcula el dominio (la DFT del mathlab ✓) sobre las
+        muestras del osciloscopio ✓.
+        """
+        from academic_core.domain.engineering.circuits.simulacion import (
+            espectro_de_onda,
+        )
+        from academic_core.domain.engineering.lab.model import ScopeData
+        for lectura in getattr(result.run, "readings", ()) or ():
+            datos = getattr(lectura, "data", None)
+            if isinstance(datos, ScopeData) and datos.channels:
+                canal = datos.channels[0]
+                try:
+                    espectro = espectro_de_onda(canal.times, canal.coupled)
+                except Exception:  # noqa: BLE001 — sin espectro se sigue
+                    self.espectro.setVisible(False)
+                    return
+                self.espectro.fijar(espectro)
+                self.espectro.setVisible(True)
+                return
+        self.espectro.setVisible(False)
 
     def _pintar_nyquist(self, result) -> None:
         """Si la corrida trae la respuesta en frecuencia, se pinta su Nyquist.

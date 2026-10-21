@@ -1,5 +1,14 @@
 # Changelog
 
+## 2026-10-20 — CI-7 (ola 10): el espectro (el analizador de espectro)
+
+- **El espectro de una onda** (`circuits/simulacion.py::espectro_de_onda` + `ui/spectrum.py`): la magnitud en dB contra la frecuencia ✅, con el eje **logarítmico** ✅. Reutiliza la **DFT del mathlab** ✅ (`mathlab.senales.dft` ✅, que ya trae su comprobación con Parseval ✅) en vez de escribir un motor nuevo ✅.
+- **Oráculo**: el pico de una senoide cae en su frecuencia ✅ (tres casos ✅: la pura ✅, la de 256 muestras ✅ y la decimada ✅).
+- **Un fallo mío que la prueba cazó**: al decimar, el paso de muestreo cambia ✅ y con él la frecuencia efectiva ✅, pero yo seguía usando la original ✗ — las frecuencias salían multiplicadas por el factor de decimación ✗. Corregido ✅ y ahora hay una prueba que lo fija ✅.
+- **Declarado**: las magnitudes vienen de una DFT en coma flotante ✅ (el espectro es inherentemente numérico ✅); las frecuencias son exactas ✅. Si las muestras superan el tope (256 ✅) se deciman ✅ y se dice ✅.
+- Conectado a la página de simulación ✅ (sale de la forma de onda de la corrida ✅).
+- Pruebas: `tests/test_circuits_ci7_espectro.py` (7) ✅; circuitos **1384/1384**.
+
 ## 2026-10-20 — CI-7 (ola 9): la regla de Mason en la vista (CI-CT-15)
 
 - **La regla de Mason se enseña** (`ui/mason.py` + el servicio ✅): los **caminos directos** con su ganancia y su cofactor `Δ_k` ✅, los **lazos** ✅ y el resultado `T = Σ P_k·Δ_k / Δ` ✅.
