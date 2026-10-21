@@ -14,7 +14,7 @@
 > **Rama oficial**: `claude/circuits-continuacion`  
 > **Suite de pruebas**: 1078/1078 pruebas de los 56 ficheros `tests/test_circuits*.py`
 > (dominio, aplicación y UI) en verde (100 %); con la selección amplia
-> `pytest tests/ -k circuits` son **1324/1324** (añade `test_mathlab_circuits_ci0.py`,
+> `pytest tests/ -k circuits` son **1330/1330** (añade `test_mathlab_circuits_ci0.py`,
 > semiconductores y demás),  
 > más 432/432 pruebas del motor de control CI-12 (`tests/test_f8p1_control_ci12_*.py`),
 > que con `test_f8p1_control.py` (CI-12.1) suman 483/483  
@@ -884,6 +884,13 @@ CI-12.2 (ítem del spec → implementación → supuestos → pruebas → **orá
 - **Conectado** a la página de simulación ✓: el análisis en alterna ya pedía el instrumento de respuesta en frecuencia ✓; ahora sus datos se ven ✓.
 - Pendiente: las **asíntotas superpuestas** del §17.5 ✗ (las tiene que dar el servicio ✓).
 - Pruebas: `tests/test_circuits_ci7_bode.py` (6).
+
+### 2.71 La curva de un barrido (CI-7, ola 3)
+
+- **La curva del barrido se ve** (ui/sweep.py): el parámetro barrido contra el observable ✓, con las etiquetas de los ejes ✓ y las unidades ✓. Los puntos **fallidos** (None ✓) no se dibujan ✓ — un fallo no es un cero ✓.
+- **Cableado completo**: la página de simulación pide el instrumento sweep_viewer ✓ (con su sonda ✓) y pinta la curva ✓; los datos los da el dominio ✓ sin recalcular ✓.
+- **Prueba de integración** ✓: la corrida real (servicio ✓) trae la curva ✓ y es la del divisor ✓.
+- Pruebas: 	ests/test_circuits_ci7_sweep.py (6).
 
 ---
 

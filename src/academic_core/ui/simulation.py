@@ -107,6 +107,11 @@ class SimulationPanel(QWidget):
         self.bode = BodePlot()
         self.bode.setVisible(False)
         self.kit.experiment.body.addWidget(self.bode)
+        # -- CI-7: la curva del barrido (el parametro contra el observable) ------
+        from academic_core.ui.sweep import SweepPlot
+        self.barrido = SweepPlot()
+        self.barrido.setVisible(False)
+        self.kit.experiment.body.addWidget(self.barrido)
         self.refresh_circuits()
         self._sync_analysis(self.analysis.currentText())
 
@@ -245,8 +250,11 @@ class SimulationPanel(QWidget):
                 SweepConfig,
             )
             circuit = self.svc.demo_divider()
-            probes = ()
+            probes = (("vout", VoltageProbe("n2", "0")),)
             measurements = ()
+            # El visor del barrido: la curva del parametro contra el observable.
+            instruments = (("sweep", InstrumentSpec(
+                InstrumentKind.SWEEP_VIEWER.value, probe="vout")),)
             analysis = AnalysisSpec(
                 kind=AnalysisKind.DC_SWEEP.value,
                 sweep=SweepConfig(
@@ -266,6 +274,7 @@ class SimulationPanel(QWidget):
         self.output.setPlainText("\n".join(lines))
         self._pintar_osciloscopio(result)
         self._pintar_bode(result)
+        self._pintar_barrido(result)
         self.kit.presenter.show_run(result.run)
         self._set_state(UiState.SUCCESS, "ÉXITO")
 
@@ -280,6 +289,17 @@ class SimulationPanel(QWidget):
                 self.scope.setVisible(True)
                 return
         self.scope.setVisible(False)
+
+    def _pintar_barrido(self, result) -> None:
+        """Si la corrida trae la curva del barrido, se pinta (CI-7 §17.5)."""
+        from academic_core.domain.engineering.lab.model import SweepData
+        for lectura in getattr(result.run, "readings", ()) or ():
+            datos = getattr(lectura, "data", None)
+            if isinstance(datos, SweepData):
+                self.barrido.fijar(datos)
+                self.barrido.setVisible(True)
+                return
+        self.barrido.setVisible(False)
 
     def _pintar_bode(self, result) -> None:
         """Si la corrida trae la respuesta en frecuencia, se pinta (CI-7 §17.5)."""

@@ -1,5 +1,21 @@
 # Changelog
 
+## 2026-10-20 — CI-7 (ola 3): la curva de un barrido, de punta a punta
+
+- **La curva del barrido se ve** (ui/sweep.py): el parámetro barrido contra el observable ✓, con las
+  etiquetas de los ejes ✓ y las unidades ✓. Los puntos **fallidos** vienen como None ✓ y **no se
+  dibujan** ✓ — un fallo no es un cero ✓ (el dominio lo garantiza ✓).
+- **El cableado**: la página de simulación **ya ejecutaba** el barrido en continua ✓ pero **sin el
+  visor del barrido** ✓ → la corrida no traía la curva ✓. Ahora pide el instrumento sweep_viewer ✓
+  (con su sonda ✓, que el modelo exige ✓) y la pinta ✓. Los datos los da el dominio
+  (lab.instruments.evaluate_sweep_viewer ✓, que reutiliza el resultado del motor **sin
+  recalcular** ✓).
+- **La prueba que faltaba**: hasta ahora se comprobaba el widget con datos fabricados ✓, pero **no**
+  que la corrida real trajera la curva ✓. Ahora hay una prueba de **integración** ✓ que corre el
+  servicio de verdad ✓ y comprueba que la curva es la del divisor ✓ (al doblar V1 se duplica la
+  tensión de salida: de 0 a 2,5 V ✓).
+- Pruebas: 	ests/test_circuits_ci7_sweep.py (6) ✓; circuitos **1330/1330**.
+
 ## 2026-10-20 — CI-7 (ola 2): el diagrama de Bode
 
 - **El Bode se pinta** (ui/bode.py): magnitud (dB) a la izquierda y fase (rad) a la derecha ✓,
