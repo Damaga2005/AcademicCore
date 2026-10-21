@@ -1,5 +1,25 @@
 # Changelog
 
+## 2026-10-20 — CI-7 (ola 4): la curva I-V con su recta de carga y el punto de operacion
+
+- **La curva I-V del diodo, con su recta de carga y el punto de operacion**
+  (`circuits.tramos.caracteristica_i_v` ✓ + `ui/iv.py` ✓): el barrido es en la corriente de la
+  fuente ✓, la caracteristica sale del motor a tramos ✓ (el de CI-2 ✓) y la **recta de carga** del
+  equivalente de Thevenin de la red que rodea al diodo ✓. El **punto de operacion** es donde se
+  cortan ✓.
+- **Verificado a mano**: con la red exterior `V2 = 5 V` en serie con `R2 = 1 kΩ` y un diodo de
+  `Vγ = 0,7 V`, el motor da el punto de operacion `(4,3 mA, 0,7 V)` ✓ — exactamente
+  `(5 − 0,7)/1k` ✓. El corte se busca por el cambio de signo y se interpola linealmente dentro
+  del tramo ✓ (la caracteristica a tramos es lineal a tramos ✓).
+- **Dos cosas que hubo que arreglar**: el Thevenin no se puede calcular sobre el circuito **con** el
+  diodo ✗ (el motor rechaza los no lineales ✓) → ahora se calcula sobre la red **sin la fuente de
+  excitacion ni los diodos** ✓; y los **marcadores nombrados** que pide el §17.5 ✓ y que la ola 1
+  anunciaba **no estaban implementados** ✗ → ahora sí ✓ (`Marcador` en el núcleo ✓).
+- **Conectado**: botón «Curva I-V…» en el panel de ingeniería ✓ + el método del servicio ✓; el
+  diálogo muestra la curva, la recta y el punto ✓. El modelo del diodo es el **VGAMMA** con el `Vγ`
+  indicado ✓ (simplificación declarada ✓).
+- Pruebas: `tests/test_circuits_ci7_iv.py` (10) ✓; circuitos **1340/1340**.
+
 ## 2026-10-20 — CI-7 (ola 3): la curva de un barrido, de punta a punta
 
 - **La curva del barrido se ve** (ui/sweep.py): el parámetro barrido contra el observable ✓, con las

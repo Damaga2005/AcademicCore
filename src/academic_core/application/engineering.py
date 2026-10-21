@@ -7,6 +7,7 @@ are exposed read-only (detect/validate/mock) — never executed here. No Qt.
 from __future__ import annotations
 
 from dataclasses import dataclass
+from fractions import Fraction
 from datetime import datetime, timezone
 from decimal import Decimal
 from typing import Any
@@ -134,6 +135,16 @@ def _simbolico_view(r) -> SimbolicoView:
         estado=r.estado, texto=r.texto,
         pasos=tuple(f"{p.regla}: {p.detalle}" for p in r.pasos),
         comprobacion=r.comprobacion, valor=r.valor)
+
+
+@dataclass(frozen=True)
+class IvView:
+    """La caracteristica I-V con su recta de carga, en cadenas planas."""
+
+    estado: str                        # SOLVED | UNSUPPORTED | INVALID_INPUT
+    detalle: str = ""
+    solucion: object = None            # la SolucionCaracteristica del dominio
+    operacion: str = ""                # el punto de operacion, en texto
 
 
 @dataclass(frozen=True)
@@ -764,6 +775,46 @@ class EngineeringService:
             explicit_k=explicit_k,
             cas_store=cas_store,
         )
+
+    # -- CI-7: la caracteristica I-V con su recta de carga -------------------------
+    def caracteristica_i_v(self, project: str, circuit_name: str,
+                           ref_entrada: str, ref_salida: str,
+                           valores: tuple, puerto: tuple | None = None,
+                           v_gamma: str = "0.7") -> IvView:
+        """La caracteristica I-V del circuito con diodos y su recta de carga.
+
+        El barrido es en la **corriente de la fuente** ``ref_entrada`` y la
+        salida se lee en ``ref_salida`` ✓.  La recta de carga sale del
+        equivalente de Thevenin de la red que rodea al diodo ✓ (sin la fuente
+        de excitacion y sin los diodos ✓) y el punto de operacion es donde se
+        cortan ✓.
+
+        El modelo del diodo es el **VGAMMA** con el ``Vγ`` indicado ✓ (una
+        simplificacion declarada ✓: el diodo idealizado, no el de Shockley ✓).
+        """
+        from academic_core.domain.engineering.circuits.tramos import (
+            ModeloDiodo,
+            caracteristica_i_v,
+        )
+        circuito, _biblioteca = self._circuito_y_biblioteca(project, circuit_name)
+        modelos = {c.ref: ModeloDiodo(ref=c.ref, kind="VGAMMA",
+                                      vgamma=Fraction(v_gamma))
+                   for c in circuito.components if c.type.upper() == "D"}
+        if not modelos:
+            return IvView("UNSUPPORTED", "el circuito no tiene diodos")
+        try:
+            solucion = caracteristica_i_v(
+                circuito, modelos, ref_entrada, ref_salida,
+                [Decimal(str(v)) for v in valores], puerto=puerto)
+        except Exception as exc:  # noqa: BLE001 — el motor explica su error
+            return IvView("INVALID_INPUT", str(exc))
+        if solucion.status != "SOLVED":
+            return IvView(solucion.status, solucion.detalle)
+        operacion = ""
+        if solucion.interseccion:
+            i_op, v_op = solucion.interseccion
+            operacion = f"i = {i_op} A, v = {v_op} V"
+        return IvView("SOLVED", solucion.detalle, solucion, operacion)
 
     # -- structural circuit analysis (F7-B8) --------------------------------------
     def analyze_circuit_structure(

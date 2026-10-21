@@ -95,6 +95,15 @@ class Cursor:
 
 
 @dataclass(frozen=True)
+class Marcador:
+    """Un punto marcado con su nombre (el punto de operacion, un polo...)."""
+
+    x: Decimal
+    y: Decimal
+    etiqueta: str = ""
+
+
+@dataclass(frozen=True)
 class Trazo:
     """La geometría de un gráfico (lo puro, sin Qt ✓).
 
@@ -111,6 +120,7 @@ class Trazo:
     marcas_izq: tuple = ()
     marcas_der: tuple = ()
     cursores: tuple = ()        # ((x_pix, etiqueta), ...)
+    marcadores: tuple = ()      # ((x_pix, y_pix, etiqueta), ...)
     vacio: bool = True
 
 
@@ -189,7 +199,7 @@ def _etiqueta(valor: Decimal, log: bool) -> str:
 
 
 def layout_plot(ejes: Ejes, curvas: tuple, cursores: tuple = (),
-                ancho: int = 640, alto: int = 360,
+                marcadores: tuple = (), ancho: int = 640, alto: int = 360,
                 margenes: tuple = (56, 16, 44, 56)) -> Trazo:
     """La geometría del gráfico: **sin Qt** ✓, determinista ✓.
 
@@ -218,6 +228,8 @@ def layout_plot(ejes: Ejes, curvas: tuple, cursores: tuple = (),
         trazos.append(tuple((escala_x.a_pix(_dec(px)), escala.a_pix(_dec(py)))
                             for px, py in curva.puntos))
     marcas_cursores = tuple((escala_x.a_pix(_dec(c.x)), c.etiqueta) for c in cursores)
+    puntos_marcados = tuple((escala_x.a_pix(_dec(m.x)), escala_izq.a_pix(_dec(m.y)),
+                             m.etiqueta) for m in marcadores)
     return Trazo(
         rect=(x0, y0, x1, y1),
         eje_x=(x_lo, x_hi),
@@ -228,6 +240,7 @@ def layout_plot(ejes: Ejes, curvas: tuple, cursores: tuple = (),
         marcas_izq=_marcas(escala_izq),
         marcas_der=_marcas(escala_der),
         cursores=marcas_cursores,
+        marcadores=puntos_marcados,
         vacio=False,
     )
 
@@ -240,6 +253,7 @@ class PlotWidget(QWidget):
         self.ejes = Ejes()
         self.curvas: tuple = ()
         self.cursores: tuple = ()
+        self.marcadores: tuple = ()
         self.zoom = 1.0
         self.desplazamiento = 0.0
         self.setMinimumHeight(220)
@@ -247,11 +261,13 @@ class PlotWidget(QWidget):
         self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
 
     # -- datos ---------------------------------------------------------------
-    def fijar(self, ejes: Ejes, curvas, cursores: tuple = ()) -> None:
+    def fijar(self, ejes: Ejes, curvas, cursores: tuple = (),
+              marcadores: tuple = ()) -> None:
         """Fija los datos y repinta ✓."""
         self.ejes = ejes
         self.curvas = tuple(curvas)
         self.cursores = tuple(cursores)
+        self.marcadores = tuple(marcadores)
         self.update()
 
     # -- zoom y pan ---------------------------------------------------------
@@ -276,6 +292,7 @@ class PlotWidget(QWidget):
     def trazo(self) -> Trazo:
         """La geometría actual ✓ (la misma que se pinta ✓)."""
         return layout_plot(self.ejes, self.curvas, self.cursores,
+                           self.marcadores,
                            max(1, self.width()), max(1, self.height()))
 
     def paintEvent(self, event) -> None:  # noqa: N802 — Qt override
@@ -324,6 +341,13 @@ class PlotWidget(QWidget):
             pintor.drawLine(QPointF(pix, y0), QPointF(pix, y1))
             if etiqueta:
                 pintor.drawText(QPointF(pix + 4, y0 + 14), etiqueta)
+        # los marcadores nombrados: una cruz y su etiqueta ✓
+        pintor.setPen(QPen(QColor("#ff5c7a"), 2))
+        for px, py, etiqueta in trazo.marcadores:
+            pintor.drawLine(QPointF(px - 5, py), QPointF(px + 5, py))
+            pintor.drawLine(QPointF(px, py - 5), QPointF(px, py + 5))
+            if etiqueta:
+                pintor.drawText(QPointF(px + 8, py - 6), etiqueta)
         pintor.end()
 
     # -- accesibilidad -------------------------------------------------------

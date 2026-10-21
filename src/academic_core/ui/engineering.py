@@ -30,6 +30,7 @@ from academic_core.ui.biblioteca import BibliotecaDialog
 from academic_core.ui.canvas import Selection
 from academic_core.ui.control import ControlPage
 from academic_core.ui.dialogs import information, prompt_form
+from academic_core.ui.iv import IvDialog
 from academic_core.ui.outputs import OutputsDialog
 from academic_core.ui.oracle import OracleDialog
 from academic_core.ui.schematic import SchematicPage, TransformPage
@@ -116,6 +117,9 @@ class EngineeringPanel(QWidget):
         self.btn_outputs = QPushButton("Salidas…")
         self.btn_outputs.setToolTip("Lista de materiales (BOM), netlist con jerarquía, informe "
                                     "de práctica y netlist SPICE (§B.6)")
+        self.btn_iv = QPushButton("Curva I-V…")
+        self.btn_iv.setToolTip("La caracteristica I-V del diodo con su recta de carga y "
+                               "el punto de operacion (§17.5)")
         self.btn_gum = QPushButton("Incertidumbre (GUM)…")
         self.btn_gum.setToolTip("El flujo de la GUM con pasos: modelo de medida, balance, "
                                 "resultado, verificación por Monte Carlo y la calculadora de "
@@ -130,7 +134,8 @@ class EngineeringPanel(QWidget):
         self.btn_sim = QPushButton("Estado de los motores")
         for b in (self.btn_new_proj, self.btn_new_ckt, self.btn_add_comp, self.btn_equiv,
                   self.btn_laplace, self.btn_hs, self.btn_jw, self.btn_barrido,
-                  self.btn_outputs, self.btn_gum, self.btn_import_spice, self.btn_oracle):
+                  self.btn_outputs, self.btn_gum, self.btn_iv,
+                  self.btn_import_spice, self.btn_oracle):
             tools.addWidget(b)
         tools.addSpacing(8)
         tools.addWidget(self.btn_calc)
@@ -311,6 +316,7 @@ class EngineeringPanel(QWidget):
         self.btn_barrido.clicked.connect(self._barrido_frecuencia)
         self.btn_outputs.clicked.connect(self._outputs)
         self.btn_gum.clicked.connect(self._incertidumbre_gum)
+        self.btn_iv.clicked.connect(self._curva_i_v)
         self.btn_import_spice.clicked.connect(self._importar_spice)
         self.btn_oracle.clicked.connect(self._contrastar_ngspice)
         self.circuits.currentRowChanged.connect(lambda _i: self._select_circuit())
@@ -931,6 +937,60 @@ class EngineeringPanel(QWidget):
             return
         dlg = OutputsDialog(self, textos, exportar=self._exportar_salida)
         dlg.exec()
+
+    def _curva_i_v(self) -> None:
+        """La caracteristica I-V del circuito con diodos (CI-7 §17.5)."""
+        if not (self.project and self.circuit_name):
+            return
+        from decimal import Decimal
+
+        from academic_core.ui.dialogs import prompt_form
+        project, nombre = self.project, self.circuit_name
+        red = self.eng.repo.load_circuit(project, nombre)
+        if red is None:
+            return
+        nodos = sorted(red.nets)
+        diodos = [c.ref for c in red.components if c.type.upper() == "D"]
+        if not diodos:
+            show_ui_error(self, ValueError("el circuito no tiene diodos"), "Curva I-V")
+            return
+        fuentes = [c.ref for c in red.components if c.type.upper() in ("V", "I")]
+        if not fuentes:
+            show_ui_error(self, ValueError("el circuito no tiene fuentes"), "Curva I-V")
+            return
+        datos = prompt_form(
+            self, "Curva I-V",
+            [("entrada", "Fuente que se barre", fuentes, "combo"),
+             ("salida", "Nodo de salida", nodos, "combo"),
+             ("valores", "Valores de la fuente (separados por ;)", "0;0.001;0.002;0.003;0.004;0.005", "text"),
+             ("vgamma", "Vγ del diodo (V)", "0.7", "text")],
+            context="La caracteristica del diodo con la recta de carga de la red que lo "
+                    "rodea y el punto de operacion donde se cortan (§17.5).",
+            primary="Calcular")
+        if datos is None:
+            return
+        valores = []
+        for parte in str(datos.get("valores", "")).split(";"):
+            parte = parte.strip()
+            if not parte:
+                continue
+            try:
+                valores.append(Decimal(parte))
+            except Exception:
+                show_ui_error(self, ValueError(f"valor no numerico: {parte}"), "Curva I-V")
+                return
+        if not valores:
+            show_ui_error(self, ValueError("hace falta al menos un valor"), "Curva I-V")
+            return
+        vista = self.eng.caracteristica_i_v(
+            project, nombre, str(datos["entrada"]), str(datos["salida"]),
+            tuple(valores), puerto=(str(datos["salida"]), "0"),
+            v_gamma=str(datos.get("vgamma", "0.7")))
+        if vista.estado != "SOLVED":
+            show_ui_error(self, ValueError(vista.detalle), "Curva I-V")
+            return
+        dialogo = IvDialog(self, vista)
+        dialogo.exec()
 
     def _incertidumbre_gum(self) -> None:
         """El flujo de la GUM con pasos y la calculadora de tolerancias (CI-12.3).

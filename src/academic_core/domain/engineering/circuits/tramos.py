@@ -434,6 +434,124 @@ def barrido_caracteristica(
                            tuple(rupturas), detalle)
 
 
+@dataclass(frozen=True)
+class SolucionCaracteristica:
+    """La caracteristica I-V con su recta de carga y el punto de operacion."""
+
+    ref_entrada: str
+    ref_salida: str
+    puntos: tuple = ()              # los puntos del barrido (PuntoCaracteristica)
+    recta: tuple = ()               # los dos extremos de la recta de carga (i, v)
+    interseccion: tuple | None = None   # el punto de operacion (i, v)
+    rupturas: tuple = ()
+    vth: Decimal = Decimal(0)
+    rth: Decimal = Decimal(0)
+    detalle: str = ""
+    status: str = "SOLVED"
+
+
+def _a_decimal(valor) -> Decimal:
+    """El valor como ``Decimal`` (el motor a tramos trabaja en ``Fraction`` ✓)."""
+    if isinstance(valor, Decimal):
+        return valor
+    if isinstance(valor, Fraction):
+        return Decimal(valor.numerator) / Decimal(valor.denominator)
+    return Decimal(str(valor))
+
+
+def _red_sin_excitacion(circuito: Circuit, refs_excitacion, refs_diodos) -> Circuit:
+    """El circuito sin la fuente de excitacion ni los diodos ✓.
+
+    El equivalente de Thevenin se ve desde la red que **rodea** al diodo ✓:
+    la fuente que se barre es la excitacion (no cuenta ✓) y los diodos se
+    quitan para que la red sea lineal ✓.
+    """
+    fuera = {r.upper() for r in refs_excitacion} | {r.upper() for r in refs_diodos}
+    red = Circuit(f"{circuito.name}-red")
+    for c in circuito.components:
+        if c.ref.upper() in fuera:
+            continue
+        red.add(c)
+    return red
+
+
+def _thevenen_en(circuito: Circuit, puerto: tuple) -> tuple:
+    """El equivalente de Thevenin visto desde el puerto, en Decimal."""
+    from academic_core.domain.engineering.circuits.solver import resolver_dc
+    informe = resolver_dc(circuito, "THEVENIN", puerto=puerto)
+    equivalente = informe.equivalente
+    vth = equivalente["Vth"]
+    rth = equivalente["Rth"]
+    if isinstance(vth, Fraction):
+        vth = Decimal(vth.numerator) / Decimal(vth.denominator)
+    if isinstance(rth, Fraction):
+        rth = Decimal(rth.numerator) / Decimal(rth.denominator)
+    return Decimal(str(vth)), Decimal(str(rth))
+
+
+def caracteristica_i_v(
+    circuito: Circuit,
+    modelos: dict,
+    ref_entrada: str,
+    ref_salida: str,
+    valores: Sequence,
+    puerto: tuple | None = None,
+    ref_corriente: str | None = None,
+    traza=None,
+) -> SolucionCaracteristica:
+    """La caracteristica I-V del circuito con diodos y su recta de carga ✓.
+
+    ``puerto`` son los dos nodos desde los que se ve la red (los del diodo ✓);
+    si no se da, se usan los del nodo de entrada y de salida ✓.
+    """
+    barrido = barrido_caracteristica(circuito, modelos, ref_entrada, ref_salida,
+                                    valores, ref_corriente=ref_corriente,
+                                    traza=traza)
+    if puerto is None:
+        puerto = (ref_entrada, "0")
+    red = _red_sin_excitacion(circuito, (ref_entrada,), modelos)
+    vth, rth = _thevenen_en(red, puerto)
+
+    # La recta de carga en el plano (i, v): v = Vth - i*Rth ✓.  Se dibuja con
+    # los extremos del rango de corriente del barrido ✓.
+    corrientes = [p.entrada for p in barrido.puntos]
+    if not corrientes:
+        return SolucionCaracteristica(ref_entrada, ref_salida, status="UNSUPPORTED",
+                                      detalle="el barrido no dio puntos")
+    i_min, i_max = min(corrientes), max(corrientes)
+    recta = ((i_min, vth - i_min * rth), (i_max, vth - i_max * rth))
+
+    # El corte: donde la caracteristica cruza la recta ✓.
+    interseccion = None
+    anterior = None
+    for punto in barrido.puntos:
+        if anterior is not None:
+            i_ant = _a_decimal(anterior.entrada)
+            v_ant = _a_decimal(anterior.salida)
+            i_act = _a_decimal(punto.entrada)
+            v_act = _a_decimal(punto.salida)
+            f_ant = v_ant - (vth - i_ant * rth)
+            f_act = v_act - (vth - i_act * rth)
+            if f_ant == 0:
+                interseccion = (i_ant, v_ant)
+                break
+            if f_ant * f_act < 0:
+                # Interpolacion lineal dentro del tramo ✓ (la caracteristica a
+                # tramos es lineal a tramos ✓).
+                t = f_ant / (f_ant - f_act)
+                i_cruce = i_ant + t * (i_act - i_ant)
+                v_cruce = vth - i_cruce * rth
+                interseccion = (i_cruce, v_cruce)
+                break
+        anterior = punto
+    detalle = ("el punto de operacion se busca por el cambio de signo y se "
+               "interpola linealmente dentro del tramo (la caracteristica a "
+               "tramos es lineal a tramos)")
+    return SolucionCaracteristica(
+        ref_entrada, ref_salida, barrido.puntos, recta, interseccion,
+        barrido.rupturas, vth, rth, detalle, barrido.status)
+
+
 def _fmt_est(est: dict) -> str:
     return ",".join(f"{r}={e}" for r, e in sorted(est.items()))
 
