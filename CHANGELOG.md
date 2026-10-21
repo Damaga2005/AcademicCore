@@ -1,5 +1,28 @@
 # Changelog
 
+## 2026-10-20 — CI-2 (no lineales): el diodo entra en el MNA simbólico (camino incremental)
+
+- **El diodo entra en el camino simbólico** (límite cerrado): el MNA simbólico solo cubre
+  circuitos lineales ✓, pero el **modelo incremental** del diodo en el punto de trabajo sí
+  lo es ✓ (el diodo es su `rd = 1/gd` ✓). El módulo nuevo
+  `circuits/simbolico_incremental.py` cose el **circuito en continua**
+  (`mna.analysis.dc_equivalent` ✓, la misma transformación que usa el camino certificado ✓),
+  el **punto de trabajo** (`mna.nonlinear.solve_nonlinear_dc` ✓) y el **MNA simbólico** sobre el
+  circuito incremental ✓ — sin motor propio ✓ y con la `rd` tomada de las primitivas
+  certificadas (`mna.diode.shockley_conductance` ✓).
+- **El segundo camino se mantiene** (§4.12 ✓): el MNA simbólico contrasta con el motor exacto
+  **sobre el mismo circuito incremental** ✓. Con `V1 = 5 V`, `R1 = 1 kΩ`, `D1` y `R2 = 2 kΩ`:
+  `V(mid) = 0,6904 V` ✓, `rd = 6,5210 Ω` ✓ y `H(s) = (R2//R3)/(R1+R2//R3)` ✓, contrastada con
+  el motor exacto ✓.
+- **El servicio lo toma automáticamente** (sin tocar la UI ✓): con un dispositivo no lineal
+  (`D`, `Q`, `M`, `J`) los botones «H(s)…» y «Thévenin/Norton…» van por el camino incremental ✓.
+- **Lo que se declara**: el transistor (su híbrido-π lleva un transconductador `gm·v_be`, un
+  control **diferencial** que el MNA simbólico no admite ✓ → lo cubre el análisis de pequeña
+  señal en alterna ya certificado ✓ → **CI-9**) y el op-amp con saturación ✓.
+- Pruebas: `tests/test_circuits_simbolico_incremental.py` (10), con la `rd` recalculada a mano
+  con la fórmula de Shockley ✓ y la `H(s)` contrastada con el motor exacto ✓; circuitos
+  **1293/1293**.
+
 ## 2026-10-20 — CI-2 (límites): la razón del MNA simbólico, canónica y medida
 
 - **La expresión canónica** (límite cerrado): la razón del MNA simbólico se

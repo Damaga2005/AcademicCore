@@ -117,6 +117,17 @@ class SimbolicoView:
         return self.estado == "SOLVED"
 
 
+#: Los dispositivos no lineales cuyo modelo incremental usa el camino
+#: simbólico (§4.11): el diodo y sus variantes.
+_TIPOS_NO_LINEALES = ("D", "Q", "M", "J")
+
+
+def _tiene_no_lineales(circuito) -> bool:
+    """¿El circuito tiene algún dispositivo no lineal?"""
+    return any(c.type.upper() in _TIPOS_NO_LINEALES
+               for c in circuito.components)
+
+
 def _simbolico_view(r) -> SimbolicoView:
     """El informe de dominio, en cadenas planas (los widgets no ven el árbol)."""
     return SimbolicoView(
@@ -286,7 +297,17 @@ class EngineeringService:
             equivalente_simbolico,
         )
         circuito, _biblioteca = self._circuito_y_biblioteca(project, circuit_name)
-        r = equivalente_simbolico(circuito, positive, negative, self._simbolos(circuito))
+        if _tiene_no_lineales(circuito):
+            # Con un diodo, la impedancia se pide **en el punto de operación**:
+            # el circuito incremental (el diodo por su rd) es lineal ✓ y lo
+            # resuelve el MNA simbólico ✓.
+            from academic_core.domain.engineering.circuits.simbolico_incremental \
+                import equivalente_simbolico_incremental
+            r = equivalente_simbolico_incremental(
+                circuito, positive, negative, self._simbolos(circuito))
+        else:
+            r = equivalente_simbolico(circuito, positive, negative,
+                                      self._simbolos(circuito))
         return _simbolico_view(r)
 
     def funcion_transferencia(self, project: str, circuit_name: str, entrada: str,
@@ -302,7 +323,15 @@ class EngineeringService:
             funcion_transferencia,
         )
         circuito, _biblioteca = self._circuito_y_biblioteca(project, circuit_name)
-        r = funcion_transferencia(circuito, entrada, salida, comun, self._simbolos(circuito))
+        if _tiene_no_lineales(circuito):
+            # Con un diodo, la H(s) se pide **en el punto de operación** ✓.
+            from academic_core.domain.engineering.circuits.simbolico_incremental \
+                import funcion_transferencia_incremental
+            r = funcion_transferencia_incremental(
+                circuito, entrada, salida, comun, self._simbolos(circuito))
+        else:
+            r = funcion_transferencia(circuito, entrada, salida, comun,
+                                      self._simbolos(circuito))
         return _simbolico_view(r)
 
     def contraste_frecuencia(self, project: str, circuit_name: str, entrada: str,
@@ -777,4 +806,3 @@ class EngineeringService:
         plan = self.analyze_circuit(circuit, target_terminals=target_terminals, at=at)
         candidates = ElectronicsConceptRecognizer().recognize(plan)
         return plan, candidates
-
