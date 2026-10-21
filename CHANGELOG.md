@@ -1,5 +1,16 @@
 # Changelog
 
+## 2026-10-20 — CI-7 (ola 1): el núcleo de gráficas compartido y el osciloscopio
+
+- **Se abre CI-7** (gráficas e instrumentos ✓, la fase que más engañaba: el panel parecía completo y no había ni una gráfica del lab ✓). El §17.5 pide «un único núcleo de gráficas compartido» ✓ → `ui/plot.py` ✓ con tres capas, como el patrón de `ui/waveform.py` ✓:
+  - el **modelo** (`Curva`, `Ejes`, `Cursor` ✓ — datos en `Decimal` ✓, sin `float` ✓);
+  - la **geometría pura** (`layout_plot` ✓ — **sin Qt** ✓, determinista ✓ → comprobable exactamente ✓), con **dos ejes verticales** ✓ (el Bode llevará dB y fase ✓) y escala **logarítmica** ✓;
+  - el **widget** (`PlotWidget` ✓): pinta, hace **zoom/pan** ✓ (con topes ✓), da la **tabla de datos** (§17.7 ✓) y exporta a **CSV/PNG/SVG** ✓.
+- **El osciloscopio** (`ui/scope.py` ✓): la forma de onda con el **cursor de disparo** ✓ y las **medidas** ✓ — que calcula el **dominio** (`circuits.simulacion.mide` ✓, §8.9.4 ✓), no la vista ✓. Queda **conectado** a la página de simulación ✓.
+- **Accesibilidad** (§17.7 ✓): el color **nunca** es la única señal ✓ — cada curva lleva estilo (continua, discontinua, punteada, puntos ✓) y nombre ✓, y la tabla de datos lleva los valores en texto ✓.
+- Un **fallo real** cazado por el camino: la exportación a PNG/SVG **crasheaba** el proceso (el `QByteArray` temporal moría antes de copiar los bytes ✓) → corregido ✓.
+- Pruebas: `tests/test_circuits_ci7_plot.py` (18) ✓; circuitos **1318/1318**.
+
 ## 2026-10-20 — CI-2 (barrido): la característica vo(vi) con rupturas y el caso de la red-L
 
 - **El barrido con rupturas** (§4.6, punto 7 ✓): `circuits/tramos.py::barrido_caracteristica` ✓ — para

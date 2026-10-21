@@ -97,6 +97,11 @@ class SimulationPanel(QWidget):
         self.btn_run.clicked.connect(self._run)
         self.kit.presenter.run_action = ("Ejecutar análisis", self._run)
         self.kit.presenter.clear()
+        # -- CI-7: el osciloscopio (la forma de onda con cursores y medidas) ----
+        from academic_core.ui.scope import ScopePlot
+        self.scope = ScopePlot()
+        self.scope.setVisible(False)
+        self.kit.experiment.body.addWidget(self.scope)
         self.refresh_circuits()
         self._sync_analysis(self.analysis.currentText())
 
@@ -254,8 +259,34 @@ class SimulationPanel(QWidget):
         for m in result.run.measurements:
             lines.append(f"• {m.key} [{m.status}] {m.value}")
         self.output.setPlainText("\n".join(lines))
+        self._pintar_osciloscopio(result)
         self.kit.presenter.show_run(result.run)
         self._set_state(UiState.SUCCESS, "ÉXITO")
+
+    def _pintar_osciloscopio(self, result) -> None:
+        """Si la corrida trae la forma de onda, se pinta (CI-7 §17.5)."""
+        from academic_core.domain.engineering.lab.model import ScopeData
+        for lectura in getattr(result.run, "readings", ()) or ():
+            datos = getattr(lectura, "data", None)
+            if isinstance(datos, ScopeData):
+                medidas = self._medidas_de_la_onda(datos)
+                self.scope.fijar(datos, medidas)
+                self.scope.setVisible(True)
+                return
+        self.scope.setVisible(False)
+
+    @staticmethod
+    def _medidas_de_la_onda(datos):
+        """Las medidas las calcula el dominio (§8.9.4), no la vista."""
+        from academic_core.domain.engineering.circuits.simulacion import mide
+        canales = getattr(datos, "channels", ())
+        if not canales:
+            return {}
+        canal = canales[0]
+        try:
+            return mide(list(canal.times), list(canal.coupled))
+        except Exception:  # noqa: BLE001 — sin medidas se muestran sin ellas
+            return {}
 
     def _on_error(self, exc) -> None:
         ui = show_ui_error(self, exc, "Simulación")

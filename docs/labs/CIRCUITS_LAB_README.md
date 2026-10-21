@@ -14,7 +14,7 @@
 > **Rama oficial**: `claude/circuits-continuacion`  
 > **Suite de pruebas**: 1078/1078 pruebas de los 56 ficheros `tests/test_circuits*.py`
 > (dominio, aplicación y UI) en verde (100 %); con la selección amplia
-> `pytest tests/ -k circuits` son **1300/1300** (añade `test_mathlab_circuits_ci0.py`,
+> `pytest tests/ -k circuits` son **1318/1318** (añade `test_mathlab_circuits_ci0.py`,
 > semiconductores y demás),  
 > más 432/432 pruebas del motor de control CI-12 (`tests/test_f8p1_control_ci12_*.py`),
 > que con `test_f8p1_control.py` (CI-12.1) suman 483/483  
@@ -870,6 +870,13 @@ CI-12.2 (ítem del spec → implementación → supuestos → pruebas → **orá
 - **La adaptación con red-L, como caso de examen** (`E-RF-04` ✓): el motor `rf/matching.lc_match` ya
   existía ✓; el caso usa el ejemplo verificado del spec (§11.6d ✓).
 - Pruebas: `tests/test_circuits_ci2_barrido.py` (7) y `tests/test_circuits_ci2_examenes.py` (4).
+
+### 2.69 El núcleo de gráficas y el osciloscopio (CI-7, ola 1)
+
+- **El núcleo de gráficas compartido** (`ui/plot.py`): el modelo (`Curva`, `Ejes`, `Cursor` ✓, en `Decimal` ✓), la **geometría pura** (`layout_plot` ✓, sin Qt ✓ → comprobable exactamente ✓) y el widget ✓ (pinta ✓, **zoom/pan** ✓, escala **lineal/log** ✓, **dos ejes verticales** ✓ para el Bode ✓, **tabla de datos** ✓ y exportación a **CSV/PNG/SVG** ✓).
+- **El osciloscopio** (`ui/scope.py`): la forma de onda con el **cursor de disparo** ✓ y las **medidas** ✓ — que calcula el dominio (`circuits.simulacion.mide` ✓) y la vista solo muestra ✓. Conectado a la página de simulación ✓.
+- **Accesibilidad** (§17.7 ✓): el color nunca es la única señal ✓ (estilo y nombre por curva ✓).
+- Pruebas: `tests/test_circuits_ci7_plot.py` (18).
 
 ---
 
