@@ -552,6 +552,62 @@ def caracteristica_i_v(
         barrido.rupturas, vth, rth, detalle, barrido.status)
 
 
+@dataclass(frozen=True)
+class EstadoSupuesto:
+    """La hipotesis sobre un elemento condicional y lo que el motor dice de ella ✓."""
+
+    ref: str
+    estado: str          # "ON" | "OFF" ✓
+    veredicto: str        # "confirmada" | "refutada" ✓
+    motivo: str = ""      # el contraejemplo numerico, si la refuta ✓
+    estado_alterno: str = ""   # el otro estado (el boton de probar) ✓
+    alternativa: str = ""      # el motivo de la alternativa ✓
+
+
+def prueba_estado(circuito: Circuit, modelos: dict, estado: dict, traza=None):
+    """Prueba una **hipotesis concreta** sobre los diodos ✓.
+
+    Devuelve ``(confirmada, motivo)`` ✓; si no se confirma, el motivo lleva el
+    **contraejemplo numerico** ✓ (la corriente o la tension que la contradice ✓).
+    """
+    traza = Traza() if traza is None else traza
+    for ref, mod in modelos.items():
+        comp = next((c for c in circuito.components
+                     if c.ref.upper() == ref.upper()), None)
+        if comp is None:
+            return False, f"no hay ningun {ref} en el circuito", None, {}
+    ref = sorted(modelos)[0]
+    if ref in estado:
+        ok, motivo, inf, sustitutas = _prueba_mixto(circuito, modelos, estado, traza)
+        return ok, motivo, inf, sustitutas
+    return False, "no se ha indicado ningun estado", None, {}
+
+
+def panel_hipotesis(circuito: Circuit, modelos: dict, traza=None) -> tuple:
+    """El panel de hipotesis: por cada diodo, su estado y lo que el motor dice ✓.
+
+    Devuelve la tupla de :class:`EstadoSupuesto` ✓ y el estado consistente ✓
+    (el que el motor confirmo ✓).
+    """
+    solucion = solve_piecewise(circuito, modelos, traza=traza)
+    consistente = dict(solucion.estados)
+    refutados = {tuple(sorted(est)): motivo for est, motivo in solucion.refutados}
+    lineas = []
+    for ref in sorted(modelos):
+        estado = consistente.get(ref, "")
+        alternativo = "OFF" if estado == "ON" else "ON"
+        motivo = refutados.get(tuple(sorted({**consistente, ref: alternativo})), "")
+        lineas.append(EstadoSupuesto(
+            ref=ref,
+            estado=estado,
+            veredicto="confirmada" if estado else "sin confirmar",
+            motivo="",
+            estado_alterno=alternativo,
+            alternativa=motivo,
+        ))
+    return tuple(lineas), consistente
+
+
 def _fmt_est(est: dict) -> str:
     return ",".join(f"{r}={e}" for r, e in sorted(est.items()))
 

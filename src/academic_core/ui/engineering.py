@@ -141,6 +141,10 @@ class EngineeringPanel(QWidget):
         self.btn_smith = QPushButton("Carta de Smith…")
         self.btn_smith.setToolTip("La impedancia de carga sobre la carta de Smith, con la "
                                   "rejilla y el círculo de ROE (§17.5)")
+        self.btn_hipotesis = QPushButton("Hipótesis…")
+        self.btn_hipotesis.setToolTip("El estado supuesto de cada diodo, lo que lo "
+                                      "confirma o refuta y el contraejemplo numérico "
+                                      "(§4.6)")
         self.btn_iv = QPushButton("Curva I-V…")
         self.btn_iv.setToolTip("La caracteristica I-V del diodo con su recta de carga y "
                                "el punto de operacion (§17.5)")
@@ -159,7 +163,8 @@ class EngineeringPanel(QWidget):
         for b in (self.btn_new_proj, self.btn_new_ckt, self.btn_add_comp, self.btn_equiv,
                   self.btn_laplace, self.btn_hs, self.btn_jw, self.btn_barrido,
                   self.btn_outputs, self.btn_gum, self.btn_iv, self.btn_smith,
-                  self.btn_mason, self.btn_import_spice, self.btn_oracle):
+                  self.btn_mason, self.btn_hipotesis, self.btn_import_spice,
+                  self.btn_oracle):
             tools.addWidget(b)
         tools.addSpacing(8)
         tools.addWidget(self.btn_calc)
@@ -343,6 +348,7 @@ class EngineeringPanel(QWidget):
         self.btn_iv.clicked.connect(self._curva_i_v)
         self.btn_smith.clicked.connect(self._carta_smith)
         self.btn_mason.clicked.connect(self._mason)
+        self.btn_hipotesis.clicked.connect(self._panel_hipotesis)
         self.btn_import_spice.clicked.connect(self._importar_spice)
         self.btn_oracle.clicked.connect(self._contrastar_ngspice)
         self.circuits.currentRowChanged.connect(lambda _i: self._select_circuit())
@@ -963,6 +969,27 @@ class EngineeringPanel(QWidget):
             return
         dlg = OutputsDialog(self, textos, exportar=self._exportar_salida)
         dlg.exec()
+
+    def _panel_hipotesis(self) -> None:
+        """El panel de hipotesis del circuito (el item del 4.6 del spec)."""
+        if not (self.project and self.circuit_name):
+            return
+        from academic_core.ui.dialogs import DialogFrame
+        from academic_core.ui.hipotesis import HipotesisPanel
+
+        class _Panel(DialogFrame):
+            def __init__(self, parent, servicio, proyecto, circuito):
+                super().__init__(
+                    parent, "Panel de hipótesis",
+                    context="El estado supuesto de cada diodo, lo que lo confirma o "
+                            "refuta y el contraejemplo numérico (§4.6).",
+                    primary="Cerrar", secondary=None, min_width=720)
+                self.panel = HipotesisPanel()
+                self.panel.fijar(servicio.panel_hipotesis(proyecto, circuito),
+                                  servicio, proyecto, circuito)
+                self.body.addWidget(self.panel)
+
+        _Panel(self, self.eng, self.project, self.circuit_name).exec()
 
     def _mason(self) -> None:
         """Los terminos de la regla de Mason del circuito (CI-CT-15)."""

@@ -1,5 +1,13 @@
 # Changelog
 
+## 2026-10-20 — CI-9 (ola 1): el panel de hipótesis (abre la fase de los dispositivos)
+
+- **Se abre CI-9** («Dispositivos y analógico» ✓, la última fase grande del lab ✓) por su pieza de interfaz, que el §4.6 pide de forma explícita ✓ y que **no existía** ✗: el **panel de hipótesis** ✓.
+- **Qué hace**: lista cada elemento condicional con su **estado supuesto** ✓, el **veredicto** ✓ y el **contraejemplo numérico** ✓ («D1 OFF con V(A)−V(K) = 5/2 > 7/10: debería conducir» ✓), y trae el botón «**probar el otro estado**» ✓ (modo asistido: el alumno propone ✓, el motor comprueba ✓).
+- **Sin motor nuevo** ✓: el estado a tramos ya daba el contraejemplo ✓ (`circuits/tramos.py` ✓) — lo que faltaba era **enseñarlo** ✓ y **poder probar la hipótesis contraria** ✓ (`prueba_estado` ✓, nuevo ✓).
+- Conectado: el botón «Hipótesis…» del panel de ingeniería ✓. El modelo del diodo por defecto es el **VGAMMA** ✓ con el `Vγ` indicado ✓ (simplificación declarada ✓).
+- Pruebas: `tests/test_circuits_ci9_hipotesis.py` (8) ✓; circuitos **1414/1414**.
+
 ## 2026-10-20 — CI-7: cierre formal (gráficas e instrumentos)
 
 - **CI-7 queda cerrada** tras 13 olas ✓: el §17.5 revisado **ítem por ítem** ✓ — forma de onda con cursores y medidas ✓, Bode con asíntotas superpuestas ✓, Nyquist ✓, lugar de raíces ✓ y polo-cero ✓ (en la página de control ✓), Smith en Z **e Y** ✓ con VSWR y trayectorias ✓, curvas I-V y rectas de carga ✓, diagrama de ojo ✓, espectro ✓ y diagrama de bloques con la fórmula de Mason ✓ — y los **cinco instrumentos** ✓: osciloscopio ✓, **generador** ✓, multímetro ✓, analizador de espectro ✓ y **trazador** ✓. Todo sobre el **núcleo compartido** (`ui/plot.py` ✓) con zoom/pan ✓, escala log ✓, marcadores ✓, exportación ✓ y tabla de datos ✓.

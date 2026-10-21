@@ -138,6 +138,16 @@ def _simbolico_view(r) -> SimbolicoView:
 
 
 @dataclass(frozen=True)
+class HipotesisView:
+    """El panel de hipotesis del circuito, en cadenas planas ✓."""
+
+    estado: str                        # SOLVED | UNSUPPORTED | INVALID_INPUT
+    lineas: tuple = ()                # (ref, estado, veredicto, alternativa) ✓
+    motivo: str = ""
+    consistente: tuple = ()           # el estado que el motor confirmo ✓
+
+
+@dataclass(frozen=True)
 class MasonView:
     """Los terminos de la regla de Mason, en cadenas planas."""
 
@@ -807,7 +817,7 @@ class EngineeringService:
         )
         circuito, _biblioteca = self._circuito_y_biblioteca(project, circuit_name)
         modelos = {c.ref: ModeloDiodo(ref=c.ref, kind="VGAMMA",
-                                      vgamma=Fraction(v_gamma))
+                                      vgamma=Fraction(Decimal(v_gamma)))
                    for c in circuito.components if c.type.upper() == "D"}
         if not modelos:
             return IvView("UNSUPPORTED", "el circuito no tiene diodos")
@@ -824,6 +834,57 @@ class EngineeringService:
             i_op, v_op = solucion.interseccion
             operacion = f"i = {i_op} A, v = {v_op} V"
         return IvView("SOLVED", solucion.detalle, solucion, operacion)
+
+    # -- CI-9: el panel de hipotesis (4.6) ---------------------------------------
+    def panel_hipotesis(self, project: str, circuit_name: str,
+                        v_gamma: str = "0.7") -> HipotesisView:
+        """Las hipotesis sobre los diodos y lo que el motor dice de cada una ✓.
+
+        El modelo por defecto es el **VGAMMA** con el ``Vγ`` indicado ✓ (una
+        simplificacion declarada ✓): el ideal daria infinitas soluciones ✓.
+        """
+        from academic_core.domain.engineering.circuits.tramos import (
+            ModeloDiodo,
+            panel_hipotesis,
+        )
+        from fractions import Fraction as _F
+        circuito, _biblioteca = self._circuito_y_biblioteca(project, circuit_name)
+        diodos = [c for c in circuito.components if c.type.upper() == "D"]
+        if not diodos:
+            return HipotesisView("UNSUPPORTED", (), "el circuito no tiene diodos")
+        modelos = {c.ref: ModeloDiodo(ref=c.ref, kind="VGAMMA",
+                                     vgamma=_F(v_gamma)) for c in diodos}
+        try:
+            lineas, consistente = panel_hipotesis(circuito, modelos)
+        except Exception as exc:  # noqa: BLE001 — el motor explica su error
+            return HipotesisView("UNSUPPORTED", (), str(exc))
+        return HipotesisView(
+            "SOLVED",
+            tuple((h.ref, h.estado, h.veredicto, h.alternativa) for h in lineas),
+            "",
+            tuple(sorted(consistente.items())))
+
+    def prueba_hipotesis(self, project: str, circuit_name: str, estado: dict,
+                         v_gamma: str = "0.7") -> HipotesisView:
+        """Prueba una hipotesis **concreta** (el boton "probar el otro estado") ✓."""
+        from academic_core.domain.engineering.circuits.tramos import (
+            ModeloDiodo,
+            prueba_estado,
+        )
+        from fractions import Fraction as _F
+        circuito, _biblioteca = self._circuito_y_biblioteca(project, circuit_name)
+        diodos = [c for c in circuito.components if c.type.upper() == "D"]
+        modelos = {c.ref: ModeloDiodo(ref=c.ref, kind="VGAMMA",
+                                      vgamma=_F(Decimal(v_gamma)))
+                   for c in diodos}
+        try:
+            ok, motivo, _inf, _sust = prueba_estado(circuito, modelos, dict(estado))
+        except Exception as exc:  # noqa: BLE001 — el motor explica su error
+            return HipotesisView("UNSUPPORTED", (), str(exc))
+        lineas = tuple((ref, est, "confirmada" if ok else "refutada", "")
+                       for ref, est in sorted(dict(estado).items()))
+        return HipotesisView("SOLVED" if ok else "UNSUPPORTED", lineas, motivo,
+                             tuple(sorted(dict(estado).items())))
 
     # -- CI-7: las asintotas del Bode (17.5) --------------------------------------
     def asintotas_bode(self, circuito, entrada: str, salida: str,
