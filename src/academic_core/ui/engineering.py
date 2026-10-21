@@ -141,6 +141,10 @@ class EngineeringPanel(QWidget):
         self.btn_smith = QPushButton("Carta de Smith…")
         self.btn_smith.setToolTip("La impedancia de carga sobre la carta de Smith, con la "
                                   "rejilla y el círculo de ROE (§17.5)")
+        self.btn_etapa = QPushButton("Etapa…")
+        self.btn_etapa.setToolTip("La respuesta en frecuencia de la etapa con "
+                                  "transistores: ganancia, fase y parámetros "
+                                  "incrementales (§9.7)")
         self.btn_punto_q = QPushButton("Punto Q…")
         self.btn_punto_q.setToolTip("El punto de trabajo de los transistores y sus "
                                    "parámetros incrementales (§9.3)")
@@ -167,7 +171,7 @@ class EngineeringPanel(QWidget):
                   self.btn_laplace, self.btn_hs, self.btn_jw, self.btn_barrido,
                   self.btn_outputs, self.btn_gum, self.btn_iv, self.btn_smith,
                   self.btn_mason, self.btn_hipotesis, self.btn_punto_q,
-                  self.btn_import_spice, self.btn_oracle):
+                  self.btn_etapa, self.btn_import_spice, self.btn_oracle):
             tools.addWidget(b)
         tools.addSpacing(8)
         tools.addWidget(self.btn_calc)
@@ -353,6 +357,7 @@ class EngineeringPanel(QWidget):
         self.btn_mason.clicked.connect(self._mason)
         self.btn_hipotesis.clicked.connect(self._panel_hipotesis)
         self.btn_punto_q.clicked.connect(self._punto_de_trabajo)
+        self.btn_etapa.clicked.connect(self._etapa)
         self.btn_import_spice.clicked.connect(self._importar_spice)
         self.btn_oracle.clicked.connect(self._contrastar_ngspice)
         self.circuits.currentRowChanged.connect(lambda _i: self._select_circuit())
@@ -973,6 +978,49 @@ class EngineeringPanel(QWidget):
             return
         dlg = OutputsDialog(self, textos, exportar=self._exportar_salida)
         dlg.exec()
+
+    def _etapa(self) -> None:
+        """La respuesta en frecuencia de la etapa con transistores (§9.7)."""
+        if not (self.project and self.circuit_name):
+            return
+        from academic_core.ui.dialogs import DialogFrame, prompt_form
+        from academic_core.ui.punto_q import PuntoQPanel
+
+        project, nombre = self.project, self.circuit_name
+        red = self.eng.repo.load_circuit(project, nombre)
+        if red is None:
+            return
+        nodos = sorted(red.nets)
+        if not nodos:
+            return
+        datos = prompt_form(
+            self, "Etapa con transistor",
+            [("entrada", "Nudo de entrada", nodos, "combo"),
+             ("salida", "Nudo de salida", nodos, "combo"),
+             ("frecuencia", "Frecuencia", "1 kHz", "text")],
+            context="La ganancia de la etapa alrededor del punto de trabajo, con "
+                    "sus parámetros incrementales (§9.7).",
+            primary="Calcular")
+        if datos is None:
+            return
+
+        class _Panel(DialogFrame):
+            def __init__(self, parent, servicio, proyecto, circuito, entrada, salida,
+                         frecuencia):
+                super().__init__(
+                    parent, "Etapa con transistor",
+                    context="La respuesta en frecuencia de la etapa: la ganancia, la "
+                            "fase y los parámetros incrementales de sus dispositivos "
+                            "(§9.7).",
+                    primary="Cerrar", secondary=None, min_width=760)
+                self.panel = PuntoQPanel()
+                self.panel.fijar(servicio.punto_de_trabajo(proyecto, circuito),
+                                 servicio.etapa(proyecto, circuito, entrada, salida,
+                                                frecuencia))
+                self.body.addWidget(self.panel)
+
+        _Panel(self, self.eng, project, nombre, str(datos["entrada"]),
+               str(datos["salida"]), str(datos["frecuencia"])).exec()
 
     def _punto_de_trabajo(self) -> None:
         """El punto de trabajo y la pequena senal del circuito (§9.3)."""

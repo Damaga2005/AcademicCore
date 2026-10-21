@@ -1,5 +1,13 @@
 # Changelog
 
+## 2026-10-21 — CI-9 (ola 4): la etapa con transistor y su respuesta en frecuencia
+
+- **La etapa responde en alterna** (`EngineeringService.etapa` ✓): la ganancia `V_salida / V_entrada` ✓ con su **módulo en dB** ✓ y su **fase** ✓, más los **parámetros incrementales** de cada dispositivo ✓ (`r_pi` ✓, `gm` ✓ y `r_o = 1/g_F` ✓ del BJT ✓; `gm` ✓ y `r_o = 1/g_ds` ✓ del MOSFET ✓). Sale en una **tercera tabla** del panel del punto Q ✓, con el botón «**Etapa…**» ✓ del panel de ingeniería ✓.
+- **Sin motor nuevo** ✓: el motor certificado `ac.small_signal.solve_small_signal_ac` ✓ resuelve la etapa alrededor del punto de trabajo ✓ — lo que faltaba era leer su respuesta ✓.
+- **Comprobado contra la electrónica** ✓: un emisor común da `I_C = 0,664 mA` ✓ → `gm = 25,7 mS` ✓ (≈ `I_C/V_T` ✓) y `r_pi = 7791 Ω` ✓; la ganancia desde la base sale **27,4 dB** ✓ frente al oráculo del libro `gm·R_C = 25,7` ✓ (**28,2 dB** ✓) ✓, y la fase de **−165°** ✓ delata la **inversión** ✓ (los dB son del módulo ✓; la inversión se ve en la fase ✓).
+- **Limpieza**: la tabla de la etapa repetía la ganancia en cada fila ✓ → la ganancia va al rótulo ✓ y la tabla solo lleva lo del dispositivo ✓; y la división por cero de una etapa sin excitación ✓ escapaba del servicio ✗ → ahora se **declara** (`UNSUPPORTED` ✓).
+- Pruebas: `tests/test_circuits_ci9_etapa.py` (7) ✓; circuitos **1428/1428** ✓ (medido ✓).
+
 ## 2026-10-20 — CI-9 (ola 3): el diodo en circuito, con su punto de operación
 
 - **La curva I-V del diodo con la recta de carga y el punto de operación** ✓, y el punto de trabajo del diodo (V, I, `g_d`, `r_d`) ✓ en el panel del punto Q ✓ — más el **JFET** en ese mismo panel ✓ (su fila, con `g_ds` ✓: el JFET no tiene `r_pi` ✓).

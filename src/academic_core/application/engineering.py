@@ -138,6 +138,18 @@ def _simbolico_view(r) -> SimbolicoView:
 
 
 @dataclass(frozen=True)
+class EtapaView:
+    """La respuesta en frecuencia de una etapa con transistores ✓."""
+
+    estado: str                        # SOLVED | UNSUPPORTED | INVALID_INPUT
+    ganancia_db: Decimal | None = None
+    fase_grados: Decimal | None = None
+    frecuencia: str = ""
+    dispositivos: tuple = ()           # (ref, tipo, r_entrada, g_m, r_salida) ✓
+    motivo: str = ""
+
+
+@dataclass(frozen=True)
 class PuntoQView:
     """El punto de trabajo y los parametros incrementales, en cadenas planas ✓."""
 
@@ -887,6 +899,62 @@ class EngineeringService:
             for nv in dc.node_voltages:
                 nodos.append((nv.node, str(nv.voltage.to_base())))
         return PuntoQView("SOLVED", tuple(dispositivos), tuple(nodos))
+
+    # -- CI-9: la etapa con transistor y su respuesta (9.7) ----------------------
+    def etapa(self, project: str, circuit_name: str, entrada: str, salida: str,
+              frecuencia: str = "1 kHz") -> EtapaView:
+        """La ganancia de la etapa en alterna y los parametros incrementales ✓.
+
+        El motor resuelve la etapa alrededor del punto de trabajo ✓ (con el
+        modelo incremental de cada dispositivo ✓) y aqui se lee la ganancia
+        ``V_salida / V_entrada`` ✓ con su modulo en dB ✓ y su fase ✓.
+        """
+        from academic_core.domain.engineering.ac.small_signal import (
+            solve_small_signal_ac,
+        )
+        from academic_core.domain.engineering.ac.solution import ACStatus
+        from academic_core.domain.engineering.math.logarithm import decimal_log10
+        from academic_core.domain.engineering.math.trig import make_context
+        circuito, _biblioteca = self._circuito_y_biblioteca(project, circuit_name)
+        try:
+            resultado = solve_small_signal_ac(circuito, frecuencia)
+        except Exception as exc:  # noqa: BLE001 — el motor explica su error
+            return EtapaView("UNSUPPORTED", motivo=str(exc))
+        if resultado.status != ACStatus.SOLVED:
+            return EtapaView("UNSUPPORTED",
+                              "; ".join(resultado.diagnostics) or str(resultado.status))
+        v_in = resultado.voltage_of(entrada)
+        v_out = resultado.voltage_of(salida)
+        if v_in is None or v_out is None:
+            return EtapaView("UNSUPPORTED", motivo=(
+                "no se pudo leer la tension en la entrada o en la salida"))
+        if v_in.is_zero_exact():
+            return EtapaView("UNSUPPORTED", motivo=(
+                f"la tension de alterna en {entrada} es nula: no hay excitacion"))
+        try:
+            ganancia = v_out / v_in
+        except ZeroDivisionError:
+            return EtapaView("UNSUPPORTED", motivo=(
+                "la ganancia no se puede calcular: la entrada es nula"))
+        if ganancia.is_zero_exact():
+            return EtapaView("UNSUPPORTED", motivo="la ganancia es cero")
+        ctx = make_context()
+        magnitud = ganancia.modulus()
+        ganancia_db = Decimal(20) * decimal_log10(magnitud, ctx)
+        fase = ganancia.phase() * Decimal(180) / Decimal("3.14159265358979323846264338327950288")
+        dispositivos = []
+        for b in resultado.bjt_parameters:
+            # La salida del BJT la fija la Early: r_o = 1/g_F ✓.
+            r_salida = (Decimal(1) / b.g_F) if b.g_F > 0 else ""
+            dispositivos.append((b.ref, "BJT " + b.polarity, b.r_pi, b.g_m,
+                                 r_salida))
+        for m in resultado.mosfet_parameters:
+            # La puerta no drena corriente: su resistencia de entrada es infinita ✓.
+            r_salida = (Decimal(1) / m.g_ds) if m.g_ds > 0 else ""
+            dispositivos.append((m.ref, "MOSFET " + m.polarity, "inf", m.g_m,
+                                 r_salida))
+        return EtapaView("SOLVED", ganancia_db, fase, str(frecuencia),
+                          tuple(dispositivos))
 
     # -- CI-9: el panel de hipotesis (4.6) ---------------------------------------
     def panel_hipotesis(self, project: str, circuit_name: str,

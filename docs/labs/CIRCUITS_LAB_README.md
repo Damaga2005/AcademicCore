@@ -14,7 +14,7 @@
 > **Rama oficial**: `claude/circuits-continuacion`  
 > **Suite de pruebas**: 1078/1078 pruebas de los 56 ficheros `tests/test_circuits*.py`
 > (dominio, aplicación y UI) en verde (100 %); con la selección amplia
-> `pytest tests/ -k circuits` son **1423/1423** (añade `test_mathlab_circuits_ci0.py`,
+> `pytest tests/ -k circuits` son **1428/1428** (añade `test_mathlab_circuits_ci0.py`,
 > semiconductores y demás),  
 > más 432/432 pruebas del motor de control CI-12 (`tests/test_f8p1_control_ci12_*.py`),
 > que con `test_f8p1_control.py` (CI-12.1) suman 483/483  
@@ -978,6 +978,14 @@ CI-12.2 (ítem del spec → implementación → supuestos → pruebas → **orá
 - **La curva I-V con su recta de carga y el punto de operación** ✓, y el **punto de trabajo del diodo** (V, I, `g_d`, `r_d`) ✓ en el panel del punto Q ✓ — más el **JFET** ✓.
 - **Verificado contra la mano** ✓: 4,3 mA con 0,7 V ✓, y `r_d = n·V_T/I_D` ✓.
 - Pruebas: `tests/test_circuits_ci9_diodo_circuito.py` (4).
+
+### 2.85 La etapa con transistor y su respuesta en frecuencia (CI-9, ola 4)
+
+- **La etapa responde en alterna** (`EngineeringService.etapa` ✓): la ganancia `V_salida / V_entrada` ✓ con su **módulo en dB** ✓ y su **fase** ✓, y los **parámetros incrementales** de cada dispositivo ✓ (`r_pi` ✓, `gm` ✓, `r_o = 1/g_F` ✓ del BJT ✓; `gm` ✓, `r_o = 1/g_ds` ✓ del MOSFET ✓). En una **tercera tabla** del panel del punto Q ✓ (`ui/punto_q.py` ✓), con el botón «**Etapa…**» ✓ del panel de ingeniería ✓.
+- **Sin motor nuevo** ✓: el motor certificado `ac.small_signal.solve_small_signal_ac` ✓ resuelve la etapa alrededor del punto de trabajo ✓ (el MNA de alterna ✓ con el modelo incremental de cada dispositivo ✓); lo que faltaba era leer su respuesta ✓.
+- **Verificado contra la electrónica** ✓: `I_C = 0,664 mA` ✓ → `gm = 25,7 mS` ✓ (≈ `I_C/V_T` ✓) y `r_pi = 7791 Ω` ✓; la ganancia desde la base sale **27,4 dB** ✓ frente al oráculo `gm·R_C` ✓ (**28,2 dB** ✓), y la fase de **−165°** ✓ delata la **inversión** ✓.
+- **Límites declarados** ✓: el §10.2 pide también `Ri`, `Ro` y `Ai` **por dos caminos** ✓ y el §10.3 el corte inferior y superior ✓ (**Miller** ✓, `f_T` ✓, Bode de la etapa ✓) → quedan para las olas siguientes de CI-9.7 ✓.
+- Pruebas: `tests/test_circuits_ci9_etapa.py` (7).
 
 ---
 
