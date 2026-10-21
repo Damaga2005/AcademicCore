@@ -102,6 +102,11 @@ class SimulationPanel(QWidget):
         self.scope = ScopePlot()
         self.scope.setVisible(False)
         self.kit.experiment.body.addWidget(self.scope)
+        # -- CI-7: el diagrama de Bode (magnitud y fase con dos ejes) -----------
+        from academic_core.ui.bode import BodePlot
+        self.bode = BodePlot()
+        self.bode.setVisible(False)
+        self.kit.experiment.body.addWidget(self.bode)
         self.refresh_circuits()
         self._sync_analysis(self.analysis.currentText())
 
@@ -260,6 +265,7 @@ class SimulationPanel(QWidget):
             lines.append(f"• {m.key} [{m.status}] {m.value}")
         self.output.setPlainText("\n".join(lines))
         self._pintar_osciloscopio(result)
+        self._pintar_bode(result)
         self.kit.presenter.show_run(result.run)
         self._set_state(UiState.SUCCESS, "ÉXITO")
 
@@ -274,6 +280,17 @@ class SimulationPanel(QWidget):
                 self.scope.setVisible(True)
                 return
         self.scope.setVisible(False)
+
+    def _pintar_bode(self, result) -> None:
+        """Si la corrida trae la respuesta en frecuencia, se pinta (CI-7 §17.5)."""
+        from academic_core.domain.engineering.lab.model import BodeData
+        for lectura in getattr(result.run, "readings", ()) or ():
+            datos = getattr(lectura, "data", None)
+            if isinstance(datos, BodeData):
+                self.bode.fijar(datos)
+                self.bode.setVisible(True)
+                return
+        self.bode.setVisible(False)
 
     @staticmethod
     def _medidas_de_la_onda(datos):

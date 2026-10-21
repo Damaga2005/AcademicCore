@@ -1,5 +1,20 @@
 # Changelog
 
+## 2026-10-20 — CI-7 (ola 2): el diagrama de Bode
+
+- **El Bode se pinta** (ui/bode.py): magnitud (dB) a la izquierda y fase (rad) a la derecha ✓,
+  con el eje de frecuencia **logarítmico** ✓ y la **banda de paso** marcada con cursores ✓ y su
+  resumen en texto ✓ (§17.7 ✓). El widget es una vista ✓: los datos (BodeData ✓) los da el
+  dominio certificado (lab.instruments.evaluate_fr_viewer ✓).
+- **Lo que ya faltaba era solo el pintado**: el análisis AC_SWEEP **ya pedía** el instrumento de
+  respuesta en frecuencia ✓ y la corrida **ya traía** el BodeData ✓ — pero la vista solo
+  enseñaba el texto de las medidas ✓.
+- **Conectado** a la página de simulación ✓: si la corrida trae la respuesta en frecuencia, el Bode
+  aparece ✓.
+- **Pendiente**: las **asíntotas superpuestas** que pide el §17.5 ✗ (salen del circuito y el
+  BodeData no las trae ✗ → hace falta que las dé el servicio ✓ → ola siguiente ✓).
+- Pruebas: 	ests/test_circuits_ci7_bode.py (6) ✓; circuitos **1324/1324**.
+
 ## 2026-10-20 — CI-7 (ola 1): el núcleo de gráficas compartido y el osciloscopio
 
 - **Se abre CI-7** (gráficas e instrumentos ✓, la fase que más engañaba: el panel parecía completo y no había ni una gráfica del lab ✓). El §17.5 pide «un único núcleo de gráficas compartido» ✓ → `ui/plot.py` ✓ con tres capas, como el patrón de `ui/waveform.py` ✓:

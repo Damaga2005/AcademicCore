@@ -14,7 +14,7 @@
 > **Rama oficial**: `claude/circuits-continuacion`  
 > **Suite de pruebas**: 1078/1078 pruebas de los 56 ficheros `tests/test_circuits*.py`
 > (dominio, aplicación y UI) en verde (100 %); con la selección amplia
-> `pytest tests/ -k circuits` son **1318/1318** (añade `test_mathlab_circuits_ci0.py`,
+> `pytest tests/ -k circuits` son **1324/1324** (añade `test_mathlab_circuits_ci0.py`,
 > semiconductores y demás),  
 > más 432/432 pruebas del motor de control CI-12 (`tests/test_f8p1_control_ci12_*.py`),
 > que con `test_f8p1_control.py` (CI-12.1) suman 483/483  
@@ -877,6 +877,13 @@ CI-12.2 (ítem del spec → implementación → supuestos → pruebas → **orá
 - **El osciloscopio** (`ui/scope.py`): la forma de onda con el **cursor de disparo** ✓ y las **medidas** ✓ — que calcula el dominio (`circuits.simulacion.mide` ✓) y la vista solo muestra ✓. Conectado a la página de simulación ✓.
 - **Accesibilidad** (§17.7 ✓): el color nunca es la única señal ✓ (estilo y nombre por curva ✓).
 - Pruebas: `tests/test_circuits_ci7_plot.py` (18).
+
+### 2.70 El diagrama de Bode (CI-7, ola 2)
+
+- **Magnitud y fase con dos ejes** (`ui/bode.py`): la dB a la izquierda y la fase a la derecha ✓, el eje de frecuencia **logarítmico** ✓ y la **banda de paso** marcada con cursores ✓ y su resumen en texto ✓. Los datos (`BodeData` ✓) los da el dominio certificado ✓ — la vista no calcula ✓.
+- **Conectado** a la página de simulación ✓: el análisis en alterna ya pedía el instrumento de respuesta en frecuencia ✓; ahora sus datos se ven ✓.
+- Pendiente: las **asíntotas superpuestas** del §17.5 ✗ (las tiene que dar el servicio ✓).
+- Pruebas: `tests/test_circuits_ci7_bode.py` (6).
 
 ---
 
