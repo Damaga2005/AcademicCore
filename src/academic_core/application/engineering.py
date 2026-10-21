@@ -138,6 +138,16 @@ def _simbolico_view(r) -> SimbolicoView:
 
 
 @dataclass(frozen=True)
+class PuntoQView:
+    """El punto de trabajo y los parametros incrementales, en cadenas planas ✓."""
+
+    estado: str                        # SOLVED | UNSUPPORTED | INVALID_INPUT
+    dispositivos: tuple = ()           # (ref, tipo, zona, v1, v2, i, gm, r) ✓
+    nodos: tuple = ()                  # (nodo, tension en continua) ✓
+    motivo: str = ""
+
+
+@dataclass(frozen=True)
 class HipotesisView:
     """El panel de hipotesis del circuito, en cadenas planas ✓."""
 
@@ -834,6 +844,46 @@ class EngineeringService:
             i_op, v_op = solucion.interseccion
             operacion = f"i = {i_op} A, v = {v_op} V"
         return IvView("SOLVED", solucion.detalle, solucion, operacion)
+
+    # -- CI-9: el punto de trabajo y la pequena senal (9.3) ----------------------
+    def punto_de_trabajo(self, project: str, circuit_name: str,
+                         frecuencia: str = "1 kHz") -> PuntoQView:
+        """El punto de trabajo del circuito y los parametros incrementales ✓.
+
+        Lo calcula el motor certificado de pequena senal ✓ (que resuelve el
+        punto de trabajo con Newton ✓ y linealiza cada dispositivo ✓) y aqui
+        solo se aplana para la vista ✓.
+        """
+        from academic_core.domain.engineering.ac.small_signal import (
+            solve_small_signal_ac,
+        )
+        from academic_core.domain.engineering.ac.solution import ACStatus
+        circuito, _biblioteca = self._circuito_y_biblioteca(project, circuit_name)
+        try:
+            resultado = solve_small_signal_ac(circuito, frecuencia)
+        except Exception as exc:  # noqa: BLE001 — el motor explica su error
+            return PuntoQView("UNSUPPORTED", (), (), str(exc))
+        if resultado.status != ACStatus.SOLVED:
+            return PuntoQView("UNSUPPORTED", (), (),
+                              "; ".join(resultado.diagnostics) or str(resultado.status))
+        dispositivos = []
+        for d in resultado.diode_parameters:
+            dispositivos.append((d.ref, "diodo", d.kind, d.v_d0, "", d.i_d0,
+                                 d.g_d, d.r_d))
+        for b in resultado.bjt_parameters:
+            dispositivos.append((b.ref, "BJT " + b.polarity, "", b.v_be0,
+                                 b.v_ce0, b.i_c0, b.g_m, b.r_pi))
+        for m in resultado.mosfet_parameters:
+            dispositivos.append((m.ref, "MOSFET " + m.polarity, m.region,
+                                 m.v_gs0, m.v_ds0, m.i_d0, m.g_m, ""))
+        for j in resultado.jfet_parameters:
+            dispositivos.append((j.ref, "JFET", "", "", "", "", "", ""))
+        nodos = []
+        dc = resultado.dc_operating_point
+        if dc is not None and getattr(dc, "node_voltages", None):
+            for nv in dc.node_voltages:
+                nodos.append((nv.node, str(nv.voltage.to_base())))
+        return PuntoQView("SOLVED", tuple(dispositivos), tuple(nodos))
 
     # -- CI-9: el panel de hipotesis (4.6) ---------------------------------------
     def panel_hipotesis(self, project: str, circuit_name: str,

@@ -14,7 +14,7 @@
 > **Rama oficial**: `claude/circuits-continuacion`  
 > **Suite de pruebas**: 1078/1078 pruebas de los 56 ficheros `tests/test_circuits*.py`
 > (dominio, aplicación y UI) en verde (100 %); con la selección amplia
-> `pytest tests/ -k circuits` son **1414/1414** (añade `test_mathlab_circuits_ci0.py`,
+> `pytest tests/ -k circuits` son **1419/1419** (añade `test_mathlab_circuits_ci0.py`,
 > semiconductores y demás),  
 > más 432/432 pruebas del motor de control CI-12 (`tests/test_f8p1_control_ci12_*.py`),
 > que con `test_f8p1_control.py` (CI-12.1) suman 483/483  
@@ -966,6 +966,12 @@ CI-12.2 (ítem del spec → implementación → supuestos → pruebas → **orá
 - **El panel de hipótesis** (`ui/hipotesis.py` + `circuits/tramos.py`): el estado supuesto de cada diodo ✓, el veredicto ✓, el **contraejemplo numérico** ✓ y el botón «probar el otro estado» ✓. Lo que pedía el §4.6 ✓ y que no existía ✓.
 - Conectado: botón «Hipótesis…» del panel de ingeniería ✓.
 - Pruebas: `tests/test_circuits_ci9_hipotesis.py` (8).
+
+### 2.83 El punto de trabajo y la pequeña señal (CI-9, ola 2)
+
+- **El punto Q** (`ui/punto_q.py` ✓): la zona de cada transistor ✓, sus parámetros incrementales ✓ (`gm`, `r_pi` ✓) y las tensiones de continua de cada nudo ✓. Conectado: botón «Punto Q…» ✓.
+- **Verificado contra la electrónica** ✓: `V_BE = 0,7976 V` ✓, `I_C = 2,47 mA` ✓, `g_m ≈ I_C/V_T` ✓.
+- Pruebas: `tests/test_circuits_ci9_punto_q.py` (5).
 
 ---
 

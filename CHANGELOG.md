@@ -1,5 +1,12 @@
 # Changelog
 
+## 2026-10-20 — CI-9 (ola 2): el punto de trabajo y la pequeña señal
+
+- **El punto Q se ve** (`EngineeringService.punto_de_trabajo` + `ui/punto_q.py`): la zona de trabajo de cada transistor ✓, sus parámetros incrementales ✓ (`gm`, `r_pi` del BJT ✓; `gm`, `g_ds` del MOSFET ✓; `g_d`, `r_d` del diodo ✓) y las **tensiones de continua** de cada nudo ✓. Conectado: el botón «Punto Q…» del panel de ingeniería ✓.
+- **Sin motor nuevo** ✓: el motor certificado `ac.small_signal.solve_small_signal_ac` ✓ ya resolvía el punto de trabajo con Newton ✓ y linealizaba cada dispositivo ✓; lo que faltaba era **enseñarlo** ✓.
+- **Comprobado contra la electrónica** ✓: un BJT NPN en emisor común da `V_BE = 0,7976 V` ✓ (el valor de libro ✓), `I_C = 2,47 mA` ✓, `g_m = 0,0969 S` ✓ (≈ `I_C/V_T` ✓) y `r_pi = 2063 Ω` ✓.
+- Pruebas: `tests/test_circuits_ci9_punto_q.py` (5) ✓; circuitos **1419/1419**.
+
 ## 2026-10-20 — CI-9 (ola 1): el panel de hipótesis (abre la fase de los dispositivos)
 
 - **Se abre CI-9** («Dispositivos y analógico» ✓, la última fase grande del lab ✓) por su pieza de interfaz, que el §4.6 pide de forma explícita ✓ y que **no existía** ✗: el **panel de hipótesis** ✓.
