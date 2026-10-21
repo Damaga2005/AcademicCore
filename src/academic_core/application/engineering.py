@@ -877,7 +877,10 @@ class EngineeringService:
             dispositivos.append((m.ref, "MOSFET " + m.polarity, m.region,
                                  m.v_gs0, m.v_ds0, m.i_d0, m.g_m, ""))
         for j in resultado.jfet_parameters:
-            dispositivos.append((j.ref, "JFET", "", "", "", "", "", ""))
+            # El JFET no tiene r_pi (su entrada es la puerta) ✓: la ultima
+            # columna lleva g_ds (la conductancia de salida ✓).
+            dispositivos.append((j.ref, "JFET " + j.polarity, j.region,
+                                 j.v_gs0, j.v_ds0, j.i_d0, j.g_m, j.g_ds))
         nodos = []
         dc = resultado.dc_operating_point
         if dc is not None and getattr(dc, "node_voltages", None):
@@ -952,7 +955,6 @@ class EngineeringService:
                                               simbolos)
         except Exception as exc:  # noqa: BLE001 — el motor explica su error
             return IvView("UNSUPPORTED", str(exc))
-        puntos = tuple((a.w_inicio, a.intercepto) for a in resultado.asintotas)
         pendientes = sorted({a.pendiente for a in resultado.asintotas})
         return IvView("SOLVED", resultado.detalle, resultado,
                       " · ".join(f"pendiente {p:+d} dB/dec" for p in pendientes))

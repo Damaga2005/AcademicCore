@@ -14,7 +14,7 @@
 > **Rama oficial**: `claude/circuits-continuacion`  
 > **Suite de pruebas**: 1078/1078 pruebas de los 56 ficheros `tests/test_circuits*.py`
 > (dominio, aplicación y UI) en verde (100 %); con la selección amplia
-> `pytest tests/ -k circuits` son **1419/1419** (añade `test_mathlab_circuits_ci0.py`,
+> `pytest tests/ -k circuits` son **1423/1423** (añade `test_mathlab_circuits_ci0.py`,
 > semiconductores y demás),  
 > más 432/432 pruebas del motor de control CI-12 (`tests/test_f8p1_control_ci12_*.py`),
 > que con `test_f8p1_control.py` (CI-12.1) suman 483/483  
@@ -972,6 +972,12 @@ CI-12.2 (ítem del spec → implementación → supuestos → pruebas → **orá
 - **El punto Q** (`ui/punto_q.py` ✓): la zona de cada transistor ✓, sus parámetros incrementales ✓ (`gm`, `r_pi` ✓) y las tensiones de continua de cada nudo ✓. Conectado: botón «Punto Q…» ✓.
 - **Verificado contra la electrónica** ✓: `V_BE = 0,7976 V` ✓, `I_C = 2,47 mA` ✓, `g_m ≈ I_C/V_T` ✓.
 - Pruebas: `tests/test_circuits_ci9_punto_q.py` (5).
+
+### 2.84 El diodo en circuito (CI-9, ola 3)
+
+- **La curva I-V con su recta de carga y el punto de operación** ✓, y el **punto de trabajo del diodo** (V, I, `g_d`, `r_d`) ✓ en el panel del punto Q ✓ — más el **JFET** ✓.
+- **Verificado contra la mano** ✓: 4,3 mA con 0,7 V ✓, y `r_d = n·V_T/I_D` ✓.
+- Pruebas: `tests/test_circuits_ci9_diodo_circuito.py` (4).
 
 ---
 

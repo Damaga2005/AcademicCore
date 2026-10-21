@@ -1,5 +1,12 @@
 # Changelog
 
+## 2026-10-20 — CI-9 (ola 3): el diodo en circuito, con su punto de operación
+
+- **La curva I-V del diodo con la recta de carga y el punto de operación** ✓, y el punto de trabajo del diodo (V, I, `g_d`, `r_d`) ✓ en el panel del punto Q ✓ — más el **JFET** en ese mismo panel ✓ (su fila, con `g_ds` ✓: el JFET no tiene `r_pi` ✓).
+- **Comprobado contra la mano** ✓: con `V2 = 5 V` en serie con `R2 = 1 kΩ` y un diodo de `Vγ = 0,7 V`, el diodo conduce con 0,7 V ✓ y la corriente es `(5 − 0,7)/1k = 4,3 mA` ✓ — lo que da el motor ✓. Y la resistencia dinámica sale como `r_d = n·V_T/I_D` ✓ (al 1 % ✓).
+- **Limpieza**: el servicio nuevo **duplicaba** el `caracteristica_i_v` que ya existía ✓ → se quitó ✓ (código muerto ✗).
+- Pruebas: `tests/test_circuits_ci9_diodo_circuito.py` (4) ✓; circuitos **1423/1423**.
+
 ## 2026-10-20 — CI-9 (ola 2): el punto de trabajo y la pequeña señal
 
 - **El punto Q se ve** (`EngineeringService.punto_de_trabajo` + `ui/punto_q.py`): la zona de trabajo de cada transistor ✓, sus parámetros incrementales ✓ (`gm`, `r_pi` del BJT ✓; `gm`, `g_ds` del MOSFET ✓; `g_d`, `r_d` del diodo ✓) y las **tensiones de continua** de cada nudo ✓. Conectado: el botón «Punto Q…» del panel de ingeniería ✓.
