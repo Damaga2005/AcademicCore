@@ -131,6 +131,24 @@ def ejecuta(caso: Caso):
         if caso.datos.get("que", "re") == "re":
             return g.re, "dimensionless"
         return g.im, "dimensionless"
+    if m == "lc_match":
+        from decimal import Decimal as D
+        from academic_core.domain.engineering.math.decimal_complex import (
+            DecimalComplex,
+        )
+        from academic_core.domain.engineering.rf.matching import lc_match
+        zl = DecimalComplex(D(caso.datos["zl"][0]), D(caso.datos["zl"][1]))
+        soluciones = lc_match(zl, D(caso.datos["z0"]))
+        if not soluciones:
+            raise EntradaInvalida(f"{caso.id}: la red-L no tiene solucion")
+        primera = soluciones[0]
+        if caso.datos.get("que", "xt") == "xt":
+            # La reactancia total de la rama serie: |X_t| = sqrt(R_L*(Z0 - R_L)),
+            # que es la reactancia de serie mas la de la carga ✓.
+            return abs(primera.series_reactance + D(caso.datos["zl"][1])), "resistance"
+        if caso.datos["que"] == "bp":
+            return primera.shunt_susceptance, "admittance"
+        return primera.series_reactance, "resistance"
     if m == "routh":
         from decimal import Decimal as D
         from academic_core.domain.engineering.control.poly import Polynomial
@@ -171,11 +189,13 @@ def comprueba(caso: Caso) -> str:
 #: lo que pide examen y aún no puede correr (topología sin transcribir o
 #: modelos de CI-9): listado, no promesa
 AUSENTES = (
-    "Final CCE 2023-24 P2 vo(vi) por diodos (barrido con rupturas: CI-13)",
+    "Final CCE 2023-24 P2 vo(vi) por diodos (el barrido con rupturas ya existe: "
+    "circuits/tramos.py; falta transcribir el enunciado del examen)",
     "MOS con carga activa y par diferencial (modelos CI-9)",
     "Filtros activos Sallen-Key y Wien con valores (CI-9)",
     "Respuesta en frecuencia con ruido gráfico F18-20 (dibujo, CI-4/CI-7)",
-    "Adaptación stub/doble-stub/red-L con valores (rf/matching)",
+    "Adaptación stub y doble stub con valores (los motores de stub son de CI-10.1; "
+    "la red-L ya tiene caso: E-RF-04)",
     "Rectificador con rizado y THD (simulación dedicada)",
 )
 
@@ -283,6 +303,10 @@ CASOS = (
     _c("E-RF-03", "RF", "CIRCUITS_LAB §11.13 (ROE de lo anterior)",
        "ROE con |Γ| = 0.5535",
        "catalogo:ec:roe-gamma", {"modG": "0.5535"}, "3.48", "1e-2"),
+    _c("E-RF-04", "RF", "CIRCUITS_LAB §11.6d (red-L: 15−j10 a 50 ohm)",
+       "reactancia total de la rama serie",
+       "lc_match", {"zl": ("15", "-10"), "z0": "50", "que": "xt"},
+       "22.91 ohm", "1e-2"),
     _c("E-PW-01", "PEE", "CIRCUITS_LAB §12 (buck 12→6 V)",
        "Vo con D = 0.5",
        "catalogo:ec:buck-ccm", {"D": "0.5", "Vi": "12 V"}, "6 V"),

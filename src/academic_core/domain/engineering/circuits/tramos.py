@@ -14,7 +14,9 @@ los intentos (nunca se muestra un estado violado).
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+from decimal import Decimal
 from fractions import Fraction
+from typing import Sequence
 
 from academic_core.domain.engineering.circuit import Circuit, Component
 from academic_core.domain.engineering.circuits.contrato import EntradaInvalida
@@ -24,7 +26,10 @@ from academic_core.domain.engineering.circuits.metodo_comun import (
 from academic_core.domain.engineering.circuits.pasos import Hipotesis, Traza
 from academic_core.domain.engineering.circuits.solver import resolver_dc
 from academic_core.domain.engineering.mna.errors import UnsupportedElementError
-from academic_core.domain.engineering.units import Quantity, parse_unit
+from academic_core.domain.engineering.units import (
+    Quantity,
+    parse_unit,
+)
 
 
 class ModeloInconsistente(ValueError):
@@ -302,6 +307,131 @@ def solve_piecewise(circuito: Circuit, modelos: dict[str, ModeloDiodo],
     return SolucionTramos(estados=dict(est), solucion=sol,
                           refutados=tuple(refutados),
                           alternativas=len(resto))
+
+
+# --------------------------------------------------------------------------- #
+# La caracteristica de transferencia vo(vi): el barrido con rupturas (§4.6)
+# --------------------------------------------------------------------------- #
+
+@dataclass(frozen=True)
+class PuntoCaracteristica:
+    """Un punto de la caracteristica: la entrada, la salida y el estado."""
+
+    entrada: Decimal
+    salida: Decimal
+    corriente: Decimal
+    estados: dict = field(default_factory=dict)
+
+
+@dataclass(frozen=True)
+class Ruptura:
+    """Un punto de ruptura: donde el estado de un diodo cambia."""
+
+    valor: Decimal
+    antes: dict = field(default_factory=dict)
+    despues: dict = field(default_factory=dict)
+
+
+@dataclass(frozen=True)
+class SolucionBarrido:
+    """El barrido completo: los puntos, las rupturas y lo que se declaro."""
+
+    ref_entrada: str
+    ref_salida: str
+    puntos: tuple = ()
+    rupturas: tuple = ()
+    detalle: str = ""
+    status: str = "SOLVED"
+
+    @property
+    def intervalos(self) -> tuple:
+        """La tabla ``intervalo de vi -> estado -> vo(vi)`` (§4.6)."""
+        filas = []
+        cortes = [r.valor for r in self.rupturas]
+        for punto in self.puntos:
+            i = 0
+            while i < len(cortes) and cortes[i] <= punto.entrada:
+                i += 1
+            filas.append((punto, i))
+        return tuple(filas)
+
+
+def _con_entrada(circuito: Circuit, ref: str, valor: Decimal) -> Circuit:
+    """El mismo circuito con la fuente de entrada al valor dado.
+
+    ``valor`` va en la **unidad base** de la fuente (A, V… ✓): así el barrido
+    no depende de cómo se haya escrito el valor original ✓.
+    """
+    nuevo = Circuit(circuito.name)
+    for c in circuito.components:
+        if c.ref.upper() == ref.upper():
+            nuevo.add(Component(
+                c.ref, c.type,
+                Quantity(valor, parse_unit(c.value.unit.base))
+                if c.value is not None else None,
+                dict(c.pins), dict(c.parameters or {})))
+        else:
+            nuevo.add(c)
+    return nuevo
+
+
+def barrido_caracteristica(
+    circuito: Circuit,
+    modelos: dict,
+    ref_entrada: str,
+    ref_salida: str,
+    valores: Sequence,
+    ref_corriente: str | None = None,
+    traza=None,
+) -> SolucionBarrido:
+    """La caracteristica ``vo(vi)`` del circuito con diodos, con sus rupturas.
+
+    Para cada valor de la fuente de entrada se resuelve el **estado a tramos**
+    (:func:`solve_piecewise`) ✓ y se lee la salida ✓.  Los **puntos de
+    ruptura** —donde el estado de un diodo cambia ✓ — se localizan por
+    **biseccion** sobre el cambio de estado ✓.
+
+    Lo que el spec (§4.6, punto 7) pide es el punto de ruptura **simbolico**
+    (el valor de ``vi`` donde la condicion pasa a igualdad ✗): aquí se localiza
+    **numericamente**, con la tolerancia de la biseccion, y se declara ✓.
+    """
+    valores = [Decimal(str(v)) for v in valores]
+    if len(valores) < 2:
+        raise EntradaInvalida("el barrido necesita al menos dos valores")
+    if ref_entrada not in {c.ref.upper() for c in circuito.components}:
+        raise EntradaInvalida(f"no hay ninguna fuente {ref_entrada}")
+    puntos = []
+    for valor in valores:
+        circuito_en = _con_entrada(circuito, ref_entrada, valor)
+        estado = solve_piecewise(circuito_en, modelos, traza=traza)
+        solucion = estado.solucion
+        salida = Decimal(0)
+        corriente = Decimal(0)
+        if solucion is not None:
+            salida = solucion.tensiones.get(ref_salida, Decimal(0))
+            corriente = (solucion.corrientes.get(ref_corriente, Decimal(0))
+                         if ref_corriente else Decimal(0))
+        puntos.append(PuntoCaracteristica(valor, salida, corriente,
+                                           dict(estado.estados)))
+    rupturas = []
+    for anterior, siguiente in zip(puntos, puntos[1:]):
+        if anterior.estados == siguiente.estados:
+            continue
+        bajo, alto = anterior.entrada, siguiente.entrada
+        for _ in range(60):
+            medio = (bajo + alto) / 2
+            estado_medio = solve_piecewise(
+                _con_entrada(circuito, ref_entrada, medio), modelos, traza=traza)
+            if estado_medio.estados == anterior.estados:
+                bajo = medio
+            else:
+                alto = medio
+        rupturas.append(Ruptura((bajo + alto) / 2, dict(anterior.estados),
+                                dict(siguiente.estados)))
+    detalle = ("puntos de ruptura localizados por biseccion (el spec pide el "
+               "valor simbolico de la igualdad: no esta todavia)")
+    return SolucionBarrido(ref_entrada, ref_salida, tuple(puntos),
+                           tuple(rupturas), detalle)
 
 
 def _fmt_est(est: dict) -> str:

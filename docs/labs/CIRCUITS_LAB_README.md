@@ -14,7 +14,7 @@
 > **Rama oficial**: `claude/circuits-continuacion`  
 > **Suite de pruebas**: 1078/1078 pruebas de los 56 ficheros `tests/test_circuits*.py`
 > (dominio, aplicación y UI) en verde (100 %); con la selección amplia
-> `pytest tests/ -k circuits` son **1293/1293** (añade `test_mathlab_circuits_ci0.py`,
+> `pytest tests/ -k circuits` son **1300/1300** (añade `test_mathlab_circuits_ci0.py`,
 > semiconductores y demás),  
 > más 432/432 pruebas del motor de control CI-12 (`tests/test_f8p1_control_ci12_*.py`),
 > que con `test_f8p1_control.py` (CI-12.1) suman 483/483  
@@ -857,6 +857,19 @@ CI-12.2 (ítem del spec → implementación → supuestos → pruebas → **orá
   muestreo correlacionado certificado de F8-O (aquí no se reescribe estadística).
 - Pruebas: `tests/test_circuits_ci12_3_metrologia.py` (24) y
   `tests/test_circuits_ci12_3_metrologia_ui.py` (10).
+
+### 2.68 La característica vo(vi) con rupturas y el caso de la red-L (CI-2)
+
+- **El barrido con rupturas** (`engineering/circuits/tramos.py`): para cada valor de la fuente
+  resuelve el **estado a tramos** (el motor que ya había ✓), lee la salida y detecta los **puntos
+  de ruptura** —donde cambia el estado de un diodo ✓—, localizándolos por **bisección** ✓. Devuelve
+  la tabla `intervalo de vi → estado → vo(vi)` que pide el spec (§4.6, punto 7 ✓). Verificado: con un
+  diodo de `Vγ = 0,7 V` en paralelo con `1 kΩ`, a 2 mA sale `vo = 0,7 V` ✓ y la corriente del diodo
+  `1,3 mA` ✓; la ruptura cae en `vi = 0,7 mA` ✓ (donde su corriente cruza cero ✓). El punto de
+  ruptura se localiza **numéricamente** (el spec lo pide simbólico ✗) y se declara ✓.
+- **La adaptación con red-L, como caso de examen** (`E-RF-04` ✓): el motor `rf/matching.lc_match` ya
+  existía ✓; el caso usa el ejemplo verificado del spec (§11.6d ✓).
+- Pruebas: `tests/test_circuits_ci2_barrido.py` (7) y `tests/test_circuits_ci2_examenes.py` (4).
 
 ---
 

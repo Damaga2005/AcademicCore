@@ -1,5 +1,25 @@
 # Changelog
 
+## 2026-10-20 — CI-2 (barrido): la característica vo(vi) con rupturas y el caso de la red-L
+
+- **El barrido con rupturas** (§4.6, punto 7 ✓): `circuits/tramos.py::barrido_caracteristica` ✓ — para
+  cada valor de la fuente resuelve el **estado a tramos** (el motor que ya había ✓) y lee la salida ✓;
+  detecta los **puntos de ruptura** (donde cambia el estado de un diodo ✓) y los localiza por
+  **bisección** ✓; devuelve la tabla `intervalo de vi → estado → vo(vi)` ✓.
+  Verificado: con un diodo de `Vγ = 0,7 V` en paralelo con `1 kΩ`, a 2 mA sale `vo = 0,7 V` ✓ y
+  la corriente del diodo `1,3 mA` ✓ (exacta ✓), y la ruptura cae en `vi = 0,7 mA` ✓ — que es donde
+  su corriente cruza cero ✓.
+- **El punto de ruptura se localiza numéricamente**: el spec lo pide **simbólico** (el valor de `vi`
+  donde la condición pasa a igualdad ✗) → se declara ✓ en el propio resultado ✓.
+- **La adaptación con red-L entra como caso de examen** (`E-RF-04` ✓): el motor `rf/matching.lc_match`
+  ya existía ✓ y faltaba el caso ✓ → con el ejemplo verificado del spec (§11.6d: `15 − j10 Ω` a
+  `50 Ω` → `X_t = 22,91 Ω` ✓).
+- **La lista de casos ausentes** (`AUSENTES` ✓) se actualiza: cuatro siguen nombrados **con el
+  motivo exacto** ✓ (CI-9, CI-4/CI-7, CI-10.1 y el THD ✓) y se dice que el barrido con rupturas ya
+  existe ✓ y lo que falta es transcribir el enunciado del examen ✓ (no se inventa ✗).
+- Pruebas: `tests/test_circuits_ci2_barrido.py` (7, con oráculos a mano ✓) y los 23 casos dorados de
+  `test_circuits_ci2_examenes.py` ✓; circuitos **1300/1300**.
+
 ## 2026-10-20 — CI-2 (no lineales): el diodo entra en el MNA simbólico (camino incremental)
 
 - **El diodo entra en el camino simbólico** (límite cerrado): el MNA simbólico solo cubre
