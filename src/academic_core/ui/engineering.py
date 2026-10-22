@@ -150,6 +150,10 @@ class EngineeringPanel(QWidget):
         self.btn_heterounion.setToolTip(
             "Los saltos de banda y el potencial interno de una heterounión "
             "(regla de Anderson, §9.7)")
+        self.btn_laser = QPushButton("Láser…")
+        self.btn_laser.setToolTip(
+            "Un láser de semiconductor: la cavidad de Fabry-Pérot, la "
+            "condición de umbral, la eficiencia diferencial y la L-I (§9.7)")
         self.btn_fotodetector = QPushButton("Fotodetector…")
         self.btn_fotodetector.setToolTip(
             "Un fotodiodo PIN o APD: la responsividad, las corrientes de "
@@ -199,7 +203,7 @@ class EngineeringPanel(QWidget):
                   self.btn_etapa, self.btn_conmutacion,
                   self.btn_conmutacion_bjt, self.btn_heterounion,
                   self.btn_led, self.btn_fotodetector,
-                  self.btn_celula_solar,
+                  self.btn_celula_solar, self.btn_laser,
                   self.btn_import_spice, self.btn_oracle):
             tools.addWidget(b)
         tools.addSpacing(8)
@@ -393,6 +397,7 @@ class EngineeringPanel(QWidget):
         self.btn_led.clicked.connect(self._led)
         self.btn_fotodetector.clicked.connect(self._fotodetector)
         self.btn_celula_solar.clicked.connect(self._celula_solar)
+        self.btn_laser.clicked.connect(self._laser)
         self.btn_import_spice.clicked.connect(self._importar_spice)
         self.btn_oracle.clicked.connect(self._contrastar_ngspice)
         self.circuits.currentRowChanged.connect(lambda _i: self._select_circuit())
@@ -1115,6 +1120,50 @@ class EngineeringPanel(QWidget):
                 self.body.addWidget(self.panel)
 
         claves = ("eg_ev", "tau_r", "tau_nr", "extraccion", "i_f", "v_f", "vs")
+        valores = tuple(str(datos[clave]) for clave in claves)
+        _Panel(self, self.eng, valores).exec()
+
+    def _laser(self) -> None:
+        """Un láser: la cavidad, el umbral, la eficiencia y la L-I."""
+        from academic_core.ui.dialogs import DialogFrame, prompt_form
+        from academic_core.ui.optoelectronica import LaserPanel
+
+        datos = prompt_form(
+            self, "Láser",
+            [("n", "Índice de grupo", "3.5", "text"),
+             ("L_um", "Longitud de la cavidad", "300 um", "text"),
+             ("m", "Orden del modo", "2100", "text"),
+             ("r1", "Reflectividad del espejo 1", "0.32", "text"),
+             ("r2", "Reflectividad del espejo 2", "0.32", "text"),
+             ("alpha_i", "Pérdidas internas (cm⁻¹)", "10", "text"),
+             ("gamma", "Factor de confinamiento", "0.3", "text"),
+             ("a", "Ganancia diferencial (cm²)", "2.5e-16", "text"),
+             ("n_tr", "Densidad de transparencia (cm⁻³)", "1e18", "text"),
+             ("tau", "Tiempo de vida", "2 ns", "text"),
+             ("eta_i", "Eficiencia de inyección", "0.8", "text"),
+             ("w", "Anchura del guía", "2 um", "text"),
+             ("d", "Espesor del activo", "0.2 um", "text"),
+             ("i", "Corriente de trabajo", "100 mA", "text")],
+            context="La cavidad de Fabry-Pérot, la condición de umbral "
+                    "(ganancia = pérdidas), la eficiencia diferencial y la "
+                    "potencia de salida del láser (§9.7).",
+            primary="Calcular")
+        if datos is None:
+            return
+
+        class _Panel(DialogFrame):
+            def __init__(self, parent, servicio, valores):
+                super().__init__(
+                    parent, "Láser",
+                    context="El modo de la cavidad, el umbral, la eficiencia "
+                            "y la L-I del láser (§9.7).",
+                    primary="Cerrar", secondary=None, min_width=780)
+                self.panel = LaserPanel()
+                self.panel.fijar(servicio.laser(*valores))
+                self.body.addWidget(self.panel)
+
+        claves = ("n", "L_um", "m", "r1", "r2", "alpha_i", "gamma", "a", "n_tr",
+                  "tau", "eta_i", "w", "d", "i")
         valores = tuple(str(datos[clave]) for clave in claves)
         _Panel(self, self.eng, valores).exec()
 

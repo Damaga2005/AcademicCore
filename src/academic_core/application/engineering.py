@@ -212,6 +212,26 @@ class FotodetectorView:
 
 
 @dataclass(frozen=True)
+class LaserView:
+    """Un laser: el umbral, la pendiente y la potencia de salida."""
+
+    estado: str
+    lam_um: Decimal | None = None
+    d_lam_um: Decimal | None = None
+    alpha_m: Decimal | None = None
+    g_th: Decimal | None = None
+    n_th: Decimal | None = None
+    i_th: Decimal | None = None
+    eta_d: Decimal | None = None
+    pendiente: Decimal | None = None
+    potencia: Decimal | None = None
+    encendido: bool = False
+    pasos: tuple = ()
+    convencion: str = ""
+    motivo: str = ""
+
+
+@dataclass(frozen=True)
 class CelulaSolarView:
     """Una celula solar: la I-V, el punto de maxima potencia y el FF."""
 
@@ -1177,6 +1197,54 @@ class EngineeringService:
             i_mpp=celula.i_mpp, p_mpp=celula.p_mpp, ff=celula.ff,
             ff_green=celula.ff_green, eficiencia=celula.eficiencia,
             pasos=tuple(celula.pasos), convencion=celula.convencion)
+
+    # -- CI-9: el laser de semiconductor (9.7) --------------------------------
+    def laser(self, n: str, L_um: str, m: str, r1: str, r2: str,
+              alpha_i: str, gamma: str, a: str, n_tr: str, tau: str,
+              eta_i: str, w: str, d: str, i: str) -> LaserView:
+        """El laser: umbral, eficiencia diferencial y potencia (§9.7).
+
+        La cavidad, la anchura y el espesor van en unidades de longitud
+        (se pasan a micrometros); `alpha_i` en cm⁻¹, `a` en cm², `n_tr` en
+        cm⁻³ y `tau` en segundos, todos como numeros (declarado).
+        """
+        from academic_core.domain.engineering.circuits.contrato import (
+            EntradaInvalida,
+        )
+        from academic_core.domain.engineering.circuits.optoelectronica import (
+            solve_laser,
+        )
+        from academic_core.domain.engineering.units import parse_quantity
+        try:
+            um = Decimal(1_000_000)
+            n_val = parse_quantity(n).to_base()
+            L_val = parse_quantity(L_um).to_base() * um
+            m_val = parse_quantity(m).to_base()
+            r1_val = parse_quantity(r1).to_base()
+            r2_val = parse_quantity(r2).to_base()
+            alpha_val = parse_quantity(alpha_i).to_base()
+            gamma_val = parse_quantity(gamma).to_base()
+            a_val = parse_quantity(a).to_base()
+            n_tr_val = parse_quantity(n_tr).to_base()
+            tau_val = parse_quantity(tau).to_base()
+            eta_val = parse_quantity(eta_i).to_base()
+            w_val = parse_quantity(w).to_base() * um
+            d_val = parse_quantity(d).to_base() * um
+            i_val = parse_quantity(i).to_base()
+        except Exception as exc:  # noqa: BLE001 - la unidad se explica
+            return LaserView("INVALID_INPUT", motivo=str(exc))
+        try:
+            laser = solve_laser(n_val, L_val, m_val, r1_val, r2_val, alpha_val,
+                                gamma_val, a_val, n_tr_val, tau_val, eta_val,
+                                w_val, d_val, i_val)
+        except EntradaInvalida as exc:
+            return LaserView("INVALID_INPUT", motivo=str(exc))
+        return LaserView(
+            "SOLVED", lam_um=laser.lam_um, d_lam_um=laser.d_lam_um,
+            alpha_m=laser.alpha_m, g_th=laser.g_th, n_th=laser.n_th,
+            i_th=laser.i_th, eta_d=laser.eta_d, pendiente=laser.pendiente,
+            potencia=laser.potencia, encendido=laser.encendido,
+            pasos=tuple(laser.pasos), convencion=laser.convencion)
 
     # -- CI-9: la conmutacion del BJT (9.4) ------------------------------------
     def conmutacion_bjt(self, v_i: str, v_be_on: str, r_b: str, c_be: str,

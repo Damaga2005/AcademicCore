@@ -1,5 +1,16 @@
 # Changelog
 
+## 2026-10-22 - CI-9 (ola 9): los láseres de semiconductor
+
+- **La cavidad de Fabry-Pérot** ✓ (§9.7 ✓): los modos `λ[µm] = 2·n·L/m` ✓ (1,000 µm con `n = 3,5` ✓, `L = 300 µm` ✓ y `m = 2100` ✓) y la **separación modal** `Δλ = λ²/(2·n·L)` ✓ (0,476 nm ✓).
+- **La condición de umbral** ✓ (ganancia = pérdidas ✓): `Γ·g_th = α_i + α_m` ✓ con `α_m = ln(1/(R1·R2))/(2L)` ✓ → `g_th = 159,94 cm⁻¹` ✓ y `N_th = 1,640e18 cm⁻³` ✓.
+- **El balance de portadores** ✓ da `i_th = q·V·N_th/τ` ✓ = **15,76 mA** ✓; y el **balance de fotones** ✓ da la **eficiencia diferencial** `η_d = η_i·α_m/(α_i+α_m)` ✓ = 0,6333 ✓ y la **pendiente** `dP/dI = η_d·(hc/λ)/q` ✓ = 0,785 W/A ✓, con la **L-I** `P = dP/dI·(I − i_th)` ✓ = **66,1 mW** con 100 mA ✓ y **cero** por debajo del umbral ✓.
+- **Declarado** ✓: la solución **transitoria** de los dos balances ✗ (las oscilaciones de relajación ✓) no se integra ✗ — el motor disponible es el de circuitos ✓ y el §9.7 pide el umbral, `i_th`, la eficiencia y la cavidad ✓, que salen del régimen estacionario ✓.
+- **Unidades declaradas** ✓: la cavidad, la anchura y el espesor como longitudes ✓ (se llevan a µm ✓); `α_i` en cm⁻¹ ✓, `a` en cm² ✓, `N_tr` en cm⁻³ ✓ y `τ` en s ✓ como números ✓, porque el registro de unidades no tiene esas magnitudes ✗ (misma decisión que en la ola 8 ✓). El volumen activo sale en cm³ ✓ y `V·N` es adimensional ✓.
+- Sale en el panel `LaserPanel` ✓ (`ui/optoelectronica.py` ✓) con el botón «**Láser…**» ✓, y en el servicio (`EngineeringService.laser` ✓) sin recalcular en la UI ✓.
+- **§9.7 queda cerrado** ✓: heterouniones ✓, LED ✓ (ola 7 ✓), fotodetectores ✓ y célula solar ✓ (ola 8 ✓), láseres ✓ (esta ola ✓).
+- Pruebas: `tests/test_circuits_ci9_laser.py` (14) ✓; circuitos **1497/1497** ✓ (medido ✓).
+
 ## 2026-10-22 - CI-9 (ola 8): fotodetectores y célula solar
 
 - **El fotodetector** ✓ (§9.7 ✓): la **responsividad** `R = η·λ[µm]/1,24 A/W` ✓ (0,5485 A/W para el Si a 850 nm ✓) con la **ganancia del APD** ✓ (54,85 A/W con `M = 100` ✓), la corriente de **cortocircuito** `ISC = R·P` ✓ (0,548 mA ✓) y la de **abierto** `VOC = VT·ln(1 + IL/IS)` ✓ (0,3416 V ✓).

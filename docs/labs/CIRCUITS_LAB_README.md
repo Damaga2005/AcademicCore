@@ -12,9 +12,9 @@
 > CI-12.2 (segunda tanda, olas 21–28: linealización por jacobianos con no linealidades racionales exactas, descomposición de Kalman y acción integral por estado aumentado, formas canónicas (controlable/observable/modal), modos ocultos con detectabilidad y series de Taylor para las trascendentales, todo en la vista Control),
 > CI-5 (SPICE import/export y contraste opcional con ngspice).  
 > **Rama oficial**: `claude/circuits-continuacion`  
-> **Suite de pruebas**: 1338/1338 pruebas de los 82 ficheros `tests/test_circuits*.py`
+> **Suite de pruebas**: 1352/1352 pruebas de los 83 ficheros `tests/test_circuits*.py`
 > (dominio, aplicación y UI) en verde (100 %); con la selección amplia
-> `pytest tests/ -k circuits` son **1483/1483** (añade `test_mathlab_circuits_ci0.py`,
+> `pytest tests/ -k circuits` son **1497/1497** (añade `test_mathlab_circuits_ci0.py`,
 > semiconductores y demás),  
 > más 432/432 pruebas del motor de control CI-12 (`tests/test_f8p1_control_ci12_*.py`),
 > que con `test_f8p1_control.py` (CI-12.1) suman 483/483  
@@ -1024,6 +1024,16 @@ CI-12.2 (ítem del spec → implementación → supuestos → pruebas → **orá
 - En dos paneles nuevos (`ui/optoelectronica.py` ✓) con los botones «**Fotodetector…**» ✓ y «**Célula solar…**» ✓ del panel de ingeniería ✓.
 - Pruebas: `tests/test_circuits_ci9_fotodetectores.py` (13).
 - Queda de §9.7: los **láseres** ✓.
+
+### 2.90 Los láseres de semiconductor (CI-9, ola 9)
+
+- **La cavidad de Fabry-Pérot** ✓: los modos `λ[µm] = 2·n·L/m` ✓ (1,000 µm ✓) y la **separación modal** `Δλ = λ²/(2·n·L)` ✓ (0,476 nm ✓).
+- **La condición de umbral** ✓ (ganancia = pérdidas ✓): `Γ·g_th = α_i + α_m` ✓ con `α_m = ln(1/(R1·R2))/(2L)` ✓ → `g_th = 159,94 cm⁻¹` ✓ y `N_th = 1,64e18 cm⁻³` ✓.
+- **El balance de portadores** ✓ da `i_th = q·V·N_th/τ` ✓ = **15,76 mA** ✓; el **balance de fotones** ✓ da la **eficiencia diferencial** ✓ (0,6333 ✓) y la **pendiente** `dP/dI = η_d·(hc/λ)/q` ✓ (0,785 W/A ✓), con la **L-I** ✓ (**66,1 mW** con 100 mA ✓ y **cero** bajo el umbral ✓).
+- **Declarado** ✓: la solución **transitoria** de los balances ✗ (oscilaciones de relajación ✓) no se integra ✗ — el §9.7 pide el umbral, `i_th`, la eficiencia y la cavidad ✓, que salen del régimen estacionario ✓. Las unidades de `α_i` (cm⁻¹ ✓), `a` (cm² ✓) y `N_tr` (cm⁻³ ✓) van como números ✓ con la unidad en la etiqueta ✓ (el registro del núcleo no las tiene ✗).
+- En el panel `LaserPanel` ✓ con el botón «**Láser…**» ✓ del panel de ingeniería ✓.
+- **§9.7 queda cerrado** ✓: heterouniones ✓ y LED ✓ (ola 7 ✓), fotodetectores ✓ y célula solar ✓ (ola 8 ✓), láseres ✓ (esta ola ✓).
+- Pruebas: `tests/test_circuits_ci9_laser.py` (14).
 
 ---
 

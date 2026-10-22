@@ -28,6 +28,10 @@ from academic_core.domain.engineering.math.logarithm import make_context
 
 __all__ = [
     "CelulaSolar",
+    "Laser",
+    "modo_de_cavidad",
+    "separacion_modal",
+    "solve_laser",
     "Fotodiodo",
     "celula_solar",
     "fotodiodo",
@@ -543,3 +547,173 @@ def celula_solar(i_l: Decimal, i_s: Decimal, n: Decimal, vt: Decimal,
                        irradiancia=irradiancia, isc=isc, voc=voc,
                        v_mpp=v_mpp, i_mpp=i_mpp, p_mpp=p_mpp, ff=ff,
                        ff_green=ff_green, eficiencia=eficiencia, pasos=pasos)
+
+
+# -- CI-9 (ola 9): los laseres de semiconductor ---------------------------------
+
+
+def modo_de_cavidad(n: Decimal, L_um: Decimal, m: Decimal, ctx=None) -> Decimal:
+    r"""El modo ``m`` de una cavidad de Fabry-Perot: ``λ[µm] = 2·n·L/m`` ✓."""
+    ctx = ctx or make_context()
+    n = _positivo(n, "el indice de grupo")
+    L_um = _positivo(L_um, "la longitud de la cavidad")
+    m = _positivo(m, "el orden del modo")
+    return ctx.divide(ctx.multiply(ctx.multiply(Decimal(2), n), L_um), m)
+
+
+def separacion_modal(n: Decimal, L_um: Decimal, lam_um: Decimal,
+                     ctx=None) -> Decimal:
+    r"""La separacion entre modos: ``Δλ[µm] = λ²/(2·n·L)`` ✓."""
+    ctx = ctx or make_context()
+    n = _positivo(n, "el indice de grupo")
+    L_um = _positivo(L_um, "la longitud de la cavidad")
+    lam_um = _positivo(lam_um, "la longitud de onda")
+    return ctx.divide(ctx.multiply(lam_um, lam_um),
+                      ctx.multiply(ctx.multiply(Decimal(2), n), L_um))
+
+
+@dataclass(frozen=True)
+class Laser:
+    """Un laser de semiconductor: el umbral, la pendiente y la potencia ✓."""
+
+    n: Decimal
+    L_um: Decimal
+    m: Decimal
+    r1: Decimal
+    r2: Decimal
+    alpha_i: Decimal
+    gamma: Decimal
+    a_cm2: Decimal
+    n_tr: Decimal
+    tau_s: Decimal
+    eta_i: Decimal
+    v_cm3: Decimal
+    i: Decimal
+    lam_um: Decimal
+    d_lam_um: Decimal
+    alpha_m: Decimal
+    g_th: Decimal
+    n_th: Decimal
+    i_th: Decimal
+    eta_d: Decimal
+    pendiente: Decimal
+    potencia: Decimal
+    pasos: tuple = ()
+    convencion: str = ("ganancia = perdidas: Γ·g_th = α_i + α_m con "
+                       "α_m = ln(1/(R1·R2))/(2L); I_th = q·V·N_th/τ; "
+                       "η_d = η_i·α_m/(α_i+α_m)")
+
+    @property
+    def encendido(self) -> bool:
+        """Por debajo del umbral el laser no da luz coherente ✓."""
+        return self.i > self.i_th
+
+
+def solve_laser(n: Decimal, L_um: Decimal, m: Decimal, r1: Decimal, r2: Decimal,
+                alpha_i: Decimal, gamma: Decimal, a_cm2: Decimal,
+                n_tr: Decimal, tau_s: Decimal, eta_i: Decimal,
+                w_um: Decimal, d_um: Decimal, i: Decimal, *, ctx=None,
+                traza: Traza | None = None) -> Laser:
+    r"""El laser completo ✓ (§9.7 ✓).
+
+    El **balance de portadores** en el umbral (con la densidad de fotones
+    aun nula ✓) es
+
+    ``η_i·I/(q·V) = N/τ`` ✓ → ``I_th = q·V·N_th/τ`` ✓,
+
+    y la **condición de umbral** iguala la ganancia a las perdidas ✓:
+
+    ``Γ·g_th = α_i + α_m`` ✓ con ``α_m = ln(1/(R1·R2))/(2L)`` ✓.
+
+    El **balance de fotones** por encima del umbral da la **pendiente** ✓
+    (un foton por electron util ✓):
+
+    ``dP/dI = η_d·(hc/λ)/q`` ✓ con ``η_d = η_i·α_m/(α_i + α_m)`` ✓.
+
+    La **cavidad de Fabry-Perot** da ``λ_m = 2·n·L/m`` ✓ y
+    ``Δλ = λ²/(2·n·L)`` ✓.
+
+    Unidades: `L` y `w`/`d` en µm ✓, `a` en cm² ✓, `N_tr` en cm⁻³ ✓,
+    `alpha_i` en cm⁻¹ ✓, `tau` en s ✓ y `I` en A ✓. El volumen activo sale en
+    cm³ ✓ y `V·N` es adimensional ✓ (el numero de portadores ✓).
+    """
+    ctx = ctx or make_context()
+    n = _positivo(n, "el indice de grupo")
+    L_um = _positivo(L_um, "la longitud de la cavidad")
+    m = _positivo(m, "el orden del modo")
+    r1 = _positivo(r1, "la reflectividad del espejo 1")
+    r2 = _positivo(r2, "la reflectividad del espejo 2")
+    if r1 > 1 or r2 > 1:
+        raise EntradaInvalida(
+            f"las reflectividades son fracciones y no pasan de 1: {r1}, {r2}")
+    alpha_i = _no_negativo(alpha_i, "las perdidas internas")
+    gamma = _positivo(gamma, "el factor de confinamiento")
+    if gamma > 1:
+        raise EntradaInvalida(
+            f"el confinamiento es una fraccion y no pasa de 1: {gamma}")
+    a_cm2 = _positivo(a_cm2, "la ganancia diferencial")
+    n_tr = _no_negativo(n_tr, "la transparencia")
+    tau_s = _positivo(tau_s, "el tiempo de vida")
+    eta_i = _positivo(eta_i, "la eficiencia de inyeccion")
+    if eta_i > 1:
+        raise EntradaInvalida(
+            f"la eficiencia de inyeccion no pasa de 1: {eta_i}")
+    w_um = _positivo(w_um, "la anchura del guia")
+    d_um = _positivo(d_um, "el espesor del activo")
+    i = _no_negativo(i, "la corriente")
+
+    lam_um = modo_de_cavidad(n, L_um, m, ctx)
+    d_lam_um = separacion_modal(n, L_um, lam_um, ctx)
+    # Las perdidas del espejo van en cm⁻¹ ✓: la cavidad, en cm ✓.
+    L_cm = ctx.divide(L_um, Decimal(10_000))
+    ln_espejos = _ln(ctx.divide(Decimal(1), ctx.multiply(r1, r2)), ctx)
+    alpha_m = ctx.divide(ln_espejos, ctx.multiply(Decimal(2), L_cm))
+    g_th = ctx.divide(ctx.add(alpha_i, alpha_m), gamma)
+    n_th = ctx.add(n_tr, ctx.divide(g_th, a_cm2))
+    # El volumen activo en cm³ ✓ y el numero de portadores ✓.
+    v_cm3 = ctx.multiply(
+        ctx.multiply(ctx.divide(w_um, Decimal(10_000)),
+                     ctx.divide(d_um, Decimal(10_000))),
+        L_cm)
+    i_th = ctx.divide(
+        ctx.multiply(Q_ELECTRON, ctx.multiply(v_cm3, n_th)), tau_s)
+    eta_d = ctx.divide(ctx.multiply(eta_i, alpha_m),
+                       ctx.add(alpha_i, alpha_m))
+    # La energia del foton entre la carga ✓ es una tension ✓ (V ✓).
+    pendiente = ctx.divide(ctx.multiply(eta_d, LAMBDA_UM_EV), lam_um)
+    potencia = (ctx.multiply(pendiente, ctx.subtract(i, i_th))
+                if i > i_th else Decimal(0))
+
+    pasos = (
+        ("SOLVE", "λ = 2·n·L/m", "el modo de la cavidad ✓",
+         f"λ = {lam_um} µm"),
+        ("SOLVE", "Δλ = λ²/(2·n·L)", "la separacion entre modos ✓",
+         f"Δλ = {d_lam_um} µm"),
+        ("SOLVE", "α_m = ln(1/(R1·R2))/(2L)", "las perdidas del espejo ✓",
+         f"α_m = {alpha_m} cm⁻¹"),
+        ("SOLVE", "Γ·g_th = α_i + α_m", "la condicion de umbral ✓",
+         f"g_th = {g_th} cm⁻¹"),
+        ("SOLVE", "N_th = N_tr + g_th/a", "la densidad de umbral ✓",
+         f"N_th = {n_th} cm⁻³"),
+        ("SOLVE", "I_th = q·V·N_th/τ", "la corriente de umbral ✓",
+         f"I_th = {i_th} A"),
+        ("SOLVE", "η_d = η_i·α_m/(α_i + α_m)", "la eficiencia diferencial ✓",
+         f"η_d = {eta_d}"),
+        ("SOLVE", "dP/dI = η_d·(hc/λ)/q", "la pendiente de la L-I ✓",
+         f"dP/dI = {pendiente} W/A"),
+        ("SOLVE", "P = dP/dI·(I − I_th)", "la potencia de salida ✓",
+         f"P = {potencia} W"),
+    )
+    if traza is not None:
+        traza.anade("ASSUME", "laser de semiconductor con ganancia lineal",
+                    "g = a·(N − N_tr) ✓ y un solo modo ✓; por debajo del "
+                    "umbral no hay emision estimulada ✓",
+                    comprobacion=f"a = {a_cm2} cm²")
+        for tipo, titulo, enunciado, comprobacion in pasos:
+            traza.anade(tipo, titulo, enunciado, comprobacion=comprobacion)
+    return Laser(n=n, L_um=L_um, m=m, r1=r1, r2=r2, alpha_i=alpha_i,
+                 gamma=gamma, a_cm2=a_cm2, n_tr=n_tr, tau_s=tau_s,
+                 eta_i=eta_i, v_cm3=v_cm3, i=i, lam_um=lam_um,
+                 d_lam_um=d_lam_um, alpha_m=alpha_m, g_th=g_th, n_th=n_th,
+                 i_th=i_th, eta_d=eta_d, pendiente=pendiente,
+                 potencia=potencia, pasos=pasos)

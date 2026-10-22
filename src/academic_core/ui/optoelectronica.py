@@ -169,3 +169,38 @@ class CelulaSolarPanel(_PanelTabla):
         self.etiqueta.setText(
             getattr(vista, "convencion", "") or
             "I(V) = IL − IS·(exp(V/(n·VT)) − 1); MPP por bisección")
+
+
+class LaserPanel(_PanelTabla):
+    """El laser: el modo, el umbral, la eficiencia y la potencia ✓."""
+
+    COLUMNAS = ("Magnitud", "Valor", "De donde sale")
+
+    def __init__(self, parent=None):
+        super().__init__("Láser", self.COLUMNAS, parent)
+
+    def fijar(self, vista) -> None:
+        if getattr(vista, "estado", "SOLVED") != "SOLVED":
+            self._vacia(vista)
+            return
+        filas = (
+            ("Modo de la cavidad", vista.lam_um, "λ = 2·n·L/m  [µm]"),
+            ("Separación entre modos", vista.d_lam_um, "Δλ = λ²/(2·n·L)  [µm]"),
+            ("Pérdidas del espejo", vista.alpha_m,
+             "α_m = ln(1/(R1·R2))/(2L)  [cm⁻¹]"),
+            ("Ganancia de umbral", vista.g_th, "Γ·g_th = α_i + α_m  [cm⁻¹]"),
+            ("Densidad de umbral", vista.n_th,
+             "N_th = N_tr + g_th/a  [cm⁻³]"),
+            ("Corriente de umbral", vista.i_th, "I_th = q·V·N_th/τ  [A]"),
+            ("Eficiencia diferencial", vista.eta_d,
+             "η_d = η_i·α_m/(α_i + α_m)"),
+            ("Pendiente de la L-I", vista.pendiente,
+             "dP/dI = η_d·(hc/λ)/q  [W/A]"),
+            ("Potencia de salida", vista.potencia, "P = dP/dI·(I − I_th)  [W]"),
+        )
+        self._llena(filas)
+        estado = "por encima del umbral" if getattr(vista, "encendido", False) \
+            else "por debajo del umbral (sin emisión estimulada)"
+        self.etiqueta.setText(
+            (getattr(vista, "convencion", "") or
+             "ganancia = pérdidas; I_th = q·V·N_th/τ") + " · " + estado)
