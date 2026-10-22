@@ -113,3 +113,59 @@ class LedPanel(_PanelTabla):
         self.etiqueta.setText(
             getattr(vista, "convencion", "") or
             "λ[µm] = 1,24/Eg[eV]; η_int = τ_nr/(τ_r + τ_nr)")
+
+
+
+class FotodetectorPanel(_PanelTabla):
+    """El fotodetector: la responsividad, ISC/VOC y el ruido ✓."""
+
+    COLUMNAS = ("Magnitud", "Valor", "De donde sale")
+
+    def __init__(self, parent=None):
+        super().__init__("Fotodetector", self.COLUMNAS, parent)
+
+    def fijar(self, vista) -> None:
+        if getattr(vista, "estado", "SOLVED") != "SOLVED":
+            self._vacia(vista)
+            return
+        filas = (
+            ("Responsividad", vista.responsividad, "R = η·λ/1,24  [A/W]"),
+            ("Corriente de cortocircuito", vista.isc, "ISC = R·P  [A]"),
+            ("Tensión de abierto", vista.voc, "VOC = VT·ln(1 + IL/IS)  [V]"),
+            ("Ruido shot", vista.i_shot, "i_n = √(2·q·I·B)  [A]"),
+            ("Ruido térmico", vista.i_thermal, "i_n = √(4·k·T·B/R)  [A]"),
+            ("NEP", vista.nep, "NEP = i_n/R  [W/√Hz]"),
+        )
+        self._llena(filas)
+        self.etiqueta.setText(
+            getattr(vista, "convencion", "") or
+            "R = η·λ/1,24 A/W; ISC = R·P; VOC = VT·ln(1 + IL/IS)")
+
+
+class CelulaSolarPanel(_PanelTabla):
+    """La celula solar: la I-V, el MPP, el factor de forma y el η ✓."""
+
+    COLUMNAS = ("Magnitud", "Valor", "De donde sale")
+
+    def __init__(self, parent=None):
+        super().__init__("Célula solar", self.COLUMNAS, parent)
+
+    def fijar(self, vista) -> None:
+        if getattr(vista, "estado", "SOLVED") != "SOLVED":
+            self._vacia(vista)
+            return
+        filas = (
+            ("Corriente de cortocircuito", vista.isc, "ISC = IL"),
+            ("Tensión de abierto", vista.voc, "VOC = n·VT·ln(1 + IL/IS)"),
+            ("Tensión del MPP", vista.v_mpp, "dP/dV = 0, por bisección"),
+            ("Corriente del MPP", vista.i_mpp, "I(V_mpp)"),
+            ("Potencia máxima", vista.p_mpp, "P_mpp = V_mpp·I_mpp"),
+            ("Factor de forma", vista.ff, "FF = P_mpp/(ISC·VOC)"),
+            ("FF por Green (segundo camino)", vista.ff_green,
+             "(v_oc − ln(v_oc+0,72))/(v_oc+1)"),
+            ("Rendimiento", vista.eficiencia, "η = P_mpp/(irradiancia·area)"),
+        )
+        self._llena(filas)
+        self.etiqueta.setText(
+            getattr(vista, "convencion", "") or
+            "I(V) = IL − IS·(exp(V/(n·VT)) − 1); MPP por bisección")

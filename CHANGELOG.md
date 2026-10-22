@@ -1,5 +1,17 @@
 # Changelog
 
+## 2026-10-22 - CI-9 (ola 8): fotodetectores y célula solar
+
+- **El fotodetector** ✓ (§9.7 ✓): la **responsividad** `R = η·λ[µm]/1,24 A/W` ✓ (0,5485 A/W para el Si a 850 nm ✓) con la **ganancia del APD** ✓ (54,85 A/W con `M = 100` ✓), la corriente de **cortocircuito** `ISC = R·P` ✓ (0,548 mA ✓) y la de **abierto** `VOC = VT·ln(1 + IL/IS)` ✓ (0,3416 V ✓).
+- **El ruido, con las constantes exactas** ✓: *shot* `raiz(2·q·I·B)` ✓ (**5,66e-10 A** con 1 µA y 1 MHz ✓) y **térmico** `raiz(4·k·T·B/R)` ✓ (**4,07e-9 A** con 1 kΩ ✓) — los dos oráculos del libro ✓ —, y el **NEP** `i_n/R` ✓ (1,03e-12 W/√Hz ✓) con el ruido referido a 1 Hz ✓.
+- **La célula solar** ✓: la I-V del diodo ✓, el **punto de máxima potencia** por **bisección exacta** de `dP/dV = 0` ✓ (ecuación trascendente ✗: sin forma cerrada ✓), el **factor de forma** ✓ (0,7866 ✓) y el **rendimiento** ✓ (13,65 % con 100 mW/cm² y 1 cm² ✓).
+- **El FF tiene dos caminos** ✓ (§4.12 ✓): el MPP por bisección ✓ y la fórmula de **Green** ✓ coinciden al **9,5e-5** ✓; y la prueba comprueba que la potencia del MPP **supera a sus vecinos** ✓ (no se queda en un borde ✓).
+- **Sin coma flotante** ✗: la bisección y la I-V van en `Decimal` con la exponencial **certificada** de `control.response` ✓ (la misma de la ola 6 ✓).
+- **Lo declarado**: la **corriente de oscuridad** es la `IS` que entra ✓ (dato del fabricante ✓); la **superficie** y la **irradiancia** van como números ✓ (cm² ✓ y mW/cm² ✓) porque el registro de unidades no tiene esas dimensiones ✗ y no se le inventan ✗; sin `Rs`/`Rsh` ✗ y con el `VT` de 300 K ✓.
+- Sale en dos paneles nuevos (`ui/optoelectronica.py` ✓) con los botones «**Fotodetector…**» ✓ y «**Célula solar…**» ✓, y en el servicio (`fotodetector` ✓ / `celula_solar` ✓) sin recalcular en la UI ✓.
+- Pruebas: `tests/test_circuits_ci9_fotodetectores.py` (13) ✓; circuitos **1483/1483** ✓ (medido ✓).
+- Queda de §9.7: los **láseres** ✓ (ola siguiente ✓).
+
 ## 2026-10-22 - CI-9 (ola 7): materiales optoelectrónicos y LED
 
 - **La heterounión** ✓ (§9.7 ✓): los saltos de banda por la **regla de Anderson** ✓ (`ΔEc = |χ1 − χ2|` ✓, `ΔEv = |(χ1+Eg1) − (χ2+Eg2)|` ✓) y el **potencial interno** `q·Vbi = Eg1 − (χ1−χ2) − δ1 − δ2` ✓, que en la homounión se reduce a `Eg − δ1 − δ2` ✓. AlGaAs/GaAs: 0,33 eV ✓, 0,044 eV ✓ y 1,728 V ✓.

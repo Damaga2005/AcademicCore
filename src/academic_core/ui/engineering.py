@@ -150,6 +150,14 @@ class EngineeringPanel(QWidget):
         self.btn_heterounion.setToolTip(
             "Los saltos de banda y el potencial interno de una heterounión "
             "(regla de Anderson, §9.7)")
+        self.btn_fotodetector = QPushButton("Fotodetector…")
+        self.btn_fotodetector.setToolTip(
+            "Un fotodiodo PIN o APD: la responsividad, las corrientes de "
+            "cortocircuito y abierto, el ruido y el NEP (§9.7)")
+        self.btn_celula_solar = QPushButton("Célula solar…")
+        self.btn_celula_solar.setToolTip(
+            "La célula solar: la I-V, el punto de máxima potencia, el "
+            "factor de forma y el rendimiento (§9.7)")
         self.btn_led = QPushButton("LED…")
         self.btn_led.setToolTip(
             "El LED: el color que da su gap, las eficiencias cuánticas, la "
@@ -190,7 +198,8 @@ class EngineeringPanel(QWidget):
                   self.btn_mason, self.btn_hipotesis, self.btn_punto_q,
                   self.btn_etapa, self.btn_conmutacion,
                   self.btn_conmutacion_bjt, self.btn_heterounion,
-                  self.btn_led,
+                  self.btn_led, self.btn_fotodetector,
+                  self.btn_celula_solar,
                   self.btn_import_spice, self.btn_oracle):
             tools.addWidget(b)
         tools.addSpacing(8)
@@ -382,6 +391,8 @@ class EngineeringPanel(QWidget):
         self.btn_conmutacion_bjt.clicked.connect(self._conmutacion_bjt)
         self.btn_heterounion.clicked.connect(self._heterounion)
         self.btn_led.clicked.connect(self._led)
+        self.btn_fotodetector.clicked.connect(self._fotodetector)
+        self.btn_celula_solar.clicked.connect(self._celula_solar)
         self.btn_import_spice.clicked.connect(self._importar_spice)
         self.btn_oracle.clicked.connect(self._contrastar_ngspice)
         self.circuits.currentRowChanged.connect(lambda _i: self._select_circuit())
@@ -1104,6 +1115,77 @@ class EngineeringPanel(QWidget):
                 self.body.addWidget(self.panel)
 
         claves = ("eg_ev", "tau_r", "tau_nr", "extraccion", "i_f", "v_f", "vs")
+        valores = tuple(str(datos[clave]) for clave in claves)
+        _Panel(self, self.eng, valores).exec()
+
+    def _fotodetector(self) -> None:
+        """Un fotodiodo: la responsividad, ISC/VOC, el ruido y el NEP."""
+        from academic_core.ui.dialogs import DialogFrame, prompt_form
+        from academic_core.ui.optoelectronica import FotodetectorPanel
+
+        datos = prompt_form(
+            self, "Fotodetector",
+            [("eta", "Eficiencia cuántica (0 a 1)", "0.8", "text"),
+             ("lam", "Longitud de onda", "850 nm", "text"),
+             ("p_opt", "Potencia óptica incidente", "1 mW", "text"),
+             ("i_s", "Corriente de saturación (oscuridad)", "1 nA", "text"),
+             ("n", "Factor de idealidad", "1", "text"),
+             ("t", "Temperatura", "300 K", "text"),
+             ("r_carga", "Resistencia de carga", "1 kohm", "text"),
+             ("b", "Ancho de banda", "1 MHz", "text")],
+            context="La responsividad, las corrientes de cortocircuito y "
+                    "abierto, el ruido shot y térmico y el NEP del "
+                    "fotodiodo (§9.7).",
+            primary="Calcular")
+        if datos is None:
+            return
+
+        class _Panel(DialogFrame):
+            def __init__(self, parent, servicio, valores):
+                super().__init__(
+                    parent, "Fotodetector",
+                    context="La responsividad, las dos corrientes, el ruido y "
+                            "el NEP (§9.7).",
+                    primary="Cerrar", secondary=None, min_width=760)
+                self.panel = FotodetectorPanel()
+                self.panel.fijar(servicio.fotodetector(*valores))
+                self.body.addWidget(self.panel)
+
+        claves = ("eta", "lam", "p_opt", "i_s", "n", "t", "r_carga", "b")
+        valores = tuple(str(datos[clave]) for clave in claves)
+        _Panel(self, self.eng, valores).exec()
+
+    def _celula_solar(self) -> None:
+        """La célula solar: la I-V, el MPP, el factor de forma y el η."""
+        from academic_core.ui.dialogs import DialogFrame, prompt_form
+        from academic_core.ui.optoelectronica import CelulaSolarPanel
+
+        datos = prompt_form(
+            self, "Célula solar",
+            [("i_l", "Corriente de iluminación", "30 mA", "text"),
+             ("i_s", "Corriente de saturación", "1 nA", "text"),
+             ("n", "Factor de idealidad", "1.3", "text"),
+             ("area", "Superficie (cm²)", "1", "text"),
+             ("irradiancia", "Irradiancia (mW/cm²)", "100", "text")],
+            context="La I-V de la célula, su punto de máxima potencia, el "
+                    "factor de forma (con Green como segundo camino) y el "
+                    "rendimiento (§9.7).",
+            primary="Calcular")
+        if datos is None:
+            return
+
+        class _Panel(DialogFrame):
+            def __init__(self, parent, servicio, valores):
+                super().__init__(
+                    parent, "Célula solar",
+                    context="La I-V, el MPP, el factor de forma y el "
+                            "rendimiento (§9.7).",
+                    primary="Cerrar", secondary=None, min_width=760)
+                self.panel = CelulaSolarPanel()
+                self.panel.fijar(servicio.celula_solar(*valores))
+                self.body.addWidget(self.panel)
+
+        claves = ("i_l", "i_s", "n", "area", "irradiancia")
         valores = tuple(str(datos[clave]) for clave in claves)
         _Panel(self, self.eng, valores).exec()
 

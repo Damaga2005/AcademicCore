@@ -27,6 +27,14 @@ from academic_core.domain.engineering.circuits.pasos import Traza
 from academic_core.domain.engineering.math.logarithm import make_context
 
 __all__ = [
+    "CelulaSolar",
+    "Fotodiodo",
+    "celula_solar",
+    "fotodiodo",
+    "nep",
+    "responsividad",
+    "ruido_shot",
+    "ruido_termico",
     "C_LUZ",
     "H_PLANCK",
     "K_BOLTZMANN",
@@ -272,3 +280,266 @@ def voltaje_termico(temperatura: Decimal = Decimal(300), ctx=None) -> Decimal:
     ctx = ctx or make_context()
     temperatura = _positivo(temperatura, "la temperatura")
     return ctx.divide(ctx.multiply(K_BOLTZMANN, temperatura), Q_ELECTRON)
+
+
+# -- CI-9 (ola 8): fotodetectores y celula solar ------------------------------
+
+
+def _ln(valor: Decimal, ctx) -> Decimal:
+    r"""El logaritmo natural con el contexto exacto ✓ (`ln = log10·ln10` ✓)."""
+    from academic_core.domain.engineering.math.logarithm import (
+        decimal_ln10,
+        decimal_log10,
+    )
+
+    return ctx.multiply(decimal_log10(valor, ctx), decimal_ln10(ctx))
+
+
+def _exp(valor: Decimal, ctx) -> Decimal:
+    r"""La exponencial certificada de `control.response` ✓ (sin motor nuevo ✓)."""
+    from academic_core.domain.engineering.control.response import decimal_exp
+
+    return decimal_exp(valor, ctx)
+
+
+def responsividad(eta: Decimal, lam_um: Decimal, ganancia: Decimal = Decimal(1),
+                  ctx=None) -> Decimal:
+    r"""La responsividad del fotodiodo: ``R = η·λ[µm]/1,24 A/W`` ✓.
+
+    Es ``η·q·λ/(h·c)`` ✓ con las constantes exactas ✓ (el `1,24` del libro ✓
+    es `LAMBDA_UM_EV` ✓). La **ganancia** `M` es la del APD ✓ (`M = 1` en un
+    PIN ✓).
+    """
+    ctx = ctx or make_context()
+    eta = _no_negativo(eta, "la eficiencia cuantica")
+    if eta > 1:
+        raise EntradaInvalida(
+            f"la eficiencia cuantica no puede pasar de 1: {eta}")
+    lam_um = _positivo(lam_um, "la longitud de onda")
+    ganancia = _positivo(ganancia, "la ganancia del APD")
+    return ctx.divide(ctx.multiply(ctx.multiply(eta, lam_um), ganancia),
+                      LAMBDA_UM_EV)
+
+
+@dataclass(frozen=True)
+class Fotodiodo:
+    """Un fotodiodo: la responsividad, la corriente y las dos tensiones ✓."""
+
+    eta: Decimal
+    lam_um: Decimal
+    ganancia: Decimal
+    responsividad: Decimal
+    p_opt: Decimal
+    i_s: Decimal
+    vt: Decimal
+    i_l: Decimal
+    isc: Decimal
+    voc: Decimal
+    pasos: tuple = ()
+    convencion: str = ("R = η·λ/1,24 A/W; ISC = R·P; VOC = VT·ln(1 + IL/IS)")
+
+
+def fotodiodo(eta: Decimal, lam_um: Decimal, p_opt: Decimal, i_s: Decimal,
+              vt: Decimal, *, ganancia: Decimal = Decimal(1), ctx=None,
+              traza: Traza | None = None) -> Fotodiodo:
+    r"""El fotodiodo en **cortocircuito** y en **abierto** ✓.
+
+    - ``R = η·λ[µm]/1,24`` ✓ (A/W ✓) — con la ganancia del APD si la hay ✓,
+    - ``ISC = R·P`` ✓ (la corriente de cortocircuito ✓),
+    - ``VOC = VT·ln(1 + IL/IS)`` ✓ (la de abierto ✓, con `IS` la saturacion
+      del diodo ✓ y `VT = n·k·T/q` ✓).
+
+    La **corriente de oscuridad** no se inventa ✗: es la `i_s` que entra ✓ (se
+    declara ✓), y con ella y el ancho de banda salen el ruido *shot* y el
+    termico ✓ (`ruido_shot` ✓ / `ruido_termico` ✓).
+    """
+    ctx = ctx or make_context()
+    lam_um = _positivo(lam_um, "la longitud de onda")
+    p_opt = _no_negativo(p_opt, "la potencia optica")
+    i_s = _positivo(i_s, "la corriente de saturacion")
+    vt = _positivo(vt, "el voltaje termico")
+    r = responsividad(eta, lam_um, ganancia, ctx)
+    i_l = ctx.multiply(r, p_opt)
+    isc = i_l
+    voc = ctx.multiply(vt, _ln(ctx.add(Decimal(1), ctx.divide(i_l, i_s)), ctx))
+
+    pasos = (
+        ("SOLVE", "R = η·λ/1,24", "la responsividad del fotodiodo ✓",
+         f"R = {r} A/W"),
+        ("SOLVE", "ISC = R·P", "la corriente de cortocircuito ✓",
+         f"ISC = {isc} A"),
+        ("SOLVE", "VOC = VT·ln(1 + IL/IS)", "la tension de abierto ✓",
+         f"VOC = {voc} V"),
+    )
+    if traza is not None:
+        traza.anade("ASSUME", "fotodiodo con la corriente de oscuridad dada",
+                    "la saturacion `IS` del diodo es la corriente de "
+                    "oscuridad declarada ✓",
+                    comprobacion=f"IS = {i_s} A")
+        for tipo, titulo, enunciado, comprobacion in pasos:
+            traza.anade(tipo, titulo, enunciado, comprobacion=comprobacion)
+    return Fotodiodo(eta=eta, lam_um=lam_um, ganancia=ganancia, responsividad=r,
+                     p_opt=p_opt, i_s=i_s, vt=vt, i_l=i_l, isc=isc, voc=voc,
+                     pasos=pasos)
+
+
+def ruido_shot(corriente: Decimal, ancho_de_banda: Decimal, ctx=None) -> Decimal:
+    r"""El ruido *shot*: ``i_n = raiz(2·q·I·B)`` ✓ (A ✓, valor eficaz ✓)."""
+    ctx = ctx or make_context()
+    corriente = _positivo(corriente, "la corriente")
+    ancho_de_banda = _positivo(ancho_de_banda, "el ancho de banda")
+    dos_q_i_b = ctx.multiply(ctx.multiply(Decimal(2), Q_ELECTRON),
+                             ctx.multiply(corriente, ancho_de_banda))
+    return ctx.sqrt(dos_q_i_b)
+
+
+def ruido_termico(resistencia: Decimal, ancho_de_banda: Decimal,
+                  temperatura: Decimal = Decimal(300), ctx=None) -> Decimal:
+    r"""El ruido termico de la carga: ``i_n = raiz(4·k·T·B/R)`` ✓ (A ✓)."""
+    ctx = ctx or make_context()
+    resistencia = _positivo(resistencia, "la resistencia")
+    ancho_de_banda = _positivo(ancho_de_banda, "el ancho de banda")
+    temperatura = _positivo(temperatura, "la temperatura")
+    cuatro_k_t_b = ctx.multiply(
+        ctx.multiply(Decimal(4), K_BOLTZMANN),
+        ctx.multiply(temperatura, ancho_de_banda))
+    return ctx.sqrt(ctx.divide(cuatro_k_t_b, resistencia))
+
+
+def nep(responsividad_: Decimal, corriente_de_ruido: Decimal,
+        ancho_de_banda: Decimal, ctx=None) -> Decimal:
+    r"""La potencia equivalente de ruido: ``NEP = i_n/R`` ✓ (W/raiz(Hz) ✓).
+
+    El ruido se mide en un ancho de banda de **1 Hz** ✓ (la convencion del
+    NEP ✓): con `i_n` a ese ancho ✓, `NEP = i_n/R` ✓.
+    """
+    ctx = ctx or make_context()
+    responsividad_ = _positivo(responsividad_, "la responsividad")
+    corriente_de_ruido = _positivo(corriente_de_ruido, "la corriente de ruido")
+    ancho_de_banda = _positivo(ancho_de_banda, "el ancho de banda")
+    # i_n ya viene con el ancho de banda pedido ✓: se lleva a 1 Hz ✓.
+    return ctx.divide(corriente_de_ruido,
+                      ctx.multiply(responsividad_,
+                                   ctx.sqrt(ancho_de_banda)))
+
+
+@dataclass(frozen=True)
+class CelulaSolar:
+    """Una celula solar: la I-V, el punto de maxima potencia y el rendimiento ✓."""
+
+    i_l: Decimal
+    i_s: Decimal
+    n: Decimal
+    vt: Decimal
+    area_cm2: Decimal
+    irradiancia: Decimal        # mW/cm²
+    isc: Decimal
+    voc: Decimal
+    v_mpp: Decimal
+    i_mpp: Decimal
+    p_mpp: Decimal
+    ff: Decimal
+    ff_green: Decimal
+    eficiencia: Decimal
+    pasos: tuple = ()
+    convencion: str = ("I(V) = IL − IS·(exp(V/(n·VT)) − 1); MPP por bisección "
+                       "de dP/dV = 0; FF = P_mpp/(ISC·VOC) y la formula de "
+                       "Green como segundo camino")
+
+
+def _corriente_de_la_celula(v: Decimal, i_l: Decimal, i_s: Decimal,
+                            nvt: Decimal, ctx) -> Decimal:
+    """La I-V exacta de la celula ✓: `I(V) = IL − IS·(exp(V/nVT) − 1)` ✓."""
+    exponente = _exp(ctx.divide(v, nvt), ctx)
+    return ctx.subtract(i_l, ctx.multiply(i_s, ctx.subtract(exponente, Decimal(1))))
+
+
+def celula_solar(i_l: Decimal, i_s: Decimal, n: Decimal, vt: Decimal,
+                 area_cm2: Decimal, irradiancia: Decimal, *, ctx=None,
+                 traza: Traza | None = None) -> CelulaSolar:
+    r"""La celula solar completa ✓ (§9.7 ✓).
+
+    - ``ISC = IL`` ✓ y ``VOC = n·VT·ln(1 + IL/IS)`` ✓,
+    - el **punto de maxima potencia** por **biseccion exacta** de
+      ``dP/dV = I + V·dI/dV = 0`` ✓ entre 0 y `VOC` ✓ (aritmetica `Decimal`
+      ✓, sin coma flotante ✗; tolerancia declarada ✓),
+    - ``FF = P_mpp/(ISC·VOC)`` ✓ y ``η = P_mpp/P_in`` ✓, con
+      ``P_in = irradiancia·area`` ✓ (mW/cm² × cm² ✓),
+    - el **segundo camino** es la formula de **Green** ✓
+      ``FF ≈ (v_oc − ln(v_oc + 0,72))/(v_oc + 1)`` ✓ con
+      ``v_oc = VOC/(n·VT)`` ✓ — una comprobacion independiente del MPP ✓.
+    """
+    ctx = ctx or make_context()
+    i_l = _positivo(i_l, "la corriente de iluminacion")
+    i_s = _positivo(i_s, "la corriente de saturacion")
+    n = _positivo(n, "el factor de idealidad")
+    vt = _positivo(vt, "el voltaje termico")
+    area_cm2 = _positivo(area_cm2, "la superficie")
+    irradiancia = _positivo(irradiancia, "la irradiancia")
+    nvt = ctx.multiply(n, vt)
+
+    isc = i_l
+    voc = ctx.multiply(nvt, _ln(ctx.add(Decimal(1), ctx.divide(i_l, i_s)), ctx))
+
+    def pendiente(v: Decimal) -> Decimal:
+        # dP/dV = I + V·dI/dV ✓ con dI/dV = −IS/nVT·exp(V/nVT) ✓.
+        exponente = _exp(ctx.divide(v, nvt), ctx)
+        di_dv = ctx.divide(ctx.multiply(i_s, exponente), nvt)
+        di_dv = ctx.subtract(Decimal(0), di_dv)
+        return ctx.add(_corriente_de_la_celula(v, i_l, i_s, nvt, ctx),
+                       ctx.multiply(v, di_dv))
+
+    # La derivada de la potencia es positiva en 0 ✓ y negativa en VOC ✓: la
+    # raiz esta dentro y la biseccion no puede escaparse ✓.
+    bajo = Decimal(0)
+    alto = voc
+    for _ in range(200):
+        medio = ctx.divide(ctx.add(bajo, alto), Decimal(2))
+        if pendiente(medio) > 0:
+            bajo = medio
+        else:
+            alto = medio
+        if ctx.subtract(alto, bajo) <= ctx.multiply(alto, Decimal("1e-30")):
+            break
+    v_mpp = ctx.divide(ctx.add(bajo, alto), Decimal(2))
+    i_mpp = _corriente_de_la_celula(v_mpp, i_l, i_s, nvt, ctx)
+    p_mpp = ctx.multiply(v_mpp, i_mpp)
+
+    ff = ctx.divide(p_mpp, ctx.multiply(isc, voc))
+    p_in = ctx.multiply(ctx.multiply(irradiancia, Decimal("1e-3")), area_cm2)
+    eficiencia = ctx.divide(p_mpp, p_in)
+
+    v_oc_norm = ctx.divide(voc, nvt)
+    ff_green = ctx.divide(
+        ctx.subtract(v_oc_norm,
+                     _ln(ctx.add(v_oc_norm, Decimal("0.72")), ctx)),
+        ctx.add(v_oc_norm, Decimal(1)))
+
+    pasos = (
+        ("SOLVE", "ISC = IL", "la corriente de cortocircuito ✓",
+         f"ISC = {isc} A"),
+        ("SOLVE", "VOC = n·VT·ln(1 + IL/IS)", "la tension de abierto ✓",
+         f"VOC = {voc} V"),
+        ("SOLVE", "dP/dV = I + V·dI/dV = 0", "el punto de maxima potencia ✓",
+         f"V_mpp = {v_mpp} V, I_mpp = {i_mpp} A"),
+        ("SOLVE", "P_mpp = V_mpp·I_mpp", "la potencia maxima ✓",
+         f"P_mpp = {p_mpp} W"),
+        ("SOLVE", "FF = P_mpp/(ISC·VOC)", "el factor de forma ✓",
+         f"FF = {ff}"),
+        ("SOLVE", "η = P_mpp/(irradiancia·area)", "el rendimiento ✓",
+         f"η = {eficiencia}"),
+        ("VERIFY", "Green: FF = (v_oc − ln(v_oc+0,72))/(v_oc+1)",
+         "el segundo camino del factor de forma ✓",
+         f"FF_green = {ff_green}"),
+    )
+    if traza is not None:
+        traza.anade("ASSUME", "una celula solar de una sola union",
+                    "la I-V del diodo con la corriente de iluminacion en "
+                    "paralelo ✓ (sin resistencias parásitas ✓)",
+                    comprobacion=f"n = {n}")
+        for tipo, titulo, enunciado, comprobacion in pasos:
+            traza.anade(tipo, titulo, enunciado, comprobacion=comprobacion)
+    return CelulaSolar(i_l=i_l, i_s=i_s, n=n, vt=vt, area_cm2=area_cm2,
+                       irradiancia=irradiancia, isc=isc, voc=voc,
+                       v_mpp=v_mpp, i_mpp=i_mpp, p_mpp=p_mpp, ff=ff,
+                       ff_green=ff_green, eficiencia=eficiencia, pasos=pasos)

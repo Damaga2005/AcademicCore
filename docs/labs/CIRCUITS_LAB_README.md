@@ -12,9 +12,9 @@
 > CI-12.2 (segunda tanda, olas 21–28: linealización por jacobianos con no linealidades racionales exactas, descomposición de Kalman y acción integral por estado aumentado, formas canónicas (controlable/observable/modal), modos ocultos con detectabilidad y series de Taylor para las trascendentales, todo en la vista Control),
 > CI-5 (SPICE import/export y contraste opcional con ngspice).  
 > **Rama oficial**: `claude/circuits-continuacion`  
-> **Suite de pruebas**: 1325/1325 pruebas de los 81 ficheros `tests/test_circuits*.py`
+> **Suite de pruebas**: 1338/1338 pruebas de los 82 ficheros `tests/test_circuits*.py`
 > (dominio, aplicación y UI) en verde (100 %); con la selección amplia
-> `pytest tests/ -k circuits` son **1470/1470** (añade `test_mathlab_circuits_ci0.py`,
+> `pytest tests/ -k circuits` son **1483/1483** (añade `test_mathlab_circuits_ci0.py`,
 > semiconductores y demás),  
 > más 432/432 pruebas del motor de control CI-12 (`tests/test_f8p1_control_ci12_*.py`),
 > que con `test_f8p1_control.py` (CI-12.1) suman 483/483  
@@ -1013,6 +1013,17 @@ CI-12.2 (ítem del spec → implementación → supuestos → pruebas → **orá
 - En dos paneles nuevos (`ui/optoelectronica.py` ✓) con los botones «**Heterounión…**» ✓ y «**LED…**» ✓ del panel de ingeniería ✓; el servicio aplana las dos vistas ✓ (`heterounion` ✓ / `led` ✓) y la UI no recalcula ✓.
 - Pruebas: `tests/test_circuits_ci9_optoelectronica.py` (17).
 - Quedan de §9.7: los **fotodetectores** y la **célula solar** ✓, y los **láseres** ✓.
+
+### 2.89 Fotodetectores y célula solar (CI-9, ola 8)
+
+- **El fotodetector** (§9.7 ✓): la **responsividad** `R = η·λ[µm]/1,24 A/W` ✓ (0,5485 A/W para el Si a 850 nm ✓) con la **ganancia del APD** ✓ (`M = 100` → 54,85 A/W ✓), la corriente de **cortocircuito** `ISC = R·P` ✓ (0,548 mA con 1 mW ✓) y la de **abierto** `VOC = VT·ln(1 + IL/IS)` ✓ (0,3416 V ✓).
+- **El ruido con las constantes exactas** ✓: *shot* `raiz(2·q·I·B)` ✓ = **5,66e-10 A** (1 µA, 1 MHz ✓) y **térmico** `raiz(4·k·T·B/R)` ✓ = **4,07e-9 A** (1 kΩ, 300 K ✓) — los oráculos del libro ✓ —, y el **NEP** `i_n/R` ✓ = 1,03e-12 W/√Hz ✓ (ruido referido a 1 Hz ✓).
+- **La célula solar** ✓: la I-V del diodo ✓, el **MPP** por **bisección exacta** de `dP/dV = 0` ✓ (trascendente ✗ → numérico declarado ✓, 200 iteraciones ✓, tolerancia 1e-30 ✓, **sin `float`** ✗), el **factor de forma** ✓ (0,7866 ✓) y el **rendimiento** ✓ (13,65 % con 1 cm² y 100 mW/cm² ✓).
+- **Dos caminos para el FF** ✓ (§4.12 ✓): el MPP por bisección ✓ y la fórmula de **Green** ✓ `(v_oc − ln(v_oc+0,72))/(v_oc+1)` ✓ coinciden al **9,5e-5** ✓; además la prueba comprueba que `P(V_mpp)` **supera a sus dos vecinos** ✓.
+- **Lo declarado** ✓: la **corriente de oscuridad** es la `IS` que entra ✓ (dato del fabricante ✓); la **superficie** y la **irradiancia** van como números ✓ (cm² ✓, mW/cm² ✓) porque el registro de unidades no tiene esas dimensiones ✗ y no se le añaden ✗; sin `Rs`/`Rsh` ✗ y con `VT` de 300 K ✓.
+- En dos paneles nuevos (`ui/optoelectronica.py` ✓) con los botones «**Fotodetector…**» ✓ y «**Célula solar…**» ✓ del panel de ingeniería ✓.
+- Pruebas: `tests/test_circuits_ci9_fotodetectores.py` (13).
+- Queda de §9.7: los **láseres** ✓.
 
 ---
 

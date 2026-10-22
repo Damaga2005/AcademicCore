@@ -196,6 +196,40 @@ class LedView:
 
 
 @dataclass(frozen=True)
+class FotodetectorView:
+    """Un fotodetector: la responsividad, las dos corrientes y el ruido."""
+
+    estado: str
+    responsividad: Decimal | None = None
+    isc: Decimal | None = None
+    voc: Decimal | None = None
+    i_shot: Decimal | None = None
+    i_thermal: Decimal | None = None
+    nep: Decimal | None = None
+    pasos: tuple = ()
+    convencion: str = ""
+    motivo: str = ""
+
+
+@dataclass(frozen=True)
+class CelulaSolarView:
+    """Una celula solar: la I-V, el punto de maxima potencia y el FF."""
+
+    estado: str
+    isc: Decimal | None = None
+    voc: Decimal | None = None
+    v_mpp: Decimal | None = None
+    i_mpp: Decimal | None = None
+    p_mpp: Decimal | None = None
+    ff: Decimal | None = None
+    ff_green: Decimal | None = None
+    eficiencia: Decimal | None = None
+    pasos: tuple = ()
+    convencion: str = ""
+    motivo: str = ""
+
+
+@dataclass(frozen=True)
 class ConmutacionBJTView:
     """El encendido y el apagado de un BJT por control de carga ✓."""
 
@@ -1065,6 +1099,84 @@ class EngineeringService:
             eta_ext=led.eta_ext, potencia=led.potencia,
             r_limitadora=led.r_limitadora, pasos=tuple(led.pasos),
             convencion=led.convencion)
+
+    # -- CI-9: el fotodetector y la celula solar (9.7) -------------------------
+    def fotodetector(self, eta: str, lam: str, p_opt: str, i_s: str,
+                     n: str = "1", t: str = "300 K", r_carga: str = "1 kohm",
+                     b: str = "1 MHz") -> FotodetectorView:
+        """La responsividad, ISC/VOC, el ruido y el NEP (§9.7)."""
+        from academic_core.domain.engineering.circuits.contrato import (
+            EntradaInvalida,
+        )
+        from academic_core.domain.engineering.circuits.optoelectronica import (
+            fotodiodo,
+            nep as nep_del_dominio,
+            ruido_shot,
+            ruido_termico,
+            voltaje_termico,
+        )
+        from academic_core.domain.engineering.units import parse_quantity
+        try:
+            eta_val = parse_quantity(eta).to_base()
+            lam_val = parse_quantity(lam).to_base() * Decimal(1_000_000)
+            p_val = parse_quantity(p_opt).to_base()
+            i_s_val = parse_quantity(i_s).to_base()
+            n_val = parse_quantity(n).to_base()
+            t_val = parse_quantity(t).to_base()
+            r_val = parse_quantity(r_carga).to_base()
+            b_val = parse_quantity(b).to_base()
+        except Exception as exc:  # noqa: BLE001 - la unidad se explica
+            return FotodetectorView("INVALID_INPUT", motivo=str(exc))
+        try:
+            vt = voltaje_termico(t_val)
+            foto = fotodiodo(eta_val, lam_val, p_val, i_s_val,
+                             n_val * vt)
+            shot = ruido_shot(foto.i_l, b_val)
+            termico = ruido_termico(r_val, b_val, t_val)
+            ruido = shot + termico
+            nepp = nep_del_dominio(foto.responsividad, ruido, b_val)
+        except EntradaInvalida as exc:
+            return FotodetectorView("INVALID_INPUT", motivo=str(exc))
+        return FotodetectorView(
+            "SOLVED", responsividad=foto.responsividad, isc=foto.isc, voc=foto.voc,
+            i_shot=shot, i_thermal=termico, nep=nepp,
+            pasos=tuple(foto.pasos), convencion=foto.convencion)
+
+    def celula_solar(self, i_l: str, i_s: str, n: str, area: str,
+                     irradiancia: str) -> CelulaSolarView:
+        """La celula solar: ISC/VOC, el MPP, el factor de forma y el η.
+
+        El voltaje termico es el de 300 K (declarado). La superficie va como
+        **numero en cm²** y la irradiancia como **numero en mW/cm²**: el
+        registro de unidades no tiene superficie ni densidad de potencia ✓
+        (se declara ✓, no se inventa una unidad ✗).
+        """
+        from academic_core.domain.engineering.circuits.contrato import (
+            EntradaInvalida,
+        )
+        from academic_core.domain.engineering.circuits.optoelectronica import (
+            celula_solar as celula_del_dominio,
+            voltaje_termico,
+        )
+        from academic_core.domain.engineering.units import parse_quantity
+        try:
+            i_l_val = parse_quantity(i_l).to_base()
+            i_s_val = parse_quantity(i_s).to_base()
+            n_val = parse_quantity(n).to_base()
+            area_val = parse_quantity(area).to_base()
+            irr_val = parse_quantity(irradiancia).to_base()
+        except Exception as exc:  # noqa: BLE001 - la unidad se explica
+            return CelulaSolarView("INVALID_INPUT", motivo=str(exc))
+        try:
+            celula = celula_del_dominio(i_l_val, i_s_val, n_val,
+                                        voltaje_termico(), area_val, irr_val)
+        except EntradaInvalida as exc:
+            return CelulaSolarView("INVALID_INPUT", motivo=str(exc))
+        return CelulaSolarView(
+            "SOLVED", isc=celula.isc, voc=celula.voc, v_mpp=celula.v_mpp,
+            i_mpp=celula.i_mpp, p_mpp=celula.p_mpp, ff=celula.ff,
+            ff_green=celula.ff_green, eficiencia=celula.eficiencia,
+            pasos=tuple(celula.pasos), convencion=celula.convencion)
 
     # -- CI-9: la conmutacion del BJT (9.4) ------------------------------------
     def conmutacion_bjt(self, v_i: str, v_be_on: str, r_b: str, c_be: str,
