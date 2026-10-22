@@ -12,9 +12,9 @@
 > CI-12.2 (segunda tanda, olas 21–28: linealización por jacobianos con no linealidades racionales exactas, descomposición de Kalman y acción integral por estado aumentado, formas canónicas (controlable/observable/modal), modos ocultos con detectabilidad y series de Taylor para las trascendentales, todo en la vista Control),
 > CI-5 (SPICE import/export y contraste opcional con ngspice).  
 > **Rama oficial**: `claude/circuits-continuacion`  
-> **Suite de pruebas**: 1078/1078 pruebas de los 56 ficheros `tests/test_circuits*.py`
+> **Suite de pruebas**: 1308/1308 pruebas de los 80 ficheros `tests/test_circuits*.py`
 > (dominio, aplicación y UI) en verde (100 %); con la selección amplia
-> `pytest tests/ -k circuits` son **1441/1441** (añade `test_mathlab_circuits_ci0.py`,
+> `pytest tests/ -k circuits` son **1453/1453** (añade `test_mathlab_circuits_ci0.py`,
 > semiconductores y demás),  
 > más 432/432 pruebas del motor de control CI-12 (`tests/test_f8p1_control_ci12_*.py`),
 > que con `test_f8p1_control.py` (CI-12.1) suman 483/483  
@@ -993,6 +993,15 @@ CI-12.2 (ítem del spec → implementación → supuestos → pruebas → **orá
 - **El segundo camino es el motor de transitorios certificado** ✓ (`mna/transient.py` ✓): la ecuación de control de carga *es* la de un condensador con una fuente de corriente ✓ → el motor la resuelve sin saber nada de diodos ✓. El `t_s` del motor difiere del exacto en **3,1e-15 s** ✓ y la desviación máxima de la carga es **2,5e-7** ✓.
 - **Verificado contra el libro** ✓: 13,86 ns de almacenamiento ✓ y 346,6 ps de caída ✓ con `I_F = I_R = 1 mA`, `τ_F = 20 ns`, `R = 50 Ω` y `C_j = 10 pF` ✓.
 - Pruebas: `tests/test_circuits_ci9_conmutacion.py` (13).
+
+### 2.87 Los tiempos de conmutación del BJT (CI-9, ola 6)
+
+- **Los cuatro tiempos del §9.4.1** ✓ (`circuits/control_carga.py` ✓, ampliado ✓): el **retardo** `t_d = R_B·C_be·ln[V_I/(V_I − V_BE(on))]` ✓, la **subida** `t_r` ✓, el **almacenamiento** `t_s` ✓ y la **caída** `t_f` ✓ — todos de la **misma** ecuación de carga de base ✓: `dQ_B/dt = i_B − Q_B/τ_B` ✓ con `i_C = Q_B/τ_F` ✓ y `τ_B = β·τ_F` ✓.
+- **Verificado contra el libro** ✓: 15,08 ns ✓, 0,843 ns ✓, 5,978 ns ✓ y 0,854 ns ✓ con `V_I = 5 V`, `V_BE(on) = 0,7 V`, `R_B = 1 kΩ`, `C_be = 100 pF`, `I_B1 = I_B2 = 1 mA`, `I_CS = 10 mA`, `β = 100` y `τ_F = 100 ps` ✓. La carga sobrante (`Q_x = 9 pC` ✓) es la que hace que el **almacenamiento** domine ✓.
+- **El segundo camino es el motor de transitorios** ✓, en **tres corridas continuas** ✓ (una por fase ✓). Desviación máxima de los cuatro tiempos: **8,0e-6** ✓. Un escalón a mitad de corrida dejaba `t_s` un 1,2 % corto ✗ y alinearlo en la rejilla lo empeoraba (2,5 % ✗, el motor lo aplica en el paso anterior ✗) → tres corridas continuas ✓.
+- **Convenciones declaradas** ✓ (las del libro ✓): subida del **10 % al 90 %** ✓ y caída del **90 % al 10 %** ✓ de la corriente de colector ✓; la subida se cuenta desde el corte ✓ y el almacenamiento y la caída desde el apagado ✓ (cada fase con su propio instante ✓).
+- En el panel `ui/conmutacion_bjt.py` ✓ (nuevo ✓), con el botón «**Conmutación BJT…**» ✓: los cuatro tiempos ✓, las constantes de la carga ✓ y la carga de base **paso a paso** ✓ (14 puntos ✓).
+- Pruebas: `tests/test_circuits_ci9_conmutacion_bjt.py` (12).
 
 ---
 

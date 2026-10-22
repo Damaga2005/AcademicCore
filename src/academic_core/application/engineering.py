@@ -166,6 +166,26 @@ class ConmutacionView:
 
 
 @dataclass(frozen=True)
+class ConmutacionBJTView:
+    """El encendido y el apagado de un BJT por control de carga ✓."""
+
+    estado: str                        # SOLVED | INVALID_INPUT
+    td: Decimal | None = None          # el tiempo de retardo ✓
+    tr: Decimal | None = None          # el de subida ✓
+    ts: Decimal | None = None          # el de almacenamiento ✓
+    tf: Decimal | None = None          # el de caida ✓
+    tau_b: Decimal | None = None
+    q_sat: Decimal | None = None
+    q_x: Decimal | None = None
+    pasos: tuple = ()                  # (fase, t, q, i_c) ✓
+    verificacion: str = ""
+    desviacion: Decimal | None = None
+    convencion_subida: str = ""
+    convencion_caida: str = ""
+    motivo: str = ""
+
+
+@dataclass(frozen=True)
 class PuntoQView:
     """El punto de trabajo y los parametros incrementales, en cadenas planas ✓."""
 
@@ -953,6 +973,51 @@ class EngineeringService:
             desviacion=(verificacion.desviacion_maxima if verificacion
                         else None),
             convencion=solucion.convencion,
+        )
+
+    # -- CI-9: la conmutacion del BJT (9.4) ------------------------------------
+    def conmutacion_bjt(self, v_i: str, v_be_on: str, r_b: str, c_be: str,
+                        i_b1: str, i_b2: str, i_cs: str, beta: str,
+                        tau_f: str) -> ConmutacionBJTView:
+        """Los cuatro tiempos del BJT por control de carga ✓ (§9.4.1 ✓).
+
+        Da el retardo ✓, la subida ✓, el almacenamiento ✓ y la caida ✓,
+        la carga de base de cada fase ✓ y la verificacion por el motor de
+        transitorios ✓ (el segundo camino ✓).
+        """
+        from academic_core.domain.engineering.circuits.contrato import (
+            EntradaInvalida,
+        )
+        from academic_core.domain.engineering.circuits.control_carga import (
+            solve_conmutacion_bjt,
+        )
+        from academic_core.domain.engineering.units import parse_quantity
+        try:
+            valores = [parse_quantity(v).to_base()
+                       for v in (v_i, v_be_on, r_b, c_be, i_b1, i_b2, i_cs,
+                                 beta, tau_f)]
+        except Exception as exc:  # noqa: BLE001 — la unidad se explica
+            return ConmutacionBJTView("INVALID_INPUT", motivo=str(exc))
+        try:
+            solucion = solve_conmutacion_bjt(*valores)
+        except EntradaInvalida as exc:
+            return ConmutacionBJTView("INVALID_INPUT", motivo=str(exc))
+        verificacion = solucion.verificacion
+        return ConmutacionBJTView(
+            "SOLVED",
+            td=solucion.td,
+            tr=solucion.tr,
+            ts=solucion.ts,
+            tf=solucion.tf,
+            tau_b=solucion.tau_b,
+            q_sat=solucion.q_sat,
+            q_x=solucion.q_x,
+            pasos=tuple((p.fase, p.t, p.q, p.i_c) for p in solucion.pasos),
+            verificacion=(verificacion.estado if verificacion else ""),
+            desviacion=(verificacion.desviacion_maxima if verificacion
+                        else None),
+            convencion_subida=solucion.convencion_subida,
+            convencion_caida=solucion.convencion_caida,
         )
 
     # -- CI-9: la etapa con transistor y su respuesta (9.7) ----------------------

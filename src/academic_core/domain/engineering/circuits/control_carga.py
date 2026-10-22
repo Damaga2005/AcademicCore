@@ -81,6 +81,16 @@ def _ln(x: Decimal, ctx) -> Decimal:
     return ctx.multiply(decimal_log10(x, ctx), decimal_ln10(ctx))
 
 
+def _exp(valor: Decimal, ctx) -> Decimal:
+    """La exponencial Decimal **certificada** ✓ (`control.response` ✓).
+
+    Se reutiliza el motor del laboratorio ✓ (nada de coma flotante ✓).
+    """
+    from academic_core.domain.engineering.control.response import decimal_exp
+
+    return decimal_exp(valor, ctx)
+
+
 def tiempo_de_almacenamiento(i_f: Decimal, i_r: Decimal, tau_f: Decimal,
                               ctx=None) -> Decimal:
     """El tiempo de almacenamiento ``t_s = τ_F·ln(1 + I_F/I_R)`` ✓.
@@ -401,8 +411,522 @@ def solve_conmutacion(i_f: Decimal, i_r: Decimal, tau_f: Decimal, r: Decimal,
     return conmutacion
 
 
+# ---------------------------------------------------------------------------
+# CI-9 (ola 6): la conmutacion del BJT (§9.4.1)
+# ---------------------------------------------------------------------------
+#
+# El BJT se enciende y se apaga con la misma ecuacion, sobre la carga de
+# base ✓:
+#
+#     dQ_B/dt = i_B − Q_B/τ_B          i_C = Q_B/τ_F          τ_B = β·τ_F
+#
+# De ahi salen los cuatro tiempos que pide el §9.4.1 ✓ (con td aparte, que
+# es la carga de la capacidad de entrada ✓).
+
+#: la convencion del tiempo de subida (declarada, §14.1.2 ✓)
+CONVENCION_SUBIDA = "10 %-90 % de la corriente de colector"
+#: la convencion del tiempo de caida del BJT (declarada ✓)
+CONVENCION_CAIDA_BJT = "90 %-10 % de la corriente de colector"
+
+#: los dos niveles de la convencion (10 % y 90 % ✓, 0,1 y 0,9 ✓)
+_NIVEL_BAJO = Decimal("0.1")
+_NIVEL_ALTO = Decimal("0.9")
+
+
+def tau_de_base(beta: Decimal, tau_f: Decimal, ctx=None) -> Decimal:
+    """La constante de tiempo de la base ``τ_B = β·τ_F`` ✓."""
+    ctx = ctx or make_context()
+    beta = _positivo(beta, "la ganancia")
+    tau_f = _positivo(tau_f, "el tiempo de transito")
+    return ctx.multiply(beta, tau_f)
+
+
+def tiempo_de_retardo(v_i: Decimal, v_be_on: Decimal, r_b: Decimal,
+                      c_be: Decimal, ctx=None) -> Decimal:
+    """El tiempo de retardo ``t_d = R_B·C_be·ln[V_I/(V_I − V_BE(on))]`` ✓.
+
+    Es lo que tarda la capacidad de entrada en cargarse hasta la tension de
+    conduccion ✓ (hasta entonces el transistor no conduce ✓).
+    """
+    ctx = ctx or make_context()
+    v_i = _positivo(v_i, "la tension de entrada")
+    v_be_on = _positivo(v_be_on, "la tension de conduccion")
+    r_b = _positivo(r_b, "la resistencia de base")
+    c_be = _positivo(c_be, "la capacidad de entrada")
+    if v_i <= v_be_on:
+        raise EntradaInvalida(
+            "la tension de entrada debe superar la de conduccion: sin eso el "
+            "transistor no enciende nunca")
+    return ctx.multiply(
+        ctx.multiply(r_b, c_be),
+        _ln(ctx.divide(v_i, ctx.subtract(v_i, v_be_on)), ctx))
+
+
+def tiempo_de_subida(i_b1: Decimal, i_cs: Decimal, beta: Decimal,
+                     tau_f: Decimal, ctx=None) -> Decimal:
+    """El tiempo de subida ``t_r = τ_B·ln[(β·I_B1 − 0,1·I_CS)/(β·I_B1 − 0,9·I_CS)]`` ✓.
+
+    Es el tramo en que la corriente de colector va del 10 % al 90 % de la de
+    saturacion ✓ (convencion declarada ✓); la carga de base sube con la
+    corriente de base ✓.
+    """
+    ctx = ctx or make_context()
+    i_b1 = _positivo(i_b1, "la corriente de base de encendido")
+    i_cs = _positivo(i_cs, "la corriente de colector de saturacion")
+    beta = _positivo(beta, "la ganancia")
+    tau_f = _positivo(tau_f, "el tiempo de transito")
+    tau_b = ctx.multiply(beta, tau_f)
+    margen = ctx.multiply(beta, i_b1)
+    alto = ctx.multiply(_NIVEL_ALTO, i_cs)
+    if margen <= alto:
+        raise EntradaInvalida(
+            "con esa corriente de base el transistor no llega al 90 % de la "
+            "corriente de saturacion: no hay tiempo de subida que dar")
+    return ctx.multiply(
+        tau_b,
+        _ln(ctx.divide(ctx.subtract(margen, ctx.multiply(_NIVEL_BAJO, i_cs)),
+                       ctx.subtract(margen, alto)), ctx))
+
+
+def tiempo_de_almacenamiento_bjt(i_b1: Decimal, i_b2: Decimal, i_cs: Decimal,
+                                 beta: Decimal, tau_f: Decimal,
+                                 ctx=None) -> Decimal:
+    """El tiempo de almacenamiento ``t_s = τ_B·ln[(I_B1 + I_B2)/(I_CS/β + I_B2)]`` ✓.
+
+    Es lo que tarda la carga **sobrante** de la base (la que la saturacion
+    habia acumulado ✓) en vaciarse hasta dejar el transistor justo en el
+    borde de la saturacion ✓: mientras dura, el colector sigue en ``I_CS`` ✓.
+    """
+    ctx = ctx or make_context()
+    i_b1 = _positivo(i_b1, "la corriente de base de encendido")
+    i_b2 = _positivo(i_b2, "la corriente de base de apagado")
+    i_cs = _positivo(i_cs, "la corriente de colector de saturacion")
+    beta = _positivo(beta, "la ganancia")
+    tau_f = _positivo(tau_f, "el tiempo de transito")
+    tau_b = ctx.multiply(beta, tau_f)
+    justo = ctx.divide(i_cs, beta)
+    if i_b1 <= justo:
+        raise EntradaInvalida(
+            "con esa corriente de base el transistor no esta saturado: no hay "
+            "carga sobrante que vaciar")
+    return ctx.multiply(
+        tau_b,
+        _ln(ctx.divide(ctx.add(i_b1, i_b2), ctx.add(justo, i_b2)), ctx))
+
+
+def tiempo_de_caida_bjt(i_b2: Decimal, i_cs: Decimal, beta: Decimal,
+                        tau_f: Decimal, ctx=None) -> Decimal:
+    """El tiempo de caida ``t_f = τ_B·ln[(I_CS/β + I_B2)/(0,1·I_CS/β + I_B2)]`` ✓.
+
+    Es el tramo final: la corriente de colector baja del 90 % al 10 % de la de
+    saturacion ✓ (convencion declarada ✓).
+    """
+    ctx = ctx or make_context()
+    i_b2 = _positivo(i_b2, "la corriente de base de apagado")
+    i_cs = _positivo(i_cs, "la corriente de colector de saturacion")
+    beta = _positivo(beta, "la ganancia")
+    tau_f = _positivo(tau_f, "el tiempo de transito")
+    tau_b = ctx.multiply(beta, tau_f)
+    justo = ctx.divide(i_cs, beta)
+    return ctx.multiply(
+        tau_b,
+        _ln(ctx.divide(ctx.add(justo, i_b2),
+                       ctx.add(ctx.multiply(_NIVEL_BAJO, justo), i_b2)), ctx))
+
+
+@dataclass(frozen=True)
+class PasoBJT:
+    """Un punto de la conmutacion del BJT ✓ (la carga de base y el colector ✓)."""
+
+    fase: str
+    t: Decimal
+    q: Decimal
+    i_c: Decimal
+
+
+@dataclass(frozen=True)
+class VerificacionBJT:
+    """El segundo camino del BJT: el motor de transitorios ✓."""
+
+    metodo: str
+    td: Decimal | None
+    tr: Decimal | None
+    ts: Decimal | None
+    tf: Decimal | None
+    desviacion_maxima: Decimal
+    muestras: int
+    estado: str = "verificado"
+
+
+@dataclass(frozen=True)
+class ConmutacionBJT:
+    """El encendido y el apagado de un BJT por control de carga ✓ (§9.4.1 ✓)."""
+
+    v_i: Decimal
+    r_b: Decimal
+    c_be: Decimal
+    v_be_on: Decimal
+    i_b1: Decimal
+    i_b2: Decimal
+    i_cs: Decimal
+    beta: Decimal
+    tau_f: Decimal
+    tau_b: Decimal
+    q_sat: Decimal      # la carga de base justo en el borde de la saturacion ✓
+    q_on: Decimal       # la carga de base en regimen (saturado ✓)
+    q_x: Decimal        # la carga sobrante ✓
+    td: Decimal
+    tr: Decimal
+    ts: Decimal
+    tf: Decimal
+    t_10: Decimal       # el cruce del 10 % en la subida ✓
+    t_90: Decimal       # el cruce del 90 % en la subida ✓
+    t_encendido: Decimal    # td + tr ✓
+    t_apagado: Decimal      # ts + tf ✓
+    pasos: tuple = ()
+    verificacion: VerificacionBJT | None = None
+    convencion_subida: str = CONVENCION_SUBIDA
+    convencion_caida: str = CONVENCION_CAIDA_BJT
+
+
+def circuito_de_carga_de_base(i_b: Decimal, tau_b: Decimal, q_ref: Decimal,
+                              v_ini: Decimal, ctx=None) -> Circuit:
+    """El circuito equivalente de la carga de base ✓ (el segundo camino ✓).
+
+    ``dQ_B/dt = i_B − Q_B/τ_B`` es la de un condensador con una resistencia
+    en paralelo y una fuente de corriente constante ✓. La carga se representa
+    como tension ✓ (``C0 = Q_ref`` F ✓), la resistencia vale ``τ_B/C0`` Ω ✓ y
+    la tension inicial dice la carga de partida ✓ (0 para la subida ✓, 1 V
+    para el apagado desde el regimen ✓): asi las magnitudes son de orden uno ✓
+    y el motor no trabaja con numeros de 1e-12 ✓.
+    """
+    ctx = ctx or make_context()
+    c = Circuit("carga-base")
+    c.add(Component("C1", "C", Quantity(q_ref, parse_unit("F")),
+                    {"1": "qb", "2": "0"},
+                    {"ic": Quantity(v_ini, parse_unit("V"))}))
+    c.add(Component("R1", "R",
+                    Quantity(ctx.divide(tau_b, q_ref), parse_unit("ohm")),
+                    {"1": "qb", "2": "0"}))
+    c.add(Component("I1", "I", Quantity(i_b, parse_unit("A")),
+                    {"+": "qb", "-": "0"}))
+    return c
+
+
+def circuito_de_retardo(v_i: Decimal, r_b: Decimal, c_be: Decimal) -> Circuit:
+    """El RC del encendido: ``C_be`` se carga por ``R_B`` hasta ``V_BE(on)`` ✓.
+
+    El escalon empieza en ``t = 0`` ✓ (sobre la rejilla del motor ✓), que es
+    el unico instante en que el escalon no desplaza lo que se mide ✓.
+    """
+    c = Circuit("retardo")
+    c.add(Component("V1", "V", Quantity(Decimal(0), parse_unit("V")),
+                    {"+": "s", "-": "0"},
+                    {"wave": {
+                        "type": "step",
+                        "v1": Quantity(Decimal(0), parse_unit("V")),
+                        "v2": Quantity(v_i, parse_unit("V")),
+                        "t0": Decimal(0),
+                    }}))
+    c.add(Component("R1", "R", Quantity(r_b, parse_unit("ohm")),
+                    {"1": "s", "2": "vb"}))
+    c.add(Component("C1", "C", Quantity(c_be, parse_unit("F")),
+                    {"1": "vb", "2": "0"},
+                    {"ic": Quantity(Decimal(0), parse_unit("V"))}))
+    return c
+
+
+def _paso_fijo(tstop: Decimal, ctx):
+    """La configuracion del motor a paso fijo ✓ (la de verificacion ✓)."""
+    from academic_core.domain.engineering.mna.transient import TransientConfig
+
+    h = ctx.divide(tstop, Decimal(400))
+    return TransientConfig(method="TR", tstop=tstop, h_init=h, h_min=h, h_max=h,
+                           reltol=Decimal("1e-9"), abstol=Decimal("1e-12"),
+                           adaptive=False)
+
+
+def _cruces(tiempos, valores, objetivo: Decimal) -> list:
+    """Todos los instantes en que la trayectoria cruza ``objetivo`` ✓."""
+    salida = []
+    anterior = None
+    for t, v in zip(tiempos, valores):
+        if anterior is not None:
+            t0, v0 = anterior
+            if v0 != v and (v0 - objetivo) * (v - objetivo) <= 0:
+                salida.append(t0 + (t - t0) * (v0 - objetivo) / (v0 - v))
+        anterior = (t, v)
+    return salida
+
+
+def _verifica_retardo(conmutacion: "ConmutacionBJT", ctx):
+    """El ``t_d`` del motor: el RC de entrada cargando hasta ``V_BE(on)`` ✓."""
+    from academic_core.domain.engineering.mna.transient import (
+        TransientStatus,
+        solve_transient,
+    )
+
+    tau = ctx.multiply(conmutacion.r_b, conmutacion.c_be)
+    tstop = _tstop_limpio(ctx.multiply(tau, Decimal("0.6")))
+    try:
+        resultado = solve_transient(
+            circuito_de_retardo(conmutacion.v_i, conmutacion.r_b,
+                                conmutacion.c_be),
+            _paso_fijo(tstop, ctx))
+    except Exception:  # noqa: BLE001 — el motor explica su error
+        return None, 0, "sin verificar: el motor no pudo resolver el retardo"
+    if resultado.status != TransientStatus.COMPLETED:
+        return None, 0, f"sin verificar: {resultado.status.value}"
+    traj = resultado.node_trajectory("vb")
+    if not traj:
+        return None, 0, "sin verificar: sin tension en la base"
+    cruces = _cruces(resultado.times, traj, conmutacion.v_be_on)
+    if not cruces:
+        return None, len(traj), "sin verificar: no se encontro el cruce"
+    return cruces[0], len(traj), ""
+
+
+def _verifica_subida(conmutacion: "ConmutacionBJT", ctx):
+    """El ``t_r`` del motor: la carga de base subiendo con ``I_B1`` ✓."""
+    from academic_core.domain.engineering.mna.transient import (
+        TransientStatus,
+        solve_transient,
+    )
+
+    q_ref = conmutacion.q_on
+    tstop = _tstop_limpio(ctx.multiply(conmutacion.t_90, Decimal("1.4")))
+    try:
+        resultado = solve_transient(
+            circuito_de_carga_de_base(conmutacion.i_b1, conmutacion.tau_b,
+                                      q_ref, Decimal(0), ctx),
+            _paso_fijo(tstop, ctx))
+    except Exception:  # noqa: BLE001 — el motor explica su error
+        return None, 0, "sin verificar: el motor no pudo resolver la subida"
+    if resultado.status != TransientStatus.COMPLETED:
+        return None, 0, f"sin verificar: {resultado.status.value}"
+    traj = resultado.node_trajectory("qb")
+    if not traj:
+        return None, 0, "sin verificar: sin tension en la carga"
+    cargas = [ctx.multiply(q_ref, v) for v in traj]
+    bajos = _cruces(resultado.times, cargas,
+                    ctx.multiply(_NIVEL_BAJO, conmutacion.q_sat))
+    altos = _cruces(resultado.times, cargas,
+                    ctx.multiply(_NIVEL_ALTO, conmutacion.q_sat))
+    if not bajos or not altos:
+        return None, len(traj), "sin verificar: faltan cruces de la subida"
+    return altos[0] - bajos[0], len(traj), ""
+
+
+def _verifica_apagado(conmutacion: "ConmutacionBJT", ctx):
+    """El ``t_s`` y el ``t_f`` del motor: la carga vaciandose con ``−I_B2`` ✓."""
+    from academic_core.domain.engineering.mna.transient import (
+        TransientStatus,
+        solve_transient,
+    )
+
+    q_ref = conmutacion.q_on
+    total = ctx.add(conmutacion.ts, conmutacion.tf)
+    tstop = _tstop_limpio(ctx.multiply(total, Decimal("1.4")))
+    try:
+        resultado = solve_transient(
+            circuito_de_carga_de_base(-conmutacion.i_b2, conmutacion.tau_b,
+                                      q_ref, Decimal(1), ctx),
+            _paso_fijo(tstop, ctx))
+    except Exception:  # noqa: BLE001 — el motor explica su error
+        return None, None, 0, "sin verificar: el motor no pudo resolver el apagado"
+    if resultado.status != TransientStatus.COMPLETED:
+        return None, None, 0, f"sin verificar: {resultado.status.value}"
+    traj = resultado.node_trajectory("qb")
+    if not traj:
+        return None, None, 0, "sin verificar: sin tension en la carga"
+    cargas = [ctx.multiply(q_ref, v) for v in traj]
+    saturados = _cruces(resultado.times, cargas, conmutacion.q_sat)
+    bajos = _cruces(resultado.times, cargas,
+                    ctx.multiply(_NIVEL_BAJO, conmutacion.q_sat))
+    if not saturados or not bajos:
+        return None, None, len(traj), "sin verificar: faltan cruces del apagado"
+    return saturados[0], bajos[0] - saturados[0], len(traj), ""
+
+
+def _verifica_bjt(conmutacion: "ConmutacionBJT", ctx) -> "VerificacionBJT":
+    """El segundo camino del BJT: tres corridas continuas del motor ✓.
+
+    Cada fase arranca de su condicion inicial ✓ (el corte para la subida ✓,
+    el regimen para el apagado ✓): sin escalones a mitad de corrida ✓, que el
+    metodo TR arranca con un error de un paso ✓ (se midio ✓).
+    """
+    td, muestras_r, aviso_r = _verifica_retardo(conmutacion, ctx)
+    tr, muestras_s, aviso_s = _verifica_subida(conmutacion, ctx)
+    ts, tf, muestras_a, aviso_a = _verifica_apagado(conmutacion, ctx)
+    aviso = aviso_r or aviso_s or aviso_a
+    muestras = muestras_r + muestras_s + muestras_a
+    if aviso:
+        return VerificacionBJT("TR", td, tr, ts, tf, Decimal(0), muestras,
+                               estado=aviso)
+    desvio = Decimal(0)
+    for medido, exacto in ((td, conmutacion.td), (tr, conmutacion.tr),
+                           (ts, conmutacion.ts), (tf, conmutacion.tf)):
+        if medido is None or exacto == 0:
+            continue
+        relativo = ctx.divide(ctx.abs(ctx.subtract(medido, exacto)), exacto)
+        if relativo > desvio:
+            desvio = relativo
+    return VerificacionBJT("TR", td, tr, ts, tf, desvio, muestras)
+
+
+def solve_conmutacion_bjt(v_i: Decimal, v_be_on: Decimal, r_b: Decimal,
+                          c_be: Decimal, i_b1: Decimal, i_b2: Decimal,
+                          i_cs: Decimal, beta: Decimal, tau_f: Decimal, *,
+                          n_pasos: int = 4, ctx=None, traza: Traza | None = None,
+                          verificar: bool = True) -> ConmutacionBJT:
+    """El encendido y el apagado de un BJT por control de carga ✓ (§9.4.1 ✓).
+
+    Da los cuatro tiempos del spec ✓ (``t_d``, ``t_r``, ``t_s``, ``t_f`` ✓), la
+    carga de base de cada fase ✓ **paso a paso** ✓ y la verificacion por el
+    motor de transitorios ✓ (el segundo camino ✓).
+    """
+    ctx = ctx or make_context()
+    v_i = _positivo(v_i, "la tension de entrada")
+    v_be_on = _positivo(v_be_on, "la tension de conduccion")
+    r_b = _positivo(r_b, "la resistencia de base")
+    c_be = _positivo(c_be, "la capacidad de entrada")
+    i_b1 = _positivo(i_b1, "la corriente de base de encendido")
+    i_b2 = _positivo(i_b2, "la corriente de base de apagado")
+    i_cs = _positivo(i_cs, "la corriente de colector de saturacion")
+    beta = _positivo(beta, "la ganancia")
+    tau_f = _positivo(tau_f, "el tiempo de transito")
+    if n_pasos < 2:
+        raise EntradaInvalida("se piden al menos dos pasos por fase")
+
+    tau_b = ctx.multiply(beta, tau_f)
+    q_sat = ctx.multiply(tau_f, i_cs)
+    q_on = ctx.multiply(tau_b, i_b1)
+    q_x = ctx.subtract(q_on, q_sat)
+    td = tiempo_de_retardo(v_i, v_be_on, r_b, c_be, ctx)
+    tr = tiempo_de_subida(i_b1, i_cs, beta, tau_f, ctx)
+    ts = tiempo_de_almacenamiento_bjt(i_b1, i_b2, i_cs, beta, tau_f, ctx)
+    tf = tiempo_de_caida_bjt(i_b2, i_cs, beta, tau_f, ctx)
+    t_enc = ctx.add(td, tr)
+    t_apa = ctx.add(ts, tf)
+
+    pasos: list[PasoBJT] = []
+
+    def agrega(fase: str, t: Decimal, q: Decimal) -> None:
+        pasos.append(PasoBJT(fase, t, q, ctx.divide(q, tau_f)))
+
+    # Cada fase lleva su propio instante ✓ (desde el comienzo de la fase ✓):
+    # el spec pide la solucion **paso a paso** de cada tramo ✓, no una linea
+    # de tiempo unica con huecos ✓.
+    # subida: desde el corte hasta el 90 % ✓
+    t_alto = ctx.multiply(tau_b, _ln(
+        ctx.divide(ctx.multiply(beta, i_b1),
+                   ctx.subtract(ctx.multiply(beta, i_b1),
+                                ctx.multiply(_NIVEL_ALTO, i_cs))), ctx))
+    t_bajo = ctx.multiply(tau_b, _ln(
+        ctx.divide(ctx.multiply(beta, i_b1),
+                   ctx.subtract(ctx.multiply(beta, i_b1),
+                                ctx.multiply(_NIVEL_BAJO, i_cs))), ctx))
+    for k in range(n_pasos + 1):
+        t = Decimal(0) if k == 0 else ctx.divide(
+            ctx.multiply(t_alto, Decimal(k)), Decimal(n_pasos))
+        q = ctx.multiply(q_on, ctx.subtract(
+            Decimal(1), _exp(ctx.divide(-t, tau_b), ctx)))
+        agrega("SUBIDA", t, q)
+    # almacenamiento: desde la carga de regimen hasta el borde ✓
+    for k in range(n_pasos + 1):
+        t = Decimal(0) if k == 0 else ctx.divide(
+            ctx.multiply(ts, Decimal(k)), Decimal(n_pasos))
+        q = ctx.add(ctx.multiply(-i_b2, tau_b),
+                    ctx.multiply(ctx.add(q_on, ctx.multiply(i_b2, tau_b)),
+                                 _exp(ctx.divide(-t, tau_b), ctx)))
+        agrega("ALMACENAMIENTO", t, q)
+    # caida: el instante se cuenta desde el comienzo de la caida ✓ pero la
+    # carga sigue la ecuacion del apagado ✓ (que arranca en el apagado ✓)
+    for k in range(1, n_pasos + 1):
+        t_abs = ctx.add(ts, ctx.divide(ctx.multiply(tf, Decimal(k)),
+                                       Decimal(n_pasos)))
+        q = ctx.add(ctx.multiply(-i_b2, tau_b),
+                    ctx.multiply(ctx.add(q_on, ctx.multiply(i_b2, tau_b)),
+                                 _exp(ctx.divide(-t_abs, tau_b), ctx)))
+        agrega("CAIDA", t_abs - ts, q)
+
+    if traza is not None:
+        traza.anade(
+            "ASSUME", "control de carga de la base",
+            "la carga de base se carga con i_B y se vacia por recombinacion "
+            "(Q_B/τ_B)",
+            antes=f"I_B1={i_b1} A, I_B2={i_b2} A, β={beta}",
+            despues=f"τ_B={tau_b} s, Q_sat={q_sat} C",
+            motivo="el modelo de carga del BJT (§9.4.1)",
+            comprobacion=f"τ_B = β·τ_F = {beta}·{tau_f} = {tau_b}",
+        )
+        traza.anade(
+            "SOLVE", "tiempo de retardo",
+            "t_d = R_B·C_be·ln[V_I/(V_I − V_BE(on))]",
+            despues=f"t_d={td} s",
+            motivo="la capacidad de entrada cargando hasta la conduccion",
+            comprobacion=f"t_d = {r_b}·{c_be}·ln[{v_i}/({v_i}−{v_be_on})]",
+        )
+        traza.anade(
+            "SOLVE", "tiempo de subida",
+            "t_r = τ_B·ln[(β·I_B1 − 0,1·I_CS)/(β·I_B1 − 0,9·I_CS)]",
+            despues=f"t_r={tr} s",
+            motivo=f"la convencion declarada es {CONVENCION_SUBIDA}",
+            comprobacion=f"t_r = {tau_b}·ln[(…)] = {tr}",
+        )
+        traza.anade(
+            "SOLVE", "tiempo de almacenamiento",
+            "t_s = τ_B·ln[(I_B1 + I_B2)/(I_CS/β + I_B2)]",
+            despues=f"t_s={ts} s",
+            motivo="la carga sobrante vaciandose hasta el borde de saturacion",
+            comprobacion=f"t_s = {tau_b}·ln[({i_b1}+{i_b2})/({i_cs}/{beta}+{i_b2})]",
+        )
+        traza.anade(
+            "SOLVE", "tiempo de caida",
+            "t_f = τ_B·ln[(I_CS/β + I_B2)/(0,1·I_CS/β + I_B2)]",
+            despues=f"t_f={tf} s",
+            motivo=f"la convencion declarada es {CONVENCION_CAIDA_BJT}",
+            comprobacion=f"t_f = {tau_b}·ln[(…)] = {tf}",
+        )
+
+    conmutacion = ConmutacionBJT(
+        v_i=v_i, r_b=r_b, c_be=c_be, v_be_on=v_be_on, i_b1=i_b1, i_b2=i_b2,
+        i_cs=i_cs, beta=beta, tau_f=tau_f, tau_b=tau_b, q_sat=q_sat,
+        q_on=q_on, q_x=q_x, td=td, tr=tr, ts=ts, tf=tf,
+        t_10=t_bajo, t_90=t_alto,
+        t_encendido=t_enc, t_apagado=t_apa, pasos=tuple(pasos))
+    if verificar:
+        verificacion = _verifica_bjt(conmutacion, ctx)
+        conmutacion = replace(conmutacion, verificacion=verificacion)
+        if traza is not None:
+            traza.anade(
+                "VERIFY", "motor de transitorios",
+                "la ecuacion de carga de base es la de un condensador con una "
+                "fuente de corriente escalonada",
+                despues=f"t_d del motor={verificacion.td} s",
+                motivo="segundo camino (§4.12)",
+                comprobacion=(
+                    f"desviacion maxima de los cuatro tiempos: "
+                    f"{verificacion.desviacion_maxima}"),
+            )
+    return conmutacion
+
+
 __all__ = [
     "CONVENCION_CAIDA",
+    "CONVENCION_CAIDA_BJT",
+    "CONVENCION_SUBIDA",
+    "ConmutacionBJT",
+    "PasoBJT",
+    "VerificacionBJT",
+    "circuito_de_carga_de_base",
+    "circuito_de_retardo",
+    "solve_conmutacion_bjt",
+    "tau_de_base",
+    "tiempo_de_almacenamiento_bjt",
+    "tiempo_de_caida_bjt",
+    "tiempo_de_retardo",
+    "tiempo_de_subida",
     "Conmutacion",
     "Paso",
     "Verificacion",

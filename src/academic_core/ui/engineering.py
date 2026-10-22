@@ -146,6 +146,10 @@ class EngineeringPanel(QWidget):
             "El apagado de un diodo por control de carga: el tiempo de "
             "almacenamiento y el de caída, con la solución paso a paso "
             "(§9.2.2)")
+        self.btn_conmutacion_bjt = QPushButton("Conmutación BJT…")
+        self.btn_conmutacion_bjt.setToolTip(
+            "El encendido y el apagado de un transistor bipolar: retardo, "
+            "subida, almacenamiento y caída por control de carga (§9.4.1)")
         self.btn_etapa = QPushButton("Etapa…")
         self.btn_etapa.setToolTip("La respuesta en frecuencia de la etapa con "
                                   "transistores: ganancia, fase y parámetros "
@@ -177,6 +181,7 @@ class EngineeringPanel(QWidget):
                   self.btn_outputs, self.btn_gum, self.btn_iv, self.btn_smith,
                   self.btn_mason, self.btn_hipotesis, self.btn_punto_q,
                   self.btn_etapa, self.btn_conmutacion,
+                  self.btn_conmutacion_bjt,
                   self.btn_import_spice, self.btn_oracle):
             tools.addWidget(b)
         tools.addSpacing(8)
@@ -365,6 +370,7 @@ class EngineeringPanel(QWidget):
         self.btn_punto_q.clicked.connect(self._punto_de_trabajo)
         self.btn_etapa.clicked.connect(self._etapa)
         self.btn_conmutacion.clicked.connect(self._conmutacion)
+        self.btn_conmutacion_bjt.clicked.connect(self._conmutacion_bjt)
         self.btn_import_spice.clicked.connect(self._importar_spice)
         self.btn_oracle.clicked.connect(self._contrastar_ngspice)
         self.circuits.currentRowChanged.connect(lambda _i: self._select_circuit())
@@ -1018,6 +1024,46 @@ class EngineeringPanel(QWidget):
 
         valores = tuple(str(datos[clave]) for clave in
                         ("i_f", "i_r", "tau_f", "r", "c_j"))
+        _Panel(self, self.eng, valores).exec()
+
+    def _conmutacion_bjt(self) -> None:
+        """El encendido y el apagado de un BJT por control de carga (§9.4.1)."""
+        from academic_core.ui.conmutacion_bjt import ConmutacionBJTPanel
+        from academic_core.ui.dialogs import DialogFrame, prompt_form
+
+        datos = prompt_form(
+            self, "Conmutación del transistor bipolar",
+            [("v_i", "Tensión de entrada", "5 V", "text"),
+             ("v_be_on", "Tensión de conducción", "0.7 V", "text"),
+             ("r_b", "Resistencia de base", "1 kohm", "text"),
+             ("c_be", "Capacidad de entrada", "100 pF", "text"),
+             ("i_b1", "Corriente de base de encendido", "1 mA", "text"),
+             ("i_b2", "Corriente de base de apagado", "1 mA", "text"),
+             ("i_cs", "Corriente de colector de saturación", "10 mA", "text"),
+             ("beta", "Ganancia β", "100", "text"),
+             ("tau_f", "Tiempo de tránsito τ_F", "100 ps", "text")],
+            context="Los cuatro tiempos del transistor bipolar —retardo, "
+                    "subida, almacenamiento y caída— por control de carga "
+                    "(§9.4.1).",
+            primary="Calcular")
+        if datos is None:
+            return
+
+        class _Panel(DialogFrame):
+            def __init__(self, parent, servicio, valores):
+                super().__init__(
+                    parent, "Conmutación del transistor bipolar",
+                    context="Los cuatro tiempos del BJT y la carga de base de "
+                            "cada fase, con la ecuación de control de carga "
+                            "(§9.4.1).",
+                    primary="Cerrar", secondary=None, min_width=820)
+                self.panel = ConmutacionBJTPanel()
+                self.panel.fijar(servicio.conmutacion_bjt(*valores))
+                self.body.addWidget(self.panel)
+
+        claves = ("v_i", "v_be_on", "r_b", "c_be", "i_b1", "i_b2", "i_cs",
+                  "beta", "tau_f")
+        valores = tuple(str(datos[clave]) for clave in claves)
         _Panel(self, self.eng, valores).exec()
 
     def _etapa(self) -> None:

@@ -1,5 +1,16 @@
 # Changelog
 
+## 2026-10-22 - CI-9 (ola 6): los tiempos de conmutación del BJT
+
+- **Los cuatro tiempos del transistor bipolar** ✓ (§9.4.1 ✓ «conmutación (ts, td, tr, tf) por control de carga» ✓): el **retardo** `t_d = R_B·C_be·ln[V_I/(V_I − V_BE(on))]` ✓, la **subida** `t_r = τ_B·ln[(β·I_B1 − 0,1·I_CS)/(β·I_B1 − 0,9·I_CS)]` ✓, el **almacenamiento** `t_s = τ_B·ln[(I_B1 + I_B2)/(I_CS/β + I_B2)]` ✓ y la **caída** `t_f = τ_B·ln[(I_CS/β + I_B2)/(0,1·I_CS/β + I_B2)]` ✓.
+- **Una sola ecuación para los cuatro** ✓: `dQ_B/dt = i_B − Q_B/τ_B` con `i_C = Q_B/τ_F` y `τ_B = β·τ_F` ✓ — la misma física del diodo de la ola anterior ✓, en el mismo módulo (`circuits/control_carga.py` ✓). Los tres tiempos de la carga salen de la **solución exacta** ✓ con su forma **paso a paso** ✓ (14 puntos ✓), y la carga sobrante de la saturación (`Q_x = Q_B − Q_sat` ✓) explica por qué `t_s` domina ✓.
+- **Comprobado contra el libro** ✓: con `V_I = 5 V`, `V_BE(on) = 0,7 V`, `R_B = 1 kΩ`, `C_be = 100 pF`, `I_B1 = I_B2 = 1 mA`, `I_CS = 10 mA`, `β = 100` y `τ_F = 100 ps` salen **15,08 ns** de retardo ✓, **0,843 ns** de subida ✓, **5,978 ns** de almacenamiento ✓ y **0,854 ns** de caída ✓ — los cuatro oráculos, a mano ✓.
+- **El segundo camino es el motor de transitorios** ✓: la ecuación de la carga de base *es* la de un condensador con una fuente de corriente ✓, y el motor la resuelve en **tres corridas continuas** ✓ (una por fase ✓, cada una desde su condición inicial ✓). Desviación máxima de los cuatro tiempos: **8,0e-6** ✓.
+- **Limpieza**: la primera versión metía el escalón de apagado a mitad de corrida ✗ y el método TR arranca un escalón con un paso de error ✗ (`t_s` un **1,2 %** corto ✓, medido ✓); alinearlo en la rejilla lo empeoraba (**2,5 %** ✓, el motor lo aplica en el paso anterior ✗) → tres corridas continuas ✓. Y las tres fases llevan **su propio instante** ✓ (una línea única obligaría a inventar la duración del estado de conducción ✗, que el spec no pide ✗).
+- Las **convenciones** se declaran ✓: la subida del **10 % al 90 %** de la corriente de colector ✓ y la caída del **90 % al 10 %** ✓ (las del libro ✓), en el resultado ✓ y en la UI ✓.
+- Sale en el panel nuevo **`ui/conmutacion_bjt.py`** ✓ con el botón «**Conmutación BJT…**» ✓: dos tablas (los cuatro tiempos ✓ y la carga de base de cada fase ✓) y el veredicto del motor ✓.
+- Pruebas: `tests/test_circuits_ci9_conmutacion_bjt.py` (12) ✓; circuitos **1453/1453** ✓ (medido ✓).
+
 ## 2026-10-22 — CI-9 (ola 5): la conmutación por control de carga
 
 - **El diodo se apaga por control de carga** ✓ (`circuits/control_carga.py` ✓, nuevo ✓): la ecuación `dQ/dt = −Q/τ_F − I_R` ✓ resuelta **exactamente** ✓, con el **tiempo de almacenamiento** `t_s = τ_F·ln(1 + I_F/I_R)` ✓, el **tiempo de caída** `t_f = ln(2)·R·C_j` ✓ (convención del 50 % ✓, declarada ✓) y la **solución paso a paso** ✓ que pide el §9.2.2 ✓. Sale en el panel de la conmutación ✓ (`ui/conmutacion.py` ✓), con el botón «**Conmutación…**» ✓ del panel de ingeniería ✓.
