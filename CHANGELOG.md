@@ -1,5 +1,16 @@
 # Changelog
 
+## 2026-10-22 - CI-9 (ola 10): la realimentación negativa
+
+- **Las cuatro topologías** ✓ (§10.7 ✓): se **clasifican** por lo que se muestrea en la salida (tensión ✓ / corriente ✓) y lo que se resta en la entrada (serie ✓ / paralelo ✓) — serie-paralelo ✓, paralelo-paralelo ✓, serie-serie ✓ y paralelo-serie ✓ — con la justificación del recorrido del lazo ✓ (la tensión se toma **en paralelo** con la carga ✓; la corriente, **en serie** ✓).
+- **Las ecuaciones, exactas** ✓: `T = Aβ` ✓, `Af = A/(1+T)` ✓, la ganancia ideal `1/β` ✓ y el **error** frente a ella ✓. El **ejemplo del temario** ✓ (`A = 10⁵` ✓, `β = 0,01` ✓) da `T = 1000` ✓, `Af = 99,9001` ✓ contra la ideal 100 ✓ y un error del **0,0999 %** ✓ (el spec dice 0,1 % ✓).
+- **La desensibilización** ✓ `dAf/Af = dA/(A·(1+T))` ✓ = **9,990e-4** ✓, el mismo factor que reduce la **distorsión** y el **ruido interno** ✓.
+- **Las impedancias por topología** ✓: `×(1+T)` o `÷(1+T)` según la conexión ✓ — con `Ri = 10 kΩ` ✓, `Ro = 1 kΩ` ✓ y `1+T = 1001` ✓ salen las cuatro parejas del oráculo ✓ (10,01 MΩ / 0,999 Ω ✓, 9,99 Ω / 0,999 Ω ✓, 10,01 MΩ / 1,001 MΩ ✓, 9,99 Ω / 1,001 MΩ ✓) — y el **ancho de banda** `BW·(1+T)` ✓ (10 kHz → **10,01 MHz** ✓, con `A` de un polo ✓, declarado ✓).
+- **Guardas**: `Aβ > 0` ✓ (realimentación negativa ✓) → `EntradaInvalida` ✓ si no ✓; `A = 0` ✓, `β = 0` ✓, topología desconocida ✓ e impedancias ≤ 0 ✓ también se declaran ✓; los datos opcionales que no se dan quedan a `None` ✓ (no se inventan ✓).
+- **Lo declarado de §10.7** ✗: construir el amplificador básico `A′` **con la carga de β** ✓ y contrastarlo contra el **MNA del circuito completo** ✓, el **flujograma con la regla de Mason** ✓ y la **fórmula de Blackman** ✓ — necesitan la red resuelta ✓ y van en su propia ola ✓. **§10.8** (Routh ✓, LGR ✓, márgenes ✓) se conecta al motor `control/` ya certificado ✓ en la ola siguiente ✓.
+- Sale en el panel `RealimentacionPanel` ✓ (`ui/realimentacion.py` ✓) con el botón «**Realimentación…**» ✓, y en el servicio (`EngineeringService.realimentacion` ✓) sin recalcular en la UI ✓.
+- Pruebas: `tests/test_circuits_ci9_realimentacion.py` (15) ✓; circuitos **1512/1512** ✓ (medido ✓).
+
 ## 2026-10-22 - CI-9 (ola 9): los láseres de semiconductor
 
 - **La cavidad de Fabry-Pérot** ✓ (§9.7 ✓): los modos `λ[µm] = 2·n·L/m` ✓ (1,000 µm con `n = 3,5` ✓, `L = 300 µm` ✓ y `m = 2100` ✓) y la **separación modal** `Δλ = λ²/(2·n·L)` ✓ (0,476 nm ✓).

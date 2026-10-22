@@ -212,6 +212,28 @@ class FotodetectorView:
 
 
 @dataclass(frozen=True)
+class RealimentacionView:
+    """Un lazo de realimentacion en su forma de bloques."""
+
+    estado: str
+    topologia: str = ""
+    nombre: str = ""
+    a: Decimal | None = None
+    beta: Decimal | None = None
+    t: Decimal | None = None
+    af: Decimal | None = None
+    af_ideal: Decimal | None = None
+    error: Decimal | None = None
+    sensibilidad: Decimal | None = None
+    rif: Decimal | None = None
+    rof: Decimal | None = None
+    bw_f: Decimal | None = None
+    pasos: tuple = ()
+    convencion: str = ""
+    motivo: str = ""
+
+
+@dataclass(frozen=True)
 class LaserView:
     """Un laser: el umbral, la pendiente y la potencia de salida."""
 
@@ -1197,6 +1219,47 @@ class EngineeringService:
             i_mpp=celula.i_mpp, p_mpp=celula.p_mpp, ff=celula.ff,
             ff_green=celula.ff_green, eficiencia=celula.eficiencia,
             pasos=tuple(celula.pasos), convencion=celula.convencion)
+
+    # -- CI-9: la realimentacion y la estabilidad (10.7) -----------------------
+    def realimentacion(self, a: str, beta: str, mezcla: str, muestreo: str,
+                       ri: str = "", ro: str = "",
+                       bw: str = "") -> RealimentacionView:
+        """El lazo de realimentacion: Af, el error, las impedancias y el BW.
+
+        `a` y `beta` van sin unidad; `ri`/`ro` en ohmios y `bw` en hercios
+        (vacios = no se calculan).
+        """
+        from academic_core.domain.engineering.circuits.contrato import (
+            EntradaInvalida,
+        )
+        from academic_core.domain.engineering.circuits.realimentacion import (
+            solve_realimentacion,
+        )
+        from academic_core.domain.engineering.units import parse_quantity
+
+        def _opcional(texto):
+            texto = (texto or "").strip()
+            return None if not texto else parse_quantity(texto).to_base()
+
+        try:
+            a_val = parse_quantity(a).to_base()
+            beta_val = parse_quantity(beta).to_base()
+            ri_val = _opcional(ri)
+            ro_val = _opcional(ro)
+            bw_val = _opcional(bw)
+        except Exception as exc:  # noqa: BLE001 - la unidad se explica
+            return RealimentacionView("INVALID_INPUT", motivo=str(exc))
+        try:
+            lazo = solve_realimentacion(a_val, beta_val, mezcla, muestreo,
+                                        ri=ri_val, ro=ro_val, bw=bw_val)
+        except EntradaInvalida as exc:
+            return RealimentacionView("INVALID_INPUT", motivo=str(exc))
+        return RealimentacionView(
+            "SOLVED", topologia=lazo.topologia, nombre=lazo.nombre, a=lazo.a,
+            beta=lazo.beta, t=lazo.t, af=lazo.af, af_ideal=lazo.af_ideal,
+            error=lazo.error, sensibilidad=lazo.sensibilidad, rif=lazo.rif,
+            rof=lazo.rof, bw_f=lazo.bw_f, pasos=tuple(lazo.pasos),
+            convencion=lazo.convencion)
 
     # -- CI-9: el laser de semiconductor (9.7) --------------------------------
     def laser(self, n: str, L_um: str, m: str, r1: str, r2: str,

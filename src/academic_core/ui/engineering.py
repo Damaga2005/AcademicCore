@@ -170,6 +170,11 @@ class EngineeringPanel(QWidget):
         self.btn_conmutacion_bjt.setToolTip(
             "El encendido y el apagado de un transistor bipolar: retardo, "
             "subida, almacenamiento y caída por control de carga (§9.4.1)")
+        self.btn_realimentacion = QPushButton("Realimentación…")
+        self.btn_realimentacion.setToolTip(
+            "La realimentación negativa por bloques: la topología, T, Af "
+            "frente a 1/β con su error, las impedancias y el ancho de banda "
+            "(§10.7)")
         self.btn_etapa = QPushButton("Etapa…")
         self.btn_etapa.setToolTip("La respuesta en frecuencia de la etapa con "
                                   "transistores: ganancia, fase y parámetros "
@@ -202,6 +207,7 @@ class EngineeringPanel(QWidget):
                   self.btn_mason, self.btn_hipotesis, self.btn_punto_q,
                   self.btn_etapa, self.btn_conmutacion,
                   self.btn_conmutacion_bjt, self.btn_heterounion,
+                  self.btn_realimentacion,
                   self.btn_led, self.btn_fotodetector,
                   self.btn_celula_solar, self.btn_laser,
                   self.btn_import_spice, self.btn_oracle):
@@ -393,6 +399,7 @@ class EngineeringPanel(QWidget):
         self.btn_etapa.clicked.connect(self._etapa)
         self.btn_conmutacion.clicked.connect(self._conmutacion)
         self.btn_conmutacion_bjt.clicked.connect(self._conmutacion_bjt)
+        self.btn_realimentacion.clicked.connect(self._realimentacion)
         self.btn_heterounion.clicked.connect(self._heterounion)
         self.btn_led.clicked.connect(self._led)
         self.btn_fotodetector.clicked.connect(self._fotodetector)
@@ -1164,6 +1171,46 @@ class EngineeringPanel(QWidget):
 
         claves = ("n", "L_um", "m", "r1", "r2", "alpha_i", "gamma", "a", "n_tr",
                   "tau", "eta_i", "w", "d", "i")
+        valores = tuple(str(datos[clave]) for clave in claves)
+        _Panel(self, self.eng, valores).exec()
+
+    def _realimentacion(self) -> None:
+        """El lazo de realimentación: Af, el error, las impedancias y el BW."""
+        from academic_core.ui.dialogs import DialogFrame, prompt_form
+        from academic_core.ui.realimentacion import RealimentacionPanel
+
+        mezclas = [("serie (tensión en la entrada)", "serie"),
+                   ("paralelo (corriente en la entrada)", "paralelo")]
+        muestreos = [("tensión (en paralelo con la carga)", "tension"),
+                     ("corriente (en serie con la carga)", "corriente")]
+        datos = prompt_form(
+            self, "Realimentación",
+            [("a", "Ganancia del amplificador básico A", "1e5", "text"),
+             ("beta", "Realimentación β", "0.01", "text"),
+             ("mezcla", "Mezcla en la entrada", mezclas, "combo"),
+             ("muestreo", "Muestreo en la salida", muestreos, "combo"),
+             ("ri", "Impedancia de entrada (Ω, vacío = no)", "10000", "text"),
+             ("ro", "Impedancia de salida (Ω, vacío = no)", "1000", "text"),
+             ("bw", "Ancho de banda (Hz, vacío = no)", "10000", "text")],
+            context="La realimentación negativa por bloques: T = Aβ, "
+                    "Af = A/(1+T) frente a 1/β, la desensibilización, las "
+                    "impedancias con (1+T) y el ancho de banda (§10.7).",
+            primary="Calcular")
+        if datos is None:
+            return
+
+        class _Panel(DialogFrame):
+            def __init__(self, parent, servicio, valores):
+                super().__init__(
+                    parent, "Realimentación",
+                    context="El lazo en su forma de bloques: la topología, "
+                            "las ganancias, el error y las impedancias (§10.7).",
+                    primary="Cerrar", secondary=None, min_width=780)
+                self.panel = RealimentacionPanel()
+                self.panel.fijar(servicio.realimentacion(*valores))
+                self.body.addWidget(self.panel)
+
+        claves = ("a", "beta", "mezcla", "muestreo", "ri", "ro", "bw")
         valores = tuple(str(datos[clave]) for clave in claves)
         _Panel(self, self.eng, valores).exec()
 

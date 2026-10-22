@@ -10,11 +10,14 @@
 > identificación por escalón y regresión ARX;
 > pestañas de compensación/estado/discretización/PID/identificación con Bode del compensador, plano z, escalón discreto y error en régimen permanente en la vista Control),
 > CI-12.2 (segunda tanda, olas 21–28: linealización por jacobianos con no linealidades racionales exactas, descomposición de Kalman y acción integral por estado aumentado, formas canónicas (controlable/observable/modal), modos ocultos con detectabilidad y series de Taylor para las trascendentales, todo en la vista Control),
-> CI-5 (SPICE import/export y contraste opcional con ngspice).  
+> CI-5 (SPICE import/export y contraste opcional con ngspice),
+> CI-9 olas 1–10 (hipótesis, punto Q y pequeña señal, diodo y JFET, etapas y frecuencia,
+> control de carga del diodo y del BJT, heterounión/LED/fotodetectores/célula solar/láser
+> y realimentación negativa).
 > **Rama oficial**: `claude/circuits-continuacion`  
-> **Suite de pruebas**: 1352/1352 pruebas de los 83 ficheros `tests/test_circuits*.py`
+> **Suite de pruebas**: 1367/1367 pruebas de los 84 ficheros `tests/test_circuits*.py`
 > (dominio, aplicación y UI) en verde (100 %); con la selección amplia
-> `pytest tests/ -k circuits` son **1497/1497** (añade `test_mathlab_circuits_ci0.py`,
+> `pytest tests/ -k circuits` son **1512/1512** (añade `test_mathlab_circuits_ci0.py`,
 > semiconductores y demás),  
 > más 432/432 pruebas del motor de control CI-12 (`tests/test_f8p1_control_ci12_*.py`),
 > que con `test_f8p1_control.py` (CI-12.1) suman 483/483  
@@ -1034,6 +1037,16 @@ CI-12.2 (ítem del spec → implementación → supuestos → pruebas → **orá
 - En el panel `LaserPanel` ✓ con el botón «**Láser…**» ✓ del panel de ingeniería ✓.
 - **§9.7 queda cerrado** ✓: heterouniones ✓ y LED ✓ (ola 7 ✓), fotodetectores ✓ y célula solar ✓ (ola 8 ✓), láseres ✓ (esta ola ✓).
 - Pruebas: `tests/test_circuits_ci9_laser.py` (14).
+
+### 2.91 La realimentación negativa (CI-9, ola 10)
+
+- **Las cuatro topologías** (§10.7 ✓) se **clasifican** por lo que se muestrea en la salida (tensión ✓ / corriente ✓) y lo que se resta en la entrada (serie ✓ / paralelo ✓): serie-paralelo ✓, paralelo-paralelo ✓, serie-serie ✓ y paralelo-serie ✓, con la justificación del recorrido del lazo ✓ (la tensión se toma **en paralelo** con la carga ✓ y la corriente **en serie** con ella ✓ — de ahí el nombre ✓).
+- **Las ecuaciones, exactas** ✓: `T = Aβ` ✓, `Af = A/(1+T)` ✓, la ideal `1/β` ✓ y el **error** ✓. El ejemplo del temario ✓ (`A = 10⁵` ✓, `β = 0,01` ✓) da `T = 1000` ✓, `Af = 99,9001` ✓ (ideal 100 ✓) y **0,0999 %** de error ✓ (el spec dice 0,1 % ✓).
+- **Desensibilización** ✓ `1/(1+T)` ✓ = 9,990e-4 ✓, el mismo factor que reduce la **distorsión** y el **ruido interno** ✓; **impedancias** `×(1+T)` / `÷(1+T)` por topología ✓ (las cuatro parejas del oráculo ✓) y **ancho de banda** `BW·(1+T)` ✓ (10 kHz → 10,01 MHz ✓, con `A` de un polo ✓, declarado ✓).
+- **Guardas**: `Aβ > 0` ✓ → `EntradaInvalida` ✓ si no ✓; `A = 0` ✓, `β = 0` ✓, topología desconocida ✓ e impedancias ≤ 0 ✓ también; lo opcional que no se da queda a `None` ✓.
+- **Declarado de §10.7** ✗: el amplificador básico `A′` **con la carga de β** contrastado contra el **MNA completo** ✓, el **flujograma de Mason** ✓ y la **fórmula de Blackman** ✓ (necesitan la red resuelta ✓). **§10.8** se conecta al motor `control/` certificado ✓ (Routh ✓, LGR ✓, márgenes ✓) en la ola siguiente ✓.
+- En el panel `RealimentacionPanel` ✓ (`ui/realimentacion.py` ✓) con el botón «**Realimentación…**» ✓ del panel de ingeniería ✓.
+- Pruebas: `tests/test_circuits_ci9_realimentacion.py` (15).
 
 ---
 
