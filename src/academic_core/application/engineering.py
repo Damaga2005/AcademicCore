@@ -150,6 +150,22 @@ class EtapaView:
 
 
 @dataclass(frozen=True)
+class ConmutacionView:
+    """La conmutacion de un diodo por control de carga ✓."""
+
+    estado: str                        # SOLVED | INVALID_INPUT
+    t_s: Decimal | None = None         # el tiempo de almacenamiento ✓
+    t_f: Decimal | None = None         # el tiempo de caida ✓
+    t_sw: Decimal | None = None        # el tiempo total ✓
+    q0: Decimal | None = None          # la carga almacenada ✓
+    pasos: tuple = ()                  # (t, q, i) ✓: la solucion paso a paso ✓
+    verificacion: str = ""             # el veredicto del segundo camino ✓
+    desviacion: Decimal | None = None  # la desviacion de la carga ✓
+    convencion: str = ""
+    motivo: str = ""
+
+
+@dataclass(frozen=True)
 class PuntoQView:
     """El punto de trabajo y los parametros incrementales, en cadenas planas ✓."""
 
@@ -899,6 +915,45 @@ class EngineeringService:
             for nv in dc.node_voltages:
                 nodos.append((nv.node, str(nv.voltage.to_base())))
         return PuntoQView("SOLVED", tuple(dispositivos), tuple(nodos))
+
+    # -- CI-9: la conmutacion por control de carga (9.4) -----------------------
+    def conmutacion(self, i_f: str, i_r: str, tau_f: str, r: str,
+                    c_j: str) -> ConmutacionView:
+        """El apagado de un diodo por control de carga ✓ (§9.2.2 ✓).
+
+        Da el **tiempo de almacenamiento** ✓ y el **de caida** ✓, la solucion
+        analitica **paso a paso** ✓ y la verificacion por el motor de
+        transitorios ✓ (el segundo camino ✓).
+        """
+        from academic_core.domain.engineering.circuits.contrato import (
+            EntradaInvalida,
+        )
+        from academic_core.domain.engineering.circuits.control_carga import (
+            solve_conmutacion,
+        )
+        from academic_core.domain.engineering.units import parse_quantity
+        try:
+            valores = [parse_quantity(v).to_base()
+                       for v in (i_f, i_r, tau_f, r, c_j)]
+        except Exception as exc:  # noqa: BLE001 — la unidad se explica
+            return ConmutacionView("INVALID_INPUT", motivo=str(exc))
+        try:
+            solucion = solve_conmutacion(*valores)
+        except EntradaInvalida as exc:
+            return ConmutacionView("INVALID_INPUT", motivo=str(exc))
+        verificacion = solucion.verificacion
+        return ConmutacionView(
+            "SOLVED",
+            t_s=solucion.t_s,
+            t_f=solucion.t_f,
+            t_sw=solucion.t_sw,
+            q0=solucion.q0,
+            pasos=tuple((p.t, p.q, p.i) for p in solucion.pasos),
+            verificacion=(verificacion.estado if verificacion else ""),
+            desviacion=(verificacion.desviacion_maxima if verificacion
+                        else None),
+            convencion=solucion.convencion,
+        )
 
     # -- CI-9: la etapa con transistor y su respuesta (9.7) ----------------------
     def etapa(self, project: str, circuit_name: str, entrada: str, salida: str,

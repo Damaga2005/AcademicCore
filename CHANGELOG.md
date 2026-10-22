@@ -1,5 +1,13 @@
 # Changelog
 
+## 2026-10-22 — CI-9 (ola 5): la conmutación por control de carga
+
+- **El diodo se apaga por control de carga** ✓ (`circuits/control_carga.py` ✓, nuevo ✓): la ecuación `dQ/dt = −Q/τ_F − I_R` ✓ resuelta **exactamente** ✓, con el **tiempo de almacenamiento** `t_s = τ_F·ln(1 + I_F/I_R)` ✓, el **tiempo de caída** `t_f = ln(2)·R·C_j` ✓ (convención del 50 % ✓, declarada ✓) y la **solución paso a paso** ✓ que pide el §9.2.2 ✓. Sale en el panel de la conmutación ✓ (`ui/conmutacion.py` ✓), con el botón «**Conmutación…**» ✓ del panel de ingeniería ✓.
+- **El segundo camino es el motor de transitorios certificado** ✓ (`mna.transient` ✓): la ecuación de control de carga *es* la de un condensador con una fuente de corriente ✓, así que el motor la resuelve sin saber nada de diodos ✓ → el `t_s` del motor difiere del exacto en **3,1e-15 s** ✓ (2,2e-7 relativos ✓) y la desviación máxima de la carga es **2,5e-7** ✓.
+- **Comprobado contra el libro** ✓: con `I_F = 1 mA`, `I_R = 1 mA`, `τ_F = 20 ns`, `R = 50 Ω` y `C_j = 10 pF` salen **13,86 ns** de almacenamiento ✓ y **346,6 ps** de caída ✓ — los dos oráculos, a mano ✓.
+- **Limpieza**: el equivalente con un condensador de 1 F hacía divergir al motor de Newton ✗ (se midió ✓) → el escalado se rehízo para que las tensiones sean de orden uno ✓; y un `tstop` con muchas cifras dejaba un paso residual ✗ que abortaba el motor ✗ → ahora se redondea a tres cifras ✓ (la convención del §8 ✓).
+- Pruebas: `tests/test_circuits_ci9_conmutacion.py` (13) ✓; circuitos **1441/1441** ✓ (medido ✓).
+
 ## 2026-10-21 — CI-9 (ola 4): la etapa con transistor y su respuesta en frecuencia
 
 - **La etapa responde en alterna** (`EngineeringService.etapa` ✓): la ganancia `V_salida / V_entrada` ✓ con su **módulo en dB** ✓ y su **fase** ✓, más los **parámetros incrementales** de cada dispositivo ✓ (`r_pi` ✓, `gm` ✓ y `r_o = 1/g_F` ✓ del BJT ✓; `gm` ✓ y `r_o = 1/g_ds` ✓ del MOSFET ✓). Sale en una **tercera tabla** del panel del punto Q ✓, con el botón «**Etapa…**» ✓ del panel de ingeniería ✓.

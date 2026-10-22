@@ -14,7 +14,7 @@
 > **Rama oficial**: `claude/circuits-continuacion`  
 > **Suite de pruebas**: 1078/1078 pruebas de los 56 ficheros `tests/test_circuits*.py`
 > (dominio, aplicación y UI) en verde (100 %); con la selección amplia
-> `pytest tests/ -k circuits` son **1428/1428** (añade `test_mathlab_circuits_ci0.py`,
+> `pytest tests/ -k circuits` son **1441/1441** (añade `test_mathlab_circuits_ci0.py`,
 > semiconductores y demás),  
 > más 432/432 pruebas del motor de control CI-12 (`tests/test_f8p1_control_ci12_*.py`),
 > que con `test_f8p1_control.py` (CI-12.1) suman 483/483  
@@ -986,6 +986,13 @@ CI-12.2 (ítem del spec → implementación → supuestos → pruebas → **orá
 - **Verificado contra la electrónica** ✓: `I_C = 0,664 mA` ✓ → `gm = 25,7 mS` ✓ (≈ `I_C/V_T` ✓) y `r_pi = 7791 Ω` ✓; la ganancia desde la base sale **27,4 dB** ✓ frente al oráculo `gm·R_C` ✓ (**28,2 dB** ✓), y la fase de **−165°** ✓ delata la **inversión** ✓.
 - **Límites declarados** ✓: el §10.2 pide también `Ri`, `Ro` y `Ai` **por dos caminos** ✓ y el §10.3 el corte inferior y superior ✓ (**Miller** ✓, `f_T` ✓, Bode de la etapa ✓) → quedan para las olas siguientes de CI-9.7 ✓.
 - Pruebas: `tests/test_circuits_ci9_etapa.py` (7).
+
+### 2.86 La conmutación por control de carga (CI-9, ola 5)
+
+- **El diodo se apaga por control de carga** ✓ (`circuits/control_carga.py` ✓): la ecuación `dQ/dt = −Q/τ_F − I_R` ✓ con su solución exacta ✓, el **tiempo de almacenamiento** `t_s = τ_F·ln(1 + I_F/I_R)` ✓, el **tiempo de caída** `t_f = ln(2)·R·C_j` ✓ (convención del 50 % ✓, declarada ✓) y la **solución paso a paso** ✓ (§9.2.2 ✓). En el panel `ui/conmutacion.py` ✓, con el botón «Conmutación…» ✓.
+- **El segundo camino es el motor de transitorios certificado** ✓ (`mna/transient.py` ✓): la ecuación de control de carga *es* la de un condensador con una fuente de corriente ✓ → el motor la resuelve sin saber nada de diodos ✓. El `t_s` del motor difiere del exacto en **3,1e-15 s** ✓ y la desviación máxima de la carga es **2,5e-7** ✓.
+- **Verificado contra el libro** ✓: 13,86 ns de almacenamiento ✓ y 346,6 ps de caída ✓ con `I_F = I_R = 1 mA`, `τ_F = 20 ns`, `R = 50 Ω` y `C_j = 10 pF` ✓.
+- Pruebas: `tests/test_circuits_ci9_conmutacion.py` (13).
 
 ---
 

@@ -141,6 +141,11 @@ class EngineeringPanel(QWidget):
         self.btn_smith = QPushButton("Carta de Smith…")
         self.btn_smith.setToolTip("La impedancia de carga sobre la carta de Smith, con la "
                                   "rejilla y el círculo de ROE (§17.5)")
+        self.btn_conmutacion = QPushButton("Conmutación…")
+        self.btn_conmutacion.setToolTip(
+            "El apagado de un diodo por control de carga: el tiempo de "
+            "almacenamiento y el de caída, con la solución paso a paso "
+            "(§9.2.2)")
         self.btn_etapa = QPushButton("Etapa…")
         self.btn_etapa.setToolTip("La respuesta en frecuencia de la etapa con "
                                   "transistores: ganancia, fase y parámetros "
@@ -171,7 +176,8 @@ class EngineeringPanel(QWidget):
                   self.btn_laplace, self.btn_hs, self.btn_jw, self.btn_barrido,
                   self.btn_outputs, self.btn_gum, self.btn_iv, self.btn_smith,
                   self.btn_mason, self.btn_hipotesis, self.btn_punto_q,
-                  self.btn_etapa, self.btn_import_spice, self.btn_oracle):
+                  self.btn_etapa, self.btn_conmutacion,
+                  self.btn_import_spice, self.btn_oracle):
             tools.addWidget(b)
         tools.addSpacing(8)
         tools.addWidget(self.btn_calc)
@@ -358,6 +364,7 @@ class EngineeringPanel(QWidget):
         self.btn_hipotesis.clicked.connect(self._panel_hipotesis)
         self.btn_punto_q.clicked.connect(self._punto_de_trabajo)
         self.btn_etapa.clicked.connect(self._etapa)
+        self.btn_conmutacion.clicked.connect(self._conmutacion)
         self.btn_import_spice.clicked.connect(self._importar_spice)
         self.btn_oracle.clicked.connect(self._contrastar_ngspice)
         self.circuits.currentRowChanged.connect(lambda _i: self._select_circuit())
@@ -978,6 +985,40 @@ class EngineeringPanel(QWidget):
             return
         dlg = OutputsDialog(self, textos, exportar=self._exportar_salida)
         dlg.exec()
+
+    def _conmutacion(self) -> None:
+        """El apagado de un diodo por control de carga (§9.2.2)."""
+        from academic_core.ui.conmutacion import ConmutacionPanel
+        from academic_core.ui.dialogs import DialogFrame, prompt_form
+
+        datos = prompt_form(
+            self, "Conmutación por control de carga",
+            [("i_f", "Corriente de conducción", "1 mA", "text"),
+             ("i_r", "Corriente inversa", "1 mA", "text"),
+             ("tau_f", "Tiempo de vida de los minoritarios", "20 ns", "text"),
+             ("r", "Resistencia de la fuente", "50 ohm", "text"),
+             ("c_j", "Capacidad de la unión", "10 pF", "text")],
+            context="El tiempo de almacenamiento y el de caída del diodo, con "
+                    "la solución analítica paso a paso (§9.2.2).",
+            primary="Calcular")
+        if datos is None:
+            return
+
+        class _Panel(DialogFrame):
+            def __init__(self, parent, servicio, valores):
+                super().__init__(
+                    parent, "Conmutación por control de carga",
+                    context="Los dos tiempos del apagado del diodo y la "
+                            "solución de la ecuación de control de carga "
+                            "(§9.2.2).",
+                    primary="Cerrar", secondary=None, min_width=760)
+                self.panel = ConmutacionPanel()
+                self.panel.fijar(servicio.conmutacion(*valores))
+                self.body.addWidget(self.panel)
+
+        valores = tuple(str(datos[clave]) for clave in
+                        ("i_f", "i_r", "tau_f", "r", "c_j"))
+        _Panel(self, self.eng, valores).exec()
 
     def _etapa(self) -> None:
         """La respuesta en frecuencia de la etapa con transistores (§9.7)."""
