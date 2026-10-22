@@ -166,6 +166,36 @@ class ConmutacionView:
 
 
 @dataclass(frozen=True)
+class HeterounionView:
+    """Los saltos de banda y el potencial interno de una heterounion."""
+
+    estado: str
+    d_ec: Decimal | None = None
+    d_ev: Decimal | None = None
+    d_eg: Decimal | None = None
+    vbi: Decimal | None = None
+    comprobacion: Decimal | None = None
+    pasos: tuple = ()
+    convencion: str = ""
+    motivo: str = ""
+
+
+@dataclass(frozen=True)
+class LedView:
+    """El LED: el color, las eficiencias, la potencia y la resistencia."""
+
+    estado: str
+    lam_um: Decimal | None = None
+    eta_int: Decimal | None = None
+    eta_ext: Decimal | None = None
+    potencia: Decimal | None = None
+    r_limitadora: Decimal | None = None
+    pasos: tuple = ()
+    convencion: str = ""
+    motivo: str = ""
+
+
+@dataclass(frozen=True)
 class ConmutacionBJTView:
     """El encendido y el apagado de un BJT por control de carga ✓."""
 
@@ -974,6 +1004,67 @@ class EngineeringService:
                         else None),
             convencion=solucion.convencion,
         )
+
+    # -- CI-9: la optoelectronica (9.7) ---------------------------------------
+    def heterounion(self, eg1: str, chi1: str, eg2: str, chi2: str,
+                    delta1: str = "0", delta2: str = "0") -> HeterounionView:
+        """Los saltos de banda y el potencial interno (\u00a79.7).
+
+        Los gaps y las afinidades van en eV (sin unidad, como los pide el
+        libro) y los niveles de Fermi ``delta1``/``delta2`` tambien.
+        """
+        from academic_core.domain.engineering.circuits.contrato import (
+            EntradaInvalida,
+        )
+        from academic_core.domain.engineering.circuits.optoelectronica import (
+            heterounion,
+        )
+        from academic_core.domain.engineering.units import parse_quantity
+        try:
+            valores = [parse_quantity(v).to_base()
+                       for v in (eg1, chi1, eg2, chi2, delta1, delta2)]
+        except Exception as exc:  # noqa: BLE001 - la unidad se explica
+            return HeterounionView("INVALID_INPUT", motivo=str(exc))
+        try:
+            union = heterounion(valores[0], valores[1], valores[2], valores[3],
+                                delta1=valores[4], delta2=valores[5])
+        except EntradaInvalida as exc:
+            return HeterounionView("INVALID_INPUT", motivo=str(exc))
+        return HeterounionView(
+            "SOLVED", d_ec=union.d_ec, d_ev=union.d_ev, d_eg=union.d_eg,
+            vbi=union.vbi, comprobacion=union.comprobacion,
+            pasos=tuple(union.pasos), convencion=union.convencion)
+
+    def led(self, eg_ev: str, tau_r: str, tau_nr: str, extraccion: str,
+            i_f: str, v_f: str, vs: str) -> LedView:
+        """El LED: el color, las eficiencias, la potencia y la resistencia."""
+        from academic_core.domain.engineering.circuits.contrato import (
+            EntradaInvalida,
+        )
+        from academic_core.domain.engineering.circuits.optoelectronica import (
+            solve_led,
+        )
+        from academic_core.domain.engineering.units import parse_quantity
+        try:
+            eg = parse_quantity(eg_ev).to_base()
+            tau_r_val = parse_quantity(tau_r).to_base()
+            tau_nr_val = parse_quantity(tau_nr).to_base()
+            extraccion_val = parse_quantity(extraccion).to_base()
+            i_f_val = parse_quantity(i_f).to_base()
+            v_f_val = parse_quantity(v_f).to_base()
+            vs_val = parse_quantity(vs).to_base()
+        except Exception as exc:  # noqa: BLE001 - la unidad se explica
+            return LedView("INVALID_INPUT", motivo=str(exc))
+        try:
+            led = solve_led(eg, tau_r_val, tau_nr_val, extraccion_val, i_f_val,
+                            v_f_val, vs_val)
+        except EntradaInvalida as exc:
+            return LedView("INVALID_INPUT", motivo=str(exc))
+        return LedView(
+            "SOLVED", lam_um=led.lam_um, eta_int=led.eta_int,
+            eta_ext=led.eta_ext, potencia=led.potencia,
+            r_limitadora=led.r_limitadora, pasos=tuple(led.pasos),
+            convencion=led.convencion)
 
     # -- CI-9: la conmutacion del BJT (9.4) ------------------------------------
     def conmutacion_bjt(self, v_i: str, v_be_on: str, r_b: str, c_be: str,

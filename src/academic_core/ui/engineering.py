@@ -146,6 +146,14 @@ class EngineeringPanel(QWidget):
             "El apagado de un diodo por control de carga: el tiempo de "
             "almacenamiento y el de caída, con la solución paso a paso "
             "(§9.2.2)")
+        self.btn_heterounion = QPushButton("Heterounión…")
+        self.btn_heterounion.setToolTip(
+            "Los saltos de banda y el potencial interno de una heterounión "
+            "(regla de Anderson, §9.7)")
+        self.btn_led = QPushButton("LED…")
+        self.btn_led.setToolTip(
+            "El LED: el color que da su gap, las eficiencias cuánticas, la "
+            "potencia óptica y la resistencia limitadora (§9.7)")
         self.btn_conmutacion_bjt = QPushButton("Conmutación BJT…")
         self.btn_conmutacion_bjt.setToolTip(
             "El encendido y el apagado de un transistor bipolar: retardo, "
@@ -181,7 +189,8 @@ class EngineeringPanel(QWidget):
                   self.btn_outputs, self.btn_gum, self.btn_iv, self.btn_smith,
                   self.btn_mason, self.btn_hipotesis, self.btn_punto_q,
                   self.btn_etapa, self.btn_conmutacion,
-                  self.btn_conmutacion_bjt,
+                  self.btn_conmutacion_bjt, self.btn_heterounion,
+                  self.btn_led,
                   self.btn_import_spice, self.btn_oracle):
             tools.addWidget(b)
         tools.addSpacing(8)
@@ -371,6 +380,8 @@ class EngineeringPanel(QWidget):
         self.btn_etapa.clicked.connect(self._etapa)
         self.btn_conmutacion.clicked.connect(self._conmutacion)
         self.btn_conmutacion_bjt.clicked.connect(self._conmutacion_bjt)
+        self.btn_heterounion.clicked.connect(self._heterounion)
+        self.btn_led.clicked.connect(self._led)
         self.btn_import_spice.clicked.connect(self._importar_spice)
         self.btn_oracle.clicked.connect(self._contrastar_ngspice)
         self.circuits.currentRowChanged.connect(lambda _i: self._select_circuit())
@@ -1024,6 +1035,76 @@ class EngineeringPanel(QWidget):
 
         valores = tuple(str(datos[clave]) for clave in
                         ("i_f", "i_r", "tau_f", "r", "c_j"))
+        _Panel(self, self.eng, valores).exec()
+
+    def _heterounion(self) -> None:
+        """Los saltos de banda y el potencial interno de una heterounión."""
+        from academic_core.ui.dialogs import DialogFrame, prompt_form
+        from academic_core.ui.optoelectronica import HeterounionPanel
+
+        datos = prompt_form(
+            self, "Heterounión",
+            [("eg1", "Gap del material 1 (eV)", "1.798", "text"),
+             ("chi1", "Afinidad del material 1 (eV)", "3.74", "text"),
+             ("eg2", "Gap del material 2 (eV)", "1.424", "text"),
+             ("chi2", "Afinidad del material 2 (eV)", "4.07", "text"),
+             ("delta1", "EF − Ev1 del lado 1 (eV)", "0.2", "text"),
+             ("delta2", "Ec2 − EF del lado 2 (eV)", "0.2", "text")],
+            context="Los saltos de banda por la regla de Anderson y el "
+                    "potencial interno, con la comprobación ΔEc + ΔEv = ΔEg "
+                    "(§9.7).",
+            primary="Calcular")
+        if datos is None:
+            return
+
+        class _Panel(DialogFrame):
+            def __init__(self, parent, servicio, valores):
+                super().__init__(
+                    parent, "Heterounión",
+                    context="Los saltos de banda, la comprobación de rango y "
+                            "el potencial interno de la unión (§9.7).",
+                    primary="Cerrar", secondary=None, min_width=760)
+                self.panel = HeterounionPanel()
+                self.panel.fijar(servicio.heterounion(*valores))
+                self.body.addWidget(self.panel)
+
+        claves = ("eg1", "chi1", "eg2", "chi2", "delta1", "delta2")
+        valores = tuple(str(datos[clave]) for clave in claves)
+        _Panel(self, self.eng, valores).exec()
+
+    def _led(self) -> None:
+        """El LED: el color, las eficiencias, la potencia y la resistencia."""
+        from academic_core.ui.dialogs import DialogFrame, prompt_form
+        from academic_core.ui.optoelectronica import LedPanel
+
+        datos = prompt_form(
+            self, "LED",
+            [("eg_ev", "Gap (eV)", "1.424", "text"),
+             ("tau_r", "Tiempo de vida radiativo", "10 ns", "text"),
+             ("tau_nr", "Tiempo de vida no radiativo", "100 ns", "text"),
+             ("extraccion", "Extracción óptica (0 a 1)", "0.25", "text"),
+             ("i_f", "Corriente del LED", "20 mA", "text"),
+             ("v_f", "Tensión del LED", "2 V", "text"),
+             ("vs", "Tensión de la fuente", "5 V", "text")],
+            context="El color que da el gap, las eficiencias cuánticas, la "
+                    "potencia óptica y la resistencia limitadora (§9.7).",
+            primary="Calcular")
+        if datos is None:
+            return
+
+        class _Panel(DialogFrame):
+            def __init__(self, parent, servicio, valores):
+                super().__init__(
+                    parent, "LED",
+                    context="El color, las eficiencias, la potencia óptica y "
+                            "la resistencia limitadora (§9.7).",
+                    primary="Cerrar", secondary=None, min_width=760)
+                self.panel = LedPanel()
+                self.panel.fijar(servicio.led(*valores))
+                self.body.addWidget(self.panel)
+
+        claves = ("eg_ev", "tau_r", "tau_nr", "extraccion", "i_f", "v_f", "vs")
+        valores = tuple(str(datos[clave]) for clave in claves)
         _Panel(self, self.eng, valores).exec()
 
     def _conmutacion_bjt(self) -> None:

@@ -12,9 +12,9 @@
 > CI-12.2 (segunda tanda, olas 21–28: linealización por jacobianos con no linealidades racionales exactas, descomposición de Kalman y acción integral por estado aumentado, formas canónicas (controlable/observable/modal), modos ocultos con detectabilidad y series de Taylor para las trascendentales, todo en la vista Control),
 > CI-5 (SPICE import/export y contraste opcional con ngspice).  
 > **Rama oficial**: `claude/circuits-continuacion`  
-> **Suite de pruebas**: 1308/1308 pruebas de los 80 ficheros `tests/test_circuits*.py`
+> **Suite de pruebas**: 1325/1325 pruebas de los 81 ficheros `tests/test_circuits*.py`
 > (dominio, aplicación y UI) en verde (100 %); con la selección amplia
-> `pytest tests/ -k circuits` son **1453/1453** (añade `test_mathlab_circuits_ci0.py`,
+> `pytest tests/ -k circuits` son **1470/1470** (añade `test_mathlab_circuits_ci0.py`,
 > semiconductores y demás),  
 > más 432/432 pruebas del motor de control CI-12 (`tests/test_f8p1_control_ci12_*.py`),
 > que con `test_f8p1_control.py` (CI-12.1) suman 483/483  
@@ -1002,6 +1002,17 @@ CI-12.2 (ítem del spec → implementación → supuestos → pruebas → **orá
 - **Convenciones declaradas** ✓ (las del libro ✓): subida del **10 % al 90 %** ✓ y caída del **90 % al 10 %** ✓ de la corriente de colector ✓; la subida se cuenta desde el corte ✓ y el almacenamiento y la caída desde el apagado ✓ (cada fase con su propio instante ✓).
 - En el panel `ui/conmutacion_bjt.py` ✓ (nuevo ✓), con el botón «**Conmutación BJT…**» ✓: los cuatro tiempos ✓, las constantes de la carga ✓ y la carga de base **paso a paso** ✓ (14 puntos ✓).
 - Pruebas: `tests/test_circuits_ci9_conmutacion_bjt.py` (12).
+
+### 2.88 Materiales optoelectrónicos y LED (CI-9, ola 7)
+
+- **La heterounión** (§9.7 ✓) en `circuits/optoelectronica.py` ✓ (nuevo ✓): los **saltos de banda** por la **regla de Anderson** ✓ — `ΔEc = |χ1 − χ2|` ✓ y `ΔEv = |(χ1+Eg1) − (χ2+Eg2)|` ✓ — y el **potencial interno** `q·Vbi = Eg1 − (χ1−χ2) − δ1 − δ2` ✓, que en la **homounión** se reduce a la fórmula clásica `Eg − δ1 − δ2` ✓ (la prueba lo fija: 0,72 V ✓).
+- **La comprobación de rango del spec es una puerta** ✓: `ΔEc + ΔEv = ΔEg` ✓ se exige con residuo **exactamente 0** ✓, y el par de materiales que **no reparte el gap** entre las dos bandas se **declara** (`EntradaInvalida` ✓) en vez de devolver un número sin sentido ✓. Los saltos van en **magnitud** ✓ porque el signo de Anderson depende del orden de los materiales ✓ (la primera versión daba `ΔEv = 0,704` ✗ y lo cazó el humo ✓).
+- **El LED** ✓: `λ[µm] = 1,24/Eg[eV]` ✓ (Si 1,107 µm ✓, GaAs 0,871 µm ✓, GaN 0,459 µm ✓), las **eficiencias cuánticas** interna (`τ_nr/(τ_r+τ_nr)` ✓ = 0,9091 ✓) y externa (0,2273 ✓), la **potencia óptica** `P = η_ext·(I_F/q)·Eg` ✓ (**6,47 mW** con 20 mA ✓) y la **resistencia limitadora** `R = (Vs−V_F)/I_F` ✓ (150 Ω ✓).
+- **Las constantes son las exactas** ✓ (CODATA 2018 ✓: `h`, `c` y `q`, las tres exactas por definición del SI ✓) y `hc/q = 1,239841984…` se **deriva** ✓: el `1,24` del libro se comprueba como su forma redondeada ✓ (1,3e-4 de desviación ✓, declarada ✓), no se escribe a mano ✓.
+- **Sin motor nuevo para el diodo** ✓: la I-V del LED la resuelve el motor certificado del diodo ✓ (CI-9 ola 3 ✓) con la `R` limitadora que sale de esta cuenta ✓. **Hueco declarado** ✓: el laboratorio no tenía optoelectrónica ni constantes físicas en el dominio ✓ (se buscó antes de escribir ✓).
+- En dos paneles nuevos (`ui/optoelectronica.py` ✓) con los botones «**Heterounión…**» ✓ y «**LED…**» ✓ del panel de ingeniería ✓; el servicio aplana las dos vistas ✓ (`heterounion` ✓ / `led` ✓) y la UI no recalcula ✓.
+- Pruebas: `tests/test_circuits_ci9_optoelectronica.py` (17).
+- Quedan de §9.7: los **fotodetectores** y la **célula solar** ✓, y los **láseres** ✓.
 
 ---
 

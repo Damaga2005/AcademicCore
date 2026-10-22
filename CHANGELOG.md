@@ -1,5 +1,17 @@
 # Changelog
 
+## 2026-10-22 - CI-9 (ola 7): materiales optoelectrónicos y LED
+
+- **La heterounión** ✓ (§9.7 ✓): los saltos de banda por la **regla de Anderson** ✓ (`ΔEc = |χ1 − χ2|` ✓, `ΔEv = |(χ1+Eg1) − (χ2+Eg2)|` ✓) y el **potencial interno** `q·Vbi = Eg1 − (χ1−χ2) − δ1 − δ2` ✓, que en la homounión se reduce a `Eg − δ1 − δ2` ✓. AlGaAs/GaAs: 0,33 eV ✓, 0,044 eV ✓ y 1,728 V ✓.
+- **La comprobación de rango del spec es una puerta** ✓: `ΔEc + ΔEv = ΔEg` ✓ se exige (residuo exactamente 0 ✓) y el par de materiales que **no reparte el gap** entre las dos bandas se **declara** (`EntradaInvalida` ✓) en vez de dar un número sin sentido ✓.
+- **El LED** ✓: `λ[µm] = 1,24/Eg[eV]` ✓ (Si 1,107 µm ✓, GaAs 0,871 µm ✓, GaN 0,459 µm ✓), las **eficiencias cuánticas** interna (`τ_nr/(τ_r+τ_nr)` ✓) y externa ✓, la **potencia óptica** `P = η_ext·(I_F/q)·Eg` ✓ (6,47 mW con 20 mA ✓) y la **resistencia limitadora** `R = (Vs−V_F)/I_F` ✓ (150 Ω ✓).
+- **Las constantes, exactas** ✓: `h`, `c` y `q` de CODATA 2018 ✓ (las tres exactas por definición del SI ✓) y `hc/q = 1,239841984…` **derivado** ✓ — el `1,24` del libro se comprueba como su forma redondeada ✓ (desviación 1,3e-4 ✓, declarada ✓), no se escribe a mano ✓.
+- **Sin motor nuevo para el diodo** ✓: la I-V del LED la resuelve el motor certificado del diodo ✓ (CI-9 ola 3 ✓) con la resistencia limitadora que sale de esta cuenta ✓.
+- **Hueco declarado** ✓: el laboratorio no tenía optoelectrónica ni constantes físicas en el dominio ✓ (se buscó antes de escribir ✓); lo que no se duplica es la I-V ✓.
+- Sale en dos paneles nuevos (`ui/optoelectronica.py` ✓) con los botones «**Heterounión…**» ✓ y «**LED…**» ✓ del panel de ingeniería ✓, y en el servicio (`EngineeringService.heterounion` ✓ / `led` ✓) sin recalcular en la UI ✓.
+- Pruebas: `tests/test_circuits_ci9_optoelectronica.py` (17) ✓; circuitos **1470/1470** ✓ (medido ✓).
+- Quedan de §9.7: los **fotodetectores** y la **célula solar** ✓, y los **láseres** ✓ (olas siguientes ✓).
+
 ## 2026-10-22 - CI-9 (ola 6): los tiempos de conmutación del BJT
 
 - **Los cuatro tiempos del transistor bipolar** ✓ (§9.4.1 ✓ «conmutación (ts, td, tr, tf) por control de carga» ✓): el **retardo** `t_d = R_B·C_be·ln[V_I/(V_I − V_BE(on))]` ✓, la **subida** `t_r = τ_B·ln[(β·I_B1 − 0,1·I_CS)/(β·I_B1 − 0,9·I_CS)]` ✓, el **almacenamiento** `t_s = τ_B·ln[(I_B1 + I_B2)/(I_CS/β + I_B2)]` ✓ y la **caída** `t_f = τ_B·ln[(I_CS/β + I_B2)/(0,1·I_CS/β + I_B2)]` ✓.
