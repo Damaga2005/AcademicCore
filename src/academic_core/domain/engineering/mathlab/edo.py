@@ -1053,8 +1053,12 @@ class PrimerOrden:
 
 
 def _eq0(e: mx.Expr) -> bool:
-    """e ≡ 0 (equivalencia exacta; las variables se igualan sumando las mismas a los
-    dos lados, porque el comprobador exige el mismo conjunto de variables)."""
+    """Devuelve True solo cuando la identidad cero queda demostrada exactamente.
+
+    El muestreo numérico no demuestra una identidad: una expresión no nula puede
+    anularse en cualquier conjunto finito de puntos. Si el verificador simbólico
+    no puede decidir, se falla de forma conservadora.
+    """
     from academic_core.domain.engineering.mathlab import multiple as MI
     from academic_core.domain.engineering.mathlab import verify as V
 
@@ -1069,22 +1073,7 @@ def _eq0(e: mx.Expr) -> bool:
         testigo: mx.Expr = mx.Sym(vs[0])
         for v in vs[1:]:
             testigo = mx.Add(testigo, mx.Sym(v))
-        if bool(V.check_equivalence(mx.Add(limpio(e), testigo), testigo)[0]):
-            return True
-        pts_ok = 0
-        for offset in (0.5, 1.2, 2.3, 3.7):
-            env = {v: offset + 0.17 * i for i, v in enumerate(vs)}
-            try:
-                val = mx.valor_real(limpio(e), env)
-                if val is not None:
-                    num_val = val.real if isinstance(val, complex) else val
-                    if abs(num_val) < 1e-11:
-                        pts_ok += 1
-                    else:
-                        return False
-            except Exception:
-                continue
-        return pts_ok >= 2
+        return bool(V.check_equivalence(mx.Add(limpio(e), testigo), testigo)[0])
     except Exception:  # noqa: BLE001
         return False
 
