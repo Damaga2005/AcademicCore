@@ -190,6 +190,11 @@ class EngineeringPanel(QWidget):
             "Filtros activos paso bajo: orden y polos de Butterworth, "
             "Chebyshev I y Bessel; Sallen-Key y MFB, Bode, retardo de grupo "
             "y escalón (§10.11)")
+        self.btn_osciladores = QPushButton("Osciladores…")
+        self.btn_osciladores.setToolTip(
+            "Osciladores y temporizadores: Wien, cuadratura, desfase RC, "
+            "Colpitts, Hartley, cristal, Schmitt, triangular-cuadrada y 555 "
+            "(§10.10)")
         self.btn_etapa = QPushButton("Etapa…")
         self.btn_etapa.setToolTip("La respuesta en frecuencia de la etapa con "
                                   "transistores: ganancia, fase y parámetros "
@@ -226,6 +231,7 @@ class EngineeringPanel(QWidget):
                   self.btn_estabilidad,
                   self.btn_compensacion,
                   self.btn_filtros,
+                  self.btn_osciladores,
                   self.btn_led, self.btn_fotodetector,
                   self.btn_celula_solar, self.btn_laser,
                   self.btn_import_spice, self.btn_oracle):
@@ -421,6 +427,7 @@ class EngineeringPanel(QWidget):
         self.btn_estabilidad.clicked.connect(self._estabilidad)
         self.btn_compensacion.clicked.connect(self._compensacion)
         self.btn_filtros.clicked.connect(self._filtros)
+        self.btn_osciladores.clicked.connect(self._osciladores)
         self.btn_heterounion.clicked.connect(self._heterounion)
         self.btn_led.clicked.connect(self._led)
         self.btn_fotodetector.clicked.connect(self._fotodetector)
@@ -1396,6 +1403,118 @@ class EngineeringPanel(QWidget):
                     primary="Cerrar", secondary=None, min_width=980)
                 self.panel = FiltroPanel()
                 self.panel.fijar(servicio.filtro(tipo, **valores))
+                self.body.addWidget(self.panel)
+
+        _Panel(self, self.eng, tipo, dict(datos)).exec()
+
+    def _osciladores(self) -> None:
+        """Osciladores y temporizadores: diez diseños del §10.10."""
+        from academic_core.ui.dialogs import DialogFrame, prompt_form
+        from academic_core.ui.osciladores import OsciladorPanel
+
+        tipos = (
+            ("Puente de Wien", "wien"),
+            ("Cuadratura (dos integradores)", "cuadratura"),
+            ("Desfase RC (3 etapas)", "desfase_rc"),
+            ("Colpitts", "colpitts"),
+            ("Hartley", "hartley"),
+            ("Cristal", "cristal"),
+            ("Astable Schmitt", "schmitt"),
+            ("Triangular-cuadrada", "triangular"),
+            ("555 astable", "555_astable"),
+            ("555 monoestable", "555_monostable"),
+        )
+        elegido = prompt_form(
+            self, "Osciladores y temporizadores",
+            [("tipo", "Tipo de oscilador", list(tipos), "combo")],
+            context="El §10.10: la fórmula de frecuencia, la condición de "
+                    "arranque y la forma de onda. Los osciladores con lazo "
+                    "se contrastan con el motor de control.",
+            primary="Siguiente")
+        if elegido is None:
+            return
+        tipo = elegido["tipo"]
+        campos = {
+            "wien": [
+                ("r", "R1 = R2", "10 kohm", "text"),
+                ("c", "C1 = C2", "16 nF", "text"),
+                ("rg", "Rg", "10 kohm", "text"),
+                ("rf", "Rf (vacío = 2,1·Rg)", "", "text")],
+            "cuadratura": [
+                ("r", "R de los integradores", "10 kohm", "text"),
+                ("c", "C de los integradores", "10 nF", "text"),
+                ("av", "Ganancia de lazo Av", "1", "text")],
+            "desfase_rc": [
+                ("r", "R de cada etapa", "10 kohm", "text"),
+                ("c", "C de cada etapa", "10 nF", "text"),
+                ("av", "Ganancia del inversor Av", "29", "text")],
+            "colpitts": [
+                ("l", "Inductancia L", "10 uH", "text"),
+                ("c1", "Capacidad C1", "1 nF", "text"),
+                ("c2", "Capacidad C2", "1 nF", "text"),
+                ("gm", "gm del transistor (vacío = no comprobar)",
+                 "10 mS", "text"),
+                ("r", "Resistencia de carga R", "1 kohm", "text")],
+            "hartley": [
+                ("l1", "Inductancia L1", "100 uH", "text"),
+                ("l2", "Inductancia L2", "100 uH", "text"),
+                ("c", "Capacidad C", "100 pF", "text"),
+                ("m", "Inductancia mutua M", "0", "text"),
+                ("gm", "gm del transistor (vacío = no comprobar)",
+                 "10 mS", "text"),
+                ("r", "Resistencia de carga R", "1 kohm", "text")],
+            "cristal": [
+                ("ls", "Inductancia serie Ls", "1 H", "text"),
+                ("cs", "Capacidad serie Cs", "0.01 pF", "text"),
+                ("c0", "Capacidad paralela C0", "5 pF", "text"),
+                ("rs", "Resistencia serie Rs (vacío = sin Q)", "10 ohm",
+                 "text"),
+                ("cl", "Capacidad de carga CL (vacío = sin fL)", "",
+                 "text")],
+            "schmitt": [
+                ("r", "Resistencia R", "10 kohm", "text"),
+                ("c", "Capacidad C", "10 nF", "text"),
+                ("r1", "Resistencia R1", "10 kohm", "text"),
+                ("r2", "Resistencia R2", "20 kohm", "text"),
+                ("vsat", "Saturación Vsat", "10 V", "text"),
+                ("sr", "Slew-rate SR (vacío = no comprobar)", "1e6 V/s",
+                 "text")],
+            "triangular": [
+                ("r", "Resistencia R", "10 kohm", "text"),
+                ("c", "Capacidad C", "10 nF", "text"),
+                ("r1", "Resistencia R1", "10 kohm", "text"),
+                ("r2", "Resistencia R2", "20 kohm", "text"),
+                ("vsat", "Saturación Vsat", "10 V", "text"),
+                ("sr", "Slew-rate SR (vacío = no comprobar)", "1e6 V/s",
+                 "text")],
+            "555_astable": [
+                ("ra", "Resistencia RA", "4.7 kohm", "text"),
+                ("rb", "Resistencia RB", "10 kohm", "text"),
+                ("c", "Capacidad C", "10 nF", "text"),
+                ("vcc", "Alimentación Vcc (vacío = sin niveles)", "5 V",
+                 "text")],
+            "555_monostable": [
+                ("r", "Resistencia R", "10 kohm", "text"),
+                ("c", "Capacidad C", "10 uF", "text")],
+        }[tipo]
+        datos = prompt_form(
+            self, "Osciladores y temporizadores", campos,
+            context="La fórmula de frecuencia y la condición de arranque se "
+                    "calculan en el dominio; el THD solo se aproxima para "
+                    "las formas cuadrada y triangular.",
+            primary="Diseñar")
+        if datos is None:
+            return
+
+        class _Panel(DialogFrame):
+            def __init__(self, parent, servicio, tipo, valores):
+                super().__init__(
+                    parent, "Osciladores y temporizadores",
+                    context="El oscilador, sus componentes, su condición de "
+                            "arranque y la verificación (§10.10).",
+                    primary="Cerrar", secondary=None, min_width=900)
+                self.panel = OsciladorPanel()
+                self.panel.fijar(servicio.oscilador(tipo, **valores))
                 self.body.addWidget(self.panel)
 
         _Panel(self, self.eng, tipo, dict(datos)).exec()

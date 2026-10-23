@@ -302,6 +302,43 @@ class FiltroView:
 
 
 @dataclass(frozen=True)
+class OsciladorView:
+    """Un oscilador o temporizador del 10.10: frecuencia, condicion y forma."""
+
+    estado: str
+    tipo: str = ""
+    f0: Decimal | None = None
+    periodo: Decimal | None = None
+    ganancia_minima: Decimal | None = None
+    ganancia: Decimal | None = None
+    margen: Decimal | None = None
+    t_alto: Decimal | None = None
+    t_bajo: Decimal | None = None
+    duty: Decimal | None = None
+    amplitud: Decimal | None = None
+    amplitud_salida: Decimal | None = None
+    filas: tuple = ()
+    verificacion: tuple = ()
+    pasos: tuple = ()
+    convencion: str = ""
+    armonicos: tuple = ()
+    thd: Decimal | None = None
+    motivo: str = ""
+
+    @property
+    def omega0(self) -> Decimal | None:
+        """Pulsacion de ``f0`` (rad/s), si el diseno la tiene."""
+        if self.f0 is None:
+            return None
+        from academic_core.domain.engineering.math.trig import decimal_pi
+        return Decimal(2) * decimal_pi() * self.f0
+
+    @property
+    def magnitudes(self) -> dict:
+        return {fila[0]: fila[1] for fila in self.filas}
+
+
+@dataclass(frozen=True)
 class LaserView:
     """Un laser: el umbral, la pendiente y la potencia de salida."""
 
@@ -1557,6 +1594,140 @@ class EngineeringService:
             etapas=filtro.etapas, metricas=filtro.metricas,
             verificacion=filtro.verificacion, pasos=tuple(filtro.pasos),
             convencion=filtro.convencion)
+
+    # -- CI-9: osciladores y temporizadores (10.10) --------------------------
+    def oscilador(self, tipo: str, **campos: str) -> OsciladorView:
+        """Disena un oscilador o temporizador del 10.10.
+
+        `tipo` es `wien`, `cuadratura`, `desfase_rc`, `colpitts`, `hartley`,
+        `cristal`, `schmitt`, `triangular`, `555_astable` o
+        `555_monostable`. Las magnitudes admiten unidad (`10 kohm`,
+        `16 nF`, `10 uH`, `1 MHz`); las ganancias, `M` y `Av` van como
+        numeros. Los campos opcionales vacios dejan que el dominio aplique
+        su defecto o declare la condicion sin comprobarla.
+        """
+        from academic_core.domain.engineering.circuits.contrato import (
+            EntradaInvalida,
+        )
+        from academic_core.domain.engineering.circuits.osciladores import (
+            disena_555_astable, disena_555_monostable, disena_colpitts,
+            disena_cristal, disena_cuadratura, disena_desfase_rc,
+            disena_hartley, disena_schmitt, disena_triangular, disena_wien,
+        )
+        from academic_core.domain.engineering.units import parse_quantity
+
+        def _q(texto, defecto=None):
+            texto = (texto or "").strip()
+            if not texto:
+                if defecto is None:
+                    raise EntradaInvalida("falta un valor")
+                texto = defecto
+            texto = (texto.replace("Ω", "ohm").replace("Ohm", "ohm")
+                     .replace("OHM", "ohm"))
+            # El parser no conoce V/us; el slew-rate sí es una magnitud
+            # física y se convierte aquí, sin dejar que la UI escriba un
+            # número en unidades que el dominio no entiende.
+            bajo = texto.lower().replace("µ", "u").replace(" ", "")
+            if bajo.endswith("v/us"):
+                factor = bajo[:-4] or "1"
+                try:
+                    return (Decimal(factor.replace(",", "."))
+                            * Decimal(1_000_000))
+                except Exception as exc:  # noqa: BLE001
+                    raise EntradaInvalida(
+                        f"el slew-rate no es un numero: {texto!r}") from exc
+            return parse_quantity(texto).to_base()
+
+        def _opcional(texto):
+            texto = (texto or "").strip()
+            if not texto:
+                return None
+            return _q(texto)
+
+        try:
+            t = ((tipo or "").strip().lower().replace("-", "")
+                 .replace("_", "").replace(" ", ""))
+            if t in ("wien", "puentewien"):
+                osc = disena_wien(
+                    _q(campos.get("r"), "10 kohm"),
+                    _q(campos.get("c"), "16 nF"),
+                    _q(campos.get("rg"), "10 kohm"),
+                    _opcional(campos.get("rf")))
+            elif t in ("cuadratura", "quadrature"):
+                osc = disena_cuadratura(
+                    _q(campos.get("r"), "10 kohm"),
+                    _q(campos.get("c"), "10 nF"),
+                    _q(campos.get("av"), "1"))
+            elif t in ("desfaserc", "rc", "desfase"):
+                osc = disena_desfase_rc(
+                    _q(campos.get("r"), "10 kohm"),
+                    _q(campos.get("c"), "10 nF"),
+                    _q(campos.get("av"), "29"))
+            elif t in ("colpitts",):
+                osc = disena_colpitts(
+                    _q(campos.get("l"), "10 uH"),
+                    _q(campos.get("c1"), "1 nF"),
+                    _q(campos.get("c2"), "1 nF"),
+                    _opcional(campos.get("gm")),
+                    _opcional(campos.get("r")))
+            elif t in ("hartley",):
+                osc = disena_hartley(
+                    _q(campos.get("l1"), "100 uH"),
+                    _q(campos.get("l2"), "100 uH"),
+                    _q(campos.get("c"), "100 pF"),
+                    _q(campos.get("m"), "0"),
+                    _opcional(campos.get("gm")),
+                    _opcional(campos.get("r")))
+            elif t in ("cristal", "crystal"):
+                osc = disena_cristal(
+                    _q(campos.get("ls"), "1 H"),
+                    _q(campos.get("cs"), "0.01 pF"),
+                    _q(campos.get("c0"), "5 pF"),
+                    _opcional(campos.get("rs")),
+                    _opcional(campos.get("cl")))
+            elif t in ("schmitt", "astableschmitt"):
+                osc = disena_schmitt(
+                    _q(campos.get("r"), "10 kohm"),
+                    _q(campos.get("c"), "10 nF"),
+                    _q(campos.get("r1"), "10 kohm"),
+                    _q(campos.get("r2"), "20 kohm"),
+                    _opcional(campos.get("vsat")),
+                    _opcional(campos.get("sr")))
+            elif t in ("triangular", "triangularcuadrada"):
+                osc = disena_triangular(
+                    _q(campos.get("r"), "10 kohm"),
+                    _q(campos.get("c"), "10 nF"),
+                    _q(campos.get("r1"), "10 kohm"),
+                    _q(campos.get("r2"), "20 kohm"),
+                    _opcional(campos.get("vsat")),
+                    _opcional(campos.get("sr")))
+            elif t in ("555astable", "astable555"):
+                osc = disena_555_astable(
+                    _q(campos.get("ra"), "4.7 kohm"),
+                    _q(campos.get("rb"), "10 kohm"),
+                    _q(campos.get("c"), "10 nF"),
+                    _opcional(campos.get("vcc")))
+            elif t in ("555monostable", "monostable555", "monoestable"):
+                osc = disena_555_monostable(
+                    _q(campos.get("r"), "10 kohm"),
+                    _q(campos.get("c"), "10 uF"))
+            else:
+                return OsciladorView(
+                    "INVALID_INPUT",
+                    motivo=f"tipo de oscilador desconocido: {tipo!r}")
+        except (EntradaInvalida, ValueError, KeyError, TypeError) as exc:
+            return OsciladorView("INVALID_INPUT", motivo=str(exc))
+        except Exception as exc:  # noqa: BLE001 - la unidad se explica
+            return OsciladorView("INVALID_INPUT", motivo=str(exc))
+        return OsciladorView(
+            "SOLVED", tipo=osc.tipo, f0=osc.f0, periodo=osc.periodo,
+            ganancia_minima=osc.ganancia_minima, ganancia=osc.ganancia,
+            margen=osc.margen, t_alto=osc.t_alto, t_bajo=osc.t_bajo,
+            duty=osc.duty, amplitud=osc.amplitud,
+            amplitud_salida=osc.amplitud_salida, filas=osc.filas,
+            verificacion=osc.verificacion, pasos=tuple(osc.pasos),
+            convencion=osc.convencion, armonicos=osc.armonicos,
+            thd=osc.thd, motivo=osc.motivo)
 
     # -- CI-9: el laser de semiconductor (9.7) --------------------------------
     def laser(self, n: str, L_um: str, m: str, r1: str, r2: str,
