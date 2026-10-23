@@ -1052,6 +1052,63 @@ class PrimerOrden:
     pasos: list = field(default_factory=list)
 
 
+def _pliega_ceros(e: mx.Expr) -> mx.Expr:
+    """Plegado exacto de los productos por cero: ``x·0 → 0``, ``0/x → 0``, ``−0 → 0``.
+
+    ``limpio`` no lo hace dentro de una llamada (``exp(a·0)`` se quedaba así y el
+    verificador simbólico no veía que ``sqrt(2·exp(a·0)/a) − sqrt(2/a)`` es cero).
+    Es una regla algebraica, no un muestreo: no relaja la demostración de ``_eq0``.
+    """
+    import dataclasses
+
+    cero = mx.Num(Fraction(0))
+
+    def es0(x):
+        return isinstance(x, mx.Num) and x.value == 0
+
+    if not dataclasses.is_dataclass(e) or isinstance(e, (mx.Num, mx.Sym)):
+        return e
+    cambios = {}
+    for campo in dataclasses.fields(e):
+        v = getattr(e, campo.name)
+        if isinstance(v, mx.Expr):
+            cambios[campo.name] = _pliega_ceros(v)
+        elif isinstance(v, tuple) and all(isinstance(x, mx.Expr) for x in v):
+            cambios[campo.name] = tuple(_pliega_ceros(x) for x in v)
+    e = dataclasses.replace(e, **cambios) if cambios else e
+    if isinstance(e, mx.Mul) and (es0(e.left) or es0(e.right)):
+        return cero
+    if isinstance(e, mx.Div) and es0(e.left):
+        return cero
+    if isinstance(e, mx.Neg) and es0(e.arg):
+        return cero
+    if isinstance(e, mx.Call) and len(e.args) == 1:
+        # la llamada vale una constante exacta si su argumento es idénticamente 0 o 1
+        # (demostrado con check_equivalence, que nunca acepta solo por muestreo)
+        valor = _LLAMADA_EN_0.get(e.name) if _igual_exacto(e.args[0], 0) else (
+            _LLAMADA_EN_1.get(e.name) if _igual_exacto(e.args[0], 1) else None)
+        if valor is not None:
+            return mx.Num(Fraction(valor))
+    return e
+
+
+#: f(0) y f(1) exactos de las funciones que aparecen en las soluciones de EDO.
+_LLAMADA_EN_0 = {"exp": 1, "cos": 1, "cosh": 1, "sin": 0, "sinh": 0, "tan": 0, "tanh": 0,
+                 "asin": 0, "atan": 0, "asinh": 0, "atanh": 0, "sqrt": 0, "abs": 0}
+_LLAMADA_EN_1 = {"ln": 0, "log": 0, "sqrt": 1, "abs": 1, "acosh": 0}
+
+
+def _igual_exacto(e: mx.Expr, c: int) -> bool:
+    """``e ≡ c`` demostrado de forma exacta (o ``e`` es ya el número ``c``)."""
+    if isinstance(e, mx.Num):
+        return e.value == c
+    from academic_core.domain.engineering.mathlab import verify as V
+    try:
+        return bool(V.check_equivalence(e, mx.Num(Fraction(c)))[0])
+    except Exception:  # noqa: BLE001 — sin demostración, no se pliega
+        return False
+
+
 def _eq0(e: mx.Expr) -> bool:
     """Devuelve True solo cuando la identidad cero queda demostrada exactamente.
 
@@ -1063,6 +1120,7 @@ def _eq0(e: mx.Expr) -> bool:
     from academic_core.domain.engineering.mathlab import verify as V
 
     try:
+        e = _pliega_ceros(e)
         z = MI._limpio(e)
         if mx.exact_value(z) == 0 and not mx.variables(z):
             return True
