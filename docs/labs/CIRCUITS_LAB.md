@@ -5410,7 +5410,7 @@ Razón: primero el renombrado (mecánico, más barato cuanto antes), después lo
 | CI-9.6 | Op-amp ideal y real: errores y GBW (§10.4, §10.5) | F-AN-1 | CI-9.3 |
 | CI-9.7 | Etapas con transistor y respuesta en frecuencia (§10.2, §10.3) | F-AN-2 | CI-9.3 |
 | CI-9.8 | Realimentación y estabilidad (§10.7, §10.8) — **olas 10-12 hechas**: la realimentación por bloques (§10.7), el solver de estabilidad `CI-AN-STAB` (§10.8: Routh, rango y `K` crítica, márgenes, LGR y escalón) y el diseño de la compensación (§10.8: adelanto/retardo, polo dominante por `Cc`, cero `Cf` del TIA, carga capacitiva con `Riso` y doble polo con cero) sobre el `control/` ya certificado | F-AN-3 | CI-9.6, CI-9.7 |
-| CI-9.9 | Filtros activos y osciladores (§10.10, §10.11) | F-AN-4 | CI-9.6, CI-9.8 |
+| CI-9.9 | Filtros activos y osciladores (§10.10, §10.11) — **ola 13 hecha**: filtros paso bajo `CI-AN-FILT` (Butterworth, Chebyshev I y Bessel; orden y polos, biquads, Sallen-Key/MFB, Bode, retardo de grupo, escalón y GBW). Quedan para las olas 14-15 los osciladores de §10.10, Chebyshev II/elíptico, paso alto/banda/rechazo/todo, biquad de estado, OTA/GIC/SC, series E, sensibilidad y MNA | F-AN-4 | CI-9.6, CI-9.8 |
 | CI-9.10 | Ruido, referencias, PLL, ADC/DAC (§10.12 a §10.15) | F-AN-5 | CI-9.6 |
 | CI-9.11 | Catálogo CI-AN completo y rangos del generador (§10.17, §10.23); el generador lo construye CI-13 | F-AN-6 | CI-9.6 a CI-9.10 |
 | CI-10.1 | Líneas con pasos, Smith y adaptación (CI-RF-01 a 14; §11.2 a §11.6) | §13.9, orden 1 | CI-7 |

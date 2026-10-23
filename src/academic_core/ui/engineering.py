@@ -185,6 +185,11 @@ class EngineeringPanel(QWidget):
             "El diseño de la compensación: adelanto y retardo de fase, polo "
             "dominante por Cc (Miller), cero de realimentación Cf en un TIA, "
             "carga capacitiva con Riso y doble polo con cero (§10.8)")
+        self.btn_filtros = QPushButton("Filtros…")
+        self.btn_filtros.setToolTip(
+            "Filtros activos paso bajo: orden y polos de Butterworth, "
+            "Chebyshev I y Bessel; Sallen-Key y MFB, Bode, retardo de grupo "
+            "y escalón (§10.11)")
         self.btn_etapa = QPushButton("Etapa…")
         self.btn_etapa.setToolTip("La respuesta en frecuencia de la etapa con "
                                   "transistores: ganancia, fase y parámetros "
@@ -220,6 +225,7 @@ class EngineeringPanel(QWidget):
                   self.btn_realimentacion,
                   self.btn_estabilidad,
                   self.btn_compensacion,
+                  self.btn_filtros,
                   self.btn_led, self.btn_fotodetector,
                   self.btn_celula_solar, self.btn_laser,
                   self.btn_import_spice, self.btn_oracle):
@@ -414,6 +420,7 @@ class EngineeringPanel(QWidget):
         self.btn_realimentacion.clicked.connect(self._realimentacion)
         self.btn_estabilidad.clicked.connect(self._estabilidad)
         self.btn_compensacion.clicked.connect(self._compensacion)
+        self.btn_filtros.clicked.connect(self._filtros)
         self.btn_heterounion.clicked.connect(self._heterounion)
         self.btn_led.clicked.connect(self._led)
         self.btn_fotodetector.clicked.connect(self._fotodetector)
@@ -1337,6 +1344,58 @@ class EngineeringPanel(QWidget):
                     primary="Cerrar", secondary=None, min_width=900)
                 self.panel = CompensacionPanel()
                 self.panel.fijar(servicio.compensacion(tipo, **valores))
+                self.body.addWidget(self.panel)
+
+        _Panel(self, self.eng, tipo, dict(datos)).exec()
+
+    def _filtros(self) -> None:
+        """Filtros activos paso bajo: orden, polos, etapas y respuesta."""
+        from academic_core.ui.dialogs import DialogFrame, prompt_form
+        from academic_core.ui.filtros import FiltroPanel
+
+        tipos = (
+            ("Butterworth", "butterworth"),
+            ("Chebyshev I", "chebyshev1"),
+            ("Bessel-Thomson (n explícito)", "bessel"),
+        )
+        elegido = prompt_form(
+            self, "Filtro activo paso bajo",
+            [("tipo", "Aproximación", list(tipos), "combo")],
+            context="El §10.11: se piden las especificaciones de paso y "
+                    "rechazo; el dominio calcula orden, polos, etapas, Bode, "
+                    "retardo de grupo y escalón.",
+            primary="Siguiente")
+        if elegido is None:
+            return
+        tipo = elegido["tipo"]
+        campos = [
+            ("ap_db", "Rizado en la banda de paso Ap (dB)", "1", "text"),
+            ("as_db", "Atenuación mínima en el rechazo As (dB)", "40", "text"),
+            ("fp", "Frecuencia de paso fp", "1 kHz", "text"),
+            ("fs", "Frecuencia de rechazo fs", "2 kHz", "text"),
+            ("n", "Orden n (vacío = mínimo; Bessel lo exige)",
+             "4" if tipo == "bessel" else "", "text"),
+            ("gbw", "GBW del op-amp (vacío = no comprobar)", "10 MHz", "text"),
+            ("c", "Capacidad de referencia C", "10 nF", "text"),
+        ]
+        datos = prompt_form(
+            self, "Filtro activo paso bajo", campos,
+            context="Bessel no tiene fórmula cerrada de orden: hay que dar n. "
+                    "La comprobación de GBW usa 20·f0·Q y el Bode y el escalón "
+                    "los calcula el motor de control.",
+            primary="Diseñar")
+        if datos is None:
+            return
+
+        class _Panel(DialogFrame):
+            def __init__(self, parent, servicio, tipo, valores):
+                super().__init__(
+                    parent, "Filtro activo paso bajo",
+                    context="El filtro, sus etapas, el Bode muestreado y la "
+                            "verificación frente al motor de control (§10.11).",
+                    primary="Cerrar", secondary=None, min_width=980)
+                self.panel = FiltroPanel()
+                self.panel.fijar(servicio.filtro(tipo, **valores))
                 self.body.addWidget(self.panel)
 
         _Panel(self, self.eng, tipo, dict(datos)).exec()

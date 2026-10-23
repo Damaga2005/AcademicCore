@@ -282,6 +282,26 @@ class CompensacionView:
 
 
 @dataclass(frozen=True)
+class FiltroView:
+    """Un filtro paso bajo del 10.11: orden, etapas, Bode y escalon."""
+
+    estado: str
+    tipo: str = ""
+    orden: int = 0
+    ap_real: Decimal | None = None
+    as_real: Decimal | None = None
+    ganancia: Decimal | None = None
+    filas: tuple = ()
+    bode: tuple = ()
+    etapas: tuple = ()
+    metricas: object = None
+    verificacion: tuple = ()
+    pasos: tuple = ()
+    convencion: str = ""
+    motivo: str = ""
+
+
+@dataclass(frozen=True)
 class LaserView:
     """Un laser: el umbral, la pendiente y la potencia de salida."""
 
@@ -1463,6 +1483,80 @@ class EngineeringService:
             mg_db=red.mg_db, omega_c=red.omega_c,
             verificacion=red.verificacion, pasos=tuple(red.pasos),
             convencion=red.convencion)
+
+    # -- CI-9: filtros activos paso bajo (10.11, ola 13) ---------------------
+    def filtro(self, tipo: str, **campos: str) -> FiltroView:
+        """Disena un filtro paso bajo del 10.11 a partir de sus campos.
+
+        `tipo` es `butterworth`, `chebyshev1` o `bessel`. `fp` y `fs` son
+        frecuencias (Hz); `ap_db` y `as_db` atenuaciones (dB); `n` es
+        opcional salvo en Bessel; `gbw` es opcional y `c` la capacidad de
+        referencia de las etapas. Las magnitudes admiten unidad (`1 kHz`,
+        `10 nF`); las atenuaciones se escriben como numeros o con `dB`.
+        """
+        from academic_core.domain.engineering.circuits.filtros import (
+            disena_filtro,
+        )
+        from academic_core.domain.engineering.circuits.contrato import (
+            EntradaInvalida,
+        )
+        from academic_core.domain.engineering.units import parse_quantity
+
+        def _q(texto, defecto=None):
+            texto = (texto or "").strip()
+            if not texto:
+                if defecto is None:
+                    raise EntradaInvalida("falta un valor")
+                texto = defecto
+            texto = (texto.replace("Ω", "ohm").replace("Ohm", "ohm")
+                     .replace("OHM", "ohm"))
+            return parse_quantity(texto).to_base()
+
+        def _db(texto, defecto):
+            texto = (texto or "").replace("dB", "").replace("db", "").strip()
+            if not texto:
+                texto = defecto
+            try:
+                return Decimal(texto.replace(",", "."))
+            except Exception as exc:  # noqa: BLE001 - el numero se explica
+                raise EntradaInvalida(
+                    f"la atenuacion no es un numero: {texto!r}") from exc
+
+        def _opcional(texto):
+            texto = (texto or "").strip()
+            if not texto:
+                return None
+            return parse_quantity(texto).to_base()
+
+        try:
+            t = ((tipo or "").strip().lower().replace("-", "")
+                 .replace("_", "").replace(" ", ""))
+            if t not in ("butterworth", "chebyshev", "chebyshev1",
+                         "chebyshevi", "cheby1", "bessel",
+                         "besselthomson"):
+                return FiltroView(
+                    "INVALID_INPUT",
+                    motivo=f"tipo de filtro desconocido: {tipo!r}")
+            n = (campos.get("n") or "").strip()
+            filtro = disena_filtro(
+                t, _q(campos.get("fp"), "1 kHz"),
+                _db(campos.get("ap_db"), "1"),
+                _q(campos.get("fs"), "2 kHz"),
+                _db(campos.get("as_db"), "40"),
+                n=(Decimal(n.replace(",", ".")) if n else None),
+                gbw=_opcional(campos.get("gbw")),
+                c=_q(campos.get("c"), "10 nF"))
+        except (EntradaInvalida, ValueError, KeyError, TypeError) as exc:
+            return FiltroView("INVALID_INPUT", motivo=str(exc))
+        except Exception as exc:  # noqa: BLE001 - la unidad se explica
+            return FiltroView("INVALID_INPUT", motivo=str(exc))
+        return FiltroView(
+            "SOLVED", tipo=filtro.tipo, orden=filtro.orden,
+            ap_real=filtro.ap_real, as_real=filtro.as_real,
+            ganancia=filtro.ganancia, filas=filtro.filas, bode=filtro.bode,
+            etapas=filtro.etapas, metricas=filtro.metricas,
+            verificacion=filtro.verificacion, pasos=tuple(filtro.pasos),
+            convencion=filtro.convencion)
 
     # -- CI-9: el laser de semiconductor (9.7) --------------------------------
     def laser(self, n: str, L_um: str, m: str, r1: str, r2: str,
