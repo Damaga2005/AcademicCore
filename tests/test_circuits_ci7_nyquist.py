@@ -79,11 +79,14 @@ def nyquist(qtbot):
 def test_la_vista_pinta_la_trayectoria_y_los_marcadores(nyquist):
     nyquist.fijar(nyquist_desde_bode(_bode()))
     assert not nyquist.grafica.trazo().vacio
-    assert len(nyquist.grafica.curvas) == 1
-    # los dos marcadores: el -1 critico y el punto de arranque ✓
+    # la trayectoria (ω > 0) y su espejo (ω < 0)
+    assert [c.nombre for c in nyquist.grafica.curvas] == ["H(jω)", "H(−jω)"]
+    assert nyquist.grafica.curvas[1].estilo == "discontinua"
+    # los dos marcadores: el -1 critico y el punto de arranque, que es la
+    # frecuencia más baja barrida, no ω → 0
     etiquetas = [m.etiqueta for m in nyquist.grafica.marcadores]
     assert "−1" in etiquetas
-    assert "ω→0" in etiquetas
+    assert "f mín" in etiquetas
 
 
 def test_la_vista_resume_la_trayectoria(nyquist):
@@ -91,6 +94,21 @@ def test_la_vista_resume_la_trayectoria(nyquist):
     texto = nyquist.etiqueta.text()
     assert "2 puntos" in texto
     assert "empieza en" in texto
+    assert "ganancia de lazo" in texto      # el alcance del −1 se dice
+
+
+def test_el_espejo_es_el_conjugado_para_frecuencias_negativas():
+    # Auditoría 2026-10-23: solo se dibujaba ω > 0 y el −1 se marcaba sin
+    # decir que solo vale para la ganancia de lazo.
+    resultado = nyquist_desde_bode(_bode())
+    assert len(resultado.espejo) == len(resultado.puntos)
+    for directo, reflejado in zip(resultado.puntos, reversed(resultado.espejo)):
+        assert reflejado.re == directo.re
+        assert reflejado.im == -directo.im
+        assert reflejado.frecuencia == -directo.frecuencia
+    assert resultado.f_min == resultado.puntos[0].frecuencia
+    assert resultado.f_max == resultado.puntos[-1].frecuencia
+    assert "no se cuentan vueltas" in resultado.aviso
 
 
 def test_sin_puntos_se_dice(nyquist):

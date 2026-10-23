@@ -52,12 +52,17 @@ class NyquistPlot(QWidget):
         inicio = getattr(resultado, "inicio", None)
         if inicio:
             marcadores.append(Marcador(Decimal(str(inicio[0])),
-                                       Decimal(str(inicio[1])), "ω→0"))
+                                       Decimal(str(inicio[1])), "f mín"))
         ejes = Ejes(etiqueta_x="Re", etiqueta_izq="Im")
         curvas = ()
         if puntos:
             curvas = (Curva(nombre="H(jω)", puntos=puntos, eje="izq",
                             estilo="continua", color=COLORES[0]),)
+            espejo = tuple((Decimal(str(p.re)), Decimal(str(p.im)))
+                           for p in getattr(resultado, "espejo", ()))
+            if espejo:
+                curvas += (Curva(nombre="H(−jω)", puntos=espejo, eje="izq",
+                                 estilo="discontinua", color=COLORES[0]),)
         self.grafica.fijar(ejes, curvas, (), tuple(marcadores))
         self.etiqueta.setText(self._texto(resultado))
         self.pestanas.setTabText(1, "Datos")
@@ -70,6 +75,8 @@ class NyquistPlot(QWidget):
             return "sin puntos: la respuesta en frecuencia no trajo datos"
         primero = puntos[0]
         ultimo = puntos[-1]
-        return (f"trayectoria: {len(puntos)} puntos · "
-                f"empieza en ({primero.re}, {primero.im}) y acaba en "
-                f"({ultimo.re}, {ultimo.im})")
+        texto = (f"trayectoria: {len(puntos)} puntos · "
+                 f"empieza en ({primero.re}, {primero.im}) y acaba en "
+                 f"({ultimo.re}, {ultimo.im})")
+        aviso = getattr(resultado, "aviso", "")
+        return f"{texto} · {aviso}" if aviso else texto
