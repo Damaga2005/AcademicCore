@@ -283,10 +283,11 @@ class CompensacionView:
 
 @dataclass(frozen=True)
 class FiltroView:
-    """Un filtro paso bajo del 10.11: orden, etapas, Bode y escalon."""
+    """Un filtro del 10.11 (paso bajo, alto o banda): orden, etapas y Bode."""
 
     estado: str
     tipo: str = ""
+    respuesta: str = ""
     orden: int = 0
     ap_real: Decimal | None = None
     as_real: Decimal | None = None
@@ -1618,15 +1619,18 @@ class EngineeringService:
             verificacion=red.verificacion, pasos=tuple(red.pasos),
             convencion=red.convencion)
 
-    # -- CI-9: filtros activos paso bajo (10.11, ola 13) ---------------------
+    # -- CI-9: filtros activos (10.11, olas 13 y 16) -------------------------
     def filtro(self, tipo: str, **campos: str) -> FiltroView:
-        """Disena un filtro paso bajo del 10.11 a partir de sus campos.
+        """Disena un filtro del 10.11 a partir de sus campos.
 
-        `tipo` es `butterworth`, `chebyshev1` o `bessel`. `fp` y `fs` son
-        frecuencias (Hz); `ap_db` y `as_db` atenuaciones (dB); `n` es
-        opcional salvo en Bessel; `gbw` es opcional y `c` la capacidad de
-        referencia de las etapas. Las magnitudes admiten unidad (`1 kHz`,
-        `10 nF`); las atenuaciones se escriben como numeros o con `dB`.
+        `tipo` es `butterworth`, `chebyshev1` o `bessel`. `respuesta` es
+        `paso_bajo` (por defecto), `paso_alto` o `paso_banda`. `fp` y `fs`
+        son frecuencias (Hz); en paso banda `fp`/`fp2` son los bordes de
+        paso y `fs`/`fs2` los de rechazo. `ap_db` y `as_db` son atenuaciones
+        (dB); `n` es el orden del prototipo, opcional salvo en Bessel; `gbw`
+        es opcional y `c` la capacidad de referencia de las etapas. Las
+        magnitudes admiten unidad (`1 kHz`, `10 nF`); las atenuaciones se
+        escriben como numeros o con `dB`.
         """
         from academic_core.domain.engineering.circuits.filtros import (
             disena_filtro,
@@ -1672,20 +1676,42 @@ class EngineeringService:
                     "INVALID_INPUT",
                     motivo=f"tipo de filtro desconocido: {tipo!r}")
             n = (campos.get("n") or "").strip()
+            respuesta = (campos.get("respuesta") or "paso_bajo").strip()
+            r = respuesta.lower().replace(" ", "_").replace("-", "_")
+            if r not in ("paso_bajo", "paso_alto", "paso_banda"):
+                return FiltroView(
+                    "INVALID_INPUT",
+                    motivo=f"respuesta desconocida: {respuesta!r} (paso_bajo, "
+                           "paso_alto o paso_banda; el rechazo de banda y el "
+                           "paso todo estan pendientes)")
+            # Valores por defecto de cada respuesta: el ejemplo del temario
+            # en paso bajo y su espejo en paso alto; en paso banda, una banda
+            # de 900 Hz a 1,1 kHz con los rechazos geometricamente simetricos.
+            defectos = {
+                "paso_bajo": ("1 kHz", "2 kHz", None, None),
+                "paso_alto": ("2 kHz", "1 kHz", None, None),
+                "paso_banda": ("900 Hz", "600 Hz", "1100 Hz", "1650 Hz"),
+            }[r]
             filtro = disena_filtro(
-                t, _q(campos.get("fp"), "1 kHz"),
+                t, _q(campos.get("fp"), defectos[0]),
                 _db(campos.get("ap_db"), "1"),
-                _q(campos.get("fs"), "2 kHz"),
+                _q(campos.get("fs"), defectos[1]),
                 _db(campos.get("as_db"), "40"),
                 n=(Decimal(n.replace(",", ".")) if n else None),
                 gbw=_opcional(campos.get("gbw")),
-                c=_q(campos.get("c"), "10 nF"))
+                c=_q(campos.get("c"), "10 nF"),
+                respuesta=r,
+                fp2=(_q(campos.get("fp2"), defectos[2])
+                     if r == "paso_banda" else None),
+                fs2=(_q(campos.get("fs2"), defectos[3])
+                     if r == "paso_banda" else None))
         except (EntradaInvalida, ValueError, KeyError, TypeError) as exc:
             return FiltroView("INVALID_INPUT", motivo=str(exc))
         except Exception as exc:  # noqa: BLE001 - la unidad se explica
             return FiltroView("INVALID_INPUT", motivo=str(exc))
         return FiltroView(
-            "SOLVED", tipo=filtro.tipo, orden=filtro.orden,
+            "SOLVED", tipo=filtro.tipo, respuesta=filtro.respuesta,
+            orden=filtro.orden,
             ap_real=filtro.ap_real, as_real=filtro.as_real,
             ganancia=filtro.ganancia, filas=filtro.filas, bode=filtro.bode,
             etapas=filtro.etapas, metricas=filtro.metricas,

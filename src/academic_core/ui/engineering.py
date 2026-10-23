@@ -191,9 +191,10 @@ class EngineeringPanel(QWidget):
             "carga capacitiva con Riso y doble polo con cero (§10.8)")
         self.btn_filtros = QPushButton("Filtros…")
         self.btn_filtros.setToolTip(
-            "Filtros activos paso bajo: orden y polos de Butterworth, "
-            "Chebyshev I y Bessel; Sallen-Key y MFB, Bode, retardo de grupo "
-            "y escalón (§10.11)")
+            "Filtros activos paso bajo, paso alto y paso banda: orden y polos "
+            "de Butterworth, Chebyshev I y Bessel; Sallen-Key y MFB, Bode, "
+            "retardo de grupo, escalón (paso bajo) y comprobación por MNA del "
+            "circuito (§10.11)")
         self.btn_osciladores = QPushButton("Osciladores…")
         self.btn_osciladores.setToolTip(
             "Osciladores y temporizadores: Wien, cuadratura, desfase RC, "
@@ -1366,7 +1367,7 @@ class EngineeringPanel(QWidget):
         _Panel(self, self.eng, tipo, dict(datos)).exec()
 
     def _filtros(self) -> None:
-        """Filtros activos paso bajo: orden, polos, etapas y respuesta."""
+        """Filtros activos: paso bajo, paso alto y paso banda (§10.11)."""
         from academic_core.ui.dialogs import DialogFrame, prompt_form
         from academic_core.ui.filtros import FiltroPanel
 
@@ -1375,47 +1376,74 @@ class EngineeringPanel(QWidget):
             ("Chebyshev I", "chebyshev1"),
             ("Bessel-Thomson (n explícito)", "bessel"),
         )
+        respuestas = (
+            ("Paso bajo", "paso_bajo"),
+            ("Paso alto", "paso_alto"),
+            ("Paso banda", "paso_banda"),
+        )
         elegido = prompt_form(
-            self, "Filtro activo paso bajo",
-            [("tipo", "Aproximación", list(tipos), "combo")],
+            self, "Filtro activo",
+            [("tipo", "Aproximación", list(tipos), "combo"),
+             ("respuesta", "Respuesta", list(respuestas), "combo")],
             context="El §10.11: se piden las especificaciones de paso y "
                     "rechazo; el dominio calcula orden, polos, etapas, Bode, "
-                    "retardo de grupo y escalón.",
+                    "retardo de grupo y la comprobación por MNA del circuito.",
             primary="Siguiente")
         if elegido is None:
             return
         tipo = elegido["tipo"]
+        respuesta = elegido["respuesta"]
+        if respuesta == "paso_banda":
+            bordes = [
+                ("fs", "Borde inferior de rechazo fs1", "600 Hz", "text"),
+                ("fp", "Borde inferior de paso fp1", "900 Hz", "text"),
+                ("fp2", "Borde superior de paso fp2", "1100 Hz", "text"),
+                ("fs2", "Borde superior de rechazo fs2", "1650 Hz", "text"),
+            ]
+        elif respuesta == "paso_alto":
+            bordes = [
+                ("fp", "Frecuencia de paso fp", "2 kHz", "text"),
+                ("fs", "Frecuencia de rechazo fs (< fp)", "1 kHz", "text"),
+            ]
+        else:
+            bordes = [
+                ("fp", "Frecuencia de paso fp", "1 kHz", "text"),
+                ("fs", "Frecuencia de rechazo fs", "2 kHz", "text"),
+            ]
         campos = [
             ("ap_db", "Rizado en la banda de paso Ap (dB)", "1", "text"),
             ("as_db", "Atenuación mínima en el rechazo As (dB)", "40", "text"),
-            ("fp", "Frecuencia de paso fp", "1 kHz", "text"),
-            ("fs", "Frecuencia de rechazo fs", "2 kHz", "text"),
-            ("n", "Orden n (vacío = mínimo; Bessel lo exige)",
+            *bordes,
+            ("n", "Orden del prototipo n (vacío = mínimo; Bessel lo exige)",
              "4" if tipo == "bessel" else "", "text"),
             ("gbw", "GBW del op-amp (vacío = no comprobar)", "10 MHz", "text"),
             ("c", "Capacidad de referencia C", "10 nF", "text"),
         ]
         datos = prompt_form(
-            self, "Filtro activo paso bajo", campos,
+            self, "Filtro activo", campos,
             context="Bessel no tiene fórmula cerrada de orden: hay que dar n. "
-                    "La comprobación de GBW usa 20·f0·Q y el Bode y el escalón "
-                    "los calcula el motor de control.",
+                    "En paso banda el orden de H(s) es 2n. La comprobación de "
+                    "GBW usa 20·f0·Q; el Bode lo calcula el motor de control "
+                    "y el circuito se resuelve por MNA.",
             primary="Diseñar")
         if datos is None:
             return
+        valores = dict(datos)
+        valores["respuesta"] = respuesta
 
         class _Panel(DialogFrame):
             def __init__(self, parent, servicio, tipo, valores):
                 super().__init__(
-                    parent, "Filtro activo paso bajo",
+                    parent, "Filtro activo",
                     context="El filtro, sus etapas, el Bode muestreado y la "
-                            "verificación frente al motor de control (§10.11).",
+                            "verificación frente al motor de control y al MNA "
+                            "del circuito (§10.11).",
                     primary="Cerrar", secondary=None, min_width=980)
                 self.panel = FiltroPanel()
                 self.panel.fijar(servicio.filtro(tipo, **valores))
                 self.body.addWidget(self.panel)
 
-        _Panel(self, self.eng, tipo, dict(datos)).exec()
+        _Panel(self, self.eng, tipo, valores).exec()
 
     def _osciladores(self) -> None:
         """Osciladores y temporizadores: diez diseños del §10.10."""

@@ -780,6 +780,8 @@ de signo de VAN en r ∈ (−0.9999, 10⁶]: antes se decía «no hay TIR» con 
 - resonancia;
 - filtros pasivos/activos.
 
+Filtros activos (`CIRCUITS_LAB.md` §10.11, 2026-10-23): paso bajo (CI-9 ola 13) y paso alto y paso banda (ola 16) de Butterworth, Chebyshev I y Bessel, con la comprobación por MNA del circuito realizado y contraste con `scipy.signal` en los casos de `tests/test_circuits_ci9_filtros_pa_pb.py`. Rechazo de banda, paso todo, Chebyshev II, elíptico, biquad de estado y filtros pasivos siguen pendientes; el bloque sigue **PARCIAL** (`docs/gates/GATE-CIRCUITS-LAB-CI9-16.md`).
+
 ## C-09 Semiconductores
 **Estado: ESPECIFICADO/PENDIENTE.**
 

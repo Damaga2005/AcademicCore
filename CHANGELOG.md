@@ -1,5 +1,16 @@
 # Changelog
 
+## 2026-10-23 - CI-9 (ola 16): filtros activos paso alto y paso banda, y su comprobación por MNA
+
+- **Paso alto y paso banda** (§10.11) por transformación de frecuencia del prototipo paso bajo de Butterworth, Chebyshev I y Bessel: `s → ωp/s` y `s → (s² + ω0²)/(B·s)` con `ω0 = √(ωp1·ωp2)`. El orden mínimo usa la selectividad del prototipo (`fp/fs`; en paso banda, el borde de rechazo más exigente). Con `Ap = 1 dB`, `As = 40 dB`: paso alto 2 kHz / 1 kHz → Butterworth `n = 8` (42,2968 dB en `fs`, el mismo valor que el paso bajo espejo) y Chebyshev `n = 5`; paso banda 900–1100 Hz con rechazo en 600 y 1650 Hz → Butterworth de prototipo 4 (orden 8, 51,745 dB) y Chebyshev de prototipo 3 (orden 6).
+- **Topologías**: Sallen-Key paso alto (`Q ≤ 10`), MFB paso alto (`10 < Q ≤ 50`), CR con seguidor y MFB paso banda (Delyiannis-Friend) con ganancia de ajuste declarada.
+- **Comprobación por MNA del circuito realizado** (el paso 6 del solver del §10.11, pendiente desde la ola 13): el netlist de cada etapa y de la cascada se resuelve con el motor de alterna y se compara (módulo y fase) con la `H(s)` de diseño; error relativo medido ≤ 1e-46 en los casos de la puerta. Cubre también las topologías de paso bajo de la ola 13. El RC del orden impar lleva ahora un **seguidor** declarado: sin él la etapa siguiente lo carga, y el MNA lo detecta.
+- **Evidencia independiente en las pruebas**: `scipy.signal` (`buttord`, `cheb1ord`, `lp2hp_zpk`, `lp2bp_zpk`, `freqs_zpk`) para orden, polos y `|H(jω)|`; pruebas de mutación del contraste (componente desviado un 1 %, RC sin seguidor, MNA que falla → la verificación falla cerrada); 8 mutaciones manuales del dominio, todas detectadas.
+- **Rendimiento**: las raíces del denominador se buscan sobre el polinomio en `s/ωref`; un paso banda de prototipo 12 pasa de 30,9 s a 1,55 s (medido en local).
+- **Servicio y UI**: `EngineeringService.filtro(..., respuesta=, fp2=, fs2=)`; el diálogo «Filtros…» pregunta la respuesta y los bordes.
+- **Pendiente y declarado**: rechazo de banda, paso todo, Chebyshev II, elíptico, biquad de estado, OTA/GIC/SC, series E, sensibilidad y la GBW dentro del circuito. CI-9.9 **no** se cierra (`docs/gates/GATE-CIRCUITS-LAB-CI9-16.md`).
+- **Pruebas**: `tests/test_circuits_ci9_filtros_pa_pb.py` 34 nuevas; con la ola 13, 49 pasan. `tests/ -k circuits` (sin `external`): 1699 pasan, 1 saltada. Una prueba de la ola 13 que dependía del orden de `xdist` (sin `QApplication`) pide ahora `qtbot`.
+
 ## 2026-10-23 - MathLab y Física: PR #7, #8 y #10 en main; gate de MathLab reejecutado
 
 - **PR #7** (verificación de EDO conservadora): `_eq0` ya no acepta una identidad por anularse en cuatro puntos y la auditoría no certifica con operaciones sin muestra. Rompía el PVI de examen `y'' = exp(a·y)`, que solo pasaba por el muestreo; `_eq0` pliega ahora productos por cero y llamadas con argumento exactamente 0 o 1 (reglas exactas, sin muestreo).

@@ -14,15 +14,16 @@
 > CI-7 cerrada (14 olas: gráficas e instrumentos sobre `ui/plot.py`; la ola 14, el
 > trazador de curvas del §8.10 y los parámetros S; espectro y Nyquist corregidos en la
 > auditoría del 2026-10-23, `GATE-CIRCUITS-LAB-AUDITORIA-2026-10-23.md`),
-> CI-9 olas 1–15 (hipótesis, punto Q y pequeña señal, diodo y JFET, etapas y frecuencia,
+> CI-9 olas 1–16 (hipótesis, punto Q y pequeña señal, diodo y JFET, etapas y frecuencia,
 > control de carga del diodo y del BJT, heterounión/LED/fotodetectores/célula solar/láser,
 > realimentación negativa, estabilidad del lazo, diseño de la compensación, filtros activos
-> paso bajo y osciladores con su verificación temporal; CI-9.1, 9.6, 9.10, 9.11 y parte de
-> 9.9 pendientes).
+> paso bajo, paso alto y paso banda con su comprobación por MNA, y osciladores con su
+> verificación temporal; CI-9.1, 9.6, 9.10, 9.11 y parte de 9.9 pendientes).
 > **Rama oficial**: `claude/circuits-continuacion`  
-> **Suite de pruebas** (medida en local el 2026-10-23, Linux): 1526 pruebas de los 92
-> ficheros `tests/test_circuits*.py` (1521 en la suite normal y 5 `external` contra
-> ngspice real), 1671 con `pytest tests/ -k circuits` y 483 del motor de control
+> **Suite de pruebas** (medida en local el 2026-10-23, Linux, tras la ola 16 de CI-9):
+> 1560 pruebas de los 93 ficheros `tests/test_circuits*.py` (1555 en la suite normal y
+> 5 `external` contra ngspice real), 1705 con `pytest tests/ -k circuits` (sin las
+> `external`: 1699 pasan y 1 saltada) y 483 del motor de control
 > (`tests/test_f8p1*.py`). La suite completa pasa sin fallos con Python 3.13 (12 985)
 > y con Python 3.12; las 5 `external` de circuitos coinciden con ngspice 42 y 47.
 > CI no se ha ejecutado (`GATE-CIRCUITS-LAB-AUDITORIA-2026-10-23.md`).  
@@ -1052,6 +1053,16 @@ CI-12.2 (ítem del spec → implementación → supuestos → pruebas → **orá
 - **Declarado de §10.7** ✗: el amplificador básico `A′` **con la carga de β** contrastado contra el **MNA completo**, el **flujograma de Mason** y la **fórmula de Blackman** (necesitan la red resuelta). **§10.8** se conecta al motor `control/` certificado (Routh, LGR, márgenes) en la ola siguiente.
 - En el panel `RealimentacionPanel` (`ui/realimentacion.py`) con el botón «**Realimentación…**» del panel de ingeniería.
 - Pruebas: `tests/test_circuits_ci9_realimentacion.py` (15).
+
+### 2.92 Filtros activos paso alto y paso banda (CI-9, ola 16)
+
+- **Transformaciones** (§10.11) sobre el prototipo paso bajo de Butterworth, Chebyshev I y Bessel normalizado a `Ωp = 1`: paso alto `s → ωp/s` (cada polo `p` pasa a `ωp/p`, `n` ceros en el origen) y paso banda `s → (s² + ω0²)/(B·s)` con `ω0 = √(ωp1·ωp2)` y `B = ωp2 − ωp1` (un biquad por polo real del prototipo, dos por par conjugado). El orden mínimo usa la selectividad del prototipo: `fp/fs` en paso alto y el menor de `|f² − f0²|/(B·f)` en los dos bordes de rechazo en paso banda.
+- **Topologías**: Sallen-Key paso alto con C iguales (`Q ≤ 10`), MFB paso alto con C iguales (`10 < Q ≤ 50`), CR con seguidor para el polo real y MFB paso banda (Delyiannis-Friend) con C iguales y ganancia `−min(1, Q²)` en su centro; lo que las etapas no dan en el centro lo pone una **ganancia de ajuste** declarada.
+- **Comprobación por MNA del circuito realizado**: `circuito_etapa`/`circuito_filtro` escriben el netlist (R, C y op-amp ideal `O`) y `contrasta_mna` lo resuelve con `ac.response.frequency_response`, etapa a etapa y en cascada, comparando el número complejo con la `H(s)` de diseño. Vale también para las topologías de paso bajo de la ola 13; el RC del orden impar lleva ahora un **seguidor** declarado (sin él, la etapa siguiente lo carga y la cascada deja de ser el producto, y el MNA lo detecta).
+- **Oráculo externo en las pruebas**: `scipy.signal` (`buttord`, `cheb1ord`, `lp2hp_zpk`, `lp2bp_zpk`, `freqs_zpk`) para el orden, los polos y `|H(jω)|` en los casos parametrizados.
+- **Declarado**: rechazo de banda, paso todo, Chebyshev II, elíptico, biquad de estado, OTA/GIC/SC, series E, sensibilidad y GBW dentro del circuito ✗. En paso alto y paso banda el escalón no se mide (sus métricas son de paso bajo).
+- En el mismo panel `FiltroPanel` con el botón «**Filtros…**», que ahora pregunta la respuesta.
+- Pruebas: `tests/test_circuits_ci9_filtros_pa_pb.py` (34); gate `GATE-CIRCUITS-LAB-CI9-16.md`.
 
 ---
 

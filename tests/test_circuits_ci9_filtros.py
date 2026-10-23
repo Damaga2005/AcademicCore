@@ -246,7 +246,7 @@ def test_el_panel_muestra_el_motivo_cuando_no_se_puede(qtbot):
     assert "fs" in panel.etiqueta.text()
 
 
-def test_el_panel_de_ingenieria_ofrece_el_boton():
+def test_el_panel_de_ingenieria_ofrece_el_boton(qtbot):
     app = _app()
     from academic_core.ui.engineering import EngineeringPanel
     panel = EngineeringPanel(app)

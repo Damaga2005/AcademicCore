@@ -1,10 +1,11 @@
 # SPDX-License-Identifier: MIT
-"""CI-9 (ola 13): el panel del filtro activo paso bajo (§10.11).
+"""CI-9 (olas 13 y 16): el panel del filtro activo (§10.11).
 
 Muestra lo que devuelve el dominio (`circuits/filtros.py`): la tabla de
-diseño con componentes y etapas, el Bode muestreado y la verificación. La UI
-no recalcula nada: solo da formato a `filas`, `bode`, `verificacion` y
-`convencion`.
+diseño con componentes y etapas, el Bode muestreado y la verificación (con la
+del MNA del circuito). Vale para paso bajo, paso alto y paso banda. La UI no
+recalcula nada: solo da formato a `filas`, `bode`, `verificacion`,
+`metricas` y `convencion`.
 """
 
 from __future__ import annotations
@@ -24,7 +25,7 @@ class FiltroPanel(QWidget):
 
     def __init__(self, parent=None):
         super().__init__(parent)
-        self.setAccessibleName("Filtro activo paso bajo")
+        self.setAccessibleName("Filtro activo")
 
         self.tabla = QTableWidget(0, len(self.COLUMNAS))
         self.tabla.setHorizontalHeaderLabels(list(self.COLUMNAS))
@@ -98,9 +99,11 @@ class FiltroPanel(QWidget):
         metricas = getattr(vista, "metricas", None)
         if metricas is not None:
             if getattr(metricas, "sobreimpulso_pct", None) is None:
-                lineas.append(
-                    "Escalón: no disponible — "
-                    f"{getattr(metricas, 'motivo', '') or 'motor de control'}")
+                motivo = getattr(metricas, "motivo", "") or "motor de control"
+                if motivo.startswith("no aplica"):
+                    lineas.append(f"Escalón: {motivo}")
+                else:
+                    lineas.append(f"Escalón: no disponible — {motivo}")
             else:
                 lineas.append(
                     "Escalón: sobreimpulso = "
