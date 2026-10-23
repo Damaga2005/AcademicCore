@@ -9,6 +9,14 @@ Pruebas: `tests/test_circuits_ci9_filtros_pa_pb.py` (34, nuevo) y
 `tests/test_circuits_ci9_filtros.py` (15, de la ola 13, sin cambios de
 contenido).
 
+> **Actualización (mismo día)**: los pendientes F10 (rechazo de banda, paso
+> todo), F11 (Chebyshev II, elíptico), F12 en lo que toca al biquad de estado
+> (KHN, Tow-Thomas), F13 (series E y sensibilidad) y F14 (GBW finita en el
+> circuito) se resuelven en las olas 17–20
+> (`GATE-CIRCUITS-LAB-CI9-17.md` a `-20.md`). El tope `Q ≤ 50` pasa a 500.
+> OTA/gm-C, GIC, condensadores conmutados y LC en escalera siguen fuera.
+> Esta puerta se conserva tal como se escribió para la ola 16.
+
 Esta puerta **no cierra CI-9.9**. Registra lo que la ola 16 añade, con qué
 evidencia, y qué sigue sin hacer o sin probar.
 

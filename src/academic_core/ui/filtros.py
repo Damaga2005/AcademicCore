@@ -1,11 +1,11 @@
 # SPDX-License-Identifier: MIT
-"""CI-9 (olas 13 y 16): el panel del filtro activo (§10.11).
+"""CI-9 (olas 13 y 16–20): el panel del filtro activo (§10.11).
 
 Muestra lo que devuelve el dominio (`circuits/filtros.py`): la tabla de
 diseño con componentes y etapas, el Bode muestreado y la verificación (con la
-del MNA del circuito). Vale para paso bajo, paso alto y paso banda. La UI no
-recalcula nada: solo da formato a `filas`, `bode`, `verificacion`,
-`metricas` y `convencion`.
+del MNA del circuito) y las sensibilidades de cada componente. Vale para las
+cinco respuestas. La UI no recalcula nada: solo da formato a `filas`, `bode`,
+`sensibilidades`, `verificacion`, `metricas` y `convencion`.
 """
 
 from __future__ import annotations
@@ -22,6 +22,7 @@ class FiltroPanel(QWidget):
     COLUMNAS = ("Magnitud", "Valor", "Unidad", "De donde sale")
     BODE_COLUMNAS = ("Frecuencia (Hz)", "|H| (dB)", "Fase (°)",
                      "Retardo (s)")
+    SENS_COLUMNAS = ("Etapa", "Componente", "S^ω0", "S^Q")
 
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -48,6 +49,16 @@ class FiltroPanel(QWidget):
         self.pestanas.addTab(self.tabla, "Diseño")
         self.pestanas.addTab(self.bode, "Bode y retardo")
 
+        self.sensibilidad = QTableWidget(0, len(self.SENS_COLUMNAS))
+        self.sensibilidad.setHorizontalHeaderLabels(list(self.SENS_COLUMNAS))
+        self.sensibilidad.setAccessibleName("Filtro: sensibilidades")
+        self.sensibilidad.setEditTriggers(
+            QAbstractItemView.EditTrigger.NoEditTriggers)
+        self.sensibilidad.verticalHeader().hide()
+        self.sensibilidad.horizontalHeader().setSectionResizeMode(
+            QHeaderView.ResizeMode.Stretch)
+        self.pestanas.addTab(self.sensibilidad, "Sensibilidad")
+
         self.verificacion = QLabel("")
         self.verificacion.setWordWrap(True)
         self.verificacion.setAccessibleName("Filtro: verificación")
@@ -65,6 +76,7 @@ class FiltroPanel(QWidget):
         if getattr(vista, "estado", "SOLVED") != "SOLVED":
             self.tabla.setRowCount(0)
             self.bode.setRowCount(0)
+            self.sensibilidad.setRowCount(0)
             self.verificacion.setText("")
             self.etiqueta.setText(getattr(vista, "motivo", "") or
                                   "no se pudo diseñar el filtro")
@@ -92,6 +104,14 @@ class FiltroPanel(QWidget):
                 self.bode.setItem(
                     indice, columna,
                     QTableWidgetItem("" if texto is None else str(texto)))
+
+        sens = getattr(vista, "sensibilidades", ())
+        self.sensibilidad.setRowCount(len(sens))
+        for indice, s in enumerate(sens):
+            for columna, texto in enumerate((s.etapa, s.componente, s.s_w0,
+                                             "" if s.s_q is None else s.s_q)):
+                self.sensibilidad.setItem(indice, columna,
+                                          QTableWidgetItem(str(texto)))
 
         lineas = []
         for nombre, ok, detalle in getattr(vista, "verificacion", ()):

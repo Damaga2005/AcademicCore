@@ -1,5 +1,17 @@
 # Changelog
 
+## 2026-10-23 - CI-9 (olas 17–20): los límites de los filtros activos, resueltos
+
+- **Chebyshev II y elíptico (Cauer)**: prototipos en Decimal con las funciones elípticas de Jacobi por Landen descendente (método de Orfanidis); orden, ceros y polos contrastados con `scipy.signal` (`cheb2ap`, `ellipap`, `cheb2ord`, `ellipord`) y `K(k)` con `mpmath`. Con 1 dB / 40 dB a 1 kHz / 2 kHz: elíptico de orden 4 (frente a 8 de Butterworth), Chebyshev II de orden 5 con As exacto en fs.
+- **Rechazo de banda y paso todo**: `s → B·s/(s² + ω0²)` y `D(−s)/D(s)`; contrastados con `lp2bs_zpk` y con `besselap` (retardo en continua del paso todo = 2× el del paso bajo).
+- **Biquad de estado**: KHN con sumador (notch, paso todo y secciones de Q alto) y Tow-Thomas; `alta_q` elige la topología para `10 < Q ≤ 50`; por encima de 50 va al biquad de estado (antes se rechazaba) y el tope pasa a 500. Los ceros jω se emparejan con los polos de Q alto más cercanos.
+- **Fase y retardo de grupo analíticos** (suma de argumentos de ceros y polos), contrastados con la derivada numérica; **muestreo de las bandas** de paso y rechazo (evidencia en los puntos, no prueba); raíces del numerador comprobadas.
+- **Valores reales**: series **E6–E96** con la especificación recomprobada (también por MNA del circuito redondeado); **sensibilidades** `S^ω0` y `S^Q` con la homogeneidad comprobada y el peor caso lineal con tolerancias; **GBW finita** con op-amps de un polo en el netlist. Hallazgo: Chebyshev I y elíptico ponen Ap exactamente en fp, así que con op-amp real (GBW 10 MHz) el borde pasa a 1,011 dB y la verificación lo declara aunque la regla `20·f0·Q` diga que sí.
+- **Mutaciones**: 13 de 14 detectadas; la restante es equivalente (la otra raíz de la ecuación de Q del KHN también es un diseño válido).
+- **Fuera del alcance acordado**: OTA/gm-C, GIC, condensadores conmutados y LC en escalera.
+- **Pruebas**: `tests/test_circuits_ci9_filtros_ceros.py` (57) y `tests/test_circuits_ci9_filtros_reales.py` (20); con las de las olas 13 y 16, 126 de filtros. Cuatro pruebas de las olas 13 y 16 comprobaban límites que ya no existen (tupla de tipos y respuestas, `Q > 50` rechazado, servicio que llamaba «pendiente» al rechazo de banda) y se han actualizado. Gates `GATE-CIRCUITS-LAB-CI9-17.md` a `-20.md`.
+- **Suite completa** en local (Linux, Python 3.13, sin ngspice): 13 218 pasan, 0 fallos, 139 saltadas, 1 xfail. Se lanzó antes del último cambio del dominio (una fila de informe con la desviación por GBW); después se repitieron las 126 de filtros, `test_ux_engineering.py` y `test_architecture.py`: 174 pasan. Las `external` y CI no se han ejecutado.
+
 ## 2026-10-23 - CI-9 (ola 16): filtros activos paso alto y paso banda, y su comprobación por MNA
 
 - **Paso alto y paso banda** (§10.11) por transformación de frecuencia del prototipo paso bajo de Butterworth, Chebyshev I y Bessel: `s → ωp/s` y `s → (s² + ω0²)/(B·s)` con `ω0 = √(ωp1·ωp2)`. El orden mínimo usa la selectividad del prototipo (`fp/fs`; en paso banda, el borde de rechazo más exigente). Con `Ap = 1 dB`, `As = 40 dB`: paso alto 2 kHz / 1 kHz → Butterworth `n = 8` (42,2968 dB en `fs`, el mismo valor que el paso bajo espejo) y Chebyshev `n = 5`; paso banda 900–1100 Hz con rechazo en 600 y 1650 Hz → Butterworth de prototipo 4 (orden 8, 51,745 dB) y Chebyshev de prototipo 3 (orden 6).

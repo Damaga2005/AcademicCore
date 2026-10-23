@@ -17,14 +17,15 @@
 > CI-9 olas 1–16 (hipótesis, punto Q y pequeña señal, diodo y JFET, etapas y frecuencia,
 > control de carga del diodo y del BJT, heterounión/LED/fotodetectores/célula solar/láser,
 > realimentación negativa, estabilidad del lazo, diseño de la compensación, filtros activos
-> paso bajo, paso alto y paso banda con su comprobación por MNA, y osciladores con su
-> verificación temporal; CI-9.1, 9.6, 9.10, 9.11 y parte de 9.9 pendientes).
+> con cinco aproximaciones (Butterworth, Chebyshev I y II, elíptico, Bessel) y cinco
+> respuestas, biquad de estado, series E, sensibilidades, GBW finita y comprobación por
+> MNA, y osciladores con su verificación temporal; CI-9.1, 9.6, 9.10, 9.11 y parte de
+> 9.9 pendientes).
 > **Rama oficial**: `claude/circuits-continuacion`  
-> **Suite de pruebas** (medida en local el 2026-10-23, Linux, tras la ola 16 de CI-9):
-> 1560 pruebas de los 93 ficheros `tests/test_circuits*.py` (1555 en la suite normal y
-> 5 `external` contra ngspice real), 1705 con `pytest tests/ -k circuits` (sin las
-> `external`: 1699 pasan y 1 saltada) y 483 del motor de control
-> (`tests/test_f8p1*.py`). La suite completa pasa sin fallos con Python 3.13 (12 985)
+> **Suite de pruebas** (recogidas en local el 2026-10-23, Linux, tras la ola 20 de
+> CI-9): 1637 pruebas de los 95 ficheros `tests/test_circuits*.py` (1632 en la suite
+> normal y 5 `external` contra ngspice real), 1782 con `pytest tests/ -k circuits`
+> y 483 del motor de control (`tests/test_f8p1*.py`). La suite completa pasa sin fallos con Python 3.13 (12 985)
 > y con Python 3.12; las 5 `external` de circuitos coinciden con ngspice 42 y 47.
 > CI no se ha ejecutado (`GATE-CIRCUITS-LAB-AUDITORIA-2026-10-23.md`).  
 > **Referencia académica**: Grado en Ingeniería Electrónica de Telecomunicación (UPC):
@@ -1063,6 +1064,18 @@ CI-12.2 (ítem del spec → implementación → supuestos → pruebas → **orá
 - **Declarado**: rechazo de banda, paso todo, Chebyshev II, elíptico, biquad de estado, OTA/GIC/SC, series E, sensibilidad y GBW dentro del circuito ✗. En paso alto y paso banda el escalón no se mide (sus métricas son de paso bajo).
 - En el mismo panel `FiltroPanel` con el botón «**Filtros…**», que ahora pregunta la respuesta.
 - Pruebas: `tests/test_circuits_ci9_filtros_pa_pb.py` (34); gate `GATE-CIRCUITS-LAB-CI9-16.md`.
+
+### 2.93 Los límites de los filtros, resueltos (CI-9, olas 17–20)
+
+- **Módulos**: `filtros_aprox.py` (prototipos normalizados a `Ωp = 1` como ceros, polos y ganancia; funciones elípticas de Jacobi por Landen descendente, en Decimal), `filtros_topologias.py` (diseño, `H(s)` desde los componentes y netlist de cada topología) y `filtros.py` (transformaciones, secciones, comprobaciones y valores reales).
+- **Aproximaciones**: Butterworth, Chebyshev I, **Chebyshev II** (As exacto en fs) y **elíptico** (Orfanidis: Ap exacto en fp, As exacto en un Ωs efectivo ≤ el pedido), además de Bessel.
+- **Respuestas**: paso bajo, paso alto, paso banda, **rechazo de banda** (`s → B·s/(s² + ω0²)`) y **paso todo** (`D(−s)/D(s)`, `n` obligatorio).
+- **Topologías nuevas**: **KHN** con sumador (cualquier numerador de grado ≤ 2 con signos compatibles: notch, paso todo, y las secciones de `Q` alto), **Tow-Thomas** (paso bajo y banda) y paso todo de primer orden. `alta_q` elige la topología para `10 < Q ≤ 50`; por encima de 50, biquad de estado; tope `Q ≤ 500`.
+- **Comprobaciones**: fase y retardo **analíticos** (contrastados con la derivada numérica), **muestreo** de las bandas (40 puntos por banda; evidencia en los puntos), raíces de numerador y denominador, MNA de cada etapa y de la cascada.
+- **Valores reales**: **series E** (E6, E12, E24 de la tabla; E48 y E96 por fórmula) con la especificación recomprobada también por MNA; **sensibilidades** `S^ω0` y `S^Q` por diferencia central y homogeneidad comprobada; peor caso lineal con `tol_r`/`tol_c`; **GBW finita** con un macromodelo de un polo en el netlist.
+- **Fuera**: OTA/gm-C, GIC, condensadores conmutados y LC en escalera.
+- La UI pide la aproximación, la respuesta, `alta_q`, las series y las tolerancias, y enseña una pestaña «Sensibilidad».
+- Pruebas: `tests/test_circuits_ci9_filtros_ceros.py` (57) y `tests/test_circuits_ci9_filtros_reales.py` (20); gates `GATE-CIRCUITS-LAB-CI9-17.md` a `-20.md`.
 
 ---
 

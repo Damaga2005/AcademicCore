@@ -191,10 +191,11 @@ class EngineeringPanel(QWidget):
             "carga capacitiva con Riso y doble polo con cero (§10.8)")
         self.btn_filtros = QPushButton("Filtros…")
         self.btn_filtros.setToolTip(
-            "Filtros activos paso bajo, paso alto y paso banda: orden y polos "
-            "de Butterworth, Chebyshev I y Bessel; Sallen-Key y MFB, Bode, "
-            "retardo de grupo, escalón (paso bajo) y comprobación por MNA del "
-            "circuito (§10.11)")
+            "Filtros activos paso bajo, paso alto, paso banda, rechazo de "
+            "banda y paso todo: Butterworth, Chebyshev I y II, elíptico y "
+            "Bessel; Sallen-Key, MFB, Tow-Thomas y KHN; Bode, retardo de "
+            "grupo, series E, sensibilidades, GBW finita y comprobación por "
+            "MNA del circuito (§10.11)")
         self.btn_osciladores = QPushButton("Osciladores…")
         self.btn_osciladores.setToolTip(
             "Osciladores y temporizadores: Wien, cuadratura, desfase RC, "
@@ -1367,27 +1368,32 @@ class EngineeringPanel(QWidget):
         _Panel(self, self.eng, tipo, dict(datos)).exec()
 
     def _filtros(self) -> None:
-        """Filtros activos: paso bajo, paso alto y paso banda (§10.11)."""
+        """Filtros activos del §10.11: cinco aproximaciones y cinco respuestas."""
         from academic_core.ui.dialogs import DialogFrame, prompt_form
         from academic_core.ui.filtros import FiltroPanel
 
         tipos = (
             ("Butterworth", "butterworth"),
             ("Chebyshev I", "chebyshev1"),
+            ("Chebyshev II (inverso)", "chebyshev2"),
+            ("Elíptico (Cauer)", "eliptico"),
             ("Bessel-Thomson (n explícito)", "bessel"),
         )
         respuestas = (
             ("Paso bajo", "paso_bajo"),
             ("Paso alto", "paso_alto"),
             ("Paso banda", "paso_banda"),
+            ("Rechazo de banda", "rechazo_banda"),
+            ("Paso todo (n explícito)", "paso_todo"),
         )
         elegido = prompt_form(
             self, "Filtro activo",
             [("tipo", "Aproximación", list(tipos), "combo"),
              ("respuesta", "Respuesta", list(respuestas), "combo")],
             context="El §10.11: se piden las especificaciones de paso y "
-                    "rechazo; el dominio calcula orden, polos, etapas, Bode, "
-                    "retardo de grupo y la comprobación por MNA del circuito.",
+                    "rechazo; el dominio calcula orden, polos y ceros, etapas, "
+                    "Bode, retardo de grupo y la comprobación por MNA del "
+                    "circuito.",
             primary="Siguiente")
         if elegido is None:
             return
@@ -1400,31 +1406,57 @@ class EngineeringPanel(QWidget):
                 ("fp2", "Borde superior de paso fp2", "1100 Hz", "text"),
                 ("fs2", "Borde superior de rechazo fs2", "1650 Hz", "text"),
             ]
+        elif respuesta == "rechazo_banda":
+            bordes = [
+                ("fp", "Borde inferior de paso fp1", "600 Hz", "text"),
+                ("fs", "Borde inferior de rechazo fs1", "900 Hz", "text"),
+                ("fs2", "Borde superior de rechazo fs2", "1100 Hz", "text"),
+                ("fp2", "Borde superior de paso fp2", "1650 Hz", "text"),
+            ]
         elif respuesta == "paso_alto":
             bordes = [
                 ("fp", "Frecuencia de paso fp", "2 kHz", "text"),
                 ("fs", "Frecuencia de rechazo fs (< fp)", "1 kHz", "text"),
             ]
+        elif respuesta == "paso_todo":
+            bordes = [("fp", "Frecuencia de escala de los polos fp", "1 kHz",
+                       "text")]
         else:
             bordes = [
                 ("fp", "Frecuencia de paso fp", "1 kHz", "text"),
                 ("fs", "Frecuencia de rechazo fs", "2 kHz", "text"),
             ]
-        campos = [
+        especificacion = [] if respuesta == "paso_todo" else [
             ("ap_db", "Rizado en la banda de paso Ap (dB)", "1", "text"),
             ("as_db", "Atenuación mínima en el rechazo As (dB)", "40", "text"),
+        ]
+        explicito = tipo == "bessel" or respuesta == "paso_todo"
+        series_r = [("Ninguna", ""), ("E6", "E6"), ("E12", "E12"),
+                    ("E24", "E24"), ("E48", "E48"), ("E96", "E96")]
+        series_c = [("Ninguna", ""), ("E6", "E6"), ("E12", "E12"),
+                    ("E24", "E24")]
+        campos = [
+            *especificacion,
             *bordes,
-            ("n", "Orden del prototipo n (vacío = mínimo; Bessel lo exige)",
-             "4" if tipo == "bessel" else "", "text"),
+            ("n", "Orden del prototipo n (vacío = mínimo; Bessel y paso todo "
+                  "lo exigen)", "4" if explicito else "", "text"),
             ("gbw", "GBW del op-amp (vacío = no comprobar)", "10 MHz", "text"),
+            ("a0", "Ganancia en continua del op-amp A0", "100000", "text"),
             ("c", "Capacidad de referencia C", "10 nF", "text"),
+            ("alta_q", "Topología para 10 < Q ≤ 50",
+             [("MFB", "mfb"), ("KHN (biquad de estado)", "khn"),
+              ("Tow-Thomas", "tow-thomas")], "combo"),
+            ("serie_r", "Serie E de las resistencias", series_r, "combo"),
+            ("serie_c", "Serie E de los condensadores", series_c, "combo"),
+            ("tol_r", "Tolerancia de R (%)", "1", "text"),
+            ("tol_c", "Tolerancia de C (%)", "5", "text"),
         ]
         datos = prompt_form(
             self, "Filtro activo", campos,
-            context="Bessel no tiene fórmula cerrada de orden: hay que dar n. "
-                    "En paso banda el orden de H(s) es 2n. La comprobación de "
-                    "GBW usa 20·f0·Q; el Bode lo calcula el motor de control "
-                    "y el circuito se resuelve por MNA.",
+            context="En paso banda y rechazo el orden de H(s) es 2n. Con GBW "
+                    "se aplica la regla 20·f0·Q y se resuelve el circuito con "
+                    "op-amps de un polo (A0, GBW). La serie E redondea los "
+                    "componentes y vuelve a comprobar Ap y As.",
             primary="Diseñar")
         if datos is None:
             return
@@ -1435,9 +1467,9 @@ class EngineeringPanel(QWidget):
             def __init__(self, parent, servicio, tipo, valores):
                 super().__init__(
                     parent, "Filtro activo",
-                    context="El filtro, sus etapas, el Bode muestreado y la "
-                            "verificación frente al motor de control y al MNA "
-                            "del circuito (§10.11).",
+                    context="El filtro, sus etapas, el Bode muestreado, las "
+                            "sensibilidades y la verificación frente al motor "
+                            "de control y al MNA del circuito (§10.11).",
                     primary="Cerrar", secondary=None, min_width=980)
                 self.panel = FiltroPanel()
                 self.panel.fijar(servicio.filtro(tipo, **valores))

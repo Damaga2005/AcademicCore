@@ -1,60 +1,66 @@
 # SPDX-License-Identifier: MIT
-"""CI-9 (olas 13 y 16): filtros activos paso bajo, paso alto y paso banda (§10.11).
+"""CI-9 (olas 13 y 16–20): filtros activos (§10.11).
 
-La ola 13 dio el primer tramo del §10.11: **sintetizar** un filtro paso bajo a
-partir de sus especificaciones y **realizarlo** con las dos topologías que el
-temario usa para las secciones de segundo orden. La ola 16 añade las
-respuestas **paso alto** y **paso banda** por transformación de frecuencia
-del mismo prototipo, sus topologías, y la comprobación por **MNA del circuito
-realizado** (etapa a etapa y la cascada entera), que la ola 13 declaraba
-pendiente. El rechazo de banda, el paso todo, Chebyshev II, el elíptico y el
-biquad de estado siguen fuera y se declaran en la puerta; no se finge que
-estén hechos.
+Del pliego de especificaciones a un circuito comprobado:
 
-Lo que sí queda cerrado:
+1. **Prototipo** paso bajo normalizado a `Ωp = 1` (`filtros_aprox.py`):
+   Butterworth, Chebyshev I, Chebyshev II, elíptico (Cauer) y Bessel-Thomson,
+   como ceros, polos y ganancia de referencia. El orden mínimo sale de la
+   selectividad del prototipo `Ωs`.
+2. **Transformación de frecuencia** sobre ceros y polos: paso bajo
+   `s → s/ωp`, paso alto `s → ωp/s`, paso banda `s → (s² + ω0²)/(B·s)`,
+   rechazo de banda `s → B·s/(s² + ω0²)` (`ω0² = ωp1·ωp2`, `B = ωp2 − ωp1`)
+   y paso todo `D(−s)/D(s)` con los polos del paso bajo escalado.
+3. **Secciones**: polos reales y pares conjugados; los ceros del eje `jω`
+   se emparejan con los polos de `Q` más alto a la frecuencia más cercana
+   (§10.11), los del origen se reparten, y las secciones se ordenan por `Q`
+   creciente.
+4. **Topologías** (`filtros_topologias.py`): RC/CR con seguidor, Sallen-Key,
+   MFB, Tow-Thomas, KHN con sumador (notch y paso todo) y paso todo de primer
+   orden; lo que las etapas no dan en la referencia lo pone una **ganancia
+   de ajuste** declarada.
+5. **Respuesta**: Bode con la fase y el retardo de grupo **analíticos** (suma
+   de los argumentos de cada cero y polo y su derivada), comprobados contra
+   la derivada numérica de la fase de `H(jω)`; escalón en paso bajo.
+6. **Comprobaciones**: atenuación en los bordes, **muestreo** de las bandas
+   de paso y de rechazo (evidencia en los puntos muestreados, no una prueba),
+   raíces de numerador y denominador con el motor de control, magnitud del
+   producto de las etapas, y el **MNA de alterna** del netlist de cada etapa
+   y de la cascada, que solo usa conexiones y valores.
+7. **Valores reales** (olas 19 y 20): redondeo a una serie E con la
+   especificación recomprobada (y por MNA), sensibilidades de `ω0` y `Q` a
+   cada componente con el peor caso lineal para unas tolerancias, y el
+   circuito con op-amps de GBW finita (macromodelo de un polo) resuelto por
+   MNA.
 
-- **orden y polos** del prototipo de Butterworth, Chebyshev I y
-  Bessel-Thomson, normalizado a `Ωp = 1`. Butterworth y Chebyshev I calculan
-  el orden mínimo por la fórmula de la atenuación con la selectividad `Ωs`
-  del prototipo (`fs/fp` en paso bajo, `fp/fs` en paso alto y
-  `min |f² − f0²|/(B·f)` sobre los dos bordes de rechazo en paso banda);
-  Bessel no tiene fórmula cerrada de orden y exige que se le diga `n`.
-- **transformaciones**: paso bajo `s → s/ωp`; paso alto `s → ωp/s` (cada
-  polo `p` del prototipo pasa a `ωp/p` y aparecen `n` ceros en el origen);
-  paso banda `s → (s² + ω0²)/(B·s)` con `ω0² = ωp1·ωp2` y `B = ωp2 − ωp1`
-  (cada polo real del prototipo da un biquad y cada par conjugado da dos).
-- **secciones**: un polo real (orden impar, paso bajo o alto) y pares
-  conjugados; cada par se convierte en un biquad con su `f0` y su `Q`,
-  ordenados por `Q` creciente.
-- **topologías**: paso bajo con RC + seguidor, Sallen-Key de ganancia unidad
-  (`Q ≤ 10`) y MFB (`10 < Q ≤ 50`); paso alto con CR + seguidor,
-  Sallen-Key paso alto de condensadores iguales (`Q ≤ 10`) y MFB paso alto
-  (`10 < Q ≤ 50`); paso banda con MFB (Delyiannis-Friend) de condensadores
-  iguales para todo `Q ≤ 50`. La ganancia de referencia (continua, infinito
-  o centro de la banda) es la del prototipo; lo que las etapas no dan lo
-  pone una **ganancia de ajuste** declarada, que no se dibuja.
-- **respuesta**: Bode muestreado, retardo de grupo por derivada numérica de
-  la fase y, solo en paso bajo, escalón con el motor de control.
-- **GBW**: se compara la GBW disponible con la regla `GBW ≥ 20·f0·Q` de la
-  sección más exigente y se estima el desplazamiento `≈f0·Q/GBW` como
-  hipótesis marcada (no es una simulación del op-amp).
-
-Todo el cálculo es Decimal; no se usa `float` ni se redondea a series E. Hay
-tres comprobaciones con caminos distintos: el motor `control` (raíces del
-denominador con `durand_kerner_roots`, `TransferFunctionTF.evaluate`,
-`step_response`), la magnitud del producto de las etapas frente a la ideal y
-el **MNA de alterna** (`ac.response.frequency_response`) sobre el netlist de
-cada etapa y de la cascada, que no usa ninguna de las fórmulas cerradas de
-las topologías: solo las conexiones y los valores de los componentes.
+Todo el cálculo es Decimal con la precisión del contrato; no se usa `float`.
 """
 
 from __future__ import annotations
 
 from dataclasses import dataclass
-from decimal import Decimal, ROUND_CEILING
+from decimal import Decimal
 from fractions import Fraction
-from math import factorial
 
+from academic_core.domain.engineering.circuits.contrato import (
+    EntradaInvalida,
+    con_precision,
+)
+from academic_core.domain.engineering.circuits.filtros_aprox import (
+    CON_CEROS,
+    TIPOS,
+    orden_minimo,
+    prototipo,
+)
+from academic_core.domain.engineering.circuits.filtros_topologias import (
+    Etapa,
+    OpAmpReal,
+    componentes_netlist,
+    disena_etapa,
+    omega0_q,
+    tf_de_componentes,
+)
+from academic_core.domain.engineering.circuits.pasos import Traza
 from academic_core.domain.engineering.control.poly import (
     durand_kerner_roots,
     make_polynomial,
@@ -65,22 +71,11 @@ from academic_core.domain.engineering.control.tf import (
     make_tf,
     series,
 )
-from academic_core.domain.engineering.circuits.contrato import (
-    EntradaInvalida,
-    con_precision,
-)
-from academic_core.domain.engineering.circuits.pasos import Traza
 from academic_core.domain.engineering.math.decimal_complex import DecimalComplex
 from academic_core.domain.engineering.math.logarithm import decimal_log10
 from academic_core.domain.engineering.math.trig import (
-    decimal_acosh,
-    decimal_asinh,
     decimal_atan2,
-    decimal_cos,
-    decimal_cosh,
     decimal_pi,
-    decimal_sin,
-    decimal_sinh,
     decimal_sqrt,
     make_context,
 )
@@ -91,30 +86,36 @@ __all__ = [
     "PuntoBode",
     "PuntoMna",
     "RESPUESTAS",
+    "SERIES_E",
     "Seccion",
     "TIPOS",
     "circuito_etapa",
     "circuito_filtro",
     "contrasta_mna",
     "disena_filtro",
+    "normaliza_serie",
+    "valores_serie",
 ]
 
-#: Las aproximaciones que se resuelven. Chebyshev II y elíptico se declaran
-#: pendientes en la puerta: no se implementan a medias.
-TIPOS = ("butterworth", "chebyshev1", "bessel")
+#: Las respuestas que se resuelven: paso bajo (ola 13), paso alto y paso
+#: banda (ola 16), rechazo de banda y paso todo (ola 18).
+RESPUESTAS = ("paso_bajo", "paso_alto", "paso_banda", "rechazo_banda",
+              "paso_todo")
 
-#: Las respuestas que se resuelven (ola 13: paso bajo; ola 16: paso alto y
-#: paso banda). El rechazo de banda y el paso todo se declaran pendientes.
-RESPUESTAS = ("paso_bajo", "paso_alto", "paso_banda")
-
-#: Q máximo de una sección: por encima hace falta el biquad de estado.
-_Q_MAX = Decimal(50)
+#: Q máximo de una sección. Por encima de 50 la sección va al biquad de
+#: estado; 500 es el tope de esta implementación (no del método).
+_Q_MAX = Decimal(500)
 
 #: Tolerancia relativa del contraste por MNA. Los dos caminos son Decimal de
 #: 50 cifras con el mismo π; la diferencia medida es del orden de 1e-27.
 _TOL_MNA = Decimal("1e-15")
 
+#: Puntos del muestreo de cada banda (escala logarítmica).
+_MUESTRAS_BANDA = 40
+
 _DB3 = Decimal("3.0102999566398119521373889472449302676818988146211")
+_UNO = Decimal(1)
+_CERO = Decimal(0)
 
 
 # ---------------------------------------------------------------------------
@@ -187,617 +188,316 @@ def _geomspace(low: Decimal, high: Decimal, n: int) -> tuple:
                  for i in range(n))
 
 
+
 # ---------------------------------------------------------------------------
-# 1. Polos de las tres aproximaciones (escalados a `ωp`)
+# 1. Series E (IEC 60063)
 # ---------------------------------------------------------------------------
-#
-# Las tres funciones reciben la frecuencia angular de paso `wp`: el paso bajo
-# les da `2π·fp`; el paso alto y el paso banda, `1` (el prototipo
-# normalizado), y transforman después.
 
-def _polos_butterworth(n: int, wp: Decimal, ap_db: Decimal) -> tuple:
-    """Polos de Butterworth con `Ap` exacto en `fp`.
+_E24 = ("1.0", "1.1", "1.2", "1.3", "1.5", "1.6", "1.8", "2.0", "2.2", "2.4",
+        "2.7", "3.0", "3.3", "3.6", "3.9", "4.3", "4.7", "5.1", "5.6", "6.2",
+        "6.8", "7.5", "8.2", "9.1")
 
-    El prototipo normalizado tiene los polos en la circunferencia unidad. La
-    escala no es `ωp` sino `ωp/(10^(Ap/10)−1)^(1/(2n))`: así en `fp` la
-    atenuación es exactamente `Ap` y no los 3,01 dB del prototipo. La fórmula
-    del orden del temario usa esta misma escala, de modo que el ejemplo
-    `Ap = 1 dB`, `As = 40 dB`, `fs/fp = 2` sigue dando `n = 8`.
+#: Series admitidas. E6, E12 y E24 son la tabla de la norma (no salen de una
+#: fórmula: 2,7, 3,3 o 4,7 no son `10^(i/24)` redondeado); E48 y E96 son
+#: `10^(i/N)` redondeado a tres cifras, que en esas dos series coincide con
+#: la tabla de la norma.
+SERIES_E = ("E6", "E12", "E24", "E48", "E96")
+
+
+def valores_serie(serie: str) -> tuple:
+    """Las mantisas de una serie E en `[1, 10)`."""
+    s = (serie or "").strip().upper()
+    if s == "E24":
+        return tuple(Decimal(v) for v in _E24)
+    if s == "E12":
+        return tuple(Decimal(v) for v in _E24[::2])
+    if s == "E6":
+        return tuple(Decimal(v) for v in _E24[::4])
+    if s in ("E48", "E96"):
+        n = int(s[1:])
+        ctx = make_context()
+        salida = []
+        for i in range(n):
+            v = ctx.power(Decimal(10), ctx.divide(Decimal(i), Decimal(n)))
+            salida.append(v.quantize(Decimal("0.01")))
+        return tuple(salida)
+    raise EntradaInvalida(f"serie desconocida {serie!r}; las admitidas son "
+                          f"{', '.join(SERIES_E)}")
+
+
+def normaliza_serie(valor: Decimal, serie: str) -> Decimal:
+    """El valor de la serie más próximo en escala logarítmica.
+
+    Se compara el cociente `max(v/m, m/v)` (equivale a la distancia en
+    logaritmo) con las mantisas de la década y la primera de la siguiente.
     """
-    ctx = make_context()
-    factor = ctx.power(ctx.subtract(
-        ctx.power(Decimal(10), ctx.divide(ap_db, Decimal(10))), Decimal(1)),
-        ctx.divide(Decimal(1), Decimal(2 * n)))
-    wc = ctx.divide(wp, factor)
-    polos = []
-    for k in range(n):
-        angulo = ctx.divide(
-            ctx.multiply(decimal_pi(),
-                         Decimal(2 * k + n + 1)),
-            Decimal(2 * n))
-        polos.append(DecimalComplex(
-            ctx.multiply(decimal_cos(angulo), wc),
-            ctx.multiply(decimal_sin(angulo), wc)))
-    return tuple(polos)
+    if valor <= 0:
+        raise EntradaInvalida(f"solo se normalizan valores positivos: {valor}")
+    mantisas = valores_serie(serie)
+    exponente = valor.adjusted()
+    decada = Decimal(1).scaleb(exponente)
+    candidatos = [m * decada for m in mantisas]
+    candidatos.append(Decimal(10) * decada)
+    candidatos.insert(0, mantisas[-1] * decada / Decimal(10))
+    mejor = None
+    mejor_cociente = None
+    for c in candidatos:
+        cociente = max(valor / c, c / valor)
+        if mejor_cociente is None or cociente < mejor_cociente:
+            mejor, mejor_cociente = c, cociente
+    return mejor.normalize()
 
 
-def _polos_chebyshev1(n: int, wp: Decimal, ap_db: Decimal) -> tuple:
-    """Polos de Chebyshev I con rizado `Ap` en la banda de paso.
+# ---------------------------------------------------------------------------
+# 2. Polinomios desde raíces y transformaciones de frecuencia
+# ---------------------------------------------------------------------------
 
-    `ε = √(10^(Ap/10)−1)`; los polos normalizados son
-    `−sinh(a)·sin(θk) + j·cosh(a)·cos(θk)`, con
-    `a = asinh(1/ε)/n` y `θk = (2k+1)π/(2n)`. Se escalan por `ωp`.
-    """
-    ctx = make_context()
-    eps = decimal_sqrt(ctx.subtract(
-        ctx.power(Decimal(10), ctx.divide(ap_db, Decimal(10))), Decimal(1)), ctx)
-    a = ctx.divide(decimal_asinh(ctx.divide(Decimal(1), eps), ctx), Decimal(n))
-    polos = []
-    for k in range(n):
-        theta = ctx.divide(ctx.multiply(decimal_pi(), Decimal(2 * k + 1)),
-                           Decimal(2 * n))
-        re = ctx.multiply(
-            ctx.multiply(Decimal(-1), decimal_sinh(a, ctx)),
-            decimal_sin(theta, ctx))
-        im = ctx.multiply(decimal_cosh(a, ctx), decimal_cos(theta, ctx))
-        polos.append(DecimalComplex(ctx.multiply(re, wp), ctx.multiply(im, wp)))
-    return tuple(polos)
+def _limpia(z: DecimalComplex) -> DecimalComplex:
+    """Anula las partes que son ruido de redondeo frente al módulo."""
+    m = z.modulus()
+    if m == 0:
+        return z
+    umbral = m * Decimal("1e-40")
+    re = _CERO if abs(z.re) <= umbral else z.re
+    im = _CERO if abs(z.im) <= umbral else z.im
+    return DecimalComplex(re, im)
 
 
-def _coeficientes_bessel(n: int) -> tuple:
-    """Coeficientes ascendentes del polinomio de Bessel inverso `θn(s)`.
-
-    `θn(s) = Σ (2n−k)! / (2^(n−k)·k!·(n−k)!) · s^k`. Es el denominador
-    del filtro de Bessel-Thomson normalizado a retardo unitario.
-    """
-    coefs = []
-    for k in range(n + 1):
-        numerador = Decimal(factorial(2 * n - k))
-        denominador = (Decimal(2) ** (n - k)
-                       * Decimal(factorial(k))
-                       * Decimal(factorial(n - k)))
-        coefs.append(numerador / denominador)
-    return tuple(coefs)
-
-
-def _escala_bessel(coefs_asc: tuple) -> Decimal:
-    """Frecuencia normalizada a la que el Bessel cae 3,01 dB.
-
-    No hay tabla ni fórmula cerrada que no dependa de `n`; se busca por
-    bisección sobre `|θn(0)/θn(jω)| = 1/√2`. La función es monótona en el
-    tramo de interés, y la bisección se hace con Decimal.
-    """
-    ctx = make_context()
-    desc = tuple(reversed(coefs_asc))
-    objetivo = decimal_sqrt(Decimal("0.5"), ctx)
-    a0 = coefs_asc[0]
-
-    def magnitud(w: Decimal) -> Decimal:
-        valor = _eval_poly_desc(desc, DecimalComplex(Decimal(0), w))
-        return (DecimalComplex(a0, Decimal(0)) / valor).modulus()
-
-    lo = Decimal(0)
-    hi = Decimal(1)
-    while magnitud(hi) > objetivo:
-        hi *= 2
-    for _ in range(120):
-        medio = ctx.divide(ctx.add(lo, hi), Decimal(2))
-        if magnitud(medio) > objetivo:
-            lo = medio
+def _poly_de_raices(raices: tuple):
+    """`∏(s − r)` mónico con coeficientes reales (raíces cerradas por conjugación)."""
+    poli = make_polynomial((_UNO,))
+    positivas = 0
+    negativas = 0
+    for r in raices:
+        if r.im == 0:
+            poli = poli.multiply(make_polynomial((_UNO, -r.re)))
+        elif r.im > 0:
+            positivas += 1
+            poli = poli.multiply(make_polynomial(
+                (_UNO, Decimal(-2) * r.re, r.re * r.re + r.im * r.im)))
         else:
-            hi = medio
-    return ctx.divide(ctx.add(lo, hi), Decimal(2))
+            negativas += 1
+    if positivas != negativas:
+        raise EntradaInvalida("raíces no cerradas por conjugación")
+    return poli
 
 
-def _polos_bessel(n: int, wp: Decimal) -> tuple:
-    """Polos de Bessel escalados para que `wp` sea el punto de −3,01 dB."""
-    coefs = _coeficientes_bessel(n)
-    desc = tuple(reversed(coefs))
-    resultado = durand_kerner_roots(make_polynomial(desc))
-    if resultado.status != "completed":
-        raise EntradaInvalida(
-            f"el motor de control no pudo con las raíces de Bessel: {resultado}")
-    w3 = _escala_bessel(coefs)
-    escala = wp / w3
-    return tuple(DecimalComplex(raiz.re * escala, raiz.im * escala)
-                 for raiz in resultado.roots)
+def _raices_cuadratica(b: DecimalComplex, c: Decimal) -> tuple:
+    """Raíces de `s² − b·s + c` (b complejo, c real)."""
+    dos = DecimalComplex(Decimal(2), _CERO)
+    disc = (b * b - DecimalComplex(Decimal(4) * c, _CERO)).sqrt()
+    return ((b + disc) / dos, (b - disc) / dos)
+
+
+def _transforma(respuesta: str, ceros: tuple, polos: tuple, wp: Decimal,
+                w0: Decimal | None, b: Decimal | None) -> tuple:
+    """Ceros y polos del filtro a partir de los del prototipo (`Ωp = 1`)."""
+    escala = DecimalComplex(wp, _CERO)
+    n_extra = len(polos) - len(ceros)
+    if respuesta == "paso_bajo":
+        return (tuple(_limpia(z * escala) for z in ceros),
+                tuple(_limpia(p * escala) for p in polos))
+    if respuesta == "paso_alto":
+        cz = tuple(_limpia(escala / z) for z in ceros)
+        cz += (DecimalComplex(_CERO, _CERO),) * n_extra
+        return cz, tuple(_limpia(escala / p) for p in polos)
+    if respuesta == "paso_todo":
+        ps = tuple(_limpia(p * escala) for p in polos)
+        return tuple(DecimalComplex(-p.re, p.im) for p in ps), ps
+    bb = DecimalComplex(b, _CERO)
+    w02 = w0 * w0
+    if respuesta == "paso_banda":
+        def mapea(r):
+            return _raices_cuadratica(r * bb, w02)
+        cz = tuple(_limpia(x) for z in ceros for x in mapea(z))
+        cz += (DecimalComplex(_CERO, _CERO),) * n_extra
+        return cz, tuple(_limpia(x) for p in polos for x in mapea(p))
+    if respuesta == "rechazo_banda":
+        def mapea(r):
+            return _raices_cuadratica(bb / r, w02)
+        cz = tuple(_limpia(x) for z in ceros for x in mapea(z))
+        for _ in range(n_extra):
+            cz += (DecimalComplex(_CERO, w0), DecimalComplex(_CERO, -w0))
+        return cz, tuple(_limpia(x) for p in polos for x in mapea(p))
+    raise EntradaInvalida(f"respuesta desconocida: {respuesta!r}")
 
 
 # ---------------------------------------------------------------------------
-# 2. Secciones ideales y función de transferencia
+# 3. Secciones: agrupar polos y emparejar ceros
 # ---------------------------------------------------------------------------
 
 @dataclass(frozen=True)
 class Seccion:
-    """Una sección ideal del filtro: un polo real o un par conjugado."""
+    """Una sección ideal: un polo real o un par conjugado, con sus ceros.
+
+    `forma`: `pb`, `pa`, `pbanda`, `notch` o `todo`. `numerador` son los
+    coeficientes `(n2, n1, n0)` del numerador sobre el denominador mónico
+    `s² + (ω0/Q)·s + ω0²` (en primer orden, `(n1, n0)` sobre `s + ωc`).
+    """
 
     f0: Decimal
     q: Decimal | None
     polos: tuple
     tf: TransferFunctionTF
+    ceros: tuple = ()
+    forma: str = "pb"
+    numerador: tuple = ()
+    fz: Decimal | None = None
 
     @property
     def tipo(self) -> str:
         return "primer orden" if self.q is None else "biquad"
 
 
-def _producto_menos_polos(polos: tuple) -> Decimal:
-    """`∏(−p)` de un conjunto de polos cerrado por conjugación (es real).
-
-    Es la ganancia de continua de `1/∏(s−p)` invertida: para un polo real,
-    `−Re(p)`; para cada par conjugado, `|p|²`.
-    """
-    producto = Decimal(1)
-    for polo in polos:
-        if abs(polo.im) <= Decimal("1e-30"):
-            producto *= -polo.re
-        elif polo.im > 0:
-            producto *= (polo.re * polo.re + polo.im * polo.im)
-    return producto
+def _w0_q(polos: tuple) -> tuple:
+    if len(polos) == 1:
+        return -polos[0].re, None
+    p1, p2 = polos
+    w0 = decimal_sqrt((p1 * p2).re)
+    return w0, w0 / (-(p1.re + p2.re))
 
 
-def _tf_de_polos(polos: tuple, ganancia: Decimal,
-                 ceros_en_origen: int = 0) -> TransferFunctionTF:
-    """Construye `H(s) = ganancia·s^m / ∏(s−p)` con polos complejos conjugados.
-
-    `m = ceros_en_origen`: 0 en paso bajo, `n` en paso alto y en paso banda.
-    """
-    den = make_polynomial((Decimal(1),))
-    for polo in polos:
-        if abs(polo.im) <= Decimal("1e-30"):
-            factor = make_polynomial((Decimal(1), -polo.re))
-            den = den.multiply(factor)
-    vistos = set()
-    for polo in polos:
-        if abs(polo.im) <= Decimal("1e-30"):
-            continue
-        if polo.im < 0:
-            continue
-        clave = (polo.re, abs(polo.im))
-        if clave in vistos:
-            continue
-        vistos.add(clave)
-        w2 = polo.re * polo.re + polo.im * polo.im
-        factor = make_polynomial((Decimal(1), Decimal(-2) * polo.re, w2))
-        den = den.multiply(factor)
-    num = (ganancia,) + (Decimal(0),) * ceros_en_origen
-    return make_tf(num, den.coeffs)
-
-
-def _tf_seccion(respuesta: str, w0: Decimal, q: Decimal | None) -> TransferFunctionTF:
-    """La sección ideal normalizada a ganancia 1 en su referencia.
-
-    Paso bajo: 1 en continua; paso alto: 1 en infinito; paso banda: 1 en su
-    centro `ω0`.
-    """
+def _seccion(polos: tuple, ceros: tuple, forma: str) -> Seccion:
+    w0, q = _w0_q(polos)
+    fz = None
     if q is None:
-        if respuesta == "paso_alto":
-            return make_tf((Decimal(1) / w0, Decimal(0)),
-                           (Decimal(1) / w0, Decimal(1)))
-        return make_tf((Decimal(1),), (Decimal(1) / w0, Decimal(1)))
-    den = (Decimal(1) / (w0 * w0), Decimal(1) / (q * w0), Decimal(1))
-    if respuesta == "paso_alto":
-        return make_tf((Decimal(1) / (w0 * w0), Decimal(0), Decimal(0)), den)
-    if respuesta == "paso_banda":
-        return make_tf((Decimal(1) / (q * w0), Decimal(0)), den)
-    return make_tf((Decimal(1),), den)
+        if forma == "pb":
+            numerador = (_CERO, w0)
+        elif forma == "pa":
+            numerador = (_UNO, _CERO)
+        else:   # todo: (ωc − s)/(s + ωc)
+            numerador = (-_UNO, w0)
+        num = numerador if numerador[0] != 0 else numerador[1:]
+        tf = make_tf(num, (_UNO, w0))
+    else:
+        if forma == "pb":
+            numerador = (_CERO, _CERO, w0 * w0)
+        elif forma == "pa":
+            numerador = (_UNO, _CERO, _CERO)
+        elif forma == "pbanda":
+            numerador = (_CERO, w0 / q, _CERO)
+        elif forma == "notch":
+            wz2 = ceros[0].im * ceros[0].im
+            numerador = (_UNO, _CERO, wz2)
+            fz = _f(decimal_sqrt(wz2))
+        else:   # todo: D(−s)
+            numerador = (_UNO, -w0 / q, w0 * w0)
+        num = numerador
+        while len(num) > 1 and num[0] == 0:
+            num = num[1:]
+        tf = make_tf(num, (_UNO, w0 / q, w0 * w0))
+    return Seccion(f0=_f(w0), q=q, polos=polos, tf=tf, ceros=ceros,
+                   forma=forma, numerador=numerador, fz=fz)
 
 
-def _secciones_de_polos(polos: tuple, respuesta: str = "paso_bajo") -> tuple:
-    """Agrupa polos en secciones y las ordena por `Q` creciente."""
+def _secciones(ceros: tuple, polos: tuple, respuesta: str) -> tuple:
+    """Agrupa los polos en secciones y les asigna los ceros.
+
+    Paso todo: cada sección lleva los ceros espejo de sus polos. En los
+    demás: los pares de ceros del eje `jω` van a los biquads de `Q` más alto
+    con la frecuencia más cercana (si faltan biquads, se juntan polos reales
+    en biquads sobreamortiguados); los ceros del origen se reparten por
+    turnos (primero los biquads sin cero, por `Q` decreciente, luego los de
+    primer orden), con un máximo de dos por biquad y uno por primer orden.
+    """
+    reales = sorted((p for p in polos if p.im == 0), key=lambda p: -p.re)
+    pares = [(p, p.conjugate()) for p in polos if p.im > 0]
+    if respuesta == "paso_todo":
+        secciones = [_seccion((p,), (), "todo") for p in reales]
+        secciones += [_seccion(par, (), "todo") for par in pares]
+        return _ordena(secciones)
+    pares_cero = [z for z in ceros if z.im > 0]
+    origen = sum(1 for z in ceros if z.re == 0 and z.im == 0)
+    otros = [z for z in ceros if z.re != 0]
+    if otros:
+        raise EntradaInvalida("ceros fuera del eje jω: no se esperan aquí")
+    grupos = [list(par) for par in pares]
+    while len(pares_cero) > len(grupos):
+        if len(reales) < 2:
+            raise EntradaInvalida("más pares de ceros que secciones de 2.º orden")
+        a = reales.pop(0)
+        b = reales.pop(0)
+        grupos.append([a, b])
+    grupos.sort(key=lambda g: -(_w0_q(tuple(g))[1]))
+    asignados = {}
+    libres = list(pares_cero)
+    for i, grupo in enumerate(grupos):
+        if not libres:
+            break
+        w0, _q = _w0_q(tuple(grupo))
+        mejor = min(libres, key=lambda z: abs(z.im - w0))
+        libres.remove(mejor)
+        asignados[i] = mejor
+    capacidad = []
+    for i, _grupo in enumerate(grupos):
+        capacidad.append(0 if i in asignados else 2)
+    capacidad += [1] * len(reales)
+    reparto = [0] * len(capacidad)
+    while origen > 0:
+        avance = False
+        for i in range(len(capacidad)):
+            if origen == 0:
+                break
+            if reparto[i] < capacidad[i]:
+                reparto[i] += 1
+                origen -= 1
+                avance = True
+        if not avance:
+            raise EntradaInvalida("no caben los ceros del origen en las secciones")
     secciones = []
-    reales = [p for p in polos if abs(p.im) <= Decimal("1e-30")]
-    pares = [p for p in polos if p.im > Decimal("1e-30")]
-    for polo in sorted(reales, key=lambda p: -p.re):
-        f0 = _f(-polo.re)
-        tf = _tf_seccion(respuesta, -polo.re, None)
-        secciones.append(Seccion(f0=f0, q=None, polos=(polo,), tf=tf))
-    pares.sort(key=lambda p: (p.re * p.re + p.im * p.im)
-               / (Decimal(2) * abs(p.re)))
-    for polo in pares:
-        w0 = decimal_sqrt(polo.re * polo.re + polo.im * polo.im)
-        q = w0 / (Decimal(2) * abs(polo.re))
-        tf = _tf_seccion(respuesta, w0, q)
-        secciones.append(Seccion(f0=_f(w0), q=q, polos=(polo, polo.conjugate()),
-                                 tf=tf))
-    return tuple(secciones)
+    for i, grupo in enumerate(grupos):
+        if i in asignados:
+            z = asignados[i]
+            secciones.append(_seccion(tuple(grupo), (z, z.conjugate()), "notch"))
+        else:
+            forma = {0: "pb", 1: "pbanda", 2: "pa"}[reparto[i]]
+            cz = (DecimalComplex(_CERO, _CERO),) * reparto[i]
+            secciones.append(_seccion(tuple(grupo), cz, forma))
+    for j, polo in enumerate(reales):
+        n_origen = reparto[len(grupos) + j]
+        forma = "pa" if n_origen else "pb"
+        cz = (DecimalComplex(_CERO, _CERO),) * n_origen
+        secciones.append(_seccion((polo,), cz, forma))
+    return _ordena(secciones)
+
+
+def _ordena(secciones: list) -> tuple:
+    """Primer orden primero; después los biquads por `Q` creciente."""
+    primeros = [s for s in secciones if s.q is None]
+    biquads = sorted((s for s in secciones if s.q is not None), key=lambda s: s.q)
+    return tuple(primeros + biquads)
 
 
 # ---------------------------------------------------------------------------
-# 2b. Transformaciones de frecuencia del prototipo (ola 16)
+# 4. El circuito realizado y su contraste por MNA
 # ---------------------------------------------------------------------------
 
-def _a_paso_alto(prototipo: tuple, wp: Decimal) -> tuple:
-    """`s → ωp/s`: cada polo `p` del prototipo (`Ωp = 1`) pasa a `ωp/p`.
-
-    `H_LP(s) = g·∏(−p)/∏(s−p)` se convierte en
-    `H_HP(s) = g·s^n/∏(s − ωp/p)`: la ganancia en infinito es la de continua
-    del prototipo y aparecen `n` ceros en el origen.
-    """
-    escala = DecimalComplex(wp, Decimal(0))
-    return tuple(escala / polo for polo in prototipo)
-
-
-def _a_paso_banda(prototipo: tuple, w0: Decimal, b: Decimal) -> tuple:
-    """`s → (s² + ω0²)/(B·s)`: los biquads paso banda del prototipo.
-
-    Cada factor `S − p` del prototipo se convierte en
-    `(s² − p·B·s + ω0²)/(B·s)`. Un polo real `p` da un biquad de centro `ω0`
-    y `Q = ω0/(−p·B)`; un par conjugado da dos biquads, uno por cada raíz
-    `r` de `s² − p·B·s + ω0² = 0` (su conjugada sale del polo conjugado), con
-    `ω = |r|` y `Q = |r|/(−2·Re r)`. Devuelve `(ω, Q, polos)` por biquad.
-    """
-    ctx = make_context()
-    w02 = ctx.multiply(w0, w0)
-    cuatro_w02 = DecimalComplex(ctx.multiply(Decimal(4), w02), Decimal(0))
-    dos = DecimalComplex(Decimal(2), Decimal(0))
-    biquads = []
-    for polo in prototipo:
-        if abs(polo.im) <= Decimal("1e-30"):
-            pb = ctx.multiply(polo.re, b)
-            q = ctx.divide(w0, -pb)
-            disc = ctx.subtract(ctx.multiply(pb, pb), ctx.multiply(Decimal(4), w02))
-            if disc < 0:
-                im = ctx.divide(decimal_sqrt(-disc, ctx), Decimal(2))
-                raiz = DecimalComplex(ctx.divide(pb, Decimal(2)), im)
-                polos = (raiz, raiz.conjugate())
-            else:
-                raiz_d = decimal_sqrt(disc, ctx)
-                polos = (
-                    DecimalComplex(ctx.divide(ctx.add(pb, raiz_d), Decimal(2)),
-                                   Decimal(0)),
-                    DecimalComplex(ctx.divide(ctx.subtract(pb, raiz_d),
-                                              Decimal(2)), Decimal(0)))
-            biquads.append((w0, q, polos))
-            continue
-        if polo.im < 0:
-            continue
-        pb = polo * DecimalComplex(b, Decimal(0))
-        raiz_disc = (pb * pb - cuatro_w02).sqrt()
-        for raiz in ((pb + raiz_disc) / dos, (pb - raiz_disc) / dos):
-            if raiz.im < 0:
-                raiz = raiz.conjugate()
-            w = raiz.modulus()
-            q = ctx.divide(w, ctx.multiply(Decimal(-2), raiz.re))
-            biquads.append((w, q, (raiz, raiz.conjugate())))
-    return tuple(biquads)
-
-
-def _secciones_paso_banda(biquads: tuple) -> tuple:
-    """Secciones paso banda ordenadas por `Q` creciente."""
-    secciones = [Seccion(f0=_f(w), q=q, polos=polos,
-                         tf=_tf_seccion("paso_banda", w, q))
-                 for w, q, polos in biquads]
-    secciones.sort(key=lambda s: s.q)
-    return tuple(secciones)
-
-
-def _tf_de_biquads(biquads: tuple, ganancia: Decimal,
-                   ceros_en_origen: int) -> TransferFunctionTF:
-    """`H(s) = ganancia·s^m / ∏(s² + (ω/Q)·s + ω²)`."""
-    den = make_polynomial((Decimal(1),))
-    for w, q, _polos in biquads:
-        den = den.multiply(make_polynomial((Decimal(1), w / q, w * w)))
-    num = (ganancia,) + (Decimal(0),) * ceros_en_origen
-    return make_tf(num, den.coeffs)
-
-
-# ---------------------------------------------------------------------------
-# 3. Topologías (paso bajo: ola 13; paso alto y paso banda: ola 16)
-# ---------------------------------------------------------------------------
-
-#: Topologías que invierten la señal (ganancia negativa en su referencia).
-_INVERSORAS = ("mfb", "mfb-pa", "mfb-pbanda")
-
-@dataclass(frozen=True)
-class Etapa:
-    """Una etapa realizada: topología, componentes y su función de red."""
-
-    topologia: str
-    f0: Decimal
-    q: Decimal | None
-    componentes: tuple
-    tf: TransferFunctionTF
-    filas: tuple
-
-    @property
-    def magnitudes(self) -> dict:
-        return {nombre: valor for nombre, valor, _unidad in self.componentes}
-
-    @property
-    def invierte(self) -> bool:
-        return self.topologia in _INVERSORAS
-
-
-def _etapa_rc(f0: Decimal, c: Decimal) -> Etapa:
-    """RC paso bajo de primer orden; se elige C y sale R.
-
-    En el circuito (`circuito_etapa`) el RC lleva un seguidor: sin él, la
-    etapa siguiente lo cargaría y la cascada dejaría de ser el producto de
-    las funciones de red. La ola 13 lo daba por supuesto sin decirlo.
-    """
-    r = Decimal(1) / (_w(f0) * c)
-    tf = make_tf((Decimal(1),), (r * c, Decimal(1)))
-    componentes = (("R", r, "Ω"), ("C", c, "F"))
-    filas = (
-        ("RC · R", r, "Ω", "1/(2π·f0·C)"),
-        ("RC · C", c, "F", "elegido"),
-        ("RC · seguidor", "op-amp", "", "evita la carga de la etapa siguiente"),
-    )
-    return Etapa("rc", f0, None, componentes, tf, filas)
-
-
-def _etapa_sallen_key(f0: Decimal, q: Decimal, c2: Decimal) -> Etapa:
-    """Sallen-Key paso bajo de ganancia unidad con R1 = R2 = R.
-
-    Para R iguales, `f0 = 1/(2πR√(C1C2))` y `Q = ½√(C1/C2)`. Se elige C2 y
-    salen `C1 = 4Q²C2` y `R = 1/(2πf0·2Q·C2)`. Es la realización que usa el
-    ejemplo del temario: con `Q = 0,707`, `C1 = 2C2`.
-    """
-    if q <= 0:
-        raise EntradaInvalida(f"Q tiene que ser positivo, y es {q}")
-    c1 = Decimal(4) * q * q * c2
-    r = Decimal(1) / (_w(f0) * Decimal(2) * q * c2)
-    den = (r * r * c1 * c2,
-           c2 * (Decimal(2) * r),
-           Decimal(1))
-    tf = make_tf((Decimal(1),), den)
-    componentes = (("R1", r, "Ω"), ("R2", r, "Ω"),
-                   ("C1", c1, "F"), ("C2", c2, "F"))
-    filas = (
-        ("Sallen-Key · R1 = R2", r, "Ω", "1/(2π·f0·2Q·C2)"),
-        ("Sallen-Key · C1", c1, "F", "4Q²·C2"),
-        ("Sallen-Key · C2", c2, "F", "elegido"),
-    )
-    return Etapa("sallen-key", f0, q, componentes, tf, filas)
-
-
-def _etapa_mfb(f0: Decimal, q: Decimal, c2: Decimal) -> Etapa:
-    """MFB paso bajo con R1 = R2 = R3 = R y ganancia unitaria.
-
-    La forma del temario es
-    `H = −(R2/R1)/[1+sC2(R2+R3+R2R3/R1)+s²R2R3C1C2]`.
-    Con R iguales y `G = R2/R1 = 1`, `ω0 = 1/(R·C2·3Q)` y
-    `C1 = (3Q)²C2`; se elige C2 y sale R. Para `Q > 10` la relación C1/C2
-    crece como 9Q²: se declara, y por eso no se usa para todo.
-    """
-    if q <= 0:
-        raise EntradaInvalida(f"Q tiene que ser positivo, y es {q}")
-    r = Decimal(1) / (_w(f0) * c2 * Decimal(3) * q)
-    c1 = Decimal(9) * q * q * c2
-    r1 = r
-    r2 = r
-    r3 = r
-    den = (r2 * r3 * c1 * c2,
-           c2 * (r2 + r3 + r2 * r3 / r1),
-           Decimal(1))
-    tf = make_tf((-r2 / r1,), den)
-    componentes = (("R1", r1, "Ω"), ("R2", r2, "Ω"),
-                   ("R3", r3, "Ω"), ("C1", c1, "F"),
-                   ("C2", c2, "F"))
-    filas = (
-        ("MFB · R1 = R2 = R3", r, "Ω", "1/(2π·f0·C2·3Q)"),
-        ("MFB · C1", c1, "F", "(3Q)²·C2"),
-        ("MFB · C2", c2, "F", "elegido"),
-        ("MFB · ganancia", Decimal(-1), "", "−R2/R1"),
-    )
-    return Etapa("mfb", f0, q, componentes, tf, filas)
-
-
-def _etapa_cr(f0: Decimal, c: Decimal) -> Etapa:
-    """CR paso alto de primer orden con seguidor; se elige C y sale R."""
-    r = Decimal(1) / (_w(f0) * c)
-    tf = make_tf((r * c, Decimal(0)), (r * c, Decimal(1)))
-    componentes = (("R", r, "Ω"), ("C", c, "F"))
-    filas = (
-        ("CR · R", r, "Ω", "1/(2π·f0·C)"),
-        ("CR · C", c, "F", "elegido"),
-        ("CR · seguidor", "op-amp", "", "evita la carga de la etapa siguiente"),
-    )
-    return Etapa("cr", f0, None, componentes, tf, filas)
-
-
-def _etapa_sallen_key_pa(f0: Decimal, q: Decimal, c: Decimal) -> Etapa:
-    """Sallen-Key paso alto de ganancia unidad con C1 = C2 = C.
-
-    Entrada → C1 → nudo A → C2 → nudo B (entrada + del seguidor); R1 de A a
-    la salida y R2 de B a tierra. Su función de red es
-    `H = s²/(s² + s·(C1+C2)/(R2·C1·C2) + 1/(R1·R2·C1·C2))`; con C iguales,
-    `ω0 = 1/(C·√(R1·R2))` y `Q = ½·√(R2/R1)`, así que
-    `R1 = 1/(2Q·ω0·C)` y `R2 = 2Q/(ω0·C)`. La relación `R2/R1 = 4Q²` es el
-    precio de esta topología; por eso solo se usa hasta `Q = 10`.
-    """
-    if q <= 0:
-        raise EntradaInvalida(f"Q tiene que ser positivo, y es {q}")
-    w0 = _w(f0)
-    r1 = Decimal(1) / (Decimal(2) * q * w0 * c)
-    r2 = Decimal(2) * q / (w0 * c)
-    a2 = r1 * r2 * c * c
-    tf = make_tf((a2, Decimal(0), Decimal(0)),
-                 (a2, Decimal(2) * r1 * c, Decimal(1)))
-    componentes = (("R1", r1, "Ω"), ("R2", r2, "Ω"),
-                   ("C1", c, "F"), ("C2", c, "F"))
-    filas = (
-        ("Sallen-Key PA · R1", r1, "Ω", "1/(2Q·2π·f0·C)"),
-        ("Sallen-Key PA · R2", r2, "Ω", "2Q/(2π·f0·C)"),
-        ("Sallen-Key PA · C1 = C2", c, "F", "elegido"),
-    )
-    return Etapa("sallen-key-pa", f0, q, componentes, tf, filas)
-
-
-def _etapa_mfb_pa(f0: Decimal, q: Decimal, c: Decimal) -> Etapa:
-    """MFB paso alto con C1 = C2 = C3 = C y ganancia −1.
-
-    Entrada → C1 → nudo A; R1 de A a tierra; C3 de A a la salida; C2 de A a
-    la entrada inversora N; R2 de N a la salida; la entrada + a tierra. Su
-    función de red es
-    `H = −(C1/C3)·s²/(s² + s·(C1+C2+C3)/(R2·C2·C3) + 1/(R1·R2·C2·C3))`;
-    con C iguales, `ω0 = 1/(C·√(R1·R2))` y `Q = ⅓·√(R2/R1)`, así que
-    `R1 = 1/(3Q·ω0·C)` y `R2 = 3Q/(ω0·C)` (relación `9Q²`, declarada).
-    """
-    if q <= 0:
-        raise EntradaInvalida(f"Q tiene que ser positivo, y es {q}")
-    w0 = _w(f0)
-    r1 = Decimal(1) / (Decimal(3) * q * w0 * c)
-    r2 = Decimal(3) * q / (w0 * c)
-    a2 = r1 * r2 * c * c
-    tf = make_tf((-a2, Decimal(0), Decimal(0)),
-                 (a2, Decimal(3) * r1 * c, Decimal(1)))
-    componentes = (("R1", r1, "Ω"), ("R2", r2, "Ω"),
-                   ("C1", c, "F"), ("C2", c, "F"), ("C3", c, "F"))
-    filas = (
-        ("MFB PA · R1", r1, "Ω", "1/(3Q·2π·f0·C)"),
-        ("MFB PA · R2", r2, "Ω", "3Q/(2π·f0·C)"),
-        ("MFB PA · C1 = C2 = C3", c, "F", "elegido"),
-        ("MFB PA · ganancia", Decimal(-1), "", "−C1/C3"),
-    )
-    return Etapa("mfb-pa", f0, q, componentes, tf, filas)
-
-
-def _etapa_mfb_pbanda(f0: Decimal, q: Decimal, c: Decimal) -> Etapa:
-    """MFB paso banda (Delyiannis-Friend) con C1 = C2 = C.
-
-    Entrada → R1 → nudo A; R2 de A a tierra; C1 de A a la entrada inversora
-    N; C2 de A a la salida; R3 de N a la salida; la entrada + a tierra. Su
-    función de red es
-    `H = −(s/(R1·C2))/(s² + s·(C1+C2)/(R3·C1·C2) + (1/R1+1/R2)/(R3·C1·C2))`.
-    Con C iguales y ganancia `H0` en el centro: `R3 = 2Q/(ω0·C)`,
-    `R1 = Q/(H0·ω0·C)` y `R2 = Q/((2Q² − H0)·ω0·C)`, que exige
-    `H0 < 2Q²`. Se toma `H0 = min(1, Q²)`; lo que falte lo pone la ganancia
-    de ajuste.
-    """
-    if q <= 0:
-        raise EntradaInvalida(f"Q tiene que ser positivo, y es {q}")
-    w0 = _w(f0)
-    h0 = min(Decimal(1), q * q)
-    r3 = Decimal(2) * q / (w0 * c)
-    r1 = q / (h0 * w0 * c)
-    r2 = q / ((Decimal(2) * q * q - h0) * w0 * c)
-    # Denominador mónico: s² + s·2/(R3·C) + (G1+G2)/(R3·C²).
-    tf = make_tf((-Decimal(1) / (r1 * c), Decimal(0)),
-                 (Decimal(1), Decimal(2) / (r3 * c),
-                  (Decimal(1) / r1 + Decimal(1) / r2) / (r3 * c * c)))
-    componentes = (("R1", r1, "Ω"), ("R2", r2, "Ω"), ("R3", r3, "Ω"),
-                   ("C1", c, "F"), ("C2", c, "F"))
-    filas = (
-        ("MFB PB · R1", r1, "Ω", "Q/(H0·2π·f0·C)"),
-        ("MFB PB · R2", r2, "Ω", "Q/((2Q²−H0)·2π·f0·C)"),
-        ("MFB PB · R3", r3, "Ω", "2Q/(2π·f0·C)"),
-        ("MFB PB · C1 = C2", c, "F", "elegido"),
-        ("MFB PB · ganancia en el centro", -h0, "", "−R3/(2·R1) = −min(1, Q²)"),
-    )
-    return Etapa("mfb-pbanda", f0, q, componentes, tf, filas)
-
-
-def _disena_etapa(f0: Decimal, q: Decimal | None,
-                  *, c: Decimal, q_max: Decimal,
-                  respuesta: str = "paso_bajo") -> Etapa:
-    if q is not None and q > q_max:
-        raise EntradaInvalida(
-            f"Q = {q} supera el máximo ({q_max}); una sección "
-            "tan selectiva pide el biquad de estado, que se declara pendiente")
-    if respuesta == "paso_banda":
-        return _etapa_mfb_pbanda(f0, q, c)
-    if respuesta == "paso_alto":
-        if q is None:
-            return _etapa_cr(f0, c)
-        if q > Decimal(10):
-            return _etapa_mfb_pa(f0, q, c)
-        return _etapa_sallen_key_pa(f0, q, c)
-    if q is None:
-        return _etapa_rc(f0, c)
-    if q > Decimal(10):
-        return _etapa_mfb(f0, q, c)
-    return _etapa_sallen_key(f0, q, c)
-
-
-# ---------------------------------------------------------------------------
-# 3b. El circuito realizado y su contraste por MNA (ola 16)
-# ---------------------------------------------------------------------------
-
-def _componentes_etapa(etapa: Etapa, entrada: str, salida: str,
-                       prefijo: str, cuenta: dict) -> list:
-    """Los componentes (`Component`) de una etapa entre dos redes.
-
-    Solo describe conexiones y valores; no usa ninguna de las fórmulas de la
-    topología. `cuenta` numera las referencias para que una cascada no las
-    repita.
-    """
-    from academic_core.domain.engineering.circuit import Component
-    from academic_core.domain.engineering.units import Quantity, parse_unit
-
-    unidades = {"R": parse_unit("ohm"), "C": parse_unit("F")}
-
-    def ref(letra: str) -> str:
-        cuenta[letra] = cuenta.get(letra, 0) + 1
-        return f"{letra}{cuenta[letra]}"
-
-    def pasivo(nombre: str, a: str, b: str):
-        letra = nombre[0]
-        valor = etapa.magnitudes[nombre]
-        return Component(ref(letra), letra, Quantity(valor, unidades[letra]),
-                         {"1": a, "2": b})
-
-    def opamp(mas: str, menos: str, out: str):
-        return Component(ref("O"), "O", None, {"+": mas, "-": menos, "o": out})
-
-    na, nb, nn = f"{prefijo}a", f"{prefijo}b", f"{prefijo}n"
-    t = etapa.topologia
-    if t == "rc":
-        return [pasivo("R", entrada, na), pasivo("C", na, "0"),
-                opamp(na, salida, salida)]
-    if t == "cr":
-        return [pasivo("C", entrada, na), pasivo("R", na, "0"),
-                opamp(na, salida, salida)]
-    if t == "sallen-key":
-        return [pasivo("R1", entrada, na), pasivo("R2", na, nb),
-                pasivo("C1", na, salida), pasivo("C2", nb, "0"),
-                opamp(nb, salida, salida)]
-    if t == "mfb":
-        return [pasivo("R1", entrada, na), pasivo("C1", na, "0"),
-                pasivo("R2", na, salida), pasivo("R3", na, nn),
-                pasivo("C2", nn, salida), opamp("0", nn, salida)]
-    if t == "sallen-key-pa":
-        return [pasivo("C1", entrada, na), pasivo("C2", na, nb),
-                pasivo("R1", na, salida), pasivo("R2", nb, "0"),
-                opamp(nb, salida, salida)]
-    if t == "mfb-pa":
-        return [pasivo("C1", entrada, na), pasivo("R1", na, "0"),
-                pasivo("C3", na, salida), pasivo("C2", na, nn),
-                pasivo("R2", nn, salida), opamp("0", nn, salida)]
-    if t == "mfb-pbanda":
-        return [pasivo("R1", entrada, na), pasivo("R2", na, "0"),
-                pasivo("C1", na, nn), pasivo("C2", na, salida),
-                pasivo("R3", nn, salida), opamp("0", nn, salida)]
-    raise EntradaInvalida(f"topología sin circuito: {t!r}")
-
-
-def _circuito(etapas: tuple, nombre: str):
+def _circuito(etapas: tuple, nombre: str, opamp: OpAmpReal | None = None):
     from academic_core.domain.engineering.circuit import Circuit, Component
     from academic_core.domain.engineering.units import Quantity, parse_unit
 
     circuito = Circuit(nombre)
-    circuito.add(Component("V1", "V", Quantity(Decimal(1), parse_unit("V")),
+    circuito.add(Component("V1", "V", Quantity(_UNO, parse_unit("V")),
                            {"+": "in", "-": "0"}))
     cuenta: dict = {}
     entrada = "in"
     for i, etapa in enumerate(etapas, start=1):
         salida = "out" if i == len(etapas) else f"s{i}"
-        for componente in _componentes_etapa(etapa, entrada, salida,
-                                             f"e{i}", cuenta):
+        for componente in componentes_netlist(etapa, etapa.topologia, entrada,
+                                              salida, f"e{i}", cuenta, opamp):
             circuito.add(componente)
         entrada = salida
     return circuito
 
 
-def circuito_etapa(etapa: Etapa):
+def circuito_etapa(etapa: Etapa, opamp: OpAmpReal | None = None):
     """El netlist de una etapa sola, excitada con `V1` entre `in` y tierra."""
-    return _circuito((etapa,), f"filtro-{etapa.topologia}")
+    return _circuito((etapa,), f"filtro-{etapa.topologia}", opamp)
 
 
-def circuito_filtro(filtro: "Filtro"):
+def circuito_filtro(filtro: "Filtro", opamp: OpAmpReal | None = None):
     """El netlist de la cascada entera (sin la ganancia de ajuste)."""
-    return _circuito(filtro.etapas, f"filtro-{filtro.respuesta}")
+    return _circuito(filtro.etapas, f"filtro-{filtro.respuesta}", opamp)
 
 
 @dataclass(frozen=True)
@@ -814,6 +514,14 @@ class PuntoMna:
     def coincide(self) -> bool:
         return (self.error_relativo is not None
                 and self.error_relativo <= _TOL_MNA)
+
+
+def _a_decimal(x) -> Decimal:
+    if isinstance(x, Decimal):
+        return x
+    if isinstance(x, Fraction):
+        return Decimal(x.numerator) / Decimal(x.denominator)
+    return Decimal(str(x))
 
 
 def _h_mna(circuito, frecuencias: tuple) -> list:
@@ -837,16 +545,13 @@ def _h_mna(circuito, frecuencias: tuple) -> list:
             continue
         fasor = valor.value
         if not isinstance(fasor, DecimalComplex):
-            fasor = DecimalComplex(Decimal(fasor.re.numerator)
-                                   / Decimal(fasor.re.denominator),
-                                   Decimal(fasor.im.numerator)
-                                   / Decimal(fasor.im.denominator))
+            fasor = DecimalComplex(_a_decimal(fasor.re), _a_decimal(fasor.im))
         salida.append((fasor, ""))
     return salida
 
 
 def contrasta_mna(circuito, tf: TransferFunctionTF, frecuencias: tuple,
-                  factor: Decimal = Decimal(1)) -> tuple:
+                  factor: Decimal = _UNO) -> tuple:
     """Compara `factor·H_MNA(jω)` con `H(jω)` en cada frecuencia (Hz).
 
     Falla cerrado: si el MNA no da valor o lanza, el punto no coincide y
@@ -858,9 +563,9 @@ def contrasta_mna(circuito, tf: TransferFunctionTF, frecuencias: tuple,
         return tuple(PuntoMna(f, None, None, None, f"MNA: {exc}")
                      for f in frecuencias)
     puntos = []
-    escala = DecimalComplex(factor, Decimal(0))
+    escala = DecimalComplex(factor, _CERO)
     for f, (mna, motivo) in zip(frecuencias, valores):
-        diseno = tf.evaluate(DecimalComplex(Decimal(0), _w(f)))
+        diseno = tf.evaluate(DecimalComplex(_CERO, _w(f)))
         if mna is None:
             puntos.append(PuntoMna(f, diseno, None, None, f"MNA: {motivo}"))
             continue
@@ -876,7 +581,7 @@ def contrasta_mna(circuito, tf: TransferFunctionTF, frecuencias: tuple,
 
 
 # ---------------------------------------------------------------------------
-# 4. Respuesta: Bode, retardo de grupo y escalón
+# 5. Respuesta: Bode con fase y retardo analíticos
 # ---------------------------------------------------------------------------
 
 @dataclass(frozen=True)
@@ -887,66 +592,58 @@ class PuntoBode:
     retardo_s: Decimal
 
 
-def _respuesta_bode(tf: TransferFunctionTF, fp: Decimal, fs: Decimal,
-                    puntos: int = 25) -> tuple:
-    """Bode con fase desenrollada y retardo de grupo por diferencia central.
+def _fase(ceros: tuple, polos: tuple, k: Decimal, w: Decimal) -> Decimal:
+    """`arg H(jω)` como suma de los argumentos de cada factor (rad).
 
-    `fp` y `fs` son el borde más bajo y el más alto de las especificaciones
-    (en paso bajo, fp y fs; en paso alto, fs y fp; en paso banda, fs1 y fs2).
+    Cada `arg(jω − p)` con `p` en el semiplano izquierdo es continuo en ω;
+    solo los ceros sobre el eje `jω` dan saltos (de π), que son reales.
     """
-    bajo = fp / Decimal(100)
-    alto = fs * Decimal(10)
-    if alto <= bajo:
-        alto = fp * Decimal(100)
-    frecuencias = _geomspace(bajo, alto, puntos)
-    ctx = make_context()
-    pi = decimal_pi()
-    fases = []
+    fase = decimal_pi() if k < 0 else _CERO
+    for z in ceros:
+        fase += decimal_atan2(w - z.im, -z.re)
+    for p in polos:
+        fase -= decimal_atan2(w - p.im, -p.re)
+    return fase
+
+
+def _retardo(ceros: tuple, polos: tuple, w: Decimal) -> Decimal:
+    """`τ(ω) = −dφ/dω = Σ_p (−σp)/(σp² + (ω−βp)²) − Σ_z (−σz)/(σz² + (ω−βz)²)`.
+
+    Un cero sobre el eje jω no aporta (salvo el salto en su frecuencia).
+    """
+    tau = _CERO
+    for p in polos:
+        tau += (-p.re) / (p.re * p.re + (w - p.im) * (w - p.im))
+    for z in ceros:
+        if z.re != 0:
+            tau -= (-z.re) / (z.re * z.re + (w - z.im) * (w - z.im))
+    return tau
+
+
+def _respuesta_bode(tf: TransferFunctionTF, ceros: tuple, polos: tuple,
+                    k: Decimal, bajo: Decimal, alto: Decimal,
+                    puntos: int = 25) -> tuple:
+    """Bode de `bajo/100` a `alto·10` con fase y retardo analíticos."""
+    frecuencias = _geomspace(bajo / Decimal(100), alto * Decimal(10), puntos)
+    grados = Decimal(180) / decimal_pi()
+    salida = []
     for f in frecuencias:
-        valor = tf.evaluate(DecimalComplex(Decimal(0), _w(f)))
-        magnitud = valor.modulus()
-        fase = decimal_atan2(valor.im, valor.re)
-        fases.append((_db(magnitud), fase))
-    # Desenrollado: la fase de un paso bajo baja de 0 a −n·90°. El retardo
-    # de grupo se calcula con la fase **desenrollada**; usar el `atan2` crudo
-    # mete saltos de 2π y convierte un retardo positivo en uno negativo.
-    desenrolladas = []
-    desenrolladas_rad = []
-    anterior = None
-    for _dbv, fase in fases:
-        grados = fase * Decimal(180) / pi
-        if anterior is not None:
-            while grados - anterior > Decimal(180):
-                grados -= Decimal(360)
-            while grados - anterior < Decimal(-180):
-                grados += Decimal(360)
-            # Un filtro de fase mínima de solo polos (con ceros en el
-            # origen en paso alto y en paso banda) no puede subir de fase:
-            # la fase del denominador de Hurwitz crece con ω. La rejilla
-            # logarítmica puede dar saltos de más de 180° en un Q alto; en
-            # ese caso el desenrollado por vecino más próximo se queda corto
-            # y hay que seguir bajando hasta recuperar la monotonía.
-            while grados > anterior:
-                grados -= Decimal(360)
-        desenrolladas.append(grados)
-        desenrolladas_rad.append(grados * pi / Decimal(180))
-        anterior = grados
-    puntos_bode = []
-    for i, f in enumerate(frecuencias):
-        if i == 0:
-            phi1, phi2 = desenrolladas_rad[0], desenrolladas_rad[1]
-            f1, f2 = frecuencias[0], frecuencias[1]
-        elif i == len(frecuencias) - 1:
-            phi1, phi2 = desenrolladas_rad[i - 1], desenrolladas_rad[i]
-            f1, f2 = frecuencias[i - 1], frecuencias[i]
-        else:
-            phi1, phi2 = desenrolladas_rad[i - 1], desenrolladas_rad[i + 1]
-            f1, f2 = frecuencias[i - 1], frecuencias[i + 1]
-        retardo = ctx.divide(
-            -ctx.subtract(phi2, phi1),
-            ctx.multiply(Decimal(2) * pi, ctx.subtract(f2, f1)))
-        puntos_bode.append(PuntoBode(f, fases[i][0], desenrolladas[i], retardo))
-    return tuple(puntos_bode)
+        w = _w(f)
+        valor = tf.evaluate(DecimalComplex(_CERO, w))
+        salida.append(PuntoBode(f, _db(valor.modulus()),
+                                _fase(ceros, polos, k, w) * grados,
+                                _retardo(ceros, polos, w)))
+    return tuple(salida)
+
+
+def _retardo_numerico(tf: TransferFunctionTF, w: Decimal) -> Decimal:
+    """`−Δφ/Δω` con `H(jω)` evaluada a ambos lados (camino independiente)."""
+    h = Decimal("1e-12")
+    w1 = w * (_UNO - h)
+    w2 = w * (_UNO + h)
+    cociente = (tf.evaluate(DecimalComplex(_CERO, w2))
+                / tf.evaluate(DecimalComplex(_CERO, w1)))
+    return -decimal_atan2(cociente.im, cociente.re) / (w2 - w1)
 
 
 @dataclass(frozen=True)
@@ -1010,17 +707,27 @@ def _metricas_escalon(tf: TransferFunctionTF, f_min: Decimal) -> MetricasEscalon
 
 
 # ---------------------------------------------------------------------------
-# 5. El diseño completo
+# 6. El diseño completo
 # ---------------------------------------------------------------------------
 
 @dataclass(frozen=True)
-class Filtro:
-    """Un filtro sintetizado y realizado (paso bajo, paso alto o paso banda).
+class Sensibilidad:
+    """`S^ω0_x` y `S^Q_x` de un componente de una etapa."""
 
-    En paso banda, `fp`/`fp2` son los bordes de la banda de paso y `fs`/`fs2`
-    los de rechazo (`fs < fp < fp2 < fs2`); en paso bajo y paso alto,
-    `fp2` y `fs2` son `None`. `orden` es el de `H(s)` (en paso banda, el doble
-    del prototipo) y `orden_prototipo` el del paso bajo de partida.
+    etapa: int
+    componente: str
+    s_w0: Decimal
+    s_q: Decimal | None
+
+
+@dataclass(frozen=True)
+class Filtro:
+    """Un filtro sintetizado y realizado.
+
+    Bordes: en paso bajo y paso alto, `fp` y `fs`; en paso banda
+    `fs < fp < fp2 < fs2`; en rechazo de banda `fp < fs < fs2 < fp2` (`fp`/
+    `fp2` siempre los de paso). `orden` es el de `H(s)` (el doble del
+    prototipo en paso banda y rechazo) y `orden_prototipo` el del paso bajo.
     """
 
     tipo: str
@@ -1050,10 +757,14 @@ class Filtro:
     fs2: Decimal | None = None
     f0: Decimal | None = None
     ancho_banda: Decimal | None = None
-    ajuste: Decimal = Decimal(1)
+    ajuste: Decimal = _UNO
     inversiones: int = 0
     mna_etapas: tuple = ()
     mna_cascada: tuple = ()
+    ceros: tuple = ()
+    sensibilidades: tuple = ()
+    etapas_serie: tuple = ()
+    gbw_real: tuple = ()
 
     @property
     def magnitudes(self) -> dict:
@@ -1077,25 +788,42 @@ _ALIAS_TIPO = {
     "cheby1": "chebyshev1",
     "chebyshev1": "chebyshev1",
     "chebyshevi": "chebyshev1",
+    "cheby2": "chebyshev2",
+    "chebyshev2": "chebyshev2",
+    "chebyshevii": "chebyshev2",
+    "chebyshevinverso": "chebyshev2",
+    "eliptico": "eliptico",
+    "elíptico": "eliptico",
+    "cauer": "eliptico",
+    "elliptic": "eliptico",
     "bessel": "bessel",
     "besselthomson": "bessel",
 }
 
 _ALIAS_RESPUESTA = {
-    "pasobajo": "paso_bajo",
-    "pb": "paso_bajo",
-    "lowpass": "paso_bajo",
-    "pasoalto": "paso_alto",
-    "pa": "paso_alto",
-    "highpass": "paso_alto",
-    "pasobanda": "paso_banda",
-    "bandpass": "paso_banda",
+    "pasobajo": "paso_bajo", "pb": "paso_bajo", "lowpass": "paso_bajo",
+    "pasoalto": "paso_alto", "pa": "paso_alto", "highpass": "paso_alto",
+    "pasobanda": "paso_banda", "bandpass": "paso_banda",
+    "rechazobanda": "rechazo_banda", "rechazodebanda": "rechazo_banda",
+    "rechazo": "rechazo_banda", "eliminabanda": "rechazo_banda",
+    "bandstop": "rechazo_banda", "notch": "rechazo_banda",
+    "pasotodo": "paso_todo", "allpass": "paso_todo", "todo": "paso_todo",
 }
 
 _NOMBRE_RESPUESTA = {
     "paso_bajo": "paso bajo",
     "paso_alto": "paso alto",
     "paso_banda": "paso banda",
+    "rechazo_banda": "rechazo de banda",
+    "paso_todo": "paso todo",
+}
+
+_NOMBRE_TIPO = {
+    "butterworth": "Butterworth",
+    "chebyshev1": "Chebyshev I",
+    "chebyshev2": "Chebyshev II",
+    "eliptico": "elíptico (Cauer)",
+    "bessel": "Bessel-Thomson",
 }
 
 
@@ -1106,23 +834,83 @@ def _normaliza(texto: str) -> str:
 
 def _atenuacion(tf: TransferFunctionTF, f: Decimal) -> Decimal:
     """Atenuación en dB respecto de 1 (el máximo normalizado de la banda)."""
-    return -_db(tf.evaluate(DecimalComplex(Decimal(0), _w(f))).modulus())
+    return -_db(tf.evaluate(DecimalComplex(_CERO, _w(f))).modulus())
+
+
+def _bandas(r: str, fp, fs, fp2, fs2) -> tuple:
+    """Intervalos (Hz) de las bandas de paso y de rechazo que se muestrean."""
+    mil = Decimal(1000)
+    if r == "paso_bajo":
+        return ((fp / mil, fp),), ((fs, fs * mil),)
+    if r == "paso_alto":
+        return ((fp, fp * mil),), ((fs / mil, fs),)
+    if r == "paso_banda":
+        return ((fp, fp2),), ((fs / mil, fs), (fs2, fs2 * mil))
+    if r == "rechazo_banda":
+        return ((fp / mil, fp), (fp2, fp2 * mil)), ((fs, fs2),)
+    return (), ()
+
+
+def _muestreo(tf, intervalos) -> tuple:
+    """`(mín, máx)` de la atenuación en los puntos muestreados (y los puntos)."""
+    puntos = []
+    for bajo, alto in intervalos:
+        puntos.extend(_geomspace(bajo, alto, _MUESTRAS_BANDA))
+    atenuaciones = [_atenuacion(tf, f) for f in puntos]
+    return min(atenuaciones), max(atenuaciones), len(puntos)
+
+
+def _lider(tf: TransferFunctionTF) -> Decimal:
+    return tf.num.coeffs[0] / tf.den.coeffs[0]
+
+
+def _sensibilidades(etapas: tuple) -> tuple:
+    """`S^ω0_x = (x/ω0)·∂ω0/∂x` y `S^Q_x` por diferencia central relativa.
+
+    Con 50 cifras, un paso relativo de `1e-20` deja un error de truncamiento
+    del orden de `1e-40` y uno de redondeo del orden de `1e-30`.
+    """
+    h = Decimal("1e-20")
+    salida = []
+    for i, etapa in enumerate(etapas, start=1):
+        valores = etapa.magnitudes
+        for nombre in valores:
+            mas = dict(valores)
+            menos = dict(valores)
+            mas[nombre] = valores[nombre] * (_UNO + h)
+            menos[nombre] = valores[nombre] * (_UNO - h)
+            w_mas, q_mas = omega0_q(tf_de_componentes(etapa.topologia, mas))
+            w_menos, q_menos = omega0_q(tf_de_componentes(etapa.topologia, menos))
+            w0, q = omega0_q(etapa.tf)
+            s_w = (w_mas - w_menos) / (Decimal(2) * h * w0)
+            s_q = (None if q is None
+                   else (q_mas - q_menos) / (Decimal(2) * h * q))
+            salida.append(Sensibilidad(i, nombre, s_w, s_q))
+    return tuple(salida)
+
+
+def _etapa_redondeada(etapa: Etapa, serie_r: str | None,
+                      serie_c: str | None) -> Etapa:
+    valores = {}
+    componentes = []
+    for nombre, valor, unidad in etapa.componentes:
+        serie = serie_r if nombre.startswith("R") else serie_c
+        nuevo = valor if serie is None else normaliza_serie(valor, serie)
+        valores[nombre] = nuevo
+        componentes.append((nombre, nuevo, unidad))
+    tf = tf_de_componentes(etapa.topologia, valores)
+    w0, q = omega0_q(tf)
+    return Etapa(etapa.topologia, _f(w0), q, tuple(componentes), tf, (),
+                 forma=etapa.forma, fz=etapa.fz)
 
 
 def _disena_filtro(tipo: str, fp, ap_db, fs, as_db, n=None,
                    gbw=None, c=Decimal("10e-9"),
                    traza: Traza | None = None, respuesta: str = "paso_bajo",
-                   fp2=None, fs2=None) -> Filtro:
-    """Sintetiza y realiza un filtro de Butterworth/Chebyshev I/Bessel.
-
-    `respuesta` es `paso_bajo` (`fp < fs`), `paso_alto` (`fs < fp`) o
-    `paso_banda` (`fs < fp < fp2 < fs2`: `fp`/`fp2` bordes de paso, `fs`/`fs2`
-    bordes de rechazo). Frecuencias en Hz; `ap_db` y `as_db` en dB
-    (positivos). `n` es el orden del **prototipo**: opcional en Butterworth y
-    Chebyshev I (vacío = orden mínimo); Bessel lo exige. `gbw` es opcional,
-    en Hz: si se da, se comprueba `GBW ≥ 20·f0·Q`. `c` es la capacidad de
-    referencia de las etapas (F); por defecto 10 nF.
-    """
+                   fp2=None, fs2=None, alta_q: str = "mfb",
+                   serie_r: str | None = None, serie_c: str | None = None,
+                   tol_r=Decimal("0.01"), tol_c=Decimal("0.05"),
+                   a0=Decimal("1e5")) -> Filtro:
     t = _normaliza(tipo)
     if t not in _ALIAS_TIPO:
         raise EntradaInvalida(
@@ -1133,35 +921,41 @@ def _disena_filtro(tipo: str, fp, ap_db, fs, as_db, n=None,
     if r not in _ALIAS_RESPUESTA:
         raise EntradaInvalida(
             f"respuesta desconocida {respuesta!r}; las admitidas son "
-            f"{', '.join(RESPUESTAS)} (el rechazo de banda y el paso todo "
-            "están pendientes)")
+            f"{', '.join(RESPUESTAS)}")
     r = _ALIAS_RESPUESTA[r]
     fp_d = _positivo(fp, "fp")
-    fs_d = _positivo(fs, "fs")
-    ap_d = _positivo(ap_db, "Ap")
-    as_d = _positivo(as_db, "As")
-    fp2_d = fs2_d = None
-    if r == "paso_bajo":
-        if fs_d <= fp_d:
-            raise EntradaInvalida(
-                f"fs tiene que ser mayor que fp ({fs_d} ≤ {fp_d})")
-    elif r == "paso_alto":
-        if fs_d >= fp_d:
-            raise EntradaInvalida(
-                f"en paso alto fs tiene que ser menor que fp ({fs_d} ≥ {fp_d})")
+    if r == "paso_todo":
+        fs_d = _positivo(fs, "fs") if fs is not None else fp_d
+        ap_d = _positivo(ap_db, "Ap") if ap_db is not None else _UNO
+        as_d = _positivo(as_db, "As") if as_db is not None else Decimal(40)
     else:
+        fs_d = _positivo(fs, "fs")
+        ap_d = _positivo(ap_db, "Ap")
+        as_d = _positivo(as_db, "As")
+        if as_d <= ap_d:
+            raise EntradaInvalida(
+                f"As tiene que ser mayor que Ap ({as_d} ≤ {ap_d})")
+    fp2_d = fs2_d = None
+    if r == "paso_bajo" and fs_d <= fp_d:
+        raise EntradaInvalida(f"fs tiene que ser mayor que fp ({fs_d} ≤ {fp_d})")
+    if r == "paso_alto" and fs_d >= fp_d:
+        raise EntradaInvalida(
+            f"en paso alto fs tiene que ser menor que fp ({fs_d} ≥ {fp_d})")
+    if r in ("paso_banda", "rechazo_banda"):
         if fp2 is None or fs2 is None:
             raise EntradaInvalida(
-                "el paso banda necesita los dos bordes de paso (fp, fp2) y "
-                "los dos de rechazo (fs, fs2)")
+                f"el {_NOMBRE_RESPUESTA[r]} necesita los dos bordes de paso "
+                "(fp, fp2) y los dos de rechazo (fs, fs2)")
         fp2_d = _positivo(fp2, "fp2")
         fs2_d = _positivo(fs2, "fs2")
-        if not fs_d < fp_d < fp2_d < fs2_d:
+        if r == "paso_banda" and not fs_d < fp_d < fp2_d < fs2_d:
             raise EntradaInvalida(
                 "en paso banda tiene que ser fs < fp < fp2 < fs2 "
                 f"({fs_d}, {fp_d}, {fp2_d}, {fs2_d})")
-    if as_d <= ap_d:
-        raise EntradaInvalida(f"As tiene que ser mayor que Ap ({as_d} ≤ {ap_d})")
+        if r == "rechazo_banda" and not fp_d < fs_d < fs2_d < fp2_d:
+            raise EntradaInvalida(
+                "en rechazo de banda tiene que ser fp < fs < fs2 < fp2 "
+                f"({fp_d}, {fs_d}, {fs2_d}, {fp2_d})")
     c_d = _positivo(c, "C")
     if c_d < Decimal("1e-15") or c_d > Decimal("1e-3"):
         raise EntradaInvalida(f"C = {c_d} F queda fuera de [1 fF, 1 mF]")
@@ -1173,6 +967,18 @@ def _disena_filtro(tipo: str, fp, ap_db, fs, as_db, n=None,
             raise EntradaInvalida(f"n tiene que ser entero, y es {n_dec}")
         n_d = int(n_dec)
     gbw_d = None if gbw is None else _positivo(gbw, "GBW")
+    a0_d = _positivo(a0, "A0")
+    tol_r_d = _decimal(tol_r, "tolerancia de R")
+    tol_c_d = _decimal(tol_c, "tolerancia de C")
+    if tol_r_d < 0 or tol_c_d < 0:
+        raise EntradaInvalida("las tolerancias no pueden ser negativas")
+    for serie in (serie_r, serie_c):
+        if serie is not None:
+            valores_serie(serie)
+    if r == "paso_todo" and t in CON_CEROS:
+        raise EntradaInvalida(
+            "el paso todo se construye con los polos de una aproximación sin "
+            "ceros (Butterworth, Chebyshev I o Bessel)")
 
     ctx = make_context()
     # Selectividad del prototipo paso bajo (Ωp = 1).
@@ -1181,330 +987,433 @@ def _disena_filtro(tipo: str, fp, ap_db, fs, as_db, n=None,
         omega_s = fs_d / fp_d
     elif r == "paso_alto":
         omega_s = fp_d / fs_d
+    elif r == "paso_todo":
+        omega_s = None
     else:
-        f0_d = decimal_sqrt(ctx.multiply(fp_d, fp2_d), ctx)
-        ancho_d = ctx.subtract(fp2_d, fp_d)
         f02 = ctx.multiply(fp_d, fp2_d)
-        omega_s = min(
-            ctx.divide(abs(ctx.subtract(ctx.multiply(f, f), f02)),
-                       ctx.multiply(ancho_d, f))
-            for f in (fs_d, fs2_d))
+        f0_d = decimal_sqrt(f02, ctx)
+        ancho_d = ctx.subtract(fp2_d, fp_d)
+        if r == "paso_banda":
+            omega_s = min(ctx.divide(abs(f * f - f02), ancho_d * f)
+                          for f in (fs_d, fs2_d))
+        else:
+            omega_s = min(ctx.divide(ancho_d * f, abs(f02 - f * f))
+                          for f in (fs_d, fs2_d))
         if omega_s <= 1:
             raise EntradaInvalida(
                 f"la selectividad del prototipo es Ωs = {omega_s} ≤ 1: los "
                 "bordes de rechazo no quedan fuera de la banda de paso")
 
     n_exacto = None
-    if t == "butterworth":
+    if n_d is None:
+        if r == "paso_todo":
+            raise EntradaInvalida("el paso todo no tiene orden mínimo: da n")
+        n_d, n_exacto = orden_minimo(t, ap_d, as_d, omega_s)
         if n_d is None:
-            numerador = ctx.subtract(
-                ctx.power(Decimal(10), ctx.divide(as_d, Decimal(10))),
-                Decimal(1))
-            denominador = ctx.subtract(
-                ctx.power(Decimal(10), ctx.divide(ap_d, Decimal(10))),
-                Decimal(1))
-            n_exacto = ctx.divide(
-                decimal_log10(ctx.divide(numerador, denominador), ctx),
-                ctx.multiply(Decimal(2), decimal_log10(omega_s, ctx)))
-            n_d = int(n_exacto.to_integral_value(rounding=ROUND_CEILING))
-    elif t == "chebyshev1":
-        if n_d is None:
-            eps2 = ctx.subtract(
-                ctx.power(Decimal(10), ctx.divide(ap_d, Decimal(10))),
-                Decimal(1))
-            num = decimal_sqrt(ctx.divide(
-                ctx.subtract(
-                    ctx.power(Decimal(10), ctx.divide(as_d, Decimal(10))),
-                    Decimal(1)), eps2), ctx)
-            n_exacto = ctx.divide(decimal_acosh(num, ctx),
-                                  decimal_acosh(omega_s, ctx))
-            n_d = int(n_exacto.to_integral_value(rounding=ROUND_CEILING))
-    elif n_d is None:
-        raise EntradaInvalida(
-            "Bessel no tiene fórmula cerrada de orden por Ap/As; da n "
-            "explícito (por ejemplo, 4)")
-
-    if n_d is None or n_d < 1:
+            raise EntradaInvalida(
+                "Bessel no tiene fórmula cerrada de orden por Ap/As; da n "
+                "explícito (por ejemplo, 4)")
+    if n_d < 1:
         raise EntradaInvalida(f"el orden tiene que ser ≥ 1, y es {n_d}")
     if n_d > 12:
         raise EntradaInvalida(
             f"n = {n_d} supera el máximo (12): más secciones "
             "exigen una puerta propia")
 
-    # Polos: el paso bajo se escala directamente a ωp; el paso alto y el
-    # paso banda parten del prototipo normalizado (ωp = 1) y lo transforman.
-    wp_escala = _w(fp_d) if r == "paso_bajo" else Decimal(1)
-    if t == "butterworth":
-        prototipo = _polos_butterworth(n_d, wp_escala, ap_d)
-        ganancia = Decimal(1)
-        eps2 = Decimal(0)
-    elif t == "chebyshev1":
-        prototipo = _polos_chebyshev1(n_d, wp_escala, ap_d)
-        eps2 = ctx.subtract(
-            ctx.power(Decimal(10), ctx.divide(ap_d, Decimal(10))), Decimal(1))
-        # Chebyshev de orden par: el máximo de la banda de paso está entre
-        # los lóbulos, no en la referencia. Se normaliza el máximo a 1 y se
-        # declara el atenuador de entrada.
-        ganancia = (Decimal(1) if n_d % 2
-                    else ctx.divide(Decimal(1), decimal_sqrt(ctx.add(
-                        Decimal(1), eps2), ctx)))
+    proto = prototipo(t, n_d, ap_d, as_d, omega_s)
+    ganancia = proto.ganancia
+    ceros, polos = _transforma(
+        r, proto.ceros, proto.polos, _w(fp_d),
+        None if f0_d is None else _w(f0_d),
+        None if ancho_d is None else _w(ancho_d))
+    num_monico = _poly_de_raices(ceros)
+    den_monico = _poly_de_raices(polos)
+    tf_monica = make_tf(num_monico.coeffs, den_monico.coeffs)
+    # Ganancia K de H = K·N/D: la del prototipo en su referencia.
+    if r == "paso_alto":
+        k_ideal = ganancia
+    elif r == "paso_banda":
+        k_ideal = ganancia / tf_monica.evaluate(DecimalComplex(_CERO, _w(f0_d))).re
     else:
-        prototipo = _polos_bessel(n_d, wp_escala)
-        ganancia = Decimal(1)
-        eps2 = Decimal(0)
+        k_ideal = ganancia / tf_monica.evaluate(DecimalComplex(_CERO, _CERO)).re
+    tf = make_tf(tuple(k_ideal * x for x in num_monico.coeffs), den_monico.coeffs)
+    orden_total = len(polos)
 
-    # `ganancia` es la de la referencia: continua (paso bajo), infinito (paso
-    # alto) o el centro ω0 (paso banda); en las tres vale H_LP(0).
-    if r == "paso_bajo":
-        polos = prototipo
-        tf = _tf_de_polos(polos, ganancia * _producto_menos_polos(polos))
-        secciones = _secciones_de_polos(polos, r)
-        orden_total = n_d
-    elif r == "paso_alto":
-        polos = _a_paso_alto(prototipo, _w(fp_d))
-        tf = _tf_de_polos(polos, ganancia, ceros_en_origen=n_d)
-        secciones = _secciones_de_polos(polos, r)
-        orden_total = n_d
-    else:
-        biquads = _a_paso_banda(prototipo, _w(f0_d), _w(ancho_d))
-        polos = tuple(p for _w0, _q, par in biquads for p in par)
-        k = (ganancia * _producto_menos_polos(prototipo)
-             * ctx.power(_w(ancho_d), n_d))
-        tf = _tf_de_biquads(biquads, k, ceros_en_origen=n_d)
-        secciones = _secciones_paso_banda(biquads)
-        orden_total = 2 * n_d
-
+    secciones = _secciones(ceros, polos, r)
     q_maxima = max((s.q for s in secciones if s.q is not None), default=None)
+    if q_maxima is not None and q_maxima > _Q_MAX:
+        raise EntradaInvalida(
+            f"Q = {q_maxima} supera el máximo de esta implementación "
+            f"({_Q_MAX}); la sensibilidad a los componentes lo haría "
+            "irrealizable con tolerancias reales")
     etapas = tuple(
-        _disena_etapa(s.f0, s.q, c=c_d, q_max=_Q_MAX, respuesta=r)
+        disena_etapa(s.forma, s.f0, s.q, c_d, alta_q=alta_q,
+                     numerador=s.numerador if s.q is not None else None,
+                     fz=s.fz)
         for s in secciones)
     producto = etapas[0].tf
     for etapa in etapas[1:]:
         producto = series(producto, etapa.tf)
     inversiones = sum(1 for etapa in etapas if etapa.invierte)
-    # Ganancia de ajuste: lo que las etapas no dan en la referencia. En paso
-    # bajo y paso alto cada etapa da ±1 en su referencia, así que es la
-    # ganancia del prototipo; en paso banda cada MFB da −min(1, Q²) en su
-    # propio centro y el ajuste sale de comparar los coeficientes
-    # principales de numerador y denominador (es el mismo `s^n/s^(2n)`).
-    if r == "paso_banda":
-        principal_ideal = tf.num.coeffs[0] / tf.den.coeffs[0]
-        principal_real = producto.num.coeffs[0] / producto.den.coeffs[0]
-        ajuste = abs(principal_ideal / principal_real)
-    else:
-        ajuste = ganancia
-    tf_realizado = producto
-    if ajuste != 1:
-        tf_realizado = make_tf(
-            tuple(ajuste * coef for coef in producto.num.coeffs),
-            producto.den.coeffs)
+    ajuste_con_signo = _lider(tf) / _lider(producto)
+    ajuste = abs(ajuste_con_signo)
+    tf_realizado = make_tf(tuple(ajuste * x for x in producto.num.coeffs),
+                           producto.den.coeffs)
 
+    # Bordes, Bode y escalón.
     if r == "paso_bajo":
-        borde_bajo, borde_alto = fp_d, fs_d
-        bordes_paso = (fp_d,)
-        bordes_rechazo = (fs_d,)
-        frecuencias_contraste = (fp_d, fs_d, fp_d * Decimal(3))
+        bajo, alto = fp_d, fs_d
+        bordes_paso, bordes_rechazo = (fp_d,), (fs_d,)
+        frecuencias = (fp_d, fs_d, fp_d * Decimal(3))
     elif r == "paso_alto":
-        borde_bajo, borde_alto = fs_d, fp_d
-        bordes_paso = (fp_d,)
-        bordes_rechazo = (fs_d,)
-        frecuencias_contraste = (fp_d, fs_d, fs_d / Decimal(3))
+        bajo, alto = fs_d, fp_d
+        bordes_paso, bordes_rechazo = (fp_d,), (fs_d,)
+        frecuencias = (fp_d, fs_d, fs_d / Decimal(3))
+    elif r == "paso_banda":
+        bajo, alto = fs_d, fs2_d
+        bordes_paso, bordes_rechazo = (fp_d, fp2_d), (fs_d, fs2_d)
+        frecuencias = (fs_d, fp_d, f0_d, fp2_d, fs2_d)
+    elif r == "rechazo_banda":
+        bajo, alto = fp_d, fp2_d
+        bordes_paso, bordes_rechazo = (fp_d, fp2_d), (fs_d, fs2_d)
+        # El centro es un cero exacto: no hay error relativo que medir.
+        frecuencias = (fp_d, fs_d, fs2_d, fp2_d, fp_d / Decimal(10))
     else:
-        borde_bajo, borde_alto = fs_d, fs2_d
-        bordes_paso = (fp_d, fp2_d)
-        bordes_rechazo = (fs_d, fs2_d)
-        frecuencias_contraste = (fs_d, fp_d, f0_d, fp2_d, fs2_d)
-    bode = _respuesta_bode(tf, borde_bajo, borde_alto)
+        bajo, alto = fp_d, fp_d
+        bordes_paso, bordes_rechazo = (), ()
+        frecuencias = (fp_d / Decimal(10), fp_d, fp_d * Decimal(3))
+    bode = _respuesta_bode(tf, ceros, polos, k_ideal, bajo, alto)
     if r == "paso_bajo":
-        f_minima = min(s.f0 for s in secciones) if secciones else fp_d
+        f_minima = min(s.f0 for s in secciones)
         metricas = _metricas_escalon(tf, f_minima)
     else:
         metricas = MetricasEscalon(
-            Decimal(0), None, None, None, None,
+            _CERO, None, None, None, None,
             motivo=("no aplica: el sobreimpulso, la subida y el asentamiento "
                     f"son métricas de un paso bajo; en {_NOMBRE_RESPUESTA[r]} "
-                    "el escalón tiende a 0"))
-    # La atenuación se mide respecto de 1, el máximo normalizado de la banda
-    # de paso (como en la ola 13).
-    ap_real = max(_atenuacion(tf, f) for f in bordes_paso)
-    as_real = min(_atenuacion(tf, f) for f in bordes_rechazo)
+                    "no se miden"))
+    if bordes_paso:
+        ap_real = max(_atenuacion(tf, f) for f in bordes_paso)
+        as_real = min(_atenuacion(tf, f) for f in bordes_rechazo)
+    else:
+        ap_real = as_real = _CERO
+    paso, rechazo = _bandas(r, fp_d, fs_d, fp2_d, fs2_d)
 
-    necesidad = None
-    error_gbw = None
+    necesidad = error_gbw = None
     if gbw_d is not None:
-        necesidad = Decimal(0)
-        error_gbw = Decimal(0)
+        necesidad = _CERO
+        error_gbw = _CERO
         for etapa in etapas:
-            if etapa.q is None:
-                necesidad = max(necesidad, Decimal(20) * etapa.f0)
-                error_gbw = max(error_gbw, etapa.f0 / gbw_d)
-            else:
-                necesidad = max(necesidad,
-                                Decimal(20) * etapa.f0 * etapa.q)
-                error_gbw = max(error_gbw, etapa.f0 * etapa.q / gbw_d)
+            q_e = etapa.q if etapa.q is not None else _UNO
+            necesidad = max(necesidad, Decimal(20) * etapa.f0 * q_e)
+            error_gbw = max(error_gbw, etapa.f0 * q_e / gbw_d)
 
-    # Contraste por MNA: cada etapa con su netlist y la cascada entera.
+    # MNA: cada etapa con su netlist y la cascada entera.
     mna_etapas = tuple(
-        contrasta_mna(circuito_etapa(etapa), etapa.tf, frecuencias_contraste)
+        contrasta_mna(circuito_etapa(etapa), etapa.tf, frecuencias)
         for etapa in etapas)
-    signo = Decimal(-1) if inversiones % 2 else Decimal(1)
-    mna_cascada = contrasta_mna(
-        _circuito(etapas, f"filtro-{r}"), tf, frecuencias_contraste,
-        factor=signo * ajuste)
+    mna_cascada = contrasta_mna(_circuito(etapas, f"filtro-{r}"), tf,
+                                frecuencias, factor=ajuste_con_signo)
 
-    # Filas de la tabla y comprobaciones.
+    # Valores reales: sensibilidades, serie E y GBW finita.
+    sensibilidades = _sensibilidades(etapas)
+    etapas_serie = ()
+    serie_resumen = None
+    if serie_r is not None or serie_c is not None:
+        etapas_serie = tuple(_etapa_redondeada(e, serie_r, serie_c)
+                             for e in etapas)
+        prod_serie = etapas_serie[0].tf
+        for etapa in etapas_serie[1:]:
+            prod_serie = series(prod_serie, etapa.tf)
+        tf_serie = make_tf(tuple(ajuste_con_signo * x
+                                 for x in prod_serie.num.coeffs),
+                           prod_serie.den.coeffs)
+        mna_serie = contrasta_mna(_circuito(etapas_serie, "filtro-serie"),
+                                  tf_serie, frecuencias,
+                                  factor=ajuste_con_signo)
+        if bordes_paso:
+            serie_resumen = (
+                max(_atenuacion(tf_serie, f) for f in bordes_paso),
+                min(_atenuacion(tf_serie, f) for f in bordes_rechazo),
+                _muestreo(tf_serie, paso), _muestreo(tf_serie, rechazo),
+                mna_serie)
+        else:
+            serie_resumen = (None, None, None, None, mna_serie)
+    gbw_real = ()
+    if gbw_d is not None:
+        opamp = OpAmpReal(a0_d, gbw_d)
+        puntos_gbw = list(bordes_paso) + list(bordes_rechazo)
+        for bajo_b, alto_b in paso:
+            tope = min(alto_b, bajo_b * Decimal(10)) if r != "paso_bajo" else alto_b
+            puntos_gbw.extend(_geomspace(bajo_b, tope, 7))
+        if r == "paso_todo":
+            puntos_gbw = list(_geomspace(fp_d / Decimal(10), fp_d * Decimal(10), 9))
+        try:
+            reales = _h_mna(_circuito(etapas, f"filtro-{r}-gbw", opamp),
+                            tuple(puntos_gbw))
+            gbw_real = tuple(
+                (f, None if h is None
+                 else -_db((h * DecimalComplex(ajuste_con_signo, _CERO))
+                           .modulus()), motivo)
+                for f, (h, motivo) in zip(puntos_gbw, reales))
+        except Exception as exc:  # noqa: BLE001 - se declara
+            gbw_real = tuple((f, None, f"MNA: {exc}") for f in puntos_gbw)
+
+    # ---------------- Filas ----------------
     referencia = {
         "paso_bajo": ("Ganancia en continua", "H(0)"),
         "paso_alto": ("Ganancia a alta frecuencia", "H(∞)"),
         "paso_banda": ("Ganancia en el centro", "H(jω0)"),
+        "rechazo_banda": ("Ganancia en continua", "H(0) = H(∞)"),
+        "paso_todo": ("Módulo", "|H(jω)| = 1"),
     }[r]
     filas = [
-        _fila("Solver", "CI-AN-FILT", "",
-              "§10.11 (ola 13)" if r == "paso_bajo" else "§10.11 (ola 16)"),
-        _fila("Tipo", t, "", "Butterworth / Chebyshev I / Bessel"),
+        _fila("Solver", "CI-AN-FILT", "", "§10.11 (olas 13 y 16–20)"),
+        _fila("Tipo", t, "", _NOMBRE_TIPO[t]),
         _fila("Respuesta", _NOMBRE_RESPUESTA[r], "",
-              "paso bajo / paso alto / paso banda"),
+              "paso bajo / alto / banda / rechazo / todo"),
         _fila("Orden", orden_total, "",
               ("mínimo por Ap y As" if n_exacto is not None
-               else "dado por el usuario") if r != "paso_banda"
+               else "dado por el usuario")
+              if r not in ("paso_banda", "rechazo_banda")
               else "2·n del prototipo"),
     ]
-    if r == "paso_banda":
+    if r in ("paso_banda", "rechazo_banda"):
         filas.append(_fila("Orden del prototipo", n_d, "",
                            "mínimo por Ap y As" if n_exacto is not None
                            else "dado por el usuario"))
+        nombres = (("fs1", fs_d), ("fp1", fp_d), ("fp2", fp2_d), ("fs2", fs2_d))
+        if r == "rechazo_banda":
+            nombres = (("fp1", fp_d), ("fs1", fs_d), ("fs2", fs2_d), ("fp2", fp2_d))
+        filas.extend(_fila(nombre, valor, "Hz", "especificación")
+                     for nombre, valor in nombres)
         filas.extend([
-            _fila("fs1", fs_d, "Hz", "especificación"),
-            _fila("fp1", fp_d, "Hz", "especificación"),
-            _fila("fp2", fp2_d, "Hz", "especificación"),
-            _fila("fs2", fs2_d, "Hz", "especificación"),
             _fila("f0", f0_d, "Hz", "√(fp1·fp2), centro geométrico"),
             _fila("Ancho de banda B", ancho_d, "Hz", "fp2 − fp1"),
             _fila("Q del filtro", f0_d / ancho_d, "", "f0/B"),
         ])
+    elif r == "paso_todo":
+        filas.append(_fila("fp", fp_d, "Hz", "escala de los polos"))
     else:
+        filas.extend([_fila("fp", fp_d, "Hz", "especificación"),
+                      _fila("fs", fs_d, "Hz", "especificación")])
+    if r != "paso_todo":
+        filas.extend([_fila("Ap pedido", ap_d, "dB", "especificación"),
+                      _fila("As pedido", as_d, "dB", "especificación")])
+        if r != "paso_bajo":
+            filas.append(_fila(
+                "Ωs del prototipo", omega_s, "",
+                {"paso_alto": "fp/fs",
+                 "paso_banda": "min |f² − f0²|/(B·f) en fs1 y fs2",
+                 "rechazo_banda": "min B·f/|f0² − f²| en fs1 y fs2"}[r]))
+        if proto.omega_s is not None and t == "eliptico":
+            filas.append(_fila("Ωs efectivo del prototipo", proto.omega_s, "",
+                               "ecuación del grado: As exacto ahí (≤ Ωs)"))
         filas.extend([
-            _fila("fp", fp_d, "Hz", "especificación"),
-            _fila("fs", fs_d, "Hz", "especificación"),
+            _fila("Atenuación en fp", ap_real, "dB",
+                  "la mayor en los bordes de paso"),
+            _fila("Atenuación en fs", as_real, "dB",
+                  "la menor en los bordes de rechazo"),
+            _fila("Ganancia máxima", _UNO, "", "normalizada"),
         ])
-    filas.extend([
-        _fila("Ap pedido", ap_d, "dB", "especificación"),
-        _fila("As pedido", as_d, "dB", "especificación"),
-    ])
-    if r != "paso_bajo":
-        filas.append(_fila(
-            "Ωs del prototipo", omega_s, "",
-            "fp/fs" if r == "paso_alto"
-            else "min |f² − f0²|/(B·f) en fs1 y fs2"))
-    filas.extend([
-        _fila("Atenuación en fp", ap_real, "dB",
-              "|H(j2πfp)|" if r != "paso_banda"
-              else "la mayor de |H| en fp1 y fp2"),
-        _fila("Atenuación en fs", as_real, "dB",
-              "|H(j2πfs)|" if r != "paso_banda"
-              else "la menor de |H| en fs1 y fs2"),
-        _fila("Ganancia máxima", Decimal(1), "", "normalizada"),
-        _fila(referencia[0], ganancia, "", referencia[1]),
-    ])
+    filas.append(_fila(referencia[0], ganancia if r != "paso_todo" else _UNO,
+                       "", referencia[1]))
     if n_exacto is not None:
         filas.append(_fila("n mínimo exacto", n_exacto, "",
                            "fórmula de la aproximación"))
     if q_maxima is not None:
-        filas.append(_fila("Q máximo", q_maxima, "",
-                           "sección más selectiva"))
-    if r == "paso_banda":
-        filas.append(_fila("Ganancia de ajuste", ajuste, "",
-                           "lo que las etapas no dan en el centro; no se dibuja"))
-    elif ganancia != 1:
+        filas.append(_fila("Q máximo", q_maxima, "", "sección más selectiva"))
+    if ceros:
+        filas.append(_fila("Ceros", len(ceros), "",
+                           "en el eje jω y en el origen"))
+    if r == "paso_todo":
+        filas.append(_fila("Retardo de grupo en continua", _retardo(
+            ceros, polos, _CERO), "s", "2·Σ(−1/p): el doble que el paso bajo"))
+    if ganancia != 1 and r in ("paso_bajo", "paso_alto"):
         filas.append(_fila("Atenuador de entrada", ganancia, "",
                            "1/√(1+ε²): normaliza el máximo de banda"))
+    if abs(ajuste - ganancia) > Decimal("1e-30") * max(_UNO, ganancia) or \
+            r not in ("paso_bajo", "paso_alto"):
+        filas.append(_fila("Ganancia de ajuste", ajuste, "",
+                           "lo que las etapas no dan en la referencia; "
+                           "no se dibuja"))
     if inversiones:
         filas.append(_fila("Etapas inversoras", inversiones, "",
-                           "MFB: la fase lleva 180° más si el número es impar"))
+                           "la fase lleva 180° más si el número es impar"))
     if metricas.motivo:
         filas.append(_fila("Escalón", "no aplica" if r != "paso_bajo"
                            else "no disponible", "", metricas.motivo))
     for i, etapa in enumerate(etapas, start=1):
         filas.append(_fila(f"Etapa {i} · topología", etapa.topologia, "",
-                           "RC/CR, Sallen-Key o MFB"))
+                           "RC/CR, Sallen-Key, MFB, Tow-Thomas, KHN o paso todo"))
         filas.append(_fila(f"Etapa {i} · f0", etapa.f0, "Hz", "polo(s)"))
         if etapa.q is not None:
             filas.append(_fila(f"Etapa {i} · Q", etapa.q, "", "polo(s)"))
+        if etapa.fz is not None:
+            filas.append(_fila(f"Etapa {i} · fz", etapa.fz, "Hz", "cero en jω"))
         filas.extend(
             _fila(f"Etapa {i} · {nombre}", valor, unidad, "componente")
             for nombre, valor, unidad in etapa.componentes)
+    # Sensibilidades y peor caso lineal.
+    for i, etapa in enumerate(etapas, start=1):
+        propias = [s for s in sensibilidades if s.etapa == i]
+        dw = sum((abs(s.s_w0) * (tol_r_d if s.componente.startswith("R")
+                                 else tol_c_d)) for s in propias)
+        filas.append(_fila(f"Etapa {i} · Δf0/f0 peor caso", dw, "",
+                           f"Σ|S^ω0|·tol (R ±{tol_r_d}, C ±{tol_c_d}), lineal"))
+        if etapa.q is not None:
+            dq = sum((abs(s.s_q) * (tol_r_d if s.componente.startswith("R")
+                                    else tol_c_d)) for s in propias)
+            filas.append(_fila(f"Etapa {i} · ΔQ/Q peor caso", dq, "",
+                               "Σ|S^Q|·tol, lineal"))
+    if etapas_serie:
+        for i, (etapa, redondeada) in enumerate(zip(etapas, etapas_serie),
+                                                start=1):
+            filas.append(_fila(f"Serie · etapa {i} · f0", redondeada.f0, "Hz",
+                               f"con valores {serie_r or '-'} / {serie_c or '-'}"))
+            if redondeada.q is not None:
+                filas.append(_fila(f"Serie · etapa {i} · Q", redondeada.q, "",
+                                   "con valores de la serie"))
+            filas.extend(
+                _fila(f"Serie · etapa {i} · {nombre}", valor, unidad,
+                      "valor de la serie")
+                for nombre, valor, unidad in redondeada.componentes)
+        if serie_resumen[0] is not None:
+            filas.append(_fila("Serie · atenuación en fp", serie_resumen[0],
+                               "dB", "la mayor en los bordes de paso"))
+            filas.append(_fila("Serie · atenuación en fs", serie_resumen[1],
+                               "dB", "la menor en los bordes de rechazo"))
     if gbw_d is not None:
         filas.append(_fila("GBW necesaria", necesidad, "Hz",
                            "20·f0·Q de la sección más exigente"))
         filas.append(_fila("GBW disponible", gbw_d, "Hz", "dato"))
         filas.append(_fila("Margen GBW", gbw_d / necesidad, "", "GBW/necesidad"))
         filas.append(_fila("Desplazamiento estimado por GBW", error_gbw, "",
-                           "≈f0·Q/GBW (hipótesis), no simulación"))
+                           "≈f0·Q/GBW (regla práctica), no simulación"))
+        filas.append(_fila("Op-amp real · A0", a0_d, "",
+                           "macromodelo de un polo en el MNA"))
+        desviaciones = [abs(aten - _atenuacion(tf, f))
+                        for f, aten, _m in gbw_real if aten is not None]
+        if desviaciones:
+            filas.append(_fila("Op-amp real · desviación máxima frente al ideal",
+                               max(desviaciones), "dB",
+                               "en los bordes y la banda de paso muestreada"))
+        for f, aten, motivo in gbw_real:
+            filas.append(_fila(f"Op-amp real · atenuación en {f:.6g} Hz",
+                               aten if aten is not None else "sin valor",
+                               "dB", motivo or "MNA con GBW finita"))
 
+    # ---------------- Verificación ----------------
     verificacion = []
     if n_exacto is not None:
         verificacion.append((
             "el orden es el mínimo que cumple las dos atenuaciones",
-            n_d == int(n_exacto.to_integral_value(rounding=ROUND_CEILING)),
+            n_d == int(n_exacto.to_integral_value(rounding="ROUND_CEILING")),
             f"n exacto = {n_exacto}; n = {n_d}"))
-    esperado_fp = _DB3 if t == "bessel" else ap_d
-    atenuaciones_paso = [_atenuacion(tf, f) for f in bordes_paso]
-    verificacion.append((
-        "la atenuación en fp es la pedida",
-        all(abs(a - esperado_fp) <= Decimal("1e-7") for a in atenuaciones_paso),
-        "; ".join(f"|H(j2π·{f})| = −{a} dB"
-                  for f, a in zip(bordes_paso, atenuaciones_paso))
-        + f"; se esperaba −{esperado_fp} dB"))
-    atenuaciones_rechazo = [_atenuacion(tf, f)
-                            for f in bordes_rechazo]
-    verificacion.append((
-        "la atenuación en fs alcanza As",
-        all(a >= as_d - Decimal("1e-7") for a in atenuaciones_rechazo),
-        "; ".join(f"|H(j2π·{f})| = −{a} dB"
-                  for f, a in zip(bordes_rechazo, atenuaciones_rechazo))
-        + f"; se pedía ≥ {as_d} dB"))
+    tol = Decimal("1e-7")
+    if r != "paso_todo":
+        aten_paso = [_atenuacion(tf, f) for f in bordes_paso]
+        if t == "bessel":
+            ok_paso = all(abs(a - _DB3) <= tol for a in aten_paso)
+            regla = "= 3,0103 dB (Bessel)"
+        elif t == "chebyshev2":
+            ok_paso = all(a <= ap_d + tol for a in aten_paso)
+            regla = f"≤ {ap_d} dB (Chebyshev II: As exacto en fs)"
+        else:
+            ok_paso = all(abs(a - ap_d) <= tol for a in aten_paso)
+            regla = f"= {ap_d} dB"
+        verificacion.append((
+            "la atenuación en fp es la pedida", ok_paso,
+            "; ".join(f"|H(j2π·{f})| = −{a} dB"
+                      for f, a in zip(bordes_paso, aten_paso)) + f"; {regla}"))
+        aten_rechazo = [_atenuacion(tf, f) for f in bordes_rechazo]
+        verificacion.append((
+            "la atenuación en fs alcanza As",
+            all(a >= as_d - tol for a in aten_rechazo),
+            "; ".join(f"|H(j2π·{f})| = −{a} dB"
+                      for f, a in zip(bordes_rechazo, aten_rechazo))
+            + f"; se pedía ≥ {as_d} dB"))
+        _minp, maxp, np_ = _muestreo(tf, paso)
+        limite_paso = _DB3 if t == "bessel" else ap_d
+        verificacion.append((
+            "en la banda de paso muestreada la atenuación no pasa de Ap",
+            maxp <= limite_paso + tol,
+            f"máximo = {maxp} dB en {np_} puntos (muestreo: evidencia en esos "
+            "puntos, no prueba)"))
+        minr, _maxr, nr_ = _muestreo(tf, rechazo)
+        verificacion.append((
+            "en la banda de rechazo muestreada la atenuación alcanza As",
+            minr >= as_d - tol,
+            f"mínimo = {minr} dB en {nr_} puntos (muestreo: evidencia en esos "
+            "puntos, no prueba)"))
+    else:
+        desviacion = max(abs(tf.evaluate(DecimalComplex(_CERO, _w(f))).modulus()
+                             - _UNO)
+                         for f in _geomspace(fp_d / Decimal(1000),
+                                             fp_d * Decimal(1000), 60))
+        verificacion.append((
+            "el módulo es 1 en todas las frecuencias muestreadas",
+            desviacion <= Decimal("1e-30"),
+            f"máx ||H|−1| = {desviacion} en 60 puntos de fp/1000 a 1000·fp"))
+        verificacion.append((
+            "cada cero es el espejo de un polo",
+            all(any((z - DecimalComplex(-p.re, p.im)).modulus()
+                    <= Decimal("1e-40") * p.modulus() for p in polos)
+                for z in ceros),
+            f"{len(ceros)} ceros en −p̄"))
     verificacion.append((
         "todos los polos están en el semiplano izquierdo",
         all(p.re < 0 for p in polos),
-        "Re(p) < 0 para los " + str(len(polos)) + " polos"))
-    # Segundo camino: raíces del denominador del TF ideal. Se buscan sobre
-    # el polinomio en `z = s/ωref` (coeficientes `a_k/ωref^k`), con `ωref`
-    # la frecuencia de referencia (ωp o ω0): Durand-Kerner arranca en la
-    # circunferencia unidad y, con los polos a miles de rad/s y agrupados
-    # (paso banda estrecho), sin escalar tardaba decenas de segundos. Las
-    # raíces se devuelven a `s` multiplicando por `ωref`.
-    w_ref = _w(f0_d if r == "paso_banda" else fp_d)
-    escalados = tuple(coef / ctx.power(w_ref, k)
-                      for k, coef in enumerate(tf.den.coeffs))
-    raices = durand_kerner_roots(make_polynomial(escalados))
-    distancia = Decimal(0)
-    if raices.status == "completed":
-        for polo in polos:
-            distancia = max(distancia, min(
-                (polo - raiz * DecimalComplex(w_ref, Decimal(0))).modulus()
-                for raiz in raices.roots))
-    # La tolerancia es relativa a la escala de los polos: en paso banda y
-    # paso alto los polos no están a la escala de ωp.
+        f"Re(p) < 0 para los {len(polos)} polos"))
+    # Raíces del denominador y del numerador con el motor de control, sobre
+    # el polinomio en z = s/ωref (con los polos a miles de rad/s y agrupados,
+    # Durand-Kerner sin escalar tardaba decenas de segundos).
+    w_ref = _w(f0_d if f0_d is not None else fp_d)
+
+    def raices_escaladas(coefs: tuple) -> tuple:
+        escalados = tuple(coef / ctx.power(w_ref, k)
+                          for k, coef in enumerate(coefs))
+        resultado = durand_kerner_roots(make_polynomial(escalados))
+        if resultado.status != "completed":
+            return None
+        return tuple(raiz * DecimalComplex(w_ref, _CERO)
+                     for raiz in resultado.roots)
+
+    def distancia(objetivo: tuple, halladas: tuple | None) -> Decimal | None:
+        if halladas is None:
+            return None
+        return max((min((x - y).modulus() for y in halladas) for x in objetivo),
+                   default=_CERO)
+
     escala_polos = max(p.modulus() for p in polos)
+    d_polos = distancia(polos, raices_escaladas(tf.den.coeffs))
     verificacion.append((
         "las raíces del denominador coinciden con los polos sintetizados",
-        raices.status == "completed"
-        and distancia <= Decimal("1e-12") * escala_polos,
-        f"error máximo = {distancia} rad/s"))
-    # Tercer camino: la topología realizada frente a la ideal.
-    error_db = Decimal(0)
-    for f in frecuencias_contraste:
-        ideal = tf.evaluate(DecimalComplex(Decimal(0), _w(f))).modulus()
-        real = tf_realizado.evaluate(DecimalComplex(Decimal(0), _w(f))).modulus()
+        d_polos is not None and d_polos <= Decimal("1e-12") * escala_polos,
+        f"error máximo = {d_polos} rad/s"))
+    finitos = tuple(z for z in ceros if z.modulus() != 0)
+    if finitos:
+        coefs = tf.num.coeffs
+        while coefs and coefs[-1] == 0:
+            coefs = coefs[:-1]
+        d_ceros = distancia(finitos, raices_escaladas(coefs))
+        verificacion.append((
+            "las raíces del numerador coinciden con los ceros sintetizados",
+            d_ceros is not None
+            and d_ceros <= Decimal("1e-12") * max(z.modulus() for z in finitos),
+            f"error máximo = {d_ceros} rad/s"))
+    error_db = _CERO
+    for f in frecuencias:
+        ideal = tf.evaluate(DecimalComplex(_CERO, _w(f))).modulus()
+        real = tf_realizado.evaluate(DecimalComplex(_CERO, _w(f))).modulus()
         if ideal > 0 and real > 0:
             error_db = max(error_db, abs(_db(ideal) - _db(real)))
     verificacion.append((
         "la topología realizada reproduce la magnitud ideal "
         "(con el atenuador o el ajuste declarados)",
-        error_db <= Decimal("1e-7"),
+        error_db <= tol,
         f"error máximo = {error_db} dB en "
-        + ", ".join(str(f) for f in frecuencias_contraste) + " Hz"))
-    # Cuarto camino: el MNA del circuito, etapa a etapa y la cascada.
+        + ", ".join(str(f) for f in frecuencias) + " Hz"))
     peor_etapa = max((p.error_relativo for puntos in mna_etapas
                       for p in puntos if p.error_relativo is not None),
                      default=None)
@@ -1523,16 +1432,63 @@ def _disena_filtro(tipo: str, fp, ap_db, fs, as_db, n=None,
     verificacion.append((
         "la cascada entera resuelta por MNA reproduce el H(s) ideal",
         not fallos_cascada,
-        (f"error relativo máximo = {peor_cascada} con ajuste {ajuste} y "
-         f"{inversiones} etapa(s) inversora(s)"
+        (f"error relativo máximo = {peor_cascada} con ajuste "
+         f"{ajuste_con_signo} ({inversiones} etapa(s) inversora(s))"
          if not fallos_cascada else
          f"{len(fallos_cascada)} punto(s) no coinciden"
          + (f": {fallos_cascada[0].motivo}" if fallos_cascada[0].motivo
             else f"; error máximo = {peor_cascada}"))))
     verificacion.append((
         "el retardo de grupo es no negativo",
-        all(p.retardo_s >= Decimal("-1e-12") for p in bode),
-        "derivada numérica de la fase desenrollada"))
+        all(p.retardo_s >= 0 for p in bode),
+        "fórmula analítica de polos y ceros"))
+    diferencias = []
+    for f in (fp_d, (bajo * alto).sqrt(), alto):
+        w = _w(f)
+        if any(abs(z.im - w) <= w * Decimal("1e-6") for z in ceros):
+            continue
+        analitico = _retardo(ceros, polos, w)
+        numerico = _retardo_numerico(tf, w)
+        diferencias.append(abs(analitico - numerico) / max(abs(analitico),
+                                                           Decimal("1e-30")))
+    verificacion.append((
+        "el retardo analítico coincide con la derivada numérica de la fase",
+        bool(diferencias) and max(diferencias) <= Decimal("1e-15"),
+        f"diferencia relativa máxima = {max(diferencias) if diferencias else None}"))
+    # Sensibilidades: homogeneidad (ω0 ∝ 1/(R·C), Q sin dimensiones).
+    sumas_ok = True
+    detalle_sumas = []
+    for i, etapa in enumerate(etapas, start=1):
+        propias = [s for s in sensibilidades if s.etapa == i]
+        sr = sum(s.s_w0 for s in propias if s.componente.startswith("R"))
+        sc = sum(s.s_w0 for s in propias if s.componente.startswith("C"))
+        ok = abs(sr + 1) <= Decimal("1e-15") and abs(sc + 1) <= Decimal("1e-15")
+        if etapa.q is not None:
+            qr = sum(s.s_q for s in propias if s.componente.startswith("R"))
+            qc = sum(s.s_q for s in propias if s.componente.startswith("C"))
+            ok = ok and abs(qr) <= Decimal("1e-15") and abs(qc) <= Decimal("1e-15")
+        sumas_ok = sumas_ok and ok
+        detalle_sumas.append(f"etapa {i}: ΣS^ω0_R = {sr:.3}, ΣS^ω0_C = {sc:.3}")
+    verificacion.append((
+        "las sensibilidades cumplen la homogeneidad (ΣS^ω0_R = ΣS^ω0_C = −1, "
+        "ΣS^Q = 0)",
+        sumas_ok, "; ".join(detalle_sumas)))
+    if serie_resumen is not None:
+        mna_serie = serie_resumen[4]
+        verificacion.append((
+            "con valores de la serie, el netlist resuelto por MNA reproduce "
+            "su H(s)",
+            all(p.coincide for p in mna_serie),
+            f"{len(mna_serie)} frecuencias"))
+        if serie_resumen[0] is not None:
+            _mp, maxp_s, _n1 = serie_resumen[2]
+            minr_s, _mr, _n2 = serie_resumen[3]
+            limite_paso = _DB3 if t == "bessel" else ap_d
+            verificacion.append((
+                "con valores de la serie se sigue cumpliendo Ap y As "
+                "(bordes y muestreo)",
+                maxp_s <= limite_paso + tol and minr_s >= as_d - tol,
+                f"paso: máx {maxp_s} dB; rechazo: mín {minr_s} dB"))
     if gbw_d is not None:
         verificacion.append((
             "la GBW disponible cubre 20·f0·Q",
@@ -1542,88 +1498,126 @@ def _disena_filtro(tipo: str, fp, ap_db, fs, as_db, n=None,
             "el desplazamiento estimado por GBW es ≤ 5 %",
             error_gbw <= Decimal("0.05"),
             f"≈f0·Q/GBW = {error_gbw} (regla práctica, no simulación)"))
+        sin_valor = [f for f, aten, _m in gbw_real if aten is None]
+        if r == "paso_todo":
+            ok_real = not sin_valor and all(
+                abs(aten) <= Decimal("0.1") for _f2, aten, _m in gbw_real)
+            texto = "|H| dentro de ±0,1 dB de fp/10 a 10·fp"
+        else:
+            n_paso = len(bordes_paso)
+            n_rech = len(bordes_rechazo)
+            paso_real = [a for i, (_f2, a, _m) in enumerate(gbw_real)
+                         if (i < n_paso or i >= n_paso + n_rech) and a is not None]
+            rech_real = [a for i, (_f2, a, _m) in enumerate(gbw_real)
+                         if n_paso <= i < n_paso + n_rech and a is not None]
+            limite_paso = _DB3 if t == "bessel" else ap_d
+            ok_real = (not sin_valor
+                       and all(a <= limite_paso + tol for a in paso_real)
+                       and all(a >= as_d - tol for a in rech_real))
+            texto = (f"paso: máx {max(paso_real) if paso_real else None} dB; "
+                     f"rechazo: mín {min(rech_real) if rech_real else None} dB")
+        verificacion.append((
+            "con op-amps de GBW finita (un polo, MNA) se sigue cumpliendo la "
+            "especificación",
+            ok_real,
+            texto + (f"; {len(sin_valor)} punto(s) sin valor" if sin_valor
+                     else "")))
 
     transformacion = {
         "paso_bajo": "s → s/ωp",
         "paso_alto": "s → ωp/s",
         "paso_banda": "s → (s² + ω0²)/(B·s)",
-    }[r]
-    topologias = {
-        "paso_bajo": "Sallen-Key si Q≤10; MFB si Q>10; RC + seguidor el polo real",
-        "paso_alto": "Sallen-Key PA si Q≤10; MFB PA si Q>10; CR + seguidor el polo real",
-        "paso_banda": "MFB paso banda (Delyiannis-Friend) para cada biquad",
+        "rechazo_banda": "s → B·s/(s² + ω0²)",
+        "paso_todo": "D(−s)/D(s)",
     }[r]
     pasos = (
         ("ASSUME", f"filtro {_NOMBRE_RESPUESTA[r]} y topologías ideales",
          "op-amp ideal, componentes sin tolerancia, sin carga a la salida",
-         f"{t} de orden {orden_total}"),
-        ("SOLVE", "orden y polos",
-         f"fórmula de la aproximación con Ωs = {omega_s}; Bessel por raíces "
-         f"del polinomio inverso; transformación {transformacion}",
-         f"n = {n_d}; {len(polos)} polos"),
+         f"{_NOMBRE_TIPO[t]} de orden {orden_total}"),
+        ("SOLVE", "orden y prototipo",
+         f"fórmula de la aproximación con Ωs = {omega_s}; transformación "
+         f"{transformacion}",
+         f"n = {n_d}; {len(polos)} polos y {len(ceros)} ceros"),
         ("SOLVE", "secciones y componentes",
-         f"agrupa conjugados; {topologias}",
+         "ceros jω a los polos de Q alto más cercanos; Sallen-Key si Q≤10, "
+         f"{alta_q} si 10<Q≤50, biquad de estado si Q>50; KHN para notch y "
+         "paso todo",
          f"{len(secciones)} secciones, Q máxima = {q_maxima}"),
         ("SOLVE", "respuesta",
-         "H(jω) con el motor de control; retardo de grupo"
-         + ("" if r != "paso_bajo" else " y escalón"),
+         "H(jω); fase y retardo analíticos"
+         + (" y escalón" if r == "paso_bajo" else ""),
          f"Ap real = {ap_real} dB; As real = {as_real} dB"),
         ("VERIFY", "segundo camino",
-         "raíces del denominador, magnitud de la topología realizada y MNA "
-         "del circuito (cada etapa y la cascada)",
-         f"error de raíces = {distancia}; error de magnitud = {error_db} dB; "
+         "raíces, muestreo de bandas, magnitud de las etapas y MNA del "
+         "circuito (cada etapa y la cascada)",
          f"MNA etapas = {peor_etapa}; MNA cascada = {peor_cascada}"),
     )
     _traza(traza, pasos)
 
     comun = (
-        "Las secciones se ordenan por Q creciente. Sallen-Key paso bajo usa "
-        "R1=R2 y ganancia unidad; MFB paso bajo usa R1=R2=R3 y ganancia −1; "
-        "Sallen-Key paso alto usa C1=C2 y ganancia unidad; MFB paso alto "
-        "usa C1=C2=C3 y ganancia −1; MFB paso banda usa C1=C2 y ganancia "
-        "−min(1, Q²) en su centro. Un número impar de etapas MFB invierte la "
-        "fase de la topología, aunque la magnitud sea la misma. Los polos "
-        "reales llevan RC (paso bajo) o CR (paso alto) con un seguidor, para "
-        "que la etapa siguiente no los cargue. No se redondea a series E. "
-        "Las comprobaciones son el motor de control (raíces, evaluate"
+        "Las secciones se ordenan con los polos reales primero y los biquads "
+        "por Q creciente; los ceros del eje jω van a los polos de Q más alto "
+        "con la frecuencia más cercana. Sallen-Key paso bajo usa R1=R2 y "
+        "ganancia unidad; MFB paso bajo, R1=R2=R3 y ganancia −1; Sallen-Key "
+        "paso alto, C1=C2; MFB paso alto, C1=C2=C3 y ganancia −1; MFB paso "
+        "banda, C1=C2 y −min(1, Q²) en su centro; Tow-Thomas, C1=C2 y R "
+        "iguales con R2 = Q·R; KHN, integradores iguales y un sumador que "
+        "forma el numerador (notch, paso todo). Por encima de Q = 50 la "
+        f"sección va al biquad de estado; entre 10 y 50, a «{alta_q}». Los "
+        "polos reales llevan RC o CR con seguidor. Las etapas inversoras "
+        "giran la fase 180° sin cambiar la magnitud. Lo que las etapas no "
+        "dan en la referencia lo pone una ganancia de ajuste declarada. Las "
+        "comprobaciones son el motor de control (raíces, evaluate"
         + (" y step_response" if r == "paso_bajo" else "")
-        + ") y el MNA de alterna del circuito realizado (cada etapa y la "
-        "cascada), que solo usa las conexiones y los valores. El rechazo de "
-        "banda, el paso todo, Chebyshev II, el elíptico y el biquad de "
-        "estado se declaran pendientes.")
-    if r == "paso_bajo":
-        convencion = (
+        + "), el muestreo de las bandas (evidencia en los puntos, no prueba) "
+        "y el MNA de alterna del circuito realizado (cada etapa y la "
+        "cascada). Las sensibilidades son derivadas numéricas sobre la H(s) "
+        "escrita con los componentes; el peor caso es la suma lineal "
+        "Σ|S|·tol. Con GBW se resuelve el circuito con op-amps de un polo "
+        "(A0 y GBW), sin slew rate, offset ni ruido. OTA/gm-C, GIC, "
+        "condensadores conmutados y LC en escalera no se ofrecen.")
+    especificos = {
+        "paso_bajo": (
             "filtro paso bajo normalizado: fp es la frecuencia de paso (en "
             "Bessel, el punto de −3,01 dB), fs la de rechazo, Ap el rizado "
             "máximo y As la atenuación mínima. Butterworth escala los polos "
-            "para que en fp la atenuación sea Ap; Chebyshev I normaliza el "
-            "máximo de la banda a 1 (en orden par eso deja H(0)=1/√(1+ε²) y "
-            "un atenuador de entrada); Bessel se escala a −3,01 dB en fp, no "
-            "usa Ap y no promete As a fs. En Chebyshev de orden par el "
-            "atenuador de entrada se declara en la tabla y no se dibuja. "
-            + comun)
-    elif r == "paso_alto":
-        convencion = (
+            "para que en fp la atenuación sea Ap; Chebyshev I y el elíptico "
+            "normalizan el máximo de la banda a 1 (en orden par eso deja "
+            "H(0)=1/√(1+ε²) y un atenuador de entrada); Chebyshev II tiene As "
+            "exacto en fs y una atenuación ≤ Ap en fp; el elíptico tiene Ap "
+            "exacto en fp y As exacto en un Ωs efectivo ≤ fs/fp; Bessel se "
+            "escala a −3,01 dB en fp, no usa Ap y no promete As a fs. "),
+        "paso_alto": (
             "filtro paso alto por la transformación s → ωp/s del prototipo "
-            "paso bajo (Ωp = 1): fp es la frecuencia de paso (en Bessel, el "
-            "punto de −3,01 dB), fs < fp la de rechazo y Ωs = fp/fs. La "
-            "ganancia de referencia es la de alta frecuencia, H(∞) = H_LP(0); "
-            "en Chebyshev de orden par es 1/√(1+ε²) y lleva el atenuador "
-            "declarado. Con un op-amp real el paso alto deja de pasar por "
-            "encima de su GBW: la comprobación de GBW es la regla 20·f0·Q, no "
-            "un modelo de ese límite. " + comun)
-    else:
-        convencion = (
-            "filtro paso banda por la transformación s → (s² + ω0²)/(B·s) "
-            "del prototipo paso bajo (Ωp = 1): fp1 y fp2 son los bordes de la "
-            "banda de paso (en Bessel, los puntos de −3,01 dB), fs1 y fs2 los "
-            "de rechazo; ω0 = √(ωp1·ωp2) (simetría geométrica) y B = ωp2 − "
-            "ωp1. Ωs es el menor de |f² − f0²|/(B·f) en los dos bordes de "
-            "rechazo, de modo que el borde más exigente manda. El orden de "
-            "H(s) es 2n. La ganancia de referencia es la del centro, H(jω0) = "
-            "H_LP(0); lo que las etapas no dan en el centro lo pone la "
-            "ganancia de ajuste, declarada y sin dibujar. La transformación "
-            "no conserva el retardo de grupo plano de Bessel. " + comun)
+            "paso bajo (Ωp = 1): fp es la frecuencia de paso, fs < fp la de "
+            "rechazo y Ωs = fp/fs. La ganancia de referencia es H(∞) = H_LP(0). "
+            "Con un op-amp real el paso alto deja de pasar por encima de su "
+            "GBW. "),
+        "paso_banda": (
+            "filtro paso banda por la transformación s → (s² + ω0²)/(B·s) del "
+            "prototipo paso bajo (Ωp = 1): fp1 y fp2 son los bordes de paso, "
+            "fs1 y fs2 los de rechazo; ω0 = √(ωp1·ωp2) y B = ωp2 − ωp1. Ωs es "
+            "el menor de |f² − f0²|/(B·f) en los dos bordes de rechazo. El "
+            "orden de H(s) es 2n y la ganancia de referencia es H(jω0) = "
+            "H_LP(0). La transformación no conserva el retardo plano de "
+            "Bessel. "),
+        "rechazo_banda": (
+            "filtro de rechazo de banda por la transformación s → B·s/(s² + "
+            "ω0²) del prototipo paso bajo (Ωp = 1): fp1 < fs1 < fs2 < fp2; "
+            "ω0 = √(ωp1·ωp2) con los bordes de paso y B = ωp2 − ωp1; Ωs es el "
+            "menor de B·f/|f0² − f²| en fs1 y fs2 (no se optimizan los bordes "
+            "de paso como hace scipy.signal.buttord, así que el orden puede "
+            "ser mayor). Cada sección es un notch con su cero en ±jω0 (o en "
+            "los ceros transformados de Chebyshev II y elíptico), realizado "
+            "con un KHN. H(0) = H(∞) = H_LP(0). "),
+        "paso_todo": (
+            "filtro paso todo D(−s)/D(s) con los polos del paso bajo de la "
+            "aproximación elegida escalado a fp (en Bessel, el retardo más "
+            "plano): |H| = 1 y el retardo de grupo es el doble que el del "
+            "paso bajo. Ap, As y fs no intervienen. Primer orden con un "
+            "op-amp; segundo orden con un KHN. "),
+    }
+    convencion = especificos[r] + comun
     return Filtro(
         tipo=t, orden=orden_total, fp=fp_d, fs=fs_d, ap_db=ap_d, as_db=as_d,
         ap_real=ap_real, as_real=as_real, ganancia=ganancia,
@@ -1633,15 +1627,32 @@ def _disena_filtro(tipo: str, fp, ap_db, fs, as_db, n=None,
         convencion=convencion, respuesta=r, orden_prototipo=n_d,
         fp2=fp2_d, fs2=fs2_d, f0=f0_d, ancho_banda=ancho_d, ajuste=ajuste,
         inversiones=inversiones, mna_etapas=mna_etapas,
-        mna_cascada=mna_cascada)
+        mna_cascada=mna_cascada, ceros=ceros, sensibilidades=sensibilidades,
+        etapas_serie=etapas_serie, gbw_real=gbw_real)
 
 
 def disena_filtro(tipo: str, fp, ap_db, fs, as_db, n=None,
                   gbw=None, c=Decimal("10e-9"),
                   traza: Traza | None = None, respuesta: str = "paso_bajo",
-                  fp2=None, fs2=None) -> Filtro:
-    """Entrada pública: el cálculo se hace con la precisión del contrato."""
+                  fp2=None, fs2=None, alta_q: str = "mfb",
+                  serie_r: str | None = None, serie_c: str | None = None,
+                  tol_r=Decimal("0.01"), tol_c=Decimal("0.05"),
+                  a0=Decimal("1e5")) -> Filtro:
+    """Diseña un filtro del §10.11.
+
+    `tipo`: `butterworth`, `chebyshev1`, `chebyshev2`, `eliptico` o
+    `bessel`. `respuesta`: `paso_bajo`, `paso_alto`, `paso_banda`,
+    `rechazo_banda` o `paso_todo`. Frecuencias en Hz; `ap_db` y `as_db` en
+    dB. `n` es el orden del **prototipo** (vacío = mínimo; Bessel y paso todo
+    lo exigen). `gbw` (Hz) activa la regla `20·f0·Q` y el MNA con op-amps de
+    un polo de ganancia `a0`. `c` es la capacidad de referencia. `alta_q`
+    elige la topología de las secciones con `10 < Q ≤ 50` (`mfb`, `khn` o
+    `tow-thomas`). `serie_r`/`serie_c` redondean a una serie E y recomprueban
+    la especificación; `tol_r`/`tol_c` (fracciones) dan el peor caso lineal.
+    """
     with con_precision():
         return _disena_filtro(tipo, fp, ap_db, fs, as_db, n=n, gbw=gbw,
                               c=c, traza=traza, respuesta=respuesta,
-                              fp2=fp2, fs2=fs2)
+                              fp2=fp2, fs2=fs2, alta_q=alta_q,
+                              serie_r=serie_r, serie_c=serie_c,
+                              tol_r=tol_r, tol_c=tol_c, a0=a0)

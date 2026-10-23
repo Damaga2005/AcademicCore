@@ -97,7 +97,8 @@ def _h_dominio(filtro, f) -> complex:
     ("butterworth", "buttord"), ("chebyshev1", "cheb1ord")])
 def test_el_orden_del_paso_alto_y_del_paso_banda_coincide_con_scipy(
         tipo, ordenador):
-    assert RESPUESTAS == ("paso_bajo", "paso_alto", "paso_banda")
+    assert RESPUESTAS == ("paso_bajo", "paso_alto", "paso_banda",
+                          "rechazo_banda", "paso_todo")
     orden = getattr(signal, ordenador)
     n_pa, _ = orden(_w(2000), _w(1000), 1, 40, analog=True)
     n_pb, _ = orden([_w(900), _w(1100)], [_w(600), _w(1650)], 1, 40,
@@ -219,7 +220,8 @@ def test_bessel_en_paso_alto_dice_que_no_alcanza_as():
     assert _cerca(filtro.ap_real, "3.0102999566398119521", "1e-15")
     fallos = _todas_ok(filtro)
     assert [nombre for nombre, _d in fallos] == [
-        "la atenuación en fs alcanza As"]
+        "la atenuación en fs alcanza As",
+        "en la banda de rechazo muestreada la atenuación alcanza As"]
 
 
 def test_el_escalon_no_se_finge_en_paso_alto_ni_en_paso_banda():
@@ -350,16 +352,24 @@ def test_entradas_invalidas_del_paso_alto_y_del_paso_banda():
             dict(_PB, fs2="1000"),                             # fs2 < fp2
             dict(_PB, fs="950"),                               # fs > fp
             dict(fp="1", fs="2", ap_db="1", as_db="40",
-                 respuesta="rechazo_banda")):                  # pendiente
+                 respuesta="rechazo_de_frecuencia")):          # desconocida
         with pytest.raises(EntradaInvalida):
             disena_filtro("butterworth", **kw)
 
 
-def test_una_seccion_con_q_mayor_que_50_se_declara():
-    # Banda del 0,5 %: Q de las secciones > 50 → biquad de estado pendiente.
-    with pytest.raises(EntradaInvalida, match="biquad de estado"):
-        disena_filtro("butterworth", fs="900", fp="997.5", fp2="1002.5",
-                      fs2="1111.11", ap_db="1", as_db="40",
+def test_una_seccion_con_q_mayor_que_50_va_al_biquad_de_estado():
+    # Banda del 0,5 %: Q de las secciones > 50. Hasta la ola 16 se rechazaba;
+    # desde la 17 va al biquad de estado (KHN por defecto) y pasa el MNA.
+    filtro = disena_filtro("butterworth", fs="900", fp="997.5", fp2="1002.5",
+                           fs2="1111.11", ap_db="1", as_db="40",
+                           respuesta="paso_banda")
+    altas = [e for e in filtro.etapas if e.q > Decimal(50)]
+    assert altas and all(e.topologia == "khn" for e in altas)
+    assert _todas_ok(filtro) == []
+    # Por encima de Q = 500 se declara.
+    with pytest.raises(EntradaInvalida, match="supera el máximo"):
+        disena_filtro("butterworth", fs="990", fp="999.95", fp2="1000.05",
+                      fs2="1010.1", ap_db="1", as_db="40",
                       respuesta="paso_banda")
 
 
@@ -390,7 +400,7 @@ def test_el_servicio_disena_paso_alto_y_paso_banda_con_unidades():
     mal = app.engineering.filtro("butterworth", respuesta="rechazo",
                                  fp="1 kHz", fs="2 kHz")
     assert mal.estado == "INVALID_INPUT"
-    assert "pendientes" in mal.motivo
+    assert "admitidas" in mal.motivo
 
 
 def test_el_panel_muestra_un_paso_banda(qtbot):
