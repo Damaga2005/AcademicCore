@@ -1,5 +1,13 @@
 # Changelog
 
+## 2026-10-23 - MathLab y Física: PR #7, #8 y #10 en main; gate de MathLab reejecutado
+
+- **PR #7** (verificación de EDO conservadora): `_eq0` ya no acepta una identidad por anularse en cuatro puntos y la auditoría no certifica con operaciones sin muestra. Rompía el PVI de examen `y'' = exp(a·y)`, que solo pasaba por el muestreo; `_eq0` pliega ahora productos por cero y llamadas con argumento exactamente 0 o 1 (reglas exactas, sin muestreo).
+- **PR #8** (reglas `AGENTS.md`): su contenido ya estaba en `main`; se fusiona para cerrar su historia.
+- **PR #10** (exámenes UPC de electromagnetismo, probabilidad y procesos, cálculo vectorial; enlace MathLab → banco D6 y maestría F10): conflicto de texto en `COVERAGE_CATALOG.md`, se conservan las dos partes.
+- **Gate de MathLab reejecutado**: `pulido.certifica()` 125 comprobadas, 0 fallos, 0 sin muestra; pasos y robustez sin fallos; accesibilidad 125/125. El gate del PR #10 decía «certificado integralmente» y 121; se corrige a lo medido y se acota a lo que el certificador comprueba. Las pruebas de exámenes UPC son 240 en 8 ficheros (se anotaron 224).
+- Suite completa en local (Linux, Python 3.13): 13 209 pasan, 0 fallos. CI no se ha ejecutado.
+
 ## 2026-10-23 - Laboratorios: la revisión documental del 2026-10-18, con cifras actuales
 
 - Entra en `main` la revisión documental del 2026-10-18 (rama `docs/auditoria-actualizacion-sin-circuitos`, recuperada): distingue especificación, implementación y certificación en MathLab, Señales, Diseño Digital, Aeroespacial, el índice de laboratorios, el catálogo de cobertura y el roadmap.

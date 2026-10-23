@@ -130,4 +130,4 @@ La siguiente fase natural es **ML-1** (bloque 0: aritmética y álgebra
 elemental), que solo necesita `Trace` y `contract`, ya entregados.
 
 
-> Revisión documental: 2026-10-18. El gate de MathLab sigue siendo evidencia histórica fechada el 2026-10-09 (80 operaciones); las ampliaciones posteriores requieren volver a ejecutar la certificación antes de actualizar el estado global.
+> Revisión documental: 2026-10-18. El gate de MathLab sigue siendo evidencia histórica fechada el 2026-10-09 (80 operaciones); las ampliaciones posteriores requieren volver a ejecutar la certificación antes de actualizar el estado global. **Actualización 2026-10-23**: el gate se ha vuelto a ejecutar sobre `main` (con los PR #7, #8 y #10): `pulido.certifica()` da 125 operaciones comprobadas, 0 fallos y 0 sin muestra; pasos y robustez sin fallos; accesibilidad 125/125 (`docs/gates/GATE-MATH-LAB-CERTIFICATION.md`). Es la certificación del certificador de dominio con sus muestras canónicas, no una prueba de corrección para toda entrada; CI no ha corrido.

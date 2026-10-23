@@ -1,30 +1,30 @@
 # GATE MATH LAB — Certificación
 
-Fecha: 2026-10-19 · Rama: `main` · Fases: ML-0 … ML-22 (las 24 de §10) · Certificador: `pulido.py` (dominio, no la suite)
+Fecha: 2026-10-19, vuelto a ejecutar el 2026-10-23 · Rama: `main` · Fases: ML-0 … ML-22 (23 fases; §10 decía 24 por error de recuento) · Certificador: `pulido.py` (dominio, no la suite)
 
 ## Veredicto
 
-**MATH LAB: CERTIFICADO INTEGRALMENTE CON CONEXIÓN A MAESTRÍA Y EXÁMENES UNIVERSITARIOS.**
+**MATH LAB: CERTIFICADO POR EL CERTIFICADOR DE DOMINIO (`pulido`) SOBRE LAS 125 OPERACIONES REGISTRADAS EL 2026-10-23, CON LIMITACIONES DOCUMENTADAS.** El certificador comprueba cada operación con su muestra canónica; no demuestra que cada calculadora sea correcta para toda entrada (`AGENTS.md`, regla 1).
 
 Las cuatro cosas que ML-11 debía cerrar son **comprobaciones que se ejecutan**, no afirmaciones. Y desde la revisión del 2026-10-09 hay dos más, pedidas por el usuario: **todas las calculadoras muestran sus pasos y el porqué**, y **ninguna revienta con una petición mala**.
 
 | Frente | Comprobación | Resultado medido |
 |---|---|---|
-| Accesibilidad (§6) | `audita_accesibilidad` sobre el resultado de cada operación | **121/121 accesibles**; el modelo de gráficas no tiene campo de color |
+| Accesibilidad (§6) | `audita_accesibilidad` sobre el resultado de cada operación | **125/125 accesibles** (2026-10-23); el modelo de gráficas no tiene campo de color |
 | Rendimiento (§5.4) | `mide` con `time.perf_counter` contra un techo declarado | **0 fuera del techo** de 10 s |
 | Determinismo | la misma entrada, dos veces | **0 no deterministas** |
-| Documentación (§8.1) | `describe` vuelca valor + pasos + sello + hipótesis + gráfica | presente en las 121 |
-| **Pasos y porqué (§5.2, §5.5b)** | `audita_pasos`: traza no vacía, un «por qué» y un paso de método | **121/121; 0 incompletas** |
-| **Robustez** | `audita_robustez`: basura a las 121 y rechazo con motivo | **0 errores internos hallados** |
-| Certificación (§8.4) | `certifica` sobre **todas** las operaciones registradas | **121 comprobadas, 0 fallos, 0 sin muestra** |
-| **Banco D6 y Maestría F10 (§7)** | `mathlab_bridge` + `MasteryService.apply_evidence` | **Integración bidireccional certificada** |
-| **Oráculos UPC (ETSETB)** | Exámenes + Cuadernos Temáticos (Càlcul Vectorial, Electromagnetisme M. Net, Probabilitat i Processos) | **224 pruebas de oráculo universitarias en verde** |
+| Documentación (§8.1) | `describe` vuelca valor + pasos + sello + hipótesis + gráfica | presente en las 121 (recuento del 2026-10-19; no se ha vuelto a medir) |
+| **Pasos y porqué (§5.2, §5.5b)** | `audita_pasos`: traza no vacía, un «por qué» y un paso de método | **0 incompletas sobre 125** (2026-10-23) |
+| **Robustez** | `audita_robustez`: basura a todas y rechazo con motivo | **0 errores internos hallados** (2026-10-23) |
+| Certificación (§8.4) | `certifica` sobre **todas** las operaciones registradas | **125 comprobadas, 0 fallos, 0 sin muestra** (2026-10-23, con la regla del PR #7: no certifica si hay operaciones sin muestra) |
+| **Banco D6 y Maestría F10 (§7)** | `mathlab_bridge` + `MasteryService.apply_evidence` | **Implementada**, con 4 pruebas (`tests/test_mathlab_mastery_bridge.py`) |
+| **Oráculos UPC (ETSETB)** | Exámenes + Cuadernos Temáticos (Càlcul Vectorial, Electromagnetisme M. Net, Probabilitat i Processos) | **240 pruebas en 8 ficheros**, en verde el 2026-10-23 (recuento medido; el 2026-10-19 se anotaron 224). Contrastan casos concretos de esas colecciones, no la colección entera |
 
 Reproducir:
 
 ```python
 from academic_core.domain.engineering.mathlab import pulido
-print(pulido.certifica().texto())      # 121 operaciones comprobadas
+print(pulido.certifica().texto())      # 125 operaciones comprobadas (2026-10-23)
 print(pulido.audita_pasos())           # []
 print(pulido.audita_robustez())        # []
 ```
@@ -436,3 +436,18 @@ el dominio), cada resultado lleva segundo camino y sello honesto, el puente con
 el banco D6 y la maestría Bayesian F10 está completamente operativo, y la
 totalidad de exámenes universitarios de la UPC aportados cuenta con pruebas de
 oráculo 100% en verde.
+
+## Reejecución del 2026-10-23
+
+Sobre `main` con los PR #7, #8 y #10 fusionados (y la recuperación de MathLab del PR #11):
+
+```python
+pulido.certifica()        # 125 comprobadas, 0 fallos, 0 sin muestra, certifica = True
+pulido.audita_pasos()     # []
+pulido.audita_robustez()  # []
+# audita_accesibilidad sobre el resultado de la muestra de cada operación: 125/125
+```
+
+Suite completa (`python -m pytest -m "not external" -n 4`, Linux, Python 3.13): 13 209 pasan, 0 fallos.
+CI no se ha ejecutado. Las filas de rendimiento, determinismo y documentación conservan el
+recuento del 2026-10-19 (no se han vuelto a medir por separado).
