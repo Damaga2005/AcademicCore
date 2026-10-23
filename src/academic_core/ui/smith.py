@@ -17,10 +17,11 @@ from dataclasses import dataclass
 from decimal import Decimal
 
 from PySide6.QtCore import QPointF, QRectF, Qt
-from PySide6.QtGui import QColor, QPainter, QPen, QPolygonF
+from PySide6.QtGui import QPainter, QPen, QPolygonF
 from PySide6.QtWidgets import QLabel, QWidget
 
 from academic_core.ui.dialogs import DialogFrame
+from academic_core.ui.plot import color_de
 
 #: Las resistencias normalizadas cuya circunferencia se dibuja ✓.
 RESISTENCIAS = (Decimal(0), Decimal("0.2"), Decimal("0.5"), Decimal(1),
@@ -157,9 +158,9 @@ class SmithPlot(QWidget):
         if trazo.vacio:
             pintor.end()
             return
-        pintor.fillRect(self.rect(), QColor("#12151c"))
+        pintor.fillRect(self.rect(), color_de("card"))
         # la rejilla en gris: el color nunca es la unica senal (17.7 ✓)
-        pintor.setPen(QPen(QColor("#3a4252"), 1))
+        pintor.setPen(QPen(color_de("hairline"), 1))
         for circulo in trazo.circulos:
             if circulo.completo:
                 pintor.drawEllipse(QPointF(circulo.cx, circulo.cy),
@@ -170,7 +171,7 @@ class SmithPlot(QWidget):
                                       2 * circulo.radio, 2 * circulo.radio),
                                0, 180 * 16)
         # el eje real y el circulo unidad
-        pintor.setPen(QPen(QColor("#6b7688"), 1))
+        pintor.setPen(QPen(color_de("secondary"), 1))
         x0, y0, x1, y1 = trazo.eje_real
         pintor.drawLine(QPointF(x0, y0), QPointF(x1, y1))
         cx, cy, radio = trazo.unidad
@@ -178,18 +179,18 @@ class SmithPlot(QWidget):
         # el circulo de ROE
         if trazo.roe:
             ox, oy, oradio = trazo.roe
-            pintor.setPen(QPen(QColor("#ff8a4c"), 1, Qt.PenStyle.DashLine))
+            pintor.setPen(QPen(color_de("series1"), 1, Qt.PenStyle.DashLine))
             pintor.drawEllipse(QPointF(ox, oy), oradio, oradio)
         # el punto de carga: un punto con su etiqueta (no solo color ✓)
         if trazo.carga:
             px, py, etiqueta = trazo.carga
-            pintor.setPen(QPen(QColor("#4cd97f"), 2))
+            pintor.setPen(QPen(color_de("series4"), 2))
             pintor.drawEllipse(QPointF(px, py), 5, 5)
             if etiqueta:
                 pintor.drawText(QPointF(px + 8, py - 6), etiqueta)
         # la trayectoria de la carga al moverse por la linea (su propio estilo ✓)
         if trazo.trayectoria:
-            pintor.setPen(QPen(QColor("#d97fff"), 2, Qt.PenStyle.DotLine))
+            pintor.setPen(QPen(color_de("series2"), 2, Qt.PenStyle.DotLine))
             poligono = QPolygonF([QPointF(px, py) for px, py in trazo.trayectoria])
             pintor.drawPolyline(poligono)
         pintor.end()

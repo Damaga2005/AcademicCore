@@ -1,4 +1,4 @@
-﻿# SPDX-License-Identifier: MIT
+# SPDX-License-Identifier: MIT
 """CI-9 (ola 15): verificación temporal, FFT y Monte Carlo de los osciladores.
 
 La ola 14 dejó las fórmulas y Barkhausen. Esta capa **no vuelve a diseñar**:

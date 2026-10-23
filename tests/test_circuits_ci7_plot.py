@@ -220,3 +220,30 @@ def test_el_osciloscopio_sin_canales_no_dibuja(qtbot):
     qtbot.addWidget(osciloscopio)
     osciloscopio.fijar(ScopeData(channels=(), window=(Decimal(0), Decimal(1))))
     assert osciloscopio.grafica.trazo().vacio
+
+
+# --------------------------------------------------------------------------- #
+# Los colores salen del tema (auditoría 2026-10-23: el gráfico pintaba un
+# fondo oscuro fijo también en modo claro)
+# --------------------------------------------------------------------------- #
+
+@pytest.mark.parametrize("modo", ["light", "dark"])
+def test_el_grafico_toma_los_colores_del_tema_activo(qtbot, monkeypatch, modo):
+    from PySide6.QtGui import QColor, QImage
+
+    from academic_core.ui import theme
+    from academic_core.ui.plot import COLORES, color_de
+
+    tokens = theme.LIGHT if modo == "light" else theme.DARK
+    monkeypatch.setattr(theme, "current_tokens", lambda: tokens)
+    assert color_de(COLORES[0]) == QColor(tokens.series[0])
+    assert color_de("card") == QColor(tokens.card)
+    assert color_de("#123456") == QColor("#123456")   # un color literal se respeta
+
+    w = PlotWidget()
+    qtbot.addWidget(w)
+    w.resize(320, 200)
+    w.fijar(Ejes(), (_curva(),))
+    img = QImage(320, 200, QImage.Format.Format_ARGB32)
+    w.render(img)
+    assert img.pixelColor(2, 2) == QColor(tokens.card)

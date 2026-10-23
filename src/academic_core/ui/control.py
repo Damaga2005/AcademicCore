@@ -91,24 +91,16 @@ from academic_core.domain.engineering.control.statespace import (
 from academic_core.domain.engineering.control.tf import (
     feedback, make_tf, series, tf_to_zpk,
 )
+from academic_core.ui.theme import live
 
 
 # --------------------------------------------------------------------------- #
 # Paleta (solo dibujo)
 # --------------------------------------------------------------------------- #
 
-_FONDO_REJILLA = QColor("#e2e8f0")
-_EJE = QColor("#94a3b8")
-_BORDE = QColor("#cbd5e1")
-_RAMA = QColor("#2563eb")
-_POLO = QColor("#1f2933")
-_CERO = QColor("#0d9488")
-_CERRADO = QColor("#c2410c")
-_CRUCE = QColor("#b45309")
-_CURVA = QColor("#2563eb")
-_MARCADOR = QColor("#c2410c")
-_TEXTO = QColor("#1f2933")
-_REFERENCIA = QColor("#f1a30b")
+def _tono(token: str) -> QColor:
+    """Un token del tema activo (``theme.live``), leído al pintar: sigue el modo claro/oscuro."""
+    return QColor(getattr(live, token))
 
 
 def mapea(rect, xmin, xmax, ymin, ymax, x, y):
@@ -245,9 +237,10 @@ def _parse_lista(texto):
     return valores
 
 
-def _texto(painter, x, y, txt, color=_TEXTO, tam=8.5, centrado=True):
+def _texto(painter, x, y, txt, color=None, tam=8.5, centrado=True):
     if not txt:
         return
+    color = _tono("ink") if color is None else color
     fuente = QFont(painter.font())
     fuente.setPointSizeF(max(6.5, min(12.0, tam)))
     painter.setFont(fuente)
@@ -262,10 +255,10 @@ def _marco(painter, rect, xmin, xmax, ymin, ymax, *, rejilla=True):
     """Marco con rejilla tenue y ejes (real/jω o el cruce por 0)."""
     painter.save()
     painter.setBrush(Qt.BrushStyle.NoBrush)
-    painter.setPen(QPen(_BORDE, 1.0))
+    painter.setPen(QPen(_tono("border_control"), 1.0))
     painter.drawRect(rect)
     if rejilla and xmax > xmin and ymax > ymin:
-        painter.setPen(QPen(_FONDO_REJILLA, 0.8))
+        painter.setPen(QPen(_tono("hairline"), 0.8))
         for i in range(1, 5):
             fx = xmin + (xmax - xmin) * i / 5.0
             px, _ = mapea(rect, xmin, xmax, ymin, ymax, fx, ymin)
@@ -273,7 +266,7 @@ def _marco(painter, rect, xmin, xmax, ymin, ymax, *, rejilla=True):
             fy = ymin + (ymax - ymin) * i / 5.0
             _, py = mapea(rect, xmin, xmax, ymin, ymax, xmin, fy)
             painter.drawLine(QPointF(rect.left(), py), QPointF(rect.right(), py))
-    painter.setPen(QPen(_EJE, 1.2))
+    painter.setPen(QPen(_tono("tertiary"), 1.2))
     if xmin <= 0.0 <= xmax:
         px, _ = mapea(rect, xmin, xmax, ymin, ymax, 0.0, ymin)
         painter.drawLine(QPointF(px, rect.top()), QPointF(px, rect.bottom()))
@@ -299,7 +292,8 @@ def _linea(painter, rect, xmin, xmax, ymin, ymax, puntos, color, ancho=1.5):
     painter.restore()
 
 
-def _cruz(painter, px, py, radio, color=_POLO):
+def _cruz(painter, px, py, radio, color=None):
+    color = _tono("ink") if color is None else color
     painter.save()
     painter.setPen(QPen(color, 1.8))
     painter.drawLine(QPointF(px - radio, py - radio), QPointF(px + radio, py + radio))
@@ -307,7 +301,8 @@ def _cruz(painter, px, py, radio, color=_POLO):
     painter.restore()
 
 
-def _circulo(painter, px, py, radio, color=_CERO, relleno=False):
+def _circulo(painter, px, py, radio, color=None, relleno=False):
+    color = _tono("series4") if color is None else color
     painter.save()
     painter.setPen(QPen(color, 1.6))
     painter.setBrush(color if relleno else Qt.BrushStyle.NoBrush)
@@ -358,30 +353,30 @@ def pinta_plano_s(painter, rect, *, polos=(), ceros=(), ramas=(), cerrado=(),
 
     # Ramas del lugar de las raíces (debajo de los marcadores).
     for rama in ramas_p:
-        _linea(painter, rect, xmin, xmax, ymin, ymax, rama, _RAMA, 1.4)
+        _linea(painter, rect, xmin, xmax, ymin, ymax, rama, _tono("series0"), 1.4)
 
     # Cruces con jω resaltados.
     for om in omegas:
         for signo in (1.0, -1.0):
             px, py = mapea(rect, xmin, xmax, ymin, ymax, 0.0, signo * om)
-            _circulo(painter, px, py, 4.0, _CRUCE, relleno=True)
+            _circulo(painter, px, py, 4.0, _tono("warning_ink"), relleno=True)
 
     # Ceros (○) antes que los polos (×).
     for (px_v, py_v) in ceros_p:
         px, py = mapea(rect, xmin, xmax, ymin, ymax, px_v, py_v)
-        _circulo(painter, px, py, 4.5, _CERO, relleno=False)
+        _circulo(painter, px, py, 4.5, _tono("series4"), relleno=False)
     for (px_v, py_v) in polos_p:
         px, py = mapea(rect, xmin, xmax, ymin, ymax, px_v, py_v)
-        _cruz(painter, px, py, 4.5, _POLO)
+        _cruz(painter, px, py, 4.5, _tono("ink"))
 
     # Polos de lazo cerrado a la ganancia actual (rellenos, encima).
     for (px_v, py_v) in cerrado_p:
         px, py = mapea(rect, xmin, xmax, ymin, ymax, px_v, py_v)
-        _circulo(painter, px, py, 4.0, _CERRADO, relleno=True)
+        _circulo(painter, px, py, 4.0, _tono("series3"), relleno=True)
 
     if gain:
         _texto(painter, rect.left() + 46.0, rect.top() + 12.0, "K = " + str(gain),
-               _TEXTO, 9.0)
+               _tono("ink"), 9.0)
 
 
 # --------------------------------------------------------------------------- #
@@ -414,18 +409,18 @@ def pinta_plano_z(painter, rect, *, polos=(), ceros=(), titulo="plano z"):
     ry = abs(borde_y[1] - centro[1])
     painter.save()
     painter.setBrush(Qt.BrushStyle.NoBrush)
-    painter.setPen(QPen(_EJE, 1.2))
+    painter.setPen(QPen(_tono("tertiary"), 1.2))
     painter.drawEllipse(QPointF(centro[0], centro[1]), rx, ry)
     painter.restore()
 
     for (px_v, py_v) in ceros_p:
         px, py = mapea(rect, xmin, xmax, ymin, ymax, px_v, py_v)
-        _circulo(painter, px, py, 4.5, _CERO, relleno=False)
+        _circulo(painter, px, py, 4.5, _tono("series4"), relleno=False)
     for (px_v, py_v) in polos_p:
         px, py = mapea(rect, xmin, xmax, ymin, ymax, px_v, py_v)
-        _cruz(painter, px, py, 4.5, _POLO)
+        _cruz(painter, px, py, 4.5, _tono("ink"))
 
-    _texto(painter, rect.left() + 46.0, rect.top() + 12.0, titulo, _TEXTO, 9.0)
+    _texto(painter, rect.left() + 46.0, rect.top() + 12.0, titulo, _tono("ink"), 9.0)
 
 
 # --------------------------------------------------------------------------- #
@@ -455,10 +450,10 @@ def pinta_plano_fases(painter, rect, *, trayectorias=(), titulo="plano de fases"
         if len(pixeles) < 2:
             continue
         _linea(painter, rect, xmin, xmax, ymin, ymax, pixeles,
-               _CURVA if indice == 0 else _REFERENCIA, 1.3)
+               _tono("series0") if indice == 0 else _tono("series1"), 1.3)
     px, py = mapea(rect, xmin, xmax, ymin, ymax, 0.0, 0.0)
-    _cruz(painter, px, py, 4.0, _POLO)
-    _texto(painter, rect.left() + 46.0, rect.top() + 12.0, titulo, _TEXTO, 9.0)
+    _cruz(painter, px, py, 4.0, _tono("ink"))
+    _texto(painter, rect.left() + 46.0, rect.top() + 12.0, titulo, _tono("ink"), 9.0)
 
 
 # --------------------------------------------------------------------------- #
@@ -478,11 +473,11 @@ def pinta_escalon(painter, rect, *, tiempos=(), valores=()):
     if ymin <= 1.0 <= ymax:
         _, py = mapea(rect, xmin, xmax, ymin, ymax, xmin, 1.0)
         painter.save()
-        painter.setPen(QPen(_REFERENCIA, 1.0, Qt.PenStyle.DashLine))
+        painter.setPen(QPen(_tono("series1"), 1.0, Qt.PenStyle.DashLine))
         painter.drawLine(QPointF(rect.left(), py), QPointF(rect.right(), py))
         painter.restore()
-    _linea(painter, rect, xmin, xmax, ymin, ymax, puntos, _CURVA, 1.6)
-    _texto(painter, rect.left() + 46.0, rect.top() + 12.0, "escalón", _TEXTO, 9.0)
+    _linea(painter, rect, xmin, xmax, ymin, ymax, puntos, _tono("series0"), 1.6)
+    _texto(painter, rect.left() + 46.0, rect.top() + 12.0, "escalón", _tono("ink"), 9.0)
 
 
 # --------------------------------------------------------------------------- #
@@ -529,25 +524,25 @@ def pinta_bode(painter, rect, *, omega=(), magnitud_db=(), fase_deg=()):
     if mag_min <= 0.0 <= mag_max:
         _, py = mapea(rect_mag, lx_min, lx_max, mag_min, mag_max, lx_min, 0.0)
         painter.save()
-        painter.setPen(QPen(_REFERENCIA, 1.0, Qt.PenStyle.DashLine))
+        painter.setPen(QPen(_tono("series1"), 1.0, Qt.PenStyle.DashLine))
         painter.drawLine(QPointF(rect_mag.left(), py), QPointF(rect_mag.right(), py))
         painter.restore()
     if f_min <= -180.0 <= f_max:
         _, py = mapea(rect_fase, lx_min, lx_max, f_min, f_max, lx_min, -180.0)
         painter.save()
-        painter.setPen(QPen(_REFERENCIA, 1.0, Qt.PenStyle.DashLine))
+        painter.setPen(QPen(_tono("series1"), 1.0, Qt.PenStyle.DashLine))
         painter.drawLine(QPointF(rect_fase.left(), py), QPointF(rect_fase.right(), py))
         painter.restore()
 
     _marco(painter, rect_mag, lx_min, lx_max, mag_min, mag_max)
-    _linea(painter, rect_mag, lx_min, lx_max, mag_min, mag_max, puntos_mag, _CURVA, 1.6)
+    _linea(painter, rect_mag, lx_min, lx_max, mag_min, mag_max, puntos_mag, _tono("series0"), 1.6)
     _texto(painter, rect_mag.left() + 46.0, rect_mag.top() + 10.0, "|L| (dB)",
-           _TEXTO, 8.5)
+           _tono("ink"), 8.5)
 
     _marco(painter, rect_fase, lx_min, lx_max, f_min, f_max)
-    _linea(painter, rect_fase, lx_min, lx_max, f_min, f_max, puntos_fase, _CURVA, 1.6)
+    _linea(painter, rect_fase, lx_min, lx_max, f_min, f_max, puntos_fase, _tono("series0"), 1.6)
     _texto(painter, rect_fase.left() + 52.0, rect_fase.top() + 10.0, "fase (°)",
-           _TEXTO, 8.5)
+           _tono("ink"), 8.5)
 
 
 # --------------------------------------------------------------------------- #
@@ -579,19 +574,19 @@ def pinta_nyquist(painter, rect, *, puntos=(), marcador=("-1", "0"), n=None, p=N
     ymin, ymax = _rango(ys, extra=(0.0,))
 
     _marco(painter, rect, xmin, xmax, ymin, ymax)
-    _linea(painter, rect, xmin, xmax, ymin, ymax, pts, _CURVA, 1.5)
+    _linea(painter, rect, xmin, xmax, ymin, ymax, pts, _tono("series0"), 1.5)
 
     if isinstance(resaltado, int) and 0 <= resaltado < len(pts):
         px, py = mapea(rect, xmin, xmax, ymin, ymax, pts[resaltado][0], pts[resaltado][1])
-        _circulo(painter, px, py, 4.0, _CRUCE, relleno=True)
+        _circulo(painter, px, py, 4.0, _tono("warning_ink"), relleno=True)
 
     px, py = mapea(rect, xmin, xmax, ymin, ymax, mx, my)
-    _circulo(painter, px, py, 5.0, _MARCADOR, relleno=False)
-    _texto(painter, px, py - 11.0, "-1", _MARCADOR, 9.0)
+    _circulo(painter, px, py, 5.0, _tono("series3"), relleno=False)
+    _texto(painter, px, py - 11.0, "-1", _tono("series3"), 9.0)
 
     if n is not None or p is not None:
         etiqueta = "n = " + str(n) + ",  p = " + str(p)
-        _texto(painter, rect.left() + 58.0, rect.top() + 12.0, etiqueta, _TEXTO, 9.0)
+        _texto(painter, rect.left() + 58.0, rect.top() + 12.0, etiqueta, _tono("ink"), 9.0)
 
 
 # --------------------------------------------------------------------------- #

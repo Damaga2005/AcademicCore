@@ -43,8 +43,19 @@ from PySide6.QtWidgets import (
 #: Los estilos de trazo: el color nunca es la única señal (§17.7 ✓).
 ESTILOS = ("continua", "discontinua", "punteada", "puntos")
 
-#: Los colores por defecto (los del tema ✓); el estilo los acompaña siempre ✓.
-COLORES = ("#4c8dff", "#ff8a4c", "#4cd97f", "#d97fff", "#ffd24c", "#ff5c7a")
+#: Los colores por defecto: la serie categórica del tema, por nombre, que se
+#: resuelve al pintar (``theme.live``) y sigue el modo claro/oscuro; el estilo
+#: los acompaña siempre.
+COLORES = tuple(f"series{i}" for i in range(6))
+
+
+def color_de(nombre: str) -> QColor:
+    """El color de un nombre: un token del tema (``series2``, ``ink``…) o un color de Qt."""
+    from academic_core.ui.theme import live
+    try:
+        return QColor(getattr(live, nombre))
+    except AttributeError:
+        return QColor(nombre)
 
 
 def _dec(valor) -> Decimal:
@@ -319,13 +330,13 @@ class PlotWidget(QWidget):
             pintor.end()
             return
         x0, y0, x1, y1 = trazo.rect
-        fondo = QColor("#12151c")
+        fondo = color_de("card")
         pintor.fillRect(self.rect(), fondo)
         # el marco del area de dibujo
-        pintor.setPen(QPen(QColor("#3a4252"), 1))
+        pintor.setPen(QPen(color_de("hairline"), 1))
         pintor.drawRect(QRectF(x0, y0, x1 - x0, y1 - y0))
         # las marcas de los ejes
-        pintor.setPen(QPen(QColor("#8b95a8"), 1))
+        pintor.setPen(QPen(color_de("secondary"), 1))
         for pix, etiqueta in trazo.marcas_x:
             pintor.drawLine(QPointF(pix, y0), QPointF(pix, y1))
             pintor.drawText(QPointF(pix, y1 + 16), etiqueta)
@@ -338,7 +349,7 @@ class PlotWidget(QWidget):
             puntos = trazo.trazos[indice] if indice < len(trazo.trazos) else ()
             if not puntos:
                 continue
-            color = QColor(curva.color or COLORES[indice % len(COLORES)])
+            color = color_de(curva.color or COLORES[indice % len(COLORES)])
             pincel = QPen(color, 2)
             if curva.estilo == "discontinua":
                 pincel.setStyle(Qt.PenStyle.DashLine)
@@ -352,13 +363,13 @@ class PlotWidget(QWidget):
                 poligono = QPolygonF([QPointF(px, py) for px, py in puntos])
                 pintor.drawPolyline(poligono)
         # los cursores
-        pintor.setPen(QPen(QColor("#ffd24c"), 1, Qt.PenStyle.DashLine))
+        pintor.setPen(QPen(color_de("warning_ink"), 1, Qt.PenStyle.DashLine))
         for pix, etiqueta in trazo.cursores:
             pintor.drawLine(QPointF(pix, y0), QPointF(pix, y1))
             if etiqueta:
                 pintor.drawText(QPointF(pix + 4, y0 + 14), etiqueta)
         # los marcadores nombrados: una cruz y su etiqueta ✓
-        pintor.setPen(QPen(QColor("#ff5c7a"), 2))
+        pintor.setPen(QPen(color_de("error_ink"), 2))
         for px, py, etiqueta in trazo.marcadores:
             pintor.drawLine(QPointF(px - 5, py), QPointF(px + 5, py))
             pintor.drawLine(QPointF(px, py - 5), QPointF(px, py + 5))

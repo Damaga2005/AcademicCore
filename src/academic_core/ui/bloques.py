@@ -33,15 +33,26 @@ from PySide6.QtWidgets import QWidget
 # Paleta por defecto (se puede sobrescribir con el argumento ``colores``)
 # --------------------------------------------------------------------------- #
 
+# Los valores son tokens del tema activo (``theme.live``), que se resuelven al
+# pintar y siguen el modo claro/oscuro; un valor que no es un token se toma
+# como un color de Qt.
 _COLORES = {
     "fondo": None,              # None = no se pinta fondo (se ve el del widget)
-    "nodo": "#1f2933",
-    "nodo_resaltado": "#c2410c",
-    "borde_nodo": "#ffffff",
-    "rama": "#52606d",
-    "rama_resaltada": "#c2410c",
-    "texto": "#1f2933",
+    "nodo": "ink",
+    "nodo_resaltado": "series1",
+    "borde_nodo": "card",
+    "rama": "secondary",
+    "rama_resaltada": "series1",
+    "texto": "ink",
 }
+
+
+def _color(valor: str) -> QColor:
+    from academic_core.ui.theme import live
+    try:
+        return QColor(getattr(live, valor))
+    except AttributeError:
+        return QColor(valor)
 
 
 def _paleta(colores) -> dict:
@@ -56,7 +67,7 @@ def _paleta(colores) -> dict:
         elif isinstance(valor, QColor):
             salida[clave] = QColor(valor)
         else:
-            salida[clave] = QColor(str(valor))
+            salida[clave] = _color(str(valor))
     return salida
 
 
@@ -377,8 +388,8 @@ class BloquesView(QWidget):
             "borde_nodo": base,
             "texto": texto,
             "rama": self.palette().mid().color(),
-            "nodo_resaltado": QColor("#c2410c"),
-            "rama_resaltada": QColor("#c2410c"),
+            "nodo_resaltado": _color("series1"),
+            "rama_resaltada": _color("series1"),
         }
         rect = QRectF(self.rect()).adjusted(18.0, 14.0, -18.0, -14.0)
         pinta_diagrama_bloques(painter, self.diagrama, rect,
