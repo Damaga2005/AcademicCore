@@ -266,6 +266,22 @@ class EstabilidadView:
 
 
 @dataclass(frozen=True)
+class CompensacionView:
+    """Una red de compensacion del 10.8: componentes, MF y verificacion."""
+
+    estado: str
+    tipo: str = ""
+    filas: tuple = ()
+    mf: Decimal | None = None
+    mg_db: Decimal | None = None
+    omega_c: Decimal | None = None
+    verificacion: tuple = ()
+    pasos: tuple = ()
+    convencion: str = ""
+    motivo: str = ""
+
+
+@dataclass(frozen=True)
 class LaserView:
     """Un laser: el umbral, la pendiente y la potencia de salida."""
 
@@ -1347,6 +1363,106 @@ class EngineeringService:
             asentamiento=lazo.asentamiento,
             verificacion=lazo.verificacion, pasos=tuple(lazo.pasos),
             convencion=lazo.convencion)
+
+    # -- CI-9: la compensacion del lazo (10.8, ola 12) -------------------------
+    def compensacion(self, tipo: str, **campos: str) -> CompensacionView:
+        """Disena una red de compensacion del 10.8 a partir de sus campos.
+
+        `tipo` es uno de `adelanto`, `retardo`, `polo_dominante`,
+        `cero_realimentacion`, `carga_capacitiva` o `doble_polo`. Las
+        magnitudes fisicas admiten unidad (`1 kHz`, `10 pF`, `1 Mohm`); los
+        angulos y las ganancias adimensionales van como numeros. Los campos
+        opcionales vacios dejan que el dominio disene (`cc`, `cf`, `fz`).
+        """
+        from academic_core.domain.engineering.circuits.compensacion import (
+            disena_adelanto,
+            disena_carga_capacitiva,
+            disena_cero_realimentacion,
+            disena_doble_polo,
+            disena_polo_dominante,
+            disena_retardo,
+        )
+        from academic_core.domain.engineering.circuits.contrato import (
+            EntradaInvalida,
+        )
+        from academic_core.domain.engineering.units import parse_quantity
+
+        def _q(texto, defecto=None):
+            texto = (texto or "").strip()
+            if not texto:
+                if defecto is None:
+                    raise EntradaInvalida("falta un valor")
+                texto = defecto
+            texto = (texto.replace("Ω", "ohm").replace("Ohm", "ohm")
+                     .replace("OHM", "ohm"))
+            return parse_quantity(texto).to_base()
+
+        def _opcional(texto):
+            texto = (texto or "").strip()
+            if not texto:
+                return None
+            texto = (texto.replace("Ω", "ohm").replace("Ohm", "ohm")
+                     .replace("OHM", "ohm"))
+            return parse_quantity(texto).to_base()
+
+        def _grados(texto, defecto):
+            texto = (texto or "").replace("°", "").strip() or defecto
+            return parse_quantity(texto).to_base()
+
+        try:
+            t = (tipo or "").strip().lower()
+            if t == "adelanto":
+                red = disena_adelanto(
+                    _grados(campos.get("phi_m"), "45"),
+                    _q(campos.get("f_m"), "1 kHz"),
+                    _q(campos.get("c"), "10 nF"))
+            elif t == "retardo":
+                red = disena_retardo(
+                    _q(campos.get("beta"), "10"),
+                    _q(campos.get("f_p"), "100 Hz"),
+                    _q(campos.get("c"), "1 uF"))
+            elif t == "polo_dominante":
+                red = disena_polo_dominante(
+                    _q(campos.get("gm1"), "0.1 mS"),
+                    _q(campos.get("gm2"), "1 mS"),
+                    _q(campos.get("r1"), "10 Mohm"),
+                    _q(campos.get("r2"), "1 Mohm"),
+                    _q(campos.get("cl"), "10 pF"),
+                    _grados(campos.get("pm_obj"), "60"),
+                    _opcional(campos.get("cc")))
+            elif t == "cero_realimentacion":
+                red = disena_cero_realimentacion(
+                    _q(campos.get("rf"), "1 Mohm"),
+                    _q(campos.get("cin"), "10 pF"),
+                    _q(campos.get("gbw"), "10 MHz"),
+                    _grados(campos.get("pm_obj"), "45"),
+                    _opcional(campos.get("cf")))
+            elif t == "carga_capacitiva":
+                red = disena_carga_capacitiva(
+                    _q(campos.get("gbw"), "10 MHz"),
+                    _q(campos.get("ro"), "50 ohm"),
+                    _q(campos.get("cl"), "1 nF"),
+                    _q(campos.get("riso"), "0 ohm"),
+                    _grados(campos.get("pm_obj"), "45"))
+            elif t == "doble_polo":
+                red = disena_doble_polo(
+                    _q(campos.get("f_dp"), "1 MHz"),
+                    _q(campos.get("k"), "10"),
+                    _grados(campos.get("pm_obj"), "45"),
+                    _opcional(campos.get("fz")))
+            else:
+                return CompensacionView(
+                    "INVALID_INPUT",
+                    motivo=f"tipo de compensacion desconocido: {tipo!r}")
+        except (EntradaInvalida, ValueError, KeyError, TypeError) as exc:
+            return CompensacionView("INVALID_INPUT", motivo=str(exc))
+        except Exception as exc:  # noqa: BLE001 - la unidad se explica
+            return CompensacionView("INVALID_INPUT", motivo=str(exc))
+        return CompensacionView(
+            "SOLVED", tipo=red.tipo, filas=red.filas, mf=red.mf,
+            mg_db=red.mg_db, omega_c=red.omega_c,
+            verificacion=red.verificacion, pasos=tuple(red.pasos),
+            convencion=red.convencion)
 
     # -- CI-9: el laser de semiconductor (9.7) --------------------------------
     def laser(self, n: str, L_um: str, m: str, r1: str, r2: str,

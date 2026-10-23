@@ -180,6 +180,11 @@ class EngineeringPanel(QWidget):
             "La estabilidad del lazo: Routh de 1+T, rango y K crítica, "
             "márgenes de fase y ganancia, LGR y escalón con su sobreimpulso "
             "(§10.8)")
+        self.btn_compensacion = QPushButton("Compensación…")
+        self.btn_compensacion.setToolTip(
+            "El diseño de la compensación: adelanto y retardo de fase, polo "
+            "dominante por Cc (Miller), cero de realimentación Cf en un TIA, "
+            "carga capacitiva con Riso y doble polo con cero (§10.8)")
         self.btn_etapa = QPushButton("Etapa…")
         self.btn_etapa.setToolTip("La respuesta en frecuencia de la etapa con "
                                   "transistores: ganancia, fase y parámetros "
@@ -214,6 +219,7 @@ class EngineeringPanel(QWidget):
                   self.btn_conmutacion_bjt, self.btn_heterounion,
                   self.btn_realimentacion,
                   self.btn_estabilidad,
+                  self.btn_compensacion,
                   self.btn_led, self.btn_fotodetector,
                   self.btn_celula_solar, self.btn_laser,
                   self.btn_import_spice, self.btn_oracle):
@@ -407,6 +413,7 @@ class EngineeringPanel(QWidget):
         self.btn_conmutacion_bjt.clicked.connect(self._conmutacion_bjt)
         self.btn_realimentacion.clicked.connect(self._realimentacion)
         self.btn_estabilidad.clicked.connect(self._estabilidad)
+        self.btn_compensacion.clicked.connect(self._compensacion)
         self.btn_heterounion.clicked.connect(self._heterounion)
         self.btn_led.clicked.connect(self._led)
         self.btn_fotodetector.clicked.connect(self._fotodetector)
@@ -1254,6 +1261,85 @@ class EngineeringPanel(QWidget):
         claves = ("k", "polos", "ceros")
         valores = tuple(str(datos[clave]) for clave in claves)
         _Panel(self, self.eng, valores).exec()
+
+    def _compensacion(self) -> None:
+        """La compensación del lazo: seis diseños del §10.8."""
+        from academic_core.ui.compensacion import CompensacionPanel
+        from academic_core.ui.dialogs import DialogFrame, prompt_form
+
+        tipos = (
+            ("Adelanto de fase (R1, R2, C)", "adelanto"),
+            ("Retardo de fase (R1, R2, C)", "retardo"),
+            ("Polo dominante por Cc (Miller)", "polo_dominante"),
+            ("Cero de realimentación (TIA, Cf)", "cero_realimentacion"),
+            ("Carga capacitiva y Riso", "carga_capacitiva"),
+            ("Doble polo con cero", "doble_polo"),
+        )
+        elegido = prompt_form(
+            self, "Compensación del lazo",
+            [("tipo", "Tipo de compensación", list(tipos), "combo")],
+            context="La compensación del §10.8: la red que corrige el lazo "
+                    "realimentado. Elige la técnica y el formulario pide sus "
+                    "magnitudes.",
+            primary="Siguiente")
+        if elegido is None:
+            return
+        tipo = elegido["tipo"]
+        campos = {
+            "adelanto": [
+                ("phi_m", "Fase máxima φm (grados)", "45", "text"),
+                ("f_m", "Frecuencia de φm (Hz)", "1 kHz", "text"),
+                ("c", "Capacidad C de la red", "10 nF", "text")],
+            "retardo": [
+                ("beta", "Atenuación β (> 1)", "10", "text"),
+                ("f_p", "Frecuencia del polo (Hz)", "100 Hz", "text"),
+                ("c", "Capacidad C de la red", "1 uF", "text")],
+            "polo_dominante": [
+                ("gm1", "gm1 de la primera etapa", "0.1 mS", "text"),
+                ("gm2", "gm2 de la segunda etapa", "1 mS", "text"),
+                ("r1", "r1 de la primera etapa", "10 Mohm", "text"),
+                ("r2", "r2 de la segunda etapa", "1 Mohm", "text"),
+                ("cl", "Carga capacitiva CL", "10 pF", "text"),
+                ("pm_obj", "Margen de fase objetivo (grados)", "60", "text"),
+                ("cc", "Cc (vacío = diseñar)", "", "text")],
+            "cero_realimentacion": [
+                ("rf", "Resistencia de realimentación Rf", "1 Mohm", "text"),
+                ("cin", "Capacidad de entrada Cin", "10 pF", "text"),
+                ("gbw", "Ganancia-ancho de banda GBW", "10 MHz", "text"),
+                ("pm_obj", "Margen de fase objetivo (grados)", "45", "text"),
+                ("cf", "Cf (vacío = diseñar)", "", "text")],
+            "carga_capacitiva": [
+                ("gbw", "Ganancia-ancho de banda GBW", "10 MHz", "text"),
+                ("ro", "Resistencia de salida Ro", "50 ohm", "text"),
+                ("cl", "Carga capacitiva CL", "1 nF", "text"),
+                ("riso", "Resistencia de aislamiento Riso", "0 ohm", "text"),
+                ("pm_obj", "Margen de fase objetivo (grados)", "45", "text")],
+            "doble_polo": [
+                ("f_dp", "Frecuencia del doble polo", "1 MHz", "text"),
+                ("k", "Ganancia de continua K (> 1)", "10", "text"),
+                ("pm_obj", "Margen de fase objetivo (grados)", "45", "text"),
+                ("fz", "Cero fz (vacío = diseñar)", "", "text")],
+        }[tipo]
+        datos = prompt_form(
+            self, "Compensación del lazo", campos,
+            context="El diseño se contrasta con el motor de márgenes: el MF "
+                    "analítico y el de Bode tienen que coincidir.",
+            primary="Diseñar")
+        if datos is None:
+            return
+
+        class _Panel(DialogFrame):
+            def __init__(self, parent, servicio, tipo, valores):
+                super().__init__(
+                    parent, "Compensación del lazo",
+                    context="La red compensada, sus componentes y el margen "
+                            "de fase verificado (§10.8).",
+                    primary="Cerrar", secondary=None, min_width=900)
+                self.panel = CompensacionPanel()
+                self.panel.fijar(servicio.compensacion(tipo, **valores))
+                self.body.addWidget(self.panel)
+
+        _Panel(self, self.eng, tipo, dict(datos)).exec()
 
     def _fotodetector(self) -> None:
         """Un fotodiodo: la responsividad, ISC/VOC, el ruido y el NEP."""

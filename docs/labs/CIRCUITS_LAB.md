@@ -5409,7 +5409,7 @@ Razón: primero el renombrado (mecánico, más barato cuanto antes), después lo
 | CI-9.5 | JFET y dispositivos avanzados (§9.6; D38, fase tardía) | F-DEV-5 | CI-9.3 |
 | CI-9.6 | Op-amp ideal y real: errores y GBW (§10.4, §10.5) | F-AN-1 | CI-9.3 |
 | CI-9.7 | Etapas con transistor y respuesta en frecuencia (§10.2, §10.3) | F-AN-2 | CI-9.3 |
-| CI-9.8 | Realimentación y estabilidad (§10.7, §10.8) — **olas 10-11 hechas**: la realimentación por bloques (§10.7) y el solver de estabilidad `CI-AN-STAB` (§10.8: Routh, rango y `K` crítica, márgenes, LGR y escalón) sobre el `control/` ya certificado; el diseño de la compensación (§10.8) pasa a CI-9.9 | F-AN-3 | CI-9.6, CI-9.7 |
+| CI-9.8 | Realimentación y estabilidad (§10.7, §10.8) — **olas 10-12 hechas**: la realimentación por bloques (§10.7), el solver de estabilidad `CI-AN-STAB` (§10.8: Routh, rango y `K` crítica, márgenes, LGR y escalón) y el diseño de la compensación (§10.8: adelanto/retardo, polo dominante por `Cc`, cero `Cf` del TIA, carga capacitiva con `Riso` y doble polo con cero) sobre el `control/` ya certificado | F-AN-3 | CI-9.6, CI-9.7 |
 | CI-9.9 | Filtros activos y osciladores (§10.10, §10.11) | F-AN-4 | CI-9.6, CI-9.8 |
 | CI-9.10 | Ruido, referencias, PLL, ADC/DAC (§10.12 a §10.15) | F-AN-5 | CI-9.6 |
 | CI-9.11 | Catálogo CI-AN completo y rangos del generador (§10.17, §10.23); el generador lo construye CI-13 | F-AN-6 | CI-9.6 a CI-9.10 |
