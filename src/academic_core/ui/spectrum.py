@@ -63,5 +63,13 @@ class SpectrumPlot(QWidget):
         texto = f"muestreo: {fs} Hz" if fs else ""
         if detalle:
             texto = f"{texto} · {detalle}".strip(" ·")
+        convencion = getattr(espectro, "convencion", "")
+        if convencion:
+            texto = f"{texto} · {convencion}".strip(" ·")
         self.etiqueta.setText(texto)
         self.pestanas.setTabText(1, "Datos")
+
+    def sin_espectro(self, motivo: str) -> None:
+        """No hay espectro: la gráfica queda vacía y se dice por qué."""
+        self.grafica.fijar(Ejes(etiqueta_x="f (Hz)", etiqueta_izq="dB"), ())
+        self.etiqueta.setText(f"Sin espectro: {motivo}")

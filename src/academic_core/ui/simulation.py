@@ -348,6 +348,9 @@ class SimulationPanel(QWidget):
         El espectro lo calcula el dominio (la DFT del mathlab ✓) sobre las
         muestras del osciloscopio ✓.
         """
+        from academic_core.domain.engineering.circuits.contrato import (
+            EntradaInvalida,
+        )
         from academic_core.domain.engineering.circuits.simulacion import (
             espectro_de_onda,
         )
@@ -358,6 +361,11 @@ class SimulationPanel(QWidget):
                 canal = datos.channels[0]
                 try:
                     espectro = espectro_de_onda(canal.times, canal.coupled)
+                except EntradaInvalida as exc:
+                    # la onda no admite espectro (p. ej. paso no uniforme): se dice
+                    self.espectro.sin_espectro(str(exc))
+                    self.espectro.setVisible(True)
+                    return
                 except Exception:  # noqa: BLE001 — sin espectro se sigue
                     self.espectro.setVisible(False)
                     return

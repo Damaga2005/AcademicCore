@@ -55,28 +55,81 @@ class ResultadoSim:
 TOPO_ESPECTRO = 256
 
 
+#: Convención de las amplitudes del espectro.
+CONVENCION_ESPECTRO = (
+    "amplitud de pico de cada componente, espectro de una cara "
+    "(2·|X[k]|/N; |X[0]|/N en continua y en Nyquist), en dB re 1 unidad; "
+    "ventana rectangular: una frecuencia que no cae en un bin sale hasta "
+    "3,9 dB por debajo y reparte su energía en los bins vecinos")
+
+#: Margen relativo con el que el paso de muestreo se da por uniforme.
+_TOLERANCIA_PASO = Decimal("1e-6")
+
+#: Potencia alterna fuera de la banda válida a partir de la cual se avisa.
+_AVISO_FUERA = 0.01
+
+
 @dataclass(frozen=True)
 class Espectro:
-    """El espectro de una onda: los puntos (frecuencia, dB) y su detalle ✓."""
+    """El espectro de una onda: los puntos (frecuencia, dB) y su detalle.
+
+    Solo lleva las frecuencias de ``0`` a ``f_max``: por encima de ``f_max``
+    el espectro no es fiable (Nyquist o la banda de paso del filtro
+    antialiasing) y no se muestra.
+    """
 
     puntos: tuple = ()            # ((frecuencia Hz, dB), ...)
-    fs: Decimal = Decimal(0)     # la frecuencia de muestreo ✓
+    fs: Decimal = Decimal(0)     # la frecuencia de muestreo efectiva
     n_muestras: int = 0
     n_usadas: int = 0
     detalle: str = ""
     status: str = "SOLVED"
+    f_max: Decimal = Decimal(0)  # la frecuencia más alta representada
+    potencia_fuera: Decimal = Decimal(0)  # fracción de potencia alterna > f_max
+    convencion: str = CONVENCION_ESPECTRO
+
+
+def _filtro_antialias(paso: int) -> tuple:
+    """Paso bajo FIR de fase lineal para diezmar por ``paso`` sin aliasing.
+
+    Sinc enventanada con Blackman (atenuación ≈ 74 dB en la banda de rechazo),
+    corte en ``0,4/paso`` ciclos por muestra y banda de transición de
+    ``±0,1/paso``: deja pasar hasta ``0,6`` de la nueva Nyquist y rechaza
+    desde la nueva Nyquist, de modo que nada que se pliegue cae dentro de la
+    banda que se muestra. Ganancia unidad en continua.
+    """
+    mitad = 14 * paso                # L = 28·paso + 1 ≈ 5,5/(0,2/paso)
+    corte = 0.4 / paso
+    coefs = []
+    for i in range(-mitad, mitad + 1):
+        sinc = 2 * corte if i == 0 else math.sin(2 * math.pi * corte * i) / (math.pi * i)
+        n = i + mitad
+        ventana = (0.42 - 0.5 * math.cos(2 * math.pi * n / (2 * mitad))
+                   + 0.08 * math.cos(4 * math.pi * n / (2 * mitad)))
+        coefs.append(sinc * ventana)
+    total = sum(coefs)
+    return tuple(c / total for c in coefs)
+
+
+def _varianza(xs) -> float:
+    media = sum(xs) / len(xs)
+    return sum((x - media) ** 2 for x in xs) / len(xs)
 
 
 def espectro_de_onda(tiempos, valores, max_puntos: int = TOPO_ESPECTRO
                      ) -> Espectro:
-    """El espectro de amplitudes de una onda muestreada ✓.
+    """El espectro de amplitudes de una onda muestreada.
 
-    ``tiempos`` y ``valores`` son las muestras ✓ (en Decimal ✓).  Se calcula la
-    DFT con el motor del mathlab ✓ y se devuelven las frecuencias (exactas ✓)
-    y las magnitudes en dB (numericas ✗, declarado ✓).
+    ``tiempos`` y ``valores`` son las muestras (en Decimal), con paso
+    uniforme. Se calcula la DFT con el motor del mathlab y se devuelven las
+    frecuencias (exactas) y las amplitudes en dB según
+    ``CONVENCION_ESPECTRO`` (numéricas, en ``float``: declarado).
 
-    Si las muestras superan ``max_puntos`` ✓ se deciman ✓ (pasos iguales ✓) y
-    se dice ✓.
+    Si las muestras superan ``max_puntos`` se diezman, pero **antes** pasan
+    por un filtro antialiasing (``_filtro_antialias``): diezmar sin filtrar
+    pliega las componentes altas sobre las bajas y da picos falsos. Tras
+    diezmar solo se muestra hasta ``0,6`` de la nueva Nyquist, y si una parte
+    apreciable de la potencia alterna queda por encima, se dice cuánta.
     """
     from academic_core.domain.engineering.mathlab.senales import dft
     if not tiempos or len(tiempos) != len(valores):
@@ -84,30 +137,63 @@ def espectro_de_onda(tiempos, valores, max_puntos: int = TOPO_ESPECTRO
     n = len(valores)
     if n < 4:
         raise EntradaInvalida("el espectro necesita al menos cuatro muestras")
-    dt = Decimal(str(tiempos[1])) - Decimal(str(tiempos[0]))
+    instantes = [Decimal(str(t)) for t in tiempos]
+    dt = (instantes[-1] - instantes[0]) / Decimal(n - 1)
     if dt <= 0:
         raise EntradaInvalida("las muestras no avanzan en el tiempo")
+    for a, b in zip(instantes, instantes[1:]):
+        if abs((b - a) - dt) > dt * _TOLERANCIA_PASO:
+            raise EntradaInvalida(
+                "el espectro necesita un paso de muestreo uniforme; "
+                f"entre {a} s y {b} s el paso es {b - a} s y la media {dt} s")
     fs = Decimal(1) / dt
+    crudos = [float(v) for v in valores]
     paso = 1
+    potencia_fuera = 0.0
     if n > max_puntos:
         paso = (n + max_puntos - 1) // max_puntos
-        n = (n + paso - 1) // paso
-    # Al decimar, el paso de muestreo cambia y con el la frecuencia de
-    # muestreo: las frecuencias del espectro salen de la efectiva.
-    fs = fs / Decimal(paso)
-    muestreados = [float(valores[i]) for i in range(0, len(valores), paso)][:n]
+        coefs = _filtro_antialias(paso)
+        mitad = len(coefs) // 2
+        centros = list(range(mitad, n - mitad, paso))[:max_puntos]
+        if len(centros) < 4:
+            raise EntradaInvalida(
+                f"con {n} muestras y un tope de {max_puntos} no quedan "
+                "muestras suficientes tras el filtro antialiasing")
+        muestreados = [sum(c * crudos[k - mitad + j] for j, c in enumerate(coefs))
+                       for k in centros]
+        tramo = crudos[centros[0]:centros[-1] + 1]
+        var_original = _varianza(tramo)
+        if var_original > 0:
+            potencia_fuera = max(0.0, 1 - _varianza(muestreados) / var_original)
+        fs = fs / Decimal(paso)
+        f_max = fs * Decimal("0.3")          # 0,6 de la nueva Nyquist
+    else:
+        muestreados = crudos
+        f_max = fs / 2
+    usadas = len(muestreados)
     transformada = dft(muestreados)
     puntos = []
-    for indice, valor in enumerate(transformada):
-        frecuencia = fs * Decimal(indice) / Decimal(n)
-        magnitud = abs(valor)
-        if magnitud <= 0:
+    for indice in range(usadas // 2 + 1):
+        frecuencia = fs * Decimal(indice) / Decimal(usadas)
+        if frecuencia > f_max:
+            break
+        borde = indice == 0 or 2 * indice == usadas
+        amplitud = abs(transformada[indice]) / usadas * (1 if borde else 2)
+        if amplitud <= 0:
             puntos.append((frecuencia, Decimal("-999")))
         else:
-            puntos.append((frecuencia, Decimal(str(20 * math.log10(magnitud)))))
-    detalle = (f"{n} muestras de {len(valores)}"
-               + (f" (decimadas cada {paso})" if paso > 1 else ""))
-    return Espectro(tuple(puntos), fs, len(valores), n, detalle)
+            puntos.append((frecuencia, Decimal(str(20 * math.log10(amplitud)))))
+    detalle = f"{usadas} muestras de {n}"
+    if paso > 1:
+        detalle += (f" (filtro antialiasing y diezmado cada {paso}; "
+                    f"se muestra hasta {float(f_max):.6g} Hz)")
+        if potencia_fuera > _AVISO_FUERA:
+            detalle += (f"; el {100 * potencia_fuera:.3g} % de la potencia "
+                        f"alterna está por encima de {float(f_max):.6g} Hz y "
+                        "no se representa: reduce el tramo o sube el tope")
+    return Espectro(tuple(puntos), fs, n, usadas, detalle,
+                    f_max=f_max,
+                    potencia_fuera=Decimal(str(round(potencia_fuera, 6))))
 
 
 @dataclass(frozen=True)
