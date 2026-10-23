@@ -464,6 +464,30 @@ class ParametrosSView:
 
 
 @dataclass(frozen=True)
+class _InformeNoLineal:
+    """El punto de trabajo de un circuito no lineal (Newton amortiguado del MNA) con la
+    misma cara que el informe del resolvedor con pasos: ``texto()`` y las tensiones."""
+
+    estado: str
+    nodos: tuple = ()
+    diagnostico: str = ""
+
+    @classmethod
+    def de(cls, circuito) -> "_InformeNoLineal":
+        from academic_core.domain.engineering.mna.nonlinear import solve_nonlinear_dc
+        r = solve_nonlinear_dc(circuito)
+        return cls(r.status.value, tuple(r.node_voltages), "; ".join(r.diagnostics))
+
+    def texto(self) -> str:
+        lineas = ["objetivo: punto de trabajo · método: Newton amortiguado (MNA no lineal, "
+                  f"sin pasos) · estado: {self.estado}"]
+        lineas += [f"  V({nv.node}) = {nv.voltage.to_base()}" for nv in self.nodos]
+        if self.diagnostico:
+            lineas.append(f"  {self.diagnostico}")
+        return "\n".join(lineas)
+
+
+@dataclass(frozen=True)
 class PuntoQView:
     """El punto de trabajo y los parametros incrementales, en cadenas planas ✓."""
 
@@ -857,14 +881,20 @@ class EngineeringService:
         """
         from academic_core.application import oracle
         from academic_core.domain.engineering.circuits.solver import resolver_dc
+        from academic_core.domain.engineering.mna.errors import UnsupportedElementError
         circuito, _biblioteca = self._circuito_y_biblioteca(project, circuit_name)
-        informe = resolver_dc(circuito)
+        try:
+            informe = resolver_dc(circuito)
+            nodos = oracle.nodos_de_solucion(informe.solucion)
+        except UnsupportedElementError:
+            # diodos y transistores: el resolvedor con pasos no los admite, el
+            # Newton certificado sí; ngspice los contrasta igual (D y Q).
+            informe = _InformeNoLineal.de(circuito)
+            nodos = informe.nodos
         if self._ngspice is None:
             from academic_core.infrastructure.ngspice import NgSpiceBackend
             self._ngspice = NgSpiceBackend("")
-        veredicto = oracle.compare_op(circuito,
-                                      oracle.nodos_de_solucion(informe.solucion),
-                                      self._ngspice)
+        veredicto = oracle.compare_op(circuito, nodos, self._ngspice)
         return informe, veredicto
 
     # -- versionado ligero (§7.12) -------------------------------------------------
