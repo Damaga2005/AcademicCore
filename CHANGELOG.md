@@ -1,5 +1,18 @@
 # Changelog
 
+## 2026-10-23 - CI-9 (ola 11): la estabilidad del lazo
+
+- **El diagnóstico del lazo** ✓ (§10.8 ✓): `T(s) = K·Π(1+s/ωz)/Π(1+s/ωp)` con `ω = 2π·f` y polos/ceros reales en hercios ✓. El polinomio `1+T(s)=0` se estudia por **Routh-Hurwitz** ✓ (tabla con los casos de `ε` y polinomio auxiliar del motor certificado ✓) y por sus **raíces** ✓; los dos caminos tienen que coincidir ✓ (y coinciden ✓).
+- **El rango de K y la K crítica** ✓: `routh_gain_range` da las desigualdades de la primera columna ✓ (recortadas a `K > 0` ✓) y el **cruce con el eje `jω`** da la misma `K` crítica por un segundo camino independiente ✓. En el lazo de tres polos iguales la `K` crítica es **8** ✓ (Routh `8,000…001` ✓ y Bode `8,000000000003894` ✓, diferencia relativa **4,87e-13** ✓); con `K = 100` el lazo es **INESTABLE** ✓, con 2 cambios de signo y 2 polos en el semiplano derecho ✓.
+- **Los márgenes** ✓: el de **fase** en `|T|=1` ✓ y el de **ganancia** en `∠T=-180°` ✓, con sus frecuencias de cruce ✓. En el ejemplo del temario (`K = 1000`, `f1 = 1 kHz`, `f2 = 1 MHz`) el cruce cae en **786 134,6 Hz** ✓ (el spec dice «≈ 786 kHz» ✓) y el **MF = 51,90019003°** ✓ (el spec dice «≈ 52°» ✓); no hay margen de ganancia porque un lazo de segundo orden no llega a `-180°` ✓ (declarado, no inventado ✓).
+- **El LGR** ✓: ramas, **asíntotas** con su centroide ✓, **puntos de ruptura** ✓ y **cruces con el eje `jω`** ✓ (`asymptote_report`, `breakaway_points`, `jw_crossings` ✓). Un **cero de compensación** en la misma frecuencia que los polos deja un lazo de segundo orden ✓ y **quita la K crítica** ✓ (el efecto que el §10.8 busca ✓).
+- **El escalón comprueba el margen** ✓: sobreimpulso medido **16,2837 %** ✓, teórico `100·exp(−πζ/√(1−ζ²))` **16,2837 %** ✓ (coinciden al 3,4e-8 ✓), `ζ` de los polos **0,50025** ✓ y `ζ ≈ MF/100` **0,51900** ✓; `ts(2 %) = 1,284369 µs` ✓. La relación `MF ≈ 100·ζ` se declara **aproximada** ✓, no como igualdad ✓.
+- **Una ventana de barrido opcional** ✓ en `control/margins.py` y `control/locus.py` ✓: el barrido certificado `1e-6 … 1e6 rad/s` cortaba el cruce de 4,94e6 rad/s ✓; con `omega_min`/`omega_max` opcionales el lazo pide la ventana de sus polos y ceros ✓. Sin argumentos el camino es el certificado ✓ (las 584 pruebas de `control/` siguen pasando ✓).
+- **Guardas** ✓: `K ≤ 0` ✓, sin polos ✓, `f ≤ 0` (el origen se declara ✓), más ceros que polos ✓ y más de 32 polos ✓ → `EntradaInvalida` ✓; lo que el motor no puede dar (margen de ganancia sin `ω180` ✓, escalón de un lazo inestable ✓) queda a `None` con su motivo ✓.
+- **Lo declarado de §10.8** ✗: el **diseño de la compensación** (polo dominante `Cc` y efecto Miller ✓, adelanto/retardo ✓, cero de realimentación `Cf` en `Rf` ✓, doble polo ✓ y margen frente a carga capacitiva ✓) va con los filtros y osciladores en **CI-9.9** ✓; los **retardos** (Padé ✓), los **polos/ceros en el origen** ✓ y los **polos/ceros complejos** ✓ también se declaran ✓.
+- Sale en el panel `EstabilidadPanel` ✓ (`ui/estabilidad.py` ✓) con el botón «**Estabilidad…**» ✓, y en el servicio (`EngineeringService.estabilidad` ✓) sin recalcular en la UI ✓.
+- Pruebas: `tests/test_circuits_ci9_estabilidad.py` (19) ✓; circuitos **1386/1386** ✓ y control **483/483** ✓ (medidos ✓).
+
 ## 2026-10-22 - CI-9 (ola 10): la realimentación negativa
 
 - **Las cuatro topologías** ✓ (§10.7 ✓): se **clasifican** por lo que se muestrea en la salida (tensión ✓ / corriente ✓) y lo que se resta en la entrada (serie ✓ / paralelo ✓) — serie-paralelo ✓, paralelo-paralelo ✓, serie-serie ✓ y paralelo-serie ✓ — con la justificación del recorrido del lazo ✓ (la tensión se toma **en paralelo** con la carga ✓; la corriente, **en serie** ✓).

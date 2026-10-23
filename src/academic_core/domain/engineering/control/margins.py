@@ -75,22 +75,49 @@ def _phase_for_margins(value: DecimalComplex) -> Decimal:
     return ph
 
 
-def _scan_frequencies() -> list:
+def _scan_frequencies(omega_min=None, omega_max=None) -> list:
+    """Log grid from ``omega_min`` to ``omega_max`` (defaults: the constants).
+
+    The default path is the certified one (``SCAN_W_MIN`` .. ``SCAN_W_MAX``,
+    40 points per decade, 12 decades); a caller that knows the band of the
+    loop (e.g. a circuit whose poles are in kHz/MHz) can pass its own window
+    so the crossovers are not cut off by the fixed grid. Nothing else changes.
+    """
     from academic_core.domain.engineering.math.logarithm import decimal_nth_root
 
     ctx = make_context()
     # Ratio per step: 10 ** (1 / per_decade), exact Decimal root.
     ratio = decimal_nth_root(Decimal(10), SCAN_PER_DECADE, ctx)
-    total = SCAN_PER_DECADE * 12
-    out: list = [SCAN_W_MIN]
-    current = SCAN_W_MIN
+    if omega_min is None and omega_max is None:
+        total = SCAN_PER_DECADE * 12
+        out: list = [SCAN_W_MIN]
+        current = SCAN_W_MIN
+        for _ in range(total):
+            current = ctx.multiply(current, ratio)
+            if current > SCAN_W_MAX:
+                break
+            out.append(ctx.plus(current))
+        if out[-1] != SCAN_W_MAX:
+            out.append(SCAN_W_MAX)
+        return out
+    wmin = _positive_decimal(SCAN_W_MIN if omega_min is None else omega_min,
+                             "omega_min")
+    wmax = _positive_decimal(SCAN_W_MAX if omega_max is None else omega_max,
+                             "omega_max")
+    if wmax <= wmin:
+        raise ControlError(ControlStatus.INVALID,
+                           "omega_max must be greater than omega_min")
+    decades = decimal_log10(ctx.divide(wmax, wmin), ctx)
+    total = int(ctx.multiply(decades, Decimal(SCAN_PER_DECADE)).to_integral_value())
+    total = max(1, min(total + 1, SCAN_PER_DECADE * 40))
+    out = [wmin]
+    current = wmin
     for _ in range(total):
         current = ctx.multiply(current, ratio)
-        if current > SCAN_W_MAX:
+        if current >= wmax:
             break
         out.append(ctx.plus(current))
-    if out[-1] != SCAN_W_MAX:
-        out.append(SCAN_W_MAX)
+    out.append(wmax)
     return out
 
 
@@ -185,9 +212,10 @@ def _refine_phase_crossover(loop: TransferFunctionTF, lo: Decimal, hi: Decimal, 
     return out
 
 
-def gain_crossovers(loop: TransferFunctionTF, observer=None) -> tuple:
+def gain_crossovers(loop: TransferFunctionTF, observer=None, *,
+                    omega_min=None, omega_max=None) -> tuple:
     """Refined gain crossovers |L| = 1 with bracket intervals."""
-    freqs = _scan_frequencies()
+    freqs = _scan_frequencies(omega_min, omega_max)
     out: list = []
     prev_w = freqs[0]
     try:
@@ -214,9 +242,10 @@ def gain_crossovers(loop: TransferFunctionTF, observer=None) -> tuple:
     return tuple(out)
 
 
-def phase_crossovers(loop: TransferFunctionTF, observer=None) -> tuple:
+def phase_crossovers(loop: TransferFunctionTF, observer=None, *,
+                     omega_min=None, omega_max=None) -> tuple:
     """Refined phase crossovers Im(L) = 0 with Re < 0, with brackets."""
-    freqs = _scan_frequencies()
+    freqs = _scan_frequencies(omega_min, omega_max)
     out: list = []
     prev_w = freqs[0]
     try:
@@ -251,11 +280,13 @@ def phase_crossovers(loop: TransferFunctionTF, observer=None) -> tuple:
     return tuple(out)
 
 
-def phase_crossover_bisection(loop: TransferFunctionTF) -> tuple:
+def phase_crossover_bisection(loop: TransferFunctionTF, *, omega_min=None,
+                              omega_max=None) -> tuple:
     """(omega, K) pairs for locus jw-crossings: K = 1/|L(jw_pc)|."""
     ctx = make_context()
     out: list = []
-    for _lo, _hi, refined in phase_crossovers(loop):
+    for _lo, _hi, refined in phase_crossovers(
+            loop, omega_min=omega_min, omega_max=omega_max):
         try:
             mag = _eval_jw(loop, refined).modulus()
         except ControlError:
@@ -282,14 +313,17 @@ class MarginsReport:
     detail: str = ""
 
 
-def margins(loop: TransferFunctionTF, observer=None) -> MarginsReport:
+def margins(loop: TransferFunctionTF, observer=None, *, omega_min=None,
+            omega_max=None) -> MarginsReport:
     if not isinstance(loop, TransferFunctionTF):
         raise ControlError(ControlStatus.INVALID, "margins need a loop TF")
     from academic_core.domain.engineering.math.logarithm import decimal_log10
 
     ctx = make_context()
-    gc = gain_crossovers(loop, observer)
-    pc = phase_crossovers(loop, observer)
+    gc = gain_crossovers(loop, observer, omega_min=omega_min,
+                         omega_max=omega_max)
+    pc = phase_crossovers(loop, observer, omega_min=omega_min,
+                          omega_max=omega_max)
     gm_status = "UNSUPPORTED"
     pm_status = "UNSUPPORTED"
     gm = ""

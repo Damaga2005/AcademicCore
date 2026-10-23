@@ -296,12 +296,14 @@ class JwCrossing:
     detail: str = ""
 
 
-def jw_crossings(loop: TransferFunctionTF) -> tuple:
+def jw_crossings(loop: TransferFunctionTF, *, omega_min=None,
+                 omega_max=None) -> tuple:
     """jw-axis crossings: phase(L(jw)) = -180 deg via bisection, K = 1/|L|."""
     if not isinstance(loop, TransferFunctionTF):
         raise ControlError(ControlStatus.INVALID, "crossings need a loop TF")
     from academic_core.domain.engineering.control.margins import phase_crossover_bisection
-    found = phase_crossover_bisection(loop)
+    found = phase_crossover_bisection(loop, omega_min=omega_min,
+                                      omega_max=omega_max)
     if not found:
         return ()
     out: list = []

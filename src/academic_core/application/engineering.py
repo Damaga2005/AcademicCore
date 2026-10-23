@@ -234,6 +234,38 @@ class RealimentacionView:
 
 
 @dataclass(frozen=True)
+class EstabilidadView:
+    """El lazo realimentado del 10.8: diagnóstico, márgenes y escalón."""
+
+    estado: str
+    diagnostico: str = ""
+    polos_cerrados: tuple = ()
+    routh_veredicto: str = ""
+    routh_cambios: int | None = None
+    routh_tabla: tuple = ()
+    margen_fase: Decimal | None = None
+    margen_ganancia: Decimal | None = None
+    margen_ganancia_db: Decimal | None = None
+    omega_cruce_ganancia: Decimal | None = None
+    omega_cruce_fase: Decimal | None = None
+    k_critico: Decimal | None = None
+    k_critico_bode: Decimal | None = None
+    rango_k: tuple = ()
+    cruces: tuple = ()
+    asintotas: tuple = ()
+    rupturas: tuple = ()
+    zeta: Decimal | None = None
+    zeta_mf: Decimal | None = None
+    sobreimpulso: Decimal | None = None
+    sobreimpulso_teorico: Decimal | None = None
+    asentamiento: Decimal | None = None
+    verificacion: tuple = ()
+    pasos: tuple = ()
+    convencion: str = ""
+    motivo: str = ""
+
+
+@dataclass(frozen=True)
 class LaserView:
     """Un laser: el umbral, la pendiente y la potencia de salida."""
 
@@ -1259,6 +1291,61 @@ class EngineeringService:
             beta=lazo.beta, t=lazo.t, af=lazo.af, af_ideal=lazo.af_ideal,
             error=lazo.error, sensibilidad=lazo.sensibilidad, rif=lazo.rif,
             rof=lazo.rof, bw_f=lazo.bw_f, pasos=tuple(lazo.pasos),
+            convencion=lazo.convencion)
+
+    # -- CI-9: la estabilidad del lazo (10.8) ----------------------------------
+    def estabilidad(self, k: str, polos: str, ceros: str = "") -> EstabilidadView:
+        """Routh, márgenes, LGR y escalón de `T(s)=K·Π(1+s/ωz)/Π(1+s/ωp)`.
+
+        `k` es la ganancia de continua; `polos` y `ceros` son listas de
+        frecuencias separadas por comas (admiten unidad: `1 kHz, 1 MHz`).
+        """
+        import re
+
+        from academic_core.domain.engineering.circuits.contrato import (
+            EntradaInvalida,
+        )
+        from academic_core.domain.engineering.circuits.estabilidad import (
+            solve_estabilidad,
+        )
+        from academic_core.domain.engineering.units import parse_quantity
+
+        def _lista(texto):
+            texto = (texto or "").strip()
+            if not texto:
+                return ()
+            partes = (re.split(r"[,;]", texto) if ("," in texto or ";" in texto)
+                      else texto.split())
+            return tuple(parse_quantity(parte.strip()).to_base()
+                         for parte in partes if parte.strip())
+
+        try:
+            k_val = parse_quantity(k).to_base()
+            polos_val = _lista(polos)
+            ceros_val = _lista(ceros)
+            lazo = solve_estabilidad(k_val, polos_val, ceros_val)
+        except (EntradaInvalida, ValueError) as exc:
+            return EstabilidadView("INVALID_INPUT", motivo=str(exc))
+        except Exception as exc:  # noqa: BLE001 - el motor declara su límite
+            return EstabilidadView("INVALID_INPUT", motivo=str(exc))
+        return EstabilidadView(
+            "SOLVED", diagnostico=lazo.diagnostico,
+            polos_cerrados=lazo.polos_cerrados,
+            routh_veredicto=lazo.routh_veredicto,
+            routh_cambios=lazo.routh_cambios, routh_tabla=lazo.routh_tabla,
+            margen_fase=lazo.margen_fase,
+            margen_ganancia=lazo.margen_ganancia,
+            margen_ganancia_db=lazo.margen_ganancia_db,
+            omega_cruce_ganancia=lazo.omega_cruce_ganancia,
+            omega_cruce_fase=lazo.omega_cruce_fase,
+            k_critico=lazo.k_critico, k_critico_bode=lazo.k_critico_bode,
+            rango_k=lazo.rango_k, cruces=lazo.cruces,
+            asintotas=lazo.asintotas, rupturas=lazo.rupturas,
+            zeta=lazo.zeta, zeta_mf=lazo.zeta_mf,
+            sobreimpulso=lazo.sobreimpulso,
+            sobreimpulso_teorico=lazo.sobreimpulso_teorico,
+            asentamiento=lazo.asentamiento,
+            verificacion=lazo.verificacion, pasos=tuple(lazo.pasos),
             convencion=lazo.convencion)
 
     # -- CI-9: el laser de semiconductor (9.7) --------------------------------

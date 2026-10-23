@@ -175,6 +175,11 @@ class EngineeringPanel(QWidget):
             "La realimentación negativa por bloques: la topología, T, Af "
             "frente a 1/β con su error, las impedancias y el ancho de banda "
             "(§10.7)")
+        self.btn_estabilidad = QPushButton("Estabilidad…")
+        self.btn_estabilidad.setToolTip(
+            "La estabilidad del lazo: Routh de 1+T, rango y K crítica, "
+            "márgenes de fase y ganancia, LGR y escalón con su sobreimpulso "
+            "(§10.8)")
         self.btn_etapa = QPushButton("Etapa…")
         self.btn_etapa.setToolTip("La respuesta en frecuencia de la etapa con "
                                   "transistores: ganancia, fase y parámetros "
@@ -208,6 +213,7 @@ class EngineeringPanel(QWidget):
                   self.btn_etapa, self.btn_conmutacion,
                   self.btn_conmutacion_bjt, self.btn_heterounion,
                   self.btn_realimentacion,
+                  self.btn_estabilidad,
                   self.btn_led, self.btn_fotodetector,
                   self.btn_celula_solar, self.btn_laser,
                   self.btn_import_spice, self.btn_oracle):
@@ -400,6 +406,7 @@ class EngineeringPanel(QWidget):
         self.btn_conmutacion.clicked.connect(self._conmutacion)
         self.btn_conmutacion_bjt.clicked.connect(self._conmutacion_bjt)
         self.btn_realimentacion.clicked.connect(self._realimentacion)
+        self.btn_estabilidad.clicked.connect(self._estabilidad)
         self.btn_heterounion.clicked.connect(self._heterounion)
         self.btn_led.clicked.connect(self._led)
         self.btn_fotodetector.clicked.connect(self._fotodetector)
@@ -1211,6 +1218,40 @@ class EngineeringPanel(QWidget):
                 self.body.addWidget(self.panel)
 
         claves = ("a", "beta", "mezcla", "muestreo", "ri", "ro", "bw")
+        valores = tuple(str(datos[clave]) for clave in claves)
+        _Panel(self, self.eng, valores).exec()
+
+    def _estabilidad(self) -> None:
+        """La estabilidad del lazo: Routh, márgenes, LGR y escalón."""
+        from academic_core.ui.dialogs import DialogFrame, prompt_form
+        from academic_core.ui.estabilidad import EstabilidadPanel
+
+        datos = prompt_form(
+            self, "Estabilidad del lazo",
+            [("k", "Ganancia de continua K", "1000", "text"),
+             ("polos", "Polos (Hz, separados por comas)", "1 kHz, 1 MHz",
+              "text"),
+             ("ceros", "Ceros (Hz, separados por comas; vacío = no)", "",
+              "text")],
+            context="La estabilidad del lazo T(s) = K·Π(1+s/ωz)/Π(1+s/ωp): "
+                    "Routh de 1+T, rango y K crítica, márgenes de fase y "
+                    "ganancia, LGR y escalón con su sobreimpulso (§10.8).",
+            primary="Calcular")
+        if datos is None:
+            return
+
+        class _Panel(DialogFrame):
+            def __init__(self, parent, servicio, valores):
+                super().__init__(
+                    parent, "Estabilidad del lazo",
+                    context="El diagnóstico, Routh, los márgenes, el LGR y el "
+                            "escalón del lazo realimentado (§10.8).",
+                    primary="Cerrar", secondary=None, min_width=860)
+                self.panel = EstabilidadPanel()
+                self.panel.fijar(servicio.estabilidad(*valores))
+                self.body.addWidget(self.panel)
+
+        claves = ("k", "polos", "ceros")
         valores = tuple(str(datos[clave]) for clave in claves)
         _Panel(self, self.eng, valores).exec()
 
