@@ -339,6 +339,42 @@ class OsciladorView:
 
 
 @dataclass(frozen=True)
+class VerificacionOsciladorView:
+    """Transitorio, FFT y Monte Carlo de un oscilador del 10.10."""
+
+    estado: str
+    tipo: str = ""
+    f_formula: Decimal | None = None
+    f_cruces: Decimal | None = None
+    f_fft: Decimal | None = None
+    error_cruces: Decimal | None = None
+    error_fft: Decimal | None = None
+    thd_fft: Decimal | None = None
+    thd_teorica: Decimal | None = None
+    armonicos_fft: tuple = ()
+    pulso: Decimal | None = None
+    mc_nominal: Decimal | None = None
+    mc_media: Decimal | None = None
+    mc_desviacion: Decimal | None = None
+    mc_minimo: Decimal | None = None
+    mc_maximo: Decimal | None = None
+    mc_dentro_5: Decimal | None = None
+    mc_histograma: tuple = ()
+    mc_muestras: int = 0
+    mc_semilla: int = 0
+    mc_tolerancia: Decimal | None = None
+    filas: tuple = ()
+    verificacion: tuple = ()
+    pasos: tuple = ()
+    convencion: str = ""
+    motivo: str = ""
+
+    @property
+    def magnitudes(self) -> dict:
+        return {fila[0]: fila[1] for fila in self.filas}
+
+
+@dataclass(frozen=True)
 class LaserView:
     """Un laser: el umbral, la pendiente y la potencia de salida."""
 
@@ -1596,7 +1632,7 @@ class EngineeringService:
             convencion=filtro.convencion)
 
     # -- CI-9: osciladores y temporizadores (10.10) --------------------------
-    def oscilador(self, tipo: str, **campos: str) -> OsciladorView:
+    def _oscilador_dominio(self, tipo: str, **campos: str):
         """Disena un oscilador o temporizador del 10.10.
 
         `tipo` es `wien`, `cuadratura`, `desfase_rc`, `colpitts`, `hartley`,
@@ -1712,12 +1748,19 @@ class EngineeringService:
                     _q(campos.get("r"), "10 kohm"),
                     _q(campos.get("c"), "10 uF"))
             else:
-                return OsciladorView(
-                    "INVALID_INPUT",
-                    motivo=f"tipo de oscilador desconocido: {tipo!r}")
+                raise EntradaInvalida(
+                    f"tipo de oscilador desconocido: {tipo!r}")
         except (EntradaInvalida, ValueError, KeyError, TypeError) as exc:
-            return OsciladorView("INVALID_INPUT", motivo=str(exc))
+            raise EntradaInvalida(str(exc)) from exc
         except Exception as exc:  # noqa: BLE001 - la unidad se explica
+            raise EntradaInvalida(str(exc)) from exc
+        return osc
+
+    def oscilador(self, tipo: str, **campos: str) -> OsciladorView:
+        """Disena un oscilador o temporizador del 10.10."""
+        try:
+            osc = self._oscilador_dominio(tipo, **campos)
+        except Exception as exc:  # noqa: BLE001
             return OsciladorView("INVALID_INPUT", motivo=str(exc))
         return OsciladorView(
             "SOLVED", tipo=osc.tipo, f0=osc.f0, periodo=osc.periodo,
@@ -1728,6 +1771,72 @@ class EngineeringService:
             verificacion=osc.verificacion, pasos=tuple(osc.pasos),
             convencion=osc.convencion, armonicos=osc.armonicos,
             thd=osc.thd, motivo=osc.motivo)
+
+    def verifica_oscilador(self, tipo: str,
+                           **campos: str) -> VerificacionOsciladorView:
+        """Verifica un oscilador por transitorio, FFT y Monte Carlo (10.10)."""
+        from academic_core.domain.engineering.circuits.osciladores_verificacion import (
+            verifica_oscilador as _verifica,
+        )
+        try:
+            muestras = int(campos.pop("muestras", 256) or 256)
+            ciclos = int(campos.pop("ciclos", 10) or 10)
+            semilla = int(campos.pop("semilla", 20261023) or 20261023)
+            mc_muestras = int(campos.pop("mc_muestras", 200) or 200)
+            tolerancia = Decimal(
+                str(campos.pop("tolerancia", "0.05") or "0.05").replace(",", "."))
+            osc = self._oscilador_dominio(tipo, **campos)
+            ver = _verifica(
+                osc, muestras=muestras, ciclos=ciclos,
+                tolerancia=tolerancia, semilla=semilla,
+                mc_muestras=mc_muestras)
+        except Exception as exc:  # noqa: BLE001
+            return VerificacionOsciladorView("INVALID_INPUT", motivo=str(exc))
+        filas = [("f fórmula", str(ver.f_formula))]
+        if ver.f_cruces is not None:
+            filas.append(("f por cruces", str(ver.f_cruces)))
+        if ver.f_fft is not None:
+            filas.append(("f por FFT", str(ver.f_fft)))
+        if ver.error_cruces is not None:
+            filas.append(("error de cruces", f"{ver.error_cruces * Decimal(100)} %"))
+        if ver.thd_fft is not None:
+            filas.append(("THD FFT", f"{ver.thd_fft * Decimal(100)} %"))
+        if ver.thd_teorica is not None:
+            filas.append(("THD teórica", f"{ver.thd_teorica * Decimal(100)} %"))
+        if ver.pulso is not None:
+            filas.append(("anchura del pulso", f"{ver.pulso} s"))
+        for k, amplitud in ver.armonicos_fft:
+            filas.append((f"armónico {k}", f"{amplitud * Decimal(100)} %"))
+        mc = ver.montecarlo
+        if mc is not None:
+            filas.extend([
+                ("MC media", str(mc.media)),
+                ("MC desviación", str(mc.desviacion)),
+                ("MC mínimo", str(mc.minimo)),
+                ("MC máximo", str(mc.maximo)),
+                ("MC dentro del 5 %", f"{mc.dentro_5 * Decimal(100)} %"),
+                ("MC muestras", str(mc.muestras)),
+                ("MC semilla", str(mc.semilla)),
+            ])
+        return VerificacionOsciladorView(
+            "SOLVED", tipo=ver.tipo, f_formula=ver.f_formula,
+            f_cruces=ver.f_cruces, f_fft=ver.f_fft,
+            error_cruces=ver.error_cruces, error_fft=ver.error_fft,
+            thd_fft=ver.thd_fft, thd_teorica=ver.thd_teorica,
+            armonicos_fft=ver.armonicos_fft, pulso=ver.pulso,
+            mc_nominal=mc.nominal if mc is not None else None,
+            mc_media=mc.media if mc is not None else None,
+            mc_desviacion=mc.desviacion if mc is not None else None,
+            mc_minimo=mc.minimo if mc is not None else None,
+            mc_maximo=mc.maximo if mc is not None else None,
+            mc_dentro_5=mc.dentro_5 if mc is not None else None,
+            mc_histograma=mc.histograma if mc is not None else (),
+            mc_muestras=mc.muestras if mc is not None else 0,
+            mc_semilla=mc.semilla if mc is not None else 0,
+            mc_tolerancia=mc.tolerancia if mc is not None else None,
+            filas=tuple(filas), verificacion=ver.verificacion,
+            pasos=ver.pasos, convencion=ver.convencion,
+            motivo=ver.motivo)
 
     # -- CI-9: el laser de semiconductor (9.7) --------------------------------
     def laser(self, n: str, L_um: str, m: str, r1: str, r2: str,

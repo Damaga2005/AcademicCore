@@ -88,6 +88,8 @@ class Oscilador:
     convencion: str = ""
     armonicos: tuple = ()
     thd: Decimal | None = None
+    #: función de transferencia de lazo, solo en Wien/cuadratura/desfase RC
+    lazo: object = None
     motivo: str = ""
 
     @property
@@ -253,7 +255,7 @@ def disena_wien(r, c, rg, rf=None, *, traza: Traza | None = None) -> Oscilador:
     _traza(traza, pasos)
     return Oscilador(
         tipo="wien", f0=f0, periodo=periodo, ganancia_minima=av_min,
-        ganancia=av, margen=margen, componentes=(
+        ganancia=av, margen=margen, lazo=tf, componentes=(
             ("R1", rd, "ohm"), ("R2", rd, "ohm"),
             ("C1", cd, "F"), ("C2", cd, "F"),
             ("Rg", rgd, "ohm"), ("Rf", rfd, "ohm")),
@@ -319,7 +321,7 @@ def disena_cuadratura(r, c, av=None, *,
     _traza(traza, pasos)
     return Oscilador(
         tipo="cuadratura", f0=f0, periodo=periodo, ganancia_minima=_UNO,
-        ganancia=avd, margen=margen, componentes=(
+        ganancia=avd, margen=margen, lazo=tf, componentes=(
             ("R1", rd, "ohm"), ("R2", rd, "ohm"),
             ("C1", cd, "F"), ("C2", cd, "F"),
             ("Av", avd, "")),
@@ -393,7 +395,7 @@ def disena_desfase_rc(r, c, av=None, *,
     _traza(traza, pasos)
     return Oscilador(
         tipo="desfase_rc", f0=f0, periodo=periodo, ganancia_minima=av_min,
-        ganancia=avd, margen=margen, componentes=(
+        ganancia=avd, margen=margen, lazo=tf, componentes=(
             ("R1", rd, "ohm"), ("R2", rd, "ohm"), ("R3", rd, "ohm"),
             ("C1", cd, "F"), ("C2", cd, "F"), ("C3", cd, "F")),
         filas=filas, verificacion=verificacion, pasos=pasos,

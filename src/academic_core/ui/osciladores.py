@@ -40,10 +40,41 @@ class OsciladorPanel(QWidget):
         self.armonicos.horizontalHeader().setSectionResizeMode(
             QHeaderView.ResizeMode.Stretch)
 
+        self.verif_tabla = QTableWidget(0, 2)
+        self.verif_tabla.setHorizontalHeaderLabels(["Magnitud", "Valor"])
+        self.verif_tabla.setAccessibleName("Oscilador: verificación temporal")
+        self.verif_tabla.setEditTriggers(
+            QAbstractItemView.EditTrigger.NoEditTriggers)
+        self.verif_tabla.verticalHeader().hide()
+        self.verif_tabla.horizontalHeader().setSectionResizeMode(
+            QHeaderView.ResizeMode.Stretch)
+
+        self.chequeos = QTableWidget(0, 3)
+        self.chequeos.setHorizontalHeaderLabels(
+            ["Prueba", "¿Cumple?", "Detalle"])
+        self.chequeos.setAccessibleName("Oscilador: chequeos")
+        self.chequeos.setEditTriggers(
+            QAbstractItemView.EditTrigger.NoEditTriggers)
+        self.chequeos.verticalHeader().hide()
+        self.chequeos.horizontalHeader().setSectionResizeMode(
+            QHeaderView.ResizeMode.Stretch)
+
+        self.mc_tabla = QTableWidget(0, 2)
+        self.mc_tabla.setHorizontalHeaderLabels(["Centro del bin", "Cuentas"])
+        self.mc_tabla.setAccessibleName("Oscilador: histograma Monte Carlo")
+        self.mc_tabla.setEditTriggers(
+            QAbstractItemView.EditTrigger.NoEditTriggers)
+        self.mc_tabla.verticalHeader().hide()
+        self.mc_tabla.horizontalHeader().setSectionResizeMode(
+            QHeaderView.ResizeMode.Stretch)
+
         self.pestanas = QTabWidget()
         self.pestanas.setAccessibleName("Oscilador")
         self.pestanas.addTab(self.tabla, "Diseño")
         self.pestanas.addTab(self.armonicos, "Armónicos")
+        self.pestanas.addTab(self.verif_tabla, "Verificación")
+        self.pestanas.addTab(self.chequeos, "Chequeos")
+        self.pestanas.addTab(self.mc_tabla, "Monte Carlo")
 
         self.verificacion = QLabel("")
         self.verificacion.setWordWrap(True)
@@ -62,6 +93,9 @@ class OsciladorPanel(QWidget):
         if getattr(vista, "estado", "SOLVED") != "SOLVED":
             self.tabla.setRowCount(0)
             self.armonicos.setRowCount(0)
+            self.verif_tabla.setRowCount(0)
+            self.chequeos.setRowCount(0)
+            self.mc_tabla.setRowCount(0)
             self.verificacion.setText("")
             self.etiqueta.setText(getattr(vista, "motivo", "") or
                                   "no se pudo diseñar el oscilador")
@@ -93,3 +127,43 @@ class OsciladorPanel(QWidget):
             getattr(vista, "convencion", "") or
             "el oscilador se diseña con su fórmula y, si tiene función de "
             "transferencia de lazo, se contrasta con el motor de control")
+
+    def fijar_verificacion(self, vista) -> None:
+        """Pinta el transitorio, la FFT, los chequeos y el Monte Carlo."""
+        self.verif_tabla.setRowCount(0)
+        self.chequeos.setRowCount(0)
+        self.mc_tabla.setRowCount(0)
+        if getattr(vista, "estado", "SOLVED") != "SOLVED":
+            self.verificacion.setText(getattr(vista, "motivo", "") or
+                                      "no se pudo verificar el oscilador")
+            return
+        filas = getattr(vista, "filas", ())
+        self.verif_tabla.setRowCount(len(filas))
+        for indice, (nombre, valor) in enumerate(filas):
+            self.verif_tabla.setItem(indice, 0, QTableWidgetItem(str(nombre)))
+            self.verif_tabla.setItem(indice, 1, QTableWidgetItem(str(valor)))
+
+        chequeos = getattr(vista, "verificacion", ())
+        self.chequeos.setRowCount(len(chequeos))
+        for indice, (nombre, ok, detalle) in enumerate(chequeos):
+            self.chequeos.setItem(indice, 0, QTableWidgetItem(str(nombre)))
+            self.chequeos.setItem(indice, 1,
+                                  QTableWidgetItem("sí" if ok else "no"))
+            self.chequeos.setItem(indice, 2, QTableWidgetItem(str(detalle)))
+
+        histograma = getattr(vista, "mc_histograma", ())
+        self.mc_tabla.setRowCount(len(histograma))
+        for indice, (centro, cuentas) in enumerate(histograma):
+            self.mc_tabla.setItem(indice, 0, QTableWidgetItem(str(centro)))
+            self.mc_tabla.setItem(indice, 1, QTableWidgetItem(str(cuentas)))
+
+        lineas = []
+        for nombre, ok, detalle in chequeos:
+            lineas.append(f"{'sí' if ok else 'no'} {nombre}: {detalle}")
+        if getattr(vista, "motivo", ""):
+            lineas.append(vista.motivo)
+        self.verificacion.setText("\n".join(lineas))
+        self.etiqueta.setText(
+            getattr(vista, "convencion", "") or
+            "la verificación usa un segundo camino: control.response, "
+            "dsp.fft y Monte Carlo sembrado")

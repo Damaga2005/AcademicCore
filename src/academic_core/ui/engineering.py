@@ -1515,6 +1515,8 @@ class EngineeringPanel(QWidget):
                     primary="Cerrar", secondary=None, min_width=900)
                 self.panel = OsciladorPanel()
                 self.panel.fijar(servicio.oscilador(tipo, **valores))
+                self.panel.fijar_verificacion(
+                    servicio.verifica_oscilador(tipo, **valores))
                 self.body.addWidget(self.panel)
 
         _Panel(self, self.eng, tipo, dict(datos)).exec()
