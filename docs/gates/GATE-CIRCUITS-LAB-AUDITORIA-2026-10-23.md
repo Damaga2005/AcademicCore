@@ -47,6 +47,23 @@ encontró, qué se ha corregido, con qué pruebas, y qué sigue sin probar.
 Los recuentos son de pruebas **recogidas** por pytest (con la parametrización),
 no de funciones `def test_`.
 
+### 2.1 Segunda tanda (tras A12–A19)
+
+Entorno: Linux, `requirements-lock.txt` + `requirements-test-oracles.txt`;
+ngspice 42 de Debian instalado y ngspice 47 compilado desde el código fuente
+oficial para las pruebas que exigen esa versión.
+
+| Comando | Resultado |
+|---|---|
+| Python 3.13, en el repositorio (árbol git limpio): `python -m pytest -m "not external" -n 4` | **12 985 pasan, 0 fallos**, 37 saltadas, 1 xfail |
+| Python 3.12.3, misma orden (copia exportada) | 12 980 pasan, 5 fallos: 4 del Monte Carlo con ngspice real (corregidos después, ver el commit de `test_f7b6`) y `test_n110_git_clean_certified` (la copia no es un repositorio). Esos cinco, vueltos a ejecutar con 3.12 en el repositorio: pasan |
+| `python -m pytest -m external` con ngspice 47 | 17 pasan, 2 saltadas (`tasklist` es de Windows; Stirling necesita java+docker) |
+| `python -m pytest -m external` con ngspice 42 | 14 pasan, 3 fallan: `test_f7a_runtime` (2) y `test_f7b1_simulation` (1) exigen exactamente ngspice 47 por diseño |
+| `tests/test_mathlab*.py` | 5409 pasan, 9 saltadas |
+
+Las 37 saltadas de la suite normal (frente a 141 antes) bajan porque con
+ngspice instalado se ejecutan las pruebas que lo detectan.
+
 ## 3. Comprobaciones independientes de la auditoría (no son pruebas del repo)
 
 - **Filtros** (`circuits/filtros.py`): orden, atenuación en `fp` y en `fs`

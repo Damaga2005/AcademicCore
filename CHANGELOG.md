@@ -1,5 +1,14 @@
 # Changelog
 
+## 2026-10-23 - Circuits: lo que quedaba de la auditoría
+
+- **MathLab**: 41 pruebas fallaban en `main` porque `a4eab79` pisó lo que añadieron los PR #3 y #4; fusión a tres bandas y llamadas a `gram_schmidt` por nombre (5409 pruebas de MathLab en verde).
+- **Trazador de curvas** (§8.10): I-V del diodo y familias `Ic-Vce` e `Id-Vds` con límite de potencia, contrastadas con `mpmath` (`circuits/trazador.py`, `ui/trazador.py`).
+- **Parámetros S** (§17.5): módulo, fase y polar, con segundo camino por Z o Y (`circuits/parametros_s.py`, `ui/sparams.py`).
+- **ngspice real** (42 y 47): el oráculo invertía I, G y F (el contraste decía `differs` en circuitos correctos) y no admitía no lineales; corregido, con `tests/test_circuits_ngspice_real.py`. Dos pruebas ajenas a circuitos que solo corren con ngspice tenían una ruta fija de Windows y redes con `.print dc` sin `.dc`.
+- **Gates**: marcas ✓ decorativas fuera de la prosa; CI-7 cerrada con la ola 14 (`GATE-CIRCUITS-LAB-CI7-14.md`).
+- Suite completa en local sin fallos con Python 3.13 y 3.12. CI no se ha ejecutado. La rama `claude/circuits-ci1-ci2-olas` no se ha podido borrar desde la sesión.
+
 ## 2026-10-23 - Circuits: auditoría de la rama y arreglos
 
 - **Fusión de `main`** (conflictos de texto en `CHANGELOG.md` y `tests/test_circuits_auditoria.py`).
