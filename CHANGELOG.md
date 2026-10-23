@@ -9,7 +9,7 @@
 - **Rendimiento**: las raíces del denominador se buscan sobre el polinomio en `s/ωref`; un paso banda de prototipo 12 pasa de 30,9 s a 1,55 s (medido en local).
 - **Servicio y UI**: `EngineeringService.filtro(..., respuesta=, fp2=, fs2=)`; el diálogo «Filtros…» pregunta la respuesta y los bordes.
 - **Pendiente y declarado**: rechazo de banda, paso todo, Chebyshev II, elíptico, biquad de estado, OTA/GIC/SC, series E, sensibilidad y la GBW dentro del circuito. CI-9.9 **no** se cierra (`docs/gates/GATE-CIRCUITS-LAB-CI9-16.md`).
-- **Pruebas**: `tests/test_circuits_ci9_filtros_pa_pb.py` 34 nuevas; con la ola 13, 49 pasan. `tests/ -k circuits` (sin `external`): 1699 pasan, 1 saltada. Una prueba de la ola 13 que dependía del orden de `xdist` (sin `QApplication`) pide ahora `qtbot`.
+- **Pruebas**: `tests/test_circuits_ci9_filtros_pa_pb.py` 34 nuevas; con la ola 13, 49 pasan. `tests/ -k circuits` (sin `external`): 1699 pasan, 1 saltada. Una prueba de la ola 13 que dependía del orden de `xdist` (sin `QApplication`) pide ahora `qtbot`. Suite completa en local (Linux, Python 3.13, sin ngspice): 13 141 pasan, 0 fallos, 139 saltadas, 1 xfail. Las `external` y CI no se han ejecutado.
 
 ## 2026-10-23 - MathLab y Física: PR #7, #8 y #10 en main; gate de MathLab reejecutado
 

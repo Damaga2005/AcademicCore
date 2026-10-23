@@ -119,7 +119,7 @@ circuito con el seguidor implícito.
 | `python -m pytest tests/test_circuits_ci9_filtros_pa_pb.py tests/test_circuits_ci9_filtros.py -n 4` | 49 pasan (34 + 15), dos ejecuciones |
 | `python -m pytest -o addopts="" tests/ -k circuits -m "not external" -n 4` | 1699 pasan, 1 saltada |
 | `python -m pytest -o addopts="" tests/test_circuits*.py --collect-only -q` | 1560 recogidas (93 ficheros; 5 son `external`) |
-| Suite completa `-m "not external"` | ver §6.1 |
+| `python -m pytest -o addopts="" -m "not external" -n 4` (suite completa) | 13 141 pasan, 0 fallos, 139 saltadas, 1 xfail (17 min) |
 
 `tests/test_circuits_ci9_filtros.py::test_el_panel_de_ingenieria_ofrece_el_boton`
 podía tumbar el proceso de `xdist` si le tocaba un trabajador sin
@@ -127,8 +127,11 @@ podía tumbar el proceso de `xdist` si le tocaba un trabajador sin
 
 ### 6.1 Suite completa
 
-Se rellena con el resultado observado en esta sesión (ver el CHANGELOG del
-2026-10-23, ola 16). CI no se ha ejecutado.
+13 141 pasan y ningún fallo. Las 139 saltadas son, sobre todo, pruebas que
+necesitan ngspice, que no está instalado en este entorno (en la auditoría,
+con ngspice, eran 37); por eso esta ejecución **no** cubre el contraste con
+ngspice real. Las pruebas `external` no se han ejecutado. CI no se ha
+ejecutado.
 
 ## 7. Lo que esta puerta no prueba
 
