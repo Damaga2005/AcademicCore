@@ -6383,6 +6383,11 @@ def _vectorial_calc(peticion: C.Peticion) -> C.Resultado:
                           avisos=(("rot F = 0 con F singular: el potencial solo vale en "
                                    "regiones simplemente conexas que eviten la singularidad",)
                                   if local else ()))
+    elif calculo in ("potencial_vectorial", "vector_potencial"):
+        G = VE.potencial_vectorial(dato("campo"), trace)
+        texto = "(" + ", ".join(mx.text(c) for c in G) + ")"
+        sello = V.Seal(V.VERIFIED, "∇ × G = F comprobado", texto)
+        return _finalizar(peticion, trace, "G = " + texto, aproximado=None, sello=sello)
     elif calculo in ("rotacional", "divergencia"):
         r = (VE.rotacional(dato("campo"), trace) if calculo == "rotacional"
              else [VE.divergencia(dato("campo"), trace)])

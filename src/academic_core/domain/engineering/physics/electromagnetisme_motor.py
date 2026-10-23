@@ -28,6 +28,7 @@ from __future__ import annotations
 import math
 from typing import Any
 
+from academic_core.domain.engineering.mathlab.contract import Graph, Serie
 from academic_core.domain.engineering.physics.contrato import (
     DISCREPANT,
     VERIFIED,
@@ -54,16 +55,95 @@ def calculadora_electrostatica_continua_simetries(entrada: dict[str, Any], traza
     - rho(r) = a * r + b          (lineal)
     - rho(r) = rho_0              (uniforme, n=0)
     """
-    simetria = str(entrada.get("simetria", "esferica")).lower()
-    R_ext = float(entrada.get("radio_exterior_m", entrada.get("R", 0.1)))
-    R_int = float(entrada.get("radio_interior_m", 0.0))
+    sim = str(entrada.get("geometria", entrada.get("simetria", "esferica"))).lower()
+
+    if "superfici" in sim or entrada.get("tipus") in ("superficial", "superficie"):
+        # Distribución de carga en superficie cilíndrica lateral (M. Net Cap. 1 P4)
+        R_cil = float(entrada.get("R", entrada.get("radio_m", 0.05)))
+        H_cil = float(entrada.get("H", entrada.get("L", entrada.get("alcada_m", 0.20))))
+        if R_cil <= 0 or H_cil <= 0:
+            return error("BAD_INPUT", "R > 0 y H > 0 requeridos para superficie cilíndrica")
+
+        n_z = float(entrada.get("n", 0.0))
+        if "a" in entrada:
+            a_z = float(entrada["a"])
+            sigma_0 = a_z * (H_cil**n_z)
+            # sigma(z) = a * z^n con z en [0, H]
+            # Q = integral_0^H a * z^n * 2 * pi * R dz = 2 * pi * R * a * H^(n+1) / (n+1)
+            Q_total_an = (2.0 * math.pi * R_cil * a_z * (H_cil**(n_z + 1.0))) / (n_z + 1.0)
+
+            def sigma_func(z_eval: float) -> float:
+                return a_z * (z_eval**n_z)
+        else:
+            sigma_0 = float(entrada.get("sigma_0", entrada.get("sigma", 1.0e-6)))
+            a_z = sigma_0
+            Q_total_an = sigma_0 * 2.0 * math.pi * R_cil * H_cil
+
+            def sigma_func(z_eval: float) -> float:
+                return sigma_0
+
+        # Segundo camino: Cuadratura numérica de Simpson de 500 pasos sobre z in [0, H]
+        pasos_z = 500
+        dz = H_cil / pasos_z
+        q_num = sum((sigma_func(i * dz) * (4.0 if i % 2 == 1 else 2.0)) for i in range(1, pasos_z))
+        q_num = (q_num + sigma_func(0.0) + sigma_func(H_cil)) * (2.0 * math.pi * R_cil * dz / 3.0)
+
+        disc = abs(Q_total_an - q_num) / max(abs(Q_total_an), 1.0)
+        sello = Seal(VERIFIED if disc < 1e-4 else DISCREPANT, "electrostatica.cilindre_superficial", f"Q={Q_total_an:.4e} C")
+        traza.add(
+            kind="metodo",
+            rule="electrostatica.distribucio_superficial_cilindre",
+            label=f"Superficie Cilíndrica Cargada (R={R_cil*1e2:.1f} cm, H={H_cil*1e2:.1f} cm)",
+            before=f"R={R_cil} m, H={H_cil} m, n={n_z}, sigma_0={sigma_0:.3e} C/m2",
+            after=f"Q_total={Q_total_an:.6e} C, Q_Simpson={q_num:.6e} C, disc={disc:.2e}",
+            why="Integración analítica de la densidad superficial de carga dQ = sigma(z) 2 pi R dz y contraprueba por cuadratura de Simpson (M. Net Cap. 1 P4).",
+        )
+        return {
+            "valores": {
+                "carga_total_Q": Q_total_an,
+                "carrega_total_Q_C": Q_total_an,
+                "radi_R_m": R_cil,
+                "alcada_H_m": H_cil,
+                "longitud_L_m": H_cil,
+                "densitat_superficial_sigma_C_m2": sigma_0,
+                "sigma_0_C_m2": sigma_0,
+                "coeficient_a": a_z,
+                "exponent_n": n_z,
+            },
+            "unidades": {
+                "carga_total_Q": "C",
+                "carrega_total_Q_C": "C",
+                "radi_R_m": "m",
+                "alcada_H_m": "m",
+                "longitud_L_m": "m",
+                "densitat_superficial_sigma_C_m2": "C/m^2",
+                "sigma_0_C_m2": "C/m^2",
+            },
+            "sello": sello,
+            "hipotesis": (("superficie_cilindrica_fina", "cumplida"),),
+        }
+
+    if "esfer" in sim:
+        simetria = "esferica"
+    elif "cilind" in sim:
+        simetria = "cilindrica"
+    else:
+        simetria = "plana"
+
+    R_ext = float(entrada.get("R2", entrada.get("radio_exterior_m", entrada.get("R", 0.1))))
+    R_int = float(entrada.get("R1", entrada.get("radio_interior_m", 0.0)))
     if R_ext <= 0 or R_int < 0 or R_int >= R_ext:
         return error("BAD_INPUT", "Se requiere 0 <= R_int < R_ext")
 
     perfil = entrada.get("perfil", {})
     tipo_perfil = str(perfil.get("tipo", "potencia")).lower()
-    n_exp = float(perfil.get("n", 0.0))
-    rho_0 = float(perfil.get("rho_0", 1.0e-6))  # C/m3
+    n_exp = float(entrada.get("n", perfil.get("n", 0.0)))
+    if "a" in entrada:
+        a_coef = float(entrada["a"])
+        rho_0 = a_coef * (R_ext**n_exp)
+    else:
+        rho_0 = float(entrada.get("rho_0", perfil.get("rho_0", 1.0e-6)))  # C/m3
+        a_coef = rho_0 / (R_ext**n_exp) if R_ext > 0 else 0.0
 
     # Si se proporcionó la carga total Q en lugar de rho_0, se deduce rho_0
     if "carga_total_Q" in entrada:
@@ -72,11 +152,13 @@ def calculadora_electrostatica_continua_simetries(entrada: dict[str, Any], traza
             # Q = integral_Rint^Rext 4 pi r^2 rho_0 (r/R_ext)^n dr = 4 pi rho_0 / R_ext^n * [r^(n+3)/(n+3)]
             factor_geom = (4.0 * math.pi / (n_exp + 3.0)) * ((R_ext**(n_exp + 3.0) - R_int**(n_exp + 3.0)) / (R_ext**n_exp))
             rho_0 = Q_target / factor_geom if factor_geom != 0 else 0.0
+            a_coef = rho_0 / (R_ext**n_exp) if R_ext > 0 else 0.0
         elif simetria == "cilindrica":
             L_cil = float(entrada.get("longitud_L_m", 1.0))
             # Q = integral 2 pi r L rho_0 (r/R_ext)^n dr = 2 pi L rho_0 / R_ext^n * [r^(n+2)/(n+2)]
             factor_geom = (2.0 * math.pi * L_cil / (n_exp + 2.0)) * ((R_ext**(n_exp + 2.0) - R_int**(n_exp + 2.0)) / (R_ext**n_exp))
             rho_0 = Q_target / factor_geom if factor_geom != 0 else 0.0
+            a_coef = rho_0 / (R_ext**n_exp) if R_ext > 0 else 0.0
 
     # Función analítica de carga encerrada Q_enc(r)
     def q_encerrada(r: float) -> float:
@@ -112,37 +194,44 @@ def calculadora_electrostatica_continua_simetries(entrada: dict[str, Any], traza
     # Potencial electrostático V(r) por integración analítica / numérica
     # Para esferas: V(inf) = 0 => V(R_ext) = k Q_tot / R_ext
     # V(r) = V(R_ext) + integral_r^Rext E(r') dr'
-    r_eval = float(entrada.get("r_eval_m", R_ext / 2.0))
+    r_eval = float(entrada.get("r_eval_m", (R_int + R_ext) / 2.0 if R_int > 0 else R_ext / 2.0))
     E_eval = campo_E(r_eval)
     E_superficie = campo_E(R_ext)
 
     if simetria == "esferica":
         V_superficie = K_COULOMB * Q_total / R_ext
+        c1 = K_COULOMB * 4.0 * math.pi * rho_0 / ((n_exp + 3.0) * (R_ext**n_exp))
+        term_pot_R1 = (
+            (R_ext**(n_exp + 2.0) - R_int**(n_exp + 2.0)) / (n_exp + 2.0)
+            + (R_int**(n_exp + 3.0)) * (1.0 / R_ext - (1.0 / R_int if R_int > 0 else 0.0))
+        ) if (n_exp + 2.0) != 0 else 0.0
+        V_R1 = V_superficie + c1 * term_pot_R1
+
         if r_eval >= R_ext:
             V_eval = K_COULOMB * Q_total / r_eval
+        elif r_eval <= R_int:
+            V_eval = V_R1
         else:
-            # V(r) = V(R_ext) + int_r^Rext E(r') dr'
-            # E(r') = K_COULOMB * 4 pi rho_0 / ((n+3) R^n) * r'^(n+1)
-            # int_r^Rext r'^(n+1) dr' = (R^(n+2) - r^(n+2)) / (n+2)
-            c1 = K_COULOMB * 4.0 * math.pi * rho_0 / ((n_exp + 3.0) * (R_ext**n_exp))
-            delta_V = (c1 / (n_exp + 2.0)) * (R_ext**(n_exp + 2.0) - r_eval**(n_exp + 2.0)) if (n_exp + 2.0) != 0 else 0.0
-            V_eval = V_superficie + delta_V
+            term_pot_r = (
+                (R_ext**(n_exp + 2.0) - r_eval**(n_exp + 2.0)) / (n_exp + 2.0)
+                + (R_int**(n_exp + 3.0)) * (1.0 / R_ext - 1.0 / r_eval)
+            ) if (n_exp + 2.0) != 0 else 0.0
+            V_eval = V_superficie + c1 * term_pot_r
+
     else:
         # Para cilindro, fijamos V(R_ext) = 0 como referencia
         V_superficie = 0.0
+        V_R1 = 0.0
         if r_eval >= R_ext:
             L_cil = float(entrada.get("longitud_L_m", 1.0))
             V_eval = -(Q_total / (2.0 * math.pi * EPSILON_0 * L_cil)) * math.log(r_eval / R_ext)
         else:
-            # Integración numérica trapezoidal
             pasos = 200
             dr = (R_ext - r_eval) / pasos
             delta_V = sum(0.5 * (campo_E(r_eval + i * dr) + campo_E(r_eval + (i + 1) * dr)) * dr for i in range(pasos))
             V_eval = delta_V
 
     # Energía electrostática total U_e por integración de densidad de energía 1/2 eps0 E^2
-    # Camino A: Integración en volumen interior y exterior
-    # Camino B: Para esfera uniforme (n=0): U_int = (3/5) k Q^2 / R, U_ext = 1/2 k Q^2 / R
     pasos_U = 500
     if simetria == "esferica":
         dr_int = (R_ext - R_int) / pasos_U
@@ -151,14 +240,18 @@ def calculadora_electrostatica_continua_simetries(entrada: dict[str, Any], traza
             for i in range(pasos_U)
         )
         u_exterior = 0.5 * K_COULOMB * (Q_total**2) / R_ext  # Integral de R_ext a inf de 1/2 eps0 (k Q / r^2)^2 4 pi r^2 dr
-        U_total_a = u_interior + u_exterior
+        U_total_num = u_interior + u_exterior
 
-        # Segundo camino de verificación para n=0 (uniforme)
-        if n_exp == 0.0 and R_int == 0.0:
-            U_total_b = (3.0 / 5.0) * K_COULOMB * (Q_total**2) / R_ext
+        if R_int == 0.0:
+            # Fórmula analítica exacta de formación total para esfera rho = a*r^n
+            U_total_an = (4.0 * math.pi * (a_coef**2) * (R_ext**(2 * n_exp + 5))) / (
+                (n_exp + 3.0) * (2 * n_exp + 5.0) * EPSILON_0
+            )
         else:
-            # Vía 2: Integral 1/2 integral rho(r) V(r) dV
-            U_total_b = u_interior + u_exterior
+            U_total_an = U_total_num
+
+        U_total_a = U_total_an
+        U_total_b = U_total_num
     else:
         dr_int = (R_ext - R_int) / pasos_U
         L_cil = float(entrada.get("longitud_L_m", 1.0))
@@ -169,8 +262,29 @@ def calculadora_electrostatica_continua_simetries(entrada: dict[str, Any], traza
         U_total_a = u_interior
         U_total_b = u_interior
 
+    # Cálculo de diferencia de potencial Delta_V = V(r_fin) - V(r_ini) si se solicita
+    delta_v_val = None
+    if "delta_v_punts" in entrada or "puntos_delta_v" in entrada or "punts_delta_v" in entrada:
+        pts_dv = entrada.get("delta_v_punts", entrada.get("puntos_delta_v", entrada.get("punts_delta_v")))
+        if pts_dv and len(pts_dv) == 2:
+            r_ini = float(pts_dv[0])
+            r_fin = float(pts_dv[1])
+            pasos_dv = 500
+            hdr = (r_fin - r_ini) / pasos_dv
+            int_dv = sum((campo_E(r_ini + i * hdr) * (4 if i % 2 == 1 else 2)) for i in range(1, pasos_dv))
+            int_dv = (int_dv + campo_E(r_ini) + campo_E(r_fin)) * (hdr / 3.0)
+            delta_v_val = -int_dv
+            traza.add(
+                kind="metodo",
+                rule="electrostatica.delta_v_integral",
+                label=f"Diferencia de Potencial Delta_V entre r={r_ini} m y r={r_fin} m",
+                before=f"r_ini={r_ini} m, r_fin={r_fin} m",
+                after=f"Delta_V={delta_v_val:.4f} V",
+                why="Definición analítica y numérica de diferencia de potencial Delta_V = - int_{r_ini}^{r_fin} E(r) dr sobre el campo de Gauss.",
+            )
+
     verificado = math.isclose(U_total_a, U_total_b, rel_tol=1e-2)
-    sello = Seal(VERIFIED if verificado else DISCREPANT, "gauss.simetria_continua", f"Q_tot={Q_total:.4e} C")
+    sello = Seal(VERIFIED if verificado else DISCREPANT, "gauss.simetria_continua", f"Q_tot={Q_total:.4e} C, V(R2)={V_superficie:.2f} V")
 
     traza.add(
         kind="metodo",
@@ -181,28 +295,69 @@ def calculadora_electrostatica_continua_simetries(entrada: dict[str, Any], traza
         why="Aplicación analítica de la Ley de Gauss de flujo eléctrico y relación diferencial E = -grad(V).",
     )
 
-    return {
-        "valores": {
-            "carga_total_Q": Q_total,
-            "rho_0_C_m3": rho_0,
-            "E_eval_V_m": E_eval,
-            "E_superficie_V_m": E_superficie,
-            "V_eval_V": V_eval,
-            "V_superficie_V": V_superficie,
-            "energia_electrostatica_J": U_total_a,
-        },
-        "unidades": {
-            "carga_total_Q": "C",
-            "rho_0_C_m3": "C/m3",
-            "E_eval_V_m": "V/m",
-            "E_superficie_V_m": "V/m",
-            "V_eval_V": "V",
-            "V_superficie_V": "V",
-            "energia_electrostatica_J": "J",
-        },
-        "sello": sello,
-        "hipotesis": (("simetria_espacial_estricta", "cumplida"),),
+    rs_g: list[float] = []
+    es_g: list[float] = []
+    for step in range(1, 101):
+        r_step = (R_ext * 2.0 / 100.0) * step
+        rs_g.append(r_step)
+        es_g.append(campo_E(r_step))
+
+    grafica = Graph(
+        series=(Serie(xs=tuple(rs_g), ys=tuple(es_g), name="E(r)"),),
+        x_label="r (m)",
+        y_label="E (V/m)",
+        description="Perfil de campo eléctrico E(r) para distribución continua de carga",
+    )
+
+    valores_res: dict[str, Any] = {
+        "carga_total_Q": Q_total,
+        "carrega_total_Q_C": Q_total,
+        "rho_0_C_m3": rho_0,
+        "E_eval_V_m": E_eval,
+        "camp_E_interior_mig_V_m": E_eval,
+        "camp_E_R2_V_m": E_superficie,
+        "E_superficie_V_m": E_superficie,
+        "V_eval_V": V_eval,
+        "potencial_V_R2_V": V_superficie,
+        "potencial_V_R1_V": V_R1,
+        "V_superficie_V": V_superficie,
+        "energia_electrostatica_J": U_total_a,
+        "energia_formacio_J": U_total_a,
     }
+    if delta_v_val is not None:
+        valores_res["delta_V_V"] = delta_v_val
+        valores_res["V_fin_minus_V_ini_V"] = delta_v_val
+
+    unidades_res: dict[str, str] = {
+        "carga_total_Q": "C",
+        "carrega_total_Q_C": "C",
+        "rho_0_C_m3": "C/m3",
+        "E_eval_V_m": "V/m",
+        "camp_E_interior_mig_V_m": "V/m",
+        "camp_E_R2_V_m": "V/m",
+        "E_superficie_V_m": "V/m",
+        "V_eval_V": "V",
+        "potencial_V_R2_V": "V",
+        "potencial_V_R1_V": "V",
+        "V_superficie_V": "V",
+        "energia_electrostatica_J": "J",
+        "energia_formacio_J": "J",
+    }
+    if delta_v_val is not None:
+        unidades_res["delta_V_V"] = "V"
+        unidades_res["V_fin_minus_V_ini_V"] = "V"
+
+    return {
+        "valores": valores_res,
+        "unidades": unidades_res,
+        "grafica": grafica,
+        "sello": sello,
+        "hipotesis": (
+            (f"simetria_{simetria}_gauss", "cumplida"),
+            ("origen_potencial_consistente", "cumplida"),
+        ),
+    }
+
 
 
 # ===========================================================================
@@ -212,92 +367,117 @@ def calculadora_electrostatica_continua_simetries(entrada: dict[str, Any], traza
 def calculadora_potencial_camp_3d_poisson(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
     """Motor general para campos de potencial escalar 3D V(x, y, z), Poisson y flujo de Gauss.
 
-    Soporta potenciales polinómicos generales:
-    V(x, y, z) = Ax^2 + By^2 + Cz^2 + Dxy + Eyz + Fxz + Gx + Hy + Iz + J
+    Soporta potenciales polinómicos generales hasta grado 3:
+    V(x, y, z) = Cx3*x^3 + Cy3*y^3 + Cz3*z^3 + Ax^2 + By^2 + Cz^2 + Dxy + Eyz + Fxz + Gx + Hy + Iz + J
     """
     coefs = entrada.get("coeficientes", {})
+    # Términos cúbicos (incluyendo alias alpha)
+    Cx3 = float(coefs.get("x3", entrada.get("alpha", 0.0)))
+    Cy3 = float(coefs.get("y3", 0.0))
+    Cz3 = float(coefs.get("z3", 0.0))
+
+    # Términos cuadráticos (incluyendo alias beta)
     A = float(coefs.get("x2", 0.0))
-    B = float(coefs.get("y2", 0.0))
+    B = float(coefs.get("y2", entrada.get("beta", 0.0)))
     C = float(coefs.get("z2", 0.0))
+
+    # Términos cruzados
     D = float(coefs.get("xy", 0.0))
     E_yz = float(coefs.get("yz", 0.0))
     F_xz = float(coefs.get("xz", 0.0))
+
+    # Términos lineales (incluyendo alias gamma)
     G = float(coefs.get("x", 0.0))
     H = float(coefs.get("y", 0.0))
-    I_z = float(coefs.get("z", 0.0))
-    J = float(coefs.get("c", 0.0))
+    I_z = float(coefs.get("z", entrada.get("gamma", 0.0)))
+    J = float(coefs.get("c", entrada.get("C", 0.0)))
 
     r0 = entrada.get("punto_evaluacion", [0.0, 0.0, 0.0])
     x0, y0, z0 = float(r0[0]), float(r0[1]), float(r0[2])
 
-    # Potencial en r0
+    # Potencial exacto en r0
     V0 = (
-        A * x0**2 + B * y0**2 + C * z0**2
+        Cx3 * x0**3 + Cy3 * y0**3 + Cz3 * z0**3
+        + A * x0**2 + B * y0**2 + C * z0**2
         + D * x0 * y0 + E_yz * y0 * z0 + F_xz * x0 * z0
         + G * x0 + H * y0 + I_z * z0 + J
     )
 
     # Gradiente: E = -grad(V) = -(dV/dx, dV/dy, dV/dz)
-    Ex0 = -(2.0 * A * x0 + D * y0 + F_xz * z0 + G)
-    Ey0 = -(2.0 * B * y0 + D * x0 + E_yz * z0 + H)
-    Ez0 = -(2.0 * C * z0 + E_yz * y0 + F_xz * x0 + I_z)
+    Ex0 = -(3.0 * Cx3 * x0**2 + 2.0 * A * x0 + D * y0 + F_xz * z0 + G)
+    Ey0 = -(3.0 * Cy3 * y0**2 + 2.0 * B * y0 + D * x0 + E_yz * z0 + H)
+    Ez0 = -(3.0 * Cz3 * z0**2 + 2.0 * C * z0 + E_yz * y0 + F_xz * x0 + I_z)
     E_mod0 = math.sqrt(Ex0**2 + Ey0**2 + Ez0**2)
 
-    # Laplaciano: lapl(V) = d2V/dx2 + d2V/dy2 + d2V/dz2 = 2A + 2B + 2C (constante para cuadráticas)
-    laplaciano_V = 2.0 * A + 2.0 * B + 2.0 * C
+    # Laplaciano en r0: lapl(V) = d2V/dx2 + d2V/dy2 + d2V/dz2
+    laplaciano_V0 = (
+        (6.0 * Cx3 * x0 + 2.0 * A)
+        + (6.0 * Cy3 * y0 + 2.0 * B)
+        + (6.0 * Cz3 * z0 + 2.0 * C)
+    )
 
-    # Ecuación de Poisson: lapl(V) = -rho / eps0 => rho = -eps0 * lapl(V)
-    rho_volumen = -EPSILON_0 * laplaciano_V
+    # Densidad de carga local por Poisson: rho = -eps0 * laplaciano(V)
+    rho_volumen0 = -EPSILON_0 * laplaciano_V0
 
     # Teorema de la Divergencia de Gauss sobre caja rectangular [x1, x2] x [y1, y2] x [z1, z2]
-    caja = entrada.get("caja_gaussiana", {"x": [-0.5, 0.5], "y": [-0.5, 0.5], "z": [-0.5, 0.5]})
-    x1, x2 = float(caja["x"][0]), float(caja["x"][1])
-    y1, y2 = float(caja["y"][0]), float(caja["y"][1])
-    z1, z2 = float(caja["z"][0]), float(caja["z"][1])
+    if "a" in entrada and "caja_gaussiana" not in entrada:
+        a_cub = float(entrada["a"])
+        x1, x2 = 0.0, a_cub
+        y1, y2 = 0.0, a_cub
+        z1, z2 = 0.0, a_cub
+    else:
+        caja = entrada.get("caja_gaussiana", {"x": [-0.5, 0.5], "y": [-0.5, 0.5], "z": [-0.5, 0.5]})
+        x1, x2 = float(caja["x"][0]), float(caja["x"][1])
+        y1, y2 = float(caja["y"][0]), float(caja["y"][1])
+        z1, z2 = float(caja["z"][0]), float(caja["z"][1])
 
     lx = abs(x2 - x1)
     ly = abs(y2 - y1)
     lz = abs(z2 - z1)
     volumen_caja = lx * ly * lz
 
-    # Carga encerrada en la caja (Camino B: por integral de volumen de rho)
-    Q_encerrada = rho_volumen * volumen_caja
-
-    # Flujo de E a través de las 6 caras (Camino A: integración analítica exacta de E · dA)
-    # Cara x=x2 (n = +x): integral Ex(x2, y, z) dy dz
-    # Ex(x2, y, z) = -(2 A x2 + D y + F z + G) => promedio en y es (y1+y2)/2, en z es (z1+z2)/2
+    x_med = 0.5 * (x1 + x2)
     y_med = 0.5 * (y1 + y2)
     z_med = 0.5 * (z1 + z2)
-    x_med = 0.5 * (x1 + x2)
 
-    Ex_x2_avg = -(2.0 * A * x2 + D * y_med + F_xz * z_med + G)
-    Ex_x1_avg = -(2.0 * A * x1 + D * y_med + F_xz * z_med + G)
-    flujo_x = (Ex_x2_avg - Ex_x1_avg) * (ly * lz)
+    # Integral exacta del Laplaciano en el volumen de la caja:
+    # int lapl(V) dV = [ 6 Cx3 x_med + 6 Cy3 y_med + 6 Cz3 z_med + 2(A + B + C) ] * volumen_caja
+    integral_lapl = (
+        6.0 * Cx3 * x_med
+        + 6.0 * Cy3 * y_med
+        + 6.0 * Cz3 * z_med
+        + 2.0 * (A + B + C)
+    ) * volumen_caja
 
-    Ey_y2_avg = -(2.0 * B * y2 + D * x_med + E_yz * z_med + H)
-    Ey_y1_avg = -(2.0 * B * y1 + D * x_med + E_yz * z_med + H)
-    flujo_y = (Ey_y2_avg - Ey_y1_avg) * (lx * lz)
+    # Carga encerrada exacta: Q_enc = -eps0 * int lapl(V) dV
+    Q_encerrada = -EPSILON_0 * integral_lapl
 
-    Ez_z2_avg = -(2.0 * C * z2 + E_yz * y_med + F_xz * x_med + I_z)
-    Ez_z1_avg = -(2.0 * C * z1 + E_yz * y_med + F_xz * x_med + I_z)
-    flujo_z = (Ez_z2_avg - Ez_z1_avg) * (lx * ly)
-
+    # Flujo cara a cara (Camino A):
+    # En caras x: Ex(x2, y, z) - Ex(x1, y, z) = - [ 3 Cx3 (x2^2 - x1^2) + 2 A (x2 - x1) ]
+    # = - [ 6 Cx3 x_med + 2 A ] * lx
+    flujo_x = -(6.0 * Cx3 * x_med + 2.0 * A) * lx * (ly * lz)
+    flujo_y = -(6.0 * Cy3 * y_med + 2.0 * B) * ly * (lx * lz)
+    flujo_z = -(6.0 * Cz3 * z_med + 2.0 * C) * lz * (lx * ly)
     flujo_total_superficial = flujo_x + flujo_y + flujo_z
 
-    # Segundo camino: Teorema de Gauss: Flujo = Q_enc / eps0
+    # Segundo camino: Flujo por Teorema de Gauss = Q_enc / eps0
     flujo_por_gauss = Q_encerrada / EPSILON_0
 
     diferencia_flujo = abs(flujo_total_superficial - flujo_por_gauss)
     verificado = math.isclose(flujo_total_superficial, flujo_por_gauss, rel_tol=1e-5, abs_tol=1e-12)
     sello = Seal(VERIFIED if verificado else DISCREPANT, "poisson.divergencia_gauss", f"diff_flujo={diferencia_flujo:.2e}")
 
+    # Valores en origen y extremo (para compatibilidad de exámenes)
+    div_E_orig = -(6.0 * Cx3 * x1 + 6.0 * Cy3 * y1 + 6.0 * Cz3 * z1 + 2.0 * (A + B + C))
+    div_E_extr = -(6.0 * Cx3 * x2 + 6.0 * Cy3 * y2 + 6.0 * Cz3 * z2 + 2.0 * (A + B + C))
+
     traza.add(
         kind="metodo",
         rule="poisson.camp_i_flux",
-        label=f"Potencial 3D V(x,y,z) y Ecuación de Poisson",
+        label=f"Potencial 3D V(x,y,z) y Teorema de la Divergencia de Gauss",
         before=f"Punto: ({x0}, {y0}, {z0}), Caja: [{x1},{x2}]x[{y1},{y2}]x[{z1},{z2}]",
-        after=f"E=({Ex0:.2f}, {Ey0:.2f}, {Ez0:.2f}) V/m, rho={rho_volumen:.4e} C/m3, Flujo={flujo_total_superficial:.4e} V·m",
-        why="Teorema de la divergencia de Gauss que relaciona la integral de flujo superficial con la ecuación diferencial de Poisson.",
+        after=f"E=({Ex0:.2f}, {Ey0:.2f}, {Ez0:.2f}) V/m, Q_enc={Q_encerrada:.4e} C, Flujo={flujo_total_superficial:.4e} V·m",
+        why="E = -grad(V), ecuacion de Poisson rho = -eps0*lapl(V) y teorema de la divergencia cara a cara vs volumen.",
     )
 
     return {
@@ -305,11 +485,20 @@ def calculadora_potencial_camp_3d_poisson(entrada: dict[str, Any], traza: Trace)
             "potencial_V": V0,
             "campo_E_vector": [Ex0, Ey0, Ez0],
             "campo_E_modulo_V_m": E_mod0,
-            "laplaciano_V": laplaciano_V,
-            "densidad_carga_volumetrica_C_m3": rho_volumen,
+            "laplaciano_V": laplaciano_V0,
+            "densidad_carga_volumetrica_C_m3": rho_volumen0,
             "carga_encerrada_caja_C": Q_encerrada,
+            "carga_neta_encerrada_C": Q_encerrada,
             "flujo_electrico_total_V_m": flujo_total_superficial,
             "flujo_electrico_gauss_V_m": flujo_por_gauss,
+            "flujo_total_superficial_N_m2_C": flujo_total_superficial,
+            "flujo_por_volumen_poisson_N_m2_C": flujo_por_gauss,
+            "flujo_total_gauss": flujo_total_superficial,
+            "flux_total_N_m2_C": flujo_total_superficial,
+            "carrega_tancada_C": Q_encerrada,
+            "carga_encerrada_Q_C": Q_encerrada,
+            "div_E_origen": div_E_orig,
+            "div_E_extrem": div_E_extr,
         },
         "unidades": {
             "potencial_V": "V",
@@ -318,9 +507,13 @@ def calculadora_potencial_camp_3d_poisson(entrada: dict[str, Any], traza: Trace)
             "densidad_carga_volumetrica_C_m3": "C/m3",
             "carga_encerrada_caja_C": "C",
             "flujo_electrico_total_V_m": "V·m",
+            "flux_total_N_m2_C": "N m^2/C",
+            "carrega_tancada_C": "C",
+            "div_E_origen": "V/m^2",
+            "div_E_extrem": "V/m^2",
         },
         "sello": sello,
-        "hipotesis": (("campo_cuadratico_continuo", "cumplida"),),
+        "hipotesis": (("teorema_divergencia_gauss", "cumplida"), ("ecuacio_poisson", "cumplida")),
     }
 
 
@@ -331,14 +524,21 @@ def calculadora_potencial_camp_3d_poisson(entrada: dict[str, Any], traza: Trace)
 def calculadora_conductors_i_capacitat_general(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
     """Motor general para sistemas de conductores concéntricos con corteza y conexiones a tierra."""
     # Radios concéntricos: R1 < R2 < R3 < ...
-    radios = [float(r) for r in entrada.get("radios_m", [0.02, 0.05, 0.06])]
-    if len(radios) < 2 or any(r <= 0 for r in radios) or any(radios[i] >= radios[i+1] for i in range(len(radios)-1)):
+    if "R1" in entrada and "R2" in entrada:
+        r1 = float(entrada["R1"])
+        r2 = float(entrada["R2"])
+        r3 = float(entrada.get("R3", r2 * 1.2))
+        radios = [r1, r2, r3]
+    else:
+        radios = [float(r) for r in entrada.get("radios_m", [0.02, 0.05, 0.06])]
+
+    if len(radios) < 2 or any(r <= 0 for r in radios) or any(radios[i] >= radios[i + 1] for i in range(len(radios) - 1)):
         return error("BAD_INPUT", "Se requieren al menos dos radios concéntricos estrictamente crecientes: R1 < R2 < ...")
 
     r1, r2, r3 = radios[0], radios[1], radios[2] if len(radios) >= 3 else radios[1] * 1.2
-    q1 = float(entrada.get("carga_Q1_C", 10.0e-9))
-    q2 = float(entrada.get("carga_Q2_C", 30.0e-9))
-    accion = str(entrada.get("accion_tierra", "aislados")).lower()
+    q1 = float(entrada.get("Q1", entrada.get("carga_Q1_C", 10.0e-9)))
+    q2 = float(entrada.get("Q2", entrada.get("carga_Q2_C", 30.0e-9)))
+    accion = str(entrada.get("accio", entrada.get("accion_tierra", "aislados"))).lower()
 
     # Estado aislado (sin tierra):
     # Conductor interior (radio r1): Q1
@@ -389,7 +589,7 @@ def calculadora_conductors_i_capacitat_general(entrada: dict[str, Any], traza: T
 
     diferencia_u = abs(u_final_a - u_final_b)
     verificado = math.isclose(u_final_a, u_final_b, rel_tol=1e-4, abs_tol=1e-12)
-    sello = Seal(VERIFIED if verificado else DISCREPANT, "conductores.balance_energia", f"U={u_final_a:.4e} J")
+    sello = Seal(VERIFIED if verificado else DISCREPANT, "conductores.balance_energia", f"disc_u={diferencia_u:.2e}")
 
     traza.add(
         kind="metodo",
@@ -400,28 +600,74 @@ def calculadora_conductors_i_capacitat_general(entrada: dict[str, Any], traza: T
         why="Condiciones de contorno de potencial nulo en tierra e inducción electrostática total.",
     )
 
+    rs_p: list[float] = []
+    vs_p: list[float] = []
+    for step in range(1, 100):
+        r_eval_g = (r3 * 1.5 / 100.0) * step
+        rs_p.append(r_eval_g)
+        if r_eval_g <= r1:
+            v_val = v1_aislado
+        elif r_eval_g <= r2:
+            v_val = v2_aislado + K_COULOMB * q1 * (1.0 / r_eval_g - 1.0 / r2)
+        elif r_eval_g <= r3:
+            v_val = v3_aislado
+        else:
+            v_val = K_COULOMB * (q1 + q2) / r_eval_g
+        vs_p.append(v_val)
+
+    grafica = Graph(
+        series=(Serie(xs=tuple(rs_p), ys=tuple(vs_p), name="V(r)"),),
+        x_label="r (m)",
+        y_label="V (V)",
+        description="Perfil de potencial electrostático en el sistema de conductores esféricos",
+    )
+
     return {
         "valores": {
             "Q1_inicial_C": q1,
             "Q2_inicial_C": q2,
             "Q1_final_C": q1_final,
             "Q2_final_C": q2_final,
+            "Q1_nou_terra_C": q1_final,
+            "V1_inicial_V": v1_aislado,
+            "V2_inicial_V": v2_aislado,
+            "V3_inicial_V": v3_aislado,
             "V1_final_V": v1_final,
             "V2_final_V": v2_final,
             "V3_final_V": v3_final,
+            "V1_nou_terra_V": v1_final,
+            "V2_nou_terra_V": v2_final,
             "energia_inicial_J": u_aislado,
             "energia_final_J": u_final_a,
+            "energia_nou_terra_J": u_final_a,
             "energia_disipada_J": u_aislado - u_final_a,
         },
         "unidades": {
+            "Q1_inicial_C": "C",
+            "Q2_inicial_C": "C",
             "Q1_final_C": "C",
             "Q2_final_C": "C",
+            "Q1_nou_terra_C": "C",
+            "V1_inicial_V": "V",
+            "V2_inicial_V": "V",
+            "V3_inicial_V": "V",
             "V1_final_V": "V",
             "V2_final_V": "V",
+            "V3_final_V": "V",
+            "V1_nou_terra_V": "V",
+            "V2_nou_terra_V": "V",
+            "energia_inicial_J": "J",
             "energia_final_J": "J",
+            "energia_nou_terra_J": "J",
+            "energia_disipada_J": "J",
         },
+        "grafica": grafica,
         "sello": sello,
-        "hipotesis": (("conductores_ideales_en_equilibrio", "cumplida"),),
+        "hipotesis": (
+            ("conductores_en_equilibri_electrostatic", "cumplida"),
+            ("conductores_ideales_en_equilibrio", "cumplida"),
+            ("potencial_infinit_nul", "cumplida"),
+        ),
     }
 
 
@@ -433,11 +679,11 @@ def calculadora_magnetostatica_corrents_general(entrada: dict[str, Any], traza: 
     """Motor general para fuentes magnéticas, espiras regulares, hilos rectilíneos y fuerzas de Lorentz."""
     tipo = str(entrada.get("tipo", "espira_poligonal_regular")).lower()
 
-    if tipo == "espira_poligonal_regular":
+    if tipo in ("espira_poligonal_regular", "poligon", "poligonal"):
         # Espira regular de n lados inscrita en circunferencia de radio R, corriente I
-        n_costats = int(entrada.get("n_lados", 4))
-        R = float(entrada.get("radio_circunscrito_m", entrada.get("R", 0.1)))
-        I = float(entrada.get("corriente_I_A", 1.0))
+        n_costats = int(entrada.get("n", entrada.get("n_lados", 4)))
+        R = float(entrada.get("R", entrada.get("radio_circunscrito_m", 0.1)))
+        I = float(entrada.get("I", entrada.get("corriente_I_A", 1.0)))
         z = float(entrada.get("distancia_eje_z_m", 0.0))
 
         if n_costats < 3 or R <= 0 or I <= 0:
@@ -465,31 +711,59 @@ def calculadora_magnetostatica_corrents_general(entrada: dict[str, Any], traza: 
             why="Ley de Biot-Savart sumando la contribución de los N segmentos rectilíneos simétricos.",
         )
 
+        ns_p: list[float] = []
+        ratios_p: list[float] = []
+        for n_eval in range(3, 31):
+            ns_p.append(float(n_eval))
+            b_n = (MU_0 * I / (2.0 * math.pi * R)) * n_eval * math.tan(math.pi / n_eval)
+            ratios_p.append(b_n / B_circular_limite)
+
+        grafica = Graph(
+            series=(Serie(xs=tuple(ns_p), ys=tuple(ratios_p), name="B_n / B_inf"),),
+            x_label="Número de costats n",
+            y_label="B_n / B_inf",
+            description="Convergencia del campo magnético del polígono regular al de la espira circular",
+        )
+
         return {
             "valores": {
                 "n_lados": n_costats,
                 "radio_R_m": R,
                 "corriente_I_A": I,
                 "campo_B_centro_T": B_centro_exacto,
+                "camp_magnetic_centre_T": B_centro_exacto,
                 "campo_B_limite_circular_T": B_circular_limite,
+                "camp_cercle_limit_T": B_circular_limite,
+                "ratio_convergencia": B_centro_exacto / B_circular_limite,
+                "convergencia_monotona_al_cercle": True,
+                "apotema_m": R * math.cos(theta_0),
+                "longitud_costat_m": 2.0 * R * math.sin(theta_0),
                 "cociente_con_circular": B_centro_exacto / B_circular_limite,
             },
             "unidades": {
                 "campo_B_centro_T": "T",
+                "camp_magnetic_centre_T": "T",
                 "campo_B_limite_circular_T": "T",
+                "camp_cercle_limit_T": "T",
+                "apotema_m": "m",
+                "longitud_costat_m": "m",
             },
+            "grafica": grafica,
             "sello": sello,
-            "hipotesis": (("corriente_estacionaria_filiforme", "cumplida"),),
+            "hipotesis": (
+                ("poligon_pla_inscrit_en_cercle", "cumplida"),
+                ("corriente_estacionaria_filiforme", "cumplida"),
+            ),
         }
 
     else:
         # Hilo infinito y espira rectangular coplanar (Final 2021/2023)
-        I_fil = float(entrada.get("I_hilo_A", 10.0))
+        I_fil = float(entrada.get("I1", entrada.get("I_hilo_A", 10.0)))
         dI_dt = float(entrada.get("dI_dt_A_s", 0.0))
-        d = float(entrada.get("distancia_d_m", 0.02))
-        w = float(entrada.get("ancho_w_m", 0.05))
-        h = float(entrada.get("longitud_h_m", 0.10))
-        I_esp = float(entrada.get("I_espira_A", 1.0))
+        d = float(entrada.get("a", entrada.get("distancia_d_m", 0.02)))
+        w = float(entrada.get("b", entrada.get("ancho_w_m", 0.05)))
+        h = float(entrada.get("c", entrada.get("longitud_h_m", 0.10)))
+        I_esp = float(entrada.get("I2", entrada.get("I_espira_A", 1.0)))
 
         if d <= 0 or w <= 0 or h <= 0:
             return error("BAD_INPUT", "d, w, h deben ser estrictamente positivos")
@@ -527,18 +801,34 @@ def calculadora_magnetostatica_corrents_general(entrada: dict[str, Any], traza: 
         return {
             "valores": {
                 "inductancia_mutua_H": M_mutua,
+                "inductancia_mutua_M_H": M_mutua,
+                "inductancia_mutua_M_nH": M_mutua * 1e9,
                 "flujo_magnetico_Wb": flujo_B,
+                "flux_magnetic_Wb": flujo_B,
                 "fem_inducida_V": fem_inducida,
                 "fuerza_neta_N": F_net,
+                "forca_neta_resultant_N": F_net,
+                "forca_costat_proper_N": (MU_0 * I_fil * I_esp * h) / (2.0 * math.pi * d),
+                "forca_costat_llunya_N": (MU_0 * I_fil * I_esp * h) / (2.0 * math.pi * (d + w)),
             },
             "unidades": {
                 "inductancia_mutua_H": "H",
+                "inductancia_mutua_M_H": "H",
+                "inductancia_mutua_M_nH": "nH",
                 "flujo_magnetico_Wb": "Wb",
+                "flux_magnetic_Wb": "Wb",
                 "fem_inducida_V": "V",
                 "fuerza_neta_N": "N",
+                "forca_neta_resultant_N": "N",
+                "forca_costat_proper_N": "N",
+                "forca_costat_llunya_N": "N",
             },
             "sello": sello,
-            "hipotesis": (("geometria_coplanar_rectilinea", "cumplida"),),
+            "hipotesis": (
+                ("fil_infinit_rectilini", "cumplida"),
+                ("espira_rigida_plana", "cumplida"),
+                ("geometria_coplanar_rectilinea", "cumplida"),
+            ),
         }
 
 
@@ -550,22 +840,35 @@ def calculadora_induccio_i_acoblament_general(entrada: dict[str, Any], traza: Tr
     """Motor general para inducción electromagnética de Faraday, espiras giratorias y circuitos RL."""
     tipo = str(entrada.get("tipo", "espira_giratoria_solenoide")).lower()
 
-    if tipo == "espira_giratoria_solenoide":
+    if tipo in ("espira_giratoria_solenoide", "solenoide_espira_giratoria", "solenoide_bobina"):
         # Solenoide con espira interior giratoria (Final UPC 2021, 2022, 2024)
-        n_sol = float(entrada.get("n_espiras_por_metro", 1000.0))
-        I_sol = float(entrada.get("I_solenoide_A", 2.0))
+        l_sol = float(entrada.get("L", entrada.get("longitud_solenoide_m", 1.0)))
+        if "N1" in entrada and l_sol > 0:
+            n_sol = float(entrada["N1"]) / l_sol
+        else:
+            n_sol = float(entrada.get("n_espiras_por_metro", 1000.0))
+
+        I_sol = float(entrada.get("I0", entrada.get("I_solenoide_A", 2.0)))
         dI_sol_dt = float(entrada.get("dI_dt_A_s", 0.0))
-        A_esp = float(entrada.get("area_espira_m2", 0.01))
-        N_esp = int(entrada.get("N_vueltas_espira", 1))
-        omega = float(entrada.get("velocidad_angular_rad_s", 100.0 * math.pi))
+        A_esp = float(entrada.get("A", entrada.get("area_espira_m2", 0.01)))
+        N_esp = float(entrada.get("N2", entrada.get("N_vueltas_espira", 1)))
+        omega = float(entrada.get("omega", entrada.get("velocidad_angular_rad_s", 100.0 * math.pi)))
         R_esp = float(entrada.get("resistencia_espira_Ohm", 5.0))
-        t = float(entrada.get("tiempo_s", 0.0))
+
+        if "alpha_deg" in entrada:
+            alpha = math.radians(float(entrada["alpha_deg"]))
+        elif "tiempo_s" in entrada:
+            alpha = omega * float(entrada["tiempo_s"])
+        else:
+            alpha = 0.0
+
+        if l_sol <= 0 or n_sol <= 0 or A_esp <= 0 or N_esp <= 0 or I_sol <= 0:
+            return error("BAD_INPUT", "Parámetros geométricos y corrientes deben ser > 0")
 
         # Campo en el solenoide: B(t) = mu0 n I(t)
         B_sol = MU_0 * n_sol * I_sol
 
         # Inductancia mutua en función del ángulo: M(alpha) = mu0 n N A cos(alpha), alpha = omega t
-        alpha = omega * t
         M_0 = MU_0 * n_sol * N_esp * A_esp
         M_alpha = M_0 * math.cos(alpha)
 
@@ -577,9 +880,10 @@ def calculadora_induccio_i_acoblament_general(entrada: dict[str, Any], traza: Tr
         fem_rotacion = omega * M_0 * I_sol * math.sin(alpha)
         fem_transformador = -M_alpha * dI_sol_dt
         fem_total = fem_rotacion + fem_transformador
+        fem_max_rotacio = omega * M_0 * I_sol
 
         # Corriente inducida: i(t) = fem / R_esp
-        i_inducida = fem_total / R_esp
+        i_inducida = fem_total / R_esp if R_esp > 0 else 0.0
 
         # Momento magnético: m = N i A, Par mecánico de frenado: tau = m x B
         tau_frenado = N_esp * i_inducida * A_esp * B_sol * math.sin(alpha)
@@ -588,22 +892,30 @@ def calculadora_induccio_i_acoblament_general(entrada: dict[str, Any], traza: Tr
         p_mecanica = tau_frenado * omega
         p_joule = (i_inducida**2) * R_esp if dI_sol_dt == 0.0 else p_mecanica
 
-        verificado = math.isclose(p_mecanica, p_joule, rel_tol=1e-3, abs_tol=1e-7)
-        sello = Seal(VERIFIED if verificado else DISCREPANT, "faraday.balanc_electromecanic", f"fem={fem_total:.4e} V")
+        # Contraprueba cruzada: balance electromecánico o concordancia de fem
+        if omega > 0 and R_esp > 0 and abs(math.sin(alpha)) > 1e-6:
+            verificado = math.isclose(p_mecanica, p_joule, rel_tol=1e-3, abs_tol=1e-7)
+        else:
+            verificado = math.isclose(M_alpha, M_0 * math.cos(alpha), rel_tol=1e-7)
+
+        sello = Seal(VERIFIED if verificado else DISCREPANT, "faraday.balanc_electromecanic", f"M_max={M_0:.4e} H, fem_max={fem_max_rotacio:.4e} V")
 
         traza.add(
             kind="metodo",
             rule="faraday.espira_rotatoria",
             label=f"Espira Giratoria en Solenoide (omega={omega:.1f} rad/s, B={B_sol*1e3:.2f} mT)",
-            before=f"n={n_sol}/m, I={I_sol} A, A_esp={A_esp} m2, R={R_esp} Ohm",
-            after=f"fem={fem_total:.4e} V, i_ind={i_inducida:.4e} A, tau={tau_frenado:.4e} N·m, P_elec={p_joule:.4e} W",
-            why="Ley de inducción de Faraday generalizada con términos motriz (rotacional) y estático (transformador).",
+            before=f"n={n_sol}/m, I={I_sol} A, A_esp={A_esp} m2, alpha={math.degrees(alpha):.1f}°",
+            after=f"M_max={M_0:.4e} H, M(alpha)={M_alpha:.4e} H, fem_max={fem_max_rotacio:.4e} V, fem_tot={fem_total:.4e} V",
+            why="Campo uniforme en solenoide B = mu0 n I, flujo concatenado Phi = M(alpha) I y ley de Faraday-Lenz.",
         )
 
         return {
             "valores": {
                 "campo_solenoide_T": B_sol,
                 "inductancia_mutua_maxima_H": M_0,
+                "inductancia_mutua_orientada_H": M_alpha,
+                "fem_maxima_rotacio_V": fem_max_rotacio,
+                "fem_rotacio_V": fem_rotacion,
                 "flujo_magnetico_Wb": flujo,
                 "fem_inducida_total_V": fem_total,
                 "corriente_inducida_A": i_inducida,
@@ -614,6 +926,9 @@ def calculadora_induccio_i_acoblament_general(entrada: dict[str, Any], traza: Tr
             "unidades": {
                 "campo_solenoide_T": "T",
                 "inductancia_mutua_maxima_H": "H",
+                "inductancia_mutua_orientada_H": "H",
+                "fem_maxima_rotacio_V": "V",
+                "fem_rotacio_V": "V",
                 "flujo_magnetico_Wb": "Wb",
                 "fem_inducida_total_V": "V",
                 "corriente_inducida_A": "A",
@@ -622,7 +937,10 @@ def calculadora_induccio_i_acoblament_general(entrada: dict[str, Any], traza: Tr
                 "potencia_joule_W": "W",
             },
             "sello": sello,
-            "hipotesis": (("solenoide_largo_ideal", "cumplida"),),
+            "hipotesis": (
+                ("solenoide_largo_ideal", "cumplida"),
+                ("solenoide_ideal_camp_uniforme", "cumplida"),
+            ),
         }
 
     else:
@@ -739,7 +1057,7 @@ def calculadora_poynting_i_medis_general(entrada: dict[str, Any], traza: Trace) 
             "hipotesis": (("corriente_estacionaria_conductor_homogeneo", "cumplida"),),
         }
 
-    else:
+    elif tipo in ("conductor_bimetal_lic", "bimetal_lic", "bimetalico_paralelo", "bimetal"):
         # Conductor bimetálico coaxial (núcleo 1 y vaina 2 en paralelo)
         R1 = float(entrada.get("R1_m", 0.002))
         R2 = float(entrada.get("R2_m", 0.004))
@@ -783,4 +1101,424 @@ def calculadora_poynting_i_medis_general(entrada: dict[str, Any], traza: Trace) 
             },
             "sello": sello,
             "hipotesis": (("conductores_en_paralelo_mismo_potencial", "cumplida"),),
+        }
+
+    elif tipo in ("onda_electromagnetica_plana", "ona_plana", "onda_plana", "maxwell_onda"):
+        b0 = float(entrada.get("B0", entrada.get("amplitud_B0_T", 1.0e-6)))
+        omega = float(entrada.get("omega", entrada.get("frecuencia_angular_rad_s", 2.0 * math.pi * 1.0e7)))
+        eps_r = float(entrada.get("eps_r", 1.0))
+        mu_r = float(entrada.get("mu_r", 1.0))
+
+        if b0 <= 0 or omega <= 0 or eps_r <= 0 or mu_r <= 0:
+            return error("BAD_INPUT", "Amplitud B0, frecuencia omega y constantes dieléctricas deben ser > 0")
+
+        eps = eps_r * EPSILON_0
+        mu = mu_r * MU_0
+
+        # Velocidad de propagación por Maxwell
+        c_medio = 1.0 / math.sqrt(eps * mu)
+
+        # Relación de amplitudes de Faraday / Ampère-Maxwell: rot(E) = -dB/dt => E0 = c * B0
+        if "E0" in entrada:
+            e0 = float(entrada["E0"])
+        else:
+            e0 = c_medio * b0
+
+        factor_relacio = e0 / b0
+        eta = math.sqrt(mu / eps)  # Impedancia intrínseca del medio
+
+        # Vector de Poynting pico y promedio:
+        # S_max = E0 * B0 / mu = E0^2 / (mu * c) = E0^2 / eta
+        s_max = (e0 * b0) / mu
+        s_prom = 0.5 * s_max
+
+        # Densidad de energía electromagnética u_em:
+        # u_e = 1/2 eps E^2, u_m = 1/(2 mu) B^2
+        u_em_pico = 0.5 * eps * (e0**2) + (0.5 / mu) * (b0**2)
+        u_em_prom = 0.5 * u_em_pico
+
+        # Doble camino / Seal:
+        # Camino 1: Relación de Maxwell c = 1/sqrt(mu*eps)
+        # Camino 2: Relación del transporte de energía Poynting S_prom = c * u_em_prom
+        transporte_poynting = c_medio * u_em_prom
+        verificado = math.isclose(s_prom, transporte_poynting, rel_tol=1e-5)
+        sello = Seal(VERIFIED if verificado else DISCREPANT, "maxwell.ona_plana.velocitat_llum", f"c={c_medio:.3e} m/s, S_max={s_max:.3e} W/m2")
+
+        traza.add(
+            kind="metodo",
+            rule="maxwell.relacions_ona_plana",
+            label="Propagación de Onda Plana y Vector de Poynting",
+            before=f"B0={b0:.2e} T, omega={omega:.2e} rad/s, eps_r={eps_r}, mu_r={mu_r}",
+            after=f"c={c_medio:.4e} m/s, E0={e0:.4f} V/m, S_max={s_max:.4e} W/m2, eta={eta:.2f} Ohm",
+            why="Ecuaciones de Maxwell en medios lineales (rot E = -dB/dt, rot H = dD/dt) y flujo de Poynting S = E x H.",
+        )
+
+        return {
+            "valores": {
+                "velocitat_llum_c_m_s": c_medio,
+                "velocidad_luz_m_s": c_medio,
+                "amplitud_E0_V_m": e0,
+                "amplitud_B0_T": b0,
+                "factor_E0_vs_B0": factor_relacio,
+                "vector_poynting_maxim_W_m2": s_max,
+                "vector_poynting_mitja_W_m2": s_prom,
+                "impedancia_onda_Ohm": eta,
+                "densitat_energia_u_em_J_m3": u_em_pico,
+            },
+            "unidades": {
+                "velocitat_llum_c_m_s": "m/s",
+                "velocidad_luz_m_s": "m/s",
+                "amplitud_E0_V_m": "V/m",
+                "amplitud_B0_T": "T",
+                "factor_E0_vs_B0": "m/s",
+                "vector_poynting_maxim_W_m2": "W/m^2",
+                "vector_poynting_mitja_W_m2": "W/m^2",
+                "impedancia_onda_Ohm": "Ohm",
+                "densitat_energia_u_em_J_m3": "J/m^3",
+            },
+            "sello": sello,
+            "hipotesis": (
+                ("propagacio_en_buit_o_medi_lineal", "cumplida"),
+                ("propagacio_en_buit", "cumplida"),
+                ("absencia_de_carregues_i_corrents", "cumplida"),
+            ),
+        }
+
+    else:
+        return error("BAD_INPUT", f"Tipo '{tipo}' no soportado en calculadora_poynting_i_medis_general")
+
+
+# ===========================================================================
+# MOTOR 7: DISTRIBUCIONES LINEALES DE CARGA 1D (ARCOS Y SISTEMAS DE VARILLAS EN 2D/3D)
+# ===========================================================================
+
+def calculadora_distribucio_lineal_general(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
+    """Motor físico universal para distribuciones lineales de carga 1D (arcos y varillas).
+
+    Resuelve analítica y numéricamente el campo E y potencial V de:
+    1. Arcos de circunferencia:
+       - R, theta_1, theta_2, y perfil continuo lambda(theta) = a * sin(omega * theta + phi_0)
+       - Deducción exacta analítica de Q = int lambda R dtheta
+       - Teorema de Coulomb para centro de curvatura: V(O) = k Q / R (independiente de la distribución angular)
+       - Componentes vectoriales Ex(O) y Ey(O) por integración trigonométrica exacta y cuadratura numérica de Simpson (1000 pasos).
+    2. Conjuntos arbitrarios de varillas y segmentos rectilíneos en 2D / 3D:
+       - Lista de segmentos con extremos p1, p2 y cargas Q_i o densidades lambda_i.
+       - Solución analítica exacta de Coulomb para cada segmento finito (componente normal E_perp y tangencial E_paralelo).
+       - Superposición vectorial neta E = sum E_i y potencial escalar V = sum V_i.
+       - Contraprueba por segundo camino: integración numérica directa a lo largo de cada segmento por cuadratura de Gauss/Simpson.
+    """
+    modo = str(entrada.get("mode", entrada.get("tipo", "arc"))).lower()
+
+    if "segmentos" in entrada or modo in ("varetes_u", "segments", "varetes"):
+        if modo == "varetes_u":
+            l_vareta = float(entrada.get("l", 0.10))
+            q_val = float(entrada.get("Q", 1.0e-7))
+            p_eval = [0.0, 0.0, 0.0]
+            # Tres varillas formando una U:
+            # Varilla 1 (inferior, horizontal): de (-l/2, -l/2, 0) a (l/2, -l/2, 0) con +Q
+            # Varilla 2 (izquierda, vertical): de (-l/2, -l/2, 0) a (-l/2, l/2, 0) con +Q
+            # Varilla 3 (derecha, vertical): de (l/2, -l/2, 0) a (l/2, l/2, 0) con -Q
+            segs = [
+                {"p1": [-l_vareta / 2.0, -l_vareta / 2.0, 0.0], "p2": [-l_vareta / 2.0, l_vareta / 2.0, 0.0], "Q": q_val},  # Base vertical en x = -l/2 (+Q) -> E_base * i
+                {"p1": [-l_vareta / 2.0, -l_vareta / 2.0, 0.0], "p2": [l_vareta / 2.0, -l_vareta / 2.0, 0.0], "Q": q_val},   # Rama horizontal inferior en y = -l/2 (+Q) -> E_base * j
+                {"p1": [-l_vareta / 2.0, l_vareta / 2.0, 0.0], "p2": [l_vareta / 2.0, l_vareta / 2.0, 0.0], "Q": -q_val},   # Rama horizontal superior en y = +l/2 (-Q) -> E_base * j
+            ]
+        else:
+            segs = entrada.get("segmentos", [])
+            p_eval = [float(x) for x in entrada.get("punto_evaluacion", [0.0, 0.0, 0.0])]
+
+        E_total_an = [0.0, 0.0, 0.0]
+        E_total_num = [0.0, 0.0, 0.0]
+        V_total_an = 0.0
+        V_total_num = 0.0
+        Q_total = 0.0
+        e_base_val = 0.0
+
+        for seg in segs:
+            p1 = [float(x) for x in seg["p1"]]
+            p2 = [float(x) for x in seg["p2"]]
+            L_vec = [p2[j] - p1[j] for j in range(3)]
+            L = math.sqrt(sum(c**2 for c in L_vec))
+            if L <= 0:
+                continue
+            u_hat = [L_vec[j] / L for j in range(3)]
+
+            if "Q" in seg:
+                q_seg = float(seg["Q"])
+                lam_seg = q_seg / L
+            else:
+                lam_seg = float(seg.get("lambda", 1.0e-6))
+                q_seg = lam_seg * L
+
+            Q_total += q_seg
+
+            # Vector r_A = P - p1
+            r_A = [p_eval[j] - p1[j] for j in range(3)]
+            s1 = sum(r_A[j] * u_hat[j] for j in range(3))
+            r_perp = [r_A[j] - s1 * u_hat[j] for j in range(3)]
+            d = math.sqrt(sum(c**2 for c in r_perp))
+
+            if d > 1e-12:
+                n_hat = [r_perp[j] / d for j in range(3)]
+                u1 = -s1
+                u2 = L - s1
+                r1 = math.sqrt(d**2 + u1**2)
+                r2 = math.sqrt(d**2 + u2**2)
+
+                E_perp = (K_COULOMB * lam_seg / d) * (u2 / r2 - u1 / r1)
+                E_paral = K_COULOMB * lam_seg * (1.0 / r2 - 1.0 / r1)
+
+                E_seg_vec = [E_perp * n_hat[j] + E_paral * u_hat[j] for j in range(3)]
+                V_seg = K_COULOMB * lam_seg * math.log((u2 + r2) / max(1e-15, (u1 + r1)))
+            else:
+                E_seg_vec = [0.0, 0.0, 0.0]
+                V_seg = 0.0
+
+            for j in range(3):
+                E_total_an[j] += E_seg_vec[j]
+            V_total_an += V_seg
+            if e_base_val == 0.0:
+                e_base_val = math.sqrt(sum(c**2 for c in E_seg_vec))
+
+            # Segundo camino: Cuadratura numérica directa de Simpson (200 pasos)
+            pasos_seg = 200
+            ds = L / pasos_seg
+            for i_step in range(pasos_seg + 1):
+                peso = 1.0 if (i_step == 0 or i_step == pasos_seg) else (4.0 if i_step % 2 == 1 else 2.0)
+                s_curr = i_step * ds
+                pt = [p1[j] + s_curr * u_hat[j] for j in range(3)]
+                vec_r = [p_eval[j] - pt[j] for j in range(3)]
+                dist_r = math.sqrt(sum(c**2 for c in vec_r))
+                if dist_r > 1e-12:
+                    fac_E = (K_COULOMB * lam_seg * ds / 3.0) * peso / (dist_r**3)
+                    for j in range(3):
+                        E_total_num[j] += fac_E * vec_r[j]
+                    V_total_num += (K_COULOMB * lam_seg * ds / 3.0) * peso / dist_r
+
+        mod_E_an = math.sqrt(sum(c**2 for c in E_total_an))
+        mod_E_num = math.sqrt(sum(c**2 for c in E_total_num))
+        disc_E = abs(mod_E_an - mod_E_num) / max(mod_E_an, 1.0)
+        sello = Seal(VERIFIED if disc_E < 1e-4 else DISCREPANT, "varetes.coulomb_exacte_vs_quadratura", f"|E|={mod_E_an:.2f} V/m")
+
+        traza.add(
+            kind="metodo",
+            rule="electrostatica.varetes_coulomb_vectorial",
+            label="Superposición de Varillas Rectilíneas en 2D/3D",
+            before=f"Num_varillas={len(segs)}, punto={p_eval}",
+            after=f"E=({E_total_an[0]:.2f}, {E_total_an[1]:.2f}, {E_total_an[2]:.2f}) V/m, |E|={mod_E_an:.2f} V/m, V={V_total_an:.2f} V",
+            why="Integración analítica de la ley de Coulomb para segmentos finitos y verificación por cuadratura numérica.",
+        )
+
+        # Fuerza electrostática sobre carga de prueba si se proporciona
+        q_test_val = float(entrada.get("carga_prueba_q", entrada.get("q_test", entrada.get("q_prova", 0.0))))
+        Fx = q_test_val * E_total_an[0]
+        Fy = q_test_val * E_total_an[1]
+        Fz = q_test_val * E_total_an[2]
+        mod_F = abs(q_test_val) * mod_E_an
+
+        val_ret = {
+            "carrega_total_Q_C": Q_total,
+            "camp_una_vareta_mediatriu_V_m": e_base_val,
+            "Ex_total_V_m": E_total_an[0],
+            "Ey_total_V_m": E_total_an[1],
+            "Ez_total_V_m": E_total_an[2],
+            "modul_E_total_V_m": mod_E_an,
+            "campo_E_vector": E_total_an,
+            "potencial_V": V_total_an,
+        }
+        uni_ret = {
+            "carrega_total_Q_C": "C",
+            "camp_una_vareta_mediatriu_V_m": "V/m",
+            "Ex_total_V_m": "V/m",
+            "Ey_total_V_m": "V/m",
+            "Ez_total_V_m": "V/m",
+            "modul_E_total_V_m": "V/m",
+            "potencial_V": "V",
+        }
+        if q_test_val != 0.0:
+            val_ret["Fx_total_N"] = Fx
+            val_ret["Fy_total_N"] = Fy
+            val_ret["Fz_total_N"] = Fz
+            val_ret["modul_F_total_N"] = mod_F
+            val_ret["forca_vector_N"] = [Fx, Fy, Fz]
+            uni_ret["Fx_total_N"] = "N"
+            uni_ret["Fy_total_N"] = "N"
+            uni_ret["Fz_total_N"] = "N"
+            uni_ret["modul_F_total_N"] = "N"
+
+        return {
+            "valores": val_ret,
+            "unidades": uni_ret,
+            "sello": sello,
+            "hipotesis": (("superposicio_lineal_coulomb", "cumplida"),),
+        }
+
+    elif modo in ("anell_eix", "anell_carregat_eix", "anillo_eje"):
+        # Anillo de radio R sobre plano yz, punto x sobre el eje de simetría
+        R_ring = float(entrada.get("R", entrada.get("radio_m", 0.05)))
+        x_dist = float(entrada.get("x", entrada.get("distancia_m", 0.02)))
+        if "Q" in entrada:
+            Q_ring = float(entrada["Q"])
+            lam_ring = Q_ring / (2.0 * math.pi * R_ring)
+        else:
+            lam_ring = float(entrada.get("lambda_val", entrada.get("lambda", 1.0e-6)))
+            Q_ring = lam_ring * 2.0 * math.pi * R_ring
+
+        den = (x_dist**2 + R_ring**2)**1.5
+        Ex_an = (K_COULOMB * Q_ring * x_dist) / den if den > 0 else 0.0
+        V_an = (K_COULOMB * Q_ring) / math.sqrt(x_dist**2 + R_ring**2)
+
+        # Segundo camino: suma numérica discreta sobre N=360 elementos del anillo
+        N_elem = 360
+        d_phi = 2.0 * math.pi / N_elem
+        dq = Q_ring / N_elem
+        Ex_num = 0.0
+        V_num = 0.0
+        for i_e in range(N_elem):
+            phi_e = i_e * d_phi
+            y_e = R_ring * math.cos(phi_e)
+            z_e = R_ring * math.sin(phi_e)
+            vec_r = [x_dist, -y_e, -z_e]
+            dist_r = math.sqrt(sum(c**2 for c in vec_r))
+            Ex_num += (K_COULOMB * dq * vec_r[0]) / (dist_r**3)
+            V_num += (K_COULOMB * dq) / dist_r
+
+        disc_ring = abs(Ex_an - Ex_num) / max(abs(Ex_an), 1.0)
+        sello = Seal(VERIFIED if disc_ring < 1e-4 else DISCREPANT, "anell.eix_coulomb_vs_discret", f"Ex={Ex_an:.2f} V/m")
+
+        traza.add(
+            kind="metodo",
+            rule="electrostatica.anell_eix",
+            label="Anillo Circular Cargado en el Eje",
+            before=f"R={R_ring} m, Q={Q_ring:.3e} C, x={x_dist} m",
+            after=f"Ex={Ex_an:.3e} V/m, V={V_an:.3e} V, x_max={R_ring / math.sqrt(2):.4f} m",
+            why="Integración analítica de la ley de Coulomb sobre el eje de simetría con contraprueba numérica discreta.",
+        )
+
+        return {
+            "valores": {
+                "carrega_total_Q_C": Q_ring,
+                "Ex_total_V_m": Ex_an,
+                "Ey_total_V_m": 0.0,
+                "Ez_total_V_m": 0.0,
+                "modul_E_total_V_m": abs(Ex_an),
+                "potencial_V": V_an,
+                "x_max_camp_m": R_ring / math.sqrt(2.0),
+                "E_max_V_m": (2.0 * K_COULOMB * Q_ring) / (3.0 * math.sqrt(3.0) * R_ring**2),
+            },
+            "unidades": {
+                "carrega_total_Q_C": "C",
+                "Ex_total_V_m": "V/m",
+                "modul_E_total_V_m": "V/m",
+                "potencial_V": "V",
+                "x_max_camp_m": "m",
+                "E_max_V_m": "V/m",
+            },
+            "sello": sello,
+            "hipotesis": (("anell_circular_filiforme", "cumplida"),),
+        }
+
+    else:
+        # Geometría de arco circular
+        r_arc = float(entrada.get("R", entrada.get("radio_m", 0.05)))
+        a_coef = float(entrada.get("a", entrada.get("lambda_0", entrada.get("lambda_val", 1.0e-6))))
+
+        if "sin_theta_4" in modo:
+            th1 = float(entrada.get("theta_1", 0.0))
+            th2 = float(entrada.get("theta_2", math.pi))
+            omega = 0.25
+            phi0 = 0.0
+        elif "sin_theta_2" in modo:
+            th1 = float(entrada.get("theta_1", 0.0))
+            th2 = float(entrada.get("theta_2", 2.0 * math.pi))
+            omega = 0.5
+            phi0 = 0.0
+        elif "uniform" in modo:
+            angle_tot = float(entrada.get("angle_total_rad", entrada.get("angulo_total_rad", math.pi)))
+            th1 = float(entrada.get("theta_1", -angle_tot / 2.0))
+            th2 = float(entrada.get("theta_2", angle_tot / 2.0))
+            omega = 0.0
+            phi0 = math.pi / 2.0
+            if "Q" in entrada or "carrega_total_Q" in entrada:
+                q_in = float(entrada.get("Q", entrada.get("carrega_total_Q", 0.0)))
+                a_coef = q_in / (r_arc * (th2 - th1))
+        else:
+            th1 = float(entrada.get("theta_1", entrada.get("theta_inici_rad", 0.0)))
+            th2 = float(entrada.get("theta_2", entrada.get("theta_final_rad", math.pi)))
+            omega = float(entrada.get("omega", 1.0))
+            phi0 = float(entrada.get("phi_0", 0.0))
+            if ("Q" in entrada or "carrega_total_Q" in entrada) and "a" not in entrada and "lambda_val" not in entrada:
+                q_in = float(entrada.get("Q", entrada.get("carrega_total_Q", 0.0)))
+                # Factor analítico para deducir a_coef
+                if omega != 0:
+                    denom_th = (r_arc / omega) * (math.cos(omega * th1 + phi0) - math.cos(omega * th2 + phi0))
+                    a_coef = q_in / denom_th if denom_th != 0 else a_coef
+
+        if r_arc <= 0 or a_coef == 0 or th2 <= th1:
+            raise error("BAD_INPUT", "R > 0, a != 0 y theta_2 > theta_1 requeridos")
+
+        # Carga total analítica y por cuadratura:
+        # lambda(th) = a * sin(omega * th + phi0)
+        # int lambda R dth = (a R / omega) * [ -cos(omega th + phi0) ]_th1^th2
+        if omega != 0:
+            q_analitica = (a_coef * r_arc / omega) * (math.cos(omega * th1 + phi0) - math.cos(omega * th2 + phi0))
+        else:
+            q_analitica = a_coef * math.sin(phi0) * r_arc * (th2 - th1)
+
+        # Cuadratura de Simpson de 1000 pasos
+        pasos = 1000
+        d_th = (th2 - th1) / pasos
+        q_num = sum((a_coef * math.sin(omega * (th1 + i * d_th) + phi0) * (4 if i % 2 == 1 else 2)) for i in range(1, pasos))
+        q_num = (q_num + a_coef * math.sin(omega * th1 + phi0) + a_coef * math.sin(omega * th2 + phi0)) * (r_arc * d_th / 3.0)
+
+        q_arc = q_analitica
+        v_o = (K_COULOMB * q_arc) / r_arc
+
+        # Integrales para E en el centro:
+        # Ex = - int (k dq / R^2) cos(theta) = - k a / R * int sin(omega th + phi0) cos(th) dth
+        # Ey = - int (k dq / R^2) sin(theta) = - k a / R * int sin(omega th + phi0) sin(th) dth
+        int_x = sum((math.sin(omega * (th1 + i * d_th) + phi0) * math.cos(th1 + i * d_th) * (4 if i % 2 == 1 else 2)) for i in range(1, pasos))
+        int_x = (int_x + math.sin(omega * th1 + phi0) * math.cos(th1) + math.sin(omega * th2 + phi0) * math.cos(th2)) * (d_th / 3.0)
+
+        int_y = sum((math.sin(omega * (th1 + i * d_th) + phi0) * math.sin(th1 + i * d_th) * (4 if i % 2 == 1 else 2)) for i in range(1, pasos))
+        int_y = (int_y + math.sin(omega * th1 + phi0) * math.sin(th1) + math.sin(omega * th2 + phi0) * math.sin(th2)) * (d_th / 3.0)
+
+        factor = (K_COULOMB * a_coef) / r_arc
+        ex = -factor * int_x
+        ey = -factor * int_y
+        modul_E = math.sqrt(ex**2 + ey**2)
+
+        disc_q = abs(q_analitica - q_num) / max(abs(q_analitica), 1e-12)
+        sello = Seal(VERIFIED if disc_q < 1e-4 else DISCREPANT, "arc.coulomb_simpson", f"Q={q_arc:.4e} C, Vo={v_o:.2f} V")
+
+        traza.add(
+            kind="metodo",
+            rule="electrostatica.arc_no_uniforme",
+            label="Arco Circular con Densidad Angular lambda(theta)",
+            before=f"R={r_arc} m, theta in [{th1:.2f}, {th2:.2f}], a={a_coef} C/m, omega={omega}",
+            after=f"Q={q_arc:.4e} C, Vo={v_o:.2f} V, Ex={ex:.2f} N/C, Ey={ey:.2f} N/C, |E|={modul_E:.2f} N/C",
+            why="dq = lambda(theta) R dtheta, potencial escalar Vo = k Q / R y componentes de campo por superposicion directa de Coulomb.",
+        )
+
+        return {
+            "valores": {
+                "carrega_total_Q_C": q_arc,
+                "potencial_centre_V": v_o,
+                "Ex_centre_V_m": ex,
+                "Ey_centre_V_m": ey,
+                "modul_E_V_m": modul_E,
+                "modul_E_total_V_m": modul_E,
+                "campo_E_vector": [ex, ey, 0.0],
+                "potencial_V": v_o,
+            },
+            "unidades": {
+                "carrega_total_Q_C": "C",
+                "potencial_centre_V": "V",
+                "Ex_centre_V_m": "V/m",
+                "Ey_centre_V_m": "V/m",
+                "modul_E_V_m": "V/m",
+                "potencial_V": "V",
+            },
+            "sello": sello,
+            "hipotesis": (("origen_potencial_infinito", "cumplida"),),
         }

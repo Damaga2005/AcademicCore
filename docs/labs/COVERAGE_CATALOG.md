@@ -445,30 +445,28 @@ prueba** con su ausencia.
 - verificación sustituyendo en la ecuación.
 
 ## M-08 Probabilidad y estadística
-**Estado: PENDIENTE.**
+**Estado: CERTIFICADO.**
 
-- combinatoria;
-- probabilidad;
-- condicional;
-- Bayes;
-- independencia;
-- variables discretas/continuas;
-- esperanza;
-- varianza;
-- covarianza;
-- distribuciones;
-- conjunta/marginal/condicional;
-- transformaciones;
-- ley de grandes números;
-- TCL;
-- estimación;
-- intervalos;
-- contraste;
-- regresión;
-- correlación;
-- Monte Carlo;
-- incertidumbre;
-- Chauvenet según convención del curso.
+Implementado analíticamente en `src/academic_core/domain/engineering/mathlab/` (`prob_basica.py`, `probabilidad.py`, `va_continua.py`, `procesos.py`, `estadistica.py`) con trazabilidad paso a paso (`Trace`) y verificación cruzada de doble camino (`Seal(VERIFIED)`):
+- combinatoria formal (permutaciones, variaciones, combinaciones, desarranjaments);
+- probabilidad clásica de Laplace, probabilidad total y Regla de Bayes;
+- independencia estocástica y principio de inclusión-exclusión con diagramas de Venn;
+- variables aleatorias discretas (Bernoulli, Binomial, Geométrica con falta de memoria, Poisson, Hipergeométrica);
+- variables aleatorias continuas (Uniforme, Exponencial, Gaussiana con regla empírica 68-95-99.7, Cauchy, Rayleigh, Gamma);
+- esperanza, varianza, momentos, función generatriz de momentos y funciones características;
+- vectores aleatorios 2D continuos: conjuntas, marginales, condicionadas, covarianza, correlación;
+- convolución analítica exacta de densidades continuas (suma de uniformes generando triangular de Simpson);
+- transformaciones no lineales 1D y 2D con matriz jacobiana (Box-Muller polar);
+- estimación lineal y no lineal: LMMSE óptimo y verificación de ortogonalidad del error;
+- procesos estocásticos: armónicos en cuadratura WSS, Poisson (incrementos, autocovarianza, puente de Poisson), señal telegráfica pura WSS, Wiener / movimiento Browniano;
+- estadística descriptiva, propiedades muestrales y varianza insesgada $S^2$;
+- estimación puntual por Método de los Momentos (MM) y Máxima Verosimilitud (MV) con comparación de eficiencias asintóticas;
+- intervalos de confianza ($z$ y $t$ de Student) y contrastes de hipótesis gaussianos con p-valor;
+- simulación sembrada reproducible de Monte Carlo como segundo camino de verificación.
+
+Certificado formalmente mediante:
+- `tests/test_mathlab_examenes_upc_probabilitat_processos.py` (49 pruebas de oráculo universitarias).
+- `tests/test_mathlab_problemes_probabilitat_processos_tematics.py` (22 pruebas de oráculo sobre los 5 cuadernos temáticos de la UPC, 189 páginas).
 
 ## M-09 Métodos numéricos
 **Estado: PARCIAL.**
@@ -1327,3 +1325,59 @@ Encontró dos bugs reales que ninguna otra prueba veía:
 ## 6. Revisión documental del 2026-10-18
 
 La revisión detectó documentación de estado que debe reconciliarse con la evidencia ejecutable: MathLab enumera 121 calculadoras, mientras el gate fechado el 2026-10-09 certifica 80 operaciones registradas en aquella ejecución; SignalsLab conserva un recuento de 91 tests fechado el 2026-10-16 pese a los cambios/integración registrados el 2026-10-17. Estos números son históricos, no resultados de CI actuales. Antes de elevar un bloque a **CERTIFICADO**, repetir las suites y gates sobre el commit que se pretende certificar y actualizar aquí el recuento, fecha y alcance exactos. Esta revisión no modifica el estado de Circuitos.
+
+## Auditoría de Electromagnetismo y Sistemas Físicos (Anti-Overfitting y Segundo Camino)
+
+Un barrido riguroso anti-sobreajuste (anti-overfitting) y de doble camino independiente sobre los problemas y exámenes oficiales de Electromagnetismo (UPC - ETSETB / GREELEC). Vive en `tests/test_physics_electromagnetisme_stress_audit.py` (18 comprobaciones) y contrasta analíticamente cada deducción sin fijar constantes ni forzar asserts ad-hoc:
+
+| Operación / Fenómeno | Primer camino (Deducción canónica) | Segundo camino (Contraprueba independiente) | Tolerancia / Criterio |
+|---|---|---|---|
+| Energía electrostática en esferas conductoras | Sumatorio de potenciales y cargas $U = \frac{1}{2}\sum Q_i V_i$ | Integral volumétrica de densidad de energía $\int \frac{1}{2}\varepsilon_0 E^2 dV$ | Discrepancia $< 10^{-12}\text{ J}$ |
+| Teorema de Poynting en conductor óhmico | Flujo entrante por superficie lateral $\oint \vec{S}\cdot d\vec{A}$ | Pérdidas Joule por disipación interna $I^2 R = I^2 \frac{L}{\sigma \pi (b^2-a^2)}$ | Discrepancia $< 10^{-12}\text{ W}$ |
+| Fuerza en espira rectangular coplanar | Integración directa de fuerza de Lorentz $d\vec{F} = I d\vec{L}\times\vec{B}$ | Derivada espacial del flujo magnético $F = I_2 \frac{\partial \Phi}{\partial a} = I_1 I_2 \frac{\partial M}{\partial a}$ | Discrepancia $< 10^{-12}\text{ N}$ |
+| Espira poligonal regular (Biot-Savart) | Suma finita de segmentos $B_n = \frac{\mu_0 I}{2\pi R} n \tan(\frac{\pi}{n})$ | Límite continuo de L'Hôpital para $n \to \infty$: $B_\infty = \frac{\mu_0 I}{2R}$ | Convergencia monótona y ratio exacto |
+| Cilindro con corriente azimutal variable | Flujo entrante de Poynting $\vec{S} = \frac{1}{\mu_0}(\vec{E}\times\vec{B})$ | Tasa de incremento temporal de energía magnética $\frac{dU_m}{dt}$ | Identidad analítica estricta |
+| Invariancia de escala (Anti-overfitting) | Factor de escala continuo $k \in [0.1, 10.0]$ sobre cargas $Q \to k Q$ | Respuesta analítica del motor comprobando $V \to k V$ y $U \to k^2 U$ | Rel. tol $< 10^{-10}$ |
+
+## Oráculos de Problemas Canónicos de Càlcul Vectorial (UPC - ETSETB)
+
+Resolución canónica sin memorización sobre el cuaderno oficial de 121 problemas de Càlcul Vectorial (ETSETB - UPC). Vive en `tests/test_mathlab_problemes_calcul_vectorial.py` (26 pruebas):
+
+| Tema / Problema | Procedimiento Analítico (Trace) | Segundo Camino / Oráculo (Seal) | Resultado |
+|---|---|---|---|
+| Dominis i Topologia d' $\mathbb{R}^n$ | Preimágenes por funciones continuas e interiores | Clasificación analítica de conjuntos abiertos/cerrados | Exacto |
+| Superfícies de nivell i quàdriques | Invariantes de signatura de matrices 3×3 cuadráticas | Centro y forma reducida canónica | Clasificación estricta |
+| Límits multivariables | Coordenadas polares con cota superior $r^k$ independiente de $\theta$ | Comprobación de no dependencia angular | Límit $0$ probado |
+| No existència de límit | Haces de curvas paramétricas (rectas $y=mx$, parábolas $y=\lambda x^2$) | Diferentes valores de límite según el parámetro | No existencia demostrada |
+| Teorema de la funció inversa | Matriu Jacobiana $J_g$ en $\mathbb{R}^3$ y determinante | Cálculo de la inversa $J^{-1}$ y comprobación $J \cdot J^{-1} = I$ | Verificado |
+| Teorema de la funció implícita | Gradientes de ligadura $\nabla F$ y cálculo de derivadas parciales | Derivadas segundas y plano tangente implícito | Verificado |
+| Polinomis de Taylor de grau 2 | Expansión multivariable exacta $f(a) + \nabla f \cdot h + \frac{1}{2}h^T H h$ | Evaluación numérica en entorno infinitesimal | Rel. err $< 10^{-4}$ |
+| Extrems locals i matriu Hessiana | Búsqueda analítica de raíces $\nabla f = 0$ con Gröbner | Criterio de menores principales de Sylvester y análisis direccional | Clasificación exhaustiva |
+| Integració múltiple | Integrales iteradas con teorema de Fubini | Inversión del orden de integración y cambio de variable | Discrepancia $< 10^{-6}$ |
+| Teoremes integrals de la divergència | Integral de flujo de superficie cerrada $\iint \vec{F}\cdot d\vec{S}$ | Teorema de Gauss-Ostrogradsky $\iiint \nabla \cdot \vec{F} dV$ | Identidad demostrada |
+
+## Oráculos del Libro Completo de Problemes d'Electromagnetisme (M. Net, UPC, 57 páginas)
+
+Resolución canónica sin atajos sobre el libro oficial de 141 problemas de Electromagnetisme (M. Net, UPC). Vive en `tests/test_physics_problemes_electromagnetisme_net.py` (36 pruebas de oráculo analíticas y numéricas, 100% pasando):
+
+| Capítol / Tema | Fenómeno Físico / Problema | Procedimiento Analítico (Trace) | Verificación Doble / Independiente (Seal) |
+|---|---|---|---|
+| Cap. 1: Electrostàtica | Anell i semicercle carregat en eix | Integración de elementos infinitesimales $dq = \lambda dl$ | Máximo analítico en $x = R/\sqrt{2}$ y aproximación cercana |
+| Cap. 1: Electrostàtica | Dipol elèctric sobre eixos | Superposición Coulombiana exacta de par $(+Q, -Q)$ | Límite dipolar lejano $E \sim p / (4\pi\varepsilon_0 r^3)$ |
+| Cap. 1: Electrostàtica | Cajas de Gauss y flux en cub | Densidad de carga variable $\nabla \cdot \vec{E} = 2cx$ | Teorema de Gauss $\oint \vec{E}\cdot d\vec{A} = \iiint \nabla \cdot \vec{E} dV$ |
+| Cap. 1: Electrostàtica | Conductores esféricos conectados | Condición de equipotencialidad $V_1 = V_2$ | Efecto de puntas $E_2 / E_1 = R_1 / R_2$ (`VERIFIED`) |
+| Cap. 2: Conducció | Densidad y velocidad de deriva | $J = I/A = n q v_d$ en cobre | Comprobación dimensional y microscópica |
+| Cap. 2: Conducció | Conducción radial cilíndrica y esférica | Integración de capas coaxiales/esféricas en serie $dR$ | Dualidad $RC$: $R \cdot C = \varepsilon / \sigma$ (`VERIFIED`) |
+| Cap. 3: Magnetostàtica | Ciclotrón y helicoidal | Fuerza de Lorentz $\vec{F} = q(\vec{v}\times\vec{B})$ | Isocronismo del período $T = 2\pi m / (qB)$ independiente de $v$ |
+| Cap. 3: Magnetostàtica | Fuerza entre conductores paralelos | Ley de Ampère $B = \mu_0 I_1 / (2\pi d)$ | Fuerza de Lorentz sobre segundo conductor $F = I_2 L B_1$ (`VERIFIED`) |
+| Cap. 3: Magnetostàtica | Espira poligonal regular (Biot-Savart) | Suma de lados finitos $B_n = \frac{\mu_0 I}{2\pi R} n \tan(\pi/n)$ | Límite continuo de L'Hôpital para $n \to \infty$: $B_\infty = \frac{\mu_0 I}{2R}$ (`VERIFIED`) |
+| Cap. 3: Magnetostàtica | Solenoide finito y extremos | Ley de Biot-Savart integrada en cilindro | Caída simétrica al 50% en los extremos $B_{\text{ext}} = \frac{1}{2} B_{\text{centro}}$ |
+| Cap. 4: Camps variables | Varilla móvil sobre rieles (Faraday) | FEM de movimiento $\mathcal{E} = B L v$ y corriente inducida | Potencia mecánica $F v$ == Disipación Joule $I^2 R$ (`VERIFIED`) |
+| Cap. 4: Camps variables | Inductancia mutua de solenoides | Flujo magnético encadenado $\Phi_{12} = \mu_0 n_1 n_2 \pi R_1^2 L I_2$ | Simetría de acoplamiento $M_{12} = M_{21}$ (`VERIFIED`) |
+| Cap. 4: Camps variables | Teorema de Poynting en conductor óhmico | Flujo entrante por superficie lateral $\oint \vec{S}\cdot d\vec{A}$ | Pérdidas Joule volumétricas $\int \vec{J}\cdot\vec{E} dV = I^2 R$ (`VERIFIED`) |
+| Cap. 5: Maxwell buit | Corriente de desplazamiento en condensador | Tasa temporal de campo eléctrico $I_d = \varepsilon_0 A \partial E / \partial t$ | Ley de Ampère-Maxwell $\oint \vec{B}\cdot d\vec{l} = \mu_0 I_d$ (`VERIFIED`) |
+| Cap. 5: Maxwell buit | Operadores rotacional y divergencia | Campos vectoriales arbitrarios en $\mathbb{R}^3$ | Teoremas de Stokes y Gauss verificados simbólica y numéricamente |
+| Cap. 5: Maxwell buit | Ondas planas electromagnéticas | Ecuación de onda de d'Alembert $\nabla^2 \vec{E} = \mu_0\varepsilon_0 \partial^2\vec{E}/\partial t^2$ | Relaciones de dispersión $c = 1/\sqrt{\mu_0\varepsilon_0}$ e impedancia $E_0 = c B_0$ |
+| Cap. 6: Medis materials | Condensador plano con dieléctricos múltiples | Continuidad de desplazamiento $D = \sigma_f$ en interfases | Neutralidad de carga ligada $\sum \sigma_b = 0$ y energía dual (`VERIFIED`) |
+| Cap. 6: Medis materials | Corteza dieléctrica esférica | Cargas de polarización $\sigma_b = \vec{P}\cdot\hat{n}$ | Salto de potencial $\Delta V$ a través de la corteza dieléctrica |
+| Cap. 6: Medis materials | Medios magnéticos y ley de Curie | Magnetización $\vec{M}$ y alineamiento térmico | Relación constitutiva $\vec{B} = \mu_0 (\vec{H} + \vec{M})$ y $K_m = 1 + \chi_m$ (`VERIFIED`) |

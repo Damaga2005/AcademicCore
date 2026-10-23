@@ -95,7 +95,115 @@ def velocitat_deriva_densitat_corrent(entrada: dict[str, Any], traza: Trace) -> 
 
 
 def resistencia_geometria_temperatura(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
-    """Resistencia, resistividad geométrica y variación con la temperatura (Tipler & Mosca §25.2)."""
+    """Resistencia, resistividad geométrica y variación con la temperatura (Tipler & Mosca §25.2).
+
+    Soporta geometrías:
+    1. 'fil_longitudinal': R = rho * L / A
+    2. 'cilindrica_radial': R = rho * ln(R2 / R1) / (2 * pi * h) (M. Net Cap. 2 P7)
+    3. 'esferica_radial': R = rho * (1/R1 - 1/R2) / (4 * pi)
+    """
+    geom = str(entrada.get("geometria", "fil_longitudinal")).lower()
+    T = float(entrada.get("T", 20.0))
+    T0 = float(entrada.get("T0", 20.0))
+    alpha = float(entrada.get("alpha", 3.93e-3))
+    delta_T = T - T0
+
+    if "sigma" in entrada or "conductivitat" in entrada:
+        sigma_in = float(entrada.get("sigma", entrada.get("conductivitat", 5.8e7)))
+        rho0 = 1.0 / sigma_in if sigma_in > 0 else 1.7e-8
+    else:
+        rho0 = float(entrada.get("rho0", entrada.get("resistivitat", 1.7e-8)))
+
+    if rho0 <= 0:
+        raise error("BAD_INPUT", "Resistividad rho0 debe ser mayor que cero")
+
+    rho_T = rho0 * (1.0 + alpha * delta_T)
+    conductivitat = 1.0 / rho_T if rho_T > 0 else float("inf")
+    corrent = float(entrada.get("I", 0.0))
+
+    if "esfer" in geom:
+        # Resistencia radial entre esferas concéntricas R1 y R2 (M. Net Cap. 2 P8)
+        r1 = float(entrada.get("R1", 0.01))
+        r2 = float(entrada.get("R2", 0.04))
+        if r1 <= 0 or r2 <= r1:
+            raise error("BAD_INPUT", "0 < R1 < R2 requeridos para conducción radial esférica")
+
+        R_T = (rho_T / (4.0 * math.pi)) * (1.0 / r1 - 1.0 / r2)
+        # Camino numérico de cuadratura (200 capas esféricas en serie dR = rho dr / (4 pi r^2))
+        pasos = 200
+        dr = (r2 - r1) / pasos
+        R_camino2 = sum((dr / (4.0 * math.pi * ((r1 + (i + 0.5) * dr) ** 2))) for i in range(pasos)) * rho_T
+
+        diferencia = abs(R_T - R_camino2) / R_T
+        sello = Seal(VERIFIED if diferencia < 1e-4 else DISCREPANT, "resistencia.esferica.radial", f"R={R_T:.4e} Ohm")
+        traza.add(
+            kind="metodo",
+            rule="resistencia.esferica_radial",
+            label="Conducción Radial entre Esferas Concéntricas",
+            before=f"R1={r1} m, R2={r2} m, rho={rho_T:.4e} Ohm*m",
+            after=f"R={R_T:.6e} Ohm, Delta_V=I*R={corrent*R_T:.4e} V",
+            why="Integración de capas esféricas en serie dR = rho dr / (4 pi r^2) (M. Net Cap. 2 P8).",
+        )
+        valores_esf = {
+            "resistencia_Ohm": R_T,
+            "resistivitat_Ohm_m": rho_T,
+            "conductivitat_S_m": conductivitat,
+            "R1_m": r1,
+            "R2_m": r2,
+        }
+        if corrent > 0:
+            valores_esf["caiguda_potencial_V"] = corrent * R_T
+            valores_esf["potencia_dissipada_W"] = corrent**2 * R_T
+        return {
+            "valores": valores_esf,
+            "unidades": {"resistencia_Ohm": "Ohm", "resistivitat_Ohm_m": "Ohm*m", "conductivitat_S_m": "S/m"},
+            "sello": sello,
+            "hipotesis": (("conduccion_radial_esferica_estacionaria", "cumplida"),),
+        }
+
+    if "cilind" in geom or "radial" in geom:
+        # Resistencia radial entre cilindros coaxiales R1 y R2
+        r1 = float(entrada.get("R1", 0.01))
+        r2 = float(entrada.get("R2", 0.04))
+        h_cil = float(entrada.get("h", entrada.get("L", 1.0)))
+        if r1 <= 0 or r2 <= r1 or h_cil <= 0:
+            raise error("BAD_INPUT", "0 < R1 < R2 y h > 0 requeridos para conducción radial cilíndrica")
+
+        # Camino analítico
+        R_T = (rho_T / (2.0 * math.pi * h_cil)) * math.log(r2 / r1)
+        # Camino numérico de cuadratura (200 capas coaxiales en serie dR = rho dr / (2 pi r h))
+        pasos = 200
+        dr = (r2 - r1) / pasos
+        R_camino2 = sum((dr / (2.0 * math.pi * (r1 + (i + 0.5) * dr) * h_cil)) for i in range(pasos)) * rho_T
+
+        diferencia = abs(R_T - R_camino2) / R_T
+        sello = Seal(VERIFIED if diferencia < 1e-4 else DISCREPANT, "resistencia.cilindrica.radial", f"R={R_T:.4e} Ohm")
+        traza.add(
+            kind="metodo",
+            rule="resistencia.cilindrica_radial",
+            label="Conducción Radial entre Cilindros Coaxiales",
+            before=f"R1={r1} m, R2={r2} m, h={h_cil} m, rho={rho_T:.4e} Ohm*m",
+            after=f"R={R_T:.6e} Ohm, Delta_V=I*R={corrent*R_T:.4e} V",
+            why="Integración de capas cilíndricas en serie dR = rho dr / (2 pi r h) (M. Net Cap. 2 P7).",
+        )
+        valores_rad = {
+            "resistencia_Ohm": R_T,
+            "resistivitat_Ohm_m": rho_T,
+            "conductivitat_S_m": conductivitat,
+            "R1_m": r1,
+            "R2_m": r2,
+            "h_m": h_cil,
+        }
+        if corrent > 0:
+            valores_rad["caiguda_potencial_V"] = corrent * R_T
+            valores_rad["potencia_dissipada_W"] = corrent**2 * R_T
+        return {
+            "valores": valores_rad,
+            "unidades": {"resistencia_Ohm": "Ohm", "resistivitat_Ohm_m": "Ohm*m", "conductivitat_S_m": "S/m"},
+            "sello": sello,
+            "hipotesis": (("conduccion_radial_estacionaria", "cumplida"),),
+        }
+
     L = float(entrada.get("L", 1.0))
     if "area" in entrada:
         area = float(entrada["area"])
@@ -108,20 +216,11 @@ def resistencia_geometria_temperatura(entrada: dict[str, Any], traza: Trace) -> 
     else:
         area = 2.08e-6
 
-    rho0 = float(entrada.get("rho0", 1.7e-8))
-    alpha = float(entrada.get("alpha", 3.93e-3))
-    T = float(entrada.get("T", 20.0))
-    T0 = float(entrada.get("T0", 20.0))
-    corrent = float(entrada.get("I", 0.0))
+    if L <= 0 or area <= 0:
+        raise error("BAD_INPUT", "L y área deben ser mayores que cero")
 
-    if L <= 0 or area <= 0 or rho0 <= 0:
-        raise error("BAD_INPUT", "L, área y resistividad rho0 deben ser mayores que cero")
-
-    delta_T = T - T0
-    rho_T = rho0 * (1.0 + alpha * delta_T)
     R_T = rho_T * L / area
     R_per_L = rho_T / area
-    conductivitat = 1.0 / rho_T if rho_T > 0 else float("inf")
 
     # Segundo camino
     R0 = rho0 * L / area

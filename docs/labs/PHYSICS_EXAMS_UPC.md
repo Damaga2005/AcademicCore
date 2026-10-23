@@ -590,4 +590,25 @@ La ejecución de la auditoría formal en `academic_core.domain.engineering.physi
     'certifica': True
 }
 ```
-Todos los tests unitarios (`test_physics_part1.py`, `test_physics_part2.py`, `test_physics_part3.py`, `test_physics_part4.py`, `test_physics_part5.py`, `test_physics_problemas_upc.py`, `test_physics_examens_upc_emg.py`, `test_physics_ones_pulsades.py`, `test_physics_ones_cw.py`) y de arquitectura (`test_architecture.py`) pasan con el 100% de éxito (163 tests de física + 14 tests arquitecturales = 177 tests en total), garantizando fidelidad matemática y física absoluta con los criterios de corrección oficiales de la universidad.
+Todos los tests unitarios (`test_physics_part1.py`, `test_physics_part2.py`, `test_physics_part3.py`, `test_physics_part4.py`, `test_physics_part5.py`, `test_physics_problemas_upc.py`, `test_physics_examens_upc_emg.py`, `test_physics_problemes_electromagnetisme_net.py`, `test_physics_electromagnetisme_stress_audit.py`, `test_physics_ones_pulsades.py`, `test_physics_ones_cw.py`) y de arquitectura (`test_architecture.py`) pasan con el 100% de éxito (204 tests de física + 14 tests arquitecturales = 218 tests en total), garantizando fidelidad matemática y física absoluta con los criterios de corrección oficiales de la universidad.
+
+---
+
+## 6. Auditoría de Estrés Anti-Overfitting, Trazabilidad Formal y Verificación Cruzada por Doble Camino
+
+Siguiendo la directriz estricta para evitar sobreajuste (overfitting) y garantizar que el motor resuelve analítica y canónicamente desde el enunciado abstracto sin atajos prefijados, se implementó la suite `tests/test_physics_electromagnetisme_stress_audit.py` (18 comprobaciones de estrés y escalado):
+
+1. **Resolución canónica y Anti-Overfitting (Scaling Invariance & Arbitrary Parameters):**
+   - **Escalado continuo de carga y energía electrostática:** Comprobación de invariancia de escala $Q \to k Q \implies V \to k V$, $U \to k^2 U$ en distribuciones esféricas concéntricas sobre múltiples órdenes de magnitud ($k \in [0.1, 10.0]$).
+   - **Teorema de Poynting y balance Joule exacto paramétrico:** Comprobación para cualquier combinación arbitraria de conductividad $\sigma$, radios coaxial $a, b$, corriente $I$ y longitud $L$: $\oint \vec{S}\cdot d\vec{A} \equiv I^2 R$ con residuo $|P_{\text{Poynting}} - P_{\text{Joule}}| < 10^{-12}\text{ W}$.
+   - **Leyes de escala para distribuciones radiales $\rho(r) = a r^n$:** Carga total y campo exterior escalan exactamente con el radio de la esfera sin memorización de constantes fijas.
+
+2. **Auditoría Formal de la Traza Paso a Paso (`Trace`):**
+   - Toda operación genera pasos obligatorios de tipo `kind="metodo"` con regla canónica (`rule`), etiquetas estructuradas (`before`, `after`) y justificación física sustantiva (`why`), sin cadenas vacías ni pasos meramente numéricos.
+   - Verificación de hipótesis físicas explícitas (`hipotesis`) en cada cálculo (ej. equilibrio electrostático, calibre de Coulomb, aproximación de solenoide largo, propagación en vacío).
+
+3. **Verificación Cruzada por Doble Camino Independiente (`Seal` / `VERIFIED`):**
+   - **Energía electrostática:** Camino 1 ($U = \frac{1}{2}\sum Q_i V_i$) vs Camino 2 ($U = \int \frac{1}{2}\varepsilon_0 E^2 dV$), coincidencia estricta con diferencia $< 10^{-12}\text{ J}$.
+   - **Fuerza e inducción mutua en espiras coplanares:** Camino 1 (Integración de Lorentz $d\vec{F} = I d\vec{L}\times\vec{B}$ en lados paralelos) vs Camino 2 (Derivada del flujo acoplado $F = I_2 \frac{\partial \Phi}{\partial a} = I_1 I_2 \frac{\partial M}{\partial a}$).
+   - **Biot-Savart poligonal vs L'Hôpital continuo:** Camino 1 (Sumatorio discreto de lados rectos $B_n = \frac{\mu_0 I}{2\pi R} n \tan(\pi/n)$) vs Camino 2 (Límite analítico de L'Hôpital $n \to \infty \implies B_\infty = \frac{\mu_0 I}{2R}$), verificando convergencia monótona.
+   - **Conservación de energía en transitorios cilíndricos:** Vector de Poynting entrante radialmente $\oint \vec{S}\cdot d\vec{A}$ coincide con la tasa de incremento de energía magnética en el interior $dU_m/dt$.

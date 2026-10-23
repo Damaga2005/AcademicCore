@@ -144,12 +144,30 @@ def energia_densitat_i_forca_condensador(entrada: dict[str, Any], traza: Trace) 
     # Fuerza de atracción entre las placas F = 1/2 * Q * E
     fuerza_atraccion = 0.5 * q * e0
 
-    # Separación con batería desconectada (Q = constante):
+    regimen = str(entrada.get("regimen", entrada.get("mode", "desconnectat"))).lower()
+    es_desconnectat = "desconnect" in regimen or "desconect" in regimen or "aislat" in regimen or "aislado" in regimen
+    es_connectat = not es_desconnectat and ("connect" in regimen or "conect" in regimen or "constant_v" in regimen)
+
     c_final = EPSILON_0 * area / d_final
-    v_final = q / c_final
-    u_final = 0.5 * (q ** 2) / c_final
-    delta_u = u_final - u0
-    trabajo_mecanico = fuerza_atraccion * (d_final - d0)
+    factor_c = c_final / c0
+    factor_area_mantener_u = d_final / d0
+
+    if es_connectat:
+        v_final = v0
+        q_final = c_final * v0
+        u_final = 0.5 * c_final * (v0 ** 2)
+        delta_u = u_final - u0
+        trabajo_bateria = (q_final - q) * v0
+        trabajo_mecanico = trabajo_bateria - delta_u
+        delta_u_ratio = (u_final - u0) / u0 if u0 > 0 else 0.0
+    else:
+        q_final = q
+        v_final = q / c_final
+        u_final = 0.5 * (q ** 2) / c_final
+        delta_u = u_final - u0
+        trabajo_mecanico = fuerza_atraccion * (d_final - d0)
+        trabajo_bateria = 0.0
+        delta_u_ratio = (u_final - u0) / u0 if u0 > 0 else 0.0
 
     # Segundo camino de verificación: u_e * Volumen == U0
     u_volumen = ue_densidad * (area * d0)
@@ -159,18 +177,25 @@ def energia_densitat_i_forca_condensador(entrada: dict[str, Any], traza: Trace) 
     traza.add(
         kind="metodo",
         rule="capacitat.energia_i_forca",
-        label="Energía electrostática y fuerza entre armaduras",
-        before=f"A={area} m2, d0={d0} m, V0={v0} V",
-        after=f"C0={c0*1e12:.3g} pF, Q={q*1e9:.3g} nC, U0={u0*1e9:.3g} nJ, F={fuerza_atraccion*1e6:.3g} uN, Delta_U={delta_u*1e9:.3g} nJ",
-        why="Densidad volumétrica u_e = 1/2 eps0 E^2 y teorema trabajo-energía W=F*dd (Tipler Secc. 24.2).",
+        label=f"Energía electrostática y fuerza entre armaduras ({regimen})",
+        before=f"A={area} m2, d0={d0} m, V0={v0} V, d_fin={d_final} m",
+        after=f"C0={c0*1e12:.3g} pF, Q={q*1e9:.3g} nC, U0={u0*1e9:.3g} nJ, Delta_U={delta_u*1e9:.3g} nJ, ratio={delta_u_ratio:.4f}",
+        why="Densidad volumétrica u_e = 1/2 eps0 E^2 y balance termodinámico de trabajo y energía con batería (Tipler Secc. 24.2).",
     )
 
     return {
         "valores": {
             "capacidad_inicial_F": c0,
             "capacidad_inicial_pF": c0 * 1.0e12,
+            "capacidad_final_F": c_final,
+            "capacidad_final_pF": c_final * 1.0e12,
+            "factor_c": factor_c,
+            "factor_area": factor_area_mantener_u,
+            "factor_area_mantener_U": factor_area_mantener_u,
+            "delta_u_ratio": delta_u_ratio,
             "carga_C": q,
             "carga_nC": q * 1.0e9,
+            "carga_final_C": q_final,
             "energia_inicial_J": u0,
             "energia_inicial_nJ": u0 * 1.0e9,
             "campo_electrico_V_m": e0,
@@ -178,11 +203,13 @@ def energia_densitat_i_forca_condensador(entrada: dict[str, Any], traza: Trace) 
             "fuerza_atraccion_N": fuerza_atraccion,
             "fuerza_atraccion_uN": fuerza_atraccion * 1.0e6,
             "separacion_final_m": d_final,
-            "capacidad_final_pF": c_final * 1.0e12,
             "voltaje_final_V": v_final,
+            "energia_final_J": u_final,
             "energia_final_nJ": u_final * 1.0e9,
             "variacion_energia_nJ": delta_u * 1.0e9,
+            "variacion_energia_J": delta_u,
             "trabajo_mecanico_separacion_nJ": trabajo_mecanico * 1.0e9,
+            "trabajo_bateria_J": trabajo_bateria,
         },
         "unidades": {
             "capacidad_inicial_pF": "pF",
@@ -389,19 +416,30 @@ def condensador_amb_dielectric_polaritzacio(entrada: dict[str, Any], traza: Trac
     if c0 <= 0 or v0 <= 0 or kappa < 1.0 or area <= 0:
         raise error("BAD_INPUT", "Parámetros físicos positivos y kappa >= 1 requeridos")
 
-    # Si se proporciona C0_pF, calcular d coherente con C0 para placas ideales
-    if "C0_pF" in entrada:
+    # Determinación de capacidad y separación geométrica d
+    if "C_F" in entrada or "C" in entrada or "C_final_F" in entrada:
+        c_final_val = float(entrada.get("C_F", entrada.get("C", entrada.get("C_final_F", 1.0e-9))))
+        c_final = c_final_val * 1.0e12
+        c0 = c_final / kappa
+        d = (EPSILON_0 * kappa * area) / c_final_val
+    elif "C_nF" in entrada:
+        c_final_val = float(entrada["C_nF"]) * 1.0e-9
+        c_final = c_final_val * 1.0e12
+        c0 = c_final / kappa
+        d = (EPSILON_0 * kappa * area) / c_final_val
+    elif "C0_pF" in entrada:
+        c0 = float(entrada["C0_pF"])
         d = EPSILON_0 * area / (c0 * 1.0e-12)
+        c_final = kappa * c0
     else:
         d = float(entrada.get("d_m", 0.001))
         c0 = (EPSILON_0 * area / d) * 1.0e12
+        c_final = kappa * c0
 
     q0 = c0 * 1.0e-12 * v0  # C
     u0 = 0.5 * (c0 * 1.0e-12) * (v0 ** 2)  # J
     e0 = v0 / d
     sigma_f0 = q0 / area
-
-    c_final = kappa * c0  # pF
 
     if "desconnect" in regimen or "desconect" in regimen or "aislado" in regimen:
         q_final = q0
@@ -448,11 +486,19 @@ def condensador_amb_dielectric_polaritzacio(entrada: dict[str, Any], traza: Trac
             "voltaje_final_V": v_final,
             "carga_inicial_nC": q0 * 1.0e9,
             "carga_final_nC": q_final * 1.0e9,
+            "carga_nC": q_final * 1.0e9,
             "energia_inicial_nJ": u0 * 1.0e9,
             "energia_final_nJ": u_final * 1.0e9,
             "variacion_energia_nJ": delta_u * 1.0e9,
             "trabajo_bateria_nJ": trabajo_bateria * 1.0e9,
             "campo_neto_V_m": e_final,
+            "campo_electrico_V_m": e_final,
+            "d_m": d,
+            "d_mm": d * 1000.0,
+            "E_d_V_m": e_final,
+            "E_d_kV_m": e_final / 1000.0,
+            "E0_V_m": e_final * kappa,
+            "E0_kV_m": (e_final * kappa) / 1000.0,
             "densidad_carga_libre_C_m2": sigma_f,
             "densidad_carga_ligada_C_m2": sigma_b,
         },

@@ -692,6 +692,10 @@ MUESTRAS: dict[str, dict[str, Any]] = {
         "E_rms": 0.150,
         "frequencia_Hz": 6.0e5,
     },
+    "operadors_diferencials_maxwell": {
+        "camp": ["3*x^2", "0", "0"],
+        "a": 2.0,
+    },
 
     # Part 10: Medios Dieléctricos y Magnéticos en la Materia (M. Net Cap. 6, Exámenes UPC)
     "condensador_multicapa_dielectrics": {
@@ -996,6 +1000,14 @@ MUESTRAS: dict[str, dict[str, Any]] = {
         "radio_interior_m": 0.0,
         "perfil": {"tipo": "potencia", "n": 2.0, "rho_0": 1.0e-5},
         "r_eval_m": 0.05,
+    },
+    "calculadora_distribucio_lineal_general": {
+        "tipo": "arco",
+        "R": 0.05,
+        "a": 1.0e-6,
+        "omega": 0.25,
+        "theta_1": 0.0,
+        "theta_2": math.pi,
     },
     "calculadora_potencial_camp_3d_poisson": {
         "coeficientes": {"x2": 2.0, "y2": -3.0, "z2": 1.0, "xy": 0.5, "x": 10.0},

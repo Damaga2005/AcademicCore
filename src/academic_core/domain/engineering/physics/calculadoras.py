@@ -207,6 +207,7 @@ OPERACIONES: dict[str, Callable[[dict[str, Any], Trace], dict[str, Any]]] = {
     "vector_poynting_i_intensitat": maxwell_ones.vector_poynting_i_intensitat,
     "pressio_radiacio_i_propulsio_fotonica": maxwell_ones.pressio_radiacio_i_propulsio_fotonica,
     "antena_dipol_radiacio_i_espectre": maxwell_ones.antena_dipol_radiacio_i_espectre,
+    "operadors_diferencials_maxwell": maxwell_ones.operadors_diferencials_maxwell,
 
     # 20. Medios Dieléctricos y Magnéticos en la Materia (M. Net Cap. 6, Exámenes UPC)
     "condensador_multicapa_dielectrics": medis_dielectrics_magnetics.condensador_multicapa_dielectrics,
@@ -268,6 +269,7 @@ OPERACIONES: dict[str, Callable[[dict[str, Any], Trace], dict[str, Any]]] = {
     "calculadora_magnetostatica_corrents_general": electromagnetisme_motor.calculadora_magnetostatica_corrents_general,
     "calculadora_induccio_i_acoblament_general": electromagnetisme_motor.calculadora_induccio_i_acoblament_general,
     "calculadora_poynting_i_medis_general": electromagnetisme_motor.calculadora_poynting_i_medis_general,
+    "calculadora_distribucio_lineal_general": electromagnetisme_motor.calculadora_distribucio_lineal_general,
 
     # 26. Motores Físicos Universales y Paramétricos (Mecánica Clásica y Termodinámica)
     "calculadora_cinematica_general_3d": clasica_motor.calculadora_cinematica_general_3d,
