@@ -13,16 +13,16 @@ esta ola cubre el **paso bajo** y deja el resto declarado) · Código:
 
 | Criterio | Estado | Evidencia |
 |---|---|---|
-| **Butterworth**: orden mínimo y polos | ✔ | `Ap = 1 dB`, `As = 40 dB`, `fs/fp = 2` ⇒ `n = 8`; `Ap` real `0,99999999999999999999999999999999999999999999999950 dB`; `As` real **42,296801989908895… dB** ✔ |
-| **Chebyshev I**: orden mínimo, rizado y polos | ✔ | mismo ejemplo ⇒ `n = 5`; `Ap` real **1 dB**; `As` real **45,306046159825741… dB** ✔ |
-| **Bessel-Thomson**: polos y `fp` a −3,01 dB | ✔ | `n` explícito (no hay fórmula cerrada de orden); `n = 4` ⇒ `Ap` real **3,010299956639811… dB** y `As` real **13,405394972580691… dB** ✔ |
-| **Secciones**: polo real + biquads, ordenadas por `Q` | ✔ | Chebyshev `n = 5`: RC + dos Sallen-Key; `Q = 1,398792…` y `5,556441…` ✔ |
-| **Sallen-Key** de ganancia unidad y `R1 = R2` | ✔ | ejemplo `f0 = 1023 Hz`, `Q = 0,707106781186547…`: `R1 = R2 = 10 000,8477312395 Ω`, `C1 = 22 nF`, `C2 = 11 nF`; `f0` y `Q` recuperados del denominador ✔ |
-| **MFB** de ganancia −1 para `Q > 10` | ✔ | Chebyshev `n = 8`: última sección `Q = 14,240451023713722…`, MFB con `C1/C2 = 1 825,1140082291…` y `R1 = R2 = R3 = 373,6381367702 Ω` ✔ |
-| **Bode, retardo de grupo y escalón** | ✔ | 25 puntos de Bode; retardo no negativo; Butterworth `n = 2` a 1 kHz: sobreimpulso **4,3111126979 %**, subida **346,124765662 µs**, asentamiento **994,718394324 µs** ✔ |
-| **GBW**: regla `20·f0·Q` y desplazamiento estimado | ✔ | con `GBW = 10 MHz`: margen **707,106781…** y desplazamiento `≈f0Q/GBW = 7,0710678e-5`; con `10 kHz` la comprobación falla ✔ |
-| Segundo camino con el motor `control` | ✔ | `TransferFunctionTF.evaluate`, `durand_kerner_roots` y `step_response`; error de raíces ≤ `1e-48 rad/s` y de magnitud ≤ `1e-46 dB` en los casos medidos ✔ |
-| La UI enseña sin recalcular | ✔ | `FiltroPanel` (diseño + Bode + verificación) y botón «Filtros…» ✔ |
+| **Butterworth**: orden mínimo y polos | ✔ | `Ap = 1 dB`, `As = 40 dB`, `fs/fp = 2` ⇒ `n = 8`; `Ap` real `0,99999999999999999999999999999999999999999999999950 dB`; `As` real **42,296801989908895… dB** |
+| **Chebyshev I**: orden mínimo, rizado y polos | ✔ | mismo ejemplo ⇒ `n = 5`; `Ap` real **1 dB**; `As` real **45,306046159825741… dB** |
+| **Bessel-Thomson**: polos y `fp` a −3,01 dB | ✔ | `n` explícito (no hay fórmula cerrada de orden); `n = 4` ⇒ `Ap` real **3,010299956639811… dB** y `As` real **13,405394972580691… dB** |
+| **Secciones**: polo real + biquads, ordenadas por `Q` | ✔ | Chebyshev `n = 5`: RC + dos Sallen-Key; `Q = 1,398792…` y `5,556441…` |
+| **Sallen-Key** de ganancia unidad y `R1 = R2` | ✔ | ejemplo `f0 = 1023 Hz`, `Q = 0,707106781186547…`: `R1 = R2 = 10 000,8477312395 Ω`, `C1 = 22 nF`, `C2 = 11 nF`; `f0` y `Q` recuperados del denominador |
+| **MFB** de ganancia −1 para `Q > 10` | ✔ | Chebyshev `n = 8`: última sección `Q = 14,240451023713722…`, MFB con `C1/C2 = 1 825,1140082291…` y `R1 = R2 = R3 = 373,6381367702 Ω` |
+| **Bode, retardo de grupo y escalón** | ✔ | 25 puntos de Bode; retardo no negativo; Butterworth `n = 2` a 1 kHz: sobreimpulso **4,3111126979 %**, subida **346,124765662 µs**, asentamiento **994,718394324 µs** |
+| **GBW**: regla `20·f0·Q` y desplazamiento estimado | ✔ | con `GBW = 10 MHz`: margen **707,106781…** y desplazamiento `≈f0Q/GBW = 7,0710678e-5`; con `10 kHz` la comprobación falla |
+| Segundo camino con el motor `control` | ✔ | `TransferFunctionTF.evaluate`, `durand_kerner_roots` y `step_response`; error de raíces ≤ `1e-48 rad/s` y de magnitud ≤ `1e-46 dB` en los casos medidos |
+| La UI enseña sin recalcular | ✔ | `FiltroPanel` (diseño + Bode + verificación) y botón «Filtros…» |
 
 La ola **no cierra CI-9.9**: cierra la síntesis y realización del **filtro paso
 bajo**. Los osciladores de §10.10, Chebyshev II, elíptico, las otras
@@ -174,12 +174,12 @@ op-amp.
 
 ## 5. Pruebas
 
-`tests/test_circuits_ci9_filtros.py`: **15/15** ✔ — síntesis (4) ✔,
-topologías (3) ✔, respuesta (2) ✔, entradas y servicio (3) ✔, panel y botón
-(3) ✔.
+`tests/test_circuits_ci9_filtros.py`: **15/15** — síntesis (4),
+topologías (3), respuesta (2), entradas y servicio (3), panel y botón
+(3).
 
-Circuitos: **1426/1426** ✔ (`tests/test_circuits*.py`, medido) · Control:
-**483/483** ✔ (`tests/test_f8p1*.py`, medido).
+Circuitos: **1426/1426** (`tests/test_circuits*.py`, medido) · Control:
+**483/483** (`tests/test_f8p1*.py`, medido).
 
 Los 15 tests incluyen: orden 8 de Butterworth, `Q = 0,7071` de orden 2,
 orden 5 de Chebyshev, Bessel con `n` explícito y su `fp` a −3,01 dB,

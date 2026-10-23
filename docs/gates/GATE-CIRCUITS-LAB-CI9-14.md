@@ -14,19 +14,19 @@ forma de onda de relajación) · Código:
 
 | Criterio | Estado | Evidencia |
 |---|---|---|
-| **Wien**: `f0`, `β=1/3`, `Av≥3` y arranque | ✔ | `R=10 kΩ`, `C=16 nF` ⇒ `f0 = 994,718394324345848… Hz`; `Av = 3,1` con `Rf = 21 kΩ`, margen **3,3333 %**; `|T(jω0)| = 1,033333…`, fase **0°** con `control.tf` ✔ |
-| **Cuadratura**: dos integradores y 90° | ✔ | `R=10 kΩ`, `C=10 nF` ⇒ `f0 = 1 591,549430918953… Hz`; `|T(jω0)| = 1`, fase **0°**; desfase de salidas **90°**; `Av=1` es marginal y se declara ✔ |
-| **Desfase RC** de tres etapas cargadas | ✔ | `R=10 kΩ`, `C=10 nF` ⇒ `f0 = 649,7473343613967… Hz`; red de paso alto `H(s)=s³R³C³/[s³R³C³+6s²R²C²+5sRC+1]`; `|H(jω0)| = 1/29`, `Av_min = 29`; `|T| = 0,9999999999999999999999999997416`, fase **7,25e-27°** ✔ |
-| **Colpitts**: `f0` y `gmR≥C2/C1` | ✔ | `L=10 µH`, `C1=C2=1 nF` ⇒ `f0 = 2 250 790,790392765… Hz`, `Ceq = 0,5 nF`; con `gm=10 mS`, `R=1 kΩ`: `gmR=10`, mínimo `1`, margen **9** ✔ |
-| **Hartley**: `f0` con `M` y condición | ✔ | `L1=L2=100 µH`, `M=0`, `C=100 pF` ⇒ `f0 = 1 125 395,395196382… Hz`, `Leff = 200 µH`; con `gmR=10` y mínimo `1`, margen **9** ✔ |
-| **Cristal**: `fs`, `fp` y separación ppm | ✔ | `Ls=1 H`, `Cs=0,01 pF`, `C0=5 pF` ⇒ `fs = 1 591 549,430918953… Hz`, `fp = 1 593 140,185369938… Hz`, separación **999,5004993758737 ppm**; con `Rs=10 Ω`, `Q = 999 999,9999999999` ✔ |
-| **Schmitt astable**: `T`, β, amplitud y SR | ✔ | `R=10 kΩ`, `C=10 nF`, `R1=10 kΩ`, `R2=20 kΩ`, `Vsat=10 V` ⇒ `β=1/3`, `T = 138,62943611198906 µs`, `f0 = 7 213,475204444817 Hz`, amplitud en C **3,3333 V**; `SR_min = 288 539,008177792… V/s` ✔ |
-| **Triangular-cuadrada**: `T` y amplitud | ✔ | mismo ejemplo ⇒ `T = 200 µs`, `f0 = 5 kHz`, amplitud triangular **5 V**; `SR_min = 100 000 V/s`; duty **50 %** ✔ |
-| **555 astable**: `f`, `tH`, `tL`, duty | ✔ | `RA=4,7 kΩ`, `RB=10 kΩ`, `C=10 nF` ⇒ `f0 = 5 840,870610886491… Hz`, `f(1,44) = 5 829,95951417004… Hz`, `tH = 101,89263554231196 µs`, `tL = 69,31471805599453 µs`, duty **59,51417004048583 %** ✔ |
-| **555 monoestable**: `T=1,1RC` | ✔ | `R=10 kΩ`, `C=10 µF` ⇒ `T = 0,11 s`, `f_máx = 9,090909… Hz` ✔ |
-| **Contenido armónico aproximado** de relajación | ✔ | cuadrada: **48,34258476086791 %**; triangular: **12,11529265193047 %**, por serie de Fourier; cinco armónicos en la tabla ✔ |
-| **Segundo camino** de los lazos | ✔ | Wien, cuadratura y desfase RC con `control.tf.evaluate`; módulo y fase coinciden con la fórmula (diferencias ≤ `1e-26` en los casos medidos) ✔ |
-| La UI enseña sin recalcular | ✔ | `OsciladorPanel` (diseño + armónicos + verificación) y botón «Osciladores…» ✔ |
+| **Wien**: `f0`, `β=1/3`, `Av≥3` y arranque | ✔ | `R=10 kΩ`, `C=16 nF` ⇒ `f0 = 994,718394324345848… Hz`; `Av = 3,1` con `Rf = 21 kΩ`, margen **3,3333 %**; `|T(jω0)| = 1,033333…`, fase **0°** con `control.tf` |
+| **Cuadratura**: dos integradores y 90° | ✔ | `R=10 kΩ`, `C=10 nF` ⇒ `f0 = 1 591,549430918953… Hz`; `|T(jω0)| = 1`, fase **0°**; desfase de salidas **90°**; `Av=1` es marginal y se declara |
+| **Desfase RC** de tres etapas cargadas | ✔ | `R=10 kΩ`, `C=10 nF` ⇒ `f0 = 649,7473343613967… Hz`; red de paso alto `H(s)=s³R³C³/[s³R³C³+6s²R²C²+5sRC+1]`; `|H(jω0)| = 1/29`, `Av_min = 29`; `|T| = 0,9999999999999999999999999997416`, fase **7,25e-27°** |
+| **Colpitts**: `f0` y `gmR≥C2/C1` | ✔ | `L=10 µH`, `C1=C2=1 nF` ⇒ `f0 = 2 250 790,790392765… Hz`, `Ceq = 0,5 nF`; con `gm=10 mS`, `R=1 kΩ`: `gmR=10`, mínimo `1`, margen **9** |
+| **Hartley**: `f0` con `M` y condición | ✔ | `L1=L2=100 µH`, `M=0`, `C=100 pF` ⇒ `f0 = 1 125 395,395196382… Hz`, `Leff = 200 µH`; con `gmR=10` y mínimo `1`, margen **9** |
+| **Cristal**: `fs`, `fp` y separación ppm | ✔ | `Ls=1 H`, `Cs=0,01 pF`, `C0=5 pF` ⇒ `fs = 1 591 549,430918953… Hz`, `fp = 1 593 140,185369938… Hz`, separación **999,5004993758737 ppm**; con `Rs=10 Ω`, `Q = 999 999,9999999999` |
+| **Schmitt astable**: `T`, β, amplitud y SR | ✔ | `R=10 kΩ`, `C=10 nF`, `R1=10 kΩ`, `R2=20 kΩ`, `Vsat=10 V` ⇒ `β=1/3`, `T = 138,62943611198906 µs`, `f0 = 7 213,475204444817 Hz`, amplitud en C **3,3333 V**; `SR_min = 288 539,008177792… V/s` |
+| **Triangular-cuadrada**: `T` y amplitud | ✔ | mismo ejemplo ⇒ `T = 200 µs`, `f0 = 5 kHz`, amplitud triangular **5 V**; `SR_min = 100 000 V/s`; duty **50 %** |
+| **555 astable**: `f`, `tH`, `tL`, duty | ✔ | `RA=4,7 kΩ`, `RB=10 kΩ`, `C=10 nF` ⇒ `f0 = 5 840,870610886491… Hz`, `f(1,44) = 5 829,95951417004… Hz`, `tH = 101,89263554231196 µs`, `tL = 69,31471805599453 µs`, duty **59,51417004048583 %** |
+| **555 monoestable**: `T=1,1RC` | ✔ | `R=10 kΩ`, `C=10 µF` ⇒ `T = 0,11 s`, `f_máx = 9,090909… Hz` |
+| **Contenido armónico aproximado** de relajación | ✔ | cuadrada: **48,34258476086791 %**; triangular: **12,11529265193047 %**, por serie de Fourier; cinco armónicos en la tabla |
+| **Segundo camino** de los lazos | ✔ | Wien, cuadratura y desfase RC con `control.tf.evaluate`; módulo y fase coinciden con la fórmula (diferencias ≤ `1e-26` en los casos medidos) |
+| La UI enseña sin recalcular | ✔ | `OsciladorPanel` (diseño + armónicos + verificación) y botón «Osciladores…» |
 
 La ola **no cierra CI-9.9**: entrega las fórmulas y la condición de arranque
 de los diez diseños del §10.10, pero **no** la simulación transitoria numérica,
@@ -205,12 +205,12 @@ onda ideal, y así se declara.
 
 ## 5. Pruebas
 
-`tests/test_circuits_ci9_osciladores.py`: **23/23** ✔ — tipos (1) ✔,
-sinusoidales (5) ✔, RF y cristal (4) ✔, relajación y 555 (6) ✔, entradas y
-servicio (4) ✔, panel y botón (3) ✔.
+`tests/test_circuits_ci9_osciladores.py`: **23/23** — tipos (1),
+sinusoidales (5), RF y cristal (4), relajación y 555 (6), entradas y
+servicio (4), panel y botón (3).
 
-Circuitos: **1449/1449** ✔ (`tests/test_circuits*.py`, medido) · Control:
-**483/483** ✔ (`tests/test_f8p1*.py`, medido).
+Circuitos: **1449/1449** (`tests/test_circuits*.py`, medido) · Control:
+**483/483** (`tests/test_f8p1*.py`, medido).
 
 Los 23 tests incluyen: Wien del ejemplo y `Rf=2Rg` sin margen; cuadratura;
 desfase RC cargado y `Av` insuficiente; Colpitts con y sin `gm`; Hartley con

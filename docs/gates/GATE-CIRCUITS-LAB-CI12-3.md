@@ -13,7 +13,7 @@ pero **faltaban las piezas del spec y la vista**.
 
 Todo con aritmética exacta donde el motor lo es (`Decimal`/`Fraction`); el
 paquete `metrology` sigue siendo **Decimal-only** y sin motor propio (guardas
-F8-O O-033/O-060 ✓).
+F8-O O-033/O-060).
 
 ## 1. Veredicto
 
@@ -53,27 +53,27 @@ Al cotejarlo con §13.4.1 y §13.7, lo que faltaba era:
 
 * **`type_b_ushape`**, **`type_b_resolution`** y **`type_b_accuracy`** en
   `gum.py`, con sus fábricas `InputQuantity.from_ushape`, `.from_resolution` y
-  `.from_accuracy` ✓. La distribución «ushape» entra en el enumerado y en la
-  validación ✓.
+ `.from_accuracy`. La distribución «ushape» entra en el enumerado y en la
+ validación.
 * **`metrology/o6_tolerances.py`** (nuevo): la calculadora del §13.7. El
   passage de tolerancia a desviación típica depende de la distribución
-  declarada (`Δ/√3`, `Δ/√6`, `Δ/√2`, `Δ/3` con la convención «±3σ») ✓; el
-  peor caso, el RSS y el rendimiento ✓; el Monte Carlo con **distribución y
-  semilla declaradas** ✓.
+ declarada (`Δ/√3`, `Δ/√6`, `Δ/√2`, `Δ/3` con la convención «±3σ»); el
+ peor caso, el RSS y el rendimiento; el Monte Carlo con **distribución y
+ semilla declaradas**.
 * **`metrology/o7_montecarlo.py`** (nuevo): el Monte Carlo sembrado que
-  verifica el GUM ✓. Contrasta `u_MC` con la `u_c` analítica y da el intervalo
-  de cobertura ✓; avisa si no concuerdan ✓.
+ verifica el GUM. Contrasta `u_MC` con la `u_c` analítica y da el intervalo
+ de cobertura; avisa si no concuerdan.
 
 **Reutilización (no se reescribe estadística)**: `mathlab.eventos.Generador`
-(SplitMix64 sembrado ✓), `mathlab.probabilidad.normal_std` y `Phi` ✓,
-`mathlab.probabilidad.distribucion` (la t de Student ✓),
-`mathlab.estadistica.descriptiva` (media y varianza exactas en `Fraction` ✓) y
+(SplitMix64 sembrado), `mathlab.probabilidad.normal_std` y `Phi`,
+`mathlab.probabilidad.distribucion` (la t de Student),
+`mathlab.estadistica.descriptiva` (media y varianza exactas en `Fraction`) y
 `metrology.o3_circuit.correlated_normal_samples` (la cópula gaussiana
-correlacionada en Decimal ✓).
+correlacionada en Decimal).
 
 **Lo que no se hizo** (y se declara): el muestreo correlacionado solo se aplica
-si **todas** las entradas son gaussianas ✓; si alguna no lo es, el muestreo es
-independiente y la correlación se **declara no aplicada** ✓ (una cópula
+si **todas** las entradas son gaussianas; si alguna no lo es, el muestreo es
+independiente y la correlación se **declara no aplicada** (una cópula
 gaussiana no representa una suma de uniformes correlacionadas).
 
 ## 4. Ola 40 — la vista (`ui/metrology.py`)
@@ -82,31 +82,31 @@ Un diálogo con los **cinco pasos** del curso:
 
 1. **Modelo**: la magnitud, el modelo `Y = f(X₁…X_N)`, la unidad, el nivel de
    cobertura y la tabla de entradas (nominal, `u`, tipo A/B, distribución, `ν`
-   y unidad) ✓.
+ y unidad).
 2. **Balance**: la tabla de incertidumbre con `|c·u|` y el **% de contribución**
-   de cada entrada, con la **dominancia** señalada ✓.
-3. **Resultado**: `u_c`, `ν_eff`, `k`, `U` y el resumen ✓.
+ de cada entrada, con la **dominancia** señalada.
+3. **Resultado**: `u_c`, `ν_eff`, `k`, `U` y el resumen.
 4. **Monte Carlo**: la semilla y las muestras, el `u_MC`, la diferencia
-   relativa, el intervalo de cobertura y el **veredicto** ✓.
-5. **Tolerancias**: la calculadora del §13.7 (peor caso, RSS, rendimiento) ✓.
+ relativa, el intervalo de cobertura y el **veredicto**.
+5. **Tolerancias**: la calculadora del §13.7 (peor caso, RSS, rendimiento).
 
 El diálogo **no recalcula**: llama al dominio (`gum`, `metrology`) y muestra lo
-que vuelve ✓; una entrada inválida **se declara** en vez de romper la ventana ✓.
-Se abre desde el panel de ingeniería con el botón «Incertidumbre (GUM)…» ✓.
+que vuelve; una entrada inválida **se declara** en vez de romper la ventana.
+Se abre desde el panel de ingeniería con el botón «Incertidumbre (GUM)…».
 
 ## 5. Ola 41 — los oráculos y la evidencia
 
 `tests/test_circuits_ci12_3_metrologia.py` (24) — oráculos **independientes**:
-los tipos B recalculados a mano ✓; los **dos ejemplos verificados del spec**
+los tipos B recalculados a mano; los **dos ejemplos verificados del spec**
 («`V = 10,00 V` con `a = 0,05 V` uniforme → `u_B = 0,0289 V`» y «`R = V/I` con
-entradas independientes → `u_R/R = √((u_V/V)² + (u_I/I)²)`») ✓; el peor caso y
-el RSS a mano ✓; el rendimiento normal frente al simulado ✓; el Monte Carlo
-contra la `u_c` analítica ✓; la reproducibilidad por semilla ✓; el tipo A
-(`u_A = s/√n` con `n−1`) ✓.
+entradas independientes → `u_R/R = √((u_V/V)² + (u_I/I)²)`»); el peor caso y
+el RSS a mano; el rendimiento normal frente al simulado; el Monte Carlo
+contra la `u_c` analítica; la reproducibilidad por semilla; el tipo A
+(`u_A = s/√n` con `n−1`).
 
-`tests/test_circuits_ci12_3_metrologia_ui.py` (10) — la vista: los cinco pasos ✓,
-el resultado que viene del dominio ✓, el balance con la dominancia ✓, el Monte
-Carlo ✓, las tolerancias ✓ y las entradas inválidas declaradas ✓.
+`tests/test_circuits_ci12_3_metrologia_ui.py` (10) — la vista: los cinco pasos,
+el resultado que viene del dominio, el balance con la dominancia, el Monte
+Carlo, las tolerancias y las entradas inválidas declaradas.
 
 ## 6. Resultados
 
@@ -120,20 +120,20 @@ Carlo ✓, las tolerancias ✓ y las entradas inválidas declaradas ✓.
 
 Las guardas de certificación F8-O siguen verdes **con los módulos nuevos dentro
 del paquete**: el paquete no importa `math`, no convierte a `float` y no
-reimplementa estadística ✓.
+reimplementa estadística.
 
 ## 7. Lo que queda abierto
 
-- El **Monte Carlo correlacionado** solo cubre el caso gaussiano ✓; con
-  entradas no gaussianas la correlación se declara no aplicada ✓.
+- El **Monte Carlo correlacionado** solo cubre el caso gaussiano; con
+ entradas no gaussianas la correlación se declara no aplicada.
 - El muestreo llega a **10 000** muestras (el límite del motor correlacionado
-  certificado ✓); GUM-S1 propone 10^6 ✓ — el intervalo de cobertura se
-  estabiliza al 1 % con 10^4 ✓, pero el extremo de la cola no es lo mismo que
-  con un millón ✓.
+ certificado); GUM-S1 propone 10^6 — el intervalo de cobertura se
+ estabiliza al 1 % con 10^4, pero el extremo de la cola no es lo mismo que
+ con un millón.
 - El **percentil tipo 7** del intervalo de cobertura está reimplementado (en
-  `mathlab.estadistica` es privado ✓) y declarado ✓.
+ `mathlab.estadistica` es privado) y declarado.
 - La **trazabilidad** (cadena de calibración) y el **informe** de la capa
-  `metrology` (F8-O) siguen siendo los de aquella certificación ✓: esta ola no
-  los toca ✓.
+ `metrology` (F8-O) siguen siendo los de aquella certificación: esta ola no
+ los toca.
 
 La matriz trazable de la fase está en `docs/labs/CIRCUITS_CI12_3_MATRIX.md`.

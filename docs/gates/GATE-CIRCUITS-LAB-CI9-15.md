@@ -14,16 +14,16 @@ generadores) · Código:
 
 | Criterio | Estado | Evidencia |
 |---|---|---|
-| **Wien**: frecuencia por cruces y FFT | ✔ | `R=10 kΩ`, `C=16 nF`; lazo cerrado escalado a `Av_min=3`; `step_response` + derivada numérica; `f_cruces = 994,718368284024… Hz` frente a `994,718394324345… Hz` (error relativo `−2,62e-8`); FFT de un periodo con THD `0,00373 %` ✔ |
-| **Cuadratura**: frecuencia por cruces y FFT | ✔ | `R=10 kΩ`, `C=10 nF`; `f_cruces = 1 591,549392459… Hz` frente a `1 591,549430918… Hz` (error `−2,42e-8`); THD `0,00374 %` ✔ |
-| **Desfase RC**: frecuencia por cruces y FFT | ✔ | `R=10 kΩ`, `C=10 nF`; `f_cruces = 649,747353057… Hz` frente a `649,747334361… Hz` (error `2,88e-8`); THD `0,00374 %` ✔ |
-| **Schmitt**: tramos exactos, cruces y THD | ✔ | Tres periodos con `T=138,62943611198906 µs`; `f_cruces = 7 213,475204444817 Hz` exacto; FFT `47,3482 %` frente a serie `48,3426 %` ✔ |
-| **Triangular-cuadrada**: tramos exactos y THD | ✔ | `T=200 µs`, `f_cruces = 5 kHz`; FFT `12,1244 %` frente a serie `12,1153 %` ✔ |
-| **555 astable**: tramos exactos y THD con duty | ✔ | `RA=4,7 kΩ`, `RB=10 kΩ`, `C=10 nF`; `f_cruces = 5 840,870610886… Hz`; FFT `54,3374 %` frente a serie `54,0996 %`; duty `59,51417004048583 %` ✔ |
-| **555 monoestable**: anchura del pulso | ✔ | `R=10 kΩ`, `C=10 µF`; `T = 0,11 s`; no se calcula FFT de una oscilación que no existe ✔ |
-| **Monte Carlo sembrado al 5 %** | ✔ | R, C y L uniformes; semilla obligatoria; media, desviación, mínimo, máximo, histograma y fracción dentro del 5 %; cubre los diez tipos ✔ |
+| **Wien**: frecuencia por cruces y FFT | ✔ | `R=10 kΩ`, `C=16 nF`; lazo cerrado escalado a `Av_min=3`; `step_response` + derivada numérica; `f_cruces = 994,718368284024… Hz` frente a `994,718394324345… Hz` (error relativo `−2,62e-8`); FFT de un periodo con THD `0,00373 %` |
+| **Cuadratura**: frecuencia por cruces y FFT | ✔ | `R=10 kΩ`, `C=10 nF`; `f_cruces = 1 591,549392459… Hz` frente a `1 591,549430918… Hz` (error `−2,42e-8`); THD `0,00374 %` |
+| **Desfase RC**: frecuencia por cruces y FFT | ✔ | `R=10 kΩ`, `C=10 nF`; `f_cruces = 649,747353057… Hz` frente a `649,747334361… Hz` (error `2,88e-8`); THD `0,00374 %` |
+| **Schmitt**: tramos exactos, cruces y THD | ✔ | Tres periodos con `T=138,62943611198906 µs`; `f_cruces = 7 213,475204444817 Hz` exacto; FFT `47,3482 %` frente a serie `48,3426 %` |
+| **Triangular-cuadrada**: tramos exactos y THD | ✔ | `T=200 µs`, `f_cruces = 5 kHz`; FFT `12,1244 %` frente a serie `12,1153 %` |
+| **555 astable**: tramos exactos y THD con duty | ✔ | `RA=4,7 kΩ`, `RB=10 kΩ`, `C=10 nF`; `f_cruces = 5 840,870610886… Hz`; FFT `54,3374 %` frente a serie `54,0996 %`; duty `59,51417004048583 %` |
+| **555 monoestable**: anchura del pulso | ✔ | `R=10 kΩ`, `C=10 µF`; `T = 0,11 s`; no se calcula FFT de una oscilación que no existe |
+| **Monte Carlo sembrado al 5 %** | ✔ | R, C y L uniformes; semilla obligatoria; media, desviación, mínimo, máximo, histograma y fracción dentro del 5 %; cubre los diez tipos |
 | **RF y cristal** | ⏸ | **No verificados por un segundo camino** (auditoría 2026-10-23): no hay función de lazo ni transitorio, y el Monte Carlo evalúa la misma fórmula de `f0` que el diseño, así que no es una comprobación independiente |
-| **Servicio y UI** | ✔ | `EngineeringService.verifica_oscilador` reutiliza el diseño; `OsciladorPanel` tiene pestañas «Verificación», «Chequeos» y «Monte Carlo» ✔ |
+| **Servicio y UI** | ✔ | `EngineeringService.verifica_oscilador` reutiliza el diseño; `OsciladorPanel` tiene pestañas «Verificación», «Chequeos» y «Monte Carlo» |
 
 La ola **no cierra CI-9.9**: añade la verificación que la ola 14 dejó
 pendiente para §10.10, pero siguen fuera Chebyshev II/elíptico, paso
@@ -152,14 +152,14 @@ muestra ni introduce correlaciones entre componentes.
 
 ## 5. Pruebas
 
-`tests/test_circuits_ci9_osciladores_verificacion.py`: **14/14** ✔ —
-sinusoidales (3) ✔, relajación y 555 (4) ✔, RF/cristal (1) ✔, Monte Carlo y
-guardas (4) ✔, servicio/panel (2) ✔.
+`tests/test_circuits_ci9_osciladores_verificacion.py`: **14/14** —
+sinusoidales (3), relajación y 555 (4), RF/cristal (1), Monte Carlo y
+guardas (4), servicio/panel (2).
 
-Con la ola 14: **37/37** ✔ (`tests/test_circuits_ci9_osciladores*.py`).
+Con la ola 14: **37/37** (`tests/test_circuits_ci9_osciladores*.py`).
 
-Circuitos: **1463/1463** ✔ (`tests/test_circuits*.py`, medido). Control:
-**483/483** ✔ (`tests/test_f8p1*.py`, medido).
+Circuitos: **1463/1463** (`tests/test_circuits*.py`, medido). Control:
+**483/483** (`tests/test_f8p1*.py`, medido).
 
 Los 14 tests incluyen: Wien, cuadratura y desfase RC con cruces y FFT;
 Schmitt, triangular y 555 astable con THD frente a la serie; 555 monoestable
@@ -176,7 +176,7 @@ servicio y panel; tipo desconocido.
   (`test_architecture.py` ×2, `test_e0_execution_trace.py`,
   `test_f8q6_f15_logic_analyzer.py`, `test_f8q7_certification.py` ×2)
   fallaban. El BOM se ha quitado y vuelven a pasar.
-- La fila «RF y cristal» decía ✔ sin haber verificación independiente; pasa a
+- La fila «RF y cristal» decía sin haber verificación independiente; pasa a
   ⏸ (ver la tabla del §1).
 - Las tolerancias de la THD de las formas de relajación en las pruebas son
   absolutas: `0,03` (Schmitt, 555) y `0,01` (triangular). La diferencia de

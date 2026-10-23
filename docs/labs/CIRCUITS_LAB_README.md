@@ -11,8 +11,8 @@
 > pestañas de compensación/estado/discretización/PID/identificación con Bode del compensador, plano z, escalón discreto y error en régimen permanente en la vista Control),
 > CI-12.2 (segunda tanda, olas 21–38: linealización por jacobianos con no linealidades racionales exactas, descomposición de Kalman y acción integral por estado aumentado, formas canónicas (controlable/observable/modal), modos ocultos con detectabilidad y series de Taylor para las trascendentales, todo en la vista Control),
 > CI-5 (SPICE import/export y contraste opcional con ngspice),
-> CI-7 cerrada salvo los parámetros S (CI-10.2) y el trazador de curvas del §8.10
-> (gráficas e instrumentos sobre `ui/plot.py`; espectro y Nyquist corregidos en la
+> CI-7 cerrada (14 olas: gráficas e instrumentos sobre `ui/plot.py`; la ola 14, el
+> trazador de curvas del §8.10 y los parámetros S; espectro y Nyquist corregidos en la
 > auditoría del 2026-10-23, `GATE-CIRCUITS-LAB-AUDITORIA-2026-10-23.md`),
 > CI-9 olas 1–15 (hipótesis, punto Q y pequeña señal, diodo y JFET, etapas y frecuencia,
 > control de carga del diodo y del BJT, heterounión/LED/fotodetectores/célula solar/láser,
@@ -833,16 +833,16 @@ CI-12.2 (ítem del spec → implementación → supuestos → pruebas → **orá
   simbólica sobre `Q` (que costaba **266 s en orden 20** ✗) sino que usa la **eliminación de ω** sobre
   la condición de margen `den(j·w) + K·num(j·w) = 0`: sale un polinomio racional `q(x)` en `x = ω²`
   cuyas raíces **racionales** dan la `K_u` exacta (y, si no hay ninguna, la `K_u` algebraica se
-  nombra como raíz ✓). Coste nuevo: **1,53 s en orden 20** (175× más rápido ✓), 0,51 s en orden 15,
+ nombra como raíz). Coste nuevo: **1,53 s en orden 20** (175× más rápido), 0,51 s en orden 15,
   0,11 s en orden 12.
 - **Verificado hasta orden 20**: los dos caminos (exacto y bisección numérica) coinciden a ~`1e-12`
-  relativo ✓.
+ relativo.
 - **El renderizado de la UI, comprobable** (`tests/test_circuits_ci12_ui_render.py`, 6): los lienzos
   **dibujan de verdad** (no son planos), el dibujo es **determinista** (la misma imagen dos veces) y
   los controles **no se solapan**. Es la evidencia que el dominio no puede dar: un `pinta_*` que se
   ejecutara sin pintar pasaría las pruebas de dominio ✗. Hallazgo menor: el **primer render de un
   widget recién mostrado sale incompleto** (17 colores frente a 110) porque el layout aún no está
-  asentado → hace falta un render de calentamiento ✓.
+ asentado → hace falta un render de calentamiento.
 - Pruebas: `tests/test_f8p1_control_ci12_oraculos.py` (40) y
   `tests/test_circuits_ci12_ui_render.py` (6).
 
@@ -869,188 +869,188 @@ CI-12.2 (ítem del spec → implementación → supuestos → pruebas → **orá
 ### 2.68 La característica vo(vi) con rupturas y el caso de la red-L (CI-2)
 
 - **El barrido con rupturas** (`engineering/circuits/tramos.py`): para cada valor de la fuente
-  resuelve el **estado a tramos** (el motor que ya había ✓), lee la salida y detecta los **puntos
-  de ruptura** —donde cambia el estado de un diodo ✓—, localizándolos por **bisección** ✓. Devuelve
-  la tabla `intervalo de vi → estado → vo(vi)` que pide el spec (§4.6, punto 7 ✓). Verificado: con un
-  diodo de `Vγ = 0,7 V` en paralelo con `1 kΩ`, a 2 mA sale `vo = 0,7 V` ✓ y la corriente del diodo
-  `1,3 mA` ✓; la ruptura cae en `vi = 0,7 mA` ✓ (donde su corriente cruza cero ✓). El punto de
-  ruptura se localiza **numéricamente** (el spec lo pide simbólico ✗) y se declara ✓.
-- **La adaptación con red-L, como caso de examen** (`E-RF-04` ✓): el motor `rf/matching.lc_match` ya
-  existía ✓; el caso usa el ejemplo verificado del spec (§11.6d ✓).
+ resuelve el **estado a tramos** (el motor que ya había), lee la salida y detecta los **puntos
+ de ruptura** —donde cambia el estado de un diodo—, localizándolos por **bisección**. Devuelve
+ la tabla `intervalo de vi → estado → vo(vi)` que pide el spec (§4.6, punto 7). Verificado: con un
+ diodo de `Vγ = 0,7 V` en paralelo con `1 kΩ`, a 2 mA sale `vo = 0,7 V` y la corriente del diodo
+ `1,3 mA`; la ruptura cae en `vi = 0,7 mA` (donde su corriente cruza cero). El punto de
+ ruptura se localiza **numéricamente** (el spec lo pide simbólico ✗) y se declara.
+- **La adaptación con red-L, como caso de examen** (`E-RF-04`): el motor `rf/matching.lc_match` ya
+ existía; el caso usa el ejemplo verificado del spec (§11.6d).
 - Pruebas: `tests/test_circuits_ci2_barrido.py` (7) y `tests/test_circuits_ci2_examenes.py` (4).
 
 ### 2.69 El núcleo de gráficas y el osciloscopio (CI-7, ola 1)
 
-- **El núcleo de gráficas compartido** (`ui/plot.py`): el modelo (`Curva`, `Ejes`, `Cursor` ✓, en `Decimal` ✓), la **geometría pura** (`layout_plot` ✓, sin Qt ✓ → comprobable exactamente ✓) y el widget ✓ (pinta ✓, **zoom/pan** ✓, escala **lineal/log** ✓, **dos ejes verticales** ✓ para el Bode ✓, **tabla de datos** ✓ y exportación a **CSV/PNG/SVG** ✓).
-- **El osciloscopio** (`ui/scope.py`): la forma de onda con el **cursor de disparo** ✓ y las **medidas** ✓ — que calcula el dominio (`circuits.simulacion.mide` ✓) y la vista solo muestra ✓. Conectado a la página de simulación ✓.
-- **Accesibilidad** (§17.7 ✓): el color nunca es la única señal ✓ (estilo y nombre por curva ✓).
+- **El núcleo de gráficas compartido** (`ui/plot.py`): el modelo (`Curva`, `Ejes`, `Cursor`, en `Decimal`), la **geometría pura** (`layout_plot`, sin Qt → comprobable exactamente) y el widget (pinta, **zoom/pan**, escala **lineal/log**, **dos ejes verticales** para el Bode, **tabla de datos** y exportación a **CSV/PNG/SVG**).
+- **El osciloscopio** (`ui/scope.py`): la forma de onda con el **cursor de disparo** y las **medidas** — que calcula el dominio (`circuits.simulacion.mide`) y la vista solo muestra. Conectado a la página de simulación.
+- **Accesibilidad** (§17.7): el color nunca es la única señal (estilo y nombre por curva).
 - Pruebas: `tests/test_circuits_ci7_plot.py` (18).
 
 ### 2.70 El diagrama de Bode (CI-7, ola 2)
 
-- **Magnitud y fase con dos ejes** (`ui/bode.py`): la dB a la izquierda y la fase a la derecha ✓, el eje de frecuencia **logarítmico** ✓ y la **banda de paso** marcada con cursores ✓ y su resumen en texto ✓. Los datos (`BodeData` ✓) los da el dominio certificado ✓ — la vista no calcula ✓.
-- **Conectado** a la página de simulación ✓: el análisis en alterna ya pedía el instrumento de respuesta en frecuencia ✓; ahora sus datos se ven ✓.
-- Pendiente: las **asíntotas superpuestas** del §17.5 ✗ (las tiene que dar el servicio ✓).
+- **Magnitud y fase con dos ejes** (`ui/bode.py`): la dB a la izquierda y la fase a la derecha, el eje de frecuencia **logarítmico** y la **banda de paso** marcada con cursores y su resumen en texto. Los datos (`BodeData`) los da el dominio certificado — la vista no calcula.
+- **Conectado** a la página de simulación: el análisis en alterna ya pedía el instrumento de respuesta en frecuencia; ahora sus datos se ven.
+- Pendiente: las **asíntotas superpuestas** del §17.5 ✗ (las tiene que dar el servicio).
 - Pruebas: `tests/test_circuits_ci7_bode.py` (6).
 
 ### 2.71 La curva de un barrido (CI-7, ola 3)
 
-- **La curva del barrido se ve** (ui/sweep.py): el parámetro barrido contra el observable ✓, con las etiquetas de los ejes ✓ y las unidades ✓. Los puntos **fallidos** (None ✓) no se dibujan ✓ — un fallo no es un cero ✓.
-- **Cableado completo**: la página de simulación pide el instrumento sweep_viewer ✓ (con su sonda ✓) y pinta la curva ✓; los datos los da el dominio ✓ sin recalcular ✓.
-- **Prueba de integración** ✓: la corrida real (servicio ✓) trae la curva ✓ y es la del divisor ✓.
+- **La curva del barrido se ve** (ui/sweep.py): el parámetro barrido contra el observable, con las etiquetas de los ejes y las unidades. Los puntos **fallidos** (None) no se dibujan — un fallo no es un cero.
+- **Cableado completo**: la página de simulación pide el instrumento sweep_viewer (con su sonda) y pinta la curva; los datos los da el dominio sin recalcular.
+- **Prueba de integración**: la corrida real (servicio) trae la curva y es la del divisor.
 - Pruebas: `tests/test_circuits_ci7_sweep.py` (6).
 
 ### 2.72 La curva I-V con la recta de carga (CI-7, ola 4)
 
-- **La característica del diodo con la red que lo rodea** (`circuits/tramos.py::caracteristica_i_v`): el barrido sale del motor a tramos ✓ (el de CI-2 ✓), la **recta de carga** del equivalente de Thévenin de la red exterior ✓ y el **punto de operación** de donde se cortan ✓. Verificado a mano: con `V2 = 5 V` + `R2 = 1 kΩ` y un diodo de `Vγ = 0,7 V` sale `(4,3 mA, 0,7 V)` ✓ — que es `(5 − 0,7)/1k` ✓.
-- **La vista** (`ui/iv.py`): la curva y la recta con estilos distintos ✓ (el color nunca es la única señal ✓) y el punto de operación marcado ✓.
-- **Los marcadores nombrados** del núcleo (`ui/plot.py`), que el §17.5 pedía ✓.
-- **Conectado**: botón «Curva I-V…» en el panel de ingeniería ✓ y el método del servicio ✓.
+- **La característica del diodo con la red que lo rodea** (`circuits/tramos.py::caracteristica_i_v`): el barrido sale del motor a tramos (el de CI-2), la **recta de carga** del equivalente de Thévenin de la red exterior y el **punto de operación** de donde se cortan. Verificado a mano: con `V2 = 5 V` + `R2 = 1 kΩ` y un diodo de `Vγ = 0,7 V` sale `(4,3 mA, 0,7 V)` — que es `(5 − 0,7)/1k`.
+- **La vista** (`ui/iv.py`): la curva y la recta con estilos distintos (el color nunca es la única señal) y el punto de operación marcado.
+- **Los marcadores nombrados** del núcleo (`ui/plot.py`), que el §17.5 pedía.
+- **Conectado**: botón «Curva I-V…» en el panel de ingeniería y el método del servicio.
 - Pruebas: `tests/test_circuits_ci7_iv.py` (10).
 
 ### 2.73 La carta de Smith (CI-7, ola 5)
 
-- **La carta de Smith** (`ui/smith.py`): la rejilla de circunferencias de resistencia constante y arcos de reactancia constante ✓, el punto de carga ✓ y el círculo de ROE ✓. La geometría la da el motor de RF (`rf.smith` ✓); la geometría **pura** (`layout_smith` ✓) permite comprobarla exactamente ✓.
-- **Conectado**: botón «Carta de Smith…» en el panel de ingeniería ✓.
+- **La carta de Smith** (`ui/smith.py`): la rejilla de circunferencias de resistencia constante y arcos de reactancia constante, el punto de carga y el círculo de ROE. La geometría la da el motor de RF (`rf.smith`); la geometría **pura** (`layout_smith`) permite comprobarla exactamente.
+- **Conectado**: botón «Carta de Smith…» en el panel de ingeniería.
 - Pruebas: `tests/test_circuits_ci7_smith.py` (10).
 
 ### 2.74 El multímetro (CI-7, ola 6)
 
-- **Las lecturas de la corrida en tabla** (`ui/meter.py`): magnitud, valor, unidad y estado ✓. La página de simulación ya pedía el voltímetro ✓ y la corrida ya traía las medidas ✓ — pero se enseñaban como texto suelto ✓.
-- **Una lectura fallida se dice fallida** ✓: «—» con su estado y su motivo ✓, nunca un 0 ✓.
+- **Las lecturas de la corrida en tabla** (`ui/meter.py`): magnitud, valor, unidad y estado. La página de simulación ya pedía el voltímetro y la corrida ya traía las medidas — pero se enseñaban como texto suelto.
+- **Una lectura fallida se dice fallida**: «—» con su estado y su motivo, nunca un 0.
 - Pruebas: `tests/test_circuits_ci7_multimetro.py` (5).
 
 ### 2.75 La curva de Nyquist (CI-7, ola 7)
 
-- **La trayectoria de `H(jω)`** (`circuits/nyquist.py` + `ui/nyquist.py`): sale del `BodeData` que la corrida ya traía ✓ — **sin motor nuevo** ✓ — con el **punto crítico (−1)** y el **punto de arranque (ω → 0)** como marcadores nombrados ✓.
-- Conectado a la página de simulación ✓.
+- **La trayectoria de `H(jω)`** (`circuits/nyquist.py` + `ui/nyquist.py`): sale del `BodeData` que la corrida ya traía — **sin motor nuevo** — con el **punto crítico (−1)** y el **punto de arranque (ω → 0)** como marcadores nombrados.
+- Conectado a la página de simulación.
 - Pruebas: `tests/test_circuits_ci7_nyquist.py` (8).
 
 ### 2.76 La trayectoria en la carta de Smith (CI-7, ola 8)
 
-- **La carga moviéndose por una línea sin pérdidas** (`circuits/smith.py`): su `Γ` **rota** sobre el círculo de ROE ✓ (el de VSWR ✓). El giro lo hace el motor de RF ✓; el dominio solo da la longitud eléctrica ✓.
-- **Verificado**: `|Γ|` no cambia ✓ y el ángulo cambia `−2·βl` ✓.
-- Conectado al botón de la carta ✓.
+- **La carga moviéndose por una línea sin pérdidas** (`circuits/smith.py`): su `Γ` **rota** sobre el círculo de ROE (el de VSWR). El giro lo hace el motor de RF; el dominio solo da la longitud eléctrica.
+- **Verificado**: `|Γ|` no cambia y el ángulo cambia `−2·βl`.
+- Conectado al botón de la carta.
 - Pruebas: `tests/test_circuits_ci7_trayectoria.py` (8).
 
 ### 2.77 La regla de Mason en la vista (CI-7, ola 9)
 
 - **La regla de Mason, enseñada** (`ui/mason.py`): los caminos directos con su ganancia y su cofactor, los lazos y `T = Σ P_k·Δ_k / Δ`. El dominio ya enumeraba los términos (`circuits/diagrama_bloques.mason_terminos`); lo que faltaba era la vista.
-- **Con segundo camino**: `verifica_mason` contrasta Mason con Cramer en varios `s` reales (exacto) ✓.
-- Conectado: botón «Regla de Mason…» en el panel de ingeniería ✓.
+- **Con segundo camino**: `verifica_mason` contrasta Mason con Cramer en varios `s` reales (exacto).
+- Conectado: botón «Regla de Mason…» en el panel de ingeniería.
 - Pruebas: `tests/test_circuits_ci7_mason.py` (6).
 
 ### 2.78 El espectro (CI-7, ola 10)
 
-- **El espectro de una onda** (`circuits/simulacion.py::espectro_de_onda` + `ui/spectrum.py`): la magnitud en dB contra la frecuencia ✅, con el eje logarítmico ✅. Reutiliza la **DFT del mathlab** ✅ (`mathlab.senales.dft` ✅) en vez de escribir un motor nuevo ✅.
-- **Verificado**: el pico de una senoide cae en su frecuencia ✅.
-- **Declarado**: las magnitudes son numéricas ✅ (el espectro es inherentemente numérico ✅); las frecuencias son exactas ✅. Con muchas muestras se deciman ✅ y se dice ✅.
-- Conectado a la página de simulación ✅.
+- **El espectro de una onda** (`circuits/simulacion.py::espectro_de_onda` + `ui/spectrum.py`): la magnitud en dB contra la frecuencia, con el eje logarítmico. Reutiliza la **DFT del mathlab** (`mathlab.senales.dft`) en vez de escribir un motor nuevo.
+- **Verificado**: el pico de una senoide cae en su frecuencia.
+- **Declarado**: las magnitudes son numéricas (el espectro es inherentemente numérico); las frecuencias son exactas. Con muchas muestras se deciman y se dice.
+- Conectado a la página de simulación.
 - Pruebas: `tests/test_circuits_ci7_espectro.py` (7).
 
 ### 2.79 El diagrama de ojo (CI-7, ola 11)
 
-- **El ojo superpuesto** (`circuits/simulacion.py::diagrama_ojo` + `ui/eye.py`): los tramos de un periodo de la señal, todos desde el origen ✅. El periodo del símbolo lo elige el usuario ✅ y recalcula al cambiarlo ✅.
-- Conectado a la página de simulación ✅.
+- **El ojo superpuesto** (`circuits/simulacion.py::diagrama_ojo` + `ui/eye.py`): los tramos de un periodo de la señal, todos desde el origen. El periodo del símbolo lo elige el usuario y recalcula al cambiarlo.
+- Conectado a la página de simulación.
 - Pruebas: `tests/test_circuits_ci7_ojo.py` (7).
 
 ### 2.80 Las asíntotas del Bode (CI-7, ola 12)
 
-- **Las asíntotas superpuestas** del Bode ✓ (`circuits/asintotas.py` + `ui/bode.py` ✓), encadenando motores que ya existían ✓: el puente circuito → H(s) ✓, el zpk ✓, la `FormaBode` ✓ y la magnitud asintótica ✓.
-- **Verificado**: el filtro RC tiene su esquina en `1/(RC)` ✓ y su asintota pasa de 0 a −20 dB/dec ✓.
-- Conectado a la página de simulación ✓.
+- **Las asíntotas superpuestas** del Bode (`circuits/asintotas.py` + `ui/bode.py`), encadenando motores que ya existían: el puente circuito → H(s), el zpk, la `FormaBode` y la magnitud asintótica.
+- **Verificado**: el filtro RC tiene su esquina en `1/(RC)` y su asintota pasa de 0 a −20 dB/dec.
+- Conectado a la página de simulación.
 - Pruebas: `tests/test_circuits_ci7_asintotas.py` (5).
 
 ### 2.81 Los tres instrumentos que faltaban y el cierre de CI-7 (CI-7, ola 13)
 
-- **El trazador** de curvas ✓: la lectura bajo el cursor, en el núcleo ✓ (`PlotWidget.valor_en` ✓), con interpolación lineal ✓.
-- **La carta de Smith en Y** ✓, además de la de Z ✓, con el criterio certificado de `rf.smith.y_to_gamma` ✓.
-- **El generador de señales** ✓, sobre el generador ya certificado ✓ (`lab.stimulus.function_generator` ✓): senoide ✓, pulso ✓, cuadrada ✓ y continua ✓.
-- **CI-7 queda cerrada** ✓: el §17.5 revisado ítem por ítem ✓ en `GATE-CIRCUITS-LAB-CI7-CIERRE.md` ✓. Solo queda fuera los **parámetros S** ✓ (motor de CI-10.2 ✓).
+- **El trazador** de curvas: la lectura bajo el cursor, en el núcleo (`PlotWidget.valor_en`), con interpolación lineal.
+- **La carta de Smith en Y**, además de la de Z, con el criterio certificado de `rf.smith.y_to_gamma`.
+- **El generador de señales**, sobre el generador ya certificado (`lab.stimulus.function_generator`): senoide, pulso, cuadrada y continua.
+- **CI-7 queda cerrada**: el §17.5 revisado ítem por ítem en `GATE-CIRCUITS-LAB-CI7-CIERRE.md`. Solo queda fuera los **parámetros S** (motor de CI-10.2).
 - Pruebas: `tests/test_circuits_ci7_instrumentos.py` (10).
 
 ### 2.82 El panel de hipótesis (CI-9, ola 1)
 
-- **El panel de hipótesis** (`ui/hipotesis.py` + `circuits/tramos.py`): el estado supuesto de cada diodo ✓, el veredicto ✓, el **contraejemplo numérico** ✓ y el botón «probar el otro estado» ✓. Lo que pedía el §4.6 ✓ y que no existía ✓.
-- Conectado: botón «Hipótesis…» del panel de ingeniería ✓.
+- **El panel de hipótesis** (`ui/hipotesis.py` + `circuits/tramos.py`): el estado supuesto de cada diodo, el veredicto, el **contraejemplo numérico** y el botón «probar el otro estado». Lo que pedía el §4.6 y que no existía.
+- Conectado: botón «Hipótesis…» del panel de ingeniería.
 - Pruebas: `tests/test_circuits_ci9_hipotesis.py` (8).
 
 ### 2.83 El punto de trabajo y la pequeña señal (CI-9, ola 2)
 
-- **El punto Q** (`ui/punto_q.py` ✓): la zona de cada transistor ✓, sus parámetros incrementales ✓ (`gm`, `r_pi` ✓) y las tensiones de continua de cada nudo ✓. Conectado: botón «Punto Q…» ✓.
-- **Verificado contra la electrónica** ✓: `V_BE = 0,7976 V` ✓, `I_C = 2,47 mA` ✓, `g_m ≈ I_C/V_T` ✓.
+- **El punto Q** (`ui/punto_q.py`): la zona de cada transistor, sus parámetros incrementales (`gm`, `r_pi`) y las tensiones de continua de cada nudo. Conectado: botón «Punto Q…».
+- **Verificado contra la electrónica**: `V_BE = 0,7976 V`, `I_C = 2,47 mA`, `g_m ≈ I_C/V_T`.
 - Pruebas: `tests/test_circuits_ci9_punto_q.py` (5).
 
 ### 2.84 El diodo en circuito (CI-9, ola 3)
 
-- **La curva I-V con su recta de carga y el punto de operación** ✓, y el **punto de trabajo del diodo** (V, I, `g_d`, `r_d`) ✓ en el panel del punto Q ✓ — más el **JFET** ✓.
-- **Verificado contra la mano** ✓: 4,3 mA con 0,7 V ✓, y `r_d = n·V_T/I_D` ✓.
+- **La curva I-V con su recta de carga y el punto de operación**, y el **punto de trabajo del diodo** (V, I, `g_d`, `r_d`) en el panel del punto Q — más el **JFET**.
+- **Verificado contra la mano**: 4,3 mA con 0,7 V, y `r_d = n·V_T/I_D`.
 - Pruebas: `tests/test_circuits_ci9_diodo_circuito.py` (4).
 
 ### 2.85 La etapa con transistor y su respuesta en frecuencia (CI-9, ola 4)
 
-- **La etapa responde en alterna** (`EngineeringService.etapa` ✓): la ganancia `V_salida / V_entrada` ✓ con su **módulo en dB** ✓ y su **fase** ✓, y los **parámetros incrementales** de cada dispositivo ✓ (`r_pi` ✓, `gm` ✓, `r_o = 1/g_F` ✓ del BJT ✓; `gm` ✓, `r_o = 1/g_ds` ✓ del MOSFET ✓). En una **tercera tabla** del panel del punto Q ✓ (`ui/punto_q.py` ✓), con el botón «**Etapa…**» ✓ del panel de ingeniería ✓.
-- **Sin motor nuevo** ✓: el motor certificado `ac.small_signal.solve_small_signal_ac` ✓ resuelve la etapa alrededor del punto de trabajo ✓ (el MNA de alterna ✓ con el modelo incremental de cada dispositivo ✓); lo que faltaba era leer su respuesta ✓.
-- **Verificado contra la electrónica** ✓: `I_C = 0,664 mA` ✓ → `gm = 25,7 mS` ✓ (≈ `I_C/V_T` ✓) y `r_pi = 7791 Ω` ✓; la ganancia desde la base sale **27,4 dB** ✓ frente al oráculo `gm·R_C` ✓ (**28,2 dB** ✓), y la fase de **−165°** ✓ delata la **inversión** ✓.
-- **Límites declarados** ✓: el §10.2 pide también `Ri`, `Ro` y `Ai` **por dos caminos** ✓ y el §10.3 el corte inferior y superior ✓ (**Miller** ✓, `f_T` ✓, Bode de la etapa ✓) → quedan para las olas siguientes de CI-9.7 ✓.
+- **La etapa responde en alterna** (`EngineeringService.etapa`): la ganancia `V_salida / V_entrada` con su **módulo en dB** y su **fase**, y los **parámetros incrementales** de cada dispositivo (`r_pi`, `gm`, `r_o = 1/g_F` del BJT; `gm`, `r_o = 1/g_ds` del MOSFET). En una **tercera tabla** del panel del punto Q (`ui/punto_q.py`), con el botón «**Etapa…**» del panel de ingeniería.
+- **Sin motor nuevo**: el motor certificado `ac.small_signal.solve_small_signal_ac` resuelve la etapa alrededor del punto de trabajo (el MNA de alterna con el modelo incremental de cada dispositivo); lo que faltaba era leer su respuesta.
+- **Verificado contra la electrónica**: `I_C = 0,664 mA` → `gm = 25,7 mS` (≈ `I_C/V_T`) y `r_pi = 7791 Ω`; la ganancia desde la base sale **27,4 dB** frente al oráculo `gm·R_C` (**28,2 dB**), y la fase de **−165°** delata la **inversión**.
+- **Límites declarados**: el §10.2 pide también `Ri`, `Ro` y `Ai` **por dos caminos** y el §10.3 el corte inferior y superior (**Miller**, `f_T`, Bode de la etapa) → quedan para las olas siguientes de CI-9.7.
 - Pruebas: `tests/test_circuits_ci9_etapa.py` (7).
 
 ### 2.86 La conmutación por control de carga (CI-9, ola 5)
 
-- **El diodo se apaga por control de carga** ✓ (`circuits/control_carga.py` ✓): la ecuación `dQ/dt = −Q/τ_F − I_R` ✓ con su solución exacta ✓, el **tiempo de almacenamiento** `t_s = τ_F·ln(1 + I_F/I_R)` ✓, el **tiempo de caída** `t_f = ln(2)·R·C_j` ✓ (convención del 50 % ✓, declarada ✓) y la **solución paso a paso** ✓ (§9.2.2 ✓). En el panel `ui/conmutacion.py` ✓, con el botón «Conmutación…» ✓.
-- **El segundo camino es el motor de transitorios certificado** ✓ (`mna/transient.py` ✓): la ecuación de control de carga *es* la de un condensador con una fuente de corriente ✓ → el motor la resuelve sin saber nada de diodos ✓. El `t_s` del motor difiere del exacto en **3,1e-15 s** ✓ y la desviación máxima de la carga es **2,5e-7** ✓.
-- **Verificado contra el libro** ✓: 13,86 ns de almacenamiento ✓ y 346,6 ps de caída ✓ con `I_F = I_R = 1 mA`, `τ_F = 20 ns`, `R = 50 Ω` y `C_j = 10 pF` ✓.
+- **El diodo se apaga por control de carga** (`circuits/control_carga.py`): la ecuación `dQ/dt = −Q/τ_F − I_R` con su solución exacta, el **tiempo de almacenamiento** `t_s = τ_F·ln(1 + I_F/I_R)`, el **tiempo de caída** `t_f = ln(2)·R·C_j` (convención del 50 %, declarada) y la **solución paso a paso** (§9.2.2). En el panel `ui/conmutacion.py`, con el botón «Conmutación…».
+- **El segundo camino es el motor de transitorios certificado** (`mna/transient.py`): la ecuación de control de carga *es* la de un condensador con una fuente de corriente → el motor la resuelve sin saber nada de diodos. El `t_s` del motor difiere del exacto en **3,1e-15 s** y la desviación máxima de la carga es **2,5e-7**.
+- **Verificado contra el libro**: 13,86 ns de almacenamiento y 346,6 ps de caída con `I_F = I_R = 1 mA`, `τ_F = 20 ns`, `R = 50 Ω` y `C_j = 10 pF`.
 - Pruebas: `tests/test_circuits_ci9_conmutacion.py` (13).
 
 ### 2.87 Los tiempos de conmutación del BJT (CI-9, ola 6)
 
-- **Los cuatro tiempos del §9.4.1** ✓ (`circuits/control_carga.py` ✓, ampliado ✓): el **retardo** `t_d = R_B·C_be·ln[V_I/(V_I − V_BE(on))]` ✓, la **subida** `t_r` ✓, el **almacenamiento** `t_s` ✓ y la **caída** `t_f` ✓ — todos de la **misma** ecuación de carga de base ✓: `dQ_B/dt = i_B − Q_B/τ_B` ✓ con `i_C = Q_B/τ_F` ✓ y `τ_B = β·τ_F` ✓.
-- **Verificado contra el libro** ✓: 15,08 ns ✓, 0,843 ns ✓, 5,978 ns ✓ y 0,854 ns ✓ con `V_I = 5 V`, `V_BE(on) = 0,7 V`, `R_B = 1 kΩ`, `C_be = 100 pF`, `I_B1 = I_B2 = 1 mA`, `I_CS = 10 mA`, `β = 100` y `τ_F = 100 ps` ✓. La carga sobrante (`Q_x = 9 pC` ✓) es la que hace que el **almacenamiento** domine ✓.
-- **El segundo camino es el motor de transitorios** ✓, en **tres corridas continuas** ✓ (una por fase ✓). Desviación máxima de los cuatro tiempos: **8,0e-6** ✓. Un escalón a mitad de corrida dejaba `t_s` un 1,2 % corto ✗ y alinearlo en la rejilla lo empeoraba (2,5 % ✗, el motor lo aplica en el paso anterior ✗) → tres corridas continuas ✓.
-- **Convenciones declaradas** ✓ (las del libro ✓): subida del **10 % al 90 %** ✓ y caída del **90 % al 10 %** ✓ de la corriente de colector ✓; la subida se cuenta desde el corte ✓ y el almacenamiento y la caída desde el apagado ✓ (cada fase con su propio instante ✓).
-- En el panel `ui/conmutacion_bjt.py` ✓ (nuevo ✓), con el botón «**Conmutación BJT…**» ✓: los cuatro tiempos ✓, las constantes de la carga ✓ y la carga de base **paso a paso** ✓ (14 puntos ✓).
+- **Los cuatro tiempos del §9.4.1** (`circuits/control_carga.py`, ampliado): el **retardo** `t_d = R_B·C_be·ln[V_I/(V_I − V_BE(on))]`, la **subida** `t_r`, el **almacenamiento** `t_s` y la **caída** `t_f` — todos de la **misma** ecuación de carga de base: `dQ_B/dt = i_B − Q_B/τ_B` con `i_C = Q_B/τ_F` y `τ_B = β·τ_F`.
+- **Verificado contra el libro**: 15,08 ns, 0,843 ns, 5,978 ns y 0,854 ns con `V_I = 5 V`, `V_BE(on) = 0,7 V`, `R_B = 1 kΩ`, `C_be = 100 pF`, `I_B1 = I_B2 = 1 mA`, `I_CS = 10 mA`, `β = 100` y `τ_F = 100 ps`. La carga sobrante (`Q_x = 9 pC`) es la que hace que el **almacenamiento** domine.
+- **El segundo camino es el motor de transitorios**, en **tres corridas continuas** (una por fase). Desviación máxima de los cuatro tiempos: **8,0e-6**. Un escalón a mitad de corrida dejaba `t_s` un 1,2 % corto ✗ y alinearlo en la rejilla lo empeoraba (2,5 % ✗, el motor lo aplica en el paso anterior ✗) → tres corridas continuas.
+- **Convenciones declaradas** (las del libro): subida del **10 % al 90 %** y caída del **90 % al 10 %** de la corriente de colector; la subida se cuenta desde el corte y el almacenamiento y la caída desde el apagado (cada fase con su propio instante).
+- En el panel `ui/conmutacion_bjt.py` (nuevo), con el botón «**Conmutación BJT…**»: los cuatro tiempos, las constantes de la carga y la carga de base **paso a paso** (14 puntos).
 - Pruebas: `tests/test_circuits_ci9_conmutacion_bjt.py` (12).
 
 ### 2.88 Materiales optoelectrónicos y LED (CI-9, ola 7)
 
-- **La heterounión** (§9.7 ✓) en `circuits/optoelectronica.py` ✓ (nuevo ✓): los **saltos de banda** por la **regla de Anderson** ✓ — `ΔEc = |χ1 − χ2|` ✓ y `ΔEv = |(χ1+Eg1) − (χ2+Eg2)|` ✓ — y el **potencial interno** `q·Vbi = Eg1 − (χ1−χ2) − δ1 − δ2` ✓, que en la **homounión** se reduce a la fórmula clásica `Eg − δ1 − δ2` ✓ (la prueba lo fija: 0,72 V ✓).
-- **La comprobación de rango del spec es una puerta** ✓: `ΔEc + ΔEv = ΔEg` ✓ se exige con residuo **exactamente 0** ✓, y el par de materiales que **no reparte el gap** entre las dos bandas se **declara** (`EntradaInvalida` ✓) en vez de devolver un número sin sentido ✓. Los saltos van en **magnitud** ✓ porque el signo de Anderson depende del orden de los materiales ✓ (la primera versión daba `ΔEv = 0,704` ✗ y lo cazó el humo ✓).
-- **El LED** ✓: `λ[µm] = 1,24/Eg[eV]` ✓ (Si 1,107 µm ✓, GaAs 0,871 µm ✓, GaN 0,459 µm ✓), las **eficiencias cuánticas** interna (`τ_nr/(τ_r+τ_nr)` ✓ = 0,9091 ✓) y externa (0,2273 ✓), la **potencia óptica** `P = η_ext·(I_F/q)·Eg` ✓ (**6,47 mW** con 20 mA ✓) y la **resistencia limitadora** `R = (Vs−V_F)/I_F` ✓ (150 Ω ✓).
-- **Las constantes son las exactas** ✓ (CODATA 2018 ✓: `h`, `c` y `q`, las tres exactas por definición del SI ✓) y `hc/q = 1,239841984…` se **deriva** ✓: el `1,24` del libro se comprueba como su forma redondeada ✓ (1,3e-4 de desviación ✓, declarada ✓), no se escribe a mano ✓.
-- **Sin motor nuevo para el diodo** ✓: la I-V del LED la resuelve el motor certificado del diodo ✓ (CI-9 ola 3 ✓) con la `R` limitadora que sale de esta cuenta ✓. **Hueco declarado** ✓: el laboratorio no tenía optoelectrónica ni constantes físicas en el dominio ✓ (se buscó antes de escribir ✓).
-- En dos paneles nuevos (`ui/optoelectronica.py` ✓) con los botones «**Heterounión…**» ✓ y «**LED…**» ✓ del panel de ingeniería ✓; el servicio aplana las dos vistas ✓ (`heterounion` ✓ / `led` ✓) y la UI no recalcula ✓.
+- **La heterounión** (§9.7) en `circuits/optoelectronica.py` (nuevo): los **saltos de banda** por la **regla de Anderson** — `ΔEc = |χ1 − χ2|` y `ΔEv = |(χ1+Eg1) − (χ2+Eg2)|` — y el **potencial interno** `q·Vbi = Eg1 − (χ1−χ2) − δ1 − δ2`, que en la **homounión** se reduce a la fórmula clásica `Eg − δ1 − δ2` (la prueba lo fija: 0,72 V).
+- **La comprobación de rango del spec es una puerta**: `ΔEc + ΔEv = ΔEg` se exige con residuo **exactamente 0**, y el par de materiales que **no reparte el gap** entre las dos bandas se **declara** (`EntradaInvalida`) en vez de devolver un número sin sentido. Los saltos van en **magnitud** porque el signo de Anderson depende del orden de los materiales (la primera versión daba `ΔEv = 0,704` ✗ y lo cazó el humo).
+- **El LED**: `λ[µm] = 1,24/Eg[eV]` (Si 1,107 µm, GaAs 0,871 µm, GaN 0,459 µm), las **eficiencias cuánticas** interna (`τ_nr/(τ_r+τ_nr)` = 0,9091) y externa (0,2273), la **potencia óptica** `P = η_ext·(I_F/q)·Eg` (**6,47 mW** con 20 mA) y la **resistencia limitadora** `R = (Vs−V_F)/I_F` (150 Ω).
+- **Las constantes son las exactas** (CODATA 2018: `h`, `c` y `q`, las tres exactas por definición del SI) y `hc/q = 1,239841984…` se **deriva**: el `1,24` del libro se comprueba como su forma redondeada (1,3e-4 de desviación, declarada), no se escribe a mano.
+- **Sin motor nuevo para el diodo**: la I-V del LED la resuelve el motor certificado del diodo (CI-9 ola 3) con la `R` limitadora que sale de esta cuenta. **Hueco declarado**: el laboratorio no tenía optoelectrónica ni constantes físicas en el dominio (se buscó antes de escribir).
+- En dos paneles nuevos (`ui/optoelectronica.py`) con los botones «**Heterounión…**» y «**LED…**» del panel de ingeniería; el servicio aplana las dos vistas (`heterounion` / `led`) y la UI no recalcula.
 - Pruebas: `tests/test_circuits_ci9_optoelectronica.py` (17).
-- Quedan de §9.7: los **fotodetectores** y la **célula solar** ✓, y los **láseres** ✓.
+- Quedan de §9.7: los **fotodetectores** y la **célula solar**, y los **láseres**.
 
 ### 2.89 Fotodetectores y célula solar (CI-9, ola 8)
 
-- **El fotodetector** (§9.7 ✓): la **responsividad** `R = η·λ[µm]/1,24 A/W` ✓ (0,5485 A/W para el Si a 850 nm ✓) con la **ganancia del APD** ✓ (`M = 100` → 54,85 A/W ✓), la corriente de **cortocircuito** `ISC = R·P` ✓ (0,548 mA con 1 mW ✓) y la de **abierto** `VOC = VT·ln(1 + IL/IS)` ✓ (0,3416 V ✓).
-- **El ruido con las constantes exactas** ✓: *shot* `raiz(2·q·I·B)` ✓ = **5,66e-10 A** (1 µA, 1 MHz ✓) y **térmico** `raiz(4·k·T·B/R)` ✓ = **4,07e-9 A** (1 kΩ, 300 K ✓) — los oráculos del libro ✓ —, y el **NEP** `i_n/R` ✓ = 1,03e-12 W/√Hz ✓ (ruido referido a 1 Hz ✓).
-- **La célula solar** ✓: la I-V del diodo ✓, el **MPP** por **bisección exacta** de `dP/dV = 0` ✓ (trascendente ✗ → numérico declarado ✓, 200 iteraciones ✓, tolerancia 1e-30 ✓, **sin `float`** ✗), el **factor de forma** ✓ (0,7866 ✓) y el **rendimiento** ✓ (13,65 % con 1 cm² y 100 mW/cm² ✓).
-- **Dos caminos para el FF** ✓ (§4.12 ✓): el MPP por bisección ✓ y la fórmula de **Green** ✓ `(v_oc − ln(v_oc+0,72))/(v_oc+1)` ✓ coinciden al **9,5e-5** ✓; además la prueba comprueba que `P(V_mpp)` **supera a sus dos vecinos** ✓.
-- **Lo declarado** ✓: la **corriente de oscuridad** es la `IS` que entra ✓ (dato del fabricante ✓); la **superficie** y la **irradiancia** van como números ✓ (cm² ✓, mW/cm² ✓) porque el registro de unidades no tiene esas dimensiones ✗ y no se le añaden ✗; sin `Rs`/`Rsh` ✗ y con `VT` de 300 K ✓.
-- En dos paneles nuevos (`ui/optoelectronica.py` ✓) con los botones «**Fotodetector…**» ✓ y «**Célula solar…**» ✓ del panel de ingeniería ✓.
+- **El fotodetector** (§9.7): la **responsividad** `R = η·λ[µm]/1,24 A/W` (0,5485 A/W para el Si a 850 nm) con la **ganancia del APD** (`M = 100` → 54,85 A/W), la corriente de **cortocircuito** `ISC = R·P` (0,548 mA con 1 mW) y la de **abierto** `VOC = VT·ln(1 + IL/IS)` (0,3416 V).
+- **El ruido con las constantes exactas**: *shot* `raiz(2·q·I·B)` = **5,66e-10 A** (1 µA, 1 MHz) y **térmico** `raiz(4·k·T·B/R)` = **4,07e-9 A** (1 kΩ, 300 K) — los oráculos del libro —, y el **NEP** `i_n/R` = 1,03e-12 W/√Hz (ruido referido a 1 Hz).
+- **La célula solar**: la I-V del diodo, el **MPP** por **bisección exacta** de `dP/dV = 0` (trascendente ✗ → numérico declarado, 200 iteraciones, tolerancia 1e-30, **sin `float`** ✗), el **factor de forma** (0,7866) y el **rendimiento** (13,65 % con 1 cm² y 100 mW/cm²).
+- **Dos caminos para el FF** (§4.12): el MPP por bisección y la fórmula de **Green** `(v_oc − ln(v_oc+0,72))/(v_oc+1)` coinciden al **9,5e-5**; además la prueba comprueba que `P(V_mpp)` **supera a sus dos vecinos**.
+- **Lo declarado**: la **corriente de oscuridad** es la `IS` que entra (dato del fabricante); la **superficie** y la **irradiancia** van como números (cm², mW/cm²) porque el registro de unidades no tiene esas dimensiones ✗ y no se le añaden ✗; sin `Rs`/`Rsh` ✗ y con `VT` de 300 K.
+- En dos paneles nuevos (`ui/optoelectronica.py`) con los botones «**Fotodetector…**» y «**Célula solar…**» del panel de ingeniería.
 - Pruebas: `tests/test_circuits_ci9_fotodetectores.py` (13).
-- Queda de §9.7: los **láseres** ✓.
+- Queda de §9.7: los **láseres**.
 
 ### 2.90 Los láseres de semiconductor (CI-9, ola 9)
 
-- **La cavidad de Fabry-Pérot** ✓: los modos `λ[µm] = 2·n·L/m` ✓ (1,000 µm ✓) y la **separación modal** `Δλ = λ²/(2·n·L)` ✓ (0,476 nm ✓).
-- **La condición de umbral** ✓ (ganancia = pérdidas ✓): `Γ·g_th = α_i + α_m` ✓ con `α_m = ln(1/(R1·R2))/(2L)` ✓ → `g_th = 159,94 cm⁻¹` ✓ y `N_th = 1,64e18 cm⁻³` ✓.
-- **El balance de portadores** ✓ da `i_th = q·V·N_th/τ` ✓ = **15,76 mA** ✓; el **balance de fotones** ✓ da la **eficiencia diferencial** ✓ (0,6333 ✓) y la **pendiente** `dP/dI = η_d·(hc/λ)/q` ✓ (0,785 W/A ✓), con la **L-I** ✓ (**66,1 mW** con 100 mA ✓ y **cero** bajo el umbral ✓).
-- **Declarado** ✓: la solución **transitoria** de los balances ✗ (oscilaciones de relajación ✓) no se integra ✗ — el §9.7 pide el umbral, `i_th`, la eficiencia y la cavidad ✓, que salen del régimen estacionario ✓. Las unidades de `α_i` (cm⁻¹ ✓), `a` (cm² ✓) y `N_tr` (cm⁻³ ✓) van como números ✓ con la unidad en la etiqueta ✓ (el registro del núcleo no las tiene ✗).
-- En el panel `LaserPanel` ✓ con el botón «**Láser…**» ✓ del panel de ingeniería ✓.
-- **§9.7 queda cerrado** ✓: heterouniones ✓ y LED ✓ (ola 7 ✓), fotodetectores ✓ y célula solar ✓ (ola 8 ✓), láseres ✓ (esta ola ✓).
+- **La cavidad de Fabry-Pérot**: los modos `λ[µm] = 2·n·L/m` (1,000 µm) y la **separación modal** `Δλ = λ²/(2·n·L)` (0,476 nm).
+- **La condición de umbral** (ganancia = pérdidas): `Γ·g_th = α_i + α_m` con `α_m = ln(1/(R1·R2))/(2L)` → `g_th = 159,94 cm⁻¹` y `N_th = 1,64e18 cm⁻³`.
+- **El balance de portadores** da `i_th = q·V·N_th/τ` = **15,76 mA**; el **balance de fotones** da la **eficiencia diferencial** (0,6333) y la **pendiente** `dP/dI = η_d·(hc/λ)/q` (0,785 W/A), con la **L-I** (**66,1 mW** con 100 mA y **cero** bajo el umbral).
+- **Declarado**: la solución **transitoria** de los balances ✗ (oscilaciones de relajación) no se integra ✗ — el §9.7 pide el umbral, `i_th`, la eficiencia y la cavidad, que salen del régimen estacionario. Las unidades de `α_i` (cm⁻¹), `a` (cm²) y `N_tr` (cm⁻³) van como números con la unidad en la etiqueta (el registro del núcleo no las tiene ✗).
+- En el panel `LaserPanel` con el botón «**Láser…**» del panel de ingeniería.
+- **§9.7 queda cerrado**: heterouniones y LED (ola 7), fotodetectores y célula solar (ola 8), láseres (esta ola).
 - Pruebas: `tests/test_circuits_ci9_laser.py` (14).
 
 ### 2.91 La realimentación negativa (CI-9, ola 10)
 
-- **Las cuatro topologías** (§10.7 ✓) se **clasifican** por lo que se muestrea en la salida (tensión ✓ / corriente ✓) y lo que se resta en la entrada (serie ✓ / paralelo ✓): serie-paralelo ✓, paralelo-paralelo ✓, serie-serie ✓ y paralelo-serie ✓, con la justificación del recorrido del lazo ✓ (la tensión se toma **en paralelo** con la carga ✓ y la corriente **en serie** con ella ✓ — de ahí el nombre ✓).
-- **Las ecuaciones, exactas** ✓: `T = Aβ` ✓, `Af = A/(1+T)` ✓, la ideal `1/β` ✓ y el **error** ✓. El ejemplo del temario ✓ (`A = 10⁵` ✓, `β = 0,01` ✓) da `T = 1000` ✓, `Af = 99,9001` ✓ (ideal 100 ✓) y **0,0999 %** de error ✓ (el spec dice 0,1 % ✓).
-- **Desensibilización** ✓ `1/(1+T)` ✓ = 9,990e-4 ✓, el mismo factor que reduce la **distorsión** y el **ruido interno** ✓; **impedancias** `×(1+T)` / `÷(1+T)` por topología ✓ (las cuatro parejas del oráculo ✓) y **ancho de banda** `BW·(1+T)` ✓ (10 kHz → 10,01 MHz ✓, con `A` de un polo ✓, declarado ✓).
-- **Guardas**: `Aβ > 0` ✓ → `EntradaInvalida` ✓ si no ✓; `A = 0` ✓, `β = 0` ✓, topología desconocida ✓ e impedancias ≤ 0 ✓ también; lo opcional que no se da queda a `None` ✓.
-- **Declarado de §10.7** ✗: el amplificador básico `A′` **con la carga de β** contrastado contra el **MNA completo** ✓, el **flujograma de Mason** ✓ y la **fórmula de Blackman** ✓ (necesitan la red resuelta ✓). **§10.8** se conecta al motor `control/` certificado ✓ (Routh ✓, LGR ✓, márgenes ✓) en la ola siguiente ✓.
-- En el panel `RealimentacionPanel` ✓ (`ui/realimentacion.py` ✓) con el botón «**Realimentación…**» ✓ del panel de ingeniería ✓.
+- **Las cuatro topologías** (§10.7) se **clasifican** por lo que se muestrea en la salida (tensión / corriente) y lo que se resta en la entrada (serie / paralelo): serie-paralelo, paralelo-paralelo, serie-serie y paralelo-serie, con la justificación del recorrido del lazo (la tensión se toma **en paralelo** con la carga y la corriente **en serie** con ella — de ahí el nombre).
+- **Las ecuaciones, exactas**: `T = Aβ`, `Af = A/(1+T)`, la ideal `1/β` y el **error**. El ejemplo del temario (`A = 10⁵`, `β = 0,01`) da `T = 1000`, `Af = 99,9001` (ideal 100) y **0,0999 %** de error (el spec dice 0,1 %).
+- **Desensibilización** `1/(1+T)` = 9,990e-4, el mismo factor que reduce la **distorsión** y el **ruido interno**; **impedancias** `×(1+T)` / `÷(1+T)` por topología (las cuatro parejas del oráculo) y **ancho de banda** `BW·(1+T)` (10 kHz → 10,01 MHz, con `A` de un polo, declarado).
+- **Guardas**: `Aβ > 0` → `EntradaInvalida` si no; `A = 0`, `β = 0`, topología desconocida e impedancias ≤ 0 también; lo opcional que no se da queda a `None`.
+- **Declarado de §10.7** ✗: el amplificador básico `A′` **con la carga de β** contrastado contra el **MNA completo**, el **flujograma de Mason** y la **fórmula de Blackman** (necesitan la red resuelta). **§10.8** se conecta al motor `control/` certificado (Routh, LGR, márgenes) en la ola siguiente.
+- En el panel `RealimentacionPanel` (`ui/realimentacion.py`) con el botón «**Realimentación…**» del panel de ingeniería.
 - Pruebas: `tests/test_circuits_ci9_realimentacion.py` (15).
 
 ---
@@ -1361,20 +1361,20 @@ python -m pytest (Get-ChildItem tests/test_circuits*.py).FullName -q
 ### Resultado de la Auditoría
 
 ```text
-$ python -m pytest (Get-ChildItem tests/test_circuits*.py).FullName -q
-........................................................................ [  7%]
-........................................................................ [ 15%]
-........................................................................ [ 23%]
-........................................................................ [ 31%]
-........................................................................ [ 39%]
-........................................................................ [ 47%]
-........................................................................ [ 55%]
-........................................................................ [ 63%]
-........................................................................ [ 71%]
-........................................................................ [ 79%]
-........................................................................ [ 87%]
-........................................................................ [ 95%]
-......................................                                   [100%]
+$ python -m pytest (Get-ChildItem tests/test_circuits*.py).FullName -q........................................................................
+[  7%]........................................................................
+[ 15%]........................................................................
+[ 23%]........................................................................
+[ 31%]........................................................................
+[ 39%]........................................................................
+[ 47%]........................................................................
+[ 55%]........................................................................
+[ 63%]........................................................................
+[ 71%]........................................................................
+[ 79%]........................................................................
+[ 87%]........................................................................
+[ 95%]......................................
+[100%]
 902 passed in 120.12s
 ```
 

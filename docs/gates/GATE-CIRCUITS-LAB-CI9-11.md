@@ -14,16 +14,16 @@ Pruebas: `tests/test_circuits_ci9_estabilidad.py` (19).
 
 | Criterio | Estado | Evidencia |
 |---|---|---|
-| **Diagnóstico** estable / marginal / inestable | ✔ | Routh de `1+T` y raíces coinciden (`pole_inventory`) ✔ |
-| **Routh-Hurwitz** de `1+T(s)=0`, con `ε` y polinomio auxiliar | ✔ | motor `control/stability.py` ya certificado (CI-12.1) ✔ |
-| **Rango de K** de `1+T=0` | ✔ | `routh_gain_range`; recortado a `K > 0` ✔ |
-| **K crítica** por Routh | ✔ | borde del rango ✔ |
-| **K crítica** por el cruce con el eje `jω` (segundo camino) | ✔ | `jw_crossings`; coincide con Routh al 4,9e-13 ✔ |
-| **Márgenes** de fase y de ganancia con sus frecuencias | ✔ | `margins` (Bode numérico + bisección) ✔ |
-| **LGR**: ramas, asíntotas, centroide, rupturas y cruces | ✔ | `asymptote_report`, `breakaway_points`, `jw_crossings` ✔ |
-| **Escalón**: sobreimpulso y asentamiento | ✔ | `step_specifications` (medido, 4001 muestras) ✔ |
-| **MF ≈ 100·ζ** y **OS = 100·exp(−πζ/√(1−ζ²))** | ✔ | comprobaciones declaradas como **aproximadas** ✔ |
-| La UI enseña el resultado sin recalcular | ✔ | `EstabilidadPanel` ✔ + botón «Estabilidad…» ✔ |
+| **Diagnóstico** estable / marginal / inestable | ✔ | Routh de `1+T` y raíces coinciden (`pole_inventory`) |
+| **Routh-Hurwitz** de `1+T(s)=0`, con `ε` y polinomio auxiliar | ✔ | motor `control/stability.py` ya certificado (CI-12.1) |
+| **Rango de K** de `1+T=0` | ✔ | `routh_gain_range`; recortado a `K > 0` |
+| **K crítica** por Routh | ✔ | borde del rango |
+| **K crítica** por el cruce con el eje `jω` (segundo camino) | ✔ | `jw_crossings`; coincide con Routh al 4,9e-13 |
+| **Márgenes** de fase y de ganancia con sus frecuencias | ✔ | `margins` (Bode numérico + bisección) |
+| **LGR**: ramas, asíntotas, centroide, rupturas y cruces | ✔ | `asymptote_report`, `breakaway_points`, `jw_crossings` |
+| **Escalón**: sobreimpulso y asentamiento | ✔ | `step_specifications` (medido, 4001 muestras) |
+| **MF ≈ 100·ζ** y **OS = 100·exp(−πζ/√(1−ζ²))** | ✔ | comprobaciones declaradas como **aproximadas** |
+| La UI enseña el resultado sin recalcular | ✔ | `EstabilidadPanel` + botón «Estabilidad…» |
 
 ## 2. Los oráculos (a mano)
 
@@ -34,16 +34,16 @@ Pruebas: `tests/test_circuits_ci9_estabilidad.py` (19).
 
 | Magnitud | Fórmula | Oráculo del spec | Medido |
 |---|---|---|---|
-| diagnóstico | Routh de `1+T` | estable | **ESTABLE** ✔ |
-| cruce de ganancia | `\|T(jωc)\| = 1` | `fc ≈ 786 kHz` | `ωc = 4 939 531,894 rad/s` → **786 134,6 Hz** ✔ |
-| margen de fase | `180° + ∠T(jωc)` | `≈ 52°` | **51,90019003°** ✔ |
-| `ζ` de los polos | `−Re(p)/\|p\|` | `≈ 0,52` | **0,50024994** ✔ |
-| `ζ` de la aproximación | `MF/100` | `≈ 0,52` | **0,51900190** ✔ |
-| sobreimpulso medido | escalón | `≈ 15 %` | **16,2837 %** ✔ |
-| sobreimpulso teórico | `100·exp(−πζ/√(1−ζ²))` | — | **16,2837 %** (coincide con el medido al 3,4e-8) ✔ |
-| asentamiento (2 %) | escalón | — | **1,284369 µs** ✔ |
-| margen de ganancia | `1/\|T(jω180)\|` | no hay `ω180` (2.º orden) | declarado, `None` ✔ |
-| rango de `K` | Routh | — | `0 < K < ∞` ✔ |
+| diagnóstico | Routh de `1+T` | estable | **ESTABLE** |
+| cruce de ganancia | `\|T(jωc)\| = 1` | `fc ≈ 786 kHz` | `ωc = 4 939 531,894 rad/s` → **786 134,6 Hz** |
+| margen de fase | `180° + ∠T(jωc)` | `≈ 52°` | **51,90019003°** |
+| `ζ` de los polos | `−Re(p)/\|p\|` | `≈ 0,52` | **0,50024994** |
+| `ζ` de la aproximación | `MF/100` | `≈ 0,52` | **0,51900190** |
+| sobreimpulso medido | escalón | `≈ 15 %` | **16,2837 %** |
+| sobreimpulso teórico | `100·exp(−πζ/√(1−ζ²))` | — | **16,2837 %** (coincide con el medido al 3,4e-8) |
+| asentamiento (2 %) | escalón | — | **1,284369 µs** |
+| margen de ganancia | `1/\|T(jω180)\|` | no hay `ω180` (2.º orden) | declarado, `None` |
+| rango de `K` | Routh | — | `0 < K < ∞` |
 
 La diferencia entre `ζ = 0,5002` y `MF/100 = 0,5190` (0,0188) es la que el
 spec ya avisa: `MF ≈ ζ·100` es una **aproximación**, no una igualdad, y así se
@@ -56,12 +56,12 @@ declara en la convención y en la verificación.
 
 | Magnitud | Oráculo | Medido |
 |---|---|---|
-| rango de `K` | `0 < K < 8` | `0 < K < 8,000000000000000000000000001` ✔ |
-| `K` crítica por Routh | `8` | `8,000000000000000000000000001` ✔ |
-| `K` crítica por Bode | `8` | `8,000000000003894` ✔ (relativa **4,87e-13**) ✔ |
-| margen de ganancia | `8` (18,06 dB) | `8,000000000003894` (**18,061800 dB**) ✔ |
-| `ω180` | `ω0·√3` | `10 882,796185 rad/s` ✔ |
-| `K = 100` | inestable, 2 polos en RHP | **INESTABLE**, 2 cambios de signo y 2 polos con `Re > 0` ✔ |
+| rango de `K` | `0 < K < 8` | `0 < K < 8,000000000000000000000000001` |
+| `K` crítica por Routh | `8` | `8,000000000000000000000000001` |
+| `K` crítica por Bode | `8` | `8,000000000003894` (relativa **4,87e-13**) |
+| margen de ganancia | `8` (18,06 dB) | `8,000000000003894` (**18,061800 dB**) |
+| `ω180` | `ω0·√3` | `10 882,796185 rad/s` |
+| `K = 100` | inestable, 2 polos en RHP | **INESTABLE**, 2 cambios de signo y 2 polos con `Re > 0` |
 
 La `K` crítica de Routh no sale exactamente `8` porque el motor resuelve las
 raíces reales de las entradas racionales de la tabla (numéricas); el segundo
@@ -113,10 +113,10 @@ décadas de holgura), que es lo que un lazo de audio/RF necesita.
 
 ## 6. Pruebas
 
-`tests/test_circuits_ci9_estabilidad.py`: **19/19** ✔ — el ejemplo del
-temario (5) ✔, la `K` crítica y el rango (4) ✔, el LGR (2) ✔, las guardas y
-la traza (3) ✔, el servicio (2) ✔, el panel y el botón (3) ✔.
+`tests/test_circuits_ci9_estabilidad.py`: **19/19** — el ejemplo del
+temario (5), la `K` crítica y el rango (4), el LGR (2), las guardas y
+la traza (3), el servicio (2), el panel y el botón (3).
 
-Circuitos: **1386/1386** ✔ (`tests/test_circuits*.py`, medido) · Control:
-**483/483** ✔ (`tests/test_f8p1*.py`, medido) — sin cambios por la ventana
+Circuitos: **1386/1386** (`tests/test_circuits*.py`, medido) · Control:
+**483/483** (`tests/test_f8p1*.py`, medido) — sin cambios por la ventana
 opcional.

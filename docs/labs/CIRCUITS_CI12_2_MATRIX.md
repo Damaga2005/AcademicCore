@@ -143,7 +143,7 @@ Y el camino exacto hace lo mismo desde el otro lado: comprueba con **Hurwitz**
 (criterio exacto, determinantes en `Fraction`) que el lazo cerrado sea estable
 para una ganancia por debajo de la crítica; si no lo es para ninguna —una
 planta con dos polos en el semiplano derecho, que la ganancia proporcional no
-puede estabilizar—, se **declara** en vez de dar una `K_u` sin sentido ✓
+puede estabilizar—, se **declara** en vez de dar una `K_u` sin sentido
 (fijado por `…_oraculos::test_el_lazo_no_estabilizable_se_declara`).
 
 ### 4.7 Con orden ≥ 5 el borde de estabilidad puede ser irracional
@@ -171,14 +171,14 @@ Una no linealidad trascendental **sí** se linealiza exactamente: el camino
 simbólico (`control/symbolic.py`, sobre el motor de `mathlab`) devuelve la
 expresión exacta, no un decimal — ``∂/∂x sen(x) = cos(1)``, y para una mezcla
 racional y trascendental ``f(x) = (−sen(x) + x²)/(1 + x)`` da
-``A = −1/2·cos(1) + 1/4·sen(1) + 3/4`` (simplificado ✓).
+``A = −1/2·cos(1) + 1/4·sen(1) + 3/4`` (simplificado).
 
 **Lo que no existe no es un hueco del motor, es mathematics**: por
 Lindemann–Weierstrass, ``sen(1)`` es **trascendente**, así que no tiene forma
 cerrada con radicales ni es un número algebraico. La expresión exacta *es* la
-respuesta exacta ✓, y el motor no la sustituye por un decimal (su filosofía es no
-aproximar en el dominio) ✓. Si se quiere un valor numérico, el motor de
-`mathlab` lo da (`valor_real`) como aproximación **etiquetada** ✓.
+respuesta exacta, y el motor no la sustituye por un decimal (su filosofía es no
+aproximar en el dominio). Si se quiere un valor numérico, el motor de
+`mathlab` lo da (`valor_real`) como aproximación **etiquetada**.
 
 Cubierto por `…_oraculos::TestOraculoTranscendental`.
 
@@ -203,25 +203,25 @@ algebraica y se nombra como tal.
 Antes ese camino reconstruía la tabla de Routh simbólica sobre `Q` y su coste
 **se disparaba**: 7,9 s en orden 12, 54 s en orden 15 y **266 s en orden 20**
 ✗. Con la eliminación de ω: **0,11 s**, **0,51 s** y **1,53 s** respectivamente
-✓ (175× más rápido ✓). Se ha medido hasta orden 20 ✓ y los dos caminos
-(Routh exacto y bisección numérica) coinciden a ~`1e-12` relativo ✓; con orden 8
-el borde —de grado alto— lo nombra el camino exacto como raíz algebraica ✓.
+ (175× más rápido). Se ha medido hasta orden 20 y los dos caminos
+(Routh exacto y bisección numérica) coinciden a ~`1e-12` relativo; con orden 8
+el borde —de grado alto— lo nombra el camino exacto como raíz algebraica.
 
 Por encima de veinte estados no se ha medido: el coste crece con el orden y el
-beneficio es académico. Queda como límite declarado ✓.
+beneficio es académico. Queda como límite declarado.
 
 ### 4.12 La UI: el **renderizado** sí es comprobable
 
-Lo que la UI muestra ya está contrastado con el dominio ✓, pero faltaba
+Lo que la UI muestra ya está contrastado con el dominio, pero faltaba
 comprobar que los lienzos **dibujan de verdad** (un `pinta_*` que se ejecutara
 sin pintar pasaría las pruebas de dominio ✗). Con
 `tests/test_circuits_ci12_ui_render.py` se renderizan los lienzos a imagen y se
-comprueba que: no son planos ✓, que el dibujo es **determinista** ✓ (la misma
-imagen dos veces) y que los controles **no se solapan** ✓.
+comprueba que: no son planos, que el dibujo es **determinista** (la misma
+imagen dos veces) y que los controles **no se solapan**.
 
 Hallazgo menor al escribirlo: el **primer render de un widget recién mostrado
 sale incompleto** (17 colores frente a 110 ✗) porque el layout todavía no está
-asentado; hay que hacer un render de calentamiento ✓ (queda anotado en el
+asentado; hay que hacer un render de calentamiento (queda anotado en el
 propio test).
 
 Lo que **no** llega: el color exacto, la tipografía y la composición (harían

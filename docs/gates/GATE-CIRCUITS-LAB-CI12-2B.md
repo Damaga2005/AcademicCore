@@ -394,10 +394,10 @@ algebraicos, el de series formales y el simbólico, que ya estaban certificados.
 
 ### 15.2 Y de orden 8 a 10 (ola 37)
 
-Los dos caminos siguen coincidiendo a ~`1e-12` relativo ✓ y, con orden 8, el borde —de grado
+Los dos caminos siguen coincidiendo a ~`1e-12` relativo y, con orden 8, el borde —de grado
 alto— lo nombra el camino exacto como raíz algebraica: «`K_u = −(40320·x⁴ − 118124·x³ + 22449·x² −
 546·x + 1)` con `x` la raíz de `−109584·x³ + 67284·x² − 4536·x + 36 = 0` en
-`(1.8579692027…, 1.8579692064…)`» ✓. El camino exacto tarda ~1,3 s en órdenes 9–10 ✓ (anotado en
+`(1.8579692027…, 1.8579692064…)`». El camino exacto tarda ~1,3 s en órdenes 9–10 (anotado en
 la matriz, §4.11).
 
 ## 16. Ola 38 - la Z-N hasta orden 20 (y rápida) y el renderizado de la UI
@@ -409,22 +409,22 @@ disparaba con el orden: 7,9 s (orden 12), 54 s (orden 15) y **266 s (orden 20)**
 **eliminación de ω** sobre la condición de margen `den(j·w) + K·num(j·w) = 0`: separando las
 partes real e imaginaria y eliminando `K` sale un polinomio racional `q(x)` en `x = w^2`, cuyas
 raíces **racionales** dan la `K_u` exacta (y, si no hay ninguna, la `K_u` algebraica se nombra
-como raíz ✓).
+como raíz).
 
-Coste nuevo: **0,11 s** (orden 12), **0,51 s** (orden 15) y **1,53 s** (orden 20) ✓ — **175× más
-rápido** ✓. Verificado hasta orden 20 ✓, con los dos caminos (exacto y bisección numérica)
-coincidiendo a ~`1e-12` relativo ✓.
+Coste nuevo: **0,11 s** (orden 12), **0,51 s** (orden 15) y **1,53 s** (orden 20) — **175× más
+rápido**. Verificado hasta orden 20, con los dos caminos (exacto y bisección numérica)
+coincidiendo a ~`1e-12` relativo.
 
 ### 16.2 El renderizado de la UI, comprobado
 
 `tests/test_circuits_ci12_ui_render.py` (6) renderiza los lienzos y comprueba que **dibujan**
 (no son planos), que el dibujo es **determinista** (la misma imagen dos veces) y que los controles
-no se solapan ✓: la evidencia que el dominio no puede dar (un `pinta_*` que se ejecutara sin
+no se solapan: la evidencia que el dominio no puede dar (un `pinta_*` que se ejecutara sin
 pintar pasaría las pruebas de dominio ✗).
 
 Hallazgo menor al escribirlo: el **primer render de un widget recién mostrado sale incompleto**
 (17 colores frente a 110 ✗) porque el layout todavía no está asentado → hace falta un render de
-calentamiento ✓ (queda anotado en el propio test).
+calentamiento (queda anotado en el propio test).
 
 ### 16.3 Recuento
 
