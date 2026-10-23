@@ -22,7 +22,7 @@ generadores) · Código:
 | **555 astable**: tramos exactos y THD con duty | ✔ | `RA=4,7 kΩ`, `RB=10 kΩ`, `C=10 nF`; `f_cruces = 5 840,870610886… Hz`; FFT `54,3374 %` frente a serie `54,0996 %`; duty `59,51417004048583 %` ✔ |
 | **555 monoestable**: anchura del pulso | ✔ | `R=10 kΩ`, `C=10 µF`; `T = 0,11 s`; no se calcula FFT de una oscilación que no existe ✔ |
 | **Monte Carlo sembrado al 5 %** | ✔ | R, C y L uniformes; semilla obligatoria; media, desviación, mínimo, máximo, histograma y fracción dentro del 5 %; cubre los diez tipos ✔ |
-| **RF y cristal** | ✔ | Sin función de lazo en esta ola: se declara la ausencia de transitorio y se verifica `f0` por Monte Carlo ✔ |
+| **RF y cristal** | ⏸ | **No verificados por un segundo camino** (auditoría 2026-10-23): no hay función de lazo ni transitorio, y el Monte Carlo evalúa la misma fórmula de `f0` que el diseño, así que no es una comprobación independiente |
 | **Servicio y UI** | ✔ | `EngineeringService.verifica_oscilador` reutiliza el diseño; `OsciladorPanel` tiene pestañas «Verificación», «Chequeos» y «Monte Carlo» ✔ |
 
 La ola **no cierra CI-9.9**: añade la verificación que la ola 14 dejó
@@ -166,3 +166,21 @@ Schmitt, triangular y 555 astable con THD frente a la serie; 555 monoestable
 por pulso; RF/cristal sin transitorio; reproducibilidad del Monte Carlo y
 suma del histograma; semilla/tolerancia inválidas; FFT que no es `2^n`;
 servicio y panel; tipo desconocido.
+
+## 6. Corrección (auditoría 2026-10-23)
+
+- El conteo del §5 era cierto para lo que midió (`tests/test_circuits*.py` y
+  `tests/test_f8p1*.py`), pero **no** para la suite completa: este commit
+  dejó `osciladores_verificacion.py` con un BOM (U+FEFF) al principio y seis
+  pruebas de arquitectura que analizan el código con `ast`
+  (`test_architecture.py` ×2, `test_e0_execution_trace.py`,
+  `test_f8q6_f15_logic_analyzer.py`, `test_f8q7_certification.py` ×2)
+  fallaban. El BOM se ha quitado y vuelven a pasar.
+- La fila «RF y cristal» decía ✔ sin haber verificación independiente; pasa a
+  ⏸ (ver la tabla del §1).
+- Las tolerancias de la THD de las formas de relajación en las pruebas son
+  absolutas: `0,03` (Schmitt, 555) y `0,01` (triangular). La diferencia de
+  ≈ 1 punto entre FFT y serie del Schmitt cabe en ellas; no es una
+  coincidencia exacta.
+
+Detalle en `GATE-CIRCUITS-LAB-AUDITORIA-2026-10-23.md`.

@@ -40,7 +40,7 @@ núcleo compartido (`ui/plot.py` ✓), que es lo que pedía el §17.5 ✓.
 | **Generador** de señales | ✅ | `ui/generador.py` ✓ (ola 13) |
 | **Multímetro** | ✅ | `ui/meter.py` ✓ (ola 6) |
 | **Analizador de espectro** | ✅ | `ui/spectrum.py` ✓ (ola 10) |
-| **Trazador** | ✅ | el núcleo (`valor_en` ✓, ola 13) |
+| **Trazador** de curvas (§8.10: `Id-Vds`, `Ic-Vce`, I-V con rango y límite de potencia) | ⏸ | **no existe** (auditoría 2026-10-23): `valor_en` (ola 13) solo lee el valor bajo el cursor; la curva I-V del diodo con su recta de carga (ola 4) es un caso, no el instrumento |
 
 ## 3. El núcleo compartido
 
@@ -53,12 +53,17 @@ compartido» ✓) ✓.
 
 ## 4. Lo que queda (y por qué)
 
-**Un solo ítem**: los **parámetros S** ✓ — y no es de CI-7 ✗: el motor que
+**Dos ítems** (el segundo añadido en la auditoría del 2026-10-23):
+
+1. El **trazador de curvas** del §8.10 (`Id-Vds`, `Ic-Vce`, I-V con rango y
+   límite de potencia): no está hecho. Esta puerta lo daba por cerrado
+   llamando «trazador» a la lectura bajo el cursor.
+2. Los **parámetros S** ✓ — y no es de CI-7 ✗: el motor que
 convierte una red en `S` (y de ahí a ABCD ✓ o a T ✓) es de **CI-10.2**, la fase
 de alta frecuencia ✓, que sigue pendiente ✓. Escribir aquí ese motor sería
 duplicarlo ✗ (la política del repo ✓ es reutilizar ✓, no reescribir ✓).
 
-Todo lo demás del alcance de CI-7 **está hecho** ✓.
+Todo lo demás del alcance de CI-7 está implementado (con las correcciones del §6).
 
 ## 5. Conteo
 
@@ -66,3 +71,21 @@ Todo lo demás del alcance de CI-7 **está hecho** ✓.
 |---|---|
 | `tests/test_circuits_ci7_*.py` (13 ficheros nuevos) | 118 |
 | `tests/ -k circuits` | 1406 |
+
+## 6. Auditoría 2026-10-23
+
+- **Espectro** (ola 10): diezmaba sin filtro antialiasing y daba picos falsos
+  (3 kHz a `fs = 8 kHz` salía en 200 Hz), y sus dB dependían del número de
+  muestras. Corregido; ver el §6 de `GATE-CIRCUITS-LAB-CI7-10.md`.
+- **Nyquist** (ola 7): solo ω > 0, «ω → 0» que era la frecuencia mínima del
+  barrido y un −1 sin decir que solo vale para la ganancia de lazo. Corregido;
+  ver el §5 de `GATE-CIRCUITS-LAB-CI7-7.md`.
+- **Colores**: `ui/plot.py` y `ui/smith.py` pintaban con colores fijos y fondo
+  oscuro también en modo claro, y la prueba de tokens del tema
+  (`test_ux_shell.py`) fallaba. Ahora leen `theme.live`.
+- **Trazador**: ver la tabla del §2.
+- **Conteo actual**: `tests/test_circuits_ci7_*.py` son 13 ficheros con 119
+  pruebas. Los recuentos del §5 son los del 2026-10-20 y no se midieron con
+  la suite completa.
+
+Detalle y comandos en `GATE-CIRCUITS-LAB-AUDITORIA-2026-10-23.md`.

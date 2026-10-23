@@ -46,3 +46,22 @@ fallido no es un punto ✓.
 |---|---|
 | `tests/test_circuits_ci7_nyquist.py` (nuevo) | 8 |
 | `tests/ -k circuits` | 1363 |
+
+## 5. Corrección (auditoría 2026-10-23)
+
+Lo que esta puerta daba por bueno y no lo era:
+
+- **Solo se dibujaba ω > 0.** El criterio de Nyquist necesita el contorno
+  entero. Ahora el resultado trae el espejo `H(−jω) = conj(H(jω))`, que la
+  vista dibuja en discontinua.
+- **«ω → 0» no era ω → 0**: era el primer punto del barrido. El marcador se
+  llama ahora «f mín» y el resultado lleva `f_min` y `f_max`.
+- **El −1 se marcaba sin decir su alcance.** Solo decide la estabilidad si la
+  `H` es la ganancia de lazo `L(jω)`, no la del circuito ya cerrado, y faltan
+  los tramos de ω → 0 y ω → ∞ que el barrido no cubre. La vista lo dice
+  (`ResultadoNyquist.aviso`) y no se da veredicto de estabilidad ni se cuentan
+  vueltas.
+
+Pruebas: `tests/test_circuits_ci7_nyquist.py` (9; nueva
+`test_el_espejo_es_el_conjugado_para_frecuencias_negativas`). Detalle en
+`GATE-CIRCUITS-LAB-AUDITORIA-2026-10-23.md`.

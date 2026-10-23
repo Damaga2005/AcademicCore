@@ -9,11 +9,16 @@
 > exponencial de matriz, ZOH y Tustin; errores y escalón discretos; emparejamiento polo-cero con polos/ceros complejos;
 > identificación por escalón y regresión ARX;
 > pestañas de compensación/estado/discretización/PID/identificación con Bode del compensador, plano z, escalón discreto y error en régimen permanente en la vista Control),
-> CI-12.2 (segunda tanda, olas 21–28: linealización por jacobianos con no linealidades racionales exactas, descomposición de Kalman y acción integral por estado aumentado, formas canónicas (controlable/observable/modal), modos ocultos con detectabilidad y series de Taylor para las trascendentales, todo en la vista Control),
+> CI-12.2 (segunda tanda, olas 21–38: linealización por jacobianos con no linealidades racionales exactas, descomposición de Kalman y acción integral por estado aumentado, formas canónicas (controlable/observable/modal), modos ocultos con detectabilidad y series de Taylor para las trascendentales, todo en la vista Control),
 > CI-5 (SPICE import/export y contraste opcional con ngspice),
-> CI-9 olas 1–10 (hipótesis, punto Q y pequeña señal, diodo y JFET, etapas y frecuencia,
-> control de carga del diodo y del BJT, heterounión/LED/fotodetectores/célula solar/láser
-> y realimentación negativa).
+> CI-7 cerrada salvo los parámetros S (CI-10.2) y el trazador de curvas del §8.10
+> (gráficas e instrumentos sobre `ui/plot.py`; espectro y Nyquist corregidos en la
+> auditoría del 2026-10-23, `GATE-CIRCUITS-LAB-AUDITORIA-2026-10-23.md`),
+> CI-9 olas 1–15 (hipótesis, punto Q y pequeña señal, diodo y JFET, etapas y frecuencia,
+> control de carga del diodo y del BJT, heterounión/LED/fotodetectores/célula solar/láser,
+> realimentación negativa, estabilidad del lazo, diseño de la compensación, filtros activos
+> paso bajo y osciladores con su verificación temporal; CI-9.1, 9.6, 9.10, 9.11 y parte de
+> 9.9 pendientes).
 > **Rama oficial**: `claude/circuits-continuacion`  
 > **Suite de pruebas**: 1367/1367 pruebas de los 84 ficheros `tests/test_circuits*.py`
 > (dominio, aplicación y UI) en verde (100 %); con la selección amplia

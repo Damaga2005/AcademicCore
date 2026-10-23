@@ -50,3 +50,35 @@ Corregido ✅ (y ahora hay una prueba que lo fija ✅).
 |---|---|
 | `tests/test_circuits_ci7_espectro.py` (nuevo) | 7 |
 | `tests/ -k circuits` | 1384 |
+
+## 6. Corrección (auditoría 2026-10-23)
+
+El §3 de esta puerta era **falso**: que la decimación aliasee **es** un fallo
+del instrumento, no «la física del muestreo». La simulación ya está muestreada
+sin aliasing; era el diezmado posterior, sin filtro, el que plegaba las
+componentes altas. Medido antes de corregir:
+
+| Entrada | Pico que se mostraba |
+|---|---|
+| senoide de 3 kHz, `fs = 8 kHz`, 2560 muestras | **200 Hz** (falso) |
+| senoide de 900 Hz, `fs = 10 kHz`, 4000 muestras | **275 Hz** (falso) |
+| misma senoide de amplitud 1, N = 64 / N = 256 | 30,1 dB / 42,1 dB |
+
+La prueba de esta ola elegía a propósito una frecuencia que no se plegara, así
+que no podía verlo.
+
+Corregido en `circuits/simulacion.py::espectro_de_onda`:
+
+- Antes de diezmar, un **filtro antialiasing** FIR (sinc con ventana Blackman,
+  ≈ 74 dB de rechazo, corte en `0,4/paso` ciclos por muestra). Solo se
+  muestra hasta `0,6` de la nueva Nyquist (`f_max`) y se informa de la
+  fracción de potencia alterna que queda por encima (`potencia_fuera`).
+- **Amplitud de pico de una cara** (`2·|X[k]|/N`), con su convención
+  declarada (`CONVENCION_ESPECTRO`); solo se devuelve la mitad positiva, hasta
+  Nyquist. Una frecuencia que no cae en un bin sale hasta 3,9 dB por debajo
+  (ventana rectangular): está declarado, no corregido.
+- Un **paso de muestreo no uniforme** se rechaza (`EntradaInvalida`) y la
+  vista dice por qué no hay espectro, en vez de ocultarlo en silencio.
+
+Pruebas: `tests/test_circuits_ci7_espectro.py` (19), con regresiones para los
+tres casos de la tabla. Detalle en `GATE-CIRCUITS-LAB-AUDITORIA-2026-10-23.md`.

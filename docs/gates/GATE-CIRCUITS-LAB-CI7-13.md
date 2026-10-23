@@ -12,7 +12,7 @@ Pruebas: `tests/test_circuits_ci7_instrumentos.py` (10).
 
 | Instrumento | Estado | Qué se hizo |
 |---|---|---|
-| El **trazador** de curvas | ✅ | la lectura bajo el cursor, en el **núcleo** (`PlotWidget.valor_en` ✓) con interpolación lineal ✓ y su texto visible en todos los gráficos ✓ |
+| La **lectura bajo el cursor** (antes llamada aquí «trazador de curvas»; el trazador del §8.10 sigue sin hacer, ver la auditoría 2026-10-23) | ✅ | la lectura bajo el cursor, en el **núcleo** (`PlotWidget.valor_en` ✓) con interpolación lineal ✓ y su texto visible en todos los gráficos ✓ |
 | La **carta de Smith en Y** | ✅ | `circuits.smith.gamma_admisible` ✓, con el criterio **certificado** de `rf.smith.y_to_gamma` ✓, y el botón ofrece Z o Y ✓ |
 | El **generador** de señales | ✅ | `ui/generador.py` ✓ sobre el generador **certificado** (`lab.stimulus.function_generator` ✓): senoide ✓, pulso ✓, cuadrada ✓ y continua ✓, con amplitud ✓, frecuencia ✓, desfase ✓ y ciclo de trabajo ✓ |
 
@@ -39,3 +39,12 @@ Pruebas: `tests/test_circuits_ci7_instrumentos.py` (10).
 |---|---|
 | `tests/test_circuits_ci7_instrumentos.py` (nuevo) | 10 |
 | `tests/ -k circuits` | 1406 |
+
+## 5. Corrección (auditoría 2026-10-23)
+
+Lo que la tabla del §1 llamaba «trazador de curvas» es la **lectura del valor
+bajo el cursor** (`PlotWidget.valor_en`, interpolación lineal sobre una curva
+ya calculada). El trazador de curvas del §8.10 es otra cosa: un instrumento
+que barre un dispositivo y dibuja sus características (`Id-Vds`, `Ic-Vce`, I-V)
+con rango y límite de potencia. **No está hecho**, y `GATE-CIRCUITS-LAB-CI7-CIERRE.md`
+lo cuenta ahora como pendiente.
