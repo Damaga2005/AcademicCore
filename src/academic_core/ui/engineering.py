@@ -199,6 +199,10 @@ class EngineeringPanel(QWidget):
             "Osciladores y temporizadores: Wien, cuadratura, desfase RC, "
             "Colpitts, Hartley, cristal, Schmitt, triangular-cuadrada y 555 "
             "(§10.10)")
+        self.btn_sparams = QPushButton("Parámetros S…")
+        self.btn_sparams.setToolTip(
+            "Los parámetros S del circuito entre dos puertas frente a la "
+            "frecuencia: módulo, fase y polar, con su segundo camino (§17.5)")
         self.btn_etapa = QPushButton("Etapa…")
         self.btn_etapa.setToolTip("La respuesta en frecuencia de la etapa con "
                                   "transistores: ganancia, fase y parámetros "
@@ -229,7 +233,7 @@ class EngineeringPanel(QWidget):
                   self.btn_laplace, self.btn_hs, self.btn_jw, self.btn_barrido,
                   self.btn_outputs, self.btn_gum, self.btn_iv, self.btn_smith,
                   self.btn_mason, self.btn_hipotesis, self.btn_punto_q,
-                  self.btn_etapa, self.btn_conmutacion,
+                  self.btn_etapa, self.btn_sparams, self.btn_conmutacion,
                   self.btn_conmutacion_bjt, self.btn_trazador, self.btn_heterounion,
                   self.btn_realimentacion,
                   self.btn_estabilidad,
@@ -425,6 +429,7 @@ class EngineeringPanel(QWidget):
         self.btn_hipotesis.clicked.connect(self._panel_hipotesis)
         self.btn_punto_q.clicked.connect(self._punto_de_trabajo)
         self.btn_etapa.clicked.connect(self._etapa)
+        self.btn_sparams.clicked.connect(self._parametros_s)
         self.btn_conmutacion.clicked.connect(self._conmutacion)
         self.btn_conmutacion_bjt.clicked.connect(self._conmutacion_bjt)
         self.btn_trazador.clicked.connect(self._trazador)
@@ -1741,6 +1746,51 @@ class EngineeringPanel(QWidget):
 
         _Panel(self, self.eng, project, nombre, str(datos["entrada"]),
                str(datos["salida"]), str(datos["frecuencia"])).exec()
+
+    def _parametros_s(self) -> None:
+        """Los parámetros S del circuito actual entre dos puertas (§17.5)."""
+        if not (self.project and self.circuit_name):
+            return
+        from academic_core.ui.dialogs import DialogFrame, prompt_form
+        from academic_core.ui.sparams import SParamsPanel
+
+        project, nombre = self.project, self.circuit_name
+        red = self.eng.repo.load_circuit(project, nombre)
+        if red is None or not red.nets:
+            return
+        nodos = [(n, n) for n in sorted(red.nets)]
+        datos = prompt_form(
+            self, "Parámetros S",
+            [("p1a", "Puerta 1: nudo +", nodos, "combo"),
+             ("p1b", "Puerta 1: nudo −", nodos, "combo"),
+             ("p2a", "Puerta 2: nudo +", nodos, "combo"),
+             ("p2b", "Puerta 2: nudo −", nodos, "combo"),
+             ("f_inicio", "Frecuencia inicial", "1 kHz", "text"),
+             ("ppd", "Puntos por década", "10", "int"),
+             ("n", "Número de puntos", "41", "int"),
+             ("z0", "Impedancia de referencia Z0", "50 ohm", "text")],
+            context="S entre la puerta 1 (entrada) y la 2 (salida), con las "
+                    "fuentes independientes apagadas (§17.5).",
+            primary="Calcular")
+        if datos is None:
+            return
+
+        class _Panel(DialogFrame):
+            def __init__(self, parent, vista):
+                super().__init__(
+                    parent, "Parámetros S",
+                    context="Módulo, fase y polar de S11, S12, S21 y S22, con la "
+                            "verificación por las matrices Z o Y.",
+                    primary="Cerrar", secondary=None, min_width=820)
+                self.panel = SParamsPanel()
+                self.panel.fijar(vista)
+                self.body.addWidget(self.panel)
+
+        vista = self.eng.parametros_s(
+            project, nombre, (str(datos["p1a"]), str(datos["p1b"])),
+            (str(datos["p2a"]), str(datos["p2b"])), str(datos["f_inicio"]),
+            int(datos["ppd"]), int(datos["n"]), str(datos["z0"]))
+        _Panel(self, vista).exec()
 
     def _punto_de_trabajo(self) -> None:
         """El punto de trabajo y la pequena senal del circuito (§9.3)."""

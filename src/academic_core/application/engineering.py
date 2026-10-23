@@ -450,6 +450,20 @@ class TrazadorView:
 
 
 @dataclass(frozen=True)
+class ParametrosSView:
+    """Los parámetros S del circuito frente a la frecuencia (§17.5)."""
+
+    estado: str                        # SOLVED | UNVERIFIED | UNSUPPORTED | INVALID_INPUT
+    z0: Decimal | None = None
+    puntos: tuple = ()                 # ((f, s11, s12, s21, s22, segundo, desviación), ...)
+    fallidos: tuple = ()               # ((f, motivo), ...)
+    reciproca: bool = False
+    avisos: tuple = ()
+    convencion: str = ""
+    motivo: str = ""
+
+
+@dataclass(frozen=True)
 class PuntoQView:
     """El punto de trabajo y los parametros incrementales, en cadenas planas ✓."""
 
@@ -2003,6 +2017,37 @@ class EngineeringService:
             curvas=tuple((c.parametro, c.puntos, c.corte) for c in r.curvas),
             hiperbola=r.hiperbola, p_max=r.p_max, verificacion=r.verificacion,
             avisos=r.avisos, convencion=r.convencion)
+
+    # -- CI-7: los parámetros S (§17.5) -----------------------------------------
+    def parametros_s(self, project: str, circuit_name: str, puerta1: tuple,
+                     puerta2: tuple, f_inicio: str, puntos_por_decada: int,
+                     n_puntos: int, z0: str = "50 ohm") -> ParametrosSView:
+        """S(f) entre dos puertas del circuito guardado, con su segundo camino."""
+        from academic_core.domain.engineering.ac.bode import log_frequencies
+        from academic_core.domain.engineering.circuits.contrato import (
+            EntradaInvalida,
+        )
+        from academic_core.domain.engineering.circuits.parametros_s import (
+            parametros_s,
+        )
+        from academic_core.domain.engineering.units import parse_quantity
+        try:
+            circuito, _biblioteca = self._circuito_y_biblioteca(project, circuit_name)
+            frecuencias = [f.to_base() if hasattr(f, "to_base") else f
+                           for f in log_frequencies(f_inicio, int(puntos_por_decada),
+                                                    int(n_puntos))]
+            r = parametros_s(circuito, tuple(puerta1), tuple(puerta2), frecuencias,
+                             parse_quantity(z0).to_base())
+        except EntradaInvalida as exc:
+            return ParametrosSView("INVALID_INPUT", motivo=str(exc))
+        except Exception as exc:  # noqa: BLE001 — la entrada mal escrita se explica
+            return ParametrosSView("INVALID_INPUT", motivo=str(exc))
+        return ParametrosSView(
+            r.status, z0=r.z0,
+            puntos=tuple((p.frecuencia, p.s11, p.s12, p.s21, p.s22, p.segundo,
+                          p.desviacion) for p in r.puntos),
+            fallidos=r.puntos_fallidos, reciproca=r.reciproca, avisos=r.avisos,
+            convencion=r.convencion)
 
     # -- CI-9: la etapa con transistor y su respuesta (9.7) ----------------------
     def etapa(self, project: str, circuit_name: str, entrada: str, salida: str,
