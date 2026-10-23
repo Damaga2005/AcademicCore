@@ -404,6 +404,10 @@ def criterio_sylvester(G, trace: Trace | None = None) -> tuple[bool, list[Fracti
 
 def gram_schmidt(vects, G=None, trace: Trace | None = None) -> list[list[Fraction]]:
     """Base ortogonal exacta (sin normalizar) bajo métrica habitual o matriz de Gram G."""
+    if isinstance(G, Trace):
+        # la firma antigua era gram_schmidt(vects, trace): pasar la traza en la
+        # posición de G daba un TypeError opaco dentro de _a_frac
+        raise _error("BAD_INPUT", "gram_schmidt(vects, G=None, trace=None): la traza va por nombre")
     trace = trace if trace is not None else Trace()
     V = _a_frac(vects)
     if not V or not V[0]:
@@ -589,6 +593,191 @@ def _verifica_moore_penrose(A, P, trace) -> None:
         raise _error("INTERNAL", "no cumple las cuatro condiciones de Penrose")
     trace.verificacion("algebra.penrose", "AA⁺A = A, A⁺AA⁺ = A⁺, (AA⁺)ᵀ = AA⁺, (A⁺A)ᵀ = A⁺A")
 
+
+def _prod(X, Y):
+    return [[sum(X[i][k] * Y[k][j] for k in range(len(Y))) for j in range(len(Y[0]))]
+            for i in range(len(X))]
+
+
+def _t(X):
+    return [list(c) for c in zip(*X)]
+
+
+def _identidad(n: int) -> list[list[Fraction]]:
+    return [[Fraction(int(i == j)) for j in range(n)] for i in range(n)]
+
+
+def proyector(generadores, trace: Trace | None = None) -> dict:
+    """Proyector ortogonal sobre W = ⟨generadores⟩ y la simetría respecto de W.
+
+    Con A cuyas columnas generan W, P = A·A⁺ (vale para cualquier rango: si A
+    tiene rango columna completo es A(AᵀA)⁻¹Aᵀ). Q = I − P proyecta sobre W⊥ y
+    S = 2P − I es la reflexión respecto de W. Se comprueban P² = P, Pᵀ = P,
+    P·A = A, S² = I y traza P = dim W.
+    """
+    trace = trace if trace is not None else Trace()
+    V = _a_frac(generadores)
+    if not V or not V[0] or any(len(v) != len(V[0]) for v in V):
+        raise _error("BAD_INPUT", "los generadores son vectores de la misma dimensión")
+    if all(x == 0 for v in V for x in v):
+        raise _error("BAD_INPUT", "W = {0}: hace falta algún generador no nulo")
+    A = _t(V)                       # los generadores, como columnas
+    n = len(A)
+    P = _prod(A, pseudoinversa(A, trace))
+    trace.regla("algebra.proyector", "P = A·A⁺ (columnas de A = generadores de W)",
+                why="A·A⁺ es el proyector ortogonal sobre la imagen de A; con rango "
+                    "columna completo es la fórmula del curso A(AᵀA)⁻¹Aᵀ")
+    I = _identidad(n)
+    Q = [[I[i][j] - P[i][j] for j in range(n)] for i in range(n)]
+    S = [[2 * P[i][j] - I[i][j] for j in range(n)] for i in range(n)]
+    dim = sum(P[i][i] for i in range(n))
+    if _prod(P, P) != P or P != _t(P) or _prod(P, A) != A or _prod(S, S) != I \
+            or dim.denominator != 1:
+        raise _error("INTERNAL", "el proyector no cumple P² = P, Pᵀ = P, PA = A o S² = I")
+    trace.verificacion("algebra.proyector_prop",
+                       f"P² = P, Pᵀ = P, P·A = A, S² = I, traza P = dim W = {dim}")
+    return {"P": P, "Q": Q, "S": S, "dim": int(dim)}
+
+
+def analiza_proyector(M, trace: Trace | None = None) -> dict:
+    """Propiedades de una matriz cuadrada dada: ¿proyector (M² = M), ortogonal
+    (además Mᵀ = M), simetría (M² = I) y, si lo es, ortogonal (Mᵀ = M)?"""
+    trace = trace if trace is not None else Trace()
+    M = _a_frac(M)
+    n = _cuadrada(M)
+    I = _identidad(n)
+    M2 = _prod(M, M)
+    sim = M == _t(M)
+    idem = M2 == M
+    invol = M2 == I
+    r = {"idempotente": idem, "simetrica": sim, "involutiva": invol,
+         "proyector_ortogonal": idem and sim, "simetria_ortogonal": invol and sim}
+    if idem:
+        r["rango"] = int(sum(M[i][i] for i in range(n)))  # traza de un proyector
+    trace.verificacion("algebra.analiza_proyector",
+                       f"M² = M: {idem}; Mᵀ = M: {sim}; M² = I: {invol}")
+    return r
+
+
+def nilpotente(A, trace: Trace | None = None) -> dict:
+    """¿Es A nilpotente? Índice m (mínimo con Aᵐ = 0) y estructura de Jordan.
+
+    Por las potencias: rangos r_j = rg(Aʲ); el número de bloques de Jordan de
+    tamaño ≥ j es r_{j−1} − r_j. Segundo camino: un nilpotente tiene polinomio
+    característico λⁿ (todos los autovalores nulos) y la suma de los tamaños de
+    bloque es n.
+    """
+    from academic_core.domain.engineering.mathlab import lineal as L
+
+    trace = trace if trace is not None else Trace()
+    A = _a_frac(A)
+    n = _cuadrada(A)
+    K = L.cuerpo("Q")
+
+    def rg(X):
+        return L.rango([[K.de(x) for x in f] for f in X], K)
+
+    rangos = [n]
+    P = A
+    m = None
+    for j in range(1, n + 1):
+        rangos.append(rg(P))
+        trace.regla("algebra.nilpotente", f"rg(A^{j}) = {rangos[-1]}")
+        if rangos[-1] == 0:
+            m = j
+            break
+        P = _prod(P, A)
+    caract = polinomio_caracteristico(A)
+    solo_cero = all(c == 0 for c in caract[:-1])      # mónico: p(λ) = λⁿ
+    if (m is not None) != solo_cero:
+        raise _error("INTERNAL", "el índice de nilpotencia y el característico no concuerdan")
+    if m is None:
+        trace.verificacion("algebra.nilpotente_no", "Aⁿ ≠ 0: no es nilpotente "
+                           "(algún autovalor no nulo)")
+        return {"nilpotente": False}
+    al_menos = [rangos[j - 1] - rangos[j] for j in range(1, m + 1)]   # bloques de tamaño ≥ j
+    bloques = {j: al_menos[j - 1] - (al_menos[j] if j < m else 0) for j in range(1, m + 1)}
+    bloques = {j: c for j, c in bloques.items() if c}
+    if sum(j * c for j, c in bloques.items()) != n:
+        raise _error("INTERNAL", "los bloques de Jordan no suman n")
+    trace.verificacion("algebra.nilpotente_si",
+                       f"A^{m} = 0 y A^{m - 1} ≠ 0; característico λ^{n}; bloques "
+                       + ", ".join(f"{c}×J{j}" for j, c in sorted(bloques.items())))
+    return {"nilpotente": True, "indice": m, "rangos": rangos, "bloques": bloques}
+
+
+def _raiz_txt(q: Fraction) -> str:
+    """√q exacta y simplificada como texto: √(a/b) = √(a·b)/b, sacando cuadrados."""
+    import math as _m
+
+    a, b = q.numerator * q.denominator, q.denominator
+    fuera, dentro = 1, a
+    k = 2
+    while k * k <= dentro:
+        while dentro % (k * k) == 0:
+            dentro //= k * k
+            fuera *= k
+        k += 1
+    c = Fraction(fuera, b)
+    if dentro == 1:
+        return str(c)
+    return f"{c}*sqrt({dentro})" if c != 1 else f"sqrt({dentro})"
+
+
+def svd(A, trace: Trace | None = None) -> dict:
+    """SVD reducida exacta A = U·Σ·Vᵀ (r = rango) cuando AᵀA tiene espectro racional.
+
+    σᵢ = √λᵢ con λᵢ los autovalores no nulos de AᵀA; vᵢ, base ortonormal de cada
+    autoespacio (Gram-Schmidt exacto y normalización con raíces); uᵢ = A·vᵢ/σᵢ.
+    Segundo camino: con los valores numéricos, U·Σ·Vᵀ = A, UᵀU = I y VᵀV = I.
+    """
+    from academic_core.domain.engineering.mathlab import multiple as MI
+    from academic_core.domain.engineering.mathlab import mvexpr as mx
+
+    trace = trace if trace is not None else Trace()
+    A = _a_frac(A)
+    if not A or not A[0] or any(len(f) != len(A[0]) for f in A):
+        raise _error("BAD_INPUT", "matriz rectangular no vacía")
+    m, n = len(A), len(A[0])
+    B = _prod(_t(A), A)
+    vals = autovalores(B, trace)
+    if any(not isinstance(v, Fraction) for v in vals):
+        raise _no("AᵀA con autovalores irracionales: la SVD exacta con U y V no se "
+                  "escribe aquí; los valores singulares sí (espacios, «singulares»)")
+    distintos = sorted({v for v in vals if v > 0}, reverse=True)
+    trace.regla("algebra.svd_ata", f"AᵀA = {B}; λ = " + ", ".join(map(str, sorted(vals, reverse=True))),
+                why="los valores singulares son las raíces de los autovalores de AᵀA")
+    sig, Vt, Ut = [], [], []          # textos exactos
+    sig_n, V_n, U_n = [], [], []      # valores numéricos para la comprobación
+    for lam in distintos:
+        base = autovectores(B, lam, trace)
+        orto = gram_schmidt(base, trace=trace) if len(base) > 1 else base
+        for v in orto:
+            nv = sum(x * x for x in v)
+            s_txt = _raiz_txt(lam)
+            v_txt = [f"({x})/({_raiz_txt(nv)})" for x in v]
+            Av = [sum(A[i][j] * v[j] for j in range(n)) for i in range(m)]
+            # u = A·v/(‖v‖·σ), con ‖v‖σ = √(nv·λ)
+            u_txt = [f"({x})/({_raiz_txt(nv * lam)})" for x in Av]
+            sig.append(mx.text(MI._limpio(MI.leer(s_txt))))
+            Vt.append([mx.text(MI._limpio(MI.leer(t))) for t in v_txt])
+            Ut.append([mx.text(MI._limpio(MI.leer(t))) for t in u_txt])
+            sig_n.append(float(lam) ** 0.5)
+            V_n.append([float(x) / float(nv) ** 0.5 for x in v])
+            U_n.append([float(x) / float(nv * lam) ** 0.5 for x in Av])
+    r = len(sig)
+    for i in range(m):
+        for j in range(n):
+            val = sum(U_n[k][i] * sig_n[k] * V_n[k][j] for k in range(r))
+            if abs(val - float(A[i][j])) > 1e-9:
+                raise _error("INTERNAL", "U·Σ·Vᵀ ≠ A")
+    for X in (U_n, V_n):
+        for a in range(r):
+            for b in range(r):
+                if abs(sum(x * y for x, y in zip(X[a], X[b])) - (1.0 if a == b else 0.0)) > 1e-9:
+                    raise _error("INTERNAL", "U o V no tienen columnas ortonormales")
+    trace.verificacion("algebra.svd_ok", f"U·Σ·Vᵀ = A, UᵀU = VᵀV = I (r = {r})")
+    return {"sigma": sig, "U": Ut, "V": Vt, "rango": r}
 
 def matriz_proyeccion_columnas(M, trace: Trace | None = None) -> list[list[Fraction]]:
     """Matriz de proyección ortogonal sobre Col(M) mediante pseudoinversa: P = M · M⁺.
