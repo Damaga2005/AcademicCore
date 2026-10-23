@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-10-23 - Laboratorios: la revisión documental del 2026-10-18, con cifras actuales
+
+- Entra en `main` la revisión documental del 2026-10-18 (rama `docs/auditoria-actualizacion-sin-circuitos`, recuperada): distingue especificación, implementación y certificación en MathLab, Señales, Diseño Digital, Aeroespacial, el índice de laboratorios, el catálogo de cobertura y el roadmap.
+- Lo que esa revisión dejaba «pendiente de repetir la suite» se ha ejecutado el 2026-10-23 (local, Linux, Python 3.13 y 3.12): la suite completa pasa sin fallos, con 186 pruebas de Señales (`tests/test_signals*.py`) y 5409 de MathLab (`tests/test_mathlab*.py`). El gate de certificación de MathLab **no** se ha vuelto a ejecutar: sigue valiendo el del 2026-10-09 (80 operaciones). CI no se ha ejecutado.
+
 ## 2026-10-23 - Circuits: lo que quedaba de la auditoría
 
 - **MathLab**: 41 pruebas fallaban en `main` porque `a4eab79` pisó lo que añadieron los PR #3 y #4; fusión a tres bandas y llamadas a `gram_schmidt` por nombre (5409 pruebas de MathLab en verde).
@@ -923,6 +928,14 @@ La `ControlPage` de §13.5 entra como quinta vista del panel de ingeniería, sin
 - `EngineeringPanel` crea `control` (y el alias `control_page`), añade `btn_view_control` al
   `view_group` y lo muestra en `view_stack`; la vista no exige tener un circuito abierto.
 - Pruebas: `tests/test_circuits_ci12_control_ui.py` (3), sin regresiones en las vistas de circuito.
+
+## 2026-10-18 — Auditoría documental de laboratorios (sin Circuitos)
+
+- Reconciliado el recuento de fases de MathLab: ML-0 a ML-22 son 23 fases, no 24.
+- Aclarado que el gate de MathLab del 2026-10-09 certificó 80 operaciones en esa ejecución; las ampliaciones del 2026-10-17 requieren volver a ejecutar el gate antes de declarar certificadas las 121 calculadoras enumeradas.
+- Señalado el recuento de SignalsLab (91 tests, fechado el 2026-10-16) como histórico, dado que hubo cambios/integración el 2026-10-17. No se inventa un recuento nuevo: queda pendiente de una ejecución actual de la suite.
+- Actualizados el índice de laboratorios, catálogo de cobertura, fichas de Diseño Digital y Aeroespacial y roadmap para distinguir especificación, implementación y certificación.
+- No se modificó `docs/labs/CIRCUITS_LAB.md` ni se alteró el estado de Circuitos. No se ejecutó CI en esta revisión documental.
 
 ## 2026-10-18 — CI-12.1 ola 4: respuesta temporal, especificaciones y errores en régimen permanente
 
@@ -4650,12 +4663,3 @@ de E0/E01.
   SQLite+CAS, engines interfaces (resource/document/pdf/ai/providers/
   engineering), Qt skeleton executable, config system, 6 test files.
 - Gates: fast suite + migration contract + reproducibility + boundary test.
-
-
-## 2026-10-18 — Auditoría documental de laboratorios (sin Circuitos)
-
-- Reconciliado el recuento de fases de MathLab: ML-0 a ML-22 son 23 fases, no 24.
-- Aclarado que el gate de MathLab del 2026-10-09 certificó 80 operaciones en esa ejecución; las ampliaciones del 2026-10-17 requieren volver a ejecutar el gate antes de declarar certificadas las 121 calculadoras enumeradas.
-- Señalado el recuento de SignalsLab (91 tests, fechado el 2026-10-16) como histórico, dado que hubo cambios/integración el 2026-10-17. No se inventa un recuento nuevo: queda pendiente de una ejecución actual de la suite.
-- Actualizados el índice de laboratorios, catálogo de cobertura, fichas de Diseño Digital y Aeroespacial y roadmap para distinguir especificación, implementación y certificación.
-- No se modificó `docs/labs/CIRCUITS_LAB.md` ni se alteró el estado de Circuitos. No se ejecutó CI en esta revisión documental.

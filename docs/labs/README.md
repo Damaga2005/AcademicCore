@@ -1,6 +1,8 @@
 # Laboratorios: especificaciones de diseño
 
 > **Revisión documental: 2026-10-18.** Los estados de esta tabla distinguen implementación de certificación. No se ha ejecutado CI en esta revisión; los recuentos históricos deben contrastarse con una ejecución actual antes de declararse vigentes. Se excluye expresamente `CIRCUITS_LAB.md` de esta actualización.
+>
+> **Actualización 2026-10-23.** La suite completa se ha ejecutado en local (Linux, Python 3.13 y 3.12) y pasa sin fallos: 186 pruebas de Señales (`tests/test_signals*.py`) y 5409 de MathLab (`tests/test_mathlab*.py`). Eso es evidencia de que esas pruebas pasan, no una certificación: el gate de MathLab no se ha vuelto a ejecutar (sigue el del 2026-10-09, 80 operaciones) y CI no ha corrido. Circuitos se documenta en `CIRCUITS_LAB.md` y `docs/gates/GATE-CIRCUITS-LAB-AUDITORIA-2026-10-23.md`.
 
 Especificaciones de los laboratorios de la aplicación. Son **documentos de
 diseño**, no código: describen qué resuelve cada calculadora, qué pasos muestra,
