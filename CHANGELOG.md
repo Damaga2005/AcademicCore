@@ -1459,6 +1459,62 @@ Segunda ola de CI-3: los estados intermedios de la transformación, en el domini
 - Sobre el núcleo de lienzo: la vista «Transformar» reutiliza `SchematicView` con `read_only` (dibuja estados, no edita), capas conmutables (`set_layers`) y resaltado/fantasmas (`set_highlight`); un nombre de capa desconocido se ignora. La vista se apila y se refresca desde `EngineeringPanel` (vista «Transformar», `_current_circuit` = el circuito congelado que se edita).
 - 24 pruebas nuevas (`tests/test_circuits_ci3_ui.py`, dominio + UI sobre el panel real); `test_circuits_ci3.py` (30), CI-4, `test_schematic_editor.py`, `test_ux_engineering.py` y `test_architecture.py` siguen verdes. Gate `GATE-CIRCUITS-LAB-CI3-2.md`. Límites: sin morphing; L3/L4/L7/L8–L12 y modos tutor/examen pendientes.
 
+## 2026-10-17 — Circuits: tres errores de cálculo (portados de la auditoría de la rama de circuitos)
+
+- **DC, fuente de corriente con «+» a tierra y una sola R**: el método serie-paralelo daba `V(n) = 4 V` en vez de `−2 V`; el segundo camino lo rechazaba y un circuito válido acababa en error.
+- **R = 0**: el método nodal se caía con `ZeroDivisionError`; ahora `resolver_dc` da un error claro.
+- **Fasores de un circuito solo resistivo**: `AttributeError` al comparar EXACT con HIGH_PRECISION.
+- Pruebas: `test_circuits_auditoria.py` (10).
+
+## 2026-10-17 — MathLab: auditoría de las tablas de MATH_LAB.md (13 huecos y T-23)
+
+Revisión fila a fila de §4, §8.2 y §14–15 frente al código (unas 580 filas); los «faltantes» se comprobaron a mano antes de implementar nada (varios eran falsos: oscilador con Q, topología de conjuntos, IPv4, D(p‖q), corrección de continuidad…). Lo que faltaba de verdad, cada pieza con su segundo camino:
+
+- **[E] Curva como intersección de dos superficies** (`vectorial`, `tangente_curva` con `{F, G}`): T = ∇F × ∇G, recta tangente, plano normal y regularidad por el rango de la jacobiana.
+- **[E] Competición de exponenciales** (`probabilidad`, `competicion_exponencial`): min ~ Exp(Σλ), P(gana i) = λᵢ/Σλ.
+- **[E] Estimador lineal óptimo** (`lmmse`) con el principio de ortogonalidad exacto, y **E[X | Y = y] continua** (`esperanza_condicional`) con límites que dependen de y.
+- **[E] Descomposición w = v_F + v_G** y su unicidad (`espacios`, `descomposicion`).
+- **[E] Subespacios sobre ℂ** (`suma_interseccion` con `cuerpo: "C"`), exactos en ℚ(i).
+- **[E] Producto escalar con matriz de Gram**: Gram-Schmidt con ese producto (`gram_schmidt_producto`) y valores del parámetro por Sylvester (`producto_escalar`).
+- **[E] SVD exacta con U y V** (`algebra`, `svd`) cuando AᵀA tiene espectro racional; si no, se declina diciendo por qué.
+- **Triángulos** (`triangulo`): seno, coseno y el caso ambiguo (0, 1 o 2 triángulos).
+- **Porcentajes** (`porcentajes`): regla de tres directa e inversa, variación y variaciones encadenadas.
+- **Impuestos por tramos marginales** (`impuestos`), con tipo medio, marginal y el error del tipo único.
+- **Transformaciones de gráficas** (`transformacion_grafica`): a·f(b(x − c)) + d paso a paso, con las dos gráficas.
+- **Capas de redes** (`aprende`): salida de convolución, nº de parámetros, Batch Norm y dropout invertido.
+- **Complejidad** (`discreta`, `complejidad`): o, Θ, ω por el límite del cociente y orden de una lista de funciones.
+- **T-23 corregido**: la especificación decía que no había asíntotas horizontales ni oblicuas y sí las hay. Al revisarlo apareció un error real: las verticales en un punto guardado como expresión (`x = 3` de `1/(x − 3)`) se sondeaban en `x = 0` y se perdían; `graficas._coordenada` ya lee la expresión.
+- `MATH_LAB.md`: nueva sección «Capacidad implementada — auditoría de tablas (2026-10-17)».
+- Pruebas: `test_mathlab_auditoria_tablas.py` (26).
+
+## 2026-10-17 — MathLab: lo que faltaba de MATH_LAB.md, piezas a medias y código muerto
+
+Auditoría de MathLab en `main`: los tests y ~95 casos contrastados con SymPy/SciPy no dieron errores de cálculo; sí faltaban tipos de ejercicio que la especificación pide.
+
+- **Proyector y simetría** (`algebra`, §15.1 Álgebra Lineal n.º 8): `{"calculo": "proyector"|"simetria", "matriz": generadores de W}` da P = A·A⁺ (cualquier rango), I − P y S = 2P − I; `"analizar_proyector"` dice si una matriz es proyector (ortogonal u oblicuo) o simetría. Se comprueban P² = P, Pᵀ = P, PA = A, S² = I y traza P = dim W.
+- **Endomorfismos nilpotentes** (`algebra`, `"nilpotente"`): índice de nilpotencia y bloques de Jordan por los rangos de las potencias; contraste con el característico λⁿ.
+- **Splines cúbicos** (`numericos`, `"spline"`, natural o sujeto con `d0`/`dn`): exactos en ℚ por momentos; se comprueban interpolación, continuidad de S, S′ y S″ y la frontera. Coinciden con `scipy.interpolate.CubicSpline`.
+- **Función generatriz** (`probabilidad`, `"generatriz"`): G(z) y M(t) de una pmf finita o de binomial, Bernoulli, Poisson y geométrica (desde 0 o 1); E[X] = G′(1) y Var X contrastadas con los momentos directos.
+- **Diagrama de Gantt** en tiempo real (`discreta`, `"tiempo_real"`): los tramos de ejecución del cronograma sobre el hiperperiodo, en texto y como gráfica.
+- **Cotas de Singleton y Hamming** (`codigos`): el código lineal dice si es MDS o perfecto; `"cotas"` lo hace con `n, k, d` y rechaza los códigos que no pueden existir.
+- **Microagregación MDAV** (`codigos`, `"microagregacion"`): grupos de ≥ k registros sustituidos por su centroide y pérdida SSE/SST; media global intacta.
+- **A medias, conectado**: `lineal` con `"autovalores"` (y Jordan, pseudoinversa, mínimos, proyector…) se reenvía a `algebra` en vez de dar «cálculo desconocido»; el límite por Taylor usa de verdad `orden_max` con la tabla exacta de series (y ya no confunde `asin` con `sin`); `corrige(..., con_evidencia=True)` devuelve la prueba en `Veredicto.evidencia`.
+- **Código muerto retirado**: ramas `if True`, un `return` inalcanzable y una sección vacía en `verify.py`, el parámetro sin uso `panels` de `_simpson`, variables e importaciones sin uso. `coef_norm` en `edp.py` se comprobó antes de quitarla: la evaluación ya divide por senh(nπb/a).
+- Pruebas: `test_mathlab_auditoria_2026_10_17.py` (30).
+
+## 2026-10-17 — Auditoría de código y tests; integración del laboratorio de señales
+
+Se integra `claude/signals-lab` (laboratorio de señales, ver `docs/labs/SIGNALS_LAB.md`) junto con una auditoría de código muerto, errores y fórmulas en `main` y en señales.
+
+- **Radar con rayo directo y reflejado** (`ones_electromagnetiques_pulsades.py`, P1.1.12): los ángulos `theta1_deg`/`theta2_deg` se ignoraban (45° y 60° fijos en el código). Ahora se usan (el rayo reflejado forma `theta2 − 90°` con la horizontal; el caso del examen da lo mismo) y un ángulo fuera de rango es `BAD_INPUT`.
+- **Onda plana** (`ones_electromagnetiques_motor.py`): `condicion_anulacion_instantanea` calculaba un ajuste de fase y lo descartaba sin aplicarlo; ahora se rechaza con `BAD_INPUT` en vez de dar un campo que no cumple la condición.
+- **Intervalo de Wilson** (`signals/trs_advanced.py`): el parámetro `confidence` se ignoraba (siempre 95 %); ahora `z` sale de la normal inversa, y las cotas en los extremos son exactas (0 errores → 0, todos → 1).
+- **Código muerto retirado** (sin cambio de comportamiento): ramas `if False`, código tras `return`/`continue`, claves de diccionario repetidas (`factorial` en `mvexpr.py`, `important` en `html_parser.py`) y el doble cálculo del campo del dipolo en `electrostatica.py`. `Dict` se importa en `ui/signals_lab.py`.
+- **Página de Señales**: la ruta «Ingeniería → Señales y Sistemas» existía sin página registrada (abrirla daba `KeyError: 'signals'`); ahora es la pestaña «Señales», cargada en diferido como Matemáticas y Física.
+- **Señales sigue el tema**: `ui/signals_lab.py` y `ui/signals_plots.py` tenían 364 colores fijos (paleta oscura propia). Ahora leen los tokens de `theme.py` a través de `theme.live` (acento, éxito, error, aviso, fondos y bordes), así que cambian con el modo claro/oscuro; los botones usan las clases `primary`/`danger` del tema. Un f-string no válido en Python 3.11 se reescribe.
+- Pruebas de regresión: `test_physics_ones_pulsades.py`, `test_physics_ones_motor.py`, `test_signals_trs_advanced.py`.
+- Pendiente (no cambiado): la rama radar de `ones_electromagnetiques_motor.py` devuelve estimaciones fijas; cuatro comprobaciones por segundo camino se calculan sin compararse (`electrostatica.py`, `oscilaciones.py`, `cinematica.py`); `biquad_sos.q_factor` usa la aproximación 1/(2(1−r)).
+
 ## 2026-10-15 — Circuits CI-4 (A1 ola 2): el símbolo fino del bloque
 
 Primera mitad de la ola de edición de bloques (§7.7): un bloque ya se dibuja como un símbolo de verdad, con cuerpo a la medida, rabillos, relleno y jerarquía de rótulos. Sigue **sin gestos** de edición (crear desde la selección, entrar/salir, comparar versiones).

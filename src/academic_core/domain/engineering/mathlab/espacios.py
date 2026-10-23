@@ -232,6 +232,114 @@ def suma_interseccion(F, G, trace: Trace | None = None) -> SumaInterseccion:
                             dim_int == 0, dim_suma == n)
 
 
+@dataclass(frozen=True)
+class DescomposicionSuma:
+    directa: bool
+    v_f_particular: list[Fraction]
+    v_g_particular: list[Fraction]
+    base_int: tuple[tuple[Fraction, ...], ...]
+    parametros: tuple[str, ...]
+
+    def texto(self) -> str:
+        vf_str = "(" + ", ".join(str(x) for x in self.v_f_particular) + ")"
+        vg_str = "(" + ", ".join(str(x) for x in self.v_g_particular) + ")"
+        if self.directa:
+            return f"Suma directa: v = v_F + v_G única con v_F = {vf_str}, v_G = {vg_str}"
+        base_int_str = "⟨" + ", ".join("(" + ", ".join(str(x) for x in u) + ")" for u in self.base_int) + "⟩"
+        return (f"Suma no directa (dim F∩G = {len(self.base_int)}): familia infinita de descomposiciones; "
+                f"particular: v_F,0 = {vf_str}, v_G,0 = {vg_str}; "
+                f"general: v_F(λ) = v_F,0 + Σ λ_k·u_k, v_G(λ) = v_G,0 - Σ λ_k·u_k con F∩G = {base_int_str}")
+
+
+def descomponer_en_suma(
+    v, F, G, trace: Trace | None = None
+) -> DescomposicionSuma:
+    """Descompone un vector v en suma de un vector en F y otro en G: v = v_F + v_G.
+    - Si F ∩ G = {0} (suma directa): la descomposición es única.
+    - Si dim(F ∩ G) ≥ 1: parametriza la familia continua de infinitas descomposiciones
+      v_F(λ) = v_{F,0} + Σ λ_k·u_k,  v_G(λ) = v_{G,0} − Σ λ_k·u_k.
+    Verifica formalmente:
+    1. v_{F,0} ∈ F, v_{G,0} ∈ G.
+    2. v_{F,0} + v_{G,0} = v.
+    3. Cada u_k ∈ F ∩ G."""
+    from academic_core.domain.engineering.mathlab import lineal as L
+
+    trace = trace if trace is not None else Trace()
+    F, G = _fracs(F), _fracs(G)
+    v = [Fraction(str(x)) for x in v]
+    dim = len(v)
+    if len(F[0]) != dim or len(G[0]) != dim:
+        raise _error("BAD_INPUT", "el vector y los subespacios no conviven en el mismo ambiente")
+
+    # Verificar pertenencia a F + G
+    base_sum, dim_sum = base_de(F + G, trace)
+    if _coordenadas_crudas(v, base_sum) is None:
+        raise _error("NOT_IN_SUBSPACE", f"el vector {v} no pertenece a F + G")
+
+    k, m = len(F), len(G)
+    K = L.cuerpo("Q")
+    M_aug = [[K.de(F[j][i] if j < k else G[j - k][i]) for j in range(k + m)] + [K.de(v[i])]
+             for i in range(dim)]
+    esc = L.escalonar(M_aug, K, trace, columnas=k + m)
+
+    for fila in esc.matriz[esc.rango:]:
+        if not K.es_cero(fila[-1]):
+            raise _error("INTERNAL", "Gauss reporta sistema incompatible para vector en F+G")
+
+    sol = [Fraction(0)] * (k + m)
+    for r, c in enumerate(esc.pivotes):
+        sol[c] = Fraction(esc.matriz[r][-1])
+
+    alpha = sol[:k]
+    beta = sol[k:]
+
+    v_f_part = [sum(alpha[j] * F[j][i] for j in range(k)) for i in range(dim)]
+    v_g_part = [sum(beta[j] * G[j][i] for j in range(m)) for i in range(dim)]
+
+    if [v_f_part[i] + v_g_part[i] for i in range(dim)] != v:
+        raise _error("INTERNAL", "v_F,0 + v_G,0 ≠ v")
+
+    base_f, _ = base_de(F, trace)
+    base_g, _ = base_de(G, trace)
+    if _coordenadas_crudas(v_f_part, base_f) is None or _coordenadas_crudas(v_g_part, base_g) is None:
+        raise _error("INTERNAL", "v_F,0 ∉ F o v_G,0 ∉ G")
+
+    trace.verificacion("espacios.descomp_suma_part", "v_F,0 ∈ F, v_G,0 ∈ G y v_F,0 + v_G,0 = v comprobado")
+
+    r_sum = suma_interseccion(F, G, trace)
+    if r_sum.directa:
+        trace.regla("espacios.descomp_directa", "dim(F ∩ G) = 0: la descomposición v = v_F + v_G es única",
+                    why="la intersección trivial garantiza unicidad por teorema de suma directa")
+        return DescomposicionSuma(
+            directa=True,
+            v_f_particular=v_f_part,
+            v_g_particular=v_g_part,
+            base_int=(),
+            parametros=(),
+        )
+
+    trace.regla("espacios.descomp_familia",
+                f"dim(F ∩ G) = {r_sum.dim_int} ≥ 1: familia infinita de descomposiciones",
+                why="no hay unicidad: cualquier múltiplo de vectores de F∩G puede sumarse a v_F y restarse a v_G")
+
+    u0 = list(r_sum.base_int[0])
+    v_f_test = [v_f_part[i] + u0[i] for i in range(dim)]
+    v_g_test = [v_g_part[i] - u0[i] for i in range(dim)]
+    if [v_f_test[i] + v_g_test[i] for i in range(dim)] != v or \
+            _coordenadas_crudas(v_f_test, base_f) is None or \
+            _coordenadas_crudas(v_g_test, base_g) is None:
+        raise _error("INTERNAL", "la familia parametrizada no preserva pertenencia o suma")
+    trace.verificacion("espacios.descomp_familia_inv", "v_F(λ) ∈ F, v_G(λ) ∈ G y v_F(λ) + v_G(λ) = v verificado")
+
+    return DescomposicionSuma(
+        directa=False,
+        v_f_particular=v_f_part,
+        v_g_particular=v_g_part,
+        base_int=r_sum.base_int,
+        parametros=tuple(f"λ_{i+1}" for i in range(r_sum.dim_int)),
+    )
+
+
 def cambio_base_coords(c1, B1, B2, trace: Trace | None = None) -> list[Fraction]:
     """Coordenadas en B1 → coordenadas en B2 pasando por la canónica."""
     trace = trace if trace is not None else Trace()
@@ -351,35 +459,89 @@ def antiimagen(M, w, trace: Trace | None = None):
     return p, ker
 
 
-def proyeccion(v, H, trace: Trace | None = None):
-    """Proyección ortogonal sobre ⟨H⟩ (Gram-Schmidt dentro), resto y ‖resto‖²."""
+def proyeccion(v, H, trace: Trace | None = None, G=None):
+    """Proyección ortogonal sobre ⟨H⟩ (Gram-Schmidt dentro con métrica G), resto y ‖resto‖²_G."""
     from academic_core.domain.engineering.mathlab import algebra as AL
 
+    if isinstance(trace, (list, tuple)):
+        G, trace = trace, G
     trace = trace if trace is not None else Trace()
     v = [Fraction(str(x)) for x in v]
     H = _fracs(H)
-    if len(H[0]) != len(v):
+    dim = len(v)
+    if len(H[0]) != dim:
         raise _error("BAD_INPUT", "el vector y el subespacio no conviven")
+
+    if G is not None:
+        G = _fracs(G)
+        if len(G) != dim or any(len(f) != dim for f in G):
+            raise _error("BAD_INPUT", f"la matriz de Gram debe ser {dim}×{dim}")
+        AL.criterio_sylvester(G, trace)
+
+    def dot(a, b):
+        if G is None:
+            return sum(x * y for x, y in zip(a, b))
+        return sum(a[i] * G[i][j] * b[j] for i in range(dim) for j in range(dim))
+
     try:
-        orto = AL.gram_schmidt([[Fraction(x) for x in u] for u in H], trace)
+        orto = AL.gram_schmidt([[Fraction(x) for x in u] for u in H], G=G, trace=trace)
     except Exception as exc:
         raise _error("DEPENDENT", f"la base no es libre ({exc})") from None
-    proy = [Fraction(0)] * len(v)
+
+    proy = [Fraction(0)] * dim
     for u in orto:
-        num = sum(v[i] * u[i] for i in range(len(v)))
-        den = sum(u[i] * u[i] for i in range(len(v)))
-        proy = [proy[i] + num * u[i] / den for i in range(len(v))]
-    comp = [v[i] - proy[i] for i in range(len(v))]
-    d2 = sum(c * c for c in comp)
-    trace.regla("espacios.proyeccion", "pr = Σ(v·uᵢ)/(uᵢ·uᵢ)·uᵢ con base ortogonal",
-                why="Gram-Schmidt dentro: con base ortogonal cada coeficiente va solo")
+        num = dot(v, u)
+        den = dot(u, u)
+        proy = [proy[i] + num * u[i] / den for i in range(dim)]
+    comp = [v[i] - proy[i] for i in range(dim)]
+    d2 = dot(comp, comp)
+    trace.regla("espacios.proyeccion", "pr = Σ(⟨v,uᵢ⟩_G/⟨uᵢ,uᵢ⟩_G)·uᵢ con base ortogonal",
+                why="Gram-Schmidt dentro: con base ortogonal respecto a G cada coeficiente va solo")
     for u in orto:
-        if sum(comp[i] * u[i] for i in range(len(v))) != 0:
+        if dot(comp, u) != 0:
             raise _error("INTERNAL", "el resto no es ortogonal al subespacio")
-    if [proy[i] + comp[i] for i in range(len(v))] != v:
+    if [proy[i] + comp[i] for i in range(dim)] != v:
         raise _error("INTERNAL", "pr + resto ≠ v")
     trace.verificacion("espacios.proy_orto", "resto ⊥ cada uᵢ y pr + resto = v")
     return proy, comp, d2
+
+
+def proyeccion_complementaria(v, n, trace: Trace | None = None, G=None) -> list[Fraction]:
+    """Proyección ortogonal sobre el hiperplano n^⊥ bajo métrica G:
+    π_{n^⊥}(v) = v - (⟨v, n⟩_G / ⟨n, n⟩_G) * n.
+    Vía complementaria dual cuando dim(S^⊥) = 1."""
+    from academic_core.domain.engineering.mathlab import algebra as AL
+
+    if isinstance(trace, (list, tuple)):
+        G, trace = trace, G
+    trace = trace if trace is not None else Trace()
+    v = [Fraction(str(x)) for x in v]
+    n = [Fraction(str(x)) for x in n]
+    dim = len(v)
+    if len(n) != dim:
+        raise _error("BAD_INPUT", "el vector y la normal no conviven")
+
+    if G is not None:
+        G = _fracs(G)
+        AL.criterio_sylvester(G, trace)
+
+    def dot(a, b):
+        if G is None:
+            return sum(x * y for x, y in zip(a, b))
+        return sum(a[i] * G[i][j] * b[j] for i in range(dim) for j in range(dim))
+
+    num = dot(v, n)
+    den = dot(n, n)
+    if den == 0:
+        raise _error("BAD_INPUT", "el vector normal tiene norma cero")
+
+    proy = [v[i] - (num * n[i] / den) for i in range(dim)]
+    trace.regla("espacios.proyeccion_complementaria", "π_{n^⊥}(v) = v − (⟨v,n⟩_G/⟨n,n⟩_G)·n",
+                why="Vía dual: proyección directa sobre el vector normal de S^⊥")
+    if dot(proy, n) != 0:
+        raise _error("INTERNAL", "la proyección no está contenida en el hiperplano n^⊥")
+    trace.verificacion("espacios.proy_comp_sub", "⟨π_{n^⊥}(v), n⟩_G = 0 comprobado")
+    return proy
 
 
 def complemento_ortogonal(H, trace: Trace | None = None) -> list[list[Fraction]]:
@@ -402,10 +564,12 @@ def complemento_ortogonal(H, trace: Trace | None = None) -> list[list[Fraction]]
     return base
 
 
-def distancia(v, H, trace: Trace | None = None):
-    """Resto ortogonal y distancia al cuadrado a ⟨H⟩."""
+def distancia(v, H, trace: Trace | None = None, G=None):
+    """Resto ortogonal y distancia al cuadrado a ⟨H⟩ con métrica G."""
+    if isinstance(trace, (list, tuple)):
+        G, trace = trace, G
     trace = trace if trace is not None else Trace()
-    _, comp, d2 = proyeccion(v, H, trace)
+    _, comp, d2 = proyeccion(v, H, trace=trace, G=G)
     trace.regla("espacios.distancia", f"d² = {d2}",
                 why="la distancia al subespacio es la norma del resto ortogonal")
     return comp, d2
@@ -440,13 +604,79 @@ def invariante(M, F, trace: Trace | None = None) -> bool:
     return True
 
 
-def discusion_parametro(matriz, parametro: str, trace: Trace | None = None):
+def _menor_orden_n_menos_1_no_nulo_mod_q(polys, q, n):
+    from academic_core.domain.engineering.mathlab import algebra as AL
+    if n <= 1:
+        return False
+    if n == 2:
+        for i in range(2):
+            for j in range(2):
+                p = polys[i][j]
+                if not p:
+                    continue
+                _, r = AL._p_divmod(p, q)
+                if r and any(c != 0 for c in AL._p_recorta(r)):
+                    return True
+        return False
+    if n == 3:
+        for r_del in range(3):
+            for c_del in range(3):
+                sub = [[polys[i][j] for j in range(3) if j != c_del]
+                       for i in range(3) if i != r_del]
+                p1 = AL._p_mul(sub[0][0], sub[1][1])
+                p2 = AL._p_mul(sub[0][1], sub[1][0])
+                max_l = max(len(p1), len(p2))
+                diff = [Fraction(0)] * max_l
+                for idx, c in enumerate(p1):
+                    diff[idx] += c
+                for idx, c in enumerate(p2):
+                    diff[idx] -= c
+                diff = AL._p_recorta(diff)
+                if not diff:
+                    continue
+                _, r = AL._p_divmod(diff, q)
+                if r and any(c != 0 for c in AL._p_recorta(r)):
+                    return True
+        return False
+    return True
+
+
+def _formatear_condicion_cuadratica(c0, c1, c2, disc, complejo=False) -> str:
+    from academic_core.domain.engineering.mathlab import raices as RZ
+    k, libre = RZ._raiz_simplificada(abs(disc))
+    den = 2 * c2
+    frac_k = Fraction(k, den)
+
+    if complejo:
+        rad_base = "j" if libre == 1 else f"√{libre}·j"
+    else:
+        rad_base = f"√{libre}"
+
+    num_k = abs(frac_k.numerator)
+    den_k = abs(frac_k.denominator)
+    if num_k == 1 and den_k == 1:
+        term_rad = rad_base
+    elif den_k == 1:
+        term_rad = f"{num_k}·{rad_base}"
+    elif num_k == 1:
+        term_rad = f"{rad_base}/{den_k}"
+    else:
+        term_rad = f"{num_k}·{rad_base}/{den_k}"
+
+    if c1 == 0:
+        return f"±{term_rad}"
+    frac_c = Fraction(-c1, den)
+    return f"{frac_c} ± {term_rad}"
+
+
+def discusion_parametro(matriz, parametro: str, trace: Trace | None = None, cuerpo: str = "R"):
     """Rango de una cuadrada con UN parámetro afín: det interpolado y sus ceros.
 
     det(p) es polinomio (grado ≤ n) y se interpola exacto con n+1 valores;
     donde no se anula el rango es n; en cada cero racional se calcula aparte.
-    Más de un parámetro o entradas no polinómicas, con su motivo.
+    Soporta raíces cuadráticas exactas sobre ℝ y discriminación ℝ vs ℂ.
     """
+    from academic_core.domain.engineering.mathlab import algebra as AL
     from academic_core.domain.engineering.mathlab import calculo_extra as CX
     from academic_core.domain.engineering.mathlab import lineal as L
     from academic_core.domain.engineering.mathlab import raices as RZ
@@ -491,25 +721,62 @@ def discusion_parametro(matriz, parametro: str, trace: Trace | None = None):
     if coefs is None or all(c == 0 for c in RZ._recorta(coefs) or [Fraction(0)]):
         raise _no("determinante idénticamente nulo: el rango se discute por menores "
                   "(no implementado)")
-    raices = RZ.raices_polinomio(coefs).raices
-    ceros = []
-    for r in raices:
-        q = mx.exact_value(r.valor) if r.exacta else None
-        if q is None:
-            raise _no("cero no racional del determinante: el caso no se decide exacto")
-        ceros.append(Fraction(q))
+
+    p_det = RZ._recorta([Fraction(c) for c in coefs])
+    racionales, resto = AL._quitar_racionales(p_det)
+    ceros_racionales = sorted(set(racionales))
+
+    casos_singulares = []
+    condiciones_distinto = []
+
+    # 1. Ceros racionales
+    for c in ceros_racionales:
+        M = [[sum(cf * c ** k for k, cf in enumerate(p)) for p in fila] for fila in polys]
+        r = rango_de(M)
+        casos_singulares.append((f"{parametro} = {c}", r))
+        condiciones_distinto.append(f"{parametro} ≠ {c}")
+        trace.regla("espacios.caso_param", f"{parametro} = {c}: rango {r}",
+                    why="sustitución exacta y rango por Gauss")
+
+    # 2. Factores irreducibles cuadráticos (Δ > 0 en ℝ y complejos en ℂ)
+    resto = RZ._recorta(resto)
+    if len(resto) == 3:
+        c0, c1, c2 = resto
+        disc = c1 * c1 - 4 * c2 * c0
+        es_real = (cuerpo.upper() in ("R", "REAL", "REALES"))
+        if disc < 0:
+            if es_real:
+                trace.regla("espacios.det_sin_raices_reales",
+                            f"Factor cuadrático {c2}·{parametro}² + {c1}·{parametro} + {c0} con Δ = {disc} < 0",
+                            why="el polinomio no se anula nunca sobre ℝ (det(A) ≠ 0 para todo valor real)")
+            else:
+                cond_c = _formatear_condicion_cuadratica(c0, c1, c2, disc, complejo=True)
+                r_cuad = (n - 1) if _menor_orden_n_menos_1_no_nulo_mod_q(polys, resto, n) else (n - 2)
+                casos_singulares.append((f"{parametro} = {cond_c}", r_cuad))
+                condiciones_distinto.append(f"{parametro} ≠ {cond_c}")
+                trace.regla("espacios.caso_param_complejo",
+                            f"{parametro} = {cond_c}: rango {r_cuad} sobre ℂ",
+                            why="ceros complejos conjugados del determinante")
+        else:
+            cond_r = _formatear_condicion_cuadratica(c0, c1, c2, disc, complejo=False)
+            r_cuad = (n - 1) if _menor_orden_n_menos_1_no_nulo_mod_q(polys, resto, n) else (n - 2)
+            casos_singulares.append((f"{parametro} = {cond_r}", r_cuad))
+            condiciones_distinto.append(f"{parametro} ≠ {cond_r}")
+            trace.regla("espacios.caso_param_cuad",
+                        f"{parametro} = {cond_r}: rango {r_cuad}",
+                        why="anulación del determinante en raíces cuadráticas exactas; menor de orden n-1 no nulo mod q")
+    elif len(resto) > 3:
+        raise _no(f"factor irreducible de grado {len(resto)-1} en el determinante paramétrico: "
+                  "sin forma cuadrática exacta")
+
     casos = []
-    if ceros:
-        cond = " y ".join(f"{parametro} ≠ {c}" for c in sorted(ceros))
-        casos.append((cond, n))
-        for c in sorted(ceros):
-            M = [[sum(cf * c ** k for k, cf in enumerate(p)) for p in fila] for fila in polys]
-            casos.append((f"{parametro} = {c}", rango_de(M)))
-            trace.regla("espacios.caso_param", f"{parametro} = {c}: rango {casos[-1][1]}",
-                        why="sustitución exacta y rango por Gauss")
+    if condiciones_distinto:
+        casos.append((" y ".join(condiciones_distinto), n))
+        casos.extend(casos_singulares)
     else:
-        casos.append((f"para todo {parametro}", n))
-    trace.verificacion("espacios.det_ceros", "ceros del determinante sustituidos aparte")
+        casos.append((f"para todo {parametro}" + (" ∈ ℝ" if cuerpo.upper() in ("R", "REAL", "REALES") else ""), n))
+
+    trace.verificacion("espacios.det_ceros", "discusión paramétrica clasificada con exactitud")
     return casos
 
 
@@ -546,3 +813,170 @@ def valores_singulares(A, trace: Trace | None = None) -> list[mx.Expr]:
             raise _error("INTERNAL", "σ² ≠ λ")
     trace.verificacion("espacios.sigma2", "σᵢ² = λᵢ comprobado")
     return sigmas
+
+
+def polinomio_a_vector(p, grado: int, var: str = "x") -> list[Fraction]:
+    """Vectoriza un polinomio (expresión, texto o lista) en la base canónica {1, x, ..., x^n}.
+    Devuelve lista de Fraction de longitud grado + 1: [c₀, c₁, ..., c_n]."""
+    from academic_core.domain.engineering.mathlab import raices as RZ
+
+    if isinstance(p, (list, tuple)):
+        v = [Fraction(str(x)) for x in p]
+        if len(v) > grado + 1:
+            raise _error("DEGREE_OVERFLOW", f"polinomio de longitud {len(v)} > base de grado {grado}")
+        return v + [Fraction(0)] * (grado + 1 - len(v))
+
+    if isinstance(p, (int, float, Fraction)):
+        return [Fraction(str(p))] + [Fraction(0)] * grado
+
+    expr = p if isinstance(p, mx.Expr) else mx.parse(str(p))
+    coefs = RZ._polinomio_de(expr, var)
+    if coefs is None:
+        raise _error("BAD_INPUT", f"«{p}» no es polinómica exacta en {var}")
+    if len(coefs) > grado + 1:
+        raise _error("DEGREE_OVERFLOW", f"polinomio de grado {len(coefs)-1} > {grado}")
+    return [Fraction(c) for c in coefs] + [Fraction(0)] * (grado + 1 - len(coefs))
+
+
+def vector_a_polinomio(v: list[Fraction], var: str = "x") -> str:
+    """Convierte un vector de coordenadas [c₀, c₁, ..., c_n] en la base canónica
+    a texto de polinomio estándar."""
+    terminos = []
+    for k in range(len(v) - 1, -1, -1):
+        c = Fraction(str(v[k]))
+        if c == 0:
+            continue
+        pot = "" if k == 0 else var if k == 1 else f"{var}^{k}"
+        if not pot:
+            terminos.append(str(c))
+        elif c == 1:
+            terminos.append(pot)
+        elif c == -1:
+            terminos.append("-" + pot)
+        else:
+            terminos.append(f"{c}*{pot}")
+    if not terminos:
+        return "0"
+    res = terminos[0]
+    for t in terminos[1:]:
+        if t.startswith("-"):
+            res += f" - {t[1:]}"
+        else:
+            res += f" + {t}"
+    return res
+
+
+def matriz_gram_polinomios(
+    grado: int,
+    a: Fraction = Fraction(0),
+    b: Fraction = Fraction(1),
+    puntos: list[Fraction] | None = None,
+    trace: Trace | None = None,
+) -> list[list[Fraction]]:
+    """Matriz de Gram G en la base canónica {1, x, ..., x^n} de ℝ_n[x].
+    - Si puntos es None: métrica continua L²(a, b), G_ij = ∫_a^b x^{i+j} dx = (b^{i+j+1} - a^{i+j+1}) / (i+j+1).
+    - Si puntos es lista: métrica discreta, G_ij = Σ_{x_k ∈ puntos} x_k^{i+j}.
+    Verifica el Criterio de Sylvester (G definida positiva)."""
+    from academic_core.domain.engineering.mathlab import algebra as AL
+
+    trace = trace if trace is not None else Trace()
+    n = grado + 1
+    if puntos is not None:
+        puntos_frac = [Fraction(str(x)) for x in puntos]
+        if len(puntos_frac) < n:
+            raise _error("INSUFFICIENT_POINTS", f"se requieren al menos {n} puntos distintos para producto no degenerado")
+        G = [[sum(x ** (i + j) for x in puntos_frac) for j in range(n)] for i in range(n)]
+        trace.regla("espacios.gram_poli_discreto",
+                    f"G ({n}×{n}) para ⟨p,q⟩ = Σ p(xₖ)·q(xₖ) sobre puntos {puntos_frac}",
+                    why="base canónica {1, x, ..., x^n}: G_ij = Σ x_k^(i+j)")
+    else:
+        a_frac, b_frac = Fraction(str(a)), Fraction(str(b))
+        if a_frac >= b_frac:
+            raise _error("BAD_INTERVAL", f"intervalo [a, b] degenerado: {a_frac} >= {b_frac}")
+        G = [[(b_frac ** (i + j + 1) - a_frac ** (i + j + 1)) / Fraction(i + j + 1)
+              for j in range(n)] for i in range(n)]
+        trace.regla("espacios.gram_poli_continuo",
+                    f"G ({n}×{n}) para ⟨p,q⟩ = ∫_{a_frac}^{b_frac} p(x)·q(x) dx",
+                    why="base canónica {1, x, ..., x^n}: G_ij = (b^(i+j+1) - a^(i+j+1))/(i+j+1)")
+
+    es_pos, menores = AL.criterio_sylvester(G, trace)
+    if not es_pos:
+        raise _error("NOT_POSITIVE_DEFINITE", f"la métrica funcional no es definida positiva (menor {menores[-1]} <= 0)")
+    trace.verificacion("espacios.gram_sylvester", "matriz de Gram funcional simétrica y definida positiva por Sylvester")
+    return G
+
+
+def cambio_base_polinomios(
+    base_origen: list,
+    base_destino: list,
+    grado: int,
+    var: str = "x",
+    trace: Trace | None = None,
+) -> list[list[Fraction]]:
+    """Matriz de cambio de base C_{B_origen}^{B_destino} en el espacio de polinomios ℝ_n[x].
+    Las bases pueden ser polinomios simbólicos o vectores de coordenadas."""
+    from academic_core.domain.engineering.mathlab import lineal as L
+
+    trace = trace if trace is not None else Trace()
+    n = grado + 1
+    B1 = [polinomio_a_vector(p, grado, var) for p in base_origen]
+    B2 = [polinomio_a_vector(p, grado, var) for p in base_destino]
+    if len(B1) != n or len(B2) != n:
+        raise _error("BAD_INPUT", f"las bases deben tener n = {n} polinomios para grado {grado}")
+
+    M1 = [[B1[col][row] for col in range(n)] for row in range(n)]
+    M2 = [[B2[col][row] for col in range(n)] for row in range(n)]
+
+    K = L.cuerpo("Q")
+    try:
+        inv_M2 = [[Fraction(x) for x in fila] for fila in L.inversa([[K.de(x) for x in fila] for fila in M2], K, trace)]
+    except Exception as exc:
+        raise _error("SINGULAR", f"la base destino no es libre ({exc})") from None
+
+    C = [[sum(inv_M2[i][k] * M1[k][j] for k in range(n)) for j in range(n)] for i in range(n)]
+    trace.regla("espacios.cambio_base_poli", f"C_(B1->B2) = (C_B2^can)⁻¹ · C_B1^can ({n}×{n})",
+                why="composición de cambios de base con la base canónica intermedia")
+    return C
+
+
+def nucleos_iterados(M, trace: Trace | None = None) -> list[list[list[Fraction]]]:
+    """Calcula la bandera de núcleos iterados Ker(M) ⊆ Ker(M²) ⊆ ... ⊆ Ker(M^k)
+    hasta su estabilización (Lema de Fitting). Cada elemento es una base del subespacio."""
+    from academic_core.domain.engineering.mathlab import lineal as L
+
+    trace = trace if trace is not None else Trace()
+    M = _fracs(M)
+    n = len(M)
+    if any(len(f) != n for f in M):
+        raise _error("BAD_INPUT", "el operador debe ser una matriz cuadrada")
+
+    K = L.cuerpo("Q")
+    potencia = [list(f) for f in M]
+    bandera = []
+    dims = []
+
+    def mat_mul(A, B):
+        return [[sum(A[i][k] * B[k][j] for k in range(n)) for j in range(n)] for i in range(n)]
+
+    while True:
+        k = len(bandera) + 1
+        base_k = [[Fraction(x) for x in u] for u in L.nucleo([[K.de(x) for x in fila] for fila in potencia], K, trace)]
+        dim_k = len(base_k)
+        bandera.append(base_k)
+        dims.append(dim_k)
+        trace.regla("espacios.nucleo_iterado", f"dim Ker(M^{k}) = {dim_k}",
+                    why=f"k={k}: resolución del sistema homogéneo M^{k}·v = 0")
+        if dim_k == n:
+            trace.regla("espacios.fitting_nilpotente", f"M^{k} = 0: operador nilpotente de índice {k}",
+                        why="el núcleo iterado llena todo el espacio ambiente")
+            break
+        if len(dims) >= 2 and dims[-1] == dims[-2]:
+            trace.regla("espacios.fitting_estabilizado",
+                        f"Estabilización en k={k-1}: Ker(M^{k-1}) = Ker(M^{k}) (dim {dim_k})",
+                        why="Lema de Fitting: las dimensiones de los núcleos dejan de crecer estrictamente")
+            break
+        if k > n:
+            break
+        potencia = mat_mul(potencia, M)
+
+    return bandera

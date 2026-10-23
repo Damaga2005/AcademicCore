@@ -146,4 +146,3 @@ def cycle_basis(edges: list[tuple[str, str]]) -> list[list[tuple[int, int]]]:
         steps.append((eid, oriented(eid, b, a)))  # close b -> a through the chord
         cycles.append(steps)
     return cycles
-    return cycles

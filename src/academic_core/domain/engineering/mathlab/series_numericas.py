@@ -1088,6 +1088,9 @@ def _catalogo(T: "Termino", n0: int, trace: Trace) -> mx.Expr | None:
 def suma(T: Termino, n0: int = 1, trace: Trace | None = None) -> mx.Expr:
     trace = trace if trace is not None else Trace()
     if T.factoriales:
+        v_amp = suma_ampliada(T, n0, trace)
+        if v_amp is not None:
+            return v_amp
         raise _no("suma con factoriales: sin forma cerrada en este motor (se da la suma "
                   "numérica con su cota)")
     var = T.var
@@ -1114,7 +1117,14 @@ def suma(T: Termino, n0: int = 1, trace: Trace | None = None) -> mx.Expr:
         trace.regla("suma.geometrica", f"razón r = {mx.text(razon)}, primer término "
                                        f"{mx.text(primero)}: Σ = a/(1 − r) = {mx.text(s)}")
         return s
-    return _telescopica(T.expr, var, n0, trace)
+    try:
+        return _telescopica(T.expr, var, n0, trace)
+    except UnsupportedError:
+        v_amp = suma_ampliada(T, n0, trace)
+        if v_amp is not None:
+            return v_amp
+        raise
+
 
 
 def _telescopica(a: mx.Expr, var: str, n0: int, trace: Trace) -> mx.Expr:
@@ -1396,10 +1406,29 @@ def _todos(e):
             yield from _todos(a)
 
 
+def _quita_factor_geometrico(e: mx.Expr, base: Fraction, var: str) -> mx.Expr:
+    """Elimina el factor base^n de la expresión reemplazándolo por 1."""
+    if isinstance(e, mx.Pow) and e.exponent == mx.Sym(var):
+        b = mx.exact_value(e.base)
+        if b == base:
+            return mx.Num(Fraction(1))
+    if isinstance(e, mx.Mul):
+        return mx.Mul(_quita_factor_geometrico(e.left, base, var), _quita_factor_geometrico(e.right, base, var))
+    if isinstance(e, mx.Div):
+        return mx.Div(_quita_factor_geometrico(e.left, base, var), _quita_factor_geometrico(e.right, base, var))
+    if isinstance(e, mx.Add):
+        return mx.Add(_quita_factor_geometrico(e.left, base, var), _quita_factor_geometrico(e.right, base, var))
+    if isinstance(e, mx.Sub):
+        return mx.Sub(_quita_factor_geometrico(e.left, base, var), _quita_factor_geometrico(e.right, base, var))
+    if isinstance(e, mx.Neg):
+        return mx.Neg(_quita_factor_geometrico(e.arg, base, var))
+    return e
+
+
 def _como_potencias_en_1(T: Termino, n0: int, trace: Trace) -> mx.Expr | None:
-    """Σ aₙ = f(1) con f(x) = Σ aₙ·xⁿ cuando f es una serie de Taylor reconocida
-    (Σ1/n! = e, Σ(−1)ⁿ/(2n+1)! = sen 1…). Solo si la serie numérica converge
-    (teorema de Abel): con divergencia f(1) sería un valor falso."""
+    """Σ aₙ = f(x₀) con f(x) = Σ cₙ·xⁿ cuando f es una serie de Taylor reconocida
+    (Σ1/n! = e, Σ(−1)ⁿ/(2n+1)! = sen 1, Σ1/(n·5ⁿ) = −ln(4/5)...).
+    Solo si la serie numérica converge (teorema de Abel)."""
     x = "x" if "x" not in mx.variables(T.expr) else "ξ"
     try:
         if not convergencia(T, n0, Trace()).converge:
@@ -1407,17 +1436,43 @@ def _como_potencias_en_1(T: Termino, n0: int, trace: Trace) -> mx.Expr | None:
     except (UnsupportedError, ValidationError):
         return None
     n = mx.Sym(T.var)
-    # en x = 1 da igual xⁿ, x²ⁿ o x²ⁿ⁺¹; cada una casa con familias distintas (sen, cos…)
-    # y un factor bⁿ (2ⁿ/n!) se absorbe evaluando en x = b en vez de en 1
     base_b = _base_geometrica(T)
-    intentos = [(mx.Pow(mx.Sym(x), e), Fraction(1)) for e in (
-        n, mx.Mul(mx.Num(Fraction(2)), n), mx.Add(mx.Mul(mx.Num(Fraction(2)), n), mx.Num(Fraction(1))))]
+    puntos = [Fraction(1)]
     if base_b is not None:
-        intentos.append((mx.Pow(mx.Sym(x), n), base_b))
-    f = v = None
+        puntos.extend([base_b, Fraction(1, base_b)])
+        if -base_b != base_b:
+            puntos.extend([-base_b, -Fraction(1, base_b)])
+
+    # Si hay cociente límite racional no nulo con |r| < 1
+    try:
+        lim = LM.limite(cociente(T), T.var, "oo")
+        r_lim = mx.exact_value(lim.expr) if lim.expr is not None else None
+        if isinstance(r_lim, Fraction) and r_lim != 0 and abs(r_lim) < 1 and r_lim not in puntos:
+            puntos.append(r_lim)
+            if -r_lim not in puntos:
+                puntos.append(-r_lim)
+    except Exception:
+        pass
+
+    intentos = []
+    for punto in puntos:
+        for p_exp in (
+            n,
+            mx.Mul(mx.Num(Fraction(2)), n),
+            mx.Add(mx.Mul(mx.Num(Fraction(2)), n), mx.Num(Fraction(1))),
+        ):
+            intentos.append((mx.Pow(mx.Sym(x), p_exp), punto))
+
+    f = v = punto_exito = None
     for potencia, punto in intentos:
-        expr = T.expr if punto == 1 else LM._limpio(
-            mx.Div(T.expr, mx.Pow(mx.Num(punto), n)))
+        if punto == 1:
+            expr = T.expr
+        elif punto.numerator == 1:
+            expr = LM._limpio(_quita_factor_geometrico(T.expr, Fraction(1, punto), T.var))
+        elif punto.denominator == 1:
+            expr = LM._limpio(_quita_factor_geometrico(T.expr, punto, T.var))
+        else:
+            expr = LM._limpio(mx.Div(T.expr, mx.Pow(mx.Num(punto), n)))
         Tx = Termino(mx.Mul(expr, potencia), T.factoriales, T.var)
         t = Trace()
         try:
@@ -1427,15 +1482,16 @@ def _como_potencias_en_1(T: Termino, n0: int, trace: Trace) -> mx.Expr | None:
             f = v = None
             continue
         if mx.valor_real(v, {}) is not None:
+            punto_exito = punto
             break
         f = v = None
     if v is None:
         return None
     trace.steps.extend(t.steps)
-    trace.regla("suma.abel", f"Σ aₙ·xⁿ = {mx.text(f)}; en x = 1: Σ aₙ = {mx.pretty(v)}",
-                why="la serie numérica es la de potencias en x = 1 y converge allí, así "
-                    "que por el teorema de Abel su suma es el valor de la función")
+    trace.regla("suma.abel", f"Σ aₙ·xⁿ = {mx.text(f)}; en x = {punto_exito}: Σ aₙ = {mx.pretty(v)}",
+                why=f"la serie numérica es la de potencias evaluada en x = {punto_exito} dentro de su intervalo de convergencia")
     return v
+
 
 
 def suma_ampliada(T: Termino, n0: int, trace: Trace) -> mx.Expr | None:

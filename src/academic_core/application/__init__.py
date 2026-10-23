@@ -15,6 +15,11 @@ from academic_core.application.services import (
     AcademicService, ApplicationError, GradingService, ResultsService,
     ScheduleService,
 )
+from academic_core.application.signals_service import (
+    RadarEchoReport,
+    SignalAnalysisReport,
+    SignalsService,
+)
 
 __all__ = ["AcademicService", "ApplicationError", "GradingService", "ScheduleService",
            "Hit", "SearchService", "SimpleSearchService", "norm",
@@ -23,4 +28,6 @@ __all__ = ["AcademicService", "ApplicationError", "GradingService", "ScheduleSer
            "AcademicIO", "ImportError_", "AcademicApp", "AcademicQueries",
            "DeadlineView", "ResultsService",
            "AuthoringService", "SaveReport", "canonical_json", "extract_text",
-           "EngineeringService", "AssessmentService", "item_from_formula"]
+           "EngineeringService", "AssessmentService", "item_from_formula",
+           "SignalsService", "SignalAnalysisReport", "RadarEchoReport"]
+

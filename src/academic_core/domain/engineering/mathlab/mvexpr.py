@@ -74,7 +74,7 @@ MAX_CALL_ARGS = 4
 MAX_ROOT_DEGREE = 64
 
 #: constants recognised as names: pi/e/i (§5.1 exact numbers)
-CONSTANTS = ("pi", "e", "i")
+CONSTANTS = ("pi", "e", "i", "gamma")
 
 #: canonical function names -> (accepted spellings, arity or None for variadic)
 _FUNCTIONS: dict[str, tuple[tuple[str, ...], int | None]] = {
@@ -119,8 +119,6 @@ _FUNCTIONS: dict[str, tuple[tuple[str, ...], int | None]] = {
     "Si": (("Si",), 1),
     "Ci": (("Ci",), 1),
     "Ei": (("Ei",), 1),
-    # coeficientes de series cerradas (Σ ... /(2k+1)!): Γ(z + 1) en lo numérico
-    "factorial": (("factorial",), 1),
     "FresnelS": (("FresnelS", "fresnels"), 1),
     "FresnelC": (("FresnelC", "fresnelc"), 1),
     # ML-8: escalón y delta (la delta no tiene valor numérico: ninguna comprobación
@@ -542,6 +540,8 @@ class _Parser:
             return PI
         if name in ("e", "i"):
             return Const(name)
+        if name in ("gamma", "euler_gamma") and not self.at_op("("):
+            return Const("gamma")
         if name in _SPELLING_TO_NAME:
             return self._call(_SPELLING_TO_NAME[name], self._args(tok, depth), depth)
         if self.at_op("("):
@@ -705,7 +705,7 @@ STATEMENTS = ("integral", "int", "limite", "limit", "suma", "sum", "derivada", "
 
 _SUPER = {"⁰": "0", "¹": "1", "²": "2", "³": "3", "⁴": "4", "⁵": "5", "⁶": "6",
           "⁷": "7", "⁸": "8", "⁹": "9", "⁻": "-"}
-_SIMBOLOS = {"π": "pi", "·": "*", "⋅": "*", "×": "*", "÷": "/", "−": "-", "–": "-",
+_SIMBOLOS = {"π": "pi", "γ": "gamma", "·": "*", "⋅": "*", "×": "*", "÷": "/", "−": "-", "–": "-",
              "∞": "oo", "\u00a0": " ", "ℯ": "e"}
 
 
@@ -1220,6 +1220,7 @@ def _raiz_real(e: "RealRoot") -> float:
 # ---------------------------------------------------------------------------
 
 _CONST_NUMERIC = {"pi": complex(math.pi), "e": complex(math.e), "i": complex(0, 1),
+                  "gamma": complex(0.57721566490153286060651209),
                   # solo como límite superior de una suma: ``suma(f, k, 0, oo)``
                   "oo": complex(math.inf)}
 
@@ -1400,7 +1401,6 @@ _FN_NUMERIC = {
     "Wm1": lambda z: complex(_lambert(_real(z), -1)),
     "erf": lambda z: complex(math.erf(_real(z))),
     "gamma": lambda z: complex(_gamma(_real(z))),
-    "factorial": lambda z: complex(_gamma(_real(z) + 1)),
     "erfi": lambda z: complex(_erfi(_real(z))),
     "Si": lambda z: complex(_si(_real(z))),
     "Ci": lambda z: complex(_ci(_real(z))),
@@ -1733,7 +1733,7 @@ def _print(e: Expr, power: str, style: str) -> str:
         return e.name
     if isinstance(e, Const):
         if style == "pretty":
-            return {"pi": "π", "e": "e", "i": "i", "oo": "∞"}[e.name]
+            return {"pi": "π", "e": "e", "i": "i", "gamma": "γ", "oo": "∞"}.get(e.name, e.name)
         return e.name
     if isinstance(e, Neg):
         if style == "latex":

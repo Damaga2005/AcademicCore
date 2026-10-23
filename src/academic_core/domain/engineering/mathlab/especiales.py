@@ -17,7 +17,6 @@ Implementación analítica exacta con fórmulas de recurrencia y Rodrigues:
 
 from __future__ import annotations
 
-import cmath
 import math
 from dataclasses import dataclass
 from fractions import Fraction
@@ -27,7 +26,7 @@ from academic_core.domain.engineering.mathlab import limite as LM
 from academic_core.domain.engineering.mathlab import mvexpr as mx
 from academic_core.domain.engineering.mathlab import verify as V
 from academic_core.domain.engineering.mathlab.trace import Trace
-from academic_core.errors import UnsupportedError, ValidationError
+from academic_core.errors import ValidationError
 
 
 def _error(codigo: str, mensaje: str) -> ValidationError:
@@ -147,7 +146,6 @@ def armonico_esferico(l: int, m: int, theta: str = "theta", phi: str = "phi",
         fase = mx.Call("exp", (mx.Mul(mx.Const("i"), mx.Mul(mx.Num(Fraction(m)), mx.Sym(phi))),))
 
     signo = -1 if (m > 0 and m % 2 == 1) else 1  # Condon-Shortley phase
-    coef_expr = mx.Mul(mx.Num(Fraction(round(signo * factor_num * 10000), 10000)), mx.Const("pi_norm"))
     y_expr = LM._limpio(mx.Mul(mx.Num(Fraction(round(signo * factor_num * 10000), 10000)), mx.Mul(p_cos, fase)))
 
     # Verificación de valor propio: ∇² Y = -l(l+1) Y

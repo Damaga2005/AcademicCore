@@ -1,0 +1,3 @@
+# Instructions for GitHub Copilot
+
+Before making changes in this repository, read and follow the repository-wide rules in [`/AGENTS.md`](../AGENTS.md). In particular, do not equate passing example tests with exhaustive coverage or general correctness. Scope claims to observed evidence, enumerate modes and edge cases, use independent verification where appropriate, keep coverage gates honest, and disclose every unverified area.

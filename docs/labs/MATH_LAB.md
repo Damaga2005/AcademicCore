@@ -889,6 +889,28 @@ enlace al banco D6 y a la maestría (§7).
 la certificación, la auditoría de pasos y la de robustez dentro de la suite: si
 el motor se rompe, la batería lo nota.
 
+## Capacidad implementada — auditoría de tablas (2026-10-17)
+
+Revisión fila a fila de §4, §8.2 y §14–15 frente al código. Lo que faltaba:
+
+| Qué | Operación y `calculo` | Segundo camino |
+|---|---|---|
+| Curva como intersección de dos superficies: recta tangente, plano normal, regularidad | `vectorial`, `tangente_curva` con `curva: {F, G}` y `punto` | T·∇F = T·∇G = 0; rango de la jacobiana |
+| Competición de exponenciales | `probabilidad`, `competicion_exponencial` | integral numérica de P(gana i) |
+| Estimador lineal óptimo (LMMSE) | `probabilidad`, `lmmse` | principio de ortogonalidad exacto |
+| E[X \| Y = y] continua | `probabilidad`, `esperanza_condicional` | cuadratura de Simpson |
+| Descomposición w = v_F + v_G y su unicidad | `espacios`, `descomposicion` | v_F + v_G = w; pertenencia |
+| Subespacios sobre ℂ (suma e intersección) | `espacios`, `suma_interseccion` con `cuerpo: "C"` | Grassmann; rango con cada vector |
+| Gram-Schmidt con un producto escalar dado | `espacios`, `gram_schmidt_producto` | ⟨uᵢ, uⱼ⟩_G = 0; Sylvester |
+| Producto escalar con parámetro | `espacios`, `producto_escalar` | autovalores positivos en cada tramo |
+| SVD exacta con U y V | `algebra`, `svd` | U·Σ·Vᵀ = A, UᵀU = VᵀV = I |
+| Triángulos (seno, coseno, caso ambiguo) | `triangulo` | 180°, seno, coseno, Herón |
+| Regla de tres, variación y porcentajes encadenados | `porcentajes` | proporción; paso a paso |
+| Impuestos por tramos marginales | `impuestos` | cuota acumulada |
+| Transformaciones de gráficas | `transformacion_grafica` | puntos de f llevados a g |
+| Capas de redes: salida de convolución, parámetros, Batch Norm, dropout | `aprende`: `convolucion_salida`, `parametros`, `batch_norm`, `dropout` | conteo de posiciones; momentos; máscaras sembradas |
+| Complejidad asintótica (o, Θ, ω) y orden de crecimiento | `discreta`, `complejidad` | cociente numérico |
+
 ## 5. El motor matemático
 
 ### 5.1 Expresiones y exactitud
@@ -2453,11 +2475,18 @@ Tres decisiones que hubo que tomar porque el enunciado no las dice:
   pequeña: no tiene ninguna, y un número ahí sería una altura muestreada que no
   significa nada.
 
-**Lo que T-23 no hace, y por qué.** Solo se declaran asíntotas verticales: las
-horizontales y oblicuas necesitan el límite en el infinito y no hay motor de
-límites, y muestrear en un `x` grande no es un límite. `sen(x) + cos(x)` es un
-senoide pero solo tras un desplazamiento de fase que habría que buscar, y se
-declina en vez de contestarse a medias.
+**Asíntotas (actualizado 2026-10-17).** Se declaran las verticales, las
+horizontales y las oblicuas. Las horizontales y oblicuas salen del motor de
+límites (`limites.asintotas_de_horizonte_y_oblicua`), que calcula el orden de
+crecimiento por aritmética y nunca muestrea: `3·sen(2x)/x` tiene `y = 0` y una
+función cuyo orden no se establece no recibe asíntota. Las verticales salen del
+dominio y se confirman por crecimiento; un punto guardado como expresión
+(`x = 3` de `1/(x − 3)`) se sondeaba en `x = 0` y la asíntota se perdía, ya
+corregido. Un hueco evitable (`(x − 1)/(x² − 1)` en `x = 1`) no es asíntota.
+
+**Lo que T-23 no hace, y por qué.** `sen(x) + cos(x)` es un senoide pero solo
+tras un desplazamiento de fase que habría que buscar, y se declina en vez de
+contestarse a medias.
 
 **Tres huecos que encontró el verificador de T-23 en módulos anteriores, y los
 tres cerrados.** Ya no son huecos; quedan aquí porque el criterio con el que se

@@ -126,9 +126,32 @@ def _discreta(peticion: C.Peticion) -> C.Resultado:
                    "cambio voraz frente a PD", vero)
     if calculo == "tiempo_real":
         r = D.tiempo_real(e.get("tareas", []), trace)
-        return _ok(peticion, trace,
-                   f"U = {r['U']:.4g}; planificable: {r['planificable']}",
-                   "tiempo real", f"RTA = {r['rta']}")
+        g = None
+        if r["gantt"]:
+            # una fila por tarea (altura i + 1) ocupada en sus tramos de ejecución
+            series = []
+            for i in sorted({t for t, _, _ in r["gantt"]}):
+                xs, ys, cortes = [], [], []
+                for t, a, b in r["gantt"]:
+                    if t == i:
+                        cortes.append(len(xs))     # cada tramo, un trazo aparte
+                        xs += [float(a), float(b)]
+                        ys += [float(i + 1)] * 2
+                series.append(C.Serie(f"τ{i + 1}", tuple(xs), tuple(ys), tuple(cortes[1:])))
+            g = _grafica(series, "t", "tarea", "diagrama de Gantt sobre el hiperperiodo")
+        exacto = f"U = {r['U']:.4g}; planificable: {r['planificable']}"
+        if r["gantt"]:
+            exacto += "; Gantt: " + ", ".join(f"τ{i + 1} [{a}, {b})" for i, a, b in r["gantt"])
+        return _ok(peticion, trace, exacto, "tiempo real", f"RTA = {r['rta']}", grafica=g)
+    if calculo == "complejidad":
+        # {"calculo": "complejidad", "f": "n*ln(n)", "g": "n^2"} o {"funciones": [...]}
+        if "funciones" in e:
+            cls = D.ordena_crecimiento([str(f) for f in e["funciones"]], str(e.get("var", "n")),
+                                       trace)
+            return _ok(peticion, trace, " ≺ ".join(" ~ ".join(c) for c in cls),
+                       "orden por límites de cocientes", "comprobado numéricamente")
+        r = D.compara_crecimiento(str(e["f"]), str(e["g"]), str(e.get("var", "n")), trace)
+        return _ok(peticion, trace, r["relacion"], "límite del cociente", f"L = {r['limite']}")
     raise C.error("BAD_INPUT", f"cálculo desconocido: {calculo}")
 
 
@@ -182,8 +205,16 @@ def _codigos(peticion: C.Peticion) -> C.Resultado:
         r = K.codigo_lineal(e.get("G", [[1, 0, 0, 1, 1, 0, 1]]), trace)
         return _ok(peticion, trace,
                    f"[{r['n']},{r['k']},{r['d']}] detecta {r['detecta']} "
-                   f"corrige {r['corrige']}",
+                   f"corrige {r['corrige']}; Singleton d ≤ {r['singleton']}"
+                   f"{' (MDS)' if r['mds'] else ''}"
+                   f"{'; perfecto (Hamming)' if r['perfecto'] else ''}",
                    "código lineal", f"G·Hᵀ = 0; {2 ** r['k']} palabras")
+    if calculo == "cotas":
+        r = K.cotas_codigo(e.get("n", 7), e.get("k", 4), e.get("d", 3), trace)
+        return _ok(peticion, trace,
+                   f"Singleton d ≤ {r['singleton']}{' (MDS)' if r['mds'] else ''}; "
+                   f"Hamming {'perfecto' if r['perfecto'] else 'no perfecto'}",
+                   "cotas de Singleton y Hamming", f"esfera de radio t: {r['esfera']}")
     if calculo == "sindrome":
         r = K.sindrome(e.get("H", []), e.get("r", []), trace)
         if r["corrige"] is None:
@@ -234,6 +265,12 @@ def _codigos(peticion: C.Peticion) -> C.Resultado:
         return _ok(peticion, trace, f"k = {r['k']} ({r['clases']} clases)",
                    "k-anonimato", f"k = {r['k']}",
                    avisos=(K.AVISO_PEDAGOGICO,))
+    if calculo == "microagregacion":
+        r = K.microagregacion(e.get("registros", []), e.get("k", 3), trace)
+        return _ok(peticion, trace,
+                   f"{len(r['grupos'])} grupos {r['grupos']}; pérdida SSE/SST = {r['perdida']}",
+                   "microagregación MDAV", "≥ k por grupo; media global intacta",
+                   avisos=(r["aviso"],))
     if calculo == "dp":
         r = K.dp_laplace(e.get("datos", [1, 2, 3]), e.get("sensibilidad", 1),
                          e.get("epsilon", 1), int(e.get("semilla", 1)), trace)

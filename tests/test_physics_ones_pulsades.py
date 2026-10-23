@@ -15,6 +15,7 @@ Cubre:
 """
 
 import math
+import pytest
 
 from academic_core.domain.engineering.physics.calculadoras import calcular
 
@@ -286,3 +287,23 @@ def test_problema_1_1_12_triangulacio_aeronau_radar():
     # Solución oficial: H_A = 252.017 m ~ 252.0 m, L_A = 184.5 m
     assert math.isclose(v["H_avio_m"], 252.017, rel_tol=1e-2)
     assert math.isclose(v["L_distancia_horitzontal_m"], 184.5, rel_tol=1e-2)
+
+
+def test_triangulacio_radar_respeta_los_angulos_de_entrada():
+    """Los ángulos de entrada se usan (antes 45°/60° estaban fijados en el código)."""
+    def h_avio(t1, t2):
+        res = calcular({
+            "operacion": "triangulacio_radar_directe_i_reflexio_terra",
+            "entrada": {"H_torre_m": 67.5, "theta1_deg": t1, "theta2_deg": t2, "delta_T_s": 360e-9},
+        })
+        assert res.ok
+        return res.valores["H_avio_m"]
+
+    assert not math.isclose(h_avio(45.0, 150.0), h_avio(40.0, 150.0), rel_tol=1e-3)
+    assert not math.isclose(h_avio(45.0, 150.0), h_avio(45.0, 155.0), rel_tol=1e-3)
+    from academic_core.errors import ValidationError
+    with pytest.raises(ValidationError, match="theta2"):
+        calcular({
+            "operacion": "triangulacio_radar_directe_i_reflexio_terra",
+            "entrada": {"theta2_deg": 60.0},
+        })
