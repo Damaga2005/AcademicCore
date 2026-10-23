@@ -433,6 +433,23 @@ class ConmutacionBJTView:
 
 
 @dataclass(frozen=True)
+class TrazadorView:
+    """El trazador de curvas (§8.10): la familia, la hipérbola y la verificación."""
+
+    estado: str                        # SOLVED | UNVERIFIED | INVALID_INPUT
+    dispositivo: str = ""
+    eje_x: str = ""
+    eje_y: str = ""
+    curvas: tuple = ()                 # ((parámetro, ((x, y), ...), corte|None), ...)
+    hiperbola: tuple = ()              # ((x, y), ...) de I = P_max/V
+    p_max: Decimal | None = None
+    verificacion: tuple = ()           # ((comprobación, valor, ¿cumple?), ...)
+    avisos: tuple = ()
+    convencion: str = ""
+    motivo: str = ""
+
+
+@dataclass(frozen=True)
 class PuntoQView:
     """El punto de trabajo y los parametros incrementales, en cadenas planas ✓."""
 
@@ -1930,6 +1947,62 @@ class EngineeringService:
             convencion_subida=solucion.convencion_subida,
             convencion_caida=solucion.convencion_caida,
         )
+
+    # -- CI-7: el trazador de curvas (§8.10) ------------------------------------
+    def trazador(self, dispositivo: str, campos: dict) -> TrazadorView:
+        """Las características de un diodo, un BJT o un MOSFET (§8.10).
+
+        ``campos`` trae cadenas con unidad («1e-14 A», «10 V»); los escalones
+        de la familia van separados por comas («10 uA, 20 uA»). El límite de
+        potencia vacío quiere decir sin límite.
+        """
+        from academic_core.domain.engineering.circuits import trazador as T
+        from academic_core.domain.engineering.circuits.contrato import (
+            EntradaInvalida,
+        )
+        from academic_core.domain.engineering.units import parse_quantity
+
+        def q(clave):
+            return parse_quantity(str(campos[clave])).to_base()
+
+        def lista(clave):
+            return tuple(parse_quantity(t.strip()).to_base()
+                         for t in str(campos[clave]).split(",") if t.strip())
+
+        def p_max():
+            texto = str(campos.get("p_max", "") or "").strip()
+            return parse_quantity(texto).to_base() if texto else None
+
+        def n(clave, defecto):
+            texto = str(campos.get(clave, "") or "").strip()
+            return int(texto) if texto else defecto
+
+        try:
+            if dispositivo == "diodo":
+                r = T.traza_diodo(q("i_s"), q("n"), q("vt"), q("v_min"), q("v_max"),
+                                  n("puntos", 101), p_max())
+            elif dispositivo == "bjt":
+                r = T.traza_bjt(campos.get("polaridad", "NPN"), q("i_s"), q("beta_f"),
+                                q("beta_r"), q("n_f"), q("n_r"), q("vt"), q("x_max"),
+                                lista("escalones"), n("puntos", 61), p_max())
+            elif dispositivo == "mosfet":
+                r = T.traza_mosfet(campos.get("polaridad", "NMOS"), q("kp"), q("vto"),
+                                   q("lambda"), q("x_max"), lista("escalones"),
+                                   n("puntos", 81), p_max())
+            else:
+                return TrazadorView("INVALID_INPUT",
+                                    motivo=f"dispositivo {dispositivo!r}: diodo, bjt o mosfet")
+        except KeyError as exc:
+            return TrazadorView("INVALID_INPUT", motivo=f"falta el campo {exc}")
+        except EntradaInvalida as exc:
+            return TrazadorView("INVALID_INPUT", motivo=str(exc))
+        except Exception as exc:  # noqa: BLE001 — la unidad mal escrita se explica
+            return TrazadorView("INVALID_INPUT", motivo=str(exc))
+        return TrazadorView(
+            r.status, dispositivo=r.dispositivo, eje_x=r.eje_x, eje_y=r.eje_y,
+            curvas=tuple((c.parametro, c.puntos, c.corte) for c in r.curvas),
+            hiperbola=r.hiperbola, p_max=r.p_max, verificacion=r.verificacion,
+            avisos=r.avisos, convencion=r.convencion)
 
     # -- CI-9: la etapa con transistor y su respuesta (9.7) ----------------------
     def etapa(self, project: str, circuit_name: str, entrada: str, salida: str,

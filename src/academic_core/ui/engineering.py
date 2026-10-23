@@ -166,6 +166,10 @@ class EngineeringPanel(QWidget):
         self.btn_led.setToolTip(
             "El LED: el color que da su gap, las eficiencias cuánticas, la "
             "potencia óptica y la resistencia limitadora (§9.7)")
+        self.btn_trazador = QPushButton("Trazador de curvas…")
+        self.btn_trazador.setToolTip(
+            "El trazador de curvas: la I-V de un diodo y las familias Ic-Vce "
+            "de un BJT e Id-Vds de un MOSFET, con límite de potencia (§8.10)")
         self.btn_conmutacion_bjt = QPushButton("Conmutación BJT…")
         self.btn_conmutacion_bjt.setToolTip(
             "El encendido y el apagado de un transistor bipolar: retardo, "
@@ -226,7 +230,7 @@ class EngineeringPanel(QWidget):
                   self.btn_outputs, self.btn_gum, self.btn_iv, self.btn_smith,
                   self.btn_mason, self.btn_hipotesis, self.btn_punto_q,
                   self.btn_etapa, self.btn_conmutacion,
-                  self.btn_conmutacion_bjt, self.btn_heterounion,
+                  self.btn_conmutacion_bjt, self.btn_trazador, self.btn_heterounion,
                   self.btn_realimentacion,
                   self.btn_estabilidad,
                   self.btn_compensacion,
@@ -423,6 +427,7 @@ class EngineeringPanel(QWidget):
         self.btn_etapa.clicked.connect(self._etapa)
         self.btn_conmutacion.clicked.connect(self._conmutacion)
         self.btn_conmutacion_bjt.clicked.connect(self._conmutacion_bjt)
+        self.btn_trazador.clicked.connect(self._trazador)
         self.btn_realimentacion.clicked.connect(self._realimentacion)
         self.btn_estabilidad.clicked.connect(self._estabilidad)
         self.btn_compensacion.clicked.connect(self._compensacion)
@@ -1631,6 +1636,68 @@ class EngineeringPanel(QWidget):
                   "beta", "tau_f")
         valores = tuple(str(datos[clave]) for clave in claves)
         _Panel(self, self.eng, valores).exec()
+
+    #: Los campos del trazador por dispositivo: (clave, rótulo, valor por defecto).
+    _CAMPOS_TRAZADOR = {
+        "diodo": [("i_s", "Corriente de saturación Is", "1e-14 A"),
+                  ("n", "Factor de idealidad n", "1"),
+                  ("vt", "Tensión térmica Vt", "25.852 mV"),
+                  ("v_min", "Tensión mínima", "-1 V"),
+                  ("v_max", "Tensión máxima", "0.8 V"),
+                  ("p_max", "Límite de potencia (vacío = sin límite)", "0.5 W")],
+        "bjt": [("polaridad", "Polaridad (NPN o PNP)", "NPN"),
+                ("i_s", "Corriente de saturación Is", "1e-15 A"),
+                ("beta_f", "βF", "100"), ("beta_r", "βR", "1"),
+                ("n_f", "NF", "1"), ("n_r", "NR", "1"),
+                ("vt", "Tensión térmica Vt", "25.852 mV"),
+                ("x_max", "Vce máxima", "10 V"),
+                ("escalones", "Escalones de Ib (separados por comas)", "10 uA, 20 uA, 40 uA"),
+                ("p_max", "Límite de potencia (vacío = sin límite)", "20 mW")],
+        "mosfet": [("polaridad", "Polaridad (NMOS o PMOS)", "NMOS"),
+                   ("kp", "Kp (en A/V²)", "2e-3"), ("vto", "Vto (magnitud)", "1 V"),
+                   ("lambda", "λ (en 1/V)", "0.02"),
+                   ("x_max", "Vds máxima", "5 V"),
+                   ("escalones", "Escalones de Vgs (separados por comas)", "2 V, 3 V, 4 V"),
+                   ("p_max", "Límite de potencia (vacío = sin límite)", "10 mW")],
+    }
+
+    def _trazador(self) -> None:
+        """El trazador de curvas del §8.10."""
+        from academic_core.ui.dialogs import DialogFrame, prompt_form
+        from academic_core.ui.trazador import TrazadorPanel
+
+        eleccion = prompt_form(
+            self, "Trazador de curvas",
+            [("dispositivo", "Dispositivo",
+              [("Diodo: I-V", "diodo"), ("BJT: Ic-Vce", "bjt"),
+               ("MOSFET: Id-Vds", "mosfet")], "combo")],
+            context="Elige el dispositivo que se barre (§8.10).", primary="Seguir")
+        if eleccion is None:
+            return
+        dispositivo = eleccion["dispositivo"]
+        campos = self._CAMPOS_TRAZADOR[dispositivo]
+        datos = prompt_form(
+            self, "Trazador de curvas",
+            [(clave, rotulo, defecto, "text") for clave, rotulo, defecto in campos],
+            context="Los parámetros del modelo y el barrido; el trazado se "
+                    "detiene en el límite de potencia.",
+            primary="Trazar")
+        if datos is None:
+            return
+
+        class _Panel(DialogFrame):
+            def __init__(self, parent, servicio):
+                super().__init__(
+                    parent, "Trazador de curvas",
+                    context="La familia de curvas, la hipérbola del límite de "
+                            "potencia y la verificación por un segundo camino.",
+                    primary="Cerrar", secondary=None, min_width=820)
+                self.panel = TrazadorPanel()
+                self.panel.fijar(servicio.trazador(
+                    dispositivo, {clave: str(datos[clave]) for clave, _, _ in campos}))
+                self.body.addWidget(self.panel)
+
+        _Panel(self, self.eng).exec()
 
     def _etapa(self) -> None:
         """La respuesta en frecuencia de la etapa con transistores (§9.7)."""
