@@ -26,7 +26,17 @@ encontró, qué se ha corregido, con qué pruebas, y qué sigue sin probar.
 
 ## 2. Comprobaciones ejecutadas (local, Linux, Python 3.13, `requirements-lock.txt` + `requirements-test-oracles.txt`)
 
-RESULTADOS_PENDIENTES
+| Comando | Resultado |
+|---|---|
+| `python -m compileall -q src` | OK |
+| Antes de arreglar, en `claude/circuits-continuacion`: `python -m pytest -m "not external" -n 4` | 7 fallos (A2 y A3), 12 488 pasan, 141 saltadas, 1 xfail; las mismas 7 pruebas pasan en `main` |
+| Después, en esta rama (copia exportada con `git archive`): `python -m pytest -m "not external" -n 4` | **42 fallos**, 12 795 pasan, 141 saltadas, 1 xfail |
+| De esos 42: 41 en `test_mathlab_auditoria_2026_10_17.py` (15), `test_mathlab_oraculo_calculadoras.py` (13), `test_mathlab_auditoria_tablas.py` (10) y `test_mathlab_ml10.py` (3), ejecutados sobre `origin/main` limpio | fallan **igual** en `main`: llegan con la fusión y son de MathLab (p. ej. «cálculo desconocido «svd»»). CI de `main` está en rojo desde el 2026-10-17. **No se han tocado**: son de otro laboratorio |
+| El fallo 42, `test_f8n_lab_valid.py::TestRegressionMarkers::test_n110_git_clean_certified`, en el repositorio real | pasa: exige un árbol git limpio y la copia exportada no es un repositorio |
+| `tests/test_circuits*.py` (1478) y `tests/ -k circuits` (1623) | ninguno entre los fallos |
+
+Los recuentos son de pruebas **recogidas** por pytest (con la parametrización),
+no de funciones `def test_`.
 
 ## 3. Comprobaciones independientes de la auditoría (no son pruebas del repo)
 

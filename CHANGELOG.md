@@ -1,5 +1,15 @@
 # Changelog
 
+## 2026-10-23 - Circuits: auditoría de la rama y arreglos
+
+- **Fusión de `main`** (conflictos de texto en `CHANGELOG.md` y `tests/test_circuits_auditoria.py`).
+- **BOM** quitado de `circuits/osciladores_verificacion.py`: seis pruebas de arquitectura fallaban al parsearlo.
+- **Colores del tema**: `ui/plot.py`, `ui/smith.py`, `ui/bloques.py` y `ui/control.py` leen `theme.live` en vez de colores fijos; el gráfico ya no pinta fondo oscuro en modo claro (`test_ux_shell.py` vuelve a pasar).
+- **Espectro** (`circuits/simulacion.py::espectro_de_onda`): filtro antialiasing antes de diezmar (antes, 3 kHz a `fs = 8 kHz` salía como un pico en 200 Hz), amplitud de pico de una cara independiente de N, solo de 0 a Nyquist, potencia fuera de banda informada y paso no uniforme rechazado; la vista dice por qué no hay espectro.
+- **Nyquist**: espejo para ω < 0, marcador «f mín» en lugar de «ω→0» y aviso de que el −1 solo vale para la ganancia de lazo.
+- **Documentación**: el «trazador» de CI-7 era la lectura bajo el cursor y pasa a pendiente; RF/cristal de CI-9 ola 15 sin segundo camino; cabecera, README y tabla §21.2.2 al día. Matriz completa en `GATE-CIRCUITS-LAB-AUDITORIA-2026-10-23.md`.
+- Suite completa en local: los fallos que quedan (41) son de MathLab y fallan igual en `main`.
+
 ## 2026-10-23 - CI-9 (ola 15): verificación temporal, FFT y Monte Carlo
 
 - **Sinusoidales con transitorio y FFT** ✓: Wien, cuadratura y desfase RC se llevan a lazo cerrado `T/(1−T)` y se escalan a la ganancia mínima de Barkhausen; `control.response.step_response` da la respuesta temporal, se deriva para quitar la continua y se mide la frecuencia por **cruces ascendentes** ✓. Con `R=10 kΩ`, `C=16 nF` (Wien) el cruce da `994,718368284024… Hz` frente a `994,718394324345… Hz` (error relativo `−2,62e-8`) y la FFT de un periodo da THD `0,00373 %` ✓; cuadratura y desfase RC quedan en errores `−2,42e-8` y `2,88e-8` ✓. Se declara que el exceso de ganancia real (Wien `Av=3,1`) desplaza la frecuencia del lazo lineal; la verificación usa `Av_min` para medir `f0`, no finge una amplitud estabilizada ✓.

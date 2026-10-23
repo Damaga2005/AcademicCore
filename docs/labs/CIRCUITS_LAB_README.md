@@ -20,12 +20,12 @@
 > paso bajo y osciladores con su verificación temporal; CI-9.1, 9.6, 9.10, 9.11 y parte de
 > 9.9 pendientes).
 > **Rama oficial**: `claude/circuits-continuacion`  
-> **Suite de pruebas**: 1367/1367 pruebas de los 84 ficheros `tests/test_circuits*.py`
-> (dominio, aplicación y UI) en verde (100 %); con la selección amplia
-> `pytest tests/ -k circuits` son **1512/1512** (añade `test_mathlab_circuits_ci0.py`,
-> semiconductores y demás),  
-> más 432/432 pruebas del motor de control CI-12 (`tests/test_f8p1_control_ci12_*.py`),
-> que con `test_f8p1_control.py` (CI-12.1) suman 483/483  
+> **Suite de pruebas** (medida en local el 2026-10-23, Linux, Python 3.13): 1478 pruebas de
+> los 89 ficheros `tests/test_circuits*.py` (dominio, aplicación y UI) y 1623 con
+> `pytest tests/ -k circuits`, más 483 del motor de control (`tests/test_f8p1*.py`),
+> todas en verde dentro de la suite completa. La suite completa tiene 41 fallos de
+> MathLab heredados de `main` y ajenos a circuitos; CI no se ha ejecutado
+> (`GATE-CIRCUITS-LAB-AUDITORIA-2026-10-23.md`).  
 > **Referencia académica**: Grado en Ingeniería Electrónica de Telecomunicación (UPC):
 > CCE (Componentes y Circuitos Electrónicos), AC (Análisis de Circuitos), DE (Dispositivos
 > Electrónicos), PSPICE (Simulación y Análisis mediante PSPICE), CA (Circuitos Analógicos),
