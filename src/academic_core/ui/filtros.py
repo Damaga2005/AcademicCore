@@ -1,0 +1,114 @@
+# SPDX-License-Identifier: MIT
+"""CI-9 (ola 13): el panel del filtro activo paso bajo (§10.11).
+
+Muestra lo que devuelve el dominio (`circuits/filtros.py`): la tabla de
+diseño con componentes y etapas, el Bode muestreado y la verificación. La UI
+no recalcula nada: solo da formato a `filas`, `bode`, `verificacion` y
+`convencion`.
+"""
+
+from __future__ import annotations
+
+from PySide6.QtWidgets import (
+    QAbstractItemView, QHeaderView, QLabel, QTabWidget, QTableWidget,
+    QTableWidgetItem, QVBoxLayout, QWidget,
+)
+
+
+class FiltroPanel(QWidget):
+    """El filtro: diseño por etapas, Bode, escalón y verificación."""
+
+    COLUMNAS = ("Magnitud", "Valor", "Unidad", "De donde sale")
+    BODE_COLUMNAS = ("Frecuencia (Hz)", "|H| (dB)", "Fase (°)",
+                     "Retardo (s)")
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self.setAccessibleName("Filtro activo paso bajo")
+
+        self.tabla = QTableWidget(0, len(self.COLUMNAS))
+        self.tabla.setHorizontalHeaderLabels(list(self.COLUMNAS))
+        self.tabla.setAccessibleName("Filtro: diseño")
+        self.tabla.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
+        self.tabla.verticalHeader().hide()
+        self.tabla.horizontalHeader().setSectionResizeMode(
+            QHeaderView.ResizeMode.Stretch)
+
+        self.bode = QTableWidget(0, len(self.BODE_COLUMNAS))
+        self.bode.setHorizontalHeaderLabels(list(self.BODE_COLUMNAS))
+        self.bode.setAccessibleName("Filtro: Bode")
+        self.bode.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
+        self.bode.verticalHeader().hide()
+        self.bode.horizontalHeader().setSectionResizeMode(
+            QHeaderView.ResizeMode.Stretch)
+
+        self.pestanas = QTabWidget()
+        self.pestanas.setAccessibleName("Filtro")
+        self.pestanas.addTab(self.tabla, "Diseño")
+        self.pestanas.addTab(self.bode, "Bode y retardo")
+
+        self.verificacion = QLabel("")
+        self.verificacion.setWordWrap(True)
+        self.verificacion.setAccessibleName("Filtro: verificación")
+        self.etiqueta = QLabel("")
+        self.etiqueta.setWordWrap(True)
+        self.etiqueta.setAccessibleName("Filtro: convención y escalón")
+
+        raiz = QVBoxLayout(self)
+        raiz.setContentsMargins(0, 0, 0, 0)
+        raiz.addWidget(self.pestanas)
+        raiz.addWidget(self.verificacion)
+        raiz.addWidget(self.etiqueta)
+
+    def fijar(self, vista) -> None:
+        if getattr(vista, "estado", "SOLVED") != "SOLVED":
+            self.tabla.setRowCount(0)
+            self.bode.setRowCount(0)
+            self.verificacion.setText("")
+            self.etiqueta.setText(getattr(vista, "motivo", "") or
+                                  "no se pudo diseñar el filtro")
+            return
+
+        filas = getattr(vista, "filas", ())
+        self.tabla.setRowCount(len(filas))
+        for indice, fila in enumerate(filas):
+            nombre, valor, unidad, de_donde = fila
+            for columna, texto in enumerate((nombre, valor, unidad, de_donde)):
+                self.tabla.setItem(
+                    indice, columna,
+                    QTableWidgetItem("" if texto is None else str(texto)))
+
+        puntos = getattr(vista, "bode", ())
+        self.bode.setRowCount(len(puntos))
+        for indice, punto in enumerate(puntos):
+            valores = (
+                getattr(punto, "frecuencia", ""),
+                getattr(punto, "magnitud_db", ""),
+                getattr(punto, "fase_deg", ""),
+                getattr(punto, "retardo_s", ""),
+            )
+            for columna, texto in enumerate(valores):
+                self.bode.setItem(
+                    indice, columna,
+                    QTableWidgetItem("" if texto is None else str(texto)))
+
+        lineas = []
+        for nombre, ok, detalle in getattr(vista, "verificacion", ()):
+            lineas.append(f"{'✔' if ok else '✘'} {nombre}: {detalle}")
+        metricas = getattr(vista, "metricas", None)
+        if metricas is not None:
+            if getattr(metricas, "sobreimpulso_pct", None) is None:
+                lineas.append(
+                    "Escalón: no disponible — "
+                    f"{getattr(metricas, 'motivo', '') or 'motor de control'}")
+            else:
+                lineas.append(
+                    "Escalón: sobreimpulso = "
+                    f"{metricas.sobreimpulso_pct} %; "
+                    f"subida = {metricas.tiempo_subida} s; "
+                    f"asentamiento = {metricas.tiempo_asentamiento} s")
+        self.verificacion.setText("\n".join(lineas))
+        self.etiqueta.setText(
+            getattr(vista, "convencion", "") or
+            "el filtro se sintetiza por polos y se realiza con Sallen-Key, "
+            "MFB o RC; el Bode y el escalón los calcula el motor de control")

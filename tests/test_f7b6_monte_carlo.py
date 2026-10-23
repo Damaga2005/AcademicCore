@@ -348,7 +348,6 @@ V1 in 0 10
 R1 in out 1000
 R2 out 0 1000
 .op
-.print dc v(out)
 .end"""
 
     mc = MonteCarloAnalysis(
@@ -462,7 +461,6 @@ V1 in 0 10
 R1 in out 1000
 R2 out 0 1000
 .op
-.print dc v(out)
 .end"""
 
     mc_normal = MonteCarloAnalysis(
@@ -503,7 +501,6 @@ R1 in n1 1000
 R2 n1 out 500
 R3 out 0 1500
 .op
-.print dc v(out)
 .end"""
 
     mc = MonteCarloAnalysis(
@@ -533,7 +530,6 @@ V1 in 0 10
 R1 in out 1000
 R2 out 0 1000
 .op
-.print dc v(out)
 .end"""
 
     def run_with_seed(s: int):

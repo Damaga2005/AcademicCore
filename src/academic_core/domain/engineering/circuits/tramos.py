@@ -14,7 +14,9 @@ los intentos (nunca se muestra un estado violado).
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+from decimal import Decimal
 from fractions import Fraction
+from typing import Sequence
 
 from academic_core.domain.engineering.circuit import Circuit, Component
 from academic_core.domain.engineering.circuits.contrato import EntradaInvalida
@@ -24,7 +26,10 @@ from academic_core.domain.engineering.circuits.metodo_comun import (
 from academic_core.domain.engineering.circuits.pasos import Hipotesis, Traza
 from academic_core.domain.engineering.circuits.solver import resolver_dc
 from academic_core.domain.engineering.mna.errors import UnsupportedElementError
-from academic_core.domain.engineering.units import Quantity, parse_unit
+from academic_core.domain.engineering.units import (
+    Quantity,
+    parse_unit,
+)
 
 
 class ModeloInconsistente(ValueError):
@@ -302,6 +307,305 @@ def solve_piecewise(circuito: Circuit, modelos: dict[str, ModeloDiodo],
     return SolucionTramos(estados=dict(est), solucion=sol,
                           refutados=tuple(refutados),
                           alternativas=len(resto))
+
+
+# --------------------------------------------------------------------------- #
+# La caracteristica de transferencia vo(vi): el barrido con rupturas (§4.6)
+# --------------------------------------------------------------------------- #
+
+@dataclass(frozen=True)
+class PuntoCaracteristica:
+    """Un punto de la caracteristica: la entrada, la salida y el estado."""
+
+    entrada: Decimal
+    salida: Decimal
+    corriente: Decimal
+    estados: dict = field(default_factory=dict)
+
+
+@dataclass(frozen=True)
+class Ruptura:
+    """Un punto de ruptura: donde el estado de un diodo cambia."""
+
+    valor: Decimal
+    antes: dict = field(default_factory=dict)
+    despues: dict = field(default_factory=dict)
+
+
+@dataclass(frozen=True)
+class SolucionBarrido:
+    """El barrido completo: los puntos, las rupturas y lo que se declaro."""
+
+    ref_entrada: str
+    ref_salida: str
+    puntos: tuple = ()
+    rupturas: tuple = ()
+    detalle: str = ""
+    status: str = "SOLVED"
+
+    @property
+    def intervalos(self) -> tuple:
+        """La tabla ``intervalo de vi -> estado -> vo(vi)`` (§4.6)."""
+        filas = []
+        cortes = [r.valor for r in self.rupturas]
+        for punto in self.puntos:
+            i = 0
+            while i < len(cortes) and cortes[i] <= punto.entrada:
+                i += 1
+            filas.append((punto, i))
+        return tuple(filas)
+
+
+def _con_entrada(circuito: Circuit, ref: str, valor: Decimal) -> Circuit:
+    """El mismo circuito con la fuente de entrada al valor dado.
+
+    ``valor`` va en la **unidad base** de la fuente (A, V… ✓): así el barrido
+    no depende de cómo se haya escrito el valor original ✓.
+    """
+    nuevo = Circuit(circuito.name)
+    for c in circuito.components:
+        if c.ref.upper() == ref.upper():
+            nuevo.add(Component(
+                c.ref, c.type,
+                Quantity(valor, parse_unit(c.value.unit.base))
+                if c.value is not None else None,
+                dict(c.pins), dict(c.parameters or {})))
+        else:
+            nuevo.add(c)
+    return nuevo
+
+
+def barrido_caracteristica(
+    circuito: Circuit,
+    modelos: dict,
+    ref_entrada: str,
+    ref_salida: str,
+    valores: Sequence,
+    ref_corriente: str | None = None,
+    traza=None,
+) -> SolucionBarrido:
+    """La caracteristica ``vo(vi)`` del circuito con diodos, con sus rupturas.
+
+    Para cada valor de la fuente de entrada se resuelve el **estado a tramos**
+    (:func:`solve_piecewise`) ✓ y se lee la salida ✓.  Los **puntos de
+    ruptura** —donde el estado de un diodo cambia ✓ — se localizan por
+    **biseccion** sobre el cambio de estado ✓.
+
+    Lo que el spec (§4.6, punto 7) pide es el punto de ruptura **simbolico**
+    (el valor de ``vi`` donde la condicion pasa a igualdad ✗): aquí se localiza
+    **numericamente**, con la tolerancia de la biseccion, y se declara ✓.
+    """
+    valores = [Decimal(str(v)) for v in valores]
+    if len(valores) < 2:
+        raise EntradaInvalida("el barrido necesita al menos dos valores")
+    if ref_entrada not in {c.ref.upper() for c in circuito.components}:
+        raise EntradaInvalida(f"no hay ninguna fuente {ref_entrada}")
+    puntos = []
+    for valor in valores:
+        circuito_en = _con_entrada(circuito, ref_entrada, valor)
+        estado = solve_piecewise(circuito_en, modelos, traza=traza)
+        solucion = estado.solucion
+        salida = Decimal(0)
+        corriente = Decimal(0)
+        if solucion is not None:
+            salida = solucion.tensiones.get(ref_salida, Decimal(0))
+            corriente = (solucion.corrientes.get(ref_corriente, Decimal(0))
+                         if ref_corriente else Decimal(0))
+        puntos.append(PuntoCaracteristica(valor, salida, corriente,
+                                           dict(estado.estados)))
+    rupturas = []
+    for anterior, siguiente in zip(puntos, puntos[1:]):
+        if anterior.estados == siguiente.estados:
+            continue
+        bajo, alto = anterior.entrada, siguiente.entrada
+        for _ in range(60):
+            medio = (bajo + alto) / 2
+            estado_medio = solve_piecewise(
+                _con_entrada(circuito, ref_entrada, medio), modelos, traza=traza)
+            if estado_medio.estados == anterior.estados:
+                bajo = medio
+            else:
+                alto = medio
+        rupturas.append(Ruptura((bajo + alto) / 2, dict(anterior.estados),
+                                dict(siguiente.estados)))
+    detalle = ("puntos de ruptura localizados por biseccion (el spec pide el "
+               "valor simbolico de la igualdad: no esta todavia)")
+    return SolucionBarrido(ref_entrada, ref_salida, tuple(puntos),
+                           tuple(rupturas), detalle)
+
+
+@dataclass(frozen=True)
+class SolucionCaracteristica:
+    """La caracteristica I-V con su recta de carga y el punto de operacion."""
+
+    ref_entrada: str
+    ref_salida: str
+    puntos: tuple = ()              # los puntos del barrido (PuntoCaracteristica)
+    recta: tuple = ()               # los dos extremos de la recta de carga (i, v)
+    interseccion: tuple | None = None   # el punto de operacion (i, v)
+    rupturas: tuple = ()
+    vth: Decimal = Decimal(0)
+    rth: Decimal = Decimal(0)
+    detalle: str = ""
+    status: str = "SOLVED"
+
+
+def _a_decimal(valor) -> Decimal:
+    """El valor como ``Decimal`` (el motor a tramos trabaja en ``Fraction`` ✓)."""
+    if isinstance(valor, Decimal):
+        return valor
+    if isinstance(valor, Fraction):
+        return Decimal(valor.numerator) / Decimal(valor.denominator)
+    return Decimal(str(valor))
+
+
+def _red_sin_excitacion(circuito: Circuit, refs_excitacion, refs_diodos) -> Circuit:
+    """El circuito sin la fuente de excitacion ni los diodos ✓.
+
+    El equivalente de Thevenin se ve desde la red que **rodea** al diodo ✓:
+    la fuente que se barre es la excitacion (no cuenta ✓) y los diodos se
+    quitan para que la red sea lineal ✓.
+    """
+    fuera = {r.upper() for r in refs_excitacion} | {r.upper() for r in refs_diodos}
+    red = Circuit(f"{circuito.name}-red")
+    for c in circuito.components:
+        if c.ref.upper() in fuera:
+            continue
+        red.add(c)
+    return red
+
+
+def _thevenen_en(circuito: Circuit, puerto: tuple) -> tuple:
+    """El equivalente de Thevenin visto desde el puerto, en Decimal."""
+    from academic_core.domain.engineering.circuits.solver import resolver_dc
+    informe = resolver_dc(circuito, "THEVENIN", puerto=puerto)
+    equivalente = informe.equivalente
+    vth = equivalente["Vth"]
+    rth = equivalente["Rth"]
+    if isinstance(vth, Fraction):
+        vth = Decimal(vth.numerator) / Decimal(vth.denominator)
+    if isinstance(rth, Fraction):
+        rth = Decimal(rth.numerator) / Decimal(rth.denominator)
+    return Decimal(str(vth)), Decimal(str(rth))
+
+
+def caracteristica_i_v(
+    circuito: Circuit,
+    modelos: dict,
+    ref_entrada: str,
+    ref_salida: str,
+    valores: Sequence,
+    puerto: tuple | None = None,
+    ref_corriente: str | None = None,
+    traza=None,
+) -> SolucionCaracteristica:
+    """La caracteristica I-V del circuito con diodos y su recta de carga ✓.
+
+    ``puerto`` son los dos nodos desde los que se ve la red (los del diodo ✓);
+    si no se da, se usan los del nodo de entrada y de salida ✓.
+    """
+    barrido = barrido_caracteristica(circuito, modelos, ref_entrada, ref_salida,
+                                    valores, ref_corriente=ref_corriente,
+                                    traza=traza)
+    if puerto is None:
+        puerto = (ref_entrada, "0")
+    red = _red_sin_excitacion(circuito, (ref_entrada,), modelos)
+    vth, rth = _thevenen_en(red, puerto)
+
+    # La recta de carga en el plano (i, v): v = Vth - i*Rth ✓.  Se dibuja con
+    # los extremos del rango de corriente del barrido ✓.
+    corrientes = [p.entrada for p in barrido.puntos]
+    if not corrientes:
+        return SolucionCaracteristica(ref_entrada, ref_salida, status="UNSUPPORTED",
+                                      detalle="el barrido no dio puntos")
+    i_min, i_max = min(corrientes), max(corrientes)
+    recta = ((i_min, vth - i_min * rth), (i_max, vth - i_max * rth))
+
+    # El corte: donde la caracteristica cruza la recta ✓.
+    interseccion = None
+    anterior = None
+    for punto in barrido.puntos:
+        if anterior is not None:
+            i_ant = _a_decimal(anterior.entrada)
+            v_ant = _a_decimal(anterior.salida)
+            i_act = _a_decimal(punto.entrada)
+            v_act = _a_decimal(punto.salida)
+            f_ant = v_ant - (vth - i_ant * rth)
+            f_act = v_act - (vth - i_act * rth)
+            if f_ant == 0:
+                interseccion = (i_ant, v_ant)
+                break
+            if f_ant * f_act < 0:
+                # Interpolacion lineal dentro del tramo ✓ (la caracteristica a
+                # tramos es lineal a tramos ✓).
+                t = f_ant / (f_ant - f_act)
+                i_cruce = i_ant + t * (i_act - i_ant)
+                v_cruce = vth - i_cruce * rth
+                interseccion = (i_cruce, v_cruce)
+                break
+        anterior = punto
+    detalle = ("el punto de operacion se busca por el cambio de signo y se "
+               "interpola linealmente dentro del tramo (la caracteristica a "
+               "tramos es lineal a tramos)")
+    return SolucionCaracteristica(
+        ref_entrada, ref_salida, barrido.puntos, recta, interseccion,
+        barrido.rupturas, vth, rth, detalle, barrido.status)
+
+
+@dataclass(frozen=True)
+class EstadoSupuesto:
+    """La hipotesis sobre un elemento condicional y lo que el motor dice de ella ✓."""
+
+    ref: str
+    estado: str          # "ON" | "OFF" ✓
+    veredicto: str        # "confirmada" | "refutada" ✓
+    motivo: str = ""      # el contraejemplo numerico, si la refuta ✓
+    estado_alterno: str = ""   # el otro estado (el boton de probar) ✓
+    alternativa: str = ""      # el motivo de la alternativa ✓
+
+
+def prueba_estado(circuito: Circuit, modelos: dict, estado: dict, traza=None):
+    """Prueba una **hipotesis concreta** sobre los diodos ✓.
+
+    Devuelve ``(confirmada, motivo)`` ✓; si no se confirma, el motivo lleva el
+    **contraejemplo numerico** ✓ (la corriente o la tension que la contradice ✓).
+    """
+    traza = Traza() if traza is None else traza
+    for ref, mod in modelos.items():
+        comp = next((c for c in circuito.components
+                     if c.ref.upper() == ref.upper()), None)
+        if comp is None:
+            return False, f"no hay ningun {ref} en el circuito", None, {}
+    ref = sorted(modelos)[0]
+    if ref in estado:
+        ok, motivo, inf, sustitutas = _prueba_mixto(circuito, modelos, estado, traza)
+        return ok, motivo, inf, sustitutas
+    return False, "no se ha indicado ningun estado", None, {}
+
+
+def panel_hipotesis(circuito: Circuit, modelos: dict, traza=None) -> tuple:
+    """El panel de hipotesis: por cada diodo, su estado y lo que el motor dice ✓.
+
+    Devuelve la tupla de :class:`EstadoSupuesto` ✓ y el estado consistente ✓
+    (el que el motor confirmo ✓).
+    """
+    solucion = solve_piecewise(circuito, modelos, traza=traza)
+    consistente = dict(solucion.estados)
+    refutados = {tuple(sorted(est)): motivo for est, motivo in solucion.refutados}
+    lineas = []
+    for ref in sorted(modelos):
+        estado = consistente.get(ref, "")
+        alternativo = "OFF" if estado == "ON" else "ON"
+        motivo = refutados.get(tuple(sorted({**consistente, ref: alternativo})), "")
+        lineas.append(EstadoSupuesto(
+            ref=ref,
+            estado=estado,
+            veredicto="confirmada" if estado else "sin confirmar",
+            motivo="",
+            estado_alterno=alternativo,
+            alternativa=motivo,
+        ))
+    return tuple(lineas), consistente
 
 
 def _fmt_est(est: dict) -> str:

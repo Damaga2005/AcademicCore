@@ -13,6 +13,7 @@ from dataclasses import dataclass
 from decimal import Decimal
 
 from academic_core.domain.engineering.circuit import Circuit
+from academic_core.domain.engineering.units import Quantity, parse_unit
 
 # Element types this exporter writes faithfully. Others (M, J, O, T) are reported as unsupported
 # rather than approximated, so a "match" always means a like-for-like comparison.
@@ -32,8 +33,48 @@ class OracleView:
     max_abs_diff: str = ""   # volts, as written by the comparison
 
 
+@dataclass(frozen=True)
+class NodoVoltaje:
+    """Una tensión de nudo con su unidad, lo que `compare_op` sabe leer."""
+
+    node: str
+    voltage: Quantity
+
+
+_VOLT = None
+
+
+def _volt():
+    global _VOLT
+    if _VOLT is None:
+        _VOLT = parse_unit("V")
+    return _VOLT
+
+
+def _dec(valor) -> Decimal:
+    """`SolucionDC` guarda `Fraction`; el oráculo compara en `Decimal`."""
+    if isinstance(valor, Decimal):
+        return valor
+    return Decimal(valor.numerator) / Decimal(valor.denominator)
+
+
+def nodos_de_solucion(solucion) -> list:
+    """Las tensiones de nudo de una `SolucionDC`, listas para `compare_op`."""
+    return [NodoVoltaje(n, Quantity(_dec(v), _volt()))
+            for n, v in sorted(solucion.tensiones.items())]
+
+
 def _num(q) -> str:
     return format(q.to_base(), "f") if isinstance(q.to_base(), Decimal) else str(q.to_base())
+
+
+def _spice_num(t: str, q) -> str:
+    """The value as SPICE reads it. I, G and F deliver the other way round in the canonical
+    convention (see ``circuits/spice.py``): their sign flips on the way out. Without this the
+    oracle compared the engine against the mirror-image circuit and reported ``differs``."""
+    if t in "IGF":
+        return _num(Quantity(-q.value, q.unit))
+    return _num(q)
 
 
 def to_spice(circuit: Circuit, dc_overrides: dict | None = None):
@@ -49,11 +90,11 @@ def to_spice(circuit: Circuit, dc_overrides: dict | None = None):
         params = c.parameters or {}
         if t in "RCLVI":
             dc = "DC " if t in "VI" else ""
-            lines.append(f"{ref} {p['1' if t in 'RCL' else '+']} {p['2' if t in 'RCL' else '-']} {dc}{_num(value)}")
+            lines.append(f"{ref} {p['1' if t in 'RCL' else '+']} {p['2' if t in 'RCL' else '-']} {dc}{_spice_num(t, value)}")
         elif t in "EG":
-            lines.append(f"{ref} {p['+']} {p['-']} {params['cp']} {params['cn']} {_num(value)}")
+            lines.append(f"{ref} {p['+']} {p['-']} {params['cp']} {params['cn']} {_spice_num(t, value)}")
         elif t in "HF":
-            lines.append(f"{ref} {p['+']} {p['-']} {str(params['control_ref']).upper()} {_num(value)}")
+            lines.append(f"{ref} {p['+']} {p['-']} {str(params['control_ref']).upper()} {_spice_num(t, value)}")
         elif t == "D":
             temps.add(params["Vt"].to_base())
             models.append(f".model DM_{ref} D(IS={_num(params['Is'])} N={_num(params['n'])})")

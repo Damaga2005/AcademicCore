@@ -1,0 +1,100 @@
+# SPDX-License-Identifier: MIT
+"""CI-7: el osciloscopio del laboratorio (§17.5).
+
+La forma de onda con **cursores** y **medidas** ✓, sobre el núcleo de gráficas
+compartido (:mod:`academic_core.ui.plot` ✓).
+
+El widget es una **vista** ✓: recibe los datos ya resueltos (los canales del
+``ScopeData`` ✓) y los pinta ✓.  Las medidas las calcula el **dominio**
+(``circuits.simulacion.mide`` ✓, §8.9.4 ✓) y aquí solo se muestran ✓.
+"""
+
+from __future__ import annotations
+
+from decimal import Decimal
+
+from PySide6.QtWidgets import (
+    QFormLayout, QLabel, QTabWidget, QVBoxLayout, QWidget,
+)
+
+from academic_core.ui.plot import COLORES, Curva, Cursor, Ejes, PlotWidget
+
+
+class ScopePlot(QWidget):
+    """El osciloscopio: los canales, los cursores y las medidas ✓."""
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self.setAccessibleName("Osciloscopio")
+
+        self.grafica = PlotWidget()
+        self.grafica.setAccessibleName("Forma de onda")
+
+        self.etiqueta_medidas = QLabel("")
+        self.etiqueta_medidas.setWordWrap(True)
+        self.etiqueta_medidas.setAccessibleName("Medidas")
+
+        self.pestanas = QTabWidget()
+        self.pestanas.setAccessibleName("Osciloscopio")
+        self.pestanas.addTab(self.grafica, "Forma de onda")
+        self.pestanas.addTab(self.grafica.tabla_datos(), "Datos")
+        self.pestanas.currentChanged.connect(self._al_cambiar_pestana)
+
+        self._forma = QFormLayout()
+        self._forma.setContentsMargins(0, 0, 0, 0)
+        self._forma.addRow(self.etiqueta_medidas)
+
+        raiz = QVBoxLayout(self)
+        raiz.setContentsMargins(0, 0, 0, 0)
+        raiz.addWidget(self.pestanas, 1)
+        raiz.addLayout(self._forma)
+
+    def _al_cambiar_pestana(self, indice: int) -> None:
+        """La pestaña de datos se reconstruye al entrar ✓."""
+        if indice == 1:
+            tabla = self.grafica.tabla_datos()
+            self.pestanas.removeTab(1)
+            self.pestanas.insertTab(1, tabla, "Datos")
+
+    def fijar(self, scope, medidas: dict | None = None) -> None:
+        """Pinta los canales de un ``ScopeData`` ✓ con su cursor de disparo ✓.
+
+        ``medidas`` son las que da el dominio (``circuits.simulacion.mide`` ✓):
+        aquí solo se muestran ✓.
+        """
+        canales = getattr(scope, "channels", ())
+        curvas = []
+        for indice, canal in enumerate(canales):
+            puntos = tuple((t, v) for t, v in zip(canal.times, canal.coupled))
+            curvas.append(Curva(
+                nombre=getattr(canal, "probe_key", f"canal {indice + 1}"),
+                puntos=puntos,
+                eje="izq",
+                estilo="continua" if indice == 0 else "discontinua",
+                color=COLORES[indice % len(COLORES)]))
+        etiqueta_y = ""
+        if canales:
+            etiqueta_y = getattr(canales[0], "unit_label", "")
+        ejes = Ejes(etiqueta_x="t", etiqueta_izq=etiqueta_y)
+        cursores = []
+        disparo = getattr(scope, "trigger_time", None)
+        if disparo is not None:
+            cursores.append(Cursor(Decimal(str(disparo)), "disparo"))
+        self.grafica.fijar(ejes, tuple(curvas), tuple(cursores))
+        self.etiqueta_medidas.setText(self._texto_medidas(medidas))
+        self.pestanas.setTabText(1, "Datos")
+
+    @staticmethod
+    def _texto_medidas(medidas: dict | None) -> str:
+        """Las medidas en texto (§17.7 ✓: nunca solo color ✓)."""
+        if not medidas:
+            return "sin medidas"
+        etiquetas = (("media", "media"), ("eficaz", "RMS"), ("max", "máximo"),
+                     ("min", "mínimo"), ("pp", "Vpp"), ("periodo", "periodo"))
+        partes = []
+        for clave, texto in etiquetas:
+            if clave in medidas:
+                partes.append(f"{texto} = {medidas[clave]}")
+        if "puntos" in medidas:
+            partes.append(f"puntos = {medidas['puntos']}")
+        return " · ".join(partes)

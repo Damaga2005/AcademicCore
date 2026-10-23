@@ -645,3 +645,15 @@ def plano_tangente_grafica(f, punto: dict, valor=None, trace: Trace | None = Non
     normal = (fx, fy, "-1")
     return Tangente(True, pz, normal, f"plano tangente: z = {_txt(fp)} + {fx}·(x − {pt[0]}) "
                     f"+ {fy}·(y − {pt[1]}); normal ({fx}, {fy}, −1)", "f diferenciable en p")
+
+
+# ---------------------------------------------------------------------------
+# GAP C1 (Certificación UPC): Derivación de Integrales por Regla de Leibniz
+# ---------------------------------------------------------------------------
+
+from academic_core.domain.engineering.mathlab.integracion import (
+    DerivadaLeibnizResultado,
+    IntegralDefinida,
+    derivada_integral_leibniz,
+)
+

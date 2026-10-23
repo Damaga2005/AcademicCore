@@ -30,6 +30,12 @@ MAX_LOCUS_GAINS = 2000
 LOCUS_ABS_TOL = Decimal("1e-24")
 LOCUS_REL_TOL = Decimal("1e-9")
 ANGLE_TOL_DEG = Decimal("1e-9")
+# Real singularities are DK roots with |Im| <= this gate; a real part no
+# larger than REAL_SNAP_TOL is the numerical image of an exact zero (the
+# DK backward error alone is <= 1e-30 * scale), so it is snapped to 0 for
+# the real-axis narrative. Neither tolerance decides a mathematical fact.
+REAL_AXIS_TOL = Decimal("1e-12")
+REAL_SNAP_TOL = Decimal("1e-24")
 
 
 def _deg_of(rad: Decimal) -> Decimal:
@@ -222,25 +228,29 @@ class BreakawayReport:
     detail: str = ""
 
 
-def breakaway_points(loop: TransferFunctionTF) -> BreakawayReport:
-    """Real-axis breakaway/break-in: roots of D'N - D N' with K > 0 on locus."""
-    if not isinstance(loop, TransferFunctionTF):
-        raise ControlError(ControlStatus.INVALID, "breakaway needs a loop TF")
+def _breakaway_core(loop: TransferFunctionTF) -> tuple:
+    """Shared dK/ds core: real candidates as (s, K, valid).
+
+    ``K(s) = -D(s)/N(s)`` and the candidates are the real roots of
+    ``D'(s)N(s) - D(s)N'(s) = 0``. The third field is the breakaway
+    acceptance gate (``K > 0`` and real-axis membership through the
+    angle condition), so the same roots can be shown valid or rejected
+    by the step narrative without recomputing anything.
+    """
     d = loop.den
     n = loop.num
     if n.degree == 0 and d.degree <= 1:
-        return BreakawayReport(points=(), detail="no interior breakaway possible")
+        return (), "no interior breakaway possible"
     e_poly = d.derivative().multiply(n).add(d.multiply(n.derivative()).scale(Decimal(-1)))
     if all(c == 0 for c in e_poly.coeffs):
-        return BreakawayReport(points=(), detail="degenerate dK/ds")
+        return (), "degenerate dK/ds"
     res = durand_kerner_roots(e_poly)
     if res.status != ControlStatus.COMPLETED:
-        return BreakawayReport(points=(), detail="candidate core non-converged")
+        return (), "candidate core non-converged"
     ctx = make_context()
-    imag_tol = Decimal("1e-12")
-    accepted: list = []
+    out: list = []
     for cand in res.roots:
-        if cand.im.copy_abs() > imag_tol:
+        if cand.im.copy_abs() > REAL_AXIS_TOL:
             continue
         s_real = ctx.plus(cand.re)
         s_point = DecimalComplex(s_real, Decimal(0))
@@ -252,22 +262,28 @@ def breakaway_points(loop: TransferFunctionTF) -> BreakawayReport:
         if nval == 0:
             continue
         kval = ctx.divide(ctx.minus(dval), nval)
-        if kval <= 0:
-            continue
         check = angle_condition(loop, s_point)
-        # Real-axis locus membership: angle must be an odd multiple of 180.
-        # Breakaway candidates with tiny angle residuals pass; the gate
-        # demands membership, magnitude K > 0 and the dK/ds root itself.
-        ang_ok = check.ok
-        if not ang_ok:
-            # Allow real-axis candidates whose angle is within a relaxed but
-            # still strict band (DK residue can shift the angle slightly).
+        # Real-axis membership: angle must be an odd multiple of 180. A
+        # DK residue can shift it slightly, so a strict band is allowed.
+        on_locus = check.ok
+        if not on_locus:
             try:
-                if Decimal(check.residual_deg) > Decimal("1e-6"):
-                    continue
+                on_locus = Decimal(check.residual_deg) <= Decimal("1e-6")
             except Exception:
-                continue
-        accepted.append((s_real, kval))
+                on_locus = False
+        valid = (kval > 0) and on_locus
+        out.append((s_real, kval, valid))
+    return tuple(out), "ok"
+
+
+def breakaway_points(loop: TransferFunctionTF) -> BreakawayReport:
+    """Real-axis breakaway/break-in: roots of D'N - D N' with K > 0 on locus."""
+    if not isinstance(loop, TransferFunctionTF):
+        raise ControlError(ControlStatus.INVALID, "breakaway needs a loop TF")
+    candidates, kind = _breakaway_core(loop)
+    if kind != "ok":
+        return BreakawayReport(points=(), detail=kind)
+    accepted = tuple((s, k) for s, k, valid in candidates if valid)
     accepted_sorted = tuple(sorted(accepted, key=lambda kv: str(kv[0])))
     rendered = tuple((str(s), str(k)) for s, k in accepted_sorted)
     return BreakawayReport(points=rendered, detail="ok")
@@ -280,15 +296,335 @@ class JwCrossing:
     detail: str = ""
 
 
-def jw_crossings(loop: TransferFunctionTF) -> tuple:
+def jw_crossings(loop: TransferFunctionTF, *, omega_min=None,
+                 omega_max=None) -> tuple:
     """jw-axis crossings: phase(L(jw)) = -180 deg via bisection, K = 1/|L|."""
     if not isinstance(loop, TransferFunctionTF):
         raise ControlError(ControlStatus.INVALID, "crossings need a loop TF")
     from academic_core.domain.engineering.control.margins import phase_crossover_bisection
-    found = phase_crossover_bisection(loop)
+    found = phase_crossover_bisection(loop, omega_min=omega_min,
+                                      omega_max=omega_max)
     if not found:
         return ()
     out: list = []
     for omega, gain in found:
         out.append(JwCrossing(omega=str(omega), gain=str(gain), detail="bisection"))
     return tuple(out)
+
+
+# ---------------------------------------------------------------------------
+# Spec 13.3.5 (CI-CT-05): the Evans rules explained one by one.
+# ---------------------------------------------------------------------------
+
+
+def _norm180(deg: Decimal) -> Decimal:
+    """Normalise an angle in degrees into (-180, 180]."""
+    ctx = make_context()
+    turns = ctx.divide(deg, Decimal(360)).to_integral_value(rounding=ROUND_HALF_UP)
+    deg = ctx.subtract(deg, ctx.multiply(turns, Decimal(360)))
+    if deg <= Decimal(-180):
+        deg = ctx.add(deg, Decimal(360))
+    return deg
+
+
+def _real_singularities(zpk) -> tuple:
+    """Real poles and zeros (multiplicity kept), tiny roots snapped to 0."""
+    out: list = []
+    for singleton in tuple(zpk.zeros) + tuple(zpk.poles):
+        if singleton.im.copy_abs() > REAL_AXIS_TOL:
+            continue
+        value = singleton.re
+        if value.copy_abs() <= REAL_SNAP_TOL:
+            value = Decimal(0)
+        out.append(value)
+    return tuple(out)
+
+
+def _real_axis_segments(zpk) -> tuple:
+    """Maximal real-axis locus intervals as (lo, hi) strings.
+
+    A point of the real axis belongs to the locus iff an odd number of
+    real poles and zeros lies to its right; each interval between
+    consecutive real singularities is decided by one interior probe.
+    """
+    reals = _real_singularities(zpk)
+    crit = sorted(set(reals))
+    if not crit:
+        return ()
+    ctx = make_context()
+
+    def on_locus(probe: Decimal) -> bool:
+        count = 0
+        for value in reals:
+            if value > probe:
+                count += 1
+        return (count % 2) == 1
+
+    out: list = []
+    if on_locus(ctx.subtract(crit[0], Decimal(1))):
+        out.append(("-inf", str(crit[0])))
+    for index in range(len(crit) - 1):
+        probe = ctx.divide(ctx.add(crit[index], crit[index + 1]), Decimal(2))
+        if on_locus(probe):
+            out.append((str(crit[index]), str(crit[index + 1])))
+    return tuple(out)
+
+
+def _segment_point(lo: str, hi: str) -> Decimal:
+    """A point strictly interior to a real-axis segment (lo, hi)."""
+    ctx = make_context()
+    if lo == "-inf" and hi == "+inf":
+        return Decimal(0)
+    if lo == "-inf":
+        return ctx.subtract(Decimal(hi), Decimal(1))
+    if hi == "+inf":
+        return ctx.add(Decimal(lo), Decimal(1))
+    return ctx.divide(ctx.add(Decimal(lo), Decimal(hi)), Decimal(2))
+
+
+def _departure_deg(zpk, index: int) -> Decimal:
+    """Departure angle from complex pole ``index``: 180 + sum(zeros) - sum(poles)."""
+    ctx = make_context()
+    pole = zpk.poles[index]
+    total = Decimal(180)
+    for zero in zpk.zeros:
+        total = ctx.add(total, _angle_deg(pole - zero))
+    for other_index, other in enumerate(zpk.poles):
+        if other_index == index:
+            continue
+        diff = pole - other
+        if diff.is_zero_exact():
+            continue
+        total = ctx.subtract(total, _angle_deg(diff))
+    return _norm180(total)
+
+
+def _arrival_deg(zpk, index: int) -> Decimal:
+    """Arrival angle at complex zero ``index``: 180 + sum(poles) - sum(zeros)."""
+    ctx = make_context()
+    zero = zpk.zeros[index]
+    total = Decimal(180)
+    for pole in zpk.poles:
+        total = ctx.add(total, _angle_deg(zero - pole))
+    for other_index, other in enumerate(zpk.zeros):
+        if other_index == index:
+            continue
+        diff = zero - other
+        if diff.is_zero_exact():
+            continue
+        total = ctx.subtract(total, _angle_deg(diff))
+    return _norm180(total)
+
+
+@dataclass(frozen=True)
+class LocusStep:
+    """One Evans rule: a short id, its explanation and the concrete values."""
+
+    regla: str
+    texto: str
+    datos: dict
+    status: ControlStatus = ControlStatus.COMPLETED
+
+
+@dataclass(frozen=True)
+class LocusSteps:
+    """Ordered rule-by-rule root-locus narrative (spec 13.3.5)."""
+
+    steps: tuple
+    n_polos: int
+    m_ceros: int
+    status: ControlStatus
+    detail: str = ""
+
+
+def locus_steps(loop: TransferFunctionTF) -> LocusSteps:
+    """Root locus with the Evans rules explained one by one.
+
+    Emits the ordered steps: branches, symmetry, real-axis segments,
+    asymptotes (only when n != m), breakaway points (valid and rejected
+    candidates), departure/arrival angles (only with complex poles or
+    zeros), jw-axis crossings and K by the magnitude condition. Every
+    rule that cannot be produced is declared ``UNSUPPORTED`` with its
+    reason in ``texto`` instead of being dropped silently.
+    """
+    if not isinstance(loop, TransferFunctionTF):
+        raise ControlError(ControlStatus.INVALID, "locus steps need a loop TF")
+    zpk = tf_to_zpk(loop)
+    n_polos = len(zpk.poles)
+    m_ceros = len(zpk.zeros)
+    steps: list = []
+
+    # (1) branches.
+    pole_strs = tuple((str(p.re), str(p.im)) for p in zpk.poles)
+    steps.append(LocusStep(
+        regla="ramas",
+        texto=(str(n_polos) + " branches, one starting at each of the "
+               + str(n_polos) + " finite poles."),
+        datos={"n_polos": n_polos, "polos": pole_strs},
+    ))
+
+    # (2) symmetry.
+    complex_poles = tuple(i for i, p in enumerate(zpk.poles)
+                          if p.im.copy_abs() > REAL_AXIS_TOL)
+    complex_zeros = tuple(i for i, z in enumerate(zpk.zeros)
+                          if z.im.copy_abs() > REAL_AXIS_TOL)
+    conjugates = len(complex_poles) + len(complex_zeros)
+    steps.append(LocusStep(
+        regla="simetria",
+        texto=("Real coefficients: the locus is symmetric about the real "
+               "axis; " + str(conjugates) + " complex singularity(ies) "
+               "appear in conjugate pairs."),
+        datos={"pares_conjugados": conjugates, "eje": "real"},
+    ))
+
+    # (3) real-axis segments.
+    segments = _real_axis_segments(zpk)
+    if segments:
+        seg_txt = ", ".join("(" + lo + ", " + hi + ")" for lo, hi in segments)
+        eje_texto = ("Real-axis locus where an odd number of real poles+zeros "
+                     "lies to the right: " + seg_txt + ".")
+    else:
+        eje_texto = ("No real-axis segment: no point of the real axis has an "
+                     "odd number of real poles+zeros to its right.")
+    steps.append(LocusStep(
+        regla="eje_real",
+        texto=eje_texto,
+        datos={"segmentos": segments},
+    ))
+
+    # (4) asymptotes, only when n != m.
+    if n_polos != m_ceros:
+        arep = asymptote_report(loop)
+        ang_txt = ", ".join(arep.angles_deg)
+        steps.append(LocusStep(
+            regla="asintotas",
+            texto=(str(arep.n_minus_m) + " asymptotes at " + ang_txt
+                   + " deg with centroid " + arep.centroid_re + "."),
+            datos={"n_minus_m": arep.n_minus_m, "angulos_deg": arep.angles_deg,
+                   "centroide_re": arep.centroid_re, "centroide_im": arep.centroid_im},
+        ))
+
+    # (5) breakaway points: valid and rejected dK/ds roots.
+    candidates, kind = _breakaway_core(loop)
+    if kind == "ok":
+        items = tuple((str(s), str(k), bool(valid)) for s, k, valid in candidates)
+        valid_items = tuple((s, k) for s, k, valid in items if valid)
+        if items:
+            desc = "; ".join(
+                s + " (K=" + k + ", " + ("on locus" if valid else "rejected") + ")"
+                for s, k, valid in items)
+            ruptura_texto = "Real dK/ds = 0 candidates: " + desc + "."
+        else:
+            ruptura_texto = "No real dK/ds = 0 candidate."
+        steps.append(LocusStep(
+            regla="ruptura",
+            texto=ruptura_texto,
+            datos={"candidatos": items, "validos": valid_items,
+                   "k_formula": "K = -D(s)/N(s)"},
+        ))
+    elif kind == "no interior breakaway possible":
+        steps.append(LocusStep(
+            regla="ruptura",
+            texto="No interior breakaway is possible for this loop.",
+            datos={"candidatos": (), "validos": (), "k_formula": "K = -D(s)/N(s)"},
+        ))
+    else:
+        steps.append(LocusStep(
+            regla="ruptura",
+            texto="dK/ds roots could not be resolved (" + kind + ").",
+            datos={"candidatos": (), "validos": (), "k_formula": "K = -D(s)/N(s)"},
+            status=ControlStatus.UNSUPPORTED,
+        ))
+
+    # (6) departure/arrival angles, only with complex poles or zeros.
+    if complex_poles or complex_zeros:
+        salidas = tuple(
+            (str(zpk.poles[i].re), str(zpk.poles[i].im),
+             str(_departure_deg(zpk, i)))
+            for i in complex_poles)
+        llegadas = tuple(
+            (str(zpk.zeros[i].re), str(zpk.zeros[i].im),
+             str(_arrival_deg(zpk, i)))
+            for i in complex_zeros)
+        parts: list = []
+        if salidas:
+            parts.append("departure " + "; ".join(
+                re + "+j" + im + " at " + ang + " deg" for re, im, ang in salidas))
+        if llegadas:
+            parts.append("arrival " + "; ".join(
+                re + "+j" + im + " at " + ang + " deg" for re, im, ang in llegadas))
+        steps.append(LocusStep(
+            regla="salida",
+            texto="Complex singularities: " + "; ".join(parts) + ".",
+            datos={"salidas": salidas, "llegadas": llegadas},
+        ))
+
+    # (7) jw-axis crossings.
+    crossings = jw_crossings(loop)
+    cruces = tuple((c.omega, c.gain) for c in crossings)
+    if cruces:
+        cruce_texto = "jomega-axis crossings: " + "; ".join(
+            "omega=" + w + ", K=" + g for w, g in cruces) + "."
+    else:
+        cruce_texto = "No jomega-axis crossing with K > 0."
+    steps.append(LocusStep(
+        regla="cruce_jw",
+        texto=cruce_texto,
+        datos={"cruces": cruces},
+    ))
+
+    # (8) K by the magnitude condition at a certified locus point.
+    point = None
+    fuente = ""
+    if kind == "ok":
+        for s_val, _k_val, valid in candidates:
+            if valid:
+                point = DecimalComplex(s_val, Decimal(0))
+                fuente = "ruptura"
+                break
+    if point is None and segments:
+        lo, hi = segments[0]
+        point = DecimalComplex(_segment_point(lo, hi), Decimal(0))
+        fuente = "eje_real"
+    if point is None and crossings:
+        point = DecimalComplex(Decimal(0), Decimal(crossings[0].omega))
+        fuente = "cruce_jw"
+    if point is None:
+        steps.append(LocusStep(
+            regla="modulo",
+            texto="No certified locus point is available for the "
+                  "magnitude condition K = 1/|L(s)|.",
+            datos={"fuente": "none"},
+            status=ControlStatus.UNSUPPORTED,
+        ))
+    else:
+        try:
+            gain = magnitude_gain(loop, point)
+        except ControlError:
+            steps.append(LocusStep(
+                regla="modulo",
+                texto="The magnitude condition K = 1/|L(s)| is singular at "
+                      "the chosen point.",
+                datos={"fuente": fuente},
+                status=ControlStatus.UNSUPPORTED,
+            ))
+        else:
+            imag_txt = "" if point.im == 0 else ("+j" + str(point.im))
+            steps.append(LocusStep(
+                regla="modulo",
+                texto=("K by the magnitude condition K = 1/|L(s)| at s = "
+                       + str(point.re) + imag_txt + " gives K = " + str(gain)
+                       + " (point source: " + fuente + ")."),
+                datos={"s_re": str(point.re), "s_im": str(point.im),
+                       "K": str(gain), "fuente": fuente},
+            ))
+
+    unsupported = tuple(s.regla for s in steps if s.status == ControlStatus.UNSUPPORTED)
+    if unsupported:
+        status = ControlStatus.COMPLETED_WITH_FAILURES
+        detail = "unsupported rules: " + ", ".join(unsupported)
+    else:
+        status = ControlStatus.COMPLETED
+        detail = "ok: " + str(len(steps)) + " rules"
+    return LocusSteps(steps=tuple(steps), n_polos=n_polos, m_ceros=m_ceros,
+                      status=status, detail=detail)

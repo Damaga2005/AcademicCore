@@ -509,7 +509,7 @@ def _g_espacio(g: Generador, dif: str) -> Ejercicio:
     a, b, c, d = (g._azar(1, 4, 13), g._azar(1, 4, 14),
                   g._azar(1, 4, 15), g._azar(1, 4, 16))
     t = Trace()
-    orto = AL.gram_schmidt([[a, b], [c, d]], t)      # exacta, sin normalizar
+    orto = AL.gram_schmidt([[a, b], [c, d]], trace=t)      # exacta, sin normalizar
     base = []
     for u in orto:
         norma = math.sqrt(float(sum(x * x for x in u)))

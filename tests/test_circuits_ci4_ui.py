@@ -516,3 +516,32 @@ def test_a_block_paints_and_follows_its_sheet_name(qtbot, core):
     v.circuit.components[0].parameters["sheet"] = "hoja_mas_larga"
     v.repaint()
     assert v.grab().toImage() != antes          # the sheet name and its width are really drawn
+
+
+# -- whole-net highlight (§7.2, A4) -------------------------------------------------------------------
+def _divisor_ui():
+    from academic_core.domain.engineering.circuit import Circuit, Component
+    from academic_core.domain.engineering.units import parse_quantity as q
+    c = Circuit("div")
+    c.add(Component("V1", "V", q("5 V"), {"+": "in", "-": "0"}, {}, {"x": 0, "y": 0}))
+    c.add(Component("R1", "R", q("1 kohm"), {"1": "in", "2": "out"}, {}, {"x": 10, "y": 0}))
+    c.add(Component("R2", "R", q("2 kohm"), {"1": "out", "2": "0"}, {}, {"x": 20, "y": 0}))
+    return c
+
+
+def test_hovering_a_pin_reports_its_whole_net(qtbot, core):
+    v = _view(qtbot, core, _divisor_ui())
+    v._hover_pin = ("R1", "1")
+    assert v._net_hover() == "in"          # el pin de R1 en la red de entrada
+    v._hover_pin = ("R1", "2")
+    assert v._net_hover() == "out"
+    v._hover_pin = None
+    assert v._net_hover() is None
+
+
+def test_the_net_highlight_paints_without_blowing_up(qtbot, core):
+    v = _view(qtbot, core, _divisor_ui())
+    limpio = v.grab().toImage()
+    v._hover_pin = ("R1", "2")             # red 'out': dos pines y su tramo en acento
+    caliente = v.grab().toImage()
+    assert caliente != limpio

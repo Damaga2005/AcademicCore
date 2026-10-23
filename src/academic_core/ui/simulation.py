@@ -97,6 +97,44 @@ class SimulationPanel(QWidget):
         self.btn_run.clicked.connect(self._run)
         self.kit.presenter.run_action = ("Ejecutar análisis", self._run)
         self.kit.presenter.clear()
+        # -- CI-7: el osciloscopio (la forma de onda con cursores y medidas) ----
+        from academic_core.ui.scope import ScopePlot
+        self.scope = ScopePlot()
+        self.scope.setVisible(False)
+        self.kit.experiment.body.addWidget(self.scope)
+        # -- CI-7: el diagrama de Bode (magnitud y fase con dos ejes) -----------
+        from academic_core.ui.bode import BodePlot
+        self.bode = BodePlot()
+        self.bode.setVisible(False)
+        self.kit.experiment.body.addWidget(self.bode)
+        # -- CI-7: la curva del barrido (el parametro contra el observable) ------
+        from academic_core.ui.sweep import SweepPlot
+        self.barrido = SweepPlot()
+        self.barrido.setVisible(False)
+        self.kit.experiment.body.addWidget(self.barrido)
+        # -- CI-7: el multimetro (las lecturas de la corrida) ---------------------
+        from academic_core.ui.meter import MeterPanel
+        self.multimetro = MeterPanel()
+        self.kit.experiment.body.addWidget(self.multimetro)
+        # -- CI-7: la curva de Nyquist (la trayectoria de H(jω)) -------------------
+        from academic_core.ui.nyquist import NyquistPlot
+        self.nyquist = NyquistPlot()
+        self.nyquist.setVisible(False)
+        self.kit.experiment.body.addWidget(self.nyquist)
+        # -- CI-7: el espectro de la onda (el analizador de espectro) --------------
+        from academic_core.ui.spectrum import SpectrumPlot
+        self.espectro = SpectrumPlot()
+        self.espectro.setVisible(False)
+        self.kit.experiment.body.addWidget(self.espectro)
+        # -- CI-7: el diagrama de ojo -----------------------------------------------
+        from academic_core.ui.eye import EyePlot
+        self.ojo = EyePlot()
+        self.ojo.setVisible(False)
+        self.kit.experiment.body.addWidget(self.ojo)
+        # -- CI-7: el generador de senales (el instrumento del 17.5) ----------------
+        from academic_core.ui.generador import GeneradorPanel
+        self.generador = GeneradorPanel()
+        self.kit.setup.body.addWidget(self.generador)
         self.refresh_circuits()
         self._sync_analysis(self.analysis.currentText())
 
@@ -235,16 +273,32 @@ class SimulationPanel(QWidget):
                 SweepConfig,
             )
             circuit = self.svc.demo_divider()
-            probes = ()
+            probes = (("vout", VoltageProbe("n2", "0")),)
             measurements = ()
+            # El visor del barrido: la curva del parametro contra el observable.
+            instruments = (("sweep", InstrumentSpec(
+                InstrumentKind.SWEEP_VIEWER.value, probe="vout")),)
             analysis = AnalysisSpec(
                 kind=AnalysisKind.DC_SWEEP.value,
                 sweep=SweepConfig(
                     ParamAddress("V1", "value"),
                     GridSpec.linear(_D("0"), _D("5"), _D("1")),
                     observables=(ObservableSpec("node_voltage", "n2"),)))
+        # El circuito de la corrida, para lo que se le pida despues (las
+        # asintotas del Bode, 17.5 ✓).
+        self._circuito_ultima = circuit
+        # El estimulo que pide el generador (17.5 ✓): si no se puede formar,
+        # la corrida sigue con el suyo ✓ y se dice ✓.
+        estimulos = ()
+        fuente = next((c.ref for c in circuit.components
+                       if c.type.upper() in ("V", "I")), "")
+        if fuente:
+            estimulo = self.generador.estimulo(fuente)
+            if estimulo is not None:
+                estimulos = (estimulo,)
         return self.svc.run_analysis(session_id, circuit, analysis, probes=probes,
-                                     instruments=instruments, measurements=measurements, verify=True)
+                                     instruments=instruments, measurements=measurements,
+                                     stimuli=estimulos, verify=True)
 
     def _on_result(self, result) -> None:
         lines = [f"ejecución: {result.run.run_id}",
@@ -254,8 +308,141 @@ class SimulationPanel(QWidget):
         for m in result.run.measurements:
             lines.append(f"• {m.key} [{m.status}] {m.value}")
         self.output.setPlainText("\n".join(lines))
+        self._pintar_osciloscopio(result)
+        self._pintar_bode(result)
+        self._pintar_barrido(result)
+        self.multimetro.fijar(getattr(result.run, "measurements", ()))
+        self._pintar_nyquist(result)
+        self._pintar_espectro(result)
+        self._pintar_ojo(result)
         self.kit.presenter.show_run(result.run)
         self._set_state(UiState.SUCCESS, "ÉXITO")
+
+    def _pintar_osciloscopio(self, result) -> None:
+        """Si la corrida trae la forma de onda, se pinta (CI-7 §17.5)."""
+        from academic_core.domain.engineering.lab.model import ScopeData
+        for lectura in getattr(result.run, "readings", ()) or ():
+            datos = getattr(lectura, "data", None)
+            if isinstance(datos, ScopeData):
+                medidas = self._medidas_de_la_onda(datos)
+                self.scope.fijar(datos, medidas)
+                self.scope.setVisible(True)
+                return
+        self.scope.setVisible(False)
+
+    def _pintar_ojo(self, result) -> None:
+        """Si la corrida trae la forma de onda, se dibuja su diagrama de ojo."""
+        from academic_core.domain.engineering.lab.model import ScopeData
+        for lectura in getattr(result.run, "readings", ()) or ():
+            datos = getattr(lectura, "data", None)
+            if isinstance(datos, ScopeData) and datos.channels:
+                canal = datos.channels[0]
+                self.ojo.fijar((canal.times, canal.coupled))
+                self.ojo.setVisible(True)
+                return
+        self.ojo.setVisible(False)
+
+    def _pintar_espectro(self, result) -> None:
+        """Si la corrida trae la forma de onda, se calcula su espectro (CI-7).
+
+        El espectro lo calcula el dominio (la DFT del mathlab ✓) sobre las
+        muestras del osciloscopio ✓.
+        """
+        from academic_core.domain.engineering.circuits.contrato import (
+            EntradaInvalida,
+        )
+        from academic_core.domain.engineering.circuits.simulacion import (
+            espectro_de_onda,
+        )
+        from academic_core.domain.engineering.lab.model import ScopeData
+        for lectura in getattr(result.run, "readings", ()) or ():
+            datos = getattr(lectura, "data", None)
+            if isinstance(datos, ScopeData) and datos.channels:
+                canal = datos.channels[0]
+                try:
+                    espectro = espectro_de_onda(canal.times, canal.coupled)
+                except EntradaInvalida as exc:
+                    # la onda no admite espectro (p. ej. paso no uniforme): se dice
+                    self.espectro.sin_espectro(str(exc))
+                    self.espectro.setVisible(True)
+                    return
+                except Exception:  # noqa: BLE001 — sin espectro se sigue
+                    self.espectro.setVisible(False)
+                    return
+                self.espectro.fijar(espectro)
+                self.espectro.setVisible(True)
+                return
+        self.espectro.setVisible(False)
+
+    def _pintar_nyquist(self, result) -> None:
+        """Si la corrida trae la respuesta en frecuencia, se pinta su Nyquist.
+
+        La trayectoria sale del Bode (magnitud y fase) ✓: no hace falta otro
+        motor ✓.
+        """
+        from academic_core.domain.engineering.circuits.nyquist import (
+            nyquist_desde_bode,
+        )
+        from academic_core.domain.engineering.lab.model import BodeData
+        for lectura in getattr(result.run, "readings", ()) or ():
+            datos = getattr(lectura, "data", None)
+            if isinstance(datos, BodeData):
+                self.nyquist.fijar(nyquist_desde_bode(datos))
+                self.nyquist.setVisible(True)
+                return
+        self.nyquist.setVisible(False)
+
+    def _pintar_barrido(self, result) -> None:
+        """Si la corrida trae la curva del barrido, se pinta (CI-7 §17.5)."""
+        from academic_core.domain.engineering.lab.model import SweepData
+        for lectura in getattr(result.run, "readings", ()) or ():
+            datos = getattr(lectura, "data", None)
+            if isinstance(datos, SweepData):
+                self.barrido.fijar(datos)
+                self.barrido.setVisible(True)
+                return
+        self.barrido.setVisible(False)
+
+    def _pintar_bode(self, result) -> None:
+        """Si la corrida trae la respuesta en frecuencia, se pinta (CI-7 §17.5).
+
+        Las **asintotas** de la magnitud (§17.5 ✓) se piden al servicio, que
+        las calcula sobre el circuito de la corrida ✓.
+        """
+        from academic_core.domain.engineering.lab.model import BodeData
+        for lectura in getattr(result.run, "readings", ()) or ():
+            datos = getattr(lectura, "data", None)
+            if isinstance(datos, BodeData):
+                self.bode.fijar(datos, self._asintotas_del_bode())
+                self.bode.setVisible(True)
+                return
+        self.bode.setVisible(False)
+
+    def _asintotas_del_bode(self):
+        """Las asintotas del circuito de la ultima corrida (si las hay ✓)."""
+        circuito = getattr(self, "_circuito_ultima", None)
+        if circuito is None:
+            return None
+        try:
+            vista = self.eng.asintotas_bode(circuito, "in", "out", "0")
+        except Exception:  # noqa: BLE001 — sin asintotas se sigue
+            return None
+        if vista.estado != "SOLVED":
+            return None
+        return tuple((a.w_inicio, a.intercepto) for a in vista.solucion.asintotas)
+
+    @staticmethod
+    def _medidas_de_la_onda(datos):
+        """Las medidas las calcula el dominio (§8.9.4), no la vista."""
+        from academic_core.domain.engineering.circuits.simulacion import mide
+        canales = getattr(datos, "channels", ())
+        if not canales:
+            return {}
+        canal = canales[0]
+        try:
+            return mide(list(canal.times), list(canal.coupled))
+        except Exception:  # noqa: BLE001 — sin medidas se muestran sin ellas
+            return {}
 
     def _on_error(self, exc) -> None:
         ui = show_ui_error(self, exc, "Simulación")

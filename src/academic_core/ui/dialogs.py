@@ -140,7 +140,21 @@ FORM_COPY = {
     "Project": ("Nuevo proyecto", "Reúne los circuitos que dibujas.", "Crear"),
     "Circuit": ("Nuevo circuito", "Se añade al proyecto seleccionado.", "Crear"),
     "Component": ("Añadir componente", "Se coloca en el circuito seleccionado.", "Añadir"),
+    "Bloque": ("Crear un bloque", "La selección se convierte en una hoja reutilizable.", "Agrupar"),
+    "Renombrar hoja": ("Renombrar la hoja", "Se cambia la hoja y todos los bloques que la usan.",
+                       "Renombrar"),
+    "Versión": ("Guardar una versión", "Se guarda una copia del circuito tal como está ahora.", "Guardar versión"),
+    "Transformar": ("Transformar el circuito", "Elige los datos que pide el modo de transformación.", "Transformar"),
     "Puerto": ("Equivalente Thévenin/Norton", "Nodos entre los que se ve el equivalente.", "Calcular"),
+    "Laplace": ("Laplace: la tensión de un nudo en el tiempo",
+                "V(s), los polos y x(t) con la tabla, más los teoremas de valor inicial y final.", "Resolver"),
+    "H(s)": ("Función de transferencia H(s)",
+             "El cociente V_salida/V_entrada de un divisor, con los valores en símbolos.", "Calcular"),
+    "H(jω)": ("La H(s) del divisor en s = jω",
+              "La magnitud y la fase a esa frecuencia, contrastadas con el motor de CA.", "Contrastar"),
+    "Barrido": ("El barrido de |H(jω)|∠φ",
+                "H(s) sobre un grid logarítmico de frecuencias, contrastado punto a "
+                "punto con el motor de CA.", "Barrer"),
     "Calculate": ("Calcular", "Resuelve la ecuación con los datos que das.", "Calcular"),
 }
 

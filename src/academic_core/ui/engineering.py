@@ -12,6 +12,10 @@ The panel is one page of the pinned 13 and hosts two workspaces:
 
 from __future__ import annotations
 
+from decimal import Decimal
+
+from fractions import Fraction
+
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QColor, QKeySequence, QShortcut
 from PySide6.QtWidgets import (
@@ -21,14 +25,39 @@ from PySide6.QtWidgets import (
 )
 
 from academic_core.application import schematic as S
+from academic_core.domain.engineering.circuits import bloques as B
+from academic_core.domain.engineering.circuits import dibujo as D
 from academic_core.domain.engineering.circuits import editor as E
+from academic_core.ui.biblioteca import BibliotecaDialog
 from academic_core.ui.canvas import Selection
-from academic_core.ui.dialogs import prompt_form
-from academic_core.ui.schematic import SchematicPage
+from academic_core.ui.control import ControlPage
+from academic_core.ui.dialogs import information, prompt_form
+def _complejo_ohm(texto: str):
+    """«50 + j20 ohm» (o «50 ohm») como impedancia compleja ✓."""
+    from academic_core.domain.engineering.math.decimal_complex import (
+        DecimalComplex,
+    )
+    from academic_core.domain.engineering.units import parse_quantity
+    limpio = str(texto).strip()
+    if " " in limpio and "+j" in limpio.replace(" ", ""):
+        partes = limpio.replace(" ", "").split("+j")
+        real = parse_quantity(partes[0] if "ohm" in partes[0] else partes[0] + " ohm")
+        imag = parse_quantity(partes[1] if "ohm" in partes[1] else partes[1] + " ohm")
+        return DecimalComplex(real.to_base(), imag.to_base())
+    cantidad = parse_quantity(limpio)
+    return DecimalComplex(cantidad.to_base(), Decimal(0))
+
+
+from academic_core.ui.iv import IvDialog
+from academic_core.ui.outputs import OutputsDialog
+from academic_core.ui.oracle import OracleDialog
+from academic_core.ui.schematic import SchematicPage, TransformPage
+from academic_core.ui.spice import SpiceImportDialog
 from academic_core.ui.errors import show_ui_error
 from academic_core.ui.state import UiState
 from academic_core.ui.state_store import schematic_style, set_schematic_style
 from academic_core.ui.theme import apply_status_style, current_tokens
+from academic_core.ui.versions import VersionsDialog
 from academic_core.ui.workspace import EmptyState, HintList, KeyValueList, Metric, Panel
 
 COMPONENT_COLUMNS = ("Ref", "Tipo", "Valor", "Pines")
@@ -59,8 +88,10 @@ class EngineeringPanel(QWidget):
         self.state = UiState.IDLE
         self._pnames: list[str] = []
         self._cnames: list[str] = []
-        self._hists: dict = {}            # (project, circuit) -> editor.Historial
+        self._hists: dict = {}            # (project, circuit, ruta) -> editor.Historial
         self._clipboard: str = ""         # a `circuits/1` document copied from the schematic
+        self._bloques: dict = {}          # the block library of the open circuit (name -> SubSheet)
+        self._ruta: list[str] = []        # sheets entered to edit; empty = the top circuit
 
         outer = QVBoxLayout(self)
         outer.setContentsMargins(0, 0, 0, 0)
@@ -88,10 +119,130 @@ class EngineeringPanel(QWidget):
         self.btn_add_comp = QPushButton("Añadir componente")
         self.btn_equiv = QPushButton("Thévenin/Norton…")
         self.btn_equiv.setToolTip("Equivalente visto desde dos nodos del circuito (motor F8-C, exacto)")
+        self.btn_laplace = QPushButton("Laplace…")
+        self.btn_laplace.setToolTip("La tensión de un nudo en el tiempo: V(s) exacta, los polos y "
+                                    "x(t) con la tabla, más los teoremas de valor inicial y final (§4.8)")
+        self.btn_hs = QPushButton("H(s)…")
+        self.btn_hs.setToolTip("La función de transferencia H(s) = V_salida/V_entrada de un "
+                               "divisor, en símbolos (§4.12)")
+        self.btn_jw = QPushButton("H(jω)…")
+        self.btn_jw.setToolTip("La H(s) del divisor evaluada en s = jω, contrastada con el "
+                               "motor de CA: magnitud y fase (§4.12)")
+        self.btn_barrido = QPushButton("Barrido…")
+        self.btn_barrido.setToolTip("Barre |H(jω)|∠φ de H(s) sobre un grid logarítmico "
+                                    "de frecuencias, contrastado punto a punto con el motor "
+                                    "de CA (§4.12)")
+        self.btn_outputs = QPushButton("Salidas…")
+        self.btn_outputs.setToolTip("Lista de materiales (BOM), netlist con jerarquía, informe "
+                                    "de práctica y netlist SPICE (§B.6)")
+        self.btn_mason = QPushButton("Regla de Mason…")
+        self.btn_mason.setToolTip("Los caminos directos, los lazos y T = Σ P_k·Δ_k / Δ del "
+                                  "grafo de flujo de señal del circuito (CI-CT-15)")
+        self.btn_smith = QPushButton("Carta de Smith…")
+        self.btn_smith.setToolTip("La impedancia de carga sobre la carta de Smith, con la "
+                                  "rejilla y el círculo de ROE (§17.5)")
+        self.btn_conmutacion = QPushButton("Conmutación…")
+        self.btn_conmutacion.setToolTip(
+            "El apagado de un diodo por control de carga: el tiempo de "
+            "almacenamiento y el de caída, con la solución paso a paso "
+            "(§9.2.2)")
+        self.btn_heterounion = QPushButton("Heterounión…")
+        self.btn_heterounion.setToolTip(
+            "Los saltos de banda y el potencial interno de una heterounión "
+            "(regla de Anderson, §9.7)")
+        self.btn_laser = QPushButton("Láser…")
+        self.btn_laser.setToolTip(
+            "Un láser de semiconductor: la cavidad de Fabry-Pérot, la "
+            "condición de umbral, la eficiencia diferencial y la L-I (§9.7)")
+        self.btn_fotodetector = QPushButton("Fotodetector…")
+        self.btn_fotodetector.setToolTip(
+            "Un fotodiodo PIN o APD: la responsividad, las corrientes de "
+            "cortocircuito y abierto, el ruido y el NEP (§9.7)")
+        self.btn_celula_solar = QPushButton("Célula solar…")
+        self.btn_celula_solar.setToolTip(
+            "La célula solar: la I-V, el punto de máxima potencia, el "
+            "factor de forma y el rendimiento (§9.7)")
+        self.btn_led = QPushButton("LED…")
+        self.btn_led.setToolTip(
+            "El LED: el color que da su gap, las eficiencias cuánticas, la "
+            "potencia óptica y la resistencia limitadora (§9.7)")
+        self.btn_trazador = QPushButton("Trazador de curvas…")
+        self.btn_trazador.setToolTip(
+            "El trazador de curvas: la I-V de un diodo y las familias Ic-Vce "
+            "de un BJT e Id-Vds de un MOSFET, con límite de potencia (§8.10)")
+        self.btn_conmutacion_bjt = QPushButton("Conmutación BJT…")
+        self.btn_conmutacion_bjt.setToolTip(
+            "El encendido y el apagado de un transistor bipolar: retardo, "
+            "subida, almacenamiento y caída por control de carga (§9.4.1)")
+        self.btn_realimentacion = QPushButton("Realimentación…")
+        self.btn_realimentacion.setToolTip(
+            "La realimentación negativa por bloques: la topología, T, Af "
+            "frente a 1/β con su error, las impedancias y el ancho de banda "
+            "(§10.7)")
+        self.btn_estabilidad = QPushButton("Estabilidad…")
+        self.btn_estabilidad.setToolTip(
+            "La estabilidad del lazo: Routh de 1+T, rango y K crítica, "
+            "márgenes de fase y ganancia, LGR y escalón con su sobreimpulso "
+            "(§10.8)")
+        self.btn_compensacion = QPushButton("Compensación…")
+        self.btn_compensacion.setToolTip(
+            "El diseño de la compensación: adelanto y retardo de fase, polo "
+            "dominante por Cc (Miller), cero de realimentación Cf en un TIA, "
+            "carga capacitiva con Riso y doble polo con cero (§10.8)")
+        self.btn_filtros = QPushButton("Filtros…")
+        self.btn_filtros.setToolTip(
+            "Filtros activos paso bajo: orden y polos de Butterworth, "
+            "Chebyshev I y Bessel; Sallen-Key y MFB, Bode, retardo de grupo "
+            "y escalón (§10.11)")
+        self.btn_osciladores = QPushButton("Osciladores…")
+        self.btn_osciladores.setToolTip(
+            "Osciladores y temporizadores: Wien, cuadratura, desfase RC, "
+            "Colpitts, Hartley, cristal, Schmitt, triangular-cuadrada y 555 "
+            "(§10.10)")
+        self.btn_sparams = QPushButton("Parámetros S…")
+        self.btn_sparams.setToolTip(
+            "Los parámetros S del circuito entre dos puertas frente a la "
+            "frecuencia: módulo, fase y polar, con su segundo camino (§17.5)")
+        self.btn_etapa = QPushButton("Etapa…")
+        self.btn_etapa.setToolTip("La respuesta en frecuencia de la etapa con "
+                                  "transistores: ganancia, fase y parámetros "
+                                  "incrementales (§9.7)")
+        self.btn_punto_q = QPushButton("Punto Q…")
+        self.btn_punto_q.setToolTip("El punto de trabajo de los transistores y sus "
+                                   "parámetros incrementales (§9.3)")
+        self.btn_hipotesis = QPushButton("Hipótesis…")
+        self.btn_hipotesis.setToolTip("El estado supuesto de cada diodo, lo que lo "
+                                      "confirma o refuta y el contraejemplo numérico "
+                                      "(§4.6)")
+        self.btn_iv = QPushButton("Curva I-V…")
+        self.btn_iv.setToolTip("La caracteristica I-V del diodo con su recta de carga y "
+                               "el punto de operacion (§17.5)")
+        self.btn_gum = QPushButton("Incertidumbre (GUM)…")
+        self.btn_gum.setToolTip("El flujo de la GUM con pasos: modelo de medida, balance, "
+                                "resultado, verificación por Monte Carlo y la calculadora de "
+                                "tolerancias (§13.4.1 y §13.7)")
+        self.btn_import_spice = QPushButton("Importar SPICE…")
+        self.btn_import_spice.setToolTip("Traer un netlist SPICE como circuito nuevo del proyecto")
+        self.btn_oracle = QPushButton("Punto de trabajo…")
+        self.btn_oracle.setToolTip("Resolver el circuito en DC y contrastar el resultado con "
+                                   "ngspice (implementación independiente)")
         self.btn_calc = QPushButton("Calcular…")
         self.btn_calc.setProperty("class", "primary")
         self.btn_sim = QPushButton("Estado de los motores")
-        for b in (self.btn_new_proj, self.btn_new_ckt, self.btn_add_comp, self.btn_equiv):
+        for b in (self.btn_new_proj, self.btn_new_ckt, self.btn_add_comp, self.btn_equiv,
+                  self.btn_laplace, self.btn_hs, self.btn_jw, self.btn_barrido,
+                  self.btn_outputs, self.btn_gum, self.btn_iv, self.btn_smith,
+                  self.btn_mason, self.btn_hipotesis, self.btn_punto_q,
+                  self.btn_etapa, self.btn_sparams, self.btn_conmutacion,
+                  self.btn_conmutacion_bjt, self.btn_trazador, self.btn_heterounion,
+                  self.btn_realimentacion,
+                  self.btn_estabilidad,
+                  self.btn_compensacion,
+                  self.btn_filtros,
+                  self.btn_osciladores,
+                  self.btn_led, self.btn_fotodetector,
+                  self.btn_celula_solar, self.btn_laser,
+                  self.btn_import_spice, self.btn_oracle):
             tools.addWidget(b)
         tools.addSpacing(8)
         tools.addWidget(self.btn_calc)
@@ -123,6 +274,39 @@ class EngineeringPanel(QWidget):
                        (self.btn_paste_in, "Pegar con refs frescas, en las mismas coordenadas "
                                            "(Ctrl+Mayús+V)"),
                        (self.btn_dup, "Duplicar la selección desplazada, en un paso (Ctrl+D)")):
+            b.setProperty("class", "subtle")
+            b.setToolTip(tip)
+            edit.addWidget(b)
+        edit.addSpacing(12)
+        self.btn_group = QPushButton("Agrupar")
+        self.btn_ungroup = QPushButton("Desagrupar")
+        self.btn_enter = QPushButton("Entrar")
+        self.btn_exit = QPushButton("Salir")
+        for b, tip in ((self.btn_group, "Crear un bloque (hoja reutilizable) desde la selección"),
+                       (self.btn_ungroup, "Devolver el contenido del bloque seleccionado al circuito"),
+                       (self.btn_enter, "Editar la hoja del bloque seleccionado"),
+                       (self.btn_exit, "Volver al circuito de arriba")):
+            b.setProperty("class", "subtle")
+            b.setToolTip(tip)
+            edit.addWidget(b)
+        edit.addSpacing(12)
+        self.btn_share = QPushButton("Compartir")
+        self.btn_pull = QPushButton("Traer")
+        self.btn_library = QPushButton("Biblioteca…")
+        for b, tip in ((self.btn_share, "Publicar las hojas de este circuito en la biblioteca del proyecto"),
+                       (self.btn_pull, "Traer a este circuito las hojas que ya tiene el proyecto"),
+                       (self.btn_library, "Ver las hojas del circuito: renombrar o borrar las que no se usan")):
+            b.setProperty("class", "subtle")
+            b.setToolTip(tip)
+            edit.addWidget(b)
+        self.crumb = QLabel("")
+        self.crumb.setProperty("role", "crumb-current")
+        edit.addWidget(self.crumb)
+        edit.addSpacing(12)
+        self.btn_snapshot = QPushButton("Guardar versión")
+        self.btn_versions = QPushButton("Versiones…")
+        for b, tip in ((self.btn_snapshot, "Guardar una copia del circuito para poder volver a ella"),
+                       (self.btn_versions, "Ver las copias guardadas: comparar con la actual o restaurar")):
             b.setProperty("class", "subtle")
             b.setToolTip(tip)
             edit.addWidget(b)
@@ -160,7 +344,13 @@ class EngineeringPanel(QWidget):
         self.btn_view_schematic = QPushButton("Esquema")
         self.btn_view_components = QPushButton("Componentes")
         self.btn_view_netlist = QPushButton("Netlist")
-        for i, b in enumerate((self.btn_view_schematic, self.btn_view_components, self.btn_view_netlist)):
+        self.btn_view_transform = QPushButton("Transformar")
+        self.btn_view_transform.setToolTip("El circuito transformado según el modo, paso a paso")
+        self.btn_view_control = QPushButton("Control")
+        self.btn_view_control.setToolTip("El bloque de control (13.5): K, plano s, escalon, Bode y Nyquist")
+        for i, b in enumerate((self.btn_view_schematic, self.btn_view_components,
+                               self.btn_view_netlist, self.btn_view_transform,
+                               self.btn_view_control)):
             b.setProperty("role", "section")
             b.setCheckable(True)
             self.view_group.addButton(b, i)
@@ -169,6 +359,9 @@ class EngineeringPanel(QWidget):
         self.view_stack = QStackedWidget()
         self.schematic = SchematicPage({t: n for t, n in self.eng.component_types()})
         self._wire_schematic(self.schematic.canvas)
+        self.transform = TransformPage()
+        self.transform.modo_chosen.connect(self._transform_modo)
+        self._transform_state: tuple | None = None  # (modo, params) of the last transform shown
         stored_style = schematic_style()
         if stored_style:  # remember IEC/ANSI between sessions (a view preference)
             self.schematic.canvas.set_style(stored_style)
@@ -181,7 +374,10 @@ class EngineeringPanel(QWidget):
         self.detail.setObjectName("Output")
         self.detail.setProperty("role", "mono")
         self.detail.setAccessibleName("Netlist")
-        for w in (self.empty, self.schematic, self.components_table, self.detail):
+        self.control = ControlPage()
+        self.control_page = self.control  # alias for callers that prefer the explicit name
+        for w in (self.empty, self.schematic, self.components_table, self.detail,
+                  self.transform, self.control):
             self.view_stack.addWidget(w)
         view.add(self.view_stack, 1)
         body.addWidget(view, 5)
@@ -193,6 +389,9 @@ class EngineeringPanel(QWidget):
         self.equiv = KeyValueList()  # Thevenin / Norton of the last port asked for
         self.equiv.hide()
         results.add(self.equiv)
+        self.en_s = KeyValueList()  # la vista en s: V(s)/x(t) o H(s) del último análisis (§4.8)
+        self.en_s.hide()
+        results.add(self.en_s)
         self.last_calc = Metric("Último cálculo")
         self.last_calc.hide()
         results.add(self.last_calc)
@@ -218,6 +417,34 @@ class EngineeringPanel(QWidget):
         self.btn_new_ckt.clicked.connect(self._new_circuit)
         self.btn_add_comp.clicked.connect(self._add_component)
         self.btn_equiv.clicked.connect(self._equivalent)
+        self.btn_laplace.clicked.connect(self._laplace)
+        self.btn_hs.clicked.connect(self._transferencia)
+        self.btn_jw.clicked.connect(self._contraste_frecuencia)
+        self.btn_barrido.clicked.connect(self._barrido_frecuencia)
+        self.btn_outputs.clicked.connect(self._outputs)
+        self.btn_gum.clicked.connect(self._incertidumbre_gum)
+        self.btn_iv.clicked.connect(self._curva_i_v)
+        self.btn_smith.clicked.connect(self._carta_smith)
+        self.btn_mason.clicked.connect(self._mason)
+        self.btn_hipotesis.clicked.connect(self._panel_hipotesis)
+        self.btn_punto_q.clicked.connect(self._punto_de_trabajo)
+        self.btn_etapa.clicked.connect(self._etapa)
+        self.btn_sparams.clicked.connect(self._parametros_s)
+        self.btn_conmutacion.clicked.connect(self._conmutacion)
+        self.btn_conmutacion_bjt.clicked.connect(self._conmutacion_bjt)
+        self.btn_trazador.clicked.connect(self._trazador)
+        self.btn_realimentacion.clicked.connect(self._realimentacion)
+        self.btn_estabilidad.clicked.connect(self._estabilidad)
+        self.btn_compensacion.clicked.connect(self._compensacion)
+        self.btn_filtros.clicked.connect(self._filtros)
+        self.btn_osciladores.clicked.connect(self._osciladores)
+        self.btn_heterounion.clicked.connect(self._heterounion)
+        self.btn_led.clicked.connect(self._led)
+        self.btn_fotodetector.clicked.connect(self._fotodetector)
+        self.btn_celula_solar.clicked.connect(self._celula_solar)
+        self.btn_laser.clicked.connect(self._laser)
+        self.btn_import_spice.clicked.connect(self._importar_spice)
+        self.btn_oracle.clicked.connect(self._contrastar_ngspice)
         self.circuits.currentRowChanged.connect(lambda _i: self._select_circuit())
         self.btn_calc.clicked.connect(self._calculate)
         self.btn_sim.clicked.connect(self._backend_status)
@@ -229,6 +456,15 @@ class EngineeringPanel(QWidget):
         self.btn_paste.clicked.connect(self._paste_clipboard)
         self.btn_paste_in.clicked.connect(self._paste_in_place)
         self.btn_dup.clicked.connect(self._duplicate_selection)
+        self.btn_group.clicked.connect(self._agrupa)
+        self.btn_ungroup.clicked.connect(self._desagrupa)
+        self.btn_enter.clicked.connect(self._enter_block)
+        self.btn_exit.clicked.connect(self._exit_block)
+        self.btn_share.clicked.connect(self._compartir)
+        self.btn_pull.clicked.connect(self._traer)
+        self.btn_library.clicked.connect(self._biblioteca)
+        self.btn_snapshot.clicked.connect(self._snapshot)
+        self.btn_versions.clicked.connect(self._versions)
         # Scoped to the schematic page: the netlist editor keeps its own Ctrl+A/C/V/X.
         self._edit_shortcuts: list[QShortcut] = []
         for seq, slot in (("Ctrl+Z", self._undo), ("Ctrl+Y", self._redo),
@@ -257,9 +493,21 @@ class EngineeringPanel(QWidget):
         self.btn_new_ckt.setEnabled(bool(self.project))
         self.btn_add_comp.setEnabled(bool(self.project and self.circuit_name))
         self.btn_equiv.setEnabled(bool(self.project and self.circuit_name))
+        self.btn_laplace.setEnabled(bool(self.project and self.circuit_name))
+        self.btn_hs.setEnabled(bool(self.project and self.circuit_name))
+        self.btn_outputs.setEnabled(bool(self.project and self.circuit_name))
+        self.btn_import_spice.setEnabled(bool(self.project))
+        self.btn_oracle.setEnabled(bool(self.project and self.circuit_name))
+        self.btn_snapshot.setEnabled(bool(self.project and self.circuit_name))
+        self.btn_versions.setEnabled(bool(self.project and self.circuit_name))
+        self.btn_share.setEnabled(bool(self.project and self.circuit_name))
+        self.btn_pull.setEnabled(bool(self.project and self.circuit_name))
+        self.btn_library.setEnabled(bool(self.project and self.circuit_name))
         for b, tip in ((self.btn_new_ckt, "Elige o crea primero un proyecto"),
                        (self.btn_add_comp, "Elige primero un circuito"),
-                       (self.btn_equiv, "Elige un circuito primero")):
+                       (self.btn_equiv, "Elige un circuito primero"),
+                       (self.btn_laplace, "Elige un circuito primero"),
+                       (self.btn_hs, "Elige un circuito primero")):
             b.setToolTip("" if b.isEnabled() else tip)
         self._sync_edit_actions()
 
@@ -278,6 +526,16 @@ class EngineeringPanel(QWidget):
             need = 1 if (code.startswith("mirror") or code.startswith("snap")) else (
                 2 if (code.startswith("align") or code.startswith("space")) else 3)
             b.setEnabled(on and n_sel >= need)
+        circ = self._view_circuit() if on else None
+        by_ref = {c.ref.upper(): c for c in circ.components} if circ else {}
+        bloques = [by_ref[r] for r in self.schematic.canvas.selected_refs
+                   if r in by_ref and by_ref[r].type.upper() == S.BLOCK]
+        self.btn_group.setEnabled(on and n_sel >= 1)
+        self.btn_ungroup.setEnabled(on and len(bloques) == 1)
+        hoja = (bloques[0].parameters or {}).get("sheet") if len(bloques) == 1 else None
+        self.btn_enter.setEnabled(on and len(bloques) == 1 and hoja in self._bloques)
+        self.btn_exit.setEnabled(bool(self._ruta))
+        self.crumb.setText(" / ".join(["arriba", *self._ruta]) if self._ruta else "")
 
     # -- projects ---------------------------------------------------------------------------
     def refresh_projects(self) -> None:
@@ -321,6 +579,8 @@ class EngineeringPanel(QWidget):
         i = self.projects.currentRow()
         self.project = self._pnames[i] if 0 <= i < len(self._pnames) else None
         self.circuit_name = None
+        self._bloques = {}
+        self._ruta = []
         self.circuits.clear()
         self._cnames = []
         if self.project:
@@ -359,7 +619,7 @@ class EngineeringPanel(QWidget):
         if not picked:
             return
         spec = self.eng.component_spec(picked["type"])
-        circuit = self.eng.repo.load_circuit(self.project, self.circuit_name)
+        circuit = self._view_circuit()
         fields = [("ref", "Referencia", self.eng.next_ref(circuit, spec.type), "text")]
         fields += [(f"pin:{pin}", f"{label} ({pin})", "", "text") for pin, label in spec.pins]
         if spec.value_label:
@@ -379,13 +639,15 @@ class EngineeringPanel(QWidget):
             if not all(pins.values()):
                 raise ValueError("escribe el nodo de cada terminal (0 es tierra)")
             params = self.eng.make_parameters(spec.type, raw)
-            nuevo = self.eng.add_component(self.project, self.circuit_name, spec.type, v["ref"],
-                                           v.get("value", ""), pins, params)
+            comp = self.eng.build_component(spec.type, v["ref"],
+                                            v.get("value", ""), pins, params)
         except Exception as e:
             show_ui_error(self, e, "Componente")
             return
-        nuevo = S.freeze_layout(nuevo)
-        self.eng.repo.save_circuit(self.project, nuevo)
+        base = S.freeze_layout(self._view_circuit())
+        base.add(comp)
+        nuevo = S.freeze_layout(base)
+        self._save_view(nuevo)
         hist = self._hists.get(self._hist_key())
         if hist is not None:
             hist.registra(nuevo)
@@ -396,6 +658,7 @@ class EngineeringPanel(QWidget):
         canvas.place_requested.connect(self._sch_place)
         canvas.moved_many.connect(self._sch_move)
         canvas.connect_requested.connect(lambda a, b: self._edit(S.connect, a, b))
+        canvas.reconnect_requested.connect(lambda a, b: self._edit(S.reconecta, a, b))
         canvas.ground_requested.connect(lambda ref, pin: self._edit(S.ground, ref, pin))
         canvas.detach_requested.connect(lambda ref, pin: self._edit(S.detach, ref, pin))
         canvas.rotate_requested.connect(lambda ref: self._edit(S.rotate, ref))
@@ -407,22 +670,57 @@ class EngineeringPanel(QWidget):
 
     # -- history and clipboard ---------------------------------------------------------------
     def _hist_key(self) -> tuple:
-        return (self.project, self.circuit_name)
+        return (self.project, self.circuit_name, tuple(self._ruta))
+
+    def _view_circuit(self):
+        """The circuit being looked at/edited: the entered sheet, or the top one."""
+        if not (self.project and self.circuit_name):
+            return None
+        if self._ruta:
+            hoja = self._bloques.get(self._ruta[-1])
+            if hoja is not None:
+                return hoja.circuito
+            self._ruta = []            # the sheet vanished: go back to the top
+        return self.eng.repo.load_circuit(self.project, self.circuit_name)
+
+    def _save_view(self, nuevo) -> None:
+        """Persist the circuit being edited where it belongs (a sheet, or the top)."""
+        if self._ruta:
+            nombre = self._ruta[-1]
+            hoja = self._bloques[nombre]
+            self._bloques[nombre] = B.SubSheet(hoja.name, hoja.pins, nuevo, hoja.notas)
+            arriba = self.eng.repo.load_circuit(self.project, self.circuit_name)
+            if arriba is not None:
+                self.eng.repo.save_circuit(self.project, arriba,
+                                           bloques=B.biblioteca_a_json(self._bloques))
+        else:
+            self.eng.repo.save_circuit(self.project, nuevo,
+                                       bloques=B.biblioteca_a_json(self._bloques))
 
     def _history(self) -> E.Historial | None:
-        """The current circuit's history, created lazily from what is stored."""
+        """The view circuit's history, created lazily from what is stored."""
         if not (self.project and self.circuit_name):
             return None
         key = self._hist_key()
         hist = self._hists.get(key)
         if hist is None:
-            circuit = S.freeze_layout(self.eng.repo.load_circuit(self.project, self.circuit_name))
-            hist = E.Historial(circuit)
+            actual = self._view_circuit()
+            if actual is None:
+                return None
+            hist = E.Historial(S.freeze_layout(actual))
             self._hists[key] = hist
         return hist
 
     def _invalidate_history(self) -> None:
         self._hists.pop(self._hist_key(), None)
+
+    def _current_circuit(self):
+        """The circuit the editor works on, with layout frozen so positions are real."""
+        hist = self._hists.get(self._hist_key())
+        if hist is not None:
+            return hist.actual
+        actual = self._view_circuit()
+        return S.freeze_layout(actual) if actual is not None else None
 
     def _edit(self, fn, *args) -> bool:
         """Apply one reversible operation through the history and save the result."""
@@ -431,7 +729,7 @@ class EngineeringPanel(QWidget):
             return False
         try:
             new = hist.aplica(fn, *args)
-            self.eng.repo.save_circuit(self.project, new)
+            self._save_view(new)
         except Exception as e:
             show_ui_error(self, e, "Componente")
             self._refresh_detail(keep_view=True)
@@ -455,13 +753,13 @@ class EngineeringPanel(QWidget):
     def _undo(self) -> None:
         hist = self._history()
         if hist is not None and hist.deshacer():
-            self.eng.repo.save_circuit(self.project, hist.actual)
+            self._save_view(hist.actual)
             self._refresh_detail(keep_view=True)
 
     def _redo(self) -> None:
         hist = self._history()
         if hist is not None and hist.rehacer():
-            self.eng.repo.save_circuit(self.project, hist.actual)
+            self._save_view(hist.actual)
             self._refresh_detail(keep_view=True)
 
     def _selected(self) -> E.Seleccion:
@@ -532,10 +830,1214 @@ class EngineeringPanel(QWidget):
         except Exception as e:
             show_ui_error(self, e, title)
             return
-        self.eng.repo.save_circuit(self.project, nuevo)
+        self._save_view(nuevo)
         nuevas = {c.ref.upper() for c in nuevo.components} - antes
         self.schematic.canvas.selection = Selection(frozenset(nuevas))
         self._refresh_detail(keep_view=True)
+
+    # -- blocks: group a selection, ungroup, enter/exit the sheet (§7.7) ---------------------
+    def _block_selected(self):
+        """The single selected component, if it is a block; else None."""
+        refs = self.schematic.canvas.selected_refs
+        if len(refs) != 1:
+            return None
+        circ = self._current_circuit()
+        comp = next((c for c in circ.components if c.ref.upper() == refs[0]), None)
+        return comp if comp is not None and comp.type.upper() == S.BLOCK else None
+
+    def _agrupa(self) -> None:
+        """Create a reusable block (a sheet) from the selection, leaving an `X` in its place."""
+        refs = self.schematic.canvas.selected_refs
+        if not refs:
+            return
+        v = prompt_form(self, "Bloque", [("name", "Nombre", "", "text")],
+                        context="La selección se convierte en una hoja reutilizable.",
+                        primary="Agrupar")
+        if not v or not str(v["name"]).strip():
+            return
+        try:
+            nuevo, hoja = B.agrupa(self._current_circuit(), set(refs), str(v["name"]).strip())
+        except Exception as e:
+            show_ui_error(self, e, "Agrupar")
+            return
+        self._invalidate_history()
+        self._bloques[hoja.name] = hoja
+        self._save_view(nuevo)
+        self._refresh_detail()
+        vivas = {c.ref.upper() for c in nuevo.components}
+        nuevas = vivas - {r.upper() for r in refs}
+        self.schematic.canvas.selection = Selection(frozenset(nuevas))
+        self._sync_edit_actions()
+
+    def _desagrupa(self) -> None:
+        """Expand the selected block back into the circuit above it."""
+        comp = self._block_selected()
+        if comp is None:
+            return
+        hoja_nombre = (comp.parameters or {}).get("sheet")
+        hoja = self._bloques.get(hoja_nombre)
+        if hoja is None:
+            show_ui_error(self, ValueError(
+                f"no se conoce la hoja {hoja_nombre!r}"), "Desagrupar")
+            return
+        try:
+            nuevo = B.desagrupa(self._current_circuit(), comp.ref, hoja)
+        except Exception as e:
+            show_ui_error(self, e, "Desagrupar")
+            return
+        self._invalidate_history()
+        self._save_view(nuevo)
+        self.schematic.canvas.clear_selection()
+        self._refresh_detail()
+
+    def _enter_block(self) -> None:
+        """Open the sheet of the selected block for editing (a breadcrumb goes back)."""
+        comp = self._block_selected()
+        if comp is None:
+            return
+        nombre = (comp.parameters or {}).get("sheet")
+        if nombre not in self._bloques:
+            return
+        self._ruta.append(nombre)
+        self.schematic.canvas.clear_selection()
+        self._refresh_detail()
+
+    def _exit_block(self) -> None:
+        if self._ruta:
+            self._ruta.pop()
+            self.schematic.canvas.clear_selection()
+            self._refresh_detail()
+
+    # -- versiones ligeras del circuito (§7.12) ---------------------------------------------
+    def _snapshot(self) -> None:
+        """Freeze the circuit as it stands now (netlist, notes and library)."""
+        if not (self.project and self.circuit_name):
+            return
+        v = prompt_form(self, "Versión", [("label", "Etiqueta (opcional)", "", "text")],
+                        context="Se guarda una copia del circuito tal como está ahora.",
+                        primary="Guardar versión")
+        if v is None:
+            return
+        try:
+            n = self.eng.snapshot_circuit(self.project, self.circuit_name,
+                                          str(v["label"]).strip())
+        except Exception as e:
+            show_ui_error(self, e, "Guardar versión")
+            return
+        information(self, "Versión guardada",
+                    f"Guardada la versión v{n} de «{self.circuit_name}».")
+
+    def _versions(self) -> None:
+        """List the stored versions; compare one with the present or make it current again."""
+        if not (self.project and self.circuit_name):
+            return
+        project, nombre = self.project, self.circuit_name
+        try:
+            rows = self.eng.list_versions(project, nombre)
+        except Exception as e:
+            show_ui_error(self, e, "Versiones")
+            return
+        if not rows:
+            information(self, "Versiones",
+                        "Todavía no hay versiones guardadas de este circuito.")
+            return
+
+        def comparar(version: int) -> tuple[str, ...]:
+            try:
+                return self.eng.compare_version(project, nombre, version)
+            except Exception as e:  # el diálogo nunca debe romper por una comparación
+                return (f"no se pudo comparar: {e}",)
+
+        def comparar_dos(a: int, b: int) -> tuple[str, ...]:
+            try:
+                return self.eng.compare_versions(project, nombre, a, b)
+            except Exception as e:
+                return (f"no se pudo comparar: {e}",)
+
+        dlg = VersionsDialog(self, rows, comparar=comparar, comparar_dos=comparar_dos)
+        dlg.exec()
+        if dlg.action != "restore" or dlg.selected_version is None:
+            return
+        try:
+            self.eng.restore_version(project, nombre, dlg.selected_version)
+        except Exception as e:
+            show_ui_error(self, e, "Restaurar versión")
+            return
+        self._invalidate_history()
+        self._ruta = []
+        self._bloques = self.eng.load_bloques(project, nombre)
+        self.schematic.canvas.clear_selection()
+        self._refresh_detail()
+        information(self, "Versión restaurada",
+                    f"El circuito «{nombre}» vuelve a la versión v{dlg.selected_version}.")
+
+    # -- biblioteca de bloques del proyecto (§7.7) -----------------------------------------
+    def _compartir(self) -> None:
+        """Publica las hojas de este circuito en la biblioteca del proyecto."""
+        if not (self.project and self.circuit_name):
+            return
+        try:
+            nuevas = self.eng.compartir_bloques(self.project, self.circuit_name)
+        except Exception as e:
+            show_ui_error(self, e, "Biblioteca del proyecto")
+            return
+        information(self, "Biblioteca del proyecto",
+                    (f"Hojas publicadas: {', '.join(nuevas)}." if nuevas
+                     else "El proyecto ya tenía esas hojas (se han actualizado)."))
+
+    def _traer(self) -> None:
+        """Trae a este circuito las hojas que ya tiene el proyecto."""
+        if not (self.project and self.circuit_name):
+            return
+        try:
+            nuevas = self.eng.usar_bloques(self.project, self.circuit_name)
+        except Exception as e:
+            show_ui_error(self, e, "Biblioteca del proyecto")
+            return
+        if not nuevas:
+            information(self, "Biblioteca del proyecto",
+                        "No hay hojas nuevas que traer.")
+            return
+        self._bloques = self.eng.load_bloques(self.project, self.circuit_name)
+        information(self, "Biblioteca del proyecto",
+                    f"Hojas traídas: {', '.join(nuevas)}.")
+
+    # -- catálogo de hojas del circuito (§7.7) ---------------------------------------------
+    def _biblioteca(self) -> None:
+        """El catálogo de hojas: renombrar o borrar sin salir a agrupar/desagrupar."""
+        if not (self.project and self.circuit_name):
+            return
+        try:
+            filas = self.eng.catalogo_bloques(self.project, self.circuit_name)
+        except Exception as e:
+            show_ui_error(self, e, "Biblioteca de hojas")
+            return
+        if not filas:
+            information(self, "Biblioteca de hojas",
+                        "Este circuito todavía no tiene hojas. Agrupa una selección para crear una.")
+            return
+        dlg = BibliotecaDialog(self, filas)
+        dlg.exec()
+        if dlg.action == "rename" and dlg.selected_name:
+            try:
+                self.eng.renombrar_hoja(self.project, self.circuit_name,
+                                        dlg.selected_name, dlg.nuevo_nombre)
+            except Exception as e:
+                show_ui_error(self, e, "Renombrar hoja")
+                return
+            self._tras_biblioteca(dlg.selected_name, dlg.nuevo_nombre)
+        elif dlg.action == "delete" and dlg.selected_name:
+            try:
+                self.eng.borrar_hoja(self.project, self.circuit_name, dlg.selected_name)
+            except Exception as e:
+                show_ui_error(self, e, "Borrar hoja")
+                return
+            self._tras_biblioteca(dlg.selected_name, None)
+
+    def _tras_biblioteca(self, viejo: str, nuevo: str | None) -> None:
+        """Tras tocar la biblioteca: recarga, arregla la ruta y redibuja."""
+        self._invalidate_history()
+        self._bloques = self.eng.load_bloques(self.project, self.circuit_name)
+        self._ruta = [nuevo if (nuevo is not None and n == viejo) else n
+                      for n in self._ruta]
+        if self._ruta and self._ruta[-1] not in self._bloques:
+            self._ruta = []
+        self.schematic.canvas.clear_selection()
+        self._refresh_detail()
+
+    # -- salidas e informes (§7.9) ---------------------------------------------------------
+    def _outputs(self) -> None:
+        """BOM, netlist con jerarquía e informe de práctica del circuito elegido."""
+        if not (self.project and self.circuit_name):
+            return
+        project, nombre = self.project, self.circuit_name
+        try:
+            textos = {
+                "bom": self.eng.bom_csv(project, nombre),
+                "netlist": self.eng.netlist_jerarquico(project, nombre),
+                "informe": self.eng.informe_practica(project, nombre, "md"),
+                "spice": self.eng.spice_netlist(project, nombre),
+            }
+        except Exception as e:
+            show_ui_error(self, e, "Salidas")
+            return
+        dlg = OutputsDialog(self, textos, exportar=self._exportar_salida)
+        dlg.exec()
+
+    def _conmutacion(self) -> None:
+        """El apagado de un diodo por control de carga (§9.2.2)."""
+        from academic_core.ui.conmutacion import ConmutacionPanel
+        from academic_core.ui.dialogs import DialogFrame, prompt_form
+
+        datos = prompt_form(
+            self, "Conmutación por control de carga",
+            [("i_f", "Corriente de conducción", "1 mA", "text"),
+             ("i_r", "Corriente inversa", "1 mA", "text"),
+             ("tau_f", "Tiempo de vida de los minoritarios", "20 ns", "text"),
+             ("r", "Resistencia de la fuente", "50 ohm", "text"),
+             ("c_j", "Capacidad de la unión", "10 pF", "text")],
+            context="El tiempo de almacenamiento y el de caída del diodo, con "
+                    "la solución analítica paso a paso (§9.2.2).",
+            primary="Calcular")
+        if datos is None:
+            return
+
+        class _Panel(DialogFrame):
+            def __init__(self, parent, servicio, valores):
+                super().__init__(
+                    parent, "Conmutación por control de carga",
+                    context="Los dos tiempos del apagado del diodo y la "
+                            "solución de la ecuación de control de carga "
+                            "(§9.2.2).",
+                    primary="Cerrar", secondary=None, min_width=760)
+                self.panel = ConmutacionPanel()
+                self.panel.fijar(servicio.conmutacion(*valores))
+                self.body.addWidget(self.panel)
+
+        valores = tuple(str(datos[clave]) for clave in
+                        ("i_f", "i_r", "tau_f", "r", "c_j"))
+        _Panel(self, self.eng, valores).exec()
+
+    def _heterounion(self) -> None:
+        """Los saltos de banda y el potencial interno de una heterounión."""
+        from academic_core.ui.dialogs import DialogFrame, prompt_form
+        from academic_core.ui.optoelectronica import HeterounionPanel
+
+        datos = prompt_form(
+            self, "Heterounión",
+            [("eg1", "Gap del material 1 (eV)", "1.798", "text"),
+             ("chi1", "Afinidad del material 1 (eV)", "3.74", "text"),
+             ("eg2", "Gap del material 2 (eV)", "1.424", "text"),
+             ("chi2", "Afinidad del material 2 (eV)", "4.07", "text"),
+             ("delta1", "EF − Ev1 del lado 1 (eV)", "0.2", "text"),
+             ("delta2", "Ec2 − EF del lado 2 (eV)", "0.2", "text")],
+            context="Los saltos de banda por la regla de Anderson y el "
+                    "potencial interno, con la comprobación ΔEc + ΔEv = ΔEg "
+                    "(§9.7).",
+            primary="Calcular")
+        if datos is None:
+            return
+
+        class _Panel(DialogFrame):
+            def __init__(self, parent, servicio, valores):
+                super().__init__(
+                    parent, "Heterounión",
+                    context="Los saltos de banda, la comprobación de rango y "
+                            "el potencial interno de la unión (§9.7).",
+                    primary="Cerrar", secondary=None, min_width=760)
+                self.panel = HeterounionPanel()
+                self.panel.fijar(servicio.heterounion(*valores))
+                self.body.addWidget(self.panel)
+
+        claves = ("eg1", "chi1", "eg2", "chi2", "delta1", "delta2")
+        valores = tuple(str(datos[clave]) for clave in claves)
+        _Panel(self, self.eng, valores).exec()
+
+    def _led(self) -> None:
+        """El LED: el color, las eficiencias, la potencia y la resistencia."""
+        from academic_core.ui.dialogs import DialogFrame, prompt_form
+        from academic_core.ui.optoelectronica import LedPanel
+
+        datos = prompt_form(
+            self, "LED",
+            [("eg_ev", "Gap (eV)", "1.424", "text"),
+             ("tau_r", "Tiempo de vida radiativo", "10 ns", "text"),
+             ("tau_nr", "Tiempo de vida no radiativo", "100 ns", "text"),
+             ("extraccion", "Extracción óptica (0 a 1)", "0.25", "text"),
+             ("i_f", "Corriente del LED", "20 mA", "text"),
+             ("v_f", "Tensión del LED", "2 V", "text"),
+             ("vs", "Tensión de la fuente", "5 V", "text")],
+            context="El color que da el gap, las eficiencias cuánticas, la "
+                    "potencia óptica y la resistencia limitadora (§9.7).",
+            primary="Calcular")
+        if datos is None:
+            return
+
+        class _Panel(DialogFrame):
+            def __init__(self, parent, servicio, valores):
+                super().__init__(
+                    parent, "LED",
+                    context="El color, las eficiencias, la potencia óptica y "
+                            "la resistencia limitadora (§9.7).",
+                    primary="Cerrar", secondary=None, min_width=760)
+                self.panel = LedPanel()
+                self.panel.fijar(servicio.led(*valores))
+                self.body.addWidget(self.panel)
+
+        claves = ("eg_ev", "tau_r", "tau_nr", "extraccion", "i_f", "v_f", "vs")
+        valores = tuple(str(datos[clave]) for clave in claves)
+        _Panel(self, self.eng, valores).exec()
+
+    def _laser(self) -> None:
+        """Un láser: la cavidad, el umbral, la eficiencia y la L-I."""
+        from academic_core.ui.dialogs import DialogFrame, prompt_form
+        from academic_core.ui.optoelectronica import LaserPanel
+
+        datos = prompt_form(
+            self, "Láser",
+            [("n", "Índice de grupo", "3.5", "text"),
+             ("L_um", "Longitud de la cavidad", "300 um", "text"),
+             ("m", "Orden del modo", "2100", "text"),
+             ("r1", "Reflectividad del espejo 1", "0.32", "text"),
+             ("r2", "Reflectividad del espejo 2", "0.32", "text"),
+             ("alpha_i", "Pérdidas internas (cm⁻¹)", "10", "text"),
+             ("gamma", "Factor de confinamiento", "0.3", "text"),
+             ("a", "Ganancia diferencial (cm²)", "2.5e-16", "text"),
+             ("n_tr", "Densidad de transparencia (cm⁻³)", "1e18", "text"),
+             ("tau", "Tiempo de vida", "2 ns", "text"),
+             ("eta_i", "Eficiencia de inyección", "0.8", "text"),
+             ("w", "Anchura del guía", "2 um", "text"),
+             ("d", "Espesor del activo", "0.2 um", "text"),
+             ("i", "Corriente de trabajo", "100 mA", "text")],
+            context="La cavidad de Fabry-Pérot, la condición de umbral "
+                    "(ganancia = pérdidas), la eficiencia diferencial y la "
+                    "potencia de salida del láser (§9.7).",
+            primary="Calcular")
+        if datos is None:
+            return
+
+        class _Panel(DialogFrame):
+            def __init__(self, parent, servicio, valores):
+                super().__init__(
+                    parent, "Láser",
+                    context="El modo de la cavidad, el umbral, la eficiencia "
+                            "y la L-I del láser (§9.7).",
+                    primary="Cerrar", secondary=None, min_width=780)
+                self.panel = LaserPanel()
+                self.panel.fijar(servicio.laser(*valores))
+                self.body.addWidget(self.panel)
+
+        claves = ("n", "L_um", "m", "r1", "r2", "alpha_i", "gamma", "a", "n_tr",
+                  "tau", "eta_i", "w", "d", "i")
+        valores = tuple(str(datos[clave]) for clave in claves)
+        _Panel(self, self.eng, valores).exec()
+
+    def _realimentacion(self) -> None:
+        """El lazo de realimentación: Af, el error, las impedancias y el BW."""
+        from academic_core.ui.dialogs import DialogFrame, prompt_form
+        from academic_core.ui.realimentacion import RealimentacionPanel
+
+        mezclas = [("serie (tensión en la entrada)", "serie"),
+                   ("paralelo (corriente en la entrada)", "paralelo")]
+        muestreos = [("tensión (en paralelo con la carga)", "tension"),
+                     ("corriente (en serie con la carga)", "corriente")]
+        datos = prompt_form(
+            self, "Realimentación",
+            [("a", "Ganancia del amplificador básico A", "1e5", "text"),
+             ("beta", "Realimentación β", "0.01", "text"),
+             ("mezcla", "Mezcla en la entrada", mezclas, "combo"),
+             ("muestreo", "Muestreo en la salida", muestreos, "combo"),
+             ("ri", "Impedancia de entrada (Ω, vacío = no)", "10000", "text"),
+             ("ro", "Impedancia de salida (Ω, vacío = no)", "1000", "text"),
+             ("bw", "Ancho de banda (Hz, vacío = no)", "10000", "text")],
+            context="La realimentación negativa por bloques: T = Aβ, "
+                    "Af = A/(1+T) frente a 1/β, la desensibilización, las "
+                    "impedancias con (1+T) y el ancho de banda (§10.7).",
+            primary="Calcular")
+        if datos is None:
+            return
+
+        class _Panel(DialogFrame):
+            def __init__(self, parent, servicio, valores):
+                super().__init__(
+                    parent, "Realimentación",
+                    context="El lazo en su forma de bloques: la topología, "
+                            "las ganancias, el error y las impedancias (§10.7).",
+                    primary="Cerrar", secondary=None, min_width=780)
+                self.panel = RealimentacionPanel()
+                self.panel.fijar(servicio.realimentacion(*valores))
+                self.body.addWidget(self.panel)
+
+        claves = ("a", "beta", "mezcla", "muestreo", "ri", "ro", "bw")
+        valores = tuple(str(datos[clave]) for clave in claves)
+        _Panel(self, self.eng, valores).exec()
+
+    def _estabilidad(self) -> None:
+        """La estabilidad del lazo: Routh, márgenes, LGR y escalón."""
+        from academic_core.ui.dialogs import DialogFrame, prompt_form
+        from academic_core.ui.estabilidad import EstabilidadPanel
+
+        datos = prompt_form(
+            self, "Estabilidad del lazo",
+            [("k", "Ganancia de continua K", "1000", "text"),
+             ("polos", "Polos (Hz, separados por comas)", "1 kHz, 1 MHz",
+              "text"),
+             ("ceros", "Ceros (Hz, separados por comas; vacío = no)", "",
+              "text")],
+            context="La estabilidad del lazo T(s) = K·Π(1+s/ωz)/Π(1+s/ωp): "
+                    "Routh de 1+T, rango y K crítica, márgenes de fase y "
+                    "ganancia, LGR y escalón con su sobreimpulso (§10.8).",
+            primary="Calcular")
+        if datos is None:
+            return
+
+        class _Panel(DialogFrame):
+            def __init__(self, parent, servicio, valores):
+                super().__init__(
+                    parent, "Estabilidad del lazo",
+                    context="El diagnóstico, Routh, los márgenes, el LGR y el "
+                            "escalón del lazo realimentado (§10.8).",
+                    primary="Cerrar", secondary=None, min_width=860)
+                self.panel = EstabilidadPanel()
+                self.panel.fijar(servicio.estabilidad(*valores))
+                self.body.addWidget(self.panel)
+
+        claves = ("k", "polos", "ceros")
+        valores = tuple(str(datos[clave]) for clave in claves)
+        _Panel(self, self.eng, valores).exec()
+
+    def _compensacion(self) -> None:
+        """La compensación del lazo: seis diseños del §10.8."""
+        from academic_core.ui.compensacion import CompensacionPanel
+        from academic_core.ui.dialogs import DialogFrame, prompt_form
+
+        tipos = (
+            ("Adelanto de fase (R1, R2, C)", "adelanto"),
+            ("Retardo de fase (R1, R2, C)", "retardo"),
+            ("Polo dominante por Cc (Miller)", "polo_dominante"),
+            ("Cero de realimentación (TIA, Cf)", "cero_realimentacion"),
+            ("Carga capacitiva y Riso", "carga_capacitiva"),
+            ("Doble polo con cero", "doble_polo"),
+        )
+        elegido = prompt_form(
+            self, "Compensación del lazo",
+            [("tipo", "Tipo de compensación", list(tipos), "combo")],
+            context="La compensación del §10.8: la red que corrige el lazo "
+                    "realimentado. Elige la técnica y el formulario pide sus "
+                    "magnitudes.",
+            primary="Siguiente")
+        if elegido is None:
+            return
+        tipo = elegido["tipo"]
+        campos = {
+            "adelanto": [
+                ("phi_m", "Fase máxima φm (grados)", "45", "text"),
+                ("f_m", "Frecuencia de φm (Hz)", "1 kHz", "text"),
+                ("c", "Capacidad C de la red", "10 nF", "text")],
+            "retardo": [
+                ("beta", "Atenuación β (> 1)", "10", "text"),
+                ("f_p", "Frecuencia del polo (Hz)", "100 Hz", "text"),
+                ("c", "Capacidad C de la red", "1 uF", "text")],
+            "polo_dominante": [
+                ("gm1", "gm1 de la primera etapa", "0.1 mS", "text"),
+                ("gm2", "gm2 de la segunda etapa", "1 mS", "text"),
+                ("r1", "r1 de la primera etapa", "10 Mohm", "text"),
+                ("r2", "r2 de la segunda etapa", "1 Mohm", "text"),
+                ("cl", "Carga capacitiva CL", "10 pF", "text"),
+                ("pm_obj", "Margen de fase objetivo (grados)", "60", "text"),
+                ("cc", "Cc (vacío = diseñar)", "", "text")],
+            "cero_realimentacion": [
+                ("rf", "Resistencia de realimentación Rf", "1 Mohm", "text"),
+                ("cin", "Capacidad de entrada Cin", "10 pF", "text"),
+                ("gbw", "Ganancia-ancho de banda GBW", "10 MHz", "text"),
+                ("pm_obj", "Margen de fase objetivo (grados)", "45", "text"),
+                ("cf", "Cf (vacío = diseñar)", "", "text")],
+            "carga_capacitiva": [
+                ("gbw", "Ganancia-ancho de banda GBW", "10 MHz", "text"),
+                ("ro", "Resistencia de salida Ro", "50 ohm", "text"),
+                ("cl", "Carga capacitiva CL", "1 nF", "text"),
+                ("riso", "Resistencia de aislamiento Riso", "0 ohm", "text"),
+                ("pm_obj", "Margen de fase objetivo (grados)", "45", "text")],
+            "doble_polo": [
+                ("f_dp", "Frecuencia del doble polo", "1 MHz", "text"),
+                ("k", "Ganancia de continua K (> 1)", "10", "text"),
+                ("pm_obj", "Margen de fase objetivo (grados)", "45", "text"),
+                ("fz", "Cero fz (vacío = diseñar)", "", "text")],
+        }[tipo]
+        datos = prompt_form(
+            self, "Compensación del lazo", campos,
+            context="El diseño se contrasta con el motor de márgenes: el MF "
+                    "analítico y el de Bode tienen que coincidir.",
+            primary="Diseñar")
+        if datos is None:
+            return
+
+        class _Panel(DialogFrame):
+            def __init__(self, parent, servicio, tipo, valores):
+                super().__init__(
+                    parent, "Compensación del lazo",
+                    context="La red compensada, sus componentes y el margen "
+                            "de fase verificado (§10.8).",
+                    primary="Cerrar", secondary=None, min_width=900)
+                self.panel = CompensacionPanel()
+                self.panel.fijar(servicio.compensacion(tipo, **valores))
+                self.body.addWidget(self.panel)
+
+        _Panel(self, self.eng, tipo, dict(datos)).exec()
+
+    def _filtros(self) -> None:
+        """Filtros activos paso bajo: orden, polos, etapas y respuesta."""
+        from academic_core.ui.dialogs import DialogFrame, prompt_form
+        from academic_core.ui.filtros import FiltroPanel
+
+        tipos = (
+            ("Butterworth", "butterworth"),
+            ("Chebyshev I", "chebyshev1"),
+            ("Bessel-Thomson (n explícito)", "bessel"),
+        )
+        elegido = prompt_form(
+            self, "Filtro activo paso bajo",
+            [("tipo", "Aproximación", list(tipos), "combo")],
+            context="El §10.11: se piden las especificaciones de paso y "
+                    "rechazo; el dominio calcula orden, polos, etapas, Bode, "
+                    "retardo de grupo y escalón.",
+            primary="Siguiente")
+        if elegido is None:
+            return
+        tipo = elegido["tipo"]
+        campos = [
+            ("ap_db", "Rizado en la banda de paso Ap (dB)", "1", "text"),
+            ("as_db", "Atenuación mínima en el rechazo As (dB)", "40", "text"),
+            ("fp", "Frecuencia de paso fp", "1 kHz", "text"),
+            ("fs", "Frecuencia de rechazo fs", "2 kHz", "text"),
+            ("n", "Orden n (vacío = mínimo; Bessel lo exige)",
+             "4" if tipo == "bessel" else "", "text"),
+            ("gbw", "GBW del op-amp (vacío = no comprobar)", "10 MHz", "text"),
+            ("c", "Capacidad de referencia C", "10 nF", "text"),
+        ]
+        datos = prompt_form(
+            self, "Filtro activo paso bajo", campos,
+            context="Bessel no tiene fórmula cerrada de orden: hay que dar n. "
+                    "La comprobación de GBW usa 20·f0·Q y el Bode y el escalón "
+                    "los calcula el motor de control.",
+            primary="Diseñar")
+        if datos is None:
+            return
+
+        class _Panel(DialogFrame):
+            def __init__(self, parent, servicio, tipo, valores):
+                super().__init__(
+                    parent, "Filtro activo paso bajo",
+                    context="El filtro, sus etapas, el Bode muestreado y la "
+                            "verificación frente al motor de control (§10.11).",
+                    primary="Cerrar", secondary=None, min_width=980)
+                self.panel = FiltroPanel()
+                self.panel.fijar(servicio.filtro(tipo, **valores))
+                self.body.addWidget(self.panel)
+
+        _Panel(self, self.eng, tipo, dict(datos)).exec()
+
+    def _osciladores(self) -> None:
+        """Osciladores y temporizadores: diez diseños del §10.10."""
+        from academic_core.ui.dialogs import DialogFrame, prompt_form
+        from academic_core.ui.osciladores import OsciladorPanel
+
+        tipos = (
+            ("Puente de Wien", "wien"),
+            ("Cuadratura (dos integradores)", "cuadratura"),
+            ("Desfase RC (3 etapas)", "desfase_rc"),
+            ("Colpitts", "colpitts"),
+            ("Hartley", "hartley"),
+            ("Cristal", "cristal"),
+            ("Astable Schmitt", "schmitt"),
+            ("Triangular-cuadrada", "triangular"),
+            ("555 astable", "555_astable"),
+            ("555 monoestable", "555_monostable"),
+        )
+        elegido = prompt_form(
+            self, "Osciladores y temporizadores",
+            [("tipo", "Tipo de oscilador", list(tipos), "combo")],
+            context="El §10.10: la fórmula de frecuencia, la condición de "
+                    "arranque y la forma de onda. Los osciladores con lazo "
+                    "se contrastan con el motor de control.",
+            primary="Siguiente")
+        if elegido is None:
+            return
+        tipo = elegido["tipo"]
+        campos = {
+            "wien": [
+                ("r", "R1 = R2", "10 kohm", "text"),
+                ("c", "C1 = C2", "16 nF", "text"),
+                ("rg", "Rg", "10 kohm", "text"),
+                ("rf", "Rf (vacío = 2,1·Rg)", "", "text")],
+            "cuadratura": [
+                ("r", "R de los integradores", "10 kohm", "text"),
+                ("c", "C de los integradores", "10 nF", "text"),
+                ("av", "Ganancia de lazo Av", "1", "text")],
+            "desfase_rc": [
+                ("r", "R de cada etapa", "10 kohm", "text"),
+                ("c", "C de cada etapa", "10 nF", "text"),
+                ("av", "Ganancia del inversor Av", "29", "text")],
+            "colpitts": [
+                ("l", "Inductancia L", "10 uH", "text"),
+                ("c1", "Capacidad C1", "1 nF", "text"),
+                ("c2", "Capacidad C2", "1 nF", "text"),
+                ("gm", "gm del transistor (vacío = no comprobar)",
+                 "10 mS", "text"),
+                ("r", "Resistencia de carga R", "1 kohm", "text")],
+            "hartley": [
+                ("l1", "Inductancia L1", "100 uH", "text"),
+                ("l2", "Inductancia L2", "100 uH", "text"),
+                ("c", "Capacidad C", "100 pF", "text"),
+                ("m", "Inductancia mutua M", "0", "text"),
+                ("gm", "gm del transistor (vacío = no comprobar)",
+                 "10 mS", "text"),
+                ("r", "Resistencia de carga R", "1 kohm", "text")],
+            "cristal": [
+                ("ls", "Inductancia serie Ls", "1 H", "text"),
+                ("cs", "Capacidad serie Cs", "0.01 pF", "text"),
+                ("c0", "Capacidad paralela C0", "5 pF", "text"),
+                ("rs", "Resistencia serie Rs (vacío = sin Q)", "10 ohm",
+                 "text"),
+                ("cl", "Capacidad de carga CL (vacío = sin fL)", "",
+                 "text")],
+            "schmitt": [
+                ("r", "Resistencia R", "10 kohm", "text"),
+                ("c", "Capacidad C", "10 nF", "text"),
+                ("r1", "Resistencia R1", "10 kohm", "text"),
+                ("r2", "Resistencia R2", "20 kohm", "text"),
+                ("vsat", "Saturación Vsat", "10 V", "text"),
+                ("sr", "Slew-rate SR (vacío = no comprobar)", "1e6 V/s",
+                 "text")],
+            "triangular": [
+                ("r", "Resistencia R", "10 kohm", "text"),
+                ("c", "Capacidad C", "10 nF", "text"),
+                ("r1", "Resistencia R1", "10 kohm", "text"),
+                ("r2", "Resistencia R2", "20 kohm", "text"),
+                ("vsat", "Saturación Vsat", "10 V", "text"),
+                ("sr", "Slew-rate SR (vacío = no comprobar)", "1e6 V/s",
+                 "text")],
+            "555_astable": [
+                ("ra", "Resistencia RA", "4.7 kohm", "text"),
+                ("rb", "Resistencia RB", "10 kohm", "text"),
+                ("c", "Capacidad C", "10 nF", "text"),
+                ("vcc", "Alimentación Vcc (vacío = sin niveles)", "5 V",
+                 "text")],
+            "555_monostable": [
+                ("r", "Resistencia R", "10 kohm", "text"),
+                ("c", "Capacidad C", "10 uF", "text")],
+        }[tipo]
+        datos = prompt_form(
+            self, "Osciladores y temporizadores", campos,
+            context="La fórmula de frecuencia y la condición de arranque se "
+                    "calculan en el dominio; el THD solo se aproxima para "
+                    "las formas cuadrada y triangular.",
+            primary="Diseñar")
+        if datos is None:
+            return
+
+        class _Panel(DialogFrame):
+            def __init__(self, parent, servicio, tipo, valores):
+                super().__init__(
+                    parent, "Osciladores y temporizadores",
+                    context="El oscilador, sus componentes, su condición de "
+                            "arranque y la verificación (§10.10).",
+                    primary="Cerrar", secondary=None, min_width=900)
+                self.panel = OsciladorPanel()
+                self.panel.fijar(servicio.oscilador(tipo, **valores))
+                self.panel.fijar_verificacion(
+                    servicio.verifica_oscilador(tipo, **valores))
+                self.body.addWidget(self.panel)
+
+        _Panel(self, self.eng, tipo, dict(datos)).exec()
+
+    def _fotodetector(self) -> None:
+        """Un fotodiodo: la responsividad, ISC/VOC, el ruido y el NEP."""
+        from academic_core.ui.dialogs import DialogFrame, prompt_form
+        from academic_core.ui.optoelectronica import FotodetectorPanel
+
+        datos = prompt_form(
+            self, "Fotodetector",
+            [("eta", "Eficiencia cuántica (0 a 1)", "0.8", "text"),
+             ("lam", "Longitud de onda", "850 nm", "text"),
+             ("p_opt", "Potencia óptica incidente", "1 mW", "text"),
+             ("i_s", "Corriente de saturación (oscuridad)", "1 nA", "text"),
+             ("n", "Factor de idealidad", "1", "text"),
+             ("t", "Temperatura", "300 K", "text"),
+             ("r_carga", "Resistencia de carga", "1 kohm", "text"),
+             ("b", "Ancho de banda", "1 MHz", "text")],
+            context="La responsividad, las corrientes de cortocircuito y "
+                    "abierto, el ruido shot y térmico y el NEP del "
+                    "fotodiodo (§9.7).",
+            primary="Calcular")
+        if datos is None:
+            return
+
+        class _Panel(DialogFrame):
+            def __init__(self, parent, servicio, valores):
+                super().__init__(
+                    parent, "Fotodetector",
+                    context="La responsividad, las dos corrientes, el ruido y "
+                            "el NEP (§9.7).",
+                    primary="Cerrar", secondary=None, min_width=760)
+                self.panel = FotodetectorPanel()
+                self.panel.fijar(servicio.fotodetector(*valores))
+                self.body.addWidget(self.panel)
+
+        claves = ("eta", "lam", "p_opt", "i_s", "n", "t", "r_carga", "b")
+        valores = tuple(str(datos[clave]) for clave in claves)
+        _Panel(self, self.eng, valores).exec()
+
+    def _celula_solar(self) -> None:
+        """La célula solar: la I-V, el MPP, el factor de forma y el η."""
+        from academic_core.ui.dialogs import DialogFrame, prompt_form
+        from academic_core.ui.optoelectronica import CelulaSolarPanel
+
+        datos = prompt_form(
+            self, "Célula solar",
+            [("i_l", "Corriente de iluminación", "30 mA", "text"),
+             ("i_s", "Corriente de saturación", "1 nA", "text"),
+             ("n", "Factor de idealidad", "1.3", "text"),
+             ("area", "Superficie (cm²)", "1", "text"),
+             ("irradiancia", "Irradiancia (mW/cm²)", "100", "text")],
+            context="La I-V de la célula, su punto de máxima potencia, el "
+                    "factor de forma (con Green como segundo camino) y el "
+                    "rendimiento (§9.7).",
+            primary="Calcular")
+        if datos is None:
+            return
+
+        class _Panel(DialogFrame):
+            def __init__(self, parent, servicio, valores):
+                super().__init__(
+                    parent, "Célula solar",
+                    context="La I-V, el MPP, el factor de forma y el "
+                            "rendimiento (§9.7).",
+                    primary="Cerrar", secondary=None, min_width=760)
+                self.panel = CelulaSolarPanel()
+                self.panel.fijar(servicio.celula_solar(*valores))
+                self.body.addWidget(self.panel)
+
+        claves = ("i_l", "i_s", "n", "area", "irradiancia")
+        valores = tuple(str(datos[clave]) for clave in claves)
+        _Panel(self, self.eng, valores).exec()
+
+    def _conmutacion_bjt(self) -> None:
+        """El encendido y el apagado de un BJT por control de carga (§9.4.1)."""
+        from academic_core.ui.conmutacion_bjt import ConmutacionBJTPanel
+        from academic_core.ui.dialogs import DialogFrame, prompt_form
+
+        datos = prompt_form(
+            self, "Conmutación del transistor bipolar",
+            [("v_i", "Tensión de entrada", "5 V", "text"),
+             ("v_be_on", "Tensión de conducción", "0.7 V", "text"),
+             ("r_b", "Resistencia de base", "1 kohm", "text"),
+             ("c_be", "Capacidad de entrada", "100 pF", "text"),
+             ("i_b1", "Corriente de base de encendido", "1 mA", "text"),
+             ("i_b2", "Corriente de base de apagado", "1 mA", "text"),
+             ("i_cs", "Corriente de colector de saturación", "10 mA", "text"),
+             ("beta", "Ganancia β", "100", "text"),
+             ("tau_f", "Tiempo de tránsito τ_F", "100 ps", "text")],
+            context="Los cuatro tiempos del transistor bipolar —retardo, "
+                    "subida, almacenamiento y caída— por control de carga "
+                    "(§9.4.1).",
+            primary="Calcular")
+        if datos is None:
+            return
+
+        class _Panel(DialogFrame):
+            def __init__(self, parent, servicio, valores):
+                super().__init__(
+                    parent, "Conmutación del transistor bipolar",
+                    context="Los cuatro tiempos del BJT y la carga de base de "
+                            "cada fase, con la ecuación de control de carga "
+                            "(§9.4.1).",
+                    primary="Cerrar", secondary=None, min_width=820)
+                self.panel = ConmutacionBJTPanel()
+                self.panel.fijar(servicio.conmutacion_bjt(*valores))
+                self.body.addWidget(self.panel)
+
+        claves = ("v_i", "v_be_on", "r_b", "c_be", "i_b1", "i_b2", "i_cs",
+                  "beta", "tau_f")
+        valores = tuple(str(datos[clave]) for clave in claves)
+        _Panel(self, self.eng, valores).exec()
+
+    #: Los campos del trazador por dispositivo: (clave, rótulo, valor por defecto).
+    _CAMPOS_TRAZADOR = {
+        "diodo": [("i_s", "Corriente de saturación Is", "1e-14 A"),
+                  ("n", "Factor de idealidad n", "1"),
+                  ("vt", "Tensión térmica Vt", "25.852 mV"),
+                  ("v_min", "Tensión mínima", "-1 V"),
+                  ("v_max", "Tensión máxima", "0.8 V"),
+                  ("p_max", "Límite de potencia (vacío = sin límite)", "0.5 W")],
+        "bjt": [("polaridad", "Polaridad (NPN o PNP)", "NPN"),
+                ("i_s", "Corriente de saturación Is", "1e-15 A"),
+                ("beta_f", "βF", "100"), ("beta_r", "βR", "1"),
+                ("n_f", "NF", "1"), ("n_r", "NR", "1"),
+                ("vt", "Tensión térmica Vt", "25.852 mV"),
+                ("x_max", "Vce máxima", "10 V"),
+                ("escalones", "Escalones de Ib (separados por comas)", "10 uA, 20 uA, 40 uA"),
+                ("p_max", "Límite de potencia (vacío = sin límite)", "20 mW")],
+        "mosfet": [("polaridad", "Polaridad (NMOS o PMOS)", "NMOS"),
+                   ("kp", "Kp (en A/V²)", "2e-3"), ("vto", "Vto (magnitud)", "1 V"),
+                   ("lambda", "λ (en 1/V)", "0.02"),
+                   ("x_max", "Vds máxima", "5 V"),
+                   ("escalones", "Escalones de Vgs (separados por comas)", "2 V, 3 V, 4 V"),
+                   ("p_max", "Límite de potencia (vacío = sin límite)", "10 mW")],
+    }
+
+    def _trazador(self) -> None:
+        """El trazador de curvas del §8.10."""
+        from academic_core.ui.dialogs import DialogFrame, prompt_form
+        from academic_core.ui.trazador import TrazadorPanel
+
+        eleccion = prompt_form(
+            self, "Trazador de curvas",
+            [("dispositivo", "Dispositivo",
+              [("Diodo: I-V", "diodo"), ("BJT: Ic-Vce", "bjt"),
+               ("MOSFET: Id-Vds", "mosfet")], "combo")],
+            context="Elige el dispositivo que se barre (§8.10).", primary="Seguir")
+        if eleccion is None:
+            return
+        dispositivo = eleccion["dispositivo"]
+        campos = self._CAMPOS_TRAZADOR[dispositivo]
+        datos = prompt_form(
+            self, "Trazador de curvas",
+            [(clave, rotulo, defecto, "text") for clave, rotulo, defecto in campos],
+            context="Los parámetros del modelo y el barrido; el trazado se "
+                    "detiene en el límite de potencia.",
+            primary="Trazar")
+        if datos is None:
+            return
+
+        class _Panel(DialogFrame):
+            def __init__(self, parent, servicio):
+                super().__init__(
+                    parent, "Trazador de curvas",
+                    context="La familia de curvas, la hipérbola del límite de "
+                            "potencia y la verificación por un segundo camino.",
+                    primary="Cerrar", secondary=None, min_width=820)
+                self.panel = TrazadorPanel()
+                self.panel.fijar(servicio.trazador(
+                    dispositivo, {clave: str(datos[clave]) for clave, _, _ in campos}))
+                self.body.addWidget(self.panel)
+
+        _Panel(self, self.eng).exec()
+
+    def _etapa(self) -> None:
+        """La respuesta en frecuencia de la etapa con transistores (§9.7)."""
+        if not (self.project and self.circuit_name):
+            return
+        from academic_core.ui.dialogs import DialogFrame, prompt_form
+        from academic_core.ui.punto_q import PuntoQPanel
+
+        project, nombre = self.project, self.circuit_name
+        red = self.eng.repo.load_circuit(project, nombre)
+        if red is None:
+            return
+        nodos = sorted(red.nets)
+        if not nodos:
+            return
+        datos = prompt_form(
+            self, "Etapa con transistor",
+            [("entrada", "Nudo de entrada", nodos, "combo"),
+             ("salida", "Nudo de salida", nodos, "combo"),
+             ("frecuencia", "Frecuencia", "1 kHz", "text")],
+            context="La ganancia de la etapa alrededor del punto de trabajo, con "
+                    "sus parámetros incrementales (§9.7).",
+            primary="Calcular")
+        if datos is None:
+            return
+
+        class _Panel(DialogFrame):
+            def __init__(self, parent, servicio, proyecto, circuito, entrada, salida,
+                         frecuencia):
+                super().__init__(
+                    parent, "Etapa con transistor",
+                    context="La respuesta en frecuencia de la etapa: la ganancia, la "
+                            "fase y los parámetros incrementales de sus dispositivos "
+                            "(§9.7).",
+                    primary="Cerrar", secondary=None, min_width=760)
+                self.panel = PuntoQPanel()
+                self.panel.fijar(servicio.punto_de_trabajo(proyecto, circuito),
+                                 servicio.etapa(proyecto, circuito, entrada, salida,
+                                                frecuencia))
+                self.body.addWidget(self.panel)
+
+        _Panel(self, self.eng, project, nombre, str(datos["entrada"]),
+               str(datos["salida"]), str(datos["frecuencia"])).exec()
+
+    def _parametros_s(self) -> None:
+        """Los parámetros S del circuito actual entre dos puertas (§17.5)."""
+        if not (self.project and self.circuit_name):
+            return
+        from academic_core.ui.dialogs import DialogFrame, prompt_form
+        from academic_core.ui.sparams import SParamsPanel
+
+        project, nombre = self.project, self.circuit_name
+        red = self.eng.repo.load_circuit(project, nombre)
+        if red is None or not red.nets:
+            return
+        nodos = [(n, n) for n in sorted(red.nets)]
+        datos = prompt_form(
+            self, "Parámetros S",
+            [("p1a", "Puerta 1: nudo +", nodos, "combo"),
+             ("p1b", "Puerta 1: nudo −", nodos, "combo"),
+             ("p2a", "Puerta 2: nudo +", nodos, "combo"),
+             ("p2b", "Puerta 2: nudo −", nodos, "combo"),
+             ("f_inicio", "Frecuencia inicial", "1 kHz", "text"),
+             ("ppd", "Puntos por década", "10", "int"),
+             ("n", "Número de puntos", "41", "int"),
+             ("z0", "Impedancia de referencia Z0", "50 ohm", "text")],
+            context="S entre la puerta 1 (entrada) y la 2 (salida), con las "
+                    "fuentes independientes apagadas (§17.5).",
+            primary="Calcular")
+        if datos is None:
+            return
+
+        class _Panel(DialogFrame):
+            def __init__(self, parent, vista):
+                super().__init__(
+                    parent, "Parámetros S",
+                    context="Módulo, fase y polar de S11, S12, S21 y S22, con la "
+                            "verificación por las matrices Z o Y.",
+                    primary="Cerrar", secondary=None, min_width=820)
+                self.panel = SParamsPanel()
+                self.panel.fijar(vista)
+                self.body.addWidget(self.panel)
+
+        vista = self.eng.parametros_s(
+            project, nombre, (str(datos["p1a"]), str(datos["p1b"])),
+            (str(datos["p2a"]), str(datos["p2b"])), str(datos["f_inicio"]),
+            int(datos["ppd"]), int(datos["n"]), str(datos["z0"]))
+        _Panel(self, vista).exec()
+
+    def _punto_de_trabajo(self) -> None:
+        """El punto de trabajo y la pequena senal del circuito (§9.3)."""
+        if not (self.project and self.circuit_name):
+            return
+        from academic_core.ui.dialogs import DialogFrame
+        from academic_core.ui.punto_q import PuntoQPanel
+
+        class _Panel(DialogFrame):
+            def __init__(self, parent, servicio, proyecto, circuito):
+                super().__init__(
+                    parent, "Punto de trabajo",
+                    context="La zona de trabajo de cada transistor y sus "
+                            "parámetros incrementales, con las tensiones de continua "
+                            "de cada nudo (§9.3).",
+                    primary="Cerrar", secondary=None, min_width=760)
+                self.panel = PuntoQPanel()
+                self.panel.fijar(servicio.punto_de_trabajo(proyecto, circuito))
+                self.body.addWidget(self.panel)
+
+        _Panel(self, self.eng, self.project, self.circuit_name).exec()
+
+    def _panel_hipotesis(self) -> None:
+        """El panel de hipotesis del circuito (el item del 4.6 del spec)."""
+        if not (self.project and self.circuit_name):
+            return
+        from academic_core.ui.dialogs import DialogFrame
+        from academic_core.ui.hipotesis import HipotesisPanel
+
+        class _Panel(DialogFrame):
+            def __init__(self, parent, servicio, proyecto, circuito):
+                super().__init__(
+                    parent, "Panel de hipótesis",
+                    context="El estado supuesto de cada diodo, lo que lo confirma o "
+                            "refuta y el contraejemplo numérico (§4.6).",
+                    primary="Cerrar", secondary=None, min_width=720)
+                self.panel = HipotesisPanel()
+                self.panel.fijar(servicio.panel_hipotesis(proyecto, circuito),
+                                  servicio, proyecto, circuito)
+                self.body.addWidget(self.panel)
+
+        _Panel(self, self.eng, self.project, self.circuit_name).exec()
+
+    def _mason(self) -> None:
+        """Los terminos de la regla de Mason del circuito (CI-CT-15)."""
+        if not (self.project and self.circuit_name):
+            return
+        from academic_core.ui.dialogs import prompt_form
+        from academic_core.ui.mason import MasonDialog
+        project, nombre = self.project, self.circuit_name
+        red = self.eng.repo.load_circuit(project, nombre)
+        if red is None:
+            return
+        nodos = sorted(red.nets)
+        datos = prompt_form(
+            self, "Regla de Mason",
+            [("entrada", "Nudo de entrada", nodos, "combo"),
+             ("salida", "Nudo de salida", nodos, "combo")],
+            context="Los caminos directos, los lazos y T = Σ P_k·Δ_k / Δ del grafo de "
+                    "flujo de señal del circuito (CI-CT-15).",
+            primary="Calcular")
+        if datos is None:
+            return
+        vista = self.eng.mason(project, nombre, str(datos["entrada"]),
+                               str(datos["salida"]))
+        if vista.estado != "SOLVED":
+            show_ui_error(self, ValueError(vista.motivo or vista.estado), "Mason")
+            return
+        MasonDialog(self, vista).exec()
+
+    def _carta_smith(self) -> None:
+        """La carta de Smith de una impedancia de carga (CI-7 §17.5)."""
+        from academic_core.domain.engineering.rf.smith import z_to_gamma_full
+        from academic_core.ui.dialogs import prompt_form
+        from academic_core.ui.smith import SmithDialog
+
+        datos = prompt_form(
+            self, "Carta de Smith",
+            [("zl", "Impedancia de carga (R + jX)", "50 + j0 ohm", "text"),
+             ("z0", "Impedancia de referencia", "50 ohm", "text"),
+             ("beta_l", "Longitud electrica de la linea (grados; 0 = sin linea)",
+              "0", "text"),
+             ("carta", "Carta", [("z", "Impedancia (Z)"), ("y", "Admitancia (Y)")],
+              "combo")],
+            context="La carga sobre la carta de Smith: la rejilla de resistencias y "
+                    "reactancias constantes y el círculo de ROE (§17.5).",
+            primary="Dibujar")
+        if datos is None:
+            return
+        try:
+            zl = _complejo_ohm(str(datos["zl"]))
+            z0 = _complejo_ohm(str(datos["z0"]))
+        except Exception as exc:  # noqa: BLE001 — la entrada se declara
+            show_ui_error(self, exc, "Carta de Smith")
+            return
+        if z0.re == 0 and z0.im == 0:
+            show_ui_error(self, ValueError("la referencia no puede ser cero"),
+                          "Carta de Smith")
+            return
+        admisible = str(datos.get("carta", "z")) == "y"
+        try:
+            if admisible:
+                from academic_core.domain.engineering.circuits.smith import (
+                    gamma_admisible,
+                )
+                gamma = gamma_admisible(zl, z0)
+            else:
+                gamma = z_to_gamma_full(zl, z0)
+        except Exception as exc:  # noqa: BLE001 — el motor explica su error
+            show_ui_error(self, exc, "Carta de Smith")
+            return
+        trayectoria = ()
+        try:
+            beta_l = Decimal(str(datos.get("beta_l", "0") or "0"))
+        except Exception:
+            show_ui_error(self, ValueError("la longitud electrica no es un numero"),
+                          "Carta de Smith")
+            return
+        if beta_l != 0:
+            from academic_core.domain.engineering.circuits.smith import (
+                trayectoria_smith,
+            )
+            try:
+                trayectoria = trayectoria_smith(gamma, beta_l)
+            except Exception as exc:  # noqa: BLE001 — el motor explica su error
+                show_ui_error(self, exc, "Carta de Smith")
+                return
+        SmithDialog(self, gamma, f"Z = {datos['zl']}, Z0 = {datos['z0']}",
+                    trayectoria, admisible=admisible).exec()
+
+    def _curva_i_v(self) -> None:
+        """La caracteristica I-V del circuito con diodos (CI-7 §17.5)."""
+        if not (self.project and self.circuit_name):
+            return
+        from decimal import Decimal
+
+        from academic_core.ui.dialogs import prompt_form
+        project, nombre = self.project, self.circuit_name
+        red = self.eng.repo.load_circuit(project, nombre)
+        if red is None:
+            return
+        nodos = sorted(red.nets)
+        diodos = [c.ref for c in red.components if c.type.upper() == "D"]
+        if not diodos:
+            show_ui_error(self, ValueError("el circuito no tiene diodos"), "Curva I-V")
+            return
+        fuentes = [c.ref for c in red.components if c.type.upper() in ("V", "I")]
+        if not fuentes:
+            show_ui_error(self, ValueError("el circuito no tiene fuentes"), "Curva I-V")
+            return
+        datos = prompt_form(
+            self, "Curva I-V",
+            [("entrada", "Fuente que se barre", fuentes, "combo"),
+             ("salida", "Nodo de salida", nodos, "combo"),
+             ("valores", "Valores de la fuente (separados por ;)", "0;0.001;0.002;0.003;0.004;0.005", "text"),
+             ("vgamma", "Vγ del diodo (V)", "0.7", "text")],
+            context="La caracteristica del diodo con la recta de carga de la red que lo "
+                    "rodea y el punto de operacion donde se cortan (§17.5).",
+            primary="Calcular")
+        if datos is None:
+            return
+        valores = []
+        for parte in str(datos.get("valores", "")).split(";"):
+            parte = parte.strip()
+            if not parte:
+                continue
+            try:
+                valores.append(Decimal(parte))
+            except Exception:
+                show_ui_error(self, ValueError(f"valor no numerico: {parte}"), "Curva I-V")
+                return
+        if not valores:
+            show_ui_error(self, ValueError("hace falta al menos un valor"), "Curva I-V")
+            return
+        vista = self.eng.caracteristica_i_v(
+            project, nombre, str(datos["entrada"]), str(datos["salida"]),
+            tuple(valores), puerto=(str(datos["salida"]), "0"),
+            v_gamma=str(datos.get("vgamma", "0.7")))
+        if vista.estado != "SOLVED":
+            show_ui_error(self, ValueError(vista.detalle), "Curva I-V")
+            return
+        dialogo = IvDialog(self, vista)
+        dialogo.exec()
+
+    def _incertidumbre_gum(self) -> None:
+        """El flujo de la GUM con pasos y la calculadora de tolerancias (CI-12.3).
+
+        El diálogo llama al dominio y muestra su resultado; aquí solo se abre.
+        """
+        from academic_core.ui.metrology import MetrologyDialog
+        MetrologyDialog(self).exec()
+
+    def _importar_spice(self) -> None:
+        """Traer un netlist SPICE como circuito nuevo del proyecto (§B.6, CI-5)."""
+        if not self.project:
+            show_ui_error(self, ValueError("elige primero un proyecto"), "SPICE")
+            return
+        dlg = SpiceImportDialog(self, nombre=self.circuit_name or "importado")
+        if not dlg.exec():
+            return
+        nombre, texto = dlg.datos()
+        if not texto.strip():
+            information(self, "SPICE", "No hay nada que importar: pega un netlist.")
+            return
+        try:
+            nombre, informe = self.eng.importar_spice(self.project, texto, nombre)
+        except Exception as e:
+            show_ui_error(self, e, "Importar SPICE")
+            return
+        self._invalidate_history()
+        self._select_project()
+        if nombre in self._cnames:
+            self.circuits.setCurrentRow(self._cnames.index(nombre))
+        information(self, "SPICE importado",
+                    f"El circuito «{nombre}» se añadió al proyecto. {informe.linea()}.")
+
+    def _contrastar_ngspice(self) -> None:
+        """Resolver en DC y contrastar con ngspice (CI-5, §B.6)."""
+        if not (self.project and self.circuit_name):
+            return
+        try:
+            informe, veredicto = self.eng.contraste_ngspice(self.project, self.circuit_name)
+        except Exception as e:
+            show_ui_error(self, e, "Punto de trabajo")
+            return
+        OracleDialog(self, informe, veredicto).exec()
+
+    _SALIDA_FILTROS = {"bom": ("CSV (*.csv)", ".csv"),
+                       "netlist": ("Netlist (*.cir *.net)", ".cir"),
+                       "informe": ("Markdown (*.md)", ".md"),
+                       "spice": ("SPICE (*.cir *.sp)", ".cir")}
+
+    def _exportar_salida(self, clave: str, texto: str) -> None:
+        """Guardar una salida en disco; el filtro sale de la pestaña activa."""
+        from pathlib import Path
+        from PySide6.QtWidgets import QFileDialog
+        filtro, ext = self._SALIDA_FILTROS.get(clave, ("Texto (*.txt)", ".txt"))
+        path, _ = QFileDialog.getSaveFileName(
+            self, "Exportar salida", f"{self.circuit_name or 'circuito'}{ext}", filtro)
+        if not path:
+            return
+        try:
+            Path(path).write_text(texto, encoding="utf-8")
+        except Exception as e:
+            show_ui_error(self, e, "Exportar salida")
+            return
+        information(self, "Salida exportada", f"Guardada en {path}.")
 
     def _sch_place(self, ctype: str, gx: int, gy: int) -> None:
         spec = self.eng.component_spec(ctype)
@@ -603,7 +2105,7 @@ class EngineeringPanel(QWidget):
 
     def _sch_edit(self, ref: str) -> None:
         """Double click: change the value, or the model parameters of a semiconductor."""
-        circuit = self.eng.repo.load_circuit(self.project, self.circuit_name)
+        circuit = self._view_circuit()
         comp = next((c for c in circuit.components if c.ref.upper() == ref), None)
         if comp is None:
             return
@@ -636,10 +2138,140 @@ class EngineeringPanel(QWidget):
         if net == S.GROUND:
             return
         v = prompt_form(self, "Component", [("name", "Nombre del nodo", "" if S.is_auto_net(net) else net, "text")],
-                        context="Un nombre como in u out aparece luego al elegir el nodo de salida.",
+                        context="Un nombre como in u out aparece luego al elegir el nodo de salida; "
+                                "una línea de bus se escribe A[3].",
                         primary="Nombrar")
         if v and v["name"].strip():
             self._edit(S.rename_net, net, v["name"])
+
+    # -- transform (dibujo dinámico paso a paso, §6.10) ----------------------------------------
+    def _transform_modo(self, modo: str) -> None:
+        """«Transformar…» was pressed: gather the mode's inputs and draw the steps."""
+        if not (self.project and self.circuit_name):
+            return
+        params = self._ask_transform_params(modo)
+        if params is None:  # cancelled or nothing to transform
+            return
+        self._transform_pasos(modo, **params)
+
+    def _transform_pasos(self, modo: str, **params) -> None:
+        """Compute and show the step sequence of ``modo`` for the current circuit."""
+        self._transform_state = (modo, dict(params))
+        try:
+            pasos = D.pasos(self._current_circuit(), modo, **params)
+        except Exception as e:
+            show_ui_error(self, e, "Transformar")
+            self.transform.set_pasos(())
+            self._transform_state = None
+            return
+        self.transform.set_pasos(pasos)
+
+    def _refresh_transform(self) -> None:
+        """Re-run the last transform when the circuit changed under it."""
+        if self._transform_state is not None:
+            modo, params = self._transform_state
+            self._transform_pasos(modo, **params)
+        elif self.transform.modo_actual() in ("continua", "media_banda"):
+            self._transform_pasos(self.transform.modo_actual())
+
+    def _ask_transform_params(self, modo: str) -> dict | None:
+        """Inputs a mode needs beyond the circuit. ``None`` means cancelled."""
+        circuit = self._current_circuit()
+        if modo in ("continua", "media_banda"):
+            return {}
+        if modo in ("fasores", "pequena_senal"):
+            v = prompt_form(self, "Transformar",
+                            [("f", "Frecuencia", "1 kHz", "text")],
+                            context="Una sola frecuencia para todo el esquema.",
+                            primary="Transformar")
+            return None if v is None else {"f": v["f"] or "1 kHz"}
+        if modo == "laplace":
+            dyn = [c.ref for c in circuit.components
+                   if c.type.upper() in ("C", "L")]
+            fields = [("s", "s (real)", "8", "text")]
+            fields += [(f"c:{r}", f"{r} (condición inicial)", "", "text")
+                       for r in dyn]
+            v = prompt_form(self, "Transformar", fields,
+                            context="En s real toda impedancia es una "
+                                    "resistencia (s·L, 1/(s·C)): el transformado "
+                                    "se dibuja con sus valores exactos y las c.i. "
+                                    "como fuentes.",
+                            primary="Transformar")
+            if v is None:
+                return None
+            cond = {r: v[f"c:{r}"] for r in dyn if str(v[f"c:{r}"]).strip()}
+            return {"s": v["s"] or "8", "condiciones": cond}
+        if modo == "laplace_simbolico":
+            dyn = [c.ref for c in circuit.components
+                   if c.type.upper() in ("C", "L")]
+            fields = [(f"c:{r}", f"{r} (condición inicial)", "", "text")
+                      for r in dyn]
+            v = prompt_form(self, "Transformar", fields,
+                            context="Vista simbólica: cada elemento se dibuja "
+                                    "con su etiqueta (s*L1, 1/(s*C1), V1/s) y no "
+                                    "con un número; las c.i. van como fuentes.",
+                            primary="Transformar")
+            if v is None:
+                return None
+            cond = {r: v[f"c:{r}"] for r in dyn if str(v[f"c:{r}"]).strip()}
+            return {"condiciones": cond}
+        if modo in ("transitorio", "conmutacion"):
+            dyn = [c.ref for c in circuit.components
+                   if c.type.upper() in ("C", "L")]
+            if not dyn:
+                show_ui_error(self, ValueError("no hay C ni L que sustituir"), "Transformar")
+                return None
+            v = prompt_form(self, "Transformar",
+                            [(f"c:{r}", f"{r} (condición inicial)", "", "text") for r in dyn],
+                            context="Tensión del C o corriente de la L en el instante (p. ej. 3 V, 2 mA).",
+                            primary="Transformar")
+            if v is None:
+                return None
+            cond = {r: v[f"c:{r}"] for r in dyn if str(v[f"c:{r}"]).strip()}
+            if modo == "conmutacion":
+                t = prompt_form(self, "Transformar", [("tramo", "Tramo", "t1", "text")],
+                                context="Nombre del tramo tras conmutar.", primary="Transformar")
+                if t is None:
+                    return None
+                return {"condiciones": cond, "tramo": t["tramo"] or "tramo"}
+            return {"condiciones": cond}
+        if modo == "thevenin":
+            choices = [(n, n) for n in sorted(circuit.nets)]
+            v = prompt_form(self, "Transformar",
+                            [("pos", "Terminal + ", choices, "combo"),
+                             ("neg", "Terminal − ", choices, "combo")],
+                            context="La red vista como Vth + Rth desde ese puerto.",
+                            primary="Transformar")
+            return None if v is None else {"polo_a": v["pos"], "polo_b": v["neg"]}
+        if modo == "dos_puertos":
+            choices = [(n, n) for n in sorted(circuit.nets)]
+            v = prompt_form(self, "Transformar",
+                            [("a1", "Puerto 1 +", choices, "combo"),
+                             ("b1", "Puerto 1 −", choices, "combo"),
+                             ("a2", "Puerto 2 +", choices, "combo"),
+                             ("b2", "Puerto 2 −", choices, "combo"),
+                             ("f", "Frecuencia", "1 kHz", "text"),
+                             ("p", "Parámetros", [(x, x) for x in ("z", "y", "h", "g", "abcd")], "combo")],
+                            context="Dos puertos: la red como cuatro números.",
+                            primary="Transformar")
+            if v is None:
+                return None
+            return {"a1": v["a1"], "b1": v["b1"], "a2": v["a2"], "b2": v["b2"],
+                    "f": v["f"] or "1 kHz", "parametros": v["p"]}
+        if modo == "diodo_tramos":
+            diodos = [c.ref for c in circuit.components
+                      if c.type.upper() == "D"]
+            if not diodos:
+                show_ui_error(self, ValueError("no hay diodos en el circuito"), "Transformar")
+                return None
+            v = prompt_form(self, "Transformar",
+                            [(f"s:{r}", f"{r} (ON/OFF/Vγ)",
+                              [("ON", "ON"), ("OFF", "OFF"), ("Vγ", "Vγ")], "combo")
+                             for r in diodos],
+                            context="Estado supuesto de cada diodo.",
+                            primary="Transformar")
+            return None if v is None else {"estados": {r: v[f"s:{r}"] for r in diodos}}
+        return {}
 
     def _equivalent(self) -> None:
         """Thevenin and Norton equivalents seen from two nets, straight from the exact engine."""
@@ -658,32 +2290,266 @@ class EngineeringPanel(QWidget):
         if not v:
             return
         r = self.eng.one_port(circuit, v["pos"], v["neg"])
+        sim = self.eng.equivalente_simbolico(self.project, self.circuit_name,
+                                             v["pos"], v["neg"])
         head = f"Puerto {v['pos']} → {v['neg']}"
         if not r.ok:
             reason = r.diagnostics[0] if r.diagnostics else r.status
-            self.equiv.set_rows([(head, "sin equivalente"), ("Estado", r.status), ("Motivo", reason)])
+            rows = [(head, "sin equivalente numérico"), ("Estado", r.status), ("Motivo", reason)]
         else:
-            rows = [(head, "Thévenin / Norton"), ("Vth", r.v_th), ("Rth", r.r_th),
-                    ("In", r.i_n or "no definida"), ("Rn", r.r_n or "no definida"),
-                    ("Vth = In·Rth", ("sí (exacto)" if r.equivalent else "no") if r.i_n else "—"),
-                    ("Comprobación con cargas", f"{r.loads_passed}/{r.loads_total}")]
-            self.equiv.set_rows(rows)
+            rows = [(head, "Thévenin / Norton"), ("Vth", r.v_th), ("Rth", r.r_th)]
+        rows += self._filas_simbolicas(sim)
+        if r.ok:
+            rows += [("In", r.i_n or "no definida"), ("Rn", r.r_n or "no definida"),
+                     ("Vth = In·Rth", ("sí (exacto)" if r.equivalent else "no") if r.i_n else "—"),
+                     ("Comprobación con cargas", f"{r.loads_passed}/{r.loads_total}")]
+        self.equiv.set_rows(rows)
         self.equiv.show()
+
+    @staticmethod
+    def _filas_simbolicas(sim) -> list:
+        """Las filas del equivalente simbólico (§4.11): expresión, pasos y contraste."""
+        if not sim.ok:
+            return [("Equivalente simbólico", f"{sim.estado}: {sim.comprobacion or sim.texto}")]
+        expr = sim.texto + (f" = {sim.valor}" if sim.valor else "")
+        filas = [("Equivalente simbólico", expr)]
+        if sim.pasos:
+            filas.append(("Reducción", "\n".join(sim.pasos)))
+        filas.append(("Contraste (motor exacto)", sim.comprobacion))
+        return filas
+
+    def _laplace(self) -> None:
+        """La tensión de un nudo en el tiempo, del circuito transformado (§4.8).
+
+        Pide el nudo y las condiciones iniciales (a mano o del régimen
+        permanente anterior) y muestra `V(s)`, los polos, `x(t)`, los teoremas
+        de valor inicial/final, los pasos y el sello. El servicio declara lo que
+        no cubre; la vista no inventa nada.
+        """
+        if not self.project or not self.circuit_name:
+            show_ui_error(self, ValueError("elige un proyecto y un circuito"), "Laplace")
+            return
+        circuit = self.eng.repo.load_circuit(self.project, self.circuit_name)
+        nets = sorted(circuit.nets)
+        if not nets:
+            show_ui_error(self, ValueError("el circuito no tiene nodos"), "Laplace")
+            return
+        choices = [(n, n) for n in nets]
+        v = prompt_form(self, "Laplace",
+                        [("nodo", "Nudo (su tensión)", choices, "combo"),
+                         ("previo", "Condiciones iniciales",
+                          [("Reposo: todas a cero", "no"),
+                           ("Del régimen permanente anterior", "si")], "combo"),
+                         ("condiciones", "A mano: C1=5; L1=3", "", "text")],
+                        context="La tensión del nudo en el tiempo: V(s), los polos y x(t). "
+                                "Lo que no se cubra se declara, no se aproxima.",
+                        primary="Resolver")
+        if not v:
+            return
+        try:
+            iniciales = self._condiciones(v["condiciones"], v["previo"] == "si")
+            r = self.eng.respuesta_laplace(self.project, self.circuit_name, v["nodo"],
+                                           condiciones=iniciales,
+                                           previo=(v["previo"] == "si"))
+        except Exception as e:
+            ui = show_ui_error(self, e, "Laplace")
+            self._set_state(UiState.ERROR, f"ERROR {ui.error_code}")
+            return
+        self.en_s.set_rows(self._filas_laplace(r))
+        self.en_s.show()
+        self._set_state(UiState.SUCCESS, "ÉXITO" if r.ok else "AVISO")
+
+    @staticmethod
+    def _condiciones(texto: str, previo: bool) -> dict | None:
+        """`C1=5; L1=3` → `{ref: Fraction}`; `None` = que las ponga el servicio."""
+        if previo:  # del régimen permanente anterior: lo mide el servicio
+            return None
+        out = {}
+        for parte in (texto or "").split(";"):
+            if "=" not in parte:
+                continue
+            ref, _, val = parte.partition("=")
+            out[ref.strip()] = Fraction(val.strip().replace(",", "."))
+        return out
+
+    @staticmethod
+    def _filas_laplace(r) -> list:
+        """Las filas de la vista en s (§4.8): V(s), polos, x(t), teoremas, pasos y sello."""
+        head = f"V({r.nodo}, s) y x(t)"
+        if not r.ok:
+            return [(head, r.estado), ("Motivo", r.motivo or "—")]
+        filas = [(head, r.vs_texto)]
+        if r.polos:
+            filas.append(("Polos", r.polos))
+        filas.append(("x(t)", r.xt_texto))
+        filas.append(("x(0⁺) y x(∞)",
+                      f"{r.inicial or '—'} y {r.final or 'no definido'}"))
+        if r.pasos:
+            filas.append(("Pasos", "\n".join(r.pasos)))
+        if r.comprobacion:
+            filas.append(("Comprobación", r.comprobacion))
+        if r.sello:
+            filas.append(("Sello", r.sello))
+        return filas
+
+    def _transferencia(self) -> None:
+        """`H(s) = V_salida/V_entrada` de un divisor, en símbolos (§4.12)."""
+        if not self.project or not self.circuit_name:
+            show_ui_error(self, ValueError("elige un proyecto y un circuito"), "H(s)")
+            return
+        circuit = self.eng.repo.load_circuit(self.project, self.circuit_name)
+        choices = [(n, n) for n in sorted(circuit.nets)]
+        v = prompt_form(self, "H(s)",
+                        [("entrada", "Entrada (V_entrada)", choices, "combo"),
+                         ("salida", "Salida (V_salida)", choices, "combo"),
+                         ("comun", "Común (referencia)", choices, "combo")],
+                        context="H(s) = V_salida / V_entrada de un divisor, con los valores "
+                                "en símbolos y el contraste del motor exacto.",
+                        primary="Calcular")
+        if not v:
+            return
+        try:
+            sim = self.eng.funcion_transferencia(self.project, self.circuit_name,
+                                                 v["entrada"], v["salida"], v["comun"])
+        except Exception as e:
+            ui = show_ui_error(self, e, "H(s)")
+            self._set_state(UiState.ERROR, f"ERROR {ui.error_code}")
+            return
+        self.en_s.set_rows(self._filas_hs(sim, v["entrada"], v["salida"]))
+        self.en_s.show()
+        self._set_state(UiState.SUCCESS, "ÉXITO" if sim.ok else "AVISO")
+
+    @staticmethod
+    def _filas_hs(sim, entrada: str, salida: str) -> list:
+        """Las filas de la función de transferencia (§4.12)."""
+        head = f"H(s): {entrada} → {salida}"
+        if not sim.ok:
+            return [(head, f"{sim.estado}: {sim.comprobacion or sim.texto}")]
+        expr = sim.texto + (f" = {sim.valor}" if sim.valor else "")
+        filas = [(head, expr)]
+        if sim.pasos:
+            filas.append(("Reducción", "\n".join(sim.pasos)))
+        filas.append(("Contraste (motor exacto)", sim.comprobacion))
+        return filas
+
+    def _contraste_frecuencia(self) -> None:
+        """`H(s)` del divisor en `s = jω`, contra el motor de CA (§4.12).
+
+        Pide la entrada, la salida, el común y la frecuencia, y muestra
+        `|H(jω)|∠φ` con el veredicto del contraste frente al MNA complejo del
+        motor. El servicio declara lo que no cubre; la vista no inventa nada.
+        """
+        if not self.project or not self.circuit_name:
+            show_ui_error(self, ValueError("elige un proyecto y un circuito"), "H(jω)")
+            return
+        circuit = self.eng.repo.load_circuit(self.project, self.circuit_name)
+        choices = [(n, n) for n in sorted(circuit.nets)]
+        v = prompt_form(self, "H(jω)",
+                        [("entrada", "Entrada (V_entrada)", choices, "combo"),
+                         ("salida", "Salida (V_salida)", choices, "combo"),
+                         ("comun", "Común (referencia)", choices, "combo"),
+                         ("frecuencia", "Frecuencia (p. ej. 1 kHz)", "1 kHz", "text")],
+                        context="H(s) en s = jω: la magnitud y la fase del divisor, "
+                                "contrastadas con el motor de CA. Lo que no se cubra "
+                                "se declara, no se aproxima.",
+                        primary="Contrastar")
+        if not v:
+            return
+        try:
+            sim = self.eng.contraste_frecuencia(self.project, self.circuit_name,
+                                                v["entrada"], v["salida"], v["comun"],
+                                                v["frecuencia"])
+        except Exception as e:
+            ui = show_ui_error(self, e, "H(jω)")
+            self._set_state(UiState.ERROR, f"ERROR {ui.error_code}")
+            return
+        self.en_s.set_rows(self._filas_jw(sim, v["entrada"], v["salida"], v["frecuencia"]))
+        self.en_s.show()
+        self._set_state(UiState.SUCCESS, "ÉXITO" if sim.ok else "AVISO")
+
+    @staticmethod
+    def _filas_jw(sim, entrada: str, salida: str, frecuencia: str) -> list:
+        """Las filas del contraste a `s = jω` (§4.12)."""
+        head = f"H(jω): {entrada} → {salida} @ {frecuencia}"
+        if not sim.ok:
+            return [(head, f"{sim.estado}: {sim.comprobacion or sim.texto}")]
+        filas = [(head, sim.texto)]
+        if sim.valor:
+            filas.append(("|H(jω)|∠φ", sim.valor))
+        filas.append(("Contraste (motor de CA)", sim.comprobacion))
+        return filas
+
+    def _barrido_frecuencia(self) -> None:
+        """Barre `|H(jω)|∠φ` de `H(s)` sobre un grid logarítmico (§4.12, ola 15).
+
+        Pide entrada, salida, común y el grid (desde, puntos por década, décadas),
+        y muestra `|H(jω)|∠φ` en cada frecuencia con el veredicto del contraste
+        frente al motor de CA. Reutiliza el mismo contraste que «H(jω)…»; lo que
+        el servicio declare se muestra tal cual.
+        """
+        if not self.project or not self.circuit_name:
+            show_ui_error(self, ValueError("elige un proyecto y un circuito"), "Barrido")
+            return
+        circuit = self.eng.repo.load_circuit(self.project, self.circuit_name)
+        choices = [(n, n) for n in sorted(circuit.nets)]
+        v = prompt_form(self, "Barrido",
+                        [("entrada", "Entrada (V_entrada)", choices, "combo"),
+                         ("salida", "Salida (V_salida)", choices, "combo"),
+                         ("comun", "Común (referencia)", choices, "combo"),
+                         ("desde", "Desde (p. ej. 1 Hz)", "10 Hz", "text"),
+                         ("por_decada", "Puntos por década", "10", "text"),
+                         ("decadas", "Décadas", "3", "text")],
+                        context="Barre |H(jω)|∠φ de H(s) sobre un grid logarítmico, "
+                                "contrastado punto a punto con el motor de CA. Lo que "
+                                "no se cubra se declara, no se aproxima.",
+                        primary="Barrer")
+        if not v:
+            return
+        try:
+            sim = self.eng.barrido_frecuencia(self.project, self.circuit_name,
+                                              v["entrada"], v["salida"], v["comun"],
+                                              v["desde"], v["por_decada"], v["decadas"])
+        except Exception as e:
+            ui = show_ui_error(self, e, "Barrido")
+            self._set_state(UiState.ERROR, f"ERROR {ui.error_code}")
+            return
+        self.en_s.set_rows(self._filas_barrido(sim, v["entrada"], v["salida"]))
+        self.en_s.show()
+        self._set_state(UiState.SUCCESS, "ÉXITO" if sim.ok else "AVISO")
+
+    @staticmethod
+    def _filas_barrido(sim, entrada: str, salida: str) -> list:
+        """Las filas del barrido a `s = jω` (§4.12): una por frecuencia."""
+        head = f"Barrido: {entrada} → {salida} | H(s) = {sim.h_texto}"
+        if not sim.puntos:
+            return [(head, f"{sim.estado}: {sim.comprobacion}")]
+        filas = [(head, f"{len(sim.puntos)} puntos")]
+        filas.extend((f, valor) for f, valor, _ok in sim.puntos)
+        filas.append(("Contraste (motor de CA)", sim.comprobacion))
+        return filas
 
     def _select_circuit(self) -> None:
         i = self.circuits.currentRow()
         self.circuit_name = self._cnames[i] if 0 <= i < len(self._cnames) else None
+        self._ruta = []
+        self._bloques = (self.eng.load_bloques(self.project, self.circuit_name)
+                         if self.project and self.circuit_name else {})
         self._sync_actions()
         self._refresh_detail()
 
     # -- views ------------------------------------------------------------------------------------
     def _show_view(self) -> None:
-        if not (self.project and self.circuit_name):
+        if self.btn_view_control.isChecked():
+            self.view_stack.setCurrentWidget(self.control)
+        elif not (self.project and self.circuit_name):
             self.view_stack.setCurrentWidget(self.empty)
         elif self.btn_view_netlist.isChecked():
             self.view_stack.setCurrentWidget(self.detail)
         elif self.btn_view_components.isChecked():
             self.view_stack.setCurrentWidget(self.components_table)
+        elif self.btn_view_transform.isChecked():
+            self.view_stack.setCurrentWidget(self.transform)
+            self._refresh_transform()
         else:
             self.view_stack.setCurrentWidget(self.schematic)
 
@@ -704,6 +2570,7 @@ class EngineeringPanel(QWidget):
         self.calc_table.setRowCount(0)
         self.last_calc.hide()
         self.equiv.hide()
+        self.en_s.hide()
         self._keep_view = keep_view
         if not self.project or not self.circuit_name:
             self._empty_state()
@@ -716,9 +2583,12 @@ class EngineeringPanel(QWidget):
             if self.project:
                 self._fill_calculations()
             return
-        circuit = self.eng.repo.load_circuit(self.project, self.circuit_name)
+        circuit = self._view_circuit()
+        if circuit is None:
+            circuit = self.eng.repo.load_circuit(self.project, self.circuit_name)
         warnings = self.eng.circuit_warnings(circuit)
-        rows = [("Circuito", self.circuit_name), ("Componentes", str(len(circuit.components))),
+        rows = [("Circuito", " / ".join([self.circuit_name, *self._ruta])),
+                ("Componentes", str(len(circuit.components))),
                 ("Nodos", ", ".join(sorted(circuit.nets)) or "—"),
                 ("Topología", "; ".join(warnings) or "correcta")]
         try:
@@ -737,7 +2607,7 @@ class EngineeringPanel(QWidget):
         self.detail.setPlainText(circuit.to_netlist().rstrip())
         self._fill_calculations()
         self._sync_edit_actions()
-        self.status.setText(f"{self.project} / {self.circuit_name}")
+        self.status.setText(f"{self.project} / " + " / ".join([self.circuit_name, *self._ruta]))
         self._show_view()
 
     def _fill_drc(self, circuit) -> None:

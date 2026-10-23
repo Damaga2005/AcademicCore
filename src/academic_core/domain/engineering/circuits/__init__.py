@@ -25,17 +25,20 @@ paquete viaja con ella sin más cambios.
 """
 
 from academic_core.domain.engineering.circuits import (
-    bode, calc_ac, calc_analogico, calc_dc, calc_dispositivos, calc_opamp,
+    bode, cableado, calc_ac, calc_analogico, calc_dc, calc_dispositivos, calc_opamp,
     calc_tiempo, calc_unidades, calculadoras, canonicos, contrato,
-    dibujo, ecuaciones, editor, examenes, fasores, invariantes, laplace,
-    pasos, perfil, schematic, selector, simulacion, sintesis, solver,
+    dibujo, diagrama_bloques, ecuaciones, editor, examenes, fasores, grafo_simbolico,
+    grafo_solver, grafo_transformado,
+    invariantes, laplace,
+    pasos, perfil, salidas, schematic, selector, simulacion, sintesis, solver,
     spice, tramos, transitorio,
 )
 
 __all__ = ["contrato", "invariantes", "canonicos", "ecuaciones", "pasos",
            "perfil", "selector", "solver", "tramos", "transitorio",
-           "laplace", "fasores", "bode", "sintesis", "examenes",
+           "laplace", "fasores", "bode", "cableado", "sintesis", "examenes",
            "schematic", "spice", "simulacion", "calculadoras",
            "calc_dc", "calc_tiempo", "calc_opamp", "calc_ac",
            "calc_unidades", "calc_dispositivos", "calc_analogico",
-           "editor", "dibujo"]
+           "editor", "dibujo", "diagrama_bloques", "salidas",
+           "grafo_simbolico", "grafo_solver", "grafo_transformado"]
