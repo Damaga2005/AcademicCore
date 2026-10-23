@@ -423,10 +423,28 @@ def detach(circuit: Circuit, ref: str, pin: str) -> Circuit:
     return _swap(circuit, ref, replace(c, pins={**c.pins, pin: fresh_net(circuit)}))
 
 
+def reconecta(circuit: Circuit, desde: tuple[str, str],
+              hasta: tuple[str, str]) -> Circuit:
+    """Reconecta arrastrando un cable: **mueve** el extremo ``desde`` a la red de ``hasta``.
+
+    Es distinto de :func:`connect`, que **funde** las dos redes enteras. Aquí solo
+    cambia ``desde``: deja su red (el resto de esa red se queda junto) y pasa a la
+    de ``hasta`` (cuyo resto tampoco se toca). Es ``detach`` + ``connect``; si ya
+    comparten red (o es el mismo pin) no hay nada que mover y se devuelve igual.
+    """
+    if desde == hasta:
+        return circuit
+    if _net_of(circuit, *desde) == _net_of(circuit, *hasta):
+        return circuit
+    return connect(detach(circuit, *desde), desde, hasta)
+
+
 def rename_net(circuit: Circuit, old: str, new: str) -> Circuit:
     new = new.strip()
-    if not new or not re.fullmatch(r"[A-Za-z0-9_]+", new):
-        raise ValueError("el nombre del nodo solo puede usar letras, números y _")
+    # un nombre de red normal o una **línea de bus** (`A[3]`); el bus se deduce del nombre (ola 11)
+    from academic_core.domain.engineering.circuits.buses import es_nombre_de_bus
+    if not new or not (re.fullmatch(r"[A-Za-z0-9_]+", new) or es_nombre_de_bus(new)):
+        raise ValueError("el nombre del nodo solo puede usar letras, números, _ y un bus como A[3]")
     return _merge(circuit, new, old)  # naming a net after an existing one joins the two
 
 
@@ -454,3 +472,92 @@ def nets_of(circuit: Circuit) -> dict[str, list[tuple[str, str]]]:
 
 def is_auto_net(name: str) -> bool:
     return bool(_AUTO_NET.match(name))
+
+
+# -- buses (ola 11, §7.2) --------------------------------------------------------------
+def buses_de(circuit: Circuit) -> dict:
+    """Los buses del circuito, deducidos de sus redes (``{base: Bus}``).
+
+    El bus no se declara aparte: la red ``A[3]`` ya dice que es la línea 3 del
+    bus ``A``. Ver `domain.engineering.circuits.buses`.
+    """
+    from academic_core.domain.engineering.circuits.buses import buses_de as _buses
+    return _buses(circuit.nets)
+
+
+def base_de_bus(net: str) -> str | None:
+    """La base del bus del que ``net`` es línea (``A[3]`` -> ``"A"``), o ``None``."""
+    from academic_core.domain.engineering.circuits.buses import descompone
+    d = descompone(net)
+    return None if d is None else d[0]
+
+
+
+# -- cableado explícito (A4, §6.3 y §7.2) ----------------------------------------------
+def anclas(circuit: Circuit) -> dict[str, tuple[int, int]]:
+    """``{"R1.1": (x, y)}``: la posición de rejilla del anclaje de cada pin."""
+    out: dict[str, tuple[int, int]] = {}
+    lay = layout(circuit)
+    for c in circuit.components:
+        ref = c.ref.upper()
+        for pin, pt in pin_positions(c, lay[ref]).items():
+            out[f"{ref}.{pin}"] = pt
+    return out
+
+
+def red_de_pin(circuit: Circuit) -> dict[str, str]:
+    """``{"R1.1": "N1"}``: la red declarada de cada pin (sin la tierra, §6.3)."""
+    out: dict[str, str] = {}
+    for c in circuit.components:
+        ref = c.ref.upper()
+        for pin, net in c.pins.items():
+            if net != GROUND:
+                out[f"{ref}.{pin}"] = net
+    return out
+
+
+def cableado_de(circuit: Circuit) -> dict:
+    """Los cables y las uniones explícitos del circuito (§6.3, §7.2).
+
+    Agrupa los anclajes de los pines por red (la tierra se dibuja con símbolos,
+    no con cables), los enruta en ortogonal con el motor de dominio y devuelve
+    ``{"cables": [...], "junctions": [...]}`` listo para `SchematicDoc`.
+    """
+    from academic_core.domain.engineering.circuits.cableado import cables_de_redes
+    pts = anclas(circuit)
+    redes: dict[str, list] = {}
+    for c in circuit.components:
+        ref = c.ref.upper()
+        for pin, net in c.pins.items():
+            if net != GROUND:
+                redes.setdefault(net, []).append(pts[f"{ref}.{pin}"])
+    cables, uniones = cables_de_redes(redes)
+    return {"cables": cables, "junctions": uniones}
+
+
+def comprueba_cableado(circuit: Circuit) -> list[str]:
+    """§6.3(c): la conectividad deducida de la geometría coincide con el netlist.
+
+    Vacío = todo cuadra. Con un documento retocado a mano, los errores son
+    ``SCHEMATIC_NET_MISMATCH`` nombrando las dos redes en conflicto.
+    """
+    from academic_core.domain.engineering.circuits.cableado import (
+        comprueba_conectividad,
+    )
+    cab = cableado_de(circuit)
+    return comprueba_conectividad(cab["cables"], cab["junctions"],
+                                  anclas(circuit), red_de_pin(circuit))
+
+
+def esquema_con_cables(circuit: Circuit, titulo: str = "", **kw):
+    """El esquema `circuits/1` con sus cables y uniones explícitos (§3.8.1).
+
+    Es ``SchematicDoc.from_circuit`` más el cableado de :func:`cableado_de`:
+    el documento geométrico lleva la conexión, no solo los símbolos.
+    """
+    from academic_core.domain.engineering.circuits.schematic import SchematicDoc
+    doc = SchematicDoc.from_circuit(circuit, titulo, **kw)
+    cab = cableado_de(circuit)
+    doc.cables = cab["cables"]
+    doc.junctions = cab["junctions"]
+    return doc

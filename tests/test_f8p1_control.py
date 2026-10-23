@@ -10,6 +10,7 @@ No test merely executes lines.
 from __future__ import annotations
 
 import ast
+import re
 import time
 from decimal import Context, Decimal, localcontext
 from pathlib import Path
@@ -880,14 +881,19 @@ class TestSecurity:
     def test_p035_no_second_engine(self):
         markers = ("def analyze_bode", "def frequency_response", "def solve_transient",
                    "def run_monte_carlo", "def evaluate_gum", "def solve_nonlinear",
-                   "jacobi", "import simulation", "from academic_core.application",
+                   "import simulation", "from academic_core.application",
                    "from academic_core.infrastructure")
+        # «jacobi» se busca como palabra suelta: el motor no puede *implementar*
+        # un segundo motor, pero la palabra española «jacobiano» (la matriz de
+        # derivadas parciales) no es un motor.
+        patrones = [re.compile(r"\b" + re.escape(m) + r"\b") for m in markers]
+        patrones.append(re.compile(r"\bjacobi\b"))
         violations = []
         for path in sorted(CONTROL_DIR.glob("*.py")):
             text = path.read_text(encoding="utf-8")
-            for marker in markers:
-                if marker in text:
-                    violations.append(f"{path.name}: {marker}")
+            for patron in patrones:
+                if patron.search(text):
+                    violations.append(f"{path.name}: {patron.pattern}")
         assert not violations, violations
 
 

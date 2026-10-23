@@ -1,5 +1,1483 @@
 # Changelog
 
+## 2026-10-23 - Circuits: lo que quedaba de la auditoría
+
+- **MathLab**: 41 pruebas fallaban en `main` porque `a4eab79` pisó lo que añadieron los PR #3 y #4; fusión a tres bandas y llamadas a `gram_schmidt` por nombre (5409 pruebas de MathLab en verde).
+- **Trazador de curvas** (§8.10): I-V del diodo y familias `Ic-Vce` e `Id-Vds` con límite de potencia, contrastadas con `mpmath` (`circuits/trazador.py`, `ui/trazador.py`).
+- **Parámetros S** (§17.5): módulo, fase y polar, con segundo camino por Z o Y (`circuits/parametros_s.py`, `ui/sparams.py`).
+- **ngspice real** (42 y 47): el oráculo invertía I, G y F (el contraste decía `differs` en circuitos correctos) y no admitía no lineales; corregido, con `tests/test_circuits_ngspice_real.py`. Dos pruebas ajenas a circuitos que solo corren con ngspice tenían una ruta fija de Windows y redes con `.print dc` sin `.dc`.
+- **Gates**: marcas ✓ decorativas fuera de la prosa; CI-7 cerrada con la ola 14 (`GATE-CIRCUITS-LAB-CI7-14.md`).
+- Suite completa en local sin fallos con Python 3.13 y 3.12. CI no se ha ejecutado. La rama `claude/circuits-ci1-ci2-olas` no se ha podido borrar desde la sesión.
+
+## 2026-10-23 - Circuits: auditoría de la rama y arreglos
+
+- **Fusión de `main`** (conflictos de texto en `CHANGELOG.md` y `tests/test_circuits_auditoria.py`).
+- **BOM** quitado de `circuits/osciladores_verificacion.py`: seis pruebas de arquitectura fallaban al parsearlo.
+- **Colores del tema**: `ui/plot.py`, `ui/smith.py`, `ui/bloques.py` y `ui/control.py` leen `theme.live` en vez de colores fijos; el gráfico ya no pinta fondo oscuro en modo claro (`test_ux_shell.py` vuelve a pasar).
+- **Espectro** (`circuits/simulacion.py::espectro_de_onda`): filtro antialiasing antes de diezmar (antes, 3 kHz a `fs = 8 kHz` salía como un pico en 200 Hz), amplitud de pico de una cara independiente de N, solo de 0 a Nyquist, potencia fuera de banda informada y paso no uniforme rechazado; la vista dice por qué no hay espectro.
+- **Nyquist**: espejo para ω < 0, marcador «f mín» en lugar de «ω→0» y aviso de que el −1 solo vale para la ganancia de lazo.
+- **Documentación**: el «trazador» de CI-7 era la lectura bajo el cursor y pasa a pendiente; RF/cristal de CI-9 ola 15 sin segundo camino; cabecera, README y tabla §21.2.2 al día. Matriz completa en `GATE-CIRCUITS-LAB-AUDITORIA-2026-10-23.md`.
+- Suite completa en local: los fallos que quedan (41) son de MathLab y fallan igual en `main`.
+
+## 2026-10-23 - CI-9 (ola 15): verificación temporal, FFT y Monte Carlo
+
+- **Sinusoidales con transitorio y FFT** ✓: Wien, cuadratura y desfase RC se llevan a lazo cerrado `T/(1−T)` y se escalan a la ganancia mínima de Barkhausen; `control.response.step_response` da la respuesta temporal, se deriva para quitar la continua y se mide la frecuencia por **cruces ascendentes** ✓. Con `R=10 kΩ`, `C=16 nF` (Wien) el cruce da `994,718368284024… Hz` frente a `994,718394324345… Hz` (error relativo `−2,62e-8`) y la FFT de un periodo da THD `0,00373 %` ✓; cuadratura y desfase RC quedan en errores `−2,42e-8` y `2,88e-8` ✓. Se declara que el exceso de ganancia real (Wien `Av=3,1`) desplaza la frecuencia del lazo lineal; la verificación usa `Av_min` para medir `f0`, no finge una amplitud estabilizada ✓.
+- **Relajación con tramos exactos y `dsp.fft`** ✓: Schmitt, triangular-cuadrada y 555 astable se generan durante tres periodos con exponenciales/rampas exactas; los cruces dan la frecuencia y la FFT de un periodo da el contenido armónico ✓. Schmitt: `47,3482 %` de FFT frente a `48,3426 %` de la serie; triangular: `12,1244 %` frente a `12,1153 %`; 555 astable: `54,3374 %` frente a `54,0996 %` (duty `59,514 %`) ✓. El 555 monoestable se comprueba por la anchura del pulso (`0,11 s`), no por una FFT inventada ✓.
+- **Monte Carlo sembrado** ✓: se perturban R, C y L con una distribución uniforme y una **semilla obligatoria**; se devuelven media, desviación, mínimo, máximo, histograma y fracción dentro del 5 % ✓. Es la dispersión de `f0` por la fórmula declarada, **no** una simulación transitoria de cada muestra ni un estudio de correlaciones ✓. Se cubren los diez tipos; el cristal y los de RF se verifican por Monte Carlo y declaran que no tienen transitorio en esta ola ✓.
+- **Servicio y UI** ✓: `EngineeringService.verifica_oscilador(...)` reutiliza el diseño ya parseado (sin duplicar fórmulas) y devuelve `VerificacionOsciladorView`; `OsciladorPanel` estrena las pestañas **Verificación**, **Chequeos** y **Monte Carlo** y el diálogo «Osciladores…» las rellena sin recalcular en la UI ✓.
+- **Límites declarados** ✓: no se modela la no linealidad que estabiliza la amplitud de Wien/cuadratura/desfase RC; no hay transitorio de los osciladores de RF ni del cristal; el Monte Carlo usa la fórmula, no el circuito completo; op-amp, comparador y 555 son ideales, sin retardo, fugas, parásitos ni saturación asimétrica ✓.
+- **Pruebas** ✓: `tests/test_circuits_ci9_osciladores_verificacion.py` **14/14** ✓; con la ola 14, **37/37** ✓; circuitos **1463/1463** ✓ (`tests/test_circuits*.py`) y control **483/483** ✓ (`tests/test_f8p1*.py`).
+
+## 2026-10-23 - CI-9 (ola 14): osciladores y generadores de señal
+
+- **Sinusoidales** ✓ (§10.10, fórmulas): **Wien** (`f0=1/(2πRC)`, `β=1/3`, `Av=1+Rf/Rg≥3`), **cuadratura** (`f0=1/(2πRC)`, dos integradores y 90°) y **desfase RC** de tres etapas cargadas de paso alto (`f0=1/(2πRC√6)`, `|H|=1/29`, `Av≥29`) ✓. Los tres lazos se contrastan con `control.tf`: Wien con `R=10 kΩ`, `C=16 nF` da `f0=994,7183943243458… Hz`, `Av=3,1` y `|T(jω0)|=1,033333…` con fase **0°** ✓; cuadratura con `R=10 kΩ`, `C=10 nF` da `f0=1 591,549430918953… Hz`, `|T|=1` y 90° ✓; desfase RC con `R=10 kΩ`, `C=10 nF` da `f0=649,7473343613967… Hz`, `|H|=1/29` y `|T|=0,9999999999999999999999999997416` ✓. El margen de arranque se declara (`Av/Av_min−1`); `Rf` vacío se elige `2,1·Rg`, y `Rf=2Rg` se marca como sin margen ✓.
+- **RF y cristal** ✓: **Colpitts** (`f0=1/[2π√(L·C1C2/(C1+C2))]`, `gmR≥C2/C1`) con `L=10 µH`, `C1=C2=1 nF` ⇒ `f0=2 250 790,790392765… Hz`, `Ceq=0,5 nF` y margen `9` con `gmR=10` ✓; **Hartley** (`f0=1/[2π√((L1+L2+2M)C)]`) con `L1=L2=100 µH`, `M=0`, `C=100 pF` ⇒ `f0=1 125 395,395196382… Hz` y margen `9` ✓; **cristal** (`fs=1/(2π√(LsCs))`, `fp=fs√(1+Cs/C0)`) con `Ls=1 H`, `Cs=0,01 pF`, `C0=5 pF` ⇒ `fs=1 591 549,430918953… Hz`, `fp=1 593 140,185369938… Hz`, **999,5004993758737 ppm** y `Q=999 999,9999999999` con `Rs=10 Ω` ✓. La condición de Hartley con `M` y las de Colpitts son aproximadas de pequeña señal: no hay MNA ni polarización ✓.
+- **Relajación** ✓: **Schmitt astable** (`T=2RC·ln[(1+β)/(1−β)]`, `β=R1/(R1+R2)`) con `R=10 kΩ`, `C=10 nF`, `R1=10 kΩ`, `R2=20 kΩ`, `Vsat=10 V` ⇒ `T=138,62943611198906 µs`, `f0=7 213,475204444817 Hz`, amplitud en C `3,3333 V` y `SR_min=288 539,008177792… V/s` ✓; **triangular-cuadrada** (`A=Vsat·R1/R2`, `T=4RC·R1/R2`) con el mismo ejemplo ⇒ `T=200 µs`, `f0=5 kHz`, `A=5 V` y `SR_min=100 000 V/s` ✓. Si se da `SR` sin `Vsat`, se rechaza la petición ✓.
+- **555** ✓: **astable** con `tH=ln2·(RA+RB)C`, `tL=ln2·RB·C`, `f0=1/(tH+tL)` y `duty=(RA+RB)/(RA+2RB)`; con `RA=4,7 kΩ`, `RB=10 kΩ`, `C=10 nF` ⇒ `f0=5 840,870610886491… Hz`, `f(1,44)=5 829,95951417004… Hz`, `tH=101,89263554231196 µs`, `tL=69,31471805599453 µs` y duty **59,51417004048583 %** ✓. **Monoestable** `T=1,1RC`; con `R=10 kΩ`, `C=10 µF` ⇒ `0,11 s` ✓.
+- **Contenido armónico y UI** ✓: la cuadrada y la triangular llevan su THD por serie de Fourier (**48,34258476086791 %** y **12,11529265193047 %**) y cinco armónicos en la tabla; no es una FFT ✓. `OsciladorPanel` muestra diseño, armónicos y verificación sin recalcular ✓, y el panel de ingeniería ofrece «Osciladores…» ✓.
+- **Límites declarados** ✓: esta ola entrega las fórmulas y Barkhausen, **no** la simulación transitoria numérica, la FFT, los cruces por cero, el histograma Monte Carlo al 5 %, la estabilización no lineal de amplitud ni el transistor de RF completo ✓. Op-amp, comparador y 555 son ideales; no se modelan retardo, fugas, parásitos ni saturación asimétrica; no hay VCO, diodo para duty<50 %, series E ni tolerancias ✓. Quedan para la ola 15 junto con Chebyshev II/elíptico, paso alto/banda/rechazo/todo, biquad de estado, OTA/GIC/SC y MNA ✓.
+- **Pruebas** ✓: `tests/test_circuits_ci9_osciladores.py` **23/23** ✓; circuitos **1449/1449** ✓ (`tests/test_circuits*.py`) y control **483/483** ✓ (`tests/test_f8p1*.py`).
+
+## 2026-10-23 - CI-9 (ola 13): filtros activos paso bajo
+
+- **Butterworth, Chebyshev I y Bessel-Thomson** ✓ (§10.11 ✓): la síntesis parte de `fp`, `fs`, `Ap` y `As` ✓. Butterworth y Chebyshev I calculan el **orden mínimo** ✓; Bessel exige `n` explícito porque no tiene fórmula cerrada de orden ✓. Con `Ap = 1 dB`, `As = 40 dB` y `fs/fp = 2` salen `n = 8` para Butterworth ✓ (con `Ap` real **0,99999999999999999999999999999999999999999999999950 dB** y `As` real **42,296801989908895… dB** ✓), `n = 5` para Chebyshev I ✓ (`Ap` real **1 dB** y `As` real **45,306046159825741… dB** ✓) y `n = 4` para Bessel ✓ (`Ap` real **3,010299956639811… dB** y `As` real **13,405394972580691… dB** ✓). Bessel se escala a −3,01 dB en `fp`, no usa `Ap` y **no promete `As`** a `fs`: la verificación lo declara en vez de disimularlo ✓.
+- **Polos, secciones y topologías** ✓: los polos se agrupan en un polo real (orden impar) y en pares conjugados ✓; cada par da su `f0`, su `Q` y un biquad ✓, ordenados por `Q` creciente ✓. **Sallen-Key** de ganancia unidad y `R1 = R2` para `Q ≤ 10` ✓ y **MFB** de ganancia −1 y `R1 = R2 = R3` para `Q > 10` ✓; el polo real de un orden impar se realiza con un RC ✓. El ejemplo del temario `f0 = 1023 Hz`, `Q = 0,707106781186547…`, `C2 = 11 nF` da `R1 = R2 = 10 000,8477312395 Ω`, `C1 = 22 nF`, `C2 = 11 nF` ✓. En Chebyshev `n = 8` la sección más selectiva va a MFB con `Q = 14,240451023713722…` y `C1/C2 = 1 825,1140082291…` ✓; se declara que MFB invierte y que la relación de capacidades crece como `9Q²` ✓.
+- **Respuesta** ✓: Bode de 25 puntos con fase desenrollada ✓, retardo de grupo por diferencia central ✓ y escalón con el motor de control `step_response` ✓. Para Butterworth `n = 2` a 1 kHz: sobreimpulso **4,3111126979 %**, subida **346,124765662 µs** y asentamiento **994,718394324 µs** ✓. Si el motor de control no puede con un orden alto, el escalón queda **no disponible** con su motivo y el diseño no se rompe ✓.
+- **GBW** ✓: se compara `GBW` con `20·f0·Q` ✓ y se estima el desplazamiento `≈f0·Q/GBW` como hipótesis, no como simulación ✓. Con `GBW = 10 MHz` el margen es **707,106781…** y el desplazamiento **7,0710678e-5**; con `10 kHz` la comprobación falla ✓.
+- **Segundo camino y UI** ✓: el motor `control` evalúa `H(jω)`, saca las raíces del denominador y calcula el escalón ✓; el error de raíces es ≤ `1e-48 rad/s` y el de magnitud ≤ `1e-46 dB` en los casos medidos ✓. `FiltroPanel` muestra diseño, Bode, escalón y verificación sin recalcular ✓, y el panel de ingeniería ofrece «Filtros…» ✓.
+- **Límites declarados** ✓: esta ola cubre **solo paso bajo**; quedan para las olas 14-15 los osciladores de §10.10, Chebyshev II/elíptico, paso alto/banda/rechazo/todo, biquad de estado, OTA/GIC/SC, series E, sensibilidad a tolerancias y MNA ✓. No se modelan slew rate, ruido, CMRR ni ganancia finita; el op-amp es ideal salvo GBW ✓. `n ≤ 12`, `Q ≤ 50` y `C` entre 1 fF y 1 mF ✓.
+- **Pruebas** ✓: `tests/test_circuits_ci9_filtros.py` **15/15** ✓; circuitos **1426/1426** ✓ (`tests/test_circuits*.py`) y control **483/483** ✓ (`tests/test_f8p1*.py`).
+
+## 2026-10-23 - CI-9 (ola 12): el diseño de la compensación
+
+- **Adelanto y retardo de fase** ✓ (§10.8 ✓): la red de **adelanto** (`R1` en serie con `C` en paralelo, `R2` a tierra ✓) da `H(s) = α(1+sT)/(1+sαT)` ✓ con `α = (1−sin φm)/(1+sin φm)` ✓, `T = R1C` ✓, `R1 = T/C` ✓ y `R2 = αR1/(1−α)` ✓; a 45° y 1 kHz salen `R1 = 38 423,402213 Ω` ✓, `R2 = 7 957,747155 Ω` ✓, `f_cero = 414,213562 Hz` ✓ y `f_polo = 2 414,213562 Hz` ✓, con la fase en `f_m` **45,000000000000°** ✓. La red de **retardo** (`R1` en serie y `R2+C` a tierra ✓) da `H(s) = (1+sT)/(1+sβT)` ✓, `T = R2C` ✓ y `β = (R1+R2)/R2` ✓; con `β = 10`, `f_p = 100 Hz` y `C = 1 µF` salen `R1 = 1 432,394488 Ω` ✓ y `R2 = 159,154943 Ω` ✓, con `f_cero = 1 000 Hz` ✓ y `f_polo = 100 Hz` ✓. Se declara que las redes son **pasivas y sin carga** ✓ y que el adelanto pierde `α` en continua ✓.
+- **Polo dominante por `Cc` (efecto Miller)** ✓: con `A2 = gm2r2` ✓ y `A0 = gm1r1A2` ✓, `p1 = 1/[2πr1(1+A2)Cc]` ✓, `GBW = A0p1` ✓, `p2 = gm2/(2πCL)` ✓ y el cero RHP `z = gm2/(2πCc)` ✓. El **MF** se calcula **exacto** con la cuadrática de `|T(jω)| = 1` ✓ y se diseña `Cc` por bisección ✓: con `gm1 = 0,1 mS`, `gm2 = 1 mS`, `r1 = 10 MΩ`, `r2 = 1 MΩ`, `CL = 10 pF` y `Cc = 5 pF` el lazo da **73,231538849497°** ✓ (Bode, **73,231538849499°** ✓; diferencia **1,3e-12** ✓), y para **60°** sale `Cc = 1,971109565526 pF` ✓. `Rz = 1/gm2` solo se informa ✓.
+- **Cero de realimentación `Cf` en un TIA** ✓: el lazo `T(s) = ωt(1+sRfCf)/[s(1+sRf(Cin+Cf))]` ✓, con `Rf = 1 MΩ`, `Cin = 10 pF` y `GBW = 10 MHz`, da **45,000000000000°** con `Cf = 0,324026358682 pF` ✓, `f_polo = 15 415,976051 Hz` ✓ y `f_cero = 491 179,000805 Hz` ✓. El `Cf` clásico `√[Cin/(2πRfGBW)]` = **0,398942280401 pF** ✓ deja **52,808334409°** ✓ con este modelo de dos polos: **no** se presenta como 45° ✓; la diferencia se declara ✓.
+- **Carga capacitiva y `Riso`** ✓: con `A(s) = GBW/s` y la realimentación **en la carga** ✓, `T = ωt/[s(1+s(Ro+Riso)CL)]` ✓. Con `GBW = 10 MHz`, `Ro = 50 Ω`, `CL = 1 nF` y `Riso = 0` el polo cae en **3 183 098,861838 Hz** ✓ y el **MF = 31,413171502391°** ✓; la **CL máxima** para 45° es **450,158158079 pF** ✓. Tomando la realimentación **antes** de `Riso`, el lazo no ve `CL` y da **90°** ✓; la `Riso` que deja el polo de carga en `5·GBW` es **0 Ω** con 1 nF y **268,309886 Ω** con 10 pF ✓. Se declara que la `Riso` **dentro** del lazo empeora el margen: su papel es aislar ✓.
+- **Doble polo con cero** ✓: `T(s) = K(1+s/ωz)/(1+s/ωdp)²` ✓. Sin cero y `K = 10` el lazo da **36,869897645844°** ✓; el máximo con el cero en `f_dp` es **95,739170477267°** ✓; para **60°** el cero diseñado cae en **6,806510477568 MHz** ✓ y el `MF` resultante es **60,000000000000°** ✓. Con el cero el lazo es de segundo orden y **no tiene `K` crítica finita** ✓, que es justo la comprobación del §10.8 ✓.
+- **Los cuatro lazos se contrastan con `control.margins`** ✓ (polo dominante, TIA, carga y doble polo ✓): el `MF` analítico y el de Bode coinciden con diferencias ≤ **1e-11** ✓; no se inventa ningún margen ✓. Las dos redes pasivas (adelanto y retardo) no tienen lazo propio: se contrastan con la fase en `f_m` y con las identidades de la red ✓. La `UI` solo formatea (`CompensacionPanel` ✓, `ui/compensacion.py` ✓) y el servicio (`EngineeringService.compensacion` ✓) parsea unidades (`1 kHz`, `10 pF`, `1 MOhm` ✓).
+- **Guardas** ✓: `φm` fuera de `(0°, 90°)` ✓, `β ≤ 1` ✓, `K ≤ 1` ✓, `MF` fuera de `(0°, 90°)` ✓, magnitudes `≤ 0` ✓ (salvo `Riso` y `Cf`, que admiten 0 al evaluar ✓), `Cc = 0` ✓ y un objetivo de doble polo fuera de `[MF sin cero, MF máximo]` ✓ → `EntradaInvalida` ✓; el servicio devuelve `INVALID_INPUT` con el motivo ✓.
+- **Lo declarado**: el polo dominante no modela otros polos, el slew rate ni el `CMRR` ✓; el TIA no modela el segundo polo del op-amp ni el ruido ✓; la carga capacitiva no modela el segundo polo ni la caída con carga resistiva ✓; el doble polo no modela otros polos ✓. Los **filtros activos y osciladores** (§10.10, §10.11) siguen en **CI-9.9** ✓.
+- Sale con el botón «**Compensación…**» ✓ y el panel `CompensacionPanel` ✓; pruebas nuevas: `tests/test_circuits_ci9_compensacion.py` (25) ✓; circuitos **1411/1411** ✓ y control **483/483** ✓ (medidos ✓).
+
+## 2026-10-23 - CI-9 (ola 11): la estabilidad del lazo
+
+- **El diagnóstico del lazo** ✓ (§10.8 ✓): `T(s) = K·Π(1+s/ωz)/Π(1+s/ωp)` con `ω = 2π·f` y polos/ceros reales en hercios ✓. El polinomio `1+T(s)=0` se estudia por **Routh-Hurwitz** ✓ (tabla con los casos de `ε` y polinomio auxiliar del motor certificado ✓) y por sus **raíces** ✓; los dos caminos tienen que coincidir ✓ (y coinciden ✓).
+- **El rango de K y la K crítica** ✓: `routh_gain_range` da las desigualdades de la primera columna ✓ (recortadas a `K > 0` ✓) y el **cruce con el eje `jω`** da la misma `K` crítica por un segundo camino independiente ✓. En el lazo de tres polos iguales la `K` crítica es **8** ✓ (Routh `8,000…001` ✓ y Bode `8,000000000003894` ✓, diferencia relativa **4,87e-13** ✓); con `K = 100` el lazo es **INESTABLE** ✓, con 2 cambios de signo y 2 polos en el semiplano derecho ✓.
+- **Los márgenes** ✓: el de **fase** en `|T|=1` ✓ y el de **ganancia** en `∠T=-180°` ✓, con sus frecuencias de cruce ✓. En el ejemplo del temario (`K = 1000`, `f1 = 1 kHz`, `f2 = 1 MHz`) el cruce cae en **786 134,6 Hz** ✓ (el spec dice «≈ 786 kHz» ✓) y el **MF = 51,90019003°** ✓ (el spec dice «≈ 52°» ✓); no hay margen de ganancia porque un lazo de segundo orden no llega a `-180°` ✓ (declarado, no inventado ✓).
+- **El LGR** ✓: ramas, **asíntotas** con su centroide ✓, **puntos de ruptura** ✓ y **cruces con el eje `jω`** ✓ (`asymptote_report`, `breakaway_points`, `jw_crossings` ✓). Un **cero de compensación** en la misma frecuencia que los polos deja un lazo de segundo orden ✓ y **quita la K crítica** ✓ (el efecto que el §10.8 busca ✓).
+- **El escalón comprueba el margen** ✓: sobreimpulso medido **16,2837 %** ✓, teórico `100·exp(−πζ/√(1−ζ²))` **16,2837 %** ✓ (coinciden al 3,4e-8 ✓), `ζ` de los polos **0,50025** ✓ y `ζ ≈ MF/100` **0,51900** ✓; `ts(2 %) = 1,284369 µs` ✓. La relación `MF ≈ 100·ζ` se declara **aproximada** ✓, no como igualdad ✓.
+- **Una ventana de barrido opcional** ✓ en `control/margins.py` y `control/locus.py` ✓: el barrido certificado `1e-6 … 1e6 rad/s` cortaba el cruce de 4,94e6 rad/s ✓; con `omega_min`/`omega_max` opcionales el lazo pide la ventana de sus polos y ceros ✓. Sin argumentos el camino es el certificado ✓ (las 584 pruebas de `control/` siguen pasando ✓).
+- **Guardas** ✓: `K ≤ 0` ✓, sin polos ✓, `f ≤ 0` (el origen se declara ✓), más ceros que polos ✓ y más de 32 polos ✓ → `EntradaInvalida` ✓; lo que el motor no puede dar (margen de ganancia sin `ω180` ✓, escalón de un lazo inestable ✓) queda a `None` con su motivo ✓.
+- **Lo declarado de §10.8** ✗: el **diseño de la compensación** (polo dominante `Cc` y efecto Miller ✓, adelanto/retardo ✓, cero de realimentación `Cf` en `Rf` ✓, doble polo ✓ y margen frente a carga capacitiva ✓) va con los filtros y osciladores en **CI-9.9** ✓; los **retardos** (Padé ✓), los **polos/ceros en el origen** ✓ y los **polos/ceros complejos** ✓ también se declaran ✓.
+- Sale en el panel `EstabilidadPanel` ✓ (`ui/estabilidad.py` ✓) con el botón «**Estabilidad…**» ✓, y en el servicio (`EngineeringService.estabilidad` ✓) sin recalcular en la UI ✓.
+- Pruebas: `tests/test_circuits_ci9_estabilidad.py` (19) ✓; circuitos **1386/1386** ✓ y control **483/483** ✓ (medidos ✓).
+
+## 2026-10-22 - CI-9 (ola 10): la realimentación negativa
+
+- **Las cuatro topologías** ✓ (§10.7 ✓): se **clasifican** por lo que se muestrea en la salida (tensión ✓ / corriente ✓) y lo que se resta en la entrada (serie ✓ / paralelo ✓) — serie-paralelo ✓, paralelo-paralelo ✓, serie-serie ✓ y paralelo-serie ✓ — con la justificación del recorrido del lazo ✓ (la tensión se toma **en paralelo** con la carga ✓; la corriente, **en serie** ✓).
+- **Las ecuaciones, exactas** ✓: `T = Aβ` ✓, `Af = A/(1+T)` ✓, la ganancia ideal `1/β` ✓ y el **error** frente a ella ✓. El **ejemplo del temario** ✓ (`A = 10⁵` ✓, `β = 0,01` ✓) da `T = 1000` ✓, `Af = 99,9001` ✓ contra la ideal 100 ✓ y un error del **0,0999 %** ✓ (el spec dice 0,1 % ✓).
+- **La desensibilización** ✓ `dAf/Af = dA/(A·(1+T))` ✓ = **9,990e-4** ✓, el mismo factor que reduce la **distorsión** y el **ruido interno** ✓.
+- **Las impedancias por topología** ✓: `×(1+T)` o `÷(1+T)` según la conexión ✓ — con `Ri = 10 kΩ` ✓, `Ro = 1 kΩ` ✓ y `1+T = 1001` ✓ salen las cuatro parejas del oráculo ✓ (10,01 MΩ / 0,999 Ω ✓, 9,99 Ω / 0,999 Ω ✓, 10,01 MΩ / 1,001 MΩ ✓, 9,99 Ω / 1,001 MΩ ✓) — y el **ancho de banda** `BW·(1+T)` ✓ (10 kHz → **10,01 MHz** ✓, con `A` de un polo ✓, declarado ✓).
+- **Guardas**: `Aβ > 0` ✓ (realimentación negativa ✓) → `EntradaInvalida` ✓ si no ✓; `A = 0` ✓, `β = 0` ✓, topología desconocida ✓ e impedancias ≤ 0 ✓ también se declaran ✓; los datos opcionales que no se dan quedan a `None` ✓ (no se inventan ✓).
+- **Lo declarado de §10.7** ✗: construir el amplificador básico `A′` **con la carga de β** ✓ y contrastarlo contra el **MNA del circuito completo** ✓, el **flujograma con la regla de Mason** ✓ y la **fórmula de Blackman** ✓ — necesitan la red resuelta ✓ y van en su propia ola ✓. **§10.8** (Routh ✓, LGR ✓, márgenes ✓) se conecta al motor `control/` ya certificado ✓ en la ola siguiente ✓.
+- Sale en el panel `RealimentacionPanel` ✓ (`ui/realimentacion.py` ✓) con el botón «**Realimentación…**» ✓, y en el servicio (`EngineeringService.realimentacion` ✓) sin recalcular en la UI ✓.
+- Pruebas: `tests/test_circuits_ci9_realimentacion.py` (15) ✓; circuitos **1512/1512** ✓ (medido ✓).
+
+## 2026-10-22 - CI-9 (ola 9): los láseres de semiconductor
+
+- **La cavidad de Fabry-Pérot** ✓ (§9.7 ✓): los modos `λ[µm] = 2·n·L/m` ✓ (1,000 µm con `n = 3,5` ✓, `L = 300 µm` ✓ y `m = 2100` ✓) y la **separación modal** `Δλ = λ²/(2·n·L)` ✓ (0,476 nm ✓).
+- **La condición de umbral** ✓ (ganancia = pérdidas ✓): `Γ·g_th = α_i + α_m` ✓ con `α_m = ln(1/(R1·R2))/(2L)` ✓ → `g_th = 159,94 cm⁻¹` ✓ y `N_th = 1,640e18 cm⁻³` ✓.
+- **El balance de portadores** ✓ da `i_th = q·V·N_th/τ` ✓ = **15,76 mA** ✓; y el **balance de fotones** ✓ da la **eficiencia diferencial** `η_d = η_i·α_m/(α_i+α_m)` ✓ = 0,6333 ✓ y la **pendiente** `dP/dI = η_d·(hc/λ)/q` ✓ = 0,785 W/A ✓, con la **L-I** `P = dP/dI·(I − i_th)` ✓ = **66,1 mW** con 100 mA ✓ y **cero** por debajo del umbral ✓.
+- **Declarado** ✓: la solución **transitoria** de los dos balances ✗ (las oscilaciones de relajación ✓) no se integra ✗ — el motor disponible es el de circuitos ✓ y el §9.7 pide el umbral, `i_th`, la eficiencia y la cavidad ✓, que salen del régimen estacionario ✓.
+- **Unidades declaradas** ✓: la cavidad, la anchura y el espesor como longitudes ✓ (se llevan a µm ✓); `α_i` en cm⁻¹ ✓, `a` en cm² ✓, `N_tr` en cm⁻³ ✓ y `τ` en s ✓ como números ✓, porque el registro de unidades no tiene esas magnitudes ✗ (misma decisión que en la ola 8 ✓). El volumen activo sale en cm³ ✓ y `V·N` es adimensional ✓.
+- Sale en el panel `LaserPanel` ✓ (`ui/optoelectronica.py` ✓) con el botón «**Láser…**» ✓, y en el servicio (`EngineeringService.laser` ✓) sin recalcular en la UI ✓.
+- **§9.7 queda cerrado** ✓: heterouniones ✓, LED ✓ (ola 7 ✓), fotodetectores ✓ y célula solar ✓ (ola 8 ✓), láseres ✓ (esta ola ✓).
+- Pruebas: `tests/test_circuits_ci9_laser.py` (14) ✓; circuitos **1497/1497** ✓ (medido ✓).
+
+## 2026-10-22 - CI-9 (ola 8): fotodetectores y célula solar
+
+- **El fotodetector** ✓ (§9.7 ✓): la **responsividad** `R = η·λ[µm]/1,24 A/W` ✓ (0,5485 A/W para el Si a 850 nm ✓) con la **ganancia del APD** ✓ (54,85 A/W con `M = 100` ✓), la corriente de **cortocircuito** `ISC = R·P` ✓ (0,548 mA ✓) y la de **abierto** `VOC = VT·ln(1 + IL/IS)` ✓ (0,3416 V ✓).
+- **El ruido, con las constantes exactas** ✓: *shot* `raiz(2·q·I·B)` ✓ (**5,66e-10 A** con 1 µA y 1 MHz ✓) y **térmico** `raiz(4·k·T·B/R)` ✓ (**4,07e-9 A** con 1 kΩ ✓) — los dos oráculos del libro ✓ —, y el **NEP** `i_n/R` ✓ (1,03e-12 W/√Hz ✓) con el ruido referido a 1 Hz ✓.
+- **La célula solar** ✓: la I-V del diodo ✓, el **punto de máxima potencia** por **bisección exacta** de `dP/dV = 0` ✓ (ecuación trascendente ✗: sin forma cerrada ✓), el **factor de forma** ✓ (0,7866 ✓) y el **rendimiento** ✓ (13,65 % con 100 mW/cm² y 1 cm² ✓).
+- **El FF tiene dos caminos** ✓ (§4.12 ✓): el MPP por bisección ✓ y la fórmula de **Green** ✓ coinciden al **9,5e-5** ✓; y la prueba comprueba que la potencia del MPP **supera a sus vecinos** ✓ (no se queda en un borde ✓).
+- **Sin coma flotante** ✗: la bisección y la I-V van en `Decimal` con la exponencial **certificada** de `control.response` ✓ (la misma de la ola 6 ✓).
+- **Lo declarado**: la **corriente de oscuridad** es la `IS` que entra ✓ (dato del fabricante ✓); la **superficie** y la **irradiancia** van como números ✓ (cm² ✓ y mW/cm² ✓) porque el registro de unidades no tiene esas dimensiones ✗ y no se le inventan ✗; sin `Rs`/`Rsh` ✗ y con el `VT` de 300 K ✓.
+- Sale en dos paneles nuevos (`ui/optoelectronica.py` ✓) con los botones «**Fotodetector…**» ✓ y «**Célula solar…**» ✓, y en el servicio (`fotodetector` ✓ / `celula_solar` ✓) sin recalcular en la UI ✓.
+- Pruebas: `tests/test_circuits_ci9_fotodetectores.py` (13) ✓; circuitos **1483/1483** ✓ (medido ✓).
+- Queda de §9.7: los **láseres** ✓ (ola siguiente ✓).
+
+## 2026-10-22 - CI-9 (ola 7): materiales optoelectrónicos y LED
+
+- **La heterounión** ✓ (§9.7 ✓): los saltos de banda por la **regla de Anderson** ✓ (`ΔEc = |χ1 − χ2|` ✓, `ΔEv = |(χ1+Eg1) − (χ2+Eg2)|` ✓) y el **potencial interno** `q·Vbi = Eg1 − (χ1−χ2) − δ1 − δ2` ✓, que en la homounión se reduce a `Eg − δ1 − δ2` ✓. AlGaAs/GaAs: 0,33 eV ✓, 0,044 eV ✓ y 1,728 V ✓.
+- **La comprobación de rango del spec es una puerta** ✓: `ΔEc + ΔEv = ΔEg` ✓ se exige (residuo exactamente 0 ✓) y el par de materiales que **no reparte el gap** entre las dos bandas se **declara** (`EntradaInvalida` ✓) en vez de dar un número sin sentido ✓.
+- **El LED** ✓: `λ[µm] = 1,24/Eg[eV]` ✓ (Si 1,107 µm ✓, GaAs 0,871 µm ✓, GaN 0,459 µm ✓), las **eficiencias cuánticas** interna (`τ_nr/(τ_r+τ_nr)` ✓) y externa ✓, la **potencia óptica** `P = η_ext·(I_F/q)·Eg` ✓ (6,47 mW con 20 mA ✓) y la **resistencia limitadora** `R = (Vs−V_F)/I_F` ✓ (150 Ω ✓).
+- **Las constantes, exactas** ✓: `h`, `c` y `q` de CODATA 2018 ✓ (las tres exactas por definición del SI ✓) y `hc/q = 1,239841984…` **derivado** ✓ — el `1,24` del libro se comprueba como su forma redondeada ✓ (desviación 1,3e-4 ✓, declarada ✓), no se escribe a mano ✓.
+- **Sin motor nuevo para el diodo** ✓: la I-V del LED la resuelve el motor certificado del diodo ✓ (CI-9 ola 3 ✓) con la resistencia limitadora que sale de esta cuenta ✓.
+- **Hueco declarado** ✓: el laboratorio no tenía optoelectrónica ni constantes físicas en el dominio ✓ (se buscó antes de escribir ✓); lo que no se duplica es la I-V ✓.
+- Sale en dos paneles nuevos (`ui/optoelectronica.py` ✓) con los botones «**Heterounión…**» ✓ y «**LED…**» ✓ del panel de ingeniería ✓, y en el servicio (`EngineeringService.heterounion` ✓ / `led` ✓) sin recalcular en la UI ✓.
+- Pruebas: `tests/test_circuits_ci9_optoelectronica.py` (17) ✓; circuitos **1470/1470** ✓ (medido ✓).
+- Quedan de §9.7: los **fotodetectores** y la **célula solar** ✓, y los **láseres** ✓ (olas siguientes ✓).
+
+## 2026-10-22 - CI-9 (ola 6): los tiempos de conmutación del BJT
+
+- **Los cuatro tiempos del transistor bipolar** ✓ (§9.4.1 ✓ «conmutación (ts, td, tr, tf) por control de carga» ✓): el **retardo** `t_d = R_B·C_be·ln[V_I/(V_I − V_BE(on))]` ✓, la **subida** `t_r = τ_B·ln[(β·I_B1 − 0,1·I_CS)/(β·I_B1 − 0,9·I_CS)]` ✓, el **almacenamiento** `t_s = τ_B·ln[(I_B1 + I_B2)/(I_CS/β + I_B2)]` ✓ y la **caída** `t_f = τ_B·ln[(I_CS/β + I_B2)/(0,1·I_CS/β + I_B2)]` ✓.
+- **Una sola ecuación para los cuatro** ✓: `dQ_B/dt = i_B − Q_B/τ_B` con `i_C = Q_B/τ_F` y `τ_B = β·τ_F` ✓ — la misma física del diodo de la ola anterior ✓, en el mismo módulo (`circuits/control_carga.py` ✓). Los tres tiempos de la carga salen de la **solución exacta** ✓ con su forma **paso a paso** ✓ (14 puntos ✓), y la carga sobrante de la saturación (`Q_x = Q_B − Q_sat` ✓) explica por qué `t_s` domina ✓.
+- **Comprobado contra el libro** ✓: con `V_I = 5 V`, `V_BE(on) = 0,7 V`, `R_B = 1 kΩ`, `C_be = 100 pF`, `I_B1 = I_B2 = 1 mA`, `I_CS = 10 mA`, `β = 100` y `τ_F = 100 ps` salen **15,08 ns** de retardo ✓, **0,843 ns** de subida ✓, **5,978 ns** de almacenamiento ✓ y **0,854 ns** de caída ✓ — los cuatro oráculos, a mano ✓.
+- **El segundo camino es el motor de transitorios** ✓: la ecuación de la carga de base *es* la de un condensador con una fuente de corriente ✓, y el motor la resuelve en **tres corridas continuas** ✓ (una por fase ✓, cada una desde su condición inicial ✓). Desviación máxima de los cuatro tiempos: **8,0e-6** ✓.
+- **Limpieza**: la primera versión metía el escalón de apagado a mitad de corrida ✗ y el método TR arranca un escalón con un paso de error ✗ (`t_s` un **1,2 %** corto ✓, medido ✓); alinearlo en la rejilla lo empeoraba (**2,5 %** ✓, el motor lo aplica en el paso anterior ✗) → tres corridas continuas ✓. Y las tres fases llevan **su propio instante** ✓ (una línea única obligaría a inventar la duración del estado de conducción ✗, que el spec no pide ✗).
+- Las **convenciones** se declaran ✓: la subida del **10 % al 90 %** de la corriente de colector ✓ y la caída del **90 % al 10 %** ✓ (las del libro ✓), en el resultado ✓ y en la UI ✓.
+- Sale en el panel nuevo **`ui/conmutacion_bjt.py`** ✓ con el botón «**Conmutación BJT…**» ✓: dos tablas (los cuatro tiempos ✓ y la carga de base de cada fase ✓) y el veredicto del motor ✓.
+- Pruebas: `tests/test_circuits_ci9_conmutacion_bjt.py` (12) ✓; circuitos **1453/1453** ✓ (medido ✓).
+
+## 2026-10-22 — CI-9 (ola 5): la conmutación por control de carga
+
+- **El diodo se apaga por control de carga** ✓ (`circuits/control_carga.py` ✓, nuevo ✓): la ecuación `dQ/dt = −Q/τ_F − I_R` ✓ resuelta **exactamente** ✓, con el **tiempo de almacenamiento** `t_s = τ_F·ln(1 + I_F/I_R)` ✓, el **tiempo de caída** `t_f = ln(2)·R·C_j` ✓ (convención del 50 % ✓, declarada ✓) y la **solución paso a paso** ✓ que pide el §9.2.2 ✓. Sale en el panel de la conmutación ✓ (`ui/conmutacion.py` ✓), con el botón «**Conmutación…**» ✓ del panel de ingeniería ✓.
+- **El segundo camino es el motor de transitorios certificado** ✓ (`mna.transient` ✓): la ecuación de control de carga *es* la de un condensador con una fuente de corriente ✓, así que el motor la resuelve sin saber nada de diodos ✓ → el `t_s` del motor difiere del exacto en **3,1e-15 s** ✓ (2,2e-7 relativos ✓) y la desviación máxima de la carga es **2,5e-7** ✓.
+- **Comprobado contra el libro** ✓: con `I_F = 1 mA`, `I_R = 1 mA`, `τ_F = 20 ns`, `R = 50 Ω` y `C_j = 10 pF` salen **13,86 ns** de almacenamiento ✓ y **346,6 ps** de caída ✓ — los dos oráculos, a mano ✓.
+- **Limpieza**: el equivalente con un condensador de 1 F hacía divergir al motor de Newton ✗ (se midió ✓) → el escalado se rehízo para que las tensiones sean de orden uno ✓; y un `tstop` con muchas cifras dejaba un paso residual ✗ que abortaba el motor ✗ → ahora se redondea a tres cifras ✓ (la convención del §8 ✓).
+- Pruebas: `tests/test_circuits_ci9_conmutacion.py` (13) ✓; circuitos **1441/1441** ✓ (medido ✓).
+
+## 2026-10-21 — CI-9 (ola 4): la etapa con transistor y su respuesta en frecuencia
+
+- **La etapa responde en alterna** (`EngineeringService.etapa` ✓): la ganancia `V_salida / V_entrada` ✓ con su **módulo en dB** ✓ y su **fase** ✓, más los **parámetros incrementales** de cada dispositivo ✓ (`r_pi` ✓, `gm` ✓ y `r_o = 1/g_F` ✓ del BJT ✓; `gm` ✓ y `r_o = 1/g_ds` ✓ del MOSFET ✓). Sale en una **tercera tabla** del panel del punto Q ✓, con el botón «**Etapa…**» ✓ del panel de ingeniería ✓.
+- **Sin motor nuevo** ✓: el motor certificado `ac.small_signal.solve_small_signal_ac` ✓ resuelve la etapa alrededor del punto de trabajo ✓ — lo que faltaba era leer su respuesta ✓.
+- **Comprobado contra la electrónica** ✓: un emisor común da `I_C = 0,664 mA` ✓ → `gm = 25,7 mS` ✓ (≈ `I_C/V_T` ✓) y `r_pi = 7791 Ω` ✓; la ganancia desde la base sale **27,4 dB** ✓ frente al oráculo del libro `gm·R_C = 25,7` ✓ (**28,2 dB** ✓) ✓, y la fase de **−165°** ✓ delata la **inversión** ✓ (los dB son del módulo ✓; la inversión se ve en la fase ✓).
+- **Limpieza**: la tabla de la etapa repetía la ganancia en cada fila ✓ → la ganancia va al rótulo ✓ y la tabla solo lleva lo del dispositivo ✓; y la división por cero de una etapa sin excitación ✓ escapaba del servicio ✗ → ahora se **declara** (`UNSUPPORTED` ✓).
+- Pruebas: `tests/test_circuits_ci9_etapa.py` (7) ✓; circuitos **1428/1428** ✓ (medido ✓).
+
+## 2026-10-20 — CI-9 (ola 3): el diodo en circuito, con su punto de operación
+
+- **La curva I-V del diodo con la recta de carga y el punto de operación** ✓, y el punto de trabajo del diodo (V, I, `g_d`, `r_d`) ✓ en el panel del punto Q ✓ — más el **JFET** en ese mismo panel ✓ (su fila, con `g_ds` ✓: el JFET no tiene `r_pi` ✓).
+- **Comprobado contra la mano** ✓: con `V2 = 5 V` en serie con `R2 = 1 kΩ` y un diodo de `Vγ = 0,7 V`, el diodo conduce con 0,7 V ✓ y la corriente es `(5 − 0,7)/1k = 4,3 mA` ✓ — lo que da el motor ✓. Y la resistencia dinámica sale como `r_d = n·V_T/I_D` ✓ (al 1 % ✓).
+- **Limpieza**: el servicio nuevo **duplicaba** el `caracteristica_i_v` que ya existía ✓ → se quitó ✓ (código muerto ✗).
+- Pruebas: `tests/test_circuits_ci9_diodo_circuito.py` (4) ✓; circuitos **1423/1423**.
+
+## 2026-10-20 — CI-9 (ola 2): el punto de trabajo y la pequeña señal
+
+- **El punto Q se ve** (`EngineeringService.punto_de_trabajo` + `ui/punto_q.py`): la zona de trabajo de cada transistor ✓, sus parámetros incrementales ✓ (`gm`, `r_pi` del BJT ✓; `gm`, `g_ds` del MOSFET ✓; `g_d`, `r_d` del diodo ✓) y las **tensiones de continua** de cada nudo ✓. Conectado: el botón «Punto Q…» del panel de ingeniería ✓.
+- **Sin motor nuevo** ✓: el motor certificado `ac.small_signal.solve_small_signal_ac` ✓ ya resolvía el punto de trabajo con Newton ✓ y linealizaba cada dispositivo ✓; lo que faltaba era **enseñarlo** ✓.
+- **Comprobado contra la electrónica** ✓: un BJT NPN en emisor común da `V_BE = 0,7976 V` ✓ (el valor de libro ✓), `I_C = 2,47 mA` ✓, `g_m = 0,0969 S` ✓ (≈ `I_C/V_T` ✓) y `r_pi = 2063 Ω` ✓.
+- Pruebas: `tests/test_circuits_ci9_punto_q.py` (5) ✓; circuitos **1419/1419**.
+
+## 2026-10-20 — CI-9 (ola 1): el panel de hipótesis (abre la fase de los dispositivos)
+
+- **Se abre CI-9** («Dispositivos y analógico» ✓, la última fase grande del lab ✓) por su pieza de interfaz, que el §4.6 pide de forma explícita ✓ y que **no existía** ✗: el **panel de hipótesis** ✓.
+- **Qué hace**: lista cada elemento condicional con su **estado supuesto** ✓, el **veredicto** ✓ y el **contraejemplo numérico** ✓ («D1 OFF con V(A)−V(K) = 5/2 > 7/10: debería conducir» ✓), y trae el botón «**probar el otro estado**» ✓ (modo asistido: el alumno propone ✓, el motor comprueba ✓).
+- **Sin motor nuevo** ✓: el estado a tramos ya daba el contraejemplo ✓ (`circuits/tramos.py` ✓) — lo que faltaba era **enseñarlo** ✓ y **poder probar la hipótesis contraria** ✓ (`prueba_estado` ✓, nuevo ✓).
+- Conectado: el botón «Hipótesis…» del panel de ingeniería ✓. El modelo del diodo por defecto es el **VGAMMA** ✓ con el `Vγ` indicado ✓ (simplificación declarada ✓).
+- Pruebas: `tests/test_circuits_ci9_hipotesis.py` (8) ✓; circuitos **1414/1414**.
+
+## 2026-10-20 — CI-7: cierre formal (gráficas e instrumentos)
+
+- **CI-7 queda cerrada** tras 13 olas ✓: el §17.5 revisado **ítem por ítem** ✓ — forma de onda con cursores y medidas ✓, Bode con asíntotas superpuestas ✓, Nyquist ✓, lugar de raíces ✓ y polo-cero ✓ (en la página de control ✓), Smith en Z **e Y** ✓ con VSWR y trayectorias ✓, curvas I-V y rectas de carga ✓, diagrama de ojo ✓, espectro ✓ y diagrama de bloques con la fórmula de Mason ✓ — y los **cinco instrumentos** ✓: osciloscopio ✓, **generador** ✓, multímetro ✓, analizador de espectro ✓ y **trazador** ✓. Todo sobre el **núcleo compartido** (`ui/plot.py` ✓) con zoom/pan ✓, escala log ✓, marcadores ✓, exportación ✓ y tabla de datos ✓.
+- **La ola 13** (`tests/test_circuits_ci7_instrumentos.py`, 10 ✓) cierra los tres que faltaban ✓: el **trazador** (la lectura bajo el cursor, en el núcleo ✓), la **carta en Y** (con el criterio certificado de `rf.smith.y_to_gamma` ✓) y el **generador de señales** (sobre el generador ya certificado `lab.stimulus.function_generator` ✓: senoide ✓, pulso ✓, cuadrada ✓ y continua ✓, con amplitud ✓, frecuencia ✓, desfase ✓ y ciclo de trabajo ✓).
+- **Un solo ítem queda fuera**: los **parámetros S** ✓ — su motor (la conversión de la red a `S` ✓) es de **CI-10.2** ✓, la fase de alta frecuencia ✓; escribirlo aquí duplicaría un motor de otra fase ✗.
+- Pruebas: circuitos **1406/1406** ✓.
+
+## 2026-10-20 — CI-7 (ola 12): las asíntotas superpuestas del Bode
+
+- **El Bode lleva sus asíntotas** (`circuits/asintotas.py` + `ui/bode.py` ✓), que el §17.5 pedía ✓. **Sin motor nuevo** ✓: se encadenan el **puente** circuito → H(s) ✓, el zpk ✓, la `FormaBode` ✓ y la magnitud asintótica ✓ — los cuatro ya estaban certificados ✓ (la magnitud asintótica estaba **escrita pero sin consumidor** ✓).
+- **Verificado**: un filtro RC tiene su esquina en `1/(RC)` ✓ y su asintota pasa de 0 a **−20 dB/dec** ✓; la ganancia de alta frecuencia es `1/(RC)` ✓.
+- Conectado: la página de simulación las pide al servicio ✓ sobre el circuito de la corrida ✓, y van superpuestas con su propio estilo ✓ (el color nunca es la única señal ✓).
+- **Declarado**: el **cero en el origen** (el del paso banda ✓) no es una esquina ✓ y la `FormaBode` no lo expresa ✗ → la pendiente de baja frecuencia de esa red no se dibuja ✓.
+- Pruebas: `tests/test_circuits_ci7_asintotas.py` (5) ✓; circuitos **1396/1396**.
+
+## 2026-10-20 — CI-7 (ola 11): el diagrama de ojo
+
+- **El diagrama de ojo** (`circuits/simulacion.py::diagrama_ojo` + `ui/eye.py`): superpone los **tramos de un periodo** de la señal ✅ — se parte la señal en trozos de un periodo ✅ y cada trozo se dibuja desde el origen ✅, que es lo que hace que el ojo se vea a la vez ✅.
+- El **periodo del símbolo** es del usuario ✅ (una caja en la vista ✅ que recalcula al cambiarla ✅). Conectado a la simulación ✅ (sale de la forma de onda de la corrida ✅).
+- **Verificado**: una onda cuadrada da dos niveles y todos los tramos empiezan en el origen ✅. El **tope de tramos** (64 ✅) se aplica y se dice ✅.
+- Con esta ola quedan **hechos todos los gráficos** de §17.5 que el laboratorio puede sostener ✅. Quedan **tres cosas** y las tres dependen de otras fases ✅: los **parámetros S** (motor de CI-10.1 ✅), el **generador** y el **trazador** (CI-13 y CI-9 ✅) y las **asíntotas** del Bode (las tiene que dar el servicio ✅).
+- Pruebas: `tests/test_circuits_ci7_ojo.py` (7) ✅; circuitos **1391/1391**.
+
+## 2026-10-20 — CI-7 (ola 10): el espectro (el analizador de espectro)
+
+- **El espectro de una onda** (`circuits/simulacion.py::espectro_de_onda` + `ui/spectrum.py`): la magnitud en dB contra la frecuencia ✅, con el eje **logarítmico** ✅. Reutiliza la **DFT del mathlab** ✅ (`mathlab.senales.dft` ✅, que ya trae su comprobación con Parseval ✅) en vez de escribir un motor nuevo ✅.
+- **Oráculo**: el pico de una senoide cae en su frecuencia ✅ (tres casos ✅: la pura ✅, la de 256 muestras ✅ y la decimada ✅).
+- **Un fallo mío que la prueba cazó**: al decimar, el paso de muestreo cambia ✅ y con él la frecuencia efectiva ✅, pero yo seguía usando la original ✗ — las frecuencias salían multiplicadas por el factor de decimación ✗. Corregido ✅ y ahora hay una prueba que lo fija ✅.
+- **Declarado**: las magnitudes vienen de una DFT en coma flotante ✅ (el espectro es inherentemente numérico ✅); las frecuencias son exactas ✅. Si las muestras superan el tope (256 ✅) se deciman ✅ y se dice ✅.
+- Conectado a la página de simulación ✅ (sale de la forma de onda de la corrida ✅).
+- Pruebas: `tests/test_circuits_ci7_espectro.py` (7) ✅; circuitos **1384/1384**.
+
+## 2026-10-20 — CI-7 (ola 9): la regla de Mason en la vista (CI-CT-15)
+
+- **La regla de Mason se enseña** (`ui/mason.py` + el servicio ✅): los **caminos directos** con su ganancia y su cofactor `Δ_k` ✅, los **lazos** ✅ y el resultado `T = Σ P_k·Δ_k / Δ` ✅.
+- **El hallazgo**: el dominio **ya tenía** la enumeración literal de Mason ✅ (`circuits/diagrama_bloques.mason_terminos` ✅, con `verifica_mason` ✅ como segundo camino contra Cramer ✅) pero **ninguna vista lo enseñaba** ✅ — y el spec daba el **CI-CT-15** por pendiente en CI-12.1 ✅. Esta ola no escribe un motor nuevo ✅: **conecta el que hay** ✅.
+- **Oráculo**: el segundo camino del propio dominio ✅ — Mason contra Cramer en varios `s` reales ✅, con aritmética exacta ✅.
+- Conectado: botón «Regla de Mason…» en el panel de ingeniería ✅.
+- Pruebas: `tests/test_circuits_ci7_mason.py` (6) ✓; circuitos **1377/1377**.
+
+## 2026-10-20 — CI-7 (ola 8): la trayectoria en la carta de Smith
+
+- **La trayectoria de la carga** (`circuits/smith.py::trayectoria_smith` + `ui/smith.py`): cuando la carga se
+  mueve a lo largo de una **línea sin pérdidas**, su `Γ` **rota** sobre el círculo de ROE ✓. El giro lo
+  hace el motor de RF con el mismo mapa que el resto ✓ (`rf.smith.rotate_along_line` ✓); aquí solo se le
+  da la longitud eléctrica en grados ✓.
+- **Verificado con las dos propiedades del giro** ✓: `|Γ|` no cambia ✓ (12 puntos ✓) y el ángulo
+  cambia `−2·βl` ✓ (con `βl = 45°` el `Γ` gira `−90°` ✓). El círculo de ROE queda con su nombre de
+  **VSWR** ✓ (`1/|Γ|` ✓).
+- **Conectado**: el botón de la carta pide la longitud eléctrica ✓ y la trayectoria se dibuja con su
+  propio estilo ✓ (el color nunca es la única señal ✓).
+- Declarado: la línea es **sin pérdidas** ✓ (con pérdidas la trayectoria sería una espiral ✗) y se
+  dibuja la carta de **impedancia** (Z ✓); la de admitancia (Y ✓) queda para la ola siguiente ✓.
+- Pruebas: `tests/test_circuits_ci7_trayectoria.py` (8) ✓; circuitos **1371/1371**.
+
+## 2026-10-20 — CI-7 (ola 7): la curva de Nyquist
+
+- **La trayectoria de Nyquist** (`circuits/nyquist.py` + `ui/nyquist.py`): sale del `BodeData` que la
+  corrida **ya traía** ✓ (magnitud y fase ✓), **sin motor nuevo** ✓ — `|H| = 10^(dB/20)` y
+  `H = |H|·(cos φ + j sin φ)` ✓, con el trigonométrico **exacto** del repo ✓.
+- El **punto crítico (−1)** y el **punto de arranque (ω → 0)** van como **marcadores nombrados** ✓
+  (el color nunca es la única señal ✓, §17.7 ✓), y la vista resume la trayectoria en texto ✓.
+- Los puntos **sin** magnitud o sin fase se saltan ✓: un punto fallido no es un punto ✓.
+- Conectado a la página de simulación ✓.
+- Pruebas: `tests/test_circuits_ci7_nyquist.py` (8) ✓; circuitos **1363/1363**.
+
+## 2026-10-20 — CI-7 (ola 6): el multímetro
+
+- **El multímetro** (`ui/meter.py`): las lecturas de la corrida en **tabla** ✓ (magnitud, valor, unidad y estado ✓). La
+  página de simulación **ya pedía** el voltímetro ✓ y la corrida **ya traía** las medidas ✓, pero la vista las
+  enseñaba como texto suelto ✓, sin tabla ✓ y sin el motivo del fallo ✓.
+- **Una lectura fallida se dice fallida** ✓: un `None` es «—» con su estado y su motivo ✓ — **nunca un 0** ✓
+  (un fallo no es un cero ✓). Conectado a la página de simulación ✓.
+- Pruebas: `tests/test_circuits_ci7_multimetro.py` (5) ✓; circuitos **1355/1355**.
+
+## 2026-10-20 — CI-7 (ola 5): la carta de Smith
+
+- **La carta de Smith** (`ui/smith.py`): la rejilla de **circunferencias de resistencia constante** y **arcos de reactancia constante** ✓, el eje real ✓, el círculo unidad ✓, el **punto de carga** con su etiqueta ✓ y el **círculo de ROE** ✓. La geometría la da el motor de RF (`rf.smith` ✓) y aquí solo se pinta ✓, con la geometría **pura** (`layout_smith`, sin Qt ✓) para poder comprobarse exactamente ✓.
+- **Verificado contra el propio motor**: el círculo de `R = 1` tiene el centro en ½ y el radio ½ ✓ (el mapa `|Γ − r/(r+1)| = 1/(r+1)` ✓), el de `R = 0` **es** la circunferencia unidad ✓, y una carga puramente resistiva `Z = Z0/3` da `Γ = −1/2` ✓ — el mismo número que da `rf.smith.z_to_gamma_full` ✓.
+- **Conectado**: botón «Carta de Smith…» en el panel de ingeniería ✓, con la impedancia de carga y la referencia como entrada ✓.
+- **Declarado**: se dibuja la carta de **impedancia** (Z ✓); la de **admitancia** (Y ✓) y las **trayectorias** (la rotación a lo largo de la línea sin pérdidas ✓, que el motor tiene ✓) quedan para la ola siguiente ✓.
+- Pruebas: `tests/test_circuits_ci7_smith.py` (10) ✓; circuitos **1350/1350**.
+
+## 2026-10-20 — CI-7 (ola 4): la curva I-V con su recta de carga y el punto de operacion
+
+- **La curva I-V del diodo, con su recta de carga y el punto de operacion**
+  (`circuits.tramos.caracteristica_i_v` ✓ + `ui/iv.py` ✓): el barrido es en la corriente de la
+  fuente ✓, la caracteristica sale del motor a tramos ✓ (el de CI-2 ✓) y la **recta de carga** del
+  equivalente de Thevenin de la red que rodea al diodo ✓. El **punto de operacion** es donde se
+  cortan ✓.
+- **Verificado a mano**: con la red exterior `V2 = 5 V` en serie con `R2 = 1 kΩ` y un diodo de
+  `Vγ = 0,7 V`, el motor da el punto de operacion `(4,3 mA, 0,7 V)` ✓ — exactamente
+  `(5 − 0,7)/1k` ✓. El corte se busca por el cambio de signo y se interpola linealmente dentro
+  del tramo ✓ (la caracteristica a tramos es lineal a tramos ✓).
+- **Dos cosas que hubo que arreglar**: el Thevenin no se puede calcular sobre el circuito **con** el
+  diodo ✗ (el motor rechaza los no lineales ✓) → ahora se calcula sobre la red **sin la fuente de
+  excitacion ni los diodos** ✓; y los **marcadores nombrados** que pide el §17.5 ✓ y que la ola 1
+  anunciaba **no estaban implementados** ✗ → ahora sí ✓ (`Marcador` en el núcleo ✓).
+- **Conectado**: botón «Curva I-V…» en el panel de ingeniería ✓ + el método del servicio ✓; el
+  diálogo muestra la curva, la recta y el punto ✓. El modelo del diodo es el **VGAMMA** con el `Vγ`
+  indicado ✓ (simplificación declarada ✓).
+- Pruebas: `tests/test_circuits_ci7_iv.py` (10) ✓; circuitos **1340/1340**.
+
+## 2026-10-20 — CI-7 (ola 3): la curva de un barrido, de punta a punta
+
+- **La curva del barrido se ve** (ui/sweep.py): el parámetro barrido contra el observable ✓, con las
+  etiquetas de los ejes ✓ y las unidades ✓. Los puntos **fallidos** vienen como None ✓ y **no se
+  dibujan** ✓ — un fallo no es un cero ✓ (el dominio lo garantiza ✓).
+- **El cableado**: la página de simulación **ya ejecutaba** el barrido en continua ✓ pero **sin el
+  visor del barrido** ✓ → la corrida no traía la curva ✓. Ahora pide el instrumento sweep_viewer ✓
+  (con su sonda ✓, que el modelo exige ✓) y la pinta ✓. Los datos los da el dominio
+  (lab.instruments.evaluate_sweep_viewer ✓, que reutiliza el resultado del motor **sin
+  recalcular** ✓).
+- **La prueba que faltaba**: hasta ahora se comprobaba el widget con datos fabricados ✓, pero **no**
+  que la corrida real trajera la curva ✓. Ahora hay una prueba de **integración** ✓ que corre el
+  servicio de verdad ✓ y comprueba que la curva es la del divisor ✓ (al doblar V1 se duplica la
+  tensión de salida: de 0 a 2,5 V ✓).
+- Pruebas: 	ests/test_circuits_ci7_sweep.py (6) ✓; circuitos **1330/1330**.
+
+## 2026-10-20 — CI-7 (ola 2): el diagrama de Bode
+
+- **El Bode se pinta** (ui/bode.py): magnitud (dB) a la izquierda y fase (rad) a la derecha ✓,
+  con el eje de frecuencia **logarítmico** ✓ y la **banda de paso** marcada con cursores ✓ y su
+  resumen en texto ✓ (§17.7 ✓). El widget es una vista ✓: los datos (BodeData ✓) los da el
+  dominio certificado (lab.instruments.evaluate_fr_viewer ✓).
+- **Lo que ya faltaba era solo el pintado**: el análisis AC_SWEEP **ya pedía** el instrumento de
+  respuesta en frecuencia ✓ y la corrida **ya traía** el BodeData ✓ — pero la vista solo
+  enseñaba el texto de las medidas ✓.
+- **Conectado** a la página de simulación ✓: si la corrida trae la respuesta en frecuencia, el Bode
+  aparece ✓.
+- **Pendiente**: las **asíntotas superpuestas** que pide el §17.5 ✗ (salen del circuito y el
+  BodeData no las trae ✗ → hace falta que las dé el servicio ✓ → ola siguiente ✓).
+- Pruebas: 	ests/test_circuits_ci7_bode.py (6) ✓; circuitos **1324/1324**.
+
+## 2026-10-20 — CI-7 (ola 1): el núcleo de gráficas compartido y el osciloscopio
+
+- **Se abre CI-7** (gráficas e instrumentos ✓, la fase que más engañaba: el panel parecía completo y no había ni una gráfica del lab ✓). El §17.5 pide «un único núcleo de gráficas compartido» ✓ → `ui/plot.py` ✓ con tres capas, como el patrón de `ui/waveform.py` ✓:
+  - el **modelo** (`Curva`, `Ejes`, `Cursor` ✓ — datos en `Decimal` ✓, sin `float` ✓);
+  - la **geometría pura** (`layout_plot` ✓ — **sin Qt** ✓, determinista ✓ → comprobable exactamente ✓), con **dos ejes verticales** ✓ (el Bode llevará dB y fase ✓) y escala **logarítmica** ✓;
+  - el **widget** (`PlotWidget` ✓): pinta, hace **zoom/pan** ✓ (con topes ✓), da la **tabla de datos** (§17.7 ✓) y exporta a **CSV/PNG/SVG** ✓.
+- **El osciloscopio** (`ui/scope.py` ✓): la forma de onda con el **cursor de disparo** ✓ y las **medidas** ✓ — que calcula el **dominio** (`circuits.simulacion.mide` ✓, §8.9.4 ✓), no la vista ✓. Queda **conectado** a la página de simulación ✓.
+- **Accesibilidad** (§17.7 ✓): el color **nunca** es la única señal ✓ — cada curva lleva estilo (continua, discontinua, punteada, puntos ✓) y nombre ✓, y la tabla de datos lleva los valores en texto ✓.
+- Un **fallo real** cazado por el camino: la exportación a PNG/SVG **crasheaba** el proceso (el `QByteArray` temporal moría antes de copiar los bytes ✓) → corregido ✓.
+- Pruebas: `tests/test_circuits_ci7_plot.py` (18) ✓; circuitos **1318/1318**.
+
+## 2026-10-20 — CI-2 (barrido): la característica vo(vi) con rupturas y el caso de la red-L
+
+- **El barrido con rupturas** (§4.6, punto 7 ✓): `circuits/tramos.py::barrido_caracteristica` ✓ — para
+  cada valor de la fuente resuelve el **estado a tramos** (el motor que ya había ✓) y lee la salida ✓;
+  detecta los **puntos de ruptura** (donde cambia el estado de un diodo ✓) y los localiza por
+  **bisección** ✓; devuelve la tabla `intervalo de vi → estado → vo(vi)` ✓.
+  Verificado: con un diodo de `Vγ = 0,7 V` en paralelo con `1 kΩ`, a 2 mA sale `vo = 0,7 V` ✓ y
+  la corriente del diodo `1,3 mA` ✓ (exacta ✓), y la ruptura cae en `vi = 0,7 mA` ✓ — que es donde
+  su corriente cruza cero ✓.
+- **El punto de ruptura se localiza numéricamente**: el spec lo pide **simbólico** (el valor de `vi`
+  donde la condición pasa a igualdad ✗) → se declara ✓ en el propio resultado ✓.
+- **La adaptación con red-L entra como caso de examen** (`E-RF-04` ✓): el motor `rf/matching.lc_match`
+  ya existía ✓ y faltaba el caso ✓ → con el ejemplo verificado del spec (§11.6d: `15 − j10 Ω` a
+  `50 Ω` → `X_t = 22,91 Ω` ✓).
+- **La lista de casos ausentes** (`AUSENTES` ✓) se actualiza: cuatro siguen nombrados **con el
+  motivo exacto** ✓ (CI-9, CI-4/CI-7, CI-10.1 y el THD ✓) y se dice que el barrido con rupturas ya
+  existe ✓ y lo que falta es transcribir el enunciado del examen ✓ (no se inventa ✗).
+- Pruebas: `tests/test_circuits_ci2_barrido.py` (7, con oráculos a mano ✓) y los 23 casos dorados de
+  `test_circuits_ci2_examenes.py` ✓; circuitos **1300/1300**.
+
+## 2026-10-20 — CI-2 (no lineales): el diodo entra en el MNA simbólico (camino incremental)
+
+- **El diodo entra en el camino simbólico** (límite cerrado): el MNA simbólico solo cubre
+  circuitos lineales ✓, pero el **modelo incremental** del diodo en el punto de trabajo sí
+  lo es ✓ (el diodo es su `rd = 1/gd` ✓). El módulo nuevo
+  `circuits/simbolico_incremental.py` cose el **circuito en continua**
+  (`mna.analysis.dc_equivalent` ✓, la misma transformación que usa el camino certificado ✓),
+  el **punto de trabajo** (`mna.nonlinear.solve_nonlinear_dc` ✓) y el **MNA simbólico** sobre el
+  circuito incremental ✓ — sin motor propio ✓ y con la `rd` tomada de las primitivas
+  certificadas (`mna.diode.shockley_conductance` ✓).
+- **El segundo camino se mantiene** (§4.12 ✓): el MNA simbólico contrasta con el motor exacto
+  **sobre el mismo circuito incremental** ✓. Con `V1 = 5 V`, `R1 = 1 kΩ`, `D1` y `R2 = 2 kΩ`:
+  `V(mid) = 0,6904 V` ✓, `rd = 6,5210 Ω` ✓ y `H(s) = (R2//R3)/(R1+R2//R3)` ✓, contrastada con
+  el motor exacto ✓.
+- **El servicio lo toma automáticamente** (sin tocar la UI ✓): con un dispositivo no lineal
+  (`D`, `Q`, `M`, `J`) los botones «H(s)…» y «Thévenin/Norton…» van por el camino incremental ✓.
+- **Lo que se declara**: el transistor (su híbrido-π lleva un transconductador `gm·v_be`, un
+  control **diferencial** que el MNA simbólico no admite ✓ → lo cubre el análisis de pequeña
+  señal en alterna ya certificado ✓ → **CI-9**) y el op-amp con saturación ✓.
+- Pruebas: `tests/test_circuits_simbolico_incremental.py` (10), con la `rd` recalculada a mano
+  con la fórmula de Shockley ✓ y la `H(s)` contrastada con el motor exacto ✓; circuitos
+  **1293/1293**.
+
+## 2026-10-20 — CI-2 (límites): la razón del MNA simbólico, canónica y medida
+
+- **La expresión canónica** (límite cerrado): la razón del MNA simbólico se
+  **normaliza** — el contenido entero se cancela, el MCD en `s` se cancela cuando
+  no hay símbolos libres (Euclides exacto sobre `Q[s]`), y con símbolos libres el
+  denominador queda **mónico**. Ahora `10/n1²` y `1/(1/10·n1·n1)` —la misma razón—
+  se escriben **igual** ✓. El orden importa: la forma mónica va antes del recorte
+  del monomio común (al revés quedaban dos textos distintos ✗).
+- **El determinante, menos factorial** (límite mejorado y medido): la expansión
+  por cofactores elige ahora la **línea más dispersa** (la matriz del MNA es
+  dispersa ✓). El tope de 8 incógnitas **se mantiene**, y queda **justificado con
+  medida**: 10 incógnitas = **14 s** (inservible en la UI ✗) y 12 = 26 min ✗✗.
+- **Lo que no se puede cerrar aquí, y por qué**: los no lineales (el MNA simbólico
+  ya cubre el circuito incremental; falta un constructor reutilizable sin
+  excitación de alterna → **CI-9**) y el dibujo del transformador en el simbólico
+  (son dos incógnitas de rama → **CI-3**). Los 6 casos de examen ausentes siguen
+  nombrados en `AUSENTES` → CI-13, CI-9, CI-4/CI-7, RF ✓.
+- Pruebas: `tests/test_circuits_mna_simbolico_limites.py` (8, con el determinante
+  contrastado contra un **oráculo independiente**: la expansión ingenua ✓). Las 74
+  previas del MNA simbólico en verde ✓; circuitos **1283/1283**.
+
+## 2026-10-20 — CI-2: cierre formal de CCE y Análisis de Circuitos
+
+- **CI-2 queda cerrada** tras 16 olas: la auditoría contra el alcance de §3 (transitorios y conmutación, fasores, potencia, Laplace, dos puertos, Bode, síntesis inversa, diodos a trozos, equivalente simbólico y los primeros exámenes reales) **no deja trabajo pendiente propio**.
+- **Los nueve entregables**, con su módulo, sus pruebas y su sitio en la UI: `transitorio.py` (644 l.), `tramos.py` (369 l.), `fasores.py` (142 l.), `laplace.py` (455 l.) + `laplace_circuito.py` (819 l.), `bode.py` (176 l.), `sintesis.py` (144 l.), `simbolico.py` (1018 l.) y `examenes.py` (320 l., 22 casos dorados). Los **dos puertos** (`ac/twoport.py`, 520 l.) y la **potencia** (`ac/power.py`, 390 l.) se **reutilizan** de F8 sin tocarlo.
+- **Pruebas**: 163 propias de CI-2 (119 en los nueve `test_circuits_ci2_*.py` + 44 de `test_circuits_simbolico.py`) y 162 reutilizadas (dos puertos 101, potencia 61); circuitos **1275/1275**.
+- **En la UI**: «Laplace…», «H(s)…», «H(jω)…», «Barrido…» y el modo «dos puertos» de «Thévenin/Norton…» ✓.
+- **Los límites que quedan son declarados o de otras fases**: los dispositivos fuera del MNA simbólico → CI-9; el dibujo del transformador → CI-3; los 6 casos de examen ausentes, **nombrados** en `AUSENTES` → CI-13, CI-9, CI-4/CI-7, RF y simulación.
+- Con este cierre quedan **cerradas** CI-0, CI-1, CI-2, CI-3, CI-12.2 y CI-12.3.
+
+## 2026-10-20 — CI-12.3: la GUM con pasos y Monte Carlo (y la calculadora de tolerancias)
+
+- **Se abre la puerta que el spec reservaba** (§21.2.2): `CI-12.3` = «GUM con pasos y
+  Monte Carlo» (CI-ME-01 a 03; §13.4.1 y §13.7). El dominio (GUM, Monte Carlo,
+  tolerancias) ya existía de la certificación F8-O; faltaban las piezas del spec y la vista.
+- **Lo que faltaba de §13.4.1**: el tipo B **en U** (`a/√2`), el tipo B por **resolución** del
+  instrumento (`a = res/2`) y el tipo B por **exactitud** («± (% lectura + % fondo de escala)»).
+- **La calculadora de tolerancias de §13.7**: peor caso `Σ|c_i|·Δ_i`, RSS `√Σ(c_i·Δ_i)²`,
+  rendimiento `P(especificación)` con la normal y por simulación, y la convención «±3σ»
+  **declarada** (es una convención, no una verdad: el solver la dice).
+- **El Monte Carlo sembrado que verifica el GUM** (GUM-S1): `u_MC` contra la `u_c` analítica, el
+  intervalo de cobertura y el veredicto («confirma el GUM» o «no lo confirma»).
+- **El aviso de no normalidad**: si la salida simulada no es normal (asimetría o curtosis fuera de
+  rango), el motor lo dice en vez de suponer que lo es. Medido: la suma de dos uniformes tiene
+  curtosis 1,885 (la normal, 3) → el motor avisa ✓.
+- **La vista**: `ui/metrology.py` con los cinco pasos (modelo, balance, resultado, Monte Carlo y
+  tolerancias), abierta desde el panel de ingeniería con «Incertidumbre (GUM)…». La vista llama al
+  dominio y una entrada inválida **se declara** en vez de romper la ventana.
+- **Reutilización** (no se reescribe estadística): `mathlab.eventos.Generador` (SplitMix64
+  sembrado), `mathlab.probabilidad` (normal, t de Student, Φ), `mathlab.estadistica.descriptiva`
+  (media y varianza exactas en `Fraction`) y el muestreo correlacionado certificado de F8-O.
+- Pruebas: `test_circuits_ci12_3_metrologia.py` (24, oráculos independientes, con los **dos
+  ejemplos verificados del spec**) y `test_circuits_ci12_3_metrologia_ui.py` (10). F7-B7 **80/80** y
+  F8-O **70/70** sin tocar (las guardas O-033/O-060/O-064 siguen verdes con los módulos nuevos);
+  circuitos **1275/1275**.
+
+## 2026-10-20 — CI-12.2 (ola 38): la Z-N hasta orden 20 (y rápida) y el renderizado de la UI comprobado
+
+- **El camino exacto de la `K_u`, rehecho**: ya no reconstruye la tabla de Routh
+  simbólica sobre `Q` (que costaba **266 s en orden 20** ✗) sino que usa la
+  **eliminación de ω** sobre la condición de margen: un polinomio racional `q(x)` en
+  `x = ω²` cuyas raíces **racionales** dan la `K_u` exacta (y, si no hay, la `K_u`
+  algebraica se nombra como raíz ✓). Coste nuevo: **1,53 s en orden 20** (175× más
+  rápido ✓), 0,51 s en orden 15, 0,11 s en orden 12.
+- **Verificado hasta orden 20**: los dos caminos (exacto y bisección numérica) coinciden a
+  ~`1e-12` relativo ✓.
+- **El lazo no estabilizable se declara**: el camino exacto comprueba con **Hurwitz** (criterio
+  exacto) que el lazo cerrado sea estable por debajo de la ganancia crítica; si no lo es para
+  ninguna (planta con dos polos en el semiplano derecho), se declara `UNSUPPORTED` en vez de dar
+  una `K_u` sin sentido ✓.
+- **El renderizado de la UI, comprobable** (`tests/test_circuits_ci12_ui_render.py`, 6): los
+  lienzos **dibujan de verdad** (no son planos), el dibujo es **determinista** (la misma imagen
+  dos veces) y los controles **no se solapan**. Es la evidencia que faltaba: un `pinta_*` que se
+  ejecutara sin pintar pasaría las pruebas de dominio ✗. Hallazgo menor: el **primer render de un
+  widget recién mostrado sale incompleto** (17 colores frente a 110) porque el layout aún no está
+  asentado → hace falta un render de calentamiento ✓.
+- Pruebas: `…_oraculos.py` (40, +2) y `…_ui_render.py` (6, nuevo). Motor CI-12: **432/432**
+  (483/483 con `test_f8p1_control.py`); circuitos **1241/1241** (`-k circuits`).
+
+## 2026-10-20 — CI-12.2 (ola 37): la Z-N con plantas de hasta diez estados
+
+- **Plantas de la Z-N de orden 3 a 10**: los dos caminos (Routh exacto y bisección numérica)
+  coinciden a ~`1e-12` relativo en **todos** ellos ✓. Con orden 8 el borde es de grado alto y el
+  camino exacto lo nombra exactamente: «`K_u = −(40320·x⁴ − 118124·x³ + 22449·x² − 546·x + 1)` con `x`
+  la raíz de `−109584·x³ + 67284·x² − 4536·x + 36 = 0` en `(1.8579692027…, 1.8579692064…)`» — la misma
+  convención que la forma modal ✓.
+- Coste: el camino exacto tarda ~1,3 s en órdenes 9–10 (la tabla de Routh simbólica sobre Q); el
+  numérico, ~0,4 s. Queda anotado en la matriz (§4.11).
+- Pruebas: `…_oraculos.py` (38, +2). Motor CI-12: **430/430** (481/481 con `test_f8p1_control.py`).
+
+## 2026-10-20 — CI-12.2 (ola 36): formas canónicas con ida y vuelta, ruido correlacionado y plantas de orden alto
+
+- **Las tres formas canónicas como modelos, con ida y vuelta** (`control/canonical.py`):
+  `canonical_forms(ss)` devuelve las tres (controlable, observable y modal) con su transformación, y
+  `rebuild(forma)` reconstruye el modelo original **exactamente** (`A = T·A'·T⁻¹`, `B = T·B'`,
+  `C = C'·T⁻¹`): la comprobación de que la forma canónica describe el mismo sistema. Si una forma no
+  existe (par no controlable/observable), se dice en vez de fallar.
+- **Ruido correlacionado más allá del AR(1)**: se caracterizó también el **AR(2)** (sesgo mediano de
+  `τ` = −0,18 %) y el **ruido multiplicativo** (errores en las variables): este último **sí** sesga
+  (≈ −2,4 % en `τ` y ≈ −1,5 % en la ganancia, frente a ≤ 0,5 % con ruido aditivo). Es el sesgo clásico
+  de EIV: un límite **del método**, no del motor — y ahora está dicho y fijado por una prueba.
+- **Plantas de la Z-N de orden 3 a 7**: los dos caminos (Routh exacto y bisección numérica) coinciden
+  a ~`1e-12` relativo en todos ellos ✓ (el borde puede ser irracional, pero los dos lo calculan).
+- Pruebas: `…_oraculos.py` (40, +6) y `…_canonical.py` (30, +4). Motor CI-12: **430/430**
+  (479/479 con `test_f8p1_control.py`).
+
+## 2026-10-20 — CI-12.2 (ola 35): la linealización trascendental, exacta y legible
+
+- **La limitación de las trascendentales queda cerrada**: la linealización de una no linealidad
+  trascendental **es exacta** —el camino simbólico devuelve la expresión, no un decimal— y ahora
+  además sale **simplificada** (con el simplificador del motor de `mathlab`, que se usa sin
+  modificarlo): `f(x) = (−sen(x) + x²)/(1 + x)` da `A = −1/2·cos(1) + 1/4·sen(1) + 3/4` (antes
+  `((−cos(1) + 2·1¹)·(1 + 1) − …)/(1 + 1)²`).
+- **Por qué no hay más**: por Lindemann–Weierstrass, `sen(1)` es trascendente, así que no tiene
+  forma cerrada con radicales ni es un número algebraico. La expresión exacta *es* la respuesta
+  exacta, y el motor no la cambia por un decimal (el dominio no aproxima). Si se quiere un valor
+  numérico, `mathlab.valor_real` lo da como aproximación **etiquetada**.
+- Pruebas: `…_oraculos.py` (34, +4) con el caso mixto racional+trascendental, la derivada
+  exacta, el péndulo linealizado (`A = [[0,1],[−1,0]]`) y el valor racional cuando lo es.
+
+## 2026-10-20 — CI-12.2 (ola 34): el borde irracional, dicho exacto, y el sesgo con ruido caracterizado
+
+Cierra los dos últimos huecos de la auditoría.
+
+- **El borde de estabilidad irracional, dicho exacto**: con orden ≥ 5 la `K_u` no es racional (sale de
+  `K² + 10020K − 302400 = 0`). El camino exacto (Routh) ya no la deja como un decimal: la describe
+  con la **eliminación de ω** (la condición de margen `den(jω) + K·num(jω) = 0`, separando partes
+  real e imaginaria y eliminando `K`), es decir como raíz algebraica exacta: «`K_u = −(−50·x + 10)/1` con
+  `x` la raíz de `−24·x² + 35·x − 1 = 0` en `(0,6997023828…, 0,6997023842…)`» — la misma convención
+  que usa la forma modal con «λ [p(λ) = 0]». El numérico la da aproximada (`30,0892849234`) y ambos
+  coinciden (ω_u = 0,8364821478 ✓).
+- **El sesgo con ruido, caracterizado con tres distribuciones**: uniforme ±1 %, gaussiana (12 sumas) y
+  autocorrelacionada (AR(1), φ = 0,8), con la potencia del ruido igualada y el sesgo medido por la
+  **mediana** (robusta con cola pesada; la media con gaussiano da −0,74 % o −2,59 % según la
+  semilla). Resultados: sesgo mediano de `τ` = −0,09 %, −0,22 % y −0,43 %, con dispersión ≤ 1,9 %.
+  Con `T_f` declarado el sesgo es −0,00 %.
+- Motor CI-12: **418/418** (469/469 con `test_f8p1_control.py`); UI **45/45** + **12/12** de
+  robustez; circuitos **1235/1235** (`-k circuits`).
+
+## 2026-10-20 — CI-12.2 (ola 33): cierre de los tres huecos restantes de la auditoría
+
+- **La Z-N con plantas de otros órdenes** (`…_oraculos`, 8 pruebas nuevas): orden 1 y 2 no tienen
+  ganancia crítica (se declara), orden 3 da `K_u = 60` y `ω_u = √11` exactos, orden 4 da
+  `K_u = 126` y `ω_u = √5` exactos, y en orden 5 el borde es irracional (`K² + 10020K − 302400 = 0`):
+  el camino exacto lo declara y el numérico coincide con el extremo del intervalo estable.
+- **La `K_u` numérica se verifica** (`pid.ultimate_gain`): el cruce de fase solo se acepta si
+  `den(jω) + K·num(jω)` se anula ahí. Una planta cuya fase solo *se acerca* a −180°
+  (`1/(s(s+1))`) ya no devuelve una `K_u` espurio (`1e-12` con `ω = 1e-6`).
+- **El sesgo de `T_f`, cerrado del todo**: la media de la cola está sesgada a la baja por el hueco
+  que falta por converger (≈ 15 % del span). Ahora `T_f` se estima por **regresión lineal sobre toda
+  la curva** (la relación `y_{k+1} = T_f(1 − r) + r·y_k` es lineal: `T_f = a/(1 − b)`), con la
+  media de la cola como repliegue. Con datos exactos el ajuste sale **exacto** (antes `τ` sesgaba
+  un 30 %); con ruido uniforme ±1 % y 300 realizaciones, el sesgo de `τ` es **−0,16 %** (desviación
+  1,46 %), el `T_f` medio 1,99857 (exacto 2) y el retardo medio +0,0004. Caracterizado en
+  `…_oraculos::TestOraculoIdentificacionConRuido` (ruido con LCG propio, determinista).
+- **Robustez de la interfaz** (`tests/test_circuits_ci12_ui_robustez.py`, 12 pruebas): lo que el
+  dominio no cubre — un barrido de entradas inválidas en **todas** las pestañas (la UI declara, no se
+  cae ni inventa), los nombres accesibles de los lienzos y paneles, y las reglas de visibilidad.
+  Al escribirlo apareció un defecto real: el selector «Datos Z-N» (racional / expresión exacta) no
+  estaba conectado, así que cambiarlo no actualizaba nada. Corregido.
+- Motor CI-12: **416/416** (467/467 con `test_f8p1_control.py`); UI **45/45** + **12/12** de
+  robustez; circuitos **1235/1235** (`-k circuits`).
+
+## 2026-10-20 — CI-12.2 (ola 32): cierre de los huecos de la auditoría
+
+Cierra los tres huecos que dejó la auditoría (ola 31).
+
+- **El sesgo de `T_f` en la identificación, corregido**: el ajuste log-lineal
+  `z = −ln((T_f − T_i)/(T_f − T_k))` amplifica el error de `v_k` por `1/(T_f − v_k)`, así que los
+  últimos puntos dominaban la recta. Con datos exactos `y[k] = 1 − 2^{−k}` y `T_f` estimado por la
+  cola, `τ = 1,3135` frente al exacto `1/ln 2 = 1,4427` (≈ 9 % de error). Ahora el ajuste es de
+  **mínimos cuadrados ponderados** con pesos `w_k = (T_f − T_k)²` (la inversa de la varianza de
+  `z_k`): el sesgo baja a **0,35 %** y declarando `final_value` el ajuste sigue siendo exacto.
+- **`K_u` exacta por Routh** (`pid.ultimate_gain_routh`): el borde superior del intervalo de
+  estabilidad (racional, sin bisección) y la frecuencia por el polinomio auxiliar; para
+  `1/((s+1)(s+2)(s+3))` da `K_u = 60` y `ω_u = √11` exactos, frente a los `60,00000000003` de la
+  bisección de fase. La vista «K_u del lazo» usa ahora el camino exacto.
+- **Oráculos nuevos** (6): la `K_u` de Routh contra la bisección; el residuo
+  `AᵀP + PA + Q = 0` y los menores de Sylvester recalculados; la solución de Lyapunov contra el
+  solucionador de `mathlab` (Rouché–Frobenius, otro camino de cálculo); y la forma de Jordan con
+  autovalor repetido (los bloques cubren el espacio y el motor de `mathlab` verifica `A·P = P·J` en
+  `Q(λ)`).
+- Motor CI-12: **408/408** (459/459 con `test_f8p1_control.py`); UI **45/45**; oráculos **20/20**.
+
+## 2026-10-20 — CI-12.2 (ola 31): oráculos independientes y matriz trazable de la fase
+
+- **Oráculos independientes** (`tests/test_f8p1_control_ci12_oraculos.py`, 14 pruebas): cada resultado
+  clave del motor se contrasta ahora con un **camino de cálculo distinto** — el escalón discreto
+  contra la forma cerrada del modelo de estado y contra su simulación; el plano de fases contra la
+  solución analítica del oscilador armónico; la descomposición de Kalman por semejanza
+  (`T·A' = A·T`) e invariancia de cada subespacio; la linealización simbólica contra diferencias
+  finitas; y la identificación contra un decayente geométrico analítico.
+- **Matriz trazable** (`docs/labs/CIRCUITS_CI12_2_MATRIX.md`): inventario de la fase (ítem del spec →
+  implementación → supuestos → pruebas → oráculo independiente → resultado → huecos) y las
+  limitaciones medidas.
+- **Cuatro hallazgos al escribir los oráculos** (documentados, no bugs del motor):
+  1. `step_response` opera sobre un TF **discreto** (cierra el lazo y resuelve la ecuación en
+     diferencias); con un TF continuo da otra cosa.
+  2. La aritmética exacta trabaja a 50 dígitos: dos caminos de cálculo que dan el mismo resultado
+     coinciden a ~`1e-28` relativo, no bit a bit.
+  3. **La identificación sesga si no se declara `T_f`**: con datos exactos `y[k] = 1 − 2^{−k}` y
+     `T_f` estimado por la cola, `τ = 1,3135` en vez de `1/ln 2 = 1,4427` (≈ 9 % de error);
+     declarando `final_value` el ajuste es exacto. Ahora hay una prueba que lo fija.
+  4. El parser de `mathlab` no admite notación científica (`1e-06`).
+- Motor CI-12: **402/402** (453/453 con `test_f8p1_control.py`); UI **45/45**.
+
+## 2026-10-19 — CI-12.2 (segunda tanda, ola 30): la linealización simbólica exacta (motor de `mathlab`)
+
+- **Búsqueda en el repo antes de escribir**: el motor simbólico de `mathlab` ya sabía esto.
+  `mvexpr` trae el parser de expresiones y guarda las trascendentales como **expresiones exactas**
+  (`sen(1)` no es un decimal, es el valor exacto) y `derive_mv` trae las derivadas exactas. Con eso la
+  linealización trascendental deja de declarar «solo en el centro de la serie» y es exacta en
+  **cualquier** punto.
+- Nuevo `control/symbolic.py`: `linearize_expresion(expresiones, x0, u0, variables_estado,
+  variables_entrada)` → `SymbolicLinearization` con `A = ∂f/∂x`, `B = ∂f/∂u` y `f(x₀, u₀)` como
+  expresiones exactas (`cos(1)`, `sen(1)`, `1/2·sen(3)`) o como número racional cuando lo hay; y
+  `linearize_taylor(...)`, la misma linealización por series de Taylor exactas
+  (`mathlab.serie_formal`) expandidas en el punto.
+- **Se borra `control/jet.py`**, escrito a mano en la ola 27: duplicaba el álgebra de series que
+  `mathlab.serie_formal` ya tenía, y con menos alcance.
+- La vista Control: el tipo «Expresión exacta» de la linealización (campo «E») da `A = cos(1)` y
+  `f = sen(1)` en la pantalla, sin redondear.
+- Pruebas: `tests/test_f8p1_control_ci12_canonical.py` (25) y
+  `tests/test_circuits_ci12_disc_pid_ui.py` (45). Motor CI-12: **388/388** (439/439 con
+  `test_f8p1_control.py`).
+- **Guard P-035 afinado**: «no second engine» buscaba el substring `jacobi` y saltaba con la palabra
+  española «jacobiano» (la matriz de derivadas parciales). Ahora busca **palabra suelta**
+  (`\bjacobi\b`): sigue detectando un `def jacobi(...)` o un `import jacobi`, y no confunde un
+  nombre matemático con un segundo motor.
+
+## 2026-10-19 — CI-12.2 (segunda tanda, ola 29): los números algebraicos de `mathlab` en el motor de control
+
+- **Reutilización, no duplicación**: el repo ya tenía el motor de números algebraicos
+  (`mathlab/algebraico.py`, torres de extensiones cuadráticas; `mathlab/algebra.py`, con
+  `autovalores`, `autovectores`, `diagonalizar` y `descomponer` con las cadenas de Jordan). El
+  control lo **reutiliza** en `control/canonical.py` en vez de escribir una segunda aritmética.
+- `modal_canonical_form` deja de declarar «autovalores no racionales»: la forma modal es exacta
+  siempre que el motor algebraico la sepa escribir —racionales, cuadráticas en `Q(√r)`, cúbicas por
+  **Cardano** y cuarticas por **Ferrari**— con los bloques y las cadenas exactas sobre `Q(α)`. El
+  caso racional se sigue dando además en forma numérica (diagonal, con bloque 2×2 por par complejo).
+- Dorado: `A = [[0,1],[-1,-1]]` → polos exactos `−1/2 ± 1/2·√3·i`; característica `λ³ − λ − 1` →
+  bloques y cadenas exactas en `Q(λ)`. Las formas controlable y observable ya no dependen del
+  espectro (si no se pueden dar los polos exactos, se da el polinomio característico).
+- Pruebas: `tests/test_f8p1_control_ci12_canonical.py` (26, +1).
+
+## 2026-10-19 — CI-12.2 (segunda tanda, olas 25–28): formas canónicas, modos ocultos y series de Taylor
+
+Tercera tanda de `CI-12.2` sobre lo que quedaba abierto de §13.3.8.
+
+- **Ola 25 — formas canónicas** (`control/canonical.py`, nuevo): `controllable_canonical_form`
+  (alcanzable, `B_c = e_1`), `observable_canonical_form` (`C_o = e_1^T`) y `modal_canonical_form`
+  (bloques reales de 1×1 y 2×2), con la transformación que las produce. La forma modal es exacta
+  solo con autovalores **verificados** en `Q(i)` y distintos; si no, `UNSUPPORTED` (nunca se
+  aproxima un autovalor irracional ni se inventa una cadena de Jordan).
+- **Ola 26 — modos ocultos y detectabilidad** (`control/kalman.py`): `hidden_modes(ss)` da los
+  modos ocultos (subespacios «cu» + «uu»), su polinomio característico exacto, el veredicto de
+  Routh y si el sistema es **detectable** (si la autocancelación es inofensiva).
+- **Ola 27 — linealización trascendental** (`control/jet.py`, nuevo): series de Taylor exactas en
+  los incrementos del punto de operación, con `sin`, `cos`, `tan`, `exp` y `log(1+t)`. La serie es
+  exacta donde su argumento se anula; en otro punto el motor declara `UNSUPPORTED` en vez de
+  aproximar. Dorado: `sin'(0)=1`, `exp'(0)=1` y el péndulo linealizado `A = [[0,1],[−1,0]]`.
+- **Ola 28 — la vista Control**: la pestaña «Estado» suma «Formas canónicas» y «Modos ocultos», y
+  el tipo «Trascendental» en la linealización.
+- Pruebas: `tests/test_f8p1_control_ci12_canonical.py` (25, nuevo) y
+  `tests/test_circuits_ci12_disc_pid_ui.py` (45, +3). Motor CI-12: **388/388** (439/439 con
+  `test_f8p1_control.py`); circuitos: **1078/1078** (`test_circuits*.py`) y **1223/1223**
+  (`-k circuits`).
+
+## 2026-10-19 — CI-12.2 (segunda tanda, olas 21–24): linealización, descomposición de Kalman y acción integral
+
+Segunda tanda de `CI-12.2` sobre los tres huecos que dejó el cierre de las olas 1–20
+(el identificador `CI-12.3` queda reservado por el spec §21.2.2 para «GUM con pasos y
+Monte Carlo»).
+
+- **Ola 21 — linealización por jacobianos** (`control/nonlinear.py`, nuevo): el motor es exacto,
+  así que la no linealidad **se declara** con polinomios racionales (`f(z) = N(z)/D(z)` con
+  `z = (x…, u…)`) y el Jacobiano sale de la regla del cociente en el punto de operación
+  (`∂f/∂z_k = (∂N/∂z_k·D − N·∂D/∂z_k)/D²`). `linearize(equations, x0, u0)` → `Linearization`
+  (A, B, `f(x0,u0)`, detección de equilibrio) y `static_linearization(equation, u0)` → ganancia
+  `df/du`. Las trascendentales (`sin`, `exp`) quedan **fuera de alcance**: no se aproximan.
+- **Ola 22 — acción integral por estado aumentado** (`control/state_design.py`):
+  `integral_action(a, b, c, poles)` → `IntegralAction` con `A' = [[A,0],[−C,0]]`,
+  `B' = [[B],[0]]` y la ganancia de Ackermann sobre el par aumentado (`Kx`, `Ki`).
+- **Ola 23 — descomposición de Kalman** (`control/kalman.py`, nuevo): `kalman_decomposition(ss)`
+  parte el estado en co/cu/uo/uu, da la base de cada subespacio, la transformación `T` y el
+  modelo transformado (`T⁻¹AT`, `T⁻¹B`, `CT`), todo con `Fraction` por dentro.
+- **Ola 24 — las tres en la vista Control** (`ui/control.py`): la pestaña «Estado» suma los
+  métodos «Integral (estado aumentado)», «Kalman (subespacios)» y «Linealización» (estática o
+  dinámica de un estado). La UI no recalcula.
+- Pruebas: `tests/test_f8p1_control_ci12_nonlinear.py` (21, nuevo),
+  `tests/test_f8p1_control_ci12_kalman.py` (12, nuevo),
+  `tests/test_f8p1_control_ci12_statedesign.py` (25, +5) y
+  `tests/test_circuits_ci12_disc_pid_ui.py` (42, +3). Motor CI-12: **363/363** (414/414 con
+  `test_f8p1_control.py`); circuitos: **1075/1075** (`test_circuits*.py`) y **1220/1220**
+  (`-k circuits`).
+- Detalle en `docs/gates/GATE-CIRCUITS-LAB-CI12-2B.md`.
+
+## 2026-10-19 — CI-12.2: cierre de la puerta (olas 1–20)
+
+- `CI-12.2` queda **cerrado**: las siete familias de `CI-CT-08` a `CI-CT-14` están en el motor
+  exacto (`Fraction`/`Decimal`), con los casos no soportados declarados y su superficie completa en
+  la vista Control (seis pestañas: Lugar de las raíces, Compensación, Estado, Discretización, PID e
+  Identificación). El detalle por ola vive en `docs/gates/GATE-CIRCUITS-LAB-CI12-2.md`.
+- **Bugs corregidos** (los destapó la propia UI): `stability.jury_of_poly` (signo en grado impar),
+  `ArxFit.discrete_tf` (numerador invertido) y `place_poles` (cascada de coeficientes de la base
+  alcanzable, que arrastraba a `observer_gain`).
+- **Suite completa verificada**: los 56 ficheros `tests/test_circuits*.py` suman **1072/1072** en
+  verde; con la selección amplia `pytest tests/ -k circuits` son **1217/1217**. El motor de control
+  CI-12 va por **363/363** (414/414 con `test_f8p1_control.py`).
+- Fuera de alcance para una fase posterior: la linealización por jacobianos de sistemas no lineales
+  arbitrarios (no representable en aritmética exacta), las formas de Kalman y la acción integral por
+  estado aumentado.
+
+## 2026-10-19 — CI-12.2 ola 20: Ziegler-Nichols de oscilación sostenida en la vista Control (CI-CT-09)
+
+Vigésima ola de `CI-12.2` (`ui/control.py`).
+
+- La pestaña **«PID»** gana el selector «Datos Z-N»: **curva de reacción** (`K`, `τ`, `L`) u
+  **oscilación sostenida** (`K_u`, `P_u`). El botón «K_u del lazo» pide al motor el punto crítico
+  de la planta actual (`ultimate_gain`): si no hay cruce de fase lo declara `UNSUPPORTED`; para
+  `1/((s+1)(s+2)(s+3))` da `K_u = 60`, `ω_u = √11`, `P_u = 2π/√11`. Los campos se muestran/ocultan
+  según la zona y la UI no recalcula.
+- Pruebas: `tests/test_circuits_ci12_disc_pid_ui.py` (39, +3), sin regresiones.
+
+## 2026-10-19 — CI-12.2 ola 19: plano de fases y matriz de lazo cerrado (CI-CT-12)
+
+Decimonovena ola de `CI-12.2` (`control/statespace.py` y `ui/control.py`).
+
+- `phase_portrait(ss, t_end, steps, seeds)` → `PhasePortrait`: integra `ẋ = A x` con **RK4 en
+  aritmética exacta** (`Decimal`, sin `float`) y devuelve las trayectorias del plano de fases. Solo
+  acepta sistemas de **dos estados** (si no, `INVALID`); una trayectoria que sale del recuadro
+  (`PHASE_LIMIT`) se corta y se declara como divergencia.
+- `closed_loop_matrix(a, b, k)` → `A − B·K` (matriz de lazo cerrado, exacta).
+- La pestaña **«Estado»** pinta el plano de fases (ejes, origen y trayectorias) y, con el campo
+  opcional «K (opcional)», superpone la trayectoria del lazo cerrado.
+- Pruebas: `tests/test_f8p1_control_ci12_classification.py` (24, +8) y
+  `tests/test_circuits_ci12_disc_pid_ui.py` (36, +2), sin regresiones.
+
+## 2026-10-19 — CI-12.2 ola 18: clasificación del origen y matrices 𝒞/𝒪 (CI-CT-12)
+
+Decimoctava ola de `CI-12.2` (`control/statespace.py` y `ui/control.py`).
+
+- El spec §13.3.8 pide clasificar el origen (nodo, silla, foco, centro) por autovalores y exponer
+  𝒞 y 𝒪; el motor solo tenía los rangos. Ahora `classify_eigenvalues(ss)` → `EigenClassification`
+  (`kind`, `eigenvalues`, `stable`, `marginal`, `detail`): autovalores reales de signo mixto → silla;
+  del mismo signo → nodo; par complejo → foco, o centro si su parte real es nula (neutral); autovalor
+  nulo → caso degenerado declarado. Y `controllability_matrix(ss)`/`observability_matrix(ss)`
+  devuelven 𝒞 y 𝒪 explícitos (los rangos no cambian).
+- La pestaña **«Estado»** gana el método «Clasificación y controlabilidad»: autovalores, tipo de
+  origen, estabilidad y los rangos de 𝒞 y 𝒪.
+- Pruebas: `tests/test_f8p1_control_ci12_classification.py` (16, nuevo) y
+  `tests/test_circuits_ci12_disc_pid_ui.py` (34, +2), sin regresiones.
+
+## 2026-10-19 — CI-12.2 ola 17: error en régimen permanente discreto en la vista Control (CI-CT-12)
+
+Decimoséptima ola de `CI-12.2` (`ui/control.py`).
+
+- La pestaña **«Discretización»** gana un selector de entrada (escalón / rampa / parábola) y muestra
+  el error en régimen permanente que declara el motor (`discrete_analysis.steady_state_error`): tipo
+  de sistema (polos en `z = 1`), `K_p`/`K_v`/`K_a`, `e_ss`, si es aplicable y los pasos (Jury,
+  Durand-Kerner y la hipótesis del teorema del valor final). Con lazo cerrado inestable el motor
+  declara `e_ss` **no aplicable** en vez de inventar un número. La UI no recalcula.
+- Pruebas: `tests/test_circuits_ci12_disc_pid_ui.py` (32, +3), sin regresiones.
+
+## 2026-10-19 — CI-12.2 ola 16: corrección de `place_poles` y pestaña «Estado» (CI-CT-11/12)
+
+Decimosexta ola de `CI-12.2` (`control/state_design.py` y `ui/control.py`).
+
+- **Bug**: `place_poles` (ajuste por coeficientes) ignoraba la cascada `k_j = d_j − c_j − Σ_{i<j} c_i·k_{j−i}`
+  de la base alcanzable, así que solo coincidía con Ackermann cuando `A` ya estaba en esa base. Con
+  `A = [[0,1],[−2,−3]]`, `B = [0;1]` y polos `−4, −5` devolvía `K = (36, 6)` en vez de `(18, 6)`.
+  Corregido: ambos métodos coinciden y `eig(A − BK)` son los polos deseados. El observador por
+  dualidad, que se apoya en `place_poles`, también queda corregido (`L = (6, 0)` y
+  `eig(A − LC) = {−4, −5}` en el caso anterior).
+- Nueva tercera pestaña **«Estado»**: colocar polos (coeficientes), Ackermann, observador por dualidad
+  (`L = Kᵀ`) y Lyapunov (`AᵀP + PA = −Q`, con `Q` opcional y veredicto de `P` definida positiva).
+  Los campos se muestran/ocultan según el método; la UI no recalcula.
+- Pruebas: `tests/test_f8p1_control_ci12_statedesign.py` (20, +3) y
+  `tests/test_circuits_ci12_disc_pid_ui.py` (29, +5), sin regresiones.
+
+## 2026-10-19 — CI-12.2 ola 15: pestaña «Compensación» en la vista Control (CI-CT-08)
+
+Decimoquinta ola de `CI-12.2` (`ui/control.py`).
+
+- Segunda pestaña **«Compensación»**: el motor diseña el compensador de primer orden —
+  **adelanto** (`lead_compensator(φ_m, ω_m|T)`), **atraso** (`lag_compensator(β, T)`) o
+  **adelanto + atraso** (compuesto con `tf.series`). Muestra ceros, polos, `α`/`β`, `ω_m`,
+  `|C(jω_m)|`, los pasos y el `C(s)` resultante, y dibuja el **Bode del compensador**
+  (`plots.bode_sweep`). Los campos se muestran/ocultan según el método; la UI no recalcula.
+- Pruebas: `tests/test_circuits_ci12_disc_pid_ui.py` (24, +4), sin regresiones.
+
+## 2026-10-19 — CI-12.2 ola 14: pestaña «Identificación» en la vista Control
+
+Decimocuarta ola de `CI-12.2` (`ui/control.py`).
+
+- Cuarta pestaña **«Identificación»**: datos de dos columnas (`t y` para escalón, `u y` para
+  ARX) y el motor identifica el modelo — `first_order_fit`/`second_order_fit` (con `A`, `t_s` y
+  `T_f` opcional) o `arx_fit` (con `na`, `nb`, `dt`). Muestra los parámetros, `G(z)` y el
+  equivalente continuo de 1.er orden. Los campos se muestran/ocultan según el método y los datos
+  inválidos se declaran con el número de línea. La UI no recalcula; el parser es `_parse_pares`.
+- Pruebas: `tests/test_circuits_ci12_disc_pid_ui.py` (20, +5), sin regresiones.
+
+## 2026-10-19 — CI-12.2 ola 13: corrección de `ArxFit.discrete_tf` (CI-CT-14)
+
+Decimotercera ola de `CI-12.2` (`control/identification.py`).
+
+- **Bug**: `ArxFit.discrete_tf` invertía el numerador y solo funcionaba con `na = nb = 1`; para
+  `na ≠ nb` producía un coeficiente líder cero y `make_tf` lo rechazaba. Ahora
+  `B(z) = b₁·z^{n−1} + …` con `n = max(na, nb)` y ceros líderes descartados. Dorado:
+  `na = 2, nb = 1` con `(a = 0.5, 0.2)`, `b = 0.3` → `num = (0.3, 0)`, `den = (1, −0.5, −0.2)`.
+- Pruebas: `tests/test_f8p1_control_ci12_arx.py` (10, +1), sin regresiones.
+
+## 2026-10-19 — CI-12.2 ola 12: vista gráfica de la discretización (plano z + escalón discreto)
+
+Duodécima ola de `CI-12.2` (`ui/control.py`).
+
+- La pestaña **«Discretización»** gana dos lienzos: el **plano z** (círculo unidad, polos `×`
+  y ceros `○` del modelo discreto, vía `tf_to_zpk`) y el **escalón discreto** de lazo cerrado
+  (`discrete_analysis.step_response`). Nueva función pura `pinta_plano_z` (el círculo unidad se
+  dibuja en coordenadas de datos); el escalón reutiliza `pinta_escalon`.
+- La UI sigue sin recalcular nada; un modelo inválido o declarado limpia ambos lienzos.
+- Pruebas: `tests/test_circuits_ci12_disc_pid_ui.py` (15, +2), sin regresiones.
+
+## 2026-10-19 — CI-12.2 ola 11: pestañas «Discretización» y «PID» en la vista Control
+
+Undécima ola de `CI-12.2` (`ui/control.py`).
+
+- La página `ControlPage` pasa a tener **tres pestañas**: «Lugar de las raíces» (la clásica),
+  **«Discretización»** (ZOH/Tustin/MPZ del lazo `L(s) = K·N(s)/D(s)`, con `T` y `ω` de MPZ,
+  y el veredicto de estabilidad `|z| < 1`) y **«PID»** (curva de reacción Z-N de `K, τ, L`,
+  filtro derivativo `N` y simulación del integrador con anti-windup condicional/back-cálculo/
+  sin él). La UI **no recalcula nada**: muestra el resultado y el `ControlStatus` del motor.
+- Pruebas: `tests/test_circuits_ci12_disc_pid_ui.py` (13), sin regresiones (las vistas clásicas
+  siguen intactas).
+
+## 2026-10-19 — CI-12.2 ola 10: anti-windup por back-calculation (CI-CT-09)
+
+Décima ola de `CI-12.2` (§13.3.7). Exacto, sin `float`.
+
+- **`control/pid.py`**: `simulate_pid(..., mode="conditional"|"backcalc", tracking_time=…)` —
+  además de la integración condicional (congela el integrador), se añade **back-calculation**
+  (corrección `(dt/Tt)(u_sat − u_raw)` con `Tt = tracking_time > 0`). `PIDSimulation` gana los
+  campos `mode` y `tracking_time`. `Tt` es obligatorio en back-cálculo; un modo desconocido o
+  `Tt ≤ 0` → `INVALID`.
+- Pruebas: `tests/test_f8p1_control_ci12_pid_reaction.py` (19, +4), sin regresiones.
+
+## 2026-10-19 — CI-12.2 ola 9: MPZ con polos/ceros complejos (CI-CT-13)
+
+Novena ola de `CI-12.2` (§13.3.9). Exacto, sin `float`.
+
+- **`control/discrete.py`**: `matched_pole_zero` deja de declarar `UNSUPPORTED` los polos/ceros
+  complejos. Cada polo/cero mapea por `z = e^{sT}` (módulo y fase); los pares conjugados se
+  combinan en un factor cuadrático real `z² − 2 Re(r) z + |r|²`. Una raíz compleja sin pareja
+  (imposible en un polinomio real) sigue declarándose `UNSUPPORTED`. Los campos `poles`/`zeros`
+  mantienen `Decimal` para lo real y usan `DecimalComplex` para lo complejo. Dorado:
+  `1/(s²+2s+2)` con `T = 1` → `den = (1, −2e^{−1}cos 1, e^{−2})` y DC `= 1/2`.
+- Pruebas: `tests/test_f8p1_control_ci12_mpz.py` (13, +2), sin regresiones.
+
+## 2026-10-19 — CI-12.2 ola 8: regresión ARX (CI-CT-14)
+
+Octava ola de `CI-12.2` (§13.3.9). Exacto, sin `float`.
+
+- **`control/identification.py`**: `arx_fit(inputs, outputs, na=1, nb=1)` (`ArxFit`) —
+  identificación del modelo `y[k] = Σ aᵢ y[k−i] + Σ bⱼ u[k−j]` por mínimos cuadrados
+  exactos (ecuaciones normales resueltas con Gauss-Jordan sobre `Fraction`); datos no
+  excitantes → `UNSUPPORTED`. Métodos `discrete_tf()` (`G(z) = B(z)/A(z)`) y
+  `first_order_gain_tau(dt)` → `(K, τ)`. Dorado: recupera el ZOH de `1/(s+1)` con `τ = 1`
+  y un 2.º orden `y[k] = 0.5 y[k−1] + 0.2 y[k−2] + 0.3 u[k−1]` exactamente.
+- Exportado desde `control/__init__.py` como `arx_fit`, `ArxFit`.
+- Pruebas: `tests/test_f8p1_control_ci12_arx.py` (9), sin regresiones.
+
+## 2026-10-19 — CI-12.2 ola 7: PID curva de reacción, filtro derivativo y anti-windup (CI-CT-09)
+
+Séptima ola de `CI-12.2` (§13.3.7). Exacto, sin `float`.
+
+- **`control/pid.py`**: `ziegler_nichols_reaction(K, τ, L, kind)` (curva de reacción:
+  `P: Kp=τ/(KL)`; `PI: Kp=0.9τ/(KL), Ti=L/0.3`; `PID: Kp=1.2τ/(KL), Ti=2L, Td=0.5L`),
+  `pid_with_derivative_filter(Kp, Ti, Td, N)` (PID ideal con filtro derivativo real como TF
+  propio exacto) y `simulate_pid(...)` (`PIDSimulation`, actualización PID con saturación y
+  anti-windup por integración condicional). Dorado: `Kp=Ti=Td=1, N=8` → num `(9/8, 9/8, 1)`,
+  den `(1/8, 1, 0)`; anti-windup congela el integrador al saturar.
+- Exportado desde `control/__init__.py` como `ziegler_nichols_reaction`, `ZN_REACTION_TABLE`,
+  `pid_with_derivative_filter`, `simulate_pid`, `PIDSimulation`.
+- Pruebas: `tests/test_f8p1_control_ci12_pid_reaction.py` (15), sin regresiones.
+
+## 2026-10-19 — CI-12.2 ola 6: identificación por escalón (CI-CT-14)
+
+Sexta ola de `CI-12.2` (§13.3.9). Exacto, sin `float`.
+
+- **`control/identification.py`** (nuevo): `first_order_fit` (mínimos cuadrados sobre
+  `ln((T_f−T_i)/(T_f−T_k)) = (t−t_s−L)/τ`; `K`, `τ` y retardo `L`) y `second_order_fit`
+  (`K` del valor final, `ζ` del sobrepaso del primer pico, `ω_n = π/(t_p√(1−ζ²))`).
+  Dorados: recupera `τ = 2`, `L = 0/1` y `ζ = 0.5`, `ω_n = 2` de respuestas exactas.
+  Respuesta monótona (sin sobrepaso) → `UNSUPPORTED`.
+- Exportado desde `control/__init__.py` como `first_order_fit`, `second_order_fit`
+  (`FirstOrderFit`, `SecondOrderFit`).
+- Pruebas: `tests/test_f8p1_control_ci12_identification.py` (14), sin regresiones.
+
+## 2026-10-19 — CI-12.2 ola 5: emparejamiento polo-cero (MPZ, CI-CT-13)
+
+Quinta ola de `CI-12.2` (§13.3.9). Exacto, sin `float`.
+
+- **`control/discrete.py`**: `matched_pole_zero(H, T, match_at=…)` (`MatchedPoleZeroResult`)
+  mapea polos/ceros finitos por `z = e^{sT}`, añade `n − m` ceros en `z = −1` y fija la ganancia
+  por coincidencia de `H(0)` en `z = 1` (o `|H(jω)|` en `z = e^{jωT}` si se da `match_at`,
+  obligatorio con polo en el origen). Dorados: `1/(s+1)` → ganancia `(1−e^{−T})/2`; `1/((s+1)(s+2))`
+  → polos `e^{−T}, e^{−2T}` y dos ceros en `−1`. Polos/ceros complejos → `UNSUPPORTED`.
+- Exportado desde `control/__init__.py` como `matched_pole_zero`, `MatchedPoleZeroResult`.
+- Pruebas: `tests/test_f8p1_control_ci12_mpz.py` (11), sin regresiones.
+
+## 2026-10-19 — CI-12.2 ola 4: errores y escalón discretos (CI-CT-13)
+
+Cuarta ola de `CI-12.2` (§13.3.9). Exacto, sin `float`.
+
+- **`control/discrete_analysis.py`** (nuevo): `system_type` (multiplicidad del polo en `z=1`),
+  `error_constants` (`K_p`, `K_v=(z−1)/T·G`, `K_a=(z−1)²/T²·G`), `steady_state_error` (`e_ss`
+  por el teorema del valor final **discreto**, condicionado a bucle cerrado dentro del círculo
+  unidad; inestable → `applicable=False`) y `step_response` (respuesta al escalón exacta por la
+  ecuación en diferencias). Dorados: Tustin de `1/(s+1)` → `K_p=1`, `e_ss` escalón `=1/2`,
+  respuesta `(1/4, 1/2, 1/2, …)`.
+- Exportado desde `control/__init__.py` como `discrete_system_type`, `discrete_error_constants`,
+  `discrete_steady_state_error`, `discrete_step_response`.
+- Pruebas: `tests/test_f8p1_control_ci12_discrete_analysis.py` (21), sin regresiones.
+
+## 2026-10-19 — CI-12.2 ola 3: exponencial de matriz, ZOH, Tustin y Jury (fix)
+
+Tercera ola de `CI-12.2` (§13.3.8-9, CI-CT-10/13). Exacto, sin `float`.
+
+- **`control/discrete.py`** (nuevo): `matrix_exponential(A, t)` (`e^{At}` por interpolación de
+  Lagrange; `e^{A·0}=I`, `det e^{At}=e^{tr(A)t}`), `zoh(A, B, T)` (`Φ=e^{AT}`, `Γ=(∫₀ᵀe^{Aτ}dτ)B`;
+  dorado `1/(s+1)` → `Φ=e^{−T}`, `Γ=1−e^{−T}`) y `tustin(h, T, prewarp)` (`s=c(z−1)/(z+1)`;
+  dorado `1/(s+1)`, `T=1` → `(z+1)/(3z−1)`, prewarping reproduce `H(jω_p)`). `is_discrete_stable`
+  decide `|z|<1` por Jury.
+- **Fix en `stability.jury_of_poly`**: la condición `(−1)^n F(−1)>0` se calculaba como `F(−1)`,
+  invirtiendo el veredicto para **grado impar**; corregida a `Σᵢ(−1)^i cᵢ`. Regresión de grado
+  impar añadida; Routh/Jury (22) siguen verdes.
+- Pruebas: `tests/test_f8p1_control_ci12_discrete.py` (19), sin regresiones en el motor `control/`.
+
+## 2026-10-19 — CI-12.2 ola 2: realimentación de estado, observador y Lyapunov
+
+Segunda ola de `CI-12.2` (§13.3.8, CI-CT-11/12). Exacto sobre `Fraction`, sin `float`.
+
+- **`control/state_design.py`** (nuevo): `place_poles(A, B, poles)` (igualación de coeficientes en
+  forma canónica controlable) y `ackermann_gain(A, B, poles)` (`K = e_n·𝒞⁻¹·φ_d(A)`), que coinciden;
+  ejemplo dorado → `K = [2 3]`. `observer_gain(A, C, poles)` por dualidad (`L = Kᵀ`). `lyapunov(A, Q)`
+  y `lyapunov_stability(A)` resuelven `AᵀP + PA = −Q` por Kronecker y deciden `P > 0` por Sylvester.
+- Pruebas: `tests/test_f8p1_control_ci12_statedesign.py` (17), sin regresiones en el motor `control/`.
+
+## 2026-10-19 — CI-12.2 ola 1: compensadores de avance y retardo
+
+Primera ola de `CI-12.2` (control: compensación y PID). Aritmética exacta (`Decimal`), sin `float`.
+
+- **`control/compensators.py`** (nuevo, CI-CT-08): `lead_compensator(phi_m_deg, omega_m | T)`
+  (adelanto `(1 + sT)/(1 + sαT)`, `α` del ángulo deseado, `ω_m = 1/(T√α)`, `|C(jω_m)| = 1/√α`;
+  ejemplo `φ_m = 45°` → `α = 0,1716`) y `lag_compensator(beta, T)` (retardo `(1 + sT)/(1 + sβT)`,
+  `β > 1`, DC unitaria y atenuación `1/β`). Devuelven `CompensatorDesign` con ceros, polos y pasos.
+- **Errata de §13.3.7**: la forma escrita `(1 + sβT)/(1 + sT)` con `β > 1` adelanta fase (es la de
+  avance); el retardo real es su recíproca, que es la implementada. Spec corregida.
+- Pruebas: `tests/test_f8p1_control_ci12_compensators.py` (22), sin regresiones en el motor `control/`.
+
+## 2026-10-19 — CI-12.1: vista «Control» en el panel de ingeniería
+
+La `ControlPage` de §13.5 entra como quinta vista del panel de ingeniería, sin recalcular nada:
+
+- `EngineeringPanel` crea `control` (y el alias `control_page`), añade `btn_view_control` al
+  `view_group` y lo muestra en `view_stack`; la vista no exige tener un circuito abierto.
+- Pruebas: `tests/test_circuits_ci12_control_ui.py` (3), sin regresiones en las vistas de circuito.
+
+## 2026-10-18 — CI-12.1 ola 4: respuesta temporal, especificaciones y errores en régimen permanente
+
+Cuarta ola de la fase de control (§13, CI-12.1; CI-CT-01, CI-CT-02 y CI-CT-03). Sobre el motor SISO exacto
+(`Decimal`, sin `float`).
+
+- **`control/response.py`** (CI-CT-01/02):
+  - `first_order_metrics(k, tau)` (→ `FirstOrderMetrics`): `t_r(10-90 %) = τ·ln 9`, `t_s(2 %) = τ·ln 50`,
+    `t_95 = τ·ln 20`.
+  - `zeta_from_overshoot(M_p)`: la inversión `ζ = −ln M_p/√(π² + ln² M_p)`.
+  - `step_specifications(loop)` (→ `StepSpecs`): **mide** sobre la curva del escalón (`M_p`, `t_p`, `t_r`,
+    `t_s`, valor final) y lo contrasta con la referencia analítica (`second_order_metrics`); inestable o
+    marginal → declarado, no medido.
+  - `dominant_poles(loop)` (→ `DominantPoleReport`) y `pole_zero_cancellation(loop, tol)`
+    (→ `CancellationReport`).
+  - `decimal_ln` (logaritmo natural en `Decimal`, para las fórmulas en `ln`).
+- **`control/steady_state.py`** (nuevo, CI-CT-03): `system_type(loop)` (nº de integradores),
+  `error_constants(loop)` (→ `ErrorConstants`: `Kp`, `Kv`, `Ka` por límites exactos, `"inf"` al divergir) y
+  `steady_state_error(loop, input_kind)` (→ `SteadyStateError`): `e_ss` de escalón/rampa/parábola con los
+  pasos; la **hipótesis del valor final se comprueba** contra `routh_of_tf(feedback(loop))` y, si no se
+  cumple, no se devuelve `e_ss` (`applicable = False`).
+- **`control/__init__.py`**: se exportan los símbolos nuevos.
+
+Caso verificado: `ω_n = 10`, `ζ = 0,5` → `M_p = 16,30 %`, `t_p = 0,363 s`, `t_s ≈ 0,8 s`;
+`zeta_from_overshoot(0,1630) ≈ 0,5`; `L = K/(s(s+1)(s+2))` (tipo 1) → `K_v = K/2`, rampa `e_ss = 2/K`.
+
+Pruebas nuevas: `tests/test_f8p1_control_ci12_response.py` (35) y `tests/test_f8p1_control_ci12_steady.py`
+(21): **56/56** en verde. Regresión `tests/test_f8p1_control.py` sin cambios.
+
+## 2026-10-18 — CI-12.1 olas 1–3: control con pasos (Routh paramétrico, LGR, Nyquist)
+
+Primeras olas de la fase de control (§13, CI-12.1; CI-CT-04, CI-CT-05, CI-CT-06/07).
+Se amplía el motor SISO `control/` (F8-P1) —exacto, sin `float`— con las piezas que
+faltaban de §13.3, cada una verificada contra el caso dorado de §13.10.4.
+
+- **`control/stability.py`** (ola 1) — Routh **paramétrico**:
+  - `routh_gain_range(den, num)` (→ `GainRangeResult`): tabla de Routh **simbólica en
+    `K`** para el lazo `L = K·num/den` (cada entrada es una función racional de `K` con
+    coeficientes `Fraction`); resuelve las desigualdades de la primera columna por raíces
+    reales y signos por intervalos. Devuelve `ranges` (`0 < K < 6`), `k_crit` (6),
+    `first_column` (`[1, 3, (6−K)/3, K]`), `aux_poly` (`3s²+6`) y `aux_roots` (`±j√2`).
+    Nunca da un rango adivinado.
+  - `hurwitz_determinants(poly)` (→ `HurwitzResult`): determinantes Δ_k exactos.
+  - `jury_of_poly(poly)` (→ `JuryResult`): criterio de Jury (`|z| < 1`); fuera de un grado
+    razonable se declara `UNSUPPORTED`.
+- **`control/locus.py`** (ola 2) — lugar de las raíces **con pasos**:
+  - `locus_steps(loop)` (→ `LocusSteps`/`LocusStep`): las reglas una a una (`ramas`,
+    `simetria`, `eje_real`, `asintotas` —solo si `n ≠ m`—, `ruptura` —válidos y rechazados—,
+    `salida`/`llegada`, `cruce_jw`, `modulo`), reutilizando `asymptote_report`/
+    `breakaway_points`/`jw_crossings`. Lo no calculable se declara `UNSUPPORTED`.
+- **`control/margins.py`** (ola 3) — **Nyquist**:
+  - `nyquist(loop)` (→ `NyquistReport`): principio del argumento sobre el contorno de
+    Nyquist (eje `jω` con **indentaciones** en los polos imaginarios), índice de rotación
+    alrededor de `−1` (`n` horario, `z = p + n`) y **contraste con Routh** del lazo cerrado
+    (si disienten → `INCONSISTENT`).
+- **`control/__init__.py`**: se exportan los símbolos nuevos.
+
+Caso dorado verificado: `s³+3s²+2s+K → 0 < K < 6`, `K_crit = 6 = K(cruce jω) = 1/GM`;
+LGR `K/(s(s+1)(s+2))` → asíntotas 60/180/300°, centroide `−1`, ruptura `−0,4226`
+(`K = 0,385`), cruce `ω = √2`, `K = 6`; Nyquist `K = 1` → `P = N = Z = 0`.
+
+Pruebas nuevas: `tests/test_f8p1_control_ci12_routh.py` (22),
+`tests/test_f8p1_control_ci12_locus.py` (14), `tests/test_f8p1_control_ci12_nyquist.py` (17):
+**53/53** en verde. Regresión `tests/test_f8p1_control.py` sin cambios.
+
+Pendiente de CI-12.1: la capa de **pasos lab/UI** (CI-CT-01/02/03) y la conexión
+circuito → `control/` en la aplicación.
+
+## 2026-10-17 — TR-S-2 ola 5: render de la vista de bloques en el lienzo
+
+Quinto paso del §13.5 (dibujo dinámico): la vista de bloques del transformado se
+dibuja en la interfaz y se integra con la pestaña del transformado. El grafo de
+flujo de señal (Coates) se pinta con los nudos como señales y las ramas como
+flechas con su ganancia.
+
+- **`ui/bloques.py`** (nuevo): `niveles_de` y `dispone_nodos` (disposición por
+  niveles, pura y determinista), `pinta_diagrama_bloques(painter, diagrama, rect, …)`
+  (nudos como círculos, ramas como flechas etiquetadas con su ganancia, resaltado
+  opcional) y `BloquesView(QWidget)`.
+- **`ui/schematic.py`**: `TransformPage` gana un botón conmutable «Vista de
+  bloques» y un `QStackedWidget` (lienzo ↔ vista de bloques). Se habilita solo
+  cuando la derivación es posible (`construye_bloques`); si no, queda
+  deshabilitado (UNSUPPORTED declarado). No cambia las capas ni el dibujo
+  existentes.
+- **`tests/test_circuits_trs2_ola5_ui.py`** (14): `dispone_nodos`, render de
+  `pinta_diagrama_bloques`/`BloquesView` en offscreen y el conmutador de
+  `TransformPage`.
+
+Batería de circuitos (`tests/test_circuits*.py`): **988/988** en verde (944 de base + 44 de TR-S-2), 0 fallos, 0 errores, 0 skips.
+
+## 2026-10-17 — TR-S-2 ola 4: regla de Mason completa + bloques clásicos (sumador/toma)
+
+Cuarto paso del §13.5: la función de transferencia se recalcula por la regla de
+Mason **literal** (caminos directos, lazos y productos de lazos que no se tocan)
+y se contrasta con la resolución por Cramer de la ola 2; además, el grafo de flujo
+de señal se reescribe con los bloques clásicos (ganancia, sumador, toma, fuente).
+
+- **`diagrama_bloques.py`**: `mason_terminos` (→ `TerminosMason` con `caminos`,
+  `lazos`, `delta`, `numerador`), `funcion_transferencia_mason`, `verifica_mason`
+  (contraste Cramer↔Mason por evaluación exacta en puntos reales de `s`, sin
+  `float`) y `bloques_clasicos` (→ `DiagramaClasico` con `BloqueGanancia`,
+  `Sumador`, `Toma`, `Fuente`).
+- **Honesto**: el grafo de Coates en crudo no es un grafo de Mason bien planteado
+  (sus ramas de ganancia positiva son vestigiales); `mason_terminos` deriva el
+  grafo de flujo nodal en forma normal `M = I − A` y corre Mason literal sobre él.
+  El número de caminos/lazos está acotado (`LIMITE_CAMINOS`/`LIMITE_LAZOS`); al
+  excederse se declara `LIMIT_EXCEEDED`, nunca se trunca en silencio.
+- **`tests/test_circuits_trs2_ola4.py`** (15): caminos/lazos en RC/RL, lazos no
+  tocantes (escalera), Mason==Cramer en varios `s`, `LIMIT_EXCEEDED` y bloques
+  clásicos.
+
+## 2026-10-17 — TR-S-2 ola 3: simplificación del diagrama de bloques (serie, paralelo, realimentación)
+
+Tercer paso del §13.5 (dibujo dinámico): el grafo de flujo de señal se reduce paso
+a paso por las reglas de serie, paralelo y realimentación, resaltando los bloques
+que se fusionan y calculando la ganancia equivalente de cada paso.
+
+- **`domain/engineering/circuits/diagrama_bloques.py`**: nueva clase
+  `PasoSimplificacion` (alias `PasoBloques`, `SimplificationStep`, …) y nueva
+  función `simplifica_bloques(diagrama, entrada, salida)` (alias
+  `simplificar_bloques`, `simplifica_diagrama`, `pasos_simplificacion`, …) que
+  devuelve la lista de pasos. Cada paso registra antes/después, las referencias
+  fusionadas, la ganancia equivalente y la lista de resaltados. Reglas aplicadas:
+  paralelo (suma), realimentación (G/(1−G·H)), auto-lazo (1/(1−L)) y serie
+  (producto). Cada reducción se acepta solo si conserva la transferencia; las que
+  no la conservan (p. ej. pares de admitancias de un elemento pasivo en un SFG de
+  Coates) se descartan, de modo que no se corrompe el diagrama original.
+- **Limitaciones declaradas**: la simplificación opera sobre el grafo de flujo de
+  señal (Coates), no sobre un diagrama de bloques clásico; los diagramas que no se
+  reduzcan a un único bloque se dejan sin reducir (no se aproxima). Aritmética
+  exacta con `Fraction`.
+- **`tests/test_circuits_trs2_ola3.py`** (6): serie, paralelo, realimentación y
+  auto-lazo, y que cada paso conserva la función de transferencia.
+
+## 2026-10-17 — TR-S-2 ola 1: estructura de datos + derivación del grafo de flujo de señal
+
+Primer paso del §6.6.5: el transformado de Laplace (TR-S-1) se reescribe como un
+**grafo de flujo de señal** (Coates) sobre los nudos del circuito, del que se
+obtiene la función de transferencia equivalente.
+
+- **`domain/engineering/circuits/diagrama_bloques.py`** (nuevo, versión
+  `block-view/1`): `NodoSFG`, `RamaSFG` y `DiagramaBloques` (con
+  `to_dict`/`from_dict`), más `construye_bloques(circuito, …, entrada, salida)`
+  que construye el grafo simbólico (TR-S-1) y lo reescribe como grafo de flujo
+  (nudos = tensiones de nodo; ramas = admitancias con su ganancia simbólica).
+  Elementos fuera de R/L/C/V/I se declaran.
+- **`tests/test_circuits_trs2_ola1.py`** (4): derivación, serialización, nudos del
+  circuito y declaración de lo no soportado.
+
+## 2026-10-17 — TR-S-2 ola 2: regla de Mason + álgebra simbólica (Suma)
+
+Segundo camino del §4.12 para control (CT): la función de transferencia se
+obtiene por la regla de Mason sobre el grafo de flujo de señal (Coates) de la
+ola 1, y se certifica frente al transformado numérico en puntos reales de `s`.
+
+- **`domain/engineering/circuits/simbolico.py`**: nueva clase `Suma` (adición
+  simbólica de ganancias) con evaluación exacta en `s` real, integrada en
+  `texto`, `evalua` y `simbolos_de`. `Producto`/`Cociente` ya cubrían
+  multiplicación y división.
+- **`domain/engineering/circuits/diagrama_bloques.py`**: nueva función
+  `funcion_transferencia(diagrama, entrada, salida)` que arma la matriz nodal
+  de admitancias a partir de las ramas del grafo (las de ganancia negativa son
+  las admitancias de los elementos), elimina el nodo de referencia
+  (`0`/`GND`) y resuelve por Cramer —equivalente a la regla de Mason—,
+  devolviendo un `simbolico.Expr`. Verificada contra el MNA exacto en los
+  puntos reales de `s` (RC, RL y otros).
+- **`tests/test_trs2_ola2.py`**: verificación de `Suma` y de Mason frente al
+  transformado numérico.
+
+Batería de circuitos (`tests/test_circuits*.py`): verde (los tests de TR-S-2 ola 1 y ola 2 se suman a la batería previa de 944 sin romperla).
+
+## 2026-10-17 — Circuits CI-3 cerrada (olas 1–9)
+
+El dibujo dinámico queda cerrado: 11 modos con sustituciones explicadas y
+comprobadas, vista simbólica del transformado (TR-S-1), grafo transformado
+completo de §6.4 (con `virtual_ground` y puertos de dos puertos), capas L0–L9,
+L10 (ruido) y L12 (anotaciones), y el solver independiente del grafo en DC lineal
+(T6-2). `TR-S-2` (vista de bloques para CT, §13) se declara fuera —pertenece a
+la fase de control.
+
+Batería de circuitos: **944/944** en verde.
+
+## 2026-10-17 — Circuits CI-3 ola 9: T6-2, solver independiente del `TransformedGraph` (DC lineal)
+
+El `TransformedGraph` (ola 6) es un segundo camino: resolverlo por MNA sin pasar
+por `Circuit` ni por el solver original debe dar las mismas tensiones de nodo.
+Esta ola implementa el solver DC lineal (R, V, I) sobre el grafo.
+
+- **`domain/engineering/circuits/grafo_solver.py`** (nuevo): `resuelve_dc(grafico)`
+  construye la matriz `A x = z` a partir de los `elementos` del grafo (sus
+  `params` y sus `pins` a ids de nodo) y la resuelve con el mismo `solve_exact`
+  (Gauss-Jordan exacto sobre `Fraction`) que el motor: conductancias de R, restricción
+  de tensión + auxiliar de V, inyección de I. Devuelve `ResultadoGrafoDC` con las
+  tensiones de nodo (la referencia a 0).
+- **Verificado** contra `solve_linear_dc` en varios circuitos (divisor, fuente de
+  corriente): coincidencia exacta (tolerancia 1e-9).
+- **Declarado** (no aproximado): no lineales (D, Q, M, J), AC (fasores),
+  transitorio, Laplace, fuentes dependientes (E, G, H, F), op-amp (O),
+  transformador (T), reactivos en DC (se asume que el transformado ya los sustituyó).
+
+**4 pruebas nuevas** en `tests/test_circuits_ci3_ola9.py`. Batería de circuitos:
+**944/944** (940 de base + 4).
+
+## 2026-10-17 — Circuits CI-3 ola 8: `virtual_ground` y puertos de dos puertos en el grafo (§6.4)
+
+Cierre del pendiente de la ola 6: el enum de roles ya distinguía `virtual_ground` y
+`port±`, pero no se asignaban.
+
+- **Dos puertos**: sus cuatro nudos (`a1`, `b1`, `a2`, `b2`) quedan marcados como
+  `port+`/`port-` (el `+` de cada puerto y el `-` de cada puerto).
+- **Tierra virtual**: en pequeña señal, un nudo que no es tierra física ni rail de
+  alimentación DC y cuya tensión de alterna es ~0 se marca `virtual_ground`. La
+  tensión sale de `SmallSignalACResult.node_voltages`; un rail DC (terminal de una
+  fuente V/I sin `ac_mag`) se excluye por construcción, así que no se inventan
+  tierras virtuales en los rails de alimentación.
+
+**6 pruebas nuevas** en `tests/test_circuits_ci3_ola8.py`. Batería de circuitos:
+**940/940** (934 de base + 6).
+
+## 2026-10-17 — Circuits CI-3 ola 7: capas L10 (ruido) y L12 (anotaciones)
+
+Se cierran las dos capas de §6.8.1 que quedaban sin implementar, cada una con su verdad:
+
+- **L10 Ruido («contribución por fuente», solo M11).** No hay solver de ruido (CI-9/M11); la capa se implementa igual y su **enganche de datos** en el dominio (`dibujo.ruido_de` normaliza un `{ref: texto}` y el paso de resultado lleva siempre `capas["ruido"]`, vacío por defecto). El lienzo la pinta (checkbox «L10 Ruido», OFF por defecto) solo cuando llega un mapa. Ningún modo la emite hoy y así se comprueba.
+- **L12 Anotaciones (texto, flechas, regiones del usuario, §6.3).** `SchematicDoc.anotaciones` (clave `annotations` del `circuits/1`, aditiva, **solo dibujo**: no cambia lo que se simula) con `ANOTACION_KINDS`, validación (`_valida_anotaciones`) y digest de dibujo. El lienzo las dibuja por defecto (ON): texto, flecha con punta, región punteada con relleno tenue. `SchematicView.anotaciones` + `set_anotaciones(...)` y la capa `("anotaciones", "L12 Anotaciones", True)` en `LAYER_LABELS`.
+
+**32 pruebas nuevas** en `tests/test_circuits_ci3_ola7.py` (dominio + UI). Batería de circuitos: **934/934** (902 de base + 32). Gate en `docs/gates/GATE-CIRCUITS-LAB-CI3-7.md`.
+
+## 2026-10-17 — Circuits CI-3 ola 6: el grafo transformado completo de §6.4, para todos los modos
+
+La ola 5 construyó sólo el **subconjunto** del `TransformedGraph` que la vista simbólica del modo M6 pedía —el grafo de **valores simbólicos**— y **declaró** pendiente el grafo **completo** (`nodes`/`merged_from`, `removed`, `equivalences`, `steps`, contexto con punto Q). Aquí se cierra: un grafo **uniforme** para los **11 modos**, **derivado de la secuencia certificada** (no recalcula física).
+
+- **`domain/engineering/circuits/grafo_transformado.py`** (nuevo): el `TransformedGraph` completo (§6.4, versión `circuit-transform/1`): `nodos` (`GNode` con `merged_from` y `role`), `elementos` (`GElement` con `params`, `pins` a ids de nodo, `origin` y `style`), `eliminados` (fantasmas con su `how`), `equivalencias` (`Equivalence`) y `pasos` (`TransformStep` §6.10), más el `contexto` (`bias`/punto Q, banda, `s`, `ω`, puerto, `t_switch`, regiones, hipótesis, convenios). Inmutable, determinista y serializable.
+- **Se deriva, no recalcula.** `construye(circuito, modo)` pide `dibujo.pasos` (la secuencia certificada) y `dibujo.transformacion`, les da forma de grafo: numera nodos, deduce qué nudos se **fusionan** comparando pines entre estados consecutivos **en los pasos que declaran un «cortocircuito»** (`_funde`, el único punto que funde nudos — así no confunde un recableado de Thévenin), asigna a cada elemento su **procedencia** (nuevo/cambiado/intacto) y traduce las `Sustitucion` a `Equivalencia`. Un modo sin pasos intermedios (Thévenin, dos puertos) cuelga su única sustitución del paso de resultado, deduplicando **por contenido** (no por identidad: `pasos` y `transformacion` corren el modo por separado).
+- **`domain/engineering/circuits/dibujo.py`**: `familia(modo)` (la familia §6.5/§6.6) y `grafo(circuito, modo, …)` (delega en el módulo). `a_pequena_senal` **expone** su punto Q en `datos["punto_q"]` (`_punto_q`: por dispositivo `bjt`/`diodo`/`mosfet`/`jfet` con tensiones, corrientes y `gm`/`rpi`/`rd`), de donde el contexto del grafo lo toma; donde el modo no calcula punto Q, el contexto va **vacío** — no se inventa.
+- **Estados honestos**: `virtual_ground` y los puertos de dos puertos se **declaran** (el enum de §6.4 no distingue dos puertos); las `equations` por paso van **vacías** (el catálogo de la tutoría §16 no existe); el solver independiente del grafo (T6-2) es trabajo futuro. `TR-S-2` (§13) sigue fuera.
+
+**T6-10** se cumple (todo elemento con `origin` y su `TR-xx`) y el último estado del grafo coincide con el resultado certificado por el modo. **60 pruebas nuevas** en `tests/test_circuits_ci3_ola6.py` (los 11 modos y la T6-10 parametrizados, nodos/fusiones/`ground_ac`, puertos de Thévenin, procedencia, fantasmas, equivalencias sin duplicar, pasos, contexto por modo). Batería de circuitos: **902/902** (842 de base + 60), 0 fallos. Gate en `docs/gates/GATE-CIRCUITS-LAB-CI3-6.md`.
+
+## 2026-10-17 — Circuits CI-3 ola 5: la vista simbólica del transformado (M6, §6.6.5 `TR-S-1`, §6.4)
+
+La ola 4 dibujaba el transformado en un `s` **real** con sus valores numéricos y **declaraba** la vista **simbólica** —la etiqueta del **símbolo**— porque pedía el grafo de valores simbólicos de §6.4, que no existía. Aquí se cierra, y se cierra **sin dibujar un número que no es**: cada elemento se etiqueta con su **símbolo** (`s*L1`, `1/(s*C1)`, `V1/s`) y el grafo se **certifica** contra el transformado numérico.
+
+- **`domain/engineering/circuits/grafo_simbolico.py`** (nuevo): el **grafo de valores simbólicos** del modo M6 (versión `circuit-symbolic/1`, §6.4): elementos `{ref, tipo, etiqueta, pines, origen, regla}`, inmutables, deterministas y serializables. `construye_laplace` lo **deriva del mismo** transformado que resuelve el motor (`laplace_circuito.circuito_en_s`): corre el numérico una vez para fijar topología y refs, y cada elemento recibe su etiqueta del §4.11 (`simbolico._impedancia`/`texto`): `R1`, `s*L1`, `1/(s*C1)`, `V1/s`, y las c.i. como fuentes (`C1*v_C1(0⁻)`, `-i_L1(0⁻)/s`). `agrupa_por_origen` y `circuito_de_dibujo` lo vierten al dibujo.
+- **Segundo camino exacto** (la invariante de §6.4): cada etiqueta, evaluada en varios `s` **reales** (`PUNTOS_S`) con el valor de sus símbolos, da el **valor exacto** del elemento del transformado numérico en ese `s`; si en algún punto no cuadra, el grafo se **declara** (no se dibuja). Así el dibujo simbólico no es una copia paralela: es el mismo circuito, certificado.
+- **`domain/engineering/circuits/dibujo.py`**: nuevo modo **`laplace_simbolico`** (familia M6) en `MODOS`/`LEYENDAS`/`_REGLA` (11 modos). `a_laplace_simbolico(circuito, condiciones, escalon)` dibuja cada elemento sin `value` y con la etiqueta en `parameters["simbolico"]`; arma el paso a paso por grupos de origen con la regla fina `TR-S-1` y sus `destinos`, y deja el grafo en `datos`.
+- **`ui/schematic.py`**: `etiqueta_valor(comp)` decide el texto bajo el símbolo —`parameters["simbolico"]` si lo hay, si no el valor, si no la polaridad—; el lienzo la usa para pintar y la UI **no recalcula** nada. **`ui/engineering.py`**: `_ask_transform_params("laplace_simbolico")` pide solo las condiciones iniciales (ni un `s`, la vista es simbólica).
+- **Estados honestos**: tipos fuera de R/L/C/V/I → se **declara** («eso es CI-9/CI-5»); una fuente sin valor, idem (el motor la rechaza y no se aproxima). El `TransformedGraph` **completo** de §6.4 (`nodes`/`removed`/`equivalences`/`steps`) queda pendiente.
+
+Comprobado que el dibujo simbólico es la **misma** topología (refs/tipos/pines) que el transformado numérico y que cada etiqueta evalúa al valor exacto en los cuatro `s` reales; con RC/RL/divisor y con/sin condiciones iniciales, el round-trip por el almacén y las declaraciones. **28 pruebas nuevas** en `tests/test_circuits_ci3_ola5.py` y **3 + 1 caso** en `tests/test_circuits_ci3_ui.py`. Gate en `docs/gates/GATE-CIRCUITS-LAB-CI3-5.md`.
+
+## 2026-10-17 — Circuits CI-2 ola 16: el transformador ideal `T` en el MNA simbólico (§4.11/§4.12)
+
+Las olas 14 y 15 dejaban el **transformador ideal `T`** fuera del MNA simbólico (el motor numérico ya lo llevaba, §F8-G). Era la última pieza que faltaba del §4.11; aquí se cierra: `T` entra con sus **dos** incógnitas de rama (una por devanado) y la razón de espiras sale simbólica o numérica.
+
+- **`domain/engineering/circuits/mna_simbolico.py`**: `T` aporta **dos** incógnitas de rama (una por devanado, `1→2` y `3→4`) y su estampado **copia** el del motor numérico (`mna/problem.py` §F8-G): la fila `k1` impone `V(3)-V(4) - n·(V(1)-V(2)) = 0` y la `k2`, `i1 + n·i2 = 0`. La razón `n` es `c.value` (adimensional) y su **símbolo** sale de `simbolos[c.ref]` como el de una resistencia, así que sale `Z = R/n1²` o su número exacto. `_en_alcance` admite `T`.
+- **`domain/engineering/circuits/simbolico.py`** (segundo camino, §4.12): `_resistivo` **conserva** el transformador con su razón (en su unidad base `1`) —antes lo **descartaba**, con lo que el contraste habría mentido— y `_valores_reales` incluye la razón, de modo que Thévenin (`Z`) y `resolver_dc` (`H`) —que ya llevan `T`— lo certifican en varios `s` reales.
+- **Estados honestos**: usar un devanado como **corriente de control** de otra fuente (`control_ref` a un `T`) se detecta en `control()` y se declara (`_Fuera` → `UNSUPPORTED`); el motor numérico también lo rechaza (`dependent.py`). **No se aproxima** nada.
+
+Comprobado contra el motor exacto: la **ley de reflexión** en los dos sentidos (`R/n²` visto del secundario, `n²·R` del primario), la razón **simbólica** (`R/n1²`), la `H` del transformador (`V(out)/V(in) = n`), las dos incógnitas de rama y lo que se declara. **7 pruebas nuevas** en `tests/test_circuits_mna_transformador.py`. Gate en `docs/gates/GATE-CIRCUITS-LAB-CI2-16.md`.
+
+## 2026-10-17 — Circuits CI-2 ola 15: el barrido de `|H(jω)|∠φ` desde la UI (§4.12)
+
+La ola 12 contrastaba la `H(s)` simbólica en **una** frecuencia; aquí se **barre**: el mismo contraste, reutilizado, sobre un grid logarítmico completo, y con la tabla de puntos en la UI.
+
+- **`domain/engineering/circuits/simbolico.py`**: `barrido_frecuencia(circuito, entrada, salida, común, frecuencias, símbolos)` toma la misma `H(s)` del contraste, la evalúa en `s = jω` con el **mismo** `DecimalComplex` y el **mismo** π que el motor, y la compara **punto a punto** con el MNA complejo de `ac.frequency_response` — pero con **una sola** llamada al motor con **toda** la lista (no se reconstruye el sistema por frecuencia). Cada punto da `|H(jω)|` y `φ`; el barrido es `SOLVED` **solo si todos** coinciden (estricto). El trozo común se factoriza: `_a_hz` (validar `f > 0` en Hz) y `_evaluar_jw` (evaluar `H(s)` en `s = jω`) los comparten el contraste de un punto y el barrido, para que no puedan divergir.
+- **Frecuencias explícitas**: el dominio **no inventa** puntos (recibe la lista); el grid logarítmico lo arma el servicio con `ac.bode.log_frequencies` (`desde`, puntos por década, décadas → `f_k = f₀·10^{k/ppd}`). La etiqueta de cada fila se acorta a 6 cifras **solo para leer**; el punto se resuelve y se contrasta con la frecuencia exacta.
+- **`application/engineering.py`**: `BarridoView` (cadenas planas: filas `(f, "|H(jω)|∠φ rad", ok)`) y `barrido_frecuencia(...)`, que arma el grid y devuelve el informe; un grid imposible (`desde` que no parsea, etc.) → `INVALID_INPUT`, no una excepción.
+- **`ui/engineering.py`**: botón **«Barrido…»** (entrada, salida, común, desde, puntos por década, décadas) que lleva la tabla de puntos y el veredicto a «Resultados»; la UI no recalcula, solo muestra lo del servicio.
+- **Estados honestos**: frecuencia que no sea `f > 0` en Hz o lista vacía → `INVALID_INPUT`; `H(s)` que no se forma, dos fuentes en la rama de entrada o un punto sin resolver → el `UNSUPPORTED` del contraste, con el motivo. **No se aproxima** nada.
+
+Comprobado con un RC (baja monótona, coincide en los 31 puntos del grid y un punto suelto coincide con el contraste de la ola 12), un divisor sin fuente, un **puente** con un condensador (H vía MNA simbólico), una **VCVS** (|H| llana = A) y lo que se declara. **10 pruebas nuevas** en `tests/test_circuits_barrido_jw.py` y **1** en `tests/test_ux_engineering.py`. Gate en `docs/gates/GATE-CIRCUITS-LAB-CI2-15.md`.
+
+## 2026-10-17 — Circuits CI-2 ola 14: el MNA simbólico con fuentes dependientes (E/G/H/F y op-amp, `Av0`) (§4.11/§4.12)
+
+La ola 13 dejó el MNA simbólico sin fuentes **dependientes**: un puente ya salía, pero un amplificador con `Av0`/`gm` —lo que los exámenes piden— se declaraba. Aquí se cierra: las cuatro fuentes lineales controladas (**E** VCVS, **G** VCCS, **H** CCVS, **F** CCCS) y el op-amp ideal **O** entran en el MNA simbólico, con la ganancia como **símbolo** o número.
+
+- **`domain/engineering/circuits/mna_simbolico.py`**: el estampado **copia** el del motor numérico (`mna/problem.py`, §F8-E) y reutiliza `VOLTAGE_BRANCH_TYPES` de `mna/dependent.py` (que existe justo para que el DC y el CA no diverjan). Cada **E**/**H**/**O** aporta su incógnita de rama (como una V); **G** y **F** se estampan al estilo Norton; la corriente de control de **F**/**H** se resuelve por **recursión** sobre la rama del `control_ref` (`cp`/`cn` para E/G, `control_ref` para H/F). Un control **circular** se detecta en la recursión (`_Fuera`) y se declara, no se cuelga.
+- **`Av0` sin tipos nuevos**: la ganancia es `c.value` —adimensional para E/F, S para G, ohm para H— y su **símbolo** sale de `simbolos[c.ref]` como el de una resistencia. Así la `Av0` de un op-amp de ganancia finita es una **VCVS con ganancia simbólica**; el op-amp ideal (`O`, nullor) también entra. El resultado sigue siendo una **razón de polinomios** en el mismo árbol del §4.11, así que el contraste a `s = jω` (ola 12) lo evalúa sin cambios.
+- **Segundo camino arreglado** (§4.12): `_resistivo` **descartaba** las dependientes en el transformado numérico, con lo que el contraste de Thévenin/`resolver_dc`/CA habría desmentido a un MNA correcto. Ahora las conserva con su ganancia sembrada (en su unidad base `1`/`S`/`ohm`), de modo que Thévenin (`Z`), `resolver_dc` (`H`) y el motor de CA comprueban **de verdad**; `_valores_reales` incluye la ganancia para la doble vista numérica.
+- **`_ast_ratio` divide el denominador constante**: una red toda numérica daba `Cociente(num, Valor("1/2000"))`, que se lee `(1/1)/2000` —falso—; ahora se divide exacto (`1 kΩ // (−1/gm)` → `2000`), sin cambiar ninguna razón simbólica.
+- **`application/engineering.py`**: `_simbolos` incluye las ganancias E/G/H/F, así el servicio sirve un amplificador con `R1`, `R2`… y su ganancia `E1` simbólica. La UI no recalcula nada.
+- **Estados honestos**: control circular, control por L/C/diodo, ganancia sin valor y tipo fuera de alcance (diodo, transistor, transformador `T`) → no es del módulo y el informe del otro camino manda; > `TOPE_MNA = 8` → `LIMIT_EXCEEDED`. **No se aproxima** nada.
+
+Comprobado contra el motor exacto en la VCVS (`H = A`), el op-amp inversor (`H = −R2/R1`), la VCCS (admitancia negativa `−R1/(R1·gm−1)`), la CCCS y la CCVS, la ganancia numérica y a `s = jω` con un VCVS. **13 pruebas nuevas** en `tests/test_circuits_mna_dependientes.py`; **1 actualizada** en `tests/test_circuits_mna_simbolico.py` (codificaba el límite anterior: una VCVS **sin** control). Gate en `docs/gates/GATE-CIRCUITS-LAB-CI2-14.md`. Queda: el **transformador `T`** en el simbólico y el **barrido** de frecuencias desde la UI.
+
+## 2026-10-17 — Circuits CI-2 ola 13: el MNA simbólico, o el puente deja de declararse (§4.11/§4.12)
+
+Desde la ola 8, `simbolico.py` reducía serie/paralelo y **declaraba** lo que no cerraba —un **puente**—. Aquí se ataca de raíz: un **análisis nodal modificado (MNA) simbólico** resuelve la red **arbitraria** de dos puertos y da `Z(s)`/`H(s)` como **razón exacta de polinomios** en `s` y en los símbolos. Es la primera rebanada del MNA simbólico que el §4.11 apuntaba como laguna; las **fuentes dependientes** (`Av0`) quedan para la siguiente.
+
+- **`domain/engineering/circuits/mna_simbolico.py`** (nuevo): cada elemento aporta su **admitancia en `s`** (`R → 1/R1`, `L → 1/(s·L1)`, `C → s·C1`), las fuentes independientes se anulan (tensión a corto = rama a 0 V, corriente a abierto) y el sistema se resuelve por la **regla de Cramer** sobre **polinomios de Laurent** en `s` y en los símbolos (sumas de monomios con coeficientes `Fraction`, con `+`, `*`, `-` y **determinante por cofactores**, sin divisiones). No hay CAS completo: **no se factoriza** (no hay GCD de polinomios, declarado), pero **tampoco se aproxima**.
+- **`Z(s)` y `H(s)`**: para `Z(s)` se inyecta una **fuente de prueba de 1 A** (`negativo` como referencia, `Z = V(positivo)`); para `H(s)` la fuente de la rama de entrada impone **1 V** (`+` en la `entrada`) y las demás se anulan (superposición). El cociente se **normaliza** de una vez (todo exponente ≥ 0, sin monomio común, signo líder positivo).
+- **El resultado reutiliza el árbol del §4.11.** La razón de polinomios se vierte en el **mismo** árbol de expresión (`Valor`, `Producto`, `Serie`, `Cociente`) con un nodo **`Neg`** nuevo para las sumas con signo (`simbolico.py`), de modo que `texto` (`a-b`, `(a+b)/(c+d)`, `s*C1*R1...`), `evalua`, `simbolos_de` y el contraste a `s = jω` de la ola 12 se reutilizan **tal cual**.
+- **Solo como respaldo, no como sustituto.** `equivalente_simbolico` y `funcion_transferencia` conservan la forma `//` (`R1//R2+R3`) cuando la red es serie/paralelo, y **caen al MNA** solo cuando la reducción no cierra o la hipótesis del divisor se cae. El puente `Z(a,b)` sale ahora `(R1*R2*R3+…)/(R1*R2+…)` y la `H(s)` de una red no divisora, su razón exacta.
+- **Segundo camino y estados honestos.** Las dos entradas contrastan contra el motor exacto —Thévenin para `Z`, MNA (`resolver_dc`) para `H`— en varios `s` **reales** (el transformado se vuelve resistivo); si no coincide, **se declara** (`UNSUPPORTED`). Red abierta/singular o tipo fuera de R/L/C/V/I (diodo, transistor, op-amp) → no es del módulo y el informe del otro camino manda. **Cap declarado**: `TOPE_MNA = 8` incógnitas (la expansión de determinantes es factorial) → `LIMIT_EXCEEDED`, y el tope de 12 símbolos del §4.11.
+- **Servicio y UI sin cambios**: `EngineeringService.equivalente_simbolico`/`funcion_transferencia` sirven el texto (nuevo o `//`) tal cual; la UI no recalcula nada.
+
+Comprobado contra el motor exacto en el puente resistivo y con `C` (varios `s` reales), en la `H(s)` de una red con un tercer camino, y a `s = jω` con el motor de CA. **11 pruebas nuevas** en `tests/test_circuits_mna_simbolico.py`; **3 actualizadas** en `tests/test_circuits_simbolico.py` y `tests/test_circuits_ci2_jw.py` (codificaban el límite anterior). Gate en `docs/gates/GATE-CIRCUITS-LAB-CI2-13.md`. Queda: el **MNA simbólico completo** con fuentes **dependientes** (`Av0`, VCVS/VCCS/CCVS/CCCS) y el **barrido** de frecuencias desde la UI.
+
+## 2026-10-17 — Circuits CI-2 ola 12: el contraste de `H(s)` a `s = jω` (·, §4.12)
+
+La ola 9 dejó la `H(s) = Z2/(Z1+Z2)` del divisor contrastada en `s` **reales** contra el motor exacto (Thévenin/MNA) y apuntó que **el contraste a `s = jω`** —para `|H(jω)|` y la fase— seguía pendiente. Aquí se cierra: la misma `H(s)` se evalúa en `s = jω` y se compara **fasor a fasor** con el **MNA complejo** del motor de CA.
+
+- **`domain/engineering/circuits/simbolico.py`**: `contraste_frecuencia(circuito, entrada, salida, común, frecuencia, símbolos)` toma la `H(s)` del divisor, la evalúa en `s = jω` y la contrasta con `ac.response.frequency_response` a esa frecuencia (devolución `SOLVED` con `|H(jω)|∠φ` o `UNSUPPORTED`/`INVALID_INPUT` con el motivo). El contraste es **cartesiano** (más fuerte que comparar magnitud y fase por separado) con `rel ≤ 1e-12`.
+- **`ω` es irracional: el camino se declara.** `s = jω` no cabe ni en `Fraction` ni en `RationalComplex`; la evaluación usa el **mismo** `DecimalComplex` y **el mismo π** que el motor (`ACOperatingPoint.from_frequency`), de modo que la única diferencia posible sea la del camino y nunca la de π. No se finge exactitud: el número es de precisión de trabajo.
+- **La entrada no falsea el cociente**: se fuerza la fuente de la rama de entrada a 1 V (fase 0) —el cociente no depende de la amplitud ni del desfase— y se garantiza el nudo de referencia `0`; si no hay fuente entre la entrada y el común, se añade una de prueba (como el segundo camino de la ola 9). R, L y C van tal cual: el motor los lleva a `R`, `jωL` y `1/(jωC)` con su `ω`.
+- **`evalua` pasa a ser de campo**: la coacción del valor de cada símbolo es un parámetro (`convierte=Fraction` por defecto), así el mismo árbol sirve para el camino real y para los fasores **sin cambiar** el comportamiento real (con regresión que lo fija).
+- **Estados honestos**: dos fuentes en la rama de entrada es ambiguo → `UNSUPPORTED`; frecuencia no `f > 0` en Hz (o de otra dimensión, o `float`) → `INVALID_INPUT`; red que no es un divisor → se propaga el `UNSUPPORTED` del divisor. **No se aproxima** nada.
+- **Servicio y UI**: `EngineeringService.contraste_frecuencia` devuelve `SimbolicoView`; el botón **«H(jω)…»** (junto a «H(s)…») pide entrada, salida, común y frecuencia y lleva `|H(jω)|∠φ` y el veredicto a «Resultados». `FORM_COPY` gana «H(jω)»; la UI no recalcula nada.
+
+Comprobado contra el MNA complejo del motor en el divisor RC, RL y resistivo, en un barrido de frecuencias, y contra la `H(jω)` analítica (`1/(1+s·R·C)`) a 1e-30. **21 pruebas nuevas** en `tests/test_circuits_ci2_jw.py`, **1** en `tests/test_circuits_simbolico.py` (servicio) y **1** en `tests/test_ux_engineering.py` (vista). Gate en `docs/gates/GATE-CIRCUITS-LAB-CI2-12.md`. Queda: el **MNA simbólico** completo (`Av0`, fuentes dependientes) y el barrido de frecuencias desde la UI.
+
+## 2026-10-17 — Circuits CI-3 ola 4: el modo `s` (M6) — el circuito transformado, dibujado (§6.6.5, `TR-S-1`)
+
+La fila CI-2 listaba como falta «el dibujo del circuito transformado (el modo `s` de `dibujo.py`)». Aquí se cierra, y se cierra **sin inventar un dibujo**: en un `s` **real** toda impedancia es una resistencia (`s·L`, `1/(s·C)`) y cada **condición inicial** es una fuente, así que el transformado se vuelve **resistivo** y se dibuja con sus valores exactos.
+
+- **`domain/engineering/circuits/dibujo.py`**: nuevo modo **`laplace`** (M6) en `MODOS`/`LEYENDAS`/`_REGLA`, con la regla fina **`TR-S-1`**. `a_laplace(circuito, s, condiciones=None, escalon=True)` dibuja el transformado en un `s` real: `L → R = s·L` (+ su fuente `−i₀/s`), `C → R = 1/(s·C)` (+ su fuente `C·v₀`), y la fuente DC como **escalón** `V₀/s`. Se declara lo que no cabe: tipos fuera de R/L/C/V/I («eso es CI-9/CI-5») y un `s` no real-positivo.
+- **`domain/engineering/circuits/laplace_circuito.py`**: `_circuito_en_s` pasa a **pública** (`circuito_en_s`) y gana un parámetro opcional **`emitir`** que avisa tras sustituir cada elemento con el circuito parcial y sus textos, para que el dibujo arme el **paso a paso sin repetir** la construcción. El modo llama a esta función —el **mismo** transformado que resuelve el segundo camino de §4.12— y lo **re-resuelve** con el motor exacto (`resolver_dc`); si no resuelve, lo declara.
+- **Igualdad certificada**: `test_laplace_es_el_transformado_certificado_de_ci2` fija que el dibujo es el transformado certificado (`to_storage` idéntico) sobre RC con/sin c.i., RL y divisor. El paso a paso cierra en el resultado y lleva la regla fina `TR-S-1` y sus `destinos`.
+- **`ui/engineering.py`**: `_ask_transform_params("laplace")` pide el `s` (defecto `8`) y la condición inicial de cada `C`/`L` (opcional; sin ella, reposo). El modo aparece solo en el selector de «Transformar» y el panel dibuja sus pasos como cualquier otro; la UI no recalcula nada.
+- **Límite honesto declarado**: la vista **simbólica** (`s·L` como etiqueta del símbolo, con `s` variable) **no cabe** en `Component.value` (un número) y pide el grafo de valores simbólicos de §6.4 (`GElement`), que no existe: queda **declarada** en la leyenda, la docstring y el gate, en vez de dibujar algo que no es.
+
+Comprobado contra el transformado certificado de §4.12 y con el motor exacto sobre los estados. **22 pruebas nuevas** en `tests/test_circuits_ci3_ola4.py` (dominio) y **3 + 1 caso** en `tests/test_circuits_ci3_ui.py`. Gate en `docs/gates/GATE-CIRCUITS-LAB-CI3-4.md`. Queda: la vista simbólica del transformado (§6.4) y, en CI-2, el contraste a `s = jω` y el MNA simbólico completo (`Av0`).
+
+## 2026-10-16 — Circuits CI-2 ola 11: la vista en `s` en la UI (`V(s)`/`x(t)` y `H(s)`, §4.8/§4.12)
+
+Las olas 9 y 10 dejaron el dominio y el servicio hechos, y sus gates apuntaron dos pendientes de **interfaz**: la vista de `H(s)` y la de `V(s)`/`x(t)`. Aquí se cierran, sin recalcular nada en la UI.
+
+- **`ui/engineering.py`**: dos botones nuevos en la barra del editor. **«Laplace…»** pide el **nudo** y las condiciones iniciales —reposo, **del régimen permanente anterior** (lo mide el servicio, un solo almacenador) o a mano (`C1=5; L1=3`, leído como `Fraction` exacta)— y llama a `respuesta_laplace`. **«H(s)…»** pide **entrada**, **salida** y **común** y llama a `funcion_transferencia`. Los dos llevan el resultado a «Resultados» (un `KeyValueList` nuevo que reemplaza al anterior, como el Thévenin/Norton de la ola 9) y se **limpian al cambiar de circuito**: no queda un resultado viejo a la vista.
+- **La vista de Laplace muestra el desarrollo**: `V(s)`, los **polos** (`s`, `s·(s+1000)`, `s·(s²+s+1)`), `x(t)`, los **teoremas** de valor inicial/final (`x(0⁺) y x(∞)`), **los pasos** de §4.8 (transformar, MNA, fracciones parciales y tabla, teoremas, segunda vía) y el **sello** del segundo camino. Lo que el servicio declara (`UNSUPPORTED`, `LIMIT_EXCEEDED`, `INVALID_INPUT`) se ve como estado y motivo: nunca un cero falso.
+- **La vista de `H(s)` muestra la fórmula del divisor** (`R2/(R1+R2)`, `1/(s*C1)/(R1+1/(s*C1))`…), su **reducción** paso a paso y el **contraste** contra el motor exacto; si la red no es un divisor, estado y motivo.
+- **`application/engineering.py`**: `LaplaceView` lleva ya la traza en **`pasos`** (las líneas de §4.8), para que la vista muestre el desarrollo y no solo el resultado.
+- **`ui/dialogs.py`**: `FORM_COPY` gana «Laplace» y «H(s)»; el test que exige copy para todo formulario pasa.
+- **`ui/engineering.py`**: `Fraction` para leer las condiciones a mano; los botones se habilitan con proyecto y circuito, como el resto.
+
+Comprobado con la vista comparada **fila a fila** contra el servicio (`respuesta_laplace`, `funcion_transferencia`): la UI no recalcula nada. 5 pruebas nuevas en `tests/test_ux_engineering.py`. Gate en `docs/gates/GATE-CIRCUITS-LAB-CI2-11.md`. Queda: el **dibujo** del circuito transformado (modo `s`), el contraste a `s = jω` y el **MNA simbólico** completo.
+
+## 2026-10-16 — Circuits CI-2 ola 10: el circuito transformado, resuelto (de `V(s)` a `x(t)`, §4.8/§4.12)
+
+La ola 4 dejó la tabla y las fracciones parciales sobre un `N(s)/D(s)` ya dado; la ola 9, el constructor transformado (`L → s·L`, `C → 1/(s·C)`). Faltaba **resolver el circuito transformado** y volver al tiempo: aquí se cierra, con aritmética racional **exacta** en `s`.
+
+- **`domain/engineering/circuits/laplace_circuito.py`** (nuevo): cada elemento va a su impedancia/admitancia en `s` y cada **condición inicial** a su fuente (`C` con `v_C(0⁻)`: `1/(s·C)` en serie con `v_C(0⁻)/s`; `L` con `i_L(0⁻)`: `s·L` en serie con `−L·i_L(0⁻)`). Se monta el **MNA en `s`** con los convenios de `mna/problem.py` y se resuelve por Gauss-Jordan sobre funciones racionales (`Racional`: polinomios con `Fraction`, canónicos por el mcd, denominador mónico) — sin `float` y sin CAS.
+- **`V_nodo(s)`, polos y `x(t)`**: el denominador se factoriza (`s·(s+1000)`, `s·(s^2+s+1)`) y la descomposición en fracciones parciales se antitransforma con la tabla de la ola 4. El RC de 1 kΩ y 1 µF al escalón de 5 V sale `5000/(s²+1000·s) → 5−5·e^(−1000·t)`, que en `t = τ` coincide con el canónico `rc_escalon` a 50 dígitos.
+- **Segundo camino independiente y exacto** (§4.12): en un `s` **real** toda impedancia (`s·L`, `1/(s·C)`) es una resistencia y las condiciones iniciales, fuentes numéricas, así que el transformado es **resistivo** y lo resuelve el motor exacto (`resolver_dc`) — cuarto `s` de `1/80` a `800`. Además, la descomposición se **recombina** en el plano `s` con igualdad exacta. Los dos caminos van al **sello** (`verificado`).
+- **Teoremas y régimen previo**: `x(0⁺)` y `x(∞)` por los teoremas de valor inicial/final (el final exige polos estables por Routh, como en la ola 4); `condiciones_previas` da `v_C(0⁻)` (condensador abierto → `Vth`) e `i_L(0⁻)` (bobina en corto → `I_N`) del motor certificado, con un solo almacenador.
+- **Convenio declarado**: la fuente DC entra como **escalón** (`V₀/s`, `I₀/s`), que es lo que vale la transformada unilateral de una constante para `t ≥ 0`; el pasado va en las condiciones iniciales. Un divisor resistivo sale `8/s → 8` constante. El modo `escalon=False` (fuente ya puesta) queda disponible.
+- **Estados honestos**: `UNSUPPORTED` para lo que no cubre (dependientes, diodos, transistores, op-amp, trafos), `LIMIT_EXCEEDED` por encima de 8 incógnitas, `INVALID_INPUT` con nudo inexistente, sin referencia o sistema singular. **No se aproxima** nada.
+- **Servicio**: `EngineeringService.respuesta_laplace(project, circuito, nudo, condiciones=None, previo=False)` devuelve `LaplaceView` (cadenas planas: `V(s)`, polos, `x(t)`, teoremas, comprobación y sello).
+- **`laplace.py`**: el álgebra de polinomios pasa a **pública** (`suma`, `multiplica`, `divide`, `evalua`, `deriva`, `grado`, `limpia`, `mcd`) y se corrigen **dos textos** (el valor no cambiaba): la fórmula del par exponencial escribía `e^(−r·t)` con el polo en `s = r` (debía ser `e^(r·t)`) y la cuadrática con `ω² = 3/4` se leía «√3/4» (ahora `√(3/4)`).
+
+Comprobado contra el canónico `rc_escalon` (a 50 dígitos en `t = τ`), contra las fórmulas a mano (RL, divisor, dos respuestas libres) y contra el motor numérico `TRAN` en un RLC de 2.º orden con polos reales y complejos. Pruebas: 30 en `tests/test_circuits_ci2_laplace_circuito.py`. Gate en `docs/gates/GATE-CIRCUITS-LAB-CI2-10.md`. Queda: el MNA simbólico completo (`Av0`), la **vista** de `V(s)`/`x(t)` (y la de `H(s)`) en la UI, y el contraste a `s = jω` con `ac.frequency_response`.
+## 2026-10-17 — Circuits: auditoría de la rama (errores de cálculo, SPICE, bloques y cableado)
+
+Contraste de ~65 circuitos con un MNA independiente y pruebas de estrés de SPICE, bloques, buses y cableado. Errores reales corregidos (cada uno con su prueba en `test_circuits_auditoria.py`, 22):
+
+- **DC, fuente de corriente con «+» a tierra y una sola R**: el método serie-paralelo daba `V(n) = 4 V` en vez de `−2 V` (invertía la tensión si la R estaba dibujada al revés); el segundo camino lo rechazaba y un circuito válido acababa en error.
+- **R = 0**: el método nodal se caía con `ZeroDivisionError`; ahora `resolver_dc` lo rechaza con un error claro (un cortocircuito se dibuja con un cable).
+- **Fasores de un circuito solo resistivo**: `AttributeError` al comparar EXACT con HIGH_PRECISION (leía `.voltage`; el campo es `.phasor`).
+- **Cableado automático**: con pines de dos redes alternados en la misma fila, las uniones de una caían sobre el cable de otra (≈55 % de circuitos pequeños aleatorios fallaban su propia comprobación). Las redes en conflicto se reencaminan por un raíl propio; quedan ≈2 de 2400 casos, que el comprobador sigue denunciando.
+- **Bloques**: la tierra dentro de una hoja se renombraba (`X1_0`) y quedaba flotante; `netlist_jerarquico` no rechazaba ciclos de bloques.
+- **SPICE**: el mega se exportaba como `M` (mili en SPICE: 1 MΩ volvía como 1 mΩ), ahora `meg`; exponentes absurdos se rechazan al leer (antes reventaba la exportación); cada instancia `X` tiene sus nudos internos (dos instancias compartían `n`); fuentes solo transitorias (`SIN(...)`) tienen DC = 0 en vez de descartarse; `.MODEL` se lee en cualquier posición y se exporta; aviso si la primera línea (el título) parece un elemento; la exportación aplana los bloques en vez de dejarlos como comentario.
+- **Buses**: un hueco enorme (`A[0]`, `A[100000000]`) colgaba más de un minuto; el aviso nombra como mucho 8 líneas.
+- **Lista de materiales**: 1000 Ω y 1 kΩ salían en dos filas.
+- **UI**: el diálogo «Renombrar hoja» no tenía su texto en `FORM_COPY` (fallaba `test_ux_dialogs`).
+- **Documentación**: estados desfasados en `CIRCUITS_LAB.md` (Laplace transformado, circuitos a trozos, Bode y síntesis ya hechos; `valida()`) y erratas en los gates CI2-8, CI3-2/3, CI4-3/6/9/11/12 y CI5-UI (comparación con tolerancia 1e-12, recuentos de pruebas).
+
+## 2026-10-16 — Circuits CI-2 ola 9: constructor transformado (`Z(s)` y `H(s)`, §4.11/§4.12)
+
+La ola 8 dejaba un límite explícito: **sin `s`**. Aquí se ataca. Cada elemento se lleva a su impedancia en el dominio `s` (`R → R`, `L → s·L`, `C → 1/(s·C)`) y salen la impedancia equivalente `Z(s)` y la función de transferencia `H(s)` de un divisor.
+
+- **`domain/engineering/circuits/simbolico.py`**: al álgebra mínima se le añaden el **producto** y el **cociente**, con su precedencia publicada (`*` y `/` ligan más que `//`, que liga más que `+`; el cociente parentiza el numerador compuesto y **siempre** el denominador compuesto). `equivalente_simbolico` acepta ahora R, L y C y escribe `1/(s*C1)//R1`, `R1+s*L1`, `R1+1/(s*C1)+s*L1`.
+- **`funcion_transferencia(circuito, entrada, salida, común, símbolos)`**: `H(s) = Z2/(Z1+Z2)` reduciendo `Z(entrada→salida)` y `Z(salida→común)`. La fuente que **excita** el divisor se aparta (paso «excitación») y solo se anulan las demás. Salen `1/(s*C1)/(R1+1/(s*C1))` (paso bajo RC) o `(R3//R4)/(R1+R2+R3//R4)` (escalera con paralelo final).
+- **Segundo camino independiente y exacto** (§4.12): en un `s` **real** toda impedancia (`s·L`, `1/(s·C)`) es una **resistencia**, así que el circuito transformado se vuelve resistivo y lo resuelve el motor exacto —`analyze_thevenin` para `Z`, `resolver_dc` para `H` (red excitada por una fuente de prueba de 1 V y las demás anuladas)—. Se prueba en cuatro `s` reales (de `1/80` a `800`, cerca de `0` y de `∞`); valores y puntos «redondos» (potencias de 10) para que `Decimal` no redondee, y `rel ≤ 1e-12` en el contraste.
+- **`H(s)` honesto**: la fórmula del divisor es una **hipótesis**; si el motor la desmiente (hay un tercer camino in→común), se declara `UNSUPPORTED` («la red no se comporta como un divisor»). En `Z(s)`, que sale de un cálculo exacto, una discrepancia se deja **visible** en el informe.
+- **En la UI**: la fila del diálogo «Thévenin/Norton…» pasa a llamarse **«Equivalente simbólico»** y enseña `Z(s)` también cuando hay L o C (circuitos que no tienen equivalente numérico de Thévenin).
+- **Servicio**: `EngineeringService.equivalente_simbolico` da símbolo a cada R/L/C (como antes con las R) y se añade `funcion_transferencia`; ambos devuelven `SimbolicoView` (cadenas).
+
+Comprobado contra el motor exacto en cuatro topologías de `Z` y tres divisores de `H`. Pruebas: 42 en `tests/test_circuits_simbolico.py` (20 de la ola 8 + 22 nuevas). Gate en `docs/gates/GATE-CIRCUITS-LAB-CI2-9.md`. Queda: el MNA simbólico completo (`Av0`, fuentes dependientes), la tabla/antitransformada de Laplace y el contraste a `s = jω` con `ac.frequency_response`.
+
+## 2026-10-16 — Circuits CI-2 ola 8: equivalente simbólico serie/paralelo (§4.11)
+
+Los exámenes piden **expresiones** (`R_th = R1//R2+R3`), no solo números; el MNA numérico no las da. Primera tajada de §4.11: un motor simbólico de bolsillo que reduce una red de dos terminales con serie/paralelo y escribe el formato UPC.
+
+- **`domain/engineering/circuits/simbolico.py`**: `equivalente_simbolico(circuito, +, −, simbolos)` reduce la red **anulando las fuentes** (tensión a corto, corriente a abierto) y aplica las reglas `+` y `//` hasta una sola rama (podando las ramas colgando, que no llevan corriente). Álgebra mínima y local (`Valor`/`Serie`/`Paralelo`) con su precedencia —`//` liga más que `+`, como en las portadas (`R1//R2+R3`)— y evaluación exacta en `Fraction`.
+- **Segundo camino independiente** (§4.12): el mismo valor, con datos numéricos **sembrados**, sale del motor exacto de Thévenin (`analyze_thevenin`: fuente de prueba + MNA), que no usa estas reglas; la comparación es exacta y, si no coincide, el informe lo dice.
+- **Estados honestos**: `UNSUPPORTED` si no es reducible serie/paralelo (un puente) o hay tipos fuera de R/V/I; `ABIERTO` si no hay camino; `LIMIT_EXCEEDED` por encima de 12 símbolos (§4.11); `INVALID_INPUT` con terminales malos. **No se aproxima** nada.
+- **Doble vista** (expresión + valor con unidades) y **pasos** con su regla. En la UI, la fila **«Rth simbólico»** (con su «Reducción» y su «Contraste (motor exacto)») aparece en el diálogo **«Thévenin/Norton…»** del editor, con la expresión en los símbolos del propio circuito (`R1//R2+R3 = 2500 Ω`).
+
+Comprobado contra el motor exacto de Thévenin en tres topologías (coincidencia **exacta**). Pruebas: 20 en `tests/test_circuits_simbolico.py`. Gate en `docs/gates/GATE-CIRCUITS-LAB-CI2-8.md`. Queda: el MNA simbólico completo (`Av0`, fuentes dependientes) y el constructor transformado de Laplace (`H(s)`).
+
+## 2026-10-16 — Circuits CI-5: contraste con ngspice desde el editor («Punto de trabajo»)
+
+El motor exacto (MNA con `Fraction`) manda; ngspice es una implementación **independiente** que se pone al lado. Faltaba poder contrastarlos **desde el editor**: aquí se cierra.
+
+- **Punto de trabajo**: botón **«Punto de trabajo…»** que resuelve el circuito en DC con el motor nuevo (`resolver_dc`), muestra el informe (tensiones de nudo, corrientes, método, sello y digest) y, debajo, el **veredicto de ngspice** sobre el mismo circuito (`match` con la mayor diferencia, `DIFIERE` con los nodos, `unavailable` si no está instalado, `unsupported` si hay piezas sin SPICE fiel). El motor **nunca se ajusta** al oráculo: solo se comparan.
+- **Adaptador y servicio**: `application/oracle.nodos_de_solucion` convierte la `SolucionDC` (nudos en `Fraction`) en lo que `compare_op` sabe leer (`NodoVoltaje` con su unidad), y `EngineeringService.contraste_ngspice` encadena solver y oráculo, descubriendo ngspice la primera vez (degrada a `unavailable` sin fallar si no está).
+- **Vista aparte**: `ui/oracle.py` (`OracleDialog`) recibe el informe y el veredicto ya hechos —no habla con el servicio—, con el sello en verde/rojo según el veredicto y un «Copiar». Junto al «Importar SPICE…» en la barra de herramientas.
+
+Comprobado con **ngspice real** en esta máquina (divisor 12 V → V(out)=8 V, `match`, Δ máx. 0 V). Pruebas: 12 en `tests/test_circuits_ngspice_ui.py` (el adaptador de tensiones, `unsupported` sin equivalente fiel, el punto de trabajo + veredicto por el servicio —con `match` donde hay ngspice y `unavailable` donde no—, el veredicto en una línea, el diálogo con su sello y el panel con su ruta de error). Gate en `docs/gates/GATE-CIRCUITS-LAB-CI5-NGSPICE.md`.
+
+## 2026-10-16 — Circuits CI-5: SPICE en el editor (importar y exportar, §7.9/§B.6)
+
+El núcleo de dominio de CI-5 (leer y escribir SPICE de subconjunto, verificado contra el `.out` real de CCE) ya estaba hecho desde CI-0. Faltaba la **interfaz**: aquí se lleva al editor, en las dos direcciones.
+
+- **Exportar**: la cuarta vista de «Salidas…» es el **netlist SPICE** del circuito (`EngineeringService.spice_netlist` → `spice.genera_spice`), con «Copiar» y «Exportar…» a `.cir`, igual que la BOM, el netlist con jerarquía y el informe. §7.9 ya listaba el netlist SPICE entre las salidas; ahora se ve y se guarda.
+- **Importar**: botón **«Importar SPICE…»** con un cuadro para **pegar** el netlist (`ui/spice.py`, vista sin lógica: solo devuelve nombre y texto). El servicio lo trae como **circuito nuevo** del proyecto (`importar_spice` → `spice.parse_spice`), lo **desambigua** (`título` o el nombre pedido; `(2)`, `(3)`… si ya existe) y devuelve el **informe** de lo que no se pudo traer (líneas ignoradas, modelos, análisis, avisos). Sin `QFileDialog`: se pega, no se abre un fichero.
+- **Sin tocar el dominio ni el formato**: `parse_spice`/`genera_spice` ya estaban probados; esta ola solo los expone. Un circuito con bloques sigue exportando con la línea-comentario honesta (`* X1 (X) sin SPICE nativo`).
+
+Pruebas: 11 en `tests/test_circuits_spice_ui.py` (exportar, ida y vuelta por el servicio, importar creando circuito, desambiguación de nombre, `.include` anotado, el diálogo —nombre/texto y pegar—, el panel que importa y selecciona, y el SPICE que llega a Salidas) y `test_circuit_outputs_ui.py` actualizado a las cuatro vistas. Gate en `docs/gates/GATE-CIRCUITS-LAB-CI5-UI.md`.
+
+## 2026-10-16 — Circuits CI-4 §7.2 ola 13: las etiquetas de red (y nombrar líneas de bus)
+
+Cierra el último punto declarado de la fila «Cableado» de §7.2 —las **etiquetas de red**— y, de paso, el hueco que la ola 11 dejaba: al ser la etiqueta el *nombre* de la red (P8), `rename_net` no admitía `A[3]`, así que un bus **no se podía crear desde la UI**.
+
+- **La etiqueta es el nombre; el nombre une (P8).** No hay objetos «etiqueta» ni sitio donde guardarlos: poner una etiqueta es **nombrar** la red, y dos etiquetas con el mismo nombre **unen** las redes —exactamente lo que pide §6.3(d)—. El nombre ya se guardaba en el netlist.
+- **El lienzo las pinta y las pide.** Cada red **con nombre** lleva su nombre escrito sobre el cable (las automáticas `n1`, `n2`… no, ni las líneas de bus, que ya llevan la etiqueta de grupo de la ola 11), y el **doble clic sobre un cable** pide el nombre de esa red (el doble clic sobre un pin ya lo hacía). Ambos por el mismo `rename_net_requested` y el mismo paso de deshacer.
+- **Nombrar ya admite buses.** `rename_net` acepta la sintaxis `A[3]` además de los nombres normales, así que nombrar dos redes `D[1]` y `D[0]` da el bus `D[1:0]` (y el DRC lo vigila). Sigue rechazando `A[3:0]`, `A[03]`, `a b`… y vacíos.
+
+Pruebas: 15 en `tests/test_circuits_etiquetas.py` (nombrar normal y línea de bus, crear un bus nombrando, nombres rechazados, encontrar el cable bajo el cursor, doble clic que etiqueta el cable y el que sigue editando el cuerpo del componente, y el pintado de las redes con nombre frente a las automáticas). Gate en `docs/gates/GATE-CIRCUITS-LAB-CI4-13.md`.
+
+## 2026-10-16 — Circuits CI-4 §7.2 ola 12: reconectar arrastrando un cable
+
+Cierra el último límite que quedaba declarado del editor (`GATE-CIRCUITS-LAB-CI4-11.md` §3): **reconectar arrastrando un cable** para mixto analógico-digital. Con el modelo canónico (P8) no hay objetos «cable» que mover, así que reconectar es **mover el extremo**: el pin del que arrastras deja su red y pasa a la del pin donde sueltas.
+
+- **`reconecta` mueve, `connect` funde.** `application/schematic.py::reconecta(desde, hasta)` es `detach` + `connect` sobre un único pin: solo cambia el pin arrastrado; el resto de su red se queda junto y el resto de la red de destino tampoco se toca. `connect` (la herramienta de cable, dos clics) sigue **fundiendo** las dos redes enteras. Si ya comparten red —o es el mismo pin— no cambia nada.
+- **Un gesto, un paso de deshacer.** Arrastrar con la herramienta de selección desde un pin hasta otro (`_wire_from` → `reconnect_requested`) pide la reconexión, que el panel aplica por el historial (`_edit`), así que se deshace de una vez; soltar en vacío la cancela. El lienzo ya enseñaba el cable elástico desde el origen.
+- **El modelo no gana estado.** No hay hilo paralelo ni metadatos nuevos: los cables siguen derivándose de las redes (P8), y el netlist, el aplanado y la exportación SPICE no cambian.
+
+Pruebas: 9 en `tests/test_circuits_reconectar.py` (mover el extremo frente a fundir, no-op en la misma red/mismo pin, tierra en ambos sentidos, ref/pin inexistentes, y los gestos: arrastre que reconecta, soltar en vacío y la herramienta de cable que funde). Se actualiza el gesto de `tests/test_schematic_editor.py` que antes esperaba `connect_requested` y ahora `reconnect_requested`. Gate en `docs/gates/GATE-CIRCUITS-LAB-CI4-12.md`.
+
+## 2026-10-16 — Circuits CI-4 §7.2 ola 11: los buses (`A[3:0]`)
+
+Cierra uno de los dos límites que dejaba abiertos el cierre de CI-4 (`GATE-CIRCUITS-LAB-CI4-10.md` §3): el **bus** para mixto analógico-digital. En el modelo canónico (P8) la conexión *es* el nombre de red, así que un bus no se declara aparte ni se guarda: se **deduce** de las redes `A[3]`, `A[2]`, … y se comprueba, se pinta y se resalta como un grupo.
+
+- **El bus es un grupo de redes, no un objeto.** `domain/engineering/circuits/buses.py` reconoce los nombres con corchetes (`es_nombre_de_bus`, `descompone`, `miembro`), los agrupa por base y deduce el rango de los índices presentes (`buses_de`): `{A[0], A[2], A[3]}` es el bus `A[3:0]`. La etiqueta (``A[3:0]``), el ancho y los miembros salen de ahí; el netlist, el aplanado y la exportación SPICE **no cambian** (no hay nada que aplanar: cada línea sigue siendo una red normal).
+- **Un hueco se denuncia (`SCHEMATIC_BUS_GAP`).** `revisa_buses` señala las líneas que el grupo anuncia y el circuito no conecta (un bus de 4 con 3): el DRC en vivo del editor las añade como **aviso**, nombrando el bus y las líneas que faltan. El bus no se dibuja como si estuviera completo.
+- **La aplicación lo ve desde el netlist.** `S.buses_de(circuito)` y `S.base_de_bus(red)` componen el dominio con el circuito, sin estado nuevo.
+- **El lienzo lo enseña (§7.2).** Cada línea de un bus se pinta **más gruesa**, con la etiqueta `A[3:0]` y su marca, y al pasar el ratón por una línea se **resalta el bus entero** (no solo esa red), igual que el resaltado de toda la red de la ola 8.
+- **Decisión honesta sobre la etiqueta libre.** Una **etiqueta de red** suelta sobre el lienzo (el otro punto de la misma fila de §7.2) esperaría un hueco donde guardarse —el `Circuit` no tiene metadatos propios—, así que hoy la red ya lleva su nombre en el netlist y la etiqueta editable queda declarada como pendiente. Los buses, en cambio, no necesitan ese hueco.
+
+Pruebas: 15 en `tests/test_circuits_buses.py` (reconocimiento de nombres buenos y malos, agrupación y rango, huecos, hallazgos, DRC limpio y sucio, deducción desde la aplicación, y el pintado con resaltado del bus en la UI). Gate en `docs/gates/GATE-CIRCUITS-LAB-CI4-11.md`.
+
+## 2026-10-16 — Circuits CI-4 §7.7 ola 10: el catálogo de hojas (renombrar y borrar)
+
+Cierra el tercero de los límites que dejaba abiertos el cierre de CI-4 (`GATE-CIRCUITS-LAB-CI4-9.md` §3): la biblioteca de bloques se podía crear, entrar/salir y compartir, pero no **editar como catálogo**. Ahora hay una vista «Biblioteca…» que lista las hojas del circuito (pines y usos) y permite **renombrarlas** y **borrar** las que no usa nadie.
+
+- **Renombrar no deja referencias colgando.** `renombra_hoja` cambia el nombre de la hoja y reescribe los bloques que la instancian **dentro de cualquier hoja** (biblioteca); `renombra_hoja_en_circuito` hace lo mismo con los del circuito de arriba. La jerarquía sigue siendo aplanable y serializable tras el cambio.
+- **Borrar es explícito y seguro.** `borra_hoja` se **niega** (y dice quién la usa) si la hoja está en uso por el circuito o por otra hoja —borrarla dejaría una instancia apuntando al vacío—; las que no usa nadie se van sin más. En la IU, «Borrar» pide confirmación.
+- **El catálogo dice lo que pesa.** `catalogo` / `catalogo_bloques` dan, por hoja, su número de pines y cuántos usos tiene y dónde (`X1`, `X2 en etapa`), que es lo que decide si se puede borrar.
+- **IU como vista.** `ui/biblioteca.py` (`BibliotecaDialog`) recibe las filas ya hechas por el panel y solo anota qué hacer; el panel, que tiene el servicio, aplica el cambio y recarga. Al renombrar, la ruta de entrada/salida se remapea; si la hoja desaparece, se vuelve arriba.
+- **Nada cambia donde no se usa.** La biblioteca del proyecto (ola 9) y el versionado no se tocan: el catálogo edita la biblioteca **del circuito**, como entrar/salir.
+- **De paso, un test rojo que arrastraba la ola 5.** `ui/engineering.py` importaba `BLOCK` directamente del modelo de circuito del dominio, lo que rompía el borde de arquitectura de F15-018 desde CI-4 ola 5 (aquel `-k` no lo alcanzaba). Ahora usa `S.BLOCK` —el reexport de `application/schematic`—, como ya hacía `ui/schematic.py`, y `tests/test_f15_app.py` vuelve a verde.
+
+Pruebas: 11 de dominio (`tests/test_circuits_biblioteca.py`), 6 de UI (`tests/test_circuits_biblioteca_ui.py`) y el borde de arquitectura en `tests/test_f15_app.py`. Gate en `docs/gates/GATE-CIRCUITS-LAB-CI4-10.md`.
+
+## 2026-10-16 — Circuits: arreglo del formato de `Fraction` en el método nodal (Python 3.12)
+
+`metodo_nodal.py` escribía el término de una fuente de corriente con `f"{sale:+}·…"`, donde `sale` es un `Fraction`; Python 3.12 solo admite en `Fraction` los formatos de coma flotante y rechazaba el `+` a secas (`ValueError: Invalid format specifier`). Ahora el signo se pone a mano (`"+"` si es no negativo), con el mismo texto de siempre. Cierra el único test rojo ajeno a los gates (`test_circuits_spice.py::test_signo_i_ida_y_vuelta`); `metodo_mallas.py` no se toca porque allí el factor es un `int` (±1).
+
+## 2026-10-16 — Circuits CI-4 ola 9: biblioteca del proyecto y dos versiones frente a frente
+
+Cierra los dos límites que quedaban abiertos de CI-4 (olas 6–8): la biblioteca de bloques deja de ser solo del circuito, y dos versiones guardadas se pueden comparar **entre sí**, no solo con la actual.
+
+- **Biblioteca compartida del proyecto.** La tabla `project_bloques` (migración 024) guarda las hojas del proyecto. En el panel, **«Compartir»** publica las hojas del circuito (reemplaza por la copia editada) y **«Traer»** copia a este circuito las que aún no tiene **sin** tocar las locales (`compartir_bloques`/`usar_bloques`).
+- **Un circuito puede usar una hoja del proyecto.** Al componer las salidas (§7.9) la biblioteca efectiva es **proyecto ∪ circuito** (gana la del circuito), así que una hoja publicada se resuelve sin copiarla; la BOM aplanada y el `.subckt` salen igual.
+- **Dos versiones frente a frente.** `compare_versions(project, name, a, b)` compara dos netlists guardados con la misma `compara_circuitos`; el diálogo «Versiones…» gana un selector para elegir «la actual» o una versión concreta. El caso de §7.12 (versión → actual) sigue siendo el que sale por defecto.
+- **El versionado sigue siendo del circuito.** Cada versión sigue fotografiando netlist, notas y la biblioteca **del circuito**; la biblioteca del proyecto es un contexto del que se copia, no parte de la foto.
+
+Pruebas: 1 de aplicación (`tests/test_eng_persist.py`), 2 de UI de bloques (`tests/test_circuits_bloques_ui.py`), 4 de UI de versiones (`tests/test_circuit_versions_ui.py`) y el recuento de migraciones (`tests/test_migration.py`). Gate en `docs/gates/GATE-CIRCUITS-LAB-CI4-9.md`.
+
+## 2026-10-16 — Circuits CI-4 A4 ola 8: el cable explícito (cables, uniones y conectividad)
+
+Cierra el límite «el cable explícito (A4) sigue aparcado» que arrastraban las olas 6 y 7: el documento geométrico deja de *implicar* la conexión por el nombre de red y pasa a llevar los **tramos** y las **uniones** explícitos, con la conectividad **deducida de la geometría** y comprobada contra el netlist.
+
+- **El circuito sigue siendo canónico (P8); el cable es su dibujo explícito.** No hay un modelo de hilos paralelo: los cables y las uniones se **derivan** del `Circuit`. Así la comprobación de §6.3c compara lo derivado con lo declarado, y el netlist, el solver y la persistencia no cambian.
+- **Un cruce sin punto no conecta (§6.3b).** `circuits/cableado.py` une solo **extremos** de tramo y **uniones** explícitas: dos cables que se cruzan a media altura no se tocan, y una unión en el cruce sí los une (y entonces, si van a redes distintas, la comprobación lo denuncia). Es la regla hecha código, no un detalle de pintado.
+- **La conectividad se deduce y se comprueba (`SCHEMATIC_NET_MISMATCH`).** `comprueba_conectividad` denuncia los pines de la misma red que no quedan unidos y los de redes distintas que la geometría une, nombrando las dos redes en conflicto.
+- **El esquema `circuits/1` lleva el cableado.** `SchematicDoc.junctions` (nuevo) se serializa **solo cuando existe**, igual que los bloques; el digest de dibujo distingue el cableado, el funcional no. `esquema_con_cables` produce el documento con cables y uniones, y `valida()` rechaza los mal formados.
+- **Resaltado de toda la red (§7.2).** Al pasar el ratón por un pin se encienden todos los pines y el tramo de su red (`_net_hover`); es una lectura, no toca el circuito.
+
+Pruebas: 14 de dominio/aplicación (`tests/test_circuits_cableado.py`) y 2 de UI (`tests/test_circuits_ci4_ui.py`). Gate en `docs/gates/GATE-CIRCUITS-LAB-CI4-8.md`.
+
+## 2026-10-16 — Circuits CI-4 §7.9 ola 7: salidas del circuito (BOM, netlist e informe)
+
+Cierra el límite «salidas §7.9 pendientes» que dejó la ola 6: el circuito se puede **sacar de la aplicación** —lista de materiales, netlist con jerarquía e informe de práctica— listo para copiar o exportar.
+
+- **Tres vistas del mismo circuito, no tres modelos.** La BOM, el netlist y el informe se **derivan** del `Circuit` canónico (P8) y de su biblioteca de hojas; si el circuito cambia, las salidas cambian: no pueden quedar desfasadas.
+- **La lista de materiales agrupa por tipo, valor y unidad.** Dos resistencias de `1 kΩ` son una línea `cantidad=2` con sus referencias ordenadas; un bloque es una línea `X` con el nombre de su hoja. **Aplanar** la BOM sustituye cada bloque por sus piezas reales (hace falta la biblioteca). Se exporta como CSV con escapes.
+- **El netlist conserva la jerarquía.** En lugar de aplanar, escribe el circuito de arriba (que instancia los bloques por nombre) **más** un `.subckt … .ends` por cada hoja alcanzable, incluidas las hojas de las hojas, y cierra con `.end`. Una hoja desconocida se denuncia en vez de emitir un netlist parcial.
+- **El informe de práctica reutiliza `documents/`.** `informe_practica` compone un `Document` del AST (enunciado, componentes, netlist, hipótesis, pasos de transformación de §6.12, resultados, comparación teoría–simulación–medida y notas) y `render_informe` lo pasa a **Markdown**, **HTML** o **LaTeX**. Las secciones sin datos no aparecen; el LaTeX compila a PDF con `pdflatex`.
+- **IU honesta:** el botón «Salidas…» abre `ui/outputs.py` con tres pestañas, «Copiar» y «Exportar…» (filtro por pestaña). El diálogo es una vista: recibe los textos ya hechos del panel y no tiene lógica de dominio ni de E/S.
+
+Pruebas: 13 de dominio (`tests/test_circuits_salidas.py`), 2 de aplicación (`tests/test_eng_persist.py`) y 5 de UI (`tests/test_circuit_outputs_ui.py`). Gate en `docs/gates/GATE-CIRCUITS-LAB-CI4-7.md`.
+
+## 2026-10-16 — Circuits CI-4 §7.12 ola 6: versiones ligeras del circuito
+
+Cierra el límite «sin versionado» que arrastraban las olas 4 y 5: un circuito se puede **fotografiar**, **ver qué cambió** y **volver a una versión**. Es el versionado ligero de §7.12 y, a la vez, la **IU de `compara`**.
+
+- **Una versión es una foto completa, no un delta.** Migración 023 (`circuit_versions`) guarda netlist, notas y biblioteca de hojas con número (`max+1`), etiqueta y fecha. Restaurar reescribe el circuito actual con esa foto; no hay que reproducir una cadena de cambios.
+- **Es ligero.** El número sale de `max+1` y las más antiguas se **podan** (por defecto las 50 últimas: una copia de seguridad, no un control de versiones). Restaurar **no** borra la historia: el número sigue creciendo y se puede volver atrás de la vuelta atrás.
+- **`compara_circuitos` es la parte de dentro de `compara`.** La comparación de dos netlists (altas, bajas, renombrados inequívocos, cambios y notas) se extrae de `compara(a, b)` de bloques y esta la reutiliza: dos versiones de un circuito se comparan con **el mismo criterio** que dos de una hoja.
+- **En el editor.** Botones «Guardar versión» y «Versiones…»; el diálogo (`ui/versions.py`) lista las fotos (n.º, etiqueta, fecha, tamaño), **compara** la elegida con la actual (`compara_circuitos`) y **restaura** la elegida, sin lógica de dominio (recibe las filas y una función `comparar`).
+- **Límites que quedan**: salidas BOM/netlist/informe (§7.9), cable explícito (A4) y (menor) comparar dos versiones entre sí, no solo una con la actual.
+- 6 pruebas de UI (`tests/test_circuit_versions_ui.py`), 3 de persistencia (`tests/test_eng_persist.py`: guardar→comparar→restaurar, poda y la foto conserva la biblioteca) y 2 de dominio (`tests/test_circuits_bloques_edicion.py`, `compara_circuitos`); `test_migration.py` fija 23 migraciones, `test_persistence.py` deja de llevar la cuenta a mano y `test_ux_dialogs.py` gana copia para «Bloque»/«Transformar»/«Versión». Lote de bloques/CI-3/CI-4/lienzo/editor/arquitectura/seguridad/UX-UI/diálogos/persistencia/migración verde (352). Gate `GATE-CIRCUITS-LAB-CI4-6.md`.
+
+## 2026-10-16 — Circuits CI-4 §7.7 ola 5: los bloques en el editor
+
+Cierra el límite «sin UI todavía» que dejó la ola 3 (y el costado de UI de la anidación): los bloques llegan al panel y **persisten**.
+
+- **Gestos.** Botones «Agrupar» (crea la hoja desde la selección y deja el `X` seleccionado), «Desagrupar», «Entrar» (abre la hoja a editar, con breadcrumb `arriba / hoja…`) y «Salir», que se encienden cuando toca. El editor trabaja sobre **«el circuito a la vista»** (la hoja abierta o el de arriba), así que mover, borrar, cablear, girar, alinear, pegar, añadir y editar valor funcionan igual dentro de una hoja, **anidada incluida** (la biblioteca es plana).
+- **Un pin es un puerto.** Un bloque declara su interfaz y es válida aunque dentro ya no cuelgue nada de esa red (pasa al borrar la última pieza de esa red al editar la hoja). Se retira la exigencia de que el nombre del pin esté en `circuito.nets`.
+- **Biblioteca persistente.** Migración 022 (columna `bloques` en `circuits`), `save_circuit(..., bloques=…)`/`load_bloques` en el repositorio y `biblioteca_a_json`/`biblioteca_de_json` en el dominio. El guardado es un **upsert**: un cambio que no menciona la biblioteca no la borra.
+- **Límites que quedan**: versionado ligero e IU de `compara` (§7.12), cable explícito (A4) y salidas BOM/netlist/informe (§7.9).
+- 5 pruebas de UI (`tests/test_circuits_bloques_ui.py`), 1 de persistencia (`tests/test_eng_persist.py`) y 2 de dominio (`tests/test_circuits_bloques_edicion.py`, biblioteca por JSON); `test_circuits_bloques.py` gana 1 (un pin puede quedar desconectado). Lote de bloques/CI-3/CI-4/lienzo/editor/arquitectura/seguridad/UX-UI/migración verde (330). Gate `GATE-CIRCUITS-LAB-CI4-5.md`.
+
+## 2026-10-16 — Circuits CI-4 §7.7 ola 4: el marco de la hoja y los renombrados
+
+Cierra dos límites que dejó escritos la ola 3: `desagrupa` no rehacía la colocación del bloque (rotación/reflejo) y `compara` no casaba renombrados. Sigue siendo **dominio puro**.
+
+- **La hoja guarda su propio marco.** `agrupa` ponía el bloque en el centro de la selección pero la hoja copiaba las coordenadas absolutas, así que el ida y vuelta salía desplazado; ahora la hoja guarda sus piezas **relativas al anclaje** (el anclaje es su origen). `agrupa`→`desagrupa` devuelve cada pieza **a su sitio exacto**, también en posiciones.
+- **`desagrupa` rehace la rotación y el reflejo del bloque.** Los puntos de la hoja se llevan al padre con la transformación `R(rot)∘M(mir)` del bloque (la misma que usa el dibujo de sus pines), y el giro y el espejo de cada pieza se **componen** con los del bloque: sin reflejo en el bloque los giros suman; con reflejo, `M·R = R⁻¹·M` invierte el giro del hijo y los espejos se combinan (dos iguales se cancelan, «h» con «v» es media vuelta).
+- **`compara` reconoce renombrados inequívocos.** Una baja y un alta con la misma firma (tipo, valor, pines y parámetros) que son la única de su firma en cada lado se dicen «renombrado»; si hay ambigüedad, se cuentan como baja y alta, que es lo honesto. Se documenta como inferencia: `compara` no exige identidad estable.
+- **Límites que quedan** (olas siguientes): sin UI de bloques (gestos y persistencia de la biblioteca), sin versionado ligero (§7.12) y sin entrar a editar hojas anidadas.
+- 7 pruebas nuevas (`tests/test_circuits_bloques_edicion.py`, 29); `test_circuits_bloques.py` (25), `test_circuits_ci4*.py`, `test_canvas_contract.py`, `test_schematic_editor.py`, `test_circuits_ci3*.py`, `test_ux_engineering.py`, `test_ui_engineering.py`, `test_architecture.py` y `test_eng_security.py` verdes (304 en el lote). Gate `GATE-CIRCUITS-LAB-CI4-4.md`.
+
+## 2026-10-16 — Circuits CI-4 §7.7 ola 3: crear un bloque desde la selección y salir
+
+La mitad de datos que faltaba en la edición de bloques: ya se colocaba y se aplanaba un bloque, pero no había forma de **crear** la jerarquía desde un dibujo. `circuits/bloques.py` gana `redes_frontera`, `agrupa`, `desagrupa` y `compara`. Es **dominio puro**: sin Qt, sin persistencia y sin gestos (eso es la ola de UI que sigue).
+
+- **`agrupa(circuito, refs, nombre)`**: mueve la selección a una `SubSheet` y deja un `X<n>` en su lugar, anclado en el centro de la selección. La interfaz son las **redes de frontera** (las que la selección comparte con el resto: si se dejan dentro, el circuito se corta); cada pin **conserva el nombre de su red** (`{n: n}`), así el aplanado vuelve a fundirlos sin renombrados. `redes_frontera` es el criterio exacto y mínimo.
+- **Sin frontera, error explicado**: una selección aislada (o el circuito entero) no tendría pines y un bloque sin pines no existe, así que se denuncia en vez de crear algo inválido.
+- **Lados de los pines**: por geometría —la posición media de los pines *de fuera* de cada red frente al centro de la selección decide si el pin va a la izquierda o a la derecha—; sin posiciones, se reparten por la mitad de forma determinista. A mano con `pines=[(red, lado), …]`, que debe cubrir **toda** la frontera (sobra o falta se rechaza).
+- **`desagrupa(circuito, ref, hoja)`**: la inversa (un nivel). Funde los pines de la interfaz con la red del padre que alimentaba al bloque, prefija lo interior (`X1_n3`) y da refs frescas. Ida y vuelta: `aplanar(agrupa(...))` reconstruye el netlist de partida cuando no hay red interior; con interior, conserva la conectividad prefijada.
+- **`compara(a, b)`**: lista en lenguaje llano qué cambia entre dos versiones de una hoja (altas/bajas/movimientos de pines y altas/bajas/cambios de componente), en orden estable. No juzga cuál es mejor; un renombrado de refs sale como altas y bajas (honesto sobre lo que el netlist puede saber).
+- **Límites dichos**: `desagrupa` no rehace la rotación ni el reflejo del bloque (solo desplaza por el anclaje); «dos versiones» son dos `SubSheet` que el que llama tenga a mano (el versionado ligero de §7.12 es de otra ola); y no hay UI todavía (ni «Agrupar» en la paleta ni persistencia de la biblioteca de hojas).
+- 22 pruebas nuevas (`tests/test_circuits_bloques_edicion.py`); `test_circuits_bloques.py` (25), `test_circuits_ci4*.py`, `test_canvas_contract.py`, `test_schematic_editor.py`, `test_circuits_ci3*.py`, `test_ux_engineering.py`, `test_ui_engineering.py`, `test_architecture.py` y `test_eng_security.py` verdes (297 en el lote). Gate `GATE-CIRCUITS-LAB-CI4-3.md`.
+
+## 2026-10-15 — Circuits CI-3 ola 3: pulido del dibujo dinámico (los seis límites)
+
+Tercera ola de CI-3: se cierran los seis límites que la ola 2 dejó escritos, más un defecto que apareció por el camino. **Morphing**: entre dos pasos el elemento sustituido se funde y el nuevo aparece con halo, unidos por un conector punteado con la regla (`SchematicView.start_morph`, curva `smoothstep`). **Duración y curva por paso**: cada `Paso` trae `duracion_ms`/`easing` y la reproducción usa el ritmo del propio paso. **Reglas finas TR-xx**: cada `Sustitucion` lleva su identificador de §6.5/§6.6 (`TR-DC-*`, `TR-SS-*`, `TR-PW-*`…), no solo la familia del modo. **Modos tutor/examen**: el tutor pregunta la sustitución (`dibujo.pregunta`) antes de revelarla; el examen muestra solo el resultado con la lista plegada. **Capas L3/L4/L7/L8/L9/L11** con datos reales del paso (tensiones/potencias resolviendo el estado DC, región e hipótesis del diodo, puertos, convenio fasorial). **Fantasmas/lo nuevo en su hueco**: `Sustitucion.destinos` permite recolocar lo nuevo en la posición del elemento sustituido.
+
+- **Hallazgo extra, arreglado**: en pequeña señal y transitorio/conmutación el testigo fotografiaba solo lo ya procesado, así que un paso intermedio podía dibujar un circuito al que le faltaban ramas; ahora parte del circuito completo y sustituye en su sitio, y cada paso es un estado entero.
+- L10 (Ruido, modo M11) y L12 (Anotaciones, §7) quedan **declaradas y documentadas**, sin casillas que no hagan nada: carecen de fuente de datos todavía.
+- **Port sobre el núcleo de lienzo**: como la ola 2, la UI va reimplementada sobre `ui/canvas/`; el morph, las capas y la recolocación viven en la `SchematicView` cliente (solo lectura para la vista «Transformar»).
+- 20 pruebas nuevas (`tests/test_circuits_ci3_ui_ola3.py`, dominio + UI sobre el panel real); `test_circuits_ci3.py` (30), `test_circuits_ci3_ui.py` (24), CI-4, `test_schematic_editor.py`, `test_ux_engineering.py`, `test_ui_engineering.py` y `test_architecture.py` verdes. Gate `GATE-CIRCUITS-LAB-CI3-3.md`.
+
+## 2026-10-15 — Circuits CI-3 ola 2: dibujo dinámico paso a paso (UI)
+
+Segunda ola de CI-3: los estados intermedios de la transformación, en el dominio, y su recorrido sobre `ui/schematic.py`, ahora como cliente del núcleo de lienzo compartido (`ui/canvas/`). El dominio gana `dibujo.pasos()`: la misma transformación como secuencia de estados COMPLETOS (paso 0 original; cada paso aplica una sustitución, con título, regla, motivo y refs resaltadas) que se cierra en el resultado certificado por el motor. La UI gana la vista «Transformar» (`TransformPage`): Anterior/Siguiente, deslizador, Reproducir/pausa con velocidad y flechas del teclado, panel «qué cambió», capas (L0/L1/L2/L5/L6), leyenda y descripción textual por paso.
+
+- El paso a paso es testigo, no un segundo motor: un `_Colector` fotografía el circuito que el propio modo va construyendo; si el último paso no coincide con `transformacion().circuito` (`to_storage`), se denuncia. Modos sin cambio de topología (fasores, dos puertos) cierran con un paso «Resultado» que transporta sus datos.
+- Resaltado sin depender del color: lo que desaparece se dibuja en tenue y discontinuo (fantasma, L6); cada paso trae su descripción textual. Movimiento reducido (`ACORE_REDUCED_MOTION`) desactiva Reproducir sin quitar la navegación.
+- Sobre el núcleo de lienzo: la vista «Transformar» reutiliza `SchematicView` con `read_only` (dibuja estados, no edita), capas conmutables (`set_layers`) y resaltado/fantasmas (`set_highlight`); un nombre de capa desconocido se ignora. La vista se apila y se refresca desde `EngineeringPanel` (vista «Transformar», `_current_circuit` = el circuito congelado que se edita).
+- 24 pruebas nuevas (`tests/test_circuits_ci3_ui.py`, dominio + UI sobre el panel real); `test_circuits_ci3.py` (30), CI-4, `test_schematic_editor.py`, `test_ux_engineering.py` y `test_architecture.py` siguen verdes. Gate `GATE-CIRCUITS-LAB-CI3-2.md`. Límites: sin morphing; L3/L4/L7/L8–L12 y modos tutor/examen pendientes.
+
 ## 2026-10-17 — Circuits: tres errores de cálculo (portados de la auditoría de la rama de circuitos)
 
 - **DC, fuente de corriente con «+» a tierra y una sola R**: el método serie-paralelo daba `V(n) = 4 V` en vez de `−2 V`; el segundo camino lo rechazaba y un circuito válido acababa en error.

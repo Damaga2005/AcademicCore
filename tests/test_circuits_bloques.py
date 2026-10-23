@@ -133,10 +133,17 @@ def test_la_subhoja_valida_su_interfaz():
         SubSheet("d", (("a", "l"), ("a", "r")), c)
     with pytest.raises(EntradaInvalida, match="lado"):
         SubSheet("d", (("a", "arriba"),), c)
-    with pytest.raises(EntradaInvalida, match="no existen"):
-        SubSheet("d", (("no_esta", "l"),), c)
     with pytest.raises(EntradaInvalida, match="necesita pines"):
         SubSheet("d", (), c)
+
+
+def test_un_pin_puede_quedar_desconectado_dentro_de_la_hoja():
+    # Un pin es un puerto: sigue siendo válido aunque nada cuelgue de su red
+    # (pasa al borrar la última pieza de esa red al editar la hoja).
+    c = Circuit("d")
+    c.add(comp("R1", "R", "1 kohm", {"1": "a", "2": "b"}))
+    hoja = SubSheet("d", (("a", "l"), ("suelto", "r")), c)
+    assert hoja.interfaz == ("a", "suelto")
 
 
 def test_el_subckt_lleva_interfaz_y_cuerpo():

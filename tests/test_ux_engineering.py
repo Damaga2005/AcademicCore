@@ -184,6 +184,112 @@ def test_netlist_view_toggle(qtbot, tmp_path):
     assert panel.view_stack.currentWidget() is panel.components_table
 
 
+def test_laplace_view_shows_what_the_service_returns(qtbot, tmp_path, monkeypatch):
+    """§4.8: V(s), los polos y x(t) del nudo, tal como los da el servicio."""
+    from academic_core.ui import engineering
+    core, panel = _eng(qtbot, tmp_path)
+    _with_circuit(core, panel)
+    monkeypatch.setattr(engineering, "prompt_form", lambda *a, **k: {
+        "nodo": "out", "previo": "no", "condiciones": ""})
+    panel._laplace()
+    r = core.engineering.respuesta_laplace("Demo", "Divisor", "out")
+    rows = dict(panel.en_s.rows)
+    assert rows["V(out, s) y x(t)"] == r.vs_texto == "(10/3)/s"
+    assert rows["Polos"] == r.polos == "s"
+    assert rows["x(t)"] == r.xt_texto == "10/3"
+    assert rows["x(0⁺) y x(∞)"] == "10/3 y 10/3"
+    assert "verificado" in rows["Sello"]
+    assert [k for k, _v in panel.en_s.rows][:2] == ["V(out, s) y x(t)", "Polos"]
+    assert not panel.en_s.isHidden() and panel.pill.text() == "ÉXITO"
+
+
+def test_laplace_conditions_come_from_the_form_as_fractions():
+    from fractions import Fraction
+
+    from academic_core.ui.engineering import EngineeringPanel as P
+    assert P._condiciones("C1=5; L1=3", previo=False) == {"C1": Fraction(5), "L1": Fraction(3)}
+    assert P._condiciones("", previo=False) == {}         # vacío = reposo
+    assert P._condiciones("C1=5", previo=True) is None    # del régimen permanente: lo mide el servicio
+
+
+def test_hs_view_shows_the_symbolic_gain(qtbot, tmp_path, monkeypatch):
+    """§4.12: H(s) de un divisor, en símbolos, con su reducción y su contraste."""
+    from academic_core.ui import engineering
+    core, panel = _eng(qtbot, tmp_path)
+    _with_circuit(core, panel)
+    monkeypatch.setattr(engineering, "prompt_form", lambda *a, **k: {
+        "entrada": "in", "salida": "out", "comun": "0"})
+    panel._transferencia()
+    sim = core.engineering.funcion_transferencia("Demo", "Divisor", "in", "out", "0")
+    rows = dict(panel.en_s.rows)
+    assert rows["H(s): in → out"] == sim.texto == "R2/(R1+R2)"
+    assert "Reducción" in rows and "Contraste (motor exacto)" in rows
+    assert not panel.en_s.isHidden() and panel.pill.text() == "ÉXITO"
+
+
+def test_jw_view_shows_the_magnitude_and_contrast(qtbot, tmp_path, monkeypatch):
+    """§4.12: H(s) en s = jω, contrastada con el motor de CA (magnitud y fase)."""
+    from academic_core.ui import engineering
+    core, panel = _eng(qtbot, tmp_path)
+    _with_circuit(core, panel)
+    monkeypatch.setattr(engineering, "prompt_form", lambda *a, **k: {
+        "entrada": "in", "salida": "out", "comun": "0", "frecuencia": "1 kHz"})
+    panel._contraste_frecuencia()
+    r = core.engineering.contraste_frecuencia("Demo", "Divisor", "in", "out", "0", "1 kHz")
+    rows = dict(panel.en_s.rows)
+    assert r.estado == "SOLVED"
+    assert rows["H(jω): in → out @ 1 kHz"] == r.texto
+    assert rows["|H(jω)|∠φ"] == r.valor and "∠" in r.valor
+    assert "Contraste (motor de CA)" in rows
+    assert not panel.en_s.isHidden() and panel.pill.text() == "ÉXITO"
+
+
+def test_barrido_view_lists_the_points(qtbot, tmp_path, monkeypatch):
+    """§4.12 (ola 15): el barrido de |H(jω)|∠φ sobre el grid, punto a punto."""
+    from academic_core.ui import engineering
+    core, panel = _eng(qtbot, tmp_path)
+    _with_circuit(core, panel)
+    monkeypatch.setattr(engineering, "prompt_form", lambda *a, **k: {
+        "entrada": "in", "salida": "out", "comun": "0",
+        "desde": "1 Hz", "por_decada": "10", "decadas": "3"})
+    panel._barrido_frecuencia()
+    r = core.engineering.barrido_frecuencia("Demo", "Divisor", "in", "out", "0",
+                                            "1 Hz", "10", "3")
+    rows = dict(panel.en_s.rows)
+    assert r.ok and len(r.puntos) == 31
+    head = f"Barrido: in → out | H(s) = {r.h_texto}"
+    assert rows[head] == "31 puntos"
+    assert rows["1 Hz"] == r.puntos[0][1] and rows["1000 Hz"] == r.puntos[-1][1]
+    assert rows["Contraste (motor de CA)"] == r.comprobacion
+    assert not panel.en_s.isHidden() and panel.pill.text() == "ÉXITO"
+
+
+def test_the_s_view_is_cleared_when_the_circuit_changes(qtbot, tmp_path, monkeypatch):
+    from academic_core.ui import engineering
+    core, panel = _eng(qtbot, tmp_path)
+    _with_circuit(core, panel)
+    monkeypatch.setattr(engineering, "prompt_form", lambda *a, **k: {
+        "nodo": "out", "previo": "no", "condiciones": ""})
+    panel._laplace()
+    assert not panel.en_s.isHidden()
+    panel._refresh_detail()
+    assert panel.en_s.isHidden()  # no stale result on the new circuit
+
+
+def test_laplace_error_goes_through_the_single_converter(qtbot, tmp_path, monkeypatch):
+    from academic_core.ui import engineering
+    core, panel = _eng(qtbot, tmp_path)
+    _with_circuit(core, panel)
+    shown = []
+    monkeypatch.setattr(engineering, "prompt_form", lambda *a, **k: {
+        "nodo": "out", "previo": "no", "condiciones": "C1=no-numero"})
+    monkeypatch.setattr(engineering, "show_ui_error",
+                        lambda parent, exc, title="Error": shown.append(title) or type(
+                            "U", (), {"error_code": "E-TEST"})())
+    panel._laplace()
+    assert shown == ["Laplace"] and panel.pill.text() == "ERROR E-TEST"
+
+
 def test_calculation_lands_in_results_not_a_popup(qtbot, tmp_path, monkeypatch):
     from academic_core.ui import engineering
     core, panel = _eng(qtbot, tmp_path)

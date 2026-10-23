@@ -326,6 +326,57 @@ def type_b_triangular(half_width: Decimal | float | int | str) -> tuple[Decimal,
     return a / sqrt_6, float("inf")
 
 
+def type_b_ushape(half_width: Decimal | float | int | str) -> tuple[Decimal, float]:
+    """Type B evaluation for a U-shaped (inverse uniform) distribution over [-a, +a]: u = a / sqrt(2).
+
+    The U-shape is the *inverse* of the uniform, so for the same half-width its
+    standard uncertainty is larger than the rectangular one (GUM JCGM 100:2008,
+    Annex E).  This is the "en U" distribution of the course.
+    """
+    a = Decimal(str(half_width))
+    if a < 0:
+        raise ValueError(f"Half-width must be non-negative, got {a}")
+    sqrt_2 = Decimal(str(math.sqrt(2.0)))
+    return a / sqrt_2, float("inf")
+
+
+def type_b_resolution(resolution: Decimal | float | int | str) -> tuple[Decimal, float]:
+    """Type B evaluation for the instrument resolution: a = res/2 (rectangular).
+
+    An instrument that rounds to the resolution step has a uniform error in
+    [-res/2, +res/2], so u = (res/2)/sqrt(3).
+    """
+    res = Decimal(str(resolution))
+    if res < 0:
+        raise ValueError(f"Resolution must be non-negative, got {res}")
+    return type_b_rectangular(res / Decimal(2))
+
+
+def type_b_accuracy(
+    reading: Decimal | float | int | str,
+    percent_reading: Decimal | float | int | str = Decimal("0"),
+    percent_full_scale: Decimal | float | int | str = Decimal("0"),
+    full_scale: Decimal | float | int | str | None = None,
+) -> tuple[Decimal, float]:
+    """Type B evaluation for the instrument accuracy «± (% lectura + % fondo de escala)».
+
+    The half-width is ``a = (% lectura·|lectura| + % fondo·fondo de escala)/100``
+    and the distribution is rectangular, so u = a/sqrt(3).  The full-scale
+    value is only needed when the accuracy has a full-scale term.
+    """
+    lectura = Decimal(str(reading))
+    pct_lectura = Decimal(str(percent_reading))
+    pct_fondo = Decimal(str(percent_full_scale))
+    if pct_lectura < 0 or pct_fondo < 0:
+        raise ValueError("accuracy percentages must be non-negative")
+    if pct_fondo != 0 and full_scale is None:
+        raise ValueError("accuracy on the full scale needs the full-scale value")
+    a = pct_lectura * abs(lectura) / Decimal(100)
+    if pct_fondo != 0:
+        a += pct_fondo * abs(Decimal(str(full_scale))) / Decimal(100)
+    return type_b_rectangular(a)
+
+
 def type_b_normal(
     expanded_uncertainty: Decimal | float | int | str,
     k: Decimal | float | int | str = 2,
@@ -358,6 +409,7 @@ class UncertaintyDistribution(str, Enum):
     NORMAL = "normal"
     RECTANGULAR = "rectangular"
     TRIANGULAR = "triangular"
+    USHAPE = "ushape"
     STUDENT_T = "student_t"
     EXPLICIT = "explicit"
 
@@ -373,7 +425,7 @@ class InputQuantity:
     unit: str = ""
     standard_uncertainty: Decimal = Decimal("0")
     uncertainty_type: str = "B"  # "A" | "B"
-    distribution: str = "explicit"  # "normal" | "rectangular" | "triangular" | "student_t" | "explicit"
+    distribution: str = "explicit"  # "normal" | "rectangular" | "triangular" | "ushape" | "student_t" | "explicit"
     degrees_of_freedom: float = float("inf")
     description: str = ""
     source: str = ""
@@ -393,8 +445,11 @@ class InputQuantity:
             raise ValueError(f"uncertainty_type must be 'A' or 'B', got {ut!r}")
 
         dist = str(self.distribution).strip().lower()
-        if dist not in ("normal", "rectangular", "triangular", "student_t", "explicit"):
-            raise ValueError(f"distribution must be one of normal/rectangular/triangular/student_t/explicit, got {dist!r}")
+        if dist not in ("normal", "rectangular", "triangular", "ushape", "student_t", "explicit"):
+            raise ValueError(
+                "distribution must be one of normal/rectangular/triangular/ushape/student_t/explicit, "
+                f"got {dist!r}"
+            )
 
         dof = float(self.degrees_of_freedom) if self.degrees_of_freedom is not None else float("inf")
         if not math.isinf(dof) and dof <= 0:
@@ -480,6 +535,96 @@ class InputQuantity:
             degrees_of_freedom=nu,
             description=description,
             source=source or f"Triangular bounds +- {half_width}",
+        )
+
+    @classmethod
+    def from_ushape(
+        cls,
+        name: str,
+        nominal: Decimal | float | int | str = Decimal("0"),
+        half_width: Decimal | float | int | str = Decimal("0"),
+        unit: str = "",
+        description: str = "",
+        source: str = "",
+        nominal_value: Decimal | float | int | str | None = None,
+    ) -> InputQuantity:
+        """Construct a Type B InputQuantity with U-shaped distribution (u = a / sqrt(2))."""
+        nom = nominal_value if nominal_value is not None else nominal
+        u, nu = type_b_ushape(half_width)
+        return cls(
+            name=name,
+            nominal_value=Decimal(str(nom)),
+            unit=unit,
+            standard_uncertainty=u,
+            uncertainty_type="B",
+            distribution="ushape",
+            degrees_of_freedom=nu,
+            description=description,
+            source=source or f"U-shaped bounds +- {half_width}",
+        )
+
+    @classmethod
+    def from_resolution(
+        cls,
+        name: str,
+        resolution: Decimal | float | int | str = Decimal("0"),
+        nominal: Decimal | float | int | str = Decimal("0"),
+        unit: str = "",
+        description: str = "",
+        source: str = "",
+        nominal_value: Decimal | float | int | str | None = None,
+    ) -> InputQuantity:
+        """Construct a Type B InputQuantity from the instrument resolution (a = res/2)."""
+        nom = nominal_value if nominal_value is not None else nominal
+        u, nu = type_b_resolution(resolution)
+        return cls(
+            name=name,
+            nominal_value=Decimal(str(nom)),
+            unit=unit,
+            standard_uncertainty=u,
+            uncertainty_type="B",
+            distribution="rectangular",
+            degrees_of_freedom=nu,
+            description=description,
+            source=source or f"Instrument resolution {resolution} (a = res/2)",
+        )
+
+    @classmethod
+    def from_accuracy(
+        cls,
+        name: str,
+        reading: Decimal | float | int | str = Decimal("0"),
+        percent_reading: Decimal | float | int | str = Decimal("0"),
+        percent_full_scale: Decimal | float | int | str = Decimal("0"),
+        full_scale: Decimal | float | int | str | None = None,
+        nominal: Decimal | float | int | str = Decimal("0"),
+        unit: str = "",
+        description: str = "",
+        source: str = "",
+        nominal_value: Decimal | float | int | str | None = None,
+    ) -> InputQuantity:
+        """Construct a Type B InputQuantity from the instrument accuracy.
+
+        The accuracy is «± (% lectura + % fondo de escala)»; the nominal value
+        defaults to the reading.
+        """
+        nom = nominal_value if nominal_value is not None else nominal
+        u, nu = type_b_accuracy(
+            reading, percent_reading=percent_reading,
+            percent_full_scale=percent_full_scale, full_scale=full_scale,
+        )
+        return cls(
+            name=name,
+            nominal_value=Decimal(str(nom)),
+            unit=unit,
+            standard_uncertainty=u,
+            uncertainty_type="B",
+            distribution="rectangular",
+            degrees_of_freedom=nu,
+            description=description,
+            source=source or (
+                f"Instrument accuracy ±({percent_reading}% lectura + {percent_full_scale}% fondo)"
+            ),
         )
 
     @classmethod

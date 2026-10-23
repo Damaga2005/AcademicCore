@@ -69,5 +69,6 @@ def test_migrations_are_incremental_and_rerunnable(tmp_path):
     # Second open on the same file must be a no-op, never a giant re-migration.
     Database(path).connect().close()
     import sqlite3
+    from academic_core.infrastructure.database import _MIGRATIONS
     vers = sqlite3.connect(path).execute("SELECT version FROM schema_version ORDER BY version").fetchall()
-    assert [v[0] for v in vers] == [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21]  # 021 F13
+    assert [v[0] for v in vers] == list(range(1, len(_MIGRATIONS) + 1))

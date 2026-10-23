@@ -844,28 +844,27 @@ def _raiz_de_monomio(r, MI, P):
         N, D = MI._nd(MI._canon(r))
     except Exception:  # noqa: BLE001
         return None
-    if True:
-        def raiz_monomio(p):
-            if len(p) != 1:
-                return None
-            (m, c), = p.items()
-            if c <= 0 or any(k % 2 for _, k in m):
-                return None
-            num = c.numerator
-            den = c.denominator
-            import math
-            rn, rd = math.isqrt(num), math.isqrt(den)
-            coef = MI.leer(Fraction(rn, rd)) if rn * rn == num and rd * rd == den else \
-                mx.Root(2, MI.leer(c))
-            out = coef
-            for v, k in m:
-                out = mx.Mul(out, mx.Pow(mx.parse(P.atom_text(v)) if P.is_atom(v) else mx.Sym(v),
-                                         mx.Num(Fraction(k // 2))))
-            return out
-        rn_, rd_ = raiz_monomio(N), raiz_monomio(D)
-        if rn_ is not None and rd_ is not None:
-            return mx.Div(rn_, rd_)
-        return None
+    def raiz_monomio(p):
+        if len(p) != 1:
+            return None
+        (m, c), = p.items()
+        if c <= 0 or any(k % 2 for _, k in m):
+            return None
+        num = c.numerator
+        den = c.denominator
+        import math
+        rn, rd = math.isqrt(num), math.isqrt(den)
+        coef = MI.leer(Fraction(rn, rd)) if rn * rn == num and rd * rd == den else \
+            mx.Root(2, MI.leer(c))
+        out = coef
+        for v, k in m:
+            out = mx.Mul(out, mx.Pow(mx.parse(P.atom_text(v)) if P.is_atom(v) else mx.Sym(v),
+                                     mx.Num(Fraction(k // 2))))
+        return out
+    rn_, rd_ = raiz_monomio(N), raiz_monomio(D)
+    if rn_ is not None and rd_ is not None:
+        return mx.Div(rn_, rd_)
+    return None
 
 
 # ---------------------------------------------------------------------------

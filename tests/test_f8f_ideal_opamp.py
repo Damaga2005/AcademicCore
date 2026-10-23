@@ -866,13 +866,13 @@ NG = _ng_backend()
 
 
 def _ng_version():
+    """The banner of the ngspice the backend detected (it used to run a fixed Windows path)."""
     import subprocess
 
-    out = subprocess.run(
-        ["C:\\Users\\dmart\\Documents\\ngspice-47_64\\Spice64\\bin\\ngspice_con.exe",
-         "--version"], capture_output=True, text=True, timeout=60)
+    exe = NG.detect().executable_path
+    out = subprocess.run([exe, "--version"], capture_output=True, text=True, timeout=60)
     lines = (out.stdout + out.stderr).splitlines()
-    return next((ln for ln in lines if "ngspice-47" in ln), "unknown")
+    return next((ln for ln in lines if "ngspice-" in ln), "unknown")
 
 
 def _ng_op(deck):
@@ -885,7 +885,8 @@ def _ng_op(deck):
 def test_ngspice_version_recorded():
     if NG is None:
         pytest.skip("ngspice 47 verified backend unavailable")
-    assert "ngspice-47" in _ng_version()
+    # the version the backend records is the one the binary reports
+    assert f"ngspice-{NG.detect().version}" in _ng_version()
 
 
 def test_ngspice_emacro_oracle_follower_dc():
