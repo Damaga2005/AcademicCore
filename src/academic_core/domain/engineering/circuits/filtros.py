@@ -53,6 +53,7 @@ from academic_core.domain.engineering.circuits.filtros_aprox import (
     prototipo,
 )
 from academic_core.domain.engineering.circuits.filtros_topologias import (
+    TECNOLOGIAS,
     Etapa,
     OpAmpReal,
     componentes_netlist,
@@ -75,7 +76,9 @@ from academic_core.domain.engineering.math.decimal_complex import DecimalComplex
 from academic_core.domain.engineering.math.logarithm import decimal_log10
 from academic_core.domain.engineering.math.trig import (
     decimal_atan2,
+    decimal_cos,
     decimal_pi,
+    decimal_sin,
     decimal_sqrt,
     make_context,
 )
@@ -479,7 +482,7 @@ def _circuito(etapas: tuple, nombre: str, opamp: OpAmpReal | None = None):
     circuito = Circuit(nombre)
     circuito.add(Component("V1", "V", Quantity(_UNO, parse_unit("V")),
                            {"+": "in", "-": "0"}))
-    cuenta: dict = {}
+    cuenta: dict = {"V": 1}
     entrada = "in"
     for i, etapa in enumerate(etapas, start=1):
         salida = "out" if i == len(etapas) else f"s{i}"
@@ -550,6 +553,33 @@ def _h_mna(circuito, frecuencias: tuple) -> list:
     return salida
 
 
+def _h_etapas_s(etapas: tuple, opamp: OpAmpReal | None,
+                frecuencias: tuple) -> list:
+    """`∏ V(out)/V(in)` de las etapas, cada una por el MNA en `s` (`jω`).
+
+    Vale para la cascada porque cada etapa sale por una fuente ideal (op-amp
+    `O` o la `E` del macromodelo): la etapa siguiente no la carga.
+    """
+    from academic_core.domain.engineering.circuits.filtros_mna_s import MnaS
+    productos = [DecimalComplex(_UNO, _CERO)] * len(frecuencias)
+    motivos = [""] * len(frecuencias)
+    for etapa in etapas:
+        try:
+            mna = MnaS(circuito_etapa(etapa, opamp))
+        except EntradaInvalida as exc:
+            return [(None, f"MNA en s: {exc}")] * len(frecuencias)
+        for i, f in enumerate(frecuencias):
+            if productos[i] is None:
+                continue
+            try:
+                x = mna.resuelve(DecimalComplex(_CERO, _w(f)), {"V1": _UNO})
+                productos[i] = productos[i] * x["out"]
+            except EntradaInvalida as exc:
+                productos[i] = None
+                motivos[i] = f"MNA en s: {exc}"
+    return list(zip(productos, motivos))
+
+
 def contrasta_mna(circuito, tf: TransferFunctionTF, frecuencias: tuple,
                   factor: Decimal = _UNO) -> tuple:
     """Compara `factor·H_MNA(jω)` con `H(jω)` en cada frecuencia (Hz).
@@ -578,6 +608,43 @@ def contrasta_mna(circuito, tf: TransferFunctionTF, frecuencias: tuple,
         error = (mna - diseno).modulus() / referencia
         puntos.append(PuntoMna(f, diseno, mna, error))
     return tuple(puntos)
+
+
+def _polos_tf(tf: TransferFunctionTF) -> tuple:
+    """Raíces del denominador de una sección (orden 1 o 2), en forma cerrada."""
+    den = tf.den.coeffs
+    if len(den) == 2:
+        return (DecimalComplex(-den[1] / den[0], _CERO),)
+    a2, a1, a0 = den
+    return _raices_cuadratica(DecimalComplex(-a1 / a2, _CERO), a0 / a2)
+
+
+def frecuencias_naturales(etapa: Etapa, opamp: OpAmpReal | None = None):
+    """Frecuencias naturales del circuito de una etapa (MNA en `s`).
+
+    Devuelve `(polos, motivo)`; `polos` es `None` si el cálculo no se pudo
+    hacer, con el motivo (falla cerrado).
+    """
+    from academic_core.domain.engineering.circuits.filtros_mna_s import MnaS
+    try:
+        return MnaS(circuito_etapa(etapa, opamp)).polos(_w(etapa.f0)), ""
+    except EntradaInvalida as exc:
+        return None, str(exc)
+
+
+def _compara_naturales(etapa: Etapa, naturales) -> tuple:
+    """`(coincide, error, en_origen)`: los polos de diseño frente a los del
+    circuito; los del origen se cuentan aparte (nudo flotante en continua)."""
+    if naturales is None:
+        return False, None, 0
+    en_origen = sum(1 for p in naturales if p.modulus() == 0)
+    resto = [p for p in naturales if p.modulus() != 0]
+    disenados = _polos_tf(etapa.tf)
+    if len(resto) != len(disenados):
+        return False, None, en_origen
+    escala = max(p.modulus() for p in disenados)
+    error = max(min((p - q).modulus() for q in resto) for p in disenados)
+    return error <= Decimal("1e-20") * escala, error / escala, en_origen
 
 
 # ---------------------------------------------------------------------------
@@ -706,6 +773,205 @@ def _metricas_escalon(tf: TransferFunctionTF, f_min: Decimal) -> MetricasEscalon
     return MetricasEscalon(final, sobre, subida, asentamiento, pico)
 
 
+def predistorsiona(f: Decimal, fclk: Decimal) -> Decimal:
+    """`f' = (fclk/π)·tan(π·f/fclk)`: la frecuencia analógica que la bilineal
+    `s = 2·fclk·(z−1)/(z+1)` lleva a `f` (ola 22)."""
+    ang = decimal_pi() * f / fclk
+    return fclk / decimal_pi() * decimal_sin(ang) / decimal_cos(ang)
+
+
+def _analiza_sc(etapas, fclk, tf, ajuste_con_signo, r, bordes_paso,
+                bordes_rechazo, paso, rechazo, limite_paso: Decimal,
+                as_db: Decimal, modo: str) -> dict:
+    """Respuesta exacta del filtro conmutado (`filtros_sc`) y sus filas.
+
+    Bordes y bandas son los **pedidos** (sin predistorsionar). En modo
+    `bilineal` la referencia es `H(z) = H_a(s(z))`, que en `z = e^{jωT}`
+    vale `H_a(j·2π·f')` con `f'` la frecuencia predistorsionada; en modo
+    `equivalente`, la propia `H_a(jω)` (el error del reloj se ve tal cual).
+    """
+    from academic_core.domain.engineering.circuits.filtros_sc import (
+        estabilidad_sc, red_de_etapas, respuesta_sc,
+    )
+    filas = [_fila("SC · fclk", fclk, "Hz", "reloj (dato)"),
+             _fila("SC · diseño", modo, "",
+                   "bilineal predistorsionada (exacto en z)" if modo == "bilineal"
+                   else "R = 1/(fclk·C) sobre el diseño continuo (sin predistorsión)")]
+    verificacion = []
+    nyquist = fclk / Decimal(2)
+    try:
+        red = red_de_etapas(etapas)
+    except EntradaInvalida as exc:
+        verificacion.append(("el circuito conmutado se puede analizar", False, str(exc)))
+        return {"filas": filas, "verificacion": verificacion, "ajuste": None}
+    capacidades = [c for _a, _b, c in red.condensadores]
+    if red.retardo:
+        filas.append(_fila("SC · retardo entre etapas", red.retardo, "periodos",
+                           "muestreo y retención ideal entre secciones (z⁻¹ cada "
+                           "uno): no cambia el módulo"))
+    filas.append(_fila("SC · dispersión de capacidades",
+                       max(capacidades) / min(capacidades), "",
+                       "C mayor / C menor (lo que cuesta en área)"))
+
+    def recorta(intervalos):
+        salida = []
+        for bajo, alto in intervalos:
+            alto = min(alto, nyquist * Decimal("0.999"))
+            if alto > bajo:
+                salida.append((bajo, alto))
+        return salida
+
+    paso_sc, rechazo_sc = recorta(paso), recorta(rechazo)
+    puntos_paso = [f for b, a in paso_sc for f in _geomspace(b, a, 20)]
+    puntos_rech = [f for b, a in rechazo_sc for f in _geomspace(b, a, 20)]
+    if r == "paso_todo":
+        base = bordes_paso[0] if bordes_paso else etapas[0].f0
+        puntos_paso = list(_geomspace(base / 10, min(base * 10, nyquist * Decimal("0.999")),
+                                      20))
+    bordes = [f for f in (*bordes_paso, *bordes_rechazo) if f < nyquist]
+    todos = tuple(bordes) + tuple(puntos_paso) + tuple(puntos_rech)
+
+    def ideal(f):
+        fa = predistorsiona(f, fclk) if modo == "bilineal" else f
+        valor = tf.evaluate(DecimalComplex(_CERO, _w(fa)))
+        if red.retardo:
+            # z^(−retardo): el muestreo entre etapas (módulo 1).
+            ang = -_w(f) * Decimal(red.retardo) / fclk
+            valor = valor * DecimalComplex(decimal_cos(ang), decimal_sin(ang))
+        return valor
+
+    try:
+        respuesta = respuesta_sc(red, fclk, todos)
+        polos_z = estabilidad_sc(red)
+    except EntradaInvalida as exc:
+        verificacion.append(("el circuito conmutado se puede analizar", False, str(exc)))
+        return {"filas": filas, "verificacion": verificacion, "ajuste": None}
+    referencias = [ideal(f) for f in todos]
+    if modo == "bilineal":
+        # La ganancia que falta: el cociente en el punto de la banda de paso
+        # con más módulo; tiene que ser real y la misma en todas partes.
+        k = max(range(len(todos)), key=lambda i: referencias[i].modulus())
+        cociente = referencias[k] / respuesta[k]
+        ajuste_sc = cociente.re
+        escala = max(x.modulus() for x in referencias)
+        error = max((respuesta[i] * DecimalComplex(ajuste_sc, _CERO)
+                     - referencias[i]).modulus() for i in range(len(todos))) / escala
+        verificacion.append((
+            "el circuito conmutado reproduce H(z) = H(s) por la bilineal "
+            "(predistorsionada), con una ganancia real",
+            error <= Decimal("1e-30")
+            and abs(cociente.im) <= Decimal("1e-30") * abs(cociente.re),
+            f"error relativo máximo = {error} en {len(todos)} frecuencias; "
+            f"ganancia = {ajuste_sc}"))
+        filas.append(_fila("SC · ganancia de ajuste", abs(ajuste_sc), "",
+                           "lo que las secciones SC no dan; no se dibuja"))
+    else:
+        ajuste_sc = ajuste_con_signo
+    factor = DecimalComplex(ajuste_sc, _CERO)
+    aten = [-_db((h * factor).modulus()) for h in respuesta]
+    n_bp = len([f for f in bordes_paso if f < nyquist])
+    n_b = len(bordes)
+    indices_paso = list(range(n_bp)) + list(range(n_b, n_b + len(puntos_paso)))
+    desviacion = max((abs(aten[i] + _db(_atenuacion_tf_jw(tf, todos[i])))
+                      for i in indices_paso), default=_CERO)
+    filas.append(_fila(
+        "SC · desviación en la banda de paso frente al continuo sin reloj",
+        desviacion, "dB",
+        "el efecto del reloj: con la bilineal es la compresión de frecuencias "
+        "(los bordes caen en su sitio); con R = 1/(fclk·C) baja como f0/fclk"))
+    for f, a in zip(bordes, aten):
+        filas.append(_fila(f"SC · atenuación en {f:.6g} Hz", a, "dB",
+                           "cargas por fases, z = e^(jωT)"))
+    for f in bordes_rechazo:
+        alias = fclk - f
+        (h_alias,) = respuesta_sc(red, fclk, (alias,))
+        filas.append(_fila(
+            f"SC · alias: atenuación en fclk − {f:.6g} = {alias:.6g} Hz",
+            -_db((h_alias * factor).modulus()), "dB",
+            "la misma que en el borde: una señal ahí se pliega a la banda; "
+            "hace falta un antialiasing continuo delante"))
+    if r == "paso_todo":
+        ok = all(abs(a) <= Decimal("0.1") for a in aten)
+        texto = f"|H| dentro de ±0,1 dB: máx |aten| = {max(abs(a) for a in aten)} dB"
+        nombre = "el paso todo conmutado mantiene |H| ≈ 1 (±0,1 dB) hasta fclk/2"
+    else:
+        en_paso = aten[:n_bp] + aten[n_b:n_b + len(puntos_paso)]
+        en_rech = aten[n_bp:n_b] + aten[n_b + len(puntos_paso):]
+        tol = Decimal("1e-7")
+        ap = max(en_paso) if en_paso else None
+        as_ = min(en_rech) if en_rech else None
+        texto = f"paso: máx {ap} dB; rechazo: mín {as_} dB (muestreo hasta fclk/2)"
+        nombre = ("el circuito conmutado (cargas por fases) cumple Ap y As en los "
+                  "bordes pedidos y el muestreo hasta fclk/2")
+        ok = (ap is not None and as_ is not None
+              and ap <= limite_paso + tol and as_ >= as_db - tol)
+    verificacion.append((nombre, ok, texto))
+    radio = max((p.modulus() for p in polos_z), default=_CERO)
+    verificacion.append((
+        "el circuito conmutado es estable (polos en z dentro del círculo unidad)",
+        radio < 1, f"|z| máx = {radio}"))
+    return {"filas": filas, "verificacion": verificacion, "ajuste": ajuste_sc}
+
+
+def _analiza_lc(proto, r, fp, f0, ancho, r0, tf, frecuencias) -> dict:
+    """Escalera LC (`filtros_lc`), su netlist y el contraste por MNA."""
+    from academic_core.domain.engineering.circuits.filtros_lc import (
+        circuito_escalera, desnormaliza, factor_terminaciones,
+        sintetiza_escalera,
+    )
+    filas = []
+    verificacion = []
+    if r == "paso_todo":
+        filas.append(_fila("Escalera LC", "no se ofrece", "",
+                           "un paso todo pasivo necesita una celosía, no una escalera"))
+        return {"filas": filas, "verificacion": verificacion}
+    try:
+        escalera = sintetiza_escalera(proto)
+    except EntradaInvalida as exc:
+        filas.append(_fila("Escalera LC", "no se ofrece", "", str(exc)))
+        return {"filas": filas, "verificacion": verificacion}
+    w0 = None if f0 is None else _w(f0)
+    b = None if ancho is None else _w(ancho)
+    ramas, rs, rl = desnormaliza(escalera, r, _w(fp), w0, b, r0)
+    circuito = circuito_escalera(ramas, rs, rl)
+    filas.append(_fila("Escalera LC · Rs", rs, "Ω", "R0, fuente"))
+    filas.append(_fila("Escalera LC · RL", rl, "Ω",
+                       "resto de la fracción continua (≠ Rs si |S11(0)| ≠ 0)"))
+    for i, (_posicion, tipo, valores) in enumerate(escalera.ramas, start=1):
+        if tipo == "tanque":
+            texto = ("tanque L∥C en serie (L, C): cero de transmisión en "
+                     f"Ω = {_UNO / decimal_sqrt(valores[0] * valores[1]):.10g}")
+        else:
+            texto = "C en paralelo" if tipo == "C" else "L en serie"
+        filas.append(_fila(f"Escalera LC · g{i} normalizado",
+                           ", ".join(f"{v:.10g}" for v in valores), "", texto))
+    for comp in circuito.components:
+        if comp.type in ("L", "C"):
+            filas.append(_fila(f"Escalera LC · {comp.ref}", comp.value.to_base(),
+                               "H" if comp.type == "L" else "F",
+                               f"entre {comp.pins['1']} y {comp.pins['2']}"))
+    positivos = all(v > 0 for _p, _t, valores in escalera.ramas for v in valores)
+    verificacion.append(("la escalera LC tiene todos sus elementos positivos",
+                         positivos and escalera.carga > 0,
+                         f"{len(escalera.ramas)} ramas; carga normalizada "
+                         f"{escalera.carga}"))
+    factor = factor_terminaciones(rs, rl)
+    puntos = contrasta_mna(circuito, tf, frecuencias, factor=factor)
+    peor = max((p.error_relativo for p in puntos if p.error_relativo is not None),
+               default=None)
+    verificacion.append((
+        "la escalera LC resuelta por MNA reproduce H(s) (con el factor "
+        "2·√(Rs/RL) de las terminaciones)",
+        all(p.coincide for p in puntos),
+        f"error relativo máximo = {peor}"))
+    return {"filas": filas, "verificacion": verificacion}
+
+
+def _atenuacion_tf_jw(tf: TransferFunctionTF, f: Decimal) -> Decimal:
+    """`|H(j2πf)|` (sin pasar a dB)."""
+    return tf.evaluate(DecimalComplex(_CERO, _w(f))).modulus()
+
+
 # ---------------------------------------------------------------------------
 # 6. El diseño completo
 # ---------------------------------------------------------------------------
@@ -818,6 +1084,13 @@ _NOMBRE_RESPUESTA = {
     "paso_todo": "paso todo",
 }
 
+_NOMBRE_TECNOLOGIA = {
+    "rc": "RC activo con op-amps",
+    "ota": "gm-C: OTA ideales (fuentes G) y un seguidor por etapa",
+    "gic": "GIC de Antoniou: bobina a tierra simulada o FDNR de Bruton",
+    "sc": "condensadores conmutados (R = 1/(fclk·C)), simulados por cargas",
+}
+
 _NOMBRE_TIPO = {
     "butterworth": "Butterworth",
     "chebyshev1": "Chebyshev I",
@@ -879,8 +1152,10 @@ def _sensibilidades(etapas: tuple) -> tuple:
             menos = dict(valores)
             mas[nombre] = valores[nombre] * (_UNO + h)
             menos[nombre] = valores[nombre] * (_UNO - h)
-            w_mas, q_mas = omega0_q(tf_de_componentes(etapa.topologia, mas))
-            w_menos, q_menos = omega0_q(tf_de_componentes(etapa.topologia, menos))
+            w_mas, q_mas = omega0_q(tf_de_componentes(etapa.topologia, mas,
+                                                      etapa.extra))
+            w_menos, q_menos = omega0_q(tf_de_componentes(etapa.topologia,
+                                                          menos, etapa.extra))
             w0, q = omega0_q(etapa.tf)
             s_w = (w_mas - w_menos) / (Decimal(2) * h * w0)
             s_q = (None if q is None
@@ -894,14 +1169,15 @@ def _etapa_redondeada(etapa: Etapa, serie_r: str | None,
     valores = {}
     componentes = []
     for nombre, valor, unidad in etapa.componentes:
-        serie = serie_r if nombre.startswith("R") else serie_c
+        # Las transconductancias (G) no tienen serie normalizada.
+        serie = {"R": serie_r, "C": serie_c}.get(nombre[0])
         nuevo = valor if serie is None else normaliza_serie(valor, serie)
         valores[nombre] = nuevo
         componentes.append((nombre, nuevo, unidad))
-    tf = tf_de_componentes(etapa.topologia, valores)
+    tf = tf_de_componentes(etapa.topologia, valores, etapa.extra)
     w0, q = omega0_q(tf)
     return Etapa(etapa.topologia, _f(w0), q, tuple(componentes), tf, (),
-                 forma=etapa.forma, fz=etapa.fz)
+                 forma=etapa.forma, fz=etapa.fz, extra=etapa.extra)
 
 
 def _disena_filtro(tipo: str, fp, ap_db, fs, as_db, n=None,
@@ -910,7 +1186,10 @@ def _disena_filtro(tipo: str, fp, ap_db, fs, as_db, n=None,
                    fp2=None, fs2=None, alta_q: str = "mfb",
                    serie_r: str | None = None, serie_c: str | None = None,
                    tol_r=Decimal("0.01"), tol_c=Decimal("0.05"),
-                   a0=Decimal("1e5")) -> Filtro:
+                   a0=Decimal("1e5"), tecnologia: str = "rc",
+                   tol_g=Decimal("0.05"), fclk=None,
+                   sc_modo: str = "bilineal", lc: bool = False,
+                   r0=Decimal(1000)) -> Filtro:
     t = _normaliza(tipo)
     if t not in _ALIAS_TIPO:
         raise EntradaInvalida(
@@ -967,11 +1246,50 @@ def _disena_filtro(tipo: str, fp, ap_db, fs, as_db, n=None,
             raise EntradaInvalida(f"n tiene que ser entero, y es {n_dec}")
         n_d = int(n_dec)
     gbw_d = None if gbw is None else _positivo(gbw, "GBW")
+    gbw_ignorada = gbw_d is not None and _normaliza(tecnologia) == "sc"
+    if gbw_ignorada:
+        # En un SC la GBW actúa en el asentamiento de cada fase, no en una
+        # respuesta continua: el macromodelo no aplica y se dice en una fila.
+        gbw_d = None
     a0_d = _positivo(a0, "A0")
     tol_r_d = _decimal(tol_r, "tolerancia de R")
     tol_c_d = _decimal(tol_c, "tolerancia de C")
-    if tol_r_d < 0 or tol_c_d < 0:
+    tol_g_d = _decimal(tol_g, "tolerancia de gm")
+    tecnologia = _normaliza(tecnologia) or "rc"
+    if tecnologia not in TECNOLOGIAS:
+        raise EntradaInvalida(
+            f"tecnología desconocida {tecnologia!r}; las admitidas son "
+            f"{', '.join(TECNOLOGIAS)}")
+    fclk_d = None
+    if tecnologia == "sc":
+        if fclk is None:
+            raise EntradaInvalida(
+                "los condensadores conmutados necesitan la frecuencia de reloj fclk")
+        fclk_d = _positivo(fclk, "fclk")
+        mayor_f = max(x for x in (fp_d, fs_d, _decimal(fp2, "fp2") if fp2 is not None
+                                  else None, _decimal(fs2, "fs2") if fs2 is not None
+                                  else None) if x is not None)
+        if fclk_d <= 2 * mayor_f:
+            raise EntradaInvalida(
+                f"fclk = {fclk_d} Hz no supera el doble de la mayor frecuencia de "
+                f"la especificación ({mayor_f} Hz): Nyquist")
+        if serie_r is not None or serie_c is not None:
+            raise EntradaInvalida(
+                "en condensadores conmutados las capacidades se fijan por "
+                "cociente; el redondeo a una serie E no aplica")
+    if tol_r_d < 0 or tol_c_d < 0 or tol_g_d < 0:
         raise EntradaInvalida("las tolerancias no pueden ser negativas")
+    if sc_modo not in ("bilineal", "equivalente"):
+        raise EntradaInvalida(f"sc_modo desconocido {sc_modo!r}: bilineal o equivalente")
+    # En SC exacto el diseño continuo se hace con los bordes predistorsionados
+    # para que la bilineal los lleve a su sitio; se guardan los pedidos.
+    originales = (fp_d, fs_d, fp2_d, fs2_d)
+    bilineal = fclk_d is not None and sc_modo == "bilineal"
+    if bilineal:
+        fp_d, fs_d = predistorsiona(fp_d, fclk_d), predistorsiona(fs_d, fclk_d)
+        if fp2_d is not None:
+            fp2_d = predistorsiona(fp2_d, fclk_d)
+            fs2_d = predistorsiona(fs2_d, fclk_d)
     for serie in (serie_r, serie_c):
         if serie is not None:
             valores_serie(serie)
@@ -1049,7 +1367,8 @@ def _disena_filtro(tipo: str, fp, ap_db, fs, as_db, n=None,
     etapas = tuple(
         disena_etapa(s.forma, s.f0, s.q, c_d, alta_q=alta_q,
                      numerador=s.numerador if s.q is not None else None,
-                     fz=s.fz)
+                     fz=s.fz, tecnologia=tecnologia, fclk=fclk_d,
+                     sc_modo=sc_modo)
         for s in secciones)
     producto = etapas[0].tf
     for etapa in etapas[1:]:
@@ -1112,8 +1431,14 @@ def _disena_filtro(tipo: str, fp, ap_db, fs, as_db, n=None,
     mna_etapas = tuple(
         contrasta_mna(circuito_etapa(etapa), etapa.tf, frecuencias)
         for etapa in etapas)
-    mna_cascada = contrasta_mna(_circuito(etapas, f"filtro-{r}"), tf,
-                                frecuencias, factor=ajuste_con_signo)
+    if bilineal:
+        # El netlist SC es su equivalente continuo: se contrasta con el
+        # producto de sus etapas; el filtro de verdad es H(z) (más abajo).
+        mna_cascada = contrasta_mna(_circuito(etapas, f"filtro-{r}"), producto,
+                                    frecuencias)
+    else:
+        mna_cascada = contrasta_mna(_circuito(etapas, f"filtro-{r}"), tf,
+                                    frecuencias, factor=ajuste_con_signo)
 
     # Valores reales: sensibilidades, serie E y GBW finita.
     sensibilidades = _sensibilidades(etapas)
@@ -1148,16 +1473,52 @@ def _disena_filtro(tipo: str, fp, ap_db, fs, as_db, n=None,
             puntos_gbw.extend(_geomspace(bajo_b, tope, 7))
         if r == "paso_todo":
             puntos_gbw = list(_geomspace(fp_d / Decimal(10), fp_d * Decimal(10), 9))
+        # Cada etapa sale por una fuente controlada ideal (E del macromodelo),
+        # así que la cascada es el producto de las etapas: se resuelve etapa a
+        # etapa con el MNA en s (rápido) y, en los bordes, la cascada entera
+        # con el motor de alterna para contrastar los dos caminos.
+        reales = _h_etapas_s(etapas, opamp, tuple(puntos_gbw))
+        gbw_real = tuple(
+            (f, None if h is None
+             else -_db((h * DecimalComplex(ajuste_con_signo, _CERO))
+                       .modulus()), motivo)
+            for f, (h, motivo) in zip(puntos_gbw, reales))
+        bordes_gbw = tuple(bordes_paso) + tuple(bordes_rechazo)
+        if not bordes_gbw:
+            bordes_gbw = (fp_d,)
         try:
-            reales = _h_mna(_circuito(etapas, f"filtro-{r}-gbw", opamp),
-                            tuple(puntos_gbw))
-            gbw_real = tuple(
-                (f, None if h is None
-                 else -_db((h * DecimalComplex(ajuste_con_signo, _CERO))
-                           .modulus()), motivo)
-                for f, (h, motivo) in zip(puntos_gbw, reales))
+            cascada_ac = _h_mna(_circuito(etapas, f"filtro-{r}-gbw", opamp),
+                                bordes_gbw)
         except Exception as exc:  # noqa: BLE001 - se declara
-            gbw_real = tuple((f, None, f"MNA: {exc}") for f in puntos_gbw)
+            cascada_ac = [(None, f"MNA: {exc}")] * len(bordes_gbw)
+        por_etapas = _h_etapas_s(etapas, opamp, bordes_gbw)
+        gbw_contraste = []
+        for (h_ac, m_ac), (h_s, m_s) in zip(cascada_ac, por_etapas):
+            if h_ac is None or h_s is None:
+                gbw_contraste.append((None, m_ac or m_s))
+            else:
+                gbw_contraste.append(((h_ac - h_s).modulus() / h_s.modulus(), ""))
+
+    # Condensadores conmutados: la red con interruptores, por cargas.
+    sc_info = None
+    if fclk_d is not None:
+        o_fp, o_fs, o_fp2, o_fs2 = originales
+        if r in ("paso_bajo", "paso_alto"):
+            o_paso, o_rech = (o_fp,), (o_fs,)
+        elif r in ("paso_banda", "rechazo_banda"):
+            o_paso, o_rech = (o_fp, o_fp2), (o_fs, o_fs2)
+        else:
+            o_paso, o_rech = (o_fp,), ()
+        o_bandas = _bandas(r, o_fp, o_fs, o_fp2, o_fs2)
+        sc_info = _analiza_sc(etapas, fclk_d, tf, ajuste_con_signo, r,
+                              o_paso, o_rech, *o_bandas,
+                              _DB3 if t == "bessel" else ap_d, as_d, sc_modo)
+
+    # Escalera LC doblemente terminada (contraste pasivo).
+    lc_info = None
+    if lc:
+        lc_info = _analiza_lc(proto, r, fp_d, f0_d, ancho_d,
+                              _positivo(r0, "R0"), tf, frecuencias)
 
     # ---------------- Filas ----------------
     referencia = {
@@ -1172,6 +1533,7 @@ def _disena_filtro(tipo: str, fp, ap_db, fs, as_db, n=None,
         _fila("Tipo", t, "", _NOMBRE_TIPO[t]),
         _fila("Respuesta", _NOMBRE_RESPUESTA[r], "",
               "paso bajo / alto / banda / rechazo / todo"),
+        _fila("Tecnología", tecnologia, "", _NOMBRE_TECNOLOGIA[tecnologia]),
         _fila("Orden", orden_total, "",
               ("mínimo por Ap y As" if n_exacto is not None
                else "dado por el usuario")
@@ -1232,11 +1594,19 @@ def _disena_filtro(tipo: str, fp, ap_db, fs, as_db, n=None,
     if ganancia != 1 and r in ("paso_bajo", "paso_alto"):
         filas.append(_fila("Atenuador de entrada", ganancia, "",
                            "1/√(1+ε²): normaliza el máximo de banda"))
-    if abs(ajuste - ganancia) > Decimal("1e-30") * max(_UNO, ganancia) or \
-            r not in ("paso_bajo", "paso_alto"):
+    if not bilineal and (abs(ajuste - ganancia) > Decimal("1e-30") * max(_UNO, ganancia)
+                         or r not in ("paso_bajo", "paso_alto")):
         filas.append(_fila("Ganancia de ajuste", ajuste, "",
                            "lo que las etapas no dan en la referencia; "
                            "no se dibuja"))
+    if tecnologia == "gic":
+        sin_gic = [i for i, e in enumerate(etapas, start=1)
+                   if e.q is not None and not e.topologia.startswith("gic")]
+        if sin_gic:
+            filas.append(_fila(
+                "Etapas sin realización GIC", ", ".join(map(str, sin_gic)), "",
+                "notch con ωz ≠ ω0 o paso todo: no hay GIC de un nudo para "
+                "ese numerador; van por KHN"))
     if inversiones:
         filas.append(_fila("Etapas inversoras", inversiones, "",
                            "la fase lleva 180° más si el número es impar"))
@@ -1257,13 +1627,13 @@ def _disena_filtro(tipo: str, fp, ap_db, fs, as_db, n=None,
     # Sensibilidades y peor caso lineal.
     for i, etapa in enumerate(etapas, start=1):
         propias = [s for s in sensibilidades if s.etapa == i]
-        dw = sum((abs(s.s_w0) * (tol_r_d if s.componente.startswith("R")
-                                 else tol_c_d)) for s in propias)
+        tolerancia = {"R": tol_r_d, "C": tol_c_d, "G": tol_g_d}
+        dw = sum(abs(s.s_w0) * tolerancia[s.componente[0]] for s in propias)
         filas.append(_fila(f"Etapa {i} · Δf0/f0 peor caso", dw, "",
-                           f"Σ|S^ω0|·tol (R ±{tol_r_d}, C ±{tol_c_d}), lineal"))
+                           f"Σ|S^ω0|·tol (R ±{tol_r_d}, C ±{tol_c_d}, "
+                           f"gm ±{tol_g_d}), lineal"))
         if etapa.q is not None:
-            dq = sum((abs(s.s_q) * (tol_r_d if s.componente.startswith("R")
-                                    else tol_c_d)) for s in propias)
+            dq = sum(abs(s.s_q) * tolerancia[s.componente[0]] for s in propias)
             filas.append(_fila(f"Etapa {i} · ΔQ/Q peor caso", dq, "",
                                "Σ|S^Q|·tol, lineal"))
     if etapas_serie:
@@ -1283,6 +1653,22 @@ def _disena_filtro(tipo: str, fp, ap_db, fs, as_db, n=None,
                                "dB", "la mayor en los bordes de paso"))
             filas.append(_fila("Serie · atenuación en fs", serie_resumen[1],
                                "dB", "la menor en los bordes de rechazo"))
+    if sc_info is not None:
+        filas.extend(sc_info["filas"])
+    if lc_info is not None:
+        filas.extend(lc_info["filas"])
+    if gbw_ignorada:
+        filas.append(_fila("GBW", "no se modela", "",
+                           "en condensadores conmutados la GBW limita el "
+                           "asentamiento de cada fase; eso no está modelado"))
+    if bilineal:
+        o_fp, o_fs, o_fp2, o_fs2 = originales
+        for nombre, pedida, usada in (("fp", o_fp, fp_d), ("fs", o_fs, fs_d),
+                                      ("fp2", o_fp2, fp2_d), ("fs2", o_fs2, fs2_d)):
+            if pedida is not None and r != "paso_todo" or nombre == "fp":
+                filas.append(_fila(f"{nombre} predistorsionada", usada, "Hz",
+                                   f"(fclk/π)·tan(π·{pedida}/fclk): el prototipo "
+                                   "continuo se diseña ahí"))
     if gbw_d is not None:
         filas.append(_fila("GBW necesaria", necesidad, "Hz",
                            "20·f0·Q de la sección más exigente"))
@@ -1408,12 +1794,14 @@ def _disena_filtro(tipo: str, fp, ap_db, fs, as_db, n=None,
         real = tf_realizado.evaluate(DecimalComplex(_CERO, _w(f))).modulus()
         if ideal > 0 and real > 0:
             error_db = max(error_db, abs(_db(ideal) - _db(real)))
-    verificacion.append((
-        "la topología realizada reproduce la magnitud ideal "
-        "(con el atenuador o el ajuste declarados)",
-        error_db <= tol,
-        f"error máximo = {error_db} dB en "
-        + ", ".join(str(f) for f in frecuencias) + " Hz"))
+    if not bilineal:
+        # En SC exacto las secciones son H(z), no H(s): su contraste va en z.
+        verificacion.append((
+            "la topología realizada reproduce la magnitud ideal "
+            "(con el atenuador o el ajuste declarados)",
+            error_db <= tol,
+            f"error máximo = {error_db} dB en "
+            + ", ".join(str(f) for f in frecuencias) + " Hz"))
     peor_etapa = max((p.error_relativo for puntos in mna_etapas
                       for p in puntos if p.error_relativo is not None),
                      default=None)
@@ -1430,6 +1818,8 @@ def _disena_filtro(tipo: str, fp, ap_db, fs, as_db, n=None,
                         if p.error_relativo is not None), default=None)
     fallos_cascada = [p for p in mna_cascada if not p.coincide]
     verificacion.append((
+        "la cascada entera (equivalente continuo del SC) resuelta por MNA "
+        "reproduce el producto de sus etapas" if bilineal else
         "la cascada entera resuelta por MNA reproduce el H(s) ideal",
         not fallos_cascada,
         (f"error relativo máximo = {peor_cascada} con ajuste "
@@ -1438,6 +1828,31 @@ def _disena_filtro(tipo: str, fp, ap_db, fs, as_db, n=None,
          f"{len(fallos_cascada)} punto(s) no coinciden"
          + (f": {fallos_cascada[0].motivo}" if fallos_cascada[0].motivo
             else f"; error máximo = {peor_cascada}"))))
+    # Frecuencias naturales de cada etapa con op-amp ideal: deben ser los
+    # polos de su H(s) (y, en el FDNR, un polo en el origen declarado).
+    naturales_ok = True
+    peor_natural = _CERO
+    detalle_naturales = []
+    for i, etapa in enumerate(etapas, start=1):
+        polos_i, motivo_i = frecuencias_naturales(etapa)
+        ok_i, err_i, origen_i = _compara_naturales(etapa, polos_i)
+        permitido = 1 if etapa.topologia == "gic-pb" else 0
+        ok_i = ok_i and origen_i <= permitido
+        naturales_ok = naturales_ok and ok_i
+        if err_i is not None:
+            peor_natural = max(peor_natural, err_i)
+        if not ok_i:
+            detalle_naturales.append(f"etapa {i}: {motivo_i or 'no coinciden'}")
+        elif origen_i:
+            detalle_naturales.append(
+                f"etapa {i}: más un polo en el origen (nudo sin camino de "
+                "continua del FDNR)")
+    verificacion.append((
+        "cada etapa: las frecuencias naturales de su circuito (MNA en s) son "
+        "los polos de su H(s)",
+        naturales_ok,
+        f"error relativo máximo = {peor_natural}"
+        + ("; " + "; ".join(detalle_naturales) if detalle_naturales else "")))
     verificacion.append((
         "el retardo de grupo es no negativo",
         all(p.retardo_s >= 0 for p in bode),
@@ -1460,18 +1875,32 @@ def _disena_filtro(tipo: str, fp, ap_db, fs, as_db, n=None,
     detalle_sumas = []
     for i, etapa in enumerate(etapas, start=1):
         propias = [s for s in sensibilidades if s.etapa == i]
+        # ω0 ∝ 1/(R·C) y ∝ gm/C: escalar todas las R (o todas las C) por λ
+        # divide ω0 por λ; escalar todas las gm lo multiplica.
+        hay_r = any(s.componente.startswith("R") for s in propias)
+        hay_g = any(s.componente.startswith("G") for s in propias)
         sr = sum(s.s_w0 for s in propias if s.componente.startswith("R"))
         sc = sum(s.s_w0 for s in propias if s.componente.startswith("C"))
-        ok = abs(sr + 1) <= Decimal("1e-15") and abs(sc + 1) <= Decimal("1e-15")
+        sg = sum(s.s_w0 for s in propias if s.componente.startswith("G"))
+        # En un SC ω0 depende de cocientes de capacidades y de fclk:
+        # escalar todas las C no la cambia.
+        objetivo_c = 0 if etapa.topologia in ("sc-1", "sc-biquad") else -1
+        ok = (abs(sc - objetivo_c) <= Decimal("1e-15")
+              and (not hay_r or abs(sr + 1) <= Decimal("1e-15"))
+              and (not hay_g or abs(sg - 1) <= Decimal("1e-15")))
         if etapa.q is not None:
-            qr = sum(s.s_q for s in propias if s.componente.startswith("R"))
-            qc = sum(s.s_q for s in propias if s.componente.startswith("C"))
-            ok = ok and abs(qr) <= Decimal("1e-15") and abs(qc) <= Decimal("1e-15")
+            for letra in ("R", "C", "G"):
+                suma_q = sum(s.s_q for s in propias
+                             if s.componente.startswith(letra))
+                ok = ok and abs(suma_q) <= Decimal("1e-15")
         sumas_ok = sumas_ok and ok
-        detalle_sumas.append(f"etapa {i}: ΣS^ω0_R = {sr:.3}, ΣS^ω0_C = {sc:.3}")
+        detalle_sumas.append(
+            f"etapa {i}: ΣS^ω0_C = {sc:.3}"
+            + (f", ΣS^ω0_R = {sr:.3}" if hay_r else "")
+            + (f", ΣS^ω0_G = {sg:.3}" if hay_g else ""))
     verificacion.append((
         "las sensibilidades cumplen la homogeneidad (ΣS^ω0_R = ΣS^ω0_C = −1, "
-        "ΣS^Q = 0)",
+        "ΣS^ω0_G = +1, ΣS^Q = 0)",
         sumas_ok, "; ".join(detalle_sumas)))
     if serie_resumen is not None:
         mna_serie = serie_resumen[4]
@@ -1516,12 +1945,48 @@ def _disena_filtro(tipo: str, fp, ap_db, fs, as_db, n=None,
                        and all(a >= as_d - tol for a in rech_real))
             texto = (f"paso: máx {max(paso_real) if paso_real else None} dB; "
                      f"rechazo: mín {min(rech_real) if rech_real else None} dB")
+        errores_c = [e for e, _m in gbw_contraste if e is not None]
+        verificacion.append((
+            "con op-amps reales, la cascada por el motor de alterna coincide "
+            "con el producto de las etapas (MNA en s)",
+            len(errores_c) == len(gbw_contraste)
+            and max(errores_c) <= _TOL_MNA,
+            f"error relativo máximo = {max(errores_c) if errores_c else None} "
+            f"en {len(gbw_contraste)} borde(s)"))
+        estables = True
+        detalle_estab = []
+        peor_re = None
+        for i, etapa in enumerate(etapas, start=1):
+            polos_i, motivo_i = frecuencias_naturales(etapa, opamp)
+            if polos_i is None:
+                estables = False
+                detalle_estab.append(f"etapa {i}: {motivo_i}")
+                continue
+            re_max = max(p.re for p in polos_i)
+            peor_re = re_max if peor_re is None else max(peor_re, re_max)
+            if re_max >= 0:
+                estables = False
+                detalle_estab.append(
+                    f"etapa {i}: Re(p) máx = {re_max} rad/s"
+                    + (" (polo en el origen: nudo sin camino de continua)"
+                       if re_max == 0 else ""))
+        verificacion.append((
+            "con op-amps reales, cada etapa es estable (frecuencias naturales "
+            "del circuito con el macromodelo)",
+            estables,
+            f"Re(p) máx = {peor_re} rad/s"
+            + ("; " + "; ".join(detalle_estab) if detalle_estab else "")))
         verificacion.append((
             "con op-amps de GBW finita (un polo, MNA) se sigue cumpliendo la "
             "especificación",
             ok_real,
             texto + (f"; {len(sin_valor)} punto(s) sin valor" if sin_valor
                      else "")))
+
+    if sc_info is not None:
+        verificacion.extend(sc_info["verificacion"])
+    if lc_info is not None:
+        verificacion.extend(lc_info["verificacion"])
 
     transformacion = {
         "paso_bajo": "s → s/ωp",
@@ -1631,28 +2096,25 @@ def _disena_filtro(tipo: str, fp, ap_db, fs, as_db, n=None,
         etapas_serie=etapas_serie, gbw_real=gbw_real)
 
 
-def disena_filtro(tipo: str, fp, ap_db, fs, as_db, n=None,
-                  gbw=None, c=Decimal("10e-9"),
-                  traza: Traza | None = None, respuesta: str = "paso_bajo",
-                  fp2=None, fs2=None, alta_q: str = "mfb",
-                  serie_r: str | None = None, serie_c: str | None = None,
-                  tol_r=Decimal("0.01"), tol_c=Decimal("0.05"),
-                  a0=Decimal("1e5")) -> Filtro:
+def disena_filtro(tipo: str, fp, ap_db, fs, as_db, n=None, **opciones) -> Filtro:
     """Diseña un filtro del §10.11.
 
     `tipo`: `butterworth`, `chebyshev1`, `chebyshev2`, `eliptico` o
-    `bessel`. `respuesta`: `paso_bajo`, `paso_alto`, `paso_banda`,
-    `rechazo_banda` o `paso_todo`. Frecuencias en Hz; `ap_db` y `as_db` en
-    dB. `n` es el orden del **prototipo** (vacío = mínimo; Bessel y paso todo
-    lo exigen). `gbw` (Hz) activa la regla `20·f0·Q` y el MNA con op-amps de
-    un polo de ganancia `a0`. `c` es la capacidad de referencia. `alta_q`
-    elige la topología de las secciones con `10 < Q ≤ 50` (`mfb`, `khn` o
-    `tow-thomas`). `serie_r`/`serie_c` redondean a una serie E y recomprueban
-    la especificación; `tol_r`/`tol_c` (fracciones) dan el peor caso lineal.
+    `bessel`. Frecuencias en Hz; `ap_db` y `as_db` en dB. `n` es el orden
+    del **prototipo** (vacío = mínimo; Bessel y paso todo lo exigen).
+
+    Opciones (todas con nombre):
+
+    - `respuesta`: `paso_bajo`, `paso_alto`, `paso_banda`, `rechazo_banda`
+      o `paso_todo`; `fp2`/`fs2` son los segundos bordes.
+    - `tecnologia`: `rc` (op-amps, por defecto), `ota` (gm-C) o `gic`.
+    - `c`: capacidad de referencia; `alta_q`: topología de `10 < Q ≤ 50`
+      (`mfb`, `khn` o `tow-thomas`).
+    - `gbw` (Hz) y `a0`: activan la regla `20·f0·Q`, el MNA con op-amps
+      reales y su estabilidad.
+    - `serie_r`/`serie_c`: redondeo a una serie E con la especificación
+      recomprobada; `tol_r`/`tol_c`/`tol_g` (fracciones): peor caso lineal.
+    - `traza`: la traza de pasos.
     """
     with con_precision():
-        return _disena_filtro(tipo, fp, ap_db, fs, as_db, n=n, gbw=gbw,
-                              c=c, traza=traza, respuesta=respuesta,
-                              fp2=fp2, fs2=fs2, alta_q=alta_q,
-                              serie_r=serie_r, serie_c=serie_c,
-                              tol_r=tol_r, tol_c=tol_c, a0=a0)
+        return _disena_filtro(tipo, fp, ap_db, fs, as_db, n=n, **opciones)
