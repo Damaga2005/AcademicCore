@@ -71,8 +71,14 @@ Mutantes equivalentes: ninguno encontrado en estas olas.
 
 | Comando | Resultado |
 |---|---|
-| `python -m pytest -o addopts="" tests/test_circuits_ci9_filtros*.py -n 4` | ver CHANGELOG (resultado final) |
-| `python -m pytest -o addopts="" tests/test_circuits_ci9_filtros_ngspice.py -m external` | 8 pasan |
-| `python -m pytest -o addopts="" -m "not external" -n 4` (suite completa) | ver CHANGELOG |
+| `python -m pytest -o addopts="" tests/test_circuits_ci9_filtros*.py -m "not external" -n 4` (código final) | 287 passed in 121.21s (0:02:01) |
+| `python -m pytest -o addopts="" -m external tests/test_circuits_ngspice_real.py tests/test_circuits_ci9_filtros_ngspice.py` | 13 pasan (5 antiguas + 8 nuevas) |
+| `python -m pytest -o addopts="" -m "not external" -n 4` (suite completa, antes del último arreglo) | 13 482 pasan, 1 fallo, 35 saltadas, 1 xfail (23 min) |
+
+El fallo era `test_bessel_en_paso_alto_dice_que_no_alcanza_as` (ola 16): esperaba
+dos filas fallidas y la prueba de Sturm añade una tercera que confirma lo
+mismo (el Bessel no alcanza As). Se actualizó la lista esperada; después ese
+fichero, el de la UI y el de arquitectura pasan (82). La suite completa no
+se volvió a ejecutar tras ese cambio de una prueba.
 
 CI no se ha ejecutado.

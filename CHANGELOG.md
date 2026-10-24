@@ -9,6 +9,7 @@
 - **Op-amp real**: excursión, slew rate, offset (Vos, Ib) y ruido (en, 4kTR).
 - **Bandas demostradas por Sturm**, bordes del rechazo optimizados (orden igual a scipy en 12 casos), paso todo por retardo, **Monte Carlo** sembrado y mejor combinación de vecinos de la serie E.
 - Servicio y diálogo «Filtros…» con los campos nuevos. Pruebas nuevas: 6 ficheros (uno `external` contra ngspice 42); 29 mutaciones, todas detectadas. Gate `GATE-CIRCUITS-LAB-CI9-21.md`.
+- Comprobaciones (local, Python 3.13, ngspice 42): suite completa 13 482 pasan, 1 fallo (una prueba de la ola 16 que no esperaba la nueva fila de Sturm; corregida y vuelta a pasar con su fichero), 35 saltadas, 1 xfail; filtros: 287 passed in 121.21s (0:02:01); `external` con ngspice: 13 pasan.
 - Sigue fuera: verificación independiente de los osciladores de RF y de cristal. CI no se ha ejecutado.
 
 ## 2026-10-23 - CI-9 (olas 17–20): los límites de los filtros activos, resueltos

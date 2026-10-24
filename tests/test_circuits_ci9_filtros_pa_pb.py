@@ -221,7 +221,10 @@ def test_bessel_en_paso_alto_dice_que_no_alcanza_as():
     fallos = _todas_ok(filtro)
     assert [nombre for nombre, _d in fallos] == [
         "la atenuación en fs alcanza As",
-        "en la banda de rechazo muestreada la atenuación alcanza As"]
+        "en la banda de rechazo muestreada la atenuación alcanza As",
+        # Ola 25: la prueba exacta de la banda lo confirma.
+        "demostrado en toda la banda de rechazo: la atenuación alcanza As "
+        "(Sturm, exacto)"]
 
 
 def test_el_escalon_no_se_finge_en_paso_alto_ni_en_paso_banda():
