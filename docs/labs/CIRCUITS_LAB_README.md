@@ -1079,6 +1079,17 @@ CI-12.2 (ítem del spec → implementación → supuestos → pruebas → **orá
 
 ---
 
+### 2.94 Los límites restantes de los filtros (CI-9, olas 21–26)
+
+- **Tecnologías** (`tecnologia`): `rc` (por defecto), `ota` (gm-C con fuentes `G` ideales y un seguidor), `gic` (GIC de Antoniou como bobina a tierra o FDNR de Bruton; el notch con `ωz ≠ ω0` y el paso todo van por KHN y se dice) y `sc` (condensadores conmutados, con `fclk`).
+- **MNA en s** (`filtros_mna_s.py`): `det(G + sC)` da las frecuencias naturales de cada etapa; con op-amp ideal son los polos de diseño y con el macromodelo (A0, GBW y un segundo polo `f2` opcional) deciden la **estabilidad**.
+- **Condensadores conmutados** (`filtros_sc.py`): la red con interruptores se resuelve por conservación de la carga en φ1 y φ2; `sc_modo="bilineal"` (por defecto) diseña cada sección exactamente en `z` sobre los bordes predistorsionados; `sc_modo="equivalente"` usa `R = 1/(fclk·C)` y deja ver el error del reloj. Filas de aliasing en `fclk − fs`.
+- **Escalera LC** (`lc=True`, `r0`): síntesis de Darlington doblemente terminada, con tanques para los ceros finitos (orden impar); el orden par con ceros y el paso todo no se ofrecen.
+- **Op-amp real** (`sr`, `vsat`, `vin_pico`, `vos`, `ib`, `en`, `temperatura`): excursión de cada salida de op-amp y slew rate necesario (muestreados), offset en continua y ruido (`en` y `4kTR`).
+- **Bandas demostradas** por Sturm (`filtros_prueba.py`) en todo el intervalo, con 1e-20 dB de margen; **bordes del rechazo optimizados** (`optimiza_bordes`); **paso todo por retardo** (`retardo`); **Monte Carlo** (`monte_carlo`, `semilla`, `distribucion`) y **serie E óptima** (`serie_optima`).
+- El diálogo «Filtros…» pregunta la tecnología y los campos nuevos; el servicio los acepta con unidades (`0.5 V/us`, `10 nV/√Hz`).
+- Pruebas: `test_circuits_ci9_filtros_ota_gic.py`, `_sc.py`, `_lc.py`, `_opamp.py`, `_prueba_mc.py` y `_ngspice.py` (`external`); gate `GATE-CIRCUITS-LAB-CI9-21.md`.
+
 ## 3. Los Motores Compartidos del Dominio (`mna/`, `ac/`, `thevenin/`, `rf/`, `control/`)
 
 El paquete `circuits/` no reimplementa la física: **reutiliza** los motores exactos ya certificados

@@ -281,6 +281,53 @@ class CompensacionView:
     motivo: str = ""
 
 
+def _extras_filtro(campos: dict, respuesta: str, _opcional, _numero) -> dict:
+    """Los campos de las olas 21–26 del diálogo «Filtros…», ya convertidos."""
+    def si(clave):
+        return (campos.get(clave) or "").strip().lower() in ("si", "sí", "1", "true", "yes")
+
+    def texto(clave, defecto=""):
+        return (campos.get(clave) or defecto).strip().lower()
+
+    def magnitud(clave):
+        valor = ((campos.get(clave) or "").strip().replace("Ω", "ohm")
+                 .replace("Ohm", "ohm"))
+        bajo = valor.lower().replace("µ", "u").replace(" ", "")
+        if bajo.endswith("v/us"):
+            return Decimal((bajo[:-4] or "1").replace(",", ".")) * Decimal(1_000_000)
+        if bajo.endswith("v/s"):
+            return Decimal((bajo[:-3] or "1").replace(",", "."))
+        if "/√hz" in bajo or "/rthz" in bajo or "/sqrt(hz)" in bajo:
+            valor = valor.split("/")[0]
+        return _opcional(valor)
+
+    extras = {
+        "tecnologia": texto("tecnologia", "rc") or "rc",
+        "fclk": magnitud("fclk"),
+        "sc_modo": texto("sc_modo", "bilineal") or "bilineal",
+        "lc": si("lc"),
+        "f2": magnitud("f2"),
+        "sr": magnitud("sr"),
+        "vsat": magnitud("vsat"),
+        "vos": magnitud("vos"),
+        "ib": magnitud("ib"),
+        "en": magnitud("en"),
+        "optimiza_bordes": si("optimiza_bordes"),
+        "serie_optima": si("serie_optima"),
+        "retardo": magnitud("retardo") if respuesta == "paso_todo" else None,
+        "distribucion": texto("distribucion", "uniforme") or "uniforme",
+        "tol_g": _numero(campos.get("tol_g"), "5", "la tolerancia") / Decimal(100),
+    }
+    if (campos.get("r0") or "").strip():
+        extras["r0"] = magnitud("r0")
+    if (campos.get("vin_pico") or "").strip():
+        extras["vin_pico"] = magnitud("vin_pico")
+    if (campos.get("monte_carlo") or "").strip():
+        extras["monte_carlo"] = _numero(campos.get("monte_carlo"), "0", "las muestras")
+        extras["semilla"] = int(_numero(campos.get("semilla"), "1", "la semilla"))
+    return extras
+
+
 @dataclass(frozen=True)
 class FiltroView:
     """Un filtro del 10.11 (cinco respuestas): orden, etapas, Bode y valores reales."""
@@ -1634,7 +1681,12 @@ class EngineeringService:
         y el MNA con op-amps de un polo; `c`, la capacidad de referencia;
         `alta_q` (`mfb`, `khn` o `tow-thomas`) para 10 < Q <= 50;
         `serie_r`/`serie_c` (E6, E12, E24, E48, E96) y `tol_r`/`tol_c`
-        (en %) para los valores reales. Las magnitudes admiten unidad
+        (en %) para los valores reales. Olas 21–26: `tecnologia` (`rc`,
+        `ota`, `gic`, `sc`), `fclk` y `sc_modo` (`bilineal`/`equivalente`),
+        `lc` («si») y `r0`, `f2`, `vin_pico`, `sr` (admite `V/us`), `vsat`,
+        `vos`, `ib`, `en` (V/√Hz), `optimiza_bordes` y `serie_optima`
+        («si»), `retardo`, `monte_carlo` (muestras), `semilla`,
+        `distribucion` y `tol_g` (%). Las magnitudes admiten unidad
         (`1 kHz`, `10 nF`); las atenuaciones se escriben como numeros o con
         `dB`.
         """
@@ -1706,8 +1758,9 @@ class EngineeringService:
                 "paso_todo": ("1 kHz", "2 kHz", None, None),
             }[r]
             dos_bordes = r in ("paso_banda", "rechazo_banda")
+            por_retardo = r == "paso_todo" and (campos.get("retardo") or "").strip()
             filtro = disena_filtro(
-                t, _q(campos.get("fp"), defectos[0]),
+                t, None if por_retardo else _q(campos.get("fp"), defectos[0]),
                 _numero(campos.get("ap_db"), "1", "la atenuacion"),
                 _q(campos.get("fs"), defectos[1]),
                 _numero(campos.get("as_db"), "40", "la atenuacion"),
@@ -1724,7 +1777,8 @@ class EngineeringService:
                 / Decimal(100),
                 tol_c=_numero(campos.get("tol_c"), "5", "la tolerancia")
                 / Decimal(100),
-                a0=_numero(campos.get("a0"), "100000", "A0"))
+                a0=_numero(campos.get("a0"), "100000", "A0"),
+                **_extras_filtro(campos, r, _opcional, _numero))
         except (EntradaInvalida, ValueError, KeyError, TypeError) as exc:
             return FiltroView("INVALID_INPUT", motivo=str(exc))
         except Exception as exc:  # noqa: BLE001 - la unidad se explica

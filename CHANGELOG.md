@@ -1,5 +1,16 @@
 # Changelog
 
+## 2026-10-24 - CI-9 (olas 21–26): los límites restantes de los filtros
+
+- **OTA (gm-C)** y **GIC de Antoniou** (bobina simulada y FDNR) por secciones, con MNA, impedancia del GIC medida en el circuito y la polaridad de sus op-amps elegida por estabilidad (contrastada con `scipy.linalg.eig`).
+- **MNA en s** propio: frecuencias naturales de cada etapa y **estabilidad con op-amp real** (uno o dos polos).
+- **Condensadores conmutados**: simulador de cargas por fases; diseño exacto en z por la bilineal predistorsionada (cumple Ap y As a fclk = 20 kHz en los casos probados) y diseño `R = 1/(fclk·C)` que muestra el efecto del reloj; filas de aliasing.
+- **Escalera LC** doblemente terminada (Darlington con ceros finitos en orden impar), contra fórmulas cerradas de Butterworth y Chebyshev, MNA y ngspice.
+- **Op-amp real**: excursión, slew rate, offset (Vos, Ib) y ruido (en, 4kTR).
+- **Bandas demostradas por Sturm**, bordes del rechazo optimizados (orden igual a scipy en 12 casos), paso todo por retardo, **Monte Carlo** sembrado y mejor combinación de vecinos de la serie E.
+- Servicio y diálogo «Filtros…» con los campos nuevos. Pruebas nuevas: 6 ficheros (uno `external` contra ngspice 42); 29 mutaciones, todas detectadas. Gate `GATE-CIRCUITS-LAB-CI9-21.md`.
+- Sigue fuera: verificación independiente de los osciladores de RF y de cristal. CI no se ha ejecutado.
+
 ## 2026-10-23 - CI-9 (olas 17–20): los límites de los filtros activos, resueltos
 
 - **Chebyshev II y elíptico (Cauer)**: prototipos en Decimal con las funciones elípticas de Jacobi por Landen descendente (método de Orfanidis); orden, ceros y polos contrastados con `scipy.signal` (`cheb2ap`, `ellipap`, `cheb2ord`, `ellipord`) y `K(k)` con `mpmath`. Con 1 dB / 40 dB a 1 kHz / 2 kHz: elíptico de orden 4 (frente a 8 de Butterworth), Chebyshev II de orden 5 con As exacto en fs.

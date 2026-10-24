@@ -1389,7 +1389,11 @@ class EngineeringPanel(QWidget):
         elegido = prompt_form(
             self, "Filtro activo",
             [("tipo", "Aproximación", list(tipos), "combo"),
-             ("respuesta", "Respuesta", list(respuestas), "combo")],
+             ("respuesta", "Respuesta", list(respuestas), "combo"),
+             ("tecnologia", "Tecnología",
+              [("RC activo (op-amps)", "rc"), ("OTA (gm-C)", "ota"),
+               ("GIC (bobina simulada / FDNR)", "gic"),
+               ("Condensadores conmutados", "sc")], "combo")],
             context="El §10.11: se piden las especificaciones de paso y "
                     "rechazo; el dominio calcula orden, polos y ceros, etapas, "
                     "Bode, retardo de grupo y la comprobación por MNA del "
@@ -1399,6 +1403,7 @@ class EngineeringPanel(QWidget):
             return
         tipo = elegido["tipo"]
         respuesta = elegido["respuesta"]
+        tecnologia = elegido.get("tecnologia", "rc")
         if respuesta == "paso_banda":
             bordes = [
                 ("fs", "Borde inferior de rechazo fs1", "600 Hz", "text"),
@@ -1450,7 +1455,38 @@ class EngineeringPanel(QWidget):
             ("serie_c", "Serie E de los condensadores", series_c, "combo"),
             ("tol_r", "Tolerancia de R (%)", "1", "text"),
             ("tol_c", "Tolerancia de C (%)", "5", "text"),
+            ("serie_optima", "Serie E: mejor combinación de vecinos",
+             [("No (el más próximo)", ""), ("Sí", "si")], "combo"),
+            ("monte_carlo", "Monte Carlo: muestras (vacío = no)", "", "text"),
+            ("distribucion", "Monte Carlo: distribución",
+             [("Uniforme en ±tol", "uniforme"), ("Normal, tol = 3σ", "normal")],
+             "combo"),
+            ("lc", "Escalera LC pasiva como contraste",
+             [("No", ""), ("Sí", "si")], "combo"),
+            ("r0", "Escalera LC: resistencia de fuente R0", "1 kohm", "text"),
+            ("f2", "Op-amp: segundo polo f2 (vacío = un polo)", "", "text"),
+            ("sr", "Op-amp: slew rate (p. ej. 0.5 V/us; vacío = no)", "", "text"),
+            ("vsat", "Op-amp: saturación de salida Vsat", "", "text"),
+            ("vin_pico", "Amplitud de entrada Vp", "1 V", "text"),
+            ("vos", "Op-amp: offset Vos", "", "text"),
+            ("ib", "Op-amp: corriente de polarización Ib", "", "text"),
+            ("en", "Op-amp: ruido en (V/√Hz)", "", "text"),
         ]
+        if tecnologia == "ota":
+            campos.append(("tol_g", "Tolerancia de gm (%)", "5", "text"))
+        if tecnologia == "sc":
+            campos += [("fclk", "Frecuencia de reloj fclk", "100 kHz", "text"),
+                       ("sc_modo", "Diseño SC",
+                        [("Exacto en z (bilineal predistorsionada)", "bilineal"),
+                         ("R = 1/(fclk·C) (muestra el efecto del reloj)",
+                          "equivalente")], "combo")]
+        if respuesta == "rechazo_banda":
+            campos.append(("optimiza_bordes", "Optimizar los bordes de paso "
+                           "(como scipy buttord)", [("No", ""), ("Sí", "si")],
+                           "combo"))
+        if respuesta == "paso_todo":
+            campos.append(("retardo", "Retardo objetivo en continua (vacío = "
+                           "usar fp)", "", "text"))
         datos = prompt_form(
             self, "Filtro activo", campos,
             context="En paso banda y rechazo el orden de H(s) es 2n. Con GBW "
@@ -1462,6 +1498,7 @@ class EngineeringPanel(QWidget):
             return
         valores = dict(datos)
         valores["respuesta"] = respuesta
+        valores["tecnologia"] = tecnologia
 
         class _Panel(DialogFrame):
             def __init__(self, parent, servicio, tipo, valores):
