@@ -4731,3 +4731,36 @@ de E0/E01.
   SQLite+CAS, engines interfaces (resource/document/pdf/ai/providers/
   engineering), Qt skeleton executable, config system, 6 test files.
 - Gates: fast suite + migration contract + reproducibility + boundary test.
+
+## 2026-10-25 — Circuitos: CCE, AC y DEV sin ítems «sin enlace» (calculadoras nuevas con oráculos independientes)
+
+- **Qué entra**: 13 módulos de calculadoras en `circuits/` (`etapas`, `instrumentos`, `teoremas`, `respuesta_general`,
+  `analisis_filtros`, `semiconductores`, `recortadores`, `inversor_mos`, `cuestiones`, `dispositivos_ext`,
+  `polarizacion_bjt`, `circuitos_basicos`) y `application/nota_final.py` (nota de CCE y AC con `Fraction`; sin Qt).
+  Cada cálculo lleva un segundo camino distinto del primero (MNA/Newton/`solve_piecewise` de producción, nodal
+  exacto en `Fraction`, RK4 en 50 dígitos, respuesta en frecuencia exacta) y su sello `verificado/difiere/fuera de rango`.
+- **Ítems cubiertos** (de los 24 `SIN_ENLACE` y 3 `SIN_PRUEBA` de CCE/AC/DEV): CCE-04/14/17/21/23/24/25/26/30/32/35,
+  AC-01/03/04/05/08–12/26/31/35/39/41/43/46, DEV-02/03/04/05/06/07/08/09/10/11/12/14/18/19/20/21/22/24/25/29/30/32/33/34/35/41.
+- **Matriz** (`docs/labs/CIRCUITS_MATRIX.md`, regenerada): 260 ítems, **197 `ENLAZADO`**, **0 `SIN_PRUEBA`**, **63 `SIN_ENLACE`**;
+  en CCE, AC y DEV ya no queda ninguno sin enlace (los 63 son AN 21, RF 11, PW 20, ME 11: **no se han tocado**).
+  Se añade el prefijo `app` (capa de aplicación) a los datos de la matriz. Se corrige el enlace falso de `CI-DEV-14`
+  (apuntaba a `tramos.Ruptura`, que es otra cosa) y se amplían o acotan los límites declarados.
+- **Defectos reales del motor hallados por los oráculos y corregidos**: `metodo_nodal` lanzaba `KeyError` con un nudo
+  fuera del árbol de la referencia; `tramos` no resolvía el caso «todos los diodos cortados» con varios diodos (el
+  Thévenin del diodo contaba a los demás); `calc_notch` fallaba con numerador nulo; `calc_mos_q` rechazaba `K = «0.5m»`.
+- **Resultados medidos** (local, Linux, Python 3.13): 525 pruebas nuevas en 12 ficheros (`test_circuits_ci25…ci36`) pasan;
+  `pytest tests/test_circuits*.py tests/test_f8p1*.py tests/test_architecture.py` (sin `test_circuits_ci12_ola5_ui.py`,
+  que aborta de forma intermitente en este entorno por Qt): **2667 pasan, 6 omitidas, 0 fallos**. Puerta de la matriz:
+  `python tests/circuits_matriz_logica.py --check` → «al día». **CI remota no ejecutada.**
+- **Qué NO está probado / límites** (acotado, sin «completo»):
+  - `ENLAZADO` sigue significando «símbolo existente y nombrado por una prueba», no «ítem entero correcto». Los
+    ejemplos canónicos del spec se han contrastado a mano solo para unión PN (`V_bi` 0,774 V, `W` 0,332 µm, `C_j`
+    3,12 pF y 1,14 pF), Q de BJT/diodo y Q de MOS con `R_S`; **no** se han repasado DEV-01/15/23/36 contra sus ejemplos.
+  - Modelos con límites declarados: BJT en híbrido-π sin `r_o`, `r_b`, `r_c` ni capacidades (salvo `C_π`, `C_μ` en
+    `calc_frecuencias_bjt`); `f_L`/`f_H` son **estimaciones** (error medido 6,4 % y 0,25 % en el caso de prueba; sin
+    polo dominante se declara «fuera de rango»); `µ(N)` es el modelo empírico de Caughey–Thomas; op-amp ideal con
+    saturación, sin offset, ganancia finita ni slew-rate; ZIR/ZSR solo en RLC serie con escalón (el Laplace exacto no
+    existe con polos irracionales: se contrasta solo con RK4); el redondeo oficial de la nota no consta en la guía.
+  - Los límites L5, L8 y L23 de `CIRCUITS_LAB.md` (§ de limitaciones del motor) **no cambian**: estas calculadoras no
+    modifican los motores `mna/*`.
+  - Conocido y no corregido: `decimal_cos` (módulo `math`) pierde precisión con argumentos enormes (dígito 22 a 1e30).

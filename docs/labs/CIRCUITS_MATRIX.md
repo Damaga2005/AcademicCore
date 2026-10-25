@@ -15,10 +15,10 @@
 | Concepto | Ítems |
 |---|---|
 | En alcance (ítems con id en el spec) | 260 |
-| `ENLAZADO` (símbolo existente y referenciado por pruebas) | 170 |
-| · de ellos, con límite declarado | 48 |
-| `SIN_PRUEBA` (símbolo existente, ninguna prueba lo menciona) | 3 |
-| `SIN_ENLACE` (sin símbolo identificado) | 87 |
+| `ENLAZADO` (símbolo existente y referenciado por pruebas) | 197 |
+| · de ellos, con límite declarado | 51 |
+| `SIN_PRUEBA` (símbolo existente, ninguna prueba lo menciona) | 0 |
+| `SIN_ENLACE` (sin símbolo identificado) | 63 |
 | Con indicio de oráculo por nombre de fichero | 18 |
 | Excluidos del recuento | 1 |
 |   · `CI-CCE-1` | mención de rango («CI-CCE-1…10») en la nota de ids ambiguos, no un ítem |
@@ -29,9 +29,9 @@ Los ítems no se pueden dar por «ejecutados y pasando» desde esta tabla: el re
 
 | Familia | Ítems | ENLAZADO | SIN_PRUEBA | SIN_ENLACE |
 |---|---|---|---|---|
-| CCE · Circuitos y Componentes Electrónicos | 35 | 29 | 0 | 6 |
-| AC · Análisis de Circuitos | 46 | 36 | 1 | 9 |
-| DEV · Dispositivos | 41 | 30 | 2 | 9 |
+| CCE · Circuitos y Componentes Electrónicos | 35 | 35 | 0 | 0 |
+| AC · Análisis de Circuitos | 46 | 46 | 0 | 0 |
+| DEV · Dispositivos | 41 | 41 | 0 | 0 |
 | AN · Electrónica analógica | 57 | 36 | 0 | 21 |
 | RF · Alta frecuencia | 24 | 13 | 0 | 11 |
 | PW · Energía y tecnología | 26 | 6 | 0 | 20 |
@@ -42,11 +42,11 @@ Los ítems no se pueden dar por «ejecutados y pasando» desde esta tabla: el re
 
 | Ítem | Título | Símbolos | Pruebas (ficheros) | Estado | Límite / hueco | Indicio de oráculo |
 |---|---|---|---|---|---|---|
-| `CI-CCE-01` | Leyes de Kirchhoff, potencia y signos | `c.invariantes:kcl`<br>`c.invariantes:kvl`<br>`c.invariantes:balance_potencias`<br>`c.solver:resolver_dc` | `test_circuits_auditoria.py`<br>`test_circuits_ci1.py`<br>`test_circuits_spice.py`<br>(+1) | ENLAZADO | — | `test_circuits_auditoria.py` |
+| `CI-CCE-01` | Leyes de Kirchhoff, potencia y signos | `c.invariantes:kcl`<br>`c.invariantes:kvl`<br>`c.invariantes:balance_potencias`<br>`c.solver:resolver_dc` | `test_circuits_auditoria.py`<br>`test_circuits_ci1.py`<br>`test_circuits_ci31_recortadores.py`<br>(+2) | ENLAZADO | — | `test_circuits_auditoria.py` |
 | `CI-CCE-02` | Resistencia equivalente, serie/paralelo, Δ–Y | `c.metodo_reduccion:ejecuta`<br>`c.calc_dc:calc_serie_paralelo`<br>`c.calc_dc:calc_delta_y` | `test_circuits_ci1.py`<br>`test_circuits_ci8.py` | ENLAZADO | — | no evaluado |
 | `CI-CCE-03` | Divisor de tensión y de corriente; efecto de carga | `c.calc_dc:calc_divisor` | `test_circuits_ci8.py` | ENLAZADO | — | no evaluado |
-| `CI-CCE-04` | Fuentes equivalentes, elementos superfluos | `c.metodo_thevenin:ejecuta_norton` | `test_circuits_ci1.py` | ENLAZADO | elementos superfluos: sin símbolo identificado | no evaluado |
-| `CI-CCE-05` | Tensiones de nodo (con supernodos y dependientes) | `c.metodo_nodal:ejecuta` | `test_circuits_ci1.py` | ENLAZADO | — | no evaluado |
+| `CI-CCE-04` | Fuentes equivalentes, elementos superfluos | `c.metodo_thevenin:ejecuta_norton`<br>`c.circuitos_basicos:calc_fuente_equivalente`<br>`c.circuitos_basicos:calc_elemento_superfluo` | `test_circuits_ci1.py`<br>`test_circuits_ci36_circuitos_basicos.py` | ENLAZADO | fuentes ideales; superfluos solo los dos casos clásicos (R en serie con I, R en paralelo con V) | no evaluado |
+| `CI-CCE-05` | Tensiones de nodo (con supernodos y dependientes) | `c.metodo_nodal:ejecuta` | `test_circuits_ci1.py`<br>`test_circuits_ci31_recortadores.py` | ENLAZADO | — | no evaluado |
 | `CI-CCE-06` | Corrientes de malla (supermallas) | `c.metodo_mallas:ejecuta` | `test_circuits_ci1.py` | ENLAZADO | — | no evaluado |
 | `CI-CCE-07` | Comparar métodos (nodal vs malla vs superposición) | `c.selector:elige` | `test_circuits_ci1.py` | ENLAZADO | — | no evaluado |
 | `CI-CCE-08` | Superposición | `c.metodo_superposicion:ejecuta` | `test_circuits_ci1.py` | ENLAZADO | — | no evaluado |
@@ -55,46 +55,46 @@ Los ítems no se pueden dar por «ejecutados y pasando» desde esta tabla: el re
 | `CI-CCE-11` | Transferencia de señal: ganancias, Rin, Rout, efectos de carga | `c.mna_simbolico:transferencia_mna`<br>`ac.impedance:measure_port` | `test_circuits_mna_simbolico_limites.py`<br>`test_f8d5_impedance.py`<br>`test_f8d8_ac_resonance.py`<br>(+3) | ENLAZADO | — | no evaluado |
 | `CI-CCE-12` | Linealidad y sensibilidad básica | `mna.sensitivity:solve_dc_sensitivity` | `test_e04_explainable_engineering_deep.py`<br>`test_f8m_analysis.py`<br>`test_f8n_lab_engines.py` | ENLAZADO | — | no evaluado |
 | `CI-CCE-13` | Op-amp ideal en zona lineal: configuraciones básicas | `c.calc_opamp:calc_opamp` | `test_circuits_ci8.py` | ENLAZADO | op-amp ideal únicamente | no evaluado |
-| `CI-CCE-14` | Op-amp con saturación y comparadores; Schmitt; característica de transferencia | `c.calc_analogico:calc_schmitt` | `test_circuits_ci8_ola4.py` | ENLAZADO | op-amp ideal; sin saturación a los carriles como componente (L8) | no evaluado |
-| `CI-CCE-15` | Diodo ideal y tabla de estados | `c.tramos:solve_piecewise`<br>`c.tramos:panel_hipotesis` | `test_circuits_ci2_tramos.py`<br>`test_circuits_ci9_hipotesis.py` | ENLAZADO | — | no evaluado |
+| `CI-CCE-14` | Op-amp con saturación y comparadores; Schmitt; característica de transferencia | `c.calc_analogico:calc_schmitt`<br>`c.circuitos_basicos:calc_opamp_caracteristica` | `test_circuits_ci36_circuitos_basicos.py`<br>`test_circuits_ci8_ola4.py` | ENLAZADO | op-amp ideal con saturación simétrica ±Vsat; sin offset, ganancia finita ni slew-rate | no evaluado |
+| `CI-CCE-15` | Diodo ideal y tabla de estados | `c.tramos:solve_piecewise`<br>`c.tramos:panel_hipotesis` | `test_circuits_ci2_tramos.py`<br>`test_circuits_ci31_recortadores.py`<br>`test_circuits_ci9_hipotesis.py` | ENLAZADO | — | no evaluado |
 | `CI-CCE-16` | Diodo `V_γ` (`+R_s`): característica de transferencia `V_o(V_i)` y señal triangular | `c.tramos:caracteristica_i_v`<br>`c.tramos:barrido_caracteristica` | `test_circuits_ci2_barrido.py`<br>`test_circuits_ci7_iv.py`<br>`test_circuits_ci9_diodo_circuito.py` | ENLAZADO | — | no evaluado |
-| `CI-CCE-17` | Zener (reguladores) y diodo con tres estados | `c.calc_dispositivos:calc_zener` | `test_circuits_ci8_ola3.py` | ENLAZADO | — | no evaluado |
-| `CI-CCE-18` | Diodo exponencial: punto de trabajo (Shockley) | `mna.diode:shockley_current`<br>`mna.nonlinear:solve_nonlinear_dc` | `test_e01_explainable_expansion.py`<br>`test_e01r_hardening.py`<br>`test_e02_explainable_analog.py`<br>(+9) | ENLAZADO | — | no evaluado |
-| `CI-CCE-19` | Recortadores, rectificación elemental y limitadores | `c.calc_dispositivos:calc_rectificador`<br>`c.tramos:solve_piecewise` | `test_circuits_ci2_tramos.py`<br>`test_circuits_ci8_ola3.py` | ENLAZADO | — | no evaluado |
-| `CI-CCE-20` | BJT: punto de trabajo en DC (zonas) | `c.calc_dispositivos:calc_bjt_q`<br>`mna.bjt:bjt_terminal_currents` | `test_circuits_ci8_ola3.py`<br>`test_e03_explainable_engineering.py`<br>`test_f8i_bjt.py` | ENLAZADO | — | no evaluado |
-| `CI-CCE-21` | BJT: diseño del punto de trabajo (elegir R) | `c.calc_dispositivos:calc_bjt_q` | `test_circuits_ci8_ola3.py` | ENLAZADO | diseño (elegir R): solo se resuelve el punto de trabajo dado | no evaluado |
+| `CI-CCE-17` | Zener (reguladores) y diodo con tres estados | `c.calc_dispositivos:calc_zener`<br>`c.circuitos_basicos:calc_zener_tres_estados` | `test_circuits_ci36_circuitos_basicos.py`<br>`test_circuits_ci8_ola3.py` | ENLAZADO | zener ideal V_z/V_f; carga resistiva | no evaluado |
+| `CI-CCE-18` | Diodo exponencial: punto de trabajo (Shockley) | `mna.diode:shockley_current`<br>`mna.nonlinear:solve_nonlinear_dc` | `test_circuits_ci27_teoremas.py`<br>`test_circuits_ci32_inversor_mos.py`<br>`test_e01_explainable_expansion.py`<br>(+11) | ENLAZADO | — | no evaluado |
+| `CI-CCE-19` | Recortadores, rectificación elemental y limitadores | `c.calc_dispositivos:calc_rectificador`<br>`c.tramos:solve_piecewise` | `test_circuits_ci2_tramos.py`<br>`test_circuits_ci31_recortadores.py`<br>`test_circuits_ci8_ola3.py` | ENLAZADO | — | no evaluado |
+| `CI-CCE-20` | BJT: punto de trabajo en DC (zonas) | `c.calc_dispositivos:calc_bjt_q`<br>`mna.bjt:bjt_terminal_currents` | `test_circuits_ci27_teoremas.py`<br>`test_circuits_ci8_ola3.py`<br>`test_e03_explainable_engineering.py`<br>(+1) | ENLAZADO | — | no evaluado |
+| `CI-CCE-21` | BJT: diseño del punto de trabajo (elegir R) | `c.calc_dispositivos:calc_bjt_q`<br>`c.polarizacion_bjt:calc_bjt_diseno` | `test_circuits_ci35_polarizacion_bjt.py`<br>`test_circuits_ci8_ola3.py` | ENLAZADO | criterio I_2 = k·I_B con V_E por defecto V_CC/10; región activa y V_BE fijo | no evaluado |
 | `CI-CCE-22` | BJT emisor común: pequeña señal, ganancia, `Rin`, `Rout` | `c.calc_dispositivos:calc_bjt_ps`<br>`ac.small_signal:solve_small_signal_ac` | `test_circuits_ci8_ola3.py`<br>`test_e03_explainable_engineering.py`<br>`test_f8j_small_signal_ac.py`<br>(+3) | ENLAZADO | — | no evaluado |
-| `CI-CCE-23` | EC con `R_E` parcialmente desacoplada | — | — | SIN_ENLACE | — | no evaluado |
-| `CI-CCE-24` | Potenciómetro en el emisor: hallar el parámetro `x` | — | — | SIN_ENLACE | — | no evaluado |
-| `CI-CCE-25` | Margen dinámico de la salida (BJT) | — | — | SIN_ENLACE | — | no evaluado |
-| `CI-CCE-26` | Colector común, base común, seguidores | `ac.small_signal:solve_small_signal_ac` | `test_e03_explainable_engineering.py`<br>`test_f8j_small_signal_ac.py`<br>`test_f8k_additional_semiconductors.py`<br>(+2) | ENLAZADO | colector común y base común: sin calculadora propia | no evaluado |
+| `CI-CCE-23` | EC con `R_E` parcialmente desacoplada | `c.etapas:calc_ec_re_parcial` | `test_circuits_ci25_etapas.py` | ENLAZADO | — | no evaluado |
+| `CI-CCE-24` | Potenciómetro en el emisor: hallar el parámetro `x` | `c.etapas:calc_potenciometro_emisor` | `test_circuits_ci25_etapas.py` | ENLAZADO | — | no evaluado |
+| `CI-CCE-25` | Margen dinámico de la salida (BJT) | `c.etapas:calc_margen_dinamico_bjt` | `test_circuits_ci25_etapas.py` | ENLAZADO | — | no evaluado |
+| `CI-CCE-26` | Colector común, base común, seguidores | `ac.small_signal:solve_small_signal_ac`<br>`c.polarizacion_bjt:calc_bjt_configuraciones` | `test_circuits_ci35_polarizacion_bjt.py`<br>`test_e03_explainable_engineering.py`<br>`test_f8j_small_signal_ac.py`<br>(+3) | ENLAZADO | híbrido-π sin r_o ni capacidades | no evaluado |
 | `CI-CCE-27` | Condensadores de acoplo/desacoplo y fuentes DC en pequeña señal | `ac.small_signal:solve_small_signal_ac`<br>`c.dibujo:a_pequena_senal` | `test_circuits_ci3.py`<br>`test_e03_explainable_engineering.py`<br>`test_f8j_small_signal_ac.py`<br>(+3) | ENLAZADO | — | no evaluado |
 | `CI-CCE-28` | BJT en conmutación (saturación como interruptor) | `c.control_carga:solve_conmutacion_bjt` | `test_circuits_ci9_conmutacion_bjt.py` | ENLAZADO | — | no evaluado |
 | `CI-CCE-29` | Característica V-I de bipolos y recta de carga | `c.tramos:caracteristica_i_v`<br>`c.trazador:traza_diodo` | `test_circuits_ci7_iv.py`<br>`test_circuits_ci7_trazador.py`<br>`test_circuits_ci9_diodo_circuito.py` | ENLAZADO | — | no evaluado |
-| `CI-CCE-30` | Errores de intrusismo de instrumentos (multímetro, osciloscopio) | — | — | SIN_ENLACE | — | no evaluado |
+| `CI-CCE-30` | Errores de intrusismo de instrumentos (multímetro, osciloscopio) | `c.instrumentos:calc_intrusismo`<br>`c.instrumentos:calc_senal_osciloscopio` | `test_circuits_ci26_instrumentos.py` | ENLAZADO | — | no evaluado |
 | `CI-CCE-31` | Simulación con PSPICE: netlist, `.OP`, Tellegen | `c.spice:genera_spice`<br>`c.simulacion:corre` | `test_circuits_auditoria.py`<br>`test_circuits_ci2_laplace_circuito.py`<br>`test_circuits_ci6_sim.py`<br>(+2) | ENLAZADO | — | `test_circuits_auditoria.py` |
-| `CI-CCE-32` | Linealidad y clasificación de teoremas aplicables | — | — | SIN_ENLACE | — | no evaluado |
-| `CI-CCE-33` | Circuitos con varias no linealidades combinadas | `mna.nonlinear:solve_nonlinear_dc` | `test_e01_explainable_expansion.py`<br>`test_e01r_hardening.py`<br>`test_e02_explainable_analog.py`<br>(+9) | ENLAZADO | — | no evaluado |
+| `CI-CCE-32` | Linealidad y clasificación de teoremas aplicables | `c.teoremas:clasifica_elemento`<br>`c.teoremas:teoremas_aplicables`<br>`c.teoremas:verifica_superposicion` | `test_circuits_ci27_teoremas.py` | ENLAZADO | — | no evaluado |
+| `CI-CCE-33` | Circuitos con varias no linealidades combinadas | `mna.nonlinear:solve_nonlinear_dc` | `test_circuits_ci32_inversor_mos.py`<br>`test_e01_explainable_expansion.py`<br>`test_e01r_hardening.py`<br>(+10) | ENLAZADO | — | no evaluado |
 | `CI-CCE-34` | Códigos de colores, series E, tolerancias, potencia nominal | `c.calc_ac:calc_colores`<br>`c.calc_dc:calc_serie_e`<br>`c.calc_unidades:calc_tolerancias` | `test_circuits_ci8.py`<br>`test_circuits_ci8_ola2.py` | ENLAZADO | — | no evaluado |
-| `CI-CCE-35` | Práctica con osciloscopio y generador | — | — | SIN_ENLACE | — | no evaluado |
+| `CI-CCE-35` | Práctica con osciloscopio y generador | `c.instrumentos:calc_senal_osciloscopio` | `test_circuits_ci26_instrumentos.py` | ENLAZADO | práctica de laboratorio: solo la parte calculable (lectura y errores del osciloscopio) | no evaluado |
 
 ## AC · Análisis de Circuitos
 
 | Ítem | Título | Símbolos | Pruebas (ficheros) | Estado | Límite / hueco | Indicio de oráculo |
 |---|---|---|---|---|---|---|
-| `CI-AC-01` | Linealización: del característico al modelo, punto de trabajo y validez | `c.dibujo:a_pequena_senal`<br>`ac.operating_point:ACOperatingPoint` | `test_circuits_ci3.py`<br>`test_e04_explainable_engineering_deep.py`<br>`test_f8d3_ac_mna.py`<br>(+6) | ENLAZADO | — | no evaluado |
+| `CI-AC-01` | Linealización: del característico al modelo, punto de trabajo y validez | `c.dibujo:a_pequena_senal`<br>`ac.operating_point:ACOperatingPoint`<br>`c.dispositivos_ext:calc_linealizacion` | `test_circuits_ci3.py`<br>`test_circuits_ci34_dispositivos_ext.py`<br>`test_e04_explainable_engineering_deep.py`<br>(+7) | ENLAZADO | — | no evaluado |
 | `CI-AC-02` | Diodo en pequeña señal (`r_d`) con condensadores de acoplo | `ac.small_signal:DiodeSmallSignalParams`<br>`ac.small_signal:solve_small_signal_ac` | `test_e03_explainable_engineering.py`<br>`test_f8j_small_signal_ac.py`<br>`test_f8k_additional_semiconductors.py`<br>(+2) | ENLAZADO | — | no evaluado |
-| `CI-AC-03` | BJT: modelo de pequeña señal (híbrido-π y T), parámetros | `ac.small_signal:BJTSmallSignalParams` | — | SIN_PRUEBA | modelo T y rb/re/rc: no identificados (L5) | no evaluado |
-| `CI-AC-04` | MOSFET: punto de trabajo en DC (resolución cuadrática) | `mna.mosfet:mos_operating_point`<br>`c.calc_dispositivos:calc_mos_q` | `test_circuits_ci8_ola3.py`<br>`test_e04_explainable_engineering_deep.py` | ENLAZADO | — | no evaluado |
-| `CI-AC-05` | MOS: diseño del divisor de polarización (`R_B/R_A` para `V_GSQ`) | `c.calc_dispositivos:calc_mos_q`<br>`c.calc_dc:calc_divisor_diseno` | `test_circuits_ci8_ola2.py`<br>`test_circuits_ci8_ola3.py` | ENLAZADO | diseño de V_GSQ: no verificado | no evaluado |
+| `CI-AC-03` | BJT: modelo de pequeña señal (híbrido-π y T), parámetros | `ac.small_signal:BJTSmallSignalParams`<br>`c.etapas:calc_bjt_modelos` | `test_circuits_ci33_extras.py` | ENLAZADO | híbrido-π y modelo T sin r_b, r_c ni capacidades | no evaluado |
+| `CI-AC-04` | MOSFET: punto de trabajo en DC (resolución cuadrática) | `mna.mosfet:mos_operating_point`<br>`c.calc_dispositivos:calc_mos_q`<br>`c.dispositivos_ext:calc_mos_q_rs` | `test_circuits_ci34_dispositivos_ext.py`<br>`test_circuits_ci8_ola3.py`<br>`test_e04_explainable_engineering_deep.py` | ENLAZADO | — | no evaluado |
+| `CI-AC-05` | MOS: diseño del divisor de polarización (`R_B/R_A` para `V_GSQ`) | `c.calc_dispositivos:calc_mos_q`<br>`c.calc_dc:calc_divisor_diseno`<br>`c.dispositivos_ext:calc_mos_diseno` | `test_circuits_ci34_dispositivos_ext.py`<br>`test_circuits_ci8_ola2.py`<br>`test_circuits_ci8_ola3.py` | ENLAZADO | — | no evaluado |
 | `CI-AC-06` | Etapa fuente común con degeneración: `g_m`, circuito de pequeña señal y ganancia `A_v0` | `c.calc_dispositivos:calc_mos_ps`<br>`ac.small_signal:MOSFETSmallSignalParams` | `test_circuits_ci8_ola3.py` | ENLAZADO | degeneración: no identificada | no evaluado |
 | `CI-AC-07` | `R_in`, `R_out` y ganancia con carga y fuente (modelo de amplificador) | `ac.impedance:measure_port`<br>`c.simbolico_incremental:funcion_transferencia_incremental` | `test_circuits_simbolico_incremental.py`<br>`test_f8d5_impedance.py`<br>`test_f8d8_ac_resonance.py`<br>(+3) | ENLAZADO | — | no evaluado |
-| `CI-AC-08` | Recta de carga en pequeña señal y margen dinámico (MOS) | — | — | SIN_ENLACE | — | no evaluado |
-| `CI-AC-09` | Efecto del punto de conexión del condensador de desacoplo (A↔B) | — | — | SIN_ENLACE | — | no evaluado |
-| `CI-AC-10` | Misma etapa con salida en otro terminal (seguidor/drenador común) y clasificación | — | — | SIN_ENLACE | — | no evaluado |
-| `CI-AC-11` | Comprobación de diseño del acoplamiento (`R_g` vs `R_in`, `R_L` vs `R_out`) | — | — | SIN_ENLACE | — | no evaluado |
-| `CI-AC-12` | BJT en configuraciones EC/CC/BC con `R_s`, `R_L`, parámetros de dos puertos | `ac.twoport:h_parameters`<br>`ac.small_signal:solve_small_signal_ac` | `test_e03_explainable_engineering.py`<br>`test_f8g_twoport_transformer.py`<br>`test_f8j_small_signal_ac.py`<br>(+3) | ENLAZADO | — | no evaluado |
-| `CI-AC-13` | Verificación de zona del transistor tras el cálculo (saturación, tríodo, corte) | `mna.mosfet:mos_region`<br>`mna.jfet:jfet_region`<br>`c.invariantes:regiones` | `test_f8k_additional_semiconductors.py`<br>`test_mathlab_circuits_ci0.py` | ENLAZADO | — | no evaluado |
+| `CI-AC-08` | Recta de carga en pequeña señal y margen dinámico (MOS) | `c.etapas:calc_margen_dinamico_mos` | `test_circuits_ci25_etapas.py` | ENLAZADO | — | no evaluado |
+| `CI-AC-09` | Efecto del punto de conexión del condensador de desacoplo (A↔B) | `c.etapas:calc_efecto_desacoplo` | `test_circuits_ci25_etapas.py` | ENLAZADO | — | no evaluado |
+| `CI-AC-10` | Misma etapa con salida en otro terminal (seguidor/drenador común) y clasificación | `c.etapas:clasifica_etapa`<br>`c.etapas:calc_etapa_mos` | `test_circuits_ci25_etapas.py` | ENLAZADO | — | no evaluado |
+| `CI-AC-11` | Comprobación de diseño del acoplamiento (`R_g` vs `R_in`, `R_L` vs `R_out`) | `c.etapas:calc_acoplamiento` | `test_circuits_ci25_etapas.py` | ENLAZADO | — | no evaluado |
+| `CI-AC-12` | BJT en configuraciones EC/CC/BC con `R_s`, `R_L`, parámetros de dos puertos | `ac.twoport:h_parameters`<br>`ac.small_signal:solve_small_signal_ac`<br>`c.polarizacion_bjt:calc_bjt_configuraciones` | `test_circuits_ci35_polarizacion_bjt.py`<br>`test_e03_explainable_engineering.py`<br>`test_f8g_twoport_transformer.py`<br>(+4) | ENLAZADO | híbrido-π sin r_o ni capacidades | no evaluado |
+| `CI-AC-13` | Verificación de zona del transistor tras el cálculo (saturación, tríodo, corte) | `mna.mosfet:mos_region`<br>`mna.jfet:jfet_region`<br>`c.invariantes:regiones` | `test_circuits_ci25_etapas.py`<br>`test_f8k_additional_semiconductors.py`<br>`test_mathlab_circuits_ci0.py` | ENLAZADO | — | no evaluado |
 | `CI-AC-14` | Carga/descarga RC y RL con una conmutación | `c.transitorio:solve_transitorio`<br>`c.calc_tiempo:calc_rc_tau` | `test_circuits_ci2_transitorio.py`<br>`test_circuits_ci8.py` | ENLAZADO | — | no evaluado |
 | `CI-AC-15` | Conmutaciones múltiples (t0, t1, retorno) y constantes distintas por tramo | `c.transitorio:solve_transitorio` | `test_circuits_ci2_transitorio.py` | ENLAZADO | — | no evaluado |
 | `CI-AC-16` | Con fuentes de corriente y condensador en estructura mixta (Thevenin del almacenador) | `c.transitorio:solve_transitorio` | `test_circuits_ci2_transitorio.py` | ENLAZADO | — | no evaluado |
@@ -107,73 +107,73 @@ Los ítems no se pueden dar por «ejecutados y pasando» desde esta tabla: el re
 | `CI-AC-23` | Circuito transformado de Laplace con condiciones iniciales | `c.laplace_circuito:resolver_laplace` | `test_circuits_ci2_laplace_circuito.py` | ENLAZADO | — | no evaluado |
 | `CI-AC-24` | Función de transferencia `H(s)` de un circuito (pasivo, op-amp ideal, con dependientes) | `c.simbolico:funcion_transferencia`<br>`c.mna_simbolico:transferencia_mna` | `test_circuits_barrido_jw.py`<br>`test_circuits_ci2_jw.py`<br>`test_circuits_mna_dependientes.py`<br>(+6) | ENLAZADO | TOPE_MNA = 8 incógnitas | no evaluado |
 | `CI-AC-25` | Forma de `H(s)` y tipo de respuesta frecuencial «sin calcular» | `c.bode:FormaBode` | `test_circuits_ci2_bode.py`<br>`test_circuits_ci7_asintotas.py` | ENLAZADO | — | no evaluado |
-| `CI-AC-26` | Respuesta libre/forzada, ZIR/ZSR y clasificación según polos | `ct.statespace:classify_eigenvalues` | `test_circuits_ci12_disc_pid_ui.py`<br>`test_f8p1_control_ci12_classification.py` | ENLAZADO | ZIR/ZSR: no identificados | no evaluado |
+| `CI-AC-26` | Respuesta libre/forzada, ZIR/ZSR y clasificación según polos | `ct.statespace:classify_eigenvalues`<br>`c.circuitos_basicos:calc_zir_zsr` | `test_circuits_ci12_disc_pid_ui.py`<br>`test_circuits_ci36_circuitos_basicos.py`<br>`test_f8p1_control_ci12_classification.py` | ENLAZADO | RLC serie con escalón; otras redes: por resolver_laplace (polos racionales) | no evaluado |
 | `CI-AC-27` | Condición para sinusoide mantenida (oscilación): parámetro `K` de una fuente dependiente | `ct.stability:routh_gain_range` | `test_f8p1_control_ci12_oraculos.py`<br>`test_f8p1_control_ci12_routh.py` | ENLAZADO | — | `test_f8p1_control_ci12_oraculos.py` |
 | `CI-AC-28` | Respuesta impulsional y al escalón | `ct.response:step_response`<br>`ct.response:impulse_response` | `test_f8p1_control.py`<br>`test_f8p1_control_ci12_discrete_analysis.py`<br>`test_f8p1_control_ci12_oraculos.py`<br>(+2) | ENLAZADO | — | `test_f8p1_control_ci12_oraculos.py` |
 | `CI-AC-29` | Variables de estado: ecuaciones de estado, forma canónica y autovalores = polos | `ct.statespace:tf_to_ss`<br>`ct.statespace:ss_eigenvalues`<br>`c.control_bridge:circuito_a_transferencia` | `test_f8p1_control.py`<br>`test_f8p1_control_ci12_bridge.py`<br>`test_f8p1_control_ci12_discrete.py`<br>(+3) | ENLAZADO | — | no evaluado |
 | `CI-AC-30` | Estabilidad (Routh, polos en el semiplano izquierdo) | `ct.stability:routh_of_poly` | `test_f8p1_control.py`<br>`test_f8p1_control_ci12_routh.py` | ENLAZADO | — | no evaluado |
-| `CI-AC-31` | Respuesta a excitaciones generales (rampa, exponencial, pulsos) y convolución | — | — | SIN_ENLACE | excitaciones generales y convolución: laguna L23 | no evaluado |
+| `CI-AC-31` | Respuesta a excitaciones generales (rampa, exponencial, pulsos) y convolución | `c.respuesta_general:calc_excitacion_general` | `test_circuits_ci28_respuesta_general.py` | ENLAZADO | — | no evaluado |
 | `CI-AC-32` | Régimen permanente sinusoidal con circuito transformado fasorial | `c.fasores:solve_fasorial` | `test_circuits_auditoria.py`<br>`test_circuits_ci2_fasores.py` | ENLAZADO | — | `test_circuits_auditoria.py` |
 | `CI-AC-33` | Potencia compleja, activa y reactiva; potencia entregada por una fuente u op-amp | `ac.power:analyze_power` | `test_f8d4_ac_power.py`<br>`test_f8e_dependent_sources.py`<br>`test_f8f_ideal_opamp.py`<br>(+1) | ENLAZADO | — | no evaluado |
 | `CI-AC-34` | Resonancia serie y paralelo, factor de calidad, sintonizable | `ac.resonance:scan_resonance`<br>`ac.resonance:quality_from_bandwidth` | `test_f8d8_ac_resonance.py`<br>`test_f8g_twoport_transformer.py` | ENLAZADO | — | no evaluado |
-| `CI-AC-35` | Series de Fourier y señales periódicas a través de filtros | — | — | SIN_ENLACE | Fourier: frontera con SIGNALS_LAB | no evaluado |
+| `CI-AC-35` | Series de Fourier y señales periódicas a través de filtros | `c.respuesta_general:calc_fourier_filtro` | `test_circuits_ci28_respuesta_general.py` | ENLAZADO | series de Fourier de formas periódicas clásicas a través de H(s); frontera con SIGNALS_LAB | no evaluado |
 | `CI-AC-36` | Bode directo: asintótico y real a partir de `H(s)` | `c.bode:magnitud_asintotica`<br>`c.bode:magnitud_real`<br>`ac.bode:analyze_bode` | `test_circuits_ci2_bode.py`<br>`test_f8d6_bode.py`<br>`test_f8d8_ac_resonance.py`<br>(+2) | ENLAZADO | — | no evaluado |
 | `CI-AC-37` | Bode inverso: de un diagrama a `H(s)` y diagrama polos-ceros | `c.sintesis:sintesis_inversa` | `test_circuits_ci2_bode.py` | ENLAZADO | — | no evaluado |
 | `CI-AC-38` | Síntesis: proponer un circuito que implemente `H(s)` (sin valores) | `c.sintesis:sketch_rc` | `test_circuits_ci2_bode.py` | ENLAZADO | solo estructuras RC | no evaluado |
-| `CI-AC-39` | Notch (rechaza banda): Twin-T, Wien y reconocimiento de topología | — | — | SIN_ENLACE | — | no evaluado |
+| `CI-AC-39` | Notch (rechaza banda): Twin-T, Wien y reconocimiento de topología | `c.analisis_filtros:calc_notch`<br>`c.analisis_filtros:calc_twin_t`<br>`c.analisis_filtros:reconoce_notch` | `test_circuits_ci29_filtros.py` | ENLAZADO | — | no evaluado |
 | `CI-AC-40` | Filtros activos con op-amp: tipo, `ω_0`, `Q`, ganancia | `c.filtros:disena_filtro`<br>`c.calc_analogico:calc_sallen_key` | `test_circuits_ci8_ola4.py`<br>`test_circuits_ci9_filtros.py` | ENLAZADO | — | no evaluado |
-| `CI-AC-41` | Tipo de respuesta según relaciones de componentes (efecto de `R_4/R_3` y `C_1=C_2`) | — | — | SIN_ENLACE | — | no evaluado |
+| `CI-AC-41` | Tipo de respuesta según relaciones de componentes (efecto de `R_4/R_3` y `C_1=C_2`) | `c.analisis_filtros:calc_sallen_key_relacion`<br>`c.analisis_filtros:calc_sallen_key` | `test_circuits_ci29_filtros.py` | ENLAZADO | — | no evaluado |
 | `CI-AC-42` | Oscilador de relajación con op-amp (Schmitt + integrador) | `c.osciladores:disena_triangular`<br>`c.osciladores:disena_schmitt` | `test_circuits_ci9_osciladores.py`<br>`test_circuits_ci9_osciladores_verificacion.py` | ENLAZADO | modelos ideales | `test_circuits_ci9_osciladores_verificacion.py` |
-| `CI-AC-43` | Respuesta en frecuencia de la etapa amplificadora con condensadores reales (`f_L`) | `ac.response:frequency_response`<br>`ac.small_signal:solve_small_signal_ac` | `test_circuits_barrido_jw.py`<br>`test_circuits_ci2_jw.py`<br>`test_e03_explainable_engineering.py`<br>(+14) | ENLAZADO | — | no evaluado |
+| `CI-AC-43` | Respuesta en frecuencia de la etapa amplificadora con condensadores reales (`f_L`) | `ac.response:frequency_response`<br>`ac.small_signal:solve_small_signal_ac`<br>`c.polarizacion_bjt:calc_frecuencias_bjt` | `test_circuits_barrido_jw.py`<br>`test_circuits_ci2_jw.py`<br>`test_circuits_ci35_polarizacion_bjt.py`<br>(+15) | ENLAZADO | f_L/f_H del EC por estimación (constantes de tiempo / Miller), contrastada con la respuesta exacta; no hay estimación para otras etapas | no evaluado |
 | `CI-AC-44` | Dos puertos y modelo de amplificador (parámetros z, y, h, g, ABCD) | `ac.twoport:z_parameters`<br>`ac.twoport:y_parameters`<br>`ac.twoport:h_parameters`<br>`ac.twoport:g_parameters`<br>`ac.twoport:abcd_parameters` | `test_f8g_twoport_transformer.py` | ENLAZADO | — | no evaluado |
 | `CI-AC-45` | Simulación y comprobación con netlist (`.OP`, `.DC`, `.AC`, `.TRAN`) | `c.simulacion:corre`<br>`c.spice:genera_spice` | `test_circuits_auditoria.py`<br>`test_circuits_ci2_laplace_circuito.py`<br>`test_circuits_ci6_sim.py`<br>(+2) | ENLAZADO | — | `test_circuits_auditoria.py` |
-| `CI-AC-46` | Cálculo de nota (CCE y AC) | — | — | SIN_ENLACE | corrección y nota: fase CI-13, sin empezar | no evaluado |
+| `CI-AC-46` | Cálculo de nota (CCE y AC) | `app.nota_final:nota_final_cce`<br>`app.nota_final:nota_final_ac`<br>`app.nota_final:nota_necesaria_cce`<br>`app.nota_final:nota_necesaria_ac` | `test_circuits_ci33_extras.py` | ENLAZADO | el redondeo oficial no consta en la guía: se devuelve exacto y redondeado a 2 decimales (convención de la aplicación) | no evaluado |
 
 ## DEV · Dispositivos
 
 | Ítem | Título | Símbolos | Pruebas (ficheros) | Estado | Límite / hueco | Indicio de oráculo |
 |---|---|---|---|---|---|---|
 | `CI-DEV-01` | Concentración de portadores | `c.calc_dispositivos:calc_semiconductor` | `test_circuits_ci8_ola3.py` | ENLAZADO | — | no evaluado |
-| `CI-DEV-02` | ni(T) y temperatura de intrínseco | `c.calc_dispositivos:calc_semiconductor` | `test_circuits_ci8_ola3.py` | ENLAZADO | temperatura de intrínseco: no verificado | no evaluado |
-| `CI-DEV-03` | Arrastre/difusión y Einstein | — | — | SIN_ENLACE | — | no evaluado |
-| `CI-DEV-04` | Resistividad y resistencia de barra | `c.calc_dispositivos:calc_semiconductor` | `test_circuits_ci8_ola3.py` | ENLAZADO | resistencia de barra: no verificado | no evaluado |
-| `CI-DEV-05` | Efecto Hall | — | — | SIN_ENLACE | — | no evaluado |
-| `CI-DEV-06` | Continuidad, longitud de difusión | — | — | SIN_ENLACE | — | no evaluado |
-| `CI-DEV-07` | Vbi, W, xn, xp, Emax | `c.calc_dispositivos:calc_pn` | `test_circuits_ci8_ola3.py` | ENLAZADO | — | no evaluado |
-| `CI-DEV-08` | Capacidad de unión Cj(V) | `c.calc_dispositivos:calc_pn` | `test_circuits_ci8_ola3.py` | ENLAZADO | — | no evaluado |
-| `CI-DEV-09` | Perfil C-V y extracción de dopaje | — | — | SIN_ENLACE | — | no evaluado |
-| `CI-DEV-10` | IS y corriente directa | `c.calc_dispositivos:calc_diodo`<br>`mna.diode:shockley_current` | `test_circuits_ci8_ola3.py`<br>`test_e02_explainable_analog.py`<br>`test_f8h_nonlinear_dc.py`<br>(+1) | ENLAZADO | — | no evaluado |
-| `CI-DEV-11` | Dependencia con T | — | — | SIN_ENLACE | — | no evaluado |
-| `CI-DEV-12` | Control de carga y capacidad de difusión | `c.control_carga:carga_almacenada` | `test_circuits_ci9_conmutacion.py` | ENLAZADO | — | no evaluado |
+| `CI-DEV-02` | ni(T) y temperatura de intrínseco | `c.calc_dispositivos:calc_semiconductor`<br>`c.dispositivos_ext:calc_temperatura_intrinseca` | `test_circuits_ci34_dispositivos_ext.py`<br>`test_circuits_ci8_ola3.py` | ENLAZADO | — | no evaluado |
+| `CI-DEV-03` | Arrastre/difusión y Einstein | `c.semiconductores:calc_arrastre_difusion` | `test_circuits_ci30_semiconductores.py` | ENLAZADO | — | no evaluado |
+| `CI-DEV-04` | Resistividad y resistencia de barra | `c.calc_dispositivos:calc_semiconductor`<br>`c.dispositivos_ext:calc_resistencia_barra` | `test_circuits_ci34_dispositivos_ext.py`<br>`test_circuits_ci8_ola3.py` | ENLAZADO | µ(N) es un modelo empírico (Caughey–Thomas, Si 300 K) | no evaluado |
+| `CI-DEV-05` | Efecto Hall | `c.semiconductores:calc_hall` | `test_circuits_ci30_semiconductores.py` | ENLAZADO | — | no evaluado |
+| `CI-DEV-06` | Continuidad, longitud de difusión | `c.semiconductores:calc_difusion_minoritarios` | `test_circuits_ci30_semiconductores.py` | ENLAZADO | — | no evaluado |
+| `CI-DEV-07` | Vbi, W, xn, xp, Emax | `c.calc_dispositivos:calc_pn`<br>`c.dispositivos_ext:calc_union_pn` | `test_circuits_ci34_dispositivos_ext.py`<br>`test_circuits_ci8_ola3.py` | ENLAZADO | — | no evaluado |
+| `CI-DEV-08` | Capacidad de unión Cj(V) | `c.calc_dispositivos:calc_pn`<br>`c.dispositivos_ext:calc_union_pn` | `test_circuits_ci34_dispositivos_ext.py`<br>`test_circuits_ci8_ola3.py` | ENLAZADO | — | no evaluado |
+| `CI-DEV-09` | Perfil C-V y extracción de dopaje | `c.semiconductores:calc_cv_dopaje` | `test_circuits_ci30_semiconductores.py` | ENLAZADO | — | no evaluado |
+| `CI-DEV-10` | IS y corriente directa | `c.calc_dispositivos:calc_diodo`<br>`mna.diode:shockley_current`<br>`c.dispositivos_ext:calc_is_diodo` | `test_circuits_ci27_teoremas.py`<br>`test_circuits_ci34_dispositivos_ext.py`<br>`test_circuits_ci8_ola3.py`<br>(+3) | ENLAZADO | — | no evaluado |
+| `CI-DEV-11` | Dependencia con T | `c.semiconductores:calc_diodo_temperatura` | `test_circuits_ci30_semiconductores.py` | ENLAZADO | — | no evaluado |
+| `CI-DEV-12` | Control de carga y capacidad de difusión | `c.control_carga:carga_almacenada`<br>`c.dispositivos_ext:calc_capacidad_difusion` | `test_circuits_ci34_dispositivos_ext.py`<br>`test_circuits_ci9_conmutacion.py` | ENLAZADO | — | no evaluado |
 | `CI-DEV-13` | Conmutación del diodo | `c.control_carga:solve_conmutacion` | `test_circuits_ci9_conmutacion.py` | ENLAZADO | — | no evaluado |
-| `CI-DEV-14` | Ruptura | `c.tramos:Ruptura` | — | SIN_PRUEBA | — | no evaluado |
-| `CI-DEV-15` | Punto de trabajo del diodo (varios modelos) | `c.tramos:solve_piecewise`<br>`mna.diode:variant_current` | `test_circuits_ci2_tramos.py`<br>`test_f8k_additional_semiconductors.py` | ENLAZADO | — | no evaluado |
-| `CI-DEV-16` | Varios diodos (ON/OFF) | `c.tramos:solve_piecewise`<br>`c.tramos:prueba_estado` | `test_circuits_ci2_tramos.py`<br>`test_circuits_ci9_hipotesis.py` | ENLAZADO | — | no evaluado |
+| `CI-DEV-14` | Ruptura | `c.semiconductores:calc_ruptura` | `test_circuits_ci33_extras.py` | ENLAZADO | — | no evaluado |
+| `CI-DEV-15` | Punto de trabajo del diodo (varios modelos) | `c.tramos:solve_piecewise`<br>`mna.diode:variant_current` | `test_circuits_ci2_tramos.py`<br>`test_circuits_ci31_recortadores.py`<br>`test_f8k_additional_semiconductors.py` | ENLAZADO | — | no evaluado |
+| `CI-DEV-16` | Varios diodos (ON/OFF) | `c.tramos:solve_piecewise`<br>`c.tramos:prueba_estado` | `test_circuits_ci2_tramos.py`<br>`test_circuits_ci31_recortadores.py`<br>`test_circuits_ci9_hipotesis.py` | ENLAZADO | — | no evaluado |
 | `CI-DEV-17` | Rectificadores y filtro con condensador | `c.calc_dispositivos:calc_rectificador` | `test_circuits_ci8_ola3.py` | ENLAZADO | — | no evaluado |
-| `CI-DEV-18` | Recortadores y sujetadores | — | — | SIN_ENLACE | — | no evaluado |
-| `CI-DEV-19` | Zener: regulación | `c.calc_dispositivos:calc_zener` | `test_circuits_ci8_ola3.py` | ENLAZADO | — | no evaluado |
-| `CI-DEV-20` | Pequeña señal del diodo | `ac.small_signal:DiodeSmallSignalParams` | — | SIN_PRUEBA | — | no evaluado |
-| `CI-DEV-21` | LED/fotodiodo en circuito | `c.optoelectronica:solve_led`<br>`c.optoelectronica:fotodiodo` | `test_circuits_ci9_fotodetectores.py`<br>`test_circuits_ci9_optoelectronica.py` | ENLAZADO | — | no evaluado |
-| `CI-DEV-22` | Región de funcionamiento del BJT | `c.calc_dispositivos:calc_bjt_q` | `test_circuits_ci8_ola3.py` | ENLAZADO | — | no evaluado |
+| `CI-DEV-18` | Recortadores y sujetadores | `c.recortadores:calc_recortador`<br>`c.recortadores:calc_sujetador` | `test_circuits_ci31_recortadores.py` | ENLAZADO | — | no evaluado |
+| `CI-DEV-19` | Zener: regulación | `c.calc_dispositivos:calc_zener`<br>`c.dispositivos_ext:calc_zener_peor_caso` | `test_circuits_ci34_dispositivos_ext.py`<br>`test_circuits_ci8_ola3.py` | ENLAZADO | — | no evaluado |
+| `CI-DEV-20` | Pequeña señal del diodo | `ac.small_signal:DiodeSmallSignalParams`<br>`c.dispositivos_ext:calc_capacidad_difusion` | `test_circuits_ci34_dispositivos_ext.py` | ENLAZADO | — | no evaluado |
+| `CI-DEV-21` | LED/fotodiodo en circuito | `c.optoelectronica:solve_led`<br>`c.optoelectronica:fotodiodo`<br>`c.dispositivos_ext:calc_led_serie` | `test_circuits_ci34_dispositivos_ext.py`<br>`test_circuits_ci9_fotodetectores.py`<br>`test_circuits_ci9_optoelectronica.py` | ENLAZADO | — | no evaluado |
+| `CI-DEV-22` | Región de funcionamiento del BJT | `c.calc_dispositivos:calc_bjt_q`<br>`c.polarizacion_bjt:clasifica_region_bjt` | `test_circuits_ci35_polarizacion_bjt.py`<br>`test_circuits_ci8_ola3.py` | ENLAZADO | — | no evaluado |
 | `CI-DEV-23` | Polarización por divisor (punto Q) | `c.calc_dispositivos:calc_bjt_q` | `test_circuits_ci8_ola3.py` | ENLAZADO | — | no evaluado |
-| `CI-DEV-24` | Corriente de base fija / realimentación colector | `c.calc_dispositivos:calc_bjt_q` | `test_circuits_ci8_ola3.py` | ENLAZADO | realimentación de colector: no verificado | no evaluado |
-| `CI-DEV-25` | Saturación y recta de carga | `c.trazador:traza_bjt` | `test_circuits_ci7_trazador.py` | ENLAZADO | — | no evaluado |
+| `CI-DEV-24` | Corriente de base fija / realimentación colector | `c.calc_dispositivos:calc_bjt_q`<br>`c.polarizacion_bjt:calc_bjt_polarizacion` | `test_circuits_ci35_polarizacion_bjt.py`<br>`test_circuits_ci8_ola3.py` | ENLAZADO | — | no evaluado |
+| `CI-DEV-25` | Saturación y recta de carga | `c.trazador:traza_bjt`<br>`c.polarizacion_bjt:calc_bjt_polarizacion` | `test_circuits_ci35_polarizacion_bjt.py`<br>`test_circuits_ci7_trazador.py` | ENLAZADO | — | no evaluado |
 | `CI-DEV-26` | Pequeña señal y ganancias | `c.calc_dispositivos:calc_bjt_ps`<br>`ac.small_signal:BJTSmallSignalParams` | `test_circuits_ci8_ola3.py` | ENLAZADO | — | no evaluado |
 | `CI-DEV-27` | Espejo de corriente | `c.calc_analogico:calc_espejo` | `test_circuits_ci8_ola4.py` | ENLAZADO | — | no evaluado |
 | `CI-DEV-28` | Conmutación del BJT | `c.control_carga:solve_conmutacion_bjt` | `test_circuits_ci9_conmutacion_bjt.py` | ENLAZADO | — | no evaluado |
-| `CI-DEV-29` | Estabilidad térmica y factor S | — | — | SIN_ENLACE | — | no evaluado |
-| `CI-DEV-30` | Umbral Vt y efecto cuerpo | `mna.mosfet:MOSParams` | `test_f8k_additional_semiconductors.py` | ENLAZADO | efecto cuerpo: no verificado | no evaluado |
+| `CI-DEV-29` | Estabilidad térmica y factor S | `c.semiconductores:calc_estabilidad_termica` | `test_circuits_ci30_semiconductores.py` | ENLAZADO | — | no evaluado |
+| `CI-DEV-30` | Umbral Vt y efecto cuerpo | `mna.mosfet:MOSParams`<br>`c.dispositivos_ext:calc_umbral_mos` | `test_circuits_ci25_etapas.py`<br>`test_circuits_ci27_teoremas.py`<br>`test_circuits_ci34_dispositivos_ext.py`<br>(+1) | ENLAZADO | sustrato uniforme, sin carga de óxido; V_FB por defecto de puerta n⁺-poli | no evaluado |
 | `CI-DEV-31` | Característica ID(VDS, VGS) | `c.trazador:traza_mosfet` | `test_circuits_ci7_trazador.py` | ENLAZADO | — | no evaluado |
-| `CI-DEV-32` | Polarización con autopolarización/divisor | `c.calc_dispositivos:calc_mos_q` | `test_circuits_ci8_ola3.py` | ENLAZADO | — | no evaluado |
-| `CI-DEV-33` | MOS como interruptor/resistencia (triodo) | `mna.mosfet:mos_region` | `test_f8k_additional_semiconductors.py` | ENLAZADO | — | no evaluado |
-| `CI-DEV-34` | Inversor y carga activa (MOS) | — | — | SIN_ENLACE | — | no evaluado |
-| `CI-DEV-35` | Pequeña señal MOS con gmb | `c.calc_dispositivos:calc_mos_ps`<br>`ac.small_signal:MOSFETSmallSignalParams` | `test_circuits_ci8_ola3.py` | ENLAZADO | gmb: no verificado | no evaluado |
+| `CI-DEV-32` | Polarización con autopolarización/divisor | `c.calc_dispositivos:calc_mos_q`<br>`c.dispositivos_ext:calc_mos_q_rs` | `test_circuits_ci34_dispositivos_ext.py`<br>`test_circuits_ci8_ola3.py` | ENLAZADO | — | no evaluado |
+| `CI-DEV-33` | MOS como interruptor/resistencia (triodo) | `mna.mosfet:mos_region`<br>`c.dispositivos_ext:calc_mos_ron` | `test_circuits_ci25_etapas.py`<br>`test_circuits_ci34_dispositivos_ext.py`<br>`test_f8k_additional_semiconductors.py` | ENLAZADO | — | no evaluado |
+| `CI-DEV-34` | Inversor y carga activa (MOS) | `c.inversor_mos:calc_inversor_mos` | `test_circuits_ci32_inversor_mos.py` | ENLAZADO | — | no evaluado |
+| `CI-DEV-35` | Pequeña señal MOS con gmb | `c.calc_dispositivos:calc_mos_ps`<br>`ac.small_signal:MOSFETSmallSignalParams`<br>`c.dispositivos_ext:calc_mos_gmb` | `test_circuits_ci34_dispositivos_ext.py`<br>`test_circuits_ci8_ola3.py` | ENLAZADO | — | no evaluado |
 | `CI-DEV-36` | Autopolarización JFET | `c.calc_dispositivos:calc_jfet` | `test_circuits_ci8_ola3.py` | ENLAZADO | — | no evaluado |
 | `CI-DEV-37` | LED: color y eficiencia | `c.optoelectronica:solve_led`<br>`c.optoelectronica:longitud_de_onda` | `test_circuits_ci9_optoelectronica.py` | ENLAZADO | — | no evaluado |
 | `CI-DEV-38` | Fotodetector | `c.optoelectronica:fotodiodo`<br>`c.optoelectronica:responsividad` | `test_circuits_ci9_fotodetectores.py` | ENLAZADO | — | no evaluado |
 | `CI-DEV-39` | Célula solar | `c.optoelectronica:celula_solar` | `test_circuits_ci9_fotodetectores.py` | ENLAZADO | — | no evaluado |
 | `CI-DEV-40` | Láser: umbral y modos | `c.optoelectronica:solve_laser`<br>`c.optoelectronica:modo_de_cavidad` | `test_circuits_ci9_laser.py` | ENLAZADO | — | no evaluado |
-| `CI-DEV-41` | Cuestiones cortas (ver §15) | — | — | SIN_ENLACE | cuestiones cortas: fase CI-13, sin empezar | no evaluado |
+| `CI-DEV-41` | Cuestiones cortas (ver §15) | `c.cuestiones:banco`<br>`c.cuestiones:genera`<br>`c.cuestiones:responde`<br>`c.cuestiones:verifica_banco` | `test_circuits_ci33_extras.py` | ENLAZADO | — | no evaluado |
 
 ## AN · Electrónica analógica
 
