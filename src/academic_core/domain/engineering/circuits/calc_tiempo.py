@@ -315,14 +315,29 @@ def calc_valor_eficaz(forma: str, vp: str, duty: str | None = None):
     t.anade("eficaz", f"onda {f}",
             despues=f"Vrms={vrms}, Vmed={vmed}, Ff={ff}, Fc={fc}",
             motivo="integrales cerradas de la forma ideal")
-    # segundo camino: RMS muestreado en Decimal (sin float en el dominio)
-    rms_num = (sum(v * v for v in vals) / n).sqrt()
+    # Ff = Vrms/Vmed y Fc = Vp/Vrms por definición, sobre los valores ya
+    # calculados: el texto de la forma cerrada no es el dato.
+    ff_num = vrms / vmed
+    fc_num = vpd / vrms
+    # segundo camino: valores muestreados en Decimal (sin float en el dominio).
+    # Compara los cuatro números, no solo el eficaz; es un muestreo a n puntos,
+    # así que un duty < 1/n o una forma muy fina puede dar DIFIERE: falla
+    # cerrado, nunca se da por bueno.
     unit = vrms / vpd
-    ok = abs(rms_num - unit) <= abs(unit) * D("1e-3") + D("1e-12")
+    rms_num = (sum(v * v for v in vals) / n).sqrt()
+    med_num = sum(vals) / n
+    tol = D("1e-3")
+    ok = (abs(rms_num - unit) <= abs(unit) * tol + D("1e-12")
+          and abs(med_num - vmed / vpd) <= abs(vmed / vpd) * tol + D("1e-12")
+          and abs(vmed / vpd) > 0 and rms_num > 0
+          and abs(rms_num / med_num - ff_num) <= abs(ff_num) * tol
+          and abs(1 / rms_num - fc_num) <= abs(fc_num) * tol)
     return _res(calc, f"eficaz ({f})",
-                {"Vrms": vrms, "Vmed": vmed, "Ff": ff, "Fc": fc},
+                {"Vrms": vrms, "Vmed": vmed, "Ff": ff_num, "Fc": fc_num,
+                 "Ff_forma": ff, "Fc_forma": fc},
                 f"{vp} {f}", t, ok,
-                f"muestreo a {n} puntos coincide" if ok else "DIFIERE",
+                f"muestreo a {n} puntos coincide en Vrms, Vmed, Ff y Fc"
+                if ok else "DIFIERE",
                 "V")
 
 
@@ -355,16 +370,30 @@ def calc_db(modo: str, valor: str, direccion: str = "a_db",
     if m.startswith("suma"):
         partes = [Fraction(_base(_mag(p.strip(), "W", "potencia")))
                   for p in valor.split("+")]
+        if any(p < 0 for p in partes):
+            raise EntradaInvalida(
+                "la suma es de potencias: ninguna puede ser negativa")
+        total = sum(partes)
+        if total <= 0:
+            raise EntradaInvalida(
+                "la suma de potencias es 0: no tiene nivel en dBm")
         with con_precision():
             db = D(10) * decimal_log10(
-                sum(D(p.numerator) / D(p.denominator) for p in partes)
-                / D("0.001"), ctx)
+                D(total.numerator) / D(total.denominator) / D("0.001"), ctx)
+            # segundo camino: el nivel devuelto, deshecho a vatios, tiene que
+            # dar la suma exacta de las potencias (no solo ser coherente
+            # consigo mismo)
+            vuelta = D("0.001") * ctx.power(D(10), db / D(10))
+        esperado = D(total.numerator) / D(total.denominator)
+        ok = abs(vuelta - esperado) <= esperado * D("1e-12")
         t.anade("db", "suma de potencias, no de dB",
                 despues=f"{db} dBm",
                 motivo="los dB no se suman: se suman los mW")
-        conv = declara(db="10log10")
-        return _res(calc, "dBm de la suma", {"dBm": db}, valor, t, True,
-                    "definición directa", "dBm", validez="dBm ref 1 mW")
+        return _res(calc, "dBm de la suma", {"dBm": db}, valor, t, ok,
+                    "10^(dBm/10)·1 mW devuelve la suma"
+                    if ok else "DIFIERE", "dBm",
+                    conv=(("db", declara(db="10log10")["db"]),),
+                    validez="dBm ref 1 mW")
     refs = {"dbm": ("1 mW", "W", 10), "dbw": ("1 W", "W", 10),
             "dbv": ("1 V", "V", 20), "dbu": ("0.775 V", "V", 20),
             "dbµv": ("1 uV", "V", 20), "dbuv": ("1 uV", "V", 20)}
@@ -396,7 +425,13 @@ def calc_db(modo: str, valor: str, direccion: str = "a_db",
                     "ida y vuelta coinciden" if ok else "DIFIERE", uni,
                     conv=(("db", conv["db"]),),
                     validez=f"{m} ref {ref_v}")
-    k = 20 if m.startswith("amp") else 10
+    if m.startswith("amp"):
+        k = 20
+    elif m.startswith("pot"):
+        k = 10
+    else:
+        raise EntradaInvalida(
+            "modo: amplitud, potencia, suma, dbm, dbw, dbv, dbu o dbµv")
     conv = declara(db="20log10" if k == 20 else "10log10")
     if did in ("a_db", "adb"):
         x = Fraction(_base(_mag(valor, "1", "razón")))

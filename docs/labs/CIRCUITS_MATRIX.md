@@ -179,7 +179,7 @@ Los ítems no se pueden dar por «ejecutados y pasando» desde esta tabla: el re
 
 | Ítem | Título | Símbolos | Pruebas (ficheros) | Estado | Límite / hueco | Indicio de oráculo |
 |---|---|---|---|---|---|---|
-| `CI-AN-01` | Ganancias y efecto de carga | `c.calc_dc:calc_divisor`<br>`c.calc_tiempo:calc_db` | `test_circuits_ci8.py` | ENLAZADO | — | no evaluado |
+| `CI-AN-01` | Ganancias y efecto de carga | `c.calc_dc:calc_divisor`<br>`c.calc_tiempo:calc_db` | `test_circuits_ci8.py`<br>`test_circuits_db_eficaz_mpmath.py` | ENLAZADO | — | no evaluado |
 | `CI-AN-02` | Cascada de etapas | `rf.networks:cascade_abcd` | `test_f8p3_rf.py` | ENLAZADO | cascada de etapas amplificadoras: solo la cascada ABCD genérica | no evaluado |
 | `CI-AN-03` | Conversión entre tipos de amplificador | `c.amplificadores_an:calc_conversion_amplificador` | `test_circuits_ci41_amplificadores_an.py` | ENLAZADO | amplificador lineal unilateral con R_i y R_o | no evaluado |
 | `CI-AN-04` | EC con y sin RE | `c.etapas:calc_ec_re_parcial`<br>`c.calc_dispositivos:calc_bjt_q` | `test_circuits_ci25_etapas.py`<br>`test_circuits_ci43_sistemas_an.py`<br>`test_circuits_ci8_ola3.py` | ENLAZADO | híbrido-π sin r_o; la aproximación −R_C/(r_e+R_E) del spec es aproximada (se contrasta con la exacta, error 0,8 %) | no evaluado |
@@ -241,10 +241,10 @@ Los ítems no se pueden dar por «ejecutados y pasando» desde esta tabla: el re
 
 | Ítem | Título | Símbolos | Pruebas (ficheros) | Estado | Límite / hueco | Indicio de oráculo |
 |---|---|---|---|---|---|---|
-| `CI-RF-01` | Conversión dB/dBm/Np y suma de potencias | `c.calc_unidades:calc_neper`<br>`c.calc_tiempo:calc_db` | `test_circuits_ci8.py`<br>`test_circuits_ci8_ola2.py` | ENLAZADO | dBm y suma de potencias: no verificado | no evaluado |
+| `CI-RF-01` | Conversión dB/dBm/Np y suma de potencias | `c.calc_unidades:calc_neper`<br>`c.calc_tiempo:calc_db` | `test_circuits_ci8.py`<br>`test_circuits_ci8_ola2.py`<br>`test_circuits_db_eficaz_mpmath.py` | ENLAZADO | contrastado con mpmath; la suma admite solo potencias en W (no niveles dBm como término); dBu con ref 0,775 V | no evaluado |
 | `CI-RF-02` | Potencia disponible del generador y adaptación conjugada | `rf.matching:conjugate_match` | `test_f8p3_rf.py` | ENLAZADO | — | no evaluado |
-| `CI-RF-03` | Parámetros de la línea, bajas pérdidas, `α_c` y `α_d` | `rf.lines:LineRLGC`<br>`rf.lines:PropagationConstant` | `test_f8p3_rf.py` | ENLAZADO | — | no evaluado |
-| `CI-RF-04` | Línea con pérdidas: `Z_in`, ondas, tabla de potencias, balance | `rf.lines:input_impedance` | `test_f8p3_rf.py` | ENLAZADO | tabla de potencias y balance: no verificado | no evaluado |
+| `CI-RF-03` | Parámetros de la línea, bajas pérdidas, `α_c` y `α_d` | `rf.lines:LineRLGC`<br>`rf.lines:PropagationConstant` | `test_f8p3_rf.py`<br>`test_rf_line_waves_mpmath.py` | ENLAZADO | — | no evaluado |
+| `CI-RF-04` | Línea con pérdidas: `Z_in`, ondas, tabla de potencias, balance | `rf.lines:input_impedance`<br>`rf.line_waves:line_power_balance` | `test_f8p3_rf.py`<br>`test_rf_line_waves_mpmath.py` | ENLAZADO | contrastado con mpmath (contorno por ABCD y pérdida por integral) en línea RLGC con cargas Z/abierto/corto/adaptada; fasores de pico; sin porcentaje reflejado con Z0 complejo; Z_in infinita falla cerrado | no evaluado |
 | `CI-RF-05` | Problema inverso de línea (rama mínima) | `c.rf_lineas:calc_linea_inversa` | `test_circuits_ci44_rf.py` | ENLAZADO | ramas de k por Δφ módulo 2π: se devuelve la mínima con ε_r ≥ 1 | no evaluado |
 | `CI-RF-06` | ROE, `\ | `rf.lines:reflection_coefficient`<br>`rf.margins:vswr` | `test_e04_explainable_engineering_deep.py`<br>`test_f8p3_rf.py` | ENLAZADO | — | no evaluado |
 | `CI-RF-07` | Transitorio en línea, diagrama de rebotes | `c.rf_lineas:calc_rebotes` | `test_circuits_ci44_rf.py` | ENLAZADO | FDTD solo para carga reactiva con τ ≥ T/5 y t < 3T (si no, FUERA DE RANGO); N rebotes finitos | no evaluado |
@@ -270,7 +270,7 @@ Los ítems no se pueden dar por «ejecutados y pasando» desde esta tabla: el re
 
 | Ítem | Título | Símbolos | Pruebas (ficheros) | Estado | Límite / hueco | Indicio de oráculo |
 |---|---|---|---|---|---|---|
-| `CI-PW-01` | Valor medio y eficaz de onda periódica a trozos; FF y CF | `c.calc_tiempo:calc_valor_eficaz` | `test_circuits_ci8.py` | ENLAZADO | factor de forma y de cresta: no verificado | no evaluado |
+| `CI-PW-01` | Valor medio y eficaz de onda periódica a trozos; FF y CF | `c.calc_tiempo:calc_valor_eficaz` | `test_circuits_ci8.py`<br>`test_circuits_db_eficaz_mpmath.py` | ENLAZADO | contrastado por cuadratura con mpmath en seno, cuadrada, triangular, diente y PWM ideales; no formas a trozos arbitrarias; PWM con D < 1/2000 no recibe sello ok (fallo cerrado) | no evaluado |
 | `CI-PW-02` | Rectificador monofásico con filtro C: rizado, conducción, corriente de pico | `c.calc_dispositivos:calc_rectificador` | `test_circuits_ci8_ola3.py` | ENLAZADO | — | no evaluado |
 | `CI-PW-03` | Rectificador trifásico controlado y solape | `c.potencia_ac:calc_rectificador_3f` | `test_circuits_ci39_potencia_ac.py` | ENLAZADO | conducción continua con corriente constante; solape μ < 60° (si no, se declara fuera de rango) | no evaluado |
 | `CI-PW-04` | Potencia con armónicos, THD, PF, corrección | `c.potencia_ac:calc_potencia_armonicos` | `test_circuits_ci39_potencia_ac.py` | ENLAZADO | tensión senoidal pura; armónicos de corriente dados | no evaluado |

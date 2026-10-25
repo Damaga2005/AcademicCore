@@ -227,10 +227,10 @@ ITEMS: dict[str, tuple[tuple[str, ...], str]] = {
     "CI-AN-56": (("c.sistemas_an:calc_interruptor_sh",), 'R_on constante, fuga constante e inyección de carga independiente de la señal'),
     "CI-AN-57": (("c.salidas:informe_practica",), ""),
     # ---- RF ----------------------------------------------------------
-    "CI-RF-01": (("c.calc_unidades:calc_neper", "c.calc_tiempo:calc_db"), "dBm y suma de potencias: no verificado"),
+    "CI-RF-01": (("c.calc_unidades:calc_neper", "c.calc_tiempo:calc_db"), "contrastado con mpmath; la suma admite solo potencias en W (no niveles dBm como término); dBu con ref 0,775 V"),
     "CI-RF-02": (("rf.matching:conjugate_match",), ""),
     "CI-RF-03": (("rf.lines:LineRLGC", "rf.lines:PropagationConstant"), ""),
-    "CI-RF-04": (("rf.lines:input_impedance",), "tabla de potencias y balance: no verificado"),
+    "CI-RF-04": (("rf.lines:input_impedance", "rf.line_waves:line_power_balance"), "contrastado con mpmath (contorno por ABCD y pérdida por integral) en línea RLGC con cargas Z/abierto/corto/adaptada; fasores de pico; sin porcentaje reflejado con Z0 complejo; Z_in infinita falla cerrado"),
     "CI-RF-05": (("c.rf_lineas:calc_linea_inversa",), 'ramas de k por Δφ módulo 2π: se devuelve la mínima con ε_r ≥ 1'),
     "CI-RF-06": (("rf.lines:reflection_coefficient", "rf.margins:vswr"), ""),
     "CI-RF-07": (("c.rf_lineas:calc_rebotes",), 'FDTD solo para carga reactiva con τ ≥ T/5 y t < 3T (si no, FUERA DE RANGO); N rebotes finitos'),
@@ -252,7 +252,7 @@ ITEMS: dict[str, tuple[tuple[str, ...], str]] = {
     "CI-RF-23": (("c.rf_sistemas:calc_nolineal_rf",), 'no linealidad cúbica débil; la comparación con la composición de polinomios es algebraicamente equivalente (no independiente en cuanto al modelo)'),
     "CI-RF-24": (("c.rf_lineas:calc_guia_onda",), 'guía rectangular vacía/dieléctrico homogéneo, pared ideal; cavidad solo por resonancia geométrica'),
     # ---- PW ----------------------------------------------------------
-    "CI-PW-01": (("c.calc_tiempo:calc_valor_eficaz",), "factor de forma y de cresta: no verificado"),
+    "CI-PW-01": (("c.calc_tiempo:calc_valor_eficaz",), "contrastado por cuadratura con mpmath en seno, cuadrada, triangular, diente y PWM ideales; no formas a trozos arbitrarias; PWM con D < 1/2000 no recibe sello ok (fallo cerrado)"),
     "CI-PW-02": (("c.calc_dispositivos:calc_rectificador",), ""),
     "CI-PW-03": (("c.potencia_ac:calc_rectificador_3f",), 'conducción continua con corriente constante; solape μ < 60° (si no, se declara fuera de rango)'),
     "CI-PW-04": (("c.potencia_ac:calc_potencia_armonicos",), 'tensión senoidal pura; armónicos de corriente dados'),
