@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-10-25 - CI-9 (ola 31): verificación ampliada
+
+- Oráculo ngspice del pico del op-amp real (1,0101365993 V frente a 1,010136599314 V de un barrido denso), un caso.
+- Suite `-k circuits`: 1975 passed, 14 failed antes de arreglar pruebas desfasadas (ayudante de ngspice, tolerancia 1e-25 sobre `complex`, etiqueta de estabilidad y FDNR polarizado). Tras los arreglos solo se reejecutaron los tres ficheros tocados (107 passed + 3). Suite completa y CI sin repetir; la ola sigue PARCIAL.
+
 ## 2026-10-25 - CI-9 (ola 31, PARCIAL): camino real del op-amp
 
 - `analiza_opamps(..., opamp=...)` construye un segundo netlist con `OpAmpReal` (`gbw`/`ro`/`cmrr`) para la reconstrucción racional, excursión/slew exactos y muestreo de la salida. Offset y ruido mantienen el netlist ideal.

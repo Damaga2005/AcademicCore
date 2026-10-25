@@ -249,7 +249,8 @@ def test_paso_todo_modulo_1_ceros_espejo_y_mna(tipo, n):
                            n=n, respuesta="paso_todo")
     assert _fallos(filtro) == []
     for f in (10, 300, 1000, 5000, 100000):
-        assert abs(abs(_h(filtro, f)) - 1) <= 1e-25
+        # `_h` devuelve complex de doble precisión: 1e-25 no es alcanzable.
+        assert abs(abs(_h(filtro, f)) - 1) <= 1e-14
     # Retardo en continua: el doble que el del paso bajo con los mismos polos.
     if tipo == "bessel":
         p = signal.besselap(n, norm="mag")[1] * _w(1000)

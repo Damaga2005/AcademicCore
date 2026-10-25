@@ -259,13 +259,15 @@ def test_gic_solo_la_polaridad_elegida_es_estable(tipo, forma):
             assert re_max > 0, pol
 
 
-def test_fdnr_con_op_amp_real_declara_el_polo_del_origen():
+def test_fdnr_polarizado_con_op_amp_real_es_estable_y_el_ideal_declara_el_origen():
     filtro = disena_filtro("chebyshev1", "1000", "1", "2000", "40",
                            tecnologia="gic", gbw="1e7")
     fallos = _fallos(filtro)
-    clave = ("con op-amps reales, cada etapa es estable (frecuencias naturales "
-             "del circuito con el macromodelo)")
-    assert clave in fallos and "origen" in fallos[clave]
+    clave = ("con el modelo real (macromodelo del op-amp, OTA no ideal y "
+             "polarización del FDNR), cada etapa es estable")
+    # Con la polarización del FDNR (ola 27) el modelo real es estable: el
+    # polo del origen desaparece (Re(p) máx < 0).
+    assert clave not in fallos
     # Con op-amp ideal, el polo del origen se declara y el resto coincide.
     detalle = {n: d for n, ok, d in filtro.verificacion}
     assert "origen" in detalle[
@@ -319,8 +321,8 @@ def test_ota_con_op_amp_real_estable():
     filtro = disena_filtro("butterworth", "1000", "1", "2000", "40",
                            tecnologia="ota", gbw="1e7")
     detalle = {n: (ok, d) for n, ok, d in filtro.verificacion}
-    assert detalle["con op-amps reales, cada etapa es estable (frecuencias "
-                   "naturales del circuito con el macromodelo)"][0]
+    assert detalle["con el modelo real (macromodelo del op-amp, OTA no ideal y "
+                   "polarización del FDNR), cada etapa es estable"][0]
     assert detalle["con op-amps reales, la cascada por el motor de alterna "
                    "coincide con el producto de las etapas (MNA en s)"][0]
 
