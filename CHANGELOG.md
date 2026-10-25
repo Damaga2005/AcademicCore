@@ -4764,3 +4764,26 @@ de E0/E01.
   - Los límites L5, L8 y L23 de `CIRCUITS_LAB.md` (§ de limitaciones del motor) **no cambian**: estas calculadoras no
     modifican los motores `mna/*`.
   - Conocido y no corregido: `decimal_cos` (módulo `math`) pierde precisión con argumentos enormes (dígito 22 a 1e30).
+
+## 2026-10-25 — Circuitos: ME, PW, AN y RF sin ítems «sin enlace» (63 ítems, matriz 260/260 ENLAZADO)
+
+- **Alcance**: calculadoras nuevas para los 63 ítems que quedaban `SIN_ENLACE`: ME (11, `medida.py`), PW (20,
+  `convertidores.py`, `potencia_ac.py`, `magneticos.py`, `tecnologia.py`), AN (21; `amplificadores_an.py`,
+  `no_lineales_an.py`, `sistemas_an.py`, y AN-04/05/10 enlazados a símbolos existentes con pruebas del ejemplo del spec)
+  y RF (11, `rf_lineas.py`, `rf_sistemas.py`). Segundo camino: MNA/Newton/`rf.*` de producción, estado estacionario
+  periódico exacto, RK4, FDTD, enumeración de estados; pruebas con scipy/numpy y ejemplos numéricos del spec.
+- **Pruebas nuevas**: ci37 (34), ci38 (20), ci39 (15), ci40 (22), ci41 (21), ci42 (14), ci43 (14), ci44 (45).
+- **Resultados medidos** (local, Linux, Python 3.13): `pytest tests/test_circuits*.py tests/test_f8p1*.py
+  tests/test_architecture.py` (sin `test_circuits_ci12_ola5_ui.py`, aborta de forma intermitente por Qt):
+  **2852 pasan, 6 omitidas, 0 fallos**. `python tests/circuits_matriz_logica.py --check` → «al día»;
+  `tests/test_circuits_matriz_trazable.py`: 10 pasan. Matriz: 260 ENLAZADO, 0 SIN_ENLACE. **CI remota no ejecutada.**
+- **Qué NO está probado / límites**:
+  - `ENLAZADO` = «símbolo existente nombrado por una prueba», no «ítem entero correcto».
+  - Multisección binomial/Chebyshev: teoría de pequeñas reflexiones con corrección; el borde exacto de banda del
+    binomial difiere ≈3 % de la teoría (se informa `borde_exacto`). Microstrip ≈1 % (Hammerstad/Jensen), sin dispersión.
+  - FDTD de carga reactiva solo con τ ≥ T/5 y t < 3T (si no, FUERA DE RANGO). Peor caso del DAC: cota inferior (400
+    esquinas con semilla). Oscilador: Γ_in(f) tabulada, interpolación lineal, sin estado estacionario no lineal.
+  - RF-23: la comparación con la composición de polinomios cúbicos es algebraicamente equivalente a la fórmula
+    (verificación de implementación, no de modelo). RF-20: un solo punto de frecuencia; S12 = 0 rechazado.
+  - Flyback DCM: la fórmula del spec trae un factor N2/N1 extra que la simulación exacta no confirma (discrepancia
+    abierta). `decimal_cos` pierde precisión con argumentos enormes (sin corregir). Los límites L5, L8, L23 no cambian.
