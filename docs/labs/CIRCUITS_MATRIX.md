@@ -15,10 +15,10 @@
 | Concepto | Ítems |
 |---|---|
 | En alcance (ítems con id en el spec) | 260 |
-| `ENLAZADO` (símbolo existente y referenciado por pruebas) | 197 |
-| · de ellos, con límite declarado | 51 |
+| `ENLAZADO` (símbolo existente y referenciado por pruebas) | 208 |
+| · de ellos, con límite declarado | 62 |
 | `SIN_PRUEBA` (símbolo existente, ninguna prueba lo menciona) | 0 |
-| `SIN_ENLACE` (sin símbolo identificado) | 63 |
+| `SIN_ENLACE` (sin símbolo identificado) | 52 |
 | Con indicio de oráculo por nombre de fichero | 18 |
 | Excluidos del recuento | 1 |
 |   · `CI-CCE-1` | mención de rango («CI-CCE-1…10») en la nota de ids ambiguos, no un ítem |
@@ -35,7 +35,7 @@ Los ítems no se pueden dar por «ejecutados y pasando» desde esta tabla: el re
 | AN · Electrónica analógica | 57 | 36 | 0 | 21 |
 | RF · Alta frecuencia | 24 | 13 | 0 | 11 |
 | PW · Energía y tecnología | 26 | 6 | 0 | 20 |
-| ME · Medida e incertidumbre | 16 | 5 | 0 | 11 |
+| ME · Medida e incertidumbre | 16 | 16 | 0 | 0 |
 | CT · Control | 15 | 15 | 0 | 0 |
 
 ## CCE · Circuitos y Componentes Electrónicos
@@ -304,19 +304,19 @@ Los ítems no se pueden dar por «ejecutados y pasando» desde esta tabla: el re
 | `CI-ME-01` | Incertidumbre tipo A/B y combinación | `me.o1_inputs:type_a`<br>`me.o1_inputs:type_b_rectangular`<br>`g.gum:evaluate_gum` | `test_circuits_ci12_3_metrologia.py`<br>`test_e01_explainable_expansion.py`<br>`test_e01r_hardening.py`<br>(+3) | ENLAZADO | — | no evaluado |
 | `CI-ME-02` | Grados efectivos, `k`, `U`, redondeo y balance | `me.o2_propagate:evaluate_budget`<br>`me.o2_propagate:coverage_factor` | `test_e04_explainable_engineering_deep.py` | ENLAZADO | — | no evaluado |
 | `CI-ME-03` | Monte Carlo de la incertidumbre (GUM-S1) | `me.o7_montecarlo:simular_gum` | `test_circuits_ci12_3_metrologia.py` | ENLAZADO | correlación solo gaussiana; hasta 10 000 muestras (CI12_3 matrix) | no evaluado |
-| `CI-ME-04` | Ajuste lineal, error de linealidad, intervalo de trabajo | — | — | SIN_ENLACE | CI-12.4 sin empezar | no evaluado |
-| `CI-ME-05` | Ajuste no lineal y linealización | — | — | SIN_ENLACE | CI-12.4 sin empezar | no evaluado |
-| `CI-ME-06` | RTD y NTC: modelos, inversión, linealización | — | — | SIN_ENLACE | — | no evaluado |
-| `CI-ME-07` | Termopar con compensación de unión fría y AD590 | — | — | SIN_ENLACE | — | no evaluado |
+| `CI-ME-04` | Ajuste lineal, error de linealidad, intervalo de trabajo | `c.medida:calc_ajuste_lineal` | `test_circuits_ci37_medida.py` | ENLAZADO | errores solo en y (MCO); sin Deming ni ponderados; intervalo de trabajo por búsqueda exhaustiva de tramos contiguos, no por bisección | no evaluado |
+| `CI-ME-05` | Ajuste no lineal y linealización | `c.medida:calc_ajuste_linealizado` | `test_circuits_ci37_medida.py` | ENLAZADO | tres modelos (inversa, exponencial, potencia); Gauss–Newton de dos parámetros, sin Levenberg–Marquardt | no evaluado |
+| `CI-ME-06` | RTD y NTC: modelos, inversión, linealización | `c.medida:calc_rtd`<br>`c.medida:calc_ntc` | `test_circuits_ci37_medida.py` | ENLAZADO | RTD solo T ≥ 0 °C (sin término C); NTC: modelo β y Steinhart–Hart con puntos dados | no evaluado |
+| `CI-ME-07` | Termopar con compensación de unión fría y AD590 | `c.medida:calc_termopar_ucf` | `test_circuits_ci37_medida.py` | ENLAZADO | termopar lineal en el intervalo (sensibilidad media); AD590 ideal 1 µA/K; el amplificador es un no inversor ideal | no evaluado |
 | `CI-ME-08` | Puentes y galgas: sensibilidad, no linealidad, hilos | `c.calc_dc:calc_wheatstone` | `test_circuits_ci8.py` | ENLAZADO | galgas, no linealidad e hilos: no verificado | no evaluado |
-| `CI-ME-09` | Ruido: densidad espectral a valor eficaz y ENBW | — | — | SIN_ENLACE | — | no evaluado |
-| `CI-ME-10` | Interferencias, CMRR, PSRR, acoplamiento | — | — | SIN_ENLACE | — | no evaluado |
-| `CI-ME-11` | Sondas compensadas, coaxial y tiempo de subida | — | — | SIN_ENLACE | — | no evaluado |
+| `CI-ME-09` | Ruido: densidad espectral a valor eficaz y ENBW | `c.medida:calc_ruido` | `test_circuits_ci37_medida.py` | ENLAZADO | ruido gaussiano estacionario; ENBW de Butterworth de orden n | no evaluado |
+| `CI-ME-10` | Interferencias, CMRR, PSRR, acoplamiento | `c.medida:calc_interferencia` | `test_circuits_ci37_medida.py` | ENLAZADO | CMRR/PSRR constantes; acoplamiento capacitivo con un solo condensador parásito; sin bucles de masa | no evaluado |
+| `CI-ME-11` | Sondas compensadas, coaxial y tiempo de subida | `c.medida:calc_sonda` | `test_circuits_ci37_medida.py` | ENLAZADO | polos simples; la regla de la raíz cuadrática es aproximada (error medido en la simulación) | no evaluado |
 | `CI-ME-12` | Cuantización, ENOB, SNR | `c.calc_analogico:calc_adc` | `test_circuits_ci8_ola4.py` | ENLAZADO | — | no evaluado |
-| `CI-ME-13` | Lazo 4-20 mA y conversión de escalas | — | — | SIN_ENLACE | — | no evaluado |
-| `CI-ME-14` | Aberrantes (curso y Chauvenet), autocorrelación | — | — | SIN_ENLACE | CI-12.4 sin empezar | no evaluado |
-| `CI-ME-15` | Veracidad, fidelidad, RMSE y corrección de sesgo | — | — | SIN_ENLACE | CI-12.4 sin empezar | no evaluado |
-| `CI-ME-16` | Respuesta temporal del sensor con retardo | — | — | SIN_ENLACE | — | no evaluado |
+| `CI-ME-13` | Lazo 4-20 mA y conversión de escalas | `c.medida:calc_lazo_4_20` | `test_circuits_ci37_medida.py` | ENLAZADO | transmisor lineal; umbrales NAMUR 3,6/21 mA | no evaluado |
+| `CI-ME-14` | Aberrantes (curso y Chauvenet), autocorrelación | `c.medida:calc_aberrantes` | `test_circuits_ci37_medida.py` | ENLAZADO | cuartiles tipo 7; Chauvenet/z/IQR en un solo paso | no evaluado |
+| `CI-ME-15` | Veracidad, fidelidad, RMSE y corrección de sesgo | `c.medida:calc_veracidad_fidelidad` | `test_circuits_ci37_medida.py` | ENLAZADO | x_ref sin incertidumbre | no evaluado |
+| `CI-ME-16` | Respuesta temporal del sensor con retardo | `c.medida:calc_sensor_retardo` | `test_circuits_ci37_medida.py` | ENLAZADO | primer orden con retardo puro | no evaluado |
 
 ## CT · Control
 
