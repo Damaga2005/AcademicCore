@@ -15,10 +15,10 @@
 | Concepto | Ítems |
 |---|---|
 | En alcance (ítems con id en el spec) | 260 |
-| `ENLAZADO` (símbolo existente y referenciado por pruebas) | 220 |
-| · de ellos, con límite declarado | 74 |
+| `ENLAZADO` (símbolo existente y referenciado por pruebas) | 228 |
+| · de ellos, con límite declarado | 82 |
 | `SIN_PRUEBA` (símbolo existente, ninguna prueba lo menciona) | 0 |
-| `SIN_ENLACE` (sin símbolo identificado) | 40 |
+| `SIN_ENLACE` (sin símbolo identificado) | 32 |
 | Con indicio de oráculo por nombre de fichero | 18 |
 | Excluidos del recuento | 1 |
 |   · `CI-CCE-1` | mención de rango («CI-CCE-1…10») en la nota de ids ambiguos, no un ítem |
@@ -34,7 +34,7 @@ Los ítems no se pueden dar por «ejecutados y pasando» desde esta tabla: el re
 | DEV · Dispositivos | 41 | 41 | 0 | 0 |
 | AN · Electrónica analógica | 57 | 36 | 0 | 21 |
 | RF · Alta frecuencia | 24 | 13 | 0 | 11 |
-| PW · Energía y tecnología | 26 | 18 | 0 | 8 |
+| PW · Energía y tecnología | 26 | 26 | 0 | 0 |
 | ME · Medida e incertidumbre | 16 | 16 | 0 | 0 |
 | CT · Control | 15 | 15 | 0 | 0 |
 
@@ -284,17 +284,17 @@ Los ítems no se pueden dar por «ejecutados y pasando» desde esta tabla: el re
 | `CI-PW-12` | Push-pull y puentes: balance de flujo | `c.convertidores:calc_aislado` | `test_circuits_ci38_convertidores.py` | ENLAZADO | push-pull y puentes como buck equivalente; el balance de flujo se declara, no se simula | no evaluado |
 | `CI-PW-13` | Inversor SPWM: `m_a`, armónicos, THD, filtro LC | `c.potencia_ac:calc_spwm` | `test_circuits_ci39_potencia_ac.py` | ENLAZADO | muestreo natural, zona lineal m_a ≤ 1, sin tiempo muerto; THD truncada a m ≤ m_max (la exacta se da aparte) | no evaluado |
 | `CI-PW-14` | Promediado y pequeña señal `G_vd(s)` | `c.convertidores:calc_gvd` | `test_circuits_ci38_convertidores.py` | ENLAZADO | buck, boost y buck-boost ideales en CCM; sin compensación ni modo corriente | no evaluado |
-| `CI-PW-15` | Diseño de inductor con núcleo y entrehierro | — | — | SIN_ENLACE | CI-11 sin empezar | no evaluado |
+| `CI-PW-15` | Diseño de inductor con núcleo y entrehierro | `c.magneticos:calc_inductor` | `test_circuits_ci40_magneticos_tecnologia.py` | ENLAZADO | entrehielo concentrado sin dispersión de bordes; sin saturación suave del núcleo | no evaluado |
 | `CI-PW-16` | Transformador: `V = 4,44fNA_eB_m`, `L_m`, `L_lk` | `c.calc_ac:calc_transformador` | `test_circuits_ci8_ola2.py` | ENLAZADO | V = 4,44fNA_eB_m, L_m y L_lk: no verificado | no evaluado |
-| `CI-PW-17` | Pérdidas de núcleo (Steinmetz) y cobre (pelicular) | — | — | SIN_ENLACE | CI-11 sin empezar | no evaluado |
-| `CI-PW-18` | Pérdidas del MOSFET y diodo | — | — | SIN_ENLACE | CI-11 sin empezar | no evaluado |
+| `CI-PW-17` | Pérdidas de núcleo (Steinmetz) y cobre (pelicular) | `c.magneticos:calc_perdidas_magneticos` | `test_circuits_ci40_magneticos_tecnologia.py` | ENLAZADO | Steinmetz solo en el rango ajustado; cobre: hilo redondo aislado sin proximidad (factor de Dowell no implementado) | no evaluado |
+| `CI-PW-18` | Pérdidas del MOSFET y diodo | `c.magneticos:calc_perdidas_semiconductor` | `test_circuits_ci40_magneticos_tecnologia.py` | ENLAZADO | transiciones por el modelo de solape (el simultáneo lineal da 1/3); R_ds(on) lineal en T_j; la red térmica (CI-PW-19) no se calcula aquí | no evaluado |
 | `CI-PW-19` | Red térmica y `T_j` | `c.calc_dispositivos:calc_termica` | `test_circuits_ci8_ola3.py` | ENLAZADO | red térmica de varias etapas: no verificado | no evaluado |
 | `CI-PW-20` | Fotovoltaica: curva I-V implícita, MPP, dimensionado | `c.optoelectronica:celula_solar` | `test_circuits_ci9_fotodetectores.py` | ENLAZADO | MPP y dimensionado: no verificado | no evaluado |
-| `CI-PW-21` | Baterías: Peukert, SOC, autonomía | — | — | SIN_ENLACE | — | no evaluado |
-| `CI-PW-22` | dB en EMC y blindaje | — | — | SIN_ENLACE | — | no evaluado |
-| `CI-PW-23` | Acoplamiento capacitivo/inductivo, par trenzado | — | — | SIN_ENLACE | — | no evaluado |
-| `CI-PW-24` | Filtros EMI y desacoplo con condensadores reales | — | — | SIN_ENLACE | — | no evaluado |
-| `CI-PW-25` | Fiabilidad serie/paralelo y Arrhenius | — | — | SIN_ENLACE | — | no evaluado |
+| `CI-PW-21` | Baterías: Peukert, SOC, autonomía | `c.tecnologia:calc_bateria` | `test_circuits_ci40_magneticos_tecnologia.py` | ENLAZADO | Peukert con k constante y contaje de culombios; el modelo de Thévenin completo (R1C1) y Nernst no están | no evaluado |
+| `CI-PW-22` | dB en EMC y blindaje | `c.tecnologia:calc_emc_db` | `test_circuits_ci40_magneticos_tecnologia.py` | ENLAZADO | onda plana en campo lejano; lámina plana; reflexión y absorción del metal sin estructura | no evaluado |
+| `CI-PW-23` | Acoplamiento capacitivo/inductivo, par trenzado | `c.tecnologia:calc_acoplamiento` | `test_circuits_ci40_magneticos_tecnologia.py` | ENLAZADO | un condensador parásito / una inductancia mutua; el par trenzado solo cuenta áreas con signo alternado | no evaluado |
+| `CI-PW-24` | Filtros EMI y desacoplo con condensadores reales | `c.tecnologia:calc_filtro_emi` | `test_circuits_ci40_magneticos_tecnologia.py` | ENLAZADO | LC de segundo orden y paralelo de condensadores reales; filtro de modo común con choke no modelado | no evaluado |
+| `CI-PW-25` | Fiabilidad serie/paralelo y Arrhenius | `c.tecnologia:calc_fiabilidad` | `test_circuits_ci40_magneticos_tecnologia.py` | ENLAZADO | λ constante, fallos independientes y sin reparación; hasta 14 componentes distintos | no evaluado |
 | `CI-PW-26` | Tolerancias, series E, peor caso y Monte Carlo | `c.calc_unidades:calc_tolerancias`<br>`mna.analysis:solve_worst_case`<br>`me.o6_tolerances:analizar_tolerancias` | `test_circuits_ci12_3_metrologia.py`<br>`test_circuits_ci8_ola2.py`<br>`test_e04_explainable_engineering_deep.py`<br>(+2) | ENLAZADO | Monte Carlo del circuito: ver mna.analysis y metrology.o7 | no evaluado |
 
 ## ME · Medida e incertidumbre
