@@ -578,7 +578,8 @@ def calc_mos_q(vcc: str, r1: str, r2: str, rd: str, k: str, vth: str):
     R2 = _q(r2, "ohm", "R2")
     RD = _q(rd, "ohm", "RD")
     # K en A/V² entra como número plano (el lector no tiene A/V²)
-    K = _num(k, "K (A/V²)")
+    from academic_core.domain.engineering.circuits.dispositivos_ext import _kfac
+    K = _kfac(k, "K (A/V²)")      # prefijo SI opcional («0.5m») como en los enunciados
     Vth = _q(vth, "V", "Vth")
     if min(Vcc, R1, R2, RD, K) <= 0 or Vth <= 0:
         raise EntradaInvalida("Vcc/R1/R2/RD/K/Vth positivos")
@@ -674,7 +675,8 @@ def calc_mos_ps(id_: str, k: str, vth: str, lam: str = "0",
     """gm = 2·ID/Vov, ro = 1/(λ·ID), Av de la fuente común."""
     calc = CALC["CI-CALC-mos-ps"]
     ID = _q(id_, "A", "ID")
-    K = _num(k, "K (A/V²)")
+    from academic_core.domain.engineering.circuits.dispositivos_ext import _kfac
+    K = _kfac(k, "K (A/V²)")      # prefijo SI opcional («0.5m») como en los enunciados
     Vth = _q(vth, "V", "Vth")
     LAM = _num(lam, "lambda (1/V)")
     RD = _q(rd, "ohm", "RD")

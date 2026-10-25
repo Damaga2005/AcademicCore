@@ -104,8 +104,10 @@ def ejecuta(circuito: Circuit, perfil, traza: Traza,
         usadas[idx[nudo]] = True
     aplazadas = []
     for g, miembros in sorted(grupos.items()):
+        # solo las fuentes con los dos extremos libres: un extremo ya fijado por otra
+        # fuente (cadena masa → V → nudo → V → …) no está en `padre`
         dentro = [(p, m, vs, r) for (p, m, vs, r) in internas
-                  if raiz(p) == g]
+                  if p in padre and m in padre and raiz(p) == g]
         # KCL combinada en el primer miembro (las V interiores se cancelan;
         # las fijas no entran: su corriente sale a posteriori por KCL)
         terminos, rhs, texto = _kcl_grupo(

@@ -133,12 +133,15 @@ def _equivalente(circuito: Circuit, modelos: dict[str, ModeloDiodo],
     return copia, sustitutas
 
 
-def _vth_sin_diodo(circuito: Circuit, comp) -> Fraction:
+def _vth_sin_diodo(circuito: Circuit, comp, quitar: set | None = None) -> Fraction:
     """Tensión en bornes del diodo con él quitado (lo que vería apagado).
 
-    Quitar la rama puede dejar nudos flotando: entonces no hay Vth que
-    mirar y el estado no se confirma por aquí.
+    ``quitar`` son las referencias que también se quitan: con todos los diodos
+    apagados los demás están abiertos y el análisis de Thevenin no admite
+    diodos en el circuito. Quitar la rama puede dejar nudos flotando: entonces
+    no hay Vth que mirar y el estado no se confirma por aquí.
     """
+    fuera = {r.upper() for r in (quitar or ())} | {comp.ref.upper()}
     from academic_core.domain.engineering.thevenin import (
         TheveninPort, analyze_thevenin,
     )
@@ -147,7 +150,7 @@ def _vth_sin_diodo(circuito: Circuit, comp) -> Fraction:
     )
     base = Circuit(f"{circuito.name}-sin-{comp.ref}")
     for c in circuito.components:
-        if c.ref.upper() != comp.ref.upper():
+        if c.ref.upper() not in fuera:
             base.add(c)
     base.nets.update(circuito.nets)
     res = analyze_thevenin(base, TheveninPort(comp.pins["A"], comp.pins["K"]))
@@ -188,7 +191,7 @@ def _prueba_todo_off(circuito: Circuit, modelos: dict[str, ModeloDiodo],
                     if c.ref.upper() == r.upper())
         vgamma = Fraction(0) if mod.kind == "IDEAL" else mod.vgamma
         try:
-            v = _vth_sin_diodo(circuito, comp)
+            v = _vth_sin_diodo(circuito, comp, quitar=set(modelos))
         except Exception as exc:
             return False, f"{r} OFF sin Vth que mirar ({exc})", None, {}
         if v > vgamma:
