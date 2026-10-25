@@ -56,6 +56,7 @@ from academic_core.domain.engineering.circuits.filtros_topologias import (
     TECNOLOGIAS,
     Etapa,
     OpAmpReal,
+    OtaReal,
     componentes_netlist,
     disena_etapa,
     omega0_q,
@@ -559,7 +560,7 @@ def _h_mna(circuito, frecuencias: tuple) -> list:
 
 
 def _h_etapas_s(etapas: tuple, opamp: OpAmpReal | None,
-                frecuencias: tuple) -> list:
+                frecuencias: tuple, **opciones) -> list:
     """`∏ V(out)/V(in)` de las etapas, cada una por el MNA en `s` (`jω`).
 
     Vale para la cascada porque cada etapa sale por una fuente ideal (op-amp
@@ -570,7 +571,7 @@ def _h_etapas_s(etapas: tuple, opamp: OpAmpReal | None,
     motivos = [""] * len(frecuencias)
     for etapa in etapas:
         try:
-            mna = MnaS(circuito_etapa(etapa, opamp))
+            mna = MnaS(circuito_etapa(etapa, opamp, **opciones))
         except EntradaInvalida as exc:
             return [(None, f"MNA en s: {exc}")] * len(frecuencias)
         for i, f in enumerate(frecuencias):
@@ -624,15 +625,18 @@ def _polos_tf(tf: TransferFunctionTF) -> tuple:
     return _raices_cuadratica(DecimalComplex(-a1 / a2, _CERO), a0 / a2)
 
 
-def frecuencias_naturales(etapa: Etapa, opamp: OpAmpReal | None = None):
+def frecuencias_naturales(etapa: Etapa, opamp: OpAmpReal | None = None,
+                          **opciones):
     """Frecuencias naturales del circuito de una etapa (MNA en `s`).
 
-    Devuelve `(polos, motivo)`; `polos` es `None` si el cálculo no se pudo
-    hacer, con el motivo (falla cerrado).
+    `opciones` pasa a `componentes_netlist` (`bias`, `ota_model`). Devuelve
+    `(polos, motivo)`; `polos` es `None` si el cálculo no se pudo hacer, con
+    el motivo (falla cerrado).
     """
     from academic_core.domain.engineering.circuits.filtros_mna_s import MnaS
     try:
-        return MnaS(circuito_etapa(etapa, opamp)).polos(_w(etapa.f0)), ""
+        return MnaS(circuito_etapa(etapa, opamp, **opciones)).polos(
+            _w(etapa.f0)), ""
     except EntradaInvalida as exc:
         return None, str(exc)
 
@@ -787,16 +791,21 @@ def predistorsiona(f: Decimal, fclk: Decimal) -> Decimal:
 
 def _analiza_sc(etapas, fclk, tf, ajuste_con_signo, r, bordes_paso,
                 bordes_rechazo, paso, rechazo, limite_paso: Decimal,
-                as_db: Decimal, modo: str) -> dict:
+                as_db: Decimal, modo: str, q_inj=None, gbw=None) -> dict:
     """Respuesta exacta del filtro conmutado (`filtros_sc`) y sus filas.
 
     Bordes y bandas son los **pedidos** (sin predistorsionar). En modo
     `bilineal` la referencia es `H(z) = H_a(s(z))`, que en `z = e^{jωT}`
     vale `H_a(j·2π·f')` con `f'` la frecuencia predistorsionada; en modo
     `equivalente`, la propia `H_a(jω)` (el error del reloj se ve tal cual).
+
+    `q_inj` (culombios por interruptor) y `gbw` (Hz) son las dos no
+    idealidades de primer orden de `filtros_sc`: la inyección de carga solo
+    desplaza la continua, y la GBW limita el asentamiento de cada fase.
     """
     from academic_core.domain.engineering.circuits.filtros_sc import (
-        estabilidad_sc, red_de_etapas, respuesta_sc,
+        alfa_asentamiento, estabilidad_sc, offset_sc, red_de_etapas,
+        respuesta_sc,
     )
     filas = [_fila("SC · fclk", fclk, "Hz", "reloj (dato)"),
              _fila("SC · diseño", modo, "",
@@ -805,7 +814,7 @@ def _analiza_sc(etapas, fclk, tf, ajuste_con_signo, r, bordes_paso,
     verificacion = []
     nyquist = fclk / Decimal(2)
     try:
-        red = red_de_etapas(etapas)
+        red = red_de_etapas(etapas, q_inyeccion=q_inj, gbw=gbw)
     except EntradaInvalida as exc:
         verificacion.append(("el circuito conmutado se puede analizar", False, str(exc)))
         return {"filas": filas, "verificacion": verificacion, "ajuste": None}
@@ -847,10 +856,44 @@ def _analiza_sc(etapas, fclk, tf, ajuste_con_signo, r, bordes_paso,
 
     try:
         respuesta = respuesta_sc(red, fclk, todos)
-        polos_z = estabilidad_sc(red)
+        polos_z = estabilidad_sc(red, fclk)
     except EntradaInvalida as exc:
         verificacion.append(("el circuito conmutado se puede analizar", False, str(exc)))
         return {"filas": filas, "verificacion": verificacion, "ajuste": None}
+    if q_inj is not None:
+        filas.append(_fila("SC · inyección de carga por interruptor", q_inj, "C",
+                           "±q/2 en cada placa al abrir (modelo simétrico de "
+                           "primer orden; el signo es convención)"))
+        desvio, motivo = offset_sc(red, fclk)
+        if desvio is None:
+            filas.append(_fila("SC · desviación de continua por inyección",
+                               "no definida", "", motivo))
+        else:
+            filas.append(_fila("SC · desviación de continua por inyección",
+                               desvio, "V", motivo))
+        sin_inj = respuesta_sc(red_de_etapas(etapas, gbw=gbw), fclk, todos)
+        error_inj = max((x - y).modulus() for x, y in zip(respuesta, sin_inj))
+        escala_inj = max((y.modulus() for y in sin_inj), default=_CERO)
+        verificacion.append((
+            "la inyección de carga no cambia H(z): es un término afín, solo "
+            "desplaza la continua",
+            error_inj <= Decimal("1e-40") * max(escala_inj, _UNO),
+            f"diferencia máxima = {error_inj} en {len(todos)} frecuencias"))
+    if gbw is not None:
+        alfa = alfa_asentamiento(red, fclk)
+        filas.append(_fila("SC · GBW del op-amp", gbw, "Hz",
+                           "dato: un polo por fase, sin slew"))
+        filas.append(_fila("SC · asentamiento por fase", alfa, "",
+                           "α = 1 − exp(−π·GBW/fclk); 1 = asentamiento completo"))
+        h_continua = respuesta_sc(red_de_etapas(etapas), fclk, (Decimal(0),))[0]
+        h_gbw = respuesta_sc(red, fclk, (Decimal(0),))[0]
+        error_dc = abs(h_gbw.modulus() - h_continua.modulus())
+        verificacion.append((
+            "la GBW finita no cambia la ganancia de continua: el retardo de "
+            "asentamiento escala A, B y O por el mismo α",
+            error_dc <= Decimal("1e-30") * max(h_continua.modulus(), _UNO),
+            f"|H(0)| con GBW = {h_gbw.modulus()}, sin GBW = "
+            f"{h_continua.modulus()}; diferencia = {error_dc}"))
     referencias = [ideal(f) for f in todos]
     if modo == "bilineal":
         # La ganancia que falta: el cociente en el punto de la banda de paso
@@ -1381,6 +1424,76 @@ def _etapa_redondeada(etapa: Etapa, serie_r: str | None,
     return _etapa_con(etapa, mejor)
 
 
+def _coste_cascada(lista, etapas_ref, bordes_paso, bordes_rechazo,
+                   limite_paso, as_d) -> tuple:
+    """`(violación de la especificación, desviación de rasgos)` del filtro entero.
+
+    La violación es `max(0, Ap real − Ap pedida) + max(0, As pedida − As real)`
+    en los bordes; la desviación es el mayor `|ln(x'/x)|` de `ω0`, `Q` y `ωz`
+    de cada sección. Se comparan lexicográficamente: primero la especificación
+    del filtro completo, después parecerse al diseño nominal.
+    """
+    prod = lista[0].tf
+    for etapa in lista[1:]:
+        prod = series(prod, etapa.tf)
+    maxp = max((_atenuacion(prod, f) for f in bordes_paso), default=_CERO)
+    minr = min((_atenuacion(prod, f) for f in bordes_rechazo), default=as_d)
+    viol = (max(_CERO, maxp - limite_paso)
+            + max(_CERO, as_d - minr))
+    ctx = make_context()
+    desv = _CERO
+    for etapa, ref in zip(lista, etapas_ref):
+        for a, b in zip(_rasgos(etapa.tf), _rasgos(ref.tf)):
+            if a is None or b is None:
+                continue
+            desv = max(desv, abs(ctx.ln(a / b)))
+    return viol, desv
+
+
+def _etapas_serie_global(etapas_serie, etapas_ref, serie_r, serie_c,
+                         bordes_paso, bordes_rechazo, limite_paso, as_d,
+                         pasadas: int = 3):
+    """Descenso coordenado sobre **todo** el filtro (ola 27).
+
+    Parte de la serie E por sección y prueba, componente a componente, sus
+    dos vecinos; acepta el cambio solo si mejora el coste del filtro entero
+    (primero la especificación en los bordes, después los rasgos). Nunca
+    empeora el coste de partida. No es exhaustivo: no promete el óptimo
+    global ni que la especificación se cumpla si el punto de partida no la
+    cumple.
+    """
+    def serie_de(nombre):
+        return {"R": serie_r, "C": serie_c}.get(nombre[0])
+
+    actual = list(etapas_serie)
+    mejor = _coste_cascada(actual, etapas_ref, bordes_paso, bordes_rechazo,
+                           limite_paso, as_d)
+    for _ in range(pasadas):
+        cambio = False
+        for i, etapa in enumerate(actual):
+            valores = {n: v for n, v, _u in etapa.componentes}
+            for nombre, _v, _u in etapa.componentes:
+                serie = serie_de(nombre)
+                if serie is None:
+                    continue
+                debajo, encima = vecinos_serie(valores[nombre], serie)
+                for candidato in (debajo, encima):
+                    if candidato == valores[nombre]:
+                        continue
+                    prueba = dict(valores)
+                    prueba[nombre] = candidato
+                    lista = actual[:i] + [_etapa_con(etapa, prueba)] + actual[i + 1:]
+                    coste = _coste_cascada(lista, etapas_ref, bordes_paso,
+                                           bordes_rechazo, limite_paso, as_d)
+                    if coste < mejor:
+                        actual, mejor = lista, coste
+                        valores = prueba
+                        cambio = True
+        if not cambio:
+            break
+    return tuple(actual)
+
+
 def _disena_filtro(tipo: str, fp, ap_db, fs, as_db, n=None,
                    gbw=None, c=Decimal("10e-9"),
                    traza: Traza | None = None, respuesta: str = "paso_bajo",
@@ -1394,8 +1507,12 @@ def _disena_filtro(tipo: str, fp, ap_db, fs, as_db, n=None,
                    vsat=None, vos=None, ib=None, en=None,
                    temperatura=Decimal(300), optimiza_bordes: bool = False,
                    retardo=None, serie_optima: bool = False,
+                   serie_global: bool = False,
                    monte_carlo=None, semilla=1,
-                   distribucion: str = "uniforme") -> Filtro:
+                   distribucion: str = "uniforme",
+                   in_noise=None, cmrr=None, ro=None,
+                   ota_ro=None, ota_gbw=None, ota_sr=None, ota_vsat=None,
+                   q_inj=None) -> Filtro:
     t = _normaliza(tipo)
     if t not in _ALIAS_TIPO:
         raise EntradaInvalida(
@@ -1465,11 +1582,21 @@ def _disena_filtro(tipo: str, fp, ap_db, fs, as_db, n=None,
     vos_d = None if vos is None else abs(_decimal(vos, "Vos"))
     ib_d = None if ib is None else abs(_decimal(ib, "Ib"))
     en_d = None if en is None else abs(_decimal(en, "en"))
+    in_d = None if in_noise is None else abs(_decimal(in_noise, "in"))
+    cmrr_d = None if cmrr is None else _positivo(cmrr, "CMRR")
+    ro_d = None if ro is None else _positivo(ro, "ro")
+    ota_ro_d = None if ota_ro is None else _positivo(ota_ro, "ro del OTA")
+    ota_gbw_d = None if ota_gbw is None else _positivo(ota_gbw, "GBW del OTA")
+    ota_sr_d = None if ota_sr is None else _positivo(ota_sr, "SR del OTA")
+    ota_vsat_d = (None if ota_vsat is None
+                  else _positivo(ota_vsat, "Vsat del OTA"))
     temp_d = _positivo(temperatura, "temperatura")
     gbw_ignorada = gbw_d is not None and _normaliza(tecnologia) == "sc"
+    gbw_sc = gbw_d if gbw_ignorada else None
     if gbw_ignorada:
         # En un SC la GBW actúa en el asentamiento de cada fase, no en una
-        # respuesta continua: el macromodelo no aplica y se dice en una fila.
+        # respuesta continua: el macromodelo no aplica (se usa el modelo de
+        # `filtros_sc` y se dice en una fila).
         gbw_d = None
     a0_d = _positivo(a0, "A0")
     tol_r_d = _decimal(tol_r, "tolerancia de R")
@@ -1480,6 +1607,31 @@ def _disena_filtro(tipo: str, fp, ap_db, fs, as_db, n=None,
         raise EntradaInvalida(
             f"tecnología desconocida {tecnologia!r}; las admitidas son "
             f"{', '.join(TECNOLOGIAS)}")
+    if (ota_ro_d is not None or ota_gbw_d is not None) and tecnologia != "ota":
+        raise EntradaInvalida(
+            "ro y GBW del OTA solo se aplican con tecnologia = 'ota'")
+    if (ota_sr_d is not None or ota_vsat_d is not None) and tecnologia != "ota":
+        raise EntradaInvalida(
+            "SR y Vsat del OTA solo se aplican con tecnologia = 'ota'")
+    if tecnologia == "ota":
+        # El OTA no es un op-amp real: sus límites de salida se piden con
+        # `ota_sr`/`ota_vsat`, y el modelo gm-C no incluye offset ni ruido de
+        # entrada. Rechazarlos evita filas que afirmen cero por no modelarse.
+        if sr_d is not None or vsat_d is not None:
+            raise EntradaInvalida(
+                "con tecnologia = 'ota' usa ota_sr y ota_vsat: el OTA no es "
+                "un op-amp real")
+        if any(x is not None for x in (vos_d, ib_d, en_d, in_d)):
+            raise EntradaInvalida(
+                "el modelo del OTA no incluye offset ni ruido de entrada: "
+                "quita vos, ib, en e in_noise")
+    # Op-amp real: el macromodelo existe si se pide GBW, ro o CMRR. Sin GBW
+    # explícita se usa una muy alta (el polo no se nota) y se declara.
+    pide_opamp = gbw_d is not None or ro_d is not None or cmrr_d is not None
+    opamp = (OpAmpReal(a0_d, gbw_d if gbw_d is not None else Decimal("1e12"),
+                       f2_d, ro_d, cmrr_d) if pide_opamp else None)
+    ota_model = (OtaReal(ota_ro_d, ota_gbw_d)
+                 if ota_ro_d is not None or ota_gbw_d is not None else None)
     fclk_d = None
     if tecnologia == "sc":
         if fclk is None:
@@ -1497,6 +1649,10 @@ def _disena_filtro(tipo: str, fp, ap_db, fs, as_db, n=None,
             raise EntradaInvalida(
                 "en condensadores conmutados las capacidades se fijan por "
                 "cociente; el redondeo a una serie E no aplica")
+    q_inj_d = None if q_inj is None else abs(_decimal(q_inj, "carga inyectada"))
+    if q_inj_d is not None and tecnologia != "sc":
+        raise EntradaInvalida(
+            "la inyección de carga solo se modela en condensadores conmutados")
     if tol_r_d < 0 or tol_c_d < 0 or tol_g_d < 0:
         raise EntradaInvalida("las tolerancias no pueden ser negativas")
     if sc_modo not in ("bilineal", "equivalente"):
@@ -1680,6 +1836,19 @@ def _disena_filtro(tipo: str, fp, ap_db, fs, as_db, n=None,
     if serie_r is not None or serie_c is not None:
         etapas_serie = tuple(_etapa_redondeada(e, serie_r, serie_c, serie_optima)
                              for e in etapas)
+        if serie_global and bordes_paso:
+            limite = _DB3 if t == "bessel" else ap_d
+            candidatas = []
+            for base_optima in (False, True):
+                inicio = tuple(_etapa_redondeada(e, serie_r, serie_c,
+                                                 base_optima) for e in etapas)
+                candidatas.append(_etapas_serie_global(
+                    inicio, etapas, serie_r, serie_c, bordes_paso,
+                    bordes_rechazo, limite, as_d))
+            etapas_serie = min(
+                candidatas,
+                key=lambda g: _coste_cascada(list(g), etapas, bordes_paso,
+                                             bordes_rechazo, limite, as_d))
         prod_serie = etapas_serie[0].tf
         for etapa in etapas_serie[1:]:
             prod_serie = series(prod_serie, etapa.tf)
@@ -1697,9 +1866,14 @@ def _disena_filtro(tipo: str, fp, ap_db, fs, as_db, n=None,
                 mna_serie)
         else:
             serie_resumen = (None, None, None, None, mna_serie)
+    # El netlist «real» añade la polarización del FDNR y, si se pidió, el
+    # modelo no ideal del OTA. La H(s) de diseño (y su MNA de contraste) no
+    # los lleva: son correcciones declaradas del circuito físico.
+    opciones_reales = {"bias": True}
+    if ota_model is not None:
+        opciones_reales["ota_model"] = ota_model
     gbw_real = ()
-    if gbw_d is not None:
-        opamp = OpAmpReal(a0_d, gbw_d, f2_d)
+    if opamp is not None or ota_model is not None:
         puntos_gbw = list(bordes_paso) + list(bordes_rechazo)
         for bajo_b, alto_b in paso:
             tope = min(alto_b, bajo_b * Decimal(10)) if r != "paso_bajo" else alto_b
@@ -1710,7 +1884,7 @@ def _disena_filtro(tipo: str, fp, ap_db, fs, as_db, n=None,
         # así que la cascada es el producto de las etapas: se resuelve etapa a
         # etapa con el MNA en s (rápido) y, en los bordes, la cascada entera
         # con el motor de alterna para contrastar los dos caminos.
-        reales = _h_etapas_s(etapas, opamp, tuple(puntos_gbw))
+        reales = _h_etapas_s(etapas, opamp, tuple(puntos_gbw), **opciones_reales)
         gbw_real = tuple(
             (f, None if h is None
              else -_db((h * DecimalComplex(ajuste_con_signo, _CERO))
@@ -1720,11 +1894,12 @@ def _disena_filtro(tipo: str, fp, ap_db, fs, as_db, n=None,
         if not bordes_gbw:
             bordes_gbw = (fp_d,)
         try:
-            cascada_ac = _h_mna(_circuito(etapas, f"filtro-{r}-gbw", opamp),
-                                bordes_gbw)
+            cascada_ac = _h_mna(
+                _circuito(etapas, f"filtro-{r}-gbw", opamp, **opciones_reales),
+                bordes_gbw)
         except Exception as exc:  # noqa: BLE001 - se declara
             cascada_ac = [(None, f"MNA: {exc}")] * len(bordes_gbw)
-        por_etapas = _h_etapas_s(etapas, opamp, bordes_gbw)
+        por_etapas = _h_etapas_s(etapas, opamp, bordes_gbw, **opciones_reales)
         gbw_contraste = []
         for (h_ac, m_ac), (h_s, m_s) in zip(cascada_ac, por_etapas):
             if h_ac is None or h_s is None:
@@ -1745,7 +1920,8 @@ def _disena_filtro(tipo: str, fp, ap_db, fs, as_db, n=None,
         o_bandas = _bandas(r, o_fp, o_fs, o_fp2, o_fs2)
         sc_info = _analiza_sc(etapas, fclk_d, tf, ajuste_con_signo, r,
                               o_paso, o_rech, *o_bandas,
-                              _DB3 if t == "bessel" else ap_d, as_d, sc_modo)
+                              _DB3 if t == "bessel" else ap_d, as_d, sc_modo,
+                              q_inj=q_inj_d, gbw=gbw_sc)
 
     # Monte Carlo de tolerancias (ola 26).
     mc_info = None
@@ -1768,9 +1944,11 @@ def _disena_filtro(tipo: str, fp, ap_db, fs, as_db, n=None,
                 _DB3 if t == "bessel" else ap_d, as_d,
                 sensibilidades if not etapas_serie else _sensibilidades(etapas_serie))
 
-    # Op-amp real: excursión, slew rate, offset y ruido (ola 24).
+    # Op-amp real y límites del OTA: excursión, slew rate, offset y ruido
+    # (olas 24, 27, 29, 30 y 31). La lectura real usa un netlist aparte.
     op_info = None
-    pide_op = any(x is not None for x in (sr_d, vsat_d, vos_d, ib_d, en_d))
+    pide_op = any(x is not None for x in (sr_d, vsat_d, vos_d, ib_d, en_d,
+                                          in_d, ota_sr_d, ota_vsat_d))
     if pide_op and fclk_d is None:
         from academic_core.domain.engineering.circuits.filtros_opamp import (
             analiza_opamps,
@@ -1778,7 +1956,9 @@ def _disena_filtro(tipo: str, fp, ap_db, fs, as_db, n=None,
         rejilla = _geomspace(bajo / Decimal(100), alto * Decimal(10), 60)
         op_info = analiza_opamps(etapas, circuito_etapa, rejilla,
                                  ajuste=ajuste, vin_pico=vin_d, vos=vos_d,
-                                 ib=ib_d, en=en_d, temperatura=temp_d)
+                                 ib=ib_d, en=en_d, in_noise=in_d,
+                                 temperatura=temp_d, bias=True,
+                                 ota_model=ota_model, opamp=opamp)
 
     # Escalera LC doblemente terminada (contraste pasivo).
     lc_info = None
@@ -1939,30 +2119,60 @@ def _disena_filtro(tipo: str, fp, ap_db, fs, as_db, n=None,
                            "en condensadores conmutados no aplica el análisis "
                            "continuo"))
     if op_info is not None:
-        filas.append(_fila("Op-amp real · Vp de entrada", vin_d, "V", "senoide (dato)"))
+        etiqueta_op = "OTA" if tecnologia == "ota" else "Op-amp real"
+        filas.append(_fila(f"{etiqueta_op} · Vp de entrada", vin_d, "V",
+                           "senoide (dato)"))
+        exactas = {e for e, _a, _f in op_info.excursion_exacta}
+        # Con el modelo no ideal del OTA o el macromodelo del op-amp la salida
+        # real puede superar a la de diseño: se conserva también la muestra de
+        # `out` como contraste.
+        conservar_out = ((tecnologia == "ota" and ota_model is not None)
+                         or (tecnologia != "ota" and opamp is not None))
         for etapa_i, nudo, amp, f in op_info.excursion:
-            filas.append(_fila(f"Op-amp real · excursión etapa {etapa_i} ({nudo})",
+            if nudo == "out" and etapa_i in exactas and not conservar_out:
+                continue
+            filas.append(_fila(f"{etiqueta_op} · excursión etapa {etapa_i} ({nudo})",
                                amp, "V", f"máximo muestreado, en {f:.5g} Hz"))
-        filas.append(_fila("Op-amp real · slew rate necesario", op_info.sr_necesario,
-                           "V/s", "máx 2π·f·|V| en 60 puntos (muestreo)"))
+        for etapa_i, amp, f in op_info.excursion_exacta:
+            filas.append(_fila(
+                f"{etiqueta_op} · excursión etapa {etapa_i} (out, exacta)",
+                amp, "V", f"máximo exacto de la H(s) de diseño, en {f:.5g} Hz"))
+        for etapa_i, amp, f in op_info.excursion_real:
+            filas.append(_fila(
+                f"{etiqueta_op} · excursión etapa {etapa_i} (out, exacta real)",
+                amp, "V", f"máximo exacto del netlist real, en {f:.5g} Hz"))
+        filas.append(_fila(
+            f"{etiqueta_op} · slew rate necesario", op_info.sr_necesario, "V/s",
+            "exacto en la salida de cada etapa cuando se certifica; muestreo "
+            "en el resto y en los nudos internos"
+            + (f"; real = {op_info.sr_real} V/s" if op_info.sr_real is not None
+               else "")
+            + (f" ({op_info.exacto_motivo})" if op_info.exacto_motivo else "")
+            + (f" ({op_info.real_motivo})" if op_info.real_motivo else "")))
         if vos_d is not None or ib_d is not None:
-            filas.append(_fila("Op-amp real · offset a la salida (peor caso)",
+            filas.append(_fila(f"{etiqueta_op} · offset a la salida (peor caso)",
                                op_info.offset if op_info.offset is not None
                                else "no definido", "V",
                                op_info.offset_motivo or
                                f"Σ|contribuciones| con Vos = {vos_d} V, Ib = {ib_d} A"))
-        if en_d is not None:
+        if en_d is not None or in_d is not None:
             densidad_fp = min(op_info.ruido_densidad,
                               key=lambda x: abs(x[0] - fp_d))
-            filas.append(_fila(f"Op-amp real · ruido en {densidad_fp[0]:.5g} Hz",
+            fuentes = []
+            if en_d is not None:
+                fuentes.append(f"en = {en_d} V/√Hz")
+            if in_d is not None:
+                fuentes.append(f"in = {in_d} A/√Hz")
+            filas.append(_fila(f"{etiqueta_op} · ruido en {densidad_fp[0]:.5g} Hz",
                                densidad_fp[1], "V/√Hz",
-                               f"en = {en_d} V/√Hz y 4kTR a {temp_d} K"))
-            filas.append(_fila("Op-amp real · ruido eficaz a la salida",
+                               ", ".join(fuentes) + f" y 4kTR a {temp_d} K"))
+            filas.append(_fila(f"{etiqueta_op} · ruido eficaz a la salida",
                                op_info.ruido_rms, "V", op_info.ruido_motivo))
     if gbw_ignorada:
-        filas.append(_fila("GBW", "no se modela", "",
-                           "en condensadores conmutados la GBW limita el "
-                           "asentamiento de cada fase; eso no está modelado"))
+        filas.append(_fila("GBW", "asentamiento por fase", "",
+                           "en condensadores conmutados la GBW no es un polo "
+                           "continuo: limita el asentamiento de cada fase "
+                           "(α = 1 − exp(−π·GBW/fclk), ver fila SC)"))
     if bilineal:
         o_fp, o_fs, o_fp2, o_fs2 = originales
         for nombre, pedida, usada in (("fp", o_fp, fp_d), ("fs", o_fs, fs_d),
@@ -2234,15 +2444,30 @@ def _disena_filtro(tipo: str, fp, ap_db, fs, as_db, n=None,
                 "con valores de la serie, demostrado en todas las bandas "
                 "(Sturm, exacto)", ok_ps and ok_rs,
                 f"paso: {texto_ps}; rechazo: {texto_rs}"))
-    if gbw_d is not None:
-        verificacion.append((
-            "la GBW disponible cubre 20·f0·Q",
-            gbw_d >= necesidad,
-            f"GBW = {gbw_d} Hz; necesaria = {necesidad} Hz"))
-        verificacion.append((
-            "el desplazamiento estimado por GBW es ≤ 5 %",
-            error_gbw <= Decimal("0.05"),
-            f"≈f0·Q/GBW = {error_gbw} (regla práctica, no simulación)"))
+        if serie_global and bordes_paso:
+            limite_g = _DB3 if t == "bessel" else ap_d
+            base_g = tuple(_etapa_redondeada(e, serie_r, serie_c, serie_optima)
+                           for e in etapas)
+            c_base = _coste_cascada(list(base_g), etapas, bordes_paso,
+                                    bordes_rechazo, limite_g, as_d)
+            c_glob = _coste_cascada(list(etapas_serie), etapas, bordes_paso,
+                                    bordes_rechazo, limite_g, as_d)
+            verificacion.append((
+                "la búsqueda global de la serie E no empeora el coste del "
+                "filtro entero (violación de Ap/As en los bordes)",
+                c_glob <= c_base,
+                f"por sección: {c_base}; global: {c_glob}; es un descenso "
+                "coordenado, no una prueba de optimalidad global"))
+    if opamp is not None or ota_model is not None:
+        if gbw_d is not None:
+            verificacion.append((
+                "la GBW disponible cubre 20·f0·Q",
+                gbw_d >= necesidad,
+                f"GBW = {gbw_d} Hz; necesaria = {necesidad} Hz"))
+            verificacion.append((
+                "el desplazamiento estimado por GBW es ≤ 5 %",
+                error_gbw <= Decimal("0.05"),
+                f"≈f0·Q/GBW = {error_gbw} (regla práctica, no simulación)"))
         sin_valor = [f for f, aten, _m in gbw_real if aten is None]
         if r == "paso_todo":
             ok_real = not sin_valor and all(
@@ -2273,7 +2498,8 @@ def _disena_filtro(tipo: str, fp, ap_db, fs, as_db, n=None,
         detalle_estab = []
         peor_re = None
         for i, etapa in enumerate(etapas, start=1):
-            polos_i, motivo_i = frecuencias_naturales(etapa, opamp)
+            polos_i, motivo_i = frecuencias_naturales(etapa, opamp,
+                                                      **opciones_reales)
             if polos_i is None:
                 estables = False
                 detalle_estab.append(f"etapa {i}: {motivo_i}")
@@ -2287,14 +2513,18 @@ def _disena_filtro(tipo: str, fp, ap_db, fs, as_db, n=None,
                     + (" (polo en el origen: nudo sin camino de continua)"
                        if re_max == 0 else ""))
         verificacion.append((
-            "con op-amps reales, cada etapa es estable (frecuencias naturales "
-            "del circuito con el macromodelo)",
+            "con el modelo real (macromodelo del op-amp, OTA no ideal y "
+            "polarización del FDNR), cada etapa es estable",
             estables,
             f"Re(p) máx = {peor_re} rad/s"
             + ("; " + "; ".join(detalle_estab) if detalle_estab else "")))
+        etiqueta_real = ("con op-amps de GBW finita (un polo, MNA) se sigue "
+                         "cumpliendo la especificación"
+                         if opamp is not None else
+                         "con OTA no ideal (ro, GBW) se sigue cumpliendo la "
+                         "especificación")
         verificacion.append((
-            "con op-amps de GBW finita (un polo, MNA) se sigue cumpliendo la "
-            "especificación",
+            etiqueta_real,
             ok_real,
             texto + (f"; {len(sin_valor)} punto(s) sin valor" if sin_valor
                      else "")))
@@ -2306,16 +2536,33 @@ def _disena_filtro(tipo: str, fp, ap_db, fs, as_db, n=None,
     if mc_info is not None:
         verificacion.extend(mc_info["verificacion"])
     if op_info is not None:
-        if sr_d is not None:
+        etiqueta_op = "OTA" if tecnologia == "ota" else "op-amp"
+        sr_lim = ota_sr_d if tecnologia == "ota" else sr_d
+        vsat_lim = ota_vsat_d if tecnologia == "ota" else vsat_d
+        if sr_lim is not None:
+            detalle_sr = f"SR = {sr_lim} V/s; necesario = {op_info.sr_necesario} V/s"
+            if op_info.sr_exacto is not None:
+                detalle_sr += f"; diseño = {op_info.sr_exacto} V/s"
+            if op_info.sr_real is not None:
+                detalle_sr += f"; real = {op_info.sr_real} V/s"
             verificacion.append((
-                "el slew rate del op-amp cubre el necesario (muestreo)",
-                sr_d >= op_info.sr_necesario,
-                f"SR = {sr_d} V/s; necesario = {op_info.sr_necesario} V/s"))
-        if vsat_d is not None:
-            mayor = max((a for _e, _n, a, _f in op_info.excursion), default=_CERO)
+                f"el slew rate del {etiqueta_op} cubre el necesario (exacto en "
+                "la salida de cada etapa cuando se certifica; muestreo en el "
+                "resto)",
+                sr_lim >= op_info.sr_necesario,
+                detalle_sr + (f" ({op_info.real_motivo})"
+                              if op_info.real_motivo else "")))
+        if vsat_lim is not None:
+            mayor = max((a for _e, _n, a, _f in op_info.excursion),
+                        default=_CERO)
+            mayor = max([mayor] + [a for _e, a, _f in op_info.excursion_exacta])
+            mayor = max([mayor] + [a for _e, a, _f in op_info.excursion_real])
+            sujeto = "del OTA" if tecnologia == "ota" else "de op-amp"
             verificacion.append((
-                "ninguna salida de op-amp pasa de Vsat (muestreo)",
-                mayor <= vsat_d, f"máximo = {mayor} V; Vsat = {vsat_d} V"))
+                f"ninguna salida {sujeto} pasa de Vsat (exacto en la salida de "
+                "cada etapa cuando se certifica; muestreo en el resto y en los "
+                "nudos internos)",
+                mayor <= vsat_lim, f"máximo = {mayor} V; Vsat = {vsat_lim} V"))
 
     transformacion = {
         "paso_bajo": "s → s/ωp",
@@ -2368,17 +2615,24 @@ def _disena_filtro(tipo: str, fp, ap_db, fs, as_db, n=None,
         "cascada). Las sensibilidades son derivadas numéricas sobre la H(s) "
         "escrita con los componentes; el peor caso es la suma lineal "
         "Σ|S|·tol. Con GBW se resuelve el circuito con op-amps de uno o dos "
-        "polos (A0, GBW, f2) y se comprueba su estabilidad por las "
-        "frecuencias naturales; la excursión, el slew rate, el offset (Vos, Ib) "
-        "y el ruido (en, 4kTR) se calculan con op-amps ideales salvo la fuente "
-        "estudiada, sin corriente de ruido, CMRR ni resistencia de salida. "
-        "Tecnologías: RC activo, OTA ideales (gm-C) con seguidor, GIC de "
-        "Antoniou (el notch con ωz ≠ ω0 y el paso todo van por KHN) y "
-        "condensadores conmutados (interruptores y op-amps ideales, entrada "
-        "muestreada y mantenida, un muestreo entre etapas). La escalera LC "
-        "es un contraste pasivo doblemente terminado. Las bandas se "
-        "demuestran enteras por Sturm sobre |H|² con 1e-20 dB de margen; el "
-        "Monte Carlo y la serie E óptima son por sección y por muestreo.")
+        "polos (A0, GBW, f2, y opcionales ro y CMRR) y se comprueba su "
+        "estabilidad por las frecuencias naturales; la excursión y el slew "
+        "rate son exactos en la salida de cada etapa (raíces de la derivada "
+        "de |H(jω)|²) cuando la guarda los certifica, y muestreados en el "
+        "resto y en los nudos internos. El offset (Vos, Ib) "
+        "y el ruido (en, in, 4kTR) se calculan con op-amps ideales salvo la "
+        "fuente estudiada; el ruido se integra por trapecios. La polarización "
+        "del FDNR da camino de continua al nudo que antes quedaba flotante. "
+        "Tecnologías: RC activo, OTA (gm-C) con seguidor y modelo opcional "
+        "ro/GBW, GIC de Antoniou (el notch con ωz ≠ ω0 y el paso todo van por "
+        "KHN) y condensadores conmutados (interruptores y op-amps ideales, "
+        "entrada muestreada y mantenida, un muestreo entre etapas; sin "
+        "inyección de carga ni GBW). La escalera LC es un contraste pasivo "
+        "doblemente terminado. Las bandas se demuestran enteras por Sturm "
+        "sobre |H|² con 1e-20 dB de margen; el Monte Carlo es muestral y la "
+        "serie E es por sección (o, con `serie_global`, un descenso "
+        "coordenado sobre el filtro entero que nunca empeora el coste de "
+        "partida, sin prometer el óptimo global).")
     especificos = {
         "paso_bajo": (
             "filtro paso bajo normalizado: fp es la frecuencia de paso (en "
@@ -2449,9 +2703,20 @@ def disena_filtro(tipo: str, fp, ap_db, fs, as_db, n=None, **opciones) -> Filtro
     - `c`: capacidad de referencia; `alta_q`: topología de `10 < Q ≤ 50`
       (`mfb`, `khn` o `tow-thomas`).
     - `gbw` (Hz) y `a0`: activan la regla `20·f0·Q`, el MNA con op-amps
-      reales y su estabilidad.
+      reales y su estabilidad; `f2` (segundo polo), `ro` y `cmrr` completan
+      el macromodelo.
     - `serie_r`/`serie_c`: redondeo a una serie E con la especificación
-      recomprobada; `tol_r`/`tol_c`/`tol_g` (fracciones): peor caso lineal.
+      recomprobada; `serie_optima` busca los vecinos por sección y
+      `serie_global` hace un descenso coordenado sobre el filtro entero.
+      `tol_r`/`tol_c`/`tol_g` (fracciones): peor caso lineal.
+    - `in_noise` (A/√Hz) añade la corriente de ruido; `ota_ro`/`ota_gbw`
+      activan el modelo no ideal del OTA. Con `tecnologia` `ota`,
+      `ota_sr` (V/s) y `ota_vsat` (V) verifican slew y excursión del OTA;
+      el offset y el ruido de entrada no están modelados en gm-C.
+    - `fclk` (Hz) y `sc_modo` (`bilineal`/`equivalente`) para `tecnologia`
+      `sc`; `q_inj` (culombios por interruptor) añade la inyección de carga
+      y `gbw` pasa a limitar el asentamiento de cada fase (`α`), no a ser un
+      polo continuo.
     - `traza`: la traza de pasos.
     """
     with con_precision():

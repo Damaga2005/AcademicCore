@@ -1445,7 +1445,8 @@ class EngineeringPanel(QWidget):
             *bordes,
             ("n", "Orden del prototipo n (vacío = mínimo; Bessel y paso todo "
                   "lo exigen)", "4" if explicito else "", "text"),
-            ("gbw", "GBW del op-amp (vacío = no comprobar)", "10 MHz", "text"),
+            ("gbw", "GBW del op-amp (vacío = no comprobar; en SC limita el "
+                    "asentamiento de cada fase)", "10 MHz", "text"),
             ("a0", "Ganancia en continua del op-amp A0", "100000", "text"),
             ("c", "Capacidad de referencia C", "10 nF", "text"),
             ("alta_q", "Topología para 10 < Q ≤ 50",
@@ -1457,6 +1458,9 @@ class EngineeringPanel(QWidget):
             ("tol_c", "Tolerancia de C (%)", "5", "text"),
             ("serie_optima", "Serie E: mejor combinación de vecinos",
              [("No (el más próximo)", ""), ("Sí", "si")], "combo"),
+            ("serie_global", "Serie E: búsqueda sobre el filtro entero",
+             [("No (solo por sección)", ""), ("Sí (descenso coordenado)", "si")],
+             "combo"),
             ("monte_carlo", "Monte Carlo: muestras (vacío = no)", "", "text"),
             ("distribucion", "Monte Carlo: distribución",
              [("Uniforme en ±tol", "uniforme"), ("Normal, tol = 3σ", "normal")],
@@ -1471,15 +1475,26 @@ class EngineeringPanel(QWidget):
             ("vos", "Op-amp: offset Vos", "", "text"),
             ("ib", "Op-amp: corriente de polarización Ib", "", "text"),
             ("en", "Op-amp: ruido en (V/√Hz)", "", "text"),
+            ("in_noise", "Op-amp: ruido in (A/√Hz)", "", "text"),
+            ("cmrr", "Op-amp: CMRR (cociente o p. ej. 80 dB)", "", "text"),
+            ("ro", "Op-amp: resistencia de salida ro", "", "text"),
         ]
         if tecnologia == "ota":
-            campos.append(("tol_g", "Tolerancia de gm (%)", "5", "text"))
+            campos += [
+                ("tol_g", "Tolerancia de gm (%)", "5", "text"),
+                ("ota_ro", "OTA: resistencia de salida ro", "", "text"),
+                ("ota_gbw", "OTA: GBW del transconductor", "", "text"),
+                ("ota_sr", "OTA: slew rate (p. ej. 1 V/us)", "", "text"),
+                ("ota_vsat", "OTA: tensión de saturación Vsat", "", "text"),
+            ]
         if tecnologia == "sc":
             campos += [("fclk", "Frecuencia de reloj fclk", "100 kHz", "text"),
                        ("sc_modo", "Diseño SC",
                         [("Exacto en z (bilineal predistorsionada)", "bilineal"),
                          ("R = 1/(fclk·C) (muestra el efecto del reloj)",
-                          "equivalente")], "combo")]
+                          "equivalente")], "combo"),
+                       ("q_inj", "SC: carga inyectada por interruptor "
+                        "(p. ej. 1 pC; vacío = ideal)", "", "text")]
         if respuesta == "rechazo_banda":
             campos.append(("optimiza_bordes", "Optimizar los bordes de paso "
                            "(como scipy buttord)", [("No", ""), ("Sí", "si")],

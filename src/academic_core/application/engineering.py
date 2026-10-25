@@ -282,7 +282,7 @@ class CompensacionView:
 
 
 def _extras_filtro(campos: dict, respuesta: str, _opcional, _numero) -> dict:
-    """Los campos de las olas 21–26 del diálogo «Filtros…», ya convertidos."""
+    """Los campos de las olas 21–29 del diálogo «Filtros…», ya convertidos."""
     def si(clave):
         return (campos.get(clave) or "").strip().lower() in ("si", "sí", "1", "true", "yes")
 
@@ -301,6 +301,21 @@ def _extras_filtro(campos: dict, respuesta: str, _opcional, _numero) -> dict:
             valor = valor.split("/")[0]
         return _opcional(valor)
 
+    def cmrr(clave):
+        """CMRR lineal; admite «80 dB» además del cociente directo."""
+        valor = (campos.get(clave) or "").strip()
+        bajo = valor.lower().replace(" ", "")
+        if bajo.endswith("db"):
+            try:
+                db = Decimal(bajo[:-2].replace(",", "."))
+            except Exception as exc:  # noqa: BLE001
+                from academic_core.domain.engineering.circuits.contrato import (
+                    EntradaInvalida,
+                )
+                raise EntradaInvalida(f"CMRR no es un número: {valor!r}") from exc
+            return Decimal(10) ** (db / Decimal(20))
+        return _opcional(valor)
+
     extras = {
         "tecnologia": texto("tecnologia", "rc") or "rc",
         "fclk": magnitud("fclk"),
@@ -312,8 +327,17 @@ def _extras_filtro(campos: dict, respuesta: str, _opcional, _numero) -> dict:
         "vos": magnitud("vos"),
         "ib": magnitud("ib"),
         "en": magnitud("en"),
+        "in_noise": magnitud("in_noise"),
+        "cmrr": cmrr("cmrr"),
+        "ro": magnitud("ro"),
+        "ota_ro": magnitud("ota_ro"),
+        "ota_gbw": magnitud("ota_gbw"),
+        "ota_sr": magnitud("ota_sr"),
+        "ota_vsat": magnitud("ota_vsat"),
+        "q_inj": magnitud("q_inj"),
         "optimiza_bordes": si("optimiza_bordes"),
         "serie_optima": si("serie_optima"),
+        "serie_global": si("serie_global"),
         "retardo": magnitud("retardo") if respuesta == "paso_todo" else None,
         "distribucion": texto("distribucion", "uniforme") or "uniforme",
         "tol_g": _numero(campos.get("tol_g"), "5", "la tolerancia") / Decimal(100),
@@ -1681,14 +1705,20 @@ class EngineeringService:
         y el MNA con op-amps de un polo; `c`, la capacidad de referencia;
         `alta_q` (`mfb`, `khn` o `tow-thomas`) para 10 < Q <= 50;
         `serie_r`/`serie_c` (E6, E12, E24, E48, E96) y `tol_r`/`tol_c`
-        (en %) para los valores reales. Olas 21–26: `tecnologia` (`rc`,
+        (en %) para los valores reales. Olas 21–29: `tecnologia` (`rc`,
         `ota`, `gic`, `sc`), `fclk` y `sc_modo` (`bilineal`/`equivalente`),
         `lc` («si») y `r0`, `f2`, `vin_pico`, `sr` (admite `V/us`), `vsat`,
-        `vos`, `ib`, `en` (V/√Hz), `optimiza_bordes` y `serie_optima`
-        («si»), `retardo`, `monte_carlo` (muestras), `semilla`,
-        `distribucion` y `tol_g` (%). Las magnitudes admiten unidad
-        (`1 kHz`, `10 nF`); las atenuaciones se escriben como numeros o con
-        `dB`.
+        `vos`, `ib`, `en` (V/√Hz), `in_noise` (A/√Hz), `cmrr` (cociente o
+        `dB`), `ro`, `ota_ro`, `ota_gbw`, `ota_sr` (admite `V/us`) y
+        `ota_vsat`, `optimiza_bordes`, `serie_optima` y
+        `serie_global` («si»), `retardo`, `monte_carlo` (muestras), `semilla`,
+        `distribucion` y `tol_g` (%). Ola 28: en `sc`, `q_inj` (carga por
+        interruptor, admite `pC`) añade la inyección de carga y `gbw` pasa a
+        limitar el asentamiento de cada fase en vez de ser un polo continuo.
+        Ola 29: con `ota`, `ota_sr` y `ota_vsat` verifican slew y excursión;
+        `sr`/`vsat` y el offset/ruido de entrada no se admiten con `ota`.
+        Las magnitudes admiten unidad (`1 kHz`, `10 nF`); las atenuaciones se
+        escriben como numeros o con `dB`.
         """
         from academic_core.domain.engineering.circuits.filtros import (
             RESPUESTAS, disena_filtro,

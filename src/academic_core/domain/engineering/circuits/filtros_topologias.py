@@ -48,6 +48,7 @@ from academic_core.domain.engineering.math.trig import decimal_pi, decimal_sqrt
 __all__ = [
     "Etapa",
     "OpAmpReal",
+    "OtaReal",
     "RAMAS_SC",
     "TECNOLOGIAS",
     "TOPOLOGIAS",
@@ -71,6 +72,11 @@ TECNOLOGIAS = ("rc", "ota", "gic", "sc")
 
 _UNO = Decimal(1)
 _CERO = Decimal(0)
+
+#: Factor de la resistencia de polarización del FDNR respecto de
+#: `1/(ω0·C)`. Con 1000 el polo que añade queda en `f0/1000`, por debajo de
+#: cualquier banda de paso razonable; se declara en las filas.
+_RG_BIAS_FACTOR = Decimal(1000)
 
 
 def _w(f: Decimal) -> Decimal:
@@ -121,11 +127,36 @@ class OpAmpReal:
     """Macromodelo: `A(s) = A0/((1 + s/ωa)·(1 + s/ω2))`, `ωa = 2π·GBW/A0`.
 
     `f2` (Hz) es el segundo polo; sin él, el modelo es de un polo (ola 20).
+    La ola 27 añade, opcionales y declarados:
+
+    - `ro` (Ω): resistencia de salida en serie con la fuente de tensión
+      interna; la realimentación se toma **después** de `ro`, como en un
+      op-amp real.
+    - `cmrr`: rechazo de modo común **lineal** (`A0/|Acm|`, no dB). El
+      modelo suma `Acm·(V+ + V−)/2` a la salida diferencial, con
+      `Acm = A0/cmrr`.
     """
 
     a0: Decimal
     gbw: Decimal
     f2: Decimal | None = None
+    ro: Decimal | None = None
+    cmrr: Decimal | None = None
+
+
+@dataclass(frozen=True)
+class OtaReal:
+    """OTA no ideal (ola 27): `ro` (Ω) y `gbw` (Hz), ambos opcionales.
+
+    El OTA ideal es una fuente `G` de transconductancia `gm` con salida de
+    impedancia infinita. Con `ro`, se añade una conductancia `1/ro` en
+    paralelo con la salida; con `gbw`, una capacidad parásita
+    `Cp = gm/(2π·GBW)` en el mismo nudo. Juntas dan un transconductor de
+    ganancia en continua `gm·ro` y polo `1/(2π·ro·Cp)`.
+    """
+
+    ro: Decimal | None = None
+    gbw: Decimal | None = None
 
 
 # ---------------------------------------------------------------------------
@@ -588,13 +619,21 @@ def _gic(f0, q, c, forma: str, fz=None):
         rg = _UNO / (w0 * c)
         valores = {"Ca": c, "Rb": q / (w0 * c), "Cg1": c, "Rg2": rg,
                    "Cg3": c, "Rg4": _UNO / (w0 * q * c), "Rg5": rg}
+        # Polarización (ola 27): sin ella el nudo X queda flotante en
+        # continua. Va en paralelo con Ca y solo entra en el netlist «real»
+        # (estabilidad y offset), no en la H(s) ideal de diseño.
+        rg_bias = _RG_BIAS_FACTOR * rg
         filas = (("GIC FDNR · Ca", c, "F", "elegido"),
                  ("GIC FDNR · Rb", valores["Rb"], "Ω", "Q/(2π·f0·C)"),
                  ("GIC FDNR · Cg1 = Cg3", c, "F", "D = Cg1·Cg3·Rg2·Rg4/Rg5"),
                  ("GIC FDNR · Rg2 = Rg5", rg, "Ω", "1/(2π·f0·C)"),
                  ("GIC FDNR · Rg4", valores["Rg4"], "Ω", "1/(2π·f0·Q·C)"),
+                 ("GIC FDNR · Rg de polarización", rg_bias, "Ω",
+                  f"{_RG_BIAS_FACTOR}/(2π·f0·C), en paralelo con Ca; fuera de "
+                  "la H(s) ideal"),
                  ("GIC FDNR · seguidor", "op-amp", "", "salida desde el nudo del FDNR"))
-        return _etapa("gic-pb", f0, q, valores, _UNID, filas, forma)
+        return _etapa("gic-pb", f0, q, valores, _UNID, filas, forma,
+                      extra={"Rg": rg_bias})
     bobina = _gic_bobina(w0, c)
     rg = bobina["Rg1"]
     if forma == "notch":
@@ -911,7 +950,9 @@ def componentes_netlist(etapa_o_valores, topologia: str, entrada: str,
                         opamp: OpAmpReal | None = None, *,
                         extra: dict | None = None, registro: dict | None = None,
                         fuentes: bool = False,
-                        gic_polaridad: dict | None = None) -> list:
+                        gic_polaridad: dict | None = None,
+                        bias: bool = False,
+                        ota_model: OtaReal | None = None) -> list:
     """Los `Component` de una etapa entre dos redes.
 
     Solo conexiones y valores. `cuenta` numera las referencias para que una
@@ -922,6 +963,11 @@ def componentes_netlist(etapa_o_valores, topologia: str, entrada: str,
     fuente `V` de 0 V en serie con su entrada `+` (para el offset y el ruido
     de entrada, ola 24). `registro` recibe, por op-amp, `(ref de la fuente o
     None, nudo +, nudo −, nudo de salida)`.
+
+    Ola 27: `opamp.ro` añade una resistencia en serie con la salida y
+    `opamp.cmrr` el término de modo común; `ota_model` añade `ro` y
+    `Cp = gm/(2π·GBW)` a cada OTA; `bias` añade la resistencia de
+    polarización del FDNR (solo para estabilidad y offset).
     """
     from academic_core.domain.engineering.circuit import Component
     from academic_core.domain.engineering.units import Quantity, parse_unit
@@ -948,21 +994,33 @@ def componentes_netlist(etapa_o_valores, topologia: str, entrada: str,
                          {"1": a, "2": b})
 
     def ota(nombre: str, hacia: str, cp: str, cn: str, signo: int = 1):
-        """OTA ideal: inyecta `g·(Vcp − Vcn)` en `hacia` (cruzado si signo < 0)."""
+        """OTA: inyecta `g·(Vcp − Vcn)` en `hacia` (cruzado si signo < 0)."""
         if signo < 0:
             cp, cn = cn, cp
-        return Component(ref("G"), "G", Quantity(valores[nombre], unidades["G"]),
-                         {"+": hacia, "-": "0"}, {"cp": cp, "cn": cn})
+        lista = [Component(ref("G"), "G", Quantity(valores[nombre], unidades["G"]),
+                           {"+": hacia, "-": "0"}, {"cp": cp, "cn": cn})]
+        if ota_model is not None:
+            if ota_model.ro is not None:
+                lista.append(Component(ref("R"), "R",
+                                       Quantity(ota_model.ro, unidades["R"]),
+                                       {"1": hacia, "2": "0"}))
+            if ota_model.gbw is not None:
+                cp_val = valores[nombre] / _w(ota_model.gbw)
+                lista.append(Component(ref("C"), "C",
+                                       Quantity(cp_val, unidades["C"]),
+                                       {"1": hacia, "2": "0"}))
+        return lista
 
     contador_op = [0]
 
     def op(mas: str, menos: str, out: str) -> list:
         contador_op[0] += 1
+        n_op = contador_op[0]
         lista = []
         fuente = None
         if fuentes:
             fuente = ref("V")
-            nuevo = f"{prefijo}vp{contador_op[0]}"
+            nuevo = f"{prefijo}vp{n_op}"
             lista.append(Component(fuente, "V", Quantity(_CERO, unidades["V"]),
                                    {"+": nuevo, "-": mas}))
             mas = nuevo
@@ -971,21 +1029,40 @@ def componentes_netlist(etapa_o_valores, topologia: str, entrada: str,
         if opamp is None:
             return lista + [Component(ref("O"), "O", None,
                                       {"+": mas, "-": menos, "o": out})]
-        x = f"{prefijo}ox{contador_op[0]}"
-        y = f"{prefijo}oy{contador_op[0]}"
+        x = f"{prefijo}ox{n_op}"
+        y = f"{prefijo}oy{n_op}"
         rm = Decimal(1000)
         cm = opamp.a0 / (_w(opamp.gbw) * rm)
+        if opamp.cmrr is None:
+            lista.append(Component(ref("E"), "E",
+                                   Quantity(opamp.a0, adimensional),
+                                   {"+": x, "-": "0"}, {"cp": mas, "cn": menos}))
+        else:
+            # Salida = A0·(V+ − V−) + Acm·(V+ + V−)/2, con Acm = A0/CMRR.
+            # E_n lleva ganancia −½ para que xp − xn sea la **suma**.
+            xd, xp, xn, xc = (f"{prefijo}od{n_op}", f"{prefijo}op{n_op}",
+                              f"{prefijo}on{n_op}", f"{prefijo}oc{n_op}")
+            lista += [
+                Component(ref("E"), "E", Quantity(opamp.a0, adimensional),
+                          {"+": xd, "-": "0"}, {"cp": mas, "cn": menos}),
+                Component(ref("E"), "E", Quantity(Decimal("0.5"), adimensional),
+                          {"+": xp, "-": "0"}, {"cp": mas, "cn": "0"}),
+                Component(ref("E"), "E", Quantity(Decimal("-0.5"), adimensional),
+                          {"+": xn, "-": "0"}, {"cp": menos, "cn": "0"}),
+                Component(ref("E"), "E",
+                          Quantity(opamp.a0 / opamp.cmrr, adimensional),
+                          {"+": xc, "-": xd}, {"cp": xp, "cn": xn}),
+            ]
+            x = xc
         lista += [
-            Component(ref("E"), "E", Quantity(opamp.a0, adimensional),
-                      {"+": x, "-": "0"}, {"cp": mas, "cn": menos}),
             Component(ref("R"), "R", Quantity(rm, unidades["R"]),
                       {"1": x, "2": y}),
             Component(ref("C"), "C", Quantity(cm, unidades["C"]),
                       {"1": y, "2": "0"}),
         ]
         if opamp.f2 is not None:
-            z = f"{prefijo}oz{contador_op[0]}"
-            w = f"{prefijo}ow{contador_op[0]}"
+            z = f"{prefijo}oz{n_op}"
+            w = f"{prefijo}ow{n_op}"
             lista += [
                 Component(ref("E"), "E", Quantity(_UNO, adimensional),
                           {"+": z, "-": "0"}, {"cp": y, "cn": "0"}),
@@ -996,8 +1073,14 @@ def componentes_netlist(etapa_o_valores, topologia: str, entrada: str,
                           {"1": w, "2": "0"}),
             ]
             y = w
+        # La realimentación se toma en `out`, después de `ro`: el lazo
+        # incluye la caída en la resistencia de salida.
+        interno = f"{prefijo}os{n_op}" if opamp.ro is not None else out
         lista.append(Component(ref("E"), "E", Quantity(_UNO, adimensional),
-                               {"+": out, "-": "0"}, {"cp": y, "cn": "0"}))
+                               {"+": interno, "-": "0"}, {"cp": y, "cn": "0"}))
+        if opamp.ro is not None:
+            lista.append(Component(ref("R"), "R", Quantity(opamp.ro, unidades["R"]),
+                                   {"1": interno, "2": out}))
         return lista
 
     def gic(puerto: str, z: tuple, tipo: str) -> list:
@@ -1065,27 +1148,27 @@ def componentes_netlist(etapa_o_valores, topologia: str, entrada: str,
                 pasivo("R3", entrada, na), pasivo("C", na, "0"),
                 *op(na, nn, salida)]
     if t == "ota-1":
-        lista = [ota("Gd", na, "0", na)]
+        lista = [*ota("Gd", na, "0", na)]
         if "Cb" in valores:
             lista.append(pasivo("Cb", entrada, na))
         if "Cg" in valores:
             lista.append(pasivo("Cg", na, "0"))
         if "Gi" in valores:
-            lista.append(ota("Gi", na, entrada, "0", signos.get("s4", 1)))
+            lista.extend(ota("Gi", na, entrada, "0", signos.get("s4", 1)))
         return lista + op(na, salida, salida)
     if t == "ota-biquad":
         x1, x2 = f"{p}x1", f"{p}x2"
         lista = [pasivo("C1", x1, "0"),
-                 ota("G1", x1, "0", x2), ota("G2", x2, x1, "0"),
-                 ota("G3", x2, "0", x2)]
+                 *ota("G1", x1, "0", x2), *ota("G2", x2, x1, "0"),
+                 *ota("G3", x2, "0", x2)]
         if "C2" in valores:
             lista.append(pasivo("C2", x2, "0"))
         if "Cb" in valores:
             lista.append(pasivo("Cb", entrada, x2))
         if "G4" in valores:
-            lista.append(ota("G4", x1, entrada, "0", signos.get("s4", 1)))
+            lista.extend(ota("G4", x1, entrada, "0", signos.get("s4", 1)))
         if "G5" in valores:
-            lista.append(ota("G5", x2, entrada, "0", signos.get("s5", 1)))
+            lista.extend(ota("G5", x2, entrada, "0", signos.get("s5", 1)))
         return lista + op(x2, salida, salida)
     if t in ("sc-1", "sc-biquad"):
         # Equivalente continuo: cada rama conmutada es una VCCS que inyecta
@@ -1110,9 +1193,16 @@ def componentes_netlist(etapa_o_valores, topologia: str, entrada: str,
                                    {"+": nudo[n], "-": "0"}, {"cp": cp, "cn": cn}))
         return lista
     if t == "gic-pb":
-        return [pasivo("Ca", entrada, na), pasivo("Rb", na, nb),
-                *gic(nb, ("Cg1", "Rg2", "Cg3", "Rg4", "Rg5"), "fdnr"),
-                *op(nb, salida, salida)]
+        lista = [pasivo("Ca", entrada, na), pasivo("Rb", na, nb),
+                 *gic(nb, ("Cg1", "Rg2", "Cg3", "Rg4", "Rg5"), "fdnr"),
+                 *op(nb, salida, salida)]
+        if bias and "Rg" in signos:
+            # Polarización en paralelo con Ca: da camino de continua al nudo
+            # del FDNR. No forma parte de la H(s) ideal.
+            lista.append(Component(ref("R"), "R",
+                                   Quantity(signos["Rg"], unidades["R"]),
+                                   {"1": entrada, "2": na}))
+        return lista
     if t in ("gic-pa", "gic-pbanda", "gic-notch"):
         bobina = ("Rg1", "Cg2", "Rg3", "Rg4", "Rg5")
         if t == "gic-pbanda":

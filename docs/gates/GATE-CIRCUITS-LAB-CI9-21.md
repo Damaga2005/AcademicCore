@@ -53,19 +53,57 @@ Mutantes equivalentes: ninguno encontrado en estas olas.
 
 ## 3. Límites que siguen
 
-- OTA ideal (sin resistencia de salida ni límite de excursión); GIC sin
-  resistencia de polarización en el FDNR (el offset queda no definido).
-- SC: interruptores ideales, sin inyección de carga ni asentamiento
-  incompleto (la GBW no se modela en SC); entrada S/H y un retardo `z⁻¹`
-  por etapa.
-- LC: sin pérdidas ni transformadores; el elíptico de orden impar puede
-  salir en una realización no simétrica (válida).
-- Op-amp: sin corriente de ruido, CMRR, PSRR ni resistencia de salida;
-  excursión, SR y ruido por muestreo/integración numérica.
-- Monte Carlo y serie E óptima: por muestreo y por sección.
-- Sturm demuestra la `H(s)` con sus coeficientes de 50 cifras y un margen
-  de 1e-20 dB; no cubre el circuito con op-amps reales (eso sigue muestreado).
-- Osciladores de RF y de cristal: sin verificación independiente.
+> **Actualización (ola 27, `GATE-CIRCUITS-LAB-CI9-27.md`):** esta lista es
+> el estado al cerrar la ola 26. La ola 27 añade `ro`/GBW al OTA, la
+> polarización del FDNR, `in`/CMRR/`ro` al op-amp, la excursión y el slew
+> exactos en la salida de etapa (cuando la guarda los certifica) y la
+> búsqueda de la serie E sobre el filtro entero. Lo que sigue sin cubrirse
+> se marca con **(sigue)**; lo demás queda cubierto solo en el alcance que
+> detalla el gate de la ola 27.
+>
+> **Actualización (ola 28, `GATE-CIRCUITS-LAB-CI9-28.md`):** el SC deja de
+> tener interruptores ideales: `q_inj` modela la inyección de carga
+> (`±q/2` por placa) y `gbw` limita el asentamiento de cada fase
+> (`α = 1 − exp(−π·GBW/fclk)`). Sigue siendo un modelo de primer orden: no
+> hay resistencia de interruptor, ni slew, ni ruido, ni `kT/C`.
+>
+> **Actualización (ola 29, `GATE-CIRCUITS-LAB-CI9-29.md`):** el OTA ya tiene
+> límites de salida: `ota_sr` y `ota_vsat` verifican slew y excursión. La
+> excursión y el slew exactos son de la `H(s)` de diseño; el netlist real
+> con `ota_ro`/`ota_gbw` se muestrea en 60 puntos como contraste, sin
+> certificar entre puntos. El slew es una cota de régimen senoidal y `Vsat`
+> es simétrica y constante.
+>
+> **Actualización (ola 30, `GATE-CIRCUITS-LAB-CI9-30.md`):** la excursión y
+> el slew exactos ya se calculan también sobre el **netlist real** (función
+> de red del MNA por Cramer + DFT inversa y extremos de la cascada por la
+> derivada logarítmica por etapas, con guarda densa de 4096 puntos que falla
+> cerrado). Quedan como límites, y el gate 30 los detalla, que esa guarda
+> no es Sturm, que en los modelos probados el diseño domina al real y que
+> el slew es una cota de régimen senoidal con `Vsat` simétrica.
+
+- OTA con `ro` y GBW (ola 27), límites de excursión/slew (ola 29) y
+  excursión/slew exactos sobre el netlist real (ola 30); **(sigue)** con
+  `Cp` en el nudo de salida, no un polo parásito separado, y el máximo real
+  lo certifica una guarda de 4096 puntos, no Sturm. GIC con polarización del
+  FDNR (ola 27).
+- SC con inyección de carga y GBW por fase (ola 28); **(sigue)** sin
+  resistencia de interruptor, sin ruido `kT/C`, sin slew del op-amp y con
+  `α` igual en las dos fases (un solo polo, `β = 1`); la entrada S/H y un
+  retardo `z⁻¹` por etapa siguen como estaban.
+- **(sigue)** LC: sin pérdidas ni transformadores; el elíptico de orden
+  impar puede salir en una realización no simétrica (válida).
+- Op-amp con corriente de ruido, CMRR y `ro` (ola 27); **(sigue)** sin
+  PSRR. Excursión y SR exactos en la salida de cada etapa cuando la guarda
+  los certifica, muestreados en los nudos internos; el ruido sigue siendo
+  integración numérica por trapecios.
+- **(sigue)** Monte Carlo por muestreo; la serie E es por sección o, con
+  `serie_global`, un descenso coordenado sobre el filtro entero, no el
+  óptimo global.
+- **(sigue)** Sturm demuestra la `H(s)` con sus coeficientes de 50 cifras y
+  un margen de 1e-20 dB; no cubre el circuito con op-amps reales (eso sigue
+  muestreado).
+- **(sigue)** Osciladores de RF y de cristal: sin verificación independiente.
 
 ## Comprobaciones ejecutadas (local, Linux, Python 3.13, ngspice 42)
 

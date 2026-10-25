@@ -205,6 +205,87 @@ class MnaS:
         det, _x = self._elimina(self.matriz(s), None)
         return det
 
+    def funcion_de_red(self, salida: str, fuente: str = "V1",
+                       escala: Decimal | None = None) -> tuple:
+        """`(num, den)` de `V(salida)/V(fuente)`, coeficientes descendentes.
+
+        El determinante de `A(s) = G + s·C` y el numerador de Cramer son
+        polinomios en `s` de grado ≤ `reactivos`. Se evalúan en
+        `reactivos + 1` puntos de una circunferencia de radio `escala` y sus
+        coeficientes salen de la DFT inversa (exacta salvo el redondeo de la
+        precisión local). La función se normaliza por el mayor coeficiente
+        del denominador; el cociente no cambia.
+
+        `escala` (rad/s) tiene que ser positiva y no nula; si el determinante
+        se anula en algún punto de la circunferencia, lanza
+        `SistemaSingular` (el llamador puede probar otro radio).
+        """
+        if salida not in self.nudos:
+            raise EntradaInvalida(f"no hay nudo {salida} en el circuito")
+        if fuente not in self.fuentes_v:
+            raise EntradaInvalida(f"no hay fuente {fuente} en el circuito")
+        if self.reactivos == 0:
+            raise EntradaInvalida(
+                "la función de red necesita al menos un elemento reactivo")
+        if escala is None:
+            escala = _UNO
+        if escala <= 0:
+            raise EntradaInvalida(
+                "la escala de la función de red tiene que ser positiva")
+        m = self.reactivos + 1
+        dos_pi = Decimal(2) * decimal_pi()
+        raices = []
+        valores_d = []
+        valores_n = []
+        iout = self.nudos[salida]
+        b = [_c(_CERO)] * self.n
+        b[self.fuentes_v[fuente]] = _c(_UNO)
+        for k in range(m):
+            ang = dos_pi * Decimal(k) / Decimal(m)
+            z = _c(decimal_cos(ang), decimal_sin(ang))
+            raices.append(z)
+            s = z * _c(escala)
+            a = self.matriz(s)
+            det, _x = self._elimina([fila[:] for fila in a], None)
+            if det.squared_modulus() == 0:
+                raise SistemaSingular(f"el MNA es singular en s = {s}")
+            valores_d.append(det)
+            # Cramer: la columna de la incógnita `salida` se sustituye por b.
+            nmat = [fila[:] for fila in a]
+            for i in range(self.n):
+                nmat[i][iout] = b[i]
+            det_n, _x = self._elimina(nmat, None)
+            valores_n.append(det_n)
+        coefs_d = []
+        coefs_n = []
+        for j in range(m):
+            acc_d = _c(_CERO)
+            acc_n = _c(_CERO)
+            for k in range(m):
+                peso = raices[(m - (j * k) % m) % m]
+                acc_d = acc_d + valores_d[k] * peso
+                acc_n = acc_n + valores_n[k] * peso
+            coefs_d.append((acc_d / _c(Decimal(m))).re)
+            coefs_n.append((acc_n / _c(Decimal(m))).re)
+        # coefs_*[j] multiplica (s/escala)^j; se pasa a s^j.
+        den = [coefs_d[j] / (escala ** j) for j in range(m)]
+        num = [coefs_n[j] / (escala ** j) for j in range(m)]
+        mayor = max(abs(c) for c in den)
+        if mayor == 0:
+            raise SistemaSingular("el denominador de la función de red es nulo")
+        num = [c / mayor for c in num]
+        den = [c / mayor for c in den]
+        num.reverse()
+        den.reverse()
+        while len(num) > 1 and num[0] == 0:
+            num.pop(0)
+        while len(den) > 1 and den[0] == 0:
+            den.pop(0)
+        if len(den) == 1:
+            raise EntradaInvalida(
+                "la función de red no depende de s: falta un reactivo")
+        return tuple(num), tuple(den)
+
     def resuelve(self, s: DecimalComplex, fuentes_v: dict | None = None,
                  corrientes: tuple = ()) -> dict:
         """Tensiones de nudo en `s`.
