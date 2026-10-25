@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-10-25 - MathLab: remedición de rendimiento, determinismo y documentación sobre 125 operaciones
+
+- `pulido.certifica()`: 125 comprobadas, sin lentas ni no deterministas; `describe` no devuelve texto vacío en ningún nivel. Se sustituyen en el gate los recuentos de 121 y se reescribe el §9, que decía «100% en verde» y 24 fases.
+- Límites anotados: el determinismo compara solo `exacto` y veredicto; el chequeo de `describe` no verifica campos. No se ha ejecutado la suite ni CI en esta pasada.
+
 ## 2026-10-23 - MathLab y Física: PR #7, #8 y #10 en main; gate de MathLab reejecutado
 
 - **PR #7** (verificación de EDO conservadora): `_eq0` ya no acepta una identidad por anularse en cuatro puntos y la auditoría no certifica con operaciones sin muestra. Rompía el PVI de examen `y'' = exp(a·y)`, que solo pasaba por el muestreo; `_eq0` pliega ahora productos por cero y llamadas con argumento exactamente 0 o 1 (reglas exactas, sin muestreo).

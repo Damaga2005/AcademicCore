@@ -11,9 +11,9 @@ Las cuatro cosas que ML-11 debía cerrar son **comprobaciones que se ejecutan**,
 | Frente | Comprobación | Resultado medido |
 |---|---|---|
 | Accesibilidad (§6) | `audita_accesibilidad` sobre el resultado de cada operación | **125/125 accesibles** (2026-10-23); el modelo de gráficas no tiene campo de color |
-| Rendimiento (§5.4) | `mide` con `time.perf_counter` contra un techo declarado | **0 fuera del techo** de 10 s |
-| Determinismo | la misma entrada, dos veces | **0 no deterministas** |
-| Documentación (§8.1) | `describe` vuelca valor + pasos + sello + hipótesis + gráfica | presente en las 121 (recuento del 2026-10-19; no se ha vuelto a medir) |
+| Rendimiento (§5.4) | `mide` con `time.perf_counter` contra un techo declarado | **0 fuera del techo** de 10 s (125 operaciones, 2026-10-25; `certifica()` entero tarda ~4 s) |
+| Determinismo | la misma entrada, dos veces (compara `exacto` y veredicto del sello, no la traza ni la gráfica) | **0 no deterministas** sobre 125 (2026-10-25) |
+| Documentación (§8.1) | `describe` vuelca valor + pasos + sello + hipótesis + gráfica | `describe` devuelve texto no vacío en los 3 niveles para las 125 muestras (2026-10-25); no se comprueba que el texto contenga cada campo |
 | **Pasos y porqué (§5.2, §5.5b)** | `audita_pasos`: traza no vacía, un «por qué» y un paso de método | **0 incompletas sobre 125** (2026-10-23) |
 | **Robustez** | `audita_robustez`: basura a todas y rechazo con motivo | **0 errores internos hallados** (2026-10-23) |
 | Certificación (§8.4) | `certifica` sobre **todas** las operaciones registradas | **125 comprobadas, 0 fallos, 0 sin muestra** (2026-10-23, con la regla del PR #7: no certifica si hay operaciones sin muestra) |
@@ -405,7 +405,7 @@ Certificación integral y resolución canónica deductiva de la colección compl
   la **gráfica descrita como dato** es accesible; su lector de pantalla sigue
   sin ejecutarse.
 - **Los criterios 4 y 9**: son de juicio y de orden de entrega, no de forma.
-- **El rendimiento de la interfaz**: aquí se mide el dominio. Pintar 121 gráficas
+- **El rendimiento de la interfaz**: aquí se mide el dominio. Pintar 125 gráficas
   es otra historia.
 - **Las figuras leídas del enunciado** (§7): la aplicación no lee imágenes, y
   ML-10 lo niega con motivo.
@@ -430,12 +430,12 @@ Certificación integral y resolución canónica deductiva de la colección compl
 
 ## 9. Cierre
 
-Las 24 fases de §10 están implementadas. El motor cuenta con 121 operaciones
-comprobadas, es puro (sin NumPy, sin `eval`/`exec`, sin dependencias nuevas en
-el dominio), cada resultado lleva segundo camino y sello honesto, el puente con
-el banco D6 y la maestría Bayesian F10 está completamente operativo, y la
-totalidad de exámenes universitarios de la UPC aportados cuenta con pruebas de
-oráculo 100% en verde.
+Las 23 fases (ML-0 … ML-22) están implementadas. El motor cuenta con 125 operaciones
+comprobadas por `pulido.certifica()` sobre su muestra canónica (2026-10-23). Es puro
+(sin NumPy, sin `eval`/`exec`, sin dependencias nuevas en el dominio). Cada resultado
+lleva segundo camino y sello. El puente con el banco D6 y la maestría F10 existe y
+tiene 4 pruebas. Los oráculos UPC contrastan 240 pruebas en 8 ficheros, que son casos
+concretos de esas colecciones, no la colección entera. Lo no certificado está en §7.
 
 ## Reejecución del 2026-10-23
 
@@ -451,3 +451,11 @@ pulido.audita_robustez()  # []
 Suite completa (`python -m pytest -m "not external" -n 4`, Linux, Python 3.13): 13 209 pasan, 0 fallos.
 CI no se ha ejecutado. Las filas de rendimiento, determinismo y documentación conservan el
 recuento del 2026-10-19 (no se han vuelto a medir por separado).
+
+## Remedición del 2026-10-25 (rendimiento, determinismo, documentación)
+
+Script ad hoc sobre las 125 operaciones con `pulido.MUESTRAS` (`PYTHONPATH=src`):
+`pulido.certifica()` da 125 comprobadas, `certifica = True`, `lentas = []`,
+`no_deterministas = []`; `pulido.describe` en `resumen`, `paso` y `detallado` no devuelve
+texto vacío para ninguna. No se ha ejecutado la suite ni CI en esta pasada, y el chequeo
+de `describe` solo prueba que hay texto, no que estén todos los campos.
