@@ -912,14 +912,15 @@ class TestOraculoExponencialEspectroGeneral:
                + phi[0][2] * (phi[1][0] * phi[2][1] - phi[1][1] * phi[2][0]))
         assert _cerca(det, decimal_exp(3 * t, _CTX), D("1e-24"))
 
-    def test_camino_serie_coincide_con_el_modal_en_espectro_real_distinto(self):
-        a = ((D(0), D(1)), (D(-2), D(-3)))
+    def test_espectro_real_distinto_contra_forma_cerrada(self):
+        # s² + 3s + 2: e^{At} = [[2a−b, a−b], [−2a+2b, −a+2b]], a = e^{−t}, b = e^{−2t}
         t = D("0.8")
-        modal = DS.matrix_exponential(a, t)
-        serie = DS._expm_series(a, t)
+        phi = DS.matrix_exponential([[0, 1], [-2, -3]], t)
+        a_, b_ = decimal_exp(-t, _CTX), decimal_exp(-2 * t, _CTX)
+        esperado = ((2 * a_ - b_, a_ - b_), (-2 * a_ + 2 * b_, -a_ + 2 * b_))
         for i in range(2):
             for j in range(2):
-                assert _cerca(modal[i][j], serie[i][j], D("1e-24"))
+                assert _cerca(phi[i][j], esperado[i][j])
 
     def test_zoh_con_polos_complejos_contra_forma_cerrada(self):
         # x' = [[0,1],[-1,0]]x + [0,1]u:  Γ = [1 − cos T, sin T]
@@ -936,10 +937,11 @@ class TestOraculoExponencialEspectroGeneral:
         assert _cerca(z.gamma[0][0], t * t / 2)
         assert _cerca(z.gamma[1][0], t)
 
-    def test_zoh_serie_contra_integral_modal_en_caso_real(self):
-        a, b, t = [[0, 1], [-2, -3]], [[0], [1]], D("0.5")
-        modal = DS.zoh(a, b, t)
-        gam = DS._zoh_series(tuple(tuple(D(v) for v in r) for r in a),
-                             tuple(tuple(D(v) for v in r) for r in b), t)[1]
-        for i in range(2):
-            assert _cerca(modal.gamma[i][0], gam[i][0], D("1e-24"))
+    def test_zoh_espectro_real_distinto_contra_integral_cerrada(self):
+        t = D("0.5")
+        z = DS.zoh([[0, 1], [-2, -3]], [[0], [1]], t)
+        a_, b_ = decimal_exp(-t, _CTX), decimal_exp(-2 * t, _CTX)
+        g0 = (1 - a_) - (1 - b_) / 2
+        g1 = -(1 - a_) + (1 - b_)
+        assert _cerca(z.gamma[0][0], g0)
+        assert _cerca(z.gamma[1][0], g1)

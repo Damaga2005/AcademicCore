@@ -1,9 +1,9 @@
 # SPDX-License-Identifier: MIT
 """F8-P1 discretisation and matrix exponential (CI-CT-10/13, sections 13.3.8-9).
 
-* :func:`matrix_exponential` — ``e^{A t}`` by Lagrange interpolation on the
-  (real, distinct) eigenvalues, so ``e^{A·0} = I`` and
-  ``det e^{At} = e^{tr(A) t}`` hold by construction.
+* :func:`matrix_exponential` — ``e^{A t}`` by scaling-and-squaring over the
+  Taylor series, for any square ``A`` (real, repeated, complex or defective
+  spectrum); no eigenvalues are needed.
 * :func:`zoh` — zero-order hold: ``Phi = e^{A T}``, ``Gamma = (int_0^T e^{A tau}
   d tau) B`` (golden ``1/(s+1)`` -> ``Phi = e^{-T}``, ``Gamma = 1 - e^{-T}``).
 * :func:`tustin` — bilinear (Tustin) substitution ``s = c (z-1)/(z+1)`` with
@@ -11,7 +11,7 @@
 * :func:`is_discrete_stable` — ``|z| < 1`` by the Jury table.
 
 The transcendental values use the shared high-precision ``Decimal`` layer; no
-``float`` anywhere. Repeated or complex eigenvalues are declared unsupported.
+``float`` anywhere.
 """
 
 from __future__ import annotations
@@ -24,7 +24,6 @@ from academic_core.domain.engineering.control.errors import ControlError, Contro
 from academic_core.domain.engineering.control.response import decimal_exp
 from academic_core.domain.engineering.control.stability import jury_of_poly
 from academic_core.domain.engineering.control.poly import Polynomial
-from academic_core.domain.engineering.control.statespace import StateSpace, ss_eigenvalues
 from academic_core.domain.engineering.control.tf import (
     TransferFunctionTF,
     make_tf,
@@ -38,7 +37,6 @@ from academic_core.domain.engineering.math import (
 )
 
 Matrix = tuple
-EIG_TOL = Decimal("1e-25")
 #: Imaginary part below this is treated as "real" for matched pole-zero mapping.
 COMPLEX_TOL = Decimal("1e-40")
 
@@ -82,10 +80,6 @@ def _ident(n: int) -> Matrix:
     return tuple(tuple(Decimal(1) if i == j else Decimal(0) for j in range(n)) for i in range(n))
 
 
-def _zeros(n: int) -> Matrix:
-    return tuple(tuple(Decimal(0) for _ in range(n)) for _ in range(n))
-
-
 def _madd(a: Matrix, b: Matrix, ctx) -> Matrix:
     return tuple(tuple(ctx.add(x, y) for x, y in zip(ra, rb)) for ra, rb in zip(a, b))
 
@@ -107,126 +101,68 @@ def _mmul(a: Matrix, b: Matrix, ctx) -> Matrix:
     return tuple(tuple(entry(i, j) for j in range(m)) for i in range(n))
 
 
-def _sub_scaled_ident(a: Matrix, lam: Decimal, ctx) -> Matrix:
-    n = len(a)
-    return tuple(tuple(ctx.subtract(a[i][j], lam) if i == j else a[i][j] for j in range(n))
-                 for i in range(n))
-
-
-def _real_distinct_eigenvalues(a: Matrix) -> tuple:
-    n = len(a)
-    b = [[0] for _ in range(n)]
-    c = [[1] + [0] * (n - 1)]
-    roots = ss_eigenvalues(StateSpace.create(a, b, c, [[0]]))
-    ctx = make_context()
-    real: list = []
-    for root in roots:
-        if root.im.copy_abs() > EIG_TOL:
-            raise ControlError(ControlStatus.UNSUPPORTED,
-                               "complex eigenvalues are not supported yet")
-        real.append(root.re)
-    for i in range(n):
-        for j in range(i + 1, n):
-            if ctx.subtract(real[i], real[j]).copy_abs() < EIG_TOL:
-                raise ControlError(ControlStatus.UNSUPPORTED,
-                                   "repeated eigenvalues are not supported yet")
-    return tuple(real)
-
-
-def _lagrange_basis(a: Matrix, eigs: tuple) -> tuple:
-    ctx = make_context()
-    n = len(a)
-    basis: list = []
-    for i, lam_i in enumerate(eigs):
-        block = _ident(n)
-        denom = Decimal(1)
-        for j, lam_j in enumerate(eigs):
-            if i == j:
-                continue
-            block = _mmul(block, _sub_scaled_ident(a, lam_j, ctx), ctx)
-            denom = ctx.multiply(denom, ctx.subtract(lam_i, lam_j))
-        basis.append(_mscale(block, ctx.divide(Decimal(1), denom), ctx))
-    return tuple(basis)
-
-
-def _modal_eigenvalues_or_none(matrix: Matrix) -> tuple | None:
-    """Real distinct eigenvalues, or ``None`` when the modal path does not apply."""
-    try:
-        return _real_distinct_eigenvalues(matrix)
-    except ControlError as exc:
-        if exc.status == ControlStatus.UNSUPPORTED:
-            return None
-        raise
+#: Largest number of squarings the series path accepts (``‖At‖∞ ≲ 10^1233``).
+MAX_SQUARINGS = 4096
 
 
 def _expm_series(matrix: Matrix, t: Decimal) -> Matrix:
     """``e^{M t}`` by scaling-and-squaring over the Taylor series.
 
     Needs no eigen-decomposition, so it covers complex, repeated and defective
-    spectra (Jordan blocks).  Extra working digits absorb the rounding the
-    squarings accumulate.
+    spectra (Jordan blocks).  After scaling to ``‖·‖∞ ≤ 1/2`` the series tail
+    is bounded by twice the last term, and the loop stops only when that term
+    is below the working tolerance.  Each squaring can double the relative
+    error, so the working precision grows with the number of squarings
+    (``⌈s·log10 2⌉`` extra digits).  Beyond ``MAX_SQUARINGS`` or on any
+    arithmetic overflow the call fails with a :class:`ControlError`.
     """
     n = len(matrix)
-    ctx = make_context(20)
-    scaled = _mscale(matrix, t, ctx)
-    norm = max((sum((v.copy_abs() for v in row), Decimal(0)) for row in scaled), default=Decimal(0))
-    squarings = 0
-    while norm > Decimal("0.5"):
-        norm = ctx.divide(norm, Decimal(2))
-        squarings += 1
-    if squarings:
-        scaled = _mscale(scaled, ctx.divide(Decimal(1), Decimal(2) ** squarings), ctx)
-    total = _ident(n)
-    term = _ident(n)
-    tol = Decimal(10) ** -(ctx.prec - 2)
-    for k in range(1, 400):
-        term = _mscale(_mmul(term, scaled, ctx), ctx.divide(Decimal(1), Decimal(k)), ctx)
-        total = _madd(total, term, ctx)
-        if max(v.copy_abs() for row in term for v in row) < tol:
-            break
-    else:
-        raise ControlError(ControlStatus.MAX_ITERATIONS, "matrix exponential series did not converge")
-    for _ in range(squarings):
-        total = _mmul(total, total, ctx)
-    out = make_context()
-    return tuple(tuple(out.plus(v) for v in row) for row in total)
+    base = make_context(20)
+    try:
+        scaled = _mscale(matrix, t, base)
+        norm = max((sum((v.copy_abs() for v in row), Decimal(0)) for row in scaled),
+                   default=Decimal(0))
+        squarings = 0
+        while norm > Decimal("0.5"):
+            norm = base.divide(norm, Decimal(2))
+            squarings += 1
+            if squarings > MAX_SQUARINGS:
+                raise ControlError(ControlStatus.UNSUPPORTED,
+                                   "||A t|| exceeds the supported range of the series path")
+        ctx = make_context(20 + (squarings * 31 + 99) // 100)
+        scaled = _mscale(matrix, t, ctx)
+        if squarings:
+            scaled = _mscale(scaled, ctx.divide(Decimal(1), ctx.power(Decimal(2), squarings)), ctx)
+        total = _ident(n)
+        term = _ident(n)
+        tol = Decimal(10) ** -(ctx.prec - 2)
+        for k in range(1, ctx.prec + 50):
+            term = _mscale(_mmul(term, scaled, ctx), ctx.divide(Decimal(1), Decimal(k)), ctx)
+            total = _madd(total, term, ctx)
+            if max(v.copy_abs() for row in term for v in row) < tol:
+                break
+        else:
+            raise ControlError(ControlStatus.MAX_ITERATIONS,
+                               "matrix exponential series did not converge")
+        for _ in range(squarings):
+            total = _mmul(total, total, ctx)
+        out = make_context()
+        return tuple(tuple(out.plus(v) for v in row) for row in total)
+    except ArithmeticError as exc:
+        raise ControlError(ControlStatus.NUMERIC_ERROR,
+                           "matrix exponential overflowed or lost all precision") from exc
 
 
 def matrix_exponential(a: Sequence[Sequence[object]], t: object) -> Matrix:
-    """``e^{A t}``: modal form for real distinct eigenvalues, Taylor series otherwise."""
+    """``e^{A t}`` for any square ``A`` (real, repeated, complex or defective spectrum).
+
+    Always computed by :func:`_expm_series`: it needs no eigenvalues, so it has
+    no separation/conditioning requirement on the spectrum.
+    """
     matrix = _matrix(a, "A")
-    n = len(matrix)
-    if any(len(row) != n for row in matrix):
+    if any(len(row) != len(matrix) for row in matrix):
         raise ControlError(ControlStatus.INVALID, "A must be square")
-    time = _req_decimal(t, "t")
-    ctx = make_context()
-    eigs = _modal_eigenvalues_or_none(matrix)
-    if eigs is None:
-        return _expm_series(matrix, time)
-    basis = _lagrange_basis(matrix, eigs)
-    total = _zeros(n)
-    for lam, block in zip(eigs, basis):
-        factor = decimal_exp(ctx.multiply(lam, time), ctx)
-        total = _madd(total, _mscale(block, factor, ctx), ctx)
-    return total
-
-
-def _integral_of_exponential(a: Matrix, t: Decimal, ctx) -> Matrix | None:
-    """``int_0^t e^{A tau} d tau`` for real, distinct eigenvalues (``None`` otherwise)."""
-    matrix = a
-    n = len(matrix)
-    eigs = _modal_eigenvalues_or_none(matrix)
-    if eigs is None:
-        return None
-    basis = _lagrange_basis(matrix, eigs)
-    total = _zeros(n)
-    for lam, block in zip(eigs, basis):
-        if lam == 0:
-            factor = t
-        else:
-            factor = ctx.divide(ctx.subtract(decimal_exp(ctx.multiply(lam, t), ctx), Decimal(1)), lam)
-        total = _madd(total, _mscale(block, factor, ctx), ctx)
-    return total
+    return _expm_series(matrix, _req_decimal(t, "t"))
 
 
 def _zoh_series(matrix: Matrix, bvec: Matrix, t: Decimal) -> tuple:
@@ -275,13 +211,7 @@ def zoh(a: Sequence[Sequence[object]], b: Sequence[Sequence[object]],
     time = _req_decimal(t, "t")
     if time <= 0:
         raise ControlError(ControlStatus.INVALID, "t > 0 required")
-    ctx = make_context()
-    integral = _integral_of_exponential(matrix, time, ctx)
-    if integral is None:
-        phi, gamma = _zoh_series(matrix, bvec, time)
-        return ZohDiscretization(phi=phi, gamma=gamma, t=time)
-    phi = matrix_exponential(matrix, time)
-    gamma = _mmul(integral, bvec, ctx)
+    phi, gamma = _zoh_series(matrix, bvec, time)
     return ZohDiscretization(phi=phi, gamma=gamma, t=time)
 
 

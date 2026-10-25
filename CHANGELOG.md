@@ -510,14 +510,36 @@ Cierra los dos últimos huecos de la auditoría.
 
 ## 2026-10-25 — CI-12.2 (ola 31, hueco parcial CI-CT-10): exponencial de matriz con espectro general
 
-- `matrix_exponential` y `zoh` ya no declaran «no soportado» con autovalores complejos o repetidos:
-  caen a una serie de Taylor con escalado y cuadrado (`_expm_series`); `zoh` usa la matriz
-  aumentada `[[A,B],[0,0]]` (Van Loan). El camino modal con autovalores reales distintos no cambia.
-- Defecto hallado al escribir el oráculo: `_mmul` acumulaba con el contexto ambiente (28 dígitos),
-  no con el de 50. Corregido.
-- 10 oráculos nuevos en `tests/test_f8p1_control_ci12_oraculos.py` (formas cerradas, semigrupo,
-  det = e^{tr}, serie contra modal). Los dos tests que fijaban `UNSUPPORTED` pasan a comprobar el valor.
-- No probado: matrices defectivas de orden alto, mal condicionadas o con `‖At‖` muy grande.
+- **`matrix_exponential` y `zoh` valen para cualquier matriz cuadrada** (autovalores reales, repetidos,
+  complejos o defectivos). Un único camino: serie de Taylor con escalado y cuadrado (`_expm_series`);
+  `zoh` por la matriz aumentada `[[A,B],[0,0]]` (Van Loan). **Se elimina el camino modal** (Lagrange):
+  exigía autovalores bien separados, el solucionador no converge con multiplicidad alta (Jordan de
+  orden 8) y, cuando convergía con raíces casi iguales, dividía por huecos minúsculos sin avisar.
+- **Dominio declarado**: `A` cuadrada, finita, entradas `int`/`str`/`Decimal` (no `bool`, no `float`),
+  `t` finito, `‖A·t‖∞ ≤ 2^4096/2`. Fuera de él, `ControlError` (`INVALID`, `UNSUPPORTED` por el tope
+  de cuadrados, `NUMERIC_ERROR` por desbordamiento): nunca una excepción cruda ni un valor falso.
+- **Tres defectos hallados y corregidos al probar el dominio**: (1) `_mmul` acumulaba con el contexto
+  ambiente (28 dígitos); (2) `Decimal(2) ** s` se evaluaba en el contexto ambiente y redondeaba `2^s`
+  para `s > 93` (la rotación con `t = 1e30` daba `cos = +0,943` en vez de `−0,9959…`); (3) los
+  cuadrados amplificaban el error de redondeo con dígitos extra fijos: ahora crecen con `s`
+  (`⌈s·log10 2⌉`). Además, `decimal.Overflow` se filtraba crudo.
+- **Evidencia** (`tests/test_f8p1_control_ci12_expm_dominio.py`, oráculos independientes: serie en
+  `Fraction` exacta, reducción mod 2π con π a 160 dígitos, formas cerradas): 24 matrices enteras
+  pseudoaleatorias de 2 a 5 estados contra el racional exacto (1e-38); Jordan de orden 1, 2, 3, 4, 6, 8
+  y 12 con λ ∈ {0, −1, 2}; fuera de diagonal 1e6, rigidez 1e3 y alta frecuencia 1e4; rotación hasta
+  `t = 1e60`, y `t = 1e1000` (en el borde del dominio); ZOH con periodo 1e20; entradas inválidas.
+  Más 10 oráculos en `…_oraculos.py`; la cota de la cola (`≤ 2·‖último término‖` con `‖M‖∞ = ½`) se comprueba con racionales exactos en 24 matrices (K = 1…30) y el tope de iteraciones no se alcanza en `t` de 1e-30 a 1e100. El fichero nuevo tiene **124** pruebas. Mutación sobre el código final: 5 de 5 mutantes
+  (sin cuadrados, `2**s` ambiente, precisión fija, sin captura de overflow, sin tope) los detectan.
+- **Test corregido, con evidencia**: `test_discretizacion_lazo_cerrado_inestable_declara_no_aplica`
+  llamaba «inestable» a `s³+3s²+2s+1`, que es **estable** (polos −2,32, −0,34±0,56i; |z|máx = 0,968
+  con `scipy.linalg.expm`). Pasaba solo porque el motor antiguo declaraba «no soportado» con polos
+  complejos. Ahora hay dos tests: el lazo estable (aplica, `e_ss = 0`) y uno inestable de verdad
+  (`K = 10`, |z|máx = 1,021).
+- **Hallazgo fuera de alcance**: `decimal_cos(1e30)` del módulo `math` coincide con el valor exacto
+  solo hasta el dígito 21 (no corregido aquí; hay que tratarlo en su módulo).
+- **Lo que sigue sin demostrarse**: la corrección para *toda* matriz del dominio. Es evidencia sobre las
+  familias y los tamaños citados (n ≤ 12 en Jordan, n ≤ 5 en pseudoaleatorias), no una prueba universal.
+  La cota de la cola de la serie es analítica y está contrastada en 24 instancias, no demostrada.
 
 ## 2026-10-20 — CI-12.2 (ola 33): cierre de los tres huecos restantes de la auditoría
 

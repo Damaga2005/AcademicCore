@@ -187,8 +187,25 @@ def test_discretizacion_error_cambia_con_la_entrada(pagina):
     assert "inf" in pagina.disc_salida.toPlainText()
 
 
+def test_discretizacion_lazo_cerrado_estable_con_polos_complejos_aplica(pagina):
+    # s³+3s²+2s+1: polos −2,32 y −0,34±0,56i (estable). El ZOH a T = 0,1 deja
+    # |z|máx = 0,968 < 1 (contrastado con scipy.linalg.expm, fuera del motor):
+    # el teorema del valor final aplica y el error al escalón del tipo 1 es 0.
+    pagina.set_loop(("1",), ("1", "3", "2", "0"))
+    pagina.disc_metodo.setCurrentText("ZOH")
+    pagina.disc_t.setText("0.1")
+    pagina.disc_t.editingFinished.emit()
+    error = pagina.ultimo_error_discreto
+    assert error is not None
+    assert error.applicable is True
+    assert error.closed_loop_stable is True
+    assert abs(error.e_ss) < 1e-30
+
+
 def test_discretizacion_lazo_cerrado_inestable_declara_no_aplica(pagina):
-    pagina.set_loop(("1",), ("1", "3", "2", "0"))  # lazo cerrado inestable
+    # s³+3s²+2s+10: Routh 3·2 < 10 → inestable (polos con parte real > 0); el ZOH
+    # a T = 0,1 deja |z|máx > 1 (scipy.linalg.expm), así que no hay valor final.
+    pagina.set_loop(("10",), ("1", "3", "2", "0"))
     pagina.disc_metodo.setCurrentText("ZOH")
     pagina.disc_t.setText("0.1")
     pagina.disc_t.editingFinished.emit()
@@ -199,10 +216,6 @@ def test_discretizacion_lazo_cerrado_inestable_declara_no_aplica(pagina):
     assert error.e_ss is None
     assert "no aplica" in pagina.disc_salida.toPlainText()
 
-
-# ---------------------------------------------------------------------------
-# Compensación: el diseño del motor y su Bode
-# ---------------------------------------------------------------------------
 
 def test_compensacion_adelanto_coincide_con_el_dominio(pagina):
     from academic_core.domain.engineering.control.compensators import lead_compensator
