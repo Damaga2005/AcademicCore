@@ -1,5 +1,12 @@
 # Changelog
 
+## 2026-10-25 - Circuits: MFB paso bajo contrastado con el circuito (CI-AN-44, parcial)
+
+- Prueba nueva `tests/test_circuits_ci9_filtros_mfb_circuito.py` (6): el circuito MFB real (R1=R2=R3, C1, C2, op-amp ideal) se resuelve con el motor AC (`ac.solver.solve_ac`) y se compara con la `tf` de `filtros._etapa_mfb` en 5 frecuencias (f0·0,1…10), y con el diseño pedido (H(0) = −1, |H(j·ω0)| = Q, fase +90°).
+- Mutación comprobada: con C1 = 8Q²·C2 en vez de 9Q²·C2 la prueba de diseño falla; la de coherencia circuito↔tf sola no lo detectaba, por eso se añadió.
+- Límite en la matriz: solo MFB paso bajo ideal con R1=R2=R3 y un caso de diseño (Chebyshev I, n=8). Siguen sin verificar el biquad de estado, el paso banda y el notch (CI-AN-45). No se toca el recuento de ítems.
+- Local: matriz trazable y 6 pruebas nuevas pasan; los 3 tests Qt de `test_circuits_ci9_filtros.py` no pudieron ejecutarse (falta `libEGL`/`qtbot`). Suite completa y CI no ejecutadas.
+
 ## 2026-10-25 - MathLab: remedición de rendimiento, determinismo y documentación sobre 125 operaciones
 
 - `pulido.certifica()`: 125 comprobadas, sin lentas ni no deterministas; `describe` no devuelve texto vacío en ningún nivel. Se sustituyen en el gate los recuentos de 121 y se reescribe el §9, que decía «100% en verde» y 24 fases.

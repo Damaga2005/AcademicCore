@@ -212,7 +212,7 @@ ITEMS: dict[str, tuple[tuple[str, ...], str]] = {
     "CI-AN-41": (("c.osciladores:disena_colpitts", "c.osciladores:disena_hartley", "c.osciladores:disena_cristal"), "sin transitorio de RF ni del cristal (gate CI-9.15)"),
     "CI-AN-42": (("c.calc_analogico:calc_orden_filtro",), ""),
     "CI-AN-43": (("c.calc_analogico:calc_sallen_key",), ""),
-    "CI-AN-44": (("c.filtros:disena_filtro",), "MFB y biquad: no verificado"),
+    "CI-AN-44": (("c.filtros:disena_filtro",), "MFB paso bajo: contrastado con el circuito (op-amp ideal, R1=R2=R3); biquad de estado: no verificado"),
     "CI-AN-45": (("c.filtros:disena_filtro",), "notch: no verificado"),
     "CI-AN-46": (("c.calc_analogico:calc_ruido",), "ruido de circuito completo: laguna L9"),
     "CI-AN-47": (("c.no_lineales_an:calc_figura_ruido",), 'ruido blanco no correlacionado; T₀ = 290 K; la parte de microondas es de RF'),
