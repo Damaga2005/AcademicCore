@@ -42,6 +42,8 @@ def add(c: Circuit, tipo: str, alias: str, val, pins: dict, **params):
 
 def dc(c: Circuit):
     r = solve_linear_dc(c)
+    if r.status.name != "SOLVED":
+        raise RuntimeError(f"el MNA no resolvió el circuito: {r.status.name}")
     v = {n.node: n.voltage.value for n in r.node_voltages}
     i = {b.ref: b.current.value for b in r.branch_currents}
     for alias, ref in _ALIAS.get(id(c), {}).items():
