@@ -15,10 +15,10 @@
 | Concepto | Ítems |
 |---|---|
 | En alcance (ítems con id en el spec) | 260 |
-| `ENLAZADO` (símbolo existente y referenciado por pruebas) | 249 |
-| · de ellos, con límite declarado | 103 |
+| `ENLAZADO` (símbolo existente y referenciado por pruebas) | 260 |
+| · de ellos, con límite declarado | 114 |
 | `SIN_PRUEBA` (símbolo existente, ninguna prueba lo menciona) | 0 |
-| `SIN_ENLACE` (sin símbolo identificado) | 11 |
+| `SIN_ENLACE` (sin símbolo identificado) | 0 |
 | Con indicio de oráculo por nombre de fichero | 18 |
 | Excluidos del recuento | 1 |
 |   · `CI-CCE-1` | mención de rango («CI-CCE-1…10») en la nota de ids ambiguos, no un ítem |
@@ -33,7 +33,7 @@ Los ítems no se pueden dar por «ejecutados y pasando» desde esta tabla: el re
 | AC · Análisis de Circuitos | 46 | 46 | 0 | 0 |
 | DEV · Dispositivos | 41 | 41 | 0 | 0 |
 | AN · Electrónica analógica | 57 | 57 | 0 | 0 |
-| RF · Alta frecuencia | 24 | 13 | 0 | 11 |
+| RF · Alta frecuencia | 24 | 24 | 0 | 0 |
 | PW · Energía y tecnología | 26 | 26 | 0 | 0 |
 | ME · Medida e incertidumbre | 16 | 16 | 0 | 0 |
 | CT · Control | 15 | 15 | 0 | 0 |
@@ -245,26 +245,26 @@ Los ítems no se pueden dar por «ejecutados y pasando» desde esta tabla: el re
 | `CI-RF-02` | Potencia disponible del generador y adaptación conjugada | `rf.matching:conjugate_match` | `test_f8p3_rf.py` | ENLAZADO | — | no evaluado |
 | `CI-RF-03` | Parámetros de la línea, bajas pérdidas, `α_c` y `α_d` | `rf.lines:LineRLGC`<br>`rf.lines:PropagationConstant` | `test_f8p3_rf.py` | ENLAZADO | — | no evaluado |
 | `CI-RF-04` | Línea con pérdidas: `Z_in`, ondas, tabla de potencias, balance | `rf.lines:input_impedance` | `test_f8p3_rf.py` | ENLAZADO | tabla de potencias y balance: no verificado | no evaluado |
-| `CI-RF-05` | Problema inverso de línea (rama mínima) | — | — | SIN_ENLACE | — | no evaluado |
+| `CI-RF-05` | Problema inverso de línea (rama mínima) | `c.rf_lineas:calc_linea_inversa` | `test_circuits_ci44_rf.py` | ENLAZADO | ramas de k por Δφ módulo 2π: se devuelve la mínima con ε_r ≥ 1 | no evaluado |
 | `CI-RF-06` | ROE, `\ | `rf.lines:reflection_coefficient`<br>`rf.margins:vswr` | `test_e04_explainable_engineering_deep.py`<br>`test_f8p3_rf.py` | ENLAZADO | — | no evaluado |
-| `CI-RF-07` | Transitorio en línea, diagrama de rebotes | — | — | SIN_ENLACE | rebotes y TDR: laguna L20 | no evaluado |
-| `CI-RF-08` | Longitud mínima por no solapamiento y lectura de osciloscopio | — | — | SIN_ENLACE | — | no evaluado |
+| `CI-RF-07` | Transitorio en línea, diagrama de rebotes | `c.rf_lineas:calc_rebotes` | `test_circuits_ci44_rf.py` | ENLAZADO | FDTD solo para carga reactiva con τ ≥ T/5 y t < 3T (si no, FUERA DE RANGO); N rebotes finitos | no evaluado |
+| `CI-RF-08` | Longitud mínima por no solapamiento y lectura de osciloscopio | `c.rf_lineas:calc_pulso_linea` | `test_circuits_ci44_rf.py` | ENLAZADO | ℓ_min con la regla de la línea larga del spec; sin dispersión | no evaluado |
 | `CI-RF-09` | Movimientos en la carta de Smith | `rf.smith:rotate_along_line`<br>`c.smith:trayectoria_smith` | `test_circuits_ci7_trayectoria.py`<br>`test_f8p3_rf.py` | ENLAZADO | — | no evaluado |
 | `CI-RF-10` | Adaptación con inversor λ/4 | `rf.matching:quarter_wave_match` | `test_f8p3_rf.py` | ENLAZADO | — | no evaluado |
 | `CI-RF-11` | Adaptación con stub paralelo/serie, todas las soluciones | `rf.matching:single_stub_shunt_match`<br>`rf.matching:single_stub_series_match` | `test_f8p3_rf.py` | ENLAZADO | — | no evaluado |
-| `CI-RF-12` | Adaptación con doble stub y zona prohibida | — | — | SIN_ENLACE | — | no evaluado |
+| `CI-RF-12` | Adaptación con doble stub y zona prohibida | `c.rf_lineas:calc_doble_stub` | `test_circuits_ci44_rf.py` | ENLAZADO | zona prohibida g_L>1/sin²(βd) declarada, sin soluciones; stubs ideales sin pérdidas | no evaluado |
 | `CI-RF-13` | Red en L con L y C, dos topologías | `rf.matching:lc_match` | `test_f8p3_rf.py` | ENLAZADO | — | no evaluado |
-| `CI-RF-14` | Transformador multisección y ancho de banda | — | — | SIN_ENLACE | — | no evaluado |
+| `CI-RF-14` | Transformador multisección y ancho de banda | `c.rf_lineas:calc_multiseccion` | `test_circuits_ci44_rf.py` | ENLAZADO | binomial/Chebyshev por pequeñas reflexiones con corrección iterativa (borde de banda exacto ≈3 % de la teoría); sin dispersión | no evaluado |
 | `CI-RF-15` | Cascada ABCD y conversión a S | `rf.networks:cascade_abcd`<br>`rf.sparams:abcd_to_s` | `test_f8p3_rf.py` | ENLAZADO | — | no evaluado |
 | `CI-RF-16` | Propiedades de S: recíproca, sin pérdidas, multipuerto | `rf.networks:reciprocal`<br>`c.parametros_s:parametros_s` | `test_circuits_ci7_sparams.py`<br>`test_f8p3_rf.py` | ENLAZADO | sin pérdidas y multipuerto: no verificado | no evaluado |
-| `CI-RF-17` | Microstrip: `ε_eff`, `Z₀`, síntesis `W/h`, `λ_g`, longitud física | — | — | SIN_ENLACE | microstrip: laguna L20 | no evaluado |
+| `CI-RF-17` | Microstrip: `ε_eff`, `Z₀`, síntesis `W/h`, `λ_g`, longitud física | `c.rf_lineas:calc_microstrip` | `test_circuits_ci44_rf.py` | ENLAZADO | Hammerstad/Jensen, precisión típica ≈1 %; sin dispersión en frecuencia | no evaluado |
 | `CI-RF-18` | Estabilidad (K, μ, círculos) | `rf.margins:rollett_stability` | `test_f8p3_rf.py` | ENLAZADO | círculos de estabilidad: no verificado | no evaluado |
 | `CI-RF-19` | Ganancias `G_T`, `G_A`, `G_P`, unilateral | `rf.margins:transducer_gain` | `test_f8p3_rf.py` | ENLAZADO | G_A, G_P y unilateral: no verificado | no evaluado |
-| `CI-RF-20` | Diseño de amplificador (`G_max`, redes de adaptación) | — | — | SIN_ENLACE | — | no evaluado |
-| `CI-RF-21` | Oscilador: condición y arranque | — | — | SIN_ENLACE | — | no evaluado |
-| `CI-RF-22` | Friis, `T_e`, NF, MDS | — | — | SIN_ENLACE | Friis y ruido de RF: viven en satcom (AEROSPACE_LAB) | no evaluado |
-| `CI-RF-23` | P1dB, IIP₃, SFDR en cascada | — | — | SIN_ENLACE | — | no evaluado |
-| `CI-RF-24` | Guía rectangular: `f_c`, `λ_g`, `Z_TE`, modos | — | — | SIN_ENLACE | guías de onda: laguna L20 | no evaluado |
+| `CI-RF-20` | Diseño de amplificador (`G_max`, redes de adaptación) | `c.rf_sistemas:calc_amplificador_rf` | `test_circuits_ci44_rf.py` | ENLAZADO | punto de frecuencia; G_max solo con K>1 y \|Δ\|<1 (si no, MSG); unilateral (S12=0) rechazado | no evaluado |
+| `CI-RF-21` | Oscilador: condición y arranque | `c.rf_sistemas:calc_oscilador_rf` | `test_circuits_ci44_rf.py` | ENLAZADO | Γ_in(f) tabulada con interpolación lineal; Leeson con f₀, Q_L, P_s dados; no resuelve el estado estacionario no lineal | no evaluado |
+| `CI-RF-22` | Friis, `T_e`, NF, MDS | `c.rf_sistemas:calc_ruido_rf` | `test_circuits_ci44_rf.py` | ENLAZADO | ruido blanco a T₀; etapas independientes; entradas en dB convertidas a lineal | no evaluado |
+| `CI-RF-23` | P1dB, IIP₃, SFDR en cascada | `c.rf_sistemas:calc_nolineal_rf` | `test_circuits_ci44_rf.py` | ENLAZADO | no linealidad cúbica débil; la comparación con la composición de polinomios es algebraicamente equivalente (no independiente en cuanto al modelo) | no evaluado |
+| `CI-RF-24` | Guía rectangular: `f_c`, `λ_g`, `Z_TE`, modos | `c.rf_lineas:calc_guia_onda` | `test_circuits_ci44_rf.py` | ENLAZADO | guía rectangular vacía/dieléctrico homogéneo, pared ideal; cavidad solo por resonancia geométrica | no evaluado |
 
 ## PW · Energía y tecnología
 
