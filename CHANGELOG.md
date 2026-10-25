@@ -508,6 +508,33 @@ Cierra los dos últimos huecos de la auditoría.
 - Motor CI-12: **418/418** (469/469 con `test_f8p1_control.py`); UI **45/45** + **12/12** de
   robustez; circuitos **1235/1235** (`-k circuits`).
 
+## 2026-10-25 — Circuitos: matriz trazable única (ítem del spec → símbolo → pruebas)
+
+- **Nuevo** `docs/labs/CIRCUITS_MATRIX.md` (generado), `tests/circuits_matriz_datos.py` (el enlace de
+  cada ítem), `tests/circuits_matriz_logica.py` (análisis y generador) y la puerta
+  `tests/test_circuits_matriz_trazable.py` (10 pruebas). Antes la matriz solo existía para CI-12.2 y
+  CI-12.3; ahora cubre los 260 ítems `CI-CCE/AC/DEV/AN/RF/PW/ME/CT-n` del spec.
+- **Hallazgo previo**: solo 15 de los 261 ids del spec estaban citados desde código, pruebas o gates.
+  La trazabilidad por id era casi inexistente; el enlace es ahora por **símbolo** (comprobado por AST).
+- **Resultado medido** (260 ítems en alcance; `CI-CCE-1` excluido: es una mención de rango):
+  **170 `ENLAZADO`** (48 de ellos con límite declarado), **3 `SIN_PRUEBA`** (`CI-AC-03`, `CI-DEV-14`,
+  `CI-DEV-20`: el símbolo existe y ninguna prueba lo nombra) y **87 `SIN_ENLACE`**. Por familia, sin
+  enlace: CCE 6, AC 9, DEV 9, AN 21, RF 11, PW 20, ME 11, CT 0.
+- **Lo que significa y lo que no**: `ENLAZADO` = el símbolo existe y una prueba lo menciona y nombra su
+  módulo; **no** prueba que el ítem esté completo ni correcto. `SIN_ENLACE` = no se ha identificado
+  un símbolo por nombre; **no** equivale a «no implementado». La columna «indicio de oráculo» es solo
+  el nombre del fichero de prueba (18 ítems) y **no está evaluada ítem por ítem**.
+- **Puerta con cierre conservador**: falla si el spec tiene un ítem sin clasificar, si un símbolo citado
+  no existe, si el documento no coincide con los datos o si el recuento no cuadra. Comprobado: un
+  documento alterado, un símbolo inventado y un ítem retirado la hacen fallar. Los huecos se
+  declaran, no hacen fallar la puerta (no se cierra poniendo éxito donde no lo hay).
+- **Falso negativo corregido**: los métodos de CI-1 (`metodo_*`) salían `SIN_PRUEBA` aunque
+  `test_circuits_ci1.py` los usa, porque se invocan por nombre desde `resolver_dc(metodo=...)`. Para
+  esos módulos basta que la prueba importe el módulo (evidencia más débil, declarada).
+- **No verificado**: que los 170 enlaces cubran todo el alcance de su ítem; que las pruebas citadas
+  pasen (se citan, no se ejecutan en esta puerta); la corrección numérica ítem por ítem fuera de
+  CI-12. Una muestra manual de 7 enlaces confirmó uso real en pruebas; no es una revisión de los 170.
+
 ## 2026-10-25 — CI-12.2 (ola 31, hueco parcial CI-CT-10): exponencial de matriz con espectro general
 
 - **`matrix_exponential` y `zoh` valen para cualquier matriz cuadrada** (autovalores reales, repetidos,

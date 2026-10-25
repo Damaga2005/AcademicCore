@@ -1,0 +1,248 @@
+"""Análisis y generación de la matriz trazable de Circuitos.
+
+Uso::
+
+    PYTHONPATH=src python tests/circuits_matriz_logica.py --write   # regenera el .md
+    PYTHONPATH=src python tests/circuits_matriz_logica.py --check   # 0 si está al día
+
+Qué hace (y qué no): lee los ítems ``CI-<FAM>-<n>`` del spec, comprueba por AST
+que cada símbolo enlazado existe y busca qué ficheros de prueba lo mencionan.
+Eso establece un **enlace**; no prueba que el ítem esté completo ni correcto.
+"""
+
+from __future__ import annotations
+
+import ast
+import re
+import sys
+from collections import Counter, OrderedDict
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from circuits_matriz_datos import EXCLUIDOS, ITEMS, PREFIJOS, TITULOS_MANUALES  # noqa: E402
+
+RAIZ = Path(__file__).resolve().parent.parent
+SPEC = RAIZ / "docs" / "labs" / "CIRCUITS_LAB.md"
+DESTINO = RAIZ / "docs" / "labs" / "CIRCUITS_MATRIX.md"
+BASE = RAIZ / "src" / "academic_core" / "domain" / "engineering"
+ID = r"CI-(?:CCE|AC|DEV|AN|RF|PW|ME|CT)-\d{1,3}"
+FAMILIAS = OrderedDict([
+    ("CCE", "Circuitos y Componentes Electrónicos"), ("AC", "Análisis de Circuitos"),
+    ("DEV", "Dispositivos"), ("AN", "Electrónica analógica"), ("RF", "Alta frecuencia"),
+    ("PW", "Energía y tecnología"), ("ME", "Medida e incertidumbre"), ("CT", "Control"),
+])
+INDICIOS_ORACULO = ("oraculo", "ngspice", "verific", "auditoria", "canonic")
+PROPIOS = {"test_circuits_matriz_trazable.py"}
+
+
+def _clave(i: str):
+    _, fam, n = i.split("-")
+    return (list(FAMILIAS).index(fam), int(n))
+
+
+def items_del_spec() -> "OrderedDict[str, str]":
+    """id -> título, en orden de familia y número; excluye ``EXCLUIDOS``."""
+    lineas = SPEC.read_text(encoding="utf-8").splitlines()
+    pats = [
+        re.compile(r"\*\*(" + ID + r")\s*[·:.\-–—]\s*([^*]+?)\*\*"),
+        re.compile(r"^\s*[-*]\s+\*\*(" + ID + r")\s*[—–-]\s*([^*]+?)\.?\*\*"),
+        re.compile(r"^\|\s*\*{0,2}(" + ID + r")\*{0,2}\s*\|\s*([^|]+?)\s*\|"),
+    ]
+    titulos: dict = {}
+    for linea in lineas:
+        for p in pats:
+            m = p.search(linea)
+            if m and m.group(1) not in titulos:
+                titulos[m.group(1)] = m.group(2).strip().rstrip(".")
+    todos = set(re.findall(ID, "\n".join(lineas)))
+    out = OrderedDict()
+    for i in sorted(todos - set(EXCLUIDOS), key=_clave):
+        out[i] = titulos.get(i) or TITULOS_MANUALES.get(i, "(sin título extraído)")
+    return out
+
+
+def _ruta(prefijo: str, modulo: str) -> Path:
+    sub = PREFIJOS[prefijo]
+    return (BASE / sub / (modulo + ".py")) if sub else (BASE / (modulo + ".py"))
+
+
+def _publicos(ruta: Path) -> set:
+    arbol = ast.parse(ruta.read_text(encoding="utf-8", errors="ignore"))
+    return {n.name for n in arbol.body
+            if isinstance(n, (ast.FunctionDef, ast.ClassDef))}
+
+
+_cache_tests: dict = {}
+
+
+def _tests() -> dict:
+    if not _cache_tests:
+        for p in sorted((RAIZ / "tests").glob("test_*.py")):
+            if p.name not in PROPIOS:
+                _cache_tests[p.name] = p.read_text(encoding="utf-8", errors="ignore")
+    return _cache_tests
+
+
+_cache_pruebas: dict = {}
+
+
+def pruebas_de(prefijo: str, modulo: str, nombre: str) -> list:
+    """Ficheros de prueba que mencionan el símbolo y nombran su módulo."""
+    clave = (modulo, nombre)
+    if clave not in _cache_pruebas:
+        _cache_pruebas[clave] = _pruebas_de(modulo, nombre)
+    return list(_cache_pruebas[clave])
+
+
+def _pruebas_de(modulo: str, nombre: str) -> list:
+    ultimo = modulo.split(".")[-1]
+    pn = re.compile(r"\b" + re.escape(nombre) + r"\b")
+    pm = re.compile(r"\b" + re.escape(ultimo) + r"\b")
+    if ultimo.startswith("metodo_"):
+        # Los métodos de CI-1 se invocan por nombre desde ``resolver_dc(metodo=...)``
+        # y comparten los puntos de entrada ``ejecuta``/``aplicable``: basta que la
+        # prueba importe el módulo (evidencia más débil, y así se declara).
+        return [f for f, t in _tests().items() if ultimo in t and pm.search(t)]
+    return [f for f, t in _tests().items()
+            if nombre in t and ultimo in t and pn.search(t) and pm.search(t)]
+
+
+def analiza() -> dict:
+    """Clasifica cada ítem. Devuelve ``{'filas': [...], 'errores': [...]}``."""
+    spec = items_del_spec()
+    errores, filas = [], []
+    for i in set(spec) - set(ITEMS):
+        errores.append(f"{i}: ítem del spec sin clasificar en circuits_matriz_datos.ITEMS")
+    for i in set(ITEMS) - set(spec):
+        errores.append(f"{i}: clasificado pero ya no está en el spec (o está excluido)")
+    for i, titulo in spec.items():
+        if i not in ITEMS:
+            continue
+        simbolos, limite = ITEMS[i]
+        existentes, ficheros = [], []
+        for s in simbolos:
+            try:
+                pref, resto = s.split(".", 1)
+                modulo, nombre = resto.split(":")
+                if pref not in PREFIJOS:
+                    raise ValueError(pref)
+            except ValueError:
+                errores.append(f"{i}: símbolo mal formado {s!r}")
+                continue
+            ruta = _ruta(pref, modulo)
+            if not ruta.exists():
+                errores.append(f"{i}: el módulo de {s!r} no existe ({ruta.relative_to(RAIZ)})")
+                continue
+            if nombre not in _publicos(ruta):
+                errores.append(f"{i}: {s!r} no es una función o clase de nivel superior")
+                continue
+            existentes.append(s)
+            ficheros.extend(pruebas_de(pref, modulo, nombre))
+        ficheros = sorted(set(ficheros))
+        if not simbolos:
+            estado = "SIN_ENLACE"
+        elif not ficheros:
+            estado = "SIN_PRUEBA"
+        else:
+            estado = "ENLAZADO"
+        filas.append({"id": i, "titulo": titulo, "simbolos": existentes,
+                      "pruebas": ficheros, "estado": estado, "limite": limite,
+                      "indicio_oraculo": [f for f in ficheros
+                                          if any(k in f for k in INDICIOS_ORACULO)]})
+    return {"filas": filas, "errores": errores}
+
+
+def _celda(texto: str) -> str:
+    return texto.replace("|", "\\|").replace("\n", " ")
+
+
+def renderiza(res: dict) -> str:
+    filas = res["filas"]
+    por_estado = Counter(f["estado"] for f in filas)
+    con_limite = sum(1 for f in filas if f["estado"] == "ENLAZADO" and f["limite"])
+    con_indicio = sum(1 for f in filas if f["indicio_oraculo"])
+    o = []
+    o.append("# Matriz trazable de Circuitos: ítem del spec → símbolo → pruebas\n")
+    o.append("> **Generado** por `tests/circuits_matriz_logica.py --write` a partir de "
+             "`tests/circuits_matriz_datos.py` y del spec. No se edita a mano: la puerta "
+             "`tests/test_circuits_matriz_trazable.py` falla si este fichero no coincide.\n")
+    o.append("## Qué es y qué no es\n")
+    o.append("* Es un **enlace verificable**: el ítem aparece en el spec, el símbolo enlazado "
+             "existe en el código (comprobado por AST) y al menos un fichero de prueba lo "
+             "menciona y nombra su módulo. Para los módulos `metodo_*` de CI-1 (puntos de entrada genéricos "
+             "`ejecuta`/`aplicable`) basta que la prueba importe el módulo: evidencia más débil.")
+    o.append("* **No** prueba que el ítem esté completo ni que el resultado sea correcto. "
+             "Un símbolo puede cubrir solo una parte del ítem; eso va en la columna «Límite».")
+    o.append("* `SIN_ENLACE` **no** significa «no implementado»: significa que no se ha "
+             "identificado por nombre un símbolo que lo implemente. Puede existir bajo otro nombre.")
+    o.append("* La columna «Indicio de oráculo» solo mira si el nombre del fichero de prueba "
+             "sugiere un oráculo o verificación independiente (`oraculo`, `ngspice`, `verific`, "
+             "`auditoria`, `canonic`). **No está evaluada ítem por ítem.**")
+    o.append("* Los ids `CI-*` tienen varios significados en el spec (bloque, familia, tipo de "
+             "catálogo; §22). Esta matriz usa solo los de familia `CI-CCE/AC/DEV/AN/RF/PW/ME/CT`.\n")
+    o.append("## Recuento\n")
+    o.append("| Concepto | Ítems |\n|---|---|")
+    o.append(f"| En alcance (ítems con id en el spec) | {len(filas)} |")
+    o.append(f"| `ENLAZADO` (símbolo existente y referenciado por pruebas) | {por_estado['ENLAZADO']} |")
+    o.append(f"| · de ellos, con límite declarado | {con_limite} |")
+    o.append(f"| `SIN_PRUEBA` (símbolo existente, ninguna prueba lo menciona) | {por_estado['SIN_PRUEBA']} |")
+    o.append(f"| `SIN_ENLACE` (sin símbolo identificado) | {por_estado['SIN_ENLACE']} |")
+    o.append(f"| Con indicio de oráculo por nombre de fichero | {con_indicio} |")
+    o.append(f"| Excluidos del recuento | {len(EXCLUIDOS)} |")
+    for k, v in EXCLUIDOS.items():
+        o.append(f"|   · `{k}` | {_celda(v)} |")
+    o.append("\nLos ítems no se pueden dar por «ejecutados y pasando» desde esta tabla: el "
+             "resultado de las pruebas se anota en el CHANGELOG y en los gates, no aquí.\n")
+    o.append("### Por familia\n")
+    o.append("| Familia | Ítems | ENLAZADO | SIN_PRUEBA | SIN_ENLACE |\n|---|---|---|---|---|")
+    for fam, nombre in FAMILIAS.items():
+        sub = [f for f in filas if f["id"].split("-")[1] == fam]
+        c = Counter(f["estado"] for f in sub)
+        o.append(f"| {fam} · {nombre} | {len(sub)} | {c['ENLAZADO']} | {c['SIN_PRUEBA']} | {c['SIN_ENLACE']} |")
+    for fam, nombre in FAMILIAS.items():
+        o.append(f"\n## {fam} · {nombre}\n")
+        o.append("| Ítem | Título | Símbolos | Pruebas (ficheros) | Estado | Límite / hueco | Indicio de oráculo |")
+        o.append("|---|---|---|---|---|---|---|")
+        for f in (x for x in filas if x["id"].split("-")[1] == fam):
+            sim = "<br>".join(f"`{s}`" for s in f["simbolos"]) or "—"
+            pru = "<br>".join(f"`{p}`" for p in f["pruebas"][:3])
+            if len(f["pruebas"]) > 3:
+                pru += f"<br>(+{len(f['pruebas']) - 3})"
+            ind = "<br>".join(f"`{p}`" for p in f["indicio_oraculo"][:2]) or "no evaluado"
+            o.append(f"| `{f['id']}` | {_celda(f['titulo'])} | {sim} | {pru or '—'} | "
+                     f"{f['estado']} | {_celda(f['limite']) or '—'} | {ind} |")
+    o.append("\n## Lo que esta matriz no establece\n")
+    o.append("1. Que un ítem `ENLAZADO` esté completo: el enlace es por símbolo, no por alcance.")
+    o.append("2. Que las pruebas citadas pasen: se citan, no se ejecutan aquí.")
+    o.append("3. Que los símbolos de `SIN_ENLACE` no existan: solo que no se han identificado.")
+    o.append("4. La corrección numérica de ningún ítem. Para eso hay oráculos en los gates "
+             "(p. ej. `CIRCUITS_CI12_2_MATRIX.md`, `CIRCUITS_CI12_3_MATRIX.md`) y no se han "
+             "contrastado ítem por ítem fuera de CI-12.")
+    o.append("5. Las fases sin empezar (CI-10, CI-11, CI-13 a CI-16) no tienen ítems propios en esta "
+             "matriz salvo los que el spec numera por familia.\n")
+    return "\n".join(o) + "\n"
+
+
+def main(argv: list) -> int:
+    res = analiza()
+    if res["errores"]:
+        print("\n".join(res["errores"]))
+        return 2
+    texto = renderiza(res)
+    if "--write" in argv:
+        DESTINO.write_text(texto, encoding="utf-8")
+        print("escrito", DESTINO.relative_to(RAIZ))
+        return 0
+    if "--check" in argv:
+        actual = DESTINO.read_text(encoding="utf-8") if DESTINO.exists() else ""
+        if actual != texto:
+            print("CIRCUITS_MATRIX.md no está al día; ejecuta --write")
+            return 1
+        print("al día")
+        return 0
+    print(texto)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))
