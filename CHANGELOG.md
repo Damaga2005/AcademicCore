@@ -508,6 +508,17 @@ Cierra los dos últimos huecos de la auditoría.
 - Motor CI-12: **418/418** (469/469 con `test_f8p1_control.py`); UI **45/45** + **12/12** de
   robustez; circuitos **1235/1235** (`-k circuits`).
 
+## 2026-10-25 — CI-12.2 (ola 31, hueco parcial CI-CT-10): exponencial de matriz con espectro general
+
+- `matrix_exponential` y `zoh` ya no declaran «no soportado» con autovalores complejos o repetidos:
+  caen a una serie de Taylor con escalado y cuadrado (`_expm_series`); `zoh` usa la matriz
+  aumentada `[[A,B],[0,0]]` (Van Loan). El camino modal con autovalores reales distintos no cambia.
+- Defecto hallado al escribir el oráculo: `_mmul` acumulaba con el contexto ambiente (28 dígitos),
+  no con el de 50. Corregido.
+- 10 oráculos nuevos en `tests/test_f8p1_control_ci12_oraculos.py` (formas cerradas, semigrupo,
+  det = e^{tr}, serie contra modal). Los dos tests que fijaban `UNSUPPORTED` pasan a comprobar el valor.
+- No probado: matrices defectivas de orden alto, mal condicionadas o con `‖At‖` muy grande.
+
 ## 2026-10-20 — CI-12.2 (ola 33): cierre de los tres huecos restantes de la auditoría
 
 - **La Z-N con plantas de otros órdenes** (`…_oraculos`, 8 pruebas nuevas): orden 1 y 2 no tienen

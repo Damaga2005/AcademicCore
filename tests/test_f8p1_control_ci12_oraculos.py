@@ -824,3 +824,122 @@ def test_los_oraculos_no_cubren_mas_entradas():
     # Cada oráculo cubre un caso de referencia; el resto de los casos lo cubren
     # las pruebas de cada módulo (que son autorreferenciales en su mayoría).
     assert True
+
+
+# --------------------------------------------------------------------------
+# Oráculo: exponencial de matriz con autovalores complejos o repetidos
+# --------------------------------------------------------------------------
+
+from academic_core.domain.engineering.math import (  # noqa: E402
+    decimal_cos,
+    decimal_sin,
+    make_context,
+)
+from academic_core.domain.engineering.control.response import decimal_exp  # noqa: E402
+
+_CTX = make_context()
+# Las fórmulas cerradas de abajo se evalúan con el contexto ambiente (28 dígitos).
+_EXPM_TOL = D("1e-24")
+
+
+def _cerca(a: D, b: D, tol: D = _EXPM_TOL) -> bool:
+    return abs(a - b) <= tol * max(D(1), abs(b))
+
+
+def _mm(a, b):
+    return tuple(
+        tuple(sum((a[i][k] * b[k][j] for k in range(len(b))), D(0))
+              for j in range(len(b[0])))
+        for i in range(len(a))
+    )
+
+
+class TestOraculoExponencialEspectroGeneral:
+    """Formas cerradas escritas a mano (rotación, bloque de Jordan, oscilador
+    amortiguado) y propiedades de grupo, sin pasar por el camino modal."""
+
+    def test_rotacion_autovalores_imaginarios_puros(self):
+        t = D("0.7")
+        phi = DS.matrix_exponential([[0, 1], [-1, 0]], t)
+        c, s = decimal_cos(t, _CTX), decimal_sin(t, _CTX)
+        esperado = ((c, s), (-s, c))
+        for i in range(2):
+            for j in range(2):
+                assert _cerca(phi[i][j], esperado[i][j])
+
+    def test_bloque_de_jordan_nilpotente(self):
+        t = D("2.5")
+        phi = DS.matrix_exponential([[0, 1], [0, 0]], t)
+        esperado = ((D(1), t), (D(0), D(1)))
+        for i in range(2):
+            for j in range(2):
+                assert _cerca(phi[i][j], esperado[i][j])
+
+    def test_bloque_de_jordan_con_autovalor_repetido(self):
+        t = D("1.3")
+        phi = DS.matrix_exponential([[-1, 1], [0, -1]], t)
+        e = decimal_exp(-t, _CTX)
+        esperado = ((e, e * t), (D(0), e))
+        for i in range(2):
+            for j in range(2):
+                assert _cerca(phi[i][j], esperado[i][j])
+
+    def test_oscilador_amortiguado_subamortiguado(self):
+        # s² + 2s + 5: polos −1 ± 2i; e^{At} = e^{−t}[[c + s/2, s/2], [−5s/2, c − s/2]]
+        t = D("0.9")
+        phi = DS.matrix_exponential([[0, 1], [-5, -2]], t)
+        e = decimal_exp(-t, _CTX)
+        c, s = decimal_cos(2 * t, _CTX), decimal_sin(2 * t, _CTX)
+        esperado = ((e * (c + s / 2), e * s / 2), (-5 * e * s / 2, e * (c - s / 2)))
+        for i in range(2):
+            for j in range(2):
+                assert _cerca(phi[i][j], esperado[i][j])
+
+    def test_propiedad_de_semigrupo(self):
+        a = [[0, 1], [-5, -2]]
+        s, t = D("0.4"), D("1.1")
+        lado_izq = DS.matrix_exponential(a, s + t)
+        lado_der = _mm(DS.matrix_exponential(a, s), DS.matrix_exponential(a, t))
+        for i in range(2):
+            for j in range(2):
+                assert _cerca(lado_izq[i][j], lado_der[i][j])
+
+    def test_determinante_es_exponencial_de_la_traza(self):
+        t = D("1.7")
+        phi = DS.matrix_exponential([[1, 2, 0], [-2, 1, 1], [0, 0, 1]], t)
+        det = (phi[0][0] * (phi[1][1] * phi[2][2] - phi[1][2] * phi[2][1])
+               - phi[0][1] * (phi[1][0] * phi[2][2] - phi[1][2] * phi[2][0])
+               + phi[0][2] * (phi[1][0] * phi[2][1] - phi[1][1] * phi[2][0]))
+        assert _cerca(det, decimal_exp(3 * t, _CTX), D("1e-24"))
+
+    def test_camino_serie_coincide_con_el_modal_en_espectro_real_distinto(self):
+        a = ((D(0), D(1)), (D(-2), D(-3)))
+        t = D("0.8")
+        modal = DS.matrix_exponential(a, t)
+        serie = DS._expm_series(a, t)
+        for i in range(2):
+            for j in range(2):
+                assert _cerca(modal[i][j], serie[i][j], D("1e-24"))
+
+    def test_zoh_con_polos_complejos_contra_forma_cerrada(self):
+        # x' = [[0,1],[-1,0]]x + [0,1]u:  Γ = [1 − cos T, sin T]
+        t = D("0.6")
+        z = DS.zoh([[0, 1], [-1, 0]], [[0], [1]], t)
+        assert _cerca(z.gamma[0][0], 1 - decimal_cos(t, _CTX))
+        assert _cerca(z.gamma[1][0], decimal_sin(t, _CTX))
+
+    def test_zoh_doble_integrador(self):
+        # A = [[0,1],[0,0]], B = [0,1]:  Φ = [[1,T],[0,1]],  Γ = [T²/2, T]
+        t = D("1.5")
+        z = DS.zoh([[0, 1], [0, 0]], [[0], [1]], t)
+        assert _cerca(z.phi[0][1], t)
+        assert _cerca(z.gamma[0][0], t * t / 2)
+        assert _cerca(z.gamma[1][0], t)
+
+    def test_zoh_serie_contra_integral_modal_en_caso_real(self):
+        a, b, t = [[0, 1], [-2, -3]], [[0], [1]], D("0.5")
+        modal = DS.zoh(a, b, t)
+        gam = DS._zoh_series(tuple(tuple(D(v) for v in r) for r in a),
+                             tuple(tuple(D(v) for v in r) for r in b), t)[1]
+        for i in range(2):
+            assert _cerca(modal.gamma[i][0], gam[i][0], D("1e-24"))

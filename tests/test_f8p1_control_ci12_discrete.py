@@ -73,15 +73,13 @@ class TestMatrixExponential:
         phi = DI.matrix_exponential([[0, 1], [-2, -3]], D(1))
         assert approx(_det2(phi), decimal_exp(D(-3), CTX))
 
-    def test_repeated_eigenvalues_declared(self):
-        with pytest.raises(ControlError) as exc:
-            DI.matrix_exponential([[0, 1], [0, 0]], D(1))
-        assert exc.value.status == ControlStatus.UNSUPPORTED
+    def test_repeated_eigenvalues_jordan_block(self):
+        phi = DI.matrix_exponential([[0, 1], [0, 0]], D(2))
+        assert approx(phi[0][1], D(2)) and approx(phi[0][0], D(1))
 
-    def test_complex_eigenvalues_declared(self):
-        with pytest.raises(ControlError) as exc:
-            DI.matrix_exponential([[0, 1], [-1, 0]], D(1))
-        assert exc.value.status == ControlStatus.UNSUPPORTED
+    def test_complex_eigenvalues_rotation(self):
+        phi = DI.matrix_exponential([[0, 1], [-1, 0]], D(1))
+        assert approx(phi[0][0], decimal_cos(D(1), CTX))
 
 
 # --------------------------------------------------------------------------
