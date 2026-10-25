@@ -15,10 +15,10 @@
 | Concepto | Ítems |
 |---|---|
 | En alcance (ítems con id en el spec) | 260 |
-| `ENLAZADO` (símbolo existente y referenciado por pruebas) | 208 |
-| · de ellos, con límite declarado | 62 |
+| `ENLAZADO` (símbolo existente y referenciado por pruebas) | 220 |
+| · de ellos, con límite declarado | 74 |
 | `SIN_PRUEBA` (símbolo existente, ninguna prueba lo menciona) | 0 |
-| `SIN_ENLACE` (sin símbolo identificado) | 52 |
+| `SIN_ENLACE` (sin símbolo identificado) | 40 |
 | Con indicio de oráculo por nombre de fichero | 18 |
 | Excluidos del recuento | 1 |
 |   · `CI-CCE-1` | mención de rango («CI-CCE-1…10») en la nota de ids ambiguos, no un ítem |
@@ -34,7 +34,7 @@ Los ítems no se pueden dar por «ejecutados y pasando» desde esta tabla: el re
 | DEV · Dispositivos | 41 | 41 | 0 | 0 |
 | AN · Electrónica analógica | 57 | 36 | 0 | 21 |
 | RF · Alta frecuencia | 24 | 13 | 0 | 11 |
-| PW · Energía y tecnología | 26 | 6 | 0 | 20 |
+| PW · Energía y tecnología | 26 | 18 | 0 | 8 |
 | ME · Medida e incertidumbre | 16 | 16 | 0 | 0 |
 | CT · Control | 15 | 15 | 0 | 0 |
 
@@ -272,18 +272,18 @@ Los ítems no se pueden dar por «ejecutados y pasando» desde esta tabla: el re
 |---|---|---|---|---|---|---|
 | `CI-PW-01` | Valor medio y eficaz de onda periódica a trozos; FF y CF | `c.calc_tiempo:calc_valor_eficaz` | `test_circuits_ci8.py` | ENLAZADO | factor de forma y de cresta: no verificado | no evaluado |
 | `CI-PW-02` | Rectificador monofásico con filtro C: rizado, conducción, corriente de pico | `c.calc_dispositivos:calc_rectificador` | `test_circuits_ci8_ola3.py` | ENLAZADO | — | no evaluado |
-| `CI-PW-03` | Rectificador trifásico controlado y solape | — | — | SIN_ENLACE | — | no evaluado |
-| `CI-PW-04` | Potencia con armónicos, THD, PF, corrección | — | — | SIN_ENLACE | THD y PF: ac.power calcula potencia, no armónicos | no evaluado |
-| `CI-PW-05` | Buck CCM: `V_o`, rizados, `L` y `C` mínimos | — | — | SIN_ENLACE | CI-11 sin empezar | no evaluado |
-| `CI-PW-06` | Boost CCM: `D`, corrientes, `ΔV_C` | — | — | SIN_ENLACE | CI-11 sin empezar | no evaluado |
-| `CI-PW-07` | Buck-boost, Ćuk, SEPIC | — | — | SIN_ENLACE | CI-11 sin empezar | no evaluado |
-| `CI-PW-08` | Frontera CCM/DCM y DCM | — | — | SIN_ENLACE | CI-11 sin empezar | no evaluado |
-| `CI-PW-09` | Convertidor con pérdidas y rendimiento | — | — | SIN_ENLACE | CI-11 sin empezar | no evaluado |
-| `CI-PW-10` | Regulador lineal y disipación | — | — | SIN_ENLACE | CI-11 sin empezar | no evaluado |
-| `CI-PW-11` | Flyback, forward | — | — | SIN_ENLACE | CI-11 sin empezar | no evaluado |
-| `CI-PW-12` | Push-pull y puentes: balance de flujo | — | — | SIN_ENLACE | CI-11 sin empezar | no evaluado |
-| `CI-PW-13` | Inversor SPWM: `m_a`, armónicos, THD, filtro LC | — | — | SIN_ENLACE | CI-11 sin empezar | no evaluado |
-| `CI-PW-14` | Promediado y pequeña señal `G_vd(s)` | — | — | SIN_ENLACE | CI-11 sin empezar | no evaluado |
+| `CI-PW-03` | Rectificador trifásico controlado y solape | `c.potencia_ac:calc_rectificador_3f` | `test_circuits_ci39_potencia_ac.py` | ENLAZADO | conducción continua con corriente constante; solape μ < 60° (si no, se declara fuera de rango) | no evaluado |
+| `CI-PW-04` | Potencia con armónicos, THD, PF, corrección | `c.potencia_ac:calc_potencia_armonicos` | `test_circuits_ci39_potencia_ac.py` | ENLAZADO | tensión senoidal pura; armónicos de corriente dados | no evaluado |
+| `CI-PW-05` | Buck CCM: `V_o`, rizados, `L` y `C` mínimos | `c.convertidores:calc_dcdc` | `test_circuits_ci38_convertidores.py` | ENLAZADO | componentes ideales salvo RL, Ron y VF; sin ESR del condensador; rizado del método voltios-segundo | no evaluado |
+| `CI-PW-06` | Boost CCM: `D`, corrientes, `ΔV_C` | `c.convertidores:calc_dcdc` | `test_circuits_ci38_convertidores.py` | ENLAZADO | componentes ideales salvo RL, Ron y VF; sin ESR del condensador | no evaluado |
+| `CI-PW-07` | Buck-boost, Ćuk, SEPIC | `c.convertidores:calc_dcdc` | `test_circuits_ci38_convertidores.py` | ENLAZADO | Ćuk y SEPIC solo en CCM ideal (sin parásitos); buck-boost con parásitos y DCM | no evaluado |
+| `CI-PW-08` | Frontera CCM/DCM y DCM | `c.convertidores:calc_dcdc` | `test_circuits_ci38_convertidores.py` | ENLAZADO | DCM de buck, boost y buck-boost; Ćuk/SEPIC no | no evaluado |
+| `CI-PW-09` | Convertidor con pérdidas y rendimiento | `c.convertidores:calc_dcdc` | `test_circuits_ci38_convertidores.py` | ENLAZADO | η con RL, Ron y VF; la fórmula de M con pérdidas del spec es aproximada y se compara con la solución periódica exacta | no evaluado |
+| `CI-PW-10` | Regulador lineal y disipación | `c.convertidores:calc_regulador_lineal` | `test_circuits_ci38_convertidores.py` | ENLAZADO | regulador serie con I_q constante y θ_ja constante | no evaluado |
+| `CI-PW-11` | Flyback, forward | `c.convertidores:calc_aislado` | `test_circuits_ci38_convertidores.py` | ENLAZADO | transformador ideal sin dispersión; la fórmula DCM del flyback del spec lleva un factor N2/N1 que no cuadra con el balance de energía: se usa V_o = V_g·D·√(R·T/(2·L_m)) | no evaluado |
+| `CI-PW-12` | Push-pull y puentes: balance de flujo | `c.convertidores:calc_aislado` | `test_circuits_ci38_convertidores.py` | ENLAZADO | push-pull y puentes como buck equivalente; el balance de flujo se declara, no se simula | no evaluado |
+| `CI-PW-13` | Inversor SPWM: `m_a`, armónicos, THD, filtro LC | `c.potencia_ac:calc_spwm` | `test_circuits_ci39_potencia_ac.py` | ENLAZADO | muestreo natural, zona lineal m_a ≤ 1, sin tiempo muerto; THD truncada a m ≤ m_max (la exacta se da aparte) | no evaluado |
+| `CI-PW-14` | Promediado y pequeña señal `G_vd(s)` | `c.convertidores:calc_gvd` | `test_circuits_ci38_convertidores.py` | ENLAZADO | buck, boost y buck-boost ideales en CCM; sin compensación ni modo corriente | no evaluado |
 | `CI-PW-15` | Diseño de inductor con núcleo y entrehierro | — | — | SIN_ENLACE | CI-11 sin empezar | no evaluado |
 | `CI-PW-16` | Transformador: `V = 4,44fNA_eB_m`, `L_m`, `L_lk` | `c.calc_ac:calc_transformador` | `test_circuits_ci8_ola2.py` | ENLAZADO | V = 4,44fNA_eB_m, L_m y L_lk: no verificado | no evaluado |
 | `CI-PW-17` | Pérdidas de núcleo (Steinmetz) y cobre (pelicular) | — | — | SIN_ENLACE | CI-11 sin empezar | no evaluado |
