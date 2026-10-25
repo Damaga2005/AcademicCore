@@ -1,5 +1,19 @@
 # Changelog
 
+## 2026-10-25 - Circuits: cierre de 6 limitaciones «no verificado» (CI-RF-01, CI-PW-01, CI-RF-04, CI-AN-17, CI-AN-44, CI-AN-45)
+
+Cada ítem tenía un límite «no verificado» en la matriz. Al abrirlos, tres no eran un hueco de pruebas sino de código: **no existían** el integrador/derivador, la tabla de ondas y balance de potencias de línea, ni el análisis de paso banda MFB/biquad. Se implementaron y se contrastaron con oráculos que no comparten código con ellos.
+
+- **CI-RF-01** (`calc_db`, `calc_neper`): pruebas contra `mpmath` a 50 dígitos (razones, dBm/dBW/dBV/dBu/dBµV, Np, suma de potencias). Defectos hallados y corregidos: la suma aceptaba potencias negativas (`-1mW+2mW` daba 0 dBm), con total 0 reventaba con `ValueError`, un modo desconocido se trataba en silencio como potencia, y su «segundo camino» era un `True` fijo.
+- **CI-PW-01** (`calc_valor_eficaz`): Vmed, Vrms, Ff y Fc contra cuadratura de la forma de onda con `mpmath` (seno, cuadrada, triangular, diente, PWM). Ff y Fc salían solo como texto; ahora son números (`Ff_forma`/`Fc_forma` conservan la fórmula) y el muestreo del segundo camino comprueba los cuatro.
+- **CI-RF-04** (`rf/line_waves.py`, nuevo): tabla V⁺, V⁻, I⁺, I⁻ en d=0 y d=l y balance P_gen = P_Zg + P_línea + P_carga. Oráculo: contorno resuelto con ABCD y pérdida de línea por integral de ½(R|I|²+G|V|²) (4 líneas × 5 cargas × 3 generadores). Z_in infinita y Z_g+Z_in=0 fallan cerrado; con Z0 complejo no se da porcentaje reflejado.
+- **CI-AN-17** (`calc_integrador.py`, nuevo): integrador (con o sin Rp de deriva) y derivador ideales, con t_sat y Rp máxima. Oráculos: el motor transitorio del repo con el op-amp ideal montado y `mpmath.odefun`.
+- **CI-AN-44/45** (`analisis_biquad.py`, nuevo): MFB paso banda y Tow-Thomas desde componentes (ω₀, Q, ganancia, BW, cortes y sensibilidades). Oráculo: ecuaciones nodales a mano y sensibilidades por perturbación de cada componente. Notch Twin-T contrastado con ecuaciones nodales. La primera fórmula del MFB estaba mal (C1 donde iba C2 en el numerador) y la detectó el contraste con `solve_ac`.
+- **Mutaciones**: cada módulo se mutó (fórmulas, signos, factores) y las pruebas nuevas fallan en todas. Una primera versión del test del MFB no detectaba un error de C1 porque comparaba circuito y función de transferencia generados con las mismas componentes; se añadió el contraste con el diseño pedido.
+- **Lo que sigue sin existir** (declarado en la matriz, no «verificado»): síntesis de biquad, paso banda y notch desde especificaciones; notch activo; variante KHN; op-amp real, offset y recuperación del carril.
+- **Artefacto del motor transitorio**: con la regla trapezoidal asume i_C(0)=0 y deja un desplazamiento en el derivador y ~3·10⁻⁴ a 20τ en el integrador con Rp; las pruebas usan Euler implícito o tolerancias que lo cubren y lo documentan. No se ha corregido el motor.
+- Local (Linux, Python 3.13, con `libEGL` instalada): `python -m pytest tests -n 4 -m "not external"` → 14 260 pasan, 139 saltadas, 1 xfail, 0 fallos (741 s). Circuits + RF por separado: 2 591 pasan, 6 saltadas. CI no ejecutado.
+
 ## 2026-10-25 - Circuits: MFB paso bajo contrastado con el circuito (CI-AN-44, parcial)
 
 - Prueba nueva `tests/test_circuits_ci9_filtros_mfb_circuito.py` (6): el circuito MFB real (R1=R2=R3, C1, C2, op-amp ideal) se resuelve con el motor AC (`ac.solver.solve_ac`) y se compara con la `tf` de `filtros._etapa_mfb` en 5 frecuencias (f0·0,1…10), y con el diseño pedido (H(0) = −1, |H(j·ω0)| = Q, fase +90°).
