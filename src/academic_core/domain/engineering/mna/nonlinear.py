@@ -975,11 +975,28 @@ def _solve_nonlinear_dc_impl(circuit: Circuit, max_iter: int,
                 _block_ok(list(final_f[system.n_nodes:]), scale) and \
                 max([abs(v) for v in dx] or [Decimal(0)]) <= STOL + RTOL * scale:
             # the (negligible) correction is taken: returning x without it
-            # would leave an error of size |dx| instead of ~|dx|²
+            # would leave an error of size |dx| instead of ~|dx|². It is a
+            # full Newton step (α = 1): counted and reported to the observer.
             trial = tuple(ctx.add(xv, dv) for xv, dv in zip(x, dx))
             ft = system.residual(trial)
             if ft is not None:
+                x_prev, f_prev = x, final_f
                 x, final_f = trial, ft
+                final_pair = system.block_norms(final_f)
+                it += 1
+                if observer is not None:
+                    step_peak = max([abs(v) for v in dx] or [Decimal(0)])
+                    observer.newton_iteration(
+                        it, Decimal(1), 0, step_peak, x[:system.n_nodes], final_pair[0],
+                        final_pair[1], scale, True, True,
+                        x_prev=tuple(x_prev), residual_prev=tuple(f_prev),
+                        jacobian=tuple(tuple(r) for r in jac), dx=tuple(dx),
+                        residual=tuple(final_f),
+                        trials=((Decimal(1), max(final_pair), True),),
+                        reference=max(system.block_norms(f_prev)),
+                        devices=tuple(system.device_log), device_conductances=jac_devices,
+                        bjt_devices=tuple(system.bjt_log), bjt_jacobians=jac_bjts,
+                        fk_devices=tuple(system.fk_log), fk_jacobians=jac_fk)
             if capture is not None:
                 capture.update(problem=problem, system=system, x=x)
             return _warm_tag(_converged_result(

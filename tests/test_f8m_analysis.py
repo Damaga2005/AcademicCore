@@ -1492,17 +1492,17 @@ class TestRegressionContract:
             assert r.status is NonlinearStatus.INVALID
 
     def test_m055_warm_start_from_solution_is_zero_iterations(self):
-        # 2026-10-26: 0 iterations now means "residual passes AND the Newton
-        # correction at the start is negligible" (it is taken), not "residual
-        # passes" alone, which certified warm starts volts away at
-        # high-impedance nodes. The warm result moves by that correction
-        # (~1e-18 here), so it matches the cold one to the cold one's
+        # 2026-10-26: a warm start is no longer certified on its residual
+        # alone (that certified warm starts volts away at high-impedance
+        # nodes). At the solution the Newton correction is negligible and is
+        # taken as one full step, so 1 iteration; the result moves by that
+        # correction (~1e-18 here) and matches the cold one to the cold one's
         # precision, no longer bit for bit.
         c = c_diode()
         res, st = solve_nonlinear_dc_state(c)
         warm = solve_nonlinear_dc(c, x_init=st.x)
         assert warm.status is NonlinearStatus.CONVERGED
-        assert warm.system_summary["iterations"] == 0
+        assert warm.system_summary["iterations"] == 1
         assert warm.provenance["initial_guess"]["strategy"] == "x_init (warm-start)"
         for a, b in zip(warm.node_voltages, res.node_voltages):
             assert close(a.voltage.to_base(), b.voltage.to_base(), D("1e-15"))

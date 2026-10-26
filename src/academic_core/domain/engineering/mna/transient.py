@@ -1443,12 +1443,21 @@ def solve_transient(circuit: Circuit, config: TransientConfig,
             if _block_ok(list(final_f[:system.n_nodes]), scale) and \
                     _block_ok(list(final_f[system.n_nodes:]), scale) and \
                     max([abs(v) for v in dx] or [Decimal(0)]) <= STOL + RTOL * scale:
-                # take the (negligible) correction too: no drift across steps
+                # take the (negligible) correction too: no drift across
+                # steps. It is a full Newton step (α = 1): counted and logged.
                 trial = tuple(ctx.add(xv, dv) for xv, dv in zip(x, dx))
                 ft = system.residual(trial, t_next, comps, ctx)
                 if ft is not None:
+                    x_prev, f_prev = x, final_f
                     x, final_f = trial, ft
                     final_pair = system.block_norms(final_f)
+                    it += 1
+                    step_peak = max([abs(v) for v in dx] or [Decimal(0)])
+                    if newton_log is not None:
+                        newton_log.append((it, Decimal(1), step_peak, final_pair[0],
+                                           final_pair[1], True, True, tuple(x_prev),
+                                           tuple(f_prev), tuple(tuple(r) for r in jac),
+                                           dx, ((Decimal(1), max(final_pair), True),)))
                 newton_ok = True
                 break
             cur = max(final_pair)
