@@ -105,7 +105,7 @@ from academic_core.domain.engineering.units import (
     parse_unit,
 )
 
-ENGINE_VERSION = "f8l-transient/1.1"
+ENGINE_VERSION = "f8l-transient/1.2"
 
 # Deterministic iteration budget for a whole transient run (analogous to
 # MAX_ITER per Newton solve; recorded in provenance).
@@ -121,6 +121,12 @@ _METHOD_ORDER = {"BE": 1, "TR": 2, "BDF2": 2}
 _KAPPA = Decimal("0.85")
 _GROW_MAX = Decimal("2.0")
 _SHRINK_MIN = Decimal("0.1")
+# Final-step sliver: when ``tstop`` is a multiple of the step, the running sum
+# of the times can fall short of ``tstop`` by a rounding residue (~1e-50 s at
+# 50 digits). Taken as its own step, that sliver makes the companion
+# conductances ~1/h explode and Newton fails, discarding the whole run. A
+# residue at most this fraction of the step is absorbed into the step before it.
+_SLIVER = Decimal("1e-12")
 
 _VOLT = parse_unit("V")
 _AMP = parse_unit("A")
@@ -1341,6 +1347,8 @@ def solve_transient(circuit: Circuit, config: TransientConfig,
                          stats)
         t_n = t_hist[-1]
         remaining = ctx.subtract(config.tstop, t_n)
+        if h < remaining <= ctx.add(h, ctx.multiply(h, _SLIVER)):
+            h = remaining
         final_step = remaining <= h
         if remaining < h:
             h = remaining

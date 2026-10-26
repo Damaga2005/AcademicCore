@@ -251,3 +251,23 @@ The verdict above is historical; these were not exercised by its tests.
   passes and the correction at x is negligible (applied), which fixes
   "backtracking exhausted" at the rounding floor.
 
+
+## Addendum 2026-10-26 (2) — the rounding sliver before `tstop`
+
+- **Defect** (found in CI-9 ola 32, Hartley oscillator): with `tstop = N·h`
+  and a non-terminating `h`, the running sum of the times falls short of
+  `tstop` by a rounding residue (~1E-50 s at 50 digits). The engine took it
+  as its own step; the companion conductances ~1/h made Newton fail and the
+  **whole run came back DIVERGED with no data** (fixed-step mode).
+- **Fix**: a residue of at most `1E-12·h` (`_SLIVER`) is absorbed into the
+  step before it (that step is `h(1+δ)`, `δ ≤ 1E-12`). A larger residue is
+  still a genuine partial final step.
+- **Evidence**: `tests/test_f8l_transient_paso_final.py` (9): BE and TR
+  recurrences in closed form on an RC (n = 3, 300, 1000 at 50 digits, 1E-20),
+  a genuine half step (1E-40), a residue above the threshold, and a mutation
+  (`_SLIVER = 0`) that reproduces the lost run. Regression:
+  `test_f8l_transient.py`, `test_f8l_transient_arranque_tr.py`,
+  `test_f7b3_transient.py`, `test_circuits_ci2_transitorio.py`: 99 passed,
+  1 skipped.
+- Engine version bumped to `f8l-transient/1.2` (a run whose `tstop` was
+  within `1E-12·h` of a step boundary has one fewer sample).

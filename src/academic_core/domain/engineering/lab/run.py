@@ -78,7 +78,7 @@ _ZERO = Decimal(0)
 
 ENGINE_VERSIONS = {
     "f8h-nonlinear": "f8h-nonlinear/1.1",
-    "f8l-transient": "f8l-transient/1.1",
+    "f8l-transient": "f8l-transient/1.2",
     "f8m-analysis": "f8m-analysis/1.0",
     "f8j-small-signal-ac": "f8j-small-signal-ac/1.0",
     "f8d-ac-response": "f8d-ac-response/1.0",

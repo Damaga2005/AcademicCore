@@ -961,7 +961,7 @@ class TestRegressionPins:
         assert REP.SCHEMA == "f8p1-control/1"
         from academic_core.domain.engineering.mna import transient as TR
 
-        assert TR.ENGINE_VERSION == "f8l-transient/1.1"
+        assert TR.ENGINE_VERSION == "f8l-transient/1.2"
         assert TR.MAX_TRANSIENT_STEPS == 100000
         h = TF_of((1,), (1, 1))
         assert h.evaluate(JC(0, 1)).re == D("0.5")

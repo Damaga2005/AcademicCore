@@ -197,12 +197,10 @@ def _transitorio(circuito: Circuit, nudo: str, f0: Decimal, ciclos: int,
         TransientConfig, TransientStatus, solve_transient,
     )
     h = _UNO / (f0 * Decimal(por_ciclo))
-    # `tstop` medio paso antes del múltiplo exacto: con `N·h` la suma de los
-    # pasos se pasa por redondeo y F8-L intenta un último paso parcial de
-    # ~1e-26 s en el que Newton no converge (se observó en el Hartley; es un
-    # límite del motor, que esta ola no toca).
+    # `tstop = N·h` exacto: F8-L absorbe el residuo de redondeo de la suma
+    # de los pasos (antes tomaba un último paso de ~1e-50 s y Newton fallaba).
     res = solve_transient(circuito, TransientConfig(
-        "TR", h * (Decimal(ciclos * por_ciclo) - Decimal("0.5")), h, h, h,
+        "TR", h * Decimal(ciclos * por_ciclo), h, h, h,
         Decimal("1e-6"), Decimal("1e-12"), False))
     if res.status != TransientStatus.COMPLETED:
         raise EntradaInvalida(f"el transitorio no terminó: {res.status.value}")
