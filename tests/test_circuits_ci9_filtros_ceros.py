@@ -249,7 +249,13 @@ def test_paso_todo_modulo_1_ceros_espejo_y_mna(tipo, n):
                            n=n, respuesta="paso_todo")
     assert _fallos(filtro) == []
     for f in (10, 300, 1000, 5000, 100000):
-        assert abs(abs(_h(filtro, f)) - 1) <= 1e-25
+        # En Decimal: pasar a float deja |H| a 1 ulp de 1 (~1e-16) y la cota no se
+        # podría cumplir.
+        with localcontext() as ctx:
+            ctx.prec = 50
+            w = Decimal(2) * decimal_pi() * Decimal(f)
+            v = filtro.tf.evaluate(DecimalComplex(Decimal(0), w))
+            assert abs(v.re * v.re + v.im * v.im - 1) <= Decimal("1e-25")
     # Retardo en continua: el doble que el del paso bajo con los mismos polos.
     if tipo == "bessel":
         p = signal.besselap(n, norm="mag")[1] * _w(1000)

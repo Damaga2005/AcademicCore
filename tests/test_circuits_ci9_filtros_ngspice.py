@@ -35,9 +35,13 @@ from academic_core.domain.engineering.circuits.filtros_topologias import disena_
 from academic_core.domain.engineering.math.decimal_complex import DecimalComplex
 from academic_core.domain.engineering.math.trig import decimal_pi
 
+# En Windows, ``ngspice.exe`` es la versión gráfica y a veces no escribe en stdout
+# (sale con 0 y salida vacía); ``ngspice_con`` es la de consola.
+_NGSPICE = shutil.which("ngspice_con") or shutil.which("ngspice")
+
 pytestmark = [
     pytest.mark.external,
-    pytest.mark.skipif(shutil.which("ngspice") is None, reason="ngspice no está instalado"),
+    pytest.mark.skipif(_NGSPICE is None, reason="ngspice no está instalado"),
 ]
 
 
@@ -72,7 +76,7 @@ def _ngspice(circuito, f: Decimal) -> complex:
         ruta = os.path.join(d, "f.cir")
         with open(ruta, "w", encoding="utf-8") as fh:
             fh.write(texto)
-        salida = subprocess.run(["ngspice", "-b", ruta], capture_output=True,
+        salida = subprocess.run([_NGSPICE, "-b", ruta], capture_output=True,
                                 text=True, timeout=60).stdout
     valores = {}
     for linea in salida.splitlines():
