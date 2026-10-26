@@ -303,11 +303,18 @@ def test_slew_holgado_no_cambia_nada():
     assert not b.valor["slew_inicial"] and a.valor["Vo"] == b.valor["Vo"]
 
 
-@pytest.mark.parametrize("kw", [{"sr": "5000 V/s", "a0": "1000"}, {"sr": "5000 V/s", "gbw": "1 MHz"},
-                                {"sr": "0 V/s"}, {"gbw": "0 Hz"}])
-def test_slew_con_ganancia_finita_o_gbw_se_rechaza(kw):
+@pytest.mark.parametrize("kw", [{"sr": "0 V/s"}, {"gbw": "0 Hz"}])
+def test_slew_o_gbw_no_positivos_se_rechazan(kw):
     with pytest.raises(EntradaInvalida):
         calc_integrador("10 kohm", "10 nF", "1 V", "12 V", **kw)
+
+
+@pytest.mark.parametrize("kw", [{"sr": "5000 V/s", "a0": "1000"}, {"sr": "5000 V/s", "gbw": "1 MHz"}])
+def test_slew_con_ganancia_finita_o_gbw_usa_el_modelo_por_tramos(kw):
+    # antes se rechazaba; desde el modelo por tramos se calcula (contrastado en
+    # test_circuits_integrador_derivador_por_tramos.py)
+    r = calc_integrador("10 kohm", "10 nF", "1 V", "12 V", t="1 ms", **kw)
+    assert r.sello.ok and any(m.startswith("slew") for m, _, _ in r.valor["tramos"])
 
 
 def _motor_rampa(gbw, rs, h, tstop, t_rampa="0.001"):
