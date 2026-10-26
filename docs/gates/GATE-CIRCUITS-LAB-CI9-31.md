@@ -52,3 +52,40 @@ completa tampoco.
   cálculo de diseño/muestreo permanece como fallback.
 - Falta repetir el conjunto amplio de filtros sobre el árbol final, revisar
   integralmente el diff y ejecutar CI. No se afirma cierre ni certificación.
+
+## 4. Verificación ampliada (2026-10-25, sesión de cierre)
+
+Entorno: Windows, Python 3.14.6, `scipy 1.18.1` (instalado desde
+`requirements-test-oracles.txt`), ngspice 47, `PYTHONPATH=src`,
+`QT_QPA_PLATFORM=offscreen`.
+
+| Comando | Resultado |
+|---|---|
+| `python -m pytest -o addopts="" tests -k circuits -q` (árbol de la ola 31, antes de los arreglos de abajo) | **1975 passed, 14 failed**, 11595 deselected (49 min 54 s) |
+| Mismo comando, ficheros `_ota_gic`, `_ceros`, `_ngspice` tras los arreglos | **107 passed** (6 min 7 s) + `-k fdnr` **3 passed** |
+| `_ngspice.py` + `test_circuits_ngspice_real.py` | **14 passed** |
+| `python -m pytest -o addopts="" tests -k circuits -q` sobre el commit `2536103` (suite completa tras los arreglos) | **1990 passed, 0 failed**, 11595 deselected (1 h 11 min 16 s) |
+
+Los 14 fallos eran de **pruebas desfasadas o del ayudante**, no del motor:
+8 de `_ngspice.py` (ngspice 47 no escribe `print` en stdout con `-b`; ahora se
+lee el log con `-o`), 4 de `_ceros.py` (exigían |H| − 1 ≤ 1e-25 sobre un
+`complex` de doble precisión; ahora 1e-14) y 2 de `_ota_gic.py` (etiqueta de
+estabilidad renombrada y FDNR ya polarizado desde la ola 27, de modo que el
+modelo real es estable con Re(p) máx ≈ −4,12 rad/s).
+
+**Integración en `main` (2026-10-26).** En `main` esos arreglos se hicieron de
+otra forma (PR #12 y `3b92e4f`) y son los que quedan: `_ngspice.py` usa
+`ngspice_con` cuando existe (la versión gráfica `ngspice.exe` a veces sale con 0
+y stdout vacío) y `_ceros.py` mantiene la cota 1e-25, comprobada en Decimal
+(prec 50) en vez de relajarla a 1e-14 sobre `complex`. De esta rama solo se
+integran el oráculo nuevo (con el mismo ejecutable) y esta documentación.
+
+**Oráculo independiente nuevo**
+(`test_excursion_real_del_opamp_contra_barrido_denso_de_ngspice`): el pico del
+Sallen-Key n=2 real (1,0101365993 V) frente al máximo de un barrido de 7001
+puntos en 50–400 Hz en ngspice (1,010136599314 V), tolerancia relativa 1e-6.
+Es independiente del solucionador y de la búsqueda del máximo, **no** del
+macromodelo (ambos reciben el mismo `circuito_etapa`) y cubre un único caso.
+
+**Sigue sin hacerse:** CI, y la prueba simbólica global del
+máximo. C-08 sigue **PARCIAL** y CI-9.9 abierto.
