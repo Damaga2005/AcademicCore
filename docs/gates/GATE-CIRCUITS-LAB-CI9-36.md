@@ -72,3 +72,12 @@ las fichas CI-AN sin ejemplo numérico en el spec solo tienen sus pruebas
 propias; los ejercicios **reales** de examen de CA (no hay material en el
 repositorio); la UI se prueba sin pantalla (offscreen) y sin interacción
 humana.
+
+## 6. Suite completa (local, olas 31–36 juntas)
+
+`QT_QPA_PLATFORM=offscreen python -m pytest -o addopts="" tests -q -n 4 -p no:cacheprovider`
+(local, ngspice 42 instalado): **15081 passed, 3 failed, 37 skipped, 1 xfailed**
+en 26 min 57 s. Los 3 fallos (`test_f7a_runtime.py::test_real_ngspice_version_and_detection`,
+`::test_real_ngspice_health_check`, `test_f7b1_simulation.py::test_real_ngspice_dc_operating_point_voltage_divider`)
+exigen literalmente la versión `47` de ngspice y el contenedor tiene la 42; esos
+ficheros no los toca esta rama. **No es CI**: la rama no tiene PR ni ejecución de CI.
