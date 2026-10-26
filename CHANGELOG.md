@@ -1,5 +1,16 @@
 # Changelog
 
+## 2026-10-26 (5) - CI-9: cierre de la ola 31 y de las sub-olas 9.1, 9.6, 9.9, 9.10 y 9.11 (olas 31–36)
+
+- **Ola 31 (cierre)**: con `ro` finita la etapa siguiente carga a la anterior y el producto de etapas aisladas **no** es la cascada (pico de la etapa 2 de un Butterworth n = 4: 1,04747 V frente a 1,05683 V del netlist completo; el contraste de la especificación con op-amp real salía falso al 7,5 % mientras la especificación salía verdadera con datos del producto). La lectura real, la especificación y la estabilidad usan ahora la cascada entera cuando hay carga (`circuito_cascada`, `MnaS.funciones_de_red`); sin netlist de cascada falla cerrado. Oráculos nuevos: sympy (37 casos) y ngspice (3). `GATE-CIRCUITS-LAB-CI9-31.md` §5.
+- **Ola 32 (resto de CI-9.9)**: `osciladores_rf.verifica_rf` — Colpitts, Hartley y cristal por las frecuencias naturales del modelo de pequeña señal y transitorio F8-L; Pierce. Oráculos: sympy, ngspice (con `K` y con un BJT real) y mutaciones. `verifica_oscilador` deja de decir «sin transitorio». Límite: sin transitorio del dominio con M ≠ 0 (F8-L no tiene acoplamiento). Hallazgo en F8-L (último paso parcial de ~1e-26 s) documentado, no tocado.
+- **Ola 33 (CI-9.1)**: `fisica_semiconductores` (portadores y nivel de Fermi en Si/Ge/GaAs, cristal, unión gradual/unilateral con FC, corriente inversa SRH, bandas con SVG). Corregidos: movilidad de minoritarios en `calc_resistencia_barra` y el segundo camino tautológico de `calc_semiconductor`. Oráculos: ejemplos del spec, mpmath, conteo geométrico y ngspice.
+- **Ola 34 (CI-9.6)**: `opamp_lab` (solvers CI-AN-OA y CI-AN-OPREAL). Oráculos: sympy con A simbólica y ngspice (fH, Zout, error de continua).
+- **Ola 35 (CI-9.10)**: `ruido_circuito` (ruido de circuito con tabla de contribuciones), `conversion_ad` (SAR, flash, pipeline, doble rampa, Σ-Δ, reconstrucción), `ldo` (margen y ventana de ESR). Oráculos: cerradas de libro, ngspice `.noise`, numpy y scipy. La fórmula del SQNR del Σ-Δ es aproximada (−2 a +6,3 dB): se informa.
+- **Ola 36 (CI-9.11)**: catálogo CI-AN (57 ítems enlazados; 23 ejemplos del spec reproducidos por el solver), `amplificacion` (CI-AN-01/02), `rangos_generador` (§10.23) y el flujo en la UI (`application/ci9_lab.py`, `ui/ci9_lab.py`, botones «Dispositivos y analógico…» y «Ruido del circuito…»). Corregidos al pasar los ejemplos: `calc_orden_filtro` (atenuación con ε = 1), `calc_sallen_key` con R4 = 0 y `calc_schmitt` (nombre y segundo camino).
+- Matriz trazable regenerada (260/260 ENLAZADO; 123 con límite declarado).
+- **No verificado**: §21.3 (b) a nivel de fase (ejercicios reales de examen de DE y CA: no hay material en el repositorio); CI (no hay PR).
+
 ## 2026-10-26 (4) - Newton DC en el suelo de redondeo con caso propio; op-amp por tramos en CI-AN-17
 
 - **Regresión del solver DC** (`test_f8h_newton_sin_atajo_residuo.py`): una búsqueda aleatoria sobre el código anterior encontró 20 de 6000 circuitos que acababan en «backtracking exhausted»; dos divisores resistivos lineales con solución única se fijan como prueba contra la solución exacta con `Fraction`. Fallaban también en `f80fa4b` (antes de todos estos cambios): el defecto era previo.
