@@ -76,7 +76,7 @@ def test_solo_un_residuo_exactamente_cero_se_acepta_sin_paso():
     r = solve_nonlinear_dc(c)
     assert r.status is NonlinearStatus.CONVERGED
     assert r.system_summary["iterations"] == 0 and _v(r, "a") == 0
-    assert any("exactly zero" in d for d in r.diagnostics)
+    assert any("exactly zero and Jacobian nonsingular" in d for d in r.diagnostics)
     # residuo pequeño pero no nulo (1 mV en el nodo de 1 GΩ ⇒ 2 pA): da paso
     d = _divisor_gohm()
     _, estado = solve_nonlinear_dc_state(d)
@@ -102,3 +102,29 @@ def test_barrido_en_caliente_de_una_corriente_en_un_nodo_de_1_gohm():
     for p, esperado in zip(r.points, ("0.1", "0.2", "0.3", "0.4", "0.5")):
         assert abs(p.observables["node_voltage:a"] - D(esperado)) < D("1e-30"), (
             p.index, p.observables["node_voltage:a"])
+
+
+def _lazo_de_fuentes_con_masa_virtual() -> Circuit:
+    # V1 y V2 (0 V) en lazo con la masa virtual del op-amp: V(out) libre
+    c = Circuit("singular")
+    c.add(Component("V1", "V", q("0 V"), {"+": "in", "-": "0"}))
+    c.add(Component("V2", "V", q("0 V"), {"+": "in", "-": "n"}))
+    c.add(Component("R1", "R", q("10 kohm"), {"1": "n", "2": "out"}))
+    c.add(Component("O1", "O", None, {"+": "0", "-": "n", "o": "out"}))
+    return c
+
+
+def test_residuo_cero_con_jacobiano_singular_no_es_solucion_unica():
+    r = solve_nonlinear_dc(_lazo_de_fuentes_con_masa_virtual())
+    assert r.status is NonlinearStatus.SINGULAR_JACOBIAN
+    assert any("not unique" in d for d in r.diagnostics)
+
+
+def test_con_allow_nonunique_se_acepta_y_queda_marcado():
+    from academic_core.domain.engineering.mna.nonlinear import NON_UNIQUE_TAG
+    r = solve_nonlinear_dc(_lazo_de_fuentes_con_masa_virtual(), allow_nonunique=True)
+    assert r.status is NonlinearStatus.CONVERGED
+    assert any(NON_UNIQUE_TAG in d for d in r.diagnostics)
+    # sin la marca no: el divisor de 1 GΩ tiene solución única
+    assert not any(NON_UNIQUE_TAG in d for d in solve_nonlinear_dc(
+        _divisor_gohm(), allow_nonunique=True).diagnostics)

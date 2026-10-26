@@ -90,6 +90,7 @@ from academic_core.domain.engineering.mna.nonlinear import (
     MAX_ITER,
     RTOL,
     STOL,
+    NON_UNIQUE_TAG,
     NonlinearStatus,
     solve_nonlinear_dc,
 )
@@ -957,7 +958,7 @@ def _fail(status: TransientStatus, diagnostics: tuple[str, ...],
 
 
 def solve_transient(circuit: Circuit, config: TransientConfig,
-                    observer=None) -> TransientResult:
+                    observer=None, *, _probe: bool = False) -> TransientResult:
     """Time-domain transient analysis (F8-L) with implicit DAE integration.
 
     E0.3: an optional ``observer`` is told the facts of the real stepping
@@ -1123,7 +1124,12 @@ def solve_transient(circuit: Circuit, config: TransientConfig,
                                            if k != "wave"}))
         else:
             init.add(c)
-    dc0 = solve_nonlinear_dc(init)
+    # C in a loop with sources (or L in a cutset with current sources)
+    # leaves some t=0 values undetermined by the DC-substitute circuit; the
+    # solve then returns one of many solutions, tagged, and the BE probe
+    # below fixes them (they are values at t=0+, set by the derivatives).
+    dc0 = solve_nonlinear_dc(init, allow_nonunique=True)
+    nonunique = any(NON_UNIQUE_TAG in d for d in dc0.diagnostics)
     if dc0.status != NonlinearStatus.CONVERGED:
         return _fail(
             TransientStatus.INVALID,
@@ -1187,12 +1193,20 @@ def solve_transient(circuit: Circuit, config: TransientConfig,
     # v_L = L di_L/dt at t = delta/2 (error O(delta)). If the probe does
     # not complete, the first TR step falls back to BE.
     tr_be_start = False
-    if config.method == "TR" and (system.cap_list or system.ind_list):
+    tr_probe = config.method == "TR" and bool(system.cap_list or system.ind_list)
+    if not _probe and (tr_probe or nonunique):
         delta = ctx.multiply(config.h_init, Decimal("1E-6"))
         probe = solve_transient(circuit, TransientConfig(
             "BE", delta, delta, delta, delta, config.reltol,
-            config.abstol, False))
-        if probe.status == TransientStatus.COMPLETED:
+            config.abstol, False), _probe=True)
+        if probe.status == TransientStatus.COMPLETED and nonunique:
+            # t=0 node values := the probe's at t=delta (error O(delta))
+            for net, i in problem.node_index.items():
+                x0[i] = probe.node_trajectories[net][-1]
+            diagnostics.append(
+                f"t=0 state not unique: node values taken from a BE probe "
+                f"at t={delta} s")
+        if probe.status == TransientStatus.COMPLETED and tr_probe:
             def _probe_v(net: str) -> Decimal:
                 if net == problem.ground:
                     return Decimal(0)
@@ -1211,7 +1225,14 @@ def solve_transient(circuit: Circuit, config: TransientConfig,
                     system.ind_value[ref], ctx.subtract(i_d, i_0)), delta))
             diagnostics.append(
                 f"TR start: i_C/v_L at t=0 from a BE probe of {delta} s")
-        else:
+        elif probe.status != TransientStatus.COMPLETED and nonunique:
+            return _fail(
+                TransientStatus.INVALID,
+                tuple(diagnostics) + tuple(dc0.diagnostics) + (
+                    f"t=0 state not unique and the BE probe did not complete "
+                    f"({probe.status.value}): t=0 values undetermined",),
+                _prov(TransientStatus.INVALID, 0), stats)
+        elif probe.status != TransientStatus.COMPLETED:
             tr_be_start = True
             diagnostics.append(
                 f"TR start: BE probe {probe.status.value}; first step BE")
@@ -1416,6 +1437,20 @@ def solve_transient(circuit: Circuit, config: TransientConfig,
                 newton_failure = f"Newton step not certified ({lin.status.value})"
                 break
             dx = tuple(entry.re for entry in lin.solution)
+            # Converged at x: the residual passes AND the Newton correction
+            # at x is negligible. At the rounding floor no trial can strictly
+            # lower the residual, so backtracking would fail on a solution.
+            if _block_ok(list(final_f[:system.n_nodes]), scale) and \
+                    _block_ok(list(final_f[system.n_nodes:]), scale) and \
+                    max([abs(v) for v in dx] or [Decimal(0)]) <= STOL + RTOL * scale:
+                # take the (negligible) correction too: no drift across steps
+                trial = tuple(ctx.add(xv, dv) for xv, dv in zip(x, dx))
+                ft = system.residual(trial, t_next, comps, ctx)
+                if ft is not None:
+                    x, final_f = trial, ft
+                    final_pair = system.block_norms(final_f)
+                newton_ok = True
+                break
             cur = max(final_pair)
             alpha = Decimal(1)
             accepted = None

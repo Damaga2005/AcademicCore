@@ -178,4 +178,10 @@ repeat the previous point. Now only an exactly zero residual exits without a
 step; otherwise at least one step runs and the residual-and-step certificate
 applies. Evidence: `tests/test_f8h_newton_sin_atajo_residuo.py`. Engine
 version bumped to `f8h-nonlinear/1.1`.
+- Follow-up (same day): an exactly zero residual with a singular Jacobian is
+  no longer certified (`SINGULAR_JACOBIAN`, "not unique") unless the caller
+  passes `allow_nonunique=True` (tagged `NON_UNIQUE`); convergence also holds
+  when the residual passes and the Newton correction at x is negligible (it
+  is applied), which fixes stagnation at the rounding floor. `test_m055`
+  (F8-M) now compares warm and cold starts to 1e-15 instead of bit for bit.
 

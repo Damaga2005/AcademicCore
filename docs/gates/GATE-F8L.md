@@ -245,4 +245,9 @@ The verdict above is historical; these were not exercised by its tests.
   recurrences, RL closed form, derivator cosine). Not covered: adaptive
   mode, nonlinear devices, TR restart at PULSE corners.
 - Engine version bumped to `f8l-transient/1.1` (results may differ from 1.0).
+- Follow-up (same day): a non-unique t=0 DC state (C in a loop with sources)
+  takes its node values from the BE probe at t=delta, for every method; if
+  the probe fails the run is INVALID. Newton also converges when the residual
+  passes and the correction at x is negligible (applied), which fixes
+  "backtracking exhausted" at the rounding floor.
 

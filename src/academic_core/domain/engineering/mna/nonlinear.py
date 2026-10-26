@@ -114,6 +114,7 @@ ATOL = Decimal("1E-12")
 STOL = Decimal("1E-12")
 MAX_ITER = 50
 MAX_BACKTRACK = 10
+NON_UNIQUE_TAG = "NON_UNIQUE"
 
 _VOLT = parse_unit("V")
 _AMP = parse_unit("A")
@@ -682,6 +683,7 @@ def solve_nonlinear_dc(circuit: Circuit, *,
                         max_iter: int = MAX_ITER,
                         x_init: "tuple[Decimal, ...] | None" = None,
                         observer=None,
+                        allow_nonunique: bool = False,
                         ) -> NonlinearResult:
     """DC operating point with Shockley diodes (F8-H), Ebers-Moll BJTs
     (F8-I) and F8-K devices (MOSFET, JFET, diode-kind variants) via
@@ -715,8 +717,15 @@ def solve_nonlinear_dc(circuit: Circuit, *,
     devices (see ``_NewtonSystem.fk_log``). Every argument is an immutable
     snapshot (tuples of Decimal), built only when an observer is present.
     It never alters the solve.
+
+    ``allow_nonunique`` (default False): a start whose residual is exactly
+    zero while the Jacobian is singular is a solution, but not the only one;
+    by default that is ``SINGULAR_JACOBIAN``. With True it is accepted and
+    tagged ``NON_UNIQUE_TAG`` in the diagnostics (the transient t=0 solve
+    uses it and then fixes the undetermined values).
     """
-    return _solve_nonlinear_dc_impl(circuit, max_iter, x_init, None, observer)
+    return _solve_nonlinear_dc_impl(circuit, max_iter, x_init, None, observer,
+                                    allow_nonunique)
 
 
 def solve_nonlinear_dc_state(circuit: Circuit, *,
@@ -738,7 +747,8 @@ def solve_nonlinear_dc_state(circuit: Circuit, *,
 def _solve_nonlinear_dc_impl(circuit: Circuit, max_iter: int,
                               x_init: "tuple[Decimal, ...] | None",
                               capture: "dict | None",
-                              observer=None) -> NonlinearResult:
+                              observer=None,
+                              allow_nonunique: bool = False) -> NonlinearResult:
     if not isinstance(max_iter, int) or isinstance(max_iter, bool) \
             or max_iter < 0:
         return NonlinearResult(
@@ -849,8 +859,39 @@ def _solve_nonlinear_dc_impl(circuit: Circuit, max_iter: int,
     # even when the Jacobian is singular (e.g. the transient t=0 solve
     # with C in a loop with sources), where Newton could not step.
     if all(v == 0 for v in f0):
-        diagnostics.append("initial residual exactly zero: start accepted "
-                           "without a Newton step")
+        # An exact solution, but unique only if J is nonsingular there
+        # (for a linear circuit that is global uniqueness).
+        jac0 = system.jacobian(x)
+        rank = None
+        if jac0 is not None:
+            try:
+                lin0 = linsolve(ComplexLinearProblem.from_sequences(
+                    jac0, [Decimal(0)] * n), NumericMode.HIGH_PRECISION)
+                rank = lin0.rank_A if lin0.status in (
+                    LinearStatus.SINGULAR, LinearStatus.INCONSISTENT) else n
+            except Exception:
+                rank = None
+        if rank != n and not allow_nonunique:
+            return NonlinearResult(
+                status=NonlinearStatus.SINGULAR_JACOBIAN,
+                system_summary=_summary(problem, diodes, bjts, mosfets, jfets, variants, 0),
+                provenance=_provenance(problem, diodes, bjts, mosfets, jfets, variants, max_iter, 0,
+                                       NonlinearStatus.SINGULAR_JACOBIAN, f0,
+                                       backtrack_uses, warnings),
+                diagnostics=tuple(diagnostics + [
+                    f"initial residual exactly zero but Jacobian "
+                    f"{'not evaluable' if rank is None else f'rank {rank}/{n}'}: "
+                    f"the solution is not unique",
+                ]),
+            )
+        if rank != n:
+            diagnostics.append(
+                f"{NON_UNIQUE_TAG}: initial residual exactly zero, Jacobian "
+                f"{'not evaluable' if rank is None else f'rank {rank}/{n}'}; "
+                f"one of several solutions accepted (caller allowed it)")
+        else:
+            diagnostics.append("initial residual exactly zero and Jacobian "
+                               "nonsingular: start accepted without a Newton step")
         if capture is not None:
             capture.update(problem=problem, system=system, x=x)
         return _warm_tag(_converged_result(
@@ -924,6 +965,28 @@ def _solve_nonlinear_dc_impl(circuit: Circuit, max_iter: int,
                 ]),
             )
         dx = tuple(entry.re for entry in lin.solution)
+        # Converged at x: the residual passes AND the Newton correction at x
+        # is negligible (the residual-and-step certificate, with the step
+        # being the correction Newton would take). This also covers a warm
+        # start at the solution (0 iterations) without trusting the residual
+        # alone, and the rounding floor, where no trial can strictly lower
+        # the residual and backtracking would report stagnation.
+        if _block_ok(list(final_f[:system.n_nodes]), scale) and \
+                _block_ok(list(final_f[system.n_nodes:]), scale) and \
+                max([abs(v) for v in dx] or [Decimal(0)]) <= STOL + RTOL * scale:
+            # the (negligible) correction is taken: returning x without it
+            # would leave an error of size |dx| instead of ~|dx|²
+            trial = tuple(ctx.add(xv, dv) for xv, dv in zip(x, dx))
+            ft = system.residual(trial)
+            if ft is not None:
+                x, final_f = trial, ft
+            if capture is not None:
+                capture.update(problem=problem, system=system, x=x)
+            return _warm_tag(_converged_result(
+                problem, system, diodes, bjts, mosfets, jfets, variants,
+                x, final_f, it, max_iter,
+                backtrack_uses, warnings, diagnostics,
+                initial=(k0, a0n)), x_init, n)
         cur = max(final_pair)
         alpha = Decimal(1)
         halvings = 0

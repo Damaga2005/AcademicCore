@@ -151,19 +151,49 @@ def test_rl_con_tr_usa_la_sonda_para_v_l_y_sigue_la_exponencial():
         assert abs(mp.mpf(str(il[k])) - exacto) < mp.mpf("1e-3") * mp.mpf("1e-4"), k
 
 
-def test_si_la_sonda_no_termina_el_primer_paso_tr_es_be(monkeypatch):
+def _sin_sonda(monkeypatch):
     original = tr_mod.solve_transient
 
-    def sin_sonda(circuit, config, observer=None):
-        if config.method == "BE" and config.tstop < D("1e-9"):
+    def sin_sonda(circuit, config, observer=None, **kw):
+        if kw.get("_probe"):
             return TransientResult(status=TransientStatus.DIVERGED, diagnostics=("simulada",))
-        return original(circuit, config, observer)
+        return original(circuit, config, observer, **kw)
 
     monkeypatch.setattr(tr_mod, "solve_transient", sin_sonda)
-    res = original(*_derivador_args(D("5e-7"), D("0.0005")))
+    return original
+
+
+def test_si_la_sonda_no_termina_el_primer_paso_tr_es_be(monkeypatch):
+    # RC con IC: el estado de t=0 es único, solo falta i_C(0) para TR
+    original = _sin_sonda(monkeypatch)
+    h = D("0.0001")
+    ckt = Circuit("rc")
+    ckt.add(Component("V1", "V", q("5 V"), {"+": "in", "-": "0"}))
+    ckt.add(Component("R1", "R", q("1 Mohm"), {"1": "in", "2": "a"}))
+    ckt.add(Component("C1", "C", q("10 nF"), {"1": "a", "2": "0"}, {"ic": q("0 V")}))
+    res = original(ckt, TransientConfig("TR", h * 500, h, h, h, D("1e-6"), D("1e-9"), False))
     assert res.status == TransientStatus.COMPLETED
     assert any("first step BE" in d for d in res.diagnostics)
     assert res.stats["be_startup_steps"] == 1
-    # con BE de arranque el error ya no es ±100 %: queda en O((ωh)²)
-    assert _peor_relativo(res) < mp.mpf("1e-5")
+    # 1.er paso BE (error local O(h²)), luego TR: a 5 τ queda cerca de la exponencial
+    assert abs(mp.mpf(str(res.node_trajectory("a")[-1])) - V * (1 - mp.exp(-5))) < mp.mpf("1e-4")
 
+
+def test_si_la_sonda_no_termina_y_t0_no_es_unico_falla_cerrado(monkeypatch):
+    # derivador: V(out) en t=0 no lo fija el circuito DC sustituto
+    original = _sin_sonda(monkeypatch)
+    res = original(*_derivador_args(D("5e-7"), D("0.0005")))
+    assert res.status == TransientStatus.INVALID
+    assert any("not unique" in d for d in res.diagnostics)
+
+
+@pytest.mark.parametrize("metodo", ["BE", "TR", "BDF2"])
+def test_t0_no_unico_toma_vo_de_la_sonda(metodo):
+    # derivador con senoide: Vo(0⁺) = −R·C·ω·Va = −0,6283 V (antes salía 0)
+    ckt, cfg = _derivador_args(D("5e-7"), D("0.00001"))
+    res = solve_transient(ckt, TransientConfig(metodo, cfg.tstop, cfg.h_init, cfg.h_min,
+                                               cfg.h_max, cfg.reltol, cfg.abstol, False))
+    assert res.status == TransientStatus.COMPLETED, res.diagnostics
+    assert any("not unique" in d for d in res.diagnostics)
+    pico = 2 * mp.pi * 1000 * mp.mpf("1e-4")
+    assert abs(mp.mpf(str(res.node_trajectory("out")[0])) + pico) < mp.mpf("1e-9")

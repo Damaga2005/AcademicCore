@@ -713,6 +713,14 @@ def solve_dc_sensitivity(circuit: Circuit, config: SensitivityConfig,
             if isinstance(exc, UnsupportedElementError)
             else SensitivityStatus.INVALID, str(exc))
     result, state = solve_point(circuit)
+    if result.status is NonlinearStatus.SINGULAR_JACOBIAN:
+        # e.g. a node with no conduction path: the operating point itself is
+        # not unique (F8-H no longer certifies it), so neither is J⁻¹
+        return _sens_fail(
+            SensitivityStatus.SINGULAR_JACOBIAN,
+            "Jacobian singular at the operating point (not unique): "
+            "sensitivity undefined (no pseudo-inverse is used)",
+            result.status.value)
     if result.status is not NonlinearStatus.CONVERGED or state is None:
         return _sens_fail(
             SensitivityStatus.POINT_NOT_CONVERGED,
