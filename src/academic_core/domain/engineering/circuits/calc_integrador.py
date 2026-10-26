@@ -196,7 +196,8 @@ def _lineal_2x2(m, u, x0, t: Decimal):
 
 def _primer_cruce(f, objetivo: Decimal, t_fin: Decimal, n: int = 4000):
     """Primer ``t`` en ``(0, t_fin]`` con ``f(t) = objetivo`` (malla de ``n``
-    puntos y bisección), o ``None``. Si ``f(0)`` ya vale ``objetivo``, ese
+    puntos y bisección; se devuelve el extremo posterior), o ``None``. Si
+    ``f(0)`` ya vale ``objetivo``, ese
     punto de partida no cuenta: se busca la vuelta a él."""
     prev_t, prev_v, desde = Decimal(0), f(Decimal(0)) - objetivo, 1
     if prev_v == 0:
@@ -218,7 +219,9 @@ def _primer_cruce(f, objetivo: Decimal, t_fin: Decimal, n: int = 4000):
                     hi = mid
                 if hi - lo <= t_fin * Decimal("1e-40"):
                     break
-            return (lo + hi) / 2
+            # el extremo de después del cruce: un tramo que empiece ahí ya
+            # está del lado nuevo de la condición (a ≤ 1e−40·t_fin del cruce)
+            return hi
         prev_t, prev_v = tt, v
     return None
 
@@ -226,15 +229,20 @@ def _primer_cruce(f, objetivo: Decimal, t_fin: Decimal, n: int = 4000):
 def calc_integrador(r: str, c: str, vi: str, vsat: str, vo0: str = "0 V",
                     rp: str | None = None, t: str | None = None,
                     vos: str = "0 V", ib: str = "0 A", a0: str | None = None,
-                    gbw: str | None = None, sr: str | None = None):
+                    gbw: str | None = None, sr: str | None = None,
+                    vi2: str | None = None, t_cambio: str | None = None,
+                    t_rec: str = "0 s"):
     """Integrador inversor: ``Vo(t)``, ``τ``, tiempo de saturación y ``Rp`` máxima.
 
     Op-amp no ideal opcional: ``Vos`` (offset, fuente en la entrada no
     inversora), ``Ib`` (corriente que sale del nodo inversor hacia el
     op-amp), ``A0`` (ganancia en lazo abierto), ``gbw`` (op-amp de un polo:
     ``A(s) = A0/(1 + s·A0/ωt)``, o ``ωt/s`` sin A0) y ``sr`` (slew-rate en
-    V/s: el op-amp es lineal con V− = V+ o se desliza a ±SR; solo con
-    ganancia infinita y sin GBW). Con los valores por defecto es el ideal.
+    V/s: el op-amp es lineal o se desliza a ±SR). Entrada que cambia: ``vi2``
+    a partir de ``t_cambio`` (pide ``t``); ``t_rec`` es el retardo propio del
+    op-amp al salir del carril (dato de hoja). Slew con A0 o GBW, cambio de
+    entrada o ``t_rec`` usan el modelo por tramos de ``integrador_hibrido``.
+    Con los valores por defecto es el ideal.
     """
     calc = CALC["CI-CALC-integrador"]
     R = _positivo(r, "ohm", "R")
@@ -249,10 +257,17 @@ def calc_integrador(r: str, c: str, vi: str, vsat: str, vo0: str = "0 V",
     A0 = None if a0 is None else _positivo(a0, "1", "A0")
     GBW = None if gbw is None else _positivo(gbw, "Hz", "GBW")
     SR = None if sr is None else _positivo(sr, "V/s", "SR")
-    if SR is not None and (A0 is not None or GBW is not None):
-        raise EntradaInvalida(
-            "slew-rate solo con ganancia infinita y sin GBW: el modelo es "
-            "«lineal con V− = V+ o deslizando a ±SR»")
+    Vi2 = None if vi2 is None else Fraction(_base(_mag(vi2, "V", "Vi2")))
+    Tc = None if t_cambio is None else Fraction(_base(_mag(t_cambio, "s", "t_cambio")))
+    Trec = Fraction(_base(_mag(t_rec, "s", "t_rec")))
+    if (Vi2 is None) != (Tc is None):
+        raise EntradaInvalida("el cambio de entrada pide vi2 y t_cambio juntos")
+    if Tc is not None and (Tc <= 0 or t is None):
+        raise EntradaInvalida("t_cambio positivo y t (instante a evaluar) dado")
+    if Trec < 0:
+        raise EntradaInvalida("t_rec no negativo")
+    hibrido = (SR is not None and (A0 is not None or GBW is not None)) \
+        or Vi2 is not None or Trec > 0
     if T is not None and T < 0:
         raise EntradaInvalida("t no negativo")
     if abs(Vo0) > Vs:
@@ -323,6 +338,10 @@ def calc_integrador(r: str, c: str, vi: str, vsat: str, vo0: str = "0 V",
                      motivo="la salida no alcanza ±Vsat con esta entrada")
         vc0 = vo0_d - (vos_d - vo0_d * inv_a)
         extra = {}
+        if hibrido:
+            return _integrador_por_tramos(
+                calc, tr, r, c, vi, vsat, R, C, Vs, Vo0, Vi, Rp, T, Vos, Ib, A0,
+                GBW, SR, Vi2, Tc, Trec, t_sat, tau)
         if GBW is not None:
             from academic_core.domain.engineering.math.trig import decimal_pi
             wt = 2 * decimal_pi() * _dec(GBW)
@@ -491,6 +510,51 @@ def _seno(x: Decimal) -> Decimal:
 def _coseno(x: Decimal) -> Decimal:
     from academic_core.domain.engineering.math.trig import decimal_cos, make_context
     return decimal_cos(x, make_context())
+
+
+def _integrador_por_tramos(calc, tr, r, c, vi, vsat, R, C, Vs, Vo0, Vi, Rp, T,
+                           Vos, Ib, A0, GBW, SR, Vi2, Tc, Trec, t_sat_ref, tau_ref):
+    """Integrador con el modelo por tramos (lineal / slew / carril)."""
+    from academic_core.domain.engineering.circuits import integrador_hibrido as ih
+    from academic_core.domain.engineering.math.trig import decimal_pi
+    wt = None if GBW is None else 2 * decimal_pi() * _dec(GBW)
+    p = ih.Parametros(r=_dec(R), c=_dec(C), vs=_dec(Vs), vos=_dec(Vos), ib=_dec(Ib),
+                      rp=None if Rp is None else _dec(Rp),
+                      a0=None if A0 is None else _dec(A0), wt=wt,
+                      sr=None if SR is None else _dec(SR), t_rec=_dec(Trec))
+    if T is not None:
+        t_fin = _dec(T)
+    else:
+        t_fin = max(2 * t_sat_ref if t_sat_ref else Decimal(0), 5 * tau_ref) + \
+            (50 / wt if wt else 0)
+    sim = ih.simula(p, _dec(Vo0), _dec(Vi), t_fin,
+                    None if Vi2 is None else _dec(Vi2), None if Tc is None else _dec(Tc))
+    t_eval = t_fin if T is not None else (sim.t_sat if sim.t_sat is not None else 5 * tau_ref)
+    vc_t, vo_t, modo_t = sim.estado(t_eval)
+    tr.anade("modelo", "op-amp por tramos: lineal, slew o carril",
+             despues=" → ".join(f"{x.modo} [{x.t0}, {x.t1}] s" for x in sim.tramos[:12])
+             + (" …" if len(sim.tramos) > 12 else ""),
+             motivo="cada tramo en forma cerrada; los cambios de modo, por su condición "
+             "física (pendiente frente a SR, V− frente a V+, salida frente al carril)")
+    if sim.t_libera:
+        tr.anade("recuperacion", "salida del carril",
+                 despues=f"deja de empujar en {sim.t_evento_salida[0]} s; sale en "
+                 f"{sim.t_libera[0]} s (t_rec = {p.t_rec} s)",
+                 motivo="sin GBW el op-amp vuelve a la zona lineal cuando V− cruza el "
+                 "valor que da Vo dentro del carril; t_rec es el retardo del dispositivo")
+    ok = sim.comprueba()
+    valor = {"Vo": vo_t, "Vo_sin_recorte": vo_t, "t": t_eval, "tau": tau_ref,
+             "t_sat": sim.t_sat, "Rp_max": None, "V_inf": None,
+             "saturada": modo_t.startswith("carril"), "modo": modo_t,
+             "tramos": tuple((x.modo, x.t0, x.t1) for x in sim.tramos),
+             "t_deja_carril": sim.t_evento_salida[0] if sim.t_evento_salida else None,
+             "t_sale_carril": sim.t_libera[0] if sim.t_libera else None,
+             "recuperacion": (sim.t_libera[0] - _dec(Tc))
+             if (sim.t_libera and Tc is not None) else None,
+             "deriva_offset": _dec(Vos) / _dec(R * C) + _dec(Ib) / _dec(C)}
+    return _res(calc, "modelo por tramos (lineal / slew / carril)", valor,
+                f"R={r}, C={c}, Vi={vi}, Vsat={vsat}", tr, ok,
+                "RK4 de cada tramo coincide con su forma cerrada" if ok else "DIFIERE", "V")
 
 
 def _h_derivador(s, r_d, c_d, rs_d, wt):
@@ -725,8 +789,31 @@ def calc_derivador(r: str, c: str, forma: str, va: str, vsat: str,
             tr.anade("slew", "pendiente de la salida frente a SR",
                      despues=f"{'limitada' if polos['slew_limitado'] else 'no limitada'} por slew-rate "
                      f"(máx. |dVo/dt| = {'∞ (salto ideal)' if pend is None else pend} V/s, SR = {sr_d} V/s)",
-                     motivo="si la salida pide más pendiente que SR la forma de onda se deforma "
-                     "(aquí no se calcula la onda deformada)")
+                     motivo="si la salida pide más pendiente que SR la forma de onda se deforma")
+            if forma_n in ("seno", "senoide") and wt is not None:
+                from academic_core.domain.engineering.circuits import derivador_hibrido as dh
+                sim = dh.Derivador(r_d, c_d, rs_d, wt, sr_d, vs_d, va_d, w)
+                try:
+                    t_ini, periodo, ultimo = sim.regimen()
+                except dh.SinRegimen as exc:
+                    ok = False
+                    tr.anade("slew", "onda en régimen permanente no calculada",
+                             motivo=f"falla cerrado: {exc}")
+                else:
+                    polos.update(sim.medidas(t_ini, periodo, ultimo))
+                    polos["tramos_periodo"] = tuple(
+                        (x.modo, x.t0 - t_ini, x.t1 - t_ini) for x in ultimo)
+                    ok = ok and sim.comprueba(ultimo)
+                    tr.anade("slew", "onda deformada en régimen permanente",
+                             despues=f"pico = {polos['Vo_pico_slew']} V, fundamental = "
+                             f"{polos['fundamental']} V, THD = {polos['thd']}, "
+                             f"en slew el {polos['fraccion_slew']} del periodo",
+                             motivo="op-amp de un polo limitado a ±SR, simulado por tramos "
+                             "en forma cerrada hasta que el periodo se repite")
+            elif forma_n in ("seno", "senoide"):
+                tr.anade("slew", "onda deformada no calculada",
+                         motivo="con ganancia infinita el derivador con slew no está bien "
+                         "planteado (no puede volver a la zona lineal); pide GBW")
         tr.anade("saturacion", "pico frente al carril",
                  despues=f"{'satura' if saturada else 'no satura'}: |Vo|max = {pico} V, Vsat = {vs_d} V",
                  motivo="el derivador amplifica en proporción a la frecuencia o a la pendiente")

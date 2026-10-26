@@ -128,3 +128,48 @@ def test_con_allow_nonunique_se_acepta_y_queda_marcado():
     # sin la marca no: el divisor de 1 GΩ tiene solución única
     assert not any(NON_UNIQUE_TAG in d for d in solve_nonlinear_dc(
         _divisor_gohm(), allow_nonunique=True).diagnostics)
+
+
+# -- suelo de redondeo ---------------------------------------------------------
+# Defecto previo (ya en f80fa4b, antes de estos cambios): en un circuito
+# lineal la 1.ª iteración da la solución exacta y deja el residuo en ~1e−49;
+# la 2.ª no puede bajarlo estrictamente y la búsqueda lineal se agotaba
+# («backtracking exhausted» ⇒ DIVERGED) sobre una solución. Los dos circuitos
+# salieron de una búsqueda aleatoria (20 de 6000 fallaban). Oráculo: la
+# solución exacta con Fraction, calculada a mano.
+
+def _c691():
+    from fractions import Fraction as F
+    c = Circuit("c691")
+    c.add(Component("V1", "V", q("3.3 V"), {"+": "a", "-": "0"}))
+    c.add(Component("R1", "R", q("1 Mohm"), {"1": "b", "2": "a"}))
+    c.add(Component("R2", "R", q("10 Mohm"), {"1": "0", "2": "b"}))
+    c.add(Component("R3", "R", q("1 ohm"), {"1": "b", "2": "c"}))
+    c.add(Component("R4", "R", q("10 Mohm"), {"1": "c", "2": "d"}))      # d sin corriente
+    return c, {"a": F(33, 10), "b": F(3), "c": F(3), "d": F(3)}
+
+
+def _c4():
+    from fractions import Fraction as F
+    c = Circuit("c4")
+    c.add(Component("V1", "V", q("1 V"), {"+": "a", "-": "0"}))
+    c.add(Component("R1", "R", q("1 Gohm"), {"1": "d", "2": "a"}))
+    c.add(Component("R2", "R", q("1 Mohm"), {"1": "d", "2": "a"}))
+    c.add(Component("R3", "R", q("100 kohm"), {"1": "0", "2": "c"}))
+    c.add(Component("R4", "R", q("1 Gohm"), {"1": "d", "2": "a"}))
+    c.add(Component("R5", "R", q("100 kohm"), {"1": "c", "2": "d"}))
+    c.add(Component("R6", "R", q("1 ohm"), {"1": "c", "2": "b"}))
+    g_ad = F(1, 10**9) + F(1, 10**6) + F(1, 10**9)
+    d = F(200000) / (F(200000) + 1 / g_ad)
+    return c, {"a": F(1), "d": d, "c": d / 2, "b": d / 2}
+
+
+@pytest.mark.parametrize("fabrica", [_c691, _c4])
+def test_divisor_lineal_que_se_atascaba_en_el_suelo_de_redondeo(fabrica):
+    from fractions import Fraction as F
+    c, exacto = fabrica()
+    r = solve_nonlinear_dc(c)
+    assert r.status is NonlinearStatus.CONVERGED, r.diagnostics[-2:]
+    for nv in r.node_voltages:
+        if nv.node in exacto:
+            assert abs(F(str(nv.voltage.to_base())) - exacto[nv.node]) < F(1, 10**40), nv.node

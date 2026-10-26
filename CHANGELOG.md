@@ -1,5 +1,13 @@
 # Changelog
 
+## 2026-10-26 (4) - Newton DC en el suelo de redondeo con caso propio; op-amp por tramos en CI-AN-17
+
+- **Regresión del solver DC** (`test_f8h_newton_sin_atajo_residuo.py`): una búsqueda aleatoria sobre el código anterior encontró 20 de 6000 circuitos que acababan en «backtracking exhausted»; dos divisores resistivos lineales con solución única se fijan como prueba contra la solución exacta con `Fraction`. Fallaban también en `f80fa4b` (antes de todos estos cambios): el defecto era previo.
+- **Integrador por tramos** (`circuits/integrador_hibrido.py`, nuevo): op-amp lineal (ganancia infinita, A0 o un polo), en slew a ±SR o en el carril, con transiciones por su condición física; escalón de entrada `vi2` en `t_cambio` y retardo de hoja `t_rec` al salir del carril. Slew con A0 o GBW ya no se rechaza. Oráculos: las rutas de un tramo en los casos comunes, soluciones analíticas de la salida del carril y de `t_rec`, y simulaciones Euler de paso fijo (extrapoladas).
+- **Derivador con slew** (`circuits/derivador_hibrido.py`, nuevo): con GBW, la onda en régimen permanente (punto fijo del periodo por Aitken, verificado simulando un periodo): pico, fundamental, THD y fracción en slew. Oráculos: |H(jω)| sin slew, la triangular de libro (pico SR·T/4, THD √Σ1/n⁴) con slew total y una simulación de paso fijo con slew parcial. Sin GBW no se calcula: con ganancia infinita el problema está mal planteado (no puede volver a la zona lineal) y la traza lo dice.
+- `_primer_cruce` devuelve el extremo posterior de la bisección: un tramo nuevo empieza ya del lado nuevo de su condición (antes el slew del derivador podía no detectar su salida).
+- No modelado: la recuperación del carril propia de cada op-amp más allá del retardo `t_rec` dado; durante `t_rec` el op-amp sigue en el carril aunque la entrada vuelva a empujar hacia él; eventos que empiezan y acaban dentro de una celda de la malla (4000 por tramo en el integrador, 1000 en el derivador).
+
 ## 2026-10-26 (3) - Solución no única, Newton en el suelo de redondeo; GBW, slew-rate y transitorio en CI-AN-17
 
 - **Residuo exactamente cero con jacobiano singular** (`mna/nonlinear.py`): es una solución, pero no la única. Por defecto ahora es `SINGULAR_JACOBIAN` («not unique»); `allow_nonunique=True` la acepta marcada con `NON_UNIQUE_TAG`. Con jacobiano no singular se sigue aceptando (única).
