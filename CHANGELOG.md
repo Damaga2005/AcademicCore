@@ -3,7 +3,7 @@
 ## 2026-10-25 - CI-9 (ola 31): verificación ampliada
 
 - Oráculo ngspice del pico del op-amp real (1,0101365993 V frente a 1,010136599314 V de un barrido denso), un caso.
-- Suite `-k circuits`: 1975 passed, 14 failed antes de arreglar pruebas desfasadas (ayudante de ngspice, tolerancia 1e-25 sobre `complex`, etiqueta de estabilidad y FDNR polarizado). Tras los arreglos solo se reejecutaron los tres ficheros tocados (107 passed + 3). Suite completa y CI sin repetir; la ola sigue PARCIAL.
+- Suite `-k circuits`: 1975 passed, 14 failed antes de arreglar pruebas desfasadas (ayudante de ngspice, tolerancia 1e-25 sobre `complex`, etiqueta de estabilidad y FDNR polarizado). Suite completa repetida sobre `2536103`: 1990 passed, 0 failed (1 h 11 min). CI sin ejecutar; la ola sigue PARCIAL.
 
 ## 2026-10-25 - CI-9 (ola 31, PARCIAL): camino real del op-amp
 

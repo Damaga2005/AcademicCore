@@ -64,6 +64,7 @@ Entorno: Windows, Python 3.14.6, `scipy 1.18.1` (instalado desde
 | `python -m pytest -o addopts="" tests -k circuits -q` (árbol de la ola 31, antes de los arreglos de abajo) | **1975 passed, 14 failed**, 11595 deselected (49 min 54 s) |
 | Mismo comando, ficheros `_ota_gic`, `_ceros`, `_ngspice` tras los arreglos | **107 passed** (6 min 7 s) + `-k fdnr` **3 passed** |
 | `_ngspice.py` + `test_circuits_ngspice_real.py` | **14 passed** |
+| `python -m pytest -o addopts="" tests -k circuits -q` sobre el commit `2536103` (suite completa tras los arreglos) | **1990 passed, 0 failed**, 11595 deselected (1 h 11 min 16 s) |
 
 Los 14 fallos eran de **pruebas desfasadas o del ayudante**, no del motor:
 8 de `_ngspice.py` (ngspice 47 no escribe `print` en stdout con `-b`; ahora se
@@ -79,6 +80,5 @@ puntos en 50–400 Hz en ngspice (1,010136599314 V), tolerancia relativa 1e-6.
 Es independiente del solucionador y de la búsqueda del máximo, **no** del
 macromodelo (ambos reciben el mismo `circuito_etapa`) y cubre un único caso.
 
-**Sigue sin hacerse:** repetir la suite completa tras los arreglos (solo se
-reejecutaron los tres ficheros tocados), CI, y la prueba simbólica global del
+**Sigue sin hacerse:** CI, y la prueba simbólica global del
 máximo. C-08 sigue **PARCIAL** y CI-9.9 abierto.
