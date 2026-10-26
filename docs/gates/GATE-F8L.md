@@ -244,4 +244,5 @@ The verdict above is historical; these were not exercised by its tests.
 - Evidence: `tests/test_f8l_transient_arranque_tr.py` (scalar BE/TR
   recurrences, RL closed form, derivator cosine). Not covered: adaptive
   mode, nonlinear devices, TR restart at PULSE corners.
+- Engine version bumped to `f8l-transient/1.1` (results may differ from 1.0).
 

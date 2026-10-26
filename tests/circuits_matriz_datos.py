@@ -185,7 +185,7 @@ ITEMS: dict[str, tuple[tuple[str, ...], str]] = {
     "CI-AN-14": (("c.bode:magnitud_real", "c.bode:fase_asintotica"), ""),
     "CI-AN-15": (("ct.response:first_order_metrics",), ""),
     "CI-AN-16": (("c.calc_opamp:calc_opamp",), "op-amp ideal únicamente"),
-    "CI-AN-17": (("c.calc_integrador:calc_integrador", "c.calc_integrador:calc_derivador"), "op-amp ideal con carril simétrico; integrador contrastado con el motor transitorio y mpmath (entrada DC); derivador con senoide contrastado con el motor (Euler implícito y regla trapezoidal) y rampa (Euler implícito); sin recuperación del carril, offset ni derivador estable con Rs"),
+    "CI-AN-17": (("c.calc_integrador:calc_integrador", "c.calc_integrador:calc_derivador"), "carril simétrico; integrador ideal y con Vos, Ib y A0 constante contrastado con el motor transitorio (op-amp montado con fuentes E/V/I) y mpmath (entrada DC); derivador ideal contrastado con el motor transitorio (Euler implícito y regla trapezoidal, senoide y rampa) y con GBW de un polo y Rs en serie contra el motor AC con macromodelo (régimen permanente senoidal); sin slew-rate, GBW en el integrador, transitorio del derivador con GBW ni recuperación del carril (dato de hoja)"),
     "CI-AN-18": (("c.amplificadores_an:calc_instrumentacion",), 'op-amp ideales; el CMRR se debe al apareamiento de las R del diferencial, no al CMRR de los op-amp'),
     "CI-AN-19": (("c.amplificadores_an:calc_howland",), 'op-amp ideal; compliance solo con la condición ajustada'),
     "CI-AN-20": (("c.calc_analogico:calc_opamp_real",), ""),

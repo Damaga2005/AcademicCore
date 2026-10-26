@@ -104,7 +104,7 @@ from academic_core.domain.engineering.units import (
     parse_unit,
 )
 
-ENGINE_VERSION = "f8l-transient/1.0"
+ENGINE_VERSION = "f8l-transient/1.1"
 
 # Deterministic iteration budget for a whole transient run (analogous to
 # MAX_ITER per Newton solve; recorded in provenance).

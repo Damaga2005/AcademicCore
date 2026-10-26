@@ -166,3 +166,16 @@ The regression suite encompassing all previous gates F8-A through F8-G passed 10
 
 **`F8-H PASS — CERTIFIED`**
 Nonlinear DC operating-point analysis using the Shockley diode model is fully implemented, mathematically certified, verified across arbitrary circuit topologies, and regression-free.
+
+## Addendum 2026-10-26 — zero-iteration certificate removed
+
+The verdict above is historical; this was not exercised by its tests.
+A small initial residual (KCL in amperes against `ATOL + RTOL·max(1, |x|)`,
+a volt-scaled bound) returned CONVERGED with 0 Newton iterations. At a
+high-impedance node that bound is volts of error: a warm start 1 V off at a
+1 GΩ node returned 3.5 V instead of 2.5 V, and warm-started DC sweeps could
+repeat the previous point. Now only an exactly zero residual exits without a
+step; otherwise at least one step runs and the residual-and-step certificate
+applies. Evidence: `tests/test_f8h_newton_sin_atajo_residuo.py`. Engine
+version bumped to `f8h-nonlinear/1.1`.
+

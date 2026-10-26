@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-10-26 (2) - Solver DC sin certificado de 0 iteraciones; versiones de motor; op-amp no ideal en CI-AN-17
+
+- **F8-H** (`mna/nonlinear.py`): el mismo atajo que en el transitorio. Un residuo inicial pequeño (KCL en A contra una cota escalada en V) daba CONVERGED sin paso de Newton; con un arranque en caliente 1 V desviado en un nodo de 1 GΩ devolvía 3,5 V en vez de 2,5 V (incluso con «conservation passed=False»), y un barrido con `warm_start` repetía el punto anterior. Ahora solo un residuo **exactamente** cero se acepta sin paso (es solución aunque el jacobiano sea singular, como en el t=0 del transitorio con C en lazo con fuentes); cualquier otro da al menos un paso y pasa el certificado residuo + paso. Prueba: `test_f8h_newton_sin_atajo_residuo.py` (falla 6/6 con el código anterior).
+- **Versiones**: `f8h-nonlinear/1.1` y `f8l-transient/1.1` (también en `lab/run.py`), porque los resultados numéricos pueden cambiar. La prueba de Control que fija la versión del transitorio (`test_f8p1_control.py`) se actualizó con ello.
+- **CI-AN-17** (`calc_integrador.py`): integrador con offset `Vos`, polarización `Ib` y ganancia `A0` constante (forma cerrada lineal; segundo camino RK4 sobre la tensión del condensador); derivador con op-amp de un polo (GBW) y `Rs` en serie con C: `H(jω)`, `f0` y `Q` (segundo camino: ecuaciones nodales complejas). Oráculos: motor transitorio con el op-amp montado con fuentes E/V/I, fórmula clásica de deriva `Vos·(1 + t/RC) + Ib·t/C`, motor AC con macromodelo G–Cp–E, Q = √(ωt·R·C). Los valores por defecto reproducen el ideal. No modelado: slew-rate, GBW en el integrador, transitorio del derivador con GBW y recuperación del carril (depende del dispositivo).
+
 ## 2026-10-26 - Motor transitorio (F8-L): Newton por paso y arranque de TR; sello del PWM (CI-PW-01)
 
 Tres límites del informe anterior. Dos eran defectos, no artefactos inevitables.

@@ -29,7 +29,8 @@ Frozen iteration policy (Q1), recorded in provenance:
   (ampere) and the aux-constraint block (volt); each block passes
   iff ``max|F| <= ATOL + RTOL * max(1, max|x|)``. Convergence needs
   the residual AND the step small (a small step alone never
-  certifies).
+  certifies, and neither does a small initial residual: unless the start
+  makes the residual exactly zero, at least one Newton step runs).
 * ``MAX_ITER = 50`` Newton iterations, ``MAX_BACKTRACK = 10``
   halvings (``a_min = 1/1024``). Strict decrease per accepted step
   makes oscillation impossible; stagnation (no improving ``a``)
@@ -105,7 +106,7 @@ from academic_core.domain.engineering.math.linsolve import (
 from academic_core.domain.engineering.math.trig import make_context
 from academic_core.domain.engineering.units import Quantity, parse_unit
 
-ENGINE_VERSION = "f8h-nonlinear/1.0"
+ENGINE_VERSION = "f8h-nonlinear/1.1"
 
 # Q1 — frozen iteration policy (see module docstring).
 RTOL = Decimal("1E-9")
@@ -841,8 +842,15 @@ def _solve_nonlinear_dc_impl(circuit: Circuit, max_iter: int,
                               bjt_devices=tuple(system.bjt_log),
                               fk_parameters=_fk_parameters(system),
                               fk_devices=tuple(system.fk_log))
-    if _block_ok(list(f0[:system.n_nodes]), scale) and \
-            _block_ok(list(f0[system.n_nodes:]), scale):
+    # No early exit on a SMALL residual: it is in amperes against a
+    # volt-scaled bound, so at a high-impedance node a warm start volts
+    # away from the solution passed it. Only an EXACTLY zero residual
+    # (the start solves F(x) = 0 in Decimal) exits here; it is a solution
+    # even when the Jacobian is singular (e.g. the transient t=0 solve
+    # with C in a loop with sources), where Newton could not step.
+    if all(v == 0 for v in f0):
+        diagnostics.append("initial residual exactly zero: start accepted "
+                           "without a Newton step")
         if capture is not None:
             capture.update(problem=problem, system=system, x=x)
         return _warm_tag(_converged_result(
