@@ -1,5 +1,15 @@
 # Changelog
 
+## 2026-10-26 - Motor transitorio (F8-L): Newton por paso y arranque de TR; sello del PWM (CI-PW-01)
+
+Tres límites del informe anterior. Dos eran defectos, no artefactos inevitables.
+
+- **Newton aceptaba el predictor sin iterar** (`mna/transient.py`): la prueba de entrada solo miraba el residuo KCL (A) contra `ATOL + RTOL·max|x|` (escala en V). En un nodo con conductancia de compañía grande (`2C/h`) eso deja pasar ~5·10⁻⁵ V por paso, que se acumulan; el error del integrador con Rp a 20τ (~3·10⁻⁴) venía de ahí, no del arranque, y no bajaba con h (1,6·10⁻³ / 5,7·10⁻⁵ / 2,0·10⁻³ V con 1000/2000/4000 pasos). Ahora hay siempre al menos un paso de Newton con la prueba de paso: 7·10⁻¹² V. Afecta a BE, TR y BDF2.
+- **TR con `i_C(0)` inconsistente** (C en lazo con una fuente, p. ej. el derivador): el estado de t=0 daba `i_C = 0` y TR lo arrastra sin amortiguar, ±100 % del pico en muestras alternas. Ahora una sonda BE de `h·10⁻⁶`, no registrada, da `i_C(0)` y `v_L(0)` (error O(δ)); si la sonda no termina, el primer paso es BE y se anota. Error que queda: el intrínseco de TR, (ωh)²/6 = 1,6·10⁻⁶ con ωh = π·10⁻³.
+- **PWM** (`calc_valor_eficaz`): no eran solo los D < 1/2000; con la malla fija de 2000 puntos, 2000 de los 9999 valores 0,0001…0,9999 (todo D fuera de la malla por debajo de ~0,5) se quedaban sin sello. La malla se alinea ahora con D (hasta 200 000 puntos, comparación exacta con `Fraction`); por encima falla cerrado con «SIN VERIFICAR».
+- Pruebas: `test_f8l_transient_arranque_tr.py` (nuevo; oráculos: recurrencia escalar de BE/TR derivada a mano, exponencial RL y coseno del derivador con `mpmath`; respaldo BE con la sonda forzada a fallar), `test_circuits_integrador_derivador.py` (tolerancia del integrador de 5·10⁻³ a 10⁻⁹; derivador también con TR), `test_circuits_db_eficaz_mpmath.py` (D fuera de malla, borde de 200 000 puntos y D que no caben).
+- Sin cambiar: `ENGINE_VERSION` sigue en `f8l-transient/1.0` (lo fija una prueba de Control); TR sigue sin reiniciar con BE en las esquinas de una fuente PULSE; op-amp ideal sin offset, ancho de banda ni recuperación del carril.
+
 ## 2026-10-25 - Circuits: cierre de 6 limitaciones «no verificado» (CI-RF-01, CI-PW-01, CI-RF-04, CI-AN-17, CI-AN-44, CI-AN-45)
 
 Cada ítem tenía un límite «no verificado» en la matriz. Al abrirlos, tres no eran un hueco de pruebas sino de código: **no existían** el integrador/derivador, la tabla de ondas y balance de potencias de línea, ni el análisis de paso banda MFB/biquad. Se implementaron y se contrastaron con oráculos que no comparten código con ellos.

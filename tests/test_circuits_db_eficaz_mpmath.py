@@ -9,7 +9,8 @@ Contraste con `mpmath` a 50 dígitos, que no comparte código con el dominio:
   `mpmath.quad` de la forma de onda, no la fórmula cerrada del dominio.
 
 Alcance: formas seno, cuadrada, triangular, diente y PWM (D en (0,1)) con
-simetría ideal; dBu con la referencia 0,775 V que declara el dominio. No cubre
+simetría ideal; el sello del PWM se da cuando la malla alineada con D cabe en
+``PWM_N_MAX`` puntos (si no, falla cerrado); dBu con la referencia 0,775 V que declara el dominio. No cubre
 ondas medidas, ruido ni formas definidas a trozos por el usuario.
 """
 
@@ -230,8 +231,34 @@ def test_entradas_malas_de_eficaz_se_rechazan(forma, vp, duty):
         calc_tiempo.calc_valor_eficaz(forma, vp, duty=duty)
 
 
-def test_pwm_con_duty_menor_que_la_malla_de_muestreo_no_se_da_por_verificado():
-    # D = 1e-4 < 1/2000: el muestreo del segundo camino no ve el pulso. El
-    # resultado cerrado es el correcto, pero el sello no puede decir «ok».
-    r = calc_tiempo.calc_valor_eficaz("pwm", "10 V", duty="0.0001")
+# Regresión: con la malla fija de 2000 puntos, cualquier D fuera de ella
+# (no múltiplo de 1/2000) y por debajo de ~0,5 se quedaba sin sello: 2000 de
+# los 9999 valores 0,0001…0,9999. Ahora la malla se alinea con D.
+@pytest.mark.parametrize("duty", ["0.0001", "0.0004", "0.00051", "0.0006",
+                                  "0.0123", "0.3996", "0.4999", "0.33333",
+                                  "0.99999", "0.00001"])
+def test_pwm_fuera_de_la_malla_de_2000_puntos_se_verifica(duty):
+    r = calc_tiempo.calc_valor_eficaz("pwm", "10 V", duty=duty)
+    assert r.sello.ok, r.sello
+    vmed, vrms, ff, fc = _cuadratura("pwm", mp.mpf(duty))
+    assert _rel(r.valor["Vmed"], vmed * 10, mp.mpf("1e-20"))
+    assert _rel(r.valor["Vrms"], vrms * 10, mp.mpf("1e-20"))
+    assert _rel(r.valor["Ff"], ff, mp.mpf("1e-20"))
+    assert _rel(r.valor["Fc"], fc, mp.mpf("1e-20"))
+
+
+def test_pwm_en_el_borde_de_la_malla_maxima():
+    # 0,0000005 = 1/2 000 000 ⇒ n = 2·10⁶ > máximo; 0,000005 ⇒ n = 200 000 = máximo
+    assert calc_tiempo.calc_valor_eficaz("pwm", "10 V", duty="0.000005").sello.ok
+    r = calc_tiempo.calc_valor_eficaz("pwm", "10 V", duty="0.0000005")
+    assert not r.sello.ok and "SIN VERIFICAR" in r.sello.detalle
+    # el valor cerrado sigue saliendo (y es el correcto); solo falta el sello
+    assert _rel(r.valor["Vrms"], 10 * mp.sqrt(mp.mpf("0.0000005")), mp.mpf("1e-20"))
+
+
+@pytest.mark.parametrize("duty", ["0.123456", "0.1234567", "0.0000001"])
+def test_pwm_con_d_que_no_cabe_en_la_malla_maxima_no_se_da_por_verificado(duty):
+    # D·n entero pide más de PWM_N_MAX puntos: no se muestrea y falla cerrado
+    r = calc_tiempo.calc_valor_eficaz("pwm", "10 V", duty=duty)
     assert not r.sello.ok
+    assert "SIN VERIFICAR" in r.sello.detalle and str(calc_tiempo.PWM_N_MAX) in r.sello.detalle

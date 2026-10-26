@@ -11,10 +11,11 @@ Oráculos independientes de `circuits/calc_integrador.py`:
 Alcance: op-amp ideal con carril simétrico; entrada DC desde t = 0 (integrador);
 senoide y rampa (derivador). El motor transitorio no modela el carril, así que
 la comparación es antes de saturar y la saturación se comprueba llevando el
-motor justo hasta ``t_sat`` y viendo que ahí vale ``±Vsat``. Con la regla
-trapezoidal el motor arrastra un desplazamiento en el derivador (asume
-``i_C(0) = 0``), por eso el derivador se contrasta con Euler implícito y una
-tolerancia que cubre el error de primer orden de ese método (no el del cálculo).
+motor justo hasta ``t_sat`` y viendo que ahí vale ``±Vsat``. El derivador se
+contrasta con Euler implícito (tolerancia del error de primer orden de ese
+método) y con la regla trapezoidal, que desde la sonda de arranque del motor
+ya no arrastra el desplazamiento de ``i_C(0) = 0`` (regresión en
+``test_f8l_transient_arranque_tr.py``).
 No cubre op-amp real, offset ni recuperación del carril.
 """
 
@@ -113,10 +114,11 @@ def test_con_deriva_que_no_rebasa_el_carril_no_satura_y_tiende_a_v_inf():
     y = mp.odefun(lambda t, v: -mp.mpf("0.05") / (mp.mpf("1e4") * mp.mpf("1e-8"))
                   - v / (mp.mpf("1e6") * mp.mpf("1e-8")), 0, mp.mpf(0))
     assert abs(y(mp.mpf("0.2")) + 5 * (1 - mp.exp(-20))) < mp.mpf("1e-30")
-    # motor transitorio: a 20 τ queda a ~3·10⁻⁴ relativo por el arranque de la
-    # regla trapezoidal (asume i_C(0) = 0); es el motor, no el cálculo
+    # motor transitorio (TR, h = τ/50): antes quedaba a ~3·10⁻⁴ relativo porque
+    # Newton aceptaba el predictor sin iterar; ahora coincide con la solución
+    # exacta −5·(1 − e⁻²⁰) (medido: ~7·10⁻¹² V)
     motor = _motor_integrador("10 kohm", "10 nF", "0.05 V", "0 V", "1 Mohm", D("0.2"))
-    assert abs(motor - D(-5)) <= D("1e-3") * 5
+    assert abs(mp.mpf(str(motor)) + 5 * (1 - mp.exp(-20))) < mp.mpf("1e-9")
 
 
 def test_rp_max_es_el_borde_exacto_de_saturar():
@@ -165,17 +167,29 @@ def test_entradas_malas_del_integrador_se_rechazan_con_motivo(args, kw):
 
 # -- derivador ---------------------------------------------------------------
 
-def _motor_derivador_seno(r, c, va, f, tstop: D, h: D):
+def _motor_derivador_seno(r, c, va, f, tstop: D, h: D, metodo: str = "BE"):
     ckt = Circuit("der")
     ckt.add(Component("V1", "V", q("0 V"), {"+": "in", "-": "0"},
                       {"wave": {"type": "sine", "vo": q("0 V"), "va": q(va), "freq": D(f), "td": D(0)}}))
     ckt.add(Component("C1", "C", q(c), {"1": "in", "2": "n"}, {"ic": q("0 V")}))
     ckt.add(Component("R1", "R", q(r), {"1": "n", "2": "out"}))
     ckt.add(Component("O1", "O", None, {"+": "0", "-": "n", "o": "out"}))
-    cfg = TransientConfig("BE", tstop, h, h, h, D("1e-3"), D("1e-6"), False)
+    cfg = TransientConfig(metodo, tstop, h, h, h, D("1e-3"), D("1e-6"), False)
     res = solve_transient(ckt, cfg)
     assert res.status == TransientStatus.COMPLETED, res.diagnostics
     return res
+
+
+def test_derivador_senoidal_contra_el_motor_con_regla_trapezoidal():
+    # TR de 2.º orden: el error en un lazo C–fuente es ~(ωh)²/6 (1,6·10⁻⁶ con
+    # ωh = π·10⁻³), en todas las muestras, también las del arranque
+    r = calc_derivador("10 kohm", "10 nF", "seno", "1 V", "12 V", f="1 kHz")
+    pico = mp.mpf(str(r.valor["Vo_pico"]))
+    res = _motor_derivador_seno("10 kohm", "10 nF", "1 V", "1000", D("0.001"), D("5e-7"), "TR")
+    traj = res.node_trajectory("out")
+    for k in range(1, len(traj)):
+        esperado = -pico * mp.cos(2 * mp.pi * 1000 * mp.mpf(str(res.times[k])))
+        assert abs(mp.mpf(str(traj[k])) - esperado) <= mp.mpf("3e-6") * pico, k
 
 
 def test_derivador_senoidal_pico_ganancia_y_fase_contra_el_motor():

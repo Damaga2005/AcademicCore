@@ -227,3 +227,21 @@ benchmarked (diagnostic), externally validated, documented. No F8-M content.
 | Analytic validation | RC/RL/RLC + ngspice | CERTIFIED |
 
 **Final Verdict**: **`F8-L CERTIFIED`**
+
+## Addendum 2026-10-26 — two defects found after certification
+
+The verdict above is historical; these were not exercised by its tests.
+
+- **Newton accepted the predictor with zero iterations** when the KCL
+  residual (amperes) was below `ATOL + RTOL·max|x|` (volt-scaled). At a node
+  with a large companion conductance this let ~5E-5 V/step through, which
+  accumulates (integrator with 1 MΩ drift at 20τ: 1.6E-3 V, erratic in h).
+  Fix: at least one Newton step, so the step test always runs.
+- **TR started from an inconsistent `iC(0)`** (C in a loop with a source):
+  TR never damps that error, giving ±100 % alternating samples. Fix: an
+  uncommitted BE probe of `h_init·1E-6` sets `iC(0)`/`vL(0)`; if it fails the
+  first TR step is BE (diagnostic + `be_startup_steps`).
+- Evidence: `tests/test_f8l_transient_arranque_tr.py` (scalar BE/TR
+  recurrences, RL closed form, derivator cosine). Not covered: adaptive
+  mode, nonlinear devices, TR restart at PULSE corners.
+

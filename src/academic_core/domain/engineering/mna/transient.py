@@ -1178,6 +1178,44 @@ def solve_transient(circuit: Circuit, config: TransientConfig,
         ref = c.ref.upper()
         x0[system.lk_index[ref]] = dyn_l[ref][0][0]
 
+    # TR carries i_C / v_L from step to step and never damps an error in
+    # them. The t=0 solve gives i_C = 0 for a C without IC and the DC
+    # current of the substitute source otherwise, which is wrong when the
+    # source drives C directly (C in a loop with V sources / virtual
+    # grounds): i_C(0+) = C dv/dt there. A BE probe of length
+    # delta = h_init * 1e-6, not committed, gives i_C = C dv_C/dt and
+    # v_L = L di_L/dt at t = delta/2 (error O(delta)). If the probe does
+    # not complete, the first TR step falls back to BE.
+    tr_be_start = False
+    if config.method == "TR" and (system.cap_list or system.ind_list):
+        delta = ctx.multiply(config.h_init, Decimal("1E-6"))
+        probe = solve_transient(circuit, TransientConfig(
+            "BE", delta, delta, delta, delta, config.reltol,
+            config.abstol, False))
+        if probe.status == TransientStatus.COMPLETED:
+            def _probe_v(net: str) -> Decimal:
+                if net == problem.ground:
+                    return Decimal(0)
+                return probe.node_trajectories[net][-1]
+            for c in system.cap_list:
+                ref = c.ref.upper()
+                v_d = ctx.subtract(_probe_v(c.pins["1"]), _probe_v(c.pins["2"]))
+                v_0 = dyn_c[ref][0][0]
+                dyn_c[ref][0] = (v_0, ctx.divide(ctx.multiply(
+                    system.cap_value[ref], ctx.subtract(v_d, v_0)), delta))
+            for c in system.ind_list:
+                ref = c.ref.upper()
+                i_d = probe.inductor_currents[ref][-1]
+                i_0 = dyn_l[ref][0][0]
+                dyn_l[ref][0] = (i_0, ctx.divide(ctx.multiply(
+                    system.ind_value[ref], ctx.subtract(i_d, i_0)), delta))
+            diagnostics.append(
+                f"TR start: i_C/v_L at t=0 from a BE probe of {delta} s")
+        else:
+            tr_be_start = True
+            diagnostics.append(
+                f"TR start: BE probe {probe.status.value}; first step BE")
+
     t_hist: list[Decimal] = [Decimal(0)]
     x_hist: list[tuple[Decimal, ...]] = [tuple(x0)]
     h_hist: list[Decimal] = []
@@ -1291,7 +1329,9 @@ def solve_transient(circuit: Circuit, config: TransientConfig,
 
         # Companion coefficients for this attempt.
         try:
-            cap_c, ind_c, used = system._comps(h, config.method, hpm,
+            step_method = "BE" if tr_be_start and not h_hist \
+                else config.method
+            cap_c, ind_c, used = system._comps(h, step_method, hpm,
                                                dyn_c, dyn_l, ctx)
         except (Overflow, InvalidOperation):
             return _fail(TransientStatus.DIVERGED,
@@ -1341,8 +1381,11 @@ def solve_transient(circuit: Circuit, config: TransientConfig,
         it = 0
         final_f = f_cur
         final_pair = (k0, a0n)
-        newton_ok = _block_ok(list(f_cur[:system.n_nodes]), scale) and \
-            _block_ok(list(f_cur[system.n_nodes:]), scale)
+        # At least one Newton step, so the step test (volts) always runs:
+        # the residual test alone is in amperes with a volt-scaled bound,
+        # and at a node with a large companion conductance it let an
+        # unconverged predictor through (error that accumulates in TR).
+        newton_ok = False
         singular = False
         newton_log: list | None = [] if observer is not None else None
         # E0.4 (observer only): why the inner Newton stopped without converging.
@@ -1582,7 +1625,7 @@ def solve_transient(circuit: Circuit, config: TransientConfig,
             for ref, pair in new_dyn_l.items():
                 dyn_l[ref].insert(0, pair)
             stats["accepted"] += 1
-            if used == {"BE"} and config.method == "BDF2":
+            if used == {"BE"} and config.method in ("TR", "BDF2"):
                 stats["be_startup_steps"] += 1
             stats["method_counts"][config.method] = \
                 stats["method_counts"].get(config.method, 0) + 1

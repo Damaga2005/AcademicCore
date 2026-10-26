@@ -7,6 +7,7 @@ from __future__ import annotations
 
 from decimal import Decimal
 from fractions import Fraction
+from math import gcd
 
 from academic_core.domain.engineering.circuit import Circuit, Component
 from academic_core.domain.engineering.circuits.calculadoras import (
@@ -257,6 +258,9 @@ def _mp_por_numerico(R, L, C, serie, mp):
     return True, f"pico numérico {mp_num} coincide (h=T/{div})"
 
 
+PWM_N_MAX = 200_000
+
+
 registra(Calculadora(
     "CI-CALC-valor-eficaz", "tiempo", "Eficaz/medio/forma/cresta",
     (("forma", "1"), ("Vp", "V"), ("D", "1")),
@@ -308,7 +312,17 @@ def calc_valor_eficaz(forma: str, vp: str, duty: str | None = None):
             vrms = vpd * dd.sqrt()
             vmed = vpd * dd
             ff, fc = "1/√D", "1/√D"
-            vals = [D(1) if (D(i) / D(n)) < dd else D(0) for i in range(n)]
+            # malla alineada con D (D·n entero): con n fijo el medio
+            # muestreado es ⌈D·n⌉/n y cualquier D fuera de la malla daba
+            # DIFIERE. Más de PWM_N_MAX puntos: no se muestrea, falla cerrado.
+            k = Dd.denominator // gcd(n, Dd.denominator)
+            if n * k > PWM_N_MAX:
+                n_excede = n * k
+                vals = []
+            else:
+                n *= k
+                vals = [D(1) if Fraction(i, n) < Dd else D(0)
+                        for i in range(n)]
         else:
             raise EntradaInvalida(
                 "forma: seno, cuadrada, triangular, diente o pwm")
@@ -320,10 +334,17 @@ def calc_valor_eficaz(forma: str, vp: str, duty: str | None = None):
     ff_num = vrms / vmed
     fc_num = vpd / vrms
     # segundo camino: valores muestreados en Decimal (sin float en el dominio).
-    # Compara los cuatro números, no solo el eficaz; es un muestreo a n puntos,
-    # así que un duty < 1/n o una forma muy fina puede dar DIFIERE: falla
-    # cerrado, nunca se da por bueno.
+    # Compara los cuatro números, no solo el eficaz. En PWM la malla se
+    # alinea con D; si no cabe en PWM_N_MAX puntos, o una forma no coincide,
+    # falla cerrado, nunca se da por bueno.
     unit = vrms / vpd
+    if not vals:
+        return _res(calc, f"eficaz ({f})",
+                    {"Vrms": vrms, "Vmed": vmed, "Ff": ff_num, "Fc": fc_num,
+                     "Ff_forma": ff, "Fc_forma": fc},
+                    f"{vp} {f}", t, False,
+                    f"SIN VERIFICAR: D necesita {n_excede} puntos de muestreo "
+                    f"(máximo {PWM_N_MAX})", "V")
     rms_num = (sum(v * v for v in vals) / n).sqrt()
     med_num = sum(vals) / n
     tol = D("1e-3")
