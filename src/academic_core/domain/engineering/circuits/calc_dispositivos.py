@@ -60,7 +60,7 @@ registra(Calculadora(
     (("T", "K"), ("Nd", "1"), ("Na", "1")),
     ("ni", "n", "p", "rho"),
     "Si no degenerado, movilidades de libro",
-    "equilibrio térmico, sin inyección", "masas + neutralidad",
+    "equilibrio térmico, sin inyección", "bisección del nivel de Fermi + neutralidad",
     "DE"))
 
 
@@ -86,16 +86,27 @@ def calc_semiconductor(t: str = "300 K", nd: str = "0", na: str = "0"):
     tr.anade("semiconductor", "n·p = ni² + neutralidad",
              despues=f"ni = {ni} m⁻³, n = {n}, p = {p}, ρ = {rho} Ω·m",
              motivo="el dopado mueve n y p pero no su producto")
-    # segundo camino: masas y neutralidad sobre lo calculado
+    # segundo camino: el nivel de Fermi por bisección de la neutralidad
+    # n_i(e^u − e^(−u)) = Nd − Na (Boltzmann), que no usa la raíz de la
+    # cuadrática; y la neutralidad sobre lo calculado. (n·p = n_i² solo no
+    # comprueba nada: p sale de n_i²/n.)
     with con_precision():
-        ok = abs(n * p - ni * ni) <= ni * ni * Decimal("1e-24") + Decimal(
-            "1e-30")
+        lo, hi = Decimal(-200), Decimal(200)
+        for _ in range(400):
+            u = (lo + hi) / 2
+            if ni * (u.exp() - (-u).exp()) < dif:
+                lo = u
+            else:
+                hi = u
+        u = (lo + hi) / 2
+        ok = (abs(ni * u.exp() - n) <= n * Decimal("1e-24")
+              and abs(ni * (-u).exp() - p) <= p * Decimal("1e-24"))
         ok = ok and abs((n - p) - dif) <= max(abs(dif), Decimal(1)) * Decimal(
             "1e-24")
     return _res(calc, "n·p = ni²",
                 {"ni": ni, "n": n, "p": p, "rho": rho},
                 f"T={t}, Nd={nd}, Na={na}", tr, ok,
-                "masas y neutralidad cuadran" if ok else "DIFIERE",
+                "bisección del nivel de Fermi y neutralidad cuadran" if ok else "DIFIERE",
                 "m⁻³/Ω·m")
 
 

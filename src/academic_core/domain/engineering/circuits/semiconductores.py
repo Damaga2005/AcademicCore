@@ -65,7 +65,8 @@ _TABLAS = {
                      "ohmcm": (Decimal("1e-2"), "ohm m"), "ohm*cm": (Decimal("1e-2"), "ohm m")},
     "longitud": {"um": (Decimal("1e-6"), "m"), "µm": (Decimal("1e-6"), "m"),
                  "cm": (Decimal("1e-2"), "m"), "m": (Decimal(1), "m"), "mm": (Decimal("1e-3"), "m"),
-                 "nm": (Decimal("1e-9"), "m")},
+                 "nm": (Decimal("1e-9"), "m"), "å": (Decimal("1e-10"), "m"),
+                 "angstrom": (Decimal("1e-10"), "m")},
 }
 
 
@@ -471,12 +472,21 @@ def calc_diodo_temperatura(i: str, is_ref: str, t1: str, t2: str, n: str = "1",
         vb = N * (K_B * (T1 - h) / Q_C) * (I / _is_de_t(Is1, T1, T1 - h, N, Eg, Xti) + 1).ln()
         num = (va - vb) / (2 * h)
         ok = ok and abs(num - analitica) <= Decimal("1e-6") * abs(analitica)
+    # Temperatura a la que I_S se duplica en T1: ln 2 / (d ln I_S/dT). La
+    # regla «se duplica cada 5 °C» es empírica y se compara, no se usa.
+    with con_precision():
+        dln = (Xti / N) / T1 + Eg * Q_C / (N * K_B * T1 * T1)
+        t_duplica = Decimal(2).ln() / dln
     det = ("el motor mna.diode recupera I en ambas temperaturas y la derivada numérica coincide"
            if ok else "DIFIERE")
     return _res(calc, "V_D = n·V_T·ln(I/I_S(T) + 1)",
                 {"VD1": v1, "VD2": v2, "dV_dT": pendiente, "dV_dT_T1": analitica, "Is2": is2,
                  "mV_por_K": pendiente * 1000,
-                 "regla_2mV": abs(pendiente * 1000 + 2) <= Decimal("0.5")},
+                 "regla_2mV": abs(pendiente * 1000 + 2) <= Decimal("0.5"),
+                 "T_duplica_IS": t_duplica,
+                 "regla_5K": abs(t_duplica - 5) <= Decimal("1.5"),
+                 "aviso_regla": "«I_S se duplica cada 5 °C» es una regla empírica; "
+                                f"con el modelo, en T1 se duplica cada {t_duplica} K"},
                 f"I={i}, T1={t1}, T2={t2}", tr, ok, det, "V",
                 hipotesis=("modelo de I_S(T) de SPICE", "corriente constante"))
 

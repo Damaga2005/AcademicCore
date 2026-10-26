@@ -248,8 +248,8 @@ _CT = {"n": (Decimal("68.5"), Decimal("1414"), Decimal("9.2e16"), Decimal("0.711
 def _mu(tipo: str, n_cm3: Decimal) -> Decimal:
     """Movilidad en cm²/V·s."""
     mn, mx, nref, a = _CT[tipo]
-    return mn + (mx - mn) / (1 + (n_cm3 / nref) ** a if False else
-                             1 + ((a * (n_cm3 / nref).ln()).exp() if n_cm3 > 0 else Decimal(0)))
+    potencia = (a * (n_cm3 / nref).ln()).exp() if n_cm3 > 0 else Decimal(0)
+    return mn + (mx - mn) / (1 + potencia)
 
 
 def calc_resistencia_barra(dopaje: str, tipo: str, largo: str, ancho: str, espesor: str):
@@ -268,8 +268,10 @@ def calc_resistencia_barra(dopaje: str, tipo: str, largo: str, ancho: str, espes
         ext = N / 2 + decimal_sqrt(N * N / 4 + ni * ni)         # portador mayoritario (m⁻³)
         mino = ni * ni / ext
         n_e, p_h = (ext, mino) if tp == "n" else (mino, ext)
-        mu_n = _mu("n", n_e / Decimal("1e6")) * Decimal("1e-4")     # m²/V·s
-        mu_p = _mu("p", p_h / Decimal("1e6")) * Decimal("1e-4")
+        # µ(N) depende de las impurezas ionizadas (N), no de la concentración
+        # de cada portador: con la de los minoritarios salía µ_máx.
+        mu_n = _mu("n", N / Decimal("1e6")) * Decimal("1e-4")       # m²/V·s
+        mu_p = _mu("p", N / Decimal("1e6")) * Decimal("1e-4")
         sigma = Q_C * (n_e * mu_n + p_h * mu_p)
         rho = 1 / sigma
         r = rho * L / (W * Th)
@@ -375,9 +377,35 @@ registra(Calculadora(
     "C_d = dQ/dV por derivada numérica de Q(V) = τ_F·I_S(e^(V/nV_T)−1)", "DE"))
 
 
-def calc_capacidad_difusion(tau_f: str, i_f: str, n: str = "1", t: str = "300 K"):
-    """Carga almacenada, resistencia dinámica y capacidad de difusión."""
+def calc_capacidad_difusion(tau_f: str | None, i_f: str, n: str = "1", t: str = "300 K",
+                            ancho_neutro: str | None = None, d: str | None = None,
+                            l_difusion: str | None = None):
+    """Carga almacenada, resistencia dinámica y capacidad de difusión.
+
+    Con ``ancho_neutro`` (W′) y ``d`` (D de los minoritarios) se decide diodo
+    corto o largo comparando W′ con ``l_difusion`` (L): en el corto, τF es el
+    tiempo de tránsito ``τt = W′²/(2D)`` (§9.2.2); en el largo, la vida media.
+    """
     calc = CALC["CI-CALC-capacidad-difusion"]
+    regimen = "largo"
+    if ancho_neutro is not None or d is not None:
+        if ancho_neutro is None or d is None:
+            raise EntradaInvalida("para el diodo corto hacen falta W′ y D")
+        wn = _leer(ancho_neutro, "longitud", "W′")
+        dd = _leer(d, "difusividad", "D")
+        if wn <= 0 or dd <= 0:
+            raise EntradaInvalida("W′ y D deben ser > 0")
+        ll = _leer(l_difusion, "longitud", "L") if l_difusion is not None else None
+        if ll is not None and wn >= ll:
+            regimen = "largo"
+            if tau_f is None:
+                raise EntradaInvalida("diodo largo (W′ ≥ L): τF es la vida media, dala")
+        else:
+            regimen = "corto"
+            with con_precision():
+                tau_f = f"{wn * wn / (2 * dd)} s"
+    if tau_f is None:
+        raise EntradaInvalida("falta τF (o W′ y D del diodo corto)")
     tau = _q(tau_f, "s", "τF")
     If = _q(i_f, "A", "IF")
     N = _num(n, "n")
@@ -404,9 +432,12 @@ def calc_capacidad_difusion(tau_f: str, i_f: str, n: str = "1", t: str = "300 K"
         dq = (q_de(v0 + h) - q_de(v0 - h)) / (2 * h)
         ok = _cerca(dq, cd, Decimal("1e-12")) and _cerca(cd * rd, tau, Decimal("1e-24"))
     det = "C_d = dQ/dV numérica y C_d·r_d = τ_F cuadran" if ok else "DIFIERE"
-    return _res(calc, "C_d = τ_F/r_d", {"Q": q, "rd": rd, "Cd": cd, "VT": vt},
+    return _res(calc, "C_d = τ_F/r_d", {"Q": q, "rd": rd, "Cd": cd, "VT": vt,
+                                         "tauF": tau, "regimen": regimen},
                 f"τF={tau_f}, IF={i_f}", tr, ok, det, "F",
-                hipotesis=("inyección baja", "diodo largo"))
+                hipotesis=("inyección baja",
+                           "diodo corto: τF = τt = W′²/(2D)" if regimen == "corto"
+                           else "diodo largo: τF = vida media"))
 
 
 # ---------------------------------------------------------------------------
