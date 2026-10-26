@@ -119,10 +119,11 @@ def test_555_monostable_comprueba_el_pulso_y_no_inventa_fft():
     assert any("pulso" in nombre for nombre, _ok, _d in ver.verificacion)
 
 
-# -- 3. RF y cristal: sin transitorio, Monte Carlo sí ------------------------
+# -- 3. RF y cristal: polos y transitorio (ola 32), Monte Carlo sí ----------
 
 
-def test_rf_y_cristal_declaran_la_ausencia_de_transitorio():
+def test_rf_y_cristal_se_verifican_por_polos_y_transitorio():
+    """Ola 32: antes se declaraba «sin transitorio»; ahora hay dos caminos."""
     casos = (
         disena_colpitts("10e-6", "1e-9", "1e-9", "10", "1000"),
         disena_hartley("100e-6", "100e-6", "100e-12", "0", "10", "1000"),
@@ -130,11 +131,19 @@ def test_rf_y_cristal_declaran_la_ausencia_de_transitorio():
     )
     for osc in casos:
         ver = verifica_oscilador(osc, mc_muestras=40)
-        assert ver.f_cruces is None
+        nombres = {n for n, _ok, _d in ver.verificacion}
+        assert all(ok for _n, ok, _d in ver.verificacion), ver.verificacion
         assert ver.f_fft is None
-        assert "sin transitorio" in ver.motivo
         assert ver.montecarlo is not None
         assert _cerca(ver.montecarlo.media, osc.f0, "0.05")
+        if osc.tipo == "cristal":
+            assert ver.f_cruces is None and "sin transitorio" in ver.motivo
+            assert "fs es la frecuencia natural con los terminales en corto" in nombres
+            assert "el Q de los polos con Rs coincide con ωs·Ls/Rs" in nombres
+        else:
+            assert ver.f_cruces is not None
+            assert _cerca(ver.f_cruces, osc.f0, "1e-4")
+            assert "el arranque que dice la condición es el que dan los polos" in nombres
 
 
 # -- 4. Monte Carlo: semilla, histograma y errores --------------------------
