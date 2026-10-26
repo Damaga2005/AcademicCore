@@ -286,6 +286,78 @@ class MnaS:
                 "la función de red no depende de s: falta un reactivo")
         return tuple(num), tuple(den)
 
+    def funciones_de_red(self, salidas: tuple, fuente: str = "V1",
+                         escala: Decimal | None = None) -> dict:
+        """`{salida: (num, den)}` de `V(salida)/V(fuente)` para varios nudos.
+
+        Lo mismo que `funcion_de_red`, pero con **una** eliminación por punto
+        de la circunferencia: el numerador de Cramer de cada incógnita es
+        `det(A)·x_salida` (regla de Cramer, `x = det_n/det`), así que todas
+        las salidas comparten el determinante y la resolución. Sirve para
+        la cascada entera de un filtro, donde hay una salida por etapa.
+        """
+        for salida in salidas:
+            if salida not in self.nudos:
+                raise EntradaInvalida(f"no hay nudo {salida} en el circuito")
+        if fuente not in self.fuentes_v:
+            raise EntradaInvalida(f"no hay fuente {fuente} en el circuito")
+        if self.reactivos == 0:
+            raise EntradaInvalida(
+                "la función de red necesita al menos un elemento reactivo")
+        if escala is None:
+            escala = _UNO
+        if escala <= 0:
+            raise EntradaInvalida(
+                "la escala de la función de red tiene que ser positiva")
+        m = self.reactivos + 1
+        dos_pi = Decimal(2) * decimal_pi()
+        raices = []
+        valores_d = []
+        valores_n = {salida: [] for salida in salidas}
+        for k in range(m):
+            ang = dos_pi * Decimal(k) / Decimal(m)
+            z = _c(decimal_cos(ang), decimal_sin(ang))
+            raices.append(z)
+            s = z * _c(escala)
+            b = [_c(_CERO)] * self.n
+            b[self.fuentes_v[fuente]] = _c(_UNO)
+            det, x = self._elimina(self.matriz(s), b)
+            if x is None or det.squared_modulus() == 0:
+                raise SistemaSingular(f"el MNA es singular en s = {s}")
+            valores_d.append(det)
+            for salida in salidas:
+                valores_n[salida].append(det * x[self.nudos[salida]])
+
+        def coeficientes(valores: list) -> list:
+            coefs = []
+            for j in range(m):
+                acc = _c(_CERO)
+                for k in range(m):
+                    acc = acc + valores[k] * raices[(m - (j * k) % m) % m]
+                coefs.append((acc / _c(Decimal(m))).re)
+            # coefs[j] multiplica (s/escala)^j; se pasa a s^j.
+            return [coefs[j] / (escala ** j) for j in range(m)]
+
+        den = coeficientes(valores_d)
+        mayor = max(abs(c) for c in den)
+        if mayor == 0:
+            raise SistemaSingular("el denominador de la función de red es nulo")
+        den = [c / mayor for c in den]
+        den.reverse()
+        while len(den) > 1 and den[0] == 0:
+            den.pop(0)
+        if len(den) == 1:
+            raise EntradaInvalida(
+                "la función de red no depende de s: falta un reactivo")
+        resultado = {}
+        for salida in salidas:
+            num = [c / mayor for c in coeficientes(valores_n[salida])]
+            num.reverse()
+            while len(num) > 1 and num[0] == 0:
+                num.pop(0)
+            resultado[salida] = (tuple(num), tuple(den))
+        return resultado
+
     def resuelve(self, s: DecimalComplex, fuentes_v: dict | None = None,
                  corrientes: tuple = ()) -> dict:
         """Tensiones de nudo en `s`.

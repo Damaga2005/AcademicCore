@@ -30,8 +30,11 @@ Del pliego de especificaciones a un circuito comprobado:
 7. **Valores reales** (olas 19 y 20): redondeo a una serie E con la
    especificación recomprobada (y por MNA), sensibilidades de `ω0` y `Q` a
    cada componente con el peor caso lineal para unas tolerancias, y el
-   circuito con op-amps de GBW finita (macromodelo de un polo) resuelto por
-   MNA.
+   circuito con op-amps de GBW finita (macromodelo de un polo; el segundo
+   polo, `ro` y el CMRR son opcionales, olas 20 y 27) resuelto por MNA. Con
+   `ro` y más de una etapa, la etapa siguiente carga a la anterior: la
+   cascada se resuelve entera, no como producto de etapas aisladas (el
+   producto solo vale si cada etapa sale por una fuente ideal).
 
 Todo el cálculo es Decimal con la precisión del contrato; no se usa `float`.
 """
@@ -504,6 +507,15 @@ def circuito_etapa(etapa: Etapa, opamp: OpAmpReal | None = None, **opciones):
     return _circuito((etapa,), f"filtro-{etapa.topologia}", opamp, **opciones)
 
 
+def circuito_cascada(etapas: tuple, opamp: OpAmpReal | None = None, **opciones):
+    """El netlist de la cascada de `etapas`, con `opciones` en cada etapa.
+
+    Las etapas comparten el contador de referencias y, si se pasa, el
+    `registro` (los op-amps quedan en orden de etapa).
+    """
+    return _circuito(tuple(etapas), "filtro-cascada", opamp, **opciones)
+
+
 def circuito_filtro(filtro: "Filtro", opamp: OpAmpReal | None = None):
     """El netlist de la cascada entera (sin la ganancia de ajuste)."""
     return _circuito(filtro.etapas, f"filtro-{filtro.respuesta}", opamp)
@@ -559,14 +571,39 @@ def _h_mna(circuito, frecuencias: tuple) -> list:
     return salida
 
 
+def _hay_carga(etapas: tuple, opamp: OpAmpReal | None) -> bool:
+    """La etapa siguiente carga a la anterior: hay `ro` y más de una etapa.
+
+    Sin `ro`, cada etapa sale por una fuente de tensión ideal (el op-amp `O`
+    o la `E` del macromodelo) y la matriz de la cascada es triangular por
+    bloques: la cascada es el producto de las etapas y sus frecuencias
+    naturales son las de las etapas. Con `ro` eso deja de ser cierto.
+    """
+    return opamp is not None and opamp.ro is not None and len(etapas) > 1
+
+
 def _h_etapas_s(etapas: tuple, opamp: OpAmpReal | None,
                 frecuencias: tuple, **opciones) -> list:
-    """`∏ V(out)/V(in)` de las etapas, cada una por el MNA en `s` (`jω`).
+    """`V(out)/V(in)` de la cascada por el MNA en `s` (`jω`).
 
-    Vale para la cascada porque cada etapa sale por una fuente ideal (op-amp
-    `O` o la `E` del macromodelo): la etapa siguiente no la carga.
+    Sin carga entre etapas (`_hay_carga`), el producto de las etapas aisladas
+    (rápido). Con `ro` finita, la cascada entera: la etapa siguiente carga la
+    salida de la anterior y el producto no es la cascada.
     """
     from academic_core.domain.engineering.circuits.filtros_mna_s import MnaS
+    if _hay_carga(etapas, opamp):
+        try:
+            mna = MnaS(circuito_cascada(etapas, opamp, **opciones))
+        except EntradaInvalida as exc:
+            return [(None, f"MNA en s: {exc}")] * len(frecuencias)
+        salida = []
+        for f in frecuencias:
+            try:
+                x = mna.resuelve(DecimalComplex(_CERO, _w(f)), {"V1": _UNO})
+                salida.append((x["out"], ""))
+            except EntradaInvalida as exc:
+                salida.append((None, f"MNA en s: {exc}"))
+        return salida
     productos = [DecimalComplex(_UNO, _CERO)] * len(frecuencias)
     motivos = [""] * len(frecuencias)
     for etapa in etapas:
@@ -1880,10 +1917,11 @@ def _disena_filtro(tipo: str, fp, ap_db, fs, as_db, n=None,
             puntos_gbw.extend(_geomspace(bajo_b, tope, 7))
         if r == "paso_todo":
             puntos_gbw = list(_geomspace(fp_d / Decimal(10), fp_d * Decimal(10), 9))
-        # Cada etapa sale por una fuente controlada ideal (E del macromodelo),
-        # así que la cascada es el producto de las etapas: se resuelve etapa a
-        # etapa con el MNA en s (rápido) y, en los bordes, la cascada entera
-        # con el motor de alterna para contrastar los dos caminos.
+        # Sin ro, cada etapa sale por una fuente controlada ideal (E del
+        # macromodelo) y la cascada es el producto de las etapas (MNA en s,
+        # rápido); con ro, la cascada entera (la etapa siguiente carga). En
+        # los bordes, la cascada entera con el motor de alterna contrasta los
+        # dos caminos.
         reales = _h_etapas_s(etapas, opamp, tuple(puntos_gbw), **opciones_reales)
         gbw_real = tuple(
             (f, None if h is None
@@ -1958,7 +1996,8 @@ def _disena_filtro(tipo: str, fp, ap_db, fs, as_db, n=None,
                                  ajuste=ajuste, vin_pico=vin_d, vos=vos_d,
                                  ib=ib_d, en=en_d, in_noise=in_d,
                                  temperatura=temp_d, bias=True,
-                                 ota_model=ota_model, opamp=opamp)
+                                 ota_model=ota_model, opamp=opamp,
+                                 circuito_cascada=circuito_cascada)
 
     # Escalera LC doblemente terminada (contraste pasivo).
     lc_info = None
@@ -2188,8 +2227,17 @@ def _disena_filtro(tipo: str, fp, ap_db, fs, as_db, n=None,
         filas.append(_fila("Margen GBW", gbw_d / necesidad, "", "GBW/necesidad"))
         filas.append(_fila("Desplazamiento estimado por GBW", error_gbw, "",
                            "≈f0·Q/GBW (regla práctica), no simulación"))
+        partes = ["polo dominante por GBW"]
+        if opamp is not None and opamp.f2 is not None:
+            partes.append(f"segundo polo en {opamp.f2} Hz")
+        if opamp is not None and opamp.ro is not None:
+            partes.append(f"ro = {opamp.ro} Ω (la cascada se resuelve entera: "
+                          "la etapa siguiente carga)" if len(etapas) > 1
+                          else f"ro = {opamp.ro} Ω")
+        if opamp is not None and opamp.cmrr is not None:
+            partes.append(f"CMRR = {opamp.cmrr}")
         filas.append(_fila("Op-amp real · A0", a0_d, "",
-                           "macromodelo de un polo en el MNA"))
+                           "macromodelo en el MNA: " + ", ".join(partes)))
         desviaciones = [abs(aten - _atenuacion(tf, f))
                         for f, aten, _m in gbw_real if aten is not None]
         if desviaciones:
@@ -2489,7 +2537,9 @@ def _disena_filtro(tipo: str, fp, ap_db, fs, as_db, n=None,
         errores_c = [e for e, _m in gbw_contraste if e is not None]
         verificacion.append((
             "con op-amps reales, la cascada por el motor de alterna coincide "
-            "con el producto de las etapas (MNA en s)",
+            + ("con el MNA en s de la cascada entera (ro: hay carga entre "
+               "etapas)" if _hay_carga(etapas, opamp)
+               else "con el producto de las etapas (MNA en s)"),
             len(errores_c) == len(gbw_contraste)
             and max(errores_c) <= _TOL_MNA,
             f"error relativo máximo = {max(errores_c) if errores_c else None} "
@@ -2497,19 +2547,39 @@ def _disena_filtro(tipo: str, fp, ap_db, fs, as_db, n=None,
         estables = True
         detalle_estab = []
         peor_re = None
-        for i, etapa in enumerate(etapas, start=1):
-            polos_i, motivo_i = frecuencias_naturales(etapa, opamp,
-                                                      **opciones_reales)
+        # Sin carga, las frecuencias naturales de la cascada son las de las
+        # etapas (matriz triangular por bloques); con ro, las de la cascada
+        # entera, que se calculan como una sola «etapa».
+        if _hay_carga(etapas, opamp):
+            from academic_core.domain.engineering.circuits.filtros_mna_s import (
+                MnaS,
+            )
+
+            def _naturales_cascada():
+                try:
+                    return MnaS(circuito_cascada(etapas, opamp,
+                                                 **opciones_reales)).polos(
+                        _w(min(e.f0 for e in etapas))), ""
+                except EntradaInvalida as exc:
+                    return None, str(exc)
+            grupos = [("cascada", _naturales_cascada)]
+        else:
+            grupos = [(f"etapa {i}",
+                       lambda etapa=etapa: frecuencias_naturales(
+                           etapa, opamp, **opciones_reales))
+                      for i, etapa in enumerate(etapas, start=1)]
+        for nombre_g, calcula in grupos:
+            polos_i, motivo_i = calcula()
             if polos_i is None:
                 estables = False
-                detalle_estab.append(f"etapa {i}: {motivo_i}")
+                detalle_estab.append(f"{nombre_g}: {motivo_i}")
                 continue
             re_max = max(p.re for p in polos_i)
             peor_re = re_max if peor_re is None else max(peor_re, re_max)
             if re_max >= 0:
                 estables = False
                 detalle_estab.append(
-                    f"etapa {i}: Re(p) máx = {re_max} rad/s"
+                    f"{nombre_g}: Re(p) máx = {re_max} rad/s"
                     + (" (polo en el origen: nudo sin camino de continua)"
                        if re_max == 0 else ""))
         verificacion.append((
@@ -2518,8 +2588,10 @@ def _disena_filtro(tipo: str, fp, ap_db, fs, as_db, n=None,
             estables,
             f"Re(p) máx = {peor_re} rad/s"
             + ("; " + "; ".join(detalle_estab) if detalle_estab else "")))
-        etiqueta_real = ("con op-amps de GBW finita (un polo, MNA) se sigue "
-                         "cumpliendo la especificación"
+        etiqueta_real = (("con op-amps de GBW finita (un polo, MNA) se sigue "
+                          "cumpliendo la especificación" if opamp.f2 is None
+                          else "con op-amps de GBW finita y segundo polo (MNA) "
+                          "se sigue cumpliendo la especificación")
                          if opamp is not None else
                          "con OTA no ideal (ro, GBW) se sigue cumpliendo la "
                          "especificación")

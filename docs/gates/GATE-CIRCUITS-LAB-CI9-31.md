@@ -3,7 +3,11 @@
 Fecha: 2026-10-25 · Spec: `docs/labs/CIRCUITS_LAB.md` §10.11 · Rama:
 `claude/zealous-brown-h5q3fu`.
 
-**Estado: PARCIAL; no es un cierre de CI-9.** La petición de publicar el trabajo
+**Estado (2026-10-26): CERRADA en su alcance, con un defecto encontrado y corregido
+al cerrarla (§5).** Lo que sigue hasta §4 es el registro de la ola tal como quedó
+el 2026-10-25.
+
+**Estado original: PARCIAL; no es un cierre de CI-9.** La petición de publicar el trabajo
 se detuvo a mitad de la ola. El código del camino exacto para `OpAmpReal` está
 implementado y tiene pruebas dirigidas; faltan la verificación amplia de todos
 los ficheros afectados, CI y una auditoría independiente del método. C-08 queda
@@ -89,3 +93,70 @@ macromodelo (ambos reciben el mismo `circuito_etapa`) y cubre un único caso.
 
 **Sigue sin hacerse:** CI, y la prueba simbólica global del
 máximo. C-08 sigue **PARCIAL** y CI-9.9 abierto.
+
+
+## 5. Cierre (2026-10-26)
+
+### 5.1 Defecto encontrado al ampliar la evidencia
+
+El camino real multiplicaba **etapas aisladas**: cada etapa se resolvía con su
+propia fuente ideal y la salida de la etapa `i` era el producto de las `i`
+primeras. Eso solo vale si cada etapa sale por una fuente de tensión ideal; con
+`ro` finita (ola 27) la etapa siguiente **carga** la salida de la anterior.
+
+| Medida (Butterworth n = 4, A0 = 1e5, GBW = 100 kHz, `ro` = 10 kΩ, CMRR = 100) | Antes | Netlist completo (ngspice) | Después |
+|---|---|---|---|
+| Pico de la salida de la etapa 2 | 1,04747 V | 1,0568271545 V | 1,0568271561 V |
+| Contraste motor de alterna frente a «producto» (bordes) | **falso**, 7,5 % | — | verdadero, 7·10⁻⁴⁹ |
+| Fila «se sigue cumpliendo la especificación» | **verdadera** con datos del producto | — | verdadera, con la cascada |
+
+El mismo supuesto estaba en `filtros._h_etapas_s` (verificación de la
+especificación con op-amp real, ola 27) y en la estabilidad por etapas.
+
+**Arreglo** (`filtros.py`, `filtros_opamp.py`, `filtros_mna_s.py`):
+
+- `_hay_carga(etapas, opamp)`: hay `ro` y más de una etapa.
+- Con carga, `analiza_opamps` lee la cascada **entera** (`circuito_cascada`): una
+  función de red por salida de etapa con una sola eliminación por punto
+  (`MnaS.funciones_de_red`, numerador de Cramer = `det·x`), aceptada solo si
+  coincide con la resolución directa en la rejilla y sus puntos medios (si no,
+  falla cerrado y se declara); el muestreo de los nudos de cada etapa también
+  sale del netlist completo.
+- Sin `circuito_cascada` y con carga, la lectura real **no se certifica** y se
+  dice en `real_motivo` (falla cerrado).
+- La especificación con op-amp real y la estabilidad usan la cascada entera
+  con carga; sin carga, el producto (la matriz es triangular por bloques y es
+  exacto) y la estabilidad por etapas.
+- La fila de A0 y la etiqueta de la especificación dicen el macromodelo real
+  (segundo polo, `ro`, CMRR) en vez de «un polo» siempre.
+
+### 5.2 Evidencia nueva
+
+| Prueba | Oráculo | Cubre | Resultado |
+|---|---|---|---|
+| `test_circuits_ci9_ola31_oraculos.py` (37) | **sympy**: ecuaciones nodales escritas a mano desde el esquema de libro y el macromodelo según su definición, Cramer exacto en QQ[s]; máximo por raíces reales de la derivada de \|H\|² (`mpmath.polyroots`, 80 cifras) + guarda de 4001 puntos | 7 topologías de un op-amp (SK, MFB, SK-PA, MFB-PA, MFB-PB, RC, CR) × 4 macromodelos (GBW; +ro; +ro+CMRR; +f2+ro+CMRR); cascadas de dos etapas cargadas (Butterworth y Chebyshev I) × 3 macromodelos; regresiones de la carga y de la especificación; falla cerrado sin netlist de cascada | 37 passed |
+| `test_circuits_ci9_ola31_ngspice.py` (3, `external`) | **ngspice 42**: netlist completo, barrido logarítmico denso + refinado lineal | KHN×2 (elíptico), SK×3 + Tow-Thomas (Chebyshev I con `alta_q`), RC + SK×2 (Butterworth n = 5), macromodelo con segundo polo, `ro` y CMRR; pico de cada etapa y slew | 3 passed |
+
+Tolerancias: sympy frente al dominio 1e-25 relativo en el pico, 1e-10 en su
+frecuencia; ngspice frente al dominio 1e-6 (es un muestreo: nunca supera al
+exacto en más de 1e-9).
+
+Comandos (Linux, Python 3.13.17, sympy 1.14.0, mpmath 1.3.0, scipy 1.18.1,
+ngspice 42):
+
+| Comando | Resultado |
+|---|---|
+| `python -m pytest -o addopts="" tests/test_circuits_ci9_ola31_oraculos.py tests/test_circuits_ci9_ola31_ngspice.py -q -n 4` | **40 passed** (93 s) |
+| `python -m pytest -o addopts="" tests -k "filtros or mna_s or ci9_ola31 or osciladores" -q -n 3` | **610 passed** (355 s) |
+
+### 5.3 Lo que sigue sin probarse
+
+- El **offset y el ruido** siguen con op-amps ideales salvo la fuente que se
+  estudia (declarado en el módulo): no hay prueba del error de segundo orden.
+- La lectura exacta del OTA no ideal (ola 30) sigue por producto de etapas:
+  es exacta porque cada etapa OTA sale por un seguidor ideal; si se combina con
+  un op-amp real con `ro` en esos seguidores, entra en el camino de cascada.
+- La reconstrucción de la función de red de cascadas largas puede no pasar la
+  guarda de 1e-25 (grado alto): entonces se declara y se muestrea; no se ha
+  medido a partir de qué orden ocurre.
+- CI no se ha ejecutado (no hay PR abierto).
