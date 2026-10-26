@@ -1,0 +1,358 @@
+# SPDX-License-Identifier: MIT
+"""CI-9 (olas 21 y 24): el MNA de un circuito lineal en `s` complejo.
+
+El motor de alterna (`ac.response`) evalúa el circuito en `s = jω`. Para
+saber si un circuito es **estable** hace falta más: sus frecuencias
+naturales, las raíces de `det(G + s·C) = 0`. Aquí se monta la matriz
+`A(s) = G + s·C` del MNA con los mismos convenios de signo que
+`ac/problem.py` (una `G` inyecta `gm·(Vcp − Vcn)` en su pin `+`) y se
+resuelve en cualquier `s` complejo:
+
+- `resuelve(s, excitacion)`: tensiones de nudo con las fuentes dadas (las
+  demás anuladas). Sirve para el ruido, el offset (`s = 0`) y la excursión
+  de cada op-amp.
+- `polos(escala)`: el determinante es un polinomio en `s` de grado ≤ número
+  de elementos reactivos; se evalúa en `M` puntos de una circunferencia de
+  radio `escala` y sus coeficientes salen de la DFT inversa (exacta salvo el
+  redondeo de 50 cifras). Las raíces, con Durand-Kerner.
+
+Elementos: `R`, `L`, `C`, `V`, `I` (anuladas salvo que se exciten), `E`,
+`G` y el op-amp ideal `O`. Nada más: otro tipo es `EntradaInvalida`.
+
+Es un segundo camino frente a `ac.response` (escrito aparte, con otra
+eliminación) y las pruebas los contrastan en `jω`; no es independiente de
+las ecuaciones de Kirchhoff, que son las mismas.
+"""
+
+from __future__ import annotations
+
+from decimal import Decimal
+
+from academic_core.domain.engineering.circuits.contrato import EntradaInvalida
+from academic_core.domain.engineering.control.poly import (
+    durand_kerner_roots,
+    make_polynomial,
+)
+from academic_core.domain.engineering.math.decimal_complex import DecimalComplex
+from academic_core.domain.engineering.math.trig import (
+    decimal_cos,
+    decimal_pi,
+    decimal_sin,
+)
+
+__all__ = ["MnaS", "SistemaSingular"]
+
+_CERO = Decimal(0)
+_UNO = Decimal(1)
+_TIPOS = ("R", "L", "C", "V", "I", "E", "G", "O")
+
+
+class SistemaSingular(EntradaInvalida):
+    """La matriz del MNA es singular en ese `s` (p. ej. un nudo flotante en
+    continua)."""
+
+
+def _c(re: Decimal, im: Decimal = _CERO) -> DecimalComplex:
+    return DecimalComplex(re, im)
+
+
+class MnaS:
+    """`A(s) = G + s·C` de un circuito lineal y sus usos."""
+
+    def __init__(self, circuito):
+        self.nudos: dict = {}
+        self.ramas: dict = {}
+        componentes = list(circuito.components)
+        for comp in componentes:
+            tipo = comp.type.upper()
+            if tipo not in _TIPOS:
+                raise EntradaInvalida(
+                    f"{comp.ref}: el MNA en s no admite el tipo {tipo}")
+            for red in comp.pins.values():
+                self._nudo(red)
+            for clave in ("cp", "cn"):
+                if clave in comp.parameters:
+                    self._nudo(comp.parameters[clave])
+        n = len(self.nudos)
+        for comp in componentes:
+            if comp.type.upper() in ("L", "V", "E", "O"):
+                self.ramas[comp.ref] = n + len(self.ramas)
+        self.n = n + len(self.ramas)
+        self.g = [[_CERO] * self.n for _ in range(self.n)]
+        self.cap = [[_CERO] * self.n for _ in range(self.n)]
+        self.fuentes_v: dict = {}
+        self.reactivos = 0
+        for comp in componentes:
+            self._estampa(comp)
+
+    # -- montaje -----------------------------------------------------------
+    def _nudo(self, red: str):
+        red = str(red)
+        if red == "0":
+            return None
+        if red not in self.nudos:
+            self.nudos[red] = len(self.nudos)
+        return self.nudos[red]
+
+    def _i(self, red: str):
+        return None if str(red) == "0" else self.nudos[str(red)]
+
+    def _suma(self, matriz, f, c, valor):
+        if f is not None and c is not None:
+            matriz[f][c] += valor
+
+    def _admitancia(self, matriz, a, b, y):
+        self._suma(matriz, a, a, y)
+        self._suma(matriz, b, b, y)
+        self._suma(matriz, a, b, -y)
+        self._suma(matriz, b, a, -y)
+
+    def _estampa(self, comp):
+        tipo = comp.type.upper()
+        valor = None if comp.value is None else comp.value.to_base()
+        if tipo == "R":
+            a, b = self._i(comp.pins["1"]), self._i(comp.pins["2"])
+            self._admitancia(self.g, a, b, _UNO / valor)
+        elif tipo == "C":
+            a, b = self._i(comp.pins["1"]), self._i(comp.pins["2"])
+            self._admitancia(self.cap, a, b, valor)
+            self.reactivos += 1
+        elif tipo == "L":
+            a, b = self._i(comp.pins["1"]), self._i(comp.pins["2"])
+            k = self.ramas[comp.ref]
+            self._suma(self.g, a, k, _UNO)
+            self._suma(self.g, b, k, -_UNO)
+            self._suma(self.g, k, a, _UNO)
+            self._suma(self.g, k, b, -_UNO)
+            self.cap[k][k] -= valor
+            self.reactivos += 1
+        elif tipo in ("V", "E"):
+            a, b = self._i(comp.pins["+"]), self._i(comp.pins["-"])
+            k = self.ramas[comp.ref]
+            self._suma(self.g, a, k, _UNO)
+            self._suma(self.g, b, k, -_UNO)
+            self._suma(self.g, k, a, _UNO)
+            self._suma(self.g, k, b, -_UNO)
+            if tipo == "V":
+                self.fuentes_v[comp.ref] = k
+            else:
+                cp = self._i(comp.parameters["cp"])
+                cn = self._i(comp.parameters["cn"])
+                self._suma(self.g, k, cp, -valor)
+                self._suma(self.g, k, cn, valor)
+        elif tipo == "G":
+            a, b = self._i(comp.pins["+"]), self._i(comp.pins["-"])
+            cp = self._i(comp.parameters["cp"])
+            cn = self._i(comp.parameters["cn"])
+            # Inyecta gm·(Vcp − Vcn) en "+": sale de "+" −gm·(Vcp − Vcn).
+            self._suma(self.g, a, cp, -valor)
+            self._suma(self.g, a, cn, valor)
+            self._suma(self.g, b, cp, valor)
+            self._suma(self.g, b, cn, -valor)
+        elif tipo == "O":
+            k = self.ramas[comp.ref]
+            out = self._i(comp.pins["o"])
+            self._suma(self.g, out, k, _UNO)
+            self._suma(self.g, k, self._i(comp.pins["+"]), _UNO)
+            self._suma(self.g, k, self._i(comp.pins["-"]), -_UNO)
+        # "I": solo como excitación (anulada en la matriz).
+
+    # -- resolución --------------------------------------------------------
+    def matriz(self, s: DecimalComplex) -> list:
+        return [[_c(self.g[i][j]) + s * _c(self.cap[i][j])
+                 if self.cap[i][j] != 0 else _c(self.g[i][j])
+                 for j in range(self.n)] for i in range(self.n)]
+
+    @staticmethod
+    def _elimina(a: list, b: list | None):
+        """Gauss con pivote parcial; devuelve `(det, x)`."""
+        n = len(a)
+        det = _c(_UNO)
+        for k in range(n):
+            piv = max(range(k, n), key=lambda i: a[i][k].squared_modulus())
+            if a[piv][k].squared_modulus() == 0:
+                return _c(_CERO), None
+            if piv != k:
+                a[k], a[piv] = a[piv], a[k]
+                if b is not None:
+                    b[k], b[piv] = b[piv], b[k]
+                det = -det
+            det = det * a[k][k]
+            inv = _c(_UNO) / a[k][k]
+            for i in range(k + 1, n):
+                if a[i][k].squared_modulus() == 0:
+                    continue
+                factor = a[i][k] * inv
+                fila_k = a[k]
+                fila_i = a[i]
+                for j in range(k, n):
+                    if fila_k[j].squared_modulus() != 0:
+                        fila_i[j] = fila_i[j] - factor * fila_k[j]
+                if b is not None:
+                    b[i] = b[i] - factor * b[k]
+        if b is None:
+            return det, None
+        x = [_c(_CERO)] * n
+        for i in range(n - 1, -1, -1):
+            acc = b[i]
+            for j in range(i + 1, n):
+                if a[i][j].squared_modulus() != 0:
+                    acc = acc - a[i][j] * x[j]
+            x[i] = acc / a[i][i]
+        return det, x
+
+    def determinante(self, s: DecimalComplex) -> DecimalComplex:
+        det, _x = self._elimina(self.matriz(s), None)
+        return det
+
+    def funcion_de_red(self, salida: str, fuente: str = "V1",
+                       escala: Decimal | None = None) -> tuple:
+        """`(num, den)` de `V(salida)/V(fuente)`, coeficientes descendentes.
+
+        El determinante de `A(s) = G + s·C` y el numerador de Cramer son
+        polinomios en `s` de grado ≤ `reactivos`. Se evalúan en
+        `reactivos + 1` puntos de una circunferencia de radio `escala` y sus
+        coeficientes salen de la DFT inversa (exacta salvo el redondeo de la
+        precisión local). La función se normaliza por el mayor coeficiente
+        del denominador; el cociente no cambia.
+
+        `escala` (rad/s) tiene que ser positiva y no nula; si el determinante
+        se anula en algún punto de la circunferencia, lanza
+        `SistemaSingular` (el llamador puede probar otro radio).
+        """
+        if salida not in self.nudos:
+            raise EntradaInvalida(f"no hay nudo {salida} en el circuito")
+        if fuente not in self.fuentes_v:
+            raise EntradaInvalida(f"no hay fuente {fuente} en el circuito")
+        if self.reactivos == 0:
+            raise EntradaInvalida(
+                "la función de red necesita al menos un elemento reactivo")
+        if escala is None:
+            escala = _UNO
+        if escala <= 0:
+            raise EntradaInvalida(
+                "la escala de la función de red tiene que ser positiva")
+        m = self.reactivos + 1
+        dos_pi = Decimal(2) * decimal_pi()
+        raices = []
+        valores_d = []
+        valores_n = []
+        iout = self.nudos[salida]
+        b = [_c(_CERO)] * self.n
+        b[self.fuentes_v[fuente]] = _c(_UNO)
+        for k in range(m):
+            ang = dos_pi * Decimal(k) / Decimal(m)
+            z = _c(decimal_cos(ang), decimal_sin(ang))
+            raices.append(z)
+            s = z * _c(escala)
+            a = self.matriz(s)
+            det, _x = self._elimina([fila[:] for fila in a], None)
+            if det.squared_modulus() == 0:
+                raise SistemaSingular(f"el MNA es singular en s = {s}")
+            valores_d.append(det)
+            # Cramer: la columna de la incógnita `salida` se sustituye por b.
+            nmat = [fila[:] for fila in a]
+            for i in range(self.n):
+                nmat[i][iout] = b[i]
+            det_n, _x = self._elimina(nmat, None)
+            valores_n.append(det_n)
+        coefs_d = []
+        coefs_n = []
+        for j in range(m):
+            acc_d = _c(_CERO)
+            acc_n = _c(_CERO)
+            for k in range(m):
+                peso = raices[(m - (j * k) % m) % m]
+                acc_d = acc_d + valores_d[k] * peso
+                acc_n = acc_n + valores_n[k] * peso
+            coefs_d.append((acc_d / _c(Decimal(m))).re)
+            coefs_n.append((acc_n / _c(Decimal(m))).re)
+        # coefs_*[j] multiplica (s/escala)^j; se pasa a s^j.
+        den = [coefs_d[j] / (escala ** j) for j in range(m)]
+        num = [coefs_n[j] / (escala ** j) for j in range(m)]
+        mayor = max(abs(c) for c in den)
+        if mayor == 0:
+            raise SistemaSingular("el denominador de la función de red es nulo")
+        num = [c / mayor for c in num]
+        den = [c / mayor for c in den]
+        num.reverse()
+        den.reverse()
+        while len(num) > 1 and num[0] == 0:
+            num.pop(0)
+        while len(den) > 1 and den[0] == 0:
+            den.pop(0)
+        if len(den) == 1:
+            raise EntradaInvalida(
+                "la función de red no depende de s: falta un reactivo")
+        return tuple(num), tuple(den)
+
+    def resuelve(self, s: DecimalComplex, fuentes_v: dict | None = None,
+                 corrientes: tuple = ()) -> dict:
+        """Tensiones de nudo en `s`.
+
+        `fuentes_v`: `{ref: valor}` de las fuentes `V` (las demás valen 0).
+        `corrientes`: `(desde, hacia, valor)`, una corriente que sale de
+        `desde` y entra en `hacia` por fuera del circuito.
+        """
+        b = [_c(_CERO)] * self.n
+        for ref, valor in (fuentes_v or {}).items():
+            if ref not in self.fuentes_v:
+                raise EntradaInvalida(f"no hay fuente {ref} en el circuito")
+            b[self.fuentes_v[ref]] = _c(valor) if isinstance(valor, Decimal) else valor
+        for desde, hacia, valor in corrientes:
+            i, j = self._i(desde), self._i(hacia)
+            v = _c(valor) if isinstance(valor, Decimal) else valor
+            if i is not None:
+                b[i] = b[i] - v
+            if j is not None:
+                b[j] = b[j] + v
+        _det, x = self._elimina(self.matriz(s), b)
+        if x is None:
+            raise SistemaSingular(f"el MNA es singular en s = {s}")
+        salida = {"0": _c(_CERO)}
+        for red, i in self.nudos.items():
+            salida[red] = x[i]
+        return salida
+
+    def polos(self, escala: Decimal, umbral: Decimal = Decimal("1e-30")) -> tuple:
+        """Frecuencias naturales: raíces de `det(G + s·C)`.
+
+        `escala` (rad/s) es el radio de la circunferencia de evaluación; los
+        coeficientes de `det` menores que `umbral` veces el mayor se toman
+        por cero (es redondeo). Devuelve `()` si el determinante no depende
+        de `s` y lanza `SistemaSingular` si es idénticamente nulo.
+        """
+        m = self.reactivos + 1
+        dos_pi = Decimal(2) * decimal_pi()
+        valores = []
+        raices_m = []
+        for k in range(m):
+            ang = dos_pi * Decimal(k) / Decimal(m)
+            z = _c(decimal_cos(ang), decimal_sin(ang))
+            raices_m.append(z)
+            valores.append(self.determinante(z * _c(escala)))
+        coefs = []
+        for j in range(m):
+            acc = _c(_CERO)
+            for k in range(m):
+                acc = acc + valores[k] * raices_m[(m - (j * k) % m) % m]
+            coefs.append((acc / _c(Decimal(m))).re)
+        mayor = max(abs(c) for c in coefs)
+        if mayor == 0:
+            raise SistemaSingular("det(G + s·C) es idénticamente nulo")
+        coefs = [c if abs(c) > umbral * mayor else _CERO for c in coefs]
+        while coefs and coefs[-1] == 0:
+            coefs.pop()
+        bajo = 0
+        while bajo < len(coefs) and coefs[bajo] == 0:
+            bajo += 1
+        ceros_origen = bajo
+        utiles = coefs[bajo:]
+        if len(utiles) <= 1:
+            return (_c(_CERO),) * ceros_origen
+        descendentes = tuple(reversed(utiles))
+        resultado = durand_kerner_roots(make_polynomial(descendentes))
+        if resultado.status != "completed":
+            raise EntradaInvalida("Durand-Kerner no convergió en los polos del circuito")
+        return (tuple(r * _c(escala) for r in resultado.roots)
+                + (_c(_CERO),) * ceros_origen)

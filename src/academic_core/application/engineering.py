@@ -281,12 +281,84 @@ class CompensacionView:
     motivo: str = ""
 
 
+def _extras_filtro(campos: dict, respuesta: str, _opcional, _numero) -> dict:
+    """Los campos de las olas 21–29 del diálogo «Filtros…», ya convertidos."""
+    def si(clave):
+        return (campos.get(clave) or "").strip().lower() in ("si", "sí", "1", "true", "yes")
+
+    def texto(clave, defecto=""):
+        return (campos.get(clave) or defecto).strip().lower()
+
+    def magnitud(clave):
+        valor = ((campos.get(clave) or "").strip().replace("Ω", "ohm")
+                 .replace("Ohm", "ohm"))
+        bajo = valor.lower().replace("µ", "u").replace(" ", "")
+        if bajo.endswith("v/us"):
+            return Decimal((bajo[:-4] or "1").replace(",", ".")) * Decimal(1_000_000)
+        if bajo.endswith("v/s"):
+            return Decimal((bajo[:-3] or "1").replace(",", "."))
+        if "/√hz" in bajo or "/rthz" in bajo or "/sqrt(hz)" in bajo:
+            valor = valor.split("/")[0]
+        return _opcional(valor)
+
+    def cmrr(clave):
+        """CMRR lineal; admite «80 dB» además del cociente directo."""
+        valor = (campos.get(clave) or "").strip()
+        bajo = valor.lower().replace(" ", "")
+        if bajo.endswith("db"):
+            try:
+                db = Decimal(bajo[:-2].replace(",", "."))
+            except Exception as exc:  # noqa: BLE001
+                from academic_core.domain.engineering.circuits.contrato import (
+                    EntradaInvalida,
+                )
+                raise EntradaInvalida(f"CMRR no es un número: {valor!r}") from exc
+            return Decimal(10) ** (db / Decimal(20))
+        return _opcional(valor)
+
+    extras = {
+        "tecnologia": texto("tecnologia", "rc") or "rc",
+        "fclk": magnitud("fclk"),
+        "sc_modo": texto("sc_modo", "bilineal") or "bilineal",
+        "lc": si("lc"),
+        "f2": magnitud("f2"),
+        "sr": magnitud("sr"),
+        "vsat": magnitud("vsat"),
+        "vos": magnitud("vos"),
+        "ib": magnitud("ib"),
+        "en": magnitud("en"),
+        "in_noise": magnitud("in_noise"),
+        "cmrr": cmrr("cmrr"),
+        "ro": magnitud("ro"),
+        "ota_ro": magnitud("ota_ro"),
+        "ota_gbw": magnitud("ota_gbw"),
+        "ota_sr": magnitud("ota_sr"),
+        "ota_vsat": magnitud("ota_vsat"),
+        "q_inj": magnitud("q_inj"),
+        "optimiza_bordes": si("optimiza_bordes"),
+        "serie_optima": si("serie_optima"),
+        "serie_global": si("serie_global"),
+        "retardo": magnitud("retardo") if respuesta == "paso_todo" else None,
+        "distribucion": texto("distribucion", "uniforme") or "uniforme",
+        "tol_g": _numero(campos.get("tol_g"), "5", "la tolerancia") / Decimal(100),
+    }
+    if (campos.get("r0") or "").strip():
+        extras["r0"] = magnitud("r0")
+    if (campos.get("vin_pico") or "").strip():
+        extras["vin_pico"] = magnitud("vin_pico")
+    if (campos.get("monte_carlo") or "").strip():
+        extras["monte_carlo"] = _numero(campos.get("monte_carlo"), "0", "las muestras")
+        extras["semilla"] = int(_numero(campos.get("semilla"), "1", "la semilla"))
+    return extras
+
+
 @dataclass(frozen=True)
 class FiltroView:
-    """Un filtro paso bajo del 10.11: orden, etapas, Bode y escalon."""
+    """Un filtro del 10.11 (cinco respuestas): orden, etapas, Bode y valores reales."""
 
     estado: str
     tipo: str = ""
+    respuesta: str = ""
     orden: int = 0
     ap_real: Decimal | None = None
     as_real: Decimal | None = None
@@ -299,6 +371,7 @@ class FiltroView:
     pasos: tuple = ()
     convencion: str = ""
     motivo: str = ""
+    sensibilidades: tuple = ()
 
 
 @dataclass(frozen=True)
@@ -1618,18 +1691,37 @@ class EngineeringService:
             verificacion=red.verificacion, pasos=tuple(red.pasos),
             convencion=red.convencion)
 
-    # -- CI-9: filtros activos paso bajo (10.11, ola 13) ---------------------
+    # -- CI-9: filtros activos (10.11, olas 13 y 16) -------------------------
     def filtro(self, tipo: str, **campos: str) -> FiltroView:
-        """Disena un filtro paso bajo del 10.11 a partir de sus campos.
+        """Disena un filtro del 10.11 a partir de sus campos.
 
-        `tipo` es `butterworth`, `chebyshev1` o `bessel`. `fp` y `fs` son
-        frecuencias (Hz); `ap_db` y `as_db` atenuaciones (dB); `n` es
-        opcional salvo en Bessel; `gbw` es opcional y `c` la capacidad de
-        referencia de las etapas. Las magnitudes admiten unidad (`1 kHz`,
-        `10 nF`); las atenuaciones se escriben como numeros o con `dB`.
+        `tipo` es `butterworth`, `chebyshev1`, `chebyshev2`, `eliptico` o
+        `bessel`. `respuesta` es `paso_bajo` (por defecto), `paso_alto`,
+        `paso_banda`, `rechazo_banda` o `paso_todo`. `fp` y `fs` son
+        frecuencias (Hz); en paso banda y rechazo `fp`/`fp2` son los bordes
+        de paso y `fs`/`fs2` los de rechazo. `ap_db` y `as_db` son
+        atenuaciones (dB); `n` es el orden del prototipo, opcional salvo en
+        Bessel y paso todo. Opcionales: `gbw` (y `a0`) para la regla 20·f0·Q
+        y el MNA con op-amps de un polo; `c`, la capacidad de referencia;
+        `alta_q` (`mfb`, `khn` o `tow-thomas`) para 10 < Q <= 50;
+        `serie_r`/`serie_c` (E6, E12, E24, E48, E96) y `tol_r`/`tol_c`
+        (en %) para los valores reales. Olas 21–29: `tecnologia` (`rc`,
+        `ota`, `gic`, `sc`), `fclk` y `sc_modo` (`bilineal`/`equivalente`),
+        `lc` («si») y `r0`, `f2`, `vin_pico`, `sr` (admite `V/us`), `vsat`,
+        `vos`, `ib`, `en` (V/√Hz), `in_noise` (A/√Hz), `cmrr` (cociente o
+        `dB`), `ro`, `ota_ro`, `ota_gbw`, `ota_sr` (admite `V/us`) y
+        `ota_vsat`, `optimiza_bordes`, `serie_optima` y
+        `serie_global` («si»), `retardo`, `monte_carlo` (muestras), `semilla`,
+        `distribucion` y `tol_g` (%). Ola 28: en `sc`, `q_inj` (carga por
+        interruptor, admite `pC`) añade la inyección de carga y `gbw` pasa a
+        limitar el asentamiento de cada fase en vez de ser un polo continuo.
+        Ola 29: con `ota`, `ota_sr` y `ota_vsat` verifican slew y excursión;
+        `sr`/`vsat` y el offset/ruido de entrada no se admiten con `ota`.
+        Las magnitudes admiten unidad (`1 kHz`, `10 nF`); las atenuaciones se
+        escriben como numeros o con `dB`.
         """
         from academic_core.domain.engineering.circuits.filtros import (
-            disena_filtro,
+            RESPUESTAS, disena_filtro,
         )
         from academic_core.domain.engineering.circuits.contrato import (
             EntradaInvalida,
@@ -1646,15 +1738,16 @@ class EngineeringService:
                      .replace("OHM", "ohm"))
             return parse_quantity(texto).to_base()
 
-        def _db(texto, defecto):
-            texto = (texto or "").replace("dB", "").replace("db", "").strip()
+        def _numero(texto, defecto, que):
+            texto = (texto or "").replace("dB", "").replace("db", "")
+            texto = texto.replace("%", "").strip()
             if not texto:
                 texto = defecto
             try:
                 return Decimal(texto.replace(",", "."))
             except Exception as exc:  # noqa: BLE001 - el numero se explica
                 raise EntradaInvalida(
-                    f"la atenuacion no es un numero: {texto!r}") from exc
+                    f"{que} no es un numero: {texto!r}") from exc
 
         def _opcional(texto):
             texto = (texto or "").strip()
@@ -1662,35 +1755,73 @@ class EngineeringService:
                 return None
             return parse_quantity(texto).to_base()
 
+        def _serie(texto):
+            texto = (texto or "").strip().upper()
+            return None if texto in ("", "NINGUNA", "-") else texto
+
         try:
             t = ((tipo or "").strip().lower().replace("-", "")
                  .replace("_", "").replace(" ", ""))
             if t not in ("butterworth", "chebyshev", "chebyshev1",
-                         "chebyshevi", "cheby1", "bessel",
+                         "chebyshevi", "cheby1", "chebyshev2", "chebyshevii",
+                         "cheby2", "eliptico", "elíptico", "cauer", "bessel",
                          "besselthomson"):
                 return FiltroView(
                     "INVALID_INPUT",
                     motivo=f"tipo de filtro desconocido: {tipo!r}")
             n = (campos.get("n") or "").strip()
+            respuesta = (campos.get("respuesta") or "paso_bajo").strip()
+            r = respuesta.lower().replace(" ", "_").replace("-", "_")
+            if r not in RESPUESTAS:
+                return FiltroView(
+                    "INVALID_INPUT",
+                    motivo=f"respuesta desconocida: {respuesta!r} (las "
+                           f"admitidas son {', '.join(RESPUESTAS)})")
+            # Valores por defecto de cada respuesta (fp, fs, fp2, fs2): el
+            # ejemplo del temario en paso bajo y su espejo en paso alto; en
+            # paso banda y rechazo, bordes geometricamente simetricos.
+            defectos = {
+                "paso_bajo": ("1 kHz", "2 kHz", None, None),
+                "paso_alto": ("2 kHz", "1 kHz", None, None),
+                "paso_banda": ("900 Hz", "600 Hz", "1100 Hz", "1650 Hz"),
+                "rechazo_banda": ("600 Hz", "900 Hz", "1650 Hz", "1100 Hz"),
+                "paso_todo": ("1 kHz", "2 kHz", None, None),
+            }[r]
+            dos_bordes = r in ("paso_banda", "rechazo_banda")
+            por_retardo = r == "paso_todo" and (campos.get("retardo") or "").strip()
             filtro = disena_filtro(
-                t, _q(campos.get("fp"), "1 kHz"),
-                _db(campos.get("ap_db"), "1"),
-                _q(campos.get("fs"), "2 kHz"),
-                _db(campos.get("as_db"), "40"),
+                t, None if por_retardo else _q(campos.get("fp"), defectos[0]),
+                _numero(campos.get("ap_db"), "1", "la atenuacion"),
+                _q(campos.get("fs"), defectos[1]),
+                _numero(campos.get("as_db"), "40", "la atenuacion"),
                 n=(Decimal(n.replace(",", ".")) if n else None),
                 gbw=_opcional(campos.get("gbw")),
-                c=_q(campos.get("c"), "10 nF"))
+                c=_q(campos.get("c"), "10 nF"),
+                respuesta=r,
+                fp2=_q(campos.get("fp2"), defectos[2]) if dos_bordes else None,
+                fs2=_q(campos.get("fs2"), defectos[3]) if dos_bordes else None,
+                alta_q=(campos.get("alta_q") or "mfb").strip().lower(),
+                serie_r=_serie(campos.get("serie_r")),
+                serie_c=_serie(campos.get("serie_c")),
+                tol_r=_numero(campos.get("tol_r"), "1", "la tolerancia")
+                / Decimal(100),
+                tol_c=_numero(campos.get("tol_c"), "5", "la tolerancia")
+                / Decimal(100),
+                a0=_numero(campos.get("a0"), "100000", "A0"),
+                **_extras_filtro(campos, r, _opcional, _numero))
         except (EntradaInvalida, ValueError, KeyError, TypeError) as exc:
             return FiltroView("INVALID_INPUT", motivo=str(exc))
         except Exception as exc:  # noqa: BLE001 - la unidad se explica
             return FiltroView("INVALID_INPUT", motivo=str(exc))
         return FiltroView(
-            "SOLVED", tipo=filtro.tipo, orden=filtro.orden,
+            "SOLVED", tipo=filtro.tipo, respuesta=filtro.respuesta,
+            orden=filtro.orden,
             ap_real=filtro.ap_real, as_real=filtro.as_real,
             ganancia=filtro.ganancia, filas=filtro.filas, bode=filtro.bode,
             etapas=filtro.etapas, metricas=filtro.metricas,
             verificacion=filtro.verificacion, pasos=tuple(filtro.pasos),
-            convencion=filtro.convencion)
+            convencion=filtro.convencion,
+            sensibilidades=filtro.sensibilidades)
 
     # -- CI-9: osciladores y temporizadores (10.10) --------------------------
     def _oscilador_dominio(self, tipo: str, **campos: str):

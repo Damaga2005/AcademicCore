@@ -191,9 +191,11 @@ class EngineeringPanel(QWidget):
             "carga capacitiva con Riso y doble polo con cero (§10.8)")
         self.btn_filtros = QPushButton("Filtros…")
         self.btn_filtros.setToolTip(
-            "Filtros activos paso bajo: orden y polos de Butterworth, "
-            "Chebyshev I y Bessel; Sallen-Key y MFB, Bode, retardo de grupo "
-            "y escalón (§10.11)")
+            "Filtros activos paso bajo, paso alto, paso banda, rechazo de "
+            "banda y paso todo: Butterworth, Chebyshev I y II, elíptico y "
+            "Bessel; Sallen-Key, MFB, Tow-Thomas y KHN; Bode, retardo de "
+            "grupo, series E, sensibilidades, GBW finita y comprobación por "
+            "MNA del circuito (§10.11)")
         self.btn_osciladores = QPushButton("Osciladores…")
         self.btn_osciladores.setToolTip(
             "Osciladores y temporizadores: Wien, cuadratura, desfase RC, "
@@ -1366,56 +1368,166 @@ class EngineeringPanel(QWidget):
         _Panel(self, self.eng, tipo, dict(datos)).exec()
 
     def _filtros(self) -> None:
-        """Filtros activos paso bajo: orden, polos, etapas y respuesta."""
+        """Filtros activos del §10.11: cinco aproximaciones y cinco respuestas."""
         from academic_core.ui.dialogs import DialogFrame, prompt_form
         from academic_core.ui.filtros import FiltroPanel
 
         tipos = (
             ("Butterworth", "butterworth"),
             ("Chebyshev I", "chebyshev1"),
+            ("Chebyshev II (inverso)", "chebyshev2"),
+            ("Elíptico (Cauer)", "eliptico"),
             ("Bessel-Thomson (n explícito)", "bessel"),
         )
+        respuestas = (
+            ("Paso bajo", "paso_bajo"),
+            ("Paso alto", "paso_alto"),
+            ("Paso banda", "paso_banda"),
+            ("Rechazo de banda", "rechazo_banda"),
+            ("Paso todo (n explícito)", "paso_todo"),
+        )
         elegido = prompt_form(
-            self, "Filtro activo paso bajo",
-            [("tipo", "Aproximación", list(tipos), "combo")],
+            self, "Filtro activo",
+            [("tipo", "Aproximación", list(tipos), "combo"),
+             ("respuesta", "Respuesta", list(respuestas), "combo"),
+             ("tecnologia", "Tecnología",
+              [("RC activo (op-amps)", "rc"), ("OTA (gm-C)", "ota"),
+               ("GIC (bobina simulada / FDNR)", "gic"),
+               ("Condensadores conmutados", "sc")], "combo")],
             context="El §10.11: se piden las especificaciones de paso y "
-                    "rechazo; el dominio calcula orden, polos, etapas, Bode, "
-                    "retardo de grupo y escalón.",
+                    "rechazo; el dominio calcula orden, polos y ceros, etapas, "
+                    "Bode, retardo de grupo y la comprobación por MNA del "
+                    "circuito.",
             primary="Siguiente")
         if elegido is None:
             return
         tipo = elegido["tipo"]
-        campos = [
+        respuesta = elegido["respuesta"]
+        tecnologia = elegido.get("tecnologia", "rc")
+        if respuesta == "paso_banda":
+            bordes = [
+                ("fs", "Borde inferior de rechazo fs1", "600 Hz", "text"),
+                ("fp", "Borde inferior de paso fp1", "900 Hz", "text"),
+                ("fp2", "Borde superior de paso fp2", "1100 Hz", "text"),
+                ("fs2", "Borde superior de rechazo fs2", "1650 Hz", "text"),
+            ]
+        elif respuesta == "rechazo_banda":
+            bordes = [
+                ("fp", "Borde inferior de paso fp1", "600 Hz", "text"),
+                ("fs", "Borde inferior de rechazo fs1", "900 Hz", "text"),
+                ("fs2", "Borde superior de rechazo fs2", "1100 Hz", "text"),
+                ("fp2", "Borde superior de paso fp2", "1650 Hz", "text"),
+            ]
+        elif respuesta == "paso_alto":
+            bordes = [
+                ("fp", "Frecuencia de paso fp", "2 kHz", "text"),
+                ("fs", "Frecuencia de rechazo fs (< fp)", "1 kHz", "text"),
+            ]
+        elif respuesta == "paso_todo":
+            bordes = [("fp", "Frecuencia de escala de los polos fp", "1 kHz",
+                       "text")]
+        else:
+            bordes = [
+                ("fp", "Frecuencia de paso fp", "1 kHz", "text"),
+                ("fs", "Frecuencia de rechazo fs", "2 kHz", "text"),
+            ]
+        especificacion = [] if respuesta == "paso_todo" else [
             ("ap_db", "Rizado en la banda de paso Ap (dB)", "1", "text"),
             ("as_db", "Atenuación mínima en el rechazo As (dB)", "40", "text"),
-            ("fp", "Frecuencia de paso fp", "1 kHz", "text"),
-            ("fs", "Frecuencia de rechazo fs", "2 kHz", "text"),
-            ("n", "Orden n (vacío = mínimo; Bessel lo exige)",
-             "4" if tipo == "bessel" else "", "text"),
-            ("gbw", "GBW del op-amp (vacío = no comprobar)", "10 MHz", "text"),
-            ("c", "Capacidad de referencia C", "10 nF", "text"),
         ]
+        explicito = tipo == "bessel" or respuesta == "paso_todo"
+        series_r = [("Ninguna", ""), ("E6", "E6"), ("E12", "E12"),
+                    ("E24", "E24"), ("E48", "E48"), ("E96", "E96")]
+        series_c = [("Ninguna", ""), ("E6", "E6"), ("E12", "E12"),
+                    ("E24", "E24")]
+        campos = [
+            *especificacion,
+            *bordes,
+            ("n", "Orden del prototipo n (vacío = mínimo; Bessel y paso todo "
+                  "lo exigen)", "4" if explicito else "", "text"),
+            ("gbw", "GBW del op-amp (vacío = no comprobar; en SC limita el "
+                    "asentamiento de cada fase)", "10 MHz", "text"),
+            ("a0", "Ganancia en continua del op-amp A0", "100000", "text"),
+            ("c", "Capacidad de referencia C", "10 nF", "text"),
+            ("alta_q", "Topología para 10 < Q ≤ 50",
+             [("MFB", "mfb"), ("KHN (biquad de estado)", "khn"),
+              ("Tow-Thomas", "tow-thomas")], "combo"),
+            ("serie_r", "Serie E de las resistencias", series_r, "combo"),
+            ("serie_c", "Serie E de los condensadores", series_c, "combo"),
+            ("tol_r", "Tolerancia de R (%)", "1", "text"),
+            ("tol_c", "Tolerancia de C (%)", "5", "text"),
+            ("serie_optima", "Serie E: mejor combinación de vecinos",
+             [("No (el más próximo)", ""), ("Sí", "si")], "combo"),
+            ("serie_global", "Serie E: búsqueda sobre el filtro entero",
+             [("No (solo por sección)", ""), ("Sí (descenso coordenado)", "si")],
+             "combo"),
+            ("monte_carlo", "Monte Carlo: muestras (vacío = no)", "", "text"),
+            ("distribucion", "Monte Carlo: distribución",
+             [("Uniforme en ±tol", "uniforme"), ("Normal, tol = 3σ", "normal")],
+             "combo"),
+            ("lc", "Escalera LC pasiva como contraste",
+             [("No", ""), ("Sí", "si")], "combo"),
+            ("r0", "Escalera LC: resistencia de fuente R0", "1 kohm", "text"),
+            ("f2", "Op-amp: segundo polo f2 (vacío = un polo)", "", "text"),
+            ("sr", "Op-amp: slew rate (p. ej. 0.5 V/us; vacío = no)", "", "text"),
+            ("vsat", "Op-amp: saturación de salida Vsat", "", "text"),
+            ("vin_pico", "Amplitud de entrada Vp", "1 V", "text"),
+            ("vos", "Op-amp: offset Vos", "", "text"),
+            ("ib", "Op-amp: corriente de polarización Ib", "", "text"),
+            ("en", "Op-amp: ruido en (V/√Hz)", "", "text"),
+            ("in_noise", "Op-amp: ruido in (A/√Hz)", "", "text"),
+            ("cmrr", "Op-amp: CMRR (cociente o p. ej. 80 dB)", "", "text"),
+            ("ro", "Op-amp: resistencia de salida ro", "", "text"),
+        ]
+        if tecnologia == "ota":
+            campos += [
+                ("tol_g", "Tolerancia de gm (%)", "5", "text"),
+                ("ota_ro", "OTA: resistencia de salida ro", "", "text"),
+                ("ota_gbw", "OTA: GBW del transconductor", "", "text"),
+                ("ota_sr", "OTA: slew rate (p. ej. 1 V/us)", "", "text"),
+                ("ota_vsat", "OTA: tensión de saturación Vsat", "", "text"),
+            ]
+        if tecnologia == "sc":
+            campos += [("fclk", "Frecuencia de reloj fclk", "100 kHz", "text"),
+                       ("sc_modo", "Diseño SC",
+                        [("Exacto en z (bilineal predistorsionada)", "bilineal"),
+                         ("R = 1/(fclk·C) (muestra el efecto del reloj)",
+                          "equivalente")], "combo"),
+                       ("q_inj", "SC: carga inyectada por interruptor "
+                        "(p. ej. 1 pC; vacío = ideal)", "", "text")]
+        if respuesta == "rechazo_banda":
+            campos.append(("optimiza_bordes", "Optimizar los bordes de paso "
+                           "(como scipy buttord)", [("No", ""), ("Sí", "si")],
+                           "combo"))
+        if respuesta == "paso_todo":
+            campos.append(("retardo", "Retardo objetivo en continua (vacío = "
+                           "usar fp)", "", "text"))
         datos = prompt_form(
-            self, "Filtro activo paso bajo", campos,
-            context="Bessel no tiene fórmula cerrada de orden: hay que dar n. "
-                    "La comprobación de GBW usa 20·f0·Q y el Bode y el escalón "
-                    "los calcula el motor de control.",
+            self, "Filtro activo", campos,
+            context="En paso banda y rechazo el orden de H(s) es 2n. Con GBW "
+                    "se aplica la regla 20·f0·Q y se resuelve el circuito con "
+                    "op-amps de un polo (A0, GBW). La serie E redondea los "
+                    "componentes y vuelve a comprobar Ap y As.",
             primary="Diseñar")
         if datos is None:
             return
+        valores = dict(datos)
+        valores["respuesta"] = respuesta
+        valores["tecnologia"] = tecnologia
 
         class _Panel(DialogFrame):
             def __init__(self, parent, servicio, tipo, valores):
                 super().__init__(
-                    parent, "Filtro activo paso bajo",
-                    context="El filtro, sus etapas, el Bode muestreado y la "
-                            "verificación frente al motor de control (§10.11).",
+                    parent, "Filtro activo",
+                    context="El filtro, sus etapas, el Bode muestreado, las "
+                            "sensibilidades y la verificación frente al motor "
+                            "de control y al MNA del circuito (§10.11).",
                     primary="Cerrar", secondary=None, min_width=980)
                 self.panel = FiltroPanel()
                 self.panel.fijar(servicio.filtro(tipo, **valores))
                 self.body.addWidget(self.panel)
 
-        _Panel(self, self.eng, tipo, dict(datos)).exec()
+        _Panel(self, self.eng, tipo, valores).exec()
 
     def _osciladores(self) -> None:
         """Osciladores y temporizadores: diez diseños del §10.10."""

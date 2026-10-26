@@ -49,7 +49,8 @@ def _q_de_etapa(etapa) -> tuple:
 # -- 1. síntesis -----------------------------------------------------------
 
 def test_butterworth_1db_40db_ratio_2_da_orden_8():
-    assert TIPOS == ("butterworth", "chebyshev1", "bessel")
+    assert TIPOS == ("butterworth", "chebyshev1", "chebyshev2", "eliptico",
+                     "bessel")
     filtro = disena_filtro("butterworth", "1", "1", "2", "40")
     assert filtro.tipo == "butterworth"
     assert filtro.orden == 8
@@ -246,7 +247,7 @@ def test_el_panel_muestra_el_motivo_cuando_no_se_puede(qtbot):
     assert "fs" in panel.etiqueta.text()
 
 
-def test_el_panel_de_ingenieria_ofrece_el_boton():
+def test_el_panel_de_ingenieria_ofrece_el_boton(qtbot):
     app = _app()
     from academic_core.ui.engineering import EngineeringPanel
     panel = EngineeringPanel(app)
