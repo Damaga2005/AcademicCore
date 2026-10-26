@@ -185,7 +185,7 @@ ITEMS: dict[str, tuple[tuple[str, ...], str]] = {
     "CI-AN-14": (("c.bode:magnitud_real", "c.bode:fase_asintotica"), ""),
     "CI-AN-15": (("ct.response:first_order_metrics",), ""),
     "CI-AN-16": (("c.calc_opamp:calc_opamp",), "op-amp ideal únicamente"),
-    "CI-AN-17": (("c.calc_integrador:calc_integrador", "c.calc_integrador:calc_derivador"), "op-amp ideal con carril simétrico; integrador contrastado con el motor transitorio y mpmath (entrada DC); derivador con senoide y rampa contrastado con el motor (Euler implícito); sin recuperación del carril, offset ni derivador estable con Rs"),
+    "CI-AN-17": (("c.calc_integrador:calc_integrador", "c.calc_integrador:calc_derivador"), "op-amp ideal con carril simétrico; integrador contrastado con el motor transitorio y mpmath (entrada DC); derivador con senoide contrastado con el motor (Euler implícito y regla trapezoidal) y rampa (Euler implícito); sin recuperación del carril, offset ni derivador estable con Rs"),
     "CI-AN-18": (("c.amplificadores_an:calc_instrumentacion",), 'op-amp ideales; el CMRR se debe al apareamiento de las R del diferencial, no al CMRR de los op-amp'),
     "CI-AN-19": (("c.amplificadores_an:calc_howland",), 'op-amp ideal; compliance solo con la condición ajustada'),
     "CI-AN-20": (("c.calc_analogico:calc_opamp_real",), ""),
@@ -252,7 +252,7 @@ ITEMS: dict[str, tuple[tuple[str, ...], str]] = {
     "CI-RF-23": (("c.rf_sistemas:calc_nolineal_rf",), 'no linealidad cúbica débil; la comparación con la composición de polinomios es algebraicamente equivalente (no independiente en cuanto al modelo)'),
     "CI-RF-24": (("c.rf_lineas:calc_guia_onda",), 'guía rectangular vacía/dieléctrico homogéneo, pared ideal; cavidad solo por resonancia geométrica'),
     # ---- PW ----------------------------------------------------------
-    "CI-PW-01": (("c.calc_tiempo:calc_valor_eficaz",), "contrastado por cuadratura con mpmath en seno, cuadrada, triangular, diente y PWM ideales; no formas a trozos arbitrarias; PWM con D < 1/2000 no recibe sello ok (fallo cerrado)"),
+    "CI-PW-01": (("c.calc_tiempo:calc_valor_eficaz",), "contrastado por cuadratura con mpmath en seno, cuadrada, triangular, diente y PWM ideales; no formas a trozos arbitrarias; en PWM el muestreo se alinea con D; si D·n entero pide más de 200 000 puntos (p. ej. D = 0,123456) no recibe sello ok (fallo cerrado, veredicto `difiere` con «SIN VERIFICAR»: el contrato no tiene veredicto «no verificado»)"),
     "CI-PW-02": (("c.calc_dispositivos:calc_rectificador",), ""),
     "CI-PW-03": (("c.potencia_ac:calc_rectificador_3f",), 'conducción continua con corriente constante; solape μ < 60° (si no, se declara fuera de rango)'),
     "CI-PW-04": (("c.potencia_ac:calc_potencia_armonicos",), 'tensión senoidal pura; armónicos de corriente dados'),
