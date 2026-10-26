@@ -122,3 +122,41 @@ def test_escalera_lc_contra_ngspice(tipo, n):
         esperado = _h(filtro.tf, f)
         obtenido = _ngspice(circuito, f) * factor
         assert abs(obtenido - esperado) <= 1e-9 * max(abs(esperado), 1e-3), f
+
+
+def test_excursion_real_del_opamp_contra_barrido_denso_de_ngspice():
+    """Ola 31: el pico exacto del netlist real contra el máximo de ngspice.
+
+    Independiente en el **solucionador y la búsqueda del máximo** (ngspice
+    barre 7001 puntos en 50–400 Hz; el dominio resuelve la función de red
+    exacta y la deriva); **no** en el macromodelo, que ambos reciben del
+    mismo `circuito_etapa(etapa, OpAmpReal)`. Un Sallen-Key n=2, un caso.
+    """
+    from academic_core.domain.engineering.circuits.filtros_opamp import analiza_opamps
+    from academic_core.domain.engineering.circuits.filtros_topologias import OpAmpReal
+
+    opamp = OpAmpReal(Decimal("1e5"), Decimal("1e5"), None,
+                      Decimal("10000"), Decimal("100"))
+    rejilla = tuple(Decimal(10) * Decimal(2) ** i for i in range(13))
+    with con_precision():
+        etapa = disena_etapa("pb", Decimal(1000), Decimal("0.7"), Decimal("1e-8"))
+        res = analiza_opamps((etapa,), circuito_etapa, rejilla,
+                             ajuste=Decimal(1), vin_pico=Decimal(1),
+                             vos=None, ib=None, en=None, opamp=opamp)
+        circuito = circuito_etapa(etapa, opamp, fuentes=True)
+    _e, pico, _f = res.excursion_real[0]
+    texto = _spice(circuito) + (
+        ".control\nset numdgt=15\nac lin 7001 50 400\n"
+        "let m = vecmax(mag(v(out)))\nprint m\n.endc\n.end\n")
+    with tempfile.TemporaryDirectory() as d:
+        ruta, log = os.path.join(d, "f.cir"), os.path.join(d, "f.log")
+        with open(ruta, "w", encoding="utf-8") as fh:
+            fh.write(texto)
+        subprocess.run([_NGSPICE, "-b", "-o", log, ruta], capture_output=True,
+                       text=True, timeout=120)
+        with open(log, encoding="utf-8", errors="replace") as fh:
+            salida = fh.read()
+    medidas = [float(x.split("=")[1]) for x in salida.splitlines()
+               if x.strip().startswith("m =")]
+    assert len(medidas) == 1, salida
+    assert medidas[0] == pytest.approx(float(pico), rel=1e-6)
