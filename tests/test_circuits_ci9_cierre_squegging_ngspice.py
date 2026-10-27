@@ -14,7 +14,9 @@ reducido) y transitorio completo. Se mide la amplitud de `v(b)` ciclo a ciclo.
    del dominio; con 0,6 µF la oscilación muere y renace a ráfagas (el umbral
    de ngspice queda dentro de ±25 % del del dominio).
 3. **RE**: con RE = 600 Ω el término re/RE desplaza el umbral un ~17 % y
-   ngspice lo sigue (`test_re_desplaza_el_umbral`).
+   ngspice lo sigue (`test_re_desplaza_el_umbral`). Con RE = 400 Ω el inicio
+   de la silla del dominio queda ~6 % por encima del pliegue de ngspice
+   (`test_re_400_silla_contra_ngspice`).
 """
 
 from __future__ import annotations
@@ -189,6 +191,77 @@ def test_re_desplaza_el_umbral():
     assert abs(a[-w:].mean() / v_base - 1) < 0.02, (a[-w:].mean(), v_base)
     _p, a = _amplitudes(None, 1.05 * crit_re, cb, rb, 20000, re=re, vee=vee)
     assert _rafagas(a, v_base), (a.min(), a.max())
+
+
+def _corriente_por_decimos(vee, re, ce, ciclos, cb=100e-9, rb=1000, vcc=15):
+    """Corriente media de colector en cada décimo de una simulación larga
+    (salida cada 1/40 de periodo tras `linearize`: los modos lentos de la
+    polarización tardan decenas de ms y la salida densa no cabría)."""
+    f0 = 1 / (2 * math.pi * math.sqrt(L * C1 * C2 / (C1 + C2)))
+    texto = f"""colpitts
+.model qn npn(IS=1e-15 BF=1e5 VAF=1e9)
+VCC vcc 0 {vcc}
+R1 vcc c {RC}
+C1 c 0 {C1}
+C2 b 0 {C2}
+L1 c m {L}
+CB m b {cb}
+RB b 0 {rb}
+Q1 c b e qn
+RE e vee {re}
+VEE vee 0 {vee}
+CE e 0 {ce}
+IK 0 b pulse(0 1e-4 0 1n 1n 20n 1)
+.options temp={_TEMP_C} tnom={_TEMP_C} reltol=1e-6 abstol=1e-15 vntol=1e-9
+.tran {1 / f0 / 40} {ciclos / f0} 0 {1 / f0 / 200}
+.control
+run
+linearize
+wrdata @DATOS@ v(c)
+.endc
+.end
+"""
+    with tempfile.TemporaryDirectory() as d:
+        ruta, datos = os.path.join(d, "o.cir"), os.path.join(d, "o.dat")
+        with open(ruta, "w", encoding="utf-8") as fh:
+            fh.write(texto.replace("@DATOS@", datos))
+        subprocess.run([_NGSPICE, "-b", "-o", os.path.join(d, "o.log"), ruta],
+                       capture_output=True, text=True, timeout=3600)
+        m = np.loadtxt(datos, ndmin=2)
+    t, vc = m[:, 0], m[:, 1]
+    k = np.minimum((10 * t / t[-1]).astype(int), 9)
+    return np.array([(vcc - vc[k == j].mean()) / RC for j in range(10)])
+
+
+def test_re_400_silla_contra_ngspice():
+    # RE = 400 Ω: el dominio da régimen estable por debajo de I ≈ 0,5585 mA y
+    # silla por encima (un polo real lento cruza a positivo: la rectificación
+    # sube I más de lo que g(x) la baja). En ngspice el régimen pequeño existe
+    # hasta ~0,52 mA; por encima escapa en ~20 ms al régimen grande (~4,47 mA,
+    # 2,1 V en la base). El pliegue del dominio queda ~6 % por encima del de
+    # ngspice (medido; no se corrige). Las simulaciones son largas porque el
+    # modo lento cerca del pliegue tiene τ ≈ 15 ms (5 ms no bastan).
+    cb, rb, re = "100e-9", "1000", "400"
+    lo, hi = 5.0e-4, 6.0e-4
+    for _ in range(25):
+        mitad = (lo + hi) / 2
+        lo, hi = (mitad, hi) if _dominio(repr(mitad), "3e-7", cb, rb, re=re).estable is True \
+            else (lo, mitad)
+    inicio = lo
+    assert 5.5e-4 < inicio < 5.7e-4, inicio
+    assert _dominio(repr(1.01 * inicio), "3e-7", cb, rb, re=re).ce_critica is None
+    # VEE = −0,725 V: régimen pequeño, estable, con el dominio diciendo estable
+    i = _corriente_por_decimos(-0.725, 400, 3e-7, 110000)
+    assert abs(i[-1] / i[-2] - 1) < 2e-3 and i[-1] < 0.8 * inicio, i
+    assert _dominio(repr(float(i[-1])), "3e-7", cb, rb, re=re).estable is True
+    # VEE = −0,727 V: el régimen pequeño más alto encontrado, a menos de un
+    # 10 % por debajo del pliegue del dominio
+    i = _corriente_por_decimos(-0.727, 400, 3e-7, 220000)
+    assert abs(i[-1] / i[-2] - 1) < 2e-3, i
+    assert 0.9 * inicio < i[-1] < inicio, (i[-1], inicio)
+    # VEE = −0,7275 V: escapa al régimen grande
+    i = _corriente_por_decimos(-0.7275, 400, 3e-7, 220000)
+    assert i[-1] > 4e-3 and i[-1] > 7 * inicio, i
 
 
 def test_re_pequena_sin_regimen_estable():
