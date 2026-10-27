@@ -1,5 +1,62 @@
 # Changelog
 
+## 2026-10-27 (12) - CI-9: umbral lineal del squegging, Hartley y Pierce
+
+- **Umbral lineal en ngspice** (CE variable por multiplicador de capacidad y polo de la envolvente): Colpitts con fuente 0,47261 µF (balance −0,029 %, descriptiva +0,43 %); con RE = 600 Ω 0,60042 µF (balance −0,005 %, descriptiva +0,69 %), subcrítico (el arranque da ráfagas por debajo del umbral lineal).
+- `estabilidad_amplitud(modelo="balance")`: portadora con el CE de cada punto (secante). Pliegue con RE = 400 Ω: +0,017 % de ngspice.
+- **Squegging del Hartley** (dos estados): 8,631 nF frente a 8,595 nF de ngspice (+0,4 %); la descriptiva falla cerrada (−10 %).
+- **Balance del Pierce con BJT** (`cristal=(C1, C2, Rs)`): x a −0,001 % y f a 10⁻⁸ de ngspice (Richardson); la descriptiva −4,2 % y 1,6·10⁻⁴.
+- 4/4 mutaciones nuevas detectadas. `GATE-CIRCUITS-LAB-CI9-49.md`; matriz (CI-AN-41).
+- **No verificado**: squegging del Pierce; causa del desfase de tasas en el Hartley; ∂lnK/∂I; suite completa y CI.
+
+## 2026-10-27 (11) - CI-9: balance armónico con CB y CE, Hartley y squegging
+
+- `amplitud_balance_armonico`: red con CB en serie con L y el emisor con CE (∥ RE); Newton global (núcleo `_NucleoBalance`); comprobaciones de truncación y de polos. Frente a ngspice: Colpitts del squegging a ≤ 0,005 % en x y ≤ 3·10⁻⁶ en f.
+- **Hartley**: x a 0,003 % y f a 0,002 % de ngspice, donde la descriptiva falla un 0,8–6 %.
+- `estabilidad_amplitud(..., modelo="balance")`: x, γ(x, I), K(x, I) y S = dp/dG complejo del balance. Pliegue con RE = 400 Ω a −0,14 % de ngspice (la descriptiva, +2,5 %); umbral con RE = 600 Ω dentro de la horquilla medida desde el arranque; con un armónico es la descriptiva a 1,6·10⁻¹⁶. Mutaciones: 2 de 3 detectadas (∂lnK/∂I es despreciable aquí).
+- `GATE-CIRCUITS-LAB-CI9-48.md`; matriz regenerada (CI-AN-41).
+- **No verificado**: umbral lineal exacto del squegging en ngspice; squegging del Hartley; balance del cristal; CI.
+
+## 2026-10-27 (10) - CI-9: balance armónico del Colpitts
+
+- `osciladores_rf_real.amplitud_balance_armonico`: amplitud y frecuencia con los armónicos de vbe (exponencial sin memoria, red lineal del dominio, Newton sobre la fundamental). Comprobaciones internas: residuo ~10⁻⁴², sin aliasing con el doble de puntos, y N = 1 = función descriptiva a 10⁻²⁰. Contra ngspice 42: x a 0,03 % y f a 0,016 % (la descriptiva: 0,23 % y 0,07 %). 2/2 mutaciones. `GATE-CIRCUITS-LAB-CI9-47.md` §2; matriz (CI-AN-41).
+- **No hecho**: llevarlo al squegging; CB y CE en la red.
+
+## 2026-10-27 (9) - CI-9: µn(N, T) del Ge y la barra de Ge con temperatura
+
+- Electrones del Ge en T con la tabla 3.2 de Bradley (µ_máx 3900, θ 1,65). Se elige 3900 sobre el 3500 del texto porque la fig. 3.8(a) de la tesis da 3945 a 298 K con 1,4·10¹⁴ (con 3500, −12…−14 %). Con `temperatura` se usa Bradley también a 300 K; para electrones queda −3,6…−8,8 % frente a Hilsum (declarado).
+- `calc_resistencia_barra(..., temperatura=, ionizada=)` para Ge (20–300 K): µ de Bradley en los dos portadores y n_i(T) con Varshni. Contraste con mpmath a 1e-15; 3/3 mutaciones detectadas. `GATE-CIRCUITS-LAB-CI9-47.md` §1; matriz (CI-DEV-04).
+- **No verificado**: resistividades medidas frente a T; dispersión a baja T de decenas de %.
+
+## 2026-10-27 (8) - CI-9: causa del 0,2 % de amplitud del Colpitts y la ionización del Ge p
+
+- **Amplitud ~0,2 % baja frente a ngspice**: efecto Groszkowski. Los armónicos de vbe (h2 ≈ 1 %) dan a la fundamental de ic una componente en cuadratura (B/G 1,4–2,1 %) que baja la frecuencia; fuera del cruce lineal la red pide menos G en fase. Con la G compleja medida, la red lineal (escrita sin el dominio) reproduce la frecuencia de ngspice a 10⁻⁶ con k = 1. Descartados: armónicos en la G en fase (0,009 %), CB en serie con L, el emisor no ideal (+0,014 %). No se corrige (haría falta balance armónico). Prueba `external` `test_causa_del_desfase_de_amplitud_groszkowski`.
+- **µp(N, T) del Ge**: por debajo de 150 K exige la concentración ionizada (`ionizada=True`) y si no falla cerrado. Evidencia: fig. 3.1(b) de la tesis digitalizada (0,88 ionizado a 100 K y 0,97 a 150 K con 2,4·10¹⁶). El modelo de congelación de la tesis no se implementa: le faltan E_A,0 y g_A y sus unidades son ambiguas.
+- Vista CI-9: cálculo «movilidad» µ(N, T) con la comprobación Philips(300 K) = Caughey–Thomas para Ge p (falla cerrada en el resto).
+- `GATE-CIRCUITS-LAB-CI9-46.md`; matriz regenerada (CI-DEV-04, CI-AN-41).
+- **No verificado**: balance armónico; ionización incompleta; barra con T (falta µn(T) del Ge); CI.
+
+## 2026-10-27 (7) - CI-9: µp(N, T) del Ge entre 20 y 300 K
+
+- `dispositivos_ext.movilidad(..., temperatura=)`: huecos del Ge con las ecs. (3.52)–(3.55) y la tabla 3.2 de la tesis de Bradley (2020), θ = 2, entre 20 y 300 K; a 300 K es la ley que ya había. Otros materiales o portadores con T ≠ 300 K, y el Ge fuera de 20–300 K, fallan cerrado.
+- Oráculos: transcripción en mpmath (1e-40); forma frente a T^−2,33 de Morin 1954 (−32 % en µ(100)/µ(300), declarado); curvas de la fig. 3.8(b) de la propia tesis digitalizadas (−25 … +37 %, declarado). La figura no corresponde a la tabla impresa (pasa de µ_máx), y la tesis da dos µ_máx para electrones (3900/3500): los electrones no se implementan en T. 4/4 mutaciones detectadas. `GATE-CIRCUITS-LAB-CI9-45.md`; matriz regenerada (CI-DEV-04).
+- **No verificado**: datos experimentales tabulados de µp(N, T); ionización incompleta a baja T; suite completa y CI.
+
+## 2026-10-27 (6) - CI-9: lo que el gate CI9-43 dejó abierto
+
+- **Squegging con RE**: el desplazamiento del umbral por re/RE se contrasta con ngspice 42 en RE = 600 Ω (el dominio sube el umbral un 17 % sobre el de la fuente; el de ngspice cae a menos de un 2,5 % del dominio). Con RE = 400 Ω, el inicio de la silla del dominio queda un **~2,4 %** por encima del pliegue de ngspice. El primer «~6 %» salía del paso de VEE. Causa medida: la condición del pliegue amplifica ×6 un 0,36 % de pendiente en la amplitud efectiva (≈ 85 % amplitud del primer armónico, ≈ 15 % armónicos de vbe en la rectificación), límites de la función descriptiva. No se corrige.
+- **Barrido de la guarda tras la DFT**: 106/106 casos diseñables certificados (antes declaraban Chebyshev II n = 12 `gbw_ro`, n ≥ 7 completo y elíptico n ≥ 7 completo) y los 106 contra ngspice a ≤ 5,4e-9 (`tests/circuits_barrido_guarda_ngspice.py`).
+- `GATE-CIRCUITS-LAB-CI9-44.md`; pruebas nuevas `test_re_desplaza_el_umbral`, `test_re_400_silla_contra_ngspice` y `test_re_400_pliegue_estatico_contra_ngspice` (`external`).
+- **Bloqueado**: µp(N) del Ge fuera de 300 K (la red del entorno deniega las fuentes). **No verificado**: suite completa y CI.
+
+## 2026-10-27 (5) - Circuitos: los ocho «no verificado» en la vista CI-9
+
+- `application/ci9_lab.CALCULOS` gana `gbw_etapa` (CI-AN-13), `multipuerto` (CI-RF-16), `rf_ganancias` (CI-RF-18/19), `transformador_nucleo` (CI-PW-16), `red_termica` (CI-PW-19), `fotovoltaico` y `fv_dimensionado` (CI-PW-20) y `galgas` (CI-ME-08), en el botón «Dispositivos y analógico…».
+- Lector de complejos para la vista (`a+bj`, `módulo∠grados`); el paso a radianes se hace con el contexto de trabajo (con el de 28 cifras quedaba ~2,6·10⁻²⁸ en cos 90°).
+- RF y FV no traen un `Resultado` con sello: la vista comprueba por otro camino (G_T = G_P·M_in = G_A·M_out, \|Γ\| = 1 en el borde de cada círculo, potencia por columna, I = C + D, la ecuación implícita del FV sustituida) y **falla cerrada** cuando no puede (no pasividad solo en un menor de orden ≥ 2; ganancias sin definir).
+- Pruebas `test_circuits_ci9_lab_no_verificados_oraculos.py` con cmath, mpmath (findroot, 60 000 pulsos superpuestos), `Fraction` y búsqueda entera; 7/7 mutaciones detectadas. `GATE-CIRCUITS-LAB-MATRIZ-NO-VERIFICADOS-UI.md`; matriz regenerada (CI-AN-13).
+- **No verificado**: interacción humana con el diálogo; CI; CI-AN-13 en la vista solo frente al dominio.
+
 ## 2026-10-27 (4) - Circuitos: los ocho «no verificado» de la matriz trazable
 
 - **CI-AN-13** (`calc_dispositivos.calc_gbw_etapa`): GBW del EC con fH exacta de la función de dos polos del híbrido-π (incluye el cero +gm/Cμ); Miller y CTC se dan como aproximaciones con su error. Oráculo: KCL en sympy y −3 dB por findroot en mpmath.

@@ -275,8 +275,59 @@ MOVILIDAD = {
 }
 
 
-def movilidad(material: str, portador: str, n_cm3) -> tuple:
-    """``(µ cm²/V·s, modelo, fuente)`` a 300 K con el modelo de la tabla."""
+#: Dependencia en T del Ge (Bradley 2020, ecs. 3.52–3.55 y tabla 3.2):
+#: (µ_mín, µ_máx, N_ref cm⁻³, α, θ) e intervalo de validez de la tesis
+#: («from room temperature down to 20 K», §3.4.3). Electrones: la tabla da
+#: µ_máx = 3900 y el texto 3500; se toma la tabla porque la fig. 3.8(a) de la
+#: tesis vale 3945 a 298 K con 1,4·10¹⁴ cm⁻³ (con 3500 queda un 12–14 % por
+#: debajo cerca de 300 K) y coincide con el µ0 de Hilsum de la tabla de 300 K.
+GE_BRADLEY = {
+    "p": (Decimal("100"), Decimal("2100"), Decimal("4e17"), Decimal("0.55"), Decimal("2")),
+    "n": (Decimal("100"), Decimal("3900"), Decimal("3e17"), Decimal("0.55"), Decimal("1.65")),
+}
+GE_P_THETA = GE_BRADLEY["p"][4]
+GE_P_T_MIN, GE_P_T_MAX = Decimal(20), Decimal(300)
+#: Por debajo de esta T la ionización total no vale en el Ge dopado: en la
+#: fig. 3.1 de la misma tesis (digitalizada) la fracción ionizada es 0,97 a
+#: 150 K y 0,88 a 100 K (huecos, 2,4·10¹⁶ cm⁻³), 0,988 y 0,918 (electrones,
+#: 7,5·10¹⁵ cm⁻³), y ~0,3 a 30 K. N_sc del modelo es la concentración
+#: **ionizada**; por debajo, quien llama tiene que darla.
+GE_P_T_IONIZACION = Decimal(150)
+
+
+def _philips_ge(portador: str, n: Decimal, t: Decimal) -> Decimal:
+    """Philips (Klaassen) con los parámetros de Bradley para el Ge:
+    1/µ = 1/µ_L + 1/µ_A, µ_L = µ_máx·(T/300)^−θ,
+    µ_A = µ_N·(N_ref/N)^α + µ_c (mayoritario sin compensar, ionización total:
+    N_sc = N_sc,eff = n + p = N), µ_N = µ_máx²/(µ_máx − µ_mín)·(T/300)^(3α − 1,5),
+    µ_c = µ_máx·µ_mín/(µ_máx − µ_mín)·(300/T)^0,5."""
+    mn, mx, nref, a, theta = GE_BRADLEY[portador]
+    r = t / 300
+    mu_l = mx * (-theta * r.ln()).exp()
+    if n == 0:
+        return mu_l
+    mu_n = mx * mx / (mx - mn) * ((3 * a - Decimal("1.5")) * r.ln()).exp()
+    mu_c = mx * mn / (mx - mn) / decimal_sqrt(r)
+    mu_a = mu_n * (a * (nref / n).ln()).exp() + mu_c
+    return 1 / (1 / mu_l + 1 / mu_a)
+
+
+def _philips_ge_p(n: Decimal, t: Decimal) -> Decimal:
+    return _philips_ge("p", n, t)
+
+
+def movilidad(material: str, portador: str, n_cm3, temperatura=None, *,
+              ionizada: bool = False) -> tuple:
+    """``(µ cm²/V·s, modelo, fuente)``.
+
+    Sin `temperatura` es la µ(N) de 300 K de `MOVILIDAD`. Con `temperatura`
+    solo hay modelo para el Ge (Bradley 2020, 20–300 K, electrones y huecos),
+    y se usa ese modelo también a 300 K: para huecos coincide con la tabla;
+    para electrones no (la tabla es Hilsum; la diferencia se declara). En el
+    resto falla cerrado: los ajustes de la tabla son de 300 K.
+    `n_cm3` es la concentración de impurezas **ionizadas**. Por debajo de
+    `GE_P_T_IONIZACION` no se toma la total por ella: hay que pasar
+    `ionizada=True` (la congelación no se modela aquí)."""
     clave = (material, portador)
     if clave not in MOVILIDAD:
         raise EntradaInvalida(
@@ -286,6 +337,28 @@ def movilidad(material: str, portador: str, n_cm3) -> tuple:
     n = Decimal(n_cm3)
     if n < 0:
         raise EntradaInvalida("la concentración de impurezas no puede ser negativa")
+    if temperatura is not None:
+        t = Decimal(temperatura)
+        if material != "Ge":
+            if t == 300:
+                temperatura = None          # la ley de la tabla ya es la de 300 K
+            else:
+                raise EntradaInvalida(
+                    f"µ(N) de {material} ({portador}) solo a 300 K: el ajuste de la fuente "
+                    f"({fuente}) no tiene dependencia en T")
+    if temperatura is not None:
+        if not (GE_P_T_MIN <= t <= GE_P_T_MAX):
+            raise EntradaInvalida(
+                f"µ(N, T) del Ge solo entre {GE_P_T_MIN} y {GE_P_T_MAX} K "
+                f"(intervalo de la tesis de Bradley)")
+        if t < GE_P_T_IONIZACION and n > 0 and not ionizada:
+            raise EntradaInvalida(
+                f"por debajo de {GE_P_T_IONIZACION} K la ionización del Ge no es total: "
+                f"pasa la concentración ionizada (N_A⁻ o N_D⁺) e indica ionizada=True")
+        theta = GE_BRADLEY[portador][4]
+        with con_precision():
+            return (_philips_ge(portador, n, t), "philips",
+                    f"Bradley, tesis Newcastle (2020), ecs. 3.52–3.55 y tabla 3.2 (θ = {theta})")
     with con_precision():
         if modelo == "ct":
             mn, mx, nref, a = par
@@ -296,14 +369,23 @@ def movilidad(material: str, portador: str, n_cm3) -> tuple:
 
 
 def calc_resistencia_barra(dopaje: str, tipo: str, largo: str, ancho: str, espesor: str,
-                           material: str = "Si"):
-    """``ρ``, ``R`` y ``R□`` de una barra de dopaje uniforme (Si, Ge o GaAs)."""
+                           material: str = "Si", temperatura: str | None = None,
+                           ionizada: bool = False):
+    """``ρ``, ``R`` y ``R□`` de una barra de dopaje uniforme (Si, Ge o GaAs).
+
+    Con `temperatura` (solo Ge, 20–300 K): µ de Bradley para los dos
+    portadores y n_i(T) del modelo «práctica» con E_g de Varshni; `dopaje` es
+    la concentración ionizada (por debajo de 150 K hay que indicar
+    `ionizada=True`)."""
     calc = CALC["CI-CALC-resistencia-barra"]
     tp = tipo.strip().lower()
     if tp not in ("n", "p"):
         raise EntradaInvalida("tipo: n o p")
+    if temperatura is not None and material != "Ge":
+        raise EntradaInvalida("la barra con temperatura solo para Ge (µ de Bradley 2020)")
     if material != "Si":
-        return _resistencia_material(calc, dopaje, tp, largo, ancho, espesor, material)
+        return _resistencia_material(calc, dopaje, tp, largo, ancho, espesor, material,
+                                     temperatura, ionizada)
     N = _leer(dopaje, "concentracion", "dopaje")
     L, W, Th = (_leer(x, "longitud", n) for x, n in ((largo, "L"), (ancho, "W"), (espesor, "t")))
     if min(N, L, W, Th) <= 0:
@@ -348,10 +430,12 @@ def calc_resistencia_barra(dopaje: str, tipo: str, largo: str, ancho: str, espes
                 hipotesis=("Si a 300 K", "ionización total", "modelo de movilidad empírico"))
 
 
-def _resistencia_material(calc, dopaje, tp, largo, ancho, espesor, material):
+def _resistencia_material(calc, dopaje, tp, largo, ancho, espesor, material,
+                          temperatura=None, ionizada=False):
     """La barra de Ge o GaAs con la movilidad de `MOVILIDAD` (falla cerrado)."""
     from academic_core.domain.engineering.circuits.fisica_semiconductores import (
         MATERIALES,
+        _ni_de,
     )
     if material not in MATERIALES:
         raise EntradaInvalida(f"material desconocido {material!r}")
@@ -362,12 +446,18 @@ def _resistencia_material(calc, dopaje, tp, largo, ancho, espesor, material):
     mayor, menor = tp, ("p" if tp == "n" else "n")
     tr = Traza()
     with con_precision():
-        ni = MATERIALES[material].ni * Decimal("1e6")
+        if temperatura is None:
+            T = Decimal(300)
+            ni = MATERIALES[material].ni * Decimal("1e6")
+        else:
+            T = temperatura if isinstance(temperatura, Decimal) else _temperatura(temperatura, "T")
+            ni = _ni_de(MATERIALES[material], T, "practica", True)
         ext = N / 2 + decimal_sqrt(N * N / 4 + ni * ni)
         mino = ni * ni / ext
         n_cm3 = N / Decimal("1e6")
-        mu_M, _m1, f_M = movilidad(material, mayor, n_cm3)
-        mu_m, _m2, f_m = movilidad(material, menor, n_cm3)
+        t_mu = None if temperatura is None else T
+        mu_M, _m1, f_M = movilidad(material, mayor, n_cm3, t_mu, ionizada=ionizada)
+        mu_m, _m2, f_m = movilidad(material, menor, n_cm3, t_mu, ionizada=ionizada)
         mu_M, mu_m = mu_M * Decimal("1e-4"), mu_m * Decimal("1e-4")
         sigma_M = Q_C * ext * mu_M
         sigma_m = Q_C * mino * mu_m
@@ -377,7 +467,7 @@ def _resistencia_material(calc, dopaje, tp, largo, ancho, espesor, material):
         r_cuad = rho / Th
         cuadrados = L / W
         avisos = []
-        if f_m != f_M:
+        if f_m.split(" (θ")[0] != f_M.split(" (θ")[0]:      # Bradley e y h: misma fuente
             avisos.append(f"µ del minoritario de otra fuente ({f_m}): "
                           f"aporta {sigma_m / sigma} de σ")
         # Con µ del minoritario entre 0 y su valor: R en este intervalo.
@@ -401,8 +491,11 @@ def _resistencia_material(calc, dopaje, tp, largo, ancho, espesor, material):
                  "modelo_movilidad": f"{f_M}", "avisos": tuple(avisos)},
                 f"{material}, N={dopaje} ({tp}), L={largo}, W={ancho}, t={espesor}",
                 tr, ok, det, "Ω",
-                hipotesis=(f"{material} a 300 K", "ionización total",
-                           "modelo de movilidad empírico (fuente en la traza)"))
+                hipotesis=((f"{material} a 300 K", "ionización total")
+                           if temperatura is None else
+                           (f"{material} a {T} K", "dopaje = concentración ionizada",
+                            "n_i(T) «práctica» con E_g de Varshni")) +
+                          ("modelo de movilidad empírico (fuente en la traza)",))
 
 
 # ---------------------------------------------------------------------------
@@ -1156,7 +1249,7 @@ def calc_linealizacion(modelo: str, iq: str | None = None, n: str = "1", vt: str
 
 __all__ = [
     "calc_union_pn", "calc_temperatura_intrinseca", "calc_resistencia_barra", "calc_is_diodo",
-    "MOVILIDAD", "movilidad",
+    "MOVILIDAD", "movilidad", "GE_BRADLEY", "GE_P_THETA", "GE_P_T_MIN", "GE_P_T_MAX", "GE_P_T_IONIZACION",
     "calc_capacidad_difusion", "calc_zener_peor_caso", "calc_led_serie", "calc_umbral_mos",
     "calc_mos_q_rs", "calc_mos_ron", "calc_mos_gmb", "calc_mos_diseno", "calc_linealizacion",
 ]

@@ -1668,7 +1668,9 @@ class EngineeringPanel(QWidget):
             self, "Dispositivos y analógico",
             [("clave", "Cálculo", opciones, "combo")],
             context="Semiconductores y unión PN, op-amp ideal y real, ruido, "
-                    "conversión A/D, LDO, efecto de carga y el generador (CI-9).",
+                    "conversión A/D, LDO, efecto de carga, el generador (CI-9), "
+                    "GBW, matriz S, estabilidad y ganancias de RF, transformador, "
+                    "red térmica, fotovoltaica y galgas.",
             primary="Siguiente")
         if elegido is None:
             return

@@ -12,7 +12,8 @@ ngspice:
   por `mpmath.findroot` con `besseli`, y `det(s·M − A)/det(M)`.
 - **forma cerrada** del umbral sin `CB`: `CE_crít = 1/(α·σ'·x·(g·I1/I0 + g'))`.
 - **falla cerrado**: con `CE` que no desacopla el emisor o con polos
-  rápidos, `estable` es `None`; el Hartley no se acepta.
+  rápidos, `estable` es `None`; el cristal no se acepta, ni CB en el Hartley
+  (su squegging está en `test_circuits_ci9_squegging_hartley.py`).
 
 Los contrastes con el BJT real están en `test_circuits_ci9_cierre_squegging_ngspice.py`.
 """
@@ -30,6 +31,7 @@ from academic_core.domain.engineering.circuits.contrato import (
 )
 from academic_core.domain.engineering.circuits.osciladores import (
     disena_colpitts,
+    disena_cristal,
     disena_hartley,
 )
 
@@ -194,11 +196,14 @@ def test_falla_cerrado_si_el_emisor_no_esta_a_masa_de_senal():
     assert not [v for v in e.verificacion if "masa de señal" in v[0]][0][1]
 
 
-def test_solo_colpitts():
+def test_colpitts_o_hartley_sin_cb():
     with con_precision():
         osc = disena_hartley("10e-6", "10e-6", "1e-9")
         with pytest.raises(EntradaInvalida):
-            R.estabilidad_amplitud(osc, RC, "3e-4", "1e-7", temperatura=_T)
+            R.estabilidad_amplitud(osc, RC, "3e-4", "1e-7", cb="1e-6", temperatura=_T)
+        cristal = disena_cristal("10e-3", "25e-15", "5e-12", "20")
+        with pytest.raises(EntradaInvalida):
+            R.estabilidad_amplitud(cristal, RC, "3e-4", "1e-7", temperatura=_T)
 
 
 def test_routh_detecta_inestables_y_pivote_nulo():

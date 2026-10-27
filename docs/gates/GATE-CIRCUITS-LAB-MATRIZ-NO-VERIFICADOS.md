@@ -83,6 +83,7 @@ que no está instalado aquí. No se ha corrido la suite completa del repositorio
 
 - La **UI**: las calculadoras nuevas están en el catálogo `CALC` y no en la
   vista CI-9 (`application/ci9_lab.CALCULOS`).
+  *(Cerrado después en `GATE-CIRCUITS-LAB-MATRIZ-NO-VERIFICADOS-UI.md`.)*
 - **CI**: no se ha ejecutado.
 - Los muestreos son sembrados y finitos; los contrastes con numpy se hacen
   en doble precisión (~1e-10).
