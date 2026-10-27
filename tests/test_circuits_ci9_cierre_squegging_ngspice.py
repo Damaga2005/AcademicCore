@@ -13,6 +13,8 @@ reducido) y transitorio completo. Se mide la amplitud de `v(b)` ciclo a ciclo.
    `CE_crít` ≈ 0,475 µF. ngspice: con 0,4 µF la amplitud se asienta en la
    del dominio; con 0,6 µF la oscilación muere y renace a ráfagas (el umbral
    de ngspice queda dentro de ±25 % del del dominio).
+3. **RE**: con RE = 600 Ω el término re/RE desplaza el umbral un ~17 % y
+   ngspice lo sigue (`test_re_desplaza_el_umbral`).
 """
 
 from __future__ import annotations
@@ -159,6 +161,33 @@ def test_umbral_con_re_en_paralelo_con_ce():
     v_base = _amplitud_dominio(i, rb)
     assert _converge(a, v_base), a[-5:]
     _p, a = _amplitudes(None, 1.33 * crit, cb, rb, 9000, re=re, vee=vee)
+    assert _rafagas(a, v_base), (a.min(), a.max())
+
+
+def test_re_desplaza_el_umbral():
+    # El punto de RE = 2 kΩ no contrasta el término re/RE (desplaza ~1 %).
+    # Con RE = 600 Ω e I ≈ 0,51 mA (VEE = −0,83 V) el dominio con RE sube el
+    # umbral un ~17 % sobre el de la fuente. En ngspice (exploración del gate
+    # MATRIZ-NO-VERIFICADOS-UI) el umbral cae entre 0,975 y 1,00 veces el del
+    # dominio con RE; aquí se fija con margen: 0,95 × converge (donde el modelo
+    # con fuente ya predice squegging) y 1,05 × da ráfagas.
+    re, vee, cb, rb = 600, -0.83, 100e-9, 1000
+    _p, _a, i_media = _amplitudes(None, 3e-7, cb, rb, 9000, re=re, vee=vee, corriente=True)
+    i = repr(i_media)
+    crit_re = float(_dominio(i, "1e-7", str(cb), str(rb), re=str(re)).ce_critica)
+    crit_fuente = float(_dominio(i, "1e-7", str(cb), str(rb)).ce_critica)
+    print(f"I media {i_media:.6g} A; CE_crít con RE {crit_re:.5g}, con fuente {crit_fuente:.5g}")
+    assert crit_re / crit_fuente > 1.15
+    ce = 0.95 * crit_re
+    assert _dominio(i, str(ce), str(cb), str(rb), re=str(re)).estable is True
+    assert _dominio(i, str(ce), str(cb), str(rb)).estable is False
+    v_base = _amplitud_dominio(i, rb)
+    _p, a = _amplitudes(None, ce, cb, rb, 20000, re=re, vee=vee)
+    w = len(a) // 10
+    tramos = [np.ptp(a[k * w:(k + 1) * w]) for k in range(4, 10)]
+    assert all(b < 0.9 * c for c, b in zip(tramos, tramos[1:])), tramos
+    assert abs(a[-w:].mean() / v_base - 1) < 0.02, (a[-w:].mean(), v_base)
+    _p, a = _amplitudes(None, 1.05 * crit_re, cb, rb, 20000, re=re, vee=vee)
     assert _rafagas(a, v_base), (a.min(), a.max())
 
 
