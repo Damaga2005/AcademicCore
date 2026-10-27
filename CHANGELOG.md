@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-10-27 (9) - CI-9: µn(N, T) del Ge y la barra de Ge con temperatura
+
+- Electrones del Ge en T con la tabla 3.2 de Bradley (µ_máx 3900, θ 1,65). Se elige 3900 sobre el 3500 del texto porque la fig. 3.8(a) de la tesis da 3945 a 298 K con 1,4·10¹⁴ (con 3500, −12…−14 %). Con `temperatura` se usa Bradley también a 300 K; para electrones queda −3,6…−8,8 % frente a Hilsum (declarado).
+- `calc_resistencia_barra(..., temperatura=, ionizada=)` para Ge (20–300 K): µ de Bradley en los dos portadores y n_i(T) con Varshni. Contraste con mpmath a 1e-15; 3/3 mutaciones detectadas. `GATE-CIRCUITS-LAB-CI9-47.md` §1; matriz (CI-DEV-04).
+- **No verificado**: resistividades medidas frente a T; dispersión a baja T de decenas de %.
+
 ## 2026-10-27 (8) - CI-9: causa del 0,2 % de amplitud del Colpitts y la ionización del Ge p
 
 - **Amplitud ~0,2 % baja frente a ngspice**: efecto Groszkowski. Los armónicos de vbe (h2 ≈ 1 %) dan a la fundamental de ic una componente en cuadratura (B/G 1,4–2,1 %) que baja la frecuencia; fuera del cruce lineal la red pide menos G en fase. Con la G compleja medida, la red lineal (escrita sin el dominio) reproduce la frecuencia de ngspice a 10⁻⁶ con k = 1. Descartados: armónicos en la G en fase (0,009 %), CB en serie con L, el emisor no ideal (+0,014 %). No se corrige (haría falta balance armónico). Prueba `external` `test_causa_del_desfase_de_amplitud_groszkowski`.

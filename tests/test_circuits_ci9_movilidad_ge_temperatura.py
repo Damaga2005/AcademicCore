@@ -55,12 +55,14 @@ def test_transcripcion_frente_a_mpmath(n, t):
 
 @pytest.mark.parametrize("n", ["0", "1e13", "1e16", "4e17", "1e21"])
 def test_a_300_k_es_la_ley_de_300_k(n):
-    assert dx.movilidad("Ge", "p", n, "300")[0] == dx.movilidad("Ge", "p", n)[0]
-    assert dx.movilidad("Ge", "p", n, 300)[1] == "ct"
+    # con temperatura se usa Philips también a 300 K; para huecos es la ley de la tabla
+    a, modelo, _f = dx.movilidad("Ge", "p", n, "300")
+    assert modelo == "philips"
+    assert abs(a / dx.movilidad("Ge", "p", n)[0] - 1) < Decimal("1e-40")
 
 
 @pytest.mark.parametrize("material, portador, t", [
-    ("Ge", "p", "19.99"), ("Ge", "p", "300.01"), ("Ge", "p", "4"), ("Ge", "n", "77"),
+    ("Ge", "p", "19.99"), ("Ge", "p", "300.01"), ("Ge", "p", "4"), ("Ge", "n", "301"),
     ("Si", "p", "77"), ("GaAs", "n", "200"),
 ])
 def test_falla_cerrado_fuera_del_modelo(material, portador, t):
@@ -146,3 +148,105 @@ def test_la_vista_ci9_de_la_movilidad():
     # Si a 300 K resuelve pero sin segundo camino: la comprobación sale «no»
     si = calcula("movilidad", {**defectos, "material": "Si", "t": ""})
     assert si.estado == "SOLVED" and not si.ok
+
+
+
+# -- electrones del Ge (tabla 3.2: µ_máx 3900, θ 1,65, N_ref 3·10¹⁷) ---------
+
+def _bradley_n(n, t):
+    mx, mn, theta, a, nref = mp.mpf(3900), mp.mpf(100), mp.mpf("1.65"), mp.mpf("0.55"), mp.mpf("3e17")
+    mu_l = mx * (t / 300) ** (-theta)
+    if n == 0:
+        return mu_l
+    mu_n = mx ** 2 / (mx - mn) * (t / 300) ** (3 * a - mp.mpf("1.5"))
+    mu_c = mx * mn / (mx - mn) * (300 / t) ** mp.mpf("0.5")
+    return 1 / (1 / mu_l + 1 / (mu_n * (nref / n) ** a + mu_c))
+
+
+@pytest.mark.parametrize("t", ["20", "77", "150", "300"])
+@pytest.mark.parametrize("n", ["0", "1.4e14", "7.5e15", "5e16", "1e19"])
+def test_electrones_transcripcion(n, t):
+    mp.mp.dps = 60
+    mu, modelo, fuente = dx.movilidad("Ge", "n", n, t, ionizada=True)
+    assert modelo == "philips" and "1.65" in fuente
+    assert abs(mu / Decimal(mp.nstr(_bradley_n(mp.mpf(n), mp.mpf(t)), 55)) - 1) < Decimal("1e-40")
+
+
+def test_electrones_a_300_k_frente_a_hilsum():
+    # Dos leyes publicadas de 300 K: Bradley (CT) y Hilsum (la de la tabla).
+    # Iguales en N = 0 (3900); con dopaje Bradley queda por debajo: −3,6 % (1e15),
+    # −8,8 % (1e16), −7,3 % (1e17). Declarado.
+    assert dx.movilidad("Ge", "n", "0", "300")[0] == dx.movilidad("Ge", "n", "0")[0] == 3900
+    for n, lo, hi in (("1e15", -0.045, -0.025), ("1e16", -0.10, -0.075), ("1e17", -0.085, -0.06)):
+        d = float(dx.movilidad("Ge", "n", n, "300")[0] / dx.movilidad("Ge", "n", n)[0]) - 1
+        assert lo < d < hi, (n, d)
+
+
+def test_electrones_frente_a_morin():
+    # Morin 1954: T^−1,66 en 100–300 K (vía arXiv:1908.08246); θ = 1,65
+    mu100 = dx.movilidad("Ge", "n", "1e13", "100", ionizada=True)[0]
+    mu300 = dx.movilidad("Ge", "n", "1e13", "300")[0]
+    exponente = float((mu100 / mu300).ln()) / float(Decimal(3).ln())
+    assert abs(exponente - 1.66) < 0.03, exponente
+
+
+# Curvas de la fig. 3.8(a) de la tesis (electrones), digitalizadas como las de huecos.
+_FIGURA_N = {
+    "1.4e14": [(20, 154170), (50, 46774), (100, 18030), (200, 6855), (298, 3945)],
+    "1.7e15": [(20, 74131), (50, 36983), (100, 16596), (200, 6699), (298, 3873)],
+    "7.5e15": [(20, 24547), (50, 20512), (100, 12823), (200, 6109), (290, 3837)],
+    "5.0e16": [(20, 4169), (50, 5012), (100, 4920), (200, 3750), (298, 2754)],
+}
+
+
+def test_electrones_dispersion_frente_a_la_figura_y_eleccion_de_3900():
+    errores = [float(dx.movilidad("Ge", "n", n, t, ionizada=True)[0]) / mu - 1
+               for n, pts in _FIGURA_N.items() for t, mu in pts]
+    assert max(errores) < 0.80 and min(errores) > -0.50, (min(errores), max(errores))
+    # cerca de 300 K y poco dopado la figura es la de µ_máx = 3900, no 3500
+    cerca = [float(dx.movilidad("Ge", "n", n, t)[0]) / mu - 1
+             for n in ("1.4e14", "1.7e15") for t, mu in _FIGURA_N[n] if t == 298]
+    assert all(abs(e) < 0.05 for e in cerca), cerca
+
+
+# -- la barra de Ge con temperatura -------------------------------------------
+
+def _ni_ge(t):
+    """n_i(T) del Ge escrita aquí: n_i(300)·(T/300)^1,5·exp[−E_g(T)/2kT + E_g(300)/2k·300],
+    E_g de Varshni (0,7437 eV, 4,774e-4 eV/K, 235 K), n_i(300) = 2,4e13 cm⁻³ (Sze)."""
+    k, q = mp.mpf("1.380649e-23"), mp.mpf("1.602176634e-19")
+
+    def eg(tt):
+        return mp.mpf("0.7437") - mp.mpf("4.774e-4") * tt ** 2 / (tt + 235)
+    return mp.mpf("2.4e13") * (t / 300) ** mp.mpf("1.5") * mp.e ** (
+        -eg(t) * q / (2 * k * t) + eg(mp.mpf(300)) * q / (2 * k * 300))
+
+
+@pytest.mark.parametrize("tipo", ["p", "n"])
+@pytest.mark.parametrize("t, ionizada", [("300", False), ("200", False), ("77", True), ("20", True)])
+def test_barra_ge_con_temperatura_frente_a_mpmath(tipo, t, ionizada):
+    mp.mp.dps = 50
+    r = dx.calc_resistencia_barra("1e16 cm-3", tipo, "100 um", "10 um", "1 um", material="Ge",
+                                  temperatura=f"{t} K", ionizada=ionizada)
+    assert r.sello.ok, r.sello.detalle
+    assert not r.valor["avisos"]                  # e y h de la misma fuente
+    tt, n_ = mp.mpf(t), mp.mpf("1e16")
+    ni = _ni_ge(tt)
+    mayor = n_ / 2 + mp.sqrt(n_ ** 2 / 4 + ni ** 2)
+    menor = ni ** 2 / mayor
+    mu_h, mu_e = _bradley(n_, tt), _bradley_n(n_, tt)
+    p, n = (mayor, menor) if tipo == "p" else (menor, mayor)
+    sigma = mp.mpf("1.602176634e-19") * (p * mu_h + n * mu_e) * 100      # S/m (cm → m)
+    ref = (1 / sigma) * mp.mpf("100e-6") / (mp.mpf("10e-6") * mp.mpf("1e-6"))
+    assert abs(r.valor["R"] / Decimal(mp.nstr(ref, 40)) - 1) < Decimal("1e-15")
+
+
+def test_barra_ge_con_temperatura_falla_cerrado():
+    for kw in ({"temperatura": "77 K"},                         # sin ionizada
+               {"temperatura": "400 K"}, {"temperatura": "10 K", "ionizada": True}):
+        with pytest.raises(EntradaInvalida):
+            dx.calc_resistencia_barra("1e16 cm-3", "p", "100 um", "10 um", "1 um",
+                                      material="Ge", **kw)
+    with pytest.raises(EntradaInvalida):
+        dx.calc_resistencia_barra("1e16 cm-3", "p", "100 um", "10 um", "1 um",
+                                  material="Si", temperatura="200 K")
