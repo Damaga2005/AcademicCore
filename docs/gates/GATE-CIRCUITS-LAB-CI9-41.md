@@ -35,8 +35,8 @@ completo (+ segundo polo y CMRR).
 
 «Declara» = la función de red de la cascada supera el grado 32 de
 Durand-Kerner: no hay excursión real certificada y se da la muestreada con
-el motivo (falla cerrado, no se inventa). Es una medición puntual (script en
-el gate; ~2 h de cómputo), no una prueba de la suite.
+el motivo (falla cerrado, no se inventa). Es una medición puntual (`tests/circuits_barrido_guarda.py`, ~2 h de
+cómputo), no una prueba de la suite.
 
 ## 3. Oráculos de las 33 fichas CI-AN sin ejemplo
 
