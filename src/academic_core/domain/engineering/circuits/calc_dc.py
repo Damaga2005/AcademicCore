@@ -591,7 +591,106 @@ def calc_divisor_diseno(vin: str, vout: str, serie: str = "E12"):
                 else "DIFIERE", "V")
 
 
+# ---------------------------------------------------------------------------
+# CI-ME-08: puente con galgas — 1/4, 1/2, completo; no linealidad e hilos
+# ---------------------------------------------------------------------------
+
+registra(Calculadora(
+    "CI-CALC-puente-galgas", "dc", "Puente de galgas extensométricas",
+    (("Vs", "V"), ("R", "ohm"), ("GF", "1"), ("deformacion", "1"),
+     ("configuracion", "1/4|1/2|completo"), ("hilos", "2|3"),
+     ("Rhilo", "ohm")),
+    ("Vo", "Vo_lineal", "no_linealidad", "sensibilidad", "deformacion_aparente"),
+    "Vo = V_A − V_B; galga abajo en la rama A; ΔR/R = GF·ε; 1/2 puente con "
+    "galgas opuestas (±ε) en ramas adyacentes; completo con ±ε en las dos ramas",
+    "galgas iguales y lineales en ε; medida en alta impedancia; hilos solo "
+    "en 1/4 de puente",
+    "MNA de producción con las resistencias de cada brazo (hilos incluidos)",
+    "SM"))
+
+
+def calc_puente_galgas(vs: str, r: str, gf: str, deformacion: str,
+                       configuracion: str = "1/4", hilos: int = 0,
+                       r_hilo: str = "0 ohm"):
+    """Salida exacta, aproximación lineal, error de no linealidad,
+    sensibilidad dVo/dε y deformación aparente por los hilos.
+
+    x = GF·ε. 1/4: Vo = (Vs/4)·x/(1 + x/2); 1/2: Vo = Vs·x/2; completo:
+    Vo = Vs·x. Hilos (1/4): a 2 hilos la galga ve R(1+x) + 2·Rh; a 3 hilos,
+    R(1+x) + Rh en su brazo y R + Rh en el adyacente (el tercer hilo va a
+    la medida y no lleva corriente)."""
+    calc = CALC["CI-CALC-puente-galgas"]
+    Vs = Fraction(_base(_mag(vs, "V", "Vs")))
+    R = Fraction(_base(_mag(r, "ohm", "R")))
+    GF = Fraction(_base(_mag(gf, "1", "GF")))
+    eps = Fraction(_base(_mag(deformacion, "1", "ε")))
+    Rh = Fraction(_base(_mag(r_hilo, "ohm", "Rhilo")))
+    from academic_core.domain.engineering.circuits.contrato import EntradaInvalida
+    if configuracion not in ("1/4", "1/2", "completo"):
+        raise EntradaInvalida("configuración: «1/4», «1/2» o «completo»")
+    if R <= 0 or GF <= 0 or Rh < 0:
+        raise EntradaInvalida("R y GF positivos; Rhilo ≥ 0")
+    if hilos not in (0, 2, 3):
+        raise EntradaInvalida("hilos: 0 (ideal), 2 o 3")
+    if hilos and configuracion != "1/4":
+        raise EntradaInvalida("los hilos se modelan solo en 1/4 de puente")
+    if hilos == 0 and Rh:
+        raise EntradaInvalida("Rhilo sin hilos: indica hilos=2 o 3")
+
+    def brazos(e):
+        x = GF * e
+        if configuracion == "1/4":
+            r1, r2 = R, R * (1 + x)
+            if hilos == 2:
+                r2 += 2 * Rh
+            elif hilos == 3:
+                r1, r2 = R + Rh, r2 + Rh
+            return r1, r2, R, R
+        if configuracion == "1/2":
+            return R * (1 - x), R * (1 + x), R, R
+        return R * (1 - x), R * (1 + x), R * (1 + x), R * (1 - x)
+
+    def salida(e):
+        r1, r2, r3, r4 = brazos(e)
+        if min(r1, r2, r3, r4) <= 0:
+            raise EntradaInvalida("|GF·ε| < 1: un brazo saldría ≤ 0")
+        return Vs * r2 / (r1 + r2) - Vs * r4 / (r3 + r4)
+
+    x = GF * eps
+    vo = salida(eps)
+    v0 = salida(Fraction(0))  # offset de los hilos (0 en el puente ideal)
+    factor = {"1/4": Fraction(1, 4), "1/2": Fraction(1, 2), "completo": Fraction(1)}[configuracion]
+    vo_lin = Vs * factor * x
+    # la no linealidad se mide sobre la salida incremental, sin el offset
+    no_lin = (vo_lin - (vo - v0)) / vo_lin if vo_lin else Fraction(0)
+    # dVo/dε exacta: en 1/4 solo r2 depende de ε (dr2/dε = R·GF)
+    if configuracion == "1/4":
+        r1, r2, _r3, _r4 = brazos(eps)
+        sens = Vs * r1 * R * GF / (r1 + r2) ** 2
+    else:
+        sens = Vs * factor * GF
+    out = {"Vo": vo, "Vo_lineal": vo_lin, "no_linealidad": no_lin,
+           "sensibilidad": sens}
+    if hilos:
+        out["Vo_sin_deformacion"] = v0
+        out["deformacion_aparente"] = v0 / (Vs * factor * GF)
+    t = Traza()
+    t.anade("galgas", f"puente {configuracion}: Vo = V_A − V_B",
+            despues=f"Vo = {float(vo):.9g} V (lineal {float(vo_lin):.9g} V, "
+                    f"no linealidad {float(no_lin):.4%})",
+            motivo="cada rama es un divisor; la galga cambia solo su brazo")
+    if hilos:
+        t.anade("galgas", f"{hilos} hilos de {float(Rh):.6g} Ω",
+                despues=f"con ε = 0, Vo = {float(out['Vo_sin_deformacion']):.6g} V "
+                        f"(ε aparente {float(out['deformacion_aparente']):.6g})",
+                motivo="a 3 hilos un hilo cae en cada brazo de la rama y se compensa")
+    ok, det = _puente_por_mna(list(brazos(eps)), Vs)
+    return _res(calc, "Vo = Vs·R2/(R1+R2) − Vs·R4/(R3+R4)", out,
+                f"Vs={vs}, R={r}, GF={gf}, ε={deformacion}, {configuracion}",
+                t, ok, det, "V", ("galgas lineales: ΔR/R = GF·ε",))
+
+
 __all__ = ["CALC", "busca", "calc_ohm_potencia", "calc_serie_e",
            "calc_serie_paralelo", "calc_divisor", "calc_divisor_diseno",
            "calc_delta_y", "calc_wheatstone", "calc_thevenin_carga",
-           "calc_millman"]
+           "calc_millman", "calc_puente_galgas"]

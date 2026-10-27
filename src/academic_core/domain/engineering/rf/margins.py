@@ -1,5 +1,7 @@
 """F8-P3 RF margins (NEW): VSWR, Return Loss, Insertion Loss, Mismatch
-Loss, Transducer Gain (GT), Rollett K/mu stability.
+Loss, Transducer Gain (GT), Rollett K/mu stability; CI-RF-18/19 add the
+stability circles, the available (GA) and operating power (GP) gains,
+the unilateral transducer gain (GTU) and the unilateral figure of merit.
 
 Every formula matches gate §6/§19; domains are explicit, singular
 edges return typed statuses (never ``Infinity``/``NaN``). dB values
@@ -114,8 +116,8 @@ def transducer_gain(
     s: SParametersLike, gamma_source: DecimalComplex, gamma_load: DecimalComplex, ctx=None
 ) -> ScalarMargin:
     """GT = |S21|^2*(1-|Gs|^2)*(1-|GL|^2) / (|1-Gs*Gin|^2*|1-S22*GL|^2),
-    Gin the loaded input reflection (gate §6). Available/max-stable/
-    unilateral gains are OUT (future, gate §30)."""
+    Gin the loaded input reflection (gate §6). GA, GP and GTU live in
+    ``available_gain``/``power_gain``/``unilateral_gain`` (CI-RF-19)."""
     c = ctx or make_context()
     denom22 = DecimalComplex.one() - s.s22 * gamma_load
     if denom22.is_zero_exact():
@@ -169,3 +171,163 @@ def rollett_stability(s: SParametersLike, ctx=None) -> StabilityFactors:
         raise ControlError(ControlStatus.SINGULAR, "mu singular: zero denominator")
     mu = c.divide(c.subtract(Decimal(1), s.s11.squared_modulus()), mu_denom)
     return StabilityFactors(delta=delta, k=k, mu=mu)
+
+
+def output_reflection_loaded(s: SParametersLike, gamma_source: DecimalComplex, ctx=None) -> DecimalComplex:
+    """Gamma_out = S22 + S12*S21*Gamma_s / (1 - S11*Gamma_s)."""
+    _require_complex(gamma_source, "Gamma_s")
+    denom = DecimalComplex.one() - s.s11 * gamma_source
+    if denom.is_zero_exact():
+        raise ControlError(ControlStatus.SINGULAR, "Gamma_out singular (1 - S11*GammaS == 0)")
+    return s.s22 + (s.s12 * s.s21 * gamma_source) / denom
+
+
+def available_gain(s: SParametersLike, gamma_source: DecimalComplex, ctx=None) -> ScalarMargin:
+    """GA = |S21|^2*(1-|Gs|^2) / (|1-S11*Gs|^2*(1-|Gout|^2)) (CI-RF-19).
+
+    The available output power only exists while the output port is
+    passive (|Gout| < 1); otherwise UNSUPPORTED. GA = GT at GL = Gout*."""
+    c = ctx or make_context()
+    _require_complex(gamma_source, "Gamma_s")
+    denom11 = DecimalComplex.one() - s.s11 * gamma_source
+    if denom11.is_zero_exact():
+        return ScalarMargin("UNSUPPORTED", None, "GA singular (1 - S11*GammaS == 0)")
+    gamma_out = output_reflection_loaded(s, gamma_source, c)
+    one_minus_out = c.subtract(Decimal(1), gamma_out.squared_modulus())
+    if one_minus_out <= 0:
+        return ScalarMargin("UNSUPPORTED", None, "GA undefined: |Gamma_out| >= 1 (active output port)")
+    num = c.multiply(s.s21.squared_modulus(), c.subtract(Decimal(1), gamma_source.squared_modulus()))
+    return ScalarMargin("FINITE", c.divide(num, c.multiply(denom11.squared_modulus(), one_minus_out)))
+
+
+def power_gain(s: SParametersLike, gamma_load: DecimalComplex, ctx=None) -> ScalarMargin:
+    """GP = |S21|^2*(1-|GL|^2) / (|1-S22*GL|^2*(1-|Gin|^2)) (CI-RF-19).
+
+    Needs a passive input port (|Gin| < 1); otherwise UNSUPPORTED.
+    GP = GT at Gs = Gin*."""
+    c = ctx or make_context()
+    _require_complex(gamma_load, "Gamma_L")
+    denom22 = DecimalComplex.one() - s.s22 * gamma_load
+    if denom22.is_zero_exact():
+        return ScalarMargin("UNSUPPORTED", None, "GP singular (1 - S22*GammaL == 0)")
+    gamma_in = input_reflection_loaded(s, gamma_load, c)
+    one_minus_in = c.subtract(Decimal(1), gamma_in.squared_modulus())
+    if one_minus_in <= 0:
+        return ScalarMargin("UNSUPPORTED", None, "GP undefined: |Gamma_in| >= 1 (active input port)")
+    num = c.multiply(s.s21.squared_modulus(), c.subtract(Decimal(1), gamma_load.squared_modulus()))
+    return ScalarMargin("FINITE", c.divide(num, c.multiply(denom22.squared_modulus(), one_minus_in)))
+
+
+@dataclass(frozen=True)
+class UnilateralGain:
+    """GTU = Gs*G0*GL (S12 assumed 0), each factor kept apart."""
+
+    g_source: Decimal
+    g_device: Decimal
+    g_load: Decimal
+    gtu: Decimal
+
+
+def unilateral_gain(
+    s: SParametersLike, gamma_source: DecimalComplex, gamma_load: DecimalComplex, ctx=None
+) -> UnilateralGain:
+    """Gs = (1-|Gs|^2)/|1-S11*Gs|^2, G0 = |S21|^2,
+    GL = (1-|GL|^2)/|1-S22*GL|^2 and GTU = Gs*G0*GL (CI-RF-19).
+
+    S12 is ignored by definition; ``unilateral_figure_of_merit`` bounds
+    the error that makes against GT."""
+    c = ctx or make_context()
+    _require_complex(gamma_source, "Gamma_s")
+    _require_complex(gamma_load, "Gamma_L")
+    d_s = DecimalComplex.one() - s.s11 * gamma_source
+    d_l = DecimalComplex.one() - s.s22 * gamma_load
+    if d_s.is_zero_exact() or d_l.is_zero_exact():
+        raise ControlError(ControlStatus.SINGULAR, "GTU singular (1 - S11*Gs or 1 - S22*GL == 0)")
+    g_s = c.divide(c.subtract(Decimal(1), gamma_source.squared_modulus()), d_s.squared_modulus())
+    g_0 = s.s21.squared_modulus()
+    g_l = c.divide(c.subtract(Decimal(1), gamma_load.squared_modulus()), d_l.squared_modulus())
+    return UnilateralGain(g_s, g_0, g_l, c.multiply(c.multiply(g_s, g_0), g_l))
+
+
+@dataclass(frozen=True)
+class UnilateralFigure:
+    """U and the bounds 1/(1+U)^2 < GT/GTU < 1/(1-U)^2 (upper only if U < 1)."""
+
+    u: Decimal
+    lower: Decimal
+    upper: Decimal | None
+    reason: str = ""
+
+
+def unilateral_figure_of_merit(s: SParametersLike, ctx=None) -> UnilateralFigure:
+    """U = |S12*S21*S11*S22| / ((1-|S11|^2)*(1-|S22|^2)), valid for
+    |S11| < 1 and |S22| < 1 (the bound is stated for the conjugately
+    matched unilateral design; outside that domain INVALID)."""
+    c = ctx or make_context()
+    a = c.subtract(Decimal(1), s.s11.squared_modulus())
+    b = c.subtract(Decimal(1), s.s22.squared_modulus())
+    if a <= 0 or b <= 0:
+        raise ControlError(ControlStatus.INVALID, "U needs |S11| < 1 and |S22| < 1")
+    u = c.divide((s.s12 * s.s21 * s.s11 * s.s22).modulus(), c.multiply(a, b))
+    one_plus = c.add(Decimal(1), u)
+    lower = c.divide(Decimal(1), c.multiply(one_plus, one_plus))
+    if u >= 1:
+        return UnilateralFigure(u, lower, None, "U >= 1: no upper bound")
+    one_minus = c.subtract(Decimal(1), u)
+    return UnilateralFigure(u, lower, c.divide(Decimal(1), c.multiply(one_minus, one_minus)))
+
+
+@dataclass(frozen=True)
+class StabilityCircle:
+    """|Gamma_in| = 1 (plane "load") or |Gamma_out| = 1 (plane "source").
+
+    ``stable_inside`` is True when the stable region is the disc,
+    False when it is the outside, None when undecidable (the reference
+    reflection |S11| or |S22| is exactly 1). status "LINE" marks the
+    degenerate |S_kk|^2 == |Delta|^2 case (the circle becomes a line;
+    centre and radius are None)."""
+
+    plane: str
+    status: str  # "CIRCLE" | "LINE"
+    center: DecimalComplex | None
+    radius: Decimal | None
+    stable_inside: bool | None
+    reason: str = ""
+
+
+def _circle(plane: str, s_kk: DecimalComplex, s_other: DecimalComplex, delta: DecimalComplex,
+            s12s21_mag: Decimal, c) -> StabilityCircle:
+    den = c.subtract(s_kk.squared_modulus(), delta.squared_modulus())
+    if den == 0:
+        return StabilityCircle(plane, "LINE", None, None, None,
+                               "|S_kk|^2 == |Delta|^2: the stability boundary is a straight line")
+    center = (s_kk - delta * s_other.conjugate()).conjugate() / DecimalComplex(den, Decimal(0))
+    radius = c.divide(s12s21_mag, den.copy_abs())  # copy_abs: no 28-digit rounding
+    # The origin of this plane maps to |Gamma| = |S_other|: stable iff < 1.
+    ref = s_other.modulus()
+    if ref == 1:
+        return StabilityCircle(plane, "CIRCLE", center, radius, None,
+                               "|S_other| == 1: the origin lies on the boundary, side undecided")
+    origin_inside = center.modulus() < radius
+    return StabilityCircle(plane, "CIRCLE", center, radius, origin_inside == (ref < 1))
+
+
+def stability_circles(s: SParametersLike, ctx=None) -> tuple[StabilityCircle, StabilityCircle]:
+    """Load and source stability circles (CI-RF-18, spec §11.9):
+
+        C_L = (S22 - Delta*conj(S11))* / (|S22|^2 - |Delta|^2),
+        r_L = |S12*S21| / ||S22|^2 - |Delta|^2|,
+        C_s = (S11 - Delta*conj(S22))* / (|S11|^2 - |Delta|^2),
+        r_s = |S12*S21| / ||S11|^2 - |Delta|^2|.
+
+    The stable side follows from the origin: Gamma_L = 0 gives
+    Gamma_in = S11, so the origin of the load plane is stable iff
+    |S11| < 1 (symmetrically |S22| for the source plane)."""
+    c = ctx or make_context()
+    delta = s.s11 * s.s22 - s.s12 * s.s21
+    s12s21_mag = (s.s12 * s.s21).modulus()
+    if s12s21_mag == 0:
+        raise ControlError(ControlStatus.SINGULAR, "stability circles need S12*S21 != 0 (unilateral device)")
+    load = _circle("load", s.s22, s.s11, delta, s12s21_mag, c)
+    source = _circle("source", s.s11, s.s22, delta, s12s21_mag, c)
+    return load, source

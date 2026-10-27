@@ -28,6 +28,10 @@ from academic_core.domain.engineering.math.logarithm import make_context
 
 __all__ = [
     "CelulaSolar",
+    "ModuloFV",
+    "DimensionadoFV",
+    "modulo_fotovoltaico",
+    "dimensiona_fotovoltaica",
     "Laser",
     "modo_de_cavidad",
     "separacion_modal",
@@ -547,6 +551,197 @@ def celula_solar(i_l: Decimal, i_s: Decimal, n: Decimal, vt: Decimal,
                        irradiancia=irradiancia, isc=isc, voc=voc,
                        v_mpp=v_mpp, i_mpp=i_mpp, p_mpp=p_mpp, ff=ff,
                        ff_green=ff_green, eficiencia=eficiencia, pasos=pasos)
+
+
+# -- CI-PW-20: modulo fotovoltaico con Rs y Rsh, MPP y dimensionado ---------------
+
+#: Tolerancia relativa declarada de los Newton y de la busqueda del MPP.
+TOL_FV = Decimal("1e-28")
+MAX_ITER_FV = 200
+
+
+@dataclass(frozen=True)
+class ModuloFV:
+    """La I-V implicita de un diodo con Rs y Rsh y su punto de maxima potencia."""
+
+    i_ph: Decimal
+    i_0: Decimal
+    n: Decimal
+    vt: Decimal
+    rs: Decimal
+    rsh: Decimal | None        # None = Rsh infinita
+    ns: int
+    isc: Decimal
+    voc: Decimal
+    v_mpp: Decimal
+    i_mpp: Decimal
+    p_mpp: Decimal
+    ff: Decimal
+    residuo_mpp: Decimal       # |dP/dV| en el MPP, en W/V
+    pasos: tuple = ()
+    convencion: str = ("I = Iph − I0·(exp((V + I·Rs)/(Ns·n·VT)) − 1) − (V + I·Rs)/Rsh; "
+                       "Newton monotono para I(V) y VOC; MPP por biseccion de dP/dV")
+
+
+def _fv_residuo(v, i, i_ph, i_0, a, rs, gsh, ctx):
+    x = ctx.add(v, ctx.multiply(i, rs))
+    e = _exp(ctx.divide(x, a), ctx)
+    f = ctx.subtract(ctx.subtract(ctx.subtract(i_ph, ctx.multiply(i_0, ctx.subtract(e, Decimal(1)))),
+                                  ctx.multiply(x, gsh)), i)
+    h = ctx.add(ctx.divide(ctx.multiply(i_0, e), a), gsh)  # -dI_diodo+sh/dx
+    return f, h
+
+
+def _fv_corriente(v, i_ph, i_0, a, rs, gsh, ctx) -> Decimal:
+    """I(V) por Newton. f(I) es decreciente y concava: desde la derecha
+    (I = Iph, donde f ≤ 0 si V ≥ 0) cada paso queda a la derecha de la
+    raiz y la sucesion baja de forma monotona."""
+    i = i_ph
+    for _ in range(MAX_ITER_FV):
+        f, h = _fv_residuo(v, i, i_ph, i_0, a, rs, gsh, ctx)
+        df = ctx.subtract(ctx.minus(ctx.multiply(h, rs)), Decimal(1))
+        paso = ctx.divide(f, df)
+        i = ctx.subtract(i, paso)
+        if paso.copy_abs() <= ctx.multiply(TOL_FV, ctx.add(i.copy_abs(), i_0)):
+            return i
+    raise EntradaInvalida("Newton de I(V) sin converger en 200 pasos")
+
+
+def modulo_fotovoltaico(i_ph: Decimal, i_0: Decimal, n: Decimal, vt: Decimal,
+                        rs: Decimal = Decimal(0), rsh: Decimal | None = None,
+                        ns: int = 1, *, ctx=None,
+                        traza: Traza | None = None) -> ModuloFV:
+    r"""Modulo (o celula, `ns = 1`) de un diodo con resistencias parasitas.
+
+    - `ISC`: Newton de I con V = 0 ✓; `VOC`: Newton de V con I = 0 desde
+      `a·ln(Iph/I0 + 1)` (el valor con Rsh infinita, a la derecha de la raiz) ✓,
+    - `dP/dV = I + V·dI/dV`, con `dI/dV = −h/(1 + Rs·h)` y
+      `h = I0/a·e^((V+I·Rs)/a) + 1/Rsh` (derivada implicita exacta) ✓,
+    - el MPP por **biseccion** de `dP/dV` en `[0, VOC]`: `dP/dV(0) = ISC > 0`
+      y `dP/dV(VOC) = VOC·dI/dV < 0`, asi que el cambio de signo esta
+      garantizado (el spec dice Newton; la biseccion se elige porque no
+      puede salirse del intervalo) ✓.
+    """
+    ctx = ctx or make_context()
+    i_ph = _positivo(i_ph, "la fotocorriente")
+    i_0 = _positivo(i_0, "la corriente de saturacion")
+    n = _positivo(n, "el factor de idealidad")
+    vt = _positivo(vt, "el voltaje termico")
+    rs = _no_negativo(rs, "la resistencia serie")
+    if rsh is not None:
+        _positivo(rsh, "la resistencia paralelo")
+    if not isinstance(ns, int) or isinstance(ns, bool) or ns < 1:
+        raise EntradaInvalida("ns: numero entero de celulas en serie ≥ 1")
+    a = ctx.multiply(Decimal(ns), ctx.multiply(n, vt))
+    gsh = Decimal(0) if rsh is None else ctx.divide(Decimal(1), rsh)
+
+    isc = _fv_corriente(Decimal(0), i_ph, i_0, a, rs, gsh, ctx)
+
+    v = ctx.multiply(a, _ln(ctx.add(ctx.divide(i_ph, i_0), Decimal(1)), ctx))
+    for _ in range(MAX_ITER_FV):
+        e = _exp(ctx.divide(v, a), ctx)
+        g = ctx.subtract(ctx.subtract(i_ph, ctx.multiply(i_0, ctx.subtract(e, Decimal(1)))),
+                         ctx.multiply(v, gsh))
+        dg = ctx.minus(ctx.add(ctx.divide(ctx.multiply(i_0, e), a), gsh))
+        paso = ctx.divide(g, dg)
+        v = ctx.subtract(v, paso)
+        if paso.copy_abs() <= ctx.multiply(TOL_FV, v):
+            break
+    else:
+        raise EntradaInvalida("Newton de VOC sin converger en 200 pasos")
+    voc = v
+
+    def pendiente(vv: Decimal) -> tuple:
+        ii = _fv_corriente(vv, i_ph, i_0, a, rs, gsh, ctx)
+        _f, h = _fv_residuo(vv, ii, i_ph, i_0, a, rs, gsh, ctx)
+        di_dv = ctx.minus(ctx.divide(h, ctx.add(Decimal(1), ctx.multiply(rs, h))))
+        return ctx.add(ii, ctx.multiply(vv, di_dv)), ii
+
+    bajo, alto = Decimal(0), voc
+    for _ in range(MAX_ITER_FV):
+        medio = ctx.divide(ctx.add(bajo, alto), Decimal(2))
+        d, _ii = pendiente(medio)
+        if d > 0:
+            bajo = medio
+        else:
+            alto = medio
+        if ctx.subtract(alto, bajo) <= ctx.multiply(alto, TOL_FV):
+            break
+    v_mpp = ctx.divide(ctx.add(bajo, alto), Decimal(2))
+    residuo, i_mpp = pendiente(v_mpp)
+    p_mpp = ctx.multiply(v_mpp, i_mpp)
+    ff = ctx.divide(p_mpp, ctx.multiply(isc, voc))
+    pasos = (
+        ("SOLVE", "ISC: I(0) por Newton", "la corriente de cortocircuito", f"ISC = {isc} A"),
+        ("SOLVE", "VOC: I(VOC) = 0 por Newton", "la tension de abierto", f"VOC = {voc} V"),
+        ("SOLVE", "dP/dV = I + V·dI/dV = 0", "el punto de maxima potencia",
+         f"V_mpp = {v_mpp} V, I_mpp = {i_mpp} A, P_mpp = {p_mpp} W"),
+        ("SOLVE", "FF = P_mpp/(ISC·VOC)", "el factor de forma", f"FF = {ff}"),
+        ("VERIFY", "|dP/dV| en el MPP", "la derivada se anula", f"{residuo.copy_abs()} W/V"),
+    )
+    if traza is not None:
+        traza.anade("ASSUME", "un diodo con Rs y Rsh",
+                    "parametros constantes (sin dependencia de irradiancia ni T)",
+                    comprobacion=f"Rs = {rs} Ω, Rsh = {rsh if rsh is not None else '∞'} Ω")
+        for tipo, titulo, enunciado, comprobacion in pasos:
+            traza.anade(tipo, titulo, enunciado, comprobacion=comprobacion)
+    return ModuloFV(i_ph=i_ph, i_0=i_0, n=n, vt=vt, rs=rs, rsh=rsh, ns=ns, isc=isc,
+                    voc=voc, v_mpp=v_mpp, i_mpp=i_mpp, p_mpp=p_mpp, ff=ff,
+                    residuo_mpp=residuo.copy_abs(), pasos=pasos)
+
+
+@dataclass(frozen=True)
+class DimensionadoFV:
+    """Paneles y baterias de una instalacion aislada."""
+
+    energia_dia_wh: Decimal
+    modulos: int
+    energia_generada_wh: Decimal
+    capacidad_ah: Decimal
+    baterias: int
+    pasos: tuple = ()
+    convencion: str = ("E_gen = Nmod·P_mod·HSP·η; C = E·autonomia/(V·DoD); "
+                       "modulos y baterias redondeados hacia arriba")
+
+
+def _techo(x: Decimal) -> int:
+    return int(x.to_integral_value(rounding="ROUND_CEILING"))
+
+
+def dimensiona_fotovoltaica(energia_dia_wh: Decimal, p_modulo_w: Decimal,
+                            hsp_h: Decimal, rendimiento: Decimal,
+                            autonomia_dias: Decimal, dod: Decimal,
+                            v_bateria: Decimal, c_bateria_ah: Decimal, *,
+                            ctx=None) -> DimensionadoFV:
+    """Numero de modulos `⌈E/(P_mod·HSP·η)⌉` y de baterias en paralelo
+    `⌈E·autonomia/(V·DoD)/C_bat⌉` (§12.10). El segundo camino es la
+    minimalidad: con un modulo (o bateria) menos no se llega."""
+    ctx = ctx or make_context()
+    energia_dia_wh = _positivo(energia_dia_wh, "la energia diaria")
+    p_modulo_w = _positivo(p_modulo_w, "la potencia del modulo")
+    hsp_h = _positivo(hsp_h, "las horas de sol pico")
+    autonomia_dias = _positivo(autonomia_dias, "la autonomia")
+    v_bateria = _positivo(v_bateria, "la tension de bateria")
+    c_bateria_ah = _positivo(c_bateria_ah, "la capacidad de bateria")
+    if not (0 < rendimiento <= 1) or not (0 < dod <= 1):
+        raise EntradaInvalida("0 < rendimiento ≤ 1 y 0 < DoD ≤ 1")
+    por_modulo = ctx.multiply(ctx.multiply(p_modulo_w, hsp_h), rendimiento)
+    modulos = _techo(ctx.divide(energia_dia_wh, por_modulo))
+    generada = ctx.multiply(Decimal(modulos), por_modulo)
+    capacidad = ctx.divide(ctx.multiply(energia_dia_wh, autonomia_dias),
+                           ctx.multiply(v_bateria, dod))
+    baterias = _techo(ctx.divide(capacidad, c_bateria_ah))
+    if generada < energia_dia_wh or ctx.multiply(Decimal(modulos - 1), por_modulo) >= energia_dia_wh:
+        raise EntradaInvalida("el redondeo de modulos no es minimo (fallo interno)")
+    if ctx.multiply(Decimal(baterias), c_bateria_ah) < capacidad or \
+            ctx.multiply(Decimal(baterias - 1), c_bateria_ah) >= capacidad:
+        raise EntradaInvalida("el redondeo de baterias no es minimo (fallo interno)")
+    pasos = (
+        ("SOLVE", "Nmod = ⌈E/(P·HSP·η)⌉", "los modulos", f"{modulos} modulos, {generada} Wh/dia"),
+        ("SOLVE", "C = E·autonomia/(V·DoD)", "la capacidad", f"{capacidad} Ah"),
+        ("SOLVE", "Nbat = ⌈C/C_bat⌉", "las baterias en paralelo", f"{baterias}"),
+    )
+    return DimensionadoFV(energia_dia_wh, modulos, generada, capacidad, baterias, pasos)
 
 
 # -- CI-9 (ola 9): los laseres de semiconductor ---------------------------------

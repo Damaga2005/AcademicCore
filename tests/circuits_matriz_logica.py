@@ -91,7 +91,20 @@ def pruebas_de(prefijo: str, modulo: str, nombre: str) -> list:
     clave = (modulo, nombre)
     if clave not in _cache_pruebas:
         _cache_pruebas[clave] = _pruebas_de(modulo, nombre)
+    paquete = PREFIJOS[prefijo]
+    if nombre == modulo.split(".")[-1] and _homonimo_en_otro_paquete(prefijo, modulo):
+        # símbolo homónimo de un módulo que se repite entre paquetes
+        # (``control.margins:margins`` y ``rf/margins.py``): la palabra sola
+        # también la contiene quien importa ``rf.margins``, así que se exige
+        # el módulo cualificado por su paquete
+        pq = re.compile(r"\b" + re.escape(paquete) + r"(\.|\s+import\s+)" + re.escape(modulo) + r"\b")
+        return [f for f in _cache_pruebas[clave] if pq.search(_tests()[f])]
     return list(_cache_pruebas[clave])
+
+
+def _homonimo_en_otro_paquete(prefijo: str, modulo: str) -> bool:
+    return any(_ruta(otro, modulo).exists() for otro, sub in PREFIJOS.items()
+               if otro != prefijo and sub and sub != PREFIJOS[prefijo] and not sub.startswith(".."))
 
 
 def _pruebas_de(modulo: str, nombre: str) -> list:

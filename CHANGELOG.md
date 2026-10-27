@@ -1,5 +1,17 @@
 # Changelog
 
+## 2026-10-27 (4) - Circuitos: los ocho «no verificado» de la matriz trazable
+
+- **CI-AN-13** (`calc_dispositivos.calc_gbw_etapa`): GBW del EC con fH exacta de la función de dos polos del híbrido-π (incluye el cero +gm/Cμ); Miller y CTC se dan como aproximaciones con su error. Oráculo: KCL en sympy y −3 dB por findroot en mpmath.
+- **CI-RF-16** (`rf.multiport`, nuevo): S de N ≤ 8 puertos; recíproca, sin pérdidas (`SᴴS = I`), pasiva (todos los menores principales de `I − SᴴS`) y adaptada, con su residuo y una tolerancia explícita; Wilkinson, branch-line, rat-race, circulador; teorema del 3 puertos; acoplador (C, D, I). Oráculo: numpy.
+- **CI-RF-18/19** (`rf.margins`): `stability_circles` con el lado estable, `available_gain`, `power_gain`, `unilateral_gain`, `unilateral_figure_of_merit` y `output_reflection_loaded`. Oráculo: ondas de potencia resueltas en numpy y \|Γ_in\| = 1 en el borde.
+- **CI-PW-16** (`calc_ac.calc_transformador_nucleo`): Faraday (seno π√2 y cuadrada 4), espiras redondeadas hacia arriba, Lm por AL o reluctancia con entrehierro, Llk desde Loc/Lsc con el modelo T. Oráculos: integral de Faraday en mpmath, Ampère en numpy, inductancias acopladas.
+- **CI-PW-19** (`calc_dispositivos.calc_red_termica`): serie de n etapas con las temperaturas de cada nudo; Foster con Zθ(tp) y pico periódico exacto. Oráculos: numpy, solve_ivp y marcha exacta en mpmath.
+- **CI-PW-20** (`optoelectronica.modulo_fotovoltaico`, `dimensiona_fotovoltaica`): I-V implícita con Rs y Rsh por Newton monótono, MPP y dimensionado aislado. Oráculo: W de Lambert en mpmath; la `celula_solar` existente también se contrasta.
+- **CI-ME-08** (`calc_dc.calc_puente_galgas`): 1/4, 1/2 y puente completo, no linealidad, sensibilidad y hilos (2/3). Oráculo: nodal en sympy con los hilos explícitos y Rm → ∞.
+- Nueve mutaciones inyectadas: las nueve quedan detectadas. La heurística de la matriz exige el paquete cuando el nombre de un módulo se repite en otro paquete (`control.margins` frente a `rf.margins`): CI-AN-29 y CI-CT-06 pierden 6 enlaces falsos que ya existían. `GATE-CIRCUITS-LAB-MATRIZ-NO-VERIFICADOS.md`; matriz regenerada (indicio de oráculo 70 → 78).
+- **No verificado**: UI (las calculadoras no están en la vista CI-9); CI; las aproximaciones y dominios declarados de cada ficha.
+
 ## 2026-10-27 (3) - CI-9: lo que el gate CI9-42 dejó abierto
 
 - **µp(N) del Ge** (`dispositivos_ext.MOVILIDAD`): ley de Bradley (tesis Newcastle 2020, tabla 3.2; µ_máx 2100, µ_mín 100, α 0,55, N_ref 4·10¹⁷), modelo de Philips que a 300 K y para el mayoritario se reduce exactamente a Caughey–Thomas. Contrastada con su forma original en mpmath (1e-40); su µ de red queda un 10,5 % por encima de la deriva medida (1900), declarado. Se quita el modelo «cota» y su fallo cerrado.

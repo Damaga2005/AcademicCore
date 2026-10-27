@@ -890,6 +890,126 @@ def calc_thevenin_norton(vth: str | None = None, rth: str | None = None,
                 "V/A")
 
 
+# ---------------------------------------------------------------------------
+# CI-PW-16: transformador real — Faraday, L_m del circuito magnético y L_lk
+# ---------------------------------------------------------------------------
+
+MU0 = 4 * decimal_pi() * Decimal("1e-7")
+
+registra(Calculadora(
+    "CI-CALC-trafo-nucleo", "ac", "Transformador: núcleo, L_m y L_lk",
+    (("f", "Hz"), ("N", "1"), ("Ae", "m² (número)"), ("Bm", "T (número)"),
+     ("V", "V eficaces"), ("forma", "seno|cuadrada"), ("AL", "H/vuelta²"),
+     ("mur", "1"), ("le", "m"), ("lg", "m"), ("Loc", "H"), ("Lsc", "H")),
+    ("Vrms", "N_min", "k_forma", "Lm", "Llk", "k_acoplo"),
+    "V = k·f·N·Ae·Bm, k = π√2 ≈ 4,44 (seno) o 4 (cuadrada simétrica)",
+    "núcleo lineal sin saturar; flujo uniforme en Ae; sin franjas en el "
+    "entrehierro; modelo T con la dispersión repartida a partes iguales",
+    "forma de onda y modelo T reconstruidos en sentido inverso", "PEE"))
+
+
+def calc_transformador_nucleo(f: str, ae: str, bm: str, n: str | None = None,
+                              v: str | None = None, forma: str = "seno",
+                              al: str | None = None, mur: str | None = None,
+                              le: str | None = None, lg: str = "0 m",
+                              loc: str | None = None, lsc: str | None = None):
+    """Ley de Faraday para el núcleo, inductancia magnetizante e inductancia
+    de dispersión desde los ensayos en vacío (Loc) y en cortocircuito (Lsc).
+
+    * Seno: Vrms = (2π/√2)·f·N·Ae·Bm = π√2·f·N·Ae·Bm (4,4429…; «4,44» es
+      su redondeo). Cuadrada simétrica: B triangular de −Bm a +Bm en
+      medio periodo, V = 4·f·N·Ae·Bm.
+    * L_m = AL·N² o μ0·N²·Ae/(le/μr + lg) (Ampère con B continuo).
+    * Modelo T con Llk1 = Llk2' = l: Loc = l + Lm, Lsc = l + l·Lm/(l + Lm).
+      Con k = √(1 − Lsc/Loc) queda l = Loc·(1 − k), Lm = Loc·k."""
+    calc = CALC["CI-CALC-trafo-nucleo"]
+    F = _qdec(Fraction(_base(_mag(f, "Hz", "f"))))
+    Ae = _qdec(Fraction(_base(_mag(ae, "1", "Ae (m²)"))))
+    Bm = _qdec(Fraction(_base(_mag(bm, "1", "Bm (T)"))))
+    if F <= 0 or Ae <= 0 or Bm <= 0:
+        raise EntradaInvalida("f, Ae y Bm positivos")
+    if forma not in ("seno", "cuadrada"):
+        raise EntradaInvalida("forma: «seno» o «cuadrada»")
+    t = Traza()
+    out: dict = {}
+    ok = True
+    with con_precision():
+        k = decimal_pi() * Decimal(2).sqrt() if forma == "seno" else Decimal(4)
+        out["k_forma"] = k
+        if forma == "seno":
+            out["error_4_44"] = (Decimal("4.44") - k) / k
+        N = None
+        if n is not None:
+            N = _qdec(Fraction(_base(_mag(n, "1", "N"))))
+            if N <= 0:
+                raise EntradaInvalida("N > 0")
+            out["Vrms"] = k * F * N * Ae * Bm
+            t.anade("trafo", "V = k·f·N·Ae·Bm",
+                    despues=f"V = {out['Vrms']} V (k = {k})",
+                    motivo="Faraday: v = N·Ae·dB/dt sobre la forma de B")
+        if v is not None:
+            V = _qdec(Fraction(_base(_mag(v, "V", "V"))))
+            if V <= 0:
+                raise EntradaInvalida("V > 0")
+            exacto = V / (k * F * Ae * Bm)
+            n_min = int(exacto.to_integral_value(rounding="ROUND_CEILING"))
+            out.update(N_exacto=exacto, N_min=n_min,
+                       Bm_con_N_min=V / (k * F * Ae * n_min))
+            ok = ok and out["Bm_con_N_min"] <= Bm
+            t.anade("trafo", "N = V/(k·f·Ae·Bm), redondeado hacia arriba",
+                    despues=f"N = {exacto} → {n_min} espiras",
+                    motivo="más espiras bajan Bm: el redondeo nunca satura")
+        if al is not None or mur is not None:
+            if N is None:
+                raise EntradaInvalida("L_m necesita N")
+            if al is not None:
+                AL = _qdec(Fraction(_base(_mag(al, "H", "AL"))))
+                if AL <= 0:
+                    raise EntradaInvalida("AL > 0")
+                lm = AL * N * N
+                t.anade("trafo", "Lm = AL·N²", despues=f"Lm = {lm} H",
+                        motivo="AL es la permeancia del núcleo")
+            else:
+                MUR = _qdec(Fraction(_base(_mag(mur, "1", "μr"))))
+                LE = _qdec(Fraction(_base(_mag(le or "", "m", "le"))))
+                LG = _qdec(Fraction(_base(_mag(lg, "m", "lg"))))
+                if MUR <= 0 or LE <= 0 or LG < 0:
+                    raise EntradaInvalida("μr y le positivos; lg ≥ 0")
+                reluct = (LE / MUR + LG) / (MU0 * Ae)
+                lm = N * N / reluct
+                out["reluctancia"] = reluct
+                t.anade("trafo", "Lm = N²/ℛ, ℛ = (le/μr + lg)/(μ0·Ae)",
+                        despues=f"Lm = {lm} H",
+                        motivo="el entrehierro domina en cuanto lg > le/μr")
+            out["Lm_nucleo"] = lm
+        if (loc is None) != (lsc is None):
+            raise EntradaInvalida("L_lk necesita los dos ensayos: Loc y Lsc")
+        if loc is not None:
+            LOC = _qdec(Fraction(_base(_mag(loc, "H", "Loc"))))
+            LSC = _qdec(Fraction(_base(_mag(lsc, "H", "Lsc"))))
+            if LOC <= 0 or not (0 < LSC <= LOC):
+                raise EntradaInvalida("0 < Lsc ≤ Loc")
+            kk = (1 - LSC / LOC).sqrt()
+            llk = LOC * (1 - kk)
+            lm2 = LOC * kk
+            out.update(k_acoplo=kk, Llk=llk, Lm=lm2)
+            # segundo camino: el modelo T reproduce los dos ensayos
+            loc2 = llk + lm2
+            lsc2 = llk + llk * lm2 / (llk + lm2)
+            ok = ok and abs(loc2 - LOC) <= LOC * Decimal("1e-30") \
+                and abs(lsc2 - LSC) <= LOC * Decimal("1e-30")
+            t.anade("trafo", "modelo T: l = Loc(1 − k), Lm = Loc·k",
+                    despues=f"k = {kk}, Llk = {llk} H (cada lado), Lm = {lm2} H",
+                    motivo="vacío: l + Lm; cortocircuito: l + l∥Lm")
+    if not (set(out) - {"k_forma", "error_4_44"}):
+        raise EntradaInvalida("N (para V), V (para N), AL/μr (para Lm) o Loc+Lsc (para Llk)")
+    return _res(calc, "V = k·f·N·Ae·Bm; Lm; Llk", out,
+                f"f={f}, Ae={ae}, Bm={bm}, forma={forma}", t, ok,
+                "N redondeado y modelo T cuadran" if ok else "DIFIERE",
+                "V/H", conv=(("magnético", "Bm de pico; V eficaz"),))
+
+
 __all__ = ["calc_impedancia", "calc_fasores", "calc_potencia_ac",
            "calc_resonancia", "calc_trifasica", "calc_transformador",
-           "calc_colores", "calc_lc_geo", "calc_thevenin_norton"]
+           "calc_colores", "calc_lc_geo", "calc_thevenin_norton",
+           "calc_transformador_nucleo"]
