@@ -63,6 +63,7 @@ from academic_core.domain.engineering.circuits.filtros_mna_s import (
 )
 from academic_core.domain.engineering.control.errors import ControlStatus
 from academic_core.domain.engineering.control.poly import (
+    MAX_POLY_DEGREE,
     durand_kerner_roots,
     make_polynomial,
 )
@@ -117,6 +118,55 @@ class AnalisisOpAmp:
 
 def _jw(f: Decimal) -> DecimalComplex:
     return DecimalComplex(_CERO, Decimal(2) * decimal_pi() * f)
+
+
+@dataclass(frozen=True)
+class _Coefs:
+    """Polinomio en `s` de coeficientes descendentes, sin tope de grado."""
+
+    coeffs: tuple
+
+    def evaluate(self, s: DecimalComplex) -> DecimalComplex:
+        acc = DecimalComplex(self.coeffs[0], _CERO)
+        for c in self.coeffs[1:]:
+            acc = acc * s + DecimalComplex(c, _CERO)
+        return acc
+
+
+@dataclass(frozen=True)
+class _FuncionRedAlta:
+    """`N(s)/D(s)` de grado mayor que el tope de `control.tf` (32).
+
+    La cascada entera con el macromodelo completo pasa de 32 reactivos
+    (Chebyshev II y elíptico desde n = 7). La lectura real solo necesita
+    evaluar la función y sus coeficientes (`_extremos_cascada_real` usa la
+    derivada logarítmica y bisección, no Durand-Kerner), así que el tope de
+    grado no aplica. Lo que certifica la función es lo mismo que con
+    `make_tf`: el contraste con el MNA directo en la rejilla y sus puntos
+    medios (1e-25) y la guarda densa del máximo.
+    """
+
+    num: _Coefs
+    den: _Coefs
+
+    def evaluate(self, s: DecimalComplex) -> DecimalComplex:
+        d = self.den.evaluate(s)
+        if d.squared_modulus() == 0:
+            raise SistemaSingular(f"polo en s = {s}")
+        return self.num.evaluate(s) / d
+
+
+def _funcion_de_red(num, den):
+    """`make_tf` si el grado cabe en `control`; si no, `_FuncionRedAlta`."""
+    if max(len(num), len(den)) - 1 <= MAX_POLY_DEGREE:
+        return make_tf(num, den)
+    num = tuple(Decimal(c) for c in num)
+    den = tuple(Decimal(c) for c in den)
+    if not all(c.is_finite() for c in num + den):
+        raise EntradaInvalida("coeficiente no finito en la función de red")
+    if den[0] == 0 or len(den) < 2 or len(num) > len(den):
+        raise EntradaInvalida("función de red impropia o sin denominador")
+    return _FuncionRedAlta(_Coefs(num), _Coefs(den))
 
 
 def _producto(etapas, hasta: int, s: DecimalComplex) -> DecimalComplex:
@@ -373,7 +423,7 @@ def _tf_real_de_mna(mna: MnaS, frecuencias: tuple,
             continue
         try:
             num, den = mna.funcion_de_red(salida, "V1", escala)
-            tf = make_tf(num, den)
+            tf = _funcion_de_red(num, den)
         except Exception as exc:  # noqa: BLE001 - se prueba otro radio
             motivo = f"función de red: {exc}"
             continue
@@ -416,7 +466,8 @@ def _tfs_reales_de_cascada(mna: MnaS, salidas: tuple,
             continue
         try:
             crudas = mna.funciones_de_red(salidas, "V1", escala)
-            tfs = {salida: make_tf(*crudas[salida]) for salida in salidas}
+            tfs = {salida: _funcion_de_red(*crudas[salida])
+                   for salida in salidas}
         except Exception as exc:  # noqa: BLE001 - se prueba otro radio
             motivo = f"función de red de la cascada: {exc}"
             continue
