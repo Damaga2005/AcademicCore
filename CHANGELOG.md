@@ -1,5 +1,13 @@
 # Changelog
 
+## 2026-10-27 (11) - CI-9: balance armónico con CB y CE, Hartley y squegging
+
+- `amplitud_balance_armonico`: red con CB en serie con L y el emisor con CE (∥ RE); Newton global (núcleo `_NucleoBalance`); comprobaciones de truncación y de polos. Frente a ngspice: Colpitts del squegging a ≤ 0,005 % en x y ≤ 3·10⁻⁶ en f.
+- **Hartley**: x a 0,003 % y f a 0,002 % de ngspice, donde la descriptiva falla un 0,8–6 %.
+- `estabilidad_amplitud(..., modelo="balance")`: x, γ(x, I), K(x, I) y S = dp/dG complejo del balance. Pliegue con RE = 400 Ω a −0,14 % de ngspice (la descriptiva, +2,5 %); umbral con RE = 600 Ω dentro de la horquilla medida desde el arranque; con un armónico es la descriptiva a 1,6·10⁻¹⁶. Mutaciones: 2 de 3 detectadas (∂lnK/∂I es despreciable aquí).
+- `GATE-CIRCUITS-LAB-CI9-48.md`; matriz regenerada (CI-AN-41).
+- **No verificado**: umbral lineal exacto del squegging en ngspice; squegging del Hartley; balance del cristal; CI.
+
 ## 2026-10-27 (10) - CI-9: balance armónico del Colpitts
 
 - `osciladores_rf_real.amplitud_balance_armonico`: amplitud y frecuencia con los armónicos de vbe (exponencial sin memoria, red lineal del dominio, Newton sobre la fundamental). Comprobaciones internas: residuo ~10⁻⁴², sin aliasing con el doble de puntos, y N = 1 = función descriptiva a 10⁻²⁰. Contra ngspice 42: x a 0,03 % y f a 0,016 % (la descriptiva: 0,23 % y 0,07 %). 2/2 mutaciones. `GATE-CIRCUITS-LAB-CI9-47.md` §2; matriz (CI-AN-41).

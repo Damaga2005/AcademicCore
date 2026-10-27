@@ -114,11 +114,16 @@ usan.
 |---|---|
 | `python -m pytest -o addopts="" -q -s -n 4 tests/test_circuits_ci9_balance_armonico.py` | **11 passed** (Colpitts con y sin CB/CE, Hartley, dominio, truncación) |
 | `python -m pytest -o addopts="" -q -s -n 3 tests/test_circuits_ci9_squegging_balance.py` | **9 passed** |
-| regresión: squegging (con ngspice), osciladores, ola 37, matriz | ver §5 |
+| regresión: squegging (con ngspice), osciladores, ola 37, matriz | **149 passed** + matriz regenerada (§5) |
 
 ## 5. Regresión
 
-PENDIENTE.
+`python -m pytest -o addopts="" -q -n 4 tests/test_circuits_ci9_cierre_squegging_ngspice.py
+tests/test_circuits_ci9_cierre_squegging.py tests/test_circuits_matriz_trazable.py <osciladores> <ola 37>`
+(con ngspice 42): **149 passed, 1 failed** (22 min 54 s). El fallo era la matriz
+trazable sin regenerar (los ficheros de prueba nuevos añaden enlaces). Regenerada
+(fila CI-AN-41): `tests/test_circuits_matriz_trazable.py` **10 passed**. Las pruebas
+del modo descriptivo y de squegging contra ngspice no cambian.
 
 ## 6. Lo que no se ha probado
 
