@@ -130,3 +130,19 @@ def test_por_debajo_de_150_k_exige_la_concentracion_ionizada():
     total = dx.movilidad("Ge", "p", "2.4e16", "100", ionizada=True)[0]
     ionizada = dx.movilidad("Ge", "p", str(0.884 * 2.4e16), "100", ionizada=True)[0]
     assert Decimal("1.02") < ionizada / total < Decimal("1.08")
+
+
+def test_la_vista_ci9_de_la_movilidad():
+    from academic_core.application.ci9_lab import CALCULOS, calcula
+    defectos = {k: v for k, _e, v in CALCULOS["movilidad"][2]}
+    vista = calcula("movilidad", defectos)
+    filas = dict(vista.filas)
+    assert vista.ok and filas["Modelo"] == "philips"
+    assert filas["µ"].startswith(str(dx.movilidad("Ge", "p", "1e16", "77", ionizada=True)[0])[:6])
+    assert vista.avisos and "Morin" in vista.avisos[0]
+    # por debajo de 150 K sin «ionizada» y Si fuera de 300 K: entrada inválida
+    assert calcula("movilidad", {**defectos, "ionizada": "no"}).estado == "INVALID_INPUT"
+    assert calcula("movilidad", {**defectos, "material": "Si"}).estado == "INVALID_INPUT"
+    # Si a 300 K resuelve pero sin segundo camino: la comprobación sale «no»
+    si = calcula("movilidad", {**defectos, "material": "Si", "t": ""})
+    assert si.estado == "SOLVED" and not si.ok

@@ -8,7 +8,8 @@ dominio sale un 0,2 % baja) y §5 del CI9-45 (ionización incompleta del Ge).
 |---|---|
 | Amplitud del primer armónico ~0,2 % baja frente a ngspice | **Causa aislada y fijada como prueba** (efecto Groszkowski); no se corrige (§1) |
 | Ionización incompleta del Ge p en µp(N, T) | **No se modela; ahora falla cerrado** por debajo de 150 K si no se da la concentración ionizada (§2) |
-| Resistencia de la barra y UI con T | sin tocar |
+| UI con T | **Hecha**: cálculo «movilidad» en la vista CI-9 (§2 bis) |
+| Resistencia de la barra con T | **Pendiente**: falta µn(T) del Ge (la fuente se contradice para electrones) |
 
 Entorno: Linux, Python 3.13, ngspice 42. Todo local, **no es CI**.
 
@@ -91,12 +92,24 @@ con N^−0,55 solo en µ_A). Medido: con la total en vez de la ionizada a
 
 Prueba: `test_por_debajo_de_150_k_exige_la_concentracion_ionizada`.
 
+## 2 bis. La movilidad en la vista CI-9
+
+`application/ci9_lab.CALCULOS["movilidad"]`: material, portador, N
+ionizada, T (vacío = 300 K) e «ionizada». Comprobación que enseña: para Ge p,
+la forma de Philips de Bradley evaluada a 300 K frente a la Caughey–Thomas de
+la tabla (otro código; 1e-40). Para el resto solo hay ley de 300 K y la
+comprobación sale «no» (falla cerrada: nada contrastado). Avisa de la
+dispersión declarada en T. Prueba: `test_la_vista_ci9_de_la_movilidad`, y
+la prueba de UI parametrizada resuelve el cálculo con sus valores por
+defecto.
+
 ## 3. Comandos
 
 | Comando | Resultado |
 |---|---|
 | `python -m pytest -o addopts="" -q tests/test_circuits_ci9_movilidad_ge_temperatura.py tests/test_circuits_ci9_ola38_semiconductores.py` | **122 passed** |
 | `python -m pytest -o addopts="" -q tests/test_circuits_ci9_cierre_squegging_ngspice.py -k groszkowski` | **1 passed** (27 s) |
+| `python -m pytest -o addopts="" -q tests/test_circuits_ci9_movilidad_ge_temperatura.py tests/test_circuits_ci9_lab_ui.py tests/test_circuits_ci9_lab_no_verificados_oraculos.py` | **142 passed** |
 | `python tests/circuits_matriz_logica.py --write` y `tests/test_circuits_matriz_trazable.py` | matriz regenerada (CI-DEV-04, CI-AN-41); **10 passed** |
 
 Exploración (scripts locales, no en el repositorio): ngspice con CB = 1 y
@@ -107,5 +120,6 @@ amplitud no se estabiliza, descartado como experimento); MNA en mpmath.
 
 - La corrección por balance armónico (§1).
 - Un modelo de ionización incompleta del Ge (falta la fuente completa).
-- `calc_resistencia_barra` y la UI con temperatura.
+- `calc_resistencia_barra` con temperatura (falta µn(T) del Ge).
+- La UI del cálculo «movilidad» con una persona (solo `pytest-qt` sin pantalla).
 - CI (no hay PR).

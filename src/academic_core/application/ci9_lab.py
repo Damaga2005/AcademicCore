@@ -115,6 +115,10 @@ CALCULOS = {
         ("familia", "Familia (union_pn, diodo, bjt, mos, etapa, opamp, filtro, oscilador, "
                     "convertidor)", "bjt"), ("semilla", "Semilla", "1"), ("serie", "Serie E", "E12"),
         ("opciones", "Opciones (saturacion=si, region=triodo, espuria=si)", "")]),
+    "movilidad": ("Movilidad µ(N, T) con fuente (CI-DEV-04)", "CI-9.1", [
+        ("material", "Material (Si, Ge, GaAs)", "Ge"), ("portador", "Portador (n | p)", "p"),
+        ("n", "Impurezas ionizadas N", "1e16 cm-3"), ("t", "Temperatura (vacío = 300 K)", "77 K"),
+        ("ionizada", "N es la ionizada (sí/no; obligatorio < 150 K)", "sí")]),
     # Los ocho «no verificado» de la matriz trazable (gate MATRIZ-NO-VERIFICADOS)
     "gbw_etapa": ("GBW de una etapa en emisor común (CI-AN-13)", "CI-AN", [
         ("gm", "gm", "40 mS"), ("rpi", "rπ", "2.5k"), ("cpi", "Cπ", "10 pF"),
@@ -613,7 +617,34 @@ def _galgas(titulo, c):
         int(hilos), (c.get("r_hilo") or "0 ohm") if hilos != "0" else "0 ohm"))
 
 
+def _movilidad(titulo, c):
+    from academic_core.domain.engineering.circuits import dispositivos_ext as dx
+    n = dx._leer(c["n"], "concentracion", "N") / Decimal("1e6")   # m⁻³ → cm⁻³
+    t_txt = _vacio(c.get("t"))
+    t = None if t_txt is None else _dec(t_txt, "K", "T")
+    mu, modelo, fuente = dx.movilidad(c.get("material", "Ge").strip(), c.get("portador", "p").strip(),
+                                      n, t, ionizada=_si(c.get("ionizada", "no")))
+    filas = (("µ", f"{_g(mu, 9)} cm²/V·s"), ("Modelo", modelo), ("Fuente", fuente),
+             ("T", f"{_g(t if t is not None else 300, 6)} K"), ("N ionizada", f"{_g(n, 6)} cm⁻³"))
+    ver = []
+    if (c.get("material", "").strip(), c.get("portador", "").strip()) == ("Ge", "p"):
+        # Philips de Bradley a 300 K frente a la Caughey–Thomas de la tabla (otro código)
+        from academic_core.domain.engineering.circuits.contrato import con_precision
+        with con_precision():
+            a300 = dx._philips_ge_p(n, Decimal(300))
+        b300 = dx.movilidad("Ge", "p", n)[0]
+        ver.append(("a 300 K, Philips = Caughey–Thomas de la tabla", _cerca(a300, b300, Decimal("1e-40")),
+                    f"{_g(a300, 12)} frente a {_g(b300, 12)}"))
+    else:
+        ver.append(("segundo camino", False, "solo la ley de 300 K de la tabla: nada contrastado aquí"))
+    return CalculoView("SOLVED", titulo, filas, tuple(ver), (),
+                       "N = impurezas ionizadas; Ge p: 20–300 K (Bradley 2020); resto: solo 300 K",
+                       ("dispersión declarada en T: −32 % frente a Morin; −25…+37 % frente a la "
+                        "fig. 3.8(b) de la tesis",) if modelo == "philips" else ())
+
+
 _NO_VERIFICADOS = {
+    "movilidad": _movilidad,
     "gbw_etapa": _gbw_etapa, "multipuerto": _multipuerto, "rf_ganancias": _rf_ganancias,
     "transformador_nucleo": _transformador_nucleo, "red_termica": _red_termica,
     "fotovoltaico": _fotovoltaico, "fv_dimensionado": _fv_dimensionado, "galgas": _galgas,

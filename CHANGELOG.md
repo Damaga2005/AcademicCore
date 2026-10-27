@@ -4,8 +4,9 @@
 
 - **Amplitud ~0,2 % baja frente a ngspice**: efecto Groszkowski. Los armónicos de vbe (h2 ≈ 1 %) dan a la fundamental de ic una componente en cuadratura (B/G 1,4–2,1 %) que baja la frecuencia; fuera del cruce lineal la red pide menos G en fase. Con la G compleja medida, la red lineal (escrita sin el dominio) reproduce la frecuencia de ngspice a 10⁻⁶ con k = 1. Descartados: armónicos en la G en fase (0,009 %), CB en serie con L, el emisor no ideal (+0,014 %). No se corrige (haría falta balance armónico). Prueba `external` `test_causa_del_desfase_de_amplitud_groszkowski`.
 - **µp(N, T) del Ge**: por debajo de 150 K exige la concentración ionizada (`ionizada=True`) y si no falla cerrado. Evidencia: fig. 3.1(b) de la tesis digitalizada (0,88 ionizado a 100 K y 0,97 a 150 K con 2,4·10¹⁶). El modelo de congelación de la tesis no se implementa: le faltan E_A,0 y g_A y sus unidades son ambiguas.
+- Vista CI-9: cálculo «movilidad» µ(N, T) con la comprobación Philips(300 K) = Caughey–Thomas para Ge p (falla cerrada en el resto).
 - `GATE-CIRCUITS-LAB-CI9-46.md`; matriz regenerada (CI-DEV-04, CI-AN-41).
-- **No verificado**: balance armónico; ionización incompleta; barra y UI con T; CI.
+- **No verificado**: balance armónico; ionización incompleta; barra con T (falta µn(T) del Ge); CI.
 
 ## 2026-10-27 (7) - CI-9: µp(N, T) del Ge entre 20 y 300 K
 
