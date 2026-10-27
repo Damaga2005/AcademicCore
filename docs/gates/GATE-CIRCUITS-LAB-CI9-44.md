@@ -102,8 +102,8 @@ pico de ngspice por barrido AC grueso + fino, como
 `test_cascada_de_grado_alto_completo_contra_ngspice`; script
 `tests/circuits_barrido_guarda_ngspice.py`): **106/106 dentro de 5,5e-9** en todas las etapas. Peores:
 Chebyshev I n = 5 completo 5,4e-9; elíptico n = 10 completo 1,6e-9; elíptico n = 8 `gbw_ro` 1,4e-9.
-La prueba existente exige < 1e-6. El error es el del barrido AC de ngspice (2000 puntos/década + 4001
-lineales), no un límite del dominio.
+La prueba existente exige < 1e-6. No se ha separado de dónde viene ese 1e-9 (lo más probable es la
+resolución del barrido AC de ngspice, 2000 puntos/década + 4001 lineales; no comprobado).
 
 ## 4. µp(N) del Ge
 
