@@ -1,5 +1,14 @@
 # Changelog
 
+## 2026-10-27 (12) - CI-9: umbral lineal del squegging, Hartley y Pierce
+
+- **Umbral lineal en ngspice** (CE variable por multiplicador de capacidad y polo de la envolvente): Colpitts con fuente 0,47261 µF (balance −0,029 %, descriptiva +0,43 %); con RE = 600 Ω 0,60042 µF (balance −0,005 %, descriptiva +0,69 %), subcrítico (el arranque da ráfagas por debajo del umbral lineal).
+- `estabilidad_amplitud(modelo="balance")`: portadora con el CE de cada punto (secante). Pliegue con RE = 400 Ω: +0,017 % de ngspice.
+- **Squegging del Hartley** (dos estados): 8,631 nF frente a 8,595 nF de ngspice (+0,4 %); la descriptiva falla cerrada (−10 %).
+- **Balance del Pierce con BJT** (`cristal=(C1, C2, Rs)`): x a −0,001 % y f a 10⁻⁸ de ngspice (Richardson); la descriptiva −4,2 % y 1,6·10⁻⁴.
+- 4/4 mutaciones nuevas detectadas. `GATE-CIRCUITS-LAB-CI9-49.md`; matriz (CI-AN-41).
+- **No verificado**: squegging del Pierce; causa del desfase de tasas en el Hartley; ∂lnK/∂I; suite completa y CI.
+
 ## 2026-10-27 (11) - CI-9: balance armónico con CB y CE, Hartley y squegging
 
 - `amplitud_balance_armonico`: red con CB en serie con L y el emisor con CE (∥ RE); Newton global (núcleo `_NucleoBalance`); comprobaciones de truncación y de polos. Frente a ngspice: Colpitts del squegging a ≤ 0,005 % en x y ≤ 3·10⁻⁶ en f.
