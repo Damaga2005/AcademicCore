@@ -70,6 +70,14 @@ Linux, Python 3.13; todo local, **no es CI**.
 | mutaciones (§3) | 4/4 detectadas |
 | `python tests/circuits_matriz_logica.py --write` y `tests/test_circuits_matriz_trazable.py` | matriz regenerada (CI-DEV-04); **10 passed** |
 
+## 4 bis. Suite completa (local, rama entera: vista CI-9, CI9-44 y CI9-45)
+
+`QT_QPA_PLATFORM=offscreen python -m pytest -o addopts="" tests -q -n 4 -p no:cacheprovider`
+con ngspice 42, incluidas las `external`: **15530 passed, 3 failed, 37 skipped, 1 xfailed**
+(1 h 05 min). Los 3 fallos son los mismos del CI9-41 (`test_f7a_runtime.py` ×2,
+`test_f7b1_simulation.py` ×1): exigen literalmente `version == "47"` y aquí está la 42.
+Esta rama no toca esos ficheros. **No es CI** (no hay PR).
+
 ## 5. Lo que no se ha probado
 
 - Electrones del Ge en T (la fuente se contradice).
@@ -78,4 +86,4 @@ Linux, Python 3.13; todo local, **no es CI**.
   la diferencia con la figura, no comprobada.
 - `calc_resistencia_barra` sigue siendo de 300 K (n_i y el minoritario no
   tienen T); la UI no expone la temperatura.
-- Suite completa y CI.
+- CI (no hay PR). La suite completa local tiene los 3 fallos de versión de ngspice de §4 bis.
