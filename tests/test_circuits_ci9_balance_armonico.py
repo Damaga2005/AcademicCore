@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: MIT
-"""Balance armónico del Colpitts (gate CI9-47 §2).
+"""Balance armónico del Colpitts, del Hartley y del Pierce (gates CI9-47, CI9-48, CI9-49).
 
 `amplitud_balance_armonico` resuelve la amplitud y la frecuencia con los
 armónicos de vbe, que la función descriptiva no ve (efecto Groszkowski,
@@ -55,8 +55,10 @@ def test_dominio():
             R.amplitud_balance_armonico(_osc(), "1000", "3e-4", r_base="1000", beta="1e5", **kw)
     with con_precision():
         cristal = disena_cristal("10e-3", "25e-15", "5e-12", "20")
-    with pytest.raises(EntradaInvalida):
+    with pytest.raises(EntradaInvalida):               # cristal sin (C1, C2, Rs)
         R.amplitud_balance_armonico(cristal, "1000", "3e-4")
+    with pytest.raises(EntradaInvalida):               # (C1, C2, Rs) sin cristal
+        R.amplitud_balance_armonico(_osc(), "1000", "3e-4", cristal=("1e-10", "1e-10", "20"))
 
 
 def _medida_ngspice(t, vbe):
@@ -181,3 +183,112 @@ wrdata @D@ v(b) v(e)
     print(f"Hartley CE {ce}: x {ex_b:+.4%} (descriptiva {ex_d:+.3%}); f {ef_b:+.5%}")
     assert abs(ex_b) < 1e-4 and abs(ef_b) < 5e-5, (ex_b, ef_b)
     assert abs(ex_d) > 50 * abs(ex_b)
+
+
+# -- Cristal (Pierce con BJT) -------------------------------------------------
+
+_PIERCE = dict(beta="1e5", r_base="1e6", temperatura="300.15",
+               cristal=("100e-12", "100e-12", "160"))
+
+
+def _cristal():
+    # fs ≈ 1,0066 MHz, Q ≈ 990 (Rs = 160 Ω): ngspice llega al régimen en ~3000 ciclos.
+    with con_precision():
+        return disena_cristal("25e-3", "1e-12", "5e-12", "160")
+
+
+@pytest.mark.parametrize("ce", [None, "10e-9"])
+def test_cristal_cierra_y_se_comprueba(ce):
+    b = R.amplitud_balance_armonico(_cristal(), "2000", "4e-5", ce=ce, **_PIERCE)
+    filas = {t: ok for t, ok, _d in b.verificacion}
+    assert all(filas.values()), [t for t, ok in filas.items() if not ok]
+    # con un armónico y sin CE, el Newton da la descriptiva de la bisección de polos
+    uno = R.amplitud_balance_armonico(_cristal(), "2000", "4e-5", ce=ce, armonicos=1,
+                                      puntos=64, **_PIERCE)
+    if ce is None:
+        assert {t: ok for t, ok, _d in uno.verificacion}[
+            "un armónico sin CB ni CE: es la función descriptiva"]
+    # los armónicos bajan la amplitud un ~2,5–4 % y suben f unas decenas de ppm
+    assert -0.06 < float(b.x / b.x_descriptiva - 1) < -0.02
+    assert 5e-5 < float(b.f / b.f_descriptiva - 1) < 3e-4
+    assert 0.005 < float(b.armonicos[0][2]) < 0.03
+
+
+def test_cristal_dominio():
+    with pytest.raises(EntradaInvalida):
+        R.amplitud_balance_armonico(_cristal(), "2000", "4e-5", **{**_PIERCE, "cristal": ("1e-10", "1e-10")})
+    with pytest.raises(EntradaInvalida):
+        R.amplitud_balance_armonico(_cristal(), "2000", "4e-5", **{**_PIERCE, "cristal": ("1e-10", "0", "160")})
+    with pytest.raises(EntradaInvalida):               # sin CB en el Pierce
+        R.amplitud_balance_armonico(_cristal(), "2000", "4e-5", cb="1e-6", **_PIERCE)
+    with pytest.raises(EntradaInvalida, match="no arranca"):
+        R.amplitud_balance_armonico(_cristal(), "2000", "1e-7", **_PIERCE)
+
+
+@pytest.mark.external
+def test_cristal_contra_ngspice():
+    # Pierce con BJT: C1 = C2 = 100 pF, R = 2 kΩ, RB = 1 MΩ, I = 40 µA,
+    # CE = 10 nF. La frecuencia de ngspice depende del paso (trapezoidal,
+    # error ∝ h²: 400 puntos por ciclo dan −20 ppm); se extrapola por
+    # Richardson con 800 y 1600 puntos por ciclo. Exploración: x de ngspice
+    # 4,10204 (balance 4,10209, descriptiva 4,2828); f 1 016 271,38 Hz
+    # (balance 1 016 271,37; descriptiva −160 ppm).
+    import math
+    import os
+    import subprocess
+    import tempfile
+
+    import numpy as np
+    sys.path.insert(0, str(Path(__file__).parent))
+    from test_circuits_ci9_cierre_squegging_ngspice import _NGSPICE
+    if _NGSPICE is None:
+        pytest.skip("ngspice no está instalado")
+    ls, cs, c0, rs = 25e-3, 1e-12, 5e-12, 160
+    fs = 1 / (2 * math.pi * math.sqrt(ls * cs))
+
+    def corre(ppc, ciclos=3000, cola=300):
+        per = 1 / fs
+        texto = f"""pierce
+.model qn npn(IS=1e-15 BF=1e5 VAF=1e9)
+VCC vcc 0 10
+R1 vcc c 2000
+C1 b 0 100e-12
+C2 c 0 100e-12
+C0 b c {c0}
+LS b x {ls}
+RS x y {rs}
+CS y c {cs}
+RB b 0 1e6
+Q1 c b e qn
+IE e vee 4e-5
+VEE vee 0 -5
+CE e 0 10e-9
+IK 0 b pulse(0 1e-5 0 1n 1n 100n 1)
+.options temp=27.0 tnom=27.0 reltol=1e-7 abstol=1e-15 vntol=1e-10
+.tran {per / ppc} {ciclos * per} {(ciclos - cola) * per} {per / ppc}
+.control
+run
+linearize
+wrdata @D@ v(b) v(e)
+.endc
+.end
+"""
+        with tempfile.TemporaryDirectory() as d:
+            ruta, datos = os.path.join(d, "o.cir"), os.path.join(d, "o.dat")
+            with open(ruta, "w", encoding="utf-8") as fh:
+                fh.write(texto.replace("@D@", datos))
+            subprocess.run([_NGSPICE, "-b", "-o", os.path.join(d, "o.log"), ruta],
+                           capture_output=True, text=True, timeout=1800)
+            m = np.loadtxt(datos, ndmin=2)
+        return _medida_ngspice(m[:, 0], m[:, 1] - m[:, 3])
+
+    (x8, f8), (x16, f16) = corre(800), corre(1600)
+    f_ng, x_ng = f16 + (f16 - f8) / 3, x16 + (x16 - x8) / 3
+    b = R.amplitud_balance_armonico(_cristal(), "2000", "4e-5", ce="10e-9", **_PIERCE)
+    assert all(ok for _t, ok, _d in b.verificacion), b.verificacion
+    ex_b, ex_d = x_ng / float(b.x) - 1, x_ng / float(b.x_descriptiva) - 1
+    ef_b, ef_d = f_ng / float(b.f) - 1, f_ng / float(b.f_descriptiva) - 1
+    print(f"Pierce: x {ex_b:+.4%} (descriptiva {ex_d:+.3%}); f {ef_b:+.3e} "
+          f"(descriptiva {ef_d:+.3e}); corrección de Richardson {(f16 - f8) / 3 / f16:.2e}")
+    assert abs(ex_b) < 1e-4 and abs(ef_b) < 1e-6, (ex_b, ef_b)
+    assert abs(ex_d) > 0.03 and abs(ef_d) > 1e-4

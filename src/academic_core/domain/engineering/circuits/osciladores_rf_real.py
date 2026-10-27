@@ -50,7 +50,12 @@ se declara.
    la función descriptiva y envolvente lenta, que se comprueban (si no, no
    da veredicto). La base acoplada por `CB` sigue a la tensión continua del
    colector: ignorarlo (base fija) predice squegging donde ngspice ve una
-   amplitud estable.
+   amplitud estable. También el Hartley (base y colector a la toma en banda
+   base: dos estados).
+6. **Balance armónico** (`amplitud_balance_armonico`, gates CI9-47 a 49):
+   Colpitts, Hartley y Pierce con BJT, con CB y CE en la red; y el squegging
+   con `modelo="balance"`, con la portadora del balance para el CE de cada
+   punto.
 """
 
 from __future__ import annotations
@@ -728,8 +733,10 @@ def estabilidad_amplitud(osc: Oscilador, r, i_polarizacion, ce, *, cb=None,
     """
     if not isinstance(osc, Oscilador):
         raise EntradaInvalida("se esperaba un Oscilador del dominio")
-    if osc.tipo != "colpitts":
-        raise EntradaInvalida("el criterio de squegging es para el Colpitts")
+    if osc.tipo not in ("colpitts", "hartley"):
+        raise EntradaInvalida("el criterio de squegging es para el Colpitts o el Hartley")
+    if osc.tipo == "hartley" and cb not in (None, ""):
+        raise EntradaInvalida("en el Hartley la base va a la toma por L2: no hay CB")
     if modelo not in ("descriptiva", "balance"):
         raise EntradaInvalida("modelo: «descriptiva» o «balance»")
     a = amplitud_estabilizada(osc, r, i_polarizacion, beta=beta, r_base=r_base,
@@ -779,62 +786,84 @@ def estabilidad_amplitud(osc: Oscilador, r, i_polarizacion, ce, *, cb=None,
         # Coeficientes del promediado: δI = c_v·(δvb − δve) + c_x·δx y
         # δx' = a_x·δI + b_x·δx. Con la descriptiva: c_v = I/VT, c_x = I·I1/I0,
         # a_x = σ'·x·g/VT, b_x = σ'·x·(I/VT)·g'.
-        c_v, c_x = db, da
-        a_x, b_x = kx * g / vt, kx * ie / vt * dg
+        coef_df = dict(c_v=db, c_x=da, a_x=kx * g / vt, b_x=kx * ie / vt * dg)
         s_compleja = ()
         extra_verif = []
+        portadoras: dict = {}
+        ce_en_portadora = modelo == "balance" and not _portadora_simple
         if modelo == "balance":
             from academic_core.domain.engineering.math.decimal_complex import DecimalComplex as DC
-            # Portadora con CB (fijo) y el emisor a masa de señal: CE es la
-            # variable del barrido y su efecto en la portadora (+0,014 % en G,
-            # gate CI9-46) lo acota el supuesto comprobado 1/(ωCE) ≤ re/10.
-            nb = _NucleoBalance(osc, rd, ie, vt, bd, rbd, Transistor(**fijos),
-                                None if _portadora_simple else cbd, None, None,
-                                armonicos, puntos)
-            u = nb.resuelve(a.x, w, ie)
-            x, w = u[0], u[1]
-            ua0 = u[2:]
 
-            def gk(x_, i_):
-                _ua, vv, icc, media = nb.armonicos_fijos(x_, w, i_, ua0)
-                return icc[1] * DC(vt / i_, _CERO) / vv[1], media
+            def coeficientes(c_e: Decimal) -> dict:
+                """Piezas del promediado con la portadora del balance: CB y el
+                emisor con CE (∥ RE) del punto `c_e` (en la comprobación de un
+                armónico, la portadora sin CB ni CE)."""
+                clave = c_e if ce_en_portadora else None
+                if clave in portadoras:
+                    return portadoras[clave]
+                nb = _NucleoBalance(osc, rd, ie, vt, bd, rbd, Transistor(**fijos),
+                                    None if _portadora_simple else cbd, clave,
+                                    None if clave is None else red, armonicos, puntos)
+                u = nb.resuelve(a.x, w, ie)
+                x_, w_ = u[0], u[1]
+                ua0 = u[2:]
 
-            gam, k0 = gk(x, ie)
-            hx, hi = x * Decimal("1e-9"), ie * Decimal("1e-9")
-            gxp, kxp = gk(x + hx, ie)
-            gxm, kxm = gk(x - hx, ie)
-            gip, kip = gk(x, ie + hi)
-            gim, kim = gk(x, ie - hi)
-            dgam_dx = (gxp - gxm) * DC(_UNO / (_DOS * hx), _CERO)
-            dgam_di = (gip - gim) * DC(_UNO / (_DOS * hi), _CERO)
-            dlnk_dx = (kxp.ln() - kxm.ln()) / (_DOS * hx)
-            dlnk_di = (kip.ln() - kim.ln()) / (_DOS * hi)
-            # rectificación: I = Is·e^{vdc/VT}·K(x, I)
-            den = _UNO - ie * dlnk_di
-            c_v, c_x = ie / vt / den, ie * dlnk_dx / den
-            # S = dp/dG en el cruce: 1 − G·H(p) = 0 ⇒ S = −H/(G·H')
-            gc = gam * DC(ie / vt, _CERO)
-            hh = nb.h(1, w)
+                def gk(xx, ii):
+                    _ua, vv, icc, media = nb.armonicos_fijos(xx, w_, ii, ua0)
+                    return icc[1] * DC(vt / ii, _CERO) / vv[1], media
 
-            def sens(d):
-                dw_ = w * d
-                hp, hm = nb.h(1, w + dw_), nb.h(1, w - dw_)
-                hprima = (hp - hm) / DC(_CERO, _DOS * dw_)   # dH/ds con s = jω
-                return -hh / (gc * hprima)
-            s_c, s_c2 = sens(Decimal("1e-10")), sens(Decimal("1e-12"))
-            s_compleja = (s_c.re, s_c.im)
-            sp = s_c.re
-            a_c = gam * DC(_UNO / vt, _CERO) + dgam_di * DC(ie / vt, _CERO)
-            a_x = x * (s_c * a_c).re
-            b_x = x * (s_c * dgam_dx * DC(ie / vt, _CERO)).re
+                gam, _k0 = gk(x_, ie)
+                hx, hi = x_ * Decimal("1e-9"), ie * Decimal("1e-9")
+                gxp, kxp = gk(x_ + hx, ie)
+                gxm, kxm = gk(x_ - hx, ie)
+                gip, kip = gk(x_, ie + hi)
+                gim, kim = gk(x_, ie - hi)
+                dgam_dx = (gxp - gxm) * DC(_UNO / (_DOS * hx), _CERO)
+                dgam_di = (gip - gim) * DC(_UNO / (_DOS * hi), _CERO)
+                dlnk_dx = (kxp.ln() - kxm.ln()) / (_DOS * hx)
+                dlnk_di = (kip.ln() - kim.ln()) / (_DOS * hi)
+                # rectificación: I = Is·e^{vdc/VT}·K(x, I)
+                den = _UNO - ie * dlnk_di
+                gc = gam * DC(ie / vt, _CERO)
+                hh = nb.h(1, w_)
+
+                def sens(d):
+                    # S = dp/dG en el cruce: 1 − G·H(p) = 0 ⇒ S = −H/(G·H')
+                    dw_ = w_ * d
+                    hprima = (nb.h(1, w_ + dw_) - nb.h(1, w_ - dw_)) / DC(_CERO, _DOS * dw_)
+                    return -hh / (gc * hprima)
+                s_c = sens(Decimal("1e-10"))
+                a_c = gam * DC(_UNO / vt, _CERO) + dgam_di * DC(ie / vt, _CERO)
+                portadoras[clave] = dict(
+                    c_v=ie / vt / den, c_x=ie * dlnk_dx / den,
+                    a_x=x_ * (s_c * a_c).re, b_x=x_ * (s_c * dgam_dx * DC(ie / vt, _CERO)).re,
+                    x=x_, w=w_, s=s_c, s2=sens(Decimal("1e-12")),
+                    cierre=(gc * hh - DC(_UNO, _CERO)).modulus())
+                return portadoras[clave]
+
+            cf = coeficientes(ced)
+            x, w = cf["x"], cf["w"]
+            s_compleja = (cf["s"].re, cf["s"].im)
+            sp = cf["s"].re
             extra_verif = [
-                ("balance: el régimen cierra (G·H(jω) = 1)",
-                 abs((gc * hh - DC(_UNO, _CERO)).modulus()) <= Decimal("1e-25"),
-                 f"|G·H − 1| = {(gc * hh - DC(_UNO, _CERO)).modulus()}"),
-                ("balance: S = dp/dG no depende del paso", abs((s_c2 / s_c - DC(_UNO, _CERO)).modulus())
-                 <= Decimal("1e-6"), f"{s_c} / {s_c2}"),
+                ("balance: el régimen cierra (G·H(jω) = 1)", cf["cierre"] <= Decimal("1e-25"),
+                 f"|G·H − 1| = {cf['cierre']}"),
+                ("balance: S = dp/dG no depende del paso",
+                 abs((cf["s2"] / cf["s"] - DC(_UNO, _CERO)).modulus()) <= Decimal("1e-6"),
+                 f"{cf['s']} / {cf['s2']}"),
             ]
             if armonicos > 1 and not _portadora_simple:
+                # La amplitud del balance con la portadora de este CE, con su
+                # truncación y su corrida de un armónico (sustituye a la
+                # validez del primer armónico de la descriptiva).
+                amp = amplitud_balance_armonico(
+                    osc, r, i_polarizacion, beta=beta, r_base=r_base, ro=ro, cpi=cpi, cmu=cmu,
+                    cb=cb, ce=ce, r_emisor=r_emisor, temperatura=temperatura,
+                    armonicos=armonicos, puntos=puntos)
+                extra_verif += [("balance (amplitud): " + t, ok, d) for t, ok, d in amp.verificacion]
+                extra_verif.append((
+                    "balance: la x del promediado es la de amplitud_balance_armonico",
+                    abs(amp.x / x - _UNO) <= Decimal("1e-20"), f"{x} / {amp.x}"))
                 uno = estabilidad_amplitud(
                     osc, r, i_polarizacion, ce, cb=cb, r_base=r_base, beta=beta, ro=ro, cpi=cpi,
                     cmu=cmu, r_emisor=r_emisor, temperatura=temperatura, barrido_ce=barrido_ce,
@@ -848,10 +877,19 @@ def estabilidad_amplitud(osc: Oscilador, r, i_polarizacion, ce, *, cb=None,
                 extra_verif.append((
                     "balance con un armónico y la portadora sin CB ni CE = descriptiva",
                     igual, f"CE_crít: {uno.ce_critica} / {desc.ce_critica} F"))
+        else:
+            def coeficientes(_c_e: Decimal) -> dict:
+                return coef_df
+        cf = coeficientes(ced)
 
-        def matriz(c_e: Decimal) -> list:
+        def matriz(c_e: Decimal, k: dict) -> list:
             # Filas de N = M⁻¹·A. Con `cb` los estados son (vc, vb, ve, x);
-            # sin `cb` la base es fija y quedan (ve, x).
+            # sin `cb` (o en el Hartley: base y colector a la toma por L2 y L1)
+            # la base es fija y quedan (ve, x).
+            # δI = c_v·(δvb − δve) + c_x·δx y δx' = a_x·δI + b_x·δx. Con la
+            # descriptiva: c_v = I/VT, c_x = I·I1/I0, a_x = σ'·x·g/VT,
+            # b_x = σ'·x·(I/VT)·g'.
+            c_v, c_x, a_x, b_x = k["c_v"], k["c_x"], k["a_x"], k["b_x"]
             if cbd is None:
                 d_i = [-c_v, c_x]                       # δI sobre (ve, x)
                 fila_e = [c / (alfa * c_e) for c in d_i]
@@ -877,23 +915,28 @@ def estabilidad_amplitud(osc: Oscilador, r, i_polarizacion, ce, *, cb=None,
             fila_x[3] += b_x
             return [f_c, f_b, fila_e, fila_x]
 
-        def decide(c_e: Decimal) -> bool | None:
-            coef = _caracteristico(matriz(c_e))
-            return _hurwitz(coef)
+        def decide(c_e: Decimal, k: dict) -> bool | None:
+            return _hurwitz(_caracteristico(matriz(c_e, k)))
 
-        coef = _caracteristico(matriz(ced))
+        def max_re(c_e: Decimal, k: dict) -> Decimal:
+            coef_ = _caracteristico(matriz(c_e, k))
+            return max(p.re for p in durand_kerner_roots(
+                make_polynomial(tuple(reversed(coef_)))).roots)
+
+        coef = _caracteristico(matriz(ced, cf))
         hurwitz = _hurwitz(coef)
         poli = make_polynomial(tuple(reversed(coef)))
         rr = durand_kerner_roots(poli)
         polos = tuple(rr.roots)
-        max_re = max(p.re for p in polos)
+        max_re_ced = max(p.re for p in polos)
         max_mod = max(p.modulus() for p in polos)
 
-        # Cambio de estabilidad en CE: rejilla logarítmica y bisección.
+        # Cambio de estabilidad en CE: rejilla logarítmica y bisección con las
+        # piezas de la portadora de la llamada (fijas).
         lo_ce, hi_ce = (_positivo(c, "CE del barrido") for c in barrido_ce)
         rejilla = [lo_ce * (hi_ce / lo_ce) ** (Decimal(k) / Decimal(60))
                    for k in range(61)]
-        decisiones = [decide(c) for c in rejilla]
+        decisiones = [decide(c, cf) for c in rejilla]
         ce_crit = None
         for k in range(60):
             d0, d1 = decisiones[k], decisiones[k + 1]
@@ -902,7 +945,7 @@ def estabilidad_amplitud(osc: Oscilador, r, i_polarizacion, ce, *, cb=None,
             bajo, alto = rejilla[k], rejilla[k + 1]
             for _ in range(200):
                 medio = (bajo * alto).sqrt()
-                if decide(medio) == d0:
+                if decide(medio, cf) == d0:
                     bajo = medio
                 else:
                     alto = medio
@@ -910,33 +953,73 @@ def estabilidad_amplitud(osc: Oscilador, r, i_polarizacion, ce, *, cb=None,
                     break
             ce_crit = (bajo * alto).sqrt()
             break
-
+        refino = []
+        if ce_en_portadora and ce_crit is not None:
+            # Con CE en la portadora las piezas dependen del CE: secante sobre
+            # máx Re(λ)(CE), con la portadora de cada punto, desde la bisección.
+            c0, c1 = ce_crit, ce_crit * Decimal("1.001")
+            f0_, f1_ = max_re(c0, coeficientes(c0)), max_re(c1, coeficientes(c1))
+            convergio = False
+            for _ in range(30):
+                if f1_ == f0_:
+                    break
+                c2 = c1 - f1_ * (c1 - c0) / (f1_ - f0_)
+                if not lo_ce <= c2 <= hi_ce:
+                    break
+                c0, f0_ = c1, f1_
+                c1 = c2
+                if abs(c1 / c0 - _UNO) <= Decimal("1e-12"):
+                    convergio = True
+                    break
+                f1_ = max_re(c1, coeficientes(c1))
+            ce_fijo, ce_crit = ce_crit, c1 if convergio else None
+            if ce_crit is not None:
+                d_bajo = decide(ce_crit * (_UNO - Decimal("1e-6")),
+                                coeficientes(ce_crit * (_UNO - Decimal("1e-6"))))
+                d_alto = decide(ce_crit * (_UNO + Decimal("1e-6")),
+                                coeficientes(ce_crit * (_UNO + Decimal("1e-6"))))
+                refino.append((
+                    "con la portadora de cada CE, la estabilidad cambia en CE_crít (±1e-6)",
+                    d_bajo is not None and d_alto is not None and d_bajo != d_alto,
+                    f"CE_crít = {ce_crit} F (con las piezas fijas de la llamada: {ce_fijo} F)"))
+            else:
+                refino.append(("la secante del umbral con CE en la portadora converge", False,
+                               f"desde {ce_fijo} F"))
         re = vt / ie
         z_ce = _UNO / (w * ced)
         tol = Decimal("1e-6")
-        verificacion = list(a.verificacion) + extra_verif + [
+        con_amplitud_balance = ce_en_portadora and armonicos > 1
+        base = [fila for fila in a.verificacion
+                if not (con_amplitud_balance and fila[0].startswith("la aproximación de primer armónico"))]
+        verificacion = base + extra_verif + refino + [
             ("dσ/dG no depende del paso de la diferencia centrada",
              abs(sp2 / sp_df - _UNO) <= tol, f"{sp_df} / {sp2} 1/(s·S)"),
             ("Routh-Hurwitz y las raíces dicen lo mismo",
-             hurwitz is not None and hurwitz == (max_re < 0),
-             f"Hurwitz: {hurwitz}; máx Re(λ) = {max_re} 1/s"),
-            ("el emisor está a masa de señal (1/(ωCE) ≤ re/10)",
-             z_ce <= re / 10, f"1/(ωCE) = {z_ce} Ω; re = {re} Ω"),
+             hurwitz is not None and hurwitz == (max_re_ced < 0),
+             f"Hurwitz: {hurwitz}; máx Re(λ) = {max_re_ced} 1/s"),
             ("los polos del promediado son lentos frente a la portadora (|λ| ≤ ω/10)",
              max_mod <= w / 10, f"máx |λ| = {max_mod} 1/s; ω = {w} rad/s"),
         ]
-        if cbd is not None:
+        if not ce_en_portadora:
+            # Con el balance, CE y CB están en la red de la portadora.
             verificacion.append((
-                "CB es un corto en la portadora (1/(ωCB) ≤ ωL/10)",
-                _UNO / (w * cbd) <= w * v["L"] / 10,
-                f"1/(ωCB) = {_UNO / (w * cbd)} Ω; ωL = {w * v['L']} Ω"))
-        else:
+                "el emisor está a masa de señal (1/(ωCE) ≤ re/10)",
+                z_ce <= re / 10, f"1/(ωCE) = {z_ce} Ω; re = {re} Ω"))
+            if cbd is not None:
+                verificacion.append((
+                    "CB es un corto en la portadora (1/(ωCB) ≤ ωL/10)",
+                    _UNO / (w * cbd) <= w * v["L"] / 10,
+                    f"1/(ωCB) = {_UNO / (w * cbd)} Ω; ωL = {w * v['L']} Ω"))
+        if cbd is None:
             # traza = 0: CE = (c_v/α + 1/RE)/(a_x·c_x + b_x); hace falta det > 0:
             # −c_v·b_x/α > (a_x·c_x + b_x)/RE (con la descriptiva: la forma de CI9-43).
-            k_g = a_x * c_x + b_x
-            cerrado = (c_v / alfa + (_CERO if red is None else _UNO / red)) / k_g if k_g > 0 else None
+            # Con CE en la portadora, con las piezas de la portadora de CE_crít.
+            k_ = cf if ce_crit is None else coeficientes(ce_crit)
+            k_g = k_["a_x"] * k_["c_x"] + k_["b_x"]
+            cerrado = (k_["c_v"] / alfa + (_CERO if red is None else _UNO / red)) / k_g \
+                if k_g > 0 else None
             if red is not None and cerrado is not None:
-                det_ok = -c_v * b_x / alfa > k_g / red
+                det_ok = -k_["c_v"] * k_["b_x"] / alfa > k_g / red
                 cerrado = cerrado if det_ok else None
             verificacion.append((
                 "sin CB, el umbral de la bisección es el de la forma cerrada",
@@ -948,7 +1031,9 @@ def estabilidad_amplitud(osc: Oscilador, r, i_polarizacion, ce, *, cb=None,
         estable = hurwitz if validos else None
         supuestos = tuple(a.supuestos) + (
             "envolvente promediada: δx' = σ'·x·δG, σ del par dominante lineal",
-            "banda base con L en corto; CB, C1, C2, RB, R y CE como en el montaje",
+            ("banda base con L en corto; CB, C1, C2, RB, R y CE como en el montaje"
+             if osc.tipo == "colpitts" else
+             "banda base con L1 y L2 en corto: base y colector fijos; solo CE"),
             "I es la corriente media de colector del régimen; I_E = I/α",
         ) + (() if red is None else (
             "emisor por RE ∥ CE a tensión fija (sin fuente de corriente)",))
@@ -1096,12 +1181,15 @@ class AmplitudBalance:
 
 def _circuito_hb(osc: Oscilador, rd: Decimal, tr: Transistor, rbd, cb, ce,
                  gm: Decimal | None = None, bd: Decimal | None = None,
-                 re_: Decimal | None = None) -> tuple:
+                 re_: Decimal | None = None, cristal: tuple | None = None) -> tuple:
     """Red lineal del balance armónico y el nudo de emisor.
 
     Colpitts: L del colector a la base (en serie con `cb` si la hay), C1, C2,
     R y `r_base` de la base a masa. Hartley: L2 de la base a la toma, L1 del
     colector a la toma (con M en T), C de base a colector, R; la toma es masa.
+    Cristal (Pierce con BJT): el resonador (C0 ∥ Ls–Rs–Cs) de la base al
+    colector, `cristal = (C1, C2, Rs)` con C1 en la base (entrada) y C2 en el
+    colector (salida), y R en el colector.
     Con `ce` el emisor es un nudo con CE a masa. Los parásitos van referidos
     al emisor. Con `gm`, la transconductancia lineal gm·vbe y la corriente de
     base gm·vbe/β (para la comprobación de polos)."""
@@ -1117,6 +1205,16 @@ def _circuito_hb(osc: Oscilador, rd: Decimal, tr: Transistor, rbd, cb, ce,
             _comp(c, "C3", "C", cb, "F", {"1": "m", "2": "b"})
         _comp(c, "C2", "C", v["C2"], "F", {"1": "b", "2": "0"})
         _comp(c, "C1", "C", v["C1"], "F", {"1": "c", "2": "0"})
+    elif osc.tipo == "cristal":
+        if cb is not None:
+            raise EntradaInvalida("en el Pierce el cristal no deja pasar continua: no hay CB")
+        c_ent, c_sal, rs_ = cristal
+        _comp(c, "C3", "C", v["C0"], "F", {"1": "b", "2": "c"})
+        _comp(c, "L1", "L", v["Ls"], "H", {"1": "b", "2": "x"})
+        _comp(c, "R4", "R", rs_, "Ω", {"1": "x", "2": "y"})
+        _comp(c, "C5", "C", v["Cs"], "F", {"1": "y", "2": "c"})
+        _comp(c, "C2", "C", c_ent, "F", {"1": "b", "2": "0"})
+        _comp(c, "C1", "C", c_sal, "F", {"1": "c", "2": "0"})
     else:
         if cb is not None:
             raise EntradaInvalida("en el Hartley la base va a la toma por L2: no hay CB")
@@ -1152,13 +1250,15 @@ class _NucleoBalance:
     """Red, H(jnω), corrientes de la exponencial y los dos solucionadores
     (armónicos a x y ω fijos; todo junto) del balance armónico."""
 
-    def __init__(self, osc, rd, ie, vt, bd, rbd, tr, cbd, ced, red_, armonicos, puntos):
+    def __init__(self, osc, rd, ie, vt, bd, rbd, tr, cbd, ced, red_, armonicos, puntos,
+                 cristal=None):
         from academic_core.domain.engineering.math.decimal_complex import DecimalComplex as DC
         self.DC = DC
         self.osc, self.rd, self.ie, self.vt, self.bd, self.rbd, self.tr = osc, rd, ie, vt, bd, rbd, tr
         self.cbd, self.ced, self.red_ = cbd, ced, red_
         self.n, self.m = armonicos, puntos
-        circuito, self.emisor = _circuito_hb(osc, rd, tr, rbd, cbd, ced, re_=red_)
+        circuito, self.emisor = _circuito_hb(osc, rd, tr, rbd, cbd, ced, re_=red_,
+                                             cristal=cristal)
         self.red = MnaS(circuito)
         self.inv_b = _CERO if bd is None else _UNO / bd
         self.pi2 = _DOS * decimal_pi()
@@ -1293,12 +1393,57 @@ class _NucleoBalance:
         return self._newton(u, residuo, lambda u_, k: abs(u_[k]) if k < 2 else self.vt * u_[0])
 
 
+def _descriptiva_cristal(osc: Oscilador, rd: Decimal, tr: Transistor, rbd, bd, ie: Decimal,
+                        cristal: tuple, temperatura="300.15") -> tuple:
+    """(x, f) del primer armónico del Pierce con BJT, emisor a masa de señal.
+
+    G = gm crítica de la red lineal con rπ = β/G: bisección sobre la parte
+    real del par dominante (otro camino que el Newton del balance); luego
+    x de g(x) = G/gm0."""
+    vt = tension_termica(temperatura)
+    gm0 = ie / vt
+    w0 = _DOS * decimal_pi() * osc.f0
+
+    def polo(g_):
+        lin, _e = _circuito_hb(osc, rd, tr, rbd, None, None, gm=g_, bd=bd, cristal=cristal)
+        return _par_dominante(lin, w0)[0]
+    if polo(gm0).re <= 0:
+        raise EntradaInvalida(f"no arranca: con gm del punto Q = {gm0} S el par dominante "
+                              "no cruza a Re > 0")
+    bajo, alto = _CERO, gm0
+    for _ in range(200):
+        medio = (bajo + alto) / 2
+        if polo(medio).re < 0:
+            bajo = medio
+        else:
+            alto = medio
+        if alto - bajo <= Decimal("1e-30") * alto:
+            break
+    g = (bajo + alto) / 2
+    w_c = polo(g).im
+    objetivo = g / gm0
+    xb, xa = _CERO, Decimal(1)
+    while _g_relativa(xa) > objetivo:
+        xa *= 2
+        if xa > Decimal(4000):
+            raise EntradaInvalida("la amplitud no queda acotada")
+    for _ in range(250):
+        xm = (xb + xa) / 2
+        if _g_relativa(xm) > objetivo:
+            xb = xm
+        else:
+            xa = xm
+        if xa - xb <= Decimal("1e-40") * xa:
+            break
+    return (xb + xa) / 2, w_c / (_DOS * decimal_pi())
+
+
 def amplitud_balance_armonico(osc: Oscilador, r, i_polarizacion, *, beta=None,
                               r_base=None, ro=None, cpi=None, cmu=None, cb=None, ce=None,
                               r_emisor=None, temperatura="300.15", armonicos: int = 6,
-                              puntos: int = 128,
+                              puntos: int = 128, cristal: tuple | None = None,
                               verifica_truncacion: bool = True) -> AmplitudBalance:
-    """Amplitud y frecuencia del Colpitts o del Hartley por balance armónico.
+    """Amplitud y frecuencia del Colpitts, del Hartley o del Pierce por balance armónico.
 
     La función descriptiva (`amplitud_estabilizada`) supone vbe sinusoidal.
     Aquí vbe(θ) = Re Σ_{n=1..N} V_n·e^{jnθ} (V_1 real: referencia de fase) e
@@ -1311,19 +1456,35 @@ def amplitud_balance_armonico(osc: Oscilador, r, i_polarizacion, *, beta=None,
     con paso amortiguado (en el Hartley los armónicos son fuertes).
 
     Ve la componente en cuadratura que los armónicos dan a Ic1 (efecto
-    Groszkowski), que la función descriptiva no ve (gate CI9-46 §1)."""
-    if not isinstance(osc, Oscilador) or osc.tipo not in ("colpitts", "hartley"):
-        raise EntradaInvalida("el balance armónico es para el Colpitts o el Hartley")
+    Groszkowski), que la función descriptiva no ve (gate CI9-46 §1).
+
+    Cristal (`osc.tipo == "cristal"`): Pierce con BJT, el resonador de la base
+    al colector y `cristal = (C1, C2, Rs)` (C1 en la base, C2 en el colector,
+    Rs del resonador). La descriptiva de partida es la del primer armónico
+    con la red lineal del Pierce: G = gm crítica con rπ = β/G (bisección
+    sobre la parte real del par dominante) y G(x) = G (emisor a masa de
+    señal)."""
+    if not isinstance(osc, Oscilador) or osc.tipo not in ("colpitts", "hartley", "cristal"):
+        raise EntradaInvalida("el balance armónico es para el Colpitts, el Hartley o el cristal")
+    if (osc.tipo == "cristal") != (cristal is not None):
+        raise EntradaInvalida("cristal = (C1, C2, Rs) va con un cristal del dominio, y solo con él")
     if not (isinstance(armonicos, int) and 1 <= armonicos <= 20):
         raise EntradaInvalida("armónicos: entero de 1 a 20")
     if not (isinstance(puntos, int) and puntos >= 4 * armonicos + 8 and puntos % 2 == 0):
         raise EntradaInvalida("puntos: par y ≥ 4·armónicos + 8")
-    a = amplitud_estabilizada(osc, r, i_polarizacion, beta=beta, r_base=r_base, ro=ro,
-                              cpi=cpi, cmu=cmu, temperatura=temperatura)
+    a = None if cristal is not None else amplitud_estabilizada(
+        osc, r, i_polarizacion, beta=beta, r_base=r_base, ro=ro, cpi=cpi, cmu=cmu,
+        temperatura=temperatura)
     with con_precision():
         rd = _positivo(r, "R")
         ie = _positivo(i_polarizacion, "I")
         vt = tension_termica(temperatura)
+        crd = None
+        if cristal is not None:
+            if not (isinstance(cristal, (tuple, list)) and len(cristal) == 3):
+                raise EntradaInvalida("cristal = (C1, C2, Rs)")
+            crd = (_positivo(cristal[0], "C1"), _positivo(cristal[1], "C2"),
+                   _positivo(cristal[2], "Rs"))
         bd = None if beta in (None, "") else _positivo(beta, "β")
         rbd = None if r_base in (None, "") else _positivo(r_base, "R base")
         cbd = None if cb in (None, "") else _positivo(cb, "CB")
@@ -1334,9 +1495,14 @@ def amplitud_balance_armonico(osc: Oscilador, r, i_polarizacion, *, beta=None,
         tr = Transistor(ro=None if ro in (None, "") else _positivo(ro, "ro"),
                         cpi=None if cpi in (None, "") else _positivo(cpi, "Cπ"),
                         cmu=None if cmu in (None, "") else _positivo(cmu, "Cμ"))
-        nb = _NucleoBalance(osc, rd, ie, vt, bd, rbd, tr, cbd, ced, red_, armonicos, puntos)
+        nb = _NucleoBalance(osc, rd, ie, vt, bd, rbd, tr, cbd, ced, red_, armonicos, puntos,
+                            cristal=crd)
         pi2 = nb.pi2
-        u = nb.resuelve(a.x, pi2 * a.f, ie)
+        if a is not None:
+            x_d, f_d = a.x, a.f
+        else:
+            x_d, f_d = _descriptiva_cristal(osc, rd, tr, rbd, bd, ie, crd, temperatura)
+        u = nb.resuelve(x_d, pi2 * f_d, ie)
         x, w = u[0], u[1]
         v = nb._v(x, u[2:])
         ic, rect = nb.corrientes(v, ie)
@@ -1358,7 +1524,8 @@ def amplitud_balance_armonico(osc: Oscilador, r, i_polarizacion, *, beta=None,
         ]
         if armonicos == 1:
             # Segundo camino 2: con gm = G el par dominante de la red está sobre jω.
-            lin, _e = _circuito_hb(osc, rd, tr, rbd, cbd, ced, gm=g.re, bd=bd, re_=red_)
+            lin, _e = _circuito_hb(osc, rd, tr, rbd, cbd, ced, gm=g.re, bd=bd, re_=red_,
+                                   cristal=crd)
             p, _ = _par_dominante(lin, w)
             verificacion.append((
                 "un armónico: con gm = G el par dominante de la red está sobre jω",
@@ -1368,15 +1535,15 @@ def amplitud_balance_armonico(osc: Oscilador, r, i_polarizacion, *, beta=None,
             if cbd is None and ced is None:
                 verificacion.append((
                     "un armónico sin CB ni CE: es la función descriptiva",
-                    abs(x / a.x - _UNO) <= Decimal("1e-20") and abs(w / (pi2 * a.f) - _UNO) <= Decimal("1e-20"),
-                    f"x = {x} (descriptiva {a.x}); f = {w / pi2} (descriptiva {a.f})"))
+                    abs(x / x_d - _UNO) <= Decimal("1e-20") and abs(w / (pi2 * f_d) - _UNO) <= Decimal("1e-20"),
+                    f"x = {x} (descriptiva {x_d}); f = {w / pi2} (descriptiva {f_d})"))
         else:
             if verifica_truncacion:
                 mas = amplitud_balance_armonico(
                     osc, r, i_polarizacion, beta=beta, r_base=r_base, ro=ro, cpi=cpi, cmu=cmu,
                     cb=cb, ce=ce, r_emisor=r_emisor, temperatura=temperatura,
                     armonicos=armonicos + 4, puntos=max(puntos, 8 * (armonicos + 4)),
-                    verifica_truncacion=False)
+                    cristal=cristal, verifica_truncacion=False)
                 dx_t, df_t = abs(mas.x / x - _UNO), abs(mas.f * pi2 / w - _UNO)
                 verificacion.append((
                     "truncación: con 4 armónicos más, x y f cambian < 1e-4",
@@ -1386,18 +1553,21 @@ def amplitud_balance_armonico(osc: Oscilador, r, i_polarizacion, *, beta=None,
                                             ro=ro, cpi=cpi, cmu=cmu, cb=cb, ce=ce,
                                             r_emisor=r_emisor, temperatura=temperatura,
                                             armonicos=1, puntos=max(64, puntos // 2),
-                                            verifica_truncacion=False)
+                                            cristal=cristal, verifica_truncacion=False)
             verificacion.append(("la corrida de un armónico se comprueba (polos y descriptiva)",
                                  all(ok for _t, ok, _d in uno.verificacion),
                                  "; ".join(f"{t}: {ok}" for t, ok, _d in uno.verificacion)))
         arm = tuple((n, v[n], v[n].modulus() / v1) for n in range(2, armonicos + 1))
         return AmplitudBalance(
             x=x, v_base=v1, f=w / pi2, armonicos=arm, g_compleja=(g.re, g.im),
-            x_descriptiva=a.x, f_descriptiva=a.f, residuo=residuo, rectificacion=rect,
+            x_descriptiva=x_d, f_descriptiva=f_d, residuo=residuo, rectificacion=rect,
             verificacion=tuple(verificacion),
             supuestos=(f"{osc.tipo}; " + ("emisor a masa de señal" if ced is None
                                           else f"emisor con CE = {ced} F"
                                           + ("" if red_ is None else f" ∥ RE = {red_} Ω"))
-                       + ("" if cbd is None else f"; CB = {cbd} F en serie con L"),
+                       + ("" if cbd is None else f"; CB = {cbd} F en serie con L")
+                       + ("" if crd is None else
+                          f"; Pierce: C1 = {crd[0]} F (base), C2 = {crd[1]} F (colector), "
+                          f"Rs = {crd[2]} Ω"),
                        "BJT exponencial sin memoria (sin capacidades de unión ni rb)",
                        f"{armonicos} armónicos y {puntos} puntos de cuadratura"))

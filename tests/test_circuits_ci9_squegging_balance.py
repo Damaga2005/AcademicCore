@@ -2,7 +2,7 @@
 """Squegging con el balance armónico (`estabilidad_amplitud(..., modelo="balance")`, gate CI9-48).
 
 El promediado usa, en vez de la función descriptiva: x del balance armónico
-(portadora con CB), γ(x, I) = Ic1·VT/(I·V1) y K(x, I) = ⟨e^{vbe_ac/VT}⟩ de la
+(portadora con CB y, desde el CI9-49, con el CE de cada punto), γ(x, I) = Ic1·VT/(I·V1) y K(x, I) = ⟨e^{vbe_ac/VT}⟩ de la
 forma de onda resuelta (con sus derivadas en x e I) y S = dp/dG = −H/(G·H')
 complejo (δx'/x = Re(S·δG)). Con un armónico y la portadora sin CB es la
 descriptiva (comprobación interna). Contra ngspice: el pliegue con RE = 400 Ω
@@ -40,9 +40,13 @@ def test_se_comprueba_y_un_armonico_es_la_descriptiva():
 
 
 def test_el_umbral_no_depende_del_ce_de_la_llamada():
-    a = _e("1e-3", "1e-7", "balance", cb="100e-9").ce_critica
-    b = _e("1e-3", "4e-7", "balance", cb="100e-9").ce_critica
-    assert a == b
+    # La portadora lleva el CE de cada punto (CI9-49): la secante parte de
+    # piezas distintas según el CE de la llamada y llega al mismo umbral.
+    a = _e("1e-3", "1e-7", "balance", cb="100e-9")
+    b = _e("1e-3", "4e-7", "balance", cb="100e-9")
+    assert abs(a.ce_critica / b.ce_critica - 1) < 1e-9
+    fila = "con la portadora de cada CE, la estabilidad cambia en CE_crít (±1e-6)"
+    assert {t: ok for t, ok, _d in a.verificacion}[fila]
 
 
 @pytest.mark.parametrize("i, cb, rb", [("2e-3", "100e-9", "1000"), ("5e-4", "100e-9", "2200"),
