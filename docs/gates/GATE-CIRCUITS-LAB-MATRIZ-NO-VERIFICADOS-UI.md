@@ -62,13 +62,16 @@ ngspice no está instalado.
 | mutaciones (§2), script local | 7/7 detectadas |
 | `python tests/circuits_matriz_logica.py --write` | matriz regenerada: CI-AN-13 gana el enlace a la prueba nueva; recuentos sin cambios |
 | `python -m compileall -q src` | sin errores |
-| suite ampliada (§4) | ver §4 |
+| suite ampliada (§4) | **3730 passed, 1 skipped** |
 
 ## 4. Suite ampliada
 
 `QT_QPA_PLATFORM=offscreen python -m pytest -o addopts="" -q -n 8 -m "not external" tests/test_circuits*.py
 tests/test_rf*.py tests/test_f8p3_rf.py tests/test_architecture.py tests/test_f8p5_satcom.py
-tests/test_e04_explainable_engineering_deep.py tests/test_*security*.py`: PENDIENTE.
+tests/test_e04_explainable_engineering_deep.py tests/test_*security*.py`: **3730 passed, 1 skipped**
+(7 min 41 s). Las pruebas `external` (ngspice) quedan **deseleccionadas** con `-m "not external"`,
+como en el CI; por eso el recuento no es comparable 1:1 con el del gate anterior (que las contaba
+como skipped). No se ha corrido la suite completa del repositorio.
 
 ## 5. Lo que no se ha probado
 
