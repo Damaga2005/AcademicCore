@@ -38,9 +38,19 @@ los de la base; si pasan del 5 % de `V1` la fila es falsa (el Hartley, donde
 que ese circuito no llega al régimen y se bloquea);
 `β` y `VA` constantes; sin saturación ni corte del colector (se comprueba
 con `VCE` si se da); el emisor está a masa de señal. Lo que **no** se
-calcula: el arranque desde el ruido ni un criterio general de estabilidad de
-la amplitud («squegging»); cuando la función descriptiva vale (armónicos
-pequeños) la amplitud se ha contrastado con ngspice, y cuando no, se declara.
+calcula: el arranque desde el ruido; cuando la función descriptiva vale
+(armónicos pequeños) la amplitud se ha contrastado con ngspice, y cuando no,
+se declara.
+
+5. **Estabilidad de la amplitud** («squegging», cierre de CI-9):
+   `estabilidad_amplitud` linealiza el sistema promediado de la envolvente y
+   la red de polarización en banda base del Colpitts real (colector por `R`,
+   base acoplada por `CB`, emisor `I_pol ∥ CE`) y decide por Routh-Hurwitz.
+   No es un criterio universal: vale para ese montaje, con los supuestos de
+   la función descriptiva y envolvente lenta, que se comprueban (si no, no
+   da veredicto). La base acoplada por `CB` sigue a la tensión continua del
+   colector: ignorarlo (base fija) predice squegging donde ngspice ve una
+   amplitud estable.
 """
 
 from __future__ import annotations
@@ -73,8 +83,9 @@ from .osciladores_rf import (
 )
 
 __all__ = [
-    "Amplitud", "ArranqueReal", "Crecimiento", "PuntoQ", "Transistor",
-    "amplitud_estabilizada", "arranque_real", "bessel_i",
+    "Amplitud", "ArranqueReal", "Crecimiento", "EstabilidadAmplitud", "PuntoQ",
+    "Transistor", "amplitud_estabilizada", "arranque_real", "bessel_i",
+    "estabilidad_amplitud",
     "crecimiento_pierce", "hibrido_pi", "punto_q",
 ]
 
@@ -605,6 +616,257 @@ def amplitud_estabilizada(osc: Oscilador, r, i_polarizacion, *, beta=None,
             armonicos=tuple(armonicos), distorsion=distorsion,
             verificacion=tuple(verificacion), pasos=pasos,
             supuestos=tuple(supuestos))
+
+
+# ---------------------------------------------------------------------------
+# Estabilidad de la amplitud («squegging») con la RC del emisor
+# ---------------------------------------------------------------------------
+
+@dataclass(frozen=True)
+class EstabilidadAmplitud:
+    tipo: str
+    ce: Decimal
+    estable: bool | None            # None: no se cumplen los supuestos
+    polos: tuple                    # raíces del polinomio característico (1/s)
+    coeficientes: tuple             # det(sI − N), ascendentes
+    ce_critica: Decimal | None      # cambio de estabilidad en [CE_mín, CE_máx]
+    sigma_prima: Decimal            # dRe(p)/dG en el régimen (1/(s·S))
+    x: Decimal
+    verificacion: tuple = ()
+    pasos: tuple = ()
+    supuestos: tuple = ()
+
+
+def _dg_relativa(x: Decimal) -> Decimal:
+    """`g'(x)` de `g = 2·I1/(x·I0)`, con `I0' = I1` e `I1' = I0 − I1/x`."""
+    i0, i1 = _bessel_serie(0, x), _bessel_serie(1, x)
+    return _DOS * (x * i0 * i0 - _DOS * i1 * i0 - x * i1 * i1) / (x * x * i0 * i0)
+
+
+def _caracteristico(n: list) -> list:
+    """`det(sI − N)` por Faddeev-LeVerrier, coeficientes ascendentes."""
+    m = len(n)
+    coef = [_CERO] * (m + 1)
+    coef[m] = _UNO
+    prev = [[_CERO] * m for _ in range(m)]
+    for k in range(1, m + 1):
+        mk = [[sum((n[i][t] * prev[t][j] for t in range(m)), _CERO)
+               + (coef[m - k + 1] if i == j else _CERO) for j in range(m)]
+              for i in range(m)]
+        nm = [[sum((n[i][t] * mk[t][j] for t in range(m)), _CERO) for j in range(m)]
+              for i in range(m)]
+        coef[m - k] = -sum((nm[i][i] for i in range(m)), _CERO) / Decimal(k)
+        prev = mk
+    return coef
+
+
+def _hurwitz(coef: list) -> bool | None:
+    """Routh sobre `Σ c_k s^k` (ascendentes, `c_n > 0`); `None` si un pivote es 0."""
+    desc = list(reversed(coef))
+    filas = [desc[0::2], desc[1::2]]
+    while len(filas[-1]) < len(filas[-2]):
+        filas[-1].append(_CERO)
+    for _ in range(len(desc) - 2):
+        a, b = filas[-2], filas[-1]
+        if b[0] == 0:
+            return None
+        nueva = [(b[0] * a[k + 1] - a[0] * b[k + 1]) / b[0]
+                 for k in range(len(a) - 1)] + [_CERO]
+        filas.append(nueva)
+    primera = [f[0] for f in filas[:len(desc)]]
+    if any(c == 0 for c in primera):
+        return None
+    return all(c > 0 for c in primera)
+
+
+def estabilidad_amplitud(osc: Oscilador, r, i_polarizacion, ce, *, cb=None,
+                         r_base=None, beta=None, ro=None, cpi=None, cmu=None,
+                         temperatura="300.15",
+                         barrido_ce=("1e-12", "1e-3")) -> EstabilidadAmplitud:
+    """Criterio de estabilidad de la amplitud («squegging») del Colpitts real.
+
+    Montaje (el del contraste con ngspice): colector a `VCC` por `R` con `C1`
+    a masa, `L` del colector a la base a través de `CB`, `C2` y `RB` de la
+    base a masa, emisor con fuente `I_pol` y `CE` a masa. Sin `cb`, la base
+    está a tensión continua fija (polarización rígida aparte).
+
+    Promediado (envolvente lenta frente a la portadora), linealizado en el
+    régimen de `amplitud_estabilizada`. Estados: la tensión de banda base del
+    colector `vc`, de la base `vb` y del emisor `ve` (con `L` en corto: a
+    esas frecuencias `ωL` es despreciable) y `x = V1/VT`:
+
+    * corriente media de colector `I = Is·e^{(vb − ve)/VT}·I0(x)`:
+      `δI = I·(I1/I0)·δx + (I/VT)·(δvb − δve)`;
+    * `(C1 + CB)·vc' − CB·vb' = −vc/R − δI`;
+      `(C2 + CB)·vb' − CB·vc' = −vb/RB − δI/β`; `CE·ve' = δI/α`;
+    * `δx' = σ'·x·δG`, con `G = (I/VT)·g(x)`, `g = 2I1/(xI0)` y `σ' = dRe(p)/dG`
+      del par dominante de la red lineal (diferencias centradas de los polos).
+
+    Squegging = algún polo del sistema promediado con parte real positiva
+    (la envolvente crece u oscila alrededor del régimen). La decisión es de
+    Routh-Hurwitz sobre el polinomio característico (Faddeev-LeVerrier); el
+    segundo camino son sus raíces (Durand-Kerner). Sin `cb` el sistema es de
+    dos estados y además hay forma cerrada:
+    `CE_crít = 1/(α·σ'·x·(g·I1/I0 + g'))`.
+
+    Supuestos que se comprueban (si alguno falla, `estable = None`): los de
+    `amplitud_estabilizada` (primer armónico, arranque); emisor a masa de
+    señal (`1/(ωCE) ≤ re/10`); `CB` corto en la portadora (`1/(ωCB) ≤ ωL/10`);
+    todos los polos lentos frente a la portadora (`|λ| ≤ ω/10`).
+    """
+    if not isinstance(osc, Oscilador):
+        raise EntradaInvalida("se esperaba un Oscilador del dominio")
+    if osc.tipo != "colpitts":
+        raise EntradaInvalida("el criterio de squegging es para el Colpitts")
+    a = amplitud_estabilizada(osc, r, i_polarizacion, beta=beta, r_base=r_base,
+                              ro=ro, cpi=cpi, cmu=cmu, temperatura=temperatura)
+    with con_precision():
+        rd = _positivo(r, "R")
+        ie = _positivo(i_polarizacion, "I")
+        ced = _positivo(ce, "CE")
+        cbd = None if cb in (None, "") else _positivo(cb, "CB")
+        vt = tension_termica(temperatura)
+        bd = None if beta in (None, "") else _positivo(beta, "β")
+        rbd = None if r_base in (None, "") else _positivo(r_base, "R base")
+        alfa = _UNO if bd is None else bd / (bd + _UNO)
+        fijos = dict(
+            ro=None if ro in (None, "") else _positivo(ro, "ro"),
+            cpi=None if cpi in (None, "") else _positivo(cpi, "Cπ"),
+            cmu=None if cmu in (None, "") else _positivo(cmu, "Cμ"))
+        v = _valores(osc)
+        w = _DOS * decimal_pi() * a.f
+
+        def sigma(g_: Decimal) -> Decimal:
+            conductancia = _CERO
+            if bd is not None:
+                conductancia += g_ / bd
+            if rbd is not None:
+                conductancia += _UNO / rbd
+            tr = Transistor(rpi=None if conductancia == 0 else _UNO / conductancia,
+                            **fijos)
+            p, _ = _par_dominante(_constructor(osc, rd, tr)(g_), w)
+            return p.re
+
+        def sigma_prima(delta: Decimal) -> Decimal:
+            h = a.g_efectiva * delta
+            return (sigma(a.g_efectiva + h) - sigma(a.g_efectiva - h)) / (_DOS * h)
+
+        sp = sigma_prima(Decimal("1e-10"))
+        sp2 = sigma_prima(Decimal("1e-12"))
+        x = a.x
+        i0, i1 = _bessel_serie(0, x), _bessel_serie(1, x)
+        g = _g_relativa(x)
+        dg = _dg_relativa(x)
+        da = ie * i1 / i0                   # ∂I/∂x
+        db = ie / vt                        # ∂I/∂vbe
+        kx = sp * x                         # δx' = kx·δG
+
+        def matriz(c_e: Decimal) -> list:
+            # Filas de N = M⁻¹·A. Con `cb` los estados son (vc, vb, ve, x);
+            # sin `cb` la base es fija y quedan (ve, x).
+            if cbd is None:
+                d_i = [-db, da]                         # δI sobre (ve, x)
+                fila_e = [c / (alfa * c_e) for c in d_i]
+                fila_x = [kx * g / vt * c for c in d_i]
+                fila_x[1] += kx * ie / vt * dg
+                return [fila_e, fila_x]
+            d_i = [_CERO, db, -db, da]                  # δI sobre (vc, vb, ve, x)
+            fc = [-c for c in d_i]
+            fc[0] -= _UNO / rd
+            fb = [-(c / bd if bd is not None else _CERO) for c in d_i]
+            if rbd is not None:
+                fb[1] -= _UNO / rbd
+            m11, m12, m22 = v["C1"] + cbd, -cbd, v["C2"] + cbd
+            det_m = m11 * m22 - m12 * m12
+            f_c = [(m22 * p - m12 * q) / det_m for p, q in zip(fc, fb)]
+            f_b = [(-m12 * p + m11 * q) / det_m for p, q in zip(fc, fb)]
+            fila_e = [c / (alfa * c_e) for c in d_i]
+            fila_x = [kx * g / vt * c for c in d_i]
+            fila_x[3] += kx * ie / vt * dg
+            return [f_c, f_b, fila_e, fila_x]
+
+        def decide(c_e: Decimal) -> bool | None:
+            coef = _caracteristico(matriz(c_e))
+            return _hurwitz(coef)
+
+        coef = _caracteristico(matriz(ced))
+        hurwitz = _hurwitz(coef)
+        poli = make_polynomial(tuple(reversed(coef)))
+        rr = durand_kerner_roots(poli)
+        polos = tuple(rr.roots)
+        max_re = max(p.re for p in polos)
+        max_mod = max(p.modulus() for p in polos)
+
+        # Cambio de estabilidad en CE: rejilla logarítmica y bisección.
+        lo_ce, hi_ce = (_positivo(c, "CE del barrido") for c in barrido_ce)
+        rejilla = [lo_ce * (hi_ce / lo_ce) ** (Decimal(k) / Decimal(60))
+                   for k in range(61)]
+        decisiones = [decide(c) for c in rejilla]
+        ce_crit = None
+        for k in range(60):
+            d0, d1 = decisiones[k], decisiones[k + 1]
+            if d0 is None or d1 is None or d0 == d1:
+                continue
+            bajo, alto = rejilla[k], rejilla[k + 1]
+            for _ in range(200):
+                medio = (bajo * alto).sqrt()
+                if decide(medio) == d0:
+                    bajo = medio
+                else:
+                    alto = medio
+                if alto / bajo - _UNO <= Decimal("1e-25"):
+                    break
+            ce_crit = (bajo * alto).sqrt()
+            break
+
+        re = vt / ie
+        z_ce = _UNO / (w * ced)
+        tol = Decimal("1e-6")
+        verificacion = list(a.verificacion) + [
+            ("dσ/dG no depende del paso de la diferencia centrada",
+             abs(sp2 / sp - _UNO) <= tol, f"{sp} / {sp2} 1/(s·S)"),
+            ("Routh-Hurwitz y las raíces dicen lo mismo",
+             hurwitz is not None and hurwitz == (max_re < 0),
+             f"Hurwitz: {hurwitz}; máx Re(λ) = {max_re} 1/s"),
+            ("el emisor está a masa de señal (1/(ωCE) ≤ re/10)",
+             z_ce <= re / 10, f"1/(ωCE) = {z_ce} Ω; re = {re} Ω"),
+            ("los polos del promediado son lentos frente a la portadora (|λ| ≤ ω/10)",
+             max_mod <= w / 10, f"máx |λ| = {max_mod} 1/s; ω = {w} rad/s"),
+        ]
+        if cbd is not None:
+            verificacion.append((
+                "CB es un corto en la portadora (1/(ωCB) ≤ ωL/10)",
+                _UNO / (w * cbd) <= w * v["L"] / 10,
+                f"1/(ωCB) = {_UNO / (w * cbd)} Ω; ωL = {w * v['L']} Ω"))
+        else:
+            k_cerrado = g * i1 / i0 + dg
+            umbral = alfa * sp * x * k_cerrado
+            cerrado = _UNO / umbral if umbral > 0 else None
+            verificacion.append((
+                "sin CB, el umbral de la bisección es el de la forma cerrada",
+                (cerrado is None and ce_crit is None) or (
+                    cerrado is not None and ce_crit is not None
+                    and abs(ce_crit / cerrado - _UNO) <= tol),
+                f"bisección: {ce_crit} F; cerrada: {cerrado} F"))
+        validos = all(ok for _t, ok, _d in verificacion)
+        estable = hurwitz if validos else None
+        supuestos = tuple(a.supuestos) + (
+            "envolvente promediada: δx' = σ'·x·δG, σ del par dominante lineal",
+            "banda base con L en corto; CB, C1, C2, RB, R y CE como en el montaje",
+            "I es la corriente media de colector del régimen; I_E = I/α",
+        )
+        pasos = (
+            ("SOLVE", "sistema promediado", "M·y' = A·y, y = (vc, vb, ve, x)",
+             "det(sI − N) = " + " + ".join(f"{c}·s^{k}" for k, c in enumerate(coef)),
+             "Faddeev-LeVerrier"),
+            ("CHECK", "Routh-Hurwitz", "primera columna > 0",
+             "estable" if hurwitz else "squegging" if hurwitz is False else "indeciso",
+             "segundo camino: raíces"),
+        )
+        return EstabilidadAmplitud(
+            tipo=osc.tipo, ce=ced, estable=estable, polos=polos,
+            coeficientes=tuple(coef), ce_critica=ce_crit, sigma_prima=sp, x=x,
+            verificacion=tuple(verificacion), pasos=pasos, supuestos=supuestos)
 
 
 # ---------------------------------------------------------------------------
