@@ -62,3 +62,11 @@ temperatura.
 
 Cascadas con función de red de grado > 32 (se declaran); las plantillas del
 generador (CI-13, fase no empezada).
+
+## 6. Suite completa (local, olas 37–41 y F8-L 1.2)
+
+`QT_QPA_PLATFORM=offscreen python -m pytest -o addopts="" tests -q -n 4 -p no:cacheprovider`
+(ngspice 42): **15298 passed, 3 failed, 37 skipped, 1 xfailed** en 33 min 14 s.
+Los 3 fallos son los mismos de la suite anterior (`test_f7a_runtime.py` ×2,
+`test_f7b1_simulation.py` ×1): exigen literalmente ngspice 47 y el entorno
+tiene la 42; esta rama no toca esos ficheros. **No es CI** (no hay PR).
