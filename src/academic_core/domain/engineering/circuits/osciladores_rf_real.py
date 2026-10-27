@@ -66,6 +66,7 @@ from academic_core.domain.engineering.control.poly import (
 from academic_core.domain.engineering.math.trig import (
     decimal_cos,
     decimal_pi,
+    decimal_sin,
 )
 from academic_core.domain.engineering.units import Quantity, parse_unit
 
@@ -83,8 +84,9 @@ from .osciladores_rf import (
 )
 
 __all__ = [
-    "Amplitud", "ArranqueReal", "Crecimiento", "EstabilidadAmplitud", "PuntoQ",
-    "Transistor", "amplitud_estabilizada", "arranque_real", "bessel_i",
+    "Amplitud", "AmplitudBalance", "ArranqueReal", "Crecimiento", "EstabilidadAmplitud",
+    "PuntoQ", "Transistor", "amplitud_balance_armonico", "amplitud_estabilizada",
+    "arranque_real", "bessel_i",
     "estabilidad_amplitud",
     "crecimiento_pierce", "hibrido_pi", "punto_q",
 ]
@@ -986,3 +988,163 @@ def crecimiento_pierce(osc: Oscilador, pierce: tuple, rs, *, factor="2",
                            sigma_trapezoidal=sigma_tr, sigma_medida=sigma,
                            f_polo=f_p, f_trapezoidal=f_tr, f_medida=f_med,
                            verificacion=verificacion)
+
+
+# ---------------------------------------------------------------------------
+# Balance armónico del Colpitts (gate CI9-47 §2)
+# ---------------------------------------------------------------------------
+
+
+@dataclass(frozen=True)
+class AmplitudBalance:
+    x: Decimal                      # V1/VT de la fundamental de vbe
+    v_base: Decimal                 # V1 (V)
+    f: Decimal                      # Hz
+    armonicos: tuple                # (n, V_n complejo (V), |V_n|/V1)
+    g_compleja: tuple               # (Re, Im) de Ic1/V1 (S)
+    x_descriptiva: Decimal          # la de `amplitud_estabilizada`
+    f_descriptiva: Decimal
+    residuo: Decimal                # máx_n |V_n − H_n·Ic_n| / V1
+    verificacion: tuple = ()
+    supuestos: tuple = ()
+
+
+def amplitud_balance_armonico(osc: Oscilador, r, i_polarizacion, *, beta=None,
+                              r_base=None, ro=None, cpi=None, cmu=None,
+                              temperatura="300.15", armonicos: int = 6,
+                              puntos: int = 128) -> AmplitudBalance:
+    """Amplitud y frecuencia del Colpitts por balance armónico.
+
+    La función descriptiva (`amplitud_estabilizada`) supone vbe sinusoidal.
+    Aquí vbe(θ) = Re Σ_{n=1..N} V_n·e^{jnθ} (V_1 real: referencia de fase) e
+    ic(θ) = I·e^{vbe/VT}/⟨e^{vbe/VT}⟩ (corriente media fijada por la
+    polarización), con la corriente de base ic/β. La red lineal del dominio
+    (mismos parásitos, `rpi` solo con `r_base`) da V_n = H(jnω)·Ic_n con
+    H = H_c + H_b/β (inyecciones de colector y de base). Los armónicos se
+    resuelven por punto fijo y (x, ω) por Newton sobre la ecuación compleja
+    de la fundamental, desde la solución de la función descriptiva.
+
+    Ve la componente en cuadratura que los armónicos dan a Ic1 (efecto
+    Groszkowski), que la función descriptiva no ve (gate CI9-46 §1).
+    Solo Colpitts; emisor a masa de señal; sin CB en la red."""
+    from academic_core.domain.engineering.math.decimal_complex import DecimalComplex as DC
+    if not isinstance(osc, Oscilador) or osc.tipo != "colpitts":
+        raise EntradaInvalida("el balance armónico es para el Colpitts")
+    if not (isinstance(armonicos, int) and 1 <= armonicos <= 12):
+        raise EntradaInvalida("armónicos: entero de 1 a 12")
+    if not (isinstance(puntos, int) and puntos >= 4 * armonicos + 8 and puntos % 2 == 0):
+        raise EntradaInvalida("puntos: par y ≥ 4·armónicos + 8")
+    a = amplitud_estabilizada(osc, r, i_polarizacion, beta=beta, r_base=r_base, ro=ro,
+                              cpi=cpi, cmu=cmu, temperatura=temperatura)
+    with con_precision():
+        rd = _positivo(r, "R")
+        ie = _positivo(i_polarizacion, "I")
+        vt = tension_termica(temperatura)
+        bd = None if beta in (None, "") else _positivo(beta, "β")
+        rbd = None if r_base in (None, "") else _positivo(r_base, "R base")
+        tr = Transistor(rpi=rbd,
+                        ro=None if ro in (None, "") else _positivo(ro, "ro"),
+                        cpi=None if cpi in (None, "") else _positivo(cpi, "Cπ"),
+                        cmu=None if cmu in (None, "") else _positivo(cmu, "Cμ"))
+        red = MnaS(_constructor(osc, rd, tr)(_CERO))
+        inv_b = _CERO if bd is None else _UNO / bd
+        pi2 = _DOS * decimal_pi()
+        cache: dict = {}
+
+        def h(n: int, w: Decimal):
+            clave = (n, w)
+            if clave not in cache:
+                s_ = DC(_CERO, Decimal(n) * w)
+                hc = red.resuelve(s_, corrientes=(("c", "0", _UNO),))["b"]
+                hb = red.resuelve(s_, corrientes=(("b", "0", _UNO),))["b"]
+                cache[clave] = hc + hb * DC(inv_b, _CERO)
+            return cache[clave]
+
+        def rejilla(m: int):
+            ang = [pi2 * k / m for k in range(m)]
+            return ang, [[(decimal_cos(n * t), decimal_sin(n * t)) for t in ang]
+                         for n in range(armonicos + 1)]
+
+        tablas = {puntos: rejilla(puntos)}
+
+        def corrientes(v: list, m: int) -> list:
+            """Ic_n (n = 1..N) de vbe = Re Σ V_n e^{jnθ} en `m` puntos."""
+            if m not in tablas:
+                tablas[m] = rejilla(m)
+            _ang, cs = tablas[m]
+            e = []
+            for k in range(m):
+                vb = sum((vn.re * cs[n][k][0] - vn.im * cs[n][k][1]
+                          for n, vn in enumerate(v) if n >= 1), _CERO)
+                e.append((vb / vt).exp())
+            media = sum(e, _CERO) / m
+            salida = [None]
+            for n in range(1, armonicos + 1):
+                re_ = sum((e[k] * cs[n][k][0] for k in range(m)), _CERO)
+                im_ = -sum((e[k] * cs[n][k][1] for k in range(m)), _CERO)
+                salida.append(DC(_DOS * ie * re_ / (m * media), _DOS * ie * im_ / (m * media)))
+            return salida
+
+        def resuelve_armonicos(x: Decimal, w: Decimal, v: list, m: int = puntos):
+            v = [None, DC(x * vt, _CERO)] + list(v[2:])
+            for _ in range(60):
+                ic = corrientes(v, m)
+                nuevo = [None, v[1]] + [h(n, w) * ic[n] for n in range(2, armonicos + 1)]
+                cambio = max((abs((nuevo[n] - v[n]).modulus()) for n in range(2, armonicos + 1)),
+                             default=_CERO)
+                v = nuevo
+                if cambio <= Decimal("1e-40") * v[1].re:
+                    break
+            ic = corrientes(v, m)
+            return v, ic, v[1] - h(1, w) * ic[1]
+
+        x, w = a.x, pi2 * a.f
+        v = [None, DC(x * vt, _CERO)] + [DC(_CERO, _CERO)] * (armonicos - 1)
+        for _ in range(40):
+            v, ic, f1 = resuelve_armonicos(x, w, v)
+            dx_, dw = x * Decimal("1e-12"), w * Decimal("1e-12")
+            _v, _i, fx = resuelve_armonicos(x + dx_, w, v)
+            _v, _i, fw = resuelve_armonicos(x, w + dw, v)
+            j11, j21 = (fx.re - f1.re) / dx_, (fx.im - f1.im) / dx_
+            j12, j22 = (fw.re - f1.re) / dw, (fw.im - f1.im) / dw
+            det = j11 * j22 - j12 * j21
+            px = (f1.re * j22 - f1.im * j12) / det
+            pw = (j11 * f1.im - j21 * f1.re) / det
+            x, w = x - px, w - pw
+            if abs(px) <= Decimal("1e-30") * x and abs(pw) <= Decimal("1e-30") * w:
+                break
+        else:
+            raise EntradaInvalida("el balance armónico no converge en 40 pasos")
+        v, ic, f1 = resuelve_armonicos(x, w, v)
+        v1 = v[1].re
+        residuo = max([f1.modulus()] + [(v[n] - h(n, w) * ic[n]).modulus()
+                                        for n in range(2, armonicos + 1)]) / v1
+        # Segundo camino 1: con el doble de puntos el residuo sigue en el suelo (sin aliasing).
+        ic2 = corrientes(v, 2 * puntos)
+        residuo2 = max([(v[n] - h(n, w) * ic2[n]).modulus()
+                        for n in range(1, armonicos + 1)]) / v1
+        # Segundo camino 2: con un solo armónico se recupera la función descriptiva.
+        if armonicos > 1:
+            uno = amplitud_balance_armonico(osc, r, i_polarizacion, beta=beta, r_base=r_base,
+                                            ro=ro, cpi=cpi, cmu=cmu, temperatura=temperatura,
+                                            armonicos=1, puntos=max(64, puntos // 2))
+            df_ok = (abs(uno.x / a.x - _UNO) <= Decimal("1e-20")
+                     and abs(uno.f / a.f - _UNO) <= Decimal("1e-20"))
+            df_det = f"N = 1: x = {uno.x} (descriptiva {a.x}); f = {uno.f} Hz (descriptiva {a.f})"
+        else:
+            df_ok, df_det = True, "es la propia corrida de un armónico"
+        g = ic[1] / v[1]
+        verificacion = (
+            ("el balance cierra (|V_n − H_n·Ic_n| / V1)", residuo <= Decimal("1e-25"),
+             f"{residuo}"),
+            ("con el doble de puntos de cuadratura el residuo no crece (sin aliasing)",
+             residuo2 <= Decimal("1e-20"), f"{residuo2}"),
+            ("con un solo armónico se recupera la función descriptiva", df_ok, df_det),
+        )
+        arm = tuple((n, v[n], v[n].modulus() / v1) for n in range(2, armonicos + 1))
+        return AmplitudBalance(
+            x=x, v_base=v1, f=w / pi2, armonicos=arm, g_compleja=(g.re, g.im),
+            x_descriptiva=a.x, f_descriptiva=a.f, residuo=residuo, verificacion=verificacion,
+            supuestos=("Colpitts con emisor a masa de señal; la red del dominio sin CB",
+                       "BJT exponencial sin memoria (sin capacidades de unión ni rb)",
+                       f"{armonicos} armónicos y {puntos} puntos de cuadratura"))

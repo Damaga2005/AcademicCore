@@ -1,5 +1,7 @@
 # Gate: CI-9 — barra de Ge con temperatura y balance armónico del Colpitts
 
+**Estado: los dos pendientes del CI9-46 hechos con su alcance. La barra de Ge con T está implementada y contrastada con su fórmula; la dispersión física a baja T es de decenas de %. El balance armónico mejora unas 8 veces la amplitud frente a ngspice, pero no se ha llevado al squegging.**
+
 Fecha: 2026-10-27 · Rama: `claude/ci9-vista-no-verificados`. Revisa los dos
 pendientes del CI9-46: la resistencia de la barra de Ge con T (faltaba µn(T))
 y el balance armónico propuesto para la amplitud del Colpitts.
@@ -58,4 +60,57 @@ tiene la dispersión de las figuras (decenas de %).
 
 ## 2. Balance armónico del Colpitts
 
-PENDIENTE (sección siguiente de esta rama).
+`osciladores_rf_real.amplitud_balance_armonico(osc, r, I, ..., armonicos=6, puntos=128)`,
+función nueva. `amplitud_estabilizada` y el squegging no cambian.
+
+**Modelo:**
+
+- vbe(θ) = Re Σ_{n=1..N} V_n·e^{jnθ}, con V_1 real como referencia de fase.
+- ic(θ) = I·e^{vbe/VT}/⟨e^{vbe/VT}⟩ (la corriente media la fija la
+  polarización); la corriente de base es ic/β.
+- La red lineal del dominio (los mismos parásitos, rπ solo con R_base) da
+  V_n = H(jnω)·Ic_n, con H = H_c + H_b/β.
+- La convención queda calibrada con la identidad lineal H(jω_c)·gm_c = 1 a
+  10⁻³⁶.
+- Armónicos por punto fijo; (x, ω) por Newton sobre la fundamental,
+  arrancando de la función descriptiva. Todo en Decimal (≈ 2 s por punto).
+
+**Comprobaciones internas** (las tres en `verificacion`):
+
+- el residuo máx |V_n − H_n·Ic_n|/V1 queda en ~10⁻⁴²;
+- con el doble de puntos de cuadratura el residuo no crece (sin aliasing);
+- con un solo armónico se recupera la función descriptiva a 10⁻²⁰.
+
+**Contra ngspice 42** (CB = 10 µF, CE = 0,3 µF; x = 1.er armónico de vbe a la
+frecuencia real):
+
+| I | x: balance | x: descriptiva | f: balance | f: descriptiva |
+|---|---|---|---|---|
+| 0,30 mA | −0,026 % | +0,17 % | +0,012 % | −0,04 % |
+| 0,55 mA | −0,030 % | +0,230 % | +0,016 % | −0,073 % |
+
+(ngspice/modelo − 1.) El error baja unas 8 veces en x y 4–5 en f. La G
+compleja del balance (4,2555 − j0,0623 mS a 0,3 mA) casa con la medida
+(4,2564 − j0,0584 mS). El resto es del orden de lo que CB y CE, que no están
+en la red, mueven la frecuencia (≈ +0,01 %, CI9-46 §1); no se ha separado
+más.
+
+**Pruebas** (`test_circuits_ci9_balance_armonico.py`): cierre y
+comprobaciones en dos corrientes; N = 1 = descriptiva; dominio (armónicos,
+puntos, Hartley); contra ngspice (`external`: |error de x| < 0,05 %,
+|error de f| < 0,03 %, y la descriptiva al menos 4× peor en x y 2× en f).
+Mutaciones: armónicos a cero (2 fallan) y signo de Im Ic_n (2 fallan): 2/2.
+
+**Lo que no hace:** no se ha llevado al squegging (σ', g(x) y el pliegue
+siguen con la descriptiva); no incluye CB ni CE en la red; solo Colpitts.
+
+## 3. Comandos
+
+| Comando | Resultado |
+|---|---|
+| `python -m pytest -o addopts="" -q tests/test_circuits_ci9_movilidad_ge_temperatura.py tests/test_circuits_ci9_ola38_semiconductores.py` | **155 passed** |
+| `python -m pytest -o addopts="" -q -s tests/test_circuits_ci9_balance_armonico.py` (ngspice 42) | **5 passed** (1 min 04 s) |
+| regresión: matriz, osciladores, ola 37, squegging sin ngspice (`-m "not external"`, 4 procesos) | **124 passed** |
+| mutaciones §1 y §2 | 5/5 detectadas |
+
+Todo local, **no es CI** (no hay PR).

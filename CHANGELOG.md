@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-10-27 (10) - CI-9: balance armónico del Colpitts
+
+- `osciladores_rf_real.amplitud_balance_armonico`: amplitud y frecuencia con los armónicos de vbe (exponencial sin memoria, red lineal del dominio, Newton sobre la fundamental). Comprobaciones internas: residuo ~10⁻⁴², sin aliasing con el doble de puntos, y N = 1 = función descriptiva a 10⁻²⁰. Contra ngspice 42: x a 0,03 % y f a 0,016 % (la descriptiva: 0,23 % y 0,07 %). 2/2 mutaciones. `GATE-CIRCUITS-LAB-CI9-47.md` §2; matriz (CI-AN-41).
+- **No hecho**: llevarlo al squegging; CB y CE en la red.
+
 ## 2026-10-27 (9) - CI-9: µn(N, T) del Ge y la barra de Ge con temperatura
 
 - Electrones del Ge en T con la tabla 3.2 de Bradley (µ_máx 3900, θ 1,65). Se elige 3900 sobre el 3500 del texto porque la fig. 3.8(a) de la tesis da 3945 a 298 K con 1,4·10¹⁴ (con 3500, −12…−14 %). Con `temperatura` se usa Bradley también a 300 K; para electrones queda −3,6…−8,8 % frente a Hilsum (declarado).
