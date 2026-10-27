@@ -59,31 +59,50 @@ MONTAJES = ("inversor", "no_inversor", "seguidor", "sumador", "diferencial",
 #: Datos **típicos** de hoja (25 °C, ±15 V salvo el LM358 a 5 V). Ola 38:
 #: contrastados con las hojas del fabricante a través de los fragmentos de
 #: búsqueda (ti.com no es accesible desde el entorno de pruebas); cada fila
-#: dice su fuente y qué campos quedaron confirmados (`_contrastado`). Los
-#: demás siguen siendo «típicos sin contrastar» y así se informa.
+#: dice su fuente y qué campos quedaron confirmados (`_contrastado`). Cierre
+#: de CI-9: los campos que la hoja **no especifica** van en `_no_en_hoja` (su
+#: valor es de libro y así se informa); `_condicion` dice la carga o la
+#: variante a la que corresponde un valor contrastado. Ningún campo queda sin
+#: clasificar.
 OPAMPS = {
     "741": {"a0": "2e5", "gbw": "1e6", "sr": "0.5e6", "vos": "1e-3", "ib": "80e-9",
             "ios": "20e-9", "cmrr_db": "90", "psrr_db": "96", "ri": "2e6", "ro": "75",
             "vsat": "13", "tcvos": "15e-6",
-            "_fuente": "TI LM741 (SNOSC25), columna LM741, RS ≤ 10 kΩ",
-            "_contrastado": ("a0", "gbw", "vos", "ib", "ios", "cmrr_db", "psrr_db")},
+            "_fuente": ("TI LM741 (SNOSC25), columna LM741, RS ≤ 10 kΩ; SR, Ri y Ro de "
+                        "TI µA741 (SLOS094 rev. E/G)"),
+            "_contrastado": ("a0", "gbw", "sr", "vos", "ib", "ios", "cmrr_db", "psrr_db",
+                             "ri", "ro", "vsat"),
+            # TCVos: la hoja solo da 15 µV/°C como máximo del LM741A, no un
+            # típico del LM741; se usa ese valor como dato de libro.
+            "_no_en_hoja": ("tcvos",),
+            "_condicion": {"vsat": "típico con RL = 2 kΩ (±14 V con RL ≥ 10 kΩ)",
+                           "ro": "µA741 rev. E/G con VO = 0; la rev. H da 575 Ω a 1 MHz"}},
     "TL081": {"a0": "2e5", "gbw": "3e6", "sr": "13e6", "vos": "3e-3", "ib": "30e-12",
               "ios": "5e-12", "cmrr_db": "86", "psrr_db": "86", "ri": "1e12", "ro": "100",
               "vsat": "13.5", "tcvos": "18e-6", "ib_dobla_c": "10",
               "_fuente": "TI TL081 (producto) y ST TL081 (SVR); αVIO de onsemi (ST da 10 µV/°C)",
-              "_contrastado": ("gbw", "sr", "ib", "ios", "ri", "psrr_db", "cmrr_db", "tcvos")},
+              "_contrastado": ("a0", "gbw", "sr", "vos", "ib", "ios", "ri", "psrr_db",
+                               "cmrr_db", "tcvos", "vsat"),
+              "_no_en_hoja": ("ro", "ib_dobla_c"),
+              "_condicion": {"a0": "200 V/mV típico con RL = 2 kΩ y VO = ±10 V",
+                             "vsat": "típico con RL = 10 kΩ"}},
     "LM358": {"a0": "1e5", "gbw": "0.7e6", "sr": "0.3e6", "vos": "3e-3", "ib": "20e-9",
               "ios": "2e-9", "cmrr_db": "80", "psrr_db": "100", "ri": "1e7", "ro": "100",
               "vsat": "3.5", "tcvos": "7e-6",
-              "_fuente": "TI LM358 (no LM358A/B ni LM358-N)",
+              "_fuente": "TI LM358 (no LM358A/B ni LM358-N); Vsat de la hoja de Diodes",
               "_contrastado": ("a0", "gbw", "sr", "vos", "ib", "ios", "cmrr_db", "psrr_db",
-                               "tcvos")},
+                               "tcvos", "vsat"),
+              "_no_en_hoja": ("ri", "ro"),
+              "_condicion": {"vsat": "V+ − 1,5 V con V+ = 5 V"}},
     "OPA277": {"a0": "5.0119e6", "gbw": "1e6", "sr": "0.8e6", "vos": "10e-6", "ib": "0.5e-9",
-               "ios": "0.5e-9", "cmrr_db": "140", "psrr_db": "130", "ri": "1e11", "ro": "50",
+               "ios": "0.5e-9", "cmrr_db": "140", "psrr_db": "130", "ri": "1e8", "ro": "50",
                "vsat": "13.5", "tcvos": "0.1e-6",
                "_fuente": "TI/Burr-Brown OPA277 (SBOS079); A0 = 134 dB",
                "_contrastado": ("a0", "gbw", "sr", "vos", "ib", "ios", "cmrr_db", "psrr_db",
-                                "tcvos")},
+                                "tcvos", "ri", "vsat"),
+               "_no_en_hoja": ("ro",),
+               "_condicion": {"ri": "diferencial 100 MΩ ∥ 3 pF (modo común 250 GΩ ∥ 3 pF)",
+                              "vsat": "(V+) − 1,5 V con RL = 2 kΩ ((V+) − 1,2 V con 10 kΩ)"}},
 }
 _TIPICOS = "datos típicos de hoja; verifíquelos con la del fabricante"
 
@@ -594,9 +613,12 @@ def analiza_opamp_real(montaje: str = "no_inversor", r1: str = "1k", rf: str = "
             raise EntradaInvalida(f"op-amp desconocido {opamp!r}: {', '.join(OPAMPS)} o un dict")
         datos = dict(OPAMPS[opamp])
         sin = [k for k in datos if not k.startswith("_")
-               and k not in datos.get("_contrastado", ())]
+               and k not in datos.get("_contrastado", ())
+               and k not in datos.get("_no_en_hoja", ())]
+        libro = datos.get("_no_en_hoja", ())
         origen = (f"{opamp}: {_TIPICOS} ({datos.get('_fuente', '')}; sin contrastar: "
-                  f"{', '.join(sin) or 'ninguno'})")
+                  f"{', '.join(sin) or 'ninguno'}; la hoja no lo da (valor de libro): "
+                  f"{', '.join(libro) or 'ninguno'})")
     else:
         datos, origen = dict(opamp), "datos del usuario"
     R1 = Decimal(_base(_mag(r1, "ohm", "R1")))

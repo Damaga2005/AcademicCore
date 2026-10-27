@@ -66,6 +66,31 @@ def test_tabla_dice_su_fuente_y_lo_contrastado():
     assert OPAMPS["TL081"]["gbw"] == "3e6" and OPAMPS["TL081"]["sr"] == "13e6"
 
 
+def test_tabla_no_deja_campos_sin_clasificar():
+    # Cierre de CI-9: cada dato está contrastado o declarado «la hoja no lo
+    # da»; nunca las dos cosas, y toda condición se refiere a un contrastado.
+    for nombre, fila in OPAMPS.items():
+        datos = {k for k in fila if not k.startswith("_")}
+        contrastado, libro = set(fila["_contrastado"]), set(fila["_no_en_hoja"])
+        assert not contrastado & libro, nombre
+        assert contrastado | libro == datos, (nombre, datos - contrastado - libro)
+        assert set(fila.get("_condicion", {})) <= contrastado, nombre
+    # Valores fijados en el cierre (fragmentos de las hojas): OPA277 Ri
+    # diferencial 100 MΩ (antes 1e11, que no es ni el diferencial ni el de
+    # modo común); TL081 A0 200 V/mV y swing ±13,5 V; LM358 V+ − 1,5 V a 5 V.
+    assert OPAMPS["OPA277"]["ri"] == "1e8"
+    assert OPAMPS["TL081"]["a0"] == "2e5" and OPAMPS["TL081"]["vsat"] == "13.5"
+    assert OPAMPS["LM358"]["vsat"] == "3.5"
+    assert OPAMPS["741"]["sr"] == "0.5e6" and OPAMPS["741"]["ri"] == "2e6"
+
+
+def test_el_informe_separa_lo_que_la_hoja_no_da():
+    from academic_core.domain.engineering.circuits.opamp_lab import analiza_opamp_real
+    r = analiza_opamp_real("no_inversor", "1000", "9000", opamp="LM358")
+    assert "sin contrastar: ninguno" in r.origen
+    assert "la hoja no lo da (valor de libro): ri, ro" in r.origen
+
+
 # ---------------------------------------------------------------------------
 # Deriva térmica
 # ---------------------------------------------------------------------------
