@@ -386,13 +386,12 @@ class MnaS:
             salida[red] = x[i]
         return salida
 
-    def polos(self, escala: Decimal, umbral: Decimal = Decimal("1e-30")) -> tuple:
-        """Frecuencias naturales: raíces de `det(G + s·C)`.
+    def coeficientes_det(self, escala: Decimal) -> list:
+        """Coeficientes (ascendentes) de `det(G + s·C)` en `u = s/escala`.
 
-        `escala` (rad/s) es el radio de la circunferencia de evaluación; los
-        coeficientes de `det` menores que `umbral` veces el mayor se toman
-        por cero (es redondeo). Devuelve `()` si el determinante no depende
-        de `s` y lanza `SistemaSingular` si es idénticamente nulo.
+        Interpolación exacta por la DFT sobre `reactivos + 1` puntos de la
+        circunferencia de radio `escala` (el grado no pasa del número de
+        reactivos). Sin umbral: los ceros de redondeo quedan como están.
         """
         m = self.reactivos + 1
         dos_pi = Decimal(2) * decimal_pi()
@@ -409,6 +408,17 @@ class MnaS:
             for k in range(m):
                 acc = acc + valores[k] * raices_m[(m - (j * k) % m) % m]
             coefs.append((acc / _c(Decimal(m))).re)
+        return coefs
+
+    def polos(self, escala: Decimal, umbral: Decimal = Decimal("1e-30")) -> tuple:
+        """Frecuencias naturales: raíces de `det(G + s·C)`.
+
+        `escala` (rad/s) es el radio de la circunferencia de evaluación; los
+        coeficientes de `det` menores que `umbral` veces el mayor se toman
+        por cero (es redondeo). Devuelve `()` si el determinante no depende
+        de `s` y lanza `SistemaSingular` si es idénticamente nulo.
+        """
+        coefs = self.coeficientes_det(escala)
         mayor = max(abs(c) for c in coefs)
         if mayor == 0:
             raise SistemaSingular("det(G + s·C) es idénticamente nulo")

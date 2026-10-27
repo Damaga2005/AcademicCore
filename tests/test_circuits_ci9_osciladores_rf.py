@@ -109,12 +109,10 @@ def test_hartley_contra_el_polinomio_caracteristico(l1, l2, c, m):
     esperado = (sympy.Rational(l1) + sympy.Rational(m)) / (
         sympy.Rational(l2) + sympy.Rational(m))
     assert sympy.nsimplify(gmr_sym) == esperado
-    if Decimal(m) == 0:
-        assert v.f_transitorio is not None
-        assert abs(v.f_transitorio / osc.f0 - 1) < Decimal("1e-4")
-    else:
-        # F8-L no tiene acoplamiento: se declara, no se finge.
-        assert v.f_transitorio is None and "M ≠ 0" in v.motivo
+    # Con M ≠ 0 el transitorio va por el modelo con transformador ideal
+    # (ola 37); su contraste fino está en test_circuits_ci9_ola37_*.
+    assert v.f_transitorio is not None and v.motivo == ""
+    assert abs(v.f_transitorio / osc.f0 - 1) < Decimal("1e-4")
 
 
 @pytest.mark.parametrize("factor,arranca", [("0.5", False), ("0.999", False),

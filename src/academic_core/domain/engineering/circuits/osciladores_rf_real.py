@@ -1,0 +1,710 @@
+# SPDX-License-Identifier: MIT
+"""CI-9 (ola 37): osciladores de RF con el transistor real.
+
+La ola 32 verificó Colpitts, Hartley y Pierce con el modelo ideal del temario
+(`gm` sola). Aquí se añade lo que aquel modelo dejaba fuera:
+
+1. **Condición de arranque con el híbrido-π** (`rπ`, `ro`, `Cπ`, `Cμ`):
+   `arranque_real` da la `gm` crítica y la frecuencia de oscilación por dos
+   caminos. (a) Eliminación: `det(G + s·C)` es afín en `gm` (la fuente
+   controlada es un cambio de rango uno), así que `P(s) = P0(s) + gm·P1(s)`;
+   en `s = jω` las partes real e imaginaria se anulan a la vez, y al
+   eliminar `gm` queda un polinomio real en `ω` cuyas raíces positivas dan
+   los cruces del eje. (b) Bisección sobre el signo de la parte real del par
+   dominante (Durand-Kerner). Opcionalmente, (c) el transitorio de F8-L en
+   la `gm` crítica, con la amplitud constante.
+2. **Polarización**: `punto_q` resuelve el Colpitts real en continua con el
+   Newton de producción (Ebers-Moll) y `hibrido_pi` pasa del punto Q a
+   `gm = IC/VT`, `rπ = β/gm` y `ro = (VA + VCE)/IC`.
+3. **Amplitud estabilizada** (`amplitud_estabilizada`): función descriptiva
+   de un BJT con el emisor desacoplado y la corriente media fijada por una
+   fuente (Clarke-Hess): con `vbe = V1·cos θ` y `x = V1/VT`, la componente
+   fundamental de la corriente de colector es `2·I·I1(x)/I0(x)`, luego la
+   transconductancia efectiva es `G(x) = gm0·2·I1(x)/(x·I0(x))`. En régimen
+   `G(x)` es la `gm` crítica (con `rπ = β/G` si se da `β`: la corriente de
+   base fundamental es la de colector entre `β`). Las funciones de Bessel
+   modificadas salen por dos caminos: la serie de potencias y la cuadratura
+   trapezoidal de `exp(x·cos θ)·cos(nθ)` (exponencialmente exacta en una
+   función periódica).
+4. **Pierce en transitorio**: con `Q ~ 10⁵` no se llega al régimen, pero sí
+   se mide la **tasa de crecimiento** de la envolvente por encima de la
+   `gm` crítica. `crecimiento_pierce` la compara con la del polo dominante
+   transformada por la trapezoidal (`z = (1 + p·h/2)/(1 − p·h/2)`).
+
+Supuestos declarados: la amplitud es de primer armónico, y se **comprueba**:
+los armónicos de la corriente de colector inyectados en la red pasiva dan
+los de la base; si pasan del 5 % de `V1` la fila es falsa (el Hartley, donde
+`C` lleva los armónicos del colector a la base, cae aquí; ngspice confirma
+que ese circuito no llega al régimen y se bloquea);
+`β` y `VA` constantes; sin saturación ni corte del colector (se comprueba
+con `VCE` si se da); el emisor está a masa de señal. Lo que **no** se
+calcula: el arranque desde el ruido ni un criterio general de estabilidad de
+la amplitud («squegging»); cuando la función descriptiva vale (armónicos
+pequeños) la amplitud se ha contrastado con ngspice, y cuando no, se declara.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from decimal import Decimal
+
+from academic_core.domain.engineering.circuit import Circuit, Component
+from academic_core.domain.engineering.control.poly import (
+    durand_kerner_roots,
+    make_polynomial,
+)
+from academic_core.domain.engineering.math.trig import (
+    decimal_cos,
+    decimal_pi,
+)
+from academic_core.domain.engineering.units import Quantity, parse_unit
+
+from .contrato import EntradaInvalida, con_precision
+from .filtros_mna_s import MnaS
+from .osciladores import Oscilador
+from .osciladores_rf import (
+    Transistor,
+    _circuito_pierce,
+    _par_dominante,
+    _pierce,
+    _valores,
+    circuito_colpitts,
+    circuito_hartley,
+)
+
+__all__ = [
+    "Amplitud", "ArranqueReal", "Crecimiento", "PuntoQ", "Transistor",
+    "amplitud_estabilizada", "arranque_real", "bessel_i",
+    "crecimiento_pierce", "hibrido_pi", "punto_q",
+]
+
+_UNO = Decimal(1)
+_CERO = Decimal(0)
+_DOS = Decimal(2)
+K_B = Decimal("1.380649e-23")
+Q_E = Decimal("1.602176634e-19")
+#: Acuerdo exigido entre eliminación y bisección (relativo).
+_TOL_CAMINOS = Decimal("1e-20")
+#: Distorsión máxima de la base para dar por buena la función descriptiva.
+_UMBRAL_ARMONICOS = Decimal("0.05")
+#: Acuerdo entre la serie y la cuadratura de las funciones de Bessel.
+_TOL_BESSEL = Decimal("1e-35")
+
+
+def _d(valor, nombre: str) -> Decimal:
+    try:
+        d = Decimal(str(valor)) if not isinstance(valor, Decimal) else valor
+    except Exception as exc:  # noqa: BLE001
+        raise EntradaInvalida(f"{nombre} no es un número: {valor!r}") from exc
+    if not d.is_finite():
+        raise EntradaInvalida(f"{nombre} no es finito")
+    return d
+
+
+def _positivo(valor, nombre: str) -> Decimal:
+    d = _d(valor, nombre)
+    if d <= 0:
+        raise EntradaInvalida(f"{nombre} tiene que ser positivo")
+    return d
+
+
+def tension_termica(temperatura) -> Decimal:
+    return K_B * _positivo(temperatura, "T") / Q_E
+
+
+# ---------------------------------------------------------------------------
+# Polarización e híbrido-π
+# ---------------------------------------------------------------------------
+
+@dataclass(frozen=True)
+class PuntoQ:
+    ic: Decimal
+    ib: Decimal
+    vce: Decimal
+    vbe: Decimal
+    gm: Decimal
+    rpi: Decimal
+    pasos: tuple = ()
+
+
+def hibrido_pi(ic, beta, *, va=None, vce="0", temperatura="300.15",
+               cpi=None, cmu=None, r_base=None) -> tuple:
+    """`(gm, Transistor)` del punto Q: `gm = IC/VT`, `rπ = β/gm` (∥ `r_base`)."""
+    with con_precision():
+        icd = _positivo(ic, "IC")
+        bd = _positivo(beta, "β")
+        vt = tension_termica(temperatura)
+        gm = icd / vt
+        rpi = bd / gm
+        if r_base not in (None, ""):
+            rb = _positivo(r_base, "R base")
+            rpi = rpi * rb / (rpi + rb)
+        ro = None
+        if va not in (None, ""):
+            ro = (_positivo(va, "VA") + _d(vce, "VCE")) / icd
+            if ro <= 0:
+                raise EntradaInvalida("VA + VCE tiene que ser positivo")
+        return gm, Transistor(
+            rpi=rpi, ro=ro,
+            cpi=None if cpi in (None, "") else _positivo(cpi, "Cπ"),
+            cmu=None if cmu in (None, "") else _positivo(cmu, "Cμ"))
+
+
+def punto_q(vcc, r, i_polarizacion, r_base, *, beta, is_="1e-15",
+            temperatura="300.15") -> PuntoQ:
+    """Punto Q del Colpitts real en continua (Newton de producción).
+
+    Esquema: `R` de `Vcc` al colector, `R_base` de la base a masa, el emisor
+    tirado por una fuente de corriente `I` (con su condensador de desacoplo,
+    abierto en continua) y la `L` del tanque aislada por un condensador de
+    bloqueo (abierta en continua). No se supone región.
+    """
+    from academic_core.domain.engineering.mna.nonlinear import (
+        NonlinearStatus, solve_nonlinear_dc,
+    )
+    with con_precision():
+        vccd = _positivo(vcc, "Vcc")
+        rd = _positivo(r, "R")
+        ie = _positivo(i_polarizacion, "I")
+        rb = _positivo(r_base, "R base")
+        bd = _positivo(beta, "β")
+        vt = tension_termica(temperatura)
+        q = lambda v, u: Quantity(v, parse_unit(u))  # noqa: E731
+        c = Circuit("colpitts-dc")
+        c.add(Component("V1", "V", q(vccd, "V"), {"+": "vcc", "-": "0"}))
+        c.add(Component("R1", "R", q(rd, "ohm"), {"1": "vcc", "2": "c"}))
+        c.add(Component("R2", "R", q(rb, "ohm"), {"1": "b", "2": "0"}))
+        # El motor inyecta la corriente de I en su pin «+»: sale del emisor.
+        c.add(Component("I1", "I", q(ie, "A"), {"+": "0", "-": "e"}))
+        c.add(Component("Q1", "Q", None, {"C": "c", "B": "b", "E": "e"},
+                        {"polarity": "NPN", "Is": q(_positivo(is_, "IS"), "A"),
+                         "Bf": q(bd, "1"), "Br": q(_UNO, "1"),
+                         "Nf": q(_UNO, "1"), "Nr": q(_UNO, "1"),
+                         "Vt": q(vt, "V")}))
+        # Con el emisor colgado solo de la fuente de corriente, el arranque
+        # desde cero tiene el jacobiano singular (la unión cortada no
+        # conduce): se parte de la estimación de activa, y el Newton de
+        # producción decide (no se supone región en el resultado).
+        from academic_core.domain.engineering.mna.problem import (
+            build_mna_problem, unknown_labels,
+        )
+        etiquetas = unknown_labels(build_mna_problem(c, allow_bjts=True))
+        vbe0 = vt * (ie / _positivo(is_, "IS")).ln()
+        guia = {"V(vcc)": vccd, "V(c)": vccd - ie * rd, "V(b)": _CERO,
+                "V(e)": -vbe0, "I(V1)": -ie}
+        res = solve_nonlinear_dc(c, x_init=tuple(guia.get(e, _CERO)
+                                                 for e in etiquetas))
+        if res.status != NonlinearStatus.CONVERGED:
+            raise EntradaInvalida(f"el punto Q no converge: {res.status.value}")
+        v = {n.node: n.voltage.value for n in res.node_voltages}
+        ic = (vccd - v["c"]) / rd
+        ib = -v["b"] / rb
+        gm = ic / vt
+        return PuntoQ(ic=ic, ib=ib, vce=v["c"] - v["e"], vbe=v["b"] - v["e"],
+                      gm=gm, rpi=bd / gm, pasos=(
+                          ("SOLVE", "punto Q", "Newton de producción (Ebers-Moll)",
+                           f"IC = {ic} A, VCE = {v['c'] - v['e']} V",
+                           "sin suponer región"),))
+
+
+# ---------------------------------------------------------------------------
+# Condición de arranque con el transistor real
+# ---------------------------------------------------------------------------
+
+def _evalua(coefs: list, y: Decimal) -> Decimal:
+    acc = _CERO
+    for c in reversed(coefs):
+        acc = acc * y + c
+    return acc
+
+
+def _producto(a: list, b: list) -> list:
+    out = [_CERO] * (len(a) + len(b) - 1)
+    for i, x in enumerate(a):
+        if x == 0:
+            continue
+        for j, y in enumerate(b):
+            out[i + j] += x * y
+    return out
+
+
+def _resta(a: list, b: list) -> list:
+    n = max(len(a), len(b))
+    a = a + [_CERO] * (n - len(a))
+    b = b + [_CERO] * (n - len(b))
+    return [x - y for x, y in zip(a, b)]
+
+
+def _partes_en_jy(coefs: list) -> tuple:
+    """`(A, B)`: `P(j·y) = A(y) + j·B(y)` con coeficientes ascendentes."""
+    signo_a = (_UNO, _CERO, -_UNO, _CERO)
+    signo_b = (_CERO, _UNO, _CERO, -_UNO)
+    return ([c * signo_a[k % 4] for k, c in enumerate(coefs)],
+            [c * signo_b[k % 4] for k, c in enumerate(coefs)])
+
+
+def _cruces_por_eliminacion(construye, escala: Decimal) -> list:
+    """`[(gm, ω)]` con `gm > 0` en los que hay raíces sobre el eje jω."""
+    c0 = MnaS(construye(_CERO)).coeficientes_det(escala)
+    c1 = _resta(MnaS(construye(_UNO)).coeficientes_det(escala), c0)
+    a0, b0 = _partes_en_jy(c0)
+    a1, b1 = _partes_en_jy(c1)
+    q = _resta(_producto(a0, b1), _producto(b0, a1))
+    mayor = max((abs(x) for x in q), default=_CERO)
+    if mayor == 0:
+        raise EntradaInvalida("el polinomio de cruce es idénticamente nulo")
+    q = [x if abs(x) > Decimal("1e-30") * mayor else _CERO for x in q]
+    while q and q[-1] == 0:
+        q.pop()
+    while q and q[0] == 0:
+        q.pop(0)                       # los factores y (raíz en ω = 0)
+    if len(q) < 2:
+        return []
+    dq = [Decimal(k) * c for k, c in enumerate(q)][1:]
+    raices = durand_kerner_roots(make_polynomial(tuple(reversed(q))))
+    if raices.status != "completed":
+        raise EntradaInvalida("Durand-Kerner no convergió en el polinomio de cruce")
+    cruces = []
+    for r in raices.roots:
+        if r.re <= 0 or abs(r.im) > Decimal("1e-12") * abs(r.re):
+            continue
+        y = r.re
+        for _ in range(8):             # pulido real (Newton)
+            d = _evalua(dq, y)
+            if d == 0:
+                break
+            y = y - _evalua(q, y) / d
+        den_a, den_b = _evalua(a1, y), _evalua(b1, y)
+        if abs(den_a) >= abs(den_b):
+            gm = -_evalua(a0, y) / den_a
+        else:
+            gm = -_evalua(b0, y) / den_b
+        if gm > 0:
+            cruces.append((gm, y * escala))
+    return sorted(cruces)
+
+
+def _gm_por_biseccion(construye, escala: Decimal, gm_escala: Decimal) -> Decimal:
+    def re_max(gm):
+        p, _ = _par_dominante(construye(gm), escala)
+        return p.re
+    bajo = gm_escala / Decimal(1000)
+    if re_max(bajo) >= 0:
+        raise EntradaInvalida("ya arranca con gm/1000 de la ideal: sin bracket")
+    alto = gm_escala
+    vueltas = 0
+    while re_max(alto) < 0:
+        alto *= 2
+        vueltas += 1
+        if vueltas > 60:
+            raise EntradaInvalida("no arranca con ninguna gm razonable")
+    for _ in range(300):
+        medio = (bajo + alto) / 2
+        if re_max(medio) < 0:
+            bajo = medio
+        else:
+            alto = medio
+        if alto - bajo <= Decimal("1e-32") * alto:
+            break
+    return (bajo + alto) / 2
+
+
+@dataclass(frozen=True)
+class ArranqueReal:
+    tipo: str
+    gm_ideal: Decimal
+    gm_critica: Decimal                 # eliminación
+    gm_biseccion: Decimal
+    f_critica: Decimal
+    f_ideal: Decimal
+    otros_cruces: tuple = ()
+    margen: Decimal | None = None       # gm dada / gm crítica
+    deriva_transitorio: Decimal | None = None
+    f_transitorio: Decimal | None = None
+    verificacion: tuple = ()
+    pasos: tuple = ()
+
+
+def _constructor(osc: Oscilador, r: Decimal, transistor):
+    if osc.tipo == "colpitts":
+        return lambda gm, ic=None: circuito_colpitts(osc, gm, r, ic, transistor)
+    if osc.tipo == "hartley":
+        return lambda gm, ic=None: circuito_hartley(osc, gm, r, ic, transistor)
+    raise EntradaInvalida("el arranque real es para Colpitts o Hartley")
+
+
+def arranque_real(osc: Oscilador, r, transistor: Transistor | None, *,
+                  gm=None, transitorio: bool = False, ciclos: int = 12,
+                  por_ciclo: int = 400) -> ArranqueReal:
+    """La `gm` crítica y la frecuencia con los parásitos del transistor."""
+    from .osciladores_rf import _transitorio
+    if not isinstance(osc, Oscilador):
+        raise EntradaInvalida("se esperaba un Oscilador del dominio")
+    with con_precision():
+        rd = _positivo(r, "R")
+        construye = _constructor(osc, rd, transistor)
+        w0 = _DOS * decimal_pi() * osc.f0
+        gm_ideal = osc.ganancia_minima / rd
+        cruces = _cruces_por_eliminacion(construye, w0)
+        if not cruces:
+            raise EntradaInvalida("ningún par cruza el eje jω con gm > 0: "
+                                  "no oscila con estos parásitos")
+        gm_c, w_c = cruces[0]
+        gm_b = _gm_por_biseccion(construye, w0, gm_ideal)
+        f_c = w_c / (_DOS * decimal_pi())
+        p, _ = _par_dominante(construye(gm_c), w0)
+        verificacion = [
+            ("la gm crítica por eliminación coincide con la bisección de los polos",
+             abs(gm_b / gm_c - _UNO) <= _TOL_CAMINOS,
+             f"eliminación: {gm_c} S; bisección: {gm_b} S"),
+            ("en esa gm el par dominante está sobre jω a la frecuencia de cruce",
+             abs(p.re) <= Decimal("1e-18") * p.modulus()
+             and abs(p.im / w_c - _UNO) <= _TOL_CAMINOS,
+             f"p = {p.re} ± j{p.im} rad/s; ω de cruce = {w_c} rad/s"),
+        ]
+        pasos = [("SOLVE", "eliminación de gm", "Re P(jω) = Im P(jω) = 0",
+                  f"gm = {gm_c} S, f = {f_c} Hz",
+                  "P = P0 + gm·P1 (cambio de rango uno)")]
+        margen = None
+        if gm not in (None, ""):
+            gmd = _positivo(gm, "gm")
+            margen = gmd / gm_c
+            pd, _ = _par_dominante(construye(gmd), w0)
+            verificacion.append((
+                "el arranque que da el margen es el que dan los polos",
+                (pd.re > 0) == (margen > 1),
+                f"gm/gm crítica = {margen}; Re(p) = {pd.re} rad/s"))
+        f_tr = deriva = None
+        if transitorio:
+            f_tr, deriva = _transitorio(construye(gm_c, Decimal("1e-6")), "b",
+                                        f_c, ciclos, por_ciclo)
+            h = _UNO / (f_c * Decimal(por_ciclo))
+            # La trapezoidal mapea ω en (2/h)·atan(ω·h/2): la frecuencia
+            # discreta esperada, no la continua.
+            from academic_core.domain.engineering.math.trig import decimal_atan
+            f_tr_esperada = _DOS / h * decimal_atan(w_c * h / _DOS) / (
+                _DOS * decimal_pi())
+            verificacion.append((
+                "el transitorio en la gm crítica oscila a la frecuencia de cruce",
+                abs(f_tr / f_tr_esperada - _UNO) <= Decimal("1e-5"),
+                f"cruces: {f_tr} Hz; esperada por la trapezoidal: {f_tr_esperada} Hz"))
+            verificacion.append((
+                "en la gm crítica la amplitud se mantiene",
+                deriva is not None and abs(deriva) <= Decimal("0.01"),
+                f"pico final / pico inicial − 1 = {deriva}"))
+        return ArranqueReal(
+            tipo=osc.tipo, gm_ideal=gm_ideal, gm_critica=gm_c, gm_biseccion=gm_b,
+            f_critica=f_c, f_ideal=osc.f0, otros_cruces=tuple(cruces[1:]),
+            margen=margen, deriva_transitorio=deriva, f_transitorio=f_tr,
+            verificacion=tuple(verificacion), pasos=tuple(pasos))
+
+
+# ---------------------------------------------------------------------------
+# Amplitud por la función descriptiva
+# ---------------------------------------------------------------------------
+
+def _bessel_serie(n: int, x: Decimal) -> Decimal:
+    mitad = x / _DOS
+    termino = _UNO
+    for k in range(1, n + 1):
+        termino = termino * mitad / Decimal(k)
+    acc = termino
+    k = 0
+    cuadrado = mitad * mitad
+    while True:
+        k += 1
+        termino = termino * cuadrado / (Decimal(k) * Decimal(k + n))
+        acc += termino
+        if termino <= acc * Decimal("1e-60"):
+            return acc
+
+
+def _bessel_cuadratura(n: int, x: Decimal) -> Decimal:
+    # Trapezoidal sobre un periodo: el error es ~I_{N-n}(x)/I_n(x), que con
+    # N = 4x + 80 está muy por debajo de la precisión de trabajo.
+    pts = int(4 * x) + 80
+    dos_pi = _DOS * decimal_pi()
+    acc = _CERO
+    for k in range(pts):
+        th = dos_pi * Decimal(k) / Decimal(pts)
+        acc += (x * decimal_cos(th)).exp() * decimal_cos(Decimal(n) * th)
+    return acc / Decimal(pts)
+
+
+def bessel_i(n: int, x) -> tuple:
+    """`(serie, cuadratura)` de la Bessel modificada `I_n(x)`, `n ∈ {0, 1}`."""
+    if n not in (0, 1):
+        raise EntradaInvalida("solo I0 e I1")
+    with con_precision():
+        xd = _d(x, "x")
+        if xd < 0:
+            raise EntradaInvalida("x tiene que ser ≥ 0")
+        return _bessel_serie(n, xd), _bessel_cuadratura(n, xd)
+
+
+def _g_relativa(x: Decimal) -> Decimal:
+    """`2·I1(x)/(x·I0(x))`, que baja de 1 (x → 0) a 0."""
+    if x == 0:
+        return _UNO
+    return _DOS * _bessel_serie(1, x) / (x * _bessel_serie(0, x))
+
+
+@dataclass(frozen=True)
+class Amplitud:
+    tipo: str
+    gm0: Decimal
+    g_efectiva: Decimal
+    x: Decimal
+    v_base: Decimal                 # amplitud de vbe (V)
+    v_colector: Decimal | None      # amplitud en el colector (Colpitts)
+    f: Decimal
+    gm_critica: Decimal
+    armonicos: tuple = ()           # (n, |v_n|/V1) en la base
+    distorsion: Decimal | None = None
+    verificacion: tuple = ()
+    pasos: tuple = ()
+    supuestos: tuple = ()
+
+
+def amplitud_estabilizada(osc: Oscilador, r, i_polarizacion, *, beta=None,
+                          r_base=None, ro=None, cpi=None, cmu=None,
+                          temperatura="300.15", vce=None) -> Amplitud:
+    """Amplitud de régimen por la función descriptiva (Clarke-Hess)."""
+    if not isinstance(osc, Oscilador):
+        raise EntradaInvalida("se esperaba un Oscilador del dominio")
+    with con_precision():
+        rd = _positivo(r, "R")
+        ie = _positivo(i_polarizacion, "I")
+        vt = tension_termica(temperatura)
+        gm0 = ie / vt
+        bd = None if beta in (None, "") else _positivo(beta, "β")
+        rbd = None if r_base in (None, "") else _positivo(r_base, "R base")
+        fijos = dict(
+            ro=None if ro in (None, "") else _positivo(ro, "ro"),
+            cpi=None if cpi in (None, "") else _positivo(cpi, "Cπ"),
+            cmu=None if cmu in (None, "") else _positivo(cmu, "Cμ"))
+        w0 = _DOS * decimal_pi() * osc.f0
+
+        def transistor_para(g: Decimal) -> Transistor:
+            conductancia = _CERO
+            if bd is not None:
+                conductancia += g / bd
+            if rbd is not None:
+                conductancia += _UNO / rbd
+            rpi = None if conductancia == 0 else _UNO / conductancia
+            return Transistor(rpi=rpi, **fijos)
+
+        def critica(g: Decimal) -> tuple:
+            cruces = _cruces_por_eliminacion(
+                _constructor(osc, rd, transistor_para(g)), w0)
+            if not cruces:
+                raise EntradaInvalida("no oscila con estos parásitos")
+            return cruces[0]
+
+        # G = gm_crítica(rπ(G)): bisección en (0, gm0].
+        gc0, _w = critica(gm0)
+        if gc0 >= gm0:
+            raise EntradaInvalida(
+                f"no arranca: gm del punto Q = {gm0} S ≤ gm crítica = {gc0} S")
+        bajo, alto = _CERO, gm0
+        for _ in range(200):
+            medio = (bajo + alto) / 2
+            if medio - critica(medio)[0] < 0:
+                bajo = medio
+            else:
+                alto = medio
+            if alto - bajo <= Decimal("1e-30") * alto:
+                break
+        g = (bajo + alto) / 2
+        gm_c, w_c = critica(g)
+        # x de G(x)/gm0 = gm_c/gm0 (decreciente en x).
+        objetivo = gm_c / gm0
+        xb, xa = _CERO, Decimal(1)
+        while _g_relativa(xa) > objetivo:
+            xa *= 2
+            if xa > Decimal(4000):
+                raise EntradaInvalida("la amplitud no queda acotada")
+        for _ in range(250):
+            xm = (xb + xa) / 2
+            if _g_relativa(xm) > objetivo:
+                xb = xm
+            else:
+                xa = xm
+            if xa - xb <= Decimal("1e-40") * xa:
+                break
+        x = (xb + xa) / 2
+        s0, q0 = _bessel_serie(0, x), _bessel_cuadratura(0, x)
+        s1, q1 = _bessel_serie(1, x), _bessel_cuadratura(1, x)
+        v_base = x * vt
+        v_col = None
+        if osc.tipo == "colpitts":
+            # KCL en la base: Y_b0·vb + Y_bc·(vb − vc) = 0 en s = jω.
+            from academic_core.domain.engineering.math.decimal_complex import (
+                DecimalComplex,
+            )
+            v = _valores(osc)
+            tr = transistor_para(g)
+            s = DecimalComplex(_CERO, w_c)
+            yb0 = s * DecimalComplex(v["C2"] + (tr.cpi or _CERO), _CERO)
+            if tr.rpi is not None:
+                yb0 = yb0 + DecimalComplex(_UNO / tr.rpi, _CERO)
+            ybc = DecimalComplex(_UNO, _CERO) / (s * DecimalComplex(v["L"], _CERO))
+            if tr.cmu is not None:
+                ybc = ybc + s * DecimalComplex(tr.cmu, _CERO)
+            v_col = v_base * (DecimalComplex(_UNO, _CERO) + yb0 / ybc).modulus()
+        # Validez del primer armónico: los armónicos de la corriente de
+        # colector, I_n = 2·I·I_n(x)/I0(x), inyectados en la red pasiva (gm =
+        # 0, con los parásitos) dan en la base v_n = Z_bc(jnω)·I_n. La
+        # distorsión de la base frente a V1 tiene que ser pequeña; si no, la
+        # función descriptiva no vale (falla cerrado).
+        from academic_core.domain.engineering.math.decimal_complex import (
+            DecimalComplex as _DC,
+        )
+        red = MnaS(_constructor(osc, rd, transistor_para(g))(_CERO))
+        armonicos = []
+        for n in range(2, 7):
+            i_n = _DOS * ie * _bessel_serie(n, x) / s0
+            z_n = red.resuelve(_DC(_CERO, Decimal(n) * w_c),
+                               corrientes=(("c", "0", _UNO),))["b"]
+            armonicos.append((n, z_n.modulus() * i_n / v_base))
+        distorsion = sum((a * a for _n, a in armonicos), _CERO).sqrt()
+        verificacion = [
+            ("I0 e I1 por la serie y por la cuadratura coinciden",
+             abs(s0 / q0 - _UNO) <= _TOL_BESSEL and abs(s1 / q1 - _UNO) <= _TOL_BESSEL,
+             f"I0: {s0} / {q0}; I1: {s1} / {q1}"),
+            ("arranca: la gm del punto Q supera la crítica",
+             gm0 > gm_c, f"gm0 = {gm0} S; crítica = {gm_c} S"),
+            ("en régimen G(x) es la gm crítica",
+             abs(gm0 * _DOS * s1 / (x * s0) / gm_c - _UNO) <= Decimal("1e-30"),
+             f"G(x) = {gm0 * _DOS * s1 / (x * s0)} S con x = {x}"),
+        ]
+        verificacion.append((
+            "la aproximación de primer armónico vale (armónicos en la base ≤ 5 %)",
+            distorsion <= _UMBRAL_ARMONICOS,
+            "v_n/V1 en la base: " + ", ".join(
+                f"n={n}: {a:.3E}" for n, a in armonicos)
+            + f"; total {distorsion:.3E}"))
+        supuestos = [
+            "primer armónico: el tanque filtra los armónicos de la corriente",
+            "emisor a masa de señal y corriente media fijada por la fuente",
+            "β y VA constantes; sin saturación ni corte del colector",
+        ]
+        if vce not in (None, "") and v_col is not None:
+            vced = _d(vce, "VCE")
+            verificacion.append((
+                "el colector no satura en el pico (VCE − vc > 0,3 V)",
+                vced - v_col > Decimal("0.3"),
+                f"VCE = {vced} V; amplitud en el colector = {v_col} V"))
+        pasos = (
+            ("SOLVE", "función descriptiva", "G(x) = gm0·2·I1(x)/(x·I0(x))",
+             f"x = {x}, V1 = {v_base} V", "Clarke-Hess"),
+        )
+        return Amplitud(
+            tipo=osc.tipo, gm0=gm0, g_efectiva=g, x=x, v_base=v_base,
+            v_colector=v_col, f=w_c / (_DOS * decimal_pi()), gm_critica=gm_c,
+            armonicos=tuple(armonicos), distorsion=distorsion,
+            verificacion=tuple(verificacion), pasos=pasos,
+            supuestos=tuple(supuestos))
+
+
+# ---------------------------------------------------------------------------
+# Pierce: tasa de crecimiento en transitorio
+# ---------------------------------------------------------------------------
+
+@dataclass(frozen=True)
+class Crecimiento:
+    gm: Decimal
+    gm_critica: Decimal
+    sigma_polo: Decimal
+    sigma_trapezoidal: Decimal
+    sigma_medida: Decimal
+    f_polo: Decimal
+    f_trapezoidal: Decimal
+    f_medida: Decimal
+    verificacion: tuple = ()
+
+
+def _picos(t: tuple, v: tuple) -> list:
+    """Máximos locales con interpolación parabólica: `[(t, v)]`."""
+    out = []
+    for k in range(1, len(v) - 1):
+        if v[k] > v[k - 1] and v[k] >= v[k + 1] and v[k] > 0:
+            h = t[k + 1] - t[k]
+            den = v[k - 1] - _DOS * v[k] + v[k + 1]
+            if den == 0:
+                out.append((t[k], v[k]))
+                continue
+            d = (v[k - 1] - v[k + 1]) / (_DOS * den)
+            out.append((t[k] + d * h,
+                        v[k] - (v[k - 1] - v[k + 1]) * d / Decimal(4)))
+    return out
+
+
+def _ajuste_lineal(xs: list, ys: list) -> Decimal:
+    n = Decimal(len(xs))
+    mx = sum(xs, _CERO) / n
+    my = sum(ys, _CERO) / n
+    sxx = sum(((x - mx) ** 2 for x in xs), _CERO)
+    sxy = sum(((x - mx) * (y - my) for x, y in zip(xs, ys)), _CERO)
+    return sxy / sxx
+
+
+def crecimiento_pierce(osc: Oscilador, pierce: tuple, rs, *, factor="2",
+                       ciclos: int = 150, por_ciclo: int = 200,
+                       descarte: int = 30) -> Crecimiento:
+    """Tasa de crecimiento del Pierce: transitorio F8-L frente al polo."""
+    from academic_core.domain.engineering.mna.transient import (
+        TransientConfig, TransientStatus, solve_transient,
+    )
+    if not isinstance(osc, Oscilador) or osc.tipo != "cristal":
+        raise EntradaInvalida("se esperaba un cristal del dominio")
+    with con_precision():
+        w0 = _DOS * decimal_pi() * osc.f0
+        gm_c, _f, _ppm, motivo = _pierce(osc, pierce, rs, w0)
+        if gm_c is None:
+            raise EntradaInvalida(motivo)
+        c1, c2, rr = (Decimal(str(x)) for x in pierce)
+        rsd = _positivo(rs, "Rs")
+        gm = gm_c * _positivo(factor, "factor")
+        p, _ = _par_dominante(_circuito_pierce(osc, c1, c2, rr, rsd, gm), w0)
+        f_p = p.im / (_DOS * decimal_pi())
+        h = _UNO / (f_p * Decimal(por_ciclo))
+        # Polo discreto de la trapezoidal: z = (1 + p·h/2)/(1 − p·h/2).
+        a, b = p.re * h / _DOS, p.im * h / _DOS
+        modulo2 = ((_UNO + a) ** 2 + b ** 2) / ((_UNO - a) ** 2 + b ** 2)
+        sigma_tr = modulo2.ln() / (_DOS * h)
+        from academic_core.domain.engineering.math.trig import decimal_atan2
+        f_tr = (decimal_atan2(b, _UNO + a) + decimal_atan2(b, _UNO - a)) / (
+            h * _DOS * decimal_pi())
+        circ = _circuito_pierce(osc, c1, c2, rr, rsd, gm)
+        # Condición inicial: corriente en la rama motional y condensadores
+        # descargados, salvo C0 (C3), que cierra el lazo C1-C0-C2 y queda
+        # determinado por los otros dos (fijarlo también sobredetermina).
+        for comp in circ.components:
+            t = comp.type.upper()
+            if t == "L":
+                comp.parameters["ic"] = Quantity(Decimal("1e-6"), parse_unit("A"))
+            elif t == "C" and comp.ref.upper() != "C3":
+                comp.parameters["ic"] = Quantity(_CERO, parse_unit("V"))
+        res = solve_transient(circ, TransientConfig(
+            "TR", h * Decimal(ciclos * por_ciclo), h, h, h,
+            Decimal("1e-6"), Decimal("1e-12"), False))
+        if res.status != TransientStatus.COMPLETED:
+            raise EntradaInvalida(f"el transitorio no terminó: {res.status.value}")
+        picos = _picos(res.times, res.node_trajectory("a"))[descarte:]
+        if len(picos) < 20:
+            raise EntradaInvalida("pocos picos para medir el crecimiento")
+        sigma = _ajuste_lineal([t for t, _v in picos], [v.ln() for _t, v in picos])
+        f_med = Decimal(len(picos) - 1) / (picos[-1][0] - picos[0][0])
+        verificacion = (
+            ("la tasa de crecimiento medida es la del polo (trapezoidal)",
+             abs(sigma / sigma_tr - _UNO) <= Decimal("1e-3"),
+             f"medida: {sigma} 1/s; polo: {p.re} 1/s; trapezoidal: {sigma_tr} 1/s"),
+            ("la frecuencia medida es la del polo (trapezoidal)",
+             abs(f_med / f_tr - _UNO) <= Decimal("1e-5"),
+             f"medida: {f_med} Hz; polo: {f_p} Hz; trapezoidal: {f_tr} Hz"),
+        )
+        return Crecimiento(gm=gm, gm_critica=gm_c, sigma_polo=p.re,
+                           sigma_trapezoidal=sigma_tr, sigma_medida=sigma,
+                           f_polo=f_p, f_trapezoidal=f_tr, f_medida=f_med,
+                           verificacion=verificacion)

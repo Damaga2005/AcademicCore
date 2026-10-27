@@ -37,12 +37,12 @@ nombres declarada**:
   de `CL = C1·C2/(C1+C2)`, que es una **aproximación** (la diferencia se da
   en ppm, no se oculta).
 
-Lo que **no** se verifica: la polarización del transistor, `rπ`, `ro` y las
-capacidades del dispositivo (las condiciones de la ola 14 son las del
-modelo ideal y así se declaran), la estabilización no lineal de la amplitud
-y el transitorio del Pierce (con `Q ~ 10⁵` haría falta simular cientos de
-miles de ciclos en Decimal). El contraste con un BJT real en ngspice está en
-las pruebas (`external`), con la tolerancia que impone el modelo físico.
+Ola 37: `rπ`, `ro`, `Cπ`, `Cμ` entran por `Transistor` en los constructores;
+la `gm` crítica con ellos, la polarización, la amplitud estabilizada y el
+crecimiento del Pierce están en `osciladores_rf_real`. El Hartley con M ≠ 0
+tiene transitorio con `circuito_hartley_acoplado` (transformador ideal, sin
+inductancias negativas). El contraste con un BJT real en ngspice está en las
+pruebas (`external`).
 """
 
 from __future__ import annotations
@@ -60,8 +60,8 @@ from .osciladores import Oscilador
 from .osciladores_verificacion import _frecuencia_cruces
 
 __all__ = [
-    "VerificacionRF", "circuito_colpitts", "circuito_hartley",
-    "circuito_cristal", "verifica_rf",
+    "Transistor", "VerificacionRF", "circuito_colpitts", "circuito_hartley",
+    "circuito_hartley_acoplado", "circuito_cristal", "verifica_rf",
 ]
 
 _UNO = Decimal(1)
@@ -122,8 +122,41 @@ def _transconductancia(circuito: Circuit, gm: Decimal, control: str,
                            {"cp": control, "cn": "0"}))
 
 
+@dataclass(frozen=True)
+class Transistor:
+    """Parásitos del híbrido-π (Ω y F; `None` = no está).
+
+    `rpi` entre base y emisor, `ro` entre colector y emisor, `cpi` entre
+    base y emisor y `cmu` entre base y colector. El emisor es la masa de
+    señal del modelo.
+    """
+
+    rpi: Decimal | None = None
+    ro: Decimal | None = None
+    cpi: Decimal | None = None
+    cmu: Decimal | None = None
+
+
+def _parasitos(c: Circuit, transistor: Transistor | None) -> None:
+    if transistor is None:
+        return
+    for valor, nombre in ((transistor.rpi, "rπ"), (transistor.ro, "ro"),
+                          (transistor.cpi, "Cπ"), (transistor.cmu, "Cμ")):
+        if valor is not None and valor <= 0:
+            raise EntradaInvalida(f"{nombre} tiene que ser positivo")
+    if transistor.rpi is not None:
+        _comp(c, "R7", "R", transistor.rpi, "Ω", {"1": "b", "2": "0"})
+    if transistor.ro is not None:
+        _comp(c, "R8", "R", transistor.ro, "Ω", {"1": "c", "2": "0"})
+    if transistor.cpi is not None:
+        _comp(c, "C7", "C", transistor.cpi, "F", {"1": "b", "2": "0"})
+    if transistor.cmu is not None:
+        _comp(c, "C8", "C", transistor.cmu, "F", {"1": "b", "2": "c"})
+
+
 def circuito_colpitts(osc: Oscilador, gm: Decimal, r: Decimal,
-                      ic: Decimal | None = None) -> Circuit:
+                      ic: Decimal | None = None,
+                      transistor: Transistor | None = None) -> Circuit:
     """Pequeña señal del Colpitts con la convención del módulo."""
     v = _valores(osc)
     c = Circuit("colpitts-ps")
@@ -137,11 +170,13 @@ def circuito_colpitts(osc: Oscilador, gm: Decimal, r: Decimal,
           None if ic is None else {"ic": _q(_CERO, "V")})
     _comp(c, "R1", "R", r, "Ω", {"1": "c", "2": "0"})
     _transconductancia(c, gm, "b", "c")
+    _parasitos(c, transistor)
     return c
 
 
 def circuito_hartley(osc: Oscilador, gm: Decimal, r: Decimal,
-                     ic: Decimal | None = None) -> Circuit:
+                     ic: Decimal | None = None,
+                     transistor: Transistor | None = None) -> Circuit:
     """Pequeña señal del Hartley con el par acoplado en T."""
     v = _valores(osc)
     m = v.get("M", _CERO)
@@ -160,6 +195,47 @@ def circuito_hartley(osc: Oscilador, gm: Decimal, r: Decimal,
           None if ic is None else {"ic": _q(_CERO, "V")})
     _comp(c, "R1", "R", r, "Ω", {"1": "c", "2": "0"})
     _transconductancia(c, gm, "b", "c")
+    _parasitos(c, transistor)
+    return c
+
+
+def circuito_hartley_acoplado(osc: Oscilador, gm: Decimal, r: Decimal,
+                              ic: Decimal | None = None,
+                              transistor: Transistor | None = None) -> Circuit:
+    """El Hartley con el par acoplado **sin inductancias negativas**.
+
+    Equivalente exacto de `[[L2, M], [M, L1]]` para el transitorio de F8-L
+    (que no tiene acoplamiento ni admite la `−M` del T): inductancia
+    magnetizante `L2` en el devanado de la base, transformador ideal de
+    relación `n = M/L2` y fuga `L1 − M²/L2` (≥ 0 porque `M² ≤ L1·L2`) en el
+    del colector. Con `i_b` entrando en `b` y `i_c` saliendo por `c`:
+    `v_b = L2·di_b/dt + M·di_c/dt` y `−v_c = M·di_b/dt + L1·di_c/dt`, que
+    es el acoplamiento aditivo de la toma en el emisor.
+    """
+    v = _valores(osc)
+    m = v.get("M", _CERO)
+    if m == 0:
+        return circuito_hartley(osc, gm, r, ic, transistor)
+    l1, l2 = v["L1"], v["L2"]
+    fuga = l1 - m * m / l2
+    if fuga < 0:
+        raise EntradaInvalida("M² > L1·L2: el acoplamiento no es físico")
+    c = Circuit("hartley-acoplado")
+    _comp(c, "L2", "L", l2, "H", {"1": "b", "2": "0"},
+          None if ic is None else {"ic": _q(ic, "A")})
+    # Secundario: de la toma (0) por la fuga hasta y; el transformador de y
+    # a c con v(y) − v(c) = n·v(b). Con k = 1 no hay fuga y y es la toma.
+    y = "y" if fuga > 0 else "0"
+    c.add(Component("T1", "T", Quantity(m / l2, parse_unit("1")),
+                    {"1": "b", "2": "0", "3": y, "4": "c"}, {}))
+    if fuga > 0:
+        _comp(c, "L1", "L", fuga, "H", {"1": "0", "2": "y"},
+              None if ic is None else {"ic": _q(_CERO, "A")})
+    _comp(c, "C1", "C", v["C"], "F", {"1": "b", "2": "c"},
+          None if ic is None else {"ic": _q(_CERO, "V")})
+    _comp(c, "R1", "R", r, "Ω", {"1": "c", "2": "0"})
+    _transconductancia(c, gm, "b", "c")
+    _parasitos(c, transistor)
     return c
 
 
@@ -278,18 +354,15 @@ def verifica_rf(osc: Oscilador, *, gm: Decimal | str | None = None,
     f_tr = None
     deriva = None
     motivo = ""
-    if transitorio and osc.tipo == "hartley" and _valores(osc).get("M", _CERO) != 0:
-        # F8-L no admite inductancias acopladas ni la −M del equivalente en
-        # T: no se finge el transitorio (se contrasta con ngspice, que sí
-        # tiene el acoplamiento K, en las pruebas externas).
-        transitorio = False
-        motivo = ("sin transitorio F8-L: con M ≠ 0 el motor no admite el "
-                  "acoplamiento ni la inductancia negativa del equivalente "
-                  "en T; la frecuencia queda verificada por los polos")
+    # Con M ≠ 0 el transitorio va por el modelo con transformador ideal
+    # (F8-L no tiene acoplamiento ni admite la −M del equivalente en T): es
+    # otro circuito exacto del mismo par, distinto del que dan los polos.
+    construye_tr = circuito_hartley_acoplado if osc.tipo == "hartley" \
+        else construye
     if transitorio:
         try:
             f_tr, deriva = _transitorio(
-                construye(osc, critica, rd, ic=Decimal("1e-6")), "b",
+                construye_tr(osc, critica, rd, ic=Decimal("1e-6")), "b",
                 osc.f0, ciclos, por_ciclo)
             verificacion.append((
                 "el transitorio oscila a la frecuencia de la fórmula",
