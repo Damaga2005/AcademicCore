@@ -169,6 +169,7 @@ que no se hace. Tampoco se ha contrastado con medidas a dopaje alto.
 | `… -k desplaza` | **1 passed** (3 min 15 s) |
 | `… -k silla` (primera versión) | **1 passed** (5 min 34 s; dos intentos fallaron antes por la prueba: 110 000 ciclos no bastaban para el escape y un umbral 8 × mal puesto) |
 | `… -k re_400` (versión final, con el pliegue estático) | **2 passed**; el primer intento del pliegue falló por el sesgo del ajuste cuadrático (0,7 %), corregido con un ajuste cúbico |
+| `python -m pytest -o addopts="" -q -n 4 tests/test_circuits_ci9_cierre_squegging_ngspice.py tests/test_circuits_ci9_cierre_squegging.py` | **25 passed** (7 min 53 s) |
 | mutación `−ve/RE` | detectada |
 | barrido de la guarda (§3) | 106/106 OK |
 | barrido con ngspice (§3) | 106/106, peor 5,4e-9 |
