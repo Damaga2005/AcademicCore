@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-10-27 (7) - CI-9: µp(N, T) del Ge entre 20 y 300 K
+
+- `dispositivos_ext.movilidad(..., temperatura=)`: huecos del Ge con las ecs. (3.52)–(3.55) y la tabla 3.2 de la tesis de Bradley (2020), θ = 2, entre 20 y 300 K; a 300 K es la ley que ya había. Otros materiales o portadores con T ≠ 300 K, y el Ge fuera de 20–300 K, fallan cerrado.
+- Oráculos: transcripción en mpmath (1e-40); forma frente a T^−2,33 de Morin 1954 (−32 % en µ(100)/µ(300), declarado); curvas de la fig. 3.8(b) de la propia tesis digitalizadas (−25 … +37 %, declarado). La figura no corresponde a la tabla impresa (pasa de µ_máx), y la tesis da dos µ_máx para electrones (3900/3500): los electrones no se implementan en T. 4/4 mutaciones detectadas. `GATE-CIRCUITS-LAB-CI9-45.md`; matriz regenerada (CI-DEV-04).
+- **No verificado**: datos experimentales tabulados de µp(N, T); ionización incompleta a baja T; suite completa y CI.
+
 ## 2026-10-27 (6) - CI-9: lo que el gate CI9-43 dejó abierto
 
 - **Squegging con RE**: el desplazamiento del umbral por re/RE se contrasta con ngspice 42 en RE = 600 Ω (el dominio sube el umbral un 17 % sobre el de la fuente; el de ngspice cae a menos de un 2,5 % del dominio). Con RE = 400 Ω, el inicio de la silla del dominio queda un **~2,4 %** por encima del pliegue de ngspice. El primer «~6 %» salía del paso de VEE. Causa medida: la condición del pliegue amplifica ×6 un 0,36 % de pendiente en la amplitud efectiva (≈ 85 % amplitud del primer armónico, ≈ 15 % armónicos de vbe en la rectificación), límites de la función descriptiva. No se corrige.

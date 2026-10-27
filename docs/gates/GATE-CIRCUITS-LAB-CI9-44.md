@@ -151,6 +151,8 @@ resolución del barrido AC de ngspice, 2000 puntos/década + 4001 lineales; no c
 
 ## 4. µp(N) del Ge
 
+*(Cerrado después, con acceso a la red, en `GATE-CIRCUITS-LAB-CI9-45.md`.)*
+
 **Bloqueada.** Para salir de 300 K hace falta la dependencia en T del
 modelo (θ y las de µ_mín, N_ref y α) tal como la usa la fuente con la que
 se ajustaron los parámetros de 300 K (Bradley 2020). Se intentó: la

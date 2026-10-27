@@ -1,0 +1,110 @@
+# SPDX-License-Identifier: MIT
+"""µp(N, T) del Ge entre 20 y 300 K (gate CI9-45).
+
+Fuente: L. J. Bradley, tesis (Newcastle, 2020), ecs. (3.52)–(3.55) y tabla
+3.2 (huecos: µ_máx 2100, µ_mín 100 cm²/V·s, θ 2, α 0,55, N_ref 4·10¹⁷ cm⁻³),
+válido «from room temperature down to 20 K». Contrastes:
+
+1. **Transcripción**: las ecuaciones escritas aquí en mpmath desde la tesis,
+   sin pasar por el dominio.
+2. **300 K**: igual a la µ(N) de 300 K que ya había (Caughey–Thomas).
+3. **Forma experimental**: Morin (Phys. Rev. 93, 62, 1954) mide T^−2,33 para
+   huecos en Ge poco dopado entre 100 y 300 K (citado en arXiv:1908.08246).
+   El modelo (θ = 2) da ~T^−2: la razón µ(100)/µ(300) queda un 32 % por
+   debajo de la de Morin. Se declara, no se corrige.
+4. **La figura 3.8(b) de la propia tesis** (curvas del modelo digitalizadas
+   por color de píxel, 300 ppp): la transcripción difiere entre −25 % y
+   +37 %. La curva de 1,2·10¹³ pasa de 2100 a 290 K, así que la figura no se
+   hizo con la tabla 3.2 tal como está impresa. Se declara; la prueba solo
+   fija que la dispersión no crece.
+"""
+
+from __future__ import annotations
+
+from decimal import Decimal
+
+import pytest
+
+from academic_core.domain.engineering.circuits import dispositivos_ext as dx
+from academic_core.domain.engineering.circuits.contrato import EntradaInvalida
+
+mp = pytest.importorskip("mpmath")
+
+
+def _bradley(n, t):
+    """Ecs. (3.52)–(3.55) de la tesis, mayoritario sin compensar: N_sc = N_sc,eff = n + p = N."""
+    mx, mn, theta, a, nref = mp.mpf(2100), mp.mpf(100), mp.mpf(2), mp.mpf("0.55"), mp.mpf("4e17")
+    mu_l = mx * (t / 300) ** (-theta)                       # (3.53)
+    if n == 0:
+        return mu_l
+    mu_n = mx ** 2 / (mx - mn) * (t / 300) ** (3 * a - mp.mpf("1.5"))   # (3.55a)
+    mu_c = mx * mn / (mx - mn) * (300 / t) ** mp.mpf("0.5")             # (3.55b)
+    mu_a = mu_n * (n / n) * (nref / n) ** a + mu_c * (n / n)            # (3.54)
+    return 1 / (1 / mu_l + 1 / mu_a)                                    # (3.52)
+
+
+@pytest.mark.parametrize("t", ["20", "30", "50", "77", "100", "150", "200", "250", "299.5"])
+@pytest.mark.parametrize("n", ["0", "1e13", "3e15", "1.6e16", "4e17", "1e19"])
+def test_transcripcion_frente_a_mpmath(n, t):
+    mp.mp.dps = 60
+    mu, modelo, fuente = dx.movilidad("Ge", "p", n, t)
+    assert modelo == "philips" and "3.52" in fuente
+    ref = _bradley(mp.mpf(n), mp.mpf(t))
+    assert abs(mu / Decimal(mp.nstr(ref, 55)) - 1) < Decimal("1e-40")
+
+
+@pytest.mark.parametrize("n", ["0", "1e13", "1e16", "4e17", "1e21"])
+def test_a_300_k_es_la_ley_de_300_k(n):
+    assert dx.movilidad("Ge", "p", n, "300")[0] == dx.movilidad("Ge", "p", n)[0]
+    assert dx.movilidad("Ge", "p", n, 300)[1] == "ct"
+
+
+@pytest.mark.parametrize("material, portador, t", [
+    ("Ge", "p", "19.99"), ("Ge", "p", "300.01"), ("Ge", "p", "4"), ("Ge", "n", "77"),
+    ("Si", "p", "77"), ("GaAs", "n", "200"),
+])
+def test_falla_cerrado_fuera_del_modelo(material, portador, t):
+    with pytest.raises(EntradaInvalida):
+        dx.movilidad(material, portador, "1e16", t)
+
+
+def test_tendencias():
+    ts = [Decimal(x) for x in ("20", "50", "100", "200", "300")]
+    ns = ["1e13", "1e15", "1e16", "1e17", "1e18"]
+    for t in ts:
+        mus = [dx.movilidad("Ge", "p", n, t)[0] for n in ns]
+        assert all(a > b for a, b in zip(mus, mus[1:]))      # cae con N
+    # «la dependencia en T se reduce al subir el dopaje» (tesis, §3.4.3)
+    razon = {n: dx.movilidad("Ge", "p", n, "50")[0] / dx.movilidad("Ge", "p", n, "300")[0] for n in ns}
+    assert all(razon[a] > razon[b] for a, b in zip(ns, ns[1:]))
+
+
+def test_forma_frente_a_morin():
+    # Exponente efectivo en 100–300 K con dopaje bajo: θ = 2 frente a 2,33.
+    mu100 = dx.movilidad("Ge", "p", "1e13", "100")[0]
+    mu300 = dx.movilidad("Ge", "p", "1e13", "300")[0]
+    exponente = float((mu100 / mu300).ln()) / float(Decimal(3).ln())
+    assert 1.95 < exponente < 2.05
+    dispersion = float(mu100 / mu300) / 3 ** 2.33 - 1
+    assert -0.34 < dispersion < -0.30, dispersion       # −32 %, declarada en el gate
+
+
+# Curvas del modelo en la fig. 3.8(b) de la tesis, digitalizadas (mediana de
+# los píxeles del color de cada curva en ±6 columnas; 1 px ≈ 1 % en µ; en
+# algunas columnas entran también los marcadores experimentales).
+_FIGURA = {
+    "1.2e13": [(20, 217771), (30, 137404), (40, 94624), (50, 65766), (77, 31046),
+               (100, 19320), (150, 9120), (200, 5346), (250, 3499), (290, 2655)],
+    "3.0e15": [(20, 24660), (30, 23442), (40, 21478), (50, 19953), (77, 14388),
+               (100, 11535), (150, 6950), (200, 4508), (250, 3133), (290, 2805)],
+    "1.6e16": [(20, 6855), (30, 7211), (40, 6982), (50, 6577), (77, 5888),
+               (100, 5297), (150, 4055), (200, 3076), (250, 2377), (290, 1941)],
+}
+
+
+def test_dispersion_frente_a_la_figura_de_la_tesis():
+    errores = [float(dx.movilidad("Ge", "p", n, t)[0]) / mu - 1
+               for n, puntos in _FIGURA.items() for t, mu in puntos]
+    assert max(errores) < 0.40 and min(errores) > -0.30, (min(errores), max(errores))
+    # la figura pasa de µ_máx a 290 K con dopaje bajo: no es la tabla 3.2 impresa
+    assert _FIGURA["1.2e13"][-1][1] > 2100

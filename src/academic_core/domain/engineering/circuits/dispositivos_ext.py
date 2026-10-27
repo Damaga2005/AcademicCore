@@ -275,8 +275,36 @@ MOVILIDAD = {
 }
 
 
-def movilidad(material: str, portador: str, n_cm3) -> tuple:
-    """``(µ cm²/V·s, modelo, fuente)`` a 300 K con el modelo de la tabla."""
+#: Dependencia en T de los huecos del Ge (Bradley 2020, ecs. 3.52–3.55 y
+#: tabla 3.2): θ del límite de red y el intervalo en que la tesis da el modelo
+#: por válido («from room temperature down to 20 K», §3.4.3).
+GE_P_THETA = Decimal(2)
+GE_P_T_MIN, GE_P_T_MAX = Decimal(20), Decimal(300)
+
+
+def _philips_ge_p(n: Decimal, t: Decimal) -> Decimal:
+    """Philips (Klaassen) con los parámetros de Bradley para huecos del Ge:
+    1/µ = 1/µ_L + 1/µ_A, µ_L = µ_máx·(T/300)^−θ,
+    µ_A = µ_N·(N_ref/N)^α + µ_c (mayoritario sin compensar, ionización total:
+    N_sc = N_sc,eff = n + p = N), µ_N = µ_máx²/(µ_máx − µ_mín)·(T/300)^(3α − 1,5),
+    µ_c = µ_máx·µ_mín/(µ_máx − µ_mín)·(300/T)^0,5."""
+    mn, mx, nref, a = MOVILIDAD[("Ge", "p")][1]
+    r = t / 300
+    mu_l = mx * (-GE_P_THETA * r.ln()).exp()
+    if n == 0:
+        return mu_l
+    mu_n = mx * mx / (mx - mn) * ((3 * a - Decimal("1.5")) * r.ln()).exp()
+    mu_c = mx * mn / (mx - mn) / decimal_sqrt(r)
+    mu_a = mu_n * (a * (nref / n).ln()).exp() + mu_c
+    return 1 / (1 / mu_l + 1 / mu_a)
+
+
+def movilidad(material: str, portador: str, n_cm3, temperatura=None) -> tuple:
+    """``(µ cm²/V·s, modelo, fuente)`` con el modelo de la tabla.
+
+    Sin `temperatura` (o con 300 K) es la µ(N) de 300 K de `MOVILIDAD`. Con
+    otra temperatura solo hay modelo para los huecos del Ge (Bradley 2020,
+    20–300 K); en el resto falla cerrado: los ajustes de la tabla son de 300 K."""
     clave = (material, portador)
     if clave not in MOVILIDAD:
         raise EntradaInvalida(
@@ -286,6 +314,19 @@ def movilidad(material: str, portador: str, n_cm3) -> tuple:
     n = Decimal(n_cm3)
     if n < 0:
         raise EntradaInvalida("la concentración de impurezas no puede ser negativa")
+    if temperatura is not None and Decimal(temperatura) != 300:
+        t = Decimal(temperatura)
+        if clave != ("Ge", "p"):
+            raise EntradaInvalida(
+                f"µ(N) de {material} ({portador}) solo a 300 K: el ajuste de la fuente "
+                f"({fuente}) no tiene dependencia en T")
+        if not (GE_P_T_MIN <= t <= GE_P_T_MAX):
+            raise EntradaInvalida(
+                f"µp(N, T) del Ge solo entre {GE_P_T_MIN} y {GE_P_T_MAX} K "
+                f"(intervalo de la tesis de Bradley)")
+        with con_precision():
+            return (_philips_ge_p(n, t), "philips",
+                    "Bradley, tesis Newcastle (2020), ecs. 3.52–3.55 y tabla 3.2 (θ = 2)")
     with con_precision():
         if modelo == "ct":
             mn, mx, nref, a = par
@@ -1156,7 +1197,7 @@ def calc_linealizacion(modelo: str, iq: str | None = None, n: str = "1", vt: str
 
 __all__ = [
     "calc_union_pn", "calc_temperatura_intrinseca", "calc_resistencia_barra", "calc_is_diodo",
-    "MOVILIDAD", "movilidad",
+    "MOVILIDAD", "movilidad", "GE_P_THETA", "GE_P_T_MIN", "GE_P_T_MAX",
     "calc_capacidad_difusion", "calc_zener_peor_caso", "calc_led_serie", "calc_umbral_mos",
     "calc_mos_q_rs", "calc_mos_ron", "calc_mos_gmb", "calc_mos_diseno", "calc_linealizacion",
 ]
