@@ -398,3 +398,106 @@ def test_umbral_de_squegging_contra_ngspice():
     # por encima del régimen.
     assert tras.min() < 0.01 * float(amp.v_base)
     assert tras.max() > float(amp.v_base)
+
+
+def _onda_vbe_ic(i, cb, ciclos=6000):
+    """vbe e ic (por una fuente de 0 V en el colector) en los últimos ~60 periodos."""
+    f0 = 1 / (2 * math.pi * math.sqrt(L * C1 * C2 / (C1 + C2)))
+    texto = f"""colpitts
+.model qn npn(IS=1e-15 BF=1e5 VAF=1e9)
+VCC vcc 0 15
+R1 vcc c {RC}
+C1 c 0 {C1}
+C2 b 0 {C2}
+L1 c m {L}
+CB m b {cb}
+RB b 0 1000
+VM c cq 0
+Q1 cq b e qn
+IE e vee {i}
+VEE vee 0 -5
+CE e 0 3e-7
+IK 0 b pulse(0 1e-4 0 1n 1n 20n 1)
+.options temp={_TEMP_C} tnom={_TEMP_C} reltol=1e-8 abstol=1e-17 vntol=1e-11
+.tran {1 / f0 / 2000} {ciclos / f0} {(ciclos - 60) / f0} {1 / f0 / 2000}
+.control
+run
+linearize
+wrdata @DATOS@ v(b) v(e) i(VM)
+.endc
+.end
+"""
+    with tempfile.TemporaryDirectory() as d:
+        ruta, datos = os.path.join(d, "o.cir"), os.path.join(d, "o.dat")
+        with open(ruta, "w", encoding="utf-8") as fh:
+            fh.write(texto.replace("@DATOS@", datos))
+        subprocess.run([_NGSPICE, "-b", "-o", os.path.join(d, "o.log"), ruta],
+                       capture_output=True, text=True, timeout=1800)
+        m = np.loadtxt(datos, ndmin=2)
+    return m[:, 0], m[:, 1] - m[:, 3], m[:, 5]
+
+
+def _det_red(mp, g, w, cb, ce):
+    """det de la red lineal del Colpitts (nudos c, m, b, e) con la transconductancia
+    compleja `g` (ic = g·vbe, fasores e^{jωt}); escrita aquí, sin el dominio."""
+    s = 1j * w
+    nudos = {"c": 0, "m": 1, "b": 2, "e": 3}
+    y = mp.zeros(4)
+
+    def adm(a, b, v):
+        for p, q, sg in ((a, a, 1), (b, b, 1), (a, b, -1), (b, a, -1)):
+            if p in nudos and q in nudos:
+                y[nudos[p], nudos[q]] += sg * v
+    adm("c", "0", 1 / mp.mpf(RC)); adm("c", "0", s * C1); adm("b", "0", s * C2)
+    adm("b", "0", mp.mpf(1) / 1000); adm("c", "m", 1 / (s * L)); adm("m", "b", s * cb)
+    adm("b", "e", g / mp.mpf("1e5")); adm("e", "0", s * ce)
+    for fila, sg in (("c", 1), ("e", -1)):
+        y[nudos[fila], nudos["b"]] += sg * g
+        y[nudos[fila], nudos["e"]] -= sg * g
+    return mp.det(y)
+
+
+def test_causa_del_desfase_de_amplitud_groszkowski():
+    # La amplitud de la función descriptiva sale un ~0,2 % baja frente a ngspice
+    # (gate CI9-46). Causa: los armónicos de vbe (h2 ≈ 1 %) dan a la fundamental
+    # de ic una componente en cuadratura (B/G ≈ 2 % a 0,55 mA) que baja la
+    # frecuencia (efecto Groszkowski); fuera del cruce lineal la red pide menos
+    # G en fase y la amplitud sube. Con la G compleja medida, la red lineal
+    # reproduce la frecuencia de ngspice y no pide escalar G.
+    mp = pytest.importorskip("mpmath")
+    mp.mp.dps = 40
+    i, cb, ce = 5.5e-4, 10e-6, 3e-7          # CB grande: su efecto en f no enmascara
+    t, vbe, ic = _onda_vbe_ic(i, cb)
+    y = vbe - vbe.mean()
+    k = np.where((y[:-1] < 0) & (y[1:] >= 0))[0]
+    tc = t[k] - y[k] * (t[k + 1] - t[k]) / (y[k + 1] - y[k])
+    sel = (t >= tc[1]) & (t < tc[-1])
+    w = 2 * math.pi * (len(tc) - 2) / (tc[-1] - tc[1])
+    tt, v, c = t[sel], vbe[sel] - vbe[sel].mean(), ic[sel]
+    a1, b1 = 2 * np.mean(v * np.cos(w * tt)), 2 * np.mean(v * np.sin(w * tt))
+    ca, cb_ = 2 * np.mean(c * np.cos(w * tt)), 2 * np.mean(c * np.sin(w * tt))
+    v1 = a1 * a1 + b1 * b1
+    g_fase, g_cuad = (ca * a1 + cb_ * b1) / v1, (ca * b1 - cb_ * a1) / v1
+    assert -0.03 < g_cuad / g_fase < -0.01, g_cuad / g_fase
+    # la cuadratura sale de la exponencial con la vbe real, no con su fundamental
+    vt = 1.380649e-23 * _T / 1.602176634e-19
+    e = np.exp(v / vt)
+    ea, eb = 2 * np.mean(e * np.cos(w * tt)), 2 * np.mean(e * np.sin(w * tt))
+    cuad_onda = c.mean() * (ea * b1 - eb * a1) / (np.mean(e) * v1)
+    assert abs(cuad_onda / g_cuad - 1) < 1e-3
+    # la red lineal con g = g_fase + j·g_cuad: escala k y frecuencia
+    gc = mp.mpc(g_fase, g_cuad)
+    k_, w_ = mp.findroot(lambda kk, ww: [mp.re(_det_red(mp, kk * gc, ww, cb, ce)),
+                                         mp.im(_det_red(mp, kk * gc, ww, cb, ce))],
+                         (mp.mpf(1), mp.mpf(w)))
+    assert abs(k_ - 1) < 1e-5 and abs(w_ / w - 1) < 1e-5, (k_, w_ / w)
+    # sin la cuadratura la red pide la gm crítica del dominio (CE solo añade ~0,014 %)
+    g0, _w0 = mp.findroot(lambda gg, ww: [mp.re(_det_red(mp, gg, ww, cb, ce)),
+                                          mp.im(_det_red(mp, gg, ww, cb, ce))],
+                          (mp.mpf(g_fase), mp.mpf(w)))
+    with con_precision():
+        osc = disena_colpitts(str(L), str(C1), str(C2))
+        gm_c = float(R.amplitud_estabilizada(osc, str(RC), repr(i), r_base="1000", beta="1e5",
+                                             temperatura=str(_T)).gm_critica)
+    assert abs(float(g0) / gm_c - 1) < 3e-4
+    assert -0.003 < g_fase / gm_c - 1 < -0.001        # ngspice opera con ~0,2 % menos G en fase

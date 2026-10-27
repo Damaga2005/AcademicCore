@@ -280,6 +280,11 @@ MOVILIDAD = {
 #: por válido («from room temperature down to 20 K», §3.4.3).
 GE_P_THETA = Decimal(2)
 GE_P_T_MIN, GE_P_T_MAX = Decimal(20), Decimal(300)
+#: Por debajo de esta T la ionización total no vale en el Ge p dopado: en la
+#: fig. 3.1(b) de la misma tesis (digitalizada) la fracción ionizada de
+#: 2,4·10¹⁶ cm⁻³ es 0,97 a 150 K, 0,88 a 100 K y ~0,3 a 30 K. N_sc del modelo
+#: es la concentración **ionizada**; por debajo, quien llama tiene que darla.
+GE_P_T_IONIZACION = Decimal(150)
 
 
 def _philips_ge_p(n: Decimal, t: Decimal) -> Decimal:
@@ -299,12 +304,16 @@ def _philips_ge_p(n: Decimal, t: Decimal) -> Decimal:
     return 1 / (1 / mu_l + 1 / mu_a)
 
 
-def movilidad(material: str, portador: str, n_cm3, temperatura=None) -> tuple:
+def movilidad(material: str, portador: str, n_cm3, temperatura=None, *,
+              ionizada: bool = False) -> tuple:
     """``(µ cm²/V·s, modelo, fuente)`` con el modelo de la tabla.
 
     Sin `temperatura` (o con 300 K) es la µ(N) de 300 K de `MOVILIDAD`. Con
     otra temperatura solo hay modelo para los huecos del Ge (Bradley 2020,
-    20–300 K); en el resto falla cerrado: los ajustes de la tabla son de 300 K."""
+    20–300 K); en el resto falla cerrado: los ajustes de la tabla son de 300 K.
+    `n_cm3` es la concentración de impurezas **ionizadas**. Por debajo de
+    `GE_P_T_IONIZACION` no se toma la total por ella: hay que pasar
+    `ionizada=True` (la congelación no se modela aquí)."""
     clave = (material, portador)
     if clave not in MOVILIDAD:
         raise EntradaInvalida(
@@ -324,6 +333,10 @@ def movilidad(material: str, portador: str, n_cm3, temperatura=None) -> tuple:
             raise EntradaInvalida(
                 f"µp(N, T) del Ge solo entre {GE_P_T_MIN} y {GE_P_T_MAX} K "
                 f"(intervalo de la tesis de Bradley)")
+        if t < GE_P_T_IONIZACION and n > 0 and not ionizada:
+            raise EntradaInvalida(
+                f"por debajo de {GE_P_T_IONIZACION} K la ionización del Ge p no es total: "
+                f"pasa la concentración ionizada N_A⁻ e indica ionizada=True")
         with con_precision():
             return (_philips_ge_p(n, t), "philips",
                     "Bradley, tesis Newcastle (2020), ecs. 3.52–3.55 y tabla 3.2 (θ = 2)")
@@ -1197,7 +1210,7 @@ def calc_linealizacion(modelo: str, iq: str | None = None, n: str = "1", vt: str
 
 __all__ = [
     "calc_union_pn", "calc_temperatura_intrinseca", "calc_resistencia_barra", "calc_is_diodo",
-    "MOVILIDAD", "movilidad", "GE_P_THETA", "GE_P_T_MIN", "GE_P_T_MAX",
+    "MOVILIDAD", "movilidad", "GE_P_THETA", "GE_P_T_MIN", "GE_P_T_MAX", "GE_P_T_IONIZACION",
     "calc_capacidad_difusion", "calc_zener_peor_caso", "calc_led_serie", "calc_umbral_mos",
     "calc_mos_q_rs", "calc_mos_ron", "calc_mos_gmb", "calc_mos_diseno", "calc_linealizacion",
 ]

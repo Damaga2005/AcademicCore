@@ -47,7 +47,7 @@ def _bradley(n, t):
 @pytest.mark.parametrize("n", ["0", "1e13", "3e15", "1.6e16", "4e17", "1e19"])
 def test_transcripcion_frente_a_mpmath(n, t):
     mp.mp.dps = 60
-    mu, modelo, fuente = dx.movilidad("Ge", "p", n, t)
+    mu, modelo, fuente = dx.movilidad("Ge", "p", n, t, ionizada=True)
     assert modelo == "philips" and "3.52" in fuente
     ref = _bradley(mp.mpf(n), mp.mpf(t))
     assert abs(mu / Decimal(mp.nstr(ref, 55)) - 1) < Decimal("1e-40")
@@ -72,16 +72,17 @@ def test_tendencias():
     ts = [Decimal(x) for x in ("20", "50", "100", "200", "300")]
     ns = ["1e13", "1e15", "1e16", "1e17", "1e18"]
     for t in ts:
-        mus = [dx.movilidad("Ge", "p", n, t)[0] for n in ns]
+        mus = [dx.movilidad("Ge", "p", n, t, ionizada=True)[0] for n in ns]
         assert all(a > b for a, b in zip(mus, mus[1:]))      # cae con N
     # «la dependencia en T se reduce al subir el dopaje» (tesis, §3.4.3)
-    razon = {n: dx.movilidad("Ge", "p", n, "50")[0] / dx.movilidad("Ge", "p", n, "300")[0] for n in ns}
+    razon = {n: dx.movilidad("Ge", "p", n, "50", ionizada=True)[0] / dx.movilidad("Ge", "p", n, "300")[0]
+             for n in ns}
     assert all(razon[a] > razon[b] for a, b in zip(ns, ns[1:]))
 
 
 def test_forma_frente_a_morin():
     # Exponente efectivo en 100–300 K con dopaje bajo: θ = 2 frente a 2,33.
-    mu100 = dx.movilidad("Ge", "p", "1e13", "100")[0]
+    mu100 = dx.movilidad("Ge", "p", "1e13", "100", ionizada=True)[0]
     mu300 = dx.movilidad("Ge", "p", "1e13", "300")[0]
     exponente = float((mu100 / mu300).ln()) / float(Decimal(3).ln())
     assert 1.95 < exponente < 2.05
@@ -103,8 +104,29 @@ _FIGURA = {
 
 
 def test_dispersion_frente_a_la_figura_de_la_tesis():
-    errores = [float(dx.movilidad("Ge", "p", n, t)[0]) / mu - 1
+    errores = [float(dx.movilidad("Ge", "p", n, t, ionizada=True)[0]) / mu - 1
                for n, puntos in _FIGURA.items() for t, mu in puntos]
     assert max(errores) < 0.40 and min(errores) > -0.30, (min(errores), max(errores))
     # la figura pasa de µ_máx a 290 K con dopaje bajo: no es la tabla 3.2 impresa
     assert _FIGURA["1.2e13"][-1][1] > 2100
+
+
+# Fracción ionizada de la fig. 3.1(b) de la tesis (huecos, digitalizada; la
+# meseta de 190 K como referencia): justifica GE_P_T_IONIZACION = 150 K.
+_IONIZADA = {"2.4e16": {30: 0.328, 100: 0.884, 150: 0.970},
+             "9.0e15": {30: 0.271, 100: 0.919, 150: 0.985}}
+
+
+def test_por_debajo_de_150_k_exige_la_concentracion_ionizada():
+    assert dx.GE_P_T_IONIZACION == 150
+    assert all(f[150] >= 0.97 and f[100] < 0.95 for f in _IONIZADA.values())
+    for t in ("20", "100", "149.9"):
+        with pytest.raises(EntradaInvalida, match="ionizada"):
+            dx.movilidad("Ge", "p", "1e16", t)
+        dx.movilidad("Ge", "p", "1e16", t, ionizada=True)
+    dx.movilidad("Ge", "p", "0", "20")                    # sin impurezas no hace falta
+    dx.movilidad("Ge", "p", "1e16", "150")                 # ≥ 150 K: error de ionización ≤ 3 %
+    # pasar la total en vez de la ionizada a 100 K (2,4·10¹⁶): µ un 4,6 % baja
+    total = dx.movilidad("Ge", "p", "2.4e16", "100", ionizada=True)[0]
+    ionizada = dx.movilidad("Ge", "p", str(0.884 * 2.4e16), "100", ionizada=True)[0]
+    assert Decimal("1.02") < ionizada / total < Decimal("1.08")
