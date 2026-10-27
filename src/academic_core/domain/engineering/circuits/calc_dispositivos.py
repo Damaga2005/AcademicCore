@@ -925,6 +925,185 @@ def calc_termica(p: str | None = None, ta: str = "25",
                 validez="grados como números (sin offset de °C)")
 
 
+# ---------------------------------------------------------------------------
+# CI-AN-13: GBW de una etapa en emisor común (función exacta de dos polos)
+# ---------------------------------------------------------------------------
+
+registra(Calculadora(
+    "CI-CALC-gbw-etapa", "dispositivos", "GBW de una etapa en emisor común",
+    (("gm", "S"), ("rpi", "ohm"), ("Cpi", "F"), ("Cmu", "F"), ("Rs", "ohm"),
+     ("RL", "ohm")),
+    ("A0", "fH", "GBW", "fH_miller", "fH_ctc", "fT"),
+    "híbrido-π: Rs en serie con la base, RL' = RC∥RL∥ro en el colector",
+    "pequeña señal; sin rb ni Ccs; un solo transistor; Rs > 0",
+    "|H(j2πfH)| evaluada en complejo frente a |A0|/√2", "CA"))
+
+
+def calc_gbw_etapa(gm: str, rpi: str, cpi: str, cmu: str, rs: str, rl: str):
+    """GBW = |A0|·fH con fH exacta de la función de dos polos del EC.
+
+    H(s) = A0·(1 − s·Cμ/gm)/(1 + b1·s + b2·s²), A0 = −gm·RL·rπ/(Rs+rπ),
+    b1 = R'(Cπ + Cμ(1 + gm·RL)) + RL·Cμ, b2 = R'·RL·Cπ·Cμ, R' = Rs∥rπ.
+    |H(jω)|² = |A0|²/2 da, con x = ω², b2²x² + (b1² − 2b2 − 2(Cμ/gm)²)x − 1 = 0,
+    cuya raíz positiva es única. Miller (polo dominante) y constantes de
+    tiempo en circuito abierto se dan como aproximaciones con su error."""
+    calc = CALC["CI-CALC-gbw-etapa"]
+    GM = _q(gm, "S", "gm")
+    Rpi = _q(rpi, "ohm", "rπ")
+    Cpi = _q(cpi, "F", "Cπ")
+    Cmu = _q(cmu, "F", "Cμ")
+    Rs = _q(rs, "ohm", "Rs")
+    RL = _q(rl, "ohm", "RL'")
+    if min(GM, Rpi, Cpi, Cmu, RL, Rs) <= 0:
+        # Rs = 0 (fuente ideal) anula R' y el polo de entrada: la función
+        # pasa a un polo y un cero y no se cubre aquí
+        raise EntradaInvalida("gm, rπ, Cπ, Cμ, Rs y RL' positivos")
+    tr = Traza()
+    with con_precision():
+        rp = Rs * Rpi / (Rs + Rpi)
+        a0 = -GM * RL * Rpi / (Rs + Rpi)
+        b1 = rp * (Cpi + Cmu * (1 + GM * RL)) + RL * Cmu
+        b2 = rp * RL * Cpi * Cmu
+        a = Cmu / GM
+        bb = b1 * b1 - 2 * b2 - 2 * a * a
+        x = (-bb + (bb * bb + 4 * b2 * b2).sqrt()) / (2 * b2 * b2)
+        dos_pi = 2 * decimal_pi()
+        fh = x.sqrt() / dos_pi
+        gbw = abs(a0) * fh
+        fh_miller = 1 / (dos_pi * rp * (Cpi + Cmu * (1 + GM * RL)))
+        fh_ctc = 1 / (dos_pi * b1)
+        ft = GM / (dos_pi * (Cpi + Cmu))
+        err_miller = (fh_miller - fh) / fh
+        err_ctc = (fh_ctc - fh) / fh
+        # segundo camino: |H(jω)| en complejo, sin pasar por la cuadrática
+        w = dos_pi * fh
+        num_re, num_im = Decimal(1), -w * a
+        den_re, den_im = 1 - b2 * w * w, b1 * w
+        mag2 = a0 * a0 * (num_re ** 2 + num_im ** 2) / (den_re ** 2 + den_im ** 2)
+        ok = abs(mag2 - a0 * a0 / 2) <= a0 * a0 * Decimal("1e-30")
+    tr.anade("gbw", "H(s) exacta del híbrido-π: A0, b1, b2",
+             despues=f"A0 = {a0}, b1 = {b1} s, b2 = {b2} s²",
+             motivo="las dos ecuaciones de nudo (base interna y colector)")
+    tr.anade("gbw", "|H(jω)| = |A0|/√2 ⇒ cuadrática en ω²",
+             despues=f"fH = {fh} Hz, GBW = {gbw} Hz",
+             motivo="el cero en +gm/Cμ entra en la ecuación: no se desprecia")
+    tr.anade("gbw", "aproximaciones: Miller y constantes de tiempo",
+             despues=f"fH Miller = {fh_miller} Hz ({err_miller:+.3%}), "
+                     f"fH CTC = {fh_ctc} Hz ({err_ctc:+.3%})",
+             motivo="las dos son cotas de libro; aquí se mide cuánto se alejan")
+    return _res(calc, "GBW = |A0|·fH",
+                {"A0": a0, "fH": fh, "GBW": gbw, "fH_miller": fh_miller,
+                 "fH_ctc": fh_ctc, "fT": ft, "error_miller": err_miller,
+                 "error_ctc": err_ctc},
+                f"gm={gm}, rπ={rpi}, Cπ={cpi}, Cμ={cmu}, Rs={rs}, RL'={rl}",
+                tr, ok, "|H(j2πfH)|² = |A0|²/2 cuadra" if ok else "DIFIERE",
+                "Hz")
+
+
+# ---------------------------------------------------------------------------
+# CI-PW-19: red térmica de varias etapas, transitorio de Foster y pulsos
+# ---------------------------------------------------------------------------
+
+registra(Calculadora(
+    "CI-CALC-red-termica", "dispositivos", "Red térmica de varias etapas",
+    (("P", "W"), ("Ta", "1"), ("etapas", "[(nombre, Rth K/W)]"),
+     ("foster", "[(Ri K/W, τi s)]"), ("tp", "s"), ("T", "s"), ("Tjmax", "1")),
+    ("Tj", "temperaturas", "Pmax", "Zth_tp", "Zth_periodica", "Tj_pico"),
+    "serie térmica jc→cs→sa en régimen; Foster unión→ambiente en transitorio",
+    "pulsos rectangulares de potencia constante; Foster (no Cauer); "
+    "grados como números",
+    "punto fijo del mapa de un periodo de la red de Foster", "PEE"))
+
+
+def calc_red_termica(p: str, ta: str = "25", etapas: list | None = None,
+                     foster: list | None = None, tp: str | None = None,
+                     periodo: str | None = None, tjmax: str | None = None):
+    """Tj = Ta + P·ΣRθ con las temperaturas de cada nudo; con Foster,
+    Zθ(tp) = ΣRi(1 − e^(−tp/τi)) y el pico periódico exacto
+    ΔTi = P·Ri(1 − e^(−tp/τi))/(1 − e^(−T/τi))."""
+    calc = CALC["CI-CALC-red-termica"]
+    P = _q(p, "W", "P")
+    Ta = _num(ta, "Ta (°C)")
+    if P < 0:
+        raise EntradaInvalida("P ≥ 0")
+    if not etapas and not foster:
+        raise EntradaInvalida("etapas [(nombre, Rth)] o foster [(Ri, τi)]")
+    tr = Traza()
+    out: dict = {}
+    ok = True
+    with con_precision():
+        if etapas:
+            nombres, rs_ = [], []
+            for nombre, r in etapas:
+                R = _num(str(r), f"Rθ {nombre} (K/W)")
+                if R <= 0:
+                    raise EntradaInvalida(f"Rθ {nombre} > 0")
+                nombres.append(str(nombre))
+                rs_.append(R)
+            rtot = sum(rs_, Decimal(0))
+            tj = Ta + P * rtot
+            # temperaturas de nudo, de la unión hacia el ambiente
+            temps, t_act = [], tj
+            for nombre, R in zip(nombres, rs_):
+                t_act = t_act - P * R
+                temps.append((nombre, t_act))
+            out.update(Tj=tj, Rth_total=rtot, temperaturas=tuple(temps))
+            ok = ok and abs(temps[-1][1] - Ta) <= Decimal("1e-30") * (1 + abs(Ta))
+            tr.anade("termica", "Tj = Ta + P·(Rθ1 + … + Rθn)",
+                     despues=f"Tj = {tj} °C (ΣRθ = {rtot} K/W)",
+                     motivo="la misma potencia atraviesa toda la serie")
+            if tjmax is not None:
+                Tjm = _num(tjmax, "Tjmax (°C)")
+                if Tjm <= Ta:
+                    raise EntradaInvalida("Tjmax > Ta")
+                out["Pmax"] = (Tjm - Ta) / rtot
+                out["margen"] = Tjm - tj
+        if foster:
+            if tp is None:
+                raise EntradaInvalida("foster necesita tp (duración del pulso)")
+            Tp = _q(tp, "s", "tp")
+            if Tp <= 0:
+                raise EntradaInvalida("tp > 0")
+            red = []
+            for ri, taui in foster:
+                Ri, Ti = _num(str(ri), "Ri (K/W)"), _num(str(taui), "τi (s)")
+                if Ri <= 0 or Ti <= 0:
+                    raise EntradaInvalida("Ri y τi positivos")
+                red.append((Ri, Ti))
+            z_tp = sum((Ri * (1 - (-Tp / Ti).exp()) for Ri, Ti in red), Decimal(0))
+            out["Zth_tp"] = z_tp
+            out["Tj_pulso"] = Ta + P * z_tp
+            tr.anade("termica", "Zθ(tp) = ΣRi·(1 − e^(−tp/τi))",
+                     despues=f"Zθ(tp) = {z_tp} K/W",
+                     motivo="cada célula RC de Foster responde sola al escalón")
+            if periodo is not None:
+                T = _q(periodo, "s", "T")
+                if T <= Tp:
+                    raise EntradaInvalida("T > tp (ciclo de trabajo < 1)")
+                picos = [Ri * (1 - (-Tp / Ti).exp()) / (1 - (-T / Ti).exp())
+                         for Ri, Ti in red]
+                z_per = sum(picos, Decimal(0))
+                out.update(Zth_periodica=z_per, Tj_pico=Ta + P * z_per,
+                           ciclo=Tp / T)
+                # segundo camino: el pico es punto fijo del mapa de un periodo
+                for (Ri, Ti), pico in zip(red, picos):
+                    valle = pico * (-(T - Tp) / Ti).exp()
+                    otra = Ri + (valle - Ri) * (-Tp / Ti).exp()
+                    ok = ok and abs(otra - pico) <= Ri * Decimal("1e-30")
+                tr.anade("termica", "pico periódico exacto por célula",
+                         despues=f"Zθ(tp, T) = {z_per} K/W, "
+                                 f"Tj pico = {out['Tj_pico']} °C",
+                         motivo="régimen periódico: el valle de un ciclo "
+                                "es el arranque del siguiente")
+            if tjmax is not None:
+                out["margen_pulso"] = _num(tjmax, "Tjmax (°C)") - out.get(
+                    "Tj_pico", out["Tj_pulso"])
+    return _res(calc, "Tj = Ta + P·Zθ", out, f"P={p}, Ta={ta}", tr, ok,
+                "nudos y punto fijo periódico cuadran" if ok else "DIFIERE",
+                "°C·K/W", validez="grados como números; Foster unión→ambiente")
+
+
 __all__ = ["calc_semiconductor", "calc_pn", "calc_diodo", "calc_zener",
            "calc_rectificador", "calc_bjt_q", "calc_bjt_ps", "calc_mos_q",
-           "calc_mos_ps", "calc_jfet", "calc_parasitas", "calc_termica"]
+           "calc_mos_ps", "calc_jfet", "calc_parasitas", "calc_termica",
+           "calc_gbw_etapa", "calc_red_termica"]
