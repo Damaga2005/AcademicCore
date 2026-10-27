@@ -1,5 +1,13 @@
 # Changelog
 
+## 2026-10-27 (5) - Circuitos: los ocho «no verificado» en la vista CI-9
+
+- `application/ci9_lab.CALCULOS` gana `gbw_etapa` (CI-AN-13), `multipuerto` (CI-RF-16), `rf_ganancias` (CI-RF-18/19), `transformador_nucleo` (CI-PW-16), `red_termica` (CI-PW-19), `fotovoltaico` y `fv_dimensionado` (CI-PW-20) y `galgas` (CI-ME-08), en el botón «Dispositivos y analógico…».
+- Lector de complejos para la vista (`a+bj`, `módulo∠grados`); el paso a radianes se hace con el contexto de trabajo (con el de 28 cifras quedaba ~2,6·10⁻²⁸ en cos 90°).
+- RF y FV no traen un `Resultado` con sello: la vista comprueba por otro camino (G_T = G_P·M_in = G_A·M_out, \|Γ\| = 1 en el borde de cada círculo, potencia por columna, I = C + D, la ecuación implícita del FV sustituida) y **falla cerrada** cuando no puede (no pasividad solo en un menor de orden ≥ 2; ganancias sin definir).
+- Pruebas `test_circuits_ci9_lab_no_verificados_oraculos.py` con cmath, mpmath (findroot, 60 000 pulsos superpuestos), `Fraction` y búsqueda entera; 7/7 mutaciones detectadas. `GATE-CIRCUITS-LAB-MATRIZ-NO-VERIFICADOS-UI.md`; matriz regenerada (CI-AN-13).
+- **No verificado**: interacción humana con el diálogo; CI; CI-AN-13 en la vista solo frente al dominio.
+
 ## 2026-10-27 (4) - Circuitos: los ocho «no verificado» de la matriz trazable
 
 - **CI-AN-13** (`calc_dispositivos.calc_gbw_etapa`): GBW del EC con fH exacta de la función de dos polos del híbrido-π (incluye el cero +gm/Cμ); Miller y CTC se dan como aproximaciones con su error. Oráculo: KCL en sympy y −3 dB por findroot en mpmath.
