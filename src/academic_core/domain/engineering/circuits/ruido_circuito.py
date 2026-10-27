@@ -123,16 +123,85 @@ def _con_fuentes_de_ruido(circuito: Circuit, opamps: dict) -> tuple:
     return nuevo, mapa
 
 
+Q_E = Decimal("1.602176634e-19")
+
+
+def _fuentes_transistor(circ: Circuit, transistores: dict, T: Decimal) -> list:
+    """Fuentes de ruido de los transistores de pequeña señal (ola 40).
+
+    Cada transistor es la `G` (transconductancia) del circuito, con su
+    salida `+`/`−` (colector o drenador → emisor o fuente) y su control
+    `cp`/`cn` (base o puerta → emisor o fuente). Datos:
+
+    - BJT: `{"tipo": "bjt", "ic": A, "ib": A, "kf": .., "af": ..}`: granalla
+      `2q·IC` en la salida, `2q·IB` y flicker `KF·IB^AF/f` entre base y
+      emisor (el modelo de ruido de Gummel-Poon de SPICE); `rb` y `rπ` son
+      resistencias del circuito, `rπ` **sin ruido térmico** (su ruido es el
+      de granalla de la base) y se marcan en `sin_termico`.
+    - MOS: `{"tipo": "mos", "gm": S, "gamma": 2/3, "id": A, "kf": .., "af":
+      .., "cox": F/m², "l": m, "w": m, "flicker": "cox_l2" | "wl_cox2"}`:
+      térmico del canal `4kT·γ·gm` y flicker en la salida, con la forma de
+      SPICE2 `KF·ID^AF/(f·Cox·L²)` o la del MOS1 de ngspice
+      `KF·ID^AF/(f·W·L·Cox²)` (las dos existen; se elige explícitamente).
+    """
+    refs = {c.ref: c for c in circ.components}
+    fuentes = []
+    for ref, d in transistores.items():
+        if ref not in refs or refs[ref].type != "G":
+            raise EntradaInvalida(f"{ref}: no es una G (transconductancia) del circuito")
+        g = refs[ref]
+        sal = (g.pins["+"], g.pins["-"])
+        ctrl = (g.parameters["cp"], g.parameters["cn"])
+        tipo = d.get("tipo")
+        kf = Decimal(str(d.get("kf", 0)))
+        af = Decimal(str(d.get("af", 1)))
+        if tipo == "bjt":
+            ic, ib = Decimal(str(d["ic"])), Decimal(str(d["ib"]))
+            if ic <= 0 or ib <= 0:
+                raise EntradaInvalida(f"{ref}: IC e IB positivas")
+            fuentes.append((f"{ref} granalla IC", "i", (sal[0], sal[1], 2 * Q_E * ic, None)))
+            fuentes.append((f"{ref} granalla IB", "i", (ctrl[0], ctrl[1], 2 * Q_E * ib, None)))
+            if kf > 0:
+                fuentes.append((f"{ref} flicker", "i1f",
+                                (ctrl[0], ctrl[1], kf * (af * ib.ln()).exp(), None)))
+        elif tipo == "mos":
+            gm = Decimal(str(d["gm"]))
+            gamma = Decimal(str(d.get("gamma", Decimal(2) / 3)))
+            if gm <= 0 or gamma <= 0:
+                raise EntradaInvalida(f"{ref}: gm y γ positivos")
+            fuentes.append((f"{ref} térmico del canal", "i",
+                            (sal[0], sal[1], 4 * BOLTZMANN * T * gamma * gm, None)))
+            if kf > 0:
+                i_d = Decimal(str(d["id"]))
+                cox, ll = Decimal(str(d["cox"])), Decimal(str(d["l"]))
+                forma = d.get("flicker", "cox_l2")
+                if forma == "cox_l2":          # SPICE2: KF·ID^AF/(f·Cox·L²)
+                    den = cox * ll * ll
+                elif forma == "wl_cox2":       # ngspice MOS1: KF·ID^AF/(f·W·L·Cox²)
+                    den = Decimal(str(d["w"])) * ll * cox * cox
+                else:
+                    raise EntradaInvalida(f"{ref}: flicker «cox_l2» o «wl_cox2»")
+                fuentes.append((f"{ref} flicker", "i1f",
+                                (sal[0], sal[1], kf * (af * i_d.ln()).exp() / den, None)))
+        else:
+            raise EntradaInvalida(f"{ref}: tipo «bjt» o «mos»")
+    return fuentes
+
+
 def analiza_ruido(circuito: Circuit, salida: str, f_lo, f_hi, *,
                   temperatura="300", opamps: dict | None = None,
                   entrada: str | None = None, f_ref=None,
-                  por_decada: int = 8) -> AnalisisRuido:
+                  por_decada: int = 8, transistores: dict | None = None,
+                  sin_termico: tuple = ()) -> AnalisisRuido:
     """Ruido a la salida de `circuito` en `[f_lo, f_hi]` (Hz).
 
     `opamps = {ref: {"en": V/√Hz, "fc": Hz (esquina 1/f, opcional),
-    "in": A/√Hz}}` para los op-amps `O` del circuito. `entrada` es la fuente
-    `V` de señal (se anula para el ruido y se usa para la ganancia en
-    `f_ref`, que refiere el ruido a la entrada).
+    "in": A/√Hz, "rho": correlación de en con in(+) (opcional)}}` para los
+    op-amps `O` del circuito. `entrada` es la fuente `V` de señal (se anula
+    para el ruido y se usa para la ganancia en `f_ref`, que refiere el ruido
+    a la entrada). `transistores`: ver `_fuentes_transistor`;
+    `sin_termico`: referencias de resistencias que no aportan ruido térmico
+    (la `rπ` de un BJT, cuyo ruido es la granalla de la base).
     """
     with con_precision():
         fl, fh = Decimal(str(f_lo)), Decimal(str(f_hi))
@@ -148,7 +217,7 @@ def analiza_ruido(circuito: Circuit, salida: str, f_lo, f_hi, *,
             raise EntradaInvalida(f"no hay nudo {salida!r} en el circuito")
         fuentes = []                          # (nombre, tipo, datos)
         for comp in circ.components:
-            if comp.type == "R":
+            if comp.type == "R" and comp.ref not in sin_termico:
                 r = comp.value.to_base()
                 fuentes.append((f"{comp.ref} (térmico)", "i",
                                 (comp.pins["1"], comp.pins["2"], 4 * BOLTZMANN * T / r, None)))
@@ -159,12 +228,23 @@ def analiza_ruido(circuito: Circuit, salida: str, f_lo, f_hi, *,
             i_n = Decimal(str(datos.get("in", 0)))
             if en < 0 or fc < 0 or i_n < 0:
                 raise EntradaInvalida(f"{ref}: en, fc e in no pueden ser negativos")
+            rho = Decimal(str(datos.get("rho", 0)))
+            if abs(rho) > 1:
+                raise EntradaInvalida(f"{ref}: |ρ| ≤ 1")
+            if rho != 0 and (en == 0 or i_n == 0 or mas == "0"):
+                raise EntradaInvalida(f"{ref}: la correlación necesita en, in e in(+) en un nudo")
             if en > 0:
                 fuentes.append((f"{ref} en", "v", (vref, en * en, fc)))
             if i_n > 0:
                 for nudo in (mas, menos):
                     if nudo != "0":
                         fuentes.append((f"{ref} in({nudo})", "i", (nudo, "0", i_n * i_n, None)))
+            if rho != 0:
+                # Término cruzado 2·Re(T_en·T_in*)·ρ·en·in (sin la esquina 1/f
+                # de en: la correlación se declara para el ruido blanco).
+                fuentes.append((f"{ref} correlación en–in({mas})", "x",
+                                (vref, mas, rho * en * i_n)))
+        fuentes += _fuentes_transistor(circ, dict(transistores or {}), T)
         if not fuentes:
             raise EntradaInvalida("el circuito no tiene fuentes de ruido")
         dos_pi = 2 * decimal_pi()
@@ -174,10 +254,16 @@ def analiza_ruido(circuito: Circuit, salida: str, f_lo, f_hi, *,
             for f in frecuencias:
                 s = DecimalComplex(_CERO, dos_pi * f)
                 for j, (_n, tipo, d) in enumerate(fuentes):
-                    if tipo == "i":
+                    if tipo in ("i", "i1f"):
                         a, b, s2, _fc = d
                         t = mna.resuelve(s, {}, ((a, b, _UNO),))[salida].modulus()
-                        cols[j].append(s2 * t * t)
+                        cols[j].append(s2 * t * t / (f if tipo == "i1f" else _UNO))
+                    elif tipo == "x":
+                        vref, nudo, cruz = d
+                        tv = mna.resuelve(s, {vref: _UNO})[salida]
+                        ti = mna.resuelve(s, {}, ((nudo, "0", _UNO),))[salida]
+                        prod = tv * DecimalComplex(ti.re, -ti.im)
+                        cols[j].append(2 * cruz * prod.re)
                     else:
                         vref, s2, fc = d
                         t = mna.resuelve(s, {vref: _UNO})[salida].modulus()
@@ -190,11 +276,13 @@ def analiza_ruido(circuito: Circuit, salida: str, f_lo, f_hi, *,
         mitad, _ = _integra_ln(densidades, fl, fh, max(1, paneles // 2))
         total2 = sum(integrales, _CERO)
         total2_mitad = sum(mitad, _CERO)
-        error = abs(total2 - total2_mitad) / total2 if total2 > 0 else _CERO
+        error = abs(total2 - total2_mitad) / abs(total2) if total2 != 0 else _CERO
         certificado = error <= Decimal("1e-6")
         motivo = "" if certificado else (
             f"la cuadratura no converge (diferencia {error} con la mitad de paneles): "
             "suba por_decada")
+        if total2 <= 0:
+            raise EntradaInvalida("la potencia de ruido total no es positiva (ρ incoherente)")
         contribuciones = tuple(sorted(
             ((nombre, v2, v2 / total2 * 100) for (nombre, _t, _d), v2
              in zip(fuentes, integrales)), key=lambda x: -x[1]))
@@ -216,7 +304,8 @@ def analiza_ruido(circuito: Circuit, salida: str, f_lo, f_hi, *,
     return AnalisisRuido(salida, fl, fh, contribuciones, total, dens, ganancia,
                          entrada_rms, error, certificado, motivo,
                          f"T = {T} K; térmico 4kT/R; op-amps con en (y esquina 1/f) e in "
-                         "independientes; fuentes no correlacionadas (suma en potencia); "
+                         "(correladas solo si se da ρ); transistores con granalla, flicker "
+                         "y térmico del canal; el resto, no correlacionadas (suma en potencia); "
                          f"Gauss-Legendre en ln f con {paneles} paneles")
 
 
