@@ -40,3 +40,5 @@ Cierra el §4 del gate CI9-33.
 µ_p(N) del Ge (no se calcula: falla cerrado); la ionización incompleta y la
 reducción del gap por dopaje en degeneración; Caughey-Thomas con
 temperatura distinta de 300 K para Ge/GaAs.
+
+> Revisado en `GATE-CIRCUITS-LAB-CI9-42.md` (cierre de CI-9): estado actual de esta limitación allí.

@@ -41,3 +41,5 @@ Un criterio general de estabilidad de la amplitud («squegging»): no lo hay
 en el dominio; cuando la función descriptiva no vale se declara. El
 arranque desde el ruido. El Hartley con BJT real no tiene contraste de
 amplitud porque el propio circuito no llega a régimen.
+
+> Revisado en `GATE-CIRCUITS-LAB-CI9-42.md` (cierre de CI-9): estado actual de esta limitación allí.

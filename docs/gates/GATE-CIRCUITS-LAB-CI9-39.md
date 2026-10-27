@@ -38,3 +38,5 @@ con fragmentos de las hojas (ti.com no es accesible desde el entorno):
 Los campos marcados «sin contrastar» de la tabla; IB(T) de las entradas
 bipolares (sin dato `tcib` se declara no modelada); CMRR/PSRR con más de un
 polo.
+
+> Revisado en `GATE-CIRCUITS-LAB-CI9-42.md` (cierre de CI-9): estado actual de esta limitación allí.

@@ -1,5 +1,14 @@
 # Changelog
 
+## 2026-10-27 (2) - CI-9: cierre de las limitaciones de las olas 37–41
+
+- **Cascadas de grado > 32** (`filtros_opamp._funcion_de_red`): el tope lo ponía `make_tf` al representar la función, no la búsqueda del máximo. Por encima de 32 se usa una N/D propia; el contraste con el MNA a 1e-25 y la guarda no cambian. 8 de 11 casos que declaraban quedan certificados (ngspice ≤ 6,2e-10); Chebyshev II n = 11, 12 y elíptico n = 10 con el macromodelo completo siguen declarando (la reconstrucción por DFT no pasa 1e-25; más precisión ambiente no lo arregla).
+- **Tabla de op-amps** (`opamp_lab.OPAMPS`): todos los campos clasificados (`_contrastado` / `_no_en_hoja` / `_condicion`); **Ri del OPA277 corregida de 1e11 a 1e8 Ω** (diferencial de la hoja). Hojas bloqueadas por el proxy: contraste por fragmentos de búsqueda.
+- **Squegging** (`osciladores_rf_real.estabilidad_amplitud`): sistema promediado de la envolvente y la polarización en banda base del Colpitts (R, CB, I∥CE), decidido por Routh-Hurwitz. Hallazgo: con la base fija el modelo predecía squegging donde ngspice es estable; la base sigue a la continua del colector por CB. Oráculos: sympy, mpmath y ngspice (modo lento a 0,3 %; umbral 0,475 µF entre los 0,4 y 0,6 µF de ngspice). Solo ese montaje; sin veredicto si fallan sus supuestos.
+- **µp(N) del Ge**: sigue sin ley con todos sus parámetros accesible (candidata Bradley et al. 2020: µ_mín y µ_máx no disponibles); falla cerrado como antes.
+- `GATE-CIRCUITS-LAB-CI9-42.md`; matriz trazable regenerada (CI-AN-41).
+- **No verificado**: squegging fuera del montaje contrastado y en barrido; µp(N) del Ge; las tres cascadas que siguen declarando; CI (no hay PR).
+
 ## 2026-10-27 - CI-9: lo que quedaba sin probar en las olas 31–36 (olas 37–41) y F8-L 1.2
 
 - **F8-L** (`mna/transient.py`, versión `f8l-transient/1.2`): con `tstop = N·h` y un paso que no termina en decimal, el residuo de redondeo (~1e-50 s) se tomaba como un paso propio, Newton fallaba y la ejecución entera salía DIVERGED sin datos. Ahora se absorbe un residuo ≤ 1e-12·h. Pruebas: recurrencias BE/TR cerradas y mutación (`test_f8l_transient_paso_final.py`, 9). Se quita el rodeo de los osciladores.

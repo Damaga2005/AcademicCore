@@ -70,3 +70,5 @@ generador (CI-13, fase no empezada).
 Los 3 fallos son los mismos de la suite anterior (`test_f7a_runtime.py` ×2,
 `test_f7b1_simulation.py` ×1): exigen literalmente ngspice 47 y el entorno
 tiene la 42; esta rama no toca esos ficheros. **No es CI** (no hay PR).
+
+> Revisado en `GATE-CIRCUITS-LAB-CI9-42.md` (cierre de CI-9): estado actual de esta limitación allí.
