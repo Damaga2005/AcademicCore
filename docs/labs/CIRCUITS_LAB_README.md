@@ -1176,6 +1176,15 @@ CI-12.2 (ítem del spec → implementación → supuestos → pruebas → **orá
 
 - 23 ejemplos del spec reproducidos con el solver de cada ficha; tres defectos hallados así (`calc_orden_filtro`, `calc_sallen_key` con R4 = 0, `calc_schmitt`). `amplificacion` (CI-AN-01/02), `rangos_generador` (nueve familias, muestreo sembrado, rechazo por el solver) y la UI (`application/ci9_lab.py`, `ui/ci9_lab.py`, botones «Dispositivos y analógico…» y «Ruido del circuito…»). Gate `-36`.
 
+### 2.106 Las olas 37–41: lo que las olas 31–36 dejaban sin probar
+
+- **Ola 37** (`osciladores_rf_real`): condición de arranque con el híbrido-π, punto Q, amplitud por función descriptiva (con su validez comprobada), Hartley acoplado en transitorio y crecimiento del Pierce. `GATE-CIRCUITS-LAB-CI9-37.md`.
+- **Ola 38**: movilidad de Ge/GaAs con fuente, Fermi-Dirac, diamante de cualquier familia y C-V con ruido. `GATE-CIRCUITS-LAB-CI9-38.md`.
+- **Ola 39** (`opamp_real_ext`): tabla de op-amps contrastada, deriva térmica, CMRR/PSRR(f), dos polos y carga capacitiva. `GATE-CIRCUITS-LAB-CI9-39.md`.
+- **Ola 40**: ruido de transistores y correlado, Σ-Δ de orden 2 y multibit, pipeline de 1,5 bits, jitter, metaestabilidad, PSRR(f) y transitorio de carga del LDO. `GATE-CIRCUITS-LAB-CI9-40.md`.
+- **Ola 41**: offset y ruido de los filtros con el op-amp real, guarda de la reconstrucción de cascadas medida en todo el alcance y un oráculo independiente por cada ficha CI-AN sin ejemplo. `GATE-CIRCUITS-LAB-CI9-41.md`.
+- **F8-L 1.2**: el residuo de redondeo antes de `tstop` se absorbe (antes la ejecución entera salía DIVERGED). `GATE-F8L.md`, adenda (2).
+
 ## 3. Los Motores Compartidos del Dominio (`mna/`, `ac/`, `thevenin/`, `rf/`, `control/`)
 
 El paquete `circuits/` no reimplementa la física: **reutiliza** los motores exactos ya certificados

@@ -160,3 +160,17 @@ ngspice 42):
   guarda de 1e-25 (grado alto): entonces se declara y se muestrea; no se ha
   medido a partir de qué orden ocurre.
 - CI no se ha ejecutado (no hay PR abierto).
+
+## 6. Cierre de §5.3 (ola 41, 2026-10-27)
+
+- Offset y ruido con el op-amp real: `analiza_opamps` los calcula también con
+  el macromodelo en todos los op-amps (`offset_real`, `ruido_rms_real`,
+  `error_*_ideal`); contraste con la cerrada del seguidor y con ngspice
+  `.op`/`.noise` (`test_circuits_ci9_ola41_filtros_real.py`).
+- OTA no ideal con `ro` en los seguidores: entra en el camino de cascada y
+  su pico coincide con ngspice a 1e-6.
+- Orden de la guarda: barrido de todo el alcance (5 familias × n = 2…12 ×
+  macromodelos `gbw_ro` y completo). Butterworth, Chebyshev I y Bessel pasan
+  siempre; Chebyshev II y elíptico con el modelo completo superan el grado 32
+  de Durand-Kerner desde **n = 7** y lo **declaran** (sin excursión real
+  certificada; queda la muestreada). Detalle en `GATE-CIRCUITS-LAB-CI9-41.md`.

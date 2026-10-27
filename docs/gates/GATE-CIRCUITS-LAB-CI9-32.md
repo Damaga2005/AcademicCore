@@ -45,3 +45,10 @@ se ha modificado (§21.3 d).
 `rπ`, `ro`, las capacidades del transistor y la polarización en la condición
 de arranque (el modelo es el ideal del temario); la amplitud estabilizada por
 la no linealidad; el transitorio del Pierce (Q ~ 10⁵).
+
+## 6. Cierre (olas 37 y F8-L 1.2, 2026-10-27)
+
+Lo de §3 y §5 se cierra en `GATE-CIRCUITS-LAB-CI9-37.md` (rπ, ro, Cπ, Cμ,
+polarización, amplitud estabilizada, transitorio del Pierce, Hartley con
+M ≠ 0) y `GATE-F8L.md` (residuo de redondeo antes de `tstop`). Sigue sin
+probarse un criterio general de «squegging».

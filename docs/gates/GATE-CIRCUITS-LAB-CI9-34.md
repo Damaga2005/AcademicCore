@@ -36,3 +36,9 @@ usaba `1 + |T|` en vez de `|1 + T(jω)|`; el MNA lo detectó (7,459 Ω frente a 
 TCVos y deriva de IB con la temperatura; PSRR y CMRR en frecuencia; el op-amp
 de dos polos en `analiza_opamp_real` (sí en los filtros, ola 31); los datos de
 los op-amps son típicos de hoja y no se contrastan con hojas reales.
+
+## 4. Cierre (ola 39, 2026-10-27)
+
+Ver `GATE-CIRCUITS-LAB-CI9-39.md`: deriva térmica, CMRR/PSRR(f), dos polos,
+carga capacitiva con oráculos (la fila «sin oráculo propio» de §1 queda
+cubierta) y la tabla de op-amps contrastada campo a campo.

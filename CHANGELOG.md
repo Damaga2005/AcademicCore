@@ -1,5 +1,16 @@
 # Changelog
 
+## 2026-10-27 - CI-9: lo que quedaba sin probar en las olas 31–36 (olas 37–41) y F8-L 1.2
+
+- **F8-L** (`mna/transient.py`, versión `f8l-transient/1.2`): con `tstop = N·h` y un paso que no termina en decimal, el residuo de redondeo (~1e-50 s) se tomaba como un paso propio, Newton fallaba y la ejecución entera salía DIVERGED sin datos. Ahora se absorbe un residuo ≤ 1e-12·h. Pruebas: recurrencias BE/TR cerradas y mutación (`test_f8l_transient_paso_final.py`, 9). Se quita el rodeo de los osciladores.
+- **Ola 37** (`osciladores_rf_real`): gm crítica con rπ, ro, Cπ, Cμ (eliminación de gm en det(G+sC) y bisección), punto Q por Newton e híbrido-π, amplitud por función descriptiva con la validez del primer armónico comprobada (el Hartley falla cerrado; ngspice confirma que no llega a régimen), Hartley con M ≠ 0 en transitorio (transformador ideal) y crecimiento del Pierce (Q ≈ 1,6·10⁵). Oráculos: sympy, mpmath, ngspice con BJT real.
+- **Ola 38**: movilidad de GaAs (Sotoodeh 2000) y de electrones de Ge (Hilsum 1974) con fuente; Ge tipo p sin ley publicada falla cerrado; Fermi-Dirac (`calc_portadores_fd`); diamante de cualquier familia; perfil N(W) de C-V con ruido y su incertidumbre (Monte Carlo de cobertura).
+- **Ola 39** (`opamp_real_ext`): tabla de op-amps contrastada con las hojas (corregidos PSRR del 741, cinco datos del LM358 y A0 del OPA277); deriva térmica, CMRR/PSRR(f), dos polos y margen con carga capacitiva. Oráculos: sympy, mpmath, ngspice.
+- **Ola 40**: ruido de BJT/MOS y correlado en–in en `analiza_ruido`; Σ-Δ de orden 2 y multibit con la identidad exacta Y = z⁻¹U + NTF·E; pipeline de 1,5 bits; jitter; metaestabilidad; PSRR(f) y transitorio de carga del LDO (F8-L frente a Talbot). Los valores por defecto del LDO de la ola 35 son **inestables** (MF ≈ −3°): ahora se declara.
+- **Ola 41**: offset y ruido de los filtros con el op-amp real (error del cálculo ideal medido; ngspice `.op`/`.noise`); OTA no ideal con ro en los seguidores frente a ngspice; barrido de la guarda de la reconstrucción de cascadas en todo el alcance (5 familias × n 2–12 × 2 macromodelos); un oráculo independiente para cada una de las 33 fichas CI-AN sin ejemplo en el spec.
+- Matriz trazable regenerada (260/260 ENLAZADO; 124 con límite declarado).
+- **No verificado / fuera de alcance**: ejercicios reales de examen (sin material); UI con interacción humana; un criterio general de «squegging»; µp(N) del Ge; lado digital de los ADC (DIGITAL_DESIGN_LAB); CI (no hay PR).
+
 ## 2026-10-26 (5) - CI-9: cierre de la ola 31 y de las sub-olas 9.1, 9.6, 9.9, 9.10 y 9.11 (olas 31–36)
 
 - **Ola 31 (cierre)**: con `ro` finita la etapa siguiente carga a la anterior y el producto de etapas aisladas **no** es la cascada (pico de la etapa 2 de un Butterworth n = 4: 1,04747 V frente a 1,05683 V del netlist completo; el contraste de la especificación con op-amp real salía falso al 7,5 % mientras la especificación salía verdadera con datos del producto). La lectura real, la especificación y la estabilidad usan ahora la cascada entera cuando hay carga (`circuito_cascada`, `MnaS.funciones_de_red`); sin netlist de cascada falla cerrado. Oráculos nuevos: sympy (37 casos) y ngspice (3). `GATE-CIRCUITS-LAB-CI9-31.md` §5.

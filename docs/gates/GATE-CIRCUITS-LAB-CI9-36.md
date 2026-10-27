@@ -81,3 +81,10 @@ en 26 min 57 s. Los 3 fallos (`test_f7a_runtime.py::test_real_ngspice_version_an
 `::test_real_ngspice_health_check`, `test_f7b1_simulation.py::test_real_ngspice_dc_operating_point_voltage_divider`)
 exigen literalmente la versión `47` de ngspice y el contenedor tiene la 42; esos
 ficheros no los toca esta rama. **No es CI**: la rama no tiene PR ni ejecución de CI.
+
+## 7. Cierre (ola 41, 2026-10-27)
+
+Las 33 fichas CI-AN sin ejemplo en el spec tienen un oráculo independiente
+(`test_circuits_ci9_ola41_catalogo_oraculos.py`, 36 pruebas): ngspice,
+sympy/mpmath o numpy/scipy. Las plantillas del generador siguen siendo de
+CI-13 (fase no empezada).

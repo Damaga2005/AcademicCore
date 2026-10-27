@@ -41,3 +41,9 @@ Ruido de transistores (shot/flicker de BJT y MOS dentro del circuito); ruido
 correlacionado; Σ-Δ de orden superior y multibit; pipeline de 1,5 bits con
 corrección digital; jitter y metaestabilidad; PSRR del LDO en frecuencia y su
 transitorio de carga; el lado digital de los ADC (es de `DIGITAL_DESIGN_LAB`).
+
+## 5. Cierre (ola 40, 2026-10-27)
+
+Ver `GATE-CIRCUITS-LAB-CI9-40.md`. Hallazgo: los valores por defecto de
+`compensacion_ldo` dan MF ≈ −3° (inestable); ahora el PSRR lo marca y el
+transitorio se niega.

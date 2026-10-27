@@ -52,3 +52,9 @@ Movilidad de Caughey-Thomas de Ge y GaAs (la tabla es la del Si); estadística
 de Fermi-Dirac (en degeneración solo se avisa); el diamante fuera de las tres
 familias de bajo índice; la extracción de N(x) con ruido en la tabla C-V; los
 ejercicios **reales** de examen de DE (no hay material en el repositorio).
+
+## 5. Cierre (ola 38, 2026-10-27)
+
+Ver `GATE-CIRCUITS-LAB-CI9-38.md`: movilidad de Ge (electrones) y GaAs,
+Fermi-Dirac, diamante de cualquier familia y N(W) con ruido. Sigue sin ley
+µp(N) del Ge (falla cerrado).
