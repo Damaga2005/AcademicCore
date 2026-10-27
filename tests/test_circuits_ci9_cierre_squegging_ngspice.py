@@ -42,8 +42,9 @@ _TEMP_C = _T - 273.15
 L, C1, C2, RC = 10e-6, 1e-9, 4e-9, 1000.0
 
 
-def _amplitudes(i, ce, cb, rb, ciclos, vcc=15):
+def _amplitudes(i, ce, cb, rb, ciclos, vcc=15, re=None, vee=-5, corriente=False):
     f0 = 1 / (2 * math.pi * math.sqrt(L * C1 * C2 / (C1 + C2)))
+    emisor = f"IE e vee {i}" if re is None else f"RE e vee {re}"
     texto = f"""colpitts
 .model qn npn(IS=1e-15 BF=1e5 VAF=1e9)
 VCC vcc 0 {vcc}
@@ -54,15 +55,15 @@ L1 c m {L}
 CB m b {cb}
 RB b 0 {rb}
 Q1 c b e qn
-IE e vee {i}
-VEE vee 0 -5
+{emisor}
+VEE vee 0 {vee}
 CE e 0 {ce}
 IK 0 b pulse(0 1e-4 0 1n 1n 20n 1)
 .options temp={_TEMP_C} tnom={_TEMP_C} reltol=1e-6 abstol=1e-15 vntol=1e-9
 .tran {1 / f0 / 200} {ciclos / f0} 0 {1 / f0 / 200}
 .control
 run
-wrdata @DATOS@ v(b)
+wrdata @DATOS@ v(b) {"v(c)" if corriente else ""}
 .endc
 .end
 """
@@ -78,14 +79,101 @@ wrdata @DATOS@ v(b)
     k = np.floor(t / periodo).astype(int)
     n = k.max()
     a = np.array([(vb[k == j].max() - vb[k == j].min()) / 2 for j in range(n)])
+    if corriente:
+        # Corriente media de colector en el último 30 % (paso uniforme): la
+        # continua solo pasa por R (L va a la base por CB; C1 no la lleva).
+        return periodo, a, float((vcc - m[t > 0.7 * t[-1], 3].mean()) / RC)
     return periodo, a
 
 
-def _dominio(i, ce, cb, rb):
+def _dominio(i, ce, cb, rb, re=None):
     with con_precision():
         osc = disena_colpitts(str(L), str(C1), str(C2))
         return R.estabilidad_amplitud(osc, str(RC), i, ce, cb=cb, r_base=rb, beta="1e5",
+                                      r_emisor=re, temperatura=str(_T))
+
+
+def _asienta(a, v_base):
+    cola = a[int(len(a) * 0.7):]
+    return (cola.max() - cola.min()) / cola.mean() < 1e-3 and abs(cola.mean() / v_base - 1) < 0.01
+
+
+def _converge(a, v_base):
+    # Cerca del umbral el modo lento tarda más que la simulación: basta con
+    # que la envolvente se estreche (último séptimo frente al anterior) y su
+    # media esté en la amplitud del dominio (±2 %).
+    w = len(a) // 7
+    cola, antes = a[-w:], a[-2 * w:-w]
+    return (np.ptp(cola) < 0.5 * np.ptp(antes) or np.ptp(cola) < 1e-3 * cola.mean()) \
+        and abs(cola.mean() / v_base - 1) < 0.02
+
+
+def _rafagas(a, v_base):
+    tras = a[int(len(a) * 0.2):]
+    return tras.min() < 0.01 * v_base and tras.max() > v_base
+
+
+@pytest.mark.parametrize("i, cb, rb, ciclos", [("2e-3", "100e-9", "1000", 9000),
+                                               ("5e-4", "100e-9", "2200", 30000),
+                                               ("1e-3", "1e-6", "1000", 30000)])
+def test_umbral_en_otros_puntos_de_diseno(i, cb, rb, ciclos):
+    # Barrido con la fuente de corriente: CE = 0,75 y 1,33 veces el umbral
+    # del dominio en tres puntos de diseño más que el de la ola 37. Con
+    # CB = 1 µF o RB = 2,2 kΩ el modo lento pide 30 000 ciclos (con 9000 la
+    # envolvente aún oscila).
+    crit = float(_dominio(i, "1e-7", cb, rb).ce_critica)
+    with con_precision():
+        osc = disena_colpitts(str(L), str(C1), str(C2))
+        amp = R.amplitud_estabilizada(osc, str(RC), i, r_base=rb, beta="1e5",
                                       temperatura=str(_T))
+    v_base = float(amp.v_base)
+    assert _dominio(i, str(0.75 * crit), cb, rb).estable is True
+    assert _dominio(i, str(1.33 * crit), cb, rb).estable is False
+    _p, a = _amplitudes(float(i), 0.75 * crit, float(cb), float(rb), ciclos)
+    assert _converge(a, v_base), (crit, a[-5:])
+    _p, a = _amplitudes(float(i), 1.33 * crit, float(cb), float(rb), ciclos)
+    assert _rafagas(a, v_base), (crit, a.min(), a.max())
+
+
+def _amplitud_dominio(i, rb):
+    with con_precision():
+        osc = disena_colpitts(str(L), str(C1), str(C2))
+        return float(R.amplitud_estabilizada(osc, str(RC), i, r_base=str(rb), beta="1e5",
+                                             temperatura=str(_T)).v_base)
+
+
+def test_umbral_con_re_en_paralelo_con_ce():
+    # Divisor (RB a masa, base a 0 V en continua) y RE = 2 kΩ a VEE. La I
+    # del dominio es la corriente media de colector que mide ngspice (la
+    # rectificación la sube sobre la de continua). Con RE = 500 Ω la
+    # rectificación lleva I a 5,6 mA y un polo pasa de ω/10: sin veredicto.
+    re, vee, cb, rb = 2000, -2.72, 100e-9, 1000
+    ce_prueba = 4e-7
+    _p, a, i_media = _amplitudes(None, ce_prueba, cb, rb, 9000, re=re, vee=vee,
+                                 corriente=True)
+    i = repr(i_media)
+    e = _dominio(i, str(ce_prueba), str(cb), str(rb), re=str(re))
+    crit = float(e.ce_critica)
+    print(f"I media {i_media:.6g} A; CE_crít con RE {crit:.4g} F")
+    assert e.estable is True and 0.6 < ce_prueba / crit < 0.9
+    v_base = _amplitud_dominio(i, rb)
+    assert _converge(a, v_base), a[-5:]
+    _p, a = _amplitudes(None, 1.33 * crit, cb, rb, 9000, re=re, vee=vee)
+    assert _rafagas(a, v_base), (a.min(), a.max())
+
+
+def test_re_pequena_sin_regimen_estable():
+    # RE = 200 Ω con I ≈ 1 mA: det(N) < 0, el dominio no da ningún CE
+    # estable (la rectificación sube I con la amplitud más de lo que g(x)
+    # la baja). ngspice: la amplitud no se asienta en la del dominio.
+    re, vee, cb, rb = 200, -0.92, 100e-9, 1000
+    _p, a, i_media = _amplitudes(None, 4e-7, cb, rb, 9000, re=re, vee=vee,
+                                 corriente=True)
+    i = repr(i_media)
+    for ce in ("1e-8", "4e-7", "1e-5"):
+        e = _dominio(i, ce, str(cb), str(rb), re=str(re))
+        assert e.ce_critica is None and e.estable is not True, ce
+    assert not _asienta(a, _amplitud_dominio(i, rb))
 
 
 def test_modo_lento_contra_la_envolvente_de_ngspice():

@@ -461,8 +461,9 @@ def _tfs_reales_de_cascada(mna: MnaS, salidas: tuple,
         except Exception as exc:  # noqa: BLE001 - se declara
             return None, f"cascada real: {exc}"
     motivo = "no se pudo reconstruir la función de red de la cascada"
-    for escala in escalas:
-        if escala <= 0:
+    # Último intento: cada coeficiente del radio que mejor lo fija (grado ~50).
+    for escala in escalas + (tuple(e for e in escalas if e > 0),):
+        if not isinstance(escala, tuple) and escala <= 0:
             continue
         try:
             crudas = mna.funciones_de_red(salidas, "V1", escala)

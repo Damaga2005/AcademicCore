@@ -7,6 +7,9 @@ contrastar de la tabla de op-amps) y el §5 del CI9-41 (cascadas de grado > 32).
 **Estado: dos cerradas en un alcance acotado, una cerrada con la tabla
 reclasificada y una que sigue abierta (bloqueada).**
 
+> Revisado por `GATE-CIRCUITS-LAB-CI9-43.md`: µp(N) del Ge implementada, las
+> tres cascadas certificadas y el squegging ampliado a RE ∥ CE.
+
 | Limitación | Estado | Alcance de lo que se cierra |
 |---|---|---|
 | Cascadas de grado > 32 | **Cerrada en parte** | 8 de los 11 casos que declaraban se certifican; 3 siguen declarando por otro motivo (§1) |

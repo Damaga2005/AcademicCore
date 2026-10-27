@@ -255,9 +255,9 @@ def _mu(tipo: str, n_cm3: Decimal) -> Decimal:
 #: µ(N) a 300 K por material y portador: (modelo, parámetros, fuente).
 #: - «ct»: Caughey–Thomas µ_mín + (µ_máx − µ_mín)/(1 + (N/N_ref)^α).
 #: - «hilsum»: µ_0/(1 + N/N_ref)^½ (Hilsum, Electron. Lett. 10, 1974).
-#: - «red»: solo la movilidad de red (µ ≤ µ_0); sin ley de dopaje publicada
-#:   contrastada, se usa únicamente como **cota** de un portador minoritario
-#:   cuya aportación a σ se comprueba despreciable.
+#: Huecos del Ge: el modelo de Philips (Klaassen) ajustado por Bradley, con
+#: 1/µ = 1/µ_máx + 1/µ_A; a 300 K, sin compensar y para el mayoritario
+#: (N_sc = N_sc,eff = n + p = N), se reduce exactamente a Caughey–Thomas.
 MOVILIDAD = {
     ("Si", "n"): ("ct", _CT["n"], "Caughey–Thomas / Arora (Si, 300 K)"),
     ("Si", "p"): ("ct", _CT["p"], "Caughey–Thomas / Arora (Si, 300 K)"),
@@ -269,8 +269,9 @@ MOVILIDAD = {
                     "Sotoodeh, Khalid, Rezazadeh, J. Appl. Phys. 87, 2890 (2000)"),
     ("Ge", "n"): ("hilsum", (Decimal("3900"), Decimal("1e17")),
                   "Hilsum, Electron. Lett. 10, 259 (1974), vía Ioffe NSM"),
-    ("Ge", "p"): ("red", (Decimal("1900"),),
-                  "Ioffe NSM: µ_p ≤ 1900 cm²/V·s (red); sin ley µ_p(N) contrastada"),
+    ("Ge", "p"): ("ct", (Decimal("100"), Decimal("2100"), Decimal("4e17"), Decimal("0.55")),
+                  "Bradley, tesis Newcastle (2020), tabla 3.2 (Philips a 300 K); "
+                  "mismo grupo que IEEE TED 67, 4099 (2020)"),
 }
 
 
@@ -290,10 +291,8 @@ def movilidad(material: str, portador: str, n_cm3) -> tuple:
             mn, mx, nref, a = par
             potencia = (a * (n / nref).ln()).exp() if n > 0 else Decimal(0)
             return mn + (mx - mn) / (1 + potencia), modelo, fuente
-        if modelo == "hilsum":
-            mu0, nref = par
-            return mu0 / decimal_sqrt(1 + n / nref), modelo, fuente
-        return par[0], modelo, fuente
+        mu0, nref = par
+        return mu0 / decimal_sqrt(1 + n / nref), modelo, fuente
 
 
 def calc_resistencia_barra(dopaje: str, tipo: str, largo: str, ancho: str, espesor: str,
@@ -361,11 +360,6 @@ def _resistencia_material(calc, dopaje, tp, largo, ancho, espesor, material):
     if min(N, L, W, Th) <= 0:
         raise EntradaInvalida("dopaje, L, W y t deben ser > 0")
     mayor, menor = tp, ("p" if tp == "n" else "n")
-    mod_mayor = MOVILIDAD[(material, mayor)][0]
-    if mod_mayor == "red":
-        raise EntradaInvalida(
-            f"{material} tipo {tp}: no hay ley µ(N) contrastada para el mayoritario "
-            f"({MOVILIDAD[(material, mayor)][2]})")
     tr = Traza()
     with con_precision():
         ni = MATERIALES[material].ni * Decimal("1e6")
@@ -373,7 +367,7 @@ def _resistencia_material(calc, dopaje, tp, largo, ancho, espesor, material):
         mino = ni * ni / ext
         n_cm3 = N / Decimal("1e6")
         mu_M, _m1, f_M = movilidad(material, mayor, n_cm3)
-        mu_m, mod_m, f_m = movilidad(material, menor, n_cm3)
+        mu_m, _m2, f_m = movilidad(material, menor, n_cm3)
         mu_M, mu_m = mu_M * Decimal("1e-4"), mu_m * Decimal("1e-4")
         sigma_M = Q_C * ext * mu_M
         sigma_m = Q_C * mino * mu_m
@@ -383,12 +377,8 @@ def _resistencia_material(calc, dopaje, tp, largo, ancho, espesor, material):
         r_cuad = rho / Th
         cuadrados = L / W
         avisos = []
-        cota_ok = True
-        if mod_m == "red":
-            # µ del minoritario solo acotada: su aportación tiene que ser tan
-            # pequeña que la incertidumbre no se vea.
-            cota_ok = sigma_m <= Decimal("1e-6") * sigma
-            avisos.append(f"µ del minoritario acotada por la de red ({f_m}): "
+        if f_m != f_M:
+            avisos.append(f"µ del minoritario de otra fuente ({f_m}): "
                           f"aporta {sigma_m / sigma} de σ")
         # Con µ del minoritario entre 0 y su valor: R en este intervalo.
         r_max = L / (W * Th * sigma_M)
@@ -397,10 +387,9 @@ def _resistencia_material(calc, dopaje, tp, largo, ancho, espesor, material):
                  motivo=f"{f_M}")
         tr.anade("resistencia", "R = ρ·L/(W·t) = R□·(L/W)",
                  despues=f"ρ = {rho} Ω·m, R = {r} Ω", motivo="barra uniforme")
-        ok = (cota_ok and _cerca(r, r_cuad * cuadrados, Decimal("1e-24"))
+        ok = (_cerca(r, r_cuad * cuadrados, Decimal("1e-24"))
               and _cerca(ext * mino, ni * ni, Decimal("1e-20")))
-    det = ("R por dos vías, n·p = n_i² y el minoritario despreciable" if ok else
-           "DIFIERE o la µ del minoritario no está contrastada y no es despreciable")
+    det = "R por dos vías y n·p = n_i²" if ok else "DIFIERE"
     mu_n, mu_p = (mu_M, mu_m) if tp == "n" else (mu_m, mu_M)
     return _res(calc, "R = ρ·L/(W·t)",
                 {"mu_n": mu_n, "mu_p": mu_p, "mu_n_cm2": mu_n * Decimal("1e4"),
