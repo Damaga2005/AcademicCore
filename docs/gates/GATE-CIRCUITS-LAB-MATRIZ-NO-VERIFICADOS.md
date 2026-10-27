@@ -69,11 +69,15 @@ en este entorno.
 | mutaciones (§2), script local | 9/9 detectadas |
 | `python tests/circuits_matriz_logica.py --write` | matriz regenerada |
 | `python -m pytest -o addopts="" -p no:pytestqt tests/test_circuits_matriz_trazable.py -q` | **10 passed** |
-| suite ampliada (§5) | ver §5 |
+| suite ampliada (§5) | **3681 passed, 102 skipped** |
 
 ## 5. Suite ampliada
 
-PENDIENTE
+`QT_QPA_PLATFORM=offscreen python -m pytest -o addopts="" -q -n 8 tests/test_circuits*.py
+tests/test_rf*.py tests/test_f8p3_rf.py tests/test_architecture.py tests/test_f8p5_satcom.py
+tests/test_e04_explainable_engineering_deep.py tests/test_*security*.py`: **3681 passed,
+102 skipped** (11 min 17 s). Los skipped incluyen las pruebas `external` contra ngspice,
+que no está instalado aquí. No se ha corrido la suite completa del repositorio.
 
 ## 6. Lo que no se ha probado
 
