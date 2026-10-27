@@ -96,6 +96,23 @@ class AnalisisOpAmp:
     excursion_real: tuple = ()        # (etapa, amplitud máx V, frecuencia) netlist real
     sr_real: Decimal | None = None    # máximo exacto del netlist real (todas las etapas)
     real_motivo: str = ""
+    offset_real: Decimal | None = None   # V a la salida con el macromodelo (peor caso)
+    ruido_densidad_real: tuple = ()      # (f, V/√Hz) con el macromodelo
+    ruido_rms_real: Decimal | None = None
+    real_offset_ruido_motivo: str = ""
+
+    @property
+    def error_offset_ideal(self) -> Decimal | None:
+        """`offset ideal/real − 1`: lo que se equivoca el op-amp ideal."""
+        if self.offset in (None, 0) or self.offset_real in (None, 0):
+            return None
+        return self.offset / self.offset_real - 1
+
+    @property
+    def error_ruido_ideal(self) -> Decimal | None:
+        if self.ruido_rms in (None, 0) or self.ruido_rms_real in (None, 0):
+            return None
+        return self.ruido_rms / self.ruido_rms_real - 1
 
 
 def _jw(f: Decimal) -> DecimalComplex:
@@ -579,8 +596,10 @@ def analiza_opamps(etapas: tuple, circuito_etapa, frecuencias: tuple, *,
     no ideal del OTA (ola 27) y `opamp` el macromodelo del op-amp real
     (`gbw`/`ro`/`cmrr`, ola 31) para la lectura del netlist real. `in_noise`
     es la densidad de corriente de ruido de cada entrada (A/√Hz), tratada como
-    independiente en `+` y `−`. Offset y ruido se siguen calculando con
-    op-amps ideales salvo por la fuente que se estudia.
+    independiente en `+` y `−`. Offset y ruido se calculan con op-amps
+    ideales salvo por la fuente que se estudia y, con `opamp`, también con el
+    macromodelo en todos los op-amps (`offset_real`, `ruido_rms_real`): la
+    diferencia es el error de segundo orden del cálculo ideal.
 
     `circuito_cascada(etapas, opamp, fuentes=True, registro=dict, …)` da el
     netlist de la cascada entera. Con `opamp.ro` y más de una etapa, la etapa
@@ -844,11 +863,79 @@ def analiza_opamps(etapas: tuple, circuito_etapa, frecuencias: tuple, *,
                         f"{frecuencias[0]:.4g} a {frecuencias[-1]:.4g} Hz")
     if sr_real is not None:
         sr = max(sr, sr_real)
+    # Ola 41: offset y ruido con el op-amp **real** (el macromodelo en todos
+    # los op-amps a la vez), sobre el netlist entero de la cascada, frente a
+    # los de op-amps ideales: la diferencia es el error de segundo orden que
+    # la ola 31 dejaba sin medir.
+    offset_real = rms_real = None
+    ruido_real = ()
+    or_motivo = ""
+    if opamp is not None and (vos is not None or ib is not None
+                              or en is not None or in_noise is not None):
+        if circuito_cascada is None and len(etapas) > 1:
+            or_motivo = ("sin el netlist de la cascada el offset y el ruido con el "
+                         "op-amp real no se calculan")
+        else:
+            reg_r: dict = {}
+            if circuito_cascada is not None:
+                circ_r = circuito_cascada(etapas, opamp, fuentes=True, registro=reg_r,
+                                          **opciones)
+            else:
+                circ_r = circuito_etapa(etapas[0], opamp, fuentes=True, registro=reg_r,
+                                        **opciones)
+            mna_r = MnaS(circ_r)
+            internos = set(reg_r.get("internos", ()))
+            ops_r = reg_r.get("opamps", [])
+            if vos is not None or ib is not None:
+                try:
+                    cero = DecimalComplex(_CERO, _CERO)
+                    total_r = _CERO
+                    for fuente, mas, menos, _out in ops_r:
+                        if vos is not None:
+                            total_r += abs(mna_r.resuelve(cero, {fuente: vos})["out"].re)
+                        if ib is not None:
+                            for nudo in (mas, menos):
+                                if nudo != "0":
+                                    total_r += abs(mna_r.resuelve(
+                                        cero, {}, ((nudo, "0", ib),))["out"].re)
+                    offset_real = total_r * ajuste
+                except SistemaSingular:
+                    or_motivo = "el netlist real no tiene camino de continua"
+            if en is not None or in_noise is not None:
+                dens_r = []
+                for f in frecuencias:
+                    s = _jw(f)
+                    d = _CERO
+                    for fuente, mas, menos, _out in ops_r:
+                        if en is not None:
+                            t = mna_r.resuelve(s, {fuente: _UNO})["out"].modulus()
+                            d += en * en * t * t
+                        if in_noise is not None:
+                            for nudo in (mas, menos):
+                                if nudo != "0":
+                                    t = mna_r.resuelve(s, {}, ((nudo, "0", _UNO),))[
+                                        "out"].modulus()
+                                    d += in_noise * in_noise * t * t
+                    for comp in circ_r.components:
+                        if comp.type != "R" or comp.ref in internos:
+                            continue
+                        corriente = 4 * BOLTZMANN * temperatura / comp.value.to_base()
+                        t = mna_r.resuelve(s, {}, ((comp.pins["1"], comp.pins["2"],
+                                                    _UNO),))["out"].modulus()
+                        d += corriente * t * t
+                    dens_r.append(d * ajuste * ajuste)
+                ruido_real = tuple((f, decimal_sqrt(d)) for f, d in zip(frecuencias, dens_r))
+                acc = _CERO
+                for k in range(1, len(frecuencias)):
+                    acc += (dens_r[k] + dens_r[k - 1]) / 2 * (frecuencias[k]
+                                                              - frecuencias[k - 1])
+                rms_real = decimal_sqrt(acc)
     return AnalisisOpAmp(tuple(excursion), sr, offset, tuple(offset_detalle),
                          offset_motivo, ruido, rms, ruido_motivo,
                          tuple(excursion_exacta), sr_exacto, exacto_motivo,
                          in_noise is not None,
-                         tuple(excursion_real), sr_real, real_motivo)
+                         tuple(excursion_real), sr_real, real_motivo,
+                         offset_real, ruido_real, rms_real, or_motivo)
 
 
 def valida(vin_pico, sr, vsat, vos, ib, en, in_noise=None) -> None:
