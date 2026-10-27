@@ -100,7 +100,10 @@ familias × n = 2…12 × macromodelos `gbw_ro` y completo; 4 procesos):
 Contraste con ngspice de los 106 (excursión real de cada etapa frente al
 pico de ngspice por barrido AC grueso + fino, como
 `test_cascada_de_grado_alto_completo_contra_ngspice`; script
-`tests/circuits_barrido_guarda_ngspice.py`): PENDIENTE.
+`tests/circuits_barrido_guarda_ngspice.py`): **106/106 dentro de 5,5e-9** en todas las etapas. Peores:
+Chebyshev I n = 5 completo 5,4e-9; elíptico n = 10 completo 1,6e-9; elíptico n = 8 `gbw_ro` 1,4e-9.
+La prueba existente exige < 1e-6. El error es el del barrido AC de ngspice (2000 puntos/década + 4001
+lineales), no un límite del dominio.
 
 ## 4. µp(N) del Ge
 
@@ -119,7 +122,7 @@ en figura).
 | `… -k silla` | **1 passed** (5 min 34 s; dos intentos fallaron antes por la prueba: 110 000 ciclos no bastaban para el escape y un umbral 8 × mal puesto) |
 | mutación `−ve/RE` | detectada |
 | barrido de la guarda (§3) | 106/106 OK |
-| barrido con ngspice (§3) | PENDIENTE |
+| barrido con ngspice (§3) | 106/106, peor 5,4e-9 |
 
 ## 6. Lo que no se ha probado
 
