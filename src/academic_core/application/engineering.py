@@ -946,6 +946,43 @@ class EngineeringService:
         self.save_circuit(project, circuito, notes="Importado de SPICE")
         return nombre_final, informe
 
+    # -- CI-9 (olas 32–36): dispositivos y analógico -----------------------------
+    def calculo_ci9(self, clave: str, **campos: str):
+        """Un cálculo de CI-9 por su clave (`application.ci9_lab.CALCULOS`)."""
+        from academic_core.application.ci9_lab import calcula
+        return calcula(clave, campos)
+
+    def ruido_de_circuito(self, project: str, circuit_name: str, salida: str,
+                          f_lo: str, f_hi: str, *, temperatura: str = "300",
+                          opamps: str = "", entrada: str = "", f_ref: str = ""):
+        """Análisis de ruido (§10.12) de un circuito guardado.
+
+        `opamps`: «O1: en=10e-9, in=1e-12, fc=100; O2: …» para sus op-amps `O`.
+        """
+        from academic_core.application.ci9_lab import CalculoView, vista_de_ruido
+        from academic_core.domain.engineering.circuits.ruido_circuito import analiza_ruido
+        try:
+            circuito, _biblioteca = self._circuito_y_biblioteca(project, circuit_name)
+            especificacion = {}
+            for trozo in (opamps or "").split(";"):
+                if not trozo.strip():
+                    continue
+                ref, _, resto = trozo.partition(":")
+                datos = {}
+                for par in resto.split(","):
+                    if par.strip():
+                        k, _, v = par.partition("=")
+                        datos[k.strip()] = v.strip()
+                especificacion[ref.strip()] = datos
+            analisis = analiza_ruido(circuito, salida.strip(), f_lo, f_hi,
+                                     temperatura=temperatura or "300",
+                                     opamps=especificacion,
+                                     entrada=entrada.strip() or None,
+                                     f_ref=f_ref.strip() or None)
+        except Exception as exc:  # noqa: BLE001 - la vista explica el motivo
+            return CalculoView("INVALID_INPUT", "Ruido del circuito (§10.12)", motivo=str(exc))
+        return vista_de_ruido(analisis)
+
     def contraste_ngspice(self, project: str, circuit_name: str) -> tuple:
         """Punto de trabajo exacto del circuito y el veredicto independiente de ngspice.
 

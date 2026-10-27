@@ -415,6 +415,12 @@ def _circuito_sk(r1, r2, c1, c2, r3, r4) -> Circuit:
     ci.add(Component("R2", "R", _q_ohm(r2), {"1": "a", "2": "b"}))
     ci.add(Component("C1", "C", cap(c1), {"1": "a", "2": "out"}))
     ci.add(Component("C2", "C", cap(c2), {"1": "b", "2": "0"}))
+    if r4 == 0:
+        # K = 1: con R4 = 0 la salida va directa a la entrada inversora (un
+        # seguidor); una resistencia de 0 Ω no se puede estampar en el MNA y
+        # el contraste salía «DIFIERE» para un resultado correcto.
+        ci.add(Component("O1", "O", None, {"o": "out", "+": "b", "-": "out"}))
+        return ci
     ci.add(Component("O1", "O", None, {"o": "out", "+": "b", "-": "n"}))
     ci.add(Component("R3", "R", _q_ohm(r3), {"1": "n", "2": "0"}))
     ci.add(Component("R4", "R", _q_ohm(r4), {"1": "out", "2": "n"}))

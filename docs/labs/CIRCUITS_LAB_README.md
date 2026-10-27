@@ -14,7 +14,7 @@
 > CI-7 cerrada (14 olas: gráficas e instrumentos sobre `ui/plot.py`; la ola 14, el
 > trazador de curvas del §8.10 y los parámetros S; espectro y Nyquist corregidos en la
 > auditoría del 2026-10-23, `GATE-CIRCUITS-LAB-AUDITORIA-2026-10-23.md`),
-> CI-9 olas 1–30 hechas; ola 31 **PARCIAL** (hipótesis, punto Q y pequeña señal, diodo y JFET, etapas y frecuencia,
+> CI-9 olas 1–36 hechas, con las once sub-olas (hipótesis, punto Q y pequeña señal, diodo y JFET, etapas y frecuencia,
 > control de carga del diodo y del BJT, heterounión/LED/fotodetectores/célula solar/láser,
 > realimentación negativa, estabilidad del lazo, diseño de la compensación, filtros activos
 > con cinco aproximaciones (Butterworth, Chebyshev I y II, elíptico, Bessel) y cinco
@@ -24,10 +24,13 @@
 > salida de etapa, serie E global, inyección de carga y GBW por fase en condensadores
 > conmutados, límites de excursión y slew del OTA, excursión y slew exactos sobre el
 > netlist real del OTA (función de red del MNA y derivada logarítmica por etapas),
-> extensión parcial del camino exacto al netlist real del op-amp (macromodelo
-> `gbw`/`ro`/`cmrr`), y
-> osciladores con su verificación temporal; CI-9.1,
-> 9.6, 9.10, 9.11 y parte de 9.9 pendientes).
+> camino exacto del netlist real del op-amp (macromodelo `gbw`/`ro`/`cmrr`, con la
+> cascada cargada por `ro` leída del netlist completo, ola 31), osciladores con su
+> verificación temporal y los de RF y cristal por polos y transitorio (ola 32),
+> semiconductores y unión PN (CI-9.1, ola 33), op-amp ideal y real (CI-9.6, ola 34),
+> ruido de circuito, conversores A/D y LDO (CI-9.10, ola 35) y catálogo CI-AN, rangos
+> del generador y flujo en la UI (CI-9.11, ola 36); el criterio §21.3 (b) —ejercicios
+> reales de DE y CA— queda sin verificar por falta de material en el repositorio).
 > **Rama oficial**: `claude/circuits-continuacion`  
 > **Suite de pruebas** (recogidas en local el 2026-10-23, Linux, tras la ola 20 de
 > CI-9): 1637 pruebas de los 95 ficheros `tests/test_circuits*.py` (1632 en la suite
@@ -1143,7 +1146,44 @@ CI-12.2 (ítem del spec → implementación → supuestos → pruebas → **orá
 - **Caso manual** (Sallen-Key, orden 2, `A0=1e5`, `GBW=100 kHz`, `ro=10 kΩ`, `CMRR=100`): excursión de diseño 0,9999979542 V; excursión real exacta 1,0101365993 V a 117,4455 Hz; máximo de la muestra 1,0101088669 V a 80 Hz. `sr_exacto=4398,2297 V/s`, `sr_real=61555,6152 V/s` y el necesario adopta el mayor. Son cifras de este caso, no una afirmación sobre todas las topologías.
 - Pruebas nuevas en `test_circuits_ci9_filtros_opamp.py` (3): el exacto se separa del diseño y concuerda con la muestra dentro de la resolución de rejilla; sin modelo no se activa; el servicio pasa los tres parámetros y publica ambas filas. Las 3 dirigidas pasan; el fichero completo dio 19 passed antes de los retoques finales de documentación.
 - **Mutaciones observadas**: eliminar el macromodelo del netlist real y omitir la fila muestreada de `out` hicieron fallar sus pruebas correspondientes (2/2 en esos puntos; no conjunto exhaustivo).
-- **Estado de la ola 31: PARCIAL**. Falta ejecutar el conjunto amplio de filtros sobre el árbol final, CI y una verificación independiente del método. Se heredan los límites de la ola 30: la función racional procede del mismo MNA; el contraste y la guarda son muestrales, no una prueba simbólica universal del máximo. El gate de ola 31 no certifica otras topologías/macromodelos ni CI-9.9; C-08 sigue **PARCIAL**. Véase `GATE-CIRCUITS-LAB-CI9-31.md`.
+- **Estado de la ola 31 el 2026-10-25: PARCIAL** (cerrada el 2026-10-26, §2.100). Faltaba ejecutar el conjunto amplio de filtros sobre el árbol final, CI y una verificación independiente del método. Se heredan los límites de la ola 30: la función racional procede del mismo MNA; el contraste y la guarda son muestrales, no una prueba simbólica universal del máximo. El gate de ola 31 no certifica otras topologías/macromodelos ni CI-9.9; C-08 sigue **PARCIAL**. Véase `GATE-CIRCUITS-LAB-CI9-31.md`.
+
+### 2.100 Cierre de la ola 31: la cascada con `ro` se lee del netlist completo
+
+- **Defecto**: con `ro` finita la etapa siguiente carga a la anterior y el producto de etapas aisladas no es la cascada. En un Butterworth n = 4 (A0 = 1e5, GBW = 100 kHz, `ro` = 10 kΩ, CMRR = 100) el pico de la etapa 2 salía 1,04747 V frente a 1,05683 V del netlist completo (ngspice); el contraste de la especificación con op-amp real salía falso (7,5 %) y la especificación, verdadera con datos del producto.
+- **Arreglo**: `circuito_cascada`, `MnaS.funciones_de_red` (todas las salidas de una eliminación por punto), lectura exacta y muestreo sobre la cascada cuando hay carga; la especificación y la estabilidad también. Sin el netlist de cascada, falla cerrado.
+- **Oráculos**: sympy (nodales escritas a mano, Cramer exacto, 37 casos: 7 topologías × 4 macromodelos y cascadas cargadas) y ngspice (KHN, Tow-Thomas, cascadas largas). Gate `GATE-CIRCUITS-LAB-CI9-31.md` §5.
+
+### 2.101 La ola 32: osciladores de RF y cristal
+
+- `osciladores_rf.verifica_rf`: frecuencias naturales del modelo de pequeña señal (par sobre jω en la condición crítica, `Im p = ω0` a 1e-20), sentido del arranque por el signo de `Re p` y transitorio F8-L; cristal BVD con `fs`, `fp`, `fL` y `Q` por polos; Pierce con su `gm` crítica. Convención fijada: C2 (o L2) en la base.
+- Oráculos: sympy (polinomio característico), ngspice (pequeña señal, Hartley con `K`, BJT real) y mutaciones. Sin transitorio del dominio con M ≠ 0 (F8-L no tiene acoplamiento: se declara). Gate `-32`.
+
+### 2.102 La ola 33: CI-9.1, semiconductores y unión PN
+
+- `fisica_semiconductores`: portadores y nivel de Fermi (Si, Ge, GaAs; práctica o √(NcNv); Varshni; degeneración), cristal (Miller, densidades), unión abrupta/gradual/unilateral con la recta de SPICE en FC·Vbi, corriente inversa con generación SRH y diagrama de bandas con SVG.
+- Defectos corregidos: movilidad de minoritarios en `calc_resistencia_barra` y segundo camino tautológico de `calc_semiconductor`. Oráculos: ejemplos del spec, mpmath, conteo por disco y ngspice (`D` con CJO/VJ/M/FC). Gate `-33`.
+
+### 2.103 La ola 34: CI-9.6, op-amp ideal y real
+
+- `opamp_lab.resuelve_opamp` (CI-AN-OA, nueve montajes, realimentación negativa comprobada por polos, saturación) y `analiza_opamp_real` (CI-AN-OPREAL: tabla de op-amps típicos, balance de errores, fH, SR, fFP, Ri(f), Ro(f)). Oráculos: sympy con A simbólica y ngspice. Gate `-34`.
+
+### 2.104 La ola 35: CI-9.10, ruido y conversión
+
+- `ruido_circuito.analiza_ruido` (tabla de contribuciones, la laguna L9), `ruido_entrada_opamp`, `snr_sistema`, `conversion_ad` (SAR, flash, pipeline, doble rampa, Σ-Δ, reconstrucción) y `ldo.compensacion_ldo` (ventana de ESR). Oráculos: cerradas, ngspice `.noise`, numpy y scipy. La fórmula del SQNR del Σ-Δ es aproximada (−2 a +6,3 dB): se informa, no se exige. Gate `-35`.
+
+### 2.105 La ola 36: CI-9.11, catálogo, generador y UI
+
+- 23 ejemplos del spec reproducidos con el solver de cada ficha; tres defectos hallados así (`calc_orden_filtro`, `calc_sallen_key` con R4 = 0, `calc_schmitt`). `amplificacion` (CI-AN-01/02), `rangos_generador` (nueve familias, muestreo sembrado, rechazo por el solver) y la UI (`application/ci9_lab.py`, `ui/ci9_lab.py`, botones «Dispositivos y analógico…» y «Ruido del circuito…»). Gate `-36`.
+
+### 2.106 Las olas 37–41: lo que las olas 31–36 dejaban sin probar
+
+- **Ola 37** (`osciladores_rf_real`): condición de arranque con el híbrido-π, punto Q, amplitud por función descriptiva (con su validez comprobada), Hartley acoplado en transitorio y crecimiento del Pierce. `GATE-CIRCUITS-LAB-CI9-37.md`.
+- **Ola 38**: movilidad de Ge/GaAs con fuente, Fermi-Dirac, diamante de cualquier familia y C-V con ruido. `GATE-CIRCUITS-LAB-CI9-38.md`.
+- **Ola 39** (`opamp_real_ext`): tabla de op-amps contrastada, deriva térmica, CMRR/PSRR(f), dos polos y carga capacitiva. `GATE-CIRCUITS-LAB-CI9-39.md`.
+- **Ola 40**: ruido de transistores y correlado, Σ-Δ de orden 2 y multibit, pipeline de 1,5 bits, jitter, metaestabilidad, PSRR(f) y transitorio de carga del LDO. `GATE-CIRCUITS-LAB-CI9-40.md`.
+- **Ola 41**: offset y ruido de los filtros con el op-amp real, guarda de la reconstrucción de cascadas medida en todo el alcance y un oráculo independiente por cada ficha CI-AN sin ejemplo. `GATE-CIRCUITS-LAB-CI9-41.md`.
+- **F8-L 1.2**: el residuo de redondeo antes de `tstop` se absorbe (antes la ejecución entera salía DIVERGED). `GATE-F8L.md`, adenda (2).
 
 ## 3. Los Motores Compartidos del Dominio (`mna/`, `ac/`, `thevenin/`, `rf/`, `control/`)
 

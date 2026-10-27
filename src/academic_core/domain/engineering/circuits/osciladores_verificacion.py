@@ -21,9 +21,10 @@ camino independiente.
   fórmula declarada, con histograma y fracción dentro del 5 %.
 
 Los osciladores de RF y el cristal no tienen una función de transferencia de
-lazo en esta ola; se verifica su frecuencia por Monte Carlo y se declara que no
-hay transitorio. El 555 monoestable se verifica por la anchura del pulso, no
-por FFT.
+lazo: desde la ola 32 se verifican con `osciladores_rf` (frecuencias naturales
+del modelo de pequeña señal por MNA en `s` y transitorio F8-L en la condición
+crítica; el Hartley con mutuo y el cristal, solo por polos). El 555
+monoestable se verifica por la anchura del pulso, no por FFT.
 """
 
 from __future__ import annotations
@@ -425,6 +426,27 @@ def monte_carlo(osc: Oscilador, *, muestras: int = 200,
 # ---------------------------------------------------------------------------
 
 
+def _opciones_rf(osc: Oscilador) -> dict:
+    """Lo que `verifica_rf` necesita y el `Oscilador` ya lleva.
+
+    Colpitts y Hartley guardan `gm·R` y no los dos factores: se toma la carga
+    de 1 kΩ del modelo de pequeña señal y `gm = (gm·R)/1 kΩ`, que da el mismo
+    producto (la frecuencia crítica no depende de R). El cristal guarda `Q` y
+    `CL` si se dieron; `Rs = ωs·Ls/Q`.
+    """
+    if osc.tipo in ("colpitts", "hartley"):
+        r = Decimal(1000)
+        return {"r": r, "gm": (osc.ganancia / r) if osc.ganancia else None}
+    datos = osc.magnitudes
+    opciones = {}
+    if datos.get("CL") is not None:
+        opciones["cl"] = datos["CL"]
+    if datos.get("Q serie"):
+        ls = {n: v for n, v, _u in osc.componentes}["Ls"]
+        opciones["rs"] = Decimal(2) * _PI * osc.f0 * ls / datos["Q serie"]
+    return opciones
+
+
 def verifica_oscilador(osc: Oscilador, *, muestras: int = 256,
                        ciclos: int = 10,
                        tolerancia: Decimal | str = "0.05",
@@ -442,6 +464,7 @@ def verifica_oscilador(osc: Oscilador, *, muestras: int = 256,
     armonicos = ()
     pulso = None
     motivo = ""
+    rf_filas = ()
     pasos = [
         ("CLASSIFY", "verificación de oscilador", osc.tipo,
          f"fórmula = {osc.f0} Hz", "segundo camino, no se rediseña"),
@@ -480,8 +503,19 @@ def verifica_oscilador(osc: Oscilador, *, muestras: int = 256,
                 "SOLVE", "tramos exactos", "T=1,1RC",
                 f"T = {osc.periodo} s", "no hay FFT de una oscilación"))
         else:
-            motivo = ("sin transitorio ni FFT: este oscilador de RF/cristal "
-                      "no tiene función de lazo en esta ola")
+            # RF y cristal (ola 32): frecuencias naturales del modelo de
+            # pequeña señal por MNA en s y transitorio F8-L en la condición
+            # crítica (`osciladores_rf`). Sin FFT: la forma de onda lineal es
+            # una senoide y no hay THD que contrastar.
+            from .osciladores_rf import verifica_rf
+            rf = verifica_rf(osc, **_opciones_rf(osc))
+            f_cruces = rf.f_transitorio
+            rf_filas = rf.verificacion
+            motivo = rf.motivo or ""
+            if rf.f_transitorio is None and not motivo and osc.tipo == "cristal":
+                motivo = ("sin transitorio: el resonador se verifica por sus "
+                          "frecuencias naturales (corto, abierto y carga)")
+            pasos.extend(rf.pasos[1:])
     except Exception as exc:  # noqa: BLE001 - se declara el fallo
         motivo = f"transitorio no disponible: {exc}"
         f_cruces = None
@@ -500,8 +534,8 @@ def verifica_oscilador(osc: Oscilador, *, muestras: int = 256,
     except Exception as exc:  # noqa: BLE001
         motivo = (motivo + "; " if motivo else "") + f"Monte Carlo no disponible: {exc}"
 
-    verificacion = []
-    if f_cruces is not None:
+    verificacion = list(rf_filas)
+    if f_cruces is not None and not rf_filas:
         error = f_cruces / osc.f0 - _UNO
         verificacion.append((
             "la frecuencia por cruces coincide",

@@ -201,6 +201,16 @@ class EngineeringPanel(QWidget):
             "Osciladores y temporizadores: Wien, cuadratura, desfase RC, "
             "Colpitts, Hartley, cristal, Schmitt, triangular-cuadrada y 555 "
             "(§10.10)")
+        self.btn_ci9 = QPushButton("Dispositivos y analógico…")
+        self.btn_ci9.setToolTip(
+            "Semiconductores y unión PN, cristal y bandas (§9.1–9.2); op-amp "
+            "ideal y real (§10.4–10.5); ruido, conversores A/D y LDO "
+            "(§10.12–10.15); efecto de carga, cascada y el generador sembrado "
+            "(§10.1, §10.23)")
+        self.btn_ruido = QPushButton("Ruido del circuito…")
+        self.btn_ruido.setToolTip(
+            "Análisis de ruido del circuito: cada resistencia y op-amp a la "
+            "salida, integrado en la banda y sumado en potencia (§10.12)")
         self.btn_sparams = QPushButton("Parámetros S…")
         self.btn_sparams.setToolTip(
             "Los parámetros S del circuito entre dos puertas frente a la "
@@ -242,6 +252,7 @@ class EngineeringPanel(QWidget):
                   self.btn_compensacion,
                   self.btn_filtros,
                   self.btn_osciladores,
+                  self.btn_ci9, self.btn_ruido,
                   self.btn_led, self.btn_fotodetector,
                   self.btn_celula_solar, self.btn_laser,
                   self.btn_import_spice, self.btn_oracle):
@@ -440,6 +451,8 @@ class EngineeringPanel(QWidget):
         self.btn_compensacion.clicked.connect(self._compensacion)
         self.btn_filtros.clicked.connect(self._filtros)
         self.btn_osciladores.clicked.connect(self._osciladores)
+        self.btn_ci9.clicked.connect(self._ci9)
+        self.btn_ruido.clicked.connect(self._ruido_circuito)
         self.btn_heterounion.clicked.connect(self._heterounion)
         self.btn_led.clicked.connect(self._led)
         self.btn_fotodetector.clicked.connect(self._fotodetector)
@@ -1642,6 +1655,76 @@ class EngineeringPanel(QWidget):
                 self.body.addWidget(self.panel)
 
         _Panel(self, self.eng, tipo, dict(datos)).exec()
+
+    def _ci9(self) -> None:
+        """Los cálculos de CI-9 (olas 32–36): elegir, rellenar y ver."""
+        from academic_core.application.ci9_lab import CALCULOS
+        from academic_core.ui.ci9_lab import CalculoPanel
+        from academic_core.ui.dialogs import DialogFrame, prompt_form
+
+        opciones = [(f"{sub} · {titulo}", clave)
+                    for clave, (titulo, sub, _c) in CALCULOS.items()]
+        elegido = prompt_form(
+            self, "Dispositivos y analógico",
+            [("clave", "Cálculo", opciones, "combo")],
+            context="Semiconductores y unión PN, op-amp ideal y real, ruido, "
+                    "conversión A/D, LDO, efecto de carga y el generador (CI-9).",
+            primary="Siguiente")
+        if elegido is None:
+            return
+        clave = elegido["clave"]
+        titulo, _sub, campos = CALCULOS[clave]
+        datos = prompt_form(
+            self, titulo, [(k, etiqueta, defecto, "text") for k, etiqueta, defecto in campos],
+            context="Las magnitudes llevan su unidad; el resultado trae su segundo "
+                    "camino y sus hipótesis.",
+            primary="Calcular")
+        if datos is None:
+            return
+
+        class _Panel(DialogFrame):
+            def __init__(self, parent, servicio, clave, valores, titulo):
+                super().__init__(parent, titulo, context="Resultado, comprobaciones y pasos.",
+                                 primary="Cerrar", secondary=None, min_width=900)
+                self.panel = CalculoPanel()
+                self.panel.fijar(servicio.calculo_ci9(clave, **valores))
+                self.body.addWidget(self.panel)
+
+        _Panel(self, self.eng, clave, dict(datos), titulo).exec()
+
+    def _ruido_circuito(self) -> None:
+        """Análisis de ruido del circuito abierto (§10.12)."""
+        if not (self.project and self.circuit_name):
+            return
+        from academic_core.ui.ci9_lab import CalculoPanel
+        from academic_core.ui.dialogs import DialogFrame, prompt_form
+
+        datos = prompt_form(
+            self, "Ruido del circuito",
+            [("salida", "Nudo de salida", "out", "text"),
+             ("f_lo", "Frecuencia mínima (Hz)", "10", "text"),
+             ("f_hi", "Frecuencia máxima (Hz)", "100000", "text"),
+             ("temperatura", "Temperatura (K)", "300", "text"),
+             ("opamps", "Op-amps «O1: en=10e-9, in=1e-12, fc=100; …»", "", "text"),
+             ("entrada", "Fuente de señal (para referir a la entrada)", "", "text"),
+             ("f_ref", "Frecuencia de referencia de la ganancia (Hz)", "", "text")],
+            context="Cada resistencia (4kT/R) y cada op-amp (en, in) llevados a la "
+                    "salida por el MNA en s, integrados en la banda y sumados en "
+                    "potencia, como la tabla de ruido de SPICE.",
+            primary="Analizar")
+        if datos is None:
+            return
+
+        class _Panel(DialogFrame):
+            def __init__(self, parent, servicio, proyecto, circuito, valores):
+                super().__init__(parent, "Ruido del circuito",
+                                 context="Contribución de cada fuente y total (§10.12).",
+                                 primary="Cerrar", secondary=None, min_width=820)
+                self.panel = CalculoPanel()
+                self.panel.fijar(servicio.ruido_de_circuito(proyecto, circuito, **valores))
+                self.body.addWidget(self.panel)
+
+        _Panel(self, self.eng, self.project, self.circuit_name, dict(datos)).exec()
 
     def _fotodetector(self) -> None:
         """Un fotodiodo: la responsividad, ISC/VOC, el ruido y el NEP."""

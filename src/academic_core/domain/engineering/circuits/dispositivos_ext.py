@@ -246,18 +246,65 @@ _CT = {"n": (Decimal("68.5"), Decimal("1414"), Decimal("9.2e16"), Decimal("0.711
 
 
 def _mu(tipo: str, n_cm3: Decimal) -> Decimal:
-    """Movilidad en cm²/V·s."""
+    """Movilidad en cm²/V·s (Si)."""
     mn, mx, nref, a = _CT[tipo]
-    return mn + (mx - mn) / (1 + (n_cm3 / nref) ** a if False else
-                             1 + ((a * (n_cm3 / nref).ln()).exp() if n_cm3 > 0 else Decimal(0)))
+    potencia = (a * (n_cm3 / nref).ln()).exp() if n_cm3 > 0 else Decimal(0)
+    return mn + (mx - mn) / (1 + potencia)
 
 
-def calc_resistencia_barra(dopaje: str, tipo: str, largo: str, ancho: str, espesor: str):
-    """``ρ``, ``R`` y ``R□`` de una barra de silicio de dopaje uniforme."""
+#: µ(N) a 300 K por material y portador: (modelo, parámetros, fuente).
+#: - «ct»: Caughey–Thomas µ_mín + (µ_máx − µ_mín)/(1 + (N/N_ref)^α).
+#: - «hilsum»: µ_0/(1 + N/N_ref)^½ (Hilsum, Electron. Lett. 10, 1974).
+#: - «red»: solo la movilidad de red (µ ≤ µ_0); sin ley de dopaje publicada
+#:   contrastada, se usa únicamente como **cota** de un portador minoritario
+#:   cuya aportación a σ se comprueba despreciable.
+MOVILIDAD = {
+    ("Si", "n"): ("ct", _CT["n"], "Caughey–Thomas / Arora (Si, 300 K)"),
+    ("Si", "p"): ("ct", _CT["p"], "Caughey–Thomas / Arora (Si, 300 K)"),
+    ("GaAs", "n"): ("ct", (Decimal("500"), Decimal("9400"), Decimal("6.0e16"),
+                           Decimal("0.394")),
+                    "Sotoodeh, Khalid, Rezazadeh, J. Appl. Phys. 87, 2890 (2000)"),
+    ("GaAs", "p"): ("ct", (Decimal("20"), Decimal("491.5"), Decimal("1.48e17"),
+                           Decimal("0.38")),
+                    "Sotoodeh, Khalid, Rezazadeh, J. Appl. Phys. 87, 2890 (2000)"),
+    ("Ge", "n"): ("hilsum", (Decimal("3900"), Decimal("1e17")),
+                  "Hilsum, Electron. Lett. 10, 259 (1974), vía Ioffe NSM"),
+    ("Ge", "p"): ("red", (Decimal("1900"),),
+                  "Ioffe NSM: µ_p ≤ 1900 cm²/V·s (red); sin ley µ_p(N) contrastada"),
+}
+
+
+def movilidad(material: str, portador: str, n_cm3) -> tuple:
+    """``(µ cm²/V·s, modelo, fuente)`` a 300 K con el modelo de la tabla."""
+    clave = (material, portador)
+    if clave not in MOVILIDAD:
+        raise EntradaInvalida(
+            f"sin modelo de movilidad para {material} ({portador}); "
+            f"hay: {', '.join(f'{m} {q}' for m, q in sorted(MOVILIDAD))}")
+    modelo, par, fuente = MOVILIDAD[clave]
+    n = Decimal(n_cm3)
+    if n < 0:
+        raise EntradaInvalida("la concentración de impurezas no puede ser negativa")
+    with con_precision():
+        if modelo == "ct":
+            mn, mx, nref, a = par
+            potencia = (a * (n / nref).ln()).exp() if n > 0 else Decimal(0)
+            return mn + (mx - mn) / (1 + potencia), modelo, fuente
+        if modelo == "hilsum":
+            mu0, nref = par
+            return mu0 / decimal_sqrt(1 + n / nref), modelo, fuente
+        return par[0], modelo, fuente
+
+
+def calc_resistencia_barra(dopaje: str, tipo: str, largo: str, ancho: str, espesor: str,
+                           material: str = "Si"):
+    """``ρ``, ``R`` y ``R□`` de una barra de dopaje uniforme (Si, Ge o GaAs)."""
     calc = CALC["CI-CALC-resistencia-barra"]
     tp = tipo.strip().lower()
     if tp not in ("n", "p"):
         raise EntradaInvalida("tipo: n o p")
+    if material != "Si":
+        return _resistencia_material(calc, dopaje, tp, largo, ancho, espesor, material)
     N = _leer(dopaje, "concentracion", "dopaje")
     L, W, Th = (_leer(x, "longitud", n) for x, n in ((largo, "L"), (ancho, "W"), (espesor, "t")))
     if min(N, L, W, Th) <= 0:
@@ -268,8 +315,10 @@ def calc_resistencia_barra(dopaje: str, tipo: str, largo: str, ancho: str, espes
         ext = N / 2 + decimal_sqrt(N * N / 4 + ni * ni)         # portador mayoritario (m⁻³)
         mino = ni * ni / ext
         n_e, p_h = (ext, mino) if tp == "n" else (mino, ext)
-        mu_n = _mu("n", n_e / Decimal("1e6")) * Decimal("1e-4")     # m²/V·s
-        mu_p = _mu("p", p_h / Decimal("1e6")) * Decimal("1e-4")
+        # µ(N) depende de las impurezas ionizadas (N), no de la concentración
+        # de cada portador: con la de los minoritarios salía µ_máx.
+        mu_n = _mu("n", N / Decimal("1e6")) * Decimal("1e-4")       # m²/V·s
+        mu_p = _mu("p", N / Decimal("1e6")) * Decimal("1e-4")
         sigma = Q_C * (n_e * mu_n + p_h * mu_p)
         rho = 1 / sigma
         r = rho * L / (W * Th)
@@ -298,6 +347,73 @@ def calc_resistencia_barra(dopaje: str, tipo: str, largo: str, ancho: str, espes
                  "n": n_e, "p": p_h, "modelo_movilidad": "Caughey–Thomas (empírico)"},
                 f"N={dopaje} ({tp}), L={largo}, W={ancho}, t={espesor}", tr, ok, det, "Ω",
                 hipotesis=("Si a 300 K", "ionización total", "modelo de movilidad empírico"))
+
+
+def _resistencia_material(calc, dopaje, tp, largo, ancho, espesor, material):
+    """La barra de Ge o GaAs con la movilidad de `MOVILIDAD` (falla cerrado)."""
+    from academic_core.domain.engineering.circuits.fisica_semiconductores import (
+        MATERIALES,
+    )
+    if material not in MATERIALES:
+        raise EntradaInvalida(f"material desconocido {material!r}")
+    N = _leer(dopaje, "concentracion", "dopaje")
+    L, W, Th = (_leer(x, "longitud", n) for x, n in ((largo, "L"), (ancho, "W"), (espesor, "t")))
+    if min(N, L, W, Th) <= 0:
+        raise EntradaInvalida("dopaje, L, W y t deben ser > 0")
+    mayor, menor = tp, ("p" if tp == "n" else "n")
+    mod_mayor = MOVILIDAD[(material, mayor)][0]
+    if mod_mayor == "red":
+        raise EntradaInvalida(
+            f"{material} tipo {tp}: no hay ley µ(N) contrastada para el mayoritario "
+            f"({MOVILIDAD[(material, mayor)][2]})")
+    tr = Traza()
+    with con_precision():
+        ni = MATERIALES[material].ni * Decimal("1e6")
+        ext = N / 2 + decimal_sqrt(N * N / 4 + ni * ni)
+        mino = ni * ni / ext
+        n_cm3 = N / Decimal("1e6")
+        mu_M, _m1, f_M = movilidad(material, mayor, n_cm3)
+        mu_m, mod_m, f_m = movilidad(material, menor, n_cm3)
+        mu_M, mu_m = mu_M * Decimal("1e-4"), mu_m * Decimal("1e-4")
+        sigma_M = Q_C * ext * mu_M
+        sigma_m = Q_C * mino * mu_m
+        sigma = sigma_M + sigma_m
+        rho = 1 / sigma
+        r = rho * L / (W * Th)
+        r_cuad = rho / Th
+        cuadrados = L / W
+        avisos = []
+        cota_ok = True
+        if mod_m == "red":
+            # µ del minoritario solo acotada: su aportación tiene que ser tan
+            # pequeña que la incertidumbre no se vea.
+            cota_ok = sigma_m <= Decimal("1e-6") * sigma
+            avisos.append(f"µ del minoritario acotada por la de red ({f_m}): "
+                          f"aporta {sigma_m / sigma} de σ")
+        # Con µ del minoritario entre 0 y su valor: R en este intervalo.
+        r_max = L / (W * Th * sigma_M)
+        tr.anade("movilidad", f"µ({material}) por {MOVILIDAD[(material, mayor)][0]}",
+                 despues=f"µ_{mayor} = {mu_M} m²/V·s, µ_{menor} = {mu_m} m²/V·s",
+                 motivo=f"{f_M}")
+        tr.anade("resistencia", "R = ρ·L/(W·t) = R□·(L/W)",
+                 despues=f"ρ = {rho} Ω·m, R = {r} Ω", motivo="barra uniforme")
+        ok = (cota_ok and _cerca(r, r_cuad * cuadrados, Decimal("1e-24"))
+              and _cerca(ext * mino, ni * ni, Decimal("1e-20")))
+    det = ("R por dos vías, n·p = n_i² y el minoritario despreciable" if ok else
+           "DIFIERE o la µ del minoritario no está contrastada y no es despreciable")
+    mu_n, mu_p = (mu_M, mu_m) if tp == "n" else (mu_m, mu_M)
+    return _res(calc, "R = ρ·L/(W·t)",
+                {"mu_n": mu_n, "mu_p": mu_p, "mu_n_cm2": mu_n * Decimal("1e4"),
+                 "mu_p_cm2": mu_p * Decimal("1e4"), "sigma": sigma, "rho": rho,
+                 "rho_ohm_cm": rho * 100, "R": r, "R_cuadrado": r_cuad,
+                 "cuadrados": cuadrados, "R_intervalo": (r, r_max),
+                 "n": ext if tp == "n" else mino,
+                 "p": mino if tp == "n" else ext, "material": material,
+                 "modelo_movilidad": f"{f_M}", "avisos": tuple(avisos)},
+                f"{material}, N={dopaje} ({tp}), L={largo}, W={ancho}, t={espesor}",
+                tr, ok, det, "Ω",
+                hipotesis=(f"{material} a 300 K", "ionización total",
+                           "modelo de movilidad empírico (fuente en la traza)"))
 
 
 # ---------------------------------------------------------------------------
@@ -375,9 +491,35 @@ registra(Calculadora(
     "C_d = dQ/dV por derivada numérica de Q(V) = τ_F·I_S(e^(V/nV_T)−1)", "DE"))
 
 
-def calc_capacidad_difusion(tau_f: str, i_f: str, n: str = "1", t: str = "300 K"):
-    """Carga almacenada, resistencia dinámica y capacidad de difusión."""
+def calc_capacidad_difusion(tau_f: str | None, i_f: str, n: str = "1", t: str = "300 K",
+                            ancho_neutro: str | None = None, d: str | None = None,
+                            l_difusion: str | None = None):
+    """Carga almacenada, resistencia dinámica y capacidad de difusión.
+
+    Con ``ancho_neutro`` (W′) y ``d`` (D de los minoritarios) se decide diodo
+    corto o largo comparando W′ con ``l_difusion`` (L): en el corto, τF es el
+    tiempo de tránsito ``τt = W′²/(2D)`` (§9.2.2); en el largo, la vida media.
+    """
     calc = CALC["CI-CALC-capacidad-difusion"]
+    regimen = "largo"
+    if ancho_neutro is not None or d is not None:
+        if ancho_neutro is None or d is None:
+            raise EntradaInvalida("para el diodo corto hacen falta W′ y D")
+        wn = _leer(ancho_neutro, "longitud", "W′")
+        dd = _leer(d, "difusividad", "D")
+        if wn <= 0 or dd <= 0:
+            raise EntradaInvalida("W′ y D deben ser > 0")
+        ll = _leer(l_difusion, "longitud", "L") if l_difusion is not None else None
+        if ll is not None and wn >= ll:
+            regimen = "largo"
+            if tau_f is None:
+                raise EntradaInvalida("diodo largo (W′ ≥ L): τF es la vida media, dala")
+        else:
+            regimen = "corto"
+            with con_precision():
+                tau_f = f"{wn * wn / (2 * dd)} s"
+    if tau_f is None:
+        raise EntradaInvalida("falta τF (o W′ y D del diodo corto)")
     tau = _q(tau_f, "s", "τF")
     If = _q(i_f, "A", "IF")
     N = _num(n, "n")
@@ -404,9 +546,12 @@ def calc_capacidad_difusion(tau_f: str, i_f: str, n: str = "1", t: str = "300 K"
         dq = (q_de(v0 + h) - q_de(v0 - h)) / (2 * h)
         ok = _cerca(dq, cd, Decimal("1e-12")) and _cerca(cd * rd, tau, Decimal("1e-24"))
     det = "C_d = dQ/dV numérica y C_d·r_d = τ_F cuadran" if ok else "DIFIERE"
-    return _res(calc, "C_d = τ_F/r_d", {"Q": q, "rd": rd, "Cd": cd, "VT": vt},
+    return _res(calc, "C_d = τ_F/r_d", {"Q": q, "rd": rd, "Cd": cd, "VT": vt,
+                                         "tauF": tau, "regimen": regimen},
                 f"τF={tau_f}, IF={i_f}", tr, ok, det, "F",
-                hipotesis=("inyección baja", "diodo largo"))
+                hipotesis=("inyección baja",
+                           "diodo corto: τF = τt = W′²/(2D)" if regimen == "corto"
+                           else "diodo largo: τF = vida media"))
 
 
 # ---------------------------------------------------------------------------
@@ -1022,6 +1167,7 @@ def calc_linealizacion(modelo: str, iq: str | None = None, n: str = "1", vt: str
 
 __all__ = [
     "calc_union_pn", "calc_temperatura_intrinseca", "calc_resistencia_barra", "calc_is_diodo",
+    "MOVILIDAD", "movilidad",
     "calc_capacidad_difusion", "calc_zener_peor_caso", "calc_led_serie", "calc_umbral_mos",
     "calc_mos_q_rs", "calc_mos_ron", "calc_mos_gmb", "calc_mos_diseno", "calc_linealizacion",
 ]

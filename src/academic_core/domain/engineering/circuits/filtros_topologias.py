@@ -1081,6 +1081,11 @@ def componentes_netlist(etapa_o_valores, topologia: str, entrada: str,
         if opamp.ro is not None:
             lista.append(Component(ref("R"), "R", Quantity(opamp.ro, unidades["R"]),
                                    {"1": interno, "2": out}))
+        if registro is not None:
+            # Resistencias del macromodelo (polos y ro): no son del circuito y
+            # su ruido ya está en el `en` del op-amp.
+            registro.setdefault("internos", []).extend(
+                c.ref for c in lista if c.type == "R")
         return lista
 
     def gic(puerto: str, z: tuple, tipo: str) -> list:

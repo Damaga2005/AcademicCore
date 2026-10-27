@@ -327,16 +327,21 @@ def calc_orden_filtro(ap: str, as_: str, fp: str, fs: str):
         if nn > 32:
             raise EntradaInvalida(f"orden {nn}: la especificación es irreal")
 
+        # La atenuación del Butterworth con el rizado pedido en fp:
+        # A(f) = 10·log10(1 + ε²(f/fp)^(2N)), ε² = 10^(Ap/10) − 1. (Antes se
+        # evaluaba con ε = 1, el corte a −3 dB en fp, que no es el filtro cuyo
+        # orden se acaba de calcular: con Ap = 1 dB salía «DIFIERE» siempre.)
+        eps2 = Decimal(10) ** (Ap / 10) - 1
+
         def aten(n_ord: int, f_: Decimal) -> Decimal:
             return 10 * decimal_log10(
-                1 + (f_ / Fp) ** (2 * n_ord), ctx)
+                1 + eps2 * (f_ / Fp) ** (2 * n_ord), ctx)
 
         a_p = aten(nn, Fp)
         a_s = aten(nn, Fs)
-        # Butterworth da 10·log10(2) = 3.0103 dB en fp por construcción:
-        # pedir Ap = 3.000 exacto lo haría incumplir siempre. Margen 0.05 dB
-        # documentado; en As no hay construcción que perdonar.
-        cumple = a_p <= Ap + Decimal("0.05") and a_s >= As - Decimal(
+        # En fp la atenuación es Ap exacta por construcción; tolerancia de
+        # redondeo, no de diseño.
+        cumple = a_p <= Ap + Decimal("1e-30") and a_s >= As - Decimal(
             "1e-9")
         a_s_menos = aten(nn - 1, Fs) if nn > 1 else Decimal(0)
     tr.anade("orden", f"N ≥ {n_exact} → {nn}",
@@ -422,43 +427,79 @@ def calc_oscilador(tipo: str, r: str | None = None, c: str | None = None,
 
 
 # ---------------------------------------------------------------------------
-# Schmitt no inversor: umbrales e histéresis
+# Schmitt (comparador con histéresis), inversor o no inversor
 # ---------------------------------------------------------------------------
 
 registra(Calculadora(
-    "CI-CALC-schmitt", "analogico", "Schmitt no inversor",
-    (("R1", "ohm"), ("R2", "ohm"), ("Vsat", "V"), ("Vref", "V")),
+    "CI-CALC-schmitt", "analogico", "Schmitt inversor o no inversor: umbrales e histéresis",
+    (("R1", "ohm"), ("R2", "ohm"), ("Vsat", "V"), ("Vref", "V"), ("tipo", "inversor|no_inversor")),
     ("Vth", "Vtl", "H"),
-    "op-amp ideal sin retardo, Vref en R1",
-    "salida rail a rail (±Vsat)", "Vsat recompuesto",
+    "inversor: R1 de V+ a Vref y R2 de la salida a V+ (la entrada en V−); "
+    "no inversor: la entrada por R1 a V+, R2 de la salida a V+ y V− en Vref",
+    "op-amp ideal sin retardo; salida ±Vsat",
+    "ecuación del nudo V+ evaluada en cada umbral y a ambos lados (cambio de signo)",
     "CA"))
 
 
-def calc_schmitt(r1: str, r2: str, vsat: str, vref: str = "0 V"):
-    """Umbrales Vth/Vtl e histéresis del Schmitt no inversor."""
+def calc_schmitt(r1: str, r2: str, vsat: str, vref: str = "0 V", tipo: str = "inversor"):
+    """Umbrales Vth/Vtl e histéresis del Schmitt (§10.9).
+
+    Inversor: ``V_TH = (R1·Vsat + R2·Vref)/(R1+R2)`` (con Vref = 0,
+    ``±Vsat·R1/(R1+R2)``; el ejemplo del spec, 13 V, 10 kΩ y 47 kΩ, da
+    ±2,28 V). No inversor: ``V_TH = Vref·(1 + R1/R2) ± Vsat·R1/R2``.
+    (Hasta la ola 36 la ficha decía «no inversor» con la fórmula del
+    inversor: la fórmula no cambia, se corrige el nombre y se añade el otro.)
+    """
     calc = CALC["CI-CALC-schmitt"]
     R1 = _q(r1, "ohm", "R1")
     R2 = _q(r2, "ohm", "R2")
     Vsat = _q(vsat, "V", "Vsat")
     Vref = _q(vref, "V", "Vref")
+    tp = tipo.strip().lower().replace("-", "_")
+    if tp not in ("inversor", "no_inversor"):
+        raise EntradaInvalida("tipo: inversor o no_inversor")
     if min(R1, R2) <= 0 or Vsat <= 0:
         raise EntradaInvalida("R1/R2/Vsat positivos")
     tr = Traza()
     with con_precision():
-        den = R1 + R2
-        vth = (R1 * Vsat + R2 * Vref) / den
-        vtl = (-R1 * Vsat + R2 * Vref) / den
+        if tp == "inversor":
+            den = R1 + R2
+            vth = (R1 * Vsat + R2 * Vref) / den
+            vtl = (-R1 * Vsat + R2 * Vref) / den
+        else:
+            vth = Vref * (1 + R1 / R2) + Vsat * R1 / R2
+            vtl = Vref * (1 + R1 / R2) - Vsat * R1 / R2
         h = vth - vtl
-    tr.anade("schmitt", "conmuta cuando V+ cruza la entrada",
+    tr.anade("schmitt", "conmuta cuando V+ cruza V−",
              despues=f"Vth = {vth} V, Vtl = {vtl} V, H = {h} V",
-             motivo="la positiva adelanta el umbral al lado al que va")
+             motivo="la realimentación positiva mueve el umbral hacia el lado al que va la salida")
+
+    def diferencia(vin, vo):
+        """V+ − V− por la KCL del nudo V+ (escrita aparte de las fórmulas)."""
+        if tp == "inversor":
+            # R1 de V+ a Vref, R2 de V+ a la salida; la entrada en V−.
+            v_mas = (Vref / R1 + vo / R2) / (1 / R1 + 1 / R2)
+            return v_mas - vin
+        v_mas = (vin / R1 + vo / R2) / (1 / R1 + 1 / R2)
+        return v_mas - Vref
     with con_precision():
-        vsat2 = h * den / (2 * R1)
-        ok = abs(vsat2 - Vsat) <= Vsat * Decimal("1e-24")
+        eps = max(abs(h), Decimal(1)) * Decimal("1e-9")
+        # Con la salida en el estado del que viene, el umbral anula V+ − V− y a
+        # cada lado cambia el signo (en el sentido que hace conmutar).
+        # Inversor: antes de cruzar Vth subiendo la salida está en +Vsat; no
+        # inversor: en −Vsat (V+ estaba por debajo de Vref).
+        sube = Vsat if tp == "inversor" else -Vsat
+        baja = -sube
+        ok = (abs(diferencia(vth, sube)) <= eps * Decimal("1e-20") + Decimal("1e-40")
+              and abs(diferencia(vtl, baja)) <= eps * Decimal("1e-20") + Decimal("1e-40")
+              and (diferencia(vth - eps, sube) > 0) != (diferencia(vth + eps, sube) > 0)
+              and (diferencia(vtl - eps, baja) > 0) != (diferencia(vtl + eps, baja) > 0)
+              and h > 0)
     return _res(calc, "divisor con memoria",
-                {"Vth": vth, "Vtl": vtl, "H": h},
-                f"R1={r1}, R2={r2}, Vsat={vsat}", tr, ok,
-                "Vsat recompuesto cuadra" if ok else "DIFIERE", "V")
+                {"Vth": vth, "Vtl": vtl, "H": h, "tipo": tp},
+                f"R1={r1}, R2={r2}, Vsat={vsat}, {tp}", tr, ok,
+                "la KCL del nudo V+ se anula en los dos umbrales y cambia de signo"
+                if ok else "DIFIERE", "V")
 
 
 # ---------------------------------------------------------------------------

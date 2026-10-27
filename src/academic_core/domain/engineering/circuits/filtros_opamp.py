@@ -26,6 +26,13 @@ serie con la entrada `+` de cada op-amp (`componentes_netlist(fuentes=True)`):
     etapas anteriores cuando están disponibles, no las de diseño.
   - El netlist real del op-amp se construye aparte (`mnas_reales`); el
     offset y el ruido siguen resolviendo el netlist con op-amps ideales.
+  - Con `ro` finita y varias etapas, la etapa siguiente **carga** la salida
+    de la anterior: el producto de etapas aisladas no es la cascada (en un
+    Butterworth n = 4 con `ro` = 10 kΩ se equivocaba un 0,9 % en el pico de
+    la etapa 2). Entonces la lectura real, exacta y muestreada, sale del
+    netlist de la cascada entera (`circuito_cascada`): una función de red
+    por salida de etapa, con todas las salidas de una sola eliminación por
+    punto (`MnaS.funciones_de_red`).
 - **Offset en continua** (`s = 0`): cada `Vos` y cada corriente de
   polarización `Ib` (entrando por las dos entradas) por separado, pasado por
   la ganancia en continua de las etapas siguientes; peor caso = suma de
@@ -56,6 +63,7 @@ from academic_core.domain.engineering.circuits.filtros_mna_s import (
 )
 from academic_core.domain.engineering.control.errors import ControlStatus
 from academic_core.domain.engineering.control.poly import (
+    MAX_POLY_DEGREE,
     durand_kerner_roots,
     make_polynomial,
 )
@@ -89,10 +97,76 @@ class AnalisisOpAmp:
     excursion_real: tuple = ()        # (etapa, amplitud máx V, frecuencia) netlist real
     sr_real: Decimal | None = None    # máximo exacto del netlist real (todas las etapas)
     real_motivo: str = ""
+    offset_real: Decimal | None = None   # V a la salida con el macromodelo (peor caso)
+    ruido_densidad_real: tuple = ()      # (f, V/√Hz) con el macromodelo
+    ruido_rms_real: Decimal | None = None
+    real_offset_ruido_motivo: str = ""
+
+    @property
+    def error_offset_ideal(self) -> Decimal | None:
+        """`offset ideal/real − 1`: lo que se equivoca el op-amp ideal."""
+        if self.offset in (None, 0) or self.offset_real in (None, 0):
+            return None
+        return self.offset / self.offset_real - 1
+
+    @property
+    def error_ruido_ideal(self) -> Decimal | None:
+        if self.ruido_rms in (None, 0) or self.ruido_rms_real in (None, 0):
+            return None
+        return self.ruido_rms / self.ruido_rms_real - 1
 
 
 def _jw(f: Decimal) -> DecimalComplex:
     return DecimalComplex(_CERO, Decimal(2) * decimal_pi() * f)
+
+
+@dataclass(frozen=True)
+class _Coefs:
+    """Polinomio en `s` de coeficientes descendentes, sin tope de grado."""
+
+    coeffs: tuple
+
+    def evaluate(self, s: DecimalComplex) -> DecimalComplex:
+        acc = DecimalComplex(self.coeffs[0], _CERO)
+        for c in self.coeffs[1:]:
+            acc = acc * s + DecimalComplex(c, _CERO)
+        return acc
+
+
+@dataclass(frozen=True)
+class _FuncionRedAlta:
+    """`N(s)/D(s)` de grado mayor que el tope de `control.tf` (32).
+
+    La cascada entera con el macromodelo completo pasa de 32 reactivos
+    (Chebyshev II y elíptico desde n = 7). La lectura real solo necesita
+    evaluar la función y sus coeficientes (`_extremos_cascada_real` usa la
+    derivada logarítmica y bisección, no Durand-Kerner), así que el tope de
+    grado no aplica. Lo que certifica la función es lo mismo que con
+    `make_tf`: el contraste con el MNA directo en la rejilla y sus puntos
+    medios (1e-25) y la guarda densa del máximo.
+    """
+
+    num: _Coefs
+    den: _Coefs
+
+    def evaluate(self, s: DecimalComplex) -> DecimalComplex:
+        d = self.den.evaluate(s)
+        if d.squared_modulus() == 0:
+            raise SistemaSingular(f"polo en s = {s}")
+        return self.num.evaluate(s) / d
+
+
+def _funcion_de_red(num, den):
+    """`make_tf` si el grado cabe en `control`; si no, `_FuncionRedAlta`."""
+    if max(len(num), len(den)) - 1 <= MAX_POLY_DEGREE:
+        return make_tf(num, den)
+    num = tuple(Decimal(c) for c in num)
+    den = tuple(Decimal(c) for c in den)
+    if not all(c.is_finite() for c in num + den):
+        raise EntradaInvalida("coeficiente no finito en la función de red")
+    if den[0] == 0 or len(den) < 2 or len(num) > len(den):
+        raise EntradaInvalida("función de red impropia o sin denominador")
+    return _FuncionRedAlta(_Coefs(num), _Coefs(den))
 
 
 def _producto(etapas, hasta: int, s: DecimalComplex) -> DecimalComplex:
@@ -349,13 +423,68 @@ def _tf_real_de_mna(mna: MnaS, frecuencias: tuple,
             continue
         try:
             num, den = mna.funcion_de_red(salida, "V1", escala)
-            tf = make_tf(num, den)
+            tf = _funcion_de_red(num, den)
         except Exception as exc:  # noqa: BLE001 - se prueba otro radio
             motivo = f"función de red: {exc}"
             continue
         if _tf_coincide_con_mna(tf, mna, frecuencias, salida):
             return tf, ""
         motivo = ("la función de red reconstruida no coincide con el MNA "
+                  "directo en la banda")
+    return None, motivo
+
+
+def _tfs_reales_de_cascada(mna: MnaS, salidas: tuple,
+                           frecuencias: tuple) -> tuple:
+    """`(tfs, motivo)`: `V(salida)/V(V1)` de cada salida de la cascada entera.
+
+    Con `ro` finita la etapa siguiente carga a la anterior, así que la salida
+    de la etapa `i` no es el producto de las etapas aisladas: se lee del
+    netlist completo. Una eliminación por punto da todas las salidas
+    (`MnaS.funciones_de_red`); se aceptan solo si coinciden con la resolución
+    directa en la rejilla y en sus puntos medios (si no, `None`: falla
+    cerrado y el llamador se queda con el muestreo).
+    """
+    f_lo, f_hi = min(frecuencias), max(frecuencias)
+    dos_pi = Decimal(2) * decimal_pi()
+    base = dos_pi * (f_lo * f_hi).sqrt()
+    escalas = (base, dos_pi * f_lo, dos_pi * f_hi,
+               base / Decimal(10), base * Decimal(10))
+    puntos = list(frecuencias)
+    for a, b in zip(frecuencias, frecuencias[1:]):
+        if a > 0 and b > 0:
+            puntos.append((a * b).sqrt())
+    directos = []
+    for f in puntos:
+        try:
+            directos.append(mna.resuelve(_jw(f), {"V1": _UNO}))
+        except Exception as exc:  # noqa: BLE001 - se declara
+            return None, f"cascada real: {exc}"
+    motivo = "no se pudo reconstruir la función de red de la cascada"
+    for escala in escalas:
+        if escala <= 0:
+            continue
+        try:
+            crudas = mna.funciones_de_red(salidas, "V1", escala)
+            tfs = {salida: _funcion_de_red(*crudas[salida])
+                   for salida in salidas}
+        except Exception as exc:  # noqa: BLE001 - se prueba otro radio
+            motivo = f"función de red de la cascada: {exc}"
+            continue
+        bien = True
+        for f, x in zip(puntos, directos):
+            s = _jw(f)
+            for salida in salidas:
+                h = x[salida]
+                if (tfs[salida].evaluate(s) - h).modulus() > (
+                        Decimal("1e-25") * max(h.modulus(), _UNO)):
+                    bien = False
+                    break
+            if not bien:
+                break
+        if bien:
+            return tfs, ""
+        motivo = ("la función de red de la cascada no coincide con el MNA "
                   "directo en la banda")
     return None, motivo
 
@@ -510,15 +639,25 @@ def analiza_opamps(etapas: tuple, circuito_etapa, frecuencias: tuple, *,
                    in_noise: Decimal | None = None,
                    temperatura: Decimal = Decimal(300),
                    bias: bool = False,
-                   ota_model=None, opamp=None) -> AnalisisOpAmp:
+                   ota_model=None, opamp=None,
+                   circuito_cascada=None) -> AnalisisOpAmp:
     """`circuito_etapa(etapa, None, fuentes=True, registro=dict)` da el netlist.
 
     `bias` añade la resistencia de polarización del FDNR, `ota_model` el modelo
     no ideal del OTA (ola 27) y `opamp` el macromodelo del op-amp real
     (`gbw`/`ro`/`cmrr`, ola 31) para la lectura del netlist real. `in_noise`
     es la densidad de corriente de ruido de cada entrada (A/√Hz), tratada como
-    independiente en `+` y `−`. Offset y ruido se siguen calculando con
-    op-amps ideales salvo por la fuente que se estudia.
+    independiente en `+` y `−`. Offset y ruido se calculan con op-amps
+    ideales salvo por la fuente que se estudia y, con `opamp`, también con el
+    macromodelo en todos los op-amps (`offset_real`, `ruido_rms_real`): la
+    diferencia es el error de segundo orden del cálculo ideal.
+
+    `circuito_cascada(etapas, opamp, fuentes=True, registro=dict, …)` da el
+    netlist de la cascada entera. Con `opamp.ro` y más de una etapa, la etapa
+    siguiente carga la salida de la anterior y el producto de etapas aisladas
+    deja de ser la cascada: la lectura real (exacta y muestreada) se hace
+    sobre ese netlist completo. Sin `circuito_cascada` la lectura real de la
+    cascada no se certifica (se declara en `real_motivo`).
     """
     excursion = []
     sr = _CERO
@@ -564,7 +703,67 @@ def analiza_opamps(etapas: tuple, circuito_etapa, frecuencias: tuple, *,
     real_motivo = ""
     reales = [None] * len(etapas)
     tfs_reales = ()
-    if ota_model is not None or opamp is not None:
+    # Con `ro` finita la salida de cada etapa ya no es una fuente ideal: la
+    # cascada se lee del netlist completo (`carga`), no del producto.
+    carga = (opamp is not None and opamp.ro is not None and len(etapas) > 1)
+    xs_cascada = None          # resolución del netlist completo por frecuencia
+    nombres_cascada = []       # por etapa: {nudo local: nudo en la cascada}
+    if carga and circuito_cascada is None:
+        real_motivo = ("con ro finita la etapa siguiente carga a la anterior y "
+                       "no se dio el netlist de la cascada: la lectura real no "
+                       "se certifica")
+        sr_real_ok = False
+    elif carga:
+        registro_c: dict = {}
+        mna_c = MnaS(circuito_cascada(etapas, opamp, fuentes=True,
+                                      registro=registro_c, **opciones))
+        lista_c = registro_c.get("opamps", [])
+        pos = 0
+        for i, registro in enumerate(registros):
+            locales = registro.get("opamps", [])
+            mapa = {}
+            for (_f, _m, _n, out), (_fc, _mc, _nc, out_c) in zip(
+                    locales, lista_c[pos:pos + len(locales)]):
+                mapa[out] = out_c
+            # La salida de la etapa es `out` en el netlist aislado.
+            mapa["out"] = "out" if i == len(etapas) - 1 else f"s{i + 1}"
+            nombres_cascada.append(mapa)
+            pos += len(locales)
+        salidas_c = tuple(m["out"] for m in nombres_cascada)
+        tfs_c, motivo_c = _tfs_reales_de_cascada(mna_c, salidas_c, frecuencias)
+        if tfs_c is None:
+            real_motivo = f"cascada real: {motivo_c}"
+            sr_real_ok = False
+        else:
+            for i, salida in enumerate(salidas_c):
+                try:
+                    reales[i] = _extremos_cascada_real(
+                        (tfs_c[salida],), x_lo, x_hi, vin_pico)[0]
+                except Exception as exc:  # noqa: BLE001 - se declara
+                    real_motivo = (f"{real_motivo}; " if real_motivo else "") + (
+                        f"etapa {i + 1}: {exc}")
+                    reales[i] = None
+        for i, real in enumerate(reales):
+            if real is None:
+                sr_real_ok = False
+                if tfs_c is not None:
+                    real_motivo = (f"{real_motivo}; " if real_motivo else "") + (
+                        f"etapa {i + 1}: el máximo de la cascada real no se "
+                        "certificó (se muestrea)")
+                continue
+            amp_r, f_r, sr_r = real
+            excursion_real.append((i + 1, amp_r, f_r))
+            if sr_r is None:
+                sr_real_ok = False
+                real_motivo = (f"{real_motivo}; " if real_motivo else "") + (
+                    f"etapa {i + 1}: el máximo de ω·|H| de la cascada real no "
+                    "se certificó (se muestrea)")
+            else:
+                sr_real = sr_r if sr_real is None else max(sr_real, sr_r)
+        xs_cascada = [mna_c.resuelve(_jw(f), {"V1": _UNO}) for f in frecuencias]
+        if not sr_real_ok:
+            sr_real = None
+    if (ota_model is not None or opamp is not None) and not carga:
         tfs = []
         for i, mna in enumerate(mnas_reales):
             tf, motivo = _tf_real_de_mna(mna, frecuencias)
@@ -633,16 +832,27 @@ def analiza_opamps(etapas: tuple, circuito_etapa, frecuencias: tuple, *,
         maximos = {out: (_CERO, _CERO) for out in nudos}
         for k, f in enumerate(frecuencias):
             s = _jw(f)
-            if len(tfs_reales) == len(etapas):
-                delante = _producto_tfs(tfs_reales, i, s).modulus() * vin_pico
+            if xs_cascada is not None:
+                # Cascada con carga: cada nudo se lee del netlist completo.
+                x = xs_cascada[k]
+                for out in nudos:
+                    amplitud = (x[nombres_cascada[i][out]].modulus()
+                                * vin_pico)
+                    if amplitud > maximos[out][0]:
+                        maximos[out] = (amplitud, f)
+                    sr = max(sr, dos_pi * f * amplitud)
             else:
-                delante = _producto(etapas, i, s).modulus() * vin_pico
-            x = mna_real.resuelve(s, {"V1": _UNO})
-            for out in nudos:
-                amplitud = x[out].modulus() * delante
-                if amplitud > maximos[out][0]:
-                    maximos[out] = (amplitud, f)
-                sr = max(sr, dos_pi * f * amplitud)
+                if len(tfs_reales) == len(etapas):
+                    delante = (_producto_tfs(tfs_reales, i, s).modulus()
+                               * vin_pico)
+                else:
+                    delante = _producto(etapas, i, s).modulus() * vin_pico
+                x = mna_real.resuelve(s, {"V1": _UNO})
+                for out in nudos:
+                    amplitud = x[out].modulus() * delante
+                    if amplitud > maximos[out][0]:
+                        maximos[out] = (amplitud, f)
+                    sr = max(sr, dos_pi * f * amplitud)
             # Ruido: fuentes de la etapa, por lo que queda detrás.
             if en is not None or in_noise is not None:
                 detras = (_despues(etapas, i + 1, s).modulus() * ajuste) ** 2
@@ -704,11 +914,79 @@ def analiza_opamps(etapas: tuple, circuito_etapa, frecuencias: tuple, *,
                         f"{frecuencias[0]:.4g} a {frecuencias[-1]:.4g} Hz")
     if sr_real is not None:
         sr = max(sr, sr_real)
+    # Ola 41: offset y ruido con el op-amp **real** (el macromodelo en todos
+    # los op-amps a la vez), sobre el netlist entero de la cascada, frente a
+    # los de op-amps ideales: la diferencia es el error de segundo orden que
+    # la ola 31 dejaba sin medir.
+    offset_real = rms_real = None
+    ruido_real = ()
+    or_motivo = ""
+    if opamp is not None and (vos is not None or ib is not None
+                              or en is not None or in_noise is not None):
+        if circuito_cascada is None and len(etapas) > 1:
+            or_motivo = ("sin el netlist de la cascada el offset y el ruido con el "
+                         "op-amp real no se calculan")
+        else:
+            reg_r: dict = {}
+            if circuito_cascada is not None:
+                circ_r = circuito_cascada(etapas, opamp, fuentes=True, registro=reg_r,
+                                          **opciones)
+            else:
+                circ_r = circuito_etapa(etapas[0], opamp, fuentes=True, registro=reg_r,
+                                        **opciones)
+            mna_r = MnaS(circ_r)
+            internos = set(reg_r.get("internos", ()))
+            ops_r = reg_r.get("opamps", [])
+            if vos is not None or ib is not None:
+                try:
+                    cero = DecimalComplex(_CERO, _CERO)
+                    total_r = _CERO
+                    for fuente, mas, menos, _out in ops_r:
+                        if vos is not None:
+                            total_r += abs(mna_r.resuelve(cero, {fuente: vos})["out"].re)
+                        if ib is not None:
+                            for nudo in (mas, menos):
+                                if nudo != "0":
+                                    total_r += abs(mna_r.resuelve(
+                                        cero, {}, ((nudo, "0", ib),))["out"].re)
+                    offset_real = total_r * ajuste
+                except SistemaSingular:
+                    or_motivo = "el netlist real no tiene camino de continua"
+            if en is not None or in_noise is not None:
+                dens_r = []
+                for f in frecuencias:
+                    s = _jw(f)
+                    d = _CERO
+                    for fuente, mas, menos, _out in ops_r:
+                        if en is not None:
+                            t = mna_r.resuelve(s, {fuente: _UNO})["out"].modulus()
+                            d += en * en * t * t
+                        if in_noise is not None:
+                            for nudo in (mas, menos):
+                                if nudo != "0":
+                                    t = mna_r.resuelve(s, {}, ((nudo, "0", _UNO),))[
+                                        "out"].modulus()
+                                    d += in_noise * in_noise * t * t
+                    for comp in circ_r.components:
+                        if comp.type != "R" or comp.ref in internos:
+                            continue
+                        corriente = 4 * BOLTZMANN * temperatura / comp.value.to_base()
+                        t = mna_r.resuelve(s, {}, ((comp.pins["1"], comp.pins["2"],
+                                                    _UNO),))["out"].modulus()
+                        d += corriente * t * t
+                    dens_r.append(d * ajuste * ajuste)
+                ruido_real = tuple((f, decimal_sqrt(d)) for f, d in zip(frecuencias, dens_r))
+                acc = _CERO
+                for k in range(1, len(frecuencias)):
+                    acc += (dens_r[k] + dens_r[k - 1]) / 2 * (frecuencias[k]
+                                                              - frecuencias[k - 1])
+                rms_real = decimal_sqrt(acc)
     return AnalisisOpAmp(tuple(excursion), sr, offset, tuple(offset_detalle),
                          offset_motivo, ruido, rms, ruido_motivo,
                          tuple(excursion_exacta), sr_exacto, exacto_motivo,
                          in_noise is not None,
-                         tuple(excursion_real), sr_real, real_motivo)
+                         tuple(excursion_real), sr_real, real_motivo,
+                         offset_real, ruido_real, rms_real, or_motivo)
 
 
 def valida(vin_pico, sr, vsat, vos, ib, en, in_noise=None) -> None:
