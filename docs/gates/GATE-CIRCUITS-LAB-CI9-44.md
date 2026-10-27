@@ -7,9 +7,9 @@ el §1 (µp(N) del Ge) de `GATE-CIRCUITS-LAB-CI9-43.md`.
 | Limitación (CI9-43) | Estado | Alcance |
 |---|---|---|
 | Desplazamiento del umbral por RE sin contrastar | **Cerrada en un punto** | RE = 600 Ω: el umbral de ngspice cae entre 0,975 y 1,00 × el del dominio con RE; el de la fuente queda un 14,6 % por debajo (§1) |
-| Silla con RE contrastada solo cualitativamente (RE = 200 Ω) | **Medida en un punto** | RE = 400 Ω: el inicio de la silla del dominio queda ~6 % por encima del pliegue de ngspice (§2) |
+| Silla con RE contrastada solo cualitativamente (RE = 200 Ω) | **Medida y explicada en un punto** | RE = 400 Ω: el inicio de la silla del dominio queda **~2,4 %** por encima del pliegue de ngspice; causa aislada (§2) |
 | Barrido del CI9-41 sin repetir tras la DFT | **Cerrada** | 106 casos diseñables certificados; contraste con ngspice de todos ellos (§3) |
-| µp(N) del Ge fuera de 300 K; frente a medidas a dopaje alto | **Sigue abierta** | no se ha tocado (§4) |
+| µp(N) del Ge fuera de 300 K; frente a medidas a dopaje alto | **Bloqueada** | la red del entorno deniega las fuentes (§4) |
 
 Entorno: Linux, Python 3.13, **ngspice 42** (el CI9-43 usó ngspice 47 en
 Windows). Todo local, **no es CI**.
@@ -68,15 +68,59 @@ misma VEE). Causa: el modo lento de la polarización cerca del pliegue tiene
 | −0,7272 V | ~0,53 mA durante ~25 ms, luego 4,47 mA | escapa |
 | −0,7275 V, −0,73 V | 4,47 mA (2,1 V en la base) | grande |
 
-El dominio da estable por debajo de **0,5585 mA** y silla por encima. El
-pliegue de ngspice está entre 0,5224 mA y ~0,53 mA: **el del dominio queda
-~6 % por encima**. Coherente con ello, la tasa del modo lento en 0,5224 mA
-es −65 s⁻¹ en ngspice (de la razón de aproximación) y −87 s⁻¹ en el
-dominio (más lejos de su pliegue). Se mide; **no se corrige** ni se conoce
-la causa (el promediado al primer armónico es la candidata, no comprobada).
-Prueba: `test_re_400_silla_contra_ngspice` (inicio de la silla del dominio
-en 0,55–0,57 mA; −0,725 V estable y el dominio dice estable; −0,727 V
-estable entre 0,9 y 1,0 × el inicio del dominio; −0,7275 V escapa a > 4 mA).
+El dominio da estable por debajo de **0,5585 mA** y silla por encima.
+Una primera lectura de esta tabla ponía el pliegue de ngspice en
+0,52–0,53 mA («~6 %»). **Era un artefacto del paso de VEE**: VEE(I) es muy
+plana cerca del mínimo (25 µV entre 0,525 y 0,575 mA) y 0,2 mV de paso no lo
+resuelven.
+
+**Pliegue estático.** El pliegue es el mínimo de VEE(I) = ve(I) − I·RE/α en
+equilibrio (donde un autovalor del promediado pasa por cero). Con fuente de
+corriente (CE = 0,3 µF, estable, sin silla) ngspice da ve(I) limpio; v(e)
+casi no tiene alterna, así que su media no depende de la ventana. 15
+corrientes de 0,25 a 0,60 mA y mínimo de un ajuste polinómico (distintas
+ventanas y grados):
+
+| | Pliegue |
+|---|---|
+| dominio, inicio dinámico de la silla | 0,5585 mA |
+| dominio, mínimo estático con su x(I) y su I0(x) | 0,558–0,560 mA (= el dinámico: la equivalencia se cumple) |
+| ngspice, mínimo estático | **0,544–0,547 mA** |
+
+**El dominio queda ~2,4 % alto.** Las dos curvas VEE(I) difieren menos de
+0,7 mV en todo el intervalo.
+
+**Causa.** En el pliegue, dVEE/dI = −VT/I − RE/α + VT·(I1/I0)·dx/dI = 0
+cancela términos de ~450 V/A con una curvatura de 1,4·10⁵ V/A²: un 0,36 %
+en dx/dI mueve el pliegue un 2,3 %. Medido con la frecuencia real de
+ngspice (1,7870 MHz; el LC da 1,7794, y proyectar sobre periodos
+nominales sesgaba el primer armónico un ~5 % y la media de v(b) ~1 mV, una
+trampa en la que se cayó primero):
+
+| I | x del dominio | x (1.er armónico de vbe) en ngspice | ⟨e^{vbe/VT}⟩ / I0(x) en ngspice |
+|---|---|---|---|
+| 0,30 mA | 4,8412 | +0,174 % | +0,148 % |
+| 0,45 mA | 7,6060 | +0,214 % | +0,298 % |
+| 0,50 mA | 8,5201 | +0,225 % | +0,339 % |
+| 0,55 mA | 9,4327 | +0,233 % | +0,389 % |
+| 0,60 mA | 10,3441 | +0,240 % | +0,432 % |
+
+La «x efectiva» de ngspice (la que con I0(x) da su vbe continua) crece un
+0,36 % más deprisa que la del dominio. ≈ 85 % es la amplitud del primer
+armónico, que el dominio da un 0,2 % baja y con una pendiente menor. ≈ 15 %
+son los armónicos de vbe (h2 ≈ 1 %) en la rectificación. Las dos piezas
+suman 66 A⁻¹ frente a 66,8 A⁻¹ medidos. **Son límites de la función
+descriptiva de primer armónico**, no un error de código. Por qué la
+amplitud del primer armónico sale un 0,2 % baja no se ha separado: la
+candidata es el efecto de los armónicos sobre la fundamental, sin
+comprobar. No se corrige: haría falta un balance armónico.
+
+Pruebas: `test_re_400_silla_contra_ngspice` (inicio de la silla en
+0,55–0,57 mA; −0,725 V estable y el dominio dice estable; −0,7275 V, por
+debajo del mínimo de VEE, escapa a > 4 mA) y
+`test_re_400_pliegue_estatico_contra_ngspice` (9 corrientes de 0,45 a
+0,65 mA; pliegue estático del dominio = dinámico a 0,5 %; ngspice entre
+0,95 y 0,99 × el del dominio; curvas a < 2 mV).
 
 Lo que **no** dice: el régimen grande (4,47 mA, 2,1 V en la base) no lo
 modela el dominio (fuera del primer armónico); la silla solo se ha medido
@@ -107,11 +151,15 @@ resolución del barrido AC de ngspice, 2000 puntos/década + 4001 lineales; no c
 
 ## 4. µp(N) del Ge
 
-No se ha tocado. Para salir de 300 K hace falta la dependencia en T del
-modelo de Klaassen (θ y las de µ_mín, N_ref, α) de una fuente con todos sus
-parámetros; no se ha consultado ninguna en esta sesión y no se escribe de
-memoria. Siguen sin contraste las medidas a dopaje alto (Golikova 1961 solo
-en figura).
+**Bloqueada.** Para salir de 300 K hace falta la dependencia en T del
+modelo (θ y las de µ_mín, N_ref y α) tal como la usa la fuente con la que
+se ajustaron los parámetros de 300 K (Bradley 2020). Se intentó: la
+política de red de este entorno deniega `theses.ncl.ac.uk` (la tesis) y
+`durham-repository.worktribe.com` (el artículo de IEEE TED), y también
+arXiv, APS, Ioffe y archive.org (solo hay acceso a los registros de
+paquetes). Combinar las formas genéricas de Klaassen (pensadas para Si) con
+los parámetros de Bradley sin ver la fuente sería inventar el modelo, así
+que no se hace. Tampoco se ha contrastado con medidas a dopaje alto.
 
 ## 5. Comandos
 
@@ -119,7 +167,8 @@ en figura).
 |---|---|
 | `python -m pytest -o addopts="" -q tests/test_circuits_ci9_cierre_squegging_ngspice.py -k "con_re or re_pequena or contra_ngspice"` (ngspice 42) | **3 passed** (las del CI9-43, ahora con ngspice 42) |
 | `… -k desplaza` | **1 passed** (3 min 15 s) |
-| `… -k silla` | **1 passed** (5 min 34 s; dos intentos fallaron antes por la prueba: 110 000 ciclos no bastaban para el escape y un umbral 8 × mal puesto) |
+| `… -k silla` (primera versión) | **1 passed** (5 min 34 s; dos intentos fallaron antes por la prueba: 110 000 ciclos no bastaban para el escape y un umbral 8 × mal puesto) |
+| `… -k re_400` (versión final, con el pliegue estático) | **2 passed**; el primer intento del pliegue falló por el sesgo del ajuste cuadrático (0,7 %), corregido con un ajuste cúbico |
 | mutación `−ve/RE` | detectada |
 | barrido de la guarda (§3) | 106/106 OK |
 | barrido con ngspice (§3) | 106/106, peor 5,4e-9 |
@@ -128,6 +177,7 @@ en figura).
 
 - El squegging sigue sin ser un criterio universal: un tanque, Hartley
   fuera, dos puntos con RE contrastados en umbral/pliegue.
-- La causa del ~6 % en el pliegue con RE = 400 Ω.
-- µp(N) del Ge fuera de 300 K.
+- Por qué la amplitud del primer armónico del dominio sale un 0,2 % baja
+  (el 85 % del desfase del pliegue con RE = 400 Ω).
+- µp(N) del Ge fuera de 300 K (bloqueada por la red).
 - Suite completa del repositorio y CI.

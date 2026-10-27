@@ -1,5 +1,12 @@
 # Changelog
 
+## 2026-10-27 (6) - CI-9: lo que el gate CI9-43 dejó abierto
+
+- **Squegging con RE**: el desplazamiento del umbral por re/RE se contrasta con ngspice 42 en RE = 600 Ω (el dominio sube el umbral un 17 % sobre el de la fuente; el de ngspice cae a menos de un 2,5 % del dominio). Con RE = 400 Ω, el inicio de la silla del dominio queda un **~2,4 %** por encima del pliegue de ngspice. El primer «~6 %» salía del paso de VEE. Causa medida: la condición del pliegue amplifica ×6 un 0,36 % de pendiente en la amplitud efectiva (≈ 85 % amplitud del primer armónico, ≈ 15 % armónicos de vbe en la rectificación), límites de la función descriptiva. No se corrige.
+- **Barrido de la guarda tras la DFT**: 106/106 casos diseñables certificados (antes declaraban Chebyshev II n = 12 `gbw_ro`, n ≥ 7 completo y elíptico n ≥ 7 completo) y los 106 contra ngspice a ≤ 5,4e-9 (`tests/circuits_barrido_guarda_ngspice.py`).
+- `GATE-CIRCUITS-LAB-CI9-44.md`; pruebas nuevas `test_re_desplaza_el_umbral`, `test_re_400_silla_contra_ngspice` y `test_re_400_pliegue_estatico_contra_ngspice` (`external`).
+- **Bloqueado**: µp(N) del Ge fuera de 300 K (la red del entorno deniega las fuentes). **No verificado**: suite completa y CI.
+
 ## 2026-10-27 (5) - Circuitos: los ocho «no verificado» en la vista CI-9
 
 - `application/ci9_lab.CALCULOS` gana `gbw_etapa` (CI-AN-13), `multipuerto` (CI-RF-16), `rf_ganancias` (CI-RF-18/19), `transformador_nucleo` (CI-PW-16), `red_termica` (CI-PW-19), `fotovoltaico` y `fv_dimensionado` (CI-PW-20) y `galgas` (CI-ME-08), en el botón «Dispositivos y analógico…».

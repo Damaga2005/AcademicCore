@@ -15,8 +15,8 @@ reducido) y transitorio completo. Se mide la amplitud de `v(b)` ciclo a ciclo.
    de ngspice queda dentro de ±25 % del del dominio).
 3. **RE**: con RE = 600 Ω el término re/RE desplaza el umbral un ~17 % y
    ngspice lo sigue (`test_re_desplaza_el_umbral`). Con RE = 400 Ω el inicio
-   de la silla del dominio queda ~6 % por encima del pliegue de ngspice
-   (`test_re_400_silla_contra_ngspice`).
+   de la silla del dominio queda ~2,3 % por encima del pliegue de ngspice
+   (`test_re_400_silla_contra_ngspice`, `test_re_400_pliegue_estatico_contra_ngspice`).
 """
 
 from __future__ import annotations
@@ -233,35 +233,121 @@ wrdata @DATOS@ v(c)
     return np.array([(vcc - vc[k == j].mean()) / RC for j in range(10)])
 
 
+def _inicio_silla_re400():
+    lo, hi = 5.0e-4, 6.0e-4
+    for _ in range(25):
+        mitad = (lo + hi) / 2
+        estable = _dominio(repr(mitad), "3e-7", "100e-9", "1000", re="400").estable
+        lo, hi = (mitad, hi) if estable is True else (lo, mitad)
+    return lo
+
+
 def test_re_400_silla_contra_ngspice():
     # RE = 400 Ω: el dominio da régimen estable por debajo de I ≈ 0,5585 mA y
     # silla por encima (un polo real lento cruza a positivo: la rectificación
     # sube I más de lo que g(x) la baja). En ngspice el régimen pequeño existe
-    # hasta ~0,52 mA; por encima escapa en ~20 ms al régimen grande (~4,47 mA,
-    # 2,1 V en la base). El pliegue del dominio queda ~6 % por encima del de
-    # ngspice (medido; no se corrige). Las simulaciones son largas porque el
-    # modo lento cerca del pliegue tiene τ ≈ 15 ms (5 ms no bastan).
+    # por debajo del pliegue y por encima escapa en ~20 ms al régimen grande
+    # (~4,47 mA, 2,1 V en la base). Las simulaciones son largas porque el modo
+    # lento cerca del pliegue tiene τ ≈ 15 ms (5 ms no bastan). Dónde está el
+    # pliegue lo mide `test_re_400_pliegue_estatico_contra_ngspice`.
     cb, rb, re = "100e-9", "1000", "400"
-    lo, hi = 5.0e-4, 6.0e-4
-    for _ in range(25):
-        mitad = (lo + hi) / 2
-        lo, hi = (mitad, hi) if _dominio(repr(mitad), "3e-7", cb, rb, re=re).estable is True \
-            else (lo, mitad)
-    inicio = lo
+    inicio = _inicio_silla_re400()
     assert 5.5e-4 < inicio < 5.7e-4, inicio
     assert _dominio(repr(1.01 * inicio), "3e-7", cb, rb, re=re).ce_critica is None
     # VEE = −0,725 V: régimen pequeño, estable, con el dominio diciendo estable
     i = _corriente_por_decimos(-0.725, 400, 3e-7, 110000)
     assert abs(i[-1] / i[-2] - 1) < 2e-3 and i[-1] < 0.8 * inicio, i
     assert _dominio(repr(float(i[-1])), "3e-7", cb, rb, re=re).estable is True
-    # VEE = −0,727 V: el régimen pequeño más alto encontrado, a menos de un
-    # 10 % por debajo del pliegue del dominio
-    i = _corriente_por_decimos(-0.727, 400, 3e-7, 220000)
-    assert abs(i[-1] / i[-2] - 1) < 2e-3, i
-    assert 0.9 * inicio < i[-1] < inicio, (i[-1], inicio)
-    # VEE = −0,7275 V: escapa al régimen grande
+    # VEE = −0,7275 V (por debajo del mínimo de VEE(I)): escapa al régimen grande
     i = _corriente_por_decimos(-0.7275, 400, 3e-7, 220000)
     assert i[-1] > 4e-3 and i[-1] > 7 * inicio, i
+
+
+def _ve_media(i, ciclos=6000):
+    """Continua del emisor con fuente de corriente `i` (CE = 0,3 µF, estable).
+    v(e) casi no tiene alterna, así que su media no depende de que la ventana
+    abarque un número entero de periodos reales (la de v(b) sí: ~1 mV)."""
+    f0 = 1 / (2 * math.pi * math.sqrt(L * C1 * C2 / (C1 + C2)))
+    texto = f"""colpitts
+.model qn npn(IS=1e-15 BF=1e5 VAF=1e9)
+VCC vcc 0 15
+R1 vcc c {RC}
+C1 c 0 {C1}
+C2 b 0 {C2}
+L1 c m {L}
+CB m b 100e-9
+RB b 0 1000
+Q1 c b e qn
+IE e vee {i}
+VEE vee 0 -5
+CE e 0 3e-7
+IK 0 b pulse(0 1e-4 0 1n 1n 20n 1)
+.options temp={_TEMP_C} tnom={_TEMP_C} reltol=1e-7 abstol=1e-16 vntol=1e-10
+.tran {1 / f0 / 400} {ciclos / f0} {(ciclos - 50) / f0} {1 / f0 / 400}
+.control
+run
+linearize
+wrdata @DATOS@ v(e)
+.endc
+.end
+"""
+    with tempfile.TemporaryDirectory() as d:
+        ruta, datos = os.path.join(d, "o.cir"), os.path.join(d, "o.dat")
+        with open(ruta, "w", encoding="utf-8") as fh:
+            fh.write(texto.replace("@DATOS@", datos))
+        subprocess.run([_NGSPICE, "-b", "-o", os.path.join(d, "o.log"), ruta],
+                       capture_output=True, text=True, timeout=1800)
+        m = np.loadtxt(datos, ndmin=2)
+    t, ve = m[:, 0], m[:, 1]
+    return float(ve[t >= t[-1] - 40 / f0].mean())
+
+
+def test_re_400_pliegue_estatico_contra_ngspice():
+    # El pliegue es el mínimo de VEE(I) = ve(I) − I·RE/α en equilibrio (donde
+    # un autovalor del promediado pasa por cero). Con fuente de corriente no
+    # hay silla y ngspice da ve(I) limpio. Medido (gate CI9-44 §2): pliegue de
+    # ngspice 0,544–0,547 mA, del dominio 0,558–0,560 mA (≈ su inicio
+    # dinámico 0,5585): el dominio queda ~2,3 % alto. Causa: la condición del
+    # pliegue cancela términos de ~450 V/A y la amplitud efectiva del dominio
+    # crece con I un 0,36 % más despacio que la de ngspice (≈ 85 % por la
+    # amplitud del primer armónico, ≈ 15 % por los armónicos de vbe en la
+    # rectificación): límites de la función descriptiva. (El «~6 %» de antes
+    # salía del paso de 0,2 mV en VEE de las simulaciones con RE.)
+    mp = pytest.importorskip("mpmath")
+    inicio = _inicio_silla_re400()
+    alfa = 1e5 / (1e5 + 1)
+    corrientes = [4.5e-4 + 2.5e-5 * k for k in range(9)]       # 0,45 … 0,65 mA
+    vee = [_ve_media(i) - i * 400 / alfa for i in corrientes]
+    pliegue_ng = _minimo_cubico(corrientes, vee)
+    # el mismo pliegue estático con la amplitud y la rectificación del dominio
+    vt = 1.380649e-23 * _T / 1.602176634e-19
+    vee_dom = [-(i / 1e5) * 1000 - vt * float(mp.log(i / (1e-15 * mp.besseli(0, x))))
+               - i * 400 / alfa
+               for i, x in ((i, _amplitud_x(i)) for i in corrientes)]
+    pliegue_dom = _minimo_cubico(corrientes, vee_dom)
+    print(f"pliegue ngspice {pliegue_ng:.5e} A; dominio estático {pliegue_dom:.5e} A; "
+          f"inicio dinámico {inicio:.5e} A")
+    assert abs(pliegue_dom / inicio - 1) < 5e-3     # estático = dinámico
+    assert 0.95 < pliegue_ng / inicio < 0.99        # el dominio queda 1–5 % alto
+    assert max(abs(a - b) for a, b in zip(vee, vee_dom)) < 2e-3
+
+
+def _minimo_cubico(x, y):
+    # mínimo de un ajuste cúbico (el cuadrático se sesga ~0,7 % con la ventana
+    # asimétrica alrededor del mínimo)
+    p = np.polyfit(x, y, 3)
+    raices = [r.real for r in np.roots(np.polyder(p))
+              if abs(r.imag) < 1e-12 and min(x) < r.real < max(x)
+              and np.polyval(np.polyder(p, 2), r.real) > 0]
+    assert len(raices) == 1, raices
+    return raices[0]
+
+
+def _amplitud_x(i):
+    with con_precision():
+        osc = disena_colpitts(str(L), str(C1), str(C2))
+        return float(R.amplitud_estabilizada(osc, str(RC), repr(i), r_base="1000", beta="1e5",
+                                             temperatura=str(_T)).x)
 
 
 def test_re_pequena_sin_regimen_estable():
