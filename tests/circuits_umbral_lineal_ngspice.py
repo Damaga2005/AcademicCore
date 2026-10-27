@@ -41,7 +41,8 @@ CU = 1e-9
 def ce_variable(ce0: float, ce1: float, t0: float, t1: float) -> str:
     """CE = ce0 (real) + k(t)·CU, con k de 0 a (ce1 − ce0)/CU entre t0 y t1."""
     k = (ce1 - ce0) / CU
-    return (f"CE e 0 {ce0}\nEY y 0 e 0 1\nVS y z 0\nCU z 0 {CU}\n"
+    # Nudos propios (`cmy`, `cmz`): el cristal del Pierce ya usa `y`.
+    return (f"CE e 0 {ce0}\nEY cmy 0 e 0 1\nVS cmy cmz 0\nCU cmz 0 {CU}\n"
             f"BK e 0 I = {k}*min(max((time-{t0})/({t1}-{t0}),0),1)*i(VS)")
 
 
@@ -112,9 +113,10 @@ F0_COLPITTS = 1 / (2 * math.pi * math.sqrt(L * C1 * C2 / (C1 + C2)))
 
 def colpitts(ce: float, *, i: float | None = None, re: float | None = None, vee: float = -5,
              ce0: float = 3e-7, rampa: int = 4000, tk: int = 6000, ciclos: int = 16000,
-             patada: float = 0.0, ppc: int = 100, ce_fijo: bool = False) -> tuple:
+             patada: float = 0.0, ppc: int = 100, ce_fijo: bool = False,
+             l: float = L, c1: float = C1, c2: float = C2) -> tuple:
     """(t, v(b), v(c)) desde el ciclo `tk − 600`. Fuente `i` o `re` a `vee`."""
-    per = 1 / F0_COLPITTS
+    per = 1 / (1 / (2 * math.pi * math.sqrt(l * c1 * c2 / (c1 + c2))))
     emisor = f"IE e vee {i}" if re is None else f"RE e vee {re}"
     # rampa = 0: el multiplicador ya está entero desde t = 0 (para compararlo con CE fijo).
     cap = (f"CE e 0 {ce}" if ce_fijo else
@@ -124,9 +126,9 @@ def colpitts(ce: float, *, i: float | None = None, re: float | None = None, vee:
 .model qn npn(IS=1e-15 BF=1e5 VAF=1e9)
 VCC vcc 0 15
 R1 vcc c {RC}
-C1 c 0 {C1}
-C2 b 0 {C2}
-L1 c m {L}
+C1 c 0 {c1}
+C2 b 0 {c2}
+L1 c m {l}
 CB m b 100e-9
 RB b 0 1000
 Q1 c b e qn
@@ -148,10 +150,16 @@ wrdata @D@ v(b) v(c)
     return m[:, 0], m[:, 1], m[:, 3]
 
 
-def polo_colpitts(ce: float, f_guess: float, **kw) -> tuple:
-    """(σ, f_env, residuo, I media de colector) tras la rampa, sin patada."""
+def polo_colpitts(ce: float, f_guess: float, *, salto: int | None = None, **kw) -> tuple:
+    """(σ, f_env, residuo, I media de colector) tras la rampa, sin patada; o, con
+    `salto` (y una `patada`), desde `salto` ciclos después de la patada."""
     t, vb, vc = colpitts(ce, **kw)
     f = frecuencia(t, vb)
+    if salto is not None:
+        l, c1, c2 = kw.get("l", L), kw.get("c1", C1), kw.get("c2", C2)
+        per = 2 * math.pi * math.sqrt(l * c1 * c2 / (c1 + c2))
+        tras = t > (kw.get("tk", 6000) + salto) * per
+        t, vb = t[tras], vb[tras]
     e = envolvente(t, vb, f)
     tt = np.arange(len(e)) / f
     s, fe, r = ajusta(tt[::5], e[::5], f_guess)
@@ -165,7 +173,7 @@ F0_HARTLEY = 1 / (2 * math.pi * math.sqrt((L1H + L2H + 2 * MH) * CH))
 
 
 def hartley(ce: float, *, ce0: float = 5e-9, rampa: int = 1500, tk: int = 2500,
-            ciclos: int = 4500, patada: float = 2e-5, ppc: int = 100) -> tuple:
+            ciclos: int = 4500, patada: float = 2e-5, ppc: int = 100, i: float = 1e-4) -> tuple:
     """(t, vbe) desde el ciclo `tk − 300`."""
     per = 1 / F0_HARTLEY
     texto = f"""hartley
@@ -177,7 +185,7 @@ L1 vcc c {L1H}
 K1 L2 L1 {MH / math.sqrt(L1H * L2H)}
 C1 b c {CH}
 Q1 c b e qn
-IE e vee 1e-4
+IE e vee {i}
 VEE vee 0 -5
 {ce_variable(ce0, ce, 0, rampa * per)}
 IK 0 b pulse(0 1e-4 0 1n 1n 20n 1)
@@ -206,3 +214,58 @@ def polo_hartley(ce: float, f_guess: float = 42e3, tk: int = 2500, **kw) -> tupl
     e0 = envolvente(t[antes], v[antes], f)[:-5]
     s, fe, r = ajusta(np.arange(len(e)) / f, e, f_guess)
     return s, fe, r, float(np.ptp(e0) / e0.mean())
+
+
+# -- Pierce con BJT (gate CI9-50: Ls 25 mH, Cs 1 pF, C0 5 pF, Rs 160 Ω; C1 = C2 = 100 pF) --
+
+LS, CS, C0, RS = 25e-3, 1e-12, 5e-12, 160.0
+F0_PIERCE = 1 / (2 * math.pi * math.sqrt(LS * CS))
+
+
+def pierce(ce: float, *, i: float = 4e-5, c1: float = 100e-12, c2: float = 100e-12,
+           ce0: float = 1e-8, arranque: int = 3000, rampa: int = 3000, tk: int = 7000,
+           ciclos: int = 12000, patada: float = 2e-7, ppc: int = 100) -> tuple:
+    """(t, vbe) desde el ciclo `tk − 300`. Arranque con `ce0`, rampa de CE y patada."""
+    per = 1 / F0_PIERCE
+    texto = f"""pierce
+.model qn npn(IS=1e-15 BF=1e5 VAF=1e9)
+VCC vcc 0 10
+R1 vcc c 2000
+C1 b 0 {c1}
+C2 c 0 {c2}
+C0 b c {C0}
+LS b x {LS}
+RS x y {RS}
+CS y c {CS}
+RB b 0 1e6
+Q1 c b e qn
+IE e vee {i}
+VEE vee 0 -5
+{ce_variable(ce0, ce, arranque * per, (arranque + rampa) * per)}
+IK 0 b pulse(0 1e-5 0 1n 1n 100n 1)
+IK2 0 b pulse(0 {patada} {tk * per} 1n 1n {per / 4} 1)
+.options temp={T_C} tnom={T_C} reltol=1e-7 abstol=1e-15 vntol=1e-10
+.tran {per / ppc} {ciclos * per} {(tk - 300) * per} {per / ppc}
+.control
+run
+linearize
+wrdata @D@ v(b) v(e)
+.endc
+.end
+"""
+    m = corre(texto)
+    return m[:, 0], m[:, 1] - m[:, 3]
+
+
+def polo_pierce(ce: float, f_guess: float = 3300, tk: int = 7000, salto: int = 600,
+                **kw) -> tuple:
+    """(σ, f_env, residuo) tras la patada. Se descartan `salto` ciclos: la patada
+    excita también el modo real rápido (~1e4 1/s), que el ajuste no modela."""
+    t, v = pierce(ce, tk=tk, **kw)
+    per = 1 / F0_PIERCE
+    antes = t < (tk - 5) * per
+    f = frecuencia(t[antes], v[antes])
+    tras = t > (tk + salto) * per
+    e = envolvente(t[tras], v[tras], f)
+    s, fe, r = ajusta(np.arange(len(e))[::4] / f, e[::4], f_guess)
+    return s, fe, r

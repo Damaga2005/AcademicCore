@@ -72,6 +72,10 @@ def test_umbral_lineal_con_fuente_de_corriente():
           f"descriptiva {desc / ng - 1:+.3%}")
     assert abs(bal / ng - 1) < 1.5e-3
     assert desc / ng - 1 > 3e-3
+    # Floquet (CI9-50): 0,472597 µF (−0,003 %)
+    flq = float(_e("1e-3", "4.7e-7", "floquet").ce_critica)
+    print(f"Floquet {flq / ng - 1:+.4%}")
+    assert abs(flq / ng - 1) < 1e-3
     # tasa y frecuencia de la envolvente a 0,47 µF
     sb, fb = _par(_e("1e-3", "4.7e-7", "balance"))
     print(f"0,47 µF: ngspice σ {s_a:.4g} 1/s, {f_a:.5g} Hz; balance {sb:.4g} 1/s, {fb:.5g} Hz")
@@ -97,6 +101,10 @@ def test_umbral_lineal_con_re_y_coexistencia():
           f"balance {bal / ng - 1:+.3%}; descriptiva {desc / ng - 1:+.3%}")
     assert abs(bal / ng - 1) < 1.5e-3
     assert desc / ng - 1 > 4e-3
+    # Floquet (CI9-50): 0,600408 µF (−0,002 %)
+    flq = float(_e(i, "6e-7", "floquet", re="600").ce_critica)
+    print(f"Floquet {flq / ng - 1:+.4%}")
+    assert abs(flq / ng - 1) < 1e-3
     ce = 0.988 * desc
     assert ce < ng
     s_c, _f, r_c, _i = U.polo_colpitts(ce, 830, **kw)
