@@ -411,6 +411,105 @@ def calc_cv_dopaje(tabla, area: str, eps_r: str = "11.7"):
                 hipotesis=("unión abrupta unilateral", "dopaje uniforme"))
 
 
+registra(Calculadora(
+    "CI-CALC-cv-perfil", "dispositivos",
+    "C–V con ruido: perfil N(x) por regresión local con su incertidumbre",
+    (("tabla", "(V_R, C)"), ("A", "m2"), ("eps_r", "1"), ("ventana", "puntos")),
+    ("perfil", "N", "sigma_N", "W"),
+    "N(W) = 2/(q ε A² · d(1/C²)/dV_R) con W = εA/C; d(1/C²)/dV por recta local de m puntos",
+    "unión abrupta unilateral; ruido en C independiente entre puntos; m ≥ 4",
+    "pendiente de cada ventana por ecuaciones normales con Gauss exacto (Fraction)", "DE"))
+
+
+def calc_cv_perfil(tabla, area: str, eps_r: str = "11.7", ventana: int = 7):
+    """Perfil ``N(W)`` de una tabla C–V con ruido, con ``σ_N`` de cada punto.
+
+    Cada ventana de ``m`` puntos contiguos (en orden de ``V_R``) ajusta la
+    recta ``1/C² = a + b·V_R``; ``N = 2/(q ε A² b)`` y, con el error típico de
+    la pendiente ``s_b = √(SSR/(m−2)/S_xx)``, ``σ_N = N·s_b/b`` (primer
+    orden). ``W = εA/C`` con la ``C`` de la recta en el centro de la ventana.
+    """
+    calc = CALC["CI-CALC-cv-perfil"]
+    A = _leer(area, "area", "A")
+    er = _num(eps_r, "ε_r")
+    if A <= 0 or er <= 0:
+        raise EntradaInvalida("A > 0 y ε_r > 0")
+    try:
+        m = int(ventana)
+    except (TypeError, ValueError) as exc:
+        raise EntradaInvalida("la ventana es un número entero de puntos") from exc
+    if m < 4:
+        raise EntradaInvalida("la ventana necesita al menos 4 puntos (la incertidumbre usa m − 2)")
+    if len(tabla) < m:
+        raise EntradaInvalida(f"hacen falta al menos {m} puntos para una ventana")
+    pts = []
+    for fila in tabla:
+        if len(fila) != 2:
+            raise EntradaInvalida("cada fila es (V_R, C)")
+        v, c = _q(fila[0], "V", "V_R"), _q(fila[1], "F", "C")
+        if c <= 0:
+            raise EntradaInvalida("la capacidad debe ser > 0")
+        pts.append((v, c))
+    pts.sort(key=lambda p: p[0])
+    if len({v for v, _ in pts}) != len(pts):
+        raise EntradaInvalida("hay tensiones repetidas")
+    eps = er * EPS0
+    tr = Traza()
+    perfil = []
+    with con_precision():
+        for i in range(len(pts) - m + 1):
+            trozo = pts[i:i + m]
+            xs = [v for v, _ in trozo]
+            ys = [1 / (c * c) for _, c in trozo]
+            mx = sum(xs) / m
+            my = sum(ys) / m
+            sxx = sum((x - mx) ** 2 for x in xs)
+            sxy = sum((x - mx) * (y - my) for x, y in zip(xs, ys))
+            b = sxy / sxx
+            a = my - b * mx
+            ssr = sum((y - a - b * x) ** 2 for x, y in zip(xs, ys))
+            s_b = (ssr / (m - 2) / sxx).sqrt()
+            if b <= 0:
+                perfil.append({"V_R": mx, "W": None, "N": None, "sigma_N": None,
+                               "motivo": "pendiente no positiva: el ruido domina la ventana"})
+                continue
+            n_dop = 2 / (Q_C * eps * A * A * b)
+            c_centro = 1 / (a + b * mx).sqrt()
+            perfil.append({"V_R": mx, "W": eps * A / c_centro, "N": n_dop,
+                           "sigma_N": n_dop * s_b / b, "pendiente": b, "s_b": s_b})
+        tr.anade("ventanas", f"recta local de {m} puntos de 1/C² frente a V_R",
+                 despues=f"{len(perfil)} puntos del perfil",
+                 motivo="la derivada local de 1/C² da N en el borde de la zona de carga")
+        tr.anade("incertidumbre", "σ_N = N·s_b/b; s_b = √(SSR/(m−2)/S_xx)",
+                 despues="por punto en «sigma_N»",
+                 motivo="el error típico de la pendiente propagado a primer orden")
+    # Segundo camino: cada pendiente por las ecuaciones normales en Fraction.
+    with con_precision():
+        ok = True
+        for i, punto in enumerate(perfil):
+            if punto["N"] is None:
+                continue
+            trozo = pts[i:i + m]
+            fx = [Fraction(v) for v, _ in trozo]
+            fy = [1 / Fraction(c) ** 2 for _, c in trozo]
+            sx, sxx2 = sum(fx), sum(x * x for x in fx)
+            sy, sxy2 = sum(fy), sum(x * y for x, y in zip(fx, fy))
+            _a2, b2 = gauss([[Fraction(m), sx], [sx, sxx2]], [sy, sxy2])
+            b2d = Decimal(b2.numerator) / Decimal(b2.denominator)
+            ok = ok and abs(b2d / punto["pendiente"] - 1) <= Decimal("1e-30")
+        ok = ok and any(p["N"] is not None for p in perfil)
+    det = ("las ecuaciones normales exactas dan las mismas pendientes" if ok else "DIFIERE")
+    validos = [p for p in perfil if p["N"] is not None]
+    return _res(calc, "N(W) = 2/(q ε A² · d(1/C²)/dV_R)",
+                {"perfil": tuple(perfil),
+                 "N": tuple(p["N"] for p in validos),
+                 "sigma_N": tuple(p["sigma_N"] for p in validos),
+                 "W": tuple(p["W"] for p in validos), "ventana": m},
+                f"{len(pts)} puntos, A={area}, eps_r={eps_r}, ventana={m}", tr, ok, det, "m⁻³",
+                hipotesis=("unión abrupta unilateral", "ruido independiente entre puntos",
+                           "incertidumbre a primer orden"))
+
+
 # ---------------------------------------------------------------------------
 # CI-DEV-11: dependencia del diodo con la temperatura
 # ---------------------------------------------------------------------------
@@ -642,4 +741,5 @@ def calc_ruptura(na: str, nd: str, t: str = "300 K", n_miller: str = "3", tensio
 
 
 __all__ = ["calc_ruptura", "calc_arrastre_difusion", "calc_hall", "calc_difusion_minoritarios", "calc_cv_dopaje",
+           "calc_cv_perfil",
            "calc_diodo_temperatura", "calc_estabilidad_termica"]

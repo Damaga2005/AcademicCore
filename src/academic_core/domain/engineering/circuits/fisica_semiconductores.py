@@ -36,6 +36,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from decimal import Decimal
+from fractions import Fraction
 from math import gcd
 
 from academic_core.domain.engineering.circuits.calc_dispositivos import (
@@ -53,7 +54,8 @@ from academic_core.domain.engineering.circuits.semiconductores import (
 from academic_core.domain.engineering.math.trig import decimal_sqrt
 
 __all__ = [
-    "MATERIALES", "Material", "calc_portadores", "calc_cristal",
+    "MATERIALES", "Material", "calc_portadores", "calc_portadores_fd",
+    "fermi_dirac_medio", "calc_cristal",
     "calc_union_perfil", "calc_corriente_inversa", "DiagramaBandas",
     "diagrama_bandas", "svg_bandas",
 ]
@@ -241,6 +243,253 @@ def calc_portadores(material: str = "Si", t: str = "300 K", nd: str = "0 cm-3",
 
 
 # ---------------------------------------------------------------------------
+# Estadística de Fermi-Dirac: F_{1/2}(η) y la neutralidad degenerada
+# ---------------------------------------------------------------------------
+
+registra(Calculadora(
+    "CI-CALC-portadores-fd", "dispositivos",
+    "Portadores con Fermi-Dirac (degenerado) en Si, Ge, GaAs",
+    (("material", "Si|Ge|GaAs"), ("T", "K"), ("Nd", "cm-3|m-3"), ("Na", "cm-3|m-3")),
+    ("n", "p", "EC_EF", "EF_EV", "EC_EF_boltzmann", "error_boltzmann_eV"),
+    "n = N_c·F_{1/2}((E_F − E_C)/kT); p = N_v·F_{1/2}((E_V − E_F)/kT); p + Nd = n + Na",
+    "ionización total; bandas parabólicas (N_c, N_v de la tabla con (T/300)^{3/2})",
+    "F_{1/2} por dos cuadraturas (doble exponencial o serie, y Gauss-Legendre graduado)",
+    "DE"))
+
+def _dos_sobre_raiz_pi() -> Decimal:
+    from academic_core.domain.engineering.math.trig import decimal_pi
+    return 2 / decimal_sqrt(decimal_pi())
+
+
+def _fd_partes(eta: Decimal):
+    """Integrandos lisos de `F_{1/2}` (sin el escalón de Fermi).
+
+    Con `1/(1+e^{x−η}) = 1 − 1/(1+e^{η−x})` en `[0, η]` (η > 0):
+    `∫√x/(1+e^{x−η}) = ⅔η^{3/2} − ∫_0^{√η} 2v²/(1+e^{η−v²}) dv
+    + ∫_0^∞ √(η+u)/(1+e^u) du` (`x = η − v²` y `x = η + u`). Para η ≤ 0,
+    `∫_0^∞ 2t²/(1+e^{t²−η}) dt` (`x = t²`). Todos son lisos y decaen como
+    exponenciales.
+    """
+    def cola(u):
+        return decimal_sqrt(eta + u) / (_UNO + u.exp()) if u < 600 else _CERO
+
+    def cabeza(v):
+        e = eta - v * v
+        return 2 * v * v / (_UNO + e.exp())
+
+    def entero(t):
+        e = t * t - eta
+        return 2 * t * t / (_UNO + e.exp()) if e < 600 else _CERO
+    return cola, cabeza, entero
+
+
+def _gl_graduado(f, a: Decimal, b: Decimal, escala: Decimal) -> Decimal:
+    """Gauss-Legendre compuesto con tramos que doblan su ancho desde `a`.
+
+    El primer tramo mide `escala` (la anchura de la zona difícil junto a
+    `a`); cada tramo se parte en 24 paneles de 5 puntos.
+    """
+    from academic_core.domain.engineering.circuits.semiconductores import _gauss5
+    total, x, ancho = _CERO, a, escala
+    while x < b:
+        y = min(x + ancho, b)
+        total += _gauss5(f, x, y, 24)
+        x, ancho = y, ancho * 2
+    return total
+
+
+def _fd_gauss(eta: Decimal) -> Decimal:
+    """`F_{1/2}(η)` (normalización de Blakemore) con Gauss-Legendre graduado."""
+    cola, cabeza, entero = _fd_partes(eta)
+    if eta > 0:
+        r = decimal_sqrt(eta)
+        # Cabeza en y = √η − v: el integrando cae con escala 1/(2√η) desde y = 0.
+        def cabeza_y(y):
+            return cabeza(r - y)
+        # Cola en u = w²: √(η + w²) cambia con escala √η cerca de w = 0.
+        def cola_w(w):
+            return 2 * w * cola(w * w)
+        total = (Decimal(2) / 3 * eta * r
+                 - _gl_graduado(cabeza_y, _CERO, r, _UNO / (8 * r + 8))
+                 + _gl_graduado(cola_w, _CERO, decimal_sqrt(Decimal(140)),
+                                min(r, _UNO) / 8))
+    else:
+        total = _gl_graduado(entero, _CERO, decimal_sqrt(Decimal(140)), Decimal("0.125"))
+    return _dos_sobre_raiz_pi() * total
+
+
+def _de_finito(f, b: Decimal) -> Decimal:
+    """tanh-sinh en `[0, b]`."""
+    from academic_core.domain.engineering.math.trig import decimal_pi
+    mitad_pi = decimal_pi() / 2
+    h = Decimal(1) / Decimal(32)
+    total = _CERO
+    for k in range(-160, 161):
+        tau = Decimal(k) * h
+        et, emt = tau.exp(), (-tau).exp()
+        sh, ch = (et - emt) / 2, (et + emt) / 2
+        a = mitad_pi * sh
+        ea, ema = a.exp(), (-a).exp()
+        th = (ea - ema) / (ea + ema)
+        peso = mitad_pi * ch / (((ea + ema) / 2) ** 2)
+        x = b * (_UNO + th) / 2
+        if x <= 0 or x >= b:
+            continue
+        total += f(x) * peso
+    return total * h * b / 2
+
+
+def _de_infinito(f) -> Decimal:
+    """exp-sinh en `[0, ∞)`: `x = exp(π/2·sinh τ)`."""
+    from academic_core.domain.engineering.math.trig import decimal_pi
+    mitad_pi = decimal_pi() / 2
+    h = Decimal(1) / Decimal(32)
+    total = _CERO
+    for k in range(-200, 120):
+        tau = Decimal(k) * h
+        et, emt = tau.exp(), (-tau).exp()
+        arg = mitad_pi * (et - emt) / 2
+        if arg < -300:
+            continue
+        x = arg.exp()
+        if x > 700:
+            break
+        total += f(x) * mitad_pi * (et + emt) / 2 * x
+    return total * h
+
+
+def _fd_doble_exponencial(eta: Decimal) -> Decimal:
+    """`F_{1/2}(η)` con cuadraturas doble exponencial (tanh-sinh y exp-sinh)."""
+    cola, cabeza, entero = _fd_partes(eta)
+    if eta > 0:
+        total = (Decimal(2) / 3 * eta * decimal_sqrt(eta)
+                 - _de_finito(cabeza, decimal_sqrt(eta)) + _de_infinito(cola))
+    else:
+        total = _de_infinito(lambda x: decimal_sqrt(x) / 2 / (_UNO + (x - eta).exp())
+                             if x - eta < 600 else _CERO) * 2
+    return _dos_sobre_raiz_pi() * total
+
+
+def _fd_serie(eta: Decimal) -> Decimal:
+    """Serie `Σ (−1)^{k+1} e^{kη}/k^{3/2}` (solo η ≤ −1)."""
+    z = eta.exp()
+    total, potencia, k = _CERO, _UNO, 0
+    while True:
+        k += 1
+        potencia *= z
+        termino = potencia / (Decimal(k) * decimal_sqrt(Decimal(k)))
+        total += termino if k % 2 else -termino
+        if termino <= Decimal("1e-60") * abs(total):
+            return total
+
+
+def fermi_dirac_medio(eta) -> tuple:
+    """``(F_{1/2}(η), segundo camino)``.
+
+    Principal: la serie (η ≤ −1) o la doble exponencial; segundo: Gauss-
+    Legendre graduado (≈ 1e-19 relativo).
+    """
+    with con_precision():
+        e = Decimal(str(eta)) if not isinstance(eta, Decimal) else eta
+        if not e.is_finite() or abs(e) > 200:
+            raise EntradaInvalida("η fuera de [−200, 200]")
+        principal = _fd_serie(e) if e <= -1 else _fd_doble_exponencial(e)
+        return principal, _fd_gauss(e)
+
+
+def calc_portadores_fd(material: str = "GaAs", t: str = "300 K", nd: str = "0 cm-3",
+                       na: str = "0 cm-3", tabla: dict | None = None):
+    """``n``, ``p`` y ``E_F`` con Fermi-Dirac; el error de Boltzmann."""
+    calc = CALC["CI-CALC-portadores-fd"]
+    mat = _material(material, tabla)
+    T = _temperatura(t, "T")
+    ND, NA = _leer(nd, "concentracion", "Nd"), _leer(na, "concentracion", "Na")
+    if ND < 0 or NA < 0:
+        raise EntradaInvalida("Nd y Na no pueden ser negativas")
+    tr = Traza()
+    with con_precision():
+        kt = K_B * T / Q_C
+        escala = (T / Decimal(300)) ** Decimal("1.5")
+        nc, nv = mat.nc * escala * _CM3, mat.nv * escala * _CM3
+        eg = mat.eg
+
+        def carga(ef, fd):
+            # E_V = 0, E_C = E_g. Positiva si sobran huecos y donadores.
+            n = nc * fd((ef - eg) / kt)
+            p = nv * fd((-ef) / kt)
+            return p + ND - n - NA, n, p
+
+        def biseccion(fd):
+            # Illinois (regula falsi con media del extremo estancado) sobre la
+            # carga, que decrece con E_F: converge en pocas decenas de pasos.
+            # Primero bisección hasta ~kT/1e6 (la carga cambia en decenas de
+            # órdenes de magnitud en la horquilla) y luego Illinois.
+            lo, hi = -10 * eg - 40 * kt, 11 * eg + 40 * kt
+            while hi - lo > kt * Decimal("1e-6"):
+                mid = (lo + hi) / 2
+                if carga(mid, fd)[0] > 0:
+                    lo = mid
+                else:
+                    hi = mid
+            flo, fhi = carga(lo, fd)[0], carga(hi, fd)[0]
+            lado = 0
+            for _ in range(300):
+                mid = hi - fhi * (hi - lo) / (fhi - flo)
+                fm = carga(mid, fd)[0]
+                if fm == 0 or hi - lo <= Decimal("1e-40"):
+                    return mid
+                if (fm > 0) == (flo > 0):
+                    lo, flo = mid, fm
+                    if lado == -1:
+                        fhi /= 2
+                    lado = -1
+                else:
+                    hi, fhi = mid, fm
+                    if lado == 1:
+                        flo /= 2
+                    lado = 1
+                if abs(fm) <= Decimal("1e-40") * max(nc, nv, ND, NA):
+                    return mid
+            raise EntradaInvalida("la neutralidad no converge")
+
+        def f1(x):
+            return _fd_serie(x) if x <= -1 else _fd_doble_exponencial(x)
+        ef = biseccion(f1)
+        _q0, n, p = carga(ef, f1)
+        # Boltzmann con las mismas N_c, N_v: la referencia que se corrige.
+        ef_b = biseccion(lambda x: x.exp())
+        _q1, n_b, p_b = carga(ef_b, lambda x: x.exp())
+        ec_ef = eg - ef
+        ef_ev = ef
+        # Con ionización total n y p los fija la neutralidad: lo que Boltzmann
+        # yerra es la posición del nivel de Fermi.
+        error_b = (eg - ef_b) - (eg - ef)
+        degenerado = ec_ef < 3 * kt or ef_ev < 3 * kt
+        tr.anade("fd", "F_{1/2}(η) = (2/√π)∫√x/(1+e^{x−η})dx",
+                 despues=f"E_C − E_F = {ec_ef} eV, n = {n / _CM3} cm⁻³, p = {p / _CM3} cm⁻³",
+                 motivo="Fermi-Dirac: sin la aproximación de Boltzmann, válida también degenerado")
+        tr.anade("boltzmann", "E_F con exp(η)",
+                 despues=f"E_C − E_F (Boltzmann) = {eg - ef_b} eV; error {error_b} eV",
+                 motivo="lo que daría Boltzmann con la misma neutralidad")
+    # Segundo camino: la neutralidad en el E_F hallado, con la otra cuadratura.
+    with con_precision():
+        residuo, n2, p2 = carga(ef, _fd_gauss)
+        escala_q = max(n, p, ND, NA)
+        ok = (abs(residuo) <= Decimal("1e-15") * escala_q
+              and _cerca(n2, n, Decimal("1e-17")) and _cerca(p2, p, Decimal("1e-17")))
+    det = ("la otra cuadratura de F_{1/2} cumple la neutralidad en el mismo E_F" if ok
+           else "DIFIERE")
+    return _res(calc, "p + Nd = n + Na con Fermi-Dirac",
+                {"n": n, "p": p, "n_cm3": n / _CM3, "p_cm3": p / _CM3, "EF_EV": ef_ev,
+                 "EC_EF": ec_ef, "EC_EF_boltzmann": eg - ef_b,
+                 "n_boltzmann": n_b, "p_boltzmann": p_b,
+                 "error_boltzmann_eV": error_b, "degenerado": degenerado, "kT": kt,
+                 "material": mat.nombre},
+                f"{mat.nombre}, T={t}, Nd={nd}, Na={na}", tr, ok, det, "m⁻³ / eV",
+                hipotesis=("ionización total", "bandas parabólicas", "equilibrio"))
+
+
+# ---------------------------------------------------------------------------
 # §9.1: estructura cristalina (índices de Miller y densidades)
 # ---------------------------------------------------------------------------
 
@@ -249,7 +498,7 @@ registra(Calculadora(
     (("red", "sc|bcc|fcc|diamante"), ("h", "1"), ("k", "1"), ("l", "1"), ("a", "length")),
     ("d_hkl", "densidad_superficial", "densidad_volumen", "atomos_celda"),
     "d = a/√(h²+k²+l²); σ = n·d_real (d_real = d/2 si la red centrada lo exige)",
-    "red cúbica ideal; en el diamante, una sola capa atómica del plano",
+    "red cúbica ideal; en el diamante, los átomos del plano de la familia que pasa por el origen",
     "conteo de los nudos de la red dentro de una losa alrededor del plano", "DE"))
 
 #: Base de cada red en coordenadas de la celda cúbica.
@@ -291,6 +540,25 @@ def _diamante(familia: tuple) -> Decimal | None:
     if familia == (1, 1, 1):
         return Decimal(4) / decimal_sqrt(Decimal(3))
     return None
+
+
+def _diamante_general(h: int, k: int, l: int) -> Decimal:
+    """Átomos por a² en el plano de la familia (hkl) que pasa por el origen.
+
+    El diamante es la fcc más la misma fcc desplazada (¼, ¼, ¼). La subred
+    fcc da `σ_fcc·a² = 4·d_fcc/a` (densidad de volumen 4/a³ por el espaciado
+    real entre sus planos). Los planos de la fcc toman los valores de
+    `h·x + k·y + l·z` en pasos de 1 (índices todos impares) o de ½ (paridad
+    mezclada); la otra subred cae en `(h + k + l)/4` más esos pasos, así que
+    está en el plano del origen exactamente cuando `(h + k + l)/4` es un
+    múltiplo del paso: entonces la densidad se duplica.
+    """
+    n2 = Decimal(h * h + k * k + l * l)
+    d_fcc = _espaciado_real("fcc", abs(h), abs(k), abs(l)) / decimal_sqrt(n2)
+    paso = 1 if all(x % 2 for x in (h, k, l)) else Fraction(1, 2)
+    desplazamiento = Fraction(h + k + l, 4)
+    coplanar = (desplazamiento / paso).denominator == 1
+    return 4 * d_fcc * (2 if coplanar else 1)
 
 
 def _cuenta_en_plano(red: str, h: int, k: int, l: int, a: Decimal,
@@ -377,12 +645,7 @@ def calc_cristal(red: str = "diamante", h: int = 1, k: int = 0, l: int = 0,
         atomos = Decimal(len(_BASES[red]))
         n_vol = atomos / (A * A * A)
         if red == "diamante":
-            familia = tuple(sorted((abs(hh), abs(kk), abs(ll)), reverse=True))
-            por_a2 = _diamante(familia)
-            if por_a2 is None:
-                raise EntradaInvalida(
-                    "en el diamante solo se dan las familias {100}, {110} y {111}")
-            sigma = por_a2 / (A * A)
+            sigma = _diamante_general(hh, kk, ll) / (A * A)
         else:
             sigma = n_vol * d * _espaciado_real(red, abs(hh), abs(kk), abs(ll))
         tr.anade("miller", f"({hh}{kk}{ll}): d = a/√{n2}", despues=f"d = {d} m",

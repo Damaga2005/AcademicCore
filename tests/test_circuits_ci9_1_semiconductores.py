@@ -265,7 +265,8 @@ def test_cristal_alto_indice_contra_el_disco(red, hkl):
 
 
 def test_cristal_entradas_invalidas():
-    for args in [("hex", 1, 0, 0), ("sc", 0, 0, 0), ("sc", 2, 0, 0), ("diamante", 2, 1, 0)]:
+    # El diamante admite ya cualquier familia (ola 38); (200) sigue sin reducir.
+    for args in [("hex", 1, 0, 0), ("sc", 0, 0, 0), ("sc", 2, 0, 0), ("diamante", 2, 0, 0)]:
         with pytest.raises(EntradaInvalida):
             calc_cristal(*args)
     with pytest.raises(EntradaInvalida):
