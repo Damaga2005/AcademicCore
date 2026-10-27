@@ -122,4 +122,9 @@ Suite completa: ver §6.
 
 ## 6. Suite completa
 
-Pendiente al escribir este gate; el resultado se añade abajo.
+`QT_QPA_PLATFORM=offscreen python -m pytest -o addopts="" tests -q -n 4 -p no:cacheprovider`
+(Linux, Python 3.13, ngspice 42), sobre `5a1a0df`: **15315 passed, 3 failed,
+37 skipped, 1 xfailed** en 35 min 59 s. Los 3 fallos son los mismos del gate
+CI9-41 (`test_f7a_runtime.py` ×2, `test_f7b1_simulation.py` ×1): exigen
+literalmente ngspice 47 y el entorno tiene la 42; este cambio no toca esos
+ficheros. **No es CI** (no hay PR).
