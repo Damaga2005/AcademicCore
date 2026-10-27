@@ -1,5 +1,13 @@
 # Changelog
 
+## 2026-10-27 (3) - CI-9: lo que el gate CI9-42 dejó abierto
+
+- **µp(N) del Ge** (`dispositivos_ext.MOVILIDAD`): ley de Bradley (tesis Newcastle 2020, tabla 3.2; µ_máx 2100, µ_mín 100, α 0,55, N_ref 4·10¹⁷), modelo de Philips que a 300 K y para el mayoritario se reduce exactamente a Caughey–Thomas. Contrastada con su forma original en mpmath (1e-40); su µ de red queda un 10,5 % por encima de la deriva medida (1900), declarado. Se quita el modelo «cota» y su fallo cerrado.
+- **Cascadas de orden alto** (`MnaS.funciones_de_red`): la causa del suelo de ~1e-24 era `DecimalComplex`, que opera a 50 cifras fijas (la precisión ambiente no cuenta). Con varios radios, cada coeficiente se toma del que minimiza su cota de redondeo: 7,3e-25 → 2,2e-43 en Chebyshev II n = 11. Chebyshev II n = 11, 12 y elíptico n = 10 con el macromodelo completo, certificados frente a ngspice 47 (< 1e-6 por etapa). El contraste con el MNA sigue a 1e-25.
+- **Squegging** (`estabilidad_amplitud(..., r_emisor=)`): emisor por RE ∥ CE (divisor); forma cerrada del umbral sin CB con RE y condición de silla (RE ≲ 8·re: sin régimen estable). Oráculos: sympy, mpmath, ngspice 47 en tres puntos más con fuente, uno con RE y el caso silla.
+- `GATE-CIRCUITS-LAB-CI9-43.md`; matriz trazable regenerada (CI-DEV-04, CI-AN-41).
+- **No verificado**: squegging como criterio universal (un tanque, Hartley fuera; el desplazamiento del umbral por RE no se ha contrastado, solo la silla); µp(N) fuera de 300 K y frente a medidas a dopaje alto; el resto del barrido del CI9-41 tras el cambio de la DFT; suite completa y CI (no hay PR).
+
 ## 2026-10-27 (2) - CI-9: cierre de las limitaciones de las olas 37–41
 
 - **Cascadas de grado > 32** (`filtros_opamp._funcion_de_red`): el tope lo ponía `make_tf` al representar la función, no la búsqueda del máximo. Por encima de 32 se usa una N/D propia; el contraste con el MNA a 1e-25 y la guarda no cambian. 8 de 11 casos que declaraban quedan certificados (ngspice ≤ 6,2e-10); Chebyshev II n = 11, 12 y elíptico n = 10 con el macromodelo completo siguen declarando (la reconstrucción por DFT no pasa 1e-25; más precisión ambiente no lo arregla).

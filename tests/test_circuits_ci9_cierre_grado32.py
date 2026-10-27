@@ -64,9 +64,51 @@ def test_por_encima_de_32_rechaza_impropias_y_no_finitas():
         FO._funcion_de_red((Decimal(1),), (Decimal(0),) + den)
 
 
+def test_mezcla_de_radios_por_coeficiente():
+    from academic_core.domain.engineering.circuits.filtros import (
+        circuito_cascada,
+        disena_filtro,
+    )
+    from academic_core.domain.engineering.circuits.filtros_mna_s import MnaS
+    from academic_core.domain.engineering.circuits.filtros_topologias import OpAmpReal
+
+    modelo = OpAmpReal(Decimal("1e5"), Decimal("1e5"), Decimal("3e5"), Decimal("5000"),
+                       Decimal("300"))
+    filtro = disena_filtro("chebyshev2", "1000", "1", "4000", "40", n=4)
+    with con_precision():
+        mna = MnaS(circuito_cascada(filtro.etapas, modelo, fuentes=False, registro={},
+                                    bias=False))
+        salidas = ("s1", "out")
+        lo, hi = Decimal(2) * FO.decimal_pi() * 10, Decimal(2) * FO.decimal_pi() * 40960
+        # Un solo radio en tupla es lo mismo que el escalar.
+        assert mna.funciones_de_red(salidas, "V1", (hi,)) == mna.funciones_de_red(
+            salidas, "V1", hi)
+
+        def peor(crudas):
+            e = Decimal(0)
+            for f in (Decimal(10) * Decimal(2) ** k for k in range(13)):
+                s = FO._jw(f)
+                x = mna.resuelve(s, {"V1": Decimal(1)})
+                for sal in salidas:
+                    tf = FO._funcion_de_red(*crudas[sal])
+                    e = max(e, (tf.evaluate(s) - x[sal]).modulus()
+                            / max(x[sal].modulus(), Decimal(1)))
+            return e
+        solo_lo = peor(mna.funciones_de_red(salidas, "V1", lo))
+        mezcla = peor(mna.funciones_de_red(salidas, "V1", (lo, hi)))
+    # El radio pequeño fija mal los coeficientes altos; la mezcla toma esos
+    # del radio grande y queda por debajo de los dos.
+    assert mezcla < Decimal("1e-40") and mezcla < solo_lo
+
+
 @pytest.mark.external
 @pytest.mark.skipif(_NGSPICE is None, reason="ngspice no está instalado")
-def test_chebyshev2_orden_7_completo_contra_ngspice():
+@pytest.mark.parametrize("tipo, n", [("chebyshev2", 7), ("chebyshev2", 11),
+                                     ("chebyshev2", 12), ("eliptico", 10)])
+def test_cascada_de_grado_alto_completo_contra_ngspice(tipo, n):
+    # n = 11, 12 y el elíptico de 10 declaraban: un solo radio de la DFT
+    # dejaba la función de red a ~1e-24 del MNA (50 cifras fijas de
+    # DecimalComplex); la mezcla de radios por coeficiente la deja a ~1e-43.
     sys.path.insert(0, str(Path(__file__).parent))
     from test_circuits_ci9_ola41_filtros_real import _REJILLA, _pico_ngspice, _spice
 
@@ -80,7 +122,8 @@ def test_chebyshev2_orden_7_completo_contra_ngspice():
 
     modelo = OpAmpReal(Decimal("1e5"), Decimal("1e5"), Decimal("3e5"), Decimal("5000"),
                        Decimal("300"))
-    filtro = disena_filtro("chebyshev2", "1000", "1", "4000", "40", n=7)
+    filtro = disena_filtro(tipo, "1000", "1", "4000", "40", n=n)
+    assert len(filtro.etapas) == (n + 1) // 2
     with con_precision():
         r = FO.analiza_opamps(filtro.etapas, circuito_etapa, _REJILLA, ajuste=Decimal(1),
                               vin_pico=Decimal(1), vos=None, ib=None, en=None,

@@ -681,14 +681,17 @@ def _hurwitz(coef: list) -> bool | None:
 
 def estabilidad_amplitud(osc: Oscilador, r, i_polarizacion, ce, *, cb=None,
                          r_base=None, beta=None, ro=None, cpi=None, cmu=None,
-                         temperatura="300.15",
+                         r_emisor=None, temperatura="300.15",
                          barrido_ce=("1e-12", "1e-3")) -> EstabilidadAmplitud:
     """Criterio de estabilidad de la amplitud («squegging») del Colpitts real.
 
     Montaje (el del contraste con ngspice): colector a `VCC` por `R` con `C1`
     a masa, `L` del colector a la base a través de `CB`, `C2` y `RB` de la
     base a masa, emisor con fuente `I_pol` y `CE` a masa. Sin `cb`, la base
-    está a tensión continua fija (polarización rígida aparte).
+    está a tensión continua fija (polarización rígida aparte). Con
+    `r_emisor`, el emisor va a una tensión fija por `RE ∥ CE` en vez de la
+    fuente (polarización por divisor: `RB` es su Thévenin) e `I_pol` es la
+    corriente media de colector en régimen.
 
     Promediado (envolvente lenta frente a la portadora), linealizado en el
     régimen de `amplitud_estabilizada`. Estados: la tensión de banda base del
@@ -698,7 +701,8 @@ def estabilidad_amplitud(osc: Oscilador, r, i_polarizacion, ce, *, cb=None,
     * corriente media de colector `I = Is·e^{(vb − ve)/VT}·I0(x)`:
       `δI = I·(I1/I0)·δx + (I/VT)·(δvb − δve)`;
     * `(C1 + CB)·vc' − CB·vb' = −vc/R − δI`;
-      `(C2 + CB)·vb' − CB·vc' = −vb/RB − δI/β`; `CE·ve' = δI/α`;
+      `(C2 + CB)·vb' − CB·vc' = −vb/RB − δI/β`; `CE·ve' = δI/α − ve/RE`
+      (sin el último término con la fuente);
     * `δx' = σ'·x·δG`, con `G = (I/VT)·g(x)`, `g = 2I1/(xI0)` y `σ' = dRe(p)/dG`
       del par dominante de la red lineal (diferencias centradas de los polos).
 
@@ -706,8 +710,10 @@ def estabilidad_amplitud(osc: Oscilador, r, i_polarizacion, ce, *, cb=None,
     (la envolvente crece u oscila alrededor del régimen). La decisión es de
     Routh-Hurwitz sobre el polinomio característico (Faddeev-LeVerrier); el
     segundo camino son sus raíces (Durand-Kerner). Sin `cb` el sistema es de
-    dos estados y además hay forma cerrada:
-    `CE_crít = 1/(α·σ'·x·(g·I1/I0 + g'))`.
+    dos estados y además hay forma cerrada (traza y determinante de 2×2):
+    `CE_crít = (1/α + re/RE)/(σ'·x·(g·I1/I0 + g'))`, `re = VT/I`, sin el
+    término `re/RE` con la fuente; con `RE` el determinante es positivo solo
+    si `−g'/α > re·(g·I1/I0 + g')/RE` (si no, inestable con cualquier `CE`).
 
     Supuestos que se comprueban (si alguno falla, `estable = None`): los de
     `amplitud_estabilizada` (primer armónico, arranque); emisor a masa de
@@ -725,6 +731,7 @@ def estabilidad_amplitud(osc: Oscilador, r, i_polarizacion, ce, *, cb=None,
         ie = _positivo(i_polarizacion, "I")
         ced = _positivo(ce, "CE")
         cbd = None if cb in (None, "") else _positivo(cb, "CB")
+        red = None if r_emisor in (None, "") else _positivo(r_emisor, "RE")
         vt = tension_termica(temperatura)
         bd = None if beta in (None, "") else _positivo(beta, "β")
         rbd = None if r_base in (None, "") else _positivo(r_base, "R base")
@@ -767,6 +774,8 @@ def estabilidad_amplitud(osc: Oscilador, r, i_polarizacion, ce, *, cb=None,
             if cbd is None:
                 d_i = [-db, da]                         # δI sobre (ve, x)
                 fila_e = [c / (alfa * c_e) for c in d_i]
+                if red is not None:
+                    fila_e[0] -= _UNO / (red * c_e)
                 fila_x = [kx * g / vt * c for c in d_i]
                 fila_x[1] += kx * ie / vt * dg
                 return [fila_e, fila_x]
@@ -781,6 +790,8 @@ def estabilidad_amplitud(osc: Oscilador, r, i_polarizacion, ce, *, cb=None,
             f_c = [(m22 * p - m12 * q) / det_m for p, q in zip(fc, fb)]
             f_b = [(-m12 * p + m11 * q) / det_m for p, q in zip(fc, fb)]
             fila_e = [c / (alfa * c_e) for c in d_i]
+            if red is not None:
+                fila_e[2] -= _UNO / (red * c_e)
             fila_x = [kx * g / vt * c for c in d_i]
             fila_x[3] += kx * ie / vt * dg
             return [f_c, f_b, fila_e, fila_x]
@@ -842,6 +853,10 @@ def estabilidad_amplitud(osc: Oscilador, r, i_polarizacion, ce, *, cb=None,
             k_cerrado = g * i1 / i0 + dg
             umbral = alfa * sp * x * k_cerrado
             cerrado = _UNO / umbral if umbral > 0 else None
+            if red is not None and cerrado is not None:
+                # det > 0 hace falta para que haya un umbral en CE.
+                det_ok = -dg / alfa > re * k_cerrado / red
+                cerrado = cerrado * (_UNO + alfa * re / red) if det_ok else None
             verificacion.append((
                 "sin CB, el umbral de la bisección es el de la forma cerrada",
                 (cerrado is None and ce_crit is None) or (
@@ -854,7 +869,8 @@ def estabilidad_amplitud(osc: Oscilador, r, i_polarizacion, ce, *, cb=None,
             "envolvente promediada: δx' = σ'·x·δG, σ del par dominante lineal",
             "banda base con L en corto; CB, C1, C2, RB, R y CE como en el montaje",
             "I es la corriente media de colector del régimen; I_E = I/α",
-        )
+        ) + (() if red is None else (
+            "emisor por RE ∥ CE a tensión fija (sin fuente de corriente)",))
         pasos = (
             ("SOLVE", "sistema promediado", "M·y' = A·y, y = (vc, vb, ve, x)",
              "det(sI − N) = " + " + ".join(f"{c}·s^{k}" for k, c in enumerate(coef)),

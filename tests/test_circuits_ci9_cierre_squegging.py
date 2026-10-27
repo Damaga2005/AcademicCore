@@ -43,6 +43,10 @@ L, C1, C2, RC = "10e-6", "1e-9", "4e-9", "1000"
 CASOS = [("3e-4", "100e-9", "1e-6", "1e7", "1e5"),
          ("1e-3", "1e-7", "100e-9", "1000", "1e5"),
          ("1e-3", "1e-5", "100e-9", "1000", "1e5")]
+# Polarización por divisor: emisor por RE ∥ CE (RB es el Thévenin del divisor).
+CASOS_RE = [("1e-3", "1e-7", "100e-9", "1000", "1e5", "1000"),
+            ("1e-3", "1e-5", "100e-9", "1000", "1e5", "100"),
+            ("3e-4", "100e-9", "1e-6", "1e5", "1e5", "4700")]
 
 
 def _osc():
@@ -50,13 +54,13 @@ def _osc():
         return disena_colpitts(L, C1, C2)
 
 
-def _dominio(i, ce, cb, rb, beta):
+def _dominio(i, ce, cb, rb, beta, re=None):
     with con_precision():
         return R.estabilidad_amplitud(_osc(), RC, i, ce, cb=cb, r_base=rb, beta=beta,
-                                      temperatura=_T)
+                                      r_emisor=re, temperatura=_T)
 
 
-def _oraculo(i, ce, cb, rb, beta):
+def _oraculo(i, ce, cb, rb, beta, re=None):
     """Coeficientes ascendentes de det(sI − N) y la decisión, desde cero."""
     mpmath.mp.dps = 60
     s, G = sympy.symbols("s G")
@@ -88,7 +92,8 @@ def _oraculo(i, ce, cb, rb, beta):
     num = lambda v: sympy.Float(str(v), 60)  # noqa: E731
     dI = num(ie * i1 / i0) * dx + num(ie / kb) * (vb - ve)
     # M·y' = A·y con y = (vc, vb, ve, dx), escrito ecuación a ecuación.
-    rhs = [-vc / r - dI, -vb / rb_ - dI / b_, dI / alfa,
+    fuga = 0 if re is None else ve / sympy.Rational(re)
+    rhs = [-vc / r - dI, -vb / rb_ - dI / b_, dI / alfa - fuga,
            num(sp) * num(x) * (num(g / kb) * dI + num(ie / kb * dg) * dx)]
     y = [vc, vb, ve, dx]
     A = sympy.Matrix([[sympy.diff(f, v) for v in y] for f in rhs])
@@ -100,7 +105,7 @@ def _oraculo(i, ce, cb, rb, beta):
     return coef, all(sympy.re(z) < 0 for z in raices), sp, x
 
 
-@pytest.mark.parametrize("caso", CASOS)
+@pytest.mark.parametrize("caso", CASOS + CASOS_RE)
 def test_polinomio_caracteristico_contra_sympy(caso):
     e = _dominio(*caso)
     coef, estable, sp, x = _oraculo(*caso)
@@ -123,6 +128,41 @@ def test_el_umbral_sin_cb_es_la_forma_cerrada():
     dg = mpmath.diff(lambda z: 2 * mpmath.besseli(1, z) / (z * mpmath.besseli(0, z)), x)
     cerrada = 1 / (mpmath.mpf(str(e.sigma_prima)) * x * (2 * i1 / (x * i0) * i1 / i0 + dg))
     assert abs(float(e.ce_critica) / float(cerrada) - 1) < 1e-20
+
+
+def test_re_comparable_a_re_no_tiene_umbral():
+    # RE = 1 kΩ con re = VT/I ≈ 517 Ω: det(N) < 0 (silla), inestable con
+    # cualquier CE; la forma cerrada y la bisección coinciden en «sin umbral».
+    with con_precision():
+        e = R.estabilidad_amplitud(_osc(), "10000", "5e-5", "3e-9", r_emisor="1000",
+                                   temperatura=_T)
+    fila = [v for v in e.verificacion if v[0].startswith("sin CB")][0]
+    assert fila[1], fila[2]
+    assert e.ce_critica is None and e.estable is not True
+    assert any(p.re > 0 and abs(p.im) <= Decimal("1e-20") * p.modulus() for p in e.polos)
+
+
+@pytest.mark.parametrize("re", ["10000", "100000"])
+def test_umbral_sin_cb_con_re_es_la_forma_cerrada(re):
+    with con_precision():
+        e = R.estabilidad_amplitud(_osc(), "10000", "5e-5", "3e-9", r_emisor=re,
+                                   temperatura=_T)
+    fila = [v for v in e.verificacion if v[0].startswith("sin CB")][0]
+    assert fila[1], fila[2]
+    # Traza de 2×2 en mpmath: CE_crít = (1 + re/RE)/(σ'·x·k) con α = 1.
+    mpmath.mp.dps = 50
+    x = mpmath.mpf(str(e.x))
+    i0, i1 = mpmath.besseli(0, x), mpmath.besseli(1, x)
+    dg = mpmath.diff(lambda z: 2 * mpmath.besseli(1, z) / (z * mpmath.besseli(0, z)), x)
+    k = 2 * i1 / (x * i0) * i1 / i0 + dg
+    r_e = mpmath.mpf("1.380649e-23") * mpmath.mpf(_T) / mpmath.mpf("1.602176634e-19") / mpmath.mpf("5e-5")
+    assert -dg > r_e * k / mpmath.mpf(re)                    # det > 0: hay umbral
+    cerrada = (1 + r_e / mpmath.mpf(re)) / (mpmath.mpf(str(e.sigma_prima)) * x * k)
+    assert abs(float(e.ce_critica) / float(cerrada) - 1) < 1e-20
+    # RE sube el umbral frente a la fuente de corriente.
+    with con_precision():
+        f = R.estabilidad_amplitud(_osc(), "10000", "5e-5", "3e-9", temperatura=_T)
+    assert e.ce_critica > f.ce_critica
 
 
 def test_con_la_base_fija_ce_grande_da_squegging():

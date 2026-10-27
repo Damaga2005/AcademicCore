@@ -5,8 +5,8 @@
   mpmath desde las constantes citadas; un punto de anclaje independiente (un
   trabajo que cita a Sotoodeh da ≈ 340 cm²/V·s para huecos de GaAs con
   2·10¹⁶ cm⁻³); la dispersión entre dos ajustes publicados de los electrones
-  de GaAs (Sotoodeh 2000 frente a Hilsum 1974) medida, no escondida; y el
-  fallo cerrado del Ge sin ley µ_p(N).
+  de GaAs (Sotoodeh 2000 frente a Hilsum 1974) medida, no escondida; y µ_p(N)
+  del Ge (Bradley 2020, forma de Philips) en la gate CI9-43.
 - **Fermi-Dirac**: `F_{1/2}(η) = −Li_{3/2}(−e^η)` (mpmath `polylog`) para los
   dos caminos del dominio, y la neutralidad degenerada resuelta con
   `mpmath.findroot` sobre el polylog.
@@ -87,22 +87,59 @@ def test_movilidad_ge_hilsum_transcrita(n):
     assert mu <= 3900
 
 
-def test_ge_sin_ley_de_huecos_falla_cerrado():
-    with pytest.raises(EntradaInvalida, match="no hay ley"):
-        dx.calc_resistencia_barra("1e16 cm-3", "p", "100 um", "10 um", "1 um",
+def _philips_ge_huecos(n):
+    # Bradley (tesis Newcastle 2020), ec. 3.52–3.55 y tabla 3.2, a 300 K, en
+    # su forma original: 1/µ = 1/µ_L + 1/µ_A, sin pasar por Caughey–Thomas.
+    mx, mn, a, nref = mp.mpf(2100), mp.mpf(100), mp.mpf("0.55"), mp.mpf("4e17")
+    if n == 0:
+        return mx
+    mu_n = mx ** 2 / (mx - mn)
+    mu_c = mx * mn / (mx - mn)
+    mu_a = mu_n * (nref / n) ** a + mu_c          # N_sc = N_sc,eff = n + p = N
+    return 1 / (1 / mx + 1 / mu_a)
+
+
+@pytest.mark.parametrize("n", ["0", "1e13", "1e15", "4e17", "1e19", "1e21"])
+def test_movilidad_ge_huecos_philips_transcrita(n):
+    mp.mp.dps = 50
+    mu, modelo, fuente = dx.movilidad("Ge", "p", n)
+    assert modelo == "ct" and "Bradley" in fuente
+    assert abs(mu / _d(_philips_ge_huecos(mp.mpf(n))) - 1) < Decimal("1e-40")
+    assert 100 < mu <= 2100
+
+
+def test_ge_huecos_frente_a_la_deriva_medida():
+    # Límite de red de la ley (2100) frente a la deriva de Prince 1953 que
+    # cita Ioffe (1900 ± 50): un 10,5 % por encima; es la dispersión del
+    # ajuste, que se declara, no se corrige.
+    mu0 = dx.movilidad("Ge", "p", "0")[0]
+    assert Decimal("1.09") < mu0 / 1900 < Decimal("1.11")
+
+
+def test_barra_ge_p_contra_la_formula():
+    mp.mp.dps = 50
+    r = dx.calc_resistencia_barra("1e16 cm-3", "p", "100 um", "10 um", "1 um",
                                   material="Ge")
-    # n con 1e16: el minoritario (huecos, µ solo acotada) aporta 3e-6 de σ,
-    # más que el umbral de 1e-6: no se sella.
+    assert r.sello.ok, r.sello.detalle
+    p = mp.mpf("1e16") * 1e6
+    ni = mp.mpf(str(fs.MATERIALES["Ge"].ni)) * 1e6
+    p = p / 2 + mp.sqrt(p * p / 4 + ni * ni)
+    n = ni * ni / p
+    mu_p = _philips_ge_huecos(mp.mpf("1e16")) * mp.mpf("1e-4")
+    mu_e = 3900 / mp.sqrt(1 + mp.mpf("1e16") / mp.mpf("1e17")) * mp.mpf("1e-4")
+    rho = 1 / (mp.mpf("1.602176634e-19") * (p * mu_p + n * mu_e))
+    ref = rho * mp.mpf("100e-6") / (mp.mpf("10e-6") * mp.mpf("1e-6"))
+    assert abs(r.valor["R"] / _d(ref) - 1) < Decimal("1e-15")
+    assert any("Hilsum" in a for a in r.valor["avisos"])     # fuentes mezcladas
+
+
+def test_barra_ge_n_ya_no_depende_de_la_cota():
+    # Antes, con 1e16 y µ_p solo acotada, no se sellaba.
     r = dx.calc_resistencia_barra("1e16 cm-3", "n", "100 um", "10 um", "1 um",
-                                  material="Ge")
-    assert not r.sello.ok
-    # Con 1e18 el minoritario es despreciable y la barra se sella; el
-    # intervalo de R con µ_p entre 0 y su cota contiene el valor.
-    r = dx.calc_resistencia_barra("1e18 cm-3", "n", "100 um", "10 um", "1 um",
                                   material="Ge")
     assert r.sello.ok, r.sello.detalle
     lo, hi = r.valor["R_intervalo"]
-    assert lo <= r.valor["R"] <= hi and (hi - lo) / hi < Decimal("1e-6")
+    assert lo <= r.valor["R"] <= hi
 
 
 def test_barra_gaas_contra_la_formula():

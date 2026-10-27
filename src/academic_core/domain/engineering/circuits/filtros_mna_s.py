@@ -287,7 +287,7 @@ class MnaS:
         return tuple(num), tuple(den)
 
     def funciones_de_red(self, salidas: tuple, fuente: str = "V1",
-                         escala: Decimal | None = None) -> dict:
+                         escala: Decimal | tuple | None = None) -> dict:
         """`{salida: (num, den)}` de `V(salida)/V(fuente)` para varios nudos.
 
         Lo mismo que `funcion_de_red`, pero con **una** eliminación por punto
@@ -295,6 +295,31 @@ class MnaS:
         `det(A)·x_salida` (regla de Cramer, `x = det_n/det`), así que todas
         las salidas comparten el determinante y la resolución. Sirve para
         la cascada entera de un filtro, donde hay una salida por etapa.
+
+        Con varias escalas (tupla), cada coeficiente `c_j` se toma del radio
+        `R` que minimiza su cota de redondeo `máx|P| en el círculo / R^j`: un
+        solo radio pierde ~25 cifras en grado ~50 (`DecimalComplex` trabaja a
+        50 cifras fijas). Num y den son los polinomios de Cramer sin
+        normalizar, así que los coeficientes de radios distintos casan.
+        """
+        if isinstance(escala, tuple):
+            radios = escala
+            if not radios:
+                raise EntradaInvalida("hace falta al menos una escala")
+            parciales = [self._coefs_cramer(salidas, fuente, r) for r in radios]
+
+            def mezcla(clave):
+                m = len(parciales[0][clave][0])
+                return [min((p[clave][1][j], p[clave][0][j]) for p in parciales)[1]
+                        for j in range(m)]
+            return self._normaliza({s: mezcla(s) for s in salidas}, mezcla(None))
+        crudos = self._coefs_cramer(salidas, fuente, escala)
+        return self._normaliza({s: crudos[s][0] for s in salidas}, crudos[None][0])
+
+    def _coefs_cramer(self, salidas: tuple, fuente: str, escala) -> dict:
+        """`{salida | None: (coefs ascendentes en s, cotas M/R^j)}` en un radio.
+
+        `None` es el determinante (denominador).
         """
         for salida in salidas:
             if salida not in self.nudos:
@@ -328,7 +353,7 @@ class MnaS:
             for salida in salidas:
                 valores_n[salida].append(det * x[self.nudos[salida]])
 
-        def coeficientes(valores: list) -> list:
+        def coeficientes(valores: list) -> tuple:
             coefs = []
             for j in range(m):
                 acc = _c(_CERO)
@@ -336,9 +361,17 @@ class MnaS:
                     acc = acc + valores[k] * raices[(m - (j * k) % m) % m]
                 coefs.append((acc / _c(Decimal(m))).re)
             # coefs[j] multiplica (s/escala)^j; se pasa a s^j.
-            return [coefs[j] / (escala ** j) for j in range(m)]
+            cota = max(v.modulus() for v in valores)
+            return ([coefs[j] / (escala ** j) for j in range(m)],
+                    [cota / (escala ** j) for j in range(m)])
 
-        den = coeficientes(valores_d)
+        crudos = {salida: coeficientes(valores_n[salida]) for salida in salidas}
+        crudos[None] = coeficientes(valores_d)
+        return crudos
+
+    @staticmethod
+    def _normaliza(nums: dict, den: list) -> dict:
+        """Ascendentes sin normalizar → `{salida: (num, den)}` descendentes."""
         mayor = max(abs(c) for c in den)
         if mayor == 0:
             raise SistemaSingular("el denominador de la función de red es nulo")
@@ -350,8 +383,8 @@ class MnaS:
             raise EntradaInvalida(
                 "la función de red no depende de s: falta un reactivo")
         resultado = {}
-        for salida in salidas:
-            num = [c / mayor for c in coeficientes(valores_n[salida])]
+        for salida, coefs in nums.items():
+            num = [c / mayor for c in coefs]
             num.reverse()
             while len(num) > 1 and num[0] == 0:
                 num.pop(0)
