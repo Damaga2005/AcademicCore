@@ -30,7 +30,7 @@ def _hartley():
 
 
 def _e(ce, modelo="balance", **kw):
-    extra = dict(armonicos=12, puntos=256) if modelo == "balance" else {}
+    extra = dict(armonicos=12, puntos=256) if modelo != "descriptiva" else {}
     return R.estabilidad_amplitud(_hartley(), "1000", "1e-4", ce, beta="1e5",
                                   temperatura="300.15", modelo=modelo,
                                   barrido_ce=("1e-9", "1e-7"), **extra, **kw)
@@ -87,6 +87,10 @@ def test_contra_el_umbral_lineal_de_ngspice():
     print(f"umbral ngspice {ng:.5e}; balance {bal / ng - 1:+.3%}; descriptiva {desc / ng - 1:+.3%}")
     assert abs(bal / ng - 1) < 1e-2
     assert desc / ng - 1 < -0.05
+    # Floquet (CI9-50): 8,5925 nF (−0,03 %), sin el promediado de primer orden
+    flq = float(_e("8.3e-9", "floquet").ce_critica)
+    print(f"Floquet {flq / ng - 1:+.3%}")
+    assert abs(flq / ng - 1) < 1e-3
     # la envolvente a 8,3 nF: tasa y frecuencia
     s_c, f_c, r_c, _p = U.polo_hartley(8.3e-9)
     p = max(e.polos, key=lambda z: z.re)

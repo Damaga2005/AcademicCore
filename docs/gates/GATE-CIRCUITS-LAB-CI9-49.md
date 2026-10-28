@@ -106,6 +106,8 @@ El squegging del Pierce no está modelado.
 
 ## 6. Lo que no se ha probado
 
+Cerrados en el CI9-50 (`GATE-CIRCUITS-LAB-CI9-50.md`), con lo que allí queda sin probar.
+
 - El squegging del Pierce.
 - La causa del desfase de ~900 1/s en las tasas del Hartley.
 - La mutación de ∂lnK/∂I.
