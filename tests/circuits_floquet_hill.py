@@ -36,7 +36,7 @@ def matrices(fl) -> tuple:
     n = red.n
     q = np.zeros(n)
     r = np.zeros(n)
-    i_c, i_b, i_e = red._i("c"), red._i("b"), red._i(nb.emisor)
+    i_c, i_b, i_e = red._i("c"), red._i(getattr(nb, "base", "b")), red._i(nb.emisor)
     inv_b = float(nb.inv_b)
     # corriente externa de c a e (colector) y de b a e (base, entre β):
     # (G + sC)·X = b con b[c] −= δic, b[e] += δic ⇒ (G + sC)·X + Q·δic = 0.

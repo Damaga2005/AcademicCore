@@ -46,6 +46,21 @@ def ce_variable(ce0: float, ce1: float, t0: float, t1: float) -> str:
             f"BK e 0 I = {k}*min(max((time-{t0})/({t1}-{t0}),0),1)*i(VS)")
 
 
+def transistor(par: dict | None) -> str:
+    """`Q1` con los parásitos del gate CI9-52: `rbb` de la base exterior a la
+    interna `bi` (resistencia explícita, no el RB del modelo) y Cπ, Cμ
+    constantes (condensadores lineales, no CJE/CJC) en la base interna."""
+    if not par:
+        return "Q1 c b e qn"
+    lineas = [f"RBB b bi {par['rbb']}" if par.get("rbb") else "RBB b bi 1e-9"]
+    lineas.append("Q1 c bi e qn")
+    if par.get("cpi"):
+        lineas.append(f"CPI bi e {par['cpi']}")
+    if par.get("cmu"):
+        lineas.append(f"CMU bi c {par['cmu']}")
+    return "\n".join(lineas)
+
+
 def corre(texto: str, timeout: int = 3000) -> np.ndarray:
     """Ejecuta el netlist (con @D@ donde va el fichero de datos) y lee la tabla."""
     from shutil import which
@@ -114,7 +129,7 @@ F0_COLPITTS = 1 / (2 * math.pi * math.sqrt(L * C1 * C2 / (C1 + C2)))
 def colpitts(ce: float, *, i: float | None = None, re: float | None = None, vee: float = -5,
              ce0: float = 3e-7, rampa: int = 4000, tk: int = 6000, ciclos: int = 16000,
              patada: float = 0.0, ppc: int = 100, ce_fijo: bool = False,
-             l: float = L, c1: float = C1, c2: float = C2) -> tuple:
+             l: float = L, c1: float = C1, c2: float = C2, par: dict | None = None) -> tuple:
     """(t, v(b), v(c)) desde el ciclo `tk − 600`. Fuente `i` o `re` a `vee`."""
     per = 1 / (1 / (2 * math.pi * math.sqrt(l * c1 * c2 / (c1 + c2))))
     emisor = f"IE e vee {i}" if re is None else f"RE e vee {re}"
@@ -131,7 +146,7 @@ C2 b 0 {c2}
 L1 c m {l}
 CB m b 100e-9
 RB b 0 1000
-Q1 c b e qn
+{transistor(par)}
 {emisor}
 VEE vee 0 {vee}
 {cap}
@@ -173,7 +188,8 @@ F0_HARTLEY = 1 / (2 * math.pi * math.sqrt((L1H + L2H + 2 * MH) * CH))
 
 
 def hartley(ce: float, *, ce0: float = 5e-9, rampa: int = 1500, tk: int = 2500,
-            ciclos: int = 4500, patada: float = 2e-5, ppc: int = 100, i: float = 1e-4) -> tuple:
+            ciclos: int = 4500, patada: float = 2e-5, ppc: int = 100, i: float = 1e-4,
+            par: dict | None = None) -> tuple:
     """(t, vbe) desde el ciclo `tk − 300`."""
     per = 1 / F0_HARTLEY
     texto = f"""hartley
@@ -184,7 +200,7 @@ L2 b 0 {L2H}
 L1 vcc c {L1H}
 K1 L2 L1 {MH / math.sqrt(L1H * L2H)}
 C1 b c {CH}
-Q1 c b e qn
+{transistor(par)}
 IE e vee {i}
 VEE vee 0 -5
 {ce_variable(ce0, ce, 0, rampa * per)}
@@ -224,7 +240,8 @@ F0_PIERCE = 1 / (2 * math.pi * math.sqrt(LS * CS))
 
 def pierce(ce: float, *, i: float = 4e-5, c1: float = 100e-12, c2: float = 100e-12,
            ce0: float = 1e-8, arranque: int = 3000, rampa: int = 3000, tk: int = 7000,
-           ciclos: int = 12000, patada: float = 2e-7, ppc: int = 100) -> tuple:
+           ciclos: int = 12000, patada: float = 2e-7, ppc: int = 100,
+           par: dict | None = None) -> tuple:
     """(t, vbe) desde el ciclo `tk − 300`. Arranque con `ce0`, rampa de CE y patada."""
     per = 1 / F0_PIERCE
     texto = f"""pierce
@@ -238,7 +255,7 @@ LS b x {LS}
 RS x y {RS}
 CS y c {CS}
 RB b 0 1e6
-Q1 c b e qn
+{transistor(par)}
 IE e vee {i}
 VEE vee 0 -5
 {ce_variable(ce0, ce, arranque * per, (arranque + rampa) * per)}
