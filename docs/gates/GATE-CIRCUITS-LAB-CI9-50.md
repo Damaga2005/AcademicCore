@@ -145,6 +145,8 @@ comprobó en el Hartley: el mismo λ en los tres.
 
 ## 6. Lo que no se ha probado
 
+El primer punto se cierra en el CI9-51 (`GATE-CIRCUITS-LAB-CI9-51.md`), con lo que allí queda sin probar.
+
 - **Que no haya otros exponentes inestables** que los seguidos desde el
   promediado: el dominio no lo comprueba; las pruebas lo comprueban con Hill
   solo en el Hartley (8,3 y 8,6 nF) y el Pierce (36 y 39 nF).

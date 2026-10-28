@@ -1,5 +1,12 @@
 # Changelog
 
+## 2026-10-28 (1) - CI-9: espectro completo de Floquet en el dominio
+
+- `_Floquet.espectro`: todos los ceros de `det` de la matriz de Hill truncada, `P(λ) = Π_k det A(λ + jkω)·det(I − D(λ)·T)` (grado `(2K + 1)·d`), por Aberth sobre la derivada logarítmica en coma flotante (sin numpy); completitud: `P/Π(λ − zᵢ)` constante (≤ 10⁻⁶ en seis puntos).
+- `estabilidad_amplitud(modelo="floquet")`: cinco filas nuevas; los exponentes de la banda central con Re λ ≥ −10⁻⁹·ω que no se siguen se confirman con el Newton en Decimal y deciden (o la fila es falsa y no hay veredicto). Campo nuevo `espectro`.
+- Contraste con el QZ de scipy en los 9 circuitos del CI9-50 a ambos lados del umbral (18 órbitas): mismos ceros de la banda central y 0/2 inestables. Un mutante que deja de seguir el par inestable del Pierce a 39 nF daba «estable» con la lógica del CI9-50; ahora da «inestable». 5/5 mutaciones del espectro detectadas. `GATE-CIRCUITS-LAB-CI9-51.md`; matriz (CI-AN-41).
+- **No verificado**: cotas rigurosas (coma flotante); el umbral fuera de los 9 circuitos; el paso de ngspice fuera del Hartley y el Pierce; rb y capacidades del transistor; CI.
+
 ## 2026-10-27 (13) - CI-9: exponentes de Floquet, squegging del Pierce y umbral lineal en 9 circuitos
 
 - `estabilidad_amplitud(modelo="floquet")`: exponentes de Floquet de la órbita del balance (`det(I − D(λ)·T) = 0`, sin promediado); segundo camino en las pruebas: matriz de Hill (todos los exponentes de la banda central).
