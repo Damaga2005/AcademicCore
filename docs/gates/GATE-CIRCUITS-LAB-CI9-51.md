@@ -132,6 +132,6 @@ Además: Aberth sobre un polinomio de raíces conocidas (10⁻¹²) y el
 | `QT_QPA_PLATFORM=offscreen python -m pytest -o addopts="" -q -n 4 -rP` sobre los 12 ficheros de osciladores (`test_circuits_ci9_balance_armonico`, `_cierre_squegging`, `_cierre_squegging_ngspice`, `_floquet`, `_floquet_espectro`, `_floquet_ngspice`, `_mutaciones_floquet`, `_ola37_ngspice`, `_ola37_osciladores_reales`, `_squegging_balance`, `_squegging_hartley`, `_umbral_lineal_ngspice`), externas con ngspice 42 incluidas | **160 passed** (32 min 33 s); números de §2 |
 | `python tests/circuits_matriz_logica.py --write`; `tests/test_circuits_matriz_trazable.py` | matriz regenerada (CI-AN-41); **10 passed** |
 | `python -m compileall -q src` | sin errores |
-| suite completa `QT_QPA_PLATFORM=offscreen python -m pytest -m "not external" -q -n 4` (local) | SUITE_PENDIENTE |
+| suite completa `QT_QPA_PLATFORM=offscreen python -m pytest -m "not external" -q -n 4` (local) | **15 507 passed, 35 skipped, 1 xfailed, 2 failed** (recuento de la salida `-qq`). Los 2 fallos (`test_circuits_ci9_lab_no_verificados_oraculos.py::test_galgas_tres_hilos_con_fraction` y `::test_red_termica_pico_por_superposicion_de_pulsos`) **también fallan en `main` (72f2c09)** con el mismo error: `pytest.approx` con tolerancia `Fraction` (`TypeError`) en pytest 9.2.0, instalado en esta sesión. No los toca este cambio; no se corrigen aquí |
 
 CI de GitHub: **no ejecutado**.
