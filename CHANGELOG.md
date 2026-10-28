@@ -1,5 +1,14 @@
 # Changelog
 
+## 2026-10-27 (13) - CI-9: exponentes de Floquet, squegging del Pierce y umbral lineal en 9 circuitos
+
+- `estabilidad_amplitud(modelo="floquet")`: exponentes de Floquet de la órbita del balance (`det(I − D(λ)·T) = 0`, sin promediado); segundo camino en las pruebas: matriz de Hill (todos los exponentes de la banda central).
+- **Causa del desfase de tasas del Hartley**: el promediado de primer orden (~1040 1/s) y el paso de ngspice (~60 1/s). Floquet −7190,4 1/s; ngspice con 3200 puntos por ciclo −7194,1 (0,05 %).
+- **Squegging del Pierce**: umbral 37,52 nF, −0,035 % de ngspice (el promediado +2,1 % y falla cerrado). Defecto de las pruebas: el multiplicador de capacidad usaba el nudo `y` del cristal.
+- **∂lnK/∂I**: comprobación nueva de las piezas con la continua fija; 6/6 mutaciones detectadas (3 equivalentes razonadas).
+- **Umbral lineal en 9 circuitos** (6 nuevos): Floquet a ≤ 0,04 % de ngspice en los 9. `GATE-CIRCUITS-LAB-CI9-50.md`; matriz (CI-AN-41).
+- **No verificado**: otros exponentes inestables fuera de Hill en 4 puntos; el umbral fuera de los 9 circuitos; CI.
+
 ## 2026-10-27 (12) - CI-9: umbral lineal del squegging, Hartley y Pierce
 
 - **Umbral lineal en ngspice** (CE variable por multiplicador de capacidad y polo de la envolvente): Colpitts con fuente 0,47261 µF (balance −0,029 %, descriptiva +0,43 %); con RE = 600 Ω 0,60042 µF (balance −0,005 %, descriptiva +0,69 %), subcrítico (el arranque da ráfagas por debajo del umbral lineal).
