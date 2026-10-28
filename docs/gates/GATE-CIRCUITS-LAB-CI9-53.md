@@ -253,4 +253,18 @@ públicas corren a 50 cifras; `_polos_equivalente` fija la suya.
 
 ## 8. Comandos
 
-[pendiente]
+| Comando | Resultado |
+|---|---|
+| `QT_QPA_PLATFORM=offscreen python -m pytest -o addopts="" -q tests/test_circuits_ci9_53_cotas.py` | **16 passed** (3 min 24 s) |
+| `… -q tests/test_circuits_ci9_53_gp.py tests/test_circuits_ci9_53_rbb.py -k "not promediado_del_balance"` | 24 passed y 2 fallos (el grado del espectro GP fuera de `con_precision` y la cota de `R(ib)` frente a las constantes de ngspice); corregidos y repetidos: **2 passed** |
+| `… -q tests/test_circuits_ci9_53_gp.py::test_floquet_gp_colpitts_umbral tests/test_circuits_ci9_53_rbb.py::test_promediado_del_balance_con_rbb_colpitts` (lentas) | **2 passed** (24 min) |
+| `… -q -n 2 -m "not external"` sobre 13 ficheros de osciladores y filtros que usan `MnaS` (`_balance_armonico`, `_cierre_squegging`, `_floquet`, `_floquet_espectro`, `_mutaciones_floquet`, `_ola37_osciladores_reales`, `_squegging_balance`, `_squegging_hartley`, `_floquet_rbb`, `_osciladores_rf`, `_filtros_reales`, `_filtros_ota_gic`, `_cierre_grado32`) | **226 passed** (30 min 26 s) |
+| `… -q -n 3 -rP` sobre `test_circuits_ci9_53_ngspice.py` y las externas de osciladores (`_floquet_rbb_ngspice`, `_floquet_ngspice`, `_cierre_squegging_ngspice`, `_ola37_ngspice`, `_umbral_lineal_ngspice`), ngspice 42 | **44 passed** (1 h 7 min 44 s); números de §2–§4 |
+| suite completa `QT_QPA_PLATFORM=offscreen python -m pytest -m "not external" -qq -n 4` | **15 561 passed, 35 skipped, 1 xfailed, 3 failed** (recuento de la salida `-qq`). Fallos: `test_circuits_matriz_trazable` (la matriz no estaba regenerada tras añadir pruebas: regenerada, **10 passed**) y los 2 del CI9-51/52 en `test_circuits_ci9_lab_no_verificados_oraculos.py` (`pytest.approx` con `Fraction`, pytest 9.2.0), que también fallan en `main` |
+| `python tests/circuits_matriz_logica.py --write` | matriz regenerada (CI-AN-41) |
+
+Durante la regresión de osciladores se hizo un `git stash` momentáneo (~1 s)
+con las pruebas en marcha; las de mutación leen el fuente del disco. Esa
+tanda pasó entera y la suite completa posterior la repite.
+
+CI de GitHub: **no ejecutado**.
