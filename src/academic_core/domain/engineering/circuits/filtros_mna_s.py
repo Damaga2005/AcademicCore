@@ -14,7 +14,9 @@ resuelve en cualquier `s` complejo:
 - `polos(escala)`: el determinante es un polinomio en `s` de grado ≤ número
   de elementos reactivos; se evalúa en `M` puntos de una circunferencia de
   radio `escala` y sus coeficientes salen de la DFT inversa (exacta salvo el
-  redondeo de 50 cifras). Las raíces, con Durand-Kerner.
+  redondeo de 50 cifras). Las raíces, con Durand-Kerner; si no converge
+  (raíces de módulos muy separados), Aberth desde el polígono de Newton con
+  la puerta del error hacia atrás componente a componente.
 
 Elementos: `R`, `L`, `C`, `V`, `I` (anuladas salvo que se exciten), `E`,
 `G` y el op-amp ideal `O`. Nada más: otro tipo es `EntradaInvalida`.
@@ -467,7 +469,76 @@ class MnaS:
             return (_c(_CERO),) * ceros_origen
         descendentes = tuple(reversed(utiles))
         resultado = durand_kerner_roots(make_polynomial(descendentes))
-        if resultado.status != "completed":
-            raise EntradaInvalida("Durand-Kerner no convergió en los polos del circuito")
-        return (tuple(r * _c(escala) for r in resultado.roots)
+        if resultado.status == "completed":
+            raices = resultado.roots
+        else:
+            # Polos muy separados (p. ej. −1/(rbb·Cπ) con rbb pequeña, gate
+            # CI9-53): Aberth desde los radios del polígono de Newton.
+            raices = _aberth_poligono(utiles)
+            if raices is None:
+                raise EntradaInvalida("Durand-Kerner no convergió en los polos del circuito "
+                                      "(ni Aberth desde el polígono de Newton)")
+        return (tuple(r * _c(escala) for r in raices)
                 + (_c(_CERO),) * ceros_origen)
+
+
+#: Error hacia atrás componente a componente que se exige a cada raíz de Aberth.
+_TOL_ATRAS = Decimal("1e-30")
+
+
+def _aberth_poligono(coefs: list, pasos: int = 400) -> tuple | None:
+    """Raíces de `Σ coefs[i]·u^i` (Decimal, `coefs[0] ≠ 0`) por Aberth-Ehrlich.
+
+    Arranque de Bini: por cada lado del casco convexo superior de los puntos
+    `(i, log|aᵢ|)` del polígono de Newton, `j − i` puntos en la circunferencia
+    de radio `(|aᵢ|/|aⱼ|)^{1/(j−i)}`; así arranca bien aunque los módulos de
+    las raíces se separen muchos órdenes de magnitud (Durand-Kerner desde una
+    sola circunferencia se queda sin pasos). Puerta: el error hacia atrás
+    componente a componente, `|p(z)| / Σ|aᵢ|·|z|^i ≤ 1e-30` en cada raíz;
+    si no la pasa (o no converge), `None`: falla cerrado."""
+    n = len(coefs) - 1
+    if n < 1 or coefs[0] == 0 or coefs[-1] == 0:
+        return None
+    puntos = [(i, abs(a).ln()) for i, a in enumerate(coefs) if a != 0]
+    casco: list = []
+    for p in puntos:
+        while len(casco) >= 2 and ((casco[-1][1] - casco[-2][1]) * (p[0] - casco[-2][0])
+                                   <= (p[1] - casco[-2][1]) * (casco[-1][0] - casco[-2][0])):
+            casco.pop()
+        casco.append(p)
+    dos_pi = Decimal(2) * decimal_pi()
+    z: list = []
+    for (i, li), (j, lj) in zip(casco, casco[1:]):
+        k = j - i
+        radio = ((li - lj) / k).exp()
+        for t in range(k):
+            ang = dos_pi * t / k + Decimal("0.4") + Decimal("0.7") * len(z) / n
+            z.append(_c(radio * decimal_cos(ang), radio * decimal_sin(ang)))
+    deriv = [a * i for i, a in enumerate(coefs)][1:]
+
+    def horner(cs, u):
+        acc = _c(_CERO)
+        for a in reversed(cs):
+            acc = acc * u + _c(a)
+        return acc
+    for _ in range(pasos):
+        maximo = _CERO
+        for i in range(n):
+            p = horner(coefs, z[i])
+            if p.re == 0 and p.im == 0:
+                continue
+            cociente = horner(deriv, z[i]) / p
+            suma = _c(_CERO)
+            for j in range(n):
+                if j != i:
+                    suma = suma + _UNO / (z[i] - z[j])
+            paso = _UNO / (cociente - suma)
+            z[i] = z[i] - paso
+            maximo = max(maximo, paso.modulus() / z[i].modulus())
+        if maximo <= Decimal("1e-40"):
+            break
+    for u in z:
+        cota = sum((abs(a) * u.modulus() ** i for i, a in enumerate(coefs)), _CERO)
+        if horner(coefs, u).modulus() > _TOL_ATRAS * cota:
+            return None
+    return tuple(z)

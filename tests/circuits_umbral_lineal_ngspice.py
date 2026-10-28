@@ -129,7 +129,8 @@ F0_COLPITTS = 1 / (2 * math.pi * math.sqrt(L * C1 * C2 / (C1 + C2)))
 def colpitts(ce: float, *, i: float | None = None, re: float | None = None, vee: float = -5,
              ce0: float = 3e-7, rampa: int = 4000, tk: int = 6000, ciclos: int = 16000,
              patada: float = 0.0, ppc: int = 100, ce_fijo: bool = False,
-             l: float = L, c1: float = C1, c2: float = C2, par: dict | None = None) -> tuple:
+             l: float = L, c1: float = C1, c2: float = C2, par: dict | None = None,
+             rc: float = RC) -> tuple:
     """(t, v(b), v(c)) desde el ciclo `tk − 600`. Fuente `i` o `re` a `vee`."""
     per = 1 / (1 / (2 * math.pi * math.sqrt(l * c1 * c2 / (c1 + c2))))
     emisor = f"IE e vee {i}" if re is None else f"RE e vee {re}"
@@ -140,7 +141,7 @@ def colpitts(ce: float, *, i: float | None = None, re: float | None = None, vee:
     texto = f"""colpitts
 .model qn npn(IS=1e-15 BF=1e5 VAF=1e9)
 VCC vcc 0 15
-R1 vcc c {RC}
+R1 vcc c {rc}
 C1 c 0 {c1}
 C2 b 0 {c2}
 L1 c m {l}
@@ -178,7 +179,7 @@ def polo_colpitts(ce: float, f_guess: float, *, salto: int | None = None, **kw) 
     e = envolvente(t, vb, f)
     tt = np.arange(len(e)) / f
     s, fe, r = ajusta(tt[::5], e[::5], f_guess)
-    return s, fe, r, float((15 - vc.mean()) / RC)
+    return s, fe, r, float((15 - vc.mean()) / kw.get("rc", RC))
 
 
 # -- Hartley de la ola 37 (10 µH, 5 µH, M 2 µH, 1 nF, R 1 kΩ, 0,1 mA, VCC 30 V) --

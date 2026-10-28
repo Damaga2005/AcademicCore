@@ -1,5 +1,14 @@
 # Changelog
 
+## 2026-10-28 (3) - CI-9: cargas de Gummel–Poon, rb(ib), rbb en el promediado, rbb pequeña y cotas rigurosas del espectro
+
+- `osciladores_rf_gp` (nuevo): balance armónico y Floquet por puertas con el BJT de Gummel–Poon (`ModeloGP`: IS, TF, CJE/VJE/MJE, CJC/VJC/MJC, FC, RB/RBM/IRB, Cπ y Cμ constantes, VCB; `qb = 1`). Con solo Cπ, Cμ y rbb constantes reproduce el CI9-52 a 10⁻⁴⁹ (órbita) y 10⁻⁴⁵ (exponentes). Contra ngspice con el `.model` nativo (Colpitts, β = 100): amplitud +3,4·10⁻⁶, f +1,5·10⁻⁶ (1600 ppc); umbral del squegging +0,003 % (el equivalente lineal del punto Q, +1,28 %).
+- rbb en `amplitud_estabilizada` (Colpitts, Hartley), en `_descriptiva_cristal` y en el promediado («descriptiva», «balance»): banda base con `δI/(1 + c_v·rbb/β)`; Colpitts −0,39 % y −0,085 % de ngspice. Con β = 100 el factor se nota (balance −0,068 %; sin él −0,305 %).
+- rbb pequeña: Aberth desde el polígono de Newton cuando Durand-Kerner no converge (`MnaS.polos`, polinomio de cruce); supernudo antes de pasar el MNA a coma flotante en `_Floquet.espectro`. Balance hasta rbb = 1e-12 Ω, Floquet del Pierce hasta 1e-6 Ω.
+- `cotas_espectro` (nuevo) y `estabilidad_amplitud(..., cotas_rigurosas=True)`: discos de Gerschgorin–Weierstrass en aritmética de bolas (Decimal, 60 cifras) que encierran todos los ceros de det de la matriz de Hill **guardada**, con el grado certificado (rango exacto de C).
+- Umbral en una familia muestreada de 9 circuitos (6 Colpitts, 3 Pierce): 6 medidos en ngspice, 5 a ≤ 0,024 % y uno a −0,10 % (sin explicar); 3 sin medida (modo real rápido o ngspice aborta). `GATE-CIRCUITS-LAB-CI9-53.md`; matriz (CI-AN-41).
+- **No verificado**: TR, Early/alta inyección, XTF, PTF, XCJC < 1, sustrato; GP solo en un circuito; cotas rigurosas del motor GP, de la truncación y de la órbita; umbral fuera de los circuitos medidos; CI.
+
 ## 2026-10-28 (2) - CI-9: resistencia de base y Cπ, Cμ en Floquet contra ngspice
 
 - `r_bb` en `amplitud_balance_armonico` y `estabilidad_amplitud(modelo="floquet")`: base interna detrás de rbb (exponencial, corriente de base, Cπ y Cμ en ella). Con «descriptiva» o «balance» falla cerrado (el promediado no tiene rbb; en Floquet solo da semillas).

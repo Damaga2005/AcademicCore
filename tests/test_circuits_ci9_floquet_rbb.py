@@ -103,9 +103,10 @@ def test_h_con_rbb_cpi_cmu_es_la_del_nodal_a_mano():
 
 def test_rbb_pequena_es_lineal_y_continua():
     # rbb → 0: el desplazamiento de f es lineal en rbb (1 Ω da la décima parte
-    # que 10 Ω), luego tiende a lo de sin rbb. Por debajo de ~0,1 Ω la
-    # comprobación de polos de un armónico no converge (polo en −1/(rbb·Cπ)) y
-    # la función falla cerrado con EntradaInvalida.
+    # que 10 Ω), luego tiende a lo de sin rbb. En el CI9-52, con 0,1 Ω la
+    # comprobación de polos de un armónico no convergía (polo en −1/(rbb·Cπ)) y
+    # fallaba cerrado; desde el CI9-53 (Aberth desde el polígono de Newton)
+    # converge y se comprueba (hasta 1e-12 Ω en test_circuits_ci9_53_rbb).
     osc = _colpitts()
     kw = dict(beta="1e5", r_base="1000", cb="100e-9", ce="4.7e-7", cpi="20e-12",
               cmu="2e-12", temperatura="300.15", armonicos=6, puntos=128,
@@ -119,8 +120,8 @@ def test_rbb_pequena_es_lineal_y_continua():
     assert abs(d["1"][1] / d["10"][1] - 0.1) < 1e-3
     assert abs(d["1"][0] / d["10"][0] - 0.1) < 1e-2
     assert abs(d["100"][1]) > 1e-3                       # rbb = 100 Ω sí se nota
-    with pytest.raises(EntradaInvalida):
-        R.amplitud_balance_armonico(osc, "1000", "1e-3", r_bb="0.1", **kw)
+    a = R.amplitud_balance_armonico(osc, "1000", "1e-3", r_bb="0.1", **kw)
+    assert all(ok for _t, ok, _d in a.verificacion), a.verificacion
 
 
 def test_pierce_floquet_con_rbb_se_comprueba():
@@ -174,11 +175,10 @@ def test_espectro_con_rbb_es_el_de_hill(ce, inestables):
     assert sum(1 for z in dom if z.real > 1e-9 * w) == inestables
 
 
-def test_rbb_fuera_de_floquet_falla_cerrado():
-    for modelo in ("descriptiva", "balance"):
-        with pytest.raises(EntradaInvalida):
-            R.estabilidad_amplitud(_colpitts(), "1000", "1e-3", "4.7e-7", cb="100e-9",
-                                   r_base="1000", beta="1e5", modelo=modelo, r_bb="100")
+def test_rbb_invalida_falla_cerrado():
+    # CI9-52: con «descriptiva» o «balance» y rbb, EntradaInvalida. Desde el
+    # CI9-53 el promediado tiene rbb (test_circuits_ci9_53_rbb); queda la entrada
+    # inválida.
     with pytest.raises(EntradaInvalida):
         R.amplitud_balance_armonico(_colpitts(), "1000", "1e-3", beta="1e5", r_bb="-5")
 
