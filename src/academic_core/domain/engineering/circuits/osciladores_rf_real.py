@@ -58,12 +58,19 @@ se declara.
    punto.
 7. **Exponentes de Floquet** (`modelo="floquet"`, gate CI9-50): la órbita
    del balance linealizada sin promediar la envolvente (`_Floquet`); también
-   el squegging del Pierce. Que no haya más exponentes inestables que los
-   seguidos no se comprueba aquí (las pruebas lo hacen con la matriz de Hill
-   en los casos medidos).
+   el squegging del Pierce.
+8. **Espectro completo de Floquet** (gate CI9-51): `_Floquet.espectro` da
+   todos los ceros de `det` de la matriz de Hill truncada (Aberth sobre su
+   derivada logarítmica, en coma flotante) y comprueba que están todos (el
+   cociente por `Π(λ − zᵢ)` es constante). Con él, `modelo="floquet"`
+   comprueba que en la banda central no hay exponentes inestables que no se
+   sigan; si los hay, los confirma con el Newton en Decimal.
 """
 
 from __future__ import annotations
+
+import cmath
+import math
 
 from dataclasses import dataclass
 from decimal import Decimal
@@ -651,6 +658,7 @@ class EstabilidadAmplitud:
     sensibilidad: tuple = ()         # (Re, Im) de S = dp/dG en el régimen (balance)
     ce_critica_promediado: Decimal | None = None   # floquet: el umbral del promediado del balance
     polos_promediado: tuple = ()     # floquet: los polos del promediado del balance (semillas)
+    espectro: tuple = ()             # floquet: ceros de det(Hill) de la banda central (complex)
 
 
 def _dg_relativa(x: Decimal) -> Decimal:
@@ -1778,6 +1786,188 @@ class _Floquet:
         return None
 
 
+    # -- espectro completo (gate CI9-51) ---------------------------------------
+    def _mna_flotante(self):
+        """(G, C, q, r) del MNA en coma flotante: `(G + sC)·X = −q·δic`, `δvbe = rᵀ·X`."""
+        nb = self.nb
+        red = nb.red
+        n = red.n
+        g = [[float(z) for z in fila] for fila in red.g]
+        c = [[float(z) for z in fila] for fila in red.cap]
+        q, r = [0.0] * n, [0.0] * n
+        i_c, i_b, i_e = red._i("c"), red._i("b"), red._i(nb.emisor)
+        inv_b = float(nb.inv_b)
+        for nudo, peso in ((i_c, 1.0), (i_e, -1.0), (i_b, inv_b), (i_e, -inv_b)):
+            if nudo is not None:
+                q[nudo] += peso
+        for nudo, peso in ((i_b, 1.0), (i_e, -1.0)):
+            if nudo is not None:
+                r[nudo] += peso
+        return g, c, q, r
+
+    def _polos_red(self) -> list:
+        """Ceros de `det(G + s·C)` (coma flotante), de los coeficientes del MNA."""
+        w = self.w
+        with con_precision():
+            coefs = self.nb.red.coeficientes_det(w)
+        mayor = max(abs(z) for z in coefs)
+        coefs = [float(z / mayor) if abs(z) > Decimal("1e-30") * mayor else 0.0 for z in coefs]
+        while coefs and coefs[-1] == 0:
+            coefs.pop()
+        bajo = 0
+        while bajo < len(coefs) and coefs[bajo] == 0:
+            bajo += 1
+        return [0j] * bajo + [u * float(w) for u in _aberth_polinomio(coefs[bajo:])]
+
+    def espectro(self) -> "_Espectro":
+        """Todos los ceros de `P(λ) = det(Hill) = Π_k det A(λ + jkω) · det(I − D(λ)·T)`.
+
+        `P` es un polinomio de grado `N = (2K + 1)·d` (`d`, el grado de
+        `det(G + sC)`): Aberth con su derivada logarítmica
+        `Σ_k Σ_i 1/(λ + jkω − p_i) + tr(M⁻¹·M')` (`M = I − D·T`,
+        `D' = diag H'`), en coma flotante. Completitud: si están los `N` ceros,
+        `P(λ)/Π(λ − zᵢ)` es una constante; se compara en seis puntos con `P`
+        evaluado por las LU (sin los polos de la red)."""
+        g, c, q, r = self._mna_flotante()
+        n = len(g)
+        k_ = self.k
+        w = float(self.w)
+        gn = {m: complex(float(z.re), float(z.im)) for m, z in self.g.items()}
+        polos = self._polos_red()
+        ks = range(-k_, k_ + 1)
+        m = 2 * k_ + 1
+        grado = m * len(polos)
+
+        def bloques(lam):
+            hs, hp, log_a = [], [], 0j
+            for k in ks:
+                s_ = lam + 1j * k * w
+                fac = _lu_flotante([[g[i][j] + s_ * c[i][j] for j in range(n)] for i in range(n)])
+                x = _sol_flotante(fac, [-v for v in q])
+                xp = _sol_flotante(fac, [-sum(c[i][j] * x[j] for j in range(n)) for i in range(n)])
+                hs.append(sum(r[i] * x[i] for i in range(n)))
+                hp.append(sum(r[i] * xp[i] for i in range(n)))
+                log_a += fac[2]
+            fm = _lu_flotante([[(1.0 if i == j else 0.0) - hs[i] * gn[i - j] for j in range(m)]
+                               for i in range(m)])
+            return hs, hp, log_a, fm
+
+        def derivada_log(lam):
+            _hs, hp, _la, fm = bloques(lam)
+            traza = sum(_sol_flotante(fm, [-hp[i] * gn[i - j] for i in range(m)])[j]
+                        for j in range(m))
+            return traza + sum(1 / (lam + 1j * k * w - p) for k in ks for p in polos)
+
+        z = [p + 1j * k * w + (1 + 0.7j) * 1e-3 * w for k in ks for p in polos]
+        hecho = [False] * grado
+        iteraciones = 0
+        for iteraciones in range(1, 401):
+            for i in range(grado):
+                if hecho[i]:
+                    continue
+                try:
+                    paso = 1 / (derivada_log(z[i])
+                                - sum(1 / (z[i] - z[j]) for j in range(grado) if j != i))
+                except ZeroDivisionError:
+                    paso = (0.37 + 0.11j) * 1e-6 * w
+                z[i] -= paso
+                hecho[i] = abs(paso) <= 1e-11 * max(abs(z[i]), w)
+            if all(hecho):
+                break
+        convergio = all(hecho)
+        cociente = None
+        if convergio:
+            logs = []
+            for radio in (0.31 * w, (k_ + 1.7) * w):
+                for ang in (0.3, 2.2, 4.1):
+                    lam = radio * cmath.exp(1j * ang)
+                    _hs, _hp, log_a, fm = bloques(lam)
+                    logs.append(log_a + fm[2] - sum(cmath.log(lam - zi) for zi in z))
+            cociente = max(abs(cmath.exp(lg - logs[0]) - 1) for lg in logs[1:])
+        return _Espectro(raices=tuple(z), grado=grado, d=len(polos), convergio=convergio,
+                         cociente=cociente, iteraciones=iteraciones, w=w)
+
+
+@dataclass(frozen=True)
+class _Espectro:
+    raices: tuple            # los N ceros de det(Hill) (complex)
+    grado: int               # N = (2K + 1)·d
+    d: int                   # grado de det(G + sC)
+    convergio: bool
+    cociente: float | None   # máx |q(λ)/q(λ₀) − 1|, q = P/Π(λ − zᵢ)
+    iteraciones: int
+    w: float
+
+    def central(self) -> tuple:
+        """Los de la banda central `|Im λ| ≤ ω/2` (incluido el borde)."""
+        return tuple(z for z in self.raices if abs(z.imag) <= self.w / 2 * (1 + 1e-9))
+
+
+def _lu_flotante(a: list) -> tuple:
+    """LU con pivote parcial en coma flotante: `(lu, permutación, log det)`."""
+    n = len(a)
+    a = [fila[:] for fila in a]
+    perm = list(range(n))
+    log_det = 0j
+    for k in range(n):
+        piv = max(range(k, n), key=lambda i: abs(a[i][k]))
+        if a[piv][k] == 0:
+            raise ZeroDivisionError("matriz singular")
+        if piv != k:
+            a[k], a[piv] = a[piv], a[k]
+            perm[k], perm[piv] = perm[piv], perm[k]
+            log_det += 1j * math.pi
+        log_det += cmath.log(a[k][k])
+        fila_k = a[k]
+        for i in range(k + 1, n):
+            f = a[i][k] / fila_k[k]
+            a[i][k] = f
+            if f:
+                fila_i = a[i]
+                for j in range(k + 1, n):
+                    fila_i[j] -= f * fila_k[j]
+    return a, perm, log_det
+
+
+def _sol_flotante(fac: tuple, b: list) -> list:
+    a, perm, _ld = fac
+    n = len(a)
+    y = [b[i] for i in perm]
+    for i in range(n):
+        y[i] -= sum(a[i][j] * y[j] for j in range(i))
+    for i in range(n - 1, -1, -1):
+        y[i] = (y[i] - sum(a[i][j] * y[j] for j in range(i + 1, n))) / a[i][i]
+    return y
+
+
+def _aberth_polinomio(coefs: list) -> list:
+    """Ceros de `Σ coefs[i]·u^i` (coma flotante; grado pequeño)."""
+    grado = len(coefs) - 1
+    if grado < 1:
+        return []
+    deriv = [i * coefs[i] for i in range(1, grado + 1)]
+
+    def valor(cs, u):
+        acc = 0j
+        for a_ in reversed(cs):
+            acc = acc * u + a_
+        return acc
+    z = [cmath.exp(1j * (2 * math.pi * i / grado + 0.4)) for i in range(grado)]
+    for _ in range(500):
+        maximo = 0.0
+        for i in range(grado):
+            p = valor(coefs, z[i])
+            if p == 0:
+                continue
+            paso = 1 / (valor(deriv, z[i]) / p - sum(1 / (z[i] - z[j])
+                                                     for j in range(grado) if j != i))
+            z[i] -= paso
+            maximo = max(maximo, abs(paso) / max(abs(z[i]), 1e-300))
+        if maximo < 1e-15:
+            break
+    return z
+
+
 def _estabilidad_floquet(osc, r, i_polarizacion, ce, *, cb, r_base, beta, ro, cpi, cmu,
                          r_emisor, temperatura, barrido_ce, armonicos, puntos,
                          cristal) -> EstabilidadAmplitud:
@@ -1881,6 +2071,50 @@ def _estabilidad_floquet(osc, r, i_polarizacion, ce, *, cb, r_base, beta, ro, cp
             trunc is not None and trunc <= Decimal("1e-4"),
             f"|Δλ|/|λ| = {trunc if trunc is None else f'{trunc:.3E}'}"))
 
+        # Espectro completo (CI9-51): en la banda central, ¿hay exponentes con
+        # Re λ ≥ −1e-9·ω que no se siguen? Si los hay, Newton en Decimal.
+        esp = fl.espectro()
+        tol = Decimal("1e-9") * w
+        verificacion.append((
+            "Floquet (espectro completo): Aberth converge en los N = (2K + 1)·d ceros de det(Hill)",
+            esp.convergio, f"N = {esp.grado} (d = {esp.d}), {esp.iteraciones} iteraciones"))
+        verificacion.append((
+            "Floquet (espectro completo): P(λ)/Π(λ − zᵢ) es constante (están todos los ceros)",
+            esp.cociente is not None and esp.cociente <= 1e-6,
+            f"máx |q/q₀ − 1| = {esp.cociente if esp.cociente is None else f'{esp.cociente:.3E}'}"))
+        central = esp.central()
+        seguidos = [complex(float(z.re), float(z.im)) for z in raices]
+        seguidos += [z.conjugate() for z in seguidos if z.imag != 0]
+
+        def es_seguido(zc):
+            return any(abs(zc - s_) <= 1e-6 * abs(s_) for s_ in seguidos)
+        en_espectro = all(any(abs(zc - s_) <= 1e-6 * abs(s_) for zc in central)
+                          for s_ in seguidos)
+        verificacion.append((
+            "Floquet (espectro completo): cada exponente seguido está en el espectro "
+            "(|Δλ| ≤ 1e-6·|λ|)", en_espectro, f"{len(central)} ceros en la banda central"))
+        fase = [zc for zc in central if abs(zc) <= float(tol)]
+        verificacion.append((
+            "Floquet (espectro completo): un solo cero en |λ| ≤ 1e-9·ω (el modo de fase)",
+            len(fase) == 1, f"{[f'{zc:.3e}' for zc in fase]}"))
+        extra = [zc for zc in central if abs(zc) > float(tol) and not es_seguido(zc)
+                 and zc.imag >= -1e-6 * abs(zc) and zc.real >= -float(tol)]
+        confirmados = []
+        for zc in extra:
+            semilla_ = DC(Decimal(repr(zc.real)), Decimal(repr(zc.imag)))
+            z_ = real_si_lo_es(fl.raiz(semilla_))
+            if z_ is not None and abs(complex(float(z_.re), float(z_.im)) - zc) <= 1e-6 * abs(zc) \
+                    and abs(z_.re) > tol:
+                confirmados.append(z_)
+        verificacion.append((
+            "Floquet (espectro completo): en la banda central, todo exponente con Re λ ≥ −1e-9·ω "
+            "es seguido o se confirma con el Newton en Decimal",
+            len(confirmados) == len(extra),
+            f"no seguidos: {[f'{zc:.6e}' for zc in extra]}; confirmados: {confirmados}; "
+            f"fuera de la banda central con Re > 0: "
+            f"{sum(1 for zc in esp.raices if zc.real > float(tol) and zc not in central)}"))
+        raices = raices + confirmados
+
         def re_lento(c_e: Decimal, lam0):
             fl_, _ = floquet(c_e)
             z = real_si_lo_es(fl_.raiz(lam0))
@@ -1944,13 +2178,15 @@ def _estabilidad_floquet(osc, r, i_polarizacion, ce, *, cb, r_base, beta, ro, cp
         supuestos = bal.supuestos + informativas + (
             f"Floquet ({armonicos} armónicos): det(I − D(λ)·T) = 0 sobre la órbita del balance; "
             "sin promediado de la envolvente",
-            "se siguen los exponentes que continúan a los polos del promediado: que no haya "
-            "otros exponentes con Re > 0 no se comprueba aquí (las pruebas del gate CI9-50 lo "
-            "comprueban con los autovalores de la matriz de Hill en los casos medidos)",
+            "se siguen los exponentes que continúan a los polos del promediado; el espectro "
+            "completo de la matriz de Hill truncada (Aberth en coma flotante, CI9-51) comprueba "
+            "que en la banda central no hay otros con Re λ ≥ −1e-9·ω (o los confirma en "
+            "Decimal); los ceros fuera de la banda central (bordes de la truncación) no deciden",
         )
         return EstabilidadAmplitud(
             tipo=osc.tipo, ce=ced, estable=estable, polos=polos, coeficientes=(),
             ce_critica=ce_crit, sigma_prima=bal.sigma_prima, x=u[0],
             verificacion=tuple(verificacion), pasos=bal.pasos, supuestos=supuestos,
             modelo="floquet", sensibilidad=bal.sensibilidad,
-            ce_critica_promediado=bal.ce_critica, polos_promediado=bal.polos)
+            ce_critica_promediado=bal.ce_critica, polos_promediado=bal.polos,
+            espectro=tuple(sorted(central, key=lambda z: (z.real, z.imag))))
