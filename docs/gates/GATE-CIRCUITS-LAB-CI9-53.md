@@ -10,7 +10,7 @@ local, **no es CI** (§8).
 | rbb que depende de la corriente (IRB, RBM) | **Hecho** en el mismo motor (Gummel–Poon con `qb = 1`); contrastado junto con las cargas (§3) |
 | rbb en el promediado (`descriptiva`, `balance`) | **Hecho**: descriptiva con rbb (eliminación y bisección) y banda base con `δI/(1 + c_v·rbb/β)`. Colpitts β = 1e5: descriptiva −0,39 %, balance −0,085 % de ngspice. Con β = 100 el factor de banda base se nota: balance −0,068 %, sin él −0,305 % (§2) |
 | rbb ≲ 0,1 Ω falla cerrado en la comprobación de polos | **Hecho**: Aberth desde el polígono de Newton cuando Durand-Kerner no converge; supernudo antes de pasar el MNA a coma flotante en el espectro. Balance comprobado hasta 1e-12 Ω y Floquet del Pierce hasta 1e-6 Ω (§1) |
-| Umbral fuera de los 11 circuitos medidos | **Parcial**: familia de 9 circuitos muestreados (6 Colpitts, 3 Pierce); medidos [pendiente] (§4). Fuera de esos, sin medir |
+| Umbral fuera de los 11 circuitos medidos | **Parcial**: familia de 9 circuitos muestreados (6 Colpitts, 3 Pierce); 6 medidos: 5 a ≤ 0,024 % y 1 a −0,10 % (sin explicar); 3 sin medida (§4). Fuera de esos, sin medir |
 | Cotas rigurosas del espectro | **Hecho** para la matriz de Hill **guardada** del Floquet con parásitos constantes (`cotas_espectro`, aritmética de bolas en Decimal): grado certificado y discos de Gerschgorin–Weierstrass. **No** para el motor GP, ni cotas de la truncación o de la órbita (§5) |
 | CI | No ejecutado (§8) |
 
@@ -152,7 +152,29 @@ multiplicados por `2^U(−1,1)`, `2^U(−0,7,0,7)`, `2^U(−0,5,0,5)`,
 Floquet del dominio (6 armónicos; 10 o 12 si falla cerrado) y umbral lineal
 de ngspice (100 ppc) entre CE·(1 ± 1 %); se exige residuo del ajuste < 0,05.
 
-[tabla pendiente]
+| nº | Circuito | Armónicos | Floquet | ngspice | Error |
+|---|---|---|---|---|---|
+| 0 | Colpitts L 11,76 µH, C1 1,46 nF, C2 3,881 nF, 1,341 mA, R 1354 Ω | 12 | inestable a 0,47 µF; sin umbral en el barrido | aborta («timestep too small») | **sin medida** |
+| 1 | Colpitts 10,29 µH, 1,255 nF, 4,685 nF, 1,643 mA, 725,4 Ω | 6 | 0,515333 µF | 0,515456 µF | −0,024 % |
+| 2 | Colpitts 6,323 µH, 1,62 nF, 4,746 nF, 0,718 mA, 1183 Ω | 6 | 55,94 nF (modo real) | residuo del ajuste 0,999 | **sin medida** |
+| 3 | Colpitts 6,322 µH, 0,8732 nF, 3,839 nF, 0,6866 mA, 778,2 Ω | 6 (10: 10⁻⁶) | 0,640949 µF | 0,641642 (100 ppc), 0,641617 (400 ppc) µF | **−0,108 % / −0,104 %** |
+| 4 | Colpitts 10,11 µH, 1,153 nF, 3,527 nF, 1,249 mA, 1397 Ω | 12 | 31,85 nF (modo real) | residuo ~1 | **sin medida** |
+| 5 | Colpitts 5,397 µH, 0,8064 nF, 3,012 nF, 1,279 mA, 941,2 Ω | 10 | 0,445211 µF | 0,445169 µF | +0,009 % |
+| 6 | Pierce C1 95,09 pF, C2 81,03 pF, 50,37 µA | 6 | 35,9410 nF | 35,9495 nF | −0,024 % |
+| 7 | Pierce 124,0 pF, 95,72 pF, 52,41 µA | 6 | 45,6203 nF | 45,6315 nF | −0,024 % |
+| 8 | Pierce 79,96 pF, 87,85 pF, 58,53 µA | 10 | 26,0916 nF | 26,0977 nF | −0,023 % |
+
+**6 de 9 medidos**: 5 a ≤ 0,024 %; el nº 3 a −0,10 %, **sin explicar**. No
+es la truncación (10 armónicos: 10⁻⁶) ni el paso de ngspice (400 ppc:
+−3,9·10⁻⁵). Con una ventana 2,5 veces más larga (40 000 ciclos), σ = −55,2,
+−4,2 y +41,4 1/s en CE·(0,99; 1; 1,01): el umbral cuadrático de ngspice queda
+a +0,086 % del de Floquet; la frecuencia de la envolvente de ngspice es
+~1208 Hz y la del modo que sigue el dominio 1373 Hz (12 %), lo que apunta a
+que el ajuste de una sola sinusoide amortiguada no aísla ese modo (sin
+comprobar). **3 sin medida**: el método (rampa de CE y ajuste de la
+envolvente) no vale cuando manda un modo real rápido (~10⁴ 1/s: tras la rampa
+ya decayó) y en el nº 0 ngspice aborta. La prueba externa exige ≤ 2·10⁻³ (por
+el nº 3) en los 6 medidos.
 
 ## 5. Cotas rigurosas del espectro
 
