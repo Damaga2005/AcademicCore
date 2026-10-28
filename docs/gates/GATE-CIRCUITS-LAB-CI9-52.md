@@ -6,7 +6,7 @@ Python 3.13, ngspice 42. Todo local, **no es CI** (§6).
 
 | Pendiente (CI9-51 §5) | Estado |
 |---|---|
-| Transistor sin rb | **Hecho** con `r_bb` en `amplitud_balance_armonico` y `modelo="floquet"`; umbral a −0,03 % (Colpitts) y −0,026 % (Pierce) de ngspice con los mismos parásitos (§2) |
+| Transistor sin rb | **Hecho** con `r_bb` en `amplitud_balance_armonico` y `modelo="floquet"`; umbral a −0,03 % (Colpitts) y −0,027 % (Pierce) de ngspice con los mismos parásitos (§2) |
 | Transistor sin capacidades de unión | **Parcial**: Cπ y Cμ **constantes** (ya estaban en la red; ahora contrastadas con ngspice dentro de Floquet). Las capacidades de unión que dependen de la tensión (CJE, CJC) **no** |
 | Paso de ngspice fuera del Hartley y el Pierce | **Medido en el Colpitts con rbb**: 400 frente a 100 puntos por ciclo mueve el umbral −2,7·10⁻⁴ (§3) |
 | Umbral lineal fuera de los 9 circuitos | 2 circuitos más (con parásitos); fuera de esos 11, sin medir |
@@ -53,7 +53,7 @@ dos CE.
 | Circuito | ngspice (100 ppc) | Floquet con rbb | Floquet sin rbb (Cπ, Cμ) | Sin parásitos (CI9-50) |
 |---|---|---|---|---|
 | Colpitts 1 mA, rbb 100 Ω, Cπ 20 pF, Cμ 2 pF (12 armónicos) | 0,47777 µF | 0,477632 µF (**−0,03 %**) | 0,474993 µF (−0,58 %) | 0,47260 µF (−1,1 %) |
-| Pierce 40 µA, rbb 200 Ω, Cπ 10 pF, Cμ 1 pF | 41,244 nF | 41,2334 nF (**−0,026 %**) | 42,1047 nF (+2,09 %) | 37,52 nF (−9 %) |
+| Pierce 40 µA, rbb 200 Ω, Cπ 10 pF, Cμ 1 pF | 41,244 nF | 41,2334 nF (**−0,027 %**) | 42,1047 nF (+2,09 %) | 37,52 nF (−9 %) |
 
 σ medida (1/s), Colpitts: −220,6, −83,3, +67,1, +221,5 en 0,47; 0,475; 0,48 y
 0,485 µF. Pierce: −410,2, −77,3, +239,1, +532,8 en 40, 41, 42 y 43 nF. La
@@ -103,4 +103,10 @@ de 100 puntos por ciclo (5,6 ns). Con 400 puntos por ciclo: σ = −81,7 y
 
 ## 6. Comandos
 
-RESULTADOS_PENDIENTES
+| Comando | Resultado |
+|---|---|
+| `QT_QPA_PLATFORM=offscreen python -m pytest -o addopts="" -q -n 4 -rP` sobre `test_circuits_ci9_floquet_rbb.py`, `test_circuits_ci9_floquet_rbb_ngspice.py` y los 12 ficheros de osciladores del CI9-51 (externas con ngspice 42 incluidas) | **174 passed** (39 min 45 s). Salida de las externas nuevas: Colpitts umbral ngspice 4,777688·10⁻⁷ F, Floquet −0,029 %, sin rbb −0,581 %; 400 ppc 4,776395·10⁻⁷ F (−2,70·10⁻⁴), Floquet −0,002 %; Pierce 4,124440·10⁻⁸ F, Floquet −0,027 %, sin rbb +2,086 % |
+| `python tests/circuits_matriz_logica.py --write` | matriz regenerada (CI-AN-41) |
+| suite completa `QT_QPA_PLATFORM=offscreen python -m pytest -m "not external" -q -n 4` (local) | SUITE_PENDIENTE |
+
+CI de GitHub: **no ejecutado** (fusión a `main` sin CI, por decisión del usuario).
