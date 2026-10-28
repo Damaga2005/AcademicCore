@@ -112,6 +112,8 @@ Además: Aberth sobre un polinomio de raíces conocidas (10⁻¹²) y el
 
 ## 5. Lo que no se ha probado
 
+El modelo del transistor (rbb, Cπ y Cμ constantes) y el paso de ngspice en el Colpitts se tratan en el CI9-52 (`GATE-CIRCUITS-LAB-CI9-52.md`).
+
 - **Cotas rigurosas** de los ceros: la completitud es numérica (cociente en
   seis puntos), en coma flotante. Un cero con Re λ entre −10⁻⁹·ω y 0 que no
   se siga hace la fila falsa (sin veredicto), no lo decide.
