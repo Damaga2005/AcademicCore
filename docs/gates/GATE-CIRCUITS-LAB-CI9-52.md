@@ -107,6 +107,6 @@ de 100 puntos por ciclo (5,6 ns). Con 400 puntos por ciclo: σ = −81,7 y
 |---|---|
 | `QT_QPA_PLATFORM=offscreen python -m pytest -o addopts="" -q -n 4 -rP` sobre `test_circuits_ci9_floquet_rbb.py`, `test_circuits_ci9_floquet_rbb_ngspice.py` y los 12 ficheros de osciladores del CI9-51 (externas con ngspice 42 incluidas) | **174 passed** (39 min 45 s). Salida de las externas nuevas: Colpitts umbral ngspice 4,777688·10⁻⁷ F, Floquet −0,029 %, sin rbb −0,581 %; 400 ppc 4,776395·10⁻⁷ F (−2,70·10⁻⁴), Floquet −0,002 %; Pierce 4,124440·10⁻⁸ F, Floquet −0,027 %, sin rbb +2,086 % |
 | `python tests/circuits_matriz_logica.py --write` | matriz regenerada (CI-AN-41) |
-| suite completa `QT_QPA_PLATFORM=offscreen python -m pytest -m "not external" -q -n 4` (local) | SUITE_PENDIENTE |
+| suite completa `QT_QPA_PLATFORM=offscreen python -m pytest -m "not external" -q -n 4` (local) | **15 518 passed, 35 skipped, 1 xfailed, 2 failed** (recuento de la salida `-qq`). Los 2 fallos son los del CI9-51 (`test_circuits_ci9_lab_no_verificados_oraculos.py`: `pytest.approx` con tolerancia `Fraction` en pytest 9.2.0), que también fallan en `main`; no los toca este cambio |
 
 CI de GitHub: **no ejecutado** (fusión a `main` sin CI, por decisión del usuario).
