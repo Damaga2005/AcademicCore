@@ -86,7 +86,7 @@ frecuencia real):
 
 | I | x: balance | x: descriptiva | f: balance | f: descriptiva |
 |---|---|---|---|---|
-| 0,30 mA | −0,026 % | +0,17 % | +0,012 % | −0,04 % |
+| 0,30 mA | −0,027 % | +0,17 % | +0,012 % | −0,04 % |
 | 0,55 mA | −0,030 % | +0,230 % | +0,016 % | −0,073 % |
 
 (ngspice/modelo − 1.) El error baja unas 8 veces en x y 4–5 en f. La G

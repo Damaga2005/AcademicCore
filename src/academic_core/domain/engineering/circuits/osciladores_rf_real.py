@@ -58,12 +58,23 @@ se declara.
    punto.
 7. **Exponentes de Floquet** (`modelo="floquet"`, gate CI9-50): la órbita
    del balance linealizada sin promediar la envolvente (`_Floquet`); también
-   el squegging del Pierce. Que no haya más exponentes inestables que los
-   seguidos no se comprueba aquí (las pruebas lo hacen con la matriz de Hill
-   en los casos medidos).
+   el squegging del Pierce.
+8. **Espectro completo de Floquet** (gate CI9-51): `_Floquet.espectro` da
+   todos los ceros de `det` de la matriz de Hill truncada (Aberth sobre su
+   derivada logarítmica, en coma flotante) y comprueba que están todos (el
+   cociente por `Π(λ − zᵢ)` es constante). Con él, `modelo="floquet"`
+   comprueba que en la banda central no hay exponentes inestables que no se
+   sigan; si los hay, los confirma con el Newton en Decimal.
+9. **Resistencia de base** (`r_bb`, gate CI9-52): en el balance y en
+   Floquet, el transistor (exponencial, corriente de base, Cπ y Cμ) ve la
+   base interna detrás de `rbb`. El promediado no la tiene: con
+   «descriptiva» o «balance» falla cerrado; en Floquet solo da semillas.
 """
 
 from __future__ import annotations
+
+import cmath
+import math
 
 from dataclasses import dataclass
 from decimal import Decimal
@@ -651,6 +662,7 @@ class EstabilidadAmplitud:
     sensibilidad: tuple = ()         # (Re, Im) de S = dp/dG en el régimen (balance)
     ce_critica_promediado: Decimal | None = None   # floquet: el umbral del promediado del balance
     polos_promediado: tuple = ()     # floquet: los polos del promediado del balance (semillas)
+    espectro: tuple = ()             # floquet: ceros de det(Hill) de la banda central (complex)
 
 
 def _dg_relativa(x: Decimal) -> Decimal:
@@ -701,7 +713,7 @@ def estabilidad_amplitud(osc: Oscilador, r, i_polarizacion, ce, *, cb=None,
                          barrido_ce=("1e-12", "1e-3"), modelo: str = "descriptiva",
                          armonicos: int = 6, puntos: int = 128, cristal: tuple | None = None,
                          _portadora_simple: bool = False,
-                         _solo_polos: bool = False) -> EstabilidadAmplitud:
+                         _solo_polos: bool = False, r_bb=None) -> EstabilidadAmplitud:
     """Criterio de estabilidad de la amplitud («squegging») del Colpitts real.
 
     Montaje (el del contraste con ngspice): colector a `VCC` por `R` con `C1`
@@ -765,11 +777,14 @@ def estabilidad_amplitud(osc: Oscilador, r, i_polarizacion, ce, *, cb=None,
         raise EntradaInvalida("modelo: «descriptiva», «balance» o «floquet»")
     if osc.tipo == "cristal" and modelo == "descriptiva":
         raise EntradaInvalida("el squegging del Pierce es con modelo «balance» o «floquet»")
+    if r_bb not in (None, "") and modelo != "floquet":
+        # El promediado (descriptiva y balance) monta la banda base a mano, sin rbb.
+        raise EntradaInvalida("la resistencia de base rbb solo va con modelo «floquet»")
     if modelo == "floquet":
         return _estabilidad_floquet(
             osc, r, i_polarizacion, ce, cb=cb, r_base=r_base, beta=beta, ro=ro, cpi=cpi,
             cmu=cmu, r_emisor=r_emisor, temperatura=temperatura, barrido_ce=barrido_ce,
-            armonicos=armonicos, puntos=puntos, cristal=cristal)
+            armonicos=armonicos, puntos=puntos, cristal=cristal, r_bb=r_bb)
     a = None if cristal is not None else amplitud_estabilizada(
         osc, r, i_polarizacion, beta=beta, r_base=r_base, ro=ro, cpi=cpi, cmu=cmu,
         temperatura=temperatura)
@@ -1273,7 +1288,8 @@ class AmplitudBalance:
 
 def _circuito_hb(osc: Oscilador, rd: Decimal, tr: Transistor, rbd, cb, ce,
                  gm: Decimal | None = None, bd: Decimal | None = None,
-                 re_: Decimal | None = None, cristal: tuple | None = None) -> tuple:
+                 re_: Decimal | None = None, cristal: tuple | None = None,
+                 rbb: Decimal | None = None) -> tuple:
     """Red lineal del balance armónico y el nudo de emisor.
 
     Colpitts: L del colector a la base (en serie con `cb` si la hay), C1, C2,
@@ -1284,10 +1300,14 @@ def _circuito_hb(osc: Oscilador, rd: Decimal, tr: Transistor, rbd, cb, ce,
     colector (salida), y R en el colector.
     Con `ce` el emisor es un nudo con CE a masa. Los parásitos van referidos
     al emisor. Con `gm`, la transconductancia lineal gm·vbe y la corriente de
-    base gm·vbe/β (para la comprobación de polos)."""
+    base gm·vbe/β (para la comprobación de polos).
+    Con `rbb` (resistencia de base, gate CI9-52) el transistor ve la base
+    interna `bi` (`_base(rbb)`), unida a la base exterior `b` por `rbb`: la
+    exponencial, la inyección de base, Cπ y Cμ van a `bi`."""
     from .osciladores_rf import _comp
     v = _valores(osc)
     e = "0" if ce is None else "e"
+    bi = _base(rbb)
     c = Circuit("hb")
     if osc.tipo == "colpitts":
         if cb is None:
@@ -1326,16 +1346,23 @@ def _circuito_hb(osc: Oscilador, rd: Decimal, tr: Transistor, rbd, cb, ce,
             _comp(c, "R3", "R", re_, "Ω", {"1": "e", "2": "0"})
     if tr.ro is not None:
         _comp(c, "R8", "R", tr.ro, "Ω", {"1": "c", "2": e})
+    if rbb is not None:
+        _comp(c, "R9", "R", rbb, "Ω", {"1": "b", "2": bi})
     if tr.cpi is not None:
-        _comp(c, "C7", "C", tr.cpi, "F", {"1": "b", "2": e})
+        _comp(c, "C7", "C", tr.cpi, "F", {"1": bi, "2": e})
     if tr.cmu is not None:
-        _comp(c, "C8", "C", tr.cmu, "F", {"1": "b", "2": "c"})
+        _comp(c, "C8", "C", tr.cmu, "F", {"1": bi, "2": "c"})
     if gm is not None:
         c.add(Component("G1", "G", Quantity(gm, parse_unit("S")), {"+": e, "-": "c"},
-                        {"cp": "b", "cn": e}))
+                        {"cp": bi, "cn": e}))
         if bd is not None:
-            _comp(c, "R7", "R", bd / gm, "Ω", {"1": "b", "2": e})
+            _comp(c, "R7", "R", bd / gm, "Ω", {"1": bi, "2": e})
     return c, e
+
+
+def _base(rbb) -> str:
+    """Nudo de la base que ve el transistor: `bi` con resistencia de base."""
+    return "b" if rbb is None else "bi"
 
 
 class _NucleoBalance:
@@ -1343,14 +1370,15 @@ class _NucleoBalance:
     (armónicos a x y ω fijos; todo junto) del balance armónico."""
 
     def __init__(self, osc, rd, ie, vt, bd, rbd, tr, cbd, ced, red_, armonicos, puntos,
-                 cristal=None):
+                 cristal=None, rbb=None):
         from academic_core.domain.engineering.math.decimal_complex import DecimalComplex as DC
         self.DC = DC
         self.osc, self.rd, self.ie, self.vt, self.bd, self.rbd, self.tr = osc, rd, ie, vt, bd, rbd, tr
         self.cbd, self.ced, self.red_ = cbd, ced, red_
         self.n, self.m = armonicos, puntos
         circuito, self.emisor = _circuito_hb(osc, rd, tr, rbd, cbd, ced, re_=red_,
-                                             cristal=cristal)
+                                             cristal=cristal, rbb=rbb)
+        self.base, self.rbb = _base(rbb), rbb
         self.red = MnaS(circuito)
         self.inv_b = _CERO if bd is None else _UNO / bd
         self.pi2 = _DOS * decimal_pi()
@@ -1363,9 +1391,10 @@ class _NucleoBalance:
         s_ = n if isinstance(n, DC) else DC(_CERO, Decimal(n) * w)
         clave = (s_.re, s_.im)
         if clave not in self.cache:
+            b_ = self.base
             rc = self.red.resuelve(s_, corrientes=(("c", self.emisor, _UNO),))
-            rb = self.red.resuelve(s_, corrientes=(("b", self.emisor, _UNO),))
-            hc, hb = rc["b"] - rc[self.emisor], rb["b"] - rb[self.emisor]
+            rb = self.red.resuelve(s_, corrientes=((b_, self.emisor, _UNO),))
+            hc, hb = rc[b_] - rc[self.emisor], rb[b_] - rb[self.emisor]
             self.cache[clave] = hc + hb * DC(self.inv_b, _CERO)
         return self.cache[clave]
 
@@ -1571,7 +1600,7 @@ def amplitud_balance_armonico(osc: Oscilador, r, i_polarizacion, *, beta=None,
                               r_base=None, ro=None, cpi=None, cmu=None, cb=None, ce=None,
                               r_emisor=None, temperatura="300.15", armonicos: int = 6,
                               puntos: int = 128, cristal: tuple | None = None,
-                              verifica_truncacion: bool = True) -> AmplitudBalance:
+                              verifica_truncacion: bool = True, r_bb=None) -> AmplitudBalance:
     """Amplitud y frecuencia del Colpitts, del Hartley o del Pierce por balance armónico.
 
     La función descriptiva (`amplitud_estabilizada`) supone vbe sinusoidal.
@@ -1592,7 +1621,11 @@ def amplitud_balance_armonico(osc: Oscilador, r, i_polarizacion, *, beta=None,
     Rs del resonador). La descriptiva de partida es la del primer armónico
     con la red lineal del Pierce: G = gm crítica con rπ = β/G (bisección
     sobre la parte real del par dominante) y G(x) = G (emisor a masa de
-    señal)."""
+    señal).
+
+    `r_bb` (gate CI9-52): resistencia de base del transistor, entre la base
+    exterior y la interna (la de la exponencial, Cπ y Cμ). La descriptiva de
+    partida no la tiene (solo es la semilla del Newton)."""
     if not isinstance(osc, Oscilador) or osc.tipo not in ("colpitts", "hartley", "cristal"):
         raise EntradaInvalida("el balance armónico es para el Colpitts, el Hartley o el cristal")
     if (osc.tipo == "cristal") != (cristal is not None):
@@ -1616,11 +1649,12 @@ def amplitud_balance_armonico(osc: Oscilador, r, i_polarizacion, *, beta=None,
         red_ = None if r_emisor in (None, "") else _positivo(r_emisor, "RE")
         if red_ is not None and ced is None:
             raise EntradaInvalida("RE va en paralelo con CE: falta CE")
+        rbbd = None if r_bb in (None, "") else _positivo(r_bb, "rbb")
         tr = Transistor(ro=None if ro in (None, "") else _positivo(ro, "ro"),
                         cpi=None if cpi in (None, "") else _positivo(cpi, "Cπ"),
                         cmu=None if cmu in (None, "") else _positivo(cmu, "Cμ"))
         nb = _NucleoBalance(osc, rd, ie, vt, bd, rbd, tr, cbd, ced, red_, armonicos, puntos,
-                            cristal=crd)
+                            cristal=crd, rbb=rbbd)
         pi2 = nb.pi2
         if a is not None:
             x_d, f_d = a.x, a.f
@@ -1649,14 +1683,14 @@ def amplitud_balance_armonico(osc: Oscilador, r, i_polarizacion, *, beta=None,
         if armonicos == 1:
             # Segundo camino 2: con gm = G el par dominante de la red está sobre jω.
             lin, _e = _circuito_hb(osc, rd, tr, rbd, cbd, ced, gm=g.re, bd=bd, re_=red_,
-                                   cristal=crd)
+                                   cristal=crd, rbb=rbbd)
             p, _ = _par_dominante(lin, w)
             verificacion.append((
                 "un armónico: con gm = G el par dominante de la red está sobre jω",
                 abs(p.re) <= Decimal("1e-18") * p.modulus() and abs(p.im / w - _UNO) <= Decimal("1e-18")
                 and abs(g.im) <= Decimal("1e-30") * g.re,
                 f"p = {p.re} + j{p.im}; ω = {w}"))
-            if cbd is None and ced is None:
+            if cbd is None and ced is None and rbbd is None:
                 verificacion.append((
                     "un armónico sin CB ni CE: es la función descriptiva",
                     abs(x / x_d - _UNO) <= Decimal("1e-20") and abs(w / (pi2 * f_d) - _UNO) <= Decimal("1e-20"),
@@ -1667,7 +1701,7 @@ def amplitud_balance_armonico(osc: Oscilador, r, i_polarizacion, *, beta=None,
                     osc, r, i_polarizacion, beta=beta, r_base=r_base, ro=ro, cpi=cpi, cmu=cmu,
                     cb=cb, ce=ce, r_emisor=r_emisor, temperatura=temperatura,
                     armonicos=armonicos + 4, puntos=max(puntos, 8 * (armonicos + 4)),
-                    cristal=cristal, verifica_truncacion=False)
+                    cristal=cristal, verifica_truncacion=False, r_bb=r_bb)
                 dx_t, df_t = abs(mas.x / x - _UNO), abs(mas.f * pi2 / w - _UNO)
                 verificacion.append((
                     "truncación: con 4 armónicos más, x y f cambian < 1e-4",
@@ -1677,7 +1711,8 @@ def amplitud_balance_armonico(osc: Oscilador, r, i_polarizacion, *, beta=None,
                                             ro=ro, cpi=cpi, cmu=cmu, cb=cb, ce=ce,
                                             r_emisor=r_emisor, temperatura=temperatura,
                                             armonicos=1, puntos=max(64, puntos // 2),
-                                            cristal=cristal, verifica_truncacion=False)
+                                            cristal=cristal, verifica_truncacion=False,
+                                            r_bb=r_bb)
             verificacion.append(("la corrida de un armónico se comprueba (polos y descriptiva)",
                                  all(ok for _t, ok, _d in uno.verificacion),
                                  "; ".join(f"{t}: {ok}" for t, ok, _d in uno.verificacion)))
@@ -1693,7 +1728,12 @@ def amplitud_balance_armonico(osc: Oscilador, r, i_polarizacion, *, beta=None,
                        + ("" if crd is None else
                           f"; Pierce: C1 = {crd[0]} F (base), C2 = {crd[1]} F (colector), "
                           f"Rs = {crd[2]} Ω"),
-                       "BJT exponencial sin memoria (sin capacidades de unión ni rb)",
+                       "BJT exponencial sin memoria"
+                       + ("" if rbbd is None else f"; rbb = {rbbd} Ω hasta la base interna")
+                       + ("" if tr.cpi is None and tr.cmu is None else
+                          "; Cπ y Cμ constantes (no de unión: no dependen de la tensión)")
+                       + ("" if rbbd is not None or tr.cpi is not None or tr.cmu is not None
+                          else " (sin capacidades ni rb)"),
                        f"{armonicos} armónicos y {puntos} puntos de cuadratura"))
 
 
@@ -1778,11 +1818,196 @@ class _Floquet:
         return None
 
 
+    # -- espectro completo (gate CI9-51) ---------------------------------------
+    def _mna_flotante(self):
+        """(G, C, q, r) del MNA en coma flotante: `(G + sC)·X = −q·δic`, `δvbe = rᵀ·X`."""
+        nb = self.nb
+        red = nb.red
+        n = red.n
+        g = [[float(z) for z in fila] for fila in red.g]
+        c = [[float(z) for z in fila] for fila in red.cap]
+        q, r = [0.0] * n, [0.0] * n
+        i_c, i_b, i_e = red._i("c"), red._i(nb.base), red._i(nb.emisor)
+        inv_b = float(nb.inv_b)
+        for nudo, peso in ((i_c, 1.0), (i_e, -1.0), (i_b, inv_b), (i_e, -inv_b)):
+            if nudo is not None:
+                q[nudo] += peso
+        for nudo, peso in ((i_b, 1.0), (i_e, -1.0)):
+            if nudo is not None:
+                r[nudo] += peso
+        return g, c, q, r
+
+    def _polos_red(self) -> list:
+        """Ceros de `det(G + s·C)` (coma flotante), de los coeficientes del MNA."""
+        w = self.w
+        with con_precision():
+            coefs = self.nb.red.coeficientes_det(w)
+        mayor = max(abs(z) for z in coefs)
+        coefs = [float(z / mayor) if abs(z) > Decimal("1e-30") * mayor else 0.0 for z in coefs]
+        while coefs and coefs[-1] == 0:
+            coefs.pop()
+        bajo = 0
+        while bajo < len(coefs) and coefs[bajo] == 0:
+            bajo += 1
+        return [0j] * bajo + [u * float(w) for u in _aberth_polinomio(coefs[bajo:])]
+
+    def espectro(self) -> "_Espectro":
+        """Todos los ceros de `P(λ) = det(Hill) = Π_k det A(λ + jkω) · det(I − D(λ)·T)`.
+
+        `P` es un polinomio de grado `N = (2K + 1)·d` (`d`, el grado de
+        `det(G + sC)`): Aberth con su derivada logarítmica
+        `Σ_k Σ_i 1/(λ + jkω − p_i) + tr(M⁻¹·M')` (`M = I − D·T`,
+        `D' = diag H'`), en coma flotante. Completitud: si están los `N` ceros,
+        `P(λ)/Π(λ − zᵢ)` es una constante; se compara en seis puntos con `P`
+        evaluado por las LU (sin los polos de la red)."""
+        g, c, q, r = self._mna_flotante()
+        n = len(g)
+        k_ = self.k
+        w = float(self.w)
+        gn = {m: complex(float(z.re), float(z.im)) for m, z in self.g.items()}
+        polos = self._polos_red()
+        ks = range(-k_, k_ + 1)
+        m = 2 * k_ + 1
+        grado = m * len(polos)
+
+        def bloques(lam):
+            hs, hp, log_a = [], [], 0j
+            for k in ks:
+                s_ = lam + 1j * k * w
+                fac = _lu_flotante([[g[i][j] + s_ * c[i][j] for j in range(n)] for i in range(n)])
+                x = _sol_flotante(fac, [-v for v in q])
+                xp = _sol_flotante(fac, [-sum(c[i][j] * x[j] for j in range(n)) for i in range(n)])
+                hs.append(sum(r[i] * x[i] for i in range(n)))
+                hp.append(sum(r[i] * xp[i] for i in range(n)))
+                log_a += fac[2]
+            fm = _lu_flotante([[(1.0 if i == j else 0.0) - hs[i] * gn[i - j] for j in range(m)]
+                               for i in range(m)])
+            return hs, hp, log_a, fm
+
+        def derivada_log(lam):
+            _hs, hp, _la, fm = bloques(lam)
+            traza = sum(_sol_flotante(fm, [-hp[i] * gn[i - j] for i in range(m)])[j]
+                        for j in range(m))
+            return traza + sum(1 / (lam + 1j * k * w - p) for k in ks for p in polos)
+
+        z = [p + 1j * k * w + (1 + 0.7j) * 1e-3 * w for k in ks for p in polos]
+        hecho = [False] * grado
+        iteraciones = 0
+        for iteraciones in range(1, 401):
+            for i in range(grado):
+                if hecho[i]:
+                    continue
+                try:
+                    paso = 1 / (derivada_log(z[i])
+                                - sum(1 / (z[i] - z[j]) for j in range(grado) if j != i))
+                except ZeroDivisionError:
+                    paso = (0.37 + 0.11j) * 1e-6 * w
+                z[i] -= paso
+                hecho[i] = abs(paso) <= 1e-11 * max(abs(z[i]), w)
+            if all(hecho):
+                break
+        convergio = all(hecho)
+        cociente = None
+        if convergio:
+            logs = []
+            for radio in (0.31 * w, (k_ + 1.7) * w):
+                for ang in (0.3, 2.2, 4.1):
+                    lam = radio * cmath.exp(1j * ang)
+                    _hs, _hp, log_a, fm = bloques(lam)
+                    logs.append(log_a + fm[2] - sum(cmath.log(lam - zi) for zi in z))
+            cociente = max(abs(cmath.exp(lg - logs[0]) - 1) for lg in logs[1:])
+        return _Espectro(raices=tuple(z), grado=grado, d=len(polos), convergio=convergio,
+                         cociente=cociente, iteraciones=iteraciones, w=w)
+
+
+@dataclass(frozen=True)
+class _Espectro:
+    raices: tuple            # los N ceros de det(Hill) (complex)
+    grado: int               # N = (2K + 1)·d
+    d: int                   # grado de det(G + sC)
+    convergio: bool
+    cociente: float | None   # máx |q(λ)/q(λ₀) − 1|, q = P/Π(λ − zᵢ)
+    iteraciones: int
+    w: float
+
+    def central(self) -> tuple:
+        """Los de la banda central `|Im λ| ≤ ω/2` (incluido el borde)."""
+        return tuple(z for z in self.raices if abs(z.imag) <= self.w / 2 * (1 + 1e-9))
+
+
+def _lu_flotante(a: list) -> tuple:
+    """LU con pivote parcial en coma flotante: `(lu, permutación, log det)`."""
+    n = len(a)
+    a = [fila[:] for fila in a]
+    perm = list(range(n))
+    log_det = 0j
+    for k in range(n):
+        piv = max(range(k, n), key=lambda i: abs(a[i][k]))
+        if a[piv][k] == 0:
+            raise ZeroDivisionError("matriz singular")
+        if piv != k:
+            a[k], a[piv] = a[piv], a[k]
+            perm[k], perm[piv] = perm[piv], perm[k]
+            log_det += 1j * math.pi
+        log_det += cmath.log(a[k][k])
+        fila_k = a[k]
+        for i in range(k + 1, n):
+            f = a[i][k] / fila_k[k]
+            a[i][k] = f
+            if f:
+                fila_i = a[i]
+                for j in range(k + 1, n):
+                    fila_i[j] -= f * fila_k[j]
+    return a, perm, log_det
+
+
+def _sol_flotante(fac: tuple, b: list) -> list:
+    a, perm, _ld = fac
+    n = len(a)
+    y = [b[i] for i in perm]
+    for i in range(n):
+        y[i] -= sum(a[i][j] * y[j] for j in range(i))
+    for i in range(n - 1, -1, -1):
+        y[i] = (y[i] - sum(a[i][j] * y[j] for j in range(i + 1, n))) / a[i][i]
+    return y
+
+
+def _aberth_polinomio(coefs: list) -> list:
+    """Ceros de `Σ coefs[i]·u^i` (coma flotante; grado pequeño)."""
+    grado = len(coefs) - 1
+    if grado < 1:
+        return []
+    deriv = [i * coefs[i] for i in range(1, grado + 1)]
+
+    def valor(cs, u):
+        acc = 0j
+        for a_ in reversed(cs):
+            acc = acc * u + a_
+        return acc
+    z = [cmath.exp(1j * (2 * math.pi * i / grado + 0.4)) for i in range(grado)]
+    for _ in range(500):
+        maximo = 0.0
+        for i in range(grado):
+            p = valor(coefs, z[i])
+            if p == 0:
+                continue
+            paso = 1 / (valor(deriv, z[i]) / p - sum(1 / (z[i] - z[j])
+                                                     for j in range(grado) if j != i))
+            z[i] -= paso
+            maximo = max(maximo, abs(paso) / max(abs(z[i]), 1e-300))
+        if maximo < 1e-15:
+            break
+    return z
+
+
 def _estabilidad_floquet(osc, r, i_polarizacion, ce, *, cb, r_base, beta, ro, cpi, cmu,
                          r_emisor, temperatura, barrido_ce, armonicos, puntos,
-                         cristal) -> EstabilidadAmplitud:
+                         cristal, r_bb=None) -> EstabilidadAmplitud:
     """`estabilidad_amplitud(..., modelo="floquet")`: exponentes de Floquet de
-    la órbita del balance, desde los polos del promediado del balance."""
+    la órbita del balance, desde los polos del promediado del balance.
+
+    Con `r_bb` el promediado (sin rbb) solo da las semillas; la portadora
+    (amplitud_balance_armonico con rbb) y los exponentes son con rbb."""
     kw = dict(cb=cb, r_base=r_base, beta=beta, ro=ro, cpi=cpi, cmu=cmu, r_emisor=r_emisor,
               temperatura=temperatura, barrido_ce=barrido_ce, cristal=cristal)
     bal = estabilidad_amplitud(osc, r, i_polarizacion, ce, modelo="balance",
@@ -1797,6 +2022,7 @@ def _estabilidad_floquet(osc, r, i_polarizacion, ce, *, cb, r_base, beta, ro, cp
         vt = tension_termica(temperatura)
         bd = None if beta in (None, "") else _positivo(beta, "β")
         rbd = None if r_base in (None, "") else _positivo(r_base, "R base")
+        rbbd = None if r_bb in (None, "") else _positivo(r_bb, "rbb")
         tr = Transistor(ro=None if ro in (None, "") else _positivo(ro, "ro"),
                         cpi=None if cpi in (None, "") else _positivo(cpi, "Cπ"),
                         cmu=None if cmu in (None, "") else _positivo(cmu, "Cμ"))
@@ -1812,7 +2038,7 @@ def _estabilidad_floquet(osc, r, i_polarizacion, ce, *, cb, r_base, beta, ro, cp
 
         def floquet(c_e: Decimal, n_arm: int = armonicos, n_pts: int = puntos):
             nb = _NucleoBalance(osc, rd, ie, vt, bd, rbd, tr, cbd, c_e, red, n_arm, n_pts,
-                                cristal=crd)
+                                cristal=crd, rbb=rbbd)
             u = nb.resuelve(semilla[0], semilla[1], ie)
             return _Floquet(nb, u[0], u[1], u[2:], ie, n_arm), u
 
@@ -1839,8 +2065,20 @@ def _estabilidad_floquet(osc, r, i_polarizacion, ce, *, cb, r_base, beta, ro, cp
         # De la llamada del balance cuentan las filas de la portadora (la órbita
         # que se linealiza); las del promediado solo dan las semillas.
         portadora = ("balance (amplitud): ", "balance: el régimen cierra")
-        verificacion = [("portadora del balance: " + t, ok, d) for t, ok, d in bal.verificacion
-                        if t.startswith(portadora)]
+        if rbbd is None:
+            verificacion = [("portadora del balance: " + t, ok, d)
+                            for t, ok, d in bal.verificacion if t.startswith(portadora)]
+        else:
+            # El promediado no tiene rbb: la portadora se comprueba con rbb aparte.
+            amp = amplitud_balance_armonico(
+                osc, r, i_polarizacion, beta=beta, r_base=r_base, ro=ro, cpi=cpi, cmu=cmu,
+                cb=cb, ce=ce, r_emisor=r_emisor, temperatura=temperatura,
+                armonicos=armonicos, puntos=puntos, cristal=cristal, r_bb=r_bb)
+            verificacion = [("portadora del balance: balance (amplitud, con rbb): " + t, ok, d)
+                            for t, ok, d in amp.verificacion]
+            verificacion.append((
+                "portadora del balance: la órbita de Floquet es la de amplitud_balance_armonico "
+                "con rbb", abs(amp.x / u[0] - _UNO) <= Decimal("1e-20"), f"{u[0]} / {amp.x}"))
         informativas = tuple(f"promediado del balance (semilla, no decide): {t}: {ok}"
                              for t, ok, _d in bal.verificacion if not t.startswith(portadora))
         convergen = all(z is not None for z in raices)
@@ -1880,6 +2118,50 @@ def _estabilidad_floquet(osc, r, i_polarizacion, ce, *, cb, r_base, beta, ro, cp
             "Floquet: con 4 armónicos más y el doble de puntos, |Δλ|/|λ| ≤ 1e-4",
             trunc is not None and trunc <= Decimal("1e-4"),
             f"|Δλ|/|λ| = {trunc if trunc is None else f'{trunc:.3E}'}"))
+
+        # Espectro completo (CI9-51): en la banda central, ¿hay exponentes con
+        # Re λ ≥ −1e-9·ω que no se siguen? Si los hay, Newton en Decimal.
+        esp = fl.espectro()
+        tol = Decimal("1e-9") * w
+        verificacion.append((
+            "Floquet (espectro completo): Aberth converge en los N = (2K + 1)·d ceros de det(Hill)",
+            esp.convergio, f"N = {esp.grado} (d = {esp.d}), {esp.iteraciones} iteraciones"))
+        verificacion.append((
+            "Floquet (espectro completo): P(λ)/Π(λ − zᵢ) es constante (están todos los ceros)",
+            esp.cociente is not None and esp.cociente <= 1e-6,
+            f"máx |q/q₀ − 1| = {esp.cociente if esp.cociente is None else f'{esp.cociente:.3E}'}"))
+        central = esp.central()
+        seguidos = [complex(float(z.re), float(z.im)) for z in raices]
+        seguidos += [z.conjugate() for z in seguidos if z.imag != 0]
+
+        def es_seguido(zc):
+            return any(abs(zc - s_) <= 1e-6 * abs(s_) for s_ in seguidos)
+        en_espectro = all(any(abs(zc - s_) <= 1e-6 * abs(s_) for zc in central)
+                          for s_ in seguidos)
+        verificacion.append((
+            "Floquet (espectro completo): cada exponente seguido está en el espectro "
+            "(|Δλ| ≤ 1e-6·|λ|)", en_espectro, f"{len(central)} ceros en la banda central"))
+        fase = [zc for zc in central if abs(zc) <= float(tol)]
+        verificacion.append((
+            "Floquet (espectro completo): un solo cero en |λ| ≤ 1e-9·ω (el modo de fase)",
+            len(fase) == 1, f"{[f'{zc:.3e}' for zc in fase]}"))
+        extra = [zc for zc in central if abs(zc) > float(tol) and not es_seguido(zc)
+                 and zc.imag >= -1e-6 * abs(zc) and zc.real >= -float(tol)]
+        confirmados = []
+        for zc in extra:
+            semilla_ = DC(Decimal(repr(zc.real)), Decimal(repr(zc.imag)))
+            z_ = real_si_lo_es(fl.raiz(semilla_))
+            if z_ is not None and abs(complex(float(z_.re), float(z_.im)) - zc) <= 1e-6 * abs(zc) \
+                    and abs(z_.re) > tol:
+                confirmados.append(z_)
+        verificacion.append((
+            "Floquet (espectro completo): en la banda central, todo exponente con Re λ ≥ −1e-9·ω "
+            "es seguido o se confirma con el Newton en Decimal",
+            len(confirmados) == len(extra),
+            f"no seguidos: {[f'{zc:.6e}' for zc in extra]}; confirmados: {confirmados}; "
+            f"fuera de la banda central con Re > 0: "
+            f"{sum(1 for zc in esp.raices if zc.real > float(tol) and zc not in central)}"))
+        raices = raices + confirmados
 
         def re_lento(c_e: Decimal, lam0):
             fl_, _ = floquet(c_e)
@@ -1944,13 +2226,17 @@ def _estabilidad_floquet(osc, r, i_polarizacion, ce, *, cb, r_base, beta, ro, cp
         supuestos = bal.supuestos + informativas + (
             f"Floquet ({armonicos} armónicos): det(I − D(λ)·T) = 0 sobre la órbita del balance; "
             "sin promediado de la envolvente",
-            "se siguen los exponentes que continúan a los polos del promediado: que no haya "
-            "otros exponentes con Re > 0 no se comprueba aquí (las pruebas del gate CI9-50 lo "
-            "comprueban con los autovalores de la matriz de Hill en los casos medidos)",
-        )
+            "se siguen los exponentes que continúan a los polos del promediado; el espectro "
+            "completo de la matriz de Hill truncada (Aberth en coma flotante, CI9-51) comprueba "
+            "que en la banda central no hay otros con Re λ ≥ −1e-9·ω (o los confirma en "
+            "Decimal); los ceros fuera de la banda central (bordes de la truncación) no deciden",
+        ) + (() if rbbd is None else (
+            f"rbb = {rbbd} Ω hasta la base interna (exponencial, Cπ y Cμ en ella) en la órbita y "
+            "en Floquet; el promediado que da las semillas y la semilla del umbral no la tiene",))
         return EstabilidadAmplitud(
             tipo=osc.tipo, ce=ced, estable=estable, polos=polos, coeficientes=(),
             ce_critica=ce_crit, sigma_prima=bal.sigma_prima, x=u[0],
             verificacion=tuple(verificacion), pasos=bal.pasos, supuestos=supuestos,
             modelo="floquet", sensibilidad=bal.sensibilidad,
-            ce_critica_promediado=bal.ce_critica, polos_promediado=bal.polos)
+            ce_critica_promediado=bal.ce_critica, polos_promediado=bal.polos,
+            espectro=tuple(sorted(central, key=lambda z: (z.real, z.imag))))
