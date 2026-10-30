@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-10-30 (2) - CI-9: protocolo limpio en el nº 1 de la familia y Hartley con GP (CI9-55)
+
+- Nº 1: el −0,024 % de ngspice a 100 ppc se debe en lo esencial al paso de ngspice (σ en el umbral del shooting: −3,59 / +1,15 / +0,21 1/s a 100 / 200 / 400 ppc, resolución del ajuste ≈ 0,5 1/s; dominio a +2,5·10⁻⁵ del shooting). Es una medida en un punto, no un umbral medido a 400 ppc.
+- **No verificado**: nº 5 (el Newton del shooting desborda), nº 6–8 (no hay shooting del Pierce con cristal), Pierce con GP; Hartley con GP: dominio 8,66454 nF con 12 armónicos (con 3 y 6 el motor falla cerrado) **sin contraste** porque ngspice aborta con el modelo GP completo (`Timestep too small`, 5,8 µs).
+- Arreglo en el oráculo: `circuits_shooting.exponentes` escribe −∞ explícito para un multiplicador exactamente 0 (antes `RuntimeWarning` de `log(0)`); prueba nueva que falla sin el arreglo. `GATE-CIRCUITS-LAB-CI9-55.md`. Local; CI no ejecutado.
+
 ## 2026-10-30 - CI-9: Colpitts nº 3 explicado, GP en más circuitos y cotas rigurosas del motor GP
 
 - Colpitts nº 3 (−0,10 % de ngspice): era un sesgo del protocolo de medida (la tasa de la envolvente tras un transitorio grande depende de la amplitud). Un shooting en el tiempo (`tests/circuits_shooting.py`, sin truncación) da el umbral del dominio a −6·10⁻⁶ (−1,4·10⁻¹⁰ con las mismas constantes); un gemelo en scipy reproduce el sesgo y ngspice con arranque sobre la órbita coincide a ≲ 0,01 %. Sin aislar qué parte del protocolo lo causa.
