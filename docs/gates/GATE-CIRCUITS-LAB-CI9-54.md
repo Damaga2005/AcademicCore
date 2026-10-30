@@ -158,6 +158,6 @@ Prefijo: `QT_QPA_PLATFORM=offscreen python -m pytest -o addopts="" -q`.
 | `-m slow tests/test_circuits_ci9_54_ngspice.py` (gemelo) | 1 passed (228 s) |
 | `python tests/circuits_matriz_logica.py --write`; `tests/test_circuits_matriz_trazable.py` | matriz regenerada; 10 passed |
 | Dominio GP en A y B (12 arm.), shooting GP y K = 16 | medidos con scripts auxiliares (no en el repositorio); los valores van fijos en `test_circuits_ci9_54_gp_shooting.py`, cuyas pruebas `slow` los repiten |
-| Suite completa `-m "not external" -qq -n 4` | ver el final de este documento |
+| Suite completa `-m "not external" -qq -n 4` | **no completada**: lanzada, iba por el 6 % sin fallos cuando se hizo el merge (se pidió sin esperar). Las pruebas `slow` nuevas de `test_circuits_ci9_54_gp_shooting.py` (dominio A/B y shooting A/B) **no se han ejecutado por pytest**; sus valores salen de los scripts auxiliares |
 
 CI de GitHub: **no ejecutado**.
