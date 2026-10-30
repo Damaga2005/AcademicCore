@@ -316,7 +316,14 @@ def cotas_espectro(fl, raices: tuple, prec: int = _PREC) -> CotasEspectro:
     if ar.contiene_cero(c_n):
         return CotasEspectro(False, f"el coeficiente de λ^{grado} puede ser cero: grado no "
                              "certificado", grado, c_n, (), (), w)
-    # 2. Correcciones de Weierstrass y discos de Gerschgorin.
+    return _discos_de_weierstrass(ar, p, c_n, grado, raices, w)
+
+
+def _discos_de_weierstrass(ar: "_Aritmetica", p, c_n: tuple, grado: int, raices: tuple,
+                           w: Decimal) -> CotasEspectro:
+    """Discos de Gerschgorin sobre la matriz de Weierstrass para el polinomio `p` (evaluador
+    en bolas), de grado exacto `grado` y coeficiente principal `c_n` (una bola sin el cero)."""
+    # Correcciones de Weierstrass y discos de Gerschgorin.
     zs = [ar.exacto(Decimal(repr(z.real)), Decimal(repr(z.imag))) for z in raices]
     discos = []
     for i, z in enumerate(zs):

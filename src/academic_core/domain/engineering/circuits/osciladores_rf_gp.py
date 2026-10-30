@@ -892,7 +892,7 @@ def floquet_gummel_poon(osc: Oscilador, r, i_polarizacion, ce, *, modelo: Modelo
                         beta=None, r_base=None, ro=None, cb=None, r_emisor=None,
                         temperatura="300.15", armonicos: int = 6, puntos: int = 128,
                         cristal: tuple | None = None, barrido_ce=("1e-12", "1e-3"),
-                        umbral: bool = True) -> EstabilidadAmplitud:
+                        umbral: bool = True, cotas_rigurosas: bool = False) -> EstabilidadAmplitud:
     """Estabilidad de la amplitud (squegging) con el BJT de Gummel–Poon.
 
     1. Órbita: `balance_gummel_poon` (con su truncación).
@@ -903,6 +903,10 @@ def floquet_gummel_poon(osc: Oscilador, r, i_polarizacion, ce, *, modelo: Modelo
     4. Con `umbral`: secante sobre `Re λ` del dominante en CE, desde el umbral
        del promediado del balance con los equivalentes lineales (solo semilla);
        el cambio de signo a ±1e-6 y la truncación (+4 armónicos) se comprueban.
+
+    Con `cotas_rigurosas`: además, los ceros de la matriz de Hill **guardada** se encierran con
+    `cotas_espectro_gp` (polinomio exacto en fracciones y discos de Gerschgorin–Weierstrass);
+    no cubre la truncación ni la órbita. Coste: `n·L + g·L + 2` evaluaciones exactas.
 
     Falla cerrado (`estable = None`) si alguna fila es falsa."""
     if not (isinstance(armonicos, int) and 1 <= armonicos <= 20):
@@ -971,6 +975,12 @@ def floquet_gummel_poon(osc: Oscilador, r, i_polarizacion, ce, *, modelo: Modelo
             len(confirmados) == len(elegidos) and bool(confirmados),
             f"elegidos {[f'{zc:.6e}' for zc in elegidos]}"))
         dominante = max(confirmados, key=lambda z_: z_.re) if confirmados else None
+        cot = None
+        if cotas_rigurosas:
+            from .cotas_espectro_gp import cotas_espectro_gp
+            from .osciladores_rf_real import _filas_cotas
+            cot, filas_cotas = _filas_cotas(fl, esp, confirmados, calcula=cotas_espectro_gp)
+            verificacion += filas_cotas
         if dominante is not None:
             # Truncación: 4 armónicos más y el doble de puntos.
             nb2, u2 = orbita(ced, armonicos + 4, max(2 * puntos, 8 * (armonicos + 4)))
@@ -1053,7 +1063,7 @@ def floquet_gummel_poon(osc: Oscilador, r, i_polarizacion, ce, *, modelo: Modelo
             ce_critica=ce_crit, sigma_prima=_CERO, x=u[0],
             verificacion=tuple(verificacion), supuestos=supuestos, modelo="floquet-gp",
             ce_critica_promediado=semilla_umbral,
-            espectro=tuple(sorted(central, key=lambda z_: (z_.real, z_.imag))))
+            espectro=tuple(sorted(central, key=lambda z_: (z_.real, z_.imag))), cotas=cot)
 
 
 def _incognitas(nb: _NucleoGP) -> int:

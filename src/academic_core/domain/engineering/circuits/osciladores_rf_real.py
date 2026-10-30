@@ -2418,10 +2418,12 @@ def _estabilidad_floquet(osc, r, i_polarizacion, ce, *, cb, r_base, beta, ro, cp
             espectro=tuple(sorted(central, key=lambda z: (z.real, z.imag))), cotas=cot)
 
 
-def _filas_cotas(fl, esp, raices) -> tuple:
-    """Filas de las cotas rigurosas del espectro (gate CI9-53, `cotas_espectro`)."""
-    from .cotas_espectro import cotas_espectro
-    cot = cotas_espectro(fl, esp.raices)
+def _filas_cotas(fl, esp, raices, calcula=None) -> tuple:
+    """Filas de las cotas rigurosas del espectro (gate CI9-53, `cotas_espectro`; con
+    `calcula`, otro cálculo de las cotas: el del motor de Gummel–Poon, gate CI9-54)."""
+    if calcula is None:
+        from .cotas_espectro import cotas_espectro as calcula
+    cot = calcula(fl, esp.raices)
     filas = [(
         "cotas rigurosas (bolas en Decimal): grado certificado y discos de "
         "Gerschgorin–Weierstrass que encierran todos los ceros de det(Hill)",
