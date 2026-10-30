@@ -1,5 +1,13 @@
 # Changelog
 
+## 2026-10-30 - CI-9: Colpitts nº 3 explicado, GP en más circuitos y cotas rigurosas del motor GP
+
+- Colpitts nº 3 (−0,10 % de ngspice): era un sesgo del protocolo de medida (la tasa de la envolvente tras un transitorio grande depende de la amplitud). Un shooting en el tiempo (`tests/circuits_shooting.py`, sin truncación) da el umbral del dominio a −6·10⁻⁶ (−1,4·10⁻¹⁰ con las mismas constantes); un gemelo en scipy reproduce el sesgo y ngspice con arranque sobre la órbita coincide a ≲ 0,01 %. Sin aislar qué parte del protocolo lo causa.
+- GP contrastado en tres Colpitts: régimen frente a ngspice ≤ 1,8·10⁻⁵; umbral frente al shooting entre 6·10⁻⁸ y −1,65·10⁻⁵ con 12 armónicos (error de truncación, +2,5·10⁻⁶ y +4,9·10⁻⁶ con 16).
+- `cotas_espectro_gp` (nuevo) y `floquet_gummel_poon(..., cotas_rigurosas=True)`: polinomio exacto en fracciones, grado exacto y discos de Weierstrass para la matriz de Hill guardada (2 y 3 armónicos; 6 o 12 no ejecutado).
+- Defecto del oráculo: el shooting aceptaba un equilibrio como órbita; ahora falla cerrado. Ninguno en el motor del dominio.
+- **No verificado**: cota rigurosa de la truncación y de la órbita; Hartley y Pierce con GP; umbral de los circuitos GP nuevos frente a ngspice; nº 1, 5–8 de la familia con el protocolo limpio; CI. `GATE-CIRCUITS-LAB-CI9-54.md`.
+
 ## 2026-10-28 (3) - CI-9: cargas de Gummel–Poon, rb(ib), rbb en el promediado, rbb pequeña y cotas rigurosas del espectro
 
 - `osciladores_rf_gp` (nuevo): balance armónico y Floquet por puertas con el BJT de Gummel–Poon (`ModeloGP`: IS, TF, CJE/VJE/MJE, CJC/VJC/MJC, FC, RB/RBM/IRB, Cπ y Cμ constantes, VCB; `qb = 1`). Con solo Cπ, Cμ y rbb constantes reproduce el CI9-52 a 10⁻⁴⁹ (órbita) y 10⁻⁴⁵ (exponentes). Contra ngspice con el `.model` nativo (Colpitts, β = 100): amplitud +3,4·10⁻⁶, f +1,5·10⁻⁶ (1600 ppc); umbral del squegging +0,003 % (el equivalente lineal del punto Q, +1,28 %).
