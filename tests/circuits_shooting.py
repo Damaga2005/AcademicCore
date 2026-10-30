@@ -151,8 +151,12 @@ def orbita(sis: Sistema, x0, periodo: float, *, escala, ref: int | None = None,
 
 def exponentes(phi: np.ndarray, periodo: float) -> np.ndarray:
     """Exponentes de Floquet `ln μ / T`, ordenados por parte real descendente."""
-    mu = np.linalg.eigvals(phi)
-    s = np.log(mu.astype(complex)) / periodo
+    mu = np.linalg.eigvals(phi).astype(complex)
+    # Un multiplicador exactamente 0 (modo rígido que decae del todo, p. ej. la base interna del
+    # GP) tiene exponente −∞: se escribe explícito, sin `log(0)` ni la parte imaginaria NaN.
+    s = np.full(mu.shape, -np.inf + 0j)
+    no_cero = mu != 0
+    s[no_cero] = np.log(mu[no_cero]) / periodo
     return s[np.argsort(-s.real)]
 
 

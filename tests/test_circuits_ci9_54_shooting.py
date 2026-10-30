@@ -77,6 +77,20 @@ def test_hopf_orbita_periodo_y_exponentes_analiticos(variante):
     assert abs(resto.real - (-2 * MU)) < 1e-8 and abs(resto.imag) < 1e-6    # −2μ
 
 
+def test_exponentes_con_multiplicador_cero_son_menos_infinito_sin_avisos(recwarn):
+    """Un multiplicador exactamente 0 (modo rígido que decae del todo) da −∞ explícito, sin
+    `log(0)` ni NaN; el resto de exponentes no cambia y −∞ queda el último."""
+    phi = np.diag([0.0, 1.0, 0.5 * math.e ** -2.0])
+    s = S.exponentes(phi, 2.0)
+    assert not [w for w in recwarn.list if issubclass(w.category, RuntimeWarning)]
+    assert not np.isnan(s).any()
+    assert s[-1].real == -np.inf and s[-1].imag == 0
+    assert abs(s[0]) < 1e-15                                   # μ = 1 → 0
+    assert abs(s[1] - (math.log(0.5) - 2.0) / 2.0) < 1e-15
+    assert S.modo_de_fase(s) == 0
+    assert abs(S.mayor_sin_fase(s) - s[1]) < 1e-15
+
+
 def test_falla_cerrado_sin_orbita_periodica():
     # Sistema lineal amortiguado: no hay órbita periódica; el único «cierre» es el equilibrio.
     sis = S.Sistema(lambda x: np.array([-x[0] - 2 * x[1], 2 * x[0] - x[1]], dtype=x.dtype))
