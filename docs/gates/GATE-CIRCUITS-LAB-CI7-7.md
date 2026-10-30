@@ -1,7 +1,7 @@
 # Gate: CI-7 ola 7 — la curva de Nyquist
 
 Fecha: 2026-10-20 · Spec: `docs/labs/CIRCUITS_LAB.md` §17.5 (Nyquist) ·
-Código: `src/academic_core/domain/engineering/circuits/nyquist.py` (nuevo),
+Código: `src/academic_core/domain/circuits/circuits/nyquist.py` (nuevo),
 `src/academic_core/ui/nyquist.py` (nuevo), `src/academic_core/ui/simulation.py`
 · Pruebas: `tests/test_circuits_ci7_nyquist.py` (8).
 

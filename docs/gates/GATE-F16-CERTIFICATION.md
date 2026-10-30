@@ -15,7 +15,7 @@
 | commit F16 (certificación) | este commit (gate + roadmap + changelog + readme) |
 | CI run | [`36394085024`](https://github.com/Damaga2005/AcademicCore/actions/runs/36394085024) sobre `195d3e7`, `completed success` |
 | estado esperado | F0→F13 CERTIFICADAS, F14 ELIMINADA, F15 CERTIFICADA, F16 única pendiente (verificado en ROADMAP §5.2) |
-| producción | `domain/engineering/orbital/` (constants, bodies, orbits, kepler, elements), `domain/execution/orbital.py` (traza `physics.orbital`), `domain/engineering/units.py` (+MASS/FORCE/g/N/rad, aditivo), `application/explain_service.py` (+orbital_trace/explain_orbital/rama replay, aditivo) |
+| producción | `domain/circuits/orbital/` (constants, bodies, orbits, kepler, elements), `domain/execution/orbital.py` (traza `physics.orbital`), `domain/circuits/units.py` (+MASS/FORCE/g/N/rad, aditivo), `application/explain_service.py` (+orbital_trace/explain_orbital/rama replay, aditivo) |
 | tests | `tests/test_f16_orbital.py` (16 contractuales) |
 | docs | `docs/architecture/F16-AEROSPACE.md` (este gate la describe) |
 

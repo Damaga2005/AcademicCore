@@ -19,7 +19,7 @@ The sub-phase logs are:
 
 ## Q5 — Logic Analyzer
 
-- **Implementation.** `domain/engineering/digital/analyzer.py`, plus one
+- **Implementation.** `domain/circuits/digital/analyzer.py`, plus one
   additive method in `core.py`: `DigitalSimulator.run_until(limit)`,
   which processes events with `time ≤ limit` in canonical order. Pure
   domain code: no Qt, logging, clock or RNG.

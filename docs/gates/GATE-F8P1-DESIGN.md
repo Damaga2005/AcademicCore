@@ -492,7 +492,7 @@ roadmap:208 literal (TF/Bode/lugar/PID/SS), sin MIMO ni retardos;
 solo vale para simétricas); (Q3) cruces = bisección sobre solves
 certificados, nunca interpolación de tablas; (Q4) respuesta temporal =
 fracciones parciales + oráculo F8-L; (Q5) vive en
-`domain/engineering/control/`, sin importar `lab/`.
+`domain/circuits/control/`, sin importar `lab/`.
 
 ## Deviations
 

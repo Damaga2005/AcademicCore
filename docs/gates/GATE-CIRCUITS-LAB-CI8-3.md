@@ -1,7 +1,7 @@
 # Gate: CI-8 ola 3 — Dispositivos (§14.2.3)
 
 Fecha: 2026-10-14 · Spec: `docs/labs/CIRCUITS_LAB.md` §14.2.3 · Código:
-`src/academic_core/domain/engineering/circuits/calc_dispositivos.py`
+`src/academic_core/domain/circuits/circuits/calc_dispositivos.py`
 
 Tercera ola de CI-8: 12 calculadoras de dispositivos. Lo EXISTENTE se
 verifica contra el motor de producción; lo NUEVO, por identidad física

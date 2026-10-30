@@ -2,9 +2,9 @@
 
 Fecha: 2026-10-17 · Spec: `docs/labs/CIRCUITS_LAB.md` §6.4 (`TransformedGraph`),
 §6.10 (`TransformStep`) y §6.8.1 (capas/estilos) · Código:
-`src/academic_core/domain/engineering/circuits/grafo_transformado.py` (nuevo),
-`src/academic_core/domain/engineering/circuits/dibujo.py` (`familia`, `grafo` y el
-punto Q en `a_pequena_senal`) y `src/academic_core/domain/engineering/circuits/__init__.py`.
+`src/academic_core/domain/circuits/circuits/grafo_transformado.py` (nuevo),
+`src/academic_core/domain/circuits/circuits/dibujo.py` (`familia`, `grafo` y el
+punto Q en `a_pequena_senal`) y `src/academic_core/domain/circuits/circuits/__init__.py`.
 
 La ola 5 implementó **solo el subconjunto** del `TransformedGraph` que la vista
 simbólica del modo M6 pedía —el grafo de **valores simbólicos**

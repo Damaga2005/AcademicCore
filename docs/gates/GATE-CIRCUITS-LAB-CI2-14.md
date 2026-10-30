@@ -2,9 +2,9 @@
 
 Fecha: 2026-10-17 · Spec: `docs/labs/CIRCUITS_LAB.md` §4.11 (cálculo simbólico y
 formato de expresiones) y §4.12 (segundo camino independiente) · Código:
-`domain/engineering/circuits/mna_simbolico.py` (estampado de las controladas E/G/H/F y
+`domain/circuits/circuits/mna_simbolico.py` (estampado de las controladas E/G/H/F y
 del op-amp O, ganancia simbólica y división por denominador constante),
-`domain/engineering/circuits/simbolico.py` (`_resistivo` conserva las dependientes y
+`domain/circuits/circuits/simbolico.py` (`_resistivo` conserva las dependientes y
 `_valores_reales` incluye su ganancia) y `application/engineering.py` (`_simbolos`
 incluye las ganancias) · Pruebas: `tests/test_circuits_mna_dependientes.py`
 (13 nuevas) y `tests/test_circuits_mna_simbolico.py` (1 reescrita). La UI no cambia:

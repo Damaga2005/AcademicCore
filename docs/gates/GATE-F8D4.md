@@ -4,7 +4,7 @@
 - **Scope**: complex power over F8-D3 solutions ONLY. No RMS phasors,
   no transient/sweep/Bode, no dependent sources/nonlinear devices/
   transformers, no Thevenin/Norton AC, no hardware I/O.
-- **Files**: `src/academic_core/domain/engineering/ac/power.py` (new),
+- **Files**: `src/academic_core/domain/circuits/ac/power.py` (new),
   `src/.../units.py` (+2 additive base units), `ac/__init__.py` (exports),
   `tests/test_f8d4_ac_power.py` (61 tests), this doc.
 - **Status**: implemented, self-verified, uncommitted (no commit/push).

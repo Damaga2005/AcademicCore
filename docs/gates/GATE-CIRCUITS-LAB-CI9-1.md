@@ -2,7 +2,7 @@
 
 Fecha: 2026-10-20 · Spec: `docs/labs/CIRCUITS_LAB.md` §4.6 (el panel de
 hipótesis), §9.1–9.3 (los dispositivos) · Código:
-`src/academic_core/domain/engineering/circuits/tramos.py`,
+`src/academic_core/domain/circuits/circuits/tramos.py`,
 `src/academic_core/application/engineering.py`,
 `src/academic_core/ui/hipotesis.py` (nuevo),
 `src/academic_core/ui/engineering.py` · Pruebas:

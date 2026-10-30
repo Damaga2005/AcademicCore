@@ -22,7 +22,7 @@ reescribir lo que hay (§12: *«se amplía lo existente, no se reescribe»*).
 ## 2. Cómo se usa
 
 ```python
-import academic_core.domain.engineering.mathlab as ML
+import academic_core.domain.circuits.mathlab as ML
 
 ML.calcular(ML.Peticion("derivar", "x^3+2x")).como_texto()
 ```

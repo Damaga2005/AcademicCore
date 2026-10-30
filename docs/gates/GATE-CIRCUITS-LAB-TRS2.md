@@ -3,8 +3,8 @@
 Fecha: 2026-10-17 · Spec: `docs/labs/CIRCUITS_LAB.md` §6.6.5 (**TR-S-2**: vista de
 bloques / diagrama de bloques / grafo de flujo de señal), §13.5 (dibujo dinámico
 del bloque de control y medida), §4.12 (Laplace) · Código:
-`src/academic_core/domain/engineering/circuits/diagrama_bloques.py` (nuevo),
-`src/academic_core/domain/engineering/circuits/simbolico.py` (`Suma`),
+`src/academic_core/domain/circuits/circuits/diagrama_bloques.py` (nuevo),
+`src/academic_core/domain/circuits/circuits/simbolico.py` (`Suma`),
 `src/academic_core/ui/bloques.py` (nuevo) y `src/academic_core/ui/schematic.py`
 (`TransformPage`).
 

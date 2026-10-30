@@ -3,7 +3,7 @@
 Fecha: 2026-10-22 · Spec: `docs/labs/CIRCUITS_LAB.md` §21.2.1 (CI-9.8 «realimentación
 y estabilidad») y §10.7 (realimentación: cuatro topologías, `Af = A/(1+Aβ)`,
 desensibilización, reducción de distorsión y ruido, impedancias y ancho de
-banda) · Código: `src/academic_core/domain/engineering/circuits/realimentacion.py`
+banda) · Código: `src/academic_core/domain/circuits/circuits/realimentacion.py`
 (nuevo), `src/academic_core/application/engineering.py`,
 `src/academic_core/ui/realimentacion.py` (nuevo), `src/academic_core/ui/engineering.py`
 · Pruebas: `tests/test_circuits_ci9_realimentacion.py` (15).

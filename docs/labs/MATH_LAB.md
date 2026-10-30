@@ -52,7 +52,7 @@ Que un estudiante pueda resolver en una sola pantalla **cualquier ejercicio típ
 
 ## 2. Punto de partida real
 
-Ya existe en `domain/engineering/`:
+Ya existe en `domain/circuits/`:
 
 | Módulo | Qué aporta | Límite |
 |---|---|---|

@@ -1,7 +1,7 @@
 # Gate: CI-4 §7.9 ola 7 — Salidas: BOM, netlist con jerarquía e informe
 
 Fecha: 2026-10-16 · Spec: `docs/labs/CIRCUITS_LAB.md` §7.9 (salidas) y §6.12
-(pasos de transformación) · Código: `domain/engineering/circuits/salidas.py`,
+(pasos de transformación) · Código: `domain/circuits/circuits/salidas.py`,
 `application/engineering.py` (pasos) y `ui/outputs.py` (diálogo) + `ui/engineering.py`
 (botón «Salidas…»).
 

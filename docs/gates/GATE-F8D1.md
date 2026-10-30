@@ -4,7 +4,7 @@
 - **Scope**: pure complex-number infrastructure ONLY. No MNA AC, no R/L/C AC,
   no AC sources, no OperatingPoint, no solver, no KCL/KVL AC, no Tellegen,
   no Thevenin/Norton AC, no ngspice AC, no sweep/Bode, no UI, no persistence.
-- **Package**: `src/academic_core/domain/engineering/math/`
+- **Package**: `src/academic_core/domain/circuits/math/`
   (`__init__.py`, `rational.py`, `decimal_complex.py`, `trig.py`).
 - **Tests**: `tests/test_f8d1_complex.py` (48 tests).
 - **Status**: implemented, self-verified, uncommitted (no commit/push by rule).

@@ -45,7 +45,7 @@ CaptureResult (frozen) ── .trace is a DigitalTrace ──► Q4 to_json / fr
 ```
 
 - **Files.**
-  - New `domain/engineering/digital/analyzer.py`.
+  - New `domain/circuits/digital/analyzer.py`.
   - `core.py` gains one additive method, `DigitalSimulator.run_until`.
   - `__init__.py` gains the new exports.
 - **What `run_until` does.** `DigitalSimulator.run_until(limit)` is

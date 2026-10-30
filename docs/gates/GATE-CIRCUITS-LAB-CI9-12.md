@@ -4,7 +4,7 @@ Fecha: 2026-10-23 · Spec: `docs/labs/CIRCUITS_LAB.md` §21.2.1 (CI-9.8
 «realimentación y estabilidad» → olas 10-12) y §10.8 (compensación: polo
 dominante `Cc` y efecto Miller, adelanto/retardo, cero de realimentación
 `Cf` en `Rf`, doble polo y margen frente a carga capacitiva) · Código:
-`src/academic_core/domain/engineering/circuits/compensacion.py` (nuevo),
+`src/academic_core/domain/circuits/circuits/compensacion.py` (nuevo),
 `src/academic_core/application/engineering.py`,
 `src/academic_core/ui/compensacion.py` (nuevo),
 `src/academic_core/ui/engineering.py` · Pruebas:

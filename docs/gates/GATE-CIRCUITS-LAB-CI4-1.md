@@ -1,7 +1,7 @@
 # Gate: CI-4 ola 1 — Dominio del editor
 
 Fecha: 2026-10-14 · Spec: `docs/labs/CIRCUITS_LAB.md` §7 (dominio; sin UI)
-· Código: `src/academic_core/domain/engineering/circuits/editor.py`
+· Código: `src/academic_core/domain/circuits/circuits/editor.py`
 más fidelidad de layout en `schematic.py`
 
 Primera ola de CI-4: lo que el editor necesita y no dibuja (dibuja la

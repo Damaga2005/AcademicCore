@@ -168,7 +168,7 @@ después sin tocar el dominio académico.
 
 Sin reloj dentro de los digests (`created_at_ms` inyectable, fuera de
 `turn_digest`). Sin random. `verify_claims` no importa nada de
-`domain/execution` ni `domain/engineering` directamente: delega
+`domain/execution` ni `domain/circuits` directamente: delega
 siempre en `correct_answer` (F9), que ya despacha los 7 qtypes —
 ningún segundo motor matemático/simbólico/de unidades/circuitos.
 

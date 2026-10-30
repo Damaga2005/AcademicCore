@@ -32,7 +32,7 @@ F8-N preconditions are unchanged. The only output of this phase is this file plu
 
 ### Audit findings (each one constrains the design)
 
-1. **No lab/session/instrument/oscilloscope code exists** in `domain/engineering/` (the only grep
+1. **No lab/session/instrument/oscilloscope code exists** in `domain/circuits/` (the only grep
    hits for "session/laborator" are unrelated text in `gum.py`). F8-N is greenfield; there is no
    double source of truth to reconcile.
 2. `TransientResult` exposes **node voltages and inductor currents only**; R/C/V/I/D/Q/M/J branch
@@ -51,7 +51,7 @@ F8-N preconditions are unchanged. The only output of this phase is this file plu
 7. `ac.response.frequency_response` (F8-D5) is defined for the linear AC domain (R/L/C/V/I/E/G/H/F/
    O/T); F8-J handles nonlinear devices at one frequency. There is **no nonlinear AC sweep** engine.
 8. `test_architecture.py` enforces: `domain/` imports no UI/application/infrastructure, stdlib-only
-   AST rules, no engine cycles. F8-N core must live in `domain/engineering/` and satisfy these.
+   AST rules, no engine cycles. F8-N core must live in `domain/circuits/` and satisfy these.
 9. F8-M results already carry `digest` and `provenance`; F8-L/F8-H results carry
    `provenance` (`topology_digest`, `solver_digest`). The lab reuses these digests, never recomputes
    solver internals.
@@ -112,7 +112,7 @@ Circuit ─► (F8-M substitute / stimulus override: fresh copy) ─► Problem 
                          ▲
                          │  read-only (typed adapters, no re-solve)
         ┌────────────────┴───────────────────────────────┐
-        │ NEW: domain/engineering/lab/                    │
+        │ NEW: domain/circuits/lab/                    │
         │   model.py       entities, enums, budgets       │
         │   stimulus.py    StimulusSpec, function_generator│
         │   run.py         analysis dispatch (allowlist)  │

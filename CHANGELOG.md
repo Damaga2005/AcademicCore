@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-10-30 - CI-R: `domain/engineering` renombrado a `domain/circuits`
+
+- Paquete completo movido con `git mv` (sin shim); servicios `application/infrastructure/ui` `engineering.py` → `circuits.py`; `CircuitsService` con alias `EngineeringService`.
+- Suite antes y después idéntica: 15 462 pasan, 2 fallos preexistentes (`test_circuits_ci9_lab_no_verificados_oraculos.py`), 132 omitidos, 1 xfail. Nuevo `test_circuits_ci_r_sin_referencias.py`.
+- **No verificado**: pruebas slow/perf/external/integration, carga de proyecto guardado previo al cambio.
+
 ## 2026-10-30 - CI-9: Colpitts nº 3 explicado, GP en más circuitos y cotas rigurosas del motor GP
 
 - Colpitts nº 3 (−0,10 % de ngspice): era un sesgo del protocolo de medida (la tasa de la envolvente tras un transitorio grande depende de la amplitud). Un shooting en el tiempo (`tests/circuits_shooting.py`, sin truncación) da el umbral del dominio a −6·10⁻⁶ (−1,4·10⁻¹⁰ con las mismas constantes); un gemelo en scipy reproduce el sesgo y ngspice con arranque sobre la órbita coincide a ≲ 0,01 %. Sin aislar qué parte del protocolo lo causa.

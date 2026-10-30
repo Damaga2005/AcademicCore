@@ -3,7 +3,7 @@
 Fecha: 2026-10-23 · Spec: `docs/labs/CIRCUITS_LAB.md` §21.2.1 (CI-9.8
 «realimentación y estabilidad» → sub-ola de §10.8) y §10.8 (Routh-Hurwitz →
 LGR → márgenes → compensación → verificación) · Código:
-`src/academic_core/domain/engineering/circuits/estabilidad.py` (nuevo),
+`src/academic_core/domain/circuits/circuits/estabilidad.py` (nuevo),
 `src/academic_core/application/engineering.py`,
 `src/academic_core/ui/estabilidad.py` (nuevo),
 `src/academic_core/ui/engineering.py`, y el motor compartido

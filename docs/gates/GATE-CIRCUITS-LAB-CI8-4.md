@@ -1,7 +1,7 @@
 # Gate: CI-8 ola 4 — Analógico (§14.2.4)
 
 Fecha: 2026-10-14 · Spec: `docs/labs/CIRCUITS_LAB.md` §14.2.4 · Código:
-`src/academic_core/domain/engineering/circuits/calc_analogico.py`
+`src/academic_core/domain/circuits/circuits/calc_analogico.py`
 
 Cuarta ola de CI-8: 10 calculadoras analógicas por fórmula cerrada con
 comprobación ejecutada. Sin macromodelos ni simulación (CI-9): cada

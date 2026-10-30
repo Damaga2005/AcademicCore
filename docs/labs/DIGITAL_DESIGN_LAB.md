@@ -84,7 +84,7 @@ Que un estudiante pueda, en una sola pantalla, hacer **todo el ciclo de un ejerc
 
 ### 2.1 Qué existe hoy
 
-Motor digital certificado F8-Q (`src/academic_core/domain/engineering/digital/` más `domain/engineering/digital_circuit.py`, 300 líneas; las rutas «engineering» cambian con la fase CI-R de `CIRCUITS_LAB.md`, ver §23.5):
+Motor digital certificado F8-Q (`src/academic_core/domain/circuits/digital/` más `domain/circuits/digital_circuit.py`, 300 líneas; las rutas «engineering» cambian con la fase CI-R de `CIRCUITS_LAB.md`, ver §23.5):
 
 | Módulo | Aporta |
 |---|---|
@@ -118,7 +118,7 @@ UI: `ui/logic_analyzer.py` (analizador), `ui/waveform.py` (formas de onda), y �
 Se respeta la arquitectura por capas del proyecto (dominio puro → aplicación → UI; sin Qt fuera de `ui/`).
 
 ```
-domain/engineering/digital/          (motor certificado + ampliaciones)
+domain/circuits/digital/          (motor certificado + ampliaciones)
   boolean/                           NUEVO  álgebra de Boole simbólica
     expr.py            AST inmutable de expresiones + normalización
     parse.py           lector de expresiones (varias notaciones)
@@ -163,7 +163,7 @@ ui/
   digital_fsm_view.py                 NUEVO    diagrama de estados
 ```
 
-**Rutas del árbol.** Los nombres `domain/engineering/digital/...` de este documento son los del árbol **actual**. `CIRCUITS_LAB.md` §3.7 y §3.8 renombra `domain/engineering` a `domain/circuits` (fase CI-R) y declara que `digital/` **sale** hacia este laboratorio. Destino físico de todo el código digital (antiguo y nuevo) y orden de los movimientos: §23.5. Hasta entonces, nada de este documento depende de la ruta física.
+**Rutas del árbol.** Los nombres `domain/circuits/digital/...` de este documento son los del árbol **actual**. `CIRCUITS_LAB.md` §3.7 y §3.8 renombra `domain/circuits` a `domain/circuits` (fase CI-R) y declara que `digital/` **sale** hacia este laboratorio. Destino físico de todo el código digital (antiguo y nuevo) y orden de los movimientos: §23.5. Hasta entonces, nada de este documento depende de la ruta física.
 
 ### 3.1 Pestañas de la página
 
@@ -555,7 +555,7 @@ Todas: entrada con validación estricta, resultado con **pasos** (cómo se llega
 
 **Reparto con `MATH_LAB.md`.** Esta tabla no se recorta, pero la implementación se reparte para no escribir dos veces la misma matemática (detalle y regla de dependencia en §23.3): la conversión entre bases y la aritmética por columnas son de `MATH_LAB` §4.0; la **lógica proposicional** (misma máquina que el álgebra de §4) comparte `BoolExpr` y no incluye cuantificadores (`MATH_LAB` §4.8); **CRC, Hamming y paridad** se calculan con el álgebra sobre GF(2) de `MATH_LAB` §4.9 y §4.10, y aquí aportan la **vista de hardware** (LFSR, árboles XOR, cronograma) que además sirve de segundo camino; la fórmula `SQNR = 6,02·b + 1,76 dB` es la calculadora de `MATH_LAB` §8.2 I. Son propias de este laboratorio: complemento a 1, a 2 y exceso con banderas, Gray, BCD, Booth, división, coma fija, IEEE 754, ASCII/UTF-8, códigos de línea, costes, retardos y temporización.
 
-Cada calculadora se implementa en `domain/engineering/digital/calc/` (ruta actual; ver §23.5) como funciones puras y se expone en una pestaña común con **historial** de operaciones y opción de **enviar el resultado al circuito o al álgebra** (p. ej. un número → patrón de estímulo).
+Cada calculadora se implementa en `domain/circuits/digital/calc/` (ruta actual; ver §23.5) como funciones puras y se expone en una pestaña común con **historial** de operaciones y opción de **enviar el resultado al circuito o al álgebra** (p. ej. un número → patrón de estímulo).
 
 ---
 
@@ -1023,7 +1023,7 @@ Reglas: identificadores validados por expresión regular, límites de tamaño, o
 | `infrastructure/abc.py`, `vision.py` | Oráculo opcional y visión | infraestructura | nuevo, opcional |
 | `ui/digital_editor.py` | Lienzo | UI | existe, se amplía |
 | `ui/digital_*_view.py` | Pestañas | UI | nuevo |
-| `domain/engineering/digital_circuit.py` | Puente `digital-circuit/1` del motor certificado | dominio | **existe, no se toca** (sale con `digital/`, §23.5) |
+| `domain/circuits/digital_circuit.py` | Puente `digital-circuit/1` del motor certificado | dominio | **existe, no se toca** (sale con `digital/`, §23.5) |
 | `infrastructure/vision.py` | Pipeline de imagen **compartido** (§13.3.3) | infraestructura | nuevo, opcional |
 | núcleo de lienzo y de gráficas (`ui/canvas/`, `ui/plot/`) | Compartidos con circuitos y señales (§23.4) | UI | nuevo, neutral |
 
@@ -1410,8 +1410,8 @@ Regla de `MATH_LAB.md` §16 y `SIGNALS_LAB.md` §3.1: lo que es **fórmula cerra
 
 ### 23.5 Paquetes, rutas y renombrado (CI-R)
 
-- **Qué sale y a dónde.** Según `CIRCUITS_LAB.md` §3.8, salen a este laboratorio `domain/engineering/digital/`, `digital_circuit.py`, `application/digital_service.py`, `application/digital_design.py`, `ui/digital_editor.py`, `ui/logic_analyzer.py` y la ruta `engineering/digital-logic`. `domain/execution/digital.py` **se queda** en `domain/execution` (paquete transversal de explicación).
-- **Destino ✅ DECIDIDO (D17):** `domain/digital/` como paquete hermano de `domain/circuits/` y `domain/signals/`, con subpaquetes `boolean/`, `seq/`, `calc/`, `digital2/` y, para el código certificado, `certified/` (o conservar el nombre `digital/` interno). Los nombres `domain/engineering/digital/boolean/...` de §3 y del Anexo C se leen ya como `domain/digital/boolean/...`. El motor certificado se mueve aparte, en un paso posterior a CI-R.
+- **Qué sale y a dónde.** Según `CIRCUITS_LAB.md` §3.8, salen a este laboratorio `domain/circuits/digital/`, `digital_circuit.py`, `application/digital_service.py`, `application/digital_design.py`, `ui/digital_editor.py`, `ui/logic_analyzer.py` y la ruta `engineering/digital-logic`. `domain/execution/digital.py` **se queda** en `domain/execution` (paquete transversal de explicación).
+- **Destino ✅ DECIDIDO (D17):** `domain/digital/` como paquete hermano de `domain/circuits/` y `domain/signals/`, con subpaquetes `boolean/`, `seq/`, `calc/`, `digital2/` y, para el código certificado, `certified/` (o conservar el nombre `digital/` interno). Los nombres `domain/circuits/digital/boolean/...` de §3 y del Anexo C se leen ya como `domain/digital/boolean/...`. El motor certificado se mueve aparte, en un paso posterior a CI-R.
 - **Orden (compatible con la regla de oro de `CIRCUITS_LAB` §3.7.3: «tests en verde antes y después»).** (1) CI-R.0 a CI-R.2 sin tocar nada digital, con el manifiesto de hashes del motor certificado. (2) **DL-0 puede empezar sin esperar a CI-R** creando solo código **nuevo** en `domain/digital/` (fuera de `engineering`), de modo que CI-R no tiene que mover nada suyo. (3) El codemod de CI-R.4 actualiza los `import` del motor certificado. (4) El **movimiento físico** de `digital/` a `domain/digital/` es un paso aparte, posterior a CI-R, con el manifiesto comprobado antes y después. Mientras, el código nuevo importa el certificado por su ruta de entonces.
 - **Pruebas.** Las pruebas `test_dl*` usan el auxiliar `tests/_paths.py` de CI-R.2, nunca rutas físicas. Los tres tests que hoy comparan `git diff 0cf3554 -- .../digital` pasan al manifiesto.
 - **Lo que no se renombra** (`CIRCUITS_LAB.md` §3.7.2): etiquetas `digital-circuit/1`, `digital-design/1` y `digital-trace/1`, ids de ruta, tablas SQLite, ficheros `test_f8q*` y prefijos de errores. Los nuevos códigos de error van a `docs/specs/ERROR-CODES.md` con el prefijo de área vigente.

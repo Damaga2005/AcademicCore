@@ -170,7 +170,7 @@ Navegación y shell (U-01, U-03) · Home (H-04, H-05) · vistas académicas (U-0
 |---|---|---|
 | **Tests fijan la estructura actual** | `tabs.count() == 13` en `test_ui.py:18`, `test_ui_authoring.py:23`, `test_ui_engineering.py:17`; `tabText(0) == "Dashboard"` (`test_f15_app.py:78`); `tabText(count-2) == "Logic Analyzer"`; atributos de widgets (`win.tabs`, `btn_*`, `status`, `output`…) | Mantener el `QTabWidget` de 13 páginas como **contenedor real** (oculto o detrás de un `QStackedWidget`) y construir el shell encima, como ya hizo `navigate_to`; o actualizar los tests conscientemente en un commit aparte y documentado |
 | Frontera de arquitectura | `test_ui_consumes_only_application_and_domain` prohíbe infraestructura en `ui/` | No introducir imports nuevos de `infrastructure` |
-| Deuda existente de límites | `simulation.py` y `virtual_lab.py` construyen specs de `domain.engineering.lab.model`/`mna` dentro del widget, contradiciendo su docstring ("no solver internals in widgets") | No empeorar; idealmente mover la construcción a `SimulationService`/`LabService` (application) en el paso de laboratorios |
+| Deuda existente de límites | `simulation.py` y `virtual_lab.py` construyen specs de `domain.circuits.lab.model`/`mna` dentro del widget, contradiciendo su docstring ("no solver internals in widgets") | No empeorar; idealmente mover la construcción a `SimulationService`/`LabService` (application) en el paso de laboratorios |
 | Motores certificados | F0–F16, cálculos, persistencia | Prohibido tocar; el rediseño consume las mismas APIs |
 | Exposición de F9–F12 | Requiere ampliar la fachada | Decisión previa al Prompt 8 |
 | Ejecución real no verificada | DPI, foco visible, contraste, resize | Capturas y pruebas manuales en Prompts 11–13 |

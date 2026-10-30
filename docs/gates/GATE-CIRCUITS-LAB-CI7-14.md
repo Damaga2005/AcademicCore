@@ -2,8 +2,8 @@
 
 Fecha: 2026-10-23 · Spec: `docs/labs/CIRCUITS_LAB.md` §8.10 (trazador de curvas:
 `Id-Vds`, `Ic-Vce`, `IV`, con rango y límite de potencia) y §17.5 (parámetros S,
-rectangular y polar) · Código: `src/academic_core/domain/engineering/circuits/trazador.py`,
-`src/academic_core/domain/engineering/circuits/parametros_s.py`,
+rectangular y polar) · Código: `src/academic_core/domain/circuits/circuits/trazador.py`,
+`src/academic_core/domain/circuits/circuits/parametros_s.py`,
 `src/academic_core/application/engineering.py` (`trazador`, `parametros_s`),
 `src/academic_core/ui/trazador.py`, `src/academic_core/ui/sparams.py`,
 `src/academic_core/ui/engineering.py` · Pruebas: `tests/test_circuits_ci7_trazador.py` (25),

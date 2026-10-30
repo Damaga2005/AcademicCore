@@ -4,7 +4,7 @@ Documento de **especificación**: no describe código escrito, describe lo que s
 
 Fecha de la inspección de código y guías de origen: **2026-10-01** (histórica; no equivale a verificación del estado actual). Esta ficha sigue siendo una **especificación de diseño**, no una certificación global de AerospaceLab. Cualquier módulo o demostración aeroespacial individual que exista debe documentarse y validarse por separado, sin inferir de ello que todo el laboratorio está implementado. Revisión documental: 2026-10-18.
 
-Fuentes: guía docente `guias_upc\cuatrimestre_7\telecomunicacion-espacial.pdf` (230257 TELESP, 6 ECTS, optativa); `guias_upc\cuatrimestre_5\sistemas-de-control.pdf`, `guias_upc\cuatrimestre_5\sistemas-de-medida.pdf` y `guias_upc\cuatrimestre_7\sensores-actuadores-y-microcontroladores-en-robots-moviles.pdf` solo por lo espacial o de navegación; informe `math_catalog\extra_electromagnetismo.md` (sección 6, Telecomunicación espacial); `MATH_LAB.md` (bloques 18 y 19, decisión D12); `CIRCUITS_LAB.md` (§3.3.1, §3.7, §3.8, §11, fase CI-R); `SIGNALS_LAB.md` (§3.1, D8); y el código real de `domain\engineering\{orbital,satcom,structural,comms,rf}`, `ui\aerospace.py`, `ui\routes.py`, `ui\engineering.py`, `ui\main_window.py`, `ui\modules.py`, `ui\dashboard.py`, `application\engineering.py`, `application\explain_service.py`, `domain\execution\orbital.py` y los tests relacionados.
+Fuentes: guía docente `guias_upc\cuatrimestre_7\telecomunicacion-espacial.pdf` (230257 TELESP, 6 ECTS, optativa); `guias_upc\cuatrimestre_5\sistemas-de-control.pdf`, `guias_upc\cuatrimestre_5\sistemas-de-medida.pdf` y `guias_upc\cuatrimestre_7\sensores-actuadores-y-microcontroladores-en-robots-moviles.pdf` solo por lo espacial o de navegación; informe `math_catalog\extra_electromagnetismo.md` (sección 6, Telecomunicación espacial); `MATH_LAB.md` (bloques 18 y 19, decisión D12); `CIRCUITS_LAB.md` (§3.3.1, §3.7, §3.8, §11, fase CI-R); `SIGNALS_LAB.md` (§3.1, D8); y el código real de `domain\circuits\{orbital,satcom,structural,comms,rf}`, `ui\aerospace.py`, `ui\routes.py`, `ui\engineering.py`, `ui\main_window.py`, `ui\modules.py`, `ui\dashboard.py`, `application\engineering.py`, `application\explain_service.py`, `domain\execution\orbital.py` y los tests relacionados.
 
 ---
 
@@ -66,7 +66,7 @@ Tres niveles que no se mezclan, en paralelo con `CIRCUITS_LAB.md` §0.3 y `SIGNA
 
 ### 0.4 Convenciones de este texto
 
-- Las rutas usan el árbol **actual**: `domain\engineering\…`. Tras la fase `CI-R` de `CIRCUITS_LAB.md` §3.7.3 ese árbol se llama `domain\circuits\…`; el nuevo paquete de este laboratorio, `domain\aerospace\`, **no depende del nombre** de su vecino (§3.2, D3). Cuando importa, se escribe `<núcleo>` para «`domain\engineering` antes de CI-R, `domain\circuits` después».
+- Las rutas usan el árbol **actual**: `domain\circuits\…`. Tras la fase `CI-R` de `CIRCUITS_LAB.md` §3.7.3 ese árbol se llama `domain\circuits\…`; el nuevo paquete de este laboratorio, `domain\aerospace\`, **no depende del nombre** de su vecino (§3.2, D3). Cuando importa, se escribe `<núcleo>` para «`domain\circuits` antes de CI-R, `domain\circuits` después».
 - Las fórmulas van en texto plano con `·` y `^`; `√`, `π`, `μ`, `Ω`, `ω`, `ν` se escriben como símbolos. Ángulos en radianes salvo que se diga «grados».
 - Unidades SI en el motor; unidades de uso común (km, GHz, dBW, grados) solo en la **capa de presentación** (§5.1).
 - «Esencial» = sin ello el laboratorio no cumple su objetivo. «Deseable» = mejora la utilidad. «Opcional» = solo si sobra tiempo, y siempre marcado `[SOLO GUÍA]`.
@@ -103,7 +103,7 @@ El laboratorio no sustituye al libro ni a las tablas de la UIT: **hace visibles 
 | U1 | Spec en español, **solo especificación**; no tocar repo, OneDrive ni `guias_upc` (lectura) | Cabecera; todo el documento |
 | U2 | Contexto: `engineering` ya se llama visiblemente «Circuitos electrónicos»; `orbital/`, `satcom/` y `structural-aero` salen; `structural` de circuitos **se queda** (reconocimiento de topologías) | §3.1, §3.3, H4 |
 | U3 | Decidir y detallar la **nueva ubicación en la navegación**: área propia «Aeroespacial», **sin renombrar ids de ruta existentes salvo con alias** | §3.5, §17.1, §20.3, D1, D2 |
-| U4 | **Fase de migración de UI y paquete**: `domain\engineering\orbital|satcom` → paquete propio, **tests en verde antes y después, como CI-R** | §20 (fase AE-R), D3, D4 |
+| U4 | **Fase de migración de UI y paquete**: `domain\circuits\orbital|satcom` → paquete propio, **tests en verde antes y después, como CI-R** | §20 (fase AE-R), D3, D4 |
 | U5 | Inventario honesto del código real: qué existe y qué falta | §2 |
 | U6 | Mapa guía→bloques, y qué es respaldado por examen (solo guía: baja prioridad) | §0.2, §4 |
 | U7 | Contenido: mecánica orbital, enlace y balance, antenas/propagación, modulación/codificación a nivel de enlace (frontera con `SIGNALS_LAB`), calculadoras, gráficas, diagramas de bloques, ejercicios/generador/corrección con trazas y verificación por segundo camino, convenciones declaradas, accesibilidad, pruebas, fases, riesgos | §6–§19, §21, §22 |
@@ -185,9 +185,9 @@ Inventario **honesto** (cuenta de líneas y de funciones comprobada el 2026-10-0
 
 - El repositorio tiene **cambios sin confirmar en 109 ficheros** de la rama `main` (`git status --short`, 2026-10-01). Los paquetes `orbital` y `satcom` **no figuran** entre los modificados (lo inventariado de ellos es el estado confirmado); de los tests aeroespaciales solo `tests\test_f8p5_satcom.py` aparece modificado (a comprobar en AE-R.0: probable cambio mecánico). `ui\aerospace.py`, `ui\routes.py`, `ui\modules.py`, `ui\dashboard.py` y `ui\main_window.py` **sí** tienen cambios locales sin confirmar (la fase de UX 2026): el inventario de UI es del árbol de trabajo, no de `HEAD`. La fase `AE-R.0` debe partir de un commit limpio (§20).
 - Último trabajo en `HEAD`: rediseño UX 2026 (`3cf2f8f docs: README, CHANGELOG, DESIGN and TEST-SUITE for the UX 2026 redesign`). El área «Circuitos electrónicos» (`engineering`) ya está renombrada visiblemente.
-- **Lo aeroespacial vive hoy en tres sitios distintos y sin servicio de aplicación**: el dominio (`domain\engineering\orbital` y `satcom`), la traza de explicación (`domain\execution\orbital.py`, `application\explain_service.py`) y **una sola página de interfaz** (`ui\aerospace.py`, 379 líneas, solo órbita circular o elíptica de la Tierra). **`satcom` no tiene ningún consumidor fuera de sus tests** (verificado: `grep satcom src --include=*.py` solo da `explain_*`, `rf\__init__.py` y `units.py` como menciones, ninguna es una importación funcional de la UI).
+- **Lo aeroespacial vive hoy en tres sitios distintos y sin servicio de aplicación**: el dominio (`domain\circuits\orbital` y `satcom`), la traza de explicación (`domain\execution\orbital.py`, `application\explain_service.py`) y **una sola página de interfaz** (`ui\aerospace.py`, 379 líneas, solo órbita circular o elíptica de la Tierra). **`satcom` no tiene ningún consumidor fuera de sus tests** (verificado: `grep satcom src --include=*.py` solo da `explain_*`, `rf\__init__.py` y `units.py` como menciones, ninguna es una importación funcional de la UI).
 
-### 2.2 `domain\engineering\orbital` (648 líneas, 16 tests) **[PARCIAL]**
+### 2.2 `domain\circuits\orbital` (648 líneas, 16 tests) **[PARCIAL]**
 
 | Módulo | Líneas | Qué contiene |
 |---|---|---|
@@ -202,7 +202,7 @@ Tests: `tests\test_f16_orbital.py` (244 líneas, **16** `def test_`): preset de 
 
 **Qué falta en orbital (verificado, ver L1..L12):** no hay propagación en el tiempo (posición y velocidad en función de `t` desde el periapsis), no hay conversión elementos→vector de estado (r, v) ni su inversa, no hay Hohmann ni cambio de plano, no hay J2, no hay huella en tierra, no hay visibilidad, no hay otros cuerpos aparte de la Tierra (solo `make_body` genérico), no hay duración de eclipse ni sol-síncrona.
 
-### 2.3 `domain\engineering\satcom` (1 572 líneas, 44 tests) **[EXISTE, mucho más completo que la UI]**
+### 2.3 `domain\circuits\satcom` (1 572 líneas, 44 tests) **[EXISTE, mucho más completo que la UI]**
 
 | Módulo | Líneas | Qué contiene |
 |---|---|---|
@@ -245,7 +245,7 @@ Tests: `tests\test_f8p5_satcom.py` (652 líneas, **44** tests) + el test de capa
 - Navegación (`ui\routes.py`): la ruta `engineering/aerospace` («Aeroespacial») es **hermana de «Circuitos», «Análisis», «Laboratorio», «Lógica digital»** dentro del área `engineering` («Circuitos electrónicos»). La clave heredada `aerospace` resuelve a `engineering/aerospace`.
 - `ui\engineering.py` (`EngineeringPanel`): contiene un `QStackedWidget` con dos espacios, `circuits_workspace` y `orbit_panel` (importado de `ui.aerospace`), y `set_workspace(name)` que elige entre `circuits` y `aerospace`. **Lo aeroespacial está acoplado a la página de circuitos** (L27).
 - `ui\main_window.py`: el mapa de páginas asigna `"aerospace": self.engineering_panel`; `_show_route` llama a `engineering_panel.set_workspace(route.target)` si el destino es `circuits` o `aerospace`, y enfoca `engineering_panel.orbit_panel.altitude_km` al llegar.
-- `ui\modules.py` (`module_index`): entrada «Aeroespacial» con `EARTH.name` como única entrada; importa `domain.engineering.orbital.bodies.EARTH`.
+- `ui\modules.py` (`module_index`): entrada «Aeroespacial» con `EARTH.name` como única entrada; importa `domain.circuits.orbital.bodies.EARTH`.
 - `ui\dashboard.py`: tarjeta `("aerospace", "Aeroespacial", "Órbitas terrestres")`.
 - **No hay** vista de enlace, huella, 3D, ni diagrama; **no hay** servicio de aplicación aeroespacial: `AcademicApp` (facade) no expone nada de orbital ni de satcom.
 
@@ -253,9 +253,9 @@ Tests: `tests\test_f8p5_satcom.py` (652 líneas, **44** tests) + el test de capa
 
 | Fichero | Qué verifica | Dependencia que habrá que tocar en AE-R |
 |---|---|---|
-| `test_f16_orbital.py` (16) | Motor orbital | Importa `academic_core.domain.engineering.orbital…`; **y** lee rutas físicas (`pathlib`) en el escáner de llamadas peligrosas |
+| `test_f16_orbital.py` (16) | Motor orbital | Importa `academic_core.domain.circuits.orbital…`; **y** lee rutas físicas (`pathlib`) en el escáner de llamadas peligrosas |
 | `test_f8p5_satcom.py` (44) | Motor satcom | Importa `…engineering.satcom…`, además de `rf`, `comms`, `control` |
-| `test_architecture.py` | Capas | `test_satcom_layer_direction` lee `domain\engineering\satcom` por ruta física; reglas sobre `rf.margins`, `ac`, `mna`, `dsp`, `lab` |
+| `test_architecture.py` | Capas | `test_satcom_layer_direction` lee `domain\circuits\satcom` por ruta física; reglas sobre `rf.margins`, `ac`, `mna`, `dsp`, `lab` |
 | `test_product_aerospace.py` (3) | `OrbitPanel` usa el motor | Importa `ui.aerospace.OrbitPanel` y `…engineering.orbital` |
 | `test_labs_functional.py` | `OrbitPanel` (líneas 148–170) | Importa `ui.aerospace.OrbitPanel` |
 | `test_ux_engineering.py` | Cuatro pruebas «aerospace_…» (líneas 47–101) y navegación (línea 225) | `OrbitPanel`; `navigate_to("engineering/aerospace")` |
@@ -323,7 +323,7 @@ Resultado: la fase AE-R **solo cambia cadenas** en cuatro ficheros de tests de U
 | H1 | **Radio terrestre ambiguo**: `EARTH_RADIUS_M = 6371000` (medio IUGG) pero la altitud GEO clásica (35 786 km) usa el radio **ecuatorial** 6378,137 km. Con el radio medio, `a_GEO − R` da **35 793 km** | La convención debe ser **declarada y seleccionable** (§5, C1); un test GEO no puede esperar 35 786 con el preset actual |
 | H2 | **Día sidéreo frente a solar**: la GEO exige el sidéreo (86 164,0905 s); con el solar (86 400 s) sale 42 241 km. El motor no distingue, cada llamada recibe `period_s` | Convención C2 declarada; constante nombrada en el paquete |
 | H3 | **Lógica de cálculo dentro de la UI**: `OrbitPanel.solve` y `solve_ellipse` | Pasan a un servicio de aplicación (§3.4); la UI solo pinta |
-| H4 | **«structural-aero» no existe**. El brief lo agrupa con orbital y satcom, pero `domain\engineering\structural` (6 ficheros, 1 988 líneas) es el reconocimiento de topologías de **circuitos** y lo consumen `domain\electronics\recognition.py` y `applicability.py` | **Se queda en circuitos** (coincide con `CIRCUITS_LAB.md` H9 y D6); no se mueve nada de él |
+| H4 | **«structural-aero» no existe**. El brief lo agrupa con orbital y satcom, pero `domain\circuits\structural` (6 ficheros, 1 988 líneas) es el reconocimiento de topologías de **circuitos** y lo consumen `domain\electronics\recognition.py` y `applicability.py` | **Se queda en circuitos** (coincide con `CIRCUITS_LAB.md` H9 y D6); no se mueve nada de él |
 | H5 | `satcom` depende de `control.errors.ControlError` como error de dominio **común** | Se reutiliza el tipo tal cual (alias en el paquete nuevo); no se crea un error paralelo (D5) |
 | H6 | `satcom` depende de `comms.metrics` y `rf.margins` | Tras la migración el flujo es **aeroespacial → circuitos**, nunca al revés; regla de capas nueva (§3.2) |
 | H7 | `test_satcom_layer_direction` y `test_f16_orbital` leen **rutas físicas** | Se parametrizan con un helper de rutas (paso AE-R.2) |

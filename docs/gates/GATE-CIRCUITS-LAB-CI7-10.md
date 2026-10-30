@@ -1,7 +1,7 @@
 # Gate: CI-7 ola 10 — el espectro (el analizador de espectro)
 
 Fecha: 2026-10-20 · Spec: `docs/labs/CIRCUITS_LAB.md` §17.5 («espectro») ·
-Código: `src/academic_core/domain/engineering/circuits/simulacion.py`,
+Código: `src/academic_core/domain/circuits/circuits/simulacion.py`,
 `src/academic_core/ui/spectrum.py` (nuevo), `src/academic_core/ui/simulation.py`
 · Pruebas: `tests/test_circuits_ci7_espectro.py` (7).
 

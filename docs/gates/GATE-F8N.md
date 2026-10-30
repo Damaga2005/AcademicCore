@@ -26,7 +26,7 @@ certified engine).
 
 ## Implementation
 
-New package `src/academic_core/domain/engineering/lab/` (stdlib +
+New package `src/academic_core/domain/circuits/lab/` (stdlib +
 certified-engine imports only; Decimal only; no I/O; no global state):
 
 | Module | Lines | Responsibility (per design gate) |
@@ -66,7 +66,7 @@ Circuit -> (F8-M substitute / stimulus override: fresh copy) -> Problem
                          ^
                          |  read-only (typed adapters, no re-solve)
         +----------------┴--------------------------------------------------+
-        | NEW: domain/engineering/lab/                                       |
+        | NEW: domain/circuits/lab/                                       |
         |   model.py       entities, enums, budgets                          |
         |   stimulus.py    StimulusSpec, function_generator                  |
         |   run.py         analysis dispatch (allowlist)                     |
@@ -80,7 +80,7 @@ Circuit -> (F8-M substitute / stimulus override: fresh copy) -> Problem
 ```
 
 Rules enforced: (a) `lab/` imports engines; engines never import
-`lab/` (N-110 AST scan over `domain/engineering`, 0 offenders);
+`lab/` (N-110 AST scan over `domain/circuits`, 0 offenders);
 (b) every run is exactly one certified call (or the documented
 `frequency_response` + `analyze_bode` composition); (c) instruments and
 measurements are pure functions of run results; (d) no global state, no
@@ -88,7 +88,7 @@ I/O (CSV/JSON produced as `str`, file I/O belongs to callers);
 (e) stdlib + certified-engine imports only (N-091/N-092 AST scans).
 
 Dependency-direction audit (N-110): static import scan of all of
-`domain/engineering` outside `lab/` — no module imports `lab`.
+`domain/circuits` outside `lab/` — no module imports `lab`.
 `git status` on `mna/`, `ac/`, `circuit.py`, `units.py` is empty
 (N-110): certified modules byte-unchanged.
 

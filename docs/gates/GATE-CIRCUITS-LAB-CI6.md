@@ -1,6 +1,6 @@
 # Gate: CI-6 núcleo — Todos los análisis con pasos y segundo camino
 
-Fecha: 2026-10-14 · Spec: `docs/labs/CIRCUITS_LAB.md` §8 (núcleo de dominio; sin instrumentos UI ni gráficas) · Código: `src/academic_core/domain/engineering/circuits/simulacion.py`
+Fecha: 2026-10-14 · Spec: `docs/labs/CIRCUITS_LAB.md` §8 (núcleo de dominio; sin instrumentos UI ni gráficas) · Código: `src/academic_core/domain/circuits/circuits/simulacion.py`
 
 Orquesta los motores certificados (OP por CI-1, barridos, AC, transitorio, Monte Carlo, peor caso, sensibilidad) con traza común, medidas §8.9.4 y verificación independiente por análisis. Sin ruido (modelos CI-9) y sin gráficas (CI-7).
 

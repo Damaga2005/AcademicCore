@@ -1,6 +1,6 @@
 # Gate: CI-1 Motor de pasos y solvers DC
 
-Fecha: 2026-10-14 · Spec: `docs/labs/CIRCUITS_LAB.md` §4 · Código: `src/academic_core/domain/engineering/circuits/{pasos,perfil,selector,metodo_*,verificacion,solver}.py`
+Fecha: 2026-10-14 · Spec: `docs/labs/CIRCUITS_LAB.md` §4 · Código: `src/academic_core/domain/circuits/circuits/{pasos,perfil,selector,metodo_*,verificacion,solver}.py`
 
 Este gate certifica el motor de resolución DC con pasos: clasificar, elegir método con justificación, hipótesis, resolver, verificar por segundo camino y sellar. No certifica transitorios (CI-2), dispositivos (CI-9) ni simbólico (§4.11, laguna declarada).
 

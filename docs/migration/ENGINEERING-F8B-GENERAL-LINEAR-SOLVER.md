@@ -120,7 +120,7 @@ Three explicitly separated precisions, per the spec:
 - No Siemens/conductance unit added to F6 — conductance stays an internal `Fraction`, never
   wrapped in `Quantity`, exactly as the spec anticipates for a unit F6 doesn't yet register.
 - No Thevenin/Norton, AC, transient, or semiconductor analysis (sections 24/41 of the spec).
-- No changes whatsoever to `domain/electronics/`, `domain/engineering/structural/`, `circuit.py`,
+- No changes whatsoever to `domain/electronics/`, `domain/circuits/structural/`, `circuit.py`,
   or `units.py` — verified via `git status`/`git diff` showing this phase as purely additive.
 
 ## 7. Test Strategy

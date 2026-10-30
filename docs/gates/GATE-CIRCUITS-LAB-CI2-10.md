@@ -2,7 +2,7 @@
 
 Fecha: 2026-10-16 · Spec: `docs/labs/CIRCUITS_LAB.md` §4.8 (Laplace paso a paso),
 §4.11 (aritmética en `s`) y §4.12 (segundo camino independiente) · Código:
-`src/academic_core/domain/engineering/circuits/laplace_circuito.py` (nuevo),
+`src/academic_core/domain/circuits/circuits/laplace_circuito.py` (nuevo),
 `laplace.py` (álgebra pública y dos arreglos de **texto**),
 `application/engineering.py` (`respuesta_laplace`, `LaplaceView`) · Pruebas:
 `tests/test_circuits_ci2_laplace_circuito.py` (nuevo).

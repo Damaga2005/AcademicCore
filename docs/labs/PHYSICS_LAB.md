@@ -45,7 +45,7 @@ La arquitectura respeta estrictamente la regla de dependencia unilateral de Acad
                             │
 ┌───────────────────────────▼────────────────────────────┐
 │                  APLICACIÓN & CONTRATO                 │
-│         academic_core.domain.engineering.physics       │
+│         academic_core.domain.circuits.physics       │
 │         Contrato unificado Peticion -> Resultado       │
 └──────────────┬──────────────────────────┬──────────────┘
                │                          │
@@ -60,7 +60,7 @@ La arquitectura respeta estrictamente la regla de dependencia unilateral de Acad
                │
 ┌──────────────▼─────────────────────────────────────────┐
 │                 MOTOR MATEMÁTICO BASE                  │
-│       src/academic_core/domain/engineering/mathlab     │
+│       src/academic_core/domain/circuits/mathlab     │
 │   (Derivación, Primitivas, EDOs, Álgebra, Cuadratura)  │
 └────────────────────────────────────────────────────────┘
 ```
@@ -191,7 +191,7 @@ El objeto devuelto (`Resultado`) contiene:
 
 ## 5. Decisiones de Diseño Formales (Aprobadas)
 
-* **D1 (Dependencias):** El laboratorio de física reside en `src/academic_core/domain/engineering/physics/` y consume el motor de `mathlab` para cálculo numérico y simbólico. MathLab nunca importa física.
+* **D1 (Dependencias):** El laboratorio de física reside en `src/academic_core/domain/circuits/physics/` y consume el motor de `mathlab` para cálculo numérico y simbólico. MathLab nunca importa física.
 * **D2 (Constantes físicas normalizadas):** Se utiliza un catálogo centralizado de constantes físicas CODATA 2022 ($c$, $\hbar$, $e$, $m_e$, $m_p$, $k_B$, $\varepsilon_0$, $\mu_0$, $G$, $N_A$, $R$) con precisión arbitraria / Fraction donde sea exacto por definición en el SI.
 * **D3 (Doble camino de verificación):** Toda operación física implementa un segundo camino obligatorio:
   * Leyes de conservación de magnitudes conjugadas ($E, \vec{p}, \vec{L}$).
@@ -225,7 +225,7 @@ El objeto devuelto (`Resultado`) contiene:
 
 ## 7. Estado de Implementación — Física General y Aplicada (Fases PH-1.A, PH-1.B, PH-2 y PH-3 Completo)
 
-Auditado mediante `academic_core.domain.engineering.physics.audita_laboratorio_fisica()`: **138 operaciones comprobadas, 0 fallos, certificación 100%**.
+Auditado mediante `academic_core.domain.circuits.physics.audita_laboratorio_fisica()`: **138 operaciones comprobadas, 0 fallos, certificación 100%**.
 
 ### 7.1 Catálogo de Operaciones — Parte 1: A. Física de una Partícula (21 calculadoras)
 

@@ -2,8 +2,8 @@
 
 Fecha: 2026-10-17 · Spec: `docs/labs/CIRCUITS_LAB.md` §4.11 (cálculo simbólico y
 formato de expresiones) y §4.12 (segundo camino independiente) · Código:
-`domain/engineering/circuits/mna_simbolico.py` (nuevo: polinomios de Laurent, MNA
-y Cramer), `domain/engineering/circuits/simbolico.py` (el nodo `Neg` y el
+`domain/circuits/circuits/mna_simbolico.py` (nuevo: polinomios de Laurent, MNA
+y Cramer), `domain/circuits/circuits/simbolico.py` (el nodo `Neg` y el
 respaldo del MNA en las dos entradas) y `application/engineering.py` (docstrings
 del servicio) · Pruebas: `tests/test_circuits_mna_simbolico.py` (11 nuevas),
 `tests/test_circuits_simbolico.py` (2 reescritas) y `tests/test_circuits_ci2_jw.py`

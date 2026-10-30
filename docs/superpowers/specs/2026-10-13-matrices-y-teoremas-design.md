@@ -30,7 +30,7 @@ El objetivo de este módulo es dotar a MathLab de un motor unificado, pedagógic
 ## 2. Arquitectura de Módulos
 
 ```
-src/academic_core/domain/engineering/mathlab/
+src/academic_core/domain/circuits/mathlab/
 ├── matrices_avanzadas.py       # Operaciones matriciales analíticas y paso a paso
 ├── teoremas_lineales.py         # Rouché-Capelli, Cayley-Hamilton, Diagonalización, Gram-Schmidt
 ├── teoremas_calculo.py          # Schwarz, TFI, Inversa, Cauchy, Weierstrass, TVM en ℝⁿ

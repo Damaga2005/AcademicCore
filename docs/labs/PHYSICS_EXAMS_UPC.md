@@ -1,6 +1,6 @@
 # Catálogo de Exámenes Oficiales de Física (UPC 2018–2026): Mecánica, Termodinámica y Electromagnetismo
 
-Estado: **Auditado y Verificado contra 149 Calculadoras de AcademicCore** · Ámbito: **Física General, Electromagnetismo y Sistemas Fotónicos (GREELEC / ETSETB - UPC)** · Fecha: **Octubre 2026** · Repositorio: `AcademicCore` (`src/academic_core/domain/engineering/physics`).
+Estado: **Auditado y Verificado contra 149 Calculadoras de AcademicCore** · Ámbito: **Física General, Electromagnetismo y Sistemas Fotónicos (GREELEC / ETSETB - UPC)** · Fecha: **Octubre 2026** · Repositorio: `AcademicCore` (`src/academic_core/domain/circuits/physics`).
 
 ---
 
@@ -578,9 +578,9 @@ La UI de AcademicCore y los generadores de artefactos visuales deben cumplir los
 
 ## 5. Auditoría y Certificación de las 149 Calculadoras
 
-La ejecución de la auditoría formal en `academic_core.domain.engineering.physics.muestras` certifica las 149 calculadoras con las muestras canónicas extraídas de estas 36 convocatorias oficiales, los 141 problemas de la colección de M. Net y los 30 problemas avanzados de fotónica, régimen pulsado y análisis espectral CW:
+La ejecución de la auditoría formal en `academic_core.domain.circuits.physics.muestras` certifica las 149 calculadoras con las muestras canónicas extraídas de estas 36 convocatorias oficiales, los 141 problemas de la colección de M. Net y los 30 problemas avanzados de fotónica, régimen pulsado y análisis espectral CW:
 ```python
->>> from academic_core.domain.engineering.physics.muestras import audita_laboratorio_fisica
+>>> from academic_core.domain.circuits.physics.muestras import audita_laboratorio_fisica
 >>> audita_laboratorio_fisica()
 {
     'total_operaciones': 149,

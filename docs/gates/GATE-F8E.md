@@ -565,15 +565,15 @@ CRLF/LF line-ending advisories from Windows `core.autocrlf`, no actual
 whitespace errors), and the full `git diff` were reviewed. Changed
 files, all within the authorized list or explicitly justified above:
 
-- `src/academic_core/domain/engineering/circuit.py` (authorized:
+- `src/academic_core/domain/circuits/circuit.py` (authorized:
   explicitly named in §35)
-- `src/academic_core/domain/engineering/mna/{__init__.py,errors.py,
+- `src/academic_core/domain/circuits/mna/{__init__.py,errors.py,
   problem.py,solver.py}` + new `mna/dependent.py` (authorized)
-- `src/academic_core/domain/engineering/ac/__init__.py` (authorized)
-- `src/academic_core/domain/engineering/thevenin/{analysis.py,
+- `src/academic_core/domain/circuits/ac/__init__.py` (authorized)
+- `src/academic_core/domain/circuits/thevenin/{analysis.py,
   port.py,verification.py}` (authorized: F8-C Thevenin/Norton
   copy/deactivation)
-- `src/academic_core/domain/engineering/units.py` — additive-only
+- `src/academic_core/domain/circuits/units.py` — additive-only
   (`ADMITTANCE` dimension + `"S"`/siemens unit, appended last so
   existing parse order is untouched, per the in-file comment); required
   to express spec §6's "G gain must be Siemens" dimension check at
@@ -585,7 +585,7 @@ files, all within the authorized list or explicitly justified above:
 - `pytest-result.txt` deleted (stray file, not part of scope)
 - `.stfolder/` untouched (explicitly forbidden to touch)
 
-`src/academic_core/domain/engineering/ac/thevenin.py` (D7) — touched
+`src/academic_core/domain/circuits/ac/thevenin.py` (D7) — touched
 and then fully reverted to its committed state within this session
 (`git checkout --`); **appears with zero diff** in the final commit.
 No D1-D8 file has a net change in the final diff.

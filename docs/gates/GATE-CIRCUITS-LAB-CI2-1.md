@@ -1,6 +1,6 @@
 # Gate: CI-2 ola 1 — Transitorios de primer orden con conmutación
 
-Fecha: 2026-10-14 · Spec: `docs/labs/CIRCUITS_LAB.md` §4.7 (M-3C generalizado) · Código: `src/academic_core/domain/engineering/circuits/transitorio.py`
+Fecha: 2026-10-14 · Spec: `docs/labs/CIRCUITS_LAB.md` §4.7 (M-3C generalizado) · Código: `src/academic_core/domain/circuits/circuits/transitorio.py`
 
 Primera ola de CI-2 (fase XL sin sub-olas en el spec; se entrega por olas y se dice). Cubre el tipo de ejercicio más frecuente de los parciales: RC/RL con conmutación por tramos. No cubre diodos con instante exacto (§4.7.7, ola 2 con §4.6), Laplace (§4.8), fasores con pasos (§4.9) ni exámenes reales (§5, ola 3+).
 

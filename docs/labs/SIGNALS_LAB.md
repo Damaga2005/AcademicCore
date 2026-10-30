@@ -2,7 +2,7 @@
 
 Estado: **implementado; documentación de certificación pendiente de reconciliación**. Esta ficha conserva el resultado histórico de 91/91 pruebas con fecha 2026-10-16, pero el changelog registra integración y nuevos cambios el 2026-10-17; por tanto, **91/91 no debe interpretarse como recuento actual ni como certificación del árbol actual** hasta repetir la suite y actualizar el inventario. **2026-10-23**: la suite se ha repetido en local (Linux, Python 3.13 y 3.12) y las 186 pruebas de `tests/test_signals*.py` (14 ficheros) pasan; el inventario de casos `ES-01` a `ES-40` no se ha vuelto a revisar y CI no ha corrido. Revisar también las referencias a la rama de desarrollo: esta especificación describe el estado del repositorio, no una rama como fuente oficial · Revisión documental: 2026-10-18 · Ruta de UI documentada: `engineering/signals`.
 Ámbito: todo lo de señales que **no** es matemática pura de señales: lectura de espectros (también en sentido inverso), ventanas y resolución, muestreo y reconstrucción, modulación, sistemas LTI visualizados en tiempo y frecuencia, diseño y análisis de filtros FIR e IIR, filtro adaptado, análisis espectral, STFT, multirate, generador de señales, calculadoras, prácticas P0 a P11 de Señales y Sistemas, visores de Tratamiento de la Señal, ejercicios de examen reales como casos de prueba.
-Fuentes: guías docentes de GREELEC (UPC) `230913 Señales y Sistemas (SST)` y `230918 Tratamiento de la Señal (TRS)` en `guias_upc/`; material del usuario de SST (Grupo 12) en OneDrive (exámenes 2020 a 2025, teoría, formularios, prácticas P0 a P11), **solo lectura**; el informe `math_catalog/extra_senales.md` (bloques SS-0 a SS-18 y TRS-1 a TRS-8) y los otros cuatro catálogos de `math_catalog/`; `MATH_LAB.md` (motor matemático) y `DIGITAL_DESIGN_LAB.md` (plantilla de estructura); el código real de `domain/engineering/dsp`, `comms`, `symbolic`, `math`, `lab` y `ui/waveform.py`, `ui/logic_analyzer.py`.
+Fuentes: guías docentes de GREELEC (UPC) `230913 Señales y Sistemas (SST)` y `230918 Tratamiento de la Señal (TRS)` en `guias_upc/`; material del usuario de SST (Grupo 12) en OneDrive (exámenes 2020 a 2025, teoría, formularios, prácticas P0 a P11), **solo lectura**; el informe `math_catalog/extra_senales.md` (bloques SS-0 a SS-18 y TRS-1 a TRS-8) y los otros cuatro catálogos de `math_catalog/`; `MATH_LAB.md` (motor matemático) y `DIGITAL_DESIGN_LAB.md` (plantilla de estructura); el código real de `domain/circuits/dsp`, `comms`, `symbolic`, `math`, `lab` y `ui/waveform.py`, `ui/logic_analyzer.py`.
 Decisión del usuario sobre el reparto (fijada): la **matemática pura de señales** (TF de secuencias, DFT teórica, series de Fourier, convolución por tramos, transformada z, correlación y densidad espectral deterministas, detección y estimación MAP, Neyman-Pearson, Cramér-Rao, Wiener, LMS) vive en `MATH_LAB.md`. **Este documento cubre todo lo demás de señales** y se apoya en el motor de aquel (§23).
 
 ---
@@ -133,7 +133,7 @@ Verificado leyendo el código del repositorio (lecturas de módulos, no solo de 
 
 ### 2.1 Qué existe hoy
 
-**Motor de procesado discreto certificado (F8-P2)** — `src/academic_core/domain/engineering/dsp/`:
+**Motor de procesado discreto certificado (F8-P2)** — `src/academic_core/domain/circuits/dsp/`:
 
 | Módulo | Aporta | Límites relevantes |
 |---|---|---|
@@ -145,7 +145,7 @@ Verificado leyendo el código del repositorio (lecturas de módulos, no solo de 
 | `margins_d.py` (307) | Márgenes de estabilidad en tiempo discreto | Control, no señales |
 | `report.py` (198) | `DspDocument` (esquema `SCHEMA`, `dumps`/`loads`, `compare`, `replay`, *digest*) | Serialización canónica a reutilizar |
 
-**Comunicaciones digitales (F8-P4)** — `domain/engineering/comms/`: `pulse.py` (rectangular, `sinc_unit` normalizada con `sinc(0) = 1` exacto, coseno alzado y raíz de coseno alzado, `occupied_bandwidth`), `modulation.py` (`modulate` ASK/PSK/QAM por constelaciones, demoduladores, FSK con integral cruzada, `oversample`, `passband_value`, `bits_to_baseband`), `detection.py` (`matched_filter`, `correlator_decide`, `ml_decide`, `map_decide`, `energy_detect`), `channel.py` (AWGN, ganancia, rotación de fase, desplazamiento temporal con interpolación sinc), `metrics.py` (`q_function`, BER/SER, Shannon, conversiones dB), `simulation.py` (flujos pseudoaleatorios sembrados `uniform_stream`/`gaussian_stream` y Monte Carlo BPSK). Todo en `Decimal`, con topes (`MAX_SPS`, `MAX_SAMPLES`, `MAX_MC_BITS`).
+**Comunicaciones digitales (F8-P4)** — `domain/circuits/comms/`: `pulse.py` (rectangular, `sinc_unit` normalizada con `sinc(0) = 1` exacto, coseno alzado y raíz de coseno alzado, `occupied_bandwidth`), `modulation.py` (`modulate` ASK/PSK/QAM por constelaciones, demoduladores, FSK con integral cruzada, `oversample`, `passband_value`, `bits_to_baseband`), `detection.py` (`matched_filter`, `correlator_decide`, `ml_decide`, `map_decide`, `energy_detect`), `channel.py` (AWGN, ganancia, rotación de fase, desplazamiento temporal con interpolación sinc), `metrics.py` (`q_function`, BER/SER, Shannon, conversiones dB), `simulation.py` (flujos pseudoaleatorios sembrados `uniform_stream`/`gaussian_stream` y Monte Carlo BPSK). Todo en `Decimal`, con topes (`MAX_SPS`, `MAX_SAMPLES`, `MAX_MC_BITS`).
 
 **Motor simbólico y matemático** — `symbolic/` (`expr.py`, `derive.py`, `integrate.py`, `normal.py`, `solve.py`, `steps.py`, `numeric.py`): expresiones exactas de **una variable**, derivadas, primitivas, **registro de pasos**; `math/` (`decimal_complex.py` con `DecimalComplex`, `trig.py` con `decimal_sin/cos/atan2/pi`, `logarithm.py`, `rational.py`, `linsolve/`): `make_context()` es el contexto `Decimal` único.
 
@@ -217,7 +217,7 @@ Regla de frontera: **si un resultado es una fórmula cerrada con pasos, lo calcu
 Respeta la arquitectura del proyecto (dominio puro → aplicación → UI; sin Qt fuera de `ui/`; ningún `dsp → signals`).
 
 ```
-domain/engineering/signals/               NUEVO (al lado de dsp/, no lo sustituye)
+domain/circuits/signals/               NUEVO (al lado de dsp/, no lo sustituye)
   model.py          Signal, Axis, Window, Spectrum, FilterSpec, FilterDesign, Figure
   conv.py           convenciones (f/F/k, dB declarado, ventanas simétricas o periódicas)
   backend.py        adaptador numérico: NumPy opcional o Python puro (D2, §24.3)
@@ -261,7 +261,7 @@ ui/
 
 Reglas de dependencia: `signals/` importa `dsp/`, `comms/pulse`, `comms/detection`, `comms/simulation`, `math/`, `symbolic/` y `ac/bode`; **nunca** importa `lab/` ni `ui/`; el puente a `lab.Waveform` es estructural y vive en `application/` (como ya dicta el docstring de `dsp/sequences.py`). `dsp/` no importa `signals/`.
 
-**Nota de rutas.** Las rutas de este documento usan el árbol actual (`domain/engineering/`). `CIRCUITS_LAB.md` §3.8 renombra ese paquete a `domain/circuits/` (fase CI-R) y declara que `dsp/` **sale** hacia este laboratorio, mientras `comms/` se queda allí (su D7). `signals/` y `dsp/` permanecen **hermanos** estén donde estén; SG-0 coordina el destino físico con CI-R antes de crear ficheros (§30).
+**Nota de rutas.** Las rutas de este documento usan el árbol actual (`domain/circuits/`). `CIRCUITS_LAB.md` §3.8 renombra ese paquete a `domain/circuits/` (fase CI-R) y declara que `dsp/` **sale** hacia este laboratorio, mientras `comms/` se queda allí (su D7). `signals/` y `dsp/` permanecen **hermanos** estén donde estén; SG-0 coordina el destino físico con CI-R antes de crear ficheros (§30).
 
 ### 3.3 Pestañas de la página
 

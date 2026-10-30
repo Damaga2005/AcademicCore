@@ -36,7 +36,7 @@ Entorno local Windows, Python 3.14; `PYTHONPATH=src`,
 | `python -m pytest -o addopts="" tests/test_circuits_ci9_filtros_reales.py tests/test_circuits_ci9_filtros.py -q` | **50 passed** (207,87 s), antes de los experimentos de mutación; el código se restauró y las pruebas dirigidas se volvieron a ejecutar |
 | Mutación manual: sustituir `mnas_reales` por `mnas` | Detectada: la prueba exacta-real pasa a devolver la respuesta de diseño y falla la separación esperada |
 | Mutación manual: no conservar la muestra de `out` con op-amp real | Detectada: falla la prueba de filas del servicio |
-| `python -c "import academic_core.domain.engineering.circuits.filtros"` | Importación correcta antes de los últimos cambios de documentación |
+| `python -c "import academic_core.domain.circuits.circuits.filtros"` | Importación correcta antes de los últimos cambios de documentación |
 
 Las mediciones manuales y mutaciones no son pruebas exhaustivas. El análisis
 completo de siete ficheros de filtros no se ejecutó para esta ola; CI y la suite

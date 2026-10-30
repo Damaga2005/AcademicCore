@@ -1,6 +1,6 @@
 # Gate: CI-2 ola 6 — Bode y síntesis inversa
 
-Fecha: 2026-10-14 · Spec: `docs/labs/CIRCUITS_LAB.md` §5 (Bode directo/inverso) · Código: `src/academic_core/domain/engineering/circuits/{bode,sintesis}.py`
+Fecha: 2026-10-14 · Spec: `docs/labs/CIRCUITS_LAB.md` §5 (Bode directo/inverso) · Código: `src/academic_core/domain/circuits/circuits/{bode,sintesis}.py`
 
 Sexta ola de CI-2: asíntotas por suma de contribuciones, curva real en complejos Decimal-50, errores explícitos por esquina y lectura inversa pendientes→H(s) con chequeo de fase. H(s) declara su ambigüedad; el sketch RC declara su hipótesis (efecto de carga).
 

@@ -54,7 +54,7 @@ UiError (single converter) → UI
   `insert_paragraph`, `set_title`, `doc_title/status`,
   `export_markdown/html`).
 - D1 AI-002 fixed: `ui/engineering.py` no longer imports
-  `domain.engineering.circuit/simulation`; uses `EngineeringService`
+  `domain.circuits.circuit/simulation`; uses `EngineeringService`
   helpers (`new_circuit`, `component_pins`, `circuit_warnings`,
   `backend_status_lines`).
 - `ui/main_window.py` no longer imports `domain.results`

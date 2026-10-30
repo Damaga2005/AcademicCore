@@ -4,7 +4,7 @@
 
 - **Phase**: F8-C — General Thevenin & Norton Analysis
 - **Prior Baseline**: F8-B `CERTIFIED` (`80b8bfd`), F8-A `CERTIFIED`, unmodified by this phase (`git diff 80b8bfd..HEAD` shows 0 changes outside F8-C).
-- **Scope**: General DC linear one-port reduction ($V_{\text{th}}, R_{\text{th}}, I_n$) for arbitrary topologies built from ideal resistors ($R$), independent voltage sources ($V$), and independent current sources ($I$), connected to a single reference ground node. Strictly reuses certified F8-B MNA solver (`academic_core.domain.engineering.mna`).
+- **Scope**: General DC linear one-port reduction ($V_{\text{th}}, R_{\text{th}}, I_n$) for arbitrary topologies built from ideal resistors ($R$), independent voltage sources ($V$), and independent current sources ($I$), connected to a single reference ground node. Strictly reuses certified F8-B MNA solver (`academic_core.domain.circuits.mna`).
 - **Status**: **PASS — CERTIFIED**
 
 ---

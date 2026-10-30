@@ -189,7 +189,7 @@ Following independent audit review, the GUM engine underwent targeted hardening 
 A second independent audit found an architectural defect in the Finding-2 hardening above: `gum.py::_resolve_unit()` fell back to fabricating a **synthetic dimension** (a `SHA-256` hash of the unit string folded into the luminous-intensity exponent) whenever `parse_unit()` did not recognize a symbol. This let arbitrary unknown strings (e.g. `"mm"`, or any typo) silently resolve to a self-consistent but physically meaningless dimension, defeating the entire purpose of dimensional validation. This remediation removes that fallback and closes the underlying gap that motivated it.
 
 ### 8.1 Synthetic fallback: found and eliminated
-- **File**: `src/academic_core/domain/engineering/gum.py`.
+- **File**: `src/academic_core/domain/circuits/gum.py`.
 - **Before**: `_resolve_unit(symbol)` called `parse_unit(symbol)`, and on `UnitError` computed `h = int(hashlib.sha256(symbol...).hexdigest()[:8], 16)` and returned `Unit(symbol, symbol, "", (0,0,0,0,0,0,h), Decimal(1))` — an invented dimension in the (unused) luminous-intensity slot.
 - **After**: `_resolve_unit(symbol)` maps only the empty string / `"1"` to the dimensionless unit; every other symbol is resolved exclusively via `parse_unit()` (`units.py`), and `UnitError` propagates unmodified. No hash, no fabricated dimension, no fallback path of any kind.
 - **Impact**: `MeasurementModel.evaluate_to_quantity()` and `get_sensitivity()` (the only callers of `_resolve_unit`) now reject any input/output unit unknown to F6's `units.py` with a `UnitError`, instead of silently accepting it.
@@ -239,7 +239,7 @@ Per scope, Findings 1, 3, and 4 from the first hardening pass were reviewed and 
 
 ### 8.7 Architecture review (required greps)
 ```
-grep -rn "synthetic" src/academic_core/domain/engineering/gum.py   -> only a docstring stating none exists
+grep -rn "synthetic" src/academic_core/domain/circuits/gum.py   -> only a docstring stating none exists
 grep -n "_resolve_unit" gum.py                                     -> def + 3 call sites, all delegate to parse_unit
 grep -n "hash" gum.py (unit context)                                -> none; hashlib remains for provenance CAS hashing only
 grep -n "Unit(" gum.py                                              -> only the dimensionless "1" literal construction

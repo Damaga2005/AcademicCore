@@ -2,7 +2,7 @@
 
 Fecha: 2026-10-20 · Spec: `docs/labs/CIRCUITS_LAB.md` §17.5 («Bode (magnitud y
 fase, con asíntotas superpuestas)») · Código:
-`src/academic_core/domain/engineering/circuits/asintotas.py` (nuevo),
+`src/academic_core/domain/circuits/circuits/asintotas.py` (nuevo),
 `src/academic_core/application/engineering.py`,
 `src/academic_core/ui/bode.py`, `src/academic_core/ui/simulation.py` ·
 Pruebas: `tests/test_circuits_ci7_asintotas.py` (5).

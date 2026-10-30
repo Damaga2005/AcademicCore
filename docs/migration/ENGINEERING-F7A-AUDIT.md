@@ -4,7 +4,7 @@ Date: 2026-09-12 · Base: F6 `adbe7d9`
 
 ## Baseline
 - Branch `main`, clean tree, F6 baseline `205 passed, 2 skipped`.
-- Existing boundary: `domain.engineering.simulation` contains
+- Existing boundary: `domain.circuits.simulation` contains
   `SimulationBackend`, `NullSimulationBackend`, and `MockSimulationBackend`.
 - F6 `Circuit.to_netlist()` is deterministic and remains unchanged in meaning.
 - F6 intentionally has no subprocess/runtime layer. F7-A adds that layer

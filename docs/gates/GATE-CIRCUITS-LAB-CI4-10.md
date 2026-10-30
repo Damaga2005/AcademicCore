@@ -1,7 +1,7 @@
 # Gate: CI-4 ola 10 — El catálogo de hojas (renombrar y borrar)
 
 Fecha: 2026-10-16 · Spec: `docs/labs/CIRCUITS_LAB.md` §7.7 (jerarquía y bloques)
-· Código: `domain/engineering/circuits/bloques.py`,
+· Código: `domain/circuits/circuits/bloques.py`,
 `application/engineering.py`, `ui/biblioteca.py` y `ui/engineering.py`.
 
 Décima ola de CI-4: cierra el tercero de los límites declarados en
@@ -59,7 +59,7 @@ versiones, persistencia, migraciones).
    hoja desaparece (solo puede pasar con una suelta, que no se está editando), se
    vuelve al circuito de arriba.
 6. **Se arregla un borde de arquitectura que la ola 5 dejó roto.** `ui/engineering.py`
-   importaba `BLOCK` directamente de `domain/engineering/circuit`, prohibido por
+   importaba `BLOCK` directamente de `domain/circuits/circuit`, prohibido por
    F15-018 (la UI habla con la aplicación, no con el modelo). Nadie lo vio porque el
    `-k` con que se corría el lote de circuitos no incluía `test_f15_app.py`. Se
    sustituye por `S.BLOCK` (el reexport de `application/schematic`, el mismo que usa
