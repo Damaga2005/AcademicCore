@@ -25,7 +25,7 @@ from dataclasses import dataclass
 from decimal import Decimal
 from fractions import Fraction
 
-from academic_core.domain.engineering.circuits.contrato import EntradaInvalida
+from academic_core.domain.circuits.circuits.contrato import EntradaInvalida
 
 __all__ = ["CALCULOS", "CalculoView", "calcula", "vista_de_ruido"]
 
@@ -224,27 +224,27 @@ def calcula(clave: str, campos: dict) -> CalculoView:
 
 def _calcula(clave: str, titulo: str, c: dict) -> CalculoView:
     if clave == "portadores":
-        from academic_core.domain.engineering.circuits.fisica_semiconductores import calc_portadores
+        from academic_core.domain.circuits.circuits.fisica_semiconductores import calc_portadores
         return _de_resultado(titulo, calc_portadores(
             c.get("material", "Si"), c.get("t", "300 K"), c.get("nd", "0 cm-3"), c.get("na", "0 cm-3"),
             _vacio(c.get("ni")), c.get("modelo", "practica") or "practica", _si(c.get("varshni", "no"))))
     if clave == "union":
-        from academic_core.domain.engineering.circuits.fisica_semiconductores import calc_union_perfil
+        from academic_core.domain.circuits.circuits.fisica_semiconductores import calc_union_perfil
         gradual = c.get("perfil", "abrupta").strip().lower() == "gradual"
         return _de_resultado(titulo, calc_union_perfil(
             c.get("perfil", "abrupta"), None if gradual else c.get("na"), None if gradual else c.get("nd"),
             a=_vacio(c.get("a")) if gradual else None, v=c.get("v", "0 V"),
             area=c.get("area", "1e-4 cm2"), ni=c.get("ni", "1e10 cm-3"), fc=c.get("fc", "0.5")))
     if clave == "cristal":
-        from academic_core.domain.engineering.circuits.fisica_semiconductores import calc_cristal
+        from academic_core.domain.circuits.circuits.fisica_semiconductores import calc_cristal
         return _de_resultado(titulo, calc_cristal(c.get("red", "diamante"), c.get("h", "1"),
                                                   c.get("k", "0"), c.get("l", "0"), c.get("a", "5.431 Å")))
     if clave == "corriente_inversa":
-        from academic_core.domain.engineering.circuits.fisica_semiconductores import calc_corriente_inversa
+        from academic_core.domain.circuits.circuits.fisica_semiconductores import calc_corriente_inversa
         return _de_resultado(titulo, calc_corriente_inversa(
             c["i_s"], c["na"], c["nd"], c["vr"], c["area"], c["tau0"], c.get("ni", "1e10 cm-3")))
     if clave == "bandas":
-        from academic_core.domain.engineering.circuits.fisica_semiconductores import (
+        from academic_core.domain.circuits.circuits.fisica_semiconductores import (
             diagrama_bandas, svg_bandas)
         d = diagrama_bandas(c["na"], c["nd"], c.get("v", "0 V"), c.get("material", "Si"),
                             _vacio(c.get("ni")))
@@ -253,7 +253,7 @@ def _calcula(clave: str, titulo: str, c: dict) -> CalculoView:
         return CalculoView("SOLVED", titulo, filas, d.verificacion, (), d.convencion,
                            svg=svg_bandas(d))
     if clave == "opamp_ideal":
-        from academic_core.domain.engineering.circuits.opamp_lab import resuelve_opamp
+        from academic_core.domain.circuits.circuits.opamp_lab import resuelve_opamp
         s = resuelve_opamp(c["montaje"], _pares(c.get("resistencias", "")), _pares(c.get("entradas", "")),
                            vsat=_vacio(c.get("vsat")), a0=_vacio(c.get("a0")))
         filas = (("Montaje", s.montaje), ("Salida ideal", _txt(s.vo)),
@@ -265,7 +265,7 @@ def _calcula(clave: str, titulo: str, c: dict) -> CalculoView:
         pasos = tuple(" · ".join(_txt(x) for x in p) for p in s.pasos)
         return CalculoView("SOLVED", titulo, filas, s.verificacion, pasos, s.convencion)
     if clave == "opamp_real":
-        from academic_core.domain.engineering.circuits.opamp_lab import analiza_opamp_real
+        from academic_core.domain.circuits.circuits.opamp_lab import analiza_opamp_real
         a = analiza_opamp_real(
             c.get("montaje", "no_inversor"), c.get("r1", "1k"), c.get("rf", "99k"),
             opamp=c.get("opamp", "741"), r_mas=_vacio(c.get("r_mas")), vc=c.get("vc", "0 V") or "0 V",
@@ -277,18 +277,18 @@ def _calcula(clave: str, titulo: str, c: dict) -> CalculoView:
         pasos = tuple(" · ".join(_txt(x) for x in p) for p in a.pasos)
         return CalculoView("SOLVED", titulo, filas, a.verificacion, pasos, a.convencion)
     if clave == "ruido_entrada":
-        from academic_core.domain.engineering.circuits.ruido_circuito import ruido_entrada_opamp
+        from academic_core.domain.circuits.circuits.ruido_circuito import ruido_entrada_opamp
         d = ruido_entrada_opamp(c["en_w"], c["in_w"], c["rs"], c["f_lo"], c["f_hi"],
                                 fc=c.get("fc", "0") or "0", fci=c.get("fci", "0") or "0",
                                 ganancia_ruido=c.get("ganancia_ruido", "1") or "1")
         return _de_dict(titulo, d)
     if clave == "snr":
-        from academic_core.domain.engineering.circuits.ruido_circuito import snr_sistema
+        from academic_core.domain.circuits.circuits.ruido_circuito import snr_sistema
         n = _vacio(c.get("n_bits"))
         return _de_dict(titulo, snr_sistema(c["senal_rms"], c["ruido_rms"],
                                             int(n) if n else None, _vacio(c.get("v_fs"))))
     if clave == "adc":
-        from academic_core.domain.engineering.circuits import conversion_ad as ca
+        from academic_core.domain.circuits.circuits import conversion_ad as ca
         f = {"sar": ca.adc_sar, "flash": ca.adc_flash, "pipeline": ca.adc_pipeline}.get(
             c.get("arquitectura", "sar").strip().lower())
         if f is None:
@@ -299,31 +299,31 @@ def _calcula(clave: str, titulo: str, c: dict) -> CalculoView:
         pasos = tuple(_txt(p[-1]) for p in r.pasos)
         return CalculoView("SOLVED", titulo, filas, r.verificacion, pasos, r.convencion)
     if clave == "doble_rampa":
-        from academic_core.domain.engineering.circuits.conversion_ad import adc_doble_rampa
+        from academic_core.domain.circuits.circuits.conversion_ad import adc_doble_rampa
         return _de_dict(titulo, adc_doble_rampa(c["vin"], c["vref"], c["n1"]))
     if clave == "sigma_delta":
-        from academic_core.domain.engineering.circuits.conversion_ad import sigma_delta
+        from academic_core.domain.circuits.circuits.conversion_ad import sigma_delta
         return _de_dict(titulo, sigma_delta(c.get("amplitud", "0.5"), int(c.get("osr", "32"))))
     if clave == "reconstruccion":
-        from academic_core.domain.engineering.circuits.conversion_ad import reconstruccion
+        from academic_core.domain.circuits.circuits.conversion_ad import reconstruccion
         return _de_dict(titulo, reconstruccion(int(c.get("n", "10"))))
     if clave == "ldo":
-        from academic_core.domain.engineering.circuits.ldo import compensacion_ldo
+        from academic_core.domain.circuits.circuits.ldo import compensacion_ldo
         argumentos = {k: c[k] for k in ("aea", "fea", "gmp", "ro_paso", "rl", "cout", "esr",
                                         "r1", "r2", "fp2") if k in c}
         return _de_dict(titulo, compensacion_ldo(**argumentos,
                                                  mf_objetivo=c.get("mf_objetivo", "45") or "45"))
     if clave == "efecto_carga":
-        from academic_core.domain.engineering.circuits.amplificacion import efecto_carga
+        from academic_core.domain.circuits.circuits.amplificacion import efecto_carga
         return _de_dict(titulo, efecto_carga(c["av0"], c["ri"], c["ro"], c["rs"], c["rl"]))
     if clave == "cascada":
-        from academic_core.domain.engineering.circuits.amplificacion import cascada
+        from academic_core.domain.circuits.circuits.amplificacion import cascada
         etapas = [tuple(x.strip() for x in e.split(",")) for e in c["etapas"].split(";") if e.strip()]
         if any(len(e) != 3 for e in etapas):
             raise EntradaInvalida("cada etapa es «Av0, Ri, Ro»")
         return _de_dict(titulo, cascada(etapas, c["rs"], c["rl"]))
     if clave == "generador":
-        from academic_core.domain.engineering.circuits.rangos_generador import muestrea
+        from academic_core.domain.circuits.circuits.rangos_generador import muestrea
         opciones = {}
         for k, v in _pares(c.get("opciones", "")).items():
             opciones[k] = True if _si(v) else (False if v.lower() in ("no", "false", "0") else v)
@@ -347,15 +347,15 @@ def _calcula(clave: str, titulo: str, c: dict) -> CalculoView:
 # -- los ocho «no verificado» de la matriz (CI-AN-13, CI-RF-16/18/19, CI-PW-16/19/20, CI-ME-08)
 
 def _dec(texto, unidad: str, que: str) -> Decimal:
-    from academic_core.domain.engineering.circuits.contrato import magnitud
+    from academic_core.domain.circuits.circuits.contrato import magnitud
     return magnitud(texto, unidad, que).to_base()
 
 
 def _complejo(texto: str, que: str):
     """«0.5-0.2j», «-j», «0.72∠-116» o «0.72@-116» (grados) → DecimalComplex."""
-    from academic_core.domain.engineering.math import DecimalComplex, make_context
-    from academic_core.domain.engineering.math.decimal_complex import complex_from_polar
-    from academic_core.domain.engineering.math.trig import decimal_pi
+    from academic_core.domain.circuits.math import DecimalComplex, make_context
+    from academic_core.domain.circuits.math.decimal_complex import complex_from_polar
+    from academic_core.domain.circuits.math.trig import decimal_pi
     t = (texto or "").replace(" ", "").replace(",", ".")
     if not t:
         raise EntradaInvalida(f"{que} está vacío")
@@ -403,12 +403,12 @@ def _cerca(a: Decimal, b: Decimal, rel: Decimal = Decimal("1e-25")) -> bool:
 
 
 def _gbw_etapa(titulo, c):
-    from academic_core.domain.engineering.circuits.calc_dispositivos import calc_gbw_etapa
+    from academic_core.domain.circuits.circuits.calc_dispositivos import calc_gbw_etapa
     return _de_resultado(titulo, calc_gbw_etapa(c["gm"], c["rpi"], c["cpi"], c["cmu"], c["rs"], c["rl"]))
 
 
 def _multipuerto(titulo, c):
-    from academic_core.domain.engineering.rf import multiport as mp
+    from academic_core.domain.circuits.rf import multiport as mp
     canonicos = {"wilkinson": mp.wilkinson, "branch_line": mp.branch_line,
                  "rat_race": mp.rat_race, "circulador": lambda: mp.circulator()}
     nombre = (c.get("canonico") or "").strip().lower()
@@ -473,8 +473,8 @@ def _multipuerto(titulo, c):
 
 
 def _rf_ganancias(titulo, c):
-    from academic_core.domain.engineering.math import DecimalComplex
-    from academic_core.domain.engineering.rf import margins as m
+    from academic_core.domain.circuits.math import DecimalComplex
+    from academic_core.domain.circuits.rf import margins as m
     s = m.SParametersLike(*(_complejo(c[k], k.upper()) for k in ("s11", "s12", "s21", "s22")))
     gs, gl = _complejo(c["gs"], "Γs"), _complejo(c["gl"], "ΓL")
     if gs.modulus() >= 1 or gl.modulus() >= 1:
@@ -533,7 +533,7 @@ def _rf_ganancias(titulo, c):
 
 
 def _transformador_nucleo(titulo, c):
-    from academic_core.domain.engineering.circuits.calc_ac import calc_transformador_nucleo
+    from academic_core.domain.circuits.circuits.calc_ac import calc_transformador_nucleo
     return _de_resultado(titulo, calc_transformador_nucleo(
         c["f"], c["ae"], c["bm"], n=_vacio(c.get("n")), v=_vacio(c.get("v")),
         forma=(c.get("forma") or "seno").strip().lower(), al=_vacio(c.get("al")),
@@ -542,7 +542,7 @@ def _transformador_nucleo(titulo, c):
 
 
 def _red_termica(titulo, c):
-    from academic_core.domain.engineering.circuits.calc_dispositivos import calc_red_termica
+    from academic_core.domain.circuits.circuits.calc_dispositivos import calc_red_termica
     etapas = list(_pares(c.get("etapas", "").replace(";", ",")).items()) or None
     foster = []
     for celula in (c.get("foster") or "").split(";"):
@@ -557,8 +557,8 @@ def _red_termica(titulo, c):
 
 
 def _fotovoltaico(titulo, c):
-    from academic_core.domain.engineering.circuits import optoelectronica as op
-    from academic_core.domain.engineering.math import make_context
+    from academic_core.domain.circuits.circuits import optoelectronica as op
+    from academic_core.domain.circuits.math import make_context
     ns_txt = (c.get("ns") or "1").strip()
     if not ns_txt.isdigit():
         raise EntradaInvalida("Ns: número entero de células")
@@ -592,7 +592,7 @@ def _fotovoltaico(titulo, c):
 
 
 def _fv_dimensionado(titulo, c):
-    from academic_core.domain.engineering.circuits.optoelectronica import dimensiona_fotovoltaica
+    from academic_core.domain.circuits.circuits.optoelectronica import dimensiona_fotovoltaica
     e, pm, hsp, eta, aut, dod, vb, cb = (_dec(c[k], "1", k) for k in (
         "energia", "p_modulo", "hsp", "rendimiento", "autonomia", "dod", "v_bateria", "c_bateria"))
     d = dimensiona_fotovoltaica(e, pm, hsp, eta, aut, dod, vb, cb)
@@ -608,7 +608,7 @@ def _fv_dimensionado(titulo, c):
 
 
 def _galgas(titulo, c):
-    from academic_core.domain.engineering.circuits.calc_dc import calc_puente_galgas
+    from academic_core.domain.circuits.circuits.calc_dc import calc_puente_galgas
     hilos = (c.get("hilos") or "0").strip()
     if hilos not in ("0", "2", "3"):
         raise EntradaInvalida("hilos: 0, 2 o 3")
@@ -618,7 +618,7 @@ def _galgas(titulo, c):
 
 
 def _movilidad(titulo, c):
-    from academic_core.domain.engineering.circuits import dispositivos_ext as dx
+    from academic_core.domain.circuits.circuits import dispositivos_ext as dx
     n = dx._leer(c["n"], "concentracion", "N") / Decimal("1e6")   # m⁻³ → cm⁻³
     t_txt = _vacio(c.get("t"))
     t = None if t_txt is None else _dec(t_txt, "K", "T")
@@ -629,7 +629,7 @@ def _movilidad(titulo, c):
     ver = []
     if (c.get("material", "").strip(), c.get("portador", "").strip()) == ("Ge", "p"):
         # Philips de Bradley a 300 K frente a la Caughey–Thomas de la tabla (otro código)
-        from academic_core.domain.engineering.circuits.contrato import con_precision
+        from academic_core.domain.circuits.circuits.contrato import con_precision
         with con_precision():
             a300 = dx._philips_ge_p(n, Decimal(300))
         b300 = dx.movilidad("Ge", "p", n)[0]

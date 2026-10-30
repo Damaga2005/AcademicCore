@@ -5,7 +5,7 @@ from __future__ import annotations
 
 from decimal import Decimal
 
-from academic_core.domain.engineering.math.trig import decimal_cos, decimal_sin, decimal_sqrt
+from academic_core.domain.circuits.math.trig import decimal_cos, decimal_sin, decimal_sqrt
 
 
 class Z:

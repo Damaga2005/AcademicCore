@@ -10,11 +10,11 @@ from fractions import Fraction
 
 import pytest
 
-from academic_core.domain.engineering.mathlab import mvexpr as mx
+from academic_core.domain.circuits.mathlab import mvexpr as mx
 
 
 def test_limites_direccionales_no_existe():
-    from academic_core.domain.engineering.mathlab import varias as MV
+    from academic_core.domain.circuits.mathlab import varias as MV
 
     r = MV.limites_direccionales(mx.parse("x*y/(x^2+y^2)"), ["x", "y"],
                                  {"x": "0", "y": "0"})
@@ -23,7 +23,7 @@ def test_limites_direccionales_no_existe():
 
 
 def test_limites_direccionales_indicio():
-    from academic_core.domain.engineering.mathlab import varias as MV
+    from academic_core.domain.circuits.mathlab import varias as MV
 
     r = MV.limites_direccionales(mx.parse("x^2+y^2"), ["x", "y"],
                                  {"x": "0", "y": "0"})
@@ -36,7 +36,7 @@ def test_limites_direccionales_indicio():
 
 
 def test_derivada_direccional():
-    from academic_core.domain.engineering.mathlab import varias as MV
+    from academic_core.domain.circuits.mathlab import varias as MV
 
     v = MV.derivada_direccional(mx.parse("x^2+y^2"), ["x", "y"],
                                 {"x": 1, "y": 1}, [1, 0])
@@ -44,28 +44,28 @@ def test_derivada_direccional():
 
 
 def test_jacobiana():
-    from academic_core.domain.engineering.mathlab import varias as MV
+    from academic_core.domain.circuits.mathlab import varias as MV
 
     J = MV.jacobiana([mx.parse("x^2+y"), mx.parse("x*y")], ["x", "y"])
     assert mx.text(J[0][0]) == "2*x" and mx.text(J[1][1]) == "x"
 
 
 def test_cadena():
-    from academic_core.domain.engineering.mathlab import varias as MV
+    from academic_core.domain.circuits.mathlab import varias as MV
 
     d = MV.cadena(mx.parse("x^2*y"), {"x": mx.parse("t^2"), "y": mx.parse("t")}, "t")
     assert mx.text(d) == "5*t^4"
 
 
 def test_implicita():
-    from academic_core.domain.engineering.mathlab import varias as MV
+    from academic_core.domain.circuits.mathlab import varias as MV
 
     d = MV.implicita(mx.parse("x^2+y^2-1"), "x", "y")
     assert "x" in mx.text(d) and "y" in mx.text(d)
 
 
 def test_hessiana_minimo_y_silla():
-    from academic_core.domain.engineering.mathlab import varias as MV
+    from academic_core.domain.circuits.mathlab import varias as MV
 
     H, c = MV.hessiana(mx.parse("x^2+y^2"), ["x", "y"])
     assert c == "mínimo" and H[0][0] == mx.Num(Fraction(2))
@@ -79,7 +79,7 @@ def test_hessiana_minimo_y_silla():
 
 
 def test_puntos_criticos():
-    from academic_core.domain.engineering.mathlab import varias as MV
+    from academic_core.domain.circuits.mathlab import varias as MV
 
     pts = MV.puntos_criticos(mx.parse("x^2+x*y+y^2"), ["x", "y"])
     assert len(pts) == 1 and pts[0][0] == (Fraction(0), Fraction(0))
@@ -87,7 +87,7 @@ def test_puntos_criticos():
 
 
 def test_taylor2():
-    from academic_core.domain.engineering.mathlab import varias as MV
+    from academic_core.domain.circuits.mathlab import varias as MV
 
     p = MV.taylor2(mx.parse("exp(x+y)"), ["x", "y"],
                    {"x": mx.Num(Fraction(0)), "y": mx.Num(Fraction(0))})
@@ -95,14 +95,14 @@ def test_taylor2():
 
 
 def test_lagrange():
-    from academic_core.domain.engineering.mathlab import varias as MV
+    from academic_core.domain.circuits.mathlab import varias as MV
 
     pts = MV.lagrange(mx.parse("x^2+y^2"), mx.parse("x+y-1"), ["x", "y"])
     assert (Fraction(1, 2), Fraction(1, 2)) in [p for p, _ in pts]
 
 
 def test_extremos_recinto():
-    from academic_core.domain.engineering.mathlab import varias as MV
+    from academic_core.domain.circuits.mathlab import varias as MV
 
     r = MV.extremos_recinto(mx.parse("x^2+y^2"), ["x", "y"],
                             ("rectangulo", "-1", "1", "-1", "1"))
@@ -110,7 +110,7 @@ def test_extremos_recinto():
 
 
 def test_rechazos_honestos():
-    from academic_core.domain.engineering.mathlab import varias as MV
+    from academic_core.domain.circuits.mathlab import varias as MV
 
     # silla de mono: (0, 0) es el único crítico; la Hessiana nula no decide y la
     # comparación de f en un entorno (valores mayores y menores) la da como silla
@@ -127,7 +127,7 @@ def test_rechazos_honestos():
 
 
 def test_calculadora_multivar():
-    import academic_core.domain.engineering.mathlab as ML
+    import academic_core.domain.circuits.mathlab as ML
 
     r = ML.calcular(ML.Peticion("multivar", {"calculo": "limites", "expr": "x*y/(x^2+y^2)",
                                              "vars": ["x", "y"],
@@ -160,7 +160,7 @@ def test_calculadora_multivar():
 
 
 def test_errores_de_entrada_honestos():
-    import academic_core.domain.engineering.mathlab as ML
+    import academic_core.domain.circuits.mathlab as ML
 
     with pytest.raises(Exception, match="punto"):
         ML.calcular(ML.Peticion("multivar", {"calculo": "limites", "expr": "x"}))
@@ -174,7 +174,7 @@ def test_errores_de_entrada_honestos():
 
 
 def test_bordes_robustos():
-    from academic_core.domain.engineering.mathlab import varias as MV
+    from academic_core.domain.circuits.mathlab import varias as MV
 
     # sin puntos críticos: lista vacía, no error
     assert MV.puntos_criticos(mx.parse("x+y^2"), ["x", "y"]) == []
@@ -205,7 +205,7 @@ def test_bordes_robustos():
 
 
 def test_criticos_no_lineales():
-    from academic_core.domain.engineering.mathlab import varias as MV
+    from academic_core.domain.circuits.mathlab import varias as MV
 
     pts = dict(MV.puntos_criticos(mx.parse("x^3-3*x+y^2"), ["x", "y"]))
     assert pts == {(Fraction(-1), Fraction(0)): "punto de silla",
@@ -226,7 +226,7 @@ def test_criticos_no_lineales():
 
 
 def test_lagrange_no_lineal():
-    from academic_core.domain.engineering.mathlab import varias as MV
+    from academic_core.domain.circuits.mathlab import varias as MV
 
     pts = MV.lagrange(mx.parse("x+y"), mx.parse("x^2+y^2-1"), ["x", "y"])
     valores = sorted(MV._float(v) for _, v in pts)
@@ -242,8 +242,8 @@ def test_lagrange_no_lineal():
 
 
 def test_lagrange_aviso_ligadura_singular():
-    from academic_core.domain.engineering.mathlab import varias as MV
-    from academic_core.domain.engineering.mathlab.trace import Trace
+    from academic_core.domain.circuits.mathlab import varias as MV
+    from academic_core.domain.circuits.mathlab.trace import Trace
 
     t = Trace()
     MV.lagrange(mx.parse("x"), mx.parse("y^2-x^3"), ["x", "y"], t)   # cúspide en (0,0)
@@ -251,7 +251,7 @@ def test_lagrange_aviso_ligadura_singular():
 
 
 def test_autovalores_corregidos():
-    from academic_core.domain.engineering.mathlab import algebra as AL
+    from academic_core.domain.circuits.mathlab import algebra as AL
 
     F = Fraction
     assert [AL.texto_autovalor(v) for v in AL.autovalores([[2, -1], [3, 0]])] == [
@@ -277,7 +277,7 @@ def test_autovalores_corregidos():
 
 
 def test_extremos_en_region():
-    from academic_core.domain.engineering.mathlab import varias as MV
+    from academic_core.domain.circuits.mathlab import varias as MV
 
     r = MV.extremos_recinto(mx.parse("x^2+y^2-x"), ["x", "y"], ("region", "x^2+y^2-1"))
     assert r.minimo[1] == Fraction(-1, 4) and r.maximo[1] == Fraction(2)
@@ -288,7 +288,7 @@ def test_extremos_en_region():
 
 
 def test_pseudoinversa_rango_deficiente():
-    from academic_core.domain.engineering.mathlab import algebra as AL
+    from academic_core.domain.circuits.mathlab import algebra as AL
 
     F = Fraction
     assert AL.pseudoinversa([[1, 1], [1, 1]]) == [[F(1, 4), F(1, 4)], [F(1, 4), F(1, 4)]]
@@ -296,7 +296,7 @@ def test_pseudoinversa_rango_deficiente():
 
 
 def test_recinto_con_curva_de_criticos_y_lado_constante():
-    from academic_core.domain.engineering.mathlab import varias as MV
+    from academic_core.domain.circuits.mathlab import varias as MV
 
     # x²y: los críticos son la recta x = 0 (valor 0); extremos en el borde
     r = MV.extremos_recinto(mx.parse("x^2*y"), ["x", "y"], ("rectangulo", "-1", "1", "-1", "1"))
@@ -311,7 +311,7 @@ def test_recinto_con_curva_de_criticos_y_lado_constante():
 
 
 def test_pasos_visibles():
-    import academic_core.domain.engineering.mathlab as ML
+    import academic_core.domain.circuits.mathlab as ML
 
     r = ML.calcular(ML.Peticion("multivar", {"calculo": "criticos", "expr": "x^3-3*x+y^2"}))
     t = r.como_texto()
@@ -321,5 +321,5 @@ def test_pasos_visibles():
                                              "ligadura": "x^2+y^2-1"}))
     assert "mayor valor sqrt(2)" in r.como_texto()
     with pytest.raises(Exception, match="x = 0"):
-        MV_ = __import__("academic_core.domain.engineering.mathlab.varias", fromlist=["x"])
+        MV_ = __import__("academic_core.domain.circuits.mathlab.varias", fromlist=["x"])
         MV_.puntos_criticos(mx.parse("x^2*y"), ["x", "y"])

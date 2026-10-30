@@ -18,8 +18,8 @@ from __future__ import annotations
 import math
 from fractions import Fraction
 
-from academic_core.domain.engineering.mathlab import mvexpr as mx
-from academic_core.domain.engineering.mathlab.trace import Trace
+from academic_core.domain.circuits.mathlab import mvexpr as mx
+from academic_core.domain.circuits.mathlab.trace import Trace
 from academic_core.errors import ValidationError
 
 
@@ -289,7 +289,7 @@ def transformacion_grafica(f: str, a=1, b=1, c=0, d=0, var: str = "x",
     Segundo camino: un punto (x₀, y₀) de f va a (x₀/b + c, a·y₀ + d), que tiene
     que estar en g; se comprueba en varios x₀.
     """
-    from academic_core.domain.engineering.mathlab import multiple as MI
+    from academic_core.domain.circuits.mathlab import multiple as MI
 
     trace = trace if trace is not None else Trace()
     trace.metodo("grafica.transformacion", "g(x) = a·f(b·(x − c)) + d, de dentro afuera",

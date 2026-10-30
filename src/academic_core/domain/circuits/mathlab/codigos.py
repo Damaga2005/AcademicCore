@@ -12,8 +12,8 @@ from __future__ import annotations
 import math
 from fractions import Fraction
 
-from academic_core.domain.engineering.mathlab import enteros as Z
-from academic_core.domain.engineering.mathlab.trace import Trace
+from academic_core.domain.circuits.mathlab import enteros as Z
+from academic_core.domain.circuits.mathlab.trace import Trace
 from academic_core.errors import UnsupportedError, ValidationError
 
 AVISO_PEDAGOGICO = "material pedagógico: nunca para seguridad real"
@@ -196,7 +196,7 @@ def hash_cumple(m: int, claves: list, trace: Trace | None = None) -> dict:
     if not m > 0:
         raise _error("BAD_INPUT", "m > 0")
     ks = [int(_Q(k)) % m for k in claves]
-    from academic_core.domain.engineering.mathlab import eventos as EV
+    from academic_core.domain.circuits.mathlab import eventos as EV
 
     g = EV.Generador(20261007)
     n = len(ks)
@@ -621,7 +621,7 @@ def checksum16(palabras: list[int], trace: Trace | None = None) -> dict:
 def shamir_reparto(t: int, n: int, p: int, secreto: int, semilla: int = 7,
                    trace: Trace | None = None) -> dict:
     """Shamir (t,n) sobre GF(p): polinomio de grado t−1, partes f(i)."""
-    from academic_core.domain.engineering.mathlab import eventos as EV
+    from academic_core.domain.circuits.mathlab import eventos as EV
 
     trace = trace if trace is not None else Trace()
     trace.metodo("sen.shamir", "término libre = secreto; coeficientes "
@@ -818,7 +818,7 @@ def microagregacion(registros: list, k: int, trace: Trace | None = None) -> dict
 def dp_laplace(datos: list[float], f_suma, epsilon: float, semilla: int = 1,
                trace: Trace | None = None) -> dict:
     """Mecanismo de Laplace: b = Δf/ε con ruido sembrado; razón ≤ e^ε."""
-    from academic_core.domain.engineering.mathlab import eventos as EV
+    from academic_core.domain.circuits.mathlab import eventos as EV
 
     trace = trace if trace is not None else Trace()
     trace.metodo("sen.dp", "sensibilidad → escala b → ruido sembrado",

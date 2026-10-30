@@ -25,19 +25,19 @@ from PySide6.QtWidgets import (
 )
 
 from academic_core.application import schematic as S
-from academic_core.domain.engineering.circuits import bloques as B
-from academic_core.domain.engineering.circuits import dibujo as D
-from academic_core.domain.engineering.circuits import editor as E
+from academic_core.domain.circuits.circuits import bloques as B
+from academic_core.domain.circuits.circuits import dibujo as D
+from academic_core.domain.circuits.circuits import editor as E
 from academic_core.ui.biblioteca import BibliotecaDialog
 from academic_core.ui.canvas import Selection
 from academic_core.ui.control import ControlPage
 from academic_core.ui.dialogs import information, prompt_form
 def _complejo_ohm(texto: str):
     """«50 + j20 ohm» (o «50 ohm») como impedancia compleja ✓."""
-    from academic_core.domain.engineering.math.decimal_complex import (
+    from academic_core.domain.circuits.math.decimal_complex import (
         DecimalComplex,
     )
-    from academic_core.domain.engineering.units import parse_quantity
+    from academic_core.domain.circuits.units import parse_quantity
     limpio = str(texto).strip()
     if " " in limpio and "+j" in limpio.replace(" ", ""):
         partes = limpio.replace(" ", "").split("+j")
@@ -2060,7 +2060,7 @@ class EngineeringPanel(QWidget):
 
     def _carta_smith(self) -> None:
         """La carta de Smith de una impedancia de carga (CI-7 §17.5)."""
-        from academic_core.domain.engineering.rf.smith import z_to_gamma_full
+        from academic_core.domain.circuits.rf.smith import z_to_gamma_full
         from academic_core.ui.dialogs import prompt_form
         from academic_core.ui.smith import SmithDialog
 
@@ -2090,7 +2090,7 @@ class EngineeringPanel(QWidget):
         admisible = str(datos.get("carta", "z")) == "y"
         try:
             if admisible:
-                from academic_core.domain.engineering.circuits.smith import (
+                from academic_core.domain.circuits.circuits.smith import (
                     gamma_admisible,
                 )
                 gamma = gamma_admisible(zl, z0)
@@ -2107,7 +2107,7 @@ class EngineeringPanel(QWidget):
                           "Carta de Smith")
             return
         if beta_l != 0:
-            from academic_core.domain.engineering.circuits.smith import (
+            from academic_core.domain.circuits.circuits.smith import (
                 trayectoria_smith,
             )
             try:

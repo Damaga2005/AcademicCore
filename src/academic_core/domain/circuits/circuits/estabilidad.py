@@ -45,34 +45,34 @@ from dataclasses import dataclass
 from decimal import Decimal
 from fractions import Fraction
 
-from academic_core.domain.engineering.control.errors import (
+from academic_core.domain.circuits.control.errors import (
     ControlError,
     ControlStatus,
 )
-from academic_core.domain.engineering.control.locus import (
+from academic_core.domain.circuits.control.locus import (
     asymptote_report,
     breakaway_points,
     jw_crossings,
 )
-from academic_core.domain.engineering.control.margins import margins
-from academic_core.domain.engineering.control.response import (
+from academic_core.domain.circuits.control.margins import margins
+from academic_core.domain.circuits.control.response import (
     decimal_exp,
     step_specifications,
 )
-from academic_core.domain.engineering.control.stability import (
+from academic_core.domain.circuits.control.stability import (
     pole_inventory,
     routh_gain_range,
 )
-from academic_core.domain.engineering.control.tf import (
+from academic_core.domain.circuits.control.tf import (
     TransferFunctionTF,
     feedback,
     make_tf,
     tf_to_zpk,
 )
-from academic_core.domain.engineering.circuits.contrato import EntradaInvalida
-from academic_core.domain.engineering.circuits.pasos import Traza
-from academic_core.domain.engineering.math.logarithm import make_context
-from academic_core.domain.engineering.math.trig import decimal_pi, decimal_sqrt
+from academic_core.domain.circuits.circuits.contrato import EntradaInvalida
+from academic_core.domain.circuits.circuits.pasos import Traza
+from academic_core.domain.circuits.math.logarithm import make_context
+from academic_core.domain.circuits.math.trig import decimal_pi, decimal_sqrt
 
 __all__ = [
     "DIAGNOSTICOS",

@@ -49,7 +49,7 @@ import json
 import re
 from decimal import Decimal
 
-from academic_core.domain.engineering.digital import (
+from academic_core.domain.circuits.digital import (
     ConstantStimulus,
     DigitalCircuit,
     DigitalComponent,

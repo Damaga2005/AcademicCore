@@ -184,7 +184,7 @@ def test_answer_specs_validated():
 
 
 def test_units_structural_and_resolved_by_system():
-    from academic_core.domain.engineering.units import parse_unit
+    from academic_core.domain.circuits.units import parse_unit
 
     for sym in ("V", "mV", "kohm", "Hz", "A"):
         parse_unit(sym)  # contract: D6 symbols must resolve in the unit system

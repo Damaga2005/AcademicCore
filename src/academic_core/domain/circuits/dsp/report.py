@@ -18,9 +18,9 @@ from decimal import Decimal
 from fractions import Fraction
 from typing import Mapping
 
-from academic_core.domain.engineering.control.errors import ControlError, ControlStatus
-from academic_core.domain.engineering.math import DecimalComplex
-from academic_core.domain.engineering.metrology.o5_traceability import (
+from academic_core.domain.circuits.control.errors import ControlError, ControlStatus
+from academic_core.domain.circuits.math import DecimalComplex
+from academic_core.domain.circuits.metrology.o5_traceability import (
     canonical_json,
     chain_digest,
 )

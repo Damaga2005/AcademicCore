@@ -14,11 +14,11 @@ from decimal import ROUND_HALF_UP, Decimal
 
 import pytest
 
-from academic_core.domain.engineering.control import locus as LOC
-from academic_core.domain.engineering.control import tf as TF
-from academic_core.domain.engineering.control.errors import ControlError, ControlStatus
-from academic_core.domain.engineering.math import DecimalComplex, make_context
-from academic_core.domain.engineering.math.trig import decimal_pi
+from academic_core.domain.circuits.control import locus as LOC
+from academic_core.domain.circuits.control import tf as TF
+from academic_core.domain.circuits.control.errors import ControlError, ControlStatus
+from academic_core.domain.circuits.math import DecimalComplex, make_context
+from academic_core.domain.circuits.math.trig import decimal_pi
 
 CTX = make_context()
 PI = decimal_pi(CTX)

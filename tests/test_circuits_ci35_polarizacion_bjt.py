@@ -11,8 +11,8 @@ import numpy as np
 import pytest
 from scipy.optimize import brentq
 
-from academic_core.domain.engineering.circuits import polarizacion_bjt as p
-from academic_core.domain.engineering.circuits.contrato import VERIFICADO, EntradaInvalida
+from academic_core.domain.circuits.circuits import polarizacion_bjt as p
+from academic_core.domain.circuits.circuits.contrato import VERIFICADO, EntradaInvalida
 
 F = float
 

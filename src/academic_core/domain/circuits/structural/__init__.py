@@ -6,21 +6,21 @@ power analysis, dynamic classification, abstention protocols, and deterministic 
 
 from __future__ import annotations
 
-from academic_core.domain.engineering.structural.analyzer import (
+from academic_core.domain.circuits.structural.analyzer import (
     StructuralCircuitAnalyzer,
 )
-from academic_core.domain.engineering.structural.elements import (
+from academic_core.domain.circuits.structural.elements import (
     CircuitGraph,
     StructuralBranch,
     StructuralNode,
 )
-from academic_core.domain.engineering.structural.planning import (
+from academic_core.domain.circuits.structural.planning import (
     PLAN_ENGINE_VERSION,
     AnalysisClassifier,
     AnalysisPlan,
     AnalysisStep,
 )
-from academic_core.domain.engineering.structural.rules import (
+from academic_core.domain.circuits.structural.rules import (
     CurrentDividerRule,
     DynamicNetworkRule,
     IndependentSourcesRule,
@@ -34,7 +34,7 @@ from academic_core.domain.engineering.structural.rules import (
     SingleResistorRule,
     VoltageDividerRule,
 )
-from academic_core.domain.engineering.structural.types import (
+from academic_core.domain.circuits.structural.types import (
     AnalysisType,
     ApplicabilityStatus,
     ConfidenceLevel,

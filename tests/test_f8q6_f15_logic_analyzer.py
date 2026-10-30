@@ -30,7 +30,7 @@ from academic_core.application.digital_service import (
     capture_view,
 )
 from academic_core.config import Settings
-from academic_core.domain.engineering.digital import (
+from academic_core.domain.circuits.digital import (
     CaptureConfig,
     DigitalCircuit,
     DigitalProbe,
@@ -400,7 +400,7 @@ def test_q6_x01_ui_never_touches_the_digital_domain():
 def test_q6_x02_service_is_the_boundary():
     _, mods = _imports(SRC / "application" / "digital_service.py")
     assert not any(m.startswith("PySide6") for m in mods)
-    assert "academic_core.domain.engineering.digital" in mods
+    assert "academic_core.domain.circuits.digital" in mods
     tree = ast.parse((SRC / "application" / "digital_service.py").read_text(encoding="utf-8"))
     attrs = {n.attr for n in ast.walk(tree) if isinstance(n, ast.Attribute)}
     # reading samples to build views is mapping; evaluating, edge-testing or scheduling would be domain logic

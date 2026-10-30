@@ -30,14 +30,14 @@ from dataclasses import dataclass
 from decimal import Decimal
 from enum import Enum
 
-from academic_core.domain.engineering.control.errors import ControlError, ControlStatus
-from academic_core.domain.engineering.math import (
+from academic_core.domain.circuits.control.errors import ControlError, ControlStatus
+from academic_core.domain.circuits.math import (
     DecimalComplex,
     complex_from_polar,
     decimal_pi,
     make_context,
 )
-from academic_core.domain.engineering.units import (
+from academic_core.domain.circuits.units import (
     Quantity,
     parse_unit,
 )

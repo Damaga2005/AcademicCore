@@ -11,10 +11,10 @@ from pathlib import Path
 
 import pytest
 
-from academic_core.domain.engineering.control import margins as MAR
-from academic_core.domain.engineering.control import stability as STAB
-from academic_core.domain.engineering.control import tf as TF
-from academic_core.domain.engineering.control.errors import ControlError, ControlStatus
+from academic_core.domain.circuits.control import margins as MAR
+from academic_core.domain.circuits.control import stability as STAB
+from academic_core.domain.circuits.control import tf as TF
+from academic_core.domain.circuits.control.errors import ControlError, ControlStatus
 
 EPS = Decimal("1e-30")
 
@@ -131,7 +131,7 @@ class TestNicholsBadInput:
 
 class TestNicholsExactness:
     def test_no_float(self):
-        path = Path(__file__).resolve().parents[1] / "src" / "academic_core" / "domain" / "engineering" / "control" / "margins.py"
+        path = Path(__file__).resolve().parents[1] / "src" / "academic_core" / "domain" / "circuits" / "control" / "margins.py"
         text = path.read_text(encoding="utf-8")
         assert "float(" not in text
         tree = ast.parse(text)

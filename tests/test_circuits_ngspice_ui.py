@@ -18,8 +18,8 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 
 def _div():
-    from academic_core.domain.engineering.circuit import Circuit, Component
-    from academic_core.domain.engineering.units import parse_quantity as q
+    from academic_core.domain.circuits.circuit import Circuit, Component
+    from academic_core.domain.circuits.units import parse_quantity as q
     c = Circuit("div")
     c.add(Component("V1", "V", q("12 V"), {"+": "in", "-": "0"}, {}, {"x": 0, "y": 0}))
     c.add(Component("R1", "R", q("2 kohm"), {"1": "in", "2": "out"}, {}, {"x": 10, "y": 0}))
@@ -38,7 +38,7 @@ def core(tmp_path):
 
 
 def _panel(qtbot, core, circuit):
-    from academic_core.ui.engineering import EngineeringPanel
+    from academic_core.ui.circuits import EngineeringPanel
     if core.engineering.repo.get_project("P") is None:
         core.engineering.create_project("P")
     core.engineering.repo.save_circuit("P", circuit)
@@ -58,7 +58,7 @@ def _panel(qtbot, core, circuit):
 
 def test_nodos_de_solucion_adaptan_las_tensiones():
     from academic_core.application import oracle
-    from academic_core.domain.engineering.circuits.metodo_comun import SolucionDC
+    from academic_core.domain.circuits.circuits.metodo_comun import SolucionDC
     sol = SolucionDC(tensiones={"0": Fraction(0), "a": Fraction(12),
                                 "b": Fraction(3, 2)})
     nodos = {n.node: n.voltage.to_base() for n in oracle.nodos_de_solucion(sol)}
@@ -68,8 +68,8 @@ def test_nodos_de_solucion_adaptan_las_tensiones():
 
 def test_compare_op_dice_no_comparable_sin_equivalente_fiel():
     from academic_core.application import oracle
-    from academic_core.domain.engineering.circuit import Circuit, Component
-    from academic_core.domain.engineering.units import parse_quantity as q
+    from academic_core.domain.circuits.circuit import Circuit, Component
+    from academic_core.domain.circuits.units import parse_quantity as q
     c = Circuit("oa")  # el op-amp ideal no tiene SPICE fiel: se dice, no se aproxima
     c.add(Component("O1", "O", q("100000"), {"+": "a", "-": "b", "o": "c"}))
     v = oracle.compare_op(c, [], None)
@@ -153,7 +153,7 @@ def test_el_panel_abre_el_punto_de_trabajo(qtbot, core, monkeypatch):
         def exec(self):
             return 0
 
-    monkeypatch.setattr("academic_core.ui.engineering.OracleDialog", _Falso)
+    monkeypatch.setattr("academic_core.ui.circuits.OracleDialog", _Falso)
     panel._contrastar_ngspice()
     assert abierto["informe"].solucion.tensiones["out"] == Fraction(8)
     assert abierto["veredicto"].status in {"match", "unavailable"}
@@ -167,9 +167,9 @@ def test_el_panel_muestra_el_error_si_el_motor_falla(qtbot, core, monkeypatch):
         raise ValueError("el nudo 0 no está")
 
     monkeypatch.setattr(panel.eng, "contraste_ngspice", _revienta)
-    monkeypatch.setattr("academic_core.ui.engineering.show_ui_error",
+    monkeypatch.setattr("academic_core.ui.circuits.show_ui_error",
                         lambda *a, **k: errores.append(a))
-    monkeypatch.setattr("academic_core.ui.engineering.OracleDialog",
+    monkeypatch.setattr("academic_core.ui.circuits.OracleDialog",
                         lambda *a, **k: pytest.fail("no debía abrir el diálogo"))
     panel._contrastar_ngspice()
     assert errores

@@ -49,14 +49,14 @@ import json
 import re
 from decimal import Decimal
 
-from academic_core.domain.engineering.digital.core import (
+from academic_core.domain.circuits.digital.core import (
     MAX_EVENTS,
     LogicState,
     _invalid,
     check_id,
     check_time,
 )
-from academic_core.domain.engineering.digital.trace import (
+from academic_core.domain.circuits.digital.trace import (
     MAX_PROBES,
     DigitalTrace,
     TraceChannel,

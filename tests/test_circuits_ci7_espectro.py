@@ -20,7 +20,7 @@ from decimal import Decimal
 
 import pytest
 
-from academic_core.domain.engineering.circuits.simulacion import espectro_de_onda
+from academic_core.domain.circuits.circuits.simulacion import espectro_de_onda
 
 
 def _senoide(frecuencia, fs, n, amplitud=1):
@@ -31,7 +31,7 @@ def _senoide(frecuencia, fs, n, amplitud=1):
     valores = []
     for t in tiempos:
         # sin(2*pi*f*t) con la trigonometria exacta del repo ✓
-        from academic_core.domain.engineering.math.trig import (
+        from academic_core.domain.circuits.math.trig import (
             decimal_cos,
             decimal_pi,
             decimal_sin,
@@ -140,20 +140,20 @@ def test_las_muestras_de_mas_se_deciman_y_se_dice():
 
 
 def test_un_paso_de_muestreo_no_uniforme_se_declara():
-    from academic_core.domain.engineering.circuits.contrato import EntradaInvalida
+    from academic_core.domain.circuits.circuits.contrato import EntradaInvalida
     tiempos = [Decimal(x) for x in ("0", "0.001", "0.002", "0.004", "0.005")]
     with pytest.raises(EntradaInvalida, match="uniforme"):
         espectro_de_onda(tiempos, [Decimal(1)] * 5)
 
 
 def test_una_onda_demasiado_corta_se_declara():
-    from academic_core.domain.engineering.circuits.contrato import EntradaInvalida
+    from academic_core.domain.circuits.circuits.contrato import EntradaInvalida
     with pytest.raises(EntradaInvalida):
         espectro_de_onda([Decimal(0), Decimal("0.001")], [Decimal(0), Decimal(1)])
 
 
 def test_muestras_sin_avance_en_el_tiempo_se_declaran():
-    from academic_core.domain.engineering.circuits.contrato import EntradaInvalida
+    from academic_core.domain.circuits.circuits.contrato import EntradaInvalida
     with pytest.raises(EntradaInvalida):
         espectro_de_onda([Decimal(0)] * 8, [Decimal(1)] * 8)
 

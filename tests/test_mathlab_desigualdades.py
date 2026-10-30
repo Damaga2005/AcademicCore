@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import pytest
 
-import academic_core.domain.engineering.mathlab as ML
+import academic_core.domain.circuits.mathlab as ML
 
 
 @pytest.mark.parametrize("q,esperado", [

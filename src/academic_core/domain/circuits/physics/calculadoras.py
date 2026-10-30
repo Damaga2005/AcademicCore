@@ -9,8 +9,8 @@ from __future__ import annotations
 
 from typing import Any, Callable
 
-from academic_core.domain.engineering.mathlab.trace import Trace
-from academic_core.domain.engineering.physics import (
+from academic_core.domain.circuits.mathlab.trace import Trace
+from academic_core.domain.circuits.physics import (
     acustica_ones,
     camp_gravitatori,
     camp_magnetic,
@@ -50,7 +50,7 @@ from academic_core.domain.engineering.physics import (
     transferencia_calor,
     vibracions_ones_optica,
 )
-from academic_core.domain.engineering.physics.contrato import (
+from academic_core.domain.circuits.physics.contrato import (
     PeticionFisica,
     ResultadoFisica,
     error,

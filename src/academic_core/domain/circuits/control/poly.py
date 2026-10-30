@@ -24,8 +24,8 @@ from decimal import Decimal
 from fractions import Fraction
 from typing import Sequence
 
-from academic_core.domain.engineering.control.errors import ControlError, ControlStatus
-from academic_core.domain.engineering.math import (
+from academic_core.domain.circuits.control.errors import ControlError, ControlStatus
+from academic_core.domain.circuits.math import (
     DecimalComplex,
     decimal_cos,
     decimal_pi,

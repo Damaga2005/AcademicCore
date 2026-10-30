@@ -20,8 +20,8 @@ from __future__ import annotations
 
 from decimal import Decimal
 
-from academic_core.domain.engineering.control.errors import ControlError, ControlStatus
-from academic_core.domain.engineering.math import decimal_sqrt, make_context
+from academic_core.domain.circuits.control.errors import ControlError, ControlStatus
+from academic_core.domain.circuits.math import decimal_sqrt, make_context
 
 
 def _cbrt(value: Decimal) -> Decimal:
@@ -91,7 +91,7 @@ def circular_velocity_m_s(radius_m: Decimal, mu_m3_s2: Decimal) -> Decimal:
 
 def circular_period_s(radius_m: Decimal, mu_m3_s2: Decimal) -> Decimal:
     """T = 2*pi*sqrt(r^3/mu) (s)."""
-    from academic_core.domain.engineering.math import decimal_pi
+    from academic_core.domain.circuits.math import decimal_pi
     r = _pos(radius_m, "radius")
     mu = _pos(mu_m3_s2, "mu")
     ctx = _ctx()
@@ -106,7 +106,7 @@ def period_from_radius_s(radius_m: Decimal, mu_m3_s2: Decimal) -> Decimal:
 
 def radius_from_period_m(period_s: Decimal, mu_m3_s2: Decimal) -> Decimal:
     """r = cbrt(mu*(T/2pi)^2) (m). Exact inverse of the circular period."""
-    from academic_core.domain.engineering.math import decimal_pi
+    from academic_core.domain.circuits.math import decimal_pi
     t = _pos(period_s, "period")
     mu = _pos(mu_m3_s2, "mu")
     ctx = _ctx()
@@ -252,7 +252,7 @@ def minute_to_s(minutes: Decimal) -> Decimal:
 
 def deg_to_rad(degrees: Decimal) -> Decimal:
     """deg -> rad via the 50-digit pi (single place for the factor)."""
-    from academic_core.domain.engineering.math import decimal_pi
+    from academic_core.domain.circuits.math import decimal_pi
     if isinstance(degrees, bool) or not isinstance(degrees, Decimal):
         raise ControlError(ControlStatus.INVALID, "degrees must be Decimal")
     if not degrees.is_finite():

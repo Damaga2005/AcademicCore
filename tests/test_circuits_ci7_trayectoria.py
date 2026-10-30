@@ -17,12 +17,12 @@ from decimal import Decimal
 
 import pytest
 
-from academic_core.domain.engineering.circuits.smith import trayectoria_smith
+from academic_core.domain.circuits.circuits.smith import trayectoria_smith
 from academic_core.ui.smith import SmithDialog, SmithPlot, layout_smith
 
 
 def _gamma(re, im=0):
-    from academic_core.domain.engineering.math.decimal_complex import (
+    from academic_core.domain.circuits.math.decimal_complex import (
         DecimalComplex,
     )
     return DecimalComplex(Decimal(str(re)), Decimal(str(im)))

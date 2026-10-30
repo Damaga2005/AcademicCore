@@ -22,23 +22,23 @@ from fractions import Fraction
 
 import pytest
 
-from academic_core.domain.engineering.ac import (
+from academic_core.domain.circuits.ac import (
     ACStatus,
     PortDefinition,
     analyze_ac_thevenin,
 )
-from academic_core.domain.engineering.ac.impedance import (
+from academic_core.domain.circuits.ac.impedance import (
     ImpedanceCategory,
     ImpedanceError,
 )
-from academic_core.domain.engineering.ac.thevenin import (
+from academic_core.domain.circuits.ac.thevenin import (
     verify_with_load,
 )
-from academic_core.domain.engineering.circuit import Circuit, Component
-from academic_core.domain.engineering.math import  RationalComplex
-from academic_core.domain.engineering.math.linsolve import NumericMode
-from academic_core.domain.engineering.math.trig import make_context
-from academic_core.domain.engineering.units import parse_quantity
+from academic_core.domain.circuits.circuit import Circuit, Component
+from academic_core.domain.circuits.math import  RationalComplex
+from academic_core.domain.circuits.math.linsolve import NumericMode
+from academic_core.domain.circuits.math.trig import make_context
+from academic_core.domain.circuits.units import parse_quantity
 
 CTX = make_context()
 TOL = Decimal("1E-40")
@@ -413,7 +413,7 @@ def _spice_netlist(circuit):
 
 
 def _oracle(circuit, freq_hz):
-    from academic_core.domain.engineering.simulation import ACAnalysis
+    from academic_core.domain.circuits.simulation import ACAnalysis
 
     assert NG is not None
     ac = ACAnalysis(sweep_type="lin", points=2, fstart=str(freq_hz),
@@ -424,7 +424,7 @@ def _oracle(circuit, freq_hz):
 
 
 def _oracle_voltages_only(deck, freq_hz, nodes):
-    from academic_core.domain.engineering.simulation import ACAnalysis
+    from academic_core.domain.circuits.simulation import ACAnalysis
 
     assert NG is not None
     body = deck.replace(".end", "")
@@ -519,7 +519,7 @@ def test_oracle_rlc_thevenin_norton():
     assert ish is not None  # harness sanity: V-source currents printable
     # In cross-check via Norton deck with explicit short branch current:
     deck2 = _spice_netlist(c).replace(".end", "Vshort b 0 dc 0\n.end\n")
-    from academic_core.domain.engineering.simulation import ACAnalysis
+    from academic_core.domain.circuits.simulation import ACAnalysis
     ac = ACAnalysis(sweep_type="lin", points=2, fstart="1000", fstop="1001")
     res3 = NG.simulate(deck2, analyses=(ac,))
     assert res3.status == "COMPLETED"
@@ -609,7 +609,7 @@ def test_oracle_multisource_phases():
 
 def test_security_ast_scan():
     path = pathlib.Path(__file__).resolve().parents[1] / "src" / "academic_core" \
-        / "domain" / "engineering" / "ac" / "thevenin.py"
+        / "domain" / "circuits" / "ac" / "thevenin.py"
     tree = ast.parse(path.read_text(encoding="utf-8"))
     forbidden_calls = {"eval", "exec", "compile", "__import__", "open", "input",
                        "breakpoint"}
@@ -713,7 +713,7 @@ def test_performance_split_scales():
 
 
 def test_f8c_parity_divider_rth():
-    from academic_core.domain.engineering.thevenin import (
+    from academic_core.domain.circuits.thevenin import (
         TheveninPort,
         analyze_thevenin,
     )
@@ -823,7 +823,7 @@ def test_status_uncertain_mapping_note():
     # branch is a single `!= SOLVED` check shared by all non-solved
     # statuses, covered structurally by the tests above; no special case
     # exists that could launder UNCERTAIN into a value.
-    from academic_core.domain.engineering.ac.solution import ACStatus as _S
+    from academic_core.domain.circuits.ac.solution import ACStatus as _S
 
     assert _S.NUMERICALLY_UNCERTAIN.value == "numerically_uncertain"
 

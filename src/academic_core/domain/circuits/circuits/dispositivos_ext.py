@@ -24,19 +24,19 @@ from __future__ import annotations
 from decimal import Decimal
 from fractions import Fraction
 
-from academic_core.domain.engineering.circuits.calc_dispositivos import (
+from academic_core.domain.circuits.circuits.calc_dispositivos import (
     EPS0, K_B, NI_SI_300, Q_C, _num, _q,
 )
-from academic_core.domain.engineering.circuits.calculadoras import (
+from academic_core.domain.circuits.circuits.calculadoras import (
     CALC, Calculadora, _res, registra,
 )
-from academic_core.domain.engineering.circuits.contrato import (
+from academic_core.domain.circuits.circuits.contrato import (
     EntradaInvalida, Traza, con_precision,
 )
-from academic_core.domain.engineering.circuits.semiconductores import (
+from academic_core.domain.circuits.circuits.semiconductores import (
     _cerca, _leer, _temperatura,
 )
-from academic_core.domain.engineering.math.trig import decimal_sqrt, make_context
+from academic_core.domain.circuits.math.trig import decimal_sqrt, make_context
 
 NI_CM3 = Decimal("1.5e10")
 EG_SI = Decimal("1.12")
@@ -212,7 +212,7 @@ def calc_temperatura_intrinseca(t1: str = "300 K", t2: str = "400 K", eg: str = 
     # segundo camino: ln(razón) = ∫ d ln n_i/dT (Gauss–Legendre) en la forma práctica
     with con_precision():
         if not varshni:
-            from academic_core.domain.engineering.circuits.semiconductores import _gauss5
+            from academic_core.domain.circuits.circuits.semiconductores import _gauss5
             integral = _gauss5(dln, T1, T2, 16)
             ok = abs(integral - razon.ln()) <= Decimal("1e-20") * max(Decimal(1), abs(integral))
         else:
@@ -433,7 +433,7 @@ def calc_resistencia_barra(dopaje: str, tipo: str, largo: str, ancho: str, espes
 def _resistencia_material(calc, dopaje, tp, largo, ancho, espesor, material,
                           temperatura=None, ionizada=False):
     """La barra de Ge o GaAs con la movilidad de `MOVILIDAD` (falla cerrado)."""
-    from academic_core.domain.engineering.circuits.fisica_semiconductores import (
+    from academic_core.domain.circuits.circuits.fisica_semiconductores import (
         MATERIALES,
         _ni_de,
     )
@@ -704,9 +704,9 @@ def calc_zener_peor_caso(vz: str, rz: str, izmin: str, pzmax: str, vin_min: str,
 
 
 def _zener_vs_motor(Vz, Rz, Rs, esq) -> tuple:
-    from academic_core.domain.engineering.circuit import Circuit, Component
-    from academic_core.domain.engineering.mna.solver import solve_linear_dc
-    from academic_core.domain.engineering.units import Quantity, parse_unit
+    from academic_core.domain.circuits.circuit import Circuit, Component
+    from academic_core.domain.circuits.mna.solver import solve_linear_dc
+    from academic_core.domain.circuits.units import Quantity, parse_unit
     peor = Decimal(0)
     for e in esq:
         c = Circuit("zener")
@@ -764,9 +764,9 @@ def _normaliza(r: Decimal, serie) -> tuple:
 
 def calc_led_serie(vs: str, vf: str, i_f: str, serie: str = "E24"):
     """Resistencia serie, su valor normalizado y la corriente real que resulta."""
-    from academic_core.domain.engineering.circuit import Circuit, Component
-    from academic_core.domain.engineering.mna.nonlinear import NonlinearStatus, solve_nonlinear_dc
-    from academic_core.domain.engineering.units import Quantity, parse_unit
+    from academic_core.domain.circuits.circuit import Circuit, Component
+    from academic_core.domain.circuits.mna.nonlinear import NonlinearStatus, solve_nonlinear_dc
+    from academic_core.domain.circuits.units import Quantity, parse_unit
     calc = CALC["CI-CALC-led-serie"]
     Vs, Vf, If = _q(vs, "V", "Vs"), _q(vf, "V", "VF"), _q(i_f, "A", "IF")
     se = serie.strip().upper()
@@ -953,9 +953,9 @@ def calc_mos_q_rs(vdd: str, rg1: str, rg2: str, rd: str, rs: str, k: str, vt: st
 
 
 def _mos_rs_vs_motor(VDD, R1, R2, RD, RS, K, Vt, i_d, vds) -> tuple:
-    from academic_core.domain.engineering.circuit import Circuit, Component
-    from academic_core.domain.engineering.mna.nonlinear import NonlinearStatus, solve_nonlinear_dc
-    from academic_core.domain.engineering.units import Quantity, Unit, parse_unit
+    from academic_core.domain.circuits.circuit import Circuit, Component
+    from academic_core.domain.circuits.mna.nonlinear import NonlinearStatus, solve_nonlinear_dc
+    from academic_core.domain.circuits.units import Quantity, Unit, parse_unit
     kp_dim, lam_dim, adim = (-2, -4, 6, 3, 0, 0, 0), (-1, -2, 3, 1, 0, 0, 0), (0,) * 7
     V = lambda x: Quantity(x, parse_unit("V"))
     Rr = lambda x: Quantity(x, parse_unit("ohm"))
@@ -997,7 +997,7 @@ registra(Calculadora(
 
 def calc_mos_ron(kp: str, vgs: str, vt: str):
     """Resistencia de canal de un MOS en tríodo con ``V_DS`` pequeña."""
-    from academic_core.domain.engineering.mna.mosfet import MOSParams, mos_terminal_currents
+    from academic_core.domain.circuits.mna.mosfet import MOSParams, mos_terminal_currents
     calc = CALC["CI-CALC-mos-ron"]
     Kp = _kfac(kp, "Kp")
     Vgs, Vt = _q(vgs, "V", "VGS"), _q(vt, "V", "Vt")
@@ -1044,7 +1044,7 @@ registra(Calculadora(
 def calc_mos_gmb(kp: str, vgs: str, vsb: str, vt0: str, gamma: str, phi: str = "0.6 V",
                  lam: str = "0"):
     """``g_m`` y ``g_mb`` y su cociente ``η = g_mb/g_m``."""
-    from academic_core.domain.engineering.mna.mosfet import MOSParams, mos_terminal_currents
+    from academic_core.domain.circuits.mna.mosfet import MOSParams, mos_terminal_currents
     calc = CALC["CI-CALC-mos-gmb"]
     Kp = _kfac(kp, "Kp")
     Vgs, Vsb, Vt0 = _q(vgs, "V", "VGS"), _q(vsb, "V", "VSB"), _q(vt0, "V", "Vt0")

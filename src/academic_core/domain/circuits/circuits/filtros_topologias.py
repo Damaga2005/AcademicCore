@@ -41,9 +41,9 @@ from __future__ import annotations
 from dataclasses import dataclass
 from decimal import Decimal
 
-from academic_core.domain.engineering.circuits.contrato import EntradaInvalida
-from academic_core.domain.engineering.control.tf import TransferFunctionTF, make_tf
-from academic_core.domain.engineering.math.trig import decimal_pi, decimal_sqrt
+from academic_core.domain.circuits.circuits.contrato import EntradaInvalida
+from academic_core.domain.circuits.control.tf import TransferFunctionTF, make_tf
+from academic_core.domain.circuits.math.trig import decimal_pi, decimal_sqrt
 
 __all__ = [
     "Etapa",
@@ -969,8 +969,8 @@ def componentes_netlist(etapa_o_valores, topologia: str, entrada: str,
     `Cp = gm/(2π·GBW)` a cada OTA; `bias` añade la resistencia de
     polarización del FDNR (solo para estabilidad y offset).
     """
-    from academic_core.domain.engineering.circuit import Component
-    from academic_core.domain.engineering.units import Quantity, parse_unit
+    from academic_core.domain.circuits.circuit import Component
+    from academic_core.domain.circuits.units import Quantity, parse_unit
 
     if isinstance(etapa_o_valores, Etapa):
         valores = etapa_o_valores.magnitudes

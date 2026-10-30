@@ -21,17 +21,17 @@ from __future__ import annotations
 from decimal import Decimal
 from fractions import Fraction
 
-from academic_core.domain.engineering.circuits.calc_dispositivos import (
+from academic_core.domain.circuits.circuits.calc_dispositivos import (
     VT_300, _num, _q,
 )
-from academic_core.domain.engineering.circuits.calculadoras import (
+from academic_core.domain.circuits.circuits.calculadoras import (
     CALC, Calculadora, _res, registra,
 )
-from academic_core.domain.engineering.circuits.canonicos import gauss
-from academic_core.domain.engineering.circuits.contrato import (
+from academic_core.domain.circuits.circuits.canonicos import gauss
+from academic_core.domain.circuits.circuits.contrato import (
     EntradaInvalida, Traza, con_precision,
 )
-from academic_core.domain.engineering.math.trig import decimal_sqrt
+from academic_core.domain.circuits.math.trig import decimal_sqrt
 
 _ABIERTO = ("inf", "∞", "abierto", "open")
 TOL = Decimal("1e-24")

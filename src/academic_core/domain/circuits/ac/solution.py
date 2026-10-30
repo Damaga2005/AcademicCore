@@ -27,11 +27,11 @@ from dataclasses import dataclass
 from decimal import Decimal
 from enum import Enum
 
-from academic_core.domain.engineering.ac.operating_point import ACOperatingPoint
-from academic_core.domain.engineering.ac.problem import ACBranch
-from academic_core.domain.engineering.ac.topology import cycle_basis
-from academic_core.domain.engineering.math.decimal_complex import DecimalComplex
-from academic_core.domain.engineering.math.rational import RationalComplex
+from academic_core.domain.circuits.ac.operating_point import ACOperatingPoint
+from academic_core.domain.circuits.ac.problem import ACBranch
+from academic_core.domain.circuits.ac.topology import cycle_basis
+from academic_core.domain.circuits.math.decimal_complex import DecimalComplex
+from academic_core.domain.circuits.math.rational import RationalComplex
 
 Phasor = RationalComplex | DecimalComplex
 
@@ -97,7 +97,7 @@ class ACSolution:
         return None
 
     def to_dict(self) -> dict:
-        from academic_core.domain.engineering.ac.phasors import fmt_cartesian
+        from academic_core.domain.circuits.ac.phasors import fmt_cartesian
 
         def _ph(e):
             return None if e is None else fmt_cartesian(e)
@@ -129,7 +129,7 @@ def reconstruct(
     vsource_index: dict[str, int],
 ) -> tuple[tuple[BranchCurrent, ...], tuple[BranchVoltage, ...]]:
     """Rebuild physical branch currents/voltages from solved quantities."""
-    from academic_core.domain.engineering.mna.errors import CircularControlError
+    from academic_core.domain.circuits.mna.errors import CircularControlError
 
     currents: list[BranchCurrent] = []
     voltages: list[BranchVoltage] = []

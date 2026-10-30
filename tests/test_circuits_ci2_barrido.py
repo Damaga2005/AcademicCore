@@ -22,12 +22,12 @@ from fractions import Fraction
 
 import pytest
 
-from academic_core.domain.engineering.circuit import Circuit, Component
-from academic_core.domain.engineering.circuits.tramos import (
+from academic_core.domain.circuits.circuit import Circuit, Component
+from academic_core.domain.circuits.circuits.tramos import (
     ModeloDiodo,
     barrido_caracteristica,
 )
-from academic_core.domain.engineering.units import parse_quantity as q
+from academic_core.domain.circuits.units import parse_quantity as q
 
 D = Decimal
 
@@ -112,7 +112,7 @@ def test_sin_ruptura_no_hay_rupturas():
 
 
 def test_un_barrido_de_un_solo_valor_se_rechaza():
-    from academic_core.domain.engineering.circuits.contrato import (
+    from academic_core.domain.circuits.circuits.contrato import (
         EntradaInvalida,
     )
     with pytest.raises(EntradaInvalida):
@@ -120,7 +120,7 @@ def test_un_barrido_de_un_solo_valor_se_rechaza():
 
 
 def test_una_fuente_que_no_existe_se_rechaza():
-    from academic_core.domain.engineering.circuits.contrato import (
+    from academic_core.domain.circuits.circuits.contrato import (
         EntradaInvalida,
     )
     with pytest.raises(EntradaInvalida):

@@ -22,9 +22,9 @@ import math
 from dataclasses import dataclass
 from fractions import Fraction
 
-from academic_core.domain.engineering.mathlab import limite as LM
-from academic_core.domain.engineering.mathlab import mvexpr as mx
-from academic_core.domain.engineering.mathlab.trace import Trace
+from academic_core.domain.circuits.mathlab import limite as LM
+from academic_core.domain.circuits.mathlab import mvexpr as mx
+from academic_core.domain.circuits.mathlab.trace import Trace
 from academic_core.errors import ValidationError
 
 MAX_ORDEN = 30
@@ -35,7 +35,7 @@ def _error(codigo: str, mensaje: str) -> ValidationError:
 
 
 def polinomio(f: mx.Expr, var: str, a: mx.Expr, n: int) -> mx.Expr:
-    from academic_core.domain.engineering.mathlab import serie_formal as SF
+    from academic_core.domain.circuits.mathlab import serie_formal as SF
 
     coefs = SF.coeficientes(f, var, a, n + 1)
     h = mx.Sym(var) if mx.exact_value(a) == 0 else mx.Sub(mx.Sym(var), a)
@@ -56,7 +56,7 @@ def polinomio(f: mx.Expr, var: str, a: mx.Expr, n: int) -> mx.Expr:
 
 
 def _derivada(f: mx.Expr, var: str, k: int) -> mx.Expr:
-    from academic_core.domain.engineering.mathlab import derive_mv as DM
+    from academic_core.domain.circuits.mathlab import derive_mv as DM
 
     g = f
     for _ in range(k):
@@ -102,7 +102,7 @@ def _cota_sup_intervalo(g: mx.Expr, var: str, lo: mx.Expr, hi: mx.Expr) -> mx.Ex
 
 
 def _maximo_abs(g: mx.Expr, var: str, lo: mx.Expr, hi: mx.Expr, trace: Trace) -> mx.Expr:
-    from academic_core.domain.engineering.mathlab import estudio as ES
+    from academic_core.domain.circuits.mathlab import estudio as ES
 
     try:
         r = ES.extremos_absolutos(g, var, lo, hi, trace)

@@ -19,17 +19,17 @@ from __future__ import annotations
 from decimal import Decimal
 from math import comb
 
-from academic_core.domain.engineering.circuits._complejos import J, Z
-from academic_core.domain.engineering.circuits.calc_dispositivos import _num, _q
-from academic_core.domain.engineering.circuits.calculadoras import CALC, Calculadora, _res, registra
-from academic_core.domain.engineering.circuits.contrato import EntradaInvalida, Traza, con_precision
-from academic_core.domain.engineering.circuits.etapas import _cerca
-from academic_core.domain.engineering.circuits.semiconductores import _leer
-from academic_core.domain.engineering.math.decimal_complex import DecimalComplex
-from academic_core.domain.engineering.math.trig import (
+from academic_core.domain.circuits.circuits._complejos import J, Z
+from academic_core.domain.circuits.circuits.calc_dispositivos import _num, _q
+from academic_core.domain.circuits.circuits.calculadoras import CALC, Calculadora, _res, registra
+from academic_core.domain.circuits.circuits.contrato import EntradaInvalida, Traza, con_precision
+from academic_core.domain.circuits.circuits.etapas import _cerca
+from academic_core.domain.circuits.circuits.semiconductores import _leer
+from academic_core.domain.circuits.math.decimal_complex import DecimalComplex
+from academic_core.domain.circuits.math.trig import (
     decimal_atan2, decimal_cos, decimal_pi, decimal_sin, decimal_sqrt,
 )
-from academic_core.domain.engineering.rf.lines import (
+from academic_core.domain.circuits.rf.lines import (
     LineZGamma, PropagationConstant, input_impedance, load_impedance, load_open, load_short, reflection_coefficient,
 )
 

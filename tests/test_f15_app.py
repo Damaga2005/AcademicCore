@@ -99,7 +99,7 @@ def test_f15_int_003_exercise_end_to_end(core):
 
 # -- F15-005 simulation -----------------------------------------------------
 def test_f15_005_simulation_op(core):
-    from academic_core.domain.engineering.lab.model import (
+    from academic_core.domain.circuits.lab.model import (
         MeasurementSpec,
         VoltageProbe,
     )
@@ -112,7 +112,7 @@ def test_f15_005_simulation_op(core):
 
 
 def test_f15_int_004_simulation_end_to_end(core):
-    from academic_core.domain.engineering.lab.model import (
+    from academic_core.domain.circuits.lab.model import (
         MeasurementSpec,
         VoltageProbe,
     )
@@ -125,7 +125,7 @@ def test_f15_int_004_simulation_end_to_end(core):
 
 # -- F15-006 virtual lab / instruments --------------------------------------
 def _op_definition():
-    from academic_core.domain.engineering.lab.model import (
+    from academic_core.domain.circuits.lab.model import (
         AnalysisKind,
         AnalysisSpec,
         ExperimentDefinition,
@@ -148,7 +148,7 @@ def test_f15_006_virtual_lab_flow(core):
     session = core.lab.create_session("f15-lab", core.simulation.demo_divider())
     session, report = core.lab.add_experiment(session, _op_definition())
     assert report.ok
-    from academic_core.domain.engineering.lab.serialize import experiment_id
+    from academic_core.domain.circuits.lab.serialize import experiment_id
     eid = experiment_id(_op_definition(), session.circuit)
     session, summary = core.lab.run_experiment(session, eid)
     assert summary.status == "COMPLETED"
@@ -157,11 +157,11 @@ def test_f15_006_virtual_lab_flow(core):
 
 
 def test_f15_007_dc_supply_via_stimulus(core):
-    from academic_core.domain.engineering.lab.model import (
+    from academic_core.domain.circuits.lab.model import (
         StimulusKind,
         StimulusSpec,
     )
-    from academic_core.domain.engineering.units import parse_quantity
+    from academic_core.domain.circuits.units import parse_quantity
     definition = _op_definition()
     stim = StimulusSpec("V1", StimulusKind.DC.value,
                         value=parse_quantity("9 V"))
@@ -169,7 +169,7 @@ def test_f15_007_dc_supply_via_stimulus(core):
     session = core.lab.create_session("f15-dc", core.simulation.demo_divider())
     session, report = core.lab.add_experiment(session, changed)
     assert report.ok
-    from academic_core.domain.engineering.lab.serialize import experiment_id
+    from academic_core.domain.circuits.lab.serialize import experiment_id
     session, summary = core.lab.run_experiment(
         session, experiment_id(changed, session.circuit))
     assert summary.status == "COMPLETED"
@@ -177,7 +177,7 @@ def test_f15_007_dc_supply_via_stimulus(core):
 
 def test_f15_009_oscilloscope_transient(core):
     from decimal import Decimal as _D
-    from academic_core.domain.engineering.lab.model import (
+    from academic_core.domain.circuits.lab.model import (
         AnalysisKind,
         AnalysisSpec,
         ExperimentDefinition,
@@ -188,7 +188,7 @@ def test_f15_009_oscilloscope_transient(core):
         ScopeChannel,
         VoltageProbe,
     )
-    from academic_core.domain.engineering.mna.transient import TransientConfig
+    from academic_core.domain.circuits.mna.transient import TransientConfig
     definition = ExperimentDefinition(
         analysis=AnalysisSpec(
             kind=AnalysisKind.TRANSIENT.value,
@@ -206,7 +206,7 @@ def test_f15_009_oscilloscope_transient(core):
                                       core.simulation.demo_rc_step())
     session, report = core.lab.add_experiment(session, definition)
     assert report.ok, report.errors
-    from academic_core.domain.engineering.lab.serialize import experiment_id
+    from academic_core.domain.circuits.lab.serialize import experiment_id
     session, summary = core.lab.run_experiment(
         session, experiment_id(definition, session.circuit))
     assert summary.status == "COMPLETED"
@@ -215,8 +215,8 @@ def test_f15_009_oscilloscope_transient(core):
 
 
 def test_f15_010_function_generator(core):
-    from academic_core.domain.engineering.lab import function_generator
-    from academic_core.domain.engineering.units import parse_quantity
+    from academic_core.domain.circuits.lab import function_generator
+    from academic_core.domain.circuits.units import parse_quantity
     from decimal import Decimal as _D
     spec = function_generator("V1", "sine", amplitude=parse_quantity("1 V"),
                               offset=parse_quantity("0 V"),
@@ -229,7 +229,7 @@ def test_f15_010_function_generator(core):
 
 def test_f15_011_logic_analyzer_limitation(core):
     # F8-N has no digital-signal instrument: the UI must not invent one.
-    from academic_core.domain.engineering.lab.model import InstrumentKind
+    from academic_core.domain.circuits.lab.model import InstrumentKind
     kinds = {k.value for k in InstrumentKind}
     assert "logic_analyzer" not in kinds
 
@@ -243,7 +243,7 @@ def test_f15_012_serialization_roundtrip(core):
     session = core.lab.create_session("f15-ser", core.simulation.demo_divider())
     session, report = core.lab.add_experiment(session, _op_definition())
     assert report.ok
-    from academic_core.domain.engineering.lab.serialize import experiment_id
+    from academic_core.domain.circuits.lab.serialize import experiment_id
     session, summary = core.lab.run_experiment(
         session, experiment_id(_op_definition(), session.circuit))
     text = core.lab.save_text(session)
@@ -255,7 +255,7 @@ def test_f15_012_serialization_roundtrip(core):
 def test_f15_013_replay_equivalent(core):
     session = core.lab.create_session("f15-rep", core.simulation.demo_divider())
     session, _ = core.lab.add_experiment(session, _op_definition())
-    from academic_core.domain.engineering.lab.serialize import experiment_id
+    from academic_core.domain.circuits.lab.serialize import experiment_id
     session, summary = core.lab.run_experiment(
         session, experiment_id(_op_definition(), session.circuit))
     result = core.lab.replay(session, summary.run_id)
@@ -300,7 +300,7 @@ def test_f15_015_logging_determinism_and_redaction(core):
     red = LC.redact("api_key=hunter2 ok")
     assert "hunter2" not in red
     with pytest.raises(ValueError):
-        LC.get_logger("academic_core.domain.engineering.mna")
+        LC.get_logger("academic_core.domain.circuits.mna")
     first = core.exercises.solve("ohm-v", {"I": "0.005 A", "R": "1000 ohm"})
     logger = logging.getLogger("academic_core")
     logger.setLevel(logging.DEBUG)
@@ -346,8 +346,8 @@ def test_f15_018_architecture_edges():
     for f in (SRC / "ui").rglob("*.py"):
         text = f.read_text(encoding="utf-8")
         for bad in ("from academic_core.infrastructure", "import sqlite3",
-                    "from academic_core.domain.engineering.circuit import",
-                    "from academic_core.domain.engineering import simulation",
+                    "from academic_core.domain.circuits.circuit import",
+                    "from academic_core.domain.circuits import simulation",
                     "from academic_core.domain import authoring",
                     "from academic_core.documents import",
                     "from academic_core.documents.",
@@ -363,14 +363,14 @@ def test_f15_018_architecture_edges():
 
 # -- F15-019 F8 regression spot --------------------------------------------------------
 def test_f15_019_f8_regression_spot(core):
-    from academic_core.domain.engineering.lab.model import SCHEMA
+    from academic_core.domain.circuits.lab.model import SCHEMA
     assert SCHEMA == "f8n-lab/1"
     test_f15_005_simulation_op(core)
 
 
 # -- F15-020 determinism -----------------------------------------------------------------
 def test_f15_020_determinism(core):
-    from academic_core.domain.engineering.lab.serialize import experiment_id
+    from academic_core.domain.circuits.lab.serialize import experiment_id
     definition = _op_definition()
     sessions = []
     for i in range(2):

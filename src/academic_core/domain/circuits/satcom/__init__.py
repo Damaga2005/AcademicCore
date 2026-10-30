@@ -1,6 +1,6 @@
 """F8-P5 satcom synthesis integrator (NEW): public surface."""
 
-from academic_core.domain.engineering.satcom.antennas import (
+from academic_core.domain.circuits.satcom.antennas import (
     MAX_ANTENNAS_PER_LEG,
     Antenna,
     aperture_from_gain_linear,
@@ -11,7 +11,7 @@ from academic_core.domain.engineering.satcom.antennas import (
     gain_kind_result,
     gain_linear_from_aperture,
 )
-from academic_core.domain.engineering.satcom.constants import (
+from academic_core.domain.circuits.satcom.constants import (
     BOLTZMANN_J_K,
     MAX_MAGNITUDE,
     SPEED_OF_LIGHT_M_S,
@@ -20,7 +20,7 @@ from academic_core.domain.engineering.satcom.constants import (
     speed_of_light,
     wavelength_m,
 )
-from academic_core.domain.engineering.satcom.link import (
+from academic_core.domain.circuits.satcom.link import (
     DIRECTIONS,
     LinkLeg,
     cn0_dbhz,
@@ -37,13 +37,13 @@ from academic_core.domain.engineering.satcom.link import (
     received_power_dbw,
     system_temperature_k,
 )
-from academic_core.domain.engineering.satcom.losses import (
+from academic_core.domain.circuits.satcom.losses import (
     ALLOWED_LOSS_KINDS,
     MAX_LOSSES,
     LossEntry,
     total_loss_db,
 )
-from academic_core.domain.engineering.satcom.metrics import (
+from academic_core.domain.circuits.satcom.metrics import (
     ABSOLUTE_LABELS,
     ALL_LABELS,
     DbValue,
@@ -60,14 +60,14 @@ from academic_core.domain.engineering.satcom.metrics import (
     to_dbm,
     to_dbw,
 )
-from academic_core.domain.engineering.satcom.noise import (
+from academic_core.domain.circuits.satcom.noise import (
     MAX_FRIIS_STAGES,
     friis_temperature,
     g_over_t_dbk as noise_g_over_t_dbk,
     noise_power_w,
     noise_psd_w_hz,
 )
-from academic_core.domain.engineering.satcom.report import (
+from academic_core.domain.circuits.satcom.report import (
     SCHEMA,
     SatcomDocument,
     compare,
@@ -75,7 +75,7 @@ from academic_core.domain.engineering.satcom.report import (
     loads,
     replay,
 )
-from academic_core.domain.engineering.satcom.synthesis import (
+from academic_core.domain.circuits.satcom.synthesis import (
     EXACT_BER_SCHEMES,
     MAX_BISECT_ITER,
     MAX_LEGS,

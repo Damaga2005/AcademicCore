@@ -24,11 +24,11 @@ from decimal import Decimal, InvalidOperation
 from enum import Enum
 from typing import Any, Callable, Sequence
 
-from academic_core.domain.engineering.equations import (
+from academic_core.domain.circuits.equations import (
     evaluate,
     parse_equation,
 )
-from academic_core.domain.engineering.units import (
+from academic_core.domain.circuits.units import (
     DIMENSIONLESS,
     DIM_NAMES,
     Quantity,

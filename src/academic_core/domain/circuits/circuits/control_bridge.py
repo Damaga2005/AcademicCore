@@ -12,8 +12,8 @@ from dataclasses import dataclass
 from typing import Any
 from fractions import Fraction
 
-from academic_core.domain.engineering.circuit import Circuit
-from academic_core.domain.engineering.circuits.simbolico import (
+from academic_core.domain.circuits.circuit import Circuit
+from academic_core.domain.circuits.circuits.simbolico import (
     Valor as _VALOR,
     Neg as _NEG,
     Serie as _SERIE,
@@ -25,7 +25,7 @@ from academic_core.domain.engineering.circuits.simbolico import (
     _valores_reales as _VALORES_REALES,
     simbolos_de as _SIMODOS_DE,
 )
-from academic_core.domain.engineering.control.tf import (
+from academic_core.domain.circuits.control.tf import (
     TransferFunctionTF, make_tf, tf_to_zpk,
 )
 

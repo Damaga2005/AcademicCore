@@ -41,10 +41,10 @@ import math
 from dataclasses import dataclass
 from fractions import Fraction
 
-from academic_core.domain.engineering.mathlab import dominio as D
-from academic_core.domain.engineering.mathlab import mvexpr as mx
-from academic_core.domain.engineering.mathlab import poly as P
-from academic_core.domain.engineering.mathlab import trig
+from academic_core.domain.circuits.mathlab import dominio as D
+from academic_core.domain.circuits.mathlab import mvexpr as mx
+from academic_core.domain.circuits.mathlab import poly as P
+from academic_core.domain.circuits.mathlab import trig
 from academic_core.errors import UnsupportedError
 
 #: how many members of a family are substituted back to check it
@@ -255,7 +255,7 @@ def _coeficiente_de_pi(e: mx.Expr) -> Fraction | None:
 
 
 def _simplifica_exacto(e):
-    from academic_core.domain.engineering.mathlab import poly as P
+    from academic_core.domain.circuits.mathlab import poly as P
     try:
         return P.to_expr(P.as_poly(trig.simplify(e)))
     except Exception:  # noqa: BLE001
@@ -329,7 +329,7 @@ def _numericas(f: mx.Expr, familias, var: str):
     every root there that no exact family covers is bracketed and returned with its
     error, so the answer is complete even where it is not exact.
     """
-    from academic_core.domain.engineering.mathlab import continuidad as K
+    from academic_core.domain.circuits.mathlab import continuidad as K
 
     periodo = D.periodo_minimo(f, var)
     if periodo is None:
@@ -358,7 +358,7 @@ def _numericas(f: mx.Expr, familias, var: str):
     faltan = K.no_cubiertos(raices, valores)
     # a missing root that is exactly k·pi/q is proved by substitution and goes
     # out as an EXACT family: x = pi is no «3.14159265359»
-    from academic_core.domain.engineering.mathlab import graficas as G
+    from academic_core.domain.circuits.mathlab import graficas as G
     exactas = {round(mx.valor_real(p.expr(), {}), 9): p
                for p in G.ceros_exactos_en_la_rejilla(f, var, faltan)}
     nuevas = [Familia(mx.ZERO if (p.es_pi and p.coeficiente == 0) else p.expr(),
@@ -618,7 +618,7 @@ def _desarrolla_angulos_multiples(f: mx.Expr, var: str) -> mx.Expr:
     equation. What it can do is answer it in a less clear form, which is why the
     original goes first and this only runs when the original produced nothing.
     """
-    from academic_core.domain.engineering.mathlab import trig as T
+    from academic_core.domain.circuits.mathlab import trig as T
 
     def reescribe(e: mx.Expr) -> mx.Expr:
         if isinstance(e, mx.Call) and e.name in ("sin", "cos") and len(e.args) == 1:
@@ -674,7 +674,7 @@ def _caso_directo_escalado(f: mx.Expr, var: str):
     the variable, and it must be a constant times one ``sin``/``cos``/``tan`` —
     anything else is a different case and goes to it.
     """
-    from academic_core.domain.engineering.mathlab import trig as T
+    from academic_core.domain.circuits.mathlab import trig as T
 
     con_variable, constantes = [], []
     for signo, termino in _sumandos(f):
@@ -1038,7 +1038,7 @@ def _trasladar(familias: list[Familia], u: mx.Expr, var: str) -> list[Familia]:
 
 def _caso_fase(f: mx.Expr, var: str):
     """``a·sin(u) + b·cos(u) = c``, brought to one sine with a phase shift."""
-    from academic_core.domain.engineering.mathlab.trig import _factores
+    from academic_core.domain.circuits.mathlab.trig import _factores
 
     if not isinstance(f, (mx.Add, mx.Sub)):
         return None
@@ -1154,7 +1154,7 @@ def _raiz_cuadratica(c2: Fraction, c1: Fraction, discriminante: Fraction,
 
 def _raiz_exacta(valor: Fraction) -> mx.Expr:
     """``sqrt(valor)`` exactly: a rational root when there is one, else the root."""
-    from academic_core.domain.engineering.mathlab.mvexpr import _exact_root
+    from academic_core.domain.circuits.mathlab.mvexpr import _exact_root
     raiz = _exact_root(valor, 2)
     if raiz is not None:
         return mx.Num(raiz)
@@ -1177,7 +1177,7 @@ def _caso_racional(f: mx.Expr, var: str):
     rather than here, because a rule that expands and another that shrinks cannot
     share a fixed point.
     """
-    from academic_core.domain.engineering.mathlab import inequaciones as I
+    from academic_core.domain.circuits.mathlab import inequaciones as I
 
     f = I._a_cocientes(f)
     if not mx.depends(f, var):
@@ -1188,7 +1188,7 @@ def _caso_racional(f: mx.Expr, var: str):
     # to_expr rebuilds the expression faithfully but not canonically: it comes back
     # as «1*cos(x) + (-1)*sin(x)», and no case below recognises that shape. One pass
     # of the normaliser turns it into «cos(x) - sin(x)», which they all do.
-    from academic_core.domain.engineering.mathlab import trig as T
+    from academic_core.domain.circuits.mathlab import trig as T
 
     numerador = T.simplify(P.to_expr(ratio.numerator))
     if mx.text(numerador) == mx.text(f):
@@ -1271,7 +1271,7 @@ def _saca_factor_comun(f: mx.Expr, var: str):
     exist wherever either does — and asking the algebra would mean trusting the
     algebra that is being checked.
     """
-    from academic_core.domain.engineering.mathlab.trig import _terminos
+    from academic_core.domain.circuits.mathlab.trig import _terminos
 
     if not isinstance(f, (mx.Add, mx.Sub)):
         return None
@@ -1394,7 +1394,7 @@ def _caso_producto(f: mx.Expr, var: str):
         return _deduplica(familias), hipotesis, _comprobar(familias, f, var)
     if not isinstance(f, mx.Mul):
         return None
-    from academic_core.domain.engineering.mathlab import inequaciones as Iq
+    from academic_core.domain.circuits.mathlab import inequaciones as Iq
 
     factores = [g for g in _factores_planos(f) if var in mx.variables(g)]
     if len(factores) < 2:
@@ -1618,7 +1618,7 @@ def _publica_si_el_punto_existe(familias: list[Familia], original: mx.Expr,
     which at ``x = pi/2`` sees ``cos = 6·10⁻¹⁷`` and calls the tangent a large
     ordinary number where there is nothing at all.
     """
-    from academic_core.domain.engineering.mathlab import inequaciones as Iq
+    from academic_core.domain.circuits.mathlab import inequaciones as Iq
 
     try:
         dominio = Iq.dominio(original, var)
@@ -1693,7 +1693,7 @@ def _a_racional_en_u(e: mx.Expr, var: str):
     function, so ``cos(2x)`` is never still a ``cos(2x)`` by the time the substitution
     looks at it.
     """
-    from academic_core.domain.engineering.mathlab import mvexpr as M
+    from academic_core.domain.circuits.mathlab import mvexpr as M
 
     u = M.Sym("u")
     u2 = M.Pow(u, M.Num(2))
@@ -1766,7 +1766,7 @@ def _cuadrado_elimina_una_funcion(f: mx.Expr, var: str):
     polinomio = P.as_poly(f)
     if not polinomio:
         return None
-    from academic_core.domain.engineering.mathlab import mvexpr as M
+    from academic_core.domain.circuits.mathlab import mvexpr as M
     texto_sen = M.text(M.Call("sin", (M.Sym(var),)))
     texto_cos = M.text(M.Call("cos", (M.Sym(var),)))
     # `atoms_of` gives the atom NAMES \u2014 with the `@` prefix the monomial keys carry \u2014
@@ -1955,7 +1955,7 @@ def _valor_de_la_raiz(polinomio, raiz: mx.Expr):
 
 def _caso_polinomio(f: mx.Expr, var: str):
     """``P(sin(u)) = 0`` and its sisters: exact roots first, then back up."""
-    from academic_core.domain.engineering.mathlab.trig import _terminos
+    from academic_core.domain.circuits.mathlab.trig import _terminos
 
     if not isinstance(f, (mx.Add, mx.Sub)):
         return None

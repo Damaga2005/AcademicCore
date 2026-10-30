@@ -48,7 +48,7 @@ import math
 from dataclasses import dataclass
 from fractions import Fraction
 
-from academic_core.domain.engineering.mathlab import mvexpr as mx
+from academic_core.domain.circuits.mathlab import mvexpr as mx
 
 #: bound on the rewrite passes. Termination is already guaranteed by the cost
 #: order; this only bounds pathological input (§5.4 honesty).
@@ -1057,7 +1057,7 @@ def _r_inversa_directa(e: mx.Expr) -> mx.Expr | None:
     branches and their intervals live in :mod:`ramas`, with the reason in Spanish
     for the student (§5.4, §5.7).
     """
-    from academic_core.domain.engineering.mathlab.ramas import INVERSAS
+    from academic_core.domain.circuits.mathlab.ramas import INVERSAS
 
     if not (isinstance(e, mx.Call) and len(e.args) == 1):
         return None
@@ -2466,7 +2466,7 @@ def _simplifica_argumento(e: mx.Expr, var: str) -> mx.Expr:
     The rational normal form is what folds ``3·pi/2 + pi/2`` into ``2·pi``; the
     trigonometry has nothing to say about it and must not be asked.
     """
-    from academic_core.domain.engineering.mathlab import poly as P
+    from academic_core.domain.circuits.mathlab import poly as P
 
     del var
     try:
@@ -2592,7 +2592,7 @@ COMPLEJOS_POR_FUNCION = ("sin", "cos", "tan")
 
 def _metodo_derivar(expresion: mx.Expr, var: str = "x") -> mx.Expr:
     """The objective the calculator calls; the method lives in ``derive_mv``."""
-    from academic_core.domain.engineering.mathlab import derive_mv
+    from academic_core.domain.circuits.mathlab import derive_mv
 
     return derive_mv.differentiate(expresion, var)
 
@@ -2604,7 +2604,7 @@ def _metodo_integrar(expresion: mx.Expr, var: str = "x"):
     integrator was written against the other tree, and a conversion hidden here
     is a conversion nobody will look at twice.
     """
-    from academic_core.domain.engineering.symbolic import integrate as simbolico
+    from academic_core.domain.circuits.symbolic import integrate as simbolico
 
     primitiva, _fuera = simbolico.integrate(mx.to_symbolic(expresion), var,
                                             simbolico.StepLog())
@@ -2618,7 +2618,7 @@ def _metodo_complejos(nombre: str, z):
     correspondence itself, and extending it to a general real expression is a
     separate and much larger problem that this does not pretend to solve.
     """
-    from academic_core.domain.engineering.mathlab import complejos as K
+    from academic_core.domain.circuits.mathlab import complejos as K
 
     tabla = {"sin": K.seno, "cos": K.coseno, "tan": K.tangente}
     if nombre not in tabla:
@@ -2630,7 +2630,7 @@ def _metodo_complejos(nombre: str, z):
 
 def _metodo_fasores(amplitud, fase=0, frecuencia=None):
     """The ``fasores`` objective on its own natural arguments."""
-    from academic_core.domain.engineering.mathlab import fasores as F
+    from academic_core.domain.circuits.mathlab import fasores as F
 
     return F.de_senoidal(amplitud, fase, frecuencia)
 
@@ -2642,7 +2642,7 @@ def _metodo_demostrar(a: mx.Expr, b: mx.Expr):
     simplifier and the normal forms are compared again. A numeric agreement is
     deliberately NOT a proof and is reported as such by the caller.
     """
-    from academic_core.domain.engineering.mathlab import verify as V
+    from academic_core.domain.circuits.mathlab import verify as V
 
     igual, metodo, detalle = V.check_equivalence(a, b)
     if igual:
@@ -2656,7 +2656,7 @@ def _metodo_demostrar(a: mx.Expr, b: mx.Expr):
 
 def _metodo_resolver(ecuacion: str, var: str = "x"):
     """The families of solutions; the solver itself lives in ``ecuaciones``."""
-    from academic_core.domain.engineering.mathlab import ecuaciones as E
+    from academic_core.domain.circuits.mathlab import ecuaciones as E
 
     return E.resolver(ecuacion, var)
 

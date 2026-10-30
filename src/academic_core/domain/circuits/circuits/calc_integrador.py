@@ -46,10 +46,10 @@ from __future__ import annotations
 from decimal import Decimal
 from fractions import Fraction
 
-from academic_core.domain.engineering.circuits.calculadoras import (
+from academic_core.domain.circuits.circuits.calculadoras import (
     CALC, Calculadora, _base, _mag, _res, registra,
 )
-from academic_core.domain.engineering.circuits.contrato import (
+from academic_core.domain.circuits.circuits.contrato import (
     EntradaInvalida, Traza, con_precision,
 )
 
@@ -92,12 +92,12 @@ def _positivo(texto, unidad: str, que: str) -> Fraction:
 
 
 def _exp(x: Decimal) -> Decimal:
-    from academic_core.domain.engineering.math.trig import make_context
+    from academic_core.domain.circuits.math.trig import make_context
     return make_context().exp(x)
 
 
 def _ln(x: Decimal) -> Decimal:
-    from academic_core.domain.engineering.math.trig import make_context
+    from academic_core.domain.circuits.math.trig import make_context
     return make_context().ln(x)
 
 
@@ -129,12 +129,12 @@ def _rk4_2(f, x0: tuple, t_fin: Decimal, n: int) -> tuple:
 
 
 def _sin(x: Decimal) -> Decimal:
-    from academic_core.domain.engineering.math.trig import decimal_sin, make_context
+    from academic_core.domain.circuits.math.trig import decimal_sin, make_context
     return decimal_sin(x, make_context())
 
 
 def _cos(x: Decimal) -> Decimal:
-    from academic_core.domain.engineering.math.trig import decimal_cos, make_context
+    from academic_core.domain.circuits.math.trig import decimal_cos, make_context
     return decimal_cos(x, make_context())
 
 
@@ -343,7 +343,7 @@ def calc_integrador(r: str, c: str, vi: str, vsat: str, vo0: str = "0 V",
                 calc, tr, r, c, vi, vsat, R, C, Vs, Vo0, Vi, Rp, T, Vos, Ib, A0,
                 GBW, SR, Vi2, Tc, Trec, t_sat, tau)
         if GBW is not None:
-            from academic_core.domain.engineering.math.trig import decimal_pi
+            from academic_core.domain.circuits.math.trig import decimal_pi
             wt = 2 * decimal_pi() * _dec(GBW)
             g_c = (1 / r_d + (1 / rp_d if rp_d else 0)) / c_d
             m2 = ((-g_c, 1 / (r_d * c_d)), (wt, -wt * (1 + inv_a)))
@@ -503,20 +503,20 @@ def calc_integrador(r: str, c: str, vi: str, vsat: str, vo0: str = "0 V",
 
 
 def _seno(x: Decimal) -> Decimal:
-    from academic_core.domain.engineering.math.trig import decimal_sin, make_context
+    from academic_core.domain.circuits.math.trig import decimal_sin, make_context
     return decimal_sin(x, make_context())
 
 
 def _coseno(x: Decimal) -> Decimal:
-    from academic_core.domain.engineering.math.trig import decimal_cos, make_context
+    from academic_core.domain.circuits.math.trig import decimal_cos, make_context
     return decimal_cos(x, make_context())
 
 
 def _integrador_por_tramos(calc, tr, r, c, vi, vsat, R, C, Vs, Vo0, Vi, Rp, T,
                            Vos, Ib, A0, GBW, SR, Vi2, Tc, Trec, t_sat_ref, tau_ref):
     """Integrador con el modelo por tramos (lineal / slew / carril)."""
-    from academic_core.domain.engineering.circuits import integrador_hibrido as ih
-    from academic_core.domain.engineering.math.trig import decimal_pi
+    from academic_core.domain.circuits.circuits import integrador_hibrido as ih
+    from academic_core.domain.circuits.math.trig import decimal_pi
     wt = None if GBW is None else 2 * decimal_pi() * _dec(GBW)
     p = ih.Parametros(r=_dec(R), c=_dec(C), vs=_dec(Vs), vos=_dec(Vos), ib=_dec(Ib),
                       rp=None if Rp is None else _dec(Rp),
@@ -559,7 +559,7 @@ def _integrador_por_tramos(calc, tr, r, c, vi, vsat, R, C, Vs, Vo0, Vi, Rp, T,
 
 def _h_derivador(s, r_d, c_d, rs_d, wt):
     """``H(s) = −sRC / (1 + s(Rs·C + 1/ωt) + s²(R + Rs)·C/ωt)``; ``wt`` None = ideal."""
-    from academic_core.domain.engineering.math.decimal_complex import DecimalComplex
+    from academic_core.domain.circuits.math.decimal_complex import DecimalComplex
     uno = DecimalComplex(Decimal(1), Decimal(0))
     den = uno + s * (rs_d * c_d + (1 / wt if wt else 0))
     if wt:
@@ -570,7 +570,7 @@ def _h_derivador(s, r_d, c_d, rs_d, wt):
 def _h_nodal(s, r_d, c_d, rs_d, wt):
     """Segundo camino: V− y Vo por eliminación de las ecuaciones nodales
     (entrada 1 V) con el op-amp ``Vo = −A(s)·V−``, ``A = ωt/s``."""
-    from academic_core.domain.engineering.math.decimal_complex import DecimalComplex
+    from academic_core.domain.circuits.math.decimal_complex import DecimalComplex
     uno = DecimalComplex(Decimal(1), Decimal(0))
     y1 = uno / (uno * rs_d + uno / (s * c_d))       # admitancia de Rs + C
     y2 = uno / r_d
@@ -586,7 +586,7 @@ def _transitorio_rampa(r_d, c_d, rs_d, wt, t_rampa, tr):
     """Respuesta a la rampa: ``Vo(t) = −R·C·k·s(t)`` con ``s`` la respuesta al
     escalón de ``1/(1 + s(Rs·C + 1/ωt) + s²(R + Rs)·C/ωt)`` (sin GBW, primer
     orden con τ = Rs·C). Devuelve los datos y la comprobación por RK4."""
-    from academic_core.domain.engineering.math.trig import decimal_pi
+    from academic_core.domain.circuits.math.trig import decimal_pi
     out = {}
     if wt is None:                           # primer orden
         tau = rs_d * c_d
@@ -663,7 +663,7 @@ def _transitorio_rampa(r_d, c_d, rs_d, wt, t_rampa, tr):
 
 
 def _atan(x: Decimal) -> Decimal:
-    from academic_core.domain.engineering.math.trig import decimal_atan, make_context
+    from academic_core.domain.circuits.math.trig import decimal_atan, make_context
     return decimal_atan(x, make_context())
 
 
@@ -680,8 +680,8 @@ def calc_derivador(r: str, c: str, forma: str, va: str, vsat: str,
     al 2 %). ``sr`` (V/s): dice si la salida pide más pendiente que el
     slew-rate; la forma de onda recortada por slew no se calcula.
     """
-    from academic_core.domain.engineering.math.trig import decimal_pi
-    from academic_core.domain.engineering.math.decimal_complex import DecimalComplex
+    from academic_core.domain.circuits.math.trig import decimal_pi
+    from academic_core.domain.circuits.math.decimal_complex import DecimalComplex
     calc = CALC["CI-CALC-derivador"]
     R = _positivo(r, "ohm", "R")
     C = _positivo(c, "F", "C")
@@ -791,7 +791,7 @@ def calc_derivador(r: str, c: str, forma: str, va: str, vsat: str,
                      f"(máx. |dVo/dt| = {'∞ (salto ideal)' if pend is None else pend} V/s, SR = {sr_d} V/s)",
                      motivo="si la salida pide más pendiente que SR la forma de onda se deforma")
             if forma_n in ("seno", "senoide") and wt is not None:
-                from academic_core.domain.engineering.circuits import derivador_hibrido as dh
+                from academic_core.domain.circuits.circuits import derivador_hibrido as dh
                 sim = dh.Derivador(r_d, c_d, rs_d, wt, sr_d, vs_d, va_d, w)
                 try:
                     t_ini, periodo, ultimo = sim.regimen()

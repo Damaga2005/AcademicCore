@@ -23,15 +23,15 @@ import random
 from decimal import Decimal
 from typing import Mapping, Sequence
 
-from academic_core.domain.engineering.math.logarithm import decimal_ln10, decimal_log10
-from academic_core.domain.engineering.math.trig import (
+from academic_core.domain.circuits.math.logarithm import decimal_ln10, decimal_log10
+from academic_core.domain.circuits.math.trig import (
     decimal_cos,
     decimal_pi,
     decimal_sin,
     decimal_sqrt,
     make_context,
 )
-from academic_core.domain.engineering.mna.analysis import (
+from academic_core.domain.circuits.mna.analysis import (
     MAX_MC_ITERATIONS,
     MCConfig,
     ObservableSpec,
@@ -39,15 +39,15 @@ from academic_core.domain.engineering.mna.analysis import (
     native_statistics,
     run_monte_carlo_native,
 )
-from academic_core.domain.engineering.mna.errors import InvalidCircuitError
-from academic_core.domain.engineering.mna.sensitivity import (
+from academic_core.domain.circuits.mna.errors import InvalidCircuitError
+from academic_core.domain.circuits.mna.sensitivity import (
     ACSensitivityConfig,
     SensitivityConfig,
     solve_ac_sensitivity,
     solve_dc_sensitivity,
 )
 
-from academic_core.domain.engineering.metrology.errors import (
+from academic_core.domain.circuits.metrology.errors import (
     MetrologyError,
     MetrologyStatus,
 )

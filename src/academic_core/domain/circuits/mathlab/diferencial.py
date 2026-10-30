@@ -26,8 +26,8 @@ from dataclasses import dataclass
 from fractions import Fraction
 import math
 
-from academic_core.domain.engineering.mathlab import mvexpr as mx
-from academic_core.domain.engineering.mathlab.trace import Trace
+from academic_core.domain.circuits.mathlab import mvexpr as mx
+from academic_core.domain.circuits.mathlab.trace import Trace
 from academic_core.errors import UnsupportedError, ValidationError
 
 
@@ -40,19 +40,19 @@ def _no(mensaje: str) -> UnsupportedError:
 
 
 def _leer(x) -> mx.Expr:
-    from academic_core.domain.engineering.mathlab import multiple as MI
+    from academic_core.domain.circuits.mathlab import multiple as MI
 
     return MI.leer(x)
 
 
 def _limpio(e: mx.Expr) -> mx.Expr:
-    from academic_core.domain.engineering.mathlab import multiple as MI
+    from academic_core.domain.circuits.mathlab import multiple as MI
 
     return MI._limpio(e)
 
 
 def _d(e: mx.Expr, v: str) -> mx.Expr:
-    from academic_core.domain.engineering.mathlab import derive_mv as DM
+    from academic_core.domain.circuits.mathlab import derive_mv as DM
 
     return _limpio(DM.differentiate(e, v))
 
@@ -125,7 +125,7 @@ def _signo(e: mx.Expr) -> int | None:
 def suave_en(f: mx.Expr, p: dict) -> tuple[bool, str]:
     """¿Es f C^∞ en un entorno de p por ser composición de funciones C^∞ en abiertos?
     Comprueba cada nodo «frontera» de f en p con valores exactos."""
-    from academic_core.domain.engineering.mathlab import multiple as MI
+    from academic_core.domain.circuits.mathlab import multiple as MI
 
     for n in MI._nodos(f):
         malo = None
@@ -194,7 +194,7 @@ class Continuidad:
 
 
 def _prueba_cota_rn(f: mx.Expr, vars: list[str], p: dict, val_comun: str, trace: Trace) -> str | None:
-    from academic_core.domain.engineering.mathlab import limite as LM
+    from academic_core.domain.circuits.mathlab import limite as LM
     r = "r__"
     n = len(vars)
     direcciones_test = [
@@ -239,7 +239,7 @@ def _prueba_cota_rn(f: mx.Expr, vars: list[str], p: dict, val_comun: str, trace:
 
 def _limite_rn(f: mx.Expr, vars: list[str], p: dict, trace: Trace):
     """Límite direccional y por cotas en ℝⁿ (n > 2)."""
-    from academic_core.domain.engineering.mathlab import limite as LM
+    from academic_core.domain.circuits.mathlab import limite as LM
     import itertools
 
     n = len(vars)
@@ -293,7 +293,7 @@ def _limite_rn(f: mx.Expr, vars: list[str], p: dict, trace: Trace):
 
 def _limite_en(f: mx.Expr, vars: list[str], p: dict, trace: Trace):
     """(existe, valor exacto|None, texto) del límite en p (para n >= 2)."""
-    from academic_core.domain.engineering.mathlab import varias as MV
+    from academic_core.domain.circuits.mathlab import varias as MV
 
     if len(vars) == 2:
         r = MV.limites_direccionales(f, vars, p, trace)
@@ -370,7 +370,7 @@ class Diferenciabilidad:
 
 def _parcial_definicion(f: mx.Expr, vars: list[str], p: dict, fp, i: int, trace: Trace):
     """lím_{h→0} (f(p + h·eᵢ) − f(p))/h con el motor 1V exacto."""
-    from academic_core.domain.engineering.mathlab import limite as LM
+    from academic_core.domain.circuits.mathlab import limite as LM
 
     h = "h__"
     q = dict(p)
@@ -544,7 +544,7 @@ def _plano(normal, punto) -> str:
 
 def plano_tangente_parametrico(r, u: str, v: str, u0, v0,
                                trace: Trace | None = None) -> Tangente:
-    from academic_core.domain.engineering.mathlab import vectorial as VE
+    from academic_core.domain.circuits.mathlab import vectorial as VE
 
     trace = trace if trace is not None else Trace()
     R = _componentes(r)
@@ -651,7 +651,7 @@ def plano_tangente_grafica(f, punto: dict, valor=None, trace: Trace | None = Non
 # GAP C1 (Certificación UPC): Derivación de Integrales por Regla de Leibniz
 # ---------------------------------------------------------------------------
 
-from academic_core.domain.engineering.mathlab.integracion import (
+from academic_core.domain.circuits.mathlab.integracion import (
     DerivadaLeibnizResultado,
     IntegralDefinida,
     derivada_integral_leibniz,

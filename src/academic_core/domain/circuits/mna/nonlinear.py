@@ -48,9 +48,9 @@ from dataclasses import dataclass, field
 from decimal import Decimal, InvalidOperation, Overflow
 from enum import Enum
 
-from academic_core.domain.engineering.circuit import Circuit
-from academic_core.domain.engineering.mna.dependent import DEPENDENT_TYPES
-from academic_core.domain.engineering.mna.diode import (
+from academic_core.domain.circuits.circuit import Circuit
+from academic_core.domain.circuits.mna.dependent import DEPENDENT_TYPES
+from academic_core.domain.circuits.mna.diode import (
     DiodeParams,
     DiodeVariantParams,
     companion,
@@ -60,25 +60,25 @@ from academic_core.domain.engineering.mna.diode import (
     variant_companion,
     variant_current,
 )
-from academic_core.domain.engineering.mna.mosfet import (
+from academic_core.domain.circuits.mna.mosfet import (
     MOSParams,
     extract_mosfet_params,
     mos_jacobian,
     mos_terminal_currents,
 )
-from academic_core.domain.engineering.mna.jfet import (
+from academic_core.domain.circuits.mna.jfet import (
     JFETParams,
     extract_jfet_params,
     jfet_jacobian,
     jfet_terminal_currents,
 )
-from academic_core.domain.engineering.mna.bjt import (
+from academic_core.domain.circuits.mna.bjt import (
     BJTParams,
     bjt_jacobian,
     bjt_terminal_currents,
     extract_bjt_params,
 )
-from academic_core.domain.engineering.mna.errors import (
+from academic_core.domain.circuits.mna.errors import (
     CircularControlError,
     DimensionalityError,
     FloatingCircuitError,
@@ -86,25 +86,25 @@ from academic_core.domain.engineering.mna.errors import (
     MissingReferenceError,
     UnsupportedElementError,
 )
-from academic_core.domain.engineering.mna.problem import (
+from academic_core.domain.circuits.mna.problem import (
     MNAProblem,
     build_mna_problem,
 )
-from academic_core.domain.engineering.mna.result import (
+from academic_core.domain.circuits.mna.result import (
     BranchCurrent,
     ConservationChecks,
     ElementPower,
     NodeVoltage,
 )
-from academic_core.domain.engineering.mna.solver import fundamental_cycle_chords
-from academic_core.domain.engineering.math.linsolve import (
+from academic_core.domain.circuits.mna.solver import fundamental_cycle_chords
+from academic_core.domain.circuits.math.linsolve import (
     ComplexLinearProblem,
     NumericMode,
     SolveStatus as LinearStatus,
     solve as linsolve,
 )
-from academic_core.domain.engineering.math.trig import make_context
-from academic_core.domain.engineering.units import Quantity, parse_unit
+from academic_core.domain.circuits.math.trig import make_context
+from academic_core.domain.circuits.units import Quantity, parse_unit
 
 ENGINE_VERSION = "f8h-nonlinear/1.1"
 
@@ -767,7 +767,7 @@ def _solve_nonlinear_dc_impl(circuit: Circuit, max_iter: int,
         return NonlinearResult(status=NonlinearStatus.INVALID,
                                 diagnostics=(str(exc),))
     try:
-        from academic_core.domain.engineering.mna.diode import PARAM_KIND
+        from academic_core.domain.circuits.mna.diode import PARAM_KIND
         diodes = {c.ref.upper(): extract_diode_params(c)
                   for c in circuit.components
                   if c.type.upper() == "D" and
@@ -840,7 +840,7 @@ def _solve_nonlinear_dc_impl(circuit: Circuit, max_iter: int,
     k0, a0n = system.block_norms(f0)
     scale = system.scale_of(x)
     if observer is not None:
-        from academic_core.domain.engineering.mna.problem import unknown_labels
+        from academic_core.domain.circuits.mna.problem import unknown_labels
         observer.newton_start(problem.nodes, x[:system.n_nodes], k0, a0n, scale,
                               unknowns=unknown_labels(problem), residual=tuple(f0),
                               devices=tuple(system.device_log),

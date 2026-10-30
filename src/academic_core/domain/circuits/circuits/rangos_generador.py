@@ -30,8 +30,8 @@ import random
 from dataclasses import dataclass, field
 from decimal import Decimal
 
-from academic_core.domain.engineering.circuits.contrato import EntradaInvalida, con_precision
-from academic_core.domain.engineering.circuits.filtros import normaliza_serie
+from academic_core.domain.circuits.circuits.contrato import EntradaInvalida, con_precision
+from academic_core.domain.circuits.circuits.filtros import normaliza_serie
 
 __all__ = ["FAMILIAS", "Instancia", "muestrea"]
 
@@ -105,7 +105,7 @@ def _candidato(familia: str, rng: random.Random, serie: str) -> dict:
 # -- restricciones, con los solvers del dominio ----------------------------
 
 def _union_pn(p: dict, _opc: dict):
-    from academic_core.domain.engineering.circuits.fisica_semiconductores import calc_union_perfil
+    from academic_core.domain.circuits.circuits.fisica_semiconductores import calc_union_perfil
     r = calc_union_perfil("abrupta", f"{p['Na']} cm-3", f"{p['Nd']} cm-3", v=f"{p['V']} V",
                           ni="1e10 cm-3")
     if r.valor["extrapolado"] or not r.sello.ok:
@@ -116,8 +116,8 @@ def _union_pn(p: dict, _opc: dict):
 
 
 def _diodo(p: dict, _opc: dict):
-    from academic_core.domain.engineering.mna.diode import DiodeParams, shockley_current
-    from academic_core.domain.engineering.math.trig import make_context
+    from academic_core.domain.circuits.mna.diode import DiodeParams, shockley_current
+    from academic_core.domain.circuits.math.trig import make_context
     ctx = make_context()
     params = DiodeParams(Decimal("1e-14"), Decimal(1), _VT)
     lo, hi = Decimal(0), p["Vs"]
@@ -136,9 +136,9 @@ def _diodo(p: dict, _opc: dict):
 
 def _bjt_q(p: dict) -> tuple | None:
     """`(IC, VCE)` del Newton de producción con Ebers-Moll (no supone región)."""
-    from academic_core.domain.engineering.circuit import Circuit, Component
-    from academic_core.domain.engineering.mna.nonlinear import NonlinearStatus, solve_nonlinear_dc
-    from academic_core.domain.engineering.units import Quantity, parse_unit
+    from academic_core.domain.circuits.circuit import Circuit, Component
+    from academic_core.domain.circuits.mna.nonlinear import NonlinearStatus, solve_nonlinear_dc
+    from academic_core.domain.circuits.units import Quantity, parse_unit
     q = lambda v, u: Quantity(v, parse_unit(u))
     c = Circuit("bjt")
     c.add(Component("V1", "V", q(p["VCC"], "V"), {"+": "vcc", "-": "0"}))
@@ -174,9 +174,9 @@ def _bjt(p: dict, opc: dict):
 
 def _mos_newton(p: dict) -> tuple | None:
     """`(ID, VGS, VDS)` del Newton de producción (nivel 1, sin suponer región)."""
-    from academic_core.domain.engineering.circuit import Circuit, Component
-    from academic_core.domain.engineering.mna.nonlinear import NonlinearStatus, solve_nonlinear_dc
-    from academic_core.domain.engineering.units import Quantity, Unit, parse_unit
+    from academic_core.domain.circuits.circuit import Circuit, Component
+    from academic_core.domain.circuits.mna.nonlinear import NonlinearStatus, solve_nonlinear_dc
+    from academic_core.domain.circuits.units import Quantity, Unit, parse_unit
     kp_dim, lam_dim, adim = (-2, -4, 6, 3, 0, 0, 0), (-1, -2, 3, 1, 0, 0, 0), (0,) * 7
     V = lambda x: Quantity(x, parse_unit("V"))
     R = lambda x: Quantity(x, parse_unit("ohm"))
@@ -213,7 +213,7 @@ def _mos(p: dict, opc: dict):
         return None
     etiquetas = (region,)
     if region == "saturación":
-        from academic_core.domain.engineering.circuits.dispositivos_ext import calc_mos_q_rs
+        from academic_core.domain.circuits.circuits.dispositivos_ext import calc_mos_q_rs
         r = calc_mos_q_rs(f"{p['VDD']} V", f"{p['RG1']} ohm", f"{p['RG2']} ohm",
                           f"{p['RD']} ohm", f"{p['RS']} ohm", f"{p['K']}", f"{p['Vt']} V")
         if not r.sello.ok:
@@ -256,8 +256,8 @@ def _filtro(p: dict, _opc: dict):
 
 def _oscilador(p: dict, _opc: dict):
     """Wien: R de la f pedida, a la serie; Rf con un 5 % sobre Av = 3."""
-    from academic_core.domain.engineering.circuits.osciladores import disena_wien
-    from academic_core.domain.engineering.math.trig import decimal_pi
+    from academic_core.domain.circuits.circuits.osciladores import disena_wien
+    from academic_core.domain.circuits.math.trig import decimal_pi
     r = normaliza_serie(1 / (2 * decimal_pi() * p["f"] * p["C"]), "E24")
     rf = normaliza_serie(p["Rg"] * Decimal("2.1"), "E24")
     if rf / p["Rg"] < Decimal("2.1"):

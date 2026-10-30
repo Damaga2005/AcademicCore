@@ -11,14 +11,14 @@ from __future__ import annotations
 from decimal import Decimal
 from fractions import Fraction
 
-from academic_core.domain.engineering.circuits._complejos import J, Z
-from academic_core.domain.engineering.circuits.calc_dispositivos import _num, _q
-from academic_core.domain.engineering.circuits.calculadoras import CALC, Calculadora, _res, registra
-from academic_core.domain.engineering.circuits.canonicos import gauss
-from academic_core.domain.engineering.circuits.contrato import EntradaInvalida, Traza, con_precision
-from academic_core.domain.engineering.circuits.etapas import _cerca, _dec
-from academic_core.domain.engineering.circuits.semiconductores import _gauss5, _leer
-from academic_core.domain.engineering.math.trig import decimal_pi, decimal_sqrt
+from academic_core.domain.circuits.circuits._complejos import J, Z
+from academic_core.domain.circuits.circuits.calc_dispositivos import _num, _q
+from academic_core.domain.circuits.circuits.calculadoras import CALC, Calculadora, _res, registra
+from academic_core.domain.circuits.circuits.canonicos import gauss
+from academic_core.domain.circuits.circuits.contrato import EntradaInvalida, Traza, con_precision
+from academic_core.domain.circuits.circuits.etapas import _cerca, _dec
+from academic_core.domain.circuits.circuits.semiconductores import _gauss5, _leer
+from academic_core.domain.circuits.math.trig import decimal_pi, decimal_sqrt
 
 D0 = Decimal(0)
 MU0 = 4 * Decimal("3.14159265358979323846264338327950288419716939937510") * Decimal("1e-7")   # μ₀ ≈ 4π·10⁻⁷

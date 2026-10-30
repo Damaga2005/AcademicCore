@@ -44,7 +44,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 
-from academic_core.domain.engineering.circuit import Circuit
+from academic_core.domain.circuits.circuit import Circuit
 
 #: versión del formato serializado (§6.4)
 VERSION = "circuit-transform/1"
@@ -521,7 +521,7 @@ def construye(circuito: Circuit, modo: str, **kw) -> GrafoTransformado:
     original con sus equivalencias vacías. Valen T6-10 (todo elemento con
     ``origin``) y la coincidencia del estado final con el resultado del modo.
     """
-    from academic_core.domain.engineering.circuits import dibujo as D
+    from academic_core.domain.circuits.circuits import dibujo as D
 
     modo = (modo or "").strip().lower()
     pasos = D.pasos(circuito, modo, **kw)

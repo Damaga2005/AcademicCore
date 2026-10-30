@@ -45,8 +45,8 @@ import cmath
 from dataclasses import dataclass
 from decimal import Decimal
 
-from academic_core.domain.engineering.math.decimal_complex import DecimalComplex as DC
-from academic_core.domain.engineering.math.trig import decimal_cos, decimal_pi, decimal_sin
+from academic_core.domain.circuits.math.decimal_complex import DecimalComplex as DC
+from academic_core.domain.circuits.math.trig import decimal_cos, decimal_pi, decimal_sin
 
 from .contrato import EntradaInvalida, con_precision
 from .filtros_mna_s import MnaS

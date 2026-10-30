@@ -31,8 +31,8 @@ from __future__ import annotations
 from dataclasses import dataclass
 from decimal import Decimal
 
-from academic_core.domain.engineering.ac.errors import ACFrequencyError
-from academic_core.domain.engineering.units import FREQUENCY, Quantity, parse_quantity
+from academic_core.domain.circuits.ac.errors import ACFrequencyError
+from academic_core.domain.circuits.units import FREQUENCY, Quantity, parse_quantity
 
 TIME_CONVENTION = "e^(+jwt)"
 AMPLITUDE_CONVENTION = "peak"
@@ -52,7 +52,7 @@ class ACOperatingPoint:
 
     @classmethod
     def from_frequency(cls, freq: Quantity | str, reference_node: str) -> "ACOperatingPoint":
-        from academic_core.domain.engineering.math.trig import decimal_pi, make_context
+        from academic_core.domain.circuits.math.trig import decimal_pi, make_context
 
         q = parse_quantity(freq) if isinstance(freq, str) else freq
         if not isinstance(q, Quantity):

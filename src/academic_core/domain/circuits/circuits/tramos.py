@@ -18,15 +18,15 @@ from decimal import Decimal
 from fractions import Fraction
 from typing import Sequence
 
-from academic_core.domain.engineering.circuit import Circuit, Component
-from academic_core.domain.engineering.circuits.contrato import EntradaInvalida
-from academic_core.domain.engineering.circuits.metodo_comun import (
+from academic_core.domain.circuits.circuit import Circuit, Component
+from academic_core.domain.circuits.circuits.contrato import EntradaInvalida
+from academic_core.domain.circuits.circuits.metodo_comun import (
     SolucionDC, a_fraccion,
 )
-from academic_core.domain.engineering.circuits.pasos import Hipotesis, Traza
-from academic_core.domain.engineering.circuits.solver import resolver_dc
-from academic_core.domain.engineering.mna.errors import UnsupportedElementError
-from academic_core.domain.engineering.units import (
+from academic_core.domain.circuits.circuits.pasos import Hipotesis, Traza
+from academic_core.domain.circuits.circuits.solver import resolver_dc
+from academic_core.domain.circuits.mna.errors import UnsupportedElementError
+from academic_core.domain.circuits.units import (
     Quantity,
     parse_unit,
 )
@@ -142,10 +142,10 @@ def _vth_sin_diodo(circuito: Circuit, comp, quitar: set | None = None) -> Fracti
     no hay Vth que mirar y el estado no se confirma por aquí.
     """
     fuera = {r.upper() for r in (quitar or ())} | {comp.ref.upper()}
-    from academic_core.domain.engineering.thevenin import (
+    from academic_core.domain.circuits.thevenin import (
         TheveninPort, analyze_thevenin,
     )
-    from academic_core.domain.engineering.thevenin.result import (
+    from academic_core.domain.circuits.thevenin.result import (
         EquivalentStatus,
     )
     base = Circuit(f"{circuito.name}-sin-{comp.ref}")
@@ -480,7 +480,7 @@ def _red_sin_excitacion(circuito: Circuit, refs_excitacion, refs_diodos) -> Circ
 
 def _thevenen_en(circuito: Circuit, puerto: tuple) -> tuple:
     """El equivalente de Thevenin visto desde el puerto, en Decimal."""
-    from academic_core.domain.engineering.circuits.solver import resolver_dc
+    from academic_core.domain.circuits.circuits.solver import resolver_dc
     informe = resolver_dc(circuito, "THEVENIN", puerto=puerto)
     equivalente = informe.equivalente
     vth = equivalente["Vth"]
@@ -619,7 +619,7 @@ def _mapea_off(circuito: Circuit, modelos: dict[str, ModeloDiodo],
                estado: dict, traza: Traza) -> SolucionDC:
     """Todo OFF: intenta el circuito sin diodos; si flota, tensiones
     parciales (referencia + fuentes a ref) sin inventar el resto."""
-    from academic_core.domain.engineering.circuits.metodo_comun import (
+    from academic_core.domain.circuits.circuits.metodo_comun import (
         halla_ref,
     )
     ref = halla_ref(circuito)

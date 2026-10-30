@@ -36,11 +36,11 @@ from __future__ import annotations
 from dataclasses import dataclass
 from decimal import Decimal
 
-from academic_core.domain.engineering.circuits.contrato import EntradaInvalida
-from academic_core.domain.engineering.math.logarithm import make_context
-from academic_core.domain.engineering.mna.bjt import BJTParams, bjt_terminal_currents
-from academic_core.domain.engineering.mna.diode import DiodeParams, shockley_current
-from academic_core.domain.engineering.mna.mosfet import (
+from academic_core.domain.circuits.circuits.contrato import EntradaInvalida
+from academic_core.domain.circuits.math.logarithm import make_context
+from academic_core.domain.circuits.mna.bjt import BJTParams, bjt_terminal_currents
+from academic_core.domain.circuits.mna.diode import DiodeParams, shockley_current
+from academic_core.domain.circuits.mna.mosfet import (
     MOSParams,
     mos_operating_point,
     mos_terminal_currents,

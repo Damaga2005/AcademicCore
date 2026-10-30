@@ -22,9 +22,9 @@ from __future__ import annotations
 from dataclasses import dataclass
 from decimal import Decimal
 
-from academic_core.domain.engineering.circuits.contrato import EntradaInvalida
-from academic_core.domain.engineering.circuits.pasos import Traza
-from academic_core.domain.engineering.math.logarithm import make_context
+from academic_core.domain.circuits.circuits.contrato import EntradaInvalida
+from academic_core.domain.circuits.circuits.pasos import Traza
+from academic_core.domain.circuits.math.logarithm import make_context
 
 __all__ = [
     "CelulaSolar",
@@ -295,7 +295,7 @@ def voltaje_termico(temperatura: Decimal = Decimal(300), ctx=None) -> Decimal:
 
 def _ln(valor: Decimal, ctx) -> Decimal:
     r"""El logaritmo natural con el contexto exacto ✓ (`ln = log10·ln10` ✓)."""
-    from academic_core.domain.engineering.math.logarithm import (
+    from academic_core.domain.circuits.math.logarithm import (
         decimal_ln10,
         decimal_log10,
     )
@@ -305,7 +305,7 @@ def _ln(valor: Decimal, ctx) -> Decimal:
 
 def _exp(valor: Decimal, ctx) -> Decimal:
     r"""La exponencial certificada de `control.response` ✓ (sin motor nuevo ✓)."""
-    from academic_core.domain.engineering.control.response import decimal_exp
+    from academic_core.domain.circuits.control.response import decimal_exp
 
     return decimal_exp(valor, ctx)
 

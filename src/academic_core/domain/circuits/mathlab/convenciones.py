@@ -21,7 +21,7 @@ import math
 from dataclasses import dataclass
 from fractions import Fraction
 
-from academic_core.domain.engineering.mathlab.trace import Trace
+from academic_core.domain.circuits.mathlab.trace import Trace
 from academic_core.errors import ValidationError
 
 

@@ -17,10 +17,10 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from decimal import Decimal
 
-from academic_core.domain.engineering.circuit import Circuit, Component
-from academic_core.domain.engineering.circuits.contrato import EntradaInvalida
-from academic_core.domain.engineering.math.trig import make_context
-from academic_core.domain.engineering.units import parse_quantity as Q
+from academic_core.domain.circuits.circuit import Circuit, Component
+from academic_core.domain.circuits.circuits.contrato import EntradaInvalida
+from academic_core.domain.circuits.math.trig import make_context
+from academic_core.domain.circuits.units import parse_quantity as Q
 
 D = Decimal
 
@@ -59,7 +59,7 @@ def _norm(t: str) -> str:
 # ---------------------------------------------------------------------------
 
 def _q01_region_nmos(g: _Lcg) -> Cuestion:
-    from academic_core.domain.engineering.mna.mosfet import MOSParams, mos_region
+    from academic_core.domain.circuits.mna.mosfet import MOSParams, mos_region
     vt = g.elige([D("0.5"), D("0.7"), D(1), D("1.5")])
     vgs = g.elige([D("0.2"), D("1"), D("2"), D("3"), D("4")])
     vds = g.elige([D("0.1"), D("0.5"), D("1"), D("3"), D(5)])
@@ -77,7 +77,7 @@ def _q01_region_nmos(g: _Lcg) -> Cuestion:
 
 
 def _q02_vt_sube(g: _Lcg) -> Cuestion:
-    from academic_core.domain.engineering.mna.mosfet import MOSParams, mos_terminal_currents
+    from academic_core.domain.circuits.mna.mosfet import MOSParams, mos_terminal_currents
     vt = g.elige([D("0.5"), D("0.7"), D(1)])
     vgs = g.elige([D(3), D(4), D(5)])
     ctx = make_context()
@@ -92,7 +92,7 @@ def _q02_vt_sube(g: _Lcg) -> Cuestion:
 
 
 def _q03_region_bjt(g: _Lcg) -> Cuestion:
-    from academic_core.domain.engineering.mna.bjt import BJTParams, bjt_terminal_currents
+    from academic_core.domain.circuits.mna.bjt import BJTParams, bjt_terminal_currents
     caso = g.elige(["activa", "saturacion", "corte"])
     vbe, vbc = {"activa": (D("0.7"), D(-3)), "saturacion": (D("0.75"), D("0.65")),
                 "corte": (D("0.1"), D(-3))}[caso]
@@ -115,7 +115,7 @@ def _q03_region_bjt(g: _Lcg) -> Cuestion:
 
 
 def _q04_diodo(g: _Lcg) -> Cuestion:
-    from academic_core.domain.engineering.mna.diode import DiodeParams, shockley_current
+    from academic_core.domain.circuits.mna.diode import DiodeParams, shockley_current
     v = g.elige([D("0.3"), D("0.4"), D("0.55"), D("0.7"), D("0.75"), D("0.8")])
     conduce = v >= D("0.7")
     i = shockley_current(v, DiodeParams(D("1e-14"), D(1), D("0.02585")), make_context())
@@ -126,7 +126,7 @@ def _q04_diodo(g: _Lcg) -> Cuestion:
 
 
 def _q05_is_t(g: _Lcg) -> Cuestion:
-    from academic_core.domain.engineering.circuits.semiconductores import calc_diodo_temperatura
+    from academic_core.domain.circuits.circuits.semiconductores import calc_diodo_temperatura
     t2 = g.elige(["320 K", "350 K", "380 K"])
     r = calc_diodo_temperatura("1 mA", "1e-14 A", "300 K", t2)
     return Cuestion("Q05", "Diodo", f"Al subir la temperatura de 300 K a {t2}, la corriente inversa de "
@@ -136,7 +136,7 @@ def _q05_is_t(g: _Lcg) -> Cuestion:
 
 
 def _q06_vd_t(g: _Lcg) -> Cuestion:
-    from academic_core.domain.engineering.circuits.semiconductores import calc_diodo_temperatura
+    from academic_core.domain.circuits.circuits.semiconductores import calc_diodo_temperatura
     t2 = g.elige(["320 K", "350 K", "380 K"])
     r = calc_diodo_temperatura("1 mA", "1e-14 A", "300 K", t2)
     return Cuestion("Q06", "Diodo", f"Con la corriente constante, al subir de 300 K a {t2}, la tensión "
@@ -146,7 +146,7 @@ def _q06_vd_t(g: _Lcg) -> Cuestion:
 
 
 def _q07_ec(g: _Lcg) -> Cuestion:
-    from academic_core.domain.engineering.circuits.etapas import calc_ec_re_parcial
+    from academic_core.domain.circuits.circuits.etapas import calc_ec_re_parcial
     re1 = g.elige(["50 ohm", "100 ohm", "220 ohm"])
     con = calc_ec_re_parcial("100", "2 mA", "3300", "10000", re1)
     sin = calc_ec_re_parcial("100", "2 mA", "3300", "10000", "0 ohm")
@@ -159,7 +159,7 @@ def _q07_ec(g: _Lcg) -> Cuestion:
 
 
 def _q08_opamp(g: _Lcg) -> Cuestion:
-    from academic_core.domain.engineering.circuits import calc_opamp
+    from academic_core.domain.circuits.circuits import calc_opamp
     rin = g.elige(["1k", "2k", "5k"])
     rf = g.elige(["10k", "20k", "50k"])
     r = calc_opamp.calc_opamp("inversor", {"Rin": rin, "Rf": rf}, {"Vin": "1 V"})
@@ -175,7 +175,7 @@ def _n(txt: str) -> int:
 
 
 def _q09_voltimetro(g: _Lcg) -> Cuestion:
-    from academic_core.domain.engineering.circuits.instrumentos import calc_intrusismo
+    from academic_core.domain.circuits.circuits.instrumentos import calc_intrusismo
     rv = g.elige(["10k", "100k", "1M"])
     r = calc_intrusismo("voltimetro", "10 V", "100k", rv)
     return Cuestion("Q09", "Medida", f"Un voltímetro de {rv}Ω mide un punto con R_th = 100 kΩ. ¿La lectura "
@@ -185,7 +185,7 @@ def _q09_voltimetro(g: _Lcg) -> Cuestion:
 
 
 def _q10_condensador(g: _Lcg) -> Cuestion:
-    from academic_core.domain.engineering.circuits.analisis_filtros import h_de_circuito
+    from academic_core.domain.circuits.circuits.analisis_filtros import h_de_circuito
     r_ = g.elige(["1 kohm", "10 kohm"])
     c = Circuit("rc")
     c.add(Component("V1", "V", Q("1 V"), {"+": "in", "-": "0"}))
@@ -205,7 +205,7 @@ def _q10_condensador(g: _Lcg) -> Cuestion:
 
 
 def _q11_superposicion(g: _Lcg) -> Cuestion:
-    from academic_core.domain.engineering.circuits.teoremas import verifica_superposicion
+    from academic_core.domain.circuits.circuits.teoremas import verifica_superposicion
     v = g.elige(["5 V", "10 V", "12 V"])
     c = Circuit("sup")
     c.add(Component("V1", "V", Q(v), {"+": "a", "-": "0"}))
@@ -220,7 +220,7 @@ def _q11_superposicion(g: _Lcg) -> Cuestion:
 
 
 def _q12_zener(g: _Lcg) -> Cuestion:
-    from academic_core.domain.engineering.circuits.calc_dispositivos import calc_zener
+    from academic_core.domain.circuits.circuits.calc_dispositivos import calc_zener
     vi = g.elige(["12", "15", "20"])
     r = calc_zener("5.1", vi, "470", "1k")
     return Cuestion("Q12", "Zener", f"Zéner de 5,1 V con R_s = 470 Ω y carga 1 kΩ alimentado a {vi} V: "

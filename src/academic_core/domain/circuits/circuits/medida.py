@@ -21,12 +21,12 @@ from __future__ import annotations
 from decimal import Decimal
 from fractions import Fraction
 
-from academic_core.domain.engineering.circuits.calc_dispositivos import K_B, Q_C, _num, _q
-from academic_core.domain.engineering.circuits.calculadoras import CALC, Calculadora, _res, registra
-from academic_core.domain.engineering.circuits.canonicos import gauss
-from academic_core.domain.engineering.circuits.contrato import EntradaInvalida, Traza, con_precision
-from academic_core.domain.engineering.circuits.etapas import _cerca
-from academic_core.domain.engineering.math.trig import decimal_pi, decimal_sin, decimal_sqrt
+from academic_core.domain.circuits.circuits.calc_dispositivos import K_B, Q_C, _num, _q
+from academic_core.domain.circuits.circuits.calculadoras import CALC, Calculadora, _res, registra
+from academic_core.domain.circuits.circuits.canonicos import gauss
+from academic_core.domain.circuits.circuits.contrato import EntradaInvalida, Traza, con_precision
+from academic_core.domain.circuits.circuits.etapas import _cerca
+from academic_core.domain.circuits.math.trig import decimal_pi, decimal_sin, decimal_sqrt
 
 
 def _dec(f: Fraction) -> Decimal:
@@ -470,7 +470,7 @@ def calc_ruido(ew: str | None = None, e1f: str | None = None, f1: str = "0.1 Hz"
                r: str | None = None, t: str = "300 K", i: str | None = None, fc: str | None = None,
                orden: str = "1"):
     """Valor eficaz de ruido en [f1, f2] y/o ancho de banda equivalente de un Butterworth."""
-    from academic_core.domain.engineering.circuits.semiconductores import _gauss5
+    from academic_core.domain.circuits.circuits.semiconductores import _gauss5
     calc = CALC["CI-CALC-ruido"]
     F1, F2 = _q(f1, "Hz", "f1"), _q(f2, "Hz", "f2")
     T = _num(t.replace("K", "").strip(), "T")
@@ -600,9 +600,9 @@ def calc_interferencia(cmrr_db: str | None = None, psrr_db: str | None = None, v
 
 
 def _acopl_mna(Vr, f, C, R, exacta, wrc) -> tuple:
-    from academic_core.domain.engineering.ac import magnitude, solve_ac
-    from academic_core.domain.engineering.circuit import Circuit, Component
-    from academic_core.domain.engineering.units import Quantity, parse_unit
+    from academic_core.domain.circuits.ac import magnitude, solve_ac
+    from academic_core.domain.circuits.circuit import Circuit, Component
+    from academic_core.domain.circuits.units import Quantity, parse_unit
     try:
         c = Circuit("acopl")
         P = lambda x, u: Quantity(x, parse_unit(u))

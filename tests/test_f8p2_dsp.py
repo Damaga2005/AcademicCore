@@ -16,16 +16,16 @@ from pathlib import Path
 
 import pytest
 
-from academic_core.domain.engineering.control.errors import ControlError, ControlStatus
-from academic_core.domain.engineering.control.tf import make_tf as make_tf_s
-from academic_core.domain.engineering.dsp import dft as DFT
-from academic_core.domain.engineering.dsp import filters as FIL
-from academic_core.domain.engineering.dsp import margins_d as MD
-from academic_core.domain.engineering.dsp import report as REP
-from academic_core.domain.engineering.dsp import sampling as SMP
-from academic_core.domain.engineering.dsp import sequences as SEQ
-from academic_core.domain.engineering.dsp import ztrans as ZT
-from academic_core.domain.engineering.math import (
+from academic_core.domain.circuits.control.errors import ControlError, ControlStatus
+from academic_core.domain.circuits.control.tf import make_tf as make_tf_s
+from academic_core.domain.circuits.dsp import dft as DFT
+from academic_core.domain.circuits.dsp import filters as FIL
+from academic_core.domain.circuits.dsp import margins_d as MD
+from academic_core.domain.circuits.dsp import report as REP
+from academic_core.domain.circuits.dsp import sampling as SMP
+from academic_core.domain.circuits.dsp import sequences as SEQ
+from academic_core.domain.circuits.dsp import ztrans as ZT
+from academic_core.domain.circuits.math import (
     DecimalComplex,
     decimal_pi,
     make_context,
@@ -267,7 +267,7 @@ class TestZTransform:
         # Delay identity at coefficient level: w^2·B(w)/A(w) evaluated
         # through the REUSEd P1 Horner (delayed forms may exceed the
         # standalone constructor rule by design).
-        from academic_core.domain.engineering.control.poly import make_polynomial
+        from academic_core.domain.circuits.control.poly import make_polynomial
         w = JC(D("0.5"), D("0.5"))
         w0 = JC(1) / w
         num_q, _ = ZT.delay_coeffs((D(0), D(1)), (D(1), D("-0.5")), 2)
@@ -302,8 +302,8 @@ class TestBilinear:
         assert exc.value.status == ControlStatus.UNSUPPORTED  # pole at s = 2/T
 
     def test_p2016_prewarp(self):
-        from academic_core.domain.engineering.math import decimal_cos as _cos
-        from academic_core.domain.engineering.math import decimal_sin as _sin
+        from academic_core.domain.circuits.math import decimal_cos as _cos
+        from academic_core.domain.circuits.math import decimal_sin as _sin
 
         proto = make_tf_s((D(1),), (D(1), D(1)))
         omega_d = decimal_pi(CTX) / D(4)  # analog rad/s; protected θ = ω_d·T
@@ -361,7 +361,7 @@ class TestFilters:
         rep_u = FIL.iir_stability(unstable, D("0.125"))
         assert rep_u.verdict == "UNSTABLE" and rep_u.agreement
         assert rep_u.routh_verdict == "UNSTABLE", rep_u
-        from academic_core.domain.engineering.math import decimal_sqrt as _sqrt
+        from academic_core.domain.circuits.math import decimal_sqrt as _sqrt
 
         c = _sqrt(D(2)) / D(2)
         marginal = ZT.make_hz((D(1),), (D(1), -D(2) * c, D(1)))
@@ -407,8 +407,8 @@ class TestMarginsD:
                      for i in range(721))
 
         def ev(t):
-            from academic_core.domain.engineering.math import decimal_cos as _c
-            from academic_core.domain.engineering.math import decimal_sin as _s
+            from academic_core.domain.circuits.math import decimal_cos as _c
+            from academic_core.domain.circuits.math import decimal_sin as _s
 
             return loop.evaluate(DecimalComplex(_c(t, ctx), _s(t, ctx)))
 
@@ -597,7 +597,7 @@ class TestLimitsDeterminismSerde:
 # P2-029 AST security / P2-030 no-duplication / P2-031 bench / P2-032 pins
 # --------------------------------------------------------------------------
 
-DSP_DIR = Path(__file__).resolve().parents[1] / "src" / "academic_core" / "domain" / "engineering" / "dsp"
+DSP_DIR = Path(__file__).resolve().parents[1] / "src" / "academic_core" / "domain" / "circuits" / "dsp"
 
 BANNED_CALLS = ("eval", "exec", "open", "getattr", "setattr", "compile", "__import__")
 BANNED_IMPORT_TOPS = ("os", "sys", "subprocess", "socket", "urllib", "pickle", "marshal",
@@ -642,9 +642,9 @@ class TestSecurityArchitecture:
         markers = ("def durand_kerner_roots", "def routh_of_poly", "def canonical_json",
                    "def chain_digest", "class TransferFunctionTF", "jacobi",
                    "run_monte_carlo", "import simulation",
-                   "from academic_core.domain.engineering.lab",
-                   "from academic_core.domain.engineering.metrology.o2",
-                   "from academic_core.domain.engineering.metrology.o3")
+                   "from academic_core.domain.circuits.lab",
+                   "from academic_core.domain.circuits.metrology.o2",
+                   "from academic_core.domain.circuits.metrology.o3")
         violations = []
         for path in sorted(DSP_DIR.glob("*.py")):
             text = path.read_text(encoding="utf-8")
@@ -685,9 +685,9 @@ class TestSecurityArchitecture:
         assert cmod(spec[1024]) > D(1000), cmod(spec[1024])
 
     def test_p2032_pins(self):
-        from academic_core.domain.engineering.control import ENGINE_VERSION as P1V
-        from academic_core.domain.engineering.dsp import ENGINE_VERSION as P2V
-        from academic_core.domain.engineering.metrology import report as OM
+        from academic_core.domain.circuits.control import ENGINE_VERSION as P1V
+        from academic_core.domain.circuits.dsp import ENGINE_VERSION as P2V
+        from academic_core.domain.circuits.metrology import report as OM
 
         assert P1V == "f8p1-control/1" and P2V == "f8p2-dsp/1"
         assert OM.SCHEMA == "f8o-metrology/1" and REP.SCHEMA == "f8p2-dsp/1"

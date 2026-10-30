@@ -9,8 +9,8 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from academic_core.domain.engineering.circuit import Circuit
-from academic_core.domain.engineering.thevenin.errors import InvalidPortError, UnsupportedCircuitError
+from academic_core.domain.circuits.circuit import Circuit
+from academic_core.domain.circuits.thevenin.errors import InvalidPortError, UnsupportedCircuitError
 
 SUPPORTED_TYPES = frozenset({"R", "V", "I", "E", "G", "H", "F", "O", "T"})
 

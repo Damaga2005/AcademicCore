@@ -36,10 +36,10 @@ import math
 from dataclasses import dataclass
 from fractions import Fraction
 
-from academic_core.domain.engineering.mathlab import limite as LM
-from academic_core.domain.engineering.mathlab import mvexpr as mx
-from academic_core.domain.engineering.mathlab import raices as RZ
-from academic_core.domain.engineering.mathlab.trace import Trace
+from academic_core.domain.circuits.mathlab import limite as LM
+from academic_core.domain.circuits.mathlab import mvexpr as mx
+from academic_core.domain.circuits.mathlab import raices as RZ
+from academic_core.domain.circuits.mathlab.trace import Trace
 from academic_core.errors import UnsupportedError, ValidationError
 
 
@@ -266,7 +266,7 @@ def _sin_raices_racionales(p: list[Fraction], ya_hay: bool = False) -> list[Fact
     que lo coja la extensión, que lo parte bonito sobre ℚ(√2); si se aceptara
     aquí saldría opaco por RootSum siendo correcto, que es peor.
     """
-    from academic_core.domain.engineering.mathlab import algebra as AL
+    from academic_core.domain.circuits.mathlab import algebra as AL
 
     falla = _no("el denominador no se factoriza sobre ℚ en lineales, cuadráticos "
                 "irreducibles y cuárticos x⁴ + px² + s²")
@@ -374,7 +374,7 @@ def _candidatos_extension(torre, c0: Fraction) -> list:
     que hace falta es b = √2 = 0 + 1·√2, y con solo divisores se quedaba fuera
     justamente el candidato bueno.
     """
-    from academic_core.domain.engineering.mathlab import algebraico as AL
+    from academic_core.domain.circuits.mathlab import algebraico as AL
 
     salida = []
     for r in (Fraction(0),) + tuple(_candidatos(c0)):
@@ -401,7 +401,7 @@ def _candidato_bicuadrado(grado: int, b, constante):
 
 
 def _es_monica(p) -> bool:
-    from academic_core.domain.engineering.mathlab import algebraico as AL
+    from academic_core.domain.circuits.mathlab import algebraico as AL
     return bool(p) and p[-1] == AL.Elem.racional(p[-1].t, 1)
 
 
@@ -412,7 +412,7 @@ def _grado_mcd(a, b) -> int:
 def _factoriza_extension(p: list[Fraction]):
     """Parte p sobre ℚ(√d) para los d pequeños. Devuelve la lista de factores,
     o None si no encuentra ninguna partición exacta."""
-    from academic_core.domain.engineering.mathlab import algebraico as AL
+    from academic_core.domain.circuits.mathlab import algebraico as AL
 
     n = len(p) - 1
     if n < 2 or n % 2 or n > 8:
@@ -447,7 +447,7 @@ def _factoriza_extension(p: list[Fraction]):
 
 def _como_elem(v, torre):
     """Un coeficiente como elemento de la torre, venga de donde venga."""
-    from academic_core.domain.engineering.mathlab import algebraico as AL
+    from academic_core.domain.circuits.mathlab import algebraico as AL
 
     return v if isinstance(v, AL.Elem) else AL.Elem.racional(torre, v)
 
@@ -460,7 +460,7 @@ def _traslada(e, torre):
     el mismo antes y después de añadir √(2 − √d), pero la torre que se guarda sí
     cambia, y Elem no se deja cambiar solo.
     """
-    from academic_core.domain.engineering.mathlab import algebraico as AL
+    from academic_core.domain.circuits.mathlab import algebraico as AL
 
     if e.t == torre:
         return e
@@ -510,7 +510,7 @@ def _cuadra_dentro(e, torre):
     acabando en el 1— para que, cuando hay más de una raíz, salga la que tiene menos
     generadores: para √Q basta con el 1 de la base, y es lo que se busca primero.
     """
-    from academic_core.domain.engineering.mathlab import algebraico as AL
+    from academic_core.domain.circuits.mathlab import algebraico as AL
 
     e = _como_elem(e, torre)
     grado = torre.grado
@@ -529,7 +529,7 @@ def _radical(e, torre):
     Primero dentro de la torre de partida —si e ya es un cuadrado ahí, no hace
     falta alargar nada— y si no, con un generador más.
     """
-    from academic_core.domain.engineering.mathlab import algebraico as AL
+    from academic_core.domain.circuits.mathlab import algebraico as AL
 
     raiz = _cuadra_dentro(e, torre)
     if raiz is not None:
@@ -579,7 +579,7 @@ def _positivo(e) -> bool:
 def _biquedrada_irracional_p(poli) -> bool:
     """x⁴ + Px² + Q con P en una torre y Q cuadrado racional: la forma que cubre
     _integra_bicuadrada_ext, sobre ℚ ya lo cubre _bicuadrada."""
-    from academic_core.domain.engineering.mathlab import algebraico as AL
+    from academic_core.domain.circuits.mathlab import algebraico as AL
 
     if len(poli) != 5 or not isinstance(poli[2], AL.Elem):
         return False
@@ -598,7 +598,7 @@ def _integra_bicuadrada_ext(poli, N, x: str, trace):
     negativo, o su producto no tiene raíz cuadrada ahí y harían falta dos
     generadores más.
     """
-    from academic_core.domain.engineering.mathlab import algebraico as AL
+    from academic_core.domain.circuits.mathlab import algebraico as AL
 
     torre = poli[2].t
     P = _como_elem(poli[2], torre)
@@ -1450,7 +1450,7 @@ def _fracciones_mixtas(entera, N, D, x: str, trace) -> "Fracciones | None":
     Bézout (Nᵢ = N·(D/Fᵢ)⁻¹ mod Fᵢ, única porque los Fᵢ son coprimos) y cada
     pieza se integra con su camino: logaritmo, la tabla del cuadrático o Cardano.
     """
-    from academic_core.domain.engineering.mathlab import algebra as AL
+    from academic_core.domain.circuits.mathlab import algebra as AL
 
     lider = D[-1]
     Dm = [c / lider for c in D]
@@ -1668,7 +1668,7 @@ def _fracciones_extension(N, D, x: str, trace):
     entera, factores repetidos, grados 2, 6 y 8— dice que no, en vez de devolver
     algo a medias.
     """
-    from academic_core.domain.engineering.mathlab import algebraico as AL
+    from academic_core.domain.circuits.mathlab import algebraico as AL
 
     n = len(D) - 1
     if len(N) >= len(D):
@@ -1793,7 +1793,7 @@ class Fracciones:
 
 def fracciones_simples(N: list[Fraction], D: list[Fraction], x: str,
                        trace: Trace | None = None) -> Fracciones:
-    from academic_core.domain.engineering.mathlab import lineal as L
+    from academic_core.domain.circuits.mathlab import lineal as L
 
     trace = trace if trace is not None else Trace()
     N, D = RZ._recorta(list(N)), RZ._recorta(list(D))
@@ -2024,7 +2024,7 @@ def _integra_repetido(poli, N, exponente: int, x: str, trace) -> mx.Expr:
 
 
 def _integra(entera, terminos, x: str, trace=None) -> mx.Expr:
-    from academic_core.domain.engineering.mathlab.trace import Trace as _Trace
+    from academic_core.domain.circuits.mathlab.trace import Trace as _Trace
 
     trace = trace if trace is not None else _Trace()
     X = mx.Sym(x)
@@ -2235,7 +2235,7 @@ def _integra_bicuadrada_algebraica(poli, N, x: str, trace) -> mx.Expr:
     ℚ(√Q, √(2√Q)); la fórmula es la misma, verificada contra SymPy para
     Q = 2, 3, 5, 6 y numeradores de grado 0 a 3.
     """
-    from academic_core.domain.engineering.mathlab import algebraico as AL
+    from academic_core.domain.circuits.mathlab import algebraico as AL
 
     Q = poli[0]
     torre = AL.con_segundo(Q, 0, 2)          # a = Q, b = 2√Q
@@ -2452,7 +2452,7 @@ def _cadena_j(q0: Fraction, q1: Fraction, j: int, x: str, trace) -> mx.Expr:
 
 def comprueba(primitiva: mx.Expr, integrando: mx.Expr, x: str) -> tuple[bool, str]:
     """Differentiate back (central differences) at points where both are defined."""
-    from academic_core.domain.engineering.mathlab import verify as V
+    from academic_core.domain.circuits.mathlab import verify as V
 
     malos, buenos = 0, 0
     for p in V.sample_values(count=24):

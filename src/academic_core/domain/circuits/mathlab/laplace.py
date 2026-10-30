@@ -27,9 +27,9 @@ import math
 from dataclasses import dataclass, field
 from fractions import Fraction
 
-from academic_core.domain.engineering.mathlab import cuasipolinomios as Q
-from academic_core.domain.engineering.mathlab import mvexpr as mx
-from academic_core.domain.engineering.mathlab.trace import Trace
+from academic_core.domain.circuits.mathlab import cuasipolinomios as Q
+from academic_core.domain.circuits.mathlab import mvexpr as mx
+from academic_core.domain.circuits.mathlab.trace import Trace
 from academic_core.errors import UnsupportedError, ValidationError
 
 S = "s"
@@ -47,7 +47,7 @@ limpio = Q.limpio
 
 
 def _racional(e: mx.Expr) -> mx.Expr:
-    from academic_core.domain.engineering.mathlab import multiple as MI
+    from academic_core.domain.circuits.mathlab import multiple as MI
 
     try:
         r = MI._racional(limpio(e))
@@ -237,7 +237,7 @@ class Directa:
 
     def agrupada_texto(self) -> list[tuple[mx.Expr, str]]:
         """[(a, «N(s)/D(s)»)] sumando las fracciones de cada retardo sobre ℚ[s]."""
-        from academic_core.domain.engineering.mathlab import algebra as AL
+        from academic_core.domain.circuits.mathlab import algebra as AL
 
         grupos: dict[str, list] = {}
         for f in self.fracciones:
@@ -362,7 +362,7 @@ def _expande(e: mx.Expr) -> mx.Expr:
 
 
 def _lee_senal(texto: str, t: str, trace: Trace):
-    from academic_core.domain.engineering.mathlab import distribuciones as DI
+    from academic_core.domain.circuits.mathlab import distribuciones as DI
 
     if "'" in texto or "′" in texto:
         # δ′, δ″…: el lector de distribuciones las entiende; el de expresiones no
@@ -488,7 +488,7 @@ def _extrae_factores_especial(e: mx.Expr, t: str):
 
 
 def _transforma_especial(expr: mx.Expr, t: str, trace: Trace | None = None) -> tuple[mx.Expr, float | None, mx.Expr | None] | None:
-    from academic_core.domain.engineering.mathlab import gamma as GM
+    from academic_core.domain.circuits.mathlab import gamma as GM
 
     c, beta, tt = _extrae_factores_especial(expr, t)
     S_sym = mx.Sym(S)
@@ -876,13 +876,13 @@ class Simple:
 
 
 def _divmod_q(a: list[Fraction], b: list[Fraction]):
-    from academic_core.domain.engineering.mathlab import algebra as AL
+    from academic_core.domain.circuits.mathlab import algebra as AL
 
     return AL._p_divmod(a, b)
 
 
 def _resuelve_q(M: list[list[Fraction]], v: list[Fraction]) -> list[Fraction]:
-    from academic_core.domain.engineering.mathlab import lineal as L
+    from academic_core.domain.circuits.mathlab import lineal as L
 
     K = L.cuerpo("Q")
     sol = L.resolver_sistema([list(f) for f in M], list(v), K, Trace())
@@ -893,7 +893,7 @@ def _resuelve_q(M: list[list[Fraction]], v: list[Fraction]) -> list[Fraction]:
 
 def simples(num: list, den: list[Fraction]) -> tuple[list, list[Simple]]:
     """num/den = parte entera + Σ simples. num con coeficientes expresión, den ∈ ℚ[s]."""
-    from academic_core.domain.engineering.mathlab import algebra as AL
+    from academic_core.domain.circuits.mathlab import algebra as AL
 
     den = AL._p_recorta(list(den))
     lider = den[-1]
@@ -951,7 +951,7 @@ def inversa_racional(num: list, den: list[Fraction]):
     """(exacto, simbólico | None, definiciones, entera, aproximada) de L⁻¹{num/den}:
     fracciones simples; cúbicas irreducibles por Cardano exacto; grado ≥ 4 irreducible
     (sin fórmula manejable) por residuos numéricos."""
-    from academic_core.domain.engineering.mathlab import cubica as CU
+    from academic_core.domain.circuits.mathlab import cubica as CU
 
     try:
         entera, fs = simples(num, den)
@@ -989,7 +989,7 @@ def inversa_numerica(num: list, den: list[Fraction]) -> Q.Cuasi:
     """L⁻¹{num/den} por residuos en raíces numéricas simples (Durand-Kerner):
     A = num(p)/den′(p); un par conjugado da e^{at}(2Re A·cos bt − 2Im A·sen bt).
     Los coeficientes son decimales: el resultado es solo numérico."""
-    from academic_core.domain.engineering.mathlab import algebra as AL
+    from academic_core.domain.circuits.mathlab import algebra as AL
 
     den = AL._p_recorta(list(den))
     raices = AL._raices_complejas([c / den[-1] for c in den])
@@ -1197,7 +1197,7 @@ def _es_factor_periodico(d: mx.Expr, s: str) -> tuple[mx.Expr, mx.Expr] | None:
 
 def _separa_retardos(F: mx.Expr, s: str) -> list[tuple[mx.Expr, mx.Expr]]:
     """F = Σ e^{−aₖs}·Rₖ(s)."""
-    from academic_core.domain.engineering.mathlab import poly as P
+    from academic_core.domain.circuits.mathlab import poly as P
 
     terminos = []
 
@@ -1303,7 +1303,7 @@ def _prod(fs):
 
 def _num_den(R: mx.Expr, s: str) -> tuple[list, list[Fraction]]:
     """R = num/den con den ∈ ℚ[s] y num con coeficientes constantes (expresión)."""
-    from academic_core.domain.engineering.mathlab import derive_mv as DM
+    from academic_core.domain.circuits.mathlab import derive_mv as DM
 
     R = _racional(R)
     if isinstance(R, mx.Div):
@@ -1327,7 +1327,7 @@ def _num_den(R: mx.Expr, s: str) -> tuple[list, list[Fraction]]:
 
 def _coefs(e: mx.Expr, s: str) -> list:
     """Coeficientes de e como polinomio en s (derivando en 0)."""
-    from academic_core.domain.engineering.mathlab import derive_mv as DM
+    from academic_core.domain.circuits.mathlab import derive_mv as DM
 
     out = []
     g = limpio(e)
@@ -1371,7 +1371,7 @@ def inversa(F: mx.Expr | str, s: str = S, t: str = "t", trace: Trace | None = No
     # 1. Comprobar si F(s) contiene operadores trascendentes: ln, atan, etc.
     ops_transc = {"ln", "log", "atan", "arctan", "arccot"}
     if any(isinstance(x, mx.Call) and x.name in ops_transc for x in _hojas(F)):
-        from academic_core.domain.engineering.mathlab import derive_mv as DM
+        from academic_core.domain.circuits.mathlab import derive_mv as DM
         dF = limpio(mx.Neg(DM.differentiate(F, s)))
         G = _racional(dF)
         trace.regla("laplace.inversa_derivada_s",
@@ -1388,7 +1388,7 @@ def inversa(F: mx.Expr | str, s: str = S, t: str = "t", trace: Trace | None = No
         return r
 
     # 2. Comprobar si F(s) contiene factor periódico en el denominador
-    from academic_core.domain.engineering.mathlab import impropia as IM
+    from academic_core.domain.circuits.mathlab import impropia as IM
     nums, dens = IM._factores_mul_div(F)
     factor_per = None
     idx_per = -1
@@ -1504,7 +1504,7 @@ def _verifica_inversa(F: mx.Expr, r: Inversa, s: str, trace: Trace) -> None:
 
     peor = 0.0
     if r.dividido_por_t:
-        from academic_core.domain.engineering.mathlab import derive_mv as DM
+        from academic_core.domain.circuits.mathlab import derive_mv as DM
         dF = limpio(mx.Neg(DM.differentiate(F, s)))
         for x in (2.3, 3.7, 5.9, 8.1):
             a = mx.valor_real(G, {s: x})

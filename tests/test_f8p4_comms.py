@@ -18,17 +18,17 @@ from pathlib import Path
 
 import pytest
 
-from academic_core.domain.engineering.comms import bits as B
-from academic_core.domain.engineering.comms import channel as CH
-from academic_core.domain.engineering.comms import constellation as C
-from academic_core.domain.engineering.comms import detection as DT
-from academic_core.domain.engineering.comms import metrics as MT
-from academic_core.domain.engineering.comms import modulation as MO
-from academic_core.domain.engineering.comms import pulse as PU
-from academic_core.domain.engineering.comms import report as RP
-from academic_core.domain.engineering.comms import simulation as SI
-from academic_core.domain.engineering.control.errors import ControlError
-from academic_core.domain.engineering.math import DecimalComplex, make_context
+from academic_core.domain.circuits.comms import bits as B
+from academic_core.domain.circuits.comms import channel as CH
+from academic_core.domain.circuits.comms import constellation as C
+from academic_core.domain.circuits.comms import detection as DT
+from academic_core.domain.circuits.comms import metrics as MT
+from academic_core.domain.circuits.comms import modulation as MO
+from academic_core.domain.circuits.comms import pulse as PU
+from academic_core.domain.circuits.comms import report as RP
+from academic_core.domain.circuits.comms import simulation as SI
+from academic_core.domain.circuits.control.errors import ControlError
+from academic_core.domain.circuits.math import DecimalComplex, make_context
 
 D = Decimal
 CTX = make_context()
@@ -216,7 +216,7 @@ def test_p4012_ask_ook_fsk_ideal():
 
 def test_p4013_energy_sampling_rates():
     """P4-013: sps/oversample/budgets + P2 Nyquist reuse (P4-I009)."""
-    from academic_core.domain.engineering.dsp.sampling import alias_of, nyquist_verdict
+    from academic_core.domain.circuits.dsp.sampling import alias_of, nyquist_verdict
     assert MO.check_samples_per_symbol(8, 80) == 8
     with pytest.raises(ControlError):
         MO.check_samples_per_symbol(0, 8)
@@ -248,7 +248,7 @@ def test_p4015_pulse_limits():
     assert PU.root_raised_cosine(D(0), D(1), D(0)) == 1
     assert PU.raised_cosine(D("1.5"), D(1), D(0)) == PU.sinc_pulse(D("1.5"), D(1))
     assert PU.root_raised_cosine(D("0.3"), D(1), D(0)) == PU.sinc_pulse(D("0.3"), D(1))
-    from academic_core.domain.engineering.math import decimal_sqrt
+    from academic_core.domain.circuits.math import decimal_sqrt
     rc_s = PU.raised_cosine(D("1.25"), D(1), D("0.4"))
     expected = CTX.divide(decimal_sqrt(D(2), CTX), D(-10))
     assert CTX.subtract(rc_s, expected).copy_abs() <= D("1e-40")
@@ -434,8 +434,8 @@ def test_p4028_shannon():
 
 def test_p4029_unsupported_absent():
     """P4-029: coding/sync/OFDM/MIMO/equalizer/fading/link-budget absent."""
-    import academic_core.domain.engineering.comms as comms_pkg
-    import academic_core.domain.engineering.comms.simulation as sim_mod
+    import academic_core.domain.circuits.comms as comms_pkg
+    import academic_core.domain.circuits.comms.simulation as sim_mod
     names = " ".join(n.lower() for n in dir(comms_pkg))
     for banned in ("ldpc", "hamming", "reed", "solomon", "crc", "ofdm",
                    "mimo", "equaliz", "fading", "rayleigh", "pll",
@@ -538,7 +538,7 @@ def test_p4034_replay_equivalence():
 def test_p4035_security_ast_grep():
     """P4-035: 0 banned calls/imports, 0 float literals in comms/."""
 
-    eng = Path(__file__).resolve().parents[1] / "src" / "academic_core" / "domain" / "engineering"
+    eng = Path(__file__).resolve().parents[1] / "src" / "academic_core" / "domain" / "circuits"
     files = list((eng / "comms").glob("*.py"))
     assert files
     banned_calls = {"eval", "exec", "compile", "getattr", "setattr", "open",
@@ -574,7 +574,7 @@ def test_p4035_security_ast_grep():
 
 def test_p4036_no_second_engine():
     """P4-036: no second Sequence/FFT/DFT/digest/serializer/replay/errors."""
-    eng = Path(__file__).resolve().parents[1] / "src" / "academic_core" / "domain" / "engineering"
+    eng = Path(__file__).resolve().parents[1] / "src" / "academic_core" / "domain" / "circuits"
     hits = []
     for f in (eng / "comms").glob("*.py"):
         if f.name == "report.py":
@@ -586,7 +586,7 @@ def test_p4036_no_second_engine():
             if marker in text:
                 hits.append(f"{f.name}: {marker}")
     assert not hits, hits
-    import academic_core.domain.engineering.comms.report as rp_mod
+    import academic_core.domain.circuits.comms.report as rp_mod
     import inspect as _inspect
     src = _inspect.getsource(rp_mod)
     assert "canonical_json" in src and "chain_digest" in src
@@ -594,7 +594,7 @@ def test_p4036_no_second_engine():
 
 def test_p4037_layer_direction():
     """P4-037: comms DAG — allowed downward deps only; never rf/lab/mna/ac."""
-    eng = Path(__file__).resolve().parents[1] / "src" / "academic_core" / "domain" / "engineering"
+    eng = Path(__file__).resolve().parents[1] / "src" / "academic_core" / "domain" / "circuits"
     comms_files = list((eng / "comms").glob("*.py"))
     assert comms_files
     violations = []
@@ -608,8 +608,8 @@ def test_p4037_layer_direction():
                 mods = [node.module or ""]
             for mod in mods:
                 segs = mod.split(".")
-                if "engineering" in segs:
-                    tail = segs[segs.index("engineering") + 1:]
+                if "circuits" in segs:
+                    tail = segs[segs.index("circuits") + 1:]
                     if tail[:1] == ["rf"]:
                         violations.append(f"{f.name}: comms -> rf")
                     if tail[:1] == ["lab"]:
@@ -621,7 +621,7 @@ def test_p4037_layer_direction():
                     if tail[:1] == ["comms"]:
                         continue
                 if mod in ("simulation",) or mod.split(".")[0] == "simulation":
-                    if "domain.engineering" not in mod:
+                    if "domain.circuits" not in mod:
                         violations.append(f"{f.name}: comms -> simulation")
     for sub in ("control", "math", "dsp"):
         for f in (eng / sub).glob("*.py"):
@@ -633,7 +633,7 @@ def test_p4037_layer_direction():
                 elif isinstance(node, ast.ImportFrom):
                     mods = [node.module or ""]
                 for mod in mods:
-                    if "engineering.comms" in mod:
+                    if "circuits.comms" in mod:
                         violations.append(f"{sub}/{f.name}: {sub} -> comms")
     assert not violations, violations
 

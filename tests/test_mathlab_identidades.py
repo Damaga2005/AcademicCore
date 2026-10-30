@@ -7,8 +7,8 @@ import math
 
 import pytest
 
-from academic_core.domain.engineering.mathlab import mvexpr as mx
-from academic_core.domain.engineering.mathlab import trig as T
+from academic_core.domain.circuits.mathlab import mvexpr as mx
+from academic_core.domain.circuits.mathlab import trig as T
 
 #: ``(expresion, lo que queda)``. Las seis escrituras de ``tg = sen/cos`` mas el
 #: coeficiente delante, que es como se escribe de verdad.

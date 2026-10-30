@@ -19,7 +19,7 @@ from dataclasses import dataclass
 from fractions import Fraction
 from typing import Any, Sequence
 
-from academic_core.domain.engineering.mathlab import lineal as L
+from academic_core.domain.circuits.mathlab import lineal as L
 
 
 @dataclass(frozen=True)
@@ -1223,7 +1223,7 @@ def potencia_simbolica(A: Any, trace: Any = None) -> PotenciaSimbolicaResultado:
     Oráculo dual (Evidence Before Claims):
     Verifica para n ∈ {1, 2, 3, 4, 5} que evaluar_en(n) coincide exactamente
     con la multiplicación directa iterativa potencia_matriz(A, n)."""
-    from academic_core.domain.engineering.mathlab import algebra as AL
+    from academic_core.domain.circuits.mathlab import algebra as AL
 
     if not isinstance(A, (list, tuple)) or len(A) == 0:
         raise ValueError("la matriz no puede ser vacía")

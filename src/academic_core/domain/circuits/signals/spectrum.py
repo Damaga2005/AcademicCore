@@ -14,11 +14,11 @@ import math
 from dataclasses import dataclass
 from typing import List, Optional, Tuple, Union
 
-from academic_core.domain.engineering.signals.backend import backend
-from academic_core.domain.engineering.signals.conv import F_to_f, mag_to_db
-from academic_core.domain.engineering.signals.errors import SignalsError, SignalsStatus
-from academic_core.domain.engineering.signals.model import Signal
-from academic_core.domain.engineering.signals.windows import WindowKind, get_window_samples
+from academic_core.domain.circuits.signals.backend import backend
+from academic_core.domain.circuits.signals.conv import F_to_f, mag_to_db
+from academic_core.domain.circuits.signals.errors import SignalsError, SignalsStatus
+from academic_core.domain.circuits.signals.model import Signal
+from academic_core.domain.circuits.signals.windows import WindowKind, get_window_samples
 
 
 

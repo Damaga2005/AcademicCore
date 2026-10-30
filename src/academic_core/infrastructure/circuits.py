@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import json
 
-from academic_core.domain.engineering.circuit import Circuit, EngineeringProject
+from academic_core.domain.circuits.circuit import Circuit, EngineeringProject
 from academic_core.infrastructure.repositories import IntegrityError
 
 

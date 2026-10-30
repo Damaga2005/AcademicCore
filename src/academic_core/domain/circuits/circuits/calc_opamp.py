@@ -10,11 +10,11 @@ from __future__ import annotations
 
 from fractions import Fraction
 
-from academic_core.domain.engineering.circuit import Circuit, Component
-from academic_core.domain.engineering.circuits.calculadoras import (
+from academic_core.domain.circuits.circuit import Circuit, Component
+from academic_core.domain.circuits.circuits.calculadoras import (
     CALC, Calculadora, _base, _mag, _res, registra,
 )
-from academic_core.domain.engineering.circuits.contrato import (
+from academic_core.domain.circuits.circuits.contrato import (
     EntradaInvalida, Traza,
 )
 
@@ -33,7 +33,7 @@ def _r(nombre: str, texto: str) -> Fraction:
 def calc_opamp(tipo: str, resistencias: dict[str, str], entradas: dict,
                v_txt: str = "Vin"):
     """Montajes con Rs en dict y Vin/V1/V2 en dict de textos."""
-    from academic_core.domain.engineering.units import parse_unit
+    from academic_core.domain.circuits.units import parse_unit
     calc = CALC["CI-CALC-opamp"]
     t = Traza()
     f = tipo.strip().lower()
@@ -105,8 +105,8 @@ def calc_opamp(tipo: str, resistencias: dict[str, str], entradas: dict,
 
 def _opamp_por_mna(tipo: str, R: dict, entradas: dict):
     """Monta el circuito con O ideal y compara Vout exacta."""
-    from academic_core.domain.engineering.circuits.solver import resolver_dc
-    from academic_core.domain.engineering.units import Quantity, parse_unit
+    from academic_core.domain.circuits.circuits.solver import resolver_dc
+    from academic_core.domain.circuits.units import Quantity, parse_unit
     from decimal import Decimal as D
     c = Circuit("opamp-mna")
 

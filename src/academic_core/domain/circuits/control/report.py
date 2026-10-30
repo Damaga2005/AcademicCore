@@ -17,11 +17,11 @@ from decimal import Decimal
 from fractions import Fraction
 from typing import Mapping
 
-from academic_core.domain.engineering.control.errors import (
+from academic_core.domain.circuits.control.errors import (
     ControlError,
     ControlStatus,
 )
-from academic_core.domain.engineering.math import DecimalComplex
+from academic_core.domain.circuits.math import DecimalComplex
 
 SCHEMA = "f8p1-control/1"
 DOCUMENT_TAG = "f8p1-control/1"

@@ -89,7 +89,7 @@ def test_model_parameters_survive_storage(core):
 
 
 def test_storage_keeps_the_plain_netlist_format(core):
-    from academic_core.domain.engineering.circuit import Circuit
+    from academic_core.domain.circuits.circuit import Circuit
     plain = core.simulation.demo_divider()
     assert plain.to_storage() == plain.to_netlist()  # no model data: byte-for-byte the old form
     assert Circuit.from_storage(plain.to_netlist(), "divider").to_netlist() == plain.to_netlist()

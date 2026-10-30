@@ -13,13 +13,13 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Any
 
-from academic_core.domain.engineering.mathlab.contract import Graph
-from academic_core.domain.engineering.mathlab.trace import (
+from academic_core.domain.circuits.mathlab.contract import Graph
+from academic_core.domain.circuits.mathlab.trace import (
     PASO,
     LEVELS,
     Trace,
 )
-from academic_core.domain.engineering.mathlab.verify import (
+from academic_core.domain.circuits.mathlab.verify import (
     DISCREPANT,
     NUMERIC_ONLY,
     VERIFIED,

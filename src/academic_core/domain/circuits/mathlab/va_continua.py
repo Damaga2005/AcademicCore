@@ -28,9 +28,9 @@ import math
 from dataclasses import dataclass
 from fractions import Fraction
 
-from academic_core.domain.engineering.mathlab import mvexpr as mx
-from academic_core.domain.engineering.mathlab import probabilidad as P
-from academic_core.domain.engineering.mathlab.trace import Trace
+from academic_core.domain.circuits.mathlab import mvexpr as mx
+from academic_core.domain.circuits.mathlab import probabilidad as P
+from academic_core.domain.circuits.mathlab.trace import Trace
 from academic_core.errors import UnsupportedError, ValidationError
 
 
@@ -81,7 +81,7 @@ def _txt_ext(v: Fraction | None, signo: int) -> str:
 def combina_exp(e: mx.Expr) -> mx.Expr:
     """``exp(a)·exp(b)·c`` → ``c·exp(a + b)`` con el exponente en forma normal; el
     integrador de ML-2 no junta exponenciales, y una convolución las multiplica."""
-    from academic_core.domain.engineering.mathlab import poly as PO
+    from academic_core.domain.circuits.mathlab import poly as PO
 
     factores: list[mx.Expr] = []
     exponentes: list[mx.Expr] = []
@@ -164,7 +164,7 @@ def _exp_ln(e: mx.Expr) -> mx.Expr:
 
 def _coef_ln(a: mx.Expr):
     """``a = c·ln(u)`` con c constante → ``(c, u)``; si no, ``(None, None)``."""
-    from academic_core.domain.engineering.mathlab import poly as PO
+    from academic_core.domain.circuits.mathlab import poly as PO
 
     lns = [n for n in _nodos(a) if isinstance(n, mx.Call) and n.name == "ln"]
     for n in lns:
@@ -210,7 +210,7 @@ def _reemplaza(e: mx.Expr, viejo: mx.Expr, nuevo: mx.Expr) -> mx.Expr:
 
 
 def _arg_normal(a: mx.Expr) -> mx.Expr:
-    from academic_core.domain.engineering.mathlab import poly as PO
+    from academic_core.domain.circuits.mathlab import poly as PO
 
     try:
         return PO.to_expr(PO.as_poly(a))
@@ -362,7 +362,7 @@ def normaliza(e: mx.Expr) -> mx.Expr:
 def simplifica(e: mx.Expr) -> mx.Expr:
     e = _exp_ln(e)
     try:
-        from academic_core.domain.engineering.mathlab import calculators as K
+        from academic_core.domain.circuits.mathlab import calculators as K
 
         e = K.pliega_constante(e)
     except Exception:  # noqa: BLE001
@@ -372,7 +372,7 @@ def simplifica(e: mx.Expr) -> mx.Expr:
         e = n
     r = P.simplifica(e)
     try:
-        from academic_core.domain.engineering.mathlab import poly as PO
+        from academic_core.domain.circuits.mathlab import poly as PO
 
         n = PO.to_expr(PO.as_poly(r))
         if len(mx.text(n)) <= len(mx.text(r)):
@@ -390,7 +390,7 @@ def simplifica(e: mx.Expr) -> mx.Expr:
 def integra(f: mx.Expr, var: str, a, b) -> mx.Expr:
     """``∫ₐᵇ f`` exacto (extremos racionales, ±oo o expresiones en otra variable).
     Lanza ``UnsupportedError`` si el motor no da forma exacta."""
-    from academic_core.domain.engineering.mathlab import contract as C
+    from academic_core.domain.circuits.mathlab import contract as C
 
     f = combina_exp(f)
     if mx.exact_value(f) == 0:
@@ -812,7 +812,7 @@ class Transformada:
 
 
 def transforma(d: Densidad, g: mx.Expr, trace: Trace, semilla: int = 20261007) -> Transformada:
-    from academic_core.domain.engineering.mathlab import derive_mv as D
+    from academic_core.domain.circuits.mathlab import derive_mv as D
 
     var = d.var
     dg = D.differentiate(g, var)
@@ -915,7 +915,7 @@ def transforma(d: Densidad, g: mx.Expr, trace: Trace, semilla: int = 20261007) -
 
 def _limite_g(g: mx.Expr, var: str, x: float, lado: str) -> float:
     """g en un extremo de un tramo monótono, por límite exacto (±∞ incluidos)."""
-    from academic_core.domain.engineering.mathlab import limite as LM
+    from academic_core.domain.circuits.mathlab import limite as LM
 
     if abs(x) >= 1e6:
         punto = "oo" if x > 0 else "-oo"
@@ -1257,7 +1257,7 @@ def estadisticos_orden_2d(e: dict, trace: Trace | None = None, semilla: int = 20
     - E[M] = L/3, Var(M) = L²/18
     - P(M ≥ d) = (1 - d/L)² para 0 ≤ d ≤ L
     """
-    from academic_core.domain.engineering.mathlab.eventos import Generador
+    from academic_core.domain.circuits.mathlab.eventos import Generador
 
     trace = trace if trace is not None else Trace()
     dist = str(e.get("dist", "uniforme")).lower()
@@ -1343,7 +1343,7 @@ def regresion_continua_mmse(e: dict, trace: Trace | None = None, semilla: int = 
     - ECM(MMSE) = ECM(LMMSE) = Var(Y|X) = 1/λ_S²
     - Principio de ortogonalidad no lineal: E[(Y - m(X))·X] = 0
     """
-    from academic_core.domain.engineering.mathlab.eventos import Generador
+    from academic_core.domain.circuits.mathlab.eventos import Generador
 
     trace = trace if trace is not None else Trace()
     lam_x = float(P._positivo(e.get("lambda_x", e.get("lambda", 1)), "λ_X"))

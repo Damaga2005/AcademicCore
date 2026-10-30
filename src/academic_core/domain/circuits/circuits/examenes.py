@@ -14,9 +14,9 @@ from dataclasses import dataclass, field
 from decimal import Decimal
 from fractions import Fraction
 
-from academic_core.domain.engineering.circuit import Circuit, Component
-from academic_core.domain.engineering.circuits.contrato import EntradaInvalida
-from academic_core.domain.engineering.units import parse_quantity
+from academic_core.domain.circuits.circuit import Circuit, Component
+from academic_core.domain.circuits.circuits.contrato import EntradaInvalida
+from academic_core.domain.circuits.units import parse_quantity
 
 
 @dataclass(frozen=True)
@@ -50,8 +50,8 @@ def ejecuta(caso: Caso):
     """Corre el caso por su motor y devuelve (valor, unidad/dim)."""
     m = caso.metodo
     if m.startswith("catalogo:"):
-        from academic_core.domain.engineering.circuits import ecuaciones as E
-        from academic_core.domain.engineering.equations import (
+        from academic_core.domain.circuits.circuits import ecuaciones as E
+        from academic_core.domain.circuits.equations import (
             evaluate, parse_equation,
         )
         e = E.busca(m.split(":", 1)[1])
@@ -59,14 +59,14 @@ def ejecuta(caso: Caso):
                      {k: _q(x) for k, x in caso.datos.items()})
         return v.to_base(), v.dim_name
     if m == "ecuacion":
-        from academic_core.domain.engineering.equations import (
+        from academic_core.domain.circuits.equations import (
             evaluate, parse_equation,
         )
         v = evaluate(parse_equation(caso.datos["expresion"]),
                      {k: _q(x) for k, x in caso.datos["entradas"].items()})
         return v.to_base(), v.dim_name
     if m == "dc":
-        from academic_core.domain.engineering.circuits.solver import (
+        from academic_core.domain.circuits.circuits.solver import (
             resolver_dc,
         )
         inf = resolver_dc(_circuito(caso.datos["circuito"]),
@@ -86,10 +86,10 @@ def ejecuta(caso: Caso):
             return inf.solucion.corrientes[q[1:]], "current"
         raise EntradaInvalida(f"pide {q!r} del caso {caso.id}")
     if m == "transitorio_t":
-        from academic_core.domain.engineering.circuits.transitorio import (
+        from academic_core.domain.circuits.circuits.transitorio import (
             EstadoInicial, Tramo, solve_transitorio,
         )
-        from academic_core.domain.engineering.circuits.pasos import Traza
+        from academic_core.domain.circuits.circuits.pasos import Traza
         tramos = [Tramo(_circuito(t["circuito"]), Fraction(t["t_ini"]),
                         Fraction(t["t_fin"]) if t["t_fin"] is not None
                         else None) for t in caso.datos["tramos"]]
@@ -99,10 +99,10 @@ def ejecuta(caso: Caso):
         dims = {"V": "voltage", "A": "current"}
         return sol.evalua(Fraction(caso.datos["t"])), dims[sol.unidad_x]
     if m == "fasorial":
-        from academic_core.domain.engineering.circuits.fasores import (
+        from academic_core.domain.circuits.circuits.fasores import (
             solve_fasorial,
         )
-        from academic_core.domain.engineering.circuits.pasos import Traza
+        from academic_core.domain.circuits.circuits.pasos import Traza
         inf = solve_fasorial(_circuito(caso.datos["circuito"]),
                              caso.datos["f"], "pico", Traza())
         mag, fase = inf.tensiones[caso.datos["nudo"]]
@@ -110,10 +110,10 @@ def ejecuta(caso: Caso):
             return mag, "voltage"
         return fase, "dimensionless"
     if m == "sintesis":
-        from academic_core.domain.engineering.circuits.sintesis import (
+        from academic_core.domain.circuits.circuits.sintesis import (
             sintesis_inversa,
         )
-        from academic_core.domain.engineering.circuits.pasos import Traza
+        from academic_core.domain.circuits.circuits.pasos import Traza
         h = sintesis_inversa(
             [(Fraction(a), b) for a, b in caso.datos["esquinas"]],
             Fraction(caso.datos["w_ref"]), Decimal(caso.datos["mag_ref"]),
@@ -121,10 +121,10 @@ def ejecuta(caso: Caso):
         return h.forma.k, "dimensionless"
     if m == "smith_gamma":
         from decimal import Decimal as D
-        from academic_core.domain.engineering.math.decimal_complex import (
+        from academic_core.domain.circuits.math.decimal_complex import (
             DecimalComplex,
         )
-        from academic_core.domain.engineering.rf.smith import z_to_gamma_full
+        from academic_core.domain.circuits.rf.smith import z_to_gamma_full
         zl = DecimalComplex(D(caso.datos["zl"][0]), D(caso.datos["zl"][1]))
         z0 = DecimalComplex(D(caso.datos["z0"]), D(0))
         g = z_to_gamma_full(zl, z0)
@@ -133,10 +133,10 @@ def ejecuta(caso: Caso):
         return g.im, "dimensionless"
     if m == "lc_match":
         from decimal import Decimal as D
-        from academic_core.domain.engineering.math.decimal_complex import (
+        from academic_core.domain.circuits.math.decimal_complex import (
             DecimalComplex,
         )
-        from academic_core.domain.engineering.rf.matching import lc_match
+        from academic_core.domain.circuits.rf.matching import lc_match
         zl = DecimalComplex(D(caso.datos["zl"][0]), D(caso.datos["zl"][1]))
         soluciones = lc_match(zl, D(caso.datos["z0"]))
         if not soluciones:
@@ -151,8 +151,8 @@ def ejecuta(caso: Caso):
         return primera.series_reactance, "resistance"
     if m == "routh":
         from decimal import Decimal as D
-        from academic_core.domain.engineering.control.poly import Polynomial
-        from academic_core.domain.engineering.control.stability import (
+        from academic_core.domain.circuits.control.poly import Polynomial
+        from academic_core.domain.circuits.control.stability import (
             routh_of_poly,
         )
         r = routh_of_poly(Polynomial(tuple(D(c) for c in caso.datos["den"])))

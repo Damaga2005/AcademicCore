@@ -14,23 +14,23 @@ from fractions import Fraction
 
 import pytest
 
-from academic_core.domain.engineering.circuit import Circuit, Component
-from academic_core.domain.engineering.circuits import (
+from academic_core.domain.circuits.circuit import Circuit, Component
+from academic_core.domain.circuits.circuits import (
     metodo_mallas, metodo_millman, metodo_mna, metodo_nodal,
     metodo_reduccion, metodo_superposicion, metodo_thevenin,
 )
-from academic_core.domain.engineering.circuits import solver as S
-from academic_core.domain.engineering.circuits.contrato import EntradaInvalida
-from academic_core.domain.engineering.circuits.invariantes import (
+from academic_core.domain.circuits.circuits import solver as S
+from academic_core.domain.circuits.circuits.contrato import EntradaInvalida
+from academic_core.domain.circuits.circuits.invariantes import (
     InvarianteRota,
 )
-from academic_core.domain.engineering.circuits.pasos import Traza
-from academic_core.domain.engineering.circuits.perfil import clasifica
-from academic_core.domain.engineering.circuits.selector import elige
-from academic_core.domain.engineering.mna.errors import (
+from academic_core.domain.circuits.circuits.pasos import Traza
+from academic_core.domain.circuits.circuits.perfil import clasifica
+from academic_core.domain.circuits.circuits.selector import elige
+from academic_core.domain.circuits.mna.errors import (
     MissingReferenceError, UnsupportedElementError,
 )
-from academic_core.domain.engineering.units import parse_quantity as q
+from academic_core.domain.circuits.units import parse_quantity as q
 
 
 def comp(ref, tipo, valor, pines):

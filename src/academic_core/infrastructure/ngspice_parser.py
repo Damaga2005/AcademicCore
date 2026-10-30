@@ -13,7 +13,7 @@ import re
 from decimal import Decimal
 from typing import TYPE_CHECKING
 
-from academic_core.domain.engineering.simulation import (
+from academic_core.domain.circuits.simulation import (
     ComplexSignal,
     NoiseAnalysis,
     NoiseResult,

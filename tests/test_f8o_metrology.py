@@ -13,11 +13,11 @@ from pathlib import Path
 
 import pytest
 
-from academic_core.domain.engineering import metrology as M
-from academic_core.domain.engineering.circuit import Circuit, Component
-from academic_core.domain.engineering.lab.model import Waveform
-from academic_core.domain.engineering.metrology.errors import MetrologyError, MetrologyStatus
-from academic_core.domain.engineering.mna.analysis import (
+from academic_core.domain.circuits import metrology as M
+from academic_core.domain.circuits.circuit import Circuit, Component
+from academic_core.domain.circuits.lab.model import Waveform
+from academic_core.domain.circuits.metrology.errors import MetrologyError, MetrologyStatus
+from academic_core.domain.circuits.mna.analysis import (
     MCConfig,
     ObservableSpec,
     ParamAddress,
@@ -26,7 +26,7 @@ from academic_core.domain.engineering.mna.analysis import (
     solve_point,
     substitute,
 )
-from academic_core.domain.engineering.units import (
+from academic_core.domain.circuits.units import (
     DIMENSIONLESS,
     VOLTAGE,
     Quantity,
@@ -34,7 +34,7 @@ from academic_core.domain.engineering.units import (
     parse_quantity as Q,
 )
 
-METROLOGY_DIR = Path(__file__).resolve().parent.parent / "src" / "academic_core" / "domain" / "engineering" / "metrology"
+METROLOGY_DIR = Path(__file__).resolve().parent.parent / "src" / "academic_core" / "domain" / "circuits" / "metrology"
 
 
 def _rel(actual: Decimal, ref: Decimal, eps: Decimal = Decimal("1e-30")) -> Decimal:
@@ -60,7 +60,7 @@ def _sum_budget():
 
 
 def _fd_circuit_derivative(circuit: Circuit, addr: ParamAddress, spec: ObservableSpec) -> Decimal:
-    from academic_core.domain.engineering.mna.analysis import resolve_param
+    from academic_core.domain.circuits.mna.analysis import resolve_param
 
     nominal = resolve_param(circuit, addr).nominal
     h = abs(nominal) * Decimal("1e-6")
@@ -463,7 +463,7 @@ def test_o060_no_second_engine():
     text = "\n".join(p.read_text(encoding="utf-8") for p in _metrology_sources())
     for marker in ("def evaluate_gum", "def jacobi_eigenvalues", "def student_t_quantile",
                    "def run_monte_carlo_native", "def solve_dc_sensitivity", "class NewtonSystem",
-                   "from academic_core.domain.engineering import simulation",
+                   "from academic_core.domain.circuits import simulation",
                    "import simulation", "import math", "from math", "math.sqrt", "math.log(",
                    "math.exp(", "math.sin", "math.cos", "import statistics", "statistics.",
                    "numpy", "scipy",
@@ -541,7 +541,7 @@ def test_o036_bjt_fd():
 
 
 def test_o037_mos_fd():
-    from academic_core.domain.engineering.mna.analysis import KP_DIM, LAMBDA_DIM
+    from academic_core.domain.circuits.mna.analysis import KP_DIM, LAMBDA_DIM
 
     c = Circuit("mos")
     c.add(Component("V3", "V", Q("5 V"), {"+": "vdd", "-": "0"}))
@@ -557,7 +557,7 @@ def test_o037_mos_fd():
 
 
 def test_o038_ac_magnitude_chain():
-    from academic_core.domain.engineering.ac.small_signal import solve_small_signal_ac
+    from academic_core.domain.circuits.ac.small_signal import solve_small_signal_ac
 
     c = Circuit("rcac")
     c.add(Component("V1", "V", Q("1 V"), {"+": "in", "-": "0"}, {"ac_mag": Q("1 V")}))
@@ -753,8 +753,8 @@ def test_o053_version_mismatch():
     doc = json.loads(text)
     doc["schema"] = "f8o-metrology/2"
     doc.pop("result_digest", None)
-    from academic_core.domain.engineering.metrology.o5_traceability import chain_digest
-    from academic_core.domain.engineering.metrology.report import REPORT_TAG
+    from academic_core.domain.circuits.metrology.o5_traceability import chain_digest
+    from academic_core.domain.circuits.metrology.report import REPORT_TAG
 
     doc["result_digest"] = chain_digest(doc, tag=REPORT_TAG)
     assert M.compare(text, json.dumps(doc, sort_keys=True)) == "VERSION_MISMATCH"

@@ -1,6 +1,6 @@
 """F8-P4 digital communications layer (NEW): public surface."""
 
-from academic_core.domain.engineering.comms.bits import (
+from academic_core.domain.circuits.comms.bits import (
     MAX_BITS,
     MAX_ORDER_M,
     MAX_SYMBOLS,
@@ -14,7 +14,7 @@ from academic_core.domain.engineering.comms.bits import (
     validate_bits,
     validate_symbols,
 )
-from academic_core.domain.engineering.comms.channel import (
+from academic_core.domain.circuits.comms.channel import (
     MAX_CHANNEL_SYMBOLS,
     apply_awgn,
     apply_frequency_offset,
@@ -26,7 +26,7 @@ from academic_core.domain.engineering.comms.channel import (
     two_sided_psd,
     validate_n0,
 )
-from academic_core.domain.engineering.comms.constellation import (
+from academic_core.domain.circuits.comms.constellation import (
     MASK_MAX_M,
     MQAM_ORDERS,
     MPSK_ORDERS,
@@ -43,7 +43,7 @@ from academic_core.domain.engineering.comms.constellation import (
     ook_constellation,
     qpsk_constellation,
 )
-from academic_core.domain.engineering.comms.detection import (
+from academic_core.domain.circuits.comms.detection import (
     MapPriors,
     correlator_decide,
     energy_detect,
@@ -53,7 +53,7 @@ from academic_core.domain.engineering.comms.detection import (
     ml_decide,
     threshold_decide,
 )
-from academic_core.domain.engineering.comms.metrics import (
+from academic_core.domain.circuits.comms.metrics import (
     APPROXIMATION,
     EXACT,
     SIMULATION,
@@ -78,7 +78,7 @@ from academic_core.domain.engineering.comms.metrics import (
     to_db10,
     to_db20,
 )
-from academic_core.domain.engineering.comms.modulation import (
+from academic_core.domain.circuits.comms.modulation import (
     MAX_FSK_M,
     MAX_SAMPLES,
     MAX_SPS,
@@ -100,7 +100,7 @@ from academic_core.domain.engineering.comms.modulation import (
     qpsk_demodulate,
     rotate_phase,
 )
-from academic_core.domain.engineering.comms.pulse import (
+from academic_core.domain.circuits.comms.pulse import (
     MAX_LOBES,
     check_lobes,
     occupied_bandwidth,
@@ -110,7 +110,7 @@ from academic_core.domain.engineering.comms.pulse import (
     sinc_pulse,
     sinc_unit,
 )
-from academic_core.domain.engineering.comms.report import (
+from academic_core.domain.circuits.comms.report import (
     SCHEMA,
     CommsDocument,
     compare,
@@ -118,7 +118,7 @@ from academic_core.domain.engineering.comms.report import (
     loads,
     replay,
 )
-from academic_core.domain.engineering.comms.simulation import (
+from academic_core.domain.circuits.comms.simulation import (
     MAX_MC_BITS,
     MAX_UNIFORMS,
     SimReport,

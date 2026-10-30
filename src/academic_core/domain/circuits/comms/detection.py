@@ -11,11 +11,11 @@ from __future__ import annotations
 from dataclasses import dataclass
 from decimal import Decimal
 
-from academic_core.domain.engineering.comms.constellation import Constellation
-from academic_core.domain.engineering.control.errors import ControlError, ControlStatus
-from academic_core.domain.engineering.control.response import decimal_exp
-from academic_core.domain.engineering.math import DecimalComplex, make_context
-from academic_core.domain.engineering.math.logarithm import decimal_log10
+from academic_core.domain.circuits.comms.constellation import Constellation
+from academic_core.domain.circuits.control.errors import ControlError, ControlStatus
+from academic_core.domain.circuits.control.response import decimal_exp
+from academic_core.domain.circuits.math import DecimalComplex, make_context
+from academic_core.domain.circuits.math.logarithm import decimal_log10
 
 
 def _fail(status: ControlStatus, message: str) -> ControlError:

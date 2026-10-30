@@ -30,9 +30,9 @@ from __future__ import annotations
 from dataclasses import dataclass
 from decimal import Decimal
 
-from academic_core.domain.engineering.circuit import Circuit
-from academic_core.domain.engineering.math.decimal_complex import DecimalComplex
-from academic_core.domain.engineering.math.trig import decimal_atan2, decimal_pi
+from academic_core.domain.circuits.circuit import Circuit
+from academic_core.domain.circuits.math.decimal_complex import DecimalComplex
+from academic_core.domain.circuits.math.trig import decimal_atan2, decimal_pi
 
 from . import _mnaut as m
 from .contrato import EntradaInvalida, con_precision
@@ -468,7 +468,7 @@ def carga_capacitiva(opamp="741", r1="1000", rf="0", *, cl="1e-9", f2=None) -> C
         m.add(c, "R", "rf", rf_ef, {"1": "n", "2": "o"})
         m.add(c, "C", "cl", CL, {"1": "o", "2": "0"})
         _macromodelo(c, a0, fa, F2, "t", "0", "o", ro=ro)
-        from academic_core.domain.engineering.ac import solve_ac
+        from academic_core.domain.circuits.ac import solve_ac
         t_mna = solve_ac(c, m.q(f_c, "Hz")).voltage_of("n")
         pm_mna = 180 + _fase_grados(DecimalComplex(t_mna.re, t_mna.im))
         verificacion = (

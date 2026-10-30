@@ -13,13 +13,13 @@ from __future__ import annotations
 from decimal import Decimal
 from itertools import product
 
-from academic_core.domain.engineering.circuit import Circuit, Component
-from academic_core.domain.engineering.circuits import _mnaut as M
-from academic_core.domain.engineering.circuits.calc_dispositivos import K_B, Q_C, VT_300, _num, _q
-from academic_core.domain.engineering.circuits.calculadoras import CALC, Calculadora, _res, registra
-from academic_core.domain.engineering.circuits.contrato import EntradaInvalida, Traza, con_precision
-from academic_core.domain.engineering.circuits.etapas import _cerca
-from academic_core.domain.engineering.math.trig import decimal_sqrt, make_context
+from academic_core.domain.circuits.circuit import Circuit, Component
+from academic_core.domain.circuits.circuits import _mnaut as M
+from academic_core.domain.circuits.circuits.calc_dispositivos import K_B, Q_C, VT_300, _num, _q
+from academic_core.domain.circuits.circuits.calculadoras import CALC, Calculadora, _res, registra
+from academic_core.domain.circuits.circuits.contrato import EntradaInvalida, Traza, con_precision
+from academic_core.domain.circuits.circuits.etapas import _cerca
+from academic_core.domain.circuits.math.trig import decimal_sqrt, make_context
 
 D0 = Decimal(0)
 
@@ -221,7 +221,7 @@ def _is_t(Is0, T0, T, Eg=Decimal("1.12")):
 def calc_log_antilog(modo: str, r: str, is_: str, vi: str | None = None, vx: str | None = None, vy: str | None = None,
                      vref: str = "1 V", n: str = "1", t: str = "300", dt: str = "0"):
     """Salida exacta y aproximada, y deriva térmica de los montajes logarítmicos."""
-    from academic_core.domain.engineering.mna.diode import DiodeParams, shockley_current
+    from academic_core.domain.circuits.mna.diode import DiodeParams, shockley_current
     calc = CALC["CI-CALC-log-antilog"]
     md = modo.strip().lower()
     if md not in ("log", "antilog", "multiplicador"):

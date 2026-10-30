@@ -17,17 +17,17 @@ from __future__ import annotations
 from decimal import Decimal
 from fractions import Fraction
 
-from academic_core.domain.engineering.circuit import Circuit, Component
-from academic_core.domain.engineering.circuits.calc_dispositivos import _num, _q
-from academic_core.domain.engineering.circuits.calculadoras import (
+from academic_core.domain.circuits.circuit import Circuit, Component
+from academic_core.domain.circuits.circuits.calc_dispositivos import _num, _q
+from academic_core.domain.circuits.circuits.calculadoras import (
     CALC, Calculadora, _res, registra,
 )
-from academic_core.domain.engineering.circuits.contrato import (
+from academic_core.domain.circuits.circuits.contrato import (
     EntradaInvalida, Traza, con_precision,
 )
-from academic_core.domain.engineering.circuits.tramos import ModeloDiodo, solve_piecewise
-from academic_core.domain.engineering.math.trig import decimal_pi, decimal_sin
-from academic_core.domain.engineering.units import Quantity, parse_unit
+from academic_core.domain.circuits.circuits.tramos import ModeloDiodo, solve_piecewise
+from academic_core.domain.circuits.math.trig import decimal_pi, decimal_sin
+from academic_core.domain.circuits.units import Quantity, parse_unit
 
 _TIPOS = ("positivo", "negativo", "doble")
 
@@ -87,7 +87,7 @@ def _transferencia(vin: Decimal, lp, ln, r: Decimal, rd: Decimal) -> Decimal:
 
 def _fraccion(a: Decimal) -> Decimal:
     """Fracción de periodo con ``sin φ > a`` (a = umbral/Vp)."""
-    from academic_core.domain.engineering.math.trig import decimal_atan2, decimal_sqrt
+    from academic_core.domain.circuits.math.trig import decimal_atan2, decimal_sqrt
     if a >= 1:
         return Decimal(0)
     if a <= -1:

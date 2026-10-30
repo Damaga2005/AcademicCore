@@ -1279,7 +1279,7 @@ MUESTRAS: dict[str, dict[str, Any]] = {
 
 def audita_laboratorio_fisica() -> dict[str, Any]:
     """Ejecuta todas las operaciones con sus muestras canónicas y valida integridad."""
-    from academic_core.domain.engineering.physics.calculadoras import OPERACIONES, calcular
+    from academic_core.domain.circuits.physics.calculadoras import OPERACIONES, calcular
 
     total = len(OPERACIONES)
     comprobadas = 0

@@ -21,8 +21,8 @@ from __future__ import annotations
 
 from fractions import Fraction
 
-from academic_core.domain.engineering.mathlab import cuasipolinomios as Q
-from academic_core.domain.engineering.mathlab import mvexpr as mx
+from academic_core.domain.circuits.mathlab import cuasipolinomios as Q
+from academic_core.domain.circuits.mathlab import mvexpr as mx
 from academic_core.errors import UnsupportedError
 
 limpio = Q.limpio
@@ -33,7 +33,7 @@ def _no(m: str) -> UnsupportedError:
 
 
 def _bonito(e):
-    from academic_core.domain.engineering.mathlab import multiple as MI
+    from academic_core.domain.circuits.mathlab import multiple as MI
 
     try:
         r = MI._limpio(e)
@@ -85,7 +85,7 @@ def raices_cuartica(q: list[Fraction]) -> list[tuple]:
         _comprueba(q, out)
         return out
     res = [-qq * qq, 2 * p * p - 8 * r, 8 * p, Fraction(8)]
-    from academic_core.domain.engineering.mathlab import algebra as AL
+    from academic_core.domain.circuits.mathlab import algebra as AL
 
     fac = AL.factores_irreducibles(res)
     m = None
@@ -168,7 +168,7 @@ def raices_irreducible(q: list[Fraction]) -> list[tuple]:
 
 
 def _comprueba(q, out) -> None:
-    from academic_core.domain.engineering.mathlab import algebra as AL
+    from academic_core.domain.circuits.mathlab import algebra as AL
 
     num = AL._raices_complejas(list(q))
     vals = []
@@ -210,7 +210,7 @@ def _eval_complejo(p, a, b):
 
 def _bezout(a: list[Fraction], b: list[Fraction]):
     """(u, v) con u·a + v·b = 1 (a, b coprimos)."""
-    from academic_core.domain.engineering.mathlab import algebra as AL
+    from academic_core.domain.circuits.mathlab import algebra as AL
 
     def resta(x, y):
         n = max(len(x), len(y))
@@ -252,8 +252,8 @@ def _resto_expr(num: list, P: list[Fraction]) -> list:
 def separa(num: list, den: list[Fraction]):
     """(cubicas, num₁, P, num₂, R): num/den = num₁/P + num₂/R con P el producto de las
     cúbicas irreducibles simples de den. None si den no tiene ninguna."""
-    from academic_core.domain.engineering.mathlab import algebra as AL
-    from academic_core.domain.engineering.mathlab import laplace as LP
+    from academic_core.domain.circuits.mathlab import algebra as AL
+    from academic_core.domain.circuits.mathlab import laplace as LP
 
     den = AL._p_recorta(list(den))
     lider = den[-1]
@@ -327,7 +327,7 @@ def texto_definiciones(defs) -> str:
 
 def inversa_exacta(num: list, den: list[Fraction]) -> tuple[Q.Cuasi, list]:
     """(cuasipolinomio, parte entera) de L⁻¹{num/den} con cúbicas resueltas exactamente."""
-    from academic_core.domain.engineering.mathlab import laplace as LP
+    from academic_core.domain.circuits.mathlab import laplace as LP
 
     s = separa(num, den)
     if s is None:

@@ -25,7 +25,7 @@ from decimal import Decimal
 from fractions import Fraction
 from typing import Mapping, Sequence
 
-from academic_core.domain.engineering.control.errors import ControlError, ControlStatus
+from academic_core.domain.circuits.control.errors import ControlError, ControlStatus
 
 #: Polinomio multivariado: tupla de ``(exponentes, coeficiente)`` con el
 #: coeficiente en ``Fraction`` y los exponentes en el orden de ``z``.

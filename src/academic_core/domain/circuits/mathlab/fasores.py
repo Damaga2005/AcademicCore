@@ -40,10 +40,10 @@ from __future__ import annotations
 from dataclasses import dataclass
 from fractions import Fraction
 
-from academic_core.domain.engineering.mathlab import complejos as K
-from academic_core.domain.engineering.mathlab import mvexpr as mx
-from academic_core.domain.engineering.mathlab import trig as T
-from academic_core.domain.engineering.mathlab import verify as V
+from academic_core.domain.circuits.mathlab import complejos as K
+from academic_core.domain.circuits.mathlab import mvexpr as mx
+from academic_core.domain.circuits.mathlab import trig as T
+from academic_core.domain.circuits.mathlab import verify as V
 from academic_core.errors import UnsupportedError
 
 #: the convention both labs declare. Stated here so a disagreement is a fact about
@@ -171,7 +171,7 @@ def _es_multiplo_de_pi(angulo: mx.Expr) -> bool:
     a phasor whose phase is a multiple of ``pi`` is one the other lab can hold
     exactly, and one whose phase is ``arctan(4/3)`` is not.
     """
-    from academic_core.domain.engineering.mathlab.trig import _coef_de_pi
+    from academic_core.domain.circuits.mathlab.trig import _coef_de_pi
 
     if angulo == mx.ZERO:
         return True
@@ -230,7 +230,7 @@ def _como_expresion(valor) -> mx.Expr:
 
 def _normaliza(e: mx.Expr) -> mx.Expr:
     """Fold the arithmetic exactly: ``3·cos(pi)`` has to become ``-3``."""
-    from academic_core.domain.engineering.mathlab import poly as P
+    from academic_core.domain.circuits.mathlab import poly as P
 
     e = T.simplify(e)
     try:
@@ -319,7 +319,7 @@ def del_lab(fasor: Fasor):
     Only for the exact parts. A phasor whose phase is not rational cannot go, and
     the error says so instead of rounding it into a ``Decimal``.
     """
-    from academic_core.domain.engineering.math.rational import RationalComplex
+    from academic_core.domain.circuits.math.rational import RationalComplex
 
     re = mx.exact_value(fasor.rectangular.real)
     im = mx.exact_value(fasor.rectangular.imag)

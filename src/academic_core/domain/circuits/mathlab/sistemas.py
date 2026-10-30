@@ -32,9 +32,9 @@ import math
 from dataclasses import dataclass
 from fractions import Fraction
 
-from academic_core.domain.engineering.mathlab import mvexpr as mx
-from academic_core.domain.engineering.mathlab import poly as P
-from academic_core.domain.engineering.mathlab.trace import Trace
+from academic_core.domain.circuits.mathlab import mvexpr as mx
+from academic_core.domain.circuits.mathlab import poly as P
+from academic_core.domain.circuits.mathlab.trace import Trace
 from academic_core.errors import UnsupportedError, ValidationError
 
 MAX_INCOGNITAS = 5
@@ -266,7 +266,7 @@ def raices_exactas(coefs: list[Fraction]) -> list[Valor]:
     """Raíces reales (sin repetir) de un polinomio de ℚ[x]; las de un factor
     cuadrático escondido salen exactas también (se halla por pares y se
     comprueba con división exacta)."""
-    from academic_core.domain.engineering.mathlab import raices as RZ
+    from academic_core.domain.circuits.mathlab import raices as RZ
 
     r = RZ.raices_polinomio(coefs)
     vals = [Valor(z.valor, z.x, z.exacta) for z in r.raices]
@@ -294,7 +294,7 @@ def factores(coefs: list[Fraction]) -> list[tuple[list[Fraction], list[Valor]]]:
     """Agrupa las raíces reales de p ∈ ℚ[x] por factor racional: (x − r) para cada
     racional, el cuadrático de cada par en ℚ(√r) y, para las numéricas, el resto de p.
     Cada factor tiene coeficientes racionales (sirve para plantear m(f) = 0)."""
-    from academic_core.domain.engineering.mathlab import raices as RZ
+    from academic_core.domain.circuits.mathlab import raices as RZ
 
     p = RZ._recorta([Fraction(c) for c in coefs])
     vals = raices_exactas(p)
@@ -376,8 +376,8 @@ def resolver(ecuaciones: list[mx.Expr], incognitas: list[str],
         polis.append(p)
     if not polis:
         raise _no("todas las ecuaciones son 0 = 0: las soluciones no están aisladas")
-    from academic_core.domain.engineering.mathlab import raices as RZ
-    from academic_core.domain.engineering.mathlab import multiple as MI
+    from academic_core.domain.circuits.mathlab import raices as RZ
+    from academic_core.domain.circuits.mathlab import multiple as MI
 
     candidatas: dict[str, list[Valor]] = {}
     n = len(incognitas)
@@ -403,7 +403,7 @@ def resolver(ecuaciones: list[mx.Expr], incognitas: list[str],
         uni = polinomio_minimo(G, k, n)
         sin_rep = RZ._divmod(uni, RZ._mcd(uni, RZ._deriv(uni)))[0] if len(uni) > 2 else uni
         candidatas[v] = raices_exactas(sin_rep)
-        from academic_core.domain.engineering.mathlab import poly as Pm
+        from academic_core.domain.circuits.mathlab import poly as Pm
 
         poli_v = MI._bonito(Pm.to_expr({((v, k),) if k else (): c for k, c in enumerate(sin_rep) if c}))
         trace.regla("sistema.eliminacion",
@@ -432,7 +432,7 @@ def resolver(ecuaciones: list[mx.Expr], incognitas: list[str],
 
 def _comprueba_exacta(polis: list[P.Polynomial], s: dict[str, Valor]) -> None:
     """Las coordenadas racionales se sustituyen en ℚ; con √ se comprueba en ℚ(√r)."""
-    from academic_core.domain.engineering.mathlab import verify as V
+    from academic_core.domain.circuits.mathlab import verify as V
 
     if not all(z.exacto for z in s.values()):
         return

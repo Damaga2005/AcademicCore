@@ -3,16 +3,16 @@
 
 Módulos de física clásica, ondas, oscilaciones y metrología.
 Contrato unificado:
-    from academic_core.domain.engineering.physics import calcular, PeticionFisica, ResultadoFisica
+    from academic_core.domain.circuits.physics import calcular, PeticionFisica, ResultadoFisica
 """
 
-from academic_core.domain.engineering.physics.calculadoras import OPERACIONES, calcular
-from academic_core.domain.engineering.physics.contrato import (
+from academic_core.domain.circuits.physics.calculadoras import OPERACIONES, calcular
+from academic_core.domain.circuits.physics.contrato import (
     CONTRACT_VERSION,
     PeticionFisica,
     ResultadoFisica,
 )
-from academic_core.domain.engineering.physics.muestras import audita_laboratorio_fisica
+from academic_core.domain.circuits.physics.muestras import audita_laboratorio_fisica
 
 __all__ = [
     "calcular",

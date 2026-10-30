@@ -79,17 +79,17 @@ import math
 from dataclasses import dataclass
 from decimal import Decimal
 
-from academic_core.domain.engineering.circuit import Circuit, Component
-from academic_core.domain.engineering.control.poly import (
+from academic_core.domain.circuits.circuit import Circuit, Component
+from academic_core.domain.circuits.control.poly import (
     durand_kerner_roots,
     make_polynomial,
 )
-from academic_core.domain.engineering.math.trig import (
+from academic_core.domain.circuits.math.trig import (
     decimal_cos,
     decimal_pi,
     decimal_sin,
 )
-from academic_core.domain.engineering.units import Quantity, parse_unit
+from academic_core.domain.circuits.units import Quantity, parse_unit
 
 from .contrato import EntradaInvalida, con_precision
 from .filtros_mna_s import MnaS
@@ -193,7 +193,7 @@ def punto_q(vcc, r, i_polarizacion, r_base, *, beta, is_="1e-15",
     abierto en continua) y la `L` del tanque aislada por un condensador de
     bloqueo (abierta en continua). No se supone región.
     """
-    from academic_core.domain.engineering.mna.nonlinear import (
+    from academic_core.domain.circuits.mna.nonlinear import (
         NonlinearStatus, solve_nonlinear_dc,
     )
     with con_precision():
@@ -219,7 +219,7 @@ def punto_q(vcc, r, i_polarizacion, r_base, *, beta, is_="1e-15",
         # desde cero tiene el jacobiano singular (la unión cortada no
         # conduce): se parte de la estimación de activa, y el Newton de
         # producción decide (no se supone región en el resultado).
-        from academic_core.domain.engineering.mna.problem import (
+        from academic_core.domain.circuits.mna.problem import (
             build_mna_problem, unknown_labels,
         )
         etiquetas = unknown_labels(build_mna_problem(c, allow_bjts=True))
@@ -422,7 +422,7 @@ def arranque_real(osc: Oscilador, r, transistor: Transistor | None, *,
             h = _UNO / (f_c * Decimal(por_ciclo))
             # La trapezoidal mapea ω en (2/h)·atan(ω·h/2): la frecuencia
             # discreta esperada, no la continua.
-            from academic_core.domain.engineering.math.trig import decimal_atan
+            from academic_core.domain.circuits.math.trig import decimal_atan
             f_tr_esperada = _DOS / h * decimal_atan(w_c * h / _DOS) / (
                 _DOS * decimal_pi())
             verificacion.append((
@@ -594,7 +594,7 @@ def amplitud_estabilizada(osc: Oscilador, r, i_polarizacion, *, beta=None,
         v_col = None
         if osc.tipo == "colpitts":
             # KCL en la base: Y_b0·vb + Y_bc·(vb − vc) = 0 en s = jω.
-            from academic_core.domain.engineering.math.decimal_complex import (
+            from academic_core.domain.circuits.math.decimal_complex import (
                 DecimalComplex,
             )
             v = _valores(osc)
@@ -612,7 +612,7 @@ def amplitud_estabilizada(osc: Oscilador, r, i_polarizacion, *, beta=None,
         # 0, con los parásitos) dan en la base v_n = Z_bc(jnω)·I_n. La
         # distorsión de la base frente a V1 tiene que ser pequeña; si no, la
         # función descriptiva no vale (falla cerrado).
-        from academic_core.domain.engineering.math.decimal_complex import (
+        from academic_core.domain.circuits.math.decimal_complex import (
             DecimalComplex as _DC,
         )
         red = MnaS(_constructor(osc, rd, transistor_para(g))(_CERO))
@@ -683,7 +683,7 @@ def _x_de_g(objetivo: Decimal) -> Decimal:
 def _amplitud_estabilizada_rbb(osc, r, i_polarizacion, *, beta, r_base, ro, cpi, cmu,
                                temperatura, vce, r_bb) -> Amplitud:
     """`amplitud_estabilizada` con resistencia de base (gate CI9-53)."""
-    from academic_core.domain.engineering.math.decimal_complex import DecimalComplex as DC
+    from academic_core.domain.circuits.math.decimal_complex import DecimalComplex as DC
     with con_precision():
         rd = _positivo(r, "R")
         ie = _positivo(i_polarizacion, "I")
@@ -994,7 +994,7 @@ def estabilidad_amplitud(osc: Oscilador, r, i_polarizacion, ce, *, cb=None,
         portadoras: dict = {}
         ce_en_portadora = modelo == "balance" and not _portadora_simple
         if modelo == "balance":
-            from academic_core.domain.engineering.math.decimal_complex import DecimalComplex as DC
+            from academic_core.domain.circuits.math.decimal_complex import DecimalComplex as DC
 
             def coeficientes(c_e: Decimal) -> dict:
                 """Piezas del promediado con la portadora del balance: CB y el
@@ -1371,7 +1371,7 @@ def crecimiento_pierce(osc: Oscilador, pierce: tuple, rs, *, factor="2",
                        ciclos: int = 150, por_ciclo: int = 200,
                        descarte: int = 30) -> Crecimiento:
     """Tasa de crecimiento del Pierce: transitorio F8-L frente al polo."""
-    from academic_core.domain.engineering.mna.transient import (
+    from academic_core.domain.circuits.mna.transient import (
         TransientConfig, TransientStatus, solve_transient,
     )
     if not isinstance(osc, Oscilador) or osc.tipo != "cristal":
@@ -1391,7 +1391,7 @@ def crecimiento_pierce(osc: Oscilador, pierce: tuple, rs, *, factor="2",
         a, b = p.re * h / _DOS, p.im * h / _DOS
         modulo2 = ((_UNO + a) ** 2 + b ** 2) / ((_UNO - a) ** 2 + b ** 2)
         sigma_tr = modulo2.ln() / (_DOS * h)
-        from academic_core.domain.engineering.math.trig import decimal_atan2
+        from academic_core.domain.circuits.math.trig import decimal_atan2
         f_tr = (decimal_atan2(b, _UNO + a) + decimal_atan2(b, _UNO - a)) / (
             h * _DOS * decimal_pi())
         circ = _circuito_pierce(osc, c1, c2, rr, rsd, gm)
@@ -1533,7 +1533,7 @@ class _NucleoBalance:
 
     def __init__(self, osc, rd, ie, vt, bd, rbd, tr, cbd, ced, red_, armonicos, puntos,
                  cristal=None, rbb=None):
-        from academic_core.domain.engineering.math.decimal_complex import DecimalComplex as DC
+        from academic_core.domain.circuits.math.decimal_complex import DecimalComplex as DC
         self.DC = DC
         self.osc, self.rd, self.ie, self.vt, self.bd, self.rbd, self.tr = osc, rd, ie, vt, bd, rbd, tr
         self.cbd, self.ced, self.red_ = cbd, ced, red_
@@ -2192,7 +2192,7 @@ def _estabilidad_floquet(osc, r, i_polarizacion, ce, *, cb, r_base, beta, ro, cp
     bal = estabilidad_amplitud(osc, r, i_polarizacion, ce, modelo="balance",
                                armonicos=armonicos, puntos=puntos, **kw)
     with con_precision():
-        from academic_core.domain.engineering.math.decimal_complex import DecimalComplex as DC
+        from academic_core.domain.circuits.math.decimal_complex import DecimalComplex as DC
         rd = _positivo(r, "R")
         ie = _positivo(i_polarizacion, "I")
         ced = _positivo(ce, "CE")

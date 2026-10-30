@@ -28,19 +28,19 @@ from fractions import Fraction
 
 import pytest
 
-from academic_core.domain.engineering.control import discrete as DS
-from academic_core.domain.engineering.control import discrete_analysis as DA
-from academic_core.domain.engineering.control import identification as ID
-from academic_core.domain.engineering.control import statespace as SS
-from academic_core.domain.engineering.control.errors import ControlError, ControlStatus
-from academic_core.domain.engineering.control.kalman import kalman_decomposition
-from academic_core.domain.engineering.control.pid import (
+from academic_core.domain.circuits.control import discrete as DS
+from academic_core.domain.circuits.control import discrete_analysis as DA
+from academic_core.domain.circuits.control import identification as ID
+from academic_core.domain.circuits.control import statespace as SS
+from academic_core.domain.circuits.control.errors import ControlError, ControlStatus
+from academic_core.domain.circuits.control.kalman import kalman_decomposition
+from academic_core.domain.circuits.control.pid import (
     ultimate_gain,
     ultimate_gain_routh,
 )
-from academic_core.domain.engineering.control.statespace import phase_portrait
-from academic_core.domain.engineering.control.symbolic import linearize_expresion
-from academic_core.domain.engineering.control.tf import make_tf
+from academic_core.domain.circuits.control.statespace import phase_portrait
+from academic_core.domain.circuits.control.symbolic import linearize_expresion
+from academic_core.domain.circuits.control.tf import make_tf
 
 D = Decimal
 F = Fraction
@@ -248,7 +248,7 @@ class TestOraculoKalman:
 
 class TestOraculoLinealizacionSimbolica:
     def _valor(self, texto: str) -> float:
-        from academic_core.domain.engineering.mathlab import mvexpr as mx
+        from academic_core.domain.circuits.mathlab import mvexpr as mx
         return float(mx.valor_real(mx.parse(texto), {}))
 
     def test_la_derivada_coincide_con_diferencias_finitas(self):
@@ -261,7 +261,7 @@ class TestOraculoLinealizacionSimbolica:
         assert abs(simbolica - numerica) < 1e-6
 
     def test_el_valor_coincide_con_la_evaluacion(self):
-        from academic_core.domain.engineering.mathlab import mvexpr as mx
+        from academic_core.domain.circuits.mathlab import mvexpr as mx
         res = linearize_expresion(["sen(x)"], [F(1)], [F(0)])
         esperado = float(mx.valor_real(mx.parse("sen(1)"), {}))
         assert abs(self._valor(res.values[0]) - esperado) < 1e-12
@@ -282,7 +282,7 @@ class TestOraculoIdentificacion:
         # y[k] = 1 - (1/2)^k  ->  K = 1 y  tau = 1/ln 2 (exacto), si se declara
         # el valor final (T_f).  Sin T_f, el motor lo estima con la cola y el
         # ajuste se sesga: es una limitación conocida, no un fallo.
-        from academic_core.domain.engineering.mathlab import mvexpr as mx
+        from academic_core.domain.circuits.mathlab import mvexpr as mx
         tiempos = [D(k) for k in range(13)]
         valores = [D(1) - (D(1) / 2) ** k for k in range(13)]
         ajuste = ID.first_order_fit(tiempos, valores, input_amplitude=D(1),
@@ -321,7 +321,7 @@ class TestOraculoIdentificacion:
 
 def mx_valor(expresion) -> float:
     """Valor real de una expresión del motor simbólico."""
-    from academic_core.domain.engineering.mathlab import mvexpr as mx
+    from academic_core.domain.circuits.mathlab import mvexpr as mx
     return float(mx.valor_real(expresion, {}))
 
 
@@ -333,7 +333,7 @@ class TestOraculoKuExacto:
     def test_el_ku_de_routh_coincide_con_la_bisection(self):
         # Dos caminos: el exacto (Routh, racional) y el numérico (bisección de
         # la fase).  Para 1/((s+1)(s+2)(s+3)) el valor exacto es K_u = 60.
-        from academic_core.domain.engineering.control.pid import (
+        from academic_core.domain.circuits.control.pid import (
             ultimate_gain, ultimate_gain_routh,
         )
         planta = make_tf((D(1),), (D(1), D(6), D(11), D(6)))
@@ -346,7 +346,7 @@ class TestOraculoKuExacto:
 
     def test_el_ku_exacto_es_mayor_que_el_numerico(self):
         # La bisección sobrepasa un poco el borde: el exacto es el de verdad.
-        from academic_core.domain.engineering.control.pid import (
+        from academic_core.domain.circuits.control.pid import (
             ultimate_gain, ultimate_gain_routh,
         )
         planta = make_tf((D(1),), (D(1), D(6), D(11), D(6)))
@@ -377,7 +377,7 @@ class TestOraculoLyapunov:
 
     def test_el_residuo_de_la_ecuacion_es_nulo(self):
         # A^T P + P A + Q = 0, comprobado con multiplicación propia.
-        from academic_core.domain.engineering.control.state_design import lyapunov
+        from academic_core.domain.circuits.control.state_design import lyapunov
         a = ((D(0), D(1)), (D(-2), D(-3)))
         q = ((D(1), D(0)), (D(0), D(1)))
         res = lyapunov(a, q)
@@ -393,8 +393,8 @@ class TestOraculoLyapunov:
         # El motor resuelve el sistema de Kronecker con su propio Gauss; aquí
         # se resuelve el MISMO sistema con el solucionador de mathlab
         # (Rouché–Frobenius) y se comparan las dos soluciones.
-        from academic_core.domain.engineering.control.state_design import lyapunov
-        from academic_core.domain.engineering.mathlab import lineal as L
+        from academic_core.domain.circuits.control.state_design import lyapunov
+        from academic_core.domain.circuits.mathlab import lineal as L
         a = ((D(0), D(1)), (D(-2), D(-3)))
         q = ((D(1), D(0)), (D(0), D(1)))
         filas, rhs = self._sistema_kronecker(a, q)
@@ -410,7 +410,7 @@ class TestOraculoLyapunov:
     def test_los_menores_principales_se_recalculan(self):
         # Sylvester por determinantes propios: el motor no puede tener razón
         # sobre un P con P > 0 si sus menores no cuadran.
-        from academic_core.domain.engineering.control.state_design import lyapunov
+        from academic_core.domain.circuits.control.state_design import lyapunov
         a = ((D(0), D(1)), (D(-2), D(-3)))
         res = lyapunov(a, ((D(1), D(0)), (D(0), D(1))))
         p = res.p
@@ -431,10 +431,10 @@ class TestOraculoJordan:
         # verifica A·P = P·J exactamente en Q(λ)); aquí se comprueba que los
         # bloques suman n y que el autovalor es raíz exacta del polinomio
         # característico del sistema.
-        from academic_core.domain.engineering.control.canonical import (
+        from academic_core.domain.circuits.control.canonical import (
             modal_canonical_form,
         )
-        from academic_core.domain.engineering.control.statespace import (
+        from academic_core.domain.circuits.control.statespace import (
             make_statespace,
         )
         a = ((D(0), D(1)), (D(0), D(0)))
@@ -445,7 +445,7 @@ class TestOraculoJordan:
         for valor, _tamano, _veces in res.blocks:
             assert valor == "0"
         # Y el motor de mathlab es quien verifica la identidad A·P = P·J.
-        from academic_core.domain.engineering.mathlab import algebra as ALG
+        from academic_core.domain.circuits.mathlab import algebra as ALG
         descomp = ALG.descomponer([[D(v) for v in fila] for fila in a])
         assert not descomp.diagonaliza        # con autovalor repetido no diagonaliza
         assert res.columns == tuple(descomp.columnas)
@@ -511,7 +511,7 @@ class TestOraculoKuPorOrden:
         numerico = ultimate_gain(planta)
         assert abs(float(exacto.ku) - float(numerico.ku)) < 1e-6
         assert abs(float(exacto.omega_u) - float(numerico.omega_u)) < 1e-6
-        from academic_core.domain.engineering.control.stability import routh_gain_range
+        from academic_core.domain.circuits.control.stability import routh_gain_range
         rango = routh_gain_range(planta.den.coeffs, planta.num.coeffs)
         borde = max(r[1] for r in rango.ranges if isinstance(r[1], (Fraction, Decimal)))
         assert abs(float(borde) - float(numerico.ku)) < 1e-6
@@ -784,7 +784,7 @@ class TestOraculoTranscendental:
     """
 
     def test_la_derivada_es_la_expresion_exacta(self):
-        from academic_core.domain.engineering.control.symbolic import linearize_expresion
+        from academic_core.domain.circuits.control.symbolic import linearize_expresion
         res = linearize_expresion(["sen(x)"], [F(1)], [F(0)])
         assert "cos(1)" in res.a[0][0]
         assert "sen(1)" in res.values[0]
@@ -793,7 +793,7 @@ class TestOraculoTranscendental:
 
     def test_una_expresion_mixta_racional_y_trascendental(self):
         # f(x) = (-sen(x) + x^2)/(1 + x): racional y trascendental a la vez.
-        from academic_core.domain.engineering.control.symbolic import linearize_expresion
+        from academic_core.domain.circuits.control.symbolic import linearize_expresion
         res = linearize_expresion(["(-sen(x) + x^2)/(1 + x)"], [F(1)], [F(0)])
         assert "cos(1)" in res.a[0][0]
         assert "sen(1)" in res.a[0][0]
@@ -801,7 +801,7 @@ class TestOraculoTranscendental:
         assert "1^" not in res.a[0][0]
 
     def test_el_pendulo_linealizado_en_el_origen(self):
-        from academic_core.domain.engineering.control.symbolic import linearize_expresion
+        from academic_core.domain.circuits.control.symbolic import linearize_expresion
         res = linearize_expresion(["x2", "-sen(x1)"], [F(0), F(0)], [F(0)],
                                   variables_estado=("x1", "x2"),
                                   variables_entrada=("u",))
@@ -809,7 +809,7 @@ class TestOraculoTranscendental:
         assert res.a == (("0", "1"), ("-1", "0"))
 
     def test_el_valor_racional_cuando_lo_es(self):
-        from academic_core.domain.engineering.control.symbolic import linearize_expresion
+        from academic_core.domain.circuits.control.symbolic import linearize_expresion
         res = linearize_expresion(["x^2"], [F(2)], [F(0)])
         assert res.a == (("4",),)
         assert res.numeric == ((F(4), F(0)),)
@@ -830,12 +830,12 @@ def test_los_oraculos_no_cubren_mas_entradas():
 # Oráculo: exponencial de matriz con autovalores complejos o repetidos
 # --------------------------------------------------------------------------
 
-from academic_core.domain.engineering.math import (  # noqa: E402
+from academic_core.domain.circuits.math import (  # noqa: E402
     decimal_cos,
     decimal_sin,
     make_context,
 )
-from academic_core.domain.engineering.control.response import decimal_exp  # noqa: E402
+from academic_core.domain.circuits.control.response import decimal_exp  # noqa: E402
 
 _CTX = make_context()
 # Las fórmulas cerradas de abajo se evalúan con el contexto ambiente (28 dígitos).

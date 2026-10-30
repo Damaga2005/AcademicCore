@@ -7,12 +7,12 @@ Los casos son los de examen: cada uno separa una propiedad de la siguiente
 
 import pytest
 
-from academic_core.domain.engineering.mathlab import contract as C
-from academic_core.domain.engineering.mathlab import diferenciabilidad as DF
-from academic_core.domain.engineering.mathlab import limite as LM
-from academic_core.domain.engineering.mathlab import limites_metodos as LMM
-from academic_core.domain.engineering.mathlab import mvexpr as mx
-from academic_core.domain.engineering.mathlab import verify as V
+from academic_core.domain.circuits.mathlab import contract as C
+from academic_core.domain.circuits.mathlab import diferenciabilidad as DF
+from academic_core.domain.circuits.mathlab import limite as LM
+from academic_core.domain.circuits.mathlab import limites_metodos as LMM
+from academic_core.domain.circuits.mathlab import mvexpr as mx
+from academic_core.domain.circuits.mathlab import verify as V
 from academic_core.errors import UnsupportedError, ValidationError
 
 P = mx.parse
@@ -195,7 +195,7 @@ def test_limite_acotada_por_infinitesimo(expr, valor):
 
 def test_limite_derivada_de_x2_sin_1_x_oscila():
     """La derivada tal como sale del motor (x²·cos(1/x)·(−1/x²)) también oscila."""
-    from academic_core.domain.engineering.mathlab import derive_mv as D
+    from academic_core.domain.circuits.mathlab import derive_mv as D
 
     d = D.differentiate(P("x^2*sin(1/x)"), "x")
     assert LM.limite(d, "x", "0").texto() == "no existe (oscila)"

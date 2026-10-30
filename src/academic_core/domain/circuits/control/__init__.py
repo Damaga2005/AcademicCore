@@ -1,11 +1,11 @@
 """F8-P1 SISO LTI control layer (NEW): public surface."""
 
-from academic_core.domain.engineering.control.compensators import (
+from academic_core.domain.circuits.control.compensators import (
     CompensatorDesign,
     lag_compensator,
     lead_compensator,
 )
-from academic_core.domain.engineering.control.discrete import (
+from academic_core.domain.circuits.control.discrete import (
     MatchedPoleZeroResult,
     TustinResult,
     ZohDiscretization,
@@ -15,7 +15,7 @@ from academic_core.domain.engineering.control.discrete import (
     tustin,
     zoh,
 )
-from academic_core.domain.engineering.control.discrete_analysis import (
+from academic_core.domain.circuits.control.discrete_analysis import (
     DiscreteErrorConstants,
     DiscreteSteadyStateError,
     error_constants as discrete_error_constants,
@@ -23,8 +23,8 @@ from academic_core.domain.engineering.control.discrete_analysis import (
     step_response as discrete_step_response,
     system_type as discrete_system_type,
 )
-from academic_core.domain.engineering.control.errors import ControlError, ControlStatus
-from academic_core.domain.engineering.control.identification import (
+from academic_core.domain.circuits.control.errors import ControlError, ControlStatus
+from academic_core.domain.circuits.control.identification import (
     ArxFit,
     FirstOrderFit,
     SecondOrderFit,
@@ -32,7 +32,7 @@ from academic_core.domain.engineering.control.identification import (
     first_order_fit,
     second_order_fit,
 )
-from academic_core.domain.engineering.control.locus import (
+from academic_core.domain.circuits.control.locus import (
     LocusStep,
     LocusSteps,
     angle_condition,
@@ -44,7 +44,7 @@ from academic_core.domain.engineering.control.locus import (
     locus_steps,
     magnitude_gain,
 )
-from academic_core.domain.engineering.control.margins import (
+from academic_core.domain.circuits.control.margins import (
     NicholsReport,
     NyquistReport,
     gain_crossovers,
@@ -54,7 +54,7 @@ from academic_core.domain.engineering.control.margins import (
     phase_crossover_bisection,
     phase_crossovers,
 )
-from academic_core.domain.engineering.control.canonical import (
+from academic_core.domain.circuits.control.canonical import (
     CanonicalForm,
     canonical_forms,
     controllable_canonical_form,
@@ -62,13 +62,13 @@ from academic_core.domain.engineering.control.canonical import (
     observable_canonical_form,
     rebuild,
 )
-from academic_core.domain.engineering.control.kalman import (
+from academic_core.domain.circuits.control.kalman import (
     HiddenModes,
     KalmanDecomposition,
     hidden_modes,
     kalman_decomposition,
 )
-from academic_core.domain.engineering.control.nonlinear import (
+from academic_core.domain.circuits.control.nonlinear import (
     Linearization,
     RationalEquation,
     linearize,
@@ -78,7 +78,7 @@ from academic_core.domain.engineering.control.nonlinear import (
     rational,
     static_linearization,
 )
-from academic_core.domain.engineering.control.pid import (
+from academic_core.domain.circuits.control.pid import (
     PIDController,
     PIDSimulation,
     UltimatePoint,
@@ -95,14 +95,14 @@ from academic_core.domain.engineering.control.pid import (
     ziegler_nichols,
     ziegler_nichols_reaction,
 )
-from academic_core.domain.engineering.control.poly import (
+from academic_core.domain.circuits.control.poly import (
     MAX_POLY_DEGREE,
     Polynomial,
     durand_kerner_roots,
     make_polynomial,
     validate_roots,
 )
-from academic_core.domain.engineering.control.report import (
+from academic_core.domain.circuits.control.report import (
     SCHEMA,
     ControlDocument,
     compare,
@@ -110,7 +110,7 @@ from academic_core.domain.engineering.control.report import (
     loads,
     replay,
 )
-from academic_core.domain.engineering.control.response import (
+from academic_core.domain.circuits.control.response import (
     CancellationReport,
     DominantPoleReport,
     FirstOrderMetrics,
@@ -128,7 +128,7 @@ from academic_core.domain.engineering.control.response import (
     step_specifications,
     zeta_from_overshoot,
 )
-from academic_core.domain.engineering.control.stability import (
+from academic_core.domain.circuits.control.stability import (
     GainRangeResult,
     HurwitzResult,
     JuryResult,
@@ -139,7 +139,7 @@ from academic_core.domain.engineering.control.stability import (
     routh_of_poly,
     routh_of_tf,
 )
-from academic_core.domain.engineering.control.state_design import (
+from academic_core.domain.circuits.control.state_design import (
     IntegralAction,
     LyapunovResult,
     ackermann_gain,
@@ -149,7 +149,7 @@ from academic_core.domain.engineering.control.state_design import (
     observer_gain,
     place_poles,
 )
-from academic_core.domain.engineering.control.statespace import (
+from academic_core.domain.circuits.control.statespace import (
     EigenClassification,
     PhasePortrait,
     StateSpace,
@@ -165,12 +165,12 @@ from academic_core.domain.engineering.control.statespace import (
     ss_to_tf,
     tf_to_ss,
 )
-from academic_core.domain.engineering.control.symbolic import (
+from academic_core.domain.circuits.control.symbolic import (
     SymbolicLinearization,
     linearize_expresion,
     linearize_taylor,
 )
-from academic_core.domain.engineering.control.steady_state import (
+from academic_core.domain.circuits.control.steady_state import (
     DisturbanceError,
     ErrorConstants,
     SteadyStateError,
@@ -179,7 +179,7 @@ from academic_core.domain.engineering.control.steady_state import (
     steady_state_error,
     system_type,
 )
-from academic_core.domain.engineering.control.tf import (
+from academic_core.domain.circuits.control.tf import (
     RHO_CANCEL,
     ZPK,
     TransferFunctionTF,

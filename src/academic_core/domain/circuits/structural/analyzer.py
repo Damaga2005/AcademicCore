@@ -6,13 +6,13 @@ Pure domain implementation: deterministic, extensible, zero I/O.
 
 from __future__ import annotations
 
-from academic_core.domain.engineering.circuit import Circuit
-from academic_core.domain.engineering.structural.elements import CircuitGraph
-from academic_core.domain.engineering.structural.planning import (
+from academic_core.domain.circuits.circuit import Circuit
+from academic_core.domain.circuits.structural.elements import CircuitGraph
+from academic_core.domain.circuits.structural.planning import (
     AnalysisClassifier,
     AnalysisPlan,
 )
-from academic_core.domain.engineering.structural.rules import RuleRegistry
+from academic_core.domain.circuits.structural.rules import RuleRegistry
 
 
 class StructuralCircuitAnalyzer:

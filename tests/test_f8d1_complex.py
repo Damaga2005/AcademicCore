@@ -20,7 +20,7 @@ from fractions import Fraction
 import pytest
 from dataclasses import FrozenInstanceError
 
-from academic_core.domain.engineering.math import (
+from academic_core.domain.circuits.math import (
     WORKING_PRECISION,
     DecimalComplex,
     RationalComplex,
@@ -28,7 +28,7 @@ from academic_core.domain.engineering.math import (
     decimal_pi_value,
     make_context,
 )
-from academic_core.domain.engineering.math import trig as trig_mod
+from academic_core.domain.circuits.math import trig as trig_mod
 
 SEED = 20260913
 
@@ -683,7 +683,7 @@ def test_hash_consistency():
 
 # -- 11. security & architecture ------------------------------------------------------------------------------
 
-MATH_DIR = pathlib.Path(__file__).resolve().parents[1] / "src" / "academic_core" / "domain" / "engineering" / "math"
+MATH_DIR = pathlib.Path(__file__).resolve().parents[1] / "src" / "academic_core" / "domain" / "circuits" / "math"
 
 FORBIDDEN_CALLS = {"eval", "exec", "compile", "__import__", "open", "input", "breakpoint"}
 FORBIDDEN_IMPORT_ROOTS = {
@@ -692,8 +692,8 @@ FORBIDDEN_IMPORT_ROOTS = {
     "PySide6", "numpy", "scipy", "math", "cmath",
 }
 FORBIDDEN_QUALIFIED = {
-    "academic_core.domain.engineering.circuit",
-    "academic_core.domain.engineering.units",
+    "academic_core.domain.circuits.circuit",
+    "academic_core.domain.circuits.units",
     "academic_core.infrastructure",
     "academic_core.application",
     "academic_core.app",
@@ -738,9 +738,9 @@ def test_no_forbidden_dependencies():
 
 
 def test_no_float_or_cmath_imports():
-    import academic_core.domain.engineering.math.decimal_complex as dm
-    import academic_core.domain.engineering.math.rational as rm
-    import academic_core.domain.engineering.math.trig as tm
+    import academic_core.domain.circuits.math.decimal_complex as dm
+    import academic_core.domain.circuits.math.rational as rm
+    import academic_core.domain.circuits.math.trig as tm
     import inspect
     for mod in (dm, rm, tm):
         tree = ast.parse(inspect.getsource(mod))
@@ -759,9 +759,9 @@ def test_no_float_or_cmath_imports():
 
 
 def test_domain_purity_preserved():
-    import academic_core.domain.engineering.math.decimal_complex as dm
-    import academic_core.domain.engineering.math.rational as rm
-    import academic_core.domain.engineering.math.trig as tm
+    import academic_core.domain.circuits.math.decimal_complex as dm
+    import academic_core.domain.circuits.math.rational as rm
+    import academic_core.domain.circuits.math.trig as tm
     import inspect
     for mod in (dm, rm, tm):
         assert "PySide6" not in inspect.getsource(mod)

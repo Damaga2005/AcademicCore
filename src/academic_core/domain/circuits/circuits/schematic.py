@@ -15,11 +15,11 @@ import hashlib
 import json
 from dataclasses import dataclass, field
 
-from academic_core.domain.engineering.circuit import Circuit, Component
-from academic_core.domain.engineering.circuit import (
+from academic_core.domain.circuits.circuit import Circuit, Component
+from academic_core.domain.circuits.circuit import (
     BLOCK, COMPONENT_PINS, block_interface,
 )
-from academic_core.domain.engineering.circuits.contrato import (
+from academic_core.domain.circuits.circuits.contrato import (
     EntradaInvalida, magnitud,
 )
 
@@ -80,7 +80,7 @@ class SchematicDoc:
         ids = [c.id.upper() for c in self.componentes]
         if len(set(ids)) != len(ids):
             fallos.append("ids de componente duplicados")
-        from academic_core.domain.engineering.circuit import _REF_RE
+        from academic_core.domain.circuits.circuit import _REF_RE
         for c in self.componentes:
             if not _REF_RE.match(c.id.upper()):
                 fallos.append(f"id {c.id!r} no es LETRA+dígitos")
@@ -107,7 +107,7 @@ class SchematicDoc:
             fallos.append("bloques mal formados: no son objetos")
         elif len(set(nombres)) != len(nombres):
             fallos.append("bloques con nombre repetido")
-        from academic_core.domain.engineering.circuits.bloques import SubSheet
+        from academic_core.domain.circuits.circuits.bloques import SubSheet
         for b in self.bloques:
             if not isinstance(b, dict):
                 continue
@@ -242,7 +242,7 @@ class SchematicDoc:
         rot) y el reflejo a `mirror` para que el editor la recupere tal
         cual.
         """
-        from academic_core.domain.engineering.units import Quantity
+        from academic_core.domain.circuits.units import Quantity
         c = Circuit(self.titulo or "esquema")
         for e in self.componentes:
             t = e.tipo.upper()
@@ -335,7 +335,7 @@ class SchematicDoc:
 
     def biblioteca(self) -> dict:
         """Las hojas del documento como `{nombre: SubSheet}` para `aplanar`."""
-        from academic_core.domain.engineering.circuits.bloques import SubSheet
+        from academic_core.domain.circuits.circuits.bloques import SubSheet
         return {str(b.get("nombre")): SubSheet.desde_entrada(b)
                 for b in self.bloques}
 

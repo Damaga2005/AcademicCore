@@ -50,9 +50,9 @@ def forma_bode_de_circuito(circuito, entrada: str, salida: str, comun: str,
     Devuelve ``(FormaBode, esquinas)`` ✓; lo que no se puede formar se declara
     con una excepcion ✓.
     """
-    from academic_core.domain.engineering.control.tf import tf_to_zpk
-    from academic_core.domain.engineering.circuits.bode import Esquina, FormaBode
-    from academic_core.domain.engineering.circuits.control_bridge import (
+    from academic_core.domain.circuits.control.tf import tf_to_zpk
+    from academic_core.domain.circuits.circuits.bode import Esquina, FormaBode
+    from academic_core.domain.circuits.circuits.control_bridge import (
         circuito_a_transferencia,
     )
     informe = circuito_a_transferencia(circuito, entrada, salida, comun,
@@ -98,7 +98,7 @@ def asintotas_de_circuito(circuito, entrada: str, salida: str, comun: str,
     """
     forma, esquinas = forma_bode_de_circuito(circuito, entrada, salida, comun,
                                              simbolos)
-    from academic_core.domain.engineering.circuits.bode import (
+    from academic_core.domain.circuits.circuits.bode import (
         magnitud_asintotica,
     )
     # El rango de frecuencias cubre las esquinas ✓: de una decada antes de la

@@ -5,8 +5,8 @@ Complies with SIGNALS_LAB specification and UPC ETSETB 230913 curriculum.
 
 from __future__ import annotations
 
-from academic_core.domain.engineering.signals.backend import backend
-from academic_core.domain.engineering.signals.calculators import (
+from academic_core.domain.circuits.signals.backend import backend
+from academic_core.domain.circuits.signals.calculators import (
     DACorrectionInfo,
     DecibelReport,
     FilterTolerances,
@@ -19,7 +19,7 @@ from academic_core.domain.engineering.signals.calculators import (
     effective_impulse_duration,
     spectral_resolution_calculator,
 )
-from academic_core.domain.engineering.signals.conv import (
+from academic_core.domain.circuits.signals.conv import (
     analog_conv_bounds,
     apparent_frequency,
     db_to_mag,
@@ -34,7 +34,7 @@ from academic_core.domain.engineering.signals.conv import (
     mag_to_db,
     power_to_db,
 )
-from academic_core.domain.engineering.signals.conv_view import (
+from academic_core.domain.circuits.signals.conv_view import (
     CircularConvResult,
     ConvolutionRegime,
     DiscreteConvResult,
@@ -42,7 +42,7 @@ from academic_core.domain.engineering.signals.conv_view import (
     exponential_step_regimes,
     linear_convolve_discrete,
 )
-from academic_core.domain.engineering.signals.dtmf import (
+from academic_core.domain.circuits.signals.dtmf import (
     DTMF_HIGH_FREQS,
     DTMF_KEYPAD,
     DTMF_LOW_FREQS,
@@ -50,7 +50,7 @@ from academic_core.domain.engineering.signals.dtmf import (
     detect_dtmf_key,
     generate_dtmf_tone,
 )
-from academic_core.domain.engineering.signals.biquad_sos import (
+from academic_core.domain.circuits.signals.biquad_sos import (
     BiquadCascade,
     BiquadSection,
     CodeGenerator,
@@ -58,7 +58,7 @@ from academic_core.domain.engineering.signals.biquad_sos import (
     QuantizationReport,
     group_delay,
 )
-from academic_core.domain.engineering.signals.audio_lab import (
+from academic_core.domain.circuits.signals.audio_lab import (
     AcousticAliasingEngine,
     AliasingResult,
     AudioDitherQuantizer,
@@ -75,7 +75,7 @@ from academic_core.domain.engineering.signals.audio_lab import (
     save_wav_file,
     write_wav_bytes,
 )
-from academic_core.domain.engineering.signals.fourier_synth import (
+from academic_core.domain.circuits.signals.fourier_synth import (
     GIBBS_CONSTANT,
     GIBBS_OVERSHOOT_PERCENT,
     FourierSeriesSynthesizer,
@@ -86,8 +86,8 @@ from academic_core.domain.engineering.signals.fourier_synth import (
     SmoothingWindow,
     WaveformPreset,
 )
-from academic_core.domain.engineering.signals.errors import SignalsError, SignalsStatus
-from academic_core.domain.engineering.signals.fir_design import (
+from academic_core.domain.circuits.signals.errors import SignalsError, SignalsStatus
+from academic_core.domain.circuits.signals.fir_design import (
     FIRDesignResult,
     FIRLinearPhaseReport,
     FIRLinearPhaseType,
@@ -96,7 +96,7 @@ from academic_core.domain.engineering.signals.fir_design import (
     design_fir_window,
     estimate_firpm_order,
 )
-from academic_core.domain.engineering.signals.iir_design import (
+from academic_core.domain.circuits.signals.iir_design import (
     IIRDesignResult,
     IIRFamily,
     SOSSection,
@@ -106,7 +106,7 @@ from academic_core.domain.engineering.signals.iir_design import (
     estimate_chebyshev1_order,
     sv_iir_d2,
 )
-from academic_core.domain.engineering.signals.library import (
+from academic_core.domain.circuits.signals.library import (
     cosine_n,
     cosine_t,
     delta_n,
@@ -124,14 +124,14 @@ from academic_core.domain.engineering.signals.library import (
     unit_step_n,
     unit_step_t,
 )
-from academic_core.domain.engineering.signals.lti import (
+from academic_core.domain.circuits.signals.lti import (
     EchoFIR,
     ReverberatorIIR,
     SystemPropertiesReport,
     make_inverse_canceler,
     verify_discrete_system_properties,
 )
-from academic_core.domain.engineering.signals.matched import (
+from academic_core.domain.circuits.signals.matched import (
     DelayEstimationResult,
     MatchedFilterDecision,
     auto_correlation,
@@ -139,58 +139,58 @@ from academic_core.domain.engineering.signals.matched import (
     estimate_channel_delay,
     matched_filter_detect,
 )
-from academic_core.domain.engineering.signals.model import Axis, Signal, SignalKind
-from academic_core.domain.engineering.signals.modulation import (
+from academic_core.domain.circuits.signals.model import Axis, Signal, SignalKind
+from academic_core.domain.circuits.signals.modulation import (
     FDMChannel,
     FDMReport,
     check_fdm_spectral_overlap,
     demodulate_am,
     modulate_am,
 )
-from academic_core.domain.engineering.signals.multirate import (
+from academic_core.domain.circuits.signals.multirate import (
     MultirateReport,
     downsample,
     resample_rational,
     upsample,
 )
-from academic_core.domain.engineering.signals.quantize import (
+from academic_core.domain.circuits.signals.quantize import (
     QuantizationResult,
     uniform_quantize,
 )
-from academic_core.domain.engineering.signals.sampling import (
+from academic_core.domain.circuits.signals.sampling import (
     ReconstructorKind,
     SamplingVerdict,
     evaluate_sampling_nyquist,
     reconstruct_continuous,
 )
-from academic_core.domain.engineering.signals.spectral_model import (
+from academic_core.domain.circuits.signals.spectral_model import (
     SinusoidComponent,
     dirichlet_kernel,
     evaluate_windowed_sinusoids_dft,
     evaluate_windowed_sinusoids_dtft,
 )
-from academic_core.domain.engineering.signals.spectral_read import (
+from academic_core.domain.circuits.signals.spectral_read import (
     InverseReadingResult,
     ToneReading,
     solve_inverse_spectrum,
 )
-from academic_core.domain.engineering.signals.spectrum import (
+from academic_core.domain.circuits.signals.spectrum import (
     SpectrumResult,
     compute_spectrum,
     dft_matrix,
     sv_trf,
 )
-from academic_core.domain.engineering.signals.stft import (
+from academic_core.domain.circuits.signals.stft import (
     STFTResult,
     SpectrogramData,
     compute_spectrogram,
     compute_stft,
 )
-from academic_core.domain.engineering.signals.template import (
+from academic_core.domain.circuits.signals.template import (
     FilterTemplate,
     FilterType,
 )
-from academic_core.domain.engineering.signals.transfer_function import (
+from academic_core.domain.circuits.signals.transfer_function import (
     BodePlotData,
     FourierSeriesAnalyzer,
     FourierSeriesReport,
@@ -201,7 +201,7 @@ from academic_core.domain.engineering.signals.transfer_function import (
     find_polynomial_roots,
     residuez,
 )
-from academic_core.domain.engineering.signals.trs_advanced import (
+from academic_core.domain.circuits.signals.trs_advanced import (
     AdvancedConstellationPoint,
     ChannelImpairments,
     EVMReport,
@@ -219,7 +219,7 @@ from academic_core.domain.engineering.signals.trs_advanced import (
     simulate_monte_carlo_ber,
     wilson_score_interval,
 )
-from academic_core.domain.engineering.signals.rf_lines import (
+from academic_core.domain.circuits.signals.rf_lines import (
     DoubleStubReport,
     SMatrix,
     SParameterSweep,
@@ -254,11 +254,11 @@ from academic_core.domain.engineering.signals.rf_lines import (
     y_to_s,
     z_to_s,
 )
-from academic_core.domain.engineering.signals.welch import (
+from academic_core.domain.circuits.signals.welch import (
     WelchPSDResult,
     estimate_psd_welch,
 )
-from academic_core.domain.engineering.signals.windows import (
+from academic_core.domain.circuits.signals.windows import (
     WindowKind,
     WindowSpec,
     analyze_window,

@@ -16,12 +16,12 @@ from fractions import Fraction
 
 import pytest
 
-from academic_core.domain.engineering.mathlab import contract as C
-from academic_core.domain.engineering.mathlab import finanzas as FI
-from academic_core.domain.engineering.mathlab import galois as GA
-from academic_core.domain.engineering.mathlab import quintica as QU
-from academic_core.domain.engineering.mathlab import stirling as ST
-from academic_core.domain.engineering.mathlab import verify as V
+from academic_core.domain.circuits.mathlab import contract as C
+from academic_core.domain.circuits.mathlab import finanzas as FI
+from academic_core.domain.circuits.mathlab import galois as GA
+from academic_core.domain.circuits.mathlab import quintica as QU
+from academic_core.domain.circuits.mathlab import stirling as ST
+from academic_core.domain.circuits.mathlab import verify as V
 from academic_core.errors import UnsupportedError, ValidationError
 
 # (coeficientes ascendentes, resoluble)

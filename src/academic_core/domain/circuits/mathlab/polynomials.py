@@ -37,9 +37,9 @@ from __future__ import annotations
 from dataclasses import dataclass
 from fractions import Fraction
 
-from academic_core.domain.engineering.mathlab import mvexpr as mx
-from academic_core.domain.engineering.mathlab import verify as V
-from academic_core.domain.engineering.mathlab.trace import Trace
+from academic_core.domain.circuits.mathlab import mvexpr as mx
+from academic_core.domain.circuits.mathlab import verify as V
+from academic_core.domain.circuits.mathlab.trace import Trace
 from academic_core.errors import UnsupportedError, ValidationError
 
 MAX_GRADO = 32
@@ -90,7 +90,7 @@ def desde_texto(texto: str, var: str = "x", trace: Trace | None = None) -> Polin
         e = mx.parse(texto)
     except ValidationError:
         raise
-    from academic_core.domain.engineering.mathlab import poly as P
+    from academic_core.domain.circuits.mathlab import poly as P
 
     forma = P.as_poly(e)
     if P.real_variables(forma) - {var}:
@@ -524,7 +524,7 @@ def identidades(a: mx.Expr, b: mx.Expr, var: str = "x",
     works on an expression written any way round.
     """
     trace = trace if trace is not None else Trace()
-    from academic_core.domain.engineering.mathlab import poly as P
+    from academic_core.domain.circuits.mathlab import poly as P
 
     if forma == "cuadrado":
         casos = [

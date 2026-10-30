@@ -28,10 +28,10 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 import pytest
 
-from academic_core.domain.engineering.ac.problem import build_ac_problem
-from academic_core.domain.engineering.ac.response import ResponseDefinition, frequency_response, voltage_between
-from academic_core.domain.engineering.math import DecimalComplex, make_context
-from academic_core.domain.engineering.mna.analysis import (
+from academic_core.domain.circuits.ac.problem import build_ac_problem
+from academic_core.domain.circuits.ac.response import ResponseDefinition, frequency_response, voltage_between
+from academic_core.domain.circuits.math import DecimalComplex, make_context
+from academic_core.domain.circuits.mna.analysis import (
     GridSpec,
     MCConfig,
     ObservableSpec,
@@ -43,9 +43,9 @@ from academic_core.domain.engineering.mna.analysis import (
     solve_param_sweep,
     solve_worst_case,
 )
-from academic_core.domain.engineering.mna.nonlinear import solve_nonlinear_dc
-from academic_core.domain.engineering.mna.sensitivity import SensitivityConfig, solve_dc_sensitivity
-from academic_core.domain.engineering.mna.transient import TransientConfig, solve_transient
+from academic_core.domain.circuits.mna.nonlinear import solve_nonlinear_dc
+from academic_core.domain.circuits.mna.sensitivity import SensitivityConfig, solve_dc_sensitivity
+from academic_core.domain.circuits.mna.transient import TransientConfig, solve_transient
 from academic_core.domain.execution import (
     EQUIVALENT,
     MAX_JSON_BYTES,
@@ -145,7 +145,7 @@ class Recorder:
 
 
 def _immutable(v):
-    from academic_core.domain.engineering.math.rational import RationalComplex
+    from academic_core.domain.circuits.math.rational import RationalComplex
     if isinstance(v, (DecimalComplex, RationalComplex)):
         return
     assert isinstance(v, (tuple, Decimal, Fraction, str, bool, int, type(None))), type(v)
@@ -245,8 +245,8 @@ def test_e04_w01_every_frequency_has_its_real_system():
     sweep = frequency_response(circuit, definition, freqs.split(", "), observer=rec)
     systems = rec.named("ac_system")
     assert [c[1][0] for c in rec.named("sweep_frequency")] == [0, 1, 2] and len(systems) == 3
-    from academic_core.domain.engineering.ac.operating_point import ACOperatingPoint
-    from academic_core.domain.engineering.math.linsolve import NumericMode
+    from academic_core.domain.circuits.ac.operating_point import ACOperatingPoint
+    from academic_core.domain.circuits.math.linsolve import NumericMode
     for k, (_n, (labels, matrix, rhs, _kind, f_hz, _w), _kw) in enumerate(systems):
         problem = build_ac_problem(circuit, ACOperatingPoint.from_frequency(freqs.split(", ")[k], "0"),
                                    NumericMode.AUTO)
@@ -279,9 +279,9 @@ def test_e04_w02_bounds_and_equivalence():
 @pytest.mark.parametrize("spec, kind", [(NMOS, "MOSFET"), (PMOS, "MOSFET"), (JFET, "JFET"), (ZENER, "Diodo"),
                                         (LED, "Diodo"), (SCHOTTKY, "Diodo"), (PHOTO, "Diodo")])
 def test_e04_k01_semiconductor_values_are_the_engines(spec, kind):
-    from academic_core.domain.engineering.mna.diode import extract_diode_variant_params, variant_companion
-    from academic_core.domain.engineering.mna.jfet import extract_jfet_params, jfet_operating_point
-    from academic_core.domain.engineering.mna.mosfet import extract_mosfet_params, mos_operating_point
+    from academic_core.domain.circuits.mna.diode import extract_diode_variant_params, variant_companion
+    from academic_core.domain.circuits.mna.jfet import extract_jfet_params, jfet_operating_point
+    from academic_core.domain.circuits.mna.mosfet import extract_mosfet_params, mos_operating_point
     t = nwt.explain_nonlinear_dc(spec)
     assert t.outcome is Outcome.SUCCESS and t.verification.status is VerificationStatus.PASS
     assert events(t, f"Modelo {kind}") and not events(t, "Detalle de dispositivo no expuesto")
@@ -413,8 +413,8 @@ def test_e04_m05_limits():
 # =============================================================== F8-O
 
 def test_e04_o01_gum_budget_through_the_certified_engine():
-    from academic_core.domain.engineering import gum as G
-    from academic_core.domain.engineering.metrology.o2_propagate import evaluate_budget
+    from academic_core.domain.circuits import gum as G
+    from academic_core.domain.circuits.metrology.o2_propagate import evaluate_budget
     from academic_core.domain.execution import uncertainty as unc
     specs = {"V": "value=12; u=0.1; dof=10", "I": "value=2; u=0.05; dof=20"}
     trace = unc.explain_gum("P", "V*I", specs)  # the E0.1 trace of the same certified engine
@@ -433,8 +433,8 @@ def test_e04_o01_gum_budget_through_the_certified_engine():
 # =============================================================== F8-P1..P5
 
 def test_e04_p1_routh_table_is_the_engines():
-    from academic_core.domain.engineering.control.stability import routh_of_tf
-    from academic_core.domain.engineering.control.tf import make_tf
+    from academic_core.domain.circuits.control.stability import routh_of_tf
+    from academic_core.domain.circuits.control.tf import make_tf
     t = dp.explain_routh("1", "1, 2, 3, 4, 5")
     passes(t)
     r = routh_of_tf(make_tf((D(1),), (D(1), D(2), D(3), D(4), D(5))))
@@ -447,7 +447,7 @@ def test_e04_p1_routh_table_is_the_engines():
 
 
 def test_e04_p2_fft_stages_and_sampling():
-    from academic_core.domain.engineering.dsp.dft import fft
+    from academic_core.domain.circuits.dsp.dft import fft
     t = dp.explain_fft("1, 2, 3, 4, 0, 0, 0, 0")
     passes(t)
     rec = Recorder()
@@ -466,7 +466,7 @@ def test_e04_p2_fft_stages_and_sampling():
 
 
 def test_e04_p3_reflection_chain():
-    from academic_core.domain.engineering.rf.margins import vswr
+    from academic_core.domain.circuits.rf.margins import vswr
     t = dp.explain_reflection("75+25j", "50")
     passes(t)
     g = DecimalComplex(D(25), D(25)) / DecimalComplex(D(125), D(25))
@@ -478,7 +478,7 @@ def test_e04_p3_reflection_chain():
 
 
 def test_e04_p4_bpsk_every_bit_and_seed():
-    from academic_core.domain.engineering.comms.simulation import simulate_bpsk
+    from academic_core.domain.circuits.comms.simulation import simulate_bpsk
     t = dp.explain_bpsk("4", "40", "11")
     passes(t)
     report = simulate_bpsk(D(4), 40, 11)
@@ -491,7 +491,7 @@ def test_e04_p4_bpsk_every_bit_and_seed():
 
 
 def test_e04_p5_link_budget_chain():
-    from academic_core.domain.engineering.satcom.synthesis import forward_budget
+    from academic_core.domain.circuits.satcom.synthesis import forward_budget
     t = dp.explain_link_budget(LEG)
     passes(t)
     b = forward_budget(dp._leg(LEG))
@@ -531,7 +531,7 @@ def test_e04_f01_service_registry_and_replay(core):
 
 
 def _lab_run(core, definition, name="e04"):
-    from academic_core.domain.engineering.lab.serialize import experiment_id
+    from academic_core.domain.circuits.lab.serialize import experiment_id
     session = core.lab.create_session(name, core.simulation.demo_divider())
     session, report = core.lab.add_experiment(session, definition)
     assert report.ok, report.errors
@@ -539,7 +539,7 @@ def _lab_run(core, definition, name="e04"):
 
 
 def _lab_defs(core):
-    from academic_core.domain.engineering.lab.model import AnalysisSpec, ExperimentDefinition
+    from academic_core.domain.circuits.lab.model import AnalysisSpec, ExperimentDefinition
     obs = (ObservableSpec("node_voltage", "n2"),)
     r1 = ParamAddress("R1", "value")
     return {
@@ -567,7 +567,7 @@ def test_e04_f02_virtual_lab_f8m_runs_re_observed(core, kind):
 
 
 def test_e04_f03_unsupported_lab_kinds(core):
-    from academic_core.domain.engineering.lab.model import AnalysisSpec, ExperimentDefinition
+    from academic_core.domain.circuits.lab.model import AnalysisSpec, ExperimentDefinition
     session, summary = _lab_run(core, ExperimentDefinition(analysis=AnalysisSpec(kind="OP")), "e04-op")
     trace = core.explain.lab_run_analysis_trace(session, summary.run_id)
     assert trace.outcome is Outcome.FAILED and errors(trace) == ["UNSUPPORTED"]
@@ -656,7 +656,7 @@ def test_e04_z03_security_and_layering():
             if isinstance(node, ast.ImportFrom) and node.module:
                 assert node.module.split(".")[0] not in banned_mods
                 assert not node.module.startswith(("academic_core.ui", "academic_core.application", "PySide6"))
-    engines = [SRC / "domain" / "engineering" / p for p in
+    engines = [SRC / "domain" / "circuits" / p for p in
                ("mna/transient.py", "mna/nonlinear.py", "mna/mosfet.py", "mna/jfet.py", "mna/diode.py",
                 "mna/analysis.py", "mna/sensitivity.py", "ac/response.py", "dsp/dft.py", "comms/simulation.py",
                 "metrology/o2_propagate.py")]
@@ -670,8 +670,8 @@ def test_e04_z03_security_and_layering():
 
 def test_e04_z04_performance_with_and_without_observer():
     """Measured (numbers printed for the gate); observer overhead stays within generous bounds."""
-    from academic_core.domain.engineering.comms.simulation import simulate_bpsk
-    from academic_core.domain.engineering.dsp.dft import fft
+    from academic_core.domain.circuits.comms.simulation import simulate_bpsk
+    from academic_core.domain.circuits.dsp.dft import fft
     mos, rc, diode = nwt.parse_circuit_spec(MOS_RC), nwt.parse_circuit_spec(RC), nwt.parse_circuit_spec(DIODE)
     definition = ResponseDefinition("transfer", (voltage_between("in", "0"), voltage_between("out", "0"), "V1"))
     sens = SensitivityConfig((ParamAddress("R1", "value"), ParamAddress("V1", "value")))

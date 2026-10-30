@@ -12,8 +12,8 @@ import numpy as np
 import pytest
 from scipy import integrate, linalg, signal
 
-from academic_core.domain.engineering.circuits import convertidores as cv
-from academic_core.domain.engineering.circuits.contrato import VERIFICADO, EntradaInvalida
+from academic_core.domain.circuits.circuits import convertidores as cv
+from academic_core.domain.circuits.circuits.contrato import VERIFICADO, EntradaInvalida
 
 F = float
 

@@ -14,14 +14,14 @@ import math
 from decimal import Decimal
 from fractions import Fraction
 
-from academic_core.domain.engineering.circuit import Circuit
-from academic_core.domain.engineering.circuits import _mnaut as M
-from academic_core.domain.engineering.circuits.calc_dispositivos import _num, _q
-from academic_core.domain.engineering.circuits.calculadoras import CALC, Calculadora, _res, registra
-from academic_core.domain.engineering.circuits.canonicos import gauss
-from academic_core.domain.engineering.circuits.contrato import EntradaInvalida, Traza, con_precision
-from academic_core.domain.engineering.circuits.etapas import _cerca, _dec
-from academic_core.domain.engineering.math.trig import decimal_atan2, decimal_pi, decimal_sin, decimal_sqrt
+from academic_core.domain.circuits.circuit import Circuit
+from academic_core.domain.circuits.circuits import _mnaut as M
+from academic_core.domain.circuits.circuits.calc_dispositivos import _num, _q
+from academic_core.domain.circuits.circuits.calculadoras import CALC, Calculadora, _res, registra
+from academic_core.domain.circuits.circuits.canonicos import gauss
+from academic_core.domain.circuits.circuits.contrato import EntradaInvalida, Traza, con_precision
+from academic_core.domain.circuits.circuits.etapas import _cerca, _dec
+from academic_core.domain.circuits.math.trig import decimal_atan2, decimal_pi, decimal_sin, decimal_sqrt
 
 D0 = Decimal(0)
 

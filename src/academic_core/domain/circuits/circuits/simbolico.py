@@ -41,8 +41,8 @@ from decimal import ROUND_HALF_EVEN, Context, Decimal
 from fractions import Fraction
 from random import Random
 
-from academic_core.domain.engineering.circuit import Circuit, Component
-from academic_core.domain.engineering.units import (
+from academic_core.domain.circuits.circuit import Circuit, Component
+from academic_core.domain.circuits.units import (
     FREQUENCY, Quantity, parse_quantity, parse_unit,
 )
 
@@ -418,7 +418,7 @@ def equivalente_simbolico(circuito: Circuit, positivo: str, negativo: str,
 
 def _mna_z(circuito: Circuit, positivo: str, negativo: str, simbolos):
     """El MNA simbólico, importado tarde (él importa de aquí: sin ciclo)."""
-    from academic_core.domain.engineering.circuits.mna_simbolico import (
+    from academic_core.domain.circuits.circuits.mna_simbolico import (
         equivalente_mna,
     )
     return equivalente_mna(circuito, positivo, negativo, simbolos)
@@ -476,7 +476,7 @@ def funcion_transferencia(circuito: Circuit, entrada: str, salida: str, comun: s
 
 def _mna_h(circuito: Circuit, entrada: str, salida: str, comun: str, simbolos):
     """El MNA simbólico para `H(s)`, importado tarde (sin ciclo con este módulo)."""
-    from academic_core.domain.engineering.circuits.mna_simbolico import (
+    from academic_core.domain.circuits.circuits.mna_simbolico import (
         transferencia_mna,
     )
     return transferencia_mna(circuito, entrada, salida, comun, simbolos)
@@ -516,12 +516,12 @@ def contraste_frecuencia(circuito: Circuit, entrada: str, salida: str, comun: st
                                 "no comparable: dos fuentes de tensión en la rama de "
                                 "entrada (entrada/común)")
 
-    from academic_core.domain.engineering.ac.operating_point import ACOperatingPoint
-    from academic_core.domain.engineering.ac.response import (
+    from academic_core.domain.circuits.ac.operating_point import ACOperatingPoint
+    from academic_core.domain.circuits.ac.response import (
         Endpoint, ResponseDefinition, frequency_response,
     )
-    from academic_core.domain.engineering.ac.topology import reference_net
-    from academic_core.domain.engineering.math.decimal_complex import DecimalComplex
+    from academic_core.domain.circuits.ac.topology import reference_net
+    from academic_core.domain.circuits.math.decimal_complex import DecimalComplex
 
     try:
         op = ACOperatingPoint.from_frequency(q, reference_net(chk.nets))
@@ -586,7 +586,7 @@ def _evaluar_jw(h, reales: dict, omega: Decimal):
     `ω` viene del motor (`ACOperatingPoint.from_frequency`): el mismo `DecimalComplex`
     y el mismo π que él, así la única diferencia posible es la del **camino**.
     """
-    from academic_core.domain.engineering.math.decimal_complex import DecimalComplex
+    from academic_core.domain.circuits.math.decimal_complex import DecimalComplex
     try:
         z = evalua(h, {**reales, "s": DecimalComplex(Decimal(0), omega)},
                    convierte=_sin_coaccion)
@@ -631,11 +631,11 @@ def barrido_frecuencia(circuito: Circuit, entrada: str, salida: str, comun: str,
                               "no comparable: dos fuentes de tensión en la rama "
                               "de entrada (entrada/común)")
 
-    from academic_core.domain.engineering.ac.operating_point import ACOperatingPoint
-    from academic_core.domain.engineering.ac.response import (
+    from academic_core.domain.circuits.ac.operating_point import ACOperatingPoint
+    from academic_core.domain.circuits.ac.response import (
         Endpoint, ResponseDefinition, frequency_response,
     )
-    from academic_core.domain.engineering.ac.topology import reference_net
+    from academic_core.domain.circuits.ac.topology import reference_net
 
     ref = reference_net(chk.nets)
     definicion = ResponseDefinition(
@@ -735,9 +735,9 @@ def _fasor_decimal(z):
     único sentido permitido); un ``Fraction``/``int`` real se convierte bajo el
     contexto de trabajo.
     """
-    from academic_core.domain.engineering.math.decimal_complex import DecimalComplex
-    from academic_core.domain.engineering.math.rational import RationalComplex
-    from academic_core.domain.engineering.math.trig import make_context
+    from academic_core.domain.circuits.math.decimal_complex import DecimalComplex
+    from academic_core.domain.circuits.math.rational import RationalComplex
+    from academic_core.domain.circuits.math.trig import make_context
 
     if isinstance(z, DecimalComplex):
         return z
@@ -754,7 +754,7 @@ def _fasor_decimal(z):
 
 def _coincide_dec(a: Decimal, b: Decimal) -> bool:
     """Igualdad exacta o relativa ≤ ``TOLERANCIA_FASOR`` (los dos son `Decimal`)."""
-    from academic_core.domain.engineering.math.trig import make_context
+    from academic_core.domain.circuits.math.trig import make_context
 
     if a == b:
         return True
@@ -948,8 +948,8 @@ def _coincide(a: Fraction, b: Fraction) -> bool:
 def _comprueba_z(circuito: Circuit, positivo: str, negativo: str, expr,
                  simbolos: dict) -> str:
     """Contrasta Z(s) con el motor exacto en varios `s` reales (red resistiva)."""
-    from academic_core.domain.engineering.thevenin.analysis import analyze_thevenin
-    from academic_core.domain.engineering.thevenin.port import TheveninPort
+    from academic_core.domain.circuits.thevenin.analysis import analyze_thevenin
+    from academic_core.domain.circuits.thevenin.port import TheveninPort
 
     syms = sorted(simbolos_de(expr) - {"s"})
     rng = Random(_SEMILLA)
@@ -982,7 +982,7 @@ def _comprueba_z(circuito: Circuit, positivo: str, negativo: str, expr,
 def _comprueba_h(circuito: Circuit, entrada: str, salida: str, comun: str, h,
                  simbolos: dict) -> str:
     """Contrasta H(s) con el MNA exacto excitado por una fuente de prueba de 1 V."""
-    from academic_core.domain.engineering.circuits.solver import resolver_dc
+    from academic_core.domain.circuits.circuits.solver import resolver_dc
 
     syms = sorted(simbolos_de(h) - {"s"})
     rng = Random(_SEMILLA)

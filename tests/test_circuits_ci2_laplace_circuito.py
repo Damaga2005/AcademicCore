@@ -17,17 +17,17 @@ from math import exp
 
 import pytest
 
-from academic_core.domain.engineering.circuit import Circuit, Component
-from academic_core.domain.engineering.circuits import laplace as L
-from academic_core.domain.engineering.circuits import laplace_circuito as LC
-from academic_core.domain.engineering.circuits import simulacion as SIM
-from academic_core.domain.engineering.circuits import canonicos as K
-from academic_core.domain.engineering.circuits.contrato import EntradaInvalida
-from academic_core.domain.engineering.circuits.pasos import Traza
-from academic_core.domain.engineering.mna.errors import (
+from academic_core.domain.circuits.circuit import Circuit, Component
+from academic_core.domain.circuits.circuits import laplace as L
+from academic_core.domain.circuits.circuits import laplace_circuito as LC
+from academic_core.domain.circuits.circuits import simulacion as SIM
+from academic_core.domain.circuits.circuits import canonicos as K
+from academic_core.domain.circuits.circuits.contrato import EntradaInvalida
+from academic_core.domain.circuits.circuits.pasos import Traza
+from academic_core.domain.circuits.mna.errors import (
     UnsupportedElementError,
 )
-from academic_core.domain.engineering.units import parse_quantity as q
+from academic_core.domain.circuits.units import parse_quantity as q
 
 
 def comp(ref, tipo, valor, pines):
@@ -357,7 +357,7 @@ def core(tmp_path):
 
 
 def test_servicio_respuesta_laplace(core):
-    from academic_core.application.engineering import LaplaceView
+    from academic_core.application.circuits import LaplaceView
     svc = core.engineering
     svc.create_project("p1")
     svc.save_circuit("p1", rc(), "rc al escalón")

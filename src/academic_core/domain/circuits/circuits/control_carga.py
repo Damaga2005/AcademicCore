@@ -33,15 +33,15 @@ from __future__ import annotations
 from dataclasses import dataclass, replace
 from decimal import ROUND_CEILING, Decimal
 
-from academic_core.domain.engineering.circuit import Circuit, Component
-from academic_core.domain.engineering.circuits.contrato import EntradaInvalida
-from academic_core.domain.engineering.circuits.pasos import Traza
-from academic_core.domain.engineering.math.logarithm import (
+from academic_core.domain.circuits.circuit import Circuit, Component
+from academic_core.domain.circuits.circuits.contrato import EntradaInvalida
+from academic_core.domain.circuits.circuits.pasos import Traza
+from academic_core.domain.circuits.math.logarithm import (
     decimal_ln10,
     decimal_log10,
     make_context,
 )
-from academic_core.domain.engineering.units import Quantity, parse_unit
+from academic_core.domain.circuits.units import Quantity, parse_unit
 
 #: la convencion del tiempo de caida (declarada, §14.1.2 ✓)
 CONVENCION_CAIDA = "50 % de la corriente inversa"
@@ -86,7 +86,7 @@ def _exp(valor: Decimal, ctx) -> Decimal:
 
     Se reutiliza el motor del laboratorio ✓ (nada de coma flotante ✓).
     """
-    from academic_core.domain.engineering.control.response import decimal_exp
+    from academic_core.domain.circuits.control.response import decimal_exp
 
     return decimal_exp(valor, ctx)
 
@@ -133,7 +133,7 @@ def carga_en(t: Decimal, q0: Decimal, i_r: Decimal, tau_f: Decimal,
     ``Q(t) = (Q0 + I_R·τ_F)·e^(−t/τ_F) − I_R·τ_F`` ✓ — la solucion de
     ``dQ/dt = −Q/τ_F − I_R`` con ``Q(0) = Q0`` ✓.
     """
-    from academic_core.domain.engineering.control.response import decimal_exp
+    from academic_core.domain.circuits.control.response import decimal_exp
 
     ctx = ctx or make_context()
     q0 = _positivo(q0, "la carga almacenada")
@@ -255,7 +255,7 @@ def _verifica_con_motor(conmutacion: Conmutacion, ctx) -> Verificacion:
     exacta ✓: si el motor se aparta mas del 1 %, no se muestra la solucion ✓
     (el mismo criterio que el resto del laboratorio ✓).
     """
-    from academic_core.domain.engineering.mna.transient import (
+    from academic_core.domain.circuits.mna.transient import (
         TransientConfig,
         TransientStatus,
         solve_transient,
@@ -638,7 +638,7 @@ def circuito_de_retardo(v_i: Decimal, r_b: Decimal, c_be: Decimal) -> Circuit:
 
 def _paso_fijo(tstop: Decimal, ctx):
     """La configuracion del motor a paso fijo ✓ (la de verificacion ✓)."""
-    from academic_core.domain.engineering.mna.transient import TransientConfig
+    from academic_core.domain.circuits.mna.transient import TransientConfig
 
     h = ctx.divide(tstop, Decimal(400))
     return TransientConfig(method="TR", tstop=tstop, h_init=h, h_min=h, h_max=h,
@@ -661,7 +661,7 @@ def _cruces(tiempos, valores, objetivo: Decimal) -> list:
 
 def _verifica_retardo(conmutacion: "ConmutacionBJT", ctx):
     """El ``t_d`` del motor: el RC de entrada cargando hasta ``V_BE(on)`` ✓."""
-    from academic_core.domain.engineering.mna.transient import (
+    from academic_core.domain.circuits.mna.transient import (
         TransientStatus,
         solve_transient,
     )
@@ -688,7 +688,7 @@ def _verifica_retardo(conmutacion: "ConmutacionBJT", ctx):
 
 def _verifica_subida(conmutacion: "ConmutacionBJT", ctx):
     """El ``t_r`` del motor: la carga de base subiendo con ``I_B1`` ✓."""
-    from academic_core.domain.engineering.mna.transient import (
+    from academic_core.domain.circuits.mna.transient import (
         TransientStatus,
         solve_transient,
     )
@@ -719,7 +719,7 @@ def _verifica_subida(conmutacion: "ConmutacionBJT", ctx):
 
 def _verifica_apagado(conmutacion: "ConmutacionBJT", ctx):
     """El ``t_s`` y el ``t_f`` del motor: la carga vaciandose con ``−I_B2`` ✓."""
-    from academic_core.domain.engineering.mna.transient import (
+    from academic_core.domain.circuits.mna.transient import (
         TransientStatus,
         solve_transient,
     )

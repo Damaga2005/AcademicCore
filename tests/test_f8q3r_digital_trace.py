@@ -17,7 +17,7 @@ from decimal import Decimal
 
 import pytest
 
-from academic_core.domain.engineering.digital import (
+from academic_core.domain.circuits.digital import (
     ARITY_RANGE,
     GATE_SEMANTICS,
     MAX_NETS,
@@ -40,7 +40,7 @@ from academic_core.domain.engineering.digital import (
     TraceChannel,
     TraceSample,
 )
-from academic_core.domain.engineering.digital import components as comp_mod
+from academic_core.domain.circuits.digital import components as comp_mod
 from academic_core.domain.entities import DomainError
 from academic_core.errors import IntegrationError, ValidationError, to_ui_error
 

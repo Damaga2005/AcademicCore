@@ -32,20 +32,20 @@ from dataclasses import dataclass, field
 from decimal import Decimal, InvalidOperation, Overflow
 from enum import Enum
 
-from academic_core.domain.engineering.ac.errors import ACFrequencyError
-from academic_core.domain.engineering.ac.operating_point import ACOperatingPoint
-from academic_core.domain.engineering.ac.problem import build_ac_problem
-from academic_core.domain.engineering.ac.topology import reference_net
-from academic_core.domain.engineering.circuit import Circuit
-from academic_core.domain.engineering.math.decimal_complex import DecimalComplex
-from academic_core.domain.engineering.math.linsolve import (
+from academic_core.domain.circuits.ac.errors import ACFrequencyError
+from academic_core.domain.circuits.ac.operating_point import ACOperatingPoint
+from academic_core.domain.circuits.ac.problem import build_ac_problem
+from academic_core.domain.circuits.ac.topology import reference_net
+from academic_core.domain.circuits.circuit import Circuit
+from academic_core.domain.circuits.math.decimal_complex import DecimalComplex
+from academic_core.domain.circuits.math.linsolve import (
     ComplexLinearProblem,
     NumericMode,
     SolveStatus as LinearStatus,
     solve as linsolve,
 )
-from academic_core.domain.engineering.math.trig import decimal_pi, make_context
-from academic_core.domain.engineering.mna.analysis import (
+from academic_core.domain.circuits.math.trig import decimal_pi, make_context
+from academic_core.domain.circuits.mna.analysis import (
     ENGINE_VERSION,
     OBS_AUX_CURRENT,
     OBS_NODE_VOLTAGE,
@@ -62,32 +62,32 @@ from academic_core.domain.engineering.mna.analysis import (
     solve_point,
     validate_observable,
 )
-from academic_core.domain.engineering.mna.bjt import (
+from academic_core.domain.circuits.mna.bjt import (
     bjt_injection_currents,
     bjt_jacobian,
 )
-from academic_core.domain.engineering.mna.diode import (
+from academic_core.domain.circuits.mna.diode import (
     DiodeVariantParams,
     KIND_PHOTO,
     KIND_ZENER,
     shockley_conductance,
     variant_conductance,
 )
-from academic_core.domain.engineering.mna.errors import (
+from academic_core.domain.circuits.mna.errors import (
     InvalidCircuitError,
     UnsupportedElementError,
 )
-from academic_core.domain.engineering.mna.jfet import jfet_jacobian
-from academic_core.domain.engineering.mna.mosfet import (
+from academic_core.domain.circuits.mna.jfet import jfet_jacobian
+from academic_core.domain.circuits.mna.mosfet import (
     REGION_CUTOFF,
     mos_jacobian,
     mos_operating_point,
 )
-from academic_core.domain.engineering.mna.nonlinear import (
+from academic_core.domain.circuits.mna.nonlinear import (
     NewtonState,
     NonlinearStatus,
 )
-from academic_core.domain.engineering.units import CURRENT, VOLTAGE
+from academic_core.domain.circuits.units import CURRENT, VOLTAGE
 
 
 class SensitivityStatus(Enum):

@@ -19,13 +19,13 @@ from fractions import Fraction
 import pytest
 
 from academic_core.application import nota_final as N
-from academic_core.domain.engineering.ac import ACStatus, solve_small_signal_ac
-from academic_core.domain.engineering.circuit import Circuit, Component
-from academic_core.domain.engineering.circuits import cuestiones as C
-from academic_core.domain.engineering.circuits import etapas as E
-from academic_core.domain.engineering.circuits import semiconductores as S
-from academic_core.domain.engineering.circuits.contrato import EntradaInvalida
-from academic_core.domain.engineering.units import parse_quantity as Q
+from academic_core.domain.circuits.ac import ACStatus, solve_small_signal_ac
+from academic_core.domain.circuits.circuit import Circuit, Component
+from academic_core.domain.circuits.circuits import cuestiones as C
+from academic_core.domain.circuits.circuits import etapas as E
+from academic_core.domain.circuits.circuits import semiconductores as S
+from academic_core.domain.circuits.circuits.contrato import EntradaInvalida
+from academic_core.domain.circuits.units import parse_quantity as Q
 from academic_core.errors import ValidationError
 
 constants = pytest.importorskip("scipy.constants")

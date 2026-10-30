@@ -16,7 +16,7 @@ no coincide con estos datos.
 
 from __future__ import annotations
 
-# Prefijos de módulo (relativos a ``academic_core.domain.engineering``)
+# Prefijos de módulo (relativos a ``academic_core.domain.circuits``)
 PREFIJOS = {
     "c": "circuits",
     "ac": "ac",

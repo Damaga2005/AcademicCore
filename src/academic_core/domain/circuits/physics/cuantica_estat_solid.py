@@ -20,7 +20,7 @@ from __future__ import annotations
 import math
 from typing import Any
 
-from academic_core.domain.engineering.physics.contrato import (
+from academic_core.domain.circuits.physics.contrato import (
     DISCREPANT,
     VERIFIED,
     Seal,

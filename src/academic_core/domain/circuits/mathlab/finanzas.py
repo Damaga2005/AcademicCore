@@ -14,7 +14,7 @@ from __future__ import annotations
 import math
 from fractions import Fraction
 
-from academic_core.domain.engineering.mathlab.trace import Trace
+from academic_core.domain.circuits.mathlab.trace import Trace
 from academic_core.errors import UnsupportedError, ValidationError
 
 
@@ -436,7 +436,7 @@ def vol_implicita(precio, S0, K, r, T, tipo="call",
 def montecarlo_opcion(S0, K, r, sigma, T, N=20000, semilla=7, tipo="call",
                       trace: Trace | None = None) -> dict:
     """MC con Z ~ N(0,1) sembrada; error ∝ 1/√N con intervalo."""
-    from academic_core.domain.engineering.mathlab import eventos as EV
+    from academic_core.domain.circuits.mathlab import eventos as EV
 
     trace = trace if trace is not None else Trace()
     trace.metodo("sen.mc", "S_T lognormal exacta + payoff + media descontada",
@@ -501,7 +501,7 @@ def _dir_tangente(mu, n):
 
 def markowitz(mu, Sigma, m=None, trace: Trace | None = None) -> dict:
     """Cartera de mínima varianza / con retorno m (KKT lineal, con cortos)."""
-    from academic_core.domain.engineering.mathlab import deteccion as DT
+    from academic_core.domain.circuits.mathlab import deteccion as DT
 
     trace = trace if trace is not None else Trace()
     trace.metodo("sen.markowitz", "lagrangiano con wᵀ1 = 1 (y wᵀμ = m): KKT "
@@ -594,7 +594,7 @@ def markowitz_sin_cortos(mu, Sigma, m=None, trace: Trace | None = None) -> dict:
     """
     from itertools import combinations
 
-    from academic_core.domain.engineering.mathlab import deteccion as DT
+    from academic_core.domain.circuits.mathlab import deteccion as DT
 
     trace = trace if trace is not None else Trace()
     base = markowitz(mu, Sigma, None, Trace())     # valida Σ (Sylvester) y dimensiones

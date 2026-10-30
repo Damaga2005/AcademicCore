@@ -16,8 +16,8 @@ from __future__ import annotations
 from collections.abc import Sequence
 from decimal import Decimal
 
-from academic_core.domain.engineering.calc import calculate
-from academic_core.domain.engineering.units import Quantity, parse_quantity
+from academic_core.domain.circuits.calc import calculate
+from academic_core.domain.circuits.units import Quantity, parse_quantity
 from academic_core.domain.electronics.equations import EQUATIONS
 
 _ONE = parse_quantity("1")

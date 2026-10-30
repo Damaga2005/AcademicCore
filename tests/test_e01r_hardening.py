@@ -14,10 +14,10 @@ from decimal import Decimal
 
 import pytest
 
-from academic_core.domain.engineering import gum as G
-from academic_core.domain.engineering.control.margins import margins
-from academic_core.domain.engineering.control.tf import make_tf
-from academic_core.domain.engineering.mna.nonlinear import NonlinearStatus, solve_nonlinear_dc
+from academic_core.domain.circuits import gum as G
+from academic_core.domain.circuits.control.margins import margins
+from academic_core.domain.circuits.control.tf import make_tf
+from academic_core.domain.circuits.mna.nonlinear import NonlinearStatus, solve_nonlinear_dc
 from academic_core.domain.execution import control as ctl
 from academic_core.domain.execution import newton as nwt
 from academic_core.domain.execution import uncertainty as unc
@@ -221,7 +221,7 @@ def test_r_h09_margins_observer_equivalence(num, den):
 
 
 def test_r_h10_margins_errors_identical():
-    from academic_core.domain.engineering.control.errors import ControlError
+    from academic_core.domain.circuits.control.errors import ControlError
     with pytest.raises(ControlError) as a:
         margins("not a loop")
     with pytest.raises(ControlError) as b:

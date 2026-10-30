@@ -33,10 +33,10 @@ import random
 from dataclasses import dataclass
 from decimal import Decimal
 
-from academic_core.domain.engineering.control.response import step_response
-from academic_core.domain.engineering.control.tf import make_tf
-from academic_core.domain.engineering.dsp.dft import fft
-from academic_core.domain.engineering.math.trig import (
+from academic_core.domain.circuits.control.response import step_response
+from academic_core.domain.circuits.control.tf import make_tf
+from academic_core.domain.circuits.dsp.dft import fft
+from academic_core.domain.circuits.math.trig import (
     decimal_pi,
     decimal_sin,
     decimal_sqrt,

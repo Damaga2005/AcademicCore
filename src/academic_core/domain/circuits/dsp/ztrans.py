@@ -19,9 +19,9 @@ from dataclasses import dataclass
 from decimal import Decimal
 from typing import Sequence as _TypingSequence
 
-from academic_core.domain.engineering.control.errors import ControlError, ControlStatus
-from academic_core.domain.engineering.control.poly import Polynomial, make_polynomial
-from academic_core.domain.engineering.math import DecimalComplex, make_context
+from academic_core.domain.circuits.control.errors import ControlError, ControlStatus
+from academic_core.domain.circuits.control.poly import Polynomial, make_polynomial
+from academic_core.domain.circuits.math import DecimalComplex, make_context
 
 MAX_Z_ORDER = 32
 

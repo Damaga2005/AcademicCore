@@ -38,7 +38,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from fractions import Fraction
 
-from academic_core.domain.engineering.mathlab import mvexpr as mx
+from academic_core.domain.circuits.mathlab import mvexpr as mx
 
 __all__ = ["Orden", "orden_en_infinito", "asintotas_de_horizonte_y_oblicua"]
 
@@ -193,7 +193,7 @@ def _parte_lineal(termino: mx.Expr, var: str) -> tuple[Fraction, Fraction] | Non
     remainder over the denominator vanishes. ``None`` when the term is not a
     rational function of ``var`` with rational coefficients.
     """
-    from academic_core.domain.engineering.mathlab import poly as P
+    from academic_core.domain.circuits.mathlab import poly as P
 
     try:
         razon = P.as_ratio(termino, var)

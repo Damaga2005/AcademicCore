@@ -37,9 +37,9 @@ pytest.importorskip("scipy")
 sys.path.insert(0, str(Path(__file__).parent))
 import circuits_shooting as S  # noqa: E402
 
-from academic_core.domain.engineering.circuits import osciladores_rf_gp as G  # noqa: E402
-from academic_core.domain.engineering.circuits.contrato import con_precision  # noqa: E402
-from academic_core.domain.engineering.circuits.osciladores import disena_colpitts  # noqa: E402
+from academic_core.domain.circuits.circuits import osciladores_rf_gp as G  # noqa: E402
+from academic_core.domain.circuits.circuits.contrato import con_precision  # noqa: E402
+from academic_core.domain.circuits.circuits.osciladores import disena_colpitts  # noqa: E402
 
 CASOS = {
     "base": dict(c=dict(l=10e-6, c1=1e-9, c2=4e-9, rc=1000.0, i=1e-3, beta=100.0), vcb="14.01",

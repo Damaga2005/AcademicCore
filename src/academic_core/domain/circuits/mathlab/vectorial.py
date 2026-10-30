@@ -20,9 +20,9 @@ from __future__ import annotations
 import math
 from dataclasses import dataclass
 
-from academic_core.domain.engineering.mathlab import multiple as MI
-from academic_core.domain.engineering.mathlab import mvexpr as mx
-from academic_core.domain.engineering.mathlab.trace import Trace
+from academic_core.domain.circuits.mathlab import multiple as MI
+from academic_core.domain.circuits.mathlab import mvexpr as mx
+from academic_core.domain.circuits.mathlab.trace import Trace
 from academic_core.errors import UnsupportedError, ValidationError
 
 COORDS = ("x", "y", "z")
@@ -37,7 +37,7 @@ def _no(mensaje: str) -> UnsupportedError:
 
 
 def _d(e: mx.Expr, v: str) -> mx.Expr:
-    from academic_core.domain.engineering.mathlab import derive_mv as DM
+    from academic_core.domain.circuits.mathlab import derive_mv as DM
 
     return MI._limpio(DM.differentiate(e, v))
 
@@ -104,7 +104,7 @@ def _norma(v: list[mx.Expr], limites) -> mx.Expr:
 def _raiz_de(R: mx.Expr, limites) -> mx.Expr:
     from fractions import Fraction
 
-    from academic_core.domain.engineering.mathlab import poly as P
+    from academic_core.domain.circuits.mathlab import poly as P
 
     raiz = mx.Root(2, R)
     largos = sorted(n for n in mx.variables(R) if len(n) > 1)
@@ -222,7 +222,7 @@ def divergencia(F, trace: Trace | None = None) -> mx.Expr:
 
 
 def _es_cero(e: mx.Expr) -> bool:
-    from academic_core.domain.engineering.mathlab import verify as V
+    from academic_core.domain.circuits.mathlab import verify as V
 
     try:
         iguales, _, _ = V.check_equivalence(e, mx.Num(0))
@@ -258,7 +258,7 @@ def potencial(F, trace: Trace | None = None) -> mx.Expr:
         trace.regla("vect.no_conservativo", "∇ × F ≠ 0: F no es conservativo",
                     why="un gradiente tiene rotacional nulo (Schwarz)")
         raise _error("NOT_CONSERVATIVE", f"∇ × F = {_txt(rot)} ≠ 0: F no es un gradiente")
-    from academic_core.domain.engineering.mathlab import estudio as ES
+    from academic_core.domain.circuits.mathlab import estudio as ES
 
     singulares = sorted({mx.text(g) for c in F for g, _ in ES._fronteras_con_tipo(c)
                          if mx.variables(g) & set(COORDS)})
@@ -429,7 +429,7 @@ def grafica_curva(curva, puntos: int = 200) -> list:
     De la misma entrada parametrizada que se integra: lo que se dibuja es el
     camino recorrido, no una reconstrucción. Sin puntos válidos no hay serie.
     """
-    from academic_core.domain.engineering.mathlab import contract as C
+    from academic_core.domain.circuits.mathlab import contract as C
 
     series = []
     for k, p in enumerate(_piezas(curva)):
@@ -455,7 +455,7 @@ def grafica_superficie(S, nu: int = 25, nv: int = 25) -> list:
     cuadriláteros pinta (todos los finitos) y cómo los sombrea (normales por
     producto vectorial). Sin puntos válidos no hay malla.
     """
-    from academic_core.domain.engineering.mathlab import contract as C
+    from academic_core.domain.circuits.mathlab import contract as C
 
     mallas = []
     piezas = S if isinstance(S, list) else [S]
@@ -716,7 +716,7 @@ def _singularidades(F, trace, mallas=None) -> None:
     incluidos, por cambio de signo y refinando el mínimo de |g| (un cero aislado
     como el origen de x² + y² no cambia de signo). Si se encuentra uno, el
     teorema NO se aplica y se dice dónde."""
-    from academic_core.domain.engineering.mathlab import estudio as ES
+    from academic_core.domain.circuits.mathlab import estudio as ES
 
     fronteras = []
     for c in F:
@@ -857,7 +857,7 @@ def cuadrica(A, b=None, c=0, trace: Trace | None = None) -> dict:
     cono, paraboloides, cilindros o planos. Los signos salen de los
     autovalores exactos cuando los hay (ℚ/ℚ(√r)) y numéricos si no.
     """
-    from academic_core.domain.engineering.mathlab import algebra as AL
+    from academic_core.domain.circuits.mathlab import algebra as AL
 
     trace = trace if trace is not None else Trace()
     trace.metodo("vect.cuadrica", "autovalores de la parte cuadrática para "

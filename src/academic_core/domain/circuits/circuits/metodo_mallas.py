@@ -14,11 +14,11 @@ from __future__ import annotations
 
 from fractions import Fraction
 
-from academic_core.domain.engineering.circuit import Circuit
-from academic_core.domain.engineering.circuits.metodo_comun import (
+from academic_core.domain.circuits.circuit import Circuit
+from academic_core.domain.circuits.circuits.metodo_comun import (
     SolucionDC, a_fraccion, fmt_frac, halla_ref, resuelve_sistema,
 )
-from academic_core.domain.engineering.circuits.pasos import Traza
+from academic_core.domain.circuits.circuits.pasos import Traza
 
 
 def aplicable(circuito: Circuit, perfil) -> tuple[bool, str]:
@@ -74,7 +74,7 @@ def _arbol_y_mallas(circuito: Circuit, ref: str):
             continue
         a, b = _extremos(c)
         if a not in padre or b not in padre:
-            from academic_core.domain.engineering.mna.errors import (
+            from academic_core.domain.circuits.mna.errors import (
                 FloatingCircuitError,
             )
             raise FloatingCircuitError(

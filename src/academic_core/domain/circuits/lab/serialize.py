@@ -17,9 +17,9 @@ from decimal import Decimal
 from enum import Enum
 from fractions import Fraction
 
-from academic_core.domain.engineering.math.decimal_complex import DecimalComplex
-from academic_core.domain.engineering.math.rational import RationalComplex
-from academic_core.domain.engineering.units import Quantity
+from academic_core.domain.circuits.math.decimal_complex import DecimalComplex
+from academic_core.domain.circuits.math.rational import RationalComplex
+from academic_core.domain.circuits.units import Quantity
 
 from .model import (
     MAX_SERIALIZED_BYTES,
@@ -135,7 +135,7 @@ def canonical(obj):
 
 
 def _canonical_key(key):
-    from academic_core.domain.engineering.mna.analysis import ParamAddress
+    from academic_core.domain.circuits.mna.analysis import ParamAddress
     if isinstance(key, ParamAddress):
         return key.key
     if isinstance(key, str):
@@ -663,7 +663,7 @@ _BASE_UNITS = ("V", "A", "ohm", "S", "F", "H", "s", "Hz", "W", "C", "J",
 
 def _unit_for_dim(dim):
     """Base unit for a dimension tuple (display units never preserved)."""
-    from academic_core.domain.engineering.units import Unit, parse_unit
+    from academic_core.domain.circuits.units import Unit, parse_unit
     for symbol in _BASE_UNITS:
         try:
             unit = parse_unit(symbol)
@@ -673,7 +673,7 @@ def _unit_for_dim(dim):
             return unit
     # Dimensions with no parseable base symbol (device-model registry):
     # construct exact base units (factor 1; stored values are base).
-    from academic_core.domain.engineering.mna.analysis import KP_DIM, LAMBDA_DIM
+    from academic_core.domain.circuits.mna.analysis import KP_DIM, LAMBDA_DIM
     extra = {tuple(KP_DIM): ("A/V2", "A"), tuple(LAMBDA_DIM): ("1/V", "V")}
     if tuple(dim) in extra:
         symbol, base = extra[tuple(dim)]
@@ -688,7 +688,7 @@ def base_quantity(quantity):
     keeps base units only; the execution snapshot is therefore
     normalized so save/load round trips stay bit-identical.
     """
-    from academic_core.domain.engineering.units import Quantity as _Q
+    from academic_core.domain.circuits.units import Quantity as _Q
     unit = _unit_for_dim(list(quantity.dimension))
     if unit is None:
         _fail(f"dimension {list(quantity.dimension)!r} has no base unit")
@@ -701,8 +701,8 @@ def normalize_circuit(circuit):
     Numbers are untouched (base values); only display units are
     normalized. Never mutates the input.
     """
-    from academic_core.domain.engineering.circuit import Circuit, Component
-    from academic_core.domain.engineering.units import Quantity as _Q
+    from academic_core.domain.circuits.circuit import Circuit, Component
+    from academic_core.domain.circuits.units import Quantity as _Q
     out = Circuit(name=circuit.name)
     for comp in circuit.components:
         value = base_quantity(comp.value) if comp.value is not None else None
@@ -724,7 +724,7 @@ def normalize_circuit(circuit):
 
 
 def _quantity_from_doc(node):
-    from academic_core.domain.engineering.units import Quantity as _Q
+    from academic_core.domain.circuits.units import Quantity as _Q
     if not isinstance(node, dict) or set(node) != {"d", "v"}:
         _fail(f"bad Quantity node {node!r}")
     dim = node["d"]
@@ -756,7 +756,7 @@ def _decimal_from_doc(node):
 
 
 def _circuit_from_doc(node):
-    from academic_core.domain.engineering.circuit import Circuit, Component
+    from academic_core.domain.circuits.circuit import Circuit, Component
     if not isinstance(node, dict) or set(node) != {"components", "name", "nets"}:
         _fail("bad circuit node")
     circuit = Circuit(str(node["name"]))
@@ -794,7 +794,7 @@ def _parameters_from_doc(ref, type_letter, node):
                 out[key] = _scalarish(val)
             else:
                 _fail(f"{ref}: unknown V/I parameter {key!r}")
-        from academic_core.domain.engineering.circuit import Component
+        from academic_core.domain.circuits.circuit import Component
         pins = {"+": "x", "-": "y"}
         canonical_parameters(Component(ref, t, None, pins, out, {}))
         return out
@@ -846,7 +846,7 @@ def _wave_from_doc(ref, node):
 
 
 def _addr_from_key(key):
-    from academic_core.domain.engineering.mna.analysis import ParamAddress
+    from academic_core.domain.circuits.mna.analysis import ParamAddress
     if not isinstance(key, str) or "." not in key:
         _fail(f"bad parameter key {key!r}")
     ref, _, fld = key.partition(".")
@@ -854,7 +854,7 @@ def _addr_from_key(key):
 
 
 def _grid_from_doc(node):
-    from academic_core.domain.engineering.mna.analysis import GridSpec
+    from academic_core.domain.circuits.mna.analysis import GridSpec
     kind = node.get("kind")
     if kind == "linear":
         return GridSpec.linear(_decimal_from_doc(node["start"]),
@@ -869,7 +869,7 @@ def _grid_from_doc(node):
 
 
 def _dist_from_doc(node):
-    from academic_core.domain.engineering.mna.analysis import NormalDist, UniformDist
+    from academic_core.domain.circuits.mna.analysis import NormalDist, UniformDist
     if not isinstance(node, dict):
         _fail(f"bad distribution {node!r}")
     if set(node) == {"low", "high"}:
@@ -894,7 +894,7 @@ def _dist_from_doc(node):
 
 
 def _observable_from_doc(node):
-    from academic_core.domain.engineering.mna.analysis import ObservableSpec
+    from academic_core.domain.circuits.mna.analysis import ObservableSpec
     return ObservableSpec(str(node["kind"]), str(node["locator"]))
 
 
@@ -915,17 +915,17 @@ def _addr_list(nodes):
 
 
 def _analysis_from_doc(node):
-    from academic_core.domain.engineering.mna.analysis import (
+    from academic_core.domain.circuits.mna.analysis import (
         MCConfig,
         ParamSweepConfig,
         SweepConfig,
         WorstCaseConfig,
     )
-    from academic_core.domain.engineering.mna.sensitivity import (
+    from academic_core.domain.circuits.mna.sensitivity import (
         ACSensitivityConfig,
         SensitivityConfig,
     )
-    from academic_core.domain.engineering.mna.transient import TransientConfig
+    from academic_core.domain.circuits.mna.transient import TransientConfig
     kind = node.get("kind")
     if kind == AnalysisKind.DC_SWEEP.value:
         cfg = node["config"]

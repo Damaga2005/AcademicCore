@@ -36,10 +36,10 @@ from dataclasses import dataclass
 from fractions import Fraction
 import math
 
-from academic_core.domain.engineering.mathlab import dominio as D
-from academic_core.domain.engineering.mathlab import ecuaciones as E
-from academic_core.domain.engineering.mathlab import mvexpr as mx
-from academic_core.domain.engineering.mathlab import trig
+from academic_core.domain.circuits.mathlab import dominio as D
+from academic_core.domain.circuits.mathlab import ecuaciones as E
+from academic_core.domain.circuits.mathlab import mvexpr as mx
+from academic_core.domain.circuits.mathlab import trig
 from academic_core.errors import UnsupportedError
 
 #: how many sample points per gap, so a sign flip hiding in a gap is unlikely to
@@ -347,7 +347,7 @@ def removibles(e: mx.Expr, var: str = "x") -> tuple[tuple[D.Punto, float], ...]:
     what a limit is, computed in floating point and carrying its own residue:
     ``1/tan(x)`` at ``pi/2`` comes out as 6·10⁻¹⁷ where the answer is exactly 0.
     """
-    from academic_core.domain.engineering.mathlab import trig
+    from academic_core.domain.circuits.mathlab import trig
 
     holes = puntos_inexistentes(e, var)
     if not holes:
@@ -1448,7 +1448,7 @@ def ceros_en_puntos(e: mx.Expr, var: str = "x") -> list[D.Punto] | None:
     ``None`` means «not a finite exact set»: not because the expression has no
     zeros, but because this engine cannot name all of them.
     """
-    from academic_core.domain.engineering.mathlab import poly as P
+    from academic_core.domain.circuits.mathlab import poly as P
 
     if not mx.depends(e, var):
         return None
@@ -1460,7 +1460,7 @@ def ceros_en_puntos(e: mx.Expr, var: str = "x") -> list[D.Punto] | None:
         # exponenciales, logaritmos, raíces, Lambert…: el resolvedor general, y solo
         # si da TODOS los ceros y todos exactos
         return _ceros_generales(e, var)
-    from academic_core.domain.engineering.mathlab import ecuaciones as E
+    from academic_core.domain.circuits.mathlab import ecuaciones as E
 
     # `completar=True`: a sign chart built from HALF the critical points is not an
     # unfinished answer, it is a wrong one. `x**3 - 2x > 0` has three zeros and two
@@ -1488,7 +1488,7 @@ def ceros_en_puntos(e: mx.Expr, var: str = "x") -> list[D.Punto] | None:
 
 
 def _ceros_generales(e: mx.Expr, var: str) -> list[D.Punto] | None:
-    from academic_core.domain.engineering.mathlab import ecuacion_general as EG
+    from academic_core.domain.circuits.mathlab import ecuacion_general as EG
 
     try:
         r = EG.resolver(e, var)
@@ -1637,7 +1637,7 @@ def resolver_inequidad_numerica(texto_inequidad: str, var: str = "x"
     ``None`` when the expression is not periodic (there is no single period to
     describe the whole answer with).
     """
-    from academic_core.domain.engineering.mathlab import continuidad as K
+    from academic_core.domain.circuits.mathlab import continuidad as K
 
     operador, izquierda, derecha = _separa(texto_inequidad)
     g = mx.Sub(_parse(izquierda, var), _parse(derecha, var))

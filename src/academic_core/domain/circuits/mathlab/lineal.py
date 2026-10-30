@@ -21,7 +21,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from fractions import Fraction
 
-from academic_core.domain.engineering.mathlab.trace import Trace
+from academic_core.domain.circuits.mathlab.trace import Trace
 from academic_core.errors import  ValidationError
 
 #: Laplace's expansion is n! — the second path for the determinant stops here
@@ -83,7 +83,7 @@ class Racionales(Cuerpo):
 
     def de(self, valor):
         if isinstance(valor, str):
-            from academic_core.domain.engineering.mathlab import mvexpr as mx
+            from academic_core.domain.circuits.mathlab import mvexpr as mx
 
             exacto = mx.exact_value(mx.parse(valor))
             if exacto is None:
@@ -130,7 +130,7 @@ class Primo(Cuerpo):
     """GF(p) = ℤ_p, p prime — checked at construction."""
 
     def __init__(self, p: int):
-        from academic_core.domain.engineering.mathlab import enteros as Z
+        from academic_core.domain.circuits.mathlab import enteros as Z
 
         if not Z.es_cuerpo(p):
             raise _error("NOT_A_FIELD",
@@ -176,7 +176,7 @@ class Reales(Cuerpo):
 
     def de(self, valor):
         if isinstance(valor, str):
-            from academic_core.domain.engineering.mathlab import mvexpr as mx
+            from academic_core.domain.circuits.mathlab import mvexpr as mx
 
             v = mx.valor_real(mx.parse(valor), {})
             if v is None:
@@ -230,7 +230,7 @@ class Complejos(Cuerpo):
             raise _error("BAD_ENTRY", "un complejo en coma flotante no es exacto: escribe "
                                       "«a + b*i» con a y b fracciones")
         if isinstance(valor, str):
-            from academic_core.domain.engineering.mathlab import mvexpr as mx
+            from academic_core.domain.circuits.mathlab import mvexpr as mx
 
             return _complejo_exacto(mx.parse(valor.replace("j", "i")), valor)
         return (Racionales().de(valor), Fraction(0))
@@ -262,7 +262,7 @@ class Complejos(Cuerpo):
 
 def _complejo_exacto(e, valor: str):
     """``a + b·i`` from a polynomial in ``i`` with rational coefficients."""
-    from academic_core.domain.engineering.mathlab import poly as P
+    from academic_core.domain.circuits.mathlab import poly as P
 
     try:
         p = P.as_poly(e)

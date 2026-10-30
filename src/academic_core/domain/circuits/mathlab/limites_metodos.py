@@ -18,8 +18,8 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from fractions import Fraction
 
-from academic_core.domain.engineering.mathlab import mvexpr as mx
-from academic_core.domain.engineering.mathlab.trace import Trace
+from academic_core.domain.circuits.mathlab import mvexpr as mx
+from academic_core.domain.circuits.mathlab.trace import Trace
 
 
 @dataclass(frozen=True)
@@ -125,7 +125,7 @@ class ProcedimientoLimite:
 
 def clasificar_indeterminacion(expr: mx.Expr, var: str, punto: str, lado: int = 1) -> tuple[str, str]:
     """Identifica el tipo de indeterminación matemática y proporciona su explicación didáctica."""
-    from academic_core.domain.engineering.mathlab import limite as LM_core
+    from academic_core.domain.circuits.mathlab import limite as LM_core
 
     # 1. Comprobar si es 0 por acotada (ej. x*sin(1/x) cuando x->0, o sin(x)/x cuando x->oo)
     try:
@@ -236,7 +236,7 @@ def reducir_indeterminacion(expr: mx.Expr, var: str, punto: str, tipo: str) -> t
 
 def resolver_cero_por_acotada(expr: mx.Expr, var: str, punto: str, lado: int = 1) -> ProcedimientoLimite | None:
     """Resuelve límites del tipo 0 × función acotada aplicando el Teorema del Emparedado."""
-    from academic_core.domain.engineering.mathlab import limite as LM_core
+    from academic_core.domain.circuits.mathlab import limite as LM_core
 
     # Verificar si es cero acotado por escala
     try:
@@ -330,7 +330,7 @@ def resolver_cero_por_acotada(expr: mx.Expr, var: str, punto: str, lado: int = 1
 
 def resolver_factorizacion(expr: mx.Expr, var: str, punto: str, lado: int = 1) -> ProcedimientoLimite | None:
     """Resuelve indeterminaciones 0/0 algebraicas en cocientes de polinomios mediante factorización."""
-    from academic_core.domain.engineering.mathlab import polynomials as P
+    from academic_core.domain.circuits.mathlab import polynomials as P
 
     if not isinstance(expr, mx.Div):
         return None
@@ -409,7 +409,7 @@ def resolver_factorizacion(expr: mx.Expr, var: str, punto: str, lado: int = 1) -
 
 def resolver_conjugado(expr: mx.Expr, var: str, punto: str, lado: int = 1) -> ProcedimientoLimite | None:
     """Resuelve límites con raíces cuadradas o cúbicas mediante multiplicación por el conjugado."""
-    from academic_core.domain.engineering.mathlab import limite as LM_core
+    from academic_core.domain.circuits.mathlab import limite as LM_core
 
     texto_e = mx.text(expr)
     if "sqrt" not in texto_e and "^(1/2)" not in texto_e and "^0.5" not in texto_e and "root" not in texto_e:
@@ -465,7 +465,7 @@ def resolver_conjugado(expr: mx.Expr, var: str, punto: str, lado: int = 1) -> Pr
 
 def resolver_grados_infinito(expr: mx.Expr, var: str, punto: str, lado: int = 1) -> ProcedimientoLimite | None:
     """Resuelve límites de funciones racionales en el infinito por comparación de grados líderes."""
-    from academic_core.domain.engineering.mathlab import polynomials as P
+    from academic_core.domain.circuits.mathlab import polynomials as P
 
     p_str = punto.strip().lstrip("+-")
     if p_str not in ("oo", "inf", "∞"):
@@ -528,7 +528,7 @@ def resolver_grados_infinito(expr: mx.Expr, var: str, punto: str, lado: int = 1)
 
 def resolver_infinitesimos(expr: mx.Expr, var: str, punto: str, lado: int = 1) -> ProcedimientoLimite | None:
     """Resuelve límites aplicando la tabla de infinitésimos equivalentes en factores de productos y cocientes."""
-    from academic_core.domain.engineering.mathlab import limite as LM_core
+    from academic_core.domain.circuits.mathlab import limite as LM_core
 
     equiv_usados: list[str] = []
 
@@ -624,7 +624,7 @@ def resolver_infinitesimos(expr: mx.Expr, var: str, punto: str, lado: int = 1) -
 
 def resolver_numero_e(expr: mx.Expr, var: str, punto: str, lado: int = 1) -> ProcedimientoLimite | None:
     """Resuelve límites exponenciales con indeterminación 1^∞ mediante la regla del número e."""
-    from academic_core.domain.engineering.mathlab import limite as LM_core
+    from academic_core.domain.circuits.mathlab import limite as LM_core
 
     if not isinstance(expr, mx.Pow):
         return None
@@ -696,8 +696,8 @@ def resolver_numero_e(expr: mx.Expr, var: str, punto: str, lado: int = 1) -> Pro
 
 def resolver_lhopital(expr: mx.Expr, var: str, punto: str, lado: int = 1, max_iter: int = 3) -> ProcedimientoLimite | None:
     """Resuelve límites indeterminados 0/0 o ∞/∞ mediante la regla de L'Hôpital con derivadas sucesivas."""
-    from academic_core.domain.engineering.mathlab import limite as LM_core
-    from academic_core.domain.engineering.mathlab import derive_mv as DM
+    from academic_core.domain.circuits.mathlab import limite as LM_core
+    from academic_core.domain.circuits.mathlab import derive_mv as DM
 
     if not isinstance(expr, mx.Div):
         return None
@@ -775,7 +775,7 @@ def resolver_lhopital(expr: mx.Expr, var: str, punto: str, lado: int = 1, max_it
 
 def resolver_taylor(expr: mx.Expr, var: str, punto: str, lado: int = 1, orden_max: int = 6) -> ProcedimientoLimite | None:
     """Resuelve indeterminaciones con cancelaciones complejas mediante desarrollos de Taylor / Maclaurin."""
-    from academic_core.domain.engineering.mathlab import limite as LM_core
+    from academic_core.domain.circuits.mathlab import limite as LM_core
 
     try:
         r_exact = LM_core.limite(expr, var, punto, "+" if lado > 0 else "-" if lado < 0 else "")
@@ -786,7 +786,7 @@ def resolver_taylor(expr: mx.Expr, var: str, punto: str, lado: int = 1, orden_ma
 
     import re
 
-    from academic_core.domain.engineering.mathlab import series as SE
+    from academic_core.domain.circuits.mathlab import series as SE
 
     texto_expr = mx.text(expr)
     presentes = set(re.findall(r"\b([a-z]+)\(", texto_expr))
@@ -882,7 +882,7 @@ def resolver_limite_completo(
     los métodos trabajan por un lado (|t|/t daba 1 cuando el límite no existe).
     Devuelve ``None`` si se llama de forma reentrante desde el propio motor.
     """
-    from academic_core.domain.engineering.mathlab import limite as LM_core
+    from academic_core.domain.circuits.mathlab import limite as LM_core
 
     global _RESOLVIENDO
     if _RESOLVIENDO:

@@ -37,9 +37,9 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from academic_core.domain.engineering import mathlab as _ml
-from academic_core.domain.engineering.mathlab import contract as C
-from academic_core.domain.engineering.mathlab import mvexpr as mx
+from academic_core.domain.circuits import mathlab as _ml
+from academic_core.domain.circuits.mathlab import contract as C
+from academic_core.domain.circuits.mathlab import mvexpr as mx
 from academic_core.ui.lab_view import PlotView, PlotView3D
 from academic_core.ui.workers import ServiceWorker
 
@@ -89,7 +89,7 @@ def operaciones() -> tuple[str, ...]:
 
 def muestra(op: str) -> str:
     """La entrada de ejemplo de la operación, como se escribe en el editor."""
-    from academic_core.domain.engineering.mathlab import pulido as P
+    from academic_core.domain.circuits.mathlab import pulido as P
 
     e = P.MUESTRAS.get(op, "")
     return e if isinstance(e, str) else json.dumps(e, ensure_ascii=False)
@@ -597,7 +597,7 @@ class EjerciciosView(QWidget):
         super().__init__(parent)
         self.pool = QThreadPool(self)
         self.pool.setMaxThreadCount(1)
-        from academic_core.domain.engineering.mathlab import ejercicios as E
+        from academic_core.domain.circuits.mathlab import ejercicios as E
 
         self.E = E
         self.ejercicio = None

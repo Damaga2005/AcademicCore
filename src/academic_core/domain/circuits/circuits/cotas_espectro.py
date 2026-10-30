@@ -42,7 +42,7 @@ from dataclasses import dataclass
 from decimal import ROUND_CEILING, ROUND_FLOOR, ROUND_HALF_EVEN, Context, Decimal
 from fractions import Fraction
 
-from academic_core.domain.engineering.math.trig import decimal_cos, decimal_sin, decimal_pi
+from academic_core.domain.circuits.math.trig import decimal_cos, decimal_sin, decimal_pi
 
 __all__ = ["CotasEspectro", "cotas_espectro"]
 

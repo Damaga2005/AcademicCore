@@ -46,7 +46,7 @@ def _require_open(session):
 
 def create_session(session_id, circuit, metadata=()):
     """Validate the id, deep-copy the circuit, open a session."""
-    from academic_core.domain.engineering.circuit import Circuit
+    from academic_core.domain.circuits.circuit import Circuit
     if not isinstance(circuit, Circuit):
         raise LabConfigError(INVALID_CIRCUIT, "circuit must be a Circuit")
     return LaboratorySession(session_id, deepcopy_circuit(circuit), (),
@@ -63,7 +63,7 @@ def validate_definition(session, definition):
     applicability + references + kind-specific params, sweep-config /
     probe observable coverage, AC_SWEEP input/output refs, budgets.
     """
-    from academic_core.domain.engineering.mna.analysis import (
+    from academic_core.domain.circuits.mna.analysis import (
         InvalidCircuitError,
         resolve_param,
         substitute,

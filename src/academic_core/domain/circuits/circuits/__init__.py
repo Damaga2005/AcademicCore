@@ -20,11 +20,11 @@ siguientes. Cuatro piezas y ninguna calculadora todavía:
   fundamentales, MNA, serie/paralelo, superposición, Thevenin/Norton,
   Millman) con justificación de método, hipótesis y segundo camino.
 
-La fase CI-R renombrará ``domain/engineering`` a ``domain/circuits``; este
+La fase CI-R renombrará ``domain/circuits`` a ``domain/circuits``; este
 paquete viaja con ella sin más cambios.
 """
 
-from academic_core.domain.engineering.circuits import (
+from academic_core.domain.circuits.circuits import (
     bode, cableado, calc_ac, calc_analogico, calc_dc, calc_dispositivos, calc_opamp,
     calc_tiempo, calc_unidades, calculadoras, canonicos, contrato,
     dibujo, diagrama_bloques, ecuaciones, editor, examenes, fasores, grafo_simbolico,

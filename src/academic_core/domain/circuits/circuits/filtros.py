@@ -45,17 +45,17 @@ from dataclasses import dataclass
 from decimal import Decimal
 from fractions import Fraction
 
-from academic_core.domain.engineering.circuits.contrato import (
+from academic_core.domain.circuits.circuits.contrato import (
     EntradaInvalida,
     con_precision,
 )
-from academic_core.domain.engineering.circuits.filtros_aprox import (
+from academic_core.domain.circuits.circuits.filtros_aprox import (
     CON_CEROS,
     TIPOS,
     orden_minimo,
     prototipo,
 )
-from academic_core.domain.engineering.circuits.filtros_topologias import (
+from academic_core.domain.circuits.circuits.filtros_topologias import (
     TECNOLOGIAS,
     Etapa,
     OpAmpReal,
@@ -65,20 +65,20 @@ from academic_core.domain.engineering.circuits.filtros_topologias import (
     omega0_q,
     tf_de_componentes,
 )
-from academic_core.domain.engineering.circuits.pasos import Traza
-from academic_core.domain.engineering.control.poly import (
+from academic_core.domain.circuits.circuits.pasos import Traza
+from academic_core.domain.circuits.control.poly import (
     durand_kerner_roots,
     make_polynomial,
 )
-from academic_core.domain.engineering.control.response import step_response
-from academic_core.domain.engineering.control.tf import (
+from academic_core.domain.circuits.control.response import step_response
+from academic_core.domain.circuits.control.tf import (
     TransferFunctionTF,
     make_tf,
     series,
 )
-from academic_core.domain.engineering.math.decimal_complex import DecimalComplex
-from academic_core.domain.engineering.math.logarithm import decimal_log10
-from academic_core.domain.engineering.math.trig import (
+from academic_core.domain.circuits.math.decimal_complex import DecimalComplex
+from academic_core.domain.circuits.math.logarithm import decimal_log10
+from academic_core.domain.circuits.math.trig import (
     decimal_atan2,
     decimal_cos,
     decimal_pi,
@@ -481,8 +481,8 @@ def _ordena(secciones: list) -> tuple:
 
 def _circuito(etapas: tuple, nombre: str, opamp: OpAmpReal | None = None,
               **opciones):
-    from academic_core.domain.engineering.circuit import Circuit, Component
-    from academic_core.domain.engineering.units import Quantity, parse_unit
+    from academic_core.domain.circuits.circuit import Circuit, Component
+    from academic_core.domain.circuits.units import Quantity, parse_unit
 
     circuito = Circuit(nombre)
     circuito.add(Component("V1", "V", Quantity(_UNO, parse_unit("V")),
@@ -547,10 +547,10 @@ def _a_decimal(x) -> Decimal:
 
 def _h_mna(circuito, frecuencias: tuple) -> list:
     """`V(out)/V(in)` por el MNA de alterna; `None` con su motivo si falla."""
-    from academic_core.domain.engineering.ac.response import (
+    from academic_core.domain.circuits.ac.response import (
         ResponseDefinition, frequency_response, voltage_between,
     )
-    from academic_core.domain.engineering.units import Quantity, parse_unit
+    from academic_core.domain.circuits.units import Quantity, parse_unit
 
     hz = parse_unit("Hz")
     definicion = ResponseDefinition(
@@ -590,7 +590,7 @@ def _h_etapas_s(etapas: tuple, opamp: OpAmpReal | None,
     (rápido). Con `ro` finita, la cascada entera: la etapa siguiente carga la
     salida de la anterior y el producto no es la cascada.
     """
-    from academic_core.domain.engineering.circuits.filtros_mna_s import MnaS
+    from academic_core.domain.circuits.circuits.filtros_mna_s import MnaS
     if _hay_carga(etapas, opamp):
         try:
             mna = MnaS(circuito_cascada(etapas, opamp, **opciones))
@@ -670,7 +670,7 @@ def frecuencias_naturales(etapa: Etapa, opamp: OpAmpReal | None = None,
     `(polos, motivo)`; `polos` es `None` si el cálculo no se pudo hacer, con
     el motivo (falla cerrado).
     """
-    from academic_core.domain.engineering.circuits.filtros_mna_s import MnaS
+    from academic_core.domain.circuits.circuits.filtros_mna_s import MnaS
     try:
         return MnaS(circuito_etapa(etapa, opamp, **opciones)).polos(
             _w(etapa.f0)), ""
@@ -840,7 +840,7 @@ def _analiza_sc(etapas, fclk, tf, ajuste_con_signo, r, bordes_paso,
     idealidades de primer orden de `filtros_sc`: la inyección de carga solo
     desplaza la continua, y la GBW limita el asentamiento de cada fase.
     """
-    from academic_core.domain.engineering.circuits.filtros_sc import (
+    from academic_core.domain.circuits.circuits.filtros_sc import (
         alfa_asentamiento, estabilidad_sc, offset_sc, red_de_etapas,
         respuesta_sc,
     )
@@ -1000,7 +1000,7 @@ def _analiza_sc(etapas, fclk, tf, ajuste_con_signo, r, bordes_paso,
 
 def _analiza_lc(proto, r, fp, f0, ancho, r0, tf, frecuencias) -> dict:
     """Escalera LC (`filtros_lc`), su netlist y el contraste por MNA."""
-    from academic_core.domain.engineering.circuits.filtros_lc import (
+    from academic_core.domain.circuits.circuits.filtros_lc import (
         circuito_escalera, desnormaliza, factor_terminaciones,
         sintetiza_escalera,
     )
@@ -1168,7 +1168,7 @@ def _monte_carlo(etapas, muestras: int, semilla: int, distribucion: str,
 
 def _demuestra_bandas(tf, r, fp, fs, fp2, fs2, limite_paso, as_db) -> tuple:
     """Sturm (`filtros_prueba`) en las bandas enteras, hasta 0 e infinito."""
-    from academic_core.domain.engineering.circuits.filtros_prueba import (
+    from academic_core.domain.circuits.circuits.filtros_prueba import (
         prueba_banda,
     )
     paso = {"paso_bajo": ((_CERO, fp),), "paso_alto": ((fp, None),),
@@ -1988,7 +1988,7 @@ def _disena_filtro(tipo: str, fp, ap_db, fs, as_db, n=None,
     pide_op = any(x is not None for x in (sr_d, vsat_d, vos_d, ib_d, en_d,
                                           in_d, ota_sr_d, ota_vsat_d))
     if pide_op and fclk_d is None:
-        from academic_core.domain.engineering.circuits.filtros_opamp import (
+        from academic_core.domain.circuits.circuits.filtros_opamp import (
             analiza_opamps,
         )
         rejilla = _geomspace(bajo / Decimal(100), alto * Decimal(10), 60)
@@ -2551,7 +2551,7 @@ def _disena_filtro(tipo: str, fp, ap_db, fs, as_db, n=None,
         # etapas (matriz triangular por bloques); con ro, las de la cascada
         # entera, que se calculan como una sola «etapa».
         if _hay_carga(etapas, opamp):
-            from academic_core.domain.engineering.circuits.filtros_mna_s import (
+            from academic_core.domain.circuits.circuits.filtros_mna_s import (
                 MnaS,
             )
 

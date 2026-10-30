@@ -11,8 +11,8 @@ from __future__ import annotations
 
 from decimal import Decimal
 
-from academic_core.domain.engineering.control.errors import ControlError, ControlStatus
-from academic_core.domain.engineering.math import (
+from academic_core.domain.circuits.control.errors import ControlError, ControlStatus
+from academic_core.domain.circuits.math import (
     decimal_atan2,
     decimal_cos,
     decimal_pi,
@@ -88,7 +88,7 @@ def eccentric_from_mean_rad(mean_rad: Decimal, eccentricity: Decimal,
 
 def true_from_eccentric_rad(eccentric_rad: Decimal, eccentricity: Decimal) -> Decimal:
     """nu = 2*atan2(sqrt(1+e)*sin(E/2), sqrt(1-e)*cos(E/2)) in [0, 2pi)."""
-    from academic_core.domain.engineering.math import decimal_sqrt
+    from academic_core.domain.circuits.math import decimal_sqrt
     e_anom = _check_angle(eccentric_rad, "eccentric anomaly")
     e = _check_e(eccentricity)
     ctx = make_context()
@@ -103,7 +103,7 @@ def true_from_eccentric_rad(eccentric_rad: Decimal, eccentricity: Decimal) -> De
 
 def eccentric_from_true_rad(true_rad: Decimal, eccentricity: Decimal) -> Decimal:
     """E = 2*atan2(sqrt(1-e)*sin(nu/2), sqrt(1+e)*cos(nu/2)) in [0, 2pi)."""
-    from academic_core.domain.engineering.math import decimal_sqrt
+    from academic_core.domain.circuits.math import decimal_sqrt
     nu = _check_angle(true_rad, "true anomaly")
     e = _check_e(eccentricity)
     ctx = make_context()

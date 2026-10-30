@@ -41,8 +41,8 @@ from dataclasses import dataclass, field
 from decimal import Decimal
 from fractions import Fraction
 
-from academic_core.domain.engineering.circuits import invariantes as I
-from academic_core.domain.engineering.circuits.contrato import con_precision
+from academic_core.domain.circuits.circuits import invariantes as I
+from academic_core.domain.circuits.circuits.contrato import con_precision
 
 
 # ---------------------------------------------------------------------------

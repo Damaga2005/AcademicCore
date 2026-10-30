@@ -14,12 +14,12 @@ from dataclasses import dataclass, field
 from decimal import Decimal
 from fractions import Fraction
 
-from academic_core.domain.engineering.circuit import Circuit
-from academic_core.domain.engineering.circuits.canonicos import gauss
-from academic_core.domain.engineering.mna.errors import (
+from academic_core.domain.circuits.circuit import Circuit
+from academic_core.domain.circuits.circuits.canonicos import gauss
+from academic_core.domain.circuits.mna.errors import (
     MissingReferenceError,
 )
-from academic_core.domain.engineering.units import Quantity
+from academic_core.domain.circuits.units import Quantity
 
 #: redes de referencia aceptadas, en orden de preferencia
 REFERENCIAS = ("0", "GND")
@@ -89,7 +89,7 @@ class SolucionDC:
 def resuelve_sistema(a: list[list[Fraction]], b: list[Fraction],
                      que: str) -> list[Fraction]:
     """Gauss propio de CI-0; el pivote nulo es sistema singular."""
-    from academic_core.domain.engineering.mna.errors import SingularSystemError
+    from academic_core.domain.circuits.mna.errors import SingularSystemError
     try:
         return gauss(a, b)
     except ZeroDivisionError as exc:

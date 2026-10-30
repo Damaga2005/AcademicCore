@@ -15,7 +15,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from decimal import Decimal
 
-from academic_core.domain.engineering.math.trig import make_context
+from academic_core.domain.circuits.math.trig import make_context
 
 
 @dataclass(frozen=True)
@@ -34,10 +34,10 @@ def trayectoria_smith(gamma_carga, beta_l: Decimal, pasos: int = 24) -> tuple:
     0 a ese punto ✓, que es lo que se ve en la carta cuando la longitud se
     barre ✓.
     """
-    from academic_core.domain.engineering.math.decimal_complex import (
+    from academic_core.domain.circuits.math.decimal_complex import (
         DecimalComplex,
     )
-    from academic_core.domain.engineering.rf.smith import rotate_along_line
+    from academic_core.domain.circuits.rf.smith import rotate_along_line
     if pasos < 2:
         raise ValueError("la trayectoria necesita al menos dos puntos")
     ctx = make_context()
@@ -60,10 +60,10 @@ def gamma_admisible(z, z0):
     Es el motor de RF el que lo calcula (``rf.smith.y_to_gamma`` ✓, con su
     criterio certificado ✓) aplicado a la admitancia normalizada ``y = 1/z`` ✓.
     """
-    from academic_core.domain.engineering.math.decimal_complex import (
+    from academic_core.domain.circuits.math.decimal_complex import (
         DecimalComplex,
     )
-    from academic_core.domain.engineering.rf.smith import normalize, y_to_gamma
+    from academic_core.domain.circuits.rf.smith import normalize, y_to_gamma
     z_norm = normalize(z, z0)
     if z_norm.is_zero_exact():
         raise ValueError("Z = 0 no tiene admancia finita")

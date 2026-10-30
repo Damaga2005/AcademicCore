@@ -29,7 +29,7 @@ from __future__ import annotations
 import math
 from dataclasses import dataclass
 
-from academic_core.domain.engineering.mathlab import mvexpr as mx
+from academic_core.domain.circuits.mathlab import mvexpr as mx
 
 #: grid used to bracket the zeros of a dangerous subexpression
 MALLA = 4000
@@ -263,7 +263,7 @@ def sin_ceros_en(f: mx.Expr, var: str, a: float, b: float) -> bool:
     ``M`` is the largest sampled ``|f'|`` on a grid four times finer, doubled. It
     is only claimed where ``f`` is defined on the whole interval.
     """
-    from academic_core.domain.engineering.mathlab import derive_mv as Dv
+    from academic_core.domain.circuits.mathlab import derive_mv as Dv
 
     try:
         derivada = Dv.differentiate(f, var)

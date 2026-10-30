@@ -25,12 +25,12 @@ from datetime import datetime, timezone
 from decimal import Decimal, localcontext
 from fractions import Fraction
 
-from academic_core.domain.engineering.circuit import Circuit
-from academic_core.domain.engineering.mna.dependent import (
+from academic_core.domain.circuits.circuit import Circuit
+from academic_core.domain.circuits.mna.dependent import (
     DEPENDENT_TYPES,
     describe_dependents,
 )
-from academic_core.domain.engineering.mna.errors import (
+from academic_core.domain.circuits.mna.errors import (
     CircularControlError,
     DimensionalityError,
     FloatingCircuitError,
@@ -39,9 +39,9 @@ from academic_core.domain.engineering.mna.errors import (
     NumericalSolveError,
     UnsupportedElementError,
 )
-from academic_core.domain.engineering.mna.linear import LinearSolveStatus, solve_exact
-from academic_core.domain.engineering.mna.problem import MNAProblem, build_mna_problem
-from academic_core.domain.engineering.mna.result import (
+from academic_core.domain.circuits.mna.linear import LinearSolveStatus, solve_exact
+from academic_core.domain.circuits.mna.problem import MNAProblem, build_mna_problem
+from academic_core.domain.circuits.mna.result import (
     AnalysisResult,
     BranchCurrent,
     ConservationChecks,
@@ -49,7 +49,7 @@ from academic_core.domain.engineering.mna.result import (
     NodeVoltage,
     SolveStatus,
 )
-from academic_core.domain.engineering.units import Quantity, parse_unit
+from academic_core.domain.circuits.units import Quantity, parse_unit
 
 SOLVER_VERSION = "f8b-mna/1.0"
 
@@ -226,7 +226,7 @@ def solve_linear_dc(circuit: Circuit, observer=None) -> AnalysisResult:
         )
 
     if observer is not None:
-        from academic_core.domain.engineering.mna.problem import unknown_labels
+        from academic_core.domain.circuits.mna.problem import unknown_labels
         observer.mna_system(unknown_labels(problem), tuple(tuple(row) for row in problem.matrix),
                             tuple(problem.rhs))
     outcome = solve_exact([list(row) for row in problem.matrix], list(problem.rhs))

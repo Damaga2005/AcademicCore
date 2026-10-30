@@ -13,15 +13,15 @@ from fractions import Fraction
 
 import pytest
 
-from academic_core.domain.engineering.circuit import Circuit, Component
-from academic_core.domain.engineering.circuits.pasos import Traza
-from academic_core.domain.engineering.circuits.transitorio import (
+from academic_core.domain.circuits.circuit import Circuit, Component
+from academic_core.domain.circuits.circuits.pasos import Traza
+from academic_core.domain.circuits.circuits.transitorio import (
     EstadoInicial, Tramo, solve_con_diodos,
 )
-from academic_core.domain.engineering.circuits.tramos import (
+from academic_core.domain.circuits.circuits.tramos import (
     ModeloDiodo, ModeloInconsistente,
 )
-from academic_core.domain.engineering.units import parse_quantity as q
+from academic_core.domain.circuits.units import parse_quantity as q
 
 
 def comp(ref, tipo, valor, pines):
@@ -49,7 +49,7 @@ def test_clamp_parte_en_t_estrella_y_clava():
     te = sol.tramos[0].t_fin
     # t* = ln(5/4.3) ms por despeje a mano
     with __import__("decimal").localcontext() as ctx:
-        from academic_core.domain.engineering.circuits.contrato import (
+        from academic_core.domain.circuits.circuits.contrato import (
             con_precision,
         )
         with con_precision():

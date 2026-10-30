@@ -22,7 +22,7 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass, field
 
-from academic_core.domain.engineering.units import (
+from academic_core.domain.circuits.units import (
     Quantity, UnitError, parse_quantity,
 )
 
@@ -299,7 +299,7 @@ def _enc(value):
 
 def _dec(value):
     from decimal import Decimal
-    from academic_core.domain.engineering.units import Unit
+    from academic_core.domain.circuits.units import Unit
     if isinstance(value, dict):
         if set(value) == {"$q"}:
             v, symbol, base, prefix, dim, factor = value["$q"]

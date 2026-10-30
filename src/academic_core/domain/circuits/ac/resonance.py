@@ -48,29 +48,29 @@ from decimal import Decimal
 from enum import Enum
 from fractions import Fraction
 
-from academic_core.domain.engineering.ac.bode import (
+from academic_core.domain.circuits.ac.bode import (
     BodeResult,
     analyze_bode,
     canonical_frequency_key,
     observed_extrema,
 )
-from academic_core.domain.engineering.ac.impedance import (
+from academic_core.domain.circuits.ac.impedance import (
     ImpedanceCategory,
     ImpedanceValue,
     PortDefinition,
 )
-from academic_core.domain.engineering.ac.phasors import (
+from academic_core.domain.circuits.ac.phasors import (
     magnitude,
 )
-from academic_core.domain.engineering.ac.response import (
+from academic_core.domain.circuits.ac.response import (
     ResponseDefinition,
     TransferFunction,
     frequency_response,
 )
-from academic_core.domain.engineering.ac.solution import ACStatus
-from academic_core.domain.engineering.math.linsolve.problem import NumericMode
-from academic_core.domain.engineering.math.rational import RationalComplex
-from academic_core.domain.engineering.math.trig import make_context
+from academic_core.domain.circuits.ac.solution import ACStatus
+from academic_core.domain.circuits.math.linsolve.problem import NumericMode
+from academic_core.domain.circuits.math.rational import RationalComplex
+from academic_core.domain.circuits.math.trig import make_context
 
 ENGINE_VERSION = "f8d-ac-resonance/1.0"
 
@@ -213,7 +213,7 @@ def _normalize_grid(frequencies) -> list:
     Returns the Quantity list in order. Anything else is caller misuse
     (``ResonanceError``) — D8 never sorts, pads, or repairs grids.
     """
-    from academic_core.domain.engineering.units import (
+    from academic_core.domain.circuits.units import (
         FREQUENCY,
         Quantity,
         parse_quantity,
@@ -369,8 +369,8 @@ def _energy_q_at(circuit, quantity, frequency_key: str) -> QualityFactor:
     type-filtered. Never Infinity: lossless/nonreactive/non-SOLVED yield
     UNDEFINED with reasons. Native arithmetic (exactness-preserving).
     """
-    from academic_core.domain.engineering.ac.power import analyze_power
-    from academic_core.domain.engineering.ac.solver import solve_ac
+    from academic_core.domain.circuits.ac.power import analyze_power
+    from academic_core.domain.circuits.ac.solver import solve_ac
 
     try:
         sol = solve_ac(circuit, quantity, NumericMode.AUTO)

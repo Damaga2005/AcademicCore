@@ -32,9 +32,9 @@ import math
 from dataclasses import dataclass, field
 from fractions import Fraction
 
-from academic_core.domain.engineering.mathlab import mvexpr as mx
-from academic_core.domain.engineering.mathlab import verify as V
-from academic_core.domain.engineering.mathlab.trace import Trace
+from academic_core.domain.circuits.mathlab import mvexpr as mx
+from academic_core.domain.circuits.mathlab import verify as V
+from academic_core.domain.circuits.mathlab.trace import Trace
 from academic_core.errors import UnsupportedError, ValidationError
 
 #: tipos de entrega de §7
@@ -303,7 +303,7 @@ def _lim_potencia(g: Generador, dif: str) -> Ejercicio:
     otro b el numerador no se anula, el límite no existe y el bucle de
     reintentos lo tiraba. Por eso el tema solo producía cuatro enunciados.
     """
-    from academic_core.domain.engineering.mathlab import limite as LI
+    from academic_core.domain.circuits.mathlab import limite as LI
     a = g._azar(2, 5, 1)
     b = g._azar(1, 5, 2)
     expr = f"(x^{a}-{b ** a})/(x-{b})"
@@ -324,7 +324,7 @@ def _lim_potencia(g: Generador, dif: str) -> Ejercicio:
 
 def _lim_trig(g: Generador, dif: str) -> Ejercicio:
     """(1 − cos(a·x))/x² = a²/2: el único límite notable que no es un cociente de potencias."""
-    from academic_core.domain.engineering.mathlab import limite as LI
+    from academic_core.domain.circuits.mathlab import limite as LI
     a = g._azar(2, 6, 3)
     expr = f"(1-cos({a}*x))/(x^2)"
     t = Trace()
@@ -344,7 +344,7 @@ def _lim_trig(g: Generador, dif: str) -> Ejercicio:
 
 def _lim_seno(g: Generador, dif: str) -> Ejercicio:
     """sen(a·x)/(a·x) = 1: sale 0/0 y se resuelve con el límite fundamental."""
-    from academic_core.domain.engineering.mathlab import limite as LI
+    from academic_core.domain.circuits.mathlab import limite as LI
     a = g._azar(2, 8, 4)
     expr = f"sen({a}*x)/({a}*x)"
     t = Trace()
@@ -364,7 +364,7 @@ def _lim_seno(g: Generador, dif: str) -> Ejercicio:
 
 def _lim_exp(g: Generador, dif: str) -> Ejercicio:
     """(exp(a·x) − 1)/x = a: el derivada de la exponencial en el origen."""
-    from academic_core.domain.engineering.mathlab import limite as LI
+    from academic_core.domain.circuits.mathlab import limite as LI
     a = g._azar(2, 6, 5)
     expr = f"(exp({a}*x)-1)/x"
     t = Trace()
@@ -384,7 +384,7 @@ def _lim_exp(g: Generador, dif: str) -> Ejercicio:
 
 def _lim_log(g: Generador, dif: str) -> Ejercicio:
     """ln(1 + a·x)/x = a: el mismo procedimiento, con el logaritmo."""
-    from academic_core.domain.engineering.mathlab import limite as LI
+    from academic_core.domain.circuits.mathlab import limite as LI
     a = g._azar(2, 7, 6)
     expr = f"ln(1+{a}*x)/x"
     t = Trace()
@@ -418,8 +418,8 @@ def _limite_vale(ex: Ejercicio) -> bool:
 
 
 def _g_derivada(g: Generador, dif: str) -> Ejercicio:
-    from academic_core.domain.engineering.mathlab import derive_mv as D
-    from academic_core.domain.engineering.mathlab import limite as LM
+    from academic_core.domain.circuits.mathlab import derive_mv as D
+    from academic_core.domain.circuits.mathlab import limite as LM
     a, n = g._azar(2, 6, 3), g._azar(2, 4, 4)
     expr = f"x^{a}*exp({n}*x)"
     t = Trace()
@@ -439,7 +439,7 @@ def _g_derivada(g: Generador, dif: str) -> Ejercicio:
 
 def _g_integral(g: Generador, dif: str) -> Ejercicio:
     """Integral definida: la pide al motor, con su segundo camino."""
-    from academic_core.domain.engineering.mathlab import contract as C
+    from academic_core.domain.circuits.mathlab import contract as C
     a = g._azar(1, 4, 5)
     b = g._azar(1, 3, 6)
     r = C.calcular(C.Peticion("integrar", {"integrando": f"x^{a}", "var": "x",
@@ -459,7 +459,7 @@ def _g_integral(g: Generador, dif: str) -> Ejercicio:
 
 def _g_lineal(g: Generador, dif: str) -> Ejercicio:
     """Determinante, resuelto por el motor lineal (no por la fórmula escrita)."""
-    from academic_core.domain.engineering.mathlab import lineal as L
+    from academic_core.domain.circuits.mathlab import lineal as L
     a = g._azar(1, 6, 7)
     b = g._azar(1, 6, 8)
     c = g._azar(1, 6, 9)
@@ -485,7 +485,7 @@ def _det_val(e: Ejercicio) -> bool:
 
 
 def _g_ecuacion(g: Generador, dif: str) -> Ejercicio:
-    from academic_core.domain.engineering.mathlab import contract as C
+    from academic_core.domain.circuits.mathlab import contract as C
     a = g._azar(2, 9, 11)
     b = g._azar(1, 9, 12)
     r = C.calcular(C.Peticion("resolver", f"{a}*x={b}"))
@@ -505,7 +505,7 @@ def _g_ecuacion(g: Generador, dif: str) -> Ejercicio:
 
 def _g_espacio(g: Generador, dif: str) -> Ejercicio:
     """Base ortonormal: respuesta NO única, se corrige por propiedad (§7)."""
-    from academic_core.domain.engineering.mathlab import algebra as AL
+    from academic_core.domain.circuits.mathlab import algebra as AL
     a, b, c, d = (g._azar(1, 4, 13), g._azar(1, 4, 14),
                   g._azar(1, 4, 15), g._azar(1, 4, 16))
     t = Trace()
@@ -539,7 +539,7 @@ def _tra(g: Generador, dif: str, eid: str, f: str, enunciado: str,
          pistas: tuple[str, ...]) -> Ejercicio:
     """Calcula L{f(t)} por el motor y monta el ejercicio. La solución la pide la
     calculadora, no la escribe el generador."""
-    from academic_core.domain.engineering.mathlab import contract as C
+    from academic_core.domain.circuits.mathlab import contract as C
     r = C.calcular(C.Peticion("laplace", {"calculo": "directa", "f": f, "var": "t"}))
     # el texto de la calculadora trae la región de convergencia detrás; aquí
     # solo la expresión, que es lo que se pide

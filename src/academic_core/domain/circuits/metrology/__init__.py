@@ -6,8 +6,8 @@ Only significant-figures formatting, the traceability data model and the
 report envelope are new (gate O9/O10); everything else is REUSE/WRAP/ADAPT.
 """
 
-from academic_core.domain.engineering.metrology.errors import MetrologyError, MetrologyStatus
-from academic_core.domain.engineering.metrology.o1_inputs import (
+from academic_core.domain.circuits.metrology.errors import MetrologyError, MetrologyStatus
+from academic_core.domain.circuits.metrology.o1_inputs import (
     MAX_METROLOGY_INPUTS,
     type_a,
     type_a_from_waveform,
@@ -17,7 +17,7 @@ from academic_core.domain.engineering.metrology.o1_inputs import (
     type_b_triangular,
     waveform_to_observations,
 )
-from academic_core.domain.engineering.metrology.o2_propagate import (
+from academic_core.domain.circuits.metrology.o2_propagate import (
     DEFAULT_COVERAGE_PROBABILITY,
     MC_AGREEMENT_TOLERANCE,
     build_correlation,
@@ -26,7 +26,7 @@ from academic_core.domain.engineering.metrology.o2_propagate import (
     evaluate_budget,
     sensitivity_of,
 )
-from academic_core.domain.engineering.metrology.o3_circuit import (
+from academic_core.domain.circuits.metrology.o3_circuit import (
     ac_sensitivities,
     copula_marginal_stats,
     correlated_normal_samples,
@@ -36,28 +36,28 @@ from academic_core.domain.engineering.metrology.o3_circuit import (
     run_mc,
     validate_mc_vs_analytic,
 )
-from academic_core.domain.engineering.metrology.o4_significant import (
+from academic_core.domain.circuits.metrology.o4_significant import (
     display_decade,
     format_result,
     format_uncertainty,
 )
-from academic_core.domain.engineering.metrology.o5_traceability import (
+from academic_core.domain.circuits.metrology.o5_traceability import (
     TRACE_TAG,
     TraceChain,
     TraceNode,
     canonical_json,
     chain_digest,
 )
-from academic_core.domain.engineering.metrology.o6_tolerances import (
+from academic_core.domain.circuits.metrology.o6_tolerances import (
     ResultadoTolerancias,
     Tolerancia,
     analizar_tolerancias,
 )
-from academic_core.domain.engineering.metrology.o7_montecarlo import (
+from academic_core.domain.circuits.metrology.o7_montecarlo import (
     ResultadoMonteCarlo,
     simular_gum,
 )
-from academic_core.domain.engineering.metrology.report import (
+from academic_core.domain.circuits.metrology.report import (
     EQUIVALENT,
     INVALID_SERIALIZATION,
     MAX_SERIALIZED_BYTES,

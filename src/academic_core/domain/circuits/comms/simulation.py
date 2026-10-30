@@ -13,22 +13,22 @@ import hashlib
 from dataclasses import dataclass
 from decimal import Decimal
 
-from academic_core.domain.engineering.comms.constellation import (
+from academic_core.domain.circuits.comms.constellation import (
     Constellation,
     bpsk_constellation,
 )
-from academic_core.domain.engineering.comms.metrics import (
+from academic_core.domain.circuits.comms.metrics import (
     SIMULATION,
     MetricResult,
     ber_bpsk,
     from_db10,
 )
-from academic_core.domain.engineering.comms.modulation import (
+from academic_core.domain.circuits.comms.modulation import (
     bpsk_demodulate,
 )
-from academic_core.domain.engineering.control.errors import ControlError, ControlStatus
-from academic_core.domain.engineering.control.response import decimal_exp
-from academic_core.domain.engineering.math import (
+from academic_core.domain.circuits.control.errors import ControlError, ControlStatus
+from academic_core.domain.circuits.control.response import decimal_exp
+from academic_core.domain.circuits.math import (
     DecimalComplex,
     decimal_cos,
     decimal_pi,
@@ -36,7 +36,7 @@ from academic_core.domain.engineering.math import (
     decimal_sqrt,
     make_context,
 )
-from academic_core.domain.engineering.math.logarithm import decimal_ln10, decimal_log10
+from academic_core.domain.circuits.math.logarithm import decimal_ln10, decimal_log10
 
 MAX_MC_BITS = 1000000
 MAX_UNIFORMS = 2000000

@@ -29,9 +29,9 @@ import pytest
 from PySide6.QtCore import QRectF, Qt
 from PySide6.QtGui import QImage, QPainter, QPixmap
 
-from academic_core.domain.engineering.control import plots as P
-from academic_core.domain.engineering.control.errors import ControlStatus
-from academic_core.domain.engineering.control.tf import make_tf
+from academic_core.domain.circuits.control import plots as P
+from academic_core.domain.circuits.control.errors import ControlStatus
+from academic_core.domain.circuits.control.tf import make_tf
 from academic_core.ui.control import (
     ControlPage, Lienzo, mapea, pinta_bode, pinta_escalon, pinta_nyquist,
     pinta_plano_s,

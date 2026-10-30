@@ -32,8 +32,8 @@ import re
 from dataclasses import dataclass, field
 from fractions import Fraction
 
-from academic_core.domain.engineering.mathlab import mvexpr as mx
-from academic_core.domain.engineering.mathlab.trace import Trace
+from academic_core.domain.circuits.mathlab import mvexpr as mx
+from academic_core.domain.circuits.mathlab.trace import Trace
 from academic_core.errors import UnsupportedError, ValidationError
 
 #: two exact positions closer than this are the same point
@@ -217,7 +217,7 @@ def _es_cero(e: mx.Expr) -> bool:
 
 
 def _limpio(e: mx.Expr) -> mx.Expr:
-    from academic_core.domain.engineering.mathlab import limite as LM
+    from academic_core.domain.circuits.mathlab import limite as LM
 
     return LM._limpio(e)
 
@@ -292,7 +292,7 @@ def _argumento(texto: str, inicio: int) -> tuple[str, int]:
 
 
 def _polinomio(arg: str, var: str):
-    from academic_core.domain.engineering.mathlab import poly as P
+    from academic_core.domain.circuits.mathlab import poly as P
 
     e = mx.parse(arg)
     if set(mx.variables(e)) - {var}:
@@ -309,8 +309,8 @@ def _polinomio(arg: str, var: str):
 
 def _lineal_exacto(arg: str, var: str) -> tuple[Fraction, mx.Expr] | None:
     """arg = a·t + c con a racional ≠ 0 y c constante exacta cualquiera (t − π)."""
-    from academic_core.domain.engineering.mathlab import derive_mv as DM
-    from academic_core.domain.engineering.mathlab import limite as LM
+    from academic_core.domain.circuits.mathlab import derive_mv as DM
+    from academic_core.domain.circuits.mathlab import limite as LM
 
     try:
         e = mx.parse(arg)
@@ -341,7 +341,7 @@ def _lineal(p, var: str) -> tuple[Fraction, Fraction] | None:
 def _raices_reales(p, var: str, arg: str) -> list[tuple[Punto, int]]:
     """ALL real roots with multiplicity: exact when possible; otherwise isolated by
     Sturm's theorem (the count is exact) and given as approximate positions."""
-    from academic_core.domain.engineering.mathlab import raices as RZ
+    from academic_core.domain.circuits.mathlab import raices as RZ
 
     coefs = RZ._polinomio_de(mx.parse(arg), var)
     if coefs is None:
@@ -411,7 +411,7 @@ def _escalon_en(arg: str, var: str, t0: Punto, u0: Fraction | None) -> Fraction:
 
 
 def _derivadas(coef: mx.Expr, var: str, k: int) -> list[mx.Expr]:
-    from academic_core.domain.engineering.mathlab import derive_mv as DM
+    from academic_core.domain.circuits.mathlab import derive_mv as DM
 
     salida = [coef]
     for _ in range(k):
@@ -450,7 +450,7 @@ def _delta_de_g(e: mx.Expr, var: str, arg: str, k: int, trace: Trace) -> list[Im
     δ⁽ʲ⁺¹⁾(g) = (1/g′)·d/dt δ⁽ʲ⁾(g): each step differentiates the impulses and
     multiplies by 1/g′ (smooth at simple roots) with the Leibniz sifting rule.
     """
-    from academic_core.domain.engineering.mathlab import derive_mv as DM
+    from academic_core.domain.circuits.mathlab import derive_mv as DM
 
     dg = _limpio(DM.differentiate(e, var))
     base: list[Impulso] = []
@@ -615,7 +615,7 @@ def _lado(tramo: Tramo, var: str, t0: Punto) -> mx.Expr:
 def derivada(D: Distribucion, trace: Trace | None = None) -> Distribucion:
     """Ordinary derivative on each piece, a delta of area «jump» at each break, and
     each δ⁽ᵏ⁾ becomes δ⁽ᵏ⁺¹⁾."""
-    from academic_core.domain.engineering.mathlab import derive_mv as DM
+    from academic_core.domain.circuits.mathlab import derive_mv as DM
 
     trace = trace if trace is not None else Trace()
     tramos = tuple(Tramo(t.desde, t.hasta, _limpio(DM.differentiate(t.expr, D.var)))
@@ -694,7 +694,7 @@ def integral(D: Distribucion, a, b, *, extremo: str | None = None,
 
 
 def _integral_ordinaria(f: mx.Expr, var: str, a: Punto, b: Punto) -> mx.Expr:
-    import academic_core.domain.engineering.mathlab as ML
+    import academic_core.domain.circuits.mathlab as ML
 
     if not mx.depends(f, var):
         return _limpio(mx.Mul(f, mx.Sub(b.expr, a.expr)))

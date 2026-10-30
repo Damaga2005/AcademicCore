@@ -33,7 +33,7 @@ from dataclasses import dataclass
 from enum import Enum
 from typing import List, Sequence, Tuple
 
-from academic_core.domain.engineering.signals.conv import sinc
+from academic_core.domain.circuits.signals.conv import sinc
 
 
 # ---------------------------------------------------------------------------

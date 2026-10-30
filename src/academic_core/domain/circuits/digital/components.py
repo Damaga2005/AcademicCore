@@ -33,7 +33,7 @@ from dataclasses import dataclass
 from enum import Enum
 from types import MappingProxyType
 
-from academic_core.domain.engineering.digital.core import (
+from academic_core.domain.circuits.digital.core import (
     MAX_NETS,
     LogicState,
     _invalid,

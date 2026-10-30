@@ -9,9 +9,9 @@ from __future__ import annotations
 
 import pytest
 
-from academic_core.domain.engineering.mathlab import contract as C
-from academic_core.domain.engineering.mathlab import trayectorias as TR
-from academic_core.domain.engineering.mathlab import verify as V
+from academic_core.domain.circuits.mathlab import contract as C
+from academic_core.domain.circuits.mathlab import trayectorias as TR
+from academic_core.domain.circuits.mathlab import verify as V
 
 
 def test_trayectorias_circulos_tangentes_jimenez_urroz():

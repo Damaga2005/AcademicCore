@@ -31,11 +31,11 @@ import math
 from dataclasses import dataclass, field
 from fractions import Fraction
 
-from academic_core.domain.engineering.mathlab import continuidad as K
-from academic_core.domain.engineering.mathlab import derive_mv as D
-from academic_core.domain.engineering.mathlab import mvexpr as mx
-from academic_core.domain.engineering.mathlab import verify as V
-from academic_core.domain.engineering.mathlab.trace import Trace
+from academic_core.domain.circuits.mathlab import continuidad as K
+from academic_core.domain.circuits.mathlab import derive_mv as D
+from academic_core.domain.circuits.mathlab import mvexpr as mx
+from academic_core.domain.circuits.mathlab import verify as V
+from academic_core.domain.circuits.mathlab.trace import Trace
 from academic_core.errors import UnsupportedError, ValidationError
 
 _T = "t_"           # parámetro de las rectas: no choca con nombres de usuario
@@ -110,8 +110,8 @@ def _texto(e: mx.Expr | None) -> str:
 def _limpia(e: mx.Expr) -> mx.Expr:
     """Forma corta de una constante o expresión, solo si vale lo mismo."""
     try:
-        from academic_core.domain.engineering.mathlab import poly as P
-        from academic_core.domain.engineering.mathlab import trig as TR
+        from academic_core.domain.circuits.mathlab import poly as P
+        from academic_core.domain.circuits.mathlab import trig as TR
 
         c = TR.simplify(P.to_expr(P.as_poly(TR.simplify(e))))
     except Exception:  # noqa: BLE001
@@ -185,7 +185,7 @@ def _sin_abs(e: mx.Expr, var: str, c: float, lado: int) -> mx.Expr | None:
 
 def _lim_1v(e: mx.Expr, var: str, punto: str = "0", lado: str = "",
             _partido: bool = False) -> Lim:
-    from academic_core.domain.engineering.mathlab import limite as LM
+    from academic_core.domain.circuits.mathlab import limite as LM
 
     if not _partido and _tiene_abs(e) and mx.variables(e) == {var}:
         c = _real(mx.parse(punto))
@@ -245,7 +245,7 @@ def _por_recta(f: mx.Expr, vars: list[str], a: dict[str, mx.Expr], v) -> mx.Expr
 
 def _polar(f: mx.Expr, x: str, y: str, a: dict[str, mx.Expr], trace: Trace) -> Lim | None:
     """Prueba en polares cuando el ángulo desaparece: entonces el límite es uniforme."""
-    from academic_core.domain.engineering.mathlab import multiple as MI
+    from academic_core.domain.circuits.mathlab import multiple as MI
 
     r, ph = mx.Sym("r_"), mx.Sym("phi_")
     g = _sustituye(f, {x: mx.Add(a[x], mx.Mul(r, mx.Call("cos", (ph,)))),
@@ -281,7 +281,7 @@ def limite_nv(f: mx.Expr, vars: list[str], a: dict[str, mx.Expr],
         trace.regla("dif.limite_1v", f"lim f cuando {x} → {_texto(a[x])}", after=r.texto)
         return r
     if len(vars) == 2:
-        from academic_core.domain.engineering.mathlab import varias as VA
+        from academic_core.domain.circuits.mathlab import varias as VA
 
         x, y = vars
         try:
@@ -304,7 +304,7 @@ def limite_nv(f: mx.Expr, vars: list[str], a: dict[str, mx.Expr],
             return Lim(False, None, d.texto())
         return Lim(None, None, d.texto())
     # n ≥ 3: refutación por rectas
-    from academic_core.domain.engineering.mathlab import limites_metodos as LMM
+    from academic_core.domain.circuits.mathlab import limites_metodos as LMM
 
     valores: list[tuple[str, mx.Expr | None, str]] = []
     for v in _direcciones(len(vars)):
@@ -741,7 +741,7 @@ class EstudioGlobal:
 
 
 def _candidatos(f: mx.Expr, var: str) -> tuple[list, bool, list[str]]:
-    from academic_core.domain.engineering.mathlab import estudio as ES
+    from academic_core.domain.circuits.mathlab import estudio as ES
 
     try:
         exprs = [f, D.differentiate(f, var)]

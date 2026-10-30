@@ -19,9 +19,9 @@ from decimal import Decimal as D
 
 import pytest
 
-from academic_core.domain.engineering.circuit import Circuit, Component
-from academic_core.domain.engineering.circuits import dibujo as B
-from academic_core.domain.engineering.units import parse_quantity as q
+from academic_core.domain.circuits.circuit import Circuit, Component
+from academic_core.domain.circuits.circuits import dibujo as B
+from academic_core.domain.circuits.units import parse_quantity as q
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 

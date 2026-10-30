@@ -21,12 +21,12 @@ import numpy as np
 import pytest
 import scipy.signal as ss
 
-from academic_core.domain.engineering.circuits.contrato import EntradaInvalida
-from academic_core.domain.engineering.circuits.filtros import (
+from academic_core.domain.circuits.circuits.contrato import EntradaInvalida
+from academic_core.domain.circuits.circuits.filtros import (
     disena_filtro,
     vecinos_serie,
 )
-from academic_core.domain.engineering.circuits.filtros_prueba import prueba_banda
+from academic_core.domain.circuits.circuits.filtros_prueba import prueba_banda
 
 
 def _detalle(filtro) -> dict:

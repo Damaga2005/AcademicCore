@@ -19,7 +19,7 @@ from pathlib import Path
 
 import pytest
 
-from academic_core.domain.engineering.digital import (
+from academic_core.domain.circuits.digital import (
     MAX_CAPTURE_CHANNELS,
     MAX_CAPTURE_SAMPLES,
     MAX_NETS,
@@ -53,7 +53,7 @@ from academic_core.errors import IntegrationError, ValidationError
 D = Decimal
 L, H = LogicState.LOW, LogicState.HIGH
 R, F, B = TriggerEdge.RISING, TriggerEdge.FALLING, TriggerEdge.BOTH
-DIGITAL_DIR = Path(__file__).resolve().parents[1] / "src" / "academic_core" / "domain" / "engineering" / "digital"
+DIGITAL_DIR = Path(__file__).resolve().parents[1] / "src" / "academic_core" / "domain" / "circuits" / "digital"
 FIXTURES = Path(__file__).resolve().parent / "fixtures" / "logic_analyzer"
 LA = LogicAnalyzer()
 
@@ -432,7 +432,7 @@ def test_q5_n03_repeated_input_nets():
 def test_q5_n04_analyzer_never_evaluates_gates():
     tree = ast.parse((DIGITAL_DIR / "analyzer.py").read_text(encoding="utf-8"))
     imported = {(n.module or "") for n in ast.walk(tree) if isinstance(n, ast.ImportFrom)}
-    assert "academic_core.domain.engineering.digital.components" not in imported
+    assert "academic_core.domain.circuits.digital.components" not in imported
     names = {n.attr for n in ast.walk(tree) if isinstance(n, ast.Attribute)}
     assert not names & {"evaluate", "evaluator", "update_net", "output_state", "_evaluators", "_captured"}
     classes = [n.name for f in DIGITAL_DIR.glob("*.py")
@@ -485,7 +485,7 @@ import sys
 sys.path.insert(0, {src!r})
 sys.path.insert(0, {tests!r})
 import test_f8q5_logic_analyzer as m
-from academic_core.domain.engineering.digital import verify_capture
+from academic_core.domain.circuits.digital import verify_capture
 out = []
 for build, config in m.determinism_cases():
     r = m.LA.capture(build(), config)

@@ -10,8 +10,8 @@ from abc import ABC, abstractmethod
 from dataclasses import dataclass, field
 from typing import Any
 
-from academic_core.domain.engineering.structural.elements import CircuitGraph
-from academic_core.domain.engineering.structural.types import TopologyType
+from academic_core.domain.circuits.structural.elements import CircuitGraph
+from academic_core.domain.circuits.structural.types import TopologyType
 
 
 @dataclass(frozen=True)

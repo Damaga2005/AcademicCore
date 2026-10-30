@@ -45,8 +45,8 @@ from __future__ import annotations
 from dataclasses import dataclass
 from fractions import Fraction
 
-from academic_core.domain.engineering.mathlab import mvexpr as mx
-from academic_core.domain.engineering.mathlab import trig as T
+from academic_core.domain.circuits.mathlab import mvexpr as mx
+from academic_core.domain.circuits.mathlab import trig as T
 from academic_core.errors import UnsupportedError
 
 #: the order is capped: a series to the thousandth term is a number, not a series,
@@ -543,7 +543,7 @@ def taylor(expresion: mx.Expr, centro, orden: int, var: str = "x") -> Serie:
     to surface as «no se sabe imprimir int» from inside ``as_poly``.
     """
     _exigir_orden(orden)
-    from academic_core.domain.engineering.mathlab import derive_mv as D
+    from academic_core.domain.circuits.mathlab import derive_mv as D
 
     if not isinstance(centro, mx.Expr):
         if isinstance(centro, (int, Fraction)):
@@ -628,7 +628,7 @@ def _serie_formal(expresion: mx.Expr, orden: int, centro: mx.Expr,
     expression-size limit, and ``exp(x)`` about 2 was refused as having «no Taylor
     expansion» when its coefficients are ``e²/k!``.
     """
-    from academic_core.domain.engineering.mathlab import serie_formal as F
+    from academic_core.domain.circuits.mathlab import serie_formal as F
 
     try:
         coeficientes = F.coeficientes(expresion, var, centro, orden + 2)
@@ -819,7 +819,7 @@ def _valor_en(derivada: mx.Expr, var: str, centro: mx.Expr) -> mx.Expr:
     Building a polynomial out of those writes a quotient by zero into every
     coefficient and calls the result an approximation (§5.4).
     """
-    from academic_core.domain.engineering.mathlab import poly as P
+    from academic_core.domain.circuits.mathlab import poly as P
 
     e = T.simplify(mx.substitute(derivada, var, centro))
     try:
@@ -851,7 +851,7 @@ def _coeficiente(valor: mx.Expr, factorial: int) -> mx.Expr:
     where it gives ``x^3``. A cancellation between two bugs is the hardest kind
     to see, because every intermediate value looks plausible.
     """
-    from academic_core.domain.engineering.mathlab import poly as P
+    from academic_core.domain.circuits.mathlab import poly as P
 
     cociente = mx.Div(valor, mx.Num(Fraction(factorial)))
     try:
@@ -862,7 +862,7 @@ def _coeficiente(valor: mx.Expr, factorial: int) -> mx.Expr:
 
 
 def _suma(piezas: list[mx.Expr]) -> mx.Expr:
-    from academic_core.domain.engineering.mathlab import poly as P
+    from academic_core.domain.circuits.mathlab import poly as P
 
     total = mx.ZERO
     for pieza in piezas:

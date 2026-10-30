@@ -31,8 +31,8 @@ from dataclasses import dataclass
 from decimal import Decimal
 from fractions import Fraction
 
-from academic_core.domain.engineering.circuits.contrato import EntradaInvalida, con_precision
-from academic_core.domain.engineering.math.trig import decimal_pi, decimal_sin
+from academic_core.domain.circuits.circuits.contrato import EntradaInvalida, con_precision
+from academic_core.domain.circuits.math.trig import decimal_pi, decimal_sin
 
 __all__ = ["ConversionAD", "adc_sar", "adc_flash", "adc_pipeline",
            "adc_doble_rampa", "sigma_delta", "reconstruccion"]
@@ -191,7 +191,7 @@ def sigma_delta(amplitud="0.5", osr=32, n_muestras=4096, ciclos=3) -> dict:
     Lo que se verifica es la simulación: la componente en banda reproduce la
     amplitud de la entrada y la salida no tiene continua.
     """
-    from academic_core.domain.engineering.dsp.dft import fft
+    from academic_core.domain.circuits.dsp.dft import fft
     A = Decimal(str(amplitud))
     if not (0 < A < 1):
         raise EntradaInvalida("la amplitud tiene que estar en (0, 1) (fondo de escala ±1)")
@@ -244,7 +244,7 @@ def sigma_delta(amplitud="0.5", osr=32, n_muestras=4096, ciclos=3) -> dict:
 
 def reconstruccion(n, vref="1", puntos=1000, n_fft=1024, ciclos=7) -> dict:
     """DAC∘ADC con el cuantizador de redondeo: error ≤ LSB/2 y SNR por FFT."""
-    from academic_core.domain.engineering.dsp.dft import fft
+    from academic_core.domain.circuits.dsp.dft import fft
     N = int(n)
     if not (2 <= N <= 16):
         raise EntradaInvalida("N entre 2 y 16")

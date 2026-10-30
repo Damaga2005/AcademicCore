@@ -22,7 +22,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from academic_core.domain.engineering.symbolic.expr import invalid
+from academic_core.domain.circuits.symbolic.expr import invalid
 
 MAX_STEPS = 2000
 # Every recorded text has to fit the trace format. The mathlab trace, which is

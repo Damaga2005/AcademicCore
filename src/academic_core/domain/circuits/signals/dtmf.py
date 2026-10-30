@@ -13,9 +13,9 @@ import math
 from dataclasses import dataclass
 from typing import Dict, List, Optional, Tuple
 
-from academic_core.domain.engineering.signals.errors import SignalsError, SignalsStatus
-from academic_core.domain.engineering.signals.model import Axis, Signal, SignalKind
-from academic_core.domain.engineering.signals.windows import WindowKind, get_window_samples
+from academic_core.domain.circuits.signals.errors import SignalsError, SignalsStatus
+from academic_core.domain.circuits.signals.model import Axis, Signal, SignalKind
+from academic_core.domain.circuits.signals.windows import WindowKind, get_window_samples
 
 # ITU-T Q.23 Standard Frequencies (Hz)
 DTMF_LOW_FREQS: Tuple[float, ...] = (697.0, 770.0, 852.0, 941.0)

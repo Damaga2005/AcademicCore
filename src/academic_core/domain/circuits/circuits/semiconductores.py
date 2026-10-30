@@ -20,17 +20,17 @@ import re
 from decimal import Decimal
 from fractions import Fraction
 
-from academic_core.domain.engineering.circuits.calc_dispositivos import (
+from academic_core.domain.circuits.circuits.calc_dispositivos import (
     EPS0, K_B, Q_C, _num, _q,
 )
-from academic_core.domain.engineering.circuits.calculadoras import (
+from academic_core.domain.circuits.circuits.calculadoras import (
     CALC, Calculadora, _res, registra,
 )
-from academic_core.domain.engineering.circuits.canonicos import gauss
-from academic_core.domain.engineering.circuits.contrato import (
+from academic_core.domain.circuits.circuits.canonicos import gauss
+from academic_core.domain.circuits.circuits.contrato import (
     EntradaInvalida, Traza, con_precision,
 )
-from academic_core.domain.engineering.math.trig import make_context
+from academic_core.domain.circuits.math.trig import make_context
 
 TOL = Decimal("1e-24")
 
@@ -238,7 +238,7 @@ registra(Calculadora(
 
 
 def _gauss5(f, a: Decimal, b: Decimal, paneles: int = 16) -> Decimal:
-    from academic_core.domain.engineering.math.trig import decimal_sqrt
+    from academic_core.domain.circuits.math.trig import decimal_sqrt
     r = decimal_sqrt(Decimal(10) / 7)
     x1, x2 = decimal_sqrt(5 - 2 * r) / 3, decimal_sqrt(5 + 2 * r) / 3
     s70 = decimal_sqrt(70)
@@ -257,7 +257,7 @@ def _gauss5(f, a: Decimal, b: Decimal, paneles: int = 16) -> Decimal:
 def calc_difusion_minoritarios(d: str, tau: str, delta0: str, x: list, modo: str = "largo",
                                ancho: str | None = None):
     """``L = √(Dτ)``, ``Δn(x)`` y la carga en exceso por unidad de área."""
-    from academic_core.domain.engineering.math.trig import decimal_sqrt
+    from academic_core.domain.circuits.math.trig import decimal_sqrt
     calc = CALC["CI-CALC-difusion-minoritarios"]
     D_ = _leer(d, "difusividad", "D")
     Tau = _q(tau, "s", "τ")
@@ -339,7 +339,7 @@ registra(Calculadora(
 
 def calc_cv_dopaje(tabla, area: str, eps_r: str = "11.7"):
     """Recta ``1/C²`` frente a ``V_R``: pendiente → ``N``; corte con el eje → ``V_bi``."""
-    from academic_core.domain.engineering.mathlab.estadistica import regresion
+    from academic_core.domain.circuits.mathlab.estadistica import regresion
     calc = CALC["CI-CALC-cv-dopaje"]
     A = _leer(area, "area", "A")
     er = _num(eps_r, "ε_r")
@@ -536,7 +536,7 @@ def _pot(base: Decimal, exp: Decimal) -> Decimal:
 def calc_diodo_temperatura(i: str, is_ref: str, t1: str, t2: str, n: str = "1",
                            eg: str = "1.11", xti: str = "3"):
     """``V_D`` a ``T1`` y ``T2`` con la misma ``I``, y el coeficiente medio ``ΔV/ΔT``."""
-    from academic_core.domain.engineering.mna.diode import DiodeParams, shockley_current
+    from academic_core.domain.circuits.mna.diode import DiodeParams, shockley_current
     calc = CALC["CI-CALC-diodo-temperatura"]
     I = _q(i, "A", "I")
     Is1 = _q(is_ref, "A", "Is")
@@ -674,7 +674,7 @@ _EG_SI_V = Decimal("1.12")
 
 def calc_ruptura(na: str, nd: str, t: str = "300 K", n_miller: str = "3", tensiones=None):
     """Tipo de ruptura, ``V_BR(T)``, campo y ancho en la ruptura y factor de multiplicación."""
-    from academic_core.domain.engineering.circuits.calc_dispositivos import NI_SI_300
+    from academic_core.domain.circuits.circuits.calc_dispositivos import NI_SI_300
     calc = CALC["CI-CALC-ruptura"]
     Na_ = _leer(na, "concentracion", "Na")
     Nd_ = _leer(nd, "concentracion", "Nd")

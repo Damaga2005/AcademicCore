@@ -43,19 +43,19 @@ from dataclasses import dataclass, field
 from decimal import Decimal
 from fractions import Fraction
 
-from academic_core.domain.engineering.circuit import Circuit, Component
-from academic_core.domain.engineering.circuits import laplace as L
-from academic_core.domain.engineering.circuits.contrato import EntradaInvalida
-from academic_core.domain.engineering.circuits.metodo_comun import (
+from academic_core.domain.circuits.circuit import Circuit, Component
+from academic_core.domain.circuits.circuits import laplace as L
+from academic_core.domain.circuits.circuits.contrato import EntradaInvalida
+from academic_core.domain.circuits.circuits.metodo_comun import (
     a_fraccion, halla_ref,
 )
-from academic_core.domain.engineering.circuits.pasos import (
+from academic_core.domain.circuits.circuits.pasos import (
     Hipotesis, Sello, Traza,
 )
-from academic_core.domain.engineering.mna.errors import (
+from academic_core.domain.circuits.mna.errors import (
     MissingReferenceError, UnsupportedElementError,
 )
-from academic_core.domain.engineering.units import Quantity, parse_unit
+from academic_core.domain.circuits.units import Quantity, parse_unit
 
 _CERO = Fraction(0)
 _UNO = Fraction(1)
@@ -446,7 +446,7 @@ class InformeLaplace:
 
     def evalua(self, t) -> Decimal:
         """`x(t)` numérico: la suma de los sumandos, a 50 dígitos de trabajo."""
-        from academic_core.domain.engineering.circuits.contrato import (
+        from academic_core.domain.circuits.circuits.contrato import (
             con_precision,
         )
         with con_precision():
@@ -629,7 +629,7 @@ def _coincide(a: Fraction, b: Fraction) -> bool:
 def _comprueba_mna(circuito: Circuit, nodo: str, v: Racional, iniciales: dict,
                    traza: Traza, escalon: bool = True) -> tuple:
     """Contraste con el motor exacto: en `s` real el transformado es resistivo."""
-    from academic_core.domain.engineering.circuits.solver import resolver_dc
+    from academic_core.domain.circuits.circuits.solver import resolver_dc
     vistos = 0
     for s in PUNTOS_S:
         try:
@@ -781,10 +781,10 @@ def condiciones_previas(circuito: Circuit, traza: Traza | None = None) -> dict:
     elemento a elemento: se dan las condiciones a mano). El condensador abierto
     ve su `V_th` y la bobina en corto su `I_N`, ambos del motor certificado.
     """
-    from academic_core.domain.engineering.thevenin import (
+    from academic_core.domain.circuits.thevenin import (
         TheveninPort, analyze_norton, analyze_thevenin,
     )
-    from academic_core.domain.engineering.thevenin.result import (
+    from academic_core.domain.circuits.thevenin.result import (
         EquivalentStatus,
     )
     traza = Traza() if traza is None else traza

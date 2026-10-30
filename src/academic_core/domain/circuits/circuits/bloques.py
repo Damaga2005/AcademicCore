@@ -20,10 +20,10 @@ import json
 import re
 from dataclasses import dataclass
 
-from academic_core.domain.engineering.circuit import (
+from academic_core.domain.circuits.circuit import (
     BLOCK, Circuit, Component, block_interface,
 )
-from academic_core.domain.engineering.circuits.contrato import EntradaInvalida
+from academic_core.domain.circuits.circuits.contrato import EntradaInvalida
 
 #: Profundidad de anidamiento por defecto (§7.14).
 LIMITE_PROFUNDIDAD = 16

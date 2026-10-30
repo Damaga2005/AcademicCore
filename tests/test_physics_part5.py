@@ -12,7 +12,7 @@ from __future__ import annotations
 
 import math
 
-from academic_core.domain.engineering.physics.calculadoras import calcular
+from academic_core.domain.circuits.physics.calculadoras import calcular
 
 
 # ==============================================================================

@@ -5,7 +5,7 @@ import math
 import pytest
 
 from academic_core.application.signals_service import SignalsService
-from academic_core.domain.engineering.signals.trs_analog import (
+from academic_core.domain.circuits.signals.trs_analog import (
     AMReport,
     FMReport,
     analyze_am_modulation,
@@ -18,7 +18,7 @@ from academic_core.domain.engineering.signals.trs_analog import (
     snr_post_detection_am,
     snr_post_detection_fm,
 )
-from academic_core.domain.engineering.signals.trs_digital import (
+from academic_core.domain.circuits.signals.trs_digital import (
     ConstellationPoint,
     EyeDiagramData,
     LineCodeType,
@@ -35,7 +35,7 @@ from academic_core.domain.engineering.signals.trs_digital import (
     shannon_spectral_efficiency,
     simulate_noisy_constellation,
 )
-from academic_core.domain.engineering.signals.trs_noise_link import (
+from academic_core.domain.circuits.signals.trs_noise_link import (
     FriisCascadeReport,
     LinkBudgetParameters,
     LinkBudgetReport,

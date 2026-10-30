@@ -18,28 +18,28 @@ from __future__ import annotations
 from dataclasses import dataclass
 from decimal import Decimal
 
-from academic_core.domain.engineering.comms.metrics import to_db10, to_db20
-from academic_core.domain.engineering.control.errors import ControlError, ControlStatus
-from academic_core.domain.engineering.math import (
+from academic_core.domain.circuits.comms.metrics import to_db10, to_db20
+from academic_core.domain.circuits.control.errors import ControlError, ControlStatus
+from academic_core.domain.circuits.math import (
     DecimalComplex,
     decimal_pi,
     make_context,
 )
-from academic_core.domain.engineering.rf.margins import mismatch_loss_db
-from academic_core.domain.engineering.satcom.antennas import Antenna, MAX_ANTENNAS_PER_LEG
-from academic_core.domain.engineering.satcom.constants import (
+from academic_core.domain.circuits.rf.margins import mismatch_loss_db
+from academic_core.domain.circuits.satcom.antennas import Antenna, MAX_ANTENNAS_PER_LEG
+from academic_core.domain.circuits.satcom.constants import (
     check_magnitude,
     wavelength_m,
 )
-from academic_core.domain.engineering.satcom.losses import LossEntry, total_loss_db
-from academic_core.domain.engineering.satcom.metrics import (
+from academic_core.domain.circuits.satcom.losses import LossEntry, total_loss_db
+from academic_core.domain.circuits.satcom.metrics import (
     DbValue,
     db_add,
     db_sub,
     k_dbw_per_k_hz,
 )
-from academic_core.domain.engineering.satcom.noise import friis_temperature
-from academic_core.domain.engineering.satcom.noise import g_over_t_dbk as _noise_g_over_t
+from academic_core.domain.circuits.satcom.noise import friis_temperature
+from academic_core.domain.circuits.satcom.noise import g_over_t_dbk as _noise_g_over_t
 
 DIRECTIONS = ("uplink", "downlink")
 MAX_LOSS_ENTRIES = 16

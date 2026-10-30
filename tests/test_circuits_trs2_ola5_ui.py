@@ -19,9 +19,9 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 from PySide6.QtCore import QRectF, Qt
 from PySide6.QtGui import QImage, QPainter, QPixmap
 
-from academic_core.domain.engineering.circuit import Circuit, Component
-from academic_core.domain.engineering.circuits import diagrama_bloques as db
-from academic_core.domain.engineering.units import parse_quantity as q
+from academic_core.domain.circuits.circuit import Circuit, Component
+from academic_core.domain.circuits.circuits import diagrama_bloques as db
+from academic_core.domain.circuits.units import parse_quantity as q
 from academic_core.ui.bloques import (
     BloquesView, dispone_nodos, niveles_de, pinta_diagrama_bloques,
 )
@@ -187,7 +187,7 @@ def test_sin_transformado_soportado_el_boton_no_rompe(qtbot):
 def test_un_transformado_no_soportado_se_declara(qtbot):
     w = _page(qtbot)
     # un circuito con diodo: el transformado simbólico no lo admite
-    from academic_core.domain.engineering.circuits import dibujo as B
+    from academic_core.domain.circuits.circuits import dibujo as B
     c = Circuit("d")
     c.add(Component("V1", "V", q("1 V"), {"+": "a", "-": "0"}))
     c.add(Component("D1", "D", None, {"A": "a", "K": "0"}))
@@ -200,7 +200,7 @@ def test_un_transformado_no_soportado_se_declara(qtbot):
 
 
 def test_con_transformado_el_boton_muestra_la_vista_de_bloques(qtbot):
-    from academic_core.domain.engineering.circuits import dibujo as B
+    from academic_core.domain.circuits.circuits import dibujo as B
     w = _page(qtbot)
     w.set_pasos(B.pasos(rc(), "laplace_simbolico", condiciones={"C1": "3 V"}))
     assert w.btn_bloques.isEnabled()

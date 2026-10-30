@@ -30,8 +30,8 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from academic_core.domain.engineering.mathlab import verify as V
-from academic_core.domain.engineering.mathlab.trace import Trace
+from academic_core.domain.circuits.mathlab import verify as V
+from academic_core.domain.circuits.mathlab.trace import Trace
 from academic_core.errors import ValidationError
 
 #: digits 0-9 then A-Z: every base from 2 to 36 (it stopped at 16, F)

@@ -31,18 +31,18 @@ from decimal import Decimal
 from enum import Enum
 from itertools import product
 
-from academic_core.domain.engineering.circuit import Circuit, Component
-from academic_core.domain.engineering.math.trig import (
+from academic_core.domain.circuits.circuit import Circuit, Component
+from academic_core.domain.circuits.math.trig import (
     decimal_cos,
     decimal_pi,
     make_context,
 )
-from academic_core.domain.engineering.mna.bjt import bjt_terminal_currents
-from academic_core.domain.engineering.mna.diode import (
+from academic_core.domain.circuits.mna.bjt import bjt_terminal_currents
+from academic_core.domain.circuits.mna.diode import (
     shockley_current,
     variant_current,
 )
-from academic_core.domain.engineering.mna.errors import (
+from academic_core.domain.circuits.mna.errors import (
     CircularControlError,
     DimensionalityError,
     FloatingCircuitError,
@@ -50,20 +50,20 @@ from academic_core.domain.engineering.mna.errors import (
     MissingReferenceError,
     UnsupportedElementError,
 )
-from academic_core.domain.engineering.mna.jfet import jfet_terminal_currents
-from academic_core.domain.engineering.mna.mosfet import (
+from academic_core.domain.circuits.mna.jfet import jfet_terminal_currents
+from academic_core.domain.circuits.mna.mosfet import (
     KP_DIM,
     LAMBDA_DIM,
     mos_terminal_currents,
 )
-from academic_core.domain.engineering.mna.nonlinear import (
+from academic_core.domain.circuits.mna.nonlinear import (
     NewtonState,
     NonlinearResult,
     NonlinearStatus,
     solve_nonlinear_dc_state,
 )
-from academic_core.domain.engineering.mna.problem import build_mna_problem
-from academic_core.domain.engineering.units import (
+from academic_core.domain.circuits.mna.problem import build_mna_problem
+from academic_core.domain.circuits.units import (
     ADMITTANCE,
     CAPACITANCE,
     CURRENT,

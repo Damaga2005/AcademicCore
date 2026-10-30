@@ -32,13 +32,13 @@ from dataclasses import dataclass
 from decimal import Decimal
 from enum import Enum
 
-from academic_core.domain.engineering.ac.impedance import (
+from academic_core.domain.circuits.ac.impedance import (
     PortDefinition,
     deactivate_sources,
 )
-from academic_core.domain.engineering.ac.phasors import fmt_cartesian
-from academic_core.domain.engineering.math.linsolve.problem import NumericMode
-from academic_core.domain.engineering.units import Quantity, parse_unit
+from academic_core.domain.circuits.ac.phasors import fmt_cartesian
+from academic_core.domain.circuits.math.linsolve.problem import NumericMode
+from academic_core.domain.circuits.units import Quantity, parse_unit
 
 ENGINE_VERSION = "f8g-twoport/1.0"
 
@@ -141,7 +141,7 @@ def _check_ports(circuit, port1, port2) -> None:
     # current into the other port's terminal, violating its open/short
     # boundary condition (I=0 / V=0). Shared ground is fine (D5 rule:
     # port currents are read at A against the common reference).
-    from academic_core.domain.engineering.ac.topology import reference_net
+    from academic_core.domain.circuits.ac.topology import reference_net
     try:
         ground = reference_net(set(circuit.nets))
     except Exception:
@@ -170,8 +170,8 @@ def _drive_open(circuit, drive: PortDefinition, frequency,
     Port currents by construction: 1 A entering drive, 0 A entering
     the open port.
     """
-    from academic_core.domain.engineering.ac.solver import solve_ac
-    from academic_core.domain.engineering.circuit import Circuit, Component
+    from academic_core.domain.circuits.ac.solver import solve_ac
+    from academic_core.domain.circuits.circuit import Circuit, Component
 
     derived = deactivate_sources(circuit)
     used = {c.ref.upper() for c in derived}
@@ -198,8 +198,8 @@ def _drive_short(circuit, drive: PortDefinition, shorted: PortDefinition,
     tag) where i_short_entering is the current entering the shorted
     port's A terminal (negation of the MNA unknown, D5 convention).
     """
-    from academic_core.domain.engineering.ac.solver import solve_ac
-    from academic_core.domain.engineering.circuit import Circuit, Component
+    from academic_core.domain.circuits.ac.solver import solve_ac
+    from academic_core.domain.circuits.circuit import Circuit, Component
 
     derived = deactivate_sources(circuit)
     used = {c.ref.upper() for c in derived}
@@ -295,7 +295,7 @@ def _assemble(kind, circuit, port1, port2, frequency, entries, conds,
 
 def _open_values(circuit, drive, other, frequency, mode):
     """Run one open-circuit drive; return (ok, res, v_drive, v_other, tag)."""
-    from academic_core.domain.engineering.ac.solution import ACStatus
+    from academic_core.domain.circuits.ac.solution import ACStatus
 
     res, tag = _drive_open(circuit, drive, frequency, mode)
     if res.status != ACStatus.SOLVED:
@@ -305,7 +305,7 @@ def _open_values(circuit, drive, other, frequency, mode):
 
 def _short_values(circuit, drive, shorted, frequency, mode):
     """Run one short-circuit drive; return (ok, res, v_drive, i_short, tag)."""
-    from academic_core.domain.engineering.ac.solution import ACStatus
+    from academic_core.domain.circuits.ac.solution import ACStatus
 
     res, tag, vref = _drive_short(circuit, drive, shorted, frequency, mode)
     if res.status != ACStatus.SOLVED:
@@ -492,10 +492,10 @@ def abcd_parameters(circuit, port1: PortDefinition, port2: PortDefinition,
 
 
 def _one_like(sample):
-    from academic_core.domain.engineering.math.decimal_complex import (
+    from academic_core.domain.circuits.math.decimal_complex import (
         DecimalComplex as _DC,
     )
-    from academic_core.domain.engineering.math.rational import (
+    from academic_core.domain.circuits.math.rational import (
         RationalComplex as _RC,
     )
     return _DC.one() if isinstance(sample, _DC) else _RC.one()

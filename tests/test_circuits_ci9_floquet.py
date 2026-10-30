@@ -22,9 +22,9 @@ from pathlib import Path
 
 import pytest
 
-from academic_core.domain.engineering.circuits import osciladores_rf_real as R
-from academic_core.domain.engineering.circuits.contrato import EntradaInvalida, con_precision
-from academic_core.domain.engineering.circuits.osciladores import (
+from academic_core.domain.circuits.circuits import osciladores_rf_real as R
+from academic_core.domain.circuits.circuits.contrato import EntradaInvalida, con_precision
+from academic_core.domain.circuits.circuits.osciladores import (
     disena_colpitts,
     disena_cristal,
     disena_hartley,
@@ -117,7 +117,7 @@ def test_hartley_hill_da_los_mismos_exponentes_y_ninguno_mas():
         assert len(fase) == 1 and abs(fase[0]) < 1e-6
         assert sum(1 for z in lam if z.real > 1e-6) == inestables
         with con_precision():
-            from academic_core.domain.engineering.math.decimal_complex import DecimalComplex as DC
+            from academic_core.domain.circuits.math.decimal_complex import DecimalComplex as DC
             semilla = DC(Decimal(repr(float(lento[0].real))), Decimal(repr(float(abs(lento[0].imag)))))
             z = fl.raiz(semilla)
         assert all(abs(abs(complex(float(z.re), float(z.im))) / abs(w) - 1) < 1e-8

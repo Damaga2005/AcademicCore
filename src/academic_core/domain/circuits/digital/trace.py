@@ -46,7 +46,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from decimal import Decimal
 
-from academic_core.domain.engineering.digital.core import (
+from academic_core.domain.circuits.digital.core import (
     LogicState,
     _invalid,
     check_id,
@@ -178,13 +178,13 @@ class DigitalTrace:
     # -- digital-trace/1 (F8-Q.4); implementation in serialization.py ------
 
     def to_dict(self) -> dict:
-        from academic_core.domain.engineering.digital.serialization import trace_to_dict
+        from academic_core.domain.circuits.digital.serialization import trace_to_dict
 
         return trace_to_dict(self)
 
     def to_json(self) -> str:
         """Canonical ``digital-trace/1`` JSON text (the only wire form)."""
-        from academic_core.domain.engineering.digital.serialization import trace_to_json
+        from academic_core.domain.circuits.digital.serialization import trace_to_json
 
         return trace_to_json(self)
 
@@ -195,18 +195,18 @@ class DigitalTrace:
 
     def digest(self) -> str:
         """SHA-256 hex of ``canonical_bytes()``."""
-        from academic_core.domain.engineering.digital.serialization import trace_digest
+        from academic_core.domain.circuits.digital.serialization import trace_digest
 
         return trace_digest(self)
 
     @classmethod
     def from_dict(cls, data: object) -> "DigitalTrace":
-        from academic_core.domain.engineering.digital.serialization import trace_from_dict
+        from academic_core.domain.circuits.digital.serialization import trace_from_dict
 
         return trace_from_dict(data)
 
     @classmethod
     def from_json(cls, text: object) -> "DigitalTrace":
-        from academic_core.domain.engineering.digital.serialization import trace_from_json
+        from academic_core.domain.circuits.digital.serialization import trace_from_json
 
         return trace_from_json(text)

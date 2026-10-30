@@ -19,7 +19,7 @@ from __future__ import annotations
 from decimal import Decimal
 from typing import Sequence
 
-from academic_core.domain.engineering.gum import (
+from academic_core.domain.circuits.gum import (
     InputQuantity,
     type_a_from_observations,
     type_b_normal as _gum_type_b_normal,
@@ -27,7 +27,7 @@ from academic_core.domain.engineering.gum import (
     type_b_triangular as _gum_type_b_triangular,
 )
 
-from academic_core.domain.engineering.metrology.errors import (
+from academic_core.domain.circuits.metrology.errors import (
     MetrologyError,
     MetrologyStatus,
 )

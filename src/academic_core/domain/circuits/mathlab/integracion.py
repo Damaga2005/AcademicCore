@@ -27,8 +27,8 @@ from dataclasses import dataclass
 from fractions import Fraction
 from typing import Sequence
 
-from academic_core.domain.engineering.mathlab import mvexpr as mx
-from academic_core.domain.engineering.mathlab.trace import Trace
+from academic_core.domain.circuits.mathlab import mvexpr as mx
+from academic_core.domain.circuits.mathlab.trace import Trace
 from academic_core.errors import UnsupportedError, ValidationError
 
 MAX_PROFUNDIDAD = 4
@@ -65,13 +65,13 @@ def _no(mensaje: str) -> UnsupportedError:
 
 
 def _limpio(e):
-    from academic_core.domain.engineering.mathlab import multiple as MI
+    from academic_core.domain.circuits.mathlab import multiple as MI
 
     return MI._limpio(e)
 
 
 def _d(e, v):
-    from academic_core.domain.engineering.mathlab import derive_mv as DM
+    from academic_core.domain.circuits.mathlab import derive_mv as DM
 
     try:
         return _limpio(DM.differentiate(e, v))
@@ -81,7 +81,7 @@ def _d(e, v):
 
 def comprueba(F: mx.Expr, f: mx.Expr, var: str) -> bool:
     """F′ = f: exacta si se puede; si no, en 12 puntos con tolerancia relativa 1e-9."""
-    from academic_core.domain.engineering.mathlab import verify as V
+    from academic_core.domain.circuits.mathlab import verify as V
 
     try:
         dF = _d(F, var)
@@ -136,7 +136,7 @@ def _comprueba_diferencias(F: mx.Expr, f: mx.Expr, var: str) -> bool:
 
 def _sec_lineal(e: mx.Expr, var: str):
     """(c, nombre, u) si e = c·sec(u) o c·csc(u) con u = a·x + b."""
-    from academic_core.domain.engineering.mathlab import cuasipolinomios as Q
+    from academic_core.domain.circuits.mathlab import cuasipolinomios as Q
 
     c: mx.Expr = mx.Num(1)
     n = e
@@ -159,7 +159,7 @@ def _sec_lineal(e: mx.Expr, var: str):
 
 def _reduccion_sec(f: mx.Expr, var: str):
     """c·secⁿ(au + b) / c·cscⁿ(…) con n entero 2..10 por reducción."""
-    from academic_core.domain.engineering.mathlab import cuasipolinomios as Q
+    from academic_core.domain.circuits.mathlab import cuasipolinomios as Q
 
     c: mx.Expr = mx.Num(1)
     n_ = f
@@ -254,10 +254,10 @@ def primitiva(f: mx.Expr, var: str, trace: Trace | None = None, profundidad: int
     if profundidad > MAX_PROFUNDIDAD:
         raise _no("demasiadas integraciones anidadas")
     f = _limpio(f)
-    from academic_core.domain.engineering.mathlab import multiple as MI
+    from academic_core.domain.circuits.mathlab import multiple as MI
 
     if isinstance(f, mx.Call) and f.name == "abs":
-        from academic_core.domain.engineering.mathlab import cuasipolinomios as Q
+        from academic_core.domain.circuits.mathlab import cuasipolinomios as Q
 
         lin = Q._lineal(f.args[0], var)
         if lin is not None and not Q.es_cero(lin[0]):
@@ -323,7 +323,7 @@ def primitiva(f: mx.Expr, var: str, trace: Trace | None = None, profundidad: int
 
 
 def _factores(e):
-    from academic_core.domain.engineering.mathlab import limite as LM
+    from academic_core.domain.circuits.mathlab import limite as LM
 
     return LM._factores(e)
 
@@ -356,7 +356,7 @@ def _partes(f: mx.Expr, var: str, trace: Trace, prof: int) -> mx.Expr | None:
     if dens and any(var in mx.variables(d) for d in dens):
         # cocientes: u = todo salvo un factor exponencial/trig integrable
         pass
-    from academic_core.domain.engineering.mathlab import limite as LM
+    from academic_core.domain.circuits.mathlab import limite as LM
 
     opciones = []
     for i in sorted(range(len(nums)), key=lambda i: _liate(nums[i], var)):
@@ -408,7 +408,7 @@ def _partes(f: mx.Expr, var: str, trace: Trace, prof: int) -> mx.Expr | None:
 
 def _partes_ciclica(u, v, nuevo, f, var, trace, prof):
     """∫ f = u v − ∫ nuevo; si nuevo = u₂·dv₂ con ∫ nuevo = u₂v₂ − c·∫ f."""
-    from academic_core.domain.engineering.mathlab import limite as LM
+    from academic_core.domain.circuits.mathlab import limite as LM
 
     nums, dens = _factores(nuevo)
     for i in sorted(range(len(nums)), key=lambda k: _liate(nums[k], var)):
@@ -453,7 +453,7 @@ def _proporcion(a: mx.Expr, b: mx.Expr, var: str) -> Fraction | None:
 
 def _primitiva_simple(e, var, prof):
     """La primitiva de dv: solo el motor directo (sin partes), para no ciclar."""
-    from academic_core.domain.engineering.mathlab import multiple as MI
+    from academic_core.domain.circuits.mathlab import multiple as MI
 
     try:
         return MI.primitiva(e, var, Trace())
@@ -519,8 +519,8 @@ def _subexpresiones(e: mx.Expr, var: str):
 def _inversa(g: mx.Expr, var: str, U: mx.Expr) -> list[mx.Expr]:
     """Candidatas a x = g⁻¹(u): las de multiple._invierte y, para g = ᵏ√p(x) con p
     de grado ≤ 2, las de p(x) = uᵏ; para exp/ln de algo lineal, log/exp de u."""
-    from academic_core.domain.engineering.mathlab import multiple as MI
-    from academic_core.domain.engineering.mathlab import raices as RZ
+    from academic_core.domain.circuits.mathlab import multiple as MI
+    from academic_core.domain.circuits.mathlab import raices as RZ
 
     out = list(MI._invierte(g, var, U))
     if isinstance(g, mx.Root):
@@ -584,8 +584,8 @@ def _cambio(f: mx.Expr, var: str, trace: Trace, prof: int) -> mx.Expr | None:
 def _raices_positivas(e: mx.Expr, U: str) -> mx.Expr:
     """√(N/D) = √N/u^k cuando D = c·u^(2k) (se toma u > 0, como en el cambio
     recíproco; la primitiva final se comprueba derivando)."""
-    from academic_core.domain.engineering.mathlab import multiple as MI
-    from academic_core.domain.engineering.mathlab import poly as P
+    from academic_core.domain.circuits.mathlab import multiple as MI
+    from academic_core.domain.circuits.mathlab import poly as P
 
     if isinstance(e, mx.Root) and e.degree == 2:
         r = _raices_positivas(e.radicand, U)
@@ -663,8 +663,8 @@ def _trigonometrica(f: mx.Expr, var: str, trace: Trace, prof: int) -> mx.Expr | 
     """√(a − b·x²) → x = √(a/b)·sen t; √(a + b·x²) → x = √(a/b)·tan t;
     √(b·x² − a) → x = √(a/b)·sec t (a, b > 0). Se integra en t (potencias
     trigonométricas) y se deshace con t = arcsen(…), arctan(…), arcsec(…)."""
-    from academic_core.domain.engineering.mathlab import multiple as MI
-    from academic_core.domain.engineering.mathlab import raices as RZ
+    from academic_core.domain.circuits.mathlab import multiple as MI
+    from academic_core.domain.circuits.mathlab import raices as RZ
 
     radicales = [n for n in _todos(f) if isinstance(n, mx.Root) and n.degree == 2
                  and var in mx.variables(n.radicand)]
@@ -727,8 +727,8 @@ def _trigonometrica(f: mx.Expr, var: str, trace: Trace, prof: int) -> mx.Expr | 
 def _raices_trig(e: mx.Expr, t: str) -> mx.Expr:
     """√(k²·cos²t) = k·cos t (t en el intervalo principal del cambio, donde cos t ≥ 0)
     y lo mismo con 1/cos²t."""
-    from academic_core.domain.engineering.mathlab import multiple as MI
-    from academic_core.domain.engineering.mathlab import poly as P
+    from academic_core.domain.circuits.mathlab import multiple as MI
+    from academic_core.domain.circuits.mathlab import poly as P
 
     if isinstance(e, mx.Root) and e.degree == 2:
         for r in (_sen_a_cos(MI._canon(e.radicand)), MI._pitagoras(MI._canon(e.radicand)),
@@ -748,8 +748,8 @@ def _raices_trig(e: mx.Expr, t: str) -> mx.Expr:
 
 def _raices_hip(e: mx.Expr, t: str) -> mx.Expr:
     """√(k²·(1 + senh²t)) = k·cosh t (cosh > 0)."""
-    from academic_core.domain.engineering.mathlab import multiple as MI
-    from academic_core.domain.engineering.mathlab import poly as P
+    from academic_core.domain.circuits.mathlab import multiple as MI
+    from academic_core.domain.circuits.mathlab import poly as P
 
     if isinstance(e, mx.Root) and e.degree == 2:
         try:
@@ -804,7 +804,7 @@ def _doble_h(e: mx.Expr) -> mx.Expr:
 
 def _sen_a_cos(e: mx.Expr) -> mx.Expr:
     """sen²u = 1 − cos²u (el sentido contrario al de multiple._pitagoras)."""
-    from academic_core.domain.engineering.mathlab import poly as P
+    from academic_core.domain.circuits.mathlab import poly as P
 
     try:
         p = P.as_poly(e)
@@ -830,8 +830,8 @@ def _sen_a_cos(e: mx.Expr) -> mx.Expr:
 
 def _tan_a_sec(e: mx.Expr) -> mx.Expr:
     """1 + tan²u = 1/cos²u: con tan escrita como sen/cos y Pitágoras en el numerador."""
-    from academic_core.domain.engineering.mathlab import multiple as MI
-    from academic_core.domain.engineering.mathlab import verify as V
+    from academic_core.domain.circuits.mathlab import multiple as MI
+    from academic_core.domain.circuits.mathlab import verify as V
 
     q = MI._racional(MI._canon(V._a_seno_coseno(e)))
     if isinstance(q, mx.Div):
@@ -874,8 +874,8 @@ def _raiz_de_monomio(r, MI, P):
 
 def _especial(f: mx.Expr, var: str, trace: Trace, prof: int) -> mx.Expr | None:
     """F = c·S(αx) con S especial; c y α se ajustan y F′ = f se comprueba."""
-    from academic_core.domain.engineering.mathlab import poly as P
-    from academic_core.domain.engineering.mathlab import raices as RZ
+    from academic_core.domain.circuits.mathlab import poly as P
+    from academic_core.domain.circuits.mathlab import raices as RZ
 
     x = mx.Sym(var)
     cands = []
@@ -950,7 +950,7 @@ def _raiz_tan(f: mx.Expr, var: str, trace: Trace, prof: int) -> mx.Expr | None:
 
     √(cot u) es lo mismo con du = −2t/(1 + t⁴) dt. La fórmula vale en cada tramo
     donde tan u > 0 (fuera, el integrando no es real)."""
-    from academic_core.domain.engineering.mathlab import cuasipolinomios as Q
+    from academic_core.domain.circuits.mathlab import cuasipolinomios as Q
 
     for n in _todos(f):
         if not isinstance(n, mx.Root) or n.degree != 2:
@@ -1002,7 +1002,7 @@ _SERIES = {
 
 def _exponencial_lineal(X: mx.Expr, var: str):
     """(a, b) con X = a·e^(b·x), a y b constantes (b ≠ 0), o None."""
-    from academic_core.domain.engineering.mathlab import cuasipolinomios as Q
+    from academic_core.domain.circuits.mathlab import cuasipolinomios as Q
 
     a: mx.Expr = mx.Num(Fraction(1))
     n = X

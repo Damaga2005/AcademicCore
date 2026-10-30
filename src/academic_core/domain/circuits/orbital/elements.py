@@ -24,7 +24,7 @@ import json
 from dataclasses import dataclass
 from decimal import Decimal
 
-from academic_core.domain.engineering.control.errors import ControlError, ControlStatus
+from academic_core.domain.circuits.control.errors import ControlError, ControlStatus
 
 SCHEMA = "f16-elements/1"
 FRAMES = ("ECI", "ORBITAL")
@@ -59,7 +59,7 @@ class ClassicalElements:
     frame: str = "ECI"
 
     def __post_init__(self):
-        from academic_core.domain.engineering.math import decimal_pi
+        from academic_core.domain.circuits.math import decimal_pi
         pi = decimal_pi()
         two_pi = pi * 2
         if isinstance(self.a_m, bool) or not isinstance(self.a_m, Decimal) \

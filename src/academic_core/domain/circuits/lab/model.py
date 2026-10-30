@@ -15,9 +15,9 @@ from dataclasses import dataclass
 from decimal import Decimal, localcontext
 from enum import Enum
 
-from academic_core.domain.engineering.math.trig import make_context
+from academic_core.domain.circuits.math.trig import make_context
 from academic_core.errors import AcademicCoreError
-from academic_core.domain.engineering.units import (
+from academic_core.domain.circuits.units import (
     ADMITTANCE,
     CAPACITANCE,
     CURRENT,
@@ -318,7 +318,7 @@ class ComplexScalar:
     source: str = ""
 
     def __post_init__(self):
-        from academic_core.domain.engineering.math.decimal_complex import DecimalComplex
+        from academic_core.domain.circuits.math.decimal_complex import DecimalComplex
         if not isinstance(self.value, DecimalComplex):
             raise LabConfigError(INVALID_MEASUREMENT_SPEC, "ComplexScalar value must be DecimalComplex")
 
@@ -436,7 +436,7 @@ class ParameterProbe:
 
     @property
     def address(self):
-        from academic_core.domain.engineering.mna.analysis import ParamAddress
+        from academic_core.domain.circuits.mna.analysis import ParamAddress
         return ParamAddress(self.ref, self.field)
 
 
@@ -471,7 +471,7 @@ class StimulusSpec:
     phase_unit: object = None  # str | None ("deg" | "rad")
 
     def __post_init__(self):
-        from academic_core.domain.engineering.units import Quantity
+        from academic_core.domain.circuits.units import Quantity
         _req_str("StimulusSpec.source_ref", self.source_ref)
         try:
             kind = StimulusKind(self.kind)
@@ -784,7 +784,7 @@ class AnalysisSpec:
     transient: object = None  # TransientConfig (TRANSIENT)
 
     def __post_init__(self):
-        from academic_core.domain.engineering.units import Quantity
+        from academic_core.domain.circuits.units import Quantity
         try:
             kind = AnalysisKind(self.kind)
         except ValueError:
@@ -867,8 +867,8 @@ class ExperimentDefinition:
 
     def __post_init__(self):
         from decimal import Decimal as _D
-        from academic_core.domain.engineering.mna.analysis import ParamAddress
-        from academic_core.domain.engineering.units import Quantity
+        from academic_core.domain.circuits.mna.analysis import ParamAddress
+        from academic_core.domain.circuits.units import Quantity
         if not isinstance(self.label, str):
             raise LabConfigError(INVALID_PROBE, "label must be str")
         if len(self.label) > MAX_LABEL_LEN:

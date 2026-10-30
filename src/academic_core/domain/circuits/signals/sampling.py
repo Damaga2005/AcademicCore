@@ -14,10 +14,10 @@ from dataclasses import dataclass
 from enum import Enum
 from typing import List, Optional, Tuple
 
-from academic_core.domain.engineering.signals.backend import backend
-from academic_core.domain.engineering.signals.conv import apparent_frequency, sinc
-from academic_core.domain.engineering.signals.errors import SignalsError, SignalsStatus
-from academic_core.domain.engineering.signals.model import Axis, Signal, SignalKind
+from academic_core.domain.circuits.signals.backend import backend
+from academic_core.domain.circuits.signals.conv import apparent_frequency, sinc
+from academic_core.domain.circuits.signals.errors import SignalsError, SignalsStatus
+from academic_core.domain.circuits.signals.model import Axis, Signal, SignalKind
 
 
 class ReconstructorKind(str, Enum):

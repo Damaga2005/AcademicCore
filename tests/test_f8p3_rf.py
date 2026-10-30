@@ -17,16 +17,16 @@ from pathlib import Path
 
 import pytest
 
-from academic_core.domain.engineering.control.errors import ControlError, ControlStatus
-from academic_core.domain.engineering.math import DecimalComplex, decimal_pi, make_context
-from academic_core.domain.engineering.rf import lines as L
-from academic_core.domain.engineering.rf import margins as MG
-from academic_core.domain.engineering.rf import matching as M
-from academic_core.domain.engineering.rf import networks as N
-from academic_core.domain.engineering.rf import primitives as P
-from academic_core.domain.engineering.rf import report as R
-from academic_core.domain.engineering.rf import smith as SM
-from academic_core.domain.engineering.rf import sparams as S
+from academic_core.domain.circuits.control.errors import ControlError, ControlStatus
+from academic_core.domain.circuits.math import DecimalComplex, decimal_pi, make_context
+from academic_core.domain.circuits.rf import lines as L
+from academic_core.domain.circuits.rf import margins as MG
+from academic_core.domain.circuits.rf import matching as M
+from academic_core.domain.circuits.rf import networks as N
+from academic_core.domain.circuits.rf import primitives as P
+from academic_core.domain.circuits.rf import report as R
+from academic_core.domain.circuits.rf import smith as SM
+from academic_core.domain.circuits.rf import sparams as S
 
 D = Decimal
 CTX = make_context()
@@ -337,7 +337,7 @@ def test_p3026_reciprocity_and_matched_load():
 def test_p3027_lossless_unitary():
     # A lossless reciprocal 2-port: pure phase-shift through-line (S11=S22=0, |S21|=|S12|=1)
     half = CTX.divide(decimal_pi(CTX), D(3))
-    from academic_core.domain.engineering.math import decimal_cos, decimal_sin
+    from academic_core.domain.circuits.math import decimal_cos, decimal_sin
 
     s21 = DecimalComplex(decimal_cos(half, CTX), decimal_sin(half, CTX))
     s = S.SParameters(DecimalComplex.zero(), s21, s21, DecimalComplex.zero())
@@ -422,7 +422,7 @@ def test_p3031_circles_and_rotation():
     assert (rotated.modulus() - gamma_load.modulus()).copy_abs() <= D("1e-38")
     # hand angle: rotation by -2*beta*l
     hand_angle = CTX.minus(CTX.multiply(D(2), CTX.multiply(D(3), D("0.1"))))
-    from academic_core.domain.engineering.math import complex_from_polar
+    from academic_core.domain.circuits.math import complex_from_polar
 
     expect = gamma_load * complex_from_polar(D(1), hand_angle)
     assert (rotated - expect).modulus() <= D("1e-36")
@@ -669,7 +669,7 @@ def test_p3039_replay_states():
 # P3-040/041/042 -- Security AST + no-duplication + architecture DAG
 # --------------------------------------------------------------------------
 
-RF_DIR = Path(__file__).resolve().parents[1] / "src" / "academic_core" / "domain" / "engineering" / "rf"
+RF_DIR = Path(__file__).resolve().parents[1] / "src" / "academic_core" / "domain" / "circuits" / "rf"
 
 BANNED_CALLS = ("eval", "exec", "open", "getattr", "setattr", "compile", "__import__")
 BANNED_IMPORT_TOPS = ("os", "sys", "subprocess", "socket", "urllib", "pickle", "marshal",
@@ -724,8 +724,8 @@ class TestSecurityArchitecture:
     def test_p3041_no_second_engine(self):
         markers = ("class DecimalComplex", "def canonical_json", "def chain_digest",
                   "def decimal_sin", "def decimal_cos", "def decimal_sqrt", "def decimal_log10",
-                  "import simulation", "from academic_core.domain.engineering.lab",
-                  "from academic_core.domain.engineering.ac.twoport import")
+                  "import simulation", "from academic_core.domain.circuits.lab",
+                  "from academic_core.domain.circuits.ac.twoport import")
         violations = []
         for path in sorted(RF_DIR.glob("*.py")):
             text = path.read_text(encoding="utf-8")
@@ -735,7 +735,7 @@ class TestSecurityArchitecture:
         assert not violations, violations
 
     def test_p3042_rf_layer_direction(self):
-        eng = Path(__file__).resolve().parents[1] / "src" / "academic_core" / "domain" / "engineering"
+        eng = Path(__file__).resolve().parents[1] / "src" / "academic_core" / "domain" / "circuits"
         rf_files = list((eng / "rf").glob("*.py"))
         assert rf_files, "rf package missing"
         violations: list = []
@@ -755,9 +755,9 @@ class TestSecurityArchitecture:
                         violations.append(f"{f.name}: rf -> simulation")
                     if segs[:2] == ["academic_core", "app"] or "academic_core.app" in mod:
                         violations.append(f"{f.name}: rf -> app")
-                    if "engineering.ac" in mod or segs[-2:] == ["ac", "twoport"]:
+                    if "circuits.ac" in mod or segs[-2:] == ["ac", "twoport"]:
                         violations.append(f"{f.name}: rf -> ac (forbidden, closed-form only)")
-                    if "engineering.mna" in mod:
+                    if "circuits.mna" in mod:
                         violations.append(f"{f.name}: rf -> mna")
         for sub in ("control", "math", "units"):
             targets = [eng / f"{sub}.py"] if sub == "units" else list((eng / sub).glob("*.py"))
@@ -770,7 +770,7 @@ class TestSecurityArchitecture:
                         mods = ([a.name for a in node.names] if isinstance(node, ast.Import)
                                else [node.module or ""])
                         for mod in mods:
-                            if "engineering.rf" in mod.split(".") or mod == "rf":
+                            if "circuits.rf" in mod.split(".") or mod == "rf":
                                 violations.append(f"{sub}: {sub} -> rf")
         for sub in ("mna", "ac", "lab"):
             for f in (eng / sub).glob("*.py"):
@@ -813,9 +813,9 @@ def test_p3043_bench_cascade_and_matching():
 
 
 def test_p3044_pins():
-    from academic_core.domain.engineering.control import ENGINE_VERSION as CTRL_V  # noqa: F401
-    from academic_core.domain.engineering.dsp import ENGINE_VERSION as DSP_V
-    from academic_core.domain.engineering.rf import ENGINE_VERSION as RF_V
+    from academic_core.domain.circuits.control import ENGINE_VERSION as CTRL_V  # noqa: F401
+    from academic_core.domain.circuits.dsp import ENGINE_VERSION as DSP_V
+    from academic_core.domain.circuits.rf import ENGINE_VERSION as RF_V
 
     assert RF_V == "f8p3-rf/1"
     assert DSP_V == "f8p2-dsp/1"

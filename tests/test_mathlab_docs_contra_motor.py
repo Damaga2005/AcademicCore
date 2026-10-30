@@ -25,11 +25,11 @@ from __future__ import annotations
 import ast
 from pathlib import Path
 
-from academic_core.domain.engineering.mathlab import calculators as C
-from academic_core.domain.engineering.mathlab import limites as L
-from academic_core.domain.engineering.mathlab import mvexpr as mx
-from academic_core.domain.engineering.mathlab import series as S
-from academic_core.domain.engineering.mathlab import trig as T
+from academic_core.domain.circuits.mathlab import calculators as C
+from academic_core.domain.circuits.mathlab import limites as L
+from academic_core.domain.circuits.mathlab import mvexpr as mx
+from academic_core.domain.circuits.mathlab import series as S
+from academic_core.domain.circuits.mathlab import trig as T
 
 DOCS = Path(__file__).resolve().parents[1] / "docs" / "labs"
 FUENTES = Path(C.__file__).parent

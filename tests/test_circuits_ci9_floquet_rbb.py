@@ -25,9 +25,9 @@ from pathlib import Path
 
 import pytest
 
-from academic_core.domain.engineering.circuits import osciladores_rf_real as R
-from academic_core.domain.engineering.circuits.contrato import EntradaInvalida, con_precision
-from academic_core.domain.engineering.circuits.osciladores import disena_colpitts, disena_cristal
+from academic_core.domain.circuits.circuits import osciladores_rf_real as R
+from academic_core.domain.circuits.circuits.contrato import EntradaInvalida, con_precision
+from academic_core.domain.circuits.circuits.osciladores import disena_colpitts, disena_cristal
 
 sys.path.insert(0, str(Path(__file__).parent))
 
@@ -91,7 +91,7 @@ def _h_nodal_colpitts(s: complex, ce: float, rbb: float, cpi: float, cmu: float)
 def test_h_con_rbb_cpi_cmu_es_la_del_nodal_a_mano():
     nb = _nucleo(R, _colpitts(), "1000", "1e-3", "4.7e-7", cb="100e-9", r_base="1000",
                  rbb="100", cpi="20e-12", cmu="2e-12")
-    from academic_core.domain.engineering.math.decimal_complex import DecimalComplex as DC
+    from academic_core.domain.circuits.math.decimal_complex import DecimalComplex as DC
     w = 2 * 3.141592653589793 * 1.78e6
     for s in (0.37j * w, 1j * w, 3j * w, 1234.5 + 0.02j * w):
         with con_precision():
@@ -194,10 +194,10 @@ def _mutante(viejo, nuevo):
     texto = _FUENTE.read_text(encoding="utf-8")
     assert texto.count(viejo) == 1, (texto.count(viejo), viejo)
     _N += 1
-    nombre = f"academic_core.domain.engineering.circuits._mutante_ci9_52_{_N}"
+    nombre = f"academic_core.domain.circuits.circuits._mutante_ci9_52_{_N}"
     spec = importlib.util.spec_from_loader(nombre, loader=None)
     mod = importlib.util.module_from_spec(spec)
-    mod.__package__ = "academic_core.domain.engineering.circuits"
+    mod.__package__ = "academic_core.domain.circuits.circuits"
     sys.modules[nombre] = mod
     try:
         exec(compile(texto.replace(viejo, nuevo), str(_FUENTE), "exec"), mod.__dict__)
@@ -227,7 +227,7 @@ def test_mutaciones_de_rbb_las_ve_el_nodal(nombre):
     mod = _mutante(*_MUTACIONES[nombre])
     nb = _nucleo(mod, _colpitts(), "1000", "1e-3", "4.7e-7", cb="100e-9", r_base="1000",
                  rbb="100", cpi="20e-12", cmu="2e-12")
-    from academic_core.domain.engineering.math.decimal_complex import DecimalComplex as DC
+    from academic_core.domain.circuits.math.decimal_complex import DecimalComplex as DC
     w = 2 * 3.141592653589793 * 1.78e6
     peor = 0.0
     for s in (0.37j * w, 1j * w, 3j * w, 1234.5 + 0.02j * w):

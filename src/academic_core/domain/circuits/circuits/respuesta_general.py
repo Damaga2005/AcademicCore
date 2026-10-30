@@ -19,15 +19,15 @@ from __future__ import annotations
 from decimal import Decimal
 from fractions import Fraction
 
-from academic_core.domain.engineering.circuits.calculadoras import Calculadora, registra
-from academic_core.domain.engineering.circuits.contrato import (
+from academic_core.domain.circuits.circuits.calculadoras import Calculadora, registra
+from academic_core.domain.circuits.circuits.contrato import (
     DIFIERE, FUERA_DE_RANGO, VERIFICADO, EntradaInvalida, Resultado, Sello, Traza,
     con_precision,
 )
-from academic_core.domain.engineering.circuits.laplace import (
+from academic_core.domain.circuits.circuits.laplace import (
     factoriza, fracciones_parciales,
 )
-from academic_core.domain.engineering.math.trig import (
+from academic_core.domain.circuits.math.trig import (
     decimal_atan2, decimal_cos, decimal_pi, decimal_sin, decimal_sqrt,
 )
 
@@ -205,7 +205,7 @@ def calc_excitacion_general(num, den, excitacion, tiempos):
 
 
 def _CALC(id_):
-    from academic_core.domain.engineering.circuits.calculadoras import CALC
+    from academic_core.domain.circuits.circuits.calculadoras import CALC
     return CALC[id_]
 
 
@@ -394,9 +394,9 @@ def _parseval(fm, A, T, p_total) -> bool:
 
 def _simulacion(N, Dn, fm, A, T, salida):
     """Régimen permanente por ZOH exacto; devuelve ``(ok|None, detalle)``."""
-    from academic_core.domain.engineering.control.discrete import zoh
-    from academic_core.domain.engineering.control.statespace import tf_to_ss
-    from academic_core.domain.engineering.control.tf import make_tf
+    from academic_core.domain.circuits.control.discrete import zoh
+    from academic_core.domain.circuits.control.statespace import tf_to_ss
+    from academic_core.domain.circuits.control.tf import make_tf
     ss = tf_to_ss(make_tf([_dec(c) for c in N], [_dec(c) for c in Dn]))
     m = 400
     dt = T / m

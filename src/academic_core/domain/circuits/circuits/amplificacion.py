@@ -18,10 +18,10 @@ from dataclasses import dataclass
 from decimal import Decimal
 from fractions import Fraction
 
-from academic_core.domain.engineering.circuit import Circuit, Component
-from academic_core.domain.engineering.circuits.calculadoras import _base, _mag
-from academic_core.domain.engineering.circuits.contrato import EntradaInvalida, con_precision
-from academic_core.domain.engineering.units import Quantity, parse_unit
+from academic_core.domain.circuits.circuit import Circuit, Component
+from academic_core.domain.circuits.circuits.calculadoras import _base, _mag
+from academic_core.domain.circuits.circuits.contrato import EntradaInvalida, con_precision
+from academic_core.domain.circuits.units import Quantity, parse_unit
 
 __all__ = ["Etapa", "efecto_carga", "cascada"]
 
@@ -43,7 +43,7 @@ def _d(f: Fraction) -> Decimal:
 
 def _mna(etapas: tuple, rs: Fraction, rl: Fraction) -> dict:
     """Vs = 1 V: tensiones de entrada de cada etapa y de la carga por MNA."""
-    from academic_core.domain.engineering.mna.solver import solve_linear_dc
+    from academic_core.domain.circuits.mna.solver import solve_linear_dc
     c = Circuit("cascada")
     q = lambda v, u: Quantity(_d(v), parse_unit(u))
     c.add(Component("V1", "V", q(Fraction(1), "V"), {"+": "s", "-": "0"}))

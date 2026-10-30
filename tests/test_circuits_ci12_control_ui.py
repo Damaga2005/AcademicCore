@@ -23,7 +23,7 @@ def _core(tmp_path):
 
 
 def _panel(qtbot, tmp_path):
-    from academic_core.ui.engineering import EngineeringPanel
+    from academic_core.ui.circuits import EngineeringPanel
     panel = EngineeringPanel(_core(tmp_path))
     qtbot.addWidget(panel)
     return panel

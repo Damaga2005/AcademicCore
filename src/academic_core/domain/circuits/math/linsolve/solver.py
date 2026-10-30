@@ -30,24 +30,24 @@ import hashlib
 import json
 from decimal import Decimal
 
-from academic_core.domain.engineering.math.decimal_complex import DecimalComplex
-from academic_core.domain.engineering.math.linsolve.errors import InvalidModeError
-from academic_core.domain.engineering.math.linsolve.exact import exact_solve
-from academic_core.domain.engineering.math.linsolve.high_precision import (
+from academic_core.domain.circuits.math.decimal_complex import DecimalComplex
+from academic_core.domain.circuits.math.linsolve.errors import InvalidModeError
+from academic_core.domain.circuits.math.linsolve.exact import exact_solve
+from academic_core.domain.circuits.math.linsolve.high_precision import (
     BE_TOL,
     PIVOT_FLOOR,
     RHS_FLOOR_REL,
     hp_solve,
 )
-from academic_core.domain.engineering.math.linsolve.problem import (
+from academic_core.domain.circuits.math.linsolve.problem import (
     ComplexLinearProblem,
     NumericMode,
 )
-from academic_core.domain.engineering.math.linsolve.result import (
+from academic_core.domain.circuits.math.linsolve.result import (
     LinearSolveResult,
 )
-from academic_core.domain.engineering.math.rational import RationalComplex
-from academic_core.domain.engineering.math.trig import WORKING_PRECISION
+from academic_core.domain.circuits.math.rational import RationalComplex
+from academic_core.domain.circuits.math.trig import WORKING_PRECISION
 
 SOLVER_VERSION = "f8d2-linsolve/1.0"
 

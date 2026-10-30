@@ -11,20 +11,20 @@ from __future__ import annotations
 import hashlib
 from dataclasses import dataclass, field
 
-from academic_core.domain.engineering.circuit import Circuit
-from academic_core.domain.engineering.circuits import (
+from academic_core.domain.circuits.circuit import Circuit
+from academic_core.domain.circuits.circuits import (
     metodo_mallas, metodo_millman, metodo_mna, metodo_nodal,
     metodo_reduccion, metodo_superposicion, metodo_thevenin,
 )
-from academic_core.domain.engineering.circuits.metodo_comun import SolucionDC
-from academic_core.domain.engineering.circuits.pasos import (
+from academic_core.domain.circuits.circuits.metodo_comun import SolucionDC
+from academic_core.domain.circuits.circuits.pasos import (
     Hipotesis, Sello, Traza,
 )
-from academic_core.domain.engineering.circuits.perfil import (
+from academic_core.domain.circuits.circuits.perfil import (
     OBJETIVOS, clasifica,
 )
-from academic_core.domain.engineering.circuits.selector import elige
-from academic_core.domain.engineering.circuits.verificacion import verifica
+from academic_core.domain.circuits.circuits.selector import elige
+from academic_core.domain.circuits.circuits.verificacion import verifica
 
 _CORREDORES = {
     "SERIE_PARALELO": metodo_reduccion.ejecuta,
@@ -71,8 +71,8 @@ class InformeDC:
 def _valida_resistencias(circuito: Circuit) -> None:
     """R ≤ 0 se rechaza antes de elegir método: el nodal dividía por R = 0 y se
     caía con ZeroDivisionError, el MNA ya lo rechazaba (auditoría 2026-10-17)."""
-    from academic_core.domain.engineering.circuits.contrato import EntradaInvalida
-    from academic_core.domain.engineering.circuits.metodo_comun import a_fraccion
+    from academic_core.domain.circuits.circuits.contrato import EntradaInvalida
+    from academic_core.domain.circuits.circuits.metodo_comun import a_fraccion
 
     for c in circuito.components:
         if c.type.upper() == "R" and a_fraccion(c.value, c.ref) <= 0:
@@ -85,7 +85,7 @@ def resolver_dc(circuito: Circuit, objetivo: str = "DC_OP",
                 metodo: str | None = None) -> InformeDC:
     """Resuelve el circuito en DC por la tubería §4.2."""
     if objetivo not in OBJETIVOS:
-        from academic_core.domain.engineering.circuits.contrato import (
+        from academic_core.domain.circuits.circuits.contrato import (
             EntradaInvalida,
         )
         raise EntradaInvalida(

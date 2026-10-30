@@ -10,8 +10,8 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from academic_core.domain.engineering.circuit import Circuit
-from academic_core.domain.engineering.circuits.metodo_comun import (
+from academic_core.domain.circuits.circuit import Circuit
+from academic_core.domain.circuits.circuits.metodo_comun import (
     LINEALES, halla_ref,
 )
 
@@ -55,7 +55,7 @@ class Perfil:
 def clasifica(circuito: Circuit, objetivo: str = "DC_OP",
               puerto: tuple | None = None) -> Perfil:
     """Mira el circuito y devuelve su perfil, sin resolver nada."""
-    from academic_core.domain.engineering.circuits.contrato import (
+    from academic_core.domain.circuits.circuits.contrato import (
         EntradaInvalida,
     )
     if objetivo not in OBJETIVOS:

@@ -5,10 +5,10 @@ from __future__ import annotations
 
 from decimal import Decimal
 
-from academic_core.domain.engineering.ac import magnitude, solve_ac
-from academic_core.domain.engineering.circuit import Circuit, Component
-from academic_core.domain.engineering.mna.solver import solve_linear_dc
-from academic_core.domain.engineering.units import Quantity, parse_unit
+from academic_core.domain.circuits.ac import magnitude, solve_ac
+from academic_core.domain.circuits.circuit import Circuit, Component
+from academic_core.domain.circuits.mna.solver import solve_linear_dc
+from academic_core.domain.circuits.units import Quantity, parse_unit
 
 _U = {"R": "ohm", "C": "F", "L": "H", "V": "V", "I": "A", "G": "S", "H": "ohm", "E": "1", "F": "1"}
 

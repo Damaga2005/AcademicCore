@@ -23,8 +23,8 @@ from __future__ import annotations
 from decimal import Decimal
 from fractions import Fraction
 
-from academic_core.domain.engineering.control.tf import TransferFunctionTF
-from academic_core.domain.engineering.math.trig import decimal_pi, make_context
+from academic_core.domain.circuits.control.tf import TransferFunctionTF
+from academic_core.domain.circuits.math.trig import decimal_pi, make_context
 
 __all__ = ["prueba_banda"]
 

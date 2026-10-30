@@ -51,16 +51,16 @@ from dataclasses import dataclass
 from decimal import Decimal
 from fractions import Fraction
 
-from academic_core.domain.engineering.control.compensators import (
+from academic_core.domain.circuits.control.compensators import (
     lag_compensator,
     lead_compensator,
 )
-from academic_core.domain.engineering.control.margins import margins
-from academic_core.domain.engineering.control.tf import make_tf
-from academic_core.domain.engineering.circuits.contrato import EntradaInvalida
-from academic_core.domain.engineering.circuits.pasos import Traza
-from academic_core.domain.engineering.math.logarithm import make_context
-from academic_core.domain.engineering.math.trig import (
+from academic_core.domain.circuits.control.margins import margins
+from academic_core.domain.circuits.control.tf import make_tf
+from academic_core.domain.circuits.circuits.contrato import EntradaInvalida
+from academic_core.domain.circuits.circuits.pasos import Traza
+from academic_core.domain.circuits.math.logarithm import make_context
+from academic_core.domain.circuits.math.trig import (
     decimal_atan,
     decimal_pi,
     decimal_sqrt,

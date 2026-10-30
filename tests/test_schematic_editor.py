@@ -87,7 +87,7 @@ def test_rotating_moves_the_pins_a_quarter_turn(core):
 
 def test_every_component_type_has_pins_in_the_editor():
     from academic_core.application import schematic as S
-    from academic_core.domain.engineering.circuit import COMPONENT_PINS
+    from academic_core.domain.circuits.circuit import COMPONENT_PINS
     assert {t: set(p) for t, p in S.PIN_OFFSETS.items()} == {t: set(p) for t, p in COMPONENT_PINS.items()}
 
 
@@ -335,7 +335,7 @@ def test_a_student_draws_a_divider_with_the_mouse_and_solves_it(qtbot, core):
     from PySide6.QtCore import QPointF, Qt
     from PySide6.QtTest import QTest
     from academic_core.application import schematic as S
-    from academic_core.ui.engineering import EngineeringPanel
+    from academic_core.ui.circuits import EngineeringPanel
     core.engineering.create_project("P")
     core.engineering.repo.save_circuit("P", core.engineering.new_circuit("draw"))
     panel = EngineeringPanel(core)
@@ -382,8 +382,8 @@ def test_a_student_draws_a_divider_with_the_mouse_and_solves_it(qtbot, core):
 
 def test_keyboard_and_form_paths_still_add_components(qtbot, core, monkeypatch):
     """The mouse is not the only way: the Add component form keeps working."""
-    from academic_core.ui import engineering
-    from academic_core.ui.engineering import EngineeringPanel
+    from academic_core.ui import circuits
+    from academic_core.ui.circuits import EngineeringPanel
     core.engineering.create_project("P")
     core.engineering.repo.save_circuit("P", core.engineering.new_circuit("kb"))
     panel = EngineeringPanel(core)
@@ -392,6 +392,6 @@ def test_keyboard_and_form_paths_still_add_components(qtbot, core, monkeypatch):
     panel.projects.setCurrentRow(0)
     panel.circuits.setCurrentRow(0)
     answers = iter([{"type": "R"}, {"ref": "R1", "pin:1": "a", "pin:2": "0", "value": "1 kohm"}])
-    monkeypatch.setattr(engineering, "prompt_form", lambda *a, **k: next(answers))
+    monkeypatch.setattr(circuits, "prompt_form", lambda *a, **k: next(answers))
     panel._add_component()
     assert [c.ref for c in core.engineering.repo.load_circuit("P", "kb").components] == ["R1"]

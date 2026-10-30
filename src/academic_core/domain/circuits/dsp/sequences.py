@@ -19,15 +19,15 @@ from decimal import Decimal
 from fractions import Fraction
 from typing import Sequence as _TypingSequence
 
-from academic_core.domain.engineering.control.errors import ControlError, ControlStatus
-from academic_core.domain.engineering.math import (
+from academic_core.domain.circuits.control.errors import ControlError, ControlStatus
+from academic_core.domain.circuits.math import (
     DecimalComplex,
     decimal_cos,
     decimal_pi,
     decimal_sin,
     make_context,
 )
-from academic_core.domain.engineering.units import TIME, Unit, parse_unit
+from academic_core.domain.circuits.units import TIME, Unit, parse_unit
 
 MAX_SEQUENCE_N = 65536
 

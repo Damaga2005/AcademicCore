@@ -7,8 +7,8 @@ generator. No waveform code of its own.
 """
 from decimal import Decimal
 
-from academic_core.domain.engineering.circuit import Component
-from academic_core.domain.engineering.units import Quantity
+from academic_core.domain.circuits.circuit import Component
+from academic_core.domain.circuits.units import Quantity
 
 from .model import (
     INVALID_STIMULUS,
@@ -189,7 +189,7 @@ def apply_stimuli(circuit, stimuli):
             params["phase_unit"] = stim.phase_unit
         comps[by_ref[key]] = Component(comp.ref, comp.type, value,
                                        dict(comp.pins), params, dict(comp.metadata))
-    from academic_core.domain.engineering.circuit import Circuit
+    from academic_core.domain.circuits.circuit import Circuit
     out = Circuit(name=circuit.name)
     for comp in comps:
         out.add(comp)

@@ -29,7 +29,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from fractions import Fraction
 
-from academic_core.domain.engineering.mathlab import mvexpr as mx
+from academic_core.domain.circuits.mathlab import mvexpr as mx
 
 #: how many samples to take per period when a sign has to be decided numerically
 MUESTRAS_POR_PERIODO = 24
@@ -649,7 +649,7 @@ def _periodo_de_llamada(e: mx.Call, var: str):
             if mx.variables(otro, var):
                 return None
         return _periodo(e.args[0], var)
-    from academic_core.domain.engineering.mathlab.ecuaciones import _afine
+    from academic_core.domain.circuits.mathlab.ecuaciones import _afine
 
     a, _b = _afine(e.args[0], var)
     if a is None or a == 0:
@@ -796,7 +796,7 @@ def _escala_del_argumento(llamada: mx.Call) -> Fraction | None:
     if (isinstance(argumento, mx.Div) and isinstance(argumento.right, mx.Num)
             and argumento.right.value != 0):
         return Fraction(1) / argumento.right.value
-    from academic_core.domain.engineering.mathlab.trig import _factores
+    from academic_core.domain.circuits.mathlab.trig import _factores
     coeficiente, _factores_ = _factores(argumento)
     return coeficiente if coeficiente != 1 else None
 

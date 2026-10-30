@@ -16,8 +16,8 @@ import json
 from datetime import datetime, timezone
 from fractions import Fraction
 
-from academic_core.domain.engineering.circuit import Circuit, Component
-from academic_core.domain.engineering.mna import (
+from academic_core.domain.circuits.circuit import Circuit, Component
+from academic_core.domain.circuits.mna import (
     DimensionalityError,
     FloatingCircuitError,
     InvalidCircuitError,
@@ -26,22 +26,22 @@ from academic_core.domain.engineering.mna import (
     UnsupportedElementError,
     build_mna_problem,
 )
-from academic_core.domain.engineering.mna.linear import LinearSolveStatus, solve_exact
-from academic_core.domain.engineering.mna.solver import _fraction_to_decimal
-from academic_core.domain.engineering.thevenin.errors import InvalidPortError, UnsupportedCircuitError
-from academic_core.domain.engineering.thevenin.port import TheveninPort
-from academic_core.domain.engineering.thevenin.result import (
+from academic_core.domain.circuits.mna.linear import LinearSolveStatus, solve_exact
+from academic_core.domain.circuits.mna.solver import _fraction_to_decimal
+from academic_core.domain.circuits.thevenin.errors import InvalidPortError, UnsupportedCircuitError
+from academic_core.domain.circuits.thevenin.port import TheveninPort
+from academic_core.domain.circuits.thevenin.result import (
     EquivalentStatus,
     NortonResult,
     OnePortEquivalent,
     ResistanceKind,
     TheveninResult,
 )
-from academic_core.domain.engineering.thevenin.verification import (
+from academic_core.domain.circuits.thevenin.verification import (
     _copy_component,
     verify_equivalent_with_loads,
 )
-from academic_core.domain.engineering.units import Quantity, parse_quantity, parse_unit
+from academic_core.domain.circuits.units import Quantity, parse_quantity, parse_unit
 
 SOLVER_ENGINE = "f8c-thevenin-norton"
 SOLVER_VERSION = "1.0"

@@ -10,7 +10,7 @@ Entry points: :func:`solve_ac` (convenience, in-band statuses) and
 :func:`build_ac_problem` (audit API, typed errors).
 """
 
-from academic_core.domain.engineering.ac.errors import (
+from academic_core.domain.circuits.ac.errors import (
     ACFrequencyError,
     ACModeError,
     ACPhaseError,
@@ -21,19 +21,19 @@ from academic_core.domain.engineering.ac.errors import (
     MissingReferenceError,
     UnsupportedElementError,
 )
-from academic_core.domain.engineering.ac.operating_point import (
+from academic_core.domain.circuits.ac.operating_point import (
     ACOperatingPoint,
     AMPLITUDE_CONVENTION,
     PHASE_CONVENTION,
     TIME_CONVENTION,
 )
-from academic_core.domain.engineering.ac.phasors import (
+from academic_core.domain.circuits.ac.phasors import (
     magnitude,
     phase,
     rms_from_peak,
     to_polar,
 )
-from academic_core.domain.engineering.ac.impedance import (
+from academic_core.domain.circuits.ac.impedance import (
     BASIS_CONSTITUTIVE,
     BASIS_OPERATING_RATIO,
     BASIS_PORT_DIRECT,
@@ -52,7 +52,7 @@ from academic_core.domain.engineering.ac.impedance import (
     operating_admittance,
     operating_impedance,
 )
-from academic_core.domain.engineering.ac.power import (
+from academic_core.domain.circuits.ac.power import (
     ACPowerAnalysis,
     ConservationReport,
     ENGINE_VERSION as POWER_ENGINE_VERSION,
@@ -63,20 +63,20 @@ from academic_core.domain.engineering.ac.power import (
     compute_element_power,
     verify_conservation,
 )
-from academic_core.domain.engineering.ac.problem import (
+from academic_core.domain.circuits.ac.problem import (
     ACBranch,
     ACMNAProblem,
     SUPPORTED_TYPES,
     build_ac_problem,
 )
-from academic_core.domain.engineering.ac.solution import (
+from academic_core.domain.circuits.ac.solution import (
     ACSolution,
     ACStatus,
     BranchCurrent,
     BranchVoltage,
     NodePhasor,
 )
-from academic_core.domain.engineering.ac.response import (
+from academic_core.domain.circuits.ac.response import (
     BASIS_NETWORK_TRANSFER,
     BASIS_OPERATING_POINT_RATIO,
     Endpoint,
@@ -87,7 +87,7 @@ from academic_core.domain.engineering.ac.response import (
     network_transfer,
     voltage_between,
 )
-from academic_core.domain.engineering.ac.response import (
+from academic_core.domain.circuits.ac.response import (
     ResponseDefinition,
     SWEEP_COMPLETED,
     SWEEP_COMPLETED_WITH_POINT_FAILURES,
@@ -96,7 +96,7 @@ from academic_core.domain.engineering.ac.response import (
     frequency_response,
     linear_frequencies,
 )
-from academic_core.domain.engineering.ac.bode import (
+from academic_core.domain.circuits.ac.bode import (
     BodeError,
     BodePoint,
     BodeResult,
@@ -116,12 +116,12 @@ from academic_core.domain.engineering.ac.bode import (
     threshold_bands,
     unwrap_phases,
 )
-from academic_core.domain.engineering.ac.solver import (
+from academic_core.domain.circuits.ac.solver import (
     ENGINE_VERSION,
     solve_ac,
     solve_ac_problem,
 )
-from academic_core.domain.engineering.ac.thevenin import (
+from academic_core.domain.circuits.ac.thevenin import (
     ENGINE_VERSION as THEVENIN_ENGINE_VERSION,
     ACOnePortEquivalent,
     LoadCheck,
@@ -129,7 +129,7 @@ from academic_core.domain.engineering.ac.thevenin import (
     analyze_ac_thevenin_problem,
     verify_with_load,
 )
-from academic_core.domain.engineering.ac.resonance import (
+from academic_core.domain.circuits.ac.resonance import (
     ENGINE_VERSION as RESONANCE_ENGINE_VERSION,
     BASIS_BANDWIDTH,
     BASIS_ENERGY,
@@ -153,12 +153,12 @@ from academic_core.domain.engineering.ac.resonance import (
     scan_port_equivalents,
     scan_resonance,
 )
-from academic_core.domain.engineering.ac.topology import (
+from academic_core.domain.circuits.ac.topology import (
     check_connected,
     cycle_basis,
     reference_net,
 )
-from academic_core.domain.engineering.ac.twoport import (
+from academic_core.domain.circuits.ac.twoport import (
     ENGINE_VERSION as TWOPORT_ENGINE_VERSION,
     KINDS as TWOPORT_KINDS,
     TwoPortCategory,
@@ -171,7 +171,7 @@ from academic_core.domain.engineering.ac.twoport import (
     y_parameters,
     z_parameters,
 )
-from academic_core.domain.engineering.ac.small_signal import (
+from academic_core.domain.circuits.ac.small_signal import (
     BJTSmallSignalParams,
     DiodeSmallSignalParams,
     SmallSignalACResult,

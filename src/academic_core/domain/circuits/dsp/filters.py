@@ -14,20 +14,20 @@ from __future__ import annotations
 from dataclasses import dataclass
 from decimal import Decimal
 
-from academic_core.domain.engineering.control.errors import ControlError, ControlStatus
-from academic_core.domain.engineering.control.poly import (
+from academic_core.domain.circuits.control.errors import ControlError, ControlStatus
+from academic_core.domain.circuits.control.poly import (
     Polynomial,
     durand_kerner_roots,
     make_polynomial,
 )
-from academic_core.domain.engineering.control.stability import routh_of_poly
-from academic_core.domain.engineering.control.tf import TransferFunctionTF, make_tf
-from academic_core.domain.engineering.dsp.ztrans import (
+from academic_core.domain.circuits.control.stability import routh_of_poly
+from academic_core.domain.circuits.control.tf import TransferFunctionTF, make_tf
+from academic_core.domain.circuits.dsp.ztrans import (
     TransferFunctionZ,
     _as_ascending,
     _as_decimal,
 )
-from academic_core.domain.engineering.math import (
+from academic_core.domain.circuits.math import (
     DecimalComplex,
     decimal_atan2,
     decimal_cos,

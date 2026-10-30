@@ -36,8 +36,8 @@ from __future__ import annotations
 from dataclasses import dataclass
 from fractions import Fraction
 
-from academic_core.domain.engineering.circuit import Circuit
-from academic_core.domain.engineering.mna.dependent import (
+from academic_core.domain.circuits.circuit import Circuit
+from academic_core.domain.circuits.mna.dependent import (
     DEPENDENT_TYPES,
     VOLTAGE_BRANCH_TYPES,
     check_control_cycles,
@@ -45,7 +45,7 @@ from academic_core.domain.engineering.mna.dependent import (
     resolution_order,
     validate_dependent_structure,
 )
-from academic_core.domain.engineering.mna.errors import (
+from academic_core.domain.circuits.mna.errors import (
     CircularControlError,
     DimensionalityError,
     FloatingCircuitError,
@@ -53,7 +53,7 @@ from academic_core.domain.engineering.mna.errors import (
     MissingReferenceError,
     UnsupportedElementError,
 )
-from academic_core.domain.engineering.units import (
+from academic_core.domain.circuits.units import (
     ADMITTANCE,
     CAPACITANCE,
     CURRENT,
@@ -110,7 +110,7 @@ def _validate_components(circuit: Circuit, *, allow_diodes: bool = False,
                 raise InvalidCircuitError(
                     f"{c.ref}: diode takes no value, got "
                     f"{c.value.format()}")
-            from academic_core.domain.engineering.mna.diode import (
+            from academic_core.domain.circuits.mna.diode import (
                 PARAM_KIND as PARAM_DIODE_KIND,
             )
             if PARAM_DIODE_KIND in (c.parameters or {}):
@@ -121,7 +121,7 @@ def _validate_components(circuit: Circuit, *, allow_diodes: bool = False,
                         f"F8-B linear DC solver (domain: R, V, I, dependent "
                         f"E, G, H, F, ideal op-amp O, ideal transformer T)"
                     )
-                from academic_core.domain.engineering.mna.diode import (
+                from academic_core.domain.circuits.mna.diode import (
                     extract_diode_variant_params,
                 )
                 extract_diode_variant_params(c)
@@ -132,7 +132,7 @@ def _validate_components(circuit: Circuit, *, allow_diodes: bool = False,
                     f"F8-B linear DC solver (domain: R, V, I, dependent "
                     f"E, G, H, F, ideal op-amp O, ideal transformer T)"
                 )
-            from academic_core.domain.engineering.mna.diode import (
+            from academic_core.domain.circuits.mna.diode import (
                 extract_diode_params,
             )
             extract_diode_params(c)
@@ -148,7 +148,7 @@ def _validate_components(circuit: Circuit, *, allow_diodes: bool = False,
                 raise InvalidCircuitError(
                     f"{c.ref}: BJT takes no value, got "
                     f"{c.value.format()}")
-            from academic_core.domain.engineering.mna.bjt import (
+            from academic_core.domain.circuits.mna.bjt import (
                 extract_bjt_params,
             )
             extract_bjt_params(c)
@@ -164,7 +164,7 @@ def _validate_components(circuit: Circuit, *, allow_diodes: bool = False,
                 raise InvalidCircuitError(
                     f"{c.ref}: MOSFET takes no value, got "
                     f"{c.value.format()}")
-            from academic_core.domain.engineering.mna.mosfet import (
+            from academic_core.domain.circuits.mna.mosfet import (
                 extract_mosfet_params,
             )
             extract_mosfet_params(c)
@@ -180,7 +180,7 @@ def _validate_components(circuit: Circuit, *, allow_diodes: bool = False,
                 raise InvalidCircuitError(
                     f"{c.ref}: JFET takes no value, got "
                     f"{c.value.format()}")
-            from academic_core.domain.engineering.mna.jfet import (
+            from academic_core.domain.circuits.mna.jfet import (
                 extract_jfet_params,
             )
             extract_jfet_params(c)

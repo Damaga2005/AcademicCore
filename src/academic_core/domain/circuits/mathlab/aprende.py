@@ -13,9 +13,9 @@ from __future__ import annotations
 import math
 from fractions import Fraction
 
-from academic_core.domain.engineering.mathlab import gradientes as GR
-from academic_core.domain.engineering.mathlab import verify as V
-from academic_core.domain.engineering.mathlab.trace import Trace
+from academic_core.domain.circuits.mathlab import gradientes as GR
+from academic_core.domain.circuits.mathlab import verify as V
+from academic_core.domain.circuits.mathlab.trace import Trace
 from academic_core.errors import UnsupportedError, ValidationError
 
 
@@ -71,7 +71,7 @@ def gd_cuadratica(Q, b, eta, w0=None, pasos=20, variante="gd",
     Q definida positiva; η < 2/L con L = λ_max; si no, diverge y se ve.
     El óptimo por ecuaciones normales Qw = b es el segundo camino.
     """
-    from academic_core.domain.engineering.mathlab import deteccion as DT
+    from academic_core.domain.circuits.mathlab import deteccion as DT
 
     trace = trace if trace is not None else Trace()
     trace.metodo("sen.gd", f"w ← w − η∇J con ∇J = Qw − b ({variante})",
@@ -112,7 +112,7 @@ def gd_cuadratica(Q, b, eta, w0=None, pasos=20, variante="gd",
         Js.append(0.5 * sum(w[i] * Qf[i][j] * w[j] for i in range(n)
                             for j in range(n)) - sum(bf[i] * w[i] for i in range(n)))
     # segundo camino: óptimo por normales + gradiente por diferencias
-    from academic_core.domain.engineering.mathlab import deteccion as DT2
+    from academic_core.domain.circuits.mathlab import deteccion as DT2
 
     wopt = DT2._gauss([[Fraction(str(Qf[i][j])) for j in range(n)] for i in range(n)],
                       [Fraction(str(bf[i])) for i in range(n)])
@@ -132,7 +132,7 @@ def gd_cuadratica(Q, b, eta, w0=None, pasos=20, variante="gd",
 
 def regresion(X, y, lam=0.0, grado=1, trace: Trace | None = None) -> dict:
     """Mínimos cuadrados (exactos en ℚ) con R²; ridge si λ > 0; Xᵀe = 0."""
-    from academic_core.domain.engineering.mathlab import deteccion as DT
+    from academic_core.domain.circuits.mathlab import deteccion as DT
 
     trace = trace if trace is not None else Trace()
     trace.metodo("sen.regresion", "ecuaciones normales XᵀXw = Xᵀy exactas en ℚ",
@@ -429,7 +429,7 @@ def arbol(xs: list, ys: list, modo="entropia", trace: Trace | None = None) -> di
 
 def pca(X: list, trace: Trace | None = None) -> dict:
     """PCA por autovalores de la covarianza; Σλ = traza; VᵀV = I."""
-    from academic_core.domain.engineering.mathlab import deteccion as DT
+    from academic_core.domain.circuits.mathlab import deteccion as DT
 
     trace = trace if trace is not None else Trace()
     trace.metodo("sen.pca", "centrar → covarianza → autovalores (simétrica)",
@@ -458,7 +458,7 @@ def pca(X: list, trace: Trace | None = None) -> dict:
 
 def svd_2d(X: list, trace: Trace | None = None) -> dict:
     """SVD por valores propios de XᵀX; PCA por SVD da los mismos ejes."""
-    from academic_core.domain.engineering.mathlab import deteccion as DT
+    from academic_core.domain.circuits.mathlab import deteccion as DT
 
     trace = trace if trace is not None else Trace()
     trace.metodo("sen.svd", "V y σ² de XᵀX; U = XV/σ",
@@ -1155,7 +1155,7 @@ def dropout(p, activaciones: list | None = None, semilla: int = 1,
     """Dropout invertido: en entrenamiento cada unidad se anula con prob. p y las
     que quedan se escalan por 1/(1 − p), así E[salida] = entrada y en inferencia
     no se toca nada. Segundo camino: la media de muchas máscaras sembradas."""
-    from academic_core.domain.engineering.mathlab import eventos as EV
+    from academic_core.domain.circuits.mathlab import eventos as EV
 
     trace = trace if trace is not None else Trace()
     p = _Q(p)

@@ -19,15 +19,15 @@ from dataclasses import dataclass
 from decimal import Decimal
 from fractions import Fraction
 
-from academic_core.domain.engineering.control.errors import ControlError, ControlStatus
-from academic_core.domain.engineering.control.poly import (
+from academic_core.domain.circuits.control.errors import ControlError, ControlStatus
+from academic_core.domain.circuits.control.poly import (
     Polynomial,
     durand_kerner_roots,
     make_polynomial,
     validate_roots,
 )
-from academic_core.domain.engineering.control.tf import TransferFunctionTF
-from academic_core.domain.engineering.math import make_context
+from academic_core.domain.circuits.control.tf import TransferFunctionTF
+from academic_core.domain.circuits.math import make_context
 
 EPS_SUBSTITUTE = Fraction(1, 1000000)
 

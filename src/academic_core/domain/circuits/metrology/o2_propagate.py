@@ -26,7 +26,7 @@ from __future__ import annotations
 from decimal import Decimal
 from typing import Callable, Mapping, Sequence
 
-from academic_core.domain.engineering.gum import (
+from academic_core.domain.circuits.gum import (
     CorrelationMatrix,
     GUMResult,
     InputQuantity,
@@ -35,11 +35,11 @@ from academic_core.domain.engineering.gum import (
     evaluate_gum,
 )
 
-from academic_core.domain.engineering.metrology.errors import (
+from academic_core.domain.circuits.metrology.errors import (
     MetrologyError,
     MetrologyStatus,
 )
-from academic_core.domain.engineering.metrology.o1_inputs import MAX_METROLOGY_INPUTS
+from academic_core.domain.circuits.metrology.o1_inputs import MAX_METROLOGY_INPUTS
 
 DEFAULT_COVERAGE_PROBABILITY = 0.95
 MC_AGREEMENT_TOLERANCE = Decimal("0.05")

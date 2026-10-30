@@ -21,8 +21,8 @@ from decimal import Decimal as D
 import mpmath
 import pytest
 
-from academic_core.domain.engineering.circuits import trazador as T
-from academic_core.domain.engineering.circuits.contrato import EntradaInvalida
+from academic_core.domain.circuits.circuits import trazador as T
+from academic_core.domain.circuits.circuits.contrato import EntradaInvalida
 
 VT = D("0.025852")
 
@@ -181,7 +181,7 @@ def app():
 
 
 def _campos(disp):
-    from academic_core.ui.engineering import EngineeringPanel
+    from academic_core.ui.circuits import EngineeringPanel
     return {k: d for k, _, d in EngineeringPanel._CAMPOS_TRAZADOR[disp]}
 
 
@@ -214,7 +214,7 @@ def test_la_vista_pinta_la_familia_la_hiperbola_y_los_cortes(qtbot, app):
 
 
 def test_la_vista_dice_por_que_no_hay_trazado(qtbot):
-    from academic_core.application.engineering import TrazadorView
+    from academic_core.application.circuits import TrazadorView
     from academic_core.ui.trazador import TrazadorPanel
     panel = TrazadorPanel()
     qtbot.addWidget(panel)
@@ -224,7 +224,7 @@ def test_la_vista_dice_por_que_no_hay_trazado(qtbot):
 
 
 def test_el_panel_de_ingenieria_ofrece_el_trazador(qtbot, app):
-    from academic_core.ui.engineering import EngineeringPanel
+    from academic_core.ui.circuits import EngineeringPanel
     panel = EngineeringPanel(app)
     qtbot.addWidget(panel)
     assert panel.btn_trazador.text().startswith("Trazador de curvas")

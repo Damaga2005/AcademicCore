@@ -76,7 +76,7 @@ def _texto_ganancia(ganancia) -> str:
     if isinstance(ganancia, str):
         return ganancia
     try:
-        from academic_core.domain.engineering.circuits import simbolico
+        from academic_core.domain.circuits.circuits import simbolico
         return simbolico.texto(ganancia)
     except Exception:
         return str(ganancia)
@@ -355,7 +355,7 @@ def _pinta_texto(painter: QPainter, punto: QPointF, texto: str, color: QColor,
 class BloquesView(QWidget):
     """Lienzo de solo lectura del grafo de flujo de señal (TR-S-2 ola 5).
 
-    Guarda un :class:`~academic_core.domain.engineering.circuits.diagrama_bloques.DiagramaBloques`
+    Guarda un :class:`~academic_core.domain.circuits.circuits.diagrama_bloques.DiagramaBloques`
     (``set_diagrama``) y lo pinta en :meth:`paintEvent` con
     :func:`pinta_diagrama_bloques`. No decide nada del dominio: dibuja.
     """

@@ -73,12 +73,12 @@ class Tramo:
 
 
 def _exp(x: Decimal) -> Decimal:
-    from academic_core.domain.engineering.math.trig import make_context
+    from academic_core.domain.circuits.math.trig import make_context
     return make_context().exp(x)
 
 
 def _ci():
-    from academic_core.domain.engineering.circuits import calc_integrador
+    from academic_core.domain.circuits.circuits import calc_integrador
     return calc_integrador
 
 
@@ -333,5 +333,5 @@ def simula(p: Parametros, vo0: Decimal, vi: Decimal, t_fin: Decimal,
     try:
         return Integrador(p, vo0, vi, t_fin, vi2, t_cambio)
     except _Inconcluso as exc:
-        from academic_core.domain.engineering.circuits.contrato import EntradaInvalida
+        from academic_core.domain.circuits.circuits.contrato import EntradaInvalida
         raise EntradaInvalida(f"simulación por tramos sin terminar: {exc}") from exc

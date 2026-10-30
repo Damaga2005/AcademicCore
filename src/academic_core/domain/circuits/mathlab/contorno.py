@@ -24,10 +24,10 @@ import math
 from dataclasses import dataclass, field
 from fractions import Fraction
 
-from academic_core.domain.engineering.mathlab import cuasipolinomios as Q
-from academic_core.domain.engineering.mathlab import edo as ED
-from academic_core.domain.engineering.mathlab import mvexpr as mx
-from academic_core.domain.engineering.mathlab.trace import Trace
+from academic_core.domain.circuits.mathlab import cuasipolinomios as Q
+from academic_core.domain.circuits.mathlab import edo as ED
+from academic_core.domain.circuits.mathlab import mvexpr as mx
+from academic_core.domain.circuits.mathlab.trace import Trace
 from academic_core.errors import UnsupportedError, ValidationError
 
 limpio = Q.limpio
@@ -42,7 +42,7 @@ def _no(mensaje: str) -> UnsupportedError:
 
 
 def _bonito(e):
-    from academic_core.domain.engineering.mathlab import fourier as FO
+    from academic_core.domain.circuits.mathlab import fourier as FO
 
     return FO._bonito(e)
 
@@ -52,7 +52,7 @@ def _leer(v) -> mx.Expr:
 
 
 def _d(e, x):
-    from academic_core.domain.engineering.mathlab import derive_mv as DM
+    from academic_core.domain.circuits.mathlab import derive_mv as DM
 
     return limpio(DM.differentiate(e, x))
 
@@ -111,8 +111,8 @@ def _base_parametrica(ec: ED.Ecuacion, x: str, trace: Trace):
 
 def _raiz_positiva(e: mx.Expr) -> mx.Expr:
     """√e con los parámetros positivos: √(c·Π vᵃ) = √c·Π v^(a/2) si los exponentes son pares."""
-    from academic_core.domain.engineering.mathlab import multiple as MI
-    from academic_core.domain.engineering.mathlab import poly as P
+    from academic_core.domain.circuits.mathlab import multiple as MI
+    from academic_core.domain.circuits.mathlab import poly as P
 
     try:
         R = MI._racional(e)
@@ -134,7 +134,7 @@ def _raiz_positiva(e: mx.Expr) -> mx.Expr:
 def contorno(ecuacion: str, a, b, cond_a: tuple, cond_b: tuple, x: str = "x",
              trace: Trace | None = None) -> Contorno:
     """cond = ("y", valor) o ("dy", valor) en cada extremo."""
-    from academic_core.domain.engineering.mathlab import multiple as MI
+    from academic_core.domain.circuits.mathlab import multiple as MI
 
     trace = trace if trace is not None else Trace()
     ec = ED.leer(ecuacion, x)
@@ -251,8 +251,8 @@ def _gauss_simbolico(M, v):
 def poisson(tramos, cond_a: tuple, cond_b: tuple, x: str = "x",
             trace: Trace | None = None) -> Poisson:
     """tramos = [[f, desde, hasta] o [f, desde, hasta, ε]]: y″ = f en cada uno."""
-    from academic_core.domain.engineering.mathlab import integracion as IN
-    from academic_core.domain.engineering.mathlab import multiple as MI
+    from academic_core.domain.circuits.mathlab import integracion as IN
+    from academic_core.domain.circuits.mathlab import multiple as MI
 
     trace = trace if trace is not None else Trace()
     piezas = []
@@ -404,7 +404,7 @@ class Calor:
 def calor(alfa, L, inicial, tipo: str = "dirichlet", T0="0", TL="0", x: str = "x",
           trace: Trace | None = None) -> Calor:
     """u_t = α·u_xx en (0, L); inicial = expresión o lista de [expr, desde, hasta]."""
-    from academic_core.domain.engineering.mathlab import fourier as FO
+    from academic_core.domain.circuits.mathlab import fourier as FO
 
     trace = trace if trace is not None else Trace()
     alfa, L = _leer(alfa), _leer(L)
@@ -499,7 +499,7 @@ def _calor_general(alfa, L, piezas, tipo, A, B, x, trace) -> CalorGeneral:
     """Contorno dependiente del tiempo o con flujo: u = P + w con P(x, t) que cumple el
     contorno; w_t = α·w_xx + S, S = α·P_xx − P_t; cada modo: wₙ′ + λₙwₙ = Sₙ(t) y
     wₙ(t) = e^{−λₙt}·[cₙ + ∫₀ᵗ e^{λₙτ}Sₙ(τ)dτ] (Duhamel)."""
-    from academic_core.domain.engineering.mathlab import fourier as FO
+    from academic_core.domain.circuits.mathlab import fourier as FO
 
     n = mx.Sym("n")
     X = mx.Sym("t")              # x interna de las piezas
@@ -594,7 +594,7 @@ def _simplifica_coefs(e):
     """Agrupa los sumandos por su factor trascendente (exp, sen, cos) y reduce cada
     coeficiente (racional en n y π) a términos mínimos por mcd; si algo falla o el
     resultado no coincide numéricamente con e, se deja e."""
-    from academic_core.domain.engineering.mathlab import racional as R
+    from academic_core.domain.circuits.mathlab import racional as R
 
     def sumandos(x, signo=1):
         if isinstance(x, mx.Add):
@@ -695,7 +695,7 @@ def _sin_pi(e):
 
 
 def LP_expande(e):
-    from academic_core.domain.engineering.mathlab import laplace as LP
+    from academic_core.domain.circuits.mathlab import laplace as LP
 
     return LP._expande(e)
 
@@ -732,7 +732,7 @@ def _verifica_calor_general(r, alfa, L, A, B, piezas, lam, S, modo, x, trace) ->
         dw = _d(w, "ti__")
         mo = mx.substitute(modo, "n", mx.Num(k))
         for tv in (0.1, 0.4, 0.9):
-            from academic_core.domain.engineering.mathlab import laplace as LP
+            from academic_core.domain.circuits.mathlab import laplace as LP
 
             Sk = LP._cuadratura(lambda xv: float(mx.valor_real(S, {"t": xv, "ti__": tv})) *
                                 float(mx.valor_real(mo, {"t": xv})), 0.0, Lv) * 2 / Lv
@@ -748,7 +748,7 @@ def _verifica_calor_general(r, alfa, L, A, B, piezas, lam, S, modo, x, trace) ->
 
 
 def _verifica_calor(r: Calor, alfa, L, piezas, resta, modo, x, trace) -> None:
-    from academic_core.domain.engineering.mathlab import laplace as LP
+    from academic_core.domain.circuits.mathlab import laplace as LP
 
     # cada modo e^{−αλt}·X(x) cumple u_t = α·u_xx (exacto, con n simbólico)
     T = mx.Sym("tt__")

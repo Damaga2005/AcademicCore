@@ -4,10 +4,10 @@ from __future__ import annotations
 
 import pytest
 
-import academic_core.domain.engineering.mathlab as ML
-from academic_core.domain.engineering.mathlab import mvexpr as mx
-from academic_core.domain.engineering.mathlab import trig as T
-from academic_core.domain.engineering.mathlab import verify as V
+import academic_core.domain.circuits.mathlab as ML
+from academic_core.domain.circuits.mathlab import mvexpr as mx
+from academic_core.domain.circuits.mathlab import trig as T
+from academic_core.domain.circuits.mathlab import verify as V
 
 
 def _t(expr, objetivo):

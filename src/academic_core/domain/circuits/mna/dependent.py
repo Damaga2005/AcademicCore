@@ -37,11 +37,11 @@ import json
 from dataclasses import dataclass
 from fractions import Fraction
 
-from academic_core.domain.engineering.mna.errors import (
+from academic_core.domain.circuits.mna.errors import (
     CircularControlError,
     InvalidCircuitError,
 )
-from academic_core.domain.engineering.units import (
+from academic_core.domain.circuits.units import (
     ADMITTANCE,
     DIMENSIONLESS,
     RESISTANCE,

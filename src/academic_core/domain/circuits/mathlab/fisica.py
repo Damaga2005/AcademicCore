@@ -18,7 +18,7 @@ from __future__ import annotations
 import math
 from fractions import Fraction
 
-from academic_core.domain.engineering.mathlab.trace import Trace
+from academic_core.domain.circuits.mathlab.trace import Trace
 from academic_core.errors import UnsupportedError, ValidationError
 
 #: constante de los gases, Boltzmann, Planck y c (para Stefan)
@@ -142,7 +142,7 @@ def _potencial(d: dict):
     if tipo == "expr":
         # U como texto (p. ej. racional): U exacta por evaluador, derivadas
         # numéricas con aviso (no hay forma cerrada declarada)
-        from academic_core.domain.engineering.mathlab import mvexpr as mx
+        from academic_core.domain.circuits.mathlab import mvexpr as mx
 
         var = str(d.get("var", "x"))
         try:
@@ -354,8 +354,8 @@ def potencial_2d(U_texto: str, A, B, trace: Trace | None = None) -> dict:
     La conservatividad se comprueba en 3 puntos (mixtas iguales); el trabajo
     por el segmento y por la esquina, más −ΔU en los extremos.
     """
-    from academic_core.domain.engineering.mathlab import derive_mv as DM
-    from academic_core.domain.engineering.mathlab import mvexpr as mx
+    from academic_core.domain.circuits.mathlab import derive_mv as DM
+    from academic_core.domain.circuits.mathlab import mvexpr as mx
 
     trace = trace if trace is not None else Trace()
     trace.metodo("sen.pot2d", "F = −gradU; W por dos caminos distintos y −ΔU",
@@ -566,7 +566,7 @@ def inercia(figura: str, m, d, trace: Trace | None = None) -> dict:
         raise _error("BAD_INPUT", f"sólido: {', '.join(sorted(INERCIAS))}")
     I = coef * m * d * d
     # segundo camino: ∫r²·dm por cuadratura con la distribución de masa de cada sólido
-    from academic_core.domain.engineering.mathlab.calculo_extra import _simpson
+    from academic_core.domain.circuits.mathlab.calculo_extra import _simpson
     dm = {
         "varilla_cm": (lambda x: x * x * m / d, -d / 2, d / 2),
         "varilla_extremo": (lambda x: x * x * m / d, 0.0, d),

@@ -43,10 +43,10 @@ from __future__ import annotations
 
 from decimal import Decimal
 
-from academic_core.domain.engineering.math.decimal_complex import DecimalComplex
-from academic_core.domain.engineering.math.linsolve.result import SolveStatus
-from academic_core.domain.engineering.math.linsolve.scaling import equilibrate, unscale
-from academic_core.domain.engineering.math.trig import make_context
+from academic_core.domain.circuits.math.decimal_complex import DecimalComplex
+from academic_core.domain.circuits.math.linsolve.result import SolveStatus
+from academic_core.domain.circuits.math.linsolve.scaling import equilibrate, unscale
+from academic_core.domain.circuits.math.trig import make_context
 
 BE_TOL = Decimal("1E-30")
 PIVOT_FLOOR = Decimal("1E-40")

@@ -15,7 +15,7 @@ from __future__ import annotations
 import math
 from typing import Any
 
-from academic_core.domain.engineering.physics.contrato import (
+from academic_core.domain.circuits.physics.contrato import (
     DISCREPANT,
     VERIFIED,
     Seal,
@@ -410,9 +410,9 @@ def operadors_diferencials_maxwell(entrada: dict[str, Any], traza: Trace) -> dic
     - Densidad de carga asociada de Gauss: rho = eps0 * div(E)
     - Flujo sobre cubo [0, a]^3: Phi = int div(A) dV
     """
-    from academic_core.domain.engineering.mathlab import vectorial as VEC
-    from academic_core.domain.engineering.mathlab import multiple as MI
-    from academic_core.domain.engineering.mathlab import mvexpr as mx
+    from academic_core.domain.circuits.mathlab import vectorial as VEC
+    from academic_core.domain.circuits.mathlab import multiple as MI
+    from academic_core.domain.circuits.mathlab import mvexpr as mx
 
     camp = [str(x) for x in entrada.get("camp", ["0", "0", "0"])]
     while len(camp) < 3:

@@ -33,9 +33,9 @@ from __future__ import annotations
 from dataclasses import dataclass, field, replace
 from fractions import Fraction
 
-from academic_core.domain.engineering.circuit import Circuit, Component
-from academic_core.domain.engineering.circuits import simbolico as S
-from academic_core.domain.engineering.circuits.laplace_circuito import (
+from academic_core.domain.circuits.circuit import Circuit, Component
+from academic_core.domain.circuits.circuits import simbolico as S
+from academic_core.domain.circuits.circuits.laplace_circuito import (
     TIPOS, circuito_en_s,
 )
 

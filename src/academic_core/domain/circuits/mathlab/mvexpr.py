@@ -1190,7 +1190,7 @@ def _coeficientes(e: Expr, var: str) -> list[Fraction] | None:
 def _raices_rootsum(e: "RootSum") -> list[complex]:
     """The roots the sum runs over, most-derived-first: exact coefficients out
     of the displayed polynomial, monic normalization, deterministic finder."""
-    from academic_core.domain.engineering.mathlab import algebra as AL
+    from academic_core.domain.circuits.mathlab import algebra as AL
 
     coefs = _coeficientes(e.poli, e.var)
     if coefs is None:
@@ -1204,7 +1204,7 @@ def _raices_rootsum(e: "RootSum") -> list[complex]:
 
 def _raiz_real(e: "RealRoot") -> float:
     """The value: the real roots of the exact polynomial, ascending, the k-th."""
-    from academic_core.domain.engineering.mathlab import raices as RZ
+    from academic_core.domain.circuits.mathlab import raices as RZ
 
     coefs = _coeficientes(e.poli, e.var)
     if coefs is None:
@@ -1920,7 +1920,7 @@ def to_symbolic(e: Expr):
     ``pi``/``e``/``i`` and no calculus object. Anything else raises
     ``UnsupportedError`` with a reason in Spanish, never a silent fallback.
     """
-    from academic_core.domain.engineering.symbolic import expr as sx
+    from academic_core.domain.circuits.symbolic import expr as sx
 
     return _to_symbolic(e, sx, set())
 
@@ -1982,7 +1982,7 @@ def _to_symbolic(e: Expr, sx, seen: set[str]):
 
 def from_symbolic(sxe):
     """Convert an ``symbolic.expr.Expr`` back into the multivariate layer."""
-    from academic_core.domain.engineering.symbolic import expr as sx
+    from academic_core.domain.circuits.symbolic import expr as sx
 
     _BINARY = {sx.Add: Add, sx.Sub: Sub, sx.Mul: Mul, sx.Div: Div}
 

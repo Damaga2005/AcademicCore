@@ -23,11 +23,11 @@ from decimal import Decimal as D
 import numpy as np
 import pytest
 
-from academic_core.domain.engineering.control.errors import ControlError
-from academic_core.domain.engineering.math import DecimalComplex, make_context
-from academic_core.domain.engineering.rf import margins as MG
-from academic_core.domain.engineering.rf import multiport as MP
-from academic_core.domain.engineering.rf import sparams as SP
+from academic_core.domain.circuits.control.errors import ControlError
+from academic_core.domain.circuits.math import DecimalComplex, make_context
+from academic_core.domain.circuits.rf import margins as MG
+from academic_core.domain.circuits.rf import multiport as MP
+from academic_core.domain.circuits.rf import sparams as SP
 
 
 def dc(z) -> DecimalComplex:

@@ -137,7 +137,7 @@ class _LinearObserver:
 
 
 def explain_linear_dc(spec: str, **limits) -> ExecutionTrace:
-    from academic_core.domain.engineering.mna.solver import solve_linear_dc
+    from academic_core.domain.circuits.mna.solver import solve_linear_dc
 
     rec = TraceRecorder(LINEAR_DC)
     ids = _circuit(rec, spec, limits)
@@ -263,7 +263,7 @@ def _sweep_points(rec: TraceRecorder, result, prev: str) -> list:
 
 def explain_dc_sweep(spec: str, source: str, start: str, stop: str, step: str, observe: str = "",
                      **limits) -> ExecutionTrace:
-    from academic_core.domain.engineering.mna.analysis import (
+    from academic_core.domain.circuits.mna.analysis import (
         GridSpec,
         ObservableSpec,
         ParamAddress,
@@ -310,7 +310,7 @@ def explain_dc_sweep(spec: str, source: str, start: str, stop: str, step: str, o
 # ---------------------------------------------------------------- AC
 
 def _phasor_values(prefix: str, items) -> tuple:
-    from academic_core.domain.engineering.ac.phasors import fmt_cartesian, magnitude, phase
+    from academic_core.domain.circuits.ac.phasors import fmt_cartesian, magnitude, phase
 
     out = []
     for name, z in items[:MAX_ENTITIES // 2]:
@@ -338,7 +338,7 @@ def _ac_events(rec: TraceRecorder, sol, prev: str) -> str:
 
 
 def explain_ac(spec: str, frequency: str, **limits) -> ExecutionTrace:
-    from academic_core.domain.engineering.ac.solver import solve_ac
+    from academic_core.domain.circuits.ac.solver import solve_ac
 
     rec = TraceRecorder(AC)
     ids = _circuit(rec, spec, limits)
@@ -392,7 +392,7 @@ def _transient_events(rec: TraceRecorder, result, prev: str) -> str:
 
 def explain_transient(spec: str, method: str, tstop: str, h_init: str, h_min: str, h_max: str,
                       reltol: str = "1e-3", abstol: str = "1e-6", adaptive: bool = True, **limits) -> ExecutionTrace:
-    from academic_core.domain.engineering.mna.transient import TransientConfig, solve_transient
+    from academic_core.domain.circuits.mna.transient import TransientConfig, solve_transient
 
     rec = TraceRecorder(TRANSIENT)
     ids = _circuit(rec, spec, limits)
@@ -433,9 +433,9 @@ def explain_transient(spec: str, method: str, tstop: str, h_init: str, h_min: st
 # ---------------------------------------------------------------- transfer function at one frequency
 
 def explain_tf_point(numerator: str, denominator: str, omega: str) -> ExecutionTrace:
-    from academic_core.domain.engineering.control.margins import _wrapped_phase_deg
-    from academic_core.domain.engineering.control.tf import make_tf
-    from academic_core.domain.engineering.math import DecimalComplex
+    from academic_core.domain.circuits.control.margins import _wrapped_phase_deg
+    from academic_core.domain.circuits.control.tf import make_tf
+    from academic_core.domain.circuits.math import DecimalComplex
     from academic_core.domain.execution.control import _coeffs, _poly_text
 
     rec = TraceRecorder(TF_POINT)
@@ -482,7 +482,7 @@ def explain_lab_run(run) -> ExecutionTrace:
 
     Replay goes through the certified lab replay (``replay_run``: result
     digest), not through this trace."""
-    from academic_core.domain.engineering.lab.model import Run
+    from academic_core.domain.circuits.lab.model import Run
 
     if not isinstance(run, Run):
         raise _invalid("INVALID_INPUT", "expected a Virtual Lab Run")

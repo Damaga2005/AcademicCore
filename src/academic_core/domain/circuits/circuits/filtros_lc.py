@@ -33,13 +33,13 @@ import itertools
 from dataclasses import dataclass
 from decimal import Decimal
 
-from academic_core.domain.engineering.circuits.contrato import EntradaInvalida
-from academic_core.domain.engineering.control.poly import (
+from academic_core.domain.circuits.circuits.contrato import EntradaInvalida
+from academic_core.domain.circuits.control.poly import (
     durand_kerner_roots,
     make_polynomial,
 )
-from academic_core.domain.engineering.math.decimal_complex import DecimalComplex
-from academic_core.domain.engineering.math.trig import decimal_sqrt
+from academic_core.domain.circuits.math.decimal_complex import DecimalComplex
+from academic_core.domain.circuits.math.trig import decimal_sqrt
 
 __all__ = ["Escalera", "circuito_escalera", "sintetiza_escalera"]
 
@@ -340,8 +340,8 @@ def desnormaliza(escalera: Escalera, r: str, wp: Decimal, w0, b,
 
 def circuito_escalera(ramas: tuple, rs: Decimal, rl: Decimal):
     """`V1 – Rs – escalera – RL`, salida en `out` (sobre `RL`)."""
-    from academic_core.domain.engineering.circuit import Circuit, Component
-    from academic_core.domain.engineering.units import Quantity, parse_unit
+    from academic_core.domain.circuits.circuit import Circuit, Component
+    from academic_core.domain.circuits.units import Quantity, parse_unit
 
     unidades = {"R": parse_unit("ohm"), "L": parse_unit("H"), "C": parse_unit("F")}
     circuito = Circuit("escalera-lc")

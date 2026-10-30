@@ -34,7 +34,7 @@ from dataclasses import dataclass
 from decimal import Decimal
 from fractions import Fraction
 
-from academic_core.domain.engineering.ac.errors import (
+from academic_core.domain.circuits.ac.errors import (
     ACFrequencyError,
     ACModeError,
     ACPhaseError,
@@ -42,27 +42,27 @@ from academic_core.domain.engineering.ac.errors import (
     InvalidCircuitError,
     UnsupportedElementError,
 )
-from academic_core.domain.engineering.ac.operating_point import ACOperatingPoint
-from academic_core.domain.engineering.ac.topology import check_connected, reference_net
-from academic_core.domain.engineering.circuit import Circuit
-from academic_core.domain.engineering.math.decimal_complex import DecimalComplex
-from academic_core.domain.engineering.math.linsolve.problem import NumericMode
-from academic_core.domain.engineering.math.rational import RationalComplex
-from academic_core.domain.engineering.math.trig import (
+from academic_core.domain.circuits.ac.operating_point import ACOperatingPoint
+from academic_core.domain.circuits.ac.topology import check_connected, reference_net
+from academic_core.domain.circuits.circuit import Circuit
+from academic_core.domain.circuits.math.decimal_complex import DecimalComplex
+from academic_core.domain.circuits.math.linsolve.problem import NumericMode
+from academic_core.domain.circuits.math.rational import RationalComplex
+from academic_core.domain.circuits.math.trig import (
     decimal_cos,
     decimal_pi,
     decimal_sin,
     make_context,
 )
-from academic_core.domain.engineering.mna.dependent import (
+from academic_core.domain.circuits.mna.dependent import (
     DEPENDENT_TYPES,
     VOLTAGE_BRANCH_TYPES,
     check_control_cycles,
     resolution_order,
     validate_dependent_structure,
 )
-from academic_core.domain.engineering.mna.errors import CircularControlError
-from academic_core.domain.engineering.units import (
+from academic_core.domain.circuits.mna.errors import CircularControlError
+from academic_core.domain.circuits.units import (
     ADMITTANCE,
     CAPACITANCE,
     CURRENT,
@@ -148,7 +148,7 @@ def _phase_decimal(raw: object) -> Decimal:
 
 
 def _check_frequency_metadata(params: dict, op: ACOperatingPoint, ref: str) -> None:
-    from academic_core.domain.engineering.units import FREQUENCY, parse_unit
+    from academic_core.domain.circuits.units import FREQUENCY, parse_unit
 
     hz = parse_unit("Hz")
     for key in _FREQ_METADATA_KEYS:

@@ -12,8 +12,8 @@ from __future__ import annotations
 
 from fractions import Fraction
 
-from academic_core.domain.engineering.mathlab import mvexpr as mx
-from academic_core.domain.engineering.mathlab.trace import Trace
+from academic_core.domain.circuits.mathlab import mvexpr as mx
+from academic_core.domain.circuits.mathlab.trace import Trace
 from academic_core.errors import UnsupportedError, ValidationError
 
 
@@ -54,7 +54,7 @@ def gamma(z: mx.Expr, trace: Trace | None = None) -> mx.Expr:
     base = _gamma_base(w)
     for d in divisores:
         base = mx.Div(base, _num(d))
-    from academic_core.domain.engineering.mathlab import limite as LM
+    from academic_core.domain.circuits.mathlab import limite as LM
 
     resultado = LM._limpio(base)
     trace.regla("gamma.recurrencia" if divisores else "gamma.directa",

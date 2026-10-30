@@ -24,11 +24,11 @@ from __future__ import annotations
 import math
 from dataclasses import dataclass
 
-from academic_core.domain.engineering.mathlab import derive_mv as DM
-from academic_core.domain.engineering.mathlab import limite as LM
-from academic_core.domain.engineering.mathlab import mvexpr as mx
-from academic_core.domain.engineering.mathlab import verify as V
-from academic_core.domain.engineering.mathlab.trace import Trace
+from academic_core.domain.circuits.mathlab import derive_mv as DM
+from academic_core.domain.circuits.mathlab import limite as LM
+from academic_core.domain.circuits.mathlab import mvexpr as mx
+from academic_core.domain.circuits.mathlab import verify as V
+from academic_core.domain.circuits.mathlab.trace import Trace
 from academic_core.errors import ValidationError
 
 
@@ -36,7 +36,7 @@ def _error(codigo: str, mensaje: str) -> ValidationError:
     return ValidationError(f"{codigo}: {mensaje}")
 
 
-from academic_core.domain.engineering.mathlab.laplace import _cuadratura as cuadratura_l2
+from academic_core.domain.circuits.mathlab.laplace import _cuadratura as cuadratura_l2
 
 
 @dataclass(frozen=True)

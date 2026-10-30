@@ -27,17 +27,17 @@ from fractions import Fraction
 
 import pytest
 
-from academic_core.domain.engineering.circuits import amplificadores_an as an
-from academic_core.domain.engineering.circuits import analisis_biquad as AB
-from academic_core.domain.engineering.circuits import analisis_filtros as AF
-from academic_core.domain.engineering.circuits import calc_analogico as ca
-from academic_core.domain.engineering.circuits import calc_dispositivos as cd
-from academic_core.domain.engineering.circuits import convertidores as cv
-from academic_core.domain.engineering.circuits import etapas as E
-from academic_core.domain.engineering.circuits import no_lineales_an as nl
-from academic_core.domain.engineering.circuits import polarizacion_bjt as pb
-from academic_core.domain.engineering.circuits import sistemas_an as sa
-from academic_core.domain.engineering.circuits.contrato import con_precision
+from academic_core.domain.circuits.circuits import amplificadores_an as an
+from academic_core.domain.circuits.circuits import analisis_biquad as AB
+from academic_core.domain.circuits.circuits import analisis_filtros as AF
+from academic_core.domain.circuits.circuits import calc_analogico as ca
+from academic_core.domain.circuits.circuits import calc_dispositivos as cd
+from academic_core.domain.circuits.circuits import convertidores as cv
+from academic_core.domain.circuits.circuits import etapas as E
+from academic_core.domain.circuits.circuits import no_lineales_an as nl
+from academic_core.domain.circuits.circuits import polarizacion_bjt as pb
+from academic_core.domain.circuits.circuits import sistemas_an as sa
+from academic_core.domain.circuits.circuits.contrato import con_precision
 
 np = pytest.importorskip("numpy")
 sympy = pytest.importorskip("sympy")
@@ -326,8 +326,8 @@ def test_ci_an_10_margen_dinamico_contra_recta_de_carga():
 @pytest.mark.external
 @_sin_ngspice
 def test_ci_an_11_polos_inferiores_contra_ngspice():
-    from academic_core.domain.engineering.circuit import Circuit, Component
-    from academic_core.domain.engineering.units import Quantity, parse_unit
+    from academic_core.domain.circuits.circuit import Circuit, Component
+    from academic_core.domain.circuits.units import Quantity, parse_unit
     q = lambda v, u: Quantity(Decimal(v), parse_unit(u))  # noqa: E731
     c = Circuit("ec-cap")
     c.add(Component("V1", "V", q("1", "V"), {"+": "s", "-": "0"}))
@@ -387,7 +387,7 @@ def test_ci_an_13_ft_frente_a_la_exacta():
 
 
 def test_ci_an_14_bode_real_contra_evaluacion_compleja():
-    from academic_core.domain.engineering.circuits import bode as B
+    from academic_core.domain.circuits.circuits import bode as B
     h = B.FormaBode(Fraction(10), (B.Esquina(Fraction(100)), B.Esquina(Fraction(10), cero=True)))
     for w in (Fraction(1), Fraction(10), Fraction(100), Fraction(1000), Fraction(31, 7)):
         mag, fase = B.magnitud_real(h, w)
@@ -398,7 +398,7 @@ def test_ci_an_14_bode_real_contra_evaluacion_compleja():
 
 
 def test_ci_an_15_primer_orden_contra_mpmath():
-    from academic_core.domain.engineering.control import response as R
+    from academic_core.domain.circuits.control import response as R
     m = R.first_order_metrics(2, 1)
     mpmath.mp.dps = 50
     t10 = mpmath.findroot(lambda t: 1 - mpmath.e ** (-t) - mpmath.mpf("0.1"), 0.1)
@@ -499,7 +499,7 @@ print i(V2)
 @pytest.mark.external
 @_sin_ngspice
 def test_ci_an_26_realimentacion_contra_ngspice():
-    from academic_core.domain.engineering.circuits.realimentacion import solve_realimentacion
+    from academic_core.domain.circuits.circuits.realimentacion import solve_realimentacion
     r = solve_realimentacion(Decimal("1e5"), Decimal("0.01"), "serie", "tension",
                              ri=Decimal("1e4"), ro=Decimal("100"))
     # Serie-paralelo con cuadripolos ideales en ngspice: amplificador con Ri,
@@ -536,8 +536,8 @@ print v(o)
 
 
 def test_ci_an_27_routh_contra_raices_numpy():
-    from academic_core.domain.engineering.control import poly as P
-    from academic_core.domain.engineering.control import stability as S
+    from academic_core.domain.circuits.control import poly as P
+    from academic_core.domain.circuits.control import stability as S
     for coefs in ((1, 2, 3, 4, 5), (1, 1, 1, 1), (1, 6, 11, 6), (1, -1, 2, 3, 1), (2, 3, -1, 5, 1, 7)):
         res = S.routh_of_poly(P.make_polynomial(tuple(Decimal(c) for c in coefs)))
         derecha = sum(1 for z in np.roots(coefs) if z.real > 1e-9)
@@ -548,8 +548,8 @@ def test_ci_an_27_routh_contra_raices_numpy():
 
 
 def test_ci_an_28_lugar_de_raices_contra_numpy():
-    from academic_core.domain.engineering.control import locus as L
-    from academic_core.domain.engineering.control.tf import make_tf
+    from academic_core.domain.circuits.control import locus as L
+    from academic_core.domain.circuits.control.tf import make_tf
     pasos = {s.regla: s.datos for s in L.locus_steps(make_tf((1,), (1, 3, 2, 0))).steps}
     # Ruptura: raíces de d/ds[D(s)/N(s)] = 3s² + 6s + 2 en el tramo del eje.
     rup = [z for z in np.roots([3, 6, 2]) if -1 < z < 0]
@@ -561,7 +561,7 @@ def test_ci_an_28_lugar_de_raices_contra_numpy():
 
 
 def test_ci_an_30_adelanto_contra_barrido_numpy():
-    from academic_core.domain.engineering.circuits.compensacion import disena_adelanto
+    from academic_core.domain.circuits.circuits.compensacion import disena_adelanto
     red = disena_adelanto("45", "1000", "10e-9")
     filas = {n: v for n, v, _u, _f in red.filas}
     r1, r2, c = _f(filas["R1"]), _f(filas["R2"]), _f(filas["C"])
@@ -576,11 +576,11 @@ def test_ci_an_30_adelanto_contra_barrido_numpy():
 
 
 def test_ci_an_31_mason_contra_sistema_lineal_sympy():
-    from academic_core.domain.engineering.circuit import Circuit, Component
-    from academic_core.domain.engineering.circuits.diagrama_bloques import (
+    from academic_core.domain.circuits.circuit import Circuit, Component
+    from academic_core.domain.circuits.circuits.diagrama_bloques import (
         construye_bloques, mason_terminos)
-    from academic_core.domain.engineering.circuits.simbolico import evalua
-    from academic_core.domain.engineering.units import Quantity, parse_unit
+    from academic_core.domain.circuits.circuits.simbolico import evalua
+    from academic_core.domain.circuits.units import Quantity, parse_unit
     q = lambda v, u: Quantity(Decimal(v), parse_unit(u))  # noqa: E731
     # Escalera de dos secciones: tres lazos en el grafo de flujo.
     valores = {"R1": 1000, "R2": 3000, "R3": 2000, "R4": 4000}
@@ -602,7 +602,7 @@ def test_ci_an_31_mason_contra_sistema_lineal_sympy():
 
 
 def test_ci_an_32_carga_capacitiva_contra_barrido_numpy():
-    from academic_core.domain.engineering.circuits.compensacion import disena_carga_capacitiva
+    from academic_core.domain.circuits.circuits.compensacion import disena_carga_capacitiva
     red = disena_carga_capacitiva("10e6", "50", "1e-9", "0", "45")
     filas = {n: v for n, v, _u, _f in red.filas}
     wt, rc = 2 * np.pi * 10e6, 50 * 1e-9
@@ -691,14 +691,14 @@ def _relajacion(r, c, r1, r2, vsat, triangular=False):
 
 
 def test_ci_an_38_schmitt_rc_contra_simulacion_por_eventos():
-    from academic_core.domain.engineering.circuits.osciladores import disena_schmitt
+    from academic_core.domain.circuits.circuits.osciladores import disena_schmitt
     osc = disena_schmitt("10000", "10e-9", "10000", "20000", "10", "1e6")
     periodo = _relajacion(1e4, 10e-9, 1e4, 2e4, 10.0)
     assert abs(_f(osc.f0) * periodo - 1) < 1e-8
 
 
 def test_ci_an_40_triangular_contra_integracion():
-    from academic_core.domain.engineering.circuits.osciladores import disena_triangular
+    from academic_core.domain.circuits.circuits.osciladores import disena_triangular
     osc = disena_triangular("10000", "10e-9", "10000", "20000", "10", "1e5")
     # Integración numérica de la rampa (scipy) entre umbrales.
     umbral, pendiente = 10 * 1e4 / 2e4, 10 / (1e4 * 10e-9)
@@ -839,9 +839,9 @@ meas tran tacq when v(h)={5 - lsb / 2} rise=1
 @pytest.mark.external
 @_sin_ngspice
 def test_ci_an_57_informe_contra_ngspice():
-    from academic_core.domain.engineering.circuit import Circuit, Component
-    from academic_core.domain.engineering.circuits.salidas import informe_practica
-    from academic_core.domain.engineering.units import Quantity, parse_unit
+    from academic_core.domain.circuits.circuit import Circuit, Component
+    from academic_core.domain.circuits.circuits.salidas import informe_practica
+    from academic_core.domain.circuits.units import Quantity, parse_unit
     q = lambda v, u: Quantity(Decimal(v), parse_unit(u))  # noqa: E731
     c = Circuit("div")
     c.add(Component("V1", "V", q("10", "V"), {"+": "a", "-": "0"}))

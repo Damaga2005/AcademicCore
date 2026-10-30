@@ -7,16 +7,16 @@ MNA solver without introducing a second linear-algebra engine.
 
 from __future__ import annotations
 
-from academic_core.domain.engineering.thevenin.analysis import (
+from academic_core.domain.circuits.thevenin.analysis import (
     SOLVER_ENGINE,
     SOLVER_VERSION,
     analyze_norton,
     analyze_one_port,
     analyze_thevenin,
 )
-from academic_core.domain.engineering.thevenin.errors import InvalidPortError, UnsupportedCircuitError
-from academic_core.domain.engineering.thevenin.port import TheveninPort
-from academic_core.domain.engineering.thevenin.result import (
+from academic_core.domain.circuits.thevenin.errors import InvalidPortError, UnsupportedCircuitError
+from academic_core.domain.circuits.thevenin.port import TheveninPort
+from academic_core.domain.circuits.thevenin.result import (
     EquivalentStatus,
     LoadVerificationResult,
     NortonResult,
@@ -24,7 +24,7 @@ from academic_core.domain.engineering.thevenin.result import (
     ResistanceKind,
     TheveninResult,
 )
-from academic_core.domain.engineering.thevenin.verification import verify_equivalent_with_loads
+from academic_core.domain.circuits.thevenin.verification import verify_equivalent_with_loads
 
 __all__ = [
     "TheveninPort",

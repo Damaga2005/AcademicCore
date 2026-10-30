@@ -7,7 +7,7 @@ against exact UPC 230913 slides and exam problems.
 import math
 import pytest
 
-from academic_core.domain.engineering.signals.conv import (
+from academic_core.domain.circuits.signals.conv import (
     f_to_F,
     F_to_f,
     F_to_k,
@@ -22,8 +22,8 @@ from academic_core.domain.engineering.signals.conv import (
     fold_frequency,
     apparent_frequency,
 )
-from academic_core.domain.engineering.signals.errors import SignalsError, SignalsStatus
-from academic_core.domain.engineering.signals.library import (
+from academic_core.domain.circuits.signals.errors import SignalsError, SignalsStatus
+from academic_core.domain.circuits.signals.library import (
     cosine_n,
     cosine_t,
     delta_n,
@@ -41,7 +41,7 @@ from academic_core.domain.engineering.signals.library import (
     unit_step_n,
     unit_step_t,
 )
-from academic_core.domain.engineering.signals.model import Axis, Signal, SignalKind
+from academic_core.domain.circuits.signals.model import Axis, Signal, SignalKind
 
 
 # ---------------------------------------------------------------------------

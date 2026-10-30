@@ -11,13 +11,13 @@ from __future__ import annotations
 from decimal import Decimal
 from itertools import product
 
-from academic_core.domain.engineering.circuits._complejos import J, Z
-from academic_core.domain.engineering.circuits.calc_dispositivos import K_B, Q_C, _num, _q
-from academic_core.domain.engineering.circuits.calculadoras import CALC, Calculadora, _res, registra
-from academic_core.domain.engineering.circuits.contrato import EntradaInvalida, Traza, con_precision
-from academic_core.domain.engineering.circuits.etapas import _cerca
-from academic_core.domain.engineering.circuits.semiconductores import _gauss5
-from academic_core.domain.engineering.math.trig import decimal_cos, decimal_pi, decimal_sin, decimal_sqrt
+from academic_core.domain.circuits.circuits._complejos import J, Z
+from academic_core.domain.circuits.circuits.calc_dispositivos import K_B, Q_C, _num, _q
+from academic_core.domain.circuits.circuits.calculadoras import CALC, Calculadora, _res, registra
+from academic_core.domain.circuits.circuits.contrato import EntradaInvalida, Traza, con_precision
+from academic_core.domain.circuits.circuits.etapas import _cerca
+from academic_core.domain.circuits.circuits.semiconductores import _gauss5
+from academic_core.domain.circuits.math.trig import decimal_cos, decimal_pi, decimal_sin, decimal_sqrt
 
 D0 = Decimal(0)
 MU0 = 4 * Decimal("3.14159265358979323846264338327950288419716939937510") * Decimal("1e-7")
@@ -236,9 +236,9 @@ def calc_acoplamiento(v: str | None = None, f: str = "1 MHz", cm: str | None = N
                       r: str | None = None, m: str | None = None, i: str | None = None,
                       areas: list | None = None, la: str = "1 H"):
     """Ruido inducido capacitiva e inductivamente y cancelación en un par trenzado."""
-    from academic_core.domain.engineering.ac import magnitude, solve_ac
-    from academic_core.domain.engineering.circuit import Circuit, Component
-    from academic_core.domain.engineering.units import Quantity, parse_unit
+    from academic_core.domain.circuits.ac import magnitude, solve_ac
+    from academic_core.domain.circuits.circuit import Circuit, Component
+    from academic_core.domain.circuits.units import Quantity, parse_unit
     calc = CALC["CI-CALC-acoplamiento"]
     ff = _q(f, "Hz", "f")
     if ff <= 0:
@@ -321,7 +321,7 @@ def calc_acoplamiento(v: str | None = None, f: str = "1 MHz", cm: str | None = N
 
 
 def decimal_atan(z: Z) -> Decimal:
-    from academic_core.domain.engineering.math.trig import decimal_atan2
+    from academic_core.domain.circuits.math.trig import decimal_atan2
     return decimal_atan2(z.i, z.r)
 
 
@@ -342,9 +342,9 @@ registra(Calculadora(
 def calc_filtro_emi(l: str | None = None, c: str | None = None, rs: str = "50 ohm", rl: str = "50 ohm",
                     f: str | None = None, condensadores: list | None = None, f_barrido: list | None = None):
     """Pérdida de inserción del filtro LC y resonancias de condensadores reales en paralelo."""
-    from academic_core.domain.engineering.ac import magnitude, solve_ac
-    from academic_core.domain.engineering.circuit import Circuit, Component
-    from academic_core.domain.engineering.units import Quantity, parse_unit
+    from academic_core.domain.circuits.ac import magnitude, solve_ac
+    from academic_core.domain.circuits.circuit import Circuit, Component
+    from academic_core.domain.circuits.units import Quantity, parse_unit
     calc = CALC["CI-CALC-filtro-emi"]
     P = lambda x, u: Quantity(x, parse_unit(u))
     tr = Traza()

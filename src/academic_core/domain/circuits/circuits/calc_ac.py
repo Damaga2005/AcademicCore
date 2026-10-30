@@ -14,17 +14,17 @@ from __future__ import annotations
 from decimal import Decimal
 from fractions import Fraction
 
-from academic_core.domain.engineering.circuit import Circuit, Component
-from academic_core.domain.engineering.circuits.calculadoras import (
+from academic_core.domain.circuits.circuit import Circuit, Component
+from academic_core.domain.circuits.circuits.calculadoras import (
     CALC, Calculadora, _base, _mag, _res, registra,
 )
-from academic_core.domain.engineering.circuits.contrato import (
+from academic_core.domain.circuits.circuits.contrato import (
     EntradaInvalida, Traza, con_precision,
 )
-from academic_core.domain.engineering.math.trig import (
+from academic_core.domain.circuits.math.trig import (
     decimal_atan2, decimal_cos, decimal_pi, decimal_sin,
 )
-from academic_core.domain.engineering.units import Quantity
+from academic_core.domain.circuits.units import Quantity
 
 
 def _deg_a_rad(g: Decimal) -> Decimal:
@@ -84,7 +84,7 @@ def _parse_elementos(elementos: str):
 
 def calc_impedancia(elementos: str, conexion: str, f: str):
     """Z serie/paralelo a f, rectangular y polar, con admitancia."""
-    from academic_core.domain.engineering.math.decimal_complex import (
+    from academic_core.domain.circuits.math.decimal_complex import (
         DecimalComplex,
     )
     calc = CALC["CI-CALC-impedancia"]
@@ -134,15 +134,15 @@ def calc_impedancia(elementos: str, conexion: str, f: str):
 def _z_por_mna(els, con: str, F: Fraction, mod: Decimal,
                fase: Decimal) -> tuple:
     """Monta la red, la mide con fuente de prueba y compara módulo y fase."""
-    from academic_core.domain.engineering.ac.impedance import (
+    from academic_core.domain.circuits.ac.impedance import (
         PortDefinition, measure_port,
     )
-    from academic_core.domain.engineering.ac.operating_point import (
+    from academic_core.domain.circuits.ac.operating_point import (
         ACOperatingPoint,
     )
-    from academic_core.domain.engineering.ac.problem import build_ac_problem
-    from academic_core.domain.engineering.ac.solver import solve_ac
-    from academic_core.domain.engineering.units import parse_unit
+    from academic_core.domain.circuits.ac.problem import build_ac_problem
+    from academic_core.domain.circuits.ac.solver import solve_ac
+    from academic_core.domain.circuits.units import parse_unit
     und = {"R": "ohm", "L": "H", "C": "F"}
     try:
         c = Circuit("z-mna")
@@ -163,7 +163,7 @@ def _z_por_mna(els, con: str, F: Fraction, mod: Decimal,
             Quantity(_qdec(F), parse_unit("Hz")), "0")
         prob = build_ac_problem(c, op)
         sol = solve_ac(c, op.frequency)
-        from academic_core.domain.engineering.ac.solution import ACStatus
+        from academic_core.domain.circuits.ac.solution import ACStatus
         if sol.status != ACStatus.SOLVED:
             return False, f"AC no resuelve: {sol.status}"
         zm = measure_port(prob, sol, PortDefinition("a", "0"),
@@ -201,7 +201,7 @@ registra(Calculadora(
 def calc_fasores(op: str, a_mag: str, a_fase: str, b_mag: str,
                  b_fase: str):
     """Suma, resta, producto o cociente de dos fasores (fases en grados)."""
-    from academic_core.domain.engineering.math.decimal_complex import (
+    from academic_core.domain.circuits.math.decimal_complex import (
         DecimalComplex,
     )
     calc = CALC["CI-CALC-fasores"]
@@ -250,7 +250,7 @@ def _fasor_por_muestreo(o: str, ma, fa, mb, fb, mag,
                         fase) -> tuple:
     """Suma/resta las senoides en el tiempo y mide amplitud y fase por
     correlación (otra física, no otra cuenta)."""
-    from academic_core.domain.engineering.math.trig import (
+    from academic_core.domain.circuits.math.trig import (
         decimal_pi, make_context,
     )
     try:
@@ -281,7 +281,7 @@ def _fasor_por_muestreo(o: str, ma, fa, mb, fb, mag,
 
 def _fasor_por_polar(ma, fa, mb, fb, o: str, mag, fase, z) -> tuple:
     """Módulo y fase por el módulo certificado `phasors` + identidades."""
-    from academic_core.domain.engineering.ac import phasors
+    from academic_core.domain.circuits.ac import phasors
     try:
         with con_precision():
             m_num, f_num = phasors.to_polar(z)
@@ -371,8 +371,8 @@ def calc_potencia_ac(vrms: str, irms: str, phi: str, f: str | None = None,
 
 def _potencia_por_compleja(V, I, ph, P, Q, S) -> tuple:
     """S por vía compleja (VI*/2 en pico) + identidad P²+Q²=S²."""
-    from academic_core.domain.engineering.ac import phasors
-    from academic_core.domain.engineering.math.decimal_complex import (
+    from academic_core.domain.circuits.ac import phasors
+    from academic_core.domain.circuits.math.decimal_complex import (
         DecimalComplex,
     )
     try:
@@ -551,16 +551,16 @@ def calc_transformador(n: str, v1: str, rl: str):
 
 def _trafo_por_mna(nn: Fraction, RL: Decimal, zvista: Decimal) -> tuple:
     """Primario medido con fuente de prueba contra n²·RL."""
-    from academic_core.domain.engineering.ac.impedance import (
+    from academic_core.domain.circuits.ac.impedance import (
         PortDefinition, measure_port,
     )
-    from academic_core.domain.engineering.ac.operating_point import (
+    from academic_core.domain.circuits.ac.operating_point import (
         ACOperatingPoint,
     )
-    from academic_core.domain.engineering.ac.problem import build_ac_problem
-    from academic_core.domain.engineering.ac.solution import ACStatus
-    from academic_core.domain.engineering.ac.solver import solve_ac
-    from academic_core.domain.engineering.units import parse_unit
+    from academic_core.domain.circuits.ac.problem import build_ac_problem
+    from academic_core.domain.circuits.ac.solution import ACStatus
+    from academic_core.domain.circuits.ac.solver import solve_ac
+    from academic_core.domain.circuits.units import parse_unit
     try:
         c = Circuit("trafo-mna")
         # el motor define n como N2/N1 (Zvista = R/n²); la ficha usa el
@@ -778,7 +778,7 @@ def calc_lc_geo(tipo: str, A: str | None = None, d: str | None = None,
                 k: str | None = None, L1: str | None = None,
                 L2: str | None = None):
     """C = εA/d, L = μN²A/ℓ, M = k√(L1·L2). Áreas y distancias en SI."""
-    from academic_core.domain.engineering.units import parse_unit
+    from academic_core.domain.circuits.units import parse_unit
     calc = CALC["CI-CALC-lc-geo"]
     tp = tipo.strip().lower()
     t = Traza()

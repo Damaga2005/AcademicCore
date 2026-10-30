@@ -24,7 +24,7 @@ from fractions import Fraction
 
 import pytest
 
-from academic_core.domain.engineering.ac import (
+from academic_core.domain.circuits.ac import (
     ACOperatingPoint,
     ACStatus,
     build_ac_problem,
@@ -34,15 +34,15 @@ from academic_core.domain.engineering.ac import (
     solve_ac,
     to_polar,
 )
-from academic_core.domain.engineering.ac.errors import (
+from academic_core.domain.circuits.ac.errors import (
     ACFrequencyError,
     InvalidCircuitError,
 )
-from academic_core.domain.engineering.circuit import Circuit, Component
-from academic_core.domain.engineering.math import DecimalComplex, RationalComplex
-from academic_core.domain.engineering.math.linsolve import NumericMode
-from academic_core.domain.engineering.math.trig import make_context
-from academic_core.domain.engineering.units import FREQUENCY, parse_quantity
+from academic_core.domain.circuits.circuit import Circuit, Component
+from academic_core.domain.circuits.math import DecimalComplex, RationalComplex
+from academic_core.domain.circuits.math.linsolve import NumericMode
+from academic_core.domain.circuits.math.trig import make_context
+from academic_core.domain.circuits.units import FREQUENCY, parse_quantity
 
 CTX = make_context()
 TOL = Decimal("1E-40")
@@ -115,7 +115,7 @@ def close_dc(got, want_re, want_im, tol=TOL):
 
 
 def phasedeg(z):
-    from academic_core.domain.engineering.math.trig import decimal_pi
+    from academic_core.domain.circuits.math.trig import decimal_pi
 
     return CTX.multiply(phase(z), CTX.divide(Decimal(180), decimal_pi()))
 
@@ -173,7 +173,7 @@ def test_units_hz_prefixes():
 
 
 def test_radian_is_not_a_unit_dimension():
-    from academic_core.domain.engineering.units import UnitError
+    from academic_core.domain.circuits.units import UnitError
 
     for bad in ("rad", "rad/s", "deg"):
         try:
@@ -557,7 +557,7 @@ def test_near_duplicate_sources_inconsistent_at_input_precision():
     # the ambient 28 digits, so sub-1E-28 phasor differences cannot enter
     # D3 at all). A 1E-20 difference survives and must read as a genuine
     # contradiction, not as uncertainty (D2 floor is 1E-40 of scale).
-    from academic_core.domain.engineering.math.trig import make_context as _mc
+    from academic_core.domain.circuits.math.trig import make_context as _mc
 
     ctx = _mc()
     v2mag = ctx.add(Decimal(10), Decimal("1E-20"))
@@ -575,8 +575,8 @@ def test_d2_uncertain_mapping_preserved():
     # input precision at the ambient 28 digits (see test above). The
     # status therefore exists as a preserved mapping (D2 verdicts are
     # never overridden), unit-tested here; D2's own suite triggers it.
-    from academic_core.domain.engineering.ac.solver import _D2_TO_AC
-    from academic_core.domain.engineering.math.linsolve import SolveStatus as _SS
+    from academic_core.domain.circuits.ac.solver import _D2_TO_AC
+    from academic_core.domain.circuits.math.linsolve import SolveStatus as _SS
 
     assert _D2_TO_AC[_SS.NUMERICALLY_UNCERTAIN] == ACStatus.NUMERICALLY_UNCERTAIN
     assert _D2_TO_AC[_SS.SOLVED] == ACStatus.SOLVED
@@ -811,9 +811,9 @@ def test_ref_multinode_exact_hand_fractions():
 def test_d2_crosscheck_hand_stamped_mna():
     # Hand-stamped divider MNA (R1 in-out, R2 out-0, V1 in-0), solved by
     # F8-D2 directly; node voltages must match the AC engine.
-    from academic_core.domain.engineering.math.linsolve import (
+    from academic_core.domain.circuits.math.linsolve import (
         ComplexLinearProblem, solve)
-    from academic_core.domain.engineering.math import RationalComplex as RC
+    from academic_core.domain.circuits.math import RationalComplex as RC
 
     F = Fraction
     g1, g2 = F(1, 1000), F(1, 2000)
@@ -888,7 +888,7 @@ def _spice_netlist(circuit, freq_hz):
 
 
 def _oracle(circuit, freq_hz):
-    from academic_core.domain.engineering.simulation import ACAnalysis
+    from academic_core.domain.circuits.simulation import ACAnalysis
 
     assert NG is not None
     ac = ACAnalysis(sweep_type="lin", points=2, fstart=str(freq_hz),
@@ -1142,7 +1142,7 @@ def test_determinism_100_runs():
 
 # -- 15. security ------------------------------------------------------------------------------------------------------
 
-AC_DIR = pathlib.Path(__file__).resolve().parents[1] / "src" / "academic_core" / "domain" / "engineering" / "ac"
+AC_DIR = pathlib.Path(__file__).resolve().parents[1] / "src" / "academic_core" / "domain" / "circuits" / "ac"
 
 FORBIDDEN_CALLS = {"eval", "exec", "compile", "__import__", "open", "input", "breakpoint"}
 FORBIDDEN_IMPORT_ROOTS = {

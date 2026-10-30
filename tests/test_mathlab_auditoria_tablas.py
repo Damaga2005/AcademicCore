@@ -4,9 +4,9 @@ from __future__ import annotations
 
 import pytest
 
-from academic_core.domain.engineering.mathlab import contract as C
-from academic_core.domain.engineering.mathlab import graficas as G
-from academic_core.domain.engineering.mathlab import mvexpr as mx
+from academic_core.domain.circuits.mathlab import contract as C
+from academic_core.domain.circuits.mathlab import graficas as G
+from academic_core.domain.circuits.mathlab import mvexpr as mx
 
 
 def _calc(op, entrada):
@@ -183,8 +183,8 @@ def test_asintotas_verticales_horizontales_y_oblicuas(expr, asintotas):
 def test_gram_schmidt_con_la_traza_en_la_posicion_de_g_da_un_error_claro():
     # La fusión de main (a4eab79) cambió la firma a gram_schmidt(vects, G=None,
     # trace=None); tres llamadas seguían pasando la traza en segunda posición.
-    from academic_core.domain.engineering.mathlab import algebra as AL
-    from academic_core.domain.engineering.mathlab.trace import Trace
+    from academic_core.domain.circuits.mathlab import algebra as AL
+    from academic_core.domain.circuits.mathlab.trace import Trace
     from academic_core.errors import ValidationError
 
     with pytest.raises(ValidationError, match="la traza va por nombre"):

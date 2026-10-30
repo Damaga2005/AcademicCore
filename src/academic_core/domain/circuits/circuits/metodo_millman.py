@@ -16,11 +16,11 @@ from __future__ import annotations
 from dataclasses import dataclass
 from fractions import Fraction
 
-from academic_core.domain.engineering.circuit import Circuit
-from academic_core.domain.engineering.circuits.metodo_comun import (
+from academic_core.domain.circuits.circuit import Circuit
+from academic_core.domain.circuits.circuits.metodo_comun import (
     SolucionDC, a_fraccion, fmt_frac, halla_ref,
 )
-from academic_core.domain.engineering.circuits.pasos import Traza
+from academic_core.domain.circuits.circuits.pasos import Traza
 
 
 @dataclass
@@ -148,7 +148,7 @@ def ejecuta(circuito: Circuit, perfil, traza: Traza,
     (a, b), ramas = par_ramas
     num = sum(r.drop * r.g + r.isrc for r in ramas)
     den = sum(r.g for r in ramas)
-    from academic_core.domain.engineering.circuits.invariantes import (
+    from academic_core.domain.circuits.circuits.invariantes import (
         InvarianteRota,
     )
     if den == 0:

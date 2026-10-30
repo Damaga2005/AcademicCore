@@ -32,7 +32,7 @@ import math
 from dataclasses import dataclass
 from fractions import Fraction
 
-from academic_core.domain.engineering.mathlab import mvexpr as mx
+from academic_core.domain.circuits.mathlab import mvexpr as mx
 from academic_core.errors import UnsupportedError
 
 VENTANA = 50.0
@@ -299,9 +299,9 @@ def _raices_por_factores(libre, p, var: str) -> list[Raiz]:
     """Cada factor irreducible por su lado: grado 2 por la fórmula, xⁿ − c por su
     raíz n-ésima, 3 y 4 por Cardano/Ferrari (cubica.py) y grado ≥ 5 como k-ésima raíz
     real exacta. Lo que una fórmula no dé queda en decimal, como antes."""
-    from academic_core.domain.engineering.mathlab import cubica as CU
+    from academic_core.domain.circuits.mathlab import cubica as CU
 
-    from academic_core.domain.engineering.mathlab import algebra as AL
+    from academic_core.domain.circuits.mathlab import algebra as AL
 
     salida: list[Raiz] = []
     for q, _ in AL.factores_irreducibles(libre):
@@ -427,7 +427,7 @@ def _cuadratica(a: Fraction, b: Fraction, disc: Fraction, s: int) -> mx.Expr:
 
 
 def _polinomio_de(e: mx.Expr, var: str) -> list[Fraction] | None:
-    from academic_core.domain.engineering.mathlab import poly as P
+    from academic_core.domain.circuits.mathlab import poly as P
 
     try:
         p = P.as_poly(e)
@@ -447,7 +447,7 @@ def _polinomio_de(e: mx.Expr, var: str) -> list[Fraction] | None:
 
 def ceros(e: mx.Expr, var: str, ventana: tuple[float, float] = (-VENTANA, VENTANA)) -> Ceros:
     """Real zeros of ``e`` where it is defined."""
-    from academic_core.domain.engineering.mathlab import poly as P
+    from academic_core.domain.circuits.mathlab import poly as P
 
     if not mx.depends(e, var):
         v = mx.valor_real(e, {})
@@ -578,7 +578,7 @@ def _por_atomos(e: mx.Expr, var: str, ventana) -> Ceros | None:
     - if what is left involves ONE atom f(x) with f invertible and no bare x,
       it is a polynomial in y = f(x): solve for y exactly, then x = f⁻¹(y)
       (2·ln x − 3 = 0 ⇒ ln x = 3/2 ⇒ x = e^(3/2))."""
-    from academic_core.domain.engineering.mathlab import poly as P
+    from academic_core.domain.circuits.mathlab import poly as P
 
     try:
         p = P.as_poly(e)
@@ -619,7 +619,7 @@ def _por_atomos(e: mx.Expr, var: str, ventana) -> Ceros | None:
             if r.x <= 0:
                 continue
             objetivo = mx.Call("ln", (valor,))
-        from academic_core.domain.engineering.mathlab import limite as LM
+        from academic_core.domain.circuits.mathlab import limite as LM
 
         partes.append(_igual_a(interno.args[0], LM._limpio(objetivo), var, ventana))
     return _une(*partes) if partes else Ceros((), True)
@@ -684,7 +684,7 @@ def _aislada(e: mx.Expr, var: str, ventana) -> Ceros | None:
     kv = mx.valor_real(k, {})
     if kv is None:
         return None
-    from academic_core.domain.engineering.mathlab import limite as LM
+    from academic_core.domain.circuits.mathlab import limite as LM
 
     if f.name in ("ln", "log"):
         return _igual_a(g, LM._limpio(mx.Call("exp", (k,))), var, ventana)
@@ -700,7 +700,7 @@ def _aislada(e: mx.Expr, var: str, ventana) -> Ceros | None:
 def _igual_a(g: mx.Expr, K: mx.Expr, var: str, ventana) -> Ceros:
     """g(x) = K with K an exact constant (maybe irrational: e, ln 3): exact when g is a
     polynomial of degree ≤ 2 with rational coefficients."""
-    from academic_core.domain.engineering.mathlab import limite as LM
+    from academic_core.domain.circuits.mathlab import limite as LM
 
     q = mx.exact_value(K)
     if q is not None:
@@ -786,7 +786,7 @@ def _por_factores(e: mx.Expr, var: str, ventana) -> Ceros:
             for k in range(kmin, kmax + 1):
                 # x = ((k + desfase)·π − q)/m
                 expr = mx.Div(mx.Sub(mx.Mul(_num(k + desfase), mx.Const("pi")), _num(q)), _num(m))
-                from academic_core.domain.engineering.mathlab import limite as LM
+                from academic_core.domain.circuits.mathlab import limite as LM
 
                 expr = LM._limpio(expr)
                 x = (float(k + desfase) * math.pi - float(q)) / float(m)
@@ -807,7 +807,7 @@ def _por_factores(e: mx.Expr, var: str, ventana) -> Ceros:
 
 
 def _numericos(e: mx.Expr, var: str, ventana) -> Ceros:
-    from academic_core.domain.engineering.mathlab import continuidad as K
+    from academic_core.domain.circuits.mathlab import continuidad as K
 
     a, b = ventana
     raices = []

@@ -11,8 +11,8 @@ An invalid probe produces an honest status. A missing magnitude is
 from decimal import Decimal
 from enum import Enum as _Enum
 
-from academic_core.domain.engineering.math.decimal_complex import DecimalComplex
-from academic_core.domain.engineering.units import Quantity
+from academic_core.domain.circuits.math.decimal_complex import DecimalComplex
+from academic_core.domain.circuits.units import Quantity
 
 from .model import (
     CURRENT,
@@ -145,7 +145,7 @@ def check_probe_source(probe, circuit):
             return [(exc.code, exc.message)]
         return []
     if isinstance(probe, ParameterProbe):
-        from academic_core.domain.engineering.mna.analysis import (
+        from academic_core.domain.circuits.mna.analysis import (
             InvalidCircuitError,
             resolve_param,
         )
@@ -261,7 +261,7 @@ def transient_series(result):
 
 
 def evaluate_parameter_probe(circuit, probe, source=""):
-    from academic_core.domain.engineering.mna.analysis import resolve_param
+    from academic_core.domain.circuits.mna.analysis import resolve_param
     resolved = resolve_param(circuit, probe.address)
     return Scalar(resolved.nominal, tuple(resolved.dimension),
                   _dim_label(resolved.dimension), source)
@@ -290,7 +290,7 @@ def current_op(probe, circuit, result, bmap, newton_state):
     the mapped short aux; device legs via certified ``observable_value``.
     Anything else is UNSUPPORTED, never 0.
     """
-    from academic_core.domain.engineering.mna.analysis import (
+    from academic_core.domain.circuits.mna.analysis import (
         ObservableSpec,
         observable_value,
     )
@@ -516,13 +516,13 @@ def ac_excitation_phasor(circuit):
     ``phase`` / ``ac_phase`` / ``phase_unit``); delay/wave ignored (AC
     analysis uses the phasor only). ``None`` when zero or ambiguous.
     """
-    from academic_core.domain.engineering.math.trig import (
+    from academic_core.domain.circuits.math.trig import (
         decimal_cos,
         decimal_pi,
         decimal_sin,
         make_context,
     )
-    from academic_core.domain.engineering.units import parse_quantity
+    from academic_core.domain.circuits.units import parse_quantity
     found = []
     ctx = make_context()
     with lab_context():
@@ -842,7 +842,7 @@ def _probe_units(probe, probe_kind, circuit):
     if probe_kind == "I":
         return "A", CURRENT
     if probe_kind == "P":
-        from academic_core.domain.engineering.mna.analysis import resolve_param
+        from academic_core.domain.circuits.mna.analysis import resolve_param
         try:
             resolved = resolve_param(circuit, probe.address)
             return _dim_label(tuple(resolved.dimension)), tuple(resolved.dimension)

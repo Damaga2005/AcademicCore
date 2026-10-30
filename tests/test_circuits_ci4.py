@@ -12,11 +12,11 @@ from __future__ import annotations
 
 import pytest
 
-from academic_core.domain.engineering.circuit import Circuit, Component
-from academic_core.domain.engineering.circuits import editor as E
-from academic_core.domain.engineering.circuits.contrato import EntradaInvalida
-from academic_core.domain.engineering.circuits.schematic import SchematicDoc
-from academic_core.domain.engineering.units import parse_quantity as q
+from academic_core.domain.circuits.circuit import Circuit, Component
+from academic_core.domain.circuits.circuits import editor as E
+from academic_core.domain.circuits.circuits.contrato import EntradaInvalida
+from academic_core.domain.circuits.circuits.schematic import SchematicDoc
+from academic_core.domain.circuits.units import parse_quantity as q
 
 
 def comp(ref, tipo, valor, pines, md=None):
@@ -343,7 +343,7 @@ def test_biblioteca_trae_los_15_tipos():
 
 
 def test_biblioteca_coincide_con_la_app_en_pines():
-    from academic_core.application.engineering import COMPONENT_SPECS
+    from academic_core.application.circuits import COMPONENT_SPECS
     assert len(COMPONENT_SPECS) == 15
     for tipo, spec in COMPONENT_SPECS.items():
         assert tipo in E.BIBLIO, tipo

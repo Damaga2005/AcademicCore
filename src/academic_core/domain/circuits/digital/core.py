@@ -227,7 +227,7 @@ class DigitalCircuit:
     def add_component(self, component):
         """Register a gate; all its nets must exist and its output be undriven."""
         # Local import: components.py imports this module's validators.
-        from academic_core.domain.engineering.digital.components import DigitalComponent
+        from academic_core.domain.circuits.digital.components import DigitalComponent
 
         if not isinstance(component, DigitalComponent):
             raise _invalid("INVALID_COMPONENT", f"expected DigitalComponent, got {type(component).__name__}")
@@ -244,7 +244,7 @@ class DigitalCircuit:
 
     def add_probe(self, probe):
         """Register an observer channel. Never claims a driver, never mutates nets."""
-        from academic_core.domain.engineering.digital.trace import MAX_PROBES, DigitalProbe
+        from academic_core.domain.circuits.digital.trace import MAX_PROBES, DigitalProbe
 
         if not isinstance(probe, DigitalProbe):
             raise _invalid("INVALID_PROBE", f"expected DigitalProbe, got {type(probe).__name__}")
@@ -262,7 +262,7 @@ class DigitalCircuit:
 
     def add_stimulus(self, stimulus):
         """Register a stimulus as the sole driver of its net."""
-        from academic_core.domain.engineering.digital.stimuli import STIMULUS_TYPES
+        from academic_core.domain.circuits.digital.stimuli import STIMULUS_TYPES
 
         if not isinstance(stimulus, STIMULUS_TYPES):
             raise _invalid("INVALID_STIMULUS", f"expected a stimulus, got {type(stimulus).__name__}")
@@ -469,7 +469,7 @@ class DigitalSimulator:
         (no samples). Transitions stored <= processed events <= max_events,
         once per net, however many probes observe it.
         """
-        from academic_core.domain.engineering.digital.trace import (
+        from academic_core.domain.circuits.digital.trace import (
             DigitalTrace,
             TraceChannel,
             TraceSample,

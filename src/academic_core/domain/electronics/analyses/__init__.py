@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 
-from academic_core.domain.engineering.structural.types import AnalysisType
+from academic_core.domain.circuits.structural.types import AnalysisType
 from academic_core.domain.electronics.types import ImplementationStatus, provenance
 
 

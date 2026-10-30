@@ -18,7 +18,7 @@ import re
 from dataclasses import dataclass, field
 from decimal import Decimal
 
-from academic_core.domain.engineering.ac.errors import (
+from academic_core.domain.circuits.ac.errors import (
     ACFrequencyError,
     ACModeError,
     ACPhaseError,
@@ -29,73 +29,73 @@ from academic_core.domain.engineering.ac.errors import (
     MissingReferenceError,
     UnsupportedElementError,
 )
-from academic_core.domain.engineering.ac.operating_point import (
+from academic_core.domain.circuits.ac.operating_point import (
     ACOperatingPoint,
 )
-from academic_core.domain.engineering.ac.phasors import (
+from academic_core.domain.circuits.ac.phasors import (
     fmt_cartesian,
     magnitude,
 )
-from academic_core.domain.engineering.ac.solution import (
+from academic_core.domain.circuits.ac.solution import (
     ACStatus,
     BranchCurrent,
     BranchVoltage,
     NodePhasor,
     Phasor,
 )
-from academic_core.domain.engineering.ac.topology import (
+from academic_core.domain.circuits.ac.topology import (
     check_connected,
     reference_net,
 )
-from academic_core.domain.engineering.mna.result import (
+from academic_core.domain.circuits.mna.result import (
     AnalysisResult,
     SolveStatus as LinearDCStatus,
 )
-from academic_core.domain.engineering.mna.solver import (
+from academic_core.domain.circuits.mna.solver import (
     fundamental_cycle_chords,
     solve_linear_dc,
 )
-from academic_core.domain.engineering.circuit import Circuit, Component
-from academic_core.domain.engineering.math.decimal_complex import DecimalComplex
-from academic_core.domain.engineering.math.linsolve import (
+from academic_core.domain.circuits.circuit import Circuit, Component
+from academic_core.domain.circuits.math.decimal_complex import DecimalComplex
+from academic_core.domain.circuits.math.linsolve import (
     ComplexLinearProblem,
     NumericMode,
     SolveStatus as LinearStatus,
     solve as linsolve,
 )
-from academic_core.domain.engineering.math.trig import (
+from academic_core.domain.circuits.math.trig import (
     decimal_cos,
     decimal_pi,
     decimal_sin,
     make_context,
 )
-from academic_core.domain.engineering.mna.bjt import (
+from academic_core.domain.circuits.mna.bjt import (
     bjt_conductances,
     bjt_jacobian,
     bjt_terminal_currents,
     extract_bjt_params,
 )
-from academic_core.domain.engineering.mna.dependent import (
+from academic_core.domain.circuits.mna.dependent import (
     VOLTAGE_BRANCH_TYPES,
     check_control_cycles,
     resolution_order,
     validate_dependent_structure,
 )
-from academic_core.domain.engineering.mna.mosfet import (
+from academic_core.domain.circuits.mna.mosfet import (
     extract_mosfet_params,
     mos_conductances,
     mos_jacobian,
     mos_region,
     mos_terminal_currents,
 )
-from academic_core.domain.engineering.mna.jfet import (
+from academic_core.domain.circuits.mna.jfet import (
     extract_jfet_params,
     jfet_conductances,
     jfet_jacobian,
     jfet_region,
     jfet_terminal_currents,
 )
-from academic_core.domain.engineering.mna.diode import (
+from academic_core.domain.circuits.mna.diode import (
     extract_diode_params,
     extract_diode_variant_params,
     shockley_conductance,
@@ -103,12 +103,12 @@ from academic_core.domain.engineering.mna.diode import (
     variant_conductance,
     variant_current,
 )
-from academic_core.domain.engineering.mna.nonlinear import (
+from academic_core.domain.circuits.mna.nonlinear import (
     NonlinearResult,
     NonlinearStatus,
     solve_nonlinear_dc,
 )
-from academic_core.domain.engineering.units import (
+from academic_core.domain.circuits.units import (
     Quantity,
     parse_quantity,
     parse_unit,
@@ -677,7 +677,7 @@ def solve_small_signal_ac(
     for c in sorted(circuit.components, key=lambda e: e.ref.upper()):
         t = c.type.upper()
         if t == "D":
-            from academic_core.domain.engineering.mna.diode import PARAM_KIND
+            from academic_core.domain.circuits.mna.diode import PARAM_KIND
             is_variant = PARAM_KIND in (c.parameters or {})
             try:
                 if is_variant:

@@ -23,12 +23,12 @@ from decimal import Decimal
 
 import pytest
 
-from academic_core.domain.engineering.circuits.filtros import (
+from academic_core.domain.circuits.circuits.filtros import (
     TIPOS,
     disena_filtro,
 )
-from academic_core.domain.engineering.circuits.contrato import EntradaInvalida
-from academic_core.domain.engineering.math.trig import decimal_pi
+from academic_core.domain.circuits.circuits.contrato import EntradaInvalida
+from academic_core.domain.circuits.math.trig import decimal_pi
 
 
 def _cerca(valor, esperado, relativo="1e-9") -> bool:
@@ -249,7 +249,7 @@ def test_el_panel_muestra_el_motivo_cuando_no_se_puede(qtbot):
 
 def test_el_panel_de_ingenieria_ofrece_el_boton(qtbot):
     app = _app()
-    from academic_core.ui.engineering import EngineeringPanel
+    from academic_core.ui.circuits import EngineeringPanel
     panel = EngineeringPanel(app)
     assert panel.btn_filtros.text().startswith("Filtros")
     assert "Bessel" in panel.btn_filtros.toolTip()

@@ -12,13 +12,13 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 
-from academic_core.domain.engineering.circuit import Circuit
-from academic_core.domain.engineering.circuits import (
+from academic_core.domain.circuits.circuit import Circuit
+from academic_core.domain.circuits.circuits import (
     metodo_mallas, metodo_millman, metodo_mna, metodo_nodal,
     metodo_reduccion, metodo_superposicion, metodo_thevenin,
 )
-from academic_core.domain.engineering.circuits.contrato import EntradaInvalida
-from academic_core.domain.engineering.mna.errors import UnsupportedElementError
+from academic_core.domain.circuits.circuits.contrato import EntradaInvalida
+from academic_core.domain.circuits.mna.errors import UnsupportedElementError
 
 METODOS = ("SERIE_PARALELO", "MILLMAN", "NODAL", "MALLAS", "MNA",
            "SUPERPOSICION", "THEVENIN", "NORTON")

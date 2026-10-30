@@ -18,14 +18,14 @@ from __future__ import annotations
 
 from decimal import Decimal
 
-from academic_core.domain.engineering.circuit import Circuit
-from academic_core.domain.engineering.circuits import _mnaut as M
-from academic_core.domain.engineering.circuits.calc_dispositivos import VT_300, _num, _q
-from academic_core.domain.engineering.circuits.calculadoras import CALC, Calculadora, _res, registra
-from academic_core.domain.engineering.circuits.contrato import EntradaInvalida, Traza, con_precision
-from academic_core.domain.engineering.circuits.etapas import _carga, _cerca, _par
-from academic_core.domain.engineering.circuits.semiconductores import _gauss5
-from academic_core.domain.engineering.math.trig import decimal_pi, decimal_sin, decimal_sqrt
+from academic_core.domain.circuits.circuit import Circuit
+from academic_core.domain.circuits.circuits import _mnaut as M
+from academic_core.domain.circuits.circuits.calc_dispositivos import VT_300, _num, _q
+from academic_core.domain.circuits.circuits.calculadoras import CALC, Calculadora, _res, registra
+from academic_core.domain.circuits.circuits.contrato import EntradaInvalida, Traza, con_precision
+from academic_core.domain.circuits.circuits.etapas import _carga, _cerca, _par
+from academic_core.domain.circuits.circuits.semiconductores import _gauss5
+from academic_core.domain.circuits.math.trig import decimal_pi, decimal_sin, decimal_sqrt
 
 D0 = Decimal(0)
 _TIPOS3 = ("tension", "transconductancia", "transresistencia", "corriente")
@@ -249,7 +249,7 @@ def _par_ss(gm, rpi, Rc, Ree, vid, vcm, dRc=D0):
 
 def _vos_newton(Iee, Ree, Rc, dRc, beta, vt):
     """V_id que anula V(c1) − V(c2) con Ebers–Moll de producción y fuente de corriente de cola ideal."""
-    from academic_core.domain.engineering.mna.nonlinear import NonlinearStatus, solve_nonlinear_dc
+    from academic_core.domain.circuits.mna.nonlinear import NonlinearStatus, solve_nonlinear_dc
 
     def dif(vid):
         c = Circuit("dpnl")
@@ -263,7 +263,7 @@ def _vos_newton(Iee, Ree, Rc, dRc, beta, vt):
         M.add(c, "I", "IT", Iee, {"+": "vee", "-": "e"})                # la fuente de cola saca I_EE del emisor común
         parametros = {"polarity": "NPN", "Is": P(Decimal("1e-14"), "A"), "Bf": P(beta, "1"), "Br": P(Decimal(1), "1"),
                       "Nf": P(Decimal(1), "1"), "Nr": P(Decimal(1), "1"), "Vt": P(vt, "V")}
-        from academic_core.domain.engineering.circuit import Component
+        from academic_core.domain.circuits.circuit import Component
         c.add(Component("Q1", "Q", None, {"C": "c1", "B": "b1", "E": "e"}, parameters=parametros))
         c.add(Component("Q2", "Q", None, {"C": "c2", "B": "b2", "E": "e"}, parameters=parametros))
         if Ree and Ree > 0:

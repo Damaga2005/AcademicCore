@@ -10,7 +10,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from enum import Enum
 
-from academic_core.domain.engineering.units import Quantity
+from academic_core.domain.circuits.units import Quantity
 
 
 class SolveStatus(Enum):

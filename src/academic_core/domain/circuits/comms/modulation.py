@@ -15,18 +15,18 @@ from __future__ import annotations
 from dataclasses import dataclass
 from decimal import Decimal
 
-from academic_core.domain.engineering.comms.bits import (
+from academic_core.domain.circuits.comms.bits import (
     MAX_SYMBOLS,
     map_bits,
     validate_bits,
     validate_symbols,
 )
-from academic_core.domain.engineering.comms.constellation import (
+from academic_core.domain.circuits.comms.constellation import (
     Constellation,
     ook_constellation,
 )
-from academic_core.domain.engineering.control.errors import ControlError, ControlStatus
-from academic_core.domain.engineering.math import (
+from academic_core.domain.circuits.control.errors import ControlError, ControlStatus
+from academic_core.domain.circuits.math import (
     DecimalComplex,
     complex_from_polar,
     decimal_cos,

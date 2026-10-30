@@ -17,18 +17,18 @@ from __future__ import annotations
 
 from decimal import Decimal
 
-from academic_core.domain.engineering.circuit import Circuit, Component
-from academic_core.domain.engineering.circuits.calc_dispositivos import _num, _q
-from academic_core.domain.engineering.circuits.calculadoras import (
+from academic_core.domain.circuits.circuit import Circuit, Component
+from academic_core.domain.circuits.circuits.calc_dispositivos import _num, _q
+from academic_core.domain.circuits.circuits.calculadoras import (
     CALC, Calculadora, _res, registra,
 )
-from academic_core.domain.engineering.circuits.contrato import (
+from academic_core.domain.circuits.circuits.contrato import (
     EntradaInvalida, Traza, con_precision,
 )
-from academic_core.domain.engineering.math.trig import (
+from academic_core.domain.circuits.math.trig import (
     decimal_atan2, decimal_pi, decimal_sin, decimal_sqrt, make_context,
 )
-from academic_core.domain.engineering.units import Quantity, parse_unit
+from academic_core.domain.circuits.units import Quantity, parse_unit
 
 #: modelos habituales del osciloscopio (entrada del canal y sonda); se pueden sustituir
 OSCILOSCOPIO = {
@@ -154,8 +154,8 @@ def calc_intrusismo(instrumento: str, vth: str, rth: str, valor: str | None = No
 
 
 def _por_mna(ins, Vth, Rth, Rin, C_in, f, medida) -> tuple:
-    from academic_core.domain.engineering.ac import magnitude, solve_ac
-    from academic_core.domain.engineering.mna.solver import solve_linear_dc
+    from academic_core.domain.circuits.ac import magnitude, solve_ac
+    from academic_core.domain.circuits.mna.solver import solve_linear_dc
     try:
         c = _circuito_de_medida(Vth, Rth, ins, Rin, C_in if (ins == "osciloscopio" and f) else None)
         if ins == "osciloscopio" and f is not None:

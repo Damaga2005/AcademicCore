@@ -34,36 +34,36 @@ from fractions import Fraction
 
 import pytest
 
-from academic_core.domain.engineering.ac import (
+from academic_core.domain.circuits.ac import (
     ACStatus,
     PortDefinition,
     analyze_ac_thevenin,
     solve_ac,
 )
-from academic_core.domain.engineering.ac.impedance import ImpedanceCategory
-from academic_core.domain.engineering.ac.response import (
+from academic_core.domain.circuits.ac.impedance import ImpedanceCategory
+from academic_core.domain.circuits.ac.response import (
     ResponseDefinition,
     current_through,
     frequency_response,
     voltage_between,
 )
-from academic_core.domain.engineering.circuit import Circuit, Component
-from academic_core.domain.engineering.math import RationalComplex
-from academic_core.domain.engineering.math.linsolve.problem import NumericMode
-from academic_core.domain.engineering.mna import (
+from academic_core.domain.circuits.circuit import Circuit, Component
+from academic_core.domain.circuits.math import RationalComplex
+from academic_core.domain.circuits.math.linsolve.problem import NumericMode
+from academic_core.domain.circuits.mna import (
     build_mna_problem,
     describe_dependents,
     solve_linear_dc,
 )
-from academic_core.domain.engineering.mna.errors import CircularControlError
-from academic_core.domain.engineering.mna.result import SolveStatus
-from academic_core.domain.engineering.thevenin import analyze_norton, analyze_thevenin
-from academic_core.domain.engineering.thevenin.port import TheveninPort
-from academic_core.domain.engineering.thevenin.result import (
+from academic_core.domain.circuits.mna.errors import CircularControlError
+from academic_core.domain.circuits.mna.result import SolveStatus
+from academic_core.domain.circuits.thevenin import analyze_norton, analyze_thevenin
+from academic_core.domain.circuits.thevenin.port import TheveninPort
+from academic_core.domain.circuits.thevenin.result import (
     EquivalentStatus,
     ResistanceKind,
 )
-from academic_core.domain.engineering.units import parse_quantity
+from academic_core.domain.circuits.units import parse_quantity
 
 CTX_DECIMALS = 28
 
@@ -583,7 +583,7 @@ def test_power_dc_delivering_and_tellegen():
 
 
 def test_power_ac_delivering_and_conservation():
-    from academic_core.domain.engineering.ac.power import analyze_power
+    from academic_core.domain.circuits.ac.power import analyze_power
     c = ckt("pa", V_("V1", "10 V", "in", "0"),
             G_("G1", "1 mS", "a", "0", "in", "0"), R_("R1", "1 kOhm", "a", "0"))
     r = ac_solved(c)
@@ -597,7 +597,7 @@ def test_power_ac_delivering_and_conservation():
 # -- D5 impedance / transfer ---------------------------------------------------------------
 
 def test_d5_deactivation_keeps_dependents():
-    from academic_core.domain.engineering.ac.impedance import deactivate_sources
+    from academic_core.domain.circuits.ac.impedance import deactivate_sources
     c = ckt("dk", V_("V1", "10 V", "in", "0"), I_("I1", "1 mA", "x", "0"),
             R_("R1", "1 kOhm", "in", "0"), E_("E1", "2", "a", "0", "in", "0"),
             G_("G1", "1 mS", "a", "0", "in", "0"),
@@ -654,10 +654,10 @@ def test_d5_port_impedance_active():
     # Deactivated (in shorted): control 0 -> J=0 -> Z = R1 = 1k.
     c = ckt("pz", V_("V1", "10 V", "in", "0"), R_("R0", "1 kOhm", "in", "a"),
             R_("R1", "1 kOhm", "a", "0"), G_("G1", "1 mS", "a", "0", "in", "0"))
-    from academic_core.domain.engineering.ac.problem import build_ac_problem
-    from academic_core.domain.engineering.ac.impedance import measure_port
-    from academic_core.domain.engineering.ac.operating_point import ACOperatingPoint
-    from academic_core.domain.engineering.ac.topology import reference_net
+    from academic_core.domain.circuits.ac.problem import build_ac_problem
+    from academic_core.domain.circuits.ac.impedance import measure_port
+    from academic_core.domain.circuits.ac.operating_point import ACOperatingPoint
+    from academic_core.domain.circuits.ac.topology import reference_net
     op = ACOperatingPoint.from_frequency(Q("1 kHz"), reference_net(c.nets))
     prob = build_ac_problem(c, op, NumericMode.AUTO)
     sol = solve_ac(c, "1 kHz")
@@ -742,7 +742,7 @@ def test_f8c_singular_self_unity_port():
 
 
 def test_f8c_copy_preserves_parameters():
-    from academic_core.domain.engineering.thevenin.analysis import (
+    from academic_core.domain.circuits.thevenin.analysis import (
         _copy_component,
         _deactivate_sources,
     )
@@ -1001,7 +1001,7 @@ def test_oracle_e_ac():
     assert abs(got["out"] - 2 * va_ref) / abs(2 * va_ref) <= 1e-9
     deck = ("* E ac\nV1 in 0 DC 0 AC 10\nR1 in a 1k\nC1 a 0 1u\nE1 out 0 a 0 2\n"
             "R2 out 0 1k\n.ac lin 2 1000 1001\n.print ac v(a) v(out)\n.end\n")
-    from academic_core.domain.engineering.simulation import ACAnalysis
+    from academic_core.domain.circuits.simulation import ACAnalysis
     res = NG.simulate(deck, analyses=(ACAnalysis(sweep_type="lin", points=2,
                                                 fstart="1000", fstop="1001"),))
     assert res.status == "COMPLETED"
@@ -1020,7 +1020,7 @@ def test_oracle_g_ac_and_transfer():
     assert abs(float(va.re) - 10.0) <= 1e-9 and abs(float(va.im)) <= 1e-9
     deck = ("* G ac\nV1 in 0 DC 0 AC 10\nG1 a 0 in 0 0.001\nR1 a 0 1k\n"
             ".ac lin 2 1000 1001\n.print ac v(a)\n.end\n")
-    from academic_core.domain.engineering.simulation import ACAnalysis
+    from academic_core.domain.circuits.simulation import ACAnalysis
     res = NG.simulate(deck, analyses=(ACAnalysis(sweep_type="lin", points=2,
                                                 fstart="1000", fstop="1001"),))
     assert res.status == "COMPLETED"
@@ -1040,7 +1040,7 @@ def test_oracle_hf_ac():
     deck = ("* H ac\nV1 s 0 DC 0 AC 10\nR1 s m 1k\nVam m 0 DC 0\n"
             "H1 out 0 Vam 100\nR2 out 0 1k\n"
             ".ac lin 2 1000 1001\n.print ac v(out)\n.end\n")
-    from academic_core.domain.engineering.simulation import ACAnalysis
+    from academic_core.domain.circuits.simulation import ACAnalysis
     res = NG.simulate(deck, analyses=(ACAnalysis(sweep_type="lin", points=2,
                                                 fstart="1000", fstop="1001"),))
     assert res.status == "COMPLETED"
@@ -1251,7 +1251,7 @@ def test_provenance_rvi_untouched():
 def test_security_ast_gates():
     import pathlib
     roots = [pathlib.Path(__file__).parent.parent / "src" / "academic_core" /
-             "domain" / "engineering" / p
+             "domain" / "circuits" / p
              for p in ("mna/problem.py", "mna/solver.py", "mna/dependent.py",
                        "mna/errors.py", "ac/problem.py", "ac/solution.py",
                        "circuit.py", "thevenin/analysis.py",
@@ -1281,10 +1281,10 @@ def test_immutability_snapshot():
               for e in c.components]
     solve_linear_dc(c)
     solve_ac(c, "1 kHz")
-    from academic_core.domain.engineering.ac.impedance import measure_port
-    from academic_core.domain.engineering.ac.problem import build_ac_problem
-    from academic_core.domain.engineering.ac.operating_point import ACOperatingPoint
-    from academic_core.domain.engineering.ac.topology import reference_net
+    from academic_core.domain.circuits.ac.impedance import measure_port
+    from academic_core.domain.circuits.ac.problem import build_ac_problem
+    from academic_core.domain.circuits.ac.operating_point import ACOperatingPoint
+    from academic_core.domain.circuits.ac.topology import reference_net
     op = ACOperatingPoint.from_frequency(Q("1 kHz"), reference_net(c.nets))
     prob = build_ac_problem(c, op, NumericMode.AUTO)
     sol = solve_ac(c, "1 kHz")

@@ -50,9 +50,9 @@ from __future__ import annotations
 from dataclasses import dataclass
 from decimal import Decimal
 
-from academic_core.domain.engineering.circuit import Circuit, Component
-from academic_core.domain.engineering.math.trig import decimal_pi, decimal_sqrt
-from academic_core.domain.engineering.units import Quantity, parse_unit
+from academic_core.domain.circuits.circuit import Circuit, Component
+from academic_core.domain.circuits.math.trig import decimal_pi, decimal_sqrt
+from academic_core.domain.circuits.units import Quantity, parse_unit
 
 from .contrato import EntradaInvalida
 from .filtros_mna_s import MnaS
@@ -269,7 +269,7 @@ def _par_dominante(circuito: Circuit, escala: Decimal) -> tuple:
 
 def _transitorio(circuito: Circuit, nudo: str, f0: Decimal, ciclos: int,
                  por_ciclo: int) -> tuple:
-    from academic_core.domain.engineering.mna.transient import (
+    from academic_core.domain.circuits.mna.transient import (
         TransientConfig, TransientStatus, solve_transient,
     )
     h = _UNO / (f0 * Decimal(por_ciclo))

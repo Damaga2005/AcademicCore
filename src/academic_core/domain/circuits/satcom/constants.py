@@ -9,8 +9,8 @@ from __future__ import annotations
 
 from decimal import Decimal
 
-from academic_core.domain.engineering.control.errors import ControlError, ControlStatus
-from academic_core.domain.engineering.math import make_context
+from academic_core.domain.circuits.control.errors import ControlError, ControlStatus
+from academic_core.domain.circuits.math import make_context
 
 SPEED_OF_LIGHT_M_S = Decimal(299792458)
 BOLTZMANN_J_K = Decimal("1.380649E-23")

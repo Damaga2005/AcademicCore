@@ -9,14 +9,14 @@ from decimal import Decimal
 from fractions import Fraction
 from math import gcd
 
-from academic_core.domain.engineering.circuit import Circuit, Component
-from academic_core.domain.engineering.circuits.calculadoras import (
+from academic_core.domain.circuits.circuit import Circuit, Component
+from academic_core.domain.circuits.circuits.calculadoras import (
     CALC, Calculadora, _base, _mag, _res, registra,
 )
-from academic_core.domain.engineering.circuits.contrato import (
+from academic_core.domain.circuits.circuits.contrato import (
     EntradaInvalida, Traza, con_precision, declara,
 )
-from academic_core.domain.engineering.units import Quantity
+from academic_core.domain.circuits.units import Quantity
 
 registra(Calculadora(
     "CI-CALC-rc-tau", "tiempo", "Constante RC/RL y tiempos",
@@ -74,10 +74,10 @@ def calc_rc_tau(r=None, c=None, l=None, t=None, objetivo=None,
 def _tau_por_numerico(kind: str, R: Fraction, X: Fraction):
     """Gemelo numérico con ic=0: τ por el 63.2 % del final."""
     from decimal import Decimal as D
-    from academic_core.domain.engineering.mna.transient import (
+    from academic_core.domain.circuits.mna.transient import (
         TransientConfig, TransientStatus, solve_transient,
     )
-    from academic_core.domain.engineering.units import Quantity, parse_unit
+    from academic_core.domain.circuits.units import Quantity, parse_unit
     c = Circuit("tau-num")
     c.add(Component("V1", "V", Quantity(D(1), parse_unit("V")),
                     {"+": "n1", "-": "0"}))
@@ -149,7 +149,7 @@ def calc_rlc_2orden(r, l, c, serie=True):
         raise EntradaInvalida("R, L y C positivos")
     t = Traza()
     from decimal import Decimal as D
-    from academic_core.domain.engineering.math.trig import decimal_pi
+    from academic_core.domain.circuits.math.trig import decimal_pi
     with con_precision():
         w0 = 1 / ((D(L.numerator) / D(L.denominator))
                   * (D(C.numerator) / D(C.denominator))).sqrt()
@@ -197,10 +197,10 @@ def _mp_por_numerico(R, L, C, serie, mp):
     eso la escalera es corta y con divisores no redondos.
     """
     from decimal import Decimal as D
-    from academic_core.domain.engineering.mna.transient import (
+    from academic_core.domain.circuits.mna.transient import (
         TransientConfig, TransientStatus, solve_transient,
     )
-    from academic_core.domain.engineering.units import Quantity, parse_unit
+    from academic_core.domain.circuits.units import Quantity, parse_unit
     if mp is None:
         return True, "sin sobreoscilación que medir (no subamortiguado)"
     qd = lambda f: D(f.numerator) / D(f.denominator)
@@ -226,7 +226,7 @@ def _mp_por_numerico(R, L, C, serie, mp):
                              "2" if t_ != "V" else "-": "0"}, kw))
         net = "n1"
     with con_precision():
-        from academic_core.domain.engineering.math.trig import decimal_pi
+        from academic_core.domain.circuits.math.trig import decimal_pi
         w0 = 1 / (qd(L) * qd(C)).sqrt()
         periodo = 2 * decimal_pi() / w0
     # El pico cae antes de 2 periodos para todo ζ < 1 (tp = π/ωd; con
@@ -271,7 +271,7 @@ registra(Calculadora(
 def calc_valor_eficaz(forma: str, vp: str, duty: str | None = None):
     """Vrms, medio rectificado, factor de forma y de cresta."""
     from decimal import Decimal as D
-    from academic_core.domain.engineering.math.trig import (
+    from academic_core.domain.circuits.math.trig import (
         decimal_pi, decimal_sin, make_context,
     )
     calc = CALC["CI-CALC-valor-eficaz"]
@@ -363,7 +363,7 @@ def calc_valor_eficaz(forma: str, vp: str, duty: str | None = None):
 
 
 def _pi() -> Decimal:
-    from academic_core.domain.engineering.math.trig import decimal_pi
+    from academic_core.domain.circuits.math.trig import decimal_pi
     return decimal_pi()
 
 
@@ -379,10 +379,10 @@ def calc_db(modo: str, valor: str, direccion: str = "a_db",
     """Razón↔dB (amplitud/potencia), refs dBm/dBW/dBV/dBu/dBµV y suma de
     niveles con 'a+b'. Siempre ida y vuelta como segundo camino."""
     from decimal import Decimal as D
-    from academic_core.domain.engineering.math.logarithm import (
+    from academic_core.domain.circuits.math.logarithm import (
         decimal_log10,
     )
-    from academic_core.domain.engineering.math.trig import make_context
+    from academic_core.domain.circuits.math.trig import make_context
     calc = CALC["CI-CALC-db"]
     t = Traza()
     ctx = make_context()

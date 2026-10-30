@@ -15,17 +15,17 @@ from __future__ import annotations
 
 from fractions import Fraction
 
-from academic_core.domain.engineering.circuit import Circuit
-from academic_core.domain.engineering.circuits import (
+from academic_core.domain.circuits.circuit import Circuit
+from academic_core.domain.circuits.circuits import (
     metodo_mna, metodo_nodal,
 )
-from academic_core.domain.engineering.circuits.invariantes import (
+from academic_core.domain.circuits.circuits.invariantes import (
     InvarianteRota, comprueba,
 )
-from academic_core.domain.engineering.circuits.metodo_comun import (
+from academic_core.domain.circuits.circuits.metodo_comun import (
     SolucionDC,
 )
-from academic_core.domain.engineering.circuits.pasos import Sello, Traza
+from academic_core.domain.circuits.circuits.pasos import Sello, Traza
 
 #: tolerancia relativa entre método y segundo camino (ambos exactos; el
 #: margen solo cubre la presentación Decimal del MNA)
@@ -84,7 +84,7 @@ def _patas(c, sol):
 
 def _potencias(c, sol, circuito):
     """(absorbida, suministrada) en convenio pasivo, o None si incompleta."""
-    from academic_core.domain.engineering.circuits.metodo_comun import (
+    from academic_core.domain.circuits.circuits.metodo_comun import (
         a_fraccion,
     )
     t = c.type.upper()
@@ -158,13 +158,13 @@ def _kvl_lazos(circuito: Circuit, sol: SolucionDC):
     saltan (su caída es incógnita o no son rama simple). Es la comprobación
     que caza un signo mal en una resistencia común.
     """
-    from academic_core.domain.engineering.circuits.invariantes import (
+    from academic_core.domain.circuits.circuits.invariantes import (
         VeredictoInvariante,
     )
-    from academic_core.domain.engineering.mna.solver import (
+    from academic_core.domain.circuits.mna.solver import (
         fundamental_cycle_chords,
     )
-    from academic_core.domain.engineering.circuits.metodo_comun import (
+    from academic_core.domain.circuits.circuits.metodo_comun import (
         a_fraccion,
     )
     por_par: dict[tuple, list] = {}
@@ -178,7 +178,7 @@ def _kvl_lazos(circuito: Circuit, sol: SolucionDC):
             continue  # I/G/F/O/T esconden su caída o no son rama simple
         por_par.setdefault(tuple(sorted(redes)), []).append((c, redes))
     veredictos = []
-    from academic_core.domain.engineering.circuits.metodo_comun import (
+    from academic_core.domain.circuits.circuits.metodo_comun import (
         halla_ref,
     )
     try:

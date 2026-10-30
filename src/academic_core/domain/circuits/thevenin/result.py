@@ -11,8 +11,8 @@ from enum import Enum
 
 from fractions import Fraction
 
-from academic_core.domain.engineering.thevenin.port import TheveninPort
-from academic_core.domain.engineering.units import Quantity
+from academic_core.domain.circuits.thevenin.port import TheveninPort
+from academic_core.domain.circuits.units import Quantity
 
 
 class EquivalentStatus(Enum):

@@ -44,7 +44,7 @@ from decimal import Decimal
 from fractions import Fraction
 from typing import TYPE_CHECKING, Union
 
-from academic_core.domain.engineering.math.trig import (
+from academic_core.domain.circuits.math.trig import (
     WORKING_PRECISION,
     decimal_atan2,
     decimal_cos,
@@ -62,7 +62,7 @@ if TYPE_CHECKING:
     # sin esto `typing.get_type_hints(DecimalComplex.from_rational)` lanza NameError
     # porque con «from __future__ import annotations» nadie evalúa la cadena hasta
     # que alguien la pide.
-    from academic_core.domain.engineering.math.rational import RationalComplex
+    from academic_core.domain.circuits.math.rational import RationalComplex
 
 __all__ = [
     "WORKING_PRECISION",
@@ -126,7 +126,7 @@ class DecimalComplex:
         non-terminating rationals (1/3, 1/7, ...) become their 50-digit
         approximations. That rounding IS the exactness boundary.
         """
-        from academic_core.domain.engineering.math.rational import RationalComplex as RC
+        from academic_core.domain.circuits.math.rational import RationalComplex as RC
 
         if not isinstance(z, RC):
             raise TypeError(f"from_rational needs a RationalComplex, got {type(z).__name__}")
@@ -157,7 +157,7 @@ class DecimalComplex:
         and are therefore approximations when non-terminating.
         Returns None for foreign types (float/complex/str/...).
         """
-        from academic_core.domain.engineering.math.rational import RationalComplex as RC
+        from academic_core.domain.circuits.math.rational import RationalComplex as RC
 
         if isinstance(other, DecimalComplex):
             return other, False
@@ -417,7 +417,7 @@ def complex_from_polar(
     (unit-aware angles, exact axis phases), it belongs to a future
     AC-domain layer, not D1.
     """
-    from academic_core.domain.engineering.math.rational import RationalComplex as RC
+    from academic_core.domain.circuits.math.rational import RationalComplex as RC
 
     if isinstance(magnitude, bool) or isinstance(angle, bool):
         raise TypeError("bool is not an accepted input (exactness boundary)")

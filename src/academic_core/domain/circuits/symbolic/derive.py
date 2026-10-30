@@ -24,7 +24,7 @@ from __future__ import annotations
 
 from fractions import Fraction
 
-from academic_core.domain.engineering.symbolic.expr import (
+from academic_core.domain.circuits.symbolic.expr import (
     ONE,
     ZERO,
     Add,
@@ -42,7 +42,7 @@ from academic_core.domain.engineering.symbolic.expr import (
     no_rule,
     text,
 )
-from academic_core.domain.engineering.symbolic.steps import StepLog
+from academic_core.domain.circuits.symbolic.steps import StepLog
 
 OP = "derivada"
 
@@ -235,7 +235,7 @@ def _function(e: Fn, var: str, log: StepLog) -> tuple[Expr, int]:
 
 def derivative(e: Expr, var: str, log: StepLog) -> tuple[Expr, Expr, int]:
     """(raw derivative, simplified derivative, index of the last step: simplification if any)."""
-    from academic_core.domain.engineering.symbolic.normal import simplify
+    from academic_core.domain.circuits.symbolic.normal import simplify
 
     raw, top = differentiate(e, var, log)
     simple, rules = simplify(raw, var)

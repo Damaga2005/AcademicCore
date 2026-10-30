@@ -13,16 +13,16 @@ import math
 from fractions import Fraction
 import pytest
 
-from academic_core.domain.engineering.mathlab import algebra as AL
-from academic_core.domain.engineering.mathlab import calculo_extra as CE
-from academic_core.domain.engineering.mathlab import complejos as C
-from academic_core.domain.engineering.mathlab import diferencial as DF
-from academic_core.domain.engineering.mathlab import impropia as IM
-from academic_core.domain.engineering.mathlab import integracion as IT
-from academic_core.domain.engineering.mathlab import limite as LM
-from academic_core.domain.engineering.mathlab import mvexpr as mx
-from academic_core.domain.engineering.mathlab import series_numericas as SN
-from academic_core.domain.engineering.mathlab.trace import Trace
+from academic_core.domain.circuits.mathlab import algebra as AL
+from academic_core.domain.circuits.mathlab import calculo_extra as CE
+from academic_core.domain.circuits.mathlab import complejos as C
+from academic_core.domain.circuits.mathlab import diferencial as DF
+from academic_core.domain.circuits.mathlab import impropia as IM
+from academic_core.domain.circuits.mathlab import integracion as IT
+from academic_core.domain.circuits.mathlab import limite as LM
+from academic_core.domain.circuits.mathlab import mvexpr as mx
+from academic_core.domain.circuits.mathlab import series_numericas as SN
+from academic_core.domain.circuits.mathlab.trace import Trace
 
 
 # ===========================================================================

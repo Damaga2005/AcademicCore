@@ -12,13 +12,13 @@ from datetime import datetime, timezone
 from decimal import Decimal
 from typing import Any
 
-from academic_core.domain.engineering import calc as C
-from academic_core.domain.engineering import gum as G
-from academic_core.domain.engineering import simulation as S
-from academic_core.domain.engineering.circuit import (
+from academic_core.domain.circuits import calc as C
+from academic_core.domain.circuits import gum as G
+from academic_core.domain.circuits import simulation as S
+from academic_core.domain.circuits.circuit import (
     Circuit, Component, EngineeringProject,
 )
-from academic_core.domain.engineering.units import Quantity, parse_quantity
+from academic_core.domain.circuits.units import Quantity, parse_quantity
 
 
 @dataclass(frozen=True)
@@ -309,7 +309,7 @@ def _extras_filtro(campos: dict, respuesta: str, _opcional, _numero) -> dict:
             try:
                 db = Decimal(bajo[:-2].replace(",", "."))
             except Exception as exc:  # noqa: BLE001
-                from academic_core.domain.engineering.circuits.contrato import (
+                from academic_core.domain.circuits.circuits.contrato import (
                     EntradaInvalida,
                 )
                 raise EntradaInvalida(f"CMRR no es un número: {valor!r}") from exc
@@ -403,7 +403,7 @@ class OsciladorView:
         """Pulsacion de ``f0`` (rad/s), si el diseno la tiene."""
         if self.f0 is None:
             return None
-        from academic_core.domain.engineering.math.trig import decimal_pi
+        from academic_core.domain.circuits.math.trig import decimal_pi
         return Decimal(2) * decimal_pi() * self.f0
 
     @property
@@ -547,7 +547,7 @@ class _InformeNoLineal:
 
     @classmethod
     def de(cls, circuito) -> "_InformeNoLineal":
-        from academic_core.domain.engineering.mna.nonlinear import solve_nonlinear_dc
+        from academic_core.domain.circuits.mna.nonlinear import solve_nonlinear_dc
         r = solve_nonlinear_dc(circuito)
         return cls(r.status.value, tuple(r.node_voltages), "; ".join(r.diagnostics))
 
@@ -651,7 +651,7 @@ def _laplace_view(r) -> LaplaceView:
         pasos=tuple(p.linea() for p in r.traza.pasos))
 
 
-class EngineeringService:
+class CircuitsService:
     def __init__(self, repo, authoring_store=None):
         self.repo = repo
         self.authoring_store = authoring_store
@@ -663,7 +663,7 @@ class EngineeringService:
         return Circuit(name)
 
     def component_pins(self, ctype: str) -> tuple:
-        from academic_core.domain.engineering.circuit import COMPONENT_PINS
+        from academic_core.domain.circuits.circuit import COMPONENT_PINS
         try:
             return tuple(COMPONENT_PINS[str(ctype).upper()])
         except KeyError:
@@ -689,8 +689,8 @@ class EngineeringService:
 
     def make_parameters(self, ctype: str, raw: dict) -> dict:
         """Turn the text the student typed into the typed parameters the engine requires."""
-        from academic_core.domain.engineering.mna.analysis import KP_DIM, LAMBDA_DIM
-        from academic_core.domain.engineering.units import Unit
+        from academic_core.domain.circuits.mna.analysis import KP_DIM, LAMBDA_DIM
+        from academic_core.domain.circuits.units import Unit
         out: dict = {}
         for p in self.component_spec(ctype).params:
             text = str(raw.get(p.key, "") or "").strip()
@@ -716,9 +716,9 @@ class EngineeringService:
         Circuits with C, L, diodes or transistors are outside its linear-DC domain: the engine
         answers ``unsupported`` with the reason and that is what the caller shows.
         """
-        from academic_core.domain.engineering.thevenin.analysis import analyze_one_port
-        from academic_core.domain.engineering.thevenin.errors import InvalidPortError
-        from academic_core.domain.engineering.thevenin.port import TheveninPort
+        from academic_core.domain.circuits.thevenin.analysis import analyze_one_port
+        from academic_core.domain.circuits.thevenin.errors import InvalidPortError
+        from academic_core.domain.circuits.thevenin.port import TheveninPort
         try:
             port = TheveninPort(positive, negative)
         except InvalidPortError as exc:
@@ -756,7 +756,7 @@ class EngineeringService:
         resuelve el **MNA simbólico** como razón exacta de polinomios; solo lo
         que tampoco entre en su alcance se declara `UNSUPPORTED`; no se aproxima.
         """
-        from academic_core.domain.engineering.circuits.simbolico import (
+        from academic_core.domain.circuits.circuits.simbolico import (
             equivalente_simbolico,
         )
         circuito, _biblioteca = self._circuito_y_biblioteca(project, circuit_name)
@@ -764,7 +764,7 @@ class EngineeringService:
             # Con un diodo, la impedancia se pide **en el punto de operación**:
             # el circuito incremental (el diodo por su rd) es lineal ✓ y lo
             # resuelve el MNA simbólico ✓.
-            from academic_core.domain.engineering.circuits.simbolico_incremental \
+            from academic_core.domain.circuits.circuits.simbolico_incremental \
                 import equivalente_simbolico_incremental
             r = equivalente_simbolico_incremental(
                 circuito, positive, negative, self._simbolos(circuito))
@@ -782,13 +782,13 @@ class EngineeringService:
         fuente de prueba de 1 V. Si la red no es un divisor, la resuelve el
         **MNA simbólico**; solo si tampoco entra en su alcance se declara.
         """
-        from academic_core.domain.engineering.circuits.simbolico import (
+        from academic_core.domain.circuits.circuits.simbolico import (
             funcion_transferencia,
         )
         circuito, _biblioteca = self._circuito_y_biblioteca(project, circuit_name)
         if _tiene_no_lineales(circuito):
             # Con un diodo, la H(s) se pide **en el punto de operación** ✓.
-            from academic_core.domain.engineering.circuits.simbolico_incremental \
+            from academic_core.domain.circuits.circuits.simbolico_incremental \
                 import funcion_transferencia_incremental
             r = funcion_transferencia_incremental(
                 circuito, entrada, salida, comun, self._simbolos(circuito))
@@ -807,7 +807,7 @@ class EngineeringService:
         del motor de CA a esa frecuencia. Devuelve `|H(jω)|∠φ` y el veredicto;
         lo que no sea comparable se declara.
         """
-        from academic_core.domain.engineering.circuits.simbolico import (
+        from academic_core.domain.circuits.circuits.simbolico import (
             contraste_frecuencia,
         )
         circuito, _biblioteca = self._circuito_y_biblioteca(project, circuit_name)
@@ -825,8 +825,8 @@ class EngineeringService:
         la `H(s)` simbólica contra el motor de CA **una sola vez** con toda la lista.
         Solo es `SOLVED` si **todos** los puntos coinciden; lo que no entre se declara.
         """
-        from academic_core.domain.engineering.ac.bode import log_frequencies
-        from academic_core.domain.engineering.circuits.simbolico import (
+        from academic_core.domain.circuits.ac.bode import log_frequencies
+        from academic_core.domain.circuits.circuits.simbolico import (
             barrido_frecuencia,
         )
         circuito, _biblioteca = self._circuito_y_biblioteca(project, circuit_name)
@@ -850,7 +850,7 @@ class EngineeringService:
         salen del régimen permanente anterior (un solo almacenador). Verifica con
         el MNA exacto en `s` real y la recombinación; lo que no cubre lo declara.
         """
-        from academic_core.domain.engineering.circuits.laplace_circuito import (
+        from academic_core.domain.circuits.circuits.laplace_circuito import (
             condiciones_previas, resolver_laplace,
         )
         circuito, _biblioteca = self._circuito_y_biblioteca(project, circuit_name)
@@ -889,7 +889,7 @@ class EngineeringService:
 
     def load_bloques(self, project: str, circuit_name: str):
         """The block library of a circuit, decoded (``{}`` when it has none)."""
-        from academic_core.domain.engineering.circuits.bloques import (
+        from academic_core.domain.circuits.circuits.bloques import (
             biblioteca_de_json,
         )
         return biblioteca_de_json(self.repo.load_bloques(project, circuit_name))
@@ -919,12 +919,12 @@ class EngineeringService:
     # -- SPICE de subconjunto (§B.6, CI-5) -----------------------------------------------
     def spice_netlist(self, project: str, circuit_name: str) -> str:
         """El circuito como netlist SPICE canónico: lo que lee un simulador de fuera."""
-        from academic_core.domain.engineering.circuits.spice import genera_spice
+        from academic_core.domain.circuits.circuits.spice import genera_spice
         circuito, biblioteca = self._circuito_y_biblioteca(project, circuit_name)
         if any(c.type.upper() == "X" for c in circuito.components):
             # SPICE no conoce las hojas del editor: se exporta el circuito aplanado
             # (antes el bloque salía como un comentario y su contenido se perdía)
-            from academic_core.domain.engineering.circuits.bloques import aplanar
+            from academic_core.domain.circuits.circuits.bloques import aplanar
             circuito = aplanar(circuito, biblioteca)
         return genera_spice(circuito)
 
@@ -935,7 +935,7 @@ class EngineeringService:
         (el título del netlist o el que se pida, desambiguado con ``(2)``, ``(3)``…
         si ya existe) y el informe de lo que la importación no pudo traer.
         """
-        from academic_core.domain.engineering.circuits.spice import parse_spice
+        from academic_core.domain.circuits.circuits.spice import parse_spice
         circuito, informe = parse_spice(texto, nombre or "importado")
         existentes = set(self.repo.circuits_of(project))
         base = (circuito.name or "importado").strip() or "importado"
@@ -960,7 +960,7 @@ class EngineeringService:
         `opamps`: «O1: en=10e-9, in=1e-12, fc=100; O2: …» para sus op-amps `O`.
         """
         from academic_core.application.ci9_lab import CalculoView, vista_de_ruido
-        from academic_core.domain.engineering.circuits.ruido_circuito import analiza_ruido
+        from academic_core.domain.circuits.circuits.ruido_circuito import analiza_ruido
         try:
             circuito, _biblioteca = self._circuito_y_biblioteca(project, circuit_name)
             especificacion = {}
@@ -990,8 +990,8 @@ class EngineeringService:
         `OracleView` de ngspice (``unavailable`` si no está instalado, sin fallar).
         """
         from academic_core.application import oracle
-        from academic_core.domain.engineering.circuits.solver import resolver_dc
-        from academic_core.domain.engineering.mna.errors import UnsupportedElementError
+        from academic_core.domain.circuits.circuits.solver import resolver_dc
+        from academic_core.domain.circuits.mna.errors import UnsupportedElementError
         circuito, _biblioteca = self._circuito_y_biblioteca(project, circuit_name)
         try:
             informe = resolver_dc(circuito)
@@ -1021,7 +1021,7 @@ class EngineeringService:
 
     def list_versions(self, project: str, circuit_name: str) -> list[dict]:
         """``[{version, label, timestamp, componentes, hojas}]``, newest first."""
-        from academic_core.domain.engineering.circuits.bloques import (
+        from academic_core.domain.circuits.circuits.bloques import (
             biblioteca_de_json,
         )
         out: list[dict] = []
@@ -1046,7 +1046,7 @@ class EngineeringService:
 
     def compare_version(self, project: str, circuit_name: str, version: int) -> tuple[str, ...]:
         """Differences between a stored version and the current circuit, in plain words."""
-        from academic_core.domain.engineering.circuits.bloques import compara_circuitos
+        from academic_core.domain.circuits.circuits.bloques import compara_circuitos
         row = self.repo.get_version(project, circuit_name, version)
         if row is None:
             raise ValueError(f"unknown version: {version}")
@@ -1058,7 +1058,7 @@ class EngineeringService:
 
     def compare_versions(self, project: str, circuit_name: str, a: int, b: int) -> tuple[str, ...]:
         """Differences between two stored versions (from ``a`` to ``b``), in plain words."""
-        from academic_core.domain.engineering.circuits.bloques import compara_circuitos
+        from academic_core.domain.circuits.circuits.bloques import compara_circuitos
         ra = self.repo.get_version(project, circuit_name, a)
         rb = self.repo.get_version(project, circuit_name, b)
         if ra is None:
@@ -1071,12 +1071,12 @@ class EngineeringService:
     # -- biblioteca de bloques compartida (§7.7) -----------------------------------
     def load_biblioteca(self, project: str) -> dict:
         """La biblioteca de hojas compartida del proyecto (``{}`` si aún no tiene)."""
-        from academic_core.domain.engineering.circuits.bloques import biblioteca_de_json
+        from academic_core.domain.circuits.circuits.bloques import biblioteca_de_json
         return biblioteca_de_json(self.repo.load_project_bloques(project))
 
     def save_biblioteca(self, project: str, biblioteca: dict) -> None:
         """Guarda la biblioteca compartida del proyecto."""
-        from academic_core.domain.engineering.circuits.bloques import biblioteca_a_json
+        from academic_core.domain.circuits.circuits.bloques import biblioteca_a_json
         self.repo.save_project_bloques(project, biblioteca_a_json(biblioteca))
 
     def _biblioteca_efectiva(self, project: str, circuit_name: str) -> dict:
@@ -1104,7 +1104,7 @@ class EngineeringService:
         Las hojas que el circuito ya tiene **no** se tocan (una copia local puede
         estar a medias a propósito).
         """
-        from academic_core.domain.engineering.circuits.bloques import biblioteca_a_json
+        from academic_core.domain.circuits.circuits.bloques import biblioteca_a_json
         del_circuito = self.load_bloques(project, circuit_name)
         comun = self.load_biblioteca(project)
         nuevas = [n for n in comun if n not in del_circuito]
@@ -1126,7 +1126,7 @@ class EngineeringService:
         instancias (del circuito de arriba y de dentro de otras hojas) y
         ``donde`` las nombra en lenguaje llano.
         """
-        from academic_core.domain.engineering.circuits.bloques import (
+        from academic_core.domain.circuits.circuits.bloques import (
             catalogo, usan_hoja,
         )
         libro = self.load_bloques(project, circuit_name)
@@ -1150,7 +1150,7 @@ class EngineeringService:
         del circuito y los de dentro de otras hojas—, así que nada queda
         apuntando al nombre viejo.
         """
-        from academic_core.domain.engineering.circuits.bloques import (
+        from academic_core.domain.circuits.circuits.bloques import (
             biblioteca_a_json, renombra_hoja, renombra_hoja_en_circuito,
         )
         libro = renombra_hoja(self.load_bloques(project, circuit_name), viejo, nuevo)
@@ -1167,7 +1167,7 @@ class EngineeringService:
         Se niega (y lo explica) si la hoja está en uso por el circuito o por
         otra hoja: borrarla dejaría una instancia apuntando al vacío.
         """
-        from academic_core.domain.engineering.circuits.bloques import (
+        from academic_core.domain.circuits.circuits.bloques import (
             biblioteca_a_json, borra_hoja,
         )
         libro = self.load_bloques(project, circuit_name)
@@ -1187,18 +1187,18 @@ class EngineeringService:
 
     def bom(self, project: str, circuit_name: str, aplanar: bool = True) -> list:
         """La lista de materiales del circuito (aplanada por defecto: piezas reales)."""
-        from academic_core.domain.engineering.circuits.salidas import bom
+        from academic_core.domain.circuits.circuits.salidas import bom
         circuito, biblioteca = self._circuito_y_biblioteca(project, circuit_name)
         return bom(circuito, biblioteca, aplanar_jerarquia=aplanar)
 
     def bom_csv(self, project: str, circuit_name: str, aplanar: bool = True) -> str:
-        from academic_core.domain.engineering.circuits.salidas import bom, bom_csv
+        from academic_core.domain.circuits.circuits.salidas import bom, bom_csv
         circuito, biblioteca = self._circuito_y_biblioteca(project, circuit_name)
         return bom_csv(bom(circuito, biblioteca, aplanar_jerarquia=aplanar))
 
     def netlist_jerarquico(self, project: str, circuit_name: str) -> str:
         """El netlist de arriba más un `.subckt` por cada hoja que alcanza."""
-        from academic_core.domain.engineering.circuits.salidas import netlist_jerarquico
+        from academic_core.domain.circuits.circuits.salidas import netlist_jerarquico
         circuito, biblioteca = self._circuito_y_biblioteca(project, circuit_name)
         return netlist_jerarquico(circuito, biblioteca)
 
@@ -1206,7 +1206,7 @@ class EngineeringService:
                          *, titulo: str = "", enunciado: str = "", hipotesis: str = "",
                          notas: str = "") -> str:
         """El informe de práctica (§7.9) como Markdown, HTML o LaTeX."""
-        from academic_core.domain.engineering.circuits.salidas import (
+        from academic_core.domain.circuits.circuits.salidas import (
             informe_practica, render_informe,
         )
         circuito, biblioteca = self._circuito_y_biblioteca(project, circuit_name)
@@ -1287,7 +1287,7 @@ class EngineeringService:
         El modelo del diodo es el **VGAMMA** con el ``Vγ`` indicado ✓ (una
         simplificacion declarada ✓: el diodo idealizado, no el de Shockley ✓).
         """
-        from academic_core.domain.engineering.circuits.tramos import (
+        from academic_core.domain.circuits.circuits.tramos import (
             ModeloDiodo,
             caracteristica_i_v,
         )
@@ -1320,10 +1320,10 @@ class EngineeringService:
         punto de trabajo con Newton ✓ y linealiza cada dispositivo ✓) y aqui
         solo se aplana para la vista ✓.
         """
-        from academic_core.domain.engineering.ac.small_signal import (
+        from academic_core.domain.circuits.ac.small_signal import (
             solve_small_signal_ac,
         )
-        from academic_core.domain.engineering.ac.solution import ACStatus
+        from academic_core.domain.circuits.ac.solution import ACStatus
         circuito, _biblioteca = self._circuito_y_biblioteca(project, circuit_name)
         try:
             resultado = solve_small_signal_ac(circuito, frecuencia)
@@ -1363,13 +1363,13 @@ class EngineeringService:
         analitica **paso a paso** ✓ y la verificacion por el motor de
         transitorios ✓ (el segundo camino ✓).
         """
-        from academic_core.domain.engineering.circuits.contrato import (
+        from academic_core.domain.circuits.circuits.contrato import (
             EntradaInvalida,
         )
-        from academic_core.domain.engineering.circuits.control_carga import (
+        from academic_core.domain.circuits.circuits.control_carga import (
             solve_conmutacion,
         )
-        from academic_core.domain.engineering.units import parse_quantity
+        from academic_core.domain.circuits.units import parse_quantity
         try:
             valores = [parse_quantity(v).to_base()
                        for v in (i_f, i_r, tau_f, r, c_j)]
@@ -1401,13 +1401,13 @@ class EngineeringService:
         Los gaps y las afinidades van en eV (sin unidad, como los pide el
         libro) y los niveles de Fermi ``delta1``/``delta2`` tambien.
         """
-        from academic_core.domain.engineering.circuits.contrato import (
+        from academic_core.domain.circuits.circuits.contrato import (
             EntradaInvalida,
         )
-        from academic_core.domain.engineering.circuits.optoelectronica import (
+        from academic_core.domain.circuits.circuits.optoelectronica import (
             heterounion,
         )
-        from academic_core.domain.engineering.units import parse_quantity
+        from academic_core.domain.circuits.units import parse_quantity
         try:
             valores = [parse_quantity(v).to_base()
                        for v in (eg1, chi1, eg2, chi2, delta1, delta2)]
@@ -1426,13 +1426,13 @@ class EngineeringService:
     def led(self, eg_ev: str, tau_r: str, tau_nr: str, extraccion: str,
             i_f: str, v_f: str, vs: str) -> LedView:
         """El LED: el color, las eficiencias, la potencia y la resistencia."""
-        from academic_core.domain.engineering.circuits.contrato import (
+        from academic_core.domain.circuits.circuits.contrato import (
             EntradaInvalida,
         )
-        from academic_core.domain.engineering.circuits.optoelectronica import (
+        from academic_core.domain.circuits.circuits.optoelectronica import (
             solve_led,
         )
-        from academic_core.domain.engineering.units import parse_quantity
+        from academic_core.domain.circuits.units import parse_quantity
         try:
             eg = parse_quantity(eg_ev).to_base()
             tau_r_val = parse_quantity(tau_r).to_base()
@@ -1459,17 +1459,17 @@ class EngineeringService:
                      n: str = "1", t: str = "300 K", r_carga: str = "1 kohm",
                      b: str = "1 MHz") -> FotodetectorView:
         """La responsividad, ISC/VOC, el ruido y el NEP (§9.7)."""
-        from academic_core.domain.engineering.circuits.contrato import (
+        from academic_core.domain.circuits.circuits.contrato import (
             EntradaInvalida,
         )
-        from academic_core.domain.engineering.circuits.optoelectronica import (
+        from academic_core.domain.circuits.circuits.optoelectronica import (
             fotodiodo,
             nep as nep_del_dominio,
             ruido_shot,
             ruido_termico,
             voltaje_termico,
         )
-        from academic_core.domain.engineering.units import parse_quantity
+        from academic_core.domain.circuits.units import parse_quantity
         try:
             eta_val = parse_quantity(eta).to_base()
             lam_val = parse_quantity(lam).to_base() * Decimal(1_000_000)
@@ -1505,14 +1505,14 @@ class EngineeringService:
         registro de unidades no tiene superficie ni densidad de potencia ✓
         (se declara ✓, no se inventa una unidad ✗).
         """
-        from academic_core.domain.engineering.circuits.contrato import (
+        from academic_core.domain.circuits.circuits.contrato import (
             EntradaInvalida,
         )
-        from academic_core.domain.engineering.circuits.optoelectronica import (
+        from academic_core.domain.circuits.circuits.optoelectronica import (
             celula_solar as celula_del_dominio,
             voltaje_termico,
         )
-        from academic_core.domain.engineering.units import parse_quantity
+        from academic_core.domain.circuits.units import parse_quantity
         try:
             i_l_val = parse_quantity(i_l).to_base()
             i_s_val = parse_quantity(i_s).to_base()
@@ -1541,13 +1541,13 @@ class EngineeringService:
         `a` y `beta` van sin unidad; `ri`/`ro` en ohmios y `bw` en hercios
         (vacios = no se calculan).
         """
-        from academic_core.domain.engineering.circuits.contrato import (
+        from academic_core.domain.circuits.circuits.contrato import (
             EntradaInvalida,
         )
-        from academic_core.domain.engineering.circuits.realimentacion import (
+        from academic_core.domain.circuits.circuits.realimentacion import (
             solve_realimentacion,
         )
-        from academic_core.domain.engineering.units import parse_quantity
+        from academic_core.domain.circuits.units import parse_quantity
 
         def _opcional(texto):
             texto = (texto or "").strip()
@@ -1582,13 +1582,13 @@ class EngineeringService:
         """
         import re
 
-        from academic_core.domain.engineering.circuits.contrato import (
+        from academic_core.domain.circuits.circuits.contrato import (
             EntradaInvalida,
         )
-        from academic_core.domain.engineering.circuits.estabilidad import (
+        from academic_core.domain.circuits.circuits.estabilidad import (
             solve_estabilidad,
         )
-        from academic_core.domain.engineering.units import parse_quantity
+        from academic_core.domain.circuits.units import parse_quantity
 
         def _lista(texto):
             texto = (texto or "").strip()
@@ -1638,7 +1638,7 @@ class EngineeringService:
         angulos y las ganancias adimensionales van como numeros. Los campos
         opcionales vacios dejan que el dominio disene (`cc`, `cf`, `fz`).
         """
-        from academic_core.domain.engineering.circuits.compensacion import (
+        from academic_core.domain.circuits.circuits.compensacion import (
             disena_adelanto,
             disena_carga_capacitiva,
             disena_cero_realimentacion,
@@ -1646,10 +1646,10 @@ class EngineeringService:
             disena_polo_dominante,
             disena_retardo,
         )
-        from academic_core.domain.engineering.circuits.contrato import (
+        from academic_core.domain.circuits.circuits.contrato import (
             EntradaInvalida,
         )
-        from academic_core.domain.engineering.units import parse_quantity
+        from academic_core.domain.circuits.units import parse_quantity
 
         def _q(texto, defecto=None):
             texto = (texto or "").strip()
@@ -1757,13 +1757,13 @@ class EngineeringService:
         Las magnitudes admiten unidad (`1 kHz`, `10 nF`); las atenuaciones se
         escriben como numeros o con `dB`.
         """
-        from academic_core.domain.engineering.circuits.filtros import (
+        from academic_core.domain.circuits.circuits.filtros import (
             RESPUESTAS, disena_filtro,
         )
-        from academic_core.domain.engineering.circuits.contrato import (
+        from academic_core.domain.circuits.circuits.contrato import (
             EntradaInvalida,
         )
-        from academic_core.domain.engineering.units import parse_quantity
+        from academic_core.domain.circuits.units import parse_quantity
 
         def _q(texto, defecto=None):
             texto = (texto or "").strip()
@@ -1871,15 +1871,15 @@ class EngineeringService:
         numeros. Los campos opcionales vacios dejan que el dominio aplique
         su defecto o declare la condicion sin comprobarla.
         """
-        from academic_core.domain.engineering.circuits.contrato import (
+        from academic_core.domain.circuits.circuits.contrato import (
             EntradaInvalida,
         )
-        from academic_core.domain.engineering.circuits.osciladores import (
+        from academic_core.domain.circuits.circuits.osciladores import (
             disena_555_astable, disena_555_monostable, disena_colpitts,
             disena_cristal, disena_cuadratura, disena_desfase_rc,
             disena_hartley, disena_schmitt, disena_triangular, disena_wien,
         )
-        from academic_core.domain.engineering.units import parse_quantity
+        from academic_core.domain.circuits.units import parse_quantity
 
         def _q(texto, defecto=None):
             texto = (texto or "").strip()
@@ -2004,7 +2004,7 @@ class EngineeringService:
     def verifica_oscilador(self, tipo: str,
                            **campos: str) -> VerificacionOsciladorView:
         """Verifica un oscilador por transitorio, FFT y Monte Carlo (10.10)."""
-        from academic_core.domain.engineering.circuits.osciladores_verificacion import (
+        from academic_core.domain.circuits.circuits.osciladores_verificacion import (
             verifica_oscilador as _verifica,
         )
         try:
@@ -2077,13 +2077,13 @@ class EngineeringService:
         (se pasan a micrometros); `alpha_i` en cm⁻¹, `a` en cm², `n_tr` en
         cm⁻³ y `tau` en segundos, todos como numeros (declarado).
         """
-        from academic_core.domain.engineering.circuits.contrato import (
+        from academic_core.domain.circuits.circuits.contrato import (
             EntradaInvalida,
         )
-        from academic_core.domain.engineering.circuits.optoelectronica import (
+        from academic_core.domain.circuits.circuits.optoelectronica import (
             solve_laser,
         )
-        from academic_core.domain.engineering.units import parse_quantity
+        from academic_core.domain.circuits.units import parse_quantity
         try:
             um = Decimal(1_000_000)
             n_val = parse_quantity(n).to_base()
@@ -2125,13 +2125,13 @@ class EngineeringService:
         la carga de base de cada fase ✓ y la verificacion por el motor de
         transitorios ✓ (el segundo camino ✓).
         """
-        from academic_core.domain.engineering.circuits.contrato import (
+        from academic_core.domain.circuits.circuits.contrato import (
             EntradaInvalida,
         )
-        from academic_core.domain.engineering.circuits.control_carga import (
+        from academic_core.domain.circuits.circuits.control_carga import (
             solve_conmutacion_bjt,
         )
-        from academic_core.domain.engineering.units import parse_quantity
+        from academic_core.domain.circuits.units import parse_quantity
         try:
             valores = [parse_quantity(v).to_base()
                        for v in (v_i, v_be_on, r_b, c_be, i_b1, i_b2, i_cs,
@@ -2168,11 +2168,11 @@ class EngineeringService:
         de la familia van separados por comas («10 uA, 20 uA»). El límite de
         potencia vacío quiere decir sin límite.
         """
-        from academic_core.domain.engineering.circuits import trazador as T
-        from academic_core.domain.engineering.circuits.contrato import (
+        from academic_core.domain.circuits.circuits import trazador as T
+        from academic_core.domain.circuits.circuits.contrato import (
             EntradaInvalida,
         )
-        from academic_core.domain.engineering.units import parse_quantity
+        from academic_core.domain.circuits.units import parse_quantity
 
         def q(clave):
             return parse_quantity(str(campos[clave])).to_base()
@@ -2221,14 +2221,14 @@ class EngineeringService:
                      puerta2: tuple, f_inicio: str, puntos_por_decada: int,
                      n_puntos: int, z0: str = "50 ohm") -> ParametrosSView:
         """S(f) entre dos puertas del circuito guardado, con su segundo camino."""
-        from academic_core.domain.engineering.ac.bode import log_frequencies
-        from academic_core.domain.engineering.circuits.contrato import (
+        from academic_core.domain.circuits.ac.bode import log_frequencies
+        from academic_core.domain.circuits.circuits.contrato import (
             EntradaInvalida,
         )
-        from academic_core.domain.engineering.circuits.parametros_s import (
+        from academic_core.domain.circuits.circuits.parametros_s import (
             parametros_s,
         )
-        from academic_core.domain.engineering.units import parse_quantity
+        from academic_core.domain.circuits.units import parse_quantity
         try:
             circuito, _biblioteca = self._circuito_y_biblioteca(project, circuit_name)
             frecuencias = [f.to_base() if hasattr(f, "to_base") else f
@@ -2256,12 +2256,12 @@ class EngineeringService:
         modelo incremental de cada dispositivo ✓) y aqui se lee la ganancia
         ``V_salida / V_entrada`` ✓ con su modulo en dB ✓ y su fase ✓.
         """
-        from academic_core.domain.engineering.ac.small_signal import (
+        from academic_core.domain.circuits.ac.small_signal import (
             solve_small_signal_ac,
         )
-        from academic_core.domain.engineering.ac.solution import ACStatus
-        from academic_core.domain.engineering.math.logarithm import decimal_log10
-        from academic_core.domain.engineering.math.trig import make_context
+        from academic_core.domain.circuits.ac.solution import ACStatus
+        from academic_core.domain.circuits.math.logarithm import decimal_log10
+        from academic_core.domain.circuits.math.trig import make_context
         circuito, _biblioteca = self._circuito_y_biblioteca(project, circuit_name)
         try:
             resultado = solve_small_signal_ac(circuito, frecuencia)
@@ -2311,7 +2311,7 @@ class EngineeringService:
         El modelo por defecto es el **VGAMMA** con el ``Vγ`` indicado ✓ (una
         simplificacion declarada ✓): el ideal daria infinitas soluciones ✓.
         """
-        from academic_core.domain.engineering.circuits.tramos import (
+        from academic_core.domain.circuits.circuits.tramos import (
             ModeloDiodo,
             panel_hipotesis,
         )
@@ -2335,7 +2335,7 @@ class EngineeringService:
     def prueba_hipotesis(self, project: str, circuit_name: str, estado: dict,
                          v_gamma: str = "0.7") -> HipotesisView:
         """Prueba una hipotesis **concreta** (el boton "probar el otro estado") ✓."""
-        from academic_core.domain.engineering.circuits.tramos import (
+        from academic_core.domain.circuits.circuits.tramos import (
             ModeloDiodo,
             prueba_estado,
         )
@@ -2362,7 +2362,7 @@ class EngineeringService:
         El dominio encadena el puente circuito -> H(s) con las esquinas y la
         magnitud asintotica ya certificadas ✓; aqui solo se aplana ✓.
         """
-        from academic_core.domain.engineering.circuits.asintotas import (
+        from academic_core.domain.circuits.circuits.asintotas import (
             asintotas_de_circuito,
         )
         try:
@@ -2383,7 +2383,7 @@ class EngineeringService:
         **cofactores**, y da ``T = (Σ P_k·Δ_k)/Δ`` ✓; aqui solo se aplana para
         la vista ✓.
         """
-        from academic_core.domain.engineering.circuits.diagrama_bloques import (
+        from academic_core.domain.circuits.circuits.diagrama_bloques import (
             construye_bloques,
             mason_terminos,
         )
@@ -2406,7 +2406,7 @@ class EngineeringService:
         circuit = self.repo.load_circuit(project, circuit_name)
         if circuit is None:
             raise ValueError(f"unknown circuit: {circuit_name}")
-        from academic_core.domain.engineering.structural import StructuralCircuitAnalyzer
+        from academic_core.domain.circuits.structural import StructuralCircuitAnalyzer
         analyzer = StructuralCircuitAnalyzer()
         return analyzer.analyze(circuit, target_terminals=target_terminals, at=at)
 
@@ -2416,7 +2416,7 @@ class EngineeringService:
         target_terminals: tuple[str, str] | None = None,
         at: str | None = None,
     ):
-        from academic_core.domain.engineering.structural import StructuralCircuitAnalyzer
+        from academic_core.domain.circuits.structural import StructuralCircuitAnalyzer
         analyzer = StructuralCircuitAnalyzer()
         return analyzer.analyze(circuit, target_terminals=target_terminals, at=at)
 
@@ -2436,3 +2436,7 @@ class EngineeringService:
         plan = self.analyze_circuit(circuit, target_terminals=target_terminals, at=at)
         candidates = ElectronicsConceptRecognizer().recognize(plan)
         return plan, candidates
+
+
+# Alias de compatibilidad durante una versión (CI-R, D2).
+EngineeringService = CircuitsService

@@ -13,11 +13,11 @@ from dataclasses import dataclass, field
 from decimal import Decimal
 from fractions import Fraction
 
-from academic_core.domain.engineering.circuit import Circuit, Component
-from academic_core.domain.engineering.circuits.contrato import (
+from academic_core.domain.circuits.circuit import Circuit, Component
+from academic_core.domain.circuits.circuits.contrato import (
     EntradaInvalida,
 )
-from academic_core.domain.engineering.units import Quantity, parse_unit
+from academic_core.domain.circuits.units import Quantity, parse_unit
 
 MODOS = (
     "continua", "media_banda", "transitorio", "pequena_senal", "thevenin",
@@ -138,8 +138,8 @@ def _dc_resumen(circuito: Circuit):
     if not circuito.components:
         return None
     try:
-        from academic_core.domain.engineering.mna.result import SolveStatus
-        from academic_core.domain.engineering.mna.solver import solve_linear_dc
+        from academic_core.domain.circuits.mna.result import SolveStatus
+        from academic_core.domain.circuits.mna.solver import solve_linear_dc
         r = solve_linear_dc(circuito)
     except Exception:  # noqa: BLE001 - cualquier rechazo del motor = sin capa
         return None
@@ -311,8 +311,8 @@ def _nudos_flotantes(comps: list[Component]) -> list[Component]:
 def a_continua(circuito: Circuit, _col: "_Colector | None" = None
                ) -> Transformacion:
     """Régimen permanente DC con la sustitución explicada."""
-    from academic_core.domain.engineering.mna.analysis import dc_equivalent
-    from academic_core.domain.engineering.mna.errors import InvalidCircuitError
+    from academic_core.domain.circuits.mna.analysis import dc_equivalent
+    from academic_core.domain.circuits.mna.errors import InvalidCircuitError
     numeros = [int("".join(ch for ch in c.ref if ch.isdigit()) or 0)
                for c in circuito.components if c.type.upper() == "V"]
     base_num = max(numeros + [9000])
@@ -467,7 +467,7 @@ def _a_fuentes(circuito: Circuit, condiciones: dict, modo: str,
         t = c.type.upper()
         if t not in ("C", "L"):
             continue
-        from academic_core.domain.engineering.circuits.contrato import (
+        from academic_core.domain.circuits.circuits.contrato import (
             magnitud,
         )
         txt = condiciones[c.ref]
@@ -563,11 +563,11 @@ def a_pequena_senal(circuito: Circuit, f: str = "1 kHz",
     intactas (su frecuencia la pone el análisis). Sin no linealidad ni
     fuente DC que quitar, no hay nada que transformar.
     """
-    from academic_core.domain.engineering.ac.small_signal import (
+    from academic_core.domain.circuits.ac.small_signal import (
         solve_small_signal_ac,
     )
-    from academic_core.domain.engineering.ac.solution import ACStatus
-    from academic_core.domain.engineering.mna.nonlinear import (
+    from academic_core.domain.circuits.ac.solution import ACStatus
+    from academic_core.domain.circuits.mna.nonlinear import (
         NonlinearStatus, solve_nonlinear_dc,
     )
     hay_nl = any(c.type.upper() in ("D", "Q", "M", "J")
@@ -744,12 +744,12 @@ def _ps_por_ac(original: Circuit, incremental: Circuit, f: str,
     valores DC SON las magnitudes de fasor, así que se ponen ahí. Se
     compara módulo (5 %) y fase (0.05 rad con distancia circular).
     """
-    from academic_core.domain.engineering.ac.solution import ACStatus
-    from academic_core.domain.engineering.ac.solver import solve_ac
-    from academic_core.domain.engineering.circuits.contrato import (
+    from academic_core.domain.circuits.ac.solution import ACStatus
+    from academic_core.domain.circuits.ac.solver import solve_ac
+    from academic_core.domain.circuits.circuits.contrato import (
         con_precision,
     )
-    from academic_core.domain.engineering.math.trig import (
+    from academic_core.domain.circuits.math.trig import (
         decimal_atan2, decimal_pi,
     )
 
@@ -841,11 +841,11 @@ def a_thevenin(circuito: Circuit, polo_a: str, polo_b: str,
                _col: "_Colector | None" = None
                ) -> Transformacion:
     """Toda la red lineal como su equivalente en el puerto dado."""
-    from academic_core.domain.engineering.thevenin.analysis import (
+    from academic_core.domain.circuits.thevenin.analysis import (
         analyze_thevenin,
     )
-    from academic_core.domain.engineering.thevenin.port import TheveninPort
-    from academic_core.domain.engineering.thevenin.verification import (
+    from academic_core.domain.circuits.thevenin.port import TheveninPort
+    from academic_core.domain.circuits.thevenin.verification import (
         verify_equivalent_with_loads,
     )
     try:
@@ -901,7 +901,7 @@ def a_thevenin(circuito: Circuit, polo_a: str, polo_b: str,
 def a_fasores(circuito: Circuit, f: str,
               _col: "_Colector | None" = None) -> Transformacion:
     """El esquema en régimen sinusoidal: topología intacta, convenio fijo."""
-    from academic_core.domain.engineering.circuits.contrato import magnitud
+    from academic_core.domain.circuits.circuits.contrato import magnitud
     q = magnitud(f, "Hz", "f")
     if q.to_base() <= 0:
         raise EntradaInvalida("f positiva")
@@ -928,7 +928,7 @@ def _inicial_en_s(circuito: Circuit, condiciones: dict | None) -> dict:
     Acepta lo que se escribe: un número (`Fraction`/`int`), un `Quantity` o un
     texto con unidad (`«3 V»`, `«2 mA»`), como hacen los modos de dibujo.
     """
-    from academic_core.domain.engineering.circuits.contrato import magnitud
+    from academic_core.domain.circuits.circuits.contrato import magnitud
 
     unidades = {c.ref.upper(): ("V" if c.type.upper() == "C" else "A")
                 for c in circuito.components if c.type.upper() in ("C", "L")}
@@ -971,10 +971,10 @@ def a_laplace(circuito: Circuit, s, condiciones: dict | None = None,
     grafo de valores simbólicos de §6.4, y aquí se **declara** en vez de
     dibujar algo que no es.
     """
-    from academic_core.domain.engineering.circuits.laplace_circuito import (
+    from academic_core.domain.circuits.circuits.laplace_circuito import (
         TIPOS, circuito_en_s,
     )
-    from academic_core.domain.engineering.circuits.solver import resolver_dc
+    from academic_core.domain.circuits.circuits.solver import resolver_dc
 
     fuera = sorted({c.type.upper() for c in circuito.components
                     if c.type.upper() not in TIPOS})
@@ -1032,7 +1032,7 @@ def a_laplace_simbolico(circuito: Circuit, condiciones: dict | None = None,
     entra (fuera de R/L/C/V/I) o no cuadra se **declara**; nunca se dibuja un
     número que no es.
     """
-    from academic_core.domain.engineering.circuits import grafo_simbolico as G
+    from academic_core.domain.circuits.circuits import grafo_simbolico as G
 
     iniciales = _inicial_en_s(circuito, condiciones)
     grafo, motivo = G.construye_laplace(circuito, iniciales, escalon)
@@ -1088,8 +1088,8 @@ def a_dos_puertos(circuito: Circuit, a1: str, b1: str, a2: str, b2: str,
                   _col: "_Colector | None" = None
                   ) -> Transformacion:
     """Puertos validados y matriz Z/Y/H/ABCD por el motor."""
-    from academic_core.domain.engineering.ac.impedance import PortDefinition
-    from academic_core.domain.engineering.ac import twoport as T
+    from academic_core.domain.circuits.ac.impedance import PortDefinition
+    from academic_core.domain.circuits.ac import twoport as T
     fn = {"z": T.z_parameters, "y": T.y_parameters, "h": T.h_parameters,
           "g": T.g_parameters, "abcd": T.abcd_parameters}.get(
               parametros.strip().lower())
@@ -1244,7 +1244,7 @@ def grafo(circuito: Circuit, modo: str, **kw):
     dibujo no recalcula física, solo le da forma de grafo (nodos con sus
     fusiones, procedencia de cada elemento, equivalencias y pasos).
     """
-    from academic_core.domain.engineering.circuits.grafo_transformado import (
+    from academic_core.domain.circuits.circuits.grafo_transformado import (
         construye,
     )
     return construye(circuito, modo, **kw)

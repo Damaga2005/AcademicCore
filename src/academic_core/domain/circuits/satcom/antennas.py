@@ -13,15 +13,15 @@ from __future__ import annotations
 from dataclasses import dataclass
 from decimal import Decimal
 
-from academic_core.domain.engineering.comms.metrics import (
+from academic_core.domain.circuits.comms.metrics import (
     APPROXIMATION,
     EXACT,
     MetricResult,
     to_db10,
 )
-from academic_core.domain.engineering.control.errors import ControlError, ControlStatus
-from academic_core.domain.engineering.math import decimal_pi, make_context
-from academic_core.domain.engineering.satcom.constants import check_magnitude
+from academic_core.domain.circuits.control.errors import ControlError, ControlStatus
+from academic_core.domain.circuits.math import decimal_pi, make_context
+from academic_core.domain.circuits.satcom.constants import check_magnitude
 
 DBD_TO_DBI_OFFSET = Decimal("2.15")
 MAX_ANTENNAS_PER_LEG = 2

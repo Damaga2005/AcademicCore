@@ -26,7 +26,7 @@ Domain covered: DC linear networks built from R (resistor), V (ideal
 independent voltage source), I (ideal independent current source),
 linear dependent sources E (VCVS), G (VCCS), H (CCVS), F (CCCS) and
 ideal op-amps O (nullor: V+ = V-, zero input current) of
-`academic_core.domain.engineering.circuit.Circuit`, with a
+`academic_core.domain.circuits.circuit.Circuit`, with a
 single GND/reference net named "0" or "GND" (case-insensitive), of
 arbitrary topology and arbitrary node/branch count. Reactive elements
 (C, L) and higher semiconductors (Q) are NOT_SUPPORTED and
@@ -38,12 +38,12 @@ the linear solver reports it UNSUPPORTED and refers to
 
 from __future__ import annotations
 
-from academic_core.domain.engineering.mna.dependent import (
+from academic_core.domain.circuits.mna.dependent import (
     DEPENDENT_TYPES,
     DependentGraph,
     describe_dependents,
 )
-from academic_core.domain.engineering.mna.diode import (
+from academic_core.domain.circuits.mna.diode import (
     DIODE_KINDS,
     DiodeParams,
     DiodeVariantParams,
@@ -61,7 +61,7 @@ from academic_core.domain.engineering.mna.diode import (
     variant_conductance,
     variant_current,
 )
-from academic_core.domain.engineering.mna.mosfet import (
+from academic_core.domain.circuits.mna.mosfet import (
     MOSParams,
     extract_mosfet_params,
     mos_companion,
@@ -70,7 +70,7 @@ from academic_core.domain.engineering.mna.mosfet import (
     mos_region,
     mos_terminal_currents,
 )
-from academic_core.domain.engineering.mna.jfet import (
+from academic_core.domain.circuits.mna.jfet import (
     JFETParams,
     extract_jfet_params,
     jfet_companion,
@@ -79,7 +79,7 @@ from academic_core.domain.engineering.mna.jfet import (
     jfet_region,
     jfet_terminal_currents,
 )
-from academic_core.domain.engineering.mna.bjt import (
+from academic_core.domain.circuits.mna.bjt import (
     BJTParams,
     bjt_companion,
     bjt_conductances,
@@ -88,19 +88,19 @@ from academic_core.domain.engineering.mna.bjt import (
     bjt_terminal_currents,
     extract_bjt_params,
 )
-from academic_core.domain.engineering.mna.nonlinear import (
+from academic_core.domain.circuits.mna.nonlinear import (
     NonlinearResult,
     NonlinearStatus,
     solve_nonlinear_dc,
 )
-from academic_core.domain.engineering.mna.transient import (
+from academic_core.domain.circuits.mna.transient import (
     MAX_TRANSIENT_STEPS,
     TransientConfig,
     TransientResult,
     TransientStatus,
     solve_transient,
 )
-from academic_core.domain.engineering.mna.errors import (
+from academic_core.domain.circuits.mna.errors import (
     CircularControlError,
     DimensionalityError,
     FloatingCircuitError,
@@ -111,8 +111,8 @@ from academic_core.domain.engineering.mna.errors import (
     SingularSystemError,
     UnsupportedElementError,
 )
-from academic_core.domain.engineering.mna.problem import MNAProblem, build_mna_problem
-from academic_core.domain.engineering.mna.result import (
+from academic_core.domain.circuits.mna.problem import MNAProblem, build_mna_problem
+from academic_core.domain.circuits.mna.result import (
     AnalysisResult,
     BranchCurrent,
     ConservationChecks,
@@ -120,7 +120,7 @@ from academic_core.domain.engineering.mna.result import (
     NodeVoltage,
     SolveStatus,
 )
-from academic_core.domain.engineering.mna.solver import (
+from academic_core.domain.circuits.mna.solver import (
     SOLVER_VERSION,
     fundamental_cycle_chords,
     solve_linear_dc,

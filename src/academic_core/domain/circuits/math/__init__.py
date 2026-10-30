@@ -21,19 +21,19 @@ Security: pure math only — no eval/exec/compile/dynamic imports,
 no child processes or shell, no filesystem/network access, no pickle/marshal.
 """
 
-from academic_core.domain.engineering.math.decimal_complex import (
+from academic_core.domain.circuits.math.decimal_complex import (
     DecimalComplex,
     complex_from_polar,
     decimal_modulus_of_fractions,
     decimal_pi_value,
 )
-from academic_core.domain.engineering.math.logarithm import (
+from academic_core.domain.circuits.math.logarithm import (
     decimal_ln10,
     decimal_log10,
     decimal_nth_root,
 )
-from academic_core.domain.engineering.math.rational import RationalComplex
-from academic_core.domain.engineering.math.trig import (
+from academic_core.domain.circuits.math.rational import RationalComplex
+from academic_core.domain.circuits.math.trig import (
     WORKING_PRECISION,
     decimal_atan2,
     decimal_cos,

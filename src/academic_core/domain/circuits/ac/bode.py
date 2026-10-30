@@ -36,12 +36,12 @@ from dataclasses import dataclass
 from decimal import Decimal, ROUND_HALF_EVEN
 from enum import Enum
 
-from academic_core.domain.engineering.ac.phasors import (
+from academic_core.domain.circuits.ac.phasors import (
     magnitude as phasor_magnitude,
 )
-from academic_core.domain.engineering.ac.phasors import phase as phasor_phase
-from academic_core.domain.engineering.math.decimal_complex import DecimalComplex
-from academic_core.domain.engineering.math.logarithm import (
+from academic_core.domain.circuits.ac.phasors import phase as phasor_phase
+from academic_core.domain.circuits.math.decimal_complex import DecimalComplex
+from academic_core.domain.circuits.math.logarithm import (
     decimal_log10,
     decimal_nth_root,
     make_context,
@@ -78,7 +78,7 @@ def canonical_frequency_key(quantity) -> str:
 
 
 def _hz_quantity(value: Decimal):
-    from academic_core.domain.engineering.units import Quantity, parse_unit
+    from academic_core.domain.circuits.units import Quantity, parse_unit
 
     return Quantity(value, parse_unit("Hz"))
 
@@ -91,7 +91,7 @@ def log_frequencies(start, ppd: int, n: int) -> list:
     Ratio and accumulation use explicit contexts only. Strictly
     increasing (``r > 1`` always): no duplicates by construction.
     """
-    from academic_core.domain.engineering.units import (
+    from academic_core.domain.circuits.units import (
         FREQUENCY,
         Quantity,
         parse_quantity,
@@ -150,7 +150,7 @@ class MagnitudeResult:
 def magnitude_db(linear: Decimal | int) -> MagnitudeResult:
     """``20*log10|H|`` under an explicit context; exact zero maps to the
     ``NEGATIVE_INFINITY_DB`` category (never a stored infinity)."""
-    from academic_core.domain.engineering.math.logarithm import _as_decimal
+    from academic_core.domain.circuits.math.logarithm import _as_decimal
 
     mag = _as_decimal(linear)
     if mag < 0:
@@ -171,7 +171,7 @@ def half_power_threshold_db(reference_db: Decimal) -> Decimal:
     The constant is ``10*log10(2) ≈ 3.0103`` computed in Decimal — never
     a rounded ``3.0`` literal.
     """
-    from academic_core.domain.engineering.math.logarithm import _as_decimal
+    from academic_core.domain.circuits.math.logarithm import _as_decimal
 
     ctx = make_context()
     ref = _as_decimal(reference_db)
@@ -181,7 +181,7 @@ def half_power_threshold_db(reference_db: Decimal) -> Decimal:
 # -- phase unwrap --------------------------------------------------------------
 
 def _two_pi(ctx=None):
-    from academic_core.domain.engineering.math.trig import decimal_pi
+    from academic_core.domain.circuits.math.trig import decimal_pi
 
     c = ctx or make_context(_GUARD_DIGITS)
     return c.multiply(Decimal(2), decimal_pi(c))
@@ -339,7 +339,7 @@ def threshold_bands(freqs, values: list[Decimal | None],
     touching a sweep edge or a validity gap stays UNDEFINED with its
     reason (never anchored to 0 Hz: sweeps never include DC).
     """
-    from academic_core.domain.engineering.math.trig import make_context as _mc
+    from academic_core.domain.circuits.math.trig import make_context as _mc
 
     ctx = _mc()
     if len(freqs) != len(values):
@@ -569,8 +569,8 @@ class BodeResult:
 
 def _point_phasor(value):
     """Extract the solved phasor or None (UNDEFINED/INFINITE/failed)."""
-    from academic_core.domain.engineering.ac.impedance import ImpedanceCategory
-    from academic_core.domain.engineering.ac.response import TransferFunction
+    from academic_core.domain.circuits.ac.impedance import ImpedanceCategory
+    from academic_core.domain.circuits.ac.response import TransferFunction
 
     if value is None:
         return None
@@ -593,7 +593,7 @@ def _wrapped_phase(ph):
     the result is a Decimal in (-pi, pi]; the only difference is whether
     its computation was exact or explicitly approximate.
     """
-    from academic_core.domain.engineering.math.rational import RationalComplex
+    from academic_core.domain.circuits.math.rational import RationalComplex
 
     if isinstance(ph, RationalComplex):
         try:
@@ -627,7 +627,7 @@ def analyze_bode(sweep, db_threshold: Decimal | None = None) -> BodeResult:
     bandwidth (bandwidth is a transfer concept). A sweep with zero valid
     points yields an empty result with its reason — never an exception.
     """
-    from academic_core.domain.engineering.ac.solution import ACStatus
+    from academic_core.domain.circuits.ac.solution import ACStatus
 
     if not hasattr(sweep, "points") or not hasattr(sweep, "definition"):
         raise BodeError(

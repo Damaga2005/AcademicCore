@@ -20,9 +20,9 @@ from __future__ import annotations
 from dataclasses import dataclass
 from fractions import Fraction
 
-from academic_core.domain.engineering.mathlab import mvexpr as mx
-from academic_core.domain.engineering.mathlab import poly as P
-from academic_core.domain.engineering.mathlab.trace import Trace
+from academic_core.domain.circuits.mathlab import mvexpr as mx
+from academic_core.domain.circuits.mathlab import poly as P
+from academic_core.domain.circuits.mathlab.trace import Trace
 from academic_core.errors import UnsupportedError
 
 Poly = P.Polynomial
@@ -304,7 +304,7 @@ def _a_poly_racional(expr: mx.Expr, var: str) -> tuple[Poly, Poly]:
 
 def _raices(p: Poly, var: str) -> tuple[tuple[Raiz, ...], tuple[str, ...], bool]:
     """Roots in ``var``: degree 1 and 2 with symbolic coefficients, more if numeric."""
-    from academic_core.domain.engineering.mathlab import ecuaciones as E
+    from academic_core.domain.circuits.mathlab import ecuaciones as E
 
     n = grado(p, var)
     if n <= 0:
@@ -347,7 +347,7 @@ def _raices(p: Poly, var: str) -> tuple[tuple[Raiz, ...], tuple[str, ...], bool]
         if delta_num < 0:
             # complex conjugate pair: the poles of 1/(s² + 4) are ±2i, and «no real
             # roots» is no answer for a transfer function
-            from academic_core.domain.engineering.mathlab import ecuaciones as E_
+            from academic_core.domain.circuits.mathlab import ecuaciones as E_
             re_ = -a1 / (2 * a2)
             # sqrt(-Δ)/(2·|a|): _raiz_cuadratica returns sqrt(disc)/2 for c2 = 1, c1 = 0
             im_ = E_._raiz_cuadratica(Fraction(1), Fraction(0), -delta_num / (a2 * a2), 1)
@@ -497,7 +497,7 @@ def forma_normal(expr: mx.Expr, var: str, trace: Trace | None = None) -> FormaNo
 
 
 def _verifica(expr: mx.Expr, forma: FormaNormal, var: str) -> None:
-    from academic_core.domain.engineering.mathlab import verify as V
+    from academic_core.domain.circuits.mathlab import verify as V
 
     nombres = sorted(mx.variables(expr) | {var})
     # the domain's own seeded sampler: no random generator in the domain layer

@@ -25,8 +25,8 @@ import cmath
 import math
 from fractions import Fraction
 
-from academic_core.domain.engineering.mathlab import polarizacion as PO
-from academic_core.domain.engineering.mathlab.trace import Trace
+from academic_core.domain.circuits.mathlab import polarizacion as PO
+from academic_core.domain.circuits.mathlab.trace import Trace
 from academic_core.errors import UnsupportedError, ValidationError
 
 EPS0 = PO.EPS0
@@ -45,7 +45,7 @@ def _ang(x) -> float:
 
 
 def _simpson(g, a: float, b: float, n: int = 2000) -> float:
-    from academic_core.domain.engineering.mathlab.calculo_extra import _simpson as S
+    from academic_core.domain.circuits.mathlab.calculo_extra import _simpson as S
     return S(g, a, b, n)
 
 
@@ -380,7 +380,7 @@ def esferas_concentricas(R1, R2, R3, Q1, Q2, tierra=False,
 
 def v_dado(V, caja, trace: Trace | None = None) -> dict:
     """E = −∇V, ρ = −ε₀∇²V y carga por ∭ρ y por ∯E·dS (Gauss por dos lados)."""
-    from academic_core.domain.engineering.mathlab import operadores as O
+    from academic_core.domain.circuits.mathlab import operadores as O
 
     trace = trace if trace is not None else Trace()
     trace.metodo("sen.v_dado", "gradiente y laplaciano exactos; la carga por "

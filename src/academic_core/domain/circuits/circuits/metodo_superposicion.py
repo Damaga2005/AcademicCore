@@ -12,12 +12,12 @@ from __future__ import annotations
 from dataclasses import replace
 from fractions import Fraction
 
-from academic_core.domain.engineering.circuit import Circuit, Component
-from academic_core.domain.engineering.circuits.metodo_comun import (
+from academic_core.domain.circuits.circuit import Circuit, Component
+from academic_core.domain.circuits.circuits.metodo_comun import (
     SolucionDC, a_fraccion, fmt_frac,
 )
-from academic_core.domain.engineering.circuits.pasos import Traza
-from academic_core.domain.engineering.mna.solver import solve_linear_dc
+from academic_core.domain.circuits.circuits.pasos import Traza
+from academic_core.domain.circuits.mna.solver import solve_linear_dc
 
 
 def aplicable(circuito: Circuit, perfil) -> tuple[bool, str]:
@@ -38,7 +38,7 @@ def coste(perfil) -> int:
 
 def _anulado(circuito: Circuit, activa: str) -> Circuit:
     """Copia con las demás independientes a cero (topología intacta)."""
-    from academic_core.domain.engineering.units import Quantity
+    from academic_core.domain.circuits.units import Quantity
     from decimal import Decimal
     copia = Circuit(f"{circuito.name}+{activa}")
     for c in circuito.components:

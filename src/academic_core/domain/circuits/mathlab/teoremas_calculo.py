@@ -22,15 +22,15 @@ import math
 from typing import Any
 
 from academic_core.errors import ValidationError
-from academic_core.domain.engineering.mathlab import derive_mv as DMV
-from academic_core.domain.engineering.mathlab import lineal as L
-from academic_core.domain.engineering.mathlab import mvexpr as mx
-from academic_core.domain.engineering.mathlab import verify as V
-from academic_core.domain.engineering.mathlab.matrices_avanzadas import (
+from academic_core.domain.circuits.mathlab import derive_mv as DMV
+from academic_core.domain.circuits.mathlab import lineal as L
+from academic_core.domain.circuits.mathlab import mvexpr as mx
+from academic_core.domain.circuits.mathlab import verify as V
+from academic_core.domain.circuits.mathlab.matrices_avanzadas import (
     PasoMatricial,
     inversa_por_adjunta,
 )
-from academic_core.domain.engineering.mathlab.teoremas_lineales import (
+from academic_core.domain.circuits.mathlab.teoremas_lineales import (
     HipotesisTeorema,
     ResultadoTeorema,
 )

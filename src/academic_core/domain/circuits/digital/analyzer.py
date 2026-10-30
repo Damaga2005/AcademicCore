@@ -57,7 +57,7 @@ from dataclasses import dataclass
 from decimal import Context, Decimal, Inexact, InvalidOperation, Overflow, localcontext
 from enum import Enum
 
-from academic_core.domain.engineering.digital.core import (
+from academic_core.domain.circuits.digital.core import (
     MAX_EVENTS,
     MAX_TIME,
     DigitalCircuit,
@@ -68,9 +68,9 @@ from academic_core.domain.engineering.digital.core import (
     check_id,
     check_time,
 )
-from academic_core.domain.engineering.digital.replay import verify_replay
-from academic_core.domain.engineering.digital.serialization import MAX_TRACE_SAMPLES
-from academic_core.domain.engineering.digital.trace import (
+from academic_core.domain.circuits.digital.replay import verify_replay
+from academic_core.domain.circuits.digital.serialization import MAX_TRACE_SAMPLES
+from academic_core.domain.circuits.digital.trace import (
     MAX_PROBES,
     DigitalTrace,
     TraceChannel,

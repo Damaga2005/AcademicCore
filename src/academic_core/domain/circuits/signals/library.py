@@ -9,9 +9,9 @@ from __future__ import annotations
 import math
 from typing import Optional
 
-from academic_core.domain.engineering.signals.conv import sinc
-from academic_core.domain.engineering.signals.errors import SignalsError, SignalsStatus
-from academic_core.domain.engineering.signals.model import Axis, Signal, SignalKind
+from academic_core.domain.circuits.signals.conv import sinc
+from academic_core.domain.circuits.signals.errors import SignalsError, SignalsStatus
+from academic_core.domain.circuits.signals.model import Axis, Signal, SignalKind
 
 
 # ---------------------------------------------------------------------------

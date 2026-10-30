@@ -14,7 +14,7 @@ from __future__ import annotations
 
 from decimal import Decimal, ROUND_HALF_UP
 
-from academic_core.domain.engineering.metrology.errors import (
+from academic_core.domain.circuits.metrology.errors import (
     MetrologyError,
     MetrologyStatus,
 )

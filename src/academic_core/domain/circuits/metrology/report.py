@@ -29,13 +29,13 @@ from dataclasses import dataclass, field
 from decimal import Decimal
 from typing import Mapping
 
-from academic_core.domain.engineering.gum import GUMResult
+from academic_core.domain.circuits.gum import GUMResult
 
-from academic_core.domain.engineering.metrology.errors import (
+from academic_core.domain.circuits.metrology.errors import (
     MetrologyError,
     MetrologyStatus,
 )
-from academic_core.domain.engineering.metrology.o5_traceability import (
+from academic_core.domain.circuits.metrology.o5_traceability import (
     canonical_json,
     chain_digest,
 )

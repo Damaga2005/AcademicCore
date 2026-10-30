@@ -13,13 +13,13 @@ import math
 from dataclasses import dataclass
 from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple, Union
 
-from academic_core.domain.engineering.signals.conv import (
+from academic_core.domain.circuits.signals.conv import (
     apparent_frequency,
     f_to_F,
     fold_frequency,
     linear_conv_bounds,
 )
-from academic_core.domain.engineering.signals.calculators import (
+from academic_core.domain.circuits.signals.calculators import (
     DACorrectionInfo,
     DecibelReport,
     FilterTolerances,
@@ -32,20 +32,20 @@ from academic_core.domain.engineering.signals.calculators import (
     effective_impulse_duration,
     spectral_resolution_calculator,
 )
-from academic_core.domain.engineering.signals.conv_view import (
+from academic_core.domain.circuits.signals.conv_view import (
     CircularConvResult,
     DiscreteConvResult,
     circular_convolve_discrete,
     exponential_step_regimes,
     linear_convolve_discrete,
 )
-from academic_core.domain.engineering.signals.dtmf import (
+from academic_core.domain.circuits.signals.dtmf import (
     DTMFDetectionResult,
     detect_dtmf_key,
     generate_dtmf_tone,
 )
-from academic_core.domain.engineering.signals.errors import SignalsError, SignalsStatus
-from academic_core.domain.engineering.signals.fir_design import (
+from academic_core.domain.circuits.signals.errors import SignalsError, SignalsStatus
+from academic_core.domain.circuits.signals.fir_design import (
     FIRDesignResult,
     FIRLinearPhaseReport,
     FIRLinearPhaseType,
@@ -54,7 +54,7 @@ from academic_core.domain.engineering.signals.fir_design import (
     design_fir_window,
     estimate_firpm_order,
 )
-from academic_core.domain.engineering.signals.iir_design import (
+from academic_core.domain.circuits.signals.iir_design import (
     IIRDesignResult,
     IIRFamily,
     design_butterworth_iir,
@@ -62,57 +62,57 @@ from academic_core.domain.engineering.signals.iir_design import (
     estimate_cauer_order,
     estimate_chebyshev1_order,
 )
-from academic_core.domain.engineering.signals.lti import (
+from academic_core.domain.circuits.signals.lti import (
     EchoFIR,
     ReverberatorIIR,
     SystemPropertiesReport,
     make_inverse_canceler,
     verify_discrete_system_properties,
 )
-from academic_core.domain.engineering.signals.matched import (
+from academic_core.domain.circuits.signals.matched import (
     DelayEstimationResult,
     MatchedFilterDecision,
     estimate_channel_delay,
     matched_filter_detect,
 )
-from academic_core.domain.engineering.signals.model import Axis, Signal, SignalKind
-from academic_core.domain.engineering.signals.modulation import (
+from academic_core.domain.circuits.signals.model import Axis, Signal, SignalKind
+from academic_core.domain.circuits.signals.modulation import (
     FDMChannel,
     FDMReport,
     check_fdm_spectral_overlap,
     demodulate_am,
     modulate_am,
 )
-from academic_core.domain.engineering.signals.multirate import (
+from academic_core.domain.circuits.signals.multirate import (
     MultirateReport,
     downsample,
     resample_rational,
     upsample,
 )
-from academic_core.domain.engineering.signals.quantize import (
+from academic_core.domain.circuits.signals.quantize import (
     QuantizationResult,
     uniform_quantize,
 )
-from academic_core.domain.engineering.signals.sampling import (
+from academic_core.domain.circuits.signals.sampling import (
     ReconstructorKind,
     SamplingVerdict,
     evaluate_sampling_nyquist,
     reconstruct_continuous,
 )
-from academic_core.domain.engineering.signals.spectral_read import (
+from academic_core.domain.circuits.signals.spectral_read import (
     InverseReadingResult,
     ToneReading,
     solve_inverse_spectrum,
 )
-from academic_core.domain.engineering.signals.spectrum import SpectrumResult, compute_spectrum
-from academic_core.domain.engineering.signals.stft import (
+from academic_core.domain.circuits.signals.spectrum import SpectrumResult, compute_spectrum
+from academic_core.domain.circuits.signals.stft import (
     STFTResult,
     SpectrogramData,
     compute_spectrogram,
     compute_stft,
 )
-from academic_core.domain.engineering.signals.template import FilterTemplate, FilterType
-from academic_core.domain.engineering.signals.transfer_function import (
+from academic_core.domain.circuits.signals.template import FilterTemplate, FilterType
+from academic_core.domain.circuits.signals.transfer_function import (
     BodePlotData,
     FourierSeriesAnalyzer,
     FourierSeriesReport,
@@ -122,18 +122,18 @@ from academic_core.domain.engineering.signals.transfer_function import (
     TransferFunctionZ,
     residuez,
 )
-from academic_core.domain.engineering.signals.welch import (
+from academic_core.domain.circuits.signals.welch import (
     WelchPSDResult,
     estimate_psd_welch,
 )
-from academic_core.domain.engineering.signals.windows import WindowKind
-from academic_core.domain.engineering.signals.trs_analog import (
+from academic_core.domain.circuits.signals.windows import WindowKind
+from academic_core.domain.circuits.signals.trs_analog import (
     AMReport,
     FMReport,
     analyze_am_modulation,
     analyze_fm_modulation,
 )
-from academic_core.domain.engineering.signals.trs_noise_link import (
+from academic_core.domain.circuits.signals.trs_noise_link import (
     FriisCascadeReport,
     LinkBudgetParameters,
     LinkBudgetReport,
@@ -142,7 +142,7 @@ from academic_core.domain.engineering.signals.trs_noise_link import (
     compute_friis_cascade,
     compute_link_budget,
 )
-from academic_core.domain.engineering.signals.trs_digital import (
+from academic_core.domain.circuits.signals.trs_digital import (
     ConstellationPoint,
     EyeDiagramData,
     LineCodeType,
@@ -155,7 +155,7 @@ from academic_core.domain.engineering.signals.trs_digital import (
     get_constellation_ideal_points,
     simulate_noisy_constellation,
 )
-from academic_core.domain.engineering.signals.rf_lines import (
+from academic_core.domain.circuits.signals.rf_lines import (
     DoubleStubReport,
     SMatrix,
     SParameterSweep,

@@ -14,9 +14,9 @@ Manejo defensivo integral con 0 excepciones no controladas.
 from fractions import Fraction
 import pytest
 
-from academic_core.domain.engineering.mathlab import lineal as L
-from academic_core.domain.engineering.mathlab.matrices_avanzadas import PasoMatricial
-from academic_core.domain.engineering.mathlab.teoremas_lineales import (
+from academic_core.domain.circuits.mathlab import lineal as L
+from academic_core.domain.circuits.mathlab.matrices_avanzadas import PasoMatricial
+from academic_core.domain.circuits.mathlab.teoremas_lineales import (
     HipotesisTeorema,
     ResultadoTeorema,
     teorema_cayley_hamilton,

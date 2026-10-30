@@ -14,21 +14,21 @@ from __future__ import annotations
 from dataclasses import dataclass
 from decimal import Decimal
 
-from academic_core.domain.engineering.comms.bits import log2_int
-from academic_core.domain.engineering.comms.constellation import (
+from academic_core.domain.circuits.comms.bits import log2_int
+from academic_core.domain.circuits.comms.constellation import (
     MASK_MAX_M,
     MPSK_ORDERS,
     MQAM_ORDERS,
 )
-from academic_core.domain.engineering.control.errors import ControlError, ControlStatus
-from academic_core.domain.engineering.control.response import decimal_exp
-from academic_core.domain.engineering.math import (
+from academic_core.domain.circuits.control.errors import ControlError, ControlStatus
+from academic_core.domain.circuits.control.response import decimal_exp
+from academic_core.domain.circuits.math import (
     decimal_pi,
     decimal_sin,
     decimal_sqrt,
     make_context,
 )
-from academic_core.domain.engineering.math.logarithm import (
+from academic_core.domain.circuits.math.logarithm import (
     decimal_ln10,
     decimal_log10,
 )

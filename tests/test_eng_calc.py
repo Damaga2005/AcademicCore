@@ -1,8 +1,8 @@
 """Calculations: library values, provenance, reproducibility, precision."""
-from academic_core.domain.engineering.calc import (
+from academic_core.domain.circuits.calc import (
     LIBRARY, calculate,
 )
-from academic_core.domain.engineering.units import parse_quantity
+from academic_core.domain.circuits.units import parse_quantity
 
 
 def q(**kw):

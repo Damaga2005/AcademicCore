@@ -12,14 +12,14 @@ from decimal import Decimal
 from fractions import Fraction
 from typing import Sequence
 
-from academic_core.domain.engineering.control.errors import ControlError, ControlStatus
-from academic_core.domain.engineering.control.poly import (
+from academic_core.domain.circuits.control.errors import ControlError, ControlStatus
+from academic_core.domain.circuits.control.poly import (
     MAX_POLY_DEGREE,
     Polynomial,
     durand_kerner_roots,
     make_polynomial,
 )
-from academic_core.domain.engineering.math import DecimalComplex, make_context
+from academic_core.domain.circuits.math import DecimalComplex, make_context
 
 RHO_CANCEL = Decimal("1e-9")
 ZPK_REAL_TOL = Decimal("1e-24")

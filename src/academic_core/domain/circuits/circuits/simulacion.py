@@ -16,12 +16,12 @@ from dataclasses import dataclass, field
 from decimal import Decimal
 from fractions import Fraction
 
-from academic_core.domain.engineering.circuit import Circuit, Component
-from academic_core.domain.engineering.circuits.contrato import EntradaInvalida
-from academic_core.domain.engineering.circuits.invariantes import (
+from academic_core.domain.circuits.circuit import Circuit, Component
+from academic_core.domain.circuits.circuits.contrato import EntradaInvalida
+from academic_core.domain.circuits.circuits.invariantes import (
     InvarianteRota,
 )
-from academic_core.domain.engineering.circuits.pasos import Sello, Traza
+from academic_core.domain.circuits.circuits.pasos import Sello, Traza
 
 TIPOS = ("OP", "DC", "AC", "TRAN", "MC", "WORST", "SENS", "PARAM")
 
@@ -131,7 +131,7 @@ def espectro_de_onda(tiempos, valores, max_puntos: int = TOPO_ESPECTRO
     diezmar solo se muestra hasta ``0,6`` de la nueva Nyquist, y si una parte
     apreciable de la potencia alterna queda por encima, se dice cuánta.
     """
-    from academic_core.domain.engineering.mathlab.senales import dft
+    from academic_core.domain.circuits.mathlab.senales import dft
     if not tiempos or len(tiempos) != len(valores):
         raise EntradaInvalida("el espectro necesita muestras parejas")
     n = len(valores)
@@ -293,7 +293,7 @@ def corre(circuito: Circuit, analisis: Analisis,
 
 
 def _op(circuito: Circuit, params: dict, traza: Traza) -> ResultadoSim:
-    from academic_core.domain.engineering.circuits.solver import resolver_dc
+    from academic_core.domain.circuits.circuits.solver import resolver_dc
     inf = resolver_dc(circuito)
     if not inf.sello.ok:
         raise InvarianteRota("el OP no se sella")
@@ -309,11 +309,11 @@ def _op(circuito: Circuit, params: dict, traza: Traza) -> ResultadoSim:
 
 
 def _dc(circuito: Circuit, params: dict, traza: Traza) -> ResultadoSim:
-    from academic_core.domain.engineering.mna.analysis import (
+    from academic_core.domain.circuits.mna.analysis import (
         GridSpec, ObservableSpec, ParamAddress, SweepConfig, SweepStatus,
         solve_dc_sweep,
     )
-    from academic_core.domain.engineering.circuits.solver import resolver_dc
+    from academic_core.domain.circuits.circuits.solver import resolver_dc
     grid = _rejilla(params)
     obs = tuple(ObservableSpec("node_voltage", n)
                 for n in params.get("mira", ["out"]))
@@ -347,7 +347,7 @@ def _dc(circuito: Circuit, params: dict, traza: Traza) -> ResultadoSim:
 
 
 def _rejilla(params: dict):
-    from academic_core.domain.engineering.mna.analysis import GridSpec
+    from academic_core.domain.circuits.mna.analysis import GridSpec
     modo = params.get("modo", "lin")
     ini, fin = Decimal(str(params["desde"])), Decimal(str(params["hasta"]))
     if modo == "lin":
@@ -359,10 +359,10 @@ def _rejilla(params: dict):
 
 def _con_valor(circuito: Circuit, ref: str, valor: Decimal) -> Circuit:
     """Copia con una fuente al valor dado (para el extremo de control)."""
-    from academic_core.domain.engineering.circuits.metodo_comun import (
+    from academic_core.domain.circuits.circuits.metodo_comun import (
         a_fraccion,
     )
-    from academic_core.domain.engineering.units import Quantity
+    from academic_core.domain.circuits.units import Quantity
     copia = Circuit(f"{circuito.name}@{ref}={valor}")
     for c in circuito.components:
         if c.ref.upper() == ref.upper():
@@ -376,15 +376,15 @@ def _con_valor(circuito: Circuit, ref: str, valor: Decimal) -> Circuit:
 
 
 def _ac(circuito: Circuit, params: dict, traza: Traza) -> ResultadoSim:
-    from academic_core.domain.engineering.ac.response import (
+    from academic_core.domain.circuits.ac.response import (
         Endpoint, ResponseDefinition, frequency_response,
     )
-    from academic_core.domain.engineering.circuits.fasores import (
+    from academic_core.domain.circuits.circuits.fasores import (
         solve_fasorial,
     )
-    from academic_core.domain.engineering.circuits.pasos import Traza as T
-    from academic_core.domain.engineering.math.logarithm import decimal_log10
-    from academic_core.domain.engineering.math.trig import (
+    from academic_core.domain.circuits.circuits.pasos import Traza as T
+    from academic_core.domain.circuits.math.logarithm import decimal_log10
+    from academic_core.domain.circuits.math.trig import (
         decimal_pi, make_context,
     )
     ctx = make_context()
@@ -429,16 +429,16 @@ def _ac(circuito: Circuit, params: dict, traza: Traza) -> ResultadoSim:
 
 
 def _f_hz(x: Decimal):
-    from academic_core.domain.engineering.units import Quantity, parse_unit
+    from academic_core.domain.circuits.units import Quantity, parse_unit
     return Quantity(x, parse_unit("Hz"))
 
 
 def _tran(circuito: Circuit, params: dict, traza: Traza) -> ResultadoSim:
     from decimal import Decimal as D
-    from academic_core.domain.engineering.mna.transient import (
+    from academic_core.domain.circuits.mna.transient import (
         TransientConfig, TransientStatus, solve_transient,
     )
-    from academic_core.domain.engineering.units import Quantity, parse_unit
+    from academic_core.domain.circuits.units import Quantity, parse_unit
     net = params.get("mira", "out")
     # el numérico arranca del permanente: sin ic explícitas se parte de
     # reposo (respuesta al escalón); se dice en la traza
@@ -489,7 +489,7 @@ def _tran(circuito: Circuit, params: dict, traza: Traza) -> ResultadoSim:
 
 
 def _mc(circuito: Circuit, params: dict, traza: Traza) -> ResultadoSim:
-    from academic_core.domain.engineering.mna.analysis import (
+    from academic_core.domain.circuits.mna.analysis import (
         MCConfig, NormalDist, ObservableSpec, ParamAddress,
         run_monte_carlo_native,
     )
@@ -516,7 +516,7 @@ def _mc(circuito: Circuit, params: dict, traza: Traza) -> ResultadoSim:
 
 
 def _worst(circuito: Circuit, params: dict, traza: Traza) -> ResultadoSim:
-    from academic_core.domain.engineering.mna.analysis import (
+    from academic_core.domain.circuits.mna.analysis import (
         ObservableSpec, ParamAddress, WorstCaseConfig, solve_worst_case,
     )
     pars = tuple((ParamAddress(r, "value"), Decimal(str(d[0])),
@@ -537,8 +537,8 @@ def _worst(circuito: Circuit, params: dict, traza: Traza) -> ResultadoSim:
 
 
 def _sens(circuito: Circuit, params: dict, traza: Traza) -> ResultadoSim:
-    from academic_core.domain.engineering.mna.analysis import ParamAddress
-    from academic_core.domain.engineering.mna.sensitivity import (
+    from academic_core.domain.circuits.mna.analysis import ParamAddress
+    from academic_core.domain.circuits.mna.sensitivity import (
         ObservableSpec as SObs, SensitivityConfig, solve_dc_sensitivity,
     )
     pars = tuple(ParamAddress(r, "value")
@@ -558,11 +558,11 @@ def _sens(circuito: Circuit, params: dict, traza: Traza) -> ResultadoSim:
 
 
 def _param(circuito: Circuit, params: dict, traza: Traza) -> ResultadoSim:
-    from academic_core.domain.engineering.mna.analysis import (
+    from academic_core.domain.circuits.mna.analysis import (
         GridSpec, ObservableSpec, ParamAddress, ParamSweepConfig,
         solve_param_sweep,
     )
-    from academic_core.domain.engineering.circuits.solver import resolver_dc
+    from academic_core.domain.circuits.circuits.solver import resolver_dc
     grid = _rejilla(params)
     obs = tuple(ObservableSpec("node_voltage", n)
                 for n in params.get("mira", ["out"]))

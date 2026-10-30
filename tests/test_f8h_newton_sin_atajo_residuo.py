@@ -21,15 +21,15 @@ from decimal import Decimal as D
 
 import pytest
 
-from academic_core.domain.engineering.circuit import Circuit, Component
-from academic_core.domain.engineering.mna.analysis import (
+from academic_core.domain.circuits.circuit import Circuit, Component
+from academic_core.domain.circuits.mna.analysis import (
     GridSpec, ObservableSpec, ParamAddress, SweepConfig, SweepStatus,
     solve_dc_sweep,
 )
-from academic_core.domain.engineering.mna.nonlinear import (
+from academic_core.domain.circuits.mna.nonlinear import (
     NonlinearStatus, solve_nonlinear_dc, solve_nonlinear_dc_state,
 )
-from academic_core.domain.engineering.units import parse_quantity as q
+from academic_core.domain.circuits.units import parse_quantity as q
 
 
 def _divisor_gohm() -> Circuit:
@@ -121,7 +121,7 @@ def test_residuo_cero_con_jacobiano_singular_no_es_solucion_unica():
 
 
 def test_con_allow_nonunique_se_acepta_y_queda_marcado():
-    from academic_core.domain.engineering.mna.nonlinear import NON_UNIQUE_TAG
+    from academic_core.domain.circuits.mna.nonlinear import NON_UNIQUE_TAG
     r = solve_nonlinear_dc(_lazo_de_fuentes_con_masa_virtual(), allow_nonunique=True)
     assert r.status is NonlinearStatus.CONVERGED
     assert any(NON_UNIQUE_TAG in d for d in r.diagnostics)

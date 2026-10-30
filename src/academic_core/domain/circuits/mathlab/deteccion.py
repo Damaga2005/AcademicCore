@@ -15,7 +15,7 @@ import cmath
 import math
 from fractions import Fraction
 
-from academic_core.domain.engineering.mathlab.trace import Trace
+from academic_core.domain.circuits.mathlab.trace import Trace
 from academic_core.errors import UnsupportedError, ValidationError
 
 
@@ -254,7 +254,7 @@ def detector(s: list, sigma: float, Pfa: float,
     umbral = Qinv(Pfa)  # sobre T/(σ·||s||): N(0,1) en H₀, N(d,1) en H₁
     Pd = Q(Qinv(Pfa) - d)
     # segundo camino: Monte Carlo sembrado de (P_FA, P_D)
-    from academic_core.domain.engineering.mathlab import eventos as EV
+    from academic_core.domain.circuits.mathlab import eventos as EV
 
     g = EV.Generador(20261007)
     n0 = n1 = f0 = f1 = 0
@@ -393,7 +393,7 @@ def fisher(modelo: str, params: dict, trace: Trace | None = None) -> dict:
         raise _error("BAD_INPUT", "modelo gauss_media, bernoulli o poisson")
     # segundo camino: I = N·E[(∂/∂θ ln f(X; θ))²] sumando/integrando la ley
     if modelo == "gauss_media":
-        from academic_core.domain.engineering.mathlab.calculo_extra import _simpson
+        from academic_core.domain.circuits.mathlab.calculo_extra import _simpson
         sd = math.sqrt(s2)
         I1 = _simpson(lambda x: (x / s2) ** 2 * math.exp(-x * x / (2 * s2))
                       / (sd * math.sqrt(2 * math.pi)), -12 * sd, 12 * sd, 4000)
@@ -570,7 +570,7 @@ def lms(R: list, p: list, mu: float, pasos: int = 200, realiz: int = 200,
 
     Con μ sobre la cota se ve la divergencia (no se esconde).
     """
-    from academic_core.domain.engineering.mathlab import eventos as EV
+    from academic_core.domain.circuits.mathlab import eventos as EV
 
     trace = trace if trace is not None else Trace()
     trace.metodo("sen.lms", "ecuación en diferencias de E[w(n)] + Monte Carlo "

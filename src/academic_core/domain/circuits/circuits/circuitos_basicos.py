@@ -13,12 +13,12 @@ from __future__ import annotations
 from decimal import Decimal
 from fractions import Fraction
 
-from academic_core.domain.engineering.circuit import Circuit, Component
-from academic_core.domain.engineering.circuits.calc_dispositivos import _num, _q
-from academic_core.domain.engineering.circuits.calculadoras import CALC, Calculadora, _res, registra
-from academic_core.domain.engineering.circuits.contrato import EntradaInvalida, Traza, con_precision
-from academic_core.domain.engineering.circuits.etapas import _cerca
-from academic_core.domain.engineering.units import Quantity, parse_unit
+from academic_core.domain.circuits.circuit import Circuit, Component
+from academic_core.domain.circuits.circuits.calc_dispositivos import _num, _q
+from academic_core.domain.circuits.circuits.calculadoras import CALC, Calculadora, _res, registra
+from academic_core.domain.circuits.circuits.contrato import EntradaInvalida, Traza, con_precision
+from academic_core.domain.circuits.circuits.etapas import _cerca
+from academic_core.domain.circuits.units import Quantity, parse_unit
 
 P = lambda x, u: Quantity(x, parse_unit(u))
 
@@ -40,7 +40,7 @@ registra(Calculadora(
 
 
 def _mna_dipolo(tipo, valor, r, rl):
-    from academic_core.domain.engineering.mna.solver import solve_linear_dc
+    from academic_core.domain.circuits.mna.solver import solve_linear_dc
     c = Circuit("dipolo")
     if tipo == "V":
         c.add(Component("V1", "V", P(valor, "V"), {"+": "a", "-": "0"}))
@@ -95,7 +95,7 @@ registra(Calculadora(
 def calc_elemento_superfluo(caso: str, fuente: str, r: str, rl: str, rs: str):
     """``caso``: ``serie_I`` (R_s en serie con ``fuente`` de corriente) o ``paralelo_V`` (R_p en paralelo con
     una fuente de tensión). Devuelve la tensión de carga con y sin el elemento y las potencias."""
-    from academic_core.domain.engineering.mna.solver import solve_linear_dc
+    from academic_core.domain.circuits.mna.solver import solve_linear_dc
     calc = CALC["CI-CALC-elemento-superfluo"]
     cs = caso.strip().lower()
     if cs not in ("serie_i", "paralelo_v"):
@@ -285,7 +285,7 @@ registra(Calculadora(
 
 def calc_zener_tres_estados(vs: str, r: str, rl: str, vz: str, vf: str = "0.7 V"):
     """Estado del zener, ``v_o`` e ``I_z`` para un ``v_s``."""
-    from academic_core.domain.engineering.circuits.tramos import ModeloDiodo, solve_piecewise
+    from academic_core.domain.circuits.circuits.tramos import ModeloDiodo, solve_piecewise
     calc = CALC["CI-CALC-zener-tres-estados"]
     Vs, R, RL = _q(vs, "V", "Vs"), _q(r, "ohm", "R"), _q(rl, "ohm", "RL")
     Vz, Vf = _q(vz, "V", "Vz"), _q(vf, "V", "Vf")
@@ -348,7 +348,7 @@ registra(Calculadora(
 
 def calc_zir_zsr(r: str, l: str, c: str, v0: str, vc0: str, il0: str, t: str):
     """Evalúa ``v_C(t)`` descompuesta en ZIR y ZSR, clasifica el amortiguamiento y contrasta con RK4."""
-    from academic_core.domain.engineering.circuits.laplace_circuito import resolver_laplace
+    from academic_core.domain.circuits.circuits.laplace_circuito import resolver_laplace
     calc = CALC["CI-CALC-zir-zsr"]
     R, L, C = _q(r, "ohm", "R"), _q(l, "H", "L"), _q(c, "F", "C")
     V0, Vc0, Il0 = _q(v0, "V", "V0"), _q(vc0, "V", "vc0"), _q(il0, "A", "il0")
@@ -379,7 +379,7 @@ def calc_zir_zsr(r: str, l: str, c: str, v0: str, vc0: str, il0: str, t: str):
         else:
             amort = "subamortiguado"
         w0, zeta = w02.sqrt(), R / 2 * (C / L).sqrt()
-        from academic_core.domain.engineering.math.trig import decimal_cos, decimal_sin
+        from academic_core.domain.circuits.math.trig import decimal_cos, decimal_sin
 
         def hom(a, b, tt):
             """Solución homogénea con x(0)=a, x'(0)=b (los tres regímenes, forma cerrada)."""

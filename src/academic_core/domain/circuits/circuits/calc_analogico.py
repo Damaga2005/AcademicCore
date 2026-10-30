@@ -13,13 +13,13 @@ from __future__ import annotations
 from decimal import Decimal
 from fractions import Fraction
 
-from academic_core.domain.engineering.circuits.calculadoras import (
+from academic_core.domain.circuits.circuits.calculadoras import (
     CALC, Calculadora, _base, _mag, _res, registra,
 )
-from academic_core.domain.engineering.circuits.contrato import (
+from academic_core.domain.circuits.circuits.contrato import (
     EntradaInvalida, Traza, con_precision,
 )
-from academic_core.domain.engineering.math.trig import decimal_pi
+from academic_core.domain.circuits.math.trig import decimal_pi
 
 
 def _qdec(f: Fraction) -> Decimal:
@@ -175,7 +175,7 @@ def calc_filtro_rc(tipo: str, r: str, c: str | None = None,
     if min(R, X) <= 0:
         raise EntradaInvalida("R y C/L positivos")
     tr = Traza()
-    from academic_core.domain.engineering.math.trig import decimal_atan
+    from academic_core.domain.circuits.math.trig import decimal_atan
     with con_precision():
         if "rc" in tp:
             fc = 1 / (2 * decimal_pi() * R * X)
@@ -206,10 +206,10 @@ def calc_filtro_rc(tipo: str, r: str, c: str | None = None,
         out.update({"Hmag": hmag, "Hfase_deg": hfase})
     # segundo camino: en fc la magnitud es 1/√2 por construcción
     with con_precision():
-        from academic_core.domain.engineering.math.decimal_complex import (
+        from academic_core.domain.circuits.math.decimal_complex import (
             DecimalComplex,
         )
-        from academic_core.domain.engineering.math.trig import decimal_atan
+        from academic_core.domain.circuits.math.trig import decimal_atan
         n0 = Decimal(1)
         h0 = 1 / (1 + n0 * n0).sqrt()
         ok = abs(h0 - 1 / Decimal(2).sqrt()) <= Decimal("1e-24")
@@ -303,10 +303,10 @@ registra(Calculadora(
 
 def calc_orden_filtro(ap: str, as_: str, fp: str, fs: str):
     """N mínimo que cumple Ap en fp y As en fs (Butterworth)."""
-    from academic_core.domain.engineering.math.logarithm import (
+    from academic_core.domain.circuits.math.logarithm import (
         decimal_log10,
     )
-    from academic_core.domain.engineering.math.trig import make_context
+    from academic_core.domain.circuits.math.trig import make_context
     calc = CALC["CI-CALC-orden-filtro"]
     Ap = _num(ap, "Ap (dB)")
     As = _num(as_, "As (dB)")
@@ -668,10 +668,10 @@ def calc_ruido(r: str = "1k", t: str = "290 K", b: str = "1 MHz",
             g_acum = g_acum * g
             pasos.append((g, ffl))
         with con_precision():
-            from academic_core.domain.engineering.math.logarithm import (
+            from academic_core.domain.circuits.math.logarithm import (
                 decimal_log10,
             )
-            from academic_core.domain.engineering.math.trig import (
+            from academic_core.domain.circuits.math.trig import (
                 make_context,
             )
             nf = 10 * decimal_log10(f_tot, make_context())

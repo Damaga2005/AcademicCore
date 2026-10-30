@@ -53,13 +53,13 @@ from dataclasses import dataclass
 from fractions import Fraction
 from math import inf as math_inf
 
-from academic_core.domain.engineering.mathlab import dominio as D
-from academic_core.domain.engineering.mathlab import inequaciones as I
-from academic_core.domain.engineering.mathlab import mvexpr as mx
-from academic_core.domain.engineering.mathlab import limites as L
-from academic_core.domain.engineering.mathlab import series as S
-from academic_core.domain.engineering.mathlab import trig as T
-from academic_core.domain.engineering.mathlab import verify as V
+from academic_core.domain.circuits.mathlab import dominio as D
+from academic_core.domain.circuits.mathlab import inequaciones as I
+from academic_core.domain.circuits.mathlab import mvexpr as mx
+from academic_core.domain.circuits.mathlab import limites as L
+from academic_core.domain.circuits.mathlab import series as S
+from academic_core.domain.circuits.mathlab import trig as T
+from academic_core.domain.circuits.mathlab import verify as V
 from academic_core.errors import UnsupportedError
 
 #: pi, once. Every «x es un punto de pi» in this module stores a COEFFICIENT of
@@ -304,7 +304,7 @@ def _es_lineal(argumento: mx.Expr, var: str) -> bool:
     Asked of the poly and not of the text: ``sen(x²)`` and ``sen(2x)`` are both
     written with a parenthesis, and only the second of them is a frequency.
     """
-    from academic_core.domain.engineering.mathlab import poly as P
+    from academic_core.domain.circuits.mathlab import poly as P
 
     if not mx.variables(argumento) <= {var}:
         return False
@@ -317,7 +317,7 @@ def _es_lineal(argumento: mx.Expr, var: str) -> bool:
 
 def _coeficiente_de(expresion: mx.Expr, nombre: str):
     """The constant factor in front of the call, or ``None`` when there is none."""
-    from academic_core.domain.engineering.mathlab import poly as P
+    from academic_core.domain.circuits.mathlab import poly as P
 
     try:
         q = P.as_poly(expresion)
@@ -410,9 +410,9 @@ def _ceros_algebraicos(expresion: mx.Expr, var: str) -> tuple[D.Punto, ...] | No
     quadratic formula, as ``A ± B·sqrt(r)``. Zeros of the denominator are not zeros.
     ``None`` when the numerator does not reduce that far (or is not rational).
     """
-    from academic_core.domain.engineering.mathlab import ecuaciones as E
-    from academic_core.domain.engineering.mathlab import poly as P
-    from academic_core.domain.engineering.mathlab import polynomials as PL
+    from academic_core.domain.circuits.mathlab import ecuaciones as E
+    from academic_core.domain.circuits.mathlab import poly as P
+    from academic_core.domain.circuits.mathlab import polynomials as PL
 
     try:
         razon = P.as_ratio(expresion, var)
@@ -468,7 +468,7 @@ def _ceros_no_listados(expresion: mx.Expr, var: str, ceros, periodo,
     One period when there is one, compared modulo the period; ``[-10, 10)``
     otherwise, compared directly.
     """
-    from academic_core.domain.engineering.mathlab import continuidad as K
+    from academic_core.domain.circuits.mathlab import continuidad as K
 
     if periodo is not None:
         intervalo = (0.0, float(periodo) * math.pi)
@@ -504,7 +504,7 @@ def ceros_exactos_en_la_rejilla(expresion: mx.Expr, var: str,
                 continue
             punto = D.punto_pi(Fraction(k, q))
             try:
-                from academic_core.domain.engineering.mathlab.calculators import (
+                from academic_core.domain.circuits.mathlab.calculators import (
                     pliega_constante,
                 )
 
@@ -710,7 +710,7 @@ def extremos(expresion: mx.Expr, var: str = "x") -> tuple[Extremo, ...]:
     the second derivative: both are legitimate, and the first does not need a
     second differentiation of an expression that may not have one.
     """
-    from academic_core.domain.engineering.mathlab import derive_mv as Dv
+    from academic_core.domain.circuits.mathlab import derive_mv as Dv
 
     derivada = Dv.differentiate(expresion, var)
     ceros = I.ceros(derivada, var)
@@ -764,7 +764,7 @@ def _es_cero(expresion: mx.Expr) -> bool:
     ``mx.ZERO``: ``Sub(sen(x), sen(x))`` is a node that *is* zero and no rule in
     the trigonometric engine folds a difference of two identical calls.
     """
-    from academic_core.domain.engineering.mathlab import poly as P
+    from academic_core.domain.circuits.mathlab import poly as P
 
     if expresion == mx.ZERO:
         return True
@@ -910,7 +910,7 @@ def grafica(expresion: mx.Expr, var: str = "x", puntos: int = 96,
     The break matters: drawing a polyline straight through ``pi/2`` shows a
     function that is defined there, and a graph that lies is worse than no graph.
     """
-    from academic_core.domain.engineering.mathlab import contract as C
+    from academic_core.domain.circuits.mathlab import contract as C
 
     paso = PI / puntos
     xs: list[float] = []

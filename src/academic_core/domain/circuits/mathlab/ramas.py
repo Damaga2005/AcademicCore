@@ -36,8 +36,8 @@ from __future__ import annotations
 from dataclasses import dataclass
 from fractions import Fraction
 
-from academic_core.domain.engineering.mathlab import dominio as D
-from academic_core.domain.engineering.mathlab import mvexpr as mx
+from academic_core.domain.circuits.mathlab import dominio as D
+from academic_core.domain.circuits.mathlab import mvexpr as mx
 
 #: the direct functions that have an inverse here, and the name of that inverse
 INVERSAS = {"sin": "asin", "cos": "acos", "tan": "atan",

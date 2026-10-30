@@ -34,9 +34,9 @@ from __future__ import annotations
 from dataclasses import dataclass
 from fractions import Fraction
 
-from academic_core.domain.engineering.mathlab import limite as LM
-from academic_core.domain.engineering.mathlab import mvexpr as mx
-from academic_core.domain.engineering.mathlab.trace import Trace
+from academic_core.domain.circuits.mathlab import limite as LM
+from academic_core.domain.circuits.mathlab import mvexpr as mx
+from academic_core.domain.circuits.mathlab.trace import Trace
 from academic_core.errors import UnsupportedError, ValidationError
 
 
@@ -76,7 +76,7 @@ class Convergencia:
         if not self.converge:
             return "diverge: " + "; ".join(l.razon for l in self.locales if not l.converge)
         if self.valor is not None:
-            from academic_core.domain.engineering.mathlab import calculators as K
+            from academic_core.domain.circuits.mathlab import calculators as K
 
             return f"converge y vale {mx.text(K._fraccion_delante(self.valor))}"
         return "converge"
@@ -85,7 +85,7 @@ class Convergencia:
 def _oscila_sin_amortiguar(f: mx.Expr, var: str, inf: int) -> str | None:
     """f = A(x)·sin/cos(ωx + φ) con |A| que no tiende a 0: la integral no converge
     (cada semiperiodo aporta ≈ 2|A|/ω, que no se hace pequeño)."""
-    from academic_core.domain.engineering.mathlab import series_numericas as SN
+    from academic_core.domain.circuits.mathlab import series_numericas as SN
 
     if _frecuencia(f, var) is None or not _fases_lineales(f, var):
         return None      # sin x·sin x² converge: con fases no lineales no vale el argumento
@@ -105,7 +105,7 @@ def _oscila_sin_amortiguar(f: mx.Expr, var: str, inf: int) -> str | None:
 
 
 def _fases_lineales(f: mx.Expr, var: str) -> bool:
-    from academic_core.domain.engineering.mathlab import cuasipolinomios as Q
+    from academic_core.domain.circuits.mathlab import cuasipolinomios as Q
 
     def rec(n) -> bool:
         if isinstance(n, mx.Call) and n.name in ("sin", "cos", "tan") and mx.depends(n, var):
@@ -182,7 +182,7 @@ def _cambio_fase(f: mx.Expr, var: str):
             return mx.Root(n.degree, sust(n.radicand))
         return n
     g = mx.Mul(sust(f), mx.Div(mx.Pow(u, mx.Num(1 / p_ - 1)), mx.Num(p_)))
-    from academic_core.domain.engineering.mathlab import multiple as MI
+    from academic_core.domain.circuits.mathlab import multiple as MI
 
     return MI._limpio(g), p_
 
@@ -205,7 +205,7 @@ def _local(f: mx.Expr, var: str, punto: str, lado: str) -> Local:
     if t is None or isinstance(t, LM._CeroAcotado):
         if isinstance(t, LM._CeroAcotado):
             # |e⁻ˣ·sin x| ≤ e⁻ˣ: convergencia absoluta por comparación, antes que Dirichlet
-            from academic_core.domain.engineering.mathlab import series_numericas as SN
+            from academic_core.domain.circuits.mathlab import series_numericas as SN
 
             cota = SN._mayorante(f)
             if cota is not None:
@@ -272,7 +272,7 @@ def _dirichlet(f: mx.Expr, var: str, punto: str, inf: int) -> str | None:
     """
     if not inf:
         return None
-    from academic_core.domain.engineering.mathlab import derive_mv as DM
+    from academic_core.domain.circuits.mathlab import derive_mv as DM
 
     g, h = _parte_oscilante(f, var)
     if g is None or h is None:
@@ -377,7 +377,7 @@ def _factores_mul_div(e: mx.Expr) -> tuple[list, list]:
 
 def _es_seno_coseno(f: mx.Expr, var: str) -> tuple | None:
     """(nombre, a, b, arg) si f es sin/cos de argumento afín a·var + b."""
-    from academic_core.domain.engineering.mathlab import raices as RZ
+    from academic_core.domain.circuits.mathlab import raices as RZ
 
     if not (isinstance(f, mx.Call) and f.name in ("sin", "cos") and len(f.args) == 1):
         return None
@@ -394,8 +394,8 @@ def _es_seno_coseno(f: mx.Expr, var: str) -> tuple | None:
 
 def puntos_singulares(f: mx.Expr, var: str, a: str, b: str) -> list[tuple[str, str]]:
     """(point, side) pairs where the integral is improper, ordered."""
-    from academic_core.domain.engineering.mathlab import estudio as ES
-    from academic_core.domain.engineering.mathlab import raices as RZ
+    from academic_core.domain.circuits.mathlab import estudio as ES
+    from academic_core.domain.circuits.mathlab import raices as RZ
 
     salida: list[tuple[str, str]] = []
     ia, ib = _es_inf(a), _es_inf(b)
@@ -472,8 +472,8 @@ def _intenta_gamma(f: mx.Expr, var: str, a: str, b: str, trace: Trace) -> mx.Exp
     None (la primitiva ya lo intentó antes). El valor se verifica por
     cuadratura en la calculadora como los demás.
     """
-    from academic_core.domain.engineering.mathlab import gamma as G
-    from academic_core.domain.engineering.mathlab import raices as RZ
+    from academic_core.domain.circuits.mathlab import gamma as G
+    from academic_core.domain.circuits.mathlab import raices as RZ
 
     if a.strip() != "0" or _es_inf(b) != 1:
         return None
@@ -530,9 +530,9 @@ def _intenta_gamma(f: mx.Expr, var: str, a: str, b: str, trace: Trace) -> mx.Exp
 def _primitiva_ampliada(f: mx.Expr, var: str, trace: Trace) -> mx.Expr | None:
     """The ML-2 integrator (parts, change of variable, special forms) when E0.1 has
     no rule — e.g. x³·e^(−x/2). Only accepted if differentiating it gives f back."""
-    from academic_core.domain.engineering.mathlab import derive_mv as D
-    from academic_core.domain.engineering.mathlab import integracion as IN
-    from academic_core.domain.engineering.mathlab import verify as V
+    from academic_core.domain.circuits.mathlab import derive_mv as D
+    from academic_core.domain.circuits.mathlab import integracion as IN
+    from academic_core.domain.circuits.mathlab import verify as V
 
     try:
         F = IN.primitiva(f, var, Trace())
@@ -548,9 +548,9 @@ def _primitiva_ampliada(f: mx.Expr, var: str, trace: Trace) -> mx.Expr | None:
 
 def _valor(f: mx.Expr, var: str, a: str, b: str, singulares, trace: Trace) -> mx.Expr | None:
     """Barrow with exact limits of the primitive at every singular point."""
-    from academic_core.domain.engineering.mathlab import calculators as K
-    from academic_core.domain.engineering.symbolic import integrate as I_
-    from academic_core.domain.engineering.symbolic import steps as St
+    from academic_core.domain.circuits.mathlab import calculators as K
+    from academic_core.domain.circuits.symbolic import integrate as I_
+    from academic_core.domain.circuits.symbolic import steps as St
 
     try:
         _c, resultado, _i = I_.antiderivative(mx.to_symbolic(f), var, St.StepLog())
@@ -864,7 +864,7 @@ def _wynn(sumas: list[float]) -> tuple[float, float]:
 
 def _frecuencia(f: mx.Expr, var: str) -> float | None:
     """ω si f lleva sin/cos(ω·x + φ) (la mayor ω); None si no oscila así."""
-    from academic_core.domain.engineering.mathlab import cuasipolinomios as Q
+    from academic_core.domain.circuits.mathlab import cuasipolinomios as Q
 
     omegas = []
 

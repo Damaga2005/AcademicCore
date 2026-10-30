@@ -9,7 +9,7 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 import pytest
 from PySide6.QtCore import Qt
 
-from academic_core.domain.engineering.mathlab import ejercicios as E
+from academic_core.domain.circuits.mathlab import ejercicios as E
 from academic_core.ui import math_lab as M
 
 
@@ -90,7 +90,7 @@ def test_pasos_navegables_y_reproducir(qtbot, panel):
 
 
 def test_el_trozo_afectado_se_resalta():
-    from academic_core.domain.engineering.mathlab.trace import Step
+    from academic_core.domain.circuits.mathlab.trace import Step
     paso = Step(index=0, kind="regla", rule="r", label="derivar el producto",
                 before="x^2*sin(x) + 1", piece="x^2*sin(x)", after="2*x*sin(x) + x^2*cos(x) + 1")
     h = M.paso_html(paso)

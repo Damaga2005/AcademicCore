@@ -32,7 +32,7 @@ import pathlib
 import pytest
 
 SRC = pathlib.Path(__file__).resolve().parents[1] / "src" / "academic_core"
-ML = SRC / "domain" / "engineering" / "mathlab"
+ML = SRC / "domain" / "circuits" / "mathlab"
 
 pytestmark = pytest.mark.arch
 
@@ -62,7 +62,7 @@ def _paquete_de(modulo: str) -> list[str]:
     partes = modulo.split(".")
     if not partes or partes[0] != "academic_core":
         return []
-    if len(partes) > 1 and partes[1] == "engineering":
+    if len(partes) > 1 and partes[1] == "circuits":
         return partes[2:3]
     return partes[1:2]
 
@@ -151,7 +151,7 @@ def test_el_motor_e01_se_amplia_pero_no_se_reescribe():
     every certified feature that depends on it (§11.2 criterion 9). The ML
     extension is a sibling package, and the bridge is ``mvexpr.to_symbolic``.
     """
-    simbolico = SRC / "domain" / "engineering" / "symbolic"
+    simbolico = SRC / "domain" / "circuits" / "symbolic"
     for nombre in ("__init__.py", "expr.py", "derive.py", "integrate.py",
                    "normal.py", "solve.py", "steps.py", "numeric.py"):
         assert (simbolico / nombre).is_file(), f"falta {nombre} del motor E0.1"
@@ -164,8 +164,8 @@ def test_el_puente_al_motor_e01_es_explicito():
     engine's printer; the round trip back through ``from_symbolic`` is what has
     to preserve the mathematics.
     """
-    from academic_core.domain.engineering.mathlab import mvexpr as mx
-    from academic_core.domain.engineering.symbolic.expr import text as texto_e01
+    from academic_core.domain.circuits.mathlab import mvexpr as mx
+    from academic_core.domain.circuits.symbolic.expr import text as texto_e01
     from academic_core.errors import UnsupportedError
 
     ida = mx.to_symbolic(mx.parse("x^2+2x+1"))
@@ -185,7 +185,7 @@ def test_el_puente_al_motor_e01_es_explicito():
 
 def test_la_calculadora_se_puede_llamar_sin_interfaz():
     """§5.9: another laboratory calls the domain function, never a screen."""
-    import academic_core.domain.engineering.mathlab as ML
+    import academic_core.domain.circuits.mathlab as ML
 
     resultado = ML.calcular(ML.Peticion("derivar", "x^3+2x"))
     assert resultado.exacto == "3·x² + 2"
@@ -195,8 +195,8 @@ def test_la_calculadora_se_puede_llamar_sin_interfaz():
 
 def test_el_contrato_declara_su_version():
     """§5.9: the contract carries a version and a consumer declares its own."""
-    import academic_core.domain.engineering.mathlab as ML
-    from academic_core.domain.engineering.mathlab import trace as TR
+    import academic_core.domain.circuits.mathlab as ML
+    from academic_core.domain.circuits.mathlab import trace as TR
     from academic_core.errors import ValidationError
 
     assert ML.CONTRACT_VERSION

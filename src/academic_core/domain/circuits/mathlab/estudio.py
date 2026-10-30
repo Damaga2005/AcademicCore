@@ -29,9 +29,9 @@ from dataclasses import dataclass, field
 from fractions import Fraction
 import math
 
-from academic_core.domain.engineering.mathlab import mvexpr as mx
-from academic_core.domain.engineering.mathlab import raices as RZ
-from academic_core.domain.engineering.mathlab.trace import Trace
+from academic_core.domain.circuits.mathlab import mvexpr as mx
+from academic_core.domain.circuits.mathlab import raices as RZ
+from academic_core.domain.circuits.mathlab.trace import Trace
 from academic_core.errors import  ValidationError
 
 
@@ -40,7 +40,7 @@ def _error(codigo: str, mensaje: str) -> ValidationError:
 
 
 def _limpio(e: mx.Expr) -> mx.Expr:
-    from academic_core.domain.engineering.mathlab import limite as LM
+    from academic_core.domain.circuits.mathlab import limite as LM
 
     return LM._limpio(e)
 
@@ -242,13 +242,13 @@ def _ceros_exactos(g: mx.Expr, var: str, rolle: bool = True):
     """Ceros de g: primero el resolvedor general (exacto y completo con
     exponenciales, logaritmos, radicales y Lambert); si no da la lista completa y
     exacta, la búsqueda de siempre."""
-    from academic_core.domain.engineering.mathlab import ecuacion_general as EG
+    from academic_core.domain.circuits.mathlab import ecuacion_general as EG
 
     base = RZ.ceros(g, var)
     if base.completo and all(r.exacta for r in base.raices):
         return base
     if not base.completo:
-        from academic_core.domain.engineering.mathlab import multiple as MI
+        from academic_core.domain.circuits.mathlab import multiple as MI
 
         try:
             g2 = MI._limpio(g)
@@ -281,7 +281,7 @@ def _ceros_exactos(g: mx.Expr, var: str, rolle: bool = True):
         return base
     if not r.completo or any(s.exacta is None for s in r.soluciones):
         return base
-    from academic_core.domain.engineering.mathlab.numericos import _multiplicidad_num
+    from academic_core.domain.circuits.mathlab.numericos import _multiplicidad_num
 
     def _mult(f, v, x):
         try:
@@ -355,7 +355,7 @@ def _ceros_por_radical(g: mx.Expr, var: str):
             return mx.Call(e.name, tuple(cambia(a) for a in e.args))
         return e
 
-    from academic_core.domain.engineering.mathlab import multiple as MI
+    from academic_core.domain.circuits.mathlab import multiple as MI
 
     try:
         c = RZ.ceros(MI._racional(cambia(g)), t.name)
@@ -485,7 +485,7 @@ def _exactifica(g, var, r):
     accepted only when substituting it annuls g exactly."""
     if r.exacta:
         return r
-    from academic_core.domain.engineering.mathlab import ecuacion_general as EG
+    from academic_core.domain.circuits.mathlab import ecuacion_general as EG
 
     x = r.x
     try:
@@ -495,7 +495,7 @@ def _exactifica(g, var, r):
     if e is None:
         # un cero doble sale de una búsqueda de mínimo y queda a ~1e-8: se pule con
         # Newton sobre g′ (que ahí tiene un cero simple) y se vuelve a intentar
-        from academic_core.domain.engineering.mathlab import derive_mv as DM
+        from academic_core.domain.circuits.mathlab import derive_mv as DM
         try:
             d1 = DM.differentiate(g, var)
             d2 = DM.differentiate(d1, var)
@@ -519,7 +519,7 @@ def _ceros_por_rolle(g: mx.Expr, var: str):
     monotone, so each piece holds at most one zero, present iff g changes sign
     between its ends (limits at ±∞). Gives the COMPLETE list for g defined and
     differentiable on all of ℝ, e.g. atan(x) − x/2."""
-    from academic_core.domain.engineering.mathlab import limite as LM
+    from academic_core.domain.circuits.mathlab import limite as LM
 
     if any(mx.depends(h, var) for h in _fronteras(g)):
         return None
@@ -592,7 +592,7 @@ def base_exactas(g, var):
 
 
 def DM_differentiate(g, var):
-    from academic_core.domain.engineering.mathlab import derive_mv as DM
+    from academic_core.domain.circuits.mathlab import derive_mv as DM
 
     return DM.differentiate(g, var)
 
@@ -655,7 +655,7 @@ class Punto:
 
 def _f_en(e: mx.Expr, var: str, r: RZ.Raiz) -> mx.Expr:
     if r.exacta:
-        from academic_core.domain.engineering.mathlab import multiple as MI
+        from academic_core.domain.circuits.mathlab import multiple as MI
 
         v = _limpio(mx.substitute(e, var, r.valor))
         try:
@@ -712,7 +712,7 @@ class Estudio:
 def _simetria(e: mx.Expr, var: str, dom: Dominio) -> str:
     """Compared on points of the domain whose opposite is also in it — the symbolic
     equivalence check samples on the whole line, and √(4 − x²) is not defined there."""
-    from academic_core.domain.engineering.mathlab import verify as V
+    from academic_core.domain.circuits.mathlab import verify as V
 
     xs = [x for x in V.sample_values(count=24) + [0.37, 1.29, 2.71, 0.05]
           if dom.contiene(x) and dom.contiene(-x) and abs(x) > 1e-9]
@@ -729,8 +729,8 @@ def _simetria(e: mx.Expr, var: str, dom: Dominio) -> str:
 
 
 def estudiar(e: mx.Expr, var: str = "x", trace: Trace | None = None) -> Estudio:
-    from academic_core.domain.engineering.mathlab import derive_mv as DM
-    from academic_core.domain.engineering.mathlab import limite as LM
+    from academic_core.domain.circuits.mathlab import derive_mv as DM
+    from academic_core.domain.circuits.mathlab import limite as LM
 
     trace = trace if trace is not None else Trace()
     dom = dominio(e, var, trace)
@@ -741,7 +741,7 @@ def estudiar(e: mx.Expr, var: str = "x", trace: Trace | None = None) -> Estudio:
     # que hacía decir que sen x crece en (−∞, −31π/2)
     per = None
     try:
-        from academic_core.domain.engineering.mathlab import dominio as DOM
+        from academic_core.domain.circuits.mathlab import dominio as DOM
         if var in mx.variables(e):
             per = DOM.periodo_minimo(e, var)
     except Exception:  # noqa: BLE001
@@ -908,7 +908,7 @@ def extremos_absolutos(e: mx.Expr, var: str, a: mx.Expr, b: mx.Expr,
                        trace: Trace | None = None) -> Absolutos:
     """Weierstrass on [a, b]: hypothesis checked (continuity on the closed interval),
     candidates = ends + critical points + points where f′ does not exist."""
-    from academic_core.domain.engineering.mathlab import derive_mv as DM
+    from academic_core.domain.circuits.mathlab import derive_mv as DM
 
     trace = trace if trace is not None else Trace()
     xa, xb = float(mx.valor_real(a, {})), float(mx.valor_real(b, {}))
@@ -968,7 +968,7 @@ def numero_de_soluciones(e: mx.Expr, var: str, a: mx.Expr | None = None,
     """How many solutions f = 0 has (on [a, b] or on the domain), justified as an exam
     asks: Bolzano for existence on each interval of strict monotony, monotony for
     uniqueness."""
-    from academic_core.domain.engineering.mathlab import derive_mv as DM
+    from academic_core.domain.circuits.mathlab import derive_mv as DM
 
     trace = trace if trace is not None else Trace()
     xa = float(mx.valor_real(a, {})) if a is not None else -RZ.VENTANA

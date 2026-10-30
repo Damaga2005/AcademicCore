@@ -48,12 +48,12 @@ from dataclasses import dataclass
 from decimal import Decimal
 from enum import Enum
 
-from academic_core.domain.engineering.ac.phasors import magnitude, phase, to_polar
-from academic_core.domain.engineering.ac.solution import ACStatus
-from academic_core.domain.engineering.math.decimal_complex import DecimalComplex
-from academic_core.domain.engineering.math.linsolve.problem import NumericMode
-from academic_core.domain.engineering.math.rational import RationalComplex
-from academic_core.domain.engineering.units import Quantity, parse_unit
+from academic_core.domain.circuits.ac.phasors import magnitude, phase, to_polar
+from academic_core.domain.circuits.ac.solution import ACStatus
+from academic_core.domain.circuits.math.decimal_complex import DecimalComplex
+from academic_core.domain.circuits.math.linsolve.problem import NumericMode
+from academic_core.domain.circuits.math.rational import RationalComplex
+from academic_core.domain.circuits.units import Quantity, parse_unit
 
 OHM_SYMBOL = "Ω"
 SIEMENS_SYMBOL = "S"
@@ -108,14 +108,14 @@ class ImpedanceValue:
         The D1 magnitude is in base units (ohm / siemens); it is divided
         by the requested unit's factor so ``to_base()`` round-trips.
         """
-        from academic_core.domain.engineering.math.trig import make_context
+        from academic_core.domain.circuits.math.trig import make_context
 
         unit = parse_unit(unit_symbol)
         ctx = make_context()
         return Quantity(ctx.divide(self.magnitude(), unit.factor), unit)
 
     def to_dict(self) -> dict:
-        from academic_core.domain.engineering.ac.phasors import fmt_cartesian
+        from academic_core.domain.circuits.ac.phasors import fmt_cartesian
 
         return {
             "category": self.category.value,
@@ -353,8 +353,8 @@ def deactivate_sources(circuit, keep: str = ""):
     original excitation — used by network-transfer measurement.
     Returns a NEW list; the input circuit is only read.
     """
-    from academic_core.domain.engineering.circuit import Component
-    from academic_core.domain.engineering.units import Quantity
+    from academic_core.domain.circuits.circuit import Component
+    from academic_core.domain.circuits.units import Quantity
 
     out = []
     for c in circuit.components:
@@ -437,9 +437,9 @@ def _test_port(problem, port: PortDefinition, quantity: str) -> ImpedanceValue:
     value carrying the solver status — never a silent fallback, never a
     replaced verdict.
     """
-    from academic_core.domain.engineering.ac.solver import solve_ac
-    from academic_core.domain.engineering.circuit import Circuit, Component
-    from academic_core.domain.engineering.units import Quantity, parse_unit
+    from academic_core.domain.circuits.ac.solver import solve_ac
+    from academic_core.domain.circuits.circuit import Circuit, Component
+    from academic_core.domain.circuits.units import Quantity, parse_unit
 
     circuit = problem.circuit
     nets = set(circuit.nets)

@@ -28,10 +28,10 @@ import re
 from dataclasses import dataclass
 from fractions import Fraction
 
-from academic_core.domain.engineering.mathlab import cuasipolinomios as Q
-from academic_core.domain.engineering.mathlab import laplace as LP
-from academic_core.domain.engineering.mathlab import mvexpr as mx
-from academic_core.domain.engineering.mathlab.trace import Trace
+from academic_core.domain.circuits.mathlab import cuasipolinomios as Q
+from academic_core.domain.circuits.mathlab import laplace as LP
+from academic_core.domain.circuits.mathlab import mvexpr as mx
+from academic_core.domain.circuits.mathlab.trace import Trace
 from academic_core.errors import UnsupportedError, ValidationError
 
 limpio = Q.limpio
@@ -47,7 +47,7 @@ def _no(mensaje: str) -> UnsupportedError:
 
 
 def _bonito(e):
-    from academic_core.domain.engineering.mathlab import fourier as FO
+    from academic_core.domain.circuits.mathlab import fourier as FO
 
     return FO._bonito(e)
 
@@ -88,7 +88,7 @@ def _rho_de(alfa: mx.Expr) -> mx.Expr:
 
 def z_termino(x: Q.Termino) -> mx.Expr:
     """Z{c·nᵏ·e^{αn}·f(βn)} como expresión racional en z."""
-    from academic_core.domain.engineering.mathlab import derive_mv as DM
+    from academic_core.domain.circuits.mathlab import derive_mv as DM
 
     z = mx.Sym(Z)
     rho = _rho_de(x.alfa)
@@ -332,7 +332,7 @@ class InversaZ:
 
 
 def inversa(X: mx.Expr | str, n: str = "n", trace: Trace | None = None) -> InversaZ:
-    from academic_core.domain.engineering.mathlab import algebra as AL
+    from academic_core.domain.circuits.mathlab import algebra as AL
 
     trace = trace if trace is not None else Trace()
     if isinstance(X, str):
@@ -430,8 +430,8 @@ def _par_repetido(f, n: str):
     """z·(Bz + C)/qᵏ con q cuadrático irreducible repetido: x[n] = Σⱼ nʲ·(aⱼ·φ₁ + bⱼ·φ₂)
     con φ = ρⁿcos θn, ρⁿsen θn (o p₁ⁿ, p₂ⁿ si las raíces son reales); los 2k
     coeficientes salen de x[0], …, x[2k − 1] (división larga) por un sistema exacto."""
-    from academic_core.domain.engineering.mathlab import algebra as AL
-    from academic_core.domain.engineering.mathlab import contorno as CO
+    from academic_core.domain.circuits.mathlab import algebra as AL
+    from academic_core.domain.circuits.mathlab import contorno as CO
 
     c0, b = f.q[0], f.q[1]
     disc = b * b - 4 * c0
@@ -468,7 +468,7 @@ def _par_repetido(f, n: str):
 
 
 def _angulo(c: mx.Expr) -> mx.Expr:
-    from academic_core.domain.engineering.mathlab import multiple as MI
+    from academic_core.domain.circuits.mathlab import multiple as MI
 
     try:
         notable = MI._angulo_notable("acos", c)
@@ -527,7 +527,7 @@ class Diferencias:
 def diferencias(ecuacion: str, x: str | None = None, iniciales: dict | None = None,
                 n: str = "n", trace: Trace | None = None) -> Diferencias:
     """«y[n] - 5/6*y[n-1] + 1/6*y[n-2] = x[n] + x[n-1]»; iniciales = {-1: y[−1], …}."""
-    from academic_core.domain.engineering.mathlab import algebra as AL
+    from academic_core.domain.circuits.mathlab import algebra as AL
 
     trace = trace if trace is not None else Trace()
     iniciales = {int(k): mx.parse(str(v)) for k, v in (iniciales or {}).items()}
@@ -544,7 +544,7 @@ def diferencias(ecuacion: str, x: str | None = None, iniciales: dict | None = No
             simb = f"{nombre.upper()}{k}__"
             resto = resto.replace(m.group(0), simb)
         e = mx.parse(mx.normaliza_entrada(resto)) if resto else mx.Num(Fraction(0))
-        from academic_core.domain.engineering.mathlab import derive_mv as DM
+        from academic_core.domain.circuits.mathlab import derive_mv as DM
         for v in sorted(mx.variables(e)):
             if v.startswith(nombre.upper()) and v.endswith("__"):
                 k = int(v[1:-2])

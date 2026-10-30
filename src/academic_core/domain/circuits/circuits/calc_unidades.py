@@ -9,10 +9,10 @@ from __future__ import annotations
 from decimal import Decimal, ROUND_HALF_UP
 from fractions import Fraction
 
-from academic_core.domain.engineering.circuits.calculadoras import (
+from academic_core.domain.circuits.circuits.calculadoras import (
     CALC, Calculadora, _base, _mag, _res, registra,
 )
-from academic_core.domain.engineering.circuits.contrato import (
+from academic_core.domain.circuits.circuits.contrato import (
     EntradaInvalida, Traza, con_precision,
 )
 
@@ -28,10 +28,10 @@ registra(Calculadora(
 
 def calc_neper(valor: str, direccion: str = "a_db"):
     """Np↔dB con la constante exacta 20·log10(e)."""
-    from academic_core.domain.engineering.math.logarithm import (
+    from academic_core.domain.circuits.math.logarithm import (
         decimal_log10,
     )
-    from academic_core.domain.engineering.math.trig import make_context
+    from academic_core.domain.circuits.math.trig import make_context
     calc = CALC["CI-CALC-neper"]
     t = Traza()
     did = direccion.strip().lower()
@@ -67,7 +67,7 @@ registra(Calculadora(
 
 def calc_prefijos(valor: str, unidad: str):
     """Reescribe una magnitud con el prefijo de ingeniería que toca."""
-    from academic_core.domain.engineering.units import DIMENSIONLESS
+    from academic_core.domain.circuits.units import DIMENSIONLESS
     calc = CALC["CI-CALC-prefijos"]
     q = _mag(valor, unidad, "el valor")
     if q.unit.dimension == DIMENSIONLESS:
@@ -88,7 +88,7 @@ def calc_prefijos(valor: str, unidad: str):
             motivo="el prefijo acerca la mantisa a la unidad")
     # segundo camino: el texto se vuelve a leer y da la misma base
     try:
-        from academic_core.domain.engineering.units import parse_quantity
+        from academic_core.domain.circuits.units import parse_quantity
         ok = parse_quantity(texto).to_base() == base
         det = "relectura cuadra" if ok else "la relectura DIFIERE"
     except Exception as exc:
@@ -106,10 +106,10 @@ registra(Calculadora(
 
 def calc_dimensional(ecuacion: str, valores: str):
     """Comprueba una fórmula con el motor (dimensión + dos puntos)."""
-    from academic_core.domain.engineering.equations import (
+    from academic_core.domain.circuits.equations import (
         EquationError, evaluate, parse_equation,
     )
-    from academic_core.domain.engineering.units import Quantity
+    from academic_core.domain.circuits.units import Quantity
     calc = CALC["CI-CALC-dimensional"]
     t = Traza()
     try:
@@ -203,7 +203,7 @@ registra(Calculadora(
 def calc_tolerancias(modo: str, r1: str, t1: str, r2: str | None = None,
                      t2: str | None = None):
     """Serie/paralelo de 2 R con tolerancia %: peor caso + RSS."""
-    from academic_core.domain.engineering.metrology import (
+    from academic_core.domain.circuits.metrology import (
         o1_inputs as I, o2_propagate as P,
     )
     calc = CALC["CI-CALC-tolerancias"]

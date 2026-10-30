@@ -11,8 +11,8 @@ from dataclasses import dataclass
 from enum import Enum
 from typing import List, Optional, Tuple, Union
 
-from academic_core.domain.engineering.signals.backend import backend
-from academic_core.domain.engineering.signals.errors import SignalsError, SignalsStatus
+from academic_core.domain.circuits.signals.backend import backend
+from academic_core.domain.circuits.signals.errors import SignalsError, SignalsStatus
 
 
 class SignalKind(str, Enum):

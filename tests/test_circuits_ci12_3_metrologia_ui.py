@@ -117,7 +117,7 @@ def test_el_panel_tiene_el_boton_de_la_gum(qtbot, tmp_path):
     os.environ["ACORE_DATA_DIR"] = str(tmp_path / "db")
     from academic_core.application import AcademicApp
     from academic_core.config import Settings
-    from academic_core.ui.engineering import EngineeringPanel
+    from academic_core.ui.circuits import EngineeringPanel
     core = AcademicApp(Settings.load())
     core.settings.ensure_dirs()
     panel = EngineeringPanel(core)

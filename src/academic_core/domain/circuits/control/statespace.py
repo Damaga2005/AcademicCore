@@ -14,13 +14,13 @@ from decimal import Decimal
 from fractions import Fraction
 from typing import Sequence
 
-from academic_core.domain.engineering.control.errors import ControlError, ControlStatus
-from academic_core.domain.engineering.control.poly import (
+from academic_core.domain.circuits.control.errors import ControlError, ControlStatus
+from academic_core.domain.circuits.control.poly import (
     Polynomial,
     durand_kerner_roots,
 )
-from academic_core.domain.engineering.control.tf import TransferFunctionTF
-from academic_core.domain.engineering.math import DecimalComplex, make_context
+from academic_core.domain.circuits.control.tf import TransferFunctionTF
+from academic_core.domain.circuits.math import DecimalComplex, make_context
 
 #: Tolerance below which a real or imaginary part counts as zero.
 EIGEN_TOL = Decimal("1e-18")

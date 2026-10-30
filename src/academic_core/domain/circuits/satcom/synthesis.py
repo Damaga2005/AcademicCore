@@ -14,7 +14,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from decimal import Decimal
 
-from academic_core.domain.engineering.comms.metrics import (
+from academic_core.domain.circuits.comms.metrics import (
     APPROXIMATION,
     EXACT,
     MetricResult,
@@ -26,10 +26,10 @@ from academic_core.domain.engineering.comms.metrics import (
     shannon_capacity,
     to_db10,
 )
-from academic_core.domain.engineering.control.errors import ControlError, ControlStatus
-from academic_core.domain.engineering.math import make_context
-from academic_core.domain.engineering.satcom.constants import  check_magnitude
-from academic_core.domain.engineering.satcom.link import (
+from academic_core.domain.circuits.control.errors import ControlError, ControlStatus
+from academic_core.domain.circuits.math import make_context
+from academic_core.domain.circuits.satcom.constants import  check_magnitude
+from academic_core.domain.circuits.satcom.link import (
     LinkLeg,
     cn0_dbhz,
     cn_db,
@@ -41,7 +41,7 @@ from academic_core.domain.engineering.satcom.link import (
     receive_gain_dbi,
     received_power_dbw,
 )
-from academic_core.domain.engineering.satcom.metrics import k_dbw_per_k_hz
+from academic_core.domain.circuits.satcom.metrics import k_dbw_per_k_hz
 
 MAX_LEGS = 2
 MAX_BISECT_ITER = 200

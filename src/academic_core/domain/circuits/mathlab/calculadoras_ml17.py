@@ -10,13 +10,13 @@ from __future__ import annotations
 
 from fractions import Fraction
 
-from academic_core.domain.engineering.mathlab import codigos as K
-from academic_core.domain.engineering.mathlab import contract as C
-from academic_core.domain.engineering.mathlab import discreta as D
-from academic_core.domain.engineering.mathlab import informacion as N
-from academic_core.domain.engineering.mathlab import verify as V
-from academic_core.domain.engineering.mathlab.calculators import _finalizar, con_discrepancia
-from academic_core.domain.engineering.mathlab.trace import Trace
+from academic_core.domain.circuits.mathlab import codigos as K
+from academic_core.domain.circuits.mathlab import contract as C
+from academic_core.domain.circuits.mathlab import discreta as D
+from academic_core.domain.circuits.mathlab import informacion as N
+from academic_core.domain.circuits.mathlab import verify as V
+from academic_core.domain.circuits.mathlab.calculators import _finalizar, con_discrepancia
+from academic_core.domain.circuits.mathlab.trace import Trace
 
 
 def _dict(peticion: C.Peticion, que: str) -> dict:
@@ -316,7 +316,7 @@ def _informacion(peticion: C.Peticion) -> C.Resultado:
         return _ok(peticion, trace, f"C = {r['C']:.6g}",
                    "capacidad de canal", f"C = {r['C']:.6g}")
     if calculo == "huffman_check":
-        from academic_core.domain.engineering.mathlab import grafos as G
+        from academic_core.domain.circuits.mathlab import grafos as G
 
         probs = e.get("probs", {"a": "1/2", "b": "1/4", "c": "1/4"})
         h = G.huffman(probs, trace)

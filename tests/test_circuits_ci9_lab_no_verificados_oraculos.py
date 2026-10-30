@@ -78,7 +78,7 @@ def test_angulo_recto_sin_el_resto_de_28_cifras():
 
 @pytest.mark.parametrize("texto", ["", "1x", "abc", "1∠", "-1∠30", "inf", "nan+1j"])
 def test_lector_de_complejos_rechaza(texto):
-    from academic_core.domain.engineering.circuits.contrato import EntradaInvalida
+    from academic_core.domain.circuits.circuits.contrato import EntradaInvalida
     with pytest.raises(EntradaInvalida):
         _complejo(texto, "x")
 
@@ -279,7 +279,7 @@ def test_red_termica_pico_por_superposicion_de_pulsos():
 
 
 def test_gbw_vista_igual_al_dominio():
-    from academic_core.domain.engineering.circuits.calc_dispositivos import calc_gbw_etapa
+    from academic_core.domain.circuits.circuits.calc_dispositivos import calc_gbw_etapa
     c = _defectos("gbw_etapa")
     vista = calcula("gbw_etapa", c)
     r = calc_gbw_etapa(c["gm"], c["rpi"], c["cpi"], c["cmu"], c["rs"], c["rl"])

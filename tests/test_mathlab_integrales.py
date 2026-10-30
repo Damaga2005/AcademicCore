@@ -8,10 +8,10 @@ from __future__ import annotations
 
 import pytest
 
-from academic_core.domain.engineering.mathlab import derive_mv
-from academic_core.domain.engineering.mathlab import mvexpr as mx
-from academic_core.domain.engineering.mathlab import verify as V
-from academic_core.domain.engineering.symbolic import integrate as I
+from academic_core.domain.circuits.mathlab import derive_mv
+from academic_core.domain.circuits.mathlab import mvexpr as mx
+from academic_core.domain.circuits.mathlab import verify as V
+from academic_core.domain.circuits.symbolic import integrate as I
 
 #: every one of these was refused before, and all of them verify now
 POTENCIAS = [

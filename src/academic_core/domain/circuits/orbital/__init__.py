@@ -8,8 +8,8 @@ Satcom (link budgets take distance as input; this package computes
 orbital motion).
 """
 
-from academic_core.domain.engineering.orbital.bodies import EARTH, CentralBody, make_body
-from academic_core.domain.engineering.orbital.constants import (
+from academic_core.domain.circuits.orbital.bodies import EARTH, CentralBody, make_body
+from academic_core.domain.circuits.orbital.constants import (
     EARTH_MASS_KG,
     EARTH_MU_M3_S2,
     EARTH_PROVENANCE,
@@ -19,18 +19,18 @@ from academic_core.domain.engineering.orbital.constants import (
     gravitational_parameter,
     newton_g,
 )
-from academic_core.domain.engineering.orbital.elements import (
+from academic_core.domain.circuits.orbital.elements import (
     FRAMES,
     SCHEMA as ELEMENTS_SCHEMA,
     ClassicalElements,
 )
-from academic_core.domain.engineering.orbital.kepler import (
+from academic_core.domain.circuits.orbital.kepler import (
     eccentric_from_mean_rad,
     eccentric_from_true_rad,
     mean_from_eccentric_rad,
     true_from_eccentric_rad,
 )
-from academic_core.domain.engineering.orbital.orbits import (
+from academic_core.domain.circuits.orbital.orbits import (
     altitude_from_radius_m,
     apoapsis_m,
     circular_period_s,

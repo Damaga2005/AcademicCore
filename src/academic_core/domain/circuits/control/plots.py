@@ -19,21 +19,21 @@ from __future__ import annotations
 from dataclasses import dataclass
 from decimal import Decimal
 
-from academic_core.domain.engineering.control.errors import ControlError, ControlStatus
-from academic_core.domain.engineering.control.locus import (
+from academic_core.domain.circuits.control.errors import ControlError, ControlStatus
+from academic_core.domain.circuits.control.locus import (
     MAX_LOCUS_GAINS,
     asymptote_report,
     jw_crossings,
     locus,
     locus_point,
 )
-from academic_core.domain.engineering.control.margins import (
+from academic_core.domain.circuits.control.margins import (
     NYQUIST_OMEGA_MAX,
     NYQUIST_POINTS_PER_DECADE,
     _wrapped_phase_deg,
     nyquist,
 )
-from academic_core.domain.engineering.control.response import (
+from academic_core.domain.circuits.control.response import (
     MAX_TIME_POINTS,
     STEP_MIN_POINTS,
     _auto_t_end,
@@ -41,15 +41,15 @@ from academic_core.domain.engineering.control.response import (
     _time_grid,
     step_response,
 )
-from academic_core.domain.engineering.control.stability import pole_inventory
-from academic_core.domain.engineering.control.tf import (
+from academic_core.domain.circuits.control.stability import pole_inventory
+from academic_core.domain.circuits.control.tf import (
     TransferFunctionTF,
     feedback,
     make_tf,
     tf_to_zpk,
 )
-from academic_core.domain.engineering.math import DecimalComplex, make_context
-from academic_core.domain.engineering.math.logarithm import (
+from academic_core.domain.circuits.math import DecimalComplex, make_context
+from academic_core.domain.circuits.math.logarithm import (
     decimal_log10,
     decimal_nth_root,
 )

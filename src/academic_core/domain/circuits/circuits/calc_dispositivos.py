@@ -14,15 +14,15 @@ from __future__ import annotations
 from decimal import Decimal
 from fractions import Fraction
 
-from academic_core.domain.engineering.circuit import Circuit, Component
-from academic_core.domain.engineering.circuits.calculadoras import (
+from academic_core.domain.circuits.circuit import Circuit, Component
+from academic_core.domain.circuits.circuits.calculadoras import (
     CALC, Calculadora, _base, _mag, _res, registra,
 )
-from academic_core.domain.engineering.circuits.contrato import (
+from academic_core.domain.circuits.circuits.contrato import (
     EntradaInvalida, Traza, con_precision,
 )
-from academic_core.domain.engineering.math.trig import decimal_pi
-from academic_core.domain.engineering.units import Quantity, parse_unit
+from academic_core.domain.circuits.math.trig import decimal_pi
+from academic_core.domain.circuits.units import Quantity, parse_unit
 
 Q_C = Decimal("1.602176634e-19")      # carga del electrón (exacta SI)
 K_B = Decimal("1.380649e-23")         # Boltzmann (exacta SI)
@@ -175,7 +175,7 @@ def calc_diodo(is_: str = "1e-14 A", n: str = "1",
                vt: str = "25.85 mV", vd: str | None = None,
                vcc: str | None = None, r: str | None = None):
     """Shockley I(Vd), r_d y punto Q con resistencia de carga."""
-    from academic_core.domain.engineering.mna.diode import DiodeParams
+    from academic_core.domain.circuits.mna.diode import DiodeParams
     calc = CALC["CI-CALC-diodo"]
     Is = _q(is_, "A", "Is")
     nn = _q(n, "1", "n")
@@ -230,7 +230,7 @@ def calc_diodo(is_: str = "1e-14 A", n: str = "1",
 
 def _diodo_por_mna(Is, nn, Vt, Vcc, R, qvd, qid) -> tuple:
     """El mismo Q por Newton del MNA no lineal."""
-    from academic_core.domain.engineering.mna.nonlinear import (
+    from academic_core.domain.circuits.mna.nonlinear import (
         NonlinearStatus, solve_nonlinear_dc,
     )
     try:
@@ -428,7 +428,7 @@ def calc_bjt_q(vcc: str, r1: str, r2: str, rc: str, re: str,
 
 def _bjt_q_por_mna(Vcc, R1, R2, RC, RE, B, vce, region) -> tuple:
     """Mismo divisor con Ebers-Moll: región + VCE al 25 %."""
-    from academic_core.domain.engineering.mna.nonlinear import (
+    from academic_core.domain.circuits.mna.nonlinear import (
         NonlinearStatus, solve_nonlinear_dc,
     )
     try:
@@ -522,10 +522,10 @@ def calc_bjt_ps(ic: str, beta: str = "100", va: str = "100 V",
 
 def _bjt_ps_por_motor(IC, B, gm, rpi) -> tuple:
     """gm y rπ contra solve_small_signal_ac en el mismo punto."""
-    from academic_core.domain.engineering.ac.small_signal import (
+    from academic_core.domain.circuits.ac.small_signal import (
         solve_small_signal_ac,
     )
-    from academic_core.domain.engineering.ac.solution import ACStatus
+    from academic_core.domain.circuits.ac.solution import ACStatus
     try:
         vbe = VT_300 * (IC / Decimal("1e-14")).ln()
         c = Circuit("bjt-ps-mna")
@@ -589,7 +589,7 @@ def calc_mos_q(vcc: str, r1: str, r2: str, rd: str, k: str, vth: str):
     R2 = _q(r2, "ohm", "R2")
     RD = _q(rd, "ohm", "RD")
     # K en A/V² entra como número plano (el lector no tiene A/V²)
-    from academic_core.domain.engineering.circuits.dispositivos_ext import _kfac
+    from academic_core.domain.circuits.circuits.dispositivos_ext import _kfac
     K = _kfac(k, "K (A/V²)")      # prefijo SI opcional («0.5m») como en los enunciados
     Vth = _q(vth, "V", "Vth")
     if min(Vcc, R1, R2, RD, K) <= 0 or Vth <= 0:
@@ -647,8 +647,8 @@ def _mos_q_por_mna(Vcc, R1, R2, RD, K, Vth, idq, region) -> tuple:
     encendido real), y entonces «verificaría» lo falso. El punto de
     operación del motor sobre MI solución no tiene raíces que elegir.
     """
-    from academic_core.domain.engineering.math.trig import make_context
-    from academic_core.domain.engineering.mna.mosfet import (
+    from academic_core.domain.circuits.math.trig import make_context
+    from academic_core.domain.circuits.mna.mosfet import (
         MOSParams, mos_operating_point,
     )
     try:
@@ -686,7 +686,7 @@ def calc_mos_ps(id_: str, k: str, vth: str, lam: str = "0",
     """gm = 2·ID/Vov, ro = 1/(λ·ID), Av de la fuente común."""
     calc = CALC["CI-CALC-mos-ps"]
     ID = _q(id_, "A", "ID")
-    from academic_core.domain.engineering.circuits.dispositivos_ext import _kfac
+    from academic_core.domain.circuits.circuits.dispositivos_ext import _kfac
     K = _kfac(k, "K (A/V²)")      # prefijo SI opcional («0.5m») como en los enunciados
     Vth = _q(vth, "V", "Vth")
     LAM = _num(lam, "lambda (1/V)")
@@ -715,14 +715,14 @@ def calc_mos_ps(id_: str, k: str, vth: str, lam: str = "0",
 
 def _mos_ps_por_motor(ID, K, Vth, gm) -> tuple:
     """gm contra solve_small_signal_ac con VGS fijada al Vov."""
-    from academic_core.domain.engineering.ac.small_signal import (
+    from academic_core.domain.circuits.ac.small_signal import (
         solve_small_signal_ac,
     )
-    from academic_core.domain.engineering.ac.solution import ACStatus
-    from academic_core.domain.engineering.mna.mosfet import (
+    from academic_core.domain.circuits.ac.solution import ACStatus
+    from academic_core.domain.circuits.mna.mosfet import (
         KP_DIM, LAMBDA_DIM,
     )
-    from academic_core.domain.engineering.units import Unit
+    from academic_core.domain.circuits.units import Unit
     # mismo convenio que en _mos_q_por_mna: Kp del motor = 2·K
     kp_u = Unit("A/V2", "A", "", KP_DIM, Decimal(1))
     lam_u = Unit("1/V", "V", "", LAMBDA_DIM, Decimal(1))
@@ -806,8 +806,8 @@ def calc_jfet(idss: str, vp: str, rs: str, rd: str, vcc: str):
 
 def _jfet_por_mna(Idss, Vp, RS, RD, Vcc, idq, region) -> tuple:
     """Mi (VD, VG, VS) evaluada con el JFET cuadrático (sin Newton)."""
-    from academic_core.domain.engineering.math.trig import make_context
-    from academic_core.domain.engineering.mna.jfet import (
+    from academic_core.domain.circuits.math.trig import make_context
+    from academic_core.domain.circuits.mna.jfet import (
         JFETParams, jfet_operating_point,
     )
     try:

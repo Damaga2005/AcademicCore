@@ -10,7 +10,7 @@ from __future__ import annotations
 from collections import defaultdict, deque
 from dataclasses import dataclass
 
-from academic_core.domain.engineering.circuit import Circuit, Component
+from academic_core.domain.circuits.circuit import Circuit, Component
 
 
 @dataclass(frozen=True)

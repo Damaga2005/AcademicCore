@@ -1,6 +1,6 @@
 """ElectronicsEquation registry (Phase 8-A).
 
-Reuses F6/F7's real equation engine (`academic_core.domain.engineering
+Reuses F6/F7's real equation engine (`academic_core.domain.circuits
 .equations.parse_equation` / `evaluate`) for exact representation and
 evaluation — never re-implements formula parsing. Where a formula already
 exists in F6/F7's curated library (`engineering.calc.LIBRARY`), it is
@@ -12,8 +12,8 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 
-from academic_core.domain.engineering.calc import LIBRARY as _F6_LIBRARY
-from academic_core.domain.engineering.equations import Equation, parse_equation
+from academic_core.domain.circuits.calc import LIBRARY as _F6_LIBRARY
+from academic_core.domain.circuits.equations import Equation, parse_equation
 from academic_core.domain.electronics.types import Generality, provenance
 
 EQUATIONS_VERSION = "f8a-equations/1.0"

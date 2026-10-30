@@ -17,13 +17,13 @@ from __future__ import annotations
 from dataclasses import dataclass
 from decimal import Decimal
 
-from academic_core.domain.engineering.comms.metrics import from_db10, to_db10
-from academic_core.domain.engineering.control.errors import ControlError, ControlStatus
-from academic_core.domain.engineering.control.response import decimal_exp
-from academic_core.domain.engineering.math import make_context
-from academic_core.domain.engineering.math.logarithm import decimal_ln10, decimal_log10
-from academic_core.domain.engineering.satcom.antennas import dbd_to_dbi, dbi_to_dbd
-from academic_core.domain.engineering.satcom.constants import boltzmann_k, check_magnitude
+from academic_core.domain.circuits.comms.metrics import from_db10, to_db10
+from academic_core.domain.circuits.control.errors import ControlError, ControlStatus
+from academic_core.domain.circuits.control.response import decimal_exp
+from academic_core.domain.circuits.math import make_context
+from academic_core.domain.circuits.math.logarithm import decimal_ln10, decimal_log10
+from academic_core.domain.circuits.satcom.antennas import dbd_to_dbi, dbi_to_dbd
+from academic_core.domain.circuits.satcom.constants import boltzmann_k, check_magnitude
 
 ABSOLUTE_LABELS = ("dBW", "dBm", "dBi", "dBd", "dB/K", "dBHz", "dBK")
 POWER_LABELS = ("dBW", "dBm", "dBHz")

@@ -11,10 +11,10 @@ if anyone claims completeness); they do not resolve it.
 """
 import pytest
 
-from academic_core.domain.engineering.circuit import Circuit, Component
-from academic_core.domain.engineering.mna.errors import InvalidCircuitError
-from academic_core.domain.engineering.mna.problem import build_mna_problem
-from academic_core.domain.engineering.units import parse_quantity
+from academic_core.domain.circuits.circuit import Circuit, Component
+from academic_core.domain.circuits.mna.errors import InvalidCircuitError
+from academic_core.domain.circuits.mna.problem import build_mna_problem
+from academic_core.domain.circuits.units import parse_quantity
 
 
 def Q(text):

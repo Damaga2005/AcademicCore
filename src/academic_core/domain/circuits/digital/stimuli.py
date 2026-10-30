@@ -16,7 +16,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from decimal import Context, Decimal, Inexact, InvalidOperation, Overflow, localcontext
 
-from academic_core.domain.engineering.digital.core import (
+from academic_core.domain.circuits.digital.core import (
     LogicState,
     _invalid,
     check_id,

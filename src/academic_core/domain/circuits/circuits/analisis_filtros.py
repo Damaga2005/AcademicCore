@@ -17,18 +17,18 @@ from __future__ import annotations
 from decimal import Decimal
 from fractions import Fraction
 
-from academic_core.domain.engineering.circuit import Circuit, Component
-from academic_core.domain.engineering.circuits.calc_dispositivos import _num, _q
-from academic_core.domain.engineering.circuits.calculadoras import (
+from academic_core.domain.circuits.circuit import Circuit, Component
+from academic_core.domain.circuits.circuits.calc_dispositivos import _num, _q
+from academic_core.domain.circuits.circuits.calculadoras import (
     CALC, Calculadora, _res, registra,
 )
-from academic_core.domain.engineering.circuits.contrato import (
+from academic_core.domain.circuits.circuits.contrato import (
     EntradaInvalida, Traza, con_precision,
 )
-from academic_core.domain.engineering.math.trig import (
+from academic_core.domain.circuits.math.trig import (
     decimal_atan2, decimal_pi, decimal_sqrt,
 )
-from academic_core.domain.engineering.units import Quantity, parse_unit
+from academic_core.domain.circuits.units import Quantity, parse_unit
 
 Poli = tuple
 _F = Fraction
@@ -260,7 +260,7 @@ def _frac_lista(coefs, que):
 
 def h_de_circuito(circuito: Circuit, nodo: str) -> tuple:
     """``(num, den)`` exactos de ``V(nodo)/V_fuente`` (una sola fuente V, valor distinto de 0)."""
-    from academic_core.domain.engineering.circuits.laplace_circuito import tension_en_s
+    from academic_core.domain.circuits.circuits.laplace_circuito import tension_en_s
     fuentes = [c for c in circuito.components if c.type.upper() == "V"]
     if len(fuentes) != 1:
         raise EntradaInvalida("se necesita exactamente una fuente de tensión de entrada")
@@ -342,7 +342,7 @@ def calc_twin_t(r: str, c: str, desajuste: str = "0"):
 
 
 def _twin_t_vs_mna(circ, num, den) -> tuple:
-    from academic_core.domain.engineering.ac import magnitude, solve_ac
+    from academic_core.domain.circuits.ac import magnitude, solve_ac
     try:
         peor = Decimal(0)
         w_ref = _frecuencias_de(circ)
@@ -472,7 +472,7 @@ def calc_sallen_key(r1: str, r2: str, c1: str, c2: str, r3: str, r4: str):
 
 
 def _sk_vs_mna(R1, R2, C1, C2, R3, R4, K, a2, a1) -> tuple:
-    from academic_core.domain.engineering.ac import magnitude, solve_ac
+    from academic_core.domain.circuits.ac import magnitude, solve_ac
     circ = _circuito_sk(R1, R2, C1, C2, R3, R4)
     w0 = 1 / decimal_sqrt(a2)
     try:

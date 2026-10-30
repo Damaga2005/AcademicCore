@@ -24,9 +24,9 @@ from dataclasses import dataclass, field
 from fractions import Fraction
 from typing import Callable
 
-from academic_core.domain.engineering.mathlab import mvexpr as mx
-from academic_core.domain.engineering.mathlab.eventos import Generador
-from academic_core.domain.engineering.mathlab.trace import Trace
+from academic_core.domain.circuits.mathlab import mvexpr as mx
+from academic_core.domain.circuits.mathlab.eventos import Generador
+from academic_core.domain.circuits.mathlab.trace import Trace
 from academic_core.errors import UnsupportedError, ValidationError
 
 
@@ -1215,7 +1215,7 @@ def _resta(a, b):
 
 
 def simplifica(e: mx.Expr) -> mx.Expr:
-    from academic_core.domain.engineering.mathlab import calculators as K
+    from academic_core.domain.circuits.mathlab import calculators as K
 
     try:
         e = K.pliega_constante(e)

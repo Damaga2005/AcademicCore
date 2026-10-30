@@ -12,8 +12,8 @@ from __future__ import annotations
 import math
 from fractions import Fraction
 
-from academic_core.domain.engineering.mathlab import eventos as EV
-from academic_core.domain.engineering.mathlab.trace import DETALLADO, Trace
+from academic_core.domain.circuits.mathlab import eventos as EV
+from academic_core.domain.circuits.mathlab.trace import DETALLADO, Trace
 from academic_core.errors import UnsupportedError, ValidationError
 
 
@@ -65,7 +65,7 @@ def _mat(P) -> list[list[Fraction]]:
 
 def _inv(M):
     """Inversa exacta en ℚ por Gauss-Jordan; None si singular."""
-    from academic_core.domain.engineering.mathlab import lineal as L
+    from academic_core.domain.circuits.mathlab import lineal as L
 
     n = len(M)
     Q = L.cuerpo("Q")

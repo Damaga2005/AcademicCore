@@ -20,11 +20,11 @@ from dataclasses import dataclass
 from fractions import Fraction
 from typing import Any, Sequence
 
-from academic_core.domain.engineering.mathlab import lineal as L
-from academic_core.domain.engineering.mathlab import mvexpr as mx
-from academic_core.domain.engineering.mathlab import poly as P
-from academic_core.domain.engineering.mathlab import polynomials as polys
-from academic_core.domain.engineering.mathlab.matrices_avanzadas import (
+from academic_core.domain.circuits.mathlab import lineal as L
+from academic_core.domain.circuits.mathlab import mvexpr as mx
+from academic_core.domain.circuits.mathlab import poly as P
+from academic_core.domain.circuits.mathlab import polynomials as polys
+from academic_core.domain.circuits.mathlab.matrices_avanzadas import (
     PasoMatricial,
     gram_schmidt,
     transpuesta,

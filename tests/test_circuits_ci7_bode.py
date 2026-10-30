@@ -16,7 +16,7 @@ from decimal import Decimal
 
 import pytest
 
-from academic_core.domain.engineering.lab.model import BodeData, BodePointData
+from academic_core.domain.circuits.lab.model import BodeData, BodePointData
 from academic_core.ui.bode import BodePlot
 
 

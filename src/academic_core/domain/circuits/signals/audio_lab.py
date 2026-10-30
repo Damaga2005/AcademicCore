@@ -34,15 +34,15 @@ from dataclasses import dataclass
 from enum import Enum
 from typing import Dict, List, Optional, Sequence, Tuple
 
-from academic_core.domain.engineering.signals.biquad_sos import BiquadCascade, BiquadSection
-from academic_core.domain.engineering.signals.conv import apparent_frequency
-from academic_core.domain.engineering.signals.dtmf import (
+from academic_core.domain.circuits.signals.biquad_sos import BiquadCascade, BiquadSection
+from academic_core.domain.circuits.signals.conv import apparent_frequency
+from academic_core.domain.circuits.signals.dtmf import (
     DTMF_HIGH_FREQS,
     DTMF_KEYPAD,
     DTMF_LOW_FREQS,
     _goertzel_magnitude,
 )
-from academic_core.domain.engineering.signals.errors import SignalsError, SignalsStatus
+from academic_core.domain.circuits.signals.errors import SignalsError, SignalsStatus
 
 
 # ---------------------------------------------------------------------------

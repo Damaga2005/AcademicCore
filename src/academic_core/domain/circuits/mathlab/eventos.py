@@ -28,7 +28,7 @@ from dataclasses import dataclass, field
 from fractions import Fraction
 from typing import Callable
 
-from academic_core.domain.engineering.mathlab.trace import Trace
+from academic_core.domain.circuits.mathlab.trace import Trace
 from academic_core.errors import ValidationError
 
 MASK = (1 << 64) - 1
@@ -103,7 +103,7 @@ class Markov:
 
 
 def _matriz_estocastica(P) -> list[list[Fraction]]:
-    from academic_core.domain.engineering.mathlab import lineal as L
+    from academic_core.domain.circuits.mathlab import lineal as L
 
     Q = L.cuerpo("Q")
     M = L.matriz(P, Q)
@@ -120,7 +120,7 @@ def _matriz_estocastica(P) -> list[list[Fraction]]:
 
 def estacionaria(P, trace: Trace | None = None) -> tuple[Fraction, ...] | None:
     """Solve π·P = π, Σπ = 1 exactly over ℚ; None if the solution is not unique."""
-    from academic_core.domain.engineering.mathlab import lineal as L
+    from academic_core.domain.circuits.mathlab import lineal as L
 
     trace = trace if trace is not None else Trace()
     M = _matriz_estocastica(P)

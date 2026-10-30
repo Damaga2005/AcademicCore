@@ -24,18 +24,18 @@ from __future__ import annotations
 
 from decimal import Decimal
 
-from academic_core.domain.engineering.circuit import Circuit, Component
-from academic_core.domain.engineering.circuits.calc_dispositivos import _q
-from academic_core.domain.engineering.circuits.calculadoras import (
+from academic_core.domain.circuits.circuit import Circuit, Component
+from academic_core.domain.circuits.circuits.calc_dispositivos import _q
+from academic_core.domain.circuits.circuits.calculadoras import (
     CALC, Calculadora, _res, registra,
 )
-from academic_core.domain.engineering.circuits.contrato import (
+from academic_core.domain.circuits.circuits.contrato import (
     EntradaInvalida, Traza, con_precision,
 )
-from academic_core.domain.engineering.math.trig import (
+from academic_core.domain.circuits.math.trig import (
     decimal_atan2, decimal_pi, decimal_sqrt,
 )
-from academic_core.domain.engineering.units import Quantity, parse_unit
+from academic_core.domain.circuits.units import Quantity, parse_unit
 
 registra(Calculadora(
     "CI-CALC-mfb-pasabanda", "filtros", "MFB paso banda: ω₀, Q, ganancia y sensibilidad",
@@ -115,7 +115,7 @@ def _h(num, den, w: Decimal):
 
 
 def _contra_mna(circ, salida: str, num, den, frecuencias_w: list) -> tuple:
-    from academic_core.domain.engineering.ac import magnitude, solve_ac
+    from academic_core.domain.circuits.ac import magnitude, solve_ac
     try:
         peor = Decimal(0)
         for w in frecuencias_w:

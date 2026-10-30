@@ -15,8 +15,8 @@ import shutil
 
 import pytest
 
-from academic_core.domain.engineering.circuit import Circuit, Component
-from academic_core.domain.engineering.units import parse_quantity as q
+from academic_core.domain.circuits.circuit import Circuit, Component
+from academic_core.domain.circuits.units import parse_quantity as q
 
 pytestmark = [
     pytest.mark.external,

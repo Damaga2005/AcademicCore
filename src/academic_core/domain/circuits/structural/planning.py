@@ -14,9 +14,9 @@ from dataclasses import asdict, dataclass, field
 from datetime import datetime, timezone
 from typing import Any
 
-from academic_core.domain.engineering.structural.elements import CircuitGraph
-from academic_core.domain.engineering.structural.rules import RecognitionMatch
-from academic_core.domain.engineering.structural.types import (
+from academic_core.domain.circuits.structural.elements import CircuitGraph
+from academic_core.domain.circuits.structural.rules import RecognitionMatch
+from academic_core.domain.circuits.structural.types import (
     AnalysisType,
     ApplicabilityStatus,
     ConfidenceLevel,

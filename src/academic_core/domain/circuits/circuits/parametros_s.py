@@ -24,19 +24,19 @@ from __future__ import annotations
 from dataclasses import dataclass
 from decimal import Decimal
 
-from academic_core.domain.engineering.ac.impedance import PortDefinition
-from academic_core.domain.engineering.ac.twoport import (
+from academic_core.domain.circuits.ac.impedance import PortDefinition
+from academic_core.domain.circuits.ac.twoport import (
     TwoPortCategory,
     TwoPortError,
     abcd_parameters,
     y_parameters,
     z_parameters,
 )
-from academic_core.domain.engineering.circuits.contrato import EntradaInvalida
-from academic_core.domain.engineering.control.errors import ControlError
-from academic_core.domain.engineering.math import DecimalComplex, make_context
-from academic_core.domain.engineering.rf.networks import make_abcd
-from academic_core.domain.engineering.rf.sparams import abcd_to_s
+from academic_core.domain.circuits.circuits.contrato import EntradaInvalida
+from academic_core.domain.circuits.control.errors import ControlError
+from academic_core.domain.circuits.math import DecimalComplex, make_context
+from academic_core.domain.circuits.rf.networks import make_abcd
+from academic_core.domain.circuits.rf.sparams import abcd_to_s
 
 #: Tope de frecuencias por barrido (cada punto son cuatro resoluciones del MNA).
 MAX_FRECUENCIAS = 200

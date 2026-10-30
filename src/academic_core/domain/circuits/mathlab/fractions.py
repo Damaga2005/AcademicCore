@@ -31,8 +31,8 @@ from __future__ import annotations
 from dataclasses import dataclass
 from fractions import Fraction
 
-from academic_core.domain.engineering.mathlab import verify as V
-from academic_core.domain.engineering.mathlab.trace import Trace
+from academic_core.domain.circuits.mathlab import verify as V
+from academic_core.domain.circuits.mathlab.trace import Trace
 from academic_core.errors import ValidationError
 
 MAX_DENOMINADOR = 10 ** 18
@@ -412,6 +412,6 @@ def verificar_operacion(f: Fraction, operacion: str, a: Fraction,
 
 
 def _como_expresion(f: Fraction):
-    from academic_core.domain.engineering.mathlab import mvexpr as mx
+    from academic_core.domain.circuits.mathlab import mvexpr as mx
 
     return mx.num(f)

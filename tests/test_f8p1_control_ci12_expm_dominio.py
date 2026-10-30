@@ -25,10 +25,10 @@ from math import factorial
 
 import pytest
 
-from academic_core.domain.engineering.control import discrete as DS
-from academic_core.domain.engineering.control.errors import ControlError, ControlStatus
-from academic_core.domain.engineering.control.response import decimal_exp
-from academic_core.domain.engineering.math import make_context
+from academic_core.domain.circuits.control import discrete as DS
+from academic_core.domain.circuits.control.errors import ControlError, ControlStatus
+from academic_core.domain.circuits.control.response import decimal_exp
+from academic_core.domain.circuits.math import make_context
 
 D = Decimal
 F = Fraction

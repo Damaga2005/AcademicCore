@@ -81,7 +81,7 @@ class EyePlot(QWidget):
         """Vuelve a dibujar el ojo con el periodo actual ✓."""
         if not self._muestras:
             return
-        from academic_core.domain.engineering.circuits.simulacion import (
+        from academic_core.domain.circuits.circuits.simulacion import (
             diagrama_ojo,
         )
         tiempos, valores = self._muestras

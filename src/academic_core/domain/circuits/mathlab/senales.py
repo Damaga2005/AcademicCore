@@ -26,7 +26,7 @@ import math
 from dataclasses import dataclass, field
 from fractions import Fraction
 
-from academic_core.domain.engineering.mathlab.trace import Trace
+from academic_core.domain.circuits.mathlab.trace import Trace
 from academic_core.errors import UnsupportedError, ValidationError
 
 INF = None  # extremo infinito en un segmento
@@ -616,8 +616,8 @@ def _conv_exacta(base_x, base_h, rupturas, des, esc):
     """Tramos exactos de x ∗ h: en cada intervalo, Σ ∫ x(u)·h(t−u) du con límites
     constantes o t − c (fijos dentro del intervalo). None si algo no se integra."""
     import importlib
-    C_ = importlib.import_module("academic_core.domain.engineering.mathlab.contract")
-    mx_ = importlib.import_module("academic_core.domain.engineering.mathlab.mvexpr")
+    C_ = importlib.import_module("academic_core.domain.circuits.mathlab.contract")
+    mx_ = importlib.import_module("academic_core.domain.circuits.mathlab.mvexpr")
     puntos = list(rupturas)
     con_cola = any(sg.b is None for sg in base_x + base_h)
     intervalos = [(puntos[i], puntos[i + 1]) for i in range(len(puntos) - 1)
@@ -668,7 +668,7 @@ def _conv_exacta(base_x, base_h, rupturas, des, esc):
         if des != 0:
             expr = mx_.substitute(expr, "t", mx_.parse(f"t - {_q_txt(des)}"))
         try:
-            from academic_core.domain.engineering.mathlab.calculators import _presentable
+            from academic_core.domain.circuits.mathlab.calculators import _presentable
             expr = _presentable(expr, Trace(), profunda=True)
         except Exception:
             pass

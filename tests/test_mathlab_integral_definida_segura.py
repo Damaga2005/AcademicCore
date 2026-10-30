@@ -12,11 +12,11 @@ import math
 
 import pytest
 
-import academic_core.domain.engineering.mathlab as ML
-from academic_core.domain.engineering.mathlab import continuidad as K
-from academic_core.domain.engineering.mathlab import mvexpr as mx
-from academic_core.domain.engineering.mathlab import verify as V
-from academic_core.domain.engineering.symbolic import integrate as I
+import academic_core.domain.circuits.mathlab as ML
+from academic_core.domain.circuits.mathlab import continuidad as K
+from academic_core.domain.circuits.mathlab import mvexpr as mx
+from academic_core.domain.circuits.mathlab import verify as V
+from academic_core.domain.circuits.symbolic import integrate as I
 
 
 def _calcula(texto):
@@ -51,7 +51,7 @@ def test_un_polo_entre_los_puntos_de_prueba_ya_no_pasa(texto, antes):
 
     The verdict «diverge» is the result itself (2026-10-07): a result with neither an
     exact nor an approximate value broke the §5.9 contract (``validar_forma``)."""
-    from academic_core.domain.engineering.mathlab import contract as C
+    from academic_core.domain.circuits.mathlab import contract as C
 
     r = _calcula(texto)
     assert r.aproximado is None, (texto, r.aproximado, antes)
@@ -72,7 +72,7 @@ def test_la_sustitucion_universal_no_toca_una_x_suelta(integrando):
     """Under u = tg(x/2), x is 2·arctg(u), not u. Mapping it to u returned
     x + sin x as a primitive of sin(x)/x. Whatever comes back now must
     differentiate to the integrand, or there must be nothing."""
-    from academic_core.domain.engineering.mathlab import derive_mv as D
+    from academic_core.domain.circuits.mathlab import derive_mv as D
 
     try:
         primitiva, _ = I.integrate(mx.to_symbolic(mx.parse(integrando)), "x", I.StepLog())
@@ -135,7 +135,7 @@ def test_toda_potencia_de_una_trigonometrica_o_hiperbolica_deriva_en_si_misma(no
     """∫cosh(x)^5 used to return the primitive of cosh(x)^2 — the table read the
     base and not the exponent — and ∫coth(x)^2 returned ∫coth. Each primitive
     here is differentiated and compared with its integrand."""
-    from academic_core.domain.engineering.mathlab import derive_mv as D
+    from academic_core.domain.circuits.mathlab import derive_mv as D
 
     texto = f"{nombre}(x)^{n}" if n > 1 else f"{nombre}(x)"
     primitiva, _ = I.integrate(mx.to_symbolic(mx.parse(texto)), "x", I.StepLog())

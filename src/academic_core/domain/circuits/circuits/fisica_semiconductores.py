@@ -39,19 +39,19 @@ from decimal import Decimal
 from fractions import Fraction
 from math import gcd
 
-from academic_core.domain.engineering.circuits.calc_dispositivos import (
+from academic_core.domain.circuits.circuits.calc_dispositivos import (
     EPS0, K_B, Q_C, _num, _q,
 )
-from academic_core.domain.engineering.circuits.calculadoras import (
+from academic_core.domain.circuits.circuits.calculadoras import (
     CALC, Calculadora, _res, registra,
 )
-from academic_core.domain.engineering.circuits.contrato import (
+from academic_core.domain.circuits.circuits.contrato import (
     EntradaInvalida, Traza, con_precision,
 )
-from academic_core.domain.engineering.circuits.semiconductores import (
+from academic_core.domain.circuits.circuits.semiconductores import (
     _cerca, _gauss5, _leer, _temperatura,
 )
-from academic_core.domain.engineering.math.trig import decimal_sqrt
+from academic_core.domain.circuits.math.trig import decimal_sqrt
 
 __all__ = [
     "MATERIALES", "Material", "calc_portadores", "calc_portadores_fd",
@@ -257,7 +257,7 @@ registra(Calculadora(
     "DE"))
 
 def _dos_sobre_raiz_pi() -> Decimal:
-    from academic_core.domain.engineering.math.trig import decimal_pi
+    from academic_core.domain.circuits.math.trig import decimal_pi
     return 2 / decimal_sqrt(decimal_pi())
 
 
@@ -289,7 +289,7 @@ def _gl_graduado(f, a: Decimal, b: Decimal, escala: Decimal) -> Decimal:
     El primer tramo mide `escala` (la anchura de la zona difícil junto a
     `a`); cada tramo se parte en 24 paneles de 5 puntos.
     """
-    from academic_core.domain.engineering.circuits.semiconductores import _gauss5
+    from academic_core.domain.circuits.circuits.semiconductores import _gauss5
     total, x, ancho = _CERO, a, escala
     while x < b:
         y = min(x + ancho, b)
@@ -320,7 +320,7 @@ def _fd_gauss(eta: Decimal) -> Decimal:
 
 def _de_finito(f, b: Decimal) -> Decimal:
     """tanh-sinh en `[0, b]`."""
-    from academic_core.domain.engineering.math.trig import decimal_pi
+    from academic_core.domain.circuits.math.trig import decimal_pi
     mitad_pi = decimal_pi() / 2
     h = Decimal(1) / Decimal(32)
     total = _CERO
@@ -341,7 +341,7 @@ def _de_finito(f, b: Decimal) -> Decimal:
 
 def _de_infinito(f) -> Decimal:
     """exp-sinh en `[0, ∞)`: `x = exp(π/2·sinh τ)`."""
-    from academic_core.domain.engineering.math.trig import decimal_pi
+    from academic_core.domain.circuits.math.trig import decimal_pi
     mitad_pi = decimal_pi() / 2
     h = Decimal(1) / Decimal(32)
     total = _CERO

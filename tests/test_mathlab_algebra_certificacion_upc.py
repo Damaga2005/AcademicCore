@@ -14,12 +14,12 @@ import math
 from fractions import Fraction
 import pytest
 
-from academic_core.domain.engineering.mathlab import algebra as AL
-from academic_core.domain.engineering.mathlab import complejos as CP
-from academic_core.domain.engineering.mathlab import espacios as EV
-from academic_core.domain.engineering.mathlab import matrices_avanzadas as MA
-from academic_core.domain.engineering.mathlab import mvexpr as mx
-from academic_core.domain.engineering.mathlab.trace import Trace
+from academic_core.domain.circuits.mathlab import algebra as AL
+from academic_core.domain.circuits.mathlab import complejos as CP
+from academic_core.domain.circuits.mathlab import espacios as EV
+from academic_core.domain.circuits.mathlab import matrices_avanzadas as MA
+from academic_core.domain.circuits.mathlab import mvexpr as mx
+from academic_core.domain.circuits.mathlab.trace import Trace
 
 
 # ===========================================================================

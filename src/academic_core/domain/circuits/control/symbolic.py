@@ -22,7 +22,7 @@ from decimal import Decimal
 from fractions import Fraction
 from typing import Sequence
 
-from academic_core.domain.engineering.control.errors import ControlError, ControlStatus
+from academic_core.domain.circuits.control.errors import ControlError, ControlStatus
 
 
 @dataclass(frozen=True)
@@ -54,7 +54,7 @@ class SymbolicLinearization:
 
 def _simplificar(expresion):
     """Simplifica una expresión con el motor de ``mathlab`` (si puede)."""
-    from academic_core.domain.engineering.mathlab import limite as LM
+    from academic_core.domain.circuits.mathlab import limite as LM
     try:
         return LM._limpio(expresion)
     except Exception:
@@ -63,7 +63,7 @@ def _simplificar(expresion):
 
 def _texto(expresion) -> str:
     """Texto de una expresión exacta (o su valor racional si lo hay)."""
-    from academic_core.domain.engineering.mathlab import mvexpr as mx
+    from academic_core.domain.circuits.mathlab import mvexpr as mx
     expresion = _simplificar(expresion)
     exacto = mx.exact_value(expresion)
     if exacto is not None:
@@ -73,7 +73,7 @@ def _texto(expresion) -> str:
 
 def _racional(expresion):
     """El valor racional de una expresión, si lo tiene."""
-    from academic_core.domain.engineering.mathlab import mvexpr as mx
+    from academic_core.domain.circuits.mathlab import mvexpr as mx
     return mx.exact_value(_simplificar(expresion))
 
 
@@ -88,8 +88,8 @@ def linearize_expresion(expresiones: Sequence[str], x0: Sequence[object],
     resultado son expresiones **exactas** evaluadas en el punto: el motor no
     redondea ni declara por inability de representar.
     """
-    from academic_core.domain.engineering.mathlab import derive_mv as DM
-    from academic_core.domain.engineering.mathlab import mvexpr as mx
+    from academic_core.domain.circuits.mathlab import derive_mv as DM
+    from academic_core.domain.circuits.mathlab import mvexpr as mx
 
     if not isinstance(expresiones, (tuple, list)) or not expresiones:
         raise ControlError(ControlStatus.INVALID,
@@ -163,8 +163,8 @@ def linearize_taylor(expresiones: Sequence[str], x0: Sequence[object],
     parciales evaluada en el
     punto, con las series del motor (que sabe componer e invertir).
     """
-    from academic_core.domain.engineering.mathlab import mvexpr as mx
-    from academic_core.domain.engineering.mathlab import serie_formal as SF
+    from academic_core.domain.circuits.mathlab import mvexpr as mx
+    from academic_core.domain.circuits.mathlab import serie_formal as SF
 
     if not isinstance(expresiones, (tuple, list)) or not expresiones:
         raise ControlError(ControlStatus.INVALID,
@@ -224,8 +224,8 @@ def _coeficiente_en_punto(expresion, nombre, punto, variables_estado,
     expande alrededor del punto de ``nombre``: su coeficiente de primer grado es
     la derivada parcial evaluada allí.
     """
-    from academic_core.domain.engineering.mathlab import mvexpr as mx
-    from academic_core.domain.engineering.mathlab import serie_formal as SF
+    from academic_core.domain.circuits.mathlab import mvexpr as mx
+    from academic_core.domain.circuits.mathlab import serie_formal as SF
 
     base = expresion
     for otro, valor in punto.items():

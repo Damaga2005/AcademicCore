@@ -11,14 +11,14 @@ import math
 
 import pytest
 
-import academic_core.domain.engineering.mathlab as ML
-from academic_core.domain.engineering.mathlab import contorno as CO
-from academic_core.domain.engineering.mathlab import cuasipolinomios as Q
-from academic_core.domain.engineering.mathlab import edo as ED
-from academic_core.domain.engineering.mathlab import fourier as FO
-from academic_core.domain.engineering.mathlab import laplace as LP
-from academic_core.domain.engineering.mathlab import mvexpr as mx
-from academic_core.domain.engineering.mathlab import transformada_z as TZ
+import academic_core.domain.circuits.mathlab as ML
+from academic_core.domain.circuits.mathlab import contorno as CO
+from academic_core.domain.circuits.mathlab import cuasipolinomios as Q
+from academic_core.domain.circuits.mathlab import edo as ED
+from academic_core.domain.circuits.mathlab import fourier as FO
+from academic_core.domain.circuits.mathlab import laplace as LP
+from academic_core.domain.circuits.mathlab import mvexpr as mx
+from academic_core.domain.circuits.mathlab import transformada_z as TZ
 
 sp = pytest.importorskip("sympy")
 
@@ -351,8 +351,8 @@ def test_caracteristico_bicuadrado_exacto():
     ("(x^2+y^2-1)^2*e^(x^2+y^2)", "mínimos (no estrictos) (exacto"),
 ])
 def test_curva_critica_por_composicion(f, clase):
-    from academic_core.domain.engineering.mathlab import mvexpr as mx
-    from academic_core.domain.engineering.mathlab import varias as MV
+    from academic_core.domain.circuits.mathlab import mvexpr as mx
+    from academic_core.domain.circuits.mathlab import varias as MV
 
     _, curvas = MV.conjunto_critico(mx.parse(f), ["x", "y"])
     assert curvas[0].clase.startswith(clase)

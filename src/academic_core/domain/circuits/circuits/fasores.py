@@ -12,23 +12,23 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 
-from academic_core.domain.engineering.circuit import Circuit
-from academic_core.domain.engineering.circuits.contrato import (
+from academic_core.domain.circuits.circuit import Circuit
+from academic_core.domain.circuits.circuits.contrato import (
     EntradaInvalida, declara,
 )
-from academic_core.domain.engineering.circuits.invariantes import (
+from academic_core.domain.circuits.circuits.invariantes import (
     InvarianteRota,
 )
-from academic_core.domain.engineering.circuits.pasos import Sello, Traza
-from academic_core.domain.engineering.ac.phasors import (
+from academic_core.domain.circuits.circuits.pasos import Sello, Traza
+from academic_core.domain.circuits.ac.phasors import (
     magnitude, phase, rms_from_peak,
 )
-from academic_core.domain.engineering.ac.power import analyze_power
-from academic_core.domain.engineering.ac.solver import solve_ac
-from academic_core.domain.engineering.ac.solution import ACStatus
-from academic_core.domain.engineering.math.linsolve.problem import NumericMode
-from academic_core.domain.engineering.mna.errors import UnsupportedElementError
-from academic_core.domain.engineering.units import parse_quantity
+from academic_core.domain.circuits.ac.power import analyze_power
+from academic_core.domain.circuits.ac.solver import solve_ac
+from academic_core.domain.circuits.ac.solution import ACStatus
+from academic_core.domain.circuits.math.linsolve.problem import NumericMode
+from academic_core.domain.circuits.mna.errors import UnsupportedElementError
+from academic_core.domain.circuits.units import parse_quantity
 
 
 @dataclass

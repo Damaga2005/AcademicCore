@@ -44,14 +44,14 @@ from academic_core.application.explain_render import (
     render_text,
 )
 from academic_core.application.explain_service import transition_explanation
-from academic_core.domain.engineering import digital_circuit as DC
-from academic_core.domain.engineering import gum as G
-from academic_core.domain.engineering.control.margins import margins
-from academic_core.domain.engineering.control.tf import make_tf
-from academic_core.domain.engineering.digital import LogicAnalyzer
-from academic_core.domain.engineering.mna.nonlinear import solve_nonlinear_dc
-from academic_core.domain.engineering.symbolic import derive, expr, integrate, normal, solve
-from academic_core.domain.engineering.symbolic.steps import MAX_STEPS, StepLog
+from academic_core.domain.circuits import digital_circuit as DC
+from academic_core.domain.circuits import gum as G
+from academic_core.domain.circuits.control.margins import margins
+from academic_core.domain.circuits.control.tf import make_tf
+from academic_core.domain.circuits.digital import LogicAnalyzer
+from academic_core.domain.circuits.mna.nonlinear import solve_nonlinear_dc
+from academic_core.domain.circuits.symbolic import derive, expr, integrate, normal, solve
+from academic_core.domain.circuits.symbolic.steps import MAX_STEPS, StepLog
 from academic_core.domain.execution import (
     EQUIVALENT,
     RESULT_DIFFERS,
@@ -151,7 +151,7 @@ def test_e01_p02_parser_refuses(source, reason):
 
 
 def test_e01_p03_code_printer_matches_certified_evaluator():
-    from academic_core.domain.engineering.symbolic.numeric import value
+    from academic_core.domain.circuits.symbolic.numeric import value
     for source, x, expected in (("x^2", "3", "9"), ("x^-1", "2", "0.5"), ("x^2^2", "2", "16"),
                                 ("-x^2", "3", "-9"), ("2^x", "3", None)):
         got = value(expr.parse(source), {"x": D(x)})
@@ -181,7 +181,7 @@ def test_e01_p05_step_log_bounds():
     is better; it moved to the format's own ceiling, which is where a limit
     belongs.
     """
-    from academic_core.domain.engineering.symbolic import steps as S
+    from academic_core.domain.circuits.symbolic import steps as S
 
     assert S.MAX_FIELD == 2000, "el techo es el del formato de traza"
     # one field over the ceiling is refused, and one just under it is recorded: a
@@ -912,9 +912,9 @@ def test_e01_z01_identical_across_processes_and_hash_seeds():
     assert sym.explain_derivative("sin(x^2+1)*x").digest() == next(iter(outs)).split()[0]
 
 
-NEW_MODULES = [SRC / "domain" / "engineering" / "symbolic" / f for f in
+NEW_MODULES = [SRC / "domain" / "circuits" / "symbolic" / f for f in
                ("__init__.py", "expr.py", "normal.py", "steps.py", "derive.py", "integrate.py", "solve.py", "numeric.py")] + [
-    SRC / "domain" / "engineering" / "digital_circuit.py",
+    SRC / "domain" / "circuits" / "digital_circuit.py",
     SRC / "domain" / "execution" / "symbolic.py", SRC / "domain" / "execution" / "uncertainty.py",
     SRC / "domain" / "execution" / "newton.py", SRC / "domain" / "execution" / "control.py"]
 
@@ -956,14 +956,14 @@ def test_e01_z04_layering():
         for node in ast.walk(_tree(SRC / "ui" / name)):
             if isinstance(node, ast.ImportFrom) and node.module:
                 assert not node.module.startswith("academic_core.domain"), (name, node.module)
-    engine = SRC / "domain" / "engineering"
+    engine = SRC / "domain" / "circuits"
     for f in engine.rglob("*.py"):
         text = f.read_text(encoding="utf-8")
         assert "academic_core.domain.execution" not in text, f  # engines never import the trace layer
 
 
 def test_e01_z05_f8q_package_untouched_and_hooks_are_optional():
-    out = subprocess.run(["git", "diff", "--name-only", "0cf3554", "--", "src/academic_core/domain/engineering/digital"],
+    out = subprocess.run(["git", "diff", "--name-only", "0cf3554", "--", "src/academic_core/domain/circuits/digital"],
                          capture_output=True, text=True, cwd=ROOT)
     assert out.returncode != 0 or out.stdout.strip() == ""
     import inspect

@@ -10,14 +10,14 @@ from __future__ import annotations
 import math
 from typing import Any
 
-from academic_core.domain.engineering.mathlab.trace import Trace
-from academic_core.domain.engineering.mathlab.verify import (
+from academic_core.domain.circuits.mathlab.trace import Trace
+from academic_core.domain.circuits.mathlab.verify import (
     DISCREPANT,
     NUMERIC_ONLY,
     VERIFIED,
     Seal,
 )
-from academic_core.domain.engineering.physics.contrato import error, unsupported
+from academic_core.domain.circuits.physics.contrato import error, unsupported
 
 
 def _cross(u: tuple[float, float, float], v: tuple[float, float, float]) -> tuple[float, float, float]:

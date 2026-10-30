@@ -23,7 +23,7 @@ def _D(x) -> Decimal:
 # -- cuerpo central ----------------------------------------------------
 
 def test_earth_preset_has_provenance_and_si_values():
-    from academic_core.domain.engineering.orbital import EARTH
+    from academic_core.domain.circuits.orbital import EARTH
     assert EARTH.name == "Earth"
     assert EARTH.mass_kg > 0 and EARTH.radius_m == R_EARTH
     assert EARTH.mu_m3_s2 == MU_EARTH
@@ -31,7 +31,7 @@ def test_earth_preset_has_provenance_and_si_values():
 
 
 def test_central_body_rejects_nonpositive_and_non_decimal():
-    from academic_core.domain.engineering.orbital import CentralBody
+    from academic_core.domain.circuits.orbital import CentralBody
     with pytest.raises(ValueError):
         CentralBody("X", Decimal("0"), Decimal("1000"), Decimal("10"), provenance="t")
     with pytest.raises(ValueError):
@@ -43,19 +43,19 @@ def test_central_body_rejects_nonpositive_and_non_decimal():
 # -- orbita circular / periodo ------------------------------------------
 
 def test_circular_velocity_iss_known_case():
-    from academic_core.domain.engineering.orbital import EARTH, circular_velocity_m_s
+    from academic_core.domain.circuits.orbital import EARTH, circular_velocity_m_s
     v = circular_velocity_m_s(R_EARTH + H_ISS, EARTH.mu_m3_s2)
     assert abs(v - Decimal("7660")) < Decimal("15")  # ~7668 m/s
 
 
 def test_circular_period_iss_known_case():
-    from academic_core.domain.engineering.orbital import EARTH, circular_period_s
+    from academic_core.domain.circuits.orbital import EARTH, circular_period_s
     t = circular_period_s(R_EARTH + H_ISS, EARTH.mu_m3_s2)
     assert abs(t - Decimal("5560")) < Decimal("30")  # ~92-93 min
 
 
 def test_geo_altitude_from_sidereal_day():
-    from academic_core.domain.engineering.orbital import (
+    from academic_core.domain.circuits.orbital import (
         EARTH,
         altitude_from_radius_m,
         radius_from_period_m,
@@ -66,7 +66,7 @@ def test_geo_altitude_from_sidereal_day():
 
 
 def test_radius_altitude_roundtrip_and_domain():
-    from academic_core.domain.engineering.orbital import (
+    from academic_core.domain.circuits.orbital import (
         EARTH,
         altitude_from_radius_m,
         radius_from_altitude_m,
@@ -80,7 +80,7 @@ def test_radius_altitude_roundtrip_and_domain():
 
 
 def test_period_radius_inverse():
-    from academic_core.domain.engineering.orbital import (
+    from academic_core.domain.circuits.orbital import (
         EARTH,
         circular_period_s,
         radius_from_period_m,
@@ -93,7 +93,7 @@ def test_period_radius_inverse():
 # -- vis-viva / energia / escape -----------------------------------------
 
 def test_vis_viva_matches_circular_and_ellipse():
-    from academic_core.domain.engineering.orbital import (
+    from academic_core.domain.circuits.orbital import (
         EARTH,
         circular_velocity_m_s,
         vis_viva_semimajor_m,
@@ -110,7 +110,7 @@ def test_vis_viva_matches_circular_and_ellipse():
 
 
 def test_energy_consistent_and_escape_known():
-    from academic_core.domain.engineering.orbital import (
+    from academic_core.domain.circuits.orbital import (
         EARTH,
         escape_velocity_m_s,
         kinetic_energy_j,
@@ -137,7 +137,7 @@ def test_energy_consistent_and_escape_known():
 # -- elipse / kepler / elementos ------------------------------------------
 
 def test_ellipse_apsides_and_eccentricity_domain():
-    from academic_core.domain.engineering.orbital import (
+    from academic_core.domain.circuits.orbital import (
         apoapsis_m,
         ellipse_from_apsides_m,
         periapsis_m,
@@ -154,7 +154,7 @@ def test_ellipse_apsides_and_eccentricity_domain():
 
 
 def test_kepler_roundtrip_and_nonconvergence_error():
-    from academic_core.domain.engineering.orbital import (
+    from academic_core.domain.circuits.orbital import (
         eccentric_from_mean_rad,
         eccentric_from_true_rad,
         mean_from_eccentric_rad,
@@ -171,7 +171,7 @@ def test_kepler_roundtrip_and_nonconvergence_error():
 
 
 def test_classical_elements_validated_and_digested():
-    from academic_core.domain.engineering.orbital import ClassicalElements
+    from academic_core.domain.circuits.orbital import ClassicalElements
     el = ClassicalElements(a_m=Decimal("7000000"), e=Decimal("0.01"),
                            i_rad=Decimal("0.5"), omega_rad=Decimal("0"),
                            argp_rad=Decimal("0"), nu_rad=Decimal("0"))
@@ -190,17 +190,17 @@ def test_classical_elements_validated_and_digested():
 # -- unidades / determinismo / traza ---------------------------------------
 
 def test_units_extended_mass_force_angle():
-    from academic_core.domain.engineering.units import parse_quantity
+    from academic_core.domain.circuits.units import parse_quantity
     assert parse_quantity("5.97237E24 kg").dim_name == "mass"
     assert parse_quantity("1 N").dim_name == "force"
     assert parse_quantity("1 km").convert_to("m").value == Decimal("1000")
     assert parse_quantity("1 rad").dimension == (0, 0, 0, 0, 0, 0, 0)
-    from academic_core.domain.engineering.orbital import deg_to_rad
+    from academic_core.domain.circuits.orbital import deg_to_rad
     assert deg_to_rad(Decimal("180")) == deg_to_rad(Decimal("180"))  # determinista
 
 
 def test_determinism_same_digest():
-    from academic_core.domain.engineering.orbital import EARTH, circular_velocity_m_s
+    from academic_core.domain.circuits.orbital import EARTH, circular_velocity_m_s
     v1 = circular_velocity_m_s(R_EARTH + H_ISS, EARTH.mu_m3_s2)
     v2 = circular_velocity_m_s(R_EARTH + H_ISS, EARTH.mu_m3_s2)
     assert v1 == v2
@@ -218,12 +218,12 @@ def test_f16_no_dangerous_calls_or_imports():
     import ast
     from pathlib import Path
     root = Path(__file__).resolve().parents[1] / "src" / "academic_core"
-    files = [root / "domain/engineering/orbital/__init__.py",
-             root / "domain/engineering/orbital/constants.py",
-             root / "domain/engineering/orbital/bodies.py",
-             root / "domain/engineering/orbital/orbits.py",
-             root / "domain/engineering/orbital/kepler.py",
-             root / "domain/engineering/orbital/elements.py",
+    files = [root / "domain/circuits/orbital/__init__.py",
+             root / "domain/circuits/orbital/constants.py",
+             root / "domain/circuits/orbital/bodies.py",
+             root / "domain/circuits/orbital/orbits.py",
+             root / "domain/circuits/orbital/kepler.py",
+             root / "domain/circuits/orbital/elements.py",
              root / "domain/execution/orbital.py"]
     assert all(p.is_file() for p in files)
     forbidden = {"pickle", "marshal", "shelve", "subprocess", "socket",

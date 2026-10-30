@@ -23,13 +23,13 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from decimal import Decimal
 
-from academic_core.domain.engineering.circuit import (
+from academic_core.domain.circuits.circuit import (
     COMPONENT_PINS, Circuit, CircuitError, Component, _REF_RE,
 )
-from academic_core.domain.engineering.circuits.contrato import (
+from academic_core.domain.circuits.circuits.contrato import (
     EntradaInvalida, magnitud,
 )
-from academic_core.domain.engineering.units import (
+from academic_core.domain.circuits.units import (
     Quantity, parse_quantity, parse_unit,
 )
 
@@ -276,7 +276,7 @@ def _linea(s: str, c: Circuit, inf: InformeSpice, subs: dict) -> None:
     elif letra in ("E", "G") and len(toks) >= 6:
         # Eout+ out- cp cn ganancia | Gout+ out- cp cn transconductancia.
         # G entrega al revés que SPICE (igual que las I): se niega.
-        from academic_core.domain.engineering.units import Quantity as _Q
+        from academic_core.domain.circuits.units import Quantity as _Q
         unidad = "1" if letra == "E" else "S"
         valor = _valor_spice(toks[5], unidad)
         if letra == "G":
@@ -288,7 +288,7 @@ def _linea(s: str, c: Circuit, inf: InformeSpice, subs: dict) -> None:
         c.add(comp)
     elif letra in ("H", "F") and len(toks) >= 5:
         # H/Fout+ out- Vcontrol ganancia (F entrega al revés: se niega).
-        from academic_core.domain.engineering.units import Quantity as _Q
+        from academic_core.domain.circuits.units import Quantity as _Q
         unidad = "ohm" if letra == "H" else "1"
         valor = _valor_spice(toks[4], unidad)
         if letra == "F":
@@ -365,7 +365,7 @@ def _fuente(toks: list, c: Circuit, inf: InformeSpice) -> None:
             f"{ref}: sin DC ni AC legible ({resto!r})")
     if letra == "I":
         # convenio SPICE→canónico (ver módulo): se niega el valor
-        from academic_core.domain.engineering.units import Quantity as _Q
+        from academic_core.domain.circuits.units import Quantity as _Q
         valor = _Q(-valor.value, valor.unit)
         inf.avisos.append(f"{ref}: signo I negado (convenio SPICE→canónico)")
     comp = Component(ref, letra, valor, {"+": toks[1], "-": toks[2]})
@@ -384,7 +384,7 @@ def _aplica_modelo_d(comp: Component, modelo: dict, inf: InformeSpice) -> None:
     p = {k.upper(): v for k, v in modelo["params"].items()}
     comp.parameters["spice_model"] = dict(modelo["params"])
     if {"IS", "N", "VT"} <= set(p):
-        from academic_core.domain.engineering.units import Quantity
+        from academic_core.domain.circuits.units import Quantity
         comp.parameters["Is"] = Quantity(Decimal(p["IS"]), _u("A"))
         comp.parameters["n"] = Quantity(Decimal(p["N"]), _u("1"))
         comp.parameters["Vt"] = Quantity(Decimal(p["VT"]), _u("V"))
@@ -396,7 +396,7 @@ def _aplica_modelo_d(comp: Component, modelo: dict, inf: InformeSpice) -> None:
 
 
 def _u(s: str):
-    from academic_core.domain.engineering.units import parse_unit
+    from academic_core.domain.circuits.units import parse_unit
     return parse_unit(s)
 
 
@@ -544,7 +544,7 @@ def genera_spice(circuito: Circuit) -> str:
             valor = _spice_val(comp.value)
             if t == "I":
                 # deshace la negación de importación (convenio canónico→SPICE)
-                from academic_core.domain.engineering.units import (
+                from academic_core.domain.circuits.units import (
                     Quantity as _Q,
                 )
                 valor = _spice_val(_Q(-comp.value.value, comp.value.unit))
@@ -553,7 +553,7 @@ def genera_spice(circuito: Circuit) -> str:
         elif t in ("E", "G"):
             valor = _spice_val(comp.value)
             if t == "G":
-                from academic_core.domain.engineering.units import (
+                from academic_core.domain.circuits.units import (
                     Quantity as _Q,
                 )
                 valor = _spice_val(_Q(-comp.value.value, comp.value.unit))
@@ -564,7 +564,7 @@ def genera_spice(circuito: Circuit) -> str:
         elif t in ("H", "F"):
             valor = _spice_val(comp.value)
             if t == "F":
-                from academic_core.domain.engineering.units import (
+                from academic_core.domain.circuits.units import (
                     Quantity as _Q,
                 )
                 valor = _spice_val(_Q(-comp.value.value, comp.value.unit))

@@ -33,12 +33,12 @@ from __future__ import annotations
 from dataclasses import dataclass
 from decimal import Decimal
 
-from academic_core.domain.engineering.circuit import Circuit, Component
-from academic_core.domain.engineering.circuits.contrato import EntradaInvalida, con_precision
-from academic_core.domain.engineering.circuits.filtros_mna_s import MnaS
-from academic_core.domain.engineering.math.decimal_complex import DecimalComplex
-from academic_core.domain.engineering.math.trig import decimal_pi, decimal_sqrt
-from academic_core.domain.engineering.units import Quantity, parse_unit
+from academic_core.domain.circuits.circuit import Circuit, Component
+from academic_core.domain.circuits.circuits.contrato import EntradaInvalida, con_precision
+from academic_core.domain.circuits.circuits.filtros_mna_s import MnaS
+from academic_core.domain.circuits.math.decimal_complex import DecimalComplex
+from academic_core.domain.circuits.math.trig import decimal_pi, decimal_sqrt
+from academic_core.domain.circuits.units import Quantity, parse_unit
 
 __all__ = ["BOLTZMANN", "AnalisisRuido", "analiza_ruido", "ruido_entrada_opamp",
            "snr_sistema"]

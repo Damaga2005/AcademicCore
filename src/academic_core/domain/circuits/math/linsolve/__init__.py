@@ -9,7 +9,7 @@ Circuit-agnostic: no Circuit, Component, Quantity, ngspice, Qt, SQLite.
 Coexists with F8-B (which is untouched); F8-D3 reuses this package.
 """
 
-from academic_core.domain.engineering.math.linsolve.errors import (
+from academic_core.domain.circuits.math.linsolve.errors import (
     ComplexLinearError,
     DimensionMismatchError,
     EmptySystemError,
@@ -17,16 +17,16 @@ from academic_core.domain.engineering.math.linsolve.errors import (
     InvalidModeError,
     NonSquareError,
 )
-from academic_core.domain.engineering.math.linsolve.problem import (
+from academic_core.domain.circuits.math.linsolve.problem import (
     ComplexLinearProblem,
     ComplexMatrix,
     NumericMode,
 )
-from academic_core.domain.engineering.math.linsolve.result import (
+from academic_core.domain.circuits.math.linsolve.result import (
     LinearSolveResult,
     SolveStatus,
 )
-from academic_core.domain.engineering.math.linsolve.solver import (
+from academic_core.domain.circuits.math.linsolve.solver import (
     SOLVER_VERSION,
     conjugate_system,
     matvec,

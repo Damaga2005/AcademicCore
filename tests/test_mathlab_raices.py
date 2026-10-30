@@ -7,8 +7,8 @@ from fractions import Fraction
 
 import pytest
 
-from academic_core.domain.engineering.mathlab import mvexpr as mx
-from academic_core.domain.engineering.mathlab import raices as R
+from academic_core.domain.circuits.mathlab import mvexpr as mx
+from academic_core.domain.circuits.mathlab import raices as R
 
 sp = pytest.importorskip("sympy")
 

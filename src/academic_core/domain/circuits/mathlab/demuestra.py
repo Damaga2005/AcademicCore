@@ -18,9 +18,9 @@ from __future__ import annotations
 
 from fractions import Fraction
 
-from academic_core.domain.engineering.mathlab import mvexpr as mx
-from academic_core.domain.engineering.mathlab import poly as P
-from academic_core.domain.engineering.mathlab.trace import Trace
+from academic_core.domain.circuits.mathlab import mvexpr as mx
+from academic_core.domain.circuits.mathlab import poly as P
+from academic_core.domain.circuits.mathlab.trace import Trace
 from academic_core.errors import UnsupportedError, ValidationError
 
 
@@ -83,8 +83,8 @@ def punto_fijo(f_texto: str, var: str = "x", a=0, b=1,
     Imagen contenida (extremos dentro + monotonía por Sturm en f′) y
     Bolzano a g = f − x con el cero aislado por Sturm.
     """
-    from academic_core.domain.engineering.mathlab import calculo_extra as CX
-    from academic_core.domain.engineering.mathlab import raices as RZ
+    from academic_core.domain.circuits.mathlab import calculo_extra as CX
+    from academic_core.domain.circuits.mathlab import raices as RZ
 
     trace = trace if trace is not None else Trace()
     trace.metodo("sen.pfijo", "g = f − x con Bolzano; la imagen se acota por "
@@ -105,7 +105,7 @@ def punto_fijo(f_texto: str, var: str = "x", a=0, b=1,
     if not cont:
         raise _no(f"sin continuidad no hay teorema: {dc}")
     # monotonía: ceros de f′ en (a, b) por Sturm
-    from academic_core.domain.engineering.mathlab import derive_mv as DM
+    from academic_core.domain.circuits.mathlab import derive_mv as DM
 
     try:
         df = DM.differentiate(f, var)
@@ -154,8 +154,8 @@ def desigualdad(f_texto: str, g_texto: str, var: str = "x", a=0, b=1,
     ≥ 0 exacto, probado; si es > 0 numérico con margen, probado numérico;
     si es < 0, contraejemplo (la afirmación es FALSA y se dice dónde).
     """
-    from academic_core.domain.engineering.mathlab import derive_mv as DM
-    from academic_core.domain.engineering.mathlab import raices as RZ
+    from academic_core.domain.circuits.mathlab import derive_mv as DM
+    from academic_core.domain.circuits.mathlab import raices as RZ
 
     trace = trace if trace is not None else Trace()
     trace.metodo("sen.desig", "mínimo global de h = f − g: críticos de Sturm "
@@ -256,7 +256,7 @@ def subespacio(conds: list[str], vars_: list[str],
 
 def invariante(M, F, trace: Trace | None = None) -> dict:
     """f(F) ⊆ F comprobando la base (linealidad); False también es respuesta."""
-    from academic_core.domain.engineering.mathlab import espacios as EV
+    from academic_core.domain.circuits.mathlab import espacios as EV
 
     trace = trace if trace is not None else Trace()
     trace.metodo("sen.invariante", "basta la base: si cada imagen sigue en F, "

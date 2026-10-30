@@ -205,8 +205,8 @@ class VirtualLabPanel(QWidget):
 
     # -- experiment buildup (plain values -> certified specs) -------------
     def _build_definition(self):
-        from academic_core.domain.engineering.lab import function_generator
-        from academic_core.domain.engineering.lab.model import (
+        from academic_core.domain.circuits.lab import function_generator
+        from academic_core.domain.circuits.lab.model import (
             AnalysisKind,
             AnalysisSpec,
             ExperimentDefinition,
@@ -219,7 +219,7 @@ class VirtualLabPanel(QWidget):
             StimulusSpec,
             VoltageProbe,
         )
-        from academic_core.domain.engineering.units import parse_quantity
+        from academic_core.domain.circuits.units import parse_quantity
         kind = self.analysis.currentText()
         cidx = self.circuit.currentIndex()
         if cidx >= self.DEMOS:
@@ -277,7 +277,7 @@ class VirtualLabPanel(QWidget):
             measurements = (("bw", MeasurementSpec(
                 kind=MeasurementKind.BANDWIDTH.value, probe="vout")),)
         elif kind == "DC_SWEEP":
-            from academic_core.domain.engineering.mna.analysis import (
+            from academic_core.domain.circuits.mna.analysis import (
                 GridSpec,
                 ObservableSpec,
                 ParamAddress,
@@ -293,7 +293,7 @@ class VirtualLabPanel(QWidget):
                                          probes=probes, instruments=instruments,
                                          measurements=measurements), kind)
         if kind == "TRANSIENT":
-            from academic_core.domain.engineering.mna.transient import (
+            from academic_core.domain.circuits.mna.transient import (
                 TransientConfig,
             )
             analysis = AnalysisSpec(
@@ -319,11 +319,11 @@ class VirtualLabPanel(QWidget):
 
     def _build_project_definition(self, kind: str):
         """The experiment for one of the student's circuits: probe a node, drive a source."""
-        from academic_core.domain.engineering.lab import function_generator
-        from academic_core.domain.engineering.lab.model import (
+        from academic_core.domain.circuits.lab import function_generator
+        from academic_core.domain.circuits.lab.model import (
             ExperimentDefinition, StimulusKind, StimulusSpec,
         )
-        from academic_core.domain.engineering.units import parse_quantity
+        from academic_core.domain.circuits.units import parse_quantity
         source = self.source.currentText()
         plan = self.app.simulation.plan_project(self._circuit_for(self.circuit.currentIndex()), kind,
                                                 self.node.currentText(), source, "0.005 s")
@@ -356,7 +356,7 @@ class VirtualLabPanel(QWidget):
         self.pool.start(worker)
 
     def _execute(self, session, definition):
-        from academic_core.domain.engineering.lab.serialize import experiment_id
+        from academic_core.domain.circuits.lab.serialize import experiment_id
         session, report = self.lab.add_experiment(session, definition)
         if not report.ok:
             first = report.errors[0]

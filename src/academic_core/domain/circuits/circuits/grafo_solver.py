@@ -25,13 +25,13 @@ from dataclasses import dataclass, field
 from fractions import Fraction
 from decimal import Decimal
 
-from academic_core.domain.engineering.circuits.grafo_transformado import (
+from academic_core.domain.circuits.circuits.grafo_transformado import (
     GrafoTransformado,
 )
-from academic_core.domain.engineering.mna.linear import (
+from academic_core.domain.circuits.mna.linear import (
     solve_exact, LinearSolveStatus,
 )
-from academic_core.domain.engineering.units import parse_quantity
+from academic_core.domain.circuits.units import parse_quantity
 
 
 @dataclass

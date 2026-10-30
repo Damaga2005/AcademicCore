@@ -36,26 +36,26 @@ from decimal import Decimal, InvalidOperation, Overflow
 from enum import Enum
 from fractions import Fraction
 
-from academic_core.domain.engineering.circuit import Circuit, Component
-from academic_core.domain.engineering.math.linsolve import (
+from academic_core.domain.circuits.circuit import Circuit, Component
+from academic_core.domain.circuits.math.linsolve import (
     ComplexLinearProblem,
     NumericMode,
     SolveStatus as LinearStatus,
     solve as linsolve,
 )
-from academic_core.domain.engineering.math.trig import (
+from academic_core.domain.circuits.math.trig import (
     decimal_pi,
     decimal_sin,
     make_context,
 )
-from academic_core.domain.engineering.mna.bjt import (
+from academic_core.domain.circuits.mna.bjt import (
     BJTParams,
     bjt_jacobian,
     bjt_terminal_currents,
     extract_bjt_params,
 )
-from academic_core.domain.engineering.mna.dependent import DEPENDENT_TYPES
-from academic_core.domain.engineering.mna.diode import (
+from academic_core.domain.circuits.mna.dependent import DEPENDENT_TYPES
+from academic_core.domain.circuits.mna.diode import (
     PARAM_KIND as DIODE_KIND_KEY,
     DiodeParams,
     DiodeVariantParams,
@@ -64,7 +64,7 @@ from academic_core.domain.engineering.mna.diode import (
     extract_diode_variant_params,
     variant_companion,
 )
-from academic_core.domain.engineering.mna.errors import (
+from academic_core.domain.circuits.mna.errors import (
     CircularControlError,
     DimensionalityError,
     FloatingCircuitError,
@@ -72,19 +72,19 @@ from academic_core.domain.engineering.mna.errors import (
     MissingReferenceError,
     UnsupportedElementError,
 )
-from academic_core.domain.engineering.mna.jfet import (
+from academic_core.domain.circuits.mna.jfet import (
     JFETParams,
     extract_jfet_params,
     jfet_jacobian,
     jfet_terminal_currents,
 )
-from academic_core.domain.engineering.mna.mosfet import (
+from academic_core.domain.circuits.mna.mosfet import (
     MOSParams,
     extract_mosfet_params,
     mos_jacobian,
     mos_terminal_currents,
 )
-from academic_core.domain.engineering.mna.nonlinear import (
+from academic_core.domain.circuits.mna.nonlinear import (
     ATOL,
     MAX_BACKTRACK,
     MAX_ITER,
@@ -94,11 +94,11 @@ from academic_core.domain.engineering.mna.nonlinear import (
     NonlinearStatus,
     solve_nonlinear_dc,
 )
-from academic_core.domain.engineering.mna.problem import (
+from academic_core.domain.circuits.mna.problem import (
     MNAProblem,
     build_mna_problem,
 )
-from academic_core.domain.engineering.units import (
+from academic_core.domain.circuits.units import (
     CURRENT,
     VOLTAGE,
     Quantity,
@@ -1247,7 +1247,7 @@ def solve_transient(circuit: Circuit, config: TransientConfig,
     x_hist: list[tuple[Decimal, ...]] = [tuple(x0)]
     h_hist: list[Decimal] = []
     if observer is not None:
-        from academic_core.domain.engineering.mna.problem import unknown_labels
+        from academic_core.domain.circuits.mna.problem import unknown_labels
         observer.transient_start(
             config.method, _METHOD_ORDER[config.method], _LTE_C[config.method],
             bool(config.adaptive), unknown_labels(problem), tuple(x0),

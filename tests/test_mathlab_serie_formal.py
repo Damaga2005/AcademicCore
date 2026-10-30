@@ -15,9 +15,9 @@ from fractions import Fraction
 
 import pytest
 
-from academic_core.domain.engineering.mathlab import mvexpr as mx
-from academic_core.domain.engineering.mathlab import serie_formal as F
-from academic_core.domain.engineering.mathlab import series as S
+from academic_core.domain.circuits.mathlab import mvexpr as mx
+from academic_core.domain.circuits.mathlab import serie_formal as F
+from academic_core.domain.circuits.mathlab import series as S
 from academic_core.errors import UnsupportedError
 
 sp = pytest.importorskip("sympy")

@@ -44,9 +44,9 @@ from dataclasses import dataclass
 from fractions import Fraction
 from typing import Any, Sequence
 
-from academic_core.domain.engineering.mathlab import mvexpr as mx
-from academic_core.domain.engineering.mathlab import poly as P
-from academic_core.domain.engineering.mathlab import trig as T
+from academic_core.domain.circuits.mathlab import mvexpr as mx
+from academic_core.domain.circuits.mathlab import poly as P
+from academic_core.domain.circuits.mathlab import trig as T
 from academic_core.errors import UnsupportedError
 
 #: the imaginary unit, as a **display** token only.
@@ -382,8 +382,8 @@ def _fuerte(e: mx.Expr) -> mx.Expr:
     √4 → 2, raiz(16, 4) → 2, atan(1) → π/4, cos(π/3) → 1/2. Solo para presentar:
     _presentable no acepta una forma que cambie el valor en puntos sembrados."""
     try:
-        from academic_core.domain.engineering.mathlab.calculators import _presentable
-        from academic_core.domain.engineering.mathlab.trace import Trace as _T
+        from academic_core.domain.circuits.mathlab.calculators import _presentable
+        from academic_core.domain.circuits.mathlab.trace import Trace as _T
         for _ in range(2):
             e = _presentable(T.simplify(e), _T(), profunda=True)
         return _normaliza(e)
@@ -786,7 +786,7 @@ def resolver_lugar_geometrico(
       Camino A: Expansión analítica cartesiana y cálculo de invariantes algebraicos de cónica.
       Camino B: Comprobación de puntos muestreados sobre la curva cartesiana en la ecuación original de ℂ.
     """
-    from academic_core.domain.engineering.mathlab import algebra as AL
+    from academic_core.domain.circuits.mathlab import algebra as AL
     import math
 
     eq = ecuacion.strip()
@@ -938,7 +938,7 @@ def resolver_lugar_geometrico(
 
     grafica = None
     try:
-        from academic_core.domain.engineering.mathlab import contract as CT
+        from academic_core.domain.circuits.mathlab import contract as CT
         xs_c: list[float] = []
         ys_c: list[float] = []
         if tipo_eq == "im" and y0 != 0:

@@ -15,9 +15,9 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from academic_core.domain.engineering.control.errors import ControlError, ControlStatus
-from academic_core.domain.engineering.math import DecimalComplex, make_context
-from academic_core.domain.engineering.rf.lines import LineLike, _complex_sinh_cosh, gamma_length
+from academic_core.domain.circuits.control.errors import ControlError, ControlStatus
+from academic_core.domain.circuits.math import DecimalComplex, make_context
+from academic_core.domain.circuits.rf.lines import LineLike, _complex_sinh_cosh, gamma_length
 
 ENGINE_VERSION = "f8p3-rf/1"
 

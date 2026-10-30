@@ -19,7 +19,7 @@ from fractions import Fraction
 
 import pytest
 
-from academic_core.domain.engineering.mathlab import mvexpr as mx
+from academic_core.domain.circuits.mathlab import mvexpr as mx
 
 
 # ---------------------------------------------------------------------------
@@ -27,15 +27,15 @@ from academic_core.domain.engineering.mathlab import mvexpr as mx
 # ---------------------------------------------------------------------------
 
 def test_limite_exp_cuadratico_compensado():
-    from academic_core.domain.engineering.mathlab import limite as LM
+    from academic_core.domain.circuits.mathlab import limite as LM
 
     r = LM.limite(mx.parse("exp(x^2)*exp(-x^2)"), "x", "oo")
     assert r.expr is not None and abs(float(mx.valor_real(r.expr, {})) - 1.0) < 1e-12
 
 
 def test_limite_factorial_stirling():
-    from academic_core.domain.engineering.mathlab import limite as LM
-    from academic_core.domain.engineering.mathlab import series_numericas as SN
+    from academic_core.domain.circuits.mathlab import limite as LM
+    from academic_core.domain.circuits.mathlab import series_numericas as SN
 
     # 3^n·n!/n^n -> +∞ porque el cociente -> 3/e > 1
     T = SN.leer("3^n*n!/n^n", "n")
@@ -45,7 +45,7 @@ def test_limite_factorial_stirling():
 
 
 def test_limite_ln_ln():
-    from academic_core.domain.engineering.mathlab import limite as LM
+    from academic_core.domain.circuits.mathlab import limite as LM
 
     r = LM.limite(mx.parse("ln(ln(x))/ln(x)"), "x", "oo")
     assert r.expr is not None and abs(float(mx.valor_real(r.expr, {}))) < 1e-12
@@ -56,7 +56,7 @@ def test_limite_ln_ln():
 # ---------------------------------------------------------------------------
 
 def test_impropia_dirichlet_seno_sobre_x():
-    from academic_core.domain.engineering.mathlab import impropia as IM
+    from academic_core.domain.circuits.mathlab import impropia as IM
 
     c = IM.convergencia(mx.parse("sin(x)/x"), "x", "1", "oo", con_valor=False)
     assert c.converge
@@ -64,7 +64,7 @@ def test_impropia_dirichlet_seno_sobre_x():
 
 
 def test_serie_dirichlet_seno_sobre_n():
-    from academic_core.domain.engineering.mathlab import series_numericas as SN
+    from academic_core.domain.circuits.mathlab import series_numericas as SN
 
     T = SN.leer("sin(n)/n", "n")
     v = SN.convergencia(T, 1)
@@ -76,7 +76,7 @@ def test_serie_dirichlet_seno_sobre_n():
 # ---------------------------------------------------------------------------
 
 def test_suma_potencias_log():
-    from academic_core.domain.engineering.mathlab import series_numericas as SN
+    from academic_core.domain.circuits.mathlab import series_numericas as SN
 
     T = SN.leer("x^n/n", "n")
     s = SN.suma_potencias(T, "x")
@@ -90,7 +90,7 @@ def test_suma_potencias_log():
 # ---------------------------------------------------------------------------
 
 def test_gamma_enteros_y_medios():
-    from academic_core.domain.engineering.mathlab import gamma as G
+    from academic_core.domain.circuits.mathlab import gamma as G
 
     assert G.gamma(mx.Num(Fraction(5))) == mx.Num(Fraction(24))
     g = G.gamma(mx.Div(mx.Num(Fraction(1)), mx.Num(Fraction(2))))
@@ -103,7 +103,7 @@ def test_gamma_enteros_y_medios():
 
 
 def test_impropia_gamma_valor():
-    from academic_core.domain.engineering.mathlab import impropia as IM
+    from academic_core.domain.circuits.mathlab import impropia as IM
 
     r = IM.convergencia(mx.parse("x^2*exp(-x)"), "x", "0", "oo")
     assert r.converge and r.valor is not None
@@ -111,7 +111,7 @@ def test_impropia_gamma_valor():
 
 
 def test_calculadoras_nuevas():
-    import academic_core.domain.engineering.mathlab as ML
+    import academic_core.domain.circuits.mathlab as ML
 
     r = ML.calcular(ML.Peticion("gamma", {"expr": "5"}))
     assert r.exacto == "24" and r.sello.verdict == "verificado"
@@ -125,7 +125,7 @@ def test_calculadoras_nuevas():
 
 
 def test_primitiva_cuadratico_repetido():
-    from academic_core.domain.engineering.mathlab import primitivas as PR
+    from academic_core.domain.circuits.mathlab import primitivas as PR
 
     f = PR.fracciones_simples([Fraction(1)], [Fraction(1), Fraction(0), Fraction(2),
                                              Fraction(0), Fraction(1)], "x")
@@ -139,7 +139,7 @@ def test_primitiva_cuadratico_repetido():
 # ---------------------------------------------------------------------------
 
 def test_barrido_cubre_mas_de_diez():
-    from academic_core.domain.engineering.mathlab import limite as LM
+    from academic_core.domain.circuits.mathlab import limite as LM
 
     e = mx.parse("x^a/(1+x^2)", nombres={"a", "x"})
     casos = LM.limite_con_parametro(e, "x", "oo", "a")
@@ -152,7 +152,7 @@ def test_barrido_cubre_mas_de_diez():
 # ---------------------------------------------------------------------------
 
 def test_ml3_autovalores_2x2():
-    from academic_core.domain.engineering.mathlab import algebra as AL
+    from academic_core.domain.circuits.mathlab import algebra as AL
 
     A = [[Fraction(2), Fraction(1)], [Fraction(1), Fraction(2)]]
     vals = AL.autovalores(A)
@@ -160,8 +160,8 @@ def test_ml3_autovalores_2x2():
 
 
 def test_ml3_autovalores_irracionales_reales():
-    from academic_core.domain.engineering.mathlab import algebra as AL
-    from academic_core.domain.engineering.mathlab import mvexpr as mx
+    from academic_core.domain.circuits.mathlab import algebra as AL
+    from academic_core.domain.circuits.mathlab import mvexpr as mx
 
     vals = AL.autovalores([[Fraction(2), Fraction(1)], [Fraction(1), Fraction(1)]])
     assert len(vals) == 2 and all(isinstance(v, mx.Expr) for v in vals)
@@ -173,7 +173,7 @@ def test_ml3_autovalores_irracionales_reales():
 
 
 def test_ml3_gram_schmidt():
-    from academic_core.domain.engineering.mathlab import algebra as AL
+    from academic_core.domain.circuits.mathlab import algebra as AL
 
     base = AL.gram_schmidt([[Fraction(1), Fraction(1)], [Fraction(1), Fraction(0)]])
     assert len(base) == 2
@@ -182,7 +182,7 @@ def test_ml3_gram_schmidt():
 
 
 def test_ml3_minimos_cuadrados():
-    from academic_core.domain.engineering.mathlab import algebra as AL
+    from academic_core.domain.circuits.mathlab import algebra as AL
 
     x, _ = AL.minimos_cuadrados([[Fraction(1), Fraction(1)], [Fraction(1), Fraction(2)]],
                                 [Fraction(2), Fraction(3)])

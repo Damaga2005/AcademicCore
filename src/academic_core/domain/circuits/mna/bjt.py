@@ -19,10 +19,10 @@ from __future__ import annotations
 from dataclasses import dataclass
 from decimal import Decimal, InvalidOperation, Overflow
 
-from academic_core.domain.engineering.circuit import Component
-from academic_core.domain.engineering.mna.errors import InvalidCircuitError
-from academic_core.domain.engineering.math.trig import make_context
-from academic_core.domain.engineering.units import (
+from academic_core.domain.circuits.circuit import Component
+from academic_core.domain.circuits.mna.errors import InvalidCircuitError
+from academic_core.domain.circuits.math.trig import make_context
+from academic_core.domain.circuits.units import (
     CURRENT,
     DIMENSIONLESS,
     VOLTAGE,

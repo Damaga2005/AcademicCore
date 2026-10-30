@@ -13,10 +13,10 @@ import math
 from dataclasses import dataclass
 from typing import List, Optional
 
-from academic_core.domain.engineering.signals.conv import sinc
-from academic_core.domain.engineering.signals.errors import SignalsError, SignalsStatus
-from academic_core.domain.engineering.signals.model import Axis, Signal
-from academic_core.domain.engineering.signals.windows import WindowKind, get_window_samples
+from academic_core.domain.circuits.signals.conv import sinc
+from academic_core.domain.circuits.signals.errors import SignalsError, SignalsStatus
+from academic_core.domain.circuits.signals.model import Axis, Signal
+from academic_core.domain.circuits.signals.windows import WindowKind, get_window_samples
 
 
 @dataclass(frozen=True)
@@ -82,7 +82,7 @@ def downsample(
         delay = (len(h_aa) - 1) // 2
 
         # Convolve
-        from academic_core.domain.engineering.signals.backend import backend
+        from academic_core.domain.circuits.signals.backend import backend
         y_conv = backend.convolve(vals, h_aa)
         # Crop delay compensation
         vals_filtered = y_conv[delay : delay + n_in]
@@ -137,7 +137,7 @@ def upsample(
         h_ai = _design_multirate_filter(cutoff_F=cutoff_F, gain=float(factor_L), length_L=filt_len)
         delay = (len(h_ai) - 1) // 2
 
-        from academic_core.domain.engineering.signals.backend import backend
+        from academic_core.domain.circuits.signals.backend import backend
         y_conv = backend.convolve(zero_inserted, h_ai)
         interpolated = y_conv[delay : delay + len(zero_inserted)]
     else:
@@ -186,7 +186,7 @@ def resample_rational(
     h_unified = _design_multirate_filter(cutoff_F=cutoff_F, gain=float(L), length_L=filt_len)
     delay = (len(h_unified) - 1) // 2
 
-    from academic_core.domain.engineering.signals.backend import backend
+    from academic_core.domain.circuits.signals.backend import backend
     filtered = backend.convolve(zero_inserted, h_unified)
     filtered_aligned = filtered[delay : delay + len(zero_inserted)]
 

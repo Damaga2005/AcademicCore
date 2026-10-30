@@ -20,16 +20,16 @@ from dataclasses import dataclass
 from decimal import Decimal
 from typing import Sequence
 
-from academic_core.domain.engineering.control.errors import ControlError, ControlStatus
-from academic_core.domain.engineering.control.response import decimal_exp
-from academic_core.domain.engineering.control.stability import jury_of_poly
-from academic_core.domain.engineering.control.poly import Polynomial
-from academic_core.domain.engineering.control.tf import (
+from academic_core.domain.circuits.control.errors import ControlError, ControlStatus
+from academic_core.domain.circuits.control.response import decimal_exp
+from academic_core.domain.circuits.control.stability import jury_of_poly
+from academic_core.domain.circuits.control.poly import Polynomial
+from academic_core.domain.circuits.control.tf import (
     TransferFunctionTF,
     make_tf,
     tf_to_zpk,
 )
-from academic_core.domain.engineering.math import (
+from academic_core.domain.circuits.math import (
     DecimalComplex,
     decimal_cos,
     decimal_sin,

@@ -263,8 +263,8 @@ def measure_ac(run_id, key, kind, phasor, frequency_hz, source=""):
     """ac_gain / ac_gain_db / ac_phase on a peak phasor
     ``H`` (``e^{+jwt}`` engine convention). Uses the certified F8-J/F8-D6
     helpers; ``H = 0`` is UNDEFINED."""
-    from academic_core.domain.engineering.ac.bode import magnitude_db
-    from academic_core.domain.engineering.ac.phasors import magnitude, phase
+    from academic_core.domain.circuits.ac.bode import magnitude_db
+    from academic_core.domain.circuits.ac.phasors import magnitude, phase
     from .model import lab_context as _lc
     if phasor is None:
         return _result(run_id, key, None, _NO_DATA, "no phasor payload")
@@ -288,7 +288,7 @@ def measure_ac(run_id, key, kind, phasor, frequency_hz, source=""):
 
 def measure_ac_amplitude(run_id, key, phasor, basis, dimension, unit_label, source=""):
     """Peak (``|X|``) or RMS (``peak/sqrt(2)``); ``basis`` required."""
-    from academic_core.domain.engineering.ac.phasors import magnitude, rms_from_peak
+    from academic_core.domain.circuits.ac.phasors import magnitude, rms_from_peak
     from .model import lab_context as _lc
     if basis is None:
         return _result(run_id, key, None, _INVALID, "ac_amplitude needs basis='peak'|'rms'")

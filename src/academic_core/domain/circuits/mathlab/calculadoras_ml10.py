@@ -8,11 +8,11 @@ nunca por texto), pistas (graduadas) y banco (qué temas hay).
 
 from __future__ import annotations
 
-from academic_core.domain.engineering.mathlab import contract as C
-from academic_core.domain.engineering.mathlab import ejercicios as EJ
-from academic_core.domain.engineering.mathlab import verify as V
-from academic_core.domain.engineering.mathlab.calculators import _finalizar, con_discrepancia
-from academic_core.domain.engineering.mathlab.trace import Trace
+from academic_core.domain.circuits.mathlab import contract as C
+from academic_core.domain.circuits.mathlab import ejercicios as EJ
+from academic_core.domain.circuits.mathlab import verify as V
+from academic_core.domain.circuits.mathlab.calculators import _finalizar, con_discrepancia
+from academic_core.domain.circuits.mathlab.trace import Trace
 
 
 def _dict(peticion: C.Peticion, que: str) -> dict:

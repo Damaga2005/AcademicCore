@@ -22,10 +22,10 @@ from __future__ import annotations
 
 import pytest
 
-import academic_core.domain.engineering.mathlab as ML
-from academic_core.domain.engineering.mathlab import contract as C
-from academic_core.domain.engineering.mathlab import pulido as P
-from academic_core.domain.engineering.mathlab import verify as V
+import academic_core.domain.circuits.mathlab as ML
+from academic_core.domain.circuits.mathlab import contract as C
+from academic_core.domain.circuits.mathlab import pulido as P
+from academic_core.domain.circuits.mathlab import verify as V
 
 
 def pedir(entrada):
@@ -233,7 +233,7 @@ def test_la_auditoria_de_pasos_detecta_una_calculadora_muda():
     # notarlo: se comprueba quitándole la traza a un resultado
     import dataclasses
 
-    from academic_core.domain.engineering.mathlab.trace import Trace
+    from academic_core.domain.circuits.mathlab.trace import Trace
     r = ML.calcular(ML.Peticion("derivar", "x^3"))
     assert P.audita_pasos(("derivar",)) == []
     mudo = dataclasses.replace(r, traza=Trace())

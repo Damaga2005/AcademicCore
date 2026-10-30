@@ -14,9 +14,9 @@ from __future__ import annotations
 
 from decimal import Decimal
 
-from academic_core.domain.engineering.math.decimal_complex import DecimalComplex
-from academic_core.domain.engineering.math.rational import RationalComplex
-from academic_core.domain.engineering.math.trig import make_context
+from academic_core.domain.circuits.math.decimal_complex import DecimalComplex
+from academic_core.domain.circuits.math.rational import RationalComplex
+from academic_core.domain.circuits.math.trig import make_context
 
 Phasor = RationalComplex | DecimalComplex
 
@@ -43,7 +43,7 @@ def _rational_phase(z: RationalComplex) -> Decimal:
     refuses anything else: a non-axis phase in EXACT mode is a mode
     error raised earlier, never a silent approximation here.
     """
-    from academic_core.domain.engineering.math.trig import decimal_pi
+    from academic_core.domain.circuits.math.trig import decimal_pi
 
     if z.is_zero_exact():
         return Decimal(0)

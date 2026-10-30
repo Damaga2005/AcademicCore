@@ -23,9 +23,9 @@ import math
 from dataclasses import dataclass, field
 from fractions import Fraction
 
-from academic_core.domain.engineering.mathlab import mvexpr as mx
-from academic_core.domain.engineering.mathlab import probabilidad as P
-from academic_core.domain.engineering.mathlab.trace import Trace
+from academic_core.domain.circuits.mathlab import mvexpr as mx
+from academic_core.domain.circuits.mathlab import probabilidad as P
+from academic_core.domain.circuits.mathlab.trace import Trace
 from academic_core.errors import UnsupportedError, ValidationError
 
 
@@ -424,8 +424,8 @@ def _momento_normal(mu: Fraction, var: Fraction, k: int) -> Fraction:
 
 def esperanza(g: mx.Expr, v: VA, trace: Trace) -> mx.Expr:
     """``E_v[g]`` exacto (las demás letras quedan como parámetros)."""
-    from academic_core.domain.engineering.mathlab import poly as PO
-    from academic_core.domain.engineering.mathlab import va_continua as VC
+    from academic_core.domain.circuits.mathlab import poly as PO
+    from academic_core.domain.circuits.mathlab import va_continua as VC
 
     if not mx.depends(g, v.nombre):
         return g
@@ -447,7 +447,7 @@ def esperanza(g: mx.Expr, v: VA, trace: Trace) -> mx.Expr:
         total = mx.ZERO
         for k in range(grado, -1, -1):
             # coeficiente de v^k: derivar k veces y evaluar en 0, dividido por k!
-            from academic_core.domain.engineering.mathlab import derive_mv as D
+            from academic_core.domain.circuits.mathlab import derive_mv as D
 
             c = g
             for _ in range(k):
@@ -542,7 +542,7 @@ class ProcesoVA:
 def proceso_va(expr: str, variables: dict, t: str = "t", trace: Trace | None = None,
                semilla: int = 20261007) -> ProcesoVA:
     """``X(t) = expr`` con las variables aleatorias de ``variables`` (independientes)."""
-    from academic_core.domain.engineering.mathlab import va_continua as VC
+    from academic_core.domain.circuits.mathlab import va_continua as VC
 
     trace = trace if trace is not None else Trace()
     X = mx.parse(expr)
@@ -804,7 +804,7 @@ def arq(e: dict, trace: Trace | None = None, semilla: int = 20261007) -> dict:
         raise _error("BAD_INPUT", "protocolo: parada_espera, retroceso_n o repeticion_selectiva")
     trace.metodo("arq.formula", f"{formula} = {U:.6g}", why=why)
     # segundo camino: simulación sembrada del modelo de cuentas de la fórmula
-    from academic_core.domain.engineering.mathlab.eventos import Generador
+    from academic_core.domain.circuits.mathlab.eventos import Generador
 
     g = Generador(semilla)
     tramas, tiempo = 20000, 0.0
@@ -853,7 +853,7 @@ def proceso_wiener(e: dict, trace: Trace | None = None, semilla: int = 20261007)
     - Coeficiente de correlación ρ(t₁, t₂) = √(mín(t₁, t₂)/máx(t₁, t₂)).
     - Procesos filtrados: Y(t) = W(t) − W(t − T) con autocorrelación triangular (WSS).
     """
-    from academic_core.domain.engineering.mathlab.eventos import Generador
+    from academic_core.domain.circuits.mathlab.eventos import Generador
 
     trace = trace if trace is not None else Trace()
     consulta = str(e.get("consulta", "momentos")).lower()
@@ -927,7 +927,7 @@ def proceso_telegrafo(e: dict, trace: Trace | None = None, semilla: int = 202610
     - Aleatoria pura: Y(t) = B·(−1)^N(t) con P(B = ±1) = 1/2 independiente de N(t).
       m_Y(t) = 0, R_Y(τ) = e^(−2λ|τ|) (WSS, potencia R(0) = 1).
     """
-    from academic_core.domain.engineering.mathlab.eventos import Generador
+    from academic_core.domain.circuits.mathlab.eventos import Generador
 
     trace = trace if trace is not None else Trace()
     lam = float(P._positivo(e.get("lambda", e.get("λ")), "λ"))
@@ -1160,7 +1160,7 @@ def poisson_thinning(e: dict, trace: Trace | None = None, semilla: int = 2026100
                            f"P(N={n_total})·P_Multi({ks}|N={n_total}) = {p_conj_camino2:.8g} == {p_prod:.8g} (exacto)")
         res["prob_conjunta"] = p_prod
         res["k"] = ks
-        from academic_core.domain.engineering.mathlab.eventos import Generador
+        from academic_core.domain.circuits.mathlab.eventos import Generador
         g = Generador(semilla)
         n_sim = 8000
         exitos = 0
@@ -1197,7 +1197,7 @@ def competicion_exponenciales(e: dict, trace: Trace | None = None, semilla: int 
     - Mínimo T_min ~ Exp(Σ λ_j) con E[T_min] = 1 / Σ λ_j
     - Falta de memoria: P(T_j ≥ T_i + Δt | T_j ≥ T_i) = P(T_j ≥ Δt) = e^(-λ_j Δt)
     """
-    from academic_core.domain.engineering.mathlab.eventos import Generador
+    from academic_core.domain.circuits.mathlab.eventos import Generador
 
     trace = trace if trace is not None else Trace()
     tasas_raw = e.get("tasas", e.get("lambdas", [1, 2]))
@@ -1273,7 +1273,7 @@ def proceso_armonico_cuadratura(e: dict, trace: Trace | None = None, semilla: in
     - R_X(t1, t2) = σ² · cos(ω0(t1 - t2))
     - Estacionario en sentido amplio (WSS) con potencia R_X(0) = σ²
     """
-    from academic_core.domain.engineering.mathlab.eventos import Generador
+    from academic_core.domain.circuits.mathlab.eventos import Generador
 
     trace = trace if trace is not None else Trace()
     sig2 = float(P._positivo(e.get("sigma2", e.get("var", e.get("sigma", 1) ** 2 if "sigma" in e else 1)), "σ²"))
@@ -1333,7 +1333,7 @@ def proceso_fsm_binario(e: dict, trace: Trace | None = None, semilla: int = 2026
     - Autocovarianza: Cov(Y_n, Y_{n-1}) = p(1 - p)(1 - 2p)²
     - Independencia: Y_n e Y_{n-1} independientes si y solo si p = 1/2
     """
-    from academic_core.domain.engineering.mathlab.eventos import Generador
+    from academic_core.domain.circuits.mathlab.eventos import Generador
 
     trace = trace if trace is not None else Trace()
     p = P.fraccion(e.get("p", "1/2"), "p")

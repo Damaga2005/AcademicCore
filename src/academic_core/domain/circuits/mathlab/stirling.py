@@ -30,7 +30,7 @@ from dataclasses import dataclass
 from decimal import Context, Decimal, localcontext
 from fractions import Fraction
 
-from academic_core.domain.engineering.mathlab import mvexpr as mx
+from academic_core.domain.circuits.mathlab import mvexpr as mx
 
 # B₂ⱼ/(2j(2j−1)), j = 1..7
 COEFICIENTES = (Fraction(1, 12), Fraction(-1, 360), Fraction(1, 1260), Fraction(-1, 1680),
@@ -213,7 +213,7 @@ def limite_terminos(t: dict) -> Valor:
                 for a in c:
                     termino = mx.Mul(termino, _atomo_expr(a))
                 expr = termino if expr is None else mx.Add(expr, termino)
-            from academic_core.domain.engineering.mathlab import multiple as MI
+            from academic_core.domain.circuits.mathlab import multiple as MI
 
             expr = MI._limpio(expr)
             return Valor(mx.text(expr), expr)
@@ -352,7 +352,7 @@ class Resultado:
 
 def limite(texto: str) -> Resultado:
     """lím_{n→∞} de un término con factoriales dentro de logaritmos (NoAplica si no)."""
-    from academic_core.domain.engineering.mathlab import series_numericas as SN
+    from academic_core.domain.circuits.mathlab import series_numericas as SN
 
     T = SN.leer(texto, "n")
     nf = len(T.factoriales)
@@ -504,7 +504,7 @@ def comprueba(texto: str, valor: Valor) -> tuple[bool, str]:
     n ln n + n)²/ln²n → 1/4 va por 0.36 en n = 10⁴—, si la extrapolación
     cuadrática en x = 1/ln n de los tres últimos valores da el límite (|Δ| < 10⁻³).
     Eso es un segundo camino numérico, no una prueba, y así se dice."""
-    from academic_core.domain.engineering.mathlab import series_numericas as SN
+    from academic_core.domain.circuits.mathlab import series_numericas as SN
 
     T = SN.leer(texto, "n")
     ns = (100, 1000, 10000, 100000, 1000000)

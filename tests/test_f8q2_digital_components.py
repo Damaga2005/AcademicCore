@@ -14,7 +14,7 @@ from decimal import Decimal
 
 import pytest
 
-from academic_core.domain.engineering.digital import (
+from academic_core.domain.circuits.digital import (
     MAX_STIMULUS_EVENTS,
     MAX_TIME,
     TRUTH_TABLES,

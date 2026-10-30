@@ -26,7 +26,7 @@ from dataclasses import dataclass
 from fractions import Fraction
 import math
 
-from academic_core.domain.engineering.mathlab.trace import Trace
+from academic_core.domain.circuits.mathlab.trace import Trace
 from academic_core.errors import UnsupportedError, ValidationError
 
 
@@ -107,7 +107,7 @@ class Autovalor:
 
 
 def texto_autovalor(v) -> str:
-    from academic_core.domain.engineering.mathlab import mvexpr as mx
+    from academic_core.domain.circuits.mathlab import mvexpr as mx
 
     def t(x):
         return str(x) if isinstance(x, Fraction) else mx.pretty(x)
@@ -125,7 +125,7 @@ def _quitar_racionales(p: list[Fraction]) -> tuple[list[Fraction], list[Fraction
     """Raíces racionales con multiplicidad (regla de Ruffini) y el cociente restante."""
     import math
 
-    from academic_core.domain.engineering.mathlab import raices as RZ
+    from academic_core.domain.circuits.mathlab import raices as RZ
 
     raices: list[Fraction] = []
     while p[0] == 0 and len(p) > 1:
@@ -145,7 +145,7 @@ def _quitar_racionales(p: list[Fraction]) -> tuple[list[Fraction], list[Fraction
 
 def _cuadratica_exacta(q: list[Fraction]) -> list:
     """Las dos raíces exactas de c + b·λ + a·λ² sin raíces racionales."""
-    from academic_core.domain.engineering.mathlab import raices as RZ
+    from academic_core.domain.circuits.mathlab import raices as RZ
 
     c, b, a = q
     disc = b * b - 4 * a * c
@@ -158,12 +158,12 @@ def _cuadratica_exacta(q: list[Fraction]) -> list:
     im = RZ._mas_raiz(Fraction(0), abs(rk), libre)
     if libre == 1:
         im = abs(rk)
-    from academic_core.domain.engineering.mathlab import mvexpr as mx
+    from academic_core.domain.circuits.mathlab import mvexpr as mx
     return [(re, im), (re, -im if isinstance(im, Fraction) else mx.Neg(im))]
 
 
 def _float(v) -> float:
-    from academic_core.domain.engineering.mathlab import mvexpr as mx
+    from academic_core.domain.circuits.mathlab import mvexpr as mx
 
     return float(v) if isinstance(v, Fraction) else float(mx.valor_real(v, {}))
 
@@ -173,7 +173,7 @@ def autovalores(A, trace: Trace | None = None) -> list:
     multiplicidad algebraica): racionales (Fraction), reales en ℚ(√r) (mx.Expr) y
     complejos como (re, im) con im ≠ 0. Si queda un factor irreducible de grado ≥ 3
     no hay forma exacta sencilla: UNSUPPORTED (ver ``autovalores_numericos``)."""
-    from academic_core.domain.engineering.mathlab import raices as RZ
+    from academic_core.domain.circuits.mathlab import raices as RZ
 
     trace = trace if trace is not None else Trace()
     A = _a_frac(A)
@@ -193,7 +193,7 @@ def autovalores(A, trace: Trace | None = None) -> list:
         if len(libre) in (4, 5):
             # cúbica (Cardano o forma trigonométrica) y cuártica (Ferrari): forma exacta
             # en radicales; antes salía solo el número (auditoría 2026-10-12)
-            from academic_core.domain.engineering.mathlab import cubica as CU
+            from academic_core.domain.circuits.mathlab import cubica as CU
 
             try:
                 trozos = CU.raices(libre) if len(libre) == 4 else CU.raices_cuartica(libre)
@@ -205,7 +205,7 @@ def autovalores(A, trace: Trace | None = None) -> list:
                     if t[0] == "real":
                         exactas.append(t[1])
                     else:
-                        from academic_core.domain.engineering.mathlab import mvexpr as mx
+                        from academic_core.domain.circuits.mathlab import mvexpr as mx
 
                         exactas.extend([(t[1], t[2]), (t[1], mx.Neg(t[2]))])
                 trace.regla("algebra.cardano" if len(libre) == 4 else "algebra.ferrari",
@@ -270,7 +270,7 @@ def raices_complejas(p) -> list[complex]:
 def _verifica_autovalores(A, coefs, vals, trace) -> None:
     """Segundo camino: Σλ = traza(A) y Πλ = det(A) (exacto si todos son racionales,
     en coma flotante compleja si no) y cada λ racional anula p(λ)."""
-    from academic_core.domain.engineering.mathlab import raices as RZ
+    from academic_core.domain.circuits.mathlab import raices as RZ
 
     n = len(A)
     if len(vals) != n:
@@ -306,7 +306,7 @@ def _verifica_autovalores(A, coefs, vals, trace) -> None:
 
 
 def _det_frac(A) -> Fraction:
-    from academic_core.domain.engineering.mathlab import lineal as L
+    from academic_core.domain.circuits.mathlab import lineal as L
 
     K = L.cuerpo("Q")
     M = [[K.de(x) for x in fila] for fila in A]
@@ -315,7 +315,7 @@ def _det_frac(A) -> Fraction:
 
 def autovectores(A, lam, trace: Trace | None = None) -> list[list[Fraction]]:
     """Base del núcleo de (A − λI) con el motor lineal; λ tiene que ser racional."""
-    from academic_core.domain.engineering.mathlab import lineal as L
+    from academic_core.domain.circuits.mathlab import lineal as L
 
     trace = trace if trace is not None else Trace()
     A = _a_frac(A)
@@ -380,7 +380,7 @@ def diagonalizar(A, trace: Trace | None = None) -> tuple:
 
 def criterio_sylvester(G, trace: Trace | None = None) -> tuple[bool, list[Fraction]]:
     """Comprueba si G es simétrica definida positiva calculando sus menores principales Δₖ."""
-    from academic_core.domain.engineering.mathlab import lineal as L
+    from academic_core.domain.circuits.mathlab import lineal as L
 
     trace = trace if trace is not None else Trace()
     G = _a_frac(G)
@@ -488,7 +488,7 @@ def simetria_hiperplano(n_vec, G=None, trace: Trace | None = None) -> list[list[
 
 def cramer(A, b, trace: Trace | None = None) -> list[Fraction]:
     """xᵢ = det(Aᵢ)/det(A) con cada determinante por Gauss+Laplace; det = 0, motivo."""
-    from academic_core.domain.engineering.mathlab import lineal as L
+    from academic_core.domain.circuits.mathlab import lineal as L
 
     trace = trace if trace is not None else Trace()
     A = _a_frac(A)
@@ -518,7 +518,7 @@ def cramer(A, b, trace: Trace | None = None) -> list[Fraction]:
 
 def minimos_cuadrados(A, b, trace: Trace | None = None) -> tuple[list[Fraction], Fraction]:
     """x̂ = (AᵀA)⁻¹Aᵀb por ecuaciones normales; residuo ‖r‖² exacto."""
-    from academic_core.domain.engineering.mathlab import lineal as L
+    from academic_core.domain.circuits.mathlab import lineal as L
 
     trace = trace if trace is not None else Trace()
     A = _a_frac(A)
@@ -548,7 +548,7 @@ def pseudoinversa(A, trace: Trace | None = None) -> list[list[Fraction]]:
     pivote de A, R las filas no nulas de su escalonada reducida, ambas de rango
     completo) es A⁺ = Rᵀ(RRᵀ)⁻¹(CᵀC)⁻¹Cᵀ. Con rango columna completo se reduce a
     (AᵀA)⁻¹Aᵀ. Se comprueban las cuatro condiciones de Penrose."""
-    from academic_core.domain.engineering.mathlab import lineal as L
+    from academic_core.domain.circuits.mathlab import lineal as L
 
     trace = trace if trace is not None else Trace()
     A = _a_frac(A)
@@ -667,7 +667,7 @@ def nilpotente(A, trace: Trace | None = None) -> dict:
     característico λⁿ (todos los autovalores nulos) y la suma de los tamaños de
     bloque es n.
     """
-    from academic_core.domain.engineering.mathlab import lineal as L
+    from academic_core.domain.circuits.mathlab import lineal as L
 
     trace = trace if trace is not None else Trace()
     A = _a_frac(A)
@@ -731,8 +731,8 @@ def svd(A, trace: Trace | None = None) -> dict:
     autoespacio (Gram-Schmidt exacto y normalización con raíces); uᵢ = A·vᵢ/σᵢ.
     Segundo camino: con los valores numéricos, U·Σ·Vᵀ = A, UᵀU = I y VᵀV = I.
     """
-    from academic_core.domain.engineering.mathlab import multiple as MI
-    from academic_core.domain.engineering.mathlab import mvexpr as mx
+    from academic_core.domain.circuits.mathlab import multiple as MI
+    from academic_core.domain.circuits.mathlab import mvexpr as mx
 
     trace = trace if trace is not None else Trace()
     A = _a_frac(A)
@@ -857,7 +857,7 @@ def descomposicion_svd(M, trace: Trace | None = None) -> SVDResultado:
     """Descomposición en valores singulares completa M = U · Σ · Vᵀ para matriz rectangular m×n.
     U (m×m) y V (n×n) ortogonales completas; Σ (m×n) diagonal con valores singulares decrecientes.
     Comprueba ortogonalidad UᵀU = I, VᵀV = I, reconstrucción M = UΣVᵀ y pseudoinversa de Moore-Penrose."""
-    from academic_core.domain.engineering.mathlab import lineal as L
+    from academic_core.domain.circuits.mathlab import lineal as L
 
     trace = trace if trace is not None else Trace()
     M = _a_frac(M)
@@ -872,7 +872,7 @@ def descomposicion_svd(M, trace: Trace | None = None) -> SVDResultado:
         if isinstance(v, Fraction):
             vals_reales.append(float(v))
         else:
-            from academic_core.domain.engineering.mathlab import mvexpr as mx
+            from academic_core.domain.circuits.mathlab import mvexpr as mx
             vals_reales.append(float(mx.valor_real(v, {})))
 
     agrupados: dict[float, list[int]] = {}
@@ -980,7 +980,7 @@ def descomposicion_svd(M, trace: Trace | None = None) -> SVDResultado:
 
 
 def _p_divmod(a: list[Fraction], b: list[Fraction]):
-    from academic_core.domain.engineering.mathlab import raices as RZ
+    from academic_core.domain.circuits.mathlab import raices as RZ
 
     return RZ._divmod(a, b)
 
@@ -1202,7 +1202,7 @@ def _mat_mul(X, Y, K):
 def _cadenas(A, lam, m: int, K, trace) -> list[list]:
     """Cadenas de Jordan de λ (multiplicidad algebraica m) sobre K: listas
     [N^{k−1}v, …, Nv, v] con N = A − λI."""
-    from academic_core.domain.engineering.mathlab import lineal as L
+    from academic_core.domain.circuits.mathlab import lineal as L
 
     n = len(A)
     N = _matriz_menos(A, lam, K)
@@ -1283,7 +1283,7 @@ class Descomposicion:
 
 def _raices_cuadratica(q):
     """q = λ² + bλ + c mónico: raíces a ± b′√D (a, b′ ∈ ℚ, D libre de cuadrados)."""
-    from academic_core.domain.engineering.mathlab import raices as RZ
+    from academic_core.domain.circuits.mathlab import raices as RZ
 
     c, b = q[0], q[1]
     disc = b * b - 4 * c
@@ -1323,7 +1323,7 @@ def descomponer(A, trace: Trace | None = None) -> Descomposicion:
     """Diagonalización exacta sobre ℚ, ℝ o ℂ (autovalores en ℚ(√D)) o, si no
     diagonaliza, la forma de Jordan con su base de cadenas; A·P = P·J comprobado
     exactamente en el cuerpo ℚ(α) de cada factor irreducible."""
-    from academic_core.domain.engineering.mathlab import lineal as L
+    from academic_core.domain.circuits.mathlab import lineal as L
 
     trace = trace if trace is not None else Trace()
     A = _a_frac(A)
@@ -1394,7 +1394,7 @@ def descomponer(A, trace: Trace | None = None) -> Descomposicion:
 def indice_nilpotencia(M, trace: Trace | None = None) -> int | None:
     """Índice de nilpotencia k de una matriz cuadrada M (mínimo k tal que M^k = 0, k <= n).
     Devuelve None si M no es nilpotente."""
-    from academic_core.domain.engineering.mathlab import espacios as EV
+    from academic_core.domain.circuits.mathlab import espacios as EV
 
     trace = trace if trace is not None else Trace()
     bandera = EV.nucleos_iterados(M, trace)
@@ -1549,7 +1549,7 @@ def clasificar_cuadrica(
     4. Ecuación reducida normalizada.
 
     Doble vía: Invariantes métricos euclídeos vs Diagonalización espectral y traslación exacta."""
-    from academic_core.domain.engineering.mathlab import lineal as L
+    from academic_core.domain.circuits.mathlab import lineal as L
 
     trace = trace if trace is not None else Trace()
 
@@ -1751,7 +1751,7 @@ def clasificar_cuadrica(
 
 def potencia_simbolica(A, trace=None):
     """Calcula la potencia simbólica A^n para exponente natural n (vía matrices_avanzadas)."""
-    from academic_core.domain.engineering.mathlab import matrices_avanzadas as MA
+    from academic_core.domain.circuits.mathlab import matrices_avanzadas as MA
     return MA.potencia_simbolica(A, trace=trace)
 
 

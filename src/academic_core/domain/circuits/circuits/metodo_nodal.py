@@ -11,11 +11,11 @@ from __future__ import annotations
 
 from fractions import Fraction
 
-from academic_core.domain.engineering.circuit import Circuit
-from academic_core.domain.engineering.circuits.metodo_comun import (
+from academic_core.domain.circuits.circuit import Circuit
+from academic_core.domain.circuits.circuits.metodo_comun import (
     SolucionDC, a_fraccion, fmt_frac, halla_ref, resuelve_sistema,
 )
-from academic_core.domain.engineering.circuits.pasos import Traza
+from academic_core.domain.circuits.circuits.pasos import Traza
 
 
 def aplicable(circuito: Circuit, perfil) -> tuple[bool, str]:
@@ -143,7 +143,7 @@ def ejecuta(circuito: Circuit, perfil, traza: Traza,
         tensiones[nudo] = x[i]
     for (pa, ma, vs, rr) in aplazadas:
         if tensiones[pa] - tensiones[ma] != vs:
-            from academic_core.domain.engineering.mna.errors import (
+            from academic_core.domain.circuits.mna.errors import (
                 InconsistentSystemError,
             )
             raise InconsistentSystemError(
@@ -271,7 +271,7 @@ def _corrientes_rama(circuito: Circuit, tensiones: dict, traza: Traza,
 
 
 def _error_interno(msg: str):
-    from academic_core.domain.engineering.mna.errors import NumericalSolveError
+    from academic_core.domain.circuits.mna.errors import NumericalSolveError
     return NumericalSolveError(f"nodal: {msg}")
 
 

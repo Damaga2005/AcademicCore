@@ -15,7 +15,7 @@ from decimal import Decimal
 
 import pytest
 
-from academic_core.domain.engineering.lab.model import (
+from academic_core.domain.circuits.lab.model import (
     MeasurementResult,
     Scalar,
 )

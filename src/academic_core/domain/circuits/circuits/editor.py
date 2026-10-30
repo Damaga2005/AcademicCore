@@ -15,11 +15,11 @@ import re
 from dataclasses import dataclass, field
 from decimal import Decimal
 
-from academic_core.domain.engineering.circuit import (
+from academic_core.domain.circuits.circuit import (
     BLOCK, COMPONENT_PINS, Circuit, CircuitError, Component,
 )
-from academic_core.domain.engineering.circuits.buses import revisa_buses
-from academic_core.domain.engineering.circuits.contrato import (
+from academic_core.domain.circuits.circuits.buses import revisa_buses
+from academic_core.domain.circuits.circuits.contrato import (
     EntradaInvalida,
 )
 
@@ -180,7 +180,7 @@ def mueve(circuito: Circuit, sel: Seleccion, dx: int, dz: int) -> Circuit:
 
 def copia(circuito: Circuit, sel: Seleccion) -> str:
     """Las elegidas a `circuits/1` en texto (viaja con pos y rot)."""
-    from academic_core.domain.engineering.circuits.schematic import (
+    from academic_core.domain.circuits.circuits.schematic import (
         SchematicDoc,
     )
     if not sel.refs:
@@ -215,7 +215,7 @@ def pega(circuito: Circuit, texto: str, dx: int = 8,
     fusionadas a propósito (pegar dos veces el bloque lo cablea igual),
     posiciones desplazadas y rot conservado.
     """
-    from academic_core.domain.engineering.circuits.schematic import (
+    from academic_core.domain.circuits.circuits.schematic import (
         SchematicDoc,
     )
     if not isinstance(dx, int) or not isinstance(dz, int):
@@ -266,8 +266,8 @@ def pega(circuito: Circuit, texto: str, dx: int = 8,
 
 def doc_componente_a(e, ref: str, mapa: dict) -> Component:
     """Una entrada del esquema a `Component` con redes remapeadas."""
-    from academic_core.domain.engineering.circuits.contrato import magnitud
-    from academic_core.domain.engineering.units import Quantity
+    from academic_core.domain.circuits.circuits.contrato import magnitud
+    from academic_core.domain.circuits.units import Quantity
     t = (e.tipo or "").upper()
     if t == BLOCK:
         if len(e.pines) != len(e.nodos):

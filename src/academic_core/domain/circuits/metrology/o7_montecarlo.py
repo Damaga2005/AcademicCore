@@ -37,24 +37,24 @@ from decimal import Decimal
 from fractions import Fraction
 from typing import Mapping, Sequence
 
-from academic_core.domain.engineering.gum import (
+from academic_core.domain.circuits.gum import (
     CorrelationMatrix,
     GUMResult,
     InputQuantity,
     MeasurementModel,
 )
-from academic_core.domain.engineering.math.trig import decimal_sqrt, make_context
-from academic_core.domain.engineering.mathlab.estadistica import descriptiva
-from academic_core.domain.engineering.mathlab.eventos import Generador
-from academic_core.domain.engineering.mathlab.probabilidad import (
+from academic_core.domain.circuits.math.trig import decimal_sqrt, make_context
+from academic_core.domain.circuits.mathlab.estadistica import descriptiva
+from academic_core.domain.circuits.mathlab.eventos import Generador
+from academic_core.domain.circuits.mathlab.probabilidad import (
     distribucion as distribucion_ley,
     normal_std,
 )
-from academic_core.domain.engineering.metrology.errors import (
+from academic_core.domain.circuits.metrology.errors import (
     MetrologyError,
     MetrologyStatus,
 )
-from academic_core.domain.engineering.metrology.o3_circuit import (
+from academic_core.domain.circuits.metrology.o3_circuit import (
     correlated_normal_samples,
 )
 

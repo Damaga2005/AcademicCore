@@ -41,8 +41,8 @@ import math
 from dataclasses import dataclass
 from fractions import Fraction
 
-from academic_core.domain.engineering.mathlab import mvexpr as mx
-from academic_core.domain.engineering.mathlab import poly as P
+from academic_core.domain.circuits.mathlab import mvexpr as mx
+from academic_core.domain.circuits.mathlab import poly as P
 from academic_core.errors import UnsupportedError
 
 
@@ -207,7 +207,7 @@ def _simplifica_a_cero(e: mx.Expr) -> bool:
     """Ruta exacta 4: la diferencia simplificada es literalmente 0. Las reglas son
     identidades (no evaluaciones), así que un «sí» aquí es una prueba."""
     try:
-        from academic_core.domain.engineering.mathlab import multiple as MI
+        from academic_core.domain.circuits.mathlab import multiple as MI
 
         r = MI._limpio(_abs_signo(e))
         if mx.exact_value(r) == 0 and not mx.variables(r):
@@ -251,7 +251,7 @@ def _a_seno_coseno(e: mx.Expr) -> mx.Expr:
 def _pares_abs(e: mx.Expr) -> mx.Expr:
     """En cada cadena de productos y cocientes, cada pareja |u|·|u| (o |u|/|u|) se
     sustituye por u² (o se cancela): son identidades."""
-    from academic_core.domain.engineering.mathlab import limite as LM
+    from academic_core.domain.circuits.mathlab import limite as LM
 
     if isinstance(e, (mx.Add, mx.Sub)):
         return type(e)(_pares_abs(e.left), _pares_abs(e.right))

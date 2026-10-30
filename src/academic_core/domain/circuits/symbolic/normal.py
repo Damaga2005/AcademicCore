@@ -40,7 +40,7 @@ from __future__ import annotations
 
 from fractions import Fraction
 
-from academic_core.domain.engineering.symbolic.expr import (
+from academic_core.domain.circuits.symbolic.expr import (
     ZERO,
     Add,
     Div,

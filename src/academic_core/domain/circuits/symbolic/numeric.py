@@ -17,9 +17,9 @@ from __future__ import annotations
 
 from decimal import Decimal
 
-from academic_core.domain.engineering.equations import evaluate, parse_equation
-from academic_core.domain.engineering.symbolic.expr import Add, Div, Expr, Fn, Mul, Neg, Num, Pow, Sub, Sym, code, exact_value
-from academic_core.domain.engineering.units import DIMENSIONLESS, Quantity, Unit
+from academic_core.domain.circuits.equations import evaluate, parse_equation
+from academic_core.domain.circuits.symbolic.expr import Add, Div, Expr, Fn, Mul, Neg, Num, Pow, Sub, Sym, code, exact_value
+from academic_core.domain.circuits.units import DIMENSIONLESS, Quantity, Unit
 
 _ONE = Unit("1", "1", "", DIMENSIONLESS, Decimal(1))
 

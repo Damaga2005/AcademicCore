@@ -35,19 +35,19 @@ from dataclasses import dataclass
 from decimal import Decimal
 from fractions import Fraction
 
-from academic_core.domain.engineering.ac.impedance import (
+from academic_core.domain.circuits.ac.impedance import (
     METHOD_TEST,
     ImpedanceError,
     ImpedanceValue,
     PortDefinition,
     measure_port,
 )
-from academic_core.domain.engineering.ac.solution import ACStatus
-from academic_core.domain.engineering.math.decimal_complex import DecimalComplex
-from academic_core.domain.engineering.math.linsolve.problem import NumericMode
-from academic_core.domain.engineering.math.rational import RationalComplex
-from academic_core.domain.engineering.math.trig import make_context
-from academic_core.domain.engineering.units import Quantity, parse_unit
+from academic_core.domain.circuits.ac.solution import ACStatus
+from academic_core.domain.circuits.math.decimal_complex import DecimalComplex
+from academic_core.domain.circuits.math.linsolve.problem import NumericMode
+from academic_core.domain.circuits.math.rational import RationalComplex
+from academic_core.domain.circuits.math.trig import make_context
+from academic_core.domain.circuits.units import Quantity, parse_unit
 
 ENGINE_VERSION = "f8d-ac-thevenin-norton/1.0"
 
@@ -114,7 +114,7 @@ class ACOnePortEquivalent:
     digest: str
 
     def to_dict(self) -> dict:
-        from academic_core.domain.engineering.ac.phasors import fmt_cartesian
+        from academic_core.domain.circuits.ac.phasors import fmt_cartesian
 
         def _ph(e):
             return None if e is None else fmt_cartesian(e)
@@ -176,7 +176,7 @@ def analyze_ac_thevenin_problem(problem, solution,
     unknown port terminals); the convenience API maps those to in-band
     statuses instead.
     """
-    from academic_core.domain.engineering.ac.solver import solve_ac
+    from academic_core.domain.circuits.ac.solver import solve_ac
 
     if solution.status != ACStatus.SOLVED:
         raise ImpedanceError(
@@ -196,7 +196,7 @@ def analyze_ac_thevenin_problem(problem, solution,
     # Norton short-circuit current: fresh derived circuit = original
     # components + one 0 V source across A-B (+ at A). Entering-A current
     # negates the MNA unknown (which flows + -> -, leaving A).
-    from academic_core.domain.engineering.circuit import Circuit, Component
+    from academic_core.domain.circuits.circuit import Circuit, Component
 
     used = {c.ref.upper() for c in problem.circuit.components}
     sref = _free_ref(used, "V")
@@ -315,9 +315,9 @@ def analyze_ac_thevenin(circuit, port: PortDefinition, frequency,
     for a merely out-of-domain or ill-posed circuit; misuse (bad port
     object type) still raises :class:`ImpedanceError`.
     """
-    from academic_core.domain.engineering.ac.problem import build_ac_problem
-    from academic_core.domain.engineering.ac.solver import solve_ac
-    from academic_core.domain.engineering.mna.errors import (
+    from academic_core.domain.circuits.ac.problem import build_ac_problem
+    from academic_core.domain.circuits.ac.solver import solve_ac
+    from academic_core.domain.circuits.mna.errors import (
         UnsupportedElementError,
     )
 
@@ -357,7 +357,7 @@ def analyze_ac_thevenin(circuit, port: PortDefinition, frequency,
 
 
 def _parse_load_r(load) -> Decimal:
-    from academic_core.domain.engineering.units import (
+    from academic_core.domain.circuits.units import (
         RESISTANCE,
         Quantity,
         parse_quantity,
@@ -379,8 +379,8 @@ def verify_with_load(equiv: ACOnePortEquivalent, circuit, frequency,
     the loaded full solve; passes iff both voltages AND both currents
     agree within ``tol`` (required explicit argument, D4-style).
     """
-    from academic_core.domain.engineering.circuit import Circuit, Component
-    from academic_core.domain.engineering.units import Quantity, parse_unit
+    from academic_core.domain.circuits.circuit import Circuit, Component
+    from academic_core.domain.circuits.units import Quantity, parse_unit
 
     if equiv.status != ACStatus.SOLVED:
         raise ImpedanceError(
@@ -402,7 +402,7 @@ def verify_with_load(equiv: ACOnePortEquivalent, circuit, frequency,
     fresh = Circuit(f"{circuit.name}+load-{lref}")
     for c in loaded:
         fresh.add(c)
-    from academic_core.domain.engineering.ac.solver import solve_ac as _solve
+    from academic_core.domain.circuits.ac.solver import solve_ac as _solve
 
     full = _solve(fresh, frequency, NumericMode.AUTO)
     if full.status != ACStatus.SOLVED:

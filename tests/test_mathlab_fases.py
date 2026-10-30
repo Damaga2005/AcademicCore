@@ -9,10 +9,10 @@ from fractions import Fraction
 
 import pytest
 
-from academic_core.domain.engineering.mathlab import dominio as D
-from academic_core.domain.engineering.mathlab import ecuaciones as E
-from academic_core.domain.engineering.mathlab import inequaciones as I
-from academic_core.domain.engineering.mathlab import mvexpr as mx
+from academic_core.domain.circuits.mathlab import dominio as D
+from academic_core.domain.circuits.mathlab import ecuaciones as E
+from academic_core.domain.circuits.mathlab import inequaciones as I
+from academic_core.domain.circuits.mathlab import mvexpr as mx
 
 PI = 3.141592653589793
 
@@ -216,7 +216,7 @@ def test_un_cero_de_pi_se_reconoce_venga_como_venga():
     been shifted, so a reader that missed it reported «no zeros» for a function
     full of them.
     """
-    from academic_core.domain.engineering.mathlab import trig
+    from academic_core.domain.circuits.mathlab import trig
 
     for texto, esperado in [("pi/3", Fraction(1, 3)), ("2*pi", Fraction(2)),
                             ("-pi/2", Fraction(-1, 2)), ("pi", Fraction(1)),
@@ -359,7 +359,7 @@ def test_una_expresion_sin_huecos_no_declara_ninguno():
 
 def test_el_hueco_aparece_en_la_descripcion_de_la_grafica():
     """The gap T-23 left open: the hole exists and its limit is shown."""
-    from academic_core.domain.engineering.mathlab import graficas as G
+    from academic_core.domain.circuits.mathlab import graficas as G
 
     c = G.caracteristicas(mx.parse("1/tan(x)"))
     assert "hueco removible" in c.texto()
@@ -380,7 +380,7 @@ def test_un_cero_y_un_cero_por_pi_son_el_mismo_punto():
     at all: ln(x) came out as (0,0) ∪ (0,∞) because its lower bound is a plain 0
     and the zero it also excludes is a 0·pi.
     """
-    from academic_core.domain.engineering.mathlab import dominio as D
+    from academic_core.domain.circuits.mathlab import dominio as D
 
     assert D._comparacion_exacta(D.punto_pi(Fraction(0)), D.punto(Fraction(0))) == 0
     assert [i.texto() for i in
@@ -393,7 +393,7 @@ def test_dos_intervalos_abiertos_en_el_punto_compartido_no_se_funden():
     The rule was the other way round: two intervals touching with both ends open
     were the ones being merged, which turned R without 0 into (-inf, 0).
     """
-    from academic_core.domain.engineering.mathlab import dominio as D
+    from academic_core.domain.circuits.mathlab import dominio as D
 
     abiertos = D.desde_intervalos([
         D.Intervalo(None, D.punto(Fraction(0)), True, True),

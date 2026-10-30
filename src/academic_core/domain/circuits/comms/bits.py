@@ -11,9 +11,9 @@ from __future__ import annotations
 from dataclasses import dataclass
 from decimal import Decimal
 
-from academic_core.domain.engineering.control.errors import ControlError, ControlStatus
-from academic_core.domain.engineering.math import make_context
-from academic_core.domain.engineering.units import FREQUENCY, Unit, parse_unit
+from academic_core.domain.circuits.control.errors import ControlError, ControlStatus
+from academic_core.domain.circuits.math import make_context
+from academic_core.domain.circuits.units import FREQUENCY, Unit, parse_unit
 
 MAX_BITS = 65536
 MAX_SYMBOLS = 65536

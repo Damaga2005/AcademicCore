@@ -15,7 +15,7 @@ from __future__ import annotations
 import hashlib
 from dataclasses import dataclass, field
 
-from academic_core.domain.engineering.symbolic.steps import StepLog
+from academic_core.domain.circuits.symbolic.steps import StepLog
 
 #: fases de la tubería §4.2, en orden
 FASES = ("CLASSIFY", "CHOOSE_METHOD", "ASSUME", "FORMULATE", "SOLVE",

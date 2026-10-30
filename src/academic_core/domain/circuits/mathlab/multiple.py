@@ -23,8 +23,8 @@ import math
 from dataclasses import dataclass
 from fractions import Fraction
 
-from academic_core.domain.engineering.mathlab import mvexpr as mx
-from academic_core.domain.engineering.mathlab.trace import Trace
+from academic_core.domain.circuits.mathlab import mvexpr as mx
+from academic_core.domain.circuits.mathlab.trace import Trace
 from academic_core.errors import UnsupportedError, ValidationError
 
 NOMBRES = frozenset({"rho", "phi", "theta"})
@@ -49,8 +49,8 @@ def leer(texto) -> mx.Expr:
 
 
 def _limpio(e: mx.Expr) -> mx.Expr:
-    from academic_core.domain.engineering.mathlab import limite as LM
-    from academic_core.domain.engineering.mathlab import trig as T
+    from academic_core.domain.circuits.mathlab import limite as LM
+    from academic_core.domain.circuits.mathlab import trig as T
 
     e = _pitagoras(_logexp(e))
     if len(mx.text(e)) <= 260:
@@ -74,7 +74,7 @@ def _limpio(e: mx.Expr) -> mx.Expr:
 def _angulo_notable(nombre: str, a: mx.Expr) -> mx.Expr | None:
     """arcsen/arccos/arctan de un valor notable = q·π (q con denominador ≤ 12),
     aceptado solo si la función directa de q·π devuelve exactamente a."""
-    from academic_core.domain.engineering.mathlab import trig as T
+    from academic_core.domain.circuits.mathlab import trig as T
 
     v = mx.valor_real(a, {})
     if v is None:
@@ -95,7 +95,7 @@ def _angulo_notable(nombre: str, a: mx.Expr) -> mx.Expr | None:
     if mx.exact_value(dif) == 0 and not mx.variables(dif):
         return cand
     try:
-        from academic_core.domain.engineering.mathlab import verify as V
+        from academic_core.domain.circuits.mathlab import verify as V
 
         if V.check_equivalence(T.simplify(mx.Call(directa, (cand,))), T.simplify(a))[0]:
             return cand
@@ -136,7 +136,7 @@ def _raiz_cte(e: mx.Expr) -> mx.Expr:
         r = _raiz_cte(e.radicand)
         # contenido cuadrado de un polinomio: √(16 − 4y) = 2·√(4 − y)
         try:
-            from academic_core.domain.engineering.mathlab import poly as P
+            from academic_core.domain.circuits.mathlab import poly as P
 
             p = P.as_poly(r)
             if len(p) > 1 and not P.atoms_of(p) and all(len(n) == 1 for m in p for n, _ in m):
@@ -217,7 +217,7 @@ def _racional(e: mx.Expr) -> mx.Expr | None:
     """e como N/D (polinomios sobre átomos: sen θ, eˣ… cuentan como variables) con el
     factor monomio común cancelado y, si D divide a N, el cociente exacto. None si no
     se puede (forma demasiado grande o algo no racional)."""
-    from academic_core.domain.engineering.mathlab import poly as P
+    from academic_core.domain.circuits.mathlab import poly as P
 
     largos = sorted(v for v in mx.variables(e) if len(v) > 1)
     libres = [c for c in "ABCDFGHJKLMNOPQRSTUVW" if c not in mx.variables(e)]
@@ -247,7 +247,7 @@ def _racional(e: mx.Expr) -> mx.Expr | None:
 
 
 def _nd(e: mx.Expr):
-    from academic_core.domain.engineering.mathlab import poly as P
+    from academic_core.domain.circuits.mathlab import poly as P
 
     uno = {(): Fraction(1)}
     if isinstance(e, (mx.Add, mx.Sub)):
@@ -282,7 +282,7 @@ def _nd(e: mx.Expr):
 def _sin_abs_pares(p):
     """|u|^(2k) = u^(2k) y (√u)^k = u^(k//2)·(√u)^(k mod 2) dentro de un polinomio
     sobre átomos."""
-    from academic_core.domain.engineering.mathlab import poly as P
+    from academic_core.domain.circuits.mathlab import poly as P
 
     out = {}
     for m, c in p.items():
@@ -311,7 +311,7 @@ def _sin_abs_pares(p):
 
 
 def _cancela(N, D):
-    from academic_core.domain.engineering.mathlab import poly as P
+    from academic_core.domain.circuits.mathlab import poly as P
 
     N, D = _sin_abs_pares(N), _sin_abs_pares(D)
 
@@ -340,7 +340,7 @@ def _cancela(N, D):
 
 
 def _division_exacta(N, D):
-    from academic_core.domain.engineering.mathlab import poly as P
+    from academic_core.domain.circuits.mathlab import poly as P
 
     if len(D) == 1 and () in D:
         return P.scale(N, 1 / D[()])
@@ -431,7 +431,7 @@ def _canon_profundo(e: mx.Expr) -> mx.Expr:
 def _forma_fija(e: mx.Expr) -> mx.Expr:
     """Forma normal polinómica SIEMPRE (no la más corta): dos escrituras del mismo
     radicando dan el mismo texto y por tanto el mismo átomo."""
-    from academic_core.domain.engineering.mathlab import poly as P
+    from academic_core.domain.circuits.mathlab import poly as P
 
     largos = sorted(v for v in mx.variables(e) if len(v) > 1)
     libres = [c for c in "ABCDFGHJKLMNOPQRSTUVW" if c not in mx.variables(e)]
@@ -451,7 +451,7 @@ def _forma_fija(e: mx.Expr) -> mx.Expr:
 def _canon(e: mx.Expr) -> mx.Expr:
     """Forma normal polinómica sobre átomos (agrupa «a − −b», términos repetidos);
     se queda la más corta. Los nombres largos se protegen del re-parseo."""
-    from academic_core.domain.engineering.mathlab import poly as P
+    from academic_core.domain.circuits.mathlab import poly as P
 
     largos = sorted(v for v in mx.variables(e) if len(v) > 1)
     libres = [c for c in "ABCDFGHJKLMNOPQRSTUVW" if c not in mx.variables(e)]
@@ -560,7 +560,7 @@ def _logexp(e: mx.Expr) -> mx.Expr:
 def _pitagoras(e: mx.Expr) -> mx.Expr:
     """Forma polinómica con cos²(u) = 1 − sen²(u), también dentro de las funciones.
     Solo se aplica si de verdad acorta (si no, se deja como estaba)."""
-    from academic_core.domain.engineering.mathlab import poly as P
+    from academic_core.domain.circuits.mathlab import poly as P
 
     if isinstance(e, mx.Call):
         e = mx.Call(e.name, tuple(_pitagoras(a) for a in e.args))
@@ -625,13 +625,13 @@ def _nodos(e: mx.Expr):
 
 
 def primitiva(f: mx.Expr, var: str, trace: Trace) -> mx.Expr:
-    from academic_core.domain.engineering.mathlab import derive_mv as DM
-    from academic_core.domain.engineering.mathlab import primitivas as PR
+    from academic_core.domain.circuits.mathlab import derive_mv as DM
+    from academic_core.domain.circuits.mathlab import primitivas as PR
 
     F = _e01(f, var)
     if F is None:
         # sumas: término a término sobre la forma expandida
-        from academic_core.domain.engineering.mathlab import poly as P
+        from academic_core.domain.circuits.mathlab import poly as P
 
         try:
             p = P.as_poly(f)
@@ -733,7 +733,7 @@ def _linealiza_trig(e: mx.Expr) -> mx.Expr:
 
 def _por_terminos(e: mx.Expr, var: str) -> mx.Expr | None:
     """Primitiva término a término de la forma expandida."""
-    from academic_core.domain.engineering.mathlab import poly as P
+    from academic_core.domain.circuits.mathlab import poly as P
 
     try:
         p = P.as_poly(e)
@@ -754,13 +754,13 @@ def _por_terminos(e: mx.Expr, var: str) -> mx.Expr | None:
 
 
 def _e01(f: mx.Expr, var: str) -> mx.Expr | None:
-    from academic_core.domain.engineering.symbolic import integrate as I
-    from academic_core.domain.engineering.symbolic import steps as S
+    from academic_core.domain.circuits.symbolic import integrate as I
+    from academic_core.domain.circuits.symbolic import steps as S
 
     if var not in mx.variables(f):
         return mx.Mul(f, mx.Sym(var))
     # factores constantes (π, e, otras variables), arriba o abajo, fuera
-    from academic_core.domain.engineering.mathlab import limite as LM
+    from academic_core.domain.circuits.mathlab import limite as LM
 
     nums, dens = LM._factores(f)
     cn = [g for g in nums if var not in mx.variables(g) and mx.exact_value(g) != 1]
@@ -816,7 +816,7 @@ def _factores(e: mx.Expr):
 
 
 def _deriva_bien(dF: mx.Expr, f: mx.Expr, var: str) -> bool:
-    from academic_core.domain.engineering.mathlab import verify as V
+    from academic_core.domain.circuits.mathlab import verify as V
 
     try:
         iguales, _, _ = V.check_equivalence(dF, f)
@@ -989,8 +989,8 @@ def _estudia_nivel(g: mx.Expr, v: str, lo: mx.Expr, hi: mx.Expr, L, k: int,
     exteriores se fijan en puntos racionales interiores y la integral en v se
     estudia con el criterio de comparación exacto de :mod:`impropia`. Un corte
     divergente basta para que la múltiple no exista (se lanza DIVERGES)."""
-    from academic_core.domain.engineering.mathlab import estudio as ES
-    from academic_core.domain.engineering.mathlab import impropia as IP
+    from academic_core.domain.circuits.mathlab import estudio as ES
+    from academic_core.domain.circuits.mathlab import impropia as IP
 
     estados, cortes = set(), set()
     infinito = bool(es_infinito(lo) or es_infinito(hi))
@@ -1053,7 +1053,7 @@ def _estudia_nivel(g: mx.Expr, v: str, lo: mx.Expr, hi: mx.Expr, L, k: int,
 def _valor_extremo(F: mx.Expr, v: str, punto: mx.Expr, lado: str, env_muestras) -> mx.Expr | None:
     """F en un extremo de una integral impropia: sustitución si F es finita ahí
     (en todas las muestras), si no su límite lateral exacto."""
-    from academic_core.domain.engineering.mathlab import limite as LM
+    from academic_core.domain.circuits.mathlab import limite as LM
 
     if not es_infinito(punto):
         sust = _limpio(mx.substitute(F, v, punto))
@@ -1130,7 +1130,7 @@ def iterada(f, limites, trace: Trace | None = None) -> Resultado:
             return math.inf
     exacto: mx.Expr | None = f
     impropia = any(es_infinito(lo) or es_infinito(hi) for _, lo, hi in L)
-    from academic_core.domain.engineering.mathlab import integracion as IN
+    from academic_core.domain.circuits.mathlab import integracion as IN
 
     if len(L) == 1 and not impropia:
         trozos = _trocea_abs(f, L[0][0], L[0][1], L[0][2], trace)
@@ -1228,7 +1228,7 @@ def _solo_numerico(num, inestable, impropia: bool, trace: Trace) -> Resultado:
 def _trocea_abs(f: mx.Expr, var: str, lo: mx.Expr, hi: mx.Expr, trace: Trace):
     """|u(x)| en el integrando: se parte [a, b] en los ceros de u y en cada trozo
     |u| = ±u. None si no hay valor absoluto o sus ceros no salen exactos."""
-    from academic_core.domain.engineering.mathlab import raices as RZ
+    from academic_core.domain.circuits.mathlab import raices as RZ
 
     abss = [n for n in _nodos(f) if isinstance(n, mx.Call) and n.name == "abs"
             and var in mx.variables(n.args[0])]
@@ -1283,7 +1283,7 @@ def _otro_orden(f: mx.Expr, L, trace: Trace) -> mx.Expr | None:
     (Fubini): si uno no tiene primitiva exacta se prueban los demás."""
     import itertools
 
-    from academic_core.domain.engineering.mathlab import integracion as IN
+    from academic_core.domain.circuits.mathlab import integracion as IN
 
     if len(L) < 2 or any(mx.variables(lo) | mx.variables(hi) for _, lo, hi in L):
         return None
@@ -1535,7 +1535,7 @@ def en_coordenadas(f, sistema: str, limites, trace: Trace | None = None) -> Resu
 def _invierte(g: mx.Expr, x: str, Y: mx.Expr) -> list[mx.Expr]:
     """Candidatas a x = g⁻¹(Y) para las formas de examen: c·h(x) + d con h lineal,
     potencia, raíz, exp o ln. Se devuelven todas las ramas; elige el llamador."""
-    from academic_core.domain.engineering.mathlab import raices as RZ
+    from academic_core.domain.circuits.mathlab import raices as RZ
 
     cand: list[mx.Expr] = []
     if isinstance(g, mx.Div) and g.right == mx.Sym(x) and mx.exact_value(g.left) is not None \
@@ -1704,8 +1704,8 @@ def cambio_orden(f, x: str, a, b, y: str, g1, g2,
 
 def _cortes_monotonia(gs, x, a, b, fa, fb) -> list[mx.Expr]:
     """Ceros de g′ estrictamente dentro de (a, b) donde g cambia de sentido (exactos)."""
-    from academic_core.domain.engineering.mathlab import derive_mv as DM
-    from academic_core.domain.engineering.mathlab import raices as RZ
+    from academic_core.domain.circuits.mathlab import derive_mv as DM
+    from academic_core.domain.circuits.mathlab import raices as RZ
 
     cortes: list[tuple[float, mx.Expr]] = []
     for g in gs:
@@ -1809,7 +1809,7 @@ def _sust_simple(e: mx.Expr, var: str, val: mx.Expr) -> mx.Expr:
 
 
 def _d1(e: mx.Expr, v: str) -> mx.Expr:
-    from academic_core.domain.engineering.mathlab import derive_mv as DM
+    from academic_core.domain.circuits.mathlab import derive_mv as DM
 
     return _limpio(DM.differentiate(e, v))
 
@@ -1817,7 +1817,7 @@ def _d1(e: mx.Expr, v: str) -> mx.Expr:
 def _comprueba_continuidad_region(exprs, x: str, t: str, a: mx.Expr, b: mx.Expr,
                                   t0: float, trace: Trace) -> None:
     """f y ∂f/∂t continuas en {a(t) ≤ x ≤ b(t), |t − t₀| ≤ 0.1}: muestreo cerrado."""
-    from academic_core.domain.engineering.mathlab import estudio as ES
+    from academic_core.domain.circuits.mathlab import estudio as ES
 
     if not any(mx.variables(g) & {x, t} for e in exprs for g, _ in ES._fronteras_con_tipo(e)):
         trace.hipotesis("multiple.leibniz_c", "f y ∂f/∂t continuas", "sin denominadores, "
@@ -1856,7 +1856,7 @@ def leibniz(f, x: str, t: str, a, b, t0=None, trace: Trace | None = None) -> Lei
 
     Hipótesis: f y ∂f/∂t continuas en la región, a y b de clase C¹. Segundo camino:
     calcular G(t) = ∫ f dx con Barrow y derivarla."""
-    from academic_core.domain.engineering.mathlab import verify as V
+    from academic_core.domain.circuits.mathlab import verify as V
 
     trace = trace if trace is not None else Trace()
     f, a, b = leer(f), leer(a), leer(b)
@@ -1876,7 +1876,7 @@ def leibniz(f, x: str, t: str, a, b, t0=None, trace: Trace | None = None) -> Lei
     for nombre, e in (("a", a), ("b", b)):
         ok_c1 = not any(mx.variables(g) & {t}
                         for g, _ in __import__(
-                            "academic_core.domain.engineering.mathlab.estudio",
+                            "academic_core.domain.circuits.mathlab.estudio",
                             fromlist=["_fronteras_con_tipo"])._fronteras_con_tipo(e))
         if not ok_c1:
             trace.aviso("multiple.leibniz_c1", f"{nombre}(t) = {mx.text(e)} puede no ser C¹ en "

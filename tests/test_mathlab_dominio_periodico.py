@@ -28,9 +28,9 @@ from fractions import Fraction
 
 import pytest
 
-from academic_core.domain.engineering.mathlab import dominio as D
-from academic_core.domain.engineering.mathlab import inequaciones as I
-from academic_core.domain.engineering.mathlab import mvexpr as mx
+from academic_core.domain.circuits.mathlab import dominio as D
+from academic_core.domain.circuits.mathlab import inequaciones as I
+from academic_core.domain.circuits.mathlab import mvexpr as mx
 
 #: Expressions with a periodic set of HOLES. `1/(2·sen(x) + 3)` is not
 #: among them: it is periodic and its domain is all of `ℝ`, which needs no
@@ -118,7 +118,7 @@ def test_un_conjunto_sin_periodo_se_lee_literalmente():
     ``Conjunto.periodo`` defaults to ``None``, and that default has to mean
     «literal»: every solver answer is a set over one period and is read directly.
     """
-    from academic_core.domain.engineering.mathlab import inequaciones as Iq
+    from academic_core.domain.circuits.mathlab import inequaciones as Iq
     solucion = Iq.resolver_inequidad("sen(x) > 1/3")
     conjunto = solucion.conjunto
     assert conjunto.periodo is None, "una respuesta de solver es de UN periodo"

@@ -25,8 +25,8 @@ import re
 from dataclasses import dataclass
 from fractions import Fraction
 
-from academic_core.domain.engineering.mathlab import mvexpr as mx
-from academic_core.domain.engineering.mathlab.trace import Trace
+from academic_core.domain.circuits.mathlab import mvexpr as mx
+from academic_core.domain.circuits.mathlab.trace import Trace
 from academic_core.errors import ValidationError
 
 BASES = ("M", "L", "T", "I", "Θ", "N", "J")
@@ -87,7 +87,7 @@ def _de_tupla(t) -> Dimension:
 def _unidad(simbolo: str) -> Dimension:
     if simbolo in _EXTRA:
         return _de_tupla(_EXTRA[simbolo])
-    from academic_core.domain.engineering import units as U
+    from academic_core.domain.circuits import units as U
 
     try:
         return _de_tupla(U.parse_unit(simbolo).dimension)

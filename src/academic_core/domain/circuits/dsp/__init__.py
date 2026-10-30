@@ -1,6 +1,6 @@
 """F8-P2 discrete-time DSP layer (NEW): public surface."""
 
-from academic_core.domain.engineering.dsp.dft import (
+from academic_core.domain.circuits.dsp.dft import (
     MAX_DIRECT_DFT_N,
     MAX_FFT_N,
     circular_convolve,
@@ -13,7 +13,7 @@ from academic_core.domain.engineering.dsp.dft import (
     nyquist_index,
     twiddle,
 )
-from academic_core.domain.engineering.dsp.filters import (
+from academic_core.domain.circuits.dsp.filters import (
     MAX_SOS_SECTIONS,
     BilinearResult,
     LinearPhaseReport,
@@ -27,13 +27,13 @@ from academic_core.domain.engineering.dsp.filters import (
     linear_phase_report,
     sos_decompose,
 )
-from academic_core.domain.engineering.dsp.margins_d import (
+from academic_core.domain.circuits.dsp.margins_d import (
     DigitalMarginsReport,
     digital_margins,
     gain_crossovers_d,
     phase_crossovers_d,
 )
-from academic_core.domain.engineering.dsp.report import (
+from academic_core.domain.circuits.dsp.report import (
     SCHEMA,
     DspDocument,
     compare,
@@ -41,7 +41,7 @@ from academic_core.domain.engineering.dsp.report import (
     loads,
     replay,
 )
-from academic_core.domain.engineering.dsp.sampling import (
+from academic_core.domain.circuits.dsp.sampling import (
     alias_of,
     nyquist_frequency,
     nyquist_rate,
@@ -50,13 +50,13 @@ from academic_core.domain.engineering.dsp.sampling import (
     sample_times,
     to_sequence_uniform,
 )
-from academic_core.domain.engineering.dsp.sequences import (
+from academic_core.domain.circuits.dsp.sequences import (
     MAX_SEQUENCE_N,
     Sequence,
     sample_signal,
     to_sample_value,
 )
-from academic_core.domain.engineering.dsp.ztrans import (
+from academic_core.domain.circuits.dsp.ztrans import (
     MAX_Z_ORDER,
     TransferFunctionZ,
     complementary_z,

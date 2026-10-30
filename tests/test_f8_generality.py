@@ -15,7 +15,7 @@ from pathlib import Path
 
 import pytest
 
-from academic_core.domain.engineering.units import Quantity, parse_quantity
+from academic_core.domain.circuits.units import Quantity, parse_quantity
 from academic_core.domain.electronics import calc
 from academic_core.domain.electronics.analyses import ANALYSES
 from academic_core.domain.electronics.concepts import CONCEPTS

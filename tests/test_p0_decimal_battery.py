@@ -10,12 +10,12 @@ from decimal import Decimal, getcontext
 
 import pytest
 
-from academic_core.domain.engineering.math.decimal_complex import DecimalComplex
-from academic_core.domain.engineering.math.logarithm import (
+from academic_core.domain.circuits.math.decimal_complex import DecimalComplex
+from academic_core.domain.circuits.math.logarithm import (
     decimal_log10,
     decimal_nth_root,
 )
-from academic_core.domain.engineering.math.trig import (
+from academic_core.domain.circuits.math.trig import (
     decimal_atan2,
     decimal_cos,
     decimal_pi,
@@ -112,7 +112,7 @@ def test_tan_edges_and_context_isolation():
     assert _close(_tan(Decimal(0)), Decimal(0))
     assert _close(_tan(_div(pi, Decimal(4))), Decimal(1))
     assert _close(_tan(WC.minus(_div(pi, Decimal(4)))), Decimal(-1))
-    from academic_core.domain.engineering.equations import EquationError
+    from academic_core.domain.circuits.equations import EquationError
 
     with pytest.raises(EquationError):
         _tan_checked(_div(pi, Decimal(2)))
@@ -121,7 +121,7 @@ def test_tan_edges_and_context_isolation():
 
 
 def _tan(x: Decimal) -> Decimal:
-    from academic_core.domain.engineering.math.trig import make_context
+    from academic_core.domain.circuits.math.trig import make_context
 
     ctx = make_context()
     return ctx.divide(decimal_sin(x, ctx), decimal_cos(x, ctx))
@@ -129,8 +129,8 @@ def _tan(x: Decimal) -> Decimal:
 
 def _tan_checked(x: Decimal) -> Decimal:
     """tan through the equations.py domain guard (singularities raise)."""
-    from academic_core.domain.engineering.equations import _apply_func
-    from academic_core.domain.engineering.units import (
+    from academic_core.domain.circuits.equations import _apply_func
+    from academic_core.domain.circuits.units import (
         DIMENSIONLESS,
         Quantity,
         Unit,

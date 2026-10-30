@@ -40,13 +40,13 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from decimal import Decimal
 
-from academic_core.domain.engineering.equations import (
+from academic_core.domain.circuits.equations import (
     EquationError, evaluate, parse_equation,
 )
-from academic_core.domain.engineering.units import (
+from academic_core.domain.circuits.units import (
     DIM_NAMES, UnitError, parse_quantity, parse_unit,
 )
-from academic_core.domain.engineering.circuits.contrato import EntradaInvalida
+from academic_core.domain.circuits.circuits.contrato import EntradaInvalida
 
 #: versión del catálogo (cambia si cambia una expresión o un punto de prueba)
 CATALOGO_VERSION = "circuits-ecuaciones/1.0"

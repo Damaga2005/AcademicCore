@@ -7,11 +7,11 @@ from fractions import Fraction
 
 import pytest
 
-from academic_core.domain.engineering.circuit import Circuit, Component
-from academic_core.domain.engineering.circuits import fasores as F
-from academic_core.domain.engineering.circuits import solver as S
-from academic_core.domain.engineering.circuits.contrato import EntradaInvalida
-from academic_core.domain.engineering.units import parse_quantity as q
+from academic_core.domain.circuits.circuit import Circuit, Component
+from academic_core.domain.circuits.circuits import fasores as F
+from academic_core.domain.circuits.circuits import solver as S
+from academic_core.domain.circuits.circuits.contrato import EntradaInvalida
+from academic_core.domain.circuits.units import parse_quantity as q
 
 
 def _circ(*piezas) -> Circuit:
@@ -56,11 +56,11 @@ def test_fasores_de_un_circuito_solo_resistivo():
 
 # -- SPICE, bloques, buses, lista de materiales y cableado -----------------------------
 
-from academic_core.domain.engineering.circuit import BLOCK  # noqa: E402
-from academic_core.domain.engineering.circuits.bloques import SubSheet, aplanar  # noqa: E402
-from academic_core.domain.engineering.circuits.buses import revisa_buses  # noqa: E402
-from academic_core.domain.engineering.circuits.salidas import bom, netlist_jerarquico  # noqa: E402
-from academic_core.domain.engineering.circuits.spice import genera_spice, parse_spice  # noqa: E402
+from academic_core.domain.circuits.circuit import BLOCK  # noqa: E402
+from academic_core.domain.circuits.circuits.bloques import SubSheet, aplanar  # noqa: E402
+from academic_core.domain.circuits.circuits.buses import revisa_buses  # noqa: E402
+from academic_core.domain.circuits.circuits.salidas import bom, netlist_jerarquico  # noqa: E402
+from academic_core.domain.circuits.circuits.spice import genera_spice, parse_spice  # noqa: E402
 
 
 def _hoja(nombre, pines, *piezas):

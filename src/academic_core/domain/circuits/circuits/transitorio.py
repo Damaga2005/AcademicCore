@@ -19,21 +19,21 @@ from dataclasses import dataclass, field
 from decimal import Decimal
 from fractions import Fraction
 
-from academic_core.domain.engineering.circuit import Circuit, Component
-from academic_core.domain.engineering.circuits.contrato import EntradaInvalida
-from academic_core.domain.engineering.circuits.invariantes import (
+from academic_core.domain.circuits.circuit import Circuit, Component
+from academic_core.domain.circuits.circuits.contrato import EntradaInvalida
+from academic_core.domain.circuits.circuits.invariantes import (
     InvarianteRota,
 )
-from academic_core.domain.engineering.circuits.metodo_comun import (
+from academic_core.domain.circuits.circuits.metodo_comun import (
     a_fraccion,
 )
-from academic_core.domain.engineering.circuits.pasos import Traza
-from academic_core.domain.engineering.circuits.solver import resolver_dc
-from academic_core.domain.engineering.mna.errors import UnsupportedElementError
-from academic_core.domain.engineering.thevenin import (
+from academic_core.domain.circuits.circuits.pasos import Traza
+from academic_core.domain.circuits.circuits.solver import resolver_dc
+from academic_core.domain.circuits.mna.errors import UnsupportedElementError
+from academic_core.domain.circuits.thevenin import (
     TheveninPort, analyze_thevenin,
 )
-from academic_core.domain.engineering.thevenin.result import EquivalentStatus
+from academic_core.domain.circuits.thevenin.result import EquivalentStatus
 
 #: avisos que no paran (se registran en la traza)
 AVISO_RTH_NEGATIVA = "Rth negativa (solo posible con dependientes)"
@@ -99,7 +99,7 @@ class SolucionTransitorio:
 
     def evalua(self, t) -> Decimal:
         """x(t) en el tramo que toca (Decimal 50 dígitos si hay subida)."""
-        from academic_core.domain.engineering.circuits.contrato import (
+        from academic_core.domain.circuits.circuits.contrato import (
             con_precision,
         )
         if isinstance(t, float):
@@ -174,10 +174,10 @@ def _permanente(circuito: Circuit, tipo: str, ref: str, redes: list,
     Vth; L en corto ve su In de Norton. El circuito abierto flotaría en MNA
     (nudo sin ramas: KCL 0=0), así que no se resuelve mutilado: se mide el
     puerto con Thevenin/Norton certificados."""
-    from academic_core.domain.engineering.thevenin import (
+    from academic_core.domain.circuits.thevenin import (
         TheveninPort, analyze_norton, analyze_thevenin,
     )
-    from academic_core.domain.engineering.thevenin.result import (
+    from academic_core.domain.circuits.thevenin.result import (
         EquivalentStatus,
     )
     base = _sin_elemento(circuito, ref)
@@ -236,7 +236,7 @@ def solve_transitorio(tramos: list[Tramo], ref: str,
                       estado: EstadoInicial, traza: Traza | None = None
                       ) -> SolucionTransitorio:
     """Tres constantes por tramo, con continuidad y verificación numérica."""
-    from academic_core.domain.engineering.circuits.contrato import (
+    from academic_core.domain.circuits.circuits.contrato import (
         con_precision,
     )
     if not tramos:
@@ -312,9 +312,9 @@ def _verifica_pieza(circuito: Circuit, ref: str, tipo: str, redes: list,
     desplazada (el numérico arranca en 0 con la misma condición).
     """
     from decimal import Decimal as D
-    from academic_core.domain.engineering.circuit import Component
-    from academic_core.domain.engineering.units import Quantity, parse_unit
-    from academic_core.domain.engineering.mna.transient import (
+    from academic_core.domain.circuits.circuit import Component
+    from academic_core.domain.circuits.units import Quantity, parse_unit
+    from academic_core.domain.circuits.mna.transient import (
         TransientConfig, TransientStatus, solve_transient,
     )
     ini, fin = _D(t_ini), None if t_fin is None else _D(t_fin)
@@ -345,7 +345,7 @@ def _verifica_pieza(circuito: Circuit, ref: str, tipo: str, redes: list,
     ic = num.inductor_current(ref) if tipo == "L" else None
     peor = D(0)
     for j, t_raw in enumerate(num.times):
-        from academic_core.domain.engineering.circuits.contrato import (
+        from academic_core.domain.circuits.circuits.contrato import (
             con_precision,
         )
         with con_precision():
@@ -392,7 +392,7 @@ def _verifica_numerico(tramos: list[Tramo], sol: SolucionTransitorio,
 def _sustituye_almacenador(circuito: Circuit, ref: str, tipo: str,
                            valor: Decimal) -> Circuit:
     """C→V(valor), L→I(valor): el almacenador fijado para un DC."""
-    from academic_core.domain.engineering.units import Quantity, parse_unit
+    from academic_core.domain.circuits.units import Quantity, parse_unit
     copia = Circuit(f"{circuito.name}-fijo")
     for c in circuito.components:
         if c.ref.upper() != ref.upper():
@@ -472,13 +472,13 @@ def solve_con_diodos(tramos: list[Tramo], ref: str,
     Si x* nunca se alcanza, el estado es definitivo («el diodo no cambia
     nunca de estado»). Tope anti-oscilación: 2·n+3 particiones por tramo.
     """
-    from academic_core.domain.engineering.circuits.contrato import (
+    from academic_core.domain.circuits.circuits.contrato import (
         con_precision,
     )
-    from academic_core.domain.engineering.circuits.tramos import (
+    from academic_core.domain.circuits.circuits.tramos import (
         solve_piecewise,
     )
-    from academic_core.domain.engineering.circuits.tramos import (
+    from academic_core.domain.circuits.circuits.tramos import (
         _equivalente,
     )
     traza = Traza() if traza is None else traza
@@ -606,7 +606,7 @@ def _arg_cruce(u0: Fraction, uinf: Fraction, umbral: Fraction):
     supera a 1 y t* = tk + τ·ln(cociente) cae dentro (tk, ∞).
     """
     from decimal import Decimal as D
-    from academic_core.domain.engineering.circuits.contrato import (
+    from academic_core.domain.circuits.circuits.contrato import (
         con_precision,
     )
     a = u0 - uinf
@@ -622,7 +622,7 @@ def _arg_cruce(u0: Fraction, uinf: Fraction, umbral: Fraction):
 
 def _x0_inicial(tramo: Tramo, ref: str, tipo: str, redes: list, modelos: dict,
                 estado: EstadoInicial, traza: Traza) -> Decimal:
-    from academic_core.domain.engineering.circuits.tramos import (
+    from academic_core.domain.circuits.circuits.tramos import (
         solve_piecewise,
     )
     if estado.kind == "valor":

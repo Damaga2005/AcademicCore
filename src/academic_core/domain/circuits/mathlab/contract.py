@@ -49,9 +49,9 @@ from dataclasses import dataclass, field
 from fractions import Fraction
 from typing import Callable
 
-from academic_core.domain.engineering.mathlab import mvexpr as mx
-from academic_core.domain.engineering.mathlab import verify as V
-from academic_core.domain.engineering.mathlab.trace import (
+from academic_core.domain.circuits.mathlab import mvexpr as mx
+from academic_core.domain.circuits.mathlab import verify as V
+from academic_core.domain.circuits.mathlab.trace import (
     PASO,
     TRACE_VERSION,
     Trace,
@@ -604,7 +604,7 @@ def validar_forma(resultado: Resultado) -> list[str]:
     """The contract test of §5.9: what a consumer lab checks — the SHAPE of the
     result (version, seal, trace kinds, serialisable trace), never its text.
     Returns the list of problems; empty means the result honours the contract."""
-    from academic_core.domain.engineering.mathlab.trace import KINDS
+    from academic_core.domain.circuits.mathlab.trace import KINDS
 
     problemas = []
     if not isinstance(resultado, Resultado):

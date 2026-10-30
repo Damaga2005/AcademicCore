@@ -20,7 +20,7 @@ import tempfile
 
 import pytest
 
-from academic_core.domain.engineering.circuits.fisica_semiconductores import (
+from academic_core.domain.circuits.circuits.fisica_semiconductores import (
     calc_union_perfil,
 )
 

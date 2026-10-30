@@ -28,13 +28,13 @@ from __future__ import annotations
 from dataclasses import dataclass
 from decimal import Decimal
 
-from academic_core.domain.engineering.control.tf import make_tf
-from academic_core.domain.engineering.math import DecimalComplex
-from academic_core.domain.engineering.math.logarithm import (
+from academic_core.domain.circuits.control.tf import make_tf
+from academic_core.domain.circuits.math import DecimalComplex
+from academic_core.domain.circuits.math.logarithm import (
     decimal_ln10,
     decimal_log10,
 )
-from academic_core.domain.engineering.math.trig import decimal_pi, decimal_sqrt
+from academic_core.domain.circuits.math.trig import decimal_pi, decimal_sqrt
 
 from .contrato import EntradaInvalida, decimal
 from .pasos import Traza

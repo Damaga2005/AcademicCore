@@ -22,8 +22,8 @@ import math
 from dataclasses import dataclass
 from fractions import Fraction
 
-from academic_core.domain.engineering.mathlab import mvexpr as mx
-from academic_core.domain.engineering.mathlab.trace import Trace
+from academic_core.domain.circuits.mathlab import mvexpr as mx
+from academic_core.domain.circuits.mathlab.trace import Trace
 from academic_core.errors import UnsupportedError, ValidationError
 
 VENTANA = 50.0
@@ -68,13 +68,13 @@ class Resultado:
 
 
 def _limpio(e):
-    from academic_core.domain.engineering.mathlab import multiple as MI
+    from academic_core.domain.circuits.mathlab import multiple as MI
 
     return MI._limpio(e)
 
 
 def _es_cero_exacto(e: mx.Expr) -> bool:
-    from academic_core.domain.engineering.mathlab import verify as V
+    from academic_core.domain.circuits.mathlab import verify as V
 
     s = _limpio(e)
     if mx.exact_value(s) == 0:
@@ -95,7 +95,7 @@ def _dominio_ok(f: mx.Expr, var: str, x: float) -> bool:
 
 
 def _escala(f, var, x) -> float:
-    from academic_core.domain.engineering.mathlab import poly as P
+    from academic_core.domain.circuits.mathlab import poly as P
 
     try:
         p = P.as_poly(f)
@@ -143,7 +143,7 @@ def _exponenciales(f: mx.Expr, var: str):
 def _por_binomio(f: mx.Expr, var: str, trace: Trace) -> Resultado | None:
     """a·xⁿ + b·xᵐ = 0 (m < n): x = 0 si m > 0, y xⁿ⁻ᵐ = −b/a con su raíz exacta
     (x³ = 2 → ∛2; antes salía ≈ 1,2599 «solo numérico», auditoría 2026-10-12)."""
-    from academic_core.domain.engineering.mathlab import raices as RZ
+    from academic_core.domain.circuits.mathlab import raices as RZ
 
     c = RZ._polinomio_de(f, var)
     if c is None:
@@ -176,8 +176,8 @@ def _por_binomio(f: mx.Expr, var: str, trace: Trace) -> Resultado | None:
 def _por_cardano(f: mx.Expr, var: str, trace: Trace) -> Resultado | None:
     """Polinomios de grado 3 o 4 sin raíz racional: raíces reales exactas por Cardano
     (forma trigonométrica si son tres reales) o Ferrari (x³ − 3x + 1 = 0 salía ≈)."""
-    from academic_core.domain.engineering.mathlab import cubica as CU
-    from academic_core.domain.engineering.mathlab import raices as RZ
+    from academic_core.domain.circuits.mathlab import cubica as CU
+    from academic_core.domain.circuits.mathlab import raices as RZ
 
     c = RZ._polinomio_de(f, var)
     if c is None:
@@ -186,7 +186,7 @@ def _por_cardano(f: mx.Expr, var: str, trace: Trace) -> Resultado | None:
     if len(c) not in (4, 5) or any(x.denominator > 10 ** 6 for x in c):
         return None
     # si tiene raíz racional, los casos de raíces ya lo hacen mejor
-    from academic_core.domain.engineering.mathlab import calculators as K
+    from academic_core.domain.circuits.mathlab import calculators as K
 
     if any(RZ._eval(c, r) == 0 for r in K._candidatas(c)):
         return None
@@ -211,7 +211,7 @@ def _por_cardano(f: mx.Expr, var: str, trace: Trace) -> Resultado | None:
 def _por_bases_distintas(f: mx.Expr, var: str, trace: Trace) -> Resultado | None:
     """A·b₁^(p₁) = B·b₂^(p₂) con exponentes lineales: ln de ambos lados es lineal en x
     (2ˣ = 3^(x−1) → x = ln 3/(ln 3 − ln 2))."""
-    from academic_core.domain.engineering.mathlab import cuasipolinomios as Q
+    from academic_core.domain.circuits.mathlab import cuasipolinomios as Q
 
     if not isinstance(f, mx.Sub):
         return None
@@ -267,7 +267,7 @@ def _por_bases_distintas(f: mx.Expr, var: str, trace: Trace) -> Resultado | None
 
 
 def _por_exponencial(f: mx.Expr, var: str, trace: Trace) -> Resultado | None:
-    from academic_core.domain.engineering.mathlab import raices as RZ
+    from academic_core.domain.circuits.mathlab import raices as RZ
 
     exps = _exponenciales(f, var)
     if not exps:
@@ -304,9 +304,9 @@ def _por_exponencial(f: mx.Expr, var: str, trace: Trace) -> Resultado | None:
     coefs_u = RZ._polinomio_de(_limpio(h), U)
     if coefs_u is None:
         try:
-            from academic_core.domain.engineering.mathlab import poly as P
+            from academic_core.domain.circuits.mathlab import poly as P
 
-            from academic_core.domain.engineering.mathlab import multiple as MI
+            from academic_core.domain.circuits.mathlab import multiple as MI
 
             razon = P.as_ratio(MI._racional(_limpio(h)), U)
             coefs_u = RZ._polinomio_de(P.to_expr(razon.numerator), U) if razon else None
@@ -333,7 +333,7 @@ def _por_exponencial(f: mx.Expr, var: str, trace: Trace) -> Resultado | None:
 
 def _reescribe_exp(f, var, base, g, U):
     """f con cada exponencial escrita como potencia de u = base^(g·x)."""
-    from academic_core.domain.engineering.mathlab import raices as RZ
+    from academic_core.domain.circuits.mathlab import raices as RZ
 
     b0 = float(mx.valor_real(base, {}))
 
@@ -368,8 +368,8 @@ def _reescribe_exp(f, var, base, g, U):
 
 def _por_logaritmo(f: mx.Expr, var: str, trace: Trace) -> Resultado | None:
     """Σ kᵢ·log_b(pᵢ(x)) = c con kᵢ enteros: Πpᵢ^kᵢ = b^c, y polinomios en ln(x)."""
-    from academic_core.domain.engineering.mathlab import poly as P
-    from academic_core.domain.engineering.mathlab import raices as RZ
+    from academic_core.domain.circuits.mathlab import poly as P
+    from academic_core.domain.circuits.mathlab import raices as RZ
 
     # polinomio en ln(x)
     U = "u__"
@@ -531,9 +531,9 @@ def _a_ln(e: mx.Expr) -> mx.Expr:
 
 
 def _por_radicales(f: mx.Expr, var: str, trace: Trace) -> Resultado | None:
-    from academic_core.domain.engineering.mathlab import poly as P
-    from academic_core.domain.engineering.mathlab import raices as RZ
-    from academic_core.domain.engineering.mathlab import sistemas as S
+    from academic_core.domain.circuits.mathlab import poly as P
+    from academic_core.domain.circuits.mathlab import raices as RZ
+    from academic_core.domain.circuits.mathlab import sistemas as S
 
     raices_ = {}
 
@@ -609,9 +609,9 @@ def _por_radicales(f: mx.Expr, var: str, trace: Trace) -> Resultado | None:
 
 
 def _por_lambert(f: mx.Expr, var: str, trace: Trace) -> Resultado | None:
-    from academic_core.domain.engineering.mathlab import numericos as NU
-    from academic_core.domain.engineering.mathlab import poly as P
-    from academic_core.domain.engineering.mathlab import raices as RZ
+    from academic_core.domain.circuits.mathlab import numericos as NU
+    from academic_core.domain.circuits.mathlab import poly as P
+    from academic_core.domain.circuits.mathlab import raices as RZ
 
     # x^x − c
     if isinstance(f, mx.Sub) and isinstance(f.left, mx.Pow) and f.left.base == mx.Sym(var) \
@@ -679,7 +679,7 @@ def exactifica(f: mx.Expr, var: str, x: float) -> mx.Expr | None:
     e = _exactifica_en(f, var, x)
     if e is not None:
         return e
-    from academic_core.domain.engineering.mathlab import derive_mv as DM
+    from academic_core.domain.circuits.mathlab import derive_mv as DM
     try:
         d1 = DM.differentiate(f, var)
         d2 = DM.differentiate(d1, var)
@@ -700,7 +700,7 @@ def exactifica(f: mx.Expr, var: str, x: float) -> mx.Expr | None:
 
 
 def _exactifica_en(f: mx.Expr, var: str, x: float) -> mx.Expr | None:
-    from academic_core.domain.engineering.mathlab import raices as RZ
+    from academic_core.domain.circuits.mathlab import raices as RZ
 
     cands = []
     q = Fraction(x).limit_denominator(1000)
@@ -753,8 +753,8 @@ def _exactifica_en(f: mx.Expr, var: str, x: float) -> mx.Expr | None:
 
 def resolver(f: mx.Expr, var: str = "x", trace: Trace | None = None) -> Resultado:
     """Todas las soluciones reales de f(x) = 0."""
-    from academic_core.domain.engineering.mathlab import numericos as NU
-    from academic_core.domain.engineering.mathlab import raices as RZ
+    from academic_core.domain.circuits.mathlab import numericos as NU
+    from academic_core.domain.circuits.mathlab import raices as RZ
 
     trace = trace if trace is not None else Trace()
     otras = mx.variables(f) - {var}
@@ -795,7 +795,7 @@ def resolver(f: mx.Expr, var: str = "x", trace: Trace | None = None) -> Resultad
 def _explica_raices_reales(raices, trace: Trace) -> None:
     """Para cada polinomio de grado ≥ 5 detrás de un raízₖ(P): qué significa y si
     hay o no fórmula por radicales (certificado de Galois)."""
-    from academic_core.domain.engineering.mathlab import galois as GA
+    from academic_core.domain.circuits.mathlab import galois as GA
 
     vistos: set[str] = set()
     for z in raices:
@@ -815,7 +815,7 @@ def _explica_raices_reales(raices, trace: Trace) -> None:
                         why="Abel–Ruffini dice que no hay fórmula general, no que ningún "
                             "quíntico la tenga: lo decide su grupo de Galois")
         if cert is not None and cert.resoluble is None and coefs and len(coefs) == 6:
-            from academic_core.domain.engineering.mathlab import quintica as QU
+            from academic_core.domain.circuits.mathlab import quintica as QU
 
             try:
                 q = QU.resolver(coefs, z.valor.var)
@@ -835,7 +835,7 @@ def _exactas_por_periodo(f, var, raices):
     """Exactifica cada cero; si f tiene periodo exacto T (análisis estructural, no
     numérico), solo uno por clase módulo T: los demás son x₀ + k·T, exactos y
     ciertos por periodicidad. Devuelve las soluciones y los índices trasladados."""
-    from academic_core.domain.engineering.mathlab import dominio as DOM
+    from academic_core.domain.circuits.mathlab import dominio as DOM
 
     per = None
     try:

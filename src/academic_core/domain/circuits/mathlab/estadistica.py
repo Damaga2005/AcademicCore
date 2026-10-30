@@ -23,9 +23,9 @@ import math
 from dataclasses import dataclass, field
 from fractions import Fraction
 
-from academic_core.domain.engineering.mathlab import mvexpr as mx
-from academic_core.domain.engineering.mathlab import probabilidad as P
-from academic_core.domain.engineering.mathlab.trace import Trace
+from academic_core.domain.circuits.mathlab import mvexpr as mx
+from academic_core.domain.circuits.mathlab import probabilidad as P
+from academic_core.domain.circuits.mathlab.trace import Trace
 from academic_core.errors import UnsupportedError, ValidationError
 
 
@@ -901,7 +901,7 @@ def estimadores(familia: str, xs, trace: Trace | None = None, params: dict | Non
 def _estimadores_densidad(params: dict, datos: list[Fraction], trace: Trace) -> Estimadores:
     """``f(x; θ)`` dada con su soporte; MV por sección áurea sobre log L y momentos
     resolviendo E_θ[X] = x̄ por bisección (los dos numéricos, declarados)."""
-    from academic_core.domain.engineering.mathlab import va_continua as VC
+    from academic_core.domain.circuits.mathlab import va_continua as VC
 
     f = mx.parse(str(params["f"]))
     th = str(params.get("parametro", "θ"))

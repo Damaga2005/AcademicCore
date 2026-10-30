@@ -25,9 +25,9 @@ import math
 from dataclasses import dataclass
 from fractions import Fraction
 
-from academic_core.domain.engineering.mathlab import limite as LM
-from academic_core.domain.engineering.mathlab import mvexpr as mx
-from academic_core.domain.engineering.mathlab.trace import Trace
+from academic_core.domain.circuits.mathlab import limite as LM
+from academic_core.domain.circuits.mathlab import mvexpr as mx
+from academic_core.domain.circuits.mathlab.trace import Trace
 from academic_core.errors import UnsupportedError, ValidationError
 
 
@@ -36,7 +36,7 @@ def _error(codigo: str, mensaje: str) -> ValidationError:
 
 
 def _d(e: mx.Expr, var: str) -> mx.Expr:
-    from academic_core.domain.engineering.mathlab import derive_mv as DM
+    from academic_core.domain.circuits.mathlab import derive_mv as DM
 
     return LM._limpio(DM.differentiate(e, var))
 
@@ -109,8 +109,8 @@ class Inversa:
 
 
 def derivada_inversa(f: mx.Expr, var: str, y0: mx.Expr, trace: Trace | None = None) -> Inversa:
-    from academic_core.domain.engineering.mathlab import estudio as ES
-    from academic_core.domain.engineering.mathlab import raices as RZ
+    from academic_core.domain.circuits.mathlab import estudio as ES
+    from academic_core.domain.circuits.mathlab import raices as RZ
 
     trace = trace if trace is not None else Trace()
     soluciones = RZ.ceros(mx.Sub(f, y0), var)
@@ -186,9 +186,9 @@ def a_trozos(izq: mx.Expr, der: mx.Expr, var: str, c: mx.Expr, parametros: list[
 
 
 def _resuelve(ecuaciones: list[mx.Expr], parametros: list[str], trace: Trace) -> list[dict]:
-    from academic_core.domain.engineering.mathlab import lineal as L
-    from academic_core.domain.engineering.mathlab import poly as P
-    from academic_core.domain.engineering.mathlab import raices as RZ
+    from academic_core.domain.circuits.mathlab import lineal as L
+    from academic_core.domain.circuits.mathlab import poly as P
+    from academic_core.domain.circuits.mathlab import raices as RZ
 
     ecuaciones = [e for e in ecuaciones if not (mx.exact_value(e) == 0)]
     # linear in all parameters?
@@ -259,7 +259,7 @@ class Teorema:
 
 
 def _continua_en(f, var, a: float, b: float, cerrado: bool = True) -> tuple[bool, str]:
-    from academic_core.domain.engineering.mathlab import estudio as ES
+    from academic_core.domain.circuits.mathlab import estudio as ES
 
     dom = ES.dominio(f, var)
     for t in dom.tramos:
@@ -276,8 +276,8 @@ def _continua_en(f, var, a: float, b: float, cerrado: bool = True) -> tuple[bool
 
 
 def _derivable_en(f, var, a: float, b: float) -> tuple[bool, str]:
-    from academic_core.domain.engineering.mathlab import estudio as ES
-    from academic_core.domain.engineering.mathlab import raices as RZ
+    from academic_core.domain.circuits.mathlab import estudio as ES
+    from academic_core.domain.circuits.mathlab import raices as RZ
 
     d = _d(f, var)
     for g in ES._fronteras(d) + [x for x in _abs_args(f)]:
@@ -293,7 +293,7 @@ def _derivable_en(f, var, a: float, b: float) -> tuple[bool, str]:
 
 
 def _abs_args(e: mx.Expr) -> list[mx.Expr]:
-    from academic_core.domain.engineering.mathlab import raices as RZ
+    from academic_core.domain.circuits.mathlab import raices as RZ
 
     return RZ._troceables(e, "x") if mx.variables(e) else []
 
@@ -308,7 +308,7 @@ def _c_legible(r) -> str:
 
 def rolle(f, var, a: mx.Expr, b: mx.Expr, trace: Trace | None = None, valor_medio: bool = False
           ) -> Teorema:
-    from academic_core.domain.engineering.mathlab import raices as RZ
+    from academic_core.domain.circuits.mathlab import raices as RZ
 
     trace = trace if trace is not None else Trace()
     xa, xb = _v(a), _v(b)
@@ -340,7 +340,7 @@ def rolle(f, var, a: mx.Expr, b: mx.Expr, trace: Trace | None = None, valor_medi
 
 
 def bolzano(f, var, a: mx.Expr, b: mx.Expr, trace: Trace | None = None) -> Teorema:
-    from academic_core.domain.engineering.mathlab import raices as RZ
+    from academic_core.domain.circuits.mathlab import raices as RZ
 
     trace = trace if trace is not None else Trace()
     xa, xb = _v(a), _v(b)
@@ -378,7 +378,7 @@ class Riemann:
 
 
 def riemann(f, var, a: mx.Expr, b: mx.Expr, n: int) -> Riemann:
-    import academic_core.domain.engineering.mathlab as ML
+    import academic_core.domain.circuits.mathlab as ML
 
     if not 1 <= n <= 100000:
         raise _error("BAD_INPUT", "n entre 1 y 100000")
@@ -473,7 +473,7 @@ def newton(f, var, x0: float, tol: float = 1e-12, max_it: int = 50) -> Iteracion
 def punto_fijo(g, var, x0: float, a: float, b: float, tol: float = 1e-10,
                max_it: int = 500) -> Iteraciones:
     """Contraction on [a, b] checked: g([a, b]) ⊂ [a, b] and L = max |g′| < 1."""
-    from academic_core.domain.engineering.mathlab import estudio as ES
+    from academic_core.domain.circuits.mathlab import estudio as ES
 
     r = ES.extremos_absolutos(g, var, mx.Num(Fraction(a)), mx.Num(Fraction(b)))
     gmin, gmax = _v(r.minimo[0]), _v(r.maximo[0])
@@ -499,7 +499,7 @@ def punto_fijo(g, var, x0: float, a: float, b: float, tol: float = 1e-10,
 
 
 def cuadratura(f, var, a: mx.Expr, b: mx.Expr, n: int, metodo: str) -> Iteraciones:
-    from academic_core.domain.engineering.mathlab import estudio as ES
+    from academic_core.domain.circuits.mathlab import estudio as ES
 
     xa, xb = _v(a), _v(b)
     if metodo == "simpson" and n % 2:
@@ -529,7 +529,7 @@ def cuadratura(f, var, a: mx.Expr, b: mx.Expr, n: int, metodo: str) -> Iteracion
 
 def lagrange(puntos: list[tuple]) -> mx.Expr:
     """The interpolating polynomial through (xᵢ, yᵢ), exactly over ℚ."""
-    from academic_core.domain.engineering.mathlab import raices as RZ
+    from academic_core.domain.circuits.mathlab import raices as RZ
 
     xs = [Fraction(str(x)) for x, _ in puntos]
     ys = [Fraction(str(y)) for _, y in puntos]
@@ -583,7 +583,7 @@ class Aplicacion:
 
 
 def _definida(f: mx.Expr, var: str, a: mx.Expr, b: mx.Expr) -> tuple[mx.Expr | None, float]:
-    import academic_core.domain.engineering.mathlab as ML
+    import academic_core.domain.circuits.mathlab as ML
 
     xa, xb = _v(a), _v(b)
 
@@ -604,7 +604,7 @@ def _definida(f: mx.Expr, var: str, a: mx.Expr, b: mx.Expr) -> tuple[mx.Expr | N
     except Exception:  # noqa: BLE001
         pass
     # √(quadratic): the trigonometric/hyperbolic substitution, then Barrow
-    from academic_core.domain.engineering.mathlab import primitivas as PR
+    from academic_core.domain.circuits.mathlab import primitivas as PR
 
     try:
         F = PR.sustitucion_trigonometrica(f, var)
@@ -619,7 +619,7 @@ def _definida(f: mx.Expr, var: str, a: mx.Expr, b: mx.Expr) -> tuple[mx.Expr | N
 def area_entre(f: mx.Expr, g: mx.Expr, var: str, a: mx.Expr, b: mx.Expr,
                trace: Trace | None = None) -> Aplicacion:
     """∫ₐᵇ |f − g|: cut at the crossings, each piece with its sign."""
-    from academic_core.domain.engineering.mathlab import raices as RZ
+    from academic_core.domain.circuits.mathlab import raices as RZ
 
     trace = trace if trace is not None else Trace()
     h = LM._limpio(mx.Sub(f, g))

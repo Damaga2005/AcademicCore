@@ -29,9 +29,9 @@ import math
 from dataclasses import dataclass, field
 from fractions import Fraction
 
-from academic_core.domain.engineering.mathlab import cuasipolinomios as Q
-from academic_core.domain.engineering.mathlab import mvexpr as mx
-from academic_core.domain.engineering.mathlab.trace import Trace
+from academic_core.domain.circuits.mathlab import cuasipolinomios as Q
+from academic_core.domain.circuits.mathlab import mvexpr as mx
+from academic_core.domain.circuits.mathlab.trace import Trace
 from academic_core.errors import UnsupportedError, ValidationError
 
 limpio = Q.limpio
@@ -47,7 +47,7 @@ def _no(mensaje: str) -> UnsupportedError:
 
 
 def _bonito(e: mx.Expr) -> mx.Expr:
-    from academic_core.domain.engineering.mathlab import multiple as MI
+    from academic_core.domain.circuits.mathlab import multiple as MI
 
     e = Q.pliega(e)
     try:
@@ -108,9 +108,9 @@ def _reemplaza_abs(e, u, signo):
 def cancela(e: mx.Expr) -> mx.Expr:
     """N/D con factores comunes en varias variables (n, (−1)ⁿ, π…) cancelados por mcd
     de polinomios (bases de Gröbner); se acepta solo si sigue valiendo lo mismo."""
-    from academic_core.domain.engineering.mathlab import multiple as MI
-    from academic_core.domain.engineering.mathlab import poly as P
-    from academic_core.domain.engineering.mathlab import sistemas as S
+    from academic_core.domain.circuits.mathlab import multiple as MI
+    from academic_core.domain.circuits.mathlab import poly as P
+    from academic_core.domain.circuits.mathlab import sistemas as S
 
     try:
         R = MI._racional(e)
@@ -178,7 +178,7 @@ def cancela(e: mx.Expr) -> mx.Expr:
         r = MI._limpio(r)
     except Exception:  # noqa: BLE001
         return e
-    from academic_core.domain.engineering.mathlab import verify as V
+    from academic_core.domain.circuits.mathlab import verify as V
 
     vs_orig = sorted(mx.variables(e))
     for x in (2.0, 3.0, 5.0):
@@ -346,7 +346,7 @@ def _f_periodica(piezas, x: float, T: float, a: float) -> float:
 
 
 def _verifica_serie(piezas, s: Serie, trace: Trace) -> None:
-    from academic_core.domain.engineering.mathlab import laplace as LP
+    from academic_core.domain.circuits.mathlab import laplace as LP
 
     T = float(mx.valor_real(s.T, {}))
     w0 = 2 * math.pi / T
@@ -574,7 +574,7 @@ class TransformadaF:
 
 
 def transformada(texto: str, t: str = "t", trace: Trace | None = None) -> TransformadaF:
-    from academic_core.domain.engineering.mathlab import laplace as LP
+    from academic_core.domain.circuits.mathlab import laplace as LP
 
     trace = trace if trace is not None else Trace()
     primas = "'" in texto or "′" in texto
@@ -662,7 +662,7 @@ def _abs_a_escalones(e: mx.Expr, t: str) -> str | None:
 
 def _gaussiana(e: mx.Expr, t: str):
     """A·e^{−a·t²} con a > 0."""
-    from academic_core.domain.engineering.mathlab import poly as P
+    from academic_core.domain.circuits.mathlab import poly as P
 
     A = mx.Num(Fraction(1))
     base = e
@@ -711,7 +711,7 @@ def _soporte(D) -> tuple[float, float]:
 
 
 def _verifica_tf(x, r: TransformadaF, trace: Trace, soporte, impulsos=()) -> None:
-    from academic_core.domain.engineering.mathlab import laplace as LP
+    from academic_core.domain.circuits.mathlab import laplace as LP
 
     lo, hi = soporte[0], soporte[1]
     cortes = sorted(set([lo, hi] + [c for c in (soporte[2] if len(soporte) > 2 else [])

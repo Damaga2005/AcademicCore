@@ -25,10 +25,10 @@ import re
 from dataclasses import dataclass, field
 from fractions import Fraction
 
-from academic_core.domain.engineering.mathlab import cuasipolinomios as Q
-from academic_core.domain.engineering.mathlab import laplace as LP
-from academic_core.domain.engineering.mathlab import mvexpr as mx
-from academic_core.domain.engineering.mathlab.trace import Trace
+from academic_core.domain.circuits.mathlab import cuasipolinomios as Q
+from academic_core.domain.circuits.mathlab import laplace as LP
+from academic_core.domain.circuits.mathlab import mvexpr as mx
+from academic_core.domain.circuits.mathlab.trace import Trace
 from academic_core.errors import UnsupportedError, ValidationError
 
 limpio = Q.limpio
@@ -104,7 +104,7 @@ def leer(texto: str, t: str = "t", y: str = "y") -> Ecuacion:
 
     L = sustituye(lhs)
     R = sustituye(rhs)
-    from academic_core.domain.engineering.mathlab import derive_mv as DM
+    from academic_core.domain.circuits.mathlab import derive_mv as DM
 
     try:
         El = mx.parse(LP.prepara(L, t))
@@ -202,7 +202,7 @@ class Modo:
 
 
 def _texto_poli(p: list[Fraction], var: str = "λ") -> str:
-    from academic_core.domain.engineering.mathlab import algebra as AL
+    from academic_core.domain.circuits.mathlab import algebra as AL
 
     return AL._texto_poli(p).replace("λ", var)
 
@@ -228,8 +228,8 @@ def base_homogenea(p: list[Fraction], trace: Trace, simb: list | None = None,
                    defs: list | None = None) -> tuple[list[Q.Termino], list[str]]:
     """Modos de p(D)y = 0 y la descripción de cada raíz. ``simb`` recibe los mismos modos
     con las raíces de las cúbicas nombradas (r₁, α₁, β₁) y ``defs`` sus valores exactos."""
-    from academic_core.domain.engineering.mathlab import algebra as AL
-    from academic_core.domain.engineering.mathlab import cubica as CU
+    from academic_core.domain.circuits.mathlab import algebra as AL
+    from academic_core.domain.circuits.mathlab import cubica as CU
 
     simb = simb if simb is not None else []
     defs = defs if defs is not None else []
@@ -420,7 +420,7 @@ def general(ec: Ecuacion, trace: Trace | None = None) -> General:
 def _general_numerica(ec: Ecuacion, p: list[Fraction], trace: Trace) -> General:
     """Característico con un factor irreducible de grado ≥ 3: raíces numéricas
     (Durand-Kerner) y la particular por residuos numéricos de F/p."""
-    from academic_core.domain.engineering.mathlab import algebra as AL
+    from academic_core.domain.circuits.mathlab import algebra as AL
 
     cero = mx.Num(Fraction(0))
     uno = mx.Num(Fraction(1))
@@ -477,7 +477,7 @@ def particular_indeterminados(p: list[Fraction], fq: Q.Cuasi, modos: list[Q.Term
                               trace: Trace) -> Q.Cuasi:
     """y_p con la forma de prueba tˢ·Pₘ(t)·e^{αt}·(cos, sen): L⁻¹{F/p} sin los modos
     homogéneos (es la única particular de esa forma)."""
-    from academic_core.domain.engineering.mathlab import algebra as AL
+    from academic_core.domain.circuits.mathlab import algebra as AL
 
     # forma de prueba, por grupo (α, β) del segundo miembro
     grupos: dict[tuple, int] = {}
@@ -526,8 +526,8 @@ def particular_indeterminados(p: list[Fraction], fq: Q.Cuasi, modos: list[Q.Term
 
 def variacion_parametros(ec: Ecuacion, modos: list[Q.Termino], trace: Trace) -> mx.Expr:
     """y_p = Σ yᵢ·∫Wᵢ·f/(aₙ·W) (Cramer sobre el sistema del Wronskiano)."""
-    from academic_core.domain.engineering.mathlab import integracion as IN
-    from academic_core.domain.engineering.mathlab import multiple as MI
+    from academic_core.domain.circuits.mathlab import integracion as IN
+    from academic_core.domain.circuits.mathlab import multiple as MI
 
     n = ec.orden
     if len(modos) != n:
@@ -586,7 +586,7 @@ def variacion_parametros(ec: Ecuacion, modos: list[Q.Termino], trace: Trace) -> 
 
 def _sin_modos(yp: mx.Expr, modos: list, t: str) -> mx.Expr:
     """Quita de y_p los sumandos c·(modo de la homogénea): ya están en C₁y₁ + C₂y₂."""
-    from academic_core.domain.engineering.mathlab import multiple as MI
+    from academic_core.domain.circuits.mathlab import multiple as MI
 
     sumandos = []
 
@@ -743,8 +743,8 @@ def _a_sec(e):
 
 
 def _simplifica_trig(e):
-    from academic_core.domain.engineering.mathlab import fourier as FO
-    from academic_core.domain.engineering.mathlab import multiple as MI
+    from academic_core.domain.circuits.mathlab import fourier as FO
+    from academic_core.domain.circuits.mathlab import multiple as MI
 
     base = MI._limpio(e)
     candidatas = [base]
@@ -755,7 +755,7 @@ def _simplifica_trig(e):
         candidatas.append(_pitagoras_partido(_cancela_producto(sc)))
     except Exception:  # noqa: BLE001
         pass
-    from academic_core.domain.engineering.mathlab import verify as V
+    from academic_core.domain.circuits.mathlab import verify as V
 
     buenas = [c for c in candidatas if c is base or V.numeric_agreement(c, base)[0]]
     return min(buenas, key=lambda c: len(mx.text(c)))
@@ -811,8 +811,8 @@ def _det(M):
 
 def _verifica_simbolica(ec: Ecuacion, y: mx.Expr, trace: Trace) -> None:
     """Σ aₖ·y⁽ᵏ⁾ − f ≡ 0 (equivalencia exacta, o en puntos si no se puede)."""
-    from academic_core.domain.engineering.mathlab import derive_mv as DM
-    from academic_core.domain.engineering.mathlab import verify as V
+    from academic_core.domain.circuits.mathlab import derive_mv as DM
+    from academic_core.domain.circuits.mathlab import verify as V
 
     d = y
     total = None
@@ -874,7 +874,7 @@ class PVI:
 
 def pvi_laplace(ec: Ecuacion, iniciales: list, trace: Trace | None = None) -> PVI:
     """y(0), y′(0), …, y⁽ⁿ⁻¹⁾(0) dados; L{y⁽ᵏ⁾} = sᵏY − Σ s^{k−1−j}y⁽ʲ⁾(0)."""
-    from academic_core.domain.engineering.mathlab import algebra as AL
+    from academic_core.domain.circuits.mathlab import algebra as AL
 
     trace = trace if trace is not None else Trace()
     if not ec.constantes():
@@ -1102,7 +1102,7 @@ def _igual_exacto(e: mx.Expr, c: int) -> bool:
     """``e ≡ c`` demostrado de forma exacta (o ``e`` es ya el número ``c``)."""
     if isinstance(e, mx.Num):
         return e.value == c
-    from academic_core.domain.engineering.mathlab import verify as V
+    from academic_core.domain.circuits.mathlab import verify as V
     try:
         return bool(V.check_equivalence(e, mx.Num(Fraction(c)))[0])
     except Exception:  # noqa: BLE001 — sin demostración, no se pliega
@@ -1116,8 +1116,8 @@ def _eq0(e: mx.Expr) -> bool:
     anularse en cualquier conjunto finito de puntos. Si el verificador simbólico
     no puede decidir, se falla de forma conservadora.
     """
-    from academic_core.domain.engineering.mathlab import multiple as MI
-    from academic_core.domain.engineering.mathlab import verify as V
+    from academic_core.domain.circuits.mathlab import multiple as MI
+    from academic_core.domain.circuits.mathlab import verify as V
 
     try:
         e = _pliega_ceros(e)
@@ -1137,13 +1137,13 @@ def _eq0(e: mx.Expr) -> bool:
 
 
 def _d(e, v):
-    from academic_core.domain.engineering.mathlab import derive_mv as DM
+    from academic_core.domain.circuits.mathlab import derive_mv as DM
 
     return limpio(DM.differentiate(e, v))
 
 
 def _simplifica_raiz_exp(node: mx.Expr) -> mx.Expr:
-    from academic_core.domain.engineering.mathlab import impropia as IM
+    from academic_core.domain.circuits.mathlab import impropia as IM
 
     if isinstance(node, mx.Root) and node.degree == 2:
         nums, dens = IM._factores_mul_div(node.radicand)
@@ -1179,8 +1179,8 @@ def _simplifica_raiz_exp(node: mx.Expr) -> mx.Expr:
 
 
 def _prim(e, v):
-    from academic_core.domain.engineering.mathlab import integracion as IN
-    from academic_core.domain.engineering.mathlab import multiple as MI
+    from academic_core.domain.circuits.mathlab import integracion as IN
+    from academic_core.domain.circuits.mathlab import multiple as MI
 
     try:
         e_in = _simplifica_raiz_exp(MI._limpio(e))
@@ -1264,7 +1264,7 @@ def _junta_exp(e):
 
 
 def _bonito(e):
-    from academic_core.domain.engineering.mathlab import multiple as MI
+    from academic_core.domain.circuits.mathlab import multiple as MI
 
     try:
         r = MI._limpio(e)
@@ -1343,7 +1343,7 @@ def _lineal1(F, M, N, t, y, trace):
 
 
 def _separable(F, M, N, t, y, trace):
-    from academic_core.domain.engineering.mathlab import multiple as MI
+    from academic_core.domain.circuits.mathlab import multiple as MI
 
     if Q.es_cero(F) if not mx.variables(F) else False:
         return None
@@ -1421,7 +1421,7 @@ def _exp_de_logs(H):
 
 
 def _ceros_h(h, y) -> list[str]:
-    from academic_core.domain.engineering.mathlab import raices as RZ
+    from academic_core.domain.circuits.mathlab import raices as RZ
 
     try:
         c = RZ.ceros(h, y)
@@ -1450,7 +1450,7 @@ def _despeja(H: mx.Expr, G: mx.Expr, y: str) -> mx.Expr | None:
         return _bonito(mx.Div(mx.Sub(mx.Add(G, C), c), m))
     # a·y^k + b = G + C
     try:
-        from academic_core.domain.engineering.mathlab import poly as P
+        from academic_core.domain.circuits.mathlab import poly as P
 
         p = P.as_poly(Hs)
         if len(p) == 1:
@@ -1463,8 +1463,8 @@ def _despeja(H: mx.Expr, G: mx.Expr, y: str) -> mx.Expr | None:
         pass
     # suma de logaritmos: e^H = (a·y + b)/(c·y + d) = K·e^G  →  y despejada
     if any(isinstance(n, mx.Call) and n.name == "ln" for n in _nodos(Hs)):
-        from academic_core.domain.engineering.mathlab import multiple as MI
-        from academic_core.domain.engineering.mathlab import poly as P
+        from academic_core.domain.circuits.mathlab import multiple as MI
+        from academic_core.domain.circuits.mathlab import poly as P
 
         try:
             R = MI._racional(MI._limpio(_exp_de_logs(_sin_abs(Hs))))
@@ -1490,7 +1490,7 @@ def _despeja(H: mx.Expr, G: mx.Expr, y: str) -> mx.Expr | None:
             return _bonito(mx.Div(mx.Sub(mx.Div(mx.Num(Fraction(1)), mx.Add(G, C)), c), m))
 
     # Factores multiplicativos generales: c1·exp(k·y) = G + C o c1·y^2 = G + C
-    from academic_core.domain.engineering.mathlab import impropia as IM
+    from academic_core.domain.circuits.mathlab import impropia as IM
     nums, dens = IM._factores_mul_div(Hs)
     y_facs_num = [x for x in nums if mx.depends(x, y)]
     y_facs_den = [x for x in dens if mx.depends(x, y)]
@@ -1558,7 +1558,7 @@ def _despeja(H: mx.Expr, G: mx.Expr, y: str) -> mx.Expr | None:
 
 
 def _bernoulli(F, M, N, t, y, trace):
-    from academic_core.domain.engineering.mathlab import multiple as MI
+    from academic_core.domain.circuits.mathlab import multiple as MI
 
     exps = set()
     for n in MI._nodos(F):
@@ -1655,7 +1655,7 @@ def _con_inicial(r: PrimerOrden, t, y, inicial, trace) -> PrimerOrden:
         cte = "C" if "C" in mx.variables(e) else "K" if "K" in mx.variables(e) else None
         if cte is None:
             return r
-        from academic_core.domain.engineering.mathlab import ecuacion_general as EG
+        from academic_core.domain.circuits.mathlab import ecuacion_general as EG
 
         valor = None
         # Vía 1: potencial implícito r.implicita(t0, y0) fija la constante directamente si satisface la condición
@@ -1704,7 +1704,7 @@ def _con_inicial(r: PrimerOrden, t, y, inicial, trace) -> PrimerOrden:
 
 def _intervalo_maximo(sol: mx.Expr, t: str, t0: mx.Expr) -> str | None:
     """El tramo del dominio de ``sol`` que contiene t0; None si es todo ℝ o no se sabe."""
-    from academic_core.domain.engineering.mathlab import inequaciones as IQ
+    from academic_core.domain.circuits.mathlab import inequaciones as IQ
 
     try:
         conjunto = IQ.dominio(sol, t)
@@ -1733,7 +1733,7 @@ def _despeje_lineal(ecu, cte, trace):
     Cubre lo que el resolvedor general no ve (p. ej. A o B con ln 2 de una
     condición en x = 2): se comprueba que no queda C ni en A ni en el resto.
     """
-    from academic_core.domain.engineering.mathlab import ecuacion_general as EG
+    from academic_core.domain.circuits.mathlab import ecuacion_general as EG
 
     uno, cero = mx.Num(Fraction(1)), mx.Num(Fraction(0))
     coef = limpio(mx.Sub(mx.substitute(ecu, cte, uno), mx.substitute(ecu, cte, cero)))
@@ -1870,7 +1870,7 @@ def clasifica_fases(A: list[list[Fraction]]) -> str:
 
 def sistema(A, x0=None, f=None, t: str = "t", trace: Trace | None = None) -> SistemaEDO:
     """x′ = A·x + f(t) con A racional n×n; x0 (opcional) = x(0); f = lista de textos."""
-    from academic_core.domain.engineering.mathlab import algebra as AL
+    from academic_core.domain.circuits.mathlab import algebra as AL
 
     trace = trace if trace is not None else Trace()
     A = [[Fraction(mx.exact_value(mx.parse(str(v))) if isinstance(v, str) else v)
@@ -1982,7 +1982,7 @@ class Oscilador:
 def oscilador(m, b, k, F: str | None = None, x0=None, v0=None, t: str = "t",
               trace: Trace | None = None) -> Oscilador:
     """m·x″ + b·x′ + k·x = F(t) (m, k > 0, b ≥ 0)."""
-    from academic_core.domain.engineering.mathlab import multiple as MI
+    from academic_core.domain.circuits.mathlab import multiple as MI
 
     trace = trace if trace is not None else Trace()
     m, b, k = (mx.parse(mx.normaliza_entrada(str(v))) for v in (m, b, k))
@@ -2072,7 +2072,7 @@ def respuesta_impulsional(ecuacion: str, t: str = "t", trace: Trace | None = Non
 
 def convolucion(f: str, g: str, t: str = "t", trace: Trace | None = None):
     """(f * g)(t) = ∫₀ᵗ f(τ)g(t − τ)dτ = L⁻¹{F·G}."""
-    from academic_core.domain.engineering.mathlab import algebra as AL
+    from academic_core.domain.circuits.mathlab import algebra as AL
 
     trace = trace if trace is not None else Trace()
     F = LP.transformada(f, t, Trace())
@@ -2214,12 +2214,12 @@ def integro(texto: str, y0="0", t: str = "t", trace: Trace | None = None):
     (p(s) + c/s)·Y = F(s) + I(s)  ⇒  Y = s·(F + I)/(s·p(s) + c)."""
     import re as _re
 
-    from academic_core.domain.engineering.mathlab import algebra as AL
+    from academic_core.domain.circuits.mathlab import algebra as AL
 
     trace = trace if trace is not None else Trace()
     texto2 = _re.sub(r"(int|∫)\s*\(\s*y\s*\)", "Iy__", texto)
     lhs, rhs = texto2.split("=", 1) if "=" in texto2 else (texto2, "0")
-    from academic_core.domain.engineering.mathlab import derive_mv as DM
+    from academic_core.domain.circuits.mathlab import derive_mv as DM
 
     sin_int = lhs.replace("Iy__", "0")
     ec = leer(sin_int + "=" + rhs, t)
@@ -2333,7 +2333,7 @@ class SolucionOrden2:
 
 
 def _verifica_orden_dos(ec: Ecuacion, y_sol: mx.Expr, trace: Trace) -> None:
-    from academic_core.domain.engineering.mathlab import derive_mv as DM
+    from academic_core.domain.circuits.mathlab import derive_mv as DM
     y1 = limpio(DM.differentiate(y_sol, ec.t))
     y2 = limpio(DM.differentiate(y1, ec.t))
     subst_E = mx.substitute(ec.E, _simbolo(0), y_sol)
@@ -2560,7 +2560,7 @@ def _argumento_lineal(F, M, N, t, y, trace):
 
 def _homogenea_desplazada(F, M, N, t, y, trace):
     """y′ = R((a₁t + b₁y + c₁)/(a₂t + b₂y + c₂)): traslado al punto de corte."""
-    from academic_core.domain.engineering.mathlab import multiple as MI
+    from academic_core.domain.circuits.mathlab import multiple as MI
 
     try:
         R = MI._racional(F)

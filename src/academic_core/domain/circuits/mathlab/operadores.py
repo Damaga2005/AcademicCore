@@ -26,9 +26,9 @@ from __future__ import annotations
 import math
 from dataclasses import dataclass
 
-from academic_core.domain.engineering.mathlab import multiple as MI
-from academic_core.domain.engineering.mathlab import mvexpr as mx
-from academic_core.domain.engineering.mathlab.trace import Trace
+from academic_core.domain.circuits.mathlab import multiple as MI
+from academic_core.domain.circuits.mathlab import mvexpr as mx
+from academic_core.domain.circuits.mathlab.trace import Trace
 from academic_core.errors import UnsupportedError, ValidationError
 
 SISTEMAS = {
@@ -99,7 +99,7 @@ def _sistema(nombre: str):
 
 
 def _d(e: mx.Expr, v: str) -> mx.Expr:
-    from academic_core.domain.engineering.mathlab import derive_mv as DM
+    from academic_core.domain.circuits.mathlab import derive_mv as DM
 
     return MI._limpio(DM.differentiate(e, v))
 
@@ -460,7 +460,7 @@ def electrostatica(V, sistema: str = "cartesianas", caja=None,
                    trace: Trace | None = None) -> Electrostatica:
     """E = −∇V, ρ = −ε₀∇²V; con ``caja`` = [x0, x1, y0, y1, z0, z1] (V en
     cartesianas) la carga encerrada por ∭ρ dV y por ε₀∯E·dS sobre las seis caras."""
-    from academic_core.domain.engineering.mathlab import vectorial as VE
+    from academic_core.domain.circuits.mathlab import vectorial as VE
 
     trace = trace if trace is not None else Trace()
     grad = gradiente(V, sistema, trace)
@@ -512,7 +512,7 @@ class Intrinseca:
 
 
 def _norma(v: list[mx.Expr]) -> mx.Expr:
-    from academic_core.domain.engineering.mathlab import vectorial as VE
+    from academic_core.domain.circuits.mathlab import vectorial as VE
 
     return VE._norma(v, [["t", 0.1, 3.0]]) if all(not mx.variables(c) - {"t"} for c in v) \
         else MI._limpio(mx.Root(2, _suma([mx.Pow(c, mx.Num(2)) for c in v])))

@@ -101,9 +101,9 @@ _FAMILIA = [
 def test_familia_umbral_floquet_frente_a_ngspice(idx, c, armonicos, umbral):
     import math
 
-    from academic_core.domain.engineering.circuits import osciladores_rf_real as R
-    from academic_core.domain.engineering.circuits.contrato import con_precision
-    from academic_core.domain.engineering.circuits.osciladores import (
+    from academic_core.domain.circuits.circuits import osciladores_rf_real as R
+    from academic_core.domain.circuits.circuits.contrato import con_precision
+    from academic_core.domain.circuits.circuits.osciladores import (
         disena_colpitts,
         disena_cristal,
     )

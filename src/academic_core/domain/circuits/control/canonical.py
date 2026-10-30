@@ -29,13 +29,13 @@ from decimal import Decimal
 from fractions import Fraction
 from typing import Sequence
 
-from academic_core.domain.engineering.control.errors import ControlError, ControlStatus
-from academic_core.domain.engineering.control.poly import (
+from academic_core.domain.circuits.control.errors import ControlError, ControlStatus
+from academic_core.domain.circuits.control.poly import (
     Polynomial,
     durand_kerner_roots,
 )
-from academic_core.domain.engineering.control.statespace import StateSpace
-from academic_core.domain.engineering.math import make_context
+from academic_core.domain.circuits.control.statespace import StateSpace
+from academic_core.domain.circuits.math import make_context
 
 
 # --------------------------------------------------------------------------
@@ -278,7 +278,7 @@ def _polos_exactos(a: list) -> tuple:
     ``Q(sqrt(r))``, cúbicas por Cardano y cuarticas por Ferrari; un factor
     irreducible de grado >= 5 se declara ``UNSUPPORTED``.
     """
-    from academic_core.domain.engineering.mathlab import algebra as ALG
+    from academic_core.domain.circuits.mathlab import algebra as ALG
     try:
         valores = ALG.autovalores(a)
     except Exception as exc:
@@ -500,7 +500,7 @@ def modal_canonical_form(ss: StateSpace) -> CanonicalForm:
     except ControlError as exc:
         if exc.status != ControlStatus.UNSUPPORTED:
             raise
-    from academic_core.domain.engineering.mathlab import algebra as ALG
+    from academic_core.domain.circuits.mathlab import algebra as ALG
     try:
         descomp = ALG.descomponer(a)
     except Exception as exc:

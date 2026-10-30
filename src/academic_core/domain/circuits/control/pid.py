@@ -20,15 +20,15 @@ from dataclasses import dataclass
 from decimal import Decimal
 from fractions import Fraction
 
-from academic_core.domain.engineering.control.errors import ControlError, ControlStatus
-from academic_core.domain.engineering.control.margins import phase_crossover_bisection
-from academic_core.domain.engineering.control.tf import (
+from academic_core.domain.circuits.control.errors import ControlError, ControlStatus
+from academic_core.domain.circuits.control.margins import phase_crossover_bisection
+from academic_core.domain.circuits.control.tf import (
     TransferFunctionTF,
     feedback,
     make_tf,
     series,
 )
-from academic_core.domain.engineering.math import decimal_pi, make_context
+from academic_core.domain.circuits.math import decimal_pi, make_context
 
 
 def _req_decimal(value: object, label: str) -> Decimal:
@@ -92,7 +92,7 @@ class PIDController:
         """Exact loop L = C * P as a proper TF (plant must supply relative degree)."""
         if not isinstance(plant, TransferFunctionTF):
             raise ControlError(ControlStatus.INVALID, "loop formation needs a plant TF")
-        from academic_core.domain.engineering.control.poly import make_polynomial
+        from academic_core.domain.circuits.control.poly import make_polynomial
 
         if self.kd == 0:
             num_c = make_polynomial((self.kp, self.ki))
@@ -307,8 +307,8 @@ def _lazo_estable(plant: TransferFunctionTF, k: Fraction) -> bool:
     Criterio de Hurwitz **exacto** (los determinantes de la matriz de Hurwitz,
     en `Fraction`): comprueba que el lazo es estable para una ganancia dada.
     """
-    from academic_core.domain.engineering.control.poly import make_polynomial
-    from academic_core.domain.engineering.control.stability import (
+    from academic_core.domain.circuits.control.poly import make_polynomial
+    from academic_core.domain.circuits.control.stability import (
         hurwitz_determinants,
     )
     den = [Fraction(c) for c in plant.den.coeffs]
@@ -347,7 +347,7 @@ def _candidatos_margen(plant: TransferFunctionTF) -> list:
     q = _poly_add(_poly_mul(a_d, b_n), [-c for c in _poly_mul(b_d, a_n)])
     if not q:
         return [], [], [], []
-    from academic_core.domain.engineering.control.poly import (
+    from academic_core.domain.circuits.control.poly import (
         Polynomial,
         durand_kerner_roots,
     )
@@ -433,7 +433,7 @@ def _margen_estable(plant: TransferFunctionTF, wu: Decimal, ku: Decimal) -> bool
     a la magnitud de los coeficientes (el cruce puede haber salido de la
     bisección con una precisión finita).
     """
-    from academic_core.domain.engineering.math import DecimalComplex
+    from academic_core.domain.circuits.math import DecimalComplex
     ctx = make_context()
     s = DecimalComplex(Decimal(0), wu)
     valor = plant.den.evaluate(s) + plant.num.evaluate(s) * DecimalComplex(ku, Decimal(0))

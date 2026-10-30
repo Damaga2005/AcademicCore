@@ -18,7 +18,7 @@ import hashlib
 import json
 from decimal import Decimal
 
-from academic_core.domain.engineering.ac.errors import (
+from academic_core.domain.circuits.ac.errors import (
     ACFrequencyError,
     ACModeError,
     ACPhaseError,
@@ -28,12 +28,12 @@ from academic_core.domain.engineering.ac.errors import (
     MissingReferenceError,
     UnsupportedElementError,
 )
-from academic_core.domain.engineering.ac.operating_point import ACOperatingPoint
-from academic_core.domain.engineering.ac.problem import (
+from academic_core.domain.circuits.ac.operating_point import ACOperatingPoint
+from academic_core.domain.circuits.ac.problem import (
     ACMNAProblem,
     build_ac_problem,
 )
-from academic_core.domain.engineering.ac.solution import (
+from academic_core.domain.circuits.ac.solution import (
     ACSolution,
     ACStatus,
     NodePhasor,
@@ -41,18 +41,18 @@ from academic_core.domain.engineering.ac.solution import (
     kvl_residual,
     reconstruct,
 )
-from academic_core.domain.engineering.ac.topology import reference_net
-from academic_core.domain.engineering.circuit import Circuit
-from academic_core.domain.engineering.math.decimal_complex import DecimalComplex
-from academic_core.domain.engineering.math.linsolve import (
+from academic_core.domain.circuits.ac.topology import reference_net
+from academic_core.domain.circuits.circuit import Circuit
+from academic_core.domain.circuits.math.decimal_complex import DecimalComplex
+from academic_core.domain.circuits.math.linsolve import (
     ComplexLinearProblem,
     NumericMode,
     SolveStatus,
     solve,
 )
-from academic_core.domain.engineering.mna.errors import CircularControlError
-from academic_core.domain.engineering.math.rational import RationalComplex
-from academic_core.domain.engineering.units import Quantity
+from academic_core.domain.circuits.mna.errors import CircularControlError
+from academic_core.domain.circuits.math.rational import RationalComplex
+from academic_core.domain.circuits.units import Quantity
 
 ENGINE_VERSION = "f8d-ac-mna/1.0"
 
@@ -137,7 +137,7 @@ def solve_ac_problem(
         [list(row) for row in problem.matrix], list(problem.rhs)
     )
     if observer is not None:
-        from academic_core.domain.engineering.mna.problem import unknown_labels
+        from academic_core.domain.circuits.mna.problem import unknown_labels
         observer.ac_system(unknown_labels(problem), tuple(tuple(row) for row in problem.matrix),
                            tuple(problem.rhs), problem.kind, op.frequency.to_base(), op.omega)
     lin = solve(lin_problem, mode)

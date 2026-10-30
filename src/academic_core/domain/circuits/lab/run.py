@@ -9,14 +9,14 @@ solves.
 import dataclasses
 from decimal import Decimal
 
-from academic_core.domain.engineering.ac.bode import analyze_bode
-from academic_core.domain.engineering.ac.response import (
+from academic_core.domain.circuits.ac.bode import analyze_bode
+from academic_core.domain.circuits.ac.response import (
     ResponseDefinition,
     frequency_response,
     voltage_between,
 )
-from academic_core.domain.engineering.ac.small_signal import solve_small_signal_ac
-from academic_core.domain.engineering.mna.analysis import (
+from academic_core.domain.circuits.ac.small_signal import solve_small_signal_ac
+from academic_core.domain.circuits.mna.analysis import (
     circuit_digest,
     solve_dc_sweep,
     solve_param_sweep,
@@ -25,7 +25,7 @@ from academic_core.domain.engineering.mna.analysis import (
     substitute,
     run_monte_carlo_native,
 )
-from academic_core.domain.engineering.mna.errors import (
+from academic_core.domain.circuits.mna.errors import (
     CircularControlError,
     DimensionalityError,
     FloatingCircuitError,
@@ -33,19 +33,19 @@ from academic_core.domain.engineering.mna.errors import (
     MissingReferenceError,
     UnsupportedElementError,
 )
-from academic_core.domain.engineering.mna.nonlinear import (
+from academic_core.domain.circuits.mna.nonlinear import (
     ATOL as Q1_ATOL,
     MAX_BACKTRACK as Q1_MAX_BACKTRACK,
     MAX_ITER as Q1_MAX_ITER,
     RTOL as Q1_RTOL,
     STOL as Q1_STOL,
 )
-from academic_core.domain.engineering.mna.sensitivity import (
+from academic_core.domain.circuits.mna.sensitivity import (
     solve_ac_sensitivity,
     solve_dc_sensitivity,
 )
-from academic_core.domain.engineering.mna.transient import solve_transient
-from academic_core.domain.engineering.units import UnitError
+from academic_core.domain.circuits.mna.transient import solve_transient
+from academic_core.domain.circuits.units import UnitError
 
 from . import instruments as _inst
 from . import measure as _measure

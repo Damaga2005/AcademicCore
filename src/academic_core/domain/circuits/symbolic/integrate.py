@@ -39,8 +39,8 @@ from decimal import Decimal
 from fractions import Fraction
 from math import comb, gcd, isqrt
 
-from academic_core.domain.engineering.symbolic.derive import derivative
-from academic_core.domain.engineering.symbolic.expr import (
+from academic_core.domain.circuits.symbolic.derive import derivative
+from academic_core.domain.circuits.symbolic.expr import (
     ONE,
     Add,
     Div,
@@ -59,9 +59,9 @@ from academic_core.domain.engineering.symbolic.expr import (
     substitute,
     text,
 )
-from academic_core.domain.engineering.symbolic.normal import _poly, constant_ratio, linear_parts, simplify
-from academic_core.domain.engineering.symbolic.numeric import symbols, value
-from academic_core.domain.engineering.symbolic.steps import StepLog
+from academic_core.domain.circuits.symbolic.normal import _poly, constant_ratio, linear_parts, simplify
+from academic_core.domain.circuits.symbolic.numeric import symbols, value
+from academic_core.domain.circuits.symbolic.steps import StepLog
 from academic_core.errors import UnsupportedError, ValidationError
 
 OP = "integral"

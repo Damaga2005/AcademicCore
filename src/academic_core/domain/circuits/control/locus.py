@@ -11,15 +11,15 @@ from __future__ import annotations
 from dataclasses import dataclass
 from decimal import Decimal, ROUND_HALF_UP
 
-from academic_core.domain.engineering.control.errors import ControlError, ControlStatus
-from academic_core.domain.engineering.control.poly import (
+from academic_core.domain.circuits.control.errors import ControlError, ControlStatus
+from academic_core.domain.circuits.control.poly import (
     durand_kerner_roots,
 )
-from academic_core.domain.engineering.control.tf import (
+from academic_core.domain.circuits.control.tf import (
     TransferFunctionTF,
     tf_to_zpk,
 )
-from academic_core.domain.engineering.math import (
+from academic_core.domain.circuits.math import (
     DecimalComplex,
     decimal_atan2,
     decimal_pi,
@@ -301,7 +301,7 @@ def jw_crossings(loop: TransferFunctionTF, *, omega_min=None,
     """jw-axis crossings: phase(L(jw)) = -180 deg via bisection, K = 1/|L|."""
     if not isinstance(loop, TransferFunctionTF):
         raise ControlError(ControlStatus.INVALID, "crossings need a loop TF")
-    from academic_core.domain.engineering.control.margins import phase_crossover_bisection
+    from academic_core.domain.circuits.control.margins import phase_crossover_bisection
     found = phase_crossover_bisection(loop, omega_min=omega_min,
                                       omega_max=omega_max)
     if not found:

@@ -18,12 +18,12 @@ from __future__ import annotations
 import math
 from fractions import Fraction
 
-from academic_core.domain.engineering.mathlab import contract as C
-from academic_core.domain.engineering.mathlab import mvexpr as mx
-from academic_core.domain.engineering.mathlab import probabilidad as P
-from academic_core.domain.engineering.mathlab import verify as V
-from academic_core.domain.engineering.mathlab.calculators import _finalizar, con_discrepancia
-from academic_core.domain.engineering.mathlab.trace import Trace
+from academic_core.domain.circuits.mathlab import contract as C
+from academic_core.domain.circuits.mathlab import mvexpr as mx
+from academic_core.domain.circuits.mathlab import probabilidad as P
+from academic_core.domain.circuits.mathlab import verify as V
+from academic_core.domain.circuits.mathlab.calculators import _finalizar, con_discrepancia
+from academic_core.domain.circuits.mathlab.trace import Trace
 
 
 def _dict(peticion: C.Peticion, que: str) -> dict:
@@ -91,7 +91,7 @@ def _probabilidad(peticion: C.Peticion) -> C.Resultado:
     ``{"calculo": "combinatoria", "tipo": "combinaciones", "n": 5, "k": 2}`` o
     ``{"calculo": "inclusion_exclusion", "datos": {"A": ..., "AB": ...}}`` o
     ``{"calculo": "generatriz", "pmf": {...}}`` / ``{"calculo": "generatriz", "ley": ..., "parametros": {...}}``."""
-    from academic_core.domain.engineering.mathlab import prob_basica as B
+    from academic_core.domain.circuits.mathlab import prob_basica as B
 
     e = _dict(peticion, "probabilidad")
     calculo = str(e.get("calculo", "bayes"))
@@ -294,7 +294,7 @@ def _cociente(a, b):
         return None
     ea = mx.num(a) if isinstance(a, Fraction) else a
     eb = mx.num(b) if isinstance(b, Fraction) else b
-    from academic_core.domain.engineering.mathlab import va_continua as VC
+    from academic_core.domain.circuits.mathlab import va_continua as VC
 
     if isinstance(eb, mx.Call) and eb.name == "exp":
         # e^a/e^b = e^(a − b): la falta de memoria de la exponencial queda a la vista
@@ -375,7 +375,7 @@ def _segundo_camino_suceso(d, I, B, valor, trace, semilla):
 
 
 def _densidad(peticion: C.Peticion, e: dict) -> C.Resultado:
-    from academic_core.domain.engineering.mathlab import va_continua as VC
+    from academic_core.domain.circuits.mathlab import va_continua as VC
 
     trace = Trace()
     var = str(e.get("var", "x"))
@@ -469,7 +469,7 @@ def _vector_aleatorio(peticion: C.Peticion) -> C.Resultado:
     """``{"calculo": "tabla", "x": [...], "y": [...], "p": [[...]]}``,
     ``{"calculo": "gauss_lineal", "mu": [...], "cov": [[...]], "A": [[...]], "b": [...]}``
     o ``{"calculo": "gauss_condicional", "mu": ..., "cov": ..., "observadas": {"3": 2}}``."""
-    from academic_core.domain.engineering.mathlab import prob_basica as B
+    from academic_core.domain.circuits.mathlab import prob_basica as B
 
     e = _dict(peticion, "vector_aleatorio")
     calculo = str(e.get("calculo", "tabla"))
@@ -511,22 +511,22 @@ def _vector_aleatorio(peticion: C.Peticion) -> C.Resultado:
             exacto["condicionada"] = {k: str(v) for k, v in r["condicionada"].items()}
         return _ok(peticion, trace, exacto, "suma sobre el símplex discreto y covarianza analítica (exactas)", "")
     if calculo in ("continuo_2d", "geometrico_2d"):
-        from academic_core.domain.engineering.mathlab import va_continua as VC
+        from academic_core.domain.circuits.mathlab import va_continua as VC
         r = VC.vector_continuo_2d(e, trace)
         exacto = {k: f"{v:.10g}" if isinstance(v, float) else str(v) for k, v in r.items()}
         return _ok(peticion, trace, exacto, "integración simbólica y cuadratura 2D adaptativa independiente", "")
     if calculo in ("jacobiano", "transformacion_2d"):
-        from academic_core.domain.engineering.mathlab import va_continua as VC
+        from academic_core.domain.circuits.mathlab import va_continua as VC
         r = VC.transformacion_jacobiano_2d(e, trace)
         exacto = {k: str(v) for k, v in r.items()}
         return _ok(peticion, trace, exacto, "determinante Jacobiano y cuadratura numérica de la densidad transformada", "")
     if calculo in ("orden", "estadisticos_orden", "orden_2d"):
-        from academic_core.domain.engineering.mathlab import va_continua as VC
+        from academic_core.domain.circuits.mathlab import va_continua as VC
         r = VC.estadisticos_orden_2d(e, trace, peticion.semilla)
         exacto = {k: f"{v:.10g}" if isinstance(v, float) else str(v) for k, v in r.items()}
         return _ok(peticion, trace, exacto, "estadísticos de orden y geometría de la diferencia en [a, b]²", "")
     if calculo in ("regresion_mmse", "mmse_continuo", "cola_sistema"):
-        from academic_core.domain.engineering.mathlab import va_continua as VC
+        from academic_core.domain.circuits.mathlab import va_continua as VC
         r = VC.regresion_continua_mmse(e, trace, peticion.semilla)
         exacto = {k: f"{v:.10g}" if isinstance(v, float) else str(v) for k, v in r.items()}
         return _ok(peticion, trace, exacto, "curva MMSE óptima y recta LMMSE", "")
@@ -537,7 +537,7 @@ def _vector_aleatorio(peticion: C.Peticion) -> C.Resultado:
 def _aproximacion_normal(peticion: C.Peticion) -> C.Resultado:
     """``{"dist": "binomial", "parametros": {"n": 100, "p": "0.3"}, "suceso": "P(X<=35)"}``
     o ``{"tcl": {"n": 50, "media": 2, "varianza": 4}, "suceso": "P(X<=110)"}``."""
-    from academic_core.domain.engineering.mathlab import procesos as PR
+    from academic_core.domain.circuits.mathlab import procesos as PR
 
     e = _dict(peticion, "aproximacion_normal")
     trace = Trace()
@@ -568,7 +568,7 @@ def _aproximacion_normal(peticion: C.Peticion) -> C.Resultado:
 @_con_discrepancia
 def _estadistica(peticion: C.Peticion) -> C.Resultado:
     """``{"datos": [2, 4, 4, 5, ...]}`` (o el texto con los datos)."""
-    from academic_core.domain.engineering.mathlab import estadistica as E
+    from academic_core.domain.circuits.mathlab import estadistica as E
 
     e = peticion.entrada
     datos = e.get("datos") if isinstance(e, dict) else e
@@ -611,7 +611,7 @@ def _intervalo_confianza(peticion: C.Peticion) -> C.Resultado:
     """``{"parametro": "media", "n": 20, "media": "10.2", "s": "1.5", "nivel": "0.95"}`` y
     variantes (``sigma``, ``datos``, varianza, proporcion, dif_medias, dif_proporciones,
     tamano_media, tamano_proporcion)."""
-    from academic_core.domain.engineering.mathlab import estadistica as E
+    from academic_core.domain.circuits.mathlab import estadistica as E
 
     e = _dict(peticion, "intervalo_confianza")
     trace = Trace()
@@ -638,7 +638,7 @@ def _intervalo_confianza(peticion: C.Peticion) -> C.Resultado:
 def _contraste(peticion: C.Peticion) -> C.Resultado:
     """``{"tipo": "media", "n": 25, "media": 52, "s": 5, "mu0": 50, "alternativa": "mayor"}``;
     tipos: media, proporcion, varianza, bondad, independencia."""
-    from academic_core.domain.engineering.mathlab import estadistica as E
+    from academic_core.domain.circuits.mathlab import estadistica as E
 
     e = _dict(peticion, "contraste")
     trace = Trace()
@@ -655,7 +655,7 @@ def _contraste(peticion: C.Peticion) -> C.Resultado:
 @_con_discrepancia
 def _regresion(peticion: C.Peticion) -> C.Resultado:
     """``{"x": [...], "y": [...]}``."""
-    from academic_core.domain.engineering.mathlab import estadistica as E
+    from academic_core.domain.circuits.mathlab import estadistica as E
 
     e = _dict(peticion, "regresion")
     trace = Trace()
@@ -676,7 +676,7 @@ def _regresion(peticion: C.Peticion) -> C.Resultado:
 def _estimador(peticion: C.Peticion) -> C.Resultado:
     """``{"familia": "poisson", "datos": [2, 3, 1]}`` o ``{"familia": "densidad", "datos":
     [...], "f": "t*x^(t-1)", "parametro": "t", "desde": 0, "hasta": 1, "rango": [0.1, 20]}``."""
-    from academic_core.domain.engineering.mathlab import estadistica as E
+    from academic_core.domain.circuits.mathlab import estadistica as E
 
     e = _dict(peticion, "estimador")
     trace = Trace()
@@ -710,7 +710,7 @@ def _proceso(peticion: C.Peticion) -> C.Resultado:
     """``{"tipo": "poisson", "lambda": 2, "consulta": "conteo", "t": 3, "k": 4}``,
     ``{"tipo": "paseo", "p": "1/2", "n": 6, "k": 2}``, ``{"tipo": "wiener", ...}``,
     ``{"tipo": "telegrafo", ...}`` o ``{"tipo": "va", "X": "A*cos(w*t+x)", ...}``."""
-    from academic_core.domain.engineering.mathlab import procesos as PR
+    from academic_core.domain.circuits.mathlab import procesos as PR
 
     e = _dict(peticion, "proceso")
     trace = Trace()
@@ -863,7 +863,7 @@ def _comunicaciones(peticion: C.Peticion) -> C.Resultado:
     ``{"calculo": "desvanecimiento", "modelo": "rayleigh", "snr_media_db": 20,
     "umbral_db": 10}`` o ``{"calculo": "arq", "protocolo": "retroceso_n", "P": 0.1,
     "a": 2, "N": 7}``."""
-    from academic_core.domain.engineering.mathlab import procesos as PR
+    from academic_core.domain.circuits.mathlab import procesos as PR
 
     e = _dict(peticion, "comunicaciones")
     trace = Trace()

@@ -28,8 +28,8 @@ from pathlib import Path
 
 import pytest
 
-from academic_core.domain.engineering.circuit import Circuit, Component
-from academic_core.domain.engineering.thevenin import (
+from academic_core.domain.circuits.circuit import Circuit, Component
+from academic_core.domain.circuits.thevenin import (
     EquivalentStatus,
     InvalidPortError,
     ResistanceKind,
@@ -38,7 +38,7 @@ from academic_core.domain.engineering.thevenin import (
     analyze_one_port,
     analyze_thevenin,
 )
-from academic_core.domain.engineering.units import parse_quantity
+from academic_core.domain.circuits.units import parse_quantity
 
 try:
     from academic_core.infrastructure.ngspice import NgSpiceBackend
@@ -753,7 +753,7 @@ def test_ngspice_cross_validation_unbalanced_bridge():
 # ==============================================================================
 # 13. Security AST Scan
 # ==============================================================================
-_THEVENIN_SRC_DIR = Path(__file__).resolve().parents[1] / "src" / "academic_core" / "domain" / "engineering" / "thevenin"
+_THEVENIN_SRC_DIR = Path(__file__).resolve().parents[1] / "src" / "academic_core" / "domain" / "circuits" / "thevenin"
 _FORBIDDEN_CALLS = {"eval", "exec", "compile", "__import__"}
 _FORBIDDEN_MODULES = {"subprocess", "pickle", "marshal", "os", "socket", "urllib", "requests", "http"}
 

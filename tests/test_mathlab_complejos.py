@@ -9,9 +9,9 @@ from fractions import Fraction
 
 import pytest
 
-from academic_core.domain.engineering.mathlab import complejos as K
-from academic_core.domain.engineering.mathlab import mvexpr as mx
-from academic_core.domain.engineering.mathlab import trig as T
+from academic_core.domain.circuits.mathlab import complejos as K
+from academic_core.domain.circuits.mathlab import mvexpr as mx
+from academic_core.domain.circuits.mathlab import trig as T
 from academic_core.errors import UnsupportedError
 
 PI = 3.141592653589793

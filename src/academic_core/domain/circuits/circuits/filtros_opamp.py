@@ -56,20 +56,20 @@ from __future__ import annotations
 from dataclasses import dataclass
 from decimal import Decimal, getcontext, localcontext
 
-from academic_core.domain.engineering.circuits.contrato import EntradaInvalida
-from academic_core.domain.engineering.circuits.filtros_mna_s import (
+from academic_core.domain.circuits.circuits.contrato import EntradaInvalida
+from academic_core.domain.circuits.circuits.filtros_mna_s import (
     MnaS,
     SistemaSingular,
 )
-from academic_core.domain.engineering.control.errors import ControlStatus
-from academic_core.domain.engineering.control.poly import (
+from academic_core.domain.circuits.control.errors import ControlStatus
+from academic_core.domain.circuits.control.poly import (
     MAX_POLY_DEGREE,
     durand_kerner_roots,
     make_polynomial,
 )
-from academic_core.domain.engineering.control.tf import make_tf, series
-from academic_core.domain.engineering.math.decimal_complex import DecimalComplex
-from academic_core.domain.engineering.math.trig import decimal_pi, decimal_sqrt
+from academic_core.domain.circuits.control.tf import make_tf, series
+from academic_core.domain.circuits.math.decimal_complex import DecimalComplex
+from academic_core.domain.circuits.math.trig import decimal_pi, decimal_sqrt
 
 __all__ = ["BOLTZMANN", "AnalisisOpAmp", "analiza_opamps"]
 

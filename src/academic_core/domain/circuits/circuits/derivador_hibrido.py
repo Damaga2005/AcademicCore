@@ -46,22 +46,22 @@ class Tramo:
 
 
 def _ci():
-    from academic_core.domain.engineering.circuits import calc_integrador
+    from academic_core.domain.circuits.circuits import calc_integrador
     return calc_integrador
 
 
 def _exp(x):
-    from academic_core.domain.engineering.math.trig import make_context
+    from academic_core.domain.circuits.math.trig import make_context
     return make_context().exp(x)
 
 
 def _sin(x):
-    from academic_core.domain.engineering.math.trig import decimal_sin, make_context
+    from academic_core.domain.circuits.math.trig import decimal_sin, make_context
     return decimal_sin(x, make_context())
 
 
 def _cos(x):
-    from academic_core.domain.engineering.math.trig import decimal_cos, make_context
+    from academic_core.domain.circuits.math.trig import decimal_cos, make_context
     return decimal_cos(x, make_context())
 
 
@@ -208,7 +208,7 @@ class Derivador:
         transitorio y luego extrapolación de Aitken (Δ²) repetida. Se acepta
         solo cuando un periodo simulado desde el punto vuelve a él (tolerancia
         ``1e−12·Vsat``); si no se logra, falla cerrado."""
-        from academic_core.domain.engineering.math.trig import decimal_pi
+        from academic_core.domain.circuits.math.trig import decimal_pi
         periodo = 2 * decimal_pi() / self.w
         tol = self.vs * Decimal("1e-12")
         x = (Decimal(0), Decimal(0))
@@ -244,7 +244,7 @@ class Derivador:
 
     def medidas(self, t_ini, periodo, tramos):
         """Pico, fundamental, THD y fracción en slew sobre el último periodo."""
-        from academic_core.domain.engineering.math.trig import decimal_pi
+        from academic_core.domain.circuits.math.trig import decimal_pi
         n = _MUESTRAS
         muestras = [self.vo_en(tramos, t_ini + periodo * i / n) for i in range(n)]
         pico = max(abs(v) for v in muestras)

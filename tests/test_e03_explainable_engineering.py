@@ -29,17 +29,17 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 import pytest
 
-from academic_core.domain.engineering.ac.phasors import magnitude, phase
-from academic_core.domain.engineering.ac.problem import build_ac_problem
-from academic_core.domain.engineering.ac.small_signal import solve_small_signal_ac
-from academic_core.domain.engineering.ac.solver import solve_ac
-from academic_core.domain.engineering.control.tf import make_tf, tf_to_zpk
-from academic_core.domain.engineering.math import DecimalComplex, make_context
-from academic_core.domain.engineering.mna.analysis import GridSpec, ObservableSpec, ParamAddress, SweepConfig, \
+from academic_core.domain.circuits.ac.phasors import magnitude, phase
+from academic_core.domain.circuits.ac.problem import build_ac_problem
+from academic_core.domain.circuits.ac.small_signal import solve_small_signal_ac
+from academic_core.domain.circuits.ac.solver import solve_ac
+from academic_core.domain.circuits.control.tf import make_tf, tf_to_zpk
+from academic_core.domain.circuits.math import DecimalComplex, make_context
+from academic_core.domain.circuits.mna.analysis import GridSpec, ObservableSpec, ParamAddress, SweepConfig, \
     solve_dc_sweep
-from academic_core.domain.engineering.mna.bjt import bjt_jacobian, bjt_terminal_currents, extract_bjt_params
-from academic_core.domain.engineering.mna.nonlinear import solve_nonlinear_dc
-from academic_core.domain.engineering.mna.transient import TransientConfig, solve_transient
+from academic_core.domain.circuits.mna.bjt import bjt_jacobian, bjt_terminal_currents, extract_bjt_params
+from academic_core.domain.circuits.mna.nonlinear import solve_nonlinear_dc
+from academic_core.domain.circuits.mna.transient import TransientConfig, solve_transient
 from academic_core.domain.execution import (
     EQUIVALENT,
     MAX_JSON_BYTES,
@@ -118,7 +118,7 @@ class Recorder:
 
 
 def _immutable(v):
-    from academic_core.domain.engineering.math.rational import RationalComplex
+    from academic_core.domain.circuits.math.rational import RationalComplex
     if isinstance(v, (DecimalComplex, RationalComplex)):
         _immutable(v.re)
         _immutable(v.im)
@@ -341,7 +341,7 @@ def test_e03_r05_inductor_states_and_failure():
 # =============================================================== AC sweep
 
 def test_e03_w01_frequency_sequence_and_point_results():
-    from academic_core.domain.engineering.ac.response import ResponseDefinition, frequency_response, voltage_between
+    from academic_core.domain.circuits.ac.response import ResponseDefinition, frequency_response, voltage_between
     freqs = "10 Hz, 100 Hz, 1 kHz, 10 kHz"
     t = det.explain_ac_sweep(RC, "V1", "out", "0", freqs)
     sweep = frequency_response(nwt.parse_circuit_spec(RC), ResponseDefinition(
@@ -527,9 +527,9 @@ def test_e03_g02_virtual_lab_explains_the_last_run_in_detail(qtbot, core, monkey
 
 
 def test_e03_g03_unsupported_lab_kind_is_declared(core):
-    from academic_core.domain.engineering.lab.model import AnalysisSpec, ExperimentDefinition
-    from academic_core.domain.engineering.lab.serialize import experiment_id
-    from academic_core.domain.engineering.mna.analysis import ParamSweepConfig
+    from academic_core.domain.circuits.lab.model import AnalysisSpec, ExperimentDefinition
+    from academic_core.domain.circuits.lab.serialize import experiment_id
+    from academic_core.domain.circuits.mna.analysis import ParamSweepConfig
     session = core.lab.create_session("e03-unsupported", core.simulation.demo_divider())
     ref = session.circuit.components[1].ref
     definition = ExperimentDefinition(analysis=AnalysisSpec(kind="PARAM_SWEEP", param_sweep=ParamSweepConfig(
@@ -713,7 +713,7 @@ def test_e03_z06_security_and_layering():
             if isinstance(node, ast.ImportFrom) and node.module:
                 assert node.module.split(".")[0] not in banned_mods
                 assert not node.module.startswith(("academic_core.ui", "academic_core.application", "PySide6"))
-    engines = [SRC / "domain" / "engineering" / p for p in
+    engines = [SRC / "domain" / "circuits" / p for p in
                ("ac/solver.py", "ac/small_signal.py", "mna/analysis.py", "mna/transient.py", "mna/nonlinear.py",
                 "mna/bjt.py", "lab/run.py")]
     for f in engines:
@@ -723,5 +723,5 @@ def test_e03_z06_security_and_layering():
         for node in ast.walk(tree):
             if isinstance(node, ast.Call) and isinstance(node.func, ast.Name):
                 assert node.func.id not in {"eval", "exec", "compile", "__import__"}, (f.name, node.func.id)
-    for f in (SRC / "domain" / "engineering" / "mna" / "nonlinear.py", SRC / "domain" / "engineering" / "mna" / "bjt.py"):
+    for f in (SRC / "domain" / "circuits" / "mna" / "nonlinear.py", SRC / "domain" / "circuits" / "mna" / "bjt.py"):
         assert "float(" not in f.read_text(encoding="utf-8")

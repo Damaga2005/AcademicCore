@@ -22,11 +22,11 @@ from decimal import Decimal as D
 
 import pytest
 
-from academic_core.domain.engineering.circuit import Circuit, Component
-from academic_core.domain.engineering.circuits.contrato import EntradaInvalida
-from academic_core.domain.engineering.circuits.parametros_s import parametros_s
-from academic_core.domain.engineering.rf.sparams import SParameters
-from academic_core.domain.engineering.units import parse_quantity as q
+from academic_core.domain.circuits.circuit import Circuit, Component
+from academic_core.domain.circuits.circuits.contrato import EntradaInvalida
+from academic_core.domain.circuits.circuits.parametros_s import parametros_s
+from academic_core.domain.circuits.rf.sparams import SParameters
+from academic_core.domain.circuits.units import parse_quantity as q
 
 
 def _c(x) -> complex:
@@ -174,7 +174,7 @@ def test_la_vista_pinta_modulo_fase_y_polar(qtbot, app):
 
 
 def test_la_vista_dice_por_que_no_hay_s(qtbot):
-    from academic_core.application.engineering import ParametrosSView
+    from academic_core.application.circuits import ParametrosSView
     from academic_core.ui.sparams import SParamsPanel
     panel = SParamsPanel()
     qtbot.addWidget(panel)
@@ -183,7 +183,7 @@ def test_la_vista_dice_por_que_no_hay_s(qtbot):
 
 
 def test_el_panel_de_ingenieria_ofrece_los_parametros_s(qtbot, app):
-    from academic_core.ui.engineering import EngineeringPanel
+    from academic_core.ui.circuits import EngineeringPanel
     panel = EngineeringPanel(app)
     qtbot.addWidget(panel)
     assert panel.btn_sparams.text().startswith("Parámetros S")

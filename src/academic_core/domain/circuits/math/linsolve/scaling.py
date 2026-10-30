@@ -56,8 +56,8 @@ from __future__ import annotations
 
 from decimal import Decimal
 
-from academic_core.domain.engineering.math.decimal_complex import DecimalComplex
-from academic_core.domain.engineering.math.trig import make_context
+from academic_core.domain.circuits.math.decimal_complex import DecimalComplex
+from academic_core.domain.circuits.math.trig import make_context
 
 
 def _row_scales(A: tuple[tuple[DecimalComplex, ...], ...]) -> tuple[Decimal, ...]:

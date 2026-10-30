@@ -22,7 +22,7 @@ import random
 from dataclasses import dataclass
 from typing import List, Optional, Sequence, Tuple
 
-from academic_core.domain.engineering.signals.conv import sinc
+from academic_core.domain.circuits.signals.conv import sinc
 
 
 # ---------------------------------------------------------------------------

@@ -27,7 +27,7 @@ from fractions import Fraction
 from typing import TYPE_CHECKING, Union
 
 if TYPE_CHECKING:  # pragma: no cover - typing only, no runtime import
-    from academic_core.domain.engineering.math.decimal_complex import DecimalComplex
+    from academic_core.domain.circuits.math.decimal_complex import DecimalComplex
 
 Scalar = Union[int, Fraction]
 
@@ -85,7 +85,7 @@ class RationalComplex:
 
     def _promote(self, other: object):
         """Promote self to DecimalComplex for mixed exact/approximate ops."""
-        from academic_core.domain.engineering.math.decimal_complex import DecimalComplex
+        from academic_core.domain.circuits.math.decimal_complex import DecimalComplex
 
         if isinstance(other, DecimalComplex):
             return self.to_decimal()
@@ -183,7 +183,7 @@ class RationalComplex:
         Computed with an explicit working-precision context; the global
         Decimal context is untouched.
         """
-        from academic_core.domain.engineering.math.decimal_complex import decimal_modulus_of_fractions
+        from academic_core.domain.circuits.math.decimal_complex import decimal_modulus_of_fractions
 
         return decimal_modulus_of_fractions(self.re, self.im)
 
@@ -194,7 +194,7 @@ class RationalComplex:
     # -- promotion (allowed direction) -------------------------------------------
     def to_decimal(self) -> "DecimalComplex":
         """Promote to ``DecimalComplex`` (exact -> approximate, one-way)."""
-        from academic_core.domain.engineering.math.decimal_complex import DecimalComplex
+        from academic_core.domain.circuits.math.decimal_complex import DecimalComplex
 
         return DecimalComplex.from_rational(self)
 

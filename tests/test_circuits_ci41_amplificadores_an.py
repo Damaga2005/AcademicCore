@@ -11,11 +11,11 @@ import numpy as np
 import pytest
 from scipy import integrate, optimize
 
-from academic_core.domain.engineering.circuit import Circuit
-from academic_core.domain.engineering.circuits import _mnaut as M
-from academic_core.domain.engineering.circuits import amplificadores_an as an
-from academic_core.domain.engineering.circuits.calc_dispositivos import VT_300
-from academic_core.domain.engineering.circuits.contrato import VERIFICADO, EntradaInvalida
+from academic_core.domain.circuits.circuit import Circuit
+from academic_core.domain.circuits.circuits import _mnaut as M
+from academic_core.domain.circuits.circuits import amplificadores_an as an
+from academic_core.domain.circuits.circuits.calc_dispositivos import VT_300
+from academic_core.domain.circuits.circuits.contrato import VERIFICADO, EntradaInvalida
 
 F = float
 

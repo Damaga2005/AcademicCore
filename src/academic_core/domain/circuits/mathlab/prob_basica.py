@@ -25,8 +25,8 @@ import math
 from dataclasses import dataclass
 from fractions import Fraction
 
-from academic_core.domain.engineering.mathlab import probabilidad as P
-from academic_core.domain.engineering.mathlab.trace import Trace
+from academic_core.domain.circuits.mathlab import probabilidad as P
+from academic_core.domain.circuits.mathlab.trace import Trace
 from academic_core.errors import ValidationError
 
 
@@ -564,9 +564,9 @@ def generatriz(ley: str | None = None, parametros: dict | None = None,
     media y la varianza calculadas directamente (Σ k·p_k con la pmf, o la
     fórmula de la ley).
     """
-    from academic_core.domain.engineering.mathlab import derive_mv as DM
-    from academic_core.domain.engineering.mathlab import multiple as MI
-    from academic_core.domain.engineering.mathlab import mvexpr as mx
+    from academic_core.domain.circuits.mathlab import derive_mv as DM
+    from academic_core.domain.circuits.mathlab import multiple as MI
+    from academic_core.domain.circuits.mathlab import mvexpr as mx
 
     trace = trace if trace is not None else Trace()
     params = dict(parametros or {})
@@ -667,7 +667,7 @@ def lmmse(media_x, media_y: list, cov_xy: list, cov_yy: list, var_x,
     ECM = σ²_X − hᵀΣ_YX. Segundo camino: principio de ortogonalidad,
     Cov(X − X̂, Y_j) = Σ_XY_j − (Σ_YY·h)_j = 0 exactamente, y ECM ≥ 0.
     """
-    from academic_core.domain.engineering.mathlab import algebra as AL
+    from academic_core.domain.circuits.mathlab import algebra as AL
 
     trace = trace if trace is not None else Trace()
     my = [P.fraccion(v, "μ_Y") for v in media_y]
@@ -701,8 +701,8 @@ def esperanza_condicional(densidad: str, desde: str, hasta: str, y_valor=None,
     Las dos integrales se hacen exactas con el motor (los límites pueden depender
     de y). Segundo camino: en un y de prueba, el cociente de Simpson numérico.
     """
-    from academic_core.domain.engineering.mathlab import contract as C
-    from academic_core.domain.engineering.mathlab import mvexpr as mx
+    from academic_core.domain.circuits.mathlab import contract as C
+    from academic_core.domain.circuits.mathlab import mvexpr as mx
 
     trace = trace if trace is not None else Trace()
 
@@ -714,7 +714,7 @@ def esperanza_condicional(densidad: str, desde: str, hasta: str, y_valor=None,
     f = str(densidad)
     num = integra(f"x*({f})")
     den = integra(f)
-    from academic_core.domain.engineering.mathlab import multiple as MI
+    from academic_core.domain.circuits.mathlab import multiple as MI
     E = MI._limpio(mx.Div(num, den))
     trace.regla("condicional.cociente", f"∫x·f dx = {mx.text(num)}; f_Y(y) = ∫f dx = "
                 f"{mx.text(den)}; E[X|Y=y] = {mx.text(E)}",

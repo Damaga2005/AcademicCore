@@ -14,9 +14,9 @@ from __future__ import annotations
 from dataclasses import dataclass
 from decimal import Decimal
 
-from academic_core.domain.engineering.control.errors import ControlError, ControlStatus
-from academic_core.domain.engineering.dsp.ztrans import TransferFunctionZ
-from academic_core.domain.engineering.math import (
+from academic_core.domain.circuits.control.errors import ControlError, ControlStatus
+from academic_core.domain.circuits.dsp.ztrans import TransferFunctionZ
+from academic_core.domain.circuits.math import (
     DecimalComplex,
     decimal_atan2,
     decimal_cos,
@@ -24,7 +24,7 @@ from academic_core.domain.engineering.math import (
     decimal_sin,
     make_context,
 )
-from academic_core.domain.engineering.math.logarithm import decimal_log10
+from academic_core.domain.circuits.math.logarithm import decimal_log10
 
 DSP_BISECT_REL_TOL = Decimal("1e-12")
 DSP_MAX_BISECT_ITER = 200

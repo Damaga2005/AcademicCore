@@ -5,7 +5,7 @@ circuitos, con magnitudes exactas y unidades.
 Ocho reglas del encargo, y las ocho están en el código, no en un comentario:
 
 1. **Entrada con unidades y validación estricta.** Cada magnitud es una
-   :class:`~academic_core.domain.engineering.units.Quantity` (existente) y el
+   :class:`~academic_core.domain.circuits.units.Quantity` (existente) y el
    contrato comprueba la dimensión, el signo donde no tiene sentido y que no
    sea NaN/inf. Se rechazan en castellano diciendo **qué** está mal.
 2. **Convención declarada.** Una magnitud cuyo valor depende de una convención
@@ -38,7 +38,7 @@ from contextlib import contextmanager
 from decimal import Decimal, localcontext
 from fractions import Fraction
 
-from academic_core.domain.engineering.units import (
+from academic_core.domain.circuits.units import (
     DIMENSIONLESS,
     Quantity,
     UnitError,
@@ -46,7 +46,7 @@ from academic_core.domain.engineering.units import (
     parse_unit,
 )
 
-from academic_core.domain.engineering.circuits.invariantes import _sin_float
+from academic_core.domain.circuits.circuits.invariantes import _sin_float
 
 #: contexto de trabajo para lo transcendente (§14.1, punto 4)
 PRECISION = 50

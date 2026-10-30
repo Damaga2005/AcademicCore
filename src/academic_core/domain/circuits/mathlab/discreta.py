@@ -13,7 +13,7 @@ from __future__ import annotations
 import math
 from fractions import Fraction
 
-from academic_core.domain.engineering.mathlab.trace import Trace
+from academic_core.domain.circuits.mathlab.trace import Trace
 from academic_core.errors import UnsupportedError, ValidationError
 
 
@@ -780,8 +780,8 @@ def compara_crecimiento(f: str, g: str, var: str = "n", trace: Trace | None = No
     Segundo camino: el cociente evaluado en n = 10³, 10⁶ (o hasta donde sea
     finito) va en la dirección que dice el límite.
     """
-    from academic_core.domain.engineering.mathlab import contract as C
-    from academic_core.domain.engineering.mathlab import mvexpr as mx
+    from academic_core.domain.circuits.mathlab import contract as C
+    from academic_core.domain.circuits.mathlab import mvexpr as mx
 
     trace = trace if trace is not None else Trace()
     cociente = f"({f})/({g})"

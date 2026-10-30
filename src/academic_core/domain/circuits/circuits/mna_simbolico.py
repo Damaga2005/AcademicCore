@@ -26,14 +26,14 @@ from __future__ import annotations
 
 from fractions import Fraction
 
-from academic_core.domain.engineering.circuit import Circuit, Component
-from academic_core.domain.engineering.mna.dependent import VOLTAGE_BRANCH_TYPES
-from academic_core.domain.engineering.circuits.simbolico import (
+from academic_core.domain.circuits.circuit import Circuit, Component
+from academic_core.domain.circuits.mna.dependent import VOLTAGE_BRANCH_TYPES
+from academic_core.domain.circuits.circuits.simbolico import (
     TOPE_SIMBOLOS, Cociente, InformeSimbolico, Neg, Paso, Producto, Serie, Valor,
     _comprueba_h, _comprueba_z, _dec, _ohm_unit, _ref_libre, _valores_reales,
     evalua, simbolos_de, texto,
 )
-from academic_core.domain.engineering.units import Quantity, parse_quantity
+from academic_core.domain.circuits.units import Quantity, parse_quantity
 
 #: Tope de incógnitas del MNA: `det` expande por cofactores (`n!` términos).
 TOPE_MNA = 8

@@ -27,8 +27,8 @@ import math
 from dataclasses import dataclass, field
 from fractions import Fraction
 
-from academic_core.domain.engineering.mathlab import mvexpr as mx
-from academic_core.domain.engineering.mathlab.trace import Trace
+from academic_core.domain.circuits.mathlab import mvexpr as mx
+from academic_core.domain.circuits.mathlab.trace import Trace
 from academic_core.errors import UnsupportedError, ValidationError
 
 
@@ -41,14 +41,14 @@ def _no(mensaje: str) -> UnsupportedError:
 
 
 def leer(e) -> mx.Expr:
-    from academic_core.domain.engineering.mathlab import multiple as MI
+    from academic_core.domain.circuits.mathlab import multiple as MI
 
     return MI.leer(e)
 
 
 def _d(e: mx.Expr, v: str) -> mx.Expr:
-    from academic_core.domain.engineering.mathlab import derive_mv as DM
-    from academic_core.domain.engineering.mathlab import multiple as MI
+    from academic_core.domain.circuits.mathlab import derive_mv as DM
+    from academic_core.domain.circuits.mathlab import multiple as MI
 
     return MI._limpio(DM.differentiate(e, v))
 
@@ -80,9 +80,9 @@ def radio_convergencia(coef: str, x: str = "x", centro="0", k: int = 1, n: str =
                        trace: Trace | None = None) -> Convergencia:
     """Σ cₙ·(x − c)^(k·n): R por el criterio del cociente sobre cₙ (o de la raíz),
     y luego cada extremo como serie numérica."""
-    from academic_core.domain.engineering.mathlab import limite as LM
-    from academic_core.domain.engineering.mathlab import multiple as MI
-    from academic_core.domain.engineering.mathlab import series_numericas as SN
+    from academic_core.domain.circuits.mathlab import limite as LM
+    from academic_core.domain.circuits.mathlab import multiple as MI
+    from academic_core.domain.circuits.mathlab import series_numericas as SN
 
     trace = trace if trace is not None else Trace()
     if k < 1:
@@ -163,8 +163,8 @@ def _normaliza_n(e: mx.Expr, n: str) -> mx.Expr:
     """Potencias en n a la vista: b^(n + k) = bⁿ·b^k, factores repetidos arriba y
     abajo se cancelan y Πaᵢⁿ/Πbⱼⁿ = (Πaᵢ/Πbⱼ)ⁿ. Así (n + 1)^(n + 1)/((n + 1)·nⁿ)
     queda ((n + 1)/n)ⁿ y 2ⁿ·(1/2)ⁿ queda 1."""
-    from academic_core.domain.engineering.mathlab import limite as LM
-    from academic_core.domain.engineering.mathlab import multiple as MI
+    from academic_core.domain.circuits.mathlab import limite as LM
+    from academic_core.domain.circuits.mathlab import multiple as MI
 
     nums, dens = LM._factores(e)
 
@@ -207,9 +207,9 @@ def _raabe(T, n: str, alterna: bool, trace: Trace):
     """Criterio de Raabe para Σ aₙ (aₙ > 0) con aₙ₊₁/aₙ → 1: L = lím n(1 − aₙ₊₁/aₙ).
     L > 1 converge, L < 1 diverge; con signos alternos y L > 0, aₙ decrece a 0
     (aₙ ≈ C·n^(−L)) y Leibniz da la convergencia condicional."""
-    from academic_core.domain.engineering.mathlab import limite as LM
-    from academic_core.domain.engineering.mathlab import multiple as MI
-    from academic_core.domain.engineering.mathlab import series_numericas as SN
+    from academic_core.domain.circuits.mathlab import limite as LM
+    from academic_core.domain.circuits.mathlab import multiple as MI
+    from academic_core.domain.circuits.mathlab import series_numericas as SN
 
     try:
         q = _normaliza_n(SN.cociente(T), n)
@@ -365,7 +365,7 @@ class Raices:
 
 def todas_las_raices(f, var: str, a, b, trace: Trace | None = None) -> Raices:
     """Todas las raíces reales de f en [a, b]."""
-    from academic_core.domain.engineering.mathlab import raices as RZ
+    from academic_core.domain.circuits.mathlab import raices as RZ
 
     trace = trace if trace is not None else Trace()
     f = leer(f)
@@ -432,7 +432,7 @@ def todas_las_raices(f, var: str, a, b, trace: Trace | None = None) -> Raices:
 
 
 def _compila(e: mx.Expr, var: str):
-    from academic_core.domain.engineering.mathlab import multiple as MI
+    from academic_core.domain.circuits.mathlab import multiple as MI
 
     c = MI.compilar(e, [var])
     if c is None:
@@ -494,7 +494,7 @@ def _multiplicidad_num(f, var, r) -> int:
 def _exacta(f, var, r):
     """Forma exacta si r es racional sencillo o múltiplo racional de π y f se anula
     exactamente ahí (comprobado simbólicamente)."""
-    from academic_core.domain.engineering.mathlab import multiple as MI
+    from academic_core.domain.circuits.mathlab import multiple as MI
 
     cands = []
     q = Fraction(r).limit_denominator(1000)
@@ -517,7 +517,7 @@ def _exacta(f, var, r):
 
 def lambert_w(a, rama: int = 0, trace: Trace | None = None) -> tuple[object, float]:
     """W_rama(a): la solución w de w·e^w = a (rama 0: w ≥ −1; rama −1: w ≤ −1)."""
-    from academic_core.domain.engineering.mathlab import multiple as MI
+    from academic_core.domain.circuits.mathlab import multiple as MI
 
     trace = trace if trace is not None else Trace()
     ae = leer(a)
@@ -567,7 +567,7 @@ def lambert_w(a, rama: int = 0, trace: Trace | None = None) -> tuple[object, flo
 
 def resolver_x_exp(a, b, c, trace: Trace | None = None) -> list[tuple[object, float]]:
     """a·x·e^(b·x) = c ⇒ x = W(b·c/a)/b (las ramas que existan)."""
-    from academic_core.domain.engineering.mathlab import multiple as MI
+    from academic_core.domain.circuits.mathlab import multiple as MI
 
     trace = trace if trace is not None else Trace()
     ae, be, ce = leer(a), leer(b), leer(c)
@@ -653,7 +653,7 @@ def lu(A, b=None, trace: Trace | None = None):
 def iterativo(A, b, metodo: str = "jacobi", x0=None, tol: float = 1e-10,
               max_it: int = 1000, trace: Trace | None = None) -> Tabla:
     """Jacobi o Gauss-Seidel con el radio espectral de la matriz de iteración."""
-    from academic_core.domain.engineering.mathlab import algebra as AL
+    from academic_core.domain.circuits.mathlab import algebra as AL
 
     trace = trace if trace is not None else Trace()
     Af = [[float(Fraction(str(v))) for v in f] for f in A]
@@ -670,7 +670,7 @@ def iterativo(A, b, metodo: str = "jacobi", x0=None, tol: float = 1e-10,
               for i in range(n)]
     elif metodo == "gauss_seidel":
         # B = −(D + L)⁻¹U
-        from academic_core.domain.engineering.mathlab import lineal as LI
+        from academic_core.domain.circuits.mathlab import lineal as LI
 
         K = LI.cuerpo("Q")
         DL = [[Aq[i][j] if j <= i else Fraction(0) for j in range(n)] for i in range(n)]
@@ -716,9 +716,9 @@ def iterativo(A, b, metodo: str = "jacobi", x0=None, tol: float = 1e-10,
 
 def newton_divididas(puntos, x: str = "x", trace: Trace | None = None) -> mx.Expr:
     """Polinomio de Newton por diferencias divididas (exacto); igual al de Lagrange."""
-    from academic_core.domain.engineering.mathlab import calculo_extra as CX
-    from academic_core.domain.engineering.mathlab import multiple as MI
-    from academic_core.domain.engineering.mathlab import verify as V
+    from academic_core.domain.circuits.mathlab import calculo_extra as CX
+    from academic_core.domain.circuits.mathlab import multiple as MI
+    from academic_core.domain.circuits.mathlab import verify as V
 
     trace = trace if trace is not None else Trace()
     xs = [Fraction(str(p[0])) for p in puntos]
@@ -778,7 +778,7 @@ class Spline:
     def texto(self, x: str = "x") -> str:
         partes = []
         for (a, b), c in zip(zip(self.nodos, self.nodos[1:]), self.tramos):
-            from academic_core.domain.engineering.mathlab import multiple as MI
+            from academic_core.domain.circuits.mathlab import multiple as MI
             P: mx.Expr = mx.Num(Fraction(0))
             for k, ck in enumerate(c):
                 if ck:
@@ -889,7 +889,7 @@ class Ajuste:
 
 def ajuste_polinomico(puntos, grado: int, trace: Trace | None = None) -> Ajuste:
     """Mínimos cuadrados exactos por ecuaciones normales (VᵀV)c = Vᵀy."""
-    from academic_core.domain.engineering.mathlab import algebra as AL
+    from academic_core.domain.circuits.mathlab import algebra as AL
 
     trace = trace if trace is not None else Trace()
     xs = [Fraction(str(p[0])) for p in puntos]
@@ -1127,7 +1127,7 @@ def edo(f, t0, y0, h, n: int, metodo: str = "rk4", exacta=None, t: str = "t",
         raise _error("BAD_INPUT", f"metodo = {', '.join(ORDENES)}")
     fe = leer(f)
     dfe = _d(fe, y)
-    from academic_core.domain.engineering.mathlab import multiple as MI
+    from academic_core.domain.circuits.mathlab import multiple as MI
 
     fc = MI.compilar(fe, [t, y])
     dc = MI.compilar(dfe, [t, y])

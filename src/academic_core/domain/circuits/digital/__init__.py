@@ -1,7 +1,7 @@
 """F8-Q digital engine (NEW): public surface (Q.1 core, Q.2/Q.2R/Q.3R components, Q.2 stimuli,
 Q.3R probes + trace, Q.4 digital-trace/1 serialization + replay, Q.5 logic analyzer)."""
 
-from academic_core.domain.engineering.digital.analyzer import (
+from academic_core.domain.circuits.digital.analyzer import (
     MAX_CAPTURE_CHANNELS,
     MAX_CAPTURE_SAMPLES,
     CaptureConfig,
@@ -12,7 +12,7 @@ from academic_core.domain.engineering.digital.analyzer import (
     TriggerEdge,
     verify_capture,
 )
-from academic_core.domain.engineering.digital.components import (
+from academic_core.domain.circuits.digital.components import (
     ARITY_RANGE,
     GATE_SEMANTICS,
     TRUTH_TABLES,
@@ -22,7 +22,7 @@ from academic_core.domain.engineering.digital.components import (
     Pin,
     PinDirection,
 )
-from academic_core.domain.engineering.digital.core import (
+from academic_core.domain.circuits.digital.core import (
     DIGITAL_CORE_VERSION,
     ID_RE,
     MAX_DELTA_EVENTS,
@@ -40,8 +40,8 @@ from academic_core.domain.engineering.digital.core import (
     check_state,
     check_time,
 )
-from academic_core.domain.engineering.digital.replay import replay_trace, verify_replay
-from academic_core.domain.engineering.digital.serialization import (
+from academic_core.domain.circuits.digital.replay import replay_trace, verify_replay
+from academic_core.domain.circuits.digital.serialization import (
     DIGITAL_TRACE_FORMAT,
     DIGITAL_TRACE_SCHEMA,
     DIGITAL_TRACE_VERSION,
@@ -54,7 +54,7 @@ from academic_core.domain.engineering.digital.serialization import (
     MAX_TRACE_STRING,
     canonical_time,
 )
-from academic_core.domain.engineering.digital.stimuli import (
+from academic_core.domain.circuits.digital.stimuli import (
     MAX_STIMULUS_EVENTS,
     STIMULUS_TYPES,
     ConstantStimulus,
@@ -62,7 +62,7 @@ from academic_core.domain.engineering.digital.stimuli import (
     PulseStimulus,
     ToggleStimulus,
 )
-from academic_core.domain.engineering.digital.trace import (
+from academic_core.domain.circuits.digital.trace import (
     MAX_PROBES,
     TRACE_CANONICAL_VERSION,
     DigitalProbe,

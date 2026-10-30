@@ -10,8 +10,8 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Optional
 
-from academic_core.domain.engineering.signals.backend import backend
-from academic_core.domain.engineering.signals.model import Signal
+from academic_core.domain.circuits.signals.backend import backend
+from academic_core.domain.circuits.signals.model import Signal
 
 
 @dataclass(frozen=True)

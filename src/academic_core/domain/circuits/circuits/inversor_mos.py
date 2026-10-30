@@ -17,16 +17,16 @@ from __future__ import annotations
 
 from decimal import Decimal
 
-from academic_core.domain.engineering.circuit import Circuit, Component
-from academic_core.domain.engineering.circuits.calc_dispositivos import _num, _q
-from academic_core.domain.engineering.circuits.calculadoras import (
+from academic_core.domain.circuits.circuit import Circuit, Component
+from academic_core.domain.circuits.circuits.calc_dispositivos import _num, _q
+from academic_core.domain.circuits.circuits.calculadoras import (
     CALC, Calculadora, _res, registra,
 )
-from academic_core.domain.engineering.circuits.contrato import (
+from academic_core.domain.circuits.circuits.contrato import (
     EntradaInvalida, Traza, con_precision,
 )
-from academic_core.domain.engineering.math.trig import decimal_sqrt
-from academic_core.domain.engineering.units import Quantity, Unit, parse_unit
+from academic_core.domain.circuits.math.trig import decimal_sqrt
+from academic_core.domain.circuits.units import Quantity, Unit, parse_unit
 
 _KP_DIM = (-2, -4, 6, 3, 0, 0, 0)
 _LAM_DIM = (-1, -2, 3, 1, 0, 0, 0)
@@ -252,7 +252,7 @@ def _comprueba(tipo, VDD, Kn, Vtn, RL, Kl, Vtl, Kp, Vtp, vo_de, voh, vol, vm, vi
 
 
 def _barrido_motor(tipo, VDD, Kn, Vtn, RL, Kl, Vtl, Kp, Vtp, vo_de, vm, vil, vih):
-    from academic_core.domain.engineering.mna.nonlinear import (
+    from academic_core.domain.circuits.mna.nonlinear import (
         NonlinearStatus, solve_nonlinear_dc,
     )
     kp_unit = lambda v: Quantity(v, Unit("A/V2", "A", "", _KP_DIM, Decimal(1)))

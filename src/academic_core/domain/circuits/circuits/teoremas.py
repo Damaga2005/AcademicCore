@@ -16,13 +16,13 @@ from __future__ import annotations
 from dataclasses import replace
 from decimal import Decimal
 
-from academic_core.domain.engineering.circuit import Circuit
-from academic_core.domain.engineering.circuits.calculadoras import Calculadora, registra
-from academic_core.domain.engineering.circuits.contrato import (
+from academic_core.domain.circuits.circuit import Circuit
+from academic_core.domain.circuits.circuits.calculadoras import Calculadora, registra
+from academic_core.domain.circuits.circuits.contrato import (
     DIFIERE, FUERA_DE_RANGO, VERIFICADO, EntradaInvalida, Resultado, Sello, Traza,
 )
-from academic_core.domain.engineering.circuits.perfil import clasifica
-from academic_core.domain.engineering.units import Quantity
+from academic_core.domain.circuits.circuits.perfil import clasifica
+from academic_core.domain.circuits.units import Quantity
 
 ID_CALC = "CI-CALC-teoremas"
 
@@ -214,8 +214,8 @@ def _comprueba(circuito, p, tabla):
 
 def verifica_superposicion(circuito: Circuit, tolerancia: Decimal = Decimal("1e-15")) -> dict:
     """Resuelve el circuito entero y fuente a fuente; compara tensiones de nudo."""
-    from academic_core.domain.engineering.mna.nonlinear import solve_nonlinear_dc
-    from academic_core.domain.engineering.mna.solver import solve_linear_dc
+    from academic_core.domain.circuits.mna.nonlinear import solve_nonlinear_dc
+    from academic_core.domain.circuits.mna.solver import solve_linear_dc
 
     p = clasifica(circuito)
     resolver = solve_linear_dc if not p.nolineales else solve_nonlinear_dc

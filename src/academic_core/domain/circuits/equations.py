@@ -20,7 +20,7 @@ import re
 from dataclasses import dataclass
 from decimal import Decimal, InvalidOperation
 
-from academic_core.domain.engineering.units import (
+from academic_core.domain.circuits.units import (
     DIMENSIONLESS, Quantity, UnitError, parse_unit,
 )
 
@@ -307,7 +307,7 @@ class _Eval:
             if self.peek()[0] == "name":
                 unit = parse_unit(self.next()[1])
                 return self._leaf("literal", start, Quantity(number, unit))
-            from academic_core.domain.engineering.units import Unit
+            from academic_core.domain.circuits.units import Unit
             return self._leaf("literal", start, Quantity(number, Unit("1", "1", "", DIMENSIONLESS, Decimal(1))))
         if kind == "name":
             if val in ALLOWED_FUNCS:
@@ -352,7 +352,7 @@ class _Eval:
 #: compared against ``ALLOWED_FUNCS`` by ``test_math_trig_family`` so the two
 #: lists cannot drift apart unnoticed.
 def _family_table() -> dict:
-    from academic_core.domain.engineering.math.trig import (
+    from academic_core.domain.circuits.math.trig import (
         decimal_acos, decimal_acosh, decimal_asin, decimal_asinh,
         decimal_atan, decimal_atanh, decimal_coth, decimal_csc,
         decimal_csch, decimal_cot, decimal_cosh, decimal_sec,
@@ -385,20 +385,20 @@ def _constant(name: str) -> Quantity:
     """A reserved dimensionless constant (6.2: only ``pi``).
     Literal dispatch, like `_family_table`: no dynamic lookup.
     """
-    from academic_core.domain.engineering.units import Unit
+    from academic_core.domain.circuits.units import Unit
     one = Unit("1", "1", "", DIMENSIONLESS, Decimal(1))
     if name == "pi":
-        from academic_core.domain.engineering.math.trig import decimal_pi
+        from academic_core.domain.circuits.math.trig import decimal_pi
         return Quantity(decimal_pi(), one)
     raise EquationError(f"unknown constant: {name}")  # unreachable
 
 
 def _apply_func(name: str, arg: Quantity) -> Quantity:
-    from academic_core.domain.engineering.units import Unit
-    from academic_core.domain.engineering.math.trig import (
+    from academic_core.domain.circuits.units import Unit
+    from academic_core.domain.circuits.math.trig import (
         decimal_sin, decimal_cos, make_context,
     )
-    from academic_core.domain.engineering.math.logarithm import decimal_log10
+    from academic_core.domain.circuits.math.logarithm import decimal_log10
     one = Unit("1", "1", "", DIMENSIONLESS, Decimal(1))
     if name in TRANSCENDENTAL:
         if arg.dimension != DIMENSIONLESS:
@@ -467,7 +467,7 @@ def _apply_func(name: str, arg: Quantity) -> Quantity:
 
 
 def _unit_for(dim: tuple):
-    from academic_core.domain.engineering.units import _unit_for_dim
+    from academic_core.domain.circuits.units import _unit_for_dim
     return _unit_for_dim(dim)
 
 

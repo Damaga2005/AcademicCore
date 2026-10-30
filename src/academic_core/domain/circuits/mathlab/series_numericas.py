@@ -41,9 +41,9 @@ import re
 from dataclasses import dataclass
 from fractions import Fraction
 
-from academic_core.domain.engineering.mathlab import limite as LM
-from academic_core.domain.engineering.mathlab import mvexpr as mx
-from academic_core.domain.engineering.mathlab.trace import Trace
+from academic_core.domain.circuits.mathlab import limite as LM
+from academic_core.domain.circuits.mathlab import mvexpr as mx
+from academic_core.domain.circuits.mathlab.trace import Trace
 from academic_core.errors import UnsupportedError, ValidationError
 
 
@@ -166,7 +166,7 @@ def _cociente_viejo(T: Termino) -> mx.Expr:
 
 def _constante_entera(e: mx.Expr, var: str) -> int | None:
     """e as a polynomial in var that is an integer constant (n + 1 − n → 1)."""
-    from academic_core.domain.engineering.mathlab import raices as RZ
+    from academic_core.domain.circuits.mathlab import raices as RZ
 
     p = RZ._polinomio_de(e, var)
     if p is None:
@@ -217,7 +217,7 @@ def _factor_alterno(e: mx.Expr, var: str) -> tuple[int, mx.Expr, bool] | None:
     b = _signos(e, var, exps, signo)
     if not exps:
         return None
-    from academic_core.domain.engineering.mathlab import raices as RZ
+    from academic_core.domain.circuits.mathlab import raices as RZ
 
     total: mx.Expr = mx.Num(Fraction(0))
     for x in exps:
@@ -327,7 +327,7 @@ def convergencia(T: Termino, n0: int = 1, trace: Trace | None = None) -> Veredic
                                                               "implica la convergencia")
             return abs_v
         # Leibniz: b decreasing eventually: b′ < 0 for large x
-        from academic_core.domain.engineering.mathlab import derive_mv as DM
+        from academic_core.domain.circuits.mathlab import derive_mv as DM
 
         db = DM.differentiate(b, var)
         t = LM.principal(_w(db, var))
@@ -368,7 +368,7 @@ def _dirichlet_serie(a: mx.Expr, var: str) -> str | None:
     No cubre el caso uniformemente oscilante sin factor separable: entonces
     devuelve None y el rechazo sigue siendo honesto.
     """
-    from academic_core.domain.engineering.mathlab import derive_mv as DM
+    from academic_core.domain.circuits.mathlab import derive_mv as DM
 
     nums, _dens = _factores_serie(a)
     hallado, resto = None, []
@@ -401,7 +401,7 @@ def _dirichlet_serie(a: mx.Expr, var: str) -> str | None:
     except Exception:  # noqa: BLE001
         return None
     t = LM.principal(mx.substitute(dh, var, mx.Sym(LM.W)))
-    from academic_core.domain.engineering.mathlab.limite import Termino as _T
+    from academic_core.domain.circuits.mathlab.limite import Termino as _T
 
     if not (isinstance(t, _T) and t.valor_c < 0):
         return None
@@ -425,7 +425,7 @@ def _factores_serie(e: mx.Expr) -> tuple[list, list]:
 
 
 def _seno_coseno_afin(f: mx.Expr, var: str) -> tuple | None:
-    from academic_core.domain.engineering.mathlab import raices as RZ
+    from academic_core.domain.circuits.mathlab import raices as RZ
 
     if not (isinstance(f, mx.Call) and f.name in ("sin", "cos") and len(f.args) == 1):
         return None
@@ -472,7 +472,7 @@ def _cociente(T: Termino, trace: Trace) -> Veredicto:
     razon = cociente(T)
     trace.regla("serie.cociente", f"aₙ₊₁/aₙ = {mx.text(LM._limpio(razon))}",
                 why="con factoriales, el criterio del cociente: (m+1)!/m! = m + 1 exacto")
-    from academic_core.domain.engineering.mathlab import numericos as NU
+    from academic_core.domain.circuits.mathlab import numericos as NU
 
     try:
         lim = LM.limite(mx.Call("abs", (razon,)), T.var, "oo")
@@ -514,7 +514,7 @@ def suma_potencias(T: Termino, x: str = "x", n0: int = 1,
     Lo demás se rechaza con su motivo; el valor se comprueba con sumas
     parciales en un punto interior.
     """
-    from academic_core.domain.engineering.mathlab import raices as RZ
+    from academic_core.domain.circuits.mathlab import raices as RZ
 
     trace = trace if trace is not None else Trace()
     n = T.var
@@ -716,7 +716,7 @@ def _num_den(e: mx.Expr) -> tuple[mx.Expr, mx.Expr]:
 
 
 def _es_afin_factorial(a: mx.Expr, n: str) -> bool:
-    from academic_core.domain.engineering.mathlab import raices as RZ
+    from academic_core.domain.circuits.mathlab import raices as RZ
 
     p = RZ._polinomio_de(a, n)
     if p is None:
@@ -748,7 +748,7 @@ def _familia_taylor(resto: mx.Expr, T: Termino, n: str, k: int, m: Fraction,
     El resto es K·R(n): constante en n por R(n) de la tabla. Los factoriales
     de T ya están como F_0; aquí R = 1/F_0 con el argumento comprobado.
     """
-    from academic_core.domain.engineering.mathlab import raices as RZ
+    from academic_core.domain.circuits.mathlab import raices as RZ
 
     resto = LM._limpio(resto)
     # sin factoriales: resto = K, K/n o K/(2n+1)
@@ -812,7 +812,7 @@ def _familia_taylor(resto: mx.Expr, T: Termino, n: str, k: int, m: Fraction,
 
 def _igual_a_sobre(resto: mx.Expr, n: str, a: Fraction, b: Fraction):
     """K si resto = K/(a·n + b) con K libre de n; None si no."""
-    from academic_core.domain.engineering.mathlab import raices as RZ
+    from academic_core.domain.circuits.mathlab import raices as RZ
 
     num, den = _num_den(_aplana(resto))
     if mx.depends(num, n):
@@ -960,7 +960,7 @@ def _separa_potencia(T: Termino, x: str) -> tuple[mx.Expr, mx.Expr, int, Termino
     pot = busca(T.expr)
     if pot is None:
         raise _error("BAD_INPUT", f"no encuentro la potencia (x − x₀)^(k·{n}) en el término")
-    from academic_core.domain.engineering.mathlab import raices as RZ
+    from academic_core.domain.circuits.mathlab import raices as RZ
 
     base_p = RZ._polinomio_de(pot.base, x)
     if base_p is None or len(base_p) != 2 or base_p[1] != 1:
@@ -1128,8 +1128,8 @@ def suma(T: Termino, n0: int = 1, trace: Trace | None = None) -> mx.Expr:
 
 
 def _telescopica(a: mx.Expr, var: str, n0: int, trace: Trace) -> mx.Expr:
-    from academic_core.domain.engineering.mathlab import poly as P
-    from academic_core.domain.engineering.mathlab import raices as RZ
+    from academic_core.domain.circuits.mathlab import poly as P
+    from academic_core.domain.circuits.mathlab import raices as RZ
 
     razon = P.as_ratio(a, var)
     if razon is None:

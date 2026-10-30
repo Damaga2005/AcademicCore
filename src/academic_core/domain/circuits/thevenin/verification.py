@@ -8,13 +8,13 @@ from __future__ import annotations
 
 from fractions import Fraction
 
-from academic_core.domain.engineering.circuit import Circuit, Component
-from academic_core.domain.engineering.mna import build_mna_problem
-from academic_core.domain.engineering.mna.linear import solve_exact
-from academic_core.domain.engineering.mna.solver import _fraction_to_decimal
-from academic_core.domain.engineering.thevenin.port import TheveninPort
-from academic_core.domain.engineering.thevenin.result import LoadVerificationResult, ResistanceKind
-from academic_core.domain.engineering.units import Quantity, parse_quantity, parse_unit
+from academic_core.domain.circuits.circuit import Circuit, Component
+from academic_core.domain.circuits.mna import build_mna_problem
+from academic_core.domain.circuits.mna.linear import solve_exact
+from academic_core.domain.circuits.mna.solver import _fraction_to_decimal
+from academic_core.domain.circuits.thevenin.port import TheveninPort
+from academic_core.domain.circuits.thevenin.result import LoadVerificationResult, ResistanceKind
+from academic_core.domain.circuits.units import Quantity, parse_quantity, parse_unit
 
 _VOLT = parse_unit("V")
 

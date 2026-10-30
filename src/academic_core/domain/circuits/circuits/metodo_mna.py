@@ -8,13 +8,13 @@ pasos (incógnitas, tamaño del sistema, resultado). Es el método general
 
 from __future__ import annotations
 
-from academic_core.domain.engineering.circuit import Circuit
-from academic_core.domain.engineering.circuits.metodo_comun import (
+from academic_core.domain.circuits.circuit import Circuit
+from academic_core.domain.circuits.circuits.metodo_comun import (
     SolucionDC, a_fraccion,
 )
-from academic_core.domain.engineering.circuits.pasos import Traza
-from academic_core.domain.engineering.mna.problem import build_mna_problem
-from academic_core.domain.engineering.mna.solver import solve_linear_dc
+from academic_core.domain.circuits.circuits.pasos import Traza
+from academic_core.domain.circuits.mna.problem import build_mna_problem
+from academic_core.domain.circuits.mna.solver import solve_linear_dc
 
 
 def aplicable(circuito: Circuit, perfil) -> tuple[bool, str]:

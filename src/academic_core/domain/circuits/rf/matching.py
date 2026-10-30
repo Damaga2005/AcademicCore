@@ -22,8 +22,8 @@ from __future__ import annotations
 from dataclasses import dataclass
 from decimal import Decimal
 
-from academic_core.domain.engineering.control.errors import ControlError, ControlStatus
-from academic_core.domain.engineering.math import DecimalComplex, decimal_atan2, decimal_pi, decimal_sqrt, make_context
+from academic_core.domain.circuits.control.errors import ControlError, ControlStatus
+from academic_core.domain.circuits.math import DecimalComplex, decimal_atan2, decimal_pi, decimal_sqrt, make_context
 
 ENGINE_VERSION = "f8p3-rf/1"
 

@@ -29,9 +29,9 @@ import tempfile
 
 import pytest
 
-from academic_core.domain.engineering.circuits import osciladores_rf_real as R
-from academic_core.domain.engineering.circuits.contrato import con_precision
-from academic_core.domain.engineering.circuits.osciladores import disena_colpitts
+from academic_core.domain.circuits.circuits import osciladores_rf_real as R
+from academic_core.domain.circuits.circuits.contrato import con_precision
+from academic_core.domain.circuits.circuits.osciladores import disena_colpitts
 
 np = pytest.importorskip("numpy")
 _NGSPICE = shutil.which("ngspice_con") or shutil.which("ngspice")

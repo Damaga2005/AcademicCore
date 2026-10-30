@@ -30,10 +30,10 @@ from __future__ import annotations
 
 from decimal import Decimal
 
-from academic_core.domain.engineering.circuits.contrato import EntradaInvalida, con_precision
-from academic_core.domain.engineering.control.margins import margins
-from academic_core.domain.engineering.control.tf import make_tf
-from academic_core.domain.engineering.math.trig import decimal_atan, decimal_pi
+from academic_core.domain.circuits.circuits.contrato import EntradaInvalida, con_precision
+from academic_core.domain.circuits.control.margins import margins
+from academic_core.domain.circuits.control.tf import make_tf
+from academic_core.domain.circuits.math.trig import decimal_atan, decimal_pi
 
 __all__ = ["lazo_ldo", "compensacion_ldo", "circuito_ldo", "psrr_ldo",
            "transitorio_carga_ldo"]
@@ -175,7 +175,7 @@ def circuito_ldo(aea, fea, gmp, ro_paso, rl, cout, esr, r1, r2, fp2, *,
     en `f_ea`, un búfer y el polo de puerta `f_p2`. `escalon = (ΔI, t0)`:
     escalón de corriente de carga que sale de `o` (para el transitorio).
     """
-    from academic_core.domain.engineering.circuit import Circuit
+    from academic_core.domain.circuits.circuit import Circuit
     from . import _mnaut as m
     A, fa, g, rop, RL, C, E, R1, R2, f2 = _datos(aea, fea, gmp, ro_paso, rl, cout, esr,
                                                  r1, r2, fp2)
@@ -203,7 +203,7 @@ def circuito_ldo(aea, fea, gmp, ro_paso, rl, cout, esr, r1, r2, fp2, *,
     m.add(c, "C", "cg", _UNO / (dos_pi * f2 * 1000), {"1": "g", "2": "0"})
     if escalon is not None:
         di, t0, t_sub = (Decimal(str(x)) for x in escalon)
-        from academic_core.domain.engineering.units import Quantity, parse_unit
+        from academic_core.domain.circuits.units import Quantity, parse_unit
         A_ = parse_unit("A")
         # Rampa de 0 a ΔI en t_sub desde t0 (un escalón ideal en un punto de la
         # rejilla depende del redondeo de t frente a t0). El motor inyecta en
@@ -222,7 +222,7 @@ def _z_y_t(A, fa, g, rop, RL, C, E, R1, R2, f2, s):
     s/ω2)·gmp·Z_o` (la carga del divisor incluida, a diferencia de
     `lazo_ldo`, que la desprecia).
     """
-    from academic_core.domain.engineering.math.decimal_complex import DecimalComplex as DC
+    from academic_core.domain.circuits.math.decimal_complex import DecimalComplex as DC
     dos_pi = 2 * decimal_pi()
     uno = DC(_UNO, _CERO)
     y = DC(_UNO / RL + _UNO / (R1 + R2) + _UNO / rop, _CERO)
@@ -246,8 +246,8 @@ def psrr_ldo(aea="1000", fea="10e3", gmp="0.1", ro_paso="10000", rl="100",
              cout="1e-6", esr="0.1", r1="10000", r2="10000", fp2="1e6", *,
              frecuencias=("100", "1e3", "1e4", "1e5", "1e6")) -> dict:
     """PSRR(f) = −20·log|v_o/v_in| del modelo; fórmula frente al MNA de alterna."""
-    from academic_core.domain.engineering.ac import solve_ac
-    from academic_core.domain.engineering.math.decimal_complex import DecimalComplex as DC
+    from academic_core.domain.circuits.ac import solve_ac
+    from academic_core.domain.circuits.math.decimal_complex import DecimalComplex as DC
     from . import _mnaut as m
     with con_precision():
         d = _datos(aea, fea, gmp, ro_paso, rl, cout, esr, r1, r2, fp2)
@@ -282,8 +282,8 @@ def psrr_ldo(aea="1000", fea="10e3", gmp="0.1", ro_paso="10000", rl="100",
 
 def _talbot(F, t: Decimal, M: int = 40) -> Decimal:
     """Inversa de Laplace por el método de Talbot fijo (Abate-Valkó, 2004)."""
-    from academic_core.domain.engineering.math.decimal_complex import DecimalComplex as DC
-    from academic_core.domain.engineering.math.trig import decimal_cos, decimal_sin
+    from academic_core.domain.circuits.math.decimal_complex import DecimalComplex as DC
+    from academic_core.domain.circuits.math.trig import decimal_cos, decimal_sin
     r = Decimal(2) * M / (5 * t)
     acc = (F(DC(r, _CERO)) * DC((r * t).exp(), _CERO)).re / 2
     pi = decimal_pi()
@@ -308,8 +308,8 @@ def transitorio_carga_ldo(aea="1000", fea="10e3", gmp="0.1", ro_paso="10000", rl
     (Talbot) de la rampa de carga por `Zo/(1 + T)` en los mismos instantes. Se informan la caída máxima, su instante y el valor
     final (que también da el teorema del valor final).
     """
-    from academic_core.domain.engineering.math.decimal_complex import DecimalComplex as DC
-    from academic_core.domain.engineering.mna.transient import (
+    from academic_core.domain.circuits.math.decimal_complex import DecimalComplex as DC
+    from academic_core.domain.circuits.mna.transient import (
         TransientConfig, TransientStatus, solve_transient,
     )
     with con_precision():

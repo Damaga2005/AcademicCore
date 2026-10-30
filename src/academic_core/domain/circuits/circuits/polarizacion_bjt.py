@@ -17,13 +17,13 @@ from __future__ import annotations
 from decimal import Decimal
 from fractions import Fraction
 
-from academic_core.domain.engineering.circuit import Circuit, Component
-from academic_core.domain.engineering.circuits.calc_dispositivos import _num, _q
-from academic_core.domain.engineering.circuits.calculadoras import CALC, Calculadora, _res, registra
-from academic_core.domain.engineering.circuits.canonicos import gauss
-from academic_core.domain.engineering.circuits.contrato import EntradaInvalida, Traza, con_precision
-from academic_core.domain.engineering.circuits.etapas import _cerca, _dec, _frac, _par, _vt
-from academic_core.domain.engineering.units import Quantity, parse_unit
+from academic_core.domain.circuits.circuit import Circuit, Component
+from academic_core.domain.circuits.circuits.calc_dispositivos import _num, _q
+from academic_core.domain.circuits.circuits.calculadoras import CALC, Calculadora, _res, registra
+from academic_core.domain.circuits.circuits.canonicos import gauss
+from academic_core.domain.circuits.circuits.contrato import EntradaInvalida, Traza, con_precision
+from academic_core.domain.circuits.circuits.etapas import _cerca, _dec, _frac, _par, _vt
+from academic_core.domain.circuits.units import Quantity, parse_unit
 
 VBE_DEF = Decimal("0.7")
 VCESAT = Decimal("0.2")
@@ -45,7 +45,7 @@ registra(Calculadora(
 
 def _newton_bjt(vcc, rb_b, rf, rc, re, r2, beta, vbe, ic_obj):
     """Q con Ebers–Moll: ``I_S`` tal que ``V_BE`` produce ``ic_obj``; devuelve (V_C, V_E, V_B)."""
-    from academic_core.domain.engineering.mna.nonlinear import NonlinearStatus, solve_nonlinear_dc
+    from academic_core.domain.circuits.mna.nonlinear import NonlinearStatus, solve_nonlinear_dc
     vt = Decimal("0.02585")
     i_s = ic_obj / (vbe / vt).exp()
     c = Circuit("bjt-pol")
@@ -331,7 +331,7 @@ def calc_bjt_configuraciones(config: str, gm: str, beta: str, rc: str = "inf", r
     cfg = config.strip().lower()
     if cfg not in ("ec", "cc", "bc"):
         raise EntradaInvalida("config: ec, cc o bc")
-    from academic_core.domain.engineering.circuits.etapas import _carga
+    from academic_core.domain.circuits.circuits.etapas import _carga
     Gm, B = _num(gm, "gm"), _num(beta, "beta")
     RC, RE, RL, RB = _carga(rc, "RC"), _carga(re, "RE"), _carga(rl, "RL"), _carga(rb, "RB")
     Rs = _q(rs, "ohm", "Rs")

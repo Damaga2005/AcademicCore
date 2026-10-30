@@ -12,7 +12,7 @@ from academic_core.application.assessment import AssessmentService
 from academic_core.application.authoring import AuthoringService
 from academic_core.application.backup import BackupService
 from academic_core.application.documents import DocumentService
-from academic_core.application.engineering import EngineeringService
+from academic_core.application.circuits import EngineeringService
 from academic_core.application.ingest import IngestionService
 from academic_core.application.queries import AcademicQueries
 from academic_core.application.search import SimpleSearchService

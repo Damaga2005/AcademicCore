@@ -26,8 +26,8 @@ assumed: ``A x - b`` is recomputed from the returned solution.
 
 from __future__ import annotations
 
-from academic_core.domain.engineering.math.linsolve.result import SolveStatus
-from academic_core.domain.engineering.math.rational import RationalComplex
+from academic_core.domain.circuits.math.linsolve.result import SolveStatus
+from academic_core.domain.circuits.math.rational import RationalComplex
 
 
 def _copy(rows: tuple[tuple[RationalComplex, ...], ...]) -> list[list[RationalComplex]]:

@@ -23,19 +23,19 @@ from decimal import Decimal
 from fractions import Fraction
 from typing import TYPE_CHECKING, Sequence
 
-from academic_core.domain.engineering.control.errors import ControlError, ControlStatus
-from academic_core.domain.engineering.control.response import (
+from academic_core.domain.circuits.control.errors import ControlError, ControlStatus
+from academic_core.domain.circuits.control.response import (
     decimal_ln,
     zeta_from_overshoot,
 )
-from academic_core.domain.engineering.math import decimal_pi, decimal_sqrt, make_context
+from academic_core.domain.circuits.math import decimal_pi, decimal_sqrt, make_context
 
 if TYPE_CHECKING:  # pragma: no cover — solo para las anotaciones
     # La anotacion de `discrete_tf` nombra esta clase; sin este import el
     # nombre no lo ve el modulo y `get_type_hints` falla con un NameError
     # (la puerta de esa clase de fallo: `test_architecture` ✓). El import va
     # bajo TYPE_CHECKING para que en ejecucion no haya ciclo ✓.
-    from academic_core.domain.engineering.control.tf import TransferFunctionTF
+    from academic_core.domain.circuits.control.tf import TransferFunctionTF
 
 #: How many tail samples average into the final value.
 TAIL_MIN = 3
@@ -417,7 +417,7 @@ class ArxFit:
         ``A(z) = z^n - a_1 z^{n-1} - ... - a_na z^{n-na}`` and
         ``B(z) = b_1 z^{n-1} + ... + b_nb z^{n-nb}`` (leading zeros dropped).
         """
-        from academic_core.domain.engineering.control.tf import make_tf
+        from academic_core.domain.circuits.control.tf import make_tf
 
         n = max(self.na, self.nb)
         den = [Decimal(1)] + [Decimal(0)] * n

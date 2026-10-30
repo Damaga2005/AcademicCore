@@ -9,13 +9,13 @@ del circuito para tensiones y corrientes. Las dependientes se conservan
 
 from __future__ import annotations
 
-from academic_core.domain.engineering.circuit import Circuit
-from academic_core.domain.engineering.circuits.metodo_comun import (
+from academic_core.domain.circuits.circuit import Circuit
+from academic_core.domain.circuits.circuits.metodo_comun import (
     SolucionDC, a_fraccion, fmt_frac,
 )
-from academic_core.domain.engineering.circuits.pasos import Traza
-from academic_core.domain.engineering.mna.solver import solve_linear_dc
-from academic_core.domain.engineering.thevenin import (
+from academic_core.domain.circuits.circuits.pasos import Traza
+from academic_core.domain.circuits.mna.solver import solve_linear_dc
+from academic_core.domain.circuits.thevenin import (
     TheveninPort, analyze_norton, analyze_thevenin,
     verify_equivalent_with_loads,
 )
@@ -23,23 +23,23 @@ from academic_core.domain.engineering.thevenin import (
 
 def _exige(res, que: str):
     """El análisis Thevenin/Norton devuelve estado, no lanza: aquí se mira."""
-    from academic_core.domain.engineering.thevenin.result import (
+    from academic_core.domain.circuits.thevenin.result import (
         EquivalentStatus,
     )
     if res.status in (EquivalentStatus.SOLVED, EquivalentStatus.VERIFIED):
         return
     detalle = f"{que}: {res.status.value} ({'; '.join(res.diagnostics)})"
     if res.status == EquivalentStatus.INCONSISTENT:
-        from academic_core.domain.engineering.mna.errors import (
+        from academic_core.domain.circuits.mna.errors import (
             InconsistentSystemError,
         )
         raise InconsistentSystemError(detalle)
     if res.status == EquivalentStatus.INVALID_PORT:
-        from academic_core.domain.engineering.circuits.contrato import (
+        from academic_core.domain.circuits.circuits.contrato import (
             EntradaInvalida,
         )
         raise EntradaInvalida(detalle)
-    from academic_core.domain.engineering.mna.errors import (
+    from academic_core.domain.circuits.mna.errors import (
         UnsupportedElementError,
     )
     raise UnsupportedElementError(detalle)
@@ -98,7 +98,7 @@ def ejecuta_thevenin(circuito: Circuit, perfil, traza: Traza) -> tuple:
                              f"{len(malas)} cargas DIFIEREN"),
                     motivo="el equivalente vale si carga igual que el original")
         if malas:
-            from academic_core.domain.engineering.circuits.invariantes import (
+            from academic_core.domain.circuits.circuits.invariantes import (
                 InvarianteRota,
             )
             raise InvarianteRota(

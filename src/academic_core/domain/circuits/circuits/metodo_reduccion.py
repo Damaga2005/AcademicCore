@@ -22,14 +22,14 @@ from __future__ import annotations
 from dataclasses import dataclass
 from fractions import Fraction
 
-from academic_core.domain.engineering.circuit import Circuit
-from academic_core.domain.engineering.circuits.invariantes import (
+from academic_core.domain.circuits.circuit import Circuit
+from academic_core.domain.circuits.circuits.invariantes import (
     InvarianteRota,
 )
-from academic_core.domain.engineering.circuits.metodo_comun import (
+from academic_core.domain.circuits.circuits.metodo_comun import (
     SolucionDC, a_fraccion, fmt_frac, halla_ref,
 )
-from academic_core.domain.engineering.circuits.pasos import Traza
+from academic_core.domain.circuits.circuits.pasos import Traza
 
 
 @dataclass
@@ -163,7 +163,7 @@ def ejecuta(circuito: Circuit, perfil, traza: Traza,
     pines = [fuente.pins["+"], fuente.pins["-"]]
     ultima = fusiones[-1]
     if set((ultima.x, ultima.y)) != set(pines):
-        from academic_core.domain.engineering.mna.errors import (
+        from academic_core.domain.circuits.mna.errors import (
             FloatingCircuitError,
         )
         raise FloatingCircuitError(
@@ -241,7 +241,7 @@ def _directa(circuito: Circuit, fuente, traza: Traza,
         tensiones[pines[0]] = vs
         tensiones[pines[1]] = Fraction(0)
         if set(redes) != set(pines):
-            from academic_core.domain.engineering.mna.errors import (
+            from academic_core.domain.circuits.mna.errors import (
                 FloatingCircuitError,
             )
             raise FloatingCircuitError("fuente y R sin malla común")
@@ -255,7 +255,7 @@ def _directa(circuito: Circuit, fuente, traza: Traza,
         im = a_fraccion(fuente.value, fuente.ref)
         corrientes[fuente.ref.upper()] = -im
         if set(redes) != set(pines):
-            from academic_core.domain.engineering.mna.errors import (
+            from academic_core.domain.circuits.mna.errors import (
                 FloatingCircuitError,
             )
             raise FloatingCircuitError("fuente y R sin par común")

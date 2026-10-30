@@ -32,19 +32,19 @@ import math
 import re
 from fractions import Fraction
 
-from academic_core.domain.engineering.mathlab import continuidad as K
-from academic_core.domain.engineering.mathlab import contract as C
-from academic_core.domain.engineering.mathlab import derive_mv as D
-from academic_core.domain.engineering.mathlab import mvexpr as mx
-from academic_core.domain.engineering.mathlab import verify as V
-from academic_core.domain.engineering.mathlab.trace import (
+from academic_core.domain.circuits.mathlab import continuidad as K
+from academic_core.domain.circuits.mathlab import contract as C
+from academic_core.domain.circuits.mathlab import derive_mv as D
+from academic_core.domain.circuits.mathlab import mvexpr as mx
+from academic_core.domain.circuits.mathlab import verify as V
+from academic_core.domain.circuits.mathlab.trace import (
     DETALLADO,
     PASO,
     RESUMEN,
     Trace,
 )
-from academic_core.domain.engineering.symbolic import integrate as _e01_integrate
-from academic_core.domain.engineering.symbolic import steps as _e01_steps
+from academic_core.domain.circuits.symbolic import integrate as _e01_integrate
+from academic_core.domain.circuits.symbolic import steps as _e01_steps
 from academic_core.errors import UnsupportedError, ValidationError
 
 
@@ -148,7 +148,7 @@ def _objetivo_declarado(traza: Trace, nombre: str) -> None:
     The step is emitted at ``resumen`` level, so it costs nothing at the other
     two and is still there when someone asks «why this method».
     """
-    from academic_core.domain.engineering.mathlab import trig
+    from academic_core.domain.circuits.mathlab import trig
 
     objetivo = trig.objetivo(nombre)
     traza.metodo(
@@ -272,7 +272,7 @@ def con_discrepancia(funcion):
 
 def _es_constante(f: mx.Expr, vars_) -> bool:
     try:
-        from academic_core.domain.engineering.mathlab import poly as _P
+        from academic_core.domain.circuits.mathlab import poly as _P
 
         return not (mx.variables(_P.to_expr(_P.as_poly(f))) & set(vars_))
     except Exception:  # noqa: BLE001
@@ -289,7 +289,7 @@ def _real_exacto(texto, que: str) -> mx.Expr:
     libres = mx.variables(e)
     if libres:
         try:
-            from academic_core.domain.engineering.mathlab import poly as _P
+            from academic_core.domain.circuits.mathlab import poly as _P
 
             normal = _P.to_expr(_P.as_poly(e))       # «x − x» es 0, no tiene x
             if not mx.variables(normal):
@@ -364,8 +364,8 @@ def _presentable(e: mx.Expr, trace: Trace, profunda: bool = False) -> mx.Expr:
     agrees with the raw one at seeded points: a presentation step may never change
     the value it presents.
     """
-    from academic_core.domain.engineering.mathlab import poly as P
-    from academic_core.domain.engineering.mathlab import trig as T
+    from academic_core.domain.circuits.mathlab import poly as P
+    from academic_core.domain.circuits.mathlab import trig as T
 
     candidatas = []
     try:
@@ -374,7 +374,7 @@ def _presentable(e: mx.Expr, trace: Trace, profunda: bool = False) -> mx.Expr:
         pass
     if profunda and len(mx.text(e)) <= 400:
         try:
-            from academic_core.domain.engineering.mathlab import multiple as MI
+            from academic_core.domain.circuits.mathlab import multiple as MI
 
             candidatas.append(MI._limpio(e))
         except Exception:  # noqa: BLE001
@@ -499,8 +499,8 @@ def _simplificar(peticion: C.Peticion) -> C.Resultado:
     trace = Trace()
     # the exact simplification the engine can prove: the difference of the
     # expression and its rational normal form is zero
-    from academic_core.domain.engineering.mathlab import poly as P
-    from academic_core.domain.engineering.mathlab import trig as T
+    from academic_core.domain.circuits.mathlab import poly as P
+    from academic_core.domain.circuits.mathlab import trig as T
 
     names = sorted(mx.variables(expr))
     var = names[0] if names else None
@@ -580,9 +580,9 @@ def _simplificacion_extra(original: mx.Expr, actual: mx.Expr, trace: Trace
     inversas, tan·cos = sen…) y se queda la más corta que sea igual a la
     original; las condiciones de dominio que pierde se dicen (auditoría
     2026-10-12: «x − x + 3», «ln(e²)», «(x² − 1)/(x − 1)» y «√(x²)» salían intactas)."""
-    from academic_core.domain.engineering.mathlab import multiple as MI
-    from academic_core.domain.engineering.mathlab import poly as P
-    from academic_core.domain.engineering.mathlab import trig as T
+    from academic_core.domain.circuits.mathlab import multiple as MI
+    from academic_core.domain.circuits.mathlab import poly as P
+    from academic_core.domain.circuits.mathlab import trig as T
 
     condiciones: list[str] = []
     candidatos: list[tuple[mx.Expr, list[str]]] = [(actual, [])]
@@ -667,7 +667,7 @@ def _simplificacion_extra(original: mx.Expr, actual: mx.Expr, trace: Trace
 def _dominio_perdido(original: mx.Expr, simple: mx.Expr) -> str | None:
     """Si la forma simple existe donde la original no (x/x = 1 en x = 0), se dice
     dónde vale la igualdad: el dominio de la original."""
-    from academic_core.domain.engineering.mathlab import inequaciones as IQ
+    from academic_core.domain.circuits.mathlab import inequaciones as IQ
 
     nombres = sorted(mx.variables(original))
     if len(nombres) != 1:
@@ -689,7 +689,7 @@ def _dominio_perdido(original: mx.Expr, simple: mx.Expr) -> str | None:
 
 def _expande(e: mx.Expr) -> mx.Expr:
     """The exact ring normal form: products of sums multiplied out, terms collected."""
-    from academic_core.domain.engineering.mathlab import poly as P
+    from academic_core.domain.circuits.mathlab import poly as P
 
     try:
         return _sin_unos(P.to_expr(P.as_poly(e)))
@@ -719,7 +719,7 @@ def _pliega_argumentos(e: mx.Expr) -> mx.Expr:
     The identities write their arguments as they come — sen(x + 3x), sen(x - 3x)
     — which is correct and is not what anyone writes: sen(4x) and -sen(2x).
     """
-    from academic_core.domain.engineering.mathlab import poly as P
+    from academic_core.domain.circuits.mathlab import poly as P
 
     if isinstance(e, mx.Call) and len(e.args) == 1:
         try:
@@ -756,7 +756,7 @@ def _transformar(peticion: C.Peticion) -> C.Resultado:
     sin(x)cos(3x) as a sum» could not be asked at all — which is what T-24 calls
     «integración con calculators.py» (found 2026-10-06).
     """
-    from academic_core.domain.engineering.mathlab import trig as T
+    from academic_core.domain.circuits.mathlab import trig as T
 
     entrada = peticion.entrada
     if isinstance(entrada, str):
@@ -810,7 +810,7 @@ def _transformar(peticion: C.Peticion) -> C.Resultado:
 def _racional(peticion: C.Peticion) -> C.Resultado:
     """ML-12: a rational function of several variables in lowest terms, with its
     gain, zeros and poles in ``var`` and the case discussion of the parameters."""
-    from academic_core.domain.engineering.mathlab import racional as R
+    from academic_core.domain.circuits.mathlab import racional as R
 
     entrada = peticion.entrada
     expr = _expresion_de(entrada, "expr", "expresion", "H")
@@ -842,7 +842,7 @@ def _modular(peticion: C.Peticion) -> C.Resultado:
     (a, e, n), ``congruencia`` (a, b, n), ``chino`` (restos, modulos), ``phi`` (n),
     ``orden`` (a, n), ``raiz_primitiva`` (n), ``cuerpo`` (n).
     """
-    from academic_core.domain.engineering.mathlab import enteros as Z
+    from academic_core.domain.circuits.mathlab import enteros as Z
 
     e = peticion.entrada
     if not isinstance(e, dict) or "calculo" not in e:
@@ -902,7 +902,7 @@ def _con_letras(datos) -> bool:
 
 def _det_simbolico(M: list[list[mx.Expr]]) -> mx.Expr:
     """Desarrollo por la primera fila con menores (n ≤ 5), simplificado al final."""
-    from academic_core.domain.engineering.mathlab import multiple as MI
+    from academic_core.domain.circuits.mathlab import multiple as MI
 
     n = len(M)
     if n == 1:
@@ -923,9 +923,9 @@ def _lineal_simbolico(peticion: C.Peticion, e: dict) -> C.Resultado:
     """Matrices con parámetros ([[a, 1], [1, a]]): determinante, inversa por adjunta y
     sistema por Cramer, exactos; la comprobación sustituye valores racionales al azar
     y compara con la eliminación exacta en ℚ (auditoría 2026-10-12)."""
-    from academic_core.domain.engineering.mathlab import lineal as L
-    from academic_core.domain.engineering.mathlab import multiple as MI
-    from academic_core.domain.engineering.mathlab import poly as P
+    from academic_core.domain.circuits.mathlab import lineal as L
+    from academic_core.domain.circuits.mathlab import multiple as MI
+    from academic_core.domain.circuits.mathlab import poly as P
 
     M = [[_expr(str(v)) for v in fila] for fila in e["matriz"]]
     n = len(M)
@@ -1051,9 +1051,9 @@ def _lineal(peticion: C.Peticion) -> C.Resultado:
     - Teoremas estructurales: rouche_capelli, cayley_hamilton, diagonalizacion, espectral,
       rango_nulidad, gershgorin
     """
-    from academic_core.domain.engineering.mathlab import lineal as L
-    from academic_core.domain.engineering.mathlab import matrices_avanzadas as MA
-    from academic_core.domain.engineering.mathlab import teoremas_lineales as TL
+    from academic_core.domain.circuits.mathlab import lineal as L
+    from academic_core.domain.circuits.mathlab import matrices_avanzadas as MA
+    from academic_core.domain.circuits.mathlab import teoremas_lineales as TL
 
     e = peticion.entrada
     if not isinstance(e, dict):
@@ -1361,7 +1361,7 @@ def _multivar(peticion: C.Peticion) -> C.Resultado:
     `vars`, `punto`, `direccion`, `fs`, `sust`+`t`, `ligadura`, `centro`,
     `recinto` según el cálculo.
     """
-    from academic_core.domain.engineering.mathlab import varias as MV
+    from academic_core.domain.circuits.mathlab import varias as MV
 
     e = peticion.entrada
     if not isinstance(e, dict) or "calculo" not in e:
@@ -1468,7 +1468,7 @@ def _multivar(peticion: C.Peticion) -> C.Resultado:
         rec = tuple(e.get("recinto", ["rectangulo", "-1", "1", "-1", "1"]))
         texto = MV.extremos_recinto(_expresion_de(e, "expr", "f"), vars, rec, trace).texto()
     elif calculo in ("continuidad", "diferenciable"):
-        from academic_core.domain.engineering.mathlab import diferencial as DF
+        from academic_core.domain.circuits.mathlab import diferencial as DF
 
         fn = DF.continuidad if calculo == "continuidad" else DF.diferenciable
         r = fn(_expresion_de(e, "expr", "f"), vars, _punto(), e.get("valor"), trace)
@@ -1502,8 +1502,8 @@ def _espacios(peticion: C.Peticion) -> C.Resultado:
     "gram_schmidt_producto"|"producto_escalar", ...}``; «suma_interseccion» admite
     ``"cuerpo": "C"``.
     """
-    from academic_core.domain.engineering.mathlab import espacios as EV
-    from academic_core.domain.engineering.mathlab import mvexpr as _mx
+    from academic_core.domain.circuits.mathlab import espacios as EV
+    from academic_core.domain.circuits.mathlab import mvexpr as _mx
 
     e = peticion.entrada
     if not isinstance(e, dict) or "calculo" not in e:
@@ -1641,7 +1641,7 @@ def _algebra(peticion: C.Peticion) -> C.Resultado:
     "matriz": [[...]], "b": [...]}``. Para «proyector» y «simetria», cada fila de
     ``matriz`` es un generador del subespacio W.
     """
-    from academic_core.domain.engineering.mathlab import algebra as AL
+    from academic_core.domain.circuits.mathlab import algebra as AL
     from academic_core.errors import UnsupportedError
 
     e = peticion.entrada
@@ -1763,7 +1763,7 @@ def _algebra(peticion: C.Peticion) -> C.Resultado:
 
 def _gamma_calc(peticion: C.Peticion) -> C.Resultado:
     """ML-2 (T10): Γ exacta en enteros y semienteros; numérica si no, polo si es."""
-    from academic_core.domain.engineering.mathlab import gamma as G
+    from academic_core.domain.circuits.mathlab import gamma as G
     from academic_core.errors import ValidationError
 
     e = peticion.entrada
@@ -1799,7 +1799,7 @@ def _distribucion(peticion: C.Peticion) -> C.Resultado:
     ``{"expr": "t*u(t)-t*u(t-1)", "var": "t", "calculo": "leer"|"derivada"|"integral"|
     "convolucion"|"tren", "desde", "hasta", "extremo", "f", "periodo", "area"}``.
     """
-    from academic_core.domain.engineering.mathlab import distribuciones as DS
+    from academic_core.domain.circuits.mathlab import distribuciones as DS
 
     e = peticion.entrada
     if not isinstance(e, dict) or "calculo" not in e:
@@ -1868,7 +1868,7 @@ def _fraccion(e: dict, clave: str, defecto: str | None = None) -> Fraction:
 
 def _sello_derivada_distribucion(D, dD, trace: Trace) -> V.Seal:
     """Second path: ∫ₐᵇ D′ = D(b) − D(a) between points off the breaks."""
-    from academic_core.domain.engineering.mathlab import distribuciones as DS
+    from academic_core.domain.circuits.mathlab import distribuciones as DS
 
     cortes = [t.hasta for t in D.tramos if t.hasta is not None]
     cortes += [i.posicion for i in D.impulsos]
@@ -1899,7 +1899,7 @@ def _dimensional(peticion: C.Peticion) -> C.Resultado:
     "incognita": "G"}`` — without ``incognita`` it checks homogeneity; with it, it
     finds the dimension that constant must have.
     """
-    from academic_core.domain.engineering.mathlab import dimensional as DM
+    from academic_core.domain.circuits.mathlab import dimensional as DM
 
     e = peticion.entrada
     if not isinstance(e, dict) or "ecuacion" not in e:
@@ -1933,7 +1933,7 @@ def _comprobar_gradiente(peticion: C.Peticion) -> C.Resultado:
     ``{"f": "x^2*y", "gradiente": {"x": "2*x*y", "y": "x^2"}, "tolerancia": 1e-6}``.
     Without ``gradiente`` the symbolic gradient is computed and then checked.
     """
-    from academic_core.domain.engineering.mathlab import gradientes as G
+    from academic_core.domain.circuits.mathlab import gradientes as G
 
     e = peticion.entrada
     f = _expresion_de(e, "f", "expr", "expresion")
@@ -1964,7 +1964,7 @@ def _markov(peticion: C.Peticion) -> C.Resultado:
     ``{"P": [["1/2", "1/2"], [...]], "inicial": 0, "pasos": 3, "simular": 50000}``;
     the seed is the request's ``semilla`` (§5.9).
     """
-    from academic_core.domain.engineering.mathlab import eventos as EV
+    from academic_core.domain.circuits.mathlab import eventos as EV
 
     e = peticion.entrada
     if not isinstance(e, dict) or "P" not in e:
@@ -1984,7 +1984,7 @@ def _markov(peticion: C.Peticion) -> C.Resultado:
 
 def _cola_mm1(peticion: C.Peticion) -> C.Resultado:
     """ML-12: M/M/1 — the formulas, and a seeded discrete-event simulation beside them."""
-    from academic_core.domain.engineering.mathlab import eventos as EV
+    from academic_core.domain.circuits.mathlab import eventos as EV
 
     e = peticion.entrada
     if not isinstance(e, dict) or "lambda" not in e or "mu" not in e:
@@ -2005,7 +2005,7 @@ def _grafo(peticion: C.Peticion) -> C.Resultado:
     ``{"calculo": "bfs"|"dfs"|"dijkstra"|"kruskal"|"topologico"|"componentes",
     "aristas": [["A", "B", 4], ...], "dirigido": false, "origen": "A"}``.
     """
-    from academic_core.domain.engineering.mathlab import grafos as GR
+    from academic_core.domain.circuits.mathlab import grafos as GR
 
     e = peticion.entrada
     if not isinstance(e, dict) or "calculo" not in e or "aristas" not in e:
@@ -2069,7 +2069,7 @@ def _grafo(peticion: C.Peticion) -> C.Resultado:
 
 def _huffman(peticion: C.Peticion) -> C.Resultado:
     """ML-12: Huffman code, its tree as drawable data, L, H and the checks."""
-    from academic_core.domain.engineering.mathlab import grafos as GR
+    from academic_core.domain.circuits.mathlab import grafos as GR
 
     e = peticion.entrada
     if not isinstance(e, dict) or "probabilidades" not in e:
@@ -2098,7 +2098,7 @@ def _convencion(peticion: C.Peticion) -> C.Resultado:
     Types: db, valor_efectivo, desviacion_tipica, resto_division, base_logaritmos,
     frecuencia, finanzas, chauvenet.
     """
-    from academic_core.domain.engineering.mathlab import convenciones as CV
+    from academic_core.domain.circuits.mathlab import convenciones as CV
 
     e = peticion.entrada
     if not isinstance(e, dict) or "tipo" not in e:
@@ -2193,7 +2193,7 @@ def _solo_en_ln(e: mx.Expr, nombre: str) -> bool:
 def _con_de_moivre(texto: str) -> tuple[mx.Expr, str]:
     """n! → √(2πn)·(n/e)ⁿ (De Moivre) cuando los factoriales solo multiplican o dividen:
     en un cociente o producto la equivalencia asintótica conserva el límite."""
-    from academic_core.domain.engineering.mathlab import series_numericas as SN
+    from academic_core.domain.circuits.mathlab import series_numericas as SN
 
     T = SN.leer(texto, "n")
     expr = T.expr
@@ -2214,7 +2214,7 @@ def _con_de_moivre(texto: str) -> tuple[mx.Expr, str]:
             st = mx.Call("exp", (_ln_stirling(a, False),))
             expr = _ln_exp_fuera(mx.substitute(expr, nombre, st))
             try:
-                from academic_core.domain.engineering.mathlab import multiple as MI
+                from academic_core.domain.circuits.mathlab import multiple as MI
                 expr = MI._limpio(expr)       # n·ln n − n·ln n se cancela antes del límite
             except Exception:  # noqa: BLE001
                 pass
@@ -2245,7 +2245,7 @@ def _ln_expande(e: mx.Expr) -> mx.Expr:
     q = mx.exact_value(e) if not mx.variables(e) else None
     if q is not None and q > 0 and isinstance(e, mx.Num):
         # ln(4) = 2·ln 2: logaritmos de primos, para que se cancelen exactos
-        from academic_core.domain.engineering.mathlab import enteros as EN
+        from academic_core.domain.circuits.mathlab import enteros as EN
 
         q = Fraction(q)
         if q == 1:
@@ -2263,8 +2263,8 @@ def _ln_expande(e: mx.Expr) -> mx.Expr:
 
 def _limite_por_logaritmo(expr, var, punto, lado, trace):
     """lím f = exp(lím ln f) con ln f desarrollado en suma (f > 0)."""
-    from academic_core.domain.engineering.mathlab import limite as LM
-    from academic_core.domain.engineering.mathlab import multiple as MI
+    from academic_core.domain.circuits.mathlab import limite as LM
+    from academic_core.domain.circuits.mathlab import multiple as MI
 
     L = MI._limpio(_ln_expande(expr))
     trace.regla("limite.logaritmo", f"ln f = {mx.text(L)}",
@@ -2286,7 +2286,7 @@ def _comprueba_factoriales(texto, var, r) -> tuple[bool, str]:
     """El término original con lgamma en n = 10³, 10⁴, 10⁵ frente al límite."""
     import math as _m
 
-    from academic_core.domain.engineering.mathlab import series_numericas as SN
+    from academic_core.domain.circuits.mathlab import series_numericas as SN
 
     T = SN.leer(texto, var)
     vals = []
@@ -2303,7 +2303,7 @@ def _comprueba_factoriales(texto, var, r) -> tuple[bool, str]:
             vals_i = _m.lgamma(av + 1)
             e = mx.substitute(e, f"L_{i}", mx.Num(Fraction(vals_i)))
         try:
-            from academic_core.domain.engineering.mathlab import multiple as MI
+            from academic_core.domain.circuits.mathlab import multiple as MI
 
             lnv = mx.valor_real(MI._limpio(_ln_expande(e)), {})
         except Exception:  # noqa: BLE001
@@ -2349,8 +2349,8 @@ def _solo_multiplicativo(e: mx.Expr, nombre: str) -> bool:
 def _limite_stirling(peticion: C.Peticion, texto: str, e: dict) -> C.Resultado | None:
     """ln(k!) sumado a otras cosas en n → ∞: la serie asintótica de ln k! con resto acotado.
     None si los factoriales solo multiplican (lo lleva De Moivre) o la forma no encaja."""
-    from academic_core.domain.engineering.mathlab import series_numericas as SN
-    from academic_core.domain.engineering.mathlab import stirling as ST
+    from academic_core.domain.circuits.mathlab import series_numericas as SN
+    from academic_core.domain.circuits.mathlab import stirling as ST
 
     if str(e["punto"]).replace(" ", "") not in ("oo", "+oo", "∞", "+∞", "inf"):
         return None
@@ -2424,8 +2424,8 @@ def _fraccion_delante(e: mx.Expr) -> mx.Expr:
 
 def _limite_presentable(r):
     """El valor exacto de un límite, simplificado para leerlo (exp(2·ln 3) → 9)."""
-    from academic_core.domain.engineering.mathlab import limite as LM
-    from academic_core.domain.engineering.mathlab import multiple as MI
+    from academic_core.domain.circuits.mathlab import limite as LM
+    from academic_core.domain.circuits.mathlab import multiple as MI
 
     if r.laterales:
         nuevos = []
@@ -2463,7 +2463,7 @@ def _sin_internas(texto: str, var: str, punto: str) -> str:
 def _limite_en_borde(expr, var, punto, lado, infinito, trace):
     """f no existe en ℝ a un lado del punto (√x en 0, ln x en −1): el límite se toma
     en el dominio, y si no queda ningún lado se dice que está fuera de él."""
-    from academic_core.domain.engineering.mathlab import limite as LM
+    from academic_core.domain.circuits.mathlab import limite as LM
 
     lados = [lado] if lado else ["+", "-"]
     hallados, fuera = [], []
@@ -2491,7 +2491,7 @@ def _limite_en_borde(expr, var, punto, lado, infinito, trace):
 def _calc_limite(peticion: C.Peticion) -> C.Resultado:
     """ML-2 (T3): ``{"expr": "sin(x)/x", "var": "x", "punto": "0", "lado": "+"|"-"|""}``;
     ``punto`` may be ``oo`` or ``-oo``."""
-    from academic_core.domain.engineering.mathlab import limite as LM
+    from academic_core.domain.circuits.mathlab import limite as LM
 
     e = peticion.entrada
     if not isinstance(e, dict) or "punto" not in e:
@@ -2569,16 +2569,16 @@ def _calc_limite(peticion: C.Peticion) -> C.Resultado:
     if moivre and _STIRLING_RESTO:
         # ln de un factorial: el resto de Stirling está en (0, 1/(12k)); el límite
         # tiene que ser el mismo con el resto máximo
-        from academic_core.domain.engineering.mathlab import limite as LM2
+        from academic_core.domain.circuits.mathlab import limite as LM2
 
-        T2 = __import__("academic_core.domain.engineering.mathlab.series_numericas",
+        T2 = __import__("academic_core.domain.circuits.mathlab.series_numericas",
                         fromlist=["x"]).leer(texto_expr, "n")
         cota = T2.expr
         for i, a_ in enumerate(T2.factoriales):
             cota = mx.substitute(cota, f"F_{i}", mx.Call("exp", (_ln_stirling(a_, True),)))
         cota = _ln_exp_fuera(cota)
         try:
-            from academic_core.domain.engineering.mathlab import multiple as MI
+            from academic_core.domain.circuits.mathlab import multiple as MI
             cota = MI._limpio(cota)
         except Exception:  # noqa: BLE001
             pass
@@ -2748,7 +2748,7 @@ def _grafica_estudio(f: mx.Expr, var: str, est, n_puntos: int = 240) -> C.Graph 
 
 def _estudio(peticion: C.Peticion) -> C.Resultado:
     """ML-2 (T7): the complete study of f — ``{"expr": "x*exp(-x)", "var": "x"}``."""
-    from academic_core.domain.engineering.mathlab import estudio as ES
+    from academic_core.domain.circuits.mathlab import estudio as ES
 
     e = peticion.entrada
     f = _expresion_de(e, "expr", "f")
@@ -2788,7 +2788,7 @@ def _sello_estudio(f, var, est) -> V.Seal:
 
 def _extremos_absolutos(peticion: C.Peticion) -> C.Resultado:
     """ML-2: Weierstrass on [a, b] — ``{"expr": ..., "a": "0", "b": "2"}``."""
-    from academic_core.domain.engineering.mathlab import estudio as ES
+    from academic_core.domain.circuits.mathlab import estudio as ES
 
     e = peticion.entrada
     if not isinstance(e, dict) or "a" not in e or "b" not in e:
@@ -2824,7 +2824,7 @@ def _extremos_absolutos(peticion: C.Peticion) -> C.Resultado:
 
 def _soluciones(peticion: C.Peticion) -> C.Resultado:
     """ML-2: how many solutions f = 0 has — Bolzano + strict monotony."""
-    from academic_core.domain.engineering.mathlab import estudio as ES
+    from academic_core.domain.circuits.mathlab import estudio as ES
 
     e = peticion.entrada
     f = _expresion_de(e, "expr", "f")
@@ -2851,7 +2851,7 @@ def _soluciones(peticion: C.Peticion) -> C.Resultado:
 
 def _calc_impropia(peticion: C.Peticion) -> C.Resultado:
     """ML-2 (T10): ``{"expr": "x^a/(1+x^2)", "a": "0", "b": "oo", "parametro": "a"}``."""
-    from academic_core.domain.engineering.mathlab import impropia as IM
+    from academic_core.domain.circuits.mathlab import impropia as IM
 
     e = peticion.entrada
     if not isinstance(e, dict) or "a" not in e or "b" not in e:
@@ -2918,10 +2918,10 @@ def _suma_finita(peticion: C.Peticion, e: dict) -> C.Resultado:
     grado de P (r ≠ 1) o uno más (r = 1), y sus coeficientes salen de un sistema
     lineal exacto. Σ = F(N + 1) − F(a). Se comprueba sumando de verdad para N
     pequeños (auditoría 2026-10-12: no había sumatorios simbólicos)."""
-    from academic_core.domain.engineering.mathlab import lineal as L
-    from academic_core.domain.engineering.mathlab import multiple as MI
-    from academic_core.domain.engineering.mathlab import raices as RZ
-    from academic_core.domain.engineering.mathlab import series_numericas as SN
+    from academic_core.domain.circuits.mathlab import lineal as L
+    from academic_core.domain.circuits.mathlab import multiple as MI
+    from academic_core.domain.circuits.mathlab import raices as RZ
+    from academic_core.domain.circuits.mathlab import series_numericas as SN
 
     k = str(e.get("var") or ("k" if "k" in str(e["termino"]) else "n"))
     termino = _expr(str(e["termino"]))
@@ -3019,8 +3019,8 @@ def _suma_finita(peticion: C.Peticion, e: dict) -> C.Resultado:
 
 
 def LM_limite_cociente(T) -> Fraction | None:
-    from academic_core.domain.engineering.mathlab import limite as LM
-    from academic_core.domain.engineering.mathlab import series_numericas as SN
+    from academic_core.domain.circuits.mathlab import limite as LM
+    from academic_core.domain.circuits.mathlab import series_numericas as SN
 
     lim = LM.limite(SN.cociente(T), T.var, "oo")
     v = mx.exact_value(lim.expr) if lim.expr is not None else None
@@ -3032,7 +3032,7 @@ def _factoriza_texto(e: mx.Expr, var: str) -> mx.Expr | None:
     n·(n + 1)·(2·n + 1)/6, n²·(n + 1)²/4."""
     from collections import Counter
 
-    from academic_core.domain.engineering.mathlab import raices as RZ
+    from academic_core.domain.circuits.mathlab import raices as RZ
 
     c = RZ._polinomio_de(e, var)
     if c is None:
@@ -3087,7 +3087,7 @@ def _candidatas(c: list[Fraction]) -> list[Fraction]:
 def _serie(peticion: C.Peticion) -> C.Resultado:
     """ML-2 (T11): ``{"calculo": "convergencia"|"potencias"|"suma"|"suma_potencias", "termino": "1/n^2",
     "var": "n", "n0": 1, "x": "x"}``; factorials as ``n!`` or ``factorial(2*n)``."""
-    from academic_core.domain.engineering.mathlab import series_numericas as SN
+    from academic_core.domain.circuits.mathlab import series_numericas as SN
 
     e = peticion.entrada
     if not isinstance(e, dict) or "termino" not in e:
@@ -3202,7 +3202,7 @@ def _grafica_taylor(f: mx.Expr, P: mx.Expr, var: str, a, x0=None, n_puntos: int 
 def _taylor(peticion: C.Peticion) -> C.Resultado:
     """ML-2 (T6): ``{"expr": "exp(x)", "centro": "0", "orden": 3, "x0": "1/2"}`` or
     ``{"expr", "centro", "x0", "tolerancia": 1e-6}`` for the least order."""
-    from academic_core.domain.engineering.mathlab import taylor_lagrange as TL
+    from academic_core.domain.circuits.mathlab import taylor_lagrange as TL
 
     e = peticion.entrada
     if not isinstance(e, dict):
@@ -3253,10 +3253,10 @@ def _taylor(peticion: C.Peticion) -> C.Resultado:
 def _taylor_polinomio(f, var, a, n, trace):
     """Pₙ y el resto de Lagrange en forma simbólica (sin punto donde acotarlo);
     segundo camino: lím (f − Pₙ)/(x − a)ⁿ = 0, exacto."""
-    from academic_core.domain.engineering.mathlab import limite as LM
-    from academic_core.domain.engineering.mathlab import taylor_lagrange as TL
+    from academic_core.domain.circuits.mathlab import limite as LM
+    from academic_core.domain.circuits.mathlab import taylor_lagrange as TL
 
-    from academic_core.domain.engineering.mathlab import multiple as MI
+    from academic_core.domain.circuits.mathlab import multiple as MI
 
     crudo = TL.polinomio(f, var, a, n)
     P = MI._limpio(crudo)
@@ -3289,7 +3289,7 @@ def _taylor_polinomio(f, var, a, n, trace):
 def _tfc(peticion: C.Peticion) -> C.Resultado:
     """ML-2: F(x) = ∫_{u(x)}^{v(x)} f(t) dt — ``{"f": "exp(-t^2)", "t": "t", "desde": "0",
     "hasta": "x^2", "x": "x"}``."""
-    from academic_core.domain.engineering.mathlab import calculo_extra as CX
+    from academic_core.domain.circuits.mathlab import calculo_extra as CX
 
     e = peticion.entrada
     f = _expresion_de(e, "f", "expr")
@@ -3314,7 +3314,7 @@ def _tfc(peticion: C.Peticion) -> C.Resultado:
 
 def _inversa(peticion: C.Peticion) -> C.Resultado:
     """ML-2: (f⁻¹)′(y₀) — ``{"expr": "x^3+x", "y0": "2"}``."""
-    from academic_core.domain.engineering.mathlab import calculo_extra as CX
+    from academic_core.domain.circuits.mathlab import calculo_extra as CX
 
     e = peticion.entrada
     f = _expresion_de(e, "expr", "f")
@@ -3335,7 +3335,7 @@ def _inversa(peticion: C.Peticion) -> C.Resultado:
 def _a_trozos(peticion: C.Peticion) -> C.Resultado:
     """ML-2: ``{"izquierda": "a*x+b", "derecha": "x^2", "punto": "1",
     "parametros": ["a", "b"], "derivable": true}`` (izquierda para x < punto)."""
-    from academic_core.domain.engineering.mathlab import calculo_extra as CX
+    from academic_core.domain.circuits.mathlab import calculo_extra as CX
 
     e = _diccionario(peticion.entrada, "a_trozos")
     var = str(e.get("var") or "x")
@@ -3387,7 +3387,7 @@ def _diferenciabilidad(peticion: C.Peticion) -> C.Resultado:
       continuidad, parciales por definición, direccionales, diferenciabilidad y C¹.
     - ``global``: discontinuidades y puntos de no derivabilidad de f(x) en ℝ.
     """
-    from academic_core.domain.engineering.mathlab import diferenciabilidad as DF
+    from academic_core.domain.circuits.mathlab import diferenciabilidad as DF
 
     e = _diccionario(peticion.entrada, "diferenciabilidad")
     calculo = str(e.get("calculo") or "punto")
@@ -3500,8 +3500,8 @@ def _teorema(peticion: C.Peticion) -> C.Resultado:
     - Teoremas fundamentales multivariables (Task 3):
       schwarz, hessiana, implicita, inversa/inversa_funcional, cauchy, weierstrass, valor_medio_rn
     """
-    from academic_core.domain.engineering.mathlab import calculo_extra as CX
-    from academic_core.domain.engineering.mathlab import teoremas_calculo as TC
+    from academic_core.domain.circuits.mathlab import calculo_extra as CX
+    from academic_core.domain.circuits.mathlab import teoremas_calculo as TC
 
     e = peticion.entrada
     if not isinstance(e, dict):
@@ -3671,7 +3671,7 @@ def _teorema(peticion: C.Peticion) -> C.Resultado:
 
 
 def _riemann(peticion: C.Peticion) -> C.Resultado:
-    from academic_core.domain.engineering.mathlab import calculo_extra as CX
+    from academic_core.domain.circuits.mathlab import calculo_extra as CX
 
     e = peticion.entrada
     f = _expresion_de(e, "expr", "f")
@@ -3708,7 +3708,7 @@ def _riemann(peticion: C.Peticion) -> C.Resultado:
 def _metodo_numerico(peticion: C.Peticion) -> C.Resultado:
     """ML-2 (T12): ``{"metodo": "biseccion"|"newton"|"punto_fijo"|"trapecios"|"simpson"|
     "interpolacion", ...}``."""
-    from academic_core.domain.engineering.mathlab import calculo_extra as CX
+    from academic_core.domain.circuits.mathlab import calculo_extra as CX
 
     e = _diccionario(peticion.entrada, "metodo_numerico")
     metodo = str(e.get("metodo"))
@@ -3777,9 +3777,9 @@ def _metodo_numerico(peticion: C.Peticion) -> C.Resultado:
 
 
 def _primitiva_por_metodo(f: mx.Expr, var: str, metodo: str, trace: Trace) -> mx.Expr:
-    from academic_core.domain.engineering.mathlab import poly as P
-    from academic_core.domain.engineering.mathlab import primitivas as PR
-    from academic_core.domain.engineering.mathlab import raices as RZ
+    from academic_core.domain.circuits.mathlab import poly as P
+    from academic_core.domain.circuits.mathlab import primitivas as PR
+    from academic_core.domain.circuits.mathlab import raices as RZ
 
     if metodo == "fracciones_simples":
         razon = P.as_ratio(f, var)
@@ -3796,7 +3796,7 @@ def _primitiva_por_metodo(f: mx.Expr, var: str, metodo: str, trace: Trace) -> mx
         # lo hay, la sustitución trigonométrica de las raíces de cuadráticas
         import time
 
-        from academic_core.domain.engineering.mathlab import integracion as IN
+        from academic_core.domain.circuits.mathlab import integracion as IN
 
         trace.metodo("primitiva.cambio", "cambio de variable u = g(x)",
                      why="si f = H(g(x))·g′(x), en u queda ∫H(u) du, de tabla")
@@ -3811,7 +3811,7 @@ def _primitiva_por_metodo(f: mx.Expr, var: str, metodo: str, trace: Trace) -> mx
     if metodo == "partes":
         import time
 
-        from academic_core.domain.engineering.mathlab import integracion as IN
+        from academic_core.domain.circuits.mathlab import integracion as IN
 
         trace.metodo("primitiva.partes", "integración por partes ∫u dv = uv − ∫v du",
                      why="producto de un factor que se simplifica al derivar (polinomio, "
@@ -3824,7 +3824,7 @@ def _primitiva_por_metodo(f: mx.Expr, var: str, metodo: str, trace: Trace) -> mx
     if metodo == "auto":
         # sin método pedido: fracciones simples si es racional; si no, el motor
         # completo (tabla, cambio, trigonométricas, partes, especiales)
-        from academic_core.domain.engineering.mathlab import integracion as IN
+        from academic_core.domain.circuits.mathlab import integracion as IN
 
         try:
             return _primitiva_por_metodo(f, var, "fracciones_simples", trace)
@@ -3840,7 +3840,7 @@ def _primitiva_por_metodo(f: mx.Expr, var: str, metodo: str, trace: Trace) -> mx
 
 def _primitiva_metodo_op(peticion: C.Peticion) -> C.Resultado:
     """ML-2 (T8): ``{"expr": "(x+3)/(x^2-3*x+2)", "metodo": "fracciones_simples"|"sustitucion"}``."""
-    from academic_core.domain.engineering.mathlab import primitivas as PR
+    from academic_core.domain.circuits.mathlab import primitivas as PR
 
     e = peticion.entrada
     f = _expresion_de(e, "expr", "f")
@@ -3885,7 +3885,7 @@ def _grafica_area_entre(f: mx.Expr, g: mx.Expr, var: str, a, b, n_puntos: int = 
 def _aplicacion_integral(peticion: C.Peticion) -> C.Resultado:
     """ML-2 (T9): ``{"tipo": "area"|"volumen"|"longitud", "f": ..., "g": ..., "a", "b",
     "eje": "x"|"y"}``."""
-    from academic_core.domain.engineering.mathlab import calculo_extra as CX
+    from academic_core.domain.circuits.mathlab import calculo_extra as CX
 
     e = _diccionario(peticion.entrada, "aplicacion_integral")
     tipo = str(e.get("tipo", "area"))
@@ -3936,7 +3936,7 @@ def _comprobacion_independiente(expresion: mx.Expr, var: str,
     derived, only at whether it satisfies the equation it claims to. Every family
     is tried, so one bad root cannot hide behind the good ones.
     """
-    from academic_core.domain.engineering.mathlab import ecuaciones as E
+    from academic_core.domain.circuits.mathlab import ecuaciones as E
 
     if not familias:
         return V.Seal(V.NUMERIC_ONLY, "sin familias que comprobar",
@@ -3953,7 +3953,7 @@ def _comprobacion_independiente(expresion: mx.Expr, var: str,
 
 
 def _resolver(peticion: C.Peticion) -> C.Resultado:
-    from academic_core.domain.engineering.mathlab import ecuaciones as E
+    from academic_core.domain.circuits.mathlab import ecuaciones as E
 
     entrada = peticion.entrada
     if isinstance(entrada, dict):
@@ -4024,8 +4024,8 @@ def _despeja(f: mx.Expr, var: str, trace: Trace):
     x = ±√(1 − y²)): lineal, cuadrática o con la incógnita una sola vez bajo
     exp/ln/√/potencia. Cada solución se sustituye y se simplifica a 0
     (auditoría 2026-10-12: «más de una incógnita; fija su valor»)."""
-    from academic_core.domain.engineering.mathlab import multiple as MI
-    from academic_core.domain.engineering.mathlab import poly as P
+    from academic_core.domain.circuits.mathlab import multiple as MI
+    from academic_core.domain.circuits.mathlab import poly as P
 
     if var not in mx.variables(f):
         return None
@@ -4173,7 +4173,7 @@ def _despeja(f: mx.Expr, var: str, trace: Trace):
                 return None
         if isinstance(der, tuple) and der[0] == "ramas":
             # g(x) = rama: g tiene que ser ya la incógnita o lineal en ella
-            from academic_core.domain.engineering.mathlab import cuasipolinomios as Q
+            from academic_core.domain.circuits.mathlab import cuasipolinomios as Q
 
             lin = Q._lineal(izq, var)
             if lin is None or mx.variables(lin[0]) - set(otras):
@@ -4224,7 +4224,7 @@ def _resolver_general(peticion, expresion, var, trace) -> C.Resultado:
     """Ecuaciones no trigonométricas: polinómicas, racionales, |·|, radicales,
     exponenciales, logarítmicas, Lambert y el resto por barrido con forma exacta
     reconocida; cada solución sustituida en la ecuación."""
-    from academic_core.domain.engineering.mathlab import ecuacion_general as EG
+    from academic_core.domain.circuits.mathlab import ecuacion_general as EG
 
     if mx.variables(expresion) - {var}:
         despejada = _despeja(expresion, var, trace)
@@ -4234,7 +4234,7 @@ def _resolver_general(peticion, expresion, var, trace) -> C.Resultado:
     if var in mx.variables(expresion) and EG._es_cero_exacto(expresion):
         # x = x, x/x = 1…: el barrido numérico hallaba miles de «raíces» y reventaba
         # tras ~30 s (auditoría 2026-10-12); es una identidad en su dominio
-        from academic_core.domain.engineering.mathlab import inequaciones as IQ
+        from academic_core.domain.circuits.mathlab import inequaciones as IQ
 
         try:
             dominio = IQ.dominio(expresion, var).texto()
@@ -4260,7 +4260,7 @@ def _resolver_general(peticion, expresion, var, trace) -> C.Resultado:
 
 
 def _resolver_inequidad(peticion: C.Peticion) -> C.Resultado:
-    from academic_core.domain.engineering.mathlab import inequaciones as I
+    from academic_core.domain.circuits.mathlab import inequaciones as I
 
     entrada = peticion.entrada
     if isinstance(entrada, dict):
@@ -4311,8 +4311,8 @@ def _resolver_inequidad(peticion: C.Peticion) -> C.Resultado:
 
 def _inecuacion_no_periodica(peticion, texto_ineq: str, var: str, trace: Trace) -> C.Resultado:
     """ML-2 (T1): polynomial, rational, |·|, exp/ln inequalities by an exact sign chart."""
-    from academic_core.domain.engineering.mathlab import estudio as ES
-    from academic_core.domain.engineering.mathlab import inequaciones as I
+    from academic_core.domain.circuits.mathlab import estudio as ES
+    from academic_core.domain.circuits.mathlab import inequaciones as I
 
     operador, izquierda, derecha = I._separa(texto_ineq)
     g = mx.Sub(mx.parse(izquierda), mx.parse(derecha))
@@ -4336,7 +4336,7 @@ def _inecuacion_no_periodica(peticion, texto_ineq: str, var: str, trace: Trace) 
 
 def _sello_numerico_de_conjunto(texto_ineq: str, var: str, solucion) -> V.Seal:
     """Seeded points away from the ends: the set and the inequality must agree."""
-    from academic_core.domain.engineering.mathlab import inequaciones as I
+    from academic_core.domain.circuits.mathlab import inequaciones as I
 
     operador, izquierda, derecha = I._separa(texto_ineq)
     g = mx.Sub(mx.parse(izquierda), mx.parse(derecha))
@@ -4364,7 +4364,7 @@ def _sello_de_conjunto(texto_ineq: str, var: str, solucion) -> V.Seal:
     """
     from fractions import Fraction
 
-    from academic_core.domain.engineering.mathlab import inequaciones as I
+    from academic_core.domain.circuits.mathlab import inequaciones as I
 
     operador, izquierda, derecha = I._separa(texto_ineq)
     expresion = mx.Sub(mx.parse(izquierda), mx.parse(derecha))
@@ -4401,7 +4401,7 @@ def _cumple(operador: str, valor: float) -> bool:
 
 
 def _ramas(peticion: C.Peticion) -> C.Resultado:
-    from academic_core.domain.engineering.mathlab import ramas as R
+    from academic_core.domain.circuits.mathlab import ramas as R
 
     # The input is the composition itself, «asin(sin)», not the name of an
     # inverse: the question is which composition has branches, and writing it out
@@ -4485,7 +4485,7 @@ def _aproximar(peticion: C.Peticion) -> C.Resultado:
 
 
 def _caracteristicas(peticion: C.Peticion) -> C.Resultado:
-    from academic_core.domain.engineering.mathlab import graficas as Gr
+    from academic_core.domain.circuits.mathlab import graficas as Gr
 
     entrada = peticion.entrada
     if isinstance(entrada, dict):
@@ -4529,7 +4529,7 @@ def _caracteristicas(peticion: C.Peticion) -> C.Resultado:
 
 
 def _complejo(peticion: C.Peticion) -> C.Resultado:
-    from academic_core.domain.engineering.mathlab import complejos as K
+    from academic_core.domain.circuits.mathlab import complejos as K
 
     entrada = peticion.entrada
     if isinstance(entrada, dict) and (entrada.get("calculo") == "lugar_geometrico" or entrada.get("ecuacion") or "=" in str(entrada.get("expr", "")) or "=" in str(entrada.get("z", ""))):
@@ -4617,7 +4617,7 @@ def _complejo(peticion: C.Peticion) -> C.Resultado:
 
 
 def _fasor(peticion: C.Peticion) -> C.Resultado:
-    from academic_core.domain.engineering.mathlab import fasores as FA
+    from academic_core.domain.circuits.mathlab import fasores as FA
 
     entrada = peticion.entrada
     if isinstance(entrada, dict):
@@ -4810,7 +4810,7 @@ def _evaluacion_exacta(expr: mx.Expr) -> mx.Expr | None:
     is accepted only if it agrees numerically with the original: simplifying may
     never change the value.
     """
-    from academic_core.domain.engineering.mathlab import trig as T
+    from academic_core.domain.circuits.mathlab import trig as T
 
     try:
         simple = T.simplify(expr)
@@ -5084,7 +5084,7 @@ def _es_infinito(x: str) -> bool:
 def _trocea_escalones(f: mx.Expr, var: str, bounds):
     """⌊u⌋, ⌈u⌉, sgn(u) con u lineal y extremos racionales: los saltos (u entero, o
     u = 0 para sgn) parten [a, b] en trozos donde cada uno es constante."""
-    from academic_core.domain.engineering.mathlab import cuasipolinomios as Q
+    from academic_core.domain.circuits.mathlab import cuasipolinomios as Q
 
     a, b = (mx.exact_value(x) if x is not None else None for x in bounds)
     if not isinstance(a, Fraction) or not isinstance(b, Fraction) or a >= b:
@@ -5161,7 +5161,7 @@ def _integral_por_trozos(peticion, f, var, bounds, trozos, trace) -> C.Resultado
         trace.regla("integral.trozo", f"∫ de {lo} a {hi} de {mx.text(g)} = {mx.text(expr)}")
         total = mx.Add(total, expr)
         sellos.append(sub.sello.verdict)
-    from academic_core.domain.engineering.mathlab import multiple as MI
+    from academic_core.domain.circuits.mathlab import multiple as MI
 
     total = MI._limpio(total)
     sello = V.Seal(V.VERIFIED if all(s_ == V.VERIFIED for s_ in sellos) else V.NUMERIC_ONLY,
@@ -5211,7 +5211,7 @@ def _integrar(peticion: C.Peticion) -> C.Resultado:
         if exacto is None:
             # el motor E0.1 no tiene regla: partes, cambio de variable, sustitución
             # trigonométrica y funciones especiales, cada uno comprobado derivando
-            from academic_core.domain.engineering.mathlab import integracion as IN
+            from academic_core.domain.circuits.mathlab import integracion as IN
 
             try:
                 exacto = IN.primitiva(integrando, var, trace)
@@ -5258,8 +5258,8 @@ def _integral_parametrica(peticion: C.Peticion, integral: mx.Integral,
     camino de siempre."""
     import math as _m
 
-    from academic_core.domain.engineering.mathlab import integracion as IN
-    from academic_core.domain.engineering.mathlab import limite as LM
+    from academic_core.domain.circuits.mathlab import integracion as IN
+    from academic_core.domain.circuits.mathlab import limite as LM
 
     f, var = integral.integrand, integral.var
     a, b = integral.lower, integral.upper
@@ -5333,8 +5333,8 @@ def _primitiva_racional(integrando: mx.Expr, var: str, trace: Trace):
     """Último recurso de ∫ para funciones racionales: el camino de fracciones
     simples de ``primitivas`` (Cardano, factores mixtos, suma sobre raíces), que
     el motor E0.1 no conoce. Solo se acepta si su derivada es el integrando."""
-    from academic_core.domain.engineering.mathlab import poly as P
-    from academic_core.domain.engineering.mathlab import primitivas as PR
+    from academic_core.domain.circuits.mathlab import poly as P
+    from academic_core.domain.circuits.mathlab import primitivas as PR
 
     if mx.variables(integrando) != {var} or P.as_ratio(integrando, var) is None:
         return None
@@ -5388,7 +5388,7 @@ def _primitiva(integrando: mx.Expr, var: str, trace: Trace,
     primitiva = mx.from_symbolic(resultado)
     sello = V.verify_by_derivative(primitiva, integrando, var, D.differentiate)
     if sello.verdict != V.VERIFIED:
-        from academic_core.domain.engineering.mathlab import primitivas as PR
+        from academic_core.domain.circuits.mathlab import primitivas as PR
         ok, detalle = PR.comprueba(primitiva, integrando, var)
         if ok:
             sello = V.Seal(V.VERIFIED, "derivando la primitiva", detalle)
@@ -5431,7 +5431,7 @@ def _integral_definida(integrando: mx.Expr, var: str, bounds, trace: Trace,
     # camino general primero: primitiva (E0.1 ampliado: partes, cambio, especiales,
     # |u| a trozos) + Barrow simbólico, contrastado con cuadratura independiente
     try:
-        from academic_core.domain.engineering.mathlab import multiple as _MI
+        from academic_core.domain.circuits.mathlab import multiple as _MI
 
         res = _MI.iterada(integrando, [[var, low, high]], trace)
         if res.exacto is not None and res.coincide:
@@ -5540,8 +5540,8 @@ def _diferencia_exacta(primitiva: mx.Expr, var: str, a: mx.Expr, b: mx.Expr,
     Accepted only when nothing transcendental is left except ``pi`` and radicals,
     and when it agrees with the decimal value to 1e-12.
     """
-    from academic_core.domain.engineering.mathlab import poly as P
-    from academic_core.domain.engineering.mathlab import trig as T
+    from academic_core.domain.circuits.mathlab import poly as P
+    from academic_core.domain.circuits.mathlab import trig as T
 
     try:
         diferencia = mx.Sub(mx.substitute(primitiva, var, b),
@@ -5567,9 +5567,9 @@ def pliega_constante(e: mx.Expr) -> mx.Expr:
     """
     import math as _m
 
-    from academic_core.domain.engineering.mathlab import ecuaciones as E
-    from academic_core.domain.engineering.mathlab import poly as P
-    from academic_core.domain.engineering.mathlab import trig as T
+    from academic_core.domain.circuits.mathlab import ecuaciones as E
+    from academic_core.domain.circuits.mathlab import poly as P
+    from academic_core.domain.circuits.mathlab import trig as T
 
     def normal(x: mx.Expr) -> mx.Expr:
         try:
@@ -5779,8 +5779,8 @@ def _impropia(integrando: mx.Expr, var: str, a: float, b: float, singulares,
     quadrature. ``None`` when nothing can be established (no primitive, a limit
     that neither converges nor diverges): the caller then refuses as before.
     """
-    from academic_core.domain.engineering.symbolic import integrate as I_
-    from academic_core.domain.engineering.symbolic import steps as St
+    from academic_core.domain.circuits.symbolic import integrate as I_
+    from academic_core.domain.circuits.symbolic import steps as St
 
     try:
         _c, resultado, _i = I_.antiderivative(mx.to_symbolic(integrando), var, St.StepLog())
@@ -6139,7 +6139,7 @@ def _multiple(peticion: C.Peticion) -> C.Resultado:
     "sistema": "polares"|"cilindricas"|"esfericas", y para cambio_orden
     "x", "a", "b", "y", "g1", "g2"}``.
     """
-    from academic_core.domain.engineering.mathlab import multiple as MI
+    from academic_core.domain.circuits.mathlab import multiple as MI
 
     e = peticion.entrada
     if not isinstance(e, dict) or "calculo" not in e:
@@ -6217,7 +6217,7 @@ def _quintica(peticion: C.Peticion) -> C.Resultado:
 
     ``"x^5-5*x+12"`` o ``{"expr": ..., "var": "x"}``.
     """
-    from academic_core.domain.engineering.mathlab import quintica as QU
+    from academic_core.domain.circuits.mathlab import quintica as QU
 
     e = peticion.entrada
     texto_e = e if isinstance(e, str) else (e.get("expr") if isinstance(e, dict) else None)
@@ -6268,7 +6268,7 @@ def _rn(peticion: C.Peticion) -> C.Resultado:
     "sucesion", "u", "v", "matriz", "conjunto": ["x^2+y^2<1", ...], "punto",
     "vars", "componentes", "n"}``.
     """
-    from academic_core.domain.engineering.mathlab import rn as RN
+    from academic_core.domain.circuits.mathlab import rn as RN
 
     e = peticion.entrada
     if not isinstance(e, dict) or "calculo" not in e:
@@ -6323,7 +6323,7 @@ def _vectorial_calc(peticion: C.Peticion) -> C.Resultado:
     "f", "curva", "superficie", "region", "sistema", "borde", "superficies",
     "matriz", "b", "c"}``.
     """
-    from academic_core.domain.engineering.mathlab import vectorial as VE
+    from academic_core.domain.circuits.mathlab import vectorial as VE
 
     e = peticion.entrada
     if not isinstance(e, dict) or "calculo" not in e:
@@ -6402,7 +6402,7 @@ def _vectorial_calc(peticion: C.Peticion) -> C.Resultado:
         sello = V.Seal(V.VERIFIED, "signatura de autovalores exactos o numéricos", texto)
         return _finalizar(peticion, trace, texto, aproximado=None, sello=sello)
     elif calculo in ("tangente_curva", "plano_tangente"):
-        from academic_core.domain.engineering.mathlab import diferencial as DF
+        from academic_core.domain.circuits.mathlab import diferencial as DF
 
         if calculo == "tangente_curva":
             curva = dato("curva")
@@ -6495,7 +6495,7 @@ def _operadores_calc(peticion: C.Peticion) -> C.Resultado:
     "cambio_base"|"electrostatica"|"intrinseca"|"controles", "sistema", "V", "campo",
     "de", "a", "punto", "caja", "r", "t", "t0"}``.
     """
-    from academic_core.domain.engineering.mathlab import operadores as OP
+    from academic_core.domain.circuits.mathlab import operadores as OP
 
     e = peticion.entrada
     if not isinstance(e, dict) or "calculo" not in e:
@@ -6556,7 +6556,7 @@ def _numericos_calc(peticion: C.Peticion) -> C.Resultado:
     "jacobi"|"gauss_seidel"|"newton_dd"|"spline"|"ajuste_polinomico"|"ajuste_linealizado"|
     "gauss_newton"|"minimax"|"edo", ...}``.
     """
-    from academic_core.domain.engineering.mathlab import numericos as NU
+    from academic_core.domain.circuits.mathlab import numericos as NU
 
     e = peticion.entrada
     if not isinstance(e, dict) or "calculo" not in e:
@@ -6706,7 +6706,7 @@ def _ml8_grafica(series, xl, yl, desc) -> C.Graph | None:
 
 
 def _ml8_valor_inversa(inv, x: float) -> float:
-    from academic_core.domain.engineering.mathlab import cuasipolinomios as Q
+    from academic_core.domain.circuits.mathlab import cuasipolinomios as Q
 
     total = 0.0
     for a, cuasi, _ in inv.piezas:
@@ -6723,7 +6723,7 @@ def _ml8_horizonte(inv) -> float:
 
 
 def _limpio_cociente(a: mx.Expr, t: str, k: int) -> mx.Expr:
-    from academic_core.domain.engineering.mathlab import multiple as MI
+    from academic_core.domain.circuits.mathlab import multiple as MI
 
     return MI._limpio(mx.Div(a, mx.Pow(mx.Sym(t), mx.Num(Fraction(k))))) if k else MI._limpio(a)
 
@@ -6732,7 +6732,7 @@ def _edo_calc(peticion: C.Peticion) -> C.Resultado:
     """ML-8: EDO. ``{"calculo": "general"|"pvi"|"primer_orden"|"sistema"|"oscilador"|
     "impulsional"|"convolucion"|"volterra"|"integro"|"picard"|"wronskiano"|"reduccion"|
     "euler_cauchy", "ecuacion": "y'' + 3y' + 2y = u(t-1)", ...}``."""
-    from academic_core.domain.engineering.mathlab import edo as ED
+    from academic_core.domain.circuits.mathlab import edo as ED
 
     e = peticion.entrada
     if isinstance(e, str):
@@ -6808,7 +6808,7 @@ def _edo_calc(peticion: C.Peticion) -> C.Resultado:
         texto = r.texto()
         if r.n == 2:
             import math as _m
-            from academic_core.domain.engineering.mathlab import cuasipolinomios as Q
+            from academic_core.domain.circuits.mathlab import cuasipolinomios as Q
 
             Phi = [[Q.a_expr(c, t) for c in fila] for fila in r.exponencial]
             series = []
@@ -6866,7 +6866,7 @@ def _edo_calc(peticion: C.Peticion) -> C.Resultado:
 def _laplace_calc(peticion: C.Peticion) -> C.Resultado:
     """ML-8: ``{"calculo": "directa", "f": "t*u(t-1)"}`` o ``{"calculo": "inversa",
     "F": "e^(-2s)/(s(s+1))"}``."""
-    from academic_core.domain.engineering.mathlab import laplace as LP
+    from academic_core.domain.circuits.mathlab import laplace as LP
 
     e = peticion.entrada
     if isinstance(e, str):
@@ -6914,7 +6914,7 @@ def _laplace_calc(peticion: C.Peticion) -> C.Resultado:
 def _fourier_calc(peticion: C.Peticion) -> C.Resultado:
     """ML-8: ``{"calculo": "serie", "tramos": [["t", "-pi", "pi"]]}``, ``"evaluar"`` (con
     "t0") o ``{"calculo": "transformada", "x": "e^(-2|t|)"}`` (frecuencia ordinaria f)."""
-    from academic_core.domain.engineering.mathlab import fourier as FO
+    from academic_core.domain.circuits.mathlab import fourier as FO
 
     e = _diccionario(peticion.entrada, "fourier")
     calculo = str(e.get("calculo", "serie"))
@@ -6981,7 +6981,7 @@ def _z_calc(peticion: C.Peticion) -> C.Resultado:
     """ML-8: ``{"calculo": "directa", "x": "n*(1/2)^n"}``, ``"inversa"`` con "X" o
     ``{"calculo": "diferencias", "ecuacion": "y[n]-y[n-1]=x[n]", "x": "u[n]",
     "iniciales": {"-1": "2"}}``."""
-    from academic_core.domain.engineering.mathlab import transformada_z as TZ
+    from academic_core.domain.circuits.mathlab import transformada_z as TZ
 
     e = peticion.entrada
     if isinstance(e, str):
@@ -7016,7 +7016,7 @@ def _z_calc(peticion: C.Peticion) -> C.Resultado:
     if calculo == "directa":
         rz = TZ.transformada(str(dato("x", "expr")), n, trace)
         texto, expr_z = rz.texto(), rz.X
-        xe = __import__("academic_core.domain.engineering.mathlab.laplace",
+        xe = __import__("academic_core.domain.circuits.mathlab.laplace",
                         fromlist=["x"])._expande(mx.parse(TZ.prepara(str(dato("x", "expr")))))
         grafica = _ml8_grafica([secuencia("x[n]", lambda k: TZ._valor_x(xe, n, k))], n, "x",
                                "la secuencia (n = 0…20)")
@@ -7041,7 +7041,7 @@ def _z_calc(peticion: C.Peticion) -> C.Resultado:
 def _contorno_calc(peticion: C.Peticion) -> C.Resultado:
     """ML-8: ``{"calculo": "contorno", "ecuacion": "y''=y/L^2", "a": 0, "b": "w",
     "ca": ["y", "V0"], "cb": ["y", 0]}``, ``"poisson"`` (tramos) o ``"calor"``."""
-    from academic_core.domain.engineering.mathlab import contorno as CO
+    from academic_core.domain.circuits.mathlab import contorno as CO
 
     e = _diccionario(peticion.entrada, "contorno")
     calculo = str(e.get("calculo", "contorno"))
@@ -7104,7 +7104,7 @@ def _contorno_calc(peticion: C.Peticion) -> C.Resultado:
 
 
 def _compleja_calc(peticion: C.Peticion) -> C.Resultado:
-    from academic_core.domain.engineering.mathlab import compleja as CP
+    from academic_core.domain.circuits.mathlab import compleja as CP
 
     e = _diccionario(peticion.entrada, "compleja") if isinstance(peticion.entrada, dict) \
         else {"expr": peticion.entrada}
@@ -7132,7 +7132,7 @@ def _compleja_calc(peticion: C.Peticion) -> C.Resultado:
 
 
 def _edp_calc(peticion: C.Peticion) -> C.Resultado:
-    from academic_core.domain.engineering.mathlab import edp as EDP
+    from academic_core.domain.circuits.mathlab import edp as EDP
 
     e = _diccionario(peticion.entrada, "edp")
     tipo = str(e.get("tipo", e.get("calculo", "laplace")))
@@ -7162,7 +7162,7 @@ def _edp_calc(peticion: C.Peticion) -> C.Resultado:
 
 
 def _especiales_calc(peticion: C.Peticion) -> C.Resultado:
-    from academic_core.domain.engineering.mathlab import especiales as ES
+    from academic_core.domain.circuits.mathlab import especiales as ES
 
     e = _diccionario(peticion.entrada, "especiales") if isinstance(peticion.entrada, dict) \
         else {"n": peticion.entrada}
@@ -7198,7 +7198,7 @@ def _especiales_calc(peticion: C.Peticion) -> C.Resultado:
 
 
 def _redes_gestion_calc(peticion: C.Peticion) -> C.Resultado:
-    from academic_core.domain.engineering.mathlab import redes_gestion as RG
+    from academic_core.domain.circuits.mathlab import redes_gestion as RG
 
     e = _diccionario(peticion.entrada, "redes_gestion") if isinstance(peticion.entrada, dict) \
         else {"actividades": peticion.entrada}
@@ -7226,7 +7226,7 @@ def _redes_gestion_calc(peticion: C.Peticion) -> C.Resultado:
 
 
 def _ml_avanzado_calc(peticion: C.Peticion) -> C.Resultado:
-    from academic_core.domain.engineering.mathlab import aprende as AP
+    from academic_core.domain.circuits.mathlab import aprende as AP
 
     e = _diccionario(peticion.entrada, "ml_avanzado") if isinstance(peticion.entrada, dict) \
         else {"op": peticion.entrada}
@@ -7265,7 +7265,7 @@ def _ml_avanzado_calc(peticion: C.Peticion) -> C.Resultado:
 
 
 def _ieee754_calc(peticion: C.Peticion) -> C.Resultado:
-    from academic_core.domain.engineering.mathlab import ieee754 as IE
+    from academic_core.domain.circuits.mathlab import ieee754 as IE
 
     e = _diccionario(peticion.entrada, "ieee754") if isinstance(peticion.entrada, dict) \
         else {"numero": peticion.entrada}
@@ -7296,7 +7296,7 @@ def _ieee754_calc(peticion: C.Peticion) -> C.Resultado:
 
 
 def _matlab_calc(peticion: C.Peticion) -> C.Resultado:
-    from academic_core.domain.engineering.mathlab import matlab_compat as MC
+    from academic_core.domain.circuits.mathlab import matlab_compat as MC
 
     e = _diccionario(peticion.entrada, "matlab") if isinstance(peticion.entrada, dict) \
         else {"codigo": peticion.entrada}
@@ -7308,7 +7308,7 @@ def _matlab_calc(peticion: C.Peticion) -> C.Resultado:
 
 
 def _robotica_control_calc(peticion: C.Peticion) -> C.Resultado:
-    from academic_core.domain.engineering.mathlab import robotica_control as RC
+    from academic_core.domain.circuits.mathlab import robotica_control as RC
 
     e = _diccionario(peticion.entrada, "robotica_control") if isinstance(peticion.entrada, dict) \
         else {"comandos": peticion.entrada}
@@ -7356,7 +7356,7 @@ def _robotica_control_calc(peticion: C.Peticion) -> C.Resultado:
 
 
 def _fiabilidad_calc(peticion: C.Peticion) -> C.Resultado:
-    from academic_core.domain.engineering.mathlab import cristalografia_fiabilidad as CF
+    from academic_core.domain.circuits.mathlab import cristalografia_fiabilidad as CF
 
     e = _diccionario(peticion.entrada, "fiabilidad") if isinstance(peticion.entrada, dict) \
         else {"h": peticion.entrada}
@@ -7387,7 +7387,7 @@ def _fiabilidad_calc(peticion: C.Peticion) -> C.Resultado:
 
 
 def _hilbert_calc(peticion: C.Peticion) -> C.Resultado:
-    from academic_core.domain.engineering.mathlab import hilbert as HB
+    from academic_core.domain.circuits.mathlab import hilbert as HB
 
     e = _diccionario(peticion.entrada, "hilbert") if isinstance(peticion.entrada, dict) \
         else {"f": peticion.entrada}
@@ -7404,7 +7404,7 @@ def _hilbert_calc(peticion: C.Peticion) -> C.Resultado:
 
 
 def _trayectorias_calc(peticion: C.Peticion) -> C.Resultado:
-    from academic_core.domain.engineering.mathlab import trayectorias as TR
+    from academic_core.domain.circuits.mathlab import trayectorias as TR
 
     e = _diccionario(peticion.entrada, "trayectorias") if isinstance(peticion.entrada, dict) \
         else {"ecuacion": peticion.entrada}
@@ -7524,7 +7524,7 @@ def _vec_de(v, que: str) -> list[mx.Expr]:
 
 
 def _limpia(e: mx.Expr) -> mx.Expr:
-    from academic_core.domain.engineering.mathlab import multiple as MI
+    from academic_core.domain.circuits.mathlab import multiple as MI
 
     return MI._limpio(e)
 
@@ -7700,7 +7700,7 @@ C.registrar("vectores", _vectores)
 
 def _poli_expr(c: list[Fraction], var: str) -> mx.Expr:
     """Coeficientes (grado 0 primero) → expresión con potencias decrecientes."""
-    from academic_core.domain.engineering.mathlab import multiple as MI
+    from academic_core.domain.circuits.mathlab import multiple as MI
 
     total: mx.Expr | None = None
     x = mx.Sym(var)
@@ -7720,7 +7720,7 @@ def _kronecker_cuadratico(p: list[Fraction]) -> list[Fraction] | None:
     from itertools import product
     from math import lcm
 
-    from academic_core.domain.engineering.mathlab import raices as RZ
+    from academic_core.domain.circuits.mathlab import raices as RZ
 
     m = lcm(*(x.denominator for x in p))
     ent = [int(x * m) for x in p]
@@ -7754,7 +7754,7 @@ def _factores_q(p: list[Fraction]) -> tuple[Fraction, list[tuple[list[Fraction],
     factores cuadráticos por Kronecker, y lo que quede como irreducible."""
     from collections import Counter
 
-    from academic_core.domain.engineering.mathlab import raices as RZ
+    from academic_core.domain.circuits.mathlab import raices as RZ
 
     p = RZ._recorta([Fraction(x) for x in p])
     lider = p[-1]
@@ -7782,9 +7782,9 @@ def _factores_q(p: list[Fraction]) -> tuple[Fraction, list[tuple[list[Fraction],
 def _factorizar(peticion: C.Peticion) -> C.Resultado:
     """``"x^4-1"`` o ``{"expr": ..., "var": "x", "cuerpo": "Q"|"R"|"C"}``: factorización
     exacta; la comprobación expande el producto y lo compara con el original."""
-    from academic_core.domain.engineering.mathlab import multiple as MI
-    from academic_core.domain.engineering.mathlab import poly as P
-    from academic_core.domain.engineering.mathlab import raices as RZ
+    from academic_core.domain.circuits.mathlab import multiple as MI
+    from academic_core.domain.circuits.mathlab import poly as P
+    from academic_core.domain.circuits.mathlab import raices as RZ
 
     e = peticion.entrada
     f = _expresion_de(e, "expr", "f") if isinstance(e, dict) else _expr(e)
@@ -7843,7 +7843,7 @@ def _factorizar(peticion: C.Peticion) -> C.Resultado:
 
 def _dividir_polinomios(peticion: C.Peticion) -> C.Resultado:
     """``{"calculo": "dividir"|"mcd", "p": ..., "q": ..., "var": "x"}``."""
-    from academic_core.domain.engineering.mathlab import raices as RZ
+    from academic_core.domain.circuits.mathlab import raices as RZ
 
     e = peticion.entrada
     if not isinstance(e, dict) or "p" not in e or "q" not in e:

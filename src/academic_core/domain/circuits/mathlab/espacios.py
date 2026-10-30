@@ -19,8 +19,8 @@ import math
 from dataclasses import dataclass
 from fractions import Fraction
 
-from academic_core.domain.engineering.mathlab import mvexpr as mx
-from academic_core.domain.engineering.mathlab.trace import Trace
+from academic_core.domain.circuits.mathlab import mvexpr as mx
+from academic_core.domain.circuits.mathlab.trace import Trace
 from academic_core.errors import UnsupportedError, ValidationError
 
 
@@ -44,7 +44,7 @@ def _fracs(vects) -> list[list[Fraction]]:
 
 
 def _K():
-    from academic_core.domain.engineering.mathlab import lineal as L
+    from academic_core.domain.circuits.mathlab import lineal as L
 
     return L.cuerpo("Q")
 
@@ -56,7 +56,7 @@ def _a_matriz(M: list[list[Fraction]]):
 
 def rango_de(gens) -> int:
     """Dimensión del generado."""
-    from academic_core.domain.engineering.mathlab import lineal as L
+    from academic_core.domain.circuits.mathlab import lineal as L
 
     M = _fracs(gens)
     return L.rango(_a_matriz(M), _K())
@@ -70,7 +70,7 @@ def independientes(gens) -> bool:
 
 def base_de(gens, trace: Trace | None = None) -> tuple[list[list[Fraction]], int]:
     """Base del generado (generadores independientes) y dimensión."""
-    from academic_core.domain.engineering.mathlab import lineal as L
+    from academic_core.domain.circuits.mathlab import lineal as L
 
     trace = trace if trace is not None else Trace()
     M = _fracs(gens)
@@ -89,7 +89,7 @@ def base_de(gens, trace: Trace | None = None) -> tuple[list[list[Fraction]], int
 
 def _coordenadas_crudas(v: list[Fraction], base: list[list[Fraction]]):
     """Coordenadas de v en la base (lista de vectores) o None si no pertenece."""
-    from academic_core.domain.engineering.mathlab import lineal as L
+    from academic_core.domain.circuits.mathlab import lineal as L
 
     if not base:
         return [] if all(x == 0 for x in v) else None
@@ -128,8 +128,8 @@ def coordenadas(v, base, trace: Trace | None = None) -> list[Fraction]:
 def ecuaciones_a_generadores(ecuaciones, vars: list[str],
                              trace: Trace | None = None) -> list[list[Fraction]]:
     """Ecuaciones lineales homogéneas → base del subespacio solución."""
-    from academic_core.domain.engineering.mathlab import lineal as L
-    from academic_core.domain.engineering.mathlab import varias as MV
+    from academic_core.domain.circuits.mathlab import lineal as L
+    from academic_core.domain.circuits.mathlab import varias as MV
 
     trace = trace if trace is not None else Trace()
     filas = []
@@ -151,8 +151,8 @@ def ecuaciones_a_generadores(ecuaciones, vars: list[str],
 def generadores_a_ecuaciones(gens, vars: list[str],
                              trace: Trace | None = None) -> list[mx.Expr]:
     """Generadores → ecuaciones cartesianas (núcleo de la matriz por filas)."""
-    from academic_core.domain.engineering.mathlab import lineal as L
-    from academic_core.domain.engineering.mathlab import limite as LM
+    from academic_core.domain.circuits.mathlab import lineal as L
+    from academic_core.domain.circuits.mathlab import limite as LM
 
     trace = trace if trace is not None else Trace()
     M = _fracs(gens)
@@ -196,7 +196,7 @@ class SumaInterseccion:
 
 def suma_interseccion(F, G, trace: Trace | None = None) -> SumaInterseccion:
     """Bases de F+G y F∩G con Grassmann comprobado: dimF + dimG − dimI = dimS."""
-    from academic_core.domain.engineering.mathlab import lineal as L
+    from academic_core.domain.circuits.mathlab import lineal as L
 
     trace = trace if trace is not None else Trace()
     F, G = _fracs(F), _fracs(G)
@@ -262,7 +262,7 @@ def descomponer_en_suma(
     1. v_{F,0} ∈ F, v_{G,0} ∈ G.
     2. v_{F,0} + v_{G,0} = v.
     3. Cada u_k ∈ F ∩ G."""
-    from academic_core.domain.engineering.mathlab import lineal as L
+    from academic_core.domain.circuits.mathlab import lineal as L
 
     trace = trace if trace is not None else Trace()
     F, G = _fracs(F), _fracs(G)
@@ -360,7 +360,7 @@ def cambio_base_coords(c1, B1, B2, trace: Trace | None = None) -> list[Fraction]
 
 def matriz_en_base(A, P, trace: Trace | None = None) -> list[list[Fraction]]:
     """P⁻¹·A·P con la traza y el determinante preservados (verificado)."""
-    from academic_core.domain.engineering.mathlab import lineal as L
+    from academic_core.domain.circuits.mathlab import lineal as L
 
     trace = trace if trace is not None else Trace()
     A, P = _fracs(A), _fracs(P)
@@ -388,7 +388,7 @@ def matriz_en_base(A, P, trace: Trace | None = None) -> list[list[Fraction]]:
 
 def aplicacion_desde_base(imagenes, B=None, trace: Trace | None = None) -> list[list[Fraction]]:
     """Matriz canónica de f dada por las imágenes de una base (canónica si no se da)."""
-    from academic_core.domain.engineering.mathlab import lineal as L
+    from academic_core.domain.circuits.mathlab import lineal as L
 
     trace = trace if trace is not None else Trace()
     F = _fracs(imagenes)
@@ -419,7 +419,7 @@ def aplicacion_desde_base(imagenes, B=None, trace: Trace | None = None) -> list[
 
 def nucleo_imagen(M, trace: Trace | None = None):
     """Núcleo, imagen (columnas independientes) y rango, con rango-nulidad."""
-    from academic_core.domain.engineering.mathlab import lineal as L
+    from academic_core.domain.circuits.mathlab import lineal as L
 
     trace = trace if trace is not None else Trace()
     M = _fracs(M)
@@ -438,7 +438,7 @@ def nucleo_imagen(M, trace: Trace | None = None):
 
 def antiimagen(M, w, trace: Trace | None = None):
     """Una anti-imagen particular más el núcleo; incompatible, con su motivo."""
-    from academic_core.domain.engineering.mathlab import lineal as L
+    from academic_core.domain.circuits.mathlab import lineal as L
 
     trace = trace if trace is not None else Trace()
     M = _fracs(M)
@@ -461,7 +461,7 @@ def antiimagen(M, w, trace: Trace | None = None):
 
 def proyeccion(v, H, trace: Trace | None = None, G=None):
     """Proyección ortogonal sobre ⟨H⟩ (Gram-Schmidt dentro con métrica G), resto y ‖resto‖²_G."""
-    from academic_core.domain.engineering.mathlab import algebra as AL
+    from academic_core.domain.circuits.mathlab import algebra as AL
 
     if isinstance(trace, (list, tuple)):
         G, trace = trace, G
@@ -510,7 +510,7 @@ def proyeccion_complementaria(v, n, trace: Trace | None = None, G=None) -> list[
     """Proyección ortogonal sobre el hiperplano n^⊥ bajo métrica G:
     π_{n^⊥}(v) = v - (⟨v, n⟩_G / ⟨n, n⟩_G) * n.
     Vía complementaria dual cuando dim(S^⊥) = 1."""
-    from academic_core.domain.engineering.mathlab import algebra as AL
+    from academic_core.domain.circuits.mathlab import algebra as AL
 
     if isinstance(trace, (list, tuple)):
         G, trace = trace, G
@@ -546,7 +546,7 @@ def proyeccion_complementaria(v, n, trace: Trace | None = None, G=None) -> list[
 
 def complemento_ortogonal(H, trace: Trace | None = None) -> list[list[Fraction]]:
     """H⊥ como núcleo de la matriz por filas, con dims que suman el ambiente."""
-    from academic_core.domain.engineering.mathlab import lineal as L
+    from academic_core.domain.circuits.mathlab import lineal as L
 
     trace = trace if trace is not None else Trace()
     H = _fracs(H)
@@ -605,7 +605,7 @@ def invariante(M, F, trace: Trace | None = None) -> bool:
 
 
 def _menor_orden_n_menos_1_no_nulo_mod_q(polys, q, n):
-    from academic_core.domain.engineering.mathlab import algebra as AL
+    from academic_core.domain.circuits.mathlab import algebra as AL
     if n <= 1:
         return False
     if n == 2:
@@ -642,7 +642,7 @@ def _menor_orden_n_menos_1_no_nulo_mod_q(polys, q, n):
 
 
 def _formatear_condicion_cuadratica(c0, c1, c2, disc, complejo=False) -> str:
-    from academic_core.domain.engineering.mathlab import raices as RZ
+    from academic_core.domain.circuits.mathlab import raices as RZ
     k, libre = RZ._raiz_simplificada(abs(disc))
     den = 2 * c2
     frac_k = Fraction(k, den)
@@ -676,10 +676,10 @@ def discusion_parametro(matriz, parametro: str, trace: Trace | None = None, cuer
     donde no se anula el rango es n; en cada cero racional se calcula aparte.
     Soporta raíces cuadráticas exactas sobre ℝ y discriminación ℝ vs ℂ.
     """
-    from academic_core.domain.engineering.mathlab import algebra as AL
-    from academic_core.domain.engineering.mathlab import calculo_extra as CX
-    from academic_core.domain.engineering.mathlab import lineal as L
-    from academic_core.domain.engineering.mathlab import raices as RZ
+    from academic_core.domain.circuits.mathlab import algebra as AL
+    from academic_core.domain.circuits.mathlab import calculo_extra as CX
+    from academic_core.domain.circuits.mathlab import lineal as L
+    from academic_core.domain.circuits.mathlab import raices as RZ
 
     trace = trace if trace is not None else Trace()
     n = len(matriz)
@@ -782,8 +782,8 @@ def discusion_parametro(matriz, parametro: str, trace: Trace | None = None, cuer
 
 def valores_singulares(A, trace: Trace | None = None) -> list[mx.Expr]:
     """σᵢ = √λᵢ de AᵀA exactos (2×2 siempre; 3×3 con espectro racional)."""
-    from academic_core.domain.engineering.mathlab import algebra as AL
-    from academic_core.domain.engineering.mathlab import limite as LM
+    from academic_core.domain.circuits.mathlab import algebra as AL
+    from academic_core.domain.circuits.mathlab import limite as LM
 
     trace = trace if trace is not None else Trace()
     A = _fracs(A)
@@ -832,7 +832,7 @@ def _en_K(vects, K) -> list[list]:
 
 def _base_K(V, K) -> list[list]:
     """Los vectores independientes de V (en orden), por los pivotes de [v₁ … v_k]."""
-    from academic_core.domain.engineering.mathlab import lineal as L
+    from academic_core.domain.circuits.mathlab import lineal as L
 
     A = [[V[j][i] for j in range(len(V))] for i in range(len(V[0]))]
     E = L.escalonar(A, K)
@@ -846,7 +846,7 @@ def suma_interseccion_en(F, G, cuerpo: str = "C", trace: Trace | None = None) ->
     Segundo camino: cada vector de F ∩ G no sube el rango de F ni el de G, y
     dim F + dim G − dim(F∩G) = dim(F+G).
     """
-    from academic_core.domain.engineering.mathlab import lineal as L
+    from academic_core.domain.circuits.mathlab import lineal as L
 
     trace = trace if trace is not None else Trace()
     K = L.cuerpo(cuerpo)
@@ -891,7 +891,7 @@ def descomposicion(w, F, G, trace: Trace | None = None) -> dict:
     Se resuelve [F | G]·(a, b) = w exacto. Segundo camino: v_F + v_G = w, y
     cada parte está en su subespacio.
     """
-    from academic_core.domain.engineering.mathlab import lineal as L
+    from academic_core.domain.circuits.mathlab import lineal as L
 
     trace = trace if trace is not None else Trace()
     bF, _ = base_de(F, trace)
@@ -932,7 +932,7 @@ def gram_schmidt_producto(vects, gram, trace: Trace | None = None) -> list[list[
     positiva por Sylvester (todos los menores principales > 0). Segundo camino:
     ⟨uᵢ, uⱼ⟩_G = 0 para i ≠ j, exacto.
     """
-    from academic_core.domain.engineering.mathlab import lineal as L
+    from academic_core.domain.circuits.mathlab import lineal as L
 
     trace = trace if trace is not None else Trace()
     Gm = _fracs(gram)
@@ -976,8 +976,8 @@ def producto_escalar_parametro(gram, parametro: str, trace: Trace | None = None)
     Segundo camino: en un punto de cada intervalo aceptado, los autovalores
     numéricos de G son todos positivos.
     """
-    from academic_core.domain.engineering.mathlab import algebra as AL
-    from academic_core.domain.engineering.mathlab import multiple as MI
+    from academic_core.domain.circuits.mathlab import algebra as AL
+    from academic_core.domain.circuits.mathlab import multiple as MI
 
     trace = trace if trace is not None else Trace()
     E = [[MI.leer(str(x)) for x in f] for f in gram]
@@ -1006,7 +1006,7 @@ def producto_escalar_parametro(gram, parametro: str, trace: Trace | None = None)
     for d in menores:
         if parametro not in mx.variables(d):
             continue
-        from academic_core.domain.engineering.mathlab import contract as C
+        from academic_core.domain.circuits.mathlab import contract as C
 
         try:
             sol = C.calcular(C.Peticion("resolver", {"ecuacion": f"{mx.text(d)} = 0",
@@ -1044,7 +1044,7 @@ def producto_escalar_parametro(gram, parametro: str, trace: Trace | None = None)
 def polinomio_a_vector(p, grado: int, var: str = "x") -> list[Fraction]:
     """Vectoriza un polinomio (expresión, texto o lista) en la base canónica {1, x, ..., x^n}.
     Devuelve lista de Fraction de longitud grado + 1: [c₀, c₁, ..., c_n]."""
-    from academic_core.domain.engineering.mathlab import raices as RZ
+    from academic_core.domain.circuits.mathlab import raices as RZ
 
     if isinstance(p, (list, tuple)):
         v = [Fraction(str(x)) for x in p]
@@ -1103,7 +1103,7 @@ def matriz_gram_polinomios(
     - Si puntos es None: métrica continua L²(a, b), G_ij = ∫_a^b x^{i+j} dx = (b^{i+j+1} - a^{i+j+1}) / (i+j+1).
     - Si puntos es lista: métrica discreta, G_ij = Σ_{x_k ∈ puntos} x_k^{i+j}.
     Verifica el Criterio de Sylvester (G definida positiva)."""
-    from academic_core.domain.engineering.mathlab import algebra as AL
+    from academic_core.domain.circuits.mathlab import algebra as AL
 
     trace = trace if trace is not None else Trace()
     n = grado + 1
@@ -1141,7 +1141,7 @@ def cambio_base_polinomios(
 ) -> list[list[Fraction]]:
     """Matriz de cambio de base C_{B_origen}^{B_destino} en el espacio de polinomios ℝ_n[x].
     Las bases pueden ser polinomios simbólicos o vectores de coordenadas."""
-    from academic_core.domain.engineering.mathlab import lineal as L
+    from academic_core.domain.circuits.mathlab import lineal as L
 
     trace = trace if trace is not None else Trace()
     n = grado + 1
@@ -1168,7 +1168,7 @@ def cambio_base_polinomios(
 def nucleos_iterados(M, trace: Trace | None = None) -> list[list[list[Fraction]]]:
     """Calcula la bandera de núcleos iterados Ker(M) ⊆ Ker(M²) ⊆ ... ⊆ Ker(M^k)
     hasta su estabilización (Lema de Fitting). Cada elemento es una base del subespacio."""
-    from academic_core.domain.engineering.mathlab import lineal as L
+    from academic_core.domain.circuits.mathlab import lineal as L
 
     trace = trace if trace is not None else Trace()
     M = _fracs(M)

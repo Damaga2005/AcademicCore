@@ -43,15 +43,15 @@ from pathlib import Path
 
 import pytest
 
-from academic_core.domain.engineering.circuit import Circuit, Component
-from academic_core.domain.engineering.ac import (
+from academic_core.domain.circuits.circuit import Circuit, Component
+from academic_core.domain.circuits.ac import (
     ACStatus,
     magnitude,
     phase,
     solve_small_signal_ac,
 )
-from academic_core.domain.engineering.mna.solver import solve_linear_dc
-from academic_core.domain.engineering.units import Quantity, parse_quantity, parse_unit
+from academic_core.domain.circuits.mna.solver import solve_linear_dc
+from academic_core.domain.circuits.units import Quantity, parse_quantity, parse_unit
 
 V_UNIT = parse_unit("V")
 A_UNIT = parse_unit("A")
@@ -786,7 +786,7 @@ class TestASTSecurityAndInvariants:
 
     def test_ast_security_scan(self):
         """Verify absence of forbidden dynamic execution primitives in small_signal.py."""
-        target = Path(r"src/academic_core/domain/engineering/ac/small_signal.py")
+        target = Path(r"src/academic_core/domain/circuits/ac/small_signal.py")
         assert target.is_file()
         tree = ast.parse(target.read_text(encoding="utf-8"))
 
@@ -806,7 +806,7 @@ class TestASTSecurityAndInvariants:
 
     def test_no_float_in_engine(self):
         """Verify that floating point literals/conversions are not used in small_signal.py."""
-        target = Path(r"src/academic_core/domain/engineering/ac/small_signal.py")
+        target = Path(r"src/academic_core/domain/circuits/ac/small_signal.py")
         tree = ast.parse(target.read_text(encoding="utf-8"))
         for node in ast.walk(tree):
             if isinstance(node, ast.Constant) and isinstance(node.value, float):
@@ -924,7 +924,7 @@ class TestF8LCorrectiveRegression:
 
     def test_f8l_02_test_c_valid_capacitor_dc_accepted(self):
         """F8-L-02 Test C: Circuit with V + R + C, valid DC equivalent passed as dc_result."""
-        from academic_core.domain.engineering.ac.small_signal import _build_dc_equivalent_circuit
+        from academic_core.domain.circuits.ac.small_signal import _build_dc_equivalent_circuit
         c = Circuit("f8l_02_c")
         c.add(vsrc("V1", "in", "0", "10 V", ac_mag="1 V"))
         c.add(res("R1", "in", "out", "1000 ohm"))

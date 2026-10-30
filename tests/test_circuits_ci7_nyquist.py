@@ -17,11 +17,11 @@ from decimal import Decimal
 
 import pytest
 
-from academic_core.domain.engineering.circuits.nyquist import (
+from academic_core.domain.circuits.circuits.nyquist import (
     nyquist_desde_bode,
     puntos_nyquist,
 )
-from academic_core.domain.engineering.lab.model import BodeData, BodePointData
+from academic_core.domain.circuits.lab.model import BodeData, BodePointData
 
 
 def _bode(puntos=((10, Decimal(0), Decimal(0)),
@@ -112,7 +112,7 @@ def test_el_espejo_es_el_conjugado_para_frecuencias_negativas():
 
 
 def test_sin_puntos_se_dice(nyquist):
-    from academic_core.domain.engineering.circuits.nyquist import ResultadoNyquist
+    from academic_core.domain.circuits.circuits.nyquist import ResultadoNyquist
     nyquist.fijar(ResultadoNyquist())
     assert nyquist.grafica.curvas == ()
     assert "sin puntos" in nyquist.etiqueta.text()

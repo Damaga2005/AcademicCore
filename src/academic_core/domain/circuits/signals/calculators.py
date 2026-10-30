@@ -15,10 +15,10 @@ from __future__ import annotations
 
 import math
 from dataclasses import dataclass
-from academic_core.domain.engineering.signals.conv import sinc
-from academic_core.domain.engineering.signals.errors import SignalsError, SignalsStatus
-from academic_core.domain.engineering.signals.sampling import ReconstructorKind
-from academic_core.domain.engineering.signals.windows import WindowKind, analyze_window
+from academic_core.domain.circuits.signals.conv import sinc
+from academic_core.domain.circuits.signals.errors import SignalsError, SignalsStatus
+from academic_core.domain.circuits.signals.sampling import ReconstructorKind
+from academic_core.domain.circuits.signals.windows import WindowKind, analyze_window
 
 
 @dataclass(frozen=True)

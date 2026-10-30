@@ -37,24 +37,24 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from decimal import Decimal
 
-from academic_core.domain.engineering.circuit import Circuit, Component
-from academic_core.domain.engineering.circuits.simbolico import (
+from academic_core.domain.circuits.circuit import Circuit, Component
+from academic_core.domain.circuits.circuits.simbolico import (
     InformeSimbolico,
     Paso,
     equivalente_simbolico,
     funcion_transferencia,
 )
-from academic_core.domain.engineering.math.trig import make_context
-from academic_core.domain.engineering.mna.analysis import dc_equivalent
-from academic_core.domain.engineering.mna.diode import (
+from academic_core.domain.circuits.math.trig import make_context
+from academic_core.domain.circuits.mna.analysis import dc_equivalent
+from academic_core.domain.circuits.mna.diode import (
     extract_diode_params,
     shockley_conductance,
 )
-from academic_core.domain.engineering.mna.nonlinear import (
+from academic_core.domain.circuits.mna.nonlinear import (
     NonlinearStatus,
     solve_nonlinear_dc,
 )
-from academic_core.domain.engineering.units import Quantity, parse_quantity
+from academic_core.domain.circuits.units import Quantity, parse_quantity
 
 #: Los dispositivos cuyo modelo incremental construye este módulo.
 _DISPOSITIVOS = ("D",)

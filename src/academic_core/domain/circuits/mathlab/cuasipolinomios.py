@@ -18,7 +18,7 @@ import math
 from dataclasses import dataclass
 from fractions import Fraction
 
-from academic_core.domain.engineering.mathlab import mvexpr as mx
+from academic_core.domain.circuits.mathlab import mvexpr as mx
 from academic_core.errors import UnsupportedError, ValidationError
 
 
@@ -31,7 +31,7 @@ def _no(mensaje: str) -> UnsupportedError:
 
 
 def limpio(e: mx.Expr) -> mx.Expr:
-    from academic_core.domain.engineering.mathlab import limite as LM
+    from academic_core.domain.circuits.mathlab import limite as LM
 
     return LM._limpio(e)
 
@@ -145,7 +145,7 @@ def producto(a: Cuasi, b: Cuasi) -> Cuasi:
 
 def _lineal(e: mx.Expr, t: str) -> tuple[mx.Expr, mx.Expr] | None:
     """e = m·t + c con m, c constantes."""
-    from academic_core.domain.engineering.mathlab import derive_mv as DM
+    from academic_core.domain.circuits.mathlab import derive_mv as DM
 
     try:
         m = limpio(DM.differentiate(e, t))
@@ -221,7 +221,7 @@ def leer(e: mx.Expr, t: str = "t") -> Cuasi:
 
 def _parte_irracional(alfa: mx.Expr) -> tuple[Fraction, mx.Expr] | None:
     """α = p + ω con p racional y ω irracional (√2, −√3/2…)."""
-    from academic_core.domain.engineering.mathlab import poly as P
+    from academic_core.domain.circuits.mathlab import poly as P
 
     try:
         pol = P.as_poly(limpio(alfa))

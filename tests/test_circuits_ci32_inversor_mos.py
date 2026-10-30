@@ -15,11 +15,11 @@ from decimal import Decimal
 
 import pytest
 
-from academic_core.domain.engineering.circuit import Circuit, Component
-from academic_core.domain.engineering.circuits import inversor_mos as I
-from academic_core.domain.engineering.circuits.contrato import EntradaInvalida
-from academic_core.domain.engineering.mna.nonlinear import NonlinearStatus, solve_nonlinear_dc
-from academic_core.domain.engineering.units import Quantity, Unit, parse_quantity as Q, parse_unit
+from academic_core.domain.circuits.circuit import Circuit, Component
+from academic_core.domain.circuits.circuits import inversor_mos as I
+from academic_core.domain.circuits.circuits.contrato import EntradaInvalida
+from academic_core.domain.circuits.mna.nonlinear import NonlinearStatus, solve_nonlinear_dc
+from academic_core.domain.circuits.units import Quantity, Unit, parse_quantity as Q, parse_unit
 
 np = pytest.importorskip("numpy")
 optimize = pytest.importorskip("scipy.optimize")

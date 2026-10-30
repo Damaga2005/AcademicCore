@@ -8,8 +8,8 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 
-from academic_core.domain.engineering.circuit import COMPONENT_PINS, CircuitError
-from academic_core.domain.engineering.units import Quantity
+from academic_core.domain.circuits.circuit import COMPONENT_PINS, CircuitError
+from academic_core.domain.circuits.units import Quantity
 
 
 @dataclass(frozen=True)

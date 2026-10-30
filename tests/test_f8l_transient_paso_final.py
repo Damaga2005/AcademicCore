@@ -18,14 +18,14 @@ from decimal import Decimal, localcontext
 
 import pytest
 
-from academic_core.domain.engineering.circuit import Circuit, Component
-from academic_core.domain.engineering.mna import (
+from academic_core.domain.circuits.circuit import Circuit, Component
+from academic_core.domain.circuits.mna import (
     TransientConfig,
     TransientStatus,
     solve_transient,
 )
-from academic_core.domain.engineering.mna.transient import _SLIVER
-from academic_core.domain.engineering.units import parse_quantity
+from academic_core.domain.circuits.mna.transient import _SLIVER
+from academic_core.domain.circuits.units import parse_quantity
 
 R = Decimal(1000)
 C = Decimal("1e-6")
@@ -112,7 +112,7 @@ def test_residue_above_the_sliver_is_not_absorbed():
 def test_mutation_without_absorption_the_run_is_lost(monkeypatch):
     # Falsifiability: with the absorption disabled the defect reappears on
     # these inputs, so the tests above do exercise it.
-    import academic_core.domain.engineering.mna.transient as tr
+    import academic_core.domain.circuits.mna.transient as tr
     monkeypatch.setattr(tr, "_SLIVER", Decimal(0))
     lost = 0
     with localcontext() as ctx:

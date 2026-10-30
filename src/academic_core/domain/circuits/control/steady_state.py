@@ -44,11 +44,11 @@ from dataclasses import dataclass
 from decimal import Decimal
 from fractions import Fraction
 
-from academic_core.domain.engineering.control.errors import ControlError, ControlStatus
-from academic_core.domain.engineering.control.poly import durand_kerner_roots
-from academic_core.domain.engineering.control.stability import routh_of_tf
-from academic_core.domain.engineering.control.tf import TransferFunctionTF, feedback
-from academic_core.domain.engineering.math import make_context
+from academic_core.domain.circuits.control.errors import ControlError, ControlStatus
+from academic_core.domain.circuits.control.poly import durand_kerner_roots
+from academic_core.domain.circuits.control.stability import routh_of_tf
+from academic_core.domain.circuits.control.tf import TransferFunctionTF, feedback
+from academic_core.domain.circuits.math import make_context
 
 #: Reported value of a limit that diverges (no float, no fake finite value).
 INF = "inf"

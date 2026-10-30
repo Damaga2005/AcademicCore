@@ -24,12 +24,12 @@ raises ``IntegrationError REPLAY_MISMATCH`` (AC-INT-001) otherwise.
 
 from __future__ import annotations
 
-from academic_core.domain.engineering.digital.core import (
+from academic_core.domain.circuits.digital.core import (
     DigitalCircuit,
     DigitalSimulator,
     _invalid,
 )
-from academic_core.domain.engineering.digital.trace import DigitalProbe, DigitalTrace
+from academic_core.domain.circuits.digital.trace import DigitalProbe, DigitalTrace
 from academic_core.errors import IntegrationError
 
 

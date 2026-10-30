@@ -14,13 +14,13 @@ from dataclasses import dataclass, field
 from decimal import Decimal
 from fractions import Fraction
 
-from academic_core.domain.engineering.circuits.contrato import EntradaInvalida
-from academic_core.domain.engineering.circuits.pasos import Traza
-from academic_core.domain.engineering.math.decimal_complex import (
+from academic_core.domain.circuits.circuits.contrato import EntradaInvalida
+from academic_core.domain.circuits.circuits.pasos import Traza
+from academic_core.domain.circuits.math.decimal_complex import (
     DecimalComplex,
 )
-from academic_core.domain.engineering.math.logarithm import decimal_log10
-from academic_core.domain.engineering.math.trig import make_context
+from academic_core.domain.circuits.math.logarithm import decimal_log10
+from academic_core.domain.circuits.math.trig import make_context
 
 
 @dataclass(frozen=True)
@@ -142,7 +142,7 @@ def magnitud_real(h: FormaBode, w) -> tuple[Decimal, Decimal]:
 
 
 def _pi() -> Decimal:
-    from academic_core.domain.engineering.math.trig import decimal_pi
+    from academic_core.domain.circuits.math.trig import decimal_pi
     return decimal_pi()
 
 

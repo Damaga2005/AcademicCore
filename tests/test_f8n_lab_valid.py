@@ -9,8 +9,8 @@ from decimal import Decimal as D
 
 import pytest
 
-from academic_core.domain.engineering.circuit import Circuit, Component
-from academic_core.domain.engineering.lab import (
+from academic_core.domain.circuits.circuit import Circuit, Component
+from academic_core.domain.circuits.lab import (
     AnalysisSpec,
     CurrentProbe,
     ExperimentDefinition,
@@ -22,14 +22,14 @@ from academic_core.domain.engineering.lab import (
     replay_run,
     run_experiment,
 )
-from academic_core.domain.engineering.lab.model import lab_context
-from academic_core.domain.engineering.lab.serialize import (
+from academic_core.domain.circuits.lab.model import lab_context
+from academic_core.domain.circuits.lab.serialize import (
     dumps_session,
     experiment_id,
     loads_document,
     to_document,
 )
-from academic_core.domain.engineering.mna.analysis import (
+from academic_core.domain.circuits.mna.analysis import (
     GridSpec,
     MCConfig,
     ObservableSpec,
@@ -38,7 +38,7 @@ from academic_core.domain.engineering.mna.analysis import (
     UniformDist,
     WorstCaseConfig,
 )
-from academic_core.domain.engineering.units import parse_quantity as Q
+from academic_core.domain.circuits.units import parse_quantity as Q
 from f8n_lab_common import (
     add_ok,
     ammeter,
@@ -97,7 +97,7 @@ class TestVLAB:
         assert run.status == "COMPLETED"
 
     def test_vlab002_rc_transient(self):
-        from academic_core.domain.engineering.mna.transient import (
+        from academic_core.domain.circuits.mna.transient import (
             solve_transient)
         t0, rc, tstop = D("0.001"), D("0.001"), D("0.006")
         s = create_session("vlab2", _rc_vlab())
@@ -148,7 +148,7 @@ class TestVLAB:
             rep = _report(expect, got[key].value.value, D("1E-3"))
             assert rep["pass"], (key, rep)
         # Scope reading equals interpolation of the same samples.
-        from academic_core.domain.engineering.lab import (
+        from academic_core.domain.circuits.lab import (
             InstrumentSpec as _IS, ScopeChannel as _SC)
         d2 = ExperimentDefinition(
             label="scope",
@@ -160,9 +160,9 @@ class TestVLAB:
                 window=(t0, tstop), sample_count=64)),))
         s2 = add_ok(create_session("vlab2s", _rc_vlab()), d2)
         s2, run2 = run_experiment(s2, _eid(s2, d2))
-        from academic_core.domain.engineering.lab.waveform import (
+        from academic_core.domain.circuits.lab.waveform import (
             interpolate, make_waveform)
-        from academic_core.domain.engineering.units import VOLTAGE
+        from academic_core.domain.circuits.units import VOLTAGE
         wave = make_waveform(tuple(direct.times),
                              tuple(direct.node_trajectory("out")),
                              VOLTAGE, "V", "v")
@@ -172,7 +172,7 @@ class TestVLAB:
             assert v == interpolate(wave, t)
 
     def test_vlab003_ac_divider(self):
-        from academic_core.domain.engineering.ac.bode import magnitude_db
+        from academic_core.domain.circuits.ac.bode import magnitude_db
         s = new_session(rc_ac(), "vlab3")
         d = ExperimentDefinition(
             label="vlab3",
@@ -187,9 +187,9 @@ class TestVLAB:
             wrc = 2 * D("3.14159265358979323846264338327950288419716939937510") \
                 * D(1000) * D(1000) * D("0.000001")
             mag_expect = 1 / (1 + wrc * wrc).sqrt()
-            from academic_core.domain.engineering.math.trig import decimal_atan2
+            from academic_core.domain.circuits.math.trig import decimal_atan2
             ph_expect = -decimal_atan2(wrc, D(1), __import__(
-                "academic_core.domain.engineering.math.trig",
+                "academic_core.domain.circuits.math.trig",
                 fromlist=["make_context"]).make_context())
             db_expect = magnitude_db(mag_expect).value
         got = {m.key: m.value.value for m in run.measurements}
@@ -208,7 +208,7 @@ class TestVLAB:
             instruments=(("sw", InstrumentSpec("sweep_viewer", probe="v")),))
         s = new_session()
         _, run, _ = run_ok(s, d)
-        from academic_core.domain.engineering.mna.analysis import (
+        from academic_core.domain.circuits.mna.analysis import (
             solve_dc_sweep)
         direct = solve_dc_sweep(divider(), cfg)
         assert run.result.to_dict() == direct.to_dict()
@@ -249,7 +249,7 @@ class TestVLAB:
                           instruments=(voltmeter("m", "v"),))
         s = add_ok(s, d)
         s, run = run_experiment(s, _eid(s, d))
-        from academic_core.domain.engineering.lab.run import execute_run
+        from academic_core.domain.circuits.lab.run import execute_run
         _, payload = execute_run(s.circuit, d, run.experiment_id, 1,
                                  s.session_id)
         text = dumps_session(s, {run.run_id: payload})
@@ -257,7 +257,7 @@ class TestVLAB:
         assert loaded.status == "OK"
         rep = replay_run(loaded.session, run.run_id)
         assert rep.status == "EQUIVALENT"
-        from academic_core.domain.engineering.lab.serialize import (
+        from academic_core.domain.circuits.lab.serialize import (
             dumps_canonical)
         doc = to_document(loaded.session, {run.run_id: payload})
         doc["records"][0]["runs"][0]["result_digest"] = "f" * 64
@@ -269,9 +269,9 @@ class TestMeasurementReferences:
     def test_sine_rms_pl_bound(self):
         # A sin(wt) over one period, 1000 samples/period (PL): rms = A/2^0.5
         # up to the PL-model error of order (w h)^2 ~= 4e-5.
-        from academic_core.domain.engineering.lab import measure as _mm
-        from academic_core.domain.engineering.lab.waveform import make_waveform
-        from academic_core.domain.engineering.units import VOLTAGE
+        from academic_core.domain.circuits.lab import measure as _mm
+        from academic_core.domain.circuits.lab.waveform import make_waveform
+        from academic_core.domain.circuits.units import VOLTAGE
         import math
         n = 1000
         ts = tuple(D(i) / D(n) for i in range(n + 1))
@@ -285,16 +285,16 @@ class TestMeasurementReferences:
         assert rel < D("1E-3"), rel
 
     def test_ac_gain_closed_form(self):
-        from academic_core.domain.engineering.lab import measure as _mm
-        from academic_core.domain.engineering.math.decimal_complex import (
+        from academic_core.domain.circuits.lab import measure as _mm
+        from academic_core.domain.circuits.math.decimal_complex import (
             DecimalComplex)
         with lab_context():
             x = D("2.5")
             h = DecimalComplex(D(1) / (D(1) + x * x),
                                -x / (D(1) + x * x))
-            from academic_core.domain.engineering.ac.phasors import (
+            from academic_core.domain.circuits.ac.phasors import (
                 magnitude, phase)
-            from academic_core.domain.engineering.ac.bode import magnitude_db
+            from academic_core.domain.circuits.ac.bode import magnitude_db
             g = _mm.measure_ac("r", "m", "ac_gain", h, D(1000))
             assert g.value.value == magnitude(h)
             db = _mm.measure_ac("r", "m", "ac_gain_db", h, D(1000))
@@ -307,7 +307,7 @@ class TestDeterminism:
     def _all_kinds(self):
         from f8n_lab_common import (
             rc_step, transient_definition)
-        from academic_core.domain.engineering.mna.sensitivity import (
+        from academic_core.domain.circuits.mna.sensitivity import (
             SensitivityConfig)
         div = divider()
         cfgs = []
@@ -335,7 +335,7 @@ class TestDeterminism:
             analysis=AnalysisSpec(
                 "PARAM_SWEEP",
                 param_sweep=__import__(
-                    "academic_core.domain.engineering.mna.analysis",
+                    "academic_core.domain.circuits.mna.analysis",
                     fromlist=["ParamSweepConfig"]).ParamSweepConfig(
                         "grid", ParamAddress("R1", "value"),
                         GridSpec.log(D(100), D(10000), 3), (), (),
@@ -365,7 +365,7 @@ class TestDeterminism:
             analysis=AnalysisSpec(
                 "SENS_AC",
                 sens_ac=__import__(
-                    "academic_core.domain.engineering.mna.sensitivity",
+                    "academic_core.domain.circuits.mna.sensitivity",
                     fromlist=["ACSensitivityConfig"]).ACSensitivityConfig(
                         "1kHz", (ParamAddress("R1", "value"),),
                         (ObservableSpec("node_voltage", "out"),))),
@@ -385,7 +385,7 @@ class TestDeterminism:
         return cfgs
 
     def test_n088_triple_determinism(self):
-        from academic_core.domain.engineering.lab.run import execute_run
+        from academic_core.domain.circuits.lab.run import execute_run
         for name, circuit, definition in self._all_kinds():
             first = None
             for trial in range(3):
@@ -407,7 +407,7 @@ class TestDeterminism:
                 assert signature == first, name
 
     def test_n089_insertion_order_invariance(self):
-        from academic_core.domain.engineering.mna.analysis import (
+        from academic_core.domain.circuits.mna.analysis import (
             ParamAddress as _A)
         s = new_session()
         d1 = ExperimentDefinition(
@@ -444,7 +444,7 @@ class TestRegressionMarkers:
     def test_n109_float_free(self):
         import ast
         from pathlib import Path
-        for path in sorted((Path("src/academic_core/domain/engineering/lab")
+        for path in sorted((Path("src/academic_core/domain/circuits/lab")
                             ).glob("*.py")):
             src = path.read_text(encoding="utf-8")
             assert "float(" not in src, path.name
@@ -457,7 +457,7 @@ class TestRegressionMarkers:
         # lab -> engines only: no engine module may import lab/.
         import ast
         from pathlib import Path
-        base = Path("src/academic_core/domain/engineering")
+        base = Path("src/academic_core/domain/circuits")
         offenders = []
         for path in sorted(base.rglob("*.py")):
             if "lab" in path.parts:
@@ -497,10 +497,10 @@ class TestRegressionMarkers:
         try:
             proc = subprocess.run(
                 ["git", "status", "--short", "--",
-                 "src/academic_core/domain/engineering/mna",
-                 "src/academic_core/domain/engineering/ac",
-                 "src/academic_core/domain/engineering/circuit.py",
-                 "src/academic_core/domain/engineering/units.py"],
+                 "src/academic_core/domain/circuits/mna",
+                 "src/academic_core/domain/circuits/ac",
+                 "src/academic_core/domain/circuits/circuit.py",
+                 "src/academic_core/domain/circuits/units.py"],
                 capture_output=True, text=True, timeout=60)
         except FileNotFoundError:
             pytest.skip("git unavailable")
@@ -512,7 +512,7 @@ class TestBenchmarks:
     def test_bench_diagnostic(self):
         # Diagnostic only: counts + wall time printed, never asserted.
         import time
-        from academic_core.domain.engineering.lab.run import execute_run
+        from academic_core.domain.circuits.lab.run import execute_run
         t0 = time.perf_counter()
         s = new_session()
         d = op_definition(probes=(("v", VoltageProbe("out", "0")),),
@@ -531,7 +531,7 @@ class TestBenchmarks:
     def test_bench_families_diagnostic(self):
         # Diagnostic only: per-family counts/sizes, no time assertions.
         import time
-        from academic_core.domain.engineering.lab.run import execute_run
+        from academic_core.domain.circuits.lab.run import execute_run
         from f8n_lab_common import rc_step, transient_definition
         rows = []
         s = create_session("bench-tr", rc_step())

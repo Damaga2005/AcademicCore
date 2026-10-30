@@ -11,13 +11,13 @@ from __future__ import annotations
 
 import pytest
 
-from academic_core.domain.engineering.circuit import Circuit, Component, BLOCK
-from academic_core.domain.engineering.circuits.bloques import SubSheet
-from academic_core.domain.engineering.circuits.contrato import EntradaInvalida
-from academic_core.domain.engineering.circuits.salidas import (
+from academic_core.domain.circuits.circuit import Circuit, Component, BLOCK
+from academic_core.domain.circuits.circuits.bloques import SubSheet
+from academic_core.domain.circuits.circuits.contrato import EntradaInvalida
+from academic_core.domain.circuits.circuits.salidas import (
     BomRow, bom, bom_csv, informe_practica, netlist_jerarquico, render_informe,
 )
-from academic_core.domain.engineering.units import parse_quantity as q
+from academic_core.domain.circuits.units import parse_quantity as q
 
 
 def comp(ref, tipo, valor, pines, md=None, params=None):

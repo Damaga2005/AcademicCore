@@ -13,8 +13,8 @@ from __future__ import annotations
 import math
 from typing import Tuple
 
-from academic_core.domain.engineering.mathlab.senales import sinc
-from academic_core.domain.engineering.signals.errors import SignalsError, SignalsStatus
+from academic_core.domain.circuits.mathlab.senales import sinc
+from academic_core.domain.circuits.signals.errors import SignalsError, SignalsStatus
 
 
 __all__ = [

@@ -18,7 +18,7 @@ inspected, never mutated.
 
 from __future__ import annotations
 
-from academic_core.domain.engineering.ac.errors import (
+from academic_core.domain.circuits.ac.errors import (
     FloatingCircuitError,
     MissingReferenceError,
 )

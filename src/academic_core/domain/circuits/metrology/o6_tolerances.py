@@ -30,10 +30,10 @@ from dataclasses import dataclass
 from decimal import Decimal
 from typing import Sequence
 
-from academic_core.domain.engineering.math.trig import decimal_sqrt, make_context
-from academic_core.domain.engineering.mathlab.eventos import Generador
-from academic_core.domain.engineering.mathlab.probabilidad import Phi, normal_std
-from academic_core.domain.engineering.metrology.errors import (
+from academic_core.domain.circuits.math.trig import decimal_sqrt, make_context
+from academic_core.domain.circuits.mathlab.eventos import Generador
+from academic_core.domain.circuits.mathlab.probabilidad import Phi, normal_std
+from academic_core.domain.circuits.metrology.errors import (
     MetrologyError,
     MetrologyStatus,
 )

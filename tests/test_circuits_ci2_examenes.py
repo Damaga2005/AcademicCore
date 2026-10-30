@@ -7,7 +7,7 @@ si falla, dice el id. Lo ausente está listado en `AUSENTES`, no inventado.
 
 from __future__ import annotations
 
-from academic_core.domain.engineering.circuits.examenes import (
+from academic_core.domain.circuits.circuits.examenes import (
     AUSENTES, CASOS, comprueba,
 )
 

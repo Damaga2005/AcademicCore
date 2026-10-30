@@ -1,7 +1,7 @@
 """Regresiones de verificación exacta para el solver de EDO."""
 
-from academic_core.domain.engineering.mathlab import edo
-from academic_core.domain.engineering.mathlab import mvexpr as mx
+from academic_core.domain.circuits.mathlab import edo
+from academic_core.domain.circuits.mathlab import mvexpr as mx
 
 
 def test_eq0_acepta_una_identidad_demostrable():
@@ -16,7 +16,7 @@ def test_eq0_no_confunde_ceros_en_puntos_fijos_con_identidad():
 
 
 def test_certificacion_no_se_declara_completa_si_hay_operaciones_sin_muestra():
-    from academic_core.domain.engineering.mathlab.pulido import Auditoria
+    from academic_core.domain.circuits.mathlab.pulido import Auditoria
 
     auditoria = Auditoria(comprobadas=1, sin_muestra=("operacion_sin_caso",))
     assert not auditoria.certifica

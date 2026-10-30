@@ -16,11 +16,11 @@ from fractions import Fraction
 
 import pytest
 
-from academic_core.domain.engineering.circuits import (
+from academic_core.domain.circuits.circuits import (
     calc_dc, calc_opamp, calc_tiempo,
 )
-from academic_core.domain.engineering.circuits.calculadoras import CALC, busca
-from academic_core.domain.engineering.circuits.contrato import EntradaInvalida
+from academic_core.domain.circuits.circuits.calculadoras import CALC, busca
+from academic_core.domain.circuits.circuits.contrato import EntradaInvalida
 
 
 def _cerca(a, b, tol=Decimal("1e-9")):

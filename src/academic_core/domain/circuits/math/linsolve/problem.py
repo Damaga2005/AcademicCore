@@ -28,14 +28,14 @@ from enum import Enum
 from fractions import Fraction
 from typing import Union
 
-from academic_core.domain.engineering.math.decimal_complex import DecimalComplex
-from academic_core.domain.engineering.math.linsolve.errors import (
+from academic_core.domain.circuits.math.decimal_complex import DecimalComplex
+from academic_core.domain.circuits.math.linsolve.errors import (
     DimensionMismatchError,
     EmptySystemError,
     InvalidEntryError,
     NonSquareError,
 )
-from academic_core.domain.engineering.math.rational import RationalComplex
+from academic_core.domain.circuits.math.rational import RationalComplex
 
 Entry = Union[RationalComplex, DecimalComplex, int, Fraction, Decimal]
 
@@ -98,7 +98,7 @@ def _coerce_rational(value: object) -> RationalComplex:
 
 def _coerce_decimal(value: object) -> tuple[DecimalComplex, bool]:
     """Return (entry, was_approximate_conversion)."""
-    from academic_core.domain.engineering.math.trig import make_context
+    from academic_core.domain.circuits.math.trig import make_context
 
     if isinstance(value, DecimalComplex):
         return value, False

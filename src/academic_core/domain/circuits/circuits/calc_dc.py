@@ -11,14 +11,14 @@ from __future__ import annotations
 from decimal import Decimal
 from fractions import Fraction
 
-from academic_core.domain.engineering.circuit import Circuit, Component
-from academic_core.domain.engineering.circuits.calculadoras import (
+from academic_core.domain.circuits.circuit import Circuit, Component
+from academic_core.domain.circuits.circuits.calculadoras import (
     CALC, Calculadora, _base, _mag, _q, _res, busca, registra,
 )
-from academic_core.domain.engineering.circuits.contrato import (
+from academic_core.domain.circuits.circuits.contrato import (
     Traza, con_precision, declara,
 )
-from academic_core.domain.engineering.units import Quantity
+from academic_core.domain.circuits.units import Quantity
 
 E12 = (10, 12, 15, 18, 22, 27, 33, 39, 47, 56, 68, 82)
 E24 = (10, 11, 12, 13, 15, 16, 18, 20, 22, 24, 27, 30, 33, 36, 39, 43,
@@ -30,7 +30,7 @@ def _tabla(serie: str) -> tuple:
         return E12
     if serie.upper() == "E24":
         return E24
-    from academic_core.domain.engineering.circuits.contrato import (
+    from academic_core.domain.circuits.circuits.contrato import (
         EntradaInvalida,
     )
     raise EntradaInvalida(f"serie {serie!r}; E12 o E24 en la ola 1")
@@ -51,7 +51,7 @@ def calc_ohm_potencia(dadas: dict[str, str]):
         if k in dadas:
             vals[k] = _base(_mag(dadas[k], u, k))
     if len(vals) != 2:
-        from academic_core.domain.engineering.circuits.contrato import (
+        from academic_core.domain.circuits.circuits.contrato import (
             EntradaInvalida,
         )
         raise EntradaInvalida(
@@ -59,7 +59,7 @@ def calc_ohm_potencia(dadas: dict[str, str]):
     t = Traza()
     V, I, R, P = (vals.get(k) for k in "VIRP")
     if "R" in vals and vals["R"] == 0:
-        from academic_core.domain.engineering.circuits.contrato import (
+        from academic_core.domain.circuits.circuits.contrato import (
             EntradaInvalida,
         )
         raise EntradaInvalida("R = 0 con tensión dada: corriente infinita")
@@ -84,7 +84,7 @@ def calc_ohm_potencia(dadas: dict[str, str]):
         V = I * R if I is not None else None
         f = "I = √(P/R); V = I·R"
     if I is None or V is None or R is None:
-        from academic_core.domain.engineering.circuits.contrato import (
+        from academic_core.domain.circuits.circuits.contrato import (
             EntradaInvalida,
         )
         raise EntradaInvalida("división por cero con estos datos")
@@ -112,7 +112,7 @@ def calc_serie_e(valor: str, serie: str = "E12", unidad: str = "ohm"):
     q = _mag(valor, unidad, "el valor")
     base = _base(q)
     if base <= 0:
-        from academic_core.domain.engineering.circuits.contrato import (
+        from academic_core.domain.circuits.circuits.contrato import (
             EntradaInvalida,
         )
         raise EntradaInvalida("la serie E es para valores positivos")
@@ -159,7 +159,7 @@ registra(Calculadora(
 def calc_serie_paralelo(valores: str, conexion: str, elemento: str = "R",
                         unidad: str = "ohm"):
     """Req de N en serie o paralelo (R, C o L con su dual)."""
-    from academic_core.domain.engineering.circuits.contrato import (
+    from academic_core.domain.circuits.circuits.contrato import (
         EntradaInvalida,
     )
     calc = CALC["CI-CALC-serie-paralelo"]
@@ -193,8 +193,8 @@ def calc_serie_paralelo(valores: str, conexion: str, elemento: str = "R",
 
 def _req_por_mna(vals: list, con: str, unidad: str):
     """Monta fuente 1 + red y compara V/I contra Req."""
-    from academic_core.domain.engineering.circuits.solver import resolver_dc
-    from academic_core.domain.engineering.units import Quantity, parse_unit
+    from academic_core.domain.circuits.circuits.solver import resolver_dc
+    from academic_core.domain.circuits.units import Quantity, parse_unit
     c = Circuit("verif")
     if con == "serie":
         c.add(Component("V1", "V", Quantity(Decimal(1), parse_unit("V")),
@@ -238,7 +238,7 @@ def calc_divisor(vin: str, r1: str, r2: str, rl: str | None = None):
     R1 = Fraction(_base(_mag(r1, "ohm", "R1")))
     R2 = Fraction(_base(_mag(r2, "ohm", "R2")))
     if R1 <= 0 or R2 <= 0:
-        from academic_core.domain.engineering.circuits.contrato import (
+        from academic_core.domain.circuits.circuits.contrato import (
             EntradaInvalida,
         )
         raise EntradaInvalida("R1 y R2 positivas")
@@ -253,7 +253,7 @@ def calc_divisor(vin: str, r1: str, r2: str, rl: str | None = None):
                     f"{vin}, {r1}, {r2}", t, ok, det, "V")
     RL = Fraction(_base(_mag(rl, "ohm", "RL")))
     if RL <= 0:
-        from academic_core.domain.engineering.circuits.contrato import (
+        from academic_core.domain.circuits.circuits.contrato import (
             EntradaInvalida,
         )
         raise EntradaInvalida("RL positiva (o ausente)")
@@ -272,8 +272,8 @@ def calc_divisor(vin: str, r1: str, r2: str, rl: str | None = None):
 
 
 def _divisor_por_mna(Vi, R1, R2, RL):
-    from academic_core.domain.engineering.circuits.solver import resolver_dc
-    from academic_core.domain.engineering.units import Quantity, parse_unit
+    from academic_core.domain.circuits.circuits.solver import resolver_dc
+    from academic_core.domain.circuits.units import Quantity, parse_unit
     try:
         c = Circuit("divisor-mna")
         d = lambda f: Quantity(Decimal(f.numerator) / Decimal(f.denominator),
@@ -301,7 +301,7 @@ registra(Calculadora(
 
 def calc_delta_y(valores: str, sentido: str):
     """Δ→Y (Ra=Rb·Rc/Σ) o Y→Δ, con vuelta como segundo camino."""
-    from academic_core.domain.engineering.circuits.contrato import (
+    from academic_core.domain.circuits.circuits.contrato import (
         EntradaInvalida,
     )
     calc = CALC["CI-CALC-delta-y"]
@@ -358,7 +358,7 @@ def calc_wheatstone(r1, r2, r3, r4, vs):
          for i, v in enumerate((r1, r2, r3, r4))]
     Vs = Fraction(_base(_mag(vs, "V", "Vs")))
     if any(x <= 0 for x in R):
-        from academic_core.domain.engineering.circuits.contrato import (
+        from academic_core.domain.circuits.circuits.contrato import (
             EntradaInvalida,
         )
         raise EntradaInvalida("ramas positivas")
@@ -379,8 +379,8 @@ def calc_wheatstone(r1, r2, r3, r4, vs):
 
 
 def _puente_por_mna(R, Vs):
-    from academic_core.domain.engineering.circuits.solver import resolver_dc
-    from academic_core.domain.engineering.units import Quantity, parse_unit
+    from academic_core.domain.circuits.circuits.solver import resolver_dc
+    from academic_core.domain.circuits.units import Quantity, parse_unit
     r1, r2, r3, r4 = R
     d = lambda f: Quantity(Decimal(f.numerator) / Decimal(f.denominator),
                            parse_unit("ohm"))
@@ -415,7 +415,7 @@ def calc_thevenin_carga(vth, rth, rl):
     Rth = Fraction(_base(_mag(rth, "ohm", "Rth")))
     RL = Fraction(_base(_mag(rl, "ohm", "RL")))
     if Rth <= 0 or RL < 0:
-        from academic_core.domain.engineering.circuits.contrato import (
+        from academic_core.domain.circuits.circuits.contrato import (
             EntradaInvalida,
         )
         raise EntradaInvalida("Rth > 0 y RL ≥ 0")
@@ -456,7 +456,7 @@ registra(Calculadora(
 
 def calc_millman(ramas: str):
     """Vm = Σ(Vk/Rk + Ik)/ΣGk. Rama: 'V=12,R=4', 'I=0.5' o 'R=10'."""
-    from academic_core.domain.engineering.circuits.contrato import (
+    from academic_core.domain.circuits.circuits.contrato import (
         EntradaInvalida,
     )
     calc = CALC["CI-CALC-millman"]
@@ -503,8 +503,8 @@ def calc_millman(ramas: str):
 
 
 def _millman_por_mna(ramas: str):
-    from academic_core.domain.engineering.circuits.solver import resolver_dc
-    from academic_core.domain.engineering.units import Quantity, parse_unit
+    from academic_core.domain.circuits.circuits.solver import resolver_dc
+    from academic_core.domain.circuits.units import Quantity, parse_unit
     c = Circuit("millman-mna")
     n = [0]
     for br in ramas.split(";"):
@@ -548,7 +548,7 @@ registra(Calculadora(
 
 def calc_divisor_diseno(vin: str, vout: str, serie: str = "E12"):
     """Dadas Vin y Vout, las 5 mejores parejas (R1, R2) de la serie."""
-    from academic_core.domain.engineering.circuits.contrato import (
+    from academic_core.domain.circuits.circuits.contrato import (
         EntradaInvalida, Traza,
     )
     calc = CALC["CI-CALC-divisor-diseno"]
@@ -625,7 +625,7 @@ def calc_puente_galgas(vs: str, r: str, gf: str, deformacion: str,
     GF = Fraction(_base(_mag(gf, "1", "GF")))
     eps = Fraction(_base(_mag(deformacion, "1", "ε")))
     Rh = Fraction(_base(_mag(r_hilo, "ohm", "Rhilo")))
-    from academic_core.domain.engineering.circuits.contrato import EntradaInvalida
+    from academic_core.domain.circuits.circuits.contrato import EntradaInvalida
     if configuracion not in ("1/4", "1/2", "completo"):
         raise EntradaInvalida("configuración: «1/4», «1/2» o «completo»")
     if R <= 0 or GF <= 0 or Rh < 0:

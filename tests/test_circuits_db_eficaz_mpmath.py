@@ -22,8 +22,8 @@ from fractions import Fraction
 import mpmath as mp
 import pytest
 
-from academic_core.domain.engineering.circuits import calc_tiempo, calc_unidades
-from academic_core.domain.engineering.circuits.contrato import EntradaInvalida
+from academic_core.domain.circuits.circuits import calc_tiempo, calc_unidades
+from academic_core.domain.circuits.circuits.contrato import EntradaInvalida
 
 mp.mp.dps = 50
 

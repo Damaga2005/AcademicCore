@@ -39,8 +39,8 @@ from __future__ import annotations
 
 from fractions import Fraction
 
-from academic_core.domain.engineering.mathlab import mvexpr as mx
-from academic_core.domain.engineering.mathlab import poly as P
+from academic_core.domain.circuits.mathlab import mvexpr as mx
+from academic_core.domain.circuits.mathlab import poly as P
 from academic_core.errors import UnsupportedError
 
 #: how many extra terms a quotient may need to cancel a common zero at the centre,
@@ -97,7 +97,7 @@ def _const(e: mx.Expr) -> P.Polynomial:
     It goes through the trigonometric simplifier first, so ``sin(pi)`` arrives as
     ``0`` and ``cos(pi/3)`` as ``1/2`` instead of as atoms nobody can compare to zero.
     """
-    from academic_core.domain.engineering.mathlab import trig as T
+    from academic_core.domain.circuits.mathlab import trig as T
 
     if (isinstance(e, mx.Call) and len(e.args) == 1 and e.name in _EN_CERO
             and mx.exact_value(e.args[0]) == 0):
@@ -320,7 +320,7 @@ def _limpio(c: P.Polynomial) -> mx.Expr:
     The trigonometric simplifier folds the radicals and the notable values; the ring
     normal form is applied again afterwards so that what comes back is canonical.
     """
-    from academic_core.domain.engineering.mathlab import trig as T
+    from academic_core.domain.circuits.mathlab import trig as T
 
     q = _racional(c)
     if q is not None:

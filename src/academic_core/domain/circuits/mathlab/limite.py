@@ -40,8 +40,8 @@ import math
 from dataclasses import dataclass
 from fractions import Fraction
 
-from academic_core.domain.engineering.mathlab import mvexpr as mx
-from academic_core.domain.engineering.mathlab.trace import Trace
+from academic_core.domain.circuits.mathlab import mvexpr as mx
+from academic_core.domain.circuits.mathlab.trace import Trace
 from academic_core.errors import UnsupportedError, ValidationError
 
 W = "_w"              # the variable that runs to +∞
@@ -169,7 +169,7 @@ class _NoCuadratico(Exception):
 
 def _en_q_raiz(e: mx.Expr, r: list) -> tuple[Fraction, Fraction]:
     """e = a + b·√r exactly, for ONE square-free r (shared through the list ``r``)."""
-    from academic_core.domain.engineering.mathlab import raices as RZ
+    from academic_core.domain.circuits.mathlab import raices as RZ
 
     if isinstance(e, mx.Num):
         return Fraction(e.value), Fraction(0)
@@ -246,7 +246,7 @@ def _pliega(e: mx.Expr) -> mx.Expr:
         except (_NoCuadratico, ZeroDivisionError):
             pass
         else:
-            from academic_core.domain.engineering.mathlab import raices as RZ
+            from academic_core.domain.circuits.mathlab import raices as RZ
 
             return RZ._mas_raiz(a, b, r[0] if r else Fraction(1))
     if isinstance(e, mx.Neg):
@@ -318,7 +318,7 @@ def _pliega(e: mx.Expr) -> mx.Expr:
 
 
 def _limpio(e: mx.Expr) -> mx.Expr:
-    from academic_core.domain.engineering.mathlab import calculators as K
+    from academic_core.domain.circuits.mathlab import calculators as K
 
     if _FIN[0] is not None:
         import time
@@ -397,7 +397,7 @@ def _cero(e: mx.Expr) -> bool:
 def _identico_cero(e: mx.Expr) -> bool:
     """Exactly 0 as an element of the polynomial ring over its atoms (w − 1·w,
     ln w − ln w); a sampled «looks like 0» never counts."""
-    from academic_core.domain.engineering.mathlab import poly as P
+    from academic_core.domain.circuits.mathlab import poly as P
 
     try:
         if P.is_zero(P.as_poly(e)):
@@ -855,7 +855,7 @@ def _taylor_funcion(nombre: str, a0: mx.Expr, n: int) -> list[mx.Expr]:
     conocido = _taylor_conocido(nombre, a0, n)
     if conocido is not None:
         return conocido
-    from academic_core.domain.engineering.mathlab import derive_mv as DM
+    from academic_core.domain.circuits.mathlab import derive_mv as DM
 
     z = "_z"
     f: mx.Expr = mx.Call(nombre, (mx.Sym(z),))
@@ -1148,7 +1148,7 @@ def _f_menos_valor(e: mx.Expr) -> Termino | None:
     """f(g) − c con g → L y f(L) = c: f(g) − f(L) ~ f′(L)·(g − L) si f′(L) ≠ 0.
     e^(x·ln x) − 1 cerca de 0⁺: la serie de Laurent no existe (ln en 0), pero
     e^g − 1 ~ g sí (auditoría 2026-10-12)."""
-    from academic_core.domain.engineering.mathlab import derive_mv as DM
+    from academic_core.domain.circuits.mathlab import derive_mv as DM
 
     izq, der = e.left, e.right
     signo = 1 if isinstance(e, mx.Add) else -1
@@ -1431,7 +1431,7 @@ def _funcion(e: mx.Call) -> Termino | Acotada | None:
         if not _cero(valor):
             return Termino(valor)
         # f(L) = 0: f(arg) ~ f′(L)·(arg − L)
-        from academic_core.domain.engineering.mathlab import derive_mv as DM
+        from academic_core.domain.circuits.mathlab import derive_mv as DM
 
         z = mx.Sym("_z")
         derivada = _limpio(mx.substitute(DM.differentiate(mx.Call(nombre, (z,)), "_z"),
@@ -1579,7 +1579,7 @@ def _ln_desarrolla(e: mx.Expr) -> mx.Expr:
 
 def _exp_separa(arg: mx.Expr, var: str) -> mx.Expr:
     """e^(Σ) = Π: q·ln u (q racional) → u^q y las constantes salen como e^c."""
-    from academic_core.domain.engineering.mathlab import multiple as MI
+    from academic_core.domain.circuits.mathlab import multiple as MI
 
     factores, resto = [], []
 
@@ -1616,7 +1616,7 @@ def _exp_separa(arg: mx.Expr, var: str) -> mx.Expr:
 def _separa_cociente(q: mx.Expr) -> mx.Expr:
     """N/D con D monomio: Σ (términos de N)/D, para que cada sumando del exponente se
     simplifique solo (x·ln x/x = ln x)."""
-    from academic_core.domain.engineering.mathlab import poly as P
+    from academic_core.domain.circuits.mathlab import poly as P
 
     if not isinstance(q, mx.Div):
         return q
@@ -1651,7 +1651,7 @@ def _coef_ln(t):
 
 def _potencias_variables(e: mx.Expr, var: str) -> mx.Expr:
     """Cada f^g con f y g dependientes de la variable pasa a e^(g·ln f) desarrollado."""
-    from academic_core.domain.engineering.mathlab import multiple as MI
+    from academic_core.domain.circuits.mathlab import multiple as MI
 
     cambio = [False]
 
@@ -1940,7 +1940,7 @@ def _reescritura_asintotica(e: mx.Expr, var: str, punto: str, lado: str) -> mx.E
         return e
     if nueva == e:
         return e
-    from academic_core.domain.engineering.mathlab import multiple as MI
+    from academic_core.domain.circuits.mathlab import multiple as MI
 
     try:
         return MI._limpio(nueva)   # 1 − (1 − 2/(e^(2x) + 1)) → 2/(e^(2x) + 1)
@@ -2140,7 +2140,7 @@ def _limite(expresion: mx.Expr, var: str, punto: str, lado: str, trace: Trace) -
     proc_pasos: tuple[str, ...] = ()
     proc_metodo: str = ""
     try:
-        from academic_core.domain.engineering.mathlab import limites_metodos as LM_met
+        from academic_core.domain.circuits.mathlab import limites_metodos as LM_met
         if not LM_met._RESOLVIENDO:
             p_res = LM_met.resolver_limite_completo(expresion, var, punto, lado)
             if p_res and p_res.pasos and _iguales(
@@ -2352,7 +2352,7 @@ def limite_con_parametro(expresion: mx.Expr, var: str, punto: str, parametro: st
     """The limit as a function of the parameter: generic case, the values of the
     parameter that annul an assumed coefficient, and sign intervals when the sign of
     a parametric coefficient decides ±∞."""
-    from academic_core.domain.engineering.mathlab import raices as RZ
+    from academic_core.domain.circuits.mathlab import raices as RZ
 
     trace = trace if trace is not None else Trace()
     _PARAMETROS.clear()

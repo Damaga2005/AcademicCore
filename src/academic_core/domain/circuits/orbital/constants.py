@@ -16,7 +16,7 @@ from __future__ import annotations
 
 from decimal import Decimal
 
-from academic_core.domain.engineering.control.errors import ControlError, ControlStatus
+from academic_core.domain.circuits.control.errors import ControlError, ControlStatus
 
 # G = 6.67430e-11 m^3 kg^-1 s^-2 (CODATA 2018, exact decimal spelling).
 G_NEWTON = Decimal("6.67430E-11")
@@ -46,5 +46,5 @@ def gravitational_parameter(mass_kg: Decimal) -> Decimal:
         raise _fail(ControlStatus.INVALID, "mass must be Decimal")
     if not mass_kg.is_finite() or mass_kg <= 0:
         raise _fail(ControlStatus.INVALID, "mass must be finite and > 0")
-    from academic_core.domain.engineering.math import make_context
+    from academic_core.domain.circuits.math import make_context
     return make_context().multiply(G_NEWTON, mass_kg)

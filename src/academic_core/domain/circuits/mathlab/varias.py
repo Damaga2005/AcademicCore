@@ -19,8 +19,8 @@ import math
 from dataclasses import dataclass
 from fractions import Fraction
 
-from academic_core.domain.engineering.mathlab import mvexpr as mx
-from academic_core.domain.engineering.mathlab.trace import Trace
+from academic_core.domain.circuits.mathlab import mvexpr as mx
+from academic_core.domain.circuits.mathlab.trace import Trace
 from academic_core.errors import UnsupportedError, ValidationError
 
 
@@ -33,14 +33,14 @@ def _no(mensaje: str) -> UnsupportedError:
 
 
 def _num(q) -> mx.Expr:
-    from academic_core.domain.engineering.mathlab import limite as LM
+    from academic_core.domain.circuits.mathlab import limite as LM
 
     return LM._num(q)
 
 
 def _a_num(valor) -> mx.Expr:
     """int/Fraction/str/expr → expresión exacta."""
-    from academic_core.domain.engineering.mathlab import limite as LM
+    from academic_core.domain.circuits.mathlab import limite as LM
 
     if isinstance(valor, mx.Expr):
         return valor
@@ -74,8 +74,8 @@ def _a_frac(valor, que: str) -> Fraction:
 
 def _eval_exacta(e: mx.Expr, punto: dict[str, mx.Expr]):
     """Sustituir y plegar a número exacto; None si no es exacto."""
-    from academic_core.domain.engineering.mathlab import limite as LM
-    from academic_core.domain.engineering.mathlab import trig as T
+    from academic_core.domain.circuits.mathlab import limite as LM
+    from academic_core.domain.circuits.mathlab import trig as T
 
     v = e
     for nombre, val in punto.items():
@@ -91,17 +91,17 @@ def _eval_exacta(e: mx.Expr, punto: dict[str, mx.Expr]):
 
 def _d(f: mx.Expr, v: str, trace: Trace | None = None) -> mx.Expr:
     """Parcial plegada a forma presentable (2·x, no 2·x¹+0)."""
-    from academic_core.domain.engineering.mathlab import derive_mv as DM
-    from academic_core.domain.engineering.mathlab import limite as LM
+    from academic_core.domain.circuits.mathlab import derive_mv as DM
+    from academic_core.domain.circuits.mathlab import limite as LM
 
-    from academic_core.domain.engineering.mathlab import multiple as MI
+    from academic_core.domain.circuits.mathlab import multiple as MI
 
     return MI._bonito(LM._limpio(DM.differentiate(f, v, trace)))
 
 
 def _es_cero_racional(e: mx.Expr) -> bool:
     """0 idéntico como función racional en alguna variable libre."""
-    from academic_core.domain.engineering.mathlab import poly as P
+    from academic_core.domain.circuits.mathlab import poly as P
 
     try:
         if P.is_zero(P.as_poly(e)):
@@ -136,7 +136,7 @@ def _prelin(e: mx.Expr) -> mx.Expr:
 
 def _lin(e: mx.Expr, incognitas: set[str]) -> tuple[dict[str, Fraction], Fraction] | None:
     """e = Σ cᵢ·uᵢ + c₀ por forma normal de polinomio; None si no es lineal exacta."""
-    from academic_core.domain.engineering.mathlab import poly as P
+    from academic_core.domain.circuits.mathlab import poly as P
 
     try:
         p = P.as_poly(_prelin(e))
@@ -202,7 +202,7 @@ _CAMINOS = [("y = 0", "recta"), ("x = 0", "recta"),
 def limites_direccionales(f: mx.Expr, vars: list[str], punto: dict,
                           trace: Trace | None = None) -> Direccionales:
     """Límite por rectas y parábolas con el motor 1V exacto."""
-    from academic_core.domain.engineering.mathlab import limite as LM
+    from academic_core.domain.circuits.mathlab import limite as LM
 
     trace = trace if trace is not None else Trace()
     if len(vars) != 2:
@@ -250,9 +250,9 @@ def _prueba_existencia(F, ux, uy, valor_txt: str, trace) -> str | None:
     """Existencia del límite en (0, 0) de F(u_x, u_y) = L, probada:
     1) composición: F = g(w) con una sola subexpresión w(u) → 0, y lím g = L en 1V;
     2) acotación en polares: |F − L| ≤ h(r) con h(r) → 0 (|cos t|, |sen t| ≤ 1)."""
-    from academic_core.domain.engineering.mathlab import limite as LM
-    from academic_core.domain.engineering.mathlab import multiple as MI
-    from academic_core.domain.engineering.mathlab import poly as Pm
+    from academic_core.domain.circuits.mathlab import limite as LM
+    from academic_core.domain.circuits.mathlab import multiple as MI
+    from academic_core.domain.circuits.mathlab import poly as Pm
 
     if valor_txt in ("+∞", "−∞", "no existe"):
         return None
@@ -359,9 +359,9 @@ def _prueba_existencia(F, ux, uy, valor_txt: str, trace) -> str | None:
 
 
 def _cota_polar(G, ux, uy, valor_txt, trace) -> str | None:
-    from academic_core.domain.engineering.mathlab import limite as LM
-    from academic_core.domain.engineering.mathlab import multiple as MI
-    from academic_core.domain.engineering.mathlab import poly as Pm
+    from academic_core.domain.circuits.mathlab import limite as LM
+    from academic_core.domain.circuits.mathlab import multiple as MI
+    from academic_core.domain.circuits.mathlab import poly as Pm
 
     r_, t_ = mx.Sym("r__"), mx.Sym("t__")
     G = mx.substitute(mx.substitute(G, ux, mx.Mul(r_, mx.Call("cos", (t_,)))),
@@ -408,8 +408,8 @@ def _cota_polar(G, ux, uy, valor_txt, trace) -> str | None:
 
 def _r_positivo(e):
     """r ≥ 0 en polares: √(c·r^(2k)) = r^k·√c y |r| = r."""
-    from academic_core.domain.engineering.mathlab import multiple as MI
-    from academic_core.domain.engineering.mathlab import poly as Pm
+    from academic_core.domain.circuits.mathlab import multiple as MI
+    from academic_core.domain.circuits.mathlab import poly as Pm
 
     if isinstance(e, mx.Root) and e.degree == 2 or (
             isinstance(e, mx.Call) and e.name == "sqrt"):
@@ -500,7 +500,7 @@ def _camino(F: mx.Expr, ux: str, uy: str, nombre: str) -> mx.Expr:
 def derivada_direccional(f: mx.Expr, vars: list[str], punto: dict, direccion: list,
                          trace: Trace | None = None):
     """∇f(p)·û con û unitario exacto; comprobada por diferencias finitas."""
-    from academic_core.domain.engineering.mathlab import limite as LM
+    from academic_core.domain.circuits.mathlab import limite as LM
 
     trace = trace if trace is not None else Trace()
     grad = [_d(f, v, trace) for v in vars]
@@ -581,7 +581,7 @@ def jacobiana(fs: list[mx.Expr], vars: list[str],
 
 
 def _verifica_jacobiana(fs, vars, J, trace) -> None:
-    from academic_core.domain.engineering.mathlab import verify as V
+    from academic_core.domain.circuits.mathlab import verify as V
 
     puntos = V.sampled_points(sorted(set(vars)), count=6)
     malos = 0
@@ -607,8 +607,8 @@ def _verifica_jacobiana(fs, vars, J, trace) -> None:
 def cadena(f: mx.Expr, sustituciones: dict[str, mx.Expr], t: str,
             trace: Trace | None = None) -> mx.Expr:
     """d/dt f(x(t)) = Σ ∂f/∂xᵢ·dxᵢ/dt, verificada contra derivar lo sustituido."""
-    from academic_core.domain.engineering.mathlab import limite as LM
-    from academic_core.domain.engineering.mathlab import verify as V
+    from academic_core.domain.circuits.mathlab import limite as LM
+    from academic_core.domain.circuits.mathlab import verify as V
 
     trace = trace if trace is not None else Trace()
     total: mx.Expr = mx.Num(Fraction(0))
@@ -635,7 +635,7 @@ def cadena(f: mx.Expr, sustituciones: dict[str, mx.Expr], t: str,
 
 def implicita(F: mx.Expr, x: str, y: str, trace: Trace | None = None) -> mx.Expr:
     """y′ = −Fx/Fy con Fy ≠ 0 comprobado; identidad Fx + Fy·y′ = 0 exacta."""
-    from academic_core.domain.engineering.mathlab import limite as LM
+    from academic_core.domain.circuits.mathlab import limite as LM
 
     trace = trace if trace is not None else Trace()
     Fx, Fy = _d(F, x, trace), _d(F, y, trace)
@@ -673,7 +673,7 @@ def hessiana(f: mx.Expr, vars: list[str], punto: dict | None = None,
     H = [[_d(_d(f, a), b) for b in vars] for a in vars]
     trace.regla("mv.hessiana", "matriz de segundas derivadas (Schwarz: simétrica)",
                 why="el orden de derivación no importa con parciales continuas")
-    from academic_core.domain.engineering.mathlab import verify as V
+    from academic_core.domain.circuits.mathlab import verify as V
 
     for i in range(len(vars)):
         for j in range(i + 1, len(vars)):
@@ -711,7 +711,7 @@ def hessiana(f: mx.Expr, vars: list[str], punto: dict | None = None,
 
 
 def _menores(M: list[list[Fraction]]) -> list[Fraction]:
-    from academic_core.domain.engineering.mathlab import lineal as L
+    from academic_core.domain.circuits.mathlab import lineal as L
 
     K = L.cuerpo("Q")
     return [Fraction(L.determinante([[K.de(M[i][j]) for j in range(k)] for i in range(k)], K))
@@ -719,7 +719,7 @@ def _menores(M: list[list[Fraction]]) -> list[Fraction]:
 
 
 def _sylvester(M: list[list[Fraction]]) -> str:
-    from academic_core.domain.engineering.mathlab import lineal as L
+    from academic_core.domain.circuits.mathlab import lineal as L
 
     n = len(M)
     K = L.cuerpo("Q")
@@ -747,7 +747,7 @@ def _sylvester(M: list[list[Fraction]]) -> str:
 
 
 def _signos_autovalores(M: list[list[Fraction]]) -> tuple[int, int]:
-    from academic_core.domain.engineering.mathlab import algebra as AL
+    from academic_core.domain.circuits.mathlab import algebra as AL
 
     c = AL.polinomio_caracteristico(M)
     while c and c[0] == 0:
@@ -796,7 +796,7 @@ def _clasifica(f: mx.Expr, vars: list[str], punto: tuple, trace: Trace) -> str:
 def _clasifica_entorno(f, vars, punto, trace) -> str | None:
     """Hessiana degenerada: signo de f(p + h) − f(p) en muchas direcciones y radios.
     Valores mayores y menores ⇒ silla; si no, extremo (comprobación numérica)."""
-    from academic_core.domain.engineering.mathlab import multiple as MI
+    from academic_core.domain.circuits.mathlab import multiple as MI
 
     fc = MI.compilar(f, list(vars))
     if fc is None:
@@ -889,7 +889,7 @@ def puntos_criticos(f: mx.Expr, vars: list[str],
                     trace: Trace | None = None) -> list[tuple[tuple, str]]:
     """Todos los puntos críticos aislados (∇f = 0, también no lineal) y su clase
     por la Hessiana; coordenadas exactas (racionales o con √) o numéricas."""
-    from academic_core.domain.engineering.mathlab import sistemas as S
+    from academic_core.domain.circuits.mathlab import sistemas as S
 
     trace = trace if trace is not None else Trace()
     if not vars:
@@ -932,7 +932,7 @@ def _nodos_mv(e):
 
 def _lineal_entera(e: mx.Expr, vars: list[str]) -> dict[str, int] | None:
     """e = Σ kᵢ·vᵢ con kᵢ enteros (sin término constante)."""
-    from academic_core.domain.engineering.mathlab import poly as Pm
+    from academic_core.domain.circuits.mathlab import poly as Pm
 
     try:
         p = Pm.as_poly(e)
@@ -991,7 +991,7 @@ def _a_seno_coseno(e: mx.Expr, vars: list[str]) -> mx.Expr:
 
 def _angulo(sv, cv) -> mx.Expr:
     """θ ∈ [0, 2π) con sen θ = s, cos θ = c: q·π si es notable; si no, arccos."""
-    from academic_core.domain.engineering.mathlab import multiple as MI
+    from academic_core.domain.circuits.mathlab import multiple as MI
 
     sx, cx = sv.x, cv.x
     ang = math.atan2(sx, cx) % (2 * math.pi)
@@ -1006,7 +1006,7 @@ def _angulo(sv, cv) -> mx.Expr:
 def _criticos_trigonometricos(f, vars, grad, trace):
     """∇f = 0 con sen/cos de combinaciones enteras: sᵥ = sen v, cᵥ = cos v con
     sᵥ² + cᵥ² = 1 lo vuelve polinómico; cada (s, c) da un ángulo único en [0, 2π)."""
-    from academic_core.domain.engineering.mathlab import sistemas as S
+    from academic_core.domain.circuits.mathlab import sistemas as S
 
     incog = [p + v for v in vars for p in ("s_", "c_")]
     ecs = [_a_seno_coseno(g, vars) for g in grad]
@@ -1043,9 +1043,9 @@ def conjunto_critico(f: mx.Expr, vars: list[str], trace: Trace | None = None):
     quedan. f es constante en cada componente conexa de la curva (∇f = 0 en
     ella); su valor se da exacto en puntos racionales de la curva y la clase se
     decide comparando f con su valor en un entorno."""
-    from academic_core.domain.engineering.mathlab import multiple as MI
-    from academic_core.domain.engineering.mathlab import poly as Pm
-    from academic_core.domain.engineering.mathlab import sistemas as S
+    from academic_core.domain.circuits.mathlab import multiple as MI
+    from academic_core.domain.circuits.mathlab import poly as Pm
+    from academic_core.domain.circuits.mathlab import sistemas as S
 
     trace = trace if trace is not None else Trace()
     grad = [_d(f, v, trace) for v in vars]
@@ -1091,7 +1091,7 @@ def conjunto_critico(f: mx.Expr, vars: list[str], trace: Trace | None = None):
                 continue        # ya está en la curva
             pts.append((punto, _clasifica(f, vars, punto, trace)))
     # puntos exactos de la curva: se fija todo menos la última variable
-    from academic_core.domain.engineering.mathlab import raices as RZ
+    from academic_core.domain.circuits.mathlab import raices as RZ
     import itertools
 
     muestras = []
@@ -1170,9 +1170,9 @@ def conjunto_critico(f: mx.Expr, vars: list[str], trace: Trace | None = None):
 
 def _clase_por_composicion(f, vars, h, c, trace) -> str | None:
     """f = φ(w) con w(x, y) y la curva w = w₀ (φ′(w₀) = 0): el signo de φ″(w₀) decide."""
-    from academic_core.domain.engineering.mathlab import multiple as MI
-    from academic_core.domain.engineering.mathlab import poly as Pm
-    from academic_core.domain.engineering.mathlab import sistemas as S
+    from academic_core.domain.circuits.mathlab import multiple as MI
+    from academic_core.domain.circuits.mathlab import poly as Pm
+    from academic_core.domain.circuits.mathlab import sistemas as S
 
     he = Pm.to_expr({tuple((nm, e) for nm, e in zip(vars, ex_) if e): cc for ex_, cc in h.items()})
     for w in _subexpresiones(f, set(vars)):
@@ -1210,9 +1210,9 @@ def criticos_composicion(f: mx.Expr, vars: list[str], trace: Trace | None = None
     """f = φ(w) con w polinómica y φ de una variable (sen, exp, …): ∇f = φ′(w)·∇w,
     luego los críticos son ∇w = 0 (puntos, por Gröbner) y los conjuntos de nivel
     w = w₀ con φ′(w₀) = 0 (curvas enteras), clasificadas por el signo de φ″(w₀)."""
-    from academic_core.domain.engineering.mathlab import multiple as MI
-    from academic_core.domain.engineering.mathlab import raices as RZ
-    from academic_core.domain.engineering.mathlab import sistemas as S
+    from academic_core.domain.circuits.mathlab import multiple as MI
+    from academic_core.domain.circuits.mathlab import raices as RZ
+    from academic_core.domain.circuits.mathlab import sistemas as S
 
     trace = trace if trace is not None else Trace()
     W = "w__"
@@ -1292,8 +1292,8 @@ def criticos_composicion(f: mx.Expr, vars: list[str], trace: Trace | None = None
 
 def _alcanza(w, w0, vars) -> bool:
     """¿Toma w el valor w₀ en algún punto real? (se fijan las demás variables)."""
-    from academic_core.domain.engineering.mathlab import multiple as MI
-    from academic_core.domain.engineering.mathlab import raices as RZ
+    from academic_core.domain.circuits.mathlab import multiple as MI
+    from academic_core.domain.circuits.mathlab import raices as RZ
 
     nivel = MI._limpio(mx.Sub(w, w0))
     for c in (0, 1, -1, 2, -2):
@@ -1311,7 +1311,7 @@ def _alcanza(w, w0, vars) -> bool:
 def _clase_compuesta(f, w, phi, d1, d2, W, vars, punto, trace) -> str:
     """Punto con ∇w = 0: si w tiene ahí un extremo estricto y φ es estrictamente monótona
     o tiene extremo estricto en w₀ = w(p), la clase de f sale exacta de los signos."""
-    from academic_core.domain.engineering.mathlab import multiple as MI
+    from academic_core.domain.circuits.mathlab import multiple as MI
 
     try:
         cw = _clasifica(w, vars, punto, Trace())
@@ -1342,7 +1342,7 @@ def _clase_compuesta(f, w, phi, d1, d2, W, vars, punto, trace) -> str:
 def _familia_niveles(w, phi, d2, W, vars, ceros, aislados_w, trace) -> str | None:
     """Ceros de φ′ en progresión aritmética w₀ = a + k·d: describe la familia entera de
     niveles críticos con su clase según la paridad de k."""
-    from academic_core.domain.engineering.mathlab import multiple as MI
+    from academic_core.domain.circuits.mathlab import multiple as MI
 
     rs = sorted((r for r in ceros.raices if r.exacta), key=lambda r: r.x)
     if len(rs) < 4:
@@ -1405,8 +1405,8 @@ def _familia_niveles(w, phi, d2, W, vars, ceros, aislados_w, trace) -> str | Non
 def _clase_por_nivel(f, vars, muestras, trace) -> str | None:
     """f = φ(w) (∇f ∥ ∇w idénticamente) con w polinómica: en un punto crítico de la
     curva φ′(w₀) = 0, luego ∂²f/∂v² = φ″(w₀)·(∂w/∂v)² y el signo de φ″ sale exacto."""
-    from academic_core.domain.engineering.mathlab import multiple as MI
-    from academic_core.domain.engineering.mathlab import sistemas as S
+    from academic_core.domain.circuits.mathlab import multiple as MI
+    from academic_core.domain.circuits.mathlab import sistemas as S
 
     if len(vars) < 2:
         return None
@@ -1469,7 +1469,7 @@ def _clase_por_nivel(f, vars, muestras, trace) -> str | None:
 def _clase_exacta(f, vars, h, valores, trace) -> str | None:
     """f − c = h^m·g con g de signo constante (polinomio sin ceros reales comprobado como
     constante, o exponencial): prueba exacta de máximo/mínimo no estricto o silla."""
-    from academic_core.domain.engineering.mathlab import sistemas as S
+    from academic_core.domain.circuits.mathlab import sistemas as S
 
     unicos = []
     for v in valores:
@@ -1507,8 +1507,8 @@ def _clase_exacta(f, vars, h, valores, trace) -> str | None:
         _ = resto_f, ex
         return clase + " (exacto: f − c = constante·hᵐ)"
     if m % 2 == 0:
-        from academic_core.domain.engineering.mathlab import multiple as MI
-        from academic_core.domain.engineering.mathlab import poly as Pm
+        from academic_core.domain.circuits.mathlab import multiple as MI
+        from academic_core.domain.circuits.mathlab import poly as Pm
 
         g = MI._bonito(Pm.to_expr({tuple((nm, e) for nm, e in zip(vars, ex_) if e): cc
                                    for ex_, cc in p.items()}))
@@ -1529,7 +1529,7 @@ def _sustituye_todo(f, p):
 def taylor2(f: mx.Expr, vars: list[str], centro: dict[str, mx.Expr],
             trace: Trace | None = None) -> mx.Expr:
     """P₂ = f(a) + ∇f·h + ½hᵀHh exacto; sin cota inventada (se dice)."""
-    from academic_core.domain.engineering.mathlab import limite as LM
+    from academic_core.domain.circuits.mathlab import limite as LM
 
     trace = trace if trace is not None else Trace()
     if not vars:
@@ -1598,9 +1598,9 @@ def lagrange(f: mx.Expr, g, vars: list[str],
     que el sistema de Lagrange no ve —el mínimo de x sobre la cúspide y² = x³
     está en (0, 0)—: se AÑADEN a la lista y, si se pasa ``no_regulares``, se
     anotan ahí para que quien presente el resultado lo diga."""
-    from academic_core.domain.engineering.mathlab import limite as LM
-    from academic_core.domain.engineering.mathlab import multiple as MI
-    from academic_core.domain.engineering.mathlab import sistemas as S
+    from academic_core.domain.circuits.mathlab import limite as LM
+    from academic_core.domain.circuits.mathlab import multiple as MI
+    from academic_core.domain.circuits.mathlab import sistemas as S
 
     trace = trace if trace is not None else Trace()
     if not vars:
@@ -1695,7 +1695,7 @@ def lagrange(f: mx.Expr, g, vars: list[str],
 def comprueba_constante(f, gs, vars, c, trace) -> None:
     """f − c ∈ ⟨g₁, …⟩ (forma normal 0 respecto de su base de Gröbner): f = c en
     TODA la ligadura, exacto (no solo en los puntos de prueba)."""
-    from academic_core.domain.engineering.mathlab import sistemas as S
+    from academic_core.domain.circuits.mathlab import sistemas as S
 
     try:
         polis = [S._a_exp(S.a_polinomio(g, list(vars), Trace()), list(vars)) for g in gs]
@@ -1726,7 +1726,7 @@ def _constante_en_ligadura(f, gs, vars):
     """Valor de f si es el mismo en muchos puntos de la ligadura (una ligadura
     polinómica en 2 o 3 variables: se fijan todas menos la primera en una rejilla y
     se resuelve en ella)."""
-    from academic_core.domain.engineering.mathlab import raices as RZ
+    from academic_core.domain.circuits.mathlab import raices as RZ
 
     if len(gs) != 1 or len(vars) not in (2, 3):
         return None
@@ -1753,8 +1753,8 @@ def _constante_en_ligadura(f, gs, vars):
 
 
 def _valor_f(f: mx.Expr, vars: list[str], punto: tuple):
-    from academic_core.domain.engineering.mathlab import limite as LM
-    from academic_core.domain.engineering.mathlab import trig as T
+    from academic_core.domain.circuits.mathlab import limite as LM
+    from academic_core.domain.circuits.mathlab import trig as T
 
     if all(isinstance(c, Fraction) for c in punto):
         v = _eval_exacta(f, dict(zip(vars, punto)))
@@ -1840,8 +1840,8 @@ def _rango_jacobiana_en_punto(gs, vars, s: dict) -> int | None:
 def _avisa_singulares(gs, vars, trace) -> list:
     """Lagrange exige ∇g ≠ 0 (o rango completo m) en la ligadura: se comprueba si hay
     puntos de la ligadura donde falla rg(Dg) < m, que serían candidatos extra (Teorema 5.17 y Lema 9.3)."""
-    from academic_core.domain.engineering.mathlab import limite as LM
-    from academic_core.domain.engineering.mathlab import sistemas as S
+    from academic_core.domain.circuits.mathlab import limite as LM
+    from academic_core.domain.circuits.mathlab import sistemas as S
     import itertools
 
     m = len(gs)
@@ -1960,7 +1960,7 @@ def extremos_recinto(f: mx.Expr, vars: list[str], recinto: tuple,
 def _extremos_region(f: mx.Expr, vars: list[str], g, trace: Trace) -> Recinto:
     """Weierstrass en {g ≤ 0}: críticos con g < 0, Lagrange en g = 0 y los puntos
     singulares de la frontera (∇g = 0), que Lagrange no ve."""
-    from academic_core.domain.engineering.mathlab import sistemas as S
+    from academic_core.domain.circuits.mathlab import sistemas as S
 
     g = g if isinstance(g, mx.Expr) else mx.parse(str(g))
     _acotada(g, vars, trace)
@@ -1983,7 +1983,7 @@ def _extremos_region(f: mx.Expr, vars: list[str], g, trace: Trace) -> Recinto:
         if c is not None:
             candidatos.append(("toda la frontera (f constante en ella)", c, _float(c)))
         else:
-            from academic_core.domain.engineering.mathlab import limite as LM
+            from academic_core.domain.circuits.mathlab import limite as LM
 
             lam = "lam"
             ecs = [LM._limpio(mx.Sub(_d(f, v), mx.Mul(mx.Sym(lam), _d(g, v)))) for v in vars]
@@ -2028,7 +2028,7 @@ def _direcciones(n: int) -> list[tuple[float, ...]]:
 def _acotada(g: mx.Expr, vars: list[str], trace: Trace) -> None:
     """{g ≤ 0} acotado: la parte de mayor grado de g (polinómica) es > 0 en todas las
     direcciones (y de grado par)."""
-    from academic_core.domain.engineering.mathlab import poly as Pm
+    from academic_core.domain.circuits.mathlab import poly as Pm
 
     try:
         p = Pm.as_poly(g)
@@ -2054,7 +2054,7 @@ def _acotada(g: mx.Expr, vars: list[str], trace: Trace) -> None:
 
 def _extremos_lado(g, var, ia, ib, trace):
     """Extremos de f en un lado; si f es constante en él, sus dos extremos."""
-    from academic_core.domain.engineering.mathlab import estudio as ES
+    from academic_core.domain.circuits.mathlab import estudio as ES
 
     a, b = mx.parse(str(ia)), mx.parse(str(ib))
     if var not in mx.variables(g) or _es_cero_racional(_d(g, var)):
@@ -2072,7 +2072,7 @@ def _extremos_lado(g, var, ia, ib, trace):
 def _caja_region(g: mx.Expr, vars: list[str]) -> list[tuple[float, float]]:
     """Caja que contiene {g ≤ 0} (acotado): en cada dirección, el radio más lejano con
     g ≤ 0 (barrido logarítmico y bisección)."""
-    from academic_core.domain.engineering.mathlab import multiple as MI
+    from academic_core.domain.circuits.mathlab import multiple as MI
 
     n = len(vars)
     gc = MI.compilar(g, list(vars))
@@ -2133,8 +2133,8 @@ def _valores_no_aislados(ecs, incognitas, f, vars, dentro, caja, trace) -> list[
     polinomio se resuelve (ecs, m(f) = 0): si sus puntos están aislados se toman los
     que caen dentro; si forman una curva (f es constante en ella) se corta con
     x = c, y = c… para ver si pasa por dentro."""
-    from academic_core.domain.engineering.mathlab import poly as Pm
-    from academic_core.domain.engineering.mathlab import sistemas as S
+    from academic_core.domain.circuits.mathlab import poly as Pm
+    from academic_core.domain.circuits.mathlab import sistemas as S
 
     w = "w__"
     polis = [S.a_polinomio(e, incognitas, Trace()) for e in ecs]

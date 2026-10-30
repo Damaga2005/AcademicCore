@@ -22,11 +22,11 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from academic_core.documents import ast as A
-from academic_core.domain.engineering.circuit import BLOCK, Circuit
-from academic_core.domain.engineering.circuits.bloques import (
+from academic_core.domain.circuits.circuit import BLOCK, Circuit
+from academic_core.domain.circuits.circuits.bloques import (
     SubSheet, aplanar, subckt_text,
 )
-from academic_core.domain.engineering.circuits.contrato import EntradaInvalida
+from academic_core.domain.circuits.circuits.contrato import EntradaInvalida
 
 __all__ = ["BomRow", "bom", "bom_csv", "netlist_jerarquico",
            "informe_practica", "render_informe"]
@@ -101,7 +101,7 @@ def netlist_jerarquico(circuito: Circuit,
     if usadas:
         # el ciclo (A dentro de B dentro de A) lo denuncia `aplanar`; sin esto se
         # emitían los dos .subckt recursivos como si fuera un netlist válido
-        from academic_core.domain.engineering.circuits.bloques import aplanar
+        from academic_core.domain.circuits.circuits.bloques import aplanar
         aplanar(circuito, biblioteca)
     partes = [_cuerpo_sin_end(circuito.to_storage())]
     for nombre in sorted(usadas):
@@ -177,7 +177,7 @@ def _clave_de(c) -> tuple[str, str, str]:
         return tipo, "", ""
     # forma canónica de ingeniería: 1000 Ω y 1 kΩ son la misma pieza (antes salían
     # en dos filas de la lista de materiales)
-    from academic_core.domain.engineering.units import parse_unit
+    from academic_core.domain.circuits.units import parse_unit
 
     unidad, valor_q = c.value.unit, c.value.value
     base = (valor_q * unidad.factor).normalize()

@@ -1,6 +1,6 @@
 from academic_core.infrastructure.assessment import AssessmentRepository
 from academic_core.infrastructure.authoring import AuthoringStore
-from academic_core.infrastructure.engineering import EngineeringRepository
+from academic_core.infrastructure.circuits import EngineeringRepository
 from academic_core.infrastructure.ngspice import (
     HEALTH_NETLIST, NgSpiceBackend, NgSpiceDiscovery, RuntimeInfo, SimulationExecution,
 )

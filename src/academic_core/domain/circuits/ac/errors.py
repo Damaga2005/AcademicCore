@@ -18,7 +18,7 @@ failures are below.
 
 from __future__ import annotations
 
-from academic_core.domain.engineering.mna.errors import (
+from academic_core.domain.circuits.mna.errors import (
     CircularControlError,
     DimensionalityError,
     FloatingCircuitError,

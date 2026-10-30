@@ -28,11 +28,11 @@ from __future__ import annotations
 from dataclasses import dataclass
 from fractions import Fraction
 
-from academic_core.domain.engineering.mathlab import mvexpr as mx
-from academic_core.domain.engineering.mathlab import verify as V
-from academic_core.domain.engineering.mathlab.trace import Trace
-from academic_core.domain.engineering.symbolic import derive as _e01_derive
-from academic_core.domain.engineering.symbolic import steps as _e01_steps
+from academic_core.domain.circuits.mathlab import mvexpr as mx
+from academic_core.domain.circuits.mathlab import verify as V
+from academic_core.domain.circuits.mathlab.trace import Trace
+from academic_core.domain.circuits.symbolic import derive as _e01_derive
+from academic_core.domain.circuits.symbolic import steps as _e01_steps
 from academic_core.errors import UnsupportedError
 
 
@@ -225,7 +225,7 @@ def derivada_directa(e: mx.Expr, v: str) -> mx.Expr:
                 raise _no_rule(f"sin regla para derivar {n.name}")
             return M.Mul(tabla[n.name](), du)
         raise _no_rule(f"sin regla para derivar {type(n).__name__}")
-    from academic_core.domain.engineering.mathlab import multiple as MI
+    from academic_core.domain.circuits.mathlab import multiple as MI
 
     return MI._limpio(d(e))
 
@@ -238,7 +238,7 @@ def _expressible(e: mx.Expr) -> bool:
 
 
 def _has_calculus(e: mx.Expr) -> bool:
-    from academic_core.domain.engineering.mathlab import mvexpr as _m
+    from academic_core.domain.circuits.mathlab import mvexpr as _m
 
     for node in _walk_all(e):
         if isinstance(node, (_m.Integral, _m.Limit, _m.Sum, _m.Derivative)):
@@ -248,7 +248,7 @@ def _has_calculus(e: mx.Expr) -> bool:
 
 def _walk_all(e: mx.Expr):
     """Every node, calculus bindings included (local copy to avoid the import)."""
-    from academic_core.domain.engineering.mathlab import mvexpr as _m
+    from academic_core.domain.circuits.mathlab import mvexpr as _m
 
     yield e
     if isinstance(e, (_m.Sym, _m.Num, _m.Const)):

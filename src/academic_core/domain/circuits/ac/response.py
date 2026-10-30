@@ -32,14 +32,14 @@ from dataclasses import dataclass
 from decimal import Decimal
 from enum import Enum
 
-from academic_core.domain.engineering.ac.impedance import (
+from academic_core.domain.circuits.ac.impedance import (
     OHM_SYMBOL,
     SIEMENS_SYMBOL,
     ImpedanceError,
     deactivate_sources,
 )
-from academic_core.domain.engineering.ac.phasors import magnitude, phase, to_polar
-from academic_core.domain.engineering.ac.solution import ACStatus
+from academic_core.domain.circuits.ac.phasors import magnitude, phase, to_polar
+from academic_core.domain.circuits.ac.solution import ACStatus
 
 BASIS_NETWORK_TRANSFER = "network-transfer"
 BASIS_OPERATING_POINT_RATIO = "operating-point-ratio"
@@ -123,7 +123,7 @@ class TransferFunction:
         return to_polar(self.require_defined())
 
     def to_dict(self) -> dict:
-        from academic_core.domain.engineering.ac.phasors import fmt_cartesian
+        from academic_core.domain.circuits.ac.phasors import fmt_cartesian
 
         return {
             "kind": self.kind.value,
@@ -206,8 +206,8 @@ def network_transfer(problem, solution, input_source: str, input_ep: Endpoint,
     there. A non-SOLVED derived solve yields an explicitly labeled
     undefined transfer carrying the solver status.
     """
-    from academic_core.domain.engineering.ac.solver import solve_ac
-    from academic_core.domain.engineering.circuit import Circuit
+    from academic_core.domain.circuits.ac.solver import solve_ac
+    from academic_core.domain.circuits.circuit import Circuit
 
     if solution.status != ACStatus.SOLVED:
         raise ImpedanceError(
@@ -279,7 +279,7 @@ class ResponseDefinition:
             )
 
     def to_dict(self) -> dict:
-        from academic_core.domain.engineering.ac.impedance import PortDefinition
+        from academic_core.domain.circuits.ac.impedance import PortDefinition
         t = self.target
         if isinstance(t, PortDefinition):
             td: object = t.to_dict()
@@ -335,11 +335,11 @@ def linear_frequencies(start, stop, n: int) -> list:
     Explicit working-context arithmetic (never ambient rounding) for the
     step; n == 1 yields [start] and requires start == stop.
     """
-    from academic_core.domain.engineering.ac.operating_point import (
+    from academic_core.domain.circuits.ac.operating_point import (
         ACOperatingPoint as _OP,
     )
-    from academic_core.domain.engineering.math.trig import make_context
-    from academic_core.domain.engineering.units import (
+    from academic_core.domain.circuits.math.trig import make_context
+    from academic_core.domain.circuits.units import (
         FREQUENCY,
         Quantity,
         parse_quantity,
@@ -366,7 +366,7 @@ def linear_frequencies(start, stop, n: int) -> list:
     if fb < fa:
         raise ImpedanceError("linear sweep requires start <= stop")
     step = ctx.divide(ctx.subtract(fb, fa), Decimal(n - 1))
-    from academic_core.domain.engineering.units import parse_unit
+    from academic_core.domain.circuits.units import parse_unit
 
     hz = parse_unit("Hz")
     return [Quantity(ctx.add(fa, ctx.multiply(step, Decimal(i))), hz)
@@ -374,7 +374,7 @@ def linear_frequencies(start, stop, n: int) -> list:
 
 
 def _normalize_frequencies(frequencies) -> list:
-    from academic_core.domain.engineering.units import (
+    from academic_core.domain.circuits.units import (
         FREQUENCY,
         Quantity,
         parse_quantity,
@@ -412,11 +412,11 @@ def frequency_response(circuit, definition: ResponseDefinition,
     import hashlib
     import json
 
-    from academic_core.domain.engineering.ac.problem import build_ac_problem
-    from academic_core.domain.engineering.ac.solution import ACStatus
-    from academic_core.domain.engineering.ac.solver import solve_ac
-    from academic_core.domain.engineering.ac.topology import reference_net
-    from academic_core.domain.engineering.math.linsolve.problem import NumericMode
+    from academic_core.domain.circuits.ac.problem import build_ac_problem
+    from academic_core.domain.circuits.ac.solution import ACStatus
+    from academic_core.domain.circuits.ac.solver import solve_ac
+    from academic_core.domain.circuits.ac.topology import reference_net
+    from academic_core.domain.circuits.math.linsolve.problem import NumericMode
 
     if not isinstance(definition, ResponseDefinition):
         raise ImpedanceError(
@@ -431,7 +431,7 @@ def frequency_response(circuit, definition: ResponseDefinition,
         if observer is not None:
             observer.sweep_frequency(index, freq.to_base())
         try:
-            from academic_core.domain.engineering.ac.operating_point import (
+            from academic_core.domain.circuits.ac.operating_point import (
                 ACOperatingPoint,
             )
             op = ACOperatingPoint.from_frequency(freq, ground)
@@ -485,7 +485,7 @@ def frequency_response(circuit, definition: ResponseDefinition,
 
 
 def _status_of(exc: Exception):
-    from academic_core.domain.engineering.ac.solution import ACStatus
+    from academic_core.domain.circuits.ac.solution import ACStatus
 
     name = type(exc).__name__
     if "Unsupported" in name:
@@ -494,7 +494,7 @@ def _status_of(exc: Exception):
 
 
 def _evaluate_definition(definition: ResponseDefinition, problem, solution):
-    from academic_core.domain.engineering.ac.impedance import (
+    from academic_core.domain.circuits.ac.impedance import (
         PortDefinition,
         branch_admittance,
         branch_impedance,

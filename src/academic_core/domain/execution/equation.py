@@ -52,9 +52,9 @@ from __future__ import annotations
 
 import re
 
-from academic_core.domain.engineering.calc import calculate
-from academic_core.domain.engineering.equations import ALLOWED_FUNCS, evaluate, parse_equation
-from academic_core.domain.engineering.units import parse_quantity
+from academic_core.domain.circuits.calc import calculate
+from academic_core.domain.circuits.equations import ALLOWED_FUNCS, evaluate, parse_equation
+from academic_core.domain.circuits.units import parse_quantity
 from academic_core.domain.execution.model import (
     EventKind,
     ExecutionTrace,

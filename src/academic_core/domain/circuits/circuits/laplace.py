@@ -20,7 +20,7 @@ from decimal import Decimal
 from fractions import Fraction
 from math import factorial
 
-from academic_core.domain.engineering.circuits.contrato import EntradaInvalida
+from academic_core.domain.circuits.circuits.contrato import EntradaInvalida
 
 #: coeficientes de mayor a menor grado
 Poli = tuple
@@ -168,10 +168,10 @@ class Termino:
     formula: str = ""
 
     def evalua(self, t) -> Decimal:
-        from academic_core.domain.engineering.circuits.contrato import (
+        from academic_core.domain.circuits.circuits.contrato import (
             con_precision,
         )
-        from academic_core.domain.engineering.math.trig import (
+        from academic_core.domain.circuits.math.trig import (
             decimal_cos, decimal_sin, make_context,
         )
         if isinstance(t, float):
@@ -380,8 +380,8 @@ def valor_final(num: Poli, den: Poli) -> Fraction:
     """f(∞) = lim s→0 s·F(s). Exige polos estables (Routh certificado);
     con integrador doble o más no hay valor finito."""
     from decimal import Decimal as D
-    from academic_core.domain.engineering.control.poly import Polynomial
-    from academic_core.domain.engineering.control.stability import (
+    from academic_core.domain.circuits.control.poly import Polynomial
+    from academic_core.domain.circuits.control.stability import (
         routh_of_poly,
     )
     num = _limpia([Fraction(c) for c in num])

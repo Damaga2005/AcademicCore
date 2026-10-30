@@ -14,19 +14,19 @@ from dataclasses import dataclass
 from decimal import Decimal
 from fractions import Fraction
 
-from academic_core.domain.engineering.control.errors import ControlError, ControlStatus
-from academic_core.domain.engineering.control.poly import (
+from academic_core.domain.circuits.control.errors import ControlError, ControlStatus
+from academic_core.domain.circuits.control.poly import (
     Polynomial,
     durand_kerner_roots,
     make_polynomial,
 )
-from academic_core.domain.engineering.control.stability import pole_inventory
-from academic_core.domain.engineering.control.tf import (
+from academic_core.domain.circuits.control.stability import pole_inventory
+from academic_core.domain.circuits.control.tf import (
     TransferFunctionTF,
     feedback,
     tf_to_zpk,
 )
-from academic_core.domain.engineering.math import (
+from academic_core.domain.circuits.math import (
     DecimalComplex,
     decimal_cos,
     decimal_pi,
@@ -34,7 +34,7 @@ from academic_core.domain.engineering.math import (
     decimal_sqrt,
     make_context,
 )
-from academic_core.domain.engineering.math.logarithm import (
+from academic_core.domain.circuits.math.logarithm import (
     decimal_ln10,
     decimal_log10,
 )

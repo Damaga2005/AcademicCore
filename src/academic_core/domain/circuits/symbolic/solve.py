@@ -27,9 +27,9 @@ from __future__ import annotations
 from dataclasses import dataclass
 from fractions import Fraction
 
-from academic_core.domain.engineering.symbolic.expr import Expr, Num, depends, exact_value, invalid, no_rule, parse, substitute, text
-from academic_core.domain.engineering.symbolic.normal import linear_parts, simplify
-from academic_core.domain.engineering.symbolic.steps import StepLog
+from academic_core.domain.circuits.symbolic.expr import Expr, Num, depends, exact_value, invalid, no_rule, parse, substitute, text
+from academic_core.domain.circuits.symbolic.normal import linear_parts, simplify
+from academic_core.domain.circuits.symbolic.steps import StepLog
 
 OP = "ecuación"
 

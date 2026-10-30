@@ -24,14 +24,14 @@ from decimal import Decimal
 
 import pytest
 
-from academic_core.domain.engineering.calc import LIBRARY as F6_LIBRARY
-from academic_core.domain.engineering.circuit import Circuit, Component
-from academic_core.domain.engineering.circuits import ecuaciones as E
-from academic_core.domain.engineering.circuits import canonicos as K
-from academic_core.domain.engineering.circuits.contrato import EntradaInvalida
-from academic_core.domain.engineering.equations import evaluate, parse_equation
-from academic_core.domain.engineering.mna.solver import solve_linear_dc
-from academic_core.domain.engineering.units import parse_quantity as q
+from academic_core.domain.circuits.calc import LIBRARY as F6_LIBRARY
+from academic_core.domain.circuits.circuit import Circuit, Component
+from academic_core.domain.circuits.circuits import ecuaciones as E
+from academic_core.domain.circuits.circuits import canonicos as K
+from academic_core.domain.circuits.circuits.contrato import EntradaInvalida
+from academic_core.domain.circuits.equations import evaluate, parse_equation
+from academic_core.domain.circuits.mna.solver import solve_linear_dc
+from academic_core.domain.circuits.units import parse_quantity as q
 from academic_core.domain.electronics import calc as ECALC
 from academic_core.domain.electronics.equations import EQUATIONS as F8A_EQS
 
@@ -134,7 +134,7 @@ def test_lo_reutilizado_de_f6_coincide():
     con unidades al leerlas; lo que no puede cambiar es la matemática. Cada
     entrada reutilizada se evalúa con las mismas cantidades que la original
     de F6 y tiene que dar lo mismo."""
-    from academic_core.domain.engineering.calc import calculate
+    from academic_core.domain.circuits.calc import calculate
     casos = (
         ("ec:ohm-v", "ohm-v", {"I": "1 A", "R": "4.7 ohm"},
          {"I1": "1 A", "R1": "4.7 ohm"}),
@@ -352,7 +352,7 @@ PI50 = Decimal("3.14159265358979323846264338327950288419716939937510")
 
 
 def test_pi_es_constante_no_variable():
-    from academic_core.domain.engineering.equations import (
+    from academic_core.domain.circuits.equations import (
         ENGINE_VERSION, parse_equation,
     )
     assert ENGINE_VERSION == "engcalc/6.2"
@@ -364,7 +364,7 @@ def test_pi_es_constante_no_variable():
 def test_pi_puede_fijarse_desde_fuera():
     """El entorno gana, como con las unidades: quien quiera fijar π lo fija,
     y el cálculo lo dice con sus números, no con los de dentro."""
-    from academic_core.domain.engineering.equations import evaluate, parse_equation
+    from academic_core.domain.circuits.equations import evaluate, parse_equation
     ec = parse_equation("v = 2 * pi")
     assert evaluate(ec, {}).to_base() - 2 * PI50 < Decimal("1e-40")
     fijado = evaluate(ec, {"pi": q("3")}).to_base()
@@ -372,7 +372,7 @@ def test_pi_puede_fijarse_desde_fuera():
 
 
 def test_kelvin_y_tasas():
-    from academic_core.domain.engineering.units import UnitError, parse_unit
+    from academic_core.domain.circuits.units import UnitError, parse_unit
     assert q("300 K").dim_name == "temperature"
     assert q("1 kelvin").to_base() == Decimal(1)
     assert (q("10 W") * q("5 K/W")).to_base() == Decimal(50)
@@ -388,10 +388,10 @@ def test_kelvin_y_tasas():
 def test_smith_gamma_real_contra_rf():
     """ec:smith-gamma documenta Γ=(ZL−Z0)/(ZL+Z0); con valores reales el
     motor rf/smith.py tiene que dar lo mismo que la cuenta a mano."""
-    from academic_core.domain.engineering.math.decimal_complex import (
+    from academic_core.domain.circuits.math.decimal_complex import (
         DecimalComplex,
     )
-    from academic_core.domain.engineering.rf.smith import (
+    from academic_core.domain.circuits.rf.smith import (
         gamma_to_z_full, z_to_gamma_full,
     )
 
@@ -411,8 +411,8 @@ def test_potencia_compleja_contra_ac_power():
     motor ac/power.py tiene que dar P=10, Q=0, pf=1 en absorción."""
     from fractions import Fraction
 
-    from academic_core.domain.engineering.ac.power import compute_element_power
-    from academic_core.domain.engineering.math.rational import RationalComplex
+    from academic_core.domain.circuits.ac.power import compute_element_power
+    from academic_core.domain.circuits.math.rational import RationalComplex
     ep = compute_element_power(
         RationalComplex(Fraction(10), Fraction(0)),
         RationalComplex(Fraction(2), Fraction(0)), ref="R1")
@@ -424,12 +424,12 @@ def test_potencia_compleja_contra_ac_power():
 def _impedancia_constitutiva(comp_tipo, ref, valor, cantidad):
     """Monta fuente + R + elemento en serie, resuelve en AC a 1 kHz y lee la
     impedancia constitutiva de la rama (Z=1/Y del propio motor)."""
-    from academic_core.domain.engineering.ac.impedance import (
+    from academic_core.domain.circuits.ac.impedance import (
         ImpedanceCategory, branch_impedance,
     )
-    from academic_core.domain.engineering.ac.problem import build_ac_problem
-    from academic_core.domain.engineering.ac.solver import solve_ac
-    from academic_core.domain.engineering.ac.solution import ACStatus
+    from academic_core.domain.circuits.ac.problem import build_ac_problem
+    from academic_core.domain.circuits.ac.solver import solve_ac
+    from academic_core.domain.circuits.ac.solution import ACStatus
     c = Circuit(f"z{ref}")
     c.add(Component("V1", "V", q("10 V"), {"+": "n1", "-": "0"}))
     c.add(Component("R1", "R", q("100 ohm"), {"1": "n1", "2": "n2"}))

@@ -29,10 +29,10 @@ from dataclasses import dataclass, field
 from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
 
 from academic_core.domain import question_bank as QB
-from academic_core.domain.engineering.symbolic import expr as SX
-from academic_core.domain.engineering.symbolic import normal as SN
-from academic_core.domain.engineering.symbolic import numeric as SNUM
-from academic_core.domain.engineering.units import UnitError, parse_unit
+from academic_core.domain.circuits.symbolic import expr as SX
+from academic_core.domain.circuits.symbolic import normal as SN
+from academic_core.domain.circuits.symbolic import numeric as SNUM
+from academic_core.domain.circuits.units import UnitError, parse_unit
 from academic_core.domain.entities import DomainError
 from academic_core.errors import ValidationError
 
@@ -194,7 +194,7 @@ def _compare_numeric(expected: str, exp_unit: str, given: str,
         return giv_val, exp_val, ""
     eu = _unit_of(exp_unit, "expected")
     try:
-        from academic_core.domain.engineering.units import Quantity
+        from academic_core.domain.circuits.units import Quantity
         conv = Quantity(giv_val, _unit_of(given_unit, "given"))
         giv_eu = conv.convert_to(exp_unit).value
     except (UnitError, ValueError):

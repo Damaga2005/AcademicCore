@@ -14,11 +14,11 @@ from dataclasses import dataclass
 from decimal import Decimal
 from fractions import Fraction
 
-from academic_core.domain.engineering.circuits.contrato import (
+from academic_core.domain.circuits.circuits.contrato import (
     DIFIERE, FUERA_DE_RANGO, VERIFICADO, Resultado, Sello, Traza,
     declara, magnitud,
 )
-from academic_core.domain.engineering.units import Quantity
+from academic_core.domain.circuits.units import Quantity
 
 
 @dataclass(frozen=True)
@@ -57,7 +57,7 @@ def _mag(texto, unidad: str, que: str):
 
 
 def _q(valor: Fraction | Decimal, unidad: str) -> Quantity:
-    from academic_core.domain.engineering.units import parse_unit
+    from academic_core.domain.circuits.units import parse_unit
     if isinstance(valor, Fraction):
         valor = Decimal(valor.numerator) / Decimal(valor.denominator)
     return Quantity(valor, parse_unit(unidad))

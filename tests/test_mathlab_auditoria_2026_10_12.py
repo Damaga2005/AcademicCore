@@ -12,10 +12,10 @@ from fractions import Fraction
 
 import pytest
 
-from academic_core.domain.engineering.mathlab import calculators  # noqa: F401  registra las operaciones
-from academic_core.domain.engineering.mathlab import contract as C
-from academic_core.domain.engineering.mathlab import multiple as MI
-from academic_core.domain.engineering.mathlab import mvexpr as mx
+from academic_core.domain.circuits.mathlab import calculators  # noqa: F401  registra las operaciones
+from academic_core.domain.circuits.mathlab import contract as C
+from academic_core.domain.circuits.mathlab import multiple as MI
+from academic_core.domain.circuits.mathlab import mvexpr as mx
 
 
 def calc(op, entrada, **kw):
@@ -274,7 +274,7 @@ def test_limite_fuera_del_dominio_lo_dice_sin_variables_internas():
 
 
 def test_la_comprobacion_numerica_sigue_rechazando_valores_falsos():
-    from academic_core.domain.engineering.mathlab import limite as LM
+    from academic_core.domain.circuits.mathlab import limite as LM
 
     for e, p, falso in [("sin(x)/x", "0", "1.001"), ("ln(x)", "oo", "5"),
                         ("(exp(x)-1-x-x^2/2)/x^3", "0", "1/5"), ("x^2", "oo", "1000")]:
@@ -283,7 +283,7 @@ def test_la_comprobacion_numerica_sigue_rechazando_valores_falsos():
 
 
 def test_dominio_periodico_se_declara():
-    from academic_core.domain.engineering.mathlab import inequaciones as IQ
+    from academic_core.domain.circuits.mathlab import inequaciones as IQ
 
     assert IQ.dominio(mx.parse("2*sin(x)*cos(x)/sin(2x)"), "x").texto().endswith(
         "se repite cada π")
@@ -318,7 +318,7 @@ def test_oscilante_sin_amortiguar_diverge(texto):
 
 
 def test_cero_acotado_no_se_convierte_en_potencia():
-    from academic_core.domain.engineering.mathlab import limite as LM
+    from academic_core.domain.circuits.mathlab import limite as LM
 
     t = LM.principal(mx.parse("sin(_w)*_w^(-1/2)/2"))
     assert isinstance(t, LM._CeroAcotado)
@@ -392,6 +392,6 @@ def test_un_limite_parametrico_no_inventa_casos(expr, casos):
     # las comprobaciones auxiliares («¿la base vale 1?» para nombrar 1^∞, o la
     # comparación de los límites laterales) no son supuestos del resultado:
     # antes aparecían a = e y a = 1 como casos aparte, según el orden de los tests
-    from academic_core.domain.engineering.mathlab import limite as LM
+    from academic_core.domain.circuits.mathlab import limite as LM
     r = LM.limite_con_parametro(mx.parse(expr), "x", "0", "a")
     assert tuple(c.condicion for c in r) == casos

@@ -28,18 +28,18 @@ from PySide6.QtWidgets import (
     QTableWidgetItem, QTextEdit, QVBoxLayout, QWidget,
 )
 
-from academic_core.domain.engineering.gum import (
+from academic_core.domain.circuits.gum import (
     GUMResult,
     InputQuantity,
     MeasurementModel,
     evaluate_gum,
 )
-from academic_core.domain.engineering.metrology.o6_tolerances import (
+from academic_core.domain.circuits.metrology.o6_tolerances import (
     ResultadoTolerancias,
     Tolerancia,
     analizar_tolerancias,
 )
-from academic_core.domain.engineering.metrology.o7_montecarlo import (
+from academic_core.domain.circuits.metrology.o7_montecarlo import (
     ResultadoMonteCarlo,
     simular_gum,
 )

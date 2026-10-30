@@ -34,8 +34,8 @@ import random
 from decimal import Decimal
 from fractions import Fraction
 
-from academic_core.domain.engineering.circuits.contrato import EntradaInvalida, con_precision
-from academic_core.domain.engineering.math.trig import decimal_cos, decimal_pi, decimal_sin
+from academic_core.domain.circuits.circuits.contrato import EntradaInvalida, con_precision
+from academic_core.domain.circuits.math.trig import decimal_cos, decimal_pi, decimal_sin
 
 __all__ = ["sigma_delta_general", "adc_pipeline_15", "snr_jitter", "metaestabilidad"]
 
@@ -65,7 +65,7 @@ def _cuantiza(v: Fraction, niveles: int) -> Fraction:
 def sigma_delta_general(amplitud="0.5", osr=32, n_muestras=4096, ciclos=3, *,
                         orden: int = 2, bits: int = 1, cota: str = "20") -> dict:
     """Σ-Δ de orden 1 o 2 con cuantizador de `bits` bits; la identidad exacta."""
-    from academic_core.domain.engineering.dsp.dft import fft
+    from academic_core.domain.circuits.dsp.dft import fft
     A = Decimal(str(amplitud))
     if orden not in (1, 2):
         raise EntradaInvalida("orden 1 o 2")

@@ -35,13 +35,13 @@ from dataclasses import dataclass
 from decimal import Decimal
 from fractions import Fraction
 
-from academic_core.domain.engineering.circuit import Circuit, Component
-from academic_core.domain.engineering.circuits.calculadoras import _base, _mag
-from academic_core.domain.engineering.circuits.contrato import (
+from academic_core.domain.circuits.circuit import Circuit, Component
+from academic_core.domain.circuits.circuits.calculadoras import _base, _mag
+from academic_core.domain.circuits.circuits.contrato import (
     EntradaInvalida, Traza, con_precision,
 )
-from academic_core.domain.engineering.math.trig import decimal_pi, decimal_sqrt
-from academic_core.domain.engineering.units import Quantity, parse_unit
+from academic_core.domain.circuits.math.trig import decimal_pi, decimal_sqrt
+from academic_core.domain.circuits.units import Quantity, parse_unit
 
 __all__ = [
     "MONTAJES", "OPAMPS", "SolucionOpAmp", "AnalisisOpAmpReal",
@@ -293,7 +293,7 @@ def _ideal(montaje: str, r: dict, ent: dict) -> tuple:
 
 
 def _resuelve_mna(circuito: Circuit) -> dict:
-    from academic_core.domain.engineering.mna.solver import solve_linear_dc
+    from academic_core.domain.circuits.mna.solver import solve_linear_dc
     resultado = solve_linear_dc(circuito)
     if resultado.status.name != "SOLVED":
         raise EntradaInvalida(f"el MNA no resolvió el montaje: {resultado.status.name}")
@@ -342,7 +342,7 @@ def realimentacion_estable(base: Circuit) -> tuple:
     izquierdo; con la positiva (o un lazo inestable) aparece uno a la
     derecha. Las fuentes independientes no cambian las frecuencias naturales.
     """
-    from academic_core.domain.engineering.circuits.filtros_mna_s import MnaS
+    from academic_core.domain.circuits.circuits.filtros_mna_s import MnaS
     c = Circuit("un-polo")
     k = 0
     a0, wa = Decimal(10) ** 5, 2 * decimal_pi() * Decimal(10)      # GBW = 1 MHz
@@ -678,7 +678,7 @@ def analiza_opamp_real(montaje: str = "no_inversor", r1: str = "1k", rf: str = "
         if FI is not None:
             # T(jf) = A(jf)·β con A de un polo: el factor es |1 + T(jf)|, un
             # complejo (con T a −90°, |1 + T| = √(1 + |T|²), no 1 + |T|).
-            from academic_core.domain.engineering.math.decimal_complex import DecimalComplex
+            from academic_core.domain.circuits.math.decimal_complex import DecimalComplex
             fa = gbw / a0
             a_jf = DecimalComplex(a0, _CERO) / DecimalComplex(_UNO, FI / fa)
             uno_mas_t = DecimalComplex(_UNO, _CERO) + a_jf * DecimalComplex(_UNO / gr, _CERO)
@@ -775,8 +775,8 @@ def _mna_real(montaje, r1, rf, a0, gbw, ro, gr, f_imp=None):
     El op-amp es el macromodelo de un polo (`E` de ganancia A0, polo RC en
     `fa = GBW/A0`, búfer `E` y `Ro` en serie con la salida).
     """
-    from academic_core.domain.engineering.ac import magnitude, solve_ac
-    from academic_core.domain.engineering.circuits import _mnaut as m
+    from academic_core.domain.circuits.ac import magnitude, solve_ac
+    from academic_core.domain.circuits.circuits import _mnaut as m
     fa = gbw / a0
 
     def circuito(zout: bool, continua: bool = False):

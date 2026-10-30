@@ -12,10 +12,10 @@ import random
 
 import pytest
 
-import academic_core.domain.engineering.mathlab as ML
-from academic_core.domain.engineering.mathlab import ecuaciones as E
-from academic_core.domain.engineering.mathlab import inequaciones as I
-from academic_core.domain.engineering.mathlab import mvexpr as mx
+import academic_core.domain.circuits.mathlab as ML
+from academic_core.domain.circuits.mathlab import ecuaciones as E
+from academic_core.domain.circuits.mathlab import inequaciones as I
+from academic_core.domain.circuits.mathlab import mvexpr as mx
 
 
 @pytest.mark.parametrize("ecuacion", [
@@ -80,7 +80,7 @@ def test_una_raiz_en_el_inicio_del_periodo_no_se_escapa_y_sale_exacta():
 
 
 def test_dos_senoidales_que_se_cancelan_suman_cero():
-    from academic_core.domain.engineering.mathlab import fasores as Fa
+    from academic_core.domain.circuits.mathlab import fasores as Fa
 
     texto, _h = Fa.sumar_senoidales((1, mx.parse("0"), 50), (1, mx.PI, 50))
     assert texto == "0"

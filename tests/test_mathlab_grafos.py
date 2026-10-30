@@ -9,8 +9,8 @@ from fractions import Fraction as F
 
 import pytest
 
-import academic_core.domain.engineering.mathlab as ML
-from academic_core.domain.engineering.mathlab import grafos as G
+import academic_core.domain.circuits.mathlab as ML
+from academic_core.domain.circuits.mathlab import grafos as G
 
 
 def _aleatorio(rng, n, m):

@@ -25,16 +25,16 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 # ---------------------------------------------------------------------------
 
 def c_(ref, tipo, valor, pines, md=None, params=None):
-    from academic_core.domain.engineering.circuit import Component
-    from academic_core.domain.engineering.units import parse_quantity as q
+    from academic_core.domain.circuits.circuit import Component
+    from academic_core.domain.circuits.units import parse_quantity as q
     return Component(ref, tipo, q(valor) if valor else None, pines,
                      params or {}, md or {})
 
 
 def acoplada():
     """V(AC) → C → R a tierra: en media banda el C es un hilo; salida viva."""
-    from academic_core.domain.engineering.circuit import Circuit
-    from academic_core.domain.engineering.units import parse_quantity as q
+    from academic_core.domain.circuits.circuit import Circuit
+    from academic_core.domain.circuits.units import parse_quantity as q
     c = Circuit("ac")
     c.add(c_("V1", "V", "0 V", {"+": "i", "-": "0"},
              params={"ac_mag": q("1 V"), "ac_phase": D(0)}))
@@ -45,7 +45,7 @@ def acoplada():
 
 def rc():
     """V(DC) → R → C a tierra: en continua el C abre; sigue habiendo salida."""
-    from academic_core.domain.engineering.circuit import Circuit
+    from academic_core.domain.circuits.circuit import Circuit
     c = Circuit("rc")
     c.add(c_("V1", "V", "12 V", {"+": "a", "-": "0"}))
     c.add(c_("R1", "R", "1 kohm", {"1": "a", "2": "o"}))
@@ -55,8 +55,8 @@ def rc():
 
 def diodo_ac():
     """Fuente AC + polarización DC + diodo: pequeña señal y tramos."""
-    from academic_core.domain.engineering.circuit import Circuit
-    from academic_core.domain.engineering.units import parse_quantity as q
+    from academic_core.domain.circuits.circuit import Circuit
+    from academic_core.domain.circuits.units import parse_quantity as q
     c = Circuit("d")
     c.add(c_("V1", "V", "0 V", {"+": "i", "-": "0"},
              params={"ac_mag": q("1 V"), "ac_phase": D(0)}))
@@ -69,7 +69,7 @@ def diodo_ac():
 
 
 def _B():
-    from academic_core.domain.engineering.circuits import dibujo as B
+    from academic_core.domain.circuits.circuits import dibujo as B
     return B
 
 
@@ -103,7 +103,7 @@ def test_la_secuencia_termina_en_el_resultado_certificado(modo, factory, kw):
 
 
 def test_un_modo_desconocido_se_rechaza():
-    from academic_core.domain.engineering.circuits.contrato import EntradaInvalida
+    from academic_core.domain.circuits.circuits.contrato import EntradaInvalida
     with pytest.raises(EntradaInvalida):
         _B().pasos(rc(), "inventado")
 
@@ -263,7 +263,7 @@ def core(tmp_path):
 
 
 def _panel(qtbot, core):
-    from academic_core.ui.engineering import EngineeringPanel
+    from academic_core.ui.circuits import EngineeringPanel
     core.engineering.create_project("P")
     core.engineering.repo.save_circuit("P", acoplada())
     panel = EngineeringPanel(core)
@@ -308,7 +308,7 @@ def test_laplace_pide_la_s_y_las_condiciones_iniciales(qtbot, core, monkeypatch)
         return {"s": "4", **{c[0]: "2 V" for c in campos
                              if c[0].startswith("c:")}}
 
-    monkeypatch.setattr("academic_core.ui.engineering.prompt_form", falso)
+    monkeypatch.setattr("academic_core.ui.circuits.prompt_form", falso)
     params = panel._ask_transform_params("laplace")
     assert visto["titulo"] == "Transformar"
     assert visto["claves"][0] == "s"                 # siempre pide el s real
@@ -320,7 +320,7 @@ def test_laplace_pide_la_s_y_las_condiciones_iniciales(qtbot, core, monkeypatch)
 
 def test_laplace_cancelado_no_da_parametros(qtbot, core, monkeypatch):
     panel = _panel(qtbot, core)
-    monkeypatch.setattr("academic_core.ui.engineering.prompt_form",
+    monkeypatch.setattr("academic_core.ui.circuits.prompt_form",
                         lambda *_a, **_k: None)
     assert panel._ask_transform_params("laplace") is None
 
@@ -344,7 +344,7 @@ def test_la_vista_simbolica_no_pide_s_solo_condiciones(qtbot, core, monkeypatch)
         visto["claves"] = [c[0] for c in campos]
         return {c[0]: "2 V" for c in campos if c[0].startswith("c:")}
 
-    monkeypatch.setattr("academic_core.ui.engineering.prompt_form", falso)
+    monkeypatch.setattr("academic_core.ui.circuits.prompt_form", falso)
     params = panel._ask_transform_params("laplace_simbolico")
     # ni un `s`: la vista simbólica no sustituye un número
     assert visto["claves"] and all(k.startswith("c:") for k in visto["claves"])
@@ -366,8 +366,8 @@ def test_el_panel_calcula_los_pasos_del_modo_simbolico(qtbot, core):
 
 
 def test_la_etiqueta_del_lienzo_prefiere_lo_simbolico():
-    from academic_core.domain.engineering.circuit import Component
-    from academic_core.domain.engineering.units import parse_quantity as q
+    from academic_core.domain.circuits.circuit import Component
+    from academic_core.domain.circuits.units import parse_quantity as q
     from academic_core.ui.schematic import etiqueta_valor
     simb = Component("R2", "R", None, {"1": "o", "2": "0"},
                      {"simbolico": "1/(s*C1)"})

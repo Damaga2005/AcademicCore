@@ -20,9 +20,9 @@ from decimal import Decimal
 from fractions import Fraction
 from typing import Sequence
 
-from academic_core.domain.engineering.control.errors import ControlError, ControlStatus
-from academic_core.domain.engineering.control.statespace import StateSpace
-from academic_core.domain.engineering.math import make_context
+from academic_core.domain.circuits.control.errors import ControlError, ControlStatus
+from academic_core.domain.circuits.control.statespace import StateSpace
+from academic_core.domain.circuits.math import make_context
 
 
 def _frac(value: object) -> Fraction:
@@ -52,7 +52,7 @@ def _matriz_fractions(matriz: Sequence[Sequence[object]]) -> list:
 
 
 def _decimal(matriz: Sequence[Sequence[Fraction]]) -> tuple:
-    from academic_core.domain.engineering.math import make_context
+    from academic_core.domain.circuits.math import make_context
     ctx = make_context()
     return tuple(tuple(ctx.divide(Decimal(v.numerator), Decimal(v.denominator))
                        for v in fila) for fila in matriz)
@@ -161,9 +161,9 @@ def hidden_modes(ss: StateSpace) -> HiddenModes:
     hidden mode that is stable is harmless: the system is then *detectable* and
     the self-cancellation can be ignored.  The verdict is the exact Routh one.
     """
-    from academic_core.domain.engineering.control.canonical import _char_poly
-    from academic_core.domain.engineering.control.poly import Polynomial
-    from academic_core.domain.engineering.control.stability import routh_of_poly
+    from academic_core.domain.circuits.control.canonical import _char_poly
+    from academic_core.domain.circuits.control.poly import Polynomial
+    from academic_core.domain.circuits.control.stability import routh_of_poly
 
     descomp = kalman_decomposition(ss)
     # Los modos ocultos viven en la parte no observable: «cu» + «uu».

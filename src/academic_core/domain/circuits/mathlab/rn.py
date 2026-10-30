@@ -29,8 +29,8 @@ import math
 from dataclasses import dataclass, field
 from fractions import Fraction
 
-from academic_core.domain.engineering.mathlab import mvexpr as mx
-from academic_core.domain.engineering.mathlab.trace import Trace
+from academic_core.domain.circuits.mathlab import mvexpr as mx
+from academic_core.domain.circuits.mathlab.trace import Trace
 from academic_core.errors import UnsupportedError, ValidationError
 
 MAX_DIM = 12
@@ -241,7 +241,7 @@ def _sup(n: int) -> str:
 
 
 def aplicacion_lineal(A, trace: Trace | None = None) -> AplicacionLineal:
-    from academic_core.domain.engineering.mathlab import lineal as L
+    from academic_core.domain.circuits.mathlab import lineal as L
 
     trace = trace if trace is not None else Trace()
     K = L.cuerpo("Q")
@@ -311,7 +311,7 @@ def _ligaduras(conjunto) -> list[Ligadura]:
 
 def _continua_en_todo(g: mx.Expr) -> bool:
     """g sin denominadores, logaritmos ni raíces pares: continua en todo ℝⁿ."""
-    from academic_core.domain.engineering.mathlab import estudio as ES
+    from academic_core.domain.circuits.mathlab import estudio as ES
 
     return not any(mx.variables(h) for h, _ in ES._fronteras_con_tipo(g))
 
@@ -328,8 +328,8 @@ def _valor(g: mx.Expr, punto: dict[str, Fraction]):
 
 
 def _d(g: mx.Expr, v: str) -> mx.Expr:
-    from academic_core.domain.engineering.mathlab import derive_mv as DM
-    from academic_core.domain.engineering.mathlab import multiple as MI
+    from academic_core.domain.circuits.mathlab import derive_mv as DM
+    from academic_core.domain.circuits.mathlab import multiple as MI
 
     return MI._limpio(DM.differentiate(g, v))
 
@@ -501,7 +501,7 @@ def _definida_positiva(H) -> bool:
 
 def _coef_rayo(g: mx.Expr, vars: list[str], d: tuple[int, ...]):
     """Coeficientes (ascendentes) de g(t·d) como polinomio en t, o None."""
-    from academic_core.domain.engineering.mathlab import raices as RZ
+    from academic_core.domain.circuits.mathlab import raices as RZ
 
     e = g
     for v, c in zip(vars, d):
@@ -739,7 +739,7 @@ class Sucesion:
 
 def _limite_seq(e: mx.Expr, n: str):
     """(valor, expr) de lím f(n): continuo si existe; si no, pares/impares."""
-    from academic_core.domain.engineering.mathlab import limite as LM
+    from academic_core.domain.circuits.mathlab import limite as LM
 
     try:
         r = LM.limite(e, n, "oo")

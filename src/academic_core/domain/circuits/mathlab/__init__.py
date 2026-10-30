@@ -41,7 +41,7 @@ third-party library. A library such as SymPy may later be registered as a
 verification plug-in from *outside* this package (§5.8), but the steps are
 always produced here.
 
-The E0.1 engine (``domain/engineering/symbolic``) is **reused, not rewritten**
+The E0.1 engine (``domain/circuits/symbolic``) is **reused, not rewritten**
 (§12): ``mvexpr.to_symbolic`` hands a single-variable expression to it and
 ``derive_mv`` copies its step log into the ML-0 format, so the certified rules
 and their explanations remain the source of the steps.
@@ -49,27 +49,27 @@ and their explanations remain the source of the steps.
 
 from __future__ import annotations
 
-from academic_core.domain.engineering.mathlab import calculators  # noqa: F401  registers the operations
-from academic_core.domain.engineering.mathlab import calculadoras_ml9  # noqa: F401  ML-9
-from academic_core.domain.engineering.mathlab import calculadoras_ml14  # noqa: F401  ML-14
-from academic_core.domain.engineering.mathlab import calculadoras_ml15  # noqa: F401  ML-15
-from academic_core.domain.engineering.mathlab import calculadoras_ml16  # noqa: F401  ML-16
-from academic_core.domain.engineering.mathlab import calculadoras_ml22  # noqa: F401  ML-22
-from academic_core.domain.engineering.mathlab import calculadoras_dem  # noqa: F401  demostraciones
-from academic_core.domain.engineering.mathlab import calculadoras_ml17  # noqa: F401  ML-17
-from academic_core.domain.engineering.mathlab import calculadoras_ml18  # noqa: F401  ML-18
-from academic_core.domain.engineering.mathlab import calculadoras_ml19  # noqa: F401  ML-19
-from academic_core.domain.engineering.mathlab import calculadoras_ml20  # noqa: F401  ML-20
-from academic_core.domain.engineering.mathlab import calculadoras_ml21  # noqa: F401  ML-21
-from academic_core.domain.engineering.mathlab import calculadoras_ml23  # noqa: F401  auditoría 2026-10-17
-from academic_core.domain.engineering.mathlab import calculadoras_ml10  # noqa: F401  ML-10
-from academic_core.domain.engineering.mathlab import calculadoras_ml11  # noqa: F401  ML-11
-from academic_core.domain.engineering.mathlab import derive_mv
-from academic_core.domain.engineering.mathlab import mvexpr
-from academic_core.domain.engineering.mathlab import poly
-from academic_core.domain.engineering.mathlab import trace
-from academic_core.domain.engineering.mathlab import verify
-from academic_core.domain.engineering.mathlab.contract import (
+from academic_core.domain.circuits.mathlab import calculators  # noqa: F401  registers the operations
+from academic_core.domain.circuits.mathlab import calculadoras_ml9  # noqa: F401  ML-9
+from academic_core.domain.circuits.mathlab import calculadoras_ml14  # noqa: F401  ML-14
+from academic_core.domain.circuits.mathlab import calculadoras_ml15  # noqa: F401  ML-15
+from academic_core.domain.circuits.mathlab import calculadoras_ml16  # noqa: F401  ML-16
+from academic_core.domain.circuits.mathlab import calculadoras_ml22  # noqa: F401  ML-22
+from academic_core.domain.circuits.mathlab import calculadoras_dem  # noqa: F401  demostraciones
+from academic_core.domain.circuits.mathlab import calculadoras_ml17  # noqa: F401  ML-17
+from academic_core.domain.circuits.mathlab import calculadoras_ml18  # noqa: F401  ML-18
+from academic_core.domain.circuits.mathlab import calculadoras_ml19  # noqa: F401  ML-19
+from academic_core.domain.circuits.mathlab import calculadoras_ml20  # noqa: F401  ML-20
+from academic_core.domain.circuits.mathlab import calculadoras_ml21  # noqa: F401  ML-21
+from academic_core.domain.circuits.mathlab import calculadoras_ml23  # noqa: F401  auditoría 2026-10-17
+from academic_core.domain.circuits.mathlab import calculadoras_ml10  # noqa: F401  ML-10
+from academic_core.domain.circuits.mathlab import calculadoras_ml11  # noqa: F401  ML-11
+from academic_core.domain.circuits.mathlab import derive_mv
+from academic_core.domain.circuits.mathlab import mvexpr
+from academic_core.domain.circuits.mathlab import poly
+from academic_core.domain.circuits.mathlab import trace
+from academic_core.domain.circuits.mathlab import verify
+from academic_core.domain.circuits.mathlab.contract import (
     CONTRACT_VERSION,
     ConvencionConjunto,
     Graph,
@@ -85,9 +85,9 @@ from academic_core.domain.engineering.mathlab.contract import (
     verificadores,
     withdraw_verificador,
 )
-from academic_core.domain.engineering.mathlab.mvexpr import Expr, parse, parse_calculus, preview
-from academic_core.domain.engineering.mathlab.trace import DETALLADO, PASO, RESUMEN, Trace
-from academic_core.domain.engineering.mathlab.verify import Seal
+from academic_core.domain.circuits.mathlab.mvexpr import Expr, parse, parse_calculus, preview
+from academic_core.domain.circuits.mathlab.trace import DETALLADO, PASO, RESUMEN, Trace
+from academic_core.domain.circuits.mathlab.verify import Seal
 
 #: phase implemented, per §10
 FASE = "ML-0"

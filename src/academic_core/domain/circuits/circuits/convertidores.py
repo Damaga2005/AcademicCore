@@ -18,13 +18,13 @@ from __future__ import annotations
 from decimal import Decimal
 from fractions import Fraction
 
-from academic_core.domain.engineering.circuits.calc_dispositivos import _num, _q
-from academic_core.domain.engineering.circuits.calculadoras import CALC, Calculadora, _res, registra
-from academic_core.domain.engineering.circuits.canonicos import gauss
-from academic_core.domain.engineering.circuits.contrato import EntradaInvalida, Traza, con_precision
-from academic_core.domain.engineering.circuits.etapas import _cerca, _dec
-from academic_core.domain.engineering.control.discrete import matrix_exponential
-from academic_core.domain.engineering.math.trig import decimal_sqrt
+from academic_core.domain.circuits.circuits.calc_dispositivos import _num, _q
+from academic_core.domain.circuits.circuits.calculadoras import CALC, Calculadora, _res, registra
+from academic_core.domain.circuits.circuits.canonicos import gauss
+from academic_core.domain.circuits.circuits.contrato import EntradaInvalida, Traza, con_precision
+from academic_core.domain.circuits.circuits.etapas import _cerca, _dec
+from academic_core.domain.circuits.control.discrete import matrix_exponential
+from academic_core.domain.circuits.math.trig import decimal_sqrt
 
 D0 = Decimal(0)
 
@@ -608,7 +608,7 @@ def calc_aislado(topologia: str, vg: str, n1: str, n2: str, d: str, f: str, c: s
             else:
                 out["Vds_max"] = Vg
             if ae is not None:
-                from academic_core.domain.engineering.circuits.semiconductores import _leer
+                from academic_core.domain.circuits.circuits.semiconductores import _leer
                 Ae = _leer(ae, "area", "Ae")
                 out["dB"] = Vg * D * T / (N1 * Ae) if top != "pushpull" and top != "puente" and top != "medio_puente" \
                     else Vg * D * T / (N1 * Ae) * 2

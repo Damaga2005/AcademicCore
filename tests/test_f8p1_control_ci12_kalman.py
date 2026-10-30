@@ -18,16 +18,16 @@ from pathlib import Path
 
 import pytest
 
-from academic_core.domain.engineering.control import kalman as KM
-from academic_core.domain.engineering.control.errors import ControlError, ControlStatus
-from academic_core.domain.engineering.control.statespace import (
+from academic_core.domain.circuits.control import kalman as KM
+from academic_core.domain.circuits.control.errors import ControlError, ControlStatus
+from academic_core.domain.circuits.control.statespace import (
     make_statespace,
     ss_eigenvalues,
 )
 
 D = Decimal
 KALMAN_MODULE = (Path(__file__).resolve().parents[1] / "src" / "academic_core"
-                 / "domain" / "engineering" / "control" / "kalman.py")
+                 / "domain" / "circuits" / "control" / "kalman.py")
 
 
 def _ss(a, b, c):
@@ -154,6 +154,6 @@ class TestExactness:
 
 class TestExports:
     def test_control_package_reexports(self):
-        import academic_core.domain.engineering.control as CT
+        import academic_core.domain.circuits.control as CT
         assert CT.kalman_decomposition is KM.kalman_decomposition
         assert CT.KalmanDecomposition is KM.KalmanDecomposition

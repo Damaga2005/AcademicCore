@@ -14,7 +14,7 @@ from decimal import Decimal
 
 import pytest
 
-from academic_core.domain.engineering.ac import (
+from academic_core.domain.circuits.ac import (
     ResponseDefinition,
     analyze_bode,
     canonical_frequency_key,
@@ -30,18 +30,18 @@ from academic_core.domain.engineering.ac import (
     unwrap_phases,
     voltage_between,
 )
-from academic_core.domain.engineering.ac.bode import (
+from academic_core.domain.circuits.ac.bode import (
     BodeError,
 )
-from academic_core.domain.engineering.circuit import Circuit, Component
-from academic_core.domain.engineering.math import decimal_pi_value
-from academic_core.domain.engineering.math.logarithm import (
+from academic_core.domain.circuits.circuit import Circuit, Component
+from academic_core.domain.circuits.math import decimal_pi_value
+from academic_core.domain.circuits.math.logarithm import (
     decimal_ln10,
     decimal_log10,
     decimal_nth_root,
     make_context,
 )
-from academic_core.domain.engineering.units import parse_quantity
+from academic_core.domain.circuits.units import parse_quantity
 
 CTX = make_context()
 TOL = Decimal("1E-40")
@@ -183,7 +183,7 @@ def test_nth_root_errors_and_context():
 def test_tripwires_raise_never_truncate():
     # Safety mechanisms are real: starved budgets must raise, proving the
     # caps are tripwires rather than silent truncation points.
-    import academic_core.domain.engineering.math.logarithm as _log
+    import academic_core.domain.circuits.math.logarithm as _log
 
     old_n, old_s = _log._MAX_NEWTON_ITERATIONS, _log._MAX_SERIES_TERMS
     _log._MAX_NEWTON_ITERATIONS = 1
@@ -396,7 +396,7 @@ def test_crossings_straddle_hit_flat_gap():
 # -- bands -----------------------------------------------------------------------------------------------
 
 def test_bands_two_boundaries_interval():
-    from academic_core.domain.engineering.units import parse_quantity as _pq
+    from academic_core.domain.circuits.units import parse_quantity as _pq
 
     freqs = [_pq(s) for s in ("10 Hz", "20 Hz", "30 Hz", "40 Hz", "50 Hz")]
     mags = [Decimal("0.5"), Decimal("2"), Decimal("3"), Decimal("2"), Decimal("0.5")]
@@ -408,7 +408,7 @@ def test_bands_two_boundaries_interval():
 
 
 def test_bands_edge_open_undefined():
-    from academic_core.domain.engineering.units import parse_quantity as _pq
+    from academic_core.domain.circuits.units import parse_quantity as _pq
 
     freqs = [_pq(s) for s in ("10 Hz", "20 Hz", "30 Hz")]
     bands = threshold_bands(freqs, [Decimal("5"), Decimal("4"), Decimal("0.5")], Decimal(1))
@@ -418,7 +418,7 @@ def test_bands_edge_open_undefined():
 
 
 def test_bands_gap_open_and_multiple():
-    from academic_core.domain.engineering.units import parse_quantity as _pq
+    from academic_core.domain.circuits.units import parse_quantity as _pq
 
     freqs = [_pq(f"{f} Hz") for f in (10, 20, 30, 40, 50, 60, 70)]
     mags = [Decimal("3"), Decimal("0.5"), Decimal("0.5"), Decimal("2.5"),
@@ -530,7 +530,7 @@ def test_bode_axis_mixed_exact_sources():
 
 
 def _pi():
-    from academic_core.domain.engineering.math.trig import decimal_pi as _dpi
+    from academic_core.domain.circuits.math.trig import decimal_pi as _dpi
 
     return _dpi()
 
@@ -586,7 +586,7 @@ def test_bode_single_point_and_custom_threshold():
 
 
 def test_bode_rejects_non_sweep_and_empty():
-    from academic_core.domain.engineering.ac.response import SweepResult
+    from academic_core.domain.circuits.ac.response import SweepResult
 
     with pytest.raises(BodeError):
         analyze_bode("not a sweep")
@@ -699,7 +699,7 @@ def _spice_netlist(circuit):
 
 def _oracle_exact(circuit, freq_hz):
     """Single-frequency exact deck (nearest-match sampler hazard avoided)."""
-    from academic_core.domain.engineering.simulation import ACAnalysis
+    from academic_core.domain.circuits.simulation import ACAnalysis
 
     assert NG is not None
     ac = ACAnalysis(sweep_type="lin", points=2, fstart=str(freq_hz),
@@ -920,8 +920,8 @@ def test_mixed_invalid_sweep_segments_split():
 
 
 def test_fp_no_uncertain_laundering_no_infinity():
-    from academic_core.domain.engineering.ac.response import SweepPoint, SweepResult
-    from academic_core.domain.engineering.ac.solution import ACStatus
+    from academic_core.domain.circuits.ac.response import SweepPoint, SweepResult
+    from academic_core.domain.circuits.ac.solution import ACStatus
 
     d = ResponseDefinition(
         "transfer", (voltage_between("in", "0"), voltage_between("out", "0"), "V1"))
@@ -1025,7 +1025,7 @@ def test_edge_zero_magnitude_sweep_no_contamination():
 
 # -- security ----------------------------------------------------------------------------------------------------------------------
 
-AC_DIR = pathlib.Path(__file__).resolve().parents[1] / "src" / "academic_core" / "domain" / "engineering" / "ac"
+AC_DIR = pathlib.Path(__file__).resolve().parents[1] / "src" / "academic_core" / "domain" / "circuits" / "ac"
 MATH_DIR = AC_DIR.parent / "math"
 
 
