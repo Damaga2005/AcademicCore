@@ -15,12 +15,12 @@ from fractions import Fraction
 
 import pytest
 
-from academic_core.domain.engineering.ac import magnitude, solve_ac
-from academic_core.domain.engineering.circuit import Circuit, Component
-from academic_core.domain.engineering.circuits import analisis_filtros as F
-from academic_core.domain.engineering.circuits.contrato import EntradaInvalida
-from academic_core.domain.engineering.math.trig import decimal_pi
-from academic_core.domain.engineering.units import Quantity, parse_quantity as Q, parse_unit
+from academic_core.domain.circuits.ac import magnitude, solve_ac
+from academic_core.domain.circuits.circuit import Circuit, Component
+from academic_core.domain.circuits.circuits import analisis_filtros as F
+from academic_core.domain.circuits.circuits.contrato import EntradaInvalida
+from academic_core.domain.circuits.math.trig import decimal_pi
+from academic_core.domain.circuits.units import Quantity, parse_quantity as Q, parse_unit
 
 np = pytest.importorskip("numpy")
 signal = pytest.importorskip("scipy.signal")

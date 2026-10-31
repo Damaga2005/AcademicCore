@@ -13,8 +13,8 @@ from decimal import Decimal
 
 import pytest
 
-from academic_core.domain.engineering.circuits import calc_dispositivos as d
-from academic_core.domain.engineering.circuits.contrato import EntradaInvalida
+from academic_core.domain.circuits.circuits import calc_dispositivos as d
+from academic_core.domain.circuits.circuits.contrato import EntradaInvalida
 
 
 def _cerca(a: Decimal, b: Decimal, tol: Decimal = Decimal("1e-6")):
@@ -221,7 +221,7 @@ def test_termica_con_rth_nula_se_rechaza():
 
 
 def test_toda_calculadora_nueva_tiene_ficha():
-    from academic_core.domain.engineering.circuits.calculadoras import CALC
+    from academic_core.domain.circuits.circuits.calculadoras import CALC
     for cid in ("CI-CALC-semiconductor", "CI-CALC-pn", "CI-CALC-diodo",
                 "CI-CALC-zener", "CI-CALC-rectificador", "CI-CALC-bjt-q",
                 "CI-CALC-bjt-ps", "CI-CALC-mos-q", "CI-CALC-mos-ps",

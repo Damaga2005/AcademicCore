@@ -7,9 +7,9 @@ from fractions import Fraction
 
 import pytest
 
-from academic_core.domain.engineering.mathlab import dominio as D
-from academic_core.domain.engineering.mathlab import inequaciones as I
-from academic_core.domain.engineering.mathlab import mvexpr as mx
+from academic_core.domain.circuits.mathlab import dominio as D
+from academic_core.domain.circuits.mathlab import inequaciones as I
+from academic_core.domain.circuits.mathlab import mvexpr as mx
 from academic_core.errors import UnsupportedError
 
 #: everything numeric is checked against this rather than against the code's own

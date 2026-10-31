@@ -1,10 +1,10 @@
 """Circuit: components, pins/nets, topology, deterministic netlist roundtrip."""
 import pytest
 
-from academic_core.domain.engineering.circuit import (
+from academic_core.domain.circuits.circuit import (
     Circuit, CircuitError, Component, EngineeringProject,
 )
-from academic_core.domain.engineering.units import parse_quantity as Q
+from academic_core.domain.circuits.units import parse_quantity as Q
 
 
 def divider():
@@ -67,7 +67,7 @@ def test_project_links_optional():
 
 
 def test_all_component_types():
-    from academic_core.domain.engineering import models as M
+    from academic_core.domain.circuits import models as M
     c = Circuit("all")
     c.add(Component("R1", "R", Q("1 kohm"), {"1": "A", "2": "B"}))
     c.add(Component("C1", "C", Q("100 nF"), {"1": "B", "2": "0"}))

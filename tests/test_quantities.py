@@ -3,7 +3,7 @@ from decimal import Decimal
 
 import pytest
 
-from academic_core.domain.engineering.units import (
+from academic_core.domain.circuits.units import (
      UnitError, parse_quantity,
 )
 
@@ -95,14 +95,14 @@ def test_femto_and_tera_prefixes():
     # T vs t: lowercase t is not a registered SI prefix (SI defines tera as
     # uppercase T only); "1 tW" must fail, not silently mean tera-watt.
     assert "t" not in __import__(
-        "academic_core.domain.engineering.units", fromlist=["PREFIXES"]
+        "academic_core.domain.circuits.units", fromlist=["PREFIXES"]
     ).PREFIXES
     with pytest.raises(UnitError):
         parse_quantity("1 tW")
 
     # No genuine unit symbol collides with a hypothetical lowercase-tera
     # prefix (e.g. no "t" for tonne registered).
-    from academic_core.domain.engineering.units import _BASE_UNITS
+    from academic_core.domain.circuits.units import _BASE_UNITS
     assert "t" not in _BASE_UNITS
 
     # Unknown prefix -> clean UnitError, not a crash or silent misparse

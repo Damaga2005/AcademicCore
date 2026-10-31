@@ -1,6 +1,6 @@
 # Gate: CI-2 ola 7 — Casos dorados de exámenes reales
 
-Fecha: 2026-10-14 · Spec: `docs/labs/CIRCUITS_LAB.md` §5/§15 (semilla del dorado de CI-13) · Código: `src/academic_core/domain/engineering/circuits/examenes.py`
+Fecha: 2026-10-14 · Spec: `docs/labs/CIRCUITS_LAB.md` §5/§15 (semilla del dorado de CI-13) · Código: `src/academic_core/domain/circuits/circuits/examenes.py`
 
 Séptima ola de CI-2: 22 apartados de examen ejecutables, cada uno con fuente citada, corriendo por su motor con tolerancia y dimensión declaradas. Lo que pide topología sin transcribir o modelos de CI-9 no entra (lista `AUSENTES`, no promesa).
 

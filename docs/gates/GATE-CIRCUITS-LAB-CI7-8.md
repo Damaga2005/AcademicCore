@@ -2,7 +2,7 @@
 
 Fecha: 2026-10-20 · Spec: `docs/labs/CIRCUITS_LAB.md` §17.5 («Smith (Z y Y, con
 círculos de VSWR y trayectorias)») · Código:
-`src/academic_core/domain/engineering/circuits/smith.py` (nuevo),
+`src/academic_core/domain/circuits/circuits/smith.py` (nuevo),
 `src/academic_core/ui/smith.py`, `src/academic_core/ui/engineering.py` ·
 Pruebas: `tests/test_circuits_ci7_trayectoria.py` (8).
 

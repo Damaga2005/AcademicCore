@@ -18,15 +18,15 @@ from fractions import Fraction
 
 import pytest
 
-from academic_core.domain.engineering.circuit import Circuit, Component
-from academic_core.domain.engineering.circuits import dibujo as B
-from academic_core.domain.engineering.circuits import grafo_simbolico as G
-from academic_core.domain.engineering.circuits import simbolico as S
-from academic_core.domain.engineering.circuits.dibujo import _inicial_en_s
-from academic_core.domain.engineering.circuits.laplace_circuito import (
+from academic_core.domain.circuits.circuit import Circuit, Component
+from academic_core.domain.circuits.circuits import dibujo as B
+from academic_core.domain.circuits.circuits import grafo_simbolico as G
+from academic_core.domain.circuits.circuits import simbolico as S
+from academic_core.domain.circuits.circuits.dibujo import _inicial_en_s
+from academic_core.domain.circuits.circuits.laplace_circuito import (
     circuito_en_s,
 )
-from academic_core.domain.engineering.units import parse_quantity as q
+from academic_core.domain.circuits.units import parse_quantity as q
 
 
 def c_(ref, tipo, valor, pines, params=None, md=None):
@@ -257,7 +257,7 @@ def test_declara_una_fuente_sin_valor_en_vez_de_aproximar():
 
 
 def test_rechaza_un_float_en_la_condicion():
-    from academic_core.domain.engineering.circuits.contrato import EntradaInvalida
+    from academic_core.domain.circuits.circuits.contrato import EntradaInvalida
     with pytest.raises(EntradaInvalida):
         B.a_laplace_simbolico(rc(), condiciones={"C1": 0.5})
 

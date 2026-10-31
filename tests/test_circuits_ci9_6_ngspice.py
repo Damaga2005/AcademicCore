@@ -19,7 +19,7 @@ import tempfile
 
 import pytest
 
-from academic_core.domain.engineering.circuits.opamp_lab import OPAMPS, analiza_opamp_real
+from academic_core.domain.circuits.circuits.opamp_lab import OPAMPS, analiza_opamp_real
 
 _NGSPICE = shutil.which("ngspice_con") or shutil.which("ngspice")
 

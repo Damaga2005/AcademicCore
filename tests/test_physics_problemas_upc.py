@@ -6,7 +6,7 @@ from __future__ import annotations
 import math
 import pytest
 
-from academic_core.domain.engineering.physics import calcular
+from academic_core.domain.circuits.physics import calcular
 
 
 def test_problema_1_19_cruce_rio_ebro():

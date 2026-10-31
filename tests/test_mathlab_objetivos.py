@@ -9,10 +9,10 @@ from __future__ import annotations
 
 import pytest
 
-from academic_core.domain.engineering.mathlab import complejos as K
-from academic_core.domain.engineering.mathlab import mvexpr as mx
-from academic_core.domain.engineering.mathlab import trig
-from academic_core.domain.engineering.mathlab import verify as V
+from academic_core.domain.circuits.mathlab import complejos as K
+from academic_core.domain.circuits.mathlab import mvexpr as mx
+from academic_core.domain.circuits.mathlab import trig
+from academic_core.domain.circuits.mathlab import verify as V
 
 #: the four that used to be scattered, and where each one now lives
 TRANSFORMACION = {
@@ -119,7 +119,7 @@ def test_integrar_como_objetivo_del_motor_atraviesa_los_dos_arboles():
 
 def test_la_primitiva_devuelta_se_deriva_para_comprobarla():
     """The verification the objective declares, run here by hand."""
-    from academic_core.domain.engineering.mathlab import derive_mv
+    from academic_core.domain.circuits.mathlab import derive_mv
 
     metodo = trig.objetivo("integrar").metodo
     for integrando in ("x^2", "sin(x)", "cos(2*x)", "exp(x)"):
@@ -154,7 +154,7 @@ def test_fasores_como_objetivo_del_motor():
     formed is exactly what stops two phasors of different frequencies from
     being added.
     """
-    from academic_core.domain.engineering.mathlab import fasores as F
+    from academic_core.domain.circuits.mathlab import fasores as F
 
     fasor = trig.objetivo("fasores").metodo(3, 0, 50)
     assert mx.exact_value(fasor.magnitud) == 3
@@ -177,7 +177,7 @@ def test_fasores_como_objetivo_del_motor():
 def test_la_calculadora_escribe_el_objetivo_en_la_traza(operacion, entrada,
                                                       objetivo):
     """A declaration nobody reads is a declaration in a file."""
-    import academic_core.domain.engineering.mathlab as ML
+    import academic_core.domain.circuits.mathlab as ML
 
     resultado = ML.calcular(ML.Peticion(operacion, entrada))
     reglas = [s.rule for s in resultado.traza]
@@ -186,7 +186,7 @@ def test_la_calculadora_escribe_el_objetivo_en_la_traza(operacion, entrada,
 
 
 def test_el_paso_del_objetivo_lleva_el_por_que_y_no_una_etiqueta():
-    import academic_core.domain.engineering.mathlab as ML
+    import academic_core.domain.circuits.mathlab as ML
 
     resultado = ML.calcular(ML.Peticion("derivar", "sin(2*x)"))
     pasos = [s for s in resultado.traza if s.rule == "objetivo.derivar"]
@@ -198,7 +198,7 @@ def test_el_paso_del_objetivo_lleva_el_por_que_y_no_una_etiqueta():
 
 def test_el_inventario_es_lo_que_la_calculadora_dice():
     """One declaration, read by the inventory, the trajectory and the docs."""
-    import academic_core.domain.engineering.mathlab as ML
+    import academic_core.domain.circuits.mathlab as ML
 
     declarados = {nombre for nombre, _, _, _, _ in trig.inventario()}
     resultado = ML.calcular(ML.Peticion("integrar", "int(x^2, x)"))
@@ -240,7 +240,7 @@ def test_resolver_devuelve_familias():
 ])
 def test_la_calculadora_escribe_demostrar_y_resolver_en_la_traza(
         operacion, entrada, objetivo):
-    import academic_core.domain.engineering.mathlab as ML
+    import academic_core.domain.circuits.mathlab as ML
 
     resultado = ML.calcular(ML.Peticion(operacion, entrada))
     reglas = [s.rule for s in resultado.traza]

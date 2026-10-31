@@ -137,7 +137,7 @@ class AcademicMainWindow(QMainWindow):
         from academic_core.ui.authoring import AuthoringPanel
         self.authoring_panel = AuthoringPanel(app)
         self.tabs.addTab(self.authoring_panel, "Autoría")
-        from academic_core.ui.engineering import EngineeringPanel
+        from academic_core.ui.circuits import EngineeringPanel
         self.engineering_panel = EngineeringPanel(app)
         self.tabs.addTab(self.engineering_panel, "Circuitos electrónicos")
         # -- F15 tabs (dashboard first, then vertical slices) ---------------

@@ -13,10 +13,10 @@ from decimal import Decimal
 
 import pytest
 
-from academic_core.domain.engineering.circuits import (
+from academic_core.domain.circuits.circuits import (
     calc_ac, calc_dc, calc_unidades,
 )
-from academic_core.domain.engineering.circuits.contrato import EntradaInvalida
+from academic_core.domain.circuits.circuits.contrato import EntradaInvalida
 
 
 def _cerca(a: Decimal, b: Decimal, tol: Decimal = Decimal("1e-6")):
@@ -358,7 +358,7 @@ def test_divisor_diseno_con_vout_mayor_se_rechaza():
 
 
 def test_toda_calculadora_nueva_tiene_ficha():
-    from academic_core.domain.engineering.circuits.calculadoras import CALC
+    from academic_core.domain.circuits.circuits.calculadoras import CALC
     for cid in ("CI-CALC-impedancia", "CI-CALC-fasores",
                 "CI-CALC-potencia-ac", "CI-CALC-resonancia",
                 "CI-CALC-trifasica", "CI-CALC-trafo", "CI-CALC-colores",

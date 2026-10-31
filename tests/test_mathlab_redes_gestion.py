@@ -2,9 +2,9 @@
 """Pruebas unitarias para Optimización de Redes y Gestión de Proyectos (CPM, PERT, EVM)."""
 
 import pytest
-from academic_core.domain.engineering.mathlab import redes_gestion as RG
-from academic_core.domain.engineering.mathlab import verify as V
-from academic_core.domain.engineering.mathlab.calculators import C
+from academic_core.domain.circuits.mathlab import redes_gestion as RG
+from academic_core.domain.circuits.mathlab import verify as V
+from academic_core.domain.circuits.mathlab.calculators import C
 from academic_core.errors import ValidationError
 
 

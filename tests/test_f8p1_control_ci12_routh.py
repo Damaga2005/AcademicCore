@@ -18,14 +18,14 @@ from pathlib import Path
 
 import pytest
 
-from academic_core.domain.engineering.control import stability as STAB
-from academic_core.domain.engineering.control.errors import ControlError, ControlStatus
-from academic_core.domain.engineering.control.poly import make_polynomial
-from academic_core.domain.engineering.math import make_context
+from academic_core.domain.circuits.control import stability as STAB
+from academic_core.domain.circuits.control.errors import ControlError, ControlStatus
+from academic_core.domain.circuits.control.poly import make_polynomial
+from academic_core.domain.circuits.math import make_context
 
 D = Decimal
 CONTROL_STABILITY = (Path(__file__).resolve().parents[1] / "src" / "academic_core"
-                     / "domain" / "engineering" / "control" / "stability.py")
+                     / "domain" / "circuits" / "control" / "stability.py")
 
 
 def P(*coeffs: object):

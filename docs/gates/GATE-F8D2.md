@@ -3,7 +3,7 @@
 - **Phase**: F8-D2 (second step of F8-D; F8-D1 certified, F8-D3 NOT started).
 - **Scope**: generic complex linear solver `A x = b` ONLY. No MNA AC, no
   power, no Thevenin/Norton AC, no second `Circuit` representation.
-- **Package**: `src/academic_core/domain/engineering/math/linsolve/`
+- **Package**: `src/academic_core/domain/circuits/math/linsolve/`
   (`errors.py`, `problem.py`, `result.py`, `scaling.py`, `exact.py`,
   `high_precision.py`, `solver.py`, `__init__.py`).
 - **Tests**: `tests/test_f8d2_complex_solver.py` (65 tests).

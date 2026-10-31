@@ -5,8 +5,8 @@ Tests N-059 .. N-074 of docs/gates/GATE-F8N-DESIGN.md.
 from decimal import Decimal as D
 
 
-from academic_core.domain.engineering.circuit import  Component
-from academic_core.domain.engineering.lab import (
+from academic_core.domain.circuits.circuit import  Component
+from academic_core.domain.circuits.lab import (
     AnalysisKind,
     AnalysisSpec,
     CurrentProbe,
@@ -17,9 +17,9 @@ from academic_core.domain.engineering.lab import (
     add_experiment,
     run_experiment,
 )
-from academic_core.domain.engineering.lab.model import lab_context
-from academic_core.domain.engineering.lab.serialize import experiment_id
-from academic_core.domain.engineering.mna.analysis import (
+from academic_core.domain.circuits.lab.model import lab_context
+from academic_core.domain.circuits.lab.serialize import experiment_id
+from academic_core.domain.circuits.mna.analysis import (
     GridSpec,
     MCConfig,
     ObservableSpec,
@@ -33,13 +33,13 @@ from academic_core.domain.engineering.mna.analysis import (
     solve_worst_case,
     run_monte_carlo_native,
 )
-from academic_core.domain.engineering.mna.sensitivity import (
+from academic_core.domain.circuits.mna.sensitivity import (
     ACSensitivityConfig,
     SensitivityConfig,
     solve_ac_sensitivity,
     solve_dc_sensitivity,
 )
-from academic_core.domain.engineering.units import parse_quantity as Q
+from academic_core.domain.circuits.units import parse_quantity as Q
 from f8n_lab_common import (
     add_ok,
     ammeter,
@@ -80,7 +80,7 @@ def _ac_sweep_def(probes=(), instruments=(), measurements=(), label="sw",
 
 class TestACPoint:
     def test_n059_ac_divider(self):
-        from academic_core.domain.engineering.ac.small_signal import (
+        from academic_core.domain.circuits.ac.small_signal import (
             solve_small_signal_ac)
         s = new_session(rc_ac(), "acdiv")
         d = _ac_point_def(
@@ -97,9 +97,9 @@ class TestACPoint:
         assert run.readings[0].data.value == direct.voltage_of("out")
         # Closed form: H = 1/(1 + j w R C), wRC = 2 pi 1000 1000 1e-6.
         with lab_context():
-            from academic_core.domain.engineering.ac.phasors import (
+            from academic_core.domain.circuits.ac.phasors import (
                 magnitude, phase)
-            from academic_core.domain.engineering.ac.bode import magnitude_db
+            from academic_core.domain.circuits.ac.bode import magnitude_db
             h = direct.voltage_of("out") / direct.voltage_of("in")
             gain = {m.key: m.value.value for m in run.measurements}
             assert gain["g"] == magnitude(h)
@@ -108,7 +108,7 @@ class TestACPoint:
             assert gain["amp"] == magnitude(direct.voltage_of("out"))
 
     def test_n060_nonlinear_ac_delegates(self):
-        from academic_core.domain.engineering.ac.small_signal import (
+        from academic_core.domain.circuits.ac.small_signal import (
             solve_small_signal_ac)
         c = diode_divider()
         comps = list(c.components)
@@ -117,7 +117,7 @@ class TestACPoint:
         params = dict(v1.parameters or {})
         params["ac_mag"] = Q("0.01 V")
         comps[idx] = Component("V1", "V", v1.value, dict(v1.pins), params, {})
-        from academic_core.domain.engineering.circuit import Circuit as _C
+        from academic_core.domain.circuits.circuit import Circuit as _C
         c2 = _C("dd-ac")
         for comp in comps:
             c2.add(comp)
@@ -133,8 +133,8 @@ class TestACPoint:
 
 class TestACSweep:
     def test_n061_ac_sweep_equals_direct(self):
-        from academic_core.domain.engineering.ac.bode import analyze_bode
-        from academic_core.domain.engineering.ac.response import (
+        from academic_core.domain.circuits.ac.bode import analyze_bode
+        from academic_core.domain.circuits.ac.response import (
             ResponseDefinition, frequency_response,
             voltage_between)
         freqs = [Q("100 Hz"), Q("1 kHz"), Q("10 kHz")]
@@ -176,9 +176,9 @@ class TestACSweep:
 
 class TestDC:
     def test_n064_op_equals_direct(self):
-        from academic_core.domain.engineering.mna.nonlinear import (
+        from academic_core.domain.circuits.mna.nonlinear import (
             solve_nonlinear_dc)
-        from academic_core.domain.engineering.mna.analysis import dc_equivalent
+        from academic_core.domain.circuits.mna.analysis import dc_equivalent
         s = new_session()
         d = op_definition()
         _, run, _ = run_ok(s, d)
@@ -198,7 +198,7 @@ class TestDC:
             assert by_key["a"].data.value == D(10) / D(3000)
 
     def test_n066_dynamic_dc_mapping(self):
-        from academic_core.domain.engineering.mna.analysis import (
+        from academic_core.domain.circuits.mna.analysis import (
             ObservableSpec as _O, ParamAddress as _A, SweepConfig as _S,
             GridSpec as _G, solve_dc_sweep)
         c = rc_ac()
@@ -216,7 +216,7 @@ class TestDC:
         assert run.result.to_dict() == direct.to_dict()
 
     def test_n067_devices_op(self):
-        from academic_core.domain.engineering.mna.nonlinear import (
+        from academic_core.domain.circuits.mna.nonlinear import (
             solve_nonlinear_dc)
         # Diode.
         s = new_session(diode_divider(), "dd")
@@ -290,7 +290,7 @@ class TestF8M:
         assert run.result.to_dict() == direct.to_dict()
 
     def test_n070_corners_honesty(self):
-        from academic_core.domain.engineering.mna.analysis import CORNER_HONESTY
+        from academic_core.domain.circuits.mna.analysis import CORNER_HONESTY
         cfg = WorstCaseConfig(
             ((ParamAddress("R1", "value"), D(900), D(1100)),
              (ParamAddress("R2", "value"), D(1800), D(2200))),

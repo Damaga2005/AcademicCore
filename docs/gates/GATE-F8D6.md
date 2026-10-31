@@ -8,7 +8,7 @@
   no RMS model, no dependents/transients/nonlinear/symbolic, no
   Thevenin-AC, no UI/persistence.
 - **Files**: `math/logarithm.py` + `ac/bode.py` (new; §8 path corrected
-  to the real `domain/engineering/math/` package), `math/__init__` +
+  to the real `domain/circuits/math/` package), `math/__init__` +
   `ac/__init__` exports (strictly necessary), `tests/test_f8d6_bode.py`
   (65 tests), this doc. Zero modifications to certified files.
 - **Status**: implemented, self-verified, uncommitted (no commit/push).

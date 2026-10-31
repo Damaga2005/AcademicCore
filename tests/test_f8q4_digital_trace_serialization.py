@@ -21,7 +21,7 @@ from pathlib import Path
 
 import pytest
 
-from academic_core.domain.engineering.digital import (
+from academic_core.domain.circuits.digital import (
     DIGITAL_TRACE_FORMAT,
     DIGITAL_TRACE_SCHEMA,
     DIGITAL_TRACE_VERSION,
@@ -51,12 +51,12 @@ from academic_core.domain.engineering.digital import (
     replay_trace,
     verify_replay,
 )
-from academic_core.domain.engineering.digital import replay as replay_mod
+from academic_core.domain.circuits.digital import replay as replay_mod
 from academic_core.errors import IntegrationError, SerializationError, ValidationError, VersionMismatchError
 
 D = Decimal
 L, H = LogicState.LOW, LogicState.HIGH
-DIGITAL_DIR = Path(__file__).resolve().parents[1] / "src" / "academic_core" / "domain" / "engineering" / "digital"
+DIGITAL_DIR = Path(__file__).resolve().parents[1] / "src" / "academic_core" / "domain" / "circuits" / "digital"
 FIXTURES = Path(__file__).resolve().parent / "fixtures" / "digital_trace"
 
 
@@ -820,7 +820,7 @@ import sys
 sys.path.insert(0, {src!r})
 sys.path.insert(0, {tests!r})
 import test_f8q4_digital_trace_serialization as m
-from academic_core.domain.engineering.digital import DigitalTrace, replay_trace
+from academic_core.domain.circuits.digital import DigitalTrace, replay_trace
 tr = m.build_mixed()
 back = DigitalTrace.from_json(tr.to_json())
 print(tr.digest(), replay_trace(back).digest(), m.build_same_timestamp().digest())

@@ -142,7 +142,7 @@ def test_dsp_layer_direction():
     lab/simulation/UI/filesystem/network. Parsed with ast: only real
     imports count."""
     import ast as _ast
-    eng = pathlib.Path(__file__).resolve().parents[1] / "src" / "academic_core" / "domain" / "engineering"
+    eng = pathlib.Path(__file__).resolve().parents[1] / "src" / "academic_core" / "domain" / "circuits"
     dsp_files = list((eng / "dsp").glob("*.py")) if (eng / "dsp").exists() else []
     assert dsp_files, "dsp package missing"
     violations = []
@@ -169,7 +169,7 @@ def test_dsp_layer_direction():
                 mods = ([a.name for a in node.names] if isinstance(node, _ast.Import)
                         else [node.module or ""])
                 for mod in mods:
-                    if "engineering.dsp" in mod.split(".") or mod == "dsp":
+                    if "circuits.dsp" in mod.split(".") or mod == "dsp":
                         violations.append(f"control/{f.name}: control -> dsp")
     for sub in ("mna", "ac", "lab"):
         for f in (eng / sub).glob("*.py"):
@@ -192,7 +192,7 @@ def test_rf_layer_direction():
     it must never import the live-circuit ac/twoport.py extraction
     layer either (gate §26)."""
     import ast as _ast
-    eng = pathlib.Path(__file__).resolve().parents[1] / "src" / "academic_core" / "domain" / "engineering"
+    eng = pathlib.Path(__file__).resolve().parents[1] / "src" / "academic_core" / "domain" / "circuits"
     rf_files = list((eng / "rf").glob("*.py")) if (eng / "rf").exists() else []
     assert rf_files, "rf package missing"
     violations = []
@@ -214,7 +214,7 @@ def test_rf_layer_direction():
                     violations.append(f"{f.name}: rf -> app")
                 if "mna" in segs:
                     violations.append(f"{f.name}: rf -> mna")
-                if "ac" in segs and "engineering" in segs:
+                if "ac" in segs and "circuits" in segs:
                     violations.append(f"{f.name}: rf -> ac")
     for sub in ("control", "math"):
         for f in (eng / sub).glob("*.py"):
@@ -224,7 +224,7 @@ def test_rf_layer_direction():
                     mods = ([a.name for a in node.names] if isinstance(node, _ast.Import)
                             else [node.module or ""])
                     for mod in mods:
-                        if "engineering.rf" in mod.split(".") or mod == "rf":
+                        if "circuits.rf" in mod.split(".") or mod == "rf":
                             violations.append(f"{sub}/{f.name}: {sub} -> rf")
     units_file = eng / "units.py"
     if units_file.exists():
@@ -234,7 +234,7 @@ def test_rf_layer_direction():
                 mods = ([a.name for a in node.names] if isinstance(node, _ast.Import)
                         else [node.module or ""])
                 for mod in mods:
-                    if "engineering.rf" in mod.split(".") or mod == "rf":
+                    if "circuits.rf" in mod.split(".") or mod == "rf":
                         violations.append("units.py: units -> rf")
     for sub in ("mna", "ac", "lab"):
         for f in (eng / sub).glob("*.py"):
@@ -257,7 +257,7 @@ def test_comms_layer_direction():
     comms is a closed-form math layer: no second FFT/DFT/Sequence/
     digest/serializer/replay engine lives inside it."""
     import ast as _ast
-    eng = pathlib.Path(__file__).resolve().parents[1] / "src" / "academic_core" / "domain" / "engineering"
+    eng = pathlib.Path(__file__).resolve().parents[1] / "src" / "academic_core" / "domain" / "circuits"
     comms_files = list((eng / "comms").glob("*.py")) if (eng / "comms").exists() else []
     assert comms_files, "comms package missing"
     violations = []
@@ -274,14 +274,14 @@ def test_comms_layer_direction():
                 if "lab" in segs and "domain" in segs:
                     violations.append(f"{f.name}: comms -> lab")
                 if mod in ("simulation",) or "simulation" in segs:
-                    if "domain.engineering" not in mod:
+                    if "domain.circuits" not in mod:
                         violations.append(f"{f.name}: comms -> simulation")
                 if segs[:2] == ["academic_core", "app"] or "academic_core.app" in mod:
                     violations.append(f"{f.name}: comms -> app")
                 if "mna" in segs:
                     violations.append(f"{f.name}: comms -> mna")
-                if "engineering" in segs:
-                    tail = segs[segs.index("engineering") + 1:]
+                if "circuits" in segs:
+                    tail = segs[segs.index("circuits") + 1:]
                     if tail[:1] == ["rf"]:
                         violations.append(f"{f.name}: comms -> rf")
                     if tail[:1] == ["ac"]:
@@ -294,7 +294,7 @@ def test_comms_layer_direction():
                     mods = ([a.name for a in node.names] if isinstance(node, _ast.Import)
                             else [node.module or ""])
                     for mod in mods:
-                        if "engineering.comms" in mod:
+                        if "circuits.comms" in mod:
                             violations.append(f"{sub}/{f.name}: {sub} -> comms")
     units_file = eng / "units.py"
     if units_file.exists():
@@ -304,7 +304,7 @@ def test_comms_layer_direction():
                 mods = ([a.name for a in node.names] if isinstance(node, _ast.Import)
                         else [node.module or ""])
                 for mod in mods:
-                    if "engineering.comms" in mod:
+                    if "circuits.comms" in mod:
                         violations.append("units.py: units -> comms")
     for sub in ("mna", "ac", "lab"):
         for f in (eng / sub).glob("*.py"):
@@ -327,7 +327,7 @@ def test_satcom_layer_direction():
     dsp/simulation/UI/filesystem/network. No second Q/BER/Shannon/log/
     digest/serializer/replay engine lives inside it."""
     import ast as _ast
-    eng = pathlib.Path(__file__).resolve().parents[1] / "src" / "academic_core" / "domain" / "engineering"
+    eng = pathlib.Path(__file__).resolve().parents[1] / "src" / "academic_core" / "domain" / "circuits"
     satcom_files = list((eng / "satcom").glob("*.py")) if (eng / "satcom").exists() else []
     assert satcom_files, "satcom package missing"
     violations = []
@@ -344,16 +344,16 @@ def test_satcom_layer_direction():
                 if "lab" in segs and "domain" in segs:
                     violations.append(f"{f.name}: satcom -> lab")
                 if mod in ("simulation",) or "simulation" in segs:
-                    if "domain.engineering" not in mod:
+                    if "domain.circuits" not in mod:
                         violations.append(f"{f.name}: satcom -> simulation")
                 if segs[:2] == ["academic_core", "app"] or "academic_core.app" in mod:
                     violations.append(f"{f.name}: satcom -> app")
                 if "mna" in segs:
                     violations.append(f"{f.name}: satcom -> mna")
-                if "dsp" in segs and "engineering" in segs:
+                if "dsp" in segs and "circuits" in segs:
                     violations.append(f"{f.name}: satcom -> dsp")
-                if "engineering" in segs:
-                    tail = segs[segs.index("engineering") + 1:]
+                if "circuits" in segs:
+                    tail = segs[segs.index("circuits") + 1:]
                     if tail[:1] == ["rf"] and (len(tail) < 2 or tail[1] != "margins"):
                         violations.append(f"{f.name}: satcom -> rf beyond margins")
                     if tail[:1] == ["ac"]:
@@ -368,7 +368,7 @@ def test_satcom_layer_direction():
                     mods = ([a.name for a in node.names] if isinstance(node, _ast.Import)
                             else [node.module or ""])
                     for mod in mods:
-                        if "engineering.satcom" in mod:
+                        if "circuits.satcom" in mod:
                             violations.append(f"{sub}/{f.name}: {sub} -> satcom")
     units_file = eng / "units.py"
     if units_file.exists():
@@ -378,7 +378,7 @@ def test_satcom_layer_direction():
                 mods = ([a.name for a in node.names] if isinstance(node, _ast.Import)
                         else [node.module or ""])
                 for mod in mods:
-                    if "engineering.satcom" in mod:
+                    if "circuits.satcom" in mod:
                         violations.append("units.py: units -> satcom")
     for sub in ("mna", "ac", "lab"):
         for f in (eng / sub).glob("*.py"):

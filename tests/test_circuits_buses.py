@@ -19,15 +19,15 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 
 def comp(ref, tipo, valor, pines, md=None):
-    from academic_core.domain.engineering.circuit import Component
-    from academic_core.domain.engineering.units import parse_quantity as q
+    from academic_core.domain.circuits.circuit import Component
+    from academic_core.domain.circuits.units import parse_quantity as q
     return Component(ref, tipo, q(valor) if valor else None, pines, {},
                      md or {})
 
 
 def circuito_bus(indices, base="A"):
     """Un divisor por cada línea `base[i]`, todas a tierra salvo la primera."""
-    from academic_core.domain.engineering.circuit import Circuit
+    from academic_core.domain.circuits.circuit import Circuit
     c = Circuit("bus")
     for n, i in enumerate(indices):
         c.add(comp(f"R{n + 1}", "R", "1 kohm",
@@ -42,7 +42,7 @@ def circuito_bus(indices, base="A"):
 # ---------------------------------------------------------------------------
 
 def test_reconoce_miembros_de_bus():
-    from academic_core.domain.engineering.circuits import buses as B
+    from academic_core.domain.circuits.circuits import buses as B
     assert B.es_nombre_de_bus("A[3]")
     assert B.es_nombre_de_bus("bus_lento[0]")
     assert B.descompone("A[3]") == ("A", 3)
@@ -50,7 +50,7 @@ def test_reconoce_miembros_de_bus():
 
 
 def test_no_son_miembros_los_nombres_normales_ni_el_rango():
-    from academic_core.domain.engineering.circuits import buses as B
+    from academic_core.domain.circuits.circuits import buses as B
     for texto in ("A", "n1", "0", "A[3:0]", "A[]", "A[x]", "1A[3]", "A[03]",
                   "A[3]x"):
         assert not B.es_nombre_de_bus(texto), texto
@@ -58,7 +58,7 @@ def test_no_son_miembros_los_nombres_normales_ni_el_rango():
 
 
 def test_miembro_es_canonico():
-    from academic_core.domain.engineering.circuits import buses as B
+    from academic_core.domain.circuits.circuits import buses as B
     assert B.miembro("A", 3) == "A[3]"
     assert B.descompone(B.miembro("A", 3)) == ("A", 3)
 
@@ -68,7 +68,7 @@ def test_miembro_es_canonico():
 # ---------------------------------------------------------------------------
 
 def test_buses_de_agrupa_por_base_y_deduce_el_rango():
-    from academic_core.domain.engineering.circuits import buses as B
+    from academic_core.domain.circuits.circuits import buses as B
     buses = B.buses_de(["A[0]", "A[2]", "A[3]", "B[1]", "n1", "0"])
     assert set(buses) == {"A", "B"}
     a = buses["A"]
@@ -79,12 +79,12 @@ def test_buses_de_agrupa_por_base_y_deduce_el_rango():
 
 
 def test_sin_buses_devuelve_vacio():
-    from academic_core.domain.engineering.circuits import buses as B
+    from academic_core.domain.circuits.circuits import buses as B
     assert B.buses_de(["in", "out", "0", "GND"]) == {}
 
 
 def test_completa_y_faltan():
-    from academic_core.domain.engineering.circuits import buses as B
+    from academic_core.domain.circuits.circuits import buses as B
     entero = B.buses_de(["A[0]", "A[1]", "A[2]", "A[3]"])["A"]
     assert entero.completa and entero.faltan == ()
     roto = B.buses_de(["A[0]", "A[3]"])["A"]
@@ -92,7 +92,7 @@ def test_completa_y_faltan():
 
 
 def test_contiene():
-    from academic_core.domain.engineering.circuits import buses as B
+    from academic_core.domain.circuits.circuits import buses as B
     a = B.buses_de(["A[0]", "A[3]"])["A"]
     assert a.contiene("A[2]") and not a.contiene("A[4]")
     assert not a.contiene("B[0]") and not a.contiene("A")
@@ -103,21 +103,21 @@ def test_contiene():
 # ---------------------------------------------------------------------------
 
 def test_revisa_buses_denuncia_el_hueco():
-    from academic_core.domain.engineering.circuits import buses as B
+    from academic_core.domain.circuits.circuits import buses as B
     (cod, ref, motivo), = B.revisa_buses(["A[0]", "A[2]", "A[3]"])
     assert cod == "SCHEMATIC_BUS_GAP" and ref == "A[3:0]"
     assert "A[1]" in motivo
 
 
 def test_comprueba_buses_en_texto_y_sin_bus_no_hay_nada():
-    from academic_core.domain.engineering.circuits import buses as B
+    from academic_core.domain.circuits.circuits import buses as B
     (linea,) = B.comprueba_buses(["A[0]", "A[2]"])
     assert linea.startswith("SCHEMATIC_BUS_GAP: A[2:0]:")
     assert B.comprueba_buses(["A[0]", "A[1]"]) == []
 
 
 def test_el_drc_avisa_del_bus_incompleto():
-    from academic_core.domain.engineering.circuits import editor as E
+    from academic_core.domain.circuits.circuits import editor as E
     hallazgos = E.drc(circuito_bus([0, 2, 3]))
     hueco = [h for h in hallazgos if h.codigo == "SCHEMATIC_BUS_GAP"]
     assert len(hueco) == 1
@@ -126,7 +126,7 @@ def test_el_drc_avisa_del_bus_incompleto():
 
 
 def test_el_drc_no_avisa_si_el_bus_esta_completo():
-    from academic_core.domain.engineering.circuits import editor as E
+    from academic_core.domain.circuits.circuits import editor as E
     codigos = [h.codigo for h in E.drc(circuito_bus([0, 1, 2, 3]))]
     assert "SCHEMATIC_BUS_GAP" not in codigos
 

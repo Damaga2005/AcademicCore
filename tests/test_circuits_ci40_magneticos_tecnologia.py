@@ -12,9 +12,9 @@ import numpy as np
 import pytest
 from scipy import integrate, optimize, special
 
-from academic_core.domain.engineering.circuits import magneticos as mg
-from academic_core.domain.engineering.circuits import tecnologia as tc
-from academic_core.domain.engineering.circuits.contrato import VERIFICADO, EntradaInvalida
+from academic_core.domain.circuits.circuits import magneticos as mg
+from academic_core.domain.circuits.circuits import tecnologia as tc
+from academic_core.domain.circuits.circuits.contrato import VERIFICADO, EntradaInvalida
 
 F = float
 MU0 = 4e-7 * math.pi

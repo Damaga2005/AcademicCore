@@ -11,11 +11,11 @@ import numpy as np
 import pytest
 from scipy import signal
 
-from academic_core.domain.engineering.circuits import etapas as et
-from academic_core.domain.engineering.circuits import polarizacion_bjt as pb
-from academic_core.domain.engineering.circuits import calc_dispositivos as cd
-from academic_core.domain.engineering.circuits import sistemas_an as sa
-from academic_core.domain.engineering.circuits.contrato import VERIFICADO, EntradaInvalida
+from academic_core.domain.circuits.circuits import etapas as et
+from academic_core.domain.circuits.circuits import polarizacion_bjt as pb
+from academic_core.domain.circuits.circuits import calc_dispositivos as cd
+from academic_core.domain.circuits.circuits import sistemas_an as sa
+from academic_core.domain.circuits.circuits.contrato import VERIFICADO, EntradaInvalida
 
 F = float
 

@@ -37,7 +37,7 @@ by a real digital engine. This gate closes the *design* only.
 ## 3. Current F8-N capability audit
 
 Verified by inspection at baseline (all paths under
-`src/academic_core/domain/engineering/lab/`):
+`src/academic_core/domain/circuits/lab/`):
 
 | Area | Public API | Signal types | Extensibility | Compatibility note |
 |:---|:---|:---|:---|:---|
@@ -98,7 +98,7 @@ replay` by adding digital analysis kinds, digital probes, and a
 
 ### Opción B — DigitalEngine paralelo a F8-N
 
-Independent `domain/engineering/digital/` + own session/replay/serialize.
+Independent `domain/circuits/digital/` + own session/replay/serialize.
 
 | Dimension | Assessment |
 |:---|:---|
@@ -112,7 +112,7 @@ Independent `domain/engineering/digital/` + own session/replay/serialize.
 
 ### Opción C — DigitalDomain + application service común (SELECTED)
 
-New `domain/engineering/digital/` module (signal/event/trace engine,
+New `domain/circuits/digital/` module (signal/event/trace engine,
 §§7–17) + a `DigitalService` in `application/` reusing LabService
 *idioms* (frozen summaries, text-in/out serialization, correlation
 ids) but NOT F8-N code paths. F8-N untouched. A future mixed-signal
@@ -141,7 +141,7 @@ F15 UI (future LogicAnalyzer widget; renders events only)
 DigitalService (application/; orchestration, frozen summaries,
   text-in/out serialization, correlation ids — LabService idioms)
   ↓ engine calls
-DigitalEngine (domain/engineering/digital/; pure, Qt/IO/log-free)
+DigitalEngine (domain/circuits/digital/; pure, Qt/IO/log-free)
   ↓ DigitalTrace (value)
 UiError / replay verdicts (existing D2 machinery)
 ```

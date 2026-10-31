@@ -36,7 +36,7 @@ def _dec(text: str, label: str) -> Decimal:
     try:
         return Decimal((text or "").strip())
     except (InvalidOperation, AttributeError, ValueError) as exc:
-        from academic_core.domain.engineering.control.errors import (
+        from academic_core.domain.circuits.control.errors import (
             ControlError,
             ControlStatus,
         )
@@ -73,8 +73,8 @@ def _explain(title: str, formulas: tuple, compute, inputs: tuple) -> ExecutionTr
 
 def explain_circular_velocity(radius_m: str, mu_m3_s2: str) -> ExecutionTrace:
     """v = sqrt(mu/r): input -> unidades -> formula -> resultado -> check v^2*r==mu."""
-    from academic_core.domain.engineering.math import make_context
-    from academic_core.domain.engineering.orbital.orbits import circular_velocity_m_s
+    from academic_core.domain.circuits.math import make_context
+    from academic_core.domain.circuits.orbital.orbits import circular_velocity_m_s
 
     def compute(step, _args, values):
         r, mu = values
@@ -94,7 +94,7 @@ def explain_circular_velocity(radius_m: str, mu_m3_s2: str) -> ExecutionTrace:
 
 def explain_period(radius_m: str, mu_m3_s2: str) -> ExecutionTrace:
     """T = 2*pi*sqrt(r^3/mu) con check de inversion r(T)."""
-    from academic_core.domain.engineering.orbital.orbits import (
+    from academic_core.domain.circuits.orbital.orbits import (
         circular_period_s,
         radius_from_period_m,
     )
@@ -116,8 +116,8 @@ def explain_period(radius_m: str, mu_m3_s2: str) -> ExecutionTrace:
 
 def explain_escape(radius_m: str, mu_m3_s2: str) -> ExecutionTrace:
     """v_esc = sqrt(2*mu/r) con check v_esc^2*r==2*mu."""
-    from academic_core.domain.engineering.math import make_context
-    from academic_core.domain.engineering.orbital.orbits import escape_velocity_m_s
+    from academic_core.domain.circuits.math import make_context
+    from academic_core.domain.circuits.orbital.orbits import escape_velocity_m_s
 
     def compute(step, _args, values):
         r, mu = values
@@ -148,7 +148,7 @@ def explain_orbital(kind: str, *args: str) -> ExecutionTrace:
     try:
         fn = _EXPLAINERS[kind]
     except (KeyError, TypeError) as exc:
-        from academic_core.domain.engineering.control.errors import (
+        from academic_core.domain.circuits.control.errors import (
             ControlError,
             ControlStatus,
         )
@@ -168,7 +168,7 @@ def replay_orbital(trace: ExecutionTrace) -> ExecutionTrace:
         if "periodo" in title.lower() or "period" in title.lower():
             return explain_period(texts["radius_m"], texts["mu_m3_s2"])
         return explain_circular_velocity(texts["radius_m"], texts["mu_m3_s2"])
-    from academic_core.domain.engineering.control.errors import (
+    from academic_core.domain.circuits.control.errors import (
         ControlError,
         ControlStatus,
     )

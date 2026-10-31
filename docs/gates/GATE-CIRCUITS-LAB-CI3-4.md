@@ -2,8 +2,8 @@
 
 Fecha: 2026-10-17 · Spec: `docs/labs/CIRCUITS_LAB.md` §6.6.5 (regla `TR-S-1`
 del dominio s) y §4.8/§4.12 (el circuito transformado) · Código:
-`src/academic_core/domain/engineering/circuits/dibujo.py` (`a_laplace`, modo
-`laplace`) y `src/academic_core/domain/engineering/circuits/laplace_circuito.py`
+`src/academic_core/domain/circuits/circuits/dibujo.py` (`a_laplace`, modo
+`laplace`) y `src/academic_core/domain/circuits/circuits/laplace_circuito.py`
 (`circuito_en_s`, que ahora emite su paso a paso) · UI:
 `src/academic_core/ui/engineering.py` (`_ask_transform_params`).
 

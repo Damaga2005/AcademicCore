@@ -53,7 +53,7 @@ Housed in `academic_core.domain.electronics`:
 3. **`models/`** — `ElectronicsModel` for the ideal linear component models actually needed
    (`model:resistor-ideal`, `model:vsource-ideal`, `model:isource-ideal`). No semiconductor models.
 4. **`equations/`** — `ElectronicsEquation` wraps F6's real `Equation`/`parse_equation`/`evaluate`
-   (`academic_core.domain.engineering.equations`) — never a second formula system. Formulas
+   (`academic_core.domain.circuits.equations`) — never a second formula system. Formulas
    already in F6's `calc.LIBRARY` (Ohm's law, power, voltage-divider) are referenced read-only;
    only genuinely new formulas (series/parallel resistors, current divider, bridge balance) are
    declared here.

@@ -20,7 +20,7 @@ from dataclasses import dataclass
 from datetime import datetime, timezone
 from pathlib import Path
 
-from academic_core.domain.engineering.simulation import (
+from academic_core.domain.circuits.simulation import (
     SimulationBackend, SimulationJob, SimulationResult,
 )
 
@@ -387,7 +387,7 @@ class NgSpiceBackend(SimulationBackend):
 
     def simulate(self, netlist: str, analyses: tuple = ("op",), cas_store=None) -> SimulationResult:
         """Run scientific simulation (DC, Transient, AC, Noise, Sensitivity, Monte Carlo)."""
-        from academic_core.domain.engineering.simulation import MonteCarloAnalysis, run_monte_carlo
+        from academic_core.domain.circuits.simulation import MonteCarloAnalysis, run_monte_carlo
         from academic_core.infrastructure.ngspice_parser import parse_ngspice_op
 
         for a in analyses:

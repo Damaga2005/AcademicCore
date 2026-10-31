@@ -17,10 +17,10 @@ from pathlib import Path
 
 import pytest
 
-from academic_core.domain.engineering.control import discrete as DI
-from academic_core.domain.engineering.control import identification as ID
-from academic_core.domain.engineering.control.errors import ControlError, ControlStatus
-from academic_core.domain.engineering.math import make_context
+from academic_core.domain.circuits.control import discrete as DI
+from academic_core.domain.circuits.control import identification as ID
+from academic_core.domain.circuits.control.errors import ControlError, ControlStatus
+from academic_core.domain.circuits.math import make_context
 
 D = Decimal
 CTX = make_context()
@@ -157,6 +157,6 @@ class TestExactness:
 
 class TestExports:
     def test_control_package_reexports(self):
-        import academic_core.domain.engineering.control as CT
+        import academic_core.domain.circuits.control as CT
         assert CT.arx_fit is ID.arx_fit
         assert CT.ArxFit is ID.ArxFit

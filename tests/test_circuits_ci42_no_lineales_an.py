@@ -12,9 +12,9 @@ import numpy as np
 import pytest
 from scipy import optimize
 
-from academic_core.domain.engineering.circuits import no_lineales_an as nl
-from academic_core.domain.engineering.circuits.calc_dispositivos import VT_300
-from academic_core.domain.engineering.circuits.contrato import VERIFICADO, EntradaInvalida
+from academic_core.domain.circuits.circuits import no_lineales_an as nl
+from academic_core.domain.circuits.circuits.calc_dispositivos import VT_300
+from academic_core.domain.circuits.circuits.contrato import VERIFICADO, EntradaInvalida
 
 F = float
 VT = F(VT_300)

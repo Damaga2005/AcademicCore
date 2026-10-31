@@ -17,8 +17,8 @@ from decimal import Decimal
 
 import pytest
 
-from academic_core.domain.engineering.circuits import respuesta_general as R
-from academic_core.domain.engineering.circuits.contrato import VERIFICADO, EntradaInvalida
+from academic_core.domain.circuits.circuits import respuesta_general as R
+from academic_core.domain.circuits.circuits.contrato import VERIFICADO, EntradaInvalida
 
 np = pytest.importorskip("numpy")
 signal = pytest.importorskip("scipy.signal")

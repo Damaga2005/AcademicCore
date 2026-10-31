@@ -18,15 +18,15 @@ from pathlib import Path
 
 import pytest
 
-from academic_core.domain.engineering.control import compensators as CMP
-from academic_core.domain.engineering.control import tf as TF
-from academic_core.domain.engineering.control.errors import ControlError, ControlStatus
-from academic_core.domain.engineering.math import DecimalComplex, decimal_pi, make_context
+from academic_core.domain.circuits.control import compensators as CMP
+from academic_core.domain.circuits.control import tf as TF
+from academic_core.domain.circuits.control.errors import ControlError, ControlStatus
+from academic_core.domain.circuits.math import DecimalComplex, decimal_pi, make_context
 
 EPS = Decimal("1e-24")
 CTX = make_context()
 COMP_MODULE = (Path(__file__).resolve().parents[1] / "src" / "academic_core"
-               / "domain" / "engineering" / "control" / "compensators.py")
+               / "domain" / "circuits" / "control" / "compensators.py")
 
 
 def approx(a: Decimal, b: Decimal, eps: Decimal = EPS) -> bool:
@@ -199,7 +199,7 @@ class TestExactnessCompensators:
 
 class TestExports:
     def test_control_package_reexports(self):
-        import academic_core.domain.engineering.control as CT
+        import academic_core.domain.circuits.control as CT
         assert CT.lead_compensator is CMP.lead_compensator
         assert CT.lag_compensator is CMP.lag_compensator
         assert CT.CompensatorDesign is CMP.CompensatorDesign

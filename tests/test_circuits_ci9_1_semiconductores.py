@@ -23,11 +23,11 @@ from decimal import Decimal
 
 import pytest
 
-from academic_core.domain.engineering.circuits import calc_dispositivos as cd
-from academic_core.domain.engineering.circuits import dispositivos_ext as dx
-from academic_core.domain.engineering.circuits import semiconductores as sc
-from academic_core.domain.engineering.circuits.contrato import EntradaInvalida
-from academic_core.domain.engineering.circuits.fisica_semiconductores import (
+from academic_core.domain.circuits.circuits import calc_dispositivos as cd
+from academic_core.domain.circuits.circuits import dispositivos_ext as dx
+from academic_core.domain.circuits.circuits import semiconductores as sc
+from academic_core.domain.circuits.circuits.contrato import EntradaInvalida
+from academic_core.domain.circuits.circuits.fisica_semiconductores import (
     MATERIALES,
     calc_corriente_inversa,
     calc_cristal,

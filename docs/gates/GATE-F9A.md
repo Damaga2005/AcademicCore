@@ -210,7 +210,7 @@ topic, using certified F8 APIs as a black box).
 ---
 ## R. F8 Non-Regression Boundary
 * **Sealed API:** `solve_small_signal_ac()`, `solve_nonlinear_dc()`, and `solve_linear_dc()` remain untouched.
-* **Module Lockdown:** `src/academic_core/domain/engineering/` is closed to modification during F9.
+* **Module Lockdown:** `src/academic_core/domain/circuits/` is closed to modification during F9.
 * **Regression Guarantee:** F8 regression suite (163 tests) must execute cleanly without modification.
 ---
 ## S. Architectural Gap Analysis

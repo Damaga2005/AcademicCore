@@ -4,7 +4,7 @@ Fecha: 2026-10-20 · Spec: `docs/labs/CIRCUITS_LAB.md` §17.5 (los instrumentos:
 osciloscopio, **generador**, multímetro, **analizador de espectro**,
 **trazador**) · Código: `src/academic_core/ui/plot.py`,
 `src/academic_core/ui/generador.py` (nuevo), `src/academic_core/ui/smith.py`,
-`src/academic_core/domain/engineering/circuits/smith.py`,
+`src/academic_core/domain/circuits/circuits/smith.py`,
 `src/academic_core/ui/simulation.py`, `src/academic_core/ui/engineering.py` ·
 Pruebas: `tests/test_circuits_ci7_instrumentos.py` (10).
 

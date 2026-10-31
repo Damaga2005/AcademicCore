@@ -6,8 +6,8 @@ from __future__ import annotations
 import math
 import pytest
 
-from academic_core.domain.engineering.physics.calculadoras import calcular
-from academic_core.domain.engineering.physics.contrato import VERIFIED
+from academic_core.domain.circuits.physics.calculadoras import calcular
+from academic_core.domain.circuits.physics.contrato import VERIFIED
 
 
 def test_cos_negre_planck_i_wien():

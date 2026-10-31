@@ -30,7 +30,7 @@ from academic_core.ui.smith import (
 
 
 def _gamma(re, im=0):
-    from academic_core.domain.engineering.math.decimal_complex import (
+    from academic_core.domain.circuits.math.decimal_complex import (
         DecimalComplex,
     )
     return DecimalComplex(Decimal(str(re)), Decimal(str(im)))
@@ -90,10 +90,10 @@ def test_sin_carga_no_hay_punto():
 
 def test_el_motor_de_rf_da_el_mismo_gamma():
     # El oraculo independiente: el mapa de Smith del motor de RF ✓.
-    from academic_core.domain.engineering.math.decimal_complex import (
+    from academic_core.domain.circuits.math.decimal_complex import (
         DecimalComplex,
     )
-    from academic_core.domain.engineering.rf.smith import z_to_gamma_full
+    from academic_core.domain.circuits.rf.smith import z_to_gamma_full
     z0 = DecimalComplex(Decimal(50), Decimal(0))
     zl = DecimalComplex(Decimal("50") / Decimal(3), Decimal(0))
     gamma = z_to_gamma_full(zl, z0)
@@ -126,7 +126,7 @@ def test_el_panel_ofrece_el_boton_de_la_carta(tmp_path):
     os.environ["ACORE_DATA_DIR"] = str(tmp_path / "db")
     from academic_core.application import AcademicApp
     from academic_core.config import Settings
-    from academic_core.ui.engineering import EngineeringPanel
+    from academic_core.ui.circuits import EngineeringPanel
     app = AcademicApp(Settings.load())
     app.settings.ensure_dirs()
     panel = EngineeringPanel(app)
@@ -135,7 +135,7 @@ def test_el_panel_ofrece_el_boton_de_la_carta(tmp_path):
 
 
 def test_el_conversor_de_impedancias_entiende_las_dos_formas():
-    from academic_core.ui.engineering import _complejo_ohm
+    from academic_core.ui.circuits import _complejo_ohm
     z = _complejo_ohm("50 ohm")
     assert z.re == Decimal(50) and z.im == Decimal(0)
     z2 = _complejo_ohm("30 + j40 ohm")

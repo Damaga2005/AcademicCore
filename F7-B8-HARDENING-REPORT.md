@@ -75,7 +75,7 @@ FULL:           python -m pytest -q                                -> all passed
                                                                         not installed in this environment), 0 failed
                                                                         (run twice to confirm stability; see note below)
 SECURITY:       static grep for eval(/exec(/subprocess/os.system/shell=True/requests/urllib/open(/Path( over
-                src/academic_core/domain/engineering/structural/*.py -> zero matches (test_security_no_dangerous_calls_in_structural_domain also passing)
+                src/academic_core/domain/circuits/structural/*.py -> zero matches (test_security_no_dangerous_calls_in_structural_domain also passing)
 DETERMINISM:    test_determinism_multi_run, test_invariance_to_component_insertion_order,
                 test_kvl_deterministic_across_repeated_calls, test_full_plan_serialization_deterministic_across_permutations,
                 test_bridge_5r_component_insertion_order_invariant, test_bridge_5r_source_insertion_order_invariant,
@@ -112,7 +112,7 @@ No new representation of the circuit was introduced. `Circuit` (F6) remains the 
 
 ## 8. Persistence
 
-No new SQLite tables, no new persistence layer, and no duplication of `CircuitGraph` in storage were introduced. `AnalysisPlan` remains a plain in-memory dataclass produced fresh by `StructuralCircuitAnalyzer.analyze()` on every call; nothing in this pass changed that. `grep -r "CREATE TABLE" src/academic_core/domain/engineering/structural/` returns nothing.
+No new SQLite tables, no new persistence layer, and no duplication of `CircuitGraph` in storage were introduced. `AnalysisPlan` remains a plain in-memory dataclass produced fresh by `StructuralCircuitAnalyzer.analyze()` on every call; nothing in this pass changed that. `grep -r "CREATE TABLE" src/academic_core/domain/circuits/structural/` returns nothing.
 
 ## 9. Scope
 
@@ -120,7 +120,7 @@ No new SQLite tables, no new persistence layer, and no duplication of `CircuitGr
 B9 NOT IMPLEMENTED.
 ```
 
-No schematic editor, OCR, image recognition, LLM/RAG/AI features, new component types (diode/BJT/MOSFET/opamp), new numeric solving engines (nodal/mesh/Thévenin/transient/AC solvers), or new SQLite persistence were introduced. All edits are confined to `src/academic_core/domain/engineering/structural/{elements,rules,planning}.py`, `tests/test_f7b8_structural.py`, and the two `docs/` files named in the task — no F6/F7 files outside `structural/` were touched, and no services/UI files were touched (none were needed to keep integration intact).
+No schematic editor, OCR, image recognition, LLM/RAG/AI features, new component types (diode/BJT/MOSFET/opamp), new numeric solving engines (nodal/mesh/Thévenin/transient/AC solvers), or new SQLite persistence were introduced. All edits are confined to `src/academic_core/domain/circuits/structural/{elements,rules,planning}.py`, `tests/test_f7b8_structural.py`, and the two `docs/` files named in the task — no F6/F7 files outside `structural/` were touched, and no services/UI files were touched (none were needed to keep integration intact).
 
 ## 10. Remaining limitations
 
@@ -150,9 +150,9 @@ $ git diff --stat cbda6ef..0029a24
  F7-B8-HARDENING-REPORT.md                                    | 143 ++++++
  docs/gates/GATE-F7B8.md                                      |  15 +-
  docs/migration/ENGINEERING-F7B8-STRUCTURAL.md                |  70 ++-
- src/academic_core/domain/engineering/structural/elements.py  |  50 +-
- src/academic_core/domain/engineering/structural/planning.py  | 221 +++++++--
- src/academic_core/domain/engineering/structural/rules.py     |  47 +-
+ src/academic_core/domain/circuits/structural/elements.py  |  50 +-
+ src/academic_core/domain/circuits/structural/planning.py  | 221 +++++++--
+ src/academic_core/domain/circuits/structural/rules.py     |  47 +-
  tests/test_f7b8_structural.py                                | 833 +++++++++++++++++++++
  7 files changed, 1336 insertions(+), 79 deletions(-)
 

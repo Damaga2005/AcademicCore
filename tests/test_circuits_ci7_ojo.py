@@ -20,7 +20,7 @@ from decimal import Decimal
 
 import pytest
 
-from academic_core.domain.engineering.circuits.simulacion import diagrama_ojo
+from academic_core.domain.circuits.circuits.simulacion import diagrama_ojo
 
 
 def _cuadrada(periodo, n=40, niveles=(Decimal("-1"), Decimal(1)), periodos=3):
@@ -65,14 +65,14 @@ def test_el_tope_de_tramos_se_declara():
 
 
 def test_una_senal_menor_que_un_periodo_se_declara():
-    from academic_core.domain.engineering.circuits.contrato import EntradaInvalida
+    from academic_core.domain.circuits.circuits.contrato import EntradaInvalida
     with pytest.raises(EntradaInvalida):
         diagrama_ojo([Decimal(0), Decimal("0.0001")], [Decimal(0), Decimal(1)],
                      Decimal("0.001"))
 
 
 def test_un_periodo_no_positivo_se_declara():
-    from academic_core.domain.engineering.circuits.contrato import EntradaInvalida
+    from academic_core.domain.circuits.circuits.contrato import EntradaInvalida
     with pytest.raises(EntradaInvalida):
         diagrama_ojo([Decimal(0), Decimal("0.001")], [Decimal(0), Decimal(1)],
                      Decimal(0))

@@ -23,17 +23,17 @@ from pathlib import Path
 
 import pytest
 
-from academic_core.domain.engineering.control import steady_state as SS
-from academic_core.domain.engineering.control import tf as TF
-from academic_core.domain.engineering.control.errors import ControlError, ControlStatus
-from academic_core.domain.engineering.control.stability import routh_of_tf
-from academic_core.domain.engineering.math import make_context
+from academic_core.domain.circuits.control import steady_state as SS
+from academic_core.domain.circuits.control import tf as TF
+from academic_core.domain.circuits.control.errors import ControlError, ControlStatus
+from academic_core.domain.circuits.control.stability import routh_of_tf
+from academic_core.domain.circuits.math import make_context
 
 D = Decimal
 CTX = make_context()
 INF = "inf"
 STEADY_MODULE = (Path(__file__).resolve().parents[1] / "src" / "academic_core"
-                 / "domain" / "engineering" / "control" / "steady_state.py")
+                 / "domain" / "circuits" / "control" / "steady_state.py")
 
 
 def TF_of(num, den):

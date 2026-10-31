@@ -291,7 +291,7 @@ present. No asset with distinct rights found in-repo.
 ## 19. F8 / F8-N license relevance
 
 F8-P1…P5 + F8-N are first-party math (same author, same repo, no
-external code observed in `domain/engineering/*`). D3 introduces zero
+external code observed in `domain/circuits/*`). D3 introduces zero
 functional change (no file touched), so certified behavior is
 untouched by construction. Only standing item: engine files fall under
 the same SPDX ratchet (§6) like everything else.

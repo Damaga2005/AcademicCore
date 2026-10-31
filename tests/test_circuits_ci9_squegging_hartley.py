@@ -19,9 +19,9 @@ from pathlib import Path
 
 import pytest
 
-from academic_core.domain.engineering.circuits import osciladores_rf_real as R
-from academic_core.domain.engineering.circuits.contrato import EntradaInvalida, con_precision
-from academic_core.domain.engineering.circuits.osciladores import disena_cristal, disena_hartley
+from academic_core.domain.circuits.circuits import osciladores_rf_real as R
+from academic_core.domain.circuits.circuits.contrato import EntradaInvalida, con_precision
+from academic_core.domain.circuits.circuits.osciladores import disena_cristal, disena_hartley
 
 
 def _hartley():

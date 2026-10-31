@@ -1,7 +1,7 @@
 # Gate: CI-4 §7.7 ola 3 — Crear un bloque desde la selección y salir
 
 Fecha: 2026-10-16 · Spec: `docs/labs/CIRCUITS_LAB.md` §7.7 (jerarquía y
-bloques) · Código: `src/academic_core/domain/engineering/circuits/bloques.py`
+bloques) · Código: `src/academic_core/domain/circuits/circuits/bloques.py`
 (`redes_frontera`, `agrupa`, `desagrupa`, `compara`).
 
 La ola de edición de §7.7 empezó por lo que no decide nada (el símbolo fino,

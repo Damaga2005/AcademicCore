@@ -13,11 +13,11 @@ import json
 import re
 from decimal import Decimal, InvalidOperation
 
-from academic_core.domain.engineering.digital import (
+from academic_core.domain.circuits.digital import (
     DigitalCircuit, DigitalComponent, DigitalProbe, GateKind, LogicState,
     PatternStimulus, ToggleStimulus,
 )
-from academic_core.domain.engineering.digital.components import ARITY_RANGE
+from academic_core.domain.circuits.digital.components import ARITY_RANGE
 from academic_core.errors import ValidationError
 
 SCHEMA = "digital-design/1"

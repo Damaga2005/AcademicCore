@@ -22,12 +22,12 @@ from pathlib import Path
 
 import pytest
 
-from academic_core.domain.engineering.control import nonlinear as NL
-from academic_core.domain.engineering.control.errors import ControlError, ControlStatus
+from academic_core.domain.circuits.control import nonlinear as NL
+from academic_core.domain.circuits.control.errors import ControlError, ControlStatus
 
 F = Fraction
 NONLINEAR_MODULE = (Path(__file__).resolve().parents[1] / "src" / "academic_core"
-                    / "domain" / "engineering" / "control" / "nonlinear.py")
+                    / "domain" / "circuits" / "control" / "nonlinear.py")
 
 
 # --------------------------------------------------------------------------
@@ -181,7 +181,7 @@ class TestExactness:
 
 class TestExports:
     def test_control_package_reexports(self):
-        import academic_core.domain.engineering.control as CT
+        import academic_core.domain.circuits.control as CT
         assert CT.linearize is NL.linearize
         assert CT.static_linearization is NL.static_linearization
         assert CT.rational is NL.rational

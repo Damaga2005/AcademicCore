@@ -7,8 +7,8 @@ from decimal import Decimal as D
 
 import pytest
 
-from academic_core.domain.engineering.circuit import Circuit, Component
-from academic_core.domain.engineering.lab import (
+from academic_core.domain.circuits.circuit import Circuit, Component
+from academic_core.domain.circuits.lab import (
     AnalysisSpec,
     Annotation,
     CurrentProbe,
@@ -30,18 +30,18 @@ from academic_core.domain.engineering.lab import (
     to_document,
     waveform_csv,
 )
-from academic_core.domain.engineering.lab.serialize import (
+from academic_core.domain.circuits.lab.serialize import (
     dumps_canonical,
     dumps_session,
     experiment_id,
 )
-from academic_core.domain.engineering.mna.analysis import (
+from academic_core.domain.circuits.mna.analysis import (
     MCConfig,
     ObservableSpec,
     ParamAddress,
     UniformDist,
 )
-from academic_core.domain.engineering.units import parse_quantity as Q
+from academic_core.domain.circuits.units import parse_quantity as Q
 from f8n_lab_common import (
     add_ok,
     ammeter,
@@ -68,7 +68,7 @@ def _payloads(session):
 def _payload_for(session, run):
     for definition in session.experiments:
         if experiment_id(definition, session.circuit) == run.experiment_id:
-            from academic_core.domain.engineering.lab.run import execute_run
+            from academic_core.domain.circuits.lab.run import execute_run
             idx = int(run.run_id.split("#")[1])
             _, payload = execute_run(session.circuit, definition,
                                      run.experiment_id, idx, session.session_id)
@@ -96,7 +96,7 @@ class TestSerialization:
         assert t1 == t2
 
     def test_n076_round_trip_exact(self):
-        from academic_core.domain.engineering.lab.serialize import (
+        from academic_core.domain.circuits.lab.serialize import (
             decimal_string)
         assert D(decimal_string(D("6.666666666666666666666666667"))) == \
             D("6.666666666666666666666666667")
@@ -113,7 +113,7 @@ class TestSerialization:
         assert s2.records[0].runs[0].measurements == run.measurements
 
     def test_n077_closed_circuit_schema(self):
-        from academic_core.domain.engineering.lab.serialize import (
+        from academic_core.domain.circuits.lab.serialize import (
             canonical_circuit)
         c = divider()
         c.add(Component("R9", "R", Q("1 ohm"), {"1": "a", "2": "0"},
@@ -127,7 +127,7 @@ class TestSerialization:
         v1 = next(x for x in comps if x.ref == "V1")
         comps[comps.index(v1)] = Component(
             "V1", "V", v1.value, dict(v1.pins), {"bogus": "x"}, {})
-        from academic_core.domain.engineering.circuit import Circuit as _C
+        from academic_core.domain.circuits.circuit import Circuit as _C
         c3 = _C("bad")
         for comp in comps:
             c3.add(comp)
@@ -135,8 +135,8 @@ class TestSerialization:
             canonical_circuit(c3)
 
     def test_n078_csv_schema(self):
-        from academic_core.domain.engineering.lab.waveform import make_waveform
-        from academic_core.domain.engineering.units import VOLTAGE
+        from academic_core.domain.circuits.lab.waveform import make_waveform
+        from academic_core.domain.circuits.units import VOLTAGE
         wave = make_waveform((D(0), D(1)), (D("0.5"), D("1.5")), VOLTAGE,
                              "V", "x")
         text = waveform_csv("vout", wave)
@@ -147,10 +147,10 @@ class TestSerialization:
         assert header == 't[s],"a""b,c"[V]'
         s, run = self._run_session()
         table = table_csv(__import__(
-            "academic_core.domain.engineering.lab.model",
+            "academic_core.domain.circuits.lab.model",
             fromlist=["MeasurementTable"]).MeasurementTable(
                 tuple(__import__(
-                    "academic_core.domain.engineering.lab.model",
+                    "academic_core.domain.circuits.lab.model",
                     fromlist=["MeasurementRow"]).MeasurementRow(
                         m.key, m.value, m.status, m.reason)
                     for m in run.measurements),
@@ -160,9 +160,9 @@ class TestSerialization:
         assert lines[1].startswith("mx,")
 
     def test_n079_size_guard(self):
-        from academic_core.domain.engineering.lab import model as _m
-        from academic_core.domain.engineering.lab import serialize as _sz
-        from academic_core.domain.engineering.lab.session import (
+        from academic_core.domain.circuits.lab import model as _m
+        from academic_core.domain.circuits.lab import serialize as _sz
+        from academic_core.domain.circuits.lab.session import (
             to_document as _sess_doc)
         old_m, old_s = _m.MAX_SERIALIZED_BYTES, _sz.MAX_SERIALIZED_BYTES
         _m.MAX_SERIALIZED_BYTES = 10
@@ -183,7 +183,7 @@ class TestSerialization:
         # Structural: no pickle/marshal actor, no dynamic construction.
         import ast
         from pathlib import Path
-        tree = ast.parse((Path("src/academic_core/domain/engineering/lab")
+        tree = ast.parse((Path("src/academic_core/domain/circuits/lab")
                           / "serialize.py").read_text(encoding="utf-8"))
         for node in ast.walk(tree):
             if isinstance(node, ast.Call) and isinstance(node.func, ast.Name):
@@ -241,16 +241,16 @@ class TestReplay:
         prov = dict(run0.provenance)
         prov["engine_versions"] = dict(prov["engine_versions"])
         prov["engine_versions"]["f8m-analysis"] = "f8m-analysis/9.9"
-        from academic_core.domain.engineering.lab.model import Run as _Run
+        from academic_core.domain.circuits.lab.model import Run as _Run
         tampered = _Run(run0.run_id, run0.experiment_id, run0.session_id,
                         run0.experiment_digest, run0.analysis_kind, run0.seed,
                         run0.status, run0.engine_status, None,
                         run0.measurements, run0.readings, run0.diagnostics,
                         prov, run0.result_digest)
-        from academic_core.domain.engineering.lab.model import ExperimentRecord
+        from academic_core.domain.circuits.lab.model import ExperimentRecord
         records = (ExperimentRecord(s2_records[0].experiment_id, (tampered,),
                                     s2_records[0].annotations),)
-        from academic_core.domain.engineering.lab.model import LaboratorySession
+        from academic_core.domain.circuits.lab.model import LaboratorySession
         s3 = LaboratorySession(loaded.session.session_id,
                                loaded.session.circuit,
                                loaded.session.experiments, records,
@@ -267,10 +267,10 @@ class TestReplay:
         assert from_document(doc).status == "SCHEMA_MISMATCH"
 
     def test_n084_first_difference(self):
-        from academic_core.domain.engineering.lab.replay import _first_difference
+        from academic_core.domain.circuits.lab.replay import _first_difference
         s, run = self._mc_session()
         assert _first_difference(run, run) == "result"
-        from academic_core.domain.engineering.lab.model import Run as _Run
+        from academic_core.domain.circuits.lab.model import Run as _Run
         altered = _Run(run.run_id, run.experiment_id, run.session_id,
                        run.experiment_digest, run.analysis_kind, run.seed,
                        "SOLVER_FAILURE", run.engine_status, run.result,
@@ -322,7 +322,7 @@ class TestSecurity:
 
     def _lab_files(self):
         from pathlib import Path
-        return sorted((Path("src/academic_core/domain/engineering/lab")).glob("*.py"))
+        return sorted((Path("src/academic_core/domain/circuits/lab")).glob("*.py"))
 
     def test_n091_forbidden_calls(self):
         import ast
@@ -439,9 +439,9 @@ class TestErrors:
                 "AC_SWEEP", frequencies=(Q("100 Hz"),), input_source="V1",
                 output_p="a", output_n="0"))
         s2 = _add_ok(s2, d2)
-        from academic_core.domain.engineering.lab.serialize import (
+        from academic_core.domain.circuits.lab.serialize import (
             experiment_id as _eid)
-        from academic_core.domain.engineering.lab import run_experiment as _run
+        from academic_core.domain.circuits.lab import run_experiment as _run
         s2, run = _run(s2, _eid(d2, s2.circuit))
         assert run.status == "UNSUPPORTED"
 
@@ -500,10 +500,10 @@ class TestErrors:
                                  seed=1)
 
     def test_n105_budget_overflow(self):
-        from academic_core.domain.engineering.lab import model as _m
+        from academic_core.domain.circuits.lab import model as _m
         old = _m.MAX_EXPERIMENTS_PER_SESSION
         _m.MAX_EXPERIMENTS_PER_SESSION = 1
-        import academic_core.domain.engineering.lab.session as _sess
+        import academic_core.domain.circuits.lab.session as _sess
         old2 = _sess.MAX_EXPERIMENTS_PER_SESSION
         _sess.MAX_EXPERIMENTS_PER_SESSION = 1
         try:
@@ -544,7 +544,7 @@ class TestErrors:
 
     def test_n107_no_data_never_zero(self):
         from f8n_lab_common import rc_step, transient_definition
-        from academic_core.domain.engineering.lab import create_session as _cs
+        from academic_core.domain.circuits.lab import create_session as _cs
         s = _cs("nodata", rc_step())
         d = transient_definition(
             probes=(("ic", CurrentProbe("C1")),),

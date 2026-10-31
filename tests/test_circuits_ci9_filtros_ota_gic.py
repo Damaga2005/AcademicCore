@@ -24,28 +24,28 @@ import numpy as np
 import pytest
 import scipy.linalg
 
-from academic_core.domain.engineering.circuit import Circuit, Component
-from academic_core.domain.engineering.circuits.contrato import (
+from academic_core.domain.circuits.circuit import Circuit, Component
+from academic_core.domain.circuits.circuits.contrato import (
     EntradaInvalida,
     con_precision,
 )
-from academic_core.domain.engineering.circuits.filtros import (
+from academic_core.domain.circuits.circuits.filtros import (
     _h_mna,
     circuito_etapa,
     contrasta_mna,
     disena_filtro,
 )
-from academic_core.domain.engineering.circuits.filtros_mna_s import MnaS
-from academic_core.domain.engineering.circuits.filtros_topologias import (
+from academic_core.domain.circuits.circuits.filtros_mna_s import MnaS
+from academic_core.domain.circuits.circuits.filtros_topologias import (
     GIC_POLARIDAD,
     OpAmpReal,
     componentes_netlist,
     disena_etapa,
     omega0_q,
 )
-from academic_core.domain.engineering.math.decimal_complex import DecimalComplex
-from academic_core.domain.engineering.math.trig import decimal_pi
-from academic_core.domain.engineering.units import Quantity, parse_unit
+from academic_core.domain.circuits.math.decimal_complex import DecimalComplex
+from academic_core.domain.circuits.math.trig import decimal_pi
+from academic_core.domain.circuits.units import Quantity, parse_unit
 
 C = Decimal("1e-8")
 F0 = Decimal(1000)

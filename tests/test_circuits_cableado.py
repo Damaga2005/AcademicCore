@@ -10,14 +10,14 @@ pura; el enrutado que necesita los anclajes vive en la capa de aplicación.
 
 from __future__ import annotations
 
-from academic_core.domain.engineering.circuit import Circuit, Component
-from academic_core.domain.engineering.circuits.cableado import (
+from academic_core.domain.circuits.circuit import Circuit, Component
+from academic_core.domain.circuits.circuits.cableado import (
     cables_de_redes, comprueba_conectividad, grupos_de,
 )
-from academic_core.domain.engineering.circuits.schematic import (
+from academic_core.domain.circuits.circuits.schematic import (
     EsquemaEntry, SchematicDoc,
 )
-from academic_core.domain.engineering.units import parse_quantity as q
+from academic_core.domain.circuits.units import parse_quantity as q
 
 
 def comp(ref, tipo, valor, pines, md=None, params=None):

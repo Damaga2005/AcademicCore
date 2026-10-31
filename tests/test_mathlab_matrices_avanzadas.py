@@ -14,8 +14,8 @@ Cubre operaciones matriciales analíticas en dimensión arbitraria:
 from fractions import Fraction
 import pytest
 
-from academic_core.domain.engineering.mathlab import lineal as L
-from academic_core.domain.engineering.mathlab.matrices_avanzadas import (
+from academic_core.domain.circuits.mathlab import lineal as L
+from academic_core.domain.circuits.mathlab.matrices_avanzadas import (
     PasoMatricial,
     ResultadoMatricial,
     cofactor,

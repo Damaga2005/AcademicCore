@@ -20,13 +20,13 @@ from pathlib import Path
 
 import pytest
 
-from academic_core.domain.engineering.control import margins as MAR
-from academic_core.domain.engineering.control import stability as STAB
-from academic_core.domain.engineering.control import tf as TF
-from academic_core.domain.engineering.control.errors import ControlError, ControlStatus
-from academic_core.domain.engineering.math import DecimalComplex
-from academic_core.domain.engineering.math.logarithm import decimal_log10
-from academic_core.domain.engineering.math.trig import make_context
+from academic_core.domain.circuits.control import margins as MAR
+from academic_core.domain.circuits.control import stability as STAB
+from academic_core.domain.circuits.control import tf as TF
+from academic_core.domain.circuits.control.errors import ControlError, ControlStatus
+from academic_core.domain.circuits.math import DecimalComplex
+from academic_core.domain.circuits.math.logarithm import decimal_log10
+from academic_core.domain.circuits.math.trig import make_context
 
 EPS = Decimal("1e-30")
 
@@ -254,7 +254,7 @@ class TestNyquistBadInput:
 # --------------------------------------------------------------------------
 
 CONTROL_DIR = (Path(__file__).resolve().parents[1] / "src" / "academic_core"
-               / "domain" / "engineering" / "control")
+               / "domain" / "circuits" / "control")
 
 
 class TestNyquistExactness:

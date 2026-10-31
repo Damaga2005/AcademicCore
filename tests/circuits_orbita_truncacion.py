@@ -14,9 +14,9 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import circuits_shooting as S
 from scipy.integrate import solve_ivp
-from academic_core.domain.engineering.circuits import osciladores_rf_gp as G
-from academic_core.domain.engineering.circuits.contrato import con_precision
-from academic_core.domain.engineering.circuits.osciladores import disena_colpitts
+from academic_core.domain.circuits.circuits import osciladores_rf_gp as G
+from academic_core.domain.circuits.circuits.contrato import con_precision
+from academic_core.domain.circuits.circuits.osciladores import disena_colpitts
 c = dict(l=10e-6, c1=1e-9, c2=4e-9, rc=1000.0, i=1e-3, beta=150.0)
 par = dict(is_=1e-15, tf=0.8e-9, cje=10e-12, cjc=4e-12, rb=50.0, rbm=5.0, irb=5e-5)
 vcb = "14.00666666666667"; CE = 2e-7

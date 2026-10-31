@@ -12,10 +12,10 @@ from fractions import Fraction
 
 import pytest
 
-from academic_core.domain.engineering.circuits import laplace as L
-from academic_core.domain.engineering.circuits import canonicos as K
-from academic_core.domain.engineering.circuits.contrato import EntradaInvalida
-from academic_core.domain.engineering.circuits.pasos import Traza
+from academic_core.domain.circuits.circuits import laplace as L
+from academic_core.domain.circuits.circuits import canonicos as K
+from academic_core.domain.circuits.circuits.contrato import EntradaInvalida
+from academic_core.domain.circuits.circuits.pasos import Traza
 
 
 def _recombina(num, den, terms, s):

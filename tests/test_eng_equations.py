@@ -3,10 +3,10 @@ from decimal import Decimal, getcontext
 
 import pytest
 
-from academic_core.domain.engineering.equations import (
+from academic_core.domain.circuits.equations import (
     EquationError, evaluate, parse_equation,
 )
-from academic_core.domain.engineering.units import  UnitError, parse_quantity
+from academic_core.domain.circuits.units import  UnitError, parse_quantity
 
 EvalFailure = (EquationError, UnitError)  # both controlled, never raw
 
@@ -78,7 +78,7 @@ def test_no_eval_no_exec_no_imports():
     with pytest.raises(EquationError):
         evaluate(parse_equation("X = log(-1)"), {})
     import inspect
-    import academic_core.domain.engineering.equations as m
+    import academic_core.domain.circuits.equations as m
     src = inspect.getsource(m)
     assert "eval(" not in src and "exec(" not in src
 

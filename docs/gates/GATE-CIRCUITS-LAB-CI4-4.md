@@ -1,7 +1,7 @@
 # Gate: CI-4 §7.7 ola 4 — El marco de la hoja y los renombrados
 
 Fecha: 2026-10-16 · Spec: `docs/labs/CIRCUITS_LAB.md` §7.7 (jerarquía y
-bloques) · Código: `src/academic_core/domain/engineering/circuits/bloques.py`
+bloques) · Código: `src/academic_core/domain/circuits/circuits/bloques.py`
 (marco de la hoja y transformación en `desagrupa`; renombrados en `compara`).
 
 Cuarta ola de §7.7: cierra dos de los límites que dejó escritos la ola 3

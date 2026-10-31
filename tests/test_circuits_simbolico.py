@@ -18,9 +18,9 @@ from fractions import Fraction
 
 import pytest
 
-from academic_core.domain.engineering.circuit import Circuit, Component
-from academic_core.domain.engineering.circuits import simbolico as sim
-from academic_core.domain.engineering.units import parse_quantity as q
+from academic_core.domain.circuits.circuit import Circuit, Component
+from academic_core.domain.circuits.circuits import simbolico as sim
+from academic_core.domain.circuits.units import parse_quantity as q
 
 
 def _c(*comps):
@@ -402,7 +402,7 @@ def test_el_servicio_da_h_en_jw_contrastada(core):
 # --------------------------------------------------------------------------- #
 
 def _panel(qtbot, core, circuit):
-    from academic_core.ui.engineering import EngineeringPanel
+    from academic_core.ui.circuits import EngineeringPanel
     if core.engineering.repo.get_project("P") is None:
         core.engineering.create_project("P")
     core.engineering.repo.save_circuit("P", circuit)
@@ -416,8 +416,8 @@ def _panel(qtbot, core, circuit):
 
 
 def test_las_filas_del_equivalente_incluyen_lo_simbolico(core):
-    from academic_core.application.engineering import SimbolicoView
-    from academic_core.ui.engineering import EngineeringPanel
+    from academic_core.application.circuits import SimbolicoView
+    from academic_core.ui.circuits import EngineeringPanel
     ok = EngineeringPanel._filas_simbolicas(
         SimbolicoView("SOLVED", "R1//R2+R3", ("paralelo: R1//R2",), "coincide", "2500 Ω"))
     assert ("Equivalente simbólico", "R1//R2+R3 = 2500 Ω") in ok
@@ -428,7 +428,7 @@ def test_las_filas_del_equivalente_incluyen_lo_simbolico(core):
 
 def test_el_dialogo_de_equivalente_ensena_lo_simbolico(qtbot, core, monkeypatch):
     panel = _panel(qtbot, core, _th())
-    monkeypatch.setattr("academic_core.ui.engineering.prompt_form",
+    monkeypatch.setattr("academic_core.ui.circuits.prompt_form",
                         lambda *a, **k: {"pos": "x", "neg": "0"})
     panel._equivalent()
     filas = dict(panel.equiv.rows)
@@ -441,7 +441,7 @@ def test_el_dialogo_de_equivalente_ensena_lo_simbolico(qtbot, core, monkeypatch)
 def test_el_dialogo_ensena_z_de_s_cuando_hay_l_o_c(qtbot, core, monkeypatch):
     panel = _panel(qtbot, core, _c(_r("R1", "2 kohm", "a", "b"),
                                    _cap("C1", "1 uF", "a", "b")))
-    monkeypatch.setattr("academic_core.ui.engineering.prompt_form",
+    monkeypatch.setattr("academic_core.ui.circuits.prompt_form",
                         lambda *a, **k: {"pos": "a", "neg": "b"})
     panel._equivalent()
     filas = dict(panel.equiv.rows)

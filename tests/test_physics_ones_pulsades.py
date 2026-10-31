@@ -17,7 +17,7 @@ Cubre:
 import math
 import pytest
 
-from academic_core.domain.engineering.physics.calculadoras import calcular
+from academic_core.domain.circuits.physics.calculadoras import calcular
 
 
 def test_exercici_1_fil_indefinit_cilindric_a_cartesia():

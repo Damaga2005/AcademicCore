@@ -23,17 +23,17 @@ from pathlib import Path
 
 import pytest
 
-from academic_core.domain.engineering.control import canonical as CA
-from academic_core.domain.engineering.control.errors import ControlError, ControlStatus
-from academic_core.domain.engineering.control.kalman import hidden_modes
-from academic_core.domain.engineering.control.statespace import make_statespace
+from academic_core.domain.circuits.control import canonical as CA
+from academic_core.domain.circuits.control.errors import ControlError, ControlStatus
+from academic_core.domain.circuits.control.kalman import hidden_modes
+from academic_core.domain.circuits.control.statespace import make_statespace
 
 D = Decimal
 F = Fraction
 CANONICAL_MODULE = (Path(__file__).resolve().parents[1] / "src" / "academic_core"
-                     / "domain" / "engineering" / "control" / "canonical.py")
+                     / "domain" / "circuits" / "control" / "canonical.py")
 SYMBOLIC_MODULE = (Path(__file__).resolve().parents[1] / "src" / "academic_core"
-                   / "domain" / "engineering" / "control" / "symbolic.py")
+                   / "domain" / "circuits" / "control" / "symbolic.py")
 
 
 def _ss(a, b, c):
@@ -170,19 +170,19 @@ class TestSymbolic:
     """Linealización con el motor simbólico de mathlab (expresiones exactas)."""
 
     def test_sen_at_a_point_is_exact(self):
-        from academic_core.domain.engineering.control.symbolic import linearize_expresion
+        from academic_core.domain.circuits.control.symbolic import linearize_expresion
         res = linearize_expresion(["sen(x)"], [F(1)], [F(0)])
         assert res.a == (("cos(1)",),)
         assert res.values == ("sen(1)",)
 
     def test_rational_expression_gives_the_number(self):
-        from academic_core.domain.engineering.control.symbolic import linearize_expresion
+        from academic_core.domain.circuits.control.symbolic import linearize_expresion
         res = linearize_expresion(["x^2"], [F(2)], [F(0)])
         assert res.a == (("4",),)
         assert res.numeric == ((F(4), F(0)),)
 
     def test_pendulum_small_angle(self):
-        from academic_core.domain.engineering.control.symbolic import linearize_expresion
+        from academic_core.domain.circuits.control.symbolic import linearize_expresion
         res = linearize_expresion(["x2", "-sen(x1)"], [F(0), F(0)], [F(0)],
                                   variables_estado=("x1", "x2"),
                                   variables_entrada=("u",))
@@ -190,26 +190,26 @@ class TestSymbolic:
         assert res.a == (("0", "1"), ("-1", "0"))
 
     def test_input_derivative(self):
-        from academic_core.domain.engineering.control.symbolic import linearize_expresion
+        from academic_core.domain.circuits.control.symbolic import linearize_expresion
         res = linearize_expresion(["-x+u^2"], [F(1)], [F(3)])
         assert res.a == (("-1",),)
         assert res.b == (("6",),)
         assert res.values == ("8",)
 
     def test_expression_that_does_not_parse_is_declared(self):
-        from academic_core.domain.engineering.control.symbolic import linearize_expresion
+        from academic_core.domain.circuits.control.symbolic import linearize_expresion
         with pytest.raises(ControlError) as exc:
             linearize_expresion(["sen("], [F(0)], [F(0)])
         assert exc.value.status == ControlStatus.INVALID
 
     def test_taylor_path(self):
-        from academic_core.domain.engineering.control.symbolic import linearize_taylor
+        from academic_core.domain.circuits.control.symbolic import linearize_taylor
         res = linearize_taylor(["x^2"], [F(2)], [F(0)])
         assert res.a == (("4",),)
         assert res.values == ("4",)
 
     def test_rejects_empty_equations(self):
-        from academic_core.domain.engineering.control.symbolic import linearize_expresion
+        from academic_core.domain.circuits.control.symbolic import linearize_expresion
         with pytest.raises(ControlError):
             linearize_expresion([], [F(0)], [F(0)])
 
@@ -218,7 +218,7 @@ class TestFormasCanonicas:
     """Las tres formas canónicas como modelos, con ida y vuelta."""
 
     def test_las_tres_formas_y_su_transformacion(self):
-        from academic_core.domain.engineering.control.canonical import canonical_forms
+        from academic_core.domain.circuits.control.canonical import canonical_forms
         a = ((D(0), D(1)), (D(-2), D(-3)))
         b = ((D(0),), (D(1),))
         c = ((D(1), D(0)),)
@@ -232,7 +232,7 @@ class TestFormasCanonicas:
 
     def test_ida_y_vuelta_exacta_en_las_tres_formas(self):
         # A = T·A'·T⁻¹ debe devolver el modelo original, exactamente.
-        from academic_core.domain.engineering.control.canonical import (
+        from academic_core.domain.circuits.control.canonical import (
             canonical_forms,
             rebuild,
         )
@@ -250,7 +250,7 @@ class TestFormasCanonicas:
             assert d_rec == ((D(0),),), nombre
 
     def test_la_forma_modal_es_diagonal_en_el_espectro_racional(self):
-        from academic_core.domain.engineering.control.canonical import (
+        from academic_core.domain.circuits.control.canonical import (
             modal_canonical_form,
         )
         ss = make_statespace(((D(0), D(1)), (D(-2), D(-3))), ((D(0),), (D(1),)),
@@ -262,7 +262,7 @@ class TestFormasCanonicas:
     def test_una_forma_inexistente_no_revienta(self):
         # B = 0: el par (A, B) no es controlable, así que la forma controlable
         # no existe (se dice), pero la observable sí.
-        from academic_core.domain.engineering.control.canonical import canonical_forms
+        from academic_core.domain.circuits.control.canonical import canonical_forms
         ss = make_statespace(((D(0), D(1)), (D(-2), D(-3))), ((D(0),), (D(0),)),
                              ((D(1), D(0)),), ((D(0),),))
         formas = canonical_forms(ss)
@@ -298,7 +298,7 @@ class TestExactness:
 
 class TestExports:
     def test_control_package_reexports(self):
-        import academic_core.domain.engineering.control as CT
+        import academic_core.domain.circuits.control as CT
         assert CT.controllable_canonical_form is CA.controllable_canonical_form
         assert CT.observable_canonical_form is CA.observable_canonical_form
         assert CT.modal_canonical_form is CA.modal_canonical_form

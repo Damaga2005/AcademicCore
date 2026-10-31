@@ -1,7 +1,7 @@
 # Gate: CI-7 ola 11 — el diagrama de ojo
 
 Fecha: 2026-10-20 · Spec: `docs/labs/CIRCUITS_LAB.md` §17.5 («diagrama de ojo») ·
-Código: `src/academic_core/domain/engineering/circuits/simulacion.py`,
+Código: `src/academic_core/domain/circuits/circuits/simulacion.py`,
 `src/academic_core/ui/eye.py` (nuevo), `src/academic_core/ui/simulation.py` ·
 Pruebas: `tests/test_circuits_ci7_ojo.py` (7).
 

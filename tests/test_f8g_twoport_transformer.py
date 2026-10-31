@@ -21,43 +21,43 @@ from fractions import Fraction
 
 import pytest
 
-from academic_core.domain.engineering.ac import (
+from academic_core.domain.circuits.ac import (
     ACStatus,
     PortDefinition,
     analyze_ac_thevenin,
     solve_ac,
 )
-from academic_core.domain.engineering.ac.impedance import ImpedanceCategory
-from academic_core.domain.engineering.ac.power import analyze_power
-from academic_core.domain.engineering.ac.response import (
+from academic_core.domain.circuits.ac.impedance import ImpedanceCategory
+from academic_core.domain.circuits.ac.power import analyze_power
+from academic_core.domain.circuits.ac.response import (
     ResponseDefinition,
     frequency_response,
     voltage_between,
 )
-from academic_core.domain.engineering.ac.twoport import (
+from academic_core.domain.circuits.ac.twoport import (
     abcd_parameters,
     g_parameters,
     h_parameters,
     y_parameters,
     z_parameters,
 )
-from academic_core.domain.engineering.circuit import (
+from academic_core.domain.circuits.circuit import (
     Circuit,
     CircuitError,
     Component,
 )
-from academic_core.domain.engineering.math import RationalComplex
-from academic_core.domain.engineering.mna import (
+from academic_core.domain.circuits.math import RationalComplex
+from academic_core.domain.circuits.mna import (
     solve_linear_dc,
 )
-from academic_core.domain.engineering.mna.result import SolveStatus
-from academic_core.domain.engineering.thevenin import analyze_norton, analyze_thevenin
-from academic_core.domain.engineering.thevenin.port import TheveninPort
-from academic_core.domain.engineering.thevenin.result import (
+from academic_core.domain.circuits.mna.result import SolveStatus
+from academic_core.domain.circuits.thevenin import analyze_norton, analyze_thevenin
+from academic_core.domain.circuits.thevenin.port import TheveninPort
+from academic_core.domain.circuits.thevenin.result import (
     EquivalentStatus,
     ResistanceKind,
 )
-from academic_core.domain.engineering.units import parse_quantity
+from academic_core.domain.circuits.units import parse_quantity
 
 
 def Q(text):
@@ -173,7 +173,7 @@ def test_validation_current_dimension_rejected_dc():
 
 
 def test_validation_nonfinite_gain_rejected():
-    from academic_core.domain.engineering.units import Quantity
+    from academic_core.domain.circuits.units import Quantity
     unit = Q("2").unit
     for bad in (Decimal("Infinity"), Decimal("-Infinity"), Decimal("NaN")):
         c = ckt("tNF", V_("V1", "10 V", "a", "0"),
@@ -242,7 +242,7 @@ def test_validation_gains_zero_negative_fractional():
 # -- stamping & signs ------------------------------------------------------------
 
 def test_stamp_matrix_shape_and_squareness():
-    from academic_core.domain.engineering.mna.problem import build_mna_problem
+    from academic_core.domain.circuits.mna.problem import build_mna_problem
     c = ckt("tST", V_("V1", "10 V", "a", "0"),
             T_("T1", "2", "a", "0", "b", "0"),
             R_("R1", "1 kOhm", "b", "0"))
@@ -257,7 +257,7 @@ def test_stamp_matrix_shape_and_squareness():
 
 def test_stamp_constraint_rows():
     # Row k1: V(3)-V(4)-n(V(1)-V(2)) = 0; row k2: I1+n·I2 = 0.
-    from academic_core.domain.engineering.mna.problem import build_mna_problem
+    from academic_core.domain.circuits.mna.problem import build_mna_problem
     c = ckt("tSR", T_("T1", "3", "a", "b", "c", "d"),
             R_("R1", "1 kOhm", "a", "0"), R_("R2", "1 kOhm", "b", "0"),
             R_("R3", "1 kOhm", "c", "0"), R_("R4", "1 kOhm", "d", "0"),
@@ -276,7 +276,7 @@ def test_stamp_constraint_rows():
 
 def test_stamp_kcl_entries():
     # Aux i1 leaves pin-1 net (+1), enters pin-2 net (-1); same for i2.
-    from academic_core.domain.engineering.mna.problem import build_mna_problem
+    from academic_core.domain.circuits.mna.problem import build_mna_problem
     c = ckt("tSK", T_("T1", "2", "a", "b", "c", "d"),
             R_("R1", "1 kOhm", "a", "0"), R_("R2", "1 kOhm", "b", "0"),
             R_("R3", "1 kOhm", "c", "0"), R_("R4", "1 kOhm", "d", "0"),
@@ -500,7 +500,7 @@ def test_dc_chain_scales():
     # EXACTLY a uniform R-1k ladder (series 1k, shunt 1k). Independent
     # in-test nodal recurrence with Fractions, compared bit-exactly via
     # the same presentation rounding the engine uses.
-    from academic_core.domain.engineering.mna.solver import (
+    from academic_core.domain.circuits.mna.solver import (
         _fraction_to_decimal as _f2d)
     from fractions import Fraction as _F
     for n in (1, 2, 4, 8, 16, 32, 64):
@@ -605,7 +605,7 @@ def test_ac_coexistence_eghfO_hp():
             O_("O1", "a", "e", "e"), R_("R3", "1 kOhm", "e", "0"),
             L_("L1", "5 mH", "e", "f"), C_("C1", "2 uF", "f", "0"))
     r = ac_solved(c)
-    from academic_core.domain.engineering.ac.power import analyze_power
+    from academic_core.domain.circuits.ac.power import analyze_power
     p = analyze_power(r)
     assert p.conservation.passed is True, p.conservation.diagnostics
 
@@ -625,7 +625,7 @@ def _rc_series_shunt():
 
 
 def _ports_ab():
-    from academic_core.domain.engineering.ac.impedance import PortDefinition
+    from academic_core.domain.circuits.ac.impedance import PortDefinition
     return PortDefinition("a", "0"), PortDefinition("b", "0")
 
 
@@ -641,7 +641,7 @@ def test_z_series_shunt_exact():
     # Hand nodal (cond A: 1A into a, b open): Va=2000, Vb=1000.
     # Cond B (1A into b, a open): Va=Vb=1000.
     # Z = [[2000,1000],[1000,1000]]; reciprocal (passive R net).
-    from academic_core.domain.engineering.ac.impedance import PortDefinition
+    from academic_core.domain.circuits.ac.impedance import PortDefinition
     p1, p2 = PortDefinition("a", "0"), PortDefinition("b", "0")
     z = z_parameters(_rc_series_shunt(), p1, p2, "1 kHz")
     got = _vals(z)
@@ -657,7 +657,7 @@ def test_z_series_shunt_exact():
 def test_z_cramer_crosscheck():
     # Independent 2x2 Cramer on cond-A nodal equations (Fractions):
     # [[1,-1],[-1,2]]·[Va,Vb] = [1000,0] (V, mA, kΩ units).
-    from academic_core.domain.engineering.ac.impedance import PortDefinition
+    from academic_core.domain.circuits.ac.impedance import PortDefinition
     det = Fraction(1) * Fraction(2) - Fraction(-1) * Fraction(-1)
     assert det == Fraction(1)
     va = (Fraction(1000) * Fraction(2) - Fraction(-1) * Fraction(0)) / det
@@ -670,7 +670,7 @@ def test_z_cramer_crosscheck():
 
 def test_z_transformer_loaded_exact():
     # n=2, R=1k secondary: reflection R/n^2 -> [[250,500],[500,1000]].
-    from academic_core.domain.engineering.ac.impedance import PortDefinition
+    from academic_core.domain.circuits.ac.impedance import PortDefinition
     c = ckt("tZ", T_("T1", "2", "a", "0", "b", "0"), R_("R1", "1 kOhm", "b", "0"),
             V_("V9", "0 V", "z", "0"))
     p1, p2 = PortDefinition("a", "0"), PortDefinition("b", "0")
@@ -686,7 +686,7 @@ def test_z_transformer_loaded_exact():
 def test_z_bare_transformer_undefined():
     # Open windings admit no test current: INCONSISTENT solves ->
     # UNDEFINED entries carrying solver status, never invented values.
-    from academic_core.domain.engineering.ac.impedance import PortDefinition
+    from academic_core.domain.circuits.ac.impedance import PortDefinition
     c = ckt("tZB", T_("T1", "2", "a", "0", "b", "0"),
             V_("V9", "0 V", "z", "0"))
     p1, p2 = PortDefinition("a", "0"), PortDefinition("b", "0")
@@ -698,8 +698,8 @@ def test_z_bare_transformer_undefined():
 
 
 def test_z_degenerate_port_rejected():
-    from academic_core.domain.engineering.ac.impedance import PortDefinition
-    from academic_core.domain.engineering.ac.twoport import TwoPortError
+    from academic_core.domain.circuits.ac.impedance import PortDefinition
+    from academic_core.domain.circuits.ac.twoport import TwoPortError
     c = _rc_series_shunt()
     with pytest.raises(Exception):
         PortDefinition("a", "a")
@@ -719,7 +719,7 @@ def test_z_nongnd_ports():
     # KCL b: (Vb-Va)/1000 + (Vb-Vc)/2000 = 0; KCL c: 1 = rest.
     # From a/b: Va = Vb = Vc; into c: 1 = Vc/3000, so Vc = 3000 = z22;
     # z12 = Va-Vb = 0.
-    from academic_core.domain.engineering.ac.impedance import PortDefinition
+    from academic_core.domain.circuits.ac.impedance import PortDefinition
     c = ckt("tZng", V_("V9", "0 V", "z", "0"),
             R_("R1", "1 kOhm", "a", "b"), R_("R2", "2 kOhm", "b", "c"),
             R_("R3", "3 kOhm", "c", "0"))
@@ -735,8 +735,8 @@ def test_z_nongnd_ports():
 def test_shared_non_ground_net_rejected():
     # Ports (a,b)+(b,c) share net b: the drive return would violate the
     # other port's boundary condition -> explicit TwoPortError.
-    from academic_core.domain.engineering.ac.impedance import PortDefinition
-    from academic_core.domain.engineering.ac.twoport import TwoPortError
+    from academic_core.domain.circuits.ac.impedance import PortDefinition
+    from academic_core.domain.circuits.ac.twoport import TwoPortError
     c = ckt("tSH", V_("V9", "0 V", "z", "0"),
             R_("R1", "1 kOhm", "a", "b"), R_("R2", "2 kOhm", "b", "c"),
             R_("R3", "3 kOhm", "c", "0"))
@@ -760,7 +760,7 @@ def test_y_series_shunt_exact_and_inverse():
     # leaving -> entering = -0.5A; y12 = -0.5/500 = -1/1000 S.
     # Y = [[1,-1],[-1,2]] mS = Z^-1 with Z=[[2000,1000],[1000,1000]]:
     # det = 1e6; [[1000,-1000],[-1000,2000]]/1e6. Cross-check in-test.
-    from academic_core.domain.engineering.ac.impedance import PortDefinition
+    from academic_core.domain.circuits.ac.impedance import PortDefinition
     p1, p2 = PortDefinition("a", "0"), PortDefinition("b", "0")
     y = y_parameters(_rc_series_shunt(), p1, p2, "1 kHz")
     assert y.a11.value.re == Fraction(1, 1000)
@@ -783,7 +783,7 @@ def test_y_series_shunt_exact_and_inverse():
 
 def test_y_transformer_loaded_all_infinite():
     # Shorted secondary reflects a short: 1/V with V=0 -> INFINITE.
-    from academic_core.domain.engineering.ac.impedance import PortDefinition
+    from academic_core.domain.circuits.ac.impedance import PortDefinition
     c = ckt("tY", T_("T1", "2", "a", "0", "b", "0"), R_("R1", "1 kOhm", "b", "0"),
             V_("V9", "0 V", "z", "0"))
     p1, p2 = PortDefinition("a", "0"), PortDefinition("b", "0")
@@ -800,7 +800,7 @@ def test_h_series_shunt_exact():
     # h12 = V1/V2|I1=0 = 1000/1000 = 1 (cond B); h22 = I2/V2 = 1/1000.
     # Cross-check vs Z: h11 = det/z22, h12 = z12/z22, h21 = -z21/z22,
     # h22 = 1/z22 with det = 1e6.
-    from academic_core.domain.engineering.ac.impedance import PortDefinition
+    from academic_core.domain.circuits.ac.impedance import PortDefinition
     p1, p2 = PortDefinition("a", "0"), PortDefinition("b", "0")
     h = h_parameters(_rc_series_shunt(), p1, p2, "1 kHz")
     assert h.a11.value.re == Fraction(1000)
@@ -824,7 +824,7 @@ def test_h_transformer_loaded():
     # KCL b: R 0 + winding I2w + short: I2w = -I1w/2 = -0.5; short
     # leaving +0.5, entering -0.5); h12 = 1/2, h22 = 1/1000 (cond B:
     # drive b open-port-1: V2 = 1000 (R carries the 1A, windings 0).
-    from academic_core.domain.engineering.ac.impedance import PortDefinition
+    from academic_core.domain.circuits.ac.impedance import PortDefinition
     c = ckt("tH", T_("T1", "2", "a", "0", "b", "0"), R_("R1", "1 kOhm", "b", "0"),
             V_("V9", "0 V", "z", "0"))
     p1, p2 = PortDefinition("a", "0"), PortDefinition("b", "0")
@@ -843,7 +843,7 @@ def test_g_series_shunt_exact():
     # leaving +0.5A, entering -0.5A); g22 = V2D = 500.
     # Cross-check vs Z: g11 = 1/z11, g21 = z21/z11, g12 = -z12/z11,
     # g22 = det/z11.
-    from academic_core.domain.engineering.ac.impedance import PortDefinition
+    from academic_core.domain.circuits.ac.impedance import PortDefinition
     p1, p2 = PortDefinition("a", "0"), PortDefinition("b", "0")
     g = g_parameters(_rc_series_shunt(), p1, p2, "1 kHz")
     assert g.a11.value.re == Fraction(1, 2000)
@@ -866,7 +866,7 @@ def test_g_transformer_loaded():
     # 1A in = I2w leaving; I1w = -2·I2w = -2A; KCL a: short + I1w = 0
     # -> short leaving +2A, entering -2A = I1D. g12 = -2/1 = -2;
     # g22 = V2/I2 = 0/1 = 0 ZERO.
-    from academic_core.domain.engineering.ac.impedance import PortDefinition
+    from academic_core.domain.circuits.ac.impedance import PortDefinition
     c = ckt("tG", T_("T1", "2", "a", "0", "b", "0"), R_("R1", "1 kOhm", "b", "0"),
             V_("V9", "0 V", "z", "0"))
     p1, p2 = PortDefinition("a", "0"), PortDefinition("b", "0")
@@ -890,7 +890,7 @@ def test_abcd_n2_vector():
     # I2w + short: I2w = -I1w/2 = -0.5 leaving; short leaving +0.5,
     # entering -0.5). Hence A = 250/500 = 1/2; B = -0/(-0.5) = 0 ZERO;
     # C = 1/500 S; D = -1/(-0.5) = 2. Textbook ideal-T ABCD.
-    from academic_core.domain.engineering.ac.impedance import PortDefinition
+    from academic_core.domain.circuits.ac.impedance import PortDefinition
     p1, p2 = PortDefinition("a", "0"), PortDefinition("b", "0")
     m = abcd_parameters(_t_loaded("2"), p1, p2, "1 kHz")
     assert m.a11.value.re == Fraction(1, 2)
@@ -905,7 +905,7 @@ def test_abcd_n_half_vector():
     # Cond C: V1 = V2 = 0; I2w: KCL b: 0 + I2w + short = 0; primary:
     # KCL a: 1A in = I1w; I1w = -n·I2w = -I2w/2 -> I2w = -2A leaving b;
     # short leaving +2A, entering -2A = I2C. B = -0/-2 = 0; D = 2.
-    from academic_core.domain.engineering.ac.impedance import PortDefinition
+    from academic_core.domain.circuits.ac.impedance import PortDefinition
     p1, p2 = PortDefinition("a", "0"), PortDefinition("b", "0")
     m = abcd_parameters(_t_loaded("0.5", tag="tABCh"), p1, p2, "1 kHz")
     assert m.a11.value.re == Fraction(2)
@@ -921,7 +921,7 @@ def test_abcd_n_negative_vector():
     # A = 1000/-1000 = -1. C = 1/-1000 S. Cond C: V1=V2=0;
     # KCL b: 0 + 1 + short = 0 -> short leaving -1A, entering +1A = I2C.
     # B = 0; D = -1/+1 = -1.
-    from academic_core.domain.engineering.ac.impedance import PortDefinition
+    from academic_core.domain.circuits.ac.impedance import PortDefinition
     p1, p2 = PortDefinition("a", "0"), PortDefinition("b", "0")
     m = abcd_parameters(_t_loaded("-1", tag="tABCn"), p1, p2, "1 kHz")
     assert m.a11.value.re == Fraction(-1)
@@ -932,7 +932,7 @@ def test_abcd_n_negative_vector():
 
 def test_abcd_series_shunt():
     # [[2,1000],[1/1000,1]] by direct cond-A/cond-C solves above.
-    from academic_core.domain.engineering.ac.impedance import PortDefinition
+    from academic_core.domain.circuits.ac.impedance import PortDefinition
     p1, p2 = PortDefinition("a", "0"), PortDefinition("b", "0")
     m = abcd_parameters(_rc_series_shunt(), p1, p2, "1 kHz")
     assert m.a11.value.re == Fraction(2)
@@ -946,7 +946,7 @@ def test_abcd_sign_convention_explicit():
     # measured negative (-0.5A), B = -V1/I2 and D = -1/I2 must come out
     # +0 and +2 (not negated the other way). Any sign flip in the
     # implementation breaks this test while keeping magnitudes right.
-    from academic_core.domain.engineering.ac.impedance import PortDefinition
+    from academic_core.domain.circuits.ac.impedance import PortDefinition
     p1, p2 = PortDefinition("a", "0"), PortDefinition("b", "0")
     m = abcd_parameters(_t_loaded("2", tag="tABCs"), p1, p2, "1 kHz")
     assert m.a12.value.re == Fraction(0)  # -0/+... exactly zero, not -0
@@ -973,12 +973,12 @@ def test_d5_port_impedance_reflection():
     # Test-source method: equivalent Z at primary = R/n^2 = 250 exact.
     # (Direct operating-point ratio needs an excited network; the bare
     # deck above is undriven, honestly 0/0 -> UNDEFINED. Both covered.)
-    from academic_core.domain.engineering.ac.impedance import (
+    from academic_core.domain.circuits.ac.impedance import (
         PortDefinition, measure_port, METHOD_TEST, METHOD_DIRECT)
-    from academic_core.domain.engineering.ac.problem import build_ac_problem
-    from academic_core.domain.engineering.ac.operating_point import ACOperatingPoint
-    from academic_core.domain.engineering.ac.topology import reference_net
-    from academic_core.domain.engineering.math.linsolve.problem import NumericMode
+    from academic_core.domain.circuits.ac.problem import build_ac_problem
+    from academic_core.domain.circuits.ac.operating_point import ACOperatingPoint
+    from academic_core.domain.circuits.ac.topology import reference_net
+    from academic_core.domain.circuits.math.linsolve.problem import NumericMode
     c = ckt("tPZ", T_("T1", "2", "a", "0", "b", "0"),
             R_("R1", "1 kOhm", "b", "0"), V_("V9", "0 V", "z", "0"))
     op = ACOperatingPoint.from_frequency(Q("1 kHz"), reference_net(c.nets))
@@ -998,12 +998,12 @@ def test_d5_direct_operating_ratio_driven():
     # V1=10 s; R0 s-a 100; T1 n=2 (a,0,b,0); R1 b-0 400.
     # Hand: Va=5, I1w = 50mA -> V/I = 100 (winding operating ratio,
     # NOT the equivalent impedance 250 — different question, labeled).
-    from academic_core.domain.engineering.ac.impedance import (
+    from academic_core.domain.circuits.ac.impedance import (
         PortDefinition, measure_port, METHOD_DIRECT)
-    from academic_core.domain.engineering.ac.problem import build_ac_problem
-    from academic_core.domain.engineering.ac.operating_point import ACOperatingPoint
-    from academic_core.domain.engineering.ac.topology import reference_net
-    from academic_core.domain.engineering.math.linsolve.problem import NumericMode
+    from academic_core.domain.circuits.ac.problem import build_ac_problem
+    from academic_core.domain.circuits.ac.operating_point import ACOperatingPoint
+    from academic_core.domain.circuits.ac.topology import reference_net
+    from academic_core.domain.circuits.math.linsolve.problem import NumericMode
     c = ckt("tPD", V_("V1", "10 V", "s", "0"), R_("R0", "100 ohm", "s", "a"),
             T_("T1", "2", "a", "0", "b", "0"), R_("R1", "400 ohm", "b", "0"))
     op = ACOperatingPoint.from_frequency(Q("1 kHz"), reference_net(c.nets))
@@ -1185,7 +1185,7 @@ def test_provenance_ac_ideal_transformers():
 
 
 def test_provenance_twoport_deterministic():
-    from academic_core.domain.engineering.ac.impedance import PortDefinition
+    from academic_core.domain.circuits.ac.impedance import PortDefinition
     c = ckt("tPD", T_("T1", "2", "a", "0", "b", "0"),
             R_("R1", "1 kOhm", "b", "0"), V_("V9", "0 V", "z", "0"))
     p1, p2 = PortDefinition("a", "0"), PortDefinition("b", "0")
@@ -1206,12 +1206,12 @@ def _snapshot(circuit):
 
 
 def test_immutability_across_analyses():
-    from academic_core.domain.engineering.ac.impedance import (
+    from academic_core.domain.circuits.ac.impedance import (
         PortDefinition, measure_port)
-    from academic_core.domain.engineering.ac.problem import build_ac_problem
-    from academic_core.domain.engineering.ac.operating_point import ACOperatingPoint
-    from academic_core.domain.engineering.ac.topology import reference_net
-    from academic_core.domain.engineering.math.linsolve.problem import NumericMode
+    from academic_core.domain.circuits.ac.problem import build_ac_problem
+    from academic_core.domain.circuits.ac.operating_point import ACOperatingPoint
+    from academic_core.domain.circuits.ac.topology import reference_net
+    from academic_core.domain.circuits.math.linsolve.problem import NumericMode
     c = ckt("tIM", V_("V1", "10 V", "s", "0"), R_("R0", "100 ohm", "s", "a"),
             T_("T1", "2", "a", "0", "b", "0"), R_("R1", "1 kOhm", "b", "0"))
     before = (_snapshot(c), sorted(c.nets))
@@ -1230,7 +1230,7 @@ def test_immutability_across_analyses():
 def test_security_ast_gates():
     import pathlib
     roots = [pathlib.Path(__file__).parent.parent / "src" / "academic_core" /
-             "domain" / "engineering" / p
+             "domain" / "circuits" / p
              for p in ("mna/problem.py", "mna/solver.py", "mna/dependent.py",
                        "mna/errors.py", "ac/problem.py", "ac/solution.py",
                        "ac/solver.py", "ac/twoport.py", "ac/impedance.py",
@@ -1257,7 +1257,7 @@ def test_security_ast_gates():
 # -- determinism ---------------------------------------------------------------------------
 
 def test_determinism_dc_ac_twoport_x10():
-    from academic_core.domain.engineering.ac.impedance import PortDefinition
+    from academic_core.domain.circuits.ac.impedance import PortDefinition
     c = ckt("tDT", V_("V1", "10 V", "s", "0"), R_("R0", "100 ohm", "s", "a"),
             T_("T1", "2", "a", "0", "b", "0"), R_("R1", "1 kOhm", "b", "0"))
     p1, p2 = PortDefinition("a", "0"), PortDefinition("b", "0")
@@ -1348,7 +1348,7 @@ def test_meta_source_scaling_linear():
 
 def test_meta_impedance_scaling():
     # All R x10 (turns ratio fixed): Z -> 10Z, Y -> Y/10.
-    from academic_core.domain.engineering.ac.impedance import PortDefinition
+    from academic_core.domain.circuits.ac.impedance import PortDefinition
     base = ckt("tSC0", R_("R1", "1 kOhm", "a", "b"), R_("R2", "1 kOhm", "b", "0"),
                V_("V9", "0 V", "z", "0"))
     big = ckt("tSC1", R_("R1", "10 kOhm", "a", "b"), R_("R2", "10 kOhm", "b", "0"),
@@ -1368,7 +1368,7 @@ def test_meta_impedance_scaling():
 
 def test_meta_port_swap_identities():
     # Swapping ports exchanges 11<->22 and 12<->21 (all kinds).
-    from academic_core.domain.engineering.ac.impedance import PortDefinition
+    from academic_core.domain.circuits.ac.impedance import PortDefinition
     p1, p2 = PortDefinition("a", "0"), PortDefinition("b", "0")
     z = z_parameters(_rc_series_shunt(), p1, p2, "1 kHz")
     zs = z_parameters(_rc_series_shunt(), p2, p1, "1 kHz")
@@ -1383,7 +1383,7 @@ def test_meta_reciprocity_passive():
     # identities, never used as computation by the engine). HP Decimal
     # paths compared within working-precision tolerance (exact == holds
     # in the EXACT R-only test above).
-    from academic_core.domain.engineering.ac.impedance import PortDefinition
+    from academic_core.domain.circuits.ac.impedance import PortDefinition
     c = ckt("tRC", V_("V9", "0 V", "z", "0"),
             R_("R1", "1 kOhm", "a", "m"), L_("L1", "10 mH", "m", "b"),
             C_("C1", "1 uF", "b", "0"))
@@ -1429,7 +1429,7 @@ def test_topo_mesh_with_T():
             R_("R4", "1 kOhm", "c", "0"))
     r = assert_dc_solved(solve_linear_dc(c))
     v = dc_voltages(r)
-    from academic_core.domain.engineering.mna.solver import (
+    from academic_core.domain.circuits.mna.solver import (
         _fraction_to_decimal as _f2d)
     from fractions import Fraction as _F
     assert v["a"] == _f2d(_F(60, 11))
@@ -1542,7 +1542,7 @@ def test_topo_high_degree_node_with_T():
             R_("R4", "5 kOhm", "y", "0"))
     r = assert_dc_solved(solve_linear_dc(c))
     v = dc_voltages(r)
-    from academic_core.domain.engineering.mna.solver import (
+    from academic_core.domain.circuits.mna.solver import (
         _fraction_to_decimal as _f2d)
     from fractions import Fraction as _F
     assert v["x"] == _f2d(_F(720, 173))
@@ -1566,7 +1566,7 @@ def test_ac_power_T_exact_zero():
     assert p.conservation.passed is True, p.conservation.diagnostics
     by_ref = {e.ref: e for e in p.elements}
     s1, s2 = by_ref["T1:1"].power, by_ref["T1:2"].power
-    from academic_core.domain.engineering.math.rational import RationalComplex
+    from academic_core.domain.circuits.math.rational import RationalComplex
     assert s1 + s2 == RationalComplex(Fraction(0), Fraction(0))
     # Active and reactive parts cancel independently (lossless, no shift).
     assert by_ref["T1:1"].active + by_ref["T1:2"].active == Fraction(0)
@@ -1618,7 +1618,7 @@ def _coupled_L_bound(n, r0, r1, lp, k, freq_hz):
 def _ng_ac_coupled_T(name, n, r0, r1, lp, k, freq_hz=1000):
     # Academic ideal-T circuit (authoritative) + ngspice coupled-L deck
     # (L2 = n^2*Lp, coupling k): bounded numerical oracle only.
-    from academic_core.domain.engineering.simulation import ACAnalysis
+    from academic_core.domain.circuits.simulation import ACAnalysis
     c = ckt(name, V_("V1", "10 V", "s", "0"), R_("R0", f"{r0} ohm", "s", "a"),
             T_("T1", str(n), "a", "0", "b", "0"),
             R_("R1", f"{r1} ohm", "b", "0"))
@@ -1685,8 +1685,8 @@ def test_perf_f8g_scales():
     # assertion exists here by design. What this test enforces is that
     # all three phases converge at every scale (DC solved, AC SOLVED,
     # Z extraction completing).
-    from academic_core.domain.engineering.ac.impedance import PortDefinition
-    from academic_core.domain.engineering.math.linsolve.problem import (
+    from academic_core.domain.circuits.ac.impedance import PortDefinition
+    from academic_core.domain.circuits.math.linsolve.problem import (
         NumericMode)
     marks = {}
     for n in (16, 32, 64):
@@ -1714,10 +1714,10 @@ def test_perf_f8g_scales():
 def test_d6_bode_with_T():
     # D6 reuse (no new logic): sweep a T transfer, then dB + unwrap.
     # Hv = 18/13 (test_d5_transfer_hv_through_T); dB = 20 log10(18/13).
-    from academic_core.domain.engineering.ac.bode import (
+    from academic_core.domain.circuits.ac.bode import (
         magnitude_db, unwrap_phases)
-    from academic_core.domain.engineering.math.logarithm import decimal_log10
-    from academic_core.domain.engineering.math.trig import make_context
+    from academic_core.domain.circuits.math.logarithm import decimal_log10
+    from academic_core.domain.circuits.math.trig import make_context
     c = ckt("tBD", V_("V1", "10 V", "s", "0"), R_("R0", "100 ohm", "s", "a"),
             T_("T1", "2", "a", "0", "b", "0"), R_("R1", "900 ohm", "b", "0"))
     d = ResponseDefinition("transfer", (voltage_between("s", "0"),
@@ -1741,7 +1741,7 @@ def test_d8_scan_with_T():
     # D8 reuse (no new logic, no resonance claims for T): a T+R-only
     # network has no reactive branch, so the scan report must be honest
     # (a report object with digest, never a fabricated resonance).
-    from academic_core.domain.engineering.ac.resonance import scan_resonance
+    from academic_core.domain.circuits.ac.resonance import scan_resonance
     c = ckt("tRS", V_("V1", "10 V", "s", "0"), R_("R0", "100 ohm", "s", "a"),
             T_("T1", "2", "a", "0", "b", "0"), R_("R1", "900 ohm", "b", "0"))
     d = ResponseDefinition("transfer", (voltage_between("s", "0"),
@@ -1753,7 +1753,7 @@ def test_d8_scan_with_T():
     # discrete extrema (corroboration only, never resonance verdicts) and
     # the transfer-peak criterion reports the explicit no-resonance
     # verdict. No confirmed zero, no bracket candidate may appear.
-    from academic_core.domain.engineering.ac.resonance import FindingKind
+    from academic_core.domain.circuits.ac.resonance import FindingKind
     assert all(f.kind != FindingKind.ZERO_CONFIRMED for f in rep.findings)
     assert all(f.kind != FindingKind.BRACKET_CANDIDATE for f in rep.findings)
     peak = [f for f in rep.findings if str(f.criterion) == "transfer-peak"]
@@ -1767,8 +1767,8 @@ def test_d8_scan_with_T():
 def test_f8c_ac_zth_with_T():
     # AC Thevenin reuse (D7 engine, T kept active): reflection circuit
     # V=10, R0=100, T n=2, R1=400, port (b,0): Vth=10, Zth=200 FINITE.
-    from academic_core.domain.engineering.ac import analyze_ac_thevenin
-    from academic_core.domain.engineering.ac.impedance import ImpedanceCategory
+    from academic_core.domain.circuits.ac import analyze_ac_thevenin
+    from academic_core.domain.circuits.ac.impedance import ImpedanceCategory
     c = ckt("tAZ", V_("V1", "10 V", "s", "0"), R_("R0", "100 ohm", "s", "a"),
             T_("T1", "2", "a", "0", "b", "0"), R_("R1", "400 ohm", "b", "0"))
     r = analyze_ac_thevenin(c, PortDefinition("b", "0"), "1 kHz")

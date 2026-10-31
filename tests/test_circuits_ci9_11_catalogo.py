@@ -28,10 +28,10 @@ from pathlib import Path
 
 import pytest
 
-from academic_core.domain.engineering.circuits.contrato import EntradaInvalida
-from academic_core.domain.engineering.circuits.rangos_generador import FAMILIAS, muestrea
+from academic_core.domain.circuits.circuits.contrato import EntradaInvalida
+from academic_core.domain.circuits.circuits.rangos_generador import FAMILIAS, muestrea
 
-C = "academic_core.domain.engineering.circuits."
+C = "academic_core.domain.circuits.circuits."
 
 
 def M(nombre):
@@ -222,7 +222,7 @@ def test_los_57_items_ci_an_estan_enlazados_y_se_importan():
     especificacion.loader.exec_module(datos)
     enlaces = datos.ITEMS
     assert ids <= set(enlaces), sorted(ids - set(enlaces))
-    base = "academic_core.domain.engineering"
+    base = "academic_core.domain.circuits"
     for item in sorted(ids):
         simbolos, _limite = enlaces[item]
         assert simbolos, item
@@ -322,7 +322,7 @@ def test_la_misma_semilla_da_la_misma_instancia(familia, opciones):
 
 
 def test_resistencias_en_la_serie_pedida():
-    from academic_core.domain.engineering.circuits.filtros import valores_serie
+    from academic_core.domain.circuits.circuits.filtros import valores_serie
     e12 = set(valores_serie("E12"))
     for s in range(50):
         p = muestrea("bjt", s, serie="E12").parametros

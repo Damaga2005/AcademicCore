@@ -2,7 +2,7 @@
 
 Fecha: 2026-10-14 · Spec: `docs/labs/CIRCUITS_LAB.md` §14.2.1 (resto AC),
 §14.2.2 (resto) y §14.3 (diseño) · Código:
-`src/academic_core/domain/engineering/circuits/{calc_ac,calc_unidades}.py`
+`src/academic_core/domain/circuits/circuits/{calc_ac,calc_unidades}.py`
 más `calc_divisor_diseno` en `calc_dc.py`
 
 Segunda ola de CI-8: 15 calculadoras (9 de alterna, 5 de unidades, 1 de

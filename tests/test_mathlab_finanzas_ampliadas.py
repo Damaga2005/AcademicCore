@@ -7,9 +7,9 @@ from fractions import Fraction
 
 import pytest
 
-from academic_core.domain.engineering.mathlab import contract as C
-from academic_core.domain.engineering.mathlab import finanzas as F
-from academic_core.domain.engineering.mathlab import verify as V
+from academic_core.domain.circuits.mathlab import contract as C
+from academic_core.domain.circuits.mathlab import finanzas as F
+from academic_core.domain.circuits.mathlab import verify as V
 from academic_core.errors import ValidationError
 
 MU = ["0.10", "0.15", "0.05"]

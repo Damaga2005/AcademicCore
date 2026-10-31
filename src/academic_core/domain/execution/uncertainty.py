@@ -53,11 +53,11 @@ import math
 import re
 from decimal import Decimal, InvalidOperation, localcontext
 
-from academic_core.domain.engineering import gum as G
-from academic_core.domain.engineering.symbolic.derive import derivative
-from academic_core.domain.engineering.symbolic.expr import parse, text
-from academic_core.domain.engineering.symbolic.numeric import symbols, value
-from academic_core.domain.engineering.symbolic.steps import StepLog
+from academic_core.domain.circuits import gum as G
+from academic_core.domain.circuits.symbolic.derive import derivative
+from academic_core.domain.circuits.symbolic.expr import parse, text
+from academic_core.domain.circuits.symbolic.numeric import symbols, value
+from academic_core.domain.circuits.symbolic.steps import StepLog
 from academic_core.domain.execution.model import EventKind, ExecutionTrace, TraceRecorder, TraceValue, _invalid
 from academic_core.domain.execution.verification import NONE, NUMERIC, SYMBOLIC, labelled
 from academic_core.errors import UnsupportedError

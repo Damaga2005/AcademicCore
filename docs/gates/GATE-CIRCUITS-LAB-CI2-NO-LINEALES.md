@@ -2,7 +2,7 @@
 
 Fecha: 2026-10-20 · Spec: `docs/labs/CIRCUITS_LAB.md` §3 (fase CI-2), §4.11,
 §4.12, §6.9 · Código:
-`src/academic_core/domain/engineering/circuits/simbolico_incremental.py`
+`src/academic_core/domain/circuits/circuits/simbolico_incremental.py`
 (nuevo), `src/academic_core/application/engineering.py` ·
 Pruebas: `tests/test_circuits_simbolico_incremental.py` (10).
 

@@ -227,7 +227,7 @@ must inspect budget contributions near singularities.
 
 ## Evidence
 
-- Code: `src/academic_core/domain/engineering/metrology/` (8 files, no
+- Code: `src/academic_core/domain/circuits/metrology/` (8 files, no
   banned constructs per §Security audit).
 - Tests: `tests/test_f8o_metrology.py` (70 tests).
 - Runs: F8-O suite, F7-B7/arch/H/I/J/K/M/N suites, full `pytest -q`,

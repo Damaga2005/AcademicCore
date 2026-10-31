@@ -1,5 +1,5 @@
 from academic_core.domain import (
-    authoring, conflicts, electronics, engineering, entities, grading,
+    authoring, circuits, conflicts, electronics, entities, grading,
     resources, results, schedule,
 )
 from academic_core.domain.academic import (
@@ -16,5 +16,5 @@ __all__ = [
     "KINDS", "IdAllocator", "make", "slugify", "validate",
     "CERTIFICATION_STATES", "DomainError",
     "conflicts", "entities", "grading", "resources", "results", "schedule",
-    "authoring", "engineering", "electronics",
+    "authoring", "circuits", "electronics",
 ]

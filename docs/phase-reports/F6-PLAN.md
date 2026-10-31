@@ -8,15 +8,15 @@ Conversor explícitamente rechazado) + `F6_ENGINEERING_DESIGN.md` (capas,
 quantities, equations seguras, circuito, frontera F7/F8).
 
 ## Build order
-1. `domain/engineering/units.py`: dimensiones SI, tabla unidades+prefijos,
+1. `domain/circuits/units.py`: dimensiones SI, tabla unidades+prefijos,
    `Quantity` Decimal, parsing, aritmética dimensional, conversiones.
-2. `domain/engineering/equations.py`: lexer/parser propio, AST, evaluador
+2. `domain/circuits/equations.py`: lexer/parser propio, AST, evaluador
    seguro (whitelist), chequeo dimensional LHS/RHS.
-3. `domain/engineering/calc.py`: Calculation/CalculationResult + provenance +
+3. `domain/circuits/calc.py`: Calculation/CalculationResult + provenance +
    librería de ecuaciones re-derivadas.
-4. `domain/engineering/circuit.py`: Component/Pin/Net/Circuit, validación
+4. `domain/circuits/circuit.py`: Component/Pin/Net/Circuit, validación
    topológica, netlist determinista + parser, `EngineeringProject`.
-5. `domain/engineering/models.py`: R/C/L/V/I/D/Q + `simulation.py`:
+5. `domain/circuits/models.py`: R/C/L/V/I/D/Q + `simulation.py`:
    `SimulationBackend`, `NullBackend`, `MockBackend`.
 6. Migración `010_engineering.sql` + repos (`EngineeringRepository`) +
    `application/engineering.py` (proyectos/circuitos/cálculos, doc_links

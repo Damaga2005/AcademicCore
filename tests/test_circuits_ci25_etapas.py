@@ -17,13 +17,13 @@ from decimal import Decimal, localcontext
 
 import pytest
 
-from academic_core.domain.engineering.ac import ACStatus, magnitude, solve_small_signal_ac
-from academic_core.domain.engineering.circuit import Circuit, Component
-from academic_core.domain.engineering.circuits import etapas as E
-from academic_core.domain.engineering.circuits.contrato import EntradaInvalida
-from academic_core.domain.engineering.math.trig import make_context
-from academic_core.domain.engineering.mna.mosfet import MOSParams, mos_region
-from academic_core.domain.engineering.units import Quantity, Unit, parse_quantity
+from academic_core.domain.circuits.ac import ACStatus, magnitude, solve_small_signal_ac
+from academic_core.domain.circuits.circuit import Circuit, Component
+from academic_core.domain.circuits.circuits import etapas as E
+from academic_core.domain.circuits.circuits.contrato import EntradaInvalida
+from academic_core.domain.circuits.math.trig import make_context
+from academic_core.domain.circuits.mna.mosfet import MOSParams, mos_region
+from academic_core.domain.circuits.units import Quantity, Unit, parse_quantity
 
 D = Decimal
 KP_DIM = (-2, -4, 6, 3, 0, 0, 0)

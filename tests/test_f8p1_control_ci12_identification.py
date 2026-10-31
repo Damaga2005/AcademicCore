@@ -18,10 +18,10 @@ from pathlib import Path
 
 import pytest
 
-from academic_core.domain.engineering.control import identification as ID
-from academic_core.domain.engineering.control.errors import ControlError, ControlStatus
-from academic_core.domain.engineering.control.response import decimal_exp
-from academic_core.domain.engineering.math import (
+from academic_core.domain.circuits.control import identification as ID
+from academic_core.domain.circuits.control.errors import ControlError, ControlStatus
+from academic_core.domain.circuits.control.response import decimal_exp
+from academic_core.domain.circuits.math import (
     decimal_cos,
     decimal_sin,
     decimal_sqrt,
@@ -32,7 +32,7 @@ D = Decimal
 CTX = make_context()
 TOL = D("1e-18")
 MODULE = (Path(__file__).resolve().parents[1] / "src" / "academic_core"
-          / "domain" / "engineering" / "control" / "identification.py")
+          / "domain" / "circuits" / "control" / "identification.py")
 
 
 def approx(a, b, eps=TOL):
@@ -180,7 +180,7 @@ class TestExactness:
 
 class TestExports:
     def test_control_package_reexports(self):
-        import academic_core.domain.engineering.control as CT
+        import academic_core.domain.circuits.control as CT
         assert CT.first_order_fit is ID.first_order_fit
         assert CT.second_order_fit is ID.second_order_fit
         assert CT.FirstOrderFit is ID.FirstOrderFit

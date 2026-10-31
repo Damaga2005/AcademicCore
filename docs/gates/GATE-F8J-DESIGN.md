@@ -28,7 +28,7 @@ El principio fundacional de F8-J es la **linealización formal por series de Tay
 - **Punto de operación DC obligatorio**: Resolución preliminar del estado estático del circuito mediante `solve_nonlinear_dc(circuit)`.
 - **Extracción de parámetros incrementales**:
   - Diodo Shockley ($D$): conductancia dinámica $g_d = \left.\frac{dI_D}{dV_D}\right|_{V_{D0}}$.
-  - Transistor BJT ($Q$, NPN y PNP): matriz jacobiana analítica exacta $3\times 3$ de corrientes terminales respecto a tensiones terminales $\mathbf{J}_{BJT}(V_{C0}, V_{B0}, V_{E0})$ reutilizando `academic_core.domain.engineering.mna.bjt.bjt_jacobian`.
+  - Transistor BJT ($Q$, NPN y PNP): matriz jacobiana analítica exacta $3\times 3$ de corrientes terminales respecto a tensiones terminales $\mathbf{J}_{BJT}(V_{C0}, V_{B0}, V_{E0})$ reutilizando `academic_core.domain.circuits.mna.bjt.bjt_jacobian`.
 - **Estampado MNA complejo de componentes pasivos y fuentes en AC**:
   - Resistores: $Y_R = 1/R$.
   - Capacitores: $Y_C = j\omega C$, con $\omega = 2\pi f$, $f > 0$.
@@ -234,7 +234,7 @@ $$I_{D0} = I_S \left( \exp\left(\frac{V_{D0}}{n V_T}\right) - 1 \right)$$
 ### 9.2 Conductancia Dinámica Incremental
 Efectuando la derivada analítica exacta en $V_{D0}$:
 $$g_d = \left.\frac{dI_D}{dV_D}\right|_{V_{D0}} = \frac{I_S}{n V_T} \exp\left(\frac{V_{D0}}{n V_T}\right)$$
-calculada mediante la función certificada `shockley_conductance(Vd, params, ctx)` de `academic_core.domain.engineering.mna.diode`.
+calculada mediante la función certificada `shockley_conductance(Vd, params, ctx)` de `academic_core.domain.circuits.mna.diode`.
 
 ### 9.3 Modelo de Pequeña Señal
 La relación corriente-tensión fasorial del diodo es:
@@ -260,7 +260,7 @@ $$\begin{bmatrix} \tilde{I}_c \\ \tilde{I}_b \\ \tilde{I}_e \end{bmatrix} = \mat
 ```python
 bjt_jacobian(vc, vb, ve, bjt_params, ctx)
 ```
-de `academic_core.domain.engineering.mna.bjt`.
+de `academic_core.domain.circuits.mna.bjt`.
 
 ### 10.2 Estructura del Jacobiano de Conductancias $3 \times 3$
 Para ambos tipos de polaridad (NPN y PNP), el Jacobiano viene parametrizado por las conductancias dinámicas de unión $(g_F, g_R)$:
@@ -414,8 +414,8 @@ class SmallSignalACResult:
 
 ## 15. Aritmética Compleja de Alta Precisión
 
-- **Infraestructura Base**: Reutilización estricta de `DecimalComplex` (`academic_core.domain.engineering.math.decimal_complex`).
-- **Resolución Lineal**: `ComplexLinearProblem` resuelto en `NumericMode.HIGH_PRECISION` vía `academic_core.domain.engineering.math.linsolve`.
+- **Infraestructura Base**: Reutilización estricta de `DecimalComplex` (`academic_core.domain.circuits.math.decimal_complex`).
+- **Resolución Lineal**: `ComplexLinearProblem` resuelto en `NumericMode.HIGH_PRECISION` vía `academic_core.domain.circuits.math.linsolve`.
 - **Prohibición de Float y Numpy**: No se permite la conversión a `complex` primitivo de Python en ningún punto de la resolución, asegurando ausencia de redondeos flotantes estándar y garantizando determinismo de plataforma.
 
 ---
@@ -514,7 +514,7 @@ El diseño técnico de F8-J garantiza explícitamente:
 Al igual que en F8-H y F8-I, todo el código desarrollado para F8-J debe superar la auditoría AST de seguridad estricta:
 - Cero llamadas a `eval()`, `exec()`, `compile()`.
 - Cero uso de `__import__()` o importación dinámica.
-- Cero llamadas a `subprocess`, `os.system`, `socket` en el código de producción (`domain/engineering/`).
+- Cero llamadas a `subprocess`, `os.system`, `socket` en el código de producción (`domain/circuits/`).
 - Cero presencia de literales o coerciones a `float` en la lógica física o numérica.
 
 ---
@@ -531,7 +531,7 @@ provenance = {
     "linear_solver": {
         "mode": "HIGH_PRECISION",
         "working_precision": 50,
-        "backend": "academic_core.domain.engineering.math.linsolve",
+        "backend": "academic_core.domain.circuits.math.linsolve",
     },
     "tolerances": {
         "atol": str(ATOL),
@@ -584,13 +584,13 @@ Para que la futura puerta **GATE-F8J** sea declarada superada y cerrada:
 Para la Fase 1 de Implementación (a ejecutar únicamente tras la aprobación formal de este diseño):
 
 ### 26.1 Archivos de Producción a Crear / Modificar
-1. **[NUEVO] `src/academic_core/domain/engineering/ac/small_signal.py`**:
+1. **[NUEVO] `src/academic_core/domain/circuits/ac/small_signal.py`**:
    - Orquestador principal: `solve_small_signal_ac(circuit, frequency)`.
    - Extracción de parámetros de pequeña señal para diodos (`DiodeSmallSignalParams`) y BJTs (`BJTSmallSignalParams`).
    - Ensamblador MNA de pequeña señal `build_small_signal_problem(...)`.
-2. **[MODIFICAR] `src/academic_core/domain/engineering/ac/__init__.py`**:
+2. **[MODIFICAR] `src/academic_core/domain/circuits/ac/__init__.py`**:
    - Exportación de `solve_small_signal_ac` y domain objects de pequeña señal.
-3. **[MODIFICAR] `src/academic_core/domain/engineering/ac/problem.py`**:
+3. **[MODIFICAR] `src/academic_core/domain/circuits/ac/problem.py`**:
    - Admisión de `allow_nonlinear_linearized=True` o soporte de elementos $D$ y $Q$ cuando se suministran sus parámetros incrementales.
 
 ### 26.2 Archivos de Test a Crear

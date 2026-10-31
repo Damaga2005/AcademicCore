@@ -19,12 +19,12 @@ from fractions import Fraction
 
 import pytest
 
-from academic_core.domain.engineering.circuit import Circuit, Component
-from academic_core.domain.engineering.circuits import recortadores as R
-from academic_core.domain.engineering.circuits.contrato import EntradaInvalida
-from academic_core.domain.engineering.circuits.solver import resolver_dc
-from academic_core.domain.engineering.circuits.tramos import ModeloDiodo, solve_piecewise
-from academic_core.domain.engineering.units import parse_quantity as Q
+from academic_core.domain.circuits.circuit import Circuit, Component
+from academic_core.domain.circuits.circuits import recortadores as R
+from academic_core.domain.circuits.circuits.contrato import EntradaInvalida
+from academic_core.domain.circuits.circuits.solver import resolver_dc
+from academic_core.domain.circuits.circuits.tramos import ModeloDiodo, solve_piecewise
+from academic_core.domain.circuits.units import parse_quantity as Q
 
 np = pytest.importorskip("numpy")
 D = Decimal
@@ -186,9 +186,9 @@ class TestRegresionesDelMotor:
         assert inf.sello.ok
 
     def test_nodal_explicitamente_con_la_cadena(self):
-        from academic_core.domain.engineering.circuits import metodo_nodal
-        from academic_core.domain.engineering.circuits.pasos import Traza
-        from academic_core.domain.engineering.circuits.perfil import clasifica
+        from academic_core.domain.circuits.circuits import metodo_nodal
+        from academic_core.domain.circuits.circuits.pasos import Traza
+        from academic_core.domain.circuits.circuits.perfil import clasifica
         c = _cadena_de_fuentes()
         sol = metodo_nodal.ejecuta(c, clasifica(c), Traza(), metodo="NODAL")
         assert sol.tensiones["out"] == Fraction(-135, 100)

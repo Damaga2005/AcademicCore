@@ -13,8 +13,8 @@ Verifica la integración completa en calculators.py a través de:
 from fractions import Fraction
 import pytest
 
-from academic_core.domain.engineering.mathlab import contract as C
-from academic_core.domain.engineering.mathlab import verify as V
+from academic_core.domain.circuits.mathlab import contract as C
+from academic_core.domain.circuits.mathlab import verify as V
 from academic_core.errors import ValidationError
 
 
@@ -540,7 +540,7 @@ def test_calc_teorema_entrada_invalida_es_error():
 
 
 def test_cayley_hamilton_sello_exige_p_de_A_nula():
-    from academic_core.domain.engineering.mathlab import teoremas_lineales as TL
+    from academic_core.domain.circuits.mathlab import teoremas_lineales as TL
     for A in ([[1, 2], [3, 4]], [[2, 0, 1], [1, 3, 0], [0, 1, 1]], [[1, 1], [1, 1]]):
         r = TL.teorema_cayley_hamilton(A)
         assert r.sello == "verificado"

@@ -22,11 +22,11 @@ import pytest
 from academic_core.application.digital_service import AnalyzerRequest, DigitalAnalysisService
 from academic_core.application.explain_render import build_view
 from academic_core.application.explain_service import transition_explanation
-from academic_core.domain.engineering import digital_circuit as DC
-from academic_core.domain.engineering import gum as G
-from academic_core.domain.engineering.circuit import Circuit, Component
-from academic_core.domain.engineering.control.tf import make_tf
-from academic_core.domain.engineering.digital import (
+from academic_core.domain.circuits import digital_circuit as DC
+from academic_core.domain.circuits import gum as G
+from academic_core.domain.circuits.circuit import Circuit, Component
+from academic_core.domain.circuits.control.tf import make_tf
+from academic_core.domain.circuits.digital import (
     DigitalCircuit,
     DigitalComponent,
     DigitalProbe,
@@ -282,7 +282,7 @@ def test_r_l4_05_replay_transition_and_quiet_circuit():
     quiet.add_net("Y", LogicState.HIGH)
     quiet.add_component(DigitalComponent("n", GateKind.NOT, ("A",), "Y"))
     quiet.add_probe(DigitalProbe("y", "Y"))
-    from academic_core.domain.engineering.digital import CaptureConfig
+    from academic_core.domain.circuits.digital import CaptureConfig
     q = dig.explain_capture(quiet, CaptureConfig(("y",), D(0), D(1)), pedagogical=True, delta=True)
     assert q.outcome is Outcome.SUCCESS
     with pytest.raises(ValidationError, match="pedagogical"):
@@ -290,7 +290,7 @@ def test_r_l4_05_replay_transition_and_quiet_circuit():
 
 
 def test_r_l4_06_digital_package_still_untouched():
-    out = subprocess.run(["git", "diff", "--name-only", "0cf3554", "--", "src/academic_core/domain/engineering/digital"],
+    out = subprocess.run(["git", "diff", "--name-only", "0cf3554", "--", "src/academic_core/domain/circuits/digital"],
                          capture_output=True, text=True, cwd=ROOT)
     assert out.returncode != 0 or out.stdout.strip() == ""
 
@@ -454,6 +454,6 @@ def test_r_dc_01_round_trip_digest_and_simulation():
     doc["gates"][0]["inputs"] = ["A", "NOPE"]
     with pytest.raises(ValueError):
         DC.circuit_from_json(json.dumps(doc, sort_keys=True))
-    source = (ROOT + "/src/academic_core/domain/engineering/digital_circuit.py")
+    source = (ROOT + "/src/academic_core/domain/circuits/digital_circuit.py")
     text = open(source, encoding="utf-8").read()
     assert ".evaluate(" not in text and "TRUTH_TABLES" not in text  # no gate logic in the serializer

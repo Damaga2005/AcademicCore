@@ -3,7 +3,7 @@
 Fecha: 2026-10-18 · Spec: `docs/labs/CIRCUITS_LAB.md` §13.3.2 (CI-CT-01, CI-CT-02),
 §13.3.3 (CI-CT-03), §13.3.4 (CI-CT-04), §13.3.5 (CI-CT-05), §13.3.6 (CI-CT-06/07),
 §13.10.4 (caso dorado), §21.2.1 (CI-12.1) · Código:
-`src/academic_core/domain/engineering/control/stability.py`, `locus.py`, `margins.py`,
+`src/academic_core/domain/circuits/control/stability.py`, `locus.py`, `margins.py`,
 `response.py`, `steady_state.py` (nuevo) y `__init__.py`.
 
 Primeras olas de `CI-12.1` («Control: Routh paramétrico, LGR con pasos, Nyquist»). El

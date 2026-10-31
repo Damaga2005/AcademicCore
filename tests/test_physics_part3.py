@@ -6,7 +6,7 @@ from __future__ import annotations
 import math
 import pytest
 
-from academic_core.domain.engineering.physics import calcular
+from academic_core.domain.circuits.physics import calcular
 
 
 def test_equilibrio_termico_ejemplo_2_e1():

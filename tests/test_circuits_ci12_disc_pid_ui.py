@@ -19,12 +19,12 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 import pytest
 
-from academic_core.domain.engineering.control.discrete import (
+from academic_core.domain.circuits.control.discrete import (
     matched_pole_zero, tustin,
 )
-from academic_core.domain.engineering.control.errors import ControlStatus
-from academic_core.domain.engineering.control.pid import ziegler_nichols_reaction
-from academic_core.domain.engineering.control.tf import make_tf
+from academic_core.domain.circuits.control.errors import ControlStatus
+from academic_core.domain.circuits.control.pid import ziegler_nichols_reaction
+from academic_core.domain.circuits.control.tf import make_tf
 from academic_core.ui.control import ControlPage
 
 D = Decimal
@@ -124,7 +124,7 @@ def test_plano_z_y_escalon_discreto_se_pintan(pagina):
     pagina.lienzo_escalon_d.pintor()(g, QRectF(0, 0, 240, 200))
     g.end()
     # El escalón discreto dibujado es el que declara el dominio.
-    from academic_core.domain.engineering.control.discrete_analysis import step_response
+    from academic_core.domain.circuits.control.discrete_analysis import step_response
     esperado = step_response(pagina.ultimo_discreto, 40)
     assert len(esperado) == 40
 
@@ -153,7 +153,7 @@ def test_el_deslizador_de_k_mueve_la_discretizacion(pagina):
 
 
 def test_discretizacion_error_en_regimen_permanente_coincide_con_el_dominio(pagina):
-    from academic_core.domain.engineering.control.discrete_analysis import (
+    from academic_core.domain.circuits.control.discrete_analysis import (
         steady_state_error,
     )
 
@@ -218,7 +218,7 @@ def test_discretizacion_lazo_cerrado_inestable_declara_no_aplica(pagina):
 
 
 def test_compensacion_adelanto_coincide_con_el_dominio(pagina):
-    from academic_core.domain.engineering.control.compensators import lead_compensator
+    from academic_core.domain.circuits.control.compensators import lead_compensator
 
     esperado = lead_compensator(D("45"), omega_m=D("3"))
     disenos = pagina.ultimo_compensador
@@ -234,10 +234,10 @@ def test_compensacion_adelanto_coincide_con_el_dominio(pagina):
 
 
 def test_compensacion_atraso_y_serie(pagina):
-    from academic_core.domain.engineering.control.compensators import (
+    from academic_core.domain.circuits.control.compensators import (
         lag_compensator, lead_compensator,
     )
-    from academic_core.domain.engineering.control.tf import series
+    from academic_core.domain.circuits.control.tf import series
 
     pagina.comp_metodo.setCurrentIndex(1)          # Atraso
     pagina.comp_metodo.currentIndexChanged.emit(1)
@@ -290,7 +290,7 @@ def test_compensacion_invalida_se_declara(pagina):
 # ---------------------------------------------------------------------------
 
 def test_estado_colocar_polos_coincide_con_el_dominio(pagina):
-    from academic_core.domain.engineering.control.state_design import place_poles
+    from academic_core.domain.circuits.control.state_design import place_poles
 
     esperado = place_poles([[D(0), D(1)], [D(-2), D(-3)]], [[D(0)], [D(1)]],
                             [D(-4), D(-5)])
@@ -300,7 +300,7 @@ def test_estado_colocar_polos_coincide_con_el_dominio(pagina):
 
 
 def test_estado_ackermann_y_observador(pagina):
-    from academic_core.domain.engineering.control.state_design import (
+    from academic_core.domain.circuits.control.state_design import (
         ackermann_gain, observer_gain,
     )
 
@@ -318,7 +318,7 @@ def test_estado_ackermann_y_observador(pagina):
 
 
 def test_estado_lyapunov(pagina):
-    from academic_core.domain.engineering.control.state_design import (
+    from academic_core.domain.circuits.control.state_design import (
         lyapunov_stability,
     )
 
@@ -360,7 +360,7 @@ def test_estado_matriz_invalida_se_declara(pagina):
 
 
 def test_estado_clasificacion_coincide_con_el_dominio(pagina):
-    from academic_core.domain.engineering.control.statespace import (
+    from academic_core.domain.circuits.control.statespace import (
         classify_eigenvalues, make_statespace,
     )
 
@@ -393,7 +393,7 @@ def test_estado_clasificacion_cambia_con_A(pagina):
 def test_estado_plano_de_fases_se_pinta(pagina):
     from PySide6.QtCore import QRectF
     from PySide6.QtGui import QPainter, QPixmap
-    from academic_core.domain.engineering.control.statespace import (
+    from academic_core.domain.circuits.control.statespace import (
         make_statespace, phase_portrait,
     )
 
@@ -423,7 +423,7 @@ def test_estado_plano_de_fases_solo_en_clasificacion(pagina):
 
 
 def test_estado_integral_coincide_con_el_dominio(pagina):
-    from academic_core.domain.engineering.control.state_design import integral_action
+    from academic_core.domain.circuits.control.state_design import integral_action
 
     pagina.est_metodo.setCurrentIndex(5)          # Integral
     pagina.est_metodo.currentIndexChanged.emit(5)
@@ -445,8 +445,8 @@ def test_estado_integral_coincide_con_el_dominio(pagina):
 
 
 def test_estado_kalman_coincide_con_el_dominio(pagina):
-    from academic_core.domain.engineering.control.kalman import kalman_decomposition
-    from academic_core.domain.engineering.control.statespace import make_statespace
+    from academic_core.domain.circuits.control.kalman import kalman_decomposition
+    from academic_core.domain.circuits.control.statespace import make_statespace
 
     pagina.est_metodo.setCurrentIndex(6)          # Kalman
     pagina.est_metodo.currentIndexChanged.emit(6)
@@ -464,7 +464,7 @@ def test_estado_kalman_coincide_con_el_dominio(pagina):
 
 
 def test_estado_linealizacion_estatica_y_dinamica(pagina):
-    from academic_core.domain.engineering.control.nonlinear import (
+    from academic_core.domain.circuits.control.nonlinear import (
         linearize, poly_from_coeffs, poly_from_matrix, rational,
         static_linearization,
     )
@@ -501,10 +501,10 @@ def test_estado_linealizacion_estatica_y_dinamica(pagina):
 
 
 def test_estado_formas_canonicas_coinciden_con_el_dominio(pagina):
-    from academic_core.domain.engineering.control.canonical import (
+    from academic_core.domain.circuits.control.canonical import (
         controllable_canonical_form, modal_canonical_form, observable_canonical_form,
     )
-    from academic_core.domain.engineering.control.statespace import make_statespace
+    from academic_core.domain.circuits.control.statespace import make_statespace
 
     pagina.est_metodo.setCurrentIndex(8)          # Formas canónicas
     pagina.est_metodo.currentIndexChanged.emit(8)
@@ -525,8 +525,8 @@ def test_estado_formas_canonicas_coinciden_con_el_dominio(pagina):
 
 
 def test_estado_modos_ocultos_coinciden_con_el_dominio(pagina):
-    from academic_core.domain.engineering.control.kalman import hidden_modes
-    from academic_core.domain.engineering.control.statespace import make_statespace
+    from academic_core.domain.circuits.control.kalman import hidden_modes
+    from academic_core.domain.circuits.control.statespace import make_statespace
 
     pagina.est_metodo.setCurrentIndex(9)          # Modos ocultos
     pagina.est_metodo.currentIndexChanged.emit(9)
@@ -633,7 +633,7 @@ def test_pid_entrada_invalida_se_declara(pagina):
 
 
 def test_pid_oscilacion_sostenida_coincide_con_el_dominio(pagina):
-    from academic_core.domain.engineering.control.pid import ziegler_nichols
+    from academic_core.domain.circuits.control.pid import ziegler_nichols
 
     pagina.pid_zona.setCurrentIndex(1)          # Oscilación sostenida
     pagina.pid_zona.currentIndexChanged.emit(1)
@@ -685,7 +685,7 @@ def test_pid_campos_por_zona(pagina):
 # ---------------------------------------------------------------------------
 
 def test_identificacion_escalon_coincide_con_el_dominio(pagina):
-    from academic_core.domain.engineering.control.identification import first_order_fit
+    from academic_core.domain.circuits.control.identification import first_order_fit
     from academic_core.ui.control import _EJEMPLO_ESCALON, _parse_pares
 
     pares = _parse_pares(_EJEMPLO_ESCALON)

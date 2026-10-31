@@ -25,9 +25,9 @@ from fractions import Fraction
 
 import pytest
 
-from academic_core.domain.engineering.circuit import Circuit, Component
-from academic_core.domain.engineering.circuits.contrato import EntradaInvalida
-from academic_core.domain.engineering.circuits.conversion_ad import (
+from academic_core.domain.circuits.circuit import Circuit, Component
+from academic_core.domain.circuits.circuits.contrato import EntradaInvalida
+from academic_core.domain.circuits.circuits.conversion_ad import (
     adc_doble_rampa,
     adc_flash,
     adc_pipeline,
@@ -35,14 +35,14 @@ from academic_core.domain.engineering.circuits.conversion_ad import (
     reconstruccion,
     sigma_delta,
 )
-from academic_core.domain.engineering.circuits.ldo import compensacion_ldo
-from academic_core.domain.engineering.circuits.ruido_circuito import (
+from academic_core.domain.circuits.circuits.ldo import compensacion_ldo
+from academic_core.domain.circuits.circuits.ruido_circuito import (
     BOLTZMANN,
     analiza_ruido,
     ruido_entrada_opamp,
     snr_sistema,
 )
-from academic_core.domain.engineering.units import Quantity, parse_unit
+from academic_core.domain.circuits.units import Quantity, parse_unit
 
 np = pytest.importorskip("numpy")
 scipy_integrate = pytest.importorskip("scipy.integrate")
@@ -260,7 +260,7 @@ def test_conversion_entradas_invalidas():
 # ---------------------------------------------------------------------------
 
 def test_pll_ejemplo_del_spec_y_sobreimpulso_contra_scipy():
-    from academic_core.domain.engineering.circuits.sistemas_an import calc_pll
+    from academic_core.domain.circuits.circuits.sistemas_an import calc_pll
     ko = str(2 * Decimal("3.14159265358979323846264338327950288") * 100000)
     r = calc_pll("0.4", ko, "2 us")
     assert r.sello.ok, r.sello.detalle

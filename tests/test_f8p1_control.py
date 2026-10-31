@@ -17,29 +17,29 @@ from pathlib import Path
 
 import pytest
 
-from academic_core.domain.engineering.circuit import Circuit, Component
-from academic_core.domain.engineering.control import locus as LOC
-from academic_core.domain.engineering.control import margins as MAR
-from academic_core.domain.engineering.control import pid as PID
-from academic_core.domain.engineering.control import poly as POLY
-from academic_core.domain.engineering.control import report as REP
-from academic_core.domain.engineering.control import response as RESP
-from academic_core.domain.engineering.control import stability as STAB
-from academic_core.domain.engineering.control import statespace as SSP
-from academic_core.domain.engineering.control import tf as TF
-from academic_core.domain.engineering.control.errors import ControlError, ControlStatus
-from academic_core.domain.engineering.math import (
+from academic_core.domain.circuits.circuit import Circuit, Component
+from academic_core.domain.circuits.control import locus as LOC
+from academic_core.domain.circuits.control import margins as MAR
+from academic_core.domain.circuits.control import pid as PID
+from academic_core.domain.circuits.control import poly as POLY
+from academic_core.domain.circuits.control import report as REP
+from academic_core.domain.circuits.control import response as RESP
+from academic_core.domain.circuits.control import stability as STAB
+from academic_core.domain.circuits.control import statespace as SSP
+from academic_core.domain.circuits.control import tf as TF
+from academic_core.domain.circuits.control.errors import ControlError, ControlStatus
+from academic_core.domain.circuits.math import (
     DecimalComplex,
     make_context,
 )
-from academic_core.domain.engineering.math.logarithm import decimal_nth_root
-from academic_core.domain.engineering.math.trig import decimal_pi
-from academic_core.domain.engineering.mna import (
+from academic_core.domain.circuits.math.logarithm import decimal_nth_root
+from academic_core.domain.circuits.math.trig import decimal_pi
+from academic_core.domain.circuits.mna import (
     TransientConfig,
     TransientStatus,
     solve_transient,
 )
-from academic_core.domain.engineering.units import parse_quantity as Q
+from academic_core.domain.circuits.units import parse_quantity as Q
 
 CTX = make_context()
 REF80 = Context(prec=80)
@@ -836,7 +836,7 @@ class TestHostileMisc:
 # P-034 security AST / P-035 no-duplication
 # --------------------------------------------------------------------------
 
-CONTROL_DIR = Path(__file__).resolve().parents[1] / "src" / "academic_core" / "domain" / "engineering" / "control"
+CONTROL_DIR = Path(__file__).resolve().parents[1] / "src" / "academic_core" / "domain" / "circuits" / "control"
 
 BANNED_CALLS = ("eval", "exec", "open", "getattr", "setattr", "compile", "__import__")
 BANNED_IMPORT_TOPS = ("os", "sys", "subprocess", "socket", "urllib", "pickle", "marshal",
@@ -953,13 +953,13 @@ class TestBenchmarks:
 
 class TestRegressionPins:
     def test_p037_certified_surfaces(self):
-        from academic_core.domain.engineering.math import WORKING_PRECISION
-        from academic_core.domain.engineering.metrology import report as OM
+        from academic_core.domain.circuits.math import WORKING_PRECISION
+        from academic_core.domain.circuits.metrology import report as OM
 
         assert WORKING_PRECISION == 50
         assert OM.SCHEMA == "f8o-metrology/1"
         assert REP.SCHEMA == "f8p1-control/1"
-        from academic_core.domain.engineering.mna import transient as TR
+        from academic_core.domain.circuits.mna import transient as TR
 
         assert TR.ENGINE_VERSION == "f8l-transient/1.2"
         assert TR.MAX_TRANSIENT_STEPS == 100000

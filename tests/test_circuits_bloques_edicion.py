@@ -16,15 +16,15 @@ from __future__ import annotations
 
 import pytest
 
-from academic_core.domain.engineering.circuit import (
+from academic_core.domain.circuits.circuit import (
     BLOCK, Circuit, Component, block_interface,
 )
-from academic_core.domain.engineering.circuits.bloques import (
+from academic_core.domain.circuits.circuits.bloques import (
     SubSheet, agrupa, aplanar, biblioteca_a_json, biblioteca_de_json, compara,
     compara_circuitos, desagrupa, redes_frontera,
 )
-from academic_core.domain.engineering.circuits.contrato import EntradaInvalida
-from academic_core.domain.engineering.units import parse_quantity as q
+from academic_core.domain.circuits.circuits.contrato import EntradaInvalida
+from academic_core.domain.circuits.units import parse_quantity as q
 from academic_core.application.schematic import mirror, rotate
 
 

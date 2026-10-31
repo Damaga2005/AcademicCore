@@ -2,7 +2,7 @@
 
 Fecha: 2026-10-16 · Spec: `docs/labs/CIRCUITS_LAB.md` §7.2 (capacidades del
 editor) y §6.3 (integridad del esquema) · Código:
-`domain/engineering/circuits/buses.py`, `domain/engineering/circuits/editor.py`,
+`domain/circuits/circuits/buses.py`, `domain/circuits/circuits/editor.py`,
 `application/schematic.py` y `ui/schematic.py`.
 
 Undécima ola de CI-4: cierra el primero de los dos límites declarados en

@@ -11,10 +11,10 @@ import pytest
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
-from academic_core.domain.engineering.circuit import Circuit, Component
-from academic_core.domain.engineering.circuits import diagrama_bloques as db
-from academic_core.domain.engineering.circuits import simbolico as S
-from academic_core.domain.engineering.units import parse_quantity as q
+from academic_core.domain.circuits.circuit import Circuit, Component
+from academic_core.domain.circuits.circuits import diagrama_bloques as db
+from academic_core.domain.circuits.circuits import simbolico as S
+from academic_core.domain.circuits.units import parse_quantity as q
 
 
 def _mk(nodos, ramas, entrada, salida):

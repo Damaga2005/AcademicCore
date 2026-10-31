@@ -25,9 +25,9 @@ from fractions import Fraction
 
 import pytest
 
-from academic_core.domain.engineering.mathlab import derive_mv
-from academic_core.domain.engineering.mathlab import mvexpr as mx
-from academic_core.domain.engineering.symbolic import integrate as I
+from academic_core.domain.circuits.mathlab import derive_mv
+from academic_core.domain.circuits.mathlab import mvexpr as mx
+from academic_core.domain.circuits.symbolic import integrate as I
 
 
 def integra(texto: str):
@@ -59,7 +59,7 @@ def test_las_dos_integrales_que_faltaban_de_T14_ya_estan(integrando):
     integrando, porque una entrada de tabla que se lee bien y no se diferencia a su
     integrando es peor que un rechazo.
     """
-    from academic_core.domain.engineering.mathlab import derive_mv
+    from academic_core.domain.circuits.mathlab import derive_mv
 
     primitiva, _paso = I.integrate(mx.to_symbolic(mx.parse(integrando)), "x",
                                    I.StepLog())
@@ -181,8 +181,8 @@ def test_la_sustitucion_del_angulo_medio_ya_integra(integrando):
     La primitiva no se comprueba como texto, porque un texto puede tener todos los
     términos bien escritos y el signo de todos invertido.
     """
-    from academic_core.domain.engineering.symbolic import expr as SE
-    from academic_core.domain.engineering.symbolic.integrate import StepLog
+    from academic_core.domain.circuits.symbolic import expr as SE
+    from academic_core.domain.circuits.symbolic.integrate import StepLog
 
     primitiva, _paso = I.integrate(SE.parse(integrando), "x", StepLog())
     diferencia = derive_mv.differentiate(mx.from_symbolic(primitiva), "x")
@@ -209,9 +209,9 @@ def test_la_cuadratica_de_discriminante_negativo_ya_integra(integrando):
     """
     from decimal import Decimal
 
-    from academic_core.domain.engineering.symbolic import derive as D
-    from academic_core.domain.engineering.symbolic import expr as SE
-    from academic_core.domain.engineering.symbolic import numeric
+    from academic_core.domain.circuits.symbolic import derive as D
+    from academic_core.domain.circuits.symbolic import expr as SE
+    from academic_core.domain.circuits.symbolic import numeric
 
     var = "u" if "u" in integrando else "x"
     integrando_parsed = SE.parse(integrando)
@@ -238,9 +238,9 @@ def test_una_cuadratica_irreducible_al_cuadrado_ya_integra(integrando):
     """
     from decimal import Decimal
 
-    from academic_core.domain.engineering.symbolic import derive as D
-    from academic_core.domain.engineering.symbolic import expr as SE
-    from academic_core.domain.engineering.symbolic import numeric
+    from academic_core.domain.circuits.symbolic import derive as D
+    from academic_core.domain.circuits.symbolic import expr as SE
+    from academic_core.domain.circuits.symbolic import numeric
 
     var = "u" if "u" in integrando else "x"
     integrando_parsed = SE.parse(integrando)
@@ -266,7 +266,7 @@ def test_la_frontera_que_queda_no_es_la_de_antes():
     niega. Lo que sigue negándose ya no es «el cuartico» sino clases concretas, y
     cada una con su motivo.
     """
-    from academic_core.domain.engineering.symbolic import expr as SE
+    from academic_core.domain.circuits.symbolic import expr as SE
 
     # Los biquadráticos de la clase INTEGRAN, y quien se niega es el FACTORIZADOR.
     #
@@ -306,9 +306,9 @@ def test_el_cuadratico_sin_raiz_racional_ya_integra(integrando):
     """
     from decimal import Decimal
 
-    from academic_core.domain.engineering.symbolic import derive as D
-    from academic_core.domain.engineering.symbolic import expr as SE
-    from academic_core.domain.engineering.symbolic import numeric
+    from academic_core.domain.circuits.symbolic import derive as D
+    from academic_core.domain.circuits.symbolic import expr as SE
+    from academic_core.domain.circuits.symbolic import numeric
 
     var = "u" if "u" in integrando else "x"
     integrando_parsed = SE.parse(integrando)
@@ -335,7 +335,7 @@ def test_un_cuadratico_fuera_de_clase_sigue_sin_integrarse(integrando):
     forma de límite. Y los motivos son distintos: uno es de clase, otro de forma
     del denominador, otro de sistema.
     """
-    from academic_core.domain.engineering.symbolic import expr as SE
+    from academic_core.domain.circuits.symbolic import expr as SE
 
     with pytest.raises(Exception):
         I.integrate(SE.parse(integrando), "u", I.StepLog())
@@ -376,9 +376,9 @@ def test_la_carta_no_inventa_ni_omite_un_punto(inequidad):
     import re
     from fractions import Fraction
 
-    from academic_core.domain.engineering.mathlab import dominio as D
-    from academic_core.domain.engineering.mathlab import inequaciones as I
-    from academic_core.domain.engineering.mathlab import mvexpr as M
+    from academic_core.domain.circuits.mathlab import dominio as D
+    from academic_core.domain.circuits.mathlab import inequaciones as I
+    from academic_core.domain.circuits.mathlab import mvexpr as M
 
     izquierda, operador, derecha = re.split(r"(<=|>=|<|>|=)", inequidad,
                                            maxsplit=1)
@@ -424,7 +424,7 @@ def test_las_seis_derivadas_de_T14_existen_de_verdad(expresion, derivada):
     Una etiqueta que dice «faltan las derivadas» es una afirmación sobre el motor
     que se puede comprobar en una línea. Comprobada, era falsa.
     """
-    from academic_core.domain.engineering.mathlab import verify as V
+    from academic_core.domain.circuits.mathlab import verify as V
 
     d = derive_mv.differentiate(mx.parse(expresion), "x")
     iguales, _, _ = V.check_equivalence(d, mx.parse(derivada))

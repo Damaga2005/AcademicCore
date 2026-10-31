@@ -18,13 +18,13 @@ from fractions import Fraction
 
 import pytest
 
-from academic_core.domain.engineering.circuit import Circuit, Component
-from academic_core.domain.engineering.circuits.diagrama_bloques import (
+from academic_core.domain.circuits.circuit import Circuit, Component
+from academic_core.domain.circuits.circuits.diagrama_bloques import (
     construye_bloques,
     mason_terminos,
     verifica_mason,
 )
-from academic_core.domain.engineering.units import parse_quantity as q
+from academic_core.domain.circuits.units import parse_quantity as q
 
 
 def _c(*comps):
@@ -107,7 +107,7 @@ def test_la_vista_muestra_caminos_y_lazos(qtbot):
 
 
 def test_el_dialogo_muestra_los_terminos(qtbot):
-    from academic_core.application.engineering import MasonView
+    from academic_core.application.circuits import MasonView
     from academic_core.ui.mason import MasonDialog
     terminos = {"delta": "1", "numerador": "P", "funcion": "P", "caminos": [],
                 "lazos": []}
@@ -120,7 +120,7 @@ def test_el_panel_ofrece_el_boton(tmp_path):
     os.environ["ACORE_DATA_DIR"] = str(tmp_path / "db")
     from academic_core.application import AcademicApp
     from academic_core.config import Settings
-    from academic_core.ui.engineering import EngineeringPanel
+    from academic_core.ui.circuits import EngineeringPanel
     app = AcademicApp(Settings.load())
     app.settings.ensure_dirs()
     panel = EngineeringPanel(app)

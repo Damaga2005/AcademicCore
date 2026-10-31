@@ -19,12 +19,12 @@ import pytest
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
-from academic_core.domain.engineering.circuit import Circuit, Component
-from academic_core.domain.engineering.mna.solver import solve_linear_dc
-from academic_core.domain.engineering.circuits import dibujo as B
-from academic_core.domain.engineering.circuits.grafo_transformado import construye
-from academic_core.domain.engineering.circuits.grafo_solver import resuelve_dc
-from academic_core.domain.engineering.units import parse_quantity as q
+from academic_core.domain.circuits.circuit import Circuit, Component
+from academic_core.domain.circuits.mna.solver import solve_linear_dc
+from academic_core.domain.circuits.circuits import dibujo as B
+from academic_core.domain.circuits.circuits.grafo_transformado import construye
+from academic_core.domain.circuits.circuits.grafo_solver import resuelve_dc
+from academic_core.domain.circuits.units import parse_quantity as q
 
 
 def _voltajes_origen(c):
@@ -74,7 +74,7 @@ def test_un_elemento_no_soportado_se_declara():
     # pero forzamos un grafo con un C añadiendo... aquí usamos un elemento
     # desconocido inyectando en el grafo no es posible; en su lugar comprobamos
     # que un grafo con un elemento 'X' se declara.
-    from academic_core.domain.engineering.circuits.grafo_transformado import (
+    from academic_core.domain.circuits.circuits.grafo_transformado import (
         ElementoGrafo, Fantasma, NodoGrafo, Origen, GrafoTransformado,
         ContextoTransformado, PasoGrafo, Equivalencia,
     )

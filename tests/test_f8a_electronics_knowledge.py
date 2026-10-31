@@ -12,9 +12,9 @@ from pathlib import Path
 
 import pytest
 
-from academic_core.domain.engineering.circuit import Circuit, Component
-from academic_core.domain.engineering.structural import StructuralCircuitAnalyzer
-from academic_core.domain.engineering.units import DIM_NAMES, parse_quantity
+from academic_core.domain.circuits.circuit import Circuit, Component
+from academic_core.domain.circuits.structural import StructuralCircuitAnalyzer
+from academic_core.domain.circuits.units import DIM_NAMES, parse_quantity
 from academic_core.domain.electronics import (
     ApplicabilityStatus,
     ConceptCandidate,
@@ -334,7 +334,7 @@ def test_integration_b8_concept_analysis_chain():
 
 
 def test_engineering_service_recognize_electronics_concepts():
-    from academic_core.application.engineering import EngineeringService
+    from academic_core.application.circuits import EngineeringService
 
     class _StubRepo:
         pass

@@ -4,7 +4,7 @@
 
 **Goal:** Implementar en MathLab un motor completo, pedagógico y robusto para operaciones matriciales avanzadas en dimensión arbitraria, teoremas estructurales de álgebra lineal (Rouché-Capelli paramétrico, Cayley-Hamilton, Diagonalización & Espectral, Rango-Nulidad, Gershgorin) y teoremas de cálculo en $\mathbb{R}^n$ (Schwarz, Función Implícita, Función Inversa, Cauchy, Weierstrass, TVM en $\mathbb{R}^n$), con demostración paso a paso, 0 excepciones no controladas y registro en el contrato de MathLab.
 
-**Architecture:** Módulos desacoplados en `src/academic_core/domain/engineering/mathlab/`:
+**Architecture:** Módulos desacoplados en `src/academic_core/domain/circuits/mathlab/`:
 1. `matrices_avanzadas.py`: aritmética matricial arbitraria, potencias, adjuntos, Cramer, Gram-Schmidt y QR sobre cuerpos exactos y reales.
 2. `teoremas_lineales.py`: teoremas de álgebra lineal con discusión paramétrica, polinomio característico (Faddeev-LeVerrier), autovalores/autovectores y descomposición espectral.
 3. `teoremas_calculo.py`: teoremas clásicos y multivariables en $\mathbb{R}^n$ usando `derive_mv` y `mvexpr`.
@@ -27,7 +27,7 @@
 ### Task 1: `matrices_avanzadas.py` - Operaciones Matriciales Analíticas
 
 **Files:**
-- Create: `src/academic_core/domain/engineering/mathlab/matrices_avanzadas.py`
+- Create: `src/academic_core/domain/circuits/mathlab/matrices_avanzadas.py`
 - Test: `tests/test_mathlab_matrices_avanzadas.py`
 
 **Interfaces:**
@@ -54,7 +54,7 @@ Create `tests/test_mathlab_matrices_avanzadas.py`:
 # SPDX-License-Identifier: MIT
 import pytest
 from fractions import Fraction
-from academic_core.domain.engineering.mathlab.matrices_avanzadas import (
+from academic_core.domain.circuits.mathlab.matrices_avanzadas import (
     multiplicar_matrices,
     potencia_matriz,
     transpuesta,
@@ -126,11 +126,11 @@ def test_gram_schmidt_y_qr():
 - [x] **Step 2: Run test to verify it fails**
 
 Run: `pytest tests/test_mathlab_matrices_avanzadas.py -v`
-Expected: FAIL (ModuleNotFoundError: No module named 'academic_core.domain.engineering.mathlab.matrices_avanzadas')
+Expected: FAIL (ModuleNotFoundError: No module named 'academic_core.domain.circuits.mathlab.matrices_avanzadas')
 
 - [x] **Step 3: Implement `matrices_avanzadas.py`**
 
-Create `src/academic_core/domain/engineering/mathlab/matrices_avanzadas.py` implementing all data models and functions:
+Create `src/academic_core/domain/circuits/mathlab/matrices_avanzadas.py` implementing all data models and functions:
 - Robust input normalization using `lineal.cuerpo` (default `Racionales()`).
 - Error handling with explicit error messages and zero unhandled exceptions.
 - Generation of detailed `PasoMatricial` for each algebraic step.
@@ -144,7 +144,7 @@ Expected: PASS
 - [x] **Step 5: Commit**
 
 ```bash
-git add src/academic_core/domain/engineering/mathlab/matrices_avanzadas.py tests/test_mathlab_matrices_avanzadas.py
+git add src/academic_core/domain/circuits/mathlab/matrices_avanzadas.py tests/test_mathlab_matrices_avanzadas.py
 git commit -m "feat(mathlab): add advanced matrix operations with steps and 0 unhandled exceptions"
 ```
 
@@ -153,7 +153,7 @@ git commit -m "feat(mathlab): add advanced matrix operations with steps and 0 un
 ### Task 2: `teoremas_lineales.py` - Teoremas Estructurales de Álgebra Lineal
 
 **Files:**
-- Create: `src/academic_core/domain/engineering/mathlab/teoremas_lineales.py`
+- Create: `src/academic_core/domain/circuits/mathlab/teoremas_lineales.py`
 - Test: `tests/test_mathlab_teoremas_lineales.py`
 
 **Interfaces:**
@@ -175,7 +175,7 @@ Create `tests/test_mathlab_teoremas_lineales.py`:
 # SPDX-License-Identifier: MIT
 import pytest
 from fractions import Fraction
-from academic_core.domain.engineering.mathlab.teoremas_lineales import (
+from academic_core.domain.circuits.mathlab.teoremas_lineales import (
     teorema_rouche_capelli,
     teorema_cayley_hamilton,
     teorema_diagonalizacion,
@@ -246,11 +246,11 @@ def test_gershgorin():
 - [x] **Step 2: Run test to verify it fails**
 
 Run: `pytest tests/test_mathlab_teoremas_lineales.py -v`
-Expected: FAIL (ModuleNotFoundError: No module named 'academic_core.domain.engineering.mathlab.teoremas_lineales')
+Expected: FAIL (ModuleNotFoundError: No module named 'academic_core.domain.circuits.mathlab.teoremas_lineales')
 
 - [x] **Step 3: Implement `teoremas_lineales.py`**
 
-Create `src/academic_core/domain/engineering/mathlab/teoremas_lineales.py`:
+Create `src/academic_core/domain/circuits/mathlab/teoremas_lineales.py`:
 - Implement Faddeev-LeVerrier algorithm for exact characteristic polynomial of $n \times n$ matrices over $\mathbb{Q}$.
 - Implement evaluation of polynomial on matrix $p(A)$ to verify Cayley-Hamilton.
 - Implement eigenvalue solver finding rational roots of $p(\lambda)$ and computing eigenspaces $\ker(A - \lambda I)$ via `lineal.nucleo`.
@@ -267,7 +267,7 @@ Expected: PASS
 - [x] **Step 5: Commit**
 
 ```bash
-git add src/academic_core/domain/engineering/mathlab/teoremas_lineales.py tests/test_mathlab_teoremas_lineales.py
+git add src/academic_core/domain/circuits/mathlab/teoremas_lineales.py tests/test_mathlab_teoremas_lineales.py
 git commit -m "feat(mathlab): add linear algebra theorems (Rouche-Capelli, Cayley-Hamilton, Spectral, Sylvester, Gershgorin)"
 ```
 
@@ -276,7 +276,7 @@ git commit -m "feat(mathlab): add linear algebra theorems (Rouche-Capelli, Cayle
 ### Task 3: `teoremas_calculo.py` - Teoremas Fundamentales de Cálculo en $\mathbb{R}^n$
 
 **Files:**
-- Create: `src/academic_core/domain/engineering/mathlab/teoremas_calculo.py`
+- Create: `src/academic_core/domain/circuits/mathlab/teoremas_calculo.py`
 - Test: `tests/test_mathlab_teoremas_calculo.py`
 
 **Interfaces:**
@@ -297,8 +297,8 @@ Create `tests/test_mathlab_teoremas_calculo.py`:
 # SPDX-License-Identifier: MIT
 import pytest
 from fractions import Fraction
-from academic_core.domain.engineering.mathlab import mvexpr as mx
-from academic_core.domain.engineering.mathlab.teoremas_calculo import (
+from academic_core.domain.circuits.mathlab import mvexpr as mx
+from academic_core.domain.circuits.mathlab.teoremas_calculo import (
     teorema_schwarz,
     matriz_hessiana,
     teorema_funcion_implicita,
@@ -359,11 +359,11 @@ def test_teorema_valor_medio_rn():
 - [x] **Step 2: Run test to verify it fails**
 
 Run: `pytest tests/test_mathlab_teoremas_calculo.py -v`
-Expected: FAIL (ModuleNotFoundError: No module named 'academic_core.domain.engineering.mathlab.teoremas_calculo')
+Expected: FAIL (ModuleNotFoundError: No module named 'academic_core.domain.circuits.mathlab.teoremas_calculo')
 
 - [x] **Step 3: Implement `teoremas_calculo.py`**
 
-Create `src/academic_core/domain/engineering/mathlab/teoremas_calculo.py`:
+Create `src/academic_core/domain/circuits/mathlab/teoremas_calculo.py`:
 - Implement `teorema_schwarz` with explicit computation of $f_{x_i x_j}$ and $f_{x_j x_i}$ using `derive_mv.differentiate`, verification of equality, and construction of Hessian matrix.
 - Implement `teorema_funcion_implicita` checking $F(P_0) = 0$, $C^1$ continuity, and non-zero partial Jacobian $\frac{\partial F}{\partial y}(P_0)$, returning implicit gradient.
 - Implement `teorema_funcion_inversa` computing full Jacobian matrix $J_F$, checking $\det(J_F(P_0)) \neq 0$, and deriving $J_{F^{-1}} = (J_F)^{-1}$.
@@ -379,7 +379,7 @@ Expected: PASS
 - [x] **Step 5: Commit**
 
 ```bash
-git add src/academic_core/domain/engineering/mathlab/teoremas_calculo.py tests/test_mathlab_teoremas_calculo.py
+git add src/academic_core/domain/circuits/mathlab/teoremas_calculo.py tests/test_mathlab_teoremas_calculo.py
 git commit -m "feat(mathlab): add multivariable and classical calculus theorems in R^n (Schwarz, TFI, Inverse, Cauchy, Weierstrass, TVM)"
 ```
 
@@ -388,7 +388,7 @@ git commit -m "feat(mathlab): add multivariable and classical calculus theorems 
 ### Task 4: MathLab Integration & Calculator Registration
 
 **Files:**
-- Modify: `src/academic_core/domain/engineering/mathlab/calculators.py`
+- Modify: `src/academic_core/domain/circuits/mathlab/calculators.py`
 - Test: `tests/test_mathlab_calculators_avanzados.py`
 
 **Interfaces:**
@@ -405,8 +405,8 @@ Create `tests/test_mathlab_calculators_avanzados.py`:
 ```python
 # SPDX-License-Identifier: MIT
 import pytest
-from academic_core.domain.engineering.mathlab import contract as C
-from academic_core.domain.engineering.mathlab import calculators
+from academic_core.domain.circuits.mathlab import contract as C
+from academic_core.domain.circuits.mathlab import calculators
 
 def test_calculadora_lineal_multiplicar():
     pet = C.peticion("lineal", {"calculo": "multiplicar", "matriz": [[1, 2], [3, 4]], "B": [[2, 0], [1, 2]]})
@@ -474,6 +474,6 @@ Expected: All tests pass (including limits, lineal, calculators, and new advance
 - [x] **Step 6: Commit**
 
 ```bash
-git add src/academic_core/domain/engineering/mathlab/calculators.py tests/test_mathlab_calculators_avanzados.py
+git add src/academic_core/domain/circuits/mathlab/calculators.py tests/test_mathlab_calculators_avanzados.py
 git commit -m "feat(mathlab): register advanced matrix operations and multivariable theorems in calculators"
 ```

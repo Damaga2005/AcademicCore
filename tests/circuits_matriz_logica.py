@@ -24,7 +24,7 @@ from circuits_matriz_datos import EXCLUIDOS, ITEMS, PREFIJOS, TITULOS_MANUALES  
 RAIZ = Path(__file__).resolve().parent.parent
 SPEC = RAIZ / "docs" / "labs" / "CIRCUITS_LAB.md"
 DESTINO = RAIZ / "docs" / "labs" / "CIRCUITS_MATRIX.md"
-BASE = RAIZ / "src" / "academic_core" / "domain" / "engineering"
+BASE = RAIZ / "src" / "academic_core" / "domain" / "circuits"
 ID = r"CI-(?:CCE|AC|DEV|AN|RF|PW|ME|CT)-\d{1,3}"
 FAMILIAS = OrderedDict([
     ("CCE", "Circuitos y Componentes Electrónicos"), ("AC", "Análisis de Circuitos"),

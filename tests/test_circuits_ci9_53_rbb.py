@@ -28,15 +28,15 @@ from pathlib import Path
 
 import pytest
 
-from academic_core.domain.engineering.circuits import filtros_mna_s as F
-from academic_core.domain.engineering.circuits import osciladores_rf_real as R
-from academic_core.domain.engineering.circuits.contrato import EntradaInvalida, con_precision
-from academic_core.domain.engineering.circuits.osciladores import (
+from academic_core.domain.circuits.circuits import filtros_mna_s as F
+from academic_core.domain.circuits.circuits import osciladores_rf_real as R
+from academic_core.domain.circuits.circuits.contrato import EntradaInvalida, con_precision
+from academic_core.domain.circuits.circuits.osciladores import (
     disena_colpitts,
     disena_cristal,
     disena_hartley,
 )
-from academic_core.domain.engineering.control.poly import durand_kerner_roots, make_polynomial
+from academic_core.domain.circuits.control.poly import durand_kerner_roots, make_polynomial
 
 _PIERCE = ("100e-12", "100e-12", "160")
 # Umbral lineal de ngspice (CI9-52, 100 ppc; `test_circuits_ci9_floquet_rbb_ngspice.py`).
@@ -191,7 +191,7 @@ def test_supernudo_no_cambia_h_ni_el_espectro():
     for s in (0.3j * float(fl.w), 1234.5 + 2.2j * float(fl.w)):
         h = complex(np.array(r) @ np.linalg.solve(np.array(g) + s * np.array(c), -np.array(q)))
         with con_precision():
-            from academic_core.domain.engineering.math.decimal_complex import DecimalComplex as DC
+            from academic_core.domain.circuits.math.decimal_complex import DecimalComplex as DC
             z = nb.h(DC(Decimal(repr(s.real)), Decimal(repr(s.imag))), None)
         assert abs(h / complex(float(z.re), float(z.im)) - 1) < 1e-12
 
@@ -254,10 +254,10 @@ def _mutante_sin_factor():
     texto = fuente.read_text(encoding="utf-8")
     viejo = '            fac = _UNO + k["c_v"] * rbbd / bd\n'
     assert texto.count(viejo) == 1
-    nombre = "academic_core.domain.engineering.circuits._mutante_ci9_53_rbb"
+    nombre = "academic_core.domain.circuits.circuits._mutante_ci9_53_rbb"
     spec = importlib.util.spec_from_loader(nombre, loader=None)
     mod = importlib.util.module_from_spec(spec)
-    mod.__package__ = "academic_core.domain.engineering.circuits"
+    mod.__package__ = "academic_core.domain.circuits.circuits"
     sys.modules[nombre] = mod
     try:
         exec(compile(texto.replace(viejo, "            fac = _UNO\n"), str(fuente), "exec"),

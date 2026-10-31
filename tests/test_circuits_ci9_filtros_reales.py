@@ -27,11 +27,11 @@ from decimal import Decimal, localcontext
 
 import pytest
 
-from academic_core.domain.engineering.circuits.contrato import (
+from academic_core.domain.circuits.circuits.contrato import (
     EntradaInvalida,
     con_precision,
 )
-from academic_core.domain.engineering.circuits.filtros import (
+from academic_core.domain.circuits.circuits.filtros import (
     _coste_cascada,
     _h_mna,
     circuito_etapa,
@@ -39,11 +39,11 @@ from academic_core.domain.engineering.circuits.filtros import (
     normaliza_serie,
     valores_serie,
 )
-from academic_core.domain.engineering.circuits.filtros_topologias import (
+from academic_core.domain.circuits.circuits.filtros_topologias import (
     OpAmpReal,
 )
-from academic_core.domain.engineering.math.decimal_complex import DecimalComplex
-from academic_core.domain.engineering.math.trig import decimal_pi
+from academic_core.domain.circuits.math.decimal_complex import DecimalComplex
+from academic_core.domain.circuits.math.trig import decimal_pi
 
 LP = dict(fp="1000", fs="2000", ap_db="1", as_db="40")
 
@@ -112,7 +112,7 @@ def test_con_valores_de_la_serie_se_recomprueba_la_especificacion():
         not in _fallos(filtro)
     # La atenuación en fp con los valores de la serie, recalculada aquí por
     # MNA del circuito redondeado (sin las fórmulas del dominio).
-    from academic_core.domain.engineering.circuits.filtros import _circuito
+    from academic_core.domain.circuits.circuits.filtros import _circuito
     with localcontext() as ctx:
         ctx.prec = 50
         h, _m = _h_mna(_circuito(filtro.etapas_serie, "x"),
@@ -319,7 +319,7 @@ def test_ota_vsat_insuficiente_y_suficiente_se_declara():
 def test_ota_muestrea_la_salida_y_el_slew_no_es_cero():
     # El OTA registra un seguidor por etapa; su salida es el nudo `out`, que
     # se muestrea para el slew y la excursión.
-    from academic_core.domain.engineering.circuits.filtros_opamp import (
+    from academic_core.domain.circuits.circuits.filtros_opamp import (
         analiza_opamps,
     )
     with con_precision():
@@ -381,11 +381,11 @@ def test_funcion_de_red_coincide_con_el_mna_directo():
     con el sistema resuelto directamente por eliminación con término
     independiente (otro camino sobre las mismas ecuaciones de Kirchhoff).
     """
-    from academic_core.domain.engineering.circuits.filtros_mna_s import MnaS
-    from academic_core.domain.engineering.circuits.filtros_topologias import (
+    from academic_core.domain.circuits.circuits.filtros_mna_s import MnaS
+    from academic_core.domain.circuits.circuits.filtros_topologias import (
         OtaReal,
     )
-    from academic_core.domain.engineering.control.tf import make_tf
+    from academic_core.domain.circuits.control.tf import make_tf
     with con_precision():
         filtro = disena_filtro("butterworth", **OTA_LP, n=2)
         etapa = filtro.etapas[0]
@@ -404,7 +404,7 @@ def test_funcion_de_red_coincide_con_el_mna_directo():
             assert (ht - h).modulus() <= Decimal("1e-25") * max(
                 h.modulus(), Decimal(1))
         # La puerta de aceptación rechaza una función que no es la del MNA.
-        from academic_core.domain.engineering.circuits.filtros_opamp import (
+        from academic_core.domain.circuits.circuits.filtros_opamp import (
             _tf_coincide_con_mna,
         )
         rejilla = tuple(Decimal(10) ** (Decimal(k) / Decimal(20))
@@ -459,7 +459,7 @@ def test_la_guarda_densa_rechaza_un_maximo_que_la_derivada_no_vio():
     guarda que observa 0,6 (un máximo que el aislamiento por derivada no vio)
     tiene que anular el resultado, no devolver 0,5.
     """
-    from academic_core.domain.engineering.circuits.filtros_opamp import (
+    from academic_core.domain.circuits.circuits.filtros_opamp import (
         _max_cascada_real,
     )
     ab4 = (([Decimal(1)], [Decimal(1), Decimal(1)],
@@ -482,9 +482,9 @@ def test_la_puerta_rechaza_una_reconstruccion_que_no_es_la_del_mna(monkeypatch):
     así que la etapa se declara sin función de red en vez de usarla. Es la
     llamada a la puerta (no solo la puerta suelta) la que se ejerce aquí.
     """
-    from academic_core.domain.engineering.circuits import filtros_opamp as fo
-    from academic_core.domain.engineering.circuits.filtros_mna_s import MnaS
-    from academic_core.domain.engineering.circuits.filtros_topologias import (
+    from academic_core.domain.circuits.circuits import filtros_opamp as fo
+    from academic_core.domain.circuits.circuits.filtros_mna_s import MnaS
+    from academic_core.domain.circuits.circuits.filtros_topologias import (
         OtaReal,
     )
     with con_precision():
@@ -516,11 +516,11 @@ def test_un_cero_del_netlist_real_en_la_banda_no_se_certifica(monkeypatch):
     de reventar: sin `sr_real`, sin fila real y con el camino de diseño
     intacto.
     """
-    from academic_core.domain.engineering.circuits import filtros_opamp as fo
-    from academic_core.domain.engineering.circuits.filtros_topologias import (
+    from academic_core.domain.circuits.circuits import filtros_opamp as fo
+    from academic_core.domain.circuits.circuits.filtros_topologias import (
         OtaReal,
     )
-    from academic_core.domain.engineering.control.tf import make_tf
+    from academic_core.domain.circuits.control.tf import make_tf
     with con_precision():
         rejilla = tuple(Decimal(10) ** (Decimal(k) / Decimal(20))
                         for k in range(20, 81))
@@ -552,7 +552,7 @@ def test_sin_ota_ro_ni_gbw_no_se_activa_el_netlist_real():
     filtro = disena_filtro("butterworth", **OTA_LP, n=2, ota_vsat="100",
                            ota_sr="1e9")
     assert _fila(filtro, "OTA · excursión etapa 1 (out, exacta real)") is None
-    from academic_core.domain.engineering.circuits.filtros_opamp import (
+    from academic_core.domain.circuits.circuits.filtros_opamp import (
         analiza_opamps,
     )
     with con_precision():
@@ -575,8 +575,8 @@ def test_sr_real_solo_se_acepta_si_todas_las_etapas_lo_certifican(monkeypatch):
     etapa no certifica, sin depender de que exista un OTA físico que pegue
     más que el diseño.
     """
-    from academic_core.domain.engineering.circuits import filtros_opamp as fo
-    from academic_core.domain.engineering.circuits.filtros_topologias import (
+    from academic_core.domain.circuits.circuits import filtros_opamp as fo
+    from academic_core.domain.circuits.circuits.filtros_topologias import (
         OtaReal,
     )
     with con_precision():

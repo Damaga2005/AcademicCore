@@ -23,8 +23,8 @@ from decimal import Decimal
 
 import pytest
 
-from academic_core.domain.engineering.circuits.contrato import EntradaInvalida
-from academic_core.domain.engineering.circuits.osciladores import (
+from academic_core.domain.circuits.circuits.contrato import EntradaInvalida
+from academic_core.domain.circuits.circuits.osciladores import (
     TIPOS,
     disena_555_astable,
     disena_555_monostable,
@@ -37,11 +37,11 @@ from academic_core.domain.engineering.circuits.osciladores import (
     disena_triangular,
     disena_wien,
 )
-from academic_core.domain.engineering.math.logarithm import (
+from academic_core.domain.circuits.math.logarithm import (
     decimal_ln10,
     decimal_log10,
 )
-from academic_core.domain.engineering.math.trig import decimal_pi, decimal_sqrt
+from academic_core.domain.circuits.math.trig import decimal_pi, decimal_sqrt
 
 
 def _cerca(valor, esperado, relativo="1e-9") -> bool:
@@ -307,7 +307,7 @@ def test_el_panel_muestra_el_motivo_cuando_no_se_puede(qtbot):
 
 def test_el_panel_de_ingenieria_ofrece_el_boton():
     app = _app()
-    from academic_core.ui.engineering import EngineeringPanel
+    from academic_core.ui.circuits import EngineeringPanel
     panel = EngineeringPanel(app)
     assert panel.btn_osciladores.text().startswith("Osciladores")
     assert "Wien" in panel.btn_osciladores.toolTip()

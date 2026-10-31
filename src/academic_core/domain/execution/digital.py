@@ -77,7 +77,7 @@ from __future__ import annotations
 
 from decimal import Decimal
 
-from academic_core.domain.engineering.digital import (
+from academic_core.domain.circuits.digital import (
     MAX_EVENTS,
     DigitalSimulator,
     CaptureConfig,
@@ -445,7 +445,7 @@ def _causality(rec: TraceRecorder, circuit: DigitalCircuit, shown: DigitalTrace,
 # ---------------------------------------------------------------- E0.1-R+ delta-level causality
 
 def _twin(circuit: DigitalCircuit) -> DigitalCircuit:
-    from academic_core.domain.engineering import digital_circuit
+    from academic_core.domain.circuits import digital_circuit
 
     return digital_circuit.circuit_from_json(digital_circuit.circuit_to_json(circuit))
 

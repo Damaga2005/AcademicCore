@@ -25,8 +25,8 @@ from decimal import Decimal
 
 import pytest
 
-from academic_core.domain.engineering.circuits.contrato import EntradaInvalida
-from academic_core.domain.engineering.circuits.control_carga import (
+from academic_core.domain.circuits.circuits.contrato import EntradaInvalida
+from academic_core.domain.circuits.circuits.control_carga import (
     CONVENCION_CAIDA_BJT,
     CONVENCION_SUBIDA,
     solve_conmutacion_bjt,
@@ -35,7 +35,7 @@ from academic_core.domain.engineering.circuits.control_carga import (
     tiempo_de_retardo,
     tiempo_de_subida,
 )
-from academic_core.domain.engineering.math.logarithm import make_context
+from academic_core.domain.circuits.math.logarithm import make_context
 
 CTX = make_context()
 
@@ -235,7 +235,7 @@ def test_el_panel_muestra_el_motivo_cuando_no_se_puede(qtbot):
 def test_el_panel_de_ingenieria_ofrece_el_boton():
     from academic_core.application import AcademicApp
     from academic_core.config import Settings
-    from academic_core.ui.engineering import EngineeringPanel
+    from academic_core.ui.circuits import EngineeringPanel
     app = AcademicApp(Settings.load())
     app.settings.ensure_dirs()
     panel = EngineeringPanel(app)

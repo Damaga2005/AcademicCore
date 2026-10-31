@@ -32,8 +32,8 @@ import math
 from decimal import Decimal
 import pytest
 
-from academic_core.application.engineering import EngineeringService
-from academic_core.domain.engineering.gum import (
+from academic_core.application.circuits import EngineeringService
+from academic_core.domain.circuits.gum import (
     CorrelationMatrix,
     GUMResult,
     InputQuantity,
@@ -49,10 +49,10 @@ from academic_core.domain.engineering.gum import (
     type_b_rectangular,
     type_b_triangular,
 )
-from academic_core.domain.engineering.units import CURRENT, LENGTH, Quantity, UnitError, parse_unit
+from academic_core.domain.circuits.units import CURRENT, LENGTH, Quantity, UnitError, parse_unit
 from academic_core.infrastructure.cas import FileBlobStore
 from academic_core.infrastructure.database import Database
-from academic_core.infrastructure.engineering import EngineeringRepository
+from academic_core.infrastructure.circuits import EngineeringRepository
 
 
 # ==============================================================================
@@ -906,7 +906,7 @@ class TestDimensionalValidationFinding2:
 
     def test_req_4_incompatible_addition_v_plus_s_rejected(self):
         """Test 4: V + s -> REJECT."""
-        from academic_core.domain.engineering.units import UnitError
+        from academic_core.domain.circuits.units import UnitError
         model = MeasurementModel(
             measurand="Y",
             equation="X1 + X2",
@@ -921,7 +921,7 @@ class TestDimensionalValidationFinding2:
 
     def test_req_5_incompatible_addition_v_plus_a_rejected(self):
         """Test 5: V + A -> REJECT."""
-        from academic_core.domain.engineering.units import UnitError
+        from academic_core.domain.circuits.units import UnitError
         model = MeasurementModel(
             measurand="Y",
             equation="X1 + X2",
@@ -936,7 +936,7 @@ class TestDimensionalValidationFinding2:
 
     def test_req_5b_incompatible_addition_a_plus_ohm_rejected(self):
         """Incompatible addition: A + Ω -> REJECT."""
-        from academic_core.domain.engineering.units import UnitError
+        from academic_core.domain.circuits.units import UnitError
         model = MeasurementModel(
             measurand="Y",
             equation="X1 + X2",
@@ -951,7 +951,7 @@ class TestDimensionalValidationFinding2:
 
     def test_req_6_incompatible_output_unit_rejected(self):
         """Test 6: output_unit incompatible with calculated unit -> REJECT."""
-        from academic_core.domain.engineering.units import UnitError
+        from academic_core.domain.circuits.units import UnitError
         model = MeasurementModel(
             measurand="I",
             equation="X1 / X2",

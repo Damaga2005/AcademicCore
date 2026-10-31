@@ -137,7 +137,7 @@ def test_the_palette_switches_between_iec_and_ansi(qtbot, core):
 
 # -- the panel: history, clipboard, DRC ---------------------------------------------------------------
 def _panel(qtbot, core, circuit):
-    from academic_core.ui.engineering import EngineeringPanel
+    from academic_core.ui.circuits import EngineeringPanel
     if core.engineering.repo.get_project("P") is None:
         core.engineering.create_project("P")
     core.engineering.repo.save_circuit("P", circuit)
@@ -270,7 +270,7 @@ def test_edit_shortcuts_are_scoped_to_the_schematic_page(qtbot, core):
 
 
 def test_the_form_path_is_undoable(qtbot, core, monkeypatch):
-    import academic_core.ui.engineering as eng
+    import academic_core.ui.circuits as eng
     panel = _panel(qtbot, core, core.engineering.new_circuit("t"))
     spec = core.engineering.component_spec("R")
     respuestas = iter([
@@ -372,7 +372,7 @@ def test_space_and_snap_buttons_unlock_with_the_selection(qtbot, core):
 
 def test_spacing_asks_for_the_gap_and_is_one_undoable_step(qtbot, core, monkeypatch):
     from academic_core.application import schematic as S
-    import academic_core.ui.engineering as eng
+    import academic_core.ui.circuits as eng
     panel = _panel(qtbot, core, _two_resistors(core))
     monkeypatch.setattr(eng, "prompt_form", lambda *a, **k: {"n": "10"})
     monkeypatch.setattr(eng, "show_ui_error",
@@ -387,7 +387,7 @@ def test_spacing_asks_for_the_gap_and_is_one_undoable_step(qtbot, core, monkeypa
 
 
 def test_snapping_asks_for_the_step_and_moves_on_the_grid(qtbot, core, monkeypatch):
-    import academic_core.ui.engineering as eng
+    import academic_core.ui.circuits as eng
     panel = _panel(qtbot, core, _two_resistors(core))
     monkeypatch.setattr(eng, "prompt_form", lambda *a, **k: {"n": "4"})
     monkeypatch.setattr(eng, "show_ui_error",
@@ -399,7 +399,7 @@ def test_snapping_asks_for_the_step_and_moves_on_the_grid(qtbot, core, monkeypat
 
 
 def test_a_bad_gap_value_leaves_the_circuit_alone(qtbot, core, monkeypatch):
-    import academic_core.ui.engineering as eng
+    import academic_core.ui.circuits as eng
     panel = _panel(qtbot, core, _two_resistors(core))
     monkeypatch.setattr(eng, "prompt_form", lambda *a, **k: {"n": "ocho"})
     errores = []
@@ -448,8 +448,8 @@ def test_clicking_the_minimap_recentres_the_view(qtbot, core):
 # -- the fine drawing of a block (A1, §7.7) -----------------------------------------------------------
 def _block(core, x=4, y=4):
     """One circuit holding a single block instance whose sheet is a two-resistor divider."""
-    from academic_core.domain.engineering.circuit import Circuit, Component
-    from academic_core.domain.engineering.circuits.bloques import SubSheet
+    from academic_core.domain.circuits.circuit import Circuit, Component
+    from academic_core.domain.circuits.circuits.bloques import SubSheet
     from academic_core.application import schematic as S
     hoja = Circuit("div")
     hoja.add(Component("R1", "R", None, {"1": "in", "2": "mid"}))
@@ -492,7 +492,7 @@ def test_a_block_labels_its_sheet_reference_and_pins(core):
 
 
 def test_a_rotated_or_mirrored_block_still_labels_its_pins_inside(core):
-    from academic_core.domain.engineering.circuit import Component
+    from academic_core.domain.circuits.circuit import Component
     from academic_core.ui.schematic import block_labels
     x = _block(core).components[0]
     girado = {t: s for t, _p, s, r in block_labels(x, (4, 4, 90)) if r == "pin"}
@@ -520,8 +520,8 @@ def test_a_block_paints_and_follows_its_sheet_name(qtbot, core):
 
 # -- whole-net highlight (§7.2, A4) -------------------------------------------------------------------
 def _divisor_ui():
-    from academic_core.domain.engineering.circuit import Circuit, Component
-    from academic_core.domain.engineering.units import parse_quantity as q
+    from academic_core.domain.circuits.circuit import Circuit, Component
+    from academic_core.domain.circuits.units import parse_quantity as q
     c = Circuit("div")
     c.add(Component("V1", "V", q("5 V"), {"+": "in", "-": "0"}, {}, {"x": 0, "y": 0}))
     c.add(Component("R1", "R", q("1 kohm"), {"1": "in", "2": "out"}, {}, {"x": 10, "y": 0}))

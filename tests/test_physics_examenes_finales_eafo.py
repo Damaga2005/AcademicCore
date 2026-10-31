@@ -42,8 +42,8 @@ import cmath
 import math
 import pytest
 
-from academic_core.domain.engineering.physics.calculadoras import calcular
-from academic_core.domain.engineering.physics.contrato import VERIFIED
+from academic_core.domain.circuits.physics.calculadoras import calcular
+from academic_core.domain.circuits.physics.contrato import VERIFIED
 
 
 # ===========================================================================

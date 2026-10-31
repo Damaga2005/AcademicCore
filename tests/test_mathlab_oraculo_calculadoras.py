@@ -15,10 +15,10 @@ from fractions import Fraction
 
 import pytest
 
-import academic_core.domain.engineering.mathlab as pkg
-from academic_core.domain.engineering.mathlab import contract as C
-from academic_core.domain.engineering.mathlab import mvexpr as mx_mod
-from academic_core.domain.engineering.mathlab import primitivas as PR_mod
+import academic_core.domain.circuits.mathlab as pkg
+from academic_core.domain.circuits.mathlab import contract as C
+from academic_core.domain.circuits.mathlab import mvexpr as mx_mod
+from academic_core.domain.circuits.mathlab import primitivas as PR_mod
 
 for _m in pkgutil.iter_modules(pkg.__path__):
     importlib.import_module(f"{pkg.__name__}.{_m.name}")
@@ -1836,7 +1836,7 @@ def test_cuartico_el_anillo_es_de_grado_4():
     relación del polinomio y el inverso sale de una eliminación de 4×4. Se
     comprueba la identidad que sostiene todo lo demás —c·P̃′ ≡ 1 (mod P̃) con
     números exactos, sin flotantes— para x⁴+x+1 con N = 1."""
-    from academic_core.domain.engineering.mathlab import primitivas as PR
+    from academic_core.domain.circuits.mathlab import primitivas as PR
     mod = (Fraction(0), Fraction(0), Fraction(1), Fraction(1))   # t⁴+t+1
     uno = PR._EnR((Fraction(1),), mod)
     r = PR._EnR((0, 1), mod)
@@ -1988,7 +1988,7 @@ def test_nodo_raizsuma_redondo():
     en variables ni se deja sustituir; _coeficientes recupera los números del
     polinomio mostrado; y la evaluación da la parte real (None si no hay valor).
     """
-    from academic_core.domain.engineering.mathlab import mvexpr as mx
+    from academic_core.domain.circuits.mathlab import mvexpr as mx
     P = mx.Add(mx.Add(mx.Pow(mx.Sym("r"), mx.Num(Fraction(4))), mx.Sym("r")),
                mx.Num(Fraction(1)))
     Pp = mx.Add(mx.Num(Fraction(1)),
@@ -2041,7 +2041,7 @@ def test_el_anillo_reduce_por_la_relacion_de_la_raiz():
 
     Se comprueba contra la raíz real de x³+x+1 —que es −0.6823278… y no cualquier
     otra cosa— para que el test no se pueda pasar con una reducción inventada."""
-    from academic_core.domain.engineering.mathlab import primitivas as PR
+    from academic_core.domain.circuits.mathlab import primitivas as PR
     mod = (Fraction(0), Fraction(1), Fraction(1))        # r³ + r + 1
     r = PR._raiz_cubica_real(Fraction(0), Fraction(1), Fraction(1))[1]
     uno = PR._EnR((Fraction(1),), mod)
@@ -2626,7 +2626,7 @@ def test_subespacio_invariante_contra_rango(A, F, es):
 
 @pytest.mark.parametrize("semilla", range(1, 13))
 def test_ejercicios_generados_tienen_la_solucion_correcta(semilla):
-    from academic_core.domain.engineering.mathlab import ejercicios as E
+    from academic_core.domain.circuits.mathlab import ejercicios as E
 
     x, s, t = sp.symbols("x s t")
     for tema in E.TEMAS:
@@ -2668,7 +2668,7 @@ def test_ejercicios_generados_tienen_la_solucion_correcta(semilla):
 
 
 def test_corrector_acepta_la_solucion_y_rechaza_otra():
-    from academic_core.domain.engineering.mathlab import ejercicios as E
+    from academic_core.domain.circuits.mathlab import ejercicios as E
 
     for tema in ("ecuaciones", "integrales", "derivadas"):
         ex = E.genera(tema, semilla=4)
@@ -2699,7 +2699,7 @@ def test_pasos_de_pulido_cuenta_todas_las_calculadoras():
     m = re.search(r"(\d+) calculadoras comprobadas; (\d+) sin pasos", str(r.exacto))
     assert m and int(m.group(2)) == 0, r.exacto
     # lo mismo, comprobado aquí con las muestras: traza, un paso de método y su porqué
-    from academic_core.domain.engineering.mathlab import pulido as PU
+    from academic_core.domain.circuits.mathlab import pulido as PU
 
     sin_pasos = []
     for op in C.operaciones():

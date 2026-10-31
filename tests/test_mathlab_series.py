@@ -8,9 +8,9 @@ from fractions import Fraction as Fr
 
 import pytest
 
-from academic_core.domain.engineering.mathlab import mvexpr as mx
-from academic_core.domain.engineering.mathlab import series as S
-from academic_core.domain.engineering.mathlab import trig as T
+from academic_core.domain.circuits.mathlab import mvexpr as mx
+from academic_core.domain.circuits.mathlab import series as S
+from academic_core.domain.circuits.mathlab import trig as T
 from academic_core.errors import UnsupportedError
 
 PI = math.pi

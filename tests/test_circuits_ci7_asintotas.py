@@ -20,12 +20,12 @@ from decimal import Decimal
 
 import pytest
 
-from academic_core.domain.engineering.circuit import Circuit, Component
-from academic_core.domain.engineering.circuits.asintotas import (
+from academic_core.domain.circuits.circuit import Circuit, Component
+from academic_core.domain.circuits.circuits.asintotas import (
     asintotas_de_circuito,
     forma_bode_de_circuito,
 )
-from academic_core.domain.engineering.units import parse_quantity as q
+from academic_core.domain.circuits.units import parse_quantity as q
 
 
 def _c(*comps):
@@ -107,7 +107,7 @@ def test_el_servicio_devuelve_las_asintotas(tmp_path):
 
 
 def test_el_bode_acepta_las_asintotas(qtbot):
-    from academic_core.domain.engineering.lab.model import BodeData, BodePointData
+    from academic_core.domain.circuits.lab.model import BodeData, BodePointData
     from academic_core.ui.bode import BodePlot
     bode = BodeData((BodePointData(Decimal(10), Decimal(0), None, Decimal(0)),
                      BodePointData(Decimal(1000), Decimal(-20), None, Decimal("1.57"))),

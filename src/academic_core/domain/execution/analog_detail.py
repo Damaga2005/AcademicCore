@@ -229,14 +229,14 @@ def _modulus_check(values: list) -> Decimal:
 
 def _ac_detail(rec: TraceRecorder, circuit, frequency, engine: str, read: str):
     """Run the AC engine once with the observer; emit the 9 pedagogical steps. Returns (solution, result event)."""
-    from academic_core.domain.engineering.ac.phasors import magnitude, phase
+    from academic_core.domain.circuits.ac.phasors import magnitude, phase
 
     obs = _ACObserver()
     if engine == "ac":
-        from academic_core.domain.engineering.ac.solver import solve_ac
+        from academic_core.domain.circuits.ac.solver import solve_ac
         sol = solve_ac(circuit, frequency, observer=obs)
     else:
-        from academic_core.domain.engineering.ac.small_signal import solve_small_signal_ac
+        from academic_core.domain.circuits.ac.small_signal import solve_small_signal_ac
         sol = solve_small_signal_ac(circuit, frequency, observer=obs)
     if obs.system is None:
         rec.event(EventKind.WARNING, "MNA matrix unavailable", refs=(read,),
@@ -383,7 +383,7 @@ def _vector(prefix: str, labels: tuple, vec: tuple, limit: int = 16) -> tuple:
 
 
 def _sweep_detail(rec: TraceRecorder, circuit, config, read: str, budget: _Budget):
-    from academic_core.domain.engineering.mna.analysis import expand_grid, solve_dc_sweep
+    from academic_core.domain.circuits.mna.analysis import expand_grid, solve_dc_sweep
 
     try:
         count = len(expand_grid(config.grid))
@@ -489,7 +489,7 @@ def _sweep_checks(rec: TraceRecorder, sweep_points, facts: dict, res: str) -> No
 
 def explain_dc_sweep_detail(spec: str, source: str, start: str, stop: str, step: str, observe: str = "",
                             warm_start: bool = True, **limits) -> ExecutionTrace:
-    from academic_core.domain.engineering.mna.analysis import GridSpec, ObservableSpec, ParamAddress, SweepConfig
+    from academic_core.domain.circuits.mna.analysis import GridSpec, ObservableSpec, ParamAddress, SweepConfig
 
     rec = TraceRecorder(DC_SWEEP_DETAIL)
     ids = ana._circuit(rec, spec, limits)
@@ -584,7 +584,7 @@ def _dynamic_values(dynamic: tuple) -> tuple:
 
 
 def _transient_detail(rec: TraceRecorder, circuit, config, read: str, budget: _Budget):
-    from academic_core.domain.engineering.mna.transient import solve_transient
+    from academic_core.domain.circuits.mna.transient import solve_transient
 
     obs = _TransientObserver()
     result = solve_transient(circuit, config, observer=obs)
@@ -707,7 +707,7 @@ def _transient_checks(rec: TraceRecorder, result, config, facts: dict, res: str)
 def explain_transient_detail(spec: str, method: str, tstop: str, h_init: str, h_min: str, h_max: str,
                              reltol: str = "1e-3", abstol: str = "1e-6", adaptive: bool = True,
                              **limits) -> ExecutionTrace:
-    from academic_core.domain.engineering.mna.transient import TransientConfig
+    from academic_core.domain.circuits.mna.transient import TransientConfig
 
     rec = TraceRecorder(TRANSIENT_DETAIL)
     ids = ana._circuit(rec, spec, limits)
@@ -774,7 +774,7 @@ def _ac_sweep_checks(rec: TraceRecorder, sweep, frequencies, rows: list, res: st
 
 
 def _parse_frequencies(text: str) -> list:
-    from academic_core.domain.engineering.units import FREQUENCY, UnitError, parse_quantity
+    from academic_core.domain.circuits.units import FREQUENCY, UnitError, parse_quantity
 
     items = [t.strip() for t in text.split(",") if t.strip()]
     if not items or len(items) > MAX_DETAIL_POINTS:
@@ -793,7 +793,7 @@ def _parse_frequencies(text: str) -> list:
 
 def explain_ac_sweep(spec: str, source: str, output_p: str, output_n: str, frequencies: str,
                      **limits) -> ExecutionTrace:
-    from academic_core.domain.engineering.ac.response import ResponseDefinition, frequency_response, voltage_between
+    from academic_core.domain.circuits.ac.response import ResponseDefinition, frequency_response, voltage_between
 
     rec = TraceRecorder(AC_SWEEP)
     ids = ana._circuit(rec, spec, limits)
@@ -831,10 +831,10 @@ def explain_ac_sweep(spec: str, source: str, output_p: str, output_n: str, frequ
 # ---------------------------------------------------------------- transfer function (polynomial + ZPK forms)
 
 def explain_tf_analysis(numerator: str, denominator: str, omega: str) -> ExecutionTrace:
-    from academic_core.domain.engineering.control.errors import ControlError
-    from academic_core.domain.engineering.control.margins import _wrapped_phase_deg
-    from academic_core.domain.engineering.control.tf import make_tf, tf_to_zpk
-    from academic_core.domain.engineering.math import DecimalComplex
+    from academic_core.domain.circuits.control.errors import ControlError
+    from academic_core.domain.circuits.control.margins import _wrapped_phase_deg
+    from academic_core.domain.circuits.control.tf import make_tf, tf_to_zpk
+    from academic_core.domain.circuits.math import DecimalComplex
     from academic_core.domain.execution.control import _coeffs, _poly_text
 
     rec = TraceRecorder(TF_ANALYSIS)
@@ -901,8 +901,8 @@ def explain_tf_analysis(numerator: str, denominator: str, omega: str) -> Executi
 # ---------------------------------------------------------------- Virtual Lab run, re-observed
 
 def _find_run(session, run_id: str):
-    from academic_core.domain.engineering.lab.model import LaboratorySession
-    from academic_core.domain.engineering.lab.serialize import experiment_id
+    from academic_core.domain.circuits.lab.model import LaboratorySession
+    from academic_core.domain.circuits.lab.serialize import experiment_id
 
     if not isinstance(session, LaboratorySession):
         raise _invalid("INVALID_INPUT", "expected a Virtual Lab session")
@@ -927,8 +927,8 @@ def _same_result(kind: str, observed, recorded) -> bool:
 
 def explain_lab_run_detail(session, run_id: str) -> ExecutionTrace:
     """Re-observe a Virtual Lab run: same engine, same working circuit, observer attached; CHECK = recorded run."""
-    from academic_core.domain.engineering.lab.run import working_circuit
-    from academic_core.domain.engineering.mna.analysis import dc_equivalent, solve_point
+    from academic_core.domain.circuits.lab.run import working_circuit
+    from academic_core.domain.circuits.mna.analysis import dc_equivalent, solve_point
 
     run, definition = _find_run(session, run_id)
     rec = TraceRecorder(LAB_DETAIL)

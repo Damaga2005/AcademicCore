@@ -12,11 +12,11 @@ from fractions import Fraction
 
 import pytest
 
-from academic_core.domain.engineering.mathlab import mvexpr as mx
+from academic_core.domain.circuits.mathlab import mvexpr as mx
 
 
 def test_suma_interseccion_examen():
-    from academic_core.domain.engineering.mathlab import espacios as EV
+    from academic_core.domain.circuits.mathlab import espacios as EV
 
     F = EV.ecuaciones_a_generadores(["x+z", "y-t"], ["x", "y", "z", "t"])
     G = [[1, 1, 0, 0], [1, 0, 1, 0], [2, 1, 1, 0]]
@@ -26,7 +26,7 @@ def test_suma_interseccion_examen():
 
 
 def test_ecuaciones_generadores_ida_y_vuelta():
-    from academic_core.domain.engineering.mathlab import espacios as EV
+    from academic_core.domain.circuits.mathlab import espacios as EV
 
     F = EV.ecuaciones_a_generadores(["x+z", "y-t"], ["x", "y", "z", "t"])
     assert len(F) == 2
@@ -37,7 +37,7 @@ def test_ecuaciones_generadores_ida_y_vuelta():
 
 
 def test_cambio_base_examen():
-    from academic_core.domain.engineering.mathlab import espacios as EV
+    from academic_core.domain.circuits.mathlab import espacios as EV
 
     # v dado por sus coords (1,3) en B1: v canónico = B1·c1 = (7,5);
     # coords en B2 = B2⁻¹·(7,5) = (1/5, 11/5)
@@ -48,7 +48,7 @@ def test_cambio_base_examen():
 
 
 def test_proyeccion_examen():
-    from academic_core.domain.engineering.mathlab import espacios as EV
+    from academic_core.domain.circuits.mathlab import espacios as EV
 
     proy, comp, d2 = EV.proyeccion([2, 1, -1, -2], [[0, 1, 0, 2], [0, 2, 0, 1]])
     assert proy == [Fraction(0), Fraction(1), Fraction(0), Fraction(-2)]
@@ -56,7 +56,7 @@ def test_proyeccion_examen():
 
 
 def test_complemento_y_distancia_examen():
-    from academic_core.domain.engineering.mathlab import espacios as EV
+    from academic_core.domain.circuits.mathlab import espacios as EV
 
     F = EV.complemento_ortogonal([[1, 2, 1, 3]])
     assert len(F) == 3
@@ -65,7 +65,7 @@ def test_complemento_y_distancia_examen():
 
 
 def test_nucleo_imagen_examen():
-    from academic_core.domain.engineering.mathlab import espacios as EV
+    from academic_core.domain.circuits.mathlab import espacios as EV
 
     M = [[2, -1, 0], [1, -1, 0], [4, -3, 0]]
     ker, ima, rango = EV.nucleo_imagen(M)
@@ -75,7 +75,7 @@ def test_nucleo_imagen_examen():
 
 
 def test_antiimagen_examen():
-    from academic_core.domain.engineering.mathlab import espacios as EV
+    from academic_core.domain.circuits.mathlab import espacios as EV
 
     M = [[1, 1, 1], [2, 0, -1]]
     p, ker = EV.antiimagen(M, [2, 0])
@@ -88,7 +88,7 @@ def test_antiimagen_examen():
 
 
 def test_matriz_en_base_examen():
-    from academic_core.domain.engineering.mathlab import espacios as EV
+    from academic_core.domain.circuits.mathlab import espacios as EV
 
     A = [[1, -4], [4, 1]]
     B = EV.matriz_en_base(A, [[-1, 3], [3, -1]])
@@ -96,7 +96,7 @@ def test_matriz_en_base_examen():
 
 
 def test_invariante_examen():
-    from academic_core.domain.engineering.mathlab import espacios as EV
+    from academic_core.domain.circuits.mathlab import espacios as EV
 
     def mat(a):
         return [[1, a, -1], [2, -1, -1], [1, 3, 2]]
@@ -106,7 +106,7 @@ def test_invariante_examen():
 
 
 def test_independencia_parametro():
-    from academic_core.domain.engineering.mathlab import espacios as EV
+    from academic_core.domain.circuits.mathlab import espacios as EV
 
     casos = EV.discusion_parametro([["a", "1"], ["1", "1"]], "a")
     assert ("a ≠ 1", 2) in casos and ("a = 1", 1) in casos
@@ -115,35 +115,35 @@ def test_independencia_parametro():
 
 
 def test_independencia_numerica_examen():
-    from academic_core.domain.engineering.mathlab import espacios as EV
+    from academic_core.domain.circuits.mathlab import espacios as EV
 
     assert not EV.independientes([[2, 1, -3], [1, 0, -4], [1, 1, 1]])
     assert EV.independientes([[2, 1, -3], [1, 0, -4], [0, 1, 1]])
 
 
 def test_subespacio_matrices_examen():
-    from academic_core.domain.engineering.mathlab import espacios as EV
+    from academic_core.domain.circuits.mathlab import espacios as EV
 
     base = [[1, -1, 1, 1], [1, 1, -1, 1]]
     assert EV.coordenadas([6, 0, 0, 6], base) == [Fraction(3), Fraction(3)]
 
 
 def test_subespacio_polinomios_examen():
-    from academic_core.domain.engineering.mathlab import espacios as EV
+    from academic_core.domain.circuits.mathlab import espacios as EV
 
     base, dim = EV.base_de([[0, -1, 0], [0, -2, 1], [0, 3, 3]])
     assert dim == 2 and len(base) == 2
 
 
 def test_valores_singulares():
-    from academic_core.domain.engineering.mathlab import espacios as EV
+    from academic_core.domain.circuits.mathlab import espacios as EV
 
     vals = EV.valores_singulares([[3, 0], [0, 4]])
     assert sorted(float(mx.valor_real(v, {})) for v in vals) == [3.0, 4.0]
 
 
 def test_rechazos_honestos():
-    from academic_core.domain.engineering.mathlab import espacios as EV
+    from academic_core.domain.circuits.mathlab import espacios as EV
 
     with pytest.raises(Exception, match="no pertenece|fuera del subespacio"):
         EV.coordenadas([1, 0], [[1, 1]])
@@ -153,8 +153,8 @@ def test_rechazos_honestos():
 
 def test_examenes_reales():
     """Casos de los exámenes de la carpeta de Álgebra Lineal."""
-    from academic_core.domain.engineering.mathlab import espacios as EV
-    from academic_core.domain.engineering.mathlab.trace import Trace
+    from academic_core.domain.circuits.mathlab import espacios as EV
+    from academic_core.domain.circuits.mathlab.trace import Trace
 
     # Parcial 2018 - Problema 1: F por ecuaciones, G por generadores
     F = EV.ecuaciones_a_generadores(["x - 2*y + z", "2*x - y - t"],
@@ -254,7 +254,7 @@ def test_examenes_reales():
 
 
 def test_calculadora_espacios():
-    import academic_core.domain.engineering.mathlab as ML
+    import academic_core.domain.circuits.mathlab as ML
 
     casos = [
         {"calculo": "suma_interseccion",

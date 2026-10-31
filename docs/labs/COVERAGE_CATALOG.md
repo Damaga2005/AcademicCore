@@ -447,7 +447,7 @@ prueba** con su ausencia.
 ## M-08 Probabilidad y estadística
 **Estado: CERTIFICADO.**
 
-Implementado analíticamente en `src/academic_core/domain/engineering/mathlab/` (`prob_basica.py`, `probabilidad.py`, `va_continua.py`, `procesos.py`, `estadistica.py`) con trazabilidad paso a paso (`Trace`) y verificación cruzada de doble camino (`Seal(VERIFIED)`):
+Implementado analíticamente en `src/academic_core/domain/circuits/mathlab/` (`prob_basica.py`, `probabilidad.py`, `va_continua.py`, `procesos.py`, `estadistica.py`) con trazabilidad paso a paso (`Trace`) y verificación cruzada de doble camino (`Seal(VERIFIED)`):
 - combinatoria formal (permutaciones, variaciones, combinaciones, desarranjaments);
 - probabilidad clásica de Laplace, probabilidad total y Regla de Bayes;
 - independencia estocástica y principio de inclusión-exclusión con diagramas de Venn;

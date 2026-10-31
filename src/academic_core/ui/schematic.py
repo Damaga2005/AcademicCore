@@ -1461,7 +1461,7 @@ class TransformPage(QWidget):
         super().__init__(parent)
         import os
 
-        from academic_core.domain.engineering.circuits import dibujo as D
+        from academic_core.domain.circuits.circuits import dibujo as D
         self._dibujo = D
         self.pasos: tuple = ()
         self.index = 0
@@ -1679,7 +1679,7 @@ class TransformPage(QWidget):
         if circuito is None:
             return None
         try:
-            from academic_core.domain.engineering.circuits.diagrama_bloques import (
+            from academic_core.domain.circuits.circuits.diagrama_bloques import (
                 construye_bloques,
             )
             return construye_bloques(circuito, {})

@@ -8,8 +8,8 @@ from fractions import Fraction
 
 import pytest
 
-from academic_core.domain.engineering.mathlab import multiple as M
-from academic_core.domain.engineering.mathlab import mvexpr as mx
+from academic_core.domain.circuits.mathlab import multiple as M
+from academic_core.domain.circuits.mathlab import mvexpr as mx
 
 
 def _val(r):
@@ -75,7 +75,7 @@ def test_rechazos():
 
 
 def test_calculadora_multiple():
-    import academic_core.domain.engineering.mathlab as ML
+    import academic_core.domain.circuits.mathlab as ML
 
     r = ML.calcular(ML.Peticion("multiple", {"calculo": "coordenadas", "sistema": "polares",
                                              "expr": "1", "limites": [["r", 0, 1],
@@ -93,7 +93,7 @@ def test_calculadora_multiple():
 def test_otro_orden_automatico_y_pasos():
     r = M.iterada("u*exp(u*v)", [["u", 0, 1], ["v", 0, 1]])   # en du no hay primitiva
     assert r.exacto is not None and abs(_val(r) - (math.e - 2)) < 1e-12
-    from academic_core.domain.engineering.mathlab.trace import Trace
+    from academic_core.domain.circuits.mathlab.trace import Trace
 
     t = Trace()
     M.en_coordenadas("z^2", "esfericas", [["rho", 0, 1], ["phi", 0, "pi/2"],

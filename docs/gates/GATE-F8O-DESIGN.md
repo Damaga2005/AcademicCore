@@ -89,7 +89,7 @@ Auditable facts (read from code/tests, not assumed from prose):
    - F7-B7: `gum.py` (1263 lines) certified PASS post-audit (evaluator bypass closed), 79/79 tests,
      full `test_f7b7_gum.py + test_architecture.py` green at audit time (exit 0). Single unit authority
      (`parse_unit`), PSD validation, numeric sensitivity unrounded, `explicit_k` validated (`GATE-F7B7.md`).
-4. **Float audit** (`grep` over `domain/engineering`): `mna/` + `ac/small_signal.py` + `lab/` are
+4. **Float audit** (`grep` over `domain/circuits`): `mna/` + `ac/small_signal.py` + `lab/` are
    `float(`-free (certified); `simulation.py` is the float world (excluded by precedent);
    `gum.py` retains **bounded float kernels**: `math.sqrt(float(·))` (Type A/B, `u_c`),
    `float("inf")` dof, `round(k,6)`, Jacobi/beta/Student-t float internals, W-S float accumulation
@@ -268,7 +268,7 @@ metrology/            NEW (F8-O, thin integration layer)
 
 Dependency direction strictly downward: `metrology → {lab, mna.analysis, mna.sensitivity, gum,
 units, equations, math}`; `lab/`, engines never import `metrology`. Lives in
-`domain/engineering/` (satisfies `test_architecture.py`: no UI/application/infrastructure imports,
+`domain/circuits/` (satisfies `test_architecture.py`: no UI/application/infrastructure imports,
 stdlib-only). No engine→lab, solver→orchestration, domain→UI/filesystem/network edges.
 
 ## API Contract
@@ -411,7 +411,7 @@ Ninguna bloqueante. Registradas como decisiones cerradas en este diseño (no `OP
 - Q2 ¿Decimal puro o float heredado? → **Cerrada**: envolver con frontera justificada (D-R2); la
   reescritura Decimal del núcleo t/Jacobi queda como trabajo futuro explícito, no como deuda oculta.
 - Q3 ¿MC propio? → **Cerrada**: componer F8-M nativo con semilla obligatoria.
-- Q4 ¿Dónde vive? → **Cerrada**: `domain/engineering/metrology/`, solo depende hacia abajo.
+- Q4 ¿Dónde vive? → **Cerrada**: `domain/circuits/metrology/`, solo depende hacia abajo.
 
 ## Deviations
 

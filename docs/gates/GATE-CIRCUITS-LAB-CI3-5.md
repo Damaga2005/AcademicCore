@@ -2,8 +2,8 @@
 
 Fecha: 2026-10-17 · Spec: `docs/labs/CIRCUITS_LAB.md` §6.4 (grafo de valores
 simbólicos) y §6.6.5 (regla `TR-S-1` del dominio s), con §4.11/§4.12 (el motor
-simbólico) · Código: `src/academic_core/domain/engineering/circuits/grafo_simbolico.py`
-(nuevo) y `src/academic_core/domain/engineering/circuits/dibujo.py` (modo
+simbólico) · Código: `src/academic_core/domain/circuits/circuits/grafo_simbolico.py`
+(nuevo) y `src/academic_core/domain/circuits/circuits/dibujo.py` (modo
 `laplace_simbolico`) · UI: `src/academic_core/ui/schematic.py` (`etiqueta_valor`)
 y `src/academic_core/ui/engineering.py` (`_ask_transform_params`).
 

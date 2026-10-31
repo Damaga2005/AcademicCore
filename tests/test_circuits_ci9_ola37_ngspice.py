@@ -28,10 +28,10 @@ from decimal import Decimal
 
 import pytest
 
-from academic_core.domain.engineering.circuits import osciladores_rf as O
-from academic_core.domain.engineering.circuits import osciladores_rf_real as R
-from academic_core.domain.engineering.circuits.contrato import con_precision
-from academic_core.domain.engineering.circuits.osciladores import (
+from academic_core.domain.circuits.circuits import osciladores_rf as O
+from academic_core.domain.circuits.circuits import osciladores_rf_real as R
+from academic_core.domain.circuits.circuits.contrato import con_precision
+from academic_core.domain.circuits.circuits.osciladores import (
     disena_colpitts,
     disena_cristal,
     disena_hartley,

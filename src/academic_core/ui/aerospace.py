@@ -19,7 +19,7 @@ from PySide6.QtWidgets import (
     QPushButton, QVBoxLayout, QWidget,
 )
 
-from academic_core.domain.engineering.orbital import (
+from academic_core.domain.circuits.orbital import (
     EARTH,
     altitude_from_radius_m,
     circular_period_s,
@@ -258,7 +258,7 @@ class OrbitPanel(QWidget):
     @staticmethod
     def solve(h_km: Decimal) -> dict:
         """Circular-orbit state for an altitude in km (raises on invalid input)."""
-        from academic_core.domain.engineering.orbital.orbits import km_to_m
+        from academic_core.domain.circuits.orbital.orbits import km_to_m
         r = radius_from_altitude_m(km_to_m(h_km), EARTH.radius_m)
         return {"r_m": r, "h_m": altitude_from_radius_m(r, EARTH.radius_m),
                 "v_m_s": circular_velocity_m_s(r, EARTH.mu_m3_s2),
@@ -268,7 +268,7 @@ class OrbitPanel(QWidget):
     @staticmethod
     def solve_ellipse(hp_km: Decimal, ha_km: Decimal) -> dict:
         """Elliptical-orbit state from perigee and apogee altitudes in km (vis-viva, two-body)."""
-        from academic_core.domain.engineering.orbital.orbits import km_to_m
+        from academic_core.domain.circuits.orbital.orbits import km_to_m
         rp = radius_from_altitude_m(km_to_m(hp_km), EARTH.radius_m)
         ra = radius_from_altitude_m(km_to_m(ha_km), EARTH.radius_m)
         a, e = ellipse_from_apsides_m(rp, ra)  # rejects apogee < perigee

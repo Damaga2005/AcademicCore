@@ -15,7 +15,7 @@ from pathlib import Path
 
 import pytest
 
-from academic_core.domain.engineering.digital import (
+from academic_core.domain.circuits.digital import (
     MAX_TIME,
     DigitalCircuit,
     DigitalEvent,
@@ -31,7 +31,7 @@ from academic_core.errors import AcademicCoreError, ValidationError, to_ui_error
 D = Decimal
 L, H = LogicState.LOW, LogicState.HIGH
 DIGITAL_DIR = (Path(__file__).resolve().parents[1] / "src" / "academic_core"
-               / "domain" / "engineering" / "digital")
+               / "domain" / "circuits" / "digital")
 
 
 def ev(t, seq, sid="e", net="a", state=H):

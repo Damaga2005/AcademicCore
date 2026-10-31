@@ -11,8 +11,8 @@ import numpy as np
 import pytest
 from scipy import integrate, optimize, special
 
-from academic_core.domain.engineering.circuits import potencia_ac as pa
-from academic_core.domain.engineering.circuits.contrato import VERIFICADO, EntradaInvalida
+from academic_core.domain.circuits.circuits import potencia_ac as pa
+from academic_core.domain.circuits.circuits.contrato import VERIFICADO, EntradaInvalida
 
 F = float
 

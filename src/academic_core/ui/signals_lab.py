@@ -44,7 +44,7 @@ from PySide6.QtWidgets import (
 
 from academic_core.ui.theme import live as _C
 from academic_core.application.signals_service import SignalsService
-from academic_core.domain.engineering.signals.audio_lab import (
+from academic_core.domain.circuits.signals.audio_lab import (
     AcousticAliasingEngine,
     AudioDitherQuantizer,
     AudioFilterEngine,
@@ -56,27 +56,27 @@ from academic_core.domain.engineering.signals.audio_lab import (
     load_wav_file,
     save_wav_file,
 )
-from academic_core.domain.engineering.signals.dtmf import (
+from academic_core.domain.circuits.signals.dtmf import (
     DTMF_KEYPAD,
     detect_dtmf_key,
     generate_dtmf_tone,
 )
-from academic_core.domain.engineering.signals.biquad_sos import (
+from academic_core.domain.circuits.signals.biquad_sos import (
     BiquadCascade,
     CodeGenerator,
     FixedPointQuantizer,
 )
-from academic_core.domain.engineering.signals.conv import f_to_F
-from academic_core.domain.engineering.signals.model import Axis, Signal, SignalKind
-from academic_core.domain.engineering.signals.modulation import FDMChannel, check_fdm_spectral_overlap
-from academic_core.domain.engineering.signals.errors import SignalsError
-from academic_core.domain.engineering.signals.sampling import evaluate_sampling_nyquist
-from academic_core.domain.engineering.signals.spectrum import compute_spectrum
-from academic_core.domain.engineering.signals.stft import compute_spectrogram
-from academic_core.domain.engineering.signals.template import FilterTemplate, FilterType
-from academic_core.domain.engineering.signals.transfer_function import TransferFunctionZ
-from academic_core.domain.engineering.signals.windows import WindowKind, get_window_samples
-from academic_core.domain.engineering.signals.trs_digital import (
+from academic_core.domain.circuits.signals.conv import f_to_F
+from academic_core.domain.circuits.signals.model import Axis, Signal, SignalKind
+from academic_core.domain.circuits.signals.modulation import FDMChannel, check_fdm_spectral_overlap
+from academic_core.domain.circuits.signals.errors import SignalsError
+from academic_core.domain.circuits.signals.sampling import evaluate_sampling_nyquist
+from academic_core.domain.circuits.signals.spectrum import compute_spectrum
+from academic_core.domain.circuits.signals.stft import compute_spectrogram
+from academic_core.domain.circuits.signals.template import FilterTemplate, FilterType
+from academic_core.domain.circuits.signals.transfer_function import TransferFunctionZ
+from academic_core.domain.circuits.signals.windows import WindowKind, get_window_samples
+from academic_core.domain.circuits.signals.trs_digital import (
     LineCodeType,
     ModulationKind,
     compute_ber,
@@ -86,7 +86,7 @@ from academic_core.domain.engineering.signals.trs_digital import (
     get_constellation_ideal_points,
     shannon_spectral_efficiency,
 )
-from academic_core.domain.engineering.signals.trs_advanced import (
+from academic_core.domain.circuits.signals.trs_advanced import (
     ChannelImpairments,
     MappingScheme,
     apply_channel_impairments,
@@ -97,13 +97,13 @@ from academic_core.domain.engineering.signals.trs_advanced import (
     get_standard_eye_mask,
     simulate_monte_carlo_ber,
 )
-from academic_core.domain.engineering.signals.trs_noise_link import (
+from academic_core.domain.circuits.signals.trs_noise_link import (
     LinkBudgetParameters,
     StageNoise,
     compute_friis_cascade,
     compute_link_budget,
 )
-from academic_core.domain.engineering.signals.rf_lines import (
+from academic_core.domain.circuits.signals.rf_lines import (
     SParameterSweep,
     SingleStubReport,
     StubSolution,
@@ -113,7 +113,7 @@ from academic_core.domain.engineering.signals.rf_lines import (
     simulate_stub_matched_network,
     solve_single_stub_matching,
 )
-from academic_core.domain.engineering.signals.fourier_synth import (
+from academic_core.domain.circuits.signals.fourier_synth import (
     FourierSeriesSynthesizer,
     GaborUncertaintyEngine,
     SmoothingWindow,
@@ -283,7 +283,7 @@ class SignalsLabPanel(QWidget):
             "<ul>",
         ]
 
-        from academic_core.domain.engineering.signals.conv import apparent_frequency
+        from academic_core.domain.circuits.signals.conv import apparent_frequency
         for f_orig in freqs:
             f_app = apparent_frequency(f_orig, fs)
             F_norm = f_to_F(f_app, fs)

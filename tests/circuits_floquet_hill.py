@@ -57,7 +57,7 @@ def h_hill(fl, s: complex) -> complex:
 
 
 def h_dominio(fl, s: complex) -> complex:
-    from academic_core.domain.engineering.math.decimal_complex import DecimalComplex as DC
+    from academic_core.domain.circuits.math.decimal_complex import DecimalComplex as DC
     z = fl.nb.h(DC(Decimal(repr(s.real)), Decimal(repr(s.imag))), fl.w)
     return complex(float(z.re), float(z.im))
 

@@ -8,7 +8,7 @@ exercises from UPC notes (Apuntes Física 22/23 - V. Gomis).
 import math
 import pytest
 
-from academic_core.domain.engineering.physics import (
+from academic_core.domain.circuits.physics import (
     PeticionFisica,
     ResultadoFisica,
     calcular,

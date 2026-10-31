@@ -2,9 +2,9 @@
 
 Fecha: 2026-10-17 · Spec: `docs/labs/CIRCUITS_LAB.md` §4.11 (cálculo simbólico y
 formato de expresiones) y §4.12 (segundo camino independiente) · Código:
-`domain/engineering/circuits/mna_simbolico.py` (dos incógnitas de rama para `T` y su
+`domain/circuits/circuits/mna_simbolico.py` (dos incógnitas de rama para `T` y su
 estampado, copiado de `mna/problem.py` §F8-G; `_en_alcance` lo admite) y
-`domain/engineering/circuits/simbolico.py` (`_resistivo` conserva el transformador y
+`domain/circuits/circuits/simbolico.py` (`_resistivo` conserva el transformador y
 `_valores_reales` incluye su razón) · Pruebas:
 `tests/test_circuits_mna_transformador.py` (7 nuevas). La UI no cambia: solo viaja el
 texto.

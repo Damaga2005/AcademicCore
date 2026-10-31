@@ -26,16 +26,16 @@ from decimal import Decimal as D
 import mpmath as mp
 import pytest
 
-from academic_core.domain.engineering.ac.solver import solve_ac
-from academic_core.domain.engineering.circuit import Circuit, Component
-from academic_core.domain.engineering.circuits.calc_integrador import (
+from academic_core.domain.circuits.ac.solver import solve_ac
+from academic_core.domain.circuits.circuit import Circuit, Component
+from academic_core.domain.circuits.circuits.calc_integrador import (
     calc_derivador, calc_integrador,
 )
-from academic_core.domain.engineering.circuits.contrato import EntradaInvalida
-from academic_core.domain.engineering.mna.transient import (
+from academic_core.domain.circuits.circuits.contrato import EntradaInvalida
+from academic_core.domain.circuits.mna.transient import (
     TransientConfig, TransientStatus, solve_transient,
 )
-from academic_core.domain.engineering.units import parse_quantity as q
+from academic_core.domain.circuits.units import parse_quantity as q
 
 mp.mp.dps = 40
 

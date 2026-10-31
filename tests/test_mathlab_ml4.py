@@ -7,8 +7,8 @@ from fractions import Fraction
 
 import pytest
 
-from academic_core.domain.engineering.mathlab import mvexpr as mx
-from academic_core.domain.engineering.mathlab import numericos as N
+from academic_core.domain.circuits.mathlab import mvexpr as mx
+from academic_core.domain.circuits.mathlab import numericos as N
 
 
 def test_radio_e_intervalo():
@@ -76,7 +76,7 @@ def test_edo_ordenes_y_estabilidad():
 
 
 def test_calculadora_numericos():
-    import academic_core.domain.engineering.mathlab as ML
+    import academic_core.domain.circuits.mathlab as ML
 
     r = ML.calcular(ML.Peticion("numericos", {"calculo": "radio", "coef": "1/n"}))
     assert r.sello.verdict == "verificado" and "[-1, 1)" in r.exacto

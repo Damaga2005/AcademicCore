@@ -31,11 +31,11 @@ import pytest
 
 mp = pytest.importorskip("mpmath")
 
-from academic_core.domain.engineering.circuits import cotas_espectro_gp as CG  # noqa: E402
-from academic_core.domain.engineering.circuits import osciladores_rf_gp as G  # noqa: E402
-from academic_core.domain.engineering.circuits.contrato import con_precision  # noqa: E402
-from academic_core.domain.engineering.circuits.osciladores import disena_colpitts  # noqa: E402
-from academic_core.domain.engineering.math.decimal_complex import DecimalComplex as DC  # noqa: E402
+from academic_core.domain.circuits.circuits import cotas_espectro_gp as CG  # noqa: E402
+from academic_core.domain.circuits.circuits import osciladores_rf_gp as G  # noqa: E402
+from academic_core.domain.circuits.circuits.contrato import con_precision  # noqa: E402
+from academic_core.domain.circuits.circuits.osciladores import disena_colpitts  # noqa: E402
+from academic_core.domain.circuits.math.decimal_complex import DecimalComplex as DC  # noqa: E402
 
 sys.path.insert(0, str(Path(__file__).parent))
 

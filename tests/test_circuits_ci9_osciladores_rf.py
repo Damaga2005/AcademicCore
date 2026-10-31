@@ -22,17 +22,17 @@ from decimal import Decimal
 
 import pytest
 
-from academic_core.domain.engineering.circuits.contrato import (
+from academic_core.domain.circuits.circuits.contrato import (
     EntradaInvalida,
     con_precision,
 )
-from academic_core.domain.engineering.circuits.osciladores import (
+from academic_core.domain.circuits.circuits.osciladores import (
     disena_colpitts,
     disena_cristal,
     disena_hartley,
     disena_wien,
 )
-from academic_core.domain.engineering.circuits.osciladores_rf import verifica_rf
+from academic_core.domain.circuits.circuits.osciladores_rf import verifica_rf
 
 sympy = pytest.importorskip("sympy")
 

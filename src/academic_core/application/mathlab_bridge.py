@@ -14,7 +14,7 @@ from decimal import Decimal
 from typing import Any
 
 from academic_core.application.correction import AttemptEvidence, ItemEvidence
-from academic_core.domain.engineering.mathlab import ejercicios as EJ
+from academic_core.domain.circuits.mathlab import ejercicios as EJ
 from academic_core.domain.question_bank import Question, make_question_id
 
 

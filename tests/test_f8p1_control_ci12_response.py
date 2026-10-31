@@ -23,16 +23,16 @@ from pathlib import Path
 
 import pytest
 
-from academic_core.domain.engineering.control import response as RESP
-from academic_core.domain.engineering.control import tf as TF
-from academic_core.domain.engineering.control.errors import ControlError, ControlStatus
+from academic_core.domain.circuits.control import response as RESP
+from academic_core.domain.circuits.control import tf as TF
+from academic_core.domain.circuits.control.errors import ControlError, ControlStatus
 
 D = Decimal
 # Independent high-precision reference (stdlib C ln path), distinct from the
 # engine's ln(10)*log10(x) route.
 REF = Context(prec=60)
 RESPONSE_PY = (Path(__file__).resolve().parents[1] / "src" / "academic_core"
-               / "domain" / "engineering" / "control" / "response.py")
+               / "domain" / "circuits" / "control" / "response.py")
 
 
 def TF_of(num, den):

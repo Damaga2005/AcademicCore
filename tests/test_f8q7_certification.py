@@ -23,7 +23,7 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 import pytest
 
 from academic_core.application.digital_service import AnalyzerRequest, DigitalAnalysisService, capture_view
-from academic_core.domain.engineering.digital import (
+from academic_core.domain.circuits.digital import (
     MAX_NETS,
     CaptureConfig,
     CaptureStatus,
@@ -43,11 +43,11 @@ from academic_core.domain.engineering.digital import (
     verify_capture,
     verify_replay,
 )
-from academic_core.domain.engineering.digital import components as comp_mod
+from academic_core.domain.circuits.digital import components as comp_mod
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 SRC = ROOT / "src" / "academic_core"
-DIGITAL = SRC / "domain" / "engineering" / "digital"
+DIGITAL = SRC / "domain" / "circuits" / "digital"
 F8Q_MODULES = sorted(DIGITAL.glob("*.py")) + [SRC / "application" / "digital_service.py",
                                               SRC / "ui" / "logic_analyzer.py", SRC / "ui" / "waveform.py"]
 D = Decimal

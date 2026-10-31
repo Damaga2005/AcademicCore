@@ -17,16 +17,16 @@ from pathlib import Path
 
 import pytest
 
-from academic_core.domain.engineering.control.errors import ControlError
-from academic_core.domain.engineering.math import DecimalComplex, make_context
-from academic_core.domain.engineering.satcom import antennas as A
-from academic_core.domain.engineering.satcom import constants as K
-from academic_core.domain.engineering.satcom import link as L
-from academic_core.domain.engineering.satcom import losses as LO
-from academic_core.domain.engineering.satcom import metrics as M
-from academic_core.domain.engineering.satcom import noise as N
-from academic_core.domain.engineering.satcom import report as RP
-from academic_core.domain.engineering.satcom import synthesis as S
+from academic_core.domain.circuits.control.errors import ControlError
+from academic_core.domain.circuits.math import DecimalComplex, make_context
+from academic_core.domain.circuits.satcom import antennas as A
+from academic_core.domain.circuits.satcom import constants as K
+from academic_core.domain.circuits.satcom import link as L
+from academic_core.domain.circuits.satcom import losses as LO
+from academic_core.domain.circuits.satcom import metrics as M
+from academic_core.domain.circuits.satcom import noise as N
+from academic_core.domain.circuits.satcom import report as RP
+from academic_core.domain.circuits.satcom import synthesis as S
 
 D = Decimal
 CTX = make_context()
@@ -80,7 +80,7 @@ def test_p5004_fspl_formula():
 
 def test_p5005_fspl_identity_linear_db():
     """P5-005: FSPL_dB = 10log10(FSPL_linear) identity (P5-I002)."""
-    from academic_core.domain.engineering.comms.metrics import to_db10
+    from academic_core.domain.circuits.comms.metrics import to_db10
     leg = ref_leg()
     assert (L.fspl_db(leg).value - to_db10(L.fspl_linear(leg))).copy_abs() <= D("1e-40")
 
@@ -104,7 +104,7 @@ def test_p5007_eirp():
     leg = ref_leg()
     assert L.eirp_dbw(leg).value == 59
     assert L.eirp_dbw(leg).label == "dBW"
-    from academic_core.domain.engineering.comms.metrics import to_db10
+    from academic_core.domain.circuits.comms.metrics import to_db10
     double = CTX.subtract(L.eirp_dbw(ref_leg(ptx_w=D(200))).value, D(59))
     assert (double - to_db10(D(2))).copy_abs() <= D("1e-40")
     assert L.eirp_dbw(ref_leg(ltx_db=D(4))).value == 56
@@ -133,7 +133,7 @@ def test_p5009_budget_object_audit():
 
 def test_p5010_ktb_n0():
     """P5-010: kTB/N0 pins −143.975/−203.975 (P5-I005)."""
-    from academic_core.domain.engineering.comms.metrics import to_db10
+    from academic_core.domain.circuits.comms.metrics import to_db10
     assert (to_db10(N.noise_power_w(D(290), D(1000000))) + D("143.975")).copy_abs() <= D("1e-3")
     assert (to_db10(N.noise_psd_w_hz(D(290))) + D("203.975")).copy_abs() <= D("1e-3")
     assert N.noise_power_w(D(290), D(1000000)) == N.noise_power_w(D(290), D(1000000))
@@ -188,7 +188,7 @@ def test_p5015_ebn0_bridge():
     leg = ref_leg()
     assert (L.ebno_db(leg).value - D("29.483")).copy_abs() <= D("1e-3")
     assert L.ebno_db(leg).label == "dB"
-    from academic_core.domain.engineering.comms.metrics import eb_n0_from_es_n0
+    from academic_core.domain.circuits.comms.metrics import eb_n0_from_es_n0
     assert eb_n0_from_es_n0(D(2), 1) == 2
 
 
@@ -246,7 +246,7 @@ def test_p5020_transponder_linear():
     """P5-020: transparent linear block; regenerative/saturation absent."""
     t = S.Transponder(gain_db=D(100), bandwidth_hz=D(36000000))
     assert t.gain_db == 100
-    import academic_core.domain.engineering.satcom as sat_pkg
+    import academic_core.domain.circuits.satcom as sat_pkg
     names = " ".join(n.lower() for n in dir(sat_pkg))
     for banned in ("regenerat", "saturat", "am_am", "coding", "ofdm", "mimo",
                    "fading", "rain_model", "orbit", "doppler", "availab"):
@@ -262,7 +262,7 @@ def test_p5021_p4_bridge_kinds():
     assert S.ber_kind_for_scheme("mqam16") == "APPROXIMATION"
     with pytest.raises(ControlError):
         S.ber_kind_for_scheme("ldpc-coded")
-    from academic_core.domain.engineering.comms.metrics import ber_bpsk, ser_mqam_approx
+    from academic_core.domain.circuits.comms.metrics import ber_bpsk, ser_mqam_approx
     assert ber_bpsk(D(1)).kind == "EXACT"
     assert ser_mqam_approx(16, D(10)).kind == "APPROXIMATION"
 
@@ -270,7 +270,7 @@ def test_p5021_p4_bridge_kinds():
 def test_p5022_shannon_feasibility():
     """P5-022: Shannon feasibility + max-Rb via REUSEd P4 (P5-I012)."""
     cap = S.max_rb_shannon_bps(D(1000000), D(10))
-    from academic_core.domain.engineering.comms.metrics import shannon_capacity, from_db10
+    from academic_core.domain.circuits.comms.metrics import shannon_capacity, from_db10
     assert cap == shannon_capacity(D(1000000), from_db10(D(10))).value
     assert cap > D(1000000)
     assert M.required_cn_db(D(1)) == 0
@@ -297,7 +297,7 @@ def test_p5024_max_rb_modem():
 def test_p5025_ber_to_ebno_bisection():
     """P5-025: BER→Eb/N0 on EXACT curves; monotonicity + bounds (P5-I014)."""
     req = S.required_ebno_from_ber("bpsk", D("1E-5"))
-    from academic_core.domain.engineering.comms.metrics import ber_bpsk
+    from academic_core.domain.circuits.comms.metrics import ber_bpsk
     assert (ber_bpsk(req).value - D("1E-5")).copy_abs() / D("1E-5") <= D("1e-9")
     assert D(5) < req < D(15)
     with pytest.raises(ControlError):
@@ -336,7 +336,7 @@ def test_p5027_margin_definition():
 def test_p5028_bent_pipe_reciprocal():
     """P5-028: 1/tot = Σ1/i identity; symmetry (P5-I015)."""
     tot = S.bent_pipe_cn0_dbhz(D(100), D(100))
-    from academic_core.domain.engineering.comms.metrics import from_db10, to_db10
+    from academic_core.domain.circuits.comms.metrics import from_db10, to_db10
     expect = to_db10(from_db10(D(100)) / D(2))
     assert (tot - expect).copy_abs() <= D("1e-40")
     assert S.bent_pipe_cn0_dbhz(D(90), D(100)) == S.bent_pipe_cn0_dbhz(D(100), D(90))
@@ -393,14 +393,14 @@ def test_p5031_db_algebra_matrix():
 
 def test_p5032_units_dimensions():
     """P5-032: Hz/W/m/s Quantity gates; K label; bit/s ≡ Hz label."""
-    from academic_core.domain.engineering.units import FREQUENCY, LENGTH, POWER, TIME
+    from academic_core.domain.circuits.units import FREQUENCY, LENGTH, POWER, TIME
     assert FREQUENCY is not None and LENGTH is not None
     assert POWER is not None and TIME is not None
     with pytest.raises(ControlError):
         ref_leg(freq_hz=D("NaN"))
     t = N.noise_psd_w_hz(D(290))
     assert t > 0
-    from academic_core.domain.engineering.comms.bits import bit_rate
+    from academic_core.domain.circuits.comms.bits import bit_rate
     assert bit_rate(D(1000), 2) == D(2000)
 
 
@@ -477,7 +477,7 @@ def test_p5036_replay_equivalence():
 
 def test_p5037_security_ast_grep():
     """P5-037: 0 banned calls/imports, 0 float literals in satcom/."""
-    eng = Path(__file__).resolve().parents[1] / "src" / "academic_core" / "domain" / "engineering"
+    eng = Path(__file__).resolve().parents[1] / "src" / "academic_core" / "domain" / "circuits"
     files = list((eng / "satcom").glob("*.py"))
     assert files
     banned_calls = {"eval", "exec", "compile", "getattr", "setattr", "open",
@@ -513,7 +513,7 @@ def test_p5037_security_ast_grep():
 
 def test_p5038_no_second_engine():
     """P5-038: no second Q/BER/Shannon/log/digest/serializer/replay/errors."""
-    eng = Path(__file__).resolve().parents[1] / "src" / "academic_core" / "domain" / "engineering"
+    eng = Path(__file__).resolve().parents[1] / "src" / "academic_core" / "domain" / "circuits"
     hits = []
     for f in (eng / "satcom").glob("*.py"):
         if f.name == "report.py":
@@ -526,7 +526,7 @@ def test_p5038_no_second_engine():
             if marker in text:
                 hits.append(f"{f.name}: {marker}")
     assert not hits, hits
-    import academic_core.domain.engineering.satcom.report as rp_mod
+    import academic_core.domain.circuits.satcom.report as rp_mod
     import inspect as _inspect
     src = _inspect.getsource(rp_mod)
     assert "canonical_json" in src and "chain_digest" in src
@@ -534,7 +534,7 @@ def test_p5038_no_second_engine():
 
 def test_p5039_layer_direction():
     """P5-039: satcom DAG — allowed downward deps only; never cycles."""
-    eng = Path(__file__).resolve().parents[1] / "src" / "academic_core" / "domain" / "engineering"
+    eng = Path(__file__).resolve().parents[1] / "src" / "academic_core" / "domain" / "circuits"
     comms_files = list((eng / "satcom").glob("*.py"))
     assert comms_files
     violations = []
@@ -548,8 +548,8 @@ def test_p5039_layer_direction():
                 mods = [node.module or ""]
             for mod in mods:
                 segs = mod.split(".")
-                if "engineering" in segs:
-                    tail = segs[segs.index("engineering") + 1:]
+                if "circuits" in segs:
+                    tail = segs[segs.index("circuits") + 1:]
                     if tail[:1] == ["lab"]:
                         violations.append(f"{f.name}: satcom -> lab")
                     if tail[:1] == ["mna"]:
@@ -565,7 +565,7 @@ def test_p5039_layer_direction():
                     if tail[:1] == ["satcom"]:
                         continue
                 if mod in ("simulation",) or mod.split(".")[0] == "simulation":
-                    if "domain.engineering" not in mod:
+                    if "domain.circuits" not in mod:
                         violations.append(f"{f.name}: satcom -> simulation")
     for sub in ("control", "math", "dsp", "rf", "comms"):
         for f in (eng / sub).glob("*.py"):
@@ -577,7 +577,7 @@ def test_p5039_layer_direction():
                 elif isinstance(node, ast.ImportFrom):
                     mods = [node.module or ""]
                 for mod in mods:
-                    if "engineering.satcom" in mod:
+                    if "circuits.satcom" in mod:
                         violations.append(f"{sub}/{f.name}: {sub} -> satcom")
     assert not violations, violations
 
@@ -602,27 +602,27 @@ def test_p5040_limits_and_bench():
 
 def test_p5041_feed_mismatch_p3_reuse():
     """P5-041: feed mismatch via REUSEd rf.margins (P3 regression bridge)."""
-    from academic_core.domain.engineering.rf.margins import mismatch_loss_db as p3ml
+    from academic_core.domain.circuits.rf.margins import mismatch_loss_db as p3ml
     gamma = DecimalComplex(D("0.1"), D(0))
     assert L.feed_mismatch_loss_db(gamma) == p3ml(gamma).require_finite()
     assert L.feed_mismatch_loss_db(gamma) > 0
     with pytest.raises(ControlError):
         L.feed_mismatch_loss_db(DecimalComplex(D(1), D(0)))
-    from academic_core.domain.engineering.rf.margins import return_loss_db, insertion_loss_db
+    from academic_core.domain.circuits.rf.margins import return_loss_db, insertion_loss_db
     assert return_loss_db(DecimalComplex(D("0.5"), D(0))).require_finite() > 0
     assert insertion_loss_db(DecimalComplex(D("0.9"), D(0))).require_finite() > 0
 
 
 def test_p5042_p4_reuse_bridge():
     """P5-042: P4 reuse bridge — to_db/from_db/Shannon/bit_rate/Es-Eb (P4 regression)."""
-    from academic_core.domain.engineering.comms.metrics import (
+    from academic_core.domain.circuits.comms.metrics import (
         eb_n0_from_es_n0,
         es_n0_from_eb_n0,
         from_db10,
         shannon_capacity,
         to_db10,
     )
-    from academic_core.domain.engineering.comms.bits import bit_rate
+    from academic_core.domain.circuits.comms.bits import bit_rate
     assert to_db10(D(100)) == 20
     assert CTX.subtract(from_db10(D(20)), D(100)).copy_abs() <= D("1e-40")
     assert es_n0_from_eb_n0(D(3), 2) == 6

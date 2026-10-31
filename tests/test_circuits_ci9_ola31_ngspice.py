@@ -26,14 +26,14 @@ from decimal import Decimal
 
 import pytest
 
-from academic_core.domain.engineering.circuits.contrato import con_precision
-from academic_core.domain.engineering.circuits.filtros import (
+from academic_core.domain.circuits.circuits.contrato import con_precision
+from academic_core.domain.circuits.circuits.filtros import (
     circuito_cascada,
     circuito_etapa,
     disena_filtro,
 )
-from academic_core.domain.engineering.circuits.filtros_opamp import analiza_opamps
-from academic_core.domain.engineering.circuits.filtros_topologias import OpAmpReal
+from academic_core.domain.circuits.circuits.filtros_opamp import analiza_opamps
+from academic_core.domain.circuits.circuits.filtros_topologias import OpAmpReal
 
 _NGSPICE = shutil.which("ngspice_con") or shutil.which("ngspice")
 

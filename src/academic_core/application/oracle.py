@@ -12,8 +12,8 @@ from __future__ import annotations
 from dataclasses import dataclass
 from decimal import Decimal
 
-from academic_core.domain.engineering.circuit import Circuit
-from academic_core.domain.engineering.units import Quantity, parse_unit
+from academic_core.domain.circuits.circuit import Circuit
+from academic_core.domain.circuits.units import Quantity, parse_unit
 
 # Element types this exporter writes faithfully. Others (M, J, O, T) are reported as unsupported
 # rather than approximated, so a "match" always means a like-for-like comparison.

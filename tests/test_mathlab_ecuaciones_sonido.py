@@ -36,8 +36,8 @@ import math
 
 import pytest
 
-from academic_core.domain.engineering.mathlab import ecuaciones as E
-from academic_core.domain.engineering.mathlab import mvexpr as mx
+from academic_core.domain.circuits.mathlab import ecuaciones as E
+from academic_core.domain.circuits.mathlab import mvexpr as mx
 
 MUESTRAS = 1500
 
@@ -353,8 +353,8 @@ def test_la_sustitucion_mira_el_argumento_y_no_solo_el_nombre():
     ``u = 0``; read back through ``cos(x) = 0`` that is ``{pi/2, -pi/2}``, and the
     equation that was asked has solutions at ``pi/3, pi, 5pi/3``.
     """
-    from academic_core.domain.engineering.mathlab import mvexpr as M
-    from academic_core.domain.engineering.mathlab.ecuaciones import _como_polinomio
+    from academic_core.domain.circuits.mathlab import mvexpr as M
+    from academic_core.domain.circuits.mathlab.ecuaciones import _como_polinomio
 
     u = M.Sym("u")
     assert _como_polinomio(M.parse("cos(x) + cos(2*x)"), "cos", u, "x") is None
@@ -468,7 +468,7 @@ def test_el_producto_publica_si_ningun_punto_cae_en_un_agujero(ecuacion, respond
     `x = pi/2` sees `cos = 6·10⁻¹⁷` and `tg = 1.6·10¹⁶` and calls the product a large
     ordinary number where there is nothing at all.
     """
-    from academic_core.domain.engineering.mathlab import inequaciones as Iq
+    from academic_core.domain.circuits.mathlab import inequaciones as Iq
 
     r = E.resolver(ecuacion)
     if responde:

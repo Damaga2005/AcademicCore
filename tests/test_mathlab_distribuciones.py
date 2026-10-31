@@ -7,9 +7,9 @@ from fractions import Fraction as F
 
 import pytest
 
-import academic_core.domain.engineering.mathlab as ML
-from academic_core.domain.engineering.mathlab import distribuciones as D
-from academic_core.domain.engineering.mathlab import mvexpr as mx
+import academic_core.domain.circuits.mathlab as ML
+from academic_core.domain.circuits.mathlab import distribuciones as D
+from academic_core.domain.circuits.mathlab import mvexpr as mx
 
 
 def _calc(**entrada):
@@ -135,7 +135,7 @@ def test_doblete_contra_gaussiana():
 
 def _aplica(d, f):
     """⟨D, f⟩ = Σ (−1)ᵏ·área·f⁽ᵏ⁾(t₀)."""
-    from academic_core.domain.engineering.mathlab import derive_mv as DM
+    from academic_core.domain.circuits.mathlab import derive_mv as DM
 
     total = 0.0
     for imp in d.impulsos:

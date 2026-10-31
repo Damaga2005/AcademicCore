@@ -17,11 +17,11 @@ from decimal import Decimal
 
 import pytest
 
-from academic_core.domain.engineering.ac.solver import solve_ac
-from academic_core.domain.engineering.circuit import Circuit, Component
-from academic_core.domain.engineering.circuits.filtros import disena_filtro
-from academic_core.domain.engineering.math.decimal_complex import DecimalComplex
-from academic_core.domain.engineering.units import parse_quantity as q
+from academic_core.domain.circuits.ac.solver import solve_ac
+from academic_core.domain.circuits.circuit import Circuit, Component
+from academic_core.domain.circuits.circuits.filtros import disena_filtro
+from academic_core.domain.circuits.math.decimal_complex import DecimalComplex
+from academic_core.domain.circuits.units import parse_quantity as q
 
 
 def _circuito_mfb(etapa) -> Circuit:

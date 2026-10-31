@@ -51,7 +51,7 @@ $ git diff / --cached         → vacío
 | `academic_core/{app,errors,logging_config}.py` | Fachada, taxonomía D2, logging estructurado | D2 | GATE-D2 | test_architecture, test_config | códigos AC-* descentralizados (§14) |
 | `domain/` raíz | `entities`, `academic` (7 niveles), `identity` (16 kinds, `IdAllocator`), `grading` (Decimal HALF_UP), `schedule`, `conflicts`, `results` (gradebook genérico), `status`, `ports`, `resources` (Resource/Version/Provenance), `authoring` (7+undo) | F1, F4, F5 | GATE-F1/F4/F5 | test_identity, test_ids, test_domain, test_grading, test_schedule, test_results, test_provenance | `domain/authoring.py:13` importa `documents.ast` (domain→documents) |
 | `domain/assessment/` | scoring Decimal, máquina de estados sesión | F9-B | GATE-F9A | test_f9b_domain_assessment | `except: pass` en `application/assessment.py:332` |
-| `domain/engineering/` | MNA (B–M), AC/D1–D8, small-signal, thevenin, math exacta, structural, digital, lab, metrology, control, DSP, RF, comms, satcom, symbolic | F6–F8, F8-Q, F8-N/O/P1..P5 | múltiples | ~90 test files | ninguno estructural (puro, sin float en física) |
+| `domain/circuits/` | MNA (B–M), AC/D1–D8, small-signal, thevenin, math exacta, structural, digital, lab, metrology, control, DSP, RF, comms, satcom, symbolic | F6–F8, F8-Q, F8-N/O/P1..P5 | múltiples | ~90 test files | ninguno estructural (puro, sin float en física) |
 | `domain/execution/` | `execution-trace/1`, equation/newton/analog/control/symbolic/engineering_deep, replay | E0–E0.4 | GATE-E0* | test_e0*, test_e01r_* | ninguno (límites/digest verificados) |
 | `documents/` | F3 base + F3.1 (15 módulos nuevos: `limits`, `latex_norm`, `omml`, `office_security`, `formulas`, `problems`, `terms`, `render_latex`, `toc`, `links`, `batch`, `docx_adapter`, `ipynb_adapter`, `tabular_adapter`, `trace`) | F3, F3.1 | GATE-F3, GATE-F3-DESIGN, GATE-F3-CERTIFICATION | test_ast/documents/html_docs/markdown_roundtrip/conversor_equiv/compat_f3/pdf, test_f3_ext (40), test_f3_golden | sin `defusedxml` (ET con guardas DOCTYPE/ENTITY), `documents/security.py` sin SPDX |
 | `application/` | `facade`, `services`, `academic_io`, `ingest`, `documents`, `authoring`, `engineering`, `simulation_service`, `lab_service`, `exercise_service`, `digital_service`, `assessment`, `explain_service/render`, `queries`, `search`, `backup`, `security` | F5, F9, E0.1 | GATE-F5/F15 | test_application, test_authoring*, test_f9c_* | `except Exception` (contexto, no silencioso) |
@@ -99,7 +99,7 @@ UI (PySide6)  →  Application (services/facade)  →  Domain + Ports (stdlib pu
 | Hallazgo | Evidencia | Acción F4 |
 |---|---|---|
 | `except: pass` catalogados | `application/assessment.py:332–334`, `documents/conversor_math.py:255–256,261–262`, `documents/encoding.py:25–26`, `infrastructure/assessment.py:147–148,153–154`, `infrastructure/ngspice.py:156–157,205–206,364–365`, `infrastructure/ngspice_parser.py:101,282,368,463,492,592,632,726,751,768`, `pdf/stirling.py:84,95,112,197` | cat. + warning/trace, no F4-imp |
-| Códigos AC-* sintéticos sin clase | `errors.py:122` (AC-SER-002), `:139` (AC-SEC-001), `:142` (AC-APP-001), `domain/engineering/digital/core.py:49` (AC-DOM-001) | registro central + test unicidad (ADR cand.) |
+| Códigos AC-* sintéticos sin clase | `errors.py:122` (AC-SER-002), `:139` (AC-SEC-001), `:142` (AC-APP-001), `domain/circuits/digital/core.py:49` (AC-DOM-001) | registro central + test unicidad (ADR cand.) |
 | `documents/security.py` sin SPDX | archivo 1–9 | añadir header (commit trivial, fuera de F4.0) |
 | Stirling license sin resolver | `pdf/stirling.py` (Apache-2.0 vs MIT-open-core) | D3 REQUIRES VERIFICATION |
 | `domain/authoring.py:13` importa `documents.ast` | domain→documents (fuera de lista prohibida de test) | F4: mantener o extraer contrato `DocumentRef` |
@@ -312,7 +312,7 @@ Fuera de AcademicCore: fuzzy resolver (OUT_OF_SCOPE), figs-from-scripts JS (UNSU
 | `seed/catálogo Optativas` | `domain/academic.py` (prerrequisitos) | baja | — | curriculum | — | OUT_OF_SCOPE (contenido) | — |
 | `generación de preguntas` | **NO EXISTE** en ambos (Gestion solo extrae/importa) | — | — | — | — | OUT_OF_SCOPE (F9+/F12) | F12 |
 | `IA/LLM` | `engines/ai.py` (Ollama/Gemini) | — | — | providers | — | KEEP_SEPARATE (F12) | F12 |
-| `matemáticas/unidades/ingeniería` | `domain/engineering/*` completo | — | — | F6–F8 completo | — | KEEP_SEPARATE | F8 |
+| `matemáticas/unidades/ingeniería` | `domain/circuits/*` completo | — | — | F6–F8 completo | — | KEEP_SEPARATE | F8 |
 | `persistencia` | `infrastructure/database.py` + `storage/store.py` (SQLite+FTS+CAS) | alta | DTO/DAO duplicado | WAL, migraciones, FTS | — | REUSE | F4.1 |
 | `serialización` | `documents/ast`, `domain/resources`, codecs estrictos | alta | JSON/ICS duplicados | más estrictos | — | REUSE | F4.1 |
 

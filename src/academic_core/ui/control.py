@@ -42,29 +42,29 @@ from PySide6.QtWidgets import (
     QSlider, QTabWidget, QTextEdit, QVBoxLayout, QWidget,
 )
 
-from academic_core.domain.engineering.control import plots
-from academic_core.domain.engineering.control.compensators import (
+from academic_core.domain.circuits.control import plots
+from academic_core.domain.circuits.control.compensators import (
     lag_compensator, lead_compensator,
 )
-from academic_core.domain.engineering.control.discrete import (
+from academic_core.domain.circuits.control.discrete import (
     is_discrete_stable, matched_pole_zero, tustin, zoh,
 )
-from academic_core.domain.engineering.control.discrete_analysis import (
+from academic_core.domain.circuits.control.discrete_analysis import (
     step_response, steady_state_error,
 )
-from academic_core.domain.engineering.control.errors import ControlError, ControlStatus
-from academic_core.domain.engineering.control.identification import (
+from academic_core.domain.circuits.control.errors import ControlError, ControlStatus
+from academic_core.domain.circuits.control.identification import (
     FirstOrderFit, SecondOrderFit, arx_fit, first_order_fit, second_order_fit,
 )
-from academic_core.domain.engineering.control.canonical import (
+from academic_core.domain.circuits.control.canonical import (
     controllable_canonical_form, modal_canonical_form, observable_canonical_form,
 )
-from academic_core.domain.engineering.control.symbolic import linearize_expresion
-from academic_core.domain.engineering.control.kalman import (
+from academic_core.domain.circuits.control.symbolic import linearize_expresion
+from academic_core.domain.circuits.control.kalman import (
     hidden_modes,
     kalman_decomposition,
 )
-from academic_core.domain.engineering.control.nonlinear import (
+from academic_core.domain.circuits.control.nonlinear import (
     Linearization,
     linearize,
     poly_from_coeffs,
@@ -72,23 +72,23 @@ from academic_core.domain.engineering.control.nonlinear import (
     rational,
     static_linearization,
 )
-from academic_core.domain.engineering.control.locus import locus_steps
-from academic_core.domain.engineering.control.margins import margins
-from academic_core.domain.engineering.control.pid import (
+from academic_core.domain.circuits.control.locus import locus_steps
+from academic_core.domain.circuits.control.margins import margins
+from academic_core.domain.circuits.control.pid import (
     pid_with_derivative_filter, simulate_pid, ultimate_gain, ultimate_gain_routh,
     ziegler_nichols, ziegler_nichols_reaction,
 )
-from academic_core.domain.engineering.control.stability import routh_of_tf
-from academic_core.domain.engineering.control.state_design import (
+from academic_core.domain.circuits.control.stability import routh_of_tf
+from academic_core.domain.circuits.control.state_design import (
     ackermann_gain, integral_action, lyapunov, lyapunov_stability, observer_gain,
     place_poles,
 )
-from academic_core.domain.engineering.control.statespace import (
+from academic_core.domain.circuits.control.statespace import (
     EIGEN_TOL, classify_eigenvalues, closed_loop_matrix, controllability_matrix,
     ctrb_rank, make_statespace, observability_matrix, obsv_rank, phase_portrait,
     ss_to_tf, tf_to_ss,
 )
-from academic_core.domain.engineering.control.tf import (
+from academic_core.domain.circuits.control.tf import (
     feedback, make_tf, series, tf_to_zpk,
 )
 from academic_core.ui.theme import live

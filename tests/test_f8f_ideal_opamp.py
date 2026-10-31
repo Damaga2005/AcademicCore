@@ -24,33 +24,33 @@ from fractions import Fraction
 
 import pytest
 
-from academic_core.domain.engineering.ac import (
+from academic_core.domain.circuits.ac import (
     ACStatus,
     PortDefinition,
     analyze_ac_thevenin,
     solve_ac,
 )
-from academic_core.domain.engineering.ac.impedance import ImpedanceCategory
-from academic_core.domain.engineering.ac.power import analyze_power
-from academic_core.domain.engineering.ac.response import (
+from academic_core.domain.circuits.ac.impedance import ImpedanceCategory
+from academic_core.domain.circuits.ac.power import analyze_power
+from academic_core.domain.circuits.ac.response import (
     ResponseDefinition,
     current_through,
     frequency_response,
     voltage_between,
 )
-from academic_core.domain.engineering.circuit import Circuit, CircuitError, Component
-from academic_core.domain.engineering.math import RationalComplex
-from academic_core.domain.engineering.mna import (
+from academic_core.domain.circuits.circuit import Circuit, CircuitError, Component
+from academic_core.domain.circuits.math import RationalComplex
+from academic_core.domain.circuits.mna import (
     solve_linear_dc,
 )
-from academic_core.domain.engineering.mna.result import SolveStatus
-from academic_core.domain.engineering.thevenin import analyze_norton, analyze_thevenin
-from academic_core.domain.engineering.thevenin.port import TheveninPort
-from academic_core.domain.engineering.thevenin.result import (
+from academic_core.domain.circuits.mna.result import SolveStatus
+from academic_core.domain.circuits.thevenin import analyze_norton, analyze_thevenin
+from academic_core.domain.circuits.thevenin.port import TheveninPort
+from academic_core.domain.circuits.thevenin.result import (
     EquivalentStatus,
     ResistanceKind,
 )
-from academic_core.domain.engineering.units import parse_quantity
+from academic_core.domain.circuits.units import parse_quantity
 
 
 def Q(text):
@@ -517,11 +517,11 @@ def test_d5_port_impedance_opamp_output():
     # Direct port on the O output leg (out,gnd): Vport = Vout, Iport = -i_o.
     c = ckt("pz", V_("V1", "10 V", "inn", "0"), O_("O1", "inn", "out", "out"),
             R_("R1", "1 kOhm", "out", "0"))
-    from academic_core.domain.engineering.ac.problem import build_ac_problem
-    from academic_core.domain.engineering.ac.operating_point import ACOperatingPoint
-    from academic_core.domain.engineering.ac.topology import reference_net
-    from academic_core.domain.engineering.ac.impedance import measure_port
-    from academic_core.domain.engineering.math.linsolve import NumericMode
+    from academic_core.domain.circuits.ac.problem import build_ac_problem
+    from academic_core.domain.circuits.ac.operating_point import ACOperatingPoint
+    from academic_core.domain.circuits.ac.topology import reference_net
+    from academic_core.domain.circuits.ac.impedance import measure_port
+    from academic_core.domain.circuits.math.linsolve import NumericMode
     op = ACOperatingPoint.from_frequency(Q("1 kHz"), reference_net(c.nets))
     prob = build_ac_problem(c, op, NumericMode.AUTO)
     sol = solve_ac(c, "1 kHz")
@@ -530,7 +530,7 @@ def test_d5_port_impedance_opamp_output():
 
 
 def test_d5_frequency_response_active_lowpass():
-    from academic_core.domain.engineering.ac.bode import analyze_bode
+    from academic_core.domain.circuits.ac.bode import analyze_bode
     c = ckt("frlp", V_("V1", "10 V", "inn", "0"), R_("R1", "10 kOhm", "inn", "m"),
             R_("R2", "10 kOhm", "m", "out"), C_("C1", "100 nF", "m", "out"),
             O_("O1", "0", "m", "out"))
@@ -630,7 +630,7 @@ def test_f8c_two_opamps_cascade_port():
 def test_f8c_deactivation_keeps_opamp():
     # If O were deactivated/removed, Zth at (out,0) would read R2-load
     # behavior instead of the ideal-output 0. Direct unit check:
-    from academic_core.domain.engineering.thevenin.analysis import (
+    from academic_core.domain.circuits.thevenin.analysis import (
         _deactivate_sources,
     )
     c = ckt("dk", V_("V1", "10 V", "inn", "0"), O_("O1", "inn", "out", "out"),
@@ -931,7 +931,7 @@ def test_ngspice_emacro_oracle_ac_integrator():
     import cmath
     if NG is None:
         pytest.skip("ngspice 47 verified backend unavailable")
-    from academic_core.domain.engineering.simulation import ACAnalysis
+    from academic_core.domain.circuits.simulation import ACAnalysis
     deck = ("* int macro\nVin inn 0 DC 0 AC 10\nRin inn m 10k\n"
             "Cf m out 100n\nE1 out 0 0 m 1e9\n"
             ".ac lin 2 1000 1001\n.print ac v(out)\n.end\n")
@@ -948,7 +948,7 @@ def test_ngspice_emacro_oracle_ac_transfer():
     # Hv of x10 inverter at 1 kHz via macro vs D5 transfer (exact -10).
     if NG is None:
         pytest.skip("ngspice 47 verified backend unavailable")
-    from academic_core.domain.engineering.simulation import ACAnalysis
+    from academic_core.domain.circuits.simulation import ACAnalysis
     deck = ("* inv ac macro\nVin inn 0 DC 0 AC 1\nRin inn m 10k\n"
             "Rfb m out 100k\nE1 out 0 0 m 1e9\n"
             ".ac lin 2 1000 1001\n.print ac v(out) v(inn)\n.end\n")
@@ -992,7 +992,7 @@ def test_provenance_ac_opamp_identity():
 def test_security_ast_gates():
     import pathlib
     roots = [pathlib.Path(__file__).parent.parent / "src" / "academic_core" /
-             "domain" / "engineering" / p
+             "domain" / "circuits" / p
              for p in ("mna/problem.py", "mna/solver.py", "mna/dependent.py",
                        "mna/errors.py", "ac/problem.py", "ac/solution.py",
                        "circuit.py", "thevenin/analysis.py",
@@ -1022,11 +1022,11 @@ def test_immutability_snapshot():
                dict(e.pins), dict(e.parameters)) for e in c.components]
     solve_linear_dc(c)
     solve_ac(c, "1 kHz")
-    from academic_core.domain.engineering.ac.impedance import measure_port
-    from academic_core.domain.engineering.ac.problem import build_ac_problem
-    from academic_core.domain.engineering.ac.operating_point import ACOperatingPoint
-    from academic_core.domain.engineering.ac.topology import reference_net
-    from academic_core.domain.engineering.math.linsolve import NumericMode
+    from academic_core.domain.circuits.ac.impedance import measure_port
+    from academic_core.domain.circuits.ac.problem import build_ac_problem
+    from academic_core.domain.circuits.ac.operating_point import ACOperatingPoint
+    from academic_core.domain.circuits.ac.topology import reference_net
+    from academic_core.domain.circuits.math.linsolve import NumericMode
     op = ACOperatingPoint.from_frequency(Q("1 kHz"), reference_net(c.nets))
     prob = build_ac_problem(c, op, NumericMode.AUTO)
     sol = solve_ac(c, "1 kHz")

@@ -1,6 +1,6 @@
 # Gate: CI-2 ola 3 — El diodo cambia de estado en t* exacto
 
-Fecha: 2026-10-14 · Spec: `docs/labs/CIRCUITS_LAB.md` §4.7.7 · Código: `solve_con_diodos` en `src/academic_core/domain/engineering/circuits/transitorio.py`
+Fecha: 2026-10-14 · Spec: `docs/labs/CIRCUITS_LAB.md` §4.7.7 · Código: `solve_con_diodos` en `src/academic_core/domain/circuits/circuits/transitorio.py`
 
 Tercera ola de CI-2: transitorio con diodos que conmutan solos. Estados por `solve_piecewise` en cada cambio, t* por despeje exacto, re-partido con continuidad y verificación numérica por subintervalo. Si x* nunca se alcanza, el estado es definitivo.
 

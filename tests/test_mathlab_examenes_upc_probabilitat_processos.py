@@ -24,15 +24,15 @@ import math
 from fractions import Fraction
 import pytest
 
-from academic_core.domain.engineering.mathlab import contract as C
-from academic_core.domain.engineering.mathlab import estadistica as E
-from academic_core.domain.engineering.mathlab import mvexpr as mx
-from academic_core.domain.engineering.mathlab import prob_basica as B
-from academic_core.domain.engineering.mathlab import probabilidad as P
-from academic_core.domain.engineering.mathlab import procesos as PR
-from academic_core.domain.engineering.mathlab import va_continua as VC
-from academic_core.domain.engineering.mathlab import verify as V
-from academic_core.domain.engineering.mathlab.trace import Trace
+from academic_core.domain.circuits.mathlab import contract as C
+from academic_core.domain.circuits.mathlab import estadistica as E
+from academic_core.domain.circuits.mathlab import mvexpr as mx
+from academic_core.domain.circuits.mathlab import prob_basica as B
+from academic_core.domain.circuits.mathlab import probabilidad as P
+from academic_core.domain.circuits.mathlab import procesos as PR
+from academic_core.domain.circuits.mathlab import va_continua as VC
+from academic_core.domain.circuits.mathlab import verify as V
+from academic_core.domain.circuits.mathlab.trace import Trace
 
 
 def pedir(op: str, entrada: dict, convenciones: dict | None = None) -> C.Resultado:

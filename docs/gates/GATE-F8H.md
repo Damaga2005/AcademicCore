@@ -6,12 +6,12 @@
   using damped Newton-Raphson iteration with bisection backtracking around the existing certified MNA linear system.
   DC operating point only (no transient, no AC small-signal, no BJT/MOSFET/JFET, no piecewise-linear or ideal switch diodes, no source stepping).
 - **Files Modified (Tracked)**:
-  - `src/academic_core/domain/engineering/mna/problem.py`: Linear `SUPPORTED_TYPES = frozenset({"R", "V", "I", "E", "G", "H", "F", "O", "T"})` preserved by default. Added `allow_diodes: bool = False` parameter to `build_mna_problem` so F8-B linear contract rejects `D` with 100% fidelity, while F8-H nonlinear solver enables diode validation and stamps $(A_0, b_0)$ for all non-diode elements.
-  - `src/academic_core/domain/engineering/mna/dependent.py`: Rejects H/F dependent sources controlled by diode current with typed `InvalidCircuitError` (§10 precedent from transformer leg controls).
-  - `src/academic_core/domain/engineering/mna/__init__.py`: Clean re-exports of `solve_nonlinear_dc`, `NonlinearResult`, `NonlinearStatus`, `DiodeParams`, `shockley_current`, `shockley_conductance`, `companion`.
+  - `src/academic_core/domain/circuits/mna/problem.py`: Linear `SUPPORTED_TYPES = frozenset({"R", "V", "I", "E", "G", "H", "F", "O", "T"})` preserved by default. Added `allow_diodes: bool = False` parameter to `build_mna_problem` so F8-B linear contract rejects `D` with 100% fidelity, while F8-H nonlinear solver enables diode validation and stamps $(A_0, b_0)$ for all non-diode elements.
+  - `src/academic_core/domain/circuits/mna/dependent.py`: Rejects H/F dependent sources controlled by diode current with typed `InvalidCircuitError` (§10 precedent from transformer leg controls).
+  - `src/academic_core/domain/circuits/mna/__init__.py`: Clean re-exports of `solve_nonlinear_dc`, `NonlinearResult`, `NonlinearStatus`, `DiodeParams`, `shockley_current`, `shockley_conductance`, `companion`.
 - **Files Created (New, F8-H)**:
-  - `src/academic_core/domain/engineering/mna/diode.py`: Pure Shockley diode mathematics, parameter validation ($I_s > 0, n > 0, V_t > 0$), exact analytical derivatives $g_d(V_d) = \frac{\partial I}{\partial V_d} = \frac{I_s}{n V_t} e^{V_d/(n V_t)}$, companion linearization $(G_d, I_{eq})$, and numerical overflow guards (`OverflowError` and `decimal.Overflow` trapped returning `Decimal('Infinity')`).
-  - `src/academic_core/domain/engineering/mna/nonlinear.py`: Nonlinear DC solver implementing damped Newton-Raphson iteration with bisection backtracking, block-separated KCL and auxiliary convergence checks, reusable HP linear solver delegation (`math.linsolve`), and deterministic provenance tracking.
+  - `src/academic_core/domain/circuits/mna/diode.py`: Pure Shockley diode mathematics, parameter validation ($I_s > 0, n > 0, V_t > 0$), exact analytical derivatives $g_d(V_d) = \frac{\partial I}{\partial V_d} = \frac{I_s}{n V_t} e^{V_d/(n V_t)}$, companion linearization $(G_d, I_{eq})$, and numerical overflow guards (`OverflowError` and `decimal.Overflow` trapped returning `Decimal('Infinity')`).
+  - `src/academic_core/domain/circuits/mna/nonlinear.py`: Nonlinear DC solver implementing damped Newton-Raphson iteration with bisection backtracking, block-separated KCL and auxiliary convergence checks, reusable HP linear solver delegation (`math.linsolve`), and deterministic provenance tracking.
   - `tests/test_f8h_nonlinear_dc.py`: 68 tests covering Shockley physics, derivative checks, companion equivalence, D1–D15 circuits, scaling up to $N=64$, deliberate failure modes, ngspice cross-validation, security AST scan, and unit handling.
   - `docs/gates/GATE-F8H.md`: This certification document.
 - **Status**: `F8-H PASS — CERTIFIED`.
@@ -24,7 +24,7 @@ F8-H bridges AcademicCore from exact linear MNA (certified through F8-G) to nonl
 The implementation strictly adheres to the design specification:
 1. Reuses the linear MNA unknown layout bit-for-bit: non-ground node voltages followed by auxiliary currents ($V, E, H, O, T$).
 2. Evaluates the nonlinear residual $F(x) = A_0 x - b_0 + D(x)$ and analytic Jacobian $J(x) = A_0 + \sum g_d(V_d) \cdot \text{stamp}(A, K)$ at each iteration.
-3. Steps $\Delta x$ are solved via the certified high-precision linear solver (`academic_core.domain.engineering.math.linsolve`) without rolling a duplicate solver or using external libraries like NumPy/SciPy.
+3. Steps $\Delta x$ are solved via the certified high-precision linear solver (`academic_core.domain.circuits.math.linsolve`) without rolling a duplicate solver or using external libraries like NumPy/SciPy.
 4. Robust global convergence is secured through damped Newton iteration with bisection backtracking ($\alpha \in \{1, 1/2, \dots, 2^{-10}\}$).
 5. All calculations are executed with Python `decimal.Decimal` under explicit contexts (`prec=80`), guaranteeing numerical determinism and reproducibility.
 
@@ -37,7 +37,7 @@ From `docs/gates/GATE-F8H-DESIGN.md` §23:
 - **Q1: Companion formulation vs. direct residual/analytic Jacobian**
   - *Decision*: Solved via direct residual $F(x) = A_0 x - b_0 + D(x)$ and analytic Jacobian $J(x)$. The companion linearization $(G_d, I_{eq})$ is provided in `diode.py` and mathematically verified in unit tests (§13, §14) to be 100% algebraically equivalent to the Newton update step.
 - **Q2: Linear solve authority in Newton iteration**
-  - *Decision*: Fully delegated to `academic_core.domain.engineering.math.linsolve.solve` using `ComplexLinearProblem.from_sequences` with `NumericMode.HIGH_PRECISION`. Real Decimals are mapped with zero imaginary parts, ensuring exact rank classification, pivot floors, and condition diagnostics without floating-point contamination.
+  - *Decision*: Fully delegated to `academic_core.domain.circuits.math.linsolve.solve` using `ComplexLinearProblem.from_sequences` with `NumericMode.HIGH_PRECISION`. Real Decimals are mapped with zero imaginary parts, ensuring exact rank classification, pivot floors, and condition diagnostics without floating-point contamination.
 - **Q3: Netlist serialization of diode parameters**
   - *Decision*: Documented as an honest limitation following the precedent established in AUDIT-002 for dependent source parameters (E/G/H/F). The netlist format `engcircuit/6.0` accepts diode connectivity, while model parameters are maintained through the `Component.parameters` dictionary.
 - **Q4: Damping and backtracking policy**

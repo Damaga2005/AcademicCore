@@ -7,9 +7,9 @@ import math
 
 import pytest
 
-from academic_core.domain.engineering.mathlab import inequaciones as I
-from academic_core.domain.engineering.mathlab import mvexpr as mx
-from academic_core.domain.engineering.mathlab import trig as T
+from academic_core.domain.circuits.mathlab import inequaciones as I
+from academic_core.domain.circuits.mathlab import mvexpr as mx
+from academic_core.domain.circuits.mathlab import trig as T
 
 #: ``(expresion, lo que queda, objetivo, conserva el dominio)``.
 #
@@ -98,7 +98,7 @@ def _agujeros(antes: str, despues: str) -> set[int]:
     dentro_antes = I.dominio(mx.parse(antes))
     dentro_despues = I.dominio(mx.parse(despues))
     from fractions import Fraction
-    from academic_core.domain.engineering.mathlab import dominio as D
+    from academic_core.domain.circuits.mathlab import dominio as D
     return {k for k in range(0, 5)
             if dentro_antes.contiene(D.punto_pi(Fraction(k, 2)))
             and not dentro_despues.contiene(D.punto_pi(Fraction(k, 2)))}
@@ -125,7 +125,7 @@ def _difiere(antes: str, despues: str) -> bool:
     mistakes. Scoped to one period for the reason ``_agujeros`` gives.
     """
     from fractions import Fraction
-    from academic_core.domain.engineering.mathlab import dominio as D
+    from academic_core.domain.circuits.mathlab import dominio as D
 
     dentro_antes = I.dominio(mx.parse(antes))
     dentro_despues = I.dominio(mx.parse(despues))
@@ -217,7 +217,7 @@ def test_el_radical_se_reduce_y_cambia_de_forma_sin_cambiar_de_valor(
     shorter to read. ``simplificar`` is not allowed to do that: its rules may only be
     strictly cheaper or strictly dearer (§5.5b).
     """
-    from academic_core.domain.engineering.mathlab import trig as T
+    from academic_core.domain.circuits.mathlab import trig as T
 
     original = mx.parse(antes)
     resultado = T.reducir_radicales(original).expresion
@@ -231,6 +231,6 @@ def test_el_radical_se_reduce_y_cambia_de_forma_sin_cambiar_de_valor(
 @pytest.mark.parametrize("intacta", ["sqrt(x)", "x/2", "sin(x)", "1/(1 + cos(x))"])
 def test_lo_que_no_es_un_radical_racional_no_se_toca(intacta):
     """A radical of a variable is not a number and is left exactly as it was."""
-    from academic_core.domain.engineering.mathlab import trig as T
+    from academic_core.domain.circuits.mathlab import trig as T
 
     assert mx.text(T.reducir_radicales(mx.parse(intacta)).expresion) == intacta

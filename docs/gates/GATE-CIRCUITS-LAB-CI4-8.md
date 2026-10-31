@@ -2,8 +2,8 @@
 
 Fecha: 2026-10-16 · Spec: `docs/labs/CIRCUITS_LAB.md` §3.8.1 (el documento
 geométrico lleva «cables y uniones explícitas»), §6.3 (reglas de integridad
-a–c) y §7.2 (cableado) · Código: `domain/engineering/circuits/cableado.py`,
-`domain/engineering/circuits/schematic.py` (`junctions`),
+a–c) y §7.2 (cableado) · Código: `domain/circuits/circuits/cableado.py`,
+`domain/circuits/circuits/schematic.py` (`junctions`),
 `application/schematic.py` (anclajes, enrutado, comprobación) y
 `ui/schematic.py` (resaltado de toda la red).
 

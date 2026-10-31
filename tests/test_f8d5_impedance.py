@@ -13,12 +13,12 @@ from fractions import Fraction
 
 import pytest
 
-from academic_core.domain.engineering.ac import (
+from academic_core.domain.circuits.ac import (
     ACStatus,
     build_ac_problem,
     solve_ac,
 )
-from academic_core.domain.engineering.ac.impedance import (
+from academic_core.domain.circuits.ac.impedance import (
     BASIS_CONSTITUTIVE,
     BASIS_OPERATING_RATIO,
     BASIS_PORT_DIRECT,
@@ -33,7 +33,7 @@ from academic_core.domain.engineering.ac.impedance import (
     operating_admittance,
     operating_impedance,
 )
-from academic_core.domain.engineering.ac.response import (
+from academic_core.domain.circuits.ac.response import (
     BASIS_NETWORK_TRANSFER,
     BASIS_OPERATING_POINT_RATIO,
     TransferKind,
@@ -42,17 +42,17 @@ from academic_core.domain.engineering.ac.response import (
     network_transfer,
     voltage_between,
 )
-from academic_core.domain.engineering.ac.response import (
+from academic_core.domain.circuits.ac.response import (
     ResponseDefinition,
     frequency_response,
     linear_frequencies,
 )
-from academic_core.domain.engineering.ac.operating_point import ACOperatingPoint
-from academic_core.domain.engineering.circuit import Circuit, Component
-from academic_core.domain.engineering.math import  RationalComplex
-from academic_core.domain.engineering.math import decimal_pi_value
-from academic_core.domain.engineering.math.trig import make_context
-from academic_core.domain.engineering.units import (
+from academic_core.domain.circuits.ac.operating_point import ACOperatingPoint
+from academic_core.domain.circuits.circuit import Circuit, Component
+from academic_core.domain.circuits.math import  RationalComplex
+from academic_core.domain.circuits.math import decimal_pi_value
+from academic_core.domain.circuits.math.trig import make_context
+from academic_core.domain.circuits.units import (
     ADMITTANCE,
     POWER,
     TIME,
@@ -114,7 +114,7 @@ def solved(circuit, freq):
 
 
 def problem_and_solution(circuit, freq, mode=None):
-    from academic_core.domain.engineering.ac.topology import reference_net
+    from academic_core.domain.circuits.ac.topology import reference_net
 
     ground = reference_net(circuit.nets)
     op = ACOperatingPoint.from_frequency(Q(freq), ground)
@@ -467,7 +467,7 @@ def test_port_open_behavior_vs_solver_status():
     # A floating parent cannot assemble at all: the topology guard fires
     # before any ratio category is even considered (INFINITE is open
     # behavior of a SOLVED system, never a topology/singularity verdict).
-    from academic_core.domain.engineering.ac import FloatingCircuitError
+    from academic_core.domain.circuits.ac import FloatingCircuitError
 
     c = ckt("fl", V_("V1", "10 V", "a", "0"), R_("R1", "1 kOhm", "a", "0"),
             R_("R2", "1 kOhm", "x", "y"))
@@ -850,7 +850,7 @@ def test_falsify_singular_inconsistent_parents_raise():
 
 
 def test_falsify_floating_terminal_and_duplicates():
-    from academic_core.domain.engineering.circuit import CircuitError
+    from academic_core.domain.circuits.circuit import CircuitError
 
     prob, sol = problem_and_solution(_divider(), "1 kHz")
     with pytest.raises(ImpedanceError):
@@ -1134,7 +1134,7 @@ def _h_transfer_div():
 
 # -- D5-E security -----------------------------------------------------------------------------------------------------------------
 
-AC_DIR = pathlib.Path(__file__).resolve().parents[1] / "src" / "academic_core" / "domain" / "engineering" / "ac"
+AC_DIR = pathlib.Path(__file__).resolve().parents[1] / "src" / "academic_core" / "domain" / "circuits" / "ac"
 
 
 def test_security_no_dangerous_calls_or_deps():
@@ -1236,7 +1236,7 @@ def _spice_netlist(circuit):
 
 
 def _oracle(circuit, freq_hz):
-    from academic_core.domain.engineering.simulation import ACAnalysis
+    from academic_core.domain.circuits.simulation import ACAnalysis
 
     assert NG is not None
     ac = ACAnalysis(sweep_type="lin", points=2, fstart=str(freq_hz),
@@ -1253,7 +1253,7 @@ def _oracle_voltages_only(deck, freq_hz, nodes):
     would request unprintable i() branch vectors and poison table
     parsing (established D3/D4 harness limit). Voltages are unambiguous.
     """
-    from academic_core.domain.engineering.simulation import ACAnalysis
+    from academic_core.domain.circuits.simulation import ACAnalysis
 
     assert NG is not None
     body = deck.replace(".end", "")
@@ -1535,7 +1535,7 @@ def test_bench_rc_rlc_closed_forms():
 # -- D5-E historical hardening -----------------------------------------------------------------------------------
 
 def test_hardening_f6_units_exactness():
-    from academic_core.domain.engineering.units import UnitError
+    from academic_core.domain.circuits.units import UnitError
 
     assert parse_quantity("2 S").to_base() == Decimal(2)
     with pytest.raises(UnitError):
@@ -1556,7 +1556,7 @@ def test_hardening_f8b_ground_multigraph_orientation():
 
 
 def test_hardening_f8c_coexistence_thevenin():
-    from academic_core.domain.engineering.thevenin import (
+    from academic_core.domain.circuits.thevenin import (
         TheveninPort,
         analyze_thevenin,
     )
@@ -1591,7 +1591,7 @@ def test_hardening_d1_atan2_phase_edges():
 
 
 def test_hardening_d2_statuses_propagate():
-    from academic_core.domain.engineering.math.linsolve import SolveStatus
+    from academic_core.domain.circuits.math.linsolve import SolveStatus
 
     assert SolveStatus.SOLVED.value == "solved"
     prob, _ = problem_and_solution(_divider(), "1 kHz")
@@ -1615,7 +1615,7 @@ def test_hardening_d3_conventions_peak_signs():
 
 
 def test_hardening_d4_power_untouched():
-    from academic_core.domain.engineering.ac import analyze_power
+    from academic_core.domain.circuits.ac import analyze_power
 
     sol = solved(_divider(), "1 kHz")
     pa = analyze_power(sol)

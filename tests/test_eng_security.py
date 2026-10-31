@@ -3,10 +3,10 @@ import pytest
 
 from academic_core.application import AcademicApp
 from academic_core.config import Settings
-from academic_core.domain.engineering import simulation as S
-from academic_core.domain.engineering.circuit import Circuit, CircuitError
-from academic_core.domain.engineering.equations import EquationError
-from academic_core.domain.engineering.units import UnitError
+from academic_core.domain.circuits import simulation as S
+from academic_core.domain.circuits.circuit import Circuit, CircuitError
+from academic_core.domain.circuits.equations import EquationError
+from academic_core.domain.circuits.units import UnitError
 
 
 def _app(tmp_path):
@@ -51,17 +51,17 @@ def test_simulation_never_executes():
     res = mock.simulate("* x\n.end", ("op",))
     assert res.mocked is True and res.data == {"V(NET2)": "5.0"}
     import inspect
-    import academic_core.domain.engineering.simulation as mod
+    import academic_core.domain.circuits.simulation as mod
     src = inspect.getsource(mod)
     assert "subprocess" not in src and "Popen" not in src and "os.system" not in src
 
 
 def test_no_eval_exec_subprocess_in_engineering():
     import inspect
-    import academic_core.domain.engineering.equations as eq
-    import academic_core.domain.engineering.calc as calc
-    import academic_core.domain.engineering.circuit as ckt
-    import academic_core.domain.engineering.units as units
+    import academic_core.domain.circuits.equations as eq
+    import academic_core.domain.circuits.calc as calc
+    import academic_core.domain.circuits.circuit as ckt
+    import academic_core.domain.circuits.units as units
     for mod in (eq, calc, ckt, units):
         src = inspect.getsource(mod)
         assert "eval(" not in src, mod
@@ -88,7 +88,7 @@ def test_el_laboratorio_de_circuitos_no_evalua_ni_ejecuta():
     nuevos. Si un módulo del laboratorio nuevo trae `eval`, entra por la puerta
     de atrás lo que lleva años sin entrar por la otra."""
     import inspect
-    import academic_core.domain.engineering.circuits as lab
+    import academic_core.domain.circuits.circuits as lab
     for mod in (lab.contrato, lab.invariantes, lab.canonicos):
         src = inspect.getsource(mod)
         for prohibido in ("eval(", "exec(", "subprocess", "os.system",
@@ -101,7 +101,7 @@ def test_el_laboratorio_de_circuitos_es_funcion_pura():
     digest: si un cálculo dependiera del día que es, la regresión no valdría."""
     import os
     import inspect
-    import academic_core.domain.engineering.circuits as lab
+    import academic_core.domain.circuits.circuits as lab
     for mod in (lab.contrato, lab.invariantes, lab.canonicos):
         src = inspect.getsource(mod)
         for prohibido in ("random.", "time.time", "datetime.now", "open(",
@@ -113,7 +113,7 @@ def test_el_laboratorio_de_circuitos_es_funcion_pura():
 def test_el_contrato_rechaza_inyeccion_en_la_magnitud():
     """Lo que se escribe en un campo acaba cerca de un lector de unidades. Un
     `__import__` ahí no es una paranoia: es un intento de ejecución."""
-    from academic_core.domain.engineering.circuits import contrato as C
+    from academic_core.domain.circuits.circuits import contrato as C
     for ataque in ["__import__('os').system('id')", "1; import os",
                    "1 os.system('id')", "`id`", "1 and 1=1"]:
         with pytest.raises(C.EntradaInvalida):
@@ -123,7 +123,7 @@ def test_el_contrato_rechaza_inyeccion_en_la_magnitud():
 def test_el_contrato_rechaza_una_convencion_injected():
     """Las convenciones son valores de una lista cerrada. Aceptar cualquiera
     sería dejar que quien llama decida en qué convención se calculó."""
-    from academic_core.domain.engineering.circuits import contrato as C
+    from academic_core.domain.circuits.circuits import contrato as C
     with pytest.raises(C.EntradaInvalida):
         C.declara(db="; import os")
     with pytest.raises(C.EntradaInvalida):

@@ -8,10 +8,10 @@ import sys, time
 from decimal import Decimal
 sys.path.insert(0, str(__import__("pathlib").Path(__file__).parent))
 from test_circuits_ci9_ola41_filtros_real import _REJILLA, _pico_ngspice, _spice
-from academic_core.domain.engineering.circuits.contrato import con_precision, EntradaInvalida
-from academic_core.domain.engineering.circuits.filtros import circuito_cascada, circuito_etapa, disena_filtro
-from academic_core.domain.engineering.circuits.filtros_opamp import analiza_opamps
-from academic_core.domain.engineering.circuits.filtros_topologias import OpAmpReal
+from academic_core.domain.circuits.circuits.contrato import con_precision, EntradaInvalida
+from academic_core.domain.circuits.circuits.filtros import circuito_cascada, circuito_etapa, disena_filtro
+from academic_core.domain.circuits.circuits.filtros_opamp import analiza_opamps
+from academic_core.domain.circuits.circuits.filtros_topologias import OpAmpReal
 modelos = {"gbw_ro": OpAmpReal(Decimal("1e5"), Decimal("1e5"), None, Decimal("5000")),
            "completo": OpAmpReal(Decimal("1e5"), Decimal("1e5"), Decimal("3e5"), Decimal("5000"), Decimal("300"))}
 for tipo in sys.argv[1].split(","):

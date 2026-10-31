@@ -1,8 +1,8 @@
 # Gate: CI-12.3 — GUM con pasos y Monte Carlo (CI-ME-01 a 03)
 
 Fecha: 2026-10-20 · Spec: `docs/labs/CIRCUITS_LAB.md` §13.4.1, §13.7, §21.2.2 ·
-Código: `src/academic_core/domain/engineering/gum.py`,
-`src/academic_core/domain/engineering/metrology/o6_tolerances.py` (nuevo),
+Código: `src/academic_core/domain/circuits/gum.py`,
+`src/academic_core/domain/circuits/metrology/o6_tolerances.py` (nuevo),
 `…/o7_montecarlo.py` (nuevo), `src/academic_core/ui/metrology.py` (nuevo),
 `src/academic_core/ui/engineering.py`.
 

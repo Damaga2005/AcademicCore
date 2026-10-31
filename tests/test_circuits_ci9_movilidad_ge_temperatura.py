@@ -25,8 +25,8 @@ from decimal import Decimal
 
 import pytest
 
-from academic_core.domain.engineering.circuits import dispositivos_ext as dx
-from academic_core.domain.engineering.circuits.contrato import EntradaInvalida
+from academic_core.domain.circuits.circuits import dispositivos_ext as dx
+from academic_core.domain.circuits.circuits.contrato import EntradaInvalida
 
 mp = pytest.importorskip("mpmath")
 

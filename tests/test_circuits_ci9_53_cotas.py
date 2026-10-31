@@ -30,11 +30,11 @@ from pathlib import Path
 
 import pytest
 
-from academic_core.domain.engineering.circuits import cotas_espectro as C
-from academic_core.domain.engineering.circuits import osciladores_rf_real as R
-from academic_core.domain.engineering.circuits.contrato import con_precision
-from academic_core.domain.engineering.circuits.osciladores import disena_cristal
-from academic_core.domain.engineering.math.decimal_complex import DecimalComplex as DC
+from academic_core.domain.circuits.circuits import cotas_espectro as C
+from academic_core.domain.circuits.circuits import osciladores_rf_real as R
+from academic_core.domain.circuits.circuits.contrato import con_precision
+from academic_core.domain.circuits.circuits.osciladores import disena_cristal
+from academic_core.domain.circuits.math.decimal_complex import DecimalComplex as DC
 
 sys.path.insert(0, str(Path(__file__).parent))
 
@@ -151,10 +151,10 @@ def _mutante(viejo, nuevo):
     fuente = Path(C.__file__)
     texto = fuente.read_text(encoding="utf-8")
     assert texto.count(viejo) == 1, viejo
-    nombre = "academic_core.domain.engineering.circuits._mutante_ci9_53_cotas"
+    nombre = "academic_core.domain.circuits.circuits._mutante_ci9_53_cotas"
     spec = importlib.util.spec_from_loader(nombre, loader=None)
     mod = importlib.util.module_from_spec(spec)
-    mod.__package__ = "academic_core.domain.engineering.circuits"
+    mod.__package__ = "academic_core.domain.circuits.circuits"
     sys.modules[nombre] = mod
     try:
         exec(compile(texto.replace(viejo, nuevo), str(fuente), "exec"), mod.__dict__)

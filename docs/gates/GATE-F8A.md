@@ -16,7 +16,7 @@
 | Criterion | Requirement | Result | Evidence |
 | :--- | :--- | :---: | :--- |
 | **Canonical Circuit Truth** | No second circuit representation; consumes B8's `AnalysisPlan` only | **PASS** | `recognition.py`/`applicability.py` take an `AnalysisPlan` as input, never a `Circuit` directly |
-| **B8 Untouched** | `structural/` package not modified | **PASS** | `git diff` shows zero changes under `domain/engineering/structural/` |
+| **B8 Untouched** | `structural/` package not modified | **PASS** | `git diff` shows zero changes under `domain/circuits/structural/` |
 | **Zero LLM/OCR/Vision Dependency** | Pure deterministic Python | **PASS** | `test_no_eval_exec_subprocess_in_electronics_domain` — static AST scan |
 | **Stable Concept IDs** | `concept:*` strings, never numeric indices | **PASS** | `test_every_concept_has_stable_id_and_provenance` |
 | **No Hard-Coded if/elif Recognition** | Deterministic registry (`TOPOLOGY_TO_CONCEPTS`) drives recognition | **PASS** | `registry/__init__.py` built from each concept's own `topologies`, not a chain |

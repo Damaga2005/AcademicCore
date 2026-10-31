@@ -16,7 +16,7 @@ All 11 orchestration tests pass cleanly (100% green). Core domain regressions (3
 
 ## B. Repository State
 * **Branch:** `main` (clean working tree regarding git commits; zero commits made).
-* **F8 Boundary:** Sealed and untouched. `src/academic_core/domain/engineering/` has 0 modifications in F9-C.
+* **F8 Boundary:** Sealed and untouched. `src/academic_core/domain/circuits/` has 0 modifications in F9-C.
 * **Modified Production Files:**
   * `src/academic_core/application/__init__.py`
   * `src/academic_core/application/facade.py`

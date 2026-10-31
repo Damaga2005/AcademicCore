@@ -34,15 +34,15 @@ import sys
 
 import pytest
 
-from academic_core.domain.engineering.mathlab import contract as C
-from academic_core.domain.engineering.mathlab import derive_mv as D
-from academic_core.domain.engineering.mathlab import mvexpr as mx
-from academic_core.domain.engineering.mathlab import poly as P
-from academic_core.domain.engineering.mathlab import trace as TR
-from academic_core.domain.engineering.mathlab import verify as V
+from academic_core.domain.circuits.mathlab import contract as C
+from academic_core.domain.circuits.mathlab import derive_mv as D
+from academic_core.domain.circuits.mathlab import mvexpr as mx
+from academic_core.domain.circuits.mathlab import poly as P
+from academic_core.domain.circuits.mathlab import trace as TR
+from academic_core.domain.circuits.mathlab import verify as V
 
 SRC = pathlib.Path(__file__).resolve().parents[1] / "src" / "academic_core"
-ML = SRC / "domain" / "engineering" / "mathlab"
+ML = SRC / "domain" / "circuits" / "mathlab"
 
 
 # ===========================================================================
@@ -475,7 +475,7 @@ def test_una_derivada_incorrecta_es_detectada():
 
 
 def test_el_contrato_esta_registrado_y_responde():
-    import academic_core.domain.engineering.mathlab as ML
+    import academic_core.domain.circuits.mathlab as ML
 
     assert ML.FASE == "ML-0"
     for operacion in ("derivar", "gradiente", "simplificar", "evaluar",
@@ -491,7 +491,7 @@ def test_el_contrato_esta_registrado_y_responde():
     ("igualdad", {"a": "cos(2x)", "b": "2cos(x)"}, False),
 ])
 def test_las_calculadoras_dan_el_resultado_esperado(operacion, entrada, esperado):
-    import academic_core.domain.engineering.mathlab as ML
+    import academic_core.domain.circuits.mathlab as ML
 
     resultado = ML.calcular(ML.Peticion(operacion, entrada))
     assert resultado.exacto == esperado
@@ -689,7 +689,7 @@ def test_una_integral_con_un_solo_limite_se_rechaza():
 
 def test_el_laboratorio_no_trae_qt_ni_backends():
     """Domain is stdlib only: no Qt, no filesystem, no network, no libraries."""
-    from academic_core.domain.engineering.mathlab import calculators  # noqa: F401
+    from academic_core.domain.circuits.mathlab import calculators  # noqa: F401
 
     prohibido = {"PySide6", "sqlalchemy", "os", "pathlib", "sqlite3", "urllib",
                  "socket", "ftplib", "http", "subprocess", "random", "numpy",
@@ -715,7 +715,7 @@ def test_el_laboratorio_no_depende_de_las_capas_superiores():
     Checked with ``ast``, not with substrings: a docstring may *name* another
     laboratory (this one does, in §5.9), and prose is not a dependency.
     """
-    from academic_core.domain.engineering.mathlab import calculators  # noqa: F401
+    from academic_core.domain.circuits.mathlab import calculators  # noqa: F401
 
     prohibido = ("dsp", "rf", "comms", "satcom", "mna", "ac", "digital", "lab",
                  "ui", "application", "infrastructure", "storage", "engines")
@@ -726,7 +726,7 @@ def test_el_laboratorio_no_depende_de_las_capas_superiores():
             if isinstance(nodo, ast.ImportFrom) and nodo.module:
                 partes = nodo.module.split(".")
                 if partes[0] == "academic_core" and len(partes) > 1:
-                    cola = partes[2:] if partes[1] == "engineering" else partes[1:]
+                    cola = partes[2:] if partes[1] == "circuits" else partes[1:]
                     for malo in prohibido:
                         if malo in cola:
                             problemas.append(f"{f.name} importa {nodo.module}")
@@ -734,7 +734,7 @@ def test_el_laboratorio_no_depende_de_las_capas_superiores():
                 for a in nodo.names:
                     partes = a.name.split(".")
                     if partes[0] == "academic_core" and len(partes) > 1:
-                        cola = partes[2:] if partes[1] == "engineering" else partes[1:]
+                        cola = partes[2:] if partes[1] == "circuits" else partes[1:]
                         for malo in prohibido:
                             if malo in cola:
                                 problemas.append(f"{f.name} importa {a.name}")
@@ -743,7 +743,7 @@ def test_el_laboratorio_no_depende_de_las_capas_superiores():
 
 def test_el_motor_e01_se_amplia_pero_no_se_reescribe():
     """§12: the existing engine is reused. The symbolic package must be intact."""
-    simbolico = SRC / "domain" / "engineering" / "symbolic"
+    simbolico = SRC / "domain" / "circuits" / "symbolic"
     for nombre in ("expr.py", "derive.py", "integrate.py", "normal.py",
                    "solve.py", "steps.py", "numeric.py"):
         assert (simbolico / nombre).exists(), nombre
@@ -751,7 +751,7 @@ def test_el_motor_e01_se_amplia_pero_no_se_reescribe():
 
 def test_el_contrato_no_necesita_interfaz_para_funcionar():
     """A calculation must be possible with no Qt imported anywhere (§5.9)."""
-    import academic_core.domain.engineering.mathlab as ML
+    import academic_core.domain.circuits.mathlab as ML
 
     # the calculation itself pulls in nothing graphical
     antes = set(sys.modules)
@@ -763,12 +763,12 @@ def test_el_contrato_no_necesita_interfaz_para_funcionar():
 
 def test_el_paso_de_la_potencia_no_se_lee_como_otra_expresion():
     """«u^1/2» se lee (u^1)/2; el paso tiene que escribir u^(1/2) (2026-10-06)."""
-    from academic_core.domain.engineering.symbolic import derive as Dv
-    from academic_core.domain.engineering.symbolic import steps as St
+    from academic_core.domain.circuits.symbolic import derive as Dv
+    from academic_core.domain.circuits.symbolic import steps as St
 
     from fractions import Fraction as Fr
 
-    from academic_core.domain.engineering.symbolic.expr import ONE, Add, Num, Pow, Sym
+    from academic_core.domain.circuits.symbolic.expr import ONE, Add, Num, Pow, Sym
 
     log = St.StepLog()
     # built in the symbolic engine: the parser would turn ^(1/2) into sqrt

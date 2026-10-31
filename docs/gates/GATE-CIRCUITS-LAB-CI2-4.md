@@ -1,6 +1,6 @@
 # Gate: CI-2 ola 4 — Laplace exacto: tabla, parciales y vuelta
 
-Fecha: 2026-10-14 · Spec: `docs/labs/CIRCUITS_LAB.md` §4.8 (base matemática; el constructor del circuito transformado espera al MNA simbólico de §4.11) · Código: `src/academic_core/domain/engineering/circuits/laplace.py`
+Fecha: 2026-10-14 · Spec: `docs/labs/CIRCUITS_LAB.md` §4.8 (base matemática; el constructor del circuito transformado espera al MNA simbólico de §4.11) · Código: `src/academic_core/domain/circuits/circuits/laplace.py`
 
 Cuarta ola de CI-2: polinomios en `Fraction`, raíces racionales por divisores, residuos por cover-up/derivadas, cuadráticas por coeficientes indeterminados, antitransformada evaluable en Decimal de 50 dígitos y teoremas con Routh certificado para el valor final.
 

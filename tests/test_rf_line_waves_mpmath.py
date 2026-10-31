@@ -22,10 +22,10 @@ from decimal import Decimal as D
 import mpmath as mp
 import pytest
 
-from academic_core.domain.engineering.control.errors import ControlError
-from academic_core.domain.engineering.math import DecimalComplex as Z
-from academic_core.domain.engineering.rf.line_waves import line_power_balance
-from academic_core.domain.engineering.rf.lines import (
+from academic_core.domain.circuits.control.errors import ControlError
+from academic_core.domain.circuits.math import DecimalComplex as Z
+from academic_core.domain.circuits.rf.line_waves import line_power_balance
+from academic_core.domain.circuits.rf.lines import (
     LineRLGC,
     LineZGamma,
     PropagationConstant,

@@ -8,7 +8,7 @@
 
 Phase **F8-I** represents the next conceptual and mathematical leap in AcademicCore's electronics engineering domain: the extension of the nonlinear DC operating-point analysis from two-terminal scalar semiconductors (Shockley diode, certified in F8-H) to **three-terminal active semiconductor devices** through the **Bipolar Junction Transistor (BJT) under the classic Ebers-Moll model (NPN and PNP)**.
 
-Following the certification of F8-A through F8-H (69/69 F8-H tests passing, 0 skip, 0 fail; commit `f857565`), this design audit systematically evaluates the existing architecture across `src/academic_core/domain/engineering/`. The audit finds that AcademicCore's existing infrastructure:
+Following the certification of F8-A through F8-H (69/69 F8-H tests passing, 0 skip, 0 fail; commit `f857565`), this design audit systematically evaluates the existing architecture across `src/academic_core/domain/circuits/`. The audit finds that AcademicCore's existing infrastructure:
 1. Already declares `Q` with pins `("C", "B", "E")` in `COMPONENT_PINS` (`circuit.py`) and matches `Q\d+` in reference regex since Phase 6.
 2. Reuses the linear MNA unknown vector layout bit-for-bit without adding auxiliary current variables (the BJT terminal currents enter nodal KCL rows directly).
 3. Reuses the high-precision linear solver (`math.linsolve`) with `DecimalComplex` (zero imaginary part) under explicit 50-to-80 digit contexts.
@@ -33,7 +33,7 @@ Scope is strictly delimited: **DC operating point of BJT networks under the Eber
 
 ## 3. Arquitectura Actual Relevante
 
-AcademicCore proporciona una arquitectura modular y determinista en `src/academic_core/domain/engineering/`:
+AcademicCore proporciona una arquitectura modular y determinista en `src/academic_core/domain/circuits/`:
 
 1. **Modelo Canónico de Circuito (`circuit.py`)**:
    - `Component(ref, type, value, pins, parameters, metadata)` representa componentes inmutables a nivel de atributos.
@@ -342,8 +342,8 @@ Excluidos formalmente: MOSFETs, JFETs, efecto Early, efectos capacitivos/dinámi
 
 ## 25. Archivos Autorizados para la Futura Implementación
 
-- **Nuevos**: `src/academic_core/domain/engineering/mna/bjt.py`, `tests/test_f8i_nonlinear_bjt.py`, `docs/gates/GATE-F8I.md`.
-- **Modificaciones mínimas**: `src/academic_core/domain/engineering/mna/{problem,nonlinear,dependent,__init__}.py`.
+- **Nuevos**: `src/academic_core/domain/circuits/mna/bjt.py`, `tests/test_f8i_nonlinear_bjt.py`, `docs/gates/GATE-F8I.md`.
+- **Modificaciones mínimas**: `src/academic_core/domain/circuits/mna/{problem,nonlinear,dependent,__init__}.py`.
 - **Prohibido modificar**: Código previo de F8-A a F8-H fuera de `mna/`, `circuit.py`, `structural/`, o tests existentes.
 
 ---

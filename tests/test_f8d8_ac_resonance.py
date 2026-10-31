@@ -20,17 +20,17 @@ from fractions import Fraction
 
 import pytest
 
-from academic_core.domain.engineering.ac import (
+from academic_core.domain.circuits.ac import (
     ACStatus,
     PortDefinition,
     analyze_ac_thevenin,
     solve_ac,
 )
-from academic_core.domain.engineering.ac.bode import (
+from academic_core.domain.circuits.ac.bode import (
     analyze_bode,
     log_frequencies,
 )
-from academic_core.domain.engineering.ac.resonance import (
+from academic_core.domain.circuits.ac.resonance import (
     BASIS_BANDWIDTH,
     BASIS_ENERGY,
     CRIT_PARALLEL_SUSCEPTANCE_ZERO,
@@ -47,20 +47,20 @@ from academic_core.domain.engineering.ac.resonance import (
     scan_port_equivalents,
     scan_resonance,
 )
-from academic_core.domain.engineering.ac.resonance import (
+from academic_core.domain.circuits.ac.resonance import (
     _scan_zero_brackets,
 )
-from academic_core.domain.engineering.ac.response import (
+from academic_core.domain.circuits.ac.response import (
     ResponseDefinition,
     current_through,
     frequency_response,
     voltage_between,
 )
-from academic_core.domain.engineering.circuit import Circuit, Component
-from academic_core.domain.engineering.math import DecimalComplex, RationalComplex
-from academic_core.domain.engineering.math.linsolve import NumericMode
-from academic_core.domain.engineering.math.trig import make_context
-from academic_core.domain.engineering.units import parse_quantity
+from academic_core.domain.circuits.circuit import Circuit, Component
+from academic_core.domain.circuits.math import DecimalComplex, RationalComplex
+from academic_core.domain.circuits.math.linsolve import NumericMode
+from academic_core.domain.circuits.math.trig import make_context
+from academic_core.domain.circuits.units import parse_quantity
 
 CTX = make_context()
 TOL = Decimal("1E-30")
@@ -472,8 +472,8 @@ def test_zero_rule_gap_and_flat_never_cross():
 
 
 def test_extract_phasor_gates_non_solved():
-    from academic_core.domain.engineering.ac.resonance import _extract_phasor
-    from academic_core.domain.engineering.ac.response import SweepPoint
+    from academic_core.domain.circuits.ac.resonance import _extract_phasor
+    from academic_core.domain.circuits.ac.response import SweepPoint
 
     q = Q("1 kHz")
     assert _extract_phasor(
@@ -630,7 +630,7 @@ def test_multi_two_tanks_brackets_match_hand_oracle():
     assert len(br) >= 2
     assert len({tuple(b) for b in br}) == len(br)  # distinct brackets kept
     # Hand-oracle brackets from closed-form X(f) sign changes.
-    from academic_core.domain.engineering.ac.bode import canonical_frequency_key
+    from academic_core.domain.circuits.ac.bode import canonical_frequency_key
     keys = [canonical_frequency_key(Q(g)) for g in grid]
     xs = [two_tank_admittance_closed(f).imag for f in grid_hz]
     expected = [(keys[i], keys[i + 1]) for i in range(len(grid) - 1)
@@ -727,7 +727,7 @@ def test_bandwidth_q_interval_contains_truth():
     # within the grid-offset bound (half local step over BW).
     qe_peak = qe_series_closed(str(f_peak), "0.01", "0.000001", "100")
     mid = CTX.divide(CTX.add(lo, hi), Decimal(2))
-    from academic_core.domain.engineering.ac.bode import canonical_frequency_key
+    from academic_core.domain.circuits.ac.bode import canonical_frequency_key
     key_list = [canonical_frequency_key(g) for g in grid]
     i = key_list.index(qf.frequency)
     base_list = sorted(Decimal(str(g.to_base())) for g in grid)
@@ -758,12 +758,12 @@ def test_bandwidth_q_rejects_two_peaks():
     # One D6-defined band containing two strict peaks: real D6 machinery
     # (analyze_bode) over a synthetic-but-valid transfer sweep isolates
     # the D8 peak-count branch.
-    from academic_core.domain.engineering.ac.response import (
+    from academic_core.domain.circuits.ac.response import (
         SweepPoint,
         SweepResult,
         TransferKind,
     )
-    from academic_core.domain.engineering.ac.response import TransferFunction
+    from academic_core.domain.circuits.ac.response import TransferFunction
 
     freqs = [Q(f"{f} Hz") for f in (100, 200, 400, 800, 1600)]
     mags = ["0.1", "0.9", "0.7", "0.95", "0.1"]
@@ -937,7 +937,7 @@ def _spice_netlist(circuit):
 
 
 def _oracle_voltages(deck, freq_hz, nodes):
-    from academic_core.domain.engineering.simulation import ACAnalysis
+    from academic_core.domain.circuits.simulation import ACAnalysis
 
     assert NG is not None
     body = deck.replace(".end", "")
@@ -977,10 +977,10 @@ def test_oracle_series_bracket_values_and_q():
         assert abs(float(qf.value) - q_ng) / q_ng <= 0.02, (qf.value, q_ng)
         # Impedance value agreement (|Z| within 2%).
         z_ng = vin / i_series
-        from academic_core.domain.engineering.ac.impedance import measure_port
-        from academic_core.domain.engineering.ac.problem import build_ac_problem
-        from academic_core.domain.engineering.ac.operating_point import ACOperatingPoint
-        from academic_core.domain.engineering.ac.topology import reference_net
+        from academic_core.domain.circuits.ac.impedance import measure_port
+        from academic_core.domain.circuits.ac.problem import build_ac_problem
+        from academic_core.domain.circuits.ac.operating_point import ACOperatingPoint
+        from academic_core.domain.circuits.ac.topology import reference_net
         c = series_rlc("osp")
         op = ACOperatingPoint.from_frequency(Q(f"{f_hz} Hz"), reference_net(c.nets))
         prob = build_ac_problem(c, op, NumericMode.AUTO)
@@ -1056,9 +1056,9 @@ def test_oracle_bridge_nongnd_values():
     assert all(f.status == ACStatus.SOLVED for f in r.findings)
     deck = _spice_netlist(c)
     got = _oracle_voltages(deck, 1500, ("a", "b"))
-    from academic_core.domain.engineering.ac.problem import build_ac_problem
-    from academic_core.domain.engineering.ac.operating_point import ACOperatingPoint
-    from academic_core.domain.engineering.ac.topology import reference_net
+    from academic_core.domain.circuits.ac.problem import build_ac_problem
+    from academic_core.domain.circuits.ac.operating_point import ACOperatingPoint
+    from academic_core.domain.circuits.ac.topology import reference_net
     op = ACOperatingPoint.from_frequency(Q("1.5 kHz"), reference_net(c.nets))
     prob = build_ac_problem(c, op, NumericMode.AUTO)
     sol = solve_ac(c, Q("1.5 kHz"), NumericMode.AUTO)
@@ -1085,7 +1085,7 @@ def test_oracle_two_tank_brackets_independent():
         i_tot = (got["in"] - got["a1"]) / 100.0 + (got["in"] - got["a2"]) / 100.0
         z_ng = got["in"] / i_tot
         ims.append(z_ng.imag)
-    from academic_core.domain.engineering.ac.bode import canonical_frequency_key
+    from academic_core.domain.circuits.ac.bode import canonical_frequency_key
     keys = [canonical_frequency_key(Q(g)) for g in grid]
     ng_brackets = [(keys[i], keys[i + 1]) for i in range(len(grid) - 1)
                    if ims[i] != 0 and ims[i + 1] != 0
@@ -1179,7 +1179,7 @@ def test_security_no_forbidden_calls():
     import pathlib
 
     src = pathlib.Path(__file__).parent.parent / "src" / "academic_core" / \
-        "domain" / "engineering" / "ac" / "resonance.py"
+        "domain" / "circuits" / "ac" / "resonance.py"
     tree = ast.parse(src.read_text(encoding="utf-8"))
     forbidden_calls = {"eval", "exec", "compile", "__import__", "open", "input",
                        "breakpoint", "exit", "quit", "globals", "locals", "vars",

@@ -16,7 +16,7 @@ from PySide6.QtWidgets import QDialog, QHBoxLayout, QLabel, QListWidget, QPushBu
 
 def module_index(core) -> list[dict]:
     """Real modules with their real entries."""
-    from academic_core.domain.engineering.orbital.bodies import EARTH
+    from academic_core.domain.circuits.orbital.bodies import EARTH
     return [
         {"id": "digital-logic", "title": "Lógica digital",
          "tab": "logic", "entries": [d.key for d in core.digital.demos()]},

@@ -22,13 +22,13 @@ from pathlib import Path
 
 import pytest
 
-from academic_core.domain.engineering.control import statespace as SSP
-from academic_core.domain.engineering.control.errors import ControlError, ControlStatus
+from academic_core.domain.circuits.control import statespace as SSP
+from academic_core.domain.circuits.control.errors import ControlError, ControlStatus
 
 D = Decimal
 TOL = D("1e-12")
 DESIGN_MODULE = (Path(__file__).resolve().parents[1] / "src" / "academic_core"
-                 / "domain" / "engineering" / "control" / "statespace.py")
+                 / "domain" / "circuits" / "control" / "statespace.py")
 
 
 def _ss(a, b, c):
@@ -229,7 +229,7 @@ class TestExactness:
 
 class TestExports:
     def test_control_package_reexports(self):
-        import academic_core.domain.engineering.control as CT
+        import academic_core.domain.circuits.control as CT
         assert CT.classify_eigenvalues is SSP.classify_eigenvalues
         assert CT.controllability_matrix is SSP.controllability_matrix
         assert CT.observability_matrix is SSP.observability_matrix

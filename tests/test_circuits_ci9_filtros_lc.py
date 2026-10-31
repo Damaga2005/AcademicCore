@@ -23,10 +23,10 @@ from decimal import Decimal
 
 import pytest
 
-from academic_core.domain.engineering.circuits.contrato import con_precision
-from academic_core.domain.engineering.circuits.filtros import disena_filtro
-from academic_core.domain.engineering.circuits.filtros_aprox import prototipo
-from academic_core.domain.engineering.circuits.filtros_lc import (
+from academic_core.domain.circuits.circuits.contrato import con_precision
+from academic_core.domain.circuits.circuits.filtros import disena_filtro
+from academic_core.domain.circuits.circuits.filtros_aprox import prototipo
+from academic_core.domain.circuits.circuits.filtros_lc import (
     sintetiza_escalera,
 )
 

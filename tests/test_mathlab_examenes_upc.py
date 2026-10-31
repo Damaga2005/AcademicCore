@@ -23,14 +23,14 @@ from fractions import Fraction
 
 import pytest
 
-from academic_core.domain.engineering.mathlab import contract as C
-from academic_core.domain.engineering.mathlab import diferencial as DF
-from academic_core.domain.engineering.mathlab import multiple as MI
-from academic_core.domain.engineering.mathlab import mvexpr as mx
-from academic_core.domain.engineering.mathlab import rn as RN
-from academic_core.domain.engineering.mathlab import teoremas_calculo as TC
-from academic_core.domain.engineering.mathlab import varias as MV
-from academic_core.domain.engineering.mathlab import vectorial as VE
+from academic_core.domain.circuits.mathlab import contract as C
+from academic_core.domain.circuits.mathlab import diferencial as DF
+from academic_core.domain.circuits.mathlab import multiple as MI
+from academic_core.domain.circuits.mathlab import mvexpr as mx
+from academic_core.domain.circuits.mathlab import rn as RN
+from academic_core.domain.circuits.mathlab import teoremas_calculo as TC
+from academic_core.domain.circuits.mathlab import varias as MV
+from academic_core.domain.circuits.mathlab import vectorial as VE
 
 
 def _calc(op: str, entrada: dict) -> C.Resultado:

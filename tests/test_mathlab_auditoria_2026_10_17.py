@@ -10,10 +10,10 @@ from __future__ import annotations
 
 import pytest
 
-from academic_core.domain.engineering.mathlab import contract as C
-from academic_core.domain.engineering.mathlab import ejercicios as E
-from academic_core.domain.engineering.mathlab import limites_metodos as LMm
-from academic_core.domain.engineering.mathlab import mvexpr as mx
+from academic_core.domain.circuits.mathlab import contract as C
+from academic_core.domain.circuits.mathlab import ejercicios as E
+from academic_core.domain.circuits.mathlab import limites_metodos as LMm
+from academic_core.domain.circuits.mathlab import mvexpr as mx
 
 
 def _calc(op, entrada):
@@ -75,7 +75,7 @@ def test_spline_natural_coincide_con_scipy():
     assert r.exacto.startswith("S(x) (natural) =")
     ref = scipy.CubicSpline([p[0] for p in pts], [p[1] for p in pts], bc_type="natural")
     # el primer tramo, evaluado a mano desde los coeficientes devueltos
-    from academic_core.domain.engineering.mathlab import numericos as NU
+    from academic_core.domain.circuits.mathlab import numericos as NU
     s = NU.spline_cubico(pts)
     for x in (0.25, 1.5, 2.75):
         i = min(int(x), 2)

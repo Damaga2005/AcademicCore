@@ -17,8 +17,8 @@ from decimal import Decimal
 
 import pytest
 
-from academic_core.domain.engineering.circuits.contrato import EntradaInvalida
-from academic_core.domain.engineering.circuits.osciladores import (
+from academic_core.domain.circuits.circuits.contrato import EntradaInvalida
+from academic_core.domain.circuits.circuits.osciladores import (
     disena_555_astable,
     disena_555_monostable,
     disena_colpitts,
@@ -30,7 +30,7 @@ from academic_core.domain.engineering.circuits.osciladores import (
     disena_triangular,
     disena_wien,
 )
-from academic_core.domain.engineering.circuits.osciladores_verificacion import (
+from academic_core.domain.circuits.circuits.osciladores_verificacion import (
     monte_carlo,
     verifica_oscilador,
 )
@@ -192,7 +192,7 @@ def test_verificacion_rechaza_fft_no_potencia_de_dos():
 def test_servicio_y_panel_de_verificacion():
     from PySide6.QtWidgets import QApplication
 
-    from academic_core.application.engineering import EngineeringService
+    from academic_core.application.circuits import EngineeringService
     from academic_core.ui.osciladores import OsciladorPanel
 
     class _StubRepo:
@@ -215,7 +215,7 @@ def test_servicio_y_panel_de_verificacion():
 
 
 def test_servicio_de_verificacion_declara_tipo_invalido():
-    from academic_core.application.engineering import EngineeringService
+    from academic_core.application.circuits import EngineeringService
 
     class _StubRepo:
         pass

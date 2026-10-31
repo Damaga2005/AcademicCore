@@ -21,8 +21,8 @@ from __future__ import annotations
 import mpmath as mp
 import pytest
 
-from academic_core.domain.engineering.circuits.analisis_filtros import calc_notch, calc_twin_t
-from academic_core.domain.engineering.circuits.contrato import EntradaInvalida
+from academic_core.domain.circuits.circuits.analisis_filtros import calc_notch, calc_twin_t
+from academic_core.domain.circuits.circuits.contrato import EntradaInvalida
 
 mp.mp.dps = 40
 MP = mp.mpf

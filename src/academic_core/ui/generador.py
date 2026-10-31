@@ -102,7 +102,7 @@ class GeneradorPanel(QWidget):
 
     def estimulo(self, ref_fuente: str):
         """El ``StimulusSpec`` de lo pedido ✓ (o el motivo del rechazo ✓)."""
-        from academic_core.domain.engineering.lab.stimulus import (
+        from academic_core.domain.circuits.lab.stimulus import (
             function_generator,
         )
         forma = self.forma.currentData()
@@ -131,5 +131,5 @@ class GeneradorPanel(QWidget):
 
 def _cantidad(valor, unidad: str):
     """El valor con su unidad ✓."""
-    from academic_core.domain.engineering.units import parse_quantity
+    from academic_core.domain.circuits.units import parse_quantity
     return parse_quantity(f"{valor} {unidad}")

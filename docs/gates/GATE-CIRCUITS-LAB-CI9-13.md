@@ -3,7 +3,7 @@
 Fecha: 2026-10-23 · Spec: `docs/labs/CIRCUITS_LAB.md` §21.2.1 (CI-9.9
 «filtros activos y osciladores» → olas 13-15) y §10.11 (filtros activos;
 esta ola cubre el **paso bajo** y deja el resto declarado) · Código:
-`src/academic_core/domain/engineering/circuits/filtros.py` (nuevo),
+`src/academic_core/domain/circuits/circuits/filtros.py` (nuevo),
 `src/academic_core/application/engineering.py`,
 `src/academic_core/ui/filtros.py` (nuevo),
 `src/academic_core/ui/engineering.py` · Pruebas:

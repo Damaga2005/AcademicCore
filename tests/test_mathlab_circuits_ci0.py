@@ -26,10 +26,10 @@ from fractions import Fraction
 
 import pytest
 
-from academic_core.domain.engineering.circuits import invariantes as I
-from academic_core.domain.engineering.circuits import contrato as C
-from academic_core.domain.engineering.circuits import canonicos as K
-from academic_core.domain.engineering.units import RESISTANCE, VOLTAGE
+from academic_core.domain.circuits.circuits import invariantes as I
+from academic_core.domain.circuits.circuits import contrato as C
+from academic_core.domain.circuits.circuits import canonicos as K
+from academic_core.domain.circuits.units import RESISTANCE, VOLTAGE
 
 
 # ---------------------------------------------------------------------------
@@ -654,7 +654,7 @@ def test_las_comprobaciones_no_reviendan_al_explicar_un_numero_enorme():
 def test_una_muestra_enorme_dice_cuantas_cifras_tiene():
     """No basta con que no reviente: el número sigue siendo legible. Un
     `1e500` es un diagnóstico; un entero de 501 dígitos no lo es."""
-    from academic_core.domain.engineering.circuits.invariantes import _muestra
+    from academic_core.domain.circuits.circuits.invariantes import _muestra
     assert _muestra(Fraction(5), 6) == "5"
     assert "e500" in _muestra(Fraction(10) ** 500)
     assert _muestra(Fraction(1, 3), 6) == "0.333333"
@@ -783,8 +783,8 @@ def test_un_resultado_no_admite_float():
 
 def _cto(nombre, partes):
     """Monta un circuito real con el modelo `circuit.Circuit` de producción."""
-    from academic_core.domain.engineering.circuit import Circuit, Component
-    from academic_core.domain.engineering.units import parse_quantity
+    from academic_core.domain.circuits.circuit import Circuit, Component
+    from academic_core.domain.circuits.units import parse_quantity
     circ = Circuit(nombre)
     for ref, tipo, valor, pins in partes:
         circ.add(Component(ref=ref, type=tipo, value=parse_quantity(valor),
@@ -793,7 +793,7 @@ def _cto(nombre, partes):
 
 
 def _solve(circ):
-    from academic_core.domain.engineering.mna.solver import solve_linear_dc
+    from academic_core.domain.circuits.mna.solver import solve_linear_dc
     sol = solve_linear_dc(circ)
     assert str(sol.status).endswith("SOLVED"), (sol.status, sol.diagnostics)
     return sol

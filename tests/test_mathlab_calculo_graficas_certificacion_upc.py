@@ -10,7 +10,7 @@ from __future__ import annotations
 import math
 import pytest
 
-import academic_core.domain.engineering.mathlab as ML
+import academic_core.domain.circuits.mathlab as ML
 from academic_core.ui.math_lab import series_de, curvas_de_3d, mallas_de_3d
 
 

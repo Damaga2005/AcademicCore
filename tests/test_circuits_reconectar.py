@@ -17,14 +17,14 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 
 def comp(ref, tipo, valor, pines, md=None):
-    from academic_core.domain.engineering.circuit import Component
-    from academic_core.domain.engineering.units import parse_quantity as q
+    from academic_core.domain.circuits.circuit import Component
+    from academic_core.domain.circuits.units import parse_quantity as q
     return Component(ref, tipo, q(valor) if valor else None, pines, {}, md or {})
 
 
 def tres_en_cadena():
     """R1 —mid— R2, más R3 fuera; ``mid`` tiene dos pines (R1.2 y R2.1)."""
-    from academic_core.domain.engineering.circuit import Circuit
+    from academic_core.domain.circuits.circuit import Circuit
     c = Circuit("cadena")
     c.add(comp("R1", "R", "1 kohm", {"1": "in", "2": "mid"}, {"x": 0, "y": 0}))
     c.add(comp("R2", "R", "1 kohm", {"1": "mid", "2": "out"}, {"x": 10, "y": 0}))
