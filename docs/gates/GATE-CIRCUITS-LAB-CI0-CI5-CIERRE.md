@@ -71,6 +71,10 @@ soluciones oficiales (con permiso de uso) como casos con su procedencia.
 |---|---|---|---|
 | CCE, práctica 1.2 (`Circuito 2.cir/.out`, PSpice) | DC lineal con fuentes dependientes `H` y `G`, Tellegen | **salida de PSpice** + tabla del informe del usuario | `test_circuits_spice.py` (§5.3) |
 | CCE, **Examen Final 12-01-2024** (PDF, SHA-256 `a625a5dc…25a3`, no está en el repo) | P1 amplificador con modelo `A·Vd` y AO ideal; P2 característica `Vs(Vg)` con zener en tres estados; P3 polarización por divisor, `x` del potenciómetro de emisor y margen dinámico | **sin solución oficial**: resolución a mano en fracciones (escrita en la prueba) contra MNA exacto, enumeración a tramos y las calculadoras de BJT | `test_circuits_examen_cce_20240112.py` (22) |
+| CCE, **Transistores_Resueltos.pdf** (35 p., `e0a3da6e…156c`) y **Transistor_MOS_Resuelto.pdf** (8 p., `1d2c7fa1…7b3a`), no están en el repo | problemas 4/5 de exámenes 02/03 P … 14-15 T: 9 de BJT (polarización, pequeña señal, R_i/R_o, márgenes dinámicos, rediseño, β máx.) y 5 de MOS (Q con R_S, diseño del divisor, g_m, ganancias) | **resolución manuscrita con puntuación por apartado** (de corrección; autoría no declarada) contra la red completa en MNA exacto (modelo `V_BE,on + β·I_B`, híbrido-π, gran señal con condensadores como pilas), `calc_bjt_polarizacion`, `calc_mos_q_rs`/`calc_mos_diseno` y un Newton de producción con el MOS de nivel 1 | `test_circuits_ejercicios_cce_resueltos.py` |
+| CCE, **Ejercicios_Transistor_BJT.pdf** (`ac769e33…de41`) | «Sol» impresas de los problemas 4 y 5 | mismas redes | ídem |
+| CCE, **Ejercicios_Diodes(_v2).pdf** (`230318f6…1548`, `5b1cbe00…4d07`) | problema 2 (zener con `R_s`, `R_z`) | resolución manuscrita contra `solve_piecewise` | ídem |
+| **Base común** y **Emisor común** (`e87113ac…58cb`, `3703ff47…5a14`) | deducciones simbólicas (G_v, r_in, r_out; I_BQ, V_CEQ, G_U, recta dinámica con R_e1) | las fórmulas evaluadas contra el MNA con valores arbitrarios | ídem |
 
 El examen es el primer **enunciado de examen real** con procedencia en el
 repositorio. No cumple (b): sin solución oficial, la referencia es una
@@ -79,6 +83,24 @@ hace: las convenciones de P1 y P3 están declaradas en la prueba), y cubre tres
 problemas de CCE, no todos los temas de CI-1/CI-2. Sigue haciendo falta la
 solución oficial de este examen y más exámenes (y los de Análisis de
 Circuitos).
+
+**Problemas resueltos de transistores y diodos (2026-10-31).** De las
+soluciones contrastadas, todas coinciden con el motor dentro del redondeo
+escrito salvo diez puntos que el test nombra uno a uno (`DISCREPANCIAS`):
+aproximaciones de la asignatura que la resolución no declara (`I_E ≈ I_C`,
+`V_CE,sat ≈ 0` en el margen de saturación, 3-4 % en 10/11 T), truncados
+(MOS P1) y tres errores de la resolución: 13/14 T suma `V_GS` en lugar de
+`R_S` en `V_DSQ` (6,77 V; son 7,24 V), 12/13 T eleva al cuadrado `V_GS` ya
+redondeada (`I_D` 12,25 mA; son 12,83 mA, y arrastra `V_DS`, `g_m` y las
+ganancias) y 11/12 P usa `g_m = 0,63 mA/V` cuando el enunciado manda suponer
+1 mA/V (−3,15 en vez de −5). La resolución manuscrita del problema 2 de diodos
+omite `R_s = 2 Ω` y `R_z = 5 Ω` del enunciado. Cinco mutaciones (g_m y diseño
+del MOS, `R_s` del diodo, `V_CE,sat` y β del oráculo) las detectan las pruebas.
+
+Esto acerca (b) para **BJT, MOS y diodos de CCE**, pero no lo cumple: la
+autoría de las resoluciones no consta (hay puntuaciones, que sugieren una
+corrección, pero no es una solución oficial firmada), faltan los temas de
+análisis de circuitos lineales (CI-1) y los exámenes de Análisis de Circuitos.
 
 CI-1 (a): `tests/test_circuits_ci1.py` y las de auditoría pasan (§6). Cambio
 en esta rama: `resolver_dc`, ante una matriz singular o incompatible, añade al

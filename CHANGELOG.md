@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-10-31 (9) - Circuitos: problemas resueltos de transistores y diodos de CCE
+
+- 8 PDF aportados por el usuario (no están en el repo; se citan por SHA-256): 14 problemas de examen resueltos (9 BJT de 02/03 P a 14-15 T y 5 MOS), las «Sol» de la hoja de BJT, el problema 2 de diodos y las deducciones de base común y emisor común, en `test_circuits_ejercicios_cce_resueltos.py` (39) con la mini-red `tests/_cce_red.py`. Cada solución se contrasta con la red completa en el MNA exacto (modelo de la asignatura en continua, híbrido-π en pequeña señal, gran señal con los condensadores como pilas para los márgenes), con las calculadoras y, en MOS, con un Newton de producción.
+- **Discrepancias de las resoluciones**, nombradas en el test y en el gate CI0–CI5 §3.1: tres errores (13/14 T `V_DSQ` 6,77 → 7,24 V; 12/13 T `I_D` 12,25 → 12,83 mA; 11/12 P `G_v` −3,15 → −5), aproximaciones no declaradas (`I_E ≈ I_C`, `V_CE,sat ≈ 0`) y la omisión de `R_s`, `R_z` en el problema 2 de diodos. 5 mutaciones detectadas. (b) de CI-1/CI-2 sigue sin cumplirse.
+
 ## 2026-10-31 (8) - Circuitos: primer examen real de CCE
 
 - Examen Final de CCE del 12-01-2024 (aportado por el usuario; el PDF no está en el repo, se cita por SHA-256): los tres problemas transcritos en `test_circuits_examen_cce_20240112.py` (22). **Sin solución oficial**: la referencia es una resolución a mano en fracciones, contrastada con el MNA exacto (P1), la enumeración a tramos con el zener como dos diodos (P2) y las calculadoras de polarización, potenciómetro y margen dinámico (P3). Todo coincide. El criterio (b) de CI-1/CI-2 sigue sin cumplirse (gate CI0–CI5 §3.1).
