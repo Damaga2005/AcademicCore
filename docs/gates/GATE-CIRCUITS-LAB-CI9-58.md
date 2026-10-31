@@ -10,7 +10,7 @@ Fecha: 2026-10-31 · Rama: `claude/ci9-54-shooting-log0`. Sigue a CI9-56 §7 y C
 | Nº 2 y 4 de la familia | **Umbral del shooting medido; la discrepancia con el dominio es truncación** (§1). Contraste con ngspice: no hecho |
 | Nº 0 | **Sin medida posible**: el dominio no da umbral (inestable en todo el barrido, K = 12) y ngspice aborta (CI9-53) |
 | Hartley con GP | **Contrastado con el shooting: −1,4·10⁻⁵** (§2). Contra ngspice sigue sin poderse (aborta) |
-| Pierce con GP | **Contrastado con el shooting: −7,5·10⁻⁶ (K = 6), −7,0·10⁻⁶ (K = 10)**; contraste con ngspice **poco preciso** (§3) |
+| Pierce con GP | **Contrastado con el shooting: −7,5·10⁻⁶ (K = 6), −7,0·10⁻⁶ (K = 10); con ngspice (400 ppc): ≈ 1,2·10⁻⁴** (§3) |
 | Umbral de ngspice (no σ en un punto) en nº 6–8, causa del nº 7 | Ver §4: en curso al escribir esto |
 | Validación independiente de K = 6; K = 12 | Ver §5 |
 | Ítem 12 (TR, Early, alta inyección, XTF, PTF, XCJC < 1, sustrato) | **No hecho** (§6) |
@@ -64,8 +64,22 @@ Frecuencia de la envolvente 3,22 kHz. **Contra ngspice** (`.model` GP completo; 
 | 1,02 | +254,8 | +221,2 | −33,6 | 0,078 |
 
 Interpolando σ de ngspice, su umbral queda en 1,0016 veces el del shooting (a 100 ppc, **dos puntos, residuos del
-ajuste 0,06–0,08 frente a 0,01–0,02 en los Colpitts, sin afinar el paso**). Es consistente con σ del mismo signo y
-orden, pero **no basta para afirmar un acuerdo mejor que ~2·10⁻³** con ngspice.
+ajuste 0,06–0,08 frente a 0,01–0,02 en los Colpitts, sin afinar el paso**): insuficiente para afirmar nada mejor
+que ~2·10⁻³.
+
+A 400 ppc (`circuits_pierce_gp_ngspice.py 4.3920035e-8 400 0,99 1,0 1,01`), diferencia ngspice − shooting en 1/s:
+
+| CE/umbral | σ shooting | σ ngspice | Diferencia | residuo |
+|---|---|---|---|---|
+| 0,99 | −131,25 | −128,10 | +3,14 | 0,057 |
+| 1,00 | 0 | +1,68 | +1,68 | 0,025 |
+| 1,01 | +128,64 | +129,62 | +0,98 | 0,006 |
+
+Con la pendiente de σ del shooting (≈ 1,3·10⁴ 1/s por unidad relativa de CE) el umbral de ngspice queda ≈ 1,3·10⁻⁴
+**por debajo** del del shooting y el del dominio (K = 6) a **≈ +1,2·10⁻⁴ del de ngspice**. La diferencia baja con el
+paso (100 → 400 ppc), el signo es coherente en los tres CE, pero los residuos de 0,057 en 0,99 y 0,025 en 1,00 son
+mayores que los de los Colpitts: **acuerdo del orden de 10⁻⁴, no mejor**, y a 400 ppc no se probó que haya
+convergido.
 
 ## 4. Umbral de ngspice en los nº 6, 7 y 8 (400 ppc, protocolo limpio, varios CE)
 
