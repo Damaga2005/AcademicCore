@@ -917,16 +917,21 @@ class CircuitsService:
         return circuit.to_netlist()
 
     # -- SPICE de subconjunto (§B.6, CI-5) -----------------------------------------------
-    def spice_netlist(self, project: str, circuit_name: str) -> str:
-        """El circuito como netlist SPICE canónico: lo que lee un simulador de fuera."""
-        from academic_core.domain.circuits.circuits.spice import genera_spice_informe
+    def spice_netlist(self, project: str, circuit_name: str, variante: str = "ngspice") -> str:
+        """El circuito como netlist SPICE: lo que lee un simulador de fuera.
+
+        `variante` es `ngspice` (canónico), `ltspice` o `pspice` (§7.6.3)."""
+        from academic_core.domain.circuits.circuits.spice import (
+            genera_spice_informe,
+            genera_spice_jerarquico,
+        )
         circuito, biblioteca = self._circuito_y_biblioteca(project, circuit_name)
         if any(c.type.upper() == "X" for c in circuito.components):
-            # SPICE no conoce las hojas del editor: se exporta el circuito aplanado
-            # (antes el bloque salía como un comentario y su contenido se perdía)
-            from academic_core.domain.circuits.circuits.bloques import aplanar
-            circuito = aplanar(circuito, biblioteca)
-        texto, avisos = genera_spice_informe(circuito)
+            # §7.6.3: cada hoja como `.subckt` (antes se aplanaba y antes aún el
+            # bloque salía como comentario y su contenido se perdía)
+            texto, avisos = genera_spice_jerarquico(circuito, biblioteca, variante)
+        else:
+            texto, avisos = genera_spice_informe(circuito, variante)
         if avisos:
             # lo que el netlist no reproduce va en el propio fichero, visible
             cabecera, resto = texto.split("\n", 1)

@@ -847,7 +847,26 @@ _SUF_DE_PREFIJO = {"T": "t", "G": "g", "M": "meg", "k": "k", "m": "m", "u": "u",
                    "µ": "u", "n": "n", "p": "p", "f": "f"}
 
 
-def _modelo_desde_motor(comp: Component):
+def _avisos_de_destino(circuito: Circuit, variante: str) -> list[str]:
+    """Lo que el simulador de destino rechaza aunque ngspice lo trague (§7.6.3)."""
+    from academic_core.domain.circuits.circuits.drc_electrico import flotantes
+    avisos = [f"{h.ref or 'circuito'}: {h.motivo}; {variante} no podrá resolverlo"
+              for h in flotantes(circuito) if h.codigo == "E-FLOTANTE"]
+    if variante == "pspice":
+        conexiones: dict[str, int] = {}
+        for comp in circuito.components:
+            if (comp.metadata or {}).get("spice_serie_de"):
+                continue
+            for red in comp.pins.values():
+                conexiones[red] = conexiones.get(red, 0) + 1
+        for red, n in sorted(conexiones.items()):
+            if n < 2 and str(red).upper() not in ("0", "GND"):
+                avisos.append(f"nudo {red}: una sola conexión; PSpice lo rechaza "
+                              "(«Less than 2 connections at node»)")
+    return avisos
+
+
+def _modelo_desde_motor(comp: Component, omite_nulos: bool = False, prefijo: str = ""):
     """Tarjeta `.MODEL` equivalente a los parámetros del motor (o `None`).
 
     Inversa de `spice_modelos.aplica` con `W = L` y sin parásitas. `Vt` no
@@ -862,7 +881,7 @@ def _modelo_desde_motor(comp: Component):
         v = pr.get(k)
         return v.to_base() if isinstance(v, Quantity) else None
 
-    nombre = f"M_{comp.ref.upper()}"
+    nombre = f"M_{prefijo}{comp.ref.upper()}"
     aviso = ""
     try:
         if t == "D" and None not in (b("Is"), b("n"), b("Vt")):
@@ -877,14 +896,17 @@ def _modelo_desde_motor(comp: Component):
         elif t == "M" and None not in (b("Kp"), b("Vto")):
             vt = None
             signo = "" if str(pr.get("polarity", "NMOS")).upper() == "NMOS" else "-"
-            texto = (f"LEVEL=1 KP={b('Kp')} VTO={signo}{b('Vto')} "
-                     f"LAMBDA={b('Lambda') or 0} PHI={b('Phi') or 0} "
-                     f"GAMMA={b('Gamma') or 0}")
+            texto = f"LEVEL=1 KP={b('Kp')} VTO={signo}{b('Vto')}"
+            for clave, nombre_sp in (("Lambda", "LAMBDA"), ("Phi", "PHI"), ("Gamma", "GAMMA")):
+                if b(clave) or not omite_nulos:
+                    texto += f" {nombre_sp}={b(clave) or 0}"
             tipo = str(pr.get("polarity", "NMOS")).upper()
         elif t == "J" and None not in (b("Idss"), b("Vp")):
             vt = None
             vp = b("Vp")
-            texto = f"BETA={b('Idss') / (vp * vp)} VTO=-{vp} LAMBDA={b('Lambda') or 0}"
+            texto = f"BETA={b('Idss') / (vp * vp)} VTO=-{vp}"
+            if b("Lambda") or not omite_nulos:
+                texto += f" LAMBDA={b('Lambda') or 0}"
             tipo = "NJF" if str(pr.get("polarity", "NCHAN")).upper() == "NCHAN" else "PJF"
         else:
             return None
@@ -901,8 +923,50 @@ def genera_spice(circuito: Circuit) -> str:
     return genera_spice_informe(circuito)[0]
 
 
-def genera_spice_informe(circuito: Circuit) -> tuple[str, list]:
+#: destinos de la exportación (§7.6.3); `ngspice` es el canónico
+VARIANTES = ("ngspice", "ltspice", "pspice")
+
+#: tabla de traducción de §7.6.3: (tema, ngspice, LTspice, PSpice, qué hace el exportador).
+#: Solo recoge lo que el exportador emite. Las columnas de LTspice y PSpice
+#: **no** se han contrastado con esos programas (no hay ninguno en el entorno):
+#: se comprueban con ngspice en sus modos `ngbehavior=lt` y `ngbehavior=ps`.
+TRADUCCION = (
+    ("W y L del MOSFET sin escribir", "100 µm (DEFW/DEFL)", "depende del programa",
+     "depende del programa",
+     "ltspice/pspice: se escriben W=100u L=100u (lo que supuso la importación)"),
+    ("LAMBDA, GAMMA, PHI del MOSFET nivel 1 generado", "LAMBDA=0 GAMMA=0 PHI=0",
+     "defecto", "defecto",
+     "ltspice/pspice: solo se escriben los no nulos (LAMBDA y GAMMA valen 0 por "
+     "defecto; PHI no influye con GAMMA = 0)"),
+    ("Parámetros de .MODEL importados", "tal cual", "mismo nombre si existe",
+     "mismo nombre si existe", "se copian tal cual y se avisa"),
+    ("Extras de R/C/L (TC=, IC=…)", "tal cual", "sin comprobar", "sin comprobar",
+     "se copian tal cual y se avisa"),
+    ("Nudo con una sola conexión", "lo resuelve si hay camino DC",
+     "lo resuelve si hay camino DC", "error «Less than 2 connections»",
+     "pspice: se avisa"),
+    ("Nudo sin camino DC a tierra", "matriz singular", "matriz singular",
+     "error «floating node»", "todas: se avisa"),
+    ("Op-amp ideal O, transformador ideal T", "no existen", "no existen", "no existen",
+     "comentario y aviso (igual en las tres)"),
+    ("Tierra GND", "0", "0", "0", "siempre 0"),
+    ("Sufijo M", "mili", "mili", "mili", "mega se escribe MEG; nunca F suelta (femto)"),
+)
+
+
+def genera_spice_informe(circuito: Circuit, variante: str = "ngspice", *,
+                         interfaces: dict | None = None,
+                         prefijo_modelo: str = "") -> tuple[str, list]:
     """Circuit → (SPICE canónico, avisos de lo que el netlist no reproduce).
+
+    `variante` elige el destino (`VARIANTES`); lo que cambia está en
+    `TRADUCCION`. Las variantes `ltspice` y `pspice` no se han comprobado con
+    esos programas, y el netlist lo dice en su cabecera.
+
+    `interfaces` (hoja → pines en orden) lo pasa `genera_spice_jerarquico`:
+    con él, un bloque `X` sale como instancia `X… nudos HOJA`; sin él, como
+    comentario y aviso (no hay `.subckt` que lo defina). `prefijo_modelo`
+    separa los `.MODEL` generados dentro de hojas distintas.
 
     La tierra (`0` o `GND`) sale siempre como `0`. Lo que SPICE no tiene
     como elemento (op-amp ideal `O`, transformador ideal `T` suelto) se
@@ -910,12 +974,19 @@ def genera_spice_informe(circuito: Circuit) -> tuple[str, list]:
     circuito. Las bobinas acopladas que vinieron de una `K` se reescriben
     como `L1`, `L2` y `K` (no como su equivalente).
     """
+    if variante not in VARIANTES:
+        raise ValueError(f"variante SPICE desconocida: {variante!r}; "
+                         f"se admiten {', '.join(VARIANTES)}")
+    otra = variante != "ngspice"
     avisos: list[str] = []
 
     def g(n):
         return "0" if isinstance(n, str) and n.upper() == "GND" else n
 
     lineas = [f"* {circuito.name} [engcircuit/6.0]"]
+    if otra:
+        lineas.append(f"* destino: {variante} (traducción de §7.6.3; no contrastada "
+                      f"con {variante}, solo con ngspice en modo compatible)")
     propios: dict[str, tuple] = {}
     for comp in sorted(circuito.components, key=lambda c: c.ref.upper()):
         t = comp.type.upper()
@@ -935,6 +1006,9 @@ def genera_spice_informe(circuito: Circuit) -> tuple[str, list]:
             continue
         if t in ("R", "C", "L"):
             extra = comp.parameters.get("spice_extra", "")
+            if extra and otra:
+                avisos.append(f"{comp.ref}: «{extra}» se copia tal cual; está escrito "
+                              f"para ngspice y no se ha comprobado en {variante}")
             lineas.append(f"{comp.ref.upper()} {p['1']} {p['2']} "
                           f"{_spice_val(comp.value)}" + (f" {extra}" if extra else ""))
         elif t in ("V", "I"):
@@ -983,7 +1057,7 @@ def genera_spice_informe(circuito: Circuit) -> tuple[str, list]:
                 p = {k: g(v) for k, v in md["spice_nodos"].items()}
             mod = md.get("spice_model_name") or comp.parameters.get("spice_model_name", "")
             if not mod:
-                generado = _modelo_desde_motor(comp)
+                generado = _modelo_desde_motor(comp, omite_nulos=otra, prefijo=prefijo_modelo)
                 if generado:
                     mod, tipo, texto_p, aviso = generado
                     propios[mod] = (tipo, texto_p)
@@ -993,8 +1067,21 @@ def genera_spice_informe(circuito: Circuit) -> tuple[str, list]:
                     avisos.append(f"{comp.ref}: sin modelo ni parámetros del motor; "
                                   "SPICE pedirá una tarjeta .MODEL")
             extra = md.get("spice_instancia", "")
+            if otra and t == "M":
+                # la importación supuso el W = L = 100 µm de ngspice; fuera de
+                # ngspice el defecto puede ser otro, así que se escribe
+                palabras = {w.split("=")[0].upper() for w in extra.split() if "=" in w}
+                extra = " ".join([extra] + [f"{k}=100u" for k in ("W", "L")
+                                            if k not in palabras]).strip()
             nodos = " ".join(p[x] for x in _PINES_SEMI[t])
             lineas.append(f"{comp.ref.upper()} {nodos} {mod} {extra}".rstrip())
+        elif t == "X" and interfaces is not None:
+            hoja = str((comp.parameters or {}).get("sheet", ""))
+            orden = interfaces.get(hoja)
+            if orden is None or set(orden) != set(p):
+                raise ValueError(f"{comp.ref}: la hoja {hoja!r} no está en la biblioteca "
+                                 "o su interfaz no casa")
+            lineas.append(f"{comp.ref.upper()} {' '.join(p[x] for x in orden)} {hoja}")
         elif t == "O":
             lineas.append(f"* {comp.ref.upper()} op-amp ideal (sin SPICE nativo)")
             avisos.append(f"{comp.ref}: el op-amp ideal no tiene elemento SPICE; sale "
@@ -1022,10 +1109,80 @@ def genera_spice_informe(circuito: Circuit) -> tuple[str, list]:
     for nombre in sorted(modelos):
         tipo, params = modelos[nombre]
         lineas.append(f".MODEL {nombre} {tipo}({params})")
+        if otra and nombre not in propios and params:
+            avisos.append(f".MODEL {nombre}: parámetros copiados con los nombres de "
+                          f"ngspice ({params}); no se ha comprobado cada uno en {variante}")
+    avisos.extend(_avisos_de_destino(circuito, variante))
     lineas.append(".OP")
     lineas.append(".end")
     return "\n".join(lineas) + "\n", avisos
 
 
-__all__ = ["MAX_BYTES", "MAX_PROFUNDIDAD_SUBCKT", "InformeSpice", "genera_spice",
-           "genera_spice_informe", "parse_spice"]
+def genera_spice_jerarquico(circuito: Circuit, biblioteca: dict,
+                            variante: str = "ngspice") -> tuple[str, list]:
+    """§7.6.3: el circuito con sus bloques como `.subckt` (sin aplanar).
+
+    Cada hoja alcanzable sale una vez como `.subckt HOJA pines…`, con los
+    pines en el orden de su interfaz; la tierra `0` es global en SPICE, igual
+    que en `bloques.aplanar`. Los `.MODEL` van todos arriba (SPICE los ve desde
+    dentro de los subcircuitos); los generados dentro de una hoja llevan su
+    nombre (`M_HOJA_D1`). Antes de escribir se aplana una vez para que una hoja
+    que falta, un ciclo o una interfaz que no casa den el mismo error explicado.
+    """
+    from academic_core.domain.circuits.circuits.bloques import aplanar
+    plano = aplanar(circuito, biblioteca)               # valida (errores de §7.14)
+    interfaces = {nombre: tuple(h.interfaz) for nombre, h in biblioteca.items()}
+    usadas: list[str] = []
+
+    def recorre(c: Circuit) -> None:
+        for comp in c.components:
+            if comp.type.upper() == "X":
+                hoja = str((comp.parameters or {}).get("sheet", ""))
+                if hoja not in usadas:
+                    usadas.append(hoja)
+                    recorre(biblioteca[hoja].circuito)
+
+    recorre(circuito)
+    modelos: dict[str, str] = {}
+    avisos: list[str] = []
+
+    def separa(texto: str, donde: str) -> list[str]:
+        cuerpo = []
+        for ln in texto.splitlines():
+            if ln.startswith(".MODEL "):
+                nombre = ln.split()[1]
+                previo = modelos.setdefault(nombre, ln)
+                if previo != ln:
+                    avisos.append(f"{donde}: .MODEL {nombre} ya definido con otros "
+                                  "parámetros; se queda el primero")
+            elif ln in (".OP", ".end") or ln.startswith("* AVISO"):
+                continue
+            else:
+                cuerpo.append(ln)
+        return cuerpo
+
+    def propios_de_la_hoja(a: str) -> bool:
+        # flotantes y nudos de una conexión solo tienen sentido en el circuito
+        # entero: una hoja suelta tiene sus pines «colgando» por construcción
+        return "no podrá resolverlo" not in a and "una sola conexión" not in a
+
+    texto, av = genera_spice_informe(circuito, variante, interfaces=interfaces)
+    avisos.extend(a for a in av if propios_de_la_hoja(a))
+    avisos.extend(_avisos_de_destino(plano, variante))
+    arriba = separa(texto, "arriba")
+    definiciones: list[str] = []
+    for hoja in sorted(usadas):
+        h = biblioteca[hoja]
+        t_hoja, av = genera_spice_informe(h.circuito, variante, interfaces=interfaces,
+                                          prefijo_modelo=f"{hoja.upper()}_")
+        avisos.extend(f"hoja {hoja}: {a}" for a in av if propios_de_la_hoja(a))
+        cuerpo = [ln for ln in separa(t_hoja, f"hoja {hoja}")
+                  if not ln.startswith("* ") or "(sin SPICE nativo)" in ln
+                  or "transitorio" in ln]
+        definiciones += [f".subckt {hoja} {' '.join(h.interfaz)}", *cuerpo, f".ends {hoja}"]
+    lineas = arriba + definiciones + [modelos[n] for n in sorted(modelos)] + [".OP", ".end"]
+    return "\n".join(lineas) + "\n", avisos
+
+
+__all__ = ["MAX_BYTES", "MAX_PROFUNDIDAD_SUBCKT", "TRADUCCION", "VARIANTES", "InformeSpice",
+           "genera_spice", "genera_spice_informe", "genera_spice_jerarquico", "parse_spice"]

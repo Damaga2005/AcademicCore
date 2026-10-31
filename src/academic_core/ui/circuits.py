@@ -2306,6 +2306,10 @@ class EngineeringPanel(QWidget):
         from pathlib import Path
         from PySide6.QtWidgets import QFileDialog
         filtro, ext = self._SALIDA_FILTROS.get(clave, ("Texto (*.txt)", ".txt"))
+        if clave == "spice":
+            texto = self._spice_para_destino(texto)
+            if texto is None:
+                return
         path, _ = QFileDialog.getSaveFileName(
             self, "Exportar salida", f"{self.circuit_name or 'circuito'}{ext}", filtro)
         if not path:
@@ -2316,6 +2320,25 @@ class EngineeringPanel(QWidget):
             show_ui_error(self, e, "Exportar salida")
             return
         information(self, "Salida exportada", f"Guardada en {path}.")
+
+    def _spice_para_destino(self, texto: str) -> str | None:
+        """§7.6.3: preguntar para qué simulador es el netlist (ngspice por defecto)."""
+        from PySide6.QtWidgets import QInputDialog
+        etiquetas = {"ngspice (recomendado)": "ngspice",
+                     "LTspice (sin contrastar con LTspice)": "ltspice",
+                     "PSpice (sin contrastar con PSpice)": "pspice"}
+        elegido, ok = QInputDialog.getItem(self, "Exportar SPICE", "Simulador de destino",
+                                           list(etiquetas), 0, False)
+        if not ok:
+            return None
+        variante = etiquetas[elegido]
+        if variante == "ngspice" or not (self.project and self.circuit_name):
+            return texto
+        try:
+            return self.eng.spice_netlist(self.project, self.circuit_name, variante)
+        except Exception as e:
+            show_ui_error(self, e, "Exportar SPICE")
+            return None
 
     def _sch_place(self, ctype: str, gx: int, gy: int) -> None:
         spec = self.eng.component_spec(ctype)

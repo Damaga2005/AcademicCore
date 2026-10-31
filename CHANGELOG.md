@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-10-31 (4) - Circuitos CI-5: exportación §7.6.3 y plan de separación de paquetes
+
+- **CI-5 §7.6.3**: variantes de exportación `ngspice`/`ltspice`/`pspice` con tabla de traducción (`spice.TRADUCCION`) y avisos; los bloques del editor se exportan como `.subckt` (antes, aplanados); la UI pregunta el destino. 55 pruebas + 24 `external` (ngspice en modos `lt`/`ps`); 7 mutaciones detectadas. **No probado** con LTspice ni PSpice reales. `.param` sigue sin reexportarse.
+- `docs/migration/PLAN-SEPARACION-PAQUETES.md`: destinos de `digital`, `orbital`/`satcom`, `dsp`/`signals`, `physics`, `math`/`symbolic` y `mathlab` fuera de `domain/circuits`, inventario medido, ciclos a romper y pasos S-0 a S-6. Ningún paso ejecutado.
+
 ## 2026-10-31 (3) - Circuitos CI-4: deshacer hasta 200 pasos
 
 - Decisión del usuario: el historial del editor guarda **200** pasos (antes 100) en vez de «ilimitado»; §7.2 de `CIRCUITS_LAB.md` corregido. Rehacer (Ctrl+Y, Ctrl+Mayús+Z, botón) devuelve exactamente al estado previo a deshacer.

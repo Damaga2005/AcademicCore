@@ -22,7 +22,7 @@ cerradas o con valor por defecto.
 | **CI-2** CCE y AC | ✅ | **✗ no verificado** (corrección §3) | ✅ | ✅ | ✅ | ✅ | **Cerrada salvo (b)**: el gate de cierre daba (b) por cumplido sin serlo |
 | **CI-3** Dibujo dinámico | ✅ | n/a (fase de dibujo) | ✅ | ✅ | ✅ | ✅ | **Cerrada** (sin cambios; reverificada) |
 | **CI-4** Editor y biblioteca | ✅ | n/a | ✅ | ✅ | ✅ | ⏸ | **No cerrada**: quedan huecos propios (§4.3) |
-| **CI-5** Netlist y SPICE | ✅ | ⏸ solo en la máquina del usuario | ✅ | ✅ | ✅ | ✅ | **No cerrada**: B.6 completo; quedan §7.6.3 y el oráculo real (§5.3) |
+| **CI-5** Netlist y SPICE | ✅ | ⏸ solo en la máquina del usuario | ✅ | ✅ | ✅ | ✅ | **No cerrada**: B.6 y §7.6.3 hechos salvo `.param` reexportado (§5.4); falta el oráculo real (§5.3), solo en la máquina del usuario |
 
 «n/a» se justifica en cada sección. ⏸ = pendiente y nombrado. Ninguna fila
 dice «certificada»: la suite pasa (§6) y CI de GitHub no se ha ejecutado.
@@ -179,9 +179,35 @@ ciclos, fase AC): todas detectadas.
 | Ítem | Estado |
 |---|---|
 | Oráculo real `CCE\PSPICE\Circuito 2.cir/.out` | **no ejecutado aquí**: el fichero solo existe en el OneDrive del usuario y su prueba se salta (pasó el 2026-10-14, gate `-CI0-CI5.md`). Hay que volver a pasarla en esa máquina con estos cambios |
-| §7.6.3 variantes de exportación `ltspice`/`pspice` con tabla de traducción | **no hecho**: sin PSpice ni LTspice no hay oráculo con el que comprobarlas |
+| §7.6.3 variantes `ltspice`/`pspice` con tabla de traducción y `.subckt` | **hecho** (§5.4); contrastado solo con ngspice en modo compatible, **no** con LTspice ni PSpice |
+| §7.6.3 `.param` en la exportación | **no hecho**: la importación evalúa las expresiones y el modelo canónico guarda números; el netlist exportado es el mismo circuito pero sin la expresión. Guardarla exige ampliar B.1 |
 | §7.6.2 fuera de B.6: `.func`, `B`, `S`/`W`, `T`/`O` (líneas), `PARAMS:` de subcircuito, `.lib`/`.include` del proyecto | fuera del subconjunto declarado (B.6); se rechazan con motivo |
 | Touchstone (B.7) | de CI-15/CI-10 (§21.2) |
+
+### 5.4 §7.6.3 exportación (añadido el 2026-10-31, tras la auditoría)
+
+* `spice.VARIANTES = ("ngspice", "ltspice", "pspice")` y `spice.TRADUCCION`
+  (tabla de traducción: tema, ngspice, LTspice, PSpice, qué hace el
+  exportador). Solo recoge lo que el exportador emite. Reglas: W/L del
+  MOSFET explícitos fuera de ngspice; LAMBDA/GAMMA nulos omitidos fuera de
+  ngspice; avisos de `.MODEL` importados y extras de R/C/L copiados tal cual;
+  aviso de nudo con una conexión (PSpice) y de nudo sin camino DC (las tres).
+  Las variantes llevan en la cabecera que no están contrastadas.
+* `genera_spice_jerarquico(circuito, biblioteca, variante)`: los bloques del
+  editor salen como `.subckt` (antes se aplanaban), con los pines en el orden
+  de la interfaz, la tierra global y los `.MODEL` generados con el nombre de
+  la hoja (`M_ETAPA_D1`). «Salidas…» y la exportación lo usan.
+* UI: «Exportar…» de la pestaña SPICE pregunta el simulador de destino.
+* Pruebas: `test_circuits_ci5_variantes.py` (55: reglas, ida y vuelta de
+  cada variante con 5 dispositivos importados y dibujados, jerarquía de dos
+  niveles, UI) y `test_circuits_ci5_variantes_ngspice.py` (24, `external`:
+  cada variante en ngspice con `ngbehavior=lt`/`ps` frente al original y
+  frente al motor; jerarquía en las tres). Mutaciones: 7 (W/L, nulos, aviso
+  PSpice, signo VTO del JFET, LAMBDA no nula, orden de pines del `.subckt`,
+  prefijo de modelo): todas detectadas.
+* **Límite**: la regla de W/L no la distingue el oráculo (ngspice usa 100 µm
+  en todos sus modos); la detecta solo la prueba de texto. Que LTspice y
+  PSpice reales acepten estos netlists **no está probado**.
 
 ## 6. Comprobaciones ejecutadas
 

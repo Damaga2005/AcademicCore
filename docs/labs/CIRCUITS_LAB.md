@@ -2597,7 +2597,7 @@ Título; comentarios (`*`, `;`); continuaciones (`+`); indiferente a mayúsculas
 #### 7.6.3 Exportación
 
 - `Circuit.to_netlist()` es determinista y parseable: se **amplía** con `.model`, `.param`, `.subckt`, comentarios de origen y bloque de análisis (`SimulationJob.build_netlist` ya inyecta `.op/.ac/.tran…` antes de `.end`).
-- **Variantes**: `ngspice` (defecto), `ltspice`, `pspice`, con **tabla de traducción** y avisos de lo que no existe en el destino.
+- **Variantes**: `ngspice` (defecto), `ltspice`, `pspice`, con **tabla de traducción** y avisos de lo que no existe en el destino. **Hecho** (2026-10-31): `spice.VARIANTES`, `spice.TRADUCCION`, `.subckt` por hoja (`genera_spice_jerarquico`); contrastado con ngspice en modos `lt`/`ps`, **no** con LTspice ni PSpice. `.param` no se reexporta (el modelo guarda el valor evaluado).
 - **Round-trip**: `SchematicDoc -> netlist -> parse -> Circuit'` con `Circuit ≡ Circuit'`; y `netlist -> ngspice -> resultado ≈ resultado nativo` (§8.13).
 
 #### 7.6.4 Trampas SPICE/PSPICE (regresión obligatoria)
