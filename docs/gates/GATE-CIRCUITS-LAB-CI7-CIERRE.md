@@ -88,3 +88,32 @@ Detalle y comandos en `GATE-CIRCUITS-LAB-AUDITORIA-2026-10-23.md`.
 
 `tests/test_circuits_ci7_*.py`: 15 ficheros, 162 pruebas recogidas (con los
 dos nuevos: `test_circuits_ci7_trazador.py`, 25, y `test_circuits_ci7_sparams.py`, 18).
+
+## 5. Reverificación del 2026-10-31: **reabierta**
+
+Este cierre comprobó la **lista** de §17.5. La fila de CI-7 en §21.2 remite
+también a §8, y §8.9.1/§8.10 dan **detalles obligatorios** de esas mismas
+piezas que no se comprobaron. Contrastados ahora con el código:
+
+| Pieza | Detalle obligatorio (§8.9.1 / §8.10) | Estado |
+|---|---|---|
+| Bode | `-3 dB` y banda de paso; asintótico + real | hecho |
+| Bode | **MF/MG**, **GBW**, referencia −20 dB/déc en la vista del laboratorio | **no hecho** (los márgenes existen en la página de control y en el diseño de compensación, no en `ui/bode.py`) |
+| Osciloscopio | disparo, acoplo AC/DC/GND, sonda ×1/×10 | hecho en `lab/instruments.py` |
+| Osciloscopio | **modo X-Y (Lissajous)** | **no hecho** |
+| Generador | **Rout = 50 Ω** | **no hecho** (no se modela) |
+| Multímetro | **carga el circuito** (R interna, «¡se simula!») | **no hecho en el instrumento**; existe como calculadora (`calc_intrusismo`, CI-8). T8-8 se prueba ahí |
+| Analizador de espectro | ventanas; **RBW** `Δf = fs/N` | solo ventana rectangular (declarada en `CONVENCION_ESPECTRO`); RBW no se muestra |
+| Gráficas (todas) | **diezmado min-max** hasta 10⁶ puntos y 60 fps | **no hecho / no medido** |
+| Gráficas (todas) | exportar CSV sin pérdidas | **defecto corregido**: `a_csv` no entrecomillaba y una coma en el nombre de la curva partía la fila; ahora con el módulo `csv` (T8-9) |
+
+Pruebas nuevas: `tests/test_circuits_ci7_reverificacion.py` (7: T8-8 con la
+fórmula cerrada, T8-9 releyendo el CSV con comas, comillas y tabuladores; el
+caso de la coma falla sin el arreglo). Las 179 pruebas de CI-7 y el barrido
+`jω` pasan (`python -m pytest -q -o addopts="" tests/test_circuits_ci7_*.py
+tests/test_circuits_barrido_jw.py`). Local; CI no ejecutado.
+
+**Veredicto:** cerrada respecto a la lista de §17.5; **reabierta** por los
+detalles de la tabla de arriba. Nichols, histograma de Monte Carlo y diagrama
+fasorial están en el catálogo de §8.9.1 pero no en la fila de CI-7; no se
+cuentan aquí.

@@ -19,7 +19,7 @@
 | · de ellos, con límite declarado | 124 |
 | `SIN_PRUEBA` (símbolo existente, ninguna prueba lo menciona) | 0 |
 | `SIN_ENLACE` (sin símbolo identificado) | 0 |
-| Con indicio de oráculo por nombre de fichero | 80 |
+| Con indicio de oráculo por nombre de fichero | 81 |
 | Excluidos del recuento | 1 |
 |   · `CI-CCE-1` | mención de rango («CI-CCE-1…10») en la nota de ids ambiguos, no un ítem |
 
@@ -71,7 +71,7 @@ Los ítems no se pueden dar por «ejecutados y pasando» desde esta tabla: el re
 | `CI-CCE-27` | Condensadores de acoplo/desacoplo y fuentes DC en pequeña señal | `ac.small_signal:solve_small_signal_ac`<br>`c.dibujo:a_pequena_senal` | `test_circuits_ci3.py`<br>`test_e03_explainable_engineering.py`<br>`test_f8j_small_signal_ac.py`<br>(+3) | ENLAZADO | — | no evaluado |
 | `CI-CCE-28` | BJT en conmutación (saturación como interruptor) | `c.control_carga:solve_conmutacion_bjt` | `test_circuits_ci9_conmutacion_bjt.py` | ENLAZADO | — | no evaluado |
 | `CI-CCE-29` | Característica V-I de bipolos y recta de carga | `c.tramos:caracteristica_i_v`<br>`c.trazador:traza_diodo` | `test_circuits_ci7_iv.py`<br>`test_circuits_ci7_trazador.py`<br>`test_circuits_ci9_diodo_circuito.py` | ENLAZADO | — | no evaluado |
-| `CI-CCE-30` | Errores de intrusismo de instrumentos (multímetro, osciloscopio) | `c.instrumentos:calc_intrusismo`<br>`c.instrumentos:calc_senal_osciloscopio` | `test_circuits_ci26_instrumentos.py` | ENLAZADO | — | no evaluado |
+| `CI-CCE-30` | Errores de intrusismo de instrumentos (multímetro, osciloscopio) | `c.instrumentos:calc_intrusismo`<br>`c.instrumentos:calc_senal_osciloscopio` | `test_circuits_ci26_instrumentos.py`<br>`test_circuits_ci7_reverificacion.py` | ENLAZADO | — | `test_circuits_ci7_reverificacion.py` |
 | `CI-CCE-31` | Simulación con PSPICE: netlist, `.OP`, Tellegen | `c.spice:genera_spice`<br>`c.simulacion:corre` | `test_circuits_auditoria.py`<br>`test_circuits_ci2_laplace_circuito.py`<br>`test_circuits_ci5_cierre.py`<br>(+6) | ENLAZADO | — | `test_circuits_auditoria.py`<br>`test_circuits_ci5_cierre_ngspice.py` |
 | `CI-CCE-32` | Linealidad y clasificación de teoremas aplicables | `c.teoremas:clasifica_elemento`<br>`c.teoremas:teoremas_aplicables`<br>`c.teoremas:verifica_superposicion` | `test_circuits_ci27_teoremas.py` | ENLAZADO | — | no evaluado |
 | `CI-CCE-33` | Circuitos con varias no linealidades combinadas | `mna.nonlinear:solve_nonlinear_dc` | `test_circuits_ci0_cierre.py`<br>`test_circuits_ci32_inversor_mos.py`<br>`test_circuits_ci4_drc_electrico.py`<br>(+17) | ENLAZADO | — | `test_circuits_ci5_cierre_ngspice.py`<br>`test_circuits_ci5_variantes_ngspice.py` |

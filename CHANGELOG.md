@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-10-31 (6) - Circuitos CI-7: reverificación (reabierta)
+
+- El cierre de CI-7 comprobó la lista de §17.5 pero no los detalles obligatorios de §8.9.1/§8.10 de las mismas piezas: faltan MF/MG/GBW en el Bode del laboratorio, modo X-Y, Rout 50 Ω del generador, carga del multímetro virtual, RBW y diezmado min-max. CI-7 queda **reabierta** con esa lista (gate CI-7 §5).
+- **Defecto**: la exportación CSV de las gráficas no entrecomillaba; una coma en el nombre de la curva partía la fila. Corregido con `csv`; T8-8 y T8-9 en `test_circuits_ci7_reverificacion.py` (7).
+
 ## 2026-10-31 (5) - Circuitos CI-6: auditoría de la simulación (no cerrada)
 
 - **Defecto** (S6-1): un barrido paramétrico o DC ponía el valor en la unidad de la pieza y no en unidades base (`R1 = 2 kohm` a 1000 Ω quedaba a 1000 kΩ); corregido con regresión.
