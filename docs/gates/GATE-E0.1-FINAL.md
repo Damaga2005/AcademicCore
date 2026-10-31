@@ -153,7 +153,7 @@ Iterations are shown only if they come from the real solver.
 
 ## digital-circuit/1
 
-- **Location:** `domain/engineering/digital_circuit.py`, outside the
+- **Location:** `domain/circuits/digital_circuit.py`, outside the
   certified package.
 - **Encoding:** canonical JSON with a sha256 digest. Decoding is strict
   (size, depth, duplicate keys, floats, NaN, unknown keys, order,

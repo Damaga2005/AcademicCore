@@ -19,19 +19,19 @@ import math
 
 import pytest
 
-from academic_core.domain.engineering.mathlab import complejos as K
-from academic_core.domain.engineering.mathlab import derive_mv
-from academic_core.domain.engineering.mathlab import dominio as D
-from academic_core.domain.engineering.mathlab import ecuaciones as E
-from academic_core.domain.engineering.mathlab import graficas as Gr
-from academic_core.domain.engineering.mathlab import inequaciones as I
-from academic_core.domain.engineering.mathlab import mvexpr as mx
-from academic_core.domain.engineering.mathlab import ramas as R
-from academic_core.domain.engineering.mathlab import series as S
-from academic_core.domain.engineering.mathlab import trig as T
-from academic_core.domain.engineering.mathlab import verify as V
-from academic_core.domain.engineering.symbolic import derive as SDer
-from academic_core.domain.engineering.symbolic import integrate as SInt
+from academic_core.domain.circuits.mathlab import complejos as K
+from academic_core.domain.circuits.mathlab import derive_mv
+from academic_core.domain.circuits.mathlab import dominio as D
+from academic_core.domain.circuits.mathlab import ecuaciones as E
+from academic_core.domain.circuits.mathlab import graficas as Gr
+from academic_core.domain.circuits.mathlab import inequaciones as I
+from academic_core.domain.circuits.mathlab import mvexpr as mx
+from academic_core.domain.circuits.mathlab import ramas as R
+from academic_core.domain.circuits.mathlab import series as S
+from academic_core.domain.circuits.mathlab import trig as T
+from academic_core.domain.circuits.mathlab import verify as V
+from academic_core.domain.circuits.symbolic import derive as SDer
+from academic_core.domain.circuits.symbolic import integrate as SInt
 from fractions import Fraction
 
 PI = math.pi

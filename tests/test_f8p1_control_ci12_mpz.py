@@ -18,11 +18,11 @@ from pathlib import Path
 
 import pytest
 
-from academic_core.domain.engineering.control import discrete as DI
-from academic_core.domain.engineering.control.errors import ControlError, ControlStatus
-from academic_core.domain.engineering.control.response import decimal_exp
-from academic_core.domain.engineering.control.tf import make_tf
-from academic_core.domain.engineering.math import (
+from academic_core.domain.circuits.control import discrete as DI
+from academic_core.domain.circuits.control.errors import ControlError, ControlStatus
+from academic_core.domain.circuits.control.response import decimal_exp
+from academic_core.domain.circuits.control.tf import make_tf
+from academic_core.domain.circuits.math import (
     DecimalComplex,
     decimal_cos,
     decimal_sin,
@@ -33,7 +33,7 @@ D = Decimal
 CTX = make_context()
 TOL = D("1e-30")
 MODULE = (Path(__file__).resolve().parents[1] / "src" / "academic_core"
-          / "domain" / "engineering" / "control" / "discrete.py")
+          / "domain" / "circuits" / "control" / "discrete.py")
 
 
 def approx(a, b, eps=TOL):
@@ -156,6 +156,6 @@ class TestExactness:
 
 class TestExports:
     def test_control_package_reexports(self):
-        import academic_core.domain.engineering.control as CT
+        import academic_core.domain.circuits.control as CT
         assert CT.matched_pole_zero is DI.matched_pole_zero
         assert CT.MatchedPoleZeroResult is DI.MatchedPoleZeroResult

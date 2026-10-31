@@ -8,12 +8,12 @@ import pkgutil
 
 import pytest
 
-import academic_core.domain.engineering.mathlab as pkg
-from academic_core.domain.engineering.mathlab import campos as CA
-from academic_core.domain.engineering.mathlab import contract as C
-from academic_core.domain.engineering.mathlab import fisica as FI
-from academic_core.domain.engineering.mathlab import graficas as G
-from academic_core.domain.engineering.mathlab import ramas as RA
+import academic_core.domain.circuits.mathlab as pkg
+from academic_core.domain.circuits.mathlab import campos as CA
+from academic_core.domain.circuits.mathlab import contract as C
+from academic_core.domain.circuits.mathlab import fisica as FI
+from academic_core.domain.circuits.mathlab import graficas as G
+from academic_core.domain.circuits.mathlab import ramas as RA
 from academic_core.errors import ValidationError
 
 for _m in pkgutil.iter_modules(pkg.__path__):

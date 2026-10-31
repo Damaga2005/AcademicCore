@@ -12,7 +12,7 @@ from __future__ import annotations
 import logging
 from dataclasses import dataclass
 
-from academic_core.domain.engineering.units import parse_quantity
+from academic_core.domain.circuits.units import parse_quantity
 from academic_core.errors import ConfigurationError, ValidationError
 from academic_core.logging_config import get_logger, log_event, new_correlation_id
 

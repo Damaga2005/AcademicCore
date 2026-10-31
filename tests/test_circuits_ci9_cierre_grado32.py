@@ -23,13 +23,13 @@ from pathlib import Path
 
 import pytest
 
-from academic_core.domain.engineering.circuits import filtros_opamp as FO
-from academic_core.domain.engineering.circuits.contrato import (
+from academic_core.domain.circuits.circuits import filtros_opamp as FO
+from academic_core.domain.circuits.circuits.contrato import (
     EntradaInvalida,
     con_precision,
 )
-from academic_core.domain.engineering.control.tf import TransferFunctionTF
-from academic_core.domain.engineering.math.decimal_complex import DecimalComplex
+from academic_core.domain.circuits.control.tf import TransferFunctionTF
+from academic_core.domain.circuits.math.decimal_complex import DecimalComplex
 
 mpmath = pytest.importorskip("mpmath")
 _NGSPICE = shutil.which("ngspice_con") or shutil.which("ngspice")
@@ -65,12 +65,12 @@ def test_por_encima_de_32_rechaza_impropias_y_no_finitas():
 
 
 def test_mezcla_de_radios_por_coeficiente():
-    from academic_core.domain.engineering.circuits.filtros import (
+    from academic_core.domain.circuits.circuits.filtros import (
         circuito_cascada,
         disena_filtro,
     )
-    from academic_core.domain.engineering.circuits.filtros_mna_s import MnaS
-    from academic_core.domain.engineering.circuits.filtros_topologias import OpAmpReal
+    from academic_core.domain.circuits.circuits.filtros_mna_s import MnaS
+    from academic_core.domain.circuits.circuits.filtros_topologias import OpAmpReal
 
     modelo = OpAmpReal(Decimal("1e5"), Decimal("1e5"), Decimal("3e5"), Decimal("5000"),
                        Decimal("300"))
@@ -112,13 +112,13 @@ def test_cascada_de_grado_alto_completo_contra_ngspice(tipo, n):
     sys.path.insert(0, str(Path(__file__).parent))
     from test_circuits_ci9_ola41_filtros_real import _REJILLA, _pico_ngspice, _spice
 
-    from academic_core.domain.engineering.circuits.filtros import (
+    from academic_core.domain.circuits.circuits.filtros import (
         circuito_cascada,
         circuito_etapa,
         disena_filtro,
     )
-    from academic_core.domain.engineering.circuits.filtros_mna_s import MnaS
-    from academic_core.domain.engineering.circuits.filtros_topologias import OpAmpReal
+    from academic_core.domain.circuits.circuits.filtros_mna_s import MnaS
+    from academic_core.domain.circuits.circuits.filtros_topologias import OpAmpReal
 
     modelo = OpAmpReal(Decimal("1e5"), Decimal("1e5"), Decimal("3e5"), Decimal("5000"),
                        Decimal("300"))

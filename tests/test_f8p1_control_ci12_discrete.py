@@ -18,17 +18,17 @@ from pathlib import Path
 
 import pytest
 
-from academic_core.domain.engineering.control import discrete as DI
-from academic_core.domain.engineering.control.errors import ControlError, ControlStatus
-from academic_core.domain.engineering.control.response import decimal_exp
-from academic_core.domain.engineering.control.statespace import (
+from academic_core.domain.circuits.control import discrete as DI
+from academic_core.domain.circuits.control.errors import ControlError, ControlStatus
+from academic_core.domain.circuits.control.response import decimal_exp
+from academic_core.domain.circuits.control.statespace import (
     StateSpace,
     make_statespace,
     ss_eigenvalues,
     tf_to_ss,
 )
-from academic_core.domain.engineering.control.tf import make_tf
-from academic_core.domain.engineering.math import (
+from academic_core.domain.circuits.control.tf import make_tf
+from academic_core.domain.circuits.math import (
     DecimalComplex,
     decimal_cos,
     decimal_sin,
@@ -39,7 +39,7 @@ D = Decimal
 CTX = make_context()
 EPS = D("1e-20")
 DISCRETE_MODULE = (Path(__file__).resolve().parents[1] / "src" / "academic_core"
-                   / "domain" / "engineering" / "control" / "discrete.py")
+                   / "domain" / "circuits" / "control" / "discrete.py")
 
 
 def approx(a, b, eps=EPS):
@@ -194,7 +194,7 @@ class TestExactness:
 
 class TestExports:
     def test_control_package_reexports(self):
-        import academic_core.domain.engineering.control as CT
+        import academic_core.domain.circuits.control as CT
         assert CT.matrix_exponential is DI.matrix_exponential
         assert CT.zoh is DI.zoh
         assert CT.tustin is DI.tustin

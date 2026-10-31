@@ -47,7 +47,7 @@ from dataclasses import dataclass
 
 from academic_core.application.digital_service import AnalyzerRequest, DigitalAnalysisService
 from academic_core.application.explain_render import ExplanationView, build_view, render_markdown, render_text
-from academic_core.domain.engineering import digital_circuit
+from academic_core.domain.circuits import digital_circuit
 from academic_core.domain.execution import EventKind, ExecutionTrace, compare
 from academic_core.domain.execution import analog as analog_trace
 from academic_core.domain.execution import analog_detail as detail_trace
@@ -97,7 +97,7 @@ class ExplainReplayView:
 
 def session_records(session) -> tuple:
     """The records of a lab session (typed access, no reflection)."""
-    from academic_core.domain.engineering.lab.model import LaboratorySession
+    from academic_core.domain.circuits.lab.model import LaboratorySession
 
     if not isinstance(session, LaboratorySession):
         raise ValidationError("INVALID_INPUT: expected a Virtual Lab session")

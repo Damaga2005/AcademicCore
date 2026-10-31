@@ -19,8 +19,8 @@ from decimal import Decimal
 
 import pytest
 
-from academic_core.domain.engineering.circuit import Circuit, Component
-from academic_core.domain.engineering.units import parse_quantity as q
+from academic_core.domain.circuits.circuit import Circuit, Component
+from academic_core.domain.circuits.units import parse_quantity as q
 
 
 def _circuito():
@@ -98,7 +98,7 @@ def test_el_punto_de_trabajo_muestra_el_diodo(tmp_path):
 
 def test_la_vista_i_v_marca_el_punto_de_operacion(qtbot):
     from academic_core.ui.iv import IvPlot
-    from academic_core.domain.engineering.circuits.tramos import (
+    from academic_core.domain.circuits.circuits.tramos import (
         SolucionCaracteristica,
     )
     solucion = SolucionCaracteristica(

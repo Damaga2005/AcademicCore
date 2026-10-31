@@ -13,8 +13,8 @@ from decimal import Decimal
 
 import pytest
 
-from academic_core.domain.engineering.circuits import semiconductores as S
-from academic_core.domain.engineering.circuits.contrato import EntradaInvalida
+from academic_core.domain.circuits.circuits import semiconductores as S
+from academic_core.domain.circuits.circuits.contrato import EntradaInvalida
 
 np = pytest.importorskip("numpy")
 constants = pytest.importorskip("scipy.constants")

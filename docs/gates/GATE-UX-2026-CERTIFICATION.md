@@ -102,7 +102,7 @@ Clasificación de todo lo que no fue verde:
 | Ambiental (previo a esta fase) | `test_conversor_equiv` | `markdownify` no instalado | Instalado `markdownify==1.2.3`; pasa |
 | Ambiental (previo) | 5 *golden* (`test_e0_g01_…`, 4 × `test_q5_g01_…`) | Fixtures con CRLF de un checkout anterior; `.gitattributes` exige LF | Reextraídos con `git checkout`; pasan |
 | Omitido, sin causa de código | 2 × `test_pdf.py:35` | `reportlab` ausente (no está en los requisitos) | Sigue *skipped* |
-| Preexistente / no relacionado | Rama local `pr-1` y `stash@{0}` ("temp", 18-sep, `domain/engineering/units.py`) | Anteriores al rediseño | Retirados después a petición: la rama estaba integrada en `main` y el contenido del stash (unidad `S`/`ADMITTANCE`) ya está en `main` |
+| Preexistente / no relacionado | Rama local `pr-1` y `stash@{0}` ("temp", 18-sep, `domain/circuits/units.py`) | Anteriores al rediseño | Retirados después a petición: la rama estaba integrada en `main` y el contenido del stash (unidad `S`/`ADMITTANCE`) ya está en `main` |
 
 **Fallos nuevos atribuibles al rediseño tras corregir: 0. Fallos de código preexistentes: 0. No se ocultó ningún fallo.**
 

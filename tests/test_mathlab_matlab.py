@@ -2,9 +2,9 @@
 """Pruebas unitarias para el Transpilador y Evaluador de MATLAB/Octave (§17)."""
 
 import pytest
-from academic_core.domain.engineering.mathlab import matlab_compat as MC
-from academic_core.domain.engineering.mathlab import verify as V
-from academic_core.domain.engineering.mathlab.calculators import C
+from academic_core.domain.circuits.mathlab import matlab_compat as MC
+from academic_core.domain.circuits.mathlab import verify as V
+from academic_core.domain.circuits.mathlab.calculators import C
 
 
 def test_transpilar_matrices_y_vectores():

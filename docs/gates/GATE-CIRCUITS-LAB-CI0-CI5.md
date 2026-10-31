@@ -1,6 +1,6 @@
 # Gate: CI-0 completo (formato) + CI-5 núcleo (SPICE)
 
-Fecha: 2026-10-14 · Spec: `docs/labs/CIRCUITS_LAB.md` Anexo B.1, B.6, §21 (CI-5) · Código: `src/academic_core/domain/engineering/circuits/{schematic,spice}.py`
+Fecha: 2026-10-14 · Spec: `docs/labs/CIRCUITS_LAB.md` Anexo B.1, B.6, §21 (CI-5) · Código: `src/academic_core/domain/circuits/circuits/{schematic,spice}.py`
 
 Dos entregas en una: se cierra el sexto entregable de CI-0 (formato `circuits/1`) y el núcleo de dominio de CI-5 (SPICE de subconjunto en las dos direcciones, verificado contra el `.cir`/`.out` real de CCE).
 

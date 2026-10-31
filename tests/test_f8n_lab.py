@@ -6,8 +6,8 @@ from decimal import Decimal as D
 
 import pytest
 
-from academic_core.domain.engineering.circuit import Circuit, Component
-from academic_core.domain.engineering.lab import (
+from academic_core.domain.circuits.circuit import Circuit, Component
+from academic_core.domain.circuits.lab import (
     AnalysisSpec,
     CurrentProbe,
     ExperimentDefinition,
@@ -25,14 +25,14 @@ from academic_core.domain.engineering.lab import (
     reset,
     run_experiment,
 )
-from academic_core.domain.engineering.lab.serialize import experiment_id
-from academic_core.domain.engineering.mna.analysis import (
+from academic_core.domain.circuits.lab.serialize import experiment_id
+from academic_core.domain.circuits.mna.analysis import (
     MCConfig,
     ObservableSpec,
     ParamAddress,
     UniformDist,
 )
-from academic_core.domain.engineering.units import parse_quantity as Q
+from academic_core.domain.circuits.units import parse_quantity as Q
 from f8n_lab_common import (
     add_ok,
     ammeter,
@@ -136,7 +136,7 @@ class TestSession:
         with pytest.raises(LabConfigError):
             reset(closed)
         # to_document still works on closed sessions.
-        from academic_core.domain.engineering.lab import to_document
+        from academic_core.domain.circuits.lab import to_document
         doc = to_document(closed, {})
         assert doc["state"] == "CLOSED"
 
@@ -275,7 +275,7 @@ class TestRun:
         assert r2.run_id == f"{eid}#2"
 
     def test_n018_snapshot_isolation(self):
-        from academic_core.domain.engineering.mna.analysis import circuit_digest
+        from academic_core.domain.circuits.mna.analysis import circuit_digest
         s = new_session()
         caller = divider()
         s = create_session("iso", caller)
@@ -315,7 +315,7 @@ class TestRun:
         assert r1.result_digest == r2.result_digest == r3.result_digest
 
     def test_n021_status_mapping(self):
-        from academic_core.domain.engineering.lab.run import map_engine_status
+        from academic_core.domain.circuits.lab.run import map_engine_status
         assert map_engine_status("converged") == "COMPLETED"
         assert map_engine_status("completed") == "COMPLETED"
         assert map_engine_status("solved") == "COMPLETED"
@@ -331,7 +331,7 @@ class TestRun:
             assert map_engine_status(weird) == "SOLVER_FAILURE"
 
     def test_n022_run_budget(self):
-        import academic_core.domain.engineering.lab.session as _sess
+        import academic_core.domain.circuits.lab.session as _sess
         old = _sess.MAX_RUNS_PER_SESSION
         _sess.MAX_RUNS_PER_SESSION = 2
         try:
@@ -352,8 +352,8 @@ class TestRun:
 
 class TestInstrumentsProbes:
     def test_n023_voltmeter_op(self):
-        from academic_core.domain.engineering.lab.model import lab_context
-        from academic_core.domain.engineering.mna.nonlinear import solve_nonlinear_dc
+        from academic_core.domain.circuits.lab.model import lab_context
+        from academic_core.domain.circuits.mna.nonlinear import solve_nonlinear_dc
         s = new_session()
         d = op_definition(probes=(("v", VoltageProbe("out", "0")),),
                           instruments=(voltmeter("m", "v"),))
@@ -382,7 +382,7 @@ class TestInstrumentsProbes:
         assert run.readings[1].data.value < 0  # V1 absorbs in divider? (loaded)
 
     def test_n025_instruments_pure(self):
-        from academic_core.domain.engineering.mna.analysis import circuit_digest
+        from academic_core.domain.circuits.mna.analysis import circuit_digest
         s = new_session()
         d = op_definition(probes=(("v", VoltageProbe("out", "0")),),
                           instruments=(voltmeter("m", "v"),))
@@ -394,7 +394,7 @@ class TestInstrumentsProbes:
         assert r1.result_digest == r2.result_digest
 
     def test_n026_scope_interpolation(self):
-        from academic_core.domain.engineering.lab import (
+        from academic_core.domain.circuits.lab import (
             InstrumentSpec, ScopeChannel,
         )
         from f8n_lab_common import rc_step, transient_config, transient_definition
@@ -411,7 +411,7 @@ class TestInstrumentsProbes:
         assert reading.status == "OK"
         scope = reading.data
         # Exact hits return committed values: compare against engine waves.
-        from academic_core.domain.engineering.mna.transient import solve_transient
+        from academic_core.domain.circuits.mna.transient import solve_transient
         direct = solve_transient(c, transient_config())
         traj = direct.node_trajectory("out")
         assert scope.channels[0].raw[0] == traj[0]
@@ -420,10 +420,10 @@ class TestInstrumentsProbes:
         assert len(scope.channels[0].times) == 50
 
     def test_n027_scope_resolution_independent(self):
-        from academic_core.domain.engineering.lab import InstrumentSpec, ScopeChannel
+        from academic_core.domain.circuits.lab import InstrumentSpec, ScopeChannel
         from f8n_lab_common import rc_step, transient_definition
-        from academic_core.domain.engineering.lab import MeasurementSpec as _MS
-        from academic_core.domain.engineering.lab import MeasurementKind as _MK
+        from academic_core.domain.circuits.lab import MeasurementSpec as _MS
+        from academic_core.domain.circuits.lab import MeasurementKind as _MK
         vals = []
         for n in (2, 10, 1000):
             c = rc_step()
@@ -441,7 +441,7 @@ class TestInstrumentsProbes:
         assert vals[0] == vals[1] == vals[2]
 
     def test_n028_scope_scaling_presentation_only(self):
-        from academic_core.domain.engineering.lab import InstrumentSpec, ScopeChannel
+        from academic_core.domain.circuits.lab import InstrumentSpec, ScopeChannel
         from f8n_lab_common import rc_step, transient_definition
         raws = []
         for vpd, off in ((D(1), D(0)), (D("0.5"), D("0.25"))):
@@ -457,7 +457,7 @@ class TestInstrumentsProbes:
         assert raws[0] == raws[1]
 
     def test_n029_ac_coupling(self):
-        from academic_core.domain.engineering.lab import InstrumentSpec, ScopeChannel
+        from academic_core.domain.circuits.lab import InstrumentSpec, ScopeChannel
         from f8n_lab_common import rc_step, transient_definition
         s = create_session("acc", rc_step())
         d = transient_definition(
@@ -472,7 +472,7 @@ class TestInstrumentsProbes:
         assert abs(mean) < D("1e-3")
 
     def test_n030_scope_config_leaves_digest(self):
-        from academic_core.domain.engineering.lab import InstrumentSpec, ScopeChannel
+        from academic_core.domain.circuits.lab import InstrumentSpec, ScopeChannel
         from f8n_lab_common import rc_step, transient_definition
         digests = []
         for n in (100, 500):
@@ -511,7 +511,7 @@ class TestInstrumentsProbes:
 
     def test_n033_resistor_transient_derivation(self):
         from f8n_lab_common import rc_step, transient_config, transient_definition
-        from academic_core.domain.engineering.mna.transient import solve_transient
+        from academic_core.domain.circuits.mna.transient import solve_transient
         c = rc_step()
         s = create_session("rder", c)
         d = transient_definition(
@@ -523,7 +523,7 @@ class TestInstrumentsProbes:
         direct = solve_transient(c, transient_config())
         tin = direct.node_trajectory("in")
         tout = direct.node_trajectory("out")
-        from academic_core.domain.engineering.lab.model import lab_context
+        from academic_core.domain.circuits.lab.model import lab_context
         with lab_context():
             expect = (tin[-1] - tout[-1]) / Q("1 kohm").to_base()
         assert run.readings[0].data.value == expect
@@ -543,7 +543,7 @@ class TestInstrumentsProbes:
             instruments=(ammeter("a", "il"),))
         _, run, _ = run_ok(s, d)
         assert run.readings[0].status == "OK"
-        from academic_core.domain.engineering.mna.transient import solve_transient
+        from academic_core.domain.circuits.mna.transient import solve_transient
         direct = solve_transient(c, transient_config())
         assert run.readings[0].data.value == direct.inductor_current("L1")[-1]
 
@@ -560,7 +560,7 @@ class TestInstrumentsProbes:
         assert not report.ok
 
     def test_n036_no_waveform_frequency_probes(self):
-        import academic_core.domain.engineering.lab as lab
+        import academic_core.domain.circuits.lab as lab
         assert not hasattr(lab, "WaveformProbe")
         assert not hasattr(lab, "FrequencyProbe")
 
@@ -603,9 +603,9 @@ class TestAliasing:
         assert len(s2.experiments[ids.index(old_id)].probes) == 1
 
     def test_empty_and_single_sample_waveforms(self):
-        from academic_core.domain.engineering.lab.waveform import make_waveform
-        from academic_core.domain.engineering.units import VOLTAGE
-        from academic_core.domain.engineering.lab import measure as _mm
+        from academic_core.domain.circuits.lab.waveform import make_waveform
+        from academic_core.domain.circuits.units import VOLTAGE
+        from academic_core.domain.circuits.lab import measure as _mm
         with pytest.raises(LabConfigError):
             make_waveform((), (), VOLTAGE, "V", "empty")
         one = make_waveform((D(0),), (D(1),), VOLTAGE, "V", "one")

@@ -8,7 +8,7 @@ up here instead of hard-coding an if/elif chain per topology.
 
 from __future__ import annotations
 
-from academic_core.domain.engineering.structural.types import TopologyType
+from academic_core.domain.circuits.structural.types import TopologyType
 from academic_core.domain.electronics.analyses import ANALYSES
 from academic_core.domain.electronics.concepts import CONCEPTS
 from academic_core.domain.electronics.equations import EQUATIONS, GENERAL_LAWS
@@ -94,7 +94,7 @@ def validate_registries() -> list[str]:
     for equation in EQUATIONS.values():
         if not equation.stable_id.startswith("equation:"):
             problems.append(f"equation {equation.stable_id!r}: bad id prefix")
-        from academic_core.domain.engineering.units import DIM_NAMES
+        from academic_core.domain.circuits.units import DIM_NAMES
         if equation.dimension not in DIM_NAMES.values():
             problems.append(f"{equation.stable_id}: unknown dimension {equation.dimension!r}")
 

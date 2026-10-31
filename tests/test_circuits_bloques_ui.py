@@ -28,8 +28,8 @@ def core(tmp_path):
 
 
 def _div():
-    from academic_core.domain.engineering.circuit import Circuit, Component
-    from academic_core.domain.engineering.units import parse_quantity as q
+    from academic_core.domain.circuits.circuit import Circuit, Component
+    from academic_core.domain.circuits.units import parse_quantity as q
     c = Circuit("div")
     c.add(Component("V1", "V", q("5 V"), {"+": "in", "-": "0"}, {}, {"x": 0, "y": 0}))
     c.add(Component("R1", "R", q("1 kohm"), {"1": "in", "2": "out"}, {}, {"x": 10, "y": 0}))
@@ -38,7 +38,7 @@ def _div():
 
 
 def _panel(qtbot, core, circuit):
-    from academic_core.ui.engineering import EngineeringPanel
+    from academic_core.ui.circuits import EngineeringPanel
     if core.engineering.repo.get_project("P") is None:
         core.engineering.create_project("P")
     core.engineering.repo.save_circuit("P", circuit)
@@ -63,7 +63,7 @@ def _select(panel, *refs):
 
 
 def _name(monkeypatch, nombre):
-    monkeypatch.setattr("academic_core.ui.engineering.prompt_form",
+    monkeypatch.setattr("academic_core.ui.circuits.prompt_form",
                         lambda *a, **k: {"name": nombre})
 
 
@@ -90,7 +90,7 @@ def test_la_biblioteca_sobrevive_a_reabrir_el_proyecto(qtbot, core, monkeypatch)
     assert set(lib) == {"tramo"}
 
     # reabrir el panel: la biblioteca vuelve cargada y el bloque sigue ahí
-    from academic_core.ui.engineering import EngineeringPanel
+    from academic_core.ui.circuits import EngineeringPanel
     otro = EngineeringPanel(core)
     qtbot.addWidget(otro)
     otro.resize(1300, 800)
@@ -152,7 +152,7 @@ def test_los_botones_se_encienden_cuando_toca(qtbot, core, monkeypatch):
 def test_compartir_publica_y_traer_avisa(qtbot, core, monkeypatch):
     panel = _panel(qtbot, core, _div())
     avisos = []
-    monkeypatch.setattr("academic_core.ui.engineering.information",
+    monkeypatch.setattr("academic_core.ui.circuits.information",
                         lambda parent, title, message, *a, **k: avisos.append(message))
     _name(monkeypatch, "tramo")
     _select(panel, "R1", "R2")

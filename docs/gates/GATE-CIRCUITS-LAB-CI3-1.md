@@ -1,7 +1,7 @@
 # Gate: CI-3 ola 1 — Dibujo dinámico (dominio)
 
 Fecha: 2026-10-14 · Spec: `docs/labs/CIRCUITS_LAB.md` §6 (dominio; sin
-animación aún) · Código: `src/academic_core/domain/engineering/circuits/dibujo.py`
+animación aún) · Código: `src/academic_core/domain/circuits/circuits/dibujo.py`
 
 Nueve modos de análisis como DATOS puros: cada uno transforma el
 circuito, explica cada sustitución (qué cambia y por qué) y se comprueba

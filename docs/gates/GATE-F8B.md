@@ -4,7 +4,7 @@
 
 - **Phase**: F8-B — General Linear Circuit Solver (Modified Nodal Analysis)
 - **Prior Baseline**: F8-A `CERTIFIED` (`136cc02`), F7-B8 `CERTIFIED`, unmodified by this phase.
-- **Scope**: A general DC linear resistive solver (`src/academic_core/domain/engineering/mna/`)
+- **Scope**: A general DC linear resistive solver (`src/academic_core/domain/circuits/mna/`)
   for arbitrary topologies built from ideal resistors (R) and ideal independent voltage/current
   sources (V, I), consuming the canonical `Circuit` model directly (no second circuit
   representation). No dependent sources, reactive elements, semiconductors, AC, transients, or

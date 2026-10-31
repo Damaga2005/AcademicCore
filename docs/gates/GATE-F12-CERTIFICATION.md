@@ -42,7 +42,7 @@ python -m pytest tests/test_f9_correction.py tests/test_f9b_domain_assessment.py
   es el único verificador de claims de F12** — sin segundo motor.
 - **D6/D7:** 7 `qtype`, `answer_spec` por tipo, `schema_version`/
   `content_version`, digests vía `dumps_canonical`+sha256.
-- **Solvers:** `domain/execution/*`, `domain/engineering/*`,
+- **Solvers:** `domain/execution/*`, `domain/circuits/*`,
   `ExecutionTrace` (`execution-trace/1`). No importados directamente
   por F12: la única puerta de entrada es `correct_answer` (F9).
 - **`engines/ai.py`:** stub Fase 0 real (`ModelBackend`/`OllamaBackend`/
@@ -87,7 +87,7 @@ actualizaron el conteo de migraciones, que la propia 020 exige.
   documentada, no relacionada con F12).
 - Seguridad: sin `eval`/`exec`/`compile` en `domain/tutor.py` ni
   `application/tutor.py` (test dedicado); `verify_claims` no importa
-  `domain/execution` ni `domain/engineering` directamente — delega
+  `domain/execution` ni `domain/circuits` directamente — delega
   siempre en `correct_answer` (F9).
 
 ## 5. Regresión amplia — suite completa sin filtrar (`pytest -m "not external"`)

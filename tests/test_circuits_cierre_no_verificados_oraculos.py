@@ -37,8 +37,8 @@ import pytest
 import sympy as sp
 from scipy.integrate import solve_ivp
 
-from academic_core.domain.engineering.circuits import calc_ac, calc_dc, calc_dispositivos, optoelectronica
-from academic_core.domain.engineering.circuits.contrato import EntradaInvalida
+from academic_core.domain.circuits.circuits import calc_ac, calc_dc, calc_dispositivos, optoelectronica
+from academic_core.domain.circuits.circuits.contrato import EntradaInvalida
 
 mp.mp.dps = 40
 

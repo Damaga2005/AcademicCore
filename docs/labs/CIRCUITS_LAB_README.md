@@ -93,7 +93,7 @@ principios innegociables bajo los cuales se ha construido todo el código (hered
      silencio** ni se devuelve un cero falso.
 
 8. **Un modelo, varias vistas (P8).**
-   - El `Circuit` canónico (`domain/engineering/circuit.py`, versión `engcircuit/6.0`) es la única
+   - El `Circuit` canónico (`domain/circuits/circuit.py`, versión `engcircuit/6.0`) es la única
      representación: esquema, netlist SPICE, tabla de componentes, matriz MNA y dibujo transformado
      son **vistas** del mismo objeto.
 
@@ -118,10 +118,10 @@ principios innegociables bajo los cuales se ha construido todo el código (hered
 
 ---
 
-## 2. Inventario Exhaustivo Módulo por Módulo (`domain/engineering/circuits/`)
+## 2. Inventario Exhaustivo Módulo por Módulo (`domain/circuits/circuits/`)
 
 A continuación se detallan los **46 módulos de dominio** del paquete propio del laboratorio,
-`src/academic_core/domain/engineering/circuits/`, sin omitir ninguna función ni clase pública. Los
+`src/academic_core/domain/circuits/circuits/`, sin omitir ninguna función ni clase pública. Los
 motores compartidos que el laboratorio **reutiliza** (`mna/`, `ac/`, `thevenin/`, `rf/`, `control/`)
 se resumen en §3.
 

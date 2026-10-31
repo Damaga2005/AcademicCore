@@ -55,13 +55,13 @@ import re
 from decimal import Decimal, localcontext
 from fractions import Fraction
 
-from academic_core.domain.engineering.symbolic.derive import derivative
-from academic_core.domain.engineering.symbolic.expr import FUNCTIONS, Expr, Sub, exact_value, invalid, parse, text
-from academic_core.domain.engineering.symbolic.integrate import antiderivative, definite
-from academic_core.domain.engineering.symbolic.normal import equivalent, normal_expr
-from academic_core.domain.engineering.symbolic.numeric import symbols, value
-from academic_core.domain.engineering.symbolic.solve import solve_linear, verify
-from academic_core.domain.engineering.symbolic.steps import StepLog
+from academic_core.domain.circuits.symbolic.derive import derivative
+from academic_core.domain.circuits.symbolic.expr import FUNCTIONS, Expr, Sub, exact_value, invalid, parse, text
+from academic_core.domain.circuits.symbolic.integrate import antiderivative, definite
+from academic_core.domain.circuits.symbolic.normal import equivalent, normal_expr
+from academic_core.domain.circuits.symbolic.numeric import symbols, value
+from academic_core.domain.circuits.symbolic.solve import solve_linear, verify
+from academic_core.domain.circuits.symbolic.steps import StepLog
 from academic_core.domain.execution.model import EventKind, ExecutionTrace, TraceRecorder, TraceValue, _invalid
 from academic_core.domain.execution.verification import NONE, NUMERIC, SYMBOLIC, labelled
 

@@ -1,6 +1,6 @@
 # Gate: CI-0 Cimientos del laboratorio de circuitos (COMPLETA 6/6)
 
-Fecha: 2026-10-09 · Ampliación 2026-10-14 · Spec: `docs/labs/CIRCUITS_LAB.md` §14.1, Anexo A, Anexo B.1, §20.2, §20.4 · Código: `src/academic_core/domain/engineering/circuits/`
+Fecha: 2026-10-09 · Ampliación 2026-10-14 · Spec: `docs/labs/CIRCUITS_LAB.md` §14.1, Anexo A, Anexo B.1, §20.2, §20.4 · Código: `src/academic_core/domain/circuits/circuits/`
 
 Este gate **no certifica el laboratorio de circuitos**: certifica sus cimientos, ahora los seis. **CI-0 completa 6 de 6** (el formato `circuits/1` lo trae `schematic.py`; detalle en `GATE-CIRCUITS-LAB-CI0-CI5.md`). No hay ninguna calculadora de circuitos todavía.
 

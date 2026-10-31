@@ -11,9 +11,9 @@ from decimal import Decimal
 import numpy as np
 import pytest
 
-from academic_core.domain.engineering.circuits import rf_lineas as rl
-from academic_core.domain.engineering.circuits import rf_sistemas as rs
-from academic_core.domain.engineering.circuits.contrato import VERIFICADO, EntradaInvalida
+from academic_core.domain.circuits.circuits import rf_lineas as rl
+from academic_core.domain.circuits.circuits import rf_sistemas as rs
+from academic_core.domain.circuits.circuits.contrato import VERIFICADO, EntradaInvalida
 
 F = float
 

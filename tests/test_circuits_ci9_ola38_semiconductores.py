@@ -23,13 +23,13 @@ from decimal import Decimal
 
 import pytest
 
-from academic_core.domain.engineering.circuits import dispositivos_ext as dx
-from academic_core.domain.engineering.circuits import fisica_semiconductores as fs
-from academic_core.domain.engineering.circuits.contrato import (
+from academic_core.domain.circuits.circuits import dispositivos_ext as dx
+from academic_core.domain.circuits.circuits import fisica_semiconductores as fs
+from academic_core.domain.circuits.circuits.contrato import (
     EntradaInvalida,
     con_precision,
 )
-from academic_core.domain.engineering.circuits.semiconductores import calc_cv_perfil
+from academic_core.domain.circuits.circuits.semiconductores import calc_cv_perfil
 
 mp = pytest.importorskip("mpmath")
 np = pytest.importorskip("numpy")

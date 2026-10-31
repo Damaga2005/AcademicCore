@@ -10,7 +10,7 @@ Cubre:
 
 import math
 
-from academic_core.domain.engineering.physics.calculadoras import calcular
+from academic_core.domain.circuits.physics.calculadoras import calcular
 
 
 def test_parcial_2019_p1_varetes_en_u():
@@ -704,7 +704,7 @@ def test_m_net_cap6_p1_condensador_dielectric():
 
 def test_auditoria_completa_laboratorio_fisica():
     """Valida la integridad de todas las operaciones del catálogo con sus muestras canónicas."""
-    from academic_core.domain.engineering.physics.muestras import audita_laboratorio_fisica
+    from academic_core.domain.circuits.physics.muestras import audita_laboratorio_fisica
 
     res = audita_laboratorio_fisica()
     assert res["certifica"] is True

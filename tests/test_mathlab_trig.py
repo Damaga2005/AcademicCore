@@ -19,9 +19,9 @@ from fractions import Fraction
 
 import pytest
 
-from academic_core.domain.engineering.mathlab import mvexpr as mx
-from academic_core.domain.engineering.mathlab import trig
-from academic_core.domain.engineering.mathlab import verify as V
+from academic_core.domain.circuits.mathlab import mvexpr as mx
+from academic_core.domain.circuits.mathlab import trig
+from academic_core.domain.circuits.mathlab import verify as V
 
 #: the canonical text is ASCII and round-trips through ``parse``; ``pretty`` is
 #: the Spanish Unicode form for the screen (§5.1), so it is not what a rule test
@@ -487,7 +487,7 @@ def test_la_calculadora_registra_que_familia_acto():
     A reduction that cannot be explained to a student is not finished, however
     correct the result is.
     """
-    import academic_core.domain.engineering.mathlab as ML
+    import academic_core.domain.circuits.mathlab as ML
 
     resultado = ML.calcular(ML.Peticion("simplificar", "sin(x)^2+cos(x)^2"))
     assert resultado.exacto == "1"
@@ -497,7 +497,7 @@ def test_la_calculadora_registra_que_familia_acto():
 
 
 def test_una_expresion_sin_trigonometria_no_inventa_pasos():
-    import academic_core.domain.engineering.mathlab as ML
+    import academic_core.domain.circuits.mathlab as ML
 
     resultado = ML.calcular(ML.Peticion("simplificar", "x+1"))
     assert not any(p.rule.startswith("trig.") for p in resultado.traza.steps)
@@ -907,7 +907,7 @@ def test_la_forma_normal_also_agrees_with_the_expression(texto):
     both are available, a disagreement is either a soundness bug or a difference in
     what they normalise to, and the first of those is worth catching.
     """
-    from academic_core.domain.engineering.mathlab import poly as P
+    from academic_core.domain.circuits.mathlab import poly as P
 
     original = mx.parse(texto)
     por_polinio = P.to_expr(P.as_poly(original))

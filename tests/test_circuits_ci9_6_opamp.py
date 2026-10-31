@@ -21,16 +21,16 @@ from fractions import Fraction
 
 import pytest
 
-from academic_core.domain.engineering.circuit import Circuit, Component
-from academic_core.domain.engineering.circuits.contrato import EntradaInvalida
-from academic_core.domain.engineering.circuits.opamp_lab import (
+from academic_core.domain.circuits.circuit import Circuit, Component
+from academic_core.domain.circuits.circuits.contrato import EntradaInvalida
+from academic_core.domain.circuits.circuits.opamp_lab import (
     MONTAJES,
     OPAMPS,
     analiza_opamp_real,
     realimentacion_estable,
     resuelve_opamp,
 )
-from academic_core.domain.engineering.units import Quantity, parse_unit
+from academic_core.domain.circuits.units import Quantity, parse_unit
 
 sympy = pytest.importorskip("sympy")
 A = sympy.Symbol("A", positive=True)
@@ -127,7 +127,7 @@ def test_montaje_contra_sympy(montaje, r, e):
     s = resuelve_opamp(montaje, r, e, a0="1e5")
     fallos = [(t, d) for t, ok, d in s.verificacion if not ok]
     assert not fallos, fallos
-    from academic_core.domain.engineering.circuits.calculadoras import _base, _mag
+    from academic_core.domain.circuits.circuits.calculadoras import _base, _mag
     rr = {k: Fraction(_base(_mag(v, "ohm", k))) for k, v in r.items()}
     ee = {k: Fraction(_base(_mag(v, "A" if k.startswith("I") else "V", k))) for k, v in e.items()}
     h = _simbolico(montaje, rr, ee)

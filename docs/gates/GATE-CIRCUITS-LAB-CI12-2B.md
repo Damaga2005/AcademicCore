@@ -1,7 +1,7 @@
 # Gate: CI-12.2 (segunda tanda, olas 21–38) — Linealización, descomposición de Kalman y acción integral (CI-CT-11/12)
 
 Fecha: 2026-10-19 · Spec: `docs/labs/CIRCUITS_LAB.md` §13.3.8 (CI-CT-10 a 12),
-§21.2.2 · Código: `src/academic_core/domain/engineering/control/nonlinear.py`
+§21.2.2 · Código: `src/academic_core/domain/circuits/control/nonlinear.py`
 (nuevo), `kalman.py` (nuevo), `state_design.py`, `statespace.py`, `__init__.py` y
 `ui/control.py`.
 
@@ -25,7 +25,7 @@ Todo con aritmética exacta (`Fraction`/`Decimal`); sin `float` en el dominio.
 
 ## 2. Ola 21 — linealización por jacobianos (CI-CT-12)
 
-Código: `src/academic_core/domain/engineering/control/nonlinear.py` (nuevo).
+Código: `src/academic_core/domain/circuits/control/nonlinear.py` (nuevo).
 
 El motor es exacto, así que una no linealidad **se declara** con polinomios
 racionales exactos: cada ecuación de estado es `f(z) = N(z)/D(z)` con
@@ -66,7 +66,7 @@ de alcance y se dice.
 
 ## 3. Ola 22 — acción integral por estado aumentado (CI-CT-11)
 
-Código: `src/academic_core/domain/engineering/control/state_design.py`.
+Código: `src/academic_core/domain/circuits/control/state_design.py`.
 
 `integral_action(a, b, c, poles)` → `IntegralAction`: el estado aumentado
 `z = [x; ξ]` con `ξ̇ = r − C x`, es decir `A' = [[A, 0], [−C, 0]]` y
@@ -91,7 +91,7 @@ son exactamente `−1, −2, −3`.
 
 ## 4. Ola 23 — descomposición de Kalman (CI-CT-11)
 
-Código: `src/academic_core/domain/engineering/control/kalman.py` (nuevo).
+Código: `src/academic_core/domain/circuits/control/kalman.py` (nuevo).
 
 `kalman_decomposition(ss)` → `KalmanDecomposition`: parte el espacio de estados
 en los cuatro subespacios **co** (controlable-observable), **cu**
@@ -150,7 +150,7 @@ en verde; con la selección amplia `pytest tests/ -k circuits` son **1223/1223**
 
 ## 7. Ola 25 — formas canónicas de estado (CI-CT-11)
 
-Código: `src/academic_core/domain/engineering/control/canonical.py` (nuevo).
+Código: `src/academic_core/domain/circuits/control/canonical.py` (nuevo).
 
 El spec §13.3.8 pide el paso `tf ↔ ss` con formas canónicas **controlable**,
 **observable** y **modal**. Las tres, con la transformación que las produce:
@@ -184,7 +184,7 @@ aproxima un autovalor irracional ni inventa una cadena de Jordan.
 
 ## 8. Ola 26 — modos ocultos y detectabilidad (CI-CT-11)
 
-Código: `src/academic_core/domain/engineering/control/kalman.py`.
+Código: `src/academic_core/domain/circuits/control/kalman.py`.
 
 `hidden_modes(ss)` → `HiddenModes`: los **modos ocultos** (la parte del estado
 que la salida no ve: los subespacios «cu» y «uu» de la descomposición de
@@ -198,7 +198,7 @@ polinomio es `s² + 3s + 2` → `STABLE` → detectable; con `A = [[0,1],[2,−3
 
 ## 9. Ola 27 — linealización trascendental con series exactas (CI-CT-12)
 
-Código: `src/academic_core/domain/engineering/control/jet.py` (nuevo).
+Código: `src/academic_core/domain/circuits/control/jet.py` (nuevo).
 
 Las trascendentales no se pueden derivar en aritmética exacta… salvo en su
 centro. El módulo representa la función por su **serie de Taylor** en los
@@ -225,7 +225,7 @@ el punto no es el centro de la serie.
 
 ## 11. Ola 29 — los números algebraicos de `mathlab` en el motor de control
 
-Código: `src/academic_core/domain/engineering/control/canonical.py`.
+Código: `src/academic_core/domain/circuits/control/canonical.py`.
 
 El repo **ya tenía** el motor de números algebraicos: `mathlab/algebraico.py`
 («Números algebraicos exactos en torres de extensiones cuadráticas») y
@@ -259,7 +259,7 @@ por par complejo). Dorado: `A = [[0,1],[-1,-1]]` → polos exactos
 
 ## 12. Ola 30 — la linealización simbólica exacta (motor de `mathlab`)
 
-Código: `src/academic_core/domain/engineering/control/symbolic.py` (nuevo).
+Código: `src/academic_core/domain/circuits/control/symbolic.py` (nuevo).
 
 Búsqueda en el repo antes de escribir: el motor simbólico de `mathlab` ya sabia
 esto. `mvexpr` trae el **parser** de expresiones y guarda las trascendentales
@@ -368,7 +368,7 @@ Al cerrar esta puerta queda escrito el criterio que se aplicó en las olas 25–
 y que se sigue: **antes de escribir aritmética nueva en el dominio `control/`,
 se busca en los módulos de `mathlab`** (`algebraico.py`, `algebra.py`,
 `serie_formal.py`, `mvexpr.py`, `derive_mv.py`, `raices.py`, `taylor_lagrange.py`,
-`lineal.py`) y en `domain/engineering/math/`; si ya existe, se **reutiliza**, y
+`lineal.py`) y en `domain/circuits/math/`; si ya existe, se **reutiliza**, y
 si no, se declara el hueco. Así se avoided duplicar el motor de números
 algebraicos, el de series formales y el simbólico, que ya estaban certificados.
 

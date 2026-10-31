@@ -25,7 +25,7 @@ from decimal import Decimal
 
 import pytest
 
-from academic_core.domain.engineering.circuits.compensacion import (
+from academic_core.domain.circuits.circuits.compensacion import (
     TIPOS,
     disena_adelanto,
     disena_carga_capacitiva,
@@ -34,8 +34,8 @@ from academic_core.domain.engineering.circuits.compensacion import (
     disena_polo_dominante,
     disena_retardo,
 )
-from academic_core.domain.engineering.circuits.contrato import EntradaInvalida
-from academic_core.domain.engineering.circuits.pasos import Traza
+from academic_core.domain.circuits.circuits.contrato import EntradaInvalida
+from academic_core.domain.circuits.circuits.pasos import Traza
 
 
 def _cerca(valor, esperado, relativo="1e-9") -> bool:
@@ -401,7 +401,7 @@ def test_el_panel_muestra_el_motivo_cuando_no_se_puede(qtbot):
 
 def test_el_panel_de_ingenieria_ofrece_el_boton():
     app = _app()
-    from academic_core.ui.engineering import EngineeringPanel
+    from academic_core.ui.circuits import EngineeringPanel
     panel = EngineeringPanel(app)
     assert panel.btn_compensacion.text().startswith("Compensación")
     assert "Miller" in panel.btn_compensacion.toolTip()

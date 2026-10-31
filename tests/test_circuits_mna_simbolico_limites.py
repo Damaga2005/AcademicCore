@@ -19,9 +19,9 @@ from __future__ import annotations
 
 from fractions import Fraction
 
-from academic_core.domain.engineering.circuit import Circuit, Component
-from academic_core.domain.engineering.circuits import mna_simbolico as mna
-from academic_core.domain.engineering.units import parse_quantity as q
+from academic_core.domain.circuits.circuit import Circuit, Component
+from academic_core.domain.circuits.circuits import mna_simbolico as mna
+from academic_core.domain.circuits.units import parse_quantity as q
 
 
 def _c(*comps):

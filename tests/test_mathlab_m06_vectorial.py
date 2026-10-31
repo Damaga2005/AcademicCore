@@ -16,15 +16,15 @@ from fractions import Fraction
 
 import pytest
 
-from academic_core.domain.engineering.mathlab import contract as C
-from academic_core.domain.engineering.mathlab import diferencial as DF
-from academic_core.domain.engineering.mathlab import multiple as MI
-from academic_core.domain.engineering.mathlab import mvexpr as mx
-from academic_core.domain.engineering.mathlab import rn as RN
-from academic_core.domain.engineering.mathlab import varias as MV
-from academic_core.domain.engineering.mathlab import vectorial as VE
-from academic_core.domain.engineering.mathlab import verify as V
-from academic_core.domain.engineering.mathlab.trace import Trace
+from academic_core.domain.circuits.mathlab import contract as C
+from academic_core.domain.circuits.mathlab import diferencial as DF
+from academic_core.domain.circuits.mathlab import multiple as MI
+from academic_core.domain.circuits.mathlab import mvexpr as mx
+from academic_core.domain.circuits.mathlab import rn as RN
+from academic_core.domain.circuits.mathlab import varias as MV
+from academic_core.domain.circuits.mathlab import vectorial as VE
+from academic_core.domain.circuits.mathlab import verify as V
+from academic_core.domain.circuits.mathlab.trace import Trace
 from academic_core.errors import UnsupportedError, ValidationError
 
 VORTICE = ["-y/(x^2+y^2)", "x/(x^2+y^2)"]
@@ -625,7 +625,7 @@ def test_pau_martin_p27_preimagen_cerrado():
 
 
 def test_pau_martin_p26_calculador_preimagen():
-    from academic_core.domain.engineering.mathlab import contract as C
+    from academic_core.domain.circuits.mathlab import contract as C
     peticion = C.Peticion(operacion="rn", entrada={"calculo": "preimagen", "expr": "x*exp(y) - y*exp(x)", "condicion": "> 1"})
     res = C.calcular(peticion)
     assert res.ok
@@ -644,7 +644,7 @@ def test_pau_martin_p65_lagrange_multiples_ligaduras_perdida_rango():
 
 def test_pau_martin_diferenciable_r3_suave():
     """Diferenciabilidad en R^3: f(x,y,z) = x^2+y^2+z^2 es C^1 => diferenciable en (0,0,0)."""
-    from academic_core.domain.engineering.mathlab import diferencial as DF
+    from academic_core.domain.circuits.mathlab import diferencial as DF
     res = DF.diferenciable("x^2+y^2+z^2", ["x", "y", "z"], {"x": 0, "y": 0, "z": 0})
     assert res.diferenciable is True
     assert res.parciales == ("0", "0", "0")
@@ -652,14 +652,14 @@ def test_pau_martin_diferenciable_r3_suave():
 
 def test_pau_martin_diferenciable_r3_no_diferenciable():
     """Definicio 3.2 (p. 29): f(x,y,z) = xyz/(x^2+y^2+z^2) extendida con 0 en (0,0,0) no es dif."""
-    from academic_core.domain.engineering.mathlab import diferencial as DF
+    from academic_core.domain.circuits.mathlab import diferencial as DF
     res = DF.diferenciable("x*y*z/(x^2+y^2+z^2)", ["x", "y", "z"], {"x": 0, "y": 0, "z": 0}, valor="0")
     assert res.diferenciable is False
 
 
 def test_pau_martin_diferenciable_r3_resto_acotado():
     """Proposicio 3.9 (p. 32): f(x,y,z) = (x^2+y^2+z^2)*sin(1/sqrt(x^2+y^2+z^2)) con f(0)=0 es dif."""
-    from academic_core.domain.engineering.mathlab import diferencial as DF
+    from academic_core.domain.circuits.mathlab import diferencial as DF
     res = DF.diferenciable("(x^2+y^2+z^2)*sin(1/sqrt(x^2+y^2+z^2))", ["x", "y", "z"], {"x": 0, "y": 0, "z": 0}, valor="0")
     assert res.diferenciable is True
 

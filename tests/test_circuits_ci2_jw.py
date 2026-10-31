@@ -15,11 +15,11 @@ from fractions import Fraction
 
 import pytest
 
-from academic_core.domain.engineering.circuit import Circuit, Component
-from academic_core.domain.engineering.circuits import simbolico as sim
-from academic_core.domain.engineering.math.decimal_complex import DecimalComplex
-from academic_core.domain.engineering.math.trig import decimal_pi, make_context
-from academic_core.domain.engineering.units import parse_quantity as q
+from academic_core.domain.circuits.circuit import Circuit, Component
+from academic_core.domain.circuits.circuits import simbolico as sim
+from academic_core.domain.circuits.math.decimal_complex import DecimalComplex
+from academic_core.domain.circuits.math.trig import decimal_pi, make_context
+from academic_core.domain.circuits.units import parse_quantity as q
 
 
 def _c(*comps):

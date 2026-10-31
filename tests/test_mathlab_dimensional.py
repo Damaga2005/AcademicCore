@@ -4,8 +4,8 @@ from __future__ import annotations
 
 import pytest
 
-import academic_core.domain.engineering.mathlab as ML
-from academic_core.domain.engineering.mathlab import dimensional as DM
+import academic_core.domain.circuits.mathlab as ML
+from academic_core.domain.circuits.mathlab import dimensional as DM
 
 L = DM.leer
 ELECTRICAS = {"P": "W", "V": "V", "R": "Ω", "t": "s", "C": "F", "I": "A", "K": "H"}
@@ -64,5 +64,5 @@ def test_nombres_de_varias_letras_no_se_parten():
                  dimensiones={"F": "N", "m1": "kg", "m2": "kg", "r": "m"}).exacto == \
         "[G] = M⁻¹·L³·T⁻²"
     # undeclared, «xy» still means x·y
-    import academic_core.domain.engineering.mathlab.mvexpr as mx
+    import academic_core.domain.circuits.mathlab.mvexpr as mx
     assert mx.variables(mx.parse("xy")) == {"x", "y"}

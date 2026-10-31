@@ -23,7 +23,7 @@ F7-B8 strictly operates as a **deterministic derived state** over the canonical 
 
 ## 2. Architecture & Components
 
-The structural analysis system is housed in `academic_core.domain.engineering.structural`:
+The structural analysis system is housed in `academic_core.domain.circuits.structural`:
 
 1. **Graph Representation (`elements.py`)**:
    - `StructuralNode`: Encapsulates net name, canonical connected pins, reference/ground identification, and floating status.
@@ -178,7 +178,7 @@ An **abstained** plan's digest also incorporates the same canonical structural f
 
 The architecture allows adding new rules (e.g. `DiodeRecognitionRule`, `OpAmpRecognitionRule`) without modifying `StructuralCircuitAnalyzer`:
 ```python
-from academic_core.domain.engineering.structural import (
+from academic_core.domain.circuits.structural import (
     RecognitionRule, RecognitionMatch, TopologyType, RuleRegistry, StructuralCircuitAnalyzer
 )
 

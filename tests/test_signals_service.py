@@ -9,17 +9,17 @@ from academic_core.application.signals_service import (
     SignalAnalysisReport,
     SignalsService,
 )
-from academic_core.domain.engineering.signals.library import (
+from academic_core.domain.circuits.signals.library import (
     cosine_n,
     delta_n,
     exponential_n,
     pulse_pL,
     rect_pulse_t,
 )
-from academic_core.domain.engineering.signals.model import Axis, Signal, SignalKind
-from academic_core.domain.engineering.signals.modulation import FDMChannel
-from academic_core.domain.engineering.signals.template import FilterTemplate, FilterType
-from academic_core.domain.engineering.signals.windows import WindowKind
+from academic_core.domain.circuits.signals.model import Axis, Signal, SignalKind
+from academic_core.domain.circuits.signals.modulation import FDMChannel
+from academic_core.domain.circuits.signals.template import FilterTemplate, FilterType
+from academic_core.domain.circuits.signals.windows import WindowKind
 
 
 def test_signals_service_signal_analysis():
@@ -211,12 +211,12 @@ def test_signals_service_spectrum_with_window_and_centering():
 
 def test_mathematical_edge_cases():
     """Verify P2 mathematical edge cases: complex filter, residuez, multirate origin, DC spectral read."""
-    from academic_core.domain.engineering.signals.errors import SignalsError, SignalsStatus
-    from academic_core.domain.engineering.signals.iir_design import sv_iir_d2, design_butterworth_iir
-    from academic_core.domain.engineering.signals.lti import EchoFIR
-    from academic_core.domain.engineering.signals.multirate import downsample, upsample
-    from academic_core.domain.engineering.signals.spectral_read import solve_inverse_spectrum
-    from academic_core.domain.engineering.signals.transfer_function import TransferFunctionZ, residuez
+    from academic_core.domain.circuits.signals.errors import SignalsError, SignalsStatus
+    from academic_core.domain.circuits.signals.iir_design import sv_iir_d2, design_butterworth_iir
+    from academic_core.domain.circuits.signals.lti import EchoFIR
+    from academic_core.domain.circuits.signals.multirate import downsample, upsample
+    from academic_core.domain.circuits.signals.spectral_read import solve_inverse_spectrum
+    from academic_core.domain.circuits.signals.transfer_function import TransferFunctionZ, residuez
 
     # 1. SignalsStatus.EMPTY enum exists
     assert SignalsStatus.EMPTY.value == "EMPTY"

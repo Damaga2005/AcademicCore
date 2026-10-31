@@ -4,7 +4,7 @@ Fecha: 2026-10-20 · Spec: `docs/labs/CIRCUITS_LAB.md` §17.5 (gráficas), §17.
 (accesibilidad), §8 (los análisis que se ven) · Código: `src/academic_core/ui/`
 (`plot.py`, `scope.py`, `bode.py`, `sweep.py`, `iv.py`, `smith.py`, `nyquist.py`,
 `meter.py`, `generador.py`, `spectrum.py`, `eye.py`, `mason.py`),
-`src/academic_core/domain/engineering/circuits/` (`asintotas.py`, `smith.py`,
+`src/academic_core/domain/circuits/circuits/` (`asintotas.py`, `smith.py`,
 `nyquist.py`, `simulacion.py`) · Pruebas: 13 ficheros nuevos de CI-7.
 
 CI-7 («Gráficas e instrumentos») estaba **pendiente** y es la fase que más

@@ -7,9 +7,9 @@ from fractions import Fraction
 
 import pytest
 
-from academic_core.domain.engineering.mathlab import compleja as CP
-from academic_core.domain.engineering.mathlab import mvexpr as mx
-from academic_core.domain.engineering.mathlab import verify as V
+from academic_core.domain.circuits.mathlab import compleja as CP
+from academic_core.domain.circuits.mathlab import mvexpr as mx
+from academic_core.domain.circuits.mathlab import verify as V
 
 
 def test_residuo_polo_simple():

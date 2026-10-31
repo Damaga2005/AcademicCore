@@ -2,7 +2,7 @@
 
 Fecha: 2026-10-22 · Spec: `docs/labs/CIRCUITS_LAB.md` §21.2.1 (CI-9.4 «conmutación y
 opto»), §9.2.2 (conmutación por control de carga), §9.4.1 (conmutación del BJT) ·
-Código: `src/academic_core/domain/engineering/circuits/control_carga.py` (nuevo),
+Código: `src/academic_core/domain/circuits/circuits/control_carga.py` (nuevo),
 `src/academic_core/application/engineering.py`, `src/academic_core/ui/conmutacion.py`
 (nuevo), `src/academic_core/ui/engineering.py` · Pruebas:
 `tests/test_circuits_ci9_conmutacion.py` (13).

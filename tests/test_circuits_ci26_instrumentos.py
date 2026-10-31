@@ -13,8 +13,8 @@ from decimal import Decimal
 
 import pytest
 
-from academic_core.domain.engineering.circuits import instrumentos as I
-from academic_core.domain.engineering.circuits.contrato import EntradaInvalida
+from academic_core.domain.circuits.circuits import instrumentos as I
+from academic_core.domain.circuits.circuits.contrato import EntradaInvalida
 
 D = Decimal
 mp = pytest.importorskip("mpmath")

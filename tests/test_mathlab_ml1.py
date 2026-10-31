@@ -40,14 +40,14 @@ from fractions import Fraction
 
 import pytest
 
-from academic_core.domain.engineering.mathlab import bases
-from academic_core.domain.engineering.mathlab import divisibility as DIV
-from academic_core.domain.engineering.mathlab import fractions as FR
-from academic_core.domain.engineering.mathlab import integer as INT
-from academic_core.domain.engineering.mathlab import mvexpr as mx
-from academic_core.domain.engineering.mathlab import polynomials as PO
-from academic_core.domain.engineering.mathlab import trace as TR
-from academic_core.domain.engineering.mathlab import verify as V
+from academic_core.domain.circuits.mathlab import bases
+from academic_core.domain.circuits.mathlab import divisibility as DIV
+from academic_core.domain.circuits.mathlab import fractions as FR
+from academic_core.domain.circuits.mathlab import integer as INT
+from academic_core.domain.circuits.mathlab import mvexpr as mx
+from academic_core.domain.circuits.mathlab import polynomials as PO
+from academic_core.domain.circuits.mathlab import trace as TR
+from academic_core.domain.circuits.mathlab import verify as V
 from academic_core.errors import  ValidationError
 
 T = TR.Trace
@@ -695,7 +695,7 @@ def test_la_lectura_del_polinomio_explica_la_representacion():
 
 def test_las_bases_llegan_a_36():
     """0-9 y A-Z: de 2 a 36 (antes se paraba en 16), contrastado con int()."""
-    from academic_core.domain.engineering.mathlab import bases as B
+    from academic_core.domain.circuits.mathlab import bases as B
 
     for base in (17, 20, 32, 36):
         for n in (0, 35, 12345678, -999):

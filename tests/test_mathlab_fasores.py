@@ -8,9 +8,9 @@ from fractions import Fraction as Fr
 
 import pytest
 
-from academic_core.domain.engineering.mathlab import complejos as K
-from academic_core.domain.engineering.mathlab import fasores as F
-from academic_core.domain.engineering.mathlab import mvexpr as mx
+from academic_core.domain.circuits.mathlab import complejos as K
+from academic_core.domain.circuits.mathlab import fasores as F
+from academic_core.domain.circuits.mathlab import mvexpr as mx
 from academic_core.errors import UnsupportedError
 
 PI = 3.141592653589793
@@ -180,7 +180,7 @@ def test_todas_las_fases_producidas_caen_en_el_intervalo_declarado():
 
 
 def test_ida_y_vuelta_al_laboratorio_conserva_el_rectangular():
-    from academic_core.domain.engineering.math.rational import RationalComplex
+    from academic_core.domain.circuits.math.rational import RationalComplex
 
     # aligned with the axes: that is the only shape the lab can hold exactly,
     # and going through with anything else would be handing over an approximation
@@ -205,7 +205,7 @@ def test_no_se_entrega_al_laboratorio_un_fasor_irracional():
 
 
 def test_no_se_convierte_un_fasor_decimal_del_laboratorio():
-    from academic_core.domain.engineering.math.decimal_complex import DecimalComplex
+    from academic_core.domain.circuits.math.decimal_complex import DecimalComplex
     from decimal import Decimal
 
     with pytest.raises(UnsupportedError) as exc:

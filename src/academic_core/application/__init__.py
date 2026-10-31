@@ -8,7 +8,7 @@ from academic_core.application.assessment import AssessmentService, item_from_fo
 from academic_core.application.authoring import (
     AuthoringService, SaveReport, canonical_json, extract_text,
 )
-from academic_core.application.engineering import EngineeringService
+from academic_core.application.circuits import EngineeringService
 from academic_core.application.facade import AcademicApp
 from academic_core.application.queries import AcademicQueries, DeadlineView
 from academic_core.application.services import (

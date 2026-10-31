@@ -28,14 +28,14 @@ from decimal import Decimal, localcontext
 
 import pytest
 
-from academic_core.domain.engineering.circuits.contrato import EntradaInvalida
-from academic_core.domain.engineering.circuits.filtros import disena_filtro
-from academic_core.domain.engineering.circuits.filtros_aprox import (
+from academic_core.domain.circuits.circuits.contrato import EntradaInvalida
+from academic_core.domain.circuits.circuits.filtros import disena_filtro
+from academic_core.domain.circuits.circuits.filtros_aprox import (
     ellipk,
     orden_minimo,
 )
-from academic_core.domain.engineering.math.decimal_complex import DecimalComplex
-from academic_core.domain.engineering.math.trig import decimal_pi
+from academic_core.domain.circuits.math.decimal_complex import DecimalComplex
+from academic_core.domain.circuits.math.trig import decimal_pi
 
 signal = pytest.importorskip("scipy.signal")
 np = pytest.importorskip("numpy")

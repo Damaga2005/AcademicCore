@@ -11,8 +11,8 @@ import mpmath
 import pytest
 from scipy.optimize import brentq
 
-from academic_core.domain.engineering.circuits import dispositivos_ext as d
-from academic_core.domain.engineering.circuits.contrato import EntradaInvalida, VERIFICADO
+from academic_core.domain.circuits.circuits import dispositivos_ext as d
+from academic_core.domain.circuits.circuits.contrato import EntradaInvalida, VERIFICADO
 
 mpmath.mp.dps = 40
 F = float

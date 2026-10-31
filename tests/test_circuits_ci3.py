@@ -15,10 +15,10 @@ from decimal import Decimal as D
 
 import pytest
 
-from academic_core.domain.engineering.circuit import Circuit, Component
-from academic_core.domain.engineering.circuits import dibujo as B
-from academic_core.domain.engineering.circuits.contrato import EntradaInvalida
-from academic_core.domain.engineering.units import parse_quantity as q
+from academic_core.domain.circuits.circuit import Circuit, Component
+from academic_core.domain.circuits.circuits import dibujo as B
+from academic_core.domain.circuits.circuits.contrato import EntradaInvalida
+from academic_core.domain.circuits.units import parse_quantity as q
 
 VDC = D(0)
 
@@ -253,7 +253,7 @@ def test_fasores_pide_f_positiva_y_da_su_convenio():
 
 def test_fasores_detecta_frecuencia_ajena():
     c = rc()
-    from academic_core.domain.engineering.units import parse_quantity
+    from academic_core.domain.circuits.units import parse_quantity
     c.components[0].parameters["frequency"] = parse_quantity("2 MHz")
     t = B.a_fasores(c, "1 kHz")
     assert not t.aplicable

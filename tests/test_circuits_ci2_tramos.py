@@ -13,14 +13,14 @@ from fractions import Fraction
 
 import pytest
 
-from academic_core.domain.engineering.circuit import Circuit, Component
-from academic_core.domain.engineering.circuits.contrato import EntradaInvalida
-from academic_core.domain.engineering.circuits.pasos import Traza
-from academic_core.domain.engineering.circuits.tramos import (
+from academic_core.domain.circuits.circuit import Circuit, Component
+from academic_core.domain.circuits.circuits.contrato import EntradaInvalida
+from academic_core.domain.circuits.circuits.pasos import Traza
+from academic_core.domain.circuits.circuits.tramos import (
     ModeloDiodo, ModeloInconsistente, solve_piecewise,
 )
-from academic_core.domain.engineering.mna.errors import UnsupportedElementError
-from academic_core.domain.engineering.units import parse_quantity as q
+from academic_core.domain.circuits.mna.errors import UnsupportedElementError
+from academic_core.domain.circuits.units import parse_quantity as q
 
 
 def comp(ref, tipo, valor, pines):
@@ -146,7 +146,7 @@ def test_circuito_inconsistente_no_lo_salva_ningun_estado():
                         Traza())
         estado_final = "cuadra"
     except Exception as exc:
-        from academic_core.domain.engineering.circuits.tramos import (
+        from academic_core.domain.circuits.circuits.tramos import (
             ModeloInconsistente,
         )
         assert isinstance(exc, ModeloInconsistente)

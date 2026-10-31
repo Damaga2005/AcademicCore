@@ -10,9 +10,9 @@ from fractions import Fraction
 
 import pytest
 
-from academic_core.domain.engineering.mathlab import dominio as D
-from academic_core.domain.engineering.mathlab import ecuaciones as E
-from academic_core.domain.engineering.mathlab import mvexpr as mx
+from academic_core.domain.circuits.mathlab import dominio as D
+from academic_core.domain.circuits.mathlab import ecuaciones as E
+from academic_core.domain.circuits.mathlab import mvexpr as mx
 from academic_core.errors import UnsupportedError
 
 

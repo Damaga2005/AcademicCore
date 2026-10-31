@@ -18,12 +18,12 @@ from fractions import Fraction
 
 import pytest
 
-from academic_core.domain.engineering.circuit import Circuit, Component
-from academic_core.domain.engineering.circuits.tramos import (
+from academic_core.domain.circuits.circuit import Circuit, Component
+from academic_core.domain.circuits.circuits.tramos import (
     ModeloDiodo,
     caracteristica_i_v,
 )
-from academic_core.domain.engineering.units import parse_quantity as q
+from academic_core.domain.circuits.units import parse_quantity as q
 
 
 def _c(*comps):
@@ -138,7 +138,7 @@ def test_la_vista_marca_el_punto_de_operacion(vista):
 
 
 def test_sin_corte_se_dice(vista):
-    from academic_core.domain.engineering.circuits.tramos import (
+    from academic_core.domain.circuits.circuits.tramos import (
         SolucionCaracteristica,
     )
     vista.fijar(SolucionCaracteristica("I1", "a", status="SOLVED"))
@@ -184,7 +184,7 @@ def test_el_servicio_declara_un_circuito_sin_diodos(tmp_path):
 
 
 def test_el_dialogo_muestra_la_curva(qtbot):
-    from academic_core.application.engineering import IvView
+    from academic_core.application.circuits import IvView
     from academic_core.ui.iv import IvDialog
     solucion = _caracteristica()
     vista = IvView("SOLVED", solucion.detalle, solucion, "i = 0,0043 A")

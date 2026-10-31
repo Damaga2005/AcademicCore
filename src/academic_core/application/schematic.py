@@ -13,9 +13,9 @@ from __future__ import annotations
 import re
 from dataclasses import replace
 
-from academic_core.domain.engineering.circuit import COMPONENT_PINS, Circuit, Component
-from academic_core.domain.engineering.circuit import BLOCK, block_interface
-from academic_core.domain.engineering.units import parse_quantity
+from academic_core.domain.circuits.circuit import COMPONENT_PINS, Circuit, Component
+from academic_core.domain.circuits.circuit import BLOCK, block_interface
+from academic_core.domain.circuits.units import parse_quantity
 
 GROUND = "0"
 _AUTO_NET = re.compile(r"^n\d+$")
@@ -442,7 +442,7 @@ def reconecta(circuit: Circuit, desde: tuple[str, str],
 def rename_net(circuit: Circuit, old: str, new: str) -> Circuit:
     new = new.strip()
     # un nombre de red normal o una **línea de bus** (`A[3]`); el bus se deduce del nombre (ola 11)
-    from academic_core.domain.engineering.circuits.buses import es_nombre_de_bus
+    from academic_core.domain.circuits.circuits.buses import es_nombre_de_bus
     if not new or not (re.fullmatch(r"[A-Za-z0-9_]+", new) or es_nombre_de_bus(new)):
         raise ValueError("el nombre del nodo solo puede usar letras, números, _ y un bus como A[3]")
     return _merge(circuit, new, old)  # naming a net after an existing one joins the two
@@ -479,15 +479,15 @@ def buses_de(circuit: Circuit) -> dict:
     """Los buses del circuito, deducidos de sus redes (``{base: Bus}``).
 
     El bus no se declara aparte: la red ``A[3]`` ya dice que es la línea 3 del
-    bus ``A``. Ver `domain.engineering.circuits.buses`.
+    bus ``A``. Ver `domain.circuits.circuits.buses`.
     """
-    from academic_core.domain.engineering.circuits.buses import buses_de as _buses
+    from academic_core.domain.circuits.circuits.buses import buses_de as _buses
     return _buses(circuit.nets)
 
 
 def base_de_bus(net: str) -> str | None:
     """La base del bus del que ``net`` es línea (``A[3]`` -> ``"A"``), o ``None``."""
-    from academic_core.domain.engineering.circuits.buses import descompone
+    from academic_core.domain.circuits.circuits.buses import descompone
     d = descompone(net)
     return None if d is None else d[0]
 
@@ -523,7 +523,7 @@ def cableado_de(circuit: Circuit) -> dict:
     no con cables), los enruta en ortogonal con el motor de dominio y devuelve
     ``{"cables": [...], "junctions": [...]}`` listo para `SchematicDoc`.
     """
-    from academic_core.domain.engineering.circuits.cableado import cables_de_redes
+    from academic_core.domain.circuits.circuits.cableado import cables_de_redes
     pts = anclas(circuit)
     redes: dict[str, list] = {}
     for c in circuit.components:
@@ -541,7 +541,7 @@ def comprueba_cableado(circuit: Circuit) -> list[str]:
     Vacío = todo cuadra. Con un documento retocado a mano, los errores son
     ``SCHEMATIC_NET_MISMATCH`` nombrando las dos redes en conflicto.
     """
-    from academic_core.domain.engineering.circuits.cableado import (
+    from academic_core.domain.circuits.circuits.cableado import (
         comprueba_conectividad,
     )
     cab = cableado_de(circuit)
@@ -555,7 +555,7 @@ def esquema_con_cables(circuit: Circuit, titulo: str = "", **kw):
     Es ``SchematicDoc.from_circuit`` más el cableado de :func:`cableado_de`:
     el documento geométrico lleva la conexión, no solo los símbolos.
     """
-    from academic_core.domain.engineering.circuits.schematic import SchematicDoc
+    from academic_core.domain.circuits.circuits.schematic import SchematicDoc
     doc = SchematicDoc.from_circuit(circuit, titulo, **kw)
     cab = cableado_de(circuit)
     doc.cables = cab["cables"]

@@ -28,8 +28,8 @@ def core(tmp_path):
 
 
 def _div():
-    from academic_core.domain.engineering.circuit import Circuit, Component
-    from academic_core.domain.engineering.units import parse_quantity as q
+    from academic_core.domain.circuits.circuit import Circuit, Component
+    from academic_core.domain.circuits.units import parse_quantity as q
     c = Circuit("div")
     c.add(Component("V1", "V", q("5 V"), {"+": "in", "-": "0"}, {}, {"x": 0, "y": 0}))
     c.add(Component("R1", "R", q("1 kohm"), {"1": "in", "2": "out"}, {}, {"x": 10, "y": 0}))
@@ -38,7 +38,7 @@ def _div():
 
 
 def _panel(qtbot, core, circuit):
-    from academic_core.ui.engineering import EngineeringPanel
+    from academic_core.ui.circuits import EngineeringPanel
     if core.engineering.repo.get_project("P") is None:
         core.engineering.create_project("P")
     core.engineering.repo.save_circuit("P", circuit)
@@ -63,7 +63,7 @@ def _select(panel, *refs):
 
 
 def _name(monkeypatch, nombre):
-    monkeypatch.setattr("academic_core.ui.engineering.prompt_form",
+    monkeypatch.setattr("academic_core.ui.circuits.prompt_form",
                         lambda *a, **k: {"name": nombre})
 
 
@@ -82,7 +82,7 @@ def _dialog(monkeypatch, **acciones):
         def exec(self):
             return 0
 
-    monkeypatch.setattr("academic_core.ui.engineering.BibliotecaDialog", Fake)
+    monkeypatch.setattr("academic_core.ui.circuits.BibliotecaDialog", Fake)
     return capturado
 
 
@@ -95,7 +95,7 @@ def _con_bloque(panel, monkeypatch, nombre="tramo"):
 def test_sin_hojas_el_catalogo_lo_dice(qtbot, core, monkeypatch):
     panel = _panel(qtbot, core, _div())
     avisos = []
-    monkeypatch.setattr("academic_core.ui.engineering.information",
+    monkeypatch.setattr("academic_core.ui.circuits.information",
                         lambda parent, title, message, *a, **k: avisos.append(message))
     panel._biblioteca()
     assert avisos and "no tiene hojas" in avisos[-1]
@@ -125,7 +125,7 @@ def test_borrar_una_hoja_en_uso_se_niega_y_no_toca_nada(qtbot, core, monkeypatch
     panel = _panel(qtbot, core, _div())
     _con_bloque(panel, monkeypatch)
     errores = []
-    monkeypatch.setattr("academic_core.ui.engineering.show_ui_error",
+    monkeypatch.setattr("academic_core.ui.circuits.show_ui_error",
                         lambda parent, exc, title="", *a, **k: errores.append(str(exc)))
     _dialog(monkeypatch, action="delete", selected_name="tramo")
     panel._biblioteca()
@@ -138,8 +138,8 @@ def test_borrar_una_hoja_suelta_la_quita(qtbot, core, monkeypatch):
     panel = _panel(qtbot, core, _div())
     _con_bloque(panel, monkeypatch)
     # una hoja que no usa nadie, añadida a mano a la biblioteca guardada
-    from academic_core.domain.engineering.circuit import Circuit
-    from academic_core.domain.engineering.circuits.bloques import (
+    from academic_core.domain.circuits.circuit import Circuit
+    from academic_core.domain.circuits.circuits.bloques import (
         SubSheet, biblioteca_a_json,
     )
     lib = core.engineering.load_bloques("P", "div")

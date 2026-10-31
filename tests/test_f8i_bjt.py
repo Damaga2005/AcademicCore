@@ -13,17 +13,17 @@ from decimal import Decimal
 from pathlib import Path
 import pytest
 
-from academic_core.domain.engineering.circuit import Component
-from academic_core.domain.engineering.mna.bjt import (
+from academic_core.domain.circuits.circuit import Component
+from academic_core.domain.circuits.mna.bjt import (
     bjt_companion,
     bjt_injection_currents,
     bjt_jacobian,
     bjt_terminal_currents,
     extract_bjt_params,
 )
-from academic_core.domain.engineering.mna.errors import InvalidCircuitError
-from academic_core.domain.engineering.math.trig import make_context
-from academic_core.domain.engineering.units import (
+from academic_core.domain.circuits.mna.errors import InvalidCircuitError
+from academic_core.domain.circuits.math.trig import make_context
+from academic_core.domain.circuits.units import (
     Quantity,
     parse_unit,
 )
@@ -404,7 +404,7 @@ def test_overflow_protection_extreme_voltages():
 # ----------------------------------------------------------------------
 
 def test_ast_security_audit_bjt_module():
-    bjt_path = Path(__file__).parent.parent / "src" / "academic_core" / "domain" / "engineering" / "mna" / "bjt.py"
+    bjt_path = Path(__file__).parent.parent / "src" / "academic_core" / "domain" / "circuits" / "mna" / "bjt.py"
     with open(bjt_path, "r", encoding="utf-8") as f:
         tree = ast.parse(f.read(), filename=str(bjt_path))
 

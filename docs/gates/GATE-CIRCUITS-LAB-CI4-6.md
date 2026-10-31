@@ -1,7 +1,7 @@
 # Gate: CI-4 §7.12 ola 6 — Versiones ligeras del circuito
 
 Fecha: 2026-10-16 · Spec: `docs/labs/CIRCUITS_LAB.md` §7.12 (versionado ligero) y
-§7.13 (persistencia) · Código: `domain/engineering/circuits/bloques.py`
+§7.13 (persistencia) · Código: `domain/circuits/circuits/bloques.py`
 (`compara_circuitos`), `infrastructure/engineering.py` (tabla y repo),
 `infrastructure/migrations/023_circuit_versions.sql`, `application/engineering.py`
 (pasos), `ui/versions.py` (diálogo) y `ui/engineering.py` (botones).

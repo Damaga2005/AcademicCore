@@ -185,7 +185,7 @@ def test_la_exportacion_a_png_y_svg_devuelven_bytes(widget):
 # --------------------------------------------------------------------------- #
 
 def test_el_osciloscopio_pinta_los_canales_y_las_medidas(qtbot):
-    from academic_core.domain.engineering.lab.model import (
+    from academic_core.domain.circuits.lab.model import (
         ScopeChannelData,
         ScopeData,
     )
@@ -213,7 +213,7 @@ def test_el_osciloscopio_pinta_los_canales_y_las_medidas(qtbot):
 
 
 def test_el_osciloscopio_sin_canales_no_dibuja(qtbot):
-    from academic_core.domain.engineering.lab.model import ScopeData
+    from academic_core.domain.circuits.lab.model import ScopeData
     from academic_core.ui.scope import ScopePlot
 
     osciloscopio = ScopePlot()

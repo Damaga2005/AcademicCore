@@ -4,8 +4,8 @@
 import math
 import pytest
 
-from academic_core.domain.engineering.mathlab import edp as EDP
-from academic_core.domain.engineering.mathlab import verify as V
+from academic_core.domain.circuits.mathlab import edp as EDP
+from academic_core.domain.circuits.mathlab import verify as V
 
 
 def test_laplace_rectangulo():

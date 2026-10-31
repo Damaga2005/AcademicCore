@@ -19,8 +19,8 @@ from pathlib import Path
 
 import pytest
 
-from academic_core.domain.engineering.control import pid as P
-from academic_core.domain.engineering.control.errors import ControlError, ControlStatus
+from academic_core.domain.circuits.control import pid as P
+from academic_core.domain.circuits.control.errors import ControlError, ControlStatus
 
 D = Decimal
 TOL = D("1e-15")
@@ -82,7 +82,7 @@ class TestDerivativeFilter:
         assert approx(value.re, D(9), D("1e-3"))
 
     def test_filter_pole_at_minus_n_over_td(self):
-        from academic_core.domain.engineering.control.poly import durand_kerner_roots
+        from academic_core.domain.circuits.control.poly import durand_kerner_roots
         c = P.pid_with_derivative_filter(D(2), D("0.5"), D(1), D(10))
         # den = Ti a s^2 + Ti s = Ti s (a s + 1); a = Td/N, so the real pole is -N/Td.
         roots = durand_kerner_roots(c.den).roots
@@ -201,7 +201,7 @@ class TestExactness:
 
 class TestExports:
     def test_control_package_reexports(self):
-        import academic_core.domain.engineering.control as CT
+        import academic_core.domain.circuits.control as CT
         assert CT.ziegler_nichols_reaction is P.ziegler_nichols_reaction
         assert CT.pid_with_derivative_filter is P.pid_with_derivative_filter
         assert CT.simulate_pid is P.simulate_pid

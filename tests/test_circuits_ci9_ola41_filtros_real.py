@@ -26,15 +26,15 @@ from decimal import Decimal
 
 import pytest
 
-from academic_core.domain.engineering.circuits.contrato import con_precision
-from academic_core.domain.engineering.circuits.filtros import (
+from academic_core.domain.circuits.circuits.contrato import con_precision
+from academic_core.domain.circuits.circuits.filtros import (
     circuito_cascada,
     circuito_etapa,
     disena_etapa,
     disena_filtro,
 )
-from academic_core.domain.engineering.circuits.filtros_opamp import analiza_opamps
-from academic_core.domain.engineering.circuits.filtros_topologias import OpAmpReal
+from academic_core.domain.circuits.circuits.filtros_opamp import analiza_opamps
+from academic_core.domain.circuits.circuits.filtros_topologias import OpAmpReal
 
 _NGSPICE = shutil.which("ngspice_con") or shutil.which("ngspice")
 _REJILLA = tuple(Decimal(10) * Decimal(2) ** i for i in range(13))
@@ -202,7 +202,7 @@ def _pico_ngspice(netlist, nudo):
 @pytest.mark.external
 @externo
 def test_ota_no_ideal_con_ro_en_los_seguidores_contra_ngspice():
-    from academic_core.domain.engineering.circuits.filtros_topologias import OtaReal
+    from academic_core.domain.circuits.circuits.filtros_topologias import OtaReal
     ota = OtaReal(Decimal("1e6"), Decimal("1e7"))
     modelo = MODELOS["gbw_ro_cmrr"]
     filtro = disena_filtro("butterworth", "1000", "1", "4000", "40", n=4, tecnologia="ota")

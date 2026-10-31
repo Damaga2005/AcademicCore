@@ -10,7 +10,7 @@ from academic_core.application.mathlab_bridge import (
     construir_attempt_evidence,
 )
 from academic_core.application.mastery import MasteryService
-from academic_core.domain.engineering.mathlab import ejercicios as EJ
+from academic_core.domain.circuits.mathlab import ejercicios as EJ
 from academic_core.domain.planning import StudyConcept
 from academic_core.domain import entities as E
 from academic_core.domain.question_bank import Question

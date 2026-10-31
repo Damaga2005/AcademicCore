@@ -31,15 +31,15 @@ from decimal import Decimal, localcontext
 
 import pytest
 
-from academic_core.domain.engineering.circuits.contrato import (
+from academic_core.domain.circuits.circuits.contrato import (
     EntradaInvalida,
     con_precision,
 )
-from academic_core.domain.engineering.circuits.filtros import (
+from academic_core.domain.circuits.circuits.filtros import (
     disena_filtro,
     predistorsiona,
 )
-from academic_core.domain.engineering.circuits.filtros_sc import (
+from academic_core.domain.circuits.circuits.filtros_sc import (
     RedSC,
     alfa_asentamiento,
     estabilidad_sc,
@@ -47,12 +47,12 @@ from academic_core.domain.engineering.circuits.filtros_sc import (
     red_de_etapas,
     respuesta_sc,
 )
-from academic_core.domain.engineering.circuits.filtros_topologias import (
+from academic_core.domain.circuits.circuits.filtros_topologias import (
     disena_etapa,
 )
-from academic_core.domain.engineering.control.tf import make_tf
-from academic_core.domain.engineering.math.decimal_complex import DecimalComplex
-from academic_core.domain.engineering.math.trig import (
+from academic_core.domain.circuits.control.tf import make_tf
+from academic_core.domain.circuits.math.decimal_complex import DecimalComplex
+from academic_core.domain.circuits.math.trig import (
     decimal_cos,
     decimal_pi,
     decimal_sin,

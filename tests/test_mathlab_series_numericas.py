@@ -6,9 +6,9 @@ import math
 
 import pytest
 
-import academic_core.domain.engineering.mathlab as ML
-from academic_core.domain.engineering.mathlab import series_numericas as S
-from academic_core.domain.engineering.mathlab.trace import Trace
+import academic_core.domain.circuits.mathlab as ML
+from academic_core.domain.circuits.mathlab import series_numericas as S
+from academic_core.domain.circuits.mathlab.trace import Trace
 
 sp = pytest.importorskip("sympy")
 

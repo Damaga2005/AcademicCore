@@ -30,8 +30,8 @@ from __future__ import annotations
 
 from decimal import Decimal, InvalidOperation
 
-from academic_core.domain.engineering.control.margins import _eval_jw, margins
-from academic_core.domain.engineering.control.tf import make_tf
+from academic_core.domain.circuits.control.margins import _eval_jw, margins
+from academic_core.domain.circuits.control.tf import make_tf
 from academic_core.domain.execution.model import EventKind, ExecutionTrace, TraceRecorder, TraceValue, _invalid
 
 OPERATION = "control.margins"
@@ -168,7 +168,7 @@ def explain_margins(numerator: str, denominator: str) -> ExecutionTrace:
 
 def explain_margins_tf(loop) -> ExecutionTrace:
     """Trace a ``TransferFunctionTF`` through its exact coefficients (E0.1-R+ L7)."""
-    from academic_core.domain.engineering.control.tf import TransferFunctionTF
+    from academic_core.domain.circuits.control.tf import TransferFunctionTF
 
     if not isinstance(loop, TransferFunctionTF):
         raise _invalid("INVALID_INPUT", "expected a TransferFunctionTF")

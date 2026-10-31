@@ -62,7 +62,7 @@ def layout_smith(gamma, ancho: int = 480, alto: int = 480,
 
     ``gamma`` es el coeficiente de reflexión (complejo ✓) del punto de carga ✓.
     """
-    from academic_core.domain.engineering.rf.smith import (
+    from academic_core.domain.circuits.rf.smith import (
         reactance_circle,
         resistance_circle,
     )

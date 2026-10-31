@@ -14,7 +14,7 @@ integration, mixed-signal, X/Z (all deferred to F8-Q.2+).
 
 ### Implemented scope
 
-New package `src/academic_core/domain/engineering/digital/` (pure
+New package `src/academic_core/domain/circuits/digital/` (pure
 domain, stdlib + `academic_core.errors` + `domain.entities.DomainError`
 only). No existing file modified.
 

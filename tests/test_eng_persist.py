@@ -1,8 +1,8 @@
 """Engineering persistence: projects/circuits/calculations save/reopen/migrate."""
 from academic_core.application import AcademicApp
 from academic_core.config import Settings
-from academic_core.domain.engineering.circuit import Circuit, Component
-from academic_core.domain.engineering.units import parse_quantity as Q
+from academic_core.domain.circuits.circuit import Circuit, Component
+from academic_core.domain.circuits.units import parse_quantity as Q
 from academic_core.infrastructure import IntegrityError
 import pytest
 
@@ -72,7 +72,7 @@ def test_migration_010_present(tmp_path):
 
 
 def test_block_library_persists_and_survives_other_saves(tmp_path):
-    from academic_core.domain.engineering.circuits.bloques import (
+    from academic_core.domain.circuits.circuits.bloques import (
         agrupa, biblioteca_a_json,
     )
     core = _app(tmp_path)
@@ -127,7 +127,7 @@ def test_versions_are_pruned_to_the_newest(tmp_path):
 
 
 def test_a_snapshot_keeps_the_block_library(tmp_path):
-    from academic_core.domain.engineering.circuits.bloques import (
+    from academic_core.domain.circuits.circuits.bloques import (
         agrupa, biblioteca_a_json,
     )
     core = _app(tmp_path)
@@ -157,7 +157,7 @@ def test_salidas_bom_netlist_e_informe(tmp_path):
 
 
 def test_salidas_con_bloque_aplanan_y_declaran_el_subckt(tmp_path):
-    from academic_core.domain.engineering.circuits.bloques import (
+    from academic_core.domain.circuits.circuits.bloques import (
         agrupa, biblioteca_a_json,
     )
     core = _app(tmp_path)
@@ -173,7 +173,7 @@ def test_salidas_con_bloque_aplanan_y_declaran_el_subckt(tmp_path):
 
 
 def test_la_biblioteca_del_proyecto_se_comparte_entre_circuitos(tmp_path):
-    from academic_core.domain.engineering.circuits.bloques import (
+    from academic_core.domain.circuits.circuits.bloques import (
         agrupa, biblioteca_a_json,
     )
     core = _app(tmp_path)

@@ -12,8 +12,8 @@ from decimal import Decimal
 
 import pytest
 
-from academic_core.domain.engineering.circuits import calc_analogico as a
-from academic_core.domain.engineering.circuits.contrato import EntradaInvalida
+from academic_core.domain.circuits.circuits import calc_analogico as a
+from academic_core.domain.circuits.circuits.contrato import EntradaInvalida
 
 
 def _cerca(x: Decimal, y: Decimal, tol: Decimal = Decimal("1e-6")):
@@ -190,7 +190,7 @@ def test_ruido_con_f_menor_que_1_se_rechaza():
 
 
 def test_toda_calculadora_nueva_tiene_ficha():
-    from academic_core.domain.engineering.circuits.calculadoras import CALC
+    from academic_core.domain.circuits.circuits.calculadoras import CALC
     for cid in ("CI-CALC-opamp-real", "CI-CALC-realimentacion",
                 "CI-CALC-filtro-rc", "CI-CALC-sallen-key",
                 "CI-CALC-orden-filtro", "CI-CALC-oscilador",

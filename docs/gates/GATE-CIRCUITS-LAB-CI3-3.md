@@ -2,7 +2,7 @@
 
 Fecha: 2026-10-15 · Spec: `docs/labs/CIRCUITS_LAB.md` §6.8–§6.10 (capas,
 resaltado y animación paso a paso) · Código:
-`src/academic_core/domain/engineering/circuits/dibujo.py` (`Sustitucion`,
+`src/academic_core/domain/circuits/circuits/dibujo.py` (`Sustitucion`,
 `Paso`, `pregunta`, `pasos`) y `src/academic_core/ui/schematic.py`
 (`SchematicView` con morph y capas; `TransformPage` con ritmo por paso y
 modos tutor/examen).

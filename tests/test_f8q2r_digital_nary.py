@@ -14,7 +14,7 @@ from decimal import Decimal
 
 import pytest
 
-from academic_core.domain.engineering.digital import (
+from academic_core.domain.circuits.digital import (
     ARITY_RANGE,
     MAX_NETS,
     ConstantStimulus,
@@ -370,7 +370,7 @@ def test_q2r_019_nary_deterministic_repeated_run():
 def test_q2r_020_backward_compatibility_with_q2():
     two = DigitalComponent("g", GateKind.AND, ("a", "b"), "y")
     assert two.arity == 2 and [p.name for p in two.pins] == ["in0", "in1", "out"]
-    from academic_core.domain.engineering.digital import TRUTH_TABLES
+    from academic_core.domain.circuits.digital import TRUTH_TABLES
     for kind in NARY:
         g = DigitalComponent("g", kind, ("a", "b"), "y")
         for combo, out in TRUTH_TABLES[kind].items():

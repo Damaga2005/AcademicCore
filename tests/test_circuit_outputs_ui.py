@@ -27,8 +27,8 @@ def core(tmp_path):
 
 
 def _div():
-    from academic_core.domain.engineering.circuit import Circuit, Component
-    from academic_core.domain.engineering.units import parse_quantity as q
+    from academic_core.domain.circuits.circuit import Circuit, Component
+    from academic_core.domain.circuits.units import parse_quantity as q
     c = Circuit("div")
     c.add(Component("V1", "V", q("5 V"), {"+": "in", "-": "0"}, {}, {"x": 0, "y": 0}))
     c.add(Component("R1", "R", q("1 kohm"), {"1": "in", "2": "out"}, {}, {"x": 10, "y": 0}))
@@ -37,7 +37,7 @@ def _div():
 
 
 def _panel(qtbot, core, circuit):
-    from academic_core.ui.engineering import EngineeringPanel
+    from academic_core.ui.circuits import EngineeringPanel
     if core.engineering.repo.get_project("P") is None:
         core.engineering.create_project("P")
     core.engineering.repo.save_circuit("P", circuit)
@@ -100,7 +100,7 @@ def test_el_panel_reune_las_salidas_del_circuito(qtbot, core, monkeypatch):
         def exec(self):
             return 0
 
-    monkeypatch.setattr("academic_core.ui.engineering.OutputsDialog", _Falso)
+    monkeypatch.setattr("academic_core.ui.circuits.OutputsDialog", _Falso)
     panel._outputs()
     assert "Tipo,Valor" in abierto["bom"]
     assert "R,1,kΩ,1,R1" in abierto["bom"]

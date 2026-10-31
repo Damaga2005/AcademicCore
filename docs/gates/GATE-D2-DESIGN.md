@@ -37,11 +37,11 @@ Verified by inspection at baseline (paths under `src/academic_core/`).
 | `DomainError` | `domain/entities.py:43` | `ValueError` | plain message |
 | `AuthoringError` | `domain/authoring.py:27` | `ValueError` | plain message |
 | `AstError` | `documents/ast.py:25` | `ValueError` | plain message |
-| `UnitError` / `CircuitError` / `EquationError` / `GeneralityError` | `domain/engineering/*` | `ValueError` | plain message |
-| `ACFrequencyError` / `ACPhaseError` / `ACModeError`, `BodeError`, `ImpedanceError`, `TwoPortError`, `PowerAnalysisError`, `ResonanceError`, `InvalidPortError`, `UnsupportedCircuitError` | `domain/engineering/ac/*`, `thevenin/*` | `ValueError` | plain message |
-| `ControlError(status, msg)` / `ControlStatus` | `domain/engineering/control/errors.py:11-26` | `ValueError` | **typed status**: `INVALID/UNSUPPORTED/SINGULAR/DIVERGED/MAX_ITERATIONS/INCONSISTENT/COMPLETED` |
-| `MetrologyError` / `MetrologyStatus` | `domain/engineering/metrology/errors.py:15-30` | `ValueError` | typed status (`INCONSISTENT` = digest/chain/tamper) |
-| `LabConfigError`, `RunStatus`, `MeasurementStatus`, `InstrumentStatus`, `ReplayStatus`, `LoadStatus` | `domain/engineering/lab/model.py:103-218` | `ValueError` / `str,Enum` | replay constants below |
+| `UnitError` / `CircuitError` / `EquationError` / `GeneralityError` | `domain/circuits/*` | `ValueError` | plain message |
+| `ACFrequencyError` / `ACPhaseError` / `ACModeError`, `BodeError`, `ImpedanceError`, `TwoPortError`, `PowerAnalysisError`, `ResonanceError`, `InvalidPortError`, `UnsupportedCircuitError` | `domain/circuits/ac/*`, `thevenin/*` | `ValueError` | plain message |
+| `ControlError(status, msg)` / `ControlStatus` | `domain/circuits/control/errors.py:11-26` | `ValueError` | **typed status**: `INVALID/UNSUPPORTED/SINGULAR/DIVERGED/MAX_ITERATIONS/INCONSISTENT/COMPLETED` |
+| `MetrologyError` / `MetrologyStatus` | `domain/circuits/metrology/errors.py:15-30` | `ValueError` | typed status (`INCONSISTENT` = digest/chain/tamper) |
+| `LabConfigError`, `RunStatus`, `MeasurementStatus`, `InstrumentStatus`, `ReplayStatus`, `LoadStatus` | `domain/circuits/lab/model.py:103-218` | `ValueError` / `str,Enum` | replay constants below |
 | `ApplicationError` | `application/services.py:21` | `ValueError` | plain message |
 | `SecurityError` | `application/ingest.py:29` | `ValueError` | plain message |
 | `PDFError` / `StirlingError` | `pdf/engine.py:17`, `pdf/stirling.py:47` | `ValueError` | adapter errors |

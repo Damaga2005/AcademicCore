@@ -17,7 +17,7 @@ def _core(tmp_path):
 
 
 def test_orbit_panel_matches_domain(qtbot, tmp_path):
-    from academic_core.domain.engineering.orbital import EARTH, circular_velocity_m_s
+    from academic_core.domain.circuits.orbital import EARTH, circular_velocity_m_s
     from academic_core.ui.aerospace import OrbitPanel
     panel = OrbitPanel(_core(tmp_path))
     qtbot.addWidget(panel)

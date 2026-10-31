@@ -42,16 +42,16 @@ import pytest
 sympy = pytest.importorskip("sympy")
 mpmath = pytest.importorskip("mpmath")
 
-from academic_core.domain.engineering.circuits.contrato import con_precision  # noqa: E402
-from academic_core.domain.engineering.circuits.filtros import (  # noqa: E402
+from academic_core.domain.circuits.circuits.contrato import con_precision  # noqa: E402
+from academic_core.domain.circuits.circuits.filtros import (  # noqa: E402
     circuito_cascada,
     circuito_etapa,
     disena_filtro,
 )
-from academic_core.domain.engineering.circuits.filtros_opamp import (  # noqa: E402
+from academic_core.domain.circuits.circuits.filtros_opamp import (  # noqa: E402
     analiza_opamps,
 )
-from academic_core.domain.engineering.circuits.filtros_topologias import (  # noqa: E402
+from academic_core.domain.circuits.circuits.filtros_topologias import (  # noqa: E402
     OpAmpReal,
     disena_etapa,
 )

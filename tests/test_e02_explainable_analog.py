@@ -28,13 +28,13 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 import pytest
 
 from academic_core.application.explain_render import build_view
-from academic_core.domain.engineering.ac.solver import solve_ac
-from academic_core.domain.engineering.control.tf import make_tf
-from academic_core.domain.engineering.math import DecimalComplex, make_context
-from academic_core.domain.engineering.mna.diode import extract_diode_params, shockley_conductance, shockley_current
-from academic_core.domain.engineering.mna.nonlinear import  solve_nonlinear_dc
-from academic_core.domain.engineering.mna.problem import build_mna_problem, unknown_labels
-from academic_core.domain.engineering.mna.solver import solve_linear_dc
+from academic_core.domain.circuits.ac.solver import solve_ac
+from academic_core.domain.circuits.control.tf import make_tf
+from academic_core.domain.circuits.math import DecimalComplex, make_context
+from academic_core.domain.circuits.mna.diode import extract_diode_params, shockley_conductance, shockley_current
+from academic_core.domain.circuits.mna.nonlinear import  solve_nonlinear_dc
+from academic_core.domain.circuits.mna.problem import build_mna_problem, unknown_labels
+from academic_core.domain.circuits.mna.solver import solve_linear_dc
 from academic_core.domain.execution import (
     EQUIVALENT,
     CheckStatus,
@@ -251,7 +251,7 @@ def test_e02_l04_linear_observer_equivalence():
 # =============================================================== DC sweep / AC / transient / TF
 
 def test_e02_s01_dc_sweep_points_are_the_engine_points():
-    from academic_core.domain.engineering.mna.analysis import GridSpec, ObservableSpec, ParamAddress, SweepConfig, \
+    from academic_core.domain.circuits.mna.analysis import GridSpec, ObservableSpec, ParamAddress, SweepConfig, \
         solve_dc_sweep
     t = ana.explain_dc_sweep(DIODE, "V1", "0", "2", "0.5", "a")
     result = solve_dc_sweep(nwt.parse_circuit_spec(DIODE), SweepConfig(
@@ -267,7 +267,7 @@ def test_e02_s01_dc_sweep_points_are_the_engine_points():
 
 
 def test_e02_s02_ac_is_the_engine_solution():
-    from academic_core.domain.engineering.ac.phasors import magnitude, phase
+    from academic_core.domain.circuits.ac.phasors import magnitude, phase
     t = ana.explain_ac(RC, "1 kHz")
     sol = solve_ac(nwt.parse_circuit_spec(RC), "1 kHz")
     v = values(events(t, "Fasores de nodo")[0])
@@ -281,7 +281,7 @@ def test_e02_s02_ac_is_the_engine_solution():
 
 
 def test_e02_s03_transient_history_and_honest_gaps():
-    from academic_core.domain.engineering.mna.transient import TransientConfig, solve_transient
+    from academic_core.domain.circuits.mna.transient import TransientConfig, solve_transient
     args = ("BE", "0.001", "0.0001", "0.000000001", "0.0001")
     t = ana.explain_transient(RC_IC, *args)
     result = solve_transient(nwt.parse_circuit_spec(RC_IC), TransientConfig(
@@ -458,7 +458,7 @@ def test_e02_z03_security_and_layering():
             if isinstance(node, ast.ImportFrom) and node.module:
                 assert node.module.split(".")[0] not in banned_mods
                 assert not node.module.startswith(("academic_core.ui", "academic_core.application", "PySide6"))
-    for f in (SRC / "domain" / "engineering" / "mna" / "nonlinear.py", SRC / "domain" / "engineering" / "mna" / "solver.py"):
+    for f in (SRC / "domain" / "circuits" / "mna" / "nonlinear.py", SRC / "domain" / "circuits" / "mna" / "solver.py"):
         text = f.read_text(encoding="utf-8")
         assert "float(" not in text and "academic_core.domain.execution" not in text
 

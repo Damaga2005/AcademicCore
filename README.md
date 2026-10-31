@@ -319,9 +319,9 @@ Design and verification live in [`docs/ux/`](docs/ux/): [audit](docs/ux/UX-AUDIT
 ### Recipe 1: BJT Operating Point & Tellegen Power Balance
 
 ```python
-from academic_core.domain.engineering.circuit import Circuit, Component
-from academic_core.domain.engineering.mna import solve_nonlinear_dc
-from academic_core.domain.engineering.units import parse_quantity
+from academic_core.domain.circuits.circuit import Circuit, Component
+from academic_core.domain.circuits.mna import solve_nonlinear_dc
+from academic_core.domain.circuits.units import parse_quantity
 
 # 1. Construct a common-emitter amplifier circuit
 circuit = Circuit("common_emitter_bjt")
@@ -359,9 +359,9 @@ print(f"Net Power Balance  : {conservation.power_residual} W")
 ### Recipe 2: Small-Signal AC Frequency Response (Bode Analysis)
 
 ```python
-from academic_core.domain.engineering.circuit import Circuit, Component
-from academic_core.domain.engineering.ac import solve_ac_mna
-from academic_core.domain.engineering.units import parse_quantity
+from academic_core.domain.circuits.circuit import Circuit, Component
+from academic_core.domain.circuits.ac import solve_ac_mna
+from academic_core.domain.circuits.units import parse_quantity
 import math
 
 # 1. Construct an RLC low-pass filter

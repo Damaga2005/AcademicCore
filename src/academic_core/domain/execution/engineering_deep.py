@@ -191,7 +191,7 @@ def _newton_rows(rec, prev, step_title, labels, newton, budget, failure=None):
 def explain_transient_newton(spec: str, method: str, tstop: str, h_init: str, h_min: str, h_max: str,
                              reltol: str = "1e-3", abstol: str = "1e-6", adaptive: bool = True,
                              **limits) -> ExecutionTrace:
-    from academic_core.domain.engineering.mna.transient import TransientConfig, solve_transient
+    from academic_core.domain.circuits.mna.transient import TransientConfig, solve_transient
 
     rec = TraceRecorder(TRANSIENT_NEWTON)
     ids = ana._circuit(rec, spec, limits)
@@ -307,7 +307,7 @@ class _SweepACObserver:
 
 def explain_ac_sweep_mna(spec: str, source: str, output_p: str, output_n: str, frequencies: str,
                          **limits) -> ExecutionTrace:
-    from academic_core.domain.engineering.ac.response import ResponseDefinition, frequency_response, voltage_between
+    from academic_core.domain.circuits.ac.response import ResponseDefinition, frequency_response, voltage_between
 
     rec = TraceRecorder(AC_SWEEP_MNA)
     ids = ana._circuit(rec, spec, limits)
@@ -384,7 +384,7 @@ def explain_ac_sweep_mna(spec: str, source: str, output_p: str, output_n: str, f
 # ---------------------------------------------------------------- F8-M: parameter sweep, corners, sensitivity, MC
 
 def _addresses(text: str) -> tuple:
-    from academic_core.domain.engineering.mna.analysis import ParamAddress
+    from academic_core.domain.circuits.mna.analysis import ParamAddress
     items = [t.strip() for t in text.split(",") if t.strip()]
     if not items or len(items) > MAX_PARAMS:
         raise _invalid("INVALID_LIMIT", f"give 1..{MAX_PARAMS} parameters (REF or REF.field) separated by commas")
@@ -396,7 +396,7 @@ def _addresses(text: str) -> tuple:
 
 
 def _observables(text: str) -> tuple:
-    from academic_core.domain.engineering.mna.analysis import ObservableSpec
+    from academic_core.domain.circuits.mna.analysis import ObservableSpec
     return tuple(ObservableSpec("node_voltage", n.strip()) for n in text.split(",") if n.strip())
 
 
@@ -412,7 +412,7 @@ def _points_trace(rec, read, header: str, why: str, run, n_points: int):
 
 def explain_param_sweep(spec: str, target: str, start: str, stop: str, step: str, observe: str = "",
                         warm_start: bool = True, **limits) -> ExecutionTrace:
-    from academic_core.domain.engineering.mna.analysis import GridSpec, ParamSweepConfig, expand_grid, solve_param_sweep
+    from academic_core.domain.circuits.mna.analysis import GridSpec, ParamSweepConfig, expand_grid, solve_param_sweep
 
     rec = TraceRecorder(PARAM_SWEEP)
     ids = ana._circuit(rec, spec, limits)
@@ -450,7 +450,7 @@ def explain_param_sweep(spec: str, target: str, start: str, stop: str, step: str
 
 def _corner_entries(text: str) -> tuple:
     """``R1=900:1100, R2.value=1.8k:2.2k`` → ((ParamAddress, low, high), …) (engine coerces the values)."""
-    from academic_core.domain.engineering.mna.analysis import ParamAddress
+    from academic_core.domain.circuits.mna.analysis import ParamAddress
     items = [t.strip() for t in text.split(",") if t.strip()]
     if not items or len(items) > MAX_PARAMS:
         raise _invalid("INVALID_LIMIT", f"give 1..{MAX_PARAMS} entries REF=low:high")
@@ -466,7 +466,7 @@ def _corner_entries(text: str) -> tuple:
 
 
 def explain_worst_case(spec: str, corners: str, observe: str, warm_start: bool = True, **limits) -> ExecutionTrace:
-    from academic_core.domain.engineering.mna.analysis import WorstCaseConfig, solve_worst_case
+    from academic_core.domain.circuits.mna.analysis import WorstCaseConfig, solve_worst_case
 
     rec = TraceRecorder(WORST_CASE)
     ids = ana._circuit(rec, spec, limits)
@@ -527,7 +527,7 @@ class _SensitivityObserver:
 
 
 def _sensitivity_events(rec, circuit, config, read):
-    from academic_core.domain.engineering.mna.sensitivity import solve_dc_sensitivity
+    from academic_core.domain.circuits.mna.sensitivity import solve_dc_sensitivity
 
     obs = _SensitivityObserver()
     result = solve_dc_sensitivity(circuit, config, observer=obs)
@@ -558,7 +558,7 @@ def _sensitivity_events(rec, circuit, config, read):
 
 
 def explain_dc_sensitivity(spec: str, parameters: str, observe: str = "", **limits) -> ExecutionTrace:
-    from academic_core.domain.engineering.mna.sensitivity import SensitivityConfig
+    from academic_core.domain.circuits.mna.sensitivity import SensitivityConfig
 
     rec = TraceRecorder(DC_SENSITIVITY)
     ids = ana._circuit(rec, spec, limits)
@@ -599,7 +599,7 @@ def _sensitivity_check(rec, rows, res):
 
 def _distributions(text: str) -> tuple:
     """``R1=uniform:900:1100, R2=normal:2000:50:1800:2200`` → ((ParamAddress, dist), …)."""
-    from academic_core.domain.engineering.mna.analysis import NormalDist, ParamAddress, UniformDist
+    from academic_core.domain.circuits.mna.analysis import NormalDist, ParamAddress, UniformDist
     items = [t.strip() for t in text.split(",") if t.strip()]
     if not items or len(items) > MAX_PARAMS:
         raise _invalid("INVALID_LIMIT", f"give 1..{MAX_PARAMS} distributions")
@@ -669,7 +669,7 @@ def _mc_checks(rec, result, n, res):
 
 def explain_monte_carlo(spec: str, distributions: str, iterations: str, seed: str, observe: str,
                         **limits) -> ExecutionTrace:
-    from academic_core.domain.engineering.mna.analysis import MCConfig, run_monte_carlo_native
+    from academic_core.domain.circuits.mna.analysis import MCConfig, run_monte_carlo_native
 
     rec = TraceRecorder(MONTE_CARLO)
     ids = ana._circuit(rec, spec, limits)
@@ -702,8 +702,8 @@ def _int(text: str, what: str) -> int:
 # ---------------------------------------------------------------- F8-P1 control: Routh–Hurwitz
 
 def explain_routh(numerator: str, denominator: str) -> ExecutionTrace:
-    from academic_core.domain.engineering.control.stability import pole_inventory, routh_of_tf
-    from academic_core.domain.engineering.control.tf import make_tf
+    from academic_core.domain.circuits.control.stability import pole_inventory, routh_of_tf
+    from academic_core.domain.circuits.control.tf import make_tf
     from academic_core.domain.execution.control import _coeffs, _poly_text
 
     rec = TraceRecorder(ROUTH)
@@ -754,7 +754,7 @@ class _FFTObserver:
 
 
 def explain_fft(samples: str) -> ExecutionTrace:
-    from academic_core.domain.engineering.dsp.dft import dft, fft
+    from academic_core.domain.circuits.dsp.dft import dft, fft
 
     rec = TraceRecorder(FFT)
     det._text_inputs(rec, (("samples", samples),), "Secuencia")
@@ -799,7 +799,7 @@ def explain_fft(samples: str) -> ExecutionTrace:
 
 
 def explain_sampling(signal_hz: str, rate_hz: str) -> ExecutionTrace:
-    from academic_core.domain.engineering.dsp.sampling import alias_of, nyquist_frequency, nyquist_rate, nyquist_verdict
+    from academic_core.domain.circuits.dsp.sampling import alias_of, nyquist_frequency, nyquist_rate, nyquist_verdict
 
     rec = TraceRecorder(SAMPLING)
     det._text_inputs(rec, (("signal_hz", signal_hz), ("rate_hz", rate_hz)), "Muestreo")
@@ -828,7 +828,7 @@ def explain_sampling(signal_hz: str, rate_hz: str) -> ExecutionTrace:
 # ---------------------------------------------------------------- F8-P3 RF: reflection chain
 
 def _complex(text: str, what: str):
-    from academic_core.domain.engineering.math import DecimalComplex
+    from academic_core.domain.circuits.math import DecimalComplex
     t = text.replace(" ", "")
     if "j" not in t:
         return DecimalComplex(ana._decimal(t, what), Decimal(0))
@@ -840,9 +840,9 @@ def _complex(text: str, what: str):
 
 
 def explain_reflection(z_load: str, z0: str) -> ExecutionTrace:
-    from academic_core.domain.engineering.rf.lines import load_impedance, reflection_coefficient
-    from academic_core.domain.engineering.rf.margins import mismatch_loss_db, return_loss_db, vswr
-    from academic_core.domain.engineering.rf.smith import normalize, z_to_gamma
+    from academic_core.domain.circuits.rf.lines import load_impedance, reflection_coefficient
+    from academic_core.domain.circuits.rf.margins import mismatch_loss_db, return_loss_db, vswr
+    from academic_core.domain.circuits.rf.smith import normalize, z_to_gamma
 
     rec = TraceRecorder(REFLECTION)
     det._text_inputs(rec, (("z_load", z_load), ("z0", z0)), "Línea")
@@ -892,7 +892,7 @@ class _BPSKObserver:
 
 
 def explain_bpsk(eb_n0_db: str, bits: str, seed: str) -> ExecutionTrace:
-    from academic_core.domain.engineering.comms.simulation import simulate_bpsk
+    from academic_core.domain.circuits.comms.simulation import simulate_bpsk
 
     rec = TraceRecorder(BPSK)
     det._text_inputs(rec, (("eb_n0_db", eb_n0_db), ("bits", bits), ("seed", seed)), "BPSK")
@@ -942,8 +942,8 @@ _LEG_FIELDS = ("direction", "ptx_w", "gtx_dbi", "ltx_db", "freq_hz", "distance_m
 
 
 def _leg(text: str):
-    from academic_core.domain.engineering.satcom.antennas import Antenna
-    from academic_core.domain.engineering.satcom.link import LinkLeg
+    from academic_core.domain.circuits.satcom.antennas import Antenna
+    from academic_core.domain.circuits.satcom.link import LinkLeg
     pairs = {}
     for item in text.split(";"):
         if not item.strip():
@@ -963,8 +963,8 @@ def _leg(text: str):
 
 
 def explain_link_budget(leg: str) -> ExecutionTrace:
-    from academic_core.domain.engineering.comms.metrics import to_db10
-    from academic_core.domain.engineering.satcom.synthesis import forward_budget
+    from academic_core.domain.circuits.comms.metrics import to_db10
+    from academic_core.domain.circuits.satcom.synthesis import forward_budget
 
     rec = TraceRecorder(LINK_BUDGET)
     det._text_inputs(rec, (("leg", leg),), "Enlace")
@@ -1009,8 +1009,8 @@ def explain_lab_run_analysis(session, run_id: str) -> ExecutionTrace:
     """PARAM_SWEEP / CORNERS / SENS_DC / MONTE_CARLO runs re-observed on the run's working circuit."""
     import dataclasses
 
-    from academic_core.domain.engineering.lab.run import working_circuit
-    from academic_core.domain.engineering.mna.analysis import (
+    from academic_core.domain.circuits.lab.run import working_circuit
+    from academic_core.domain.circuits.mna.analysis import (
         run_monte_carlo_native,
         solve_param_sweep,
         solve_worst_case,

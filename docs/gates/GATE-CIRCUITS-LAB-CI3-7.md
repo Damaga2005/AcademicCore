@@ -2,8 +2,8 @@
 
 Fecha: 2026-10-17 · Spec: `docs/labs/CIRCUITS_LAB.md` §6.3 (estructura del esquema,
 `SchematicDoc.annotations`), §6.6.5/§6.8.1 (capas L10/L12), §6.13 (T6-1) · Código:
-`src/academic_core/domain/engineering/circuits/schematic.py` (`ANOTACION_KINDS`,
-`SchematicDoc.anotaciones`), `src/academic_core/domain/engineering/circuits/dibujo.py`
+`src/academic_core/domain/circuits/circuits/schematic.py` (`ANOTACION_KINDS`,
+`SchematicDoc.anotaciones`), `src/academic_core/domain/circuits/circuits/dibujo.py`
 (`ruido_de`, `capas["ruido"]`), `src/academic_core/ui/schematic.py` (L10/L12 en el
 lienzo).
 

@@ -31,17 +31,17 @@ from pathlib import Path
 
 import pytest
 
-from academic_core.domain.engineering.ac.small_signal import (
+from academic_core.domain.circuits.ac.small_signal import (
     solve_small_signal_ac,
 )
-from academic_core.domain.engineering.ac.solution import ACStatus
-from academic_core.domain.engineering.circuit import (
+from academic_core.domain.circuits.ac.solution import ACStatus
+from academic_core.domain.circuits.circuit import (
     COMPONENT_PINS,
     Circuit,
     Component,
 )
-from academic_core.domain.engineering.math.trig import make_context
-from academic_core.domain.engineering.mna import (
+from academic_core.domain.circuits.math.trig import make_context
+from academic_core.domain.circuits.mna import (
     NonlinearStatus,
     build_mna_problem,
     extract_diode_params,
@@ -63,21 +63,21 @@ from academic_core.domain.engineering.mna import (
     variant_conductance,
     variant_current,
 )
-from academic_core.domain.engineering.mna.diode import (
+from academic_core.domain.circuits.mna.diode import (
     DiodeParams,
     DiodeVariantParams,
 )
-from academic_core.domain.engineering.mna.errors import (
+from academic_core.domain.circuits.mna.errors import (
     InvalidCircuitError,
     UnsupportedElementError,
 )
-from academic_core.domain.engineering.mna.jfet import JFETParams
-from academic_core.domain.engineering.mna.mosfet import MOSParams
-from academic_core.domain.engineering.mna.result import SolveStatus
-from academic_core.domain.engineering.thevenin.port import (
+from academic_core.domain.circuits.mna.jfet import JFETParams
+from academic_core.domain.circuits.mna.mosfet import MOSParams
+from academic_core.domain.circuits.mna.result import SolveStatus
+from academic_core.domain.circuits.thevenin.port import (
     SUPPORTED_TYPES as THEVENIN_SUPPORTED,
 )
-from academic_core.domain.engineering.units import (
+from academic_core.domain.circuits.units import (
     Quantity,
     Unit,
     parse_quantity,
@@ -1075,7 +1075,7 @@ class TestNoConvergence:
         assert sol.status == NonlinearStatus.INVALID
 
     def test_unsupported_reactive_with_m(self):
-        from academic_core.domain.engineering.units import parse_quantity as pq
+        from academic_core.domain.circuits.units import parse_quantity as pq
         c = Circuit("kn_un")
         c.add(vsrc("V1", "1", "0", "5 V"))
         c.add(Component("C1", "C", pq("1 uF"), {"1": "1", "2": "0"}))
@@ -1299,16 +1299,16 @@ class TestDeterminism:
 # --------------------------------------------------------------------------
 
 ENGINE_FILES = [
-    "src/academic_core/domain/engineering/mna/mosfet.py",
-    "src/academic_core/domain/engineering/mna/jfet.py",
-    "src/academic_core/domain/engineering/mna/diode.py",
-    "src/academic_core/domain/engineering/mna/nonlinear.py",
-    "src/academic_core/domain/engineering/mna/problem.py",
-    "src/academic_core/domain/engineering/mna/dependent.py",
-    "src/academic_core/domain/engineering/mna/__init__.py",
-    "src/academic_core/domain/engineering/ac/small_signal.py",
-    "src/academic_core/domain/engineering/circuit.py",
-    "src/academic_core/domain/engineering/models.py",
+    "src/academic_core/domain/circuits/mna/mosfet.py",
+    "src/academic_core/domain/circuits/mna/jfet.py",
+    "src/academic_core/domain/circuits/mna/diode.py",
+    "src/academic_core/domain/circuits/mna/nonlinear.py",
+    "src/academic_core/domain/circuits/mna/problem.py",
+    "src/academic_core/domain/circuits/mna/dependent.py",
+    "src/academic_core/domain/circuits/mna/__init__.py",
+    "src/academic_core/domain/circuits/ac/small_signal.py",
+    "src/academic_core/domain/circuits/circuit.py",
+    "src/academic_core/domain/circuits/models.py",
 ]
 
 

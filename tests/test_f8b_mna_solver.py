@@ -19,8 +19,8 @@ from pathlib import Path
 
 import pytest
 
-from academic_core.domain.engineering.circuit import Circuit, Component
-from academic_core.domain.engineering.mna import (
+from academic_core.domain.circuits.circuit import Circuit, Component
+from academic_core.domain.circuits.mna import (
     DimensionalityError,
     FloatingCircuitError,
     InvalidCircuitError,
@@ -30,8 +30,8 @@ from academic_core.domain.engineering.mna import (
     build_mna_problem,
     solve_linear_dc,
 )
-from academic_core.domain.engineering.mna.linear import LinearSolveStatus, solve_exact
-from academic_core.domain.engineering.units import parse_quantity
+from academic_core.domain.circuits.mna.linear import LinearSolveStatus, solve_exact
+from academic_core.domain.circuits.units import parse_quantity
 
 try:
     from academic_core.infrastructure.ngspice import NgSpiceBackend
@@ -374,7 +374,7 @@ def test_kvl_covers_parallel_multi_edge_loops():
     # This circuit has 2 nodes (n1, 0) and 3 edges (V1, R1, R2 all between
     # them) -> cyclomatic number E - V + 1 = 3 - 2 + 1 = 2 independent
     # loops; both must be found.
-    from academic_core.domain.engineering.mna import build_mna_problem, fundamental_cycle_chords
+    from academic_core.domain.circuits.mna import build_mna_problem, fundamental_cycle_chords
 
     c = build("multi_edge", [v("V1", "10 V", "n1", "0"), r("R1", "1 kohm", "n1", "0"), r("R2", "2 kohm", "n1", "0")])
     problem = build_mna_problem(c)
@@ -386,7 +386,7 @@ def test_kvl_covers_parallel_multi_edge_loops_bridge_plus_parallel():
     # A denser multigraph: bridge topology (V1 + R1..R5 = 6 edges, 4 nodes)
     # with an extra resistor in parallel with R5 (7 edges) -> cyclomatic
     # number E - V + 1 = 7 - 4 + 1 = 4.
-    from academic_core.domain.engineering.mna import build_mna_problem, fundamental_cycle_chords
+    from academic_core.domain.circuits.mna import build_mna_problem, fundamental_cycle_chords
 
     c = bridge_circuit()
     c.add(r("R6", "1 kohm", "n2", "n3"))  # parallel with R5
@@ -761,7 +761,7 @@ def _frac_to_decimal(fr):
     # (mna.solver._fraction_to_decimal / PRESENTATION_PRECISION), applied
     # here independently so the comparison is fair (two 34-digit roundings
     # of the same exact value, not a Fraction vs. an already-rounded Decimal).
-    from academic_core.domain.engineering.mna.solver import _fraction_to_decimal
+    from academic_core.domain.circuits.mna.solver import _fraction_to_decimal
 
     return _fraction_to_decimal(Fraction(fr))
 
@@ -920,7 +920,7 @@ def test_ngspice_cross_validation_random_networks_fixed_seed():
 # ==============================================================================
 # 12. Security — no eval/exec/subprocess/os.system/shell=True/pickle/dynamic import
 # ==============================================================================
-_MNA_SRC_DIR = Path(__file__).resolve().parents[1] / "src" / "academic_core" / "domain" / "engineering" / "mna"
+_MNA_SRC_DIR = Path(__file__).resolve().parents[1] / "src" / "academic_core" / "domain" / "circuits" / "mna"
 
 _FORBIDDEN_CALLS = {"eval", "exec", "compile", "__import__"}
 _FORBIDDEN_MODULES = {"subprocess", "pickle", "os", "socket", "urllib", "requests", "http"}
@@ -993,7 +993,7 @@ def test_kcl_on_high_degree_nodes(degree):
 def test_dimensional_algebra_units_audit():
     """Verifies dimensional operations V/ohm=A, A*ohm=V, V*A=W and rejects
     incompatible additions V+ohm, A+V."""
-    from academic_core.domain.engineering.units import parse_unit, UnitError, Quantity
+    from academic_core.domain.circuits.units import parse_unit, UnitError, Quantity
     q_v = Quantity(Decimal(10), parse_unit("V"))
     q_r = Quantity(Decimal(2), parse_unit("ohm"))
     q_i = Quantity(Decimal(5), parse_unit("A"))

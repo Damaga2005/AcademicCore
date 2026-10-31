@@ -6,7 +6,7 @@ import math
 import pytest
 
 from academic_core.application.signals_service import SignalsService
-from academic_core.domain.engineering.signals.rf_lines import (
+from academic_core.domain.circuits.signals.rf_lines import (
     DoubleStubReport,
     LIGHT_SPEED,
     SMatrix,

@@ -7,7 +7,7 @@
 Especificaciones de los laboratorios de la aplicación. Son **documentos de
 diseño**, no código: describen qué resuelve cada calculadora, qué pasos muestra,
 cómo se verifica cada resultado y en qué fases se entrega. La implementación
-vive en `src/academic_core/domain/engineering/`.
+vive en `src/academic_core/domain/circuits/`.
 
 | Documento | Laboratorio | Estado de la implementación |
 |---|---|---|

@@ -16,7 +16,7 @@ Phase **F8-J** delivers the official, production-grade Small-Signal AC Analysis 
 
 Key architectural achievements:
 - **Clean Two-Phase Architecture**: Complete mathematical separation of the DC operating point solve ($f(\mathbf{x}_0) = \mathbf{0}$) and the small-signal AC solve ($\mathbf{A}_{\text{AC}}(j\omega) \tilde{\mathbf{X}} = \tilde{\mathbf{b}}$). The DC state $\mathbf{x}_0$ is frozen before AC evaluation.
-- **Single Mathematical Authority**: No duplicate complex or Newton solvers. The AC linear system is solved exclusively via the certified `academic_core.domain.engineering.math.linsolve` pipeline in `NumericMode.HIGH_PRECISION`.
+- **Single Mathematical Authority**: No duplicate complex or Newton solvers. The AC linear system is solved exclusively via the certified `academic_core.domain.circuits.math.linsolve` pipeline in `NumericMode.HIGH_PRECISION`.
 - **Pure Decimal High Precision**: All component admittances, dynamic conductances, phasors, and system matrices are computed strictly with `DecimalComplex` and `Decimal` (50-digit precision). Zero `float` literals or conversions in the engine core.
 - **Full Test Coverage**: 100% pass rate across all 23 F8-J tests (J1–J20, AST security audit, no-float tripwire, scalability benchmark) and 100% non-regression across all previous phases (F8-D1, F8-D2, F8-H, F8-I: 260/260 tests passed, total 283/283 tests green).
 
@@ -136,7 +136,7 @@ Performance of `solve_small_signal_ac` was benchmarked on Python 3.14 (Windows x
 
 ## 7. AST Security & Cleanliness Audit
 
-A comprehensive static AST scan was executed on `src/academic_core/domain/engineering/ac/small_signal.py`:
+A comprehensive static AST scan was executed on `src/academic_core/domain/circuits/ac/small_signal.py`:
 - **Unsafe Calls**: Zero calls to `eval`, `exec`, `compile`, `globals()`, `locals()`, `__import__`, `os.system`, or `subprocess`.
 - **Zero-Float Invariant**: Zero `float` literals or conversions (`float(...)`) exist within the small-signal engine. All arithmetic is conducted using `Decimal` and `DecimalComplex`.
 

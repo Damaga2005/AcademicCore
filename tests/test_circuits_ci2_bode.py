@@ -13,10 +13,10 @@ from fractions import Fraction
 
 import pytest
 
-from academic_core.domain.engineering.circuits import bode as B
-from academic_core.domain.engineering.circuits import sintesis as S
-from academic_core.domain.engineering.circuits.contrato import EntradaInvalida
-from academic_core.domain.engineering.circuits.pasos import Traza
+from academic_core.domain.circuits.circuits import bode as B
+from academic_core.domain.circuits.circuits import sintesis as S
+from academic_core.domain.circuits.circuits.contrato import EntradaInvalida
+from academic_core.domain.circuits.circuits.pasos import Traza
 
 
 def test_polo_simple_3db_en_esquina():

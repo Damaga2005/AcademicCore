@@ -31,9 +31,9 @@ from pathlib import Path
 
 import pytest
 
-from academic_core.domain.engineering.circuits import osciladores_rf_real as R
-from academic_core.domain.engineering.circuits.contrato import con_precision
-from academic_core.domain.engineering.circuits.osciladores import (
+from academic_core.domain.circuits.circuits import osciladores_rf_real as R
+from academic_core.domain.circuits.circuits.contrato import con_precision
+from academic_core.domain.circuits.circuits.osciladores import (
     disena_colpitts,
     disena_cristal,
     disena_hartley,
@@ -163,10 +163,10 @@ def _mutante(*cambios):
         assert texto.count(viejo) == 1, (texto.count(viejo), viejo)
         texto = texto.replace(viejo, nuevo)
     _N += 1
-    nombre = f"academic_core.domain.engineering.circuits._mutante_ci9_51_{_N}"
+    nombre = f"academic_core.domain.circuits.circuits._mutante_ci9_51_{_N}"
     spec = importlib.util.spec_from_loader(nombre, loader=None)
     mod = importlib.util.module_from_spec(spec)
-    mod.__package__ = "academic_core.domain.engineering.circuits"
+    mod.__package__ = "academic_core.domain.circuits.circuits"
     sys.modules[nombre] = mod
     try:
         exec(compile(texto, str(_FUENTE), "exec"), mod.__dict__)

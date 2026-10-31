@@ -2,7 +2,7 @@
 
 Fecha: 2026-10-14 · Spec: `docs/labs/CIRCUITS_LAB.md` §14.2.1 (DC/tiempo),
 §14.2.2 (dB) y §14.2.4 (op-amp ideal) · Código:
-`src/academic_core/domain/engineering/circuits/{calculadoras,calc_dc,calc_tiempo,calc_opamp}.py`
+`src/academic_core/domain/circuits/circuits/{calculadoras,calc_dc,calc_tiempo,calc_opamp}.py`
 
 Primera ola de CI-8: 13 calculadoras que cumplen el contrato CI-0 de
 verdad (entrada estricta, convención declarada donde toca, traza con

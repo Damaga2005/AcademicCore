@@ -5,8 +5,8 @@ from __future__ import annotations
 
 import pytest
 
-from academic_core.domain.engineering.mathlab import mvexpr as mx
-from academic_core.domain.engineering.mathlab import operadores as O
+from academic_core.domain.circuits.mathlab import mvexpr as mx
+from academic_core.domain.circuits.mathlab import operadores as O
 
 
 def _t(v):
@@ -52,7 +52,7 @@ def test_intrinseca():
 
 
 def test_calculadora_operadores():
-    import academic_core.domain.engineering.mathlab as ML
+    import academic_core.domain.circuits.mathlab as ML
 
     r = ML.calcular(ML.Peticion("operadores", {"calculo": "laplaciano", "V": "1/r",
                                                "sistema": "esfericas"}))

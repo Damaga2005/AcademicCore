@@ -18,13 +18,13 @@ from pathlib import Path
 
 import pytest
 
-from academic_core.domain.engineering.control import state_design as SD
-from academic_core.domain.engineering.control.errors import ControlError, ControlStatus
-from academic_core.domain.engineering.control.statespace import make_statespace, ss_eigenvalues
+from academic_core.domain.circuits.control import state_design as SD
+from academic_core.domain.circuits.control.errors import ControlError, ControlStatus
+from academic_core.domain.circuits.control.statespace import make_statespace, ss_eigenvalues
 
 EPS = Decimal("1e-40")
 DESIGN_MODULE = (Path(__file__).resolve().parents[1] / "src" / "academic_core"
-                 / "domain" / "engineering" / "control" / "state_design.py")
+                 / "domain" / "circuits" / "control" / "state_design.py")
 
 A_GOLD = [[0, 1], [0, 0]]
 B_GOLD = [[0], [1]]
@@ -221,7 +221,7 @@ class TestExactness:
 
 class TestExports:
     def test_control_package_reexports(self):
-        import academic_core.domain.engineering.control as CT
+        import academic_core.domain.circuits.control as CT
         assert CT.ackermann_gain is SD.ackermann_gain
         assert CT.place_poles is SD.place_poles
         assert CT.observer_gain is SD.observer_gain

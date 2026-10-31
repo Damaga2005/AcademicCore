@@ -23,8 +23,8 @@ import math
 
 import pytest
 
-from academic_core.domain.engineering.circuit import Circuit, Component
-from academic_core.domain.engineering.mna import (
+from academic_core.domain.circuits.circuit import Circuit, Component
+from academic_core.domain.circuits.mna import (
     DiodeParams,
     NonlinearStatus,
     build_mna_problem,
@@ -34,10 +34,10 @@ from academic_core.domain.engineering.mna import (
     shockley_current,
     solve_nonlinear_dc,
 )
-from academic_core.domain.engineering.mna.errors import (
+from academic_core.domain.circuits.mna.errors import (
     InvalidCircuitError,
 )
-from academic_core.domain.engineering.mna.nonlinear import (
+from academic_core.domain.circuits.mna.nonlinear import (
     ATOL,
     MAX_BACKTRACK,
     MAX_ITER,
@@ -45,8 +45,8 @@ from academic_core.domain.engineering.mna.nonlinear import (
     STOL,
     _NewtonSystem,
 )
-from academic_core.domain.engineering.math.trig import make_context
-from academic_core.domain.engineering.units import Quantity, parse_quantity, parse_unit
+from academic_core.domain.circuits.math.trig import make_context
+from academic_core.domain.circuits.units import Quantity, parse_quantity, parse_unit
 
 V_UNIT = parse_unit("V")
 A_UNIT = parse_unit("A")
@@ -677,8 +677,8 @@ class TestPerformanceAndSecurity:
 
     def test_security_ast_inspection(self):
         for rel_path in [
-            "src/academic_core/domain/engineering/mna/diode.py",
-            "src/academic_core/domain/engineering/mna/nonlinear.py",
+            "src/academic_core/domain/circuits/mna/diode.py",
+            "src/academic_core/domain/circuits/mna/nonlinear.py",
         ]:
             with open(rel_path, "r", encoding="utf-8") as f:
                 tree = ast.parse(f.read(), rel_path)

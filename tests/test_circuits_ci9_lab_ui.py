@@ -73,7 +73,7 @@ def test_el_panel_muestra_todo_y_el_svg_de_bandas(qtbot):
 
 
 def _panel(qtbot, core, circuito=None):
-    from academic_core.ui.engineering import EngineeringPanel
+    from academic_core.ui.circuits import EngineeringPanel
     if circuito is not None:
         if core.engineering.repo.get_project("P") is None:
             core.engineering.create_project("P")
@@ -115,8 +115,8 @@ def test_el_boton_ci9_lleva_de_la_eleccion_al_resultado(qtbot, core, monkeypatch
 
 
 def test_el_boton_de_ruido_analiza_el_circuito_guardado(qtbot, core, monkeypatch):
-    from academic_core.domain.engineering.circuit import Circuit, Component
-    from academic_core.domain.engineering.units import parse_quantity as q
+    from academic_core.domain.circuits.circuit import Circuit, Component
+    from academic_core.domain.circuits.units import parse_quantity as q
     c = Circuit("ruido")
     c.add(Component("V1", "V", q("0 V"), {"+": "a", "-": "0"}, {}, {"x": 0, "y": 0}))
     c.add(Component("R1", "R", q("10 kohm"), {"1": "a", "2": "out"}, {}, {"x": 10, "y": 0}))

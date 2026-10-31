@@ -389,7 +389,7 @@ functions are purely mathematical (no plotting), as scoped.
 ## Git State
 
 - `git status --short` before commit: `M tests/test_architecture.py`,
-  `?? src/academic_core/domain/engineering/rf/`,
+  `?? src/academic_core/domain/circuits/rf/`,
   `?? tests/test_f8p3_rf.py` (+ this gate + roadmap on commit).
 - `git diff --check`: clean. `git diff --stat` (before staging the new
   files): only the additive `test_rf_layer_direction` in

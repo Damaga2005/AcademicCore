@@ -28,9 +28,9 @@ from decimal import Decimal
 
 import pytest
 
-from academic_core.domain.engineering.circuits import opamp_real_ext as X
-from academic_core.domain.engineering.circuits.contrato import EntradaInvalida
-from academic_core.domain.engineering.circuits.opamp_lab import OPAMPS
+from academic_core.domain.circuits.circuits import opamp_real_ext as X
+from academic_core.domain.circuits.circuits.contrato import EntradaInvalida
+from academic_core.domain.circuits.circuits.opamp_lab import OPAMPS
 
 sympy = pytest.importorskip("sympy")
 _NGSPICE = shutil.which("ngspice_con") or shutil.which("ngspice")
@@ -85,7 +85,7 @@ def test_tabla_no_deja_campos_sin_clasificar():
 
 
 def test_el_informe_separa_lo_que_la_hoja_no_da():
-    from academic_core.domain.engineering.circuits.opamp_lab import analiza_opamp_real
+    from academic_core.domain.circuits.circuits.opamp_lab import analiza_opamp_real
     r = analiza_opamp_real("no_inversor", "1000", "9000", opamp="LM358")
     assert "sin contrastar: ninguno" in r.origen
     assert "la hoja no lo da (valor de libro): ri, ro" in r.origen

@@ -27,12 +27,12 @@ from pathlib import Path
 
 import pytest
 
-from academic_core.domain.engineering.circuit import Circuit, Component
-from academic_core.domain.engineering.math.trig import (
+from academic_core.domain.circuits.circuit import Circuit, Component
+from academic_core.domain.circuits.math.trig import (
     decimal_pi,
     make_context,
 )
-from academic_core.domain.engineering.mna import (
+from academic_core.domain.circuits.mna import (
     NonlinearStatus,
     TransientConfig,
     TransientStatus,
@@ -41,13 +41,13 @@ from academic_core.domain.engineering.mna import (
     solve_nonlinear_dc,
     solve_transient,
 )
-from academic_core.domain.engineering.mna.errors import InvalidCircuitError
-from academic_core.domain.engineering.mna.transient import (
+from academic_core.domain.circuits.mna.errors import InvalidCircuitError
+from academic_core.domain.circuits.mna.transient import (
     _bdf2_alphas,
     _validate_wave,
     _wave_value,
 )
-from academic_core.domain.engineering.units import (
+from academic_core.domain.circuits.units import (
     Quantity,
     Unit,
     parse_quantity,
@@ -309,7 +309,7 @@ class TestWaves:
             _validate_wave(r)
 
     def test_ic_validation(self):
-        from academic_core.domain.engineering.mna.transient import (
+        from academic_core.domain.circuits.mna.transient import (
             _extract_ic,
         )
         assert _extract_ic(cap("C1", "a", "0", ic="2 V")) == Decimal(2)
@@ -757,7 +757,7 @@ class TestDiscontinuity:
         return solve_transient(c, step_cfg("BDF2", tstop="0.004"))
 
     def test_zener_step(self):
-        from academic_core.domain.engineering.units import parse_quantity as pq
+        from academic_core.domain.circuits.units import parse_quantity as pq
         dev = Component("D1", "D", None, {"A": "out", "K": "0"},
                         parameters={"kind": "ZENER", "Is": pq("1e-14 A"),
                                     "n": pq("1"), "Vt": pq("0.02585 V"),
@@ -784,7 +784,7 @@ class TestDiscontinuity:
         assert all(x.is_finite() for x in v)
 
     def test_schottky_pulse(self):
-        from academic_core.domain.engineering.units import parse_quantity as pq
+        from academic_core.domain.circuits.units import parse_quantity as pq
         dev = Component("D1", "D", None, {"A": "out", "K": "0"},
                         parameters={"kind": "SCHOTTKY", "Is": pq("1e-8 A"),
                                     "n": pq("1"), "Vt": pq("0.02585 V")})
@@ -842,12 +842,12 @@ class TestDeterminism:
 # --------------------------------------------------------------------------
 
 ENGINE_FILES = [
-    "src/academic_core/domain/engineering/mna/transient.py",
-    "src/academic_core/domain/engineering/mna/problem.py",
-    "src/academic_core/domain/engineering/mna/nonlinear.py",
-    "src/academic_core/domain/engineering/mna/mosfet.py",
-    "src/academic_core/domain/engineering/mna/jfet.py",
-    "src/academic_core/domain/engineering/mna/diode.py",
+    "src/academic_core/domain/circuits/mna/transient.py",
+    "src/academic_core/domain/circuits/mna/problem.py",
+    "src/academic_core/domain/circuits/mna/nonlinear.py",
+    "src/academic_core/domain/circuits/mna/mosfet.py",
+    "src/academic_core/domain/circuits/mna/jfet.py",
+    "src/academic_core/domain/circuits/mna/diode.py",
 ]
 
 

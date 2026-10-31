@@ -33,10 +33,10 @@ import pytest
 
 from academic_core.application.digital_service import AnalyzerRequest, DigitalAnalysisService
 from academic_core.application.explain_render import QUESTIONS, build_view, render_markdown, render_text
-from academic_core.domain.engineering import calc as calc_mod
-from academic_core.domain.engineering import equations as eq_mod
-from academic_core.domain.engineering.calc import LIBRARY, calculate
-from academic_core.domain.engineering.digital import (
+from academic_core.domain.circuits import calc as calc_mod
+from academic_core.domain.circuits import equations as eq_mod
+from academic_core.domain.circuits.calc import LIBRARY, calculate
+from academic_core.domain.circuits.digital import (
     CaptureConfig,
     CaptureStatus,
     DigitalCircuit,
@@ -50,7 +50,7 @@ from academic_core.domain.engineering.digital import (
     TriggerConfig,
     TriggerEdge,
 )
-from academic_core.domain.engineering.units import parse_quantity
+from academic_core.domain.circuits.units import parse_quantity
 from academic_core.domain.execution import (
     EQUIVALENT,
     MAX_EVENTS,
@@ -716,7 +716,7 @@ def test_e0_q02_same_timestamp_not_triggered_and_not_applicable():
 
 
 def test_e0_q03_f8q_certified_modules_untouched():
-    out = subprocess.run(["git", "diff", "--name-only", "0cf3554", "--", "src/academic_core/domain/engineering/digital"],
+    out = subprocess.run(["git", "diff", "--name-only", "0cf3554", "--", "src/academic_core/domain/circuits/digital"],
                          capture_output=True, text=True, cwd=ROOT)
     assert out.returncode != 0 or out.stdout.strip() == ""
 
@@ -781,7 +781,7 @@ E0_FILES = sorted(EXEC.glob("*.py")) + [SRC / "application" / "explain_service.p
 
 def test_e0_x01_no_dynamic_execution():
     banned_mods = {"pickle", "marshal", "shelve", "subprocess", "importlib", "pkgutil", "ctypes"}
-    for f in E0_FILES + [SRC / "domain" / "engineering" / "equations.py"]:
+    for f in E0_FILES + [SRC / "domain" / "circuits" / "equations.py"]:
         tree, mods = _imports(f)
         assert not {m.split(".")[0] for m in mods} & banned_mods, f.name
         for node in ast.walk(tree):
@@ -802,14 +802,14 @@ def test_e0_x02_boundaries_and_no_cycles():
     for f in EXEC.glob("*.py"):
         if f.name in core:  # the transversal core depends on no engine
             _, mods = _imports(f)
-            assert not any(m.startswith("academic_core.domain.engineering") for m in mods), f.name
+            assert not any(m.startswith("academic_core.domain.circuits") for m in mods), f.name
     for f in (SRC / "domain").rglob("*.py"):  # engines never import E0: no cycle
         if EXEC in f.parents:
             continue
         _, mods = _imports(f)
         assert not any(m.startswith("academic_core.domain.execution") for m in mods), f
     _, render_mods = _imports(SRC / "application" / "explain_render.py")
-    assert not any(m.startswith("academic_core.domain.engineering") for m in render_mods)  # renders, never solves
+    assert not any(m.startswith("academic_core.domain.circuits") for m in render_mods)  # renders, never solves
     for name in ("explain_service.py", "explain_render.py"):
         _, mods = _imports(SRC / "application" / name)
         assert not any(m.startswith(("PySide6", "academic_core.ui")) for m in mods)

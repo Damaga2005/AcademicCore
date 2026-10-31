@@ -13,7 +13,7 @@ Aplica rigurosamente los tres principios de certificación sobre los tres docume
 import math
 import pytest
 
-from academic_core.domain.engineering.physics.calculadoras import calcular
+from academic_core.domain.circuits.physics.calculadoras import calcular
 
 EPS_0 = 8.8541878128e-12
 MU_0 = 4.0 * math.pi * 1e-7

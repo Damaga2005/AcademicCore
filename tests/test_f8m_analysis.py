@@ -29,13 +29,13 @@ from pathlib import Path
 
 import pytest
 
-from academic_core.domain.engineering.ac.operating_point import ACOperatingPoint
-from academic_core.domain.engineering.ac.solver import solve_ac
-from academic_core.domain.engineering.circuit import Circuit, Component
-from academic_core.domain.engineering.math.linsolve import NumericMode
-from academic_core.domain.engineering.math.trig import decimal_pi, make_context
-from academic_core.domain.engineering.mna import analysis as an
-from academic_core.domain.engineering.mna.analysis import (
+from academic_core.domain.circuits.ac.operating_point import ACOperatingPoint
+from academic_core.domain.circuits.ac.solver import solve_ac
+from academic_core.domain.circuits.circuit import Circuit, Component
+from academic_core.domain.circuits.math.linsolve import NumericMode
+from academic_core.domain.circuits.math.trig import decimal_pi, make_context
+from academic_core.domain.circuits.mna import analysis as an
+from academic_core.domain.circuits.mna.analysis import (
     MAX_MC_ITERATIONS,
     MAX_SWEEP_POINTS,
     MAX_WORST_PARAMS,
@@ -63,12 +63,12 @@ from academic_core.domain.engineering.mna.analysis import (
     solve_worst_case,
     substitute,
 )
-from academic_core.domain.engineering.mna.nonlinear import (
+from academic_core.domain.circuits.mna.nonlinear import (
     NonlinearStatus,
     solve_nonlinear_dc,
     solve_nonlinear_dc_state,
 )
-from academic_core.domain.engineering.mna.sensitivity import (
+from academic_core.domain.circuits.mna.sensitivity import (
     ACSensitivityConfig,
     SensitivityConfig,
     SensitivityStatus,
@@ -76,14 +76,14 @@ from academic_core.domain.engineering.mna.sensitivity import (
     solve_ac_sensitivity,
     solve_dc_sensitivity,
 )
-from academic_core.domain.engineering.units import (
+from academic_core.domain.circuits.units import (
     Quantity,
     Unit,
     parse_quantity,
 )
 
 CTX = make_context()
-SRC = Path(__file__).resolve().parents[1] / "src/academic_core/domain/engineering/mna"
+SRC = Path(__file__).resolve().parents[1] / "src/academic_core/domain/circuits/mna"
 NGSPICE_EXE = Path(
     r"C:\Users\dmart\Documents\ngspice-47_64\Spice64\bin\ngspice_con.exe")
 

@@ -3,7 +3,7 @@
 Fecha: 2026-10-22 · Spec: `docs/labs/CIRCUITS_LAB.md` §21.2.1 (CI-9.4 «conmutación y
 opto»), §9.7 (láseres: umbral, balance de portadores y fotones,
 `i_th`, eficiencia diferencial y cavidad de Fabry-Pérot) · Código:
-`src/academic_core/domain/engineering/circuits/optoelectronica.py` (ampliado),
+`src/academic_core/domain/circuits/circuits/optoelectronica.py` (ampliado),
 `src/academic_core/application/engineering.py`, `src/academic_core/ui/optoelectronica.py`,
 `src/academic_core/ui/engineering.py` · Pruebas: `tests/test_circuits_ci9_laser.py` (14).
 

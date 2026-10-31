@@ -4,13 +4,13 @@ import math
 from decimal import Decimal
 import pytest
 
-from academic_core.domain.engineering.circuit import Circuit, Component
-from academic_core.domain.engineering.simulation import (
+from academic_core.domain.circuits.circuit import Circuit, Component
+from academic_core.domain.circuits.simulation import (
     SimulationJob,
     TransientAnalysis,
     parse_spice_number,
 )
-from academic_core.domain.engineering.units import parse_quantity
+from academic_core.domain.circuits.units import parse_quantity
 from academic_core.infrastructure.cas import FileBlobStore
 from academic_core.infrastructure.ngspice import (
     NgSpiceBackend,
@@ -18,8 +18,8 @@ from academic_core.infrastructure.ngspice import (
 )
 from academic_core.infrastructure.ngspice_parser import parse_ngspice_output
 from academic_core.infrastructure.database import Database
-from academic_core.infrastructure.engineering import EngineeringRepository
-from academic_core.application.engineering import EngineeringService
+from academic_core.infrastructure.circuits import EngineeringRepository
+from academic_core.application.circuits import EngineeringService
 
 
 # ==============================================================================

@@ -15,15 +15,15 @@ from __future__ import annotations
 
 import pytest
 
-from academic_core.domain.engineering.circuit import (
+from academic_core.domain.circuits.circuit import (
     BLOCK, Circuit, Component,
 )
-from academic_core.domain.engineering.circuits.bloques import (
+from academic_core.domain.circuits.circuits.bloques import (
     SubSheet, aplanar, biblioteca_a_json, biblioteca_de_json, borra_hoja,
     catalogo, renombra_hoja, renombra_hoja_en_circuito, usan_hoja,
 )
-from academic_core.domain.engineering.circuits.contrato import EntradaInvalida
-from academic_core.domain.engineering.units import parse_quantity as q
+from academic_core.domain.circuits.circuits.contrato import EntradaInvalida
+from academic_core.domain.circuits.units import parse_quantity as q
 
 
 def comp(ref, tipo, valor, pines, md=None, params=None):

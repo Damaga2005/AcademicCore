@@ -20,9 +20,9 @@ from decimal import Decimal
 
 import pytest
 
-from academic_core.domain.engineering.circuits.smith import gamma_admisible
-from academic_core.domain.engineering.math.decimal_complex import DecimalComplex
-from academic_core.domain.engineering.rf.smith import normalize, y_to_gamma
+from academic_core.domain.circuits.circuits.smith import gamma_admisible
+from academic_core.domain.circuits.math.decimal_complex import DecimalComplex
+from academic_core.domain.circuits.rf.smith import normalize, y_to_gamma
 from academic_core.ui.plot import Curva, Cursor, Ejes, PlotWidget
 
 

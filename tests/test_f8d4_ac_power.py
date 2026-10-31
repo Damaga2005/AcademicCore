@@ -17,21 +17,21 @@ from fractions import Fraction
 
 import pytest
 
-from academic_core.domain.engineering.ac import (
+from academic_core.domain.circuits.ac import (
     ACStatus,
     analyze_power,
     compute_element_power,
     solve_ac,
     verify_conservation,
 )
-from academic_core.domain.engineering.ac.power import (
+from academic_core.domain.circuits.ac.power import (
     POWER_CONVENTION,
     PowerAnalysisError,
 )
-from academic_core.domain.engineering.circuit import Circuit, Component
-from academic_core.domain.engineering.math import DecimalComplex, RationalComplex
-from academic_core.domain.engineering.math.trig import make_context
-from academic_core.domain.engineering.units import POWER, parse_quantity, parse_unit
+from academic_core.domain.circuits.circuit import Circuit, Component
+from academic_core.domain.circuits.math import DecimalComplex, RationalComplex
+from academic_core.domain.circuits.math.trig import make_context
+from academic_core.domain.circuits.units import POWER, parse_quantity, parse_unit
 
 CTX = make_context()
 TOL = Decimal("1E-40")
@@ -459,7 +459,7 @@ def test_explicit_half_factor():
 def test_rms_consistency_identity():
     # S = Vrms * conj(Irms) with complex RMS phasors = peak/sqrt(2):
     # catches any 1/2-factor bug. Independent path from analyze_power.
-    from academic_core.domain.engineering.ac import rms_from_peak
+    from academic_core.domain.circuits.ac import rms_from_peak
 
     a, _ = analyze(ckt("rms", V_("V1", "10 V", "in", "0", phase_=30),
                        R_("R1", "1 kOhm", "in", "out"), C_("C1", "1 uF", "out", "0")),
@@ -644,7 +644,7 @@ def _spice_netlist(circuit):
 
 
 def _oracle(circuit, freq_hz):
-    from academic_core.domain.engineering.simulation import ACAnalysis
+    from academic_core.domain.circuits.simulation import ACAnalysis
 
     assert NG is not None
     ac = ACAnalysis(sweep_type="lin", points=2, fstart=str(freq_hz),
@@ -831,7 +831,7 @@ def test_determinism_100_runs():
 
 # -- 14. security -------------------------------------------------------------------------------------------------------------------------------
 
-AC_DIR = pathlib.Path(__file__).resolve().parents[1] / "src" / "academic_core" / "domain" / "engineering" / "ac"
+AC_DIR = pathlib.Path(__file__).resolve().parents[1] / "src" / "academic_core" / "domain" / "circuits" / "ac"
 
 
 def test_security_no_dangerous_calls_or_deps():
@@ -865,7 +865,7 @@ def test_security_no_float_complex_names():
 def test_security_no_new_dependencies():
     import inspect
 
-    import academic_core.domain.engineering.ac.power as pw
+    import academic_core.domain.circuits.ac.power as pw
 
     tree = ast.parse(inspect.getsource(pw))
     imported = set()

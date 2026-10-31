@@ -257,7 +257,7 @@ the documented `1e-12` endpoint rule.
 ## Git State
 
 - `git status --short`: `M tests/test_architecture.py`,
-  `?? src/academic_core/domain/engineering/dsp/`,
+  `?? src/academic_core/domain/circuits/dsp/`,
   `?? tests/test_f8p2_dsp.py` (+ this gate + roadmap on commit).
 - `git diff --check`: clean. Certified dirs (`mna/ ac/ lab/
   metrology/ control/ gum.py`): byte-unchanged per `git diff HEAD

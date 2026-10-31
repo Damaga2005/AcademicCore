@@ -5,7 +5,7 @@
   subsystem, no Thevenin/Norton AC, no sweep/Bode/transient, no dependent
   sources/transformers/semiconductors, no second Circuit, no second linear
   solver, ngspice as oracle-only.
-- **Package**: `src/academic_core/domain/engineering/ac/` (`errors.py`,
+- **Package**: `src/academic_core/domain/circuits/ac/` (`errors.py`,
   `topology.py`, `operating_point.py`, `phasors.py`, `problem.py`,
   `solution.py`, `solver.py`, `__init__.py`).
 - **Tests**: `tests/test_f8d3_ac_mna.py` (105 tests; 104 pass, 1 fails on

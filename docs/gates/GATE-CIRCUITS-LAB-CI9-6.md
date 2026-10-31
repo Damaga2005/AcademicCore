@@ -3,7 +3,7 @@
 Fecha: 2026-10-22 · Spec: `docs/labs/CIRCUITS_LAB.md` §21.2.1 (CI-9.4 «conmutación y
 opto»), §9.4.1 (modelos y no ideales del BJT: «conmutación (ts, td, tr, tf) por
 control de carga») · Código:
-`src/academic_core/domain/engineering/circuits/control_carga.py` (ampliado),
+`src/academic_core/domain/circuits/circuits/control_carga.py` (ampliado),
 `src/academic_core/application/engineering.py`, `src/academic_core/ui/conmutacion_bjt.py`
 (nuevo), `src/academic_core/ui/engineering.py` · Pruebas:
 `tests/test_circuits_ci9_conmutacion_bjt.py` (12).

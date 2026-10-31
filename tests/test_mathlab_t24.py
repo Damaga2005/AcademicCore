@@ -12,9 +12,9 @@ from __future__ import annotations
 
 import pytest
 
-from academic_core.domain.engineering.mathlab import contract as C
-from academic_core.domain.engineering.mathlab import verify as V
-from academic_core.domain.engineering.mathlab import mvexpr as mx
+from academic_core.domain.circuits.mathlab import contract as C
+from academic_core.domain.circuits.mathlab import verify as V
+from academic_core.domain.circuits.mathlab import mvexpr as mx
 
 #: every family that T-24 says has to be reachable has an operation here
 OPERACIONES_TRIG = ("resolver", "resolver_inequidad", "ramas", "aproximar")
@@ -35,7 +35,7 @@ def test_cada_familia_tiene_su_propia_operacion():
     Read through ``C.operaciones()`` rather than through the module that does the
     registering, so the test asks the contract what a caller can actually reach.
     """
-    from academic_core.domain.engineering.mathlab import calculators  # noqa: F401  registers
+    from academic_core.domain.circuits.mathlab import calculators  # noqa: F401  registers
 
     alcanzables = set(C.operaciones())
     assert set(OPERACIONES_TRIG) <= alcanzables, (
@@ -107,7 +107,7 @@ def test_un_sello_verificado_exige_que_la_comprobacion_sea_independiente():
 
 def test_una_familia_espuria_no_pasa_la_comprobacion_por_sustitucion():
     """The substitution check must be able to fail, or it proves nothing."""
-    from academic_core.domain.engineering.mathlab import ecuaciones as E
+    from academic_core.domain.circuits.mathlab import ecuaciones as E
 
     ecuacion = mx.Sub(mx.Call("sin", (mx.Sym("x"),)),
                       mx.Div(mx.Num(1), mx.Num(2)))
@@ -116,7 +116,7 @@ def test_una_familia_espuria_no_pasa_la_comprobacion_por_sustitucion():
 
     # the right base with a step that is not the period: for most k it lands
     # somewhere sin is not 1/2, and substituting has to notice
-    from academic_core.domain.engineering.mathlab.ecuaciones import Familia
+    from academic_core.domain.circuits.mathlab.ecuaciones import Familia
 
     falsa = Familia(base=buena.base, paso=mx.Div(mx.Num(1), mx.Num(3)))
     assert not E.verifica_miembro(falsa, ecuacion, "x")
@@ -124,7 +124,7 @@ def test_una_familia_espuria_no_pasa_la_comprobacion_por_sustitucion():
 
 def test_el_conjunto_una_vez_discrepa_no_se_registra_como_verificado():
     """A seal that cannot go to «discrepa» is decoration."""
-    from academic_core.domain.engineering.mathlab import calculators as K
+    from academic_core.domain.circuits.mathlab import calculators as K
 
     doc = K._sello_de_conjunto.__doc__ or ""
     assert "never consults the sign chart" in doc
@@ -239,7 +239,7 @@ def test_la_estrategia_de_resolucion_cubre_las_ecuaciones_racionales():
     That single step is what makes every reciprocal equation solvable, and it was
     the gap T-20 was still carrying.
     """
-    from academic_core.domain.engineering.mathlab import ecuaciones as E
+    from academic_core.domain.circuits.mathlab import ecuaciones as E
 
     for ecuacion in ("sec(x) = 1", "csc(x) = 1", "2/(sin(x)+1) = 1",
                      "1/cos(x) = 1"):
@@ -249,7 +249,7 @@ def test_la_estrategia_de_resolucion_cubre_las_ecuaciones_racionales():
 
 
 def test_la_hipotesis_dice_que_los_polos_no_son_soluciones():
-    from academic_core.domain.engineering.mathlab import ecuaciones as E
+    from academic_core.domain.circuits.mathlab import ecuaciones as E
 
     hipotesis = E.resolver("sec(x) = 1").hipotesis
     assert any("polos, no soluciones" in h for h in hipotesis)
@@ -262,10 +262,10 @@ def test_el_numerador_se_reconstruye_con_el_signo_donde_se_lee():
     ``1*cos(x) + (-1)*sin(x)``, and the phase case then could not see it: the
     equation solved to nothing. Reading the sign off the term is not cosmetic.
     """
-    from academic_core.domain.engineering.mathlab import poly as P
+    from academic_core.domain.circuits.mathlab import poly as P
 
     expresion = P.to_expr(P.as_poly(mx.parse("cos(x) - sin(x) + 2*cos(x)")))
-    from academic_core.domain.engineering.mathlab import trig as T
+    from academic_core.domain.circuits.mathlab import trig as T
 
     terminos = T._terminos(expresion)
     assert any(s < 0 for s, _ in terminos), mx.text(expresion)
@@ -273,7 +273,7 @@ def test_el_numerador_se_reconstruye_con_el_signo_donde_se_lee():
 
 def test_to_expr_da_la_vuelta_a_as_poly():
     """The round trip is what lets the solver multiply out and keep going."""
-    from academic_core.domain.engineering.mathlab import poly as P
+    from academic_core.domain.circuits.mathlab import poly as P
 
     for texto in ("cos(x) - sin(x)", "2*sin(x)*cos(x) + 1", "sin(x)^3 - sin(x)",
                   "1 - cos(x)"):

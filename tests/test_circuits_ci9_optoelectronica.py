@@ -28,8 +28,8 @@ from decimal import Decimal
 
 import pytest
 
-from academic_core.domain.engineering.circuits.contrato import EntradaInvalida
-from academic_core.domain.engineering.circuits.optoelectronica import (
+from academic_core.domain.circuits.circuits.contrato import EntradaInvalida
+from academic_core.domain.circuits.circuits.optoelectronica import (
     LAMBDA_UM_EV,
     LAMBDA_UM_EV_LIBRO,
     energia_de_gap,
@@ -248,7 +248,7 @@ def test_los_paneles_muestran_el_motivo_cuando_no_se_puede(qtbot):
 def test_el_panel_de_ingenieria_ofrece_los_botones():
     from academic_core.application import AcademicApp
     from academic_core.config import Settings
-    from academic_core.ui.engineering import EngineeringPanel
+    from academic_core.ui.circuits import EngineeringPanel
     app = AcademicApp(Settings.load())
     app.settings.ensure_dirs()
     panel = EngineeringPanel(app)

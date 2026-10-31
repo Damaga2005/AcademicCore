@@ -35,10 +35,10 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from academic_core.domain.engineering.mathlab.verify import DISCREPANT, VERIFIED
+from academic_core.domain.circuits.mathlab.verify import DISCREPANT, VERIFIED
 from academic_core.ui import theme
-from academic_core.domain.engineering.physics import calculadoras, muestras
-from academic_core.domain.engineering.physics.contrato import ResultadoFisica
+from academic_core.domain.circuits.physics import calculadoras, muestras
+from academic_core.domain.circuits.physics.contrato import ResultadoFisica
 
 BLOQUES_FISICA: tuple[tuple[str, tuple[str, ...]], ...] = (
     ("01 · Cinemática 1D/3D y Relativa", (

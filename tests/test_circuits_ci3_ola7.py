@@ -23,15 +23,15 @@ import pytest
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
-from academic_core.domain.engineering.circuit import Circuit, Component  # noqa: E402
-from academic_core.domain.engineering.circuits import dibujo as B  # noqa: E402
-from academic_core.domain.engineering.circuits.contrato import (  # noqa: E402
+from academic_core.domain.circuits.circuit import Circuit, Component  # noqa: E402
+from academic_core.domain.circuits.circuits import dibujo as B  # noqa: E402
+from academic_core.domain.circuits.circuits.contrato import (  # noqa: E402
     EntradaInvalida,
 )
-from academic_core.domain.engineering.circuits.schematic import (  # noqa: E402
+from academic_core.domain.circuits.circuits.schematic import (  # noqa: E402
     ANOTACION_KINDS, EsquemaEntry, SchematicDoc,
 )
-from academic_core.domain.engineering.units import parse_quantity as q  # noqa: E402
+from academic_core.domain.circuits.units import parse_quantity as q  # noqa: E402
 
 
 def c_(ref, tipo, valor, pines, params=None, md=None):

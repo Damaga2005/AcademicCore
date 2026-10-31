@@ -15,12 +15,12 @@ from fractions import Fraction
 
 import pytest
 
-import academic_core.domain.engineering.mathlab as ML
-from academic_core.domain.engineering.mathlab import codigos as K
-from academic_core.domain.engineering.mathlab import contract as C
-from academic_core.domain.engineering.mathlab import discreta as D
-from academic_core.domain.engineering.mathlab import informacion as N
-from academic_core.domain.engineering.mathlab import verify as V
+import academic_core.domain.circuits.mathlab as ML
+from academic_core.domain.circuits.mathlab import codigos as K
+from academic_core.domain.circuits.mathlab import contract as C
+from academic_core.domain.circuits.mathlab import discreta as D
+from academic_core.domain.circuits.mathlab import informacion as N
+from academic_core.domain.circuits.mathlab import verify as V
 
 
 def pedir(op, entrada):

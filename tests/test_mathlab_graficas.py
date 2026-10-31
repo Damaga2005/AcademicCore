@@ -8,10 +8,10 @@ from fractions import Fraction as Fr
 
 import pytest
 
-from academic_core.domain.engineering.mathlab import contract as C
-from academic_core.domain.engineering.mathlab import graficas as G
-from academic_core.domain.engineering.mathlab import mvexpr as mx
-from academic_core.domain.engineering.mathlab import verify as V
+from academic_core.domain.circuits.mathlab import contract as C
+from academic_core.domain.circuits.mathlab import graficas as G
+from academic_core.domain.circuits.mathlab import mvexpr as mx
+from academic_core.domain.circuits.mathlab import verify as V
 
 PI = math.pi
 
@@ -461,7 +461,7 @@ def test_los_extremos_de_la_grafica_coinciden_con_los_de_la_funcion():
 
 
 def pedir(entrada) -> object:
-    import academic_core.domain.engineering.mathlab as ML
+    import academic_core.domain.circuits.mathlab as ML
 
     return ML.calcular(ML.Peticion("caracteristicas", entrada))
 
@@ -491,7 +491,7 @@ def test_la_operacion_no_da_por_bueno_un_resultado_que_el_segundo_camino_cuestio
     """
     import dataclasses
 
-    from academic_core.domain.engineering.mathlab import dominio as D
+    from academic_core.domain.circuits.mathlab import dominio as D
 
     sincera = G.caracteristicas(mx.parse("sin(x)"))
     plantado = dataclasses.replace(

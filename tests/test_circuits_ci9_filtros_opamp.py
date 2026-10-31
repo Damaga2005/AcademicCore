@@ -25,17 +25,17 @@ from decimal import Decimal
 
 import pytest
 
-from academic_core.domain.engineering.circuits.contrato import con_precision
-from academic_core.domain.engineering.circuits.filtros import (
+from academic_core.domain.circuits.circuits.contrato import con_precision
+from academic_core.domain.circuits.circuits.filtros import (
     circuito_etapa,
     disena_filtro,
     frecuencias_naturales,
 )
-from academic_core.domain.engineering.circuits.filtros_opamp import (
+from academic_core.domain.circuits.circuits.filtros_opamp import (
     BOLTZMANN,
     analiza_opamps,
 )
-from academic_core.domain.engineering.circuits.filtros_topologias import (
+from academic_core.domain.circuits.circuits.filtros_topologias import (
     OpAmpReal,
     disena_etapa,
 )
@@ -178,7 +178,7 @@ def test_segundo_polo_bajo_desestabiliza_y_se_declara():
 # -- Ola 27: CMRR, ro, corriente de ruido, OTA no ideal y polarización --------
 
 def _h_etapa(etapa, opamp, f=Decimal(100)):
-    from academic_core.domain.engineering.circuits.filtros import (
+    from academic_core.domain.circuits.circuits.filtros import (
         _h_mna,
     )
     h, _m = _h_mna(circuito_etapa(etapa, opamp), (f,))[0]
@@ -226,7 +226,7 @@ def test_corriente_de_ruido_anade_ruido():
 
 
 def test_ota_no_ideal_cambia_la_respuesta_y_es_estable():
-    from academic_core.domain.engineering.circuits.filtros_topologias import (
+    from academic_core.domain.circuits.circuits.filtros_topologias import (
         OtaReal,
     )
     with con_precision():
@@ -235,7 +235,7 @@ def test_ota_no_ideal_cambia_la_respuesta_y_es_estable():
         ideal = _h_etapa(etapa, None)
         real = _h_etapa(etapa, None, Decimal(100))
         # El netlist real se construye con ota_model por el mismo camino.
-        from academic_core.domain.engineering.circuits.filtros import (
+        from academic_core.domain.circuits.circuits.filtros import (
             _h_mna,
         )
         h_real = _h_mna(circuito_etapa(etapa, None,
@@ -251,7 +251,7 @@ def test_ota_no_ideal_cambia_la_respuesta_y_es_estable():
 
 
 def test_polarizacion_del_fdnr_quita_el_polo_en_el_origen():
-    from academic_core.domain.engineering.circuits.filtros_topologias import (
+    from academic_core.domain.circuits.circuits.filtros_topologias import (
         OpAmpReal,
     )
     etapa = disena_etapa("pb", Decimal(1000), Decimal("0.7"),

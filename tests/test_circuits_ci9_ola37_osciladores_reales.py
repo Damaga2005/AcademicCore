@@ -25,13 +25,13 @@ from decimal import Decimal
 
 import pytest
 
-from academic_core.domain.engineering.circuits import osciladores_rf as O
-from academic_core.domain.engineering.circuits import osciladores_rf_real as R
-from academic_core.domain.engineering.circuits.contrato import (
+from academic_core.domain.circuits.circuits import osciladores_rf as O
+from academic_core.domain.circuits.circuits import osciladores_rf_real as R
+from academic_core.domain.circuits.circuits.contrato import (
     EntradaInvalida,
     con_precision,
 )
-from academic_core.domain.engineering.circuits.osciladores import (
+from academic_core.domain.circuits.circuits.osciladores import (
     disena_colpitts,
     disena_cristal,
     disena_hartley,
@@ -371,7 +371,7 @@ def test_mutacion_acoplamiento_invertido(monkeypatch):
 def test_acoplamiento_no_fisico():
     with con_precision():
         # M² > L1·L2
-        from academic_core.domain.engineering.circuits.osciladores import Oscilador
+        from academic_core.domain.circuits.circuits.osciladores import Oscilador
         osc = disena_hartley("1e-6", "1e-6", "1e-9", "0.5e-6")
         valores = tuple((n, Decimal("2e-6") if n == "M" else v, u)
                         for n, v, u in osc.componentes)

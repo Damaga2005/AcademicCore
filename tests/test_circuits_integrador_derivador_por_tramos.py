@@ -27,11 +27,11 @@ from decimal import Decimal as D
 import mpmath as mp
 import pytest
 
-from academic_core.domain.engineering.circuits import integrador_hibrido as ih
-from academic_core.domain.engineering.circuits.calc_integrador import (
+from academic_core.domain.circuits.circuits import integrador_hibrido as ih
+from academic_core.domain.circuits.circuits.calc_integrador import (
     calc_derivador, calc_integrador,
 )
-from academic_core.domain.engineering.circuits.contrato import EntradaInvalida, con_precision
+from academic_core.domain.circuits.circuits.contrato import EntradaInvalida, con_precision
 
 mp.mp.dps = 40
 RC = mp.mpf("1e-4")
@@ -52,7 +52,7 @@ def _f(x) -> mp.mpf:
 ])
 def test_por_tramos_coincide_con_la_ruta_de_un_tramo(kw, t):
     ref = calc_integrador("10 kohm", "10 nF", "1 V", "12 V", t=f"{t} s", **kw)
-    from academic_core.domain.engineering.math.trig import decimal_pi
+    from academic_core.domain.circuits.math.trig import decimal_pi
     with con_precision():
         p = ih.Parametros(r=D(10000), c=D("1e-8"), vs=D(12),
                           vos=D(kw["vos"].split()[0]) / 1000 if "vos" in kw else D(0),

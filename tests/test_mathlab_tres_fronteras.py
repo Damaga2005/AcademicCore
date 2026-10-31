@@ -13,12 +13,12 @@ from fractions import Fraction
 
 import pytest
 
-import academic_core.domain.engineering.mathlab as ML
-from academic_core.domain.engineering.mathlab import galois as GA
-from academic_core.domain.engineering.mathlab import integracion as IN
-from academic_core.domain.engineering.mathlab import mvexpr as mx
-from academic_core.domain.engineering.mathlab import stirling as ST
-from academic_core.domain.engineering.mathlab.trace import Trace
+import academic_core.domain.circuits.mathlab as ML
+from academic_core.domain.circuits.mathlab import galois as GA
+from academic_core.domain.circuits.mathlab import integracion as IN
+from academic_core.domain.circuits.mathlab import mvexpr as mx
+from academic_core.domain.circuits.mathlab import stirling as ST
+from academic_core.domain.circuits.mathlab.trace import Trace
 
 
 def _calc(tipo, entrada):

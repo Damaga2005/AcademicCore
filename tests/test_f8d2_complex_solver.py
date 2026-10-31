@@ -15,8 +15,8 @@ from fractions import Fraction
 
 import pytest
 
-from academic_core.domain.engineering.math import DecimalComplex, RationalComplex
-from academic_core.domain.engineering.math.linsolve import (
+from academic_core.domain.circuits.math import DecimalComplex, RationalComplex
+from academic_core.domain.circuits.math.linsolve import (
     ComplexLinearError,
     ComplexLinearProblem,
     DimensionMismatchError,
@@ -43,7 +43,7 @@ def C(re, im=0):
 
 
 def close(a: DecimalComplex, b: DecimalComplex, tol=TOL) -> bool:
-    from academic_core.domain.engineering.math.trig import make_context
+    from academic_core.domain.circuits.math.trig import make_context
 
     ctx = make_context()
     d = a - b
@@ -326,7 +326,7 @@ def _tiny_shift(base: str, tiny: str):
     # Explicit-context addition: plain `Decimal(1) + Decimal("1E-45")`
     # would round the INPUT to the 28-digit ambient context and the test
     # would measure literal rounding instead of solver behavior.
-    from academic_core.domain.engineering.math.trig import make_context
+    from academic_core.domain.circuits.math.trig import make_context
 
     return make_context().add(Decimal(base), Decimal(tiny))
 
@@ -400,7 +400,7 @@ def test_hp_no_solution_has_no_residual():
 
 
 def test_backward_error_scale_invariance():
-    from academic_core.domain.engineering.math.trig import make_context
+    from academic_core.domain.circuits.math.trig import make_context
 
     ctx = make_context()
     A = [[C(3), C(1, 1)], [C(1, -1), C(2)]]
@@ -464,7 +464,7 @@ def test_scaling_unknown_change_equivalence():
 
 
 def test_scaling_preserves_ranks():
-    from academic_core.domain.engineering.math.linsolve.scaling import equilibrate
+    from academic_core.domain.circuits.math.linsolve.scaling import equilibrate
 
     A = ((C(3), C(1, 1)), (C(1, -1), C(2)))
     b = (C(1), C(2, 1))
@@ -479,7 +479,7 @@ def test_scaling_preserves_ranks():
 
 
 def test_scaling_zero_row_left_for_structure():
-    from academic_core.domain.engineering.math.linsolve.scaling import equilibrate
+    from academic_core.domain.circuits.math.linsolve.scaling import equilibrate
 
     A = ((C(1), C(2)), (C(0), C(0)))
     b = (C(3), C(0))
@@ -834,7 +834,7 @@ def test_exact_8x8_matches_cramer_free_reference():
 
 # -- M. security ------------------------------------------------------------------------------------
 
-LINSOLVE_DIR = pathlib.Path(__file__).resolve().parents[1] / "src" / "academic_core" / "domain" / "engineering" / "math" / "linsolve"
+LINSOLVE_DIR = pathlib.Path(__file__).resolve().parents[1] / "src" / "academic_core" / "domain" / "circuits" / "math" / "linsolve"
 
 FORBIDDEN_CALLS = {"eval", "exec", "compile", "__import__", "open", "input", "breakpoint"}
 FORBIDDEN_IMPORT_ROOTS = {
@@ -843,9 +843,9 @@ FORBIDDEN_IMPORT_ROOTS = {
     "PySide6", "numpy", "scipy", "math", "cmath",
 }
 FORBIDDEN_QUALIFIED = {
-    "academic_core.domain.engineering.circuit",
-    "academic_core.domain.engineering.units",
-    "academic_core.domain.engineering.mna",
+    "academic_core.domain.circuits.circuit",
+    "academic_core.domain.circuits.units",
+    "academic_core.domain.circuits.mna",
     "academic_core.infrastructure",
     "academic_core.application",
     "academic_core.app",
@@ -899,9 +899,9 @@ def test_security_no_float_complex_names_in_core():
 def test_security_solver_core_has_no_f8b_imports():
     import inspect
 
-    import academic_core.domain.engineering.math.linsolve.exact as ex
-    import academic_core.domain.engineering.math.linsolve.high_precision as hp
-    import academic_core.domain.engineering.math.linsolve.solver as sv
+    import academic_core.domain.circuits.math.linsolve.exact as ex
+    import academic_core.domain.circuits.math.linsolve.high_precision as hp
+    import academic_core.domain.circuits.math.linsolve.solver as sv
 
     for mod in (ex, hp, sv):
         src = inspect.getsource(mod)

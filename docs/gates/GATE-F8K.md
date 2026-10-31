@@ -160,7 +160,7 @@ functions exactly; 3-run digest identical. No capacitances, no AC dynamics.
 
 ## 8. Security
 
-`git grep` over `src/academic_core/domain/engineering`: `eval(` 0, `exec(` 0,
+`git grep` over `src/academic_core/domain/circuits`: `eval(` 0, `exec(` 0,
 `__import__` 0, `subprocess` 0, `os.system` 0; `compile(` only `re.compile`
 (3 pre-existing regex sites). AST suite in `test_f8k_*` additionally forbids
 `globals/locals/os/sys/importlib/socket/requests` imports and

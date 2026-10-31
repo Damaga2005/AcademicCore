@@ -15,7 +15,7 @@ from decimal import Decimal
 
 import pytest
 
-from academic_core.domain.engineering.lab.model import SweepData
+from academic_core.domain.circuits.lab.model import SweepData
 from academic_core.ui.sweep import SweepPlot
 
 
@@ -82,14 +82,14 @@ def test_la_corrida_del_barrido_trae_la_curva(tmp_path):
     os.environ["ACORE_DATA_DIR"] = str(tmp_path / "db")
     from academic_core.application import AcademicApp
     from academic_core.config import Settings
-    from academic_core.domain.engineering.lab.model import (
+    from academic_core.domain.circuits.lab.model import (
         AnalysisKind,
         AnalysisSpec,
         InstrumentKind,
         InstrumentSpec,
         VoltageProbe,
     )
-    from academic_core.domain.engineering.mna.analysis import (
+    from academic_core.domain.circuits.mna.analysis import (
         GridSpec,
         ObservableSpec,
         ParamAddress,

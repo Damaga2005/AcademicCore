@@ -28,17 +28,17 @@ from decimal import Decimal, localcontext
 
 import pytest
 
-from academic_core.domain.engineering.circuits import filtros as modulo
-from academic_core.domain.engineering.circuits.contrato import EntradaInvalida
-from academic_core.domain.engineering.circuits.filtros import (
+from academic_core.domain.circuits.circuits import filtros as modulo
+from academic_core.domain.circuits.circuits.contrato import EntradaInvalida
+from academic_core.domain.circuits.circuits.filtros import (
     RESPUESTAS,
     circuito_etapa,
     circuito_filtro,
     contrasta_mna,
     disena_filtro,
 )
-from academic_core.domain.engineering.math.decimal_complex import DecimalComplex
-from academic_core.domain.engineering.math.trig import decimal_pi
+from academic_core.domain.circuits.math.decimal_complex import DecimalComplex
+from academic_core.domain.circuits.math.trig import decimal_pi
 
 signal = pytest.importorskip("scipy.signal")
 np = pytest.importorskip("numpy")
@@ -312,7 +312,7 @@ def test_un_rc_sin_seguidor_lo_carga_la_etapa_siguiente():
     # El dominio pone un seguidor tras el RC. Sin él (el RC directo a la
     # Sallen-Key siguiente), la cascada deja de ser el producto: el MNA lo
     # detecta. Es la suposición implícita de la ola 13 hecha explícita.
-    from academic_core.domain.engineering.circuit import Circuit
+    from academic_core.domain.circuits.circuit import Circuit
     filtro = disena_filtro("chebyshev1", fp="1000", fs="2000", ap_db="1",
                            as_db="40", n=3)
     assert filtro.etapas[0].topologia == "rc"
@@ -423,7 +423,7 @@ def test_el_panel_muestra_un_paso_banda(qtbot):
 
 def test_el_boton_anuncia_las_tres_respuestas(qtbot):
     app = _app()
-    from academic_core.ui.engineering import EngineeringPanel
+    from academic_core.ui.circuits import EngineeringPanel
     panel = EngineeringPanel(app)
     consejo = panel.btn_filtros.toolTip()
     assert "paso alto" in consejo and "paso banda" in consejo

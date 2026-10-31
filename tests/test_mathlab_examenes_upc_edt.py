@@ -11,9 +11,9 @@ import math
 import pytest
 from fractions import Fraction
 
-from academic_core.domain.engineering.mathlab import laplace as LP
-from academic_core.domain.engineering.mathlab import mvexpr as mx
-from academic_core.domain.engineering.mathlab.trace import Trace
+from academic_core.domain.circuits.mathlab import laplace as LP
+from academic_core.domain.circuits.mathlab import mvexpr as mx
+from academic_core.domain.circuits.mathlab.trace import Trace
 
 
 def test_laplace_parametro_simbolico_libre():
@@ -108,7 +108,7 @@ def test_laplace_inversa_arcotangente():
 
 def test_edo2_autonoma_exp_ay():
     """y'' = exp(a*y) con y(0)=0, y'(0)=sqrt(2/a) -> y(x) = -2/a * ln(1 - sqrt(a/2)*x)."""
-    from academic_core.domain.engineering.mathlab import edo as ED
+    from academic_core.domain.circuits.mathlab import edo as ED
     trace = Trace()
     r = ED.orden_dos_reducible("y'' = exp(a*y)", t="x", y="y", inicial=("0", "0", "sqrt(2/a)"), trace=trace)
     assert r.tipo == "autonoma"
@@ -118,7 +118,7 @@ def test_edo2_autonoma_exp_ay():
 
 def test_edo2_sin_y_tanh():
     """y'' - tanh(x)*y' = 0 -> y(x) = C1*sinh(x) + C2."""
-    from academic_core.domain.engineering.mathlab import edo as ED
+    from academic_core.domain.circuits.mathlab import edo as ED
     trace = Trace()
     r = ED.orden_dos_reducible("y'' - tanh(x)*y' = 0", t="x", y="y", trace=trace)
     assert r.tipo == "semi_autonoma"
@@ -128,7 +128,7 @@ def test_edo2_sin_y_tanh():
 
 def test_edo2_sin_y_raiz_catenaria():
     """x*y'' = sqrt(1 + (y')^2) -> y(x) con términos x^2 y ln(x)."""
-    from academic_core.domain.engineering.mathlab import edo as ED
+    from academic_core.domain.circuits.mathlab import edo as ED
     trace = Trace()
     r = ED.orden_dos_reducible("x*y'' = sqrt(1 + y'^2)", t="x", y="y", trace=trace)
     assert r.tipo == "semi_autonoma"
@@ -140,7 +140,7 @@ def test_fourier_deduccion_abs():
     Deduce Σ 1/(2n-1)² = π²/8 mediante Dirichlet en x₀ = 0.
     Deduce Σ 1/(2n-1)⁴ = π⁴/96 mediante Parseval.
     """
-    from academic_core.domain.engineering.mathlab import fourier as F
+    from academic_core.domain.circuits.mathlab import fourier as F
     trace = Trace()
     s = F.serie([("-x", "-pi", "0"), ("x", "0", "pi")], t="x", trace=trace)
 
@@ -165,7 +165,7 @@ def test_fourier_deduccion_cuadratica():
     Deduce Σ (-1)^(n+1)/n² = π²/12 mediante Dirichlet en x₀ = 0.
     Deduce Σ 1/n⁴ = π⁴/90 mediante Parseval.
     """
-    from academic_core.domain.engineering.mathlab import fourier as F
+    from academic_core.domain.circuits.mathlab import fourier as F
     trace = Trace()
     s = F.serie([("x^2", "-pi", "pi")], t="x", trace=trace)
 

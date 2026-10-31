@@ -28,14 +28,14 @@ from decimal import Decimal
 
 import pytest
 
-from academic_core.domain.engineering.circuits.contrato import EntradaInvalida
-from academic_core.domain.engineering.circuits.estabilidad import (
+from academic_core.domain.circuits.circuits.contrato import EntradaInvalida
+from academic_core.domain.circuits.circuits.estabilidad import (
     DIAGNOSTICOS,
     solve_estabilidad,
 )
-from academic_core.domain.engineering.circuits.pasos import Traza
-from academic_core.domain.engineering.math.logarithm import make_context
-from academic_core.domain.engineering.math.trig import decimal_pi
+from academic_core.domain.circuits.circuits.pasos import Traza
+from academic_core.domain.circuits.math.logarithm import make_context
+from academic_core.domain.circuits.math.trig import decimal_pi
 
 
 def _lazo(**cambios):
@@ -285,7 +285,7 @@ def test_el_panel_muestra_el_motivo_cuando_no_se_puede(qtbot):
 def test_el_panel_de_ingenieria_ofrece_el_boton():
     from academic_core.application import AcademicApp
     from academic_core.config import Settings
-    from academic_core.ui.engineering import EngineeringPanel
+    from academic_core.ui.circuits import EngineeringPanel
     app = AcademicApp(Settings.load())
     app.settings.ensure_dirs()
     panel = EngineeringPanel(app)

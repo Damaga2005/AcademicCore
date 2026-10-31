@@ -2,7 +2,7 @@
 
 Fecha: 2026-10-19 · Spec: `docs/labs/CIRCUITS_LAB.md` §13.3.7 (CI-CT-08/09),
 §13.3.8 (CI-CT-10/11/12), §13.3.9 (CI-CT-13/14), §21.2.2 (CI-12.2) · Código:
-`src/academic_core/domain/engineering/control/compensators.py`,
+`src/academic_core/domain/circuits/control/compensators.py`,
 `pid.py`, `state_design.py`, `discrete.py`, `discrete_analysis.py`,
 `identification.py` (nuevos), `ui/control.py` y `__init__.py`
 (+ corrección de `stability.jury_of_poly` y de `ArxFit.discrete_tf`).
@@ -82,7 +82,7 @@ Verde: **22/22** (0 fallos, 0 errores, 0 skips).
 
 ## 5. Ola 2 — realimentación de estado, observador y Lyapunov
 
-Código: `src/academic_core/domain/engineering/control/state_design.py` (nuevo).
+Código: `src/academic_core/domain/circuits/control/state_design.py` (nuevo).
 
 ### Veredicto
 
@@ -127,7 +127,7 @@ Código: `src/academic_core/domain/engineering/control/state_design.py` (nuevo).
 
 ## 7. Ola 3 — exponencial de matriz, ZOH y Tustin
 
-Código: `src/academic_core/domain/engineering/control/discrete.py` (nuevo).
+Código: `src/academic_core/domain/circuits/control/discrete.py` (nuevo).
 
 ### Veredicto
 
@@ -170,7 +170,7 @@ siguen verdes.
 
 ## 9. Ola 4 — errores en régimen permanente discretos y escalón
 
-Código: `src/academic_core/domain/engineering/control/discrete_analysis.py` (nuevo).
+Código: `src/academic_core/domain/circuits/control/discrete_analysis.py` (nuevo).
 
 ### Veredicto
 
@@ -204,7 +204,7 @@ el resto del motor `control/` siguen verdes.
 
 ## 11. Ola 5 — emparejamiento polo-cero (MPZ)
 
-Código: `src/academic_core/domain/engineering/control/discrete.py` (`matched_pole_zero`).
+Código: `src/academic_core/domain/circuits/control/discrete.py` (`matched_pole_zero`).
 
 ### Veredicto
 
@@ -227,7 +227,7 @@ Código: `src/academic_core/domain/engineering/control/discrete.py` (`matched_po
 
 ## 12. Ola 6 — identificación por escalón (CI-CT-14)
 
-Código: `src/academic_core/domain/engineering/control/identification.py` (nuevo).
+Código: `src/academic_core/domain/circuits/control/identification.py` (nuevo).
 Cierra el apartado de identificación de §13.3.9 (modelos de 1.er y 2.º orden a la
 respuesta al escalón).
 
@@ -254,7 +254,7 @@ respuesta al escalón).
 
 ## 13. Ola 7 — PID: curva de reacción, filtro derivativo y anti-windup (CI-CT-09)
 
-Código: `src/academic_core/domain/engineering/control/pid.py` (ampliado).
+Código: `src/academic_core/domain/circuits/control/pid.py` (ampliado).
 Completa el apartado PID de §13.3.7.
 
 ### Veredicto
@@ -276,7 +276,7 @@ Completa el apartado PID de §13.3.7.
 
 ## 14. Ola 8 — regresión ARX (CI-CT-14)
 
-Código: `src/academic_core/domain/engineering/control/identification.py` (`arx_fit`).
+Código: `src/academic_core/domain/circuits/control/identification.py` (`arx_fit`).
 Cierra el apartado «mínimos cuadrados con regresión ARX» de §13.3.9.
 
 ### Veredicto
@@ -296,7 +296,7 @@ Cierra el apartado «mínimos cuadrados con regresión ARX» de §13.3.9.
 
 ## 15. Ola 9 — MPZ con polos/ceros complejos (CI-CT-13)
 
-Código: `src/academic_core/domain/engineering/control/discrete.py`
+Código: `src/academic_core/domain/circuits/control/discrete.py`
 (`matched_pole_zero`, `_discrete_map`, `_poly_from_complex_roots`).
 
 ### Veredicto
@@ -313,7 +313,7 @@ Código: `src/academic_core/domain/engineering/control/discrete.py`
 
 ## 16. Ola 10 — anti-windup por back-calculation (CI-CT-09)
 
-Código: `src/academic_core/domain/engineering/control/pid.py` (`simulate_pid`).
+Código: `src/academic_core/domain/circuits/control/pid.py` (`simulate_pid`).
 
 ### Veredicto
 
@@ -372,7 +372,7 @@ recalcula: pinta lo que devuelve el motor.
 
 ## 19. Ola 13 — corrección de `ArxFit.discrete_tf` (CI-CT-14)
 
-Código: `src/academic_core/domain/engineering/control/identification.py`. El
+Código: `src/academic_core/domain/circuits/control/identification.py`. El
 `discrete_tf` de la ola 8 invertía el numerador y solo coincidía con `na = nb = 1`;
 para `na ≠ nb` producía un coeficiente líder cero y `make_tf` lo rechazaba. Ahora
 `B(z) = b₁·z^{n−1} + …` con `n = max(na, nb)` (ceros líderes descartados).
@@ -432,7 +432,7 @@ campos se muestran/ocultan según el método; la UI no recalcula.
 
 ## 22. Ola 16 — corrección de `place_poles` y pestaña «Estado» (CI-CT-11/12)
 
-Código: `src/academic_core/domain/engineering/control/state_design.py` y
+Código: `src/academic_core/domain/circuits/control/state_design.py` y
 `src/academic_core/ui/control.py` (tercera pestaña). La UI de estado (A, B, C, Q
 y polos deseados) destapó un **bug**: `place_poles` (ajuste por coeficientes)
 ignoraba la cascada `k_j = d_j − c_j − Σ_{i<j} c_i·k_{j−i}` de la base alcanzable,
@@ -483,7 +483,7 @@ un número. La UI no recalcula.
 
 ## 25. Ola 18 — clasificación del origen y matrices de controlabilidad/observabilidad (CI-CT-12)
 
-Código: `src/academic_core/domain/engineering/control/statespace.py` y
+Código: `src/academic_core/domain/circuits/control/statespace.py` y
 `src/academic_core/ui/control.py`. El spec §13.3.8 pide clasificar el origen
 (**nodo**, **silla**, **foco**, **centro**) por autovalores y exponer 𝒞 y 𝒪; el
 motor solo tenía los rangos. Ahora:
@@ -510,7 +510,7 @@ motor solo tenía los rangos. Ahora:
 
 ## 26. Ola 19 — plano de fases y matriz de lazo cerrado (CI-CT-12)
 
-Código: `src/academic_core/domain/engineering/control/statespace.py` y
+Código: `src/academic_core/domain/circuits/control/statespace.py` y
 `src/academic_core/ui/control.py`. El spec §13.3.8 pide el **plano de fases** junto
 a la clasificación. Ahora:
 

@@ -19,21 +19,21 @@ from decimal import Decimal
 
 import pytest
 
-from academic_core.domain.engineering.circuits.contrato import con_precision
-from academic_core.domain.engineering.circuits.filtros import (
+from academic_core.domain.circuits.circuits.contrato import con_precision
+from academic_core.domain.circuits.circuits.filtros import (
     circuito_etapa,
     disena_filtro,
 )
-from academic_core.domain.engineering.circuits.filtros_lc import (
+from academic_core.domain.circuits.circuits.filtros_lc import (
     circuito_escalera,
     desnormaliza,
     factor_terminaciones,
     sintetiza_escalera,
 )
-from academic_core.domain.engineering.circuits.filtros_aprox import prototipo
-from academic_core.domain.engineering.circuits.filtros_topologias import disena_etapa
-from academic_core.domain.engineering.math.decimal_complex import DecimalComplex
-from academic_core.domain.engineering.math.trig import decimal_pi
+from academic_core.domain.circuits.circuits.filtros_aprox import prototipo
+from academic_core.domain.circuits.circuits.filtros_topologias import disena_etapa
+from academic_core.domain.circuits.math.decimal_complex import DecimalComplex
+from academic_core.domain.circuits.math.trig import decimal_pi
 
 # En Windows, ``ngspice.exe`` es la versión gráfica y a veces no escribe en stdout
 # (sale con 0 y salida vacía); ``ngspice_con`` es la de consola.
@@ -132,8 +132,8 @@ def test_excursion_real_del_opamp_contra_barrido_denso_de_ngspice():
     exacta y la deriva); **no** en el macromodelo, que ambos reciben del
     mismo `circuito_etapa(etapa, OpAmpReal)`. Un Sallen-Key n=2, un caso.
     """
-    from academic_core.domain.engineering.circuits.filtros_opamp import analiza_opamps
-    from academic_core.domain.engineering.circuits.filtros_topologias import OpAmpReal
+    from academic_core.domain.circuits.circuits.filtros_opamp import analiza_opamps
+    from academic_core.domain.circuits.circuits.filtros_topologias import OpAmpReal
 
     opamp = OpAmpReal(Decimal("1e5"), Decimal("1e5"), None,
                       Decimal("10000"), Decimal("100"))

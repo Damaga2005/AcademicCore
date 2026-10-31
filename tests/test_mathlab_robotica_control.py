@@ -3,9 +3,9 @@
 
 import math
 import pytest
-from academic_core.domain.engineering.mathlab import robotica_control as RC
-from academic_core.domain.engineering.mathlab import verify as V
-from academic_core.domain.engineering.mathlab.calculators import C
+from academic_core.domain.circuits.mathlab import robotica_control as RC
+from academic_core.domain.circuits.mathlab import verify as V
+from academic_core.domain.circuits.mathlab.calculators import C
 
 
 def test_cinematica_diferencial_rectilinea():

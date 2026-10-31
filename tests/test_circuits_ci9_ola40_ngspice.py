@@ -23,11 +23,11 @@ from decimal import Decimal
 
 import pytest
 
-from academic_core.domain.engineering.circuit import Circuit, Component
-from academic_core.domain.engineering.circuits import ldo
-from academic_core.domain.engineering.circuits.contrato import con_precision
-from academic_core.domain.engineering.circuits.ruido_circuito import analiza_ruido
-from academic_core.domain.engineering.units import Quantity, parse_unit
+from academic_core.domain.circuits.circuit import Circuit, Component
+from academic_core.domain.circuits.circuits import ldo
+from academic_core.domain.circuits.circuits.contrato import con_precision
+from academic_core.domain.circuits.circuits.ruido_circuito import analiza_ruido
+from academic_core.domain.circuits.units import Quantity, parse_unit
 
 _NGSPICE = shutil.which("ngspice_con") or shutil.which("ngspice")
 pytestmark = [pytest.mark.external,

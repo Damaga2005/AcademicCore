@@ -7,8 +7,8 @@ import math
 
 import pytest
 
-from academic_core.domain.engineering.mathlab import mvexpr as mx
-from academic_core.domain.engineering.mathlab import vectorial as VE
+from academic_core.domain.circuits.mathlab import mvexpr as mx
+from academic_core.domain.circuits.mathlab import vectorial as VE
 
 CIRC = {"r": ["cos(t)", "sin(t)"], "t": "t", "a": 0, "b": "2*pi"}
 HELICE = {"r": ["cos(t)", "sin(t)", "t"], "a": 0, "b": "2*pi"}
@@ -70,7 +70,7 @@ def test_teoremas_dos_lados():
 
 
 def test_calculadora_vectorial():
-    import academic_core.domain.engineering.mathlab as ML
+    import academic_core.domain.circuits.mathlab as ML
 
     r = ML.calcular(ML.Peticion("vectorial", {"calculo": "green", "campo": ["-y", "x"],
                                               "region": [["r", 0, 1], ["t", 0, "2*pi"]],
@@ -85,7 +85,7 @@ def test_calculadora_vectorial():
 
 
 def test_cuadrica_clasifica():
-    import academic_core.domain.engineering.mathlab as ML
+    import academic_core.domain.circuits.mathlab as ML
 
     assert VE.cuadrica([[1, 0, 0], [0, 1, 0], [0, 0, 1]], c=-1)[
         "tipo"] == "elipsoide"
@@ -137,7 +137,7 @@ def test_grafica_3d_limites_malos_no_dan_nada():
 
 
 def test_calculadora_vectorial_emite_3d():
-    import academic_core.domain.engineering.mathlab as ML
+    import academic_core.domain.circuits.mathlab as ML
 
     r = ML.calcular(ML.Peticion("vectorial", {"calculo": "circulacion",
                                               "campo": ["-y", "x", "0"], "curva": HELICE}))

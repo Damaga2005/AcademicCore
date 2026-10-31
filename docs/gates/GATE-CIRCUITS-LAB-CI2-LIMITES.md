@@ -1,7 +1,7 @@
 # Gate: CI-2 — los límites del MNA simbólico, atacados
 
 Fecha: 2026-10-20 · Spec: `docs/labs/CIRCUITS_LAB.md` §3 (fase CI-2), §4.11,
-§4.12 · Código: `src/academic_core/domain/engineering/circuits/mna_simbolico.py`
+§4.12 · Código: `src/academic_core/domain/circuits/circuits/mna_simbolico.py`
 · Pruebas: `tests/test_circuits_mna_simbolico_limites.py` (8).
 
 El gate de cierre de CI-2 (`GATE-CIRCUITS-LAB-CI2-CIERRE.md`) dejó **cuatro

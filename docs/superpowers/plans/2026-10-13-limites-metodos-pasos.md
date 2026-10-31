@@ -24,7 +24,7 @@
 ### Task 1: Data Model for Step-by-Step Resolution (`limites_metodos.py`)
 
 **Files:**
-- Create: `src/academic_core/domain/engineering/mathlab/limites_metodos.py`
+- Create: `src/academic_core/domain/circuits/mathlab/limites_metodos.py`
 - Test: `tests/test_mathlab_limites_pasos.py`
 
 **Interfaces:**
@@ -44,7 +44,7 @@
 ### Task 2: Indetermination Classifier and Reduction Rules
 
 **Files:**
-- Modify: `src/academic_core/domain/engineering/mathlab/limites_metodos.py`
+- Modify: `src/academic_core/domain/circuits/mathlab/limites_metodos.py`
 - Test: `tests/test_mathlab_limites_pasos.py`
 
 **Interfaces:**
@@ -62,7 +62,7 @@
 ### Task 3: Solvers: 0 × Acotado (Sandwich), Factorización y Conjugados
 
 **Files:**
-- Modify: `src/academic_core/domain/engineering/mathlab/limites_metodos.py`
+- Modify: `src/academic_core/domain/circuits/mathlab/limites_metodos.py`
 - Test: `tests/test_mathlab_limites_pasos.py`
 
 **Interfaces:**
@@ -84,7 +84,7 @@
 ### Task 4: Solvers: Infinitésimos Equivalentes y Regla del Número $e$
 
 **Files:**
-- Modify: `src/academic_core/domain/engineering/mathlab/limites_metodos.py`
+- Modify: `src/academic_core/domain/circuits/mathlab/limites_metodos.py`
 - Test: `tests/test_mathlab_limites_pasos.py`
 
 **Interfaces:**
@@ -102,7 +102,7 @@
 ### Task 5: Solvers: Regla de L'Hôpital y Desarrollos de Taylor
 
 **Files:**
-- Modify: `src/academic_core/domain/engineering/mathlab/limites_metodos.py`
+- Modify: `src/academic_core/domain/circuits/mathlab/limites_metodos.py`
 - Test: `tests/test_mathlab_limites_pasos.py`
 
 **Interfaces:**
@@ -120,9 +120,9 @@
 ### Task 6: Master Solver, Multivariable Foundation & Integration with `limite.py`
 
 **Files:**
-- Modify: `src/academic_core/domain/engineering/mathlab/limites_metodos.py`
-- Modify: `src/academic_core/domain/engineering/mathlab/limite.py`
-- Modify: `src/academic_core/domain/engineering/mathlab/calculators.py`
+- Modify: `src/academic_core/domain/circuits/mathlab/limites_metodos.py`
+- Modify: `src/academic_core/domain/circuits/mathlab/limite.py`
+- Modify: `src/academic_core/domain/circuits/mathlab/calculators.py`
 - Test: `tests/test_mathlab_limites_pasos.py`
 - Test: `tests/test_mathlab_limite.py`
 

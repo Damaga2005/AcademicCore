@@ -7,10 +7,10 @@ import math
 
 import pytest
 
-import academic_core.domain.engineering.mathlab as ML
-from academic_core.domain.engineering.mathlab import calculo_extra as X
-from academic_core.domain.engineering.mathlab import mvexpr as mx
-from academic_core.domain.engineering.mathlab import taylor_lagrange as T
+import academic_core.domain.circuits.mathlab as ML
+from academic_core.domain.circuits.mathlab import calculo_extra as X
+from academic_core.domain.circuits.mathlab import mvexpr as mx
+from academic_core.domain.circuits.mathlab import taylor_lagrange as T
 
 P = mx.parse
 sp = pytest.importorskip("sympy")

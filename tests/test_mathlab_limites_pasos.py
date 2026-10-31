@@ -4,9 +4,9 @@ from __future__ import annotations
 
 import pytest
 
-from academic_core.domain.engineering.mathlab import mvexpr as mx
-from academic_core.domain.engineering.mathlab.trace import Trace
-from academic_core.domain.engineering.mathlab import limites_metodos as LM
+from academic_core.domain.circuits.mathlab import mvexpr as mx
+from academic_core.domain.circuits.mathlab.trace import Trace
+from academic_core.domain.circuits.mathlab import limites_metodos as LM
 
 
 def test_data_model_paso_y_procedimiento():
@@ -237,7 +237,7 @@ def test_resolver_limite_camino_multivariable():
 
 
 def test_limite_enriquece_procedimiento_en_limite_core():
-    from academic_core.domain.engineering.mathlab import limite as L_core
+    from academic_core.domain.circuits.mathlab import limite as L_core
 
     expr = mx.parse("sin(x)/x")
     r = L_core.limite(expr, "x", "0")
@@ -248,7 +248,7 @@ def test_limite_enriquece_procedimiento_en_limite_core():
 
 
 def test_calculadora_mathlab_traza_pasos():
-    import academic_core.domain.engineering.mathlab as ML
+    import academic_core.domain.circuits.mathlab as ML
 
     peticion = ML.Peticion("limite", {"expr": "x*sin(1/x)", "punto": "0"})
     res = ML.calcular(peticion)

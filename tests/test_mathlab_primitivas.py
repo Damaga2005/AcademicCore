@@ -4,9 +4,9 @@ from __future__ import annotations
 
 import pytest
 
-import academic_core.domain.engineering.mathlab as ML
-from academic_core.domain.engineering.mathlab import mvexpr as mx
-from academic_core.domain.engineering.mathlab import primitivas as PR
+import academic_core.domain.circuits.mathlab as ML
+from academic_core.domain.circuits.mathlab import mvexpr as mx
+from academic_core.domain.circuits.mathlab import primitivas as PR
 
 sp = pytest.importorskip("sympy")
 
@@ -20,8 +20,8 @@ sp = pytest.importorskip("sympy")
     ("x/((x+1)*(x^2+4))", "(-1/5)/(x + 1) + (1/5*x + 4/5)/(x^2 + 4)"),
 ])
 def test_fracciones_simples_contra_sympy_apart(f, descomposicion):
-    from academic_core.domain.engineering.mathlab import poly as P
-    from academic_core.domain.engineering.mathlab import raices as RZ
+    from academic_core.domain.circuits.mathlab import poly as P
+    from academic_core.domain.circuits.mathlab import raices as RZ
 
     e = mx.parse(f)
     r = P.as_ratio(e, "x")

@@ -20,8 +20,8 @@ _DIVISOR = "divisor\nV1 in 0 DC 12\nR1 in out 2k\nR2 out 0 4k\n.end\n"
 
 
 def _div():
-    from academic_core.domain.engineering.circuit import Circuit, Component
-    from academic_core.domain.engineering.units import parse_quantity as q
+    from academic_core.domain.circuits.circuit import Circuit, Component
+    from academic_core.domain.circuits.units import parse_quantity as q
     c = Circuit("div")
     c.add(Component("V1", "V", q("5 V"), {"+": "in", "-": "0"}, {}, {"x": 0, "y": 0}))
     c.add(Component("R1", "R", q("1 kohm"), {"1": "in", "2": "out"}, {}, {"x": 10, "y": 0}))
@@ -40,7 +40,7 @@ def core(tmp_path):
 
 
 def _panel(qtbot, core, circuit):
-    from academic_core.ui.engineering import EngineeringPanel
+    from academic_core.ui.circuits import EngineeringPanel
     if core.engineering.repo.get_project("P") is None:
         core.engineering.create_project("P")
     core.engineering.repo.save_circuit("P", circuit)
@@ -67,7 +67,7 @@ def test_exportar_spice_del_circuito(core):
 
 
 def test_exportar_spice_no_revienta_con_un_circuito_sin_piezas(core):
-    from academic_core.domain.engineering.circuit import Circuit
+    from academic_core.domain.circuits.circuit import Circuit
     core.engineering.create_project("P")
     core.engineering.save_circuit("P", Circuit("vacío"))
     txt = core.engineering.spice_netlist("P", "vacío")
@@ -150,10 +150,10 @@ def test_el_panel_importa_y_selecciona_el_circuito(qtbot, core, monkeypatch):
             # sin título en el netlist: manda el nombre que se haya escrito
             return "traído", "* s\nR1 a b 1k\n.end\n"
 
-    monkeypatch.setattr("academic_core.ui.engineering.SpiceImportDialog", _Falso)
-    monkeypatch.setattr("academic_core.ui.engineering.information",
+    monkeypatch.setattr("academic_core.ui.circuits.SpiceImportDialog", _Falso)
+    monkeypatch.setattr("academic_core.ui.circuits.information",
                         lambda *a, **k: avisos.append((a, k)))
-    monkeypatch.setattr("academic_core.ui.engineering.show_ui_error",
+    monkeypatch.setattr("academic_core.ui.circuits.show_ui_error",
                         lambda *a, **k: pytest.fail("no debía fallar"))
     panel._importar_spice()
     assert panel.circuit_name == "traído"
@@ -181,7 +181,7 @@ def test_el_panel_pasa_el_spice_a_salidas(qtbot, core, monkeypatch):
         def exec(self):
             return 0
 
-    monkeypatch.setattr("academic_core.ui.engineering.OutputsDialog", _Falso)
+    monkeypatch.setattr("academic_core.ui.circuits.OutputsDialog", _Falso)
     panel._outputs()
     assert "R1 in out 1k" in abierto["spice"]
     assert abierto["spice"].rstrip().endswith(".end")

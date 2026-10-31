@@ -209,7 +209,7 @@ class SimulationPanel(QWidget):
             plan = self.svc.plan_project(circuit, kind, node, source, t_stop)
             return self.svc.run_analysis(f"sim-{uuid.uuid4().hex[:8]}", plan.pop("circuit"),
                                          verify=True, **plan)
-        from academic_core.domain.engineering.lab.model import (
+        from academic_core.domain.circuits.lab.model import (
             AnalysisKind,
             AnalysisSpec,
             InstrumentKind,
@@ -230,7 +230,7 @@ class SimulationPanel(QWidget):
             analysis = AnalysisSpec(kind=AnalysisKind.OP.value)
             instruments = (meter,)
         elif kind == "TRANSIENT":
-            from academic_core.domain.engineering.mna.transient import TransientConfig
+            from academic_core.domain.circuits.mna.transient import TransientConfig
             tstop = _D("0.005")
             for part in params_text.split(";"):
                 if "=" in part and "t_stop" in part.split("=", 1)[0]:
@@ -248,7 +248,7 @@ class SimulationPanel(QWidget):
                                           _D("1E-12"), _D("0.0005"),
                                           _D("1E-4"), _D("1E-6")))
         elif kind in ("AC_POINT", "AC_SWEEP"):
-            from academic_core.domain.engineering.units import parse_quantity
+            from academic_core.domain.circuits.units import parse_quantity
             circuit = self.svc.demo_rc_ac()
             probes = (("vout", VoltageProbe("out", "0")),)
             measurements = ()
@@ -266,7 +266,7 @@ class SimulationPanel(QWidget):
                                  parse_quantity("10 kHz")),
                     input_source="V1", output_p="out", output_n="0")
         else:  # DC_SWEEP
-            from academic_core.domain.engineering.mna.analysis import (
+            from academic_core.domain.circuits.mna.analysis import (
                 GridSpec,
                 ObservableSpec,
                 ParamAddress,
@@ -320,7 +320,7 @@ class SimulationPanel(QWidget):
 
     def _pintar_osciloscopio(self, result) -> None:
         """Si la corrida trae la forma de onda, se pinta (CI-7 §17.5)."""
-        from academic_core.domain.engineering.lab.model import ScopeData
+        from academic_core.domain.circuits.lab.model import ScopeData
         for lectura in getattr(result.run, "readings", ()) or ():
             datos = getattr(lectura, "data", None)
             if isinstance(datos, ScopeData):
@@ -332,7 +332,7 @@ class SimulationPanel(QWidget):
 
     def _pintar_ojo(self, result) -> None:
         """Si la corrida trae la forma de onda, se dibuja su diagrama de ojo."""
-        from academic_core.domain.engineering.lab.model import ScopeData
+        from academic_core.domain.circuits.lab.model import ScopeData
         for lectura in getattr(result.run, "readings", ()) or ():
             datos = getattr(lectura, "data", None)
             if isinstance(datos, ScopeData) and datos.channels:
@@ -348,13 +348,13 @@ class SimulationPanel(QWidget):
         El espectro lo calcula el dominio (la DFT del mathlab ✓) sobre las
         muestras del osciloscopio ✓.
         """
-        from academic_core.domain.engineering.circuits.contrato import (
+        from academic_core.domain.circuits.circuits.contrato import (
             EntradaInvalida,
         )
-        from academic_core.domain.engineering.circuits.simulacion import (
+        from academic_core.domain.circuits.circuits.simulacion import (
             espectro_de_onda,
         )
-        from academic_core.domain.engineering.lab.model import ScopeData
+        from academic_core.domain.circuits.lab.model import ScopeData
         for lectura in getattr(result.run, "readings", ()) or ():
             datos = getattr(lectura, "data", None)
             if isinstance(datos, ScopeData) and datos.channels:
@@ -380,10 +380,10 @@ class SimulationPanel(QWidget):
         La trayectoria sale del Bode (magnitud y fase) ✓: no hace falta otro
         motor ✓.
         """
-        from academic_core.domain.engineering.circuits.nyquist import (
+        from academic_core.domain.circuits.circuits.nyquist import (
             nyquist_desde_bode,
         )
-        from academic_core.domain.engineering.lab.model import BodeData
+        from academic_core.domain.circuits.lab.model import BodeData
         for lectura in getattr(result.run, "readings", ()) or ():
             datos = getattr(lectura, "data", None)
             if isinstance(datos, BodeData):
@@ -394,7 +394,7 @@ class SimulationPanel(QWidget):
 
     def _pintar_barrido(self, result) -> None:
         """Si la corrida trae la curva del barrido, se pinta (CI-7 §17.5)."""
-        from academic_core.domain.engineering.lab.model import SweepData
+        from academic_core.domain.circuits.lab.model import SweepData
         for lectura in getattr(result.run, "readings", ()) or ():
             datos = getattr(lectura, "data", None)
             if isinstance(datos, SweepData):
@@ -409,7 +409,7 @@ class SimulationPanel(QWidget):
         Las **asintotas** de la magnitud (§17.5 ✓) se piden al servicio, que
         las calcula sobre el circuito de la corrida ✓.
         """
-        from academic_core.domain.engineering.lab.model import BodeData
+        from academic_core.domain.circuits.lab.model import BodeData
         for lectura in getattr(result.run, "readings", ()) or ():
             datos = getattr(lectura, "data", None)
             if isinstance(datos, BodeData):
@@ -434,7 +434,7 @@ class SimulationPanel(QWidget):
     @staticmethod
     def _medidas_de_la_onda(datos):
         """Las medidas las calcula el dominio (§8.9.4), no la vista."""
-        from academic_core.domain.engineering.circuits.simulacion import mide
+        from academic_core.domain.circuits.circuits.simulacion import mide
         canales = getattr(datos, "channels", ())
         if not canales:
             return {}

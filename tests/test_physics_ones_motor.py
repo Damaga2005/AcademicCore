@@ -15,8 +15,8 @@ from __future__ import annotations
 import math
 import pytest
 
-from academic_core.domain.engineering.physics.calculadoras import calcular
-from academic_core.domain.engineering.physics.contrato import VERIFIED
+from academic_core.domain.circuits.physics.calculadoras import calcular
+from academic_core.domain.circuits.physics.contrato import VERIFIED
 
 
 def test_motor_ona_plana_3d_polarizacion_y_flujo():

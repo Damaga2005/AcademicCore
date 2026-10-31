@@ -17,13 +17,13 @@ from fractions import Fraction
 import math
 import pytest
 
-from academic_core.domain.engineering.mathlab import mvexpr as mx
-from academic_core.domain.engineering.mathlab.matrices_avanzadas import PasoMatricial
-from academic_core.domain.engineering.mathlab.teoremas_lineales import (
+from academic_core.domain.circuits.mathlab import mvexpr as mx
+from academic_core.domain.circuits.mathlab.matrices_avanzadas import PasoMatricial
+from academic_core.domain.circuits.mathlab.teoremas_lineales import (
     HipotesisTeorema,
     ResultadoTeorema,
 )
-from academic_core.domain.engineering.mathlab.teoremas_calculo import (
+from academic_core.domain.circuits.mathlab.teoremas_calculo import (
     matriz_hessiana,
     teorema_cauchy,
     teorema_funcion_implicita,
@@ -498,7 +498,7 @@ def test_schwarz_error_interno_es_invalido():
 # ============================================================================
 
 def test_demostraciones_capitol_9_seis_teoremas():
-    from academic_core.domain.engineering.mathlab.teoremas_calculo import demostracion_teorema
+    from academic_core.domain.circuits.mathlab.teoremas_calculo import demostracion_teorema
     teoremas = [
         "prop_3_15",
         "schwarz",
@@ -519,7 +519,7 @@ def test_demostraciones_capitol_9_seis_teoremas():
 
 
 def test_calculador_demostracion():
-    from academic_core.domain.engineering.mathlab import contract as C
+    from academic_core.domain.circuits.mathlab import contract as C
     peticion = C.Peticion(operacion="teorema", entrada={"calculo": "demostracion", "teorema": "lagrange"})
     res = C.calcular(peticion)
     assert res.ok

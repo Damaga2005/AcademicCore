@@ -7,8 +7,8 @@ import random
 
 import pytest
 
-import academic_core.domain.engineering.mathlab as ML
-from academic_core.domain.engineering.mathlab import enteros as Z
+import academic_core.domain.circuits.mathlab as ML
+from academic_core.domain.circuits.mathlab import enteros as Z
 
 
 def test_bezout_y_inverso_contra_python():

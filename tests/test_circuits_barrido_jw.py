@@ -15,10 +15,10 @@ from decimal import Decimal
 
 import pytest
 
-from academic_core.domain.engineering.ac.bode import log_frequencies
-from academic_core.domain.engineering.circuit import Circuit, Component
-from academic_core.domain.engineering.circuits import simbolico as sim
-from academic_core.domain.engineering.units import parse_quantity as q
+from academic_core.domain.circuits.ac.bode import log_frequencies
+from academic_core.domain.circuits.circuit import Circuit, Component
+from academic_core.domain.circuits.circuits import simbolico as sim
+from academic_core.domain.circuits.units import parse_quantity as q
 
 
 @pytest.fixture()

@@ -1,7 +1,7 @@
 # Gate: CI-4 §7.7 ola 5 — Los bloques en el editor
 
 Fecha: 2026-10-16 · Spec: `docs/labs/CIRCUITS_LAB.md` §7.7 (jerarquía y
-bloques) y §7.13 (persistencia) · Código: `domain/engineering/circuits/bloques.py`
+bloques) y §7.13 (persistencia) · Código: `domain/circuits/circuits/bloques.py`
 (serialización de la biblioteca), `infrastructure/engineering.py` (columna y
 repo), `application/engineering.py` (paso), `ui/engineering.py` (gestos y
 navegación).

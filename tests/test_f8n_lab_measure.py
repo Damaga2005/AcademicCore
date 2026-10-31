@@ -6,7 +6,7 @@ from decimal import Decimal as D
 
 import pytest
 
-from academic_core.domain.engineering.lab import (
+from academic_core.domain.circuits.lab import (
     AnalysisSpec,
     ExperimentDefinition,
     InstrumentSpec,
@@ -18,15 +18,15 @@ from academic_core.domain.engineering.lab import (
     add_experiment,
     function_generator,
 )
-from academic_core.domain.engineering.lab.measure import (
+from academic_core.domain.circuits.lab.measure import (
     measure_max_min_pp,
     measure_mean,
     measure_rms,
 )
-from academic_core.domain.engineering.lab.model import lab_context
-from academic_core.domain.engineering.lab.serialize import experiment_id
-from academic_core.domain.engineering.lab.waveform import make_waveform
-from academic_core.domain.engineering.units import VOLTAGE, parse_quantity as Q
+from academic_core.domain.circuits.lab.model import lab_context
+from academic_core.domain.circuits.lab.serialize import experiment_id
+from academic_core.domain.circuits.lab.waveform import make_waveform
+from academic_core.domain.circuits.units import VOLTAGE, parse_quantity as Q
 from f8n_lab_common import (
     add_ok,
     rc_step,
@@ -67,7 +67,7 @@ class TestWaveformMeasurements:
         assert res.value.value == D("0.5")
 
     def test_n039_rms_ramp_constant(self):
-        from academic_core.domain.engineering.lab.measure import measure_rms
+        from academic_core.domain.circuits.lab.measure import measure_rms
         res = measure_rms("r", "m", _ramp())
         with lab_context():
             expect = (D(1) / D(3)).sqrt()
@@ -87,7 +87,7 @@ class TestWaveformMeasurements:
             assert res.value.value == (D(1) / D(3)).sqrt()
 
     def test_n041_crossings(self):
-        from academic_core.domain.engineering.lab.measure import measure_crossings
+        from academic_core.domain.circuits.lab.measure import measure_crossings
         wave = make_waveform((D(0), D(1), D(2), D(3)), (D(0), D(2), D(0), D(2)),
                              VOLTAGE, "V", "tri")
         up = measure_crossings("r", "m", wave, D(1), "rising")
@@ -103,7 +103,7 @@ class TestWaveformMeasurements:
         assert one.value.value == 1
 
     def test_n042_period_frequency(self):
-        from academic_core.domain.engineering.lab import measure as _mm
+        from academic_core.domain.circuits.lab import measure as _mm
         wave = make_waveform((D(0), D(1), D(2), D(3), D(4)),
                              (D(0), D(2), D(0), D(2), D(0)),
                              VOLTAGE, "V", "tri")
@@ -118,7 +118,7 @@ class TestWaveformMeasurements:
         assert und.value is None
 
     def test_n043_hysteresis(self):
-        from academic_core.domain.engineering.lab.waveform import crossings
+        from academic_core.domain.circuits.lab.waveform import crossings
         wave = make_waveform((D(0), D(1), D(2), D(3), D(4), D(5)),
                              (D(0), D("1.1"), D("0.9"), D("1.1"), D("0.9"), D("1.1")),
                              VOLTAGE, "V", "chatter")
@@ -128,7 +128,7 @@ class TestWaveformMeasurements:
         assert len(quiet) == 1
 
     def test_n044_rise_time(self):
-        from academic_core.domain.engineering.lab import measure as _mm
+        from academic_core.domain.circuits.lab import measure as _mm
         wave = make_waveform((D(0), D(10)), (D(0), D(1)), VOLTAGE, "V", "ramp")
         res = _mm.measure_rise_fall("r", "m", wave, "rise_time",
                                     D("0.1"), D("0.9"), D(0), D(1))
@@ -147,7 +147,7 @@ class TestWaveformMeasurements:
         assert bad.status == "INVALID_MEASUREMENT"
 
     def test_n045_fall_time(self):
-        from academic_core.domain.engineering.lab import measure as _mm
+        from academic_core.domain.circuits.lab import measure as _mm
         wave = make_waveform((D(0), D(10)), (D(1), D(0)), VOLTAGE, "V", "f")
         res = _mm.measure_rise_fall("r", "m", wave, "fall_time",
                                     D("0.1"), D("0.9"), D(0), D(1))
@@ -155,7 +155,7 @@ class TestWaveformMeasurements:
         assert res.value.value == D(8)
 
     def test_n046_overshoot(self):
-        from academic_core.domain.engineering.lab import measure as _mm
+        from academic_core.domain.circuits.lab import measure as _mm
         wave = make_waveform((D(0), D(1), D(2)), (D(0), D("1.2"), D(1)),
                              VOLTAGE, "V", "step")
         res = _mm.measure_overshoot("r", "m", wave)
@@ -173,7 +173,7 @@ class TestWaveformMeasurements:
         assert res.value.value == D("0.2")
 
     def test_n047_settling(self):
-        from academic_core.domain.engineering.lab import measure as _mm
+        from academic_core.domain.circuits.lab import measure as _mm
         # Boundary touches at t=1.2 (exit), 4.8 (entry), 5.1 (exit),
         # 7.8 (entry, stays): t_s = 7.8.
         wave = make_waveform((D(0), D(1), D(3), D(5), D(6), D(8)),
@@ -193,7 +193,7 @@ class TestWaveformMeasurements:
         assert both.status == "INVALID_MEASUREMENT"
 
     def test_n048_invalid_specs(self):
-        from academic_core.domain.engineering.lab import create_session as _cs
+        from academic_core.domain.circuits.lab import create_session as _cs
         from f8n_lab_common import rc_step, transient_definition
         bad_window = MeasurementSpec("max", "v", window=(D(1), D(0)))
         s2 = _cs("w", rc_step())
@@ -206,7 +206,7 @@ class TestWaveformMeasurements:
             MeasurementSpec("bogus", "v")
 
     def test_n049_failure_never_zero(self):
-        from academic_core.domain.engineering.lab import measure as _mm
+        from academic_core.domain.circuits.lab import measure as _mm
         flat = make_waveform((D(0), D(1)), (D(1), D(1)), VOLTAGE, "V", "f")
         for res in (_mm.measure_period_frequency("r", "m", flat, "frequency", D(1)),
                     _mm.measure_overshoot("r", "m", flat),
@@ -216,8 +216,8 @@ class TestWaveformMeasurements:
 
     def test_n050_ac_measurements(self):
         from decimal import Decimal as _D
-        from academic_core.domain.engineering.lab import measure as _mm
-        from academic_core.domain.engineering.math.decimal_complex import DecimalComplex
+        from academic_core.domain.circuits.lab import measure as _mm
+        from academic_core.domain.circuits.math.decimal_complex import DecimalComplex
         h = DecimalComplex(_D(3), _D(4))  # |H| = 5
         g = _mm.measure_ac("r", "m", "ac_gain", h, _D(1000))
         assert g.value.value == 5
@@ -227,7 +227,7 @@ class TestWaveformMeasurements:
         assert abs(db.value.value - expect) < D("1e-40")
         ph = _mm.measure_ac("r", "m", "ac_phase", h, _D(1000))
         with lab_context():
-            from academic_core.domain.engineering.ac.phasors import phase
+            from academic_core.domain.circuits.ac.phasors import phase
             assert ph.value.value == phase(h)
         zero = _mm.measure_ac("r", "m", "ac_gain", DecimalComplex(_D(0), _D(0)),
                               _D(1000))
@@ -241,8 +241,8 @@ class TestWaveformMeasurements:
         assert nobasis.status == "INVALID_MEASUREMENT"
 
     def test_n051_ac_amplitude_ratio(self):
-        from academic_core.domain.engineering.lab import measure as _mm
-        from academic_core.domain.engineering.math.decimal_complex import DecimalComplex
+        from academic_core.domain.circuits.lab import measure as _mm
+        from academic_core.domain.circuits.math.decimal_complex import DecimalComplex
         h = DecimalComplex(D(1), D(0))
         peak = _mm.measure_ac_amplitude("r", "m", h, "peak", VOLTAGE, "V")
         rms = _mm.measure_ac_amplitude("r", "m", h, "rms", VOLTAGE, "V")
@@ -250,8 +250,8 @@ class TestWaveformMeasurements:
             assert peak.value.value / rms.value.value == D(2).sqrt()
 
     def test_n052_bandwidth(self):
-        from academic_core.domain.engineering.lab import measure as _mm
-        from academic_core.domain.engineering.lab import BodeData
+        from academic_core.domain.circuits.lab import measure as _mm
+        from academic_core.domain.circuits.lab import BodeData
         assert _mm.measure_bandwidth("r", "m", None).status == "UNDEFINED"
         bw = BodeData((), D(100), D(1000), D("-3"), "x")
         res = _mm.measure_bandwidth("r", "m", bw)
@@ -264,7 +264,7 @@ class TestWaveformMeasurements:
 
 class TestTransient:
     def _rc_run(self, sid="rc"):
-        from academic_core.domain.engineering.lab import create_session as _cs
+        from academic_core.domain.circuits.lab import create_session as _cs
         s = _cs(sid, rc_step())
         d = transient_definition(
             probes=(("v", VoltageProbe("out", "0")),),
@@ -281,7 +281,7 @@ class TestTransient:
         assert mx.value.value > D("0.98")  # edge at 1 ms, 4 tau by 5 ms
 
     def test_n054_waveform_exact_copy(self):
-        from academic_core.domain.engineering.mna.transient import solve_transient
+        from academic_core.domain.circuits.mna.transient import solve_transient
         _, run, _ = self._rc_run("copy")
         direct = solve_transient(rc_step(), transient_config())
         assert tuple(run.result.times) == tuple(direct.times)
@@ -289,7 +289,7 @@ class TestTransient:
             tuple(direct.node_trajectories["out"])
 
     def test_n055_function_generator_sine(self):
-        from academic_core.domain.engineering.lab.stimulus import stimulus_wave_dict
+        from academic_core.domain.circuits.lab.stimulus import stimulus_wave_dict
         stim = function_generator("V1", "sine", amplitude=Q("1 V"),
                                   offset=Q("0 V"), frequency=D(50))
         assert stim.kind == "SINE"
@@ -329,8 +329,8 @@ class TestTransient:
     def test_n057_failed_transient_no_waveform(self):
         # Floating circuit: the engine cannot solve; the run is appended
         # as failed and every measurement is NO_DATA (never 0).
-        from academic_core.domain.engineering.lab import create_session as _cs
-        from academic_core.domain.engineering.circuit import Circuit, Component
+        from academic_core.domain.circuits.lab import create_session as _cs
+        from academic_core.domain.circuits.circuit import Circuit, Component
         c = Circuit("float")
         c.add(Component("R1", "R", Q("1 kohm"), {"1": "a", "2": "b"}))
         s = _cs("float-tran", c)
@@ -338,15 +338,15 @@ class TestTransient:
             probes=(("v", VoltageProbe("a", "b")),),
             measurements=(("mx", MeasurementSpec("max", "v")),))
         s = add_ok(s, d)
-        from academic_core.domain.engineering.lab import run_experiment as _run
+        from academic_core.domain.circuits.lab import run_experiment as _run
         s, run = _run(s, experiment_id(d, s.circuit))
         assert run.status in ("INVALID_CIRCUIT", "SOLVER_FAILURE")
         assert all(m.status == "NO_DATA" for m in run.measurements)
         assert run.readings == ()
 
     def _sine_rc(self, sid):
-        from academic_core.domain.engineering.lab import create_session as _cs
-        from academic_core.domain.engineering.circuit import Circuit, Component
+        from academic_core.domain.circuits.lab import create_session as _cs
+        from academic_core.domain.circuits.circuit import Circuit, Component
         c = Circuit("sine")
         c.add(Component("V1", "V", Q("0 V"), {"+": "in", "-": "0"},
                         {"wave": {"type": "sine", "vo": Q("0 V"),
@@ -356,7 +356,7 @@ class TestTransient:
         return _cs(sid, c)
 
     def _sine_def(self, slope, level="0.3"):
-        from academic_core.domain.engineering.mna.transient import TransientConfig
+        from academic_core.domain.circuits.mna.transient import TransientConfig
         return ExperimentDefinition(
             label="trig",
             analysis=AnalysisSpec("TRANSIENT", transient=TransientConfig(
@@ -370,7 +370,7 @@ class TestTransient:
                                     D("0.002")), sample_count=50)),))
 
     def test_n058_trigger(self):
-        from academic_core.domain.engineering.lab import create_session as _cs
+        from academic_core.domain.circuits.lab import create_session as _cs
         # Rising trigger on the RC charge (crosses 0.5 at ~0.69 ms).
         s = _cs("trig", rc_step())
         d = transient_definition(

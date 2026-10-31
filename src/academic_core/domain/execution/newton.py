@@ -50,9 +50,9 @@ from __future__ import annotations
 import re
 from decimal import Decimal, localcontext
 
-from academic_core.domain.engineering.circuit import Circuit, CircuitError, Component
-from academic_core.domain.engineering.mna.nonlinear import NonlinearStatus, solve_nonlinear_dc
-from academic_core.domain.engineering.units import Quantity, UnitError, parse_quantity
+from academic_core.domain.circuits.circuit import Circuit, CircuitError, Component
+from academic_core.domain.circuits.mna.nonlinear import NonlinearStatus, solve_nonlinear_dc
+from academic_core.domain.circuits.units import Quantity, UnitError, parse_quantity
 from academic_core.domain.execution.model import EventKind, ExecutionTrace, TraceRecorder, TraceValue, _invalid
 from academic_core.domain.execution.verification import NONE, NUMERIC, SYMBOLIC, labelled
 from academic_core.errors import UnsupportedError, ValidationError
@@ -87,7 +87,7 @@ DERIVED_SUFFIXES = (("A/V2", (-2, -4, 6, 3, 0, 0, 0)), ("/V", (-1, -2, 3, 1, 0, 
 def _derived_quantity(text: str) -> Quantity | None:
     from decimal import InvalidOperation
 
-    from academic_core.domain.engineering.units import Unit
+    from academic_core.domain.circuits.units import Unit
     for suffix, dim in DERIVED_SUFFIXES:
         if text.endswith(suffix) and len(text) > len(suffix):
             try:

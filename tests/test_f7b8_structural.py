@@ -13,8 +13,8 @@ Covers all 24 mandatory test areas from the F7-B8 specification:
 
 import pytest
 
-from academic_core.domain.engineering.circuit import Circuit, Component
-from academic_core.domain.engineering.structural import (
+from academic_core.domain.circuits.circuit import Circuit, Component
+from academic_core.domain.circuits.structural import (
     AnalysisType,
     ApplicabilityStatus,
     CircuitGraph,
@@ -22,7 +22,7 @@ from academic_core.domain.engineering.structural import (
     StructuralCircuitAnalyzer,
     TopologyType,
 )
-from academic_core.domain.engineering.units import parse_quantity
+from academic_core.domain.circuits.units import parse_quantity
 
 
 # ==============================================================================
@@ -521,9 +521,9 @@ def test_single_resistor_not_classified_as_voltage_divider():
 # 9. Application Service Integration
 # ==============================================================================
 def test_engineering_service_integration(tmp_path):
-    from academic_core.application.engineering import EngineeringService
+    from academic_core.application.circuits import EngineeringService
     from academic_core.infrastructure.database import Database
-    from academic_core.infrastructure.engineering import EngineeringRepository
+    from academic_core.infrastructure.circuits import EngineeringRepository
 
     db = Database(tmp_path / "test.db")
     repo = EngineeringRepository(db)
@@ -547,7 +547,7 @@ def test_engineering_service_integration(tmp_path):
 # ==============================================================================
 def test_extensibility_custom_rule():
     """Verify that new recognition rules can be plugged into RuleRegistry without modifying analyzer."""
-    from academic_core.domain.engineering.structural import (
+    from academic_core.domain.circuits.structural import (
         RecognitionMatch,
         RecognitionRule,
         RuleRegistry,
@@ -596,7 +596,7 @@ def test_dependent_sources_canonical_scope():
     that a malformed pin set (mixing in the R/L/C "1"/"2" pin scheme)
     is rejected exactly like every other component type.
     """
-    from academic_core.domain.engineering.circuit import COMPONENT_PINS, CircuitError
+    from academic_core.domain.circuits.circuit import COMPONENT_PINS, CircuitError
 
     # Independent sources V and I are supported
     assert "V" in COMPONENT_PINS
@@ -850,7 +850,7 @@ def test_re_import_present_and_textual_ac_branch_executes():
     """planning.py must import `re` at module scope and the textual AC
     detection branch (word-boundary regex over string parameter/metadata
     values) must be reachable and correct."""
-    from academic_core.domain.engineering.structural import planning as planning_mod
+    from academic_core.domain.circuits.structural import planning as planning_mod
 
     assert hasattr(planning_mod, "re"), "planning.py must `import re` explicitly"
 
@@ -1591,7 +1591,7 @@ def test_full_plan_serialization_deterministic_across_permutations():
 
 
 def test_rule_registry_order_is_stable_across_constructions():
-    from academic_core.domain.engineering.structural.rules import RuleRegistry
+    from academic_core.domain.circuits.structural.rules import RuleRegistry
 
     names_a = [r.rule_name for r in RuleRegistry(default_rules=True).rules]
     names_b = [r.rule_name for r in RuleRegistry(default_rules=True).rules]
@@ -1628,7 +1628,7 @@ def test_security_no_dangerous_calls_in_structural_domain():
     import pathlib
 
     banned = ["eval(", "exec(", "subprocess", "os.system", "shell=True", "requests", "urllib", "open(", "Path("]
-    root = pathlib.Path(__file__).resolve().parents[1] / "src" / "academic_core" / "domain" / "engineering" / "structural"
+    root = pathlib.Path(__file__).resolve().parents[1] / "src" / "academic_core" / "domain" / "circuits" / "structural"
     offenders = []
     for path in root.glob("*.py"):
         text = path.read_text(encoding="utf-8")

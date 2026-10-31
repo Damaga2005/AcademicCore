@@ -10,9 +10,9 @@ from __future__ import annotations
 import math
 import pytest
 
-from academic_core.domain.engineering.mathlab import contract as C
-from academic_core.domain.engineering.mathlab import hilbert as HB
-from academic_core.domain.engineering.mathlab import verify as V
+from academic_core.domain.circuits.mathlab import contract as C
+from academic_core.domain.circuits.mathlab import hilbert as HB
+from academic_core.domain.circuits.mathlab import verify as V
 
 
 def test_hilbert_aroca_exemple_6_1():

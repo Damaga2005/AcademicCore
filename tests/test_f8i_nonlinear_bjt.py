@@ -39,17 +39,17 @@ from pathlib import Path
 
 import pytest
 
-from academic_core.domain.engineering.circuit import Circuit, Component
-from academic_core.domain.engineering.mna import (
+from academic_core.domain.circuits.circuit import Circuit, Component
+from academic_core.domain.circuits.mna import (
     NonlinearStatus,
     build_mna_problem,
     solve_nonlinear_dc,
 )
-from academic_core.domain.engineering.mna.errors import (
+from academic_core.domain.circuits.mna.errors import (
     InvalidCircuitError,
     UnsupportedElementError,
 )
-from academic_core.domain.engineering.units import  parse_quantity, parse_unit
+from academic_core.domain.circuits.units import  parse_quantity, parse_unit
 
 V_UNIT = parse_unit("V")
 A_UNIT = parse_unit("A")
@@ -760,8 +760,8 @@ class TestConservationAndProvenance:
     def test_security_ast_inspection(self):
         """Audit source files for forbidden unsafe operations."""
         for rel in [
-            "src/academic_core/domain/engineering/mna/bjt.py",
-            "src/academic_core/domain/engineering/mna/nonlinear.py",
+            "src/academic_core/domain/circuits/mna/bjt.py",
+            "src/academic_core/domain/circuits/mna/nonlinear.py",
         ]:
             with open(rel, "r", encoding="utf-8") as f:
                 tree = ast.parse(f.read(), rel)
@@ -771,7 +771,7 @@ class TestConservationAndProvenance:
 
     def test_no_float_in_bjt_physics(self):
         """Ensure no float conversions exist in bjt.py physics calculation."""
-        with open("src/academic_core/domain/engineering/mna/bjt.py", "r", encoding="utf-8") as f:
+        with open("src/academic_core/domain/circuits/mna/bjt.py", "r", encoding="utf-8") as f:
             content = f.read()
         tree = ast.parse(content)
         for node in ast.walk(tree):

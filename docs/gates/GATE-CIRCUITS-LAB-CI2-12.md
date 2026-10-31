@@ -2,7 +2,7 @@
 
 Fecha: 2026-10-17 · Spec: `docs/labs/CIRCUITS_LAB.md` §4.11 (cálculo simbólico y
 formato de expresiones) y §4.12 (segundo camino independiente) · Código:
-`domain/engineering/circuits/simbolico.py` (`contraste_frecuencia` y los
+`domain/circuits/circuits/simbolico.py` (`contraste_frecuencia` y los
 ayudantes del tercer camino; `evalua` pasa a ser *de campo*),
 `application/engineering.py` (el servicio) y `ui/engineering.py` (el botón
 «H(jω)…») + `ui/dialogs.py` (el copy del formulario) · Pruebas:

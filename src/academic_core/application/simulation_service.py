@@ -13,13 +13,13 @@ import logging
 from dataclasses import dataclass
 from decimal import Decimal
 
-from academic_core.domain.engineering.circuit import Circuit, Component
-from academic_core.domain.engineering.lab.model import (
+from academic_core.domain.circuits.circuit import Circuit, Component
+from academic_core.domain.circuits.lab.model import (
     AnalysisKind,
     AnalysisSpec,
     ExperimentDefinition,
 )
-from academic_core.domain.engineering.units import Quantity, parse_quantity
+from academic_core.domain.circuits.units import Quantity, parse_quantity
 from academic_core.errors import ConfigurationError
 from academic_core.logging_config import get_logger, log_event, new_correlation_id
 
@@ -44,7 +44,7 @@ class SimulationService:
 
     # -- circuit construction from UI plain data ---------------------------
     def build_circuit(self, name: str, components: list[dict]) -> Circuit:
-        from academic_core.domain.engineering.circuit import COMPONENT_PINS
+        from academic_core.domain.circuits.circuit import COMPONENT_PINS
         circuit = Circuit(name or "sim")
         for spec in components:
             ctype = str(spec.get("type", "")).upper()
@@ -108,7 +108,7 @@ class SimulationService:
         Returns the keyword arguments of :meth:`run_analysis` plus the circuit (unchanged: an AC
         analysis drives the source through a stimulus, not by editing the stored circuit).
         """
-        from academic_core.domain.engineering.lab.model import (
+        from academic_core.domain.circuits.lab.model import (
             InstrumentKind, InstrumentSpec, MeasurementKind, MeasurementSpec, ScopeChannel,
             VoltageProbe,
         )
@@ -126,7 +126,7 @@ class SimulationService:
             analysis = AnalysisSpec(kind=AnalysisKind.OP.value)
             measurements = (("vdc", MeasurementSpec(kind=MeasurementKind.DC_VALUE.value, probe="vout")),)
         elif kind == "TRANSIENT":
-            from academic_core.domain.engineering.mna.transient import TransientConfig
+            from academic_core.domain.circuits.mna.transient import TransientConfig
             tstop = self.decimal(t_stop)
             if tstop <= 0:
                 raise ConfigurationError("t_stop debe ser positivo")
@@ -137,7 +137,7 @@ class SimulationService:
                 window=(Decimal("0"), tstop))))
             measurements = (("vmax", MeasurementSpec(kind=MeasurementKind.MAX.value, probe="vout")),)
         elif kind == "DC_SWEEP":
-            from academic_core.domain.engineering.mna.analysis import (
+            from academic_core.domain.circuits.mna.analysis import (
                 GridSpec, ObservableSpec, ParamAddress, SweepConfig,
             )
             top = next(c.value.to_base() for c in circuit.components
@@ -147,14 +147,14 @@ class SimulationService:
                 observables=(ObservableSpec("node_voltage", node),)))
             instruments = ()
         else:  # AC_POINT / AC_SWEEP: the chosen source carries a 1 V small-signal drive
-            from academic_core.domain.engineering.lab.model import StimulusKind, StimulusSpec
+            from academic_core.domain.circuits.lab.model import StimulusKind, StimulusSpec
             stimuli = (StimulusSpec(source, StimulusKind.AC.value, magnitude=parse_quantity("1 V"),
                                    phase=Decimal("0"), phase_unit="deg"),)
             if kind == "AC_POINT":
                 analysis = AnalysisSpec(kind=AnalysisKind.AC_POINT.value, frequency=parse_quantity("1 kHz"))
                 measurements = (("gain", MeasurementSpec(kind=MeasurementKind.AC_GAIN.value, probe="vout")),)
             else:
-                from academic_core.domain.engineering.ac.bode import log_frequencies
+                from academic_core.domain.circuits.ac.bode import log_frequencies
                 analysis = AnalysisSpec(kind=AnalysisKind.AC_SWEEP.value,
                                         frequencies=tuple(log_frequencies("10 Hz", 5, 21)),
                                         input_source=source, output_p=node, output_n="0")
@@ -195,7 +195,7 @@ class SimulationService:
         if not report.ok:
             first = report.errors[0] if report.errors else ("AC-CFG-001", "invalid")
             raise ConfigurationError(f"{first[0]}: {first[1]}")
-        from academic_core.domain.engineering.lab.serialize import experiment_id
+        from academic_core.domain.circuits.lab.serialize import experiment_id
         exp_id = experiment_id(definition, session.circuit)
         session, summary = self.lab.run_experiment(session, exp_id)
         if verify:

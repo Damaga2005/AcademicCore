@@ -19,14 +19,14 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 
 def comp(ref, tipo, valor, pines, md=None):
-    from academic_core.domain.engineering.circuit import Component
-    from academic_core.domain.engineering.units import parse_quantity as q
+    from academic_core.domain.circuits.circuit import Component
+    from academic_core.domain.circuits.units import parse_quantity as q
     return Component(ref, tipo, q(valor) if valor else None, pines, {}, md or {})
 
 
 def dos():
     """R1 (in —mid— ) R2 (—out), en la rejilla, con `mid` compartida."""
-    from academic_core.domain.engineering.circuit import Circuit
+    from academic_core.domain.circuits.circuit import Circuit
     c = Circuit("dos")
     c.add(comp("R1", "R", "1 kohm", {"1": "in", "2": "mid"}, {"x": 0, "y": 0}))
     c.add(comp("R2", "R", "1 kohm", {"1": "mid", "2": "out"}, {"x": 10, "y": 0}))
@@ -35,7 +35,7 @@ def dos():
 
 def dos_auto():
     """La misma geometría, pero `mid` es una red automática (sin etiqueta)."""
-    from academic_core.domain.engineering.circuit import Circuit
+    from academic_core.domain.circuits.circuit import Circuit
     c = Circuit("dos")
     c.add(comp("R1", "R", "1 kohm", {"1": "in", "2": "n1"}, {"x": 0, "y": 0}))
     c.add(comp("R2", "R", "1 kohm", {"1": "n1", "2": "out"}, {"x": 10, "y": 0}))
@@ -60,7 +60,7 @@ def test_nombrar_acepta_una_linea_de_bus():
 
 def test_nombrar_dos_redes_como_lineas_de_bus_crea_el_bus():
     from academic_core.application import schematic as S
-    from academic_core.domain.engineering.circuits import editor as E
+    from academic_core.domain.circuits.circuits import editor as E
     c = S.rename_net(S.rename_net(dos_auto(), "n1", "D[1]"), "out", "D[0]")
     b = S.buses_de(c)["D"]
     assert b.etiqueta == "D[1:0]" and b.completa

@@ -12,8 +12,8 @@ from fractions import Fraction as F
 import pytest
 import sympy as sp
 
-from academic_core.domain.engineering.mathlab import algebraico as AL
-from academic_core.domain.engineering.mathlab import raices as RZ
+from academic_core.domain.circuits.mathlab import algebraico as AL
+from academic_core.domain.circuits.mathlab import raices as RZ
 
 
 def a_sympy(e: AL.Elem) -> sp.Expr:

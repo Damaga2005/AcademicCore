@@ -23,7 +23,7 @@ Las cuatro cosas que ML-11 debía cerrar son **comprobaciones que se ejecutan**,
 Reproducir:
 
 ```python
-from academic_core.domain.engineering.mathlab import pulido
+from academic_core.domain.circuits.mathlab import pulido
 print(pulido.certifica().texto())      # 125 operaciones comprobadas (2026-10-23)
 print(pulido.audita_pasos())           # []
 print(pulido.audita_robustez())        # []

@@ -12,20 +12,20 @@ from pathlib import Path
 
 import pytest
 
-from academic_core.domain.engineering.circuit import Circuit, Component
-from academic_core.domain.engineering.control import plots as PLOTS
-from academic_core.domain.engineering.control import stability as STAB
-from academic_core.domain.engineering.control.tf import TransferFunctionTF, make_tf, tf_to_zpk
-from academic_core.domain.engineering.control.errors import ControlError, ControlStatus
-from academic_core.domain.engineering.units import parse_quantity as q
-from academic_core.domain.engineering.circuits.control_bridge import (
+from academic_core.domain.circuits.circuit import Circuit, Component
+from academic_core.domain.circuits.control import plots as PLOTS
+from academic_core.domain.circuits.control import stability as STAB
+from academic_core.domain.circuits.control.tf import TransferFunctionTF, make_tf, tf_to_zpk
+from academic_core.domain.circuits.control.errors import ControlError, ControlStatus
+from academic_core.domain.circuits.units import parse_quantity as q
+from academic_core.domain.circuits.circuits.control_bridge import (
     ControlBridgeReport,
     circuito_a_transferencia,
 )
 
 BRIDGE_PATH = (
     Path(__file__).resolve().parents[1]
-    / "src" / "academic_core" / "domain" / "engineering" / "circuits"
+    / "src" / "academic_core" / "domain" / "circuits" / "circuits"
     / "control_bridge.py"
 )
 

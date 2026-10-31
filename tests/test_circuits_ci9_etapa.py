@@ -21,8 +21,8 @@ from decimal import Decimal
 
 import pytest
 
-from academic_core.domain.engineering.circuit import Circuit, Component
-from academic_core.domain.engineering.units import parse_quantity as q
+from academic_core.domain.circuits.circuit import Circuit, Component
+from academic_core.domain.circuits.units import parse_quantity as q
 
 R_C = Decimal(1000)          # la resistencia de colector ✓
 BETA = Decimal(200)          # el Bf del transistor ✓
@@ -144,7 +144,7 @@ def test_el_panel_ofrece_el_boton(tmp_path):
     os.environ["ACORE_DATA_DIR"] = str(tmp_path / "db")
     from academic_core.application import AcademicApp
     from academic_core.config import Settings
-    from academic_core.ui.engineering import EngineeringPanel
+    from academic_core.ui.circuits import EngineeringPanel
     app = AcademicApp(Settings.load())
     app.settings.ensure_dirs()
     panel = EngineeringPanel(app)

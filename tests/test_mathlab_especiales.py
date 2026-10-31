@@ -3,10 +3,10 @@
 
 import math
 import pytest
-from academic_core.domain.engineering.mathlab import especiales as ES
-from academic_core.domain.engineering.mathlab import mvexpr as mx
-from academic_core.domain.engineering.mathlab import verify as V
-from academic_core.domain.engineering.mathlab.calculators import C
+from academic_core.domain.circuits.mathlab import especiales as ES
+from academic_core.domain.circuits.mathlab import mvexpr as mx
+from academic_core.domain.circuits.mathlab import verify as V
+from academic_core.domain.circuits.mathlab.calculators import C
 
 
 def test_legendre_polinomios():

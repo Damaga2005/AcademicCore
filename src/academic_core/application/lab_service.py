@@ -13,18 +13,18 @@ from __future__ import annotations
 import logging
 from dataclasses import dataclass
 
-from academic_core.domain.engineering.circuit import Circuit
-from academic_core.domain.engineering.lab import (
+from academic_core.domain.circuits.circuit import Circuit
+from academic_core.domain.circuits.lab import (
     add_experiment,
     create_session,
     run_experiment,
 )
-from academic_core.domain.engineering.lab.model import (
+from academic_core.domain.circuits.lab.model import (
     ExperimentDefinition,
     LaboratorySession,
 )
-from academic_core.domain.engineering.lab.replay import replay_run
-from academic_core.domain.engineering.lab.serialize import (
+from academic_core.domain.circuits.lab.replay import replay_run
+from academic_core.domain.circuits.lab.serialize import (
     dumps_session,
     loads_document,
     stable_result_payload,
@@ -122,7 +122,7 @@ class LabService:
         nodes = getattr(run.result, "node_voltages", None)
         if not nodes:
             return summary
-        from academic_core.domain.engineering.lab.serialize import experiment_id
+        from academic_core.domain.circuits.lab.serialize import experiment_id
         defn = next((d for d in session.experiments
                      if experiment_id(d, session.circuit) == run.experiment_id), None)
         overrides = {st.source_ref.upper(): st.value for st in (getattr(defn, "stimuli", ()) or ())
@@ -195,7 +195,7 @@ class LabService:
             raise ConfigurationError(str(exc)) from exc
 
     def load_text(self, text: str):
-        from academic_core.domain.engineering.lab.model import LoadStatus
+        from academic_core.domain.circuits.lab.model import LoadStatus
         result = loads_document(text)
         if result.status != LoadStatus.OK.value:
             log_event(logger, logging.WARNING, "AC-SER-001", "application.lab",

@@ -4,10 +4,10 @@ from __future__ import annotations
 
 import pytest
 
-import academic_core.domain.engineering.mathlab as ML
-from academic_core.domain.engineering.mathlab import derive_mv as D
-from academic_core.domain.engineering.mathlab import gradientes as G
-from academic_core.domain.engineering.mathlab import mvexpr as mx
+import academic_core.domain.circuits.mathlab as ML
+from academic_core.domain.circuits.mathlab import derive_mv as D
+from academic_core.domain.circuits.mathlab import gradientes as G
+from academic_core.domain.circuits.mathlab import mvexpr as mx
 
 FUNCIONES = ["x*y^2", "sin(x)*cos(y)", "exp(x*y)/(1+x^2)", "sqrt(x^2+y^2+1)",
              "ln(1+exp(x-y))", "x^3-3*x*y^2", "atan(y/(x^2+1))", "1/(1+exp(-(2*x-y)))",

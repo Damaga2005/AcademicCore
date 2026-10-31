@@ -11,8 +11,8 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Any
 
-from academic_core.domain.engineering.structural.planning import AnalysisPlan
-from academic_core.domain.engineering.structural.types import ApplicabilityStatus as B8Status
+from academic_core.domain.circuits.structural.planning import AnalysisPlan
+from academic_core.domain.circuits.structural.types import ApplicabilityStatus as B8Status
 from academic_core.domain.electronics.analyses import ANALYSES, ElectronicsAnalysis
 from academic_core.domain.electronics.types import ApplicabilityStatus, provenance
 

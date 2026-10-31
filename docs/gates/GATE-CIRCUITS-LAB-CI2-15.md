@@ -2,7 +2,7 @@
 
 Fecha: 2026-10-17 · Spec: `docs/labs/CIRCUITS_LAB.md` §4.12 (verificación por segundo
 camino independiente; tercer camino a `s = jω`) · Código:
-`domain/engineering/circuits/simbolico.py` (`barrido_frecuencia`, `InformeBarrido`,
+`domain/circuits/circuits/simbolico.py` (`barrido_frecuencia`, `InformeBarrido`,
 `PuntoBarrido`, y el trozo común `_a_hz`/`_evaluar_jw` factorizado con el contraste),
 `application/engineering.py` (`BarridoView` y el servicio `barrido_frecuencia`) y
 `ui/engineering.py`/`ui/dialogs.py` (el botón «Barrido…» y su copia de formulario) ·

@@ -16,9 +16,9 @@ import ast
 from decimal import Decimal
 from pathlib import Path
 
-from academic_core.domain.engineering.control import tf as TF
-from academic_core.domain.engineering.control.errors import ControlStatus
-from academic_core.domain.engineering.control.plots import (
+from academic_core.domain.circuits.control import tf as TF
+from academic_core.domain.circuits.control.errors import ControlStatus
+from academic_core.domain.circuits.control.plots import (
     BodeCurve,
     NyquistCurve,
     SPlaneReport,
@@ -28,15 +28,15 @@ from academic_core.domain.engineering.control.plots import (
     sample_locus,
     step_curve,
 )
-from academic_core.domain.engineering.control.stability import routh_of_tf
-from academic_core.domain.engineering.control.tf import feedback
-from academic_core.domain.engineering.math import DecimalComplex, make_context
-from academic_core.domain.engineering.math.logarithm import decimal_log10
-from academic_core.domain.engineering.math.trig import decimal_sqrt
+from academic_core.domain.circuits.control.stability import routh_of_tf
+from academic_core.domain.circuits.control.tf import feedback
+from academic_core.domain.circuits.math import DecimalComplex, make_context
+from academic_core.domain.circuits.math.logarithm import decimal_log10
+from academic_core.domain.circuits.math.trig import decimal_sqrt
 
 PLOTS_PATH = (
     Path(__file__).resolve().parents[1]
-    / "src" / "academic_core" / "domain" / "engineering" / "control" / "plots.py"
+    / "src" / "academic_core" / "domain" / "circuits" / "control" / "plots.py"
 )
 
 DK_TOL = Decimal("1e-20")   # Durand-Kerner residue scale for these small loops

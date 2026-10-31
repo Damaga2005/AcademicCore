@@ -13,12 +13,12 @@ from fractions import Fraction
 
 import pytest
 
-from academic_core.domain.engineering.circuit import Circuit, Component
-from academic_core.domain.engineering.circuits import schematic as SCH
-from academic_core.domain.engineering.circuits import spice as SP
-from academic_core.domain.engineering.circuits.contrato import EntradaInvalida
-from academic_core.domain.engineering.circuits.solver import resolver_dc
-from academic_core.domain.engineering.units import parse_quantity as q
+from academic_core.domain.circuits.circuit import Circuit, Component
+from academic_core.domain.circuits.circuits import schematic as SCH
+from academic_core.domain.circuits.circuits import spice as SP
+from academic_core.domain.circuits.circuits.contrato import EntradaInvalida
+from academic_core.domain.circuits.circuits.solver import resolver_dc
+from academic_core.domain.circuits.units import parse_quantity as q
 
 CIRCUITO2 = pathlib.Path(
     r"C:\Users\dmart\OneDrive\Ingenieria Electronica de Telecomunicaciones"
@@ -134,7 +134,7 @@ def test_formato_rechaza_schema_mayor_y_fin_linea():
 
 def test_valor_roto_dice_como():
     doc = SCH.SchematicDoc()
-    from academic_core.domain.engineering.circuits.schematic import (
+    from academic_core.domain.circuits.circuits.schematic import (
         EsquemaEntry,
     )
     doc.componentes.append(EsquemaEntry("R1", "R", ["a", "b"], "cuatro",

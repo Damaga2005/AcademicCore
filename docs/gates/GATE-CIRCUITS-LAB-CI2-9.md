@@ -2,7 +2,7 @@
 
 Fecha: 2026-10-16 · Spec: `docs/labs/CIRCUITS_LAB.md` §4.11 (cálculo simbólico y
 formato de expresiones) y §4.12 (segundo camino independiente) · Código:
-`src/academic_core/domain/engineering/circuits/simbolico.py`,
+`src/academic_core/domain/circuits/circuits/simbolico.py`,
 `application/engineering.py` (`equivalente_simbolico`, `funcion_transferencia`) y
 `ui/engineering.py` (el diálogo «Thévenin/Norton…»).
 

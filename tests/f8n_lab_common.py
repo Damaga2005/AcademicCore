@@ -1,8 +1,8 @@
 """Shared builders for the F8-N lab verification suite (not a test module)."""
 from decimal import Decimal as D
 
-from academic_core.domain.engineering.circuit import Circuit, Component
-from academic_core.domain.engineering.lab import (
+from academic_core.domain.circuits.circuit import Circuit, Component
+from academic_core.domain.circuits.lab import (
     AnalysisKind,
     AnalysisSpec,
     ExperimentDefinition,
@@ -12,9 +12,9 @@ from academic_core.domain.engineering.lab import (
     create_session,
     run_experiment,
 )
-from academic_core.domain.engineering.lab.serialize import experiment_id
-from academic_core.domain.engineering.mna.transient import TransientConfig
-from academic_core.domain.engineering.units import parse_quantity as Q
+from academic_core.domain.circuits.lab.serialize import experiment_id
+from academic_core.domain.circuits.mna.transient import TransientConfig
+from academic_core.domain.circuits.units import parse_quantity as Q
 
 
 def divider():
@@ -71,8 +71,8 @@ def bjt_circuit():
 
 def mos_circuit():
     from decimal import Decimal as _D
-    from academic_core.domain.engineering.mna.analysis import KP_DIM, LAMBDA_DIM
-    from academic_core.domain.engineering.units import DIMENSIONLESS, Quantity, Unit
+    from academic_core.domain.circuits.mna.analysis import KP_DIM, LAMBDA_DIM
+    from academic_core.domain.circuits.units import DIMENSIONLESS, Quantity, Unit
     c = Circuit("mos")
     c.add(Component("V3", "V", Q("5 V"), {"+": "vdd", "-": "0"}))
     c.add(Component("R6", "R", Q("2 kohm"), {"1": "vdd", "2": "d"}))
@@ -136,7 +136,7 @@ def transient_tight_config(tstop="0.006"):
 
 def transient_definition(probes=(), instruments=(), measurements=(),
                          label="tran", circuit_tstop="0.005"):
-    from academic_core.domain.engineering.lab import AnalysisSpec as _AS
+    from academic_core.domain.circuits.lab import AnalysisSpec as _AS
     return ExperimentDefinition(
         label=label,
         analysis=_AS(AnalysisKind.TRANSIENT.value,

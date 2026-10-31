@@ -4,7 +4,7 @@
 
 **Goal:** Implementar y certificar todas las capacidades pendientes de MathLab, incluyendo la certificación completa de Cálculo Vectorial (M-06) con la fuente de Pau Martín (2022), el cierre de fronteras del motor simbólico/algorítmico, la incorporación de todos los temas excluidos de la v2 (Decisión D11 / §17) y la integración con la plataforma académica y UX, excluyendo las fronteras que son competencia exclusiva de SIGNALS_LAB y CIRCUITS_LAB (§16).
 
-**Architecture:** El motor se estructura en capas de dominio puras (`domain/engineering/mathlab/`), completamente desacopladas de la interfaz de usuario (PySide6/Qt), respetando el contrato de la función `calcular()`, el registro central en `calculators.py`, el principio de verificación por segundo camino independiente con sellos honestos (`verificado`, `solo_numerico`, `discrepa`), trazabilidad didáctica con reglas y porqués, y determinismo estricto sin dependencias dinámicas como `eval` o `exec`.
+**Architecture:** El motor se estructura en capas de dominio puras (`domain/circuits/mathlab/`), completamente desacopladas de la interfaz de usuario (PySide6/Qt), respetando el contrato de la función `calcular()`, el registro central en `calculators.py`, el principio de verificación por segundo camino independiente con sellos honestos (`verificado`, `solo_numerico`, `discrepa`), trazabilidad didáctica con reglas y porqués, y determinismo estricto sin dependencias dinámicas como `eval` o `exec`.
 
 **Tech Stack:** Python 3.12+, `fractions.Fraction`, `decimal.Decimal`, `math`, biblioteca simbólica interna (`mvexpr`), NumPy/SciPy/SymPy/mpmath (exclusivamente como oráculos de verificación independientes en pruebas o segundo camino no vinculante), PySide6 (solo en capa UI).
 
@@ -24,28 +24,28 @@
 ## Estructura de Ficheros Afectados
 
 ### Modificados
-- `src/academic_core/domain/engineering/mathlab/calculators.py`: Registro de nuevas operaciones y despacho en el contrato §5.9.
-- `src/academic_core/domain/engineering/mathlab/rn.py`: Topología y álgebra de conjuntos no lineales (M-06.00b).
-- `src/academic_core/domain/engineering/mathlab/diferencial.py`: Diferenciabilidad analítica en $\mathbb{R}^n$ ($n > 2$) y tangentes.
-- `src/academic_core/domain/engineering/mathlab/varias.py`: Rango de matriz jacobiana con múltiples ligaduras en Lagrange.
-- `src/academic_core/domain/engineering/mathlab/vectorial.py`: Teorema de Green con fronteras compuestas y agujeros.
-- `src/academic_core/domain/engineering/mathlab/teoremas_calculo.py`: Trazas pedagógicas de las demostraciones del Cap. 9 (M-06.24).
-- `src/academic_core/domain/engineering/mathlab/racional.py` y `algebraico.py`: Extensiones cuadráticas múltiples y cuárticos fuera de clase.
-- `src/academic_core/domain/engineering/mathlab/taylor_lagrange.py`: Acotación analítica en composiciones de Taylor.
-- `src/academic_core/domain/engineering/mathlab/aprende.py`: Grafos de computación y capas de Deep Learning matemático.
-- `src/academic_core/domain/engineering/mathlab/ejercicios.py`: Conexión de respuestas evaluadas con el modelo de maestría.
+- `src/academic_core/domain/circuits/mathlab/calculators.py`: Registro de nuevas operaciones y despacho en el contrato §5.9.
+- `src/academic_core/domain/circuits/mathlab/rn.py`: Topología y álgebra de conjuntos no lineales (M-06.00b).
+- `src/academic_core/domain/circuits/mathlab/diferencial.py`: Diferenciabilidad analítica en $\mathbb{R}^n$ ($n > 2$) y tangentes.
+- `src/academic_core/domain/circuits/mathlab/varias.py`: Rango de matriz jacobiana con múltiples ligaduras en Lagrange.
+- `src/academic_core/domain/circuits/mathlab/vectorial.py`: Teorema de Green con fronteras compuestas y agujeros.
+- `src/academic_core/domain/circuits/mathlab/teoremas_calculo.py`: Trazas pedagógicas de las demostraciones del Cap. 9 (M-06.24).
+- `src/academic_core/domain/circuits/mathlab/racional.py` y `algebraico.py`: Extensiones cuadráticas múltiples y cuárticos fuera de clase.
+- `src/academic_core/domain/circuits/mathlab/taylor_lagrange.py`: Acotación analítica en composiciones de Taylor.
+- `src/academic_core/domain/circuits/mathlab/aprende.py`: Grafos de computación y capas de Deep Learning matemático.
+- `src/academic_core/domain/circuits/mathlab/ejercicios.py`: Conexión de respuestas evaluadas con el modelo de maestría.
 - `docs/labs/COVERAGE_CATALOG.md`: Actualización del estado de M-06 de PARCIAL a CERTIFICADO y documentación de nuevos módulos.
 - `tests/test_mathlab_m06_vectorial.py`: Incorporación de referencias de página exacta del texto de Pau Martín y nuevos tests.
 
 ### Nuevos
-- `src/academic_core/domain/engineering/mathlab/compleja.py`: Variable compleja general (Laurent, residuos, integrales de contorno).
-- `src/academic_core/domain/engineering/mathlab/edp.py`: EDPs en 2D/3D (Laplace, Poisson, calor 2D, ondas 2D).
-- `src/academic_core/domain/engineering/mathlab/especiales.py`: Funciones de Bessel, polinomios de Legendre y armónicos esféricos.
-- `src/academic_core/domain/engineering/mathlab/redes_gestion.py`: Algoritmos CPM, PERT, holguras y EVM.
-- `src/academic_core/domain/engineering/mathlab/ieee754.py`: Simulador a nivel de bits de punto flotante IEEE 754 y redondeos.
-- `src/academic_core/domain/engineering/mathlab/matlab_compat.py`: Lexer, parser y transpilador de sintaxis básica de MATLAB/Octave.
-- `src/academic_core/domain/engineering/mathlab/robotica_control.py`: Cinemática de robot diferencial, PID discreto y Kalman 1D.
-- `src/academic_core/domain/engineering/mathlab/cristalografia_fiabilidad.py`: Índices de Miller, Bragg y fiabilidad serie-paralelo.
+- `src/academic_core/domain/circuits/mathlab/compleja.py`: Variable compleja general (Laurent, residuos, integrales de contorno).
+- `src/academic_core/domain/circuits/mathlab/edp.py`: EDPs en 2D/3D (Laplace, Poisson, calor 2D, ondas 2D).
+- `src/academic_core/domain/circuits/mathlab/especiales.py`: Funciones de Bessel, polinomios de Legendre y armónicos esféricos.
+- `src/academic_core/domain/circuits/mathlab/redes_gestion.py`: Algoritmos CPM, PERT, holguras y EVM.
+- `src/academic_core/domain/circuits/mathlab/ieee754.py`: Simulador a nivel de bits de punto flotante IEEE 754 y redondeos.
+- `src/academic_core/domain/circuits/mathlab/matlab_compat.py`: Lexer, parser y transpilador de sintaxis básica de MATLAB/Octave.
+- `src/academic_core/domain/circuits/mathlab/robotica_control.py`: Cinemática de robot diferencial, PID discreto y Kalman 1D.
+- `src/academic_core/domain/circuits/mathlab/cristalografia_fiabilidad.py`: Índices de Miller, Bragg y fiabilidad serie-paralelo.
 - Tests correspondientes en `tests/test_mathlab_*.py`.
 
 ---
@@ -78,8 +78,8 @@
 
 ### Task 1.2: M-06.00b — Álgebra y Topología de Preimágenes no lineales en $\mathbb{R}^n$
 **Files:**
-- Modify: `src/academic_core/domain/engineering/mathlab/rn.py`
-- Modify: `src/academic_core/domain/engineering/mathlab/calculators.py`
+- Modify: `src/academic_core/domain/circuits/mathlab/rn.py`
+- Modify: `src/academic_core/domain/circuits/mathlab/calculators.py`
 - Test: `tests/test_mathlab_m06_vectorial.py`
 - Reference: Notas pp. 26–27 (Proposicions 2.15 i 2.16)
 
@@ -101,7 +101,7 @@
 
 ### Task 1.3: Regularidad de Rango con Múltiples Ligaduras en Lagrange
 **Files:**
-- Modify: `src/academic_core/domain/engineering/mathlab/varias.py`
+- Modify: `src/academic_core/domain/circuits/mathlab/varias.py`
 - Test: `tests/test_mathlab_m06_vectorial.py`
 - Reference: Notas p. 65 (Teorema 5.17) y pp. 113–114 (Lema 9.3)
 
@@ -120,7 +120,7 @@
 
 ### Task 1.4: Diferenciabilidad por Definición en $\mathbb{R}^n$ ($n > 2$)
 **Files:**
-- Modify: `src/academic_core/domain/engineering/mathlab/diferencial.py`
+- Modify: `src/academic_core/domain/circuits/mathlab/diferencial.py`
 - Test: `tests/test_mathlab_m06_vectorial.py`
 - Reference: Notas pp. 29–32 (Definició 3.2, Proposició 3.9)
 
@@ -140,7 +140,7 @@
 
 ### Task 1.5: Teorema de Green con Fronteras Compuestas / Agujeros
 **Files:**
-- Modify: `src/academic_core/domain/engineering/mathlab/vectorial.py`
+- Modify: `src/academic_core/domain/circuits/mathlab/vectorial.py`
 - Test: `tests/test_mathlab_m06_vectorial.py`
 - Reference: Notas pp. 94–96 (Teorema 8.7, Exemple 8.1)
 
@@ -160,8 +160,8 @@
 
 ### Task 1.6: M-06.24 — Trazabilidad de Demostraciones del Cap. 9
 **Files:**
-- Modify: `src/academic_core/domain/engineering/mathlab/teoremas_calculo.py`
-- Modify: `src/academic_core/domain/engineering/mathlab/calculators.py`
+- Modify: `src/academic_core/domain/circuits/mathlab/teoremas_calculo.py`
+- Modify: `src/academic_core/domain/circuits/mathlab/calculators.py`
 - Modify: `docs/labs/COVERAGE_CATALOG.md`
 - Test: `tests/test_mathlab_teoremas_calculo.py`
 - Reference: Notas pp. 103–114 (Capítol 9)
@@ -183,8 +183,8 @@
 
 ### Task 2.1: Primitivas Cuárticas con $\sqrt{c}$ Irracional y Denominadores No Mónicos
 **Files:**
-- Modify: `src/academic_core/domain/engineering/mathlab/racional.py`
-- Modify: `src/academic_core/domain/engineering/mathlab/algebraico.py`
+- Modify: `src/academic_core/domain/circuits/mathlab/racional.py`
+- Modify: `src/academic_core/domain/circuits/mathlab/algebraico.py`
 - Modify: `tests/test_mathlab_huecos_documentados.py`
 
 **Interfaces:**
@@ -204,8 +204,8 @@
 
 ### Task 2.2: Potencias de Bicuadráticos y Denominadores Cuárticos Densos
 **Files:**
-- Modify: `src/academic_core/domain/engineering/mathlab/racional.py`
-- Modify: `src/academic_core/domain/engineering/mathlab/integracion.py`
+- Modify: `src/academic_core/domain/circuits/mathlab/racional.py`
+- Modify: `src/academic_core/domain/circuits/mathlab/integracion.py`
 - Test: `tests/test_mathlab_huecos_documentados.py`
 
 - [ ] **Step 1: Escribir test para $\int \frac{1}{(u^4+1)^2}\,du$ y $\int \frac{u^2}{(u^4+1)^2}\,du$**
@@ -218,9 +218,9 @@
 
 ### Task 2.3: Descomposición de Polinomios de Grado $\ge 5$ y Aislamiento de Raíces
 **Files:**
-- Modify: `src/academic_core/domain/engineering/mathlab/galois.py`
-- Modify: `src/academic_core/domain/engineering/mathlab/quintica.py`
-- Modify: `src/academic_core/domain/engineering/mathlab/mvexpr.py`
+- Modify: `src/academic_core/domain/circuits/mathlab/galois.py`
+- Modify: `src/academic_core/domain/circuits/mathlab/quintica.py`
+- Modify: `src/academic_core/domain/circuits/mathlab/mvexpr.py`
 - Test: `tests/test_mathlab_tres_fronteras.py`
 
 - [ ] **Step 1: Escribir test para quínticas y séxticas irreducibles**
@@ -233,8 +233,8 @@
 
 ### Task 2.4: Acotación Analítica de Error en Series de Taylor Compuestas
 **Files:**
-- Modify: `src/academic_core/domain/engineering/mathlab/taylor_lagrange.py`
-- Modify: `src/academic_core/domain/engineering/mathlab/series.py`
+- Modify: `src/academic_core/domain/circuits/mathlab/taylor_lagrange.py`
+- Modify: `src/academic_core/domain/circuits/mathlab/series.py`
 - Test: `tests/test_mathlab_auditoria_2026_10_12.py`
 
 - [ ] **Step 1: Escribir test para cotas en productos y composiciones**
@@ -251,8 +251,8 @@
 
 ### Task 3.1: Variable Compleja Analítica (Residuos, Laurent e Integrales de Contorno)
 **Files:**
-- Create: `src/academic_core/domain/engineering/mathlab/compleja.py`
-- Modify: `src/academic_core/domain/engineering/mathlab/calculators.py`
+- Create: `src/academic_core/domain/circuits/mathlab/compleja.py`
+- Modify: `src/academic_core/domain/circuits/mathlab/calculators.py`
 - Test: `tests/test_mathlab_compleja.py`
 
 **Interfaces:**
@@ -277,8 +277,8 @@
 
 ### Task 3.2: Ecuaciones en Derivadas Parciales (EDP) en 2D y 3D
 **Files:**
-- Create: `src/academic_core/domain/engineering/mathlab/edp.py`
-- Modify: `src/academic_core/domain/engineering/mathlab/calculators.py`
+- Create: `src/academic_core/domain/circuits/mathlab/edp.py`
+- Modify: `src/academic_core/domain/circuits/mathlab/calculators.py`
 - Test: `tests/test_mathlab_edp.py`
 
 **Interfaces:**
@@ -301,8 +301,8 @@
 
 ### Task 3.3: Separación de Variables en Curvilíneas y Funciones Especiales Analíticas
 **Files:**
-- Create: `src/academic_core/domain/engineering/mathlab/especiales.py`
-- Modify: `src/academic_core/domain/engineering/mathlab/calculators.py`
+- Create: `src/academic_core/domain/circuits/mathlab/especiales.py`
+- Modify: `src/academic_core/domain/circuits/mathlab/calculators.py`
 - Test: `tests/test_mathlab_especiales.py`
 
 **Interfaces:**
@@ -324,8 +324,8 @@
 
 ### Task 3.4: Optimización de Redes y Gestión de Proyectos (CPM, PERT y EVM)
 **Files:**
-- Create: `src/academic_core/domain/engineering/mathlab/redes_gestion.py`
-- Modify: `src/academic_core/domain/engineering/mathlab/calculators.py`
+- Create: `src/academic_core/domain/circuits/mathlab/redes_gestion.py`
+- Modify: `src/academic_core/domain/circuits/mathlab/calculators.py`
 - Test: `tests/test_mathlab_redes_gestion.py`
 
 **Interfaces:**
@@ -345,8 +345,8 @@
 
 ### Task 3.5: Deep Learning Matemático Avanzado (Grafos, VAE, GAN y Multi-Head Attention)
 **Files:**
-- Modify: `src/academic_core/domain/engineering/mathlab/aprende.py`
-- Modify: `src/academic_core/domain/engineering/mathlab/calculators.py`
+- Modify: `src/academic_core/domain/circuits/mathlab/aprende.py`
+- Modify: `src/academic_core/domain/circuits/mathlab/calculators.py`
 - Test: `tests/test_mathlab_ml_avanzado.py`
 
 **Interfaces:**
@@ -366,8 +366,8 @@
 
 ### Task 3.6: Emulador de Aritmética IEEE 754 de Bajo Nivel
 **Files:**
-- Create: `src/academic_core/domain/engineering/mathlab/ieee754.py`
-- Modify: `src/academic_core/domain/engineering/mathlab/calculators.py`
+- Create: `src/academic_core/domain/circuits/mathlab/ieee754.py`
+- Modify: `src/academic_core/domain/circuits/mathlab/calculators.py`
 - Test: `tests/test_mathlab_ieee754.py`
 
 **Interfaces:**
@@ -387,8 +387,8 @@
 
 ### Task 3.7: Lexer, Parser y Transpilador de Sintaxis MATLAB/Octave
 **Files:**
-- Create: `src/academic_core/domain/engineering/mathlab/matlab_compat.py`
-- Modify: `src/academic_core/domain/engineering/mathlab/calculators.py`
+- Create: `src/academic_core/domain/circuits/mathlab/matlab_compat.py`
+- Modify: `src/academic_core/domain/circuits/mathlab/calculators.py`
 - Test: `tests/test_mathlab_matlab.py`
 
 **Interfaces:**
@@ -406,8 +406,8 @@
 
 ### Task 3.8: Cinemática de Robots Móviles, Control PID Discreto y Filtro de Kalman 1D
 **Files:**
-- Create: `src/academic_core/domain/engineering/mathlab/robotica_control.py`
-- Modify: `src/academic_core/domain/engineering/mathlab/calculators.py`
+- Create: `src/academic_core/domain/circuits/mathlab/robotica_control.py`
+- Modify: `src/academic_core/domain/circuits/mathlab/calculators.py`
 - Test: `tests/test_mathlab_robotica_control.py`
 
 **Interfaces:**
@@ -426,8 +426,8 @@
 
 ### Task 3.9: Cristalografía e Ingeniería de Fiabilidad
 **Files:**
-- Create: `src/academic_core/domain/engineering/mathlab/cristalografia_fiabilidad.py`
-- Modify: `src/academic_core/domain/engineering/mathlab/calculators.py`
+- Create: `src/academic_core/domain/circuits/mathlab/cristalografia_fiabilidad.py`
+- Modify: `src/academic_core/domain/circuits/mathlab/calculators.py`
 - Test: `tests/test_mathlab_fiabilidad.py`
 
 **Interfaces:**
@@ -447,7 +447,7 @@
 
 ### Task 4.1: Acoplamiento del Corrector con el Motor de Maestría Global
 **Files:**
-- Modify: `src/academic_core/domain/engineering/mathlab/ejercicios.py`
+- Modify: `src/academic_core/domain/circuits/mathlab/ejercicios.py`
 - Test: `tests/test_mathlab_ml10.py`
 
 - [ ] **Step 1: Escribir test que verifique la emisión de eventos de competencia académica al corregir un ejercicio**
@@ -485,7 +485,7 @@
    ```
 2. **Auditoría Universal de Pasos y Robustez**:
    ```python
-   from academic_core.domain.engineering.mathlab import pulido
+   from academic_core.domain.circuits.mathlab import pulido
    assert pulido.audita_pasos() == []
    assert pulido.audita_robustez() == []
    print(pulido.certifica().texto())

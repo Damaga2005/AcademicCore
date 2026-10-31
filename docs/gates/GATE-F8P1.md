@@ -264,7 +264,7 @@ correctness > determinism > numerical integrity > performance.
 | Chunk 4 (F9/misc/UI/perf) | 216 | PASS, 2 pre-existing env skips |
 | **Total** | **≈2367** | **0 failed** |
 
-`git diff f762ccb -- src/academic_core/domain/engineering/` shows changes
+`git diff f762ccb -- src/academic_core/domain/circuits/` shows changes
 only as the new `control/` package (untracked addition); certified
 engines byte-unchanged. `test_architecture.py` green confirms no boundary
 drift.

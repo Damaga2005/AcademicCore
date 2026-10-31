@@ -1,6 +1,6 @@
 # Gate: CI-2 ola 5 — RPS con convenio declarado y sello
 
-Fecha: 2026-10-14 · Spec: `docs/labs/CIRCUITS_LAB.md` §4.9 · Código: `src/academic_core/domain/engineering/circuits/fasores.py`
+Fecha: 2026-10-14 · Spec: `docs/labs/CIRCUITS_LAB.md` §4.9 · Código: `src/academic_core/domain/circuits/circuits/fasores.py`
 
 Quinta ola de CI-2: el `solve_ac` certificado con pasos (convenio, impedancias, vuelta al tiempo, potencia con balance) y segundo camino EXACT contra HIGH_PRECISION más conservación. Sin no lineales.
 

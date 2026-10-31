@@ -22,7 +22,7 @@ from decimal import Decimal
 
 import pytest
 
-from academic_core.domain.engineering.gum import (
+from academic_core.domain.circuits.gum import (
     InputQuantity,
     MeasurementModel,
     evaluate_gum,
@@ -33,11 +33,11 @@ from academic_core.domain.engineering.gum import (
     type_b_triangular,
     type_b_ushape,
 )
-from academic_core.domain.engineering.metrology.o6_tolerances import (
+from academic_core.domain.circuits.metrology.o6_tolerances import (
     Tolerancia,
     analizar_tolerancias,
 )
-from academic_core.domain.engineering.metrology.o7_montecarlo import simular_gum
+from academic_core.domain.circuits.metrology.o7_montecarlo import simular_gum
 
 D = Decimal
 
@@ -127,7 +127,7 @@ class TestEjemplosDelSpec:
             "V": InputQuantity.from_rectangular("V", 10.0, 0.05, unit="V"),
             "I": InputQuantity.from_rectangular("I", 0.020, 0.0002, unit="A"),
         }
-        from academic_core.domain.engineering.gum import CorrelationMatrix
+        from academic_core.domain.circuits.gum import CorrelationMatrix
         correlacion = CorrelationMatrix({("V", "I"): D(1)})
         resultado = evaluate_gum(modelo, entradas, correlation=correlacion)
         # Con r = 1, c_V·u_V = -c_I·u_I y la covarianza cancela el término.
@@ -267,13 +267,13 @@ class TestTipoA:
         media = sum(observaciones) / D(n)
         varianza = sum((x - media) ** 2 for x in observaciones) / D(n - 1)
         esperado = math.sqrt(float(varianza)) / math.sqrt(n)
-        from academic_core.domain.engineering.gum import type_a_from_observations
+        from academic_core.domain.circuits.gum import type_a_from_observations
         media_calc, u, nu = type_a_from_observations(observaciones)
         assert float(media_calc) == pytest.approx(float(media), rel=1e-12)
         assert float(u) == pytest.approx(esperado, rel=1e-12)
         assert nu == n - 1
 
     def test_el_tipo_a_necesita_dos_observaciones(self):
-        from academic_core.domain.engineering.gum import type_a_from_observations
+        from academic_core.domain.circuits.gum import type_a_from_observations
         with pytest.raises(ValueError):
             type_a_from_observations([D(1)])

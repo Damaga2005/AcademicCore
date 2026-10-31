@@ -1,6 +1,6 @@
 # Gate: CI-2 ola 2 — Diodos a tramos con estados comprobados
 
-Fecha: 2026-10-14 · Spec: `docs/labs/CIRCUITS_LAB.md` §4.6 (solo D; Q/M/J/O con CI-9) · Código: `src/academic_core/domain/engineering/circuits/tramos.py`
+Fecha: 2026-10-14 · Spec: `docs/labs/CIRCUITS_LAB.md` §4.6 (solo D; Q/M/J/O con CI-9) · Código: `src/academic_core/domain/circuits/circuits/tramos.py`
 
 Segunda ola de CI-2: enumeración de estados de diodo (ideal, Vγ, Vγ+Rs) con comprobación numérica por estado. De paso endurece CI-1: el segundo camino NODAL fallaba con dos fuentes (corrientes acopladas) y con nudos fijos (KCL combinada inválida).
 

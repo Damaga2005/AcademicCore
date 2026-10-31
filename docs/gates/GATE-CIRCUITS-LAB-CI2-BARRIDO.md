@@ -2,7 +2,7 @@
 
 Fecha: 2026-10-20 · Spec: `docs/labs/CIRCUITS_LAB.md` §4.6 (punto 7: la
 característica de transferencia `vo(vi)`), §11.6d (la red-L) · Código:
-`src/academic_core/domain/engineering/circuits/tramos.py`,
+`src/academic_core/domain/circuits/circuits/tramos.py`,
 `…/circuits/examenes.py` · Pruebas:
 `tests/test_circuits_ci2_barrido.py` (7), `tests/test_circuits_ci2_examenes.py` (4).
 

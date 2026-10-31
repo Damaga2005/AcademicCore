@@ -32,7 +32,7 @@ import re
 from dataclasses import dataclass
 from decimal import Decimal
 
-from academic_core.domain.engineering.digital import (
+from academic_core.domain.circuits.digital import (
     MAX_TIME,
     MAX_TRACE_JSON_BYTES,
     CaptureConfig,

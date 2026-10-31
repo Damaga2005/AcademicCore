@@ -13,9 +13,9 @@ import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from academic_core.domain.engineering.circuits import osciladores_rf_gp as G
-from academic_core.domain.engineering.circuits.contrato import EntradaInvalida, con_precision
-from academic_core.domain.engineering.circuits.osciladores import disena_colpitts
+from academic_core.domain.circuits.circuits import osciladores_rf_gp as G
+from academic_core.domain.circuits.circuits.contrato import EntradaInvalida, con_precision
+from academic_core.domain.circuits.circuits.osciladores import disena_colpitts
 
 import circuits_shooting as S
 

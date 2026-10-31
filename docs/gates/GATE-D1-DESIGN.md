@@ -46,13 +46,13 @@ Verified by inspection at baseline (all paths under `src/academic_core/`):
 | Layer | Packages | Role (observed) |
 |:---|:---|:---|
 | entry | `app.py`, `__main__.py`, `__version__` | thin wiring: settings → facade → Qt window; no logic |
-| ui | `ui/{main_window,dialogs,engineering,authoring}.py` | Qt views; `authoring.py` imports `domain.authoring` + `documents.*` directly, and `engineering.py` lazily imports `domain.engineering.circuit` (`Circuit` :136, `COMPONENT_PINS` :156) + `domain.engineering.simulation` (:230) inside handlers; `main_window.py` imports `domain.results` (:317). All are UI→domain shortcuts routed via services in F15 (issues AI-001/AI-002, §10). `test_architecture.test_ui_consumes_only_application_and_domain` permits ui→domain but forbids ui→infrastructure — the D1 rule tightens this to ui→application only |
+| ui | `ui/{main_window,dialogs,engineering,authoring}.py` | Qt views; `authoring.py` imports `domain.authoring` + `documents.*` directly, and `engineering.py` lazily imports `domain.circuits.circuit` (`Circuit` :136, `COMPONENT_PINS` :156) + `domain.circuits.simulation` (:230) inside handlers; `main_window.py` imports `domain.results` (:317). All are UI→domain shortcuts routed via services in F15 (issues AI-001/AI-002, §10). `test_architecture.test_ui_consumes_only_application_and_domain` permits ui→domain but forbids ui→infrastructure — the D1 rule tightens this to ui→application only |
 | application | `application/{facade,services,academic_io,assessment,authoring,backup,documents,engineering,ingest,queries,search,security}.py` | services over domain+repos; `AcademicApp` facade; `AcademicQueries`; no Qt (verified) |
 | domain | `domain/{academic,assessment,authoring,entities,grading,identity,ports,resources,results,schedule,status,conflicts,electronics,eo?,engineering,knowledge?}` + `documents/`, `engines/` | pure logic; `ports.py` ABCs (BlobStore/ResourceExtractor/ResourceIndexer/ResourceRecords); `resources/adapters.py` implements ports (LocalFileAdapter, kind/name/version) |
 | infrastructure | `infrastructure/{repositories,database,cas,assessment,authoring,engineering,ngspice,ngspice_parser,resources}.py` | SQLite repos, CAS store, ngspice backend (`shell=False`), FTS indexer |
 | storage/config | `storage/store.py`, `config/settings.py` | layered config (defaults < file < `ACORE_*` env < overrides), closed dataclasses |
 | engines/pdf | `engines/*`, `pdf/{engine,stirling}.py` | provider/document backends; stirling spawns local Java (`shell=False`) |
-| f8 engines | `domain/engineering/{mna,ac,lab,metrology,control,dsp,rf,comms,satcom,…}` | certified math; canonical versioned serialization per engine |
+| f8 engines | `domain/circuits/{mna,ac,lab,metrology,control,dsp,rf,comms,satcom,…}` | certified math; canonical versioned serialization per engine |
 
 Facts constraining the design:
 
@@ -63,7 +63,7 @@ Facts constraining the design:
   `resources/adapters.py` with `kind/name/version` per adapter — the
   manifest pattern (§8) generalizes this proven shape.
 - **UI→Domain direct reads exist** (`ui/authoring.py` → `domain.authoring`,
-  `documents.*`; `ui/engineering.py` → `domain.engineering.circuit/simulation`
+  `documents.*`; `ui/engineering.py` → `domain.circuits.circuit/simulation`
   via lazy method-level imports; `ui/main_window.py` → `domain.results`);
   F15 must route through services. `test_architecture.py` currently PERMITS
   ui→domain and only forbids ui→infrastructure — D1 tightens the rule
@@ -216,7 +216,7 @@ Enforcement: extend `tests/test_architecture.py` with D1 edge tests
 - Application never depends on concrete widgets (holds today).
 - UI consumes application services/queries; the existing
   `ui/authoring.py → domain.authoring` shortcut is recorded as
-  architectural issue **AI-001**, and the `ui/engineering.py → domain.engineering.circuit/simulation`
+  architectural issue **AI-001**, and the `ui/engineering.py → domain.circuits.circuit/simulation`
   lazy imports (`Circuit`, `COMPONENT_PINS`, `NullSimulationBackend`) as
   **AI-002**, both to be re-routed in F15 (service methods already exist:
   `AuthoringService`, `EngineeringService.save_circuit/add_component/analyze_circuit`).
@@ -327,7 +327,7 @@ F15 Lab View (Qt)
   ↓ commands/queries
 Lab Application Service (F15-new, application/)
   ↓ engine calls
-F8-N Lab Engine (domain/engineering/lab: session/experiment/run/…)
+F8-N Lab Engine (domain/circuits/lab: session/experiment/run/…)
   ↓ stimuli/probes/measurements
 Certified engines (MNA/transient/P2 sampling/…)
 ```

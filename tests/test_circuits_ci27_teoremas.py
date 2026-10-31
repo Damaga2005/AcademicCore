@@ -14,18 +14,18 @@ from decimal import Decimal
 
 import pytest
 
-from academic_core.domain.engineering.circuit import Circuit, Component
-from academic_core.domain.engineering.circuits import teoremas as T
-from academic_core.domain.engineering.circuits.contrato import (
+from academic_core.domain.circuits.circuit import Circuit, Component
+from academic_core.domain.circuits.circuits import teoremas as T
+from academic_core.domain.circuits.circuits.contrato import (
     DIFIERE, FUERA_DE_RANGO, VERIFICADO, EntradaInvalida,
 )
-from academic_core.domain.engineering.math.trig import make_context
-from academic_core.domain.engineering.mna.bjt import BJTParams, bjt_terminal_currents
-from academic_core.domain.engineering.mna.diode import DiodeParams, shockley_current
-from academic_core.domain.engineering.mna.jfet import JFETParams, jfet_terminal_currents
-from academic_core.domain.engineering.mna.mosfet import MOSParams, mos_terminal_currents
-from academic_core.domain.engineering.mna.solver import solve_linear_dc
-from academic_core.domain.engineering.units import parse_quantity as Q
+from academic_core.domain.circuits.math.trig import make_context
+from academic_core.domain.circuits.mna.bjt import BJTParams, bjt_terminal_currents
+from academic_core.domain.circuits.mna.diode import DiodeParams, shockley_current
+from academic_core.domain.circuits.mna.jfet import JFETParams, jfet_terminal_currents
+from academic_core.domain.circuits.mna.mosfet import MOSParams, mos_terminal_currents
+from academic_core.domain.circuits.mna.solver import solve_linear_dc
+from academic_core.domain.circuits.units import parse_quantity as Q
 
 D = Decimal
 CTX = make_context()

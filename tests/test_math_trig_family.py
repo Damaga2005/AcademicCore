@@ -33,8 +33,8 @@ from pathlib import Path
 
 import pytest
 
-from academic_core.domain.engineering import equations as EQ
-from academic_core.domain.engineering.math import trig as T
+from academic_core.domain.circuits import equations as EQ
+from academic_core.domain.circuits.math import trig as T
 
 SRC = Path(EQ.__file__).with_name("math").joinpath("trig.py")
 
@@ -379,7 +379,7 @@ def test_todo_lo_que_la_gramatica_admite_lo_evalua_el_evaluador():
     integracion si lo podia ESCRIBIR, de modo que el motor producia una
     primitiva que no tenia forma de comprobar.
     """
-    from academic_core.domain.engineering.symbolic import expr as SE
+    from academic_core.domain.circuits.symbolic import expr as SE
 
     # `log10` pertenece al evaluador y no al lenguaje: el lenguaje tiene `log`
     # para el logaritmo natural y ningun otro nombre para el de base 10.
@@ -395,8 +395,8 @@ def test_la_tabla_de_derivadas_ya_conocia_las_quince():
     respuestas que no puede verificar, y por eso esta aserccion mira la
     diferencia y no solo la pertenencia.
     """
-    from academic_core.domain.engineering.symbolic import derive as D
-    from academic_core.domain.engineering.symbolic import expr as SE
+    from academic_core.domain.circuits.symbolic import derive as D
+    from academic_core.domain.circuits.symbolic import expr as SE
 
     assert set(FAMILY) <= set(D._TABLE), sorted(set(FAMILY) - set(D._TABLE))
     assert set(SE.FUNCTIONS) <= set(D._TABLE), sorted(set(SE.FUNCTIONS) - set(D._TABLE))
@@ -425,9 +425,9 @@ def test_la_derivada_de_cada_funcion_nueva_es_la_que_dice_su_tabla(nombre):
     encima del redondeo para las quince, y las de crecimiento exponencial
     (sinh, cosh) siguen siendo lineales ahi.
     """
-    from academic_core.domain.engineering.symbolic import derive as D
-    from academic_core.domain.engineering.symbolic import expr as SE
-    from academic_core.domain.engineering.symbolic import numeric
+    from academic_core.domain.circuits.symbolic import derive as D
+    from academic_core.domain.circuits.symbolic import expr as SE
+    from academic_core.domain.circuits.symbolic import numeric
 
     ctx = T.make_context()
     x = Decimal(ARGUMENTO[nombre])
