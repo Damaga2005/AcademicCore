@@ -432,3 +432,60 @@ def punto_inicial_hartley_gp(*, i, beta, par: dict, vcc=30.0, temperatura=300.15
     r = 0.0 if rb is None else float(_rb_ib(ib, rb, par.get("rbm") or rb, par.get("irb")))
     vbi = -r * ib
     return np.array([vcc, amplitud, i, -ib, vbi - vbe, vbi])
+
+
+def pierce_gp(*, c1, c2, i, ce, beta, par: dict, temperatura=300.15, ngspice=True) -> Sistema:
+    """Pierce con cristal y BJT de Gummel–Poon nativo (mismo netlist que `pierce_em`, IE = `i`):
+    estado `[v_c, v_b, i_L, v_Cs, v_e, v_bi]`.  `RB` externa de 1 MΩ de la base a masa."""
+    vt = vt_de(temperatura, ngspice)
+    p = dict(is_=1e-15, tf=None, cje=None, vje=0.75, mje=0.33, cjc=None, vjc=0.75, mjc=0.33,
+             fc=0.5, rb=None, rbm=None, irb=None)
+    p.update(par)
+    is_, tf = p["is_"], p["tf"] or 0.0
+    rb = p["rb"]
+    rbm = rb if p["rbm"] is None else p["rbm"]
+
+    def fm(x):
+        vc, vb, il, vcs, ve, vbi = x
+        vbe, vbc = vbi - ve, vbi - vc
+        ebe, ebc = np.exp(vbe / vt), np.exp(vbc / vt)
+        icc = is_ * (ebe - ebc) - is_ * (ebc - 1)
+        ibd = is_ / beta * (ebe - 1) + is_ * (ebc - 1)
+        ib_est = is_ / beta * (ebe - 1)
+        gm = is_ / vt * ebe
+        cbe = tf * gm + _cj(vbe, p["cje"], p["vje"], p["mje"], p["fc"])
+        cbc = _cj(vbc, p["cjc"], p["vjc"], p["mjc"], p["fc"])
+        r = _rb_ib(ib_est, rb, rbm, p["irb"]) if rb is not None else 0.0 * vbe
+        ibx = (vb - vbi) / r if rb is not None else 0.0 * vb
+        fx = np.array([
+            (VCC_P - vc) / R1_P + il - icc,
+            -il - vb / RB_P - ibx,
+            (vb - vc) - RS_X * il - vcs,
+            il / CS_X,
+            icc + ibd - i,
+            ibx - ibd,
+        ], dtype=x.dtype)
+        z = 0.0 * x[0]
+        mm = np.array([[z] * 6 for _ in range(6)], dtype=x.dtype)
+        mm[0, 0], mm[0, 1], mm[0, 5] = c2 + C0_X + cbc, -C0_X, -cbc
+        mm[1, 0], mm[1, 1] = -C0_X, c1 + C0_X
+        mm[2, 2] = LS_X
+        mm[3, 3] = 1.0
+        mm[4, 4], mm[4, 5] = ce + cbe, -cbe
+        mm[5, 4], mm[5, 0], mm[5, 5] = -cbe, -cbc, cbe + cbc
+        return fx, mm
+    return Sistema(lambda x: fm(x)[0], lambda x: fm(x)[1], fm)
+
+
+def punto_inicial_pierce_gp(*, i, beta, par: dict, temperatura=300.15, ngspice=True,
+                            amplitud=0.05) -> np.ndarray:
+    """Continua del Pierce GP (iL = 0, `v_Cs = v_b − v_c`) más una amplitud en `v_b`."""
+    vt = vt_de(temperatura, ngspice)
+    is_ = par.get("is_", 1e-15)
+    ib = i / (1 + beta)
+    vb = -RB_P * ib
+    vc = VCC_P - R1_P * (i - ib)
+    r = 0.0 if par.get("rb") is None else float(_rb_ib(ib, par["rb"], par.get("rbm") or par["rb"], par.get("irb")))
+    vbi = vb - r * ib
+    ve = vbi - vt * math.log(i / is_ + 1)
+    return np.array([vc, vb + amplitud, 0.0, vb - vc, ve, vbi])
