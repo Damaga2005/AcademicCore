@@ -95,8 +95,12 @@ def _arbol_y_mallas(circuito: Circuit, ref: str):
         # orienta cada tramo
         tramos = []
         nodos = camino + [a]  # cierra: ...b → a por la cuerda
-        for x, y in zip(nodos, nodos[1:]):
-            if {x, y} == {a, b} and _es_cuerda(x, y, c):
+        ultimo = len(nodos) - 2
+        for i, (x, y) in enumerate(zip(nodos, nodos[1:])):
+            # Solo el último tramo es la cuerda. Si una rama del árbol une los
+            # mismos dos nudos (fuente con R en paralelo), comparar extremos
+            # cogía la cuerda dos veces y la malla salía mal.
+            if i == ultimo:
                 r = c.ref.upper()
                 d = 1 if (_extremos(c) == (x, y)) else -1
             else:
@@ -106,11 +110,6 @@ def _arbol_y_mallas(circuito: Circuit, ref: str):
             tramos.append((r, d))
         mallas.append(tramos)
     return mallas
-
-
-def _es_cuerda(x: str, y: str, c) -> bool:
-    a, b = _extremos(c)
-    return {x, y} == {a, b}
 
 
 def _rama_arbol(x: str, y: str, padre: dict) -> str:

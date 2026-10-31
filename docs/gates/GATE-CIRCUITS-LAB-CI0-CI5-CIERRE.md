@@ -75,6 +75,7 @@ soluciones oficiales (con permiso de uso) como casos con su procedencia.
 | CCE, **Ejercicios_Transistor_BJT.pdf** (`ac769e33…de41`) | «Sol» impresas de los problemas 4 y 5 | mismas redes | ídem |
 | CCE, **Ejercicios_Diodes(_v2).pdf** (`230318f6…1548`, `5b1cbe00…4d07`) | problema 2 (zener con `R_s`, `R_z`) | resolución manuscrita contra `solve_piecewise` | ídem |
 | **Base común** y **Emisor común** (`e87113ac…58cb`, `3703ff47…5a14`) | deducciones simbólicas (G_v, r_in, r_out; I_BQ, V_CEQ, G_U, recta dinámica con R_e1) | las fórmulas evaluadas contra el MNA con valores arbitrarios | ídem |
+| CCE, **Condensadores_y_Bobinas.pdf** (32 p., `53cf75ca…defa`) y 9 resoluciones escaneadas de la colección (C i L P2/P3/P5/P7, D i C P1–P4, P4 de condensadores), con los enunciados `Ejercicios_Condensadores` y `Ejercicios_Diodes_y_Condensadores` | transitorios de 1.er orden RC y RL con conmutadores de 2 y 3 posiciones, fuentes por tramos, diodos y zéner que cambian de estado, y dos resoluciones simbólicas | `solve_transitorio` / `solve_con_diodos` (tres constantes con DC exacto y contraste interno con el transitorio numérico) | `test_circuits_ejercicios_cce_transitorios.py` (21) |
 
 El examen es el primer **enunciado de examen real** con procedencia en el
 repositorio. No cumple (b): sin solución oficial, la referencia es una
@@ -96,6 +97,27 @@ ganancias) y 11/12 P usa `g_m = 0,63 mA/V` cuando el enunciado manda suponer
 1 mA/V (−3,15 en vez de −5). La resolución manuscrita del problema 2 de diodos
 omite `R_s = 2 Ω` y `R_z = 5 Ω` del enunciado. Cinco mutaciones (g_m y diseño
 del MOS, `R_s` del diodo, `V_CE,sat` y β del oráculo) las detectan las pruebas.
+
+**Transitorios resueltos (2026-10-31).** 19 problemas. Coinciden con el motor
+salvo nueve puntos nombrados en el test: errores de la resolución (12/13 P
+escribe 1,2 kΩ·5 mA = 3 V y son 6 V; D+C P4 toma 0,5 kΩ ∥ 1 kΩ = 0,4 kΩ y es
+1/3 kΩ, con lo que v_C(∞) y τ salen 9,96 V y 0,4 ms en vez de 8,3 V y 0,333 ms;
+la clase de C i L P2 suma 0,6 + 3 = 3,7), datos distintos del enunciado
+(11/12 P: I_G = 4 mA en el enunciado, 5 mA en la resolución; D+C P2: diodo
+ideal en el enunciado, V_γ = 0,7 V en la resolución) y redondeos. Transcribirlos
+destapó **tres defectos del motor**, corregidos con regresión y mutación:
+
+- **CI-1, mallas:** si una cuerda unía los mismos dos nudos que una rama del
+  árbol (fuente con R en paralelo), la malla usaba la cuerda dos veces; el
+  sistema salía singular o daba V(x) = 4 V donde son 3 V. El segundo camino lo
+  rechazaba (no se mostraba nada erróneo), pero circuitos válidos quedaban sin
+  solución. `test_circuits_ci1_mallas_paralelo.py`.
+- **CI-2, contraste numérico:** el error era relativo punto a punto y, si x(t)
+  cruza por cero, rechazaba fórmulas buenas; ahora es relativo al pico del tramo.
+- **CI-2, diodos:** tras un cruce de umbral el estado se re-deducía con x(t*)
+  redondeado y el diodo no cambiaba (v_C seguía bajando con V_D > V_γ); al
+  arreglarlo apareció una partición espuria de 1e-55 s por el mismo redondeo.
+  `test_circuits_ci2_transitorio_regresiones.py`.
 
 Esto acerca (b) para **BJT, MOS y diodos de CCE**, pero no lo cumple: la
 autoría de las resoluciones no consta (hay puntuaciones, que sugieren una

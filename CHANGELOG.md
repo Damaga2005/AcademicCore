@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-10-31 (10) - Circuitos: transitorios resueltos de CCE y tres defectos del motor
+
+- 12 PDF aportados por el usuario (no están en el repo; SHA-256 en la prueba): 19 problemas de transitorios RC/RL, con conmutadores, fuentes por tramos, diodos y zéner, en `test_circuits_ejercicios_cce_transitorios.py` (21), contra `solve_transitorio` / `solve_con_diodos`. Discrepancias de las resoluciones nombradas en `DISCREPANCIAS` y en el gate CI0–CI5 §3.1 (tres errores de cálculo, dos con datos distintos del enunciado y cuatro de redondeo).
+- **Defecto CI-1** (mallas): una cuerda paralela a una rama del árbol se contaba dos veces; sistema singular o tensiones erróneas, rechazadas por el segundo camino. Corregido en `metodo_mallas._arbol_y_mallas`; regresión `test_circuits_ci1_mallas_paralelo.py` (contra NODAL, con casos generados).
+- **Defectos CI-2** (transitorios): el contraste numérico rechazaba tramos que cruzan por cero (error relativo al pico, ahora); tras un cruce el diodo no cambiaba de estado por el redondeo de x(t*), y luego aparecía una partición espuria de 1e-55 s. Regresiones en `test_circuits_ci2_transitorio_regresiones.py`; 4 mutaciones detectadas.
+
 ## 2026-10-31 (9) - Circuitos: problemas resueltos de transistores y diodos de CCE
 
 - 8 PDF aportados por el usuario (no están en el repo; se citan por SHA-256): 14 problemas de examen resueltos (9 BJT de 02/03 P a 14-15 T y 5 MOS), las «Sol» de la hoja de BJT, el problema 2 de diodos y las deducciones de base común y emisor común, en `test_circuits_ejercicios_cce_resueltos.py` (39) con la mini-red `tests/_cce_red.py`. Cada solución se contrasta con la red completa en el MNA exacto (modelo de la asignatura en continua, híbrido-π en pequeña señal, gran señal con los condensadores como pilas para los márgenes), con las calculadoras y, en MOS, con un Newton de producción.
