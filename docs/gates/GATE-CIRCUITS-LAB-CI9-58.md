@@ -33,7 +33,20 @@ allá (K = 20 no es válido: el motor admite K + 4 ≤ 20). En el shooting el mo
 (nº 2: 23,3 kHz de envolvente; el modo real queda en −5 200 1/s); el dominio imprime «modo real» en su fila de
 CI9-53: **esa etiqueta no se ha reconciliado** con el shooting y no se investigó.
 
-Sin contraste con ngspice para los nº 2 y 4 (el protocolo limpio con el modo complejo debería poder usarse; no se ha ejecutado).
+**Contra ngspice** (`circuits_familia_limpio.py barrido 2|4`, 400 ppc, protocolo limpio). Solo valen los CE **por debajo**
+del umbral: con k ≥ 1,01 la perturbación crece (σ ≈ +1,8·10³ 1/s) hasta la zona no lineal dentro de la ventana de
+20 000 ciclos y el ajuste falla (nº 4: residuo 1,0; en el nº 2 el ajuste ni converge y el script se detuvo). σ en 1/s:
+
+| Nº | k | σ shooting | σ ngspice | Diferencia | residuo |
+|---|---|---|---|---|---|
+| 2 | 0,98 | −1900,0 | −1906,5 | −6,5 | 0,031 |
+| 2 | 0,99 | −942,7 | −946,4 | −3,7 | 0,022 |
+| 4 | 0,98 | −3741,0 | −3746,0 | −4,9 | 0,050 |
+| 4 | 0,99 | −1860,5 | −1857,3 | +3,1 | 0,033 |
+
+Con la pendiente de σ (≈ 1·10⁵ y 1,9·10⁵ 1/s por unidad relativa de CE) esas diferencias equivalen a un umbral de ngspice a
+≲ 7·10⁻⁵ (nº 2) y ≲ 3·10⁻⁵ (nº 4) del del shooting, **extrapolando desde el lado estable solo** (dos puntos, sin el lado
+inestable): evidencia más débil que la de los nº 6–8.  El dominio frente al shooting queda en la tabla de arriba (truncación).
 
 ## 2. Hartley con GP (10 µH / 5 µH / 1 nF / M 2 µH, R 1 kΩ, 0,1 mA, β 10⁵, GP de CI9-54)
 
