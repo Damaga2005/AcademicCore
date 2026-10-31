@@ -116,11 +116,16 @@ def asienta(sis: Sistema, x0, t_fin: float, *, rtol=1e-8, atol=1e-13):
 
 def orbita(sis: Sistema, x0, periodo: float, *, escala, ref: int | None = None,
            pasos: int = 30, tol: float = 1e-10, metodo: str = "DOP853", rtol: float = 1e-13,
-           atol: float = 1e-16) -> tuple:
+           atol: float = 1e-16, amortigua: bool = False) -> tuple:
     """`(x₀, T, Φ)` de la órbita periódica; `escala` normaliza cada componente.
 
     Newton sobre `(x₀, T)`: `x(T; x₀) − x₀ = 0` y `⟨x₀ − x_ref, g(x_ref)⟩ = 0`.
     Falla cerrado (`RuntimeError`) si no converge a `tol` (relativo a `escala`).
+
+    `amortigua`: reduce a la mitad el paso de Newton (hasta 12 veces) mientras el nuevo punto
+    no tenga el flujo finito o no reduzca el residuo escalado; sin él el paso completo puede
+    caer en `exp` desbordado (Colpitts de gran amplitud, familia nº 5). Por defecto, el
+    comportamiento de siempre.
     """
     n = len(x0)
     x = np.asarray(x0, float).copy()
@@ -144,6 +149,20 @@ def orbita(sis: Sistema, x0, periodo: float, *, escala, ref: int | None = None,
         a[:n, n] = np.real(sis.g(xt))
         a[n, :n] = gref
         d = np.linalg.solve(a, -r)
+        if amortigua:
+            r0 = np.max(np.abs(r[:n]) / escala)
+            lam = 1.0
+            for _ in range(12):
+                try:
+                    xt2, _p2 = flujo(sis, x + lam * d[:n], t + lam * d[n], metodo=metodo,
+                                     rtol=rtol, atol=atol, monodromia=False)
+                    r1 = np.max(np.abs(xt2 - (x + lam * d[:n])) / escala)
+                    if np.isfinite(r1) and r1 < r0:
+                        break
+                except (RuntimeError, FloatingPointError, ValueError):
+                    pass
+                lam /= 2
+            d = d * lam
         x += d[:n]
         t += d[n]
     raise RuntimeError("shooting: Newton no converge")
@@ -210,6 +229,53 @@ def punto_inicial_colpitts(*, i, beta, rc, rb_ext=1000.0, vcc=15.0, is_=1e-15,
     ve_vbe = vt * math.log(i / is_ + 1)
     vb = -rb_ext * i / beta
     return np.array([vcc - rc * i, vb + amplitud, 0.0, vcc - rc * i - vb, vb - ve_vbe])
+
+
+# -- Pierce con cristal y BJT de Ebers–Moll (netlist de `circuits_umbral_lineal_ngspice.pierce`) ----
+
+LS_X, CS_X, C0_X, RS_X = 25e-3, 1e-12, 5e-12, 160.0       # cristal del gate CI9-50
+R1_P, RB_P, VCC_P = 2000.0, 1e6, 10.0
+
+
+def pierce_em(*, c1, c2, i, ce, beta=1e5, is_=1e-15, br=1.0, temperatura=300.15,
+              ngspice=True) -> Sistema:
+    """Pierce: `C1` b–0, `C2` c–0, `C0` b–c, cristal `Ls–Rs–Cs` b→c, `R1` a VCC en c, `RB` b–0,
+    `IE` = `i` sacando corriente del emisor (netlist de ngspice, sin la VAF). Estado
+    `[v_c, v_b, i_L, v_Cs, v_e]`; `C0` acopla las derivadas de `v_c` y `v_b` (masa constante).
+    Las ecuaciones salen del netlist, no del dominio."""
+    vt = vt_de(temperatura, ngspice)
+
+    def f(x):
+        vc, vb, il, vcs, ve = x
+        ebe, ebc = np.exp((vb - ve) / vt), np.exp((vb - vc) / vt)
+        icc = is_ * (ebe - ebc) - is_ / br * (ebc - 1)
+        ibb = is_ / beta * (ebe - 1) + is_ / br * (ebc - 1)
+        return np.array([
+            (VCC_P - vc) / R1_P + il - icc,
+            -il - vb / RB_P - ibb,
+            (vb - vc) - RS_X * il - vcs,
+            il / CS_X,
+            icc + ibb - i,
+        ], dtype=x.dtype)
+
+    m = np.zeros((5, 5))
+    m[0, 0], m[0, 1] = c2 + C0_X, -C0_X
+    m[1, 0], m[1, 1] = -C0_X, c1 + C0_X
+    m[2, 2] = LS_X
+    m[3, 3] = 1.0
+    m[4, 4] = ce
+    return Sistema(f, lambda _x: m)
+
+
+def punto_inicial_pierce(*, c1=None, c2=None, i, beta=1e5, is_=1e-15, temperatura=300.15,
+                         ngspice=True, amplitud=0.05) -> np.ndarray:
+    """Continua del Pierce (iL = 0, `v_Cs = v_b − v_c`) más una amplitud en `v_b`."""
+    vt = vt_de(temperatura, ngspice)
+    ib = i / (1 + beta)
+    vb = -RB_P * ib
+    vc = VCC_P - R1_P * (i - ib)
+    ve = vb - vt * math.log(i / is_ + 1)
+    return np.array([vc, vb + amplitud, 0.0, vb - vc, ve])
 
 
 # -- BJT de Gummel–Poon como ngspice (`bjtload.c`, qb = 1): forma descriptora ----------

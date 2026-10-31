@@ -16,16 +16,50 @@ import circuits_umbral_lineal_ngspice as U
 FAM = {
  1: (dict(l=1.029e-05, c1=1.255e-09, c2=4.685e-09, i=0.001643, rc=725.4), 5.153331776447312e-07),
  5: (dict(l=5.397e-06, c1=8.064e-10, c2=3.012e-09, i=0.001279, rc=941.2), 4.452108611214583e-07),
+ 6: (dict(tipo="pierce", c1=9.509e-11, c2=8.103e-11, i=5.037e-05), 3.594102672105543e-08),
+ 7: (dict(tipo="pierce", c1=1.24e-10, c2=9.572e-11, i=5.241e-05), 4.562031619121633e-08),
+ 8: (dict(tipo="pierce", c1=7.996e-11, c2=8.785e-11, i=5.853e-05), 2.609162312561263e-08),
 }
-def per(c): return 2*math.pi*math.sqrt(c["l"]*c["c1"]*c["c2"]/(c["c1"]+c["c2"]))
+NPER = 2000          # periodos de asentamiento; el nº 5 (amplitud grande) necesita más: ver __main__
+
+
+def per(c):
+    if c.get("tipo") == "pierce":
+        return 2 * math.pi * math.sqrt(S.LS_X * S.CS_X)
+    return 2*math.pi*math.sqrt(c["l"]*c["c1"]*c["c2"]/(c["c1"]+c["c2"]))
+def _sis(c, ce, ng):
+    if c.get("tipo") == "pierce":
+        return S.pierce_em(c1=c["c1"], c2=c["c2"], i=c["i"], ce=ce, ngspice=ng)
+    return S.colpitts_em(**c, ce=ce, beta=1e5, ngspice=ng)
+def _x0(c, ng):
+    if c.get("tipo") == "pierce":
+        return S.punto_inicial_pierce(i=c["i"], ngspice=ng)
+    return S.punto_inicial_colpitts(i=c["i"], beta=1e5, rc=c["rc"], ngspice=ng)
+def periodo_estimado(sis, x, P):
+    """Periodo medio entre cruces ascendentes de v_b − ⟨v_b⟩ en 60 periodos lineales más: con una
+    amplitud grande el periodo real se aleja del del LC lineal y Newton necesita partir cerca."""
+    from scipy.integrate import solve_ivp
+    s = solve_ivp(lambda t, y: np.real(sis.g(y)), (0.0, 60 * P), x, method="LSODA", rtol=1e-8,
+                  atol=1e-13, dense_output=True)
+    tt = np.linspace(0.0, 60 * P, 60 * 400)
+    vb = np.array([s.sol(t)[1] for t in tt])
+    v = vb - vb.mean()
+    k = np.where((v[:-1] < 0) & (v[1:] >= 0))[0]
+    if len(k) < 5:
+        return P
+    cruces = tt[k] - v[k] * (tt[k + 1] - tt[k]) / (v[k + 1] - v[k])
+    return float((cruces[-1] - cruces[0]) / (len(cruces) - 1))
+
+
 def orbita(c, ce, ng, ini=None, ce_ini=None):
     P = per(c)
-    s = S.colpitts_em(**c, ce=ce, beta=1e5, ngspice=ng)
+    s = _sis(c, ce, ng)
     if ini is None:
-        x0 = S.punto_inicial_colpitts(i=c["i"], beta=1e5, rc=c["rc"], ngspice=ng)
-        s0 = S.colpitts_em(**c, ce=ce_ini, beta=1e5, ngspice=ng)
-        ini = (S.asienta(s0, x0, 2000*P), P)
-    x, t, phi = S.orbita(s, ini[0], ini[1], escala=np.maximum(np.abs(ini[0]), 1e-3))
+        x0 = _x0(c, ng)
+        s0 = _sis(c, ce_ini, ng)
+        xa = S.asienta(s0, x0, NPER * P)
+        ini = (xa, periodo_estimado(s0, xa, P))
+    x, t, phi = S.orbita(s, ini[0], ini[1], escala=np.maximum(np.abs(ini[0]), 1e-3), amortigua=True)
     return (x, t), phi
 def sigma(c, ce, ng, ini=None, ce_ini=None):
     ini, phi = orbita(c, ce, ng, ini, ce_ini)
@@ -42,7 +76,39 @@ def umbral(c, um_dom, ng):
         a, la, b, lb = b, lb, m, lm
         if abs(b/a-1) < 1e-10: break
     return b, lb
+def ng_uic_pierce(c, ce, xi, t, ciclos=20000, ppc=100):
+    vc, vb, il, vcs, ve = xi
+    vy = vc + vcs; vx = vy + S.RS_X * il
+    txt = f"""pierce uic
+.model qn npn(IS=1e-15 BF=1e5 VAF=1e9)
+VCC vcc 0 10
+R1 vcc c 2000
+C1 b 0 {c['c1']} ic={vb}
+C2 c 0 {c['c2']} ic={vc}
+C0 b c {S.C0_X} ic={vb - vc}
+LS b x {S.LS_X} ic={il}
+RS x y {S.RS_X}
+CS y c {S.CS_X} ic={vcs}
+RB b 0 1e6
+Q1 c b e qn
+IE e vee {c['i']}
+VEE vee 0 -5
+CE e 0 {ce} ic={ve}
+.ic v(c)={vc} v(b)={vb} v(e)={ve} v(y)={vy} v(x)={vx}
+.options temp=27 tnom=27 reltol=1e-7 abstol=1e-15 vntol=1e-10
+.tran {t/ppc} {ciclos*t} 0 {t/ppc} uic
+.control
+run
+linearize
+wrdata @D@ v(b)
+.endc
+.end
+"""
+    m = U.corre(txt); return m[:,0], m[:,1]
+
 def ng_uic(c, ce, xi, t, ciclos=20000, ppc=100):
+    if c.get("tipo") == "pierce":
+        return ng_uic_pierce(c, ce, xi, t, ciclos, ppc)
     vc, vb, il, vcb, ve = xi
     txt = f"""colpitts uic
 .model qn npn(IS=1e-15 BF=1e5 VAF=1e9)
@@ -96,6 +162,7 @@ def ppc(c, um, ppcs=(100, 200, 400)):
 
 if __name__ == "__main__":
     modo, idx = sys.argv[1], int(sys.argv[2]); c, um = FAM[idx]
+    NPER = {5: 12000, 6: 12000, 7: 12000, 8: 12000}.get(idx, NPER)
     if modo == "ppc":
         ppc(c, um)
     else:
