@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-10-31 (8) - Circuitos: primer examen real de CCE
+
+- Examen Final de CCE del 12-01-2024 (aportado por el usuario; el PDF no está en el repo, se cita por SHA-256): los tres problemas transcritos en `test_circuits_examen_cce_20240112.py` (22). **Sin solución oficial**: la referencia es una resolución a mano en fracciones, contrastada con el MNA exacto (P1), la enumeración a tramos con el zener como dos diodos (P2) y las calculadoras de polarización, potenciómetro y margen dinámico (P3). Todo coincide. El criterio (b) de CI-1/CI-2 sigue sin cumplirse (gate CI0–CI5 §3.1).
+
 ## 2026-10-31 (7) - Circuitos CI-5: oráculo real de CCE en el repositorio
 
 - `Circuito 2.cir` y su `.out` de PSpice Lite (práctica 1.2 de CCE, aportados por el usuario) en `tests/fixtures/cce_pspice/` con procedencia y SHA-256; la prueba ya no depende del OneDrive y lee los valores esperados de la `.out`. Contrastada además la tabla de Tellegen del informe del usuario (12 elementos, ΣP = 0) y ngspice frente a PSpice. 3 mutaciones del netlist detectadas.

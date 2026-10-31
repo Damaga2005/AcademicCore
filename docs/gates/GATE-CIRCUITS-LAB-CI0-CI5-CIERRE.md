@@ -65,6 +65,21 @@ Por eso CI-1 y CI-2 quedan **cerradas salvo (b)**. Se añade una nota de
 corrección al gate de CI-2. Lo que haría falta: incorporar enunciados y
 soluciones oficiales (con permiso de uso) como casos con su procedencia.
 
+### 3.1 Material real aportado el 2026-10-31
+
+| Material | Qué cubre | Referencia | Prueba |
+|---|---|---|---|
+| CCE, práctica 1.2 (`Circuito 2.cir/.out`, PSpice) | DC lineal con fuentes dependientes `H` y `G`, Tellegen | **salida de PSpice** + tabla del informe del usuario | `test_circuits_spice.py` (§5.3) |
+| CCE, **Examen Final 12-01-2024** (PDF, SHA-256 `a625a5dc…25a3`, no está en el repo) | P1 amplificador con modelo `A·Vd` y AO ideal; P2 característica `Vs(Vg)` con zener en tres estados; P3 polarización por divisor, `x` del potenciómetro de emisor y margen dinámico | **sin solución oficial**: resolución a mano en fracciones (escrita en la prueba) contra MNA exacto, enumeración a tramos y las calculadoras de BJT | `test_circuits_examen_cce_20240112.py` (22) |
+
+El examen es el primer **enunciado de examen real** con procedencia en el
+repositorio. No cumple (b): sin solución oficial, la referencia es una
+resolución propia (independiente del motor, pero no del criterio de quien la
+hace: las convenciones de P1 y P3 están declaradas en la prueba), y cubre tres
+problemas de CCE, no todos los temas de CI-1/CI-2. Sigue haciendo falta la
+solución oficial de este examen y más exámenes (y los de Análisis de
+Circuitos).
+
 CI-1 (a): `tests/test_circuits_ci1.py` y las de auditoría pasan (§6). Cambio
 en esta rama: `resolver_dc`, ante una matriz singular o incompatible, añade al
 error la causa en lenguaje de circuito que da el DRC (§4.2), sin cambiar la
