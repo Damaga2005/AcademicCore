@@ -11,7 +11,7 @@ pruebas del repositorio): `tests/circuits_familia_limpio.py`, `tests/circuits_or
 | Nº 0, 2, 4 | **Sin medida** (CI9-53 §4: ngspice aborta o el modo es real y rápido) |
 | Causa del desacuerdo con ngspice | **Explicada en el nº 1 y el nº 5; no en el nº 7; no probada en el nº 6 y el nº 8** (§1) |
 | Cota de la truncación y de la órbita | **No hay cota.** Evidencia de un caso (§2) |
-| Cotas rigurosas GP con K ≥ 4 | **K = 4 validada; K = 6 encierro válido, validación independiente pendiente; K = 12 no ejecutado** (§3) |
+| Cotas rigurosas GP con K ≥ 4 | **K = 4 validada; K = 6 encierro válido, validación independiente NO obtenida (el proceso murió con un reinicio del contenedor); K = 12 no ejecutado** (§3) |
 | Hartley con GP / Pierce con GP | **Sin cambios respecto a CI9-55 §3** (§4) |
 | Efectos GP restantes (TR, Early, alta inyección, XTF, PTF, XCJC < 1, sustrato) | **No hecho** (§5) |
 | CI de GitHub | **No ejecutado.** El CI de `main` falla en 2 s sin logs (ver el informe de la sesión) |
@@ -103,8 +103,10 @@ de Floquet (el criterio es el de CI9-54 §3). El signo exacto del modo de fase e
 se ejecutó**: por escalado (grado 150, exacto en fracciones) se estima en muchas horas (estimación, no medida).
 Sigue sin cubrir la truncación, la órbita, el redondeo al guardar ni la relación con los exponentes sin truncar.
 
-> Nota K = 6: la validación independiente (ceros de `mpmath` a 150 cifras en los discos, raíces del motor en
-> los discos, radios) estaba en curso al redactar esto; las filas se completan solo si termina (§7).
+> Nota K = 6: el encierro salió válido (grado 78, 9 912 s), pero la validación independiente (ceros de `mpmath`
+> a 150 cifras en los discos, raíces del motor en los discos, radios) **no se obtuvo**: el contenedor se reinició
+> (uptime de 2 min al comprobarlo) y mató el proceso sin escribir `cotas_6.json`. Sin ella, K = 6 solo vale como
+> «el encierro se calculó y su verificación interna dio válido», no como cotas validadas.
 
 ## 4. Hartley y Pierce con GP
 
