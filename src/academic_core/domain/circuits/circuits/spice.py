@@ -29,6 +29,9 @@ from academic_core.domain.circuits.circuit import (
 from academic_core.domain.circuits.circuits.contrato import (
     EntradaInvalida, magnitud,
 )
+from academic_core.domain.circuits.circuits.spice_expr import (
+    asignaciones, evalua, resuelve_parametros,
+)
 from academic_core.domain.circuits.units import (
     Quantity, parse_quantity, parse_unit,
 )
@@ -54,12 +57,24 @@ class InformeSpice:
     analisis: list = field(default_factory=list)   # directivas vistas
     avisos: list = field(default_factory=list)
     renombrados: dict = field(default_factory=dict)  # SPICE -> canónico
+    parametros: dict = field(default_factory=dict)   # .param evaluados (minúsculas)
 
     def linea(self) -> str:
         partes = [f"{len(self.ignoradas)} líneas ignoradas",
                   f"{len(self.modelos)} modelos",
                   f"{len(self.analisis)} análisis"]
         return "; ".join(partes)
+
+    def detalle(self, maximo: int = 40) -> str:
+        """Lo ignorado **y por qué**, y los avisos (B.6), en líneas legibles."""
+        filas = [f"✘ {l.strip()[:80]} — {m}" for l, m in self.ignoradas]
+        filas += [f"! {a}" for a in self.avisos]
+        if not filas:
+            return "Todo el netlist se ha traído sin avisos."
+        sobran = len(filas) - maximo
+        if sobran > 0:
+            filas = filas[:maximo] + [f"… y {sobran} más"]
+        return "\n".join(filas)
 
 
 def _renombra(letra: str, c: Circuit, inf: InformeSpice, original: str
@@ -147,8 +162,23 @@ class _Subckt:
     lineas: list
 
 
+#: §7.14/§19.2: tamaño máximo del texto importado y profundidad de subcircuitos
+MAX_BYTES = 20 * 1024 * 1024
+MAX_PROFUNDIDAD_SUBCKT = 16
+
+
 def parse_spice(texto: str, nombre: str = "spice") -> tuple[Circuit, InformeSpice]:
-    """SPICE → (Circuit, informe). La primera línea es el título."""
+    """SPICE → (Circuit, informe). La primera línea es el título.
+
+    Dos pasadas: la primera lee `.MODEL`, `.PARAM` y las definiciones
+    `.SUBCKT … .ENDS` estén donde estén (SPICE no exige orden); la segunda
+    construye el circuito. Nada se descarta en silencio: lo que no se trae
+    va a `informe.ignoradas` con su motivo y lo que se trae sin simular, a
+    `informe.avisos`.
+    """
+    if len(texto.encode("utf-8", errors="replace")) > MAX_BYTES:
+        raise EntradaInvalida(
+            f"netlist de más de {MAX_BYTES // (1024 * 1024)} MB: rechazado (§19.2)")
     inf = InformeSpice()
     lineas = [l for l in texto.replace("\r\n", "\n").splitlines()]
     # continuaciones con +
@@ -169,56 +199,110 @@ def parse_spice(texto: str, nombre: str = "spice") -> tuple[Circuit, InformeSpic
                 inf.avisos.append(f"la primera línea es el título en SPICE: «{s}» no se "
                                   "ha leído como elemento (pon un título delante)")
             continue
-        cuerpo.append(l)
-    # .MODEL puede ir en cualquier parte: se leen todos antes que los elementos
-    for l in cuerpo:
-        if l.strip().upper().startswith(".MODEL"):
-            _lee_model(l.strip(), inf)
+        # comentario en línea (`;` y `$ ` de ngspice): fuera
+        s = s.split(";", 1)[0].rstrip()
+        cuerpo.append(s)
+    # ---- primera pasada: .MODEL, .PARAM, .SUBCKT y bloques .CONTROL --------
     subs: dict[str, _Subckt] = {}
-    c = Circuit(nombre if not titulo else titulo)
+    principal: list[str] = []
+    pares_param: list[tuple[str, str]] = []
     en_sub: str | None = None
-    i = 0
-    while i < len(cuerpo):
-        s = cuerpo[i].strip()
-        i += 1
+    en_control = False
+    for s in cuerpo:
         if not s or s.startswith("*"):
             continue
         up = s.upper()
-        if up == ".END":
+        palabra = up.split()[0]
+        if en_control:
+            if palabra == ".ENDC":
+                en_control = False
+            continue
+        if palabra == ".CONTROL":
+            en_control = True
+            inf.ignoradas.append((s, "bloque .control … .endc fuera de B.6 (ejecutaría "
+                                     "órdenes del simulador): se descarta entero"))
+            continue
+        if palabra == ".END":
             break
-        if up.startswith(".MODEL"):
-            continue                       # ya leído arriba
-        if up.startswith(".SUBCKT"):
+        if palabra == ".MODEL":
+            _lee_model(s, inf)
+            continue
+        if palabra == ".SUBCKT":
             resto = s.split()
+            if en_sub is not None:
+                inf.ignoradas.append((s, f".SUBCKT anidado dentro de {en_sub}: "
+                                         "definición local fuera de B.6"))
+                continue
             if len(resto) >= 3:
+                pines = [t for t in resto[2:] if "=" not in t
+                         and t.upper() != "PARAMS:"]
+                if len(pines) != len(resto) - 2:
+                    inf.avisos.append(f"{resto[1]}: parámetros de subcircuito "
+                                      "(PARAMS:) fuera de B.6, ignorados")
                 en_sub = resto[1].upper()
-                subs[en_sub] = _Subckt(resto[1], resto[2:], [])
+                if en_sub in subs:
+                    inf.avisos.append(f"{resto[1]}: subcircuito redefinido; vale el último")
+                subs[en_sub] = _Subckt(resto[1], pines, [])
             else:
                 inf.ignoradas.append((s, ".SUBCKT sin pines"))
             continue
-        if up.startswith(".ENDS"):
+        if palabra == ".ENDS":
             en_sub = None
+            continue
+        if palabra == ".PARAM":
+            if en_sub is not None:
+                inf.ignoradas.append((s, f".param local de {en_sub}: fuera de B.6 "
+                                         "(solo .param globales)"))
+                continue
+            pares = asignaciones(s)
+            if not pares:
+                inf.ignoradas.append((s, ".param sin «nombre=valor»"))
+            pares_param.extend(pares)
+            inf.analisis.append(s)
             continue
         if en_sub is not None:
             subs[en_sub].lineas.append(s)
-            continue
-        if up.startswith(".INCLUDE") or up.startswith(".LIB"):
+        else:
+            principal.append(s)
+    if en_sub is not None:
+        inf.avisos.append(f"{en_sub}: .SUBCKT sin .ENDS; se cierra al final")
+    entorno, errores = resuelve_parametros(pares_param)
+    for nombre_p, motivo in errores:
+        if motivo.startswith("redefinido"):
+            inf.avisos.append(f".param {nombre_p}: {motivo}")
+        else:
+            inf.ignoradas.append((f".param {nombre_p}", motivo))
+    inf.parametros = dict(entorno)
+    # ---- segunda pasada: el circuito ---------------------------------------
+    c = Circuit(nombre if not titulo else titulo)
+    acoples: list[str] = []
+    for s in principal:
+        up = s.upper()
+        palabra = up.split()[0]
+        if palabra.startswith(".INCLUDE") or palabra.startswith(".LIB"):
             inf.ignoradas.append((s, "lee ficheros: rechazado por seguridad"))
             continue
-        if up.startswith(".CONTROL"):
-            inf.ignoradas.append((s, "fuera del subconjunto B.6"))
-            continue
-        if up.split()[0].upper().rstrip("0123456789") in ("",) or \
-                up.split()[0].startswith("."):
-            palabra = up.split()[0]
+        if palabra.startswith("."):
             if palabra in ANALISIS or palabra.startswith(".AC") or \
                     palabra.startswith(".DC") or palabra.startswith(".TRAN"):
                 inf.analisis.append(s)
-            elif palabra.startswith("."):
+                _avisa_trampas(s, inf)
+            elif palabra in (".IC", ".NODESET"):
+                inf.ignoradas.append((s, "fuera de B.6: .ic fuerza las tensiones iniciales y "
+                                         ".nodeset solo sugiere el arranque de Newton; el "
+                                         "laboratorio fija las condiciones iniciales en C/L"))
+            else:
                 inf.ignoradas.append((s, "directiva fuera de B.6"))
             continue
+        if palabra[:1] == "K":
+            acoples.append(s)
+            continue
         try:
-            _linea(cuerpo[i - 1], c, inf, subs)
+            linea = _sustituye(s, entorno)
+            if linea[:1].upper() == "X":
+                _expande_x(linea.split(), "", c, inf, subs, entorno, ())
+            else:
+                _linea(linea, c, inf, subs)
         except (CircuitError, EntradaInvalida, ValueError) as exc:
             inf.ignoradas.append((s, str(exc)))
     # los control_ref se escriben con refs SPICE: reescribir a canónicas
@@ -227,7 +311,173 @@ def parse_spice(texto: str, nombre: str = "spice") -> tuple[Circuit, InformeSpic
             ctrl = (comp.parameters or {}).get("control_ref", "")
             if ctrl.upper() in inf.renombrados:
                 comp.parameters["control_ref"] = inf.renombrados[ctrl.upper()]
-    return c, inf
+    if acoples:
+        c = _acopla(c, acoples, entorno, inf)
+    return _tierra_canonica(c, inf), inf
+
+
+def _acopla(c: Circuit, lineas: list, entorno: dict, inf: InformeSpice) -> Circuit:
+    """`Kname L1 L2 k` → equivalente exacto con el transformador ideal `T`.
+
+    Bobinas acopladas (puntos en el primer nudo de cada L, como SPICE):
+    `v1 = L1·i1' + M·i2'`, `v2 = M·i1' + L2·i2'`, `M = k·√(L1·L2)`. Se
+    sustituyen por la fuga `(1 − k²)·L1` en serie, la magnetizante `k²·L1`
+    en paralelo con el primario de un `T` ideal y el secundario del `T` en
+    el sitio de `L2`, con `n = √(L2/L1)/k` (convenio del motor:
+    `V34 = n·V12`). Sustituyendo se recuperan exactamente las dos
+    ecuaciones de arriba (ver la prueba). La raíz se calcula con 50 cifras:
+    el equivalente es exacto en la forma, no en la última cifra.
+    """
+    import dataclasses
+    from decimal import localcontext
+    por_ref = {x.ref.upper(): x for x in c.components}
+    usados: set[str] = set()
+    sustituye: dict[str, list] = {}       # L1 ref -> nuevas piezas; L2 ref -> []
+    for s in lineas:
+        try:
+            linea = _sustituye(s, entorno)
+            toks = linea.split()
+            if len(toks) != 4:
+                raise EntradaInvalida("K pide «Kname L1 L2 k» (una pareja por línea)")
+            kref, l1r, l2r = toks[0].upper(), toks[1].upper(), toks[2].upper()
+            k = evalua(toks[3], entorno)
+            if not (Decimal(-1) <= k <= Decimal(1)):
+                raise EntradaInvalida(f"{kref}: |k| = {k} > 1 no es físico")
+            for lr in (l1r, l2r):
+                if lr not in por_ref or por_ref[lr].type.upper() != "L":
+                    raise EntradaInvalida(f"{kref}: {lr} no es una bobina del circuito "
+                                          "(K dentro de subcircuitos no se admite)")
+                if lr in usados:
+                    raise EntradaInvalida(f"{kref}: {lr} ya está acoplada con otra K "
+                                          "(acoplos múltiples fuera del alcance)")
+            if l1r == l2r:
+                raise EntradaInvalida(f"{kref}: acopla {l1r} consigo misma")
+            if k == 0:
+                inf.avisos.append(f"{kref}: k = 0, las bobinas quedan sin acoplar")
+                continue
+            L1, L2 = por_ref[l1r], por_ref[l2r]
+            v1 = L1.value.to_base()
+            v2 = L2.value.to_base()
+            if v1 <= 0 or v2 <= 0:
+                raise EntradaInvalida(f"{kref}: L1 y L2 tienen que ser > 0")
+            with localcontext() as ctx:
+                ctx.prec = 50
+                n = (v2 / v1).sqrt() / k
+                lfuga = (1 - k * k) * v1
+                lmag = k * k * v1
+            libres = {x.ref.upper() for x in c.components} | \
+                {p.ref.upper() for ps in sustituye.values() for p in ps}
+            def libre(letra, base=9300):
+                while f"{letra}{base}" in libres:
+                    base += 1
+                libres.add(f"{letra}{base}")
+                return f"{letra}{base}"
+            a, b = L1.pins["1"], L1.pins["2"]
+            interno = f"{kref}_p"
+            grupo = {"k": str(k), "kref": kref,
+                     "L1": [L1.ref, a, b, _spice_val(L1.value),
+                            L1.parameters.get("spice_extra", "")],
+                     "L2": [L2.ref, L2.pins["1"], L2.pins["2"], _spice_val(L2.value),
+                            L2.parameters.get("spice_extra", "")]}
+            uh = parse_unit("H")
+            piezas = []
+            if lfuga != 0:
+                piezas.append(Component(libre("L"), "L", Quantity(lfuga, uh),
+                                        {"1": a, "2": interno},
+                                        metadata={"spice_k": kref, "papel": "fuga"}))
+                nodo = interno
+            else:
+                nodo = a                    # k = ±1: sin fuga
+            piezas.append(Component(libre("L"), "L", Quantity(lmag, uh),
+                                    {"1": nodo, "2": b},
+                                    metadata={"spice_k": kref, "papel": "magnetizante"}))
+            piezas.append(Component(libre("T"), "T", Quantity(n, parse_unit("1")),
+                                    {"1": nodo, "2": b, "3": L2.pins["1"],
+                                     "4": L2.pins["2"]},
+                                    metadata={"spice_k": kref, "papel": "ideal",
+                                              "spice_k_grupo": grupo}))
+            sustituye[l1r] = piezas
+            sustituye[l2r] = []
+            usados.update({l1r, l2r})
+            inf.avisos.append(
+                f"{kref}: {L1.ref}–{L2.ref} con k = {k} → equivalente exacto "
+                f"(fuga {_spice_val(Quantity(lfuga, uh))}H, magnetizante "
+                f"{_spice_val(Quantity(lmag, uh))}H, T ideal n = √(L2/L1)/k); "
+                "al exportar se escriben de nuevo L1, L2 y K")
+        except (CircuitError, EntradaInvalida, ValueError) as exc:
+            inf.ignoradas.append((s, str(exc)))
+    if not sustituye:
+        return c
+    nuevo = Circuit(c.name)
+    for comp in c.components:
+        r = comp.ref.upper()
+        if r in sustituye:
+            for p in sustituye[r]:
+                nuevo.add(p)
+        else:
+            nuevo.add(dataclasses.replace(comp))
+    return nuevo
+
+
+def _avisa_trampas(s: str, inf: InformeSpice) -> None:
+    """§7.6.4: las trampas de análisis de SPICE, dichas al importar."""
+    toks = s.split()
+    palabra = toks[0].upper()
+    if palabra == ".TRAN":
+        nums = [t for t in toks[1:] if t.upper() != "UIC"]
+        if len(nums) < 4:
+            inf.avisos.append(f"{s}: sin paso máximo (TMAX) el simulador puede submuestrear; "
+                              "pon TMAX ≈ Tstop/50")
+        if any(t.upper() == "UIC" for t in toks[1:]):
+            inf.avisos.append(f"{s}: UIC salta el punto de trabajo y arranca de las IC= "
+                              "de C y L (las que falten valen 0)")
+    elif palabra == ".AC" and len(toks) >= 2:
+        escala = toks[1].upper()
+        if escala in ("DEC", "OCT"):
+            por = "década" if escala == "DEC" else "octava"
+            inf.avisos.append(f"{s}: «{toks[2] if len(toks) > 2 else '?'}» son puntos por "
+                              f"{por}, no puntos totales")
+
+
+def _sustituye(linea: str, entorno: dict) -> str:
+    """`{expr}` y `'expr'` → su valor numérico (B.6 `.param`)."""
+    import re
+
+    def valor(m):
+        v = evalua(m.group(0), entorno)
+        txt = format(v.normalize(), "f") if v == v.to_integral_value() or \
+            abs(v.adjusted()) < 30 else format(v, "e")
+        return txt
+
+    return re.sub(r"\{[^}]*\}|'[^']*'", valor, linea)
+
+
+def _tierra_canonica(c: Circuit, inf: InformeSpice) -> Circuit:
+    """`GND` (cualquier caja) → `0`, con aviso (§7.6.4).
+
+    ngspice y LTspice tratan `gnd` como el nudo 0; PSpice estricto no. El
+    modelo canónico también lo trata como tierra, así que se unifica en `0`
+    y se dice, para que el netlist exportado sea el mismo en los tres.
+    """
+    import dataclasses
+    hay = sorted({n for n in c.nets if n.upper() == "GND"})
+    if not hay:
+        return c
+
+    def m(n):
+        return "0" if isinstance(n, str) and n.upper() == "GND" else n
+
+    nuevo = Circuit(c.name)
+    for comp in c.components:
+        params = dict(comp.parameters or {})
+        for k in ("cp", "cn"):
+            if k in params:
+                params[k] = m(params[k])
+        nuevo.add(dataclasses.replace(
+            comp, pins={p: m(n) for p, n in comp.pins.items()}, parameters=params))
+    inf.avisos.append(f"nudo {hay[0]} tratado como tierra 0 (como ngspice y LTspice; "
+                      "en PSpice estricto solo 0 es tierra)")
+    return nuevo
 
 
 def _lee_model(s: str, inf: InformeSpice) -> None:
@@ -262,15 +512,17 @@ def _linea(s: str, c: Circuit, inf: InformeSpice, subs: dict) -> None:
         toks = [ref] + toks[1:]
     if letra not in "RCLVIEGFHQMJDOTK":
         raise EntradaInvalida(f"elemento {toks[0]!r} fuera de B.6")
-    if letra == "R" and len(toks) >= 4:
-        c.add(Component(ref, "R", _valor_spice(toks[3], "ohm"),
-                        {"1": toks[1], "2": toks[2]}))
-    elif letra == "C" and len(toks) >= 4:
-        c.add(Component(ref, "C", _valor_spice(toks[3], "F"),
-                        {"1": toks[1], "2": toks[2]}))
-    elif letra == "L" and len(toks) >= 4:
-        c.add(Component(ref, "L", _valor_spice(toks[3], "H"),
-                        {"1": toks[1], "2": toks[2]}))
+    if letra in ("R", "C", "L") and len(toks) >= 4:
+        unidad = {"R": "ohm", "C": "F", "L": "H"}[letra]
+        _aviso_m(toks[3], ref, letra, inf)
+        comp = Component(ref, letra, _valor_spice(toks[3], unidad),
+                         {"1": toks[1], "2": toks[2]})
+        if len(toks) > 4:
+            # TC=…, IC=…, m=… : se conservan (y se exportan) pero no se simulan
+            comp.parameters["spice_extra"] = " ".join(toks[4:])
+            inf.avisos.append(f"{ref}: «{' '.join(toks[4:])}» guardado en el "
+                              "netlist, no simulado")
+        c.add(comp)
     elif letra in ("V", "I") and len(toks) >= 4:
         _fuente(toks, c, inf)
     elif letra in ("E", "G") and len(toks) >= 6:
@@ -309,7 +561,7 @@ def _linea(s: str, c: Circuit, inf: InformeSpice, subs: dict) -> None:
         _semi(toks, c, inf)
     elif letra == "K":
         raise EntradaInvalida(
-            f"{ref}: acoplo mutuo K sin soporte (L sin acoplo sí)")
+            f"{ref}: acoplo K dentro de un subcircuito no se admite")
     elif letra == "T":
         raise EntradaInvalida(
             f"{ref}: línea de transmisión como elemento SPICE fuera de B.6 "
@@ -318,6 +570,19 @@ def _linea(s: str, c: Circuit, inf: InformeSpice, subs: dict) -> None:
         raise EntradaInvalida(f"{ref}: el macromodelo de op-amp no es ideal")
     else:
         raise EntradaInvalida(f"línea incompleta: {s!r}")
+
+
+def _aviso_m(tok: str, ref: str, letra: str, inf: InformeSpice) -> None:
+    """§7.5/§7.6.4: `M` es mili en SPICE; se avisa donde es sospechosa."""
+    import re
+    m = re.fullmatch(r"[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?([Mm])(?![EeIi])\w*"
+                     r"|\d+([Mm])\d+", tok)
+    if not m:
+        return
+    letra_m = m.group(1) or m.group(2)
+    if letra_m == "M" or letra == "R":
+        inf.avisos.append(f"{ref}: «{tok}» se lee como MILI (en SPICE M = 10⁻³); "
+                          "si querías mega escribe MEG")
 
 
 def _fuente(toks: list, c: Circuit, inf: InformeSpice) -> None:
@@ -370,7 +635,10 @@ def _fuente(toks: list, c: Circuit, inf: InformeSpice) -> None:
         inf.avisos.append(f"{ref}: signo I negado (convenio SPICE→canónico)")
     comp = Component(ref, letra, valor, {"+": toks[1], "-": toks[2]})
     if ac is not None:
-        comp.parameters["ac"] = f"{ac[0].value} {ac[1]}"
+        # claves del motor de pequeña señal (`ac/small_signal.py`): magnitud y
+        # fase por separado (antes «ac» = "1 0", que ese motor no sabe leer)
+        comp.parameters["ac_mag"] = ac[0]
+        comp.parameters["ac_phase"] = ac[1]
     if tran is not None:
         comp.parameters["tran"] = f"{tran[0]}{tran[1][len(tran[0]):]}"
         inf.avisos.append(f"{ref}: forma {tran[0]} guardada, no simulada")
@@ -429,13 +697,34 @@ def _semi(toks: list, c: Circuit, inf: InformeSpice) -> None:
 
 def _instancia_x(toks: list, c: Circuit, inf: InformeSpice,
                  subs: dict) -> None:
-    # Xnombre n1 n2 ... SUB: expansión plana con prefijo (sin parámetros)
+    """Compatibilidad: una `X` de primer nivel sin parámetros."""
+    _expande_x(toks, "", c, inf, subs, {}, ())
+
+
+def _expande_x(toks: list, camino: str, c: Circuit, inf: InformeSpice,
+               subs: dict, entorno: dict, pila: tuple) -> None:
+    """`Xnombre n1 … SUB`: expansión plana, recursiva y con prefijo.
+
+    Cada instancia tiene sus nudos internos (`X1_n`, `X1_X2_n` si está
+    anidada) y sus refs canónicas nuevas. Un ciclo (`A` usa `B` que usa
+    `A`) o más de `MAX_PROFUNDIDAD_SUBCKT` niveles se rechazan con motivo.
+    """
     if len(toks) < 3:
         raise EntradaInvalida(f"instancia incompleta: {' '.join(toks)!r}")
+    if any(t.upper() == "PARAMS:" or "=" in t for t in toks[1:]):
+        raise EntradaInvalida(
+            f"{toks[0]}: parámetros de instancia (PARAMS:) fuera de B.6")
     nombre = toks[-1].upper()
     if nombre not in subs:
         raise EntradaInvalida(
             f"{toks[0]}: subcircuito {nombre} no declarado")
+    if nombre in pila:
+        raise EntradaInvalida(
+            f"{toks[0]}: subcircuito {nombre} recursivo "
+            f"({' → '.join(pila + (nombre,))})")
+    if len(pila) >= MAX_PROFUNDIDAD_SUBCKT:
+        raise EntradaInvalida(
+            f"{toks[0]}: más de {MAX_PROFUNDIDAD_SUBCKT} niveles de subcircuito")
     sub = subs[nombre]
     if len(toks) - 2 != len(sub.pines):
         raise EntradaInvalida(
@@ -458,14 +747,27 @@ def _instancia_x(toks: list, c: Circuit, inf: InformeSpice,
 
     # cada instancia tiene sus nudos internos: X1_n, X2_n (antes las dos
     # instancias compartían `n` y el circuito importado era otro)
-    prefijo = f"{toks[0].upper()}_"
+    prefijo = f"{camino}{toks[0].upper()}_"
     internos = {t for l in sub.lineas for t in l.split()[1:]}
     for t in internos:
+        if t.upper() == "GND":
+            mapa.setdefault(t, t)          # tierra global, no interna
         mapa.setdefault(t, f"{prefijo}{t}")
+    n_ok = 0
     for linea in sub.lineas:
-        _linea_sub(linea, nueva, mapa, c, inf)
-    inf.avisos.append(f"{toks[0]}: {nombre} expandido "
-                      f"({len(sub.lineas)} líneas, sin parámetros)")
+        try:
+            linea = _sustituye(linea, entorno)
+            lt = linea.split()
+            if lt and lt[0][:1].upper() == "X":
+                hijos = [lt[0]] + [mapa.get(t, t) for t in lt[1:-1]] + [lt[-1]]
+                _expande_x(hijos, prefijo, c, inf, subs, entorno, pila + (nombre,))
+            else:
+                _linea_sub(linea, nueva, mapa, c, inf)
+            n_ok += 1
+        except (CircuitError, EntradaInvalida, ValueError) as exc:
+            inf.ignoradas.append((f"{prefijo}{linea}", str(exc)))
+    inf.avisos.append(f"{camino}{toks[0]}: {nombre} expandido "
+                      f"({n_ok} de {len(sub.lineas)} líneas)")
 
 
 def _linea_sub(s: str, nueva, mapa: dict, c: Circuit,
@@ -521,22 +823,49 @@ _SUF_DE_PREFIJO = {"T": "t", "G": "g", "M": "meg", "k": "k", "m": "m", "u": "u",
 
 def genera_spice(circuito: Circuit) -> str:
     """Circuit → SPICE canónico (determinista, ordenado por ref)."""
+    return genera_spice_informe(circuito)[0]
+
+
+def genera_spice_informe(circuito: Circuit) -> tuple[str, list]:
+    """Circuit → (SPICE canónico, avisos de lo que el netlist no reproduce).
+
+    La tierra (`0` o `GND`) sale siempre como `0`. Lo que SPICE no tiene
+    como elemento (op-amp ideal `O`, transformador ideal `T` suelto) se
+    escribe como comentario **y** se avisa: ese netlist ya no es el mismo
+    circuito. Las bobinas acopladas que vinieron de una `K` se reescriben
+    como `L1`, `L2` y `K` (no como su equivalente).
+    """
+    avisos: list[str] = []
+
+    def g(n):
+        return "0" if isinstance(n, str) and n.upper() == "GND" else n
+
     lineas = [f"* {circuito.name} [engcircuit/6.0]"]
     for comp in sorted(circuito.components, key=lambda c: c.ref.upper()):
         t = comp.type.upper()
-        p = comp.pins
-        if t == "R":
+        p = {k: g(v) for k, v in comp.pins.items()}
+        md = comp.metadata or {}
+        if md.get("spice_k"):
+            grupo = md.get("spice_k_grupo")
+            if grupo:
+                for clave in ("L1", "L2"):
+                    ref, na, nb, val, extra = grupo[clave]
+                    lineas.append(f"{ref.upper()} {g(na)} {g(nb)} {val}"
+                                  + (f" {extra}" if extra else ""))
+                lineas.append(f"{grupo['kref']} {grupo['L1'][0].upper()} "
+                              f"{grupo['L2'][0].upper()} {grupo['k']}")
+            continue
+        if t in ("R", "C", "L"):
+            extra = comp.parameters.get("spice_extra", "")
             lineas.append(f"{comp.ref.upper()} {p['1']} {p['2']} "
-                          f"{_spice_val(comp.value)}")
-        elif t == "C":
-            lineas.append(f"{comp.ref.upper()} {p['1']} {p['2']} "
-                          f"{_spice_val(comp.value)}")
-        elif t == "L":
-            lineas.append(f"{comp.ref.upper()} {p['1']} {p['2']} "
-                          f"{_spice_val(comp.value)}")
+                          f"{_spice_val(comp.value)}" + (f" {extra}" if extra else ""))
         elif t in ("V", "I"):
             extra = ""
-            if comp.parameters.get("ac"):
+            if comp.parameters.get("ac_mag") is not None:
+                mag = comp.parameters["ac_mag"]
+                mag = _spice_val(mag) if isinstance(mag, Quantity) else str(mag)
+                extra += f" AC {mag} {comp.parameters.get('ac_phase', 0)}"
+            elif comp.parameters.get("ac"):
                 extra += f" AC {comp.parameters['ac']}"
             if comp.parameters.get("tran"):
                 extra += f" {comp.parameters['tran']}"
@@ -558,8 +887,8 @@ def genera_spice(circuito: Circuit) -> str:
                 )
                 valor = _spice_val(_Q(-comp.value.value, comp.value.unit))
             lineas.append(f"{comp.ref.upper()} {p['+']} {p['-']} "
-                          f"{comp.parameters.get('cp', '?')} "
-                          f"{comp.parameters.get('cn', '?')} "
+                          f"{g(comp.parameters.get('cp', '?'))} "
+                          f"{g(comp.parameters.get('cn', '?'))} "
                           f"{valor}")
         elif t in ("H", "F"):
             valor = _spice_val(comp.value)
@@ -587,11 +916,19 @@ def genera_spice(circuito: Circuit) -> str:
             lineas.append(f"{comp.ref.upper()} {p['D']} {p['G']} {p['S']} "
                           f"{mod}".rstrip())
         elif t == "O":
-            lineas.append(f"* {comp.ref.upper()} ideal (sin SPICE nativo)")
+            lineas.append(f"* {comp.ref.upper()} op-amp ideal (sin SPICE nativo)")
+            avisos.append(f"{comp.ref}: el op-amp ideal no tiene elemento SPICE; sale "
+                          "como comentario y el netlist ya no es el mismo circuito")
         elif t == "T":
-            lineas.append(f"* {comp.ref.upper()} ideal (ver rf/lines.py)")
-        else:  # pragma: no cover - tipos del modelo canónico, todos arriba
+            lineas.append(f"* {comp.ref.upper()} transformador ideal (sin SPICE nativo)")
+            avisos.append(f"{comp.ref}: el transformador ideal no tiene elemento SPICE; "
+                          "sale como comentario y el netlist ya no es el mismo circuito")
+        else:
             lineas.append(f"* {comp.ref.upper()} ({t}) sin SPICE nativo")
+            avisos.append(f"{comp.ref}: tipo {t} sin elemento SPICE; sale como comentario")
+        if comp.parameters.get("tran") and t in ("V", "I"):
+            avisos.append(f"{comp.ref}: forma {comp.parameters['tran'].split('(')[0]} "
+                          "exportada tal cual (no la ha simulado este laboratorio)")
     # las tarjetas .MODEL de los semiconductores (antes se perdían al exportar)
     modelos = {}
     for comp in circuito.components:
@@ -605,7 +942,8 @@ def genera_spice(circuito: Circuit) -> str:
         lineas.append(f".MODEL {nombre} {tipo}({params})")
     lineas.append(".OP")
     lineas.append(".end")
-    return "\n".join(lineas) + "\n"
+    return "\n".join(lineas) + "\n", avisos
 
 
-__all__ = ["InformeSpice", "parse_spice", "genera_spice"]
+__all__ = ["InformeSpice", "parse_spice", "genera_spice", "genera_spice_informe",
+           "MAX_BYTES", "MAX_PROFUNDIDAD_SUBCKT"]

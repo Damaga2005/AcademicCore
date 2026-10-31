@@ -2202,7 +2202,8 @@ class EngineeringPanel(QWidget):
         if nombre in self._cnames:
             self.circuits.setCurrentRow(self._cnames.index(nombre))
         information(self, "SPICE importado",
-                    f"El circuito «{nombre}» se añadió al proyecto. {informe.linea()}.")
+                    f"El circuito «{nombre}» se añadió al proyecto. {informe.linea()}.\n\n"
+                    f"{informe.detalle()}")
 
     def _contrastar_ngspice(self) -> None:
         """Resolver en DC y contrastar con ngspice (CI-5, §B.6)."""

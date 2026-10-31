@@ -919,14 +919,19 @@ class CircuitsService:
     # -- SPICE de subconjunto (§B.6, CI-5) -----------------------------------------------
     def spice_netlist(self, project: str, circuit_name: str) -> str:
         """El circuito como netlist SPICE canónico: lo que lee un simulador de fuera."""
-        from academic_core.domain.circuits.circuits.spice import genera_spice
+        from academic_core.domain.circuits.circuits.spice import genera_spice_informe
         circuito, biblioteca = self._circuito_y_biblioteca(project, circuit_name)
         if any(c.type.upper() == "X" for c in circuito.components):
             # SPICE no conoce las hojas del editor: se exporta el circuito aplanado
             # (antes el bloque salía como un comentario y su contenido se perdía)
             from academic_core.domain.circuits.circuits.bloques import aplanar
             circuito = aplanar(circuito, biblioteca)
-        return genera_spice(circuito)
+        texto, avisos = genera_spice_informe(circuito)
+        if avisos:
+            # lo que el netlist no reproduce va en el propio fichero, visible
+            cabecera, resto = texto.split("\n", 1)
+            texto = "\n".join([cabecera] + [f"* AVISO: {a}" for a in avisos] + [resto])
+        return texto
 
     def importar_spice(self, project: str, texto: str, nombre: str = "") -> tuple:
         """Trae un netlist SPICE como circuito **nuevo** del proyecto (§B.6).

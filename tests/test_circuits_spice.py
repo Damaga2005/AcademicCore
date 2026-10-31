@@ -62,9 +62,13 @@ def test_include_siempre_rechazado():
     assert any("seguridad" in m for _l, m in inf.ignoradas)
 
 
-def test_k_sin_soporte_con_motivo():
-    _c, inf = SP.parse_spice("* t\nL1 a b 1m\nL2 b 0 1m\nK1 L1 L2 0.9\n.end\n")
-    assert any("acoplo" in m for _l, m in inf.ignoradas)
+def test_k_se_trae_como_equivalente_con_motivo():
+    # CI-5 cierre: K entra (B.6) como fuga + magnetizante + T ideal; antes se
+    # rechazaba. La equivalencia se prueba en test_circuits_ci5_cierre.py.
+    c, inf = SP.parse_spice("* t\nL1 a b 1m\nL2 b 0 1m\nK1 L1 L2 0.9\n.end\n")
+    assert not inf.ignoradas
+    assert any("equivalente exacto" in a for a in inf.avisos)
+    assert any(x.type == "T" for x in c.components)
 
 
 def test_subckt_expande():
