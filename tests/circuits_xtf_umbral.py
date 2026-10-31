@@ -12,7 +12,7 @@ import circuits_familia_limpio as F
 C = dict(l=10e-6, c1=1e-9, c2=4e-9, rc=1000.0, i=1e-3, beta=100.0)
 PAR = dict(is_=1e-15, tf=0.4e-9, cje=20e-12, cjc=8e-12, rb=100.0, rbm=10.0, irb=1e-4)
 P = 2 * math.pi * math.sqrt(C["l"] * C["c1"] * C["c2"] / (C["c1"] + C["c2"]))
-NPER = 800
+NPER = 3000
 
 def orbita(par, ce, ng, ini=None, ce_ini=None):
     if ini is None:
