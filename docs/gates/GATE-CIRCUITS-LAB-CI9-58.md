@@ -67,3 +67,36 @@ Interpolando σ de ngspice, su umbral queda en 1,0016 veces el del shooting (a 1
 ajuste 0,06–0,08 frente a 0,01–0,02 en los Colpitts, sin afinar el paso**). Es consistente con σ del mismo signo y
 orden, pero **no basta para afirmar un acuerdo mejor que ~2·10⁻³** con ngspice.
 
+## 4. Umbral de ngspice en los nº 6, 7 y 8 (400 ppc, protocolo limpio, varios CE)
+
+`circuits_familia_limpio.py barrido <n>`: σ de ngspice − σ del shooting (constantes de ngspice) en CE = k·umbral,
+k = 0,98; 0,99; 1,01; 1,02; 20 000 ciclos. Diferencia en 1/s (residuo del ajuste entre paréntesis):
+
+| Nº | 0,98 | 0,99 | 1,00 (CI9-57, 400 ppc) | 1,01 | 1,02 |
+|---|---|---|---|---|---|
+| 6 | +3,26 (0,118) | +0,99 (0,082) | −0,46 (0,026) | −1,37 (0,003) | −122,7 (**0,197**) |
+| 7 | −1,89 (0,047) | −0,94 (0,029) | −1,37 (0,011) | −1,76 (0,006) | −102,3 (**0,244**) |
+| 8 | +1,85 (0,078) | −0,85 (0,055) | −1,49 (0,017) | −18,9 (0,035) | −393,4 (**0,384**) |
+
+* **k = 1,02 no vale** en ninguno (residuo 0,2–0,38, diferencias de 10²): la perturbación crece hasta la zona no lineal
+  dentro de la ventana y el ajuste lineal no aplica. El script imprime un «desplazamiento medio» que **incluye ese
+  punto y no debe usarse** (sale 1,6·10⁻³ a 3,8·10⁻³ por ese motivo).
+* Con los puntos de |k − 1| ≤ 1 % (excluido el nº 8 en 1,01, diferencia −18,9, residuo 0,035: no se explica y rompe la
+  coherencia con sus vecinos), y la pendiente de σ de CI9-56 §1 (1,9·10⁴; 1,7·10⁴; 2,7·10⁴ 1/s por unidad relativa de CE),
+  el umbral de ngspice queda desplazado respecto al del shooting en:
+
+| Nº | Desplazamiento relativo (rango de los puntos) | Dominio / umbral de ngspice − 1 |
+|---|---|---|
+| 6 | −5·10⁻⁵ a +7·10⁻⁵ (signo cambiante) | ≈ −8·10⁻⁵ como máximo |
+| 7 | **+5,5·10⁻⁵ a +1,1·10⁻⁴ (siempre el mismo signo)** | **≈ −1·10⁻⁴** |
+| 8 | −7·10⁻⁵ a +5,5·10⁻⁵ (signo cambiante) | ≈ −8·10⁻⁵ como máximo |
+
+(El dominio coincide con el shooting a ≤ 1,4·10⁻⁵, CI9-56 §1.)
+
+**Lo probado.** En los nº 6 y 8 la diferencia ngspice − shooting cambia de signo con CE y es del orden de la resolución
+del ajuste: el dominio coincide con ngspice a **≲ 10⁻⁴** y no se distingue de ruido. En el nº 7 la diferencia tiene
+el **mismo signo (−0,9 a −1,9 1/s) en los cuatro CE y a 100, 200 y 400 ppc y con ngspice 42 y 47**: es un sesgo estable
+que equivale a un umbral de ngspice ≈ 1·10⁻⁴ por encima. No se afirma «mejor que 10⁻⁴» en el nº 7.
+**Causa del nº 7: no establecida.** Descartadas: el paso (100–400 ppc), la versión de ngspice (42/47) y la VAF
+(`1e9`). Quedan sin probar: sesgo del estimador de la envolvente en el ajuste, `reltol`/método de integración,
+una diferencia real de modelo en el cristal. El sesgo (≈ 1 % de |σ|) está en el límite de lo que el método resuelve.
