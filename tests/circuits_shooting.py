@@ -289,6 +289,17 @@ def _cj(v, cj0, vj, mj, fc):
     return cj0 / (1 - fc) ** (1 + mj) * (1 - fc * (1 + mj) + mj * v / vj)
 
 
+def _arg2(cbe, xtf, itf):
+    """`arg2` de ngspice (`bjtload.c`, VTF = ∞): `C_dif = TF·gbe·(1 + arg2)`, con
+    `argtf = XTF·(cbe/(cbe + ITF))²`, `arg2 = argtf·(3 − 2·cbe/(cbe + ITF))` (sin ITF: `XTF`)."""
+    if not xtf:
+        return 0.0
+    if not itf:
+        return xtf
+    t = cbe / (cbe + itf)
+    return xtf * t * t * (3 - 2 * t)
+
+
 def _rb_ib(ib, rb, rbm, irb):
     """`R(ib)` de ngspice: `RBM + 3(RB − RBM)(tan z − z)/(z tan² z)` con sus constantes
     redondeadas (14,59025 y 2,4317) y `ib/IRB ≥ 1e-9`."""
@@ -314,7 +325,7 @@ def colpitts_gp(*, l, c1, c2, rc, ce, i, beta, par: dict, cb=100e-9, rb_ext=1000
     vt = vt_de(temperatura, ngspice)
     ie = i * (1 + 1 / beta)
     p = dict(is_=1e-15, tf=None, cje=None, vje=0.75, mje=0.33, cjc=None, vjc=0.75, mjc=0.33,
-             fc=0.5, rb=None, rbm=None, irb=None)
+             fc=0.5, rb=None, rbm=None, irb=None, xtf=None, itf=None)
     p.update(par)
     is_, tf = p["is_"], p["tf"] or 0.0
     rb = p["rb"]
@@ -328,7 +339,7 @@ def colpitts_gp(*, l, c1, c2, rc, ce, i, beta, par: dict, cb=100e-9, rb_ext=1000
         ibd = is_ / beta * (ebe - 1) + is_ * (ebc - 1)
         ib_est = is_ / beta * (ebe - 1)
         gm = is_ / vt * ebe
-        cbe = tf * gm + _cj(vbe, p["cje"], p["vje"], p["mje"], p["fc"])
+        cbe = tf * gm * (1 + _arg2(is_ * (ebe - 1), p["xtf"], p["itf"])) + _cj(vbe, p["cje"], p["vje"], p["mje"], p["fc"])
         cbc = _cj(vbc, p["cjc"], p["vjc"], p["mjc"], p["fc"])
         r = _rb_ib(ib_est, rb, rbm, p["irb"]) if rb is not None else 0.0 * vbe
         return vbe, vbc, icc, ibd, cbe, cbc, r
@@ -383,7 +394,7 @@ def hartley_gp(*, ce, i, beta, par: dict, l1=10e-6, l2=5e-6, m=2e-6, c1=1e-9, r1
     desde VCC, `i_2` va de la base a masa.  `L1·i̇1 + M·i̇2 = VCC − v_c`, `M·i̇1 + L2·i̇2 = v_b`."""
     vt = vt_de(temperatura, ngspice)
     p = dict(is_=1e-15, tf=None, cje=None, vje=0.75, mje=0.33, cjc=None, vjc=0.75, mjc=0.33,
-             fc=0.5, rb=None, rbm=None, irb=None)
+             fc=0.5, rb=None, rbm=None, irb=None, xtf=None, itf=None)
     p.update(par)
     is_, tf = p["is_"], p["tf"] or 0.0
     rb = p["rb"]
@@ -397,7 +408,7 @@ def hartley_gp(*, ce, i, beta, par: dict, l1=10e-6, l2=5e-6, m=2e-6, c1=1e-9, r1
         ibd = is_ / beta * (ebe - 1) + is_ * (ebc - 1)
         ib_est = is_ / beta * (ebe - 1)
         gm = is_ / vt * ebe
-        cbe = tf * gm + _cj(vbe, p["cje"], p["vje"], p["mje"], p["fc"])
+        cbe = tf * gm * (1 + _arg2(is_ * (ebe - 1), p["xtf"], p["itf"])) + _cj(vbe, p["cje"], p["vje"], p["mje"], p["fc"])
         cbc = _cj(vbc, p["cjc"], p["vjc"], p["mjc"], p["fc"])
         r = _rb_ib(ib_est, rb, rbm, p["irb"]) if rb is not None else 0.0 * vbe
         ibx = (vb - vbi) / r if rb is not None else 0.0 * vb
@@ -439,7 +450,7 @@ def pierce_gp(*, c1, c2, i, ce, beta, par: dict, temperatura=300.15, ngspice=Tru
     estado `[v_c, v_b, i_L, v_Cs, v_e, v_bi]`.  `RB` externa de 1 MΩ de la base a masa."""
     vt = vt_de(temperatura, ngspice)
     p = dict(is_=1e-15, tf=None, cje=None, vje=0.75, mje=0.33, cjc=None, vjc=0.75, mjc=0.33,
-             fc=0.5, rb=None, rbm=None, irb=None)
+             fc=0.5, rb=None, rbm=None, irb=None, xtf=None, itf=None)
     p.update(par)
     is_, tf = p["is_"], p["tf"] or 0.0
     rb = p["rb"]
@@ -453,7 +464,7 @@ def pierce_gp(*, c1, c2, i, ce, beta, par: dict, temperatura=300.15, ngspice=Tru
         ibd = is_ / beta * (ebe - 1) + is_ * (ebc - 1)
         ib_est = is_ / beta * (ebe - 1)
         gm = is_ / vt * ebe
-        cbe = tf * gm + _cj(vbe, p["cje"], p["vje"], p["mje"], p["fc"])
+        cbe = tf * gm * (1 + _arg2(is_ * (ebe - 1), p["xtf"], p["itf"])) + _cj(vbe, p["cje"], p["vje"], p["mje"], p["fc"])
         cbc = _cj(vbc, p["cjc"], p["vjc"], p["mjc"], p["fc"])
         r = _rb_ib(ib_est, rb, rbm, p["irb"]) if rb is not None else 0.0 * vbe
         ibx = (vb - vbi) / r if rb is not None else 0.0 * vb

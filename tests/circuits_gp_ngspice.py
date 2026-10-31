@@ -24,7 +24,8 @@ import numpy as np
 import circuits_umbral_lineal_ngspice as U
 
 _CLAVES = {"is_": "IS", "tf": "TF", "cje": "CJE", "vje": "VJE", "mje": "MJE", "cjc": "CJC",
-           "vjc": "VJC", "mjc": "MJC", "fc": "FC", "rb": "RB", "rbm": "RBM", "irb": "IRB"}
+           "vjc": "VJC", "mjc": "MJC", "fc": "FC", "rb": "RB", "rbm": "RBM", "irb": "IRB",
+           "xtf": "XTF", "itf": "ITF"}
 
 
 def modelo(par: dict, beta: float) -> str:
