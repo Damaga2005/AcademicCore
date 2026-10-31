@@ -23,7 +23,7 @@ from academic_core.domain.circuits.circuits.contrato import (
     EntradaInvalida,
 )
 
-LIMITE_HISTORIAL = 100
+LIMITE_HISTORIAL = 200
 _AUTO_NET = re.compile(r"^n\d+$")
 _REF_NETS = ("0", "GND")
 

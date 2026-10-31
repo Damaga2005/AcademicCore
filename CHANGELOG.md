@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-10-31 (3) - Circuitos CI-4: deshacer hasta 200 pasos
+
+- Decisión del usuario: el historial del editor guarda **200** pasos (antes 100) en vez de «ilimitado»; §7.2 de `CIRCUITS_LAB.md` corregido. Rehacer (Ctrl+Y, Ctrl+Mayús+Z, botón) devuelve exactamente al estado previo a deshacer.
+- `test_circuits_ci4_historial.py` (9 pruebas; dominio y teclas en el panel). 4 mutaciones del historial detectadas. Local; CI no ejecutado.
+
 ## 2026-10-31 (2) - Circuitos: auditoría de cierre de CI-0 a CI-5
 
 - **CI-0**: `circuits/1` (B.1) escribía el `repr` de cada `Quantity` y D/Q/M/J volvían `INVALID` tras la ida y vuelta; ahora texto exacto y el nombre de modelo en `metadata` (`test_circuits_ci0_cierre.py`, 9). Cerrada.

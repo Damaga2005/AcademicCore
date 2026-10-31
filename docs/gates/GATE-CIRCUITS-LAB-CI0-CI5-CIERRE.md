@@ -95,7 +95,7 @@ inventario contra §7 completo encuentra huecos que nunca se declararon (§4.3).
 | §7.3 biblioteca de componentes (`circuit-library/1`, piezas con nombre: 2N3904, 741, …, con procedencia) | **no hecho** | la regla de §7.3 prohíbe inventar parámetros de hoja de datos; no hay hojas verificadas en el repositorio |
 | §7.2 «Parámetros»: `.param` globales y por instancia en el editor, expresiones `{Rf/Ri}` | **no hecho** | el evaluador seguro ya existe (`spice_expr`, CI-5); falta guardarlos en el circuito y en `circuits/1` |
 | §7.2 «Jerarquía»: biblioteca de bloques **de serie** (etapa EC, par diferencial, espejo, Sallen-Key) | **no hecho** | la biblioteca de bloques del proyecto existe; faltan los bloques de serie |
-| §7.2 deshacer «ilimitado» | **desviación**: `LIMITE_HISTORIAL = 100` | decisión pendiente (memoria frente a historia); ver §7 |
+| §7.2 deshacer/rehacer | `LIMITE_HISTORIAL = 200` (decisión del usuario 2026-10-31; §7.2 corregido) | `test_circuits_ci4_historial.py` (9: tope 200, rehacer vuelve exacto tras 1/2/37/200 pasos, deshacer otra vez tras rehacer, rama descartada, Ctrl+Z/Ctrl+Y/Ctrl+Mayús+Z en el panel); 4 mutaciones detectadas |
 | §7.9 informe en PDF/DOCX | parcial: Markdown, HTML y LaTeX sí | reutilizar `documents/` |
 | §7.12 rendimiento: 2 000 elementos a 60 fps, 5 000 a ≥ 30 fps | **no cumplido en la medida hecha** (§4.4) | — |
 | §7.8 «dispositivo fuera de límites tras el OP» | no hecho | necesita los límites (Vmax, Imax, Pmax) de §7.3 |
@@ -200,7 +200,7 @@ Local, Linux, Python 3.13.18, `requirements-lock.txt` + `requirements-dev.txt`
 
 ## 7. Decisiones que quedan para el usuario
 
-1. **Deshacer ilimitado** (§7.2) frente al tope actual de 100 pasos.
+1. ~~Deshacer ilimitado~~ — **decidido** (2026-10-31): 200 pasos con rehacer; §7.2 corregido.
 2. **Exámenes reales** para (b) de CI-1, CI-2 (y CI-9): traer enunciados y
    soluciones oficiales al repositorio, o aceptar el cierre sin (b).
 3. **Biblioteca de piezas con nombre** (§7.3): de qué hojas de datos salen los
