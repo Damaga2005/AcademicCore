@@ -4,7 +4,7 @@ Fecha: 2026-10-31. Estado: **plan aprobado en sus destinos; ningún paso ejecuta
 
 ## 1. Por qué
 
-En CI-R (2026-10-30) se movió `domain/engineering` **entero** a `domain/circuits`
+En CI-R (2026-10-30) se movió el antiguo paquete de ingeniería **entero** a `domain/circuits`
 por decisión del usuario. Con él entraron paquetes que no son del laboratorio de
 Circuitos: `mathlab`, `physics`, `signals`, `dsp`, `orbital`, `satcom`,
 `digital` y `digital_circuit.py`. Este plan los saca a su sitio. Es una fase
