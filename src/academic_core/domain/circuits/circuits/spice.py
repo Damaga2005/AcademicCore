@@ -549,15 +549,8 @@ def _linea(s: str, c: Circuit, inf: InformeSpice, subs: dict) -> None:
         comp = Component(ref, letra, valor, {"+": toks[1], "-": toks[2]})
         comp.parameters.update({"control_ref": toks[3].upper()})
         c.add(comp)
-    elif letra == "D" and len(toks) >= 4:
-        comp = Component(ref, "D", None, {"A": toks[1], "K": toks[2]})
-        if len(toks) >= 4 and toks[3].upper() in inf.modelos:
-            _aplica_modelo_d(comp, inf.modelos[toks[3].upper()], inf)
-            comp.parameters["spice_model_name"] = toks[3].upper()
-            comp.parameters["spice_model_type"] = inf.modelos[toks[3].upper()]["tipo"]
-        c.add(comp)
-    elif letra in ("Q", "M", "J") and len(toks) >= 4:
-        _semi(toks, c, inf)
+    elif letra in ("D", "Q", "M", "J") and len(toks) >= 4:
+        _semi([ref] + toks[1:], c, inf)
     elif letra == "K":
         raise EntradaInvalida(
             f"{ref}: acoplo K dentro de un subcircuito no se admite")
@@ -644,54 +637,88 @@ def _fuente(toks: list, c: Circuit, inf: InformeSpice) -> None:
     c.add(comp)
 
 
-def _aplica_modelo_d(comp: Component, modelo: dict, inf: InformeSpice) -> None:
-    if modelo["tipo"] not in ("D",):
-        inf.avisos.append(f"{comp.ref}: modelo {modelo['tipo']} no es diodo")
-        return
-    p = {k.upper(): v for k, v in modelo["params"].items()}
-    comp.parameters["spice_model"] = dict(modelo["params"])
-    if {"IS", "N", "VT"} <= set(p):
-        from academic_core.domain.circuits.units import Quantity
-        comp.parameters["Is"] = Quantity(Decimal(p["IS"]), _u("A"))
-        comp.parameters["n"] = Quantity(Decimal(p["N"]), _u("1"))
-        comp.parameters["Vt"] = Quantity(Decimal(p["VT"]), _u("V"))
-    elif p:
-        inf.avisos.append(
-            f"{comp.ref}: modelo parcial (faltan IS/N/VT): solo netlist")
-    if "BV" in p:
-        inf.avisos.append(f"{comp.ref}: BV zener sin mapear (llega con CI-9)")
-
-
-def _u(s: str):
-    from academic_core.domain.circuits.units import parse_unit
-    return parse_unit(s)
+#: pines de cada dispositivo en el orden de la línea SPICE
+_PINES_SEMI = {"D": ("A", "K"), "Q": ("C", "B", "E"), "M": ("D", "G", "S", "B"),
+               "J": ("D", "G", "S")}
 
 
 def _semi(toks: list, c: Circuit, inf: InformeSpice) -> None:
+    """`D`, `Q`, `M`, `J` con su `.MODEL` (B.6), mapeado al motor.
+
+    La tarjeta `.MODEL` va a `metadata` (los motores no la leen; la
+    exportación sí) y los parámetros del motor a `parameters`
+    (`spice_modelos.aplica`). Las resistencias parásitas (`RS`, `RB`…) se
+    añaden como `R` en serie con un nudo interno y se marcan para no
+    duplicarlas al exportar (el `.MODEL` ya las lleva).
+    """
+    from academic_core.domain.circuits.circuits import spice_modelos as SM
     ref = toks[0].upper()
     letra = ref[0]
-    if letra == "Q" and len(toks) >= 5:
-        comp = Component(ref, "Q", None,
-                         {"C": toks[1], "B": toks[2], "E": toks[3]})
-    elif letra == "M" and len(toks) >= 6:
-        comp = Component(ref, "M", None,
-                         {"D": toks[1], "G": toks[2], "S": toks[3],
-                          "B": toks[4]})
-    elif letra == "J" and len(toks) >= 5:
-        comp = Component(ref, "J", None,
-                         {"D": toks[1], "G": toks[2], "S": toks[3]})
-    else:
+    pines = _PINES_SEMI[letra]
+    n = len(pines)
+    if len(toks) < n + 1:
         raise EntradaInvalida(f"semiconductor incompleto: {' '.join(toks)!r}")
-    if len(toks) >= (6 if letra == "M" else 5):
-        nombre = toks[5 if letra == "M" else 4].upper()
-        if nombre in inf.modelos:
-            comp.parameters["spice_model"] = dict(
-                inf.modelos[nombre]["params"])
-            comp.parameters["spice_model_name"] = nombre
-            comp.parameters["spice_model_type"] = inf.modelos[nombre]["tipo"]
+    nodos = dict(zip(pines, toks[1:n + 1]))
+    resto = toks[n + 1:]
+    if letra == "Q" and resto and resto[0].upper() not in inf.modelos \
+            and len(resto) >= 2 and resto[1].upper() in inf.modelos:
+        inf.avisos.append(f"{ref}: nudo de sustrato {resto[0]} ignorado (el motor es de 3 pines)")
+        resto = resto[1:]
+    nombre = resto[0].upper() if resto else ""
+    instancia: dict[str, str] = {}
+    sueltos = []
+    for t in resto[1:]:
+        if "=" in t:
+            k, v = t.split("=", 1)
+            instancia[k.strip().upper()] = v.strip()
+        elif t.upper() == "OFF":
+            sueltos.append(t)
+        elif "AREA" not in instancia:
+            instancia["AREA"] = t
         else:
-            inf.avisos.append(f"{ref}: modelo {nombre} no declarado")
-    c.add(comp)
+            sueltos.append(t)
+    otros = sorted(k for k in instancia if k not in ("AREA", "W", "L"))
+    if otros or sueltos:
+        inf.avisos.append(f"{ref}: {', '.join(otros + sueltos)} de la instancia guardados, "
+                          "no simulados")
+    md: dict = {"spice_instancia": " ".join(resto[1:])} if resto[1:] else {}
+    if not nombre or nombre not in inf.modelos:
+        if nombre:
+            inf.avisos.append(f"{ref}: modelo {nombre} no declarado: sin parámetros del "
+                              "motor, no se podrá resolver")
+        else:
+            inf.avisos.append(f"{ref}: sin modelo: sin parámetros del motor")
+        if nombre:
+            md["spice_model_name"] = nombre
+        c.add(Component(ref, letra, None, nodos, {}, md))
+        return
+    modelo = inf.modelos[nombre]
+    md.update({"spice_model": dict(modelo["params"]), "spice_model_name": nombre,
+               "spice_model_type": modelo["tipo"]})
+    try:
+        params, series, avisos = SM.aplica(letra, ref, modelo, instancia, inf.parametros)
+    except EntradaInvalida as exc:
+        inf.avisos.append(f"{exc}: el elemento entra sin parámetros del motor")
+        c.add(Component(ref, letra, None, nodos, {}, md))
+        return
+    inf.avisos.extend(avisos)
+    pines_dispositivo = dict(nodos)
+    if series:
+        md["spice_nodos"] = dict(nodos)
+        usados = {x.ref.upper() for x in c.components}
+        k = 9400
+        for pin, r in sorted(series.items()):
+            while f"R{k}" in usados:
+                k += 1
+            interno = f"{ref}_{pin}i"
+            c.add(Component(f"R{k}", "R", Quantity(r, parse_unit("ohm")),
+                            {"1": nodos[pin], "2": interno}, {},
+                            {"spice_serie_de": ref}))
+            usados.add(f"R{k}")
+            pines_dispositivo[pin] = interno
+        inf.avisos.append(f"{ref}: resistencias parásitas en serie en "
+                          f"{', '.join(sorted(series))} (nudos internos {ref}_<pin>i)")
+    c.add(Component(ref, letra, None, pines_dispositivo, params, md))
 
 
 def _instancia_x(toks: list, c: Circuit, inf: InformeSpice,
@@ -820,6 +847,55 @@ _SUF_DE_PREFIJO = {"T": "t", "G": "g", "M": "meg", "k": "k", "m": "m", "u": "u",
                    "µ": "u", "n": "n", "p": "p", "f": "f"}
 
 
+def _modelo_desde_motor(comp: Component):
+    """Tarjeta `.MODEL` equivalente a los parámetros del motor (o `None`).
+
+    Inversa de `spice_modelos.aplica` con `W = L` y sin parásitas. `Vt` no
+    es un parámetro de SPICE (sale de la temperatura): si no es el de 27 °C
+    se avisa de que ngspice usará otro.
+    """
+    from academic_core.domain.circuits.circuits.spice_modelos import VT_TNOM
+    t = comp.type.upper()
+    pr = comp.parameters or {}
+
+    def b(k):
+        v = pr.get(k)
+        return v.to_base() if isinstance(v, Quantity) else None
+
+    nombre = f"M_{comp.ref.upper()}"
+    aviso = ""
+    try:
+        if t == "D" and None not in (b("Is"), b("n"), b("Vt")):
+            vt = b("Vt")
+            texto = f"IS={b('Is')} N={b('n')}"
+            tipo = "D"
+        elif t == "Q" and None not in (b("Is"), b("Bf"), b("Br"), b("Nf"), b("Nr"), b("Vt")):
+            vt = b("Vt")
+            texto = (f"IS={b('Is')} BF={b('Bf')} BR={b('Br')} NF={b('Nf')} "
+                     f"NR={b('Nr')}")
+            tipo = str(pr.get("polarity", "NPN")).upper()
+        elif t == "M" and None not in (b("Kp"), b("Vto")):
+            vt = None
+            signo = "" if str(pr.get("polarity", "NMOS")).upper() == "NMOS" else "-"
+            texto = (f"LEVEL=1 KP={b('Kp')} VTO={signo}{b('Vto')} "
+                     f"LAMBDA={b('Lambda') or 0} PHI={b('Phi') or 0} "
+                     f"GAMMA={b('Gamma') or 0}")
+            tipo = str(pr.get("polarity", "NMOS")).upper()
+        elif t == "J" and None not in (b("Idss"), b("Vp")):
+            vt = None
+            vp = b("Vp")
+            texto = f"BETA={b('Idss') / (vp * vp)} VTO=-{vp} LAMBDA={b('Lambda') or 0}"
+            tipo = "NJF" if str(pr.get("polarity", "NCHAN")).upper() == "NCHAN" else "PJF"
+        else:
+            return None
+    except (ArithmeticError, TypeError):
+        return None
+    if vt is not None and abs(vt - VT_TNOM) > VT_TNOM * Decimal("1e-6"):
+        aviso = (f"{comp.ref}: Vt = {vt} V no es kT/q a 27 °C; ngspice usará "
+                 f"{VT_TNOM:.6g} V y el punto de trabajo diferirá")
+    return nombre, tipo, texto, aviso
+
+
 def genera_spice(circuito: Circuit) -> str:
     """Circuit → SPICE canónico (determinista, ordenado por ref)."""
     return genera_spice_informe(circuito)[0]
@@ -840,10 +916,13 @@ def genera_spice_informe(circuito: Circuit) -> tuple[str, list]:
         return "0" if isinstance(n, str) and n.upper() == "GND" else n
 
     lineas = [f"* {circuito.name} [engcircuit/6.0]"]
+    propios: dict[str, tuple] = {}
     for comp in sorted(circuito.components, key=lambda c: c.ref.upper()):
         t = comp.type.upper()
         p = {k: g(v) for k, v in comp.pins.items()}
         md = comp.metadata or {}
+        if md.get("spice_serie_de"):
+            continue                      # la lleva el .MODEL del dispositivo (RS, RB…)
         if md.get("spice_k"):
             grupo = md.get("spice_k_grupo")
             if grupo:
@@ -899,21 +978,23 @@ def genera_spice_informe(circuito: Circuit) -> tuple[str, list]:
             lineas.append(f"{comp.ref.upper()} {p['+']} {p['-']} "
                           f"{comp.parameters.get('control_ref', '?')} "
                           f"{valor}")
-        elif t == "D":
-            mod = comp.parameters.get("spice_model_name", "")
-            lineas.append(f"{comp.ref.upper()} {p['A']} {p['K']} {mod}".rstrip())
-        elif t == "Q":
-            mod = comp.parameters.get("spice_model_name", "")
-            lineas.append(f"{comp.ref.upper()} {p['C']} {p['B']} {p['E']} "
-                          f"{mod}".rstrip())
-        elif t == "M":
-            mod = comp.parameters.get("spice_model_name", "")
-            lineas.append(f"{comp.ref.upper()} {p['D']} {p['G']} {p['S']} "
-                          f"{p['B']} {mod}".rstrip())
-        elif t == "J":
-            mod = comp.parameters.get("spice_model_name", "")
-            lineas.append(f"{comp.ref.upper()} {p['D']} {p['G']} {p['S']} "
-                          f"{mod}".rstrip())
+        elif t in _PINES_SEMI:
+            if md.get("spice_nodos"):
+                p = {k: g(v) for k, v in md["spice_nodos"].items()}
+            mod = md.get("spice_model_name") or comp.parameters.get("spice_model_name", "")
+            if not mod:
+                generado = _modelo_desde_motor(comp)
+                if generado:
+                    mod, tipo, texto_p, aviso = generado
+                    propios[mod] = (tipo, texto_p)
+                    if aviso:
+                        avisos.append(aviso)
+                else:
+                    avisos.append(f"{comp.ref}: sin modelo ni parámetros del motor; "
+                                  "SPICE pedirá una tarjeta .MODEL")
+            extra = md.get("spice_instancia", "")
+            nodos = " ".join(p[x] for x in _PINES_SEMI[t])
+            lineas.append(f"{comp.ref.upper()} {nodos} {mod} {extra}".rstrip())
         elif t == "O":
             lineas.append(f"* {comp.ref.upper()} op-amp ideal (sin SPICE nativo)")
             avisos.append(f"{comp.ref}: el op-amp ideal no tiene elemento SPICE; sale "
@@ -929,12 +1010,14 @@ def genera_spice_informe(circuito: Circuit) -> tuple[str, list]:
             avisos.append(f"{comp.ref}: forma {comp.parameters['tran'].split('(')[0]} "
                           "exportada tal cual (no la ha simulado este laboratorio)")
     # las tarjetas .MODEL de los semiconductores (antes se perdían al exportar)
-    modelos = {}
+    modelos = dict(propios)
     for comp in circuito.components:
-        nombre = comp.parameters.get("spice_model_name")
+        md = comp.metadata or {}
+        fuente = md if md.get("spice_model_name") else comp.parameters
+        nombre = fuente.get("spice_model_name")
         if nombre and nombre not in modelos:
-            params = comp.parameters.get("spice_model") or {}
-            modelos[nombre] = (comp.parameters.get("spice_model_type", comp.type.upper()),
+            params = fuente.get("spice_model") or {}
+            modelos[nombre] = (fuente.get("spice_model_type", comp.type.upper()),
                                " ".join(f"{k}={v}" for k, v in params.items()))
     for nombre in sorted(modelos):
         tipo, params = modelos[nombre]

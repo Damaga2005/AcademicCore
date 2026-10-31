@@ -317,3 +317,82 @@ def test_trampas_de_analisis_se_avisan(directiva, avisa):
 def test_ic_y_nodeset_se_explican():
     _c, inf = SP.parse_spice("t\nV1 1 0 DC 1\nR1 1 0 1k\n.ic v(1)=0\n.nodeset v(1)=1\n.end\n")
     assert sum("nodeset solo sugiere" in m for _l, m in inf.ignoradas) == 2
+
+
+# ------------------------------------------------- .MODEL → motor ----
+
+def test_diodo_importado_ya_se_puede_resolver():
+    # antes: parámetros SPICE mezclados con los del motor → INVALID
+    from academic_core.domain.circuits.mna.nonlinear import solve_nonlinear_dc
+    c, inf = SP.parse_spice("t\nV1 1 0 DC 5\nR1 1 2 1k\nD1 2 0 DM\n"
+                            ".model DM D(IS=1e-14 N=1)\n.end\n")
+    d1 = next(x for x in c.components if x.ref == "D1")
+    assert set(d1.parameters) == {"Is", "n", "Vt"}
+    assert d1.metadata["spice_model"] == {"IS": "1e-14", "N": "1"}
+    assert solve_nonlinear_dc(c).status.name == "CONVERGED"
+
+
+def test_vt_es_kt_sobre_q_a_27_grados():
+    from academic_core.domain.circuits.circuits.spice_modelos import VT_TNOM
+    # a mano con las constantes exactas del SI: 1,380649e-23 · 300,15 / 1,602176634e-19
+    esperado = Fraction("1.380649e-23") * Fraction("300.15") / Fraction("1.602176634e-19")
+    assert abs(Fraction(VT_TNOM) - esperado) < Fraction(1, 10**45)
+
+
+@pytest.mark.parametrize("modelo, linea, motivo", [
+    (".model M1M NMOS(VTO=-1 KP=1m)", "M1 d g 0 0 M1M", "vaciamiento"),
+    (".model M1M NMOS(LEVEL=2 VTO=1 KP=1m)", "M1 d g 0 0 M1M", "LEVEL"),
+    (".model M1M NMOS(VTO=1 U0=600 TOX=1e-7)", "M1 d g 0 0 M1M", "U0"),
+    (".model J1M NJF(VTO=1)", "J1 d g 0 J1M", "VTO"),
+    (".model QX NPN", "D1 d 0 QX", "no puede usar"),
+    (".model DD D", "D1 d 0 DD AREA=0", "AREA"),
+])
+def test_model_que_el_motor_no_admite_se_dice(modelo, linea, motivo):
+    c, inf = SP.parse_spice(f"t\nV1 d 0 DC 1\nV2 g 0 DC 2\n{linea}\n{modelo}\n.end\n")
+    assert any(motivo in a and "sin parámetros del motor" in a for a in inf.avisos), inf.avisos
+    dispositivo = next(x for x in c.components if x.ref == linea.split()[0])
+    assert not dispositivo.parameters   # entra, pero sin parámetros inventados
+
+
+def test_parametros_que_cambian_el_dc_se_avisan():
+    _c, inf = SP.parse_spice("t\nV1 c 0 DC 5\nV2 b 0 DC 0.7\nQ1 c b 0 QN\n"
+                             ".model QN NPN(BF=100 VAF=50 CJE=1p TF=1n)\n.end\n")
+    texto = " ".join(inf.avisos)
+    assert "VAF = 50 cambia el punto de trabajo" in texto
+    assert "CJE, TF guardados" in texto
+
+
+def test_modelo_no_declarado_y_sustrato():
+    c, inf = SP.parse_spice("t\nV1 c 0 DC 5\nQ1 c b 0 sub QN\nQ2 c b 0 QZ\nR1 b 0 1k\n"
+                            ".model QN NPN\n.end\n")
+    assert any("sustrato sub ignorado" in a for a in inf.avisos)
+    assert any("QZ no declarado" in a for a in inf.avisos)
+    q1 = next(x for x in c.components if x.ref == "Q1")
+    assert q1.pins == {"C": "c", "B": "b", "E": "0"} and q1.parameters["polarity"] == "NPN"
+
+
+def test_parasitas_en_serie_y_exportacion_sin_duplicar():
+    c, inf = SP.parse_spice("t\nV1 1 0 DC 5\nR1 1 2 1k\nD1 2 0 DM\n"
+                            ".model DM D(RS=10)\n.end\n")
+    rs = [x for x in c.components if (x.metadata or {}).get("spice_serie_de") == "D1"]
+    assert len(rs) == 1 and rs[0].value.to_base() == 10
+    d1 = next(x for x in c.components if x.ref == "D1")
+    assert d1.pins["A"] == "D1_Ai"
+    texto = SP.genera_spice(c)
+    assert "D1 2 0 DM" in texto and "R94" not in texto and "RS=10" in texto
+
+
+def test_dispositivo_hecho_en_el_editor_exporta_su_model():
+    from academic_core.domain.circuits.circuit import Circuit, Component
+    from academic_core.domain.circuits.units import parse_quantity as q
+    c = Circuit("d")
+    c.add(Component("V1", "V", q("5 V"), {"+": "1", "-": "0"}))
+    c.add(Component("R1", "R", q("1 kohm"), {"1": "1", "2": "2"}))
+    c.add(Component("D1", "D", None, {"A": "2", "K": "0"},
+                    {"Is": q("1e-14 A"), "n": q("1"), "Vt": q("25.85 mV")}))
+    texto, avisos = SP.genera_spice_informe(c)
+    assert "D1 2 0 M_D1" in texto and ".MODEL M_D1 D(IS=1E-14 N=1)" in texto.upper()
+    assert any("Vt = 0.02585" in a for a in avisos)      # 25,85 mV ≠ kT/q a 27 °C
+    c2, inf = SP.parse_spice(texto)
+    d = next(x for x in c2.components if x.ref == "D1")
+    assert d.parameters["Is"].to_base() == Decimal("1e-14")

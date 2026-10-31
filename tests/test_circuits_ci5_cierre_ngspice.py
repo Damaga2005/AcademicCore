@@ -119,3 +119,60 @@ def test_k_exportada_simula_igual_en_ngspice():
     a = _ngspice(net, "ac lin 1 1k 1k", ["v(3)"])
     b = _ngspice(texto, "ac lin 1 1k 1k", ["v(3)"])
     assert cmath.isclose(a["v(3)"], b["v(3)"], rel_tol=1e-12)
+
+
+# ------------------------------------------------- .MODEL → motor (D, Q, M, J) ----
+
+def _no_lineal(c):
+    from academic_core.domain.circuits.mna.nonlinear import solve_nonlinear_dc
+    r = solve_nonlinear_dc(c)
+    assert r.status.name == "CONVERGED", r.status
+    return {nv.node: float(nv.voltage.to_base()) for nv in r.node_voltages}
+
+
+MODELOS = {
+    "diodo_rs_area": ("diodo\nV1 1 0 DC 5\nR1 1 2 1k\nD1 2 0 DM AREA=2\n"
+                      ".model DM D(IS=2e-14 N=1.5 RS=10)\n.end\n", ["2"]),
+    "diodo_defectos": ("diodo\nV1 1 0 DC 3\nR1 1 2 2k\nD1 2 0 DX\n"
+                       ".model DX D\n.end\n", ["2"]),
+    "bjt_ec_rb_re": ("bjt\nVCC vcc 0 DC 12\nRB vcc b 470k\nRC vcc c 2.2k\n"
+                     "Q1 c b e QN\nRE e 0 1k\n"
+                     ".model QN NPN(IS=1e-15 BF=150 BR=2 NF=1 NR=1 RB=50 RE=2 RC=5)\n.end\n",
+                     ["b", "c", "e"]),
+    "bjt_pnp": ("pnp\nVEE vee 0 DC 10\nRE vee e 1k\nQ1 c b e QP\nRB b 0 100k\n"
+                "RC c 0 2k\n.model QP PNP(IS=5e-15 BF=80)\n.end\n", ["b", "c", "e"]),
+    "nmos_w_l": ("nmos\nVDD vdd 0 DC 10\nRD vdd d 4.7k\nVG g 0 DC 3\n"
+                 "M1 d g s s NM W=20u L=2u\nRS s 0 1k\n"
+                 ".model NM NMOS(LEVEL=1 KP=50u VTO=1 LAMBDA=0.02)\n.end\n", ["d", "s"]),
+    "pmos_cuerpo": ("pmos\nVDD vdd 0 DC 5\nM1 d g vdd vdd PM W=10u L=1u\nVG g 0 DC 2\n"
+                    "RD d 0 10k\n.model PM PMOS(KP=20u VTO=-0.8 GAMMA=0.4 PHI=0.65)\n.end\n",
+                    ["d"]),
+    "jfet_n": ("jfet\nVDD vdd 0 DC 15\nRD vdd d 2k\nJ1 d 0 s JN\nRS s 0 500\n"
+               ".model JN NJF(BETA=1m VTO=-2.5 LAMBDA=0.01)\n.end\n", ["d", "s"]),
+}
+
+
+@pytest.mark.parametrize("caso", sorted(MODELOS))
+def test_model_importado_da_el_punto_de_trabajo_de_ngspice(caso):
+    net, nudos = MODELOS[caso]
+    c, inf = SP.parse_spice(net)
+    assert not inf.ignoradas, inf.ignoradas
+    v = _no_lineal(c)
+    # ngspice con tolerancias estrictas: con las de serie (RELTOL = 1e-3) el BJT
+    # difería 4·10⁻⁴ V, y con estas baja a < 10⁻⁶ V (lo que queda: GMIN = 1e-12 S
+    # en cada unión y las constantes físicas de ngspice)
+    estricto = net.replace(".end", ".options reltol=1e-9 vntol=1e-12 abstol=1e-18\n.end")
+    ng = _ngspice(estricto, "op", [f"v({n})" for n in nudos])
+    for n in nudos:
+        assert abs(v[n] - ng[f"v({n})"].real) < 1e-5, (n, v[n], ng)
+
+
+def test_lo_exportado_de_un_model_simula_igual_en_ngspice():
+    net, nudos = MODELOS["bjt_ec_rb_re"]
+    c, _inf = SP.parse_spice(net)
+    texto = SP.genera_spice(c)
+    assert texto.count("R94") == 0      # las parásitas no se duplican
+    a = _ngspice(net, "op", [f"v({n})" for n in nudos])
+    b = _ngspice(texto, "op", [f"v({n})" for n in nudos])
+    for n in nudos:
+        assert abs(a[f"v({n})"].real - b[f"v({n})"].real) < 1e-9

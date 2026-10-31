@@ -289,8 +289,9 @@ def doc_componente_a(e, ref: str, mapa: dict) -> Component:
     comp = Component(ref, t, valor,
                      {p: mapa[nd] for p, nd in zip(pines, e.nodos)})
     if e.modelo:
-        comp.parameters["spice_model_name"] = e.modelo
-    comp.parameters.update(e.params or {})
+        comp.metadata["spice_model_name"] = e.modelo
+    from academic_core.domain.circuits.circuits.schematic import param_de_texto
+    comp.parameters.update({k: param_de_texto(t, k, v) for k, v in (e.params or {}).items()})
     return comp
 
 
@@ -319,11 +320,14 @@ def _uso(circuito: Circuit) -> dict[str, list[str]]:
     return uso
 
 
-def drc(circuito: Circuit) -> tuple[Hallazgo, ...]:
+def drc(circuito: Circuit, analisis=None) -> tuple[Hallazgo, ...]:
     """Pasa el DRC y devuelve los hallazgos (vacío = limpio).
 
     El lienzo vacío es válido (no hay nada que comprobar); todo lo demás
     se severiza: lo que impide resolver es error, lo sospechoso es aviso.
+    Las reglas eléctricas de §7.8 (flotantes, lazos, dos salidas,
+    realimentación, valores, modelos y AC sin análisis) están en
+    `drc_electrico`; `analisis` es la lista de `SchematicDoc.analisis`.
     """
     if not circuito.components:
         return ()
@@ -386,6 +390,8 @@ def drc(circuito: Circuit) -> tuple[Hallazgo, ...]:
                 pos[xy] = c.ref
     for codigo, ref, motivo in revisa_buses(circuito.nets):
         out.append(Hallazgo(codigo, "aviso", ref, motivo))
+    from academic_core.domain.circuits.circuits.drc_electrico import reglas
+    out.extend(reglas(circuito, analisis))
     return tuple(out)
 
 
