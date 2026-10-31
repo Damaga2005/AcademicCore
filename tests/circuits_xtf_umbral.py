@@ -1,7 +1,7 @@
 """Umbral de squegging del Colpitts A con GP y XTF/ITF por shooting (CI9-58 §6).
 
-Colpitts A de CI9-54 (L 10 µH, C1 1 nF, C2 4 nF, R 1 kΩ, 1 mA, β 150; IS 1e-15, TF 0,8 ns, CJE 10 pF,
-CJC 4 pF, RB 50, RBM 5, IRB 50 µA) con XTF/ITF. Secante sobre Re λ de la monodromía alrededor del umbral del
+Colpitts base de `test_circuits_ci9_53_gp` (L 10 µH, C1 1 nF, C2 4 nF, R 1 kΩ, 1 mA, β 100; IS 1e-15, TF 0,4 ns,
+CJE 20 pF, CJC 8 pF, RB 100, RBM 10, IRB 100 µA) con XTF/ITF. Secante sobre Re λ de la monodromía alrededor del umbral del
 dominio.  Uso: PYTHONPATH=src python tests/circuits_xtf_umbral.py <CE_dominio> <xtf|-> <itf|-> [salida.json]
 """
 import sys, json, math, time, numpy as np
@@ -9,8 +9,8 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import circuits_shooting as S
 import circuits_familia_limpio as F
-C = dict(l=10e-6, c1=1e-9, c2=4e-9, rc=1000.0, i=1e-3, beta=150.0)
-PAR = dict(is_=1e-15, tf=0.8e-9, cje=10e-12, cjc=4e-12, rb=50.0, rbm=5.0, irb=5e-5)
+C = dict(l=10e-6, c1=1e-9, c2=4e-9, rc=1000.0, i=1e-3, beta=100.0)
+PAR = dict(is_=1e-15, tf=0.4e-9, cje=20e-12, cjc=8e-12, rb=100.0, rbm=10.0, irb=1e-4)
 P = 2 * math.pi * math.sqrt(C["l"] * C["c1"] * C["c2"] / (C["c1"] + C["c2"]))
 NPER = 800
 
