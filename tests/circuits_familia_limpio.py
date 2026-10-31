@@ -161,12 +161,35 @@ def ppc(c, um, ppcs=(100, 200, 400)):
         s, fe, res = U.ajusta((np.arange(len(e)) / f)[::5], e[::5], lento.imag / (2 * math.pi))
         print("ppc", n, "sigma_ng", s, "sigma_shooting", lento.real, "f", fe, "res", res, flush=True)
 
+def barrido(c, um, ppc_=400, ks=(0.98, 0.99, 1.01, 1.02)):
+    """σ de ngspice − σ del shooting en varios CE alrededor del umbral (ngspice a `ppc_` puntos por ciclo).
+    Si la diferencia es ~constante, el umbral de ngspice se desplaza en `−dif/pendiente`."""
+    b, _ = umbral(c, um, True); filas = []
+    for k in ks:
+        ini, lento, phi = sigma(c, k * b, True, None, 0.9 * b)
+        x, t = ini
+        mu, v = np.linalg.eig(phi); sg = np.log(mu.astype(complex)) / t
+        j = int(np.argmin(np.abs(sg - lento))); d = np.real(v[:, j]); esc = np.maximum(np.abs(x), 1e-3)
+        d = d / np.max(np.abs(d / esc)) * 2e-3
+        tt, vb = ng_uic(c, k * b, x + d, t, ppc=ppc_)
+        f = U.frecuencia(tt[-len(tt) // 4:], vb[-len(vb) // 4:]); e = U.envolvente(tt, vb, f)
+        s_, fe, res = U.ajusta((np.arange(len(e)) / f)[::5], e[::5], lento.imag / (2 * math.pi))
+        filas.append((k, float(lento.real), float(s_), float(s_ - lento.real), float(res)))
+        print("barrido", filas[-1], flush=True)
+    return b, filas
+
 
 if __name__ == "__main__":
     modo, idx = sys.argv[1], int(sys.argv[2]); c, um = FAM[idx]
     NPER = {5: 12000, 6: 12000, 7: 12000, 8: 12000}.get(idx, NPER)
     if modo == "ppc":
         ppc(c, um)
+    elif modo == "barrido":
+        b, filas = barrido(c, um)
+        ks = np.array([f[0] for f in filas]); sh = np.array([f[1] for f in filas]); dif = np.array([f[3] for f in filas])
+        pend = np.polyfit(ks, sh, 1)[0]
+        print("umbral ngspice-ctes", b, "pendiente (1/s por unidad relativa)", pend, "dif media", dif.mean(),
+              "desplazamiento relativo del umbral de ngspice", -dif.mean() / pend, "dispersion", dif.std(), flush=True)
     else:
         out = {"idx": idx}
         b, lb = umbral(c, um, False)
