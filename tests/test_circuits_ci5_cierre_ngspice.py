@@ -41,7 +41,7 @@ def _ngspice(netlist: str, analisis: str, imprime: list[str]) -> dict[str, str]:
         ruta = Path(d) / "c.cir"
         ruta.write_text(cuerpo + "\n" + control + "\n", encoding="utf-8")
         out = subprocess.run(["ngspice", "-b", str(ruta)], capture_output=True,
-                             text=True, timeout=60, cwd=d).stdout
+                             text=True, timeout=60, cwd=d, check=False).stdout
     valores = {}
     for e in imprime:
         m = re.search(re.escape(e) + r"\s*=\s*([-+0-9.eE]+)(?:\s*,\s*([-+0-9.eE]+))?",

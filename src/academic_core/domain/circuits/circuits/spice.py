@@ -219,8 +219,8 @@ def parse_spice(texto: str, nombre: str = "spice") -> tuple[Circuit, InformeSpic
             continue
         if palabra == ".CONTROL":
             en_control = True
-            inf.ignoradas.append((s, "bloque .control … .endc fuera de B.6 (ejecutaría "
-                                     "órdenes del simulador): se descarta entero"))
+            inf.ignoradas.append((s, ("bloque .control … .endc fuera de B.6 (ejecutaría "
+                                      "órdenes del simulador): se descarta entero")))
             continue
         if palabra == ".END":
             break
@@ -230,8 +230,8 @@ def parse_spice(texto: str, nombre: str = "spice") -> tuple[Circuit, InformeSpic
         if palabra == ".SUBCKT":
             resto = s.split()
             if en_sub is not None:
-                inf.ignoradas.append((s, f".SUBCKT anidado dentro de {en_sub}: "
-                                         "definición local fuera de B.6"))
+                inf.ignoradas.append((s, (f".SUBCKT anidado dentro de {en_sub}: "
+                                          "definición local fuera de B.6")))
                 continue
             if len(resto) >= 3:
                 pines = [t for t in resto[2:] if "=" not in t
@@ -251,8 +251,8 @@ def parse_spice(texto: str, nombre: str = "spice") -> tuple[Circuit, InformeSpic
             continue
         if palabra == ".PARAM":
             if en_sub is not None:
-                inf.ignoradas.append((s, f".param local de {en_sub}: fuera de B.6 "
-                                         "(solo .param globales)"))
+                inf.ignoradas.append((s, (f".param local de {en_sub}: fuera de B.6 "
+                                          "(solo .param globales)")))
                 continue
             pares = asignaciones(s)
             if not pares:
@@ -279,18 +279,17 @@ def parse_spice(texto: str, nombre: str = "spice") -> tuple[Circuit, InformeSpic
     for s in principal:
         up = s.upper()
         palabra = up.split()[0]
-        if palabra.startswith(".INCLUDE") or palabra.startswith(".LIB"):
+        if palabra.startswith((".INCLUDE", ".LIB")):
             inf.ignoradas.append((s, "lee ficheros: rechazado por seguridad"))
             continue
         if palabra.startswith("."):
-            if palabra in ANALISIS or palabra.startswith(".AC") or \
-                    palabra.startswith(".DC") or palabra.startswith(".TRAN"):
+            if palabra in ANALISIS or palabra.startswith((".AC", ".DC", ".TRAN")):
                 inf.analisis.append(s)
                 _avisa_trampas(s, inf)
             elif palabra in (".IC", ".NODESET"):
-                inf.ignoradas.append((s, "fuera de B.6: .ic fuerza las tensiones iniciales y "
-                                         ".nodeset solo sugiere el arranque de Newton; el "
-                                         "laboratorio fija las condiciones iniciales en C/L"))
+                inf.ignoradas.append((s, ("fuera de B.6: .ic fuerza las tensiones iniciales y "
+                                          ".nodeset solo sugiere el arranque de Newton; el "
+                                          "laboratorio fija las condiciones iniciales en C/L")))
             else:
                 inf.ignoradas.append((s, "directiva fuera de B.6"))
             continue
@@ -367,7 +366,7 @@ def _acopla(c: Circuit, lineas: list, entorno: dict, inf: InformeSpice) -> Circu
                 lmag = k * k * v1
             libres = {x.ref.upper() for x in c.components} | \
                 {p.ref.upper() for ps in sustituye.values() for p in ps}
-            def libre(letra, base=9300):
+            def libre(letra, base=9300, libres=libres):
                 while f"{letra}{base}" in libres:
                     base += 1
                 libres.add(f"{letra}{base}")
@@ -945,5 +944,5 @@ def genera_spice_informe(circuito: Circuit) -> tuple[str, list]:
     return "\n".join(lineas) + "\n", avisos
 
 
-__all__ = ["InformeSpice", "parse_spice", "genera_spice", "genera_spice_informe",
-           "MAX_BYTES", "MAX_PROFUNDIDAD_SUBCKT"]
+__all__ = ["MAX_BYTES", "MAX_PROFUNDIDAD_SUBCKT", "InformeSpice", "genera_spice",
+           "genera_spice_informe", "parse_spice"]

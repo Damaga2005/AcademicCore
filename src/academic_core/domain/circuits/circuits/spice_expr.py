@@ -292,5 +292,4 @@ def resuelve_parametros(pares: list[tuple[str, str]]) -> tuple[dict, list]:
     return entorno, errores
 
 
-__all__ = ["evalua", "asignaciones", "resuelve_parametros", "FUNCIONES",
-           "CONSTANTES"]
+__all__ = ["CONSTANTES", "FUNCIONES", "asignaciones", "evalua", "resuelve_parametros"]
