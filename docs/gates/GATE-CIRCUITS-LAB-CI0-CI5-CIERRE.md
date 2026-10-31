@@ -22,7 +22,7 @@ cerradas o con valor por defecto.
 | **CI-2** CCE y AC | ✅ | **✗ no verificado** (corrección §3) | ✅ | ✅ | ✅ | ✅ | **Cerrada salvo (b)**: el gate de cierre daba (b) por cumplido sin serlo |
 | **CI-3** Dibujo dinámico | ✅ | n/a (fase de dibujo) | ✅ | ✅ | ✅ | ✅ | **Cerrada** (sin cambios; reverificada) |
 | **CI-4** Editor y biblioteca | ✅ | n/a | ✅ | ✅ | ✅ | ⏸ | **No cerrada**: quedan huecos propios (§4.3) |
-| **CI-5** Netlist y SPICE | ✅ | ⏸ solo en la máquina del usuario | ✅ | ✅ | ✅ | ✅ | **No cerrada**: B.6 y §7.6.3 hechos salvo `.param` reexportado (§5.4); falta el oráculo real (§5.3), solo en la máquina del usuario |
+| **CI-5** Netlist y SPICE | ✅ | ⏸ solo en la máquina del usuario | ✅ | ✅ | ✅ | ✅ | **Cerrada salvo `.param` reexportado** (§5.4): B.6 y §7.6.3 hechos; oráculo real de CCE pasado el 2026-10-31 (§5.3) |
 
 «n/a» se justifica en cada sección. ⏸ = pendiente y nombrado. Ninguna fila
 dice «certificada»: la suite pasa (§6) y CI de GitHub no se ha ejecutado.
@@ -178,7 +178,7 @@ ciclos, fase AC): todas detectadas.
 
 | Ítem | Estado |
 |---|---|
-| Oráculo real `CCE\PSPICE\Circuito 2.cir/.out` | **no ejecutado aquí**: el fichero solo existe en el OneDrive del usuario y su prueba se salta (pasó el 2026-10-14, gate `-CI0-CI5.md`). Hay que volver a pasarla en esa máquina con estos cambios |
+| Oráculo real `CCE\PSPICE\Circuito 2.cir/.out` | **hecho (2026-10-31)**: el usuario aportó los ficheros; están en `tests/data/cce_pspice/` con procedencia y SHA-256. La prueba lee los valores esperados de la `.out` de PSpice Lite (8 nudos a < 1e-7 V; corrientes de V1, VHELP, G1, H1 y tensión de H1 a media unidad de la última cifra impresa), contrasta la tabla de Tellegen del informe del usuario (`PSPICE.pdf` p. 1, 12 elementos: V, I y P absorbida; ΣP = 0) y ngspice da lo mismo que PSpice (< 1e-7 V, `external`). Tres mutaciones del netlist (ganancia de H1, sentido del control de G1, sentido de I1) detectadas. Es **un** circuito real de CCE: no cumple por sí solo el criterio (b) de CI-1/CI-2 |
 | §7.6.3 variantes `ltspice`/`pspice` con tabla de traducción y `.subckt` | **hecho** (§5.4); contrastado solo con ngspice en modo compatible, **no** con LTspice ni PSpice |
 | §7.6.3 `.param` en la exportación | **no hecho**: la importación evalúa las expresiones y el modelo canónico guarda números; el netlist exportado es el mismo circuito pero sin la expresión. Guardarla exige ampliar B.1 |
 | §7.6.2 fuera de B.6: `.func`, `B`, `S`/`W`, `T`/`O` (líneas), `PARAMS:` de subcircuito, `.lib`/`.include` del proyecto | fuera del subconjunto declarado (B.6); se rechazan con motivo |

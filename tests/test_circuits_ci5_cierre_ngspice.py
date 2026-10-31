@@ -176,3 +176,16 @@ def test_lo_exportado_de_un_model_simula_igual_en_ngspice():
     b = _ngspice(texto, "op", [f"v({n})" for n in nudos])
     for n in nudos:
         assert abs(a[f"v({n})"].real - b[f"v({n})"].real) < 1e-9
+
+
+def test_circuito2_de_cce_ngspice_coincide_con_pspice():
+    """Tercer simulador: el `.cir` real de CCE en ngspice frente a la `.out` de PSpice."""
+    import pathlib
+    datos = pathlib.Path(__file__).parent / "data" / "cce_pspice"
+    from test_circuits_spice import _lee_out_pspice
+    nudos, _f, _c = _lee_out_pspice((datos / "Circuito 2.out").read_text(encoding="utf-8"))
+    net = (datos / "Circuito 2.cir").read_text(encoding="utf-8").replace(".OPTIONS Numdgt=8\n", "")
+    ng = _ngspice(net, "op", [f"v({n})" for n in nudos if n != "10"])
+    for n in nudos:
+        if n != "10":
+            assert abs(ng[f"v({n})"].real - nudos[n]) < 1e-7, (n, ng[f"v({n})"], nudos[n])

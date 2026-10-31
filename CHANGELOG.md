@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-10-31 (7) - Circuitos CI-5: oráculo real de CCE en el repositorio
+
+- `Circuito 2.cir` y su `.out` de PSpice Lite (práctica 1.2 de CCE, aportados por el usuario) en `tests/data/cce_pspice/` con procedencia y SHA-256; la prueba ya no depende del OneDrive y lee los valores esperados de la `.out`. Contrastada además la tabla de Tellegen del informe del usuario (12 elementos, ΣP = 0) y ngspice frente a PSpice. 3 mutaciones del netlist detectadas.
+- CI-5 queda cerrada salvo reexportar `.param` como expresión.
+
 ## 2026-10-31 (6) - Circuitos CI-7: reverificación (reabierta)
 
 - El cierre de CI-7 comprobó la lista de §17.5 pero no los detalles obligatorios de §8.9.1/§8.10 de las mismas piezas: faltan MF/MG/GBW en el Bode del laboratorio, modo X-Y, Rout 50 Ω del generador, carga del multímetro virtual, RBW y diezmado min-max. CI-7 queda **reabierta** con esa lista (gate CI-7 §5).

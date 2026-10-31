@@ -1,9 +1,10 @@
 # SPDX-License-Identifier: MIT
 """CI-5 núcleo + CI-0 formato: SPICE de subconjunto y `circuits/1`.
 
-El oráculo real (Circuito 2.cir/.out de CCE) solo corre donde exista el
-fichero (licencia local, no viaja al repo): si falta, se salta y se dice.
-Todo lo demás corre en cualquier máquina.
+El oráculo real (Circuito 2.cir/.out de CCE, salida de PSpice Lite) está en
+`tests/data/cce_pspice/` desde el 2026-10-31 (antes solo existía en el
+OneDrive del usuario y la prueba se saltaba aquí). Todo corre en cualquier
+máquina.
 """
 
 from __future__ import annotations
@@ -20,29 +21,132 @@ from academic_core.domain.circuits.circuits.contrato import EntradaInvalida
 from academic_core.domain.circuits.circuits.solver import resolver_dc
 from academic_core.domain.circuits.units import parse_quantity as q
 
-CIRCUITO2 = pathlib.Path(
-    r"C:\Users\dmart\OneDrive\Ingenieria Electronica de Telecomunicaciones"
-    r"\1.º\1.º Cuatrimestre\CCE\PSPICE\Circuito 2.cir")
-CIRCUITO2_OUT = CIRCUITO2.with_suffix(".out")
+DATOS = pathlib.Path(__file__).parent / "data" / "cce_pspice"
+CIRCUITO2 = DATOS / "Circuito 2.cir"
+CIRCUITO2_OUT = DATOS / "Circuito 2.out"
+
+
+def _lee_out_pspice(texto: str) -> tuple[dict, dict, dict]:
+    """Nudos, corrientes de fuentes V y las líneas de G/H de un `.out` de PSpice."""
+    import re
+    bias = texto.split("SMALL SIGNAL BIAS SOLUTION", 1)[1].split("TOTAL POWER", 1)[0]
+    nudos = {n: float(v) for n, v in re.findall(r"\(\s*(\w+)\)\s*([-+0-9.E]+)", bias)}
+    fuentes = {n: float(v) for n, v in
+               re.findall(r"^\s+(V\w*)\s+([-+0-9.E]+)\s*$", bias.split("CURRENT", 1)[1], re.M)}
+    op = texto.split("OPERATING POINT INFORMATION", 1)[1]
+    controladas = {}
+    for bloque in re.split(r"\*{4} ", op)[1:]:
+        filas = [ln.split() for ln in bloque.splitlines() if ln.strip()]
+        nombres = next((f[1:] for f in filas if f[0] == "NAME"), [])
+        for f in filas:
+            if f[0] in ("V-SOURCE", "I-SOURCE"):
+                for nombre, v in zip(nombres, f[1:]):
+                    controladas.setdefault(nombre, {})[f[0]] = float(v)
+    return nudos, fuentes, controladas
+
+
+def _circuito2():
+    c, inf = SP.parse_spice(CIRCUITO2.read_text(encoding="utf-8", errors="replace"))
+    return c, inf, resolver_dc(c)
+
+
+def test_el_out_de_pspice_se_lee_entero():
+    nudos, fuentes, ctrl = _lee_out_pspice(CIRCUITO2_OUT.read_text(encoding="utf-8"))
+    assert set(nudos) == {"1", "2", "3", "4", "5", "6", "7", "10"}
+    assert fuentes == {"V1": -5.322e-3, "VHELP": 3.530e-3}
+    assert ctrl == {"G1": {"I-SOURCE": 2.941e-3},
+                    "H1": {"V-SOURCE": 7.059e-4, "I-SOURCE": -2.353e-3}}
 
 
 def test_circuito2_oraculo_pspice():
-    if not CIRCUITO2.exists():
-        pytest.skip("fichero local CCE/PSPICE no disponible aquí")
-    c, inf = SP.parse_spice(CIRCUITO2.read_text(encoding="utf-8",
-                                                errors="replace"))
+    """Nudos (8 cifras de PSpice), corrientes de V y el .OP de G1/H1, leídos del `.out`."""
+    nudos, fuentes, ctrl = _lee_out_pspice(CIRCUITO2_OUT.read_text(encoding="utf-8"))
+    c, inf, res = _circuito2()
     assert not inf.ignoradas, inf.ignoradas
     assert inf.renombrados.get("VHELP", "").startswith("V")
-    res = resolver_dc(c)
     assert res.sello.ok
-    espera = {"1": -4.25, "2": 10.0, "3": 7.05923877, "4": 11.17771630,
-              "5": 11.17701040, "6": 13.53032530, "7": 10.88364020,
-              "10": 0.0}
-    for nudo, ref in espera.items():
-        assert abs(float(res.solucion.tensiones[nudo]) - ref) < 1e-4, nudo
+    for nudo, ref in nudos.items():
+        # PSpice imprime 8 decimales y resuelve con su RELTOL: 1e-7 V cubre ambas cosas
+        assert abs(float(res.solucion.tensiones[nudo]) - ref) < 1e-7, nudo
     corrientes = {k: float(v) for k, v in res.solucion.corrientes.items()}
-    assert abs(corrientes["V1"] - -5.322e-3) < 1e-6
-    assert abs(corrientes["V9200"] - 3.530e-3) < 1e-6
+    vhelp = inf.renombrados["VHELP"]
+    # PSpice da 4 cifras en estas corrientes: se compara a media unidad de la última
+    assert abs(corrientes["V1"] - fuentes["V1"]) <= 0.5e-6
+    assert abs(corrientes[vhelp] - fuentes["VHELP"]) <= 0.5e-6
+    assert abs(corrientes["G1"] - ctrl["G1"]["I-SOURCE"]) <= 0.5e-6
+    assert abs(corrientes["H1"] - ctrl["H1"]["I-SOURCE"]) <= 0.5e-6
+    v_h1 = float(res.solucion.tensiones["4"] - res.solucion.tensiones["5"])
+    assert abs(v_h1 - ctrl["H1"]["V-SOURCE"]) <= 0.5e-7
+
+
+#: PSPICE.pdf (informe de la práctica 1.2 de CCE del usuario), p. 1, §1.2.1:
+#: (V en V, |I| en mA, P absorbida). En el informe la columna dice «mW», pero
+#: R2 y H1 vienen con «µ» (86,480764 µW y −1,6612612 µW): se leen en vatios con
+#: su prefijo, que es lo que cuadra con V·I.
+INFORME_TELLEGEN = {
+    "R1": ("2.6466851", "2.6466851", "7.0049420e-3"),
+    "R2": ("0.2940761", "0.2940761", "86.480764e-6"),
+    "R3": ("2.3533149", "2.3533149", "5.5380910e-3"),
+    "R4": ("4.11847753", "2.059238765", "8.4809287e-3"),
+    "R5": ("7.05923877", "3.529619385", "24.916426e-3"),
+    "R6": ("2.94076123", "1.470380615", "4.3240383e-3"),
+    "R7": ("14.24999997", "3.85135134324", "54.881757e-3"),
+    "R8": ("4.24999997", "1.14864864054", "4.8817567e-3"),
+    "H1": ("0.0007059", "2.3533149", "-1.6612612e-6"),
+    "G1": ("10.8836402", "2.9407612", "32.006187e-3"),
+    "I1": ("17.78032527", "5.0000000", "-88.901626e-3"),
+    "V1": ("10.00000000", "5.3217320", "-53.217320e-3"),
+}
+
+
+def _absorbidas_circuito2() -> dict:
+    """V, |I| y P absorbida de cada elemento, con el convenio de SPICE y las
+    tensiones del motor (la corriente de H se toma del motor: no hay otra)."""
+    c, inf, res = _circuito2()
+    v = {k: float(x) for k, x in res.solucion.tensiones.items()}
+    i_motor = {k: float(x) for k, x in res.solucion.corrientes.items()}
+    out = {}
+    for x in c.components:
+        if x.metadata.get("spice_serie_de"):
+            continue
+        ref, t = x.ref.upper(), x.type.upper()
+        if t == "R":
+            a, b = v[x.pins["1"]], v[x.pins["2"]]
+            r = float(x.value.to_base())
+            out[ref] = (abs(a - b), abs(a - b) / r, (a - b) ** 2 / r)
+        elif t in ("V", "H"):
+            u = v[x.pins["+"]] - v[x.pins["-"]]
+            i = i_motor[ref]                         # de + a − por dentro (SPICE)
+            out[ref] = (abs(u), abs(i), u * i)
+        elif t == "I":                               # SPICE: I1 1 6 5m, de 1 a 6 por dentro
+            i = -float(x.value.to_base())            # el canónico guarda −valor SPICE
+            u = v[x.pins["+"]] - v[x.pins["-"]]
+            out[ref] = (abs(u), abs(i), u * i)
+        elif t == "G":                               # G1 7 0 4 7 0.01
+            gm = -float(x.value.to_base())
+            i = gm * (v[x.parameters["cp"]] - v[x.parameters["cn"]])
+            u = v[x.pins["+"]] - v[x.pins["-"]]
+            out[ref] = (abs(u), abs(i), u * i)
+    return out
+
+
+@pytest.mark.parametrize("ref", sorted(INFORME_TELLEGEN))
+def test_circuito2_tabla_de_tellegen_del_informe(ref):
+    calc = _absorbidas_circuito2()[ref]
+    tension, corriente_ma, potencia = (float(s) for s in INFORME_TELLEGEN[ref])
+    # el informe copia PSpice con 7–8 cifras significativas
+    assert abs(calc[0] - tension) <= 1e-7 * max(1.0, tension) + 1e-7, (ref, calc[0])
+    assert abs(calc[1] * 1e3 - corriente_ma) <= 1e-6 * max(1.0, corriente_ma), (ref, calc[1])
+    assert abs(calc[2] - potencia) <= 2e-7 * abs(potencia) + 1e-9, (ref, calc[2])
+
+
+def test_circuito2_tellegen_suma_cero():
+    p = _absorbidas_circuito2()
+    vhelp = _circuito2()[1].renombrados["VHELP"].upper()
+    assert set(p) - {vhelp} == set(INFORME_TELLEGEN)   # los 12 del informe
+    assert p[vhelp][2] == 0                          # VHELP es 0 V: no absorbe nada
+    assert abs(sum(x[2] for x in p.values())) < 1e-15
+    assert abs(sum(float(s[2]) for s in INFORME_TELLEGEN.values())) < 1e-8   # y el informe también
 
 
 def test_sufijos_spice():
