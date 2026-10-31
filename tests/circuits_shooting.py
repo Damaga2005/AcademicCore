@@ -372,3 +372,63 @@ def punto_inicial_colpitts_gp(*, i, beta, rc, par: dict, rb_ext=1000.0, vcc=15.0
     vb = -rb_ext * ib
     vbi = vb - r * ib
     return np.array([vcc - rc * i, vb + amplitud, 0.0, vcc - rc * i - vb, vbi - vbe, vbi])
+
+
+def hartley_gp(*, ce, i, beta, par: dict, l1=10e-6, l2=5e-6, m=2e-6, c1=1e-9, r1=1000.0, vcc=30.0,
+               temperatura=300.15, ngspice=True) -> Sistema:
+    """Hartley con el BJT de Gummel–Poon nativo, escrito a partir del netlist de ngspice de
+    `circuits_gp_ngspice`/`hart_ng` (R1 y L1 en paralelo de VCC al colector, L2 de la base a masa,
+    K entre L1 y L2 con los puntos en VCC y en la base, C1 de la base al colector, IE = `i`
+    sin factor de β), no del dominio. Estado `[v_c, v_b, i_1, i_2, v_e, v_bi]`: `i_1` entra en L1
+    desde VCC, `i_2` va de la base a masa.  `L1·i̇1 + M·i̇2 = VCC − v_c`, `M·i̇1 + L2·i̇2 = v_b`."""
+    vt = vt_de(temperatura, ngspice)
+    p = dict(is_=1e-15, tf=None, cje=None, vje=0.75, mje=0.33, cjc=None, vjc=0.75, mjc=0.33,
+             fc=0.5, rb=None, rbm=None, irb=None)
+    p.update(par)
+    is_, tf = p["is_"], p["tf"] or 0.0
+    rb = p["rb"]
+    rbm = rb if p["rbm"] is None else p["rbm"]
+
+    def fm(x):
+        vc, vb, i1, i2, ve, vbi = x
+        vbe, vbc = vbi - ve, vbi - vc
+        ebe, ebc = np.exp(vbe / vt), np.exp(vbc / vt)
+        icc = is_ * (ebe - ebc) - is_ * (ebc - 1)
+        ibd = is_ / beta * (ebe - 1) + is_ * (ebc - 1)
+        ib_est = is_ / beta * (ebe - 1)
+        gm = is_ / vt * ebe
+        cbe = tf * gm + _cj(vbe, p["cje"], p["vje"], p["mje"], p["fc"])
+        cbc = _cj(vbc, p["cjc"], p["vjc"], p["mjc"], p["fc"])
+        r = _rb_ib(ib_est, rb, rbm, p["irb"]) if rb is not None else 0.0 * vbe
+        ibx = (vb - vbi) / r if rb is not None else 0.0 * vb
+        fx = np.array([
+            (vcc - vc) / r1 + i1 - icc,
+            -i2 - ibx,
+            vcc - vc,
+            vb,
+            icc + ibd - i,
+            ibx - ibd,
+        ], dtype=x.dtype)
+        z = 0.0 * x[0]
+        mm = np.array([[z] * 6 for _ in range(6)], dtype=x.dtype)
+        mm[0, 0], mm[0, 1], mm[0, 5] = c1 + cbc, -c1, -cbc
+        mm[1, 0], mm[1, 1] = -c1, c1
+        mm[2, 2], mm[2, 3] = l1, m
+        mm[3, 2], mm[3, 3] = m, l2
+        mm[4, 4], mm[4, 5] = ce + cbe, -cbe
+        mm[5, 4], mm[5, 0], mm[5, 5] = -cbe, -cbc, cbe + cbc
+        return fx, mm
+    return Sistema(lambda x: fm(x)[0], lambda x: fm(x)[1], fm)
+
+
+def punto_inicial_hartley_gp(*, i, beta, par: dict, vcc=30.0, temperatura=300.15, ngspice=True,
+                             amplitud=0.05) -> np.ndarray:
+    """Continua del Hartley GP (L1 y L2 son cortos: v_c = VCC, v_b = 0) más una amplitud en v_b."""
+    vt = vt_de(temperatura, ngspice)
+    is_ = par.get("is_", 1e-15)
+    vbe = vt * math.log(i / is_ + 1)
+    ib = i / beta
+    rb = par.get("rb")
+    r = 0.0 if rb is None else float(_rb_ib(ib, rb, par.get("rbm") or rb, par.get("irb")))
+    vbi = -r * ib
+    return np.array([vcc, amplitud, i, -ib, vbi - vbe, vbi])
