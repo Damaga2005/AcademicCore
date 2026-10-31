@@ -2,7 +2,7 @@
 """CI-5 núcleo + CI-0 formato: SPICE de subconjunto y `circuits/1`.
 
 El oráculo real (Circuito 2.cir/.out de CCE, salida de PSpice Lite) está en
-`tests/data/cce_pspice/` desde el 2026-10-31 (antes solo existía en el
+`tests/fixtures/cce_pspice/` desde el 2026-10-31 (antes solo existía en el
 OneDrive del usuario y la prueba se saltaba aquí). Todo corre en cualquier
 máquina.
 """
@@ -21,7 +21,7 @@ from academic_core.domain.circuits.circuits.contrato import EntradaInvalida
 from academic_core.domain.circuits.circuits.solver import resolver_dc
 from academic_core.domain.circuits.units import parse_quantity as q
 
-DATOS = pathlib.Path(__file__).parent / "data" / "cce_pspice"
+DATOS = pathlib.Path(__file__).parent / "fixtures" / "cce_pspice"
 CIRCUITO2 = DATOS / "Circuito 2.cir"
 CIRCUITO2_OUT = DATOS / "Circuito 2.out"
 

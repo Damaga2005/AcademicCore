@@ -1,0 +1,117 @@
+
+**** 12/11/23 17:48:12 ****** PSpice Lite (October 2012) ****** ID# 10813 ****
+
+ Circuito 2
+
+
+ ****     CIRCUIT DESCRIPTION
+
+
+******************************************************************************
+
+
+
+
+*RESISTENCIAS
+
+R1 6 7 1K
+R2 4 7 1K
+R3 6 5 1K
+R4 4 3 2K
+R5 3 10 2K
+R6 2 3 2K
+R7 1 2 3.7K
+R8 1 0 3.7K
+
+
+V1 2 0 DC 10
+I1 1 6 DC 5m
+
+H1 4 5 VHELP 0.2
+VHELP 10 0 0
+G1 7 0 4 7 0.01
+
+.OPTIONS Numdgt=8
+.OP
+.END
+
+**** 12/11/23 17:48:12 ****** PSpice Lite (October 2012) ****** ID# 10813 ****
+
+ Circuito 2
+
+
+ ****     SMALL SIGNAL BIAS SOLUTION       TEMPERATURE =   27.000 DEG C
+
+
+******************************************************************************
+
+
+
+ NODE   VOLTAGE     NODE   VOLTAGE     NODE   VOLTAGE     NODE   VOLTAGE
+
+
+(    1)-4.24999997 (    2) 10.00000000                   (    3) 7.05923877     
+
+(    4) 11.17771630                   (    5) 11.17701040                       
+
+(    6) 13.53032530                   (    7) 10.88364020                       
+
+(   10) 0.00000000 
+
+
+
+
+    VOLTAGE SOURCE CURRENTS
+    NAME         CURRENT
+
+    V1          -5.322E-03
+    VHELP        3.530E-03
+
+    TOTAL POWER DISSIPATION   5.32E-02  WATTS
+
+
+**** 12/11/23 17:48:12 ****** PSpice Lite (October 2012) ****** ID# 10813 ****
+
+ Circuito 2
+
+
+ ****     OPERATING POINT INFORMATION      TEMPERATURE =   27.000 DEG C
+
+
+******************************************************************************
+
+
+
+
+
+
+**** VOLTAGE-CONTROLLED CURRENT SOURCES
+
+
+NAME         G1        
+I-SOURCE     2.941E-03
+
+
+**** CURRENT-CONTROLLED VOLTAGE SOURCES
+
+
+NAME         H1        
+V-SOURCE     7.059E-04
+I-SOURCE    -2.353E-03
+
+          JOB CONCLUDED
+
+**** 12/11/23 17:48:12 ****** PSpice Lite (October 2012) ****** ID# 10813 ****
+
+ Circuito 2
+
+
+ ****     JOB STATISTICS SUMMARY
+
+
+******************************************************************************
+
+
+
+  Total job time (using Solver 1)   =        0.00
+

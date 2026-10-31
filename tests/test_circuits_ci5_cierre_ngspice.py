@@ -181,7 +181,7 @@ def test_lo_exportado_de_un_model_simula_igual_en_ngspice():
 def test_circuito2_de_cce_ngspice_coincide_con_pspice():
     """Tercer simulador: el `.cir` real de CCE en ngspice frente a la `.out` de PSpice."""
     import pathlib
-    datos = pathlib.Path(__file__).parent / "data" / "cce_pspice"
+    datos = pathlib.Path(__file__).parent / "fixtures" / "cce_pspice"
     from test_circuits_spice import _lee_out_pspice
     nudos, _f, _c = _lee_out_pspice((datos / "Circuito 2.out").read_text(encoding="utf-8"))
     net = (datos / "Circuito 2.cir").read_text(encoding="utf-8").replace(".OPTIONS Numdgt=8\n", "")
