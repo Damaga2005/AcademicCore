@@ -318,8 +318,10 @@ class EngineeringPanel(QWidget):
         edit.addSpacing(12)
         self.btn_snapshot = QPushButton("Guardar versión")
         self.btn_versions = QPushButton("Versiones…")
+        self.btn_export_img = QPushButton("Exportar esquema…")
         for b, tip in ((self.btn_snapshot, "Guardar una copia del circuito para poder volver a ella"),
-                       (self.btn_versions, "Ver las copias guardadas: comparar con la actual o restaurar")):
+                       (self.btn_versions, "Ver las copias guardadas: comparar con la actual o restaurar"),
+                       (self.btn_export_img, "Guardar el esquema como imagen PNG o SVG")):
             b.setProperty("class", "subtle")
             b.setToolTip(tip)
             edit.addWidget(b)
@@ -479,6 +481,7 @@ class EngineeringPanel(QWidget):
         self.btn_pull.clicked.connect(self._traer)
         self.btn_library.clicked.connect(self._biblioteca)
         self.btn_snapshot.clicked.connect(self._snapshot)
+        self.btn_export_img.clicked.connect(self._exportar_esquema)
         self.btn_versions.clicked.connect(self._versions)
         # Scoped to the schematic page: the netlist editor keeps its own Ctrl+A/C/V/X.
         self._edit_shortcuts: list[QShortcut] = []
@@ -486,7 +489,8 @@ class EngineeringPanel(QWidget):
                           ("Ctrl+Shift+Z", self._redo), ("Ctrl+C", self._copy_selection),
                           ("Ctrl+X", self._cut_selection), ("Ctrl+V", self._paste_clipboard),
                           ("Ctrl+Shift+V", self._paste_in_place), ("Ctrl+D", self._duplicate_selection),
-                          ("Ctrl+A", self._select_all)):
+                          ("Ctrl+A", self._select_all), ("Ctrl+F", self._buscar_en_esquema),
+                          ("F5", self._f5)):
             sc = QShortcut(QKeySequence(seq), self.schematic)
             sc.setContext(Qt.ShortcutContext.WidgetWithChildrenShortcut)
             sc.activated.connect(slot)
@@ -514,6 +518,7 @@ class EngineeringPanel(QWidget):
         self.btn_import_spice.setEnabled(bool(self.project))
         self.btn_oracle.setEnabled(bool(self.project and self.circuit_name))
         self.btn_snapshot.setEnabled(bool(self.project and self.circuit_name))
+        self.btn_export_img.setEnabled(bool(self.project and self.circuit_name))
         self.btn_versions.setEnabled(bool(self.project and self.circuit_name))
         self.btn_share.setEnabled(bool(self.project and self.circuit_name))
         self.btn_pull.setEnabled(bool(self.project and self.circuit_name))
@@ -682,6 +687,7 @@ class EngineeringPanel(QWidget):
         canvas.rename_net_requested.connect(self._sch_rename)
         canvas.arrange_requested.connect(self._arrange)
         canvas.selection_changed.connect(lambda _refs: self._sync_edit_actions())
+        canvas.palette_requested.connect(self._paleta_ordenes)
 
     # -- history and clipboard ---------------------------------------------------------------
     def _hist_key(self) -> tuple:
@@ -1072,6 +1078,9 @@ class EngineeringPanel(QWidget):
                 "netlist": self.eng.netlist_jerarquico(project, nombre),
                 "informe": self.eng.informe_practica(project, nombre, "md"),
                 "spice": self.eng.spice_netlist(project, nombre),
+                "arbol": self.eng.arbol_texto(project, nombre),
+                "circuitikz": self.eng.circuitikz_texto(
+                    project, nombre, self.schematic.canvas.style_id()),
             }
         except Exception as e:
             show_ui_error(self, e, "Salidas")
@@ -2219,7 +2228,78 @@ class EngineeringPanel(QWidget):
     _SALIDA_FILTROS = {"bom": ("CSV (*.csv)", ".csv"),
                        "netlist": ("Netlist (*.cir *.net)", ".cir"),
                        "informe": ("Markdown (*.md)", ".md"),
-                       "spice": ("SPICE (*.cir *.sp)", ".cir")}
+                       "spice": ("SPICE (*.cir *.sp)", ".cir"),
+                       "arbol": ("Texto (*.txt)", ".txt"),
+                       "circuitikz": ("LaTeX (*.tex)", ".tex")}
+
+    # -- teclado y ayudas del editor (§7.2, §7.11, §17.6) ---------------------------------
+    def _paleta_ordenes(self) -> None:
+        """«/»: colocar por nombre (r, c, l, d, q, m, a, v, i, gnd, net…), con autocompletado."""
+        from PySide6.QtWidgets import QInputDialog
+
+        from academic_core.domain.circuits.circuits import editor_ayudas as EA
+        texto, ok = QInputDialog.getItem(self, "Paleta de órdenes", "Pieza u orden:",
+                                         EA.sugerencias(""), 0, True)
+        if not ok or not texto.strip():
+            return
+        orden = EA.orden_paleta(texto)
+        canvas = self.schematic.canvas
+        if orden is None:
+            canvas.hint.emit(f"«{texto}» no es una pieza ni una orden de la paleta")
+        elif orden[0] == "colocar":
+            canvas.set_tool(orden[1])
+            canvas.tool_changed.emit(orden[1])
+            canvas.hint.emit(f"Clic en el lienzo para colocar: {E.BIBLIO[orden[1]].nombre}")
+        elif orden[0] == "herramienta":
+            canvas.set_tool(orden[1])
+            canvas.tool_changed.emit(orden[1])
+        elif orden[0] == "etiqueta":
+            canvas.hint.emit("Doble clic sobre un cable para poner nombre (etiqueta) a su red")
+        else:
+            information(self, "Paleta", orden[1])
+
+    def _buscar_en_esquema(self) -> None:
+        """Ctrl+F: selecciona las piezas que casan por referencia, tipo, red o valor."""
+        from academic_core.domain.circuits.circuits.editor_ayudas import busca
+        circuit = self._view_circuit()
+        if circuit is None:
+            return
+        v = prompt_form(self, "Buscar", [("texto", "Referencia, tipo, red o valor", "", "text")],
+                        context="«4k7» encuentra la resistencia de 4,7 kΩ aunque se escribiera "
+                                "4700 Ω.", primary="Buscar")
+        if not v:
+            return
+        hallado = busca(circuit, v["texto"])
+        canvas = self.schematic.canvas
+        canvas.selected = None
+        if hallado:
+            canvas._set_selection(Selection(frozenset(h.ref.upper() for h in hallado)))
+        n = len(hallado)
+        canvas.hint.emit("Sin coincidencias" if not n else
+                         f"{n} coincidencia{'s' if n != 1 else ''}: "
+                         + ", ".join(f"{h.ref} ({h.por})" for h in hallado[:6]))
+
+    def _f5(self) -> None:
+        """F5 (§17.6): calcular el circuito elegido."""
+        if self.btn_calc.isEnabled():
+            self.btn_calc.click()
+
+    def _exportar_esquema(self) -> None:
+        """El esquema tal como se ve, a PNG o SVG."""
+        from PySide6.QtWidgets import QFileDialog
+        if not (self.project and self.circuit_name):
+            return
+        path, _ = QFileDialog.getSaveFileName(
+            self, "Exportar esquema", f"{self.circuit_name}.svg",
+            "SVG (*.svg);;PNG (*.png)")
+        if not path:
+            return
+        try:
+            self.schematic.canvas.exporta_imagen(path)
+        except Exception as e:
+            show_ui_error(self, e, "Exportar esquema")
+            return
+        information(self, "Esquema exportado", f"Guardado en {path}.")
 
     def _exportar_salida(self, clave: str, texto: str) -> None:
         """Guardar una salida en disco; el filtro sale de la pestaña activa."""

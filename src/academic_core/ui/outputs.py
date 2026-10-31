@@ -16,7 +16,8 @@ from academic_core.ui.dialogs import DialogFrame
 
 #: clave -> título de la pestaña, en el orden en que se muestran.
 SALIDAS = (("bom", "Lista de materiales"), ("netlist", "Netlist"),
-           ("informe", "Informe"), ("spice", "Netlist SPICE"))
+           ("informe", "Informe"), ("spice", "Netlist SPICE"),
+           ("arbol", "Árbol"), ("circuitikz", "LaTeX (circuitikz)"))
 
 
 class OutputsDialog(DialogFrame):
@@ -25,8 +26,8 @@ class OutputsDialog(DialogFrame):
     def __init__(self, parent, textos: dict, *, exportar=None):
         super().__init__(
             parent, "Salidas del circuito",
-            context="Lista de materiales, netlist con jerarquía, informe de práctica "
-                    "y netlist SPICE (§B.6).",
+            context="Lista de materiales, netlist con jerarquía, informe de práctica, "
+                    "netlist SPICE (§B.6), árbol de la jerarquía y el esquema en LaTeX.",
             primary="Cerrar", secondary=None)
         self.exportar = exportar
         self._claves = [clave for clave, _ in SALIDAS]

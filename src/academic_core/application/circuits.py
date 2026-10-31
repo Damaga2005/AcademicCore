@@ -933,6 +933,18 @@ class CircuitsService:
             texto = "\n".join([cabecera] + [f"* AVISO: {a}" for a in avisos] + [resto])
         return texto
 
+    def arbol_texto(self, project: str, circuit_name: str) -> str:
+        """La jerarquía del circuito (piezas y hojas de cada bloque), §7.2."""
+        from academic_core.domain.circuits.circuits.editor_ayudas import arbol
+        circuito, biblioteca = self._circuito_y_biblioteca(project, circuit_name)
+        return "\n".join(arbol(circuito, biblioteca)) + "\n"
+
+    def circuitikz_texto(self, project: str, circuit_name: str, estilo: str = "iec") -> str:
+        """El esquema como documento LaTeX `circuitikz` (§7.2 «Salida»)."""
+        from academic_core.application.circuitikz import circuitikz
+        circuito, _biblioteca = self._circuito_y_biblioteca(project, circuit_name)
+        return circuitikz(circuito, estilo)
+
     def importar_spice(self, project: str, texto: str, nombre: str = "") -> tuple:
         """Trae un netlist SPICE como circuito **nuevo** del proyecto (§B.6).
 
