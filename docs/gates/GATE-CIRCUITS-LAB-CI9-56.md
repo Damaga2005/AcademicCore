@@ -119,13 +119,14 @@ contrastarlo con ngspice, y (4) ampliar `ModeloGP` y las filas de verificación.
 que acepta parámetros que no verifica. Hoy `ModeloGP` no tiene campos para ellos, de modo que no se ignoran en
 silencio: no se pueden especificar.
 
-## 6. `external`: recuento (marcador `external`, 159 pruebas)
+## 6. `external`: recuento completo y atribuible (marcador `external`, 159 pruebas, ngspice 42)
 
 | Tanda | Pasadas | Falladas | Omitidas |
 |---|---|---|---|
 | ficheros posteriores a `cierre_grado32` incluido (112) | 107 | 3 | 2 |
 | `ci9_53_ngspice`, `ci9_54_ngspice` (16) | 16 | 0 | 0 |
-| anteriores restantes (31) | en curso | — | — |
+| anteriores restantes (31: `ci9_10_ngspice`, `ci9_1_ngspice`, `ci9_6_ngspice`, `ci9_balance_armonico`) | 31 | 0 | 0 |
+| **Total (159)** | **154** | **3** | **2** |
 
 Las 3 fallos son las pruebas de F7 que fijan `ngspice 47` (`NGSPICE_VERSION = "47"`) y aquí hay la 42: con la 47
 compilada aparte (`PATH`) esas tres pasan (9 passed, 1 omitida). Omitidas: `tasklist` (solo Windows) y el arranque
