@@ -81,6 +81,12 @@ gate: la ola 9 abre lo que la 8 dejó, la 13 lo que la 12 dejó, etc.).
    CI-9 (MOS en par diferencial, Sallen-Key y Wien), CI-4/CI-7 (ruido gráfico),
  RF (adaptación) y simulación (THD).
 
+> **Nota de corrección (2026-10-31, `GATE-CIRCUITS-LAB-CI0-CI5-CIERRE.md` §3).**
+> El criterio (b) de §1 no está cumplido. Los casos de `circuits/examenes.py`
+> no citan ningún examen: sus fuentes son ejemplos del propio spec, el catálogo
+> de ecuaciones, los anexos y el banco canónico. Son casos de regresión, no
+> ejercicios reales de examen. CI-2 queda **cerrada salvo (b)**.
+
 ## 5. Lo que **no** es cierre de CI-2
 
 El catálogo de §5 (81 tipos `CI-CCE-n` / `CI-AC-n`) es la **semilla** de la

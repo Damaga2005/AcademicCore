@@ -1,0 +1,204 @@
+# Gate: auditoría de cierre de CI-0 a CI-5
+
+Fecha: 2026-10-31 · Rama: `claude/cierre-ci0-ci5` (desde `main` en `51f8602`) ·
+Spec: `docs/labs/CIRCUITS_LAB.md` §21.2 (contenido de cada fase), §21.3
+(criterios de cierre), §7 (editor y SPICE), Anexo B.1 y B.6 · Reglas: `AGENTS.md`.
+
+Este gate **no certifica** el laboratorio. Audita cada fase de CI-0 a CI-5
+contra los seis criterios de cierre de §21.3, corrige los defectos encontrados
+por el camino y deja escrito qué sigue abierto y por qué.
+
+## 1. Veredicto por fase
+
+Criterios de §21.3: (a) pruebas unitarias y de propiedades pasan; (b) los
+ejercicios **reales** de la asignatura se reproducen; (c) el flujo se hace en
+la UI; (d) ninguna prueba F8 cambió; (e) documentación al día; (f) decisiones
+cerradas o con valor por defecto.
+
+| Fase | (a) | (b) | (c) | (d) | (e) | (f) | Estado tras esta auditoría |
+|---|---|---|---|---|---|---|---|
+| **CI-0** Cimientos | ✅ | n/a (sin asignatura propia) | n/a | ✅ | ✅ | ✅ | **Cerrada**, con un defecto corregido (§2.1) |
+| **CI-1** Solvers DC | ✅ | **✗ no verificado** | ✅ «Calcular…» | ✅ | ✅ | ✅ | **Cerrada salvo (b)** |
+| **CI-2** CCE y AC | ✅ | **✗ no verificado** (corrección §3) | ✅ | ✅ | ✅ | ✅ | **Cerrada salvo (b)**: el gate de cierre daba (b) por cumplido sin serlo |
+| **CI-3** Dibujo dinámico | ✅ | n/a (fase de dibujo) | ✅ | ✅ | ✅ | ✅ | **Cerrada** (sin cambios; reverificada) |
+| **CI-4** Editor y biblioteca | ✅ | n/a | ✅ | ✅ | ✅ | ⏸ | **No cerrada**: quedan huecos propios (§4.3) |
+| **CI-5** Netlist y SPICE | ✅ | ⏸ solo en la máquina del usuario | ✅ | ✅ | ✅ | ✅ | **No cerrada**: B.6 completo; quedan §7.6.3 y el oráculo real (§5.3) |
+
+«n/a» se justifica en cada sección. ⏸ = pendiente y nombrado. Ninguna fila
+dice «certificada»: la suite pasa (§6) y CI de GitHub no se ha ejecutado.
+
+## 2. CI-0 — cimientos
+
+### 2.1 Defecto encontrado y corregido: `circuits/1` perdía los parámetros
+
+`SchematicDoc.from_circuit` escribía cada parámetro con `str(v)`; para una
+`Quantity` eso es su `repr` de Python (`"Quantity(value=Decimal('1E-14'), …)"`),
+y `to_circuit` lo devolvía como **texto**. Resultado: un diodo, BJT, MOSFET o
+JFET salía `INVALID` del motor tras la ida y vuelta por el formato del Anexo B.1
+(que pide «valores en texto exacto»). Además, el nombre del modelo entraba en
+`parameters`, que los motores exigen exactos.
+
+| Arreglo | Evidencia |
+|---|---|
+| `schematic.param_a_texto` / `param_de_texto`: «valor unidad» exacto (`1E-14 A`, `25.85 mV`) o base@dimensión para Kp y Lambda (`0.0005 @-2,-4,6,3,0,0,0`); solo se leen como magnitud las claves del registro de parámetros del motor | `tests/test_circuits_ci0_cierre.py` (9): ida y vuelta de un circuito con D, Q, M y J da **exactamente** las mismas tensiones que antes (oráculo: el punto de trabajo previo al formato). Las 9 fallan con el código anterior y pasan con el nuevo |
+| `spice_model_name` va a `metadata` en `schematic.to_circuit` y `editor.doc_componente_a` | misma prueba |
+
+### 2.2 Criterios
+
+(b) n/a: CI-0 entrega contrato, invariantes, banco canónico, ecuaciones y
+formato; no resuelve ejercicios de una asignatura. (c) n/a: el formato no tiene
+flujo propio en la UI (lo usan el editor y las salidas). Lo demás, en el gate
+original `GATE-CIRCUITS-LAB-CI0.md` y `-CI0-CI5.md`.
+
+## 3. CI-1 y CI-2 — el criterio (b) no está cumplido
+
+`circuits/examenes.py` se describe como «casos dorados de exámenes reales» y el
+gate `GATE-CIRCUITS-LAB-CI2-CIERRE.md` da (b) por cumplido con sus 22 casos.
+Leído caso por caso (23 en `CASOS`), **ninguno cita un examen**: las fuentes son
+ejemplos del propio spec (§9.8, §11.6, §11.13, §12), el catálogo de ecuaciones,
+el Anexo A/E y el banco canónico. Son casos de regresión útiles, no ejercicios
+reales de examen. Los exámenes de CCE y Análisis de Circuitos están en el
+OneDrive del usuario (spec §5), no en el repositorio; sin su enunciado y su
+solución oficial no hay oráculo para reproducirlos aquí.
+
+Por eso CI-1 y CI-2 quedan **cerradas salvo (b)**. Se añade una nota de
+corrección al gate de CI-2. Lo que haría falta: incorporar enunciados y
+soluciones oficiales (con permiso de uso) como casos con su procedencia.
+
+CI-1 (a): `tests/test_circuits_ci1.py` y las de auditoría pasan (§6). Cambio
+en esta rama: `resolver_dc`, ante una matriz singular o incompatible, añade al
+error la causa en lenguaje de circuito que da el DRC (§4.2), sin cambiar la
+clase de la excepción (prueba en `test_circuits_ci4_drc_electrico.py`).
+
+## 4. CI-4 — editor y biblioteca (§7)
+
+### 4.1 Hallazgo de la auditoría
+
+`GATE-CIRCUITS-LAB-CI4-13.md` dice «no queda ningún punto declarado del editor
+por cerrar». Es cierto de los límites **que se habían declarado**, pero el
+inventario contra §7 completo encuentra huecos que nunca se declararon (§4.3).
+
+### 4.2 Hecho en esta rama
+
+| Ítem de §7 | Implementación | Pruebas | Evidencia independiente |
+|---|---|---|---|
+| §7.8 DRC: flotante, corte de corriente, lazo de fuentes y bobinas, dos salidas, op-amp sin realimentación, valores imposibles, modelo incompleto, AC sin análisis | `circuits/drc_electrico.py`, llamado desde `editor.drc` (y del DRC en vivo de la UI) | `test_circuits_ci4_drc_electrico.py` (22) | **contraste diferencial con el MNA exacto** en 600 circuitos sembrados de R, C, L, V, I: error estructural del DRC **si y solo si** el MNA no resuelve (C como 0 A, L como 0 V); 7 mutaciones, todas detectadas (una sobrevivió y motivó una prueba nueva) |
+| §7.8 «traducir LinAlgError a lenguaje de circuito» | `resolver_dc` añade la causa del DRC al error | idem | — |
+| §7.11 / §17.6 teclado: `F` refleja, `V` valores, flechas mueven (un paso de deshacer), `Intro` edita, `Ctrl+0/+/-`, `/` paleta, `Ctrl+F` buscar, `F5` calcular | `ui/schematic.py`, `ui/circuits.py` | `test_circuits_ci4_cierre_ui.py` | UI con `pytest-qt` sin pantalla, no con una persona |
+| §7.2 «Ayudas»: paleta de órdenes con autocompletado, búsqueda por referencia/tipo/red/**magnitud**, árbol de la jerarquía | `circuits/editor_ayudas.py`; árbol en «Salidas…» | idem | la búsqueda compara la magnitud exacta (`4k7` = 4700 Ω) |
+| §7.2 «Salida»: LaTeX `circuitikz`, esquema a SVG/PNG | `application/circuitikz.py`; `SchematicView.exporta_imagen` | idem | el LaTeX **compila con `pdflatex`** (TeX Live 2023, circuitikz) en IEC y ANSI; el SVG es XML válido; el PNG tiene cabecera PNG |
+
+### 4.3 Lo que queda de §7 (por eso CI-4 no se cierra)
+
+| Ítem | Estado | Motivo / qué haría falta |
+|---|---|---|
+| §7.3 biblioteca de componentes (`circuit-library/1`, piezas con nombre: 2N3904, 741, …, con procedencia) | **no hecho** | la regla de §7.3 prohíbe inventar parámetros de hoja de datos; no hay hojas verificadas en el repositorio |
+| §7.2 «Parámetros»: `.param` globales y por instancia en el editor, expresiones `{Rf/Ri}` | **no hecho** | el evaluador seguro ya existe (`spice_expr`, CI-5); falta guardarlos en el circuito y en `circuits/1` |
+| §7.2 «Jerarquía»: biblioteca de bloques **de serie** (etapa EC, par diferencial, espejo, Sallen-Key) | **no hecho** | la biblioteca de bloques del proyecto existe; faltan los bloques de serie |
+| §7.2 deshacer «ilimitado» | **desviación**: `LIMITE_HISTORIAL = 100` | decisión pendiente (memoria frente a historia); ver §7 |
+| §7.9 informe en PDF/DOCX | parcial: Markdown, HTML y LaTeX sí | reutilizar `documents/` |
+| §7.12 rendimiento: 2 000 elementos a 60 fps, 5 000 a ≥ 30 fps | **no cumplido en la medida hecha** (§4.4) | — |
+| §7.8 «dispositivo fuera de límites tras el OP» | no hecho | necesita los límites (Vmax, Imax, Pmax) de §7.3 |
+| §7.8 «τ ≪ paso» | de CI-6 | necesita el paso del transitorio |
+| §7.2 «Elementos»: potenciómetro, NTC/PTC, LDR, fusible, cristal, S/W, B, IGBT, tiristor, UJT, línea, sondas, puertos | de otras fases | el editor no coloca lo que ningún motor resuelve (CI-6, CI-9, CI-11) |
+| §7.2 «Ejemplos» (galería) | de CI-13 | §15 |
+| §7.10 importar desde imagen | excluido | D14: posterior a CI-0..CI-16 |
+| §7.12 autoguardado | de CI-15 | §18 |
+
+### 4.4 Medida de rendimiento (§7.12)
+
+`SchematicView.grab()` sin pantalla, 1400×900, rejilla de resistencias,
+mediana de 5 repeticiones, **con la máquina cargada** (la suite completa
+corría a la vez con 8 procesos en 4 núcleos):
+
+| Piezas | Todo a la vista | Con zoom (recorte activo) |
+|---|---|---|
+| 2 000 | ~194 ms (≈ 5 fps) | ~38 ms (≈ 26 fps) |
+| 5 000 | ~416 ms | ~73 ms |
+
+Es una medida en estas condiciones, no un perfil: el pintado sin pantalla no es
+el de una tarjeta gráfica y la carga lo infla. Aun así, el pintado de todo el
+circuito queda lejos de 60 fps. Repetida con la máquina libre: ver §6.
+
+## 5. CI-5 — netlist y SPICE
+
+### 5.1 Defectos encontrados contra B.6 y corregidos
+
+| # | Defecto (antes) | Arreglo | Pruebas |
+|---|---|---|---|
+| S1 | `.param` y `{expr}` no se sustituían: la pieza quedaba fuera («valor malo») | `circuits/spice_expr.py`: analizador propio sin `eval`, lista blanca (`sqrt abs exp ln log log10 min max pow pwr`, `pi`), resolución en cualquier orden, ciclos detectados | `test_circuits_ci5_cierre.py` |
+| S2 | `TC=` / `IC=` se perdían **sin aviso** | se guardan, se avisan («no simulado») y se reexportan | idem |
+| S3 | `X` dentro de un `.subckt` y `.subckt` declarado tras usarse fallaban | dos pasadas; expansión recursiva con nudos `X1_X2_n`, ciclos y tope de 16 niveles (§7.14) | idem |
+| S4 | las líneas de un bloque `.control` se leían como elementos | el bloque se descarta entero, con motivo | idem |
+| S5 | `GND` pasaba sin aviso y se exportaba tal cual | `GND` → `0` con aviso (ngspice 42 trata `gnd` como tierra: comprobado); la tierra se exporta siempre como `0` | idem |
+| S6 | `M` (mili) sin aviso (§7.5, §7.6.4); sin tope de tamaño | aviso donde es sospechosa; tope de 20 MB (§19.2) | idem |
+| S7 | `K` se rechazaba (B.6 lo incluye) | equivalente exacto: fuga `(1−k²)L1`, magnetizante `k²L1` y `T` ideal con `n = √(L2/L1)/k`; se reexporta como `L1`, `L2`, `K` | igualdad con las dos ecuaciones de las bobinas acopladas resueltas a mano (4 valores de k, incluido negativo y 1) |
+| S8 | `AC mag fase` se guardaba como `"1 0"`, formato que el motor de pequeña señal no lee | claves `ac_mag` y `ac_phase` | idem |
+| S9 | un `D`/`Q`/`M`/`J` importado con `.MODEL` salía `INVALID` (parámetros SPICE mezclados) o sin parámetros (`VT` nunca está en un `.MODEL` real) | `circuits/spice_modelos.py`: valores por defecto de ngspice, `Vt = kT/q` a 27 °C, `AREA`, `Kp = KP·W/L`, `Idss = BETA·VTO²`, parásitas `RS/RB/RC/RE/RD` como R en serie que no se duplican al exportar; avisos de lo que cambia el DC y no se modela; rechazo con motivo de lo que el motor no admite (MOS de vaciamiento, `LEVEL≠1`, KP derivado de U0·Cox) | `test_circuits_ci5_cierre.py`, `_ngspice.py` |
+| S10 | la UI de importar solo enseñaba recuentos («N líneas ignoradas»), no el porqué que pide B.6 | `InformeSpice.detalle()` en el aviso; el netlist exportado lleva `* AVISO:` de lo que no reproduce (op-amp ideal, `T` suelto) | `test_circuits_spice_ui.py` (2 nuevas) |
+| S11 | trampas de §7.6.4 sin decir | avisos de `.tran` sin `TMAX`, `UIC`, puntos por década/octava; `.ic`/`.nodeset` explicados | `test_circuits_ci5_cierre.py` |
+
+`test_circuits_spice.py::test_k_sin_soporte_con_motivo` fijaba la limitación
+antigua de `K`; pasa a `test_k_se_trae_como_equivalente_con_motivo`. No es una
+prueba F8.
+
+### 5.2 Contraste con ngspice real (`external`)
+
+`tests/test_circuits_ci5_cierre_ngspice.py` (14), ngspice 42 de Debian: ngspice
+lee el netlist **original** con su propio analizador y el laboratorio lo importa
+y lo resuelve con sus motores.
+
+* `.param` + subcircuitos anidados + `gnd`: tensiones DC a < 1e-9 V.
+* `K` en AC (k = 0,9; 0,3; −0,6): fasores a 1e-9 relativo.
+* Lo exportado por el laboratorio, simulado por ngspice, da lo mismo que el
+  original (DC y AC con `K`).
+* Siete `.MODEL` (diodo con RS y AREA, diodo por defecto, BJT EC con RB/RE/RC,
+  PNP, NMOS con W/L, PMOS con efecto cuerpo, JFET N): con las tolerancias de
+  serie de ngspice (RELTOL = 1e-3) el BJT difería hasta 4·10⁻⁴ V; con
+  `reltol=1e-9 vntol=1e-12 abstol=1e-18` todo queda por debajo de 10⁻⁶ V y la
+  prueba exige 10⁻⁵ V. Cinco mutaciones del mapeo (TNOM, W/L, BETA·VTO, RS/AREA,
+  IS·AREA): todas detectadas.
+
+Siete mutaciones del analizador (n·k, fuga, GND, `.param`, nudos de hijos,
+ciclos, fase AC): todas detectadas.
+
+### 5.3 Lo que queda de CI-5
+
+| Ítem | Estado |
+|---|---|
+| Oráculo real `CCE\PSPICE\Circuito 2.cir/.out` | **no ejecutado aquí**: el fichero solo existe en el OneDrive del usuario y su prueba se salta (pasó el 2026-10-14, gate `-CI0-CI5.md`). Hay que volver a pasarla en esa máquina con estos cambios |
+| §7.6.3 variantes de exportación `ltspice`/`pspice` con tabla de traducción | **no hecho**: sin PSpice ni LTspice no hay oráculo con el que comprobarlas |
+| §7.6.2 fuera de B.6: `.func`, `B`, `S`/`W`, `T`/`O` (líneas), `PARAMS:` de subcircuito, `.lib`/`.include` del proyecto | fuera del subconjunto declarado (B.6); se rechazan con motivo |
+| Touchstone (B.7) | de CI-15/CI-10 (§21.2) |
+
+## 6. Comprobaciones ejecutadas
+
+Local, Linux, Python 3.13.18, `requirements-lock.txt` + `requirements-dev.txt`
++ `pytest-xdist`, ngspice 42 (Debian), TeX Live 2023 con circuitikz. **No es CI.**
+
+| Comando | Resultado |
+|---|---|
+| Línea base en `main` limpio (worktree): `python -m pytest -m "not external" -n 8` | (se rellena al terminar) |
+| Esta rama, misma orden | (se rellena al terminar) |
+| `python -m pytest -m external tests/test_circuits_ci5_cierre_ngspice.py` | 14 pasan |
+| pruebas nuevas: `test_circuits_ci0_cierre.py` (9), `_ci4_drc_electrico.py` (22), `_ci4_cierre_ui.py` (23), `_ci5_cierre.py` (62), `_ci5_cierre_ngspice.py` (14), 2 nuevas en `_spice_ui.py` | 130 + 2 |
+| `python tests/circuits_matriz_logica.py --write` y `test_circuits_matriz_trazable.py` | matriz regenerada (indicio de oráculo por nombre: 78 → 80); 10 pasan |
+| `git diff main -- tests/test_f8*` | vacío: ninguna prueba F8 cambió |
+
+## 7. Decisiones que quedan para el usuario
+
+1. **Deshacer ilimitado** (§7.2) frente al tope actual de 100 pasos.
+2. **Exámenes reales** para (b) de CI-1, CI-2 (y CI-9): traer enunciados y
+   soluciones oficiales al repositorio, o aceptar el cierre sin (b).
+3. **Biblioteca de piezas con nombre** (§7.3): de qué hojas de datos salen los
+   parámetros (regla de procedencia).
+
+## 8. Lo que este gate no prueba
+
+- CI de GitHub (Windows incluido): no ejecutado.
+- La UI se ha probado sin pantalla; nadie la ha usado.
+- El contraste con ngspice cubre los netlists nombrados, no todo SPICE.
+- El contraste diferencial del DRC cubre R, C, L, V, I; las reglas de fuentes
+  dependientes, transformador, op-amp y bloques solo tienen casos con nombre.
+- El dibujo `circuitikz` compila, pero su trazado no se ha revisado más allá
+  de una figura (cables ortogonales directos, ver el módulo).

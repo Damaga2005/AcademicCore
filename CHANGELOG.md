@@ -1,5 +1,13 @@
 # Changelog
 
+## 2026-10-31 (2) - Circuitos: auditoría de cierre de CI-0 a CI-5
+
+- **CI-0**: `circuits/1` (B.1) escribía el `repr` de cada `Quantity` y D/Q/M/J volvían `INVALID` tras la ida y vuelta; ahora texto exacto y el nombre de modelo en `metadata` (`test_circuits_ci0_cierre.py`, 9). Cerrada.
+- **CI-1 y CI-2**: cerradas **salvo §21.3 (b)**: los «casos dorados de exámenes reales» de `examenes.py` no salen de ningún examen (fuentes: el propio spec, el catálogo, el banco canónico). Nota de corrección en `GATE-CIRCUITS-LAB-CI2-CIERRE.md`.
+- **CI-4** (no cerrada): DRC eléctrico de §7.8 (`drc_electrico.py`; contraste diferencial con el MNA exacto en 600 circuitos sembrados), `resolver_dc` explica la matriz singular, teclado de §17.6, paleta `/` con autocompletado, búsqueda por magnitud, árbol, LaTeX `circuitikz` (compila con `pdflatex`) y esquema a SVG/PNG. Quedan §7.3, `.param` en el editor, bloques de serie, PDF/DOCX, rendimiento de §7.12 y la decisión sobre deshacer ilimitado.
+- **CI-5** (no cerrada): B.6 completo: `.param`/`{expr}` sin `eval`, `K` como equivalente exacto, `TC=`/`IC=`, subcircuitos anidados y en cualquier orden, `.control`, `GND`, aviso de `M`, tope de 20 MB, `AC mag fase` legible por el motor de pequeña señal, `.MODEL` → parámetros del motor con los valores de ngspice; la UI enseña el porqué de lo no traído. 14 pruebas `external` contra ngspice 42; 12 mutaciones detectadas. Quedan §7.6.3 y volver a pasar `Circuito 2.cir/.out` en la máquina del usuario.
+- 130 pruebas nuevas + 2. Local; **CI no ejecutado**. Gate `GATE-CIRCUITS-LAB-CI0-CI5-CIERRE.md`.
+
 ## 2026-10-31 - CI-9: familia con el protocolo limpio (nº 5–8), error de órbita vs K y cotas GP con K = 4 y 6 (CI9-56)
 
 - **CI9-58**: ítem 12, 1 de 7 efectos GP (XTF/ITF, VTF = ∞) en el dominio, el oráculo y ngspice; umbral del dominio −3,6·10⁻⁵ frente al shooting en un circuito (XTF 2, ITF 1 mA) y ≈ 10⁻⁴ frente a ngspice (100 ppc). Nº 2 y 4: la discrepancia con el shooting era truncación (K = 14: −9·10⁻⁷ en el nº 2; K = 16: −5,8·10⁻⁵ en el nº 4). Hartley con GP frente a un shooting propio: −1,4·10⁻⁵; Pierce con GP: −7·10⁻⁶ (shooting) y ≈ 1,2·10⁻⁴ (ngspice, 400 ppc). Nº 6–8 frente a ngspice a ≲ 10⁻⁴ (nº 7 ≈ 1·10⁻⁴, causa no establecida). **No hecho**: otros 6 efectos GP, K = 6 (validación) y K = 12, nº 0, CI de GitHub. Gate `GATE-CIRCUITS-LAB-CI9-58.md`.
