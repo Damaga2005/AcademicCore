@@ -276,3 +276,24 @@ def test_uniones_de_semiconductor_conducen_en_dc():
            ("R2", "R", "1 kohm", {"1": "e", "2": "0"}))
     assert not [x for x in drc(c) if x.severidad == "error"], drc(c)
     assert solve_nonlinear_dc(dc_equivalent(c)).status.name == "CONVERGED"
+
+
+def test_el_solver_dice_la_causa_en_lenguaje_de_circuito():
+    """§7.8: la matriz singular se traduce («la columna 1 se anula» no basta)."""
+    from academic_core.domain.circuits.circuits.solver import resolver_dc
+    from academic_core.domain.circuits.mna.errors import (
+        NumericalSolveError,
+        SingularSystemError,
+    )
+    corte = _c(("V1", "V", "5 V", {"+": "a", "-": "0"}),
+               ("R1", "R", "1 kohm", {"1": "a", "2": "0"}),
+               ("I1", "I", "1 mA", {"+": "a", "-": "b"}),
+               ("I2", "I", "1 mA", {"+": "b", "-": "0"}))
+    with pytest.raises(SingularSystemError, match="E-CORTE-I en b"):
+        resolver_dc(corte)
+    lazo = _c(("V1", "V", "5 V", {"+": "a", "-": "0"}),
+              ("V2", "V", "5 V", {"+": "a", "-": "b"}),
+              ("V3", "V", "5 V", {"+": "b", "-": "0"}),
+              ("R1", "R", "1 kohm", {"1": "a", "2": "0"}))
+    with pytest.raises((NumericalSolveError, SingularSystemError), match="E-LAZO-V"):
+        resolver_dc(lazo)

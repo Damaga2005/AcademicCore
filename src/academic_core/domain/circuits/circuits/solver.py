@@ -83,7 +83,33 @@ def _valida_resistencias(circuito: Circuit) -> None:
 def resolver_dc(circuito: Circuit, objetivo: str = "DC_OP",
                 puerto: tuple | None = None,
                 metodo: str | None = None) -> InformeDC:
-    """Resuelve el circuito en DC por la tubería §4.2."""
+    """Resuelve el circuito en DC por la tubería §4.2.
+
+    §7.8: si el sistema sale singular o incompatible, el error lleva además
+    lo que dice el DRC eléctrico en lenguaje de circuito («n3 sin camino DC
+    a tierra…»), no solo «la columna 1 se anula». La clase de la excepción
+    no cambia.
+    """
+    from academic_core.domain.circuits.mna.errors import (
+        InconsistentSystemError,
+        NumericalSolveError,
+        SingularSystemError,
+    )
+    try:
+        return _resolver_dc(circuito, objetivo, puerto, metodo)
+    except (SingularSystemError, InconsistentSystemError, NumericalSolveError) as exc:
+        from academic_core.domain.circuits.circuits.drc_electrico import reglas
+        try:
+            causas = [h for h in reglas(circuito) if h.severidad == "error"]
+        except Exception:  # noqa: BLE001 - el DRC no puede tapar el error original
+            causas = []
+        if not causas:
+            raise
+        texto = "; ".join(f"{h.codigo} en {h.ref}: {h.motivo}" for h in causas)
+        raise type(exc)(f"{exc}. En el circuito: {texto}") from exc
+
+
+def _resolver_dc(circuito: Circuit, objetivo: str, puerto, metodo) -> InformeDC:
     if objetivo not in OBJETIVOS:
         from academic_core.domain.circuits.circuits.contrato import (
             EntradaInvalida,
