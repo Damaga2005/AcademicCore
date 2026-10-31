@@ -17,6 +17,7 @@ from decimal import Decimal
 from fractions import Fraction
 
 from academic_core.domain.circuits.circuit import Circuit, Component
+from academic_core.errors import AcademicCoreError
 from academic_core.domain.circuits.circuits.contrato import EntradaInvalida
 from academic_core.domain.circuits.circuits.invariantes import (
     InvarianteRota,
@@ -24,6 +25,20 @@ from academic_core.domain.circuits.circuits.invariantes import (
 from academic_core.domain.circuits.circuits.pasos import Sello, Traza
 
 TIPOS = ("OP", "DC", "AC", "TRAN", "MC", "WORST", "SENS", "PARAM")
+
+#: §8.7.3: tope de esquinas que el segundo camino del peor caso recorre todas
+#: (2⁶); por encima solo se recalculan las dos esquinas extremas, y se dice.
+MAX_ESQUINAS_EXHAUSTIVO = 64
+
+
+class SimulacionSinSolucion(AcademicCoreError):
+    """§8.14: el circuito no tiene solución (o no única) en este análisis.
+
+    Código estable `AC-SIM-001`. El mensaje ya trae las causas en el lenguaje
+    del circuito (DRC de §7.8, vía `resolver_dc`) y lo que se puede hacer."""
+
+    code = "AC-SIM-001"
+    category = "simulation"
 
 
 @dataclass(frozen=True)
@@ -243,6 +258,48 @@ def diagrama_ojo(tiempos, valores, periodo, max_tramos: int = 64
     return DiagramaOjo(tuple(tramos), periodo, len(valores), detalle)
 
 
+def thd(tiempos, valores, f0, armonicos: int = 10) -> dict:
+    """§8.8 THD de una onda periódica de fundamental `f0` (Hz).
+
+    Proyecta la onda sobre cada armónico `k·f0` (k = 1…`armonicos`) con la
+    suma de Fourier sobre la ventana, que debe contener un **número entero de
+    ciclos** con paso uniforme (si no, se niega: la fuga falsearía el THD).
+    `THD = √(Σ_{k≥2} A_k²) / A_1`, en tanto por uno y en dB. Los armónicos por
+    encima de Nyquist no se cuentan y se dice.
+    """
+    xs = [float(x) for x in tiempos]
+    ys = [float(y) for y in valores]
+    n = len(ys)
+    if n < 8 or len(xs) != n:
+        raise EntradaInvalida("THD: hacen falta al menos 8 muestras parejas")
+    paso = (xs[-1] - xs[0]) / (n - 1)
+    if paso <= 0 or any(abs((xs[i + 1] - xs[i]) - paso) > abs(paso) * 1e-6
+                        for i in range(n - 1)):
+        raise EntradaInvalida("THD: el paso de muestreo no es uniforme")
+    f0 = float(f0)
+    ventana = n * paso                     # muestras [0, n) cubren n·paso
+    ciclos = ventana * f0
+    if abs(ciclos - round(ciclos)) > 1e-6 or round(ciclos) < 1:
+        raise EntradaInvalida(f"THD: la ventana tiene {ciclos:.6g} ciclos de f0; "
+                              "debe ser un número entero (fuga espectral)")
+    nyquist = 1 / (2 * paso)
+    amps = {}
+    for k in range(1, armonicos + 1):
+        if k * f0 >= nyquist:
+            break
+        w = 2 * math.pi * k * f0
+        re = sum(y * math.cos(w * (x - xs[0])) for x, y in zip(xs, ys))
+        im = sum(y * math.sin(w * (x - xs[0])) for x, y in zip(xs, ys))
+        amps[k] = 2 * math.hypot(re, im) / n
+    if amps.get(1, 0) == 0:
+        raise EntradaInvalida("THD: la fundamental es nula")
+    resto = math.sqrt(sum(a * a for k, a in amps.items() if k >= 2))
+    r = resto / amps[1]
+    return {"thd": r, "thd_db": 20 * math.log10(r) if r > 0 else float("-inf"),
+            "armonicos": amps, "contados": max(amps),
+            "convencion": "amplitud de pico por armónico; ventana rectangular con ciclos enteros"}
+
+
 def _digest(*partes) -> str:
     return hashlib.sha256("\n".join(
         str(p) for p in partes).encode()).hexdigest()[:16]
@@ -287,9 +344,28 @@ def corre(circuito: Circuit, analisis: Analisis,
     traza.anade("CLASSIFY", analisis.tipo, "análisis pedido",
                 antes=str(sorted(analisis.params.items())),
                 motivo="el análisis lo pide el ejercicio, no el motor")
+    from academic_core.domain.circuits.circuits.drc_electrico import reglas
+    from academic_core.domain.circuits.mna.errors import (
+        FloatingCircuitError, InconsistentSystemError, MissingReferenceError,
+        NumericalSolveError, SingularSystemError,
+    )
     fn = {"OP": _op, "DC": _dc, "AC": _ac, "TRAN": _tran, "MC": _mc,
           "WORST": _worst, "SENS": _sens, "PARAM": _param}[analisis.tipo]
-    return fn(circuito, analisis.params, traza)
+    try:
+        return fn(circuito, analisis.params, traza)
+    except (SingularSystemError, InconsistentSystemError, NumericalSolveError,
+            FloatingCircuitError, MissingReferenceError) as exc:
+        texto = str(exc)
+        if "En el circuito:" not in texto:          # resolver_dc ya las pone a veces
+            causas = [f"{h.codigo} {h.ref}: {h.motivo}" for h in reglas(circuito)
+                      if h.severidad == "error"]
+            if causas:
+                texto += " En el circuito: " + "; ".join(causas) + "."
+        raise SimulacionSinSolucion(
+            f"{analisis.tipo}: el circuito no tiene solución única. {texto} "
+            "Qué hacer: dar a cada nudo un camino en continua a tierra, quitar "
+            "lazos de fuentes de tensión o bobinas y cortes de fuentes de corriente "
+            "o condensadores (§7.8).") from exc
 
 
 def _op(circuito: Circuit, params: dict, traza: Traza) -> ResultadoSim:
@@ -358,7 +434,9 @@ def _rejilla(params: dict):
 
 
 def _con_valor(circuito: Circuit, ref: str, valor: Decimal) -> Circuit:
-    """Copia con una fuente al valor dado (para el extremo de control)."""
+    """Copia con la pieza `ref` al valor dado **en unidades base** (lo que dan
+    los barridos). Antes se escribía en la unidad de la pieza: un barrido de
+    `R1 = 2 kohm` a 1000 Ω la ponía a 1000 kΩ."""
     from academic_core.domain.circuits.circuits.metodo_comun import (
         a_fraccion,
     )
@@ -367,7 +445,7 @@ def _con_valor(circuito: Circuit, ref: str, valor: Decimal) -> Circuit:
     for c in circuito.components:
         if c.ref.upper() == ref.upper():
             copia.add(Component(c.ref, c.type,
-                                Quantity(valor, c.value.unit),
+                                Quantity(valor / c.value.unit.factor, c.value.unit),
                                 dict(c.pins), dict(c.parameters),
                                 dict(c.metadata or {})))
         else:
@@ -489,51 +567,144 @@ def _tran(circuito: Circuit, params: dict, traza: Traza) -> ResultadoSim:
 
 
 def _mc(circuito: Circuit, params: dict, traza: Traza) -> ResultadoSim:
+    """Monte Carlo nativo (§8.7.4) con estadísticas de salida.
+
+    `vars`: {ref: {"media", "dev", "min", "max"}} (normal truncada) o
+    {ref: {"tipo": "uniforme", "min", "max"}}. `limites`: (inf, sup) de la
+    salida para rendimiento y cp/cpk. La repetición con la misma semilla
+    comprueba **reproducibilidad**, no que el resultado sea correcto: la
+    corrección la contrasta la prueba T8-5 con la propagación teórica.
+    """
+    from academic_core.domain.circuits.mathlab.probabilidad import cuantil_tabla
     from academic_core.domain.circuits.mna.analysis import (
-        MCConfig, NormalDist, ObservableSpec, ParamAddress,
+        MCConfig, MCStatus, NormalDist, ObservableSpec, ParamAddress, UniformDist,
         run_monte_carlo_native,
     )
-    dists = tuple(
-        (ParamAddress(r, "value"),
-         NormalDist(Decimal(str(d["media"])), Decimal(str(d["dev"])),
-                    Decimal(str(d["min"])), Decimal(str(d["max"]))))
-        for r, d in params["vars"].items())
-    obs = tuple(ObservableSpec("node_voltage", n)
-                for n in params.get("mira", ["out"]))
+
+    def ley(d):
+        if d.get("tipo", "normal") == "uniforme":
+            return UniformDist(Decimal(str(d["min"])), Decimal(str(d["max"])))
+        if d.get("tipo", "normal") != "normal":
+            raise EntradaInvalida(f"distribución {d.get('tipo')!r}: solo normal y uniforme "
+                                  "(triangular, log-normal, discreta y correlacionada no "
+                                  "están hechas)")
+        return NormalDist(Decimal(str(d["media"])), Decimal(str(d["dev"])),
+                          Decimal(str(d["min"])), Decimal(str(d["max"])))
+
+    refs = list(params["vars"])
+    dists = tuple((ParamAddress(r, "value"), ley(params["vars"][r])) for r in refs)
+    nudo = params.get("mira", ["out"])[0]
+    obs = (ObservableSpec("node_voltage", nudo),)
     cfg = MCConfig(iterations=int(params.get("n", 100)), distributions=dists,
                    seed=int(params.get("semilla", 7)), observables=obs)
     r1 = run_monte_carlo_native(circuito, cfg)
+    # `invalid_sample` es el rechazo de una muestra normal fuera de [min, max]:
+    # así se trunca la normal, no es un fallo. Cualquier otro fallo (Newton…)
+    # sesga la estadística: fail closed.
+    otros = {k: v for k, v in r1.failure_statuses.items() if k != "invalid_sample"}
+    if r1.status not in (MCStatus.COMPLETED, MCStatus.COMPLETED_WITH_FAILURES) or otros:
+        raise InvarianteRota(f"Monte Carlo: {r1.status.value}, fallos {r1.failure_statuses}")
     r2 = run_monte_carlo_native(circuito, cfg)
     if r1.digest != r2.digest:
-        raise InvarianteRota("Monte Carlo no determinista con semilla fija")
-    traza.anade("SOLVE", "MC", f"{cfg.iterations} iteraciones "
-                               f"(semilla {cfg.seed})",
-                despues=str({k: v["mean"] for k, v in r1.statistics.items()}),
-                motivo="misma semilla, mismo digest (dos corridas)")
+        raise InvarianteRota("Monte Carlo no reproducible con semilla fija")
+    clave = f"node_voltage:{nudo}"
+    st = r1.statistics[clave]
+    n, media, sd = st["n"], st["mean"], st["std"]
+    med: dict = {"n": n, "rechazadas_por_truncado": r1.failure_statuses.get("invalid_sample", 0),
+                 "media": media, "sigma": sd, "min": st["min"], "max": st["max"],
+                 **{k: v for k, v in st["percentiles"].items()}}
+    if n >= 2:
+        tq = Decimal(str(cuantil_tabla("t", 0.995, nu=n - 1)[0]))
+        semi = tq * sd / Decimal(n).sqrt()
+        med["ic99_media"] = (media - semi, media + semi)
+    validas = [it for it in r1.iterations if it.status == "ok"]
+    ys = [it.observables[clave] for it in validas]
+    lim = params.get("limites")
+    if lim:
+        inf_, sup = Decimal(str(lim[0])), Decimal(str(lim[1]))
+        med["rendimiento"] = Decimal(sum(1 for y in ys if inf_ <= y <= sup)) / len(ys)
+        if sd > 0:
+            med["cp"] = (sup - inf_) / (6 * sd)
+            med["cpk"] = min(sup - media, media - inf_) / (3 * sd)
+    # qué parámetro manda: correlación de Pearson entrada → salida
+    correl = {}
+    for r in refs:
+        xs = [dict(it.parameters)[f"{r}.value"] for it in validas]
+        mx = sum(xs) / len(xs)
+        sxy = sum((x - mx) * (y - media) for x, y in zip(xs, ys))
+        sxx = sum((x - mx) ** 2 for x in xs)
+        syy = sum((y - media) ** 2 for y in ys)
+        correl[r] = sxy / (sxx * syy).sqrt() if sxx > 0 and syy > 0 else None
+    med["correlacion"] = correl
+    traza.anade("SOLVE", "MC", f"{cfg.iterations} iteraciones (semilla {cfg.seed})",
+                despues=f"media {media}, σ {sd}",
+                motivo="misma semilla, mismo digest: reproducible (no prueba corrección)")
     return ResultadoSim(
-        "MC", [], "", "", {k: v["mean"] for k, v in r1.statistics.items()},
-        "repetición con semilla", r1.digest, traza)
+        "MC", [], "", "V", med, "reproducibilidad con semilla (la corrección: prueba T8-5)",
+        r1.digest, traza)
+
+
+def _exacto(circuito: Circuit, nudo: str) -> Decimal:
+    """Tensión de `nudo` por la tubería sellada de CI-1 (fracciones exactas)."""
+    from academic_core.domain.circuits.circuits.solver import resolver_dc
+    v = resolver_dc(circuito).solucion.tensiones[nudo]
+    return Decimal(v.numerator) / Decimal(v.denominator)
+
+
+def _con_valores(circuito: Circuit, valores: dict) -> Circuit:
+    out = circuito
+    for ref, val in valores.items():
+        out = _con_valor(out, ref, val)
+    return out
+
+
+def _cerca(a: Decimal, b: Decimal, rel: str = "1e-9") -> bool:
+    return abs(a - b) <= max(abs(a), abs(b)) * Decimal(rel) + Decimal("1e-18")
 
 
 def _worst(circuito: Circuit, params: dict, traza: Traza) -> ResultadoSim:
+    from itertools import product
+
     from academic_core.domain.circuits.mna.analysis import (
-        ObservableSpec, ParamAddress, WorstCaseConfig, solve_worst_case,
+        ObservableSpec, ParamAddress, WorstCaseConfig, WorstCaseStatus, solve_worst_case,
     )
-    pars = tuple((ParamAddress(r, "value"), Decimal(str(d[0])),
-                  Decimal(str(d[1]))) for r, d in params["vars"].items())
-    obs = tuple(ObservableSpec("node_voltage", n)
-                for n in params.get("mira", ["out"]))
+    vars_ = {r: (Decimal(str(d[0])), Decimal(str(d[1]))) for r, d in params["vars"].items()}
+    pars = tuple((ParamAddress(r, "value"), lo, hi) for r, (lo, hi) in vars_.items())
+    nudo = params.get("mira", ["out"])[0]
+    obs = (ObservableSpec("node_voltage", nudo),)
     res = solve_worst_case(circuito, WorstCaseConfig(pars, obs))
-    if "INVALID" in str(res.status) or "FAIL" in str(res.status).upper():
-        raise InvarianteRota(f"peor caso: {res.status} ({res.diagnostics})")
-    traza.anade("SOLVE", "WORST", f"{len(pars)} parámetros en esquinas",
-                despues=str(res.extrema) if hasattr(res, "extrema")
-                else str(res.status),
-                motivo="peor caso en esquinas (no óptimo global: se dice)")
+    if res.status != WorstCaseStatus.COMPLETED:
+        # fail closed: una esquina sin resolver deja el extremo sin garantía
+        raise InvarianteRota(f"peor caso: {res.status.value} ({res.diagnostics})")
+    ext = res.extrema[f"node_voltage:{nudo}"]
+    y_min, y_max = ext["min"]["value"], ext["max"]["value"]
+    traza.anade("SOLVE", "WORST", f"{len(pars)} parámetros, {len(res.corners)} esquinas",
+                despues=f"[{y_min}, {y_max}]",
+                motivo="extremo de esquinas: garantizado solo si la salida es "
+                       "monótona en cada parámetro (se dice, no se supone)")
+    # segundo camino: la tubería exacta de CI-1, esquina a esquina
+    refs = sorted(vars_, key=str.upper)
+    if 2 ** len(refs) <= MAX_ESQUINAS_EXHAUSTIVO:
+        valores = [_exacto(_con_valores(circuito, {r: vars_[r][b] for r, b in zip(refs, bits)}),
+                           nudo) for bits in product((0, 1), repeat=len(refs))]
+        lo2, hi2 = min(valores), max(valores)
+        segundo = f"las {len(valores)} esquinas por la tubería exacta de CI-1"
+    else:
+        def en(etiqueta):
+            asig = dict(x.split("=") for x in etiqueta.split("|"))
+            return _exacto(_con_valores(circuito, {
+                r: vars_[r][1 if asig[f"{r}.value"] == "high" else 0] for r in refs}), nudo)
+        lo2, hi2 = en(ext["min"]["arg_corner"]), en(ext["max"]["arg_corner"])
+        segundo = "las dos esquinas extremas por la tubería exacta (no todas: 2^k > 64)"
+    if not (_cerca(lo2, y_min) and _cerca(hi2, y_max)):
+        raise InvarianteRota(f"peor caso: el segundo camino da [{lo2}, {hi2}] "
+                             f"y el motor [{y_min}, {y_max}]")
+    traza.anade("VERIFY", "WORST", segundo, motivo="dos motores DC independientes")
+    medidas = {"y_min": y_min, "y_max": y_max, "esquina_min": ext["min"]["arg_corner"],
+               "esquina_max": ext["max"]["arg_corner"], "esquinas": len(res.corners)}
     return ResultadoSim(
-        "WORST", [], "", "", {}, "esquinas",
-        _digest(circuito.to_netlist(), "WORST", params, str(res.status)),
-        traza)
+        "WORST", [], "", "V", medidas, segundo,
+        _digest(circuito.to_netlist(), "WORST", params, y_min, y_max), traza)
 
 
 def _sens(circuito: Circuit, params: dict, traza: Traza) -> ResultadoSim:
@@ -541,20 +712,42 @@ def _sens(circuito: Circuit, params: dict, traza: Traza) -> ResultadoSim:
     from academic_core.domain.circuits.mna.sensitivity import (
         ObservableSpec as SObs, SensitivityConfig, solve_dc_sensitivity,
     )
-    pars = tuple(ParamAddress(r, "value")
-                 for r in params.get("vars", ["R1"]))
-    obs = tuple(SObs("node_voltage", n)
-                for n in params.get("mira", ["out"]))
-    res = solve_dc_sensitivity(circuito, SensitivityConfig(pars, obs))
+    refs = list(params.get("vars", ["R1"]))
+    nudo = params.get("mira", ["out"])[0]
+    pars = tuple(ParamAddress(r, "value") for r in refs)
+    res = solve_dc_sensitivity(circuito, SensitivityConfig(
+        pars, (SObs("node_voltage", nudo),), normalized=True))
     if "COMPLETED" not in str(res.status):
         raise InvarianteRota(f"sensibilidad: {res.status}")
+    obs = res.observables[f"node_voltage:{nudo}"]
+    y = obs["value"]
     traza.anade("SOLVE", "SENS", f"dY/dp en {len(pars)} parámetros",
-                despues=str(res.observables),
-                motivo="sensibilidad analítica, no numérica")
+                despues=str({k: v["derivative"] for k, v in obs["sensitivities"].items()}),
+                motivo="sensibilidad analítica (−J⁻¹·∂F/∂p)")
+    valores = {c.ref.upper(): c.value.to_base() for c in circuito.components
+               if c.value is not None}
+    medidas: dict = {"y": y}
+    for r in refs:
+        d = obs["sensitivities"][f"{r}.value"]["derivative"]
+        p = valores[r.upper()]
+        # segundo camino: diferencia central sobre la tubería exacta de CI-1.
+        # En una red lineal V(p) es racional: el error es O(h²) ≈ 1e-12 relativo
+        h = abs(p) * Decimal("1e-6")
+        dfd = (_exacto(_con_valor(circuito, r, p + h), nudo)
+               - _exacto(_con_valor(circuito, r, p - h), nudo)) / (2 * h)
+        escala = max(abs(d), abs(y / p) if p else Decimal(0), Decimal("1e-30"))
+        if abs(d - dfd) > escala * Decimal("1e-8"):
+            raise InvarianteRota(f"sensibilidad a {r}: analítica {d}, "
+                                 f"diferencias finitas {dfd}")
+        medidas[r] = {"absoluta": d,                      # ∂y/∂p
+                      "relativa": d * p / y if y else None,  # (p/y)·∂y/∂p
+                      "semirrelativa": d * p}             # p·∂y/∂p = ∂y/∂(ln p)
+    medidas["pareto"] = sorted(refs, key=lambda r: -abs(medidas[r]["semirrelativa"]))
+    traza.anade("VERIFY", "SENS", "diferencia central exacta (h = p·10⁻⁶)",
+                motivo="otro motor y otro método: derivada numérica de la tubería CI-1")
     return ResultadoSim(
-        "SENS", [], "", "", {}, "analítica",
-        _digest(circuito.to_netlist(), "SENS", params, str(res.status)),
-        traza)
+        "SENS", [], "", "", medidas, "diferencias finitas exactas",
+        _digest(circuito.to_netlist(), "SENS", params, str(medidas)), traza)
 
 
 def _param(circuito: Circuit, params: dict, traza: Traza) -> ResultadoSim:
@@ -575,12 +768,22 @@ def _param(circuito: Circuit, params: dict, traza: Traza) -> ResultadoSim:
         x = dict(p.parameters)[f"{params['barre']}.value"]
         y = p.observables[f"node_voltage:{params.get('mira', ['out'])[0]}"]
         puntos.append((x, y))
+    if not puntos or len(puntos) != len(res.points):
+        raise InvarianteRota(f"paramétrico: {res.status} ({res.diagnostics})")
     traza.anade("SOLVE", "PARAM", f"barrido {params['barre']}",
                 despues=f"{len(puntos)} puntos",
-                motivo="OP sellado por punto (warm start)")
+                motivo="MNA por punto (warm start)")
+    nudo = params.get("mira", ["out"])[0]
+    for x, y in (puntos[0], puntos[-1]):
+        v = _exacto(_con_valor(circuito, params["barre"], x), nudo)
+        if not _cerca(v, y):
+            raise InvarianteRota(f"paramétrico: en {x} el OP sellado da {v} y el barrido {y}")
+    traza.anade("VERIFY", "PARAM", "extremos contra OP sellado",
+                motivo="dos MNA independientes no comparten error")
     return ResultadoSim(
-        "PARAM", puntos, params["barre"], "V", {}, "OP por punto",
+        "PARAM", puntos, params["barre"], "V", {}, "OP sellado en extremos",
         _digest(circuito.to_netlist(), "PARAM", params, puntos), traza)
 
 
-__all__ = ["TIPOS", "Analisis", "ResultadoSim", "mide", "corre"]
+__all__ = ["MAX_ESQUINAS_EXHAUSTIVO", "TIPOS", "Analisis", "ResultadoSim", "SimulacionSinSolucion",
+           "corre", "mide", "thd"]

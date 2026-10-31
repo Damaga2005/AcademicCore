@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-10-31 (5) - Circuitos CI-6: auditoría de la simulación (no cerrada)
+
+- **Defecto** (S6-1): un barrido paramétrico o DC ponía el valor en la unidad de la pieza y no en unidades base (`R1 = 2 kohm` a 1000 Ω quedaba a 1000 kΩ); corregido con regresión.
+- WORST, SENS y PARAM con segundo camino independiente (tubería exacta de CI-1) y fail closed; SENS con absoluta/relativa/semirrelativa y Pareto; MC con IC 99 %, rendimiento, cp/cpk y correlación; `SimulacionSinSolucion` con código **AC-SIM-001**; medida `thd`.
+- T8-1, T8-4, T8-5, T8-6 y T8-7 de §8.16 contra oráculos independientes (`test_circuits_ci6_cierre.py`, 23). 7 mutaciones detectadas. Inventario de lo que falta en `GATE-CIRCUITS-LAB-CI6-CIERRE.md`. Local; CI no ejecutado.
+
 ## 2026-10-31 (4) - Circuitos CI-5: exportación §7.6.3 y plan de separación de paquetes
 
 - **CI-5 §7.6.3**: variantes de exportación `ngspice`/`ltspice`/`pspice` con tabla de traducción (`spice.TRADUCCION`) y avisos; los bloques del editor se exportan como `.subckt` (antes, aplanados); la UI pregunta el destino. 55 pruebas + 24 `external` (ngspice en modos `lt`/`ps`); 7 mutaciones detectadas. **No probado** con LTspice ni PSpice reales. `.param` sigue sin reexportarse.
