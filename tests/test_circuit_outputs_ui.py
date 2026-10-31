@@ -57,8 +57,9 @@ def test_el_dialogo_muestra_las_salidas(qtbot):
               "spice": "R1 a b 1k\n.end\n"}
     dlg = OutputsDialog(None, textos)
     qtbot.addWidget(dlg)
-    assert [clave for clave, _ in SALIDAS] == ["bom", "netlist", "informe", "spice"]
-    assert dlg.tabs.count() == 4
+    assert [clave for clave, _ in SALIDAS] == ["bom", "netlist", "informe", "spice",
+                                               "arbol", "circuitikz"]
+    assert dlg.tabs.count() == 6
     assert dlg.clave() == "bom" and dlg.texto() == "Tipo,Valor\n"
     dlg.tabs.setCurrentIndex(2)
     assert dlg.clave() == "informe" and dlg.texto() == "# c\n"

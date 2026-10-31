@@ -118,7 +118,19 @@ corría a la vez con 8 procesos en 4 núcleos):
 
 Es una medida en estas condiciones, no un perfil: el pintado sin pantalla no es
 el de una tarjeta gráfica y la carga lo infla. Aun así, el pintado de todo el
-circuito queda lejos de 60 fps. Repetida con la máquina libre: ver §6.
+circuito queda lejos de 60 fps.
+
+Repetida con la máquina casi libre (carga media ≈ 1 de 4 núcleos: una sola
+prueba corría a la vez), mismo guion, mediana de 5:
+
+| Piezas | Todo a la vista | Con zoom ×8 (recorte activo) |
+|---|---|---|
+| 2 000 | 221 ms (≈ 4,5 fps) | 21 ms (≈ 48 fps) |
+| 5 000 | 371 ms | 53 ms |
+
+Conclusión acotada: con zoom el recorte funciona y el coste baja un orden de
+magnitud, pero **ni con zoom se llega a 60 fps a 2 000 piezas** en esta
+máquina sin pantalla; el objetivo de §7.12 no está cumplido.
 
 ## 5. CI-5 — netlist y SPICE
 
@@ -178,8 +190,9 @@ Local, Linux, Python 3.13.18, `requirements-lock.txt` + `requirements-dev.txt`
 
 | Comando | Resultado |
 |---|---|
-| Línea base en `main` limpio (worktree): `python -m pytest -m "not external" -n 8` | (se rellena al terminar) |
-| Esta rama, misma orden | (se rellena al terminar) |
+| Línea base en `main` limpio con `-n 8` (xdist) | **no terminó**: dos veces se quedó parada hacia el 95 % (los trabajadores desaparecen sin error ni OOM; causa no encontrada). No hay línea base completa de `main`. |
+| Esta rama: `QT_QPA_PLATFORM=offscreen python -m pytest -m "not external" -q -p no:cacheprovider -o addopts="" -rfE <trozo>` en 4 trozos por fichero, sin xdist | 15 716 pasan, 35 omitidas, 1 xfail, **3 fallan**: (1) `test_ux_dialogs::test_every_form_the_app_opens_has_copy` — el formulario «Buscar» nuevo no tenía texto en `FORM_COPY`: **arreglado**; (2) `test_circuit_outputs_ui::test_el_dialogo_muestra_las_salidas` — esperaba 4 salidas y ahora hay 6 (árbol, circuitikz): **prueba actualizada**; las dos pasan después (`14 passed`). (3) `test_circuits_ci9_53_gp::test_mutaciones_gp_las_ve_ngspice[sin TF·ic en la carga]` — **falla igual en `main` limpio** (51f8602): la línea mutada cambió con XTF y la mutación ya no la encuentra. Es de CI-9, fuera del alcance de este gate; no se toca. |
+| Tras los arreglos: la suite completa no se volvió a pasar | solo los dos ficheros afectados y las pruebas nuevas (abajo) |
 | `python -m pytest -m external tests/test_circuits_ci5_cierre_ngspice.py` | 14 pasan |
 | pruebas nuevas: `test_circuits_ci0_cierre.py` (9), `_ci4_drc_electrico.py` (22), `_ci4_cierre_ui.py` (23), `_ci5_cierre.py` (62), `_ci5_cierre_ngspice.py` (14), 2 nuevas en `_spice_ui.py` | 130 + 2 |
 | `python tests/circuits_matriz_logica.py --write` y `test_circuits_matriz_trazable.py` | matriz regenerada (indicio de oráculo por nombre: 78 → 80); 10 pasan |
