@@ -2,6 +2,7 @@
 
 ## 2026-10-31 - CI-9: familia con el protocolo limpio (nº 5–8), error de órbita vs K y cotas GP con K = 4 y 6 (CI9-56)
 
+- **2026-10-31 (3) CI9-57**: paso fino de ngspice (100/200/400 ppc) en los nº 6, 7 y 8: sin convergencia monótona; el nº 7 con ngspice 47 da lo mismo que con la 42; la VAF (`1e9`) descartada. Causa del nº 7 sigue sin establecerse. Gate `GATE-CIRCUITS-LAB-CI9-57.md`; K = 6 de CI9-56 queda no validado.
 - Nº 5–8 medidos con un oráculo nuevo del Pierce con cristal (`circuits_shooting.pierce_em`): umbral del dominio frente al shooting a ≤ 1,4·10⁻⁵ en los cinco (nº 1, 5, 6, 7, 8). El desacuerdo con ngspice a 100 ppc desaparece al afinar el paso en los nº 1 y 5; **no está explicado en el nº 7** (σ −2,31 / −2,45 / −1,37 1/s a 100 / 200 / 400 ppc) y no se comprobó el paso en los nº 6 y 8.
 - Error de la órbita del balance GP frente al shooting vs K en un caso (L∞/V₁ de 3,2·10⁻³ en K = 3 a 3,5·10⁻⁵ en K = 12): **evidencia, no cota**.
 - Cotas rigurosas GP: K = 4 validada (54 discos, ceros exactos de `mpmath` dentro); K = 6 encierro válido, validación independiente no obtenida (proceso muerto por reinicio); K = 12 no ejecutado.
