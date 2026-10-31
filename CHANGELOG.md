@@ -1,5 +1,21 @@
 # Changelog
 
+## 2026-10-31 - CI-9: familia con el protocolo limpio (nº 5–8), error de órbita vs K y cotas GP con K = 4 y 6 (CI9-56)
+
+- **CI9-58**: ítem 12, 1 de 7 efectos GP (XTF/ITF, VTF = ∞) en el dominio, el oráculo y ngspice; umbral del dominio −3,6·10⁻⁵ frente al shooting en un circuito (XTF 2, ITF 1 mA) y ≈ 10⁻⁴ frente a ngspice (100 ppc). Nº 2 y 4: la discrepancia con el shooting era truncación (K = 14: −9·10⁻⁷ en el nº 2; K = 16: −5,8·10⁻⁵ en el nº 4). Hartley con GP frente a un shooting propio: −1,4·10⁻⁵; Pierce con GP: −7·10⁻⁶ (shooting) y ≈ 1,2·10⁻⁴ (ngspice, 400 ppc). Nº 6–8 frente a ngspice a ≲ 10⁻⁴ (nº 7 ≈ 1·10⁻⁴, causa no establecida). **No hecho**: otros 6 efectos GP, K = 6 (validación) y K = 12, nº 0, CI de GitHub. Gate `GATE-CIRCUITS-LAB-CI9-58.md`.
+- **2026-10-31 (3) CI9-57**: paso fino de ngspice (100/200/400 ppc) en los nº 6, 7 y 8: sin convergencia monótona; el nº 7 con ngspice 47 da lo mismo que con la 42; la VAF (`1e9`) descartada. Causa del nº 7 sigue sin establecerse. Gate `GATE-CIRCUITS-LAB-CI9-57.md`; K = 6 de CI9-56 queda no validado.
+- Nº 5–8 medidos con un oráculo nuevo del Pierce con cristal (`circuits_shooting.pierce_em`): umbral del dominio frente al shooting a ≤ 1,4·10⁻⁵ en los cinco (nº 1, 5, 6, 7, 8). El desacuerdo con ngspice a 100 ppc desaparece al afinar el paso en los nº 1 y 5; **no está explicado en el nº 7** (σ −2,31 / −2,45 / −1,37 1/s a 100 / 200 / 400 ppc) y no se comprobó el paso en los nº 6 y 8.
+- Error de la órbita del balance GP frente al shooting vs K en un caso (L∞/V₁ de 3,2·10⁻³ en K = 3 a 3,5·10⁻⁵ en K = 12): **evidencia, no cota**.
+- Cotas rigurosas GP: K = 4 validada (54 discos, ceros exactos de `mpmath` dentro); K = 6 encierro válido, validación independiente no obtenida (proceso muerto por reinicio); K = 12 no ejecutado.
+- `external`: 159 pruebas, 154 pasadas, 3 falladas (fijan `ngspice 47`; el entorno tiene la 42; con la 47 pasan) y 2 omitidas.
+- **No hecho**: efectos GP restantes, Pierce con GP, Hartley con GP frente a ngspice, nº 0, 2, 4; CI de GitHub no ejecutado. `GATE-CIRCUITS-LAB-CI9-56.md`.
+
+## 2026-10-30 (2) - CI-9: protocolo limpio en el nº 1 de la familia y Hartley con GP (CI9-55)
+
+- Nº 1: el −0,024 % de ngspice a 100 ppc se debe en lo esencial al paso de ngspice (σ en el umbral del shooting: −3,59 / +1,15 / +0,21 1/s a 100 / 200 / 400 ppc, resolución del ajuste ≈ 0,5 1/s; dominio a +2,5·10⁻⁵ del shooting). Es una medida en un punto, no un umbral medido a 400 ppc.
+- **No verificado**: nº 5 (el Newton del shooting desborda), nº 6–8 (no hay shooting del Pierce con cristal), Pierce con GP; Hartley con GP: dominio 8,66454 nF con 12 armónicos (con 3 y 6 el motor falla cerrado) **sin contraste** porque ngspice aborta con el modelo GP completo (`Timestep too small`, 5,8 µs).
+- Arreglo en el oráculo: `circuits_shooting.exponentes` escribe −∞ explícito para un multiplicador exactamente 0 (antes `RuntimeWarning` de `log(0)`); prueba nueva que falla sin el arreglo. `GATE-CIRCUITS-LAB-CI9-55.md`. Local; CI no ejecutado.
+
 ## 2026-10-30 - CI-9: Colpitts nº 3 explicado, GP en más circuitos y cotas rigurosas del motor GP
 
 - Colpitts nº 3 (−0,10 % de ngspice): era un sesgo del protocolo de medida (la tasa de la envolvente tras un transitorio grande depende de la amplitud). Un shooting en el tiempo (`tests/circuits_shooting.py`, sin truncación) da el umbral del dominio a −6·10⁻⁶ (−1,4·10⁻¹⁰ con las mismas constantes); un gemelo en scipy reproduce el sesgo y ngspice con arranque sobre la órbita coincide a ≲ 0,01 %. Sin aislar qué parte del protocolo lo causa.

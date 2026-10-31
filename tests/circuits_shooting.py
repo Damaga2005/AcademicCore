@@ -116,11 +116,16 @@ def asienta(sis: Sistema, x0, t_fin: float, *, rtol=1e-8, atol=1e-13):
 
 def orbita(sis: Sistema, x0, periodo: float, *, escala, ref: int | None = None,
            pasos: int = 30, tol: float = 1e-10, metodo: str = "DOP853", rtol: float = 1e-13,
-           atol: float = 1e-16) -> tuple:
+           atol: float = 1e-16, amortigua: bool = False) -> tuple:
     """`(x₀, T, Φ)` de la órbita periódica; `escala` normaliza cada componente.
 
     Newton sobre `(x₀, T)`: `x(T; x₀) − x₀ = 0` y `⟨x₀ − x_ref, g(x_ref)⟩ = 0`.
     Falla cerrado (`RuntimeError`) si no converge a `tol` (relativo a `escala`).
+
+    `amortigua`: reduce a la mitad el paso de Newton (hasta 12 veces) mientras el nuevo punto
+    no tenga el flujo finito o no reduzca el residuo escalado; sin él el paso completo puede
+    caer en `exp` desbordado (Colpitts de gran amplitud, familia nº 5). Por defecto, el
+    comportamiento de siempre.
     """
     n = len(x0)
     x = np.asarray(x0, float).copy()
@@ -144,6 +149,20 @@ def orbita(sis: Sistema, x0, periodo: float, *, escala, ref: int | None = None,
         a[:n, n] = np.real(sis.g(xt))
         a[n, :n] = gref
         d = np.linalg.solve(a, -r)
+        if amortigua:
+            r0 = np.max(np.abs(r[:n]) / escala)
+            lam = 1.0
+            for _ in range(12):
+                try:
+                    xt2, _p2 = flujo(sis, x + lam * d[:n], t + lam * d[n], metodo=metodo,
+                                     rtol=rtol, atol=atol, monodromia=False)
+                    r1 = np.max(np.abs(xt2 - (x + lam * d[:n])) / escala)
+                    if np.isfinite(r1) and r1 < r0:
+                        break
+                except (RuntimeError, FloatingPointError, ValueError):
+                    pass
+                lam /= 2
+            d = d * lam
         x += d[:n]
         t += d[n]
     raise RuntimeError("shooting: Newton no converge")
@@ -151,8 +170,12 @@ def orbita(sis: Sistema, x0, periodo: float, *, escala, ref: int | None = None,
 
 def exponentes(phi: np.ndarray, periodo: float) -> np.ndarray:
     """Exponentes de Floquet `ln μ / T`, ordenados por parte real descendente."""
-    mu = np.linalg.eigvals(phi)
-    s = np.log(mu.astype(complex)) / periodo
+    mu = np.linalg.eigvals(phi).astype(complex)
+    # Un multiplicador exactamente 0 (modo rígido que decae del todo, p. ej. la base interna del
+    # GP) tiene exponente −∞: se escribe explícito, sin `log(0)` ni la parte imaginaria NaN.
+    s = np.full(mu.shape, -np.inf + 0j)
+    no_cero = mu != 0
+    s[no_cero] = np.log(mu[no_cero]) / periodo
     return s[np.argsort(-s.real)]
 
 
@@ -208,6 +231,53 @@ def punto_inicial_colpitts(*, i, beta, rc, rb_ext=1000.0, vcc=15.0, is_=1e-15,
     return np.array([vcc - rc * i, vb + amplitud, 0.0, vcc - rc * i - vb, vb - ve_vbe])
 
 
+# -- Pierce con cristal y BJT de Ebers–Moll (netlist de `circuits_umbral_lineal_ngspice.pierce`) ----
+
+LS_X, CS_X, C0_X, RS_X = 25e-3, 1e-12, 5e-12, 160.0       # cristal del gate CI9-50
+R1_P, RB_P, VCC_P = 2000.0, 1e6, 10.0
+
+
+def pierce_em(*, c1, c2, i, ce, beta=1e5, is_=1e-15, br=1.0, temperatura=300.15,
+              ngspice=True) -> Sistema:
+    """Pierce: `C1` b–0, `C2` c–0, `C0` b–c, cristal `Ls–Rs–Cs` b→c, `R1` a VCC en c, `RB` b–0,
+    `IE` = `i` sacando corriente del emisor (netlist de ngspice, sin la VAF). Estado
+    `[v_c, v_b, i_L, v_Cs, v_e]`; `C0` acopla las derivadas de `v_c` y `v_b` (masa constante).
+    Las ecuaciones salen del netlist, no del dominio."""
+    vt = vt_de(temperatura, ngspice)
+
+    def f(x):
+        vc, vb, il, vcs, ve = x
+        ebe, ebc = np.exp((vb - ve) / vt), np.exp((vb - vc) / vt)
+        icc = is_ * (ebe - ebc) - is_ / br * (ebc - 1)
+        ibb = is_ / beta * (ebe - 1) + is_ / br * (ebc - 1)
+        return np.array([
+            (VCC_P - vc) / R1_P + il - icc,
+            -il - vb / RB_P - ibb,
+            (vb - vc) - RS_X * il - vcs,
+            il / CS_X,
+            icc + ibb - i,
+        ], dtype=x.dtype)
+
+    m = np.zeros((5, 5))
+    m[0, 0], m[0, 1] = c2 + C0_X, -C0_X
+    m[1, 0], m[1, 1] = -C0_X, c1 + C0_X
+    m[2, 2] = LS_X
+    m[3, 3] = 1.0
+    m[4, 4] = ce
+    return Sistema(f, lambda _x: m)
+
+
+def punto_inicial_pierce(*, c1=None, c2=None, i, beta=1e5, is_=1e-15, temperatura=300.15,
+                         ngspice=True, amplitud=0.05) -> np.ndarray:
+    """Continua del Pierce (iL = 0, `v_Cs = v_b − v_c`) más una amplitud en `v_b`."""
+    vt = vt_de(temperatura, ngspice)
+    ib = i / (1 + beta)
+    vb = -RB_P * ib
+    vc = VCC_P - R1_P * (i - ib)
+    ve = vb - vt * math.log(i / is_ + 1)
+    return np.array([vc, vb + amplitud, 0.0, vb - vc, ve])
+
+
 # -- BJT de Gummel–Poon como ngspice (`bjtload.c`, qb = 1): forma descriptora ----------
 
 def _cj(v, cj0, vj, mj, fc):
@@ -217,6 +287,17 @@ def _cj(v, cj0, vj, mj, fc):
     if np.real(v) < fc * vj:
         return cj0 * (1 - v / vj) ** (-mj)
     return cj0 / (1 - fc) ** (1 + mj) * (1 - fc * (1 + mj) + mj * v / vj)
+
+
+def _arg2(cbe, xtf, itf):
+    """`arg2` de ngspice (`bjtload.c`, VTF = ∞): `C_dif = TF·gbe·(1 + arg2)`, con
+    `argtf = XTF·(cbe/(cbe + ITF))²`, `arg2 = argtf·(3 − 2·cbe/(cbe + ITF))` (sin ITF: `XTF`)."""
+    if not xtf:
+        return 0.0
+    if not itf:
+        return xtf
+    t = cbe / (cbe + itf)
+    return xtf * t * t * (3 - 2 * t)
 
 
 def _rb_ib(ib, rb, rbm, irb):
@@ -244,7 +325,7 @@ def colpitts_gp(*, l, c1, c2, rc, ce, i, beta, par: dict, cb=100e-9, rb_ext=1000
     vt = vt_de(temperatura, ngspice)
     ie = i * (1 + 1 / beta)
     p = dict(is_=1e-15, tf=None, cje=None, vje=0.75, mje=0.33, cjc=None, vjc=0.75, mjc=0.33,
-             fc=0.5, rb=None, rbm=None, irb=None)
+             fc=0.5, rb=None, rbm=None, irb=None, xtf=None, itf=None)
     p.update(par)
     is_, tf = p["is_"], p["tf"] or 0.0
     rb = p["rb"]
@@ -258,7 +339,7 @@ def colpitts_gp(*, l, c1, c2, rc, ce, i, beta, par: dict, cb=100e-9, rb_ext=1000
         ibd = is_ / beta * (ebe - 1) + is_ * (ebc - 1)
         ib_est = is_ / beta * (ebe - 1)
         gm = is_ / vt * ebe
-        cbe = tf * gm + _cj(vbe, p["cje"], p["vje"], p["mje"], p["fc"])
+        cbe = tf * gm * (1 + _arg2(is_ * (ebe - 1), p["xtf"], p["itf"])) + _cj(vbe, p["cje"], p["vje"], p["mje"], p["fc"])
         cbc = _cj(vbc, p["cjc"], p["vjc"], p["mjc"], p["fc"])
         r = _rb_ib(ib_est, rb, rbm, p["irb"]) if rb is not None else 0.0 * vbe
         return vbe, vbc, icc, ibd, cbe, cbc, r
@@ -302,3 +383,120 @@ def punto_inicial_colpitts_gp(*, i, beta, rc, par: dict, rb_ext=1000.0, vcc=15.0
     vb = -rb_ext * ib
     vbi = vb - r * ib
     return np.array([vcc - rc * i, vb + amplitud, 0.0, vcc - rc * i - vb, vbi - vbe, vbi])
+
+
+def hartley_gp(*, ce, i, beta, par: dict, l1=10e-6, l2=5e-6, m=2e-6, c1=1e-9, r1=1000.0, vcc=30.0,
+               temperatura=300.15, ngspice=True) -> Sistema:
+    """Hartley con el BJT de Gummel–Poon nativo, escrito a partir del netlist de ngspice de
+    `circuits_gp_ngspice`/`hart_ng` (R1 y L1 en paralelo de VCC al colector, L2 de la base a masa,
+    K entre L1 y L2 con los puntos en VCC y en la base, C1 de la base al colector, IE = `i`
+    sin factor de β), no del dominio. Estado `[v_c, v_b, i_1, i_2, v_e, v_bi]`: `i_1` entra en L1
+    desde VCC, `i_2` va de la base a masa.  `L1·i̇1 + M·i̇2 = VCC − v_c`, `M·i̇1 + L2·i̇2 = v_b`."""
+    vt = vt_de(temperatura, ngspice)
+    p = dict(is_=1e-15, tf=None, cje=None, vje=0.75, mje=0.33, cjc=None, vjc=0.75, mjc=0.33,
+             fc=0.5, rb=None, rbm=None, irb=None, xtf=None, itf=None)
+    p.update(par)
+    is_, tf = p["is_"], p["tf"] or 0.0
+    rb = p["rb"]
+    rbm = rb if p["rbm"] is None else p["rbm"]
+
+    def fm(x):
+        vc, vb, i1, i2, ve, vbi = x
+        vbe, vbc = vbi - ve, vbi - vc
+        ebe, ebc = np.exp(vbe / vt), np.exp(vbc / vt)
+        icc = is_ * (ebe - ebc) - is_ * (ebc - 1)
+        ibd = is_ / beta * (ebe - 1) + is_ * (ebc - 1)
+        ib_est = is_ / beta * (ebe - 1)
+        gm = is_ / vt * ebe
+        cbe = tf * gm * (1 + _arg2(is_ * (ebe - 1), p["xtf"], p["itf"])) + _cj(vbe, p["cje"], p["vje"], p["mje"], p["fc"])
+        cbc = _cj(vbc, p["cjc"], p["vjc"], p["mjc"], p["fc"])
+        r = _rb_ib(ib_est, rb, rbm, p["irb"]) if rb is not None else 0.0 * vbe
+        ibx = (vb - vbi) / r if rb is not None else 0.0 * vb
+        fx = np.array([
+            (vcc - vc) / r1 + i1 - icc,
+            -i2 - ibx,
+            vcc - vc,
+            vb,
+            icc + ibd - i,
+            ibx - ibd,
+        ], dtype=x.dtype)
+        z = 0.0 * x[0]
+        mm = np.array([[z] * 6 for _ in range(6)], dtype=x.dtype)
+        mm[0, 0], mm[0, 1], mm[0, 5] = c1 + cbc, -c1, -cbc
+        mm[1, 0], mm[1, 1] = -c1, c1
+        mm[2, 2], mm[2, 3] = l1, m
+        mm[3, 2], mm[3, 3] = m, l2
+        mm[4, 4], mm[4, 5] = ce + cbe, -cbe
+        mm[5, 4], mm[5, 0], mm[5, 5] = -cbe, -cbc, cbe + cbc
+        return fx, mm
+    return Sistema(lambda x: fm(x)[0], lambda x: fm(x)[1], fm)
+
+
+def punto_inicial_hartley_gp(*, i, beta, par: dict, vcc=30.0, temperatura=300.15, ngspice=True,
+                             amplitud=0.05) -> np.ndarray:
+    """Continua del Hartley GP (L1 y L2 son cortos: v_c = VCC, v_b = 0) más una amplitud en v_b."""
+    vt = vt_de(temperatura, ngspice)
+    is_ = par.get("is_", 1e-15)
+    vbe = vt * math.log(i / is_ + 1)
+    ib = i / beta
+    rb = par.get("rb")
+    r = 0.0 if rb is None else float(_rb_ib(ib, rb, par.get("rbm") or rb, par.get("irb")))
+    vbi = -r * ib
+    return np.array([vcc, amplitud, i, -ib, vbi - vbe, vbi])
+
+
+def pierce_gp(*, c1, c2, i, ce, beta, par: dict, temperatura=300.15, ngspice=True) -> Sistema:
+    """Pierce con cristal y BJT de Gummel–Poon nativo (mismo netlist que `pierce_em`, IE = `i`):
+    estado `[v_c, v_b, i_L, v_Cs, v_e, v_bi]`.  `RB` externa de 1 MΩ de la base a masa."""
+    vt = vt_de(temperatura, ngspice)
+    p = dict(is_=1e-15, tf=None, cje=None, vje=0.75, mje=0.33, cjc=None, vjc=0.75, mjc=0.33,
+             fc=0.5, rb=None, rbm=None, irb=None, xtf=None, itf=None)
+    p.update(par)
+    is_, tf = p["is_"], p["tf"] or 0.0
+    rb = p["rb"]
+    rbm = rb if p["rbm"] is None else p["rbm"]
+
+    def fm(x):
+        vc, vb, il, vcs, ve, vbi = x
+        vbe, vbc = vbi - ve, vbi - vc
+        ebe, ebc = np.exp(vbe / vt), np.exp(vbc / vt)
+        icc = is_ * (ebe - ebc) - is_ * (ebc - 1)
+        ibd = is_ / beta * (ebe - 1) + is_ * (ebc - 1)
+        ib_est = is_ / beta * (ebe - 1)
+        gm = is_ / vt * ebe
+        cbe = tf * gm * (1 + _arg2(is_ * (ebe - 1), p["xtf"], p["itf"])) + _cj(vbe, p["cje"], p["vje"], p["mje"], p["fc"])
+        cbc = _cj(vbc, p["cjc"], p["vjc"], p["mjc"], p["fc"])
+        r = _rb_ib(ib_est, rb, rbm, p["irb"]) if rb is not None else 0.0 * vbe
+        ibx = (vb - vbi) / r if rb is not None else 0.0 * vb
+        fx = np.array([
+            (VCC_P - vc) / R1_P + il - icc,
+            -il - vb / RB_P - ibx,
+            (vb - vc) - RS_X * il - vcs,
+            il / CS_X,
+            icc + ibd - i,
+            ibx - ibd,
+        ], dtype=x.dtype)
+        z = 0.0 * x[0]
+        mm = np.array([[z] * 6 for _ in range(6)], dtype=x.dtype)
+        mm[0, 0], mm[0, 1], mm[0, 5] = c2 + C0_X + cbc, -C0_X, -cbc
+        mm[1, 0], mm[1, 1] = -C0_X, c1 + C0_X
+        mm[2, 2] = LS_X
+        mm[3, 3] = 1.0
+        mm[4, 4], mm[4, 5] = ce + cbe, -cbe
+        mm[5, 4], mm[5, 0], mm[5, 5] = -cbe, -cbc, cbe + cbc
+        return fx, mm
+    return Sistema(lambda x: fm(x)[0], lambda x: fm(x)[1], fm)
+
+
+def punto_inicial_pierce_gp(*, i, beta, par: dict, temperatura=300.15, ngspice=True,
+                            amplitud=0.05) -> np.ndarray:
+    """Continua del Pierce GP (iL = 0, `v_Cs = v_b − v_c`) más una amplitud en `v_b`."""
+    vt = vt_de(temperatura, ngspice)
+    is_ = par.get("is_", 1e-15)
+    ib = i / (1 + beta)
+    vb = -RB_P * ib
+    vc = VCC_P - R1_P * (i - ib)
+    r = 0.0 if par.get("rb") is None else float(_rb_ib(ib, par["rb"], par.get("rbm") or par["rb"], par.get("irb")))
+    vbi = vb - r * ib
+    ve = vbi - vt * math.log(i / is_ + 1)
+    return np.array([vc, vb + amplitud, 0.0, vb - vc, ve, vbi])

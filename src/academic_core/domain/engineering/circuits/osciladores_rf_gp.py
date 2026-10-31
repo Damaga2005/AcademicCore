@@ -32,8 +32,12 @@ Floquet: la perturbación de `(vbe, vbc)` da `δic = g·δvbe`,
 espectro completo es el de `P(λ) = Π_k det A(λ + jkω)·f(λ)` (Aberth en coma
 flotante, con la completitud comprobada por el cociente `P/Π(λ − zᵢ)`).
 
+`XTF`/`ITF` (con `VTF` = ∞) escalan la carga de difusión: `q = TF·ic·(1 + a₁)` y
+`C = TF·g·(1 + a₂)` con `a₁ = XTF·(ic/(ic + ITF))²` y `a₂ = a₁·(3 − 2·ic/(ic + ITF))`
+(sin `ITF`, `a₁ = a₂ = XTF`), como en ngspice.
+
 Lo que **no** está: la carga de difusión inversa (TR) y la corriente inversa
-(`vbc` en inversa), Early y alta inyección en `qb`, `XTF`/`VTF`/`ITF`, la
+(`vbc` en inversa), Early y alta inyección en `qb`, `VTF`, la
 fase en exceso (PTF), la fracción `XCJC` < 1, la capacidad de sustrato, el
 ruido y la temperatura (TNOM = temperatura). El montaje es el de
 `estabilidad_amplitud` (fuente de corriente o RE ∥ CE en el emisor).
@@ -95,6 +99,8 @@ class ModeloGP:
     cpi: object = None
     cmu: object = None
     vcb: object = None
+    xtf: object = None
+    itf: object = None
 
 
 @dataclass(frozen=True)
@@ -116,6 +122,8 @@ class _GP:
     cpi: Decimal | None
     cmu: Decimal | None
     vcb: Decimal | None
+    xtf: Decimal | None = None
+    itf: Decimal | None = None
 
     @property
     def con_be(self) -> bool:
@@ -157,7 +165,12 @@ def _valida(modelo: ModeloGP) -> _GP:
         fc=_positivo(modelo.fc, "FC"), rb=_opcional(modelo.rb, "RB"),
         rbm=_opcional(modelo.rbm, "RBM"), irb=_opcional(modelo.irb, "IRB"),
         cpi=_opcional(modelo.cpi, "Cπ"), cmu=_opcional(modelo.cmu, "Cμ"),
-        vcb=None if modelo.vcb in (None, "") else Decimal(str(modelo.vcb)))
+        vcb=None if modelo.vcb in (None, "") else Decimal(str(modelo.vcb)),
+        xtf=_opcional(modelo.xtf, "XTF"), itf=_opcional(modelo.itf, "ITF"))
+    if gp.xtf is not None and gp.tf is None:
+        raise EntradaInvalida("XTF escala la carga de difusión: hace falta TF")
+    if gp.itf is not None and gp.xtf is None:
+        raise EntradaInvalida("ITF solo actúa con XTF (VTF no está soportado)")
     for m_, nombre in ((gp.mje, "MJE"), (gp.mjc, "MJC")):
         if m_ >= _UNO:
             raise EntradaInvalida(f"{nombre} < 1")
@@ -246,6 +259,17 @@ class _NucleoGP:
             self.cache[clave] = (tuple(filas[0]), tuple(filas[1]))
         return self.cache[clave]
 
+    def _xtf(self, cbe: Decimal) -> tuple:
+        """`(argtf, arg2)` de la carga de difusión con XTF/ITF (`(0, 0)` sin XTF)."""
+        gp = self.gp
+        if gp.xtf is None:
+            return _CERO, _CERO
+        if gp.itf is None:
+            return gp.xtf, gp.xtf
+        temp = cbe / (cbe + gp.itf)
+        a1 = gp.xtf * temp * temp
+        return a1, a1 * (3 - _DOS * temp)
+
     # -- formas de onda ---------------------------------------------------------
     def _rejilla(self, m: int, hasta: int):
         clave = (m, hasta)
@@ -317,8 +341,11 @@ class _NucleoGP:
             for k in range(m):
                 q, c = _CERO, _CERO
                 if gp.tf is not None:
-                    q += gp.tf * ic_t[k]
-                    c += gp.tf * g_t[k]
+                    # ngspice: q = TF·cbe·(1 + argtf), C = TF·gbe·(1 + arg2), con
+                    # argtf = XTF·(cbe/(cbe + ITF))² y arg2 = argtf·(3 − 2·cbe/(cbe + ITF)) (VTF = ∞).
+                    a1, a2 = self._xtf(ic_t[k])
+                    q += gp.tf * ic_t[k] * (_UNO + a1)
+                    c += gp.tf * g_t[k] * (_UNO + a2)
                 if gp.cje is not None:
                     qj, cj = _carga_union(vbe_dc + vbe_t[k], gp.cje, gp.vje, gp.mje, gp.fc)
                     q += qj
@@ -448,7 +475,14 @@ def _equivalentes(gp: _GP, ie: Decimal, vt: Decimal, bd) -> tuple:
     """(Cπ, Cμ, rbb) de pequeña señal en el punto Q (solo para las semillas)."""
     cpi = _CERO
     if gp.tf is not None:
-        cpi += gp.tf * ie / vt
+        if gp.xtf is None:
+            a2 = _CERO
+        elif gp.itf is None:
+            a2 = gp.xtf
+        else:
+            temp = ie / (ie + gp.itf)
+            a2 = gp.xtf * temp * temp * (3 - _DOS * temp)
+        cpi += gp.tf * ie / vt * (_UNO + a2)
     if gp.cje is not None:
         vbe = vt * ((ie + gp.is_) / gp.is_).ln()
         cpi += _carga_union(vbe, gp.cje, gp.vje, gp.mje, gp.fc)[1]
@@ -523,7 +557,9 @@ def _semilla(osc, ent: dict, armonicos: int, puntos: int, nb: _NucleoGP) -> list
 def _supuestos(gp: _GP, armonicos: int, puntos: int) -> tuple:
     partes = []
     if gp.tf is not None:
-        partes.append(f"TF = {gp.tf} s (carga de difusión TF·ic)")
+        partes.append(f"TF = {gp.tf} s (carga de difusión TF·ic)" if gp.xtf is None else
+                      f"TF = {gp.tf} s, XTF = {gp.xtf}" + ("" if gp.itf is None else f", ITF = {gp.itf} A")
+                      + " (carga de difusión TF·ic·(1 + argtf), VTF = ∞)")
     if gp.cje is not None:
         partes.append(f"CJE = {gp.cje} F, VJE = {gp.vje} V, MJE = {gp.mje}")
     if gp.cjc is not None:
@@ -537,8 +573,8 @@ def _supuestos(gp: _GP, armonicos: int, puntos: int) -> tuple:
         partes.append(f"Cπ = {gp.cpi}, Cμ = {gp.cmu} F constantes")
     return (
         "BJT de Gummel–Poon por puertas (vbe y vbc internas): " + "; ".join(partes or ["sin cargas ni rb"]),
-        "qb = 1 (sin Early ni alta inyección); ib = ic/β estática; sin TR, XTF, PTF, XCJC < 1 "
-        "ni sustrato; corriente media de colector fijada por la polarización",
+        "qb = 1 (sin Early ni alta inyección); ib = ic/β estática; sin TR, PTF, XCJC < 1 "
+        "ni sustrato; sin VTF; corriente media de colector fijada por la polarización",
         f"{armonicos} armónicos y {puntos} puntos de cuadratura",
     )
 
