@@ -1,8 +1,10 @@
 # SPDX-License-Identifier: MIT
 """CI-2 ola 2 (§4.6): diodos a tramos con estados comprobados.
 
-Solo diodos (ideal, Vγ, Vγ+Rs); BJT/MOS/op-amp llegan con CI-9. Se enumeran
-los 2^n estados (n ≤ 8; más allá, Newton sin pasos), se ordenan con
+Solo diodos (ideal, Vγ, Vγ+Rs y Zener); BJT/MOS/op-amp llegan con CI-9. El Zener
+tiene un tercer estado, ``BRK`` (ruptura inversa: V(K)−V(A) = Vz, con i(K→A) ≥ 0), y
+OFF exige −Vz ≤ V(A)−V(K) ≤ Vγ. Se enumeran
+los estados (como mucho 256 combinaciones; más allá, Newton sin pasos), se ordenan con
 heurística (el estado que sugiere el circuito con todos apagados va
 primero), cada estado se resuelve lineal con CI-1 sellado y se comprueba su
 condición con los números: ON exige i(A→K) ≥ 0, OFF exige v(A)−v(K) ≤ Vγ.
@@ -48,19 +50,34 @@ class ModeloDiodo:
     """El modelo a tramos de un diodo."""
 
     ref: str
-    kind: str = "VGAMMA"  # IDEAL | VGAMMA | VGAMMA_RS
+    kind: str = "VGAMMA"  # IDEAL | VGAMMA | VGAMMA_RS | ZENER
     vgamma: Fraction = Fraction(7, 10)
     rs: Fraction = Fraction(0)
+    vz: Fraction = Fraction(0)   # solo ZENER: tensión de ruptura inversa (> 0)
 
     def __post_init__(self):
-        if self.kind not in ("IDEAL", "VGAMMA", "VGAMMA_RS"):
+        if self.kind not in ("IDEAL", "VGAMMA", "VGAMMA_RS", "ZENER"):
             raise EntradaInvalida(
-                f"modelo {self.kind!r} para {self.ref}; son IDEAL, VGAMMA "
-                f"o VGAMMA_RS")
+                f"modelo {self.kind!r} para {self.ref}; son IDEAL, VGAMMA, "
+                f"VGAMMA_RS o ZENER")
+        if self.kind == "ZENER":
+            if self.vz <= 0:
+                raise EntradaInvalida(f"ZENER {self.ref} sin Vz > 0")
+            if self.rs != 0:
+                raise EntradaInvalida(
+                    f"ZENER {self.ref} con Rs: el modelo a tramos no lleva "
+                    f"resistencia dinámica (ruptura vertical)")
+        elif self.vz != 0:
+            raise EntradaInvalida(f"{self.kind} {self.ref} no lleva Vz")
         if self.kind == "IDEAL" and (self.vgamma != 0 or self.rs != 0):
             raise EntradaInvalida("IDEAL no lleva Vγ ni Rs")
         if self.vgamma < 0 or self.rs < 0:
             raise EntradaInvalida("Vγ y Rs no son negativos")
+
+
+def _estados_de(mod: "ModeloDiodo") -> tuple:
+    """Estados posibles del diodo: OFF y ON; el Zener añade BRK (ruptura)."""
+    return ("OFF", "ON", "BRK") if mod.kind == "ZENER" else ("OFF", "ON")
 
 
 @dataclass
@@ -111,12 +128,19 @@ def _equivalente(circuito: Circuit, modelos: dict[str, ModeloDiodo],
         a, k = c.pins["A"], c.pins["K"]
         if estado[c.ref.upper()] == "OFF":
             continue
-        if mod.kind == "IDEAL":
+        if estado[c.ref.upper()] == "BRK":
+            # ruptura inversa: V(K) − V(A) = Vz; la sustituta va + en K, así que su
+            # corriente +→− es K→A (la que debe ser ≥ 0)
+            v = _nuevo_ref(usados, "V")
+            copia.add(Component(v, "V", _qty(mod.vz, "V"),
+                                {"+": k, "-": a}))
+            sustitutas[c.ref.upper()] = v
+        elif mod.kind == "IDEAL":
             v = _nuevo_ref(usados, "V")
             copia.add(Component(v, "V", _qty(Fraction(0), "V"),
                                 {"+": a, "-": k}))
             sustitutas[c.ref.upper()] = v
-        elif mod.kind == "VGAMMA":
+        elif mod.kind in ("VGAMMA", "ZENER"):
             v = _nuevo_ref(usados, "V")
             copia.add(Component(v, "V", _qty(mod.vgamma, "V"),
                                 {"+": a, "-": k}))
@@ -175,10 +199,15 @@ def _adivina(circuito: Circuit, modelos: dict[str, ModeloDiodo],
         except Exception:
             sup[r] = "OFF"
             continue
-        sup[r] = "ON" if v > vgamma else "OFF"
+        if v > vgamma:
+            sup[r] = "ON"
+        elif mod.kind == "ZENER" and v < -mod.vz:
+            sup[r] = "BRK"
+        else:
+            sup[r] = "OFF"
     traza.anade("ASSUME", "TRAMOS", "orden con heurística",
                 despues="; ".join(f"{r}={e}" for r, e in sup.items()),
-                motivo="el que ya supera Vγ quitado probablemente conduce")
+                motivo="el que ya supera Vγ (o −Vz, si es Zener) quitado probablemente conduce")
     return sup
 
 
@@ -197,8 +226,11 @@ def _prueba_todo_off(circuito: Circuit, modelos: dict[str, ModeloDiodo],
         if v > vgamma:
             return False, (f"{r} OFF con V(A)−V(K) = {v} > {vgamma}: "
                             f"debería conducir"), None, {}
+        if mod.kind == "ZENER" and v < -mod.vz:
+            return False, (f"{r} OFF con V(A)−V(K) = {v} < {-mod.vz}: "
+                            f"debería romper"), None, {}
     traza.anade("CHECK_ASSUMPTION", "TRAMOS", "estado " + _fmt_est(est),
-                despues="todos bajo Vγ en sus puertos",
+                despues="todos bajo Vγ (y sobre −Vz los Zener) en sus puertos",
                 motivo="apagados coherentes")
     return True, "", None, {}
 
@@ -227,7 +259,12 @@ def _comprueba_equiv(circuito: Circuit, modelos: dict[str, ModeloDiodo],
                     if c.ref.upper() == r.upper())
         a, k = comp.pins["A"], comp.pins["K"]
         vgamma = Fraction(0) if mod.kind == "IDEAL" else mod.vgamma
-        if estado[r] == "ON":
+        if estado[r] == "BRK":
+            i = inf.solucion.corrientes.get(sustitutas[r])      # K→A
+            if i is None or i < 0:
+                return False, (f"{r} BRK con i(K→A) = {i}: la corriente "
+                                f"va al revés")
+        elif estado[r] == "ON":
             i = inf.solucion.corrientes.get(sustitutas[r])
             if i is None or i < 0:
                 return False, (f"{r} ON con i(A→K) = {i}: la corriente "
@@ -241,6 +278,9 @@ def _comprueba_equiv(circuito: Circuit, modelos: dict[str, ModeloDiodo],
             if v > vgamma:
                 return False, (f"{r} OFF con V(A)−V(K) = {v} > "
                                 f"{vgamma}: debería conducir")
+            if mod.kind == "ZENER" and v < -mod.vz:
+                return False, (f"{r} OFF con V(A)−V(K) = {v} < "
+                                f"{-mod.vz}: debería romper")
     return True, ""
 
 
@@ -263,10 +303,16 @@ def solve_piecewise(circuito: Circuit, modelos: dict[str, ModeloDiodo],
         raise EntradaInvalida("sin diodos no hay tramos que probar")
     refs = sorted(modelos)
     sugerido = _adivina(circuito, modelos, traza)
-    estados = []
-    for bits in range(2 ** len(refs)):
-        estados.append({r: ("ON" if (bits >> i) & 1 else "OFF")
-                        for i, r in enumerate(refs)})
+    import itertools
+    combos = 1
+    for r in refs:
+        combos *= len(_estados_de(modelos[r]))
+    if combos > 256:
+        raise UnsupportedElementError(
+            f"{combos} combinaciones de estados: no se enumeran (≤ 256); "
+            f"el punto va por Newton sin pasos")
+    estados = [dict(zip(refs, ts)) for ts in itertools.product(
+        *(_estados_de(modelos[r]) for r in refs))]
     # el sugerido primero; el resto en orden binario determinista
     estados.sort(key=lambda e: (0 if e == sugerido else 1,
                                [e[r] for r in refs]))
@@ -598,7 +644,8 @@ def panel_hipotesis(circuito: Circuit, modelos: dict, traza=None) -> tuple:
     lineas = []
     for ref in sorted(modelos):
         estado = consistente.get(ref, "")
-        alternativo = "OFF" if estado == "ON" else "ON"
+        otros = [e for e in _estados_de(modelos[ref]) if e != estado]
+        alternativo = otros[0] if otros else ""
         motivo = refutados.get(tuple(sorted({**consistente, ref: alternativo})), "")
         lineas.append(EstadoSupuesto(
             ref=ref,
@@ -664,6 +711,8 @@ def _mapea(circuito: Circuit, modelos: dict[str, ModeloDiodo],
         if r in modelos:
             if estado[r] == "OFF":
                 corrientes[r] = Fraction(0)
+            elif estado[r] == "BRK":                     # i(A→K) = −i(K→A) < 0
+                corrientes[r] = -inf.solucion.corrientes[sustitutas[r]]
             else:
                 corrientes[r] = inf.solucion.corrientes[sustitutas[r]]
         else:

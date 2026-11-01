@@ -173,3 +173,14 @@ def test_treball_5_discrimina():
     sol2 = solve_piecewise(red(net.replace("Vi a 0 8", "Vi a 0 3")),
                            {"D1": ModeloDiodo("D1", "VGAMMA", F(7, 10)), "D2": ModeloDiodo("D2", "IDEAL", F(0))})
     assert F(sol2.solucion.tensiones["o"]) == 4 and _vo_a_mano(F(3)) == 5
+
+
+def test_treball_5_motor_con_zener_nativo():
+    """Mismo Treball 5 con ``ModeloDiodo(kind="ZENER")``: coincide con la función a mano y con la composición."""
+    from academic_core.domain.circuits.circuits.tramos import ModeloDiodo, solve_piecewise
+    for vi in PUNTOS:
+        net = f"V2 a 0 {float(vi)}\nR1 a o 1k\nD1 o k DZ\nV1 k 0 10\n.model DZ D\n"
+        sol = solve_piecewise(red(net), {"D1": ModeloDiodo("D1", "ZENER", VG, F(0), VZ)})
+        assert F(sol.solucion.tensiones["o"]) == _vo_a_mano(vi) == _zener_con_dos_diodos(vi)[0], vi
+    assert solve_piecewise(red("V2 a 0 0\nR1 a o 1k\nD1 o k DZ\nV1 k 0 10\n.model DZ D\n"),
+                           {"D1": ModeloDiodo("D1", "ZENER", VG, F(0), VZ)}).estados == {"D1": "BRK"}

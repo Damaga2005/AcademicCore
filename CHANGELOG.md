@@ -1,5 +1,12 @@
 # Changelog
 
+## 2026-11-01 (8) - Circuitos: diodo Zener nativo en el solver a tramos
+
+- `ModeloDiodo(kind="ZENER", vgamma, vz)` en `tramos.py` con tres estados: `OFF` (−Vz ≤ V(A)−V(K) ≤ Vγ), `ON` (directo) y `BRK` (ruptura inversa, V(K)−V(A) = Vz con i(K→A) ≥ 0). Lo admiten `solve_piecewise`, `prueba_estado`, `panel_hipotesis` y `barrido_caracteristica`; las refutaciones dicen «debería romper».
+- Límites declarados: ruptura vertical (sin Rs; `Rs ≠ 0` se rechaza), sin fuga inversa, como mucho 256 combinaciones de estados, y **transitorio con Zener rechazado en voz alta** (`solve_con_diodos`). La capa de aplicación/UI sigue creando solo diodos VGAMMA: el Zener no está expuesto en la interfaz.
+- `tests/test_circuits_zener.py` (13 pruebas): malla de valores y bordes exactos contra `Vo = min(max(Vi, V1−Vz), V1+Vγ)`; 25 casos aleatorios exactos contra esa función y contra la composición de dos diodos; regulador con carga; validación; hipótesis y panel con tres estados; barrido con sus dos rupturas; rechazo del transitorio; ngspice real (tolerancia 0,12 V, rodilla blanda). 8 mutaciones del código, 6 detectadas; 2 supervivientes eran equivalentes o solo de orden (una pasó a tener prueba propia y se detecta).
+- Los tests existentes del solver a tramos, barrido, recortadores y diodo-T siguen pasando. Suite completa y CI no ejecutados.
+
 ## 2026-11-01 (7) - Circuitos: Altet y Boix-Rull incorporados (con motor y ngspice)
 
 - Acceso a UPCommons concedido. PDF de enunciados y cuatro RAR de Altet (presentaciones Prezi: extraídos con `unar`, sin ejecutar nada) y PDF de Boix-Rull descargados; SHA-256 en `docs/labs/CIRCUITS_FUENTES_PENDIENTES_Y_LIMITES.md`.
