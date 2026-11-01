@@ -1,0 +1,302 @@
+# SPDX-License-Identifier: MIT
+"""Boix y Rull, *Circuits elèctrics* (ETSEIB / ETSECCPB, UPC): colección de problemas.
+
+Fuente (UPCommons, descargada el 2026-11-01; no está en el repositorio): PDF de 159 páginas,
+SHA-256 ``488322d2f71e89046db72d3a9690bc6159c2bddfda073016df4d457078428786``, ficha
+``https://upcommons.upc.edu/handle/2117/171707``. Es un escaneado con OCR; **todas las figuras y
+las soluciones impresas se han leído de las imágenes** de las páginas (``pdftoppm`` a 90–220 ppp),
+no del texto OCR. Las páginas que se citan son las del PDF (la numeración impresa va una por
+debajo). El usuario aceptó estas soluciones publicadas como evidencia del criterio (b)
+(2026-11-01). Inventario completo y estado por problema: ``docs/labs/CIRCUITS_BOIX_RULL_INVENTARIO.md``.
+
+Cada problema está en **una** de estas clases (``test_inventario`` lo fija):
+
+* ``CASOS``: circuito transcrito como netlist y resuelto con el motor. Se comprueba con
+  ``resolver_dc`` en modo automático y forzando cada método que lo acepta (mismas tensiones) y
+  con Tellegen; el valor impreso se compara con su redondeo (entero ⇒ exacto).
+* ``ARITM``: cálculo sin circuito (fórmulas, unidades, resistividad…). Se recalcula con
+  ``Fraction`` exacta y se compara con lo impreso. **No ejercita el motor**: es una comprobación
+  de la solución del libro, y se cuenta aparte.
+* ``FUERA``: no se prueba, con motivo.
+
+Los valores impresos que no cuadran con el cálculo exacto están en ``DISCREPANCIAS``, con el
+valor exacto, y la prueba exige que *sí* difieran (no se silencian). Las lecturas dudosas de
+figura, en ``LECTURAS``.
+
+Límites: la transcripción de figuras es manual; que el motor reproduzca el libro prueba estos
+circuitos, no el análisis de circuitos en general. La solución impresa puede ser incorrecta
+(véase ``DISCREPANCIAS``): coincidir con ella es evidencia, no prueba.
+"""
+
+from __future__ import annotations
+
+import math  # noqa: F401
+from fractions import Fraction as F
+
+import pytest
+
+from academic_core.domain.circuits.circuits import solver as S
+from academic_core.domain.circuits.circuits import spice as SP
+from academic_core.domain.circuits.circuits.contrato import EntradaInvalida
+from tests.test_circuits_examenes_tc_resueltos import _redondeo, _trunca
+from tests.test_circuits_examenes_tc_resueltos import red as _red_laxo
+from tests.test_circuits_mujal_marin_cc import (  # noqa: F401
+    _absorbidas, _comprueba, _cuadra, _valor, _v,
+)
+
+EPS = F(1, 10 ** 18)
+METODOS = ("NODAL", "MALLAS", "MNA", "SERIE_PARALELO", "MILLMAN", "SUPERPOSICION")
+
+
+def red(cuerpo: str):
+    """``red`` de los exámenes, pero falla si el parser ignora una línea (valor ilegible)."""
+    _, info = SP.parse_spice("tc\n" + cuerpo + ".model DF D\n.end\n")
+    assert not info.ignoradas, info.ignoradas
+    return _red_laxo(cuerpo)
+
+
+def _resuelve(net: str):
+    base = S.resolver_dc(red(net))
+    assert base.sello is not None and base.sello.ok, base.sello
+    vistos = {base.metodo}
+    for m in METODOS:
+        try:
+            i = S.resolver_dc(red(net), metodo=m)
+        except EntradaInvalida:
+            continue
+        assert i.sello.ok and i.metodo == m
+        vistos.add(m)
+        for n, v in base.solucion.tensiones.items():
+            a, b = F(i.solucion.tensiones[n]), F(v)
+            assert abs(a - b) <= EPS * (1 + abs(b)), (m, n, float(a), float(b))
+    return base.solucion, vistos
+
+
+# ---------------------------------------------------------------------------
+# Casos con motor. Checks como en Mujal-Marín:
+#   ("Req", oficial) · ("V", a, b, oficial[, modo]) · ("I", "±elem", oficial[, modo])
+#   ("Pent", elem, oficial[, modo]) (potencia ENTREGADA por el elemento)
+# ---------------------------------------------------------------------------
+
+CASOS: dict[str, tuple[str, list]] = {
+    # CC2 (p. 72): potenciales respecto de G (= nudo 0) con las seis tensiones del enunciado
+    "CC2": ("V1 A B 10\nV2 B C 7\nV3 A D -4\nV4 E C 8\nV5 F B -10\nV6 A 0 3\n",
+            [("V", "B", "0", "-7"), ("V", "C", "0", "-14"), ("V", "D", "0", "7"),
+             ("V", "E", "0", "-6"), ("V", "F", "0", "-17")]),
+    "CC3": ("V1 a 0 12\nR1 a 0 3\n", [("I", "+R1", "4")]),
+    "CC4": ("V1 a 0 100\nR1 a 0 5\n", [("I", "+R1", "20"), ("Req", "5")]),
+    "CC5": ("I1 0 a 17\nR1 a 0 100\n", [("V", "a", "0", "1700")]),
+    "CC10": ("V1 a 0 220\n" + "".join(f"R{i} {'a' if i == 1 else f'n{i - 1}'} "
+                                      f"{'0' if i == 10 else f'n{i}'} 44\n" for i in range(1, 11)),
+             [("I", "+R1", "0.5"), ("V", "a", "n1", "22"), ("Req", "440")]),
+    "CC11": ("V1 a 0 1\nR1 a m 4\nR2 a m 6\nR3 m 0 8\nR4 m 0 17\n", [("Req", "7.84")]),
+    "CC12": ("V1 a 0 150\nR1 a x 10\nR5 x l 7\nR2 l 0 6\nR4 x 0 4\nR3 x 0 5\n",
+             [("Req", "11.9"), ("I", "-V1", "12.61")]),
+    "CC13": ("V1 a 0 20\nR1 a T 10\nR3 T M 5\nR4 T B 3\nR5 B M 2\nR2 M 0 8\n",
+             [("Req", "20.5"), ("I", "-V1", "0.98")]),
+    "CC14": ("V1 a 0 126\nR4 a p 2\nR1 p 0 10\nR2 p 0 10\nR3 p 0 5\n",
+             [("I", "+R3", "14"), ("I", "+R1", "7"), ("I", "+R2", "7"), ("I", "+R4", "28"),
+              ("V", "a", "0", "126"), ("V", "p", "0", "70")]),
+    # CC15: elemento de 50 V del que *sale* la corriente por el polo positivo (a) I = 10 A, b) I = −10 A)
+    "CC15a": ("V1 L 0 50\nI1 L 0 10\n", [("Pent", "V1", "500")]),
+    "CC15b": ("V1 L 0 50\nI1 L 0 -10\n", [("Pent", "V1", "-500")]),
+    # CC18: R1‖R2 en serie con R3‖R4; V elegida para que I = 1 A (los reparto son proporcionales a I)
+    "CC18": ("V1 a 0 7.84\nR1 a m 4\nR2 a m 6\nR3 m 0 8\nR4 m 0 17\n",
+             [("I", "+R1", "0.6"), ("I", "+R2", "0.4"), ("I", "+R3", "0.68"), ("I", "+R4", "0.32"),
+              ("Pent", "R1", "-1.44"), ("Pent", "R2", "-0.96"), ("Pent", "R3", "-3.7"),
+              ("Pent", "R4", "-1.74")]),
+    "CC19a": ("V1 a 0 200\nR1 a A 500\nR2 A 0 1500\n", [("V", "A", "0", "150")]),
+    "CC19b": ("V1 a 0 200\nR1 a A 500\nR2 A 0 1500\nR3 A 0 2000\n", [("V", "A", "0", "126.32")]),
+    # CC20 (pp. 82–84): dos fuentes, siete resistencias; I6 = I4 − I3 (corriente del hilo inferior)
+    "CC20": ("V1 p1 0 10\nR7 p1 N1 2\nR1 0 q 4\nR2 q N1 6\nR3 N1 N2 5\nV2 p2 0 5\nR6 p2 N2 1\n"
+             "R4 N2 r 8\nR5 r 0 3\n",
+             [("I", "+R1", "-0.751"), ("I", "-V1", "1.245"), ("I", "-V2", "-0.037"),
+              ("I", "+R4", "0.458"), ("I", "+R3", "0.495")]),
+
+    # CC21 (pp. 84–86): R1=5, R2=10, R3=7, R4=3, V1=10, V2=12; A = extremo izquierdo, D = derecho
+    "CC21": ("V1 A 0 10\nV2 D 0 12\nR1 A C 5\nR4 C D 3\nR2 C T 10\nR3 T D 7\n",
+             [("I", "+R1", "-0.265"), ("I", "-R2", "0.04"), ("V", "A", "C", "-1.325"),
+              ("V", "T", "C", "0.397"), ("V", "A", "T", "-1.722"),
+              ("Pent", "R1", "-0.351"), ("Pent", "R2", "-0.016"), ("Pent", "R3", "-0.011"),
+              ("Pent", "R4", "-0.152")]),
+    # CC22 (p. 87): V1 entre B y C (+ en B), V2 entre C y D (+ en D), V3 entre C y E (+ en C)
+    "CC22": ("V1 B C 10\nV2 D C 5\nV3 C 0 15\nR1 B 0 6\nR2 D 0 3\nR3 A B 4\nR4 A D 8\nR5 C A 9\n",
+             [("I", "-V1", "5.06"), ("I", "-V2", "6.488"), ("I", "-V3", "10.833"),
+              ("I", "+R5", "-0.714"), ("I", "+R4", "0.179"), ("I", "+R3", "-0.893"),
+              ("I", "+R1", "4.167"), ("I", "+R2", "6.667")]),
+    # CC23 (p. 88), problema inverso: con V1=24, V2=12, R3=7 (lo que imprime) deben salir las corrientes dadas
+    "CC23": ("V1 Ta 0 24\nR4 Ta tl 10\nR1 tl 0 8\nR5 Tb Ta 3\nR2 Bb Tb 6\nR3 0 Bb 7\n"
+             "V2 vt Bb 12\nR6 vt Tb 5\n",
+             [("I", "-V1", "2.705"), ("I", "+R6", "0.343"), ("I", "+R2", "-1.714")]),
+    # CC24 (pp. 88–89): pila de Bunsen (2 V, 0,4 Ω) y de Daniell (1,04 V, 2,6 Ω) sobre R = 2 Ω
+    "CC24a": ("V1 a 0 2\nR1 a b 0.4\nR2 b 0 2\n", [("I", "+R2", "0.833"), ("Pent", "R2", "-1.39")]),
+    "CC24b": ("V1 a 0 1.04\nR1 a b 2.6\nR2 b 0 2\n", [("I", "+R2", "0.226"), ("Pent", "R2", "-0.102")]),
+    "CC24c": ("V1 a 0 2\nR1 a b 0.4\nV2 c b 1.04\nR3 c d 2.6\nR2 d 0 2\n",
+              [("I", "+R2", "0.608"), ("Pent", "R2", "-0.739")]),
+    "CC24d": ("V1 a 0 2\nR1 a T 0.4\nV2 b 0 1.04\nR3 b T 2.6\nR2 T 0 2\n",
+              [("I", "+R1", "1.011"), ("I", "+R3", "-0.214"), ("I", "+R2", "0.798"),
+               ("Pent", "R2", "-1.273")]),
+    # CC25 (pp. 90–91): puente con Rp=120 en serie; R3 = 20 Ω; V = V(A) − V(B)
+    "CC25a": ("V1 a 0 12\nR5 a T 120\nR1 T A 100\nR3 A 0 20\nR2 T B 10\nR4 B 0 50\n",
+              [("V", "A", "B", "-2"), ("I", "+R1", "0.025"), ("I", "+R2", "0.05")]),
+    "CC25b": ("V1 a 0 12\nR5 a T 120\nR1 T A 10\nR3 A 0 20\nR2 T B 50\nR4 B 0 100\n",
+              [("V", "A", "B", "0"), ("I", "+R1", "0.069"), ("I", "+R2", "0.014")]),
+    # CC27 (pp. 92–94): interruptor abierto (A y B separados) con R1=3, R2=2, R5=1 (resultado de b)
+    "CC27a": ("V1 s 0 10\nR1 s A 3\nR2 A 0 2\nR3 D 0 5\nR5 B D 1\nR4 B vt 3\nV2 vt vb 5\nR6 vb D 1\n",
+              [("I", "+R2", "2"), ("I", "+R5", "1"), ("V", "A", "B", "3"), ("I", "+R3", "0")]),
+    # interruptor cerrado: A = B
+    "CC27c": ("V1 s 0 10\nR1 s A 3\nR2 A 0 2\nR3 D 0 5\nR5 A D 1\nR4 A vt 3\nV2 vt vb 5\nR6 vb D 1\n",
+              [("I", "+R1", "2.171"), ("I", "-R4", "0.914"), ("I", "+R3", "0.429"),
+               ("Pent", "R1", "-14.15"), ("Pent", "R2", "-6.075"), ("Pent", "R3", "-0.918"),
+               ("Pent", "R4", "-2.508"), ("Pent", "R5", "-1.803"), ("Pent", "R6", "-0.836"),
+               ("Pent", "V1", "21.714"), ("Pent", "V2", "4.571")]),
+
+    # CC28 (pp. 94–96): V1 y V2 con el + arriba, V3 con el + hacia C; A y B son bornes abiertos
+    "CC28": ("V1 Tl 0 12\nR1 Tl A 3\nR3 A D 4\nR5 0 D 8\nV3 C D 10\nR4 Bn C 2\nR2 Tr Bn 5\nV2 Tr R 5\n"
+             "R6 C R 1\nR7 R 0 6\n",
+             [("I", "+R1", "1.59"), ("I", "-V2", "0.44"), ("I", "-V3", "1.49"), ("I", "+R5", "-0.1"),
+              ("I", "+R6", "1.93"), ("I", "+R7", "1.49"), ("V", "A", "Bn", "-4.51")]),
+    # CC29 (pp. 96–97): puente equilibrado, 150 V; Req = 10 Ω, I = 15 A y 0 A en la de 20 Ω
+    "CC29": ("V1 a 0 150\nR1 a X 10\nR2 X Y 20\nR3 a Y 10\nR4 X 0 10\nR5 Y 0 10\n",
+             [("Req", "10"), ("I", "-V1", "15"), ("I", "+R3", "7.5"), ("I", "+R4", "7.5"),
+              ("I", "+R2", "0")]),
+    # CC31 (pp. 97–99), interruptor cerrado: V1 y V2 con el + arriba
+    "CC31": ("V1 tp 0 20\nR4 tp A 30\nR1 A 0 25\nR2 A B 40\nR3 B 0 35\nR5 t2 B 6\nV2 t2 0 10\n",
+             [("I", "+R4", "0.368"), ("I", "+R5", "0.236"), ("I", "+R2", "0.00943"),
+              ("Pent", "V1", "7.36"), ("Pent", "V2", "2.36"), ("Pent", "R1", "-3.21"),
+              ("Pent", "R2", "-0.00356"), ("Pent", "R3", "-2.11"), ("Pent", "R4", "-4.06"),
+              ("Pent", "R5", "-0.334")]),
+    # apartado c): R1 = 205,15 Ω que da V_AB = 5 V (forward)
+    "CC31c": ("V1 tp 0 20\nR4 tp A 30\nR1 A 0 205.15\nR2 A B 40\nR3 B 0 35\nR5 t2 B 6\nV2 t2 0 10\n",
+              [("V", "A", "B", "5.00"), ("I", "+R2", "0.125"), ("I", "+R5", "0.137")]),
+    # apartado d): interruptor abierto (la 40 Ω queda colgando de A)
+    "CC31d": ("V1 tp 0 20\nR4 tp A 30\nR1 A 0 25\nR2 A x 40\nR3 B 0 35\nR5 t2 B 6\nV2 t2 0 10\n",
+              [("V", "A", "0", "9.091"), ("V", "A", "x", "0"), ("V", "tp", "A", "10.909"),
+               ("V", "B", "0", "8.537"), ("V", "t2", "B", "1.463")]),
+    # CC32 (pp. 99–100): V2 con el + hacia T (abajo): V_BT = −2 V
+    "CC32": ("V1 p1 0 10\nR1 p1 A 20\nR2 A 0 80\nV2 0 p2 10\nR3 B p2 80\nR4 B 0 20\n",
+             [("V", "A", "0", "8"), ("V", "B", "0", "-2"), ("V", "A", "B", "10")]),
+    # CC34 (p. 101): potencia disipada por todas las resistencias
+    "CC34": ("V1 a 0 10\nR1 a 0 10\nR2 a m 5\nR3 m 0 10\nR4 m 0 10\n", [("Pgen", "20")]),
+    "CC35": ("V1 a 0 40\nR1 a A 10\nR2 A 0 30\nR3 a B 30\nR4 B 0 10\n",
+             [("V", "A", "0", "30"), ("V", "B", "0", "10"), ("V", "A", "B", "20")]),
+}
+
+LECTURAS = {
+    "CC11": "R1‖R2 arriba y R3‖R4 abajo, unidos por el hilo central (figura p. 75)",
+    "CC12": "R5 entre el nudo x y R2 (rama izquierda R5+R2); R3 y R4 en paralelo a la derecha",
+    "CC13": "R3 entre T y M; R4 de T al fondo y R5 del fondo a M; R2 une M con el − de la pila "
+            "(figura ampliada a 220 ppp). Req = R1 + R2 + R3‖(R4+R5), como imprime el libro",
+    "CC15": "V y la flecha de corriente: el libro dice «el corrent surt del pol positiu»; "
+            "el elemento *entrega* 500 W en a) y *absorbe* 500 W en b)",
+    "CC18": "nudos 1–2–3: R1 y R2 entre 1 y 2; R3 y R4 entre 2 y 3",
+    "CC20": "V1 y V2 con el + arriba; R1+R2 en la rama izquierda; R3 entre los nudos superiores; "
+            "R4+R5 en la rama derecha. Reproduce las 4 ecuaciones impresas (se comprueba)",
+}
+
+
+def _r(x: str) -> F:
+    return F(x)
+
+
+# ---------------------------------------------------------------------------
+# Cálculo sin circuito: (valor exacto, impreso, modo) con modo "r" redondeo, "t" truncado
+# ---------------------------------------------------------------------------
+
+
+def _aritm() -> dict[str, list]:
+    d: dict[str, list] = {}
+    # CC1: 20 A · 180 s / e⁻
+    d["CC1"] = [(F(20 * 180) / _r("1.602e-19") / F(10) ** 22, "2.25", "r")]
+    # CC6: R = ρ l / s
+    d["CC6"] = [(_r("0.43") * 20 / _r("1.5"), "5.73", "r")]
+    # CC7: s = π(d/2)², l = N π D, R = ρ l / s, I = V/R (con π ≈ 3,14159265358979)
+    pi = F(314159265358979, 10 ** 14)
+    s7 = pi * (_r("0.25") / 2) ** 2
+    l7 = 1000 * pi * _r("1.5e-2")
+    r7 = _r("0.5") * l7 / s7
+    d["CC7"] = [(s7, "0.049", "r"), (l7, "47.12", "r"), (r7, "480", "r"), (240 / r7, "0.5", "r")]
+    # CC8: R20 = ρ20 l / s ; R60 = R20 (1 + α ΔT)
+    r20 = _r("0.204") * _r("0.4") / 1
+    d["CC8"] = [(r20 * 1000, "82", "r"), (r20 * (1 + _r("3.7e-3") * 40) * 1000, "93.67", "t")]
+    # CC9: R_T = V/I ; T de R_T = R20 (1 + α (T − 20)) ; I20 = V/R20
+    rt = _r("127") / _r("0.7874")
+    t9 = 20 + (rt / _r("12.75") - 1) / _r("0.004")
+    d["CC9"] = [(rt, "161.29", "r"), (t9, "2933", "r"), (_r("127") / _r("12.75"), "9.961", "r")]
+    # CC16: I = P/V
+    d["CC16"] = [(_r("250") / 200, "1.25", "r"), (_r("100") / 200, "0.5", "r"), (_r("-150") / 200, "-0.75", "r")]
+    # CC17: Q = m c ΔT ; E ; P = E/t ; I = P/V ; R = V/I
+    q_cal = 50 * 1000 * 65
+    e17 = F(q_cal) * _r("4.18")
+    p17 = e17 / (4 * 3600)
+    d["CC17"] = [(F(q_cal) / 10 ** 6, "3.25", "r"), (e17 / 10 ** 6, "13.59", "r"), (p17, "943.4", "r"),
+                 (p17 / 220, "4.29", "r"), (220 / (p17 / 220), "51.3", "r")]
+    # CC30: R = R20 (1 + α ΔT)
+    d["CC30"] = [(_r("30") * (1 + _r("0.005") * 80), "42", "r")]
+    # CC33: R_N = V²/P ; R_N = R0 (1 + α (T − T0))
+    rn = _r("220") ** 2 / 40
+    d["CC33"] = [(rn, "1210", "r"), (30 + (rn / 700 - 1) / _r("0.0006"), "1244.3", "r")]
+    return d
+
+
+ARITM = _aritm()
+
+DISCREPANCIAS: dict[str, str] = {}
+
+# valores impresos que NO coinciden con el cálculo exacto: (clave en ARITM/CASOS, índice, impreso, exacto)
+# CC7: imprime R = 480 Ω con s = 0,049 mm² (480,8 Ω con ese s redondeado): usa el s sin redondear. No es error.
+# CC8: imprime R20 = 82 mΩ y luego R60 = 93,67 mΩ, que no sale de 82 (82·1,148 = 94,14) sino de 81,6 (93,68).
+# CC17: P = 943,4 W y luego usa 943,8 W para I (13,59·10⁶ J redondeado da 943,75 W).
+DISC_ARITM = {
+    "CC8": ("R60 = 93,67 mΩ no sale de su R20 = 82 mΩ (da 94,14 mΩ) sino de 81,6 mΩ (93,677 mΩ): "
+            "redondea y trunca a mitad de cuenta"),
+    "CC17": ("P = 943,4 W y a continuación usa 943,8 W para I (13,59·10⁶ J / 14 400 s = 943,75 W); "
+             "I = 4,29 A y R = 51,3 Ω salen de ahí; con 943,4 W: I = 4,288 A, R = 51,30 Ω"),
+}
+
+
+@pytest.mark.parametrize("pid", sorted(ARITM, key=lambda k: int(k[2:])))
+def test_aritmetica_sin_circuito(pid):
+    for valor, impreso, modo in ARITM[pid]:
+        (_trunca if modo == "t" else _redondeo)(valor, impreso)
+
+
+def test_aritmetica_discrepancias_reales():
+    # CC8: con el R20 impreso (82 mΩ) el R60 daría 94,14, no 93,67
+    assert abs(_r("82") * (1 + _r("3.7e-3") * 40) - _r("93.67")) > F(1, 4)
+    DISCREPANCIAS["CC8"] = DISC_ARITM["CC8"]
+    # CC17: la I impresa sale de 943,8 W, no de los 943,4 W impresos antes
+    assert abs(_r("943.8") / 220 - _r("4.29")) < F(1, 200) < abs(F(943_4, 10) / 220 - _r("4.29")) + 1
+    DISCREPANCIAS["CC17"] = DISC_ARITM["CC17"]
+
+
+@pytest.mark.parametrize("pid", list(CASOS))
+def test_problema(pid):
+    net, checks = CASOS[pid]
+    s, metodos = _resuelve(net)
+    p = _absorbidas(net, s)
+    assert abs(sum(p.values(), F(0))) <= EPS * (1 + sum(abs(x) for x in p.values()))   # Tellegen
+    _comprueba(net, s, checks)
+    assert "MNA" in metodos or len(metodos) >= 2
+
+
+@pytest.mark.parametrize("pid", list(CASOS))
+def test_las_comprobaciones_discriminan(pid):
+    """Duplicar algún valor (R, V o I) hace fallar alguna comprobación del caso."""
+    net, checks = CASOS[pid]
+    lineas = net.strip().splitlines()
+    for i, ln in enumerate(lineas):
+        t = ln.split()
+        if t[0][0] not in "RVI" or t[3] in ("0", "{0}"):
+            continue
+        v = t[3]
+        doble = f"{2 * int(v[:-1])}k" if v.endswith("k") else "{2*(" + v.strip("{}") + ")}"
+        mut = lineas[:]
+        mut[i] = f"{t[0]} {t[1]} {t[2]} {doble}"
+        mnet = "\n".join(mut) + "\n"
+        try:
+            s = S.resolver_dc(red(mnet)).solucion
+            _comprueba(mnet, s, checks)
+        except (AssertionError, EntradaInvalida):
+            return
+    pytest.fail(f"{pid}: ningún valor duplicado cambia lo comprobado")
