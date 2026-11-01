@@ -19,7 +19,7 @@ cerradas o con valor por defecto.
 |---|---|---|---|---|---|---|---|
 | **CI-0** Cimientos | ✅ | n/a (sin asignatura propia) | n/a | ✅ | ✅ | ✅ | **Cerrada**, con un defecto corregido (§2.1) |
 | **CI-1** Solvers DC | ✅ | ✅ (§3.2: 119 problemas resueltos de continua; fuente aceptada por el usuario el 2026-11-01) | ✅ «Calcular…» | ✅ | ✅ | ✅ | **Cerrada** (b dentro del alcance de §3.2) |
-| **CI-2** CCE y AC | ✅ | **✗ no verificado** (corrección §3; §3.2: los cap. 7–15 de Mujal-Marín no están incorporados) | ✅ | ✅ | ✅ | ✅ | **Cerrada salvo (b)**: el gate de cierre daba (b) por cumplido sin serlo |
+| **CI-2** CCE y AC | ✅ | ✅ dentro del alcance de §3.2 (222 de los 239 problemas de alterna de Mujal-Marín con prueba; 17 fuera, nombrados; del cap. 15 solo lo que no depende de tablas del REBT) | ✅ | ✅ | ✅ | ✅ | **Cerrada** (b dentro del alcance de §3.2; CI de GitHub no ejecutado) |
 | **CI-3** Dibujo dinámico | ✅ | n/a (fase de dibujo) | ✅ | ✅ | ✅ | ✅ | **Cerrada** (sin cambios; reverificada) |
 | **CI-4** Editor y biblioteca | ✅ | n/a | ✅ | ✅ | ✅ | ⏸ | **No cerrada**: quedan huecos propios (§4.3) |
 | **CI-5** Netlist y SPICE | ✅ | ⏸ solo en la máquina del usuario | ✅ | ✅ | ✅ | ✅ | **Cerrada salvo `.param` reexportado** (§5.4): B.6 y §7.6.3 hechos; oráculo real de CCE pasado el 2026-10-31 (§5.3) |
@@ -244,10 +244,32 @@ y una prueba de que una diferencia real (10⁻¹⁵ frente a 0, o relativa
 
 | clase | problemas |
 |---|---|
-| con el motor: `solve_fasorial`, `analyze_ac_thevenin`, `solve_transitorio` | 125 |
+| con el motor: `solve_fasorial`, `analyze_ac_thevenin`, `solve_transitorio` (el cap. 15, con `solve_fasorial` sobre la red resistiva equivalente de la línea) | 192 |
 | aritmética de señales o fasores sin circuito (no ejercita el motor), u oráculo propio (MNA complejo mínimo del test) para acoplos múltiples | 30 |
-| fuera: datos ausentes o lectura dudosa (9.5, 11.10, 12.23), o fuera del alcance del motor (12 transitorios con fuente sinusoidal u orden > 1) | 15 |
-| **pendientes**: 13.28–13.51 (problemas inversos de lecturas de aparatos), 14.10–14.33 (trifásica) y cap. 15 (distribución, 21) | 69 |
+| fuera: datos ausentes, lectura dudosa o enunciado incoherente (9.5, 11.10, 12.23, 14.27, 15.4), o fuera del alcance del motor (12 transitorios con fuente sinusoidal u orden > 1) | 17 |
+| pendientes | 0 |
+
+Cómo se prueban los bloques añadidos en esta tanda:
+
+- **13.28–13.51** (problemas inversos de lecturas de aparatos): hacia delante.
+  Con las incógnitas de la solución se monta el circuito y el motor debe dar
+  las lecturas del enunciado y las pedidas, con tolerancia relativa porque la
+  solución viene redondeada a 3–4 cifras.
+- **14.10–14.33** (trifásica, Aron, desequilibrada): con el motor; el 14.27
+  queda fuera (tensión incoherente con la de línea).
+- **Cap. 15** (distribución): la línea se modela como red resistiva
+  (R = longitud, o longitud/sección) con fuentes de corriente iguales a las
+  cargas. El motor da así los momentos eléctricos (caída en cada nudo) y, en
+  los anillos, el reparto I_X/I_Y por Kirchhoff, no por la fórmula de momentos
+  del libro. Se comprueban también, con aritmética, I de servicio,
+  I_cc = S_cc/(√3·U), S_cc = I_cc·√t/k e I_arranque = 1,15·I. Supuestos:
+  γ_Cu = 56 y γ_Al = 35 (los del enunciado); k = 94 (Al-XLPE), 115 (Cu-PVC) y
+  143 (Cu-XLPE/EPR); serie normalizada IEC 60228. **No se prueba** nada que
+  dependa de tablas ITC-BT-06/07/19 o de catálogo: factores f_t, intensidades
+  admisibles, sección térmica y adoptada, tubos, calibres e I magnética de
+  interruptores y poder de corte (`TABLAS_ITC`, un registro por problema).
+  El 15.4 queda fuera: el enunciado dice cobre y la solución adopta aluminio,
+  y ningún γ reproduce sus cifras.
 
 Hay muchas discrepancias del libro, cada una con su valor exacto en `DISCREPANCIAS`.
 Entre ellas:
@@ -256,7 +278,11 @@ Entre ellas:
 - ω₀ = 1000 rad/s donde es 7071 (11.2);
 - unidades MHz/µH por Hz/H (9.3);
 - polaridades invertidas (7.27, 13.8);
-- t sin desplazar tras la segunda conmutación (12.24).
+- t sin desplazar tras la segunda conmutación (12.24);
+- A_g = 10,428 A donde sus propios datos dan 10,248 A (13.50) y C₂ = 1,519 mF
+  por 1,5915 mF (13.48);
+- I_cc = 44 330 A por 4330 A (15.2), S_cc con t = 0,2 s donde el enunciado
+  dice 0,1 s (15.20) y 71 kW con cos φ = 0,8 que no dan los 126,3 A impresos (15.15).
 
 El libro mezcla los convenios de potencia de pico y eficaz; `POT` dice cuál
 reproduce cada valor.
@@ -280,10 +306,14 @@ registrados, que no son defectos:
 Con esto, **CI-1 cumple (b) dentro de este alcance**: 119 circuitos resistivos
 de continua, con fuentes independientes y dependientes, mallas, nudos,
 superposición, sustitución, reciprocidad, Millman, Thévenin, Norton y máxima
-potencia. No prueba la continua en general. **CI-2 sigue sin (b) completo**: de los
-239 problemas de alterna faltan 69 (13.28–13.51, 14.10–14.33 y el capítulo 15), y 15
-quedan fuera. Lo que hay cubre alterna, filtros, acoplados, resonancia,
-transitorios de orden 1 en continua y potencias monofásicas directas y la trifásica equilibrada de 14.1–14.9.
+potencia. No prueba la continua en general. **CI-2 cumple (b) dentro de este alcance**: de
+los 239 problemas de alterna, 222 tienen prueba (192 con el motor y 30 con
+aritmética u oráculo propio), 17 quedan fuera con su motivo y no queda ninguno
+pendiente. Cubre alterna, filtros, acoplados, resonancia, transitorios de
+orden 1 en continua, potencias monofásicas (directas e inversas), trifásica
+equilibrada y desequilibrada, y distribución sin tablas. No cubre transitorios
+con fuente sinusoidal ni de orden > 1 (límite del motor), ni la parte
+reglamentaria del cap. 15, ni la alterna en general.
 
 CI-1 (a): `tests/test_circuits_ci1.py` y las de auditoría pasan (§6). Cambio
 en esta rama: `resolver_dc`, ante una matriz singular o incompatible, añade al
@@ -451,9 +481,9 @@ Local, Linux, Python 3.13.18, `requirements-lock.txt` + `requirements-dev.txt`
    soluciones oficiales al repositorio, o aceptar el cierre sin (b).
    **En parte decidido** (2026-11-01): el usuario acepta como prueba los
    problemas resueltos de Mujal-Marín, Altet y Boix-Rull. CI-1 cumple (b) con
-   Mujal-Marín cap. 1–6 (§3.2). Para CI-2 faltan 13.28–13.51, 14.10–14.33 y el cap. 15
-   de Mujal-Marín (69 problemas; el usuario pidió incorporar los cap. 7–15 y
-   están en curso).
+   Mujal-Marín cap. 1–6 (§3.2). CI-2 cumple (b) con Mujal-Marín cap. 7–15
+   (222 de 239 con prueba, §3.2). Altet (soluciones en RAR, no leídas) y
+   Boix-Rull no están incorporados.
 3. **Biblioteca de piezas con nombre** (§7.3): de qué hojas de datos salen los
    parámetros (regla de procedencia).
 

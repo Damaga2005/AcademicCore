@@ -1,5 +1,18 @@
 # Changelog
 
+## 2026-11-01 (5) - Circuitos: alterna de Mujal-Marín completa (13.28–13.51, 14.10–14.33 y cap. 15)
+
+- `tests/test_circuits_mujal_marin_ca.py` (85 pruebas). De los 239 problemas de los cap. 7–15:
+  - 192 con el motor;
+  - 30 de aritmética sin circuito, o con un oráculo propio para acoplos múltiples;
+  - 17 fuera, con su motivo (nuevos: 14.27, tensión incoherente; 15.4, enunciado de cobre y solución de aluminio);
+  - **0 pendientes**. El recuento lo fija `test_inventario_ca`.
+- 13.28–13.51 (inversos de lecturas de aparatos) se comprueban hacia delante: el circuito con las incógnitas de la solución debe dar las lecturas del enunciado.
+- Cap. 15: la línea es una red resistiva (R = longitud o longitud/sección; cargas = fuentes de corriente). El motor da los momentos y el reparto de los anillos. Lo que depende de tablas ITC-BT o de catálogo no se prueba y queda registrado por problema en `TABLAS_ITC`.
+- Discrepancias nuevas con su valor exacto; por ejemplo, A_g = 10,428 A por 10,248 A (13.50), I_cc = 44 330 A por 4330 A (15.2), S_cc con t = 0,2 s donde se pide 0,1 s (15.20).
+- Ningún defecto nuevo del motor.
+- Gate: **CI-2 cumple (b)** dentro del alcance de §3.2. CI de GitHub no ejecutado.
+
 ## 2026-11-01 (4) - Circuitos: alterna de Mujal-Marín (cap. 7–13.27 y 14.1–14.9) y dos defectos del motor
 
 - `tests/test_circuits_mujal_marin_ca.py` (64 pruebas). De los 239 problemas de los cap. 7–15:
