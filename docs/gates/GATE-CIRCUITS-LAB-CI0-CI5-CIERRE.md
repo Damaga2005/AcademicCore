@@ -206,8 +206,8 @@ usuario las **aceptó como prueba** para (b):
 | obra | SHA-256 (16 primeras) | qué se hizo |
 |---|---|---|
 | Mujal y Marín, *Teoría de circuitos. Problemas* (UPC, 2016), 359 problemas | `3bf82bb9cc823467` | cap. 1–6 (continua, 120 problemas): `tests/test_circuits_mujal_marin_cc.py` |
-| Altet, *Exercicis d'anàlisi de circuits* (ETSETB, 2011) | `94d5bfadb439abc8` | **fuera**: el PDF solo trae enunciados; las soluciones están en cuatro RAR de 10–15 MB que aquí no se pueden abrir. URL y pasos: `docs/labs/CIRCUITS_FUENTES_PENDIENTES_Y_LIMITES.md` §1.1 |
-| Boix y Rull, *Circuits elèctrics* (ETSEIB) | `488322d2f71e8904` | **no incorporado** (texto de teoría con ejemplos). URL y pasos: `docs/labs/CIRCUITS_FUENTES_PENDIENTES_Y_LIMITES.md` §1.2 |
+| Altet, *Exercicis d'anàlisi de circuits* (ETSETB, 2011) | `94d5bfadb439abc8` | Treball 1–4 con el motor (`tests/test_circuits_altet.py`, 11 pruebas) y con ngspice 42 real como oráculo externo (`tests/test_circuits_altet_ngspice.py`, 7 pruebas, simulación con interruptores PWL). Treball 5 (Zener): sin solución impresa disponible (el enlace ya no resuelve); se comprueba contra la función `Vo = min(max(Vi, 5), 10,7)` derivada a mano, con ngspice y con el motor (Zener compuesto con dos diodos). Las soluciones son trabajos de estudiantes (el PDF dice «Revisió: Josep Altet»; no verificado). Hallado: dos tablas impresas con errores (§1.1 del documento de fuentes). URL y SHA de los RAR: `docs/labs/CIRCUITS_FUENTES_PENDIENTES_Y_LIMITES.md` §1.1 |
+| Boix y Rull, *Circuits elèctrics* (ETSEIB) | `488322d2f71e8904` | 92 problemas de la colección (p. 72–158): 71 con motor, 12 aritmética exacta sin circuito, 8 con oráculo numérico propio, 1 fuera (TR21: enunciado sin datos). `tests/test_circuits_boix_rull.py` (112 pruebas); inventario por problema en `docs/labs/CIRCUITS_BOIX_RULL_INVENTARIO.md`; 10 soluciones impresas con cifras que no cuadran con el valor exacto |
 
 Mujal-Marín, cap. 1–6. De los 120 problemas, 119 se comprueban. El 2.8 queda
 fuera: su solución impresa (R_eq = 4 Ω) no responde a lo pedido (V₀). Las
@@ -487,8 +487,10 @@ Local, Linux, Python 3.13.18, `requirements-lock.txt` + `requirements-dev.txt`
    **En parte decidido** (2026-11-01): el usuario acepta como prueba los
    problemas resueltos de Mujal-Marín, Altet y Boix-Rull. CI-1 cumple (b) con
    Mujal-Marín cap. 1–6 (§3.2). CI-2 cumple (b) con Mujal-Marín cap. 7–15
-   (222 de 239 con prueba, §3.2). Altet (soluciones en RAR, no leídas) y
-   Boix-Rull no están incorporados; de dónde descargarlos y qué falta está en
+   (222 de 239 con prueba, §3.2). Altet: los 5 trabajos con evidencia
+   (4 contra solución impresa, ngspice y motor; el 5 sin solución impresa).
+   Boix-Rull: 92 problemas, 91 probados y 1 fuera
+   (`docs/labs/CIRCUITS_BOIX_RULL_INVENTARIO.md`). Detalle en
    `docs/labs/CIRCUITS_FUENTES_PENDIENTES_Y_LIMITES.md` §1.
 3. **Biblioteca de piezas con nombre** (§7.3): de qué hojas de datos salen los
    parámetros (regla de procedencia).

@@ -38,9 +38,38 @@ de UPCommons y Aprèn devolvieron HTTP 401 (piden usuario UPC).
   - Hay una ficha hermana, «Exercicis d'anàlisi de circuits, concebuts per a
     ser emprats en l'assignatura de Fonaments» (2011-12), con el id
     `d13bfcbc-f09f-4681-9e45-09fcdb7cff01`.
-- **Por qué no se incorporó:** el contenedor no tenía `unrar`, `unar`, `7z` ni
-  `bsdtar`, así que las soluciones no se pudieron leer.
-- **Qué falta para incorporarlo:**
+- **Estado (2026-11-01, actualizado):** Treball 1–4 incorporados en
+  `tests/test_circuits_altet.py` (11 pruebas pasan en local; 9 de 9 mutaciones
+  de datos detectadas). Treball 5 (Zener) **fuera**: su solución no está en los
+  RAR, solo en un enlace externo (iWork).
+- **Hashes verificados** (los cuatro RAR, descargados el 2026-11-01; el PDF de
+  enunciados coincide con el SHA-256 de arriba):
+  `treball_1-4293.rar` `162f1bd18378fdb14ee71f54795337d75141af82d2825fa7f5c3d9365495761a`,
+  `treball_estudiants_2-4293.rar` `c69bd5403564f917bdedd09ec021249177d18ab88d2ee740a5dc16e3f3674312`,
+  `treball_estudiants_3-4293.rar` `9376f01ba40c337cba618423c110921d9d1715f81880f2b1b11ff488e545d1fe`,
+  `treball_estudiants_4-4293.rar` `decef86292f026ffcc18facbf4c355ca6ccc6dcf0c2230777ae8b0a26b351ecf`.
+- **Contenido real de los RAR:** presentaciones Prezi (Flash) con un PDF de
+  imágenes cada una. Se extrajeron con `unar` y no se ejecutó nada; se leyó el
+  texto de `content.xml` y se miraron las imágenes.
+- **Hallazgos:**
+  - Treball 2 e): la tabla impresa da Vc(44 ms) = 5,71 V; con su propia fórmula
+    es 5,4715 V. El resto de la tabla sigue su fórmula (truncada), que usa
+    Vc(t1) = 8 V en vez del valor exacto 7,946 V (diferencia < 10 mV).
+  - Treball 2 f): la tabla es una copia de las filas de e) con otros tiempos:
+    cinco de sus ocho filas no cuadran con su fórmula. Valores exactos en
+    `DISCREPANCIAS["2f"]` de la prueba.
+  - Las tablas llevan «Temps (µs)» pero son milisegundos.
+  - Treball 1, 3 y 4: las cifras impresas coinciden con el motor.
+- **Lecturas de figura sin verificación independiente:** polaridades de VA y VB
+  (Treball 1) y sentido de la dependiente (Treball 3). Se eligió la lectura que
+  reproduce las cifras impresas, y se dice en `LECTURAS`. Para el Treball 1 la
+  lectura reproduce además la fórmula general de los estudiantes con valores
+  distintos.
+- **Advertencia (matizada):** son trabajos de estudiantes. El PDF de enunciados
+  dice «Revisió de les solucions: Josep Altet» y las diapositivas «Supervisió:
+  Josep Altet». Es lo que los ficheros afirman; no se ha verificado por otra
+  vía. Aun así, dos tablas impresas tienen errores (arriba).
+- **Pasos originales (histórico; el 1–3 ya se hicieron):**
   1. Instalar un extractor de RAR, por ejemplo `unar` o `7z` con soporte
      RAR.
   2. Descargar los cuatro RAR en un directorio vacío y propio. Son datos no
@@ -57,24 +86,23 @@ de UPCommons y Aprèn devolvieron HTTP 401 (piden usuario UPC).
 
 ### 1.2 Boix y Rull, *Circuits elèctrics* (ETSEIB / ETSECCPB)
 
-- Autores: Oriol Boix Aragonès y Joan Rull Duran. Es un texto de teoría en
-  catalán, con ejemplos resueltos.
+- Autores: Oriol Boix Aragonès y Joan Rull Duran. Texto de teoría en catalán con
+  una colección de problemas resueltos a partir de la p. 72 del PDF (se anotó
+  antes, por error, que no era un libro de problemas).
 - Ficha en UPCommons: `https://upcommons.upc.edu/handle/2117/171707`.
-- PDF (159 páginas; el título interno es «CIRCUITS ELÉCTRICS.pdf»):
-  `https://upcommons.upc.edu/server/api/core/bitstreams/20373a26-c1fd-4343-87ef-7b3517c3a2e7/content`.
-- SHA-256: `488322d2f71e89046db72d3a9690bc6159c2bddfda073016df4d457078428786`.
-- **Por qué no se incorporó:** no es un libro de problemas. Los ejemplos
-  están dentro del texto teórico, y el resultado a veces sale en forma
-  literal, no numérica. Hay que hacer inventario de los ejemplos con
-  resultado numérico antes de estimar el trabajo.
-  - `pdftotext -layout` encuentra la palabra «exemple» solo 5 veces, pero el
-    recuento no es fiable: la portada tiene el texto superpuesto.
-- **Qué falta:**
-  1. Hacer un inventario página a página, por ejemplo renderizando a 150–200
-     ppp con `pdftoppm`.
-  2. Clasificar cada ejemplo como numérico, literal o cualitativo.
-  3. Transcribir solo los que tengan resultado contrastable, con el mismo
-     patrón de pruebas.
+- PDF (159 páginas): `https://upcommons.upc.edu/server/api/core/bitstreams/20373a26-c1fd-4343-87ef-7b3517c3a2e7/content`.
+- SHA-256: `488322d2f71e89046db72d3a9690bc6159c2bddfda073016df4d457078428786`
+  (verificado el 2026-11-01).
+- **Estado (2026-11-01):** incorporado. 92 problemas: 71 con motor, 12 de
+  aritmética sin circuito, 8 con oráculo numérico propio y 1 fuera (TR21: el
+  enunciado no da datos). Detalle por problema en
+  `docs/labs/CIRCUITS_BOIX_RULL_INVENTARIO.md`; pruebas en
+  `tests/test_circuits_boix_rull.py` (112 pruebas pasan en local; 13 de 13
+  mutaciones de datos detectadas, no exhaustivas). CI no ejecutado.
+- Diez soluciones impresas tienen cifras que no cuadran con el valor exacto
+  (tabla del inventario): redondeos intermedios, un denominador 200 en lugar de
+  220 (CA28), una unidad errónea (TR3) y un valor rotulado con el instante
+  equivocado (BC3).
 
 ### 1.3 La obra ya incorporada, como referencia
 
@@ -100,6 +128,8 @@ hallaron están corregidos y tienen regresión; se listan en el gate, §3.1 y
 | 4 | El parser SPICE **rechaza una bobina que aparece en dos K** (acoplos múltiples). Queda en el informe de líneas ignoradas | `spice.py` («acoplos múltiples fuera del alcance») | `test_acoplos_multiples_se_rechazan_en_voz_alta` | Mujal 10.2, 10.5, 10.17, 10.19 y 10.20: se prueban con un MNA complejo propio del test (`_mna_mutuas`), no con el motor |
 | 5 | El **MNA simbólico** tiene un tope de 8 incógnitas (`TOPE_MNA`). Con 10 incógnitas, medido, tarda 14 s | `mna_simbolico.py` | `GATE-CIRCUITS-LAB-CI2-LIMITES.md` | exámenes TC/AC por encima del tope: se resuelven con `MnaS` en `s` real a 50 cifras |
 | 6 | **Convenio F/G:** el parser guarda negada la ganancia de F y G (paso al convenio canónico, y lo avisa). Un símbolo puesto sobre esa F en `transferencia_mna` vale −β, y el segundo camino «coincide» porque usa el mismo valor guardado | `spice.py` | gate §3.1 (exámenes TC/AC) | nada; es una trampa para quien escribe pruebas |
+| 8 | **Zener nativo (añadido 2026-11-01)** con límites: ruptura vertical (sin resistencia dinámica, `Rs ≠ 0` se rechaza), sin corriente de fuga inversa; **no hay transitorio con Zener** (`solve_con_diodos` lo rechaza con `EntradaInvalida`); como mucho 256 combinaciones de estados | `tramos.py` (`ModeloDiodo(kind="ZENER", vgamma, vz)`, estado `BRK`) | `tests/test_circuits_zener.py` (13 pruebas); `tests/test_circuits_altet_ngspice.py` | el barrido `barrido_caracteristica` y el panel de hipótesis sí lo admiten; `application/circuits.py` sigue creando solo VGAMMA (la UI no lo expone) |
+| 9 | **Trampa de pruebas:** `parse_spice` no lanza ante un valor ilegible (p. ej. `21/2`): anota la línea en `InformeSpice.ignoradas` y resuelve el circuito sin esa fuente. El `red()` de `test_circuits_examenes_tc_resueltos` descarta ese informe | `spice.py`; helper laxo | `red()` estricto en `tests/test_circuits_altet.py` y `test_circuits_boix_rull.py` | nada; hay que usar el `red()` estricto o comprobar `ignoradas` |
 | 7 | **No hay modelo de línea de distribución** (γ, sección, momentos eléctricos) ni tablas reglamentarias (ITC-BT-06/07/19, catálogos) | no existe en el motor | `TABLAS_ITC` en `test_circuits_mujal_marin_ca.py` (un registro por problema) | en el cap. 15, todo lo que depende de tablas. La parte eléctrica se prueba modelando la línea como red resistiva con `solve_fasorial` |
 
 Notas:
@@ -116,8 +146,11 @@ Notas:
 ## 3. Lo que este documento no prueba
 
 - Que las URL sigan vivas: se comprobaron el 2026-11-01.
-- Que los RAR de Altet contengan soluciones correctas o completas: no se han
-  abierto.
+- Que las soluciones de Altet sean correctas: dos tablas impresas tienen
+  errores. Treball 1–4 se contrastan con el motor, no con una fuente oficial
+  adicional.
+- Que Boix-Rull esté demostrado en general: 71 circuitos con el motor, 21 sin él
+  (aritmética y oráculo numérico propio), 1 fuera.
 - Que la lista de límites sea exhaustiva. Solo recoge lo que apareció al
   contrastar los problemas citados. Otros límites del motor están en los
   gates de cada fase, por ejemplo `GATE-CIRCUITS-LAB-CI2-LIMITES.md`.

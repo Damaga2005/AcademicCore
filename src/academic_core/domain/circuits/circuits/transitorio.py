@@ -509,6 +509,11 @@ def solve_con_diodos(tramos: list[Tramo], ref: str,
         if tramos[i].t_ini != tramos[i - 1].t_fin:
             raise EntradaInvalida(
                 f"hueco o solape entre tramos en t = {tramos[i].t_ini}")
+    if any(getattr(m, "kind", "") == "ZENER" for m in modelos.values()):
+        raise EntradaInvalida(
+            "transitorio con diodo Zener no soportado: el cambio de estado por "
+            "cruce de umbral es binario (ON/OFF) y no cubre la ruptura; "
+            "no se aproxima en silencio")
     tipo, redes, valor = _redes_elemento(tramos[0].circuito, ref)
     _mismo_almacen_previo(estado, ref, tipo, redes, valor)
     unidad = "V" if tipo == "C" else "A"
