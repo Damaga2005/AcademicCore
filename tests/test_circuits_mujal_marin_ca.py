@@ -1194,7 +1194,7 @@ def test_inventario_ca():
     # recuento por clase (lo que el informe y el gate citan)
     motor = con_prueba - SIN_MOTOR
     assert len(con_prueba) == 239 - len(fuera) - len(pend)
-    assert (len(motor), len(con_prueba & SIN_MOTOR), len(fuera), len(pend)) == (121, 30, 15, 73), \
+    assert (len(motor), len(con_prueba & SIN_MOTOR), len(fuera), len(pend)) == (124, 30, 15, 70), \
         (len(motor), len(con_prueba & SIN_MOTOR), len(fuera), len(pend))
 
 
@@ -1202,7 +1202,7 @@ def test_inventario_ca():
 # Capítulo 14. Trifásica (33 problemas; 14.1–14.5 aquí)
 # ===========================================================================
 
-for _k in range(1, 6):
+for _k in range(1, 9):
     PENDIENTES.pop(f"14.{_k}")
 
 
@@ -1284,3 +1284,76 @@ def test_14_1_a_14_5_equilibrados():
     _fasor(I["R10"], "9.2", "-32.96")
     _fasor(V["Rp"] - V["Sp"], "349.74", "27.04")
     DISCREPANCIAS["14.5"] = "b) |U_R'S'| = 349,75 V: es 349,745 V"
+
+
+def _trifasica_n(vf, ang0, etapas):
+    """Fuente en estrella y etapas en cascada: cada etapa = (z_línea, z_estrella|None, z_triángulo|None,
+    caps_estrella|None). Nudos de la etapa k: Rk, Sk, Tk (k = 1, 2…); neutros Nk unidos a 0 por 1e12."""
+    net, n = "", 100
+    prev = {"R": "R", "S": "S", "T": "T"}
+    for k, (ph, d) in enumerate((("R", 0), ("S", -120), ("T", 120))):
+        net += f"V{k + 1} {ph} 0 AC {vf} {ang0 + d}\n"
+    for e, (zl, zy, zd, cy) in enumerate(etapas, start=1):
+        for ph in "RST":
+            net += _z(n, prev[ph], f"{ph}{e}", zl)
+            n += 1
+            if zy is not None:
+                net += _z(n, f"{ph}{e}", f"N{e}", zy)
+                n += 1
+            if cy is not None:
+                net += _z(n, f"{ph}{e}", f"M{e}", cy)
+                n += 1
+        if zy is not None:
+            net += f"R{n} N{e} 0 1e12\n"
+            n += 1
+        if cy is not None:
+            net += f"R{n} M{e} 0 1e12\n"
+            n += 1
+        if zd is not None:
+            for a, b in (("R", "S"), ("S", "T"), ("T", "R")):
+                net += _z(n, f"{a}{e}", f"{b}{e}", zd)
+                n += 1
+        prev = {ph: f"{ph}{e}" for ph in "RST"}
+    return _sol(net)
+
+
+def test_14_6_a_14_8_cascada():
+    # 14.6: 380 V en la carga en estrella (ref V_R'N = 0°)
+    V, I = _trifasica_n(1, 0, [(complex(1, 1), P(10, 60), None, None), (complex(1, 2), None, P(15, 30), None)])
+    vrn = V["R1"] - V["N1"]
+    k = (380 / math.sqrt(3)) / abs(vrn) * P(1, -math.degrees(cmath.phase(vrn)))
+    _fasor((V["R2"] - V["S2"]) * k, "272.37", "19.83")
+    _fasor((V["R"] - V["S"]) * k, "508.73", "29.16")
+    DISCREPANCIAS["14.6"] = "módulos 272,19 y 508,65 V: son 272,37 y 508,73 V (las fases cuadran)"
+    # 14.7: 380 V al inicio
+    vf = 380 / math.sqrt(3)
+    V, I = _trifasica_n(vf, 0, [(complex(0.1, 0.3), 25 + 0j, None, None), (complex(0.1, 0.5), None, P(6, 36.87), None)])
+    _r(abs(V["R2"] - V["S2"]), "281.3")
+    DISCREPANCIAS["14.7"] = "a) |U_LC2| = 280,7 V: es 281,27 V"
+    V, I = _trifasica_n(vf, 0, [(complex(0.1, 0.3), 25 + 0j, None, None)])
+    _r(abs(V["R1"] - V["S1"]), "378.5")
+    # 14.8: 380 V en las cargas (ref V_R'N = 0°)
+    z1, z2 = 19 * math.sqrt(3) * P(1, 60), 38 / math.sqrt(3) * P(1, 60)
+    V, I = _trifasica_n(1, 0, [(complex(1, 2), z2, z1, None)])
+    vrn = V["R1"] - V["N1"]
+    k = (380 / math.sqrt(3)) / abs(vrn) * P(1, -math.degrees(cmath.phase(vrn)))
+    ir = -I["V1"] * k
+    _fasor(ir, "30", "-60")
+    _r(math.cos(math.radians(60)), "0.5")
+    _r(abs(V["R"] - V["S"]) * abs(k), "496.02")
+    c = (380 / math.sqrt(3) * 30 * math.sin(math.radians(60))) / (2 * math.pi * 50 * (380 / math.sqrt(3)) ** 2)
+    _r(c * 1e6, "377")
+    # d) con los condensadores en estrella (X = 1/(ωC)) el factor de potencia de la carga es 1
+    xc = 1 / (2 * math.pi * 50 * c)
+    V, I = _trifasica_n(1, 0, [(complex(1, 2), z2, z1, complex(0, -xc))])
+    vrn = V["R1"] - V["N1"]
+    k = (380 / math.sqrt(3)) / abs(vrn)
+    _r(abs(V["R"] - V["S"]) * k, "409.29")
+    _r(abs(I["V1"]) * k, "15")
+    # e) los mismos condensadores en triángulo (X por rama): equivalen a estrella de X/3
+    V, I = _trifasica_n(1, 0, [(complex(1, 2), z2, z1, complex(0, -xc / 3))])
+    k = (380 / math.sqrt(3)) / abs(V["R1"] - V["N1"])
+    e = abs(V["R"] - V["S"]) * k
+    _no(_r, e, "266.84")
+    DISCREPANCIAS["14.8"] = (f"e) |U_L| = 266,84 V: con los mismos C en triángulo (equivalen a estrella de "
+                             f"X/3) y 380 V en la carga sale {e:.2f} V")
