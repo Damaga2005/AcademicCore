@@ -1127,13 +1127,14 @@ def test_13_5_a_13_12_circuitos():
         _r(abs(vth) ** 2 / (8 * zth.real), pm)
     _r(abs(_th("V1 s 0 AC 10 0\nR1 s a 4\nR2 a m 8\nC1 m 0 {1/6}\nL1 a A 5\n", 1, "A", "0")[0]), "7.45")
     # 13.11 / 13.12: R_C = |Z_th|
-    for net, rc, pm in (("V1 s 0 AC 150 30\nR1 s x 40\nC1 x A {1/30}\nL1 A 0 20\n", "24.25", "39.29"),
+    for net, rc, pm in (("V1 s 0 AC 150 30\nR1 s x 40\nC1 x A {1/30}\nL1 A 0 20\n", "24.25", "39.31"),
                         ("V1 s 0 AC 120 60\nR1 s x 80\nL1 x A 60\nR2 A 0 90\nC1 A 0 {1/30}\n", "30", "9.88")):
         vth, zth, _ = _th(net, 1, "A", "0")
         _r(abs(zth), rc)
         r = abs(zth)
         _r(abs(vth) ** 2 * r / abs(zth + r) ** 2 / 2, pm)
     POT.update({"13.11": "pico", "13.12": "pico"})
+    DISCREPANCIAS["13.11"] = "P_máx = 39,29 W: es 39,314 W"
 
 
 def test_13_15_a_13_27():
