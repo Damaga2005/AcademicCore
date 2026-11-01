@@ -1194,7 +1194,7 @@ def test_inventario_ca():
     # recuento por clase (lo que el informe y el gate citan)
     motor = con_prueba - SIN_MOTOR
     assert len(con_prueba) == 239 - len(fuera) - len(pend)
-    assert (len(motor), len(con_prueba & SIN_MOTOR), len(fuera), len(pend)) == (136, 30, 15, 58), \
+    assert (len(motor), len(con_prueba & SIN_MOTOR), len(fuera), len(pend)) == (148, 30, 16, 45), \
         (len(motor), len(con_prueba & SIN_MOTOR), len(fuera), len(pend))
 
 
@@ -1202,8 +1202,10 @@ def test_inventario_ca():
 # Capítulo 14. Trifásica (33 problemas; 14.1–14.5 aquí)
 # ===========================================================================
 
-for _k in range(1, 21):
+for _k in range(1, 34):
     PENDIENTES.pop(f"14.{_k}")
+FUERA["14.27"] = ("«U_RT = 229∠120° V» no es coherente con una tensión de línea de 400 V en las cargas (parece una "
+                  "tensión de fase); no se fuerza una interpretación")
 
 
 def _z(n: int, a: str, b: str, z: complex) -> str:
@@ -1619,3 +1621,169 @@ def test_14_18_a_14_20():
     _r(((V["S"] - V["T"]) * I["R61"].conjugate()).real, "-12505")
     _fasor(V["N1"], "109.7", "-60")
     DISCREPANCIAS["14.20"] = "c) W₁ = 25 010 W y V_N'N = 109,72 V: son 25 010,8 W y 109,70 V"
+
+
+def _casi(z: complex, mag: str, deg: str | None, rel=3e-3, dgr=0.7) -> None:
+    """Fasor con el redondeo grueso del libro en trifásica desequilibrada (módulo relativo, fase en grados)."""
+    _cerca_rel(abs(z), mag, rel)
+    if deg is not None:
+        d = (math.degrees(cmath.phase(z)) - float(deg) + 180) % 360 - 180
+        assert abs(d) <= dgr, (math.degrees(cmath.phase(z)), deg)
+
+
+def _red3(vf, ramas, lin=None):
+    net = "".join(f"V{k + 1} {ph} 0 AC {vf} {d}\n" for k, (ph, d) in enumerate((("R", 0), ("S", -120), ("T", 120))))
+    for k, ph in enumerate("RST"):
+        z = (lin or {}).get(ph)
+        net += _z(60 + k, ph, f"{ph}p", z) if z else f"R{60 + k} {ph} {ph}p 1e-30\n"
+    for n, (a, b, z) in enumerate(ramas, 100):
+        net += _z(n, a, b, z)
+    return _sol(net)
+
+
+def test_14_21_a_14_26_desequilibrados():
+    vf, v2 = 380 / math.sqrt(3), 220 / math.sqrt(3)
+    # 14.21: Z_L = 1 Ω, Z_N = 2 Ω; estrella 10/20/15 Ω; k une el centro al neutro
+    y = [("Rp", "Np", 10 + 0j), ("Sp", "Np", 20 + 0j), ("Tp", "Np", 15 + 0j)]
+    V, I = _red3(vf, y + [("Np", "0", 2 + 0j)], {p: 1 + 0j for p in "RST"})
+    _casi(V["Rp"] - V["Np"], "189.3", "-1.11")
+    _casi(V["Np"], "11.9", "19.76")
+    _casi(I["R60"], "18.93", "-1.11")
+    _casi(I["R62"], "13.87", "123.03")
+    V, I = _red3(vf, y + [("Np", "0", 1e12 + 0j)], {p: 1 + 0j for p in "RST"})
+    _casi(V["Rp"] - V["Np"], "164.45", "-4.45")
+    _casi(V["Np"], "41.49", "19.76")
+    _casi(I["R62"], "14.40", "130.2")
+    # 14.22 / 14.23: triángulos desequilibrados
+    V, I = _red3(v2, [("Rp", "Sp", 10 + 0j), ("Sp", "Tp", 10j), ("Tp", "Rp", -10j)])
+    _fasor(I["R100"], "22", "30")
+    _fasor(I["R101"], "22", "180")
+    _fasor(I["R102"], "22", "240")
+    _fasor(I["R60"], "42.5", "45")
+    _fasor(I["R61"], "42.5", "-165")
+    _fasor(I["R62"], "22", "-60")
+    V, I = _red3(vf, [("Rp", "Sp", 20 + 0j), ("Sp", "Tp", 20j), ("Tp", "Rp", -20j)], {p: 2j for p in "RST"})
+    _casi(I["R60"], "39.51", "36.8")
+    _casi(I["R61"], "34.81", "-172.2")
+    _casi(I["R62"], "19.49", "-81.38")
+    _casi(V["Rp"] - V["Sp"], "389.45", "8.54")
+    _casi(V["Sp"] - V["Tp"], "306.64", "-84.42")
+    DISCREPANCIAS["14.23"] = "redondeos: I_S = 34,79∠−172,78° (imprime 34,81∠−172,2°), I_R = 39,48∠36,76°"
+    # 14.24: cargas monofásicas j10 / 10 / −j10 al neutro N'
+    cargas = [("Rp", "Np", 10j), ("Sp", "Np", 10 + 0j), ("Tp", "Np", -10j)]
+    V, I = _red3(v2, cargas + [("Np", "0", 1e-30 + 0j)])
+    _fasor(I["R60"], "12.7", "-90")
+    _fasor(I["R61"], "12.7", "-120")
+    _fasor(I["R62"], "12.7", "210")
+    _fasor(I["R60"] + I["R61"] + I["R62"], "34.7", "-120")
+    V, I = _red3(v2, cargas + [("Np", "0", 1e12 + 0j)])
+    _fasor(V["Rp"] - V["Np"], "425", "45")
+    _fasor(V["Sp"] - V["Np"], "220", "60")
+    _fasor(V["Np"], "347", "-120")
+    _fasor(I["R60"], "42.5", "-45")
+    _fasor(I["R62"], "42.5", "165")
+    # 14.25: lámparas 80/60/40 Ω, R_L = 2 Ω, R_N = 4 Ω
+    V, I = _red3(vf, [("Rp", "Np", 80 + 0j), ("Sp", "Np", 60 + 0j), ("Tp", "Np", 40 + 0j), ("Np", "0", 4 + 0j)],
+                 {p: 2 + 0j for p in "RST"})
+    _casi(V["Np"], "7.44", "139.4")
+    _fasor(I["R60"], "2.745", "-1.23")
+    _fasor(I["R62"], "5.057", "119.3")
+    _casi(V["Rp"] - V["Sp"], "369.28", "29.86")
+    # 14.26: motor en Δ (200 kVA, 0,866 i), C de 50 kvar entre R y S, lámpara de 20 kW entre T y N
+    zd = 3 * vf * vf / (200e3 / 3 * P(1, 30)).conjugate()
+    V, I = _red3(vf, _triangulo("Rp", "Sp", "Tp", zd) + [("Rp", "Sp", complex(0, -380 ** 2 / 50e3)),
+                                                        ("Tp", "0", vf * vf / 20e3 + 0j)])
+    _casi(I["R60"], "201", "-10.9")
+    _casi(I["R61"], "331.14", "-126.6")
+    _casi(I["R62"], "385.5", "96.8")
+    _fasor(V["Tp"] / (vf * vf / 20e3), "91.16", "120")
+    w1, w2 = _aron(V, I)
+    _cerca_rel(w1, "72175", 3e-4)
+    _cerca_rel(w2, "101021", 3e-4)
+    assert abs((w1 + w2) - 3 * 200e3 * 0.866 / 3 - 20e3) > 1e3     # c) Aron no da P_total con neutro
+
+
+def test_14_28_a_14_33():
+    v2 = 220 / math.sqrt(3)
+    lin = {p: complex(1, 1) for p in "RST"}
+    y = _estrella(("Rp", "Sp", "Tp"), complex(10, 10), "N1")
+    V, I = _red3(v2, y, lin)
+    _r(abs(V["Rp"] - V["Sp"]), "200")
+    w1, w2 = _aron(V, I, carga=True)                       # vatímetros tras Z_L
+    _r(w1, "1577.4")
+    _r(w2, "422.6")
+    V, I = _red3(v2, y + [("Rp", "Sp", complex(2, 2))], lin)
+    _casi(I["R60"], "40.93", "-20.7")
+    _casi(I["R62"], "8.16", "75")
+    w1, w2 = _aron(V, I, carga=True)
+    _cerca_rel(w1, "6843", 1e-3)
+    _cerca_rel(w2, "-2829", 1e-3)
+    # 14.29: monofásicas entre fases
+    vf = 380 / math.sqrt(3)
+
+    def zm(p, fp, cap=False):
+        return 380 ** 2 / (p * complex(1, (-1 if cap else 1) * math.tan(math.acos(fp)))).conjugate()
+    V, I = _red3(vf, [("Rp", "Sp", zm(950, 0.5)), ("Sp", "Tp", zm(1140, 1)), ("Tp", "Rp", zm(760, 0.5, True))])
+    _fasor(I["R60"], "7.81", "-3.67")
+    _fasor(I["R61"], "4.359", "-173.4")
+    _fasor(I["R62"], "3.61", "163.9")
+    w1, w2 = _aron(V, I)
+    _r(w1, "2660")
+    _r(w2, "190")
+    # 14.30
+    d = [(f"{p}p", f"{p}1", 1j) for p in "RST"] + _triangulo("R1", "S1", "T1", complex(12, 9))
+    V, I = _red3(vf, d)
+    _r(abs(V["R1"] - V["S1"]), "335.9")
+    w1, w2 = _aron(*_red3(vf, d + [("Rp", "Sp", P(20, 60))]))
+    _cerca_rel(w1, "21453", 2e-4)
+    _cerca_rel(w2, "205", 5e-3)
+    V, I = _red3(vf, [("Rp", "N3", 10 + 0j), ("Sp", "N3", 10j), ("Tp", "N3", -10j), ("N3", "0", 1e12 + 0j)])
+    _fasor(V["N3"], "160.6", "180")
+    _fasor(I["R60"], "38", "0")
+    _fasor(I["R61"], "19.67", "-165")
+    w1, w2 = _aron(V, I)
+    _r(w1, "12505")
+    _r(w2, "1935")
+    DISCREPANCIAS["14.30"] = ("c) la solución sale con 10 Ω en R, j10 en S y −j10 en T (la figura las dibuja en otro "
+                              "orden); con ellas W₂ = 1935 W (imprime 1681,5); a) V₂ = 290 V no se reproduce con "
+                              "ninguna lectura clara del voltímetro")
+    # 14.31: Δ de 36 + j27 tras bobinas de j7
+    k1 = [(f"{p}p", f"{p}1", 7j) for p in "RST"] + _triangulo("R1", "S1", "T1", complex(36, 27))
+    V, I = _red3(vf, k1)
+    _r(abs(V["R1"] - V["S1"]), "285")
+    V, I = _red3(vf, k1 + _triangulo("Rp", "Sp", "Tp", complex(0, -3 * 380 ** 2 / 5000)))
+    s = sum(V[p] * I[f"R6{i}"].conjugate() for i, p in enumerate("RST"))
+    _r(abs(I["R60"]), "6.69")
+    _r(s.real / abs(s), "0.984")
+    w1, w2 = _aron(*_red3(vf, k1 + [("Rp", "Sp", P(50, 36.87))]))
+    _r(w1, "6489")
+    _r(w2, "153.2")
+    V, I = _red3(vf, [("Rp", "Sp", 10j), ("Sp", "Tp", 10j), ("Tp", "Rp", -5j)])
+    _fasor(I["R60"], f"{38 * math.sqrt(3):.2f}", "30")                     # en fase con U_RS
+    assert abs(sum(abs(V[a] - V[b]) ** 2 / x for a, b, x in (("Rp", "Sp", 10), ("Sp", "Tp", 10), ("Tp", "Rp", -5)))) < 1e-6
+    DISCREPANCIAS["14.31"] = "c) W₁ = 6490 y W₂ = 146,7 W: son 6489,2 y 153,2 W; a) V₂ = 240,49 V no se reproduce"
+    # 14.32: R_L = 0,5 Ω (la solución imprime 10,5, que es la R total con la carga de 10 Ω)
+    lin = {p: complex(0.5, 0.9) for p in "RST"}
+    V, I = _red3(420 / math.sqrt(3), _estrella(("Rp", "Sp", "Tp"), 10 + 0j, "N1"), lin)
+    _r(abs(I["R60"]), "23.01")
+    _r(abs(V["Rp"] - V["Sp"]), "398.54")
+    V, I = _red3(420 / math.sqrt(3), _estrella(("Rp", "Sp", "Tp"), complex(1.5, 2.6), "N2")
+                 + _estrella(("Rp", "Sp", "Tp"), complex(2.121, 2.121), "N3"), lin)
+    _cerca_rel(abs(I["R60"]), "95.62", 2e-4)
+    _cerca_rel(abs(I["R100"]), f"{27.84 * math.sqrt(3):.3f}", 2e-3)
+    _r(abs(V["Rp"] - V["Sp"]), "250.6")
+    DISCREPANCIAS["14.32"] = "a) R_L = 10,5 Ω: es 0,5 Ω (10,5 es R_L + 10 Ω de la carga); W₁ y la parte c) no se rehacen"
+    # 14.33: con Z_C1 = 4 − j4 (X_C1 capacitiva) y 400,6 V en las cargas cuadran A₁…A₄
+    lin = {p: complex(0.01, 0.04) for p in "RST"}
+    V, I = _red3(1, _estrella(("Rp", "Sp", "Tp"), complex(4, -4), "N1") + _triangulo("Rp", "Sp", "Tp", P(10, 53.13)),
+                 lin)
+    k = 400.6 / abs(V["Rp"] - V["Sp"])
+    _cerca_rel(abs(I["R60"]) * k, "75.39", 1e-3)
+    _cerca_rel(abs(I["R100"]) * k, "40.88", 1e-3)
+    _cerca_rel(abs(I["R104"]) * k * math.sqrt(3), "69.38", 1e-3)
+    _cerca_rel(abs(I["R104"]) * k, "40.058", 1e-3)
+    v1 = abs(V["R"] - V["S"]) * k
+    _r(v1, "403.7")
+    DISCREPANCIAS["14.33"] = ("con R_L = 0,01, X_L = 0,04, Z_C1 = 4 − j4 (X_C1 capacitiva; imprime 4 + j4) y "
+                              "Z_C2 = 10∠53,13°, las corrientes cuadran con V₂ = 400,6 V en la carga, pero entonces "
+                              "V₁ = 403,7 V, no 400 V")
