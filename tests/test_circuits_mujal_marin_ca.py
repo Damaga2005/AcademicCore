@@ -1194,7 +1194,7 @@ def test_inventario_ca():
     # recuento por clase (lo que el informe y el gate citan)
     motor = con_prueba - SIN_MOTOR
     assert len(con_prueba) == 239 - len(fuera) - len(pend)
-    assert (len(motor), len(con_prueba & SIN_MOTOR), len(fuera), len(pend)) == (125, 30, 15, 69), \
+    assert (len(motor), len(con_prueba & SIN_MOTOR), len(fuera), len(pend)) == (136, 30, 15, 58), \
         (len(motor), len(con_prueba & SIN_MOTOR), len(fuera), len(pend))
 
 
@@ -1202,7 +1202,7 @@ def test_inventario_ca():
 # Capítulo 14. Trifásica (33 problemas; 14.1–14.5 aquí)
 # ===========================================================================
 
-for _k in range(1, 10):
+for _k in range(1, 21):
     PENDIENTES.pop(f"14.{_k}")
 
 
@@ -1376,3 +1376,246 @@ def test_14_9_lamparas_y_motor_con_aron():
     w2 = ((V["S"] - V["T"]) * k * is_.conjugate()).real
     _r(w2, "7871")
     DISCREPANCIAS["14.9"] = "W₂ = 7872 W: es 7871,3 W"
+
+
+def _cerca_rel(valor, oficial, rel=2e-3) -> None:
+    """Problemas inversos: el dato impreso de la solución viene redondeado (3–4 cifras), así que la
+    comprobación hacia delante se compara en relativo."""
+    assert abs(valor / float(oficial) - 1) <= rel, f"{valor} frente a {oficial} (±{rel:.1%})"
+
+
+def _tri_ramas(vf, ramas, lineas=None):
+    """Fuente en estrella R/S/T (sec. directa, V_RN a 0°) → (línea opcional por fase) → Rp/Sp/Tp; `ramas`
+    = [(a, b, z)] libres. Devuelve (W1, W2, V, I) con Aron: W1 = Re(U_RT·I_R*), W2 = Re(U_ST·I_S*)."""
+    net = "".join(f"V{k + 1} {ph} 0 AC {vf} {d}\n" for k, (ph, d) in enumerate((("R", 0), ("S", -120), ("T", 120))))
+    for k, ph in enumerate("RST"):
+        z = (lineas or {}).get(ph)
+        net += _z(60 + k, ph, f"{ph}p", z) if z else f"R{60 + k} {ph} {ph}p 1e-30\n"
+    for n, (a, b, z) in enumerate(ramas, start=100):
+        net += _z(n, a, b, z)
+    V, I = _sol(net)
+    ir, is_ = I["R60"], I["R61"]
+    return ((V["R"] - V["T"]) * ir.conjugate()).real, ((V["S"] - V["T"]) * is_.conjugate()).real, V, I
+
+
+def _estrella(nodos, z, n):
+    return [(f"{p}", n, z) for p in nodos] + [(n, "0", 1e12 + 0j)]
+
+
+def _triangulo(a, b, c, z):
+    return [(a, b, z), (b, c, z), (c, a, z)]
+
+
+def test_14_10_a_14_12_aron():
+    vf = 220 / math.sqrt(3)
+    d = _triangulo("Rp", "Sp", "Tp", complex(3, 4))
+    y = _estrella(("Rp", "Sp", "Tp"), complex(0, -4), "Ny")
+    for ramas, w1, w2 in ((d, "15418", "2005"), (d + y, "11925", "5498"), (d[:2], "9610", "2005"),
+                          ([("Rp", "Sp", complex(3, 4)), ("Sp", "Tb", complex(3, 4)), ("Tb", "Rp", complex(3, 4)),
+                            ("Tb", "0", 1e12 + 0j)], "14416", "-5704")):
+        a, b, _, _ = _tri_ramas(vf, ramas)
+        _r(a, w1)
+        _r(b, w2)
+    DISCREPANCIAS["14.10"] = "b) W₂ = 5499 W: es 5498,47 W"
+    # 14.11: Z_L = j1; con Z_C1 = 10,34∠36,85° salen las lecturas del enunciado
+    vf = 380 / math.sqrt(3)
+    lin = {ph: complex(0, 1) for ph in "RST"}
+    y1 = _estrella(("Rp", "Sp", "Tp"), P(10.34, 36.85), "N1")
+    w1, w2, _, _ = _tri_ramas(vf, y1, lin)
+    _cerca_rel(w1, "7457")
+    _cerca_rel(w2, "2470")
+    d2 = _triangulo("Rp", "Sp", "Tp", P(90, 30))
+    w1, w2, V, I = _tri_ramas(vf, y1 + d2, lin)
+    _cerca_rel(abs(V["Rp"] - V["Sp"]), "351.67")
+    p, q = w1 + w2, math.sqrt(3) * (w1 - w2)
+    _cerca_rel((q - p * math.tan(math.acos(0.9))) / 1000, "4.966")
+    # 14.12: Z_L1 = Z_L2 = j1
+    def red12(k1, k2, k3, r=0.85):
+        ramas = []
+        if k1:
+            ramas += _estrella(("Rp", "Sp", "Tp"), r + 0j, "N1")
+        for ph in "RST":
+            ramas.append((f"{ph}p", f"{ph}1", complex(0, 1)))
+            ramas.append((f"{ph}1", f"{ph}2", complex(0, 1)))
+        if k2:
+            ramas += _estrella(("R1", "S1", "T1"), complex(2, 4), "N2")
+        if k3:
+            ramas += _triangulo("R2", "S2", "T2", complex(6, 15))
+        return _tri_ramas(380 / math.sqrt(3), ramas)
+    w1, w2, _, _ = red12(False, True, True)
+    _r(w1, "17054")
+    _r(w2, "-5314")
+    _, _, V, _ = red12(False, False, True)
+    _r(abs(V["R2"] - V["S2"]), "281")
+    w1, w2, _, _ = red12(True, True, True)
+    _r(w1, "101995")
+    _r(w2, "79627")
+    for r in (0.5, 0.85, 1.3):                       # una R pura suma lo mismo a W1 y a W2
+        a, b, _, _ = red12(True, True, True, r)
+        _r(a - b, "22367")
+    DISCREPANCIAS["14.12"] = ("c) con R_C1 resistiva, W₁ − W₂ = 22 367,4 W sea cual sea R (lo fijan las otras "
+                              "cargas, como en a); las lecturas W₁ = 87 616 y W₂ = 84 408 W (diferencia 3208) "
+                              "son incompatibles; R = 0,85 Ω da 101 995 y 79 627 W")
+
+
+def _zy(p_in, fp, vf, capacitivo=False):
+    """Estrella equivalente por fase de una carga trifásica de potencia activa p_in y factor fp."""
+    s = p_in * complex(1, (-1 if capacitivo else 1) * math.tan(math.acos(fp))) / 3
+    return vf * vf / s.conjugate()
+
+
+def _aron(V, I, k=1, carga=False):
+    """Lecturas de Aron (W1: I_R y U_RT; W2: I_S y U_ST), en el origen o en la carga (nudos Xp)."""
+    r, s, t = ("Rp", "Sp", "Tp") if carga else ("R", "S", "T")
+    ir, is_ = I["R60"] * k, I["R61"] * k
+    return (((V[r] - V[t]) * k * ir.conjugate()).real, ((V[s] - V[t]) * k * is_.conjugate()).real)
+
+
+def test_14_13_y_14_14_motores():
+    vf = 380 / math.sqrt(3)
+    lin = {ph: complex(0.1, 0.3) for ph in "RST"}
+    base = _triangulo("Rp", "Sp", "Tp", P(25, 45)) + _estrella(("Rp", "Sp", "Tp"), 15 + 0j, "N2")
+    m3 = _estrella(("Rp", "Sp", "Tp"), P(10, 60), "N3")
+    _, _, V, I = _tri_ramas(1, base + m3, lin)
+    k = vf / abs(V["Rp"] - V["N2"])                       # 380 V en las cargas
+    w1, w2 = _aron(V, I, k, carga=True)                   # los vatímetros están tras Z_L
+    _cerca_rel(w1, "21700")
+    _cerca_rel(w2, "7405")
+    _cerca_rel(abs(I["R60"]) * k, "58.03")
+    _r((w1 + w2) / math.sqrt((w1 + w2) ** 2 + 3 * (w1 - w2) ** 2), "0.762")
+    _r(vf / 10, "21.94")
+    DISCREPANCIAS["14.13"] = "b) |I_R'N| = 28,9 A: con Z_M3 = 10∠60° en estrella la corriente de fase es 21,94 A"
+    cap = _estrella(("Rp", "Sp", "Tp"), complex(0, -vf * vf / 10000), "N4")      # 30 kvar
+    _, _, V, I = _tri_ramas(1, base + m3 + cap, lin)
+    k = vf / abs(V["Rp"] - V["N2"])
+    _cerca_rel(abs(I["R60"]) * k, "44.94")
+    _cerca_rel(abs(V["R"] - V["S"]) * k, "384.27")
+    # 14.14 (sin línea): cargas por su potencia
+    y = (_estrella(("Rp", "Sp", "Tp"), _zy(10e3 / 0.86, math.sqrt(3) / 2, vf), "N1")
+         + _estrella(("Rp", "Sp", "Tp"), _zy(5e3, 1, vf), "N2")
+         + _estrella(("Rp", "Sp", "Tp"), _zy(7e3 / 0.8, 1 / math.sqrt(2), vf), "N3"))
+    w1, w2, V, I = _tri_ramas(vf, y)
+    _cerca_rel(abs(I["R60"]), "45.17")
+    _ang(math.degrees(cmath.phase(I["R60"])), "-31.35")
+    _r(math.cos(cmath.phase(I["R60"])), "0.854")
+    _cerca_rel(w1, "17160")
+    _cerca_rel(w2, "8230")
+    q = math.sqrt(3) * (w1 - w2)
+    _cerca_rel(q, "15467")
+    _cerca_rel(q / 3 / (2 * math.pi * 50 * 380 ** 2) * 1e6, "113.65")
+    w1c, w2c, _, _ = _tri_ramas(vf, y + _triangulo("Rp", "Sp", "Tp", complex(0, -3 * 380 ** 2 / q)))
+    _cerca_rel(w1c, "12696")
+    _cerca_rel(w2c, "12696")
+
+
+def test_14_15_tres_motores_y_compensacion():
+    vf = 380 / math.sqrt(3)
+    lin = {ph: complex(0.1, 0.2) for ph in "RST"}
+    z = [_zy(10e3 / 0.82, 0.707, vf), _zy(15e3 / 0.85, 0.8, vf), _zy(5e3 / 0.8, 0.6, vf)]
+    y = sum((_estrella(("Rp", "Sp", "Tp"), zi, f"N{i}") for i, zi in enumerate(z, 1)), [])
+    _, _, V, I = _tri_ramas(1, y, lin)
+    vr = V["Rp"] - V["N1"]
+    k = vf / abs(vr) * P(1, -math.degrees(cmath.phase(vr)))
+    ir = I["R60"] * k
+    _fasor(ir, "75", "-43")
+    _r(math.cos(cmath.phase(ir)), "0.73")
+    _fasor((V["R"] - V["S"]) * k, "407.4", "31.42")
+    s = 3 * vf * ir.conjugate()
+    qc = s.imag - s.real * math.tan(math.acos(0.9))
+    _cerca_rel(qc, "16182", 8e-3)
+    _cerca_rel(qc / 3 / (2 * math.pi * 50 * vf ** 2) * 1e6, "357", 8e-3)
+    _cerca_rel(qc / 3 / (2 * math.pi * 50 * 380 ** 2) * 1e6, "119", 8e-3)
+    DISCREPANCIAS["14.15"] = ("Q_comp = 16 182 var, C_λ = 357 µF, C_Δ = 119 µF: con cos φ₁ = 0,707 exacto son "
+                              f"{qc:.0f} var, 359 µF y 119,7 µF (diferencia < 0,8 %)")
+    # d) solo M3 y los condensadores, 380 V en la carga
+    caps = _estrella(("Rp", "Sp", "Tp"), complex(0, -vf * vf / (16182.1 / 3)), "N9")   # el Q_comp del libro
+    _, _, V, I = _tri_ramas(1, _estrella(("Rp", "Sp", "Tp"), z[2], "N3") + caps, lin)
+    vr = V["Rp"] - V["N3"]
+    k = vf / abs(vr) * P(1, -math.degrees(cmath.phase(vr)))
+    _cerca_rel(abs(I["R60"] * k), "15.25", 8e-3)
+    _ang(math.degrees(cmath.phase(I["R60"] * k)), "51.5")
+    urs = abs(V["R"] - V["S"]) * abs(k)
+    _r(urs, "377.6")
+    DISCREPANCIAS["14.15"] += ("; d) U_RS = 382,5 V: con 15,25∠51,5° A por Z_L = 0,1 + j0,2 Ω y 380 V en la carga "
+                               "es 377,6 V")
+
+
+def test_14_16_y_14_17():
+    # 14.16: 380 V en la primera carga; ángulos referidos a V_RN del origen
+    vf = 380 / math.sqrt(3)
+    ramas = _triangulo("Rp", "Sp", "Tp", 19 * math.sqrt(3) + 0j)
+    for ph in "RST":
+        ramas.append((f"{ph}p", f"{ph}2", complex(0, math.sqrt(3))))
+    ramas += _estrella(("R2", "S2", "T2"), complex(0, 35 / math.sqrt(3)), "N2")
+    lin = {ph: complex(0, 1) for ph in "RST"}
+    _, _, V, I = _tri_ramas(1, ramas, lin)
+    k = (380 / abs(V["Rp"] - V["Sp"]))                      # V_RN del origen ya está en 0°
+    vrp = V["Rp"] - (V["Rp"] + V["Sp"] + V["Tp"]) / 3          # V_R'N de la primera carga
+    _r(abs(I["R60"]) * k, "22.36")
+    _ang(math.degrees(cmath.phase(I["R60"] / vrp)), "-26.56")
+    _ang(math.degrees(cmath.phase(I["R60"])), "-31.55")
+    DISCREPANCIAS["14.16"] = ("I_R = 22,36∠−26,56°: ese ángulo es respecto a V_R'N de la primera carga; respecto a "
+                              "V_RN del origen (lo que dice el enunciado) es −31,55°; W₂ = 4250 W: es 4248,8 W")
+    _r(abs(V["R2"] - V["S2"]) * k, "350")
+    _r(abs(V["R"] - V["S"]) * k, "398.82")
+    w1, w2 = _aron(V, I, k)
+    _cerca_rel(w1, "8914", 1e-3)
+    _cerca_rel(w2, "4250", 1e-3)
+    _r((w1 + w2) / math.sqrt((w1 + w2) ** 2 + 3 * (w1 - w2) ** 2), "0.852")
+    # 14.17: con Z_M1 = 4 + j3 y V₂ = 350,5 V salen las lecturas; luego sin M1 y V₁ fija
+    lin = {ph: complex(0.1, 0.2) for ph in "RST"}
+    y = _estrella(("Rp", "Sp", "Tp"), complex(4, 3), "N1") + _estrella(("Rp", "Sp", "Tp"), complex(3, 4), "N2")
+    _, _, V, I = _tri_ramas(1, y, lin)
+    k = 350.5 / abs(V["Rp"] - V["Sp"])
+    w1, w2 = _aron(V, I, k, carga=True)
+    _cerca_rel(w1, "27135", 1e-3)
+    _cerca_rel(w2, "7271", 1e-3)
+    _cerca_rel(abs(I["R60"]) * k, "80.15", 1e-3)
+    v1 = abs(V["R"] - V["S"]) * k
+    _cerca_rel(v1, "380", 1e-3)
+    _, _, V, I = _tri_ramas(v1 / math.sqrt(3), _estrella(("Rp", "Sp", "Tp"), complex(3, 4), "N2"), lin)
+    _cerca_rel(abs(V["Rp"] - V["Sp"]), "364", 1e-3)
+
+
+def test_14_18_a_14_20():
+    vf = 380 / math.sqrt(3)
+    lin = {ph: complex(0, 0.5) for ph in "RST"}
+    d1 = _triangulo("Rp", "Sp", "Tp", complex(9, 12))
+    w1, w2, _, _ = _tri_ramas(vf, d1, lin)
+    _cerca_rel(w1, "13813.6", 1e-3)
+    _cerca_rel(w2, "992.1", 1e-3)
+    DISCREPANCIAS["14.18"] = "a) con Z_C1 = 9 + j12 Ω: W₁ = 13 818 W y W₂ = 992,1 W (imprime 13 813,6 y 978,8)"
+    y2 = _estrella(("Rp", "Sp", "Tp"), 2 + 0j, "N2")
+    w1, w2, V, _ = _tri_ramas(vf, y2, lin)
+    _r(abs(V["Rp"] - V["Sp"]), "368.65")
+    _cerca_rel(w1, "38881", 1e-4)
+    _cerca_rel(w2, "29070", 1e-4)
+    xc = 1 / (2 * math.pi * 50 * 274e-6)
+    _, _, V, _ = _tri_ramas(vf, d1 + y2 + _triangulo("Rp", "Sp", "Tp", complex(0, -xc)), lin)
+    _cerca_rel(abs(V["Rp"] - V["Sp"]), "380", 1e-3)
+    # 14.19 c): carga desconectada de T aguas abajo de las tomas de los vatímetros
+    v2 = 220 / math.sqrt(3)
+    w1, w2, _, _ = _tri_ramas(v2, [("Rp", "Sp", P(11, 30)), ("Rp", "Tq", P(11, -30)), ("Tq", "Sp", P(11, 0)),
+                                    ("Tq", "0", 1e12 + 0j)])
+    _r(w1, "4400")
+    _r(w2, "1610")
+    DISCREPANCIAS["14.19"] = "c) W₁ = 4399 W: es 4400 W; a) y b) sin solución impresa (a: 7621/4400 W)"
+    # 14.20
+    m1 = _estrella(("Rp", "Sp", "Tp"), P(5, 30), "N1")
+    w1, w2, _, _ = _tri_ramas(vf, m1)
+    _r(w1, "16674")
+    _r(w2, "8337")
+    r = m1 + [(f"{p}p", f"{p}2", 1j) for p in "RST"] + _triangulo("R2", "S2", "T2", P(12, 90))
+    _, _, V, _ = _tri_ramas(vf, r)
+    _r(abs(V["R2"] - V["S2"]), "304")
+    net = "".join(f"V{k + 1} {ph} 0 AC {vf} {d}\n" for k, (ph, d) in enumerate((("R", 0), ("S", -120), ("T", 120))))
+    net += "R60 R Rp 1e-30\nR61 S Sp 1e-30\n"                  # T cortada en A: aguas abajo flota
+    for n, (a, b, z) in enumerate([("Rp", "N1", P(5, 30)), ("Sp", "N1", P(5, 30)), ("Tq", "N1", P(5, 30)),
+                                   ("N1", "0", 1e12 + 0j), ("Rp", "R2", 1j), ("Sp", "S2", 1j), ("Tq", "T2", 1j),
+                                   ("R2", "S2", P(12, 90)), ("S2", "T2", P(12, 90)), ("T2", "R2", P(12, 90))], 100):
+        net += _z(n, a, b, z)
+    V, I = _sol(net)
+    _r(((V["R"] - V["T"]) * I["R60"].conjugate()).real, "25011")
+    _r(((V["S"] - V["T"]) * I["R61"].conjugate()).real, "-12505")
+    _fasor(V["N1"], "109.7", "-60")
+    DISCREPANCIAS["14.20"] = "c) W₁ = 25 010 W y V_N'N = 109,72 V: son 25 010,8 W y 109,70 V"
