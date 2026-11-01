@@ -1194,7 +1194,7 @@ def test_inventario_ca():
     # recuento por clase (lo que el informe y el gate citan)
     motor = con_prueba - SIN_MOTOR
     assert len(con_prueba) == 239 - len(fuera) - len(pend)
-    assert (len(motor), len(con_prueba & SIN_MOTOR), len(fuera), len(pend)) == (164, 30, 16, 29), \
+    assert (len(motor), len(con_prueba & SIN_MOTOR), len(fuera), len(pend)) == (172, 30, 16, 21), \
         (len(motor), len(con_prueba & SIN_MOTOR), len(fuera), len(pend))
 
 
@@ -1791,7 +1791,7 @@ def test_14_28_a_14_33():
 
 # --- 13.28–13.51: problemas inversos. Se comprueban HACIA DELANTE: con las incógnitas de la
 # solución se monta el circuito y el motor debe dar las lecturas del enunciado (y las pedidas).
-for _k in range(28, 44):
+for _k in range(28, 52):
     PENDIENTES.pop(f"13.{_k}", None)
 
 
@@ -1977,3 +1977,146 @@ def test_13_39_a_13_43_inversos():
     assert abs(d - 7.95) < 0.15, d
     DISCREPANCIAS["13.43"] = ("a) escribe «Z₂» dos veces: la primera es Z₁ = 5∠52,95° Ω; con esos ángulos "
                               f"redondeados V_g sale a {d:.2f}° de I_g (imprime 7,95°)")
+
+
+def test_13_44_a_13_47_inversos():
+    w = 100 * math.pi
+    # 13.44: C₁ = 127,3 µF ∥ (j15 + R₂ = 10); V_g = I₂·|10 + j15| con I₂ = V₁/R₂ = 10 A
+    vg = 10 * abs(complex(10, 15))
+    V, I = _sol(f"V1 g 0 AC {vg} 0\nC1 g 0 127.3u\nL1 g a {15 / w}\nR2 a 0 10\n", w)
+    ig = -I["V1"]
+    _cerca_rel(abs(ig), "5.659", 1e-3)
+    _cerca_rel(abs(V["a"]), "100", 1e-6)
+    _cerca_rel((vg * ig.conjugate()).real, "1000", 1e-6)
+    zg = vg / ig
+    _cerca_rel(zg.real, "31.25", 1e-3)
+    _cerca_rel(zg.imag, "6.23", 5e-3)
+    assert zg.imag > 0                                               # inductivo
+    a1 = abs(I["C1"])
+    _no(_cerca_rel, a1, "7.194", 1e-3)
+    _cerca_rel(a1, "7.212", 1e-3)
+    DISCREPANCIAS["13.44"] = (f"c) A₁ = 7,194 A: con V_g = 10·|10 + j15| = 180,3 V y C₁ = 127,3 µF "
+                              f"(X = 25,0 Ω) es {a1:.3f} A")
+    # 13.45: Z₁ = 4 + j4 ∥ Z₂ = 4 − j3 detrás de jX₁; W = |I|²·Re(Z₁∥Z₂) fija |I|, y |V_g| = 24 fija X₁
+    zp = (4 + 4j) * (4 - 3j) / (8 + 1j)
+    i = math.sqrt(156.82 / zp.real)
+    x1 = math.sqrt((24 / i) ** 2 - zp.real ** 2) - zp.imag             # raíz inductiva
+    V, I = _sol(f"V1 g 0 AC 24 0\nL9 g a {x1}\nR1 a b 4\nL1 b 0 4\nR2 a c 4\nC2 c 0 {1 / 3}\n")
+    ig = -I["V1"]
+    _r(abs(ig), "6.69")
+    _cerca_rel((24 * ig.conjugate()).real, "156.82", 1e-6)
+    # 13.46: Z₁ = 2 + j1, Z₂ = 1 − j2 en paralelo con la fuente de 48 V
+    V, I = _sol("V1 g 0 AC 48 0\nR1 g b 2\nL1 b 0 1\nR2 g c 1\nC2 c 0 0.5\n")
+    ig = -I["V1"]
+    _r(abs(I["R1"]), "21.466")
+    _no(_r, abs(I["R2"]), "21.446")
+    _r(abs(I["R2"]), "21.466")
+    _r(abs(ig), "30.358")
+    _r((48 * ig.conjugate()).real, "1382.4")
+    assert cmath.phase(ig) > 0                                       # capacitivo
+    _fasor(complex(2, 1), "2.236", "26.565")
+    _fasor(complex(1, -2), "2.236", "-63.435")
+    DISCREPANCIAS["13.46"] = "A₂ = 21,446 A: con |Z₂| = |Z₁| = √5 Ω las dos ramas llevan 48/√5 = 21,466 A"
+    # 13.47: serie jX₁ (arriba) + R₁ (retorno) y luego −jX₂ ∥ (R₃ + jX₃)
+    V, I = _sol("V1 g 0 AC 375 0\nL1 g a 6\nC2 a b 0.12\nL3 a c 6\nR3 c b 8\nR1 b 0 4.5\n")
+    ig = -I["V1"]
+    v3 = V["a"] - V["b"]
+    _r(abs(v3), "300")
+    _r(abs(I["R3"]), "30")
+    _cerca_rel(abs(I["C2"]), "36", 1e-3)
+    _r(abs(I["R3"]) ** 2 * 8, "7200")
+    _r(abs(ig), "30")
+    _r(abs(V["g"] - V["a"]), "180")                                  # V₁ del apartado b)
+    _fasor(V["b"] / v3 * abs(v3), "135", "36.87")                   # V₂ = V_R₁ con V₃ de referencia
+    _r((375 * ig.conjugate()).real, "11250")
+    DISCREPANCIAS["13.47"] = "b) pide «V_R₂» pero el voltímetro V₂ está sobre R₁ (no hay R₂ en la figura)"
+
+
+def test_13_48_a_13_51_inversos():
+    w = 100 * math.pi
+    # 13.48: i_g ∥ 25 Ω ∥ Z₁ = 4 + j3 (∥ Z₂ = R₂ − jX₂ con k₁) (∥ C₃ con k₂); V_g de referencia en a)
+    ig = "AC 12 -30.96"
+    z1 = f"R1 g a 4\nL1 a 0 9.55m\n"
+    V, I = _sol(f"I1 0 g {ig}\nR0 g 0 25\n" + z1, w)
+    _cerca_rel(abs(V["g"]), "51.45", 1e-3)
+    _cerca_rel(abs(I["R1"]), "10.29", 1e-3)
+    _cerca_rel(abs(I["R1"]) ** 2 * 4, "423.53", 2e-3)
+    assert abs(math.degrees(cmath.phase(V["g"]))) < 0.05
+    # b) A₂ = 6,7 con V_g = 29,9625 da |Z₂| = √20 → R₂ = 4, X₂ = 2 Ω → C₂ = 1/(200π) = 1,5915 mF
+    c2 = 1 / (2 * w)
+    V, I = _sol(f"I1 0 g {ig}\nR0 g 0 25\n" + z1 + f"R2 g b 4\nC2 b 0 {c2}\n", w)
+    _cerca_rel(abs(V["g"]), "29.9625", 1e-3)
+    _cerca_rel(abs(I["R2"]), "6.7", 1e-3)
+    _cerca_rel(abs(I["R1"]), "6", 2e-3)
+    _cerca_rel(abs(I["R1"]) ** 2 * 4 + abs(I["R2"]) ** 2 * 4, "323.56", 2e-3)
+    _r(c2 * 1e3, "1.591")
+    _no(_r, c2 * 1e3, "1.519")
+    # c) con C₃ = 63,66 µF (X = 50 Ω) el conjunto queda resistivo: V_g en fase con I_g
+    V, I = _sol(f"I1 0 g {ig}\nR0 g 0 25\n" + z1 + f"R2 g b 4\nC2 b 0 {c2}\nC3 g 0 63.66u\n", w)
+    _casi(V["g"], "30", "-30.96", 1e-3, 0.05)
+    w_carga = abs(I["R1"]) ** 2 * 4 + abs(I["R2"]) ** 2 * 4
+    _cerca_rel(w_carga, "324", 1e-3)
+    _cerca_rel(w_carga + abs(V["g"]) ** 2 / 25, "360", 1e-3)
+    DISCREPANCIAS["13.48"] = ("b) C₂ = 1,519 mF: con R₂ = 4 Ω y X₂ = 2 Ω es 1,5915 mF (y con 1,519 mF no se "
+                              "reproducen V_g ni A₂); c) W = 360 W incluye la resistencia de 25 Ω, que en a) "
+                              "(W = 423,53 W = A₁²·R₁) queda fuera del vatímetro: con el mismo criterio W = 324 W")
+    # 13.49: R₀ = 2, L₀ = 3,183 mH, R₁ = 10 (de W₁ − W₂), R₂ = 5, L₂ = 31,83 mH (X_L/R₂ = 2)
+    V, I = _sol("V1 g 0 AC 220 -0.849\nR0 g m 2\nL0 m a 3.183m\nR1 a 0 10\nR2 a b 5\nL2 b 0 31.83m\n", w)
+    it = -I["V1"]
+    _cerca_rel(abs(V["a"]), "161.747", 1e-3)
+    _cerca_rel(abs(I["R1"]) ** 2 * 10 + abs(I["R2"]) ** 2 * 5, "3662.703", 2e-3)
+    _cerca_rel(abs(I["R2"]) ** 2 * 5, "1046.486", 2e-3)
+    fp = math.cos(cmath.phase(V["g"]) - cmath.phase(it))
+    _cerca_rel(fp, "0.8754", 1e-3)
+    ref = cmath.phase(V["a"])                                        # V₁ de referencia
+    _casi(it * cmath.exp(-1j * ref), "26.08", "-29.75", 1e-3, 0.05)
+    _casi(V["g"] * cmath.exp(-1j * ref), "220", "-0.849", 1e-3, 0.05)
+    _casi(I["R2"] * cmath.exp(-1j * ref), "14.47", "-63.44", 1e-3, 0.05)
+    # 13.50: hacia atrás desde la carga 2 (Z_C2 = 20 − j10 = V₂/A₂ con P₂ = A₂²·R) y Z_L2 = 3∠30°;
+    # Z_C1 sale de A₁ y P₁, y R_L1 de la potencia sobrante del vatímetro (X_L1 = 0,839·R_L1)
+    zl2, zc2 = P(3, 30), 20 - 10j
+    i2 = 153.53 / zc2
+    va = 153.53 + i2 * zl2
+    r1 = 574.24 / 6.167 ** 2
+    x1 = math.sqrt((abs(va) / 6.167) ** 2 - r1 ** 2)
+    it = va / complex(r1, x1) + i2
+    rl = (1687.85 - 574.24 - 942.87 - abs(i2) ** 2 * zl2.real) / abs(it) ** 2
+    vg = abs(va + it * complex(rl, 0.839 * rl))
+    V, I = _sol(f"V1 g 0 AC {vg} 0\nR1 g m {rl}\nL1 m a {0.839 * rl}\nR3 a c {r1}\nL3 c 0 {x1}\n"
+                f"R2 a n {zl2.real}\nL2 n b {zl2.imag}\nR4 b d 20\nC4 d 0 0.1\n")
+    it = -I["V1"]
+    _cerca_rel(abs(I["R3"]), "6.167", 1e-6)
+    _cerca_rel(abs(I["R4"]), "6.866", 1e-3)
+    _cerca_rel(abs(V["b"]), "153.53", 1e-6)
+    _cerca_rel(abs(I["R3"]) ** 2 * r1, "574.24", 1e-6)
+    _cerca_rel(abs(I["R4"]) ** 2 * 20, "942.87", 1e-3)
+    s = vg * it.conjugate()
+    _cerca_rel(s.real, "1687.85", 2e-5)
+    _cerca_rel(vg, "171.38", 1e-3)
+    _cerca_rel(s.imag, "485.6", 1e-3)
+    _r(math.cos(cmath.phase(s)), "0.961")
+    _cerca_rel(rl, "0.46", 2e-3)
+    _cerca_rel(0.839 * rl, "0.39", 2e-2)
+    _cerca_rel(r1, "15", 1e-2)
+    _cerca_rel(x1, "22.2", 2e-3)
+    _cerca_rel(abs(it), "10.248", 1e-3)
+    _no(_cerca_rel, abs(it), "10.428", 1e-3)
+    DISCREPANCIAS["13.50"] = (f"a) A_g = 10,428 A: con sus propios datos es {abs(it):.3f} A (cifras transpuestas; "
+                              "V_g = 171,38 V, S = 1687,8 + j485,6 VA y cos φ = 0,961 sí cuadran)")
+    # 13.51: i_g = 6∠−15° A; Z_L = 15,6 + j6,4, X₁ = j42,2 ∥ (R₂ = 6,235 + Z₂ = 14,84 − j5,6); k abierto
+    net = (f"I1 0 g AC 6 -15\nR9 g m 15.6\nL9 m a {6.4 / w}\nL1 a 0 {42.2 / w}\nR2 a A 6.235\n"
+           f"R3 A x 14.84\nC3 x 0 {1 / (5.6 * w)}\n")
+    V, I = _sol(net, w)
+    _cerca_rel(abs(V["a"]), "130.91", 2e-3)
+    _cerca_rel(abs(I["L1"]), "3.106", 3e-3)
+    _cerca_rel(abs(I["R2"]), "6", 2e-3)
+    w_lect = (V["g"] * P(6, -15).conjugate()).real
+    _cerca_rel(w_lect, "1319.9", 2e-3)
+    _cerca_rel(math.cos(cmath.phase(V["g"]) - math.radians(-15)), "0.95", 1e-3)
+    _cerca_rel(abs(V["g"]), "231.6", 2e-3)
+    _casi(V["A"], "95.252", str(-5.836), 2e-3, 0.3)
+    # d) k cerrado: Z_C = Z_th* entre A y B (la fuente de corriente abre la rama de Z_L)
+    vth, zth, _ = _th(net, w, "A", "0")
+    _cerca_rel(zth.real, "16.05", 3e-3)
+    assert abs(zth.imag - 0.209) < 0.05, zth
+    _cerca_rel(abs(vth) ** 2 / (4 * zth.real), "141.35", 3e-3)
