@@ -313,6 +313,7 @@ class SchematicView(QWidget):
     rename_net_requested = Signal(str)             # net name
     selection_changed = Signal(object)             # frozenset of refs
     navegar = Signal(int)                          # read-only view: step -1 / +1
+    palette_requested = Signal()                   # «/»: paleta de órdenes (§7.11)
     tool_changed = Signal(str)
     hint = Signal(str)
 
@@ -459,6 +460,25 @@ class SchematicView(QWidget):
 
     def style_id(self) -> str:
         return self.style.id
+
+    def exporta_imagen(self, ruta: str) -> None:
+        """Guarda el lienzo como SVG (vectorial) o PNG, según la extensión."""
+        from pathlib import Path
+        ext = Path(ruta).suffix.lower()
+        if ext == ".svg":
+            from PySide6.QtCore import QRect, QSize
+            from PySide6.QtSvg import QSvgGenerator
+            gen = QSvgGenerator()
+            gen.setFileName(ruta)
+            gen.setSize(QSize(self.width(), self.height()))
+            gen.setViewBox(QRect(0, 0, self.width(), self.height()))
+            gen.setTitle(self.circuit.name if self.circuit is not None else "esquema")
+            self.render(gen)
+        elif ext == ".png":
+            if not self.grab().save(ruta, "PNG"):
+                raise OSError(f"no se pudo escribir {ruta}")
+        else:
+            raise ValueError(f"formato {ext or '(sin extensión)'} no admitido: usa .svg o .png")
 
     def select_all(self) -> None:
         if self.circuit is not None:
@@ -1255,6 +1275,7 @@ class SchematicView(QWidget):
             if step:
                 self.navegar.emit(step)
             return
+        ctrl = bool(e.modifiers() & Qt.KeyboardModifier.ControlModifier)
         if e.key() == Qt.Key.Key_Escape:
             self._wire_from = None
             self.set_tool("select")
@@ -1265,15 +1286,45 @@ class SchematicView(QWidget):
         elif e.key() == Qt.Key.Key_R and self.selection:
             for ref in sorted(self.selection.ids):
                 self.rotate_requested.emit(ref)
-        elif e.key() == Qt.Key.Key_E and self.selection:
+        elif e.key() in (Qt.Key.Key_F, Qt.Key.Key_E) and self.selection and not ctrl:
+            # §17.6: F refleja (E se conserva como alias de antes)
             axis = "v" if e.modifiers() & Qt.KeyboardModifier.ShiftModifier else "h"
             self.arrange_requested.emit(f"mirror:{axis}")
         elif e.key() == Qt.Key.Key_W:
             self.set_tool("wire")
         elif e.key() == Qt.Key.Key_G:
             self.set_tool("ground")
+        elif e.key() == Qt.Key.Key_M and not ctrl:
+            self.set_tool("select")
+            self.hint.emit("Mover: flechas (Mayús = 5 casillas) o arrastra la selección")
+        elif e.key() == Qt.Key.Key_V and not ctrl:
+            self.layers["valores"] = not self.layers["valores"]
+            self.hint.emit("Valores visibles" if self.layers["valores"] else "Valores ocultos")
+            self.update()
+        elif e.key() in _FLECHAS and self.selection:
+            paso = 5 if e.modifiers() & Qt.KeyboardModifier.ShiftModifier else 1
+            dx, dz = _FLECHAS[e.key()]
+            self.moved_many.emit((tuple(sorted(self.selection.ids)), dx * paso, dz * paso))
+        elif e.key() in (Qt.Key.Key_Return, Qt.Key.Key_Enter) and self.selected:
+            self.edit_requested.emit(self.selected)
+        elif ctrl and e.key() == Qt.Key.Key_0:
+            self._auto_fit = True
+            self.fit()
+            self.update()
+        elif ctrl and e.key() in (Qt.Key.Key_Plus, Qt.Key.Key_Equal, Qt.Key.Key_Minus):
+            self._auto_fit = False
+            f = 1 / 1.25 if e.key() == Qt.Key.Key_Minus else 1.25
+            self.viewport.zoom_at(f, self.width() / 2.0, self.height() / 2.0)
+            self.update()
+        elif e.key() == Qt.Key.Key_Slash:
+            self.palette_requested.emit()
         else:
             super().keyPressEvent(e)
+
+
+#: flechas → (dx, dz) en casillas de la rejilla (mover con teclado, §7.2)
+_FLECHAS = {Qt.Key.Key_Left: (-1, 0), Qt.Key.Key_Right: (1, 0),
+            Qt.Key.Key_Up: (0, -1), Qt.Key.Key_Down: (0, 1)}
 
 
 # -- the palette --------------------------------------------------------------------------------------

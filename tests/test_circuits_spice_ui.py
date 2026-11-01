@@ -185,3 +185,53 @@ def test_el_panel_pasa_el_spice_a_salidas(qtbot, core, monkeypatch):
     panel._outputs()
     assert "R1 in out 1k" in abierto["spice"]
     assert abierto["spice"].rstrip().endswith(".end")
+
+
+# ---------------------------------------------------------------------------
+# CI-5 cierre: el porqué de lo no traído llega a la persona (B.6)
+# ---------------------------------------------------------------------------
+
+def test_el_panel_ensena_el_porque_de_lo_no_traido(qtbot, core, monkeypatch):
+    panel = _panel(qtbot, core, _div())
+    avisos = []
+
+    class _Falso:
+        def __init__(self, *a, **k):
+            pass
+
+        def exec(self):
+            return 1
+
+        def datos(self):
+            return "con huecos", ("con huecos\n.include x.lib\nV1 1 gnd DC 1\n"
+                                  "R1 1 0 1M\n.end\n")
+
+    monkeypatch.setattr("academic_core.ui.circuits.SpiceImportDialog", _Falso)
+    monkeypatch.setattr("academic_core.ui.circuits.information",
+                        lambda *a, **k: avisos.append(a))
+    monkeypatch.setattr("academic_core.ui.circuits.show_ui_error",
+                        lambda *a, **k: pytest.fail("no debía fallar"))
+    panel._importar_spice()
+    texto = avisos[0][2]
+    assert "seguridad" in texto          # por qué no se trajo el .include
+    assert "MILI" in texto and "tierra" in texto
+
+
+def test_el_netlist_exportado_avisa_dentro_de_lo_que_no_reproduce(core):
+    from academic_core.domain.circuits.circuit import Circuit, Component
+    from academic_core.domain.circuits.units import parse_quantity as q
+    c = Circuit("con op-amp")
+    c.add(Component("V1", "V", q("1 V"), {"+": "in", "-": "0"}))
+    c.add(Component("R1", "R", q("1 kohm"), {"1": "in", "2": "n"}))
+    c.add(Component("R2", "R", q("2 kohm"), {"1": "n", "2": "out"}))
+    c.add(Component("O1", "O", None, {"+": "0", "-": "n", "o": "out"}))
+    core.engineering.create_project("P")
+    core.engineering.repo.save_circuit("P", c)
+    texto = core.engineering.spice_netlist("P", "con op-amp")
+    lineas = texto.splitlines()
+    assert lineas[0].startswith("* con op-amp")
+    assert lineas[1].startswith("* AVISO: O1") and "no es el mismo circuito" in lineas[1]
+    # el aviso es comentario: el netlist sigue siendo SPICE legible
+    c2, inf = __import__("academic_core.domain.circuits.circuits.spice",
+                         fromlist=["parse_spice"]).parse_spice(texto)
+    assert not inf.ignoradas and len(c2.components) == 3

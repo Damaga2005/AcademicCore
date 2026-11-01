@@ -343,7 +343,7 @@ def _verifica_pieza(circuito: Circuit, ref: str, tipo: str, redes: list,
     va = num.node_trajectory(a) or ()
     vb = num.node_trajectory(b) or ()
     ic = num.inductor_current(ref) if tipo == "L" else None
-    peor = D(0)
+    pares = []
     for j, t_raw in enumerate(num.times):
         from academic_core.domain.circuits.circuits.contrato import (
             con_precision,
@@ -357,9 +357,15 @@ def _verifica_pieza(circuito: Circuit, ref: str, tipo: str, redes: list,
             xa = evalua_fn(ini + s) if fin is None else evalua_fn(
                 fin if s == dur else ini + s)
         xn = (va[j] - vb[j]) if tipo == "C" else ic[j]
+        pares.append((xa, xn))
+    # Desvío relativo al pico del tramo: si x cruza por cero (−3 V → 3 V),
+    # el relativo punto a punto divide por ~0 y rechaza una fórmula buena.
+    escala = max((max(abs(xa), abs(xn)) for xa, xn in pares), default=D(0))
+    peor = D(0)
+    for xa, xn in pares:
         if xa == 0 and xn == 0:
             continue
-        denom = max(abs(xa), abs(xn), D("1e-30"))
+        denom = max(abs(xa), abs(xn), escala, D("1e-30"))
         peor = max(peor, abs(xa - xn) / denom)
     if peor > D("1e-3"):
         raise InvarianteRota(
@@ -502,10 +508,26 @@ def solve_con_diodos(tramos: list[Tramo], ref: str,
         tk = _D(tramo.t_ini)
         tfin = None if tramo.t_fin is None else _D(tramo.t_fin)
         vistos: set = set()
+        cruce = None  # (estados antes del cruce, diodo que cruzó)
         while True:
-            dc0 = _sustituye_almacenador(tramo.circuito, ref, tipo, x0)
-            pw = solve_piecewise(dc0, modelos, traza)
-            estados = dict(pw.estados)
+            recien = cruce[1] if cruce is not None else None
+            if cruce is not None:
+                # Tras un cruce estricto cambia el diodo que cruzó y los demás
+                # siguen igual. No se re-deduce con solve_piecewise: x(t*) llega
+                # redondeado a 50 cifras (4,2999… en vez de 4,3) y el estado
+                # viejo seguía «valiendo», con lo que el cruce se perdía.
+                estados = dict(cruce[0])
+                estados[cruce[1]] = "ON" if estados[cruce[1]] == "OFF" else "OFF"
+                traza.anade("ASSUME", "DIODO_T",
+                            f"{cruce[1]} cambia de estado en t* = {tk} s",
+                            despues=f"{cruce[1]} → {estados[cruce[1]]}",
+                            motivo="cruce estricto del umbral: la trayectoria sigue "
+                                   "más allá, el estado anterior ya no vale")
+                cruce = None
+            else:
+                dc0 = _sustituye_almacenador(tramo.circuito, ref, tipo, x0)
+                pw = solve_piecewise(dc0, modelos, traza)
+                estados = dict(pw.estados)
             # frontera exacta: en el umbral decide la dirección (el que
             # empuja hacia dentro conduce; si no, el estado vale)
             for _ in range(len(modelos) + 1):
@@ -558,8 +580,13 @@ def solve_con_diodos(tramos: list[Tramo], ref: str,
             mejor = None  # (t_estrella, ref_diodo)
             with con_precision():
                 for rd, (s, u0, uinf, umbral, _e) in sondas.items():
-                    arg = _arg_cruce(u0, uinf, umbral if s == "OFF"
-                                     else Fraction(0))
+                    frontera = umbral if s == "OFF" else Fraction(0)
+                    if rd == recien:
+                        # acaba de cambiar en su umbral: u0 está en él por
+                        # definición; el resto es redondeo de x(t*) y daba un
+                        # «cruce» espurio a 1e-55 s
+                        u0 = frontera
+                    arg = _arg_cruce(u0, uinf, frontera)
                     if arg is None:
                         continue
                     dt = Decimal(tau.numerator) / Decimal(
@@ -596,6 +623,7 @@ def solve_con_diodos(tramos: list[Tramo], ref: str,
                             sol.evalua, traza, f"tramo {ti} {estados}")
             x0 = sol.evalua(te)
             tk = te
+            cruce = (dict(estados), rd)
     return sol
 
 

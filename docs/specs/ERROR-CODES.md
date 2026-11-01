@@ -49,6 +49,7 @@ data migration, `ICS` calendar interchange.
 | AC-TUT-004 | policy rejected (socratic reveal too early) | WARNING | RECOVER | yes | F12 |
 | AC-TUT-005 | LLM unavailable (LLM=OFF or no provider) | INFO | RETRY | yes | F12 |
 | AC-TUT-006 | provider error or timeout | ERROR | RETRY | yes | F12 |
+| AC-SIM-001 | circuit has no unique solution in this analysis (singular/inconsistent; causes from the electrical DRC) | ERROR | RECOVER | yes | CI-6 |
 
 Engine status enums map to sub-codes: `AC-DOM-…` + `status.value`
 (e.g. `ControlStatus.DIVERGED`, `ACStatus.SINGULAR`, replay

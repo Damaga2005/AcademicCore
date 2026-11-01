@@ -1,5 +1,75 @@
 # Changelog
 
+## 2026-11-01 (2) - Circuitos: parciales resueltos de Anàlisi de Circuits y Final 23-24
+
+- 6 PDF aportados por el usuario (no están en el repo; SHA-256 en la prueba): parciales 18-19, 20-21, 21-22, 22-23 y 23-24, y el Final 23-24, en `test_circuits_parciales_ac_resueltos.py` (23 pruebas).
+  - Las páginas 1–11 del Final 23-24 duplican la Reavaluació 24, que ya estaba cubierta.
+  - Las páginas 12–19 resuelven una variante sin enunciado; se contrastan con los datos que da la propia resolución.
+- Oráculos:
+  - MOS: `calc_mos_q_rs`, `calc_mos_diseno`, `calc_efecto_desacoplo` y `calc_margen_dinamico_mos`.
+  - Pequeña señal MOS/BJT: MNA exacto.
+  - Transitorios: `solve_transitorio` / `solve_con_diodos`.
+  - Filtros: MNA simbólico / `MnaS`.
+- 8 discrepancias de las resoluciones nombradas: `v_C(t1)` sin continuidad en P23-24 P1, `Δi_D` hasta tríodo y redondeos encadenados. 6 apartados quedan fuera, con el motivo.
+- Tres mutaciones de fórmulas oficiales detectadas. Sin defectos del motor. El criterio (b) sigue sin cumplir.
+- Prueba obsoleta corregida en `test_circuits_ci9_53_gp.py`: la mutación «sin TF·ic en la carga» buscaba la línea anterior a XTF/ITF (0c3e2dd) y fallaba al construir el mutante. Ahora apunta a `q += gp.tf * ic_t[k] * (_UNO + a1)`, y las 4 mutaciones vuelven a detectarse.
+- Suite local (`-m "not external"`, `-n 8`): 15993 pasan, 1 falla (esta, corregida y repetida aislada), 34 se omiten, 1 xfail. CI no se ha ejecutado.
+
+## 2026-11-01 - Circuitos: exámenes resueltos de Teoria/Anàlisi de Circuits
+
+- 13 PDF aportados por el usuario (no están en el repo; SHA-256 en la prueba): Finals 12-13 a 19-20, Reavaluacions 13 a 20 y Anàlisi de Circuits 5-7-2024. Unos 45 apartados en `test_circuits_examenes_tc_resueltos.py` (49 pruebas). Oráculos: MNA simbólico (o `MnaS` por encima de 8 incógnitas), Laplace exacto, `solve_fasorial`, `solve_con_diodos` y `calc_fourier_filtro`.
+- 16 discrepancias de las resoluciones nombradas (errores de signo, de dimensión y de cálculo, datos distintos del enunciado, redondeos) y 8 apartados fuera, con el motivo. Tres mutaciones de fórmulas oficiales detectadas.
+- Sin defectos del motor. Límite anotado: con F/G leídas de SPICE (ganancia guardada negada), un símbolo en `transferencia_mna` representa −β. El criterio (b) sigue sin cumplir.
+
+## 2026-10-31 (10) - Circuitos: transitorios resueltos de CCE y tres defectos del motor
+
+- 12 PDF aportados por el usuario (no están en el repo; SHA-256 en la prueba): 19 problemas de transitorios RC/RL, con conmutadores, fuentes por tramos, diodos y zéner, en `test_circuits_ejercicios_cce_transitorios.py` (21), contra `solve_transitorio` / `solve_con_diodos`. Discrepancias de las resoluciones nombradas en `DISCREPANCIAS` y en el gate CI0–CI5 §3.1 (tres errores de cálculo, dos con datos distintos del enunciado y cuatro de redondeo).
+- **Defecto CI-1** (mallas): una cuerda paralela a una rama del árbol se contaba dos veces; sistema singular o tensiones erróneas, rechazadas por el segundo camino. Corregido en `metodo_mallas._arbol_y_mallas`; regresión `test_circuits_ci1_mallas_paralelo.py` (contra NODAL, con casos generados).
+- **Defectos CI-2** (transitorios): el contraste numérico rechazaba tramos que cruzan por cero (error relativo al pico, ahora); tras un cruce el diodo no cambiaba de estado por el redondeo de x(t*), y luego aparecía una partición espuria de 1e-55 s. Regresiones en `test_circuits_ci2_transitorio_regresiones.py`; 4 mutaciones detectadas.
+
+## 2026-10-31 (9) - Circuitos: problemas resueltos de transistores y diodos de CCE
+
+- 8 PDF aportados por el usuario (no están en el repo; se citan por SHA-256): 14 problemas de examen resueltos (9 BJT de 02/03 P a 14-15 T y 5 MOS), las «Sol» de la hoja de BJT, el problema 2 de diodos y las deducciones de base común y emisor común, en `test_circuits_ejercicios_cce_resueltos.py` (39) con la mini-red `tests/_cce_red.py`. Cada solución se contrasta con la red completa en el MNA exacto (modelo de la asignatura en continua, híbrido-π en pequeña señal, gran señal con los condensadores como pilas para los márgenes), con las calculadoras y, en MOS, con un Newton de producción.
+- **Discrepancias de las resoluciones**, nombradas en el test y en el gate CI0–CI5 §3.1: tres errores (13/14 T `V_DSQ` 6,77 → 7,24 V; 12/13 T `I_D` 12,25 → 12,83 mA; 11/12 P `G_v` −3,15 → −5), aproximaciones no declaradas (`I_E ≈ I_C`, `V_CE,sat ≈ 0`) y la omisión de `R_s`, `R_z` en el problema 2 de diodos. 5 mutaciones detectadas. (b) de CI-1/CI-2 sigue sin cumplirse.
+
+## 2026-10-31 (8) - Circuitos: primer examen real de CCE
+
+- Examen Final de CCE del 12-01-2024 (aportado por el usuario; el PDF no está en el repo, se cita por SHA-256): los tres problemas transcritos en `test_circuits_examen_cce_20240112.py` (22). **Sin solución oficial**: la referencia es una resolución a mano en fracciones, contrastada con el MNA exacto (P1), la enumeración a tramos con el zener como dos diodos (P2) y las calculadoras de polarización, potenciómetro y margen dinámico (P3). Todo coincide. El criterio (b) de CI-1/CI-2 sigue sin cumplirse (gate CI0–CI5 §3.1).
+
+## 2026-10-31 (7) - Circuitos CI-5: oráculo real de CCE en el repositorio
+
+- `Circuito 2.cir` y su `.out` de PSpice Lite (práctica 1.2 de CCE, aportados por el usuario) en `tests/fixtures/cce_pspice/` con procedencia y SHA-256; la prueba ya no depende del OneDrive y lee los valores esperados de la `.out`. Contrastada además la tabla de Tellegen del informe del usuario (12 elementos, ΣP = 0) y ngspice frente a PSpice. 3 mutaciones del netlist detectadas.
+- CI-5 queda cerrada salvo reexportar `.param` como expresión.
+
+## 2026-10-31 (6) - Circuitos CI-7: reverificación (reabierta)
+
+- El cierre de CI-7 comprobó la lista de §17.5 pero no los detalles obligatorios de §8.9.1/§8.10 de las mismas piezas: faltan MF/MG/GBW en el Bode del laboratorio, modo X-Y, Rout 50 Ω del generador, carga del multímetro virtual, RBW y diezmado min-max. CI-7 queda **reabierta** con esa lista (gate CI-7 §5).
+- **Defecto**: la exportación CSV de las gráficas no entrecomillaba; una coma en el nombre de la curva partía la fila. Corregido con `csv`; T8-8 y T8-9 en `test_circuits_ci7_reverificacion.py` (7).
+
+## 2026-10-31 (5) - Circuitos CI-6: auditoría de la simulación (no cerrada)
+
+- **Defecto** (S6-1): un barrido paramétrico o DC ponía el valor en la unidad de la pieza y no en unidades base (`R1 = 2 kohm` a 1000 Ω quedaba a 1000 kΩ); corregido con regresión.
+- WORST, SENS y PARAM con segundo camino independiente (tubería exacta de CI-1) y fail closed; SENS con absoluta/relativa/semirrelativa y Pareto; MC con IC 99 %, rendimiento, cp/cpk y correlación; `SimulacionSinSolucion` con código **AC-SIM-001**; medida `thd`.
+- T8-1, T8-4, T8-5, T8-6 y T8-7 de §8.16 contra oráculos independientes (`test_circuits_ci6_cierre.py`, 23). 7 mutaciones detectadas. Inventario de lo que falta en `GATE-CIRCUITS-LAB-CI6-CIERRE.md`. Local; CI no ejecutado.
+
+## 2026-10-31 (4) - Circuitos CI-5: exportación §7.6.3 y plan de separación de paquetes
+
+- **CI-5 §7.6.3**: variantes de exportación `ngspice`/`ltspice`/`pspice` con tabla de traducción (`spice.TRADUCCION`) y avisos; los bloques del editor se exportan como `.subckt` (antes, aplanados); la UI pregunta el destino. 55 pruebas + 24 `external` (ngspice en modos `lt`/`ps`); 7 mutaciones detectadas. **No probado** con LTspice ni PSpice reales. `.param` sigue sin reexportarse.
+- `docs/migration/PLAN-SEPARACION-PAQUETES.md`: destinos de `digital`, `orbital`/`satcom`, `dsp`/`signals`, `physics`, `math`/`symbolic` y `mathlab` fuera de `domain/circuits`, inventario medido, ciclos a romper y pasos S-0 a S-6. Ningún paso ejecutado.
+
+## 2026-10-31 (3) - Circuitos CI-4: deshacer hasta 200 pasos
+
+- Decisión del usuario: el historial del editor guarda **200** pasos (antes 100) en vez de «ilimitado»; §7.2 de `CIRCUITS_LAB.md` corregido. Rehacer (Ctrl+Y, Ctrl+Mayús+Z, botón) devuelve exactamente al estado previo a deshacer.
+- `test_circuits_ci4_historial.py` (9 pruebas; dominio y teclas en el panel). 4 mutaciones del historial detectadas. Local; CI no ejecutado.
+
+## 2026-10-31 (2) - Circuitos: auditoría de cierre de CI-0 a CI-5
+
+- **CI-0**: `circuits/1` (B.1) escribía el `repr` de cada `Quantity` y D/Q/M/J volvían `INVALID` tras la ida y vuelta; ahora texto exacto y el nombre de modelo en `metadata` (`test_circuits_ci0_cierre.py`, 9). Cerrada.
+- **CI-1 y CI-2**: cerradas **salvo §21.3 (b)**: los «casos dorados de exámenes reales» de `examenes.py` no salen de ningún examen (fuentes: el propio spec, el catálogo, el banco canónico). Nota de corrección en `GATE-CIRCUITS-LAB-CI2-CIERRE.md`.
+- **CI-4** (no cerrada): DRC eléctrico de §7.8 (`drc_electrico.py`; contraste diferencial con el MNA exacto en 600 circuitos sembrados), `resolver_dc` explica la matriz singular, teclado de §17.6, paleta `/` con autocompletado, búsqueda por magnitud, árbol, LaTeX `circuitikz` (compila con `pdflatex`) y esquema a SVG/PNG. Quedan §7.3, `.param` en el editor, bloques de serie, PDF/DOCX, rendimiento de §7.12 y la decisión sobre deshacer ilimitado.
+- **CI-5** (no cerrada): B.6 completo: `.param`/`{expr}` sin `eval`, `K` como equivalente exacto, `TC=`/`IC=`, subcircuitos anidados y en cualquier orden, `.control`, `GND`, aviso de `M`, tope de 20 MB, `AC mag fase` legible por el motor de pequeña señal, `.MODEL` → parámetros del motor con los valores de ngspice; la UI enseña el porqué de lo no traído. 14 pruebas `external` contra ngspice 42; 12 mutaciones detectadas. Quedan §7.6.3 y volver a pasar `Circuito 2.cir/.out` en la máquina del usuario.
+- 130 pruebas nuevas + 2. Local; **CI no ejecutado**. Gate `GATE-CIRCUITS-LAB-CI0-CI5-CIERRE.md`.
+
 ## 2026-10-31 - CI-9: familia con el protocolo limpio (nº 5–8), error de órbita vs K y cotas GP con K = 4 y 6 (CI9-56)
 
 - **CI9-58**: ítem 12, 1 de 7 efectos GP (XTF/ITF, VTF = ∞) en el dominio, el oráculo y ngspice; umbral del dominio −3,6·10⁻⁵ frente al shooting en un circuito (XTF 2, ITF 1 mA) y ≈ 10⁻⁴ frente a ngspice (100 ppc). Nº 2 y 4: la discrepancia con el shooting era truncación (K = 14: −9·10⁻⁷ en el nº 2; K = 16: −5,8·10⁻⁵ en el nº 4). Hartley con GP frente a un shooting propio: −1,4·10⁻⁵; Pierce con GP: −7·10⁻⁶ (shooting) y ≈ 1,2·10⁻⁴ (ngspice, 400 ppc). Nº 6–8 frente a ngspice a ≲ 10⁻⁴ (nº 7 ≈ 1·10⁻⁴, causa no establecida). **No hecho**: otros 6 efectos GP, K = 6 (validación) y K = 12, nº 0, CI de GitHub. Gate `GATE-CIRCUITS-LAB-CI9-58.md`.

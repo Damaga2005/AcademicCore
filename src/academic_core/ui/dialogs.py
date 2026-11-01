@@ -156,6 +156,8 @@ FORM_COPY = {
                 "H(s) sobre un grid logarítmico de frecuencias, contrastado punto a "
                 "punto con el motor de CA.", "Barrer"),
     "Calculate": ("Calcular", "Resuelve la ecuación con los datos que das.", "Calcular"),
+    "Buscar": ("Buscar en el esquema",
+               "Por referencia, tipo, red o valor: «4k7» encuentra 4700 Ω.", "Buscar"),
 }
 
 

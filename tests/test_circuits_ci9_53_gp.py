@@ -187,7 +187,8 @@ def test_balance_gp_completo_y_ngspice():
 # mismo que sin mutar. Otra mutación aparente, `-gp.vcb → gp.vcb` en
 # `formas`, es código muerto con RB y CJC (la continua es incógnita).
 _MUT = {
-    "sin TF·ic en la carga": ("                    q += gp.tf * ic_t[k]\n", "                    q += 0\n"),
+    "sin TF·ic en la carga": ("                    q += gp.tf * ic_t[k] * (_UNO + a1)\n",
+                              "                    q += 0\n"),
     "R(ic) en vez de R(ib)": ("            r_t = [self.r(i_) for i_ in ib_t]\n",
                               "            r_t = [self.r(i_) for i_ in ic_t]\n"),
     "exponente de la unión con el signo cambiado": ("        sarg = (-mj * arg.ln()).exp()\n",

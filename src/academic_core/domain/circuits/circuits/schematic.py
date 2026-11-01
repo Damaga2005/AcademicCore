@@ -31,6 +31,65 @@ SCHEMA = 1
 ANOTACION_KINDS = ("text", "arrow", "region", "probe", "note")
 
 
+def param_a_texto(v) -> str:
+    """Un parámetro de pieza a texto **exacto** (B.1: «valores en texto exacto»).
+
+    Una `Quantity` sale como «valor unidad» (`1E-14 A`, `25.85 mV`) si la
+    unidad se vuelve a leer igual; si no tiene símbolo legible (la `Kp` en
+    A/V², la `Lambda` en 1/V) sale en unidades base con su dimensión:
+    `0.0002 @-2,-4,6,3,0,0,0`. Antes se escribía el `repr` de Python
+    («Quantity(value=…)») y la pieza volvía sin poderse resolver.
+    """
+    from academic_core.domain.circuits.units import Quantity, parse_unit
+    if not isinstance(v, Quantity):
+        return str(v)
+    sym = v.unit.symbol
+    try:
+        u = parse_unit(sym)
+        legible = u.dimension == v.unit.dimension and u.factor == v.unit.factor
+    except Exception:  # noqa: BLE001 - símbolo no legible: forma con dimensión
+        legible = False
+    if legible:
+        return f"{v.value}" if sym == "1" else f"{v.value} {sym}"
+    return f"{v.to_base()} @{','.join(str(d) for d in v.unit.dimension)}"
+
+
+def param_de_texto(tipo: str, clave: str, v):
+    """Inversa de `param_a_texto` para los campos numéricos de cada tipo.
+
+    Solo se convierten las claves del registro cerrado de parámetros del
+    motor (`mna.analysis.PARAM_REGISTRY`) y `ac_mag`; el resto (p. ej.
+    `polarity`) se queda como texto. Un número sin unidad en un campo con
+    dimensión se lee en unidades base de esa dimensión (la `Kp` «0.0002» de
+    la biblioteca es 0,0002 A/V²).
+    """
+    import re
+    from decimal import Decimal, InvalidOperation
+
+    from academic_core.domain.circuits.mna.analysis import PARAM_REGISTRY, _unit1
+    from academic_core.domain.circuits.units import DIMENSIONLESS, Quantity, parse_quantity
+    if not isinstance(v, str):
+        return v
+    m = re.fullmatch(r"\s*(\S+) @(-?\d+(?:,-?\d+){6})\s*", v)
+    if m:
+        try:
+            dim = tuple(int(x) for x in m.group(2).split(","))
+            return Quantity(Decimal(m.group(1)), _unit1(dim))
+        except (InvalidOperation, ValueError):
+            return v
+    campos = dict(PARAM_REGISTRY.get(tipo.upper(), {}))
+    if clave not in campos and clave != "ac_mag":
+        return v
+    try:
+        q = parse_quantity(v)
+    except Exception:  # noqa: BLE001 - texto que no es magnitud: se respeta
+        return v
+    dim = campos.get(clave, (DIMENSIONLESS, None))[0]
+    if q.unit.dimension == DIMENSIONLESS and dim != DIMENSIONLESS:
+        return Quantity(q.value, _unit1(dim))
+    return q
+
+
 @dataclass
 class EsquemaEntry:
     """Un componente del esquema (el `pos` puede ser None: auto-coloca CI-4)."""
@@ -280,8 +339,11 @@ class SchematicDoc:
             comp = Component(e.id.upper(), t, valor, dict(zip(pines, e.nodos)),
                              {}, md)
             if e.modelo:
-                comp.parameters["spice_model_name"] = e.modelo
-            comp.parameters.update(e.params)
+                # en metadata: los motores exigen sus parámetros exactos y un
+                # nombre de modelo en `parameters` los hacía rechazar la pieza
+                comp.metadata["spice_model_name"] = e.modelo
+            comp.parameters.update(
+                {k: param_de_texto(t, k, v) for k, v in (e.params or {}).items()})
             c.add(comp)
         return c
 
@@ -328,8 +390,9 @@ class SchematicDoc:
             out.componentes.append(EsquemaEntry(
                 id=key, tipo=comp.type.upper(), nodos=nodos,
                 valor=valor, unidad=unidad, pos=pr, rot=rr, mirror=mr,
-                modelo=comp.parameters.get("spice_model_name", ""),
-                params={k: str(v) for k, v in comp.parameters.items()
+                modelo=(comp.parameters.get("spice_model_name", "")
+                        or (comp.metadata or {}).get("spice_model_name", "")),
+                params={k: param_a_texto(v) for k, v in comp.parameters.items()
                         if k != "spice_model_name"}))
         return out
 

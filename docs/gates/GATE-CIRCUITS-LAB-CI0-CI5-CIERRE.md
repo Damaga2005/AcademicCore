@@ -1,0 +1,370 @@
+# Gate: auditoría de cierre de CI-0 a CI-5
+
+Fecha: 2026-10-31 · Rama: `claude/cierre-ci0-ci5` (desde `main` en `51f8602`) ·
+Spec: `docs/labs/CIRCUITS_LAB.md` §21.2 (contenido de cada fase), §21.3
+(criterios de cierre), §7 (editor y SPICE), Anexo B.1 y B.6 · Reglas: `AGENTS.md`.
+
+Este gate **no certifica** el laboratorio. Audita cada fase de CI-0 a CI-5
+contra los seis criterios de cierre de §21.3, corrige los defectos encontrados
+por el camino y deja escrito qué sigue abierto y por qué.
+
+## 1. Veredicto por fase
+
+Criterios de §21.3: (a) pruebas unitarias y de propiedades pasan; (b) los
+ejercicios **reales** de la asignatura se reproducen; (c) el flujo se hace en
+la UI; (d) ninguna prueba F8 cambió; (e) documentación al día; (f) decisiones
+cerradas o con valor por defecto.
+
+| Fase | (a) | (b) | (c) | (d) | (e) | (f) | Estado tras esta auditoría |
+|---|---|---|---|---|---|---|---|
+| **CI-0** Cimientos | ✅ | n/a (sin asignatura propia) | n/a | ✅ | ✅ | ✅ | **Cerrada**, con un defecto corregido (§2.1) |
+| **CI-1** Solvers DC | ✅ | **✗ no verificado** | ✅ «Calcular…» | ✅ | ✅ | ✅ | **Cerrada salvo (b)** |
+| **CI-2** CCE y AC | ✅ | **✗ no verificado** (corrección §3) | ✅ | ✅ | ✅ | ✅ | **Cerrada salvo (b)**: el gate de cierre daba (b) por cumplido sin serlo |
+| **CI-3** Dibujo dinámico | ✅ | n/a (fase de dibujo) | ✅ | ✅ | ✅ | ✅ | **Cerrada** (sin cambios; reverificada) |
+| **CI-4** Editor y biblioteca | ✅ | n/a | ✅ | ✅ | ✅ | ⏸ | **No cerrada**: quedan huecos propios (§4.3) |
+| **CI-5** Netlist y SPICE | ✅ | ⏸ solo en la máquina del usuario | ✅ | ✅ | ✅ | ✅ | **Cerrada salvo `.param` reexportado** (§5.4): B.6 y §7.6.3 hechos; oráculo real de CCE pasado el 2026-10-31 (§5.3) |
+
+«n/a» se justifica en cada sección. ⏸ = pendiente y nombrado. Ninguna fila
+dice «certificada»: la suite pasa (§6) y CI de GitHub no se ha ejecutado.
+
+## 2. CI-0 — cimientos
+
+### 2.1 Defecto encontrado y corregido: `circuits/1` perdía los parámetros
+
+`SchematicDoc.from_circuit` escribía cada parámetro con `str(v)`; para una
+`Quantity` eso es su `repr` de Python (`"Quantity(value=Decimal('1E-14'), …)"`),
+y `to_circuit` lo devolvía como **texto**. Resultado: un diodo, BJT, MOSFET o
+JFET salía `INVALID` del motor tras la ida y vuelta por el formato del Anexo B.1
+(que pide «valores en texto exacto»). Además, el nombre del modelo entraba en
+`parameters`, que los motores exigen exactos.
+
+| Arreglo | Evidencia |
+|---|---|
+| `schematic.param_a_texto` / `param_de_texto`: «valor unidad» exacto (`1E-14 A`, `25.85 mV`) o base@dimensión para Kp y Lambda (`0.0005 @-2,-4,6,3,0,0,0`); solo se leen como magnitud las claves del registro de parámetros del motor | `tests/test_circuits_ci0_cierre.py` (9): ida y vuelta de un circuito con D, Q, M y J da **exactamente** las mismas tensiones que antes (oráculo: el punto de trabajo previo al formato). Las 9 fallan con el código anterior y pasan con el nuevo |
+| `spice_model_name` va a `metadata` en `schematic.to_circuit` y `editor.doc_componente_a` | misma prueba |
+
+### 2.2 Criterios
+
+(b) n/a: CI-0 entrega contrato, invariantes, banco canónico, ecuaciones y
+formato; no resuelve ejercicios de una asignatura. (c) n/a: el formato no tiene
+flujo propio en la UI (lo usan el editor y las salidas). Lo demás, en el gate
+original `GATE-CIRCUITS-LAB-CI0.md` y `-CI0-CI5.md`.
+
+## 3. CI-1 y CI-2 — el criterio (b) no está cumplido
+
+`circuits/examenes.py` se describe como «casos dorados de exámenes reales» y el
+gate `GATE-CIRCUITS-LAB-CI2-CIERRE.md` da (b) por cumplido con sus 22 casos.
+Leído caso por caso (23 en `CASOS`), **ninguno cita un examen**: las fuentes son
+ejemplos del propio spec (§9.8, §11.6, §11.13, §12), el catálogo de ecuaciones,
+el Anexo A/E y el banco canónico. Son casos de regresión útiles, no ejercicios
+reales de examen. Los exámenes de CCE y Análisis de Circuitos están en el
+OneDrive del usuario (spec §5), no en el repositorio; sin su enunciado y su
+solución oficial no hay oráculo para reproducirlos aquí.
+
+Por eso CI-1 y CI-2 quedan **cerradas salvo (b)**. Se añade una nota de
+corrección al gate de CI-2. Lo que haría falta: incorporar enunciados y
+soluciones oficiales (con permiso de uso) como casos con su procedencia.
+
+### 3.1 Material real aportado el 2026-10-31
+
+| Material | Qué cubre | Referencia | Prueba |
+|---|---|---|---|
+| CCE, práctica 1.2 (`Circuito 2.cir/.out`, PSpice) | DC lineal con fuentes dependientes `H` y `G`, Tellegen | **salida de PSpice** + tabla del informe del usuario | `test_circuits_spice.py` (§5.3) |
+| CCE, **Examen Final 12-01-2024** (PDF, SHA-256 `a625a5dc…25a3`, no está en el repo) | P1 amplificador con modelo `A·Vd` y AO ideal; P2 característica `Vs(Vg)` con zener en tres estados; P3 polarización por divisor, `x` del potenciómetro de emisor y margen dinámico | **sin solución oficial**: resolución a mano en fracciones (escrita en la prueba) contra MNA exacto, enumeración a tramos y las calculadoras de BJT | `test_circuits_examen_cce_20240112.py` (22) |
+| CCE, **Transistores_Resueltos.pdf** (35 p., `e0a3da6e…156c`) y **Transistor_MOS_Resuelto.pdf** (8 p., `1d2c7fa1…7b3a`), no están en el repo | problemas 4/5 de exámenes 02/03 P … 14-15 T: 9 de BJT (polarización, pequeña señal, R_i/R_o, márgenes dinámicos, rediseño, β máx.) y 5 de MOS (Q con R_S, diseño del divisor, g_m, ganancias) | **resolución manuscrita con puntuación por apartado** (de corrección; autoría no declarada) contra la red completa en MNA exacto (modelo `V_BE,on + β·I_B`, híbrido-π, gran señal con condensadores como pilas), `calc_bjt_polarizacion`, `calc_mos_q_rs`/`calc_mos_diseno` y un Newton de producción con el MOS de nivel 1 | `test_circuits_ejercicios_cce_resueltos.py` |
+| CCE, **Ejercicios_Transistor_BJT.pdf** (`ac769e33…de41`) | «Sol» impresas de los problemas 4 y 5 | mismas redes | ídem |
+| CCE, **Ejercicios_Diodes(_v2).pdf** (`230318f6…1548`, `5b1cbe00…4d07`) | problema 2 (zener con `R_s`, `R_z`) | resolución manuscrita contra `solve_piecewise` | ídem |
+| **Base común** y **Emisor común** (`e87113ac…58cb`, `3703ff47…5a14`) | deducciones simbólicas (G_v, r_in, r_out; I_BQ, V_CEQ, G_U, recta dinámica con R_e1) | las fórmulas evaluadas contra el MNA con valores arbitrarios | ídem |
+| CCE, **Condensadores_y_Bobinas.pdf** (32 p., `53cf75ca…defa`) y 9 resoluciones escaneadas de la colección (C i L P2/P3/P5/P7, D i C P1–P4, P4 de condensadores), con los enunciados `Ejercicios_Condensadores` y `Ejercicios_Diodes_y_Condensadores` | transitorios de 1.er orden RC y RL con conmutadores de 2 y 3 posiciones, fuentes por tramos, diodos y zéner que cambian de estado, y dos resoluciones simbólicas | `solve_transitorio` / `solve_con_diodos` (tres constantes con DC exacto y contraste interno con el transitorio numérico) | `test_circuits_ejercicios_cce_transitorios.py` (21) |
+
+El examen es el primer **enunciado de examen real** con procedencia en el
+repositorio. No cumple (b): sin solución oficial, la referencia es una
+resolución propia (independiente del motor, pero no del criterio de quien la
+hace: las convenciones de P1 y P3 están declaradas en la prueba), y cubre tres
+problemas de CCE, no todos los temas de CI-1/CI-2. Sigue haciendo falta la
+solución oficial de este examen y más exámenes (y los de Análisis de
+Circuitos).
+
+**Problemas resueltos de transistores y diodos (2026-10-31).** De las
+soluciones contrastadas, todas coinciden con el motor dentro del redondeo
+escrito salvo diez puntos que el test nombra uno a uno (`DISCREPANCIAS`):
+aproximaciones de la asignatura que la resolución no declara (`I_E ≈ I_C`,
+`V_CE,sat ≈ 0` en el margen de saturación, 3-4 % en 10/11 T), truncados
+(MOS P1) y tres errores de la resolución: 13/14 T suma `V_GS` en lugar de
+`R_S` en `V_DSQ` (6,77 V; son 7,24 V), 12/13 T eleva al cuadrado `V_GS` ya
+redondeada (`I_D` 12,25 mA; son 12,83 mA, y arrastra `V_DS`, `g_m` y las
+ganancias) y 11/12 P usa `g_m = 0,63 mA/V` cuando el enunciado manda suponer
+1 mA/V (−3,15 en vez de −5). La resolución manuscrita del problema 2 de diodos
+omite `R_s = 2 Ω` y `R_z = 5 Ω` del enunciado. Cinco mutaciones (g_m y diseño
+del MOS, `R_s` del diodo, `V_CE,sat` y β del oráculo) las detectan las pruebas.
+
+**Transitorios resueltos (2026-10-31).** 19 problemas. Coinciden con el motor
+salvo nueve puntos nombrados en el test: errores de la resolución (12/13 P
+escribe 1,2 kΩ·5 mA = 3 V y son 6 V; D+C P4 toma 0,5 kΩ ∥ 1 kΩ = 0,4 kΩ y es
+1/3 kΩ, con lo que v_C(∞) y τ salen 9,96 V y 0,4 ms en vez de 8,3 V y 0,333 ms;
+la clase de C i L P2 suma 0,6 + 3 = 3,7), datos distintos del enunciado
+(11/12 P: I_G = 4 mA en el enunciado, 5 mA en la resolución; D+C P2: diodo
+ideal en el enunciado, V_γ = 0,7 V en la resolución) y redondeos. Transcribirlos
+destapó **tres defectos del motor**, corregidos con regresión y mutación:
+
+- **CI-1, mallas:** si una cuerda unía los mismos dos nudos que una rama del
+  árbol (fuente con R en paralelo), la malla usaba la cuerda dos veces; el
+  sistema salía singular o daba V(x) = 4 V donde son 3 V. El segundo camino lo
+  rechazaba (no se mostraba nada erróneo), pero circuitos válidos quedaban sin
+  solución. `test_circuits_ci1_mallas_paralelo.py`.
+- **CI-2, contraste numérico:** el error era relativo punto a punto y, si x(t)
+  cruza por cero, rechazaba fórmulas buenas; ahora es relativo al pico del tramo.
+- **CI-2, diodos:** tras un cruce de umbral el estado se re-deducía con x(t*)
+  redondeado y el diodo no cambiaba (v_C seguía bajando con V_D > V_γ); al
+  arreglarlo apareció una partición espuria de 1e-55 s por el mismo redondeo.
+  `test_circuits_ci2_transitorio_regresiones.py`.
+
+**Exámenes resueltos de Teoria/Anàlisi de Circuits (2026-11-01).** 13 PDF
+(Finals 12-13 a 19-20, Reavaluacions 13 a 20 y la de Anàlisi de Circuits de
+5-7-2024), con unos 45 apartados contrastables, en
+`test_circuits_examenes_tc_resueltos.py` (49 pruebas). Cada problema va al
+motor que le toca:
+
+- `H(s)` con op-amp o fuentes dependientes: MNA simbólico, con igualdad exacta
+  en puntos racionales. Por encima de su tope de 8 incógnitas, `MnaS` en `s`
+  real a 50 cifras.
+- `V(s)` con condiciones iniciales y ecuaciones de estado: Laplace exacto, con
+  igualdad de razones normalizadas.
+- RPS y potencias: `solve_fasorial`.
+- Transitorios con diodo: `solve_con_diodos`.
+- Fourier: `calc_fourier_filtro`.
+
+Las resoluciones tienen **16 discrepancias** nombradas en el test. Errores:
+- R13 P2: escribe `i_L(0)·C` donde va `i_L(0)/C`.
+- F13-14 P3: falta `+V_A` en V_O.
+- R19 P7 y R20 P6: signos de la transformada y de B.
+- F16-17 P5: fase del 5.º armónico.
+- F17-18 P5: «K ≪ 1» cuando K = 1 + R4/R3 → 1.
+- R18 P3: armónicos corridos un índice.
+- R24 P1: t1 = t0 + 5,24 ms cuando es 26,94 ms.
+
+El resto son datos distintos del enunciado (F16-17: R = 10 Ω frente a 100 Ω),
+aproximaciones, truncamientos y formas generales sobredimensionadas. Lo
+cualitativo y lo que no tiene resolución queda en `FUERA` (8 entradas), con
+el motivo.
+
+Tres mutaciones de fórmulas oficiales se detectan.
+
+No apareció ningún defecto del motor. Sí una **trampa de convenio**: el
+parser SPICE guarda negada la ganancia de F/G (paso al convenio canónico, y
+lo avisa). Un símbolo puesto sobre esa F en `transferencia_mna` vale −β, y el
+segundo camino, coherente con el valor guardado, «coincide». No se ha
+cambiado; queda anotada como límite.
+
+**Parciales de Anàlisi de Circuits y Final 23-24 (2026-11-01).** 6 PDF más:
+los parciales 18-19, 20-21, 21-22, 22-23 y 23-24, y el Final 23-24. Están en
+`test_circuits_parciales_ac_resueltos.py` (23 pruebas). Las páginas 1–11 del
+Final 23-24 son el mismo examen que la Reavaluació 24, ya cubierta por
+`test_r24_*`. Las páginas 12–19 resuelven otra variante que no trae
+enunciado: se contrastan con los datos que da la propia resolución.
+
+Cada apartado va al motor que le toca:
+- Punto Q del MOS: `calc_mos_q_rs`.
+- Diseño del divisor: `calc_mos_diseno`.
+- Desacoplo en A o en B: `calc_efecto_desacoplo`.
+- Recta ac y margen dinámico: `calc_margen_dinamico_mos`.
+- Pequeña señal MOS/BJT (ganancias, `r_in`, `r_out`): MNA exacto de
+  `_cce_red`.
+- RC/RL con dos conmutaciones y diodos: `solve_transitorio` /
+  `solve_con_diodos`.
+- Seguidor RC, Sallen-Key y cascada de tres polos: MNA simbólico / `MnaS`.
+
+Hay **8 discrepancias** nombradas:
+- P23-24 P1 toma `v_C(t1) = 9 V` donde, por continuidad, es 8,4 V.
+- P21-22 P1 da `Δi_D` hasta tríodo 6,5 mA; el exacto es 6,61.
+- La variante del Final 23-24 trunca `v_C(∞)`: 5,8 en vez de 5,85. De ahí
+  sale `t1 − t0` = 5,4 ms (exacto 5,27) e `i_C(t1)` = 2,2 mA (exacto 2,45).
+- El resto son redondeos encadenados: V_G = 7 V, 9,85 mA, 13,88 V y 4,4 mA.
+
+Lo cualitativo queda en `FUERA` (6 entradas). Tres mutaciones de fórmulas
+oficiales se detectan. No apareció ningún defecto del motor.
+
+Esto acerca (b) para **BJT, MOS y diodos de CCE**, pero no lo cumple: la
+autoría de las resoluciones no consta (hay puntuaciones, que sugieren una
+corrección, pero no es una solución oficial firmada), faltan los temas de
+análisis de circuitos lineales (CI-1) y los exámenes de Análisis de Circuitos.
+Con los exámenes de TC/AC (2026-11-01) hay ya material de AC con resolución,
+pero tampoco consta como solución oficial firmada y solo uno es de Anàlisi de
+Circuits: (b) sigue **sin cumplir**.
+
+CI-1 (a): `tests/test_circuits_ci1.py` y las de auditoría pasan (§6). Cambio
+en esta rama: `resolver_dc`, ante una matriz singular o incompatible, añade al
+error la causa en lenguaje de circuito que da el DRC (§4.2), sin cambiar la
+clase de la excepción (prueba en `test_circuits_ci4_drc_electrico.py`).
+
+## 4. CI-4 — editor y biblioteca (§7)
+
+### 4.1 Hallazgo de la auditoría
+
+`GATE-CIRCUITS-LAB-CI4-13.md` dice «no queda ningún punto declarado del editor
+por cerrar». Es cierto de los límites **que se habían declarado**, pero el
+inventario contra §7 completo encuentra huecos que nunca se declararon (§4.3).
+
+### 4.2 Hecho en esta rama
+
+| Ítem de §7 | Implementación | Pruebas | Evidencia independiente |
+|---|---|---|---|
+| §7.8 DRC: flotante, corte de corriente, lazo de fuentes y bobinas, dos salidas, op-amp sin realimentación, valores imposibles, modelo incompleto, AC sin análisis | `circuits/drc_electrico.py`, llamado desde `editor.drc` (y del DRC en vivo de la UI) | `test_circuits_ci4_drc_electrico.py` (22) | **contraste diferencial con el MNA exacto** en 600 circuitos sembrados de R, C, L, V, I: error estructural del DRC **si y solo si** el MNA no resuelve (C como 0 A, L como 0 V); 7 mutaciones, todas detectadas (una sobrevivió y motivó una prueba nueva) |
+| §7.8 «traducir LinAlgError a lenguaje de circuito» | `resolver_dc` añade la causa del DRC al error | idem | — |
+| §7.11 / §17.6 teclado: `F` refleja, `V` valores, flechas mueven (un paso de deshacer), `Intro` edita, `Ctrl+0/+/-`, `/` paleta, `Ctrl+F` buscar, `F5` calcular | `ui/schematic.py`, `ui/circuits.py` | `test_circuits_ci4_cierre_ui.py` | UI con `pytest-qt` sin pantalla, no con una persona |
+| §7.2 «Ayudas»: paleta de órdenes con autocompletado, búsqueda por referencia/tipo/red/**magnitud**, árbol de la jerarquía | `circuits/editor_ayudas.py`; árbol en «Salidas…» | idem | la búsqueda compara la magnitud exacta (`4k7` = 4700 Ω) |
+| §7.2 «Salida»: LaTeX `circuitikz`, esquema a SVG/PNG | `application/circuitikz.py`; `SchematicView.exporta_imagen` | idem | el LaTeX **compila con `pdflatex`** (TeX Live 2023, circuitikz) en IEC y ANSI; el SVG es XML válido; el PNG tiene cabecera PNG |
+
+### 4.3 Lo que queda de §7 (por eso CI-4 no se cierra)
+
+| Ítem | Estado | Motivo / qué haría falta |
+|---|---|---|
+| §7.3 biblioteca de componentes (`circuit-library/1`, piezas con nombre: 2N3904, 741, …, con procedencia) | **no hecho** | la regla de §7.3 prohíbe inventar parámetros de hoja de datos; no hay hojas verificadas en el repositorio |
+| §7.2 «Parámetros»: `.param` globales y por instancia en el editor, expresiones `{Rf/Ri}` | **no hecho** | el evaluador seguro ya existe (`spice_expr`, CI-5); falta guardarlos en el circuito y en `circuits/1` |
+| §7.2 «Jerarquía»: biblioteca de bloques **de serie** (etapa EC, par diferencial, espejo, Sallen-Key) | **no hecho** | la biblioteca de bloques del proyecto existe; faltan los bloques de serie |
+| §7.2 deshacer/rehacer | `LIMITE_HISTORIAL = 200` (decisión del usuario 2026-10-31; §7.2 corregido) | `test_circuits_ci4_historial.py` (9: tope 200, rehacer vuelve exacto tras 1/2/37/200 pasos, deshacer otra vez tras rehacer, rama descartada, Ctrl+Z/Ctrl+Y/Ctrl+Mayús+Z en el panel); 4 mutaciones detectadas |
+| §7.9 informe en PDF/DOCX | parcial: Markdown, HTML y LaTeX sí | reutilizar `documents/` |
+| §7.12 rendimiento: 2 000 elementos a 60 fps, 5 000 a ≥ 30 fps | **no cumplido en la medida hecha** (§4.4) | — |
+| §7.8 «dispositivo fuera de límites tras el OP» | no hecho | necesita los límites (Vmax, Imax, Pmax) de §7.3 |
+| §7.8 «τ ≪ paso» | de CI-6 | necesita el paso del transitorio |
+| §7.2 «Elementos»: potenciómetro, NTC/PTC, LDR, fusible, cristal, S/W, B, IGBT, tiristor, UJT, línea, sondas, puertos | de otras fases | el editor no coloca lo que ningún motor resuelve (CI-6, CI-9, CI-11) |
+| §7.2 «Ejemplos» (galería) | de CI-13 | §15 |
+| §7.10 importar desde imagen | excluido | D14: posterior a CI-0..CI-16 |
+| §7.12 autoguardado | de CI-15 | §18 |
+
+### 4.4 Medida de rendimiento (§7.12)
+
+`SchematicView.grab()` sin pantalla, 1400×900, rejilla de resistencias,
+mediana de 5 repeticiones, **con la máquina cargada** (la suite completa
+corría a la vez con 8 procesos en 4 núcleos):
+
+| Piezas | Todo a la vista | Con zoom (recorte activo) |
+|---|---|---|
+| 2 000 | ~194 ms (≈ 5 fps) | ~38 ms (≈ 26 fps) |
+| 5 000 | ~416 ms | ~73 ms |
+
+Es una medida en estas condiciones, no un perfil: el pintado sin pantalla no es
+el de una tarjeta gráfica y la carga lo infla. Aun así, el pintado de todo el
+circuito queda lejos de 60 fps.
+
+Repetida con la máquina casi libre (carga media ≈ 1 de 4 núcleos: una sola
+prueba corría a la vez), mismo guion, mediana de 5:
+
+| Piezas | Todo a la vista | Con zoom ×8 (recorte activo) |
+|---|---|---|
+| 2 000 | 221 ms (≈ 4,5 fps) | 21 ms (≈ 48 fps) |
+| 5 000 | 371 ms | 53 ms |
+
+Conclusión acotada: con zoom el recorte funciona y el coste baja un orden de
+magnitud, pero **ni con zoom se llega a 60 fps a 2 000 piezas** en esta
+máquina sin pantalla; el objetivo de §7.12 no está cumplido.
+
+## 5. CI-5 — netlist y SPICE
+
+### 5.1 Defectos encontrados contra B.6 y corregidos
+
+| # | Defecto (antes) | Arreglo | Pruebas |
+|---|---|---|---|
+| S1 | `.param` y `{expr}` no se sustituían: la pieza quedaba fuera («valor malo») | `circuits/spice_expr.py`: analizador propio sin `eval`, lista blanca (`sqrt abs exp ln log log10 min max pow pwr`, `pi`), resolución en cualquier orden, ciclos detectados | `test_circuits_ci5_cierre.py` |
+| S2 | `TC=` / `IC=` se perdían **sin aviso** | se guardan, se avisan («no simulado») y se reexportan | idem |
+| S3 | `X` dentro de un `.subckt` y `.subckt` declarado tras usarse fallaban | dos pasadas; expansión recursiva con nudos `X1_X2_n`, ciclos y tope de 16 niveles (§7.14) | idem |
+| S4 | las líneas de un bloque `.control` se leían como elementos | el bloque se descarta entero, con motivo | idem |
+| S5 | `GND` pasaba sin aviso y se exportaba tal cual | `GND` → `0` con aviso (ngspice 42 trata `gnd` como tierra: comprobado); la tierra se exporta siempre como `0` | idem |
+| S6 | `M` (mili) sin aviso (§7.5, §7.6.4); sin tope de tamaño | aviso donde es sospechosa; tope de 20 MB (§19.2) | idem |
+| S7 | `K` se rechazaba (B.6 lo incluye) | equivalente exacto: fuga `(1−k²)L1`, magnetizante `k²L1` y `T` ideal con `n = √(L2/L1)/k`; se reexporta como `L1`, `L2`, `K` | igualdad con las dos ecuaciones de las bobinas acopladas resueltas a mano (4 valores de k, incluido negativo y 1) |
+| S8 | `AC mag fase` se guardaba como `"1 0"`, formato que el motor de pequeña señal no lee | claves `ac_mag` y `ac_phase` | idem |
+| S9 | un `D`/`Q`/`M`/`J` importado con `.MODEL` salía `INVALID` (parámetros SPICE mezclados) o sin parámetros (`VT` nunca está en un `.MODEL` real) | `circuits/spice_modelos.py`: valores por defecto de ngspice, `Vt = kT/q` a 27 °C, `AREA`, `Kp = KP·W/L`, `Idss = BETA·VTO²`, parásitas `RS/RB/RC/RE/RD` como R en serie que no se duplican al exportar; avisos de lo que cambia el DC y no se modela; rechazo con motivo de lo que el motor no admite (MOS de vaciamiento, `LEVEL≠1`, KP derivado de U0·Cox) | `test_circuits_ci5_cierre.py`, `_ngspice.py` |
+| S10 | la UI de importar solo enseñaba recuentos («N líneas ignoradas»), no el porqué que pide B.6 | `InformeSpice.detalle()` en el aviso; el netlist exportado lleva `* AVISO:` de lo que no reproduce (op-amp ideal, `T` suelto) | `test_circuits_spice_ui.py` (2 nuevas) |
+| S11 | trampas de §7.6.4 sin decir | avisos de `.tran` sin `TMAX`, `UIC`, puntos por década/octava; `.ic`/`.nodeset` explicados | `test_circuits_ci5_cierre.py` |
+
+`test_circuits_spice.py::test_k_sin_soporte_con_motivo` fijaba la limitación
+antigua de `K`; pasa a `test_k_se_trae_como_equivalente_con_motivo`. No es una
+prueba F8.
+
+### 5.2 Contraste con ngspice real (`external`)
+
+`tests/test_circuits_ci5_cierre_ngspice.py` (14), ngspice 42 de Debian: ngspice
+lee el netlist **original** con su propio analizador y el laboratorio lo importa
+y lo resuelve con sus motores.
+
+* `.param` + subcircuitos anidados + `gnd`: tensiones DC a < 1e-9 V.
+* `K` en AC (k = 0,9; 0,3; −0,6): fasores a 1e-9 relativo.
+* Lo exportado por el laboratorio, simulado por ngspice, da lo mismo que el
+  original (DC y AC con `K`).
+* Siete `.MODEL` (diodo con RS y AREA, diodo por defecto, BJT EC con RB/RE/RC,
+  PNP, NMOS con W/L, PMOS con efecto cuerpo, JFET N): con las tolerancias de
+  serie de ngspice (RELTOL = 1e-3) el BJT difería hasta 4·10⁻⁴ V; con
+  `reltol=1e-9 vntol=1e-12 abstol=1e-18` todo queda por debajo de 10⁻⁶ V y la
+  prueba exige 10⁻⁵ V. Cinco mutaciones del mapeo (TNOM, W/L, BETA·VTO, RS/AREA,
+  IS·AREA): todas detectadas.
+
+Siete mutaciones del analizador (n·k, fuga, GND, `.param`, nudos de hijos,
+ciclos, fase AC): todas detectadas.
+
+### 5.3 Lo que queda de CI-5
+
+| Ítem | Estado |
+|---|---|
+| Oráculo real `CCE\PSPICE\Circuito 2.cir/.out` | **hecho (2026-10-31)**: el usuario aportó los ficheros; están en `tests/fixtures/cce_pspice/` con procedencia y SHA-256. La prueba lee los valores esperados de la `.out` de PSpice Lite (8 nudos a < 1e-7 V; corrientes de V1, VHELP, G1, H1 y tensión de H1 a media unidad de la última cifra impresa), contrasta la tabla de Tellegen del informe del usuario (`PSPICE.pdf` p. 1, 12 elementos: V, I y P absorbida; ΣP = 0) y ngspice da lo mismo que PSpice (< 1e-7 V, `external`). Tres mutaciones del netlist (ganancia de H1, sentido del control de G1, sentido de I1) detectadas. Es **un** circuito real de CCE: no cumple por sí solo el criterio (b) de CI-1/CI-2 |
+| §7.6.3 variantes `ltspice`/`pspice` con tabla de traducción y `.subckt` | **hecho** (§5.4); contrastado solo con ngspice en modo compatible, **no** con LTspice ni PSpice |
+| §7.6.3 `.param` en la exportación | **no hecho**: la importación evalúa las expresiones y el modelo canónico guarda números; el netlist exportado es el mismo circuito pero sin la expresión. Guardarla exige ampliar B.1 |
+| §7.6.2 fuera de B.6: `.func`, `B`, `S`/`W`, `T`/`O` (líneas), `PARAMS:` de subcircuito, `.lib`/`.include` del proyecto | fuera del subconjunto declarado (B.6); se rechazan con motivo |
+| Touchstone (B.7) | de CI-15/CI-10 (§21.2) |
+
+### 5.4 §7.6.3 exportación (añadido el 2026-10-31, tras la auditoría)
+
+* `spice.VARIANTES = ("ngspice", "ltspice", "pspice")` y `spice.TRADUCCION`
+  (tabla de traducción: tema, ngspice, LTspice, PSpice, qué hace el
+  exportador). Solo recoge lo que el exportador emite. Reglas: W/L del
+  MOSFET explícitos fuera de ngspice; LAMBDA/GAMMA nulos omitidos fuera de
+  ngspice; avisos de `.MODEL` importados y extras de R/C/L copiados tal cual;
+  aviso de nudo con una conexión (PSpice) y de nudo sin camino DC (las tres).
+  Las variantes llevan en la cabecera que no están contrastadas.
+* `genera_spice_jerarquico(circuito, biblioteca, variante)`: los bloques del
+  editor salen como `.subckt` (antes se aplanaban), con los pines en el orden
+  de la interfaz, la tierra global y los `.MODEL` generados con el nombre de
+  la hoja (`M_ETAPA_D1`). «Salidas…» y la exportación lo usan.
+* UI: «Exportar…» de la pestaña SPICE pregunta el simulador de destino.
+* Pruebas: `test_circuits_ci5_variantes.py` (55: reglas, ida y vuelta de
+  cada variante con 5 dispositivos importados y dibujados, jerarquía de dos
+  niveles, UI) y `test_circuits_ci5_variantes_ngspice.py` (24, `external`:
+  cada variante en ngspice con `ngbehavior=lt`/`ps` frente al original y
+  frente al motor; jerarquía en las tres). Mutaciones: 7 (W/L, nulos, aviso
+  PSpice, signo VTO del JFET, LAMBDA no nula, orden de pines del `.subckt`,
+  prefijo de modelo): todas detectadas.
+* **Límite**: la regla de W/L no la distingue el oráculo (ngspice usa 100 µm
+  en todos sus modos); la detecta solo la prueba de texto. Que LTspice y
+  PSpice reales acepten estos netlists **no está probado**.
+
+## 6. Comprobaciones ejecutadas
+
+Local, Linux, Python 3.13.18, `requirements-lock.txt` + `requirements-dev.txt`
++ `pytest-xdist`, ngspice 42 (Debian), TeX Live 2023 con circuitikz. **No es CI.**
+
+| Comando | Resultado |
+|---|---|
+| Línea base en `main` limpio con `-n 8` (xdist) | **no terminó**: dos veces se quedó parada hacia el 95 % (los trabajadores desaparecen sin error ni OOM; causa no encontrada). No hay línea base completa de `main`. |
+| Esta rama: `QT_QPA_PLATFORM=offscreen python -m pytest -m "not external" -q -p no:cacheprovider -o addopts="" -rfE <trozo>` en 4 trozos por fichero, sin xdist | 15 716 pasan, 35 omitidas, 1 xfail, **3 fallan**: (1) `test_ux_dialogs::test_every_form_the_app_opens_has_copy` — el formulario «Buscar» nuevo no tenía texto en `FORM_COPY`: **arreglado**; (2) `test_circuit_outputs_ui::test_el_dialogo_muestra_las_salidas` — esperaba 4 salidas y ahora hay 6 (árbol, circuitikz): **prueba actualizada**; las dos pasan después (`14 passed`). (3) `test_circuits_ci9_53_gp::test_mutaciones_gp_las_ve_ngspice[sin TF·ic en la carga]` — **falla igual en `main` limpio** (51f8602): la línea mutada cambió con XTF y la mutación ya no la encuentra. Es de CI-9, fuera del alcance de este gate; no se toca. |
+| Tras los arreglos: la suite completa no se volvió a pasar | solo los dos ficheros afectados y las pruebas nuevas (abajo) |
+| `python -m pytest -m external tests/test_circuits_ci5_cierre_ngspice.py` | 14 pasan |
+| pruebas nuevas: `test_circuits_ci0_cierre.py` (9), `_ci4_drc_electrico.py` (22), `_ci4_cierre_ui.py` (23), `_ci5_cierre.py` (62), `_ci5_cierre_ngspice.py` (14), 2 nuevas en `_spice_ui.py` | 130 + 2 |
+| `python tests/circuits_matriz_logica.py --write` y `test_circuits_matriz_trazable.py` | matriz regenerada (indicio de oráculo por nombre: 78 → 80); 10 pasan |
+| `git diff main -- tests/test_f8*` | vacío: ninguna prueba F8 cambió |
+
+## 7. Decisiones que quedan para el usuario
+
+1. ~~Deshacer ilimitado~~ — **decidido** (2026-10-31): 200 pasos con rehacer; §7.2 corregido.
+2. **Exámenes reales** para (b) de CI-1, CI-2 (y CI-9): traer enunciados y
+   soluciones oficiales al repositorio, o aceptar el cierre sin (b).
+3. **Biblioteca de piezas con nombre** (§7.3): de qué hojas de datos salen los
+   parámetros (regla de procedencia).
+
+## 8. Lo que este gate no prueba
+
+- CI de GitHub (Windows incluido): no ejecutado.
+- La UI se ha probado sin pantalla; nadie la ha usado.
+- El contraste con ngspice cubre los netlists nombrados, no todo SPICE.
+- El contraste diferencial del DRC cubre R, C, L, V, I; las reglas de fuentes
+  dependientes, transformador, op-amp y bloques solo tienen casos con nombre.
+- El dibujo `circuitikz` compila, pero su trazado no se ha revisado más allá
+  de una figura (cables ortogonales directos, ver el módulo).

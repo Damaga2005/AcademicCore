@@ -432,12 +432,19 @@ class PlotWidget(QWidget):
 
     # -- exportacion ---------------------------------------------------------
     def a_csv(self) -> str:
-        """Los datos en CSV (§17.5 ✓): la exportacion sin perdidas ✓."""
-        lineas = ["x,curva,y"]
+        """Los datos en CSV (§17.5 ✓): la exportacion sin perdidas ✓.
+
+        Con el modulo `csv` (comillas cuando hacen falta): antes una curva con
+        una coma en el nombre («V(out), medida») partia la fila en cuatro."""
+        import csv
+        import io
+        salida = io.StringIO()
+        escritor = csv.writer(salida, lineterminator="\n")
+        escritor.writerow(("x", "curva", "y"))
         for curva in self.curvas:
             for px, py in curva.puntos:
-                lineas.append(f"{px},{curva.nombre},{py}")
-        return "\n".join(lineas)
+                escritor.writerow((str(px), curva.nombre, str(py)))
+        return salida.getvalue().rstrip("\n")
 
     def a_png(self) -> bytes:
         """La imagen en PNG (§17.5 ✓)."""
