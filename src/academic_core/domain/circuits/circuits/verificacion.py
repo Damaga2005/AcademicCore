@@ -32,10 +32,31 @@ from academic_core.domain.circuits.circuits.pasos import Sello, Traza
 TOL = Fraction(1, 10 ** 9)
 
 
+#: suelo absoluto, relativo a la mayor magnitud de su clase (tensiones o
+#: corrientes) en el circuito: un cero exacto que el MNA presenta en Decimal
+#: de 28 cifras sale como ±1e-28·escala y no debe tumbar la solución. Muy por
+#: debajo de TOL: una diferencia real (≥ 1e-15·escala) sigue rechazándose.
+TOL_ABS = Fraction(1, 10 ** 20)
+
+
 def _rel(a: Fraction, b: Fraction) -> Fraction:
     if a == b == 0:
         return Fraction(0)
     return abs(a - b) / max(abs(a), abs(b))
+
+
+def _escala(*dicts) -> Fraction:
+    return max((abs(Fraction(v)) for d in dicts for v in d.values()
+                if v is not None), default=Fraction(0))
+
+
+def _difiere(a, b, escala: Fraction) -> bool:
+    if b is None:
+        return True
+    a, b = Fraction(a), Fraction(b)
+    if abs(a - b) <= TOL_ABS * escala:
+        return False
+    return _rel(a, b) > TOL
 
 
 def _segundo_camino(circuito: Circuit, perfil, metodo: str,
@@ -229,13 +250,15 @@ def verifica(circuito: Circuit, perfil, sol: SolucionDC, metodo: str,
              traza: Traza) -> Sello:
     nombre_2, sol_2 = _segundo_camino(circuito, perfil, metodo, traza)
     fallos = []
+    esc_v = _escala(sol.tensiones, sol_2.tensiones)
+    esc_i = _escala(sol.corrientes, sol_2.corrientes)
     for k, v in sol.tensiones.items():
         v2 = sol_2.tensiones.get(k)
-        if v2 is None or _rel(v, v2) > TOL:
+        if _difiere(v, v2, esc_v):
             fallos.append(f"V({k}): {v} frente a {v2} ({nombre_2})")
     for k, v in sol.corrientes.items():
         v2 = sol_2.corrientes.get(k)
-        if v2 is None or _rel(v, v2) > TOL:
+        if _difiere(v, v2, esc_i):
             fallos.append(f"I({k}): {v} frente a {v2} ({nombre_2})")
     inf = _invariantes(circuito, sol, perfil.ref)
     rotas = [v.linea() for v in inf.veredictos

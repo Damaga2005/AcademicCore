@@ -232,6 +232,20 @@ def _rth_vista(circuito: Circuit, ref: str, redes: list, traza: Traza
     return res._r_th_exact
 
 
+def _mismo_almacen_previo(estado, ref: str, tipo, redes, valor) -> None:
+    """El permanente previo se mide en los nudos del almacenador: si en el circuito
+    previo está en otros nudos (o es otro), se mediría en otro sitio y la
+    continuidad sería falsa sin aviso. Falla cerrado (como entre tramos)."""
+    if estado.kind != "permanente" or estado.circuito_previo is None:
+        return
+    tipo_p, redes_p, valor_p = _redes_elemento(estado.circuito_previo, ref)
+    if tipo_p != tipo or valor_p != valor or redes_p != redes:
+        raise EntradaInvalida(
+            f"el circuito previo tiene {ref} en {redes_p} y el tramo 0 en {redes}: "
+            f"la continuidad exige el mismo almacenador en los mismos nudos "
+            f"(lo que cambia es la red)")
+
+
 def solve_transitorio(tramos: list[Tramo], ref: str,
                       estado: EstadoInicial, traza: Traza | None = None
                       ) -> SolucionTransitorio:
@@ -247,6 +261,7 @@ def solve_transitorio(tramos: list[Tramo], ref: str,
                 f"hueco o solape entre tramos en t = {tramos[i].t_ini}")
     traza = Traza() if traza is None else traza
     tipo, redes, valor = _redes_elemento(tramos[0].circuito, ref)
+    _mismo_almacen_previo(estado, ref, tipo, redes, valor)
     unidad = "V" if tipo == "C" else "A"
     resueltos: list[TramoResuelto] = []
     x0: Decimal | None = None
@@ -495,6 +510,7 @@ def solve_con_diodos(tramos: list[Tramo], ref: str,
             raise EntradaInvalida(
                 f"hueco o solape entre tramos en t = {tramos[i].t_ini}")
     tipo, redes, valor = _redes_elemento(tramos[0].circuito, ref)
+    _mismo_almacen_previo(estado, ref, tipo, redes, valor)
     unidad = "V" if tipo == "C" else "A"
     for tramo in tramos:
         _solo_uno(tramo.circuito, ref)

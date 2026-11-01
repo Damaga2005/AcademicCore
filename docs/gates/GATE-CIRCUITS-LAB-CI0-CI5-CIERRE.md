@@ -18,8 +18,8 @@ cerradas o con valor por defecto.
 | Fase | (a) | (b) | (c) | (d) | (e) | (f) | Estado tras esta auditoría |
 |---|---|---|---|---|---|---|---|
 | **CI-0** Cimientos | ✅ | n/a (sin asignatura propia) | n/a | ✅ | ✅ | ✅ | **Cerrada**, con un defecto corregido (§2.1) |
-| **CI-1** Solvers DC | ✅ | **✗ no verificado** | ✅ «Calcular…» | ✅ | ✅ | ✅ | **Cerrada salvo (b)** |
-| **CI-2** CCE y AC | ✅ | **✗ no verificado** (corrección §3) | ✅ | ✅ | ✅ | ✅ | **Cerrada salvo (b)**: el gate de cierre daba (b) por cumplido sin serlo |
+| **CI-1** Solvers DC | ✅ | ✅ (§3.2: 119 problemas resueltos de continua; fuente aceptada por el usuario el 2026-11-01) | ✅ «Calcular…» | ✅ | ✅ | ✅ | **Cerrada** (b dentro del alcance de §3.2) |
+| **CI-2** CCE y AC | ✅ | ✅ dentro del alcance de §3.2 (222 de los 239 problemas de alterna de Mujal-Marín con prueba; 17 fuera, nombrados; del cap. 15 solo lo que no depende de tablas del REBT) | ✅ | ✅ | ✅ | ✅ | **Cerrada** (b dentro del alcance de §3.2; CI de GitHub no ejecutado) |
 | **CI-3** Dibujo dinámico | ✅ | n/a (fase de dibujo) | ✅ | ✅ | ✅ | ✅ | **Cerrada** (sin cambios; reverificada) |
 | **CI-4** Editor y biblioteca | ✅ | n/a | ✅ | ✅ | ✅ | ⏸ | **No cerrada**: quedan huecos propios (§4.3) |
 | **CI-5** Netlist y SPICE | ✅ | ⏸ solo en la máquina del usuario | ✅ | ✅ | ✅ | ✅ | **Cerrada salvo `.param` reexportado** (§5.4): B.6 y §7.6.3 hechos; oráculo real de CCE pasado el 2026-10-31 (§5.3) |
@@ -50,7 +50,11 @@ formato; no resuelve ejercicios de una asignatura. (c) n/a: el formato no tiene
 flujo propio en la UI (lo usan el editor y las salidas). Lo demás, en el gate
 original `GATE-CIRCUITS-LAB-CI0.md` y `-CI0-CI5.md`.
 
-## 3. CI-1 y CI-2 — el criterio (b) no está cumplido
+## 3. CI-1 y CI-2 — el criterio (b)
+
+> Estado al 2026-11-01: (b) **se cumple dentro del alcance de §3.2**
+> (Mujal-Marín). El texto que sigue a esta nota es el hallazgo original de
+> la auditoría y se conserva como historia.
 
 `circuits/examenes.py` se describe como «casos dorados de exámenes reales» y el
 gate `GATE-CIRCUITS-LAB-CI2-CIERRE.md` da (b) por cumplido con sus 22 casos.
@@ -191,6 +195,130 @@ análisis de circuitos lineales (CI-1) y los exámenes de Análisis de Circuitos
 Con los exámenes de TC/AC (2026-11-01) hay ya material de AC con resolución,
 pero tampoco consta como solución oficial firmada y solo uno es de Anàlisi de
 Circuits: (b) sigue **sin cumplir**.
+
+### 3.2 Problemas resueltos de la UPC en abierto (2026-11-01)
+
+El usuario pidió buscar más material en Internet. Los exámenes con solución de
+UPCommons y Aprèn piden usuario UPC (HTTP 401 en las cuatro descargas
+probadas). En abierto se encontraron tres obras de profesores de la UPC, y el
+usuario las **aceptó como prueba** para (b):
+
+| obra | SHA-256 (16 primeras) | qué se hizo |
+|---|---|---|
+| Mujal y Marín, *Teoría de circuitos. Problemas* (UPC, 2016), 359 problemas | `3bf82bb9cc823467` | cap. 1–6 (continua, 120 problemas): `tests/test_circuits_mujal_marin_cc.py` |
+| Altet, *Exercicis d'anàlisi de circuits* (ETSETB, 2011) | `94d5bfadb439abc8` | **fuera**: el PDF solo trae enunciados; las soluciones están en cuatro RAR de 10–15 MB que aquí no se pueden abrir. URL y pasos: `docs/labs/CIRCUITS_FUENTES_PENDIENTES_Y_LIMITES.md` §1.1 |
+| Boix y Rull, *Circuits elèctrics* (ETSEIB) | `488322d2f71e8904` | **no incorporado** (texto de teoría con ejemplos). URL y pasos: `docs/labs/CIRCUITS_FUENTES_PENDIENTES_Y_LIMITES.md` §1.2 |
+
+Mujal-Marín, cap. 1–6. De los 120 problemas, 119 se comprueban. El 2.8 queda
+fuera: su solución impresa (R_eq = 4 Ω) no responde a lo pedido (V₀). Las
+figuras se transcriben a mano a 130–300 ppp, y las 13 lecturas dudosas están en
+`LECTURAS`. En una de ellas (1.13) se eligió la lectura del cruce que
+reproduce el libro, y se dice. Cada problema:
+
+- se resuelve con `resolver_dc` en automático y forzando cada método que acepta
+  el circuito, y todos dan las mismas tensiones; con dependientes solo aplica
+  MNA;
+- cumple Tellegen (Σ P = 0);
+- se compara con el valor impreso, redondeado a sus cifras; si el libro da un
+  entero, se exige igualdad exacta;
+- en Thévenin/Norton, vacío y corto por separado (In·Rth = Vth), y el circuito
+  completo con la carga frente a Vth·Rc/(Rth + Rc);
+- y duplicar algún valor (R, V o I) hace fallar alguna comprobación.
+
+13 discrepancias del libro, con el valor exacto:
+
+- P = 141 W donde los generadores entregan 201 W (4.3);
+- I₀ = −4 A, incompatible con I₁ = 0,5 A por la 1.ª ley (5.13);
+- V_x = −1,85 V donde la figura da 26 V (5.11);
+- I₂ e I₃ intercambiadas (5.15);
+- la fórmula del 2.4, que no es adimensional;
+- el resto son truncados y signos.
+
+**Defecto del motor hallado y corregido.** Forzando `SUPERPOSICION` en 4.5 y
+4.14, una corriente exactamente nula salía −2·10⁻²⁸ (suma de aportes en
+Decimal). El segundo camino (NODAL, exacto: 0) la rechazaba porque su error
+*relativo* frente a cero es enorme: `InvarianteRota` sobre una solución
+correcta. `verificacion.verifica` añade ahora un suelo absoluto de
+10⁻²⁰ × la mayor magnitud de su clase (tensiones o corrientes). Hay regresión,
+y una prueba de que una diferencia real (10⁻¹⁵ frente a 0, o relativa
+> 10⁻⁹) se sigue rechazando.
+
+**Mujal-Marín, cap. 7–15 (alterna; 239 problemas, el 12.15 impreso como «2.15»)** en
+`tests/test_circuits_mujal_marin_ca.py`; el recuento lo fija `test_inventario_ca`:
+
+| clase | problemas |
+|---|---|
+| con el motor: `solve_fasorial`, `analyze_ac_thevenin`, `solve_transitorio` (el cap. 15, con `solve_fasorial` sobre la red resistiva equivalente de la línea) | 192 |
+| aritmética de señales o fasores sin circuito (no ejercita el motor), u oráculo propio (MNA complejo mínimo del test) para acoplos múltiples | 30 |
+| fuera: datos ausentes, lectura dudosa o enunciado incoherente (9.5, 11.10, 12.23, 14.27, 15.4), o fuera del alcance del motor (12 transitorios con fuente sinusoidal u orden > 1) | 17 |
+| pendientes | 0 |
+
+Cómo se prueban los bloques añadidos en esta tanda:
+
+- **13.28–13.51** (problemas inversos de lecturas de aparatos): hacia delante.
+  Con las incógnitas de la solución se monta el circuito y el motor debe dar
+  las lecturas del enunciado y las pedidas, con tolerancia relativa porque la
+  solución viene redondeada a 3–4 cifras.
+- **14.10–14.33** (trifásica, Aron, desequilibrada): con el motor; el 14.27
+  queda fuera (tensión incoherente con la de línea).
+- **Cap. 15** (distribución): la línea se modela como red resistiva
+  (R = longitud, o longitud/sección) con fuentes de corriente iguales a las
+  cargas. El motor da así los momentos eléctricos (caída en cada nudo) y, en
+  los anillos, el reparto I_X/I_Y por Kirchhoff, no por la fórmula de momentos
+  del libro. Se comprueban también, con aritmética, I de servicio,
+  I_cc = S_cc/(√3·U), S_cc = I_cc·√t/k e I_arranque = 1,15·I. Supuestos:
+  γ_Cu = 56 y γ_Al = 35 (los del enunciado); k = 94 (Al-XLPE), 115 (Cu-PVC) y
+  143 (Cu-XLPE/EPR); serie normalizada IEC 60228. **No se prueba** nada que
+  dependa de tablas ITC-BT-06/07/19 o de catálogo: factores f_t, intensidades
+  admisibles, sección térmica y adoptada, tubos, calibres e I magnética de
+  interruptores y poder de corte (`TABLAS_ITC`, un registro por problema).
+  El 15.4 queda fuera: el enunciado dice cobre y la solución adopta aluminio,
+  y ningún γ reproduce sus cifras.
+
+Hay muchas discrepancias del libro, cada una con su valor exacto en `DISCREPANCIAS`.
+Entre ellas:
+
+- f₀ calculada con 0,4 µF donde la figura dice 4 µF (11.1);
+- ω₀ = 1000 rad/s donde es 7071 (11.2);
+- unidades MHz/µH por Hz/H (9.3);
+- polaridades invertidas (7.27, 13.8);
+- t sin desplazar tras la segunda conmutación (12.24);
+- A_g = 10,428 A donde sus propios datos dan 10,248 A (13.50) y C₂ = 1,519 mF
+  por 1,5915 mF (13.48);
+- I_cc = 44 330 A por 4330 A (15.2), S_cc con t = 0,2 s donde el enunciado
+  dice 0,1 s (15.20) y 71 kW con cos φ = 0,8 que no dan los 126,3 A impresos (15.15).
+
+El libro mezcla los convenios de potencia de pico y eficaz; `POT` dice cuál
+reproduce cada valor.
+
+**Dos defectos del motor más, hallados y corregidos:**
+
+- `spice.py`: la fase de «AC mag fase» se guardaba solo en `ac_phase`, pero el
+  RPS lee `phase`, así que se perdía en silencio. Afectaba a cualquier circuito
+  con fuentes desfasadas.
+- `transitorio.py`: si el circuito previo tenía el almacenador en otros nudos,
+  el permanente previo se medía en los nudos del tramo 0, y x(0⁺) salía falso
+  sin aviso. Ahora falla cerrado.
+
+Ambos tienen regresión, y la de la fase falla sin el arreglo. Límites del motor
+registrados, que no son defectos (la tabla completa, con su evidencia, está en
+`docs/labs/CIRCUITS_FUENTES_PENDIENTES_Y_LIMITES.md` §2):
+
+- una bobina en dos K se rechaza, queda en el informe del parser, y la prueba
+  lo convierte en fallo;
+- el motor de tramos es de orden 1 y solo admite continua.
+
+Con esto, **CI-1 cumple (b) dentro de este alcance**: 119 circuitos resistivos
+de continua, con fuentes independientes y dependientes, mallas, nudos,
+superposición, sustitución, reciprocidad, Millman, Thévenin, Norton y máxima
+potencia. No prueba la continua en general. **CI-2 cumple (b) dentro de este alcance**: de
+los 239 problemas de alterna, 222 tienen prueba (192 con el motor y 30 con
+aritmética u oráculo propio), 17 quedan fuera con su motivo y no queda ninguno
+pendiente. Cubre alterna, filtros, acoplados, resonancia, transitorios de
+orden 1 en continua, potencias monofásicas (directas e inversas), trifásica
+equilibrada y desequilibrada, y distribución sin tablas. No cubre transitorios
+con fuente sinusoidal ni de orden > 1 (límite del motor), ni la parte
+reglamentaria del cap. 15, ni la alterna en general.
 
 CI-1 (a): `tests/test_circuits_ci1.py` y las de auditoría pasan (§6). Cambio
 en esta rama: `resolver_dc`, ante una matriz singular o incompatible, añade al
@@ -356,6 +484,12 @@ Local, Linux, Python 3.13.18, `requirements-lock.txt` + `requirements-dev.txt`
 1. ~~Deshacer ilimitado~~ — **decidido** (2026-10-31): 200 pasos con rehacer; §7.2 corregido.
 2. **Exámenes reales** para (b) de CI-1, CI-2 (y CI-9): traer enunciados y
    soluciones oficiales al repositorio, o aceptar el cierre sin (b).
+   **En parte decidido** (2026-11-01): el usuario acepta como prueba los
+   problemas resueltos de Mujal-Marín, Altet y Boix-Rull. CI-1 cumple (b) con
+   Mujal-Marín cap. 1–6 (§3.2). CI-2 cumple (b) con Mujal-Marín cap. 7–15
+   (222 de 239 con prueba, §3.2). Altet (soluciones en RAR, no leídas) y
+   Boix-Rull no están incorporados; de dónde descargarlos y qué falta está en
+   `docs/labs/CIRCUITS_FUENTES_PENDIENTES_Y_LIMITES.md` §1.
 3. **Biblioteca de piezas con nombre** (§7.3): de qué hojas de datos salen los
    parámetros (regla de procedencia).
 

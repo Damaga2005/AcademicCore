@@ -1,5 +1,50 @@
 # Changelog
 
+## 2026-11-01 (6) - Circuitos: dónde están Altet y Boix-Rull, y límites del motor
+
+- Nuevo `docs/labs/CIRCUITS_FUENTES_PENDIENTES_Y_LIMITES.md`:
+  - §1: URL de UPCommons, SHA-256 y pasos para incorporar Altet (enunciados en PDF, soluciones en 4 RAR; son trabajos de estudiantes) y Boix-Rull (texto de teoría con ejemplos). No se incorporan en este cambio.
+  - §2: tabla de 7 límites del motor (no defectos) hallados con los oráculos, con dónde se declaran, su evidencia y qué problemas dejaron fuera: transitorios de orden 1 y solo en continua, Laplace exacto en `Fraction`, una bobina en dos K, tope de 8 incógnitas del MNA simbólico, convenio negado de F/G, y sin modelo de línea ni tablas ITC.
+- Gate CI0-CI5: enlaces al nuevo documento; el título de §3 ya no dice «(b) no está cumplido» (lleva una nota de estado y conserva el texto original como historia).
+- Solo documentación; no cambia código ni pruebas.
+
+## 2026-11-01 (5) - Circuitos: alterna de Mujal-Marín completa (13.28–13.51, 14.10–14.33 y cap. 15)
+
+- `tests/test_circuits_mujal_marin_ca.py` (85 pruebas). De los 239 problemas de los cap. 7–15:
+  - 192 con el motor;
+  - 30 de aritmética sin circuito, o con un oráculo propio para acoplos múltiples;
+  - 17 fuera, con su motivo (nuevos: 14.27, tensión incoherente; 15.4, enunciado de cobre y solución de aluminio);
+  - **0 pendientes**. El recuento lo fija `test_inventario_ca`.
+- 13.28–13.51 (inversos de lecturas de aparatos) se comprueban hacia delante: el circuito con las incógnitas de la solución debe dar las lecturas del enunciado.
+- Cap. 15: la línea es una red resistiva (R = longitud o longitud/sección; cargas = fuentes de corriente). El motor da los momentos y el reparto de los anillos. Lo que depende de tablas ITC-BT o de catálogo no se prueba y queda registrado por problema en `TABLAS_ITC`.
+- Discrepancias nuevas con su valor exacto; por ejemplo, A_g = 10,428 A por 10,248 A (13.50), I_cc = 44 330 A por 4330 A (15.2), S_cc con t = 0,2 s donde se pide 0,1 s (15.20).
+- Ningún defecto nuevo del motor.
+- Gate: **CI-2 cumple (b)** dentro del alcance de §3.2. CI de GitHub no ejecutado.
+
+## 2026-11-01 (4) - Circuitos: alterna de Mujal-Marín (cap. 7–13.27 y 14.1–14.9) y dos defectos del motor
+
+- `tests/test_circuits_mujal_marin_ca.py` (64 pruebas). De los 239 problemas de los cap. 7–15:
+  - 125 con el motor (`solve_fasorial`, `analyze_ac_thevenin`, `solve_transitorio`), incluida la trifásica equilibrada de 14.1–14.9;
+  - 30 de aritmética sin circuito, o con un oráculo propio para acoplos múltiples;
+  - 15 fuera, con su motivo;
+  - **69 pendientes**: 13.28–13.51, 14.10–14.33 y distribución (cap. 15).
+  El recuento lo fija `test_inventario_ca`.
+- **Defecto corregido** (`spice.py`): la fase de «AC mag fase» se perdía en silencio, porque el parser la guardaba en `ac_phase` y el RPS lee `phase`. Regresión que falla sin el arreglo.
+- **Defecto corregido** (`transitorio.py`): con el almacenador en otros nudos en el circuito previo, x(0⁺) salía falso sin aviso. Ahora `EntradaInvalida`, con regresión.
+- Muchas discrepancias del libro, con su valor exacto (C de 0,4 µF por 4 µF, unidades, polaridades, t sin desplazar…). El libro mezcla los convenios de potencia de pico y eficaz; `POT` lo registra por problema.
+- Gate: CI-2 sigue sin (b) completo (faltan 14.10–14.33 y la distribución).
+
+## 2026-11-01 (3) - Circuitos: problemas resueltos de continua (Mujal-Marín, UPC) y un defecto del verificador
+
+- Búsqueda en Internet: los exámenes con solución de UPCommons y Aprèn piden usuario UPC (401). Hay tres obras de la UPC en abierto, y el usuario las acepta como prueba para el criterio (b).
+- Mujal y Marín, *Teoría de circuitos. Problemas* (UPC, 2016; SHA-256 `3bf82bb9…`; no está en el repo), cap. 1–6, en `tests/test_circuits_mujal_marin_cc.py` (219 pruebas):
+  - 119 de los 120 problemas de continua. El 2.8 queda fuera porque su solución impresa no responde a lo pedido.
+  - Cada problema: `resolver_dc` por cada método aplicable con las mismas tensiones, Tellegen, Thévenin/Norton por vacío y corto, el circuito completo con la carga, y la mutación de valores detectada.
+- 13 discrepancias del libro, con su valor exacto: P = 141 W donde son 201 W (4.3); I₀ = −4 A, incompatible con la 1.ª ley (5.13); V_x = −1,85 V donde la figura da 26 V (5.11); I₂ e I₃ intercambiadas (5.15); la fórmula del 2.4, que no es adimensional; el resto son truncados y signos.
+- **Defecto corregido** (`verificacion.verifica`): forzando `SUPERPOSICION`, una corriente nula salía −2·10⁻²⁸ y el segundo camino la rechazaba por error relativo frente a cero (`InvarianteRota` sobre una solución correcta). Ahora hay un suelo absoluto de 10⁻²⁰ × la escala, con regresión y la prueba de que una diferencia real se sigue rechazando.
+- Altet (ETSETB 2011) queda fuera: el PDF solo trae enunciados y las soluciones están en RAR que aquí no se abren. Boix-Rull no se ha incorporado.
+- Gate: **CI-1 cumple (b)** dentro de ese alcance. **CI-2 sigue sin (b)**: faltan los cap. 7–15 (239 problemas de alterna).
+
 ## 2026-11-01 (2) - Circuitos: parciales resueltos de Anàlisi de Circuits y Final 23-24
 
 - 6 PDF aportados por el usuario (no están en el repo; SHA-256 en la prueba): parciales 18-19, 20-21, 21-22, 22-23 y 23-24, y el Final 23-24, en `test_circuits_parciales_ac_resueltos.py` (23 pruebas).

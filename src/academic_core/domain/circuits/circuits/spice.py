@@ -631,6 +631,9 @@ def _fuente(toks: list, c: Circuit, inf: InformeSpice) -> None:
         # fase por separado (antes «ac» = "1 0", que ese motor no sabe leer)
         comp.parameters["ac_mag"] = ac[0]
         comp.parameters["ac_phase"] = ac[1]
+        # y la del RPS (`ac/problem.py` lee «phase», en grados): sin ella
+        # «AC 10 30» perdía los 30° en silencio (trifásica, fuentes desfasadas)
+        comp.parameters["phase"] = ac[1]
     if tran is not None:
         comp.parameters["tran"] = f"{tran[0]}{tran[1][len(tran[0]):]}"
         inf.avisos.append(f"{ref}: forma {tran[0]} guardada, no simulada")
