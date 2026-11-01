@@ -300,3 +300,274 @@ def test_las_comprobaciones_discriminan(pid):
         except (AssertionError, EntradaInvalida):
             return
     pytest.fail(f"{pid}: ningún valor duplicado cambia lo comprobado")
+
+
+# ---------------------------------------------------------------------------
+# Pruebas especiales (cada una declara en OTROS qué problemas cubre y con qué)
+# ---------------------------------------------------------------------------
+
+import cmath  # noqa: E402
+import math as _m  # noqa: E402
+import random  # noqa: E402
+
+from academic_core.domain.circuits.circuits.transitorio import (  # noqa: E402
+    EstadoInicial, Tramo, solve_transitorio,
+)
+
+#: problema → («MOTOR» | «ARITM» | «NUM»: oráculo numérico propio sin motor) y qué lo prueba
+OTROS: dict[str, str] = {}
+
+
+def test_cc25c_condicion_del_puente():
+    """V = 0 ⇔ R1·R4 = R2·R3 (con R_p y V1 cualesquiera); se comprueba con el motor."""
+    rnd = random.Random(25)
+    for _ in range(8):
+        r1, r2, k = (rnd.randint(1, 20) for _ in range(3))
+        r3, r4 = r1 * k, r2 * k                             # R1·R4 = R2·R3 con enteros (exacto)
+        net = (f"V1 a 0 {rnd.randint(1, 30)}\nR5 a T {rnd.randint(1, 200)}\nR1 T A {r1}\nR3 A 0 {r3}\n"
+               f"R2 T B {r2}\nR4 B 0 {r4}\n")
+        s, _ = _resuelve(net)
+        assert _v(s, "A", "B") == 0
+        net2 = net.replace(f"R3 A 0 {r3}", f"R3 A 0 {r3 + 1}")          # rompe la condición
+        s2, _ = _resuelve(net2)
+        assert _v(s2, "A", "B") != 0
+    OTROS["CC25c"] = "MOTOR"
+
+
+def test_cc26_puente_de_galgas():
+    """V = V0·r/(2R) = V0·l/L; con R = 12 Ω, V0 = 10 V, L = 10 mm: l (m) = V/1000."""
+    R = F(12)
+    for l_um in (1, 5, 10, 50):                              # l en µm
+        ratio = F(l_um, 10_000)                              # l/L con L = 10 mm = 10 000 µm
+        r = 2 * R * ratio
+        net = f"V1 C 0 10\nR1 C A {{{R - r}}}\nR2 A 0 {{{R + r}}}\nR3 C B {R}\nR4 B 0 {R}\n"
+        s, _ = _resuelve(net)
+        v = _v(s, "A", "B")
+        assert v == 10 * r / (2 * R) == 10 * ratio
+        assert v / 1000 * 1000 == v and F(l_um, 10 ** 6) == v / 1000          # l = V/1000 (m)
+    OTROS["CC26"] = "MOTOR"
+
+
+def _num_deriv(f, t, h=1e-6):
+    return (f(t + h) - f(t - h)) / (2 * h)
+
+
+def _simpson(f, a, b, n=2000):
+    h = (b - a) / n
+    s = f(a) + f(b) + sum((4 if k % 2 else 2) * f(a + k * h) for k in range(1, n))
+    return s * h / 3
+
+
+def test_bc1_bc2_formas_de_onda():
+    """Derivada e integral numéricas (sin usar el cálculo del libro)."""
+    L, C = 30e-3, 20e-6
+    i1 = lambda t: 10 * _m.sin(50 * t)  # noqa: E731
+    v2 = lambda t: 50 * _m.sin(200 * t)  # noqa: E731
+    for t in (0.003, 0.01, 0.02, 0.05):
+        v = lambda x: L * _num_deriv(i1, x)  # noqa: E731
+        assert abs(v(t) - 15 * _m.cos(50 * t)) < 1e-6                              # BC1 v
+        p = lambda x: v(x) * i1(x)  # noqa: E731
+        assert abs(p(t) - 75 * _m.sin(100 * t)) < 1e-5                             # BC1 p
+        assert abs(_simpson(p, 0, t) - 0.75 * (1 - _m.cos(100 * t))) < 1e-6        # BC1 E
+    for t in (0.001, 0.005, 0.01, 0.015):
+        assert abs(C * v2(t) - 1e-3 * _m.sin(200 * t)) < 1e-12                     # BC2 q
+        i = lambda x: C * _num_deriv(v2, x)  # noqa: E731
+        assert abs(i(t) - 0.2 * _m.cos(200 * t)) < 1e-6                            # BC2 i
+        p = lambda x: v2(x) * i(x)  # noqa: E731
+        assert abs(p(t) - 5 * _m.sin(400 * t)) < 1e-4                              # BC2 p
+        assert abs(_simpson(p, 0, t) - 12.5e-3 * (1 - _m.cos(400 * t))) < 1e-6     # BC2 E
+    OTROS["BC1"] = OTROS["BC2"] = "NUM"
+
+
+def test_bc3_bc4_transitorios_con_el_motor():
+    from decimal import Decimal
+    cargar = red("V1 a 0 100\nR1 a b 1000\nC1 b 0 100u\n")
+    descargar = red("R1 b 0 100\nC1 b 0 100u\n")
+    sol = solve_transitorio([Tramo(cargar, F(0), F(1, 10)), Tramo(descargar, F(1, 10), None)],
+                            "C1", EstadoInicial("valor", F(0)))
+    a, b = sol.tramos
+    assert F(a.tau) == F(1, 10) and F(b.tau) == F(1, 100)                          # τ = RC, τ' = R'C
+    _redondeo(F(sol.evalua(F(1, 100))), "9.52")                                    # uc(10 ms)
+    _redondeo(F(sol.evalua(F(1, 10))), "63.21")                                    # uc(100 ms)
+    i10 = (100 - F(sol.evalua(F(1, 100)))) / 1000                                  # ic(10 ms) = (V − uc)/R
+    _redondeo(i10, "0.09")
+    assert abs((100 - F(sol.evalua(F(1, 10)))) / 1000 - F(368, 10000)) < F(1, 10000)   # ic(100 ms) ≈ 0,0368 A
+    # b) t' = −τ' ln(24/63,21) = 9,68 ms: a ese instante, uc = 24 V
+    t_pr = -F(1, 100) * F(Decimal(24 / 63.2120558828557).ln())
+    _redondeo(t_pr * 1000, "9.68")
+    _redondeo(F(sol.evalua(F(1, 10) + F(968, 100000))), "24.0")
+    # c) E = ½ C uc²
+    assert F(1, 2) * F(1, 10 ** 4) * 24 ** 2 == F(288, 10000)
+    DISCREPANCIAS["BC3"] = ("i_c(100 ms) = 0,09 A: ese valor es i_c(10 ms) = 0,0905 A; a los 100 ms es 0,0368 A "
+                            "(i = 0,1·e^(−t/τ))")
+    # BC4: C = τ/R con τ = −0,3/ln(1 − 10/12) = 0,1674 s
+    tau = -F(3, 10) / F(Decimal(1 - 10 / 12).ln())
+    _redondeo(tau, "0.167")
+    _redondeo(tau / 10_000 * 10 ** 6, "16.74")
+    s4 = solve_transitorio([Tramo(red("V1 a 0 12\nR1 a b 10k\nC1 b 0 16.74u\n"), F(0), None)],
+                           "C1", EstadoInicial("valor", F(0)))
+    assert abs(F(s4.evalua(F(3, 10))) - 10) < F(1, 100)
+    OTROS["BC3"] = OTROS["BC4"] = "MOTOR"
+
+
+def test_bc5_tension_de_la_bobina():
+    L = F(1, 10)
+    pend = lambda di, dt: L * F(di) / F(dt)  # noqa: E731
+    assert pend(0, 1) == 0 and pend(1, F(1, 1000)) == 100 and pend(-1, F(5, 10000)) == -200
+    OTROS["BC5"] = "ARITM"
+
+
+def test_cf1_cf2_cf3_complejos():
+    def pol(z):
+        return abs(z), _m.degrees(cmath.phase(z))
+    for z, (m, a) in ((3 - 2j, (3.6, -33.69)), (5 + 7j, (8.6, 54.46)), (-3 + 12j, (12.37, 104.04)),
+                      (0 - 1j, (1.0, -90.0))):
+        mm, aa = pol(z)
+        assert abs(mm - m) < 0.05 and abs(aa - a) < 0.005, (z, mm, aa)               # CF1
+    for (m, a), (re_, im_) in (((10, 45), (7.07, 7.07)), ((7, 120), (-3.5, 6.06)),
+                               ((3, -30), (2.60, -1.5)), ((2, 180), (-2, 0))):
+        z = cmath.rect(m, _m.radians(a))
+        assert abs(z.real - re_) < 0.005 and abs(z.imag - im_) < 0.005                # CF2
+    assert (2 - 3j) + (3 + 4j) == 5 + 1j and (1 + 3j) - (2 + 5j) == -1 - 2j            # CF3
+    assert (2 - 3j) * (4 + 5j) == 23 - 2j
+    q = (2 + 8j) / (3 - 7j)
+    assert abs(q.real + 0.862) < 5e-4 and abs(q.imag - 0.655) < 5e-4
+    m, a = pol(cmath.rect(10, _m.radians(45)) * cmath.rect(8, _m.radians(30)))
+    assert abs(m - 80) < 1e-9 and abs(a - 75) < 1e-9
+    m, a = pol(cmath.rect(10, _m.radians(90)) / cmath.rect(5, _m.radians(30)))
+    assert abs(m - 2) < 1e-9 and abs(a - 60) < 1e-9
+    OTROS["CF1"] = OTROS["CF2"] = OTROS["CF3"] = "NUM"
+
+
+# ===========================================================================
+# Corriente alterna (CA1–CA28): motor fasorial. Los valores en ω = 1 salvo que se diga la frecuencia.
+# Fuentes ``AC módulo fase°``; los módulos son los del libro (eficaces o de pico, como allí).
+# ===========================================================================
+
+import cmath as _cm  # noqa: E402
+import math  # noqa: E402,F811
+
+from tests.test_circuits_mujal_marin_ca import _ang, _fasor, _no, _r as _rf, _sol  # noqa: E402
+
+PI_ = math.pi
+
+
+def _rc(z: complex, re_: str, im_: str) -> None:
+    """Parte real e imaginaria contra lo impreso (redondeo o truncado a sus cifras)."""
+    _rf(z.real, re_)
+    _rf(z.imag, im_)
+
+
+def test_ca1():
+    V, I = _sol("V1 a 0 AC 220 0\nR1 a m 2.2\nC1 m 0 835.5u\n", 100 * PI_)
+    _fasor(I["R1"], "50", "60")
+    _fasor(V["a"] - V["m"], "110", None)                      # U_R
+    _fasor(V["m"], "190.5", None)                             # U_C
+    # componentes a partir de U e I (a): Z = U/I
+    z = 220 / (50 * _cm.rect(1, math.radians(60)))
+    _rc(z, "2.2", "-3.81")
+    _rf(1 / (2 * PI_ * 50 * 3.81) * 1e6, "835.5")
+    OTROS["CA1"] = "MOTOR"
+
+
+def test_ca2():
+    V, I = _sol("V1 a 0 AC 110 0\nR1 a b 8.660254\nL1 b c 5\nR2 c d 2.5\nL2 d 0 4.330127\n", 1)
+    _fasor(I["R1"], "7.56", "-39.9")
+    z = V["a"] / I["R1"]
+    _rc(z, "11.16", "9.33")
+    _rf(abs(z), "14.55")
+    OTROS["CA2"] = "MOTOR"
+
+
+def test_ca3():
+    net = "I1 0 x AC 20 0\nL1 x 0 15\nR2 x m 25\nL2 m 0 10\nR3 x 0 5\nC1 x 0 0.05\n"
+    V, I = _sol(net, 1)
+    _fasor(V["x"] / 20, "4.23", "7.4")                        # Z
+    _rf((V["x"] / 20).real, "4.19")
+    _rf((V["x"] / 20).imag, "0.54")                           # exacto 0,5448
+    _no(_rf, (V["x"] / 20).imag, "0.55")
+    DISCREPANCIAS["CA3"] = ("Z = 4,19 + j0,55 Ω e I₄ = −0,55 + j4,19 A: la cifra exacta es 0,5448 (0,54); "
+                            "el libro redondea dos veces (0,5448 → 0,545 → 0,55)")
+    _fasor(V["x"], "84.58", "7.4")
+    _rc(I["L1"], "0.73", "-5.59")
+    _rc(I["L2"], "3.04", "-0.78")
+    _rc(I["R3"], "16.78", "2.18")
+    _rf(I["C1"].real, "-0.54")                                # exacto −0,5448 (el libro: −0,55, por 0,545 de V)
+    _rf(I["C1"].imag, "4.19")
+    OTROS["CA3"] = "MOTOR"
+
+
+def test_ca4_equivalencia_serie_paralelo():
+    for rp, xp in ((10, 20), (7, 3), (50, 120)):
+        rs = rp * xp ** 2 / (rp ** 2 + xp ** 2)
+        xs = rp ** 2 * xp / (rp ** 2 + xp ** 2)
+        Vp, _ = _sol(f"I1 0 a AC 1 0\nR1 a 0 {rp}\nL1 a 0 {xp}\n", 1)
+        Vs, _ = _sol(f"I1 0 a AC 1 0\nR1 a m {rs!r}\nL1 m 0 {xs!r}\n", 1)
+        assert abs(Vp["a"] - Vs["a"]) < 1e-9 * abs(Vp["a"]), (rp, xp)            # misma impedancia
+        rp2, xp2 = (rs ** 2 + xs ** 2) / rs, (rs ** 2 + xs ** 2) / xs               # inversa
+        assert abs(rp2 - rp) < 1e-9 * rp and abs(xp2 - xp) < 1e-9 * xp
+    OTROS["CA4"] = "MOTOR"
+
+
+def test_ca5():
+    for r3, (re_, im_), mod in ((5, ("-40", "-80"), "89.4"), (15, ("58.46", "-92.31"), "109.3")):
+        V, _ = _sol(f"V1 t 0 AC 200 0\nR1 t A 20\nR2 A 0 30\nR3 t B {r3}\nL1 B 0 10\n", 1)
+        vab = V["A"] - V["B"]
+        _rc(vab, re_, im_)
+        _rf(abs(vab), mod)
+    V, _ = _sol("V1 t 0 AC 200 0\nR1 t A 20\nR2 A 0 30\nL1 t 0 10\n", 1)               # R3 = 0
+    _rc(V["A"] - V["t"], "-80", "0")
+    OTROS["CA5"] = "MOTOR"
+
+
+def test_ca6_inverso_hacia_delante():
+    k = 15 / 35 - 30 / (30 + 25j)
+    u = 120 * _cm.exp(1j * PI_ / 4) / k                       # U exacto = 104,556 − j206,888
+    _rc(u, "104.6", "-206.9")                                 # lo impreso es este valor a 1 decimal
+    V, _ = _sol(f"V1 t 0 AC {abs(u)!r} {math.degrees(_cm.phase(u))!r}\nR1 t A 20\nR2 A 0 15\n"
+                "L1 t B 25\nR3 B 0 30\n", 1)
+    vab = V["A"] - V["B"]
+    _fasor(vab, "120", "45")
+    _rc(vab, "84.85", "84.85")
+    # con la U impresa (redondeada a 0,1) V_AB sale 84,85 + j84,88: el redondeo no es del motor
+    assert abs(complex(104.6, -206.9) * k - complex(84.85, 84.85)) > 0.02
+    OTROS["CA6"] = "MOTOR"
+
+
+def test_ca7_ca8():
+    V, I = _sol("V1 a 0 AC 220 0\nR1 a b 47\nL1 b c 0.2\nC1 c 0 20u\n", 100 * PI_)
+    _rf(I["R1"].real, "0.9")
+    _rf(I["R1"].imag, "1.84")                                 # exacto 1,8448: el libro escribe 1,85
+    _no(_rf, I["R1"].imag, "1.85")
+    DISCREPANCIAS["CA7"] = "I = 0,9 + j1,85 A: la parte imaginaria es 1,8448 (1,84); doble redondeo 1,8448 → 1,845 → 1,85"
+    _fasor(V["a"] - V["b"], "96.47", None)                    # U_R (exacto 96,475; el libro: 96,48)
+    _fasor(V["b"] - V["c"], "128.97", None)                   # U_L
+    _fasor(V["c"], "327", None)                               # U_C (326,7 → 327)
+    w8 = 2 * PI_ * 79.58
+    V, I = _sol("V1 a 0 AC 220 0\nR1 a b 47\nL1 b c 0.2\nC1 c 0 20u\n", w8)
+    assert abs(V["a"] / I["R1"] - 47) < 0.05                  # Z real a 79,58 Hz (imaginaria ≈ 0)
+    _rf(abs(I["R1"]), "4.68")
+    _fasor(V["b"] - V["c"], "468", None)
+    _fasor(V["c"], "468", None)
+    OTROS["CA7"] = OTROS["CA8"] = "MOTOR"
+
+
+def test_ca9_anulacion_a_150_y_250_hz_e_infinito_a_50():
+    c2 = c3 = 1 / (2 * PI_ * 50 * 2925)
+    _rf(c2 * 1e6, "1.088")
+    l2, l3, l1 = 1 / ((2 * PI_ * 150) ** 2 * c2), 1 / ((2 * PI_ * 250) ** 2 * c3), 4.297
+    _rf(l2, "1.035")
+    assert abs(l3 - 0.372) < 1e-3                             # el libro trunca 0,3725 a 0,372
+    net = (f"I1 0 a AC 1 0\nL1 a 0 {l1}\nL2 a m {l2!r}\nC1 m 0 {c2!r}\nL3 a n {l3!r}\nC2 n 0 {c3!r}\n")
+    for f, esperado in ((150, "cero"), (250, "cero"), (50, "infinita")):
+        V, _ = _sol(net, 2 * PI_ * f)
+        z = abs(V["a"])
+        if esperado == "cero":
+            assert z < 0.05 * 2 * PI_ * f * l1 * 1e-1 + 1.0, (f, z)    # ≪ ωL1
+            assert z < 2.0
+        else:
+            assert z > 1e4, (f, z)                            # Y ≈ 0 con 4 cifras de L1
+    # sensibilidad: con L1 = 2 H a 50 Hz la impedancia no es infinita
+    V, _ = _sol(net.replace(f"L1 a 0 {l1}", "L1 a 0 2"), 2 * PI_ * 50)
+    assert abs(V["a"]) < 1e5 and abs(V["a"]) < 1e-3 * 3.16e7   # ≪ 3,2·10⁷ Ω de L1 = 4,297 H
+    OTROS["CA9"] = "MOTOR"
