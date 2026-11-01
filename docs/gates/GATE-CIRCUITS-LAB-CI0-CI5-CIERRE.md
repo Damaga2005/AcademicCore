@@ -156,6 +156,34 @@ lo avisa). Un símbolo puesto sobre esa F en `transferencia_mna` vale −β, y e
 segundo camino, coherente con el valor guardado, «coincide». No se ha
 cambiado; queda anotada como límite.
 
+**Parciales de Anàlisi de Circuits y Final 23-24 (2026-11-01).** 6 PDF más:
+los parciales 18-19, 20-21, 21-22, 22-23 y 23-24, y el Final 23-24. Están en
+`test_circuits_parciales_ac_resueltos.py` (23 pruebas). Las páginas 1–11 del
+Final 23-24 son el mismo examen que la Reavaluació 24, ya cubierta por
+`test_r24_*`. Las páginas 12–19 resuelven otra variante que no trae
+enunciado: se contrastan con los datos que da la propia resolución.
+
+Cada apartado va al motor que le toca:
+- Punto Q del MOS: `calc_mos_q_rs`.
+- Diseño del divisor: `calc_mos_diseno`.
+- Desacoplo en A o en B: `calc_efecto_desacoplo`.
+- Recta ac y margen dinámico: `calc_margen_dinamico_mos`.
+- Pequeña señal MOS/BJT (ganancias, `r_in`, `r_out`): MNA exacto de
+  `_cce_red`.
+- RC/RL con dos conmutaciones y diodos: `solve_transitorio` /
+  `solve_con_diodos`.
+- Seguidor RC, Sallen-Key y cascada de tres polos: MNA simbólico / `MnaS`.
+
+Hay **8 discrepancias** nombradas:
+- P23-24 P1 toma `v_C(t1) = 9 V` donde, por continuidad, es 8,4 V.
+- P21-22 P1 da `Δi_D` hasta tríodo 6,5 mA; el exacto es 6,61.
+- La variante del Final 23-24 trunca `v_C(∞)`: 5,8 en vez de 5,85. De ahí
+  sale `t1 − t0` = 5,4 ms (exacto 5,27) e `i_C(t1)` = 2,2 mA (exacto 2,45).
+- El resto son redondeos encadenados: V_G = 7 V, 9,85 mA, 13,88 V y 4,4 mA.
+
+Lo cualitativo queda en `FUERA` (6 entradas). Tres mutaciones de fórmulas
+oficiales se detectan. No apareció ningún defecto del motor.
+
 Esto acerca (b) para **BJT, MOS y diodos de CCE**, pero no lo cumple: la
 autoría de las resoluciones no consta (hay puntuaciones, que sugieren una
 corrección, pero no es una solución oficial firmada), faltan los temas de

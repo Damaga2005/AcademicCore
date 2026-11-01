@@ -1,5 +1,18 @@
 # Changelog
 
+## 2026-11-01 (2) - Circuitos: parciales resueltos de Anàlisi de Circuits y Final 23-24
+
+- 6 PDF aportados por el usuario (no están en el repo; SHA-256 en la prueba): parciales 18-19, 20-21, 21-22, 22-23 y 23-24, y el Final 23-24, en `test_circuits_parciales_ac_resueltos.py` (23 pruebas).
+  - Las páginas 1–11 del Final 23-24 duplican la Reavaluació 24, que ya estaba cubierta.
+  - Las páginas 12–19 resuelven una variante sin enunciado; se contrastan con los datos que da la propia resolución.
+- Oráculos:
+  - MOS: `calc_mos_q_rs`, `calc_mos_diseno`, `calc_efecto_desacoplo` y `calc_margen_dinamico_mos`.
+  - Pequeña señal MOS/BJT: MNA exacto.
+  - Transitorios: `solve_transitorio` / `solve_con_diodos`.
+  - Filtros: MNA simbólico / `MnaS`.
+- 8 discrepancias de las resoluciones nombradas: `v_C(t1)` sin continuidad en P23-24 P1, `Δi_D` hasta tríodo y redondeos encadenados. 6 apartados quedan fuera, con el motivo.
+- Tres mutaciones de fórmulas oficiales detectadas. Sin defectos del motor. El criterio (b) sigue sin cumplir.
+
 ## 2026-11-01 - Circuitos: exámenes resueltos de Teoria/Anàlisi de Circuits
 
 - 13 PDF aportados por el usuario (no están en el repo; SHA-256 en la prueba): Finals 12-13 a 19-20, Reavaluacions 13 a 20 y Anàlisi de Circuits 5-7-2024. Unos 45 apartados en `test_circuits_examenes_tc_resueltos.py` (49 pruebas). Oráculos: MNA simbólico (o `MnaS` por encima de 8 incógnitas), Laplace exacto, `solve_fasorial`, `solve_con_diodos` y `calc_fourier_filtro`.
