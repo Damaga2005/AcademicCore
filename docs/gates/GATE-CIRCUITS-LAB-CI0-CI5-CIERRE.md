@@ -18,8 +18,8 @@ cerradas o con valor por defecto.
 | Fase | (a) | (b) | (c) | (d) | (e) | (f) | Estado tras esta auditoría |
 |---|---|---|---|---|---|---|---|
 | **CI-0** Cimientos | ✅ | n/a (sin asignatura propia) | n/a | ✅ | ✅ | ✅ | **Cerrada**, con un defecto corregido (§2.1) |
-| **CI-1** Solvers DC | ✅ | **✗ no verificado** | ✅ «Calcular…» | ✅ | ✅ | ✅ | **Cerrada salvo (b)** |
-| **CI-2** CCE y AC | ✅ | **✗ no verificado** (corrección §3) | ✅ | ✅ | ✅ | ✅ | **Cerrada salvo (b)**: el gate de cierre daba (b) por cumplido sin serlo |
+| **CI-1** Solvers DC | ✅ | ✅ (§3.2: 119 problemas resueltos de continua; fuente aceptada por el usuario el 2026-11-01) | ✅ «Calcular…» | ✅ | ✅ | ✅ | **Cerrada** (b dentro del alcance de §3.2) |
+| **CI-2** CCE y AC | ✅ | **✗ no verificado** (corrección §3; §3.2: los cap. 7–15 de Mujal-Marín no están incorporados) | ✅ | ✅ | ✅ | ✅ | **Cerrada salvo (b)**: el gate de cierre daba (b) por cumplido sin serlo |
 | **CI-3** Dibujo dinámico | ✅ | n/a (fase de dibujo) | ✅ | ✅ | ✅ | ✅ | **Cerrada** (sin cambios; reverificada) |
 | **CI-4** Editor y biblioteca | ✅ | n/a | ✅ | ✅ | ✅ | ⏸ | **No cerrada**: quedan huecos propios (§4.3) |
 | **CI-5** Netlist y SPICE | ✅ | ⏸ solo en la máquina del usuario | ✅ | ✅ | ✅ | ✅ | **Cerrada salvo `.param` reexportado** (§5.4): B.6 y §7.6.3 hechos; oráculo real de CCE pasado el 2026-10-31 (§5.3) |
@@ -192,6 +192,61 @@ Con los exámenes de TC/AC (2026-11-01) hay ya material de AC con resolución,
 pero tampoco consta como solución oficial firmada y solo uno es de Anàlisi de
 Circuits: (b) sigue **sin cumplir**.
 
+### 3.2 Problemas resueltos de la UPC en abierto (2026-11-01)
+
+El usuario pidió buscar más material en Internet. Los exámenes con solución de
+UPCommons y Aprèn piden usuario UPC (HTTP 401 en las cuatro descargas
+probadas). En abierto se encontraron tres obras de profesores de la UPC, y el
+usuario las **aceptó como prueba** para (b):
+
+| obra | SHA-256 (16 primeras) | qué se hizo |
+|---|---|---|
+| Mujal y Marín, *Teoría de circuitos. Problemas* (UPC, 2016), 359 problemas | `3bf82bb9cc823467` | cap. 1–6 (continua, 120 problemas): `tests/test_circuits_mujal_marin_cc.py` |
+| Altet, *Exercicis d'anàlisi de circuits* (ETSETB, 2011) | `94d5bfadb439abc8` | **fuera**: el PDF solo trae enunciados; las soluciones están en cuatro RAR de 10–15 MB que aquí no se pueden abrir |
+| Boix y Rull, *Circuits elèctrics* (ETSEIB) | `488322d2f71e8904` | **no incorporado** (texto de teoría con ejemplos) |
+
+Mujal-Marín, cap. 1–6. De los 120 problemas, 119 se comprueban. El 2.8 queda
+fuera: su solución impresa (R_eq = 4 Ω) no responde a lo pedido (V₀). Las
+figuras se transcriben a mano a 130–300 ppp, y las 13 lecturas dudosas están en
+`LECTURAS`. En una de ellas (1.13) se eligió la lectura del cruce que
+reproduce el libro, y se dice. Cada problema:
+
+- se resuelve con `resolver_dc` en automático y forzando cada método que acepta
+  el circuito, y todos dan las mismas tensiones; con dependientes solo aplica
+  MNA;
+- cumple Tellegen (Σ P = 0);
+- se compara con el valor impreso, redondeado a sus cifras; si el libro da un
+  entero, se exige igualdad exacta;
+- en Thévenin/Norton, vacío y corto por separado (In·Rth = Vth), y el circuito
+  completo con la carga frente a Vth·Rc/(Rth + Rc);
+- y duplicar algún valor (R, V o I) hace fallar alguna comprobación.
+
+13 discrepancias del libro, con el valor exacto:
+
+- P = 141 W donde los generadores entregan 201 W (4.3);
+- I₀ = −4 A, incompatible con I₁ = 0,5 A por la 1.ª ley (5.13);
+- V_x = −1,85 V donde la figura da 26 V (5.11);
+- I₂ e I₃ intercambiadas (5.15);
+- la fórmula del 2.4, que no es adimensional;
+- el resto son truncados y signos.
+
+**Defecto del motor hallado y corregido.** Forzando `SUPERPOSICION` en 4.5 y
+4.14, una corriente exactamente nula salía −2·10⁻²⁸ (suma de aportes en
+Decimal). El segundo camino (NODAL, exacto: 0) la rechazaba porque su error
+*relativo* frente a cero es enorme: `InvarianteRota` sobre una solución
+correcta. `verificacion.verifica` añade ahora un suelo absoluto de
+10⁻²⁰ × la mayor magnitud de su clase (tensiones o corrientes). Hay regresión,
+y una prueba de que una diferencia real (10⁻¹⁵ frente a 0, o relativa
+> 10⁻⁹) se sigue rechazando.
+
+Con esto, **CI-1 cumple (b) dentro de este alcance**: 119 circuitos resistivos
+de continua, con fuentes independientes y dependientes, mallas, nudos,
+superposición, sustitución, reciprocidad, Millman, Thévenin, Norton y máxima
+potencia. No prueba la continua en general. **CI-2 sigue sin (b)**: los
+capítulos 7–15 (alterna, acoplados, resonancia, transitorios, potencias,
+trifásica, distribución; 239 problemas) no están incorporados, y las
+resoluciones de los exámenes de TC/AC no constan como soluciones oficiales.
+
 CI-1 (a): `tests/test_circuits_ci1.py` y las de auditoría pasan (§6). Cambio
 en esta rama: `resolver_dc`, ante una matriz singular o incompatible, añade al
 error la causa en lenguaje de circuito que da el DRC (§4.2), sin cambiar la
@@ -356,6 +411,11 @@ Local, Linux, Python 3.13.18, `requirements-lock.txt` + `requirements-dev.txt`
 1. ~~Deshacer ilimitado~~ — **decidido** (2026-10-31): 200 pasos con rehacer; §7.2 corregido.
 2. **Exámenes reales** para (b) de CI-1, CI-2 (y CI-9): traer enunciados y
    soluciones oficiales al repositorio, o aceptar el cierre sin (b).
+   **En parte decidido** (2026-11-01): el usuario acepta como prueba los
+   problemas resueltos de Mujal-Marín, Altet y Boix-Rull. CI-1 cumple (b) con
+   Mujal-Marín cap. 1–6 (§3.2). Para CI-2 falta incorporar los cap. 7–15, o
+   que el usuario acepte también las resoluciones de los exámenes de TC/AC ya
+   incorporadas.
 3. **Biblioteca de piezas con nombre** (§7.3): de qué hojas de datos salen los
    parámetros (regla de procedencia).
 

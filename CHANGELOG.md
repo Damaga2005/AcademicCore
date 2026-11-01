@@ -1,5 +1,16 @@
 # Changelog
 
+## 2026-11-01 (3) - Circuitos: problemas resueltos de continua (Mujal-Marín, UPC) y un defecto del verificador
+
+- Búsqueda en Internet: los exámenes con solución de UPCommons y Aprèn piden usuario UPC (401). Hay tres obras de la UPC en abierto, y el usuario las acepta como prueba para el criterio (b).
+- Mujal y Marín, *Teoría de circuitos. Problemas* (UPC, 2016; SHA-256 `3bf82bb9…`; no está en el repo), cap. 1–6, en `tests/test_circuits_mujal_marin_cc.py` (219 pruebas):
+  - 119 de los 120 problemas de continua. El 2.8 queda fuera porque su solución impresa no responde a lo pedido.
+  - Cada problema: `resolver_dc` por cada método aplicable con las mismas tensiones, Tellegen, Thévenin/Norton por vacío y corto, el circuito completo con la carga, y la mutación de valores detectada.
+- 13 discrepancias del libro, con su valor exacto: P = 141 W donde son 201 W (4.3); I₀ = −4 A, incompatible con la 1.ª ley (5.13); V_x = −1,85 V donde la figura da 26 V (5.11); I₂ e I₃ intercambiadas (5.15); la fórmula del 2.4, que no es adimensional; el resto son truncados y signos.
+- **Defecto corregido** (`verificacion.verifica`): forzando `SUPERPOSICION`, una corriente nula salía −2·10⁻²⁸ y el segundo camino la rechazaba por error relativo frente a cero (`InvarianteRota` sobre una solución correcta). Ahora hay un suelo absoluto de 10⁻²⁰ × la escala, con regresión y la prueba de que una diferencia real se sigue rechazando.
+- Altet (ETSETB 2011) queda fuera: el PDF solo trae enunciados y las soluciones están en RAR que aquí no se abren. Boix-Rull no se ha incorporado.
+- Gate: **CI-1 cumple (b)** dentro de ese alcance. **CI-2 sigue sin (b)**: faltan los cap. 7–15 (239 problemas de alterna).
+
 ## 2026-11-01 (2) - Circuitos: parciales resueltos de Anàlisi de Circuits y Final 23-24
 
 - 6 PDF aportados por el usuario (no están en el repo; SHA-256 en la prueba): parciales 18-19, 20-21, 21-22, 22-23 y 23-24, y el Final 23-24, en `test_circuits_parciales_ac_resueltos.py` (23 pruebas).
