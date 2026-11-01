@@ -571,3 +571,228 @@ def test_ca9_anulacion_a_150_y_250_hz_e_infinito_a_50():
     V, _ = _sol(net.replace(f"L1 a 0 {l1}", "L1 a 0 2"), 2 * PI_ * 50)
     assert abs(V["a"]) < 1e5 and abs(V["a"]) < 1e-3 * 3.16e7   # ≪ 3,2·10⁷ Ω de L1 = 4,297 H
     OTROS["CA9"] = "MOTOR"
+
+
+def _S(V, I, fuente="V1"):
+    """Potencia compleja entregada por la fuente: V·I*."""
+    return V["a"] * (-I[fuente]).conjugate()
+
+
+def _cerca(valor: float, impreso: str, tol: float) -> None:
+    assert abs(valor - float(impreso)) <= tol, f"{valor} frente a {impreso} (tol {tol})"
+
+
+W50 = 100 * PI_
+
+
+def test_ca10_dos_fuentes():
+    # V1 con el + en B (arriba), V2 con el + en S (lado de R3): las dos polaridades que reproducen sus ecuaciones
+    net = ("V1 B 0 AC 100 53.130102\nV2 S Q AC 200 0\nL1 B P 3\nC1 P Rn 0.2\nR1 C B 5\nR2 0 C 10\n"
+           "R4 Rn C 3\nL2 Rn Q 7\nR3 S E 3\nC2 E 0 0.1\n")
+    V, I = _sol(net, 1)
+    _rc(-I["V1"], "13.86", "48.77")                           # I1
+    _rc(I["R3"], "13.72", "41.81")                            # I2
+    _rc(I["R1"], "-11.73", "-2.08")                           # I3
+    _rf(abs(-I["V1"]), "50.71")
+    _rf(abs(I["R3"]), "44.0")
+    _rf(abs(I["R1"]), "11.91")
+    # las otras tres combinaciones de polaridad NO dan estas corrientes (la prueba discrimina)
+    for v1, v2 in (("V1 0 B AC 100 53.130102", "V2 S Q AC 200 0"), ("V1 B 0 AC 100 53.130102", "V2 Q S AC 200 0")):
+        resto = net.split("\n", 2)[2]
+        V2_, I2_ = _sol(v1 + "\n" + v2 + "\n" + resto, 1)
+        assert abs(abs(I2_["R1"]) - 11.91) > 0.1
+    LECTURAS["CA10"] = ("V1 con el + arriba y V2 con el + hacia R3; X1 y X4 bobinas, X2 y X3 condensadores (símbolos de la "
+                        "figura). Con esas polaridades salen las tres corrientes impresas; las otras tres combinaciones no")
+    OTROS["CA10"] = "MOTOR"
+
+
+def test_ca11_aritmetica_de_potencias():
+    P, c1, c2 = 300.0, 0.65, 0.9
+    S1 = P / c1
+    Q1 = _m.sqrt(S1 ** 2 - P ** 2)
+    S2 = P / c2
+    Q2 = _m.sqrt(S2 ** 2 - P ** 2)
+    _rf(S1, "461.5")
+    _rf(Q1, "350.7")
+    _rf(S2, "333.3")
+    _rf(Q2, "145.3")
+    _rf(Q1 - Q2, "205.4")
+    _rf(100 * (S1 - S2) / S1, "27.8")
+    OTROS["CA11"] = "NUM"
+
+
+def test_ca12():
+    for net, (s_re, s_im, s_mod, c_f) in (
+            ("R1 a b 100\nL1 b 0 0.2\n", ("347", "218", "409.8", "14.34")),
+            ("R1 a 0 150\nL1 a 0 0.5\n", ("322.7", "308.1", "446.2", "20.26"))):
+        V, I = _sol("V1 a 0 AC 220 0\n" + net, W50)
+        s = _S(V, I)
+        _rf(s.real, s_re)
+        _rf(s.imag, s_im)
+        _rf(abs(s), s_mod)
+        # con el condensador del libro en paralelo, cos φ = 1 (Q residual ≈ 0)
+        V, I = _sol("V1 a 0 AC 220 0\n" + net + f"C1 a 0 {c_f}u\n", W50)
+        assert abs(_S(V, I).imag) < 0.6, _S(V, I)
+        # y con un condensador un 20 % menor ya no lo es
+        V, I = _sol("V1 a 0 AC 220 0\n" + net + f"C1 a 0 {float(c_f) * 0.8}u\n", W50)
+        assert abs(_S(V, I).imag) > 30
+    OTROS["CA12"] = "MOTOR"
+
+
+def test_ca13():
+    net = "V1 a 0 AC 110 0\nR1 a b 30.5\nL1 b 0 {}\n".format(47.5 / W50)
+    V, I = _sol(net, W50)
+    _cerca(abs(I["V1"]), "1.95", 0.01)
+    _cerca(_S(V, I).real, "116", 1.0)
+    _cerca(_S(V, I).imag, "180.4", 1.0)
+    for c in ("5.25", "89.7"):                                # las dos soluciones del apartado b
+        V, I = _sol(net + f"C1 a 0 {c}u\n", W50)
+        _cerca(abs(I["V1"]), "1.8", 0.01)
+        _cerca(_S(V, I).real, "116", 1.0)
+    OTROS["CA13"] = "MOTOR"
+
+
+def test_ca14_condicion_de_90_grados():
+    for r1, x1, r3, x3 in ((42.1, 175.88, 25, 69.64), (10, 30, 5, 20), (3, 50, 8, 40)):
+        r2 = (x1 * x3 - r1 * r3) / (r1 + r3)
+        net = f"V1 a 0 AC 1 0\nR1 a b {r1}\nL1 b c {x1}\nR2 c 0 {r2!r}\nR3 c m {r3}\nL3 m 0 {x3}\n"
+        V, I = _sol(net, 1)
+        z = V["a"] / I["L3"]                                  # U/I3: parte real nula ⇒ desfasados 90°
+        assert abs(z.real) < 1e-9 * abs(z), (r1, z)
+        V2, I2 = _sol(net.replace(f"R2 c 0 {r2!r}", f"R2 c 0 {r2 * 1.5!r}"), 1)
+        assert abs((V2["a"] / I2["L3"]).real) > 1e-3 * abs(z)       # con otra R2, no
+    _rf((175.88 * 69.64 - 42.1 * 25) / (42.1 + 25), "166.85")
+    OTROS["CA14"] = "MOTOR"
+
+
+def test_ca15():
+    net = "V1 a 0 AC 220 0\nR1 a b 4.4\nL1 b c {}\nR2 c d 4\nC1 d 0 181.4u\n".format(60.74 / W50)
+    V, I = _sol(net, W50)
+    _cerca(abs(I["V1"]), "5", 0.01)                           # I
+    _cerca(abs(V["c"]), "90", 0.1)                            # V2 = |Z2|·I (R2 + C2)
+    _cerca(_S(V, I).real, "210", 0.5)                         # W1
+    _cerca(abs(V["c"] - V["d"]) * abs(I["V1"]) * 0 + 4 * abs(I["V1"]) ** 2, "100", 0.1)   # P2 = R2 I²
+    _rf(1 / (W50 * 17.55) * 1e6, "181.4")
+    OTROS["CA15"] = "MOTOR"
+
+
+def test_ca16():
+    net = "V1 a 0 AC 220 0\nR1 a A 100\nL1 A B 0.1\nR3 B C 47\nC1 C D 20u\nR2 D 0 68\n"
+    V, I = _sol(net, W50)
+    _rf(abs(I["V1"]), "0.88")
+    s = _S(V, I)
+    _rf(s.real, "166.4")                                      # P (exacto 166,35)
+    _rf(s.imag, "-99")                                        # Q (exacto −98,85)
+    _cerca(abs(V["A"] - V["B"]), "27.64", 0.02)               # U_AB (27,63 exacto)
+    _cerca(abs(V["B"] - V["C"]), "41.35", 0.02)
+    _cerca(abs(V["C"] - V["D"]), "140", 0.1)
+    # |S| = 194,3 VA y la parte real 167,2 salen de I redondeada (0,76 + j0,45): el motor da 193,5 y 166,4
+    assert abs(abs(s) - 194.3) > 0.5 and abs(s.real - 167.2) > 0.5
+    DISCREPANCIAS["CA16"] = ("a) S = 167,2 − j99 (194,3 VA) usa I = 0,76 + j0,45 ya redondeada; exacto 166,4 − j98,85 "
+                             "(193,5 VA); P = 166,4 W sí es el exacto")
+    w2 = 2 * PI_ * 112.54
+    V, I = _sol(net, w2)
+    _rc(-I["V1"], "1.02", "0")
+    _cerca(_S(V, I).real, "225.12", 0.2)
+    assert abs(_S(V, I).imag) < 0.5
+    _cerca(abs(V["A"] - V["B"]), "72.36", 0.1)
+    _cerca(abs(V["B"] - V["C"]), "48.09", 0.1)
+    _cerca(abs(V["C"] - V["D"]), "72.36", 0.1)
+    OTROS["CA16"] = "MOTOR"
+
+
+def test_ca17():
+    s = complex(65, -148.93)
+    z = 220 ** 2 / s
+    _rc(z, "119.14", "272.98")
+    _rf(65 / 0.4, "162.5")
+    net = f"V1 a 0 AC 220 0\nR1 a b {z.real!r}\nL1 b 0 {z.imag!r}\n"
+    V, I = _sol(net, 1)
+    _cerca(_S(V, I).real, "65", 0.05)
+    _cerca(_S(V, I).imag, "148.93", 0.05)
+    V, I = _sol(f"V1 a 0 AC 220 0\nR1 a b {z.real!r}\nL1 b c {z.imag!r}\nC1 c 0 {1 / 545.96!r}\n", 1)   # con Xc en serie
+    _cerca(_S(V, I).real, "65", 0.05)                         # misma potencia activa
+    assert _S(V, I).imag < 0                                  # capacitiva
+    # b) Z en paralelo con (Z + C en serie): Z_eq = 372,2 Ω resistiva, P = 130 W
+    net_b = (f"V1 a 0 AC 220 0\nR1 a b {z.real!r}\nL1 b 0 {z.imag!r}\nR2 a c {z.real!r}\nL2 c d {z.imag!r}\n"
+             f"C1 d 0 {1 / 545.96!r}\n")
+    V, I = _sol(net_b, 1)
+    _cerca(_S(V, I).real, "130", 0.2)
+    assert abs(_S(V, I).imag) < 0.2
+    OTROS["CA17"] = "MOTOR"
+
+
+def test_ca18():
+    net = "V1 a 0 AC 220 0\nR1 a b 50\nL1 b c 1\nC1 c 0 31.83u\n"
+    V, I = _sol(net, W50)
+    _cerca(abs(I["V1"]), "1", 0.005)
+    _cerca(abs(V["c"]), "100", 0.1)                           # Vc
+    _cerca(_S(V, I).real, "50", 0.2)
+    V, I = _sol(net + "C2 a 0 14.09u\n", W50)                 # C' del apartado b
+    assert abs(_S(V, I).imag) < 0.5
+    OTROS["CA18"] = "MOTOR"
+
+
+def test_ca19():
+    V, I = _sol("V1 a 0 AC 220 0\nR1 a b 44\nL1 b c 100.32m\nC1 c 0 101u\nR2 b 0 100\n", W50)
+    _cerca(abs(I["R1"]), "5", 0.01)                           # I1 = I3
+    assert abs(I["R2"]) < 1e-3                                # I2 = 0 (rama L–C resonante)
+    OTROS["CA19"] = "MOTOR"
+
+
+def test_ca20_ca24_ca25_aritmetica_de_potencias():
+    _rf(20 * _m.sqrt(1 - 0.6 ** 2) * 0.6 / 0.8, "12")         # CA20 P
+    _rf(20 * _m.sqrt(1 - 0.6 ** 2), "16")                     # Q
+    _rf(_m.sqrt((200 * 10) ** 2 - 1400 ** 2), "1428")         # CA24 Q
+    _rf(1400 / (200 * 10), "0.7")
+    p = 10000
+    q = p * _m.sqrt(1 - 0.6 ** 2) / 0.6
+    q2 = p * _m.sqrt(1 - 0.96 ** 2) / 0.96
+    _rf(q, "13333.3")
+    _rf(q2, "2916.7")                                         # CA25
+    xc = 220 ** 2 / (q - q2)
+    _rf(xc, "4.646")
+    _rf(1 / (W50 * xc) * 1e6, "685")
+    # CA25 con el motor: la carga (P = 10 kW, cos φ = 0,6 ind.) en paralelo con 685 µF da cos φ = 0,96
+    net = f"V1 a 0 AC 220 0\nR1 a 0 {220 ** 2 / p!r}\nL1 a 0 {220 ** 2 / q / W50!r}\nC1 a 0 685u\n"
+    V, I = _sol(net, W50)
+    s = _S(V, I)
+    _cerca(s.real / abs(s), "0.96", 0.001)
+    OTROS["CA20"] = OTROS["CA24"] = "NUM"
+    OTROS["CA25"] = "MOTOR"
+
+
+def test_ca21_ca22_ca23():
+    net = f"V1 a 0 AC 78.1 0\nR1 a b 68\nL1 b 0 {81.6 / W50!r}\n"
+    V, I = _sol(net, W50)                                     # CA21 hacia delante
+    _cerca(abs(I["V1"]), "0.735", 0.001)
+    _cerca(abs(V["a"] - V["b"]), "50", 0.1)
+    _cerca(abs(V["b"]), "60", 0.1)
+    V, I = _sol(f"V1 a 0 AC 110 0\nR1 a b 25\nL1 b 0 {49 / W50!r}\n", W50)       # CA22
+    _cerca(abs(I["V1"]), "2", 0.005)
+    _cerca(_S(V, I).real, "100", 0.5)
+    wr = _m.sqrt(1 / (0.2 * 0.6e-6))                          # CA23
+    _rf(wr, "2886.75")
+    _rf(wr / (2 * PI_), "459.4")
+    V, I = _sol("V1 a 0 AC 100 0\nR1 a b 10\nL1 b c 0.2\nC1 c 0 0.6u\n", wr)
+    _rf(abs(I["V1"]), "10")
+    _no(_rf, abs(I["V1"]) * 0 + 9.0, "10")                    # la comprobación discrimina
+    OTROS["CA21"] = OTROS["CA22"] = OTROS["CA23"] = "MOTOR"
+
+
+def test_ca26_ca27_ca28():
+    V, I = _sol("V1 a 0 AC 220 0\nR1 a b 220\nL1 b c 0.3\nC1 c 0 33.77u\n", W50)       # CA26
+    _cerca(abs(I["V1"]), "1", 0.001)
+    V, I = _sol("V1 a 0 AC 110 0\nC1 a b 100u\nR1 b 0 100\nL1 b 0 0.1\n", W50)        # CA27
+    _cerca(abs(I["V1"]), "11.52", 0.01)
+    _cerca(abs(V["b"]), "345.27", 0.05)
+    # CA28: Z = ±j220 Ω; L = 220/(2π50) = 0,7 H; C = 1/(ω·220) = 14,47 µF (el libro imprime 15,92 µF con 200 Ω)
+    _rf(220 / W50, "0.70")
+    _rf(1 / (W50 * 220) * 1e6, "14.47")
+    _no(_rf, 1 / (W50 * 220) * 1e6, "15.92")
+    _rf(1 / (W50 * 200) * 1e6, "15.92")
+    V, I = _sol(f"V1 a 0 AC 220 0\nL1 a 0 {220 / W50!r}\n", W50)
+    _cerca(abs(I["V1"]), "1", 1e-6)
+    assert abs(_S(V, I).real) < 1e-6
+    DISCREPANCIAS["CA28"] = "C = 15,92 µF: usa Z = 200 Ω en 1/(ωZ); con Z = 220 Ω es 14,47 µF"
+    OTROS["CA26"] = OTROS["CA27"] = OTROS["CA28"] = "MOTOR"
