@@ -1022,3 +1022,152 @@ def test_defecto_permanente_previo_en_otros_nudos():
     with pytest.raises(EntradaInvalida, match="mismos nudos"):
         _tr("I1 0 T 10\nR1 T 0 4\nC1 T 0 {1/45000}\nR2 T 0 36\nV1 P 0 24\nR3 P Q 20\nR4 Q 0 18\n",
             "I1 0 T 10\nR1 T 0 4\nC1 Q 0 {1/45000}\nR2 Q 0 36\nV1 P 0 24\nR3 P Q 20\nR4 Q 0 18\n", "C1")
+
+
+# ===========================================================================
+# Capítulo 13. Potencias en monofásica (51 problemas; 13.1–13.27 aquí)
+# ===========================================================================
+
+PENDIENTES = {f"13.{i}": "problema inverso de lecturas de aparatos (vatímetros, amperímetros, voltímetros): "
+                         "no incorporado en esta pasada" for i in range(28, 52)}
+SIN_MOTOR |= {"13.1", "13.2", "13.3", "13.4", "13.13", "13.14", "13.17", "13.18", "13.19", "13.20", "13.23",
+              "13.24", "13.25"}
+
+
+def test_13_1_a_13_4_y_13_13_a_13_25_aritmetica():
+    # pico: P = ½·Re(V·I*)
+    v, i = P(120, 45), P(10, -10)
+    _r((v * i.conjugate()).real / 2, "344.15")
+    DISCREPANCIAS["13.1"] = "P = 344,2 W: 600·cos 55° = 344,15 W"
+    _r(abs(v) * abs(i) / 2, "600")
+    v, i = P(80, 20), P(15, 60 - 90)
+    _r((v * i.conjugate()).real / 2, "385.7")
+    z = complex(30, -70)
+    _r(abs(120 / z) ** 2 * z.real / 2, "37.24")
+    _r(100 * 20 * math.cos(math.radians(22)) / 2, "927.2")
+    POT.update({"13.1": "pico", "13.2": "pico", "13.3": "pico", "13.4": "pico", "13.13": "pico", "13.14": "pico",
+                "13.17": "pico", "13.18": "pico"})
+    # 13.13
+    z = P(120, -20) / P(4, 10)
+    _r(z.real, "25.98")
+    _r(z.imag, "-15")
+    _r(math.cos(math.radians(30)), "0.866")
+    _r(120 * 4 / 2, "240")
+    # 13.14
+    zc = complex(60, 40)
+    _r(math.cos(cmath.phase(zc)), "0.832")
+    _r(150 ** 2 / abs(zc) / 2, "156")
+    # 13.17
+    s = P(60, -10) * P(1.5, 50).conjugate() / 2
+    _r(s.real, "22.5")
+    _r(s.imag, "-38.97")
+    _r(abs(s), "45")
+    _fasor(P(60, -10) / P(1.5, 50), "40", "-60")
+    # 13.18: S = V·I* (el libro aquí no divide por 2)
+    s = P(100, 85) * P(0.4, 15).conjugate()
+    _fasor(s, "40", "70")
+    _no(_r, abs(s), "44")
+    _r(s.real, "13.68")
+    z = P(100, 85) / P(0.4, 15)
+    _r(z.real, "85.5")
+    _r(math.cos(math.radians(70)), "0.342")
+    DISCREPANCIAS["13.18"] = ("S = 44∠70° VA, P = 15,05 W, Q = 41,35 var, Z = 94,06 + j258,4: con 100∠85° V y "
+                              "0,4∠15° A es S = 40∠70° (P = 13,68, Q = 37,59) y Z = 250∠70° = 85,5 + j234,9 Ω")
+    # 13.19 (eficaz)
+    s = 12000 * P(1, math.degrees(math.acos(0.856)))
+    _r(s.real, "10272")
+    _r(s.imag, "6204")
+    _r(12000 / 120 * math.sqrt(2), "141.4")
+    _fasor(120 ** 2 / s.conjugate(), "1.2", "31.13")
+    # 13.20
+    _r(math.cos(math.radians(75)), "0.259")
+    _r(math.sqrt(10000 * 250) * math.sqrt(2) / 1000, "2.236")
+    _no(_r, math.sqrt(10000 * 250) * math.sqrt(2) / 1000, "2.275")
+    DISCREPANCIAS["13.20"] = "V_máx = 2,275 kV: √(S·|Z|)·√2 = 2,236 kV"
+    # 13.23
+    s1 = 2000 * complex(1, -math.tan(math.acos(0.75)))
+    s2 = 4000 * complex(1, math.tan(math.acos(0.95)))
+    st = s1 + s2
+    _r(st.real / 1000, "6")
+    _r(st.imag / 1000, "-0.449")
+    _r(math.cos(cmath.phase(st)), "0.997")
+    # 13.24: falta P en el enunciado; de Q_comp sale P = 4 kW
+    w = 2 * math.pi * 50
+    p = 1685.6 / (math.tan(math.acos(0.8)) - math.tan(math.acos(0.95)))
+    _r(p, "4000")
+    _r(1685.6 / (w * 120 ** 2) * 1e6, "373")
+    DISCREPANCIAS["13.24"] = "el enunciado no da P; el Q_comp de la solución corresponde a P = 4 kW"
+    # 13.25
+    _r(140e3 / (2 * math.pi * 60 * 110 ** 2) * 1e3, "30.69")
+
+
+def test_13_5_a_13_12_circuitos():
+    V, I = _sol("V1 a 0 AC 5 30\nR1 a b 4\nC1 b 0 0.5\n")
+    _r((-V["a"] * I["V1"].conjugate()).real / 2, "2.5")
+    V, I = _sol("V1 a 0 AC 8 45\nR1 a b 3\nL1 b 0 1\n")
+    _r((-V["a"] * I["V1"].conjugate()).real / 2, "9.6")
+    V, I = _sol("I1 0 T AC 4 0\nR1 T a 20\nL1 a 0 10\nC1 a b 0.2\nV1 b 0 AC 60 30\n")
+    _r((-V["b"] * I["V1"].conjugate()).real / 2, "-207.8")
+    _r((V["T"] * (4 + 0j).conjugate()).real / 2, "367.8")
+    _r(abs(I["R1"]) ** 2 * 20 / 2, "160")
+    V, I = _sol("V1 a 0 AC 40 0\nR1 a b 8\nC1 b 0 0.5\nL1 b c 4\nV2 c 0 AC 20 90\n")
+    _r(abs(I["R1"]) ** 2 * 8 / 2, "100")
+    _r((-V["a"] * I["V1"].conjugate()).real / 2, "60")
+    _r((-V["c"] * I["V2"].conjugate()).real / 2, "40")
+    V2, I2 = _sol("V1 a 0 AC 40 0\nR1 a b 8\nC1 b 0 0.5\nL1 b c 4\nV2 0 c AC 20 90\n")
+    _r((-V2["a"] * I2["V1"].conjugate()).real / 2, "100")
+    DISCREPANCIAS["13.8"] = ("P_Vg1 = 100 W y P_Vg2 = 0 W: con V_g2 como se dibuja (+ arriba) son 60 W y 40 W "
+                             "(P_R = 100 W sí cuadra); lo del libro sale con V_g2 invertida")
+    POT.update({k: "pico" for k in ("13.5", "13.6", "13.7", "13.8", "13.9", "13.10")})
+    for net, zc, pm in (("V1 s 0 AC 10 0\nR1 s a 4\nR2 a m 8\nC1 m 0 {1/6}\nL1 a A 5\n", (2.93, -4.47), "2.37"),
+                        ("R1 T 0 8\nC1 T a 0.25\nI1 0 a AC 2 0\nL1 a A 10\nR2 A 0 5\n", (3.415, -0.731), "1.43")):
+        vth, zth, _ = _th(net, 1, "A", "0")
+        _r(zth.conjugate().real, f"{zc[0]}")
+        _r(zth.conjugate().imag, f"{zc[1]}")
+        _r(abs(vth) ** 2 / (8 * zth.real), pm)
+    _r(abs(_th("V1 s 0 AC 10 0\nR1 s a 4\nR2 a m 8\nC1 m 0 {1/6}\nL1 a A 5\n", 1, "A", "0")[0]), "7.45")
+    # 13.11 / 13.12: R_C = |Z_th|
+    for net, rc, pm in (("V1 s 0 AC 150 30\nR1 s x 40\nC1 x A {1/30}\nL1 A 0 20\n", "24.25", "39.29"),
+                        ("V1 s 0 AC 120 60\nR1 s x 80\nL1 x A 60\nR2 A 0 90\nC1 A 0 {1/30}\n", "30", "9.88")):
+        vth, zth, _ = _th(net, 1, "A", "0")
+        _r(abs(zth), rc)
+        r = abs(zth)
+        _r(abs(vth) ** 2 * r / abs(zth + r) ** 2 / 2, pm)
+    POT.update({"13.11": "pico", "13.12": "pico"})
+
+
+def test_13_15_a_13_27():
+    V, I = _sol("V1 a 0 AC 30 0\nR1 a b 6\nC1 b 0 0.5\nR2 b 0 4\n")
+    s = -V["a"] * I["V1"].conjugate()
+    _r(math.cos(cmath.phase(s)), "0.973")
+    assert s.imag < 0                                      # capacitivo
+    _r(s.real, "125")
+    POT["13.15"] = "eficaz"
+    V, I = _sol("V1 a 0 AC 40 0\nR1 a b 10\nL1 b 0 4\nR2 b c 8\nC1 c 0 {1/6}\n")
+    s = -V["a"] * I["V1"].conjugate()
+    _r(math.cos(cmath.phase(s)), "0.936")
+    assert s.imag > 0
+    _r(s.real, "118")
+    POT["13.16"] = "eficaz"
+    # 13.21 / 13.22 (eficaz)
+    V, I = _sol("V1 a 0 AC 220 0\nR1 a b 4\nL1 b c 2\nR2 c d 15\nC1 d 0 0.1\n")
+    s = V["c"] * I["R2"].conjugate()
+    _fasor(s, "2053", "-33.7")
+    _r(s.real, "1708")
+    _r(s.imag, "-1139")
+    V, I = _sol(f"V1 a 0 AC 120 10\nR1 a x {60 * math.cos(math.radians(30))}\nC1 x 0 {1 / (60 * math.sin(math.radians(30)))}\n"
+                f"R2 a y {40 * math.cos(math.radians(45))}\nL1 y 0 {40 * math.sin(math.radians(45))}\n")
+    s = -V["a"] * I["V1"].conjugate()
+    _fasor(s, "481.6", "16.22")
+    DISCREPANCIAS["13.22"] = "fase de S_V 16,23°: es 16,225°"
+    DISCREPANCIAS["13.10"] = "R de Z_C 3,42 Ω: es 3,4146 Ω"
+    _r(math.cos(cmath.phase(s)), "0.96")
+    POT.update({"13.21": "eficaz", "13.22": "eficaz", "13.26": "eficaz", "13.27": "eficaz"})
+    # 13.26 / 13.27: vatímetros
+    V, I = _sol("V1 a 0 AC 150 0\nR1 a b 12\nL1 b w 10\nR2 w c 8\nC1 c 0 {1/16}\n")
+    w = (V["w"] * I["R2"].conjugate()).real
+    _r(w, "412.8")
+    _no(_r, w, "432.7")
+    DISCREPANCIAS["13.26"] = "W = 432,7 W: la carga 8 − j16 Ω con I = 150/(20 − j6) absorbe 412,8 W (eficaz)"
+    V, I = _sol("V1 a 0 AC 120 0\nR1 a b 4\nC1 b c 0.5\nL1 c 0 9\nR2 c 0 12\n")
+    _r((V["a"] * I["R1"].conjugate()).real, "1437")
