@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-11-01 - Circuitos: exámenes resueltos de Teoria/Anàlisi de Circuits
+
+- 13 PDF aportados por el usuario (no están en el repo; SHA-256 en la prueba): Finals 12-13 a 19-20, Reavaluacions 13 a 20 y Anàlisi de Circuits 5-7-2024. Unos 45 apartados en `test_circuits_examenes_tc_resueltos.py` (49 pruebas). Oráculos: MNA simbólico (o `MnaS` por encima de 8 incógnitas), Laplace exacto, `solve_fasorial`, `solve_con_diodos` y `calc_fourier_filtro`.
+- 16 discrepancias de las resoluciones nombradas (errores de signo, de dimensión y de cálculo, datos distintos del enunciado, redondeos) y 8 apartados fuera, con el motivo. Tres mutaciones de fórmulas oficiales detectadas.
+- Sin defectos del motor. Límite anotado: con F/G leídas de SPICE (ganancia guardada negada), un símbolo en `transferencia_mna` representa −β. El criterio (b) sigue sin cumplir.
+
 ## 2026-10-31 (10) - Circuitos: transitorios resueltos de CCE y tres defectos del motor
 
 - 12 PDF aportados por el usuario (no están en el repo; SHA-256 en la prueba): 19 problemas de transitorios RC/RL, con conmutadores, fuentes por tramos, diodos y zéner, en `test_circuits_ejercicios_cce_transitorios.py` (21), contra `solve_transitorio` / `solve_con_diodos`. Discrepancias de las resoluciones nombradas en `DISCREPANCIAS` y en el gate CI0–CI5 §3.1 (tres errores de cálculo, dos con datos distintos del enunciado y cuatro de redondeo).

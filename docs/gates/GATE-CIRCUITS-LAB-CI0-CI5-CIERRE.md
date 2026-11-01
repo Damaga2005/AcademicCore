@@ -119,10 +119,50 @@ destapó **tres defectos del motor**, corregidos con regresión y mutación:
   arreglarlo apareció una partición espuria de 1e-55 s por el mismo redondeo.
   `test_circuits_ci2_transitorio_regresiones.py`.
 
+**Exámenes resueltos de Teoria/Anàlisi de Circuits (2026-11-01).** 13 PDF
+(Finals 12-13 a 19-20, Reavaluacions 13 a 20 y la de Anàlisi de Circuits de
+5-7-2024), con unos 45 apartados contrastables, en
+`test_circuits_examenes_tc_resueltos.py` (49 pruebas). Cada problema va al
+motor que le toca:
+
+- `H(s)` con op-amp o fuentes dependientes: MNA simbólico, con igualdad exacta
+  en puntos racionales. Por encima de su tope de 8 incógnitas, `MnaS` en `s`
+  real a 50 cifras.
+- `V(s)` con condiciones iniciales y ecuaciones de estado: Laplace exacto, con
+  igualdad de razones normalizadas.
+- RPS y potencias: `solve_fasorial`.
+- Transitorios con diodo: `solve_con_diodos`.
+- Fourier: `calc_fourier_filtro`.
+
+Las resoluciones tienen **16 discrepancias** nombradas en el test. Errores:
+- R13 P2: escribe `i_L(0)·C` donde va `i_L(0)/C`.
+- F13-14 P3: falta `+V_A` en V_O.
+- R19 P7 y R20 P6: signos de la transformada y de B.
+- F16-17 P5: fase del 5.º armónico.
+- F17-18 P5: «K ≪ 1» cuando K = 1 + R4/R3 → 1.
+- R18 P3: armónicos corridos un índice.
+- R24 P1: t1 = t0 + 5,24 ms cuando es 26,94 ms.
+
+El resto son datos distintos del enunciado (F16-17: R = 10 Ω frente a 100 Ω),
+aproximaciones, truncamientos y formas generales sobredimensionadas. Lo
+cualitativo y lo que no tiene resolución queda en `FUERA` (8 entradas), con
+el motivo.
+
+Tres mutaciones de fórmulas oficiales se detectan.
+
+No apareció ningún defecto del motor. Sí una **trampa de convenio**: el
+parser SPICE guarda negada la ganancia de F/G (paso al convenio canónico, y
+lo avisa). Un símbolo puesto sobre esa F en `transferencia_mna` vale −β, y el
+segundo camino, coherente con el valor guardado, «coincide». No se ha
+cambiado; queda anotada como límite.
+
 Esto acerca (b) para **BJT, MOS y diodos de CCE**, pero no lo cumple: la
 autoría de las resoluciones no consta (hay puntuaciones, que sugieren una
 corrección, pero no es una solución oficial firmada), faltan los temas de
 análisis de circuitos lineales (CI-1) y los exámenes de Análisis de Circuitos.
+Con los exámenes de TC/AC (2026-11-01) hay ya material de AC con resolución,
+pero tampoco consta como solución oficial firmada y solo uno es de Anàlisi de
+Circuits: (b) sigue **sin cumplir**.
 
 CI-1 (a): `tests/test_circuits_ci1.py` y las de auditoría pasan (§6). Cambio
 en esta rama: `resolver_dc`, ante una matriz singular o incompatible, añade al
