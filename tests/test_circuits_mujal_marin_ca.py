@@ -1194,7 +1194,7 @@ def test_inventario_ca():
     # recuento por clase (lo que el informe y el gate citan)
     motor = con_prueba - SIN_MOTOR
     assert len(con_prueba) == 239 - len(fuera) - len(pend)
-    assert (len(motor), len(con_prueba & SIN_MOTOR), len(fuera), len(pend)) == (124, 30, 15, 70), \
+    assert (len(motor), len(con_prueba & SIN_MOTOR), len(fuera), len(pend)) == (125, 30, 15, 69), \
         (len(motor), len(con_prueba & SIN_MOTOR), len(fuera), len(pend))
 
 
@@ -1202,7 +1202,7 @@ def test_inventario_ca():
 # Capítulo 14. Trifásica (33 problemas; 14.1–14.5 aquí)
 # ===========================================================================
 
-for _k in range(1, 9):
+for _k in range(1, 10):
     PENDIENTES.pop(f"14.{_k}")
 
 
@@ -1357,3 +1357,22 @@ def test_14_6_a_14_8_cascada():
     _no(_r, e, "266.84")
     DISCREPANCIAS["14.8"] = (f"e) |U_L| = 266,84 V: con los mismos C en triángulo (equivalen a estrella de "
                              f"X/3) y 380 V en la carga sale {e:.2f} V")
+
+
+def test_14_9_lamparas_y_motor_con_aron():
+    vf = 380 / math.sqrt(3)
+    i1 = 6000 / (3 * vf)
+    i2 = 20 * 736 / 0.85 / (math.sqrt(3) * 380 * 0.8)
+    _r(i1, "9.12")
+    _r(i2, "32.89")
+    V, I = _trifasica_n(1, 0, [(complex(0.1, 0.2), vf / i1 + 0j, None, None),
+                               (1e-30, vf / i2 * P(1, 36.87), None, None)])
+    vrn = V["R1"] - V["N1"]
+    k = vf / abs(vrn) * P(1, -math.degrees(cmath.phase(vrn)))
+    ir, is_ = -I["V1"] * k, -I["V2"] * k
+    _fasor(ir, "40.55", "-29.11")
+    _r(abs(V["R"] - V["S"]) * abs(k), "393.07")
+    _r(((V["R"] - V["T"]) * k * ir.conjugate()).real, "15939")     # Aron: W1 = Re(U_RT·I_R*)
+    w2 = ((V["S"] - V["T"]) * k * is_.conjugate()).real
+    _r(w2, "7871")
+    DISCREPANCIAS["14.9"] = "W₂ = 7872 W: es 7871,3 W"

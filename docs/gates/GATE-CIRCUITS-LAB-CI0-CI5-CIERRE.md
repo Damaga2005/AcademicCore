@@ -244,10 +244,10 @@ y una prueba de que una diferencia real (10⁻¹⁵ frente a 0, o relativa
 
 | clase | problemas |
 |---|---|
-| con el motor: `solve_fasorial`, `analyze_ac_thevenin`, `solve_transitorio` | 124 |
+| con el motor: `solve_fasorial`, `analyze_ac_thevenin`, `solve_transitorio` | 125 |
 | aritmética de señales o fasores sin circuito (no ejercita el motor), u oráculo propio (MNA complejo mínimo del test) para acoplos múltiples | 30 |
 | fuera: datos ausentes o lectura dudosa (9.5, 11.10, 12.23), o fuera del alcance del motor (12 transitorios con fuente sinusoidal u orden > 1) | 15 |
-| **pendientes**: 13.28–13.51 (problemas inversos de lecturas de aparatos), 14.9–14.33 (trifásica) y cap. 15 (distribución, 21) | 70 |
+| **pendientes**: 13.28–13.51 (problemas inversos de lecturas de aparatos), 14.10–14.33 (trifásica) y cap. 15 (distribución, 21) | 69 |
 
 Hay muchas discrepancias del libro, cada una con su valor exacto en `DISCREPANCIAS`.
 Entre ellas:
@@ -281,9 +281,9 @@ Con esto, **CI-1 cumple (b) dentro de este alcance**: 119 circuitos resistivos
 de continua, con fuentes independientes y dependientes, mallas, nudos,
 superposición, sustitución, reciprocidad, Millman, Thévenin, Norton y máxima
 potencia. No prueba la continua en general. **CI-2 sigue sin (b) completo**: de los
-239 problemas de alterna faltan 70 (13.28–13.51, 14.9–14.33 y el capítulo 15), y 15
+239 problemas de alterna faltan 69 (13.28–13.51, 14.10–14.33 y el capítulo 15), y 15
 quedan fuera. Lo que hay cubre alterna, filtros, acoplados, resonancia,
-transitorios de orden 1 en continua y potencias monofásicas directas y la trifásica equilibrada de 14.1–14.8.
+transitorios de orden 1 en continua y potencias monofásicas directas y la trifásica equilibrada de 14.1–14.9.
 
 CI-1 (a): `tests/test_circuits_ci1.py` y las de auditoría pasan (§6). Cambio
 en esta rama: `resolver_dc`, ante una matriz singular o incompatible, añade al
@@ -451,8 +451,8 @@ Local, Linux, Python 3.13.18, `requirements-lock.txt` + `requirements-dev.txt`
    soluciones oficiales al repositorio, o aceptar el cierre sin (b).
    **En parte decidido** (2026-11-01): el usuario acepta como prueba los
    problemas resueltos de Mujal-Marín, Altet y Boix-Rull. CI-1 cumple (b) con
-   Mujal-Marín cap. 1–6 (§3.2). Para CI-2 faltan 13.28–13.51, 14.9–14.33 y el cap. 15
-   de Mujal-Marín (70 problemas; el usuario pidió incorporar los cap. 7–15 y
+   Mujal-Marín cap. 1–6 (§3.2). Para CI-2 faltan 13.28–13.51, 14.10–14.33 y el cap. 15
+   de Mujal-Marín (69 problemas; el usuario pidió incorporar los cap. 7–15 y
    están en curso).
 3. **Biblioteca de piezas con nombre** (§7.3): de qué hojas de datos salen los
    parámetros (regla de procedencia).
