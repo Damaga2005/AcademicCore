@@ -239,13 +239,52 @@ correcta. `verificacion.verifica` añade ahora un suelo absoluto de
 y una prueba de que una diferencia real (10⁻¹⁵ frente a 0, o relativa
 > 10⁻⁹) se sigue rechazando.
 
+**Mujal-Marín, cap. 7–15 (alterna; 239 problemas, el 12.15 impreso como «2.15»)** en
+`tests/test_circuits_mujal_marin_ca.py`; el recuento lo fija `test_inventario_ca`:
+
+| clase | problemas |
+|---|---|
+| con el motor: `solve_fasorial`, `analyze_ac_thevenin`, `solve_transitorio` | 116 |
+| aritmética de señales o fasores sin circuito (no ejercita el motor), u oráculo propio (MNA complejo mínimo del test) para acoplos múltiples | 30 |
+| fuera: datos ausentes o lectura dudosa (9.5, 11.10, 12.23), o fuera del alcance del motor (12 transitorios con fuente sinusoidal u orden > 1) | 15 |
+| **pendientes**: 13.28–13.51 (problemas inversos de lecturas de aparatos), cap. 14 (trifásica, 33) y cap. 15 (distribución, 21) | 78 |
+
+Hay muchas discrepancias del libro, cada una con su valor exacto en `DISCREPANCIAS`.
+Entre ellas:
+
+- f₀ calculada con 0,4 µF donde la figura dice 4 µF (11.1);
+- ω₀ = 1000 rad/s donde es 7071 (11.2);
+- unidades MHz/µH por Hz/H (9.3);
+- polaridades invertidas (7.27, 13.8);
+- t sin desplazar tras la segunda conmutación (12.24).
+
+El libro mezcla los convenios de potencia de pico y eficaz; `POT` dice cuál
+reproduce cada valor.
+
+**Dos defectos del motor más, hallados y corregidos:**
+
+- `spice.py`: la fase de «AC mag fase» se guardaba solo en `ac_phase`, pero el
+  RPS lee `phase`, así que se perdía en silencio. Afectaba a cualquier circuito
+  con fuentes desfasadas.
+- `transitorio.py`: si el circuito previo tenía el almacenador en otros nudos,
+  el permanente previo se medía en los nudos del tramo 0, y x(0⁺) salía falso
+  sin aviso. Ahora falla cerrado.
+
+Ambos tienen regresión, y la de la fase falla sin el arreglo. Límites del motor
+registrados, que no son defectos:
+
+- una bobina en dos K se rechaza, queda en el informe del parser, y la prueba
+  lo convierte en fallo;
+- el motor de tramos es de orden 1 y solo admite continua.
+
 Con esto, **CI-1 cumple (b) dentro de este alcance**: 119 circuitos resistivos
 de continua, con fuentes independientes y dependientes, mallas, nudos,
 superposición, sustitución, reciprocidad, Millman, Thévenin, Norton y máxima
-potencia. No prueba la continua en general. **CI-2 sigue sin (b)**: los
-capítulos 7–15 (alterna, acoplados, resonancia, transitorios, potencias,
-trifásica, distribución; 239 problemas) no están incorporados, y las
-resoluciones de los exámenes de TC/AC no constan como soluciones oficiales.
+potencia. No prueba la continua en general. **CI-2 sigue sin (b) completo**: de los
+239 problemas de alterna faltan 78 (13.28–13.51 y los capítulos 14 y 15), y 15
+quedan fuera. Lo que hay cubre alterna, filtros, acoplados, resonancia,
+transitorios de orden 1 en continua y potencias monofásicas directas, pero no
+la trifásica.
 
 CI-1 (a): `tests/test_circuits_ci1.py` y las de auditoría pasan (§6). Cambio
 en esta rama: `resolver_dc`, ante una matriz singular o incompatible, añade al
@@ -413,9 +452,9 @@ Local, Linux, Python 3.13.18, `requirements-lock.txt` + `requirements-dev.txt`
    soluciones oficiales al repositorio, o aceptar el cierre sin (b).
    **En parte decidido** (2026-11-01): el usuario acepta como prueba los
    problemas resueltos de Mujal-Marín, Altet y Boix-Rull. CI-1 cumple (b) con
-   Mujal-Marín cap. 1–6 (§3.2). Para CI-2 falta incorporar los cap. 7–15, o
-   que el usuario acepte también las resoluciones de los exámenes de TC/AC ya
-   incorporadas.
+   Mujal-Marín cap. 1–6 (§3.2). Para CI-2 faltan 13.28–13.51 y los cap. 14–15
+   de Mujal-Marín (78 problemas; el usuario pidió incorporar los cap. 7–15 y
+   están en curso).
 3. **Biblioteca de piezas con nombre** (§7.3): de qué hojas de datos salen los
    parámetros (regla de procedencia).
 

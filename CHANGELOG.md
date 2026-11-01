@@ -1,5 +1,18 @@
 # Changelog
 
+## 2026-11-01 (4) - Circuitos: alterna de Mujal-Marín (cap. 7–13.27) y dos defectos del motor
+
+- `tests/test_circuits_mujal_marin_ca.py` (64 pruebas). De los 239 problemas de los cap. 7–15:
+  - 116 con el motor (`solve_fasorial`, `analyze_ac_thevenin`, `solve_transitorio`);
+  - 30 de aritmética sin circuito, o con un oráculo propio para acoplos múltiples;
+  - 15 fuera, con su motivo;
+  - **78 pendientes**: 13.28–13.51, trifásica (cap. 14) y distribución (cap. 15).
+  El recuento lo fija `test_inventario_ca`.
+- **Defecto corregido** (`spice.py`): la fase de «AC mag fase» se perdía en silencio, porque el parser la guardaba en `ac_phase` y el RPS lee `phase`. Regresión que falla sin el arreglo.
+- **Defecto corregido** (`transitorio.py`): con el almacenador en otros nudos en el circuito previo, x(0⁺) salía falso sin aviso. Ahora `EntradaInvalida`, con regresión.
+- Muchas discrepancias del libro, con su valor exacto (C de 0,4 µF por 4 µF, unidades, polaridades, t sin desplazar…). El libro mezcla los convenios de potencia de pico y eficaz; `POT` lo registra por problema.
+- Gate: CI-2 sigue sin (b) completo (faltan la trifásica y la distribución).
+
 ## 2026-11-01 (3) - Circuitos: problemas resueltos de continua (Mujal-Marín, UPC) y un defecto del verificador
 
 - Búsqueda en Internet: los exámenes con solución de UPCommons y Aprèn piden usuario UPC (401). Hay tres obras de la UPC en abierto, y el usuario las acepta como prueba para el criterio (b).

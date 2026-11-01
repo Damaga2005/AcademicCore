@@ -1173,3 +1173,26 @@ def test_13_15_a_13_27():
     DISCREPANCIAS["13.26"] = "W = 432,7 W: la carga 8 − j16 Ω con I = 150/(20 − j6) absorbe 412,8 W (eficaz)"
     V, I = _sol("V1 a 0 AC 120 0\nR1 a b 4\nC1 b c 0.5\nL1 c 0 9\nR2 c 0 12\n")
     _r((V["a"] * I["R1"].conjugate()).real, "1437")
+
+
+# ===========================================================================
+# Inventario de los capítulos 7–15 (238 problemas): qué está y con qué evidencia
+# ===========================================================================
+
+PENDIENTES.update({f"14.{i}": "trifásica: no incorporado en esta pasada" for i in range(1, 34)})
+PENDIENTES.update({f"15.{i}": "sistemas de distribución: no incorporado en esta pasada" for i in range(1, 22)})
+_N = {7: 40, 8: 4, 9: 10, 10: 20, 11: 10, 12: 50, 13: 51, 14: 33, 15: 21}
+
+
+def test_inventario_ca():
+    todos = {f"{c}.{i}" for c, n in _N.items() for i in range(1, n + 1)}
+    assert len(todos) == 239
+    fuera = set(FUERA) | set(FUERA_MOTOR)
+    pend = set(PENDIENTES)
+    assert not (fuera & pend)
+    con_prueba = todos - fuera - pend
+    # recuento por clase (lo que el informe y el gate citan)
+    motor = con_prueba - SIN_MOTOR
+    assert len(con_prueba) == 239 - len(fuera) - len(pend)
+    assert (len(motor), len(con_prueba & SIN_MOTOR), len(fuera), len(pend)) == (116, 30, 15, 78), \
+        (len(motor), len(con_prueba & SIN_MOTOR), len(fuera), len(pend))
