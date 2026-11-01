@@ -1,13 +1,12 @@
 # Changelog
 
-## 2026-11-01 (7) - Circuitos: Altet (Treball 1-4) con el motor e inventario de Boix-Rull
+## 2026-11-01 (7) - Circuitos: Altet y Boix-Rull incorporados (con motor y ngspice)
 
-- Acceso a UPCommons concedido; se descargaron el PDF de enunciados y los cuatro RAR (SHA-256 en `docs/labs/CIRCUITS_FUENTES_PENDIENTES_Y_LIMITES.md` §1.1). Los RAR son presentaciones Prezi: se extrajeron con `unar`, no se ejecutó nada.
-- `tests/test_circuits_altet.py` (11 pruebas pasan en local): Treball 1 y 2 (transitorios, con segundo camino por DC/Thévenin y RK4) y Treball 3 y 4 (continua con dependientes, todos los métodos aplicables y Tellegen). Treball 5 (Zener) fuera: sin solución en los RAR. 9 de 9 mutaciones de datos detectadas; no es un conjunto exhaustivo.
-- Hallazgos en las soluciones de los estudiantes: Vc(44 ms) = 5,71 V impreso frente a 5,4715 V de su fórmula (Treball 2 e); la tabla de f) copia filas de e) con otros tiempos. Las cifras de Treball 1, 3 y 4 coinciden con el motor.
-- El PDF de Altet atribuye la revisión de las soluciones a Josep Altet; no verificado. Lecturas de figura dudosas, en `LECTURAS`.
-- Boix-Rull: corregido que no sea un libro de problemas. `docs/labs/CIRCUITS_BOIX_RULL_INVENTARIO.md` localiza 90 problemas (CC1-35, BC1-5, CF1-3, CA1-28, TR1-21 salvo TR8 y TR10, sin localizar). **0 clasificados, 0 transcritos, 0 probados.**
-- Sin cambios de código del motor. Suite completa y CI no ejecutados; solo `tests/test_circuits_altet.py` en local.
+- Acceso a UPCommons concedido. PDF de enunciados y cuatro RAR de Altet (presentaciones Prezi: extraídos con `unar`, sin ejecutar nada) y PDF de Boix-Rull descargados; SHA-256 en `docs/labs/CIRCUITS_FUENTES_PENDIENTES_Y_LIMITES.md`.
+- **Altet**: `tests/test_circuits_altet.py` (11 pruebas: Treball 1 y 2 transitorios, 3 y 4 continua con dependientes) y `tests/test_circuits_altet_ngspice.py` (7 pruebas con ngspice 42 real: interruptores PWL en Treball 1 y 2, `.op` en 3 y 4, Treball 5 Zener con modelo de ruptura y con el motor). Treball 5 no tiene solución impresa (el enlace ya no resuelve); se verifica contra la función a mano. Dos tablas de los estudiantes tienen errores (Vc(44 ms) = 5,71 V frente a 5,4715; la tabla de f copia filas de e). El PDF atribuye la revisión a Josep Altet; no verificado.
+- **Boix-Rull** (corregido: sí es un libro de problemas): `tests/test_circuits_boix_rull.py` (112 pruebas). 92 problemas: 71 con motor, 12 de aritmética exacta sin circuito, 8 con oráculo numérico propio, 1 fuera (TR21: el enunciado no da datos). Figuras y soluciones leídas de las imágenes de las páginas. Diez soluciones impresas con cifras que no cuadran (p. ej. CA28: C = 15,92 µF usa 200 Ω en vez de 220 Ω; TR3: «4,68 V»; BC3: valor rotulado a 100 ms que es de 10 ms).
+- Hallazgos del motor/pruebas: no hay Zener nativo (se compone con dos diodos); `parse_spice` anota en `InformeSpice.ignoradas` los valores ilegibles y el `red()` laxo de los exámenes descarta ese informe (helper estricto añadido). Ningún defecto del motor.
+- Evidencia: 112 + 11 + 7 pruebas pasan en local; 13 de 13 mutaciones de datos detectadas en Boix-Rull y 5 de 5 en Altet-ngspice (no exhaustivas). `CIRCUITS_MATRIX.md` regenerada. Suite completa y CI de GitHub no ejecutados.
 
 ## 2026-11-01 (6) - Circuitos: dónde están Altet y Boix-Rull, y límites del motor
 

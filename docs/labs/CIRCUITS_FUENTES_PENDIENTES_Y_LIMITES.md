@@ -86,27 +86,23 @@ de UPCommons y Aprèn devolvieron HTTP 401 (piden usuario UPC).
 
 ### 1.2 Boix y Rull, *Circuits elèctrics* (ETSEIB / ETSECCPB)
 
-- Autores: Oriol Boix Aragonès y Joan Rull Duran. Texto de teoría en catalán.
-  **Corrección (2026-11-01):** a partir de la p. 72 del PDF hay una colección
-  de problemas con solución desarrollada (CC1–35, BC1–5, CF1–3, CA1–28,
-  TR1–21). Inventario: `docs/labs/CIRCUITS_BOIX_RULL_INVENTARIO.md`
-  (90 localizados, TR8 y TR10 sin localizar, 0 transcritos).
+- Autores: Oriol Boix Aragonès y Joan Rull Duran. Texto de teoría en catalán con
+  una colección de problemas resueltos a partir de la p. 72 del PDF (se anotó
+  antes, por error, que no era un libro de problemas).
 - Ficha en UPCommons: `https://upcommons.upc.edu/handle/2117/171707`.
-- PDF (159 páginas; el título interno es «CIRCUITS ELÉCTRICS.pdf»):
-  `https://upcommons.upc.edu/server/api/core/bitstreams/20373a26-c1fd-4343-87ef-7b3517c3a2e7/content`.
-- SHA-256: `488322d2f71e89046db72d3a9690bc6159c2bddfda073016df4d457078428786`.
-- **Por qué no se incorporó (corregido):** el inventario está hecho, pero
-  falta clasificar y transcribir 90 problemas con figuras escaneadas. Es
-  trabajo grande y no está hecho. Se anotó antes que no era un libro de
-  problemas: era un error.
-  - `pdftotext -layout` encuentra la palabra «exemple» solo 5 veces, pero el
-    recuento no es fiable: la portada tiene el texto superpuesto.
-- **Qué falta:**
-  1. Hacer un inventario página a página, por ejemplo renderizando a 150–200
-     ppp con `pdftoppm`.
-  2. Clasificar cada ejemplo como numérico, literal o cualitativo.
-  3. Transcribir solo los que tengan resultado contrastable, con el mismo
-     patrón de pruebas.
+- PDF (159 páginas): `https://upcommons.upc.edu/server/api/core/bitstreams/20373a26-c1fd-4343-87ef-7b3517c3a2e7/content`.
+- SHA-256: `488322d2f71e89046db72d3a9690bc6159c2bddfda073016df4d457078428786`
+  (verificado el 2026-11-01).
+- **Estado (2026-11-01):** incorporado. 92 problemas: 71 con motor, 12 de
+  aritmética sin circuito, 8 con oráculo numérico propio y 1 fuera (TR21: el
+  enunciado no da datos). Detalle por problema en
+  `docs/labs/CIRCUITS_BOIX_RULL_INVENTARIO.md`; pruebas en
+  `tests/test_circuits_boix_rull.py` (112 pruebas pasan en local; 13 de 13
+  mutaciones de datos detectadas, no exhaustivas). CI no ejecutado.
+- Diez soluciones impresas tienen cifras que no cuadran con el valor exacto
+  (tabla del inventario): redondeos intermedios, un denominador 200 en lugar de
+  220 (CA28), una unidad errónea (TR3) y un valor rotulado con el instante
+  equivocado (BC3).
 
 ### 1.3 La obra ya incorporada, como referencia
 
@@ -132,6 +128,8 @@ hallaron están corregidos y tienen regresión; se listan en el gate, §3.1 y
 | 4 | El parser SPICE **rechaza una bobina que aparece en dos K** (acoplos múltiples). Queda en el informe de líneas ignoradas | `spice.py` («acoplos múltiples fuera del alcance») | `test_acoplos_multiples_se_rechazan_en_voz_alta` | Mujal 10.2, 10.5, 10.17, 10.19 y 10.20: se prueban con un MNA complejo propio del test (`_mna_mutuas`), no con el motor |
 | 5 | El **MNA simbólico** tiene un tope de 8 incógnitas (`TOPE_MNA`). Con 10 incógnitas, medido, tarda 14 s | `mna_simbolico.py` | `GATE-CIRCUITS-LAB-CI2-LIMITES.md` | exámenes TC/AC por encima del tope: se resuelven con `MnaS` en `s` real a 50 cifras |
 | 6 | **Convenio F/G:** el parser guarda negada la ganancia de F y G (paso al convenio canónico, y lo avisa). Un símbolo puesto sobre esa F en `transferencia_mna` vale −β, y el segundo camino «coincide» porque usa el mismo valor guardado | `spice.py` | gate §3.1 (exámenes TC/AC) | nada; es una trampa para quien escribe pruebas |
+| 8 | **No hay diodo Zener nativo** en el solver a tramos (`ModeloDiodo`: IDEAL, VGAMMA, VGAMMA_RS). Se compone con un diodo directo y una rama de ruptura (diodo ideal + fuente VZ) | `tramos.py` | `tests/test_circuits_altet_ngspice.py` (Treball 5) | modelado a mano; la composición se contrasta con la función a mano y con ngspice |
+| 9 | **Trampa de pruebas:** `parse_spice` no lanza ante un valor ilegible (p. ej. `21/2`): anota la línea en `InformeSpice.ignoradas` y resuelve el circuito sin esa fuente. El `red()` de `test_circuits_examenes_tc_resueltos` descarta ese informe | `spice.py`; helper laxo | `red()` estricto en `tests/test_circuits_altet.py` y `test_circuits_boix_rull.py` | nada; hay que usar el `red()` estricto o comprobar `ignoradas` |
 | 7 | **No hay modelo de línea de distribución** (γ, sección, momentos eléctricos) ni tablas reglamentarias (ITC-BT-06/07/19, catálogos) | no existe en el motor | `TABLAS_ITC` en `test_circuits_mujal_marin_ca.py` (un registro por problema) | en el cap. 15, todo lo que depende de tablas. La parte eléctrica se prueba modelando la línea como red resistiva con `solve_fasorial` |
 
 Notas:
@@ -151,7 +149,8 @@ Notas:
 - Que las soluciones de Altet sean correctas: dos tablas impresas tienen
   errores. Treball 1–4 se contrastan con el motor, no con una fuente oficial
   adicional.
-- Que Boix-Rull esté incorporado: solo está inventariado.
+- Que Boix-Rull esté demostrado en general: 71 circuitos con el motor, 21 sin él
+  (aritmética y oráculo numérico propio), 1 fuera.
 - Que la lista de límites sea exhaustiva. Solo recoge lo que apareció al
   contrastar los problemas citados. Otros límites del motor están en los
   gates de cada fase, por ejemplo `GATE-CIRCUITS-LAB-CI2-LIMITES.md`.

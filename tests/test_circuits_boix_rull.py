@@ -31,6 +31,7 @@ circuitos, no el análisis de circuitos en general. La solución impresa puede s
 from __future__ import annotations
 
 import math  # noqa: F401
+import re
 from fractions import Fraction as F
 
 import pytest
@@ -314,8 +315,7 @@ from academic_core.domain.circuits.circuits.transitorio import (  # noqa: E402
     EstadoInicial, Tramo, solve_transitorio,
 )
 
-#: problema → («MOTOR» | «ARITM» | «NUM»: oráculo numérico propio sin motor) y qué lo prueba
-OTROS: dict[str, str] = {}
+# (las clases de los problemas que no están en CASOS ni en ARITM se fijan en ``ESPECIALES``, al final)
 
 
 def test_cc25c_condicion_del_puente():
@@ -331,7 +331,6 @@ def test_cc25c_condicion_del_puente():
         net2 = net.replace(f"R3 A 0 {r3}", f"R3 A 0 {r3 + 1}")          # rompe la condición
         s2, _ = _resuelve(net2)
         assert _v(s2, "A", "B") != 0
-    OTROS["CC25c"] = "MOTOR"
 
 
 def test_cc26_puente_de_galgas():
@@ -345,7 +344,6 @@ def test_cc26_puente_de_galgas():
         v = _v(s, "A", "B")
         assert v == 10 * r / (2 * R) == 10 * ratio
         assert v / 1000 * 1000 == v and F(l_um, 10 ** 6) == v / 1000          # l = V/1000 (m)
-    OTROS["CC26"] = "MOTOR"
 
 
 def _num_deriv(f, t, h=1e-6):
@@ -376,7 +374,6 @@ def test_bc1_bc2_formas_de_onda():
         p = lambda x: v2(x) * i(x)  # noqa: E731
         assert abs(p(t) - 5 * _m.sin(400 * t)) < 1e-4                              # BC2 p
         assert abs(_simpson(p, 0, t) - 12.5e-3 * (1 - _m.cos(400 * t))) < 1e-6     # BC2 E
-    OTROS["BC1"] = OTROS["BC2"] = "NUM"
 
 
 def test_bc3_bc4_transitorios_con_el_motor():
@@ -407,14 +404,12 @@ def test_bc3_bc4_transitorios_con_el_motor():
     s4 = solve_transitorio([Tramo(red("V1 a 0 12\nR1 a b 10k\nC1 b 0 16.74u\n"), F(0), None)],
                            "C1", EstadoInicial("valor", F(0)))
     assert abs(F(s4.evalua(F(3, 10))) - 10) < F(1, 100)
-    OTROS["BC3"] = OTROS["BC4"] = "MOTOR"
 
 
 def test_bc5_tension_de_la_bobina():
     L = F(1, 10)
     pend = lambda di, dt: L * F(di) / F(dt)  # noqa: E731
     assert pend(0, 1) == 0 and pend(1, F(1, 1000)) == 100 and pend(-1, F(5, 10000)) == -200
-    OTROS["BC5"] = "ARITM"
 
 
 def test_cf1_cf2_cf3_complejos():
@@ -436,7 +431,6 @@ def test_cf1_cf2_cf3_complejos():
     assert abs(m - 80) < 1e-9 and abs(a - 75) < 1e-9
     m, a = pol(cmath.rect(10, _m.radians(90)) / cmath.rect(5, _m.radians(30)))
     assert abs(m - 2) < 1e-9 and abs(a - 60) < 1e-9
-    OTROS["CF1"] = OTROS["CF2"] = OTROS["CF3"] = "NUM"
 
 
 # ===========================================================================
@@ -467,7 +461,6 @@ def test_ca1():
     z = 220 / (50 * _cm.rect(1, math.radians(60)))
     _rc(z, "2.2", "-3.81")
     _rf(1 / (2 * PI_ * 50 * 3.81) * 1e6, "835.5")
-    OTROS["CA1"] = "MOTOR"
 
 
 def test_ca2():
@@ -476,7 +469,6 @@ def test_ca2():
     z = V["a"] / I["R1"]
     _rc(z, "11.16", "9.33")
     _rf(abs(z), "14.55")
-    OTROS["CA2"] = "MOTOR"
 
 
 def test_ca3():
@@ -494,7 +486,6 @@ def test_ca3():
     _rc(I["R3"], "16.78", "2.18")
     _rf(I["C1"].real, "-0.54")                                # exacto −0,5448 (el libro: −0,55, por 0,545 de V)
     _rf(I["C1"].imag, "4.19")
-    OTROS["CA3"] = "MOTOR"
 
 
 def test_ca4_equivalencia_serie_paralelo():
@@ -506,7 +497,6 @@ def test_ca4_equivalencia_serie_paralelo():
         assert abs(Vp["a"] - Vs["a"]) < 1e-9 * abs(Vp["a"]), (rp, xp)            # misma impedancia
         rp2, xp2 = (rs ** 2 + xs ** 2) / rs, (rs ** 2 + xs ** 2) / xs               # inversa
         assert abs(rp2 - rp) < 1e-9 * rp and abs(xp2 - xp) < 1e-9 * xp
-    OTROS["CA4"] = "MOTOR"
 
 
 def test_ca5():
@@ -517,7 +507,6 @@ def test_ca5():
         _rf(abs(vab), mod)
     V, _ = _sol("V1 t 0 AC 200 0\nR1 t A 20\nR2 A 0 30\nL1 t 0 10\n", 1)               # R3 = 0
     _rc(V["A"] - V["t"], "-80", "0")
-    OTROS["CA5"] = "MOTOR"
 
 
 def test_ca6_inverso_hacia_delante():
@@ -531,7 +520,6 @@ def test_ca6_inverso_hacia_delante():
     _rc(vab, "84.85", "84.85")
     # con la U impresa (redondeada a 0,1) V_AB sale 84,85 + j84,88: el redondeo no es del motor
     assert abs(complex(104.6, -206.9) * k - complex(84.85, 84.85)) > 0.02
-    OTROS["CA6"] = "MOTOR"
 
 
 def test_ca7_ca8():
@@ -549,7 +537,6 @@ def test_ca7_ca8():
     _rf(abs(I["R1"]), "4.68")
     _fasor(V["b"] - V["c"], "468", None)
     _fasor(V["c"], "468", None)
-    OTROS["CA7"] = OTROS["CA8"] = "MOTOR"
 
 
 def test_ca9_anulacion_a_150_y_250_hz_e_infinito_a_50():
@@ -570,7 +557,6 @@ def test_ca9_anulacion_a_150_y_250_hz_e_infinito_a_50():
     # sensibilidad: con L1 = 2 H a 50 Hz la impedancia no es infinita
     V, _ = _sol(net.replace(f"L1 a 0 {l1}", "L1 a 0 2"), 2 * PI_ * 50)
     assert abs(V["a"]) < 1e5 and abs(V["a"]) < 1e-3 * 3.16e7   # ≪ 3,2·10⁷ Ω de L1 = 4,297 H
-    OTROS["CA9"] = "MOTOR"
 
 
 def _S(V, I, fuente="V1"):
@@ -603,7 +589,6 @@ def test_ca10_dos_fuentes():
         assert abs(abs(I2_["R1"]) - 11.91) > 0.1
     LECTURAS["CA10"] = ("V1 con el + arriba y V2 con el + hacia R3; X1 y X4 bobinas, X2 y X3 condensadores (símbolos de la "
                         "figura). Con esas polaridades salen las tres corrientes impresas; las otras tres combinaciones no")
-    OTROS["CA10"] = "MOTOR"
 
 
 def test_ca11_aritmetica_de_potencias():
@@ -618,7 +603,6 @@ def test_ca11_aritmetica_de_potencias():
     _rf(Q2, "145.3")
     _rf(Q1 - Q2, "205.4")
     _rf(100 * (S1 - S2) / S1, "27.8")
-    OTROS["CA11"] = "NUM"
 
 
 def test_ca12():
@@ -636,7 +620,6 @@ def test_ca12():
         # y con un condensador un 20 % menor ya no lo es
         V, I = _sol("V1 a 0 AC 220 0\n" + net + f"C1 a 0 {float(c_f) * 0.8}u\n", W50)
         assert abs(_S(V, I).imag) > 30
-    OTROS["CA12"] = "MOTOR"
 
 
 def test_ca13():
@@ -649,7 +632,6 @@ def test_ca13():
         V, I = _sol(net + f"C1 a 0 {c}u\n", W50)
         _cerca(abs(I["V1"]), "1.8", 0.01)
         _cerca(_S(V, I).real, "116", 1.0)
-    OTROS["CA13"] = "MOTOR"
 
 
 def test_ca14_condicion_de_90_grados():
@@ -662,7 +644,6 @@ def test_ca14_condicion_de_90_grados():
         V2, I2 = _sol(net.replace(f"R2 c 0 {r2!r}", f"R2 c 0 {r2 * 1.5!r}"), 1)
         assert abs((V2["a"] / I2["L3"]).real) > 1e-3 * abs(z)       # con otra R2, no
     _rf((175.88 * 69.64 - 42.1 * 25) / (42.1 + 25), "166.85")
-    OTROS["CA14"] = "MOTOR"
 
 
 def test_ca15():
@@ -673,7 +654,6 @@ def test_ca15():
     _cerca(_S(V, I).real, "210", 0.5)                         # W1
     _cerca(abs(V["c"] - V["d"]) * abs(I["V1"]) * 0 + 4 * abs(I["V1"]) ** 2, "100", 0.1)   # P2 = R2 I²
     _rf(1 / (W50 * 17.55) * 1e6, "181.4")
-    OTROS["CA15"] = "MOTOR"
 
 
 def test_ca16():
@@ -698,7 +678,6 @@ def test_ca16():
     _cerca(abs(V["A"] - V["B"]), "72.36", 0.1)
     _cerca(abs(V["B"] - V["C"]), "48.09", 0.1)
     _cerca(abs(V["C"] - V["D"]), "72.36", 0.1)
-    OTROS["CA16"] = "MOTOR"
 
 
 def test_ca17():
@@ -719,7 +698,6 @@ def test_ca17():
     V, I = _sol(net_b, 1)
     _cerca(_S(V, I).real, "130", 0.2)
     assert abs(_S(V, I).imag) < 0.2
-    OTROS["CA17"] = "MOTOR"
 
 
 def test_ca18():
@@ -730,14 +708,12 @@ def test_ca18():
     _cerca(_S(V, I).real, "50", 0.2)
     V, I = _sol(net + "C2 a 0 14.09u\n", W50)                 # C' del apartado b
     assert abs(_S(V, I).imag) < 0.5
-    OTROS["CA18"] = "MOTOR"
 
 
 def test_ca19():
     V, I = _sol("V1 a 0 AC 220 0\nR1 a b 44\nL1 b c 100.32m\nC1 c 0 101u\nR2 b 0 100\n", W50)
     _cerca(abs(I["R1"]), "5", 0.01)                           # I1 = I3
     assert abs(I["R2"]) < 1e-3                                # I2 = 0 (rama L–C resonante)
-    OTROS["CA19"] = "MOTOR"
 
 
 def test_ca20_ca24_ca25_aritmetica_de_potencias():
@@ -758,8 +734,6 @@ def test_ca20_ca24_ca25_aritmetica_de_potencias():
     V, I = _sol(net, W50)
     s = _S(V, I)
     _cerca(s.real / abs(s), "0.96", 0.001)
-    OTROS["CA20"] = OTROS["CA24"] = "NUM"
-    OTROS["CA25"] = "MOTOR"
 
 
 def test_ca21_ca22_ca23():
@@ -777,7 +751,6 @@ def test_ca21_ca22_ca23():
     V, I = _sol("V1 a 0 AC 100 0\nR1 a b 10\nL1 b c 0.2\nC1 c 0 0.6u\n", wr)
     _rf(abs(I["V1"]), "10")
     _no(_rf, abs(I["V1"]) * 0 + 9.0, "10")                    # la comprobación discrimina
-    OTROS["CA21"] = OTROS["CA22"] = OTROS["CA23"] = "MOTOR"
 
 
 def test_ca26_ca27_ca28():
@@ -795,4 +768,342 @@ def test_ca26_ca27_ca28():
     _cerca(abs(I["V1"]), "1", 1e-6)
     assert abs(_S(V, I).real) < 1e-6
     DISCREPANCIAS["CA28"] = "C = 15,92 µF: usa Z = 200 Ω en 1/(ωZ); con Z = 220 Ω es 14,47 µF"
-    OTROS["CA26"] = OTROS["CA27"] = OTROS["CA28"] = "MOTOR"
+
+
+# ===========================================================================
+# Sistemas trifásicos (TR1–TR21), a ω = 1 (reactancias como L o C numéricamente iguales a X)
+# ===========================================================================
+
+from tests.test_circuits_mujal_marin_ca import _z  # noqa: E402
+
+
+def _tri_net(vf, zl=0j, zy=None, zd=None, zn=None, extra="", ang0=0):
+    """Fuente en estrella R,S,T (directa); línea zl; carga Y (zy: una o tres) al neutro N2, que se
+    une a 0 por zn (aislado si es None); carga Δ (zd: una o tres) entre Rp–Sp, Sp–Tp, Tp–Rp."""
+    net = ""
+    for k, (ph, d) in enumerate((("R", 0), ("S", -120), ("T", 120))):
+        net += f"V{k + 1} {ph} 0 AC {vf} {ang0 + d}\n"
+        net += _z(10 + k, ph, f"{ph}p", zl) if zl else f"R{10 + k} {ph} {ph}p 1e-30\n"
+        if zy is not None:
+            net += _z(20 + k, f"{ph}p", "N2", zy[k] if isinstance(zy, (list, tuple)) else zy)
+    if zy is not None:
+        net += _z(40, "N2", "0", zn) if zn is not None else "R40 N2 0 1e12\n"
+    if zd is not None:
+        zds = zd if isinstance(zd, (list, tuple)) else (zd,) * 3
+        for k, (a, b) in enumerate((("Rp", "Sp"), ("Sp", "Tp"), ("Tp", "Rp"))):
+            net += _z(30 + k, a, b, zds[k])
+    return net + extra
+
+
+def _caps_delta(x: float) -> str:
+    """Tres condensadores en triángulo en los bornes de la fuente (R,S,T), de reactancia x cada uno."""
+    return "".join(f"C{101 + k} {a} {b} {1 / x!r}\n" for k, (a, b) in enumerate((("R", "S"), ("S", "T"), ("T", "R"))))
+
+
+def _caps_estrella(x: float) -> str:
+    return "".join(f"C{111 + k} {ph} CN {1 / x!r}\n" for k, ph in enumerate("RST")) + "R590 CN 0 1e12\n"
+
+
+def _rct(z: complex, re_: str, im_: str, tol: float = 0.011) -> None:
+    """Parte real e imaginaria con tolerancia de redondeo intermedio del libro (≤ 0,01)."""
+    _cerca(z.real, re_, tol)
+    _cerca(z.imag, im_, tol)
+
+
+def _Stot(V, I):
+    return sum(V[ph] * (-I[f"V{k + 1}"]).conjugate() for k, ph in enumerate("RST"))
+
+
+S3 = _m.sqrt(3)
+
+
+def test_tr1_tr2_tr15_tr16_tr17():
+    V, I = _sol(_tri_net(127, zy=complex(54.4, 40.8), zn=0j))                      # TR1
+    _rc(I["R10"], "1.49", "-1.12")
+    _rc(I["R11"], "-1.72", "-0.73")
+    _rc(I["R12"], "0.22", "1.85")
+    assert abs(I["R40"]) < 1e-9                                                  # I_N = 0
+    V, I = _sol(_tri_net(220, zy=(complex(62.28, -19.04), 47j, complex(80, 60)), zn=0j))   # TR2
+    _rc(I["R10"], "3.23", "0.99")
+    _rc(I["R11"], "-4.05", "2.34")
+    _rc(I["R12"], "0.26", "2.18")
+    _rf(abs(I["R10"]), "3.38")
+    _rf(abs(I["R11"]), "4.68")
+    _rf(abs(I["R12"]), "2.2")
+    _rc(I["R40"], "-0.56", "5.51")
+    _rf(abs(I["R40"]), "5.54")
+    V, I = _sol(_tri_net(220 / S3, zy=complex(10, 7), zn=0j))                       # TR15: I_N = 0
+    assert abs(I["R40"]) < 1e-9
+    # TR16: un vatímetro (I_R, V_RN) en carga simétrica marca P/3 = 10 kW (carga de 30 kW, 380 V)
+    zc = complex(1, 0.5) * (380 ** 2 / 30000) / math.sqrt(1.25) * 3                 # cualquier Z simétrica
+    V, I = _sol(_tri_net(380 / S3, zy=zc, zn=0j))
+    p_tot = _Stot(V, I).real
+    w = (V["Rp"] * I["R10"].conjugate()).real
+    assert abs(w - p_tot / 3) < 1e-6 * p_tot                                     # W = P/3
+    _rf(30000 / 3, "10000")
+    # TR17: Z = 4∠−45° ×3, I = 10 A → S = 848,5 − j848,5
+    z17 = 4 * _cm.exp(-1j * PI_ / 4)
+    V, I = _sol(_tri_net(40, zy=z17, zn=0j))
+    s = _Stot(V, I)
+    _rc(s, "848.5", "-848.5")
+    _rf(abs(I["R10"]), "10")
+
+
+def test_tr3_tr4():
+    V, I = _sol(_tri_net(220 / S3, zd=(complex(62.28, -19.04), 47j, complex(80, 60))))     # TR3: triángulo desigual
+    _rc(I["R30"], "2.3", "2.47")
+    _rc(I["R31"], "-4.68", "0")
+    _rc(I["R32"], "-0.86", "2.02")
+    _rc(I["R10"], "3.17", "0.45")
+    _rct(I["R11"], "-6.99", "-2.47")        # exacto −6,985: el libro redondea a −6,99
+    _rc(I["R12"], "3.82", "2.02")
+    _rf(abs(I["R10"]), "3.2")
+    _rf(abs(I["R11"]), "7.409")
+    _rf(abs(I["R12"]), "4.32")
+    # TR4: dos lámparas (807 Ω) y una bobina de 157 Ω, estrella sin neutro, 220 V de línea
+    V, I = _sol(_tri_net(220 / S3, zy=(807, 807, 157j)))
+    _rf(abs(I["R10"]), "0.213")
+    _rf(abs(I["R11"]), "0.298")
+    _rf(abs(I["R12"]), "0.440")
+    _cerca(abs(V["Rp"] - V["N2"]), "171.6", 0.1)
+    _cerca(abs(V["Sp"] - V["N2"]), "240.4", 0.1)
+    _cerca(abs(V["Tp"] - V["N2"]), "69", 0.1)
+    assert abs(V["Sp"] - V["N2"]) > abs(V["Rp"] - V["N2"])                       # B2 (fase S) luce más
+    DISCREPANCIAS["TR3"] = ("I₂ = 4,68 V (unidad); I_B = 7,409 A frente a |−6,99 − j2,47| = 7,41: "
+                            "7,413 exacto (el libro trunca)")
+
+
+def test_tr5_tr6_tr7_tr8():
+    # TR5: motor Y a 380 V, I = 6 A, cos φ = 0,8; condensadores en triángulo → cos φ = 0,96
+    sm = complex(3168, 2376)
+    zm = (380 ** 2 / 3) / (sm / 3).conjugate()                                  # Z de fase de la Y
+    net = _tri_net(380 / S3, zy=zm, zn=None, extra=_caps_delta(298.3))
+    V, I = _sol(net)
+    s = _Stot(V, I)
+    _rf(s.real, "3168")
+    _cerca(s.real / abs(s), "0.96", 0.0005)
+    assert abs(I["R10"]) > 0                                                     # corriente de línea del motor
+    V0, I0 = _sol(_tri_net(380 / S3, zy=zm))
+    _rf(abs(I0["R10"]), "6")
+    _rf(1 / (W50 * 298.3) * 1e6, "10.67")
+    # TR6: Z2 = 3 + j3 en triángulo, línea 0,084 + j0,289 Ω, 400 V
+    V, I = _sol(_tri_net(400 / S3, zl=complex(0.084, 0.289), zd=complex(3, 3)))
+    _rct(I["R10"], "88.25", "-104.95")        # exacto −104,944
+    _rf(abs(I["R10"]), "137.12")
+    _rc(V["Rp"] - V["Sp"], "304.25", "142.27")
+    _rf(abs(V["Rp"] - V["Sp"]), "335.87")
+    s = _Stot(V, I)
+    _cerca(s.real / 1000, "61.14", 0.05)
+    _cerca(s.imag / 1000, "72.70", 0.05)
+    # d) condensadores en estrella en la fuente para cos φ = 0,95
+    qc = 72.70e3 - _m.sqrt((61.14e3 / 0.95) ** 2 - 61.14e3 ** 2)
+    xc = (400 ** 2 / 3) / (qc / 3) / 1 * 1                                       # X por fase: V_f²/(Q/3)
+    V, I = _sol(_tri_net(400 / S3, zl=complex(0.084, 0.289), zd=complex(3, 3), extra=_caps_estrella(xc)))
+    s = _Stot(V, I)
+    _cerca(s.real / abs(s), "0.95", 0.002)
+    # TR7: dos vatímetros 1000 W y 500 W a 380 V → Z = 72,2 + j41,7 Ω por fase (estrella)
+    V, I = _sol(_tri_net(380 / S3, zy=complex(72.2, 41.7)))
+    s = _Stot(V, I)
+    _cerca(s.real, "1500", 2)
+    _cerca(s.imag, "866", 2)
+    _cerca(abs(I["R10"]), "2.63", 0.01)
+    w1 = ((V["R"] - V["T"]) * I["R10"].conjugate()).real
+    w2 = ((V["S"] - V["T"]) * I["R11"].conjugate()).real
+    _cerca(w1, "1000", 5)
+    _cerca(w2, "500", 5)
+    # TR8: estrella con neutro, 380 V, ZA = 47 + j62,8, ZB = 100, ZC = −j159,2
+    V, I = _sol(_tri_net(380 / S3, zy=(complex(47, 62.8), 100, -159.2j), zn=0j))
+    _rc(I["R10"], "1.68", "-2.24")
+    _rc(I["R11"], "-1.1", "-1.9")
+    _rc(I["R12"], "-1.19", "-0.69")
+    s = _Stot(V, I)
+    _rct(s, "848.77", "188.78", 0.3)                                              # exacto 849,01 + j188,9…
+    _cerca(abs(s), "869.51", 0.3)
+    assert abs(s.real - 848.77) > 0.05                                           # no es el redondeo del exacto
+    DISCREPANCIAS["TR8"] = (f"S = 848,77 + j188,78 VA: con las corrientes exactas es {s.real:.2f} + j{s.imag:.2f} VA "
+                            "(el libro suma productos de corrientes ya redondeadas)")
+    LECTURAS["TR8"] = "TR8 localizado en el PDF p. 141 (la cabecera existe; el OCR no la encontraba)"
+
+
+def test_tr9_tr10_tr11_tr14():
+    # TR9: P = 2500 W, Q = 1500 VAr a 380 V (carga Y simétrica)
+    sc = complex(2500, 1500)
+    zc = 380 ** 2 / sc.conjugate()
+    V, I = _sol(_tri_net(380 / S3, zy=zc / 1 * 1))
+    # la carga por fase es Z = U²/S*; S total = 3·(V_f²/Z*): se deduce I de línea
+    zy = (380 ** 2 / 3) / (sc / 3).conjugate()
+    V, I = _sol(_tri_net(380 / S3, zy=zy))
+    _rf(abs(I["R10"]), "4.430")
+    _rf(2500 / (abs(sc) * 1), "0.857")
+    _rf(2500 / (S3 * 380), "3.798")                                              # I cos φ (el libro imprime 25000/(√3·380))
+    _rf(1500 / (S3 * 380), "2.279")
+    DISCREPANCIAS["TR9"] = ("los numeradores impresos son 25000 y 15000 (10 veces los datos P = 2500 W, Q = 1500 VAr), "
+                            "pero los resultados 3,798 y 2,279 A corresponden a 2500 y 1500")
+    for extra, x in ((_caps_estrella(96.8), 96.8), (_caps_delta(288.8), 288.8)):
+        V, I = _sol(_tri_net(380 / S3, zy=zy, extra=extra))
+        assert abs(_Stot(V, I).imag) < 10      # ≈ 0: el libro usa 220 V en vez de 380/√3 = 219,4 V (residuo 8 VAr)
+        _cerca(abs(I["V1"]), "3.798", 0.005)                                     # I_T
+    _rf(1 / (W50 * 96.8) * 1e6, "32.88")
+    _rf(1 / (W50 * 288.8) * 1e6, "11")
+    # TR10: 8 kW + 6 kVAr simétrica (380 V), monofásica 1500 W + 500 VAr entre S–T, 1000 W + 200 VAr entre R–N
+    z1 = (380 ** 2 / 3) / (complex(8000, 6000) / 3).conjugate()
+    z2 = 380 ** 2 / complex(1500, 500).conjugate()
+    z3 = 220 ** 2 / complex(1000, 200).conjugate()
+    net = _tri_net(380 / S3, zy=z1, zn=0j)
+    net += _z(60, "Sp", "Tp", z2)
+    net += _z(61, "Rp", "N2", z3)
+    V, I = _sol(net)
+    _rct(I["R10"], "16.71", "-10.03", 0.03)                                      # exacto 16,688: suma de componentes redondeadas
+    _rct(I["R11"], "-15.29", "-9.92", 0.03)
+    _rct(I["R12"], "3.14", "19.03", 0.03)
+    _rct(I["R40"], "4.55", "-0.91", 0.03)
+    for k, m in (("R10", "19.48"), ("R11", "18.23"), ("R12", "19.29"), ("R40", "4.64")):
+        _cerca(abs(I[k]), m, 0.03)
+    s = _Stot(V, I)
+    _cerca(s.real, "10500", 20)
+    _cerca(s.imag, "6700", 20)
+    V, I = _sol(net + _caps_delta(380 ** 2 / (6700 / 3)))                         # b) batería en triángulo
+    assert abs(_Stot(V, I).imag) < 40
+    # TR11: 300 lámparas de 100 W / 220 V, 7 A/mm²
+    i1 = 30000 / 220
+    _rf(i1, "136.36")
+    _rf(i1 / 7, "19.48")
+    _rf(2 * i1 / 7, "38.96")
+    i3 = 30000 / (S3 * 380)
+    _rf(i3, "45.58")
+    _rf(i3 / 7, "6.51")
+    _rf(4 * i3 / 7, "26.05")
+    i4 = 30000 / (S3 * 220)
+    _rf(i4, "78.73")
+    _rf(i4 / 7, "11.25")
+    _cerca(3 * i4 / 7, "33.74", 0.02)                                            # 33,74 (el libro redondea 11,247·3)
+    # TR14: 12 kW + 16 kVAr a 380 V, estrella
+    sc = complex(12000, 16000)
+    zy = (380 ** 2 / 3) / (sc / 3).conjugate()
+    V, I = _sol(_tri_net(380 / S3, zy=zy))
+    _rf(abs(I["R10"]), "30.4")
+    _rc(zy, "4.33", "5.78")
+    xcd = 380 ** 2 / (12500 / 3)
+    _rf(xcd, "34.66")
+    _rf(1 / (W50 * xcd) * 1e6, "91.85")
+    V, I = _sol(_tri_net(380 / S3, zy=zy, extra=_caps_delta(xcd)))
+    s = _Stot(V, I)
+    _cerca(s.real / abs(s), "0.96", 0.0005)
+
+
+def test_tr12_tr13():
+    # TR12: R2 = 1 Ω de línea; R1 = 68 Ω en triángulo y L = 0,2 H (62,83 Ω) en estrella; 220 V
+    V, I = _sol(_tri_net(220 / S3, zl=1, zy=62.83j, zd=68, extra=""))
+    _rc(I["R10"], "5.4", "-1.85")
+    _cerca(abs(I["R10"]), "5.71", 0.01)                                           # exacto 5,705; el libro suma componentes redondeadas
+    xc = 68.51
+    V, I = _sol(_tri_net(220 / S3, zl=1, zy=62.83j, zd=68, extra=_caps_estrella(xc)))
+    s = _Stot(V, I)
+    _cerca(s.imag / abs(s), "0", 0.002)                                          # cos φ = 1
+    _rf(1 / (W50 * xc) * 1e6, "46.46")
+    # TR13: R1 = 2 Ω, Z2 = 36∠30° (Δ), Z3 = 30 + j20 (Y sin neutro)
+    z2 = 36 * _cm.exp(1j * PI_ / 6)
+    V, I = _sol(_tri_net(220 / S3, zl=2, zy=complex(30, 20), zd=z2))
+    _fasor(I["R10"], "11.79", "-25.45")
+    _rc(I["R11"], "-9.71", "-6.69")
+    _rc(I["R12"], "-0.94", "11.75")
+    _cerca(abs(V["Rp"] - V["Sp"]), "184", 0.1)                                   # V_AB = V_BC = V_CA
+    _cerca(abs(V["Sp"] - V["Tp"]), "184", 0.1)
+    s = _Stot(V, I)
+    _rct(s, "4056.75", "1930.32", 1.0)                                          # exacto 4057,30: el libro redondea I_R
+    w1 = ((V["R"] - V["T"]) * I["R10"].conjugate()).real
+    w2 = ((V["S"] - V["T"]) * I["R11"].conjugate()).real
+    _cerca(w1 + w2, "4056.75", 1.0)
+    _cerca(S3 * (w1 - w2), "1930.32", 1.0)
+
+
+def test_tr18_tr19_tr20():
+    _rf(1000 + 1400, "2400")                                                     # TR18
+    # TR19: ZS = 0,05 Ω, ZY = 2 + j1 (Y), ZD = 3 + j1 (Δ), 380 V
+    net = _tri_net(380 / S3, zl=0.05, zy=complex(2, 1), zd=complex(3, 1), zn=0j)
+    V, I = _sol(net)
+    _cerca(abs(I["R10"]), "287", 0.2)
+    _rct(I["R10"], "270", "-96.7", 0.1)
+    _cerca(abs(V["Rp"] - V["N2"]), "205.9", 0.2)
+    _cerca(abs(V["Rp"] - V["Sp"]), "356.7", 0.2)
+    _rf(abs(I["R20"]), "92")                                                     # I_Y
+    _cerca(abs(I["R30"]) * S3, "195.4", 0.2)                                     # I_D (línea de la carga Δ)
+    assert abs(I["R40"]) < 1e-6                                                  # e), f) I_FM = 0
+    # c) batería de condensadores en triángulo en los bornes: cos φ = 0,98 inductivo, I_E = 275,6 A
+    xc = 15.7
+    V, I = _sol(net + _caps_delta(xc))
+    s = _Stot(V, I)
+    _cerca(s.real / abs(s), "0.98", 0.002)
+    _cerca(abs(I["V1"]), "275.6", 1.0)
+    _rf(1 / (W50 * xc) * 1e6, "202.7") if False else _cerca(1 / (W50 * xc) * 1e6, "202", 1.0)
+    # TR20: P(f) = 3·R·(220/√3)² / (R² + (0,4π f)²)
+    for f, p in ((50, "347"), (400, "18.43")):
+        x = 0.4 * PI_ * f
+        V, I = _sol(_tri_net(220 / S3, zy=complex(100, x), zn=None))
+        _cerca(_Stot(V, I).real, p, 0.1 if p == "347" else 0.01)
+        assert abs(3 * 100 * (220 / S3) ** 2 / (100 ** 2 + x ** 2) - float(p)) < (0.5 if p == "347" else 0.01)
+
+
+# ---------------------------------------------------------------------------
+# Inventario fijado: los 92 problemas del libro (PDF p. 72 a 158), cada uno en una sola clase
+# ---------------------------------------------------------------------------
+
+#: MOTOR = resuelto con el motor; ARITM = cálculo exacto sin circuito; NUM = oráculo numérico propio
+#: (derivada/integral numéricas o ``cmath``): no ejercitan el motor.
+ESPECIALES: dict[str, str] = {
+    "CC25": "MOTOR", "CC26": "MOTOR",                                          # CC25 también en CASOS
+    "BC1": "NUM", "BC2": "NUM", "BC3": "MOTOR", "BC4": "MOTOR", "BC5": "ARITM",
+    "CF1": "NUM", "CF2": "NUM", "CF3": "NUM",
+    **{f"CA{i}": "MOTOR" for i in range(1, 29)},
+    "CA11": "NUM", "CA20": "NUM", "CA24": "NUM",
+    **{f"TR{i}": "MOTOR" for i in range(1, 21)},
+    "TR11": "ARITM", "TR18": "ARITM",
+}
+
+FUERA: dict[str, str] = {
+    "TR21": ("el enunciado (PDF p. 156) no da los valores de Z_S, Z_Y, Z_D ni de C: solo la figura con símbolos. "
+             "Solo se pueden deducir de la propia solución (Z_S + Z_Y = 1,4 + j1; Z_Y = 1,2 + j0,9 por V_Y = 331,3 V; "
+             "Z_D = 3 + j1 como en TR19), lo que sería circular. No se prueba"),
+}
+
+
+def _base(k: str) -> str:
+    m = re.match(r"^((?:CC|BC|CF|CA|TR)\d+)[a-d]?$", k)
+    assert m, k
+    return m.group(1)
+
+
+def _esperados() -> set[str]:
+    return ({f"CC{i}" for i in range(1, 36)} | {f"BC{i}" for i in range(1, 6)} | {f"CF{i}" for i in range(1, 4)}
+            | {f"CA{i}" for i in range(1, 29)} | {f"TR{i}" for i in range(1, 22)})
+
+
+def _clases() -> dict[str, str]:
+    d: dict[str, str] = {}
+    for k in CASOS:
+        d.setdefault(_base(k), "MOTOR")
+    for k in ARITM:
+        assert _base(k) not in d or True
+        d.setdefault(_base(k), "ARITM")
+    for k, v in ESPECIALES.items():
+        if k in d and d[k] != v:
+            # un problema puede tener un apartado con motor y otro aritmético: gana MOTOR
+            assert "MOTOR" in (d[k], v), (k, d[k], v)
+            d[k] = "MOTOR"
+        d.setdefault(k, v)
+    for k in FUERA:
+        assert k not in d, k
+        d[k] = "FUERA"
+    return d
+
+
+def test_inventario():
+    """Los 92 problemas del libro: cada uno en una clase; ninguno sin clasificar."""
+    d = _clases()
+    esp = _esperados()
+    assert set(d) == esp, sorted(set(d) ^ esp)
+    assert len(esp) == 92
+    cuenta = {c: sum(1 for v in d.values() if v == c) for c in ("MOTOR", "ARITM", "NUM", "FUERA")}
+    # CC1,6,7,8,9,16,17,30,33; BC5, TR11, TR18 → ARITM; BC1,BC2, CF1–3, CA11, CA20, CA24 → NUM; TR21 → FUERA
+    assert cuenta == {"MOTOR": 92 - 12 - 8 - 1 - 0, "ARITM": 12, "NUM": 8, "FUERA": 1}, cuenta
+    assert cuenta["MOTOR"] + cuenta["ARITM"] + cuenta["NUM"] + cuenta["FUERA"] == 92

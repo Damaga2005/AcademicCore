@@ -1,141 +1,133 @@
-# Boix y Rull, *Circuits elèctrics*: inventario de problemas (sin transcribir)
+# Boix y Rull, *Circuits elèctrics*: inventario y estado por problema
 
-> **Estado: inventario de localización, no cobertura.** Ningún problema de este libro está transcrito ni probado todavía. Fecha: 2026-11-01.
+> **Estado (2026-11-01): 92 problemas identificados, 91 con prueba ejecutada en local y 1 fuera con motivo.** Prueba: `tests/test_circuits_boix_rull.py` (112 pruebas). CI de GitHub no ejecutado.
 
 ## Fuente
 
-- Oriol Boix Aragonès y Joan Rull Duran, *Circuits elèctrics* (ETSEIB / ETSECCPB, UPC). PDF de 159 páginas, título interno «CIRCUITS ELÉCTRICS.pdf», UPCommons `https://upcommons.upc.edu/handle/2117/171707`.
-- SHA-256 del fichero descargado el 2026-11-01: `488322d2f71e89046db72d3a9690bc6159c2bddfda073016df4d457078428786` (coincide con el registrado en `CIRCUITS_FUENTES_PENDIENTES_Y_LIMITES.md`).
-- Es un PDF escaneado con OCR (`pdftotext`) de calidad irregular. Las figuras son imágenes y el texto de las soluciones tiene errores de OCR (p. ej. «Problema CA 1 O» por CA10).
-
-## Corrección a lo anotado antes
-
-`CIRCUITS_FUENTES_PENDIENTES_Y_LIMITES.md` decía que no es un libro de problemas. **Es inexacto**: a partir de la página 72 del PDF hay una colección de problemas con la solución desarrollada a continuación de cada enunciado. La búsqueda de «exemple» (5 coincidencias) solo localizaba los ejemplos del texto de teoría.
-
-## Cómo se ha obtenido este inventario
-
-`pdftotext -layout` página a página y búsqueda de «Problema XX n». No se ha renderizado ninguna página ni leído ninguna figura. Por tanto:
-
-- **Localizados:** 90 cabeceras con su página (tabla de abajo; «página del PDF», no la impresa).
-- **Sin localizar:** `TR8` y `TR10`. El OCR no encuentra su cabecera; la numeración de `TR` sugiere que existen (TR7 en p. 140, TR9 en p. 142, TR11 en p. 145), pero **no está comprobado**. Pueden estar en las pp. 140–145.
-- **No clasificados:** ninguno de los 90 se ha marcado como numérico, literal o cualitativo (paso 2 del documento de fuentes). Cualquier cifra de abajo es solo de localización.
-- **No comprobado:** que no existan más problemas más allá de TR21 (las pp. 157–159 parecen continuar la solución de TR21; no se han leído enteras).
+- Oriol Boix Aragonès y Joan Rull Duran, *Circuits elèctrics* (ETSEIB / ETSECCPB, UPC). PDF de 159 páginas, UPCommons `https://upcommons.upc.edu/handle/2117/171707`.
+- SHA-256 del fichero descargado el 2026-11-01: `488322d2f71e89046db72d3a9690bc6159c2bddfda073016df4d457078428786`.
+- Es un escaneado con OCR irregular. **Todas las figuras y soluciones se han leído de las imágenes de las páginas** (`pdftoppm`, 90–220 ppp), no del texto OCR. Hay una colección de problemas con solución desarrollada desde la p. 72 del PDF (la numeración impresa va una página por debajo).
 
 ## Recuento
 
-| Serie | Localizados | Notas |
+| Clase | Problemas | Qué significa |
 |---|---|---|
-| CC | 35 | CC1–CC35 |
-| BC | 5 | BC1–BC5 |
-| CF | 3 | CF1–CF3 |
-| CA | 28 | CA1–CA28; CA10 solo se localiza por búsqueda difusa (OCR: «CA 1 O») |
-| TR | 19 | TR1–TR7, TR9, TR11–TR21; TR19 solo por búsqueda difusa; **TR8 y TR10 sin localizar** |
-| **Total** | **90** | transcritos y probados: **0**; clasificados: **0** |
+| MOTOR | 71 | motor (circuito transcrito y resuelto, o transitorio/fasorial) |
+| ARITM | 12 | aritmética exacta sin circuito (no ejercita el motor) |
+| NUM | 8 | oráculo numérico propio, sin motor |
+| FUERA | 1 | no probado, con motivo |
+| **Total** | **92** | CC1–35, BC1–5, CF1–3, CA1–28, TR1–21 (`test_inventario` lo fija) |
 
-## Tabla de localización
+- **Con comprobación independiente del libro:** los 71 de clase MOTOR se resuelven con el motor y se comparan con la solución impresa; los de DC se comprueban además con cada método aplicable y con Tellegen. Ningún valor del libro se usa para construir el circuito salvo en los problemas **inversos** (CC23, CA6, CC25 b, CC27 b y CC31 c), que se verifican hacia delante: con los valores que imprime el libro deben salir los datos del enunciado.
+- **ARITM y NUM no ejercitan el motor.** Comprueban que la solución impresa es aritméticamente correcta con un cálculo propio; no prueban nada del motor.
+- **Discrepancias del libro con el valor exacto:** 10 problemas (tabla abajo). La prueba exige que el valor impreso *no* coincida; no se silencian.
+- Polaridades y topologías dudosas están en `LECTURAS` del fichero de pruebas. En CC13, CA10 y CC28 se ha ampliado la figura; en CA10 se probaron las 4 combinaciones de polaridad y solo una reproduce las corrientes impresas.
 
-| Id | Página del PDF | Clasificación | Transcrito | Prueba | Estado |
-|---|---|---|---|---|---|
-| `CC1` | 72 | sin clasificar | no | — | PENDIENTE |
-| `CC2` | 72 | sin clasificar | no | — | PENDIENTE |
-| `CC3` | 73 | sin clasificar | no | — | PENDIENTE |
-| `CC4` | 73 | sin clasificar | no | — | PENDIENTE |
-| `CC5` | 73 | sin clasificar | no | — | PENDIENTE |
-| `CC6` | 74 | sin clasificar | no | — | PENDIENTE |
-| `CC7` | 74 | sin clasificar | no | — | PENDIENTE |
-| `CC8` | 75 | sin clasificar | no | — | PENDIENTE |
-| `CC9` | 75 | sin clasificar | no | — | PENDIENTE |
-| `CC10` | 76 | sin clasificar | no | — | PENDIENTE |
-| `CC11` | 76 | sin clasificar | no | — | PENDIENTE |
-| `CC12` | 77 | sin clasificar | no | — | PENDIENTE |
-| `CC13` | 78 | sin clasificar | no | — | PENDIENTE |
-| `CC14` | 78 | sin clasificar | no | — | PENDIENTE |
-| `CC15` | 79 | sin clasificar | no | — | PENDIENTE |
-| `CC16` | 80 | sin clasificar | no | — | PENDIENTE |
-| `CC17` | 80 | sin clasificar | no | — | PENDIENTE |
-| `CC18` | 81 | sin clasificar | no | — | PENDIENTE |
-| `CC19` | 82 | sin clasificar | no | — | PENDIENTE |
-| `CC20` | 83 | sin clasificar | no | — | PENDIENTE |
-| `CC21` | 85 | sin clasificar | no | — | PENDIENTE |
-| `CC22` | 88 | sin clasificar | no | — | PENDIENTE |
-| `CC23` | 89 | sin clasificar | no | — | PENDIENTE |
-| `CC24` | 89 | sin clasificar | no | — | PENDIENTE |
-| `CC25` | 91 | sin clasificar | no | — | PENDIENTE |
-| `CC26` | 92 | sin clasificar | no | — | PENDIENTE |
-| `CC27` | 93 | sin clasificar | no | — | PENDIENTE |
-| `CC28` | 95 | sin clasificar | no | — | PENDIENTE |
-| `CC29` | 97 | sin clasificar | no | — | PENDIENTE |
-| `CC30` | 98 | sin clasificar | no | — | PENDIENTE |
-| `CC31` | 98 | sin clasificar | no | — | PENDIENTE |
-| `CC32` | 100 | sin clasificar | no | — | PENDIENTE |
-| `CC33` | 101 | sin clasificar | no | — | PENDIENTE |
-| `CC34` | 102 | sin clasificar | no | — | PENDIENTE |
-| `CC35` | 102 | sin clasificar | no | — | PENDIENTE |
-| `BC1` | 104 | sin clasificar | no | — | PENDIENTE |
-| `BC2` | 105 | sin clasificar | no | — | PENDIENTE |
-| `BC3` | 105 | sin clasificar | no | — | PENDIENTE |
-| `BC4` | 106 | sin clasificar | no | — | PENDIENTE |
-| `BC5` | 107 | sin clasificar | no | — | PENDIENTE |
-| `CF1` | 108 | sin clasificar | no | — | PENDIENTE |
-| `CF2` | 108 | sin clasificar | no | — | PENDIENTE |
-| `CF3` | 109 | sin clasificar | no | — | PENDIENTE |
-| `CA1` | 110 | sin clasificar | no | — | PENDIENTE |
-| `CA2` | 111 | sin clasificar | no | — | PENDIENTE |
-| `CA3` | 112 | sin clasificar | no | — | PENDIENTE |
-| `CA4` | 113 | sin clasificar | no | — | PENDIENTE |
-| `CA5` | 113 | sin clasificar | no | — | PENDIENTE |
-| `CA6` | 114 | sin clasificar | no | — | PENDIENTE |
-| `CA7` | 115 | sin clasificar | no | — | PENDIENTE |
-| `CA8` | 116 | sin clasificar | no | — | PENDIENTE |
-| `CA9` | 117 | sin clasificar | no | — | PENDIENTE |
-| `CA10` | 118 | sin clasificar | no | — | PENDIENTE |
-| `CA11` | 119 | sin clasificar | no | — | PENDIENTE |
-| `CA12` | 119 | sin clasificar | no | — | PENDIENTE |
-| `CA13` | 121 | sin clasificar | no | — | PENDIENTE |
-| `CA14` | 122 | sin clasificar | no | — | PENDIENTE |
-| `CA15` | 123 | sin clasificar | no | — | PENDIENTE |
-| `CA16` | 124 | sin clasificar | no | — | PENDIENTE |
-| `CA17` | 125 | sin clasificar | no | — | PENDIENTE |
-| `CA18` | 126 | sin clasificar | no | — | PENDIENTE |
-| `CA19` | 127 | sin clasificar | no | — | PENDIENTE |
-| `CA20` | 128 | sin clasificar | no | — | PENDIENTE |
-| `CA21` | 128 | sin clasificar | no | — | PENDIENTE |
-| `CA22` | 129 | sin clasificar | no | — | PENDIENTE |
-| `CA23` | 129 | sin clasificar | no | — | PENDIENTE |
-| `CA24` | 130 | sin clasificar | no | — | PENDIENTE |
-| `CA25` | 130 | sin clasificar | no | — | PENDIENTE |
-| `CA26` | 131 | sin clasificar | no | — | PENDIENTE |
-| `CA27` | 131 | sin clasificar | no | — | PENDIENTE |
-| `CA28` | 132 | sin clasificar | no | — | PENDIENTE |
-| `TR1` | 134 | sin clasificar | no | — | PENDIENTE |
-| `TR2` | 135 | sin clasificar | no | — | PENDIENTE |
-| `TR3` | 136 | sin clasificar | no | — | PENDIENTE |
-| `TR4` | 136 | sin clasificar | no | — | PENDIENTE |
-| `TR5` | 137 | sin clasificar | no | — | PENDIENTE |
-| `TR6` | 138 | sin clasificar | no | — | PENDIENTE |
-| `TR7` | 140 | sin clasificar | no | — | PENDIENTE |
-| `TR9` | 142 | sin clasificar | no | — | PENDIENTE |
-| `TR11` | 145 | sin clasificar | no | — | PENDIENTE |
-| `TR12` | 146 | sin clasificar | no | — | PENDIENTE |
-| `TR13` | 148 | sin clasificar | no | — | PENDIENTE |
-| `TR14` | 149 | sin clasificar | no | — | PENDIENTE |
-| `TR15` | 151 | sin clasificar | no | — | PENDIENTE |
-| `TR16` | 151 | sin clasificar | no | — | PENDIENTE |
-| `TR17` | 152 | sin clasificar | no | — | PENDIENTE |
-| `TR18` | 152 | sin clasificar | no | — | PENDIENTE |
-| `TR19` | 153 | sin clasificar | no | — | PENDIENTE |
-| `TR20` | 155 | sin clasificar | no | — | PENDIENTE |
-| `TR21` | 156 | sin clasificar | no | — | PENDIENTE |
-| `TR8` | 140–142 (por deducir) | sin clasificar | no | — | SIN LOCALIZAR |
-| `TR10` | 142–145 (por deducir) | sin clasificar | no | — | SIN LOCALIZAR |
+## Tabla por problema
+
+| Id | Página PDF | Clase | Comprobaciones en el fichero | Discrepancia del libro |
+|---|---|---|---|---|
+| `CC1` | 72 | ARITM | prueba específica | — |
+| `CC2` | 72 | MOTOR | `CC2` | — |
+| `CC3` | 73 | MOTOR | `CC3` | — |
+| `CC4` | 73 | MOTOR | `CC4` | — |
+| `CC5` | 73 | MOTOR | `CC5` | — |
+| `CC6` | 74 | ARITM | prueba específica | — |
+| `CC7` | 74 | ARITM | prueba específica | — |
+| `CC8` | 75 | ARITM | prueba específica | R60 = 93,67 mΩ no sale de su R20 = 82 mΩ (da 94,14): sale de 81,6 mΩ (93,677) |
+| `CC9` | 75 | ARITM | prueba específica | — |
+| `CC10` | 76 | MOTOR | `CC10` | — |
+| `CC11` | 76 | MOTOR | `CC11` | — |
+| `CC12` | 77 | MOTOR | `CC12` | — |
+| `CC13` | 78 | MOTOR | `CC13` | — |
+| `CC14` | 78 | MOTOR | `CC14` | — |
+| `CC15` | 79 | MOTOR | `CC15a`, `CC15b` | — |
+| `CC16` | 80 | ARITM | prueba específica | — |
+| `CC17` | 80 | ARITM | prueba específica | P = 943,4 W y luego usa 943,8 W para I; I = 4,29 A y R = 51,3 Ω salen de ahí (con 943,4: 4,288 A y 51,30 Ω) |
+| `CC18` | 81 | MOTOR | `CC18` | — |
+| `CC19` | 82 | MOTOR | `CC19a`, `CC19b` | — |
+| `CC20` | 83 | MOTOR | `CC20` | — |
+| `CC21` | 85 | MOTOR | `CC21` | — |
+| `CC22` | 88 | MOTOR | `CC22` | — |
+| `CC23` | 89 | MOTOR | `CC23` | — |
+| `CC24` | 89 | MOTOR | `CC24a`, `CC24b`, `CC24c`, `CC24d` | — |
+| `CC25` | 91 | MOTOR | `CC25a`, `CC25b` | — |
+| `CC26` | 92 | MOTOR | prueba específica | — |
+| `CC27` | 93 | MOTOR | `CC27a`, `CC27c` | — |
+| `CC28` | 95 | MOTOR | `CC28` | — |
+| `CC29` | 97 | MOTOR | `CC29` | — |
+| `CC30` | 98 | ARITM | prueba específica | — |
+| `CC31` | 98 | MOTOR | `CC31`, `CC31c`, `CC31d` | — |
+| `CC32` | 100 | MOTOR | `CC32` | — |
+| `CC33` | 101 | ARITM | prueba específica | — |
+| `CC34` | 102 | MOTOR | `CC34` | — |
+| `CC35` | 102 | MOTOR | `CC35` | — |
+| `BC1` | 104 | NUM | prueba específica | — |
+| `BC2` | 105 | NUM | prueba específica | — |
+| `BC3` | 105 | MOTOR | prueba específica | i_c(100 ms) = 0,09 A es i_c(10 ms) = 0,0905 A; a 100 ms es 0,0368 A |
+| `BC4` | 106 | MOTOR | prueba específica | — |
+| `BC5` | 107 | ARITM | prueba específica | — |
+| `CF1` | 108 | NUM | prueba específica | — |
+| `CF2` | 108 | NUM | prueba específica | — |
+| `CF3` | 109 | NUM | prueba específica | — |
+| `CA1` | 110 | MOTOR | prueba específica | — |
+| `CA2` | 111 | MOTOR | prueba específica | — |
+| `CA3` | 112 | MOTOR | prueba específica | Z = 4,19 + j0,55 Ω e I₄ = −0,55 + j4,19 A: la cifra exacta es 0,5448 (0,54); doble redondeo |
+| `CA4` | 113 | MOTOR | prueba específica | — |
+| `CA5` | 113 | MOTOR | prueba específica | — |
+| `CA6` | 114 | MOTOR | prueba específica | — |
+| `CA7` | 115 | MOTOR | prueba específica | I = 0,9 + j1,85 A: la parte imaginaria exacta es 1,8448 (1,84); U_R = 96,48 V (exacto 96,475) |
+| `CA8` | 116 | MOTOR | prueba específica | — |
+| `CA9` | 117 | MOTOR | prueba específica | — |
+| `CA10` | 118 | MOTOR | prueba específica | — |
+| `CA11` | 119 | NUM | prueba específica | — |
+| `CA12` | 119 | MOTOR | prueba específica | — |
+| `CA13` | 121 | MOTOR | prueba específica | — |
+| `CA14` | 122 | MOTOR | prueba específica | — |
+| `CA15` | 123 | MOTOR | prueba específica | — |
+| `CA16` | 124 | MOTOR | prueba específica | a) S = 167,2 − j99 (194,3 VA) usa I redondeada; exacto 166,4 − j98,85 (193,5 VA) |
+| `CA17` | 125 | MOTOR | prueba específica | — |
+| `CA18` | 126 | MOTOR | prueba específica | — |
+| `CA19` | 127 | MOTOR | prueba específica | — |
+| `CA20` | 128 | NUM | prueba específica | — |
+| `CA21` | 128 | MOTOR | prueba específica | — |
+| `CA22` | 129 | MOTOR | prueba específica | — |
+| `CA23` | 129 | MOTOR | prueba específica | — |
+| `CA24` | 130 | NUM | prueba específica | — |
+| `CA25` | 130 | MOTOR | prueba específica | — |
+| `CA26` | 131 | MOTOR | prueba específica | — |
+| `CA27` | 131 | MOTOR | prueba específica | — |
+| `CA28` | 132 | MOTOR | prueba específica | C = 15,92 µF usa Z = 200 Ω; con Z = 220 Ω es 14,47 µF |
+| `TR1` | 134 | MOTOR | prueba específica | — |
+| `TR2` | 135 | MOTOR | prueba específica | — |
+| `TR3` | 136 | MOTOR | prueba específica | I₂ = «4,68 V» (unidad errónea); |I_B| = 7,413 A exacto frente a 7,409 impreso |
+| `TR4` | 136 | MOTOR | prueba específica | — |
+| `TR5` | 137 | MOTOR | prueba específica | — |
+| `TR6` | 138 | MOTOR | prueba específica | — |
+| `TR7` | 140 | MOTOR | prueba específica | — |
+| `TR8` | 141 | MOTOR | prueba específica | S = 848,77 + j188,78 VA; con las corrientes exactas es 849,01 + j189 VA |
+| `TR9` | 142 | MOTOR | prueba específica | numeradores impresos 25000 y 15000 (×10) frente a los datos 2500 W y 1500 VAr; los resultados sí corresponden a los datos |
+| `TR10` | 143 | MOTOR | prueba específica | — |
+| `TR11` | 145 | ARITM | prueba específica | — |
+| `TR12` | 146 | MOTOR | prueba específica | — |
+| `TR13` | 148 | MOTOR | prueba específica | — |
+| `TR14` | 149 | MOTOR | prueba específica | — |
+| `TR15` | 151 | MOTOR | prueba específica | — |
+| `TR16` | 151 | MOTOR | prueba específica | — |
+| `TR17` | 152 | MOTOR | prueba específica | — |
+| `TR18` | 152 | ARITM | prueba específica | — |
+| `TR19` | 153 | MOTOR | prueba específica | — |
+| `TR20` | 155 | MOTOR | prueba específica | — |
+| `TR21` | 156 | FUERA | prueba específica | — |
 
 ## Lo que este inventario no establece
 
-1. Que los problemas tengan resultado numérico contrastable: no se ha leído ninguno.
-2. Que el motor los resuelva: no se ha probado ninguno.
-3. Que la lista esté completa (TR8, TR10 y el final del documento).
-4. Que las soluciones impresas sean correctas. El libro tiene, al menos en la serie CC, soluciones con OCR ilegible en tramos; antes de transcribir cada problema hay que releer la página a 150–200 ppp.
+1. Que el motor resuelva *cualquier* problema de este tipo: se prueban estos 71 circuitos.
+2. Que la transcripción de cada figura sea correcta: es manual. Donde la figura era ambigua se ha ampliado, y donde dos lecturas daban el mismo resultado se dice en `LECTURAS`.
+3. Que las soluciones impresas que coinciden con el motor sean correctas por otra vía: coinciden con el motor, y el motor comparte parser y solver DC con el resto de las pruebas.
+4. **TR21**: el enunciado no da los datos (solo símbolos en la figura); no se prueba.
+5. Que CI pase. No se ha ejecutado.
 
-## Siguiente paso
+## Cómo reproducir
 
-Clasificar los 90 renderizando cada página (`pdftoppm -r 150`), transcribir solo los que tengan resultado numérico y seguir el patrón de `tests/test_circuits_altet.py` y `tests/test_circuits_mujal_marin_c{c,a}.py` (inventario fijado por prueba, `FUERA` con motivo, `DISCREPANCIAS` con el valor exacto).
+`python -m pytest tests/test_circuits_boix_rull.py -q` (el PDF no está en el repositorio: se transcribió a las tablas del fichero; la fuente se cita por su SHA-256).
