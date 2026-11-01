@@ -1,5 +1,14 @@
 # Changelog
 
+## 2026-11-01 (7) - Circuitos: Altet (Treball 1-4) con el motor e inventario de Boix-Rull
+
+- Acceso a UPCommons concedido; se descargaron el PDF de enunciados y los cuatro RAR (SHA-256 en `docs/labs/CIRCUITS_FUENTES_PENDIENTES_Y_LIMITES.md` §1.1). Los RAR son presentaciones Prezi: se extrajeron con `unar`, no se ejecutó nada.
+- `tests/test_circuits_altet.py` (11 pruebas pasan en local): Treball 1 y 2 (transitorios, con segundo camino por DC/Thévenin y RK4) y Treball 3 y 4 (continua con dependientes, todos los métodos aplicables y Tellegen). Treball 5 (Zener) fuera: sin solución en los RAR. 9 de 9 mutaciones de datos detectadas; no es un conjunto exhaustivo.
+- Hallazgos en las soluciones de los estudiantes: Vc(44 ms) = 5,71 V impreso frente a 5,4715 V de su fórmula (Treball 2 e); la tabla de f) copia filas de e) con otros tiempos. Las cifras de Treball 1, 3 y 4 coinciden con el motor.
+- El PDF de Altet atribuye la revisión de las soluciones a Josep Altet; no verificado. Lecturas de figura dudosas, en `LECTURAS`.
+- Boix-Rull: corregido que no sea un libro de problemas. `docs/labs/CIRCUITS_BOIX_RULL_INVENTARIO.md` localiza 90 problemas (CC1-35, BC1-5, CF1-3, CA1-28, TR1-21 salvo TR8 y TR10, sin localizar). **0 clasificados, 0 transcritos, 0 probados.**
+- Sin cambios de código del motor. Suite completa y CI no ejecutados; solo `tests/test_circuits_altet.py` en local.
+
 ## 2026-11-01 (6) - Circuitos: dónde están Altet y Boix-Rull, y límites del motor
 
 - Nuevo `docs/labs/CIRCUITS_FUENTES_PENDIENTES_Y_LIMITES.md`:
