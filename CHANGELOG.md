@@ -12,6 +12,8 @@
   - Filtros: MNA simbólico / `MnaS`.
 - 8 discrepancias de las resoluciones nombradas: `v_C(t1)` sin continuidad en P23-24 P1, `Δi_D` hasta tríodo y redondeos encadenados. 6 apartados quedan fuera, con el motivo.
 - Tres mutaciones de fórmulas oficiales detectadas. Sin defectos del motor. El criterio (b) sigue sin cumplir.
+- Prueba obsoleta corregida en `test_circuits_ci9_53_gp.py`: la mutación «sin TF·ic en la carga» buscaba la línea anterior a XTF/ITF (0c3e2dd) y fallaba al construir el mutante. Ahora apunta a `q += gp.tf * ic_t[k] * (_UNO + a1)`, y las 4 mutaciones vuelven a detectarse.
+- Suite local (`-m "not external"`, `-n 8`): 15993 pasan, 1 falla (esta, corregida y repetida aislada), 34 se omiten, 1 xfail. CI no se ha ejecutado.
 
 ## 2026-11-01 - Circuitos: exámenes resueltos de Teoria/Anàlisi de Circuits
 
