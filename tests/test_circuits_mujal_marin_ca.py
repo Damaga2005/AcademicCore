@@ -1194,7 +1194,7 @@ def test_inventario_ca():
     # recuento por clase (lo que el informe y el gate citan)
     motor = con_prueba - SIN_MOTOR
     assert len(con_prueba) == 239 - len(fuera) - len(pend)
-    assert (len(motor), len(con_prueba & SIN_MOTOR), len(fuera), len(pend)) == (172, 30, 16, 21), \
+    assert (len(motor), len(con_prueba & SIN_MOTOR), len(fuera), len(pend)) == (192, 30, 17, 0), \
         (len(motor), len(con_prueba & SIN_MOTOR), len(fuera), len(pend))
 
 
@@ -2120,3 +2120,397 @@ def test_13_48_a_13_51_inversos():
     _cerca_rel(zth.real, "16.05", 3e-3)
     assert abs(zth.imag - 0.209) < 0.05, zth
     _cerca_rel(abs(vth) ** 2 / (4 * zth.real), "141.35", 3e-3)
+
+
+# ===========================================================================
+# Capítulo 15. Sistemas de distribución (21 problemas)
+#
+# Lo comprobable sin tablas del REBT: secciones por caída de tensión (momentos eléctricos), reparto de
+# intensidades en anillo, intensidad de servicio, I_cc = S_cc/(√3·U), sección por cortocircuito
+# S = I_cc·√t/k e I_arranque = 1,15·I. Los momentos y los repartos los calcula el MOTOR: la línea se
+# modela como red resistiva (R = longitud, o longitud/sección) con fuentes de corriente = cargas, de
+# modo que la caída en cada nudo es Σ carga·distancia y la corriente de cada tramo de anillo sale de
+# las leyes de Kirchhoff (no de la fórmula de momentos del libro).
+# Supuestos: γ_Cu = 56, γ_Al = 35 m/(Ω·mm²) (los del enunciado); k de cortocircuito (UNE-HD 60364-5-54):
+# Al-XLPE 94, Cu-PVC 115, Cu-XLPE/EPR 143; serie normalizada de secciones IEC 60228.
+# FUERA de la prueba (tablas ITC-BT-06/07/19 y catálogos): factores de corrección f_t, I admisibles de
+# tabla, secciones por criterio térmico, calibres de interruptor, I magnética, poder de corte y tubos.
+# ===========================================================================
+
+for _k in range(1, 22):
+    PENDIENTES.pop(f"15.{_k}")
+TABLAS_ITC = {f"15.{i}": "criterio térmico (f_t, I de tabla, sección térmica) y sección adoptada" for i in range(1, 22)}
+for _p in ("15.2", "15.3", "15.5", "15.18", "15.20"):
+    TABLAS_ITC[_p] += "; tubos, calibre del interruptor, I magnética y poder de corte"
+FUERA["15.4"] = ("enunciado y solución incoherentes: el enunciado dice cobre y la solución adopta "
+                 "«3×95 Al/54,6 Alm»; con ningún γ del enunciado se reproduce S_AD = 63,13 mm² ni I = 180,72 A")
+TABLAS_ITC.pop("15.4")
+
+_SQ3 = math.sqrt(3)
+_K_CC = {"Al-XLPE": 94, "Cu-PVC": 115, "Cu-EPR": 143}
+_IEC = (1.5, 2.5, 4, 6, 10, 16, 25, 35, 50, 70, 95, 120, 150, 185, 240, 300, 400)
+
+
+def _lineas(tramos, cargas, raiz="A"):
+    """Red resistiva: tramos (a, b, R) y cargas {nudo: corriente/potencia}. Devuelve (momento en cada
+    nudo = caída respecto a la raíz, corriente de cada tramo a→b)."""
+    e = 10 ** 9
+    net = f"V1 {raiz} 0 AC {e} 0\n"
+    net += "".join(f"R{i} {a} {b} {r}\n" for i, (a, b, r) in enumerate(tramos, 1))
+    net += "".join(f"I{i} {n} 0 AC {v} 0\n" for i, (n, v) in enumerate(cargas.items(), 1))
+    V, I = _sol(net)
+    m = {n: e - v.real for n, v in V.items() if n != "0"}
+    it = {(a, b): I[f"R{i}"].real for i, (a, b, _) in enumerate(tramos, 1)}
+    assert all(abs(v.imag) < 1e-6 * e for v in V.values())
+    return m, it
+
+
+def _icc(s_mva):
+    return s_mva * 1e6 / (_SQ3 * 400)
+
+
+def _scc(icc, t, mat):
+    return icc * math.sqrt(t) / _K_CC[mat]
+
+
+def _normalizada(s):
+    return min(x for x in _IEC if x >= s - 1e-9)
+
+
+def test_15_1_a_15_6_en_antena():
+    u = 400
+    # 15.1: Al (γ = 35), cos φ = 0,85; AB al 3 %, BD al 1,5 %
+    m, _ = _lineas([("A", "a1", 50), ("a1", "B", 30), ("B", "b1", 40), ("b1", "D", 50), ("B", "C", 60)],
+                   {"a1": 10e3, "B": 12e3, "b1": 8e3, "D": 16e3, "C": 20e3})
+    _r(m["B"] / (35 * 0.03 * u * u), "29.64")
+    _r((m["D"] - m["B"]) / (35 * 0.015 * u * u), "20.95")
+    _r(66e3 / (_SQ3 * u * 0.85), "112")
+    _r(24e3 / (_SQ3 * u * 0.85), "40.75")
+    _r(_icc(3), "4330.1")
+    _r(_scc(_icc(3), 0.3, "Al-XLPE"), "25.23")
+    _r(_icc(2), "2886.7")
+    _r(_scc(_icc(2), 0.1, "Al-XLPE"), "9.71")
+    # 15.2: Cu (γ = 56), PVC, cos φ = 0,9; AB 1,5 %, BC 1 %, BD 1,5 %
+    m, _ = _lineas([("A", "a1", 40), ("a1", "B", 20), ("B", "C", 40), ("B", "b1", 40), ("b1", "D", 30)],
+                   {"a1": 18e3, "C": 18e3, "b1": 18e3, "D": 8e3})
+    _r(m["B"] / (56 * 0.015 * u * u), "25")
+    _r((m["C"] - m["B"]) / (56 * 0.01 * u * u), "8.04")
+    _r((m["D"] - m["B"]) / (56 * 0.015 * u * u), "9.52")
+    ir = [p / (_SQ3 * u * 0.9) for p in (62e3, 18e3, 26e3)]
+    for i, of, arr in zip(ir, ("99.4", "28.9", "41.7"), ("114.3", "33.2", "47.9")):
+        _r(i, of)
+        _r(round(i, 1) * 1.15, arr)
+    _no(_r, _icc(3), "44330")
+    _r(_icc(3), "4330")
+    _r(_icc(1), "1443")
+    _r(_icc(2), "2887")
+    _r(_scc(_icc(3), 0.3, "Cu-PVC"), "20.62")
+    _r(_scc(_icc(1), 0.1, "Cu-PVC"), "3.96")
+    _r(_scc(_icc(2), 0.2, "Cu-PVC"), "11.22")
+    for s, of in ((0.8, "1155"), (0.2, "288"), (0.5, "721")):
+        _r(_icc(s), of)
+    DISCREPANCIAS["15.2"] = "I_cc,máx AB = 44 330 A: es 4330 A (3 MVA a 400 V), la que usa luego para S = 20,62 mm²"
+    # 15.3: Cu, EPR, cos φ = 0,8 (G: 1); AD 0,5 %, DH 1 %, DF 1 %, DG 2 %
+    m, _ = _lineas([("A", "B", 25), ("B", "C", 10), ("C", "D", 20), ("D", "H", 15), ("D", "G", 100),
+                    ("D", "E", 30), ("E", "F", 15)],
+                   {"B": 2e3, "C": 10e3, "H": 5e3, "G": 25e3, "E": 10e3, "F": 5.5e3})
+    _r(m["D"] / (56 * 0.005 * u * u), "64.8")
+    _r((m["H"] - m["D"]) / (56 * 0.01 * u * u), "0.84")
+    sdf = (m["F"] - m["D"]) / (56 * 0.01 * u * u)
+    _no(_r, sdf, "6.12")
+    _r(sdf, "6.11")
+    _r((m["G"] - m["D"]) / (56 * 0.02 * u * u), "13.9")
+    i_ad = (32.5e3 / 0.8 + 25e3) / (_SQ3 * u)
+    for i, of in ((i_ad, "94.7"), (5e3 / 0.8 / (_SQ3 * u), "9.02"), (15.5e3 / 0.8 / (_SQ3 * u), "28"),
+                  (25e3 / (_SQ3 * u), "36.1")):
+        _r(i, of)
+    for s, t, ic, sc in ((5, 0.5, "7217", "35.7"), (0.5, 0.2, "722", "2.26"), (1.5, 0.1, "2165", "4.79"),
+                         (3, 0.3, "4330", "16.59")):
+        _r(_icc(s), ic)
+        _r(_scc(_icc(s), t, "Cu-EPR"), sc)
+    _no(_r, _icc(0.4), "578")
+    DISCREPANCIAS["15.3"] = (f"S_DF = 6,12 mm²: Σ P·L = 547,5 kW·m da {sdf:.4f} mm²; I_cc,mín DF = 578 A: "
+                             f"0,4 MVA a 400 V son {_icc(0.4):.1f} A")
+    # 15.5: Al (γ = 35), 4 %; carga repartida 0,25 A/m en 200 m = 50 A en su punto medio
+    p_i = lambda i, fp: _SQ3 * u * i * fp                          # noqa: E731
+    m, _ = _lineas([("S", "A", 100), ("A", "B", 125), ("B", "C", 100), ("C", "D", 100), ("D", "d", 100)],
+                   {"A": 40e3, "B": p_i(40, 0.7), "C": 25e3, "d": p_i(50, 0.9)}, raiz="S")
+    _cerca_rel(m["d"] / (35 * 0.04 * u * u), "146.67", 2e-4)
+    i_t = 40e3 / (_SQ3 * u * 0.85) + 40 + 25e3 / (_SQ3 * u * 0.95) + 50
+    _r(i_t, "195.9")
+    _r(_icc(8), "11547")
+    _cerca_rel(_scc(_icc(8), 0.2, "Al-XLPE"), "54.935", 1e-4)
+    _r(196 * 1.15, "225.4")
+    _no(_r, _icc(1), "1444")
+    DISCREPANCIAS["15.5"] = ("S_AD impreso «146,667,64» (ilegible): es 146,69 mm²; "
+                             f"I_cc,mín = 1444 A: 1 MVA a 400 V son {_icc(1):.1f} A")
+    # 15.6: Al, cos φ = 0,9; AB 3 %, BC 1,5 %, BD 2 %
+    m, _ = _lineas([("A", "a1", 70), ("a1", "B", 40), ("B", "C", 120), ("B", "D", 50), ("D", "d", 100)],
+                   {"a1": 15e3, "B": 20e3, "C": 30e3, "D": 12e3, "d": 24e3})
+    _r(m["B"] / (35 * 0.03 * u * u), "62.56")
+    _r((m["C"] - m["B"]) / (35 * 0.015 * u * u), "42.85")
+    _r((m["D"] - m["B"]) / (35 * 0.02 * u * u), "16.07")             # tramo B–D hasta el nudo D
+    for p, of in ((101e3, "162"), (30e3, "48.11"), (36e3, "57.74")):
+        _r(p / (_SQ3 * u * 0.9), of)
+    for s, t, ic, sc in ((5, 0.3, "7216.9", "42.05"), (3, 0.2, "4330.13", "20.60"), (2, 0.1, "2886.75", "9.71")):
+        _r(_icc(s), ic)
+        _r(_scc(_icc(s), t, "Al-XLPE"), sc)
+
+
+def test_15_7_a_15_9_naves_en_corriente():
+    k = lambda fp: _SQ3 * fp / 56                                    # noqa: E731  ΔU = √3·cos φ·Σ I·L/(γ·S)
+    # 15.7: cos φ = 0,8; AB 1 %, AC 1,5 %, AD 2 %
+    t = [("A", "p1", 30), ("p1", "q1", 10), ("q1", "q2", 10), ("p1", "p2", 20), ("p2", "B", 15), ("B", "X", 30),
+         ("X", "R", 15), ("R", "r1", 5), ("r1", "r2", 5), ("r2", "r3", 5), ("R", "C", 10), ("C", "c1", 15),
+         ("c1", "c2", 20), ("B", "b1", 25), ("b1", "b2", 15), ("b2", "d1", 10), ("d1", "D", 10), ("b2", "b3", 25)]
+    c = {"q1": 15, "q2": 10, "p2": 10, "B": 15, "X": 15, "r1": 5, "r2": 5, "r3": 15, "C": 15, "c1": 15, "c2": 15,
+         "b1": 10, "d1": 5, "D": 15, "b3": 20}
+    m, it = _lineas(t, c)
+    _r(m["B"] * k(0.8) / 4, "68.04")
+    _r(m["C"] * k(0.8) / 6, "62.06")
+    _r(m["D"] * k(0.8) / 8, "40.83")
+    _r(it[("A", "p1")], "185")
+    DISCREPANCIAS["15.7"] = "S_AD impreso «40,,083»: es 40,83 mm²"
+    # 15.8: cos φ = 0,85; AB 1,5 %, AC 2,5 %, AD 4,5 % (B en lo alto del montante)
+    t = [("A", "p1", 30), ("p1", "q1", 10), ("q1", "q2", 10), ("p1", "p2", 20), ("p2", "X0", 15), ("X0", "X", 30),
+         ("X", "R", 15), ("R", "r1", 5), ("r1", "r2", 5), ("r2", "B", 5), ("R", "t1", 10), ("t1", "t2", 15),
+         ("t2", "t3", 20), ("X0", "n1", 20), ("n1", "c1", 15), ("c1", "C", 15), ("n1", "n2", 25), ("n2", "n3", 15),
+         ("n3", "d1", 10), ("d1", "d2", 10), ("d2", "n4", 80), ("n3", "e", 25), ("n4", "m1", 10), ("m1", "m2", 30),
+         ("m2", "D", 20), ("n4", "f", 70)]
+    c = {"q1": 15, "q2": 10, "p2": 10, "X0": 15, "X": 15, "r1": 5, "r2": 5, "B": 15, "t1": 15, "t2": 15, "t3": 15,
+         "c1": 20, "C": 30, "n2": 10, "d1": 5, "d2": 15, "e": 20, "m1": 20, "m2": 20, "D": 20, "f": 20}
+    m, it = _lineas(t, c)
+    _r(m["B"] * k(0.85) / 6, "102")
+    _r(m["C"] * k(0.85) / 10, "63.75")
+    _r(m["D"] * k(0.85) / 18, "56.45")
+    _r(it[("A", "p1")], "315")
+    # 15.9: cos φ = 0,85; AB 1,5 %, BC 2,5 %, BD 3 %
+    t = [("A", "p1", 20), ("p1", "q1", 10), ("q1", "q2", 10), ("p1", "p2", 50), ("p2", "B", 30), ("B", "X", 200),
+         ("X", "R", 55), ("R", "r1", 5), ("r1", "C", 5), ("C", "r3", 5), ("R", "t1", 10), ("t1", "t2", 15),
+         ("t2", "t3", 20), ("B", "n1", 80), ("n1", "c1", 15), ("c1", "c2", 15), ("n1", "n2", 25), ("n2", "n3", 75),
+         ("n3", "d1", 10), ("d1", "d2", 10), ("d2", "n4", 80), ("n3", "e", 25), ("n4", "m1", 10), ("m1", "m2", 30),
+         ("m2", "D", 20), ("n4", "f", 70)]
+    c = {"q1": 15, "q2": 10, "p2": 10, "B": 15, "X": 15, "r1": 5, "C": 5, "r3": 15, "t1": 15, "t2": 15, "t3": 15,
+         "c1": 20, "c2": 30, "n2": 10, "d1": 5, "d2": 15, "e": 20, "m1": 20, "m2": 20, "D": 20, "f": 20}
+    m, it = _lineas(t, c)
+    _r(m["B"] * k(0.85) / 6, "127.94")
+    _r((m["C"] - m["B"]) * k(0.85) / 10, "55.41")
+    _r((m["D"] - m["B"]) * k(0.85) / 12, "81.5")
+    _r(it[("A", "p1")], "315")
+    _r(it[("B", "X")], "85")
+    _r(it[("B", "n1")], "180")
+
+
+def test_15_10_y_15_11_aluminio_en_haz():
+    # 15.10: 380 V, secciones por tramo; R = L/S y u % = Σ P·L/S /(γ·U²)
+    t = [("A", "a1", 50 / 95), ("a1", "B", 100 / 95), ("B", "b1", 300 / 95), ("b1", "C", 100 / 95),
+         ("C", "D", 300 / 35), ("B", "e1", 120 / 50), ("e1", "E", 300 / 50)]
+    m, _ = _lineas(t, {n: 9.9e3 for n in ("a1", "b1", "C", "D", "e1", "E")})
+    pct = {n: v / (35 * 380 ** 2) * 100 for n, v in m.items()}
+    _r(pct["B"], "1.65")
+    _r(pct["C"] - pct["B"], "2.27")
+    _r(pct["D"] - pct["C"], "1.68")
+    _r(pct["E"] - pct["B"], "2.12")
+    _r(pct["D"], "5.6")
+    # 15.11: 400 V, cos φ = 1; sección = la normalizada inmediatamente superior a la de caída de tensión
+    t = [("A", "a1", 100), ("a1", "B", 20), ("B", "b1", 100), ("b1", "D", 60), ("D", "E", 300), ("D", "f1", 100),
+         ("f1", "F", 100), ("B", "c1", 100), ("c1", "C", 250)]
+    m, _ = _lineas(t, {"a1": 10.35e3, "b1": 20.7e3, "E": 10.35e3, "f1": 10.35e3, "F": 10.35e3, "c1": 10.35e3,
+                       "C": 10.35e3})
+    s = lambda a, b, pc: (m[b] - m.get(a, 0)) / (35 * pc / 100 * 400 ** 2)   # noqa: E731
+    for (a, b, pc), of in (((None, "B", 2), 95), (("B", "D", 1.5), 95), (("B", "C", 2), 50),
+                           (("D", "E", 1.5), 50), (("D", "F", 1.5), 50)):
+        assert _normalizada(s(a, b, pc)) == of, (a, b, s(a, b, pc))
+
+
+def _anillo(tramos, cargas, raiz="A"):
+    """Anillo: reparto por Kirchhoff en la red resistiva (R ∝ longitud) y nudo de mínima tensión."""
+    m, it = _lineas(tramos, cargas, raiz)
+    nudo = max(m, key=lambda n: m[n])
+    return m, it, nudo
+
+
+def test_15_12_a_15_16_anillos():
+    i_p = lambda p, fp: p / (_SQ3 * 400 * fp)                        # noqa: E731
+    # 15.12: Cu, cos φ = 0,9, 3,5 % (14 V)
+    c = {"B": i_p(15e3, .9), "C": i_p(10e3, .9), "D": i_p(25e3, .9), "E": i_p(20e3, .9)}
+    m, it, nudo = _anillo([("A", "B", 100), ("B", "C", 125), ("C", "D", 75), ("D", "E", 150), ("E", "A", 100)], c)
+    _r(it[("A", "B")], "53.22")
+    _r(-it[("E", "A")], "59")
+    _cerca_rel(sum(c.values()), "112.27", 2e-4)            # imprime 112,26 en el criterio térmico
+    assert nudo == "D"
+    s = m["D"] * _SQ3 * 0.9 / (56 * 14)
+    _r(s, "19.78")
+    _cerca_rel(s, "19.76", 2e-3)                                     # el mismo momento por el otro lado
+    # 15.13: Al, cos φ = 0,8, 1 % (4 V) → normalizada 25 mm²
+    c = {"B": 20, "C": 20, "D": 30, "E": i_p(6e3, .8)}
+    m, it, nudo = _anillo([("A", "B", 20), ("B", "C", 40), ("C", "D", 20), ("D", "E", 30), ("E", "A", 50)], c)
+    assert nudo == "D"
+    assert _normalizada(m["D"] * _SQ3 * 0.8 / (35 * 4)) == 25
+    # 15.14: Al, cos φ = 1, 1,5 % (6 V) → 25 mm²
+    c = {"B": 20, "C": 30, "D": 20, "E": 25}
+    m, it, nudo = _anillo([("A", "B", 10), ("B", "C", 40), ("C", "D", 10), ("D", "E", 20), ("E", "A", 50)], c)
+    assert nudo == "D"
+    assert _normalizada(m["D"] * _SQ3 / (35 * 6)) == 25
+    # 15.15: Cu, cos φ = 0,8, 3 % (12 V)
+    c = {"B": i_p(21e3, .8), "C": i_p(12e3, .8), "D": i_p(12e3, .8), "E": i_p(26e3, .8)}
+    m, it, nudo = _anillo([("A", "B", 100), ("B", "C", 80), ("C", "D", 46), ("D", "E", 60), ("E", "A", 126)], c)
+    assert nudo == "D"
+    tot = sum(c.values())
+    _no(_cerca_rel, tot, "126.3", 2e-3)
+    s = m["D"] * _SQ3 * 0.8 / (56 * 12)
+    DISCREPANCIAS["15.15"] = (f"71 kW a 400 V con cos φ = 0,8 son I_TOT = {tot:.2f} A (imprime 126,3), "
+                              f"I_X = {it[('A', 'B')]:.2f} A (64,32), I_Y = {-it[('E', 'A')]:.2f} A (61,98) y "
+                              f"S_AD = {s:.2f} mm² (18,06); el nudo de igual caída sí es D")
+    # 15.16: Cu, cos φ = 0,85; anillo 3,5 % (14 V); E–E₀ con el 5 % total y el anillo de 240 mm²
+    ee0 = [i_p(p, .85) for p in (10e3, 15e3, 10e3)]
+    c = {"B": i_p(40e3, .85), "C": i_p(30e3, .85), "D": i_p(20e3, .85), "E": sum(ee0), "F": i_p(15e3, .85)}
+    anillo = [("A", "B", 200), ("B", "C", 250), ("C", "D", 150), ("D", "E", 150), ("E", "F", 100), ("F", "A", 100)]
+    m, it, nudo = _anillo(anillo, c)
+    _r(it[("A", "B")], "108.14")
+    _cerca_rel(-it[("F", "A")], "129.58", 1e-4)
+    _r(sum(c.values()), "237.73")
+    assert nudo == "C"
+    _r(m["C"] * _SQ3 * 0.85 / (56 * 14), "59.49")
+    du = 20 - m["E"] * _SQ3 * 0.85 / (56 * 240)
+    _r(du, "17.44")
+    mr, _ = _lineas([("E", "e1", 100), ("e1", "e2", 70), ("e2", "E0", 70)], dict(zip(("e1", "e2", "E0"), ee0)), "E")
+    _r(mr["E0"] * _SQ3 * 0.85 / (56 * du), "15.23")
+    _r(sum(ee0), "59.43")
+
+
+def _caida_cos(tramos, cargas, cosenos, raiz="A"):
+    """Momento Σ I·cos φ·L por un lado del anillo abierto (cargas con su propio cos φ)."""
+    m, _ = _lineas(tramos, {n: i * cosenos[n] for n, i in cargas.items()}, raiz)
+    return m
+
+
+def test_15_17_a_15_21_anillos_con_cargas_mixtas():
+    i_p = lambda p, fp: p / (_SQ3 * 400 * fp)                        # noqa: E731
+    # 15.17: hexágono de 50 m desde O; 5 % (20 V); O–F alumbrado al 4,5 % (18 V)
+    pa, pb = 50 * 736 / 0.9, 25 * 736 / 0.8
+    car = {"A": (pa, .8), "B": (pb, .8), "C": (7.5e3, .8), "D": (25e3, .8), "E": (21.25e3, .85)}
+    c = {n: i_p(p, f) for n, (p, f) in car.items()}
+    hexa = [("O", "A", 50), ("A", "B", 50), ("B", "C", 50), ("C", "D", 50), ("D", "E", 50), ("E", "O", 50)]
+    m, it, nudo = _anillo(hexa, c, "O")
+    _r(it[("O", "A")], "117")
+    _r(-it[("E", "O")], "93")
+    _r(sum(c.values()), "210")
+    assert nudo == "C"
+    ix_c = it[("B", "C")]                                            # parte de C servida por el lado X
+    cos = {n: f for n, (_, f) in car.items()}
+    mx = _caida_cos([("O", "A", 50), ("A", "B", 50), ("B", "C", 50)], {"A": c["A"], "B": c["B"], "C": ix_c}, cos, "O")
+    my = _caida_cos([("O", "E", 50), ("E", "D", 50), ("D", "C", 50)], {"E": c["E"], "D": c["D"], "C": c["C"] - ix_c},
+                    cos, "O")
+    sx, sy = mx["C"] * _SQ3 / (56 * 20), my["C"] * _SQ3 / (56 * 20)
+    _cerca_rel(sy, "10.1", 1e-2)
+    _no(_cerca_rel, sx, "10.1", 5e-3)
+    f = i_p(20e3, .9)
+    _r(f, "32.1")
+    _r(f * 50 * _SQ3 * 0.9 / (56 * 18), "2.48")
+    pt = sum(p for p, _ in car.values()) + 20e3
+    qt = sum(p * math.tan(math.acos(fp)) for p, fp in list(car.values()) + [(20e3, .9)])
+    _r(pt, "137639")
+    _cerca_rel(qt, "95148", 1e-4)
+    _fasor(complex(pt, qt), "167325", "34.6")
+    DISCREPANCIAS["15.17"] = (f"a) S_OC = 10,1 mm² por ambos lados: con el cos φ de cada carga es {sx:.2f} (lado X) y "
+                              f"{sy:.2f} mm² (lado Y); c) el enunciado pide simultaneidad 0,8 pero S = 167 325 VA es "
+                              f"la suma sin aplicarla (con 0,8 serían {0.8 * abs(complex(pt, qt)):.0f} VA)")
+    # 15.18: anillo de 1600 m desde O; 3,5 % (14 V); E alimenta F y G (E–G 20 + 20 m)
+    car = {"A": (34 * 736 / 0.82, .8), "B": (54.4 * 736 / 0.902, .8), "C": (27.7e3, .8), "D": (16.7e3, .83)}
+    c = {n: i_p(p, f) for n, (p, f) in car.items()}
+    ief, ieg = i_p(21.25e3, .85), i_p(30e3, .85)
+    c["E"] = ief + ieg
+    anillo = [("O", "A", 300), ("A", "B", 300), ("B", "C", 200), ("C", "D", 200), ("D", "E", 300), ("E", "O", 300)]
+    m, it, nudo = _anillo(anillo, c, "O")
+    _r(c["E"], "87.02")
+    _r(it[("O", "A")], "146.9")
+    _r(-it[("E", "O")], "154.2")
+    _r(sum(c.values()), "301.1")
+    assert nudo == "C"
+    cos = {**{n: f for n, (_, f) in car.items()}, "E": .85}
+    ix_c = it[("B", "C")]
+    mx = _caida_cos(anillo[:3], {"A": c["A"], "B": c["B"], "C": ix_c}, cos, "O")
+    my = _caida_cos([("O", "E", 300), ("E", "D", 300), ("D", "C", 200)],
+                    {"E": c["E"], "D": c["D"], "C": c["C"] - ix_c}, cos, "O")
+    _cerca_rel(mx["C"] * _SQ3 / (56 * 14), "130.76", 1e-3)
+    _cerca_rel(my["C"] * _SQ3 / (56 * 14), "134.88", 1e-3)
+    _r(_icc(10), "14434")
+    _r(_scc(_icc(10), 0.5, "Cu-PVC"), "89")
+    _r(301 * 1.15, "346")
+    _r(_icc(2), "2887")
+    s_eg = _scc(_icc(2), 0.3, "Cu-PVC")
+    _no(_cerca_rel, s_eg, "43.47", 1e-2)
+    _no(_r, _icc(0.1), "1444")
+    DISCREPANCIAS["15.18"] = (f"S_cc,EG = 43,47 mm²: 2887 A·√0,3 s/115 = {s_eg:.2f} mm²; I_cc,máx OM = 1444 A: "
+                              f"0,1 MVA a 400 V son {_icc(0.1):.1f} A (1444 A corresponde a 1 MVA); el enunciado "
+                              "omite los dos consumos de E (son F y G: 87,02 A)")
+    # 15.19: corrientes dadas, cos φ = 0,85; anillo 3,5 %; E–E₀ con el 5 % y anillo de 300 mm²
+    c = {"B": 60, "C": 50, "D": 70, "E": 30, "F": 20, "G": 15}
+    anillo = [("A", "B", 150), ("B", "C", 150), ("C", "D", 150), ("D", "E", 150), ("E", "F", 150), ("F", "G", 150),
+              ("G", "A", 150)]
+    m, it, nudo = _anillo(anillo, c)
+    _r(it[("A", "B")], "147.86")
+    _r(-it[("G", "A")], "97.14")
+    assert nudo == "D"
+    _r(m["D"] * _SQ3 * 0.85 / (56 * 14), "77.06")
+    du = 20 - m["E"] * _SQ3 * 0.85 / (56 * 300)
+    _r(du, "16.826")
+    mr, _ = _lineas([("E", "e1", 70), ("e1", "e2", 150), ("e2", "e3", 30), ("e3", "E0", 30)],
+                    {"e1": 10, "e2": 5, "e3": 5, "E0": 10}, "E")
+    _r(mr["E0"] * _SQ3 * 0.85 / (56 * du), "9.14")
+    # 15.20: corrientes con cos φ propio; anillo 3 % (12 V); F–F₀ con el 5 %
+    car = {"B": (25, .8), "C": (15, .7), "D": (30, .6), "E": (30, .8), "G": (25, .6), "H": (20, .7)}
+    ff0 = {"f1": (20, .6), "f2": (10, .9), "F0": (15, .8)}
+    c = {n: i for n, (i, _) in car.items()}
+    c["F"] = sum(i for i, _ in ff0.values())
+    anillo = [("A", "B", 100), ("B", "C", 50), ("C", "D", 100), ("D", "E", 100), ("E", "F", 100), ("F", "G", 50),
+              ("G", "H", 50), ("H", "A", 100)]
+    m, it, nudo = _anillo(anillo, c)
+    _r(it[("A", "B")], "87.7")
+    _r(-it[("H", "A")], "102.3")
+    assert nudo == "E"
+    ix_e = it[("D", "E")]
+    cos = {n: f for n, (_, f) in car.items()}
+    cos["F"] = sum(i * f for i, f in ff0.values()) / c["F"]
+    mx = _caida_cos(anillo[:4], {"B": c["B"], "C": c["C"], "D": c["D"], "E": ix_e}, cos)
+    ylado = [("A", "H", 100), ("H", "G", 50), ("G", "F", 50), ("F", "E", 100)]
+    my = _caida_cos(ylado, {"H": c["H"], "G": c["G"], "F": c["F"], "E": c["E"] - ix_e}, cos)
+    _r(mx["E"] * _SQ3 / (56 * 12), "33.58")
+    _cerca_rel(my["E"] * _SQ3 / (56 * 12), "34.02", 5e-4)
+    du = 20 - my["F"] * _SQ3 / (56 * 400)
+    _r(du, "19.05")
+    mr = _caida_cos([("F", "f1", 50), ("f1", "f2", 25), ("f2", "F0", 100)], {n: i for n, (i, _) in ff0.items()},
+                    {n: f for n, (_, f) in ff0.items()}, "F")
+    _r(mr["F0"] * _SQ3 / (56 * du), "5.47")
+    _r(_icc(5), "7217")
+    _r(_scc(_icc(5), 0.4, "Cu-EPR"), "32")
+    _r(_icc(1), "1443")
+    s_ff = _scc(_icc(1), 0.1, "Cu-EPR")
+    _no(_r, s_ff, "4.51")
+    for s, of in ((0.8, "1154"), (0.2, "289")):
+        _r(_icc(s), of)
+    _r(190 * 1.15, "218.5")
+    _r(45 * 1.15, "51.75")
+    DISCREPANCIAS["15.20"] = (f"S_cc,FF₀ = 4,51 mm²: con t = 0,1 s es {s_ff:.2f} mm² (4,51 corresponde a t = 0,2 s)")
+    # 15.21: anillo de 340 m, Cu-EPR, cos φ = 0,7, 2 % (8 V); I_cc = 6000 A, k = 143
+    c = {"B": i_p(16e3, .7), "C": 51.55, "D": i_p(10e3, .7), "E": i_p(35e3, .7)}
+    anillo = [("A", "B", 50), ("B", "C", 125), ("C", "D", 35), ("D", "E", 60), ("E", "A", 70)]
+    m, it, nudo = _anillo(anillo, c)
+    assert nudo == "C"
+    s = m["C"] * _SQ3 * 0.7 / (56 * 8)
+    _no(_cerca_rel, s, "33", 2e-2)
+    assert _normalizada(s) == 25
+    _r((143 * 35 / 6000) ** 2, "0.7")
+    assert sum(r for _, _, r in anillo) == 340
+    _r(340 * 170, "57800")
+    _r(340 * 4 * 50, "68000")
+    DISCREPANCIAS["15.21"] = (f"a) «33 mm²»: con γ = 56 y U = 400 V el anillo da {s:.2f} mm² (normalizada 25); b) y c) "
+                              "usan 35 mm² (t = (143·35/6000)² = 0,70 s) y comparan el tripolar de 35 con el "
+                              "unipolar de 25 mm²")
+
+
+def test_15_partes_fuera_registradas():
+    """Cada problema del cap. 15 con prueba declara las partes que dependen de tablas y quedan sin probar."""
+    assert set(TABLAS_ITC) == {f"15.{i}" for i in range(1, 22)} - {"15.4"}
+    assert "15.4" in FUERA
