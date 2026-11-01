@@ -698,3 +698,83 @@ def test_acoplos_multiples_se_rechazan_en_voz_alta():
     from academic_core.domain.circuits.circuits import spice as SP
     _, inf = SP.parse_spice("x\nI1 0 A AC 1\nL1 A x 3\nL2 x y 5\nL3 y 0 6\nK1 L1 L2 0.5\nK2 L2 L3 0.5\n.end\n")
     assert any("acoplos múltiples" in m for _, m in inf.ignoradas)
+
+
+# ===========================================================================
+# Capítulo 11. Resonancia (10 problemas)
+# ===========================================================================
+
+FUERA["11.10"] = ("el enunciado no da ω₀ ni L; la solución (L = 19,5 mH, ω₀ = 1,6·10⁶ rad/s) es "
+                  "incoherente con C = 20 µF (daría L = 19,5 nH)")
+
+
+def _zin(net: str, w) -> complex:
+    V, I = _sol("V1 x 0 AC 1 0\n" + net, w)
+    return -1 / I["V1"]
+
+
+def test_11_resonancia():
+    # 11.1: el libro calcula con C = 0,4 µF (la figura dice 4 µF)
+    for c, f0 in (("0.4u", "355.9"), ("4u", "112.54")):
+        w0 = 1 / math.sqrt(0.5 * float(c[:-1]) * 1e-6)
+        _r(w0 / (2 * math.pi), f0)
+        z = _zin(f"R1 x a 100\nL1 a b 0.5\nC1 b 0 {c}\n", w0)
+        _fasor(z, "100", "0")
+    a, w0 = 100 / (2 * 0.5), 1 / math.sqrt(0.5 * 0.4e-6)
+    for sg, of in ((-1, "340.3"), (1, "372.1")):
+        w = math.sqrt(a * a + w0 * w0) + sg * a
+        _r(w / (2 * math.pi), of)
+        z = _zin("R1 x a 100\nL1 a b 0.5\nC1 b 0 0.4u\n", w)
+        assert abs(abs(z) / 100 - math.sqrt(2)) < 1e-9            # media potencia
+    DISCREPANCIAS["11.1"] = "f₀ = 355,9 Hz y 340,3/372,1 Hz salen con C = 0,4 µF; con los 4 µF de la figura f₀ = 112,54 Hz"
+    # 11.2
+    w0 = 1 / math.sqrt(1e-3 * 20e-6)
+    _fasor(_zin("C1 x a 20u\nL1 a b 1m\nR1 b 0 7\n", w0), "7", "0")
+    _r(w0, "7071")
+    _no(_r, w0, "1000")
+    DISCREPANCIAS["11.2"] = "ω₀ = 1000 rad/s (159,2 Hz): con 20 µF y 1 mH es 7071 rad/s (1125,4 Hz)"
+    # 11.3: con R₁ = R₂ = √(L/C) = 5 Ω resuena a toda frecuencia
+    for w in (100, 1000, 7000, 50000):
+        _fasor(_zin("R1 x a 5\nL1 a 0 2m\nR2 x b 5\nC1 b 0 80u\n", w), "5", "0")
+    # 11.4 / 11.5 / 11.6
+    _r(_zin("R1 x a 10\nL1 a 0 10\nR2 x b 6\nC1 b 0 0.5\n", 1).imag, "0")
+    y = 1 / complex(6, -2)
+    _r(1 / y.real, "6.67")
+    _r(-1 / y.imag, "-20")
+    DISCREPANCIAS["11.4"] = "X_Cp = j20 Ω: es −j20 Ω (capacitiva)"
+    r = math.sqrt(150)
+    _r(r, "12.25")
+    z = _zin(f"R1 x a {r}\nL1 a 0 10\nR2 x b 10\nC1 b 0 0.2\n", 1)
+    _r(z.imag, "0")
+    _r(z.real, "7.75")
+    y1, y2 = 1 / complex(r, 10), 1 / complex(10, -5)
+    _r(-1 / y1.imag, "25")
+    _r(-1 / y2.imag, "-25")
+    z = _zin("R1 x 0 7.7525512860841095\nL1 x 0 25\nC1 x 0 0.04\n", 1)       # 11.6: el paralelo de 11.5
+    _r(z.imag, "0")
+    _r(z.real, "7.75")
+    # 11.7: máximo de |v_C|
+    w0, q = 1 / math.sqrt(2e-3 * 10e-6), 1 / math.sqrt(2e-3 * 10e-6) * 2e-3
+    wm = w0 * math.sqrt(1 - 1 / (2 * q * q))
+    _r(wm, "7062")
+    vs = [abs(_sol(f"V1 x 0 AC 6 0\nR1 x a 1\nL1 a b 2m\nC1 b 0 10u\n", w)[0]["b"]) for w in (wm - 30, wm, wm + 30)]
+    assert vs[1] > vs[0] and vs[1] > vs[2]
+    _r(vs[1], "84.91")
+    DISCREPANCIAS["11.7"] = "|V₀|máx = 84,89 V: es 84,906 V"
+    # 11.8
+    w0 = 1 / math.sqrt(4e-3 * 25e-6)
+    q = w0 * 4e-3 / 0.5
+    wm = w0 * math.sqrt(1 - 1 / (2 * q * q))
+    v = abs(_sol(f"V1 x 0 AC 12 0\nR1 x a 0.5\nL1 a b 4m\nC1 b 0 25u\n", wm)[0]["b"])
+    _r(v, "303.64")
+    _r(w0 / q, "125")
+    DISCREPANCIAS["11.8"] = ("ω₀ = 3 162 000 rad/s: es 3162,3; |V₀|máx = 305,1 V: es 303,64 V; "
+                             "BW = 25,98 rad/s: es ω₀/Q = R/L = 125 rad/s")
+    # 11.9 (pico)
+    V, I = _sol("I1 0 x AC 10 0\nR1 x 0 500\nL1 x 0 0.5m\nC1 x 0 20u\n", 1e4)
+    _r(abs(V["x"]) ** 2 / 500 / 2, "25000")
+    _r(1 / (500 * 20e-6), "100")
+    V, I = _sol("I1 0 x AC 10 0\nR1 x 0 500\nL1 x 0 0.5m\nC1 x 0 20u\n", 1e4 + 50)
+    _r(abs(V["x"]) ** 2 / 500 / 2 / 1000, "12.5")
+    DISCREPANCIAS["11.9"] = "«P_LC(ω₀) = 12,5 kW»: el LC no disipa; 12,5 kW es la potencia a ω₀ ± BW/2"
+    POT["11.9"] = "pico (½·Re VI*)"
