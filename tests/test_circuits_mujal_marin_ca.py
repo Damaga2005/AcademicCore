@@ -778,3 +778,247 @@ def test_11_resonancia():
     _r(abs(V["x"]) ** 2 / 500 / 2 / 1000, "12.5")
     DISCREPANCIAS["11.9"] = "«P_LC(ω₀) = 12,5 kW»: el LC no disipa; 12,5 kW es la potencia a ω₀ ± BW/2"
     POT["11.9"] = "pico (½·Re VI*)"
+
+
+# ===========================================================================
+# Capítulo 12. Transitorios (50 problemas; el libro numera uno «2.15»: es el 12.15)
+# ===========================================================================
+
+from fractions import Fraction as _F  # noqa: E402
+
+FUERA_MOTOR = {
+    **{p: "transitorio con fuente sinusoidal: el motor de tramos solo admite continua "
+          "(y Laplace exacto no admite ω = 100π, irracional)"
+       for p in ("12.33", "12.35", "12.36", "12.37", "12.38", "12.39", "12.41", "12.42", "12.43", "12.44")},
+    "12.40": "dos bobinas y un condensador no reducibles a uno: orden 3 (el motor de tramos es de orden 1)",
+    "12.45": "dos bobinas en ramas distintas: orden 2",
+}
+FUERA["12.23"] = ("lectura dudosa: con la figura tal como se lee, antes de cerrar k no circula corriente "
+                  "continua por la 4 kΩ (el libro da −1,034 mA); no se fuerza una lectura")
+REDUCIDOS = {
+    "12.20": "6 µF en serie con (6 µF ∥ 6 µF) = 4 µF",
+    "12.21": "(3 mH ∥ 3 mH) + 3 mH = 4,5 mH",
+    "12.22": "2 H ∥ 3 H = 1,2 H",
+    "12.47": "(50 nF ∥ 50 nF) en serie con 1/30 µF = 25 nF; 3 kΩ ∥ 6 kΩ = 2 kΩ",
+    "12.48": "1/54 mF ∥ 1/27 mF = 1/18 mF (i_C de la de 1/27 = 2/3 del total)",
+}
+
+
+def _tr(antes, despues, ref, x0=None):
+    from academic_core.domain.circuits.circuits.transitorio import EstadoInicial, Tramo, solve_transitorio
+    from tests.test_circuits_examenes_tc_resueltos import red
+    ini = EstadoInicial("valor", _F(x0)) if x0 is not None else \
+        EstadoInicial("permanente", circuito_previo=red(antes))
+    t = solve_transitorio([Tramo(red(despues), _F(0), None)], ref, ini).tramos[0]
+    return _F(t.x0), _F(t.xinf), _F(t.tau)
+
+
+def _y(net, ref, x, f):
+    """Salida y(t) en un instante: el almacén sustituido por una fuente de valor x."""
+    from academic_core.domain.circuits.circuits import solver as S
+    from tests.test_circuits_examenes_tc_resueltos import red
+    ls = []
+    for ln in net.strip().splitlines():
+        t = ln.split()
+        ls.append((f"VX {t[1]} {t[2]} {{{x}}}" if ref[0] == "C" else f"IX {t[1]} {t[2]} {{{x}}}")
+                  if t[0] == ref else ln)
+    s = S.resolver_dc(red("\n".join(ls) + "\n")).solucion
+    return _F(f(s))
+
+
+def _vn(s, a, b="0"):
+    return (_F(0) if a == "0" else _F(s.tensiones[a])) - (_F(0) if b == "0" else _F(s.tensiones[b]))
+
+
+CASOS_TR = {
+    # id: (antes, después, almacén, salida o None, {"y0-","y0+","yinf","k"}: oficial)
+    "12.1": ("V1 l 0 12\nR1 l a 6\nL1 a 0 2\nR2 a 0 6\n", "L1 a 0 2\nR2 a 0 6\n", "L1",
+             lambda s: -_F(s.corrientes["R2"]), {"y0+": "2", "yinf": "0", "k": "3"}),
+    "12.2": ("L1 t 0 2\nR1 t m 6\nR2 m 0 4\nI1 m 0 2\nR3 m 0 12\n", "L1 t 0 2\nR1 t m 6\nR2 m 0 4\nI1 n 0 2\nR3 n 0 12\n",
+             "L1", lambda s: _F(s.corrientes["R1"]), {"y0-": "0.67", "y0+": "0.67", "yinf": "0", "k": "5"}),
+    "12.3": ("R1 T 0 12k\nR2 T 0 12k\nV1 p T 12\nR3 p q 6k\nR4 q 0 6k\nC1 q 0 200u\n",
+             "R1 T bl 12k\nR2 T bl 12k\nV1 p T 12\nR3 p q 6k\nR4 q 0 6k\nC1 q 0 200u\n", "C1", None,
+             {"y0-": "4", "yinf": "0", "k": "0.83"}),
+    "12.4": ("V1 a 0 12\nR1 a b 6k\nR2 a 0 6k\nR3 b 0 6k\nC1 a b 100u\n", "R1 a b 6k\nR2 a 0 6k\nR3 b 0 6k\nC1 a b 100u\n",
+             "C1", lambda s: _vn(s, "b"), {"y0-": "6", "y0+": "-3", "yinf": "0", "k": "2.5"}),
+    "12.5": ("V1 s 0 12\nR1 s a 2\nR2 a 0 6\nR3 a b 3\nL1 b 0 2\n", "R2 a 0 6\nR3 a b 3\nL1 b 0 2\n", "L1",
+             lambda s: _F(s.corrientes["R2"]), {"y0-": "1"}),
+    "12.6": ("R1 TL 0 2\nR2 TL a 4\nI1 0 a 4\nR3 a b 1\nR4 b 0 2\nC1 b 0 300u\n",
+             "R1 TL 0 2\nR2 TL a 4\nI1 0 a 4\nR4 b 0 2\nC1 b 0 300u\n", "C1", lambda s: _vn(s, "b") / 2,
+             {"y0-": "2.67", "y0+": "2.67", "yinf": "0", "k": "1666.67"}),
+    "12.7": ("V1 s 0 12\nR1 0 c 5\nC1 c 0 200u\nR2 c d 2\nR3 d 0 4\n", "V1 s 0 12\nR1 s c 5\nC1 c 0 200u\nR2 c d 2\nR3 d 0 4\n",
+             "C1", lambda s: _vn(s, "d"), {"y0-": "0", "yinf": "4.36", "k": "1833.33"}),
+    "12.8": ("V1 s 0 12\nR1 s n 6\nL1 n 0 200u\nR2 r 0 4\nI1 r 0 2\n", "L1 n 0 200u\nR2 n 0 4\nI1 n 0 2\n", "L1", None,
+             {"y0-": "2", "yinf": "-2", "k": "20000"}),
+    "12.9": ("V1 s 0 12\nR1 s a 10\nR2 a 0 8\nR3 a c 6\nC1 c 0 100u\nR4 d b 6\nR5 b 0 8\nR6 b e 10\nV2 e 0 6\n",
+             "V1 s 0 12\nR1 s a 10\nR2 a 0 8\nR3 a d 6\nC1 c 0 100u\nR4 c b 6\nR5 b 0 8\nR6 b e 10\nV2 e 0 6\n",
+             "C1", None, {"y0-": "5.33", "yinf": "2.67", "k": "957.45"}),
+    "12.10": ("I1 0 T 10m\nR1 T 0 5k\nR2 T a 2k\nC1 a b 100u\nR3 b 0 4k\nR4 b c 2k\nV1 0 c 6\n",
+              "I1 0 T 10m\nR1 T 0 5k\nR2 T a 2k\nC1 a b 100u\nR3 b 0 4k\nR4 b c 2k\nV1 0 c 6\nVk a 0 0\n",
+              "C1", None, {"y0-": "54", "yinf": "4", "k": "7.5"}),
+    "12.11": ("V1 T 0 24\nR2 T 0 2\nR1 T m 4\nL1 m 0 0.25\nR3 m 0 6\nR4 m r 4\nR5 r 0 8\n",
+              "R2 T 0 2\nR1 T m 4\nL1 m 0 0.25\nR3 m 0 6\nR4 m r 4\nR5 r 0 8\n", "L1", lambda s: _vn(s, "r"),
+              {"y0-": "0", "y0+": "-9.6", "yinf": "0", "k": "9.6"}),
+    "12.12": ("V1 p 0 9\nR1 p o 1k\nC1 o m 50u\nR2 m 0 3k\nR3 m o 3k\nR4 o 0 3k\n",
+              "C1 o m 50u\nR2 m 0 3k\nR3 m o 3k\nR4 o 0 3k\n", "C1", lambda s: _vn(s, "o"),
+              {"y0-": "6", "y0+": "1.5", "yinf": "0", "k": "10"}),
+    "12.13": ("V1 N 0 12\nV2 N p 24\nR1 p 0 12k\nC1 N o 100u\nR2 N o 12k\nR3 o 0 12k\n",
+              "V2 N p 24\nR1 p 0 12k\nC1 N o 100u\nR2 N o 12k\nR3 o 0 12k\n", "C1", lambda s: _vn(s, "o"),
+              {"y0-": "6", "y0+": "9", "yinf": "8", "k": "1.25"}),
+    "12.14": ("V1 TL 0 18\nR1 TL TR 9\nR2 TL m 9\nR3 m TR 9\nI1 m n 8\nR4 n 0 3\nL1 TR 0 5\n",
+              "V1 TL 0 18\nR1 TL TR 9\nR2 TL m 9\nR3 m TR 9\nVk m n 0\nR4 n 0 3\nL1 TR 0 5\n", "L1", None,
+              {"y0-": "-1", "yinf": "2.4", "k": "1"}),
+    "12.15": ("I1 0 a 6m\nR1 a 0 2k\nC1 a 0 100u\nR2 a 0 6k\n", "I1 0 x 6m\nR1 x 0 2k\nC1 a 0 100u\nR2 a 0 6k\n", "C1",
+              None, {"y0-": "9", "yinf": "0", "k": "1.67"}),
+    "12.16": ("L1 TL 0 2\nR1 TL m 2\nV1 m 0 6\nR2 m r 4\nR3 r 0 2\n", "L1 TL 0 2\nR1 TL m 2\nR2 m r 4\nR3 r 0 2\n", "L1",
+              lambda s: _vn(s, "r"), {"y0-": "2"}),
+    "12.17": ("C1 TL a 50u\nR1 a 0 4k\nR2 TL M 2k\nV1 M p 24\nR3 p 0 4k\nR4 R q 2k\nV2 q 0 12\n",
+              "C1 TL a 50u\nR1 a 0 4k\nR2 TL M 2k\nV1 M p 24\nR3 p 0 4k\nR4 M q 2k\nV2 q 0 12\n", "C1",
+              lambda s: _vn(s, "a"), {"y0-": "0", "y0+": "-4.36", "yinf": "0", "k": "2.73"}),
+    "12.18": ("R1 TL a 4k\nR2 a 0 8k\nR3 TL 0 4k\nV1 0 a 12\nC1 TL 0 50u\n", "R1 TL a 4k\nR2 a 0 8k\nR3 TL 0 4k\nC1 TL 0 50u\n",
+              "C1", None, {"y0-": "-6", "yinf": "0", "k": "6.67"}),
+    "12.20": ("V1 s 0 12\nR1 s M 6k\nR2 M R 2k\nR3 R 0 4k\nC1 M 0 4u\n", "R2 M R 2k\nR3 R 0 4k\nC1 M 0 4u\n", "C1",
+              lambda s: _vn(s, "R"), {"y0-": "4", "y0+": "4", "yinf": "0", "k": "41.67"}),
+    "12.21": ("V1 c 0 12\nR1 0 a 6k\nR2 a 0 6k\nL1 c a 4.5m\nR3 c 0 6k\n",
+              "V1 c t 12\nR1 t a 6k\nR2 a 0 6k\nL1 c a 4.5m\nR3 c 0 6k\n", "L1", lambda s: _vn(s, "c"),
+              {"y0-": "12", "y0+": "-4", "yinf": "0", "k": "888888.89"}),
+    "12.22": ("V1 s 0 12\nR1 s a 4\nI1 0 a 3\nR2 a m 4\nL1 m 0 1.2\nR3 b m 6\nR4 b 0 12\n",
+              "V1 s 0 12\nR1 s a 4\nI1 0 a 3\nR2 a m 4\nL1 m 0 1.2\nR3 b m 6\nR4 b 0 12\nVk a b 0\n", "L1",
+              lambda s: _F(s.corrientes["R3"]), {"y0-": "0", "y0+": "1.2", "yinf": "1.33", "k": "4.5"}),
+    "12.26": ("H1 T1 0 Vs 2\nR1 T1 a 5\nVs a a1 0\nR2 a1 0 10\nL1 a 0 50m\nI1 0 a 10\n",
+              "H1 T1 0 Vs 2\nR1 T1 a 5\nVs a a1 0\nR2 a1 0 10\nL1 a 0 50m\n", "L1", None,
+              {"y0-": "10", "yinf": "0", "k": "76.9"}),
+    "12.30": ("V1 M 0 40\nR1 TL M 3\nL1 TL x 20m\nVs x M 0\nR2 M 0 15\nR3 TL BL 7\nH1 BL 0 Vs 6\n",
+              "R1 TL M 3\nL1 TL x 20m\nVs x M 0\nR2 M 0 15\nR3 TL BL 7\nH1 BL 0 Vs 6\n", "L1",
+              lambda s: _vn(s, "M"), {"y0-": "40", "y0+": "-216", "yinf": "0", "k": "96"}),
+    "12.31": ("I1 0 N 2.6\nR1 N 0 2\nR2 N 0 11\nR3 N R 4\nG1 N R N 0 3\nC1 R 0 {1/13}\n",
+              "I1 0 N 2.6\nR1 N 0 2\nR2 N 0 11\nR3 N R 4\nG1 N R N 0 3\nC1 R 0 {1/13}\nVk N 0 0\n", "C1",
+              lambda s: -_vn(s, "R") / 4, {"y0+": "-14.3", "yinf": "0", "k": "3.25"}),
+    "12.32": ("V1 s 0 10\nR1 s1 a 10\nR2 a a0 5\nVs a0 0 0\nH1 a b Vs 2\nR3 b c 3\nL1 c 0 4\n",
+              "V1 s 0 10\nR1 s a 10\nR2 a a0 5\nVs a0 0 0\nH1 a b Vs 2\nR3 b c 3\nL1 c 0 4\n", "L1", None,
+              {"y0-": "0", "yinf": "0.4", "k": "1.25"}),
+    "12.46": ("V1 s 0 30\nR1 0 n 10\nR2 n 0 20\nC1 n 0 0.25\nV2 n 0 10\n".replace("V2 n 0 10\n", "R9 n m 1e-30\nV2 m 0 10\n"),
+              "V1 s 0 30\nR1 s n 10\nR2 n 0 20\nC1 n 0 0.25\n", "C1", None,
+              {"y0-": "10", "yinf": "20", "k": "0.6"}),
+    "12.47": ("I1 0 a 6\nR1 a N 12k\nR2 N 0 5k\nC1 N Q 25n\nR3 Q R 3k\nR4 R 0 2k\n",
+              "I1 0 a 6\nR1 a 0 12k\nR2 N 0 5k\nC1 N Q 25n\nR3 Q R 3k\nR4 R 0 2k\n", "C1",
+              lambda s: _F(s.corrientes["R3"]), {"y0+": "-3", "yinf": "0", "k": "4000"}),
+    "12.48": ("C1 T X {1/18000}\nV1 X Y 1.5\nR1 Y Z 16\nR2 Z T 24\nR3 T W 8\nRg W 0 1e12\nRx X 0 1e12\n",
+              "C1 T X {1/18000}\nV1 X Y 1.5\nR1 Y Z 16\nR2 Z T 24\nR3 T X 8\nRx X 0 1e12\n", "C1",
+              lambda s: None, {"k": "2700"}),
+    "12.49": ("I1 0 T 10\nR1 T 0 4\nVk K T 0\nC1 K 0 {1/45000}\nR2 K 0 36\nV1 P 0 24\nR3 P Q 20\nR4 Q 0 18\n",
+              "I1 0 T 10\nR1 T 0 4\nVk K Q 0\nC1 K 0 {1/45000}\nR2 K 0 36\nV1 P 0 24\nR3 P Q 20\nR4 Q 0 18\n", "C1",
+              lambda s: _F(s.corrientes["R4"]), {"y0+": "2", "yinf": "0.5", "k": "6000"}),
+    "12.50": ("I1 0 N 2\nR1 N 0 12\nR2 N 0 20\nR3 N M 6\nL1 M 0 0.5\nR4 N R 5\nV1 R 0 20\n",
+              "I1 0 T 2\nR1 T 0 12\nR2 N 0 20\nR3 N M 6\nL1 M 0 0.5\nR4 N R 5\nV1 R 0 20\n", "L1",
+              lambda s: _vn(s, "M"), {"y0+": "-4", "yinf": "0", "k": "20"}),
+}
+DISC_TR = {
+    "12.10": ("yinf", "-4", "v_C(∞) = −4 V: con la fuente de 6 V dibujada (− arriba) es +4 V; −4 + 58·e⁻⁷·⁵ᵗ solo "
+                            "cuadra en t = 0"),
+    "12.12": ("y0+", "-1.5", "v₀(0⁺) = −1,5 V: con la figura es +1,5 V (V_o = −V_m al abrir)"),
+    "12.48": ("k", "3000", "1/τ = 3000 s⁻¹: con C_eq = 1/18 mF y R = 8 ∥ 40 Ω es 2700 s⁻¹"),
+}
+
+
+@pytest.mark.parametrize("pid", list(CASOS_TR))
+def test_12_transitorios_de_primer_orden(pid):
+    antes, despues, ref, f, of = CASOS_TR[pid]
+    x0, xinf, tau = _tr(antes, despues, ref)
+    got = {"k": 1 / tau}
+    if f is None:
+        got.update({"y0-": x0, "y0+": x0, "yinf": xinf})
+    else:
+        try:
+            got.update({"y0+": _y(despues, ref, x0, f), "yinf": _y(despues, ref, xinf, f), "y0-": _y(antes, ref, x0, f)})
+        except TypeError:
+            pass
+    disc = DISC_TR.get(pid)
+    for k, v in of.items():
+        if disc and disc[0] == k and disc[1] == v:
+            _no(_r, float(got[k]), v)
+        else:
+            _r(float(got[k]), v)
+    if disc:
+        DISCREPANCIAS[pid] = disc[2]
+
+
+def test_12_19_el_interruptor_no_cambia_nada():
+    antes = "V1 s 0 24\nR1 s b 2\nR2 b 0 6\nV2 b 0 12\nR3 b c 3\nR4 c d 1\nL1 d 0 5\nR5 c 0 3\n"
+    despues = "V1 s 0 24\nR1 s a 2\nR2 a 0 6\nV2 b 0 12\nR3 b c 3\nR4 c d 1\nL1 d 0 5\nR5 c 0 3\n"
+    x0, xinf, tau = _tr(antes, despues, "L1")
+    assert x0 == xinf                                         # no hay transitorio
+    _r(float(_y(despues, "L1", x0, lambda s: _vn(s, "b", "c"))), "9.6")
+    DISCREPANCIAS["12.19"] = ("v₀ = 9,6·e^(−0,5t): la fuente de 12 V fija V_b, así que abrir k no cambia nada; "
+                              "la expresión del libro supone esa fuente anulada")
+
+
+def test_12_24_dos_conmutaciones():
+    from academic_core.domain.circuits.circuits.transitorio import EstadoInicial, Tramo, solve_transitorio
+    from tests.test_circuits_examenes_tc_resueltos import red
+    s = solve_transitorio([Tramo(red("V1 s 0 40\nR1 s N 4\nR2 N y 6\nL1 y 0 5\n"), _F(0), _F(4)),
+                           Tramo(red("V1 s 0 40\nR1 s N 4\nR2 N y 6\nL1 y 0 5\nR3 N z 2\nV2 z 0 10\n"), _F(4), None)],
+                          "L1", EstadoInicial("valor", _F(0)))
+    a, b = s.tramos
+    _r(float(a.xinf), "4")
+    _r(float(1 / a.tau), "2")
+    _r(float(b.xinf), "2.73")
+    _r(float(1 / b.tau), "1.47")
+    _r(float(_F(b.x0) - b.xinf), "1.27")
+    _r(float(s.evalua(_F(2))), "3.93")
+    _r(float(s.evalua(_F(5))), "3.02")
+    _no(_r, float(s.evalua(_F(5))), "2.73")
+    DISCREPANCIAS["12.24"] = "i_L(5 s) = 2,73 A: evalúa e^(−1,47·5) sin desplazar a t − 4; es 3,02 A"
+
+
+def test_12_25_l_y_c_desacoplados_tras_conmutar():
+    from academic_core.domain.circuits.circuits.transitorio import EstadoInicial, Tramo, solve_transitorio
+    from tests.test_circuits_examenes_tc_resueltos import red
+    # antes: i_L = 20 A y v_C = 20 V (con la polaridad de la fuente dependiente que da los 20 A del libro)
+    from academic_core.domain.circuits.circuits import solver as S
+    s0 = S.resolver_dc(red("V1 b 0 20\nR1 b a 0.5\nR2 a TL 1\nVs TL BL 0\nH1 BL 0 Vs -0.5\n")).solucion
+    _r(float(s0.corrientes["R2"]), "20")
+    sc = solve_transitorio([Tramo(red("R1 0 b 0.5\nC1 b 0 10m\n"), _F(0), None)], "C1", EstadoInicial("valor", _F(20)))
+    _r(float(1 / sc.tramos[0].tau), "200")
+    sl = solve_transitorio([Tramo(red("R1 0 TL 1\nL1 TL y 5m\nVs y BL 0\nH1 BL 0 Vs -0.5\n"), _F(0), None)],
+                           "L1", EstadoInicial("valor", _F(20)))
+    _r(float(1 / sl.tramos[0].tau), "100")
+    DISCREPANCIAS["12.25"] = "i_L = 20·e^(−200t): con la dependiente que da i_L(0⁻) = 20 A, la bobina decae con e^(−100t)"
+
+
+def test_12_27_a_12_29_con_valor_inicial():
+    x0, xinf, tau = _tr(None, "H1 T 0 Vs 3\nR1 T x 2\nL1 x y1 10m\nVs y1 y 0\nR2 y 0 4\n", "L1", x0=2)
+    _r(float(1 / tau), "300")
+    x0, xinf, tau = _tr(None, "G1 T 0 T 0 4\nR1 T 0 1\nC1 T 0 1m\n", "C1", x0=10)
+    _r(float(1 / tau), "5000")
+    net = "G1 Q 0 Q 0 5\nR1 P Q 3\nR2 P 0 4\nR3 Q R 5\nR4 0 R 2\nC1 Q 0 4m\n"
+    x0, xinf, tau = _tr(None, net, "C1", x0=3)
+    _r(float(1 / tau), "1321.4")
+    _r(float(_y(net, "C1", x0, lambda s: _F(s.corrientes["R3"]))), "0.4285")
+
+
+def test_12_34_tres_tramos():
+    from academic_core.domain.circuits.circuits.transitorio import EstadoInicial, Tramo, solve_transitorio
+    from tests.test_circuits_examenes_tc_resueltos import red
+    base = "R1 S T 8\nR2 T 0 8\nC1 T U 1\nR3 T U 2\nR4 U 0 2\n"
+    s = solve_transitorio([Tramo(red("V2 S 0 10\n" + base), _F(0), _F(3, 2)),
+                           Tramo(red(base + "Vk T 0 0\n"), _F(3, 2), None)],
+                          "C1", EstadoInicial("permanente", circuito_previo=red("V1 S 0 20\n" + base)))
+    a, b = s.tramos
+    _r(float(a.x0), "2.5")
+    _r(float(a.xinf), "1.25")
+    _r(float(1 / a.tau), "0.667")
+    _r(float(b.x0), "1.71")
+    _r(float(1 / b.tau), "1")
+    _r(float(s.evalua(_F(5, 2))), "0.629")
+    DISCREPANCIAS["12.34"] = "v_C es V_izq − V_der: la polaridad dibujada (− a la izquierda) daría los signos al revés"
+
+
+def test_defecto_permanente_previo_en_otros_nudos():
+    """Defecto hallado con 12.49 (2026-11-01): si el circuito previo tenía el almacenador en
+    otros nudos, el permanente previo se medía en los nudos del tramo 0 y la condición inicial
+    salía falsa sin aviso (11,37 V en vez de 36 V). Ahora falla cerrado."""
+    from academic_core.domain.circuits.circuits.contrato import EntradaInvalida
+    with pytest.raises(EntradaInvalida, match="mismos nudos"):
+        _tr("I1 0 T 10\nR1 T 0 4\nC1 T 0 {1/45000}\nR2 T 0 36\nV1 P 0 24\nR3 P Q 20\nR4 Q 0 18\n",
+            "I1 0 T 10\nR1 T 0 4\nC1 Q 0 {1/45000}\nR2 Q 0 36\nV1 P 0 24\nR3 P Q 20\nR4 Q 0 18\n", "C1")
