@@ -231,8 +231,12 @@ def renderiza(res: dict) -> str:
     o.append("4. La corrección numérica de ningún ítem. Para eso hay oráculos en los gates "
              "(p. ej. `CIRCUITS_CI12_2_MATRIX.md`, `CIRCUITS_CI12_3_MATRIX.md`) y no se han "
              "contrastado ítem por ítem fuera de CI-12.")
-    o.append("5. Las fases sin empezar (CI-10, CI-11, CI-13 a CI-16) no tienen ítems propios en esta "
-             "matriz salvo los que el spec numera por familia.\n")
+    o.append("5. Las fases CI-10, CI-11 y CI-13 a CI-16 no tienen ítems propios en esta matriz salvo "
+             "los que el spec numera por familia, ni fila en §21.2.2 ni gate propio. **Su estado no "
+             "está establecido aquí**: parte de su contenido existe en código y pruebas (RF, "
+             "`parametros_s`, convertidores, magnéticos; `test_circuits_ci44_rf.py`, "
+             "`test_circuits_ci38_convertidores.py`, `test_circuits_ci40_magneticos_tecnologia.py`) "
+             "entregado bajo otras olas, y no se ha contrastado fase por fase con el §21.2.\n")
     return "\n".join(o) + "\n"
 
 

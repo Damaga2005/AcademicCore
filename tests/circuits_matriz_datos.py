@@ -49,7 +49,7 @@ ITEMS: dict[str, tuple[tuple[str, ...], str]] = {
     "CI-CCE-03": (("c.calc_dc:calc_divisor",), ""),
     "CI-CCE-04": (("c.metodo_thevenin:ejecuta_norton", "c.circuitos_basicos:calc_fuente_equivalente", "c.circuitos_basicos:calc_elemento_superfluo"), "fuentes ideales; superfluos solo los dos casos clásicos (R en serie con I, R en paralelo con V)"),
     "CI-CCE-05": (("c.metodo_nodal:ejecuta",), ""),
-    "CI-CCE-06": (("c.metodo_mallas:ejecuta",), ""),
+    "CI-CCE-06": (("c.metodo_mallas:ejecuta",), "solo R y V: con fuente de corriente rechaza el método y remite a NODAL/MNA; las supermallas del título no están implementadas por este módulo"),
     "CI-CCE-07": (("c.selector:elige",), ""),
     "CI-CCE-08": (("c.metodo_superposicion:ejecuta",), ""),
     "CI-CCE-09": (("c.metodo_thevenin:ejecuta_thevenin", "c.metodo_thevenin:ejecuta_norton"), ""),
