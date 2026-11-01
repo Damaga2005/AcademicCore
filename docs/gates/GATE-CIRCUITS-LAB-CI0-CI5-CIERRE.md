@@ -50,7 +50,11 @@ formato; no resuelve ejercicios de una asignatura. (c) n/a: el formato no tiene
 flujo propio en la UI (lo usan el editor y las salidas). Lo demás, en el gate
 original `GATE-CIRCUITS-LAB-CI0.md` y `-CI0-CI5.md`.
 
-## 3. CI-1 y CI-2 — el criterio (b) no está cumplido
+## 3. CI-1 y CI-2 — el criterio (b)
+
+> Estado al 2026-11-01: (b) **se cumple dentro del alcance de §3.2**
+> (Mujal-Marín). El texto que sigue a esta nota es el hallazgo original de
+> la auditoría y se conserva como historia.
 
 `circuits/examenes.py` se describe como «casos dorados de exámenes reales» y el
 gate `GATE-CIRCUITS-LAB-CI2-CIERRE.md` da (b) por cumplido con sus 22 casos.
@@ -202,8 +206,8 @@ usuario las **aceptó como prueba** para (b):
 | obra | SHA-256 (16 primeras) | qué se hizo |
 |---|---|---|
 | Mujal y Marín, *Teoría de circuitos. Problemas* (UPC, 2016), 359 problemas | `3bf82bb9cc823467` | cap. 1–6 (continua, 120 problemas): `tests/test_circuits_mujal_marin_cc.py` |
-| Altet, *Exercicis d'anàlisi de circuits* (ETSETB, 2011) | `94d5bfadb439abc8` | **fuera**: el PDF solo trae enunciados; las soluciones están en cuatro RAR de 10–15 MB que aquí no se pueden abrir |
-| Boix y Rull, *Circuits elèctrics* (ETSEIB) | `488322d2f71e8904` | **no incorporado** (texto de teoría con ejemplos) |
+| Altet, *Exercicis d'anàlisi de circuits* (ETSETB, 2011) | `94d5bfadb439abc8` | **fuera**: el PDF solo trae enunciados; las soluciones están en cuatro RAR de 10–15 MB que aquí no se pueden abrir. URL y pasos: `docs/labs/CIRCUITS_FUENTES_PENDIENTES_Y_LIMITES.md` §1.1 |
+| Boix y Rull, *Circuits elèctrics* (ETSEIB) | `488322d2f71e8904` | **no incorporado** (texto de teoría con ejemplos). URL y pasos: `docs/labs/CIRCUITS_FUENTES_PENDIENTES_Y_LIMITES.md` §1.2 |
 
 Mujal-Marín, cap. 1–6. De los 120 problemas, 119 se comprueban. El 2.8 queda
 fuera: su solución impresa (R_eq = 4 Ω) no responde a lo pedido (V₀). Las
@@ -297,7 +301,8 @@ reproduce cada valor.
   sin aviso. Ahora falla cerrado.
 
 Ambos tienen regresión, y la de la fase falla sin el arreglo. Límites del motor
-registrados, que no son defectos:
+registrados, que no son defectos (la tabla completa, con su evidencia, está en
+`docs/labs/CIRCUITS_FUENTES_PENDIENTES_Y_LIMITES.md` §2):
 
 - una bobina en dos K se rechaza, queda en el informe del parser, y la prueba
   lo convierte en fallo;
@@ -483,7 +488,8 @@ Local, Linux, Python 3.13.18, `requirements-lock.txt` + `requirements-dev.txt`
    problemas resueltos de Mujal-Marín, Altet y Boix-Rull. CI-1 cumple (b) con
    Mujal-Marín cap. 1–6 (§3.2). CI-2 cumple (b) con Mujal-Marín cap. 7–15
    (222 de 239 con prueba, §3.2). Altet (soluciones en RAR, no leídas) y
-   Boix-Rull no están incorporados.
+   Boix-Rull no están incorporados; de dónde descargarlos y qué falta está en
+   `docs/labs/CIRCUITS_FUENTES_PENDIENTES_Y_LIMITES.md` §1.
 3. **Biblioteca de piezas con nombre** (§7.3): de qué hojas de datos salen los
    parámetros (regla de procedencia).
 

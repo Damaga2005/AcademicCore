@@ -1,5 +1,13 @@
 # Changelog
 
+## 2026-11-01 (6) - Circuitos: dónde están Altet y Boix-Rull, y límites del motor
+
+- Nuevo `docs/labs/CIRCUITS_FUENTES_PENDIENTES_Y_LIMITES.md`:
+  - §1: URL de UPCommons, SHA-256 y pasos para incorporar Altet (enunciados en PDF, soluciones en 4 RAR; son trabajos de estudiantes) y Boix-Rull (texto de teoría con ejemplos). No se incorporan en este cambio.
+  - §2: tabla de 7 límites del motor (no defectos) hallados con los oráculos, con dónde se declaran, su evidencia y qué problemas dejaron fuera: transitorios de orden 1 y solo en continua, Laplace exacto en `Fraction`, una bobina en dos K, tope de 8 incógnitas del MNA simbólico, convenio negado de F/G, y sin modelo de línea ni tablas ITC.
+- Gate CI0-CI5: enlaces al nuevo documento; el título de §3 ya no dice «(b) no está cumplido» (lleva una nota de estado y conserva el texto original como historia).
+- Solo documentación; no cambia código ni pruebas.
+
 ## 2026-11-01 (5) - Circuitos: alterna de Mujal-Marín completa (13.28–13.51, 14.10–14.33 y cap. 15)
 
 - `tests/test_circuits_mujal_marin_ca.py` (85 pruebas). De los 239 problemas de los cap. 7–15:
