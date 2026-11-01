@@ -54,10 +54,23 @@ import pytest
 
 from academic_core.domain.circuits.circuits import solver as S
 from academic_core.domain.circuits.circuits.transitorio import EstadoInicial, Tramo, solve_transitorio
-from tests.test_circuits_examenes_tc_resueltos import red
+from academic_core.domain.circuits.circuits import spice as SP
+from tests.test_circuits_examenes_tc_resueltos import red as _red_laxo
 from tests.test_circuits_mujal_marin_cc import _absorbidas, _resuelve, _v
 
 EPS = F(1, 10 ** 18)
+
+
+def red(cuerpo: str):
+    """Como ``red`` de los exámenes, pero **falla si el parser ignora alguna línea**.
+
+    ``parse_spice`` no lanza ante un valor ilegible (p. ej. ``21/2``): lo anota en
+    ``InformeSpice.ignoradas`` y sigue sin esa fuente. El ``red`` laxo descarta ese informe, y
+    el circuito resuelto sería otro sin que la prueba lo note.
+    """
+    _, info = SP.parse_spice("tc\n" + cuerpo + ".model DF D\n.end\n")
+    assert not info.ignoradas, info.ignoradas
+    return _red_laxo(cuerpo)
 
 FUERA = {
     "5": "diodo Zener (VZ=5 V, Vγ=0,7 V): la solución solo está en un enlace externo (iWork) y no en "
