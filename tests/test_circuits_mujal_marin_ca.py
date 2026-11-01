@@ -1194,5 +1194,93 @@ def test_inventario_ca():
     # recuento por clase (lo que el informe y el gate citan)
     motor = con_prueba - SIN_MOTOR
     assert len(con_prueba) == 239 - len(fuera) - len(pend)
-    assert (len(motor), len(con_prueba & SIN_MOTOR), len(fuera), len(pend)) == (116, 30, 15, 78), \
+    assert (len(motor), len(con_prueba & SIN_MOTOR), len(fuera), len(pend)) == (121, 30, 15, 73), \
         (len(motor), len(con_prueba & SIN_MOTOR), len(fuera), len(pend))
+
+
+# ===========================================================================
+# Capítulo 14. Trifásica (33 problemas; 14.1–14.5 aquí)
+# ===========================================================================
+
+for _k in range(1, 6):
+    PENDIENTES.pop(f"14.{_k}")
+
+
+def _z(n: int, a: str, b: str, z: complex) -> str:
+    """Impedancia z entre a y b a ω = 1: R en serie con L o C (índice n para nombres numéricos)."""
+    s = f"R{n} {a} m{n} {z.real}\n" if z.real else f"R{n} {a} m{n} 1e-30\n"
+    if z.imag > 0:
+        s += f"L{n} m{n} {b} {z.imag}\n"
+    elif z.imag < 0:
+        s += f"C{n} m{n} {b} {1 / -z.imag}\n"
+    else:
+        s += f"R{n + 500} m{n} {b} 1e-30\n"
+    return s
+
+
+def _trifasica(vf, ang0, zl=0j, zy=None, zd=None, zn=None):
+    """Fuente en estrella (secuencia directa, R a ang0), línea zl, carga zy en estrella (neutro N2,
+    unido a 0 por zn si se da) y/o zd en triángulo. Nudos de carga: Rp, Sp, Tp."""
+    net = ""
+    for k, (ph, d) in enumerate((("R", 0), ("S", -120), ("T", 120))):
+        net += f"V{k + 1} {ph} 0 AC {vf} {ang0 + d}\n"
+        net += _z(10 + k, ph, f"{ph}p", zl) if zl else f"R{10 + k} {ph} {ph}p 1e-30\n"
+        if zy is not None:
+            net += _z(20 + k, f"{ph}p", "N2", zy)
+    if zy is not None:
+        net += _z(40, "N2", "0", zn) if zn is not None else "R40 N2 0 1e12\n"
+    if zd is not None:
+        for k, (a, b) in enumerate((("Rp", "Sp"), ("Sp", "Tp"), ("Tp", "Rp"))):
+            net += _z(30 + k, a, b, zd)
+    return _sol(net)
+
+
+def test_14_1_a_14_5_equilibrados():
+    vf = 220 / math.sqrt(3)
+    V, I = _trifasica(vf, 100, zd=P(12.7, -80))
+    _fasor(-I["V2"], "30", "60")
+    _fasor(-I["V3"], "30", "300")
+    _fasor(I["R30"], "17.32", "210")
+    _fasor(I["R31"], "17.32", "90")
+    _fasor(I["R32"], "17.32", "-30")
+    _fasor(V["R"] - V["S"], "220", "130")
+    _fasor(V["S"] - V["T"], "220", "10")
+    _r(12.7 / 3, "4.23")
+    DISCREPANCIAS["14.1"] = ("el texto da U_ST = 210∠0° V; la figura y la solución usan 220∠10° V; "
+                             "Z_λ = 12,7/3 = 4,233 Ω (imprime 4,24)")
+    # 14.2
+    V, I = _trifasica(210 / math.sqrt(3), 0, zl=complex(1, 1), zy=complex(12, 5), zd=complex(24, -30))
+    _fasor(I["R10"], "13.7", "6.7")
+    _fasor(I["R20"], "8.5", "-30.5")
+    _fasor(I["R30"], "5", "73.4")
+    _fasor(V["Rp"] - V["Sp"], "191.1", "22.1")
+    _fasor(V["Rp"] - V["N2"], "110.34", "-7.91")
+    DISCREPANCIAS["14.2"] = "g) V_R'N = 127∠100° (copiado de 14.1): es 110,34∠−7,91° V"
+    # 14.3: I_R = 10∠−45° con |U| = 380 V en la carga ⇒ Z_carga = 21,94∠45°; Z_L = Z_N = 1 + j2
+    zc = (380 / math.sqrt(3)) / P(10, -45)
+    V, I = _trifasica(1, 0, zl=complex(1, 2), zy=zc, zn=complex(1, 2))
+    vc = V["Rp"] - V["N2"]
+    k = (380 / math.sqrt(3)) / abs(vc) * P(1, -math.degrees(cmath.phase(vc)))   # 380 V y V_R'N' en 0°
+    _fasor(I["R10"] * k, "10", "-45")
+    vrn = (380 / math.sqrt(3)) + P(10, -45) * complex(1, 2)
+    _fasor(vrn, "240.7", "1.7")
+    _fasor(vrn * math.sqrt(3) * P(1, 30), "416.9", "31.7")
+    _r(abs(I["R40"] * k), "0")
+    # 14.4
+    V, I = _trifasica(380 / math.sqrt(3), 0, zl=complex(1, 1), zy=complex(10, 10), zn=0j)
+    _fasor(I["R10"], "14.1", "-45")
+    _fasor(I["R11"], "14.1", "195")
+    _fasor(V["Rp"] - V["Sp"], "345.5", "30")
+    DISCREPANCIAS["14.4"] = "U_R'S' = 346,1∠30° V: con I = 14,1 A redondeada; exacto 345,5∠30° V"
+    # 14.5 a) 380 V en la carga; b) 380 V en el origen
+    zd = 38 * math.sqrt(3) * P(1, 30)
+    V, I = _trifasica(1, 0, zl=complex(1, 2), zd=zd)
+    vc = V["Rp"] - V["Sp"]
+    ka = 380 / abs(vc)
+    rot = P(1, -math.degrees(cmath.phase(vc)) + 30)          # V_R'N' en 0°
+    _fasor(I["R10"] * ka * rot, "10", "-30")
+    _fasor((V["R"] - V["S"]) * ka * rot, "412.87", "32.96")
+    V, I = _trifasica(380 / math.sqrt(3), 0, zl=complex(1, 2), zd=zd)
+    _fasor(I["R10"], "9.2", "-32.96")
+    _fasor(V["Rp"] - V["Sp"], "349.74", "27.04")
+    DISCREPANCIAS["14.5"] = "b) |U_R'S'| = 349,75 V: es 349,745 V"
