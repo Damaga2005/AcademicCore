@@ -1194,7 +1194,7 @@ def test_inventario_ca():
     # recuento por clase (lo que el informe y el gate citan)
     motor = con_prueba - SIN_MOTOR
     assert len(con_prueba) == 239 - len(fuera) - len(pend)
-    assert (len(motor), len(con_prueba & SIN_MOTOR), len(fuera), len(pend)) == (159, 30, 16, 34), \
+    assert (len(motor), len(con_prueba & SIN_MOTOR), len(fuera), len(pend)) == (164, 30, 16, 29), \
         (len(motor), len(con_prueba & SIN_MOTOR), len(fuera), len(pend))
 
 
@@ -1791,7 +1791,7 @@ def test_14_28_a_14_33():
 
 # --- 13.28–13.51: problemas inversos. Se comprueban HACIA DELANTE: con las incógnitas de la
 # solución se monta el circuito y el motor debe dar las lecturas del enunciado (y las pedidas).
-for _k in range(28, 39):
+for _k in range(28, 44):
     PENDIENTES.pop(f"13.{_k}", None)
 
 
@@ -1915,3 +1915,65 @@ def test_13_34_a_13_38_inversos():
     _r((-V["g"] * I["V1"].conjugate()).real, "600")
     _r((-V["g"] * I["V1"].conjugate()).imag, "0")
     DISCREPANCIAS["13.38"] = "«A₂ = 10 A» en la solución es la lectura de A₃ (A₂ es el dato de 8 A)"
+
+
+def test_13_39_a_13_43_inversos():
+    w = 100 * math.pi
+    # 13.39: L₁ = L₂ = 9,55 mH, C = 530 µF, R = 5,2 Ω; i_g = 10∠0° A eficaz
+    V, I = _sol("I1 0 g AC 10 0\nL1 g a 9.55m\nC1 a 0 530u\nL2 a b 9.55m\nR1 b 0 5.2\n", w)
+    _cerca_rel(abs(V["a"]), "60", 1e-3)
+    _cerca_rel(abs(I["C1"]), "10", 1e-3)
+    _cerca_rel(abs(I["R1"]), "10", 1e-3)
+    _cerca_rel(abs(V["g"]), "51.96", 1e-3)
+    assert abs(math.degrees(cmath.phase(V["g"]))) < 0.1            # Z_g real: cos φ = 1
+    _cerca_rel((V["g"] * 10).real, "520", 1e-3)
+    # 13.40: V_AB de referencia (∠0°) fijada por A₁ y la rama 6 + R₁ + jX₁
+    x1 = w * 28.6e-3
+    vab = 12.281 * abs(complex(12, x1))
+    V, I = _sol(f"V1 A 0 AC {vab} 0\nR1 A x 6\nR2 x y 6\nL1 y 0 28.6m\nL2 A u {2.5 / w}\nR3 u v 12.5\n"
+                f"C2 v 0 212u\nL4 A 0 47.8m\n", w)
+    _cerca_rel(abs(V["x"]), "132.853", 3e-3)
+    _cerca_rel(abs(I["R3"]), "10.422", 3e-3)
+    _cerca_rel(abs(V["u"]), "203.447", 3e-3)
+    _cerca_rel(abs(I["L4"]), "12.282", 3e-3)
+    _cerca_rel(abs(I["R3"]) ** 2 * 12.5, "1357.726", 4e-3)
+    ig = -I["V1"]
+    _casi(ig, "21.13", "-35.51")
+    vg = vab + ig * 2
+    _casi(vg, "220", "-6.41")
+    DISCREPANCIAS["13.40"] = "V_g = 220∠+6,41° V: con I_g atrasada respecto a V_AB = ∠0° es 220∠−6,41° V"
+    # 13.41: |Z_L| = 1 Ω inductiva; su ángulo sale de la prueba con k₁ (|Z_L + 24| = 240/9,65)
+    c = ((240 / 9.65) ** 2 - 577) / 48
+    zl = P(1, math.degrees(math.acos(c)))
+    _r(9.65 ** 2 * 24, "2234.9")
+    _r(8.069 ** 2 * 16, "1041.7")
+    ramas = (f"R1 a 0 24\nR2 a b 16\nL2 b 0 76m\nR3 a d 12\nL3 d 0 70.3m\n")
+    V, I = _sol(f"V1 g 0 AC 240 0\nR9 g m {zl.real}\nL9 m a {zl.imag / w}\n" + ramas, w)
+    it = -I["V1"]
+    _cerca_rel(abs(it), "22.309", 3e-3)
+    _cerca_rel(abs(I["R1"]) ** 2 * 24 + abs(I["R2"]) ** 2 * 16 + abs(I["R3"]) ** 2 * 12, "3798.88", 3e-3)
+    _cerca_rel(abs(I["R1"]), "9.08", 3e-3)
+    _cerca_rel(abs(I["R3"]), "8.668", 3e-3)
+    # 13.42: Z_L = 0,2 + j0,3; Z₁ = 12 − j1; Z₂ = 9 + j6; |V_g| = 240
+    V, I = _sol(f"V1 g 0 AC 240 0\nR9 g m 0.2\nL9 m a 0.3\nR1 a b 12\nC1 b 0 1\nR2 a c 9\nL2 c 0 6\n")
+    it = -I["V1"]
+    _cerca_rel(abs(it), "38.03", 2e-3)
+    _cerca_rel(abs(I["R2"]), "21.23", 2e-3)
+    _cerca_rel(abs(I["R1"]), "19.05", 2e-3)
+    p = abs(I["R1"]) ** 2 * 12 + abs(I["R2"]) ** 2 * 9
+    _cerca_rel(p, "8406.8", 2e-3)
+    _r(math.cos(cmath.phase(V["g"]) - cmath.phase(it)), "0.953")
+    _ang(math.degrees(cmath.phase(V["g"]) - cmath.phase(it)), "17.67")
+    DISCREPANCIAS["13.42"] = "V_g = 240∠17,73° V: con Z₂ = 9 + j6 Ω es 240∠17,67° V"
+    # 13.43: Z₁ = 5∠52,95°, Z₂ = 5∠−36,87°, |V_g| = 48
+    V, I = _sol(f"V1 g 0 AC 48 0\nR1 g b {5 * math.cos(math.radians(52.95))}\nL1 b 0 {5 * math.sin(math.radians(52.95))}\n"
+                f"R2 g c 4\nC2 c 0 {1 / 3}\n")
+    _r(abs(I["R1"]), "9.6")
+    _r(abs(I["R2"]), "9.6")
+    it = -I["V1"]
+    _cerca_rel(abs(it), "13.57", 3e-3)
+    _cerca_rel((48 * it.conjugate()).real, "645.12", 3e-3)
+    d = -math.degrees(cmath.phase(it))
+    assert abs(d - 7.95) < 0.15, d
+    DISCREPANCIAS["13.43"] = ("a) escribe «Z₂» dos veces: la primera es Z₁ = 5∠52,95° Ω; con esos ángulos "
+                              f"redondeados V_g sale a {d:.2f}° de I_g (imprime 7,95°)")
