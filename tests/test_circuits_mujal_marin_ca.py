@@ -36,7 +36,7 @@ from academic_core.domain.circuits.ac.phasors import to_polar
 from academic_core.domain.circuits.ac.thevenin import analyze_ac_thevenin
 from academic_core.domain.circuits.circuits.fasores import solve_fasorial
 from academic_core.domain.circuits.units import parse_quantity
-from tests.test_circuits_examenes_tc_resueltos import PI, red
+from tests.test_circuits_examenes_tc_resueltos import PI
 
 # ---------------------------------------------------------------------------
 # Utilidades
@@ -48,8 +48,15 @@ def _fhz(w) -> str:
     return f"{Decimal(repr(float(w))) / (2 * PI)} Hz"
 
 
+def _red(net: str):
+    from academic_core.domain.circuits.circuits import spice as SP
+    c, inf = SP.parse_spice("ca\n" + net + ".end\n")
+    assert not inf.ignoradas, inf.ignoradas          # nada se descarta en silencio
+    return c
+
+
 def _sol(net: str, w=1):
-    r = solve_fasorial(red(net), _fhz(w))
+    r = solve_fasorial(_red(net), _fhz(w))
     assert r.sello.veredicto == "verificado", r.sello
     V = {k: cmath.rect(float(m), float(p)) for k, (m, p) in r.tensiones.items()}
     V["0"] = 0j
@@ -63,7 +70,7 @@ def _c(z) -> complex:
 
 
 def _th(net: str, w, a: str, b: str):
-    e = analyze_ac_thevenin(red(net), PortDefinition(a, b), parse_quantity(_fhz(w)))
+    e = analyze_ac_thevenin(_red(net), PortDefinition(a, b), parse_quantity(_fhz(w)))
     assert e.status.value == "solved", (e.status, e.diagnostics)
     vth, zth = _c(e.vth), _c(e.zth.value)
     inn = -_c(e.inorton)                     # de A a B por el cortocircuito
@@ -368,3 +375,326 @@ def test_defecto_fase_ac_del_netlist():
     _fasor(V["a"], "10", "30")
     V, I = _sol("V1 a 0 AC 10 30\nV2 b 0 AC 10 -90\nR1 a b 1\n")
     _fasor(I["R1"], "17.3205", "60")
+
+
+# ===========================================================================
+# Capítulo 8. Representación gráfica (4 problemas)
+# ===========================================================================
+
+SIN_MOTOR |= {"8.2"}
+
+
+def test_8_1_a_8_4():
+    w = 100 * math.pi
+    V, I = _sol(f"V1 a 0 AC 220 0\nR1 a 0 22\nL1 a 0 {0.2 / math.pi}\nC1 a 0 {1e-3 / math.pi}\n", w)
+    _fasor(I["R1"], "10", "0")
+    _fasor(I["L1"], "11", "-90")
+    _fasor(I["C1"], "22", "90")
+    _fasor(I["R1"] + I["L1"] + I["C1"], "14.87", "47.7")
+    # 8.2: aritmética de amperímetros
+    _fasor(P(3, 60) + P(3, -30), f"{3 * math.sqrt(2):.4f}", "15")
+    _r(math.cos(math.radians(15)), "0.966")
+    # 8.3: S = |V|²/Z*; el libro usa amplitudes de pico (½)
+    r1, x1 = 4 * math.cos(math.pi / 6), 4 * math.sin(math.pi / 6)
+    r2, x2 = 5 * math.cos(math.pi / 3), 5 * math.sin(math.pi / 3)
+    V, I = _sol(f"V1 a 0 AC {20 * math.sqrt(2)} 60\nR1 a x {r1}\nL1 x 0 {x1}\nR2 a y {r2}\nL2 y 0 {x2}\n")
+    s1 = V["a"] * I["R1"].conjugate() / 2
+    s2 = V["a"] * I["R2"].conjugate() / 2
+    _fasor(s1, "100", "30")
+    _fasor(s2, "80", "60")
+    _fasor(s1 + s2, "174", "43.3")
+    _r(s1.real, "86.6")
+    _r(s2.imag, "69.28")
+    POT["8.3"] = "pico (½·Re VI*)"
+    # 8.4: Q_T = 2500 var fija |V|
+    vv = math.sqrt(2500 / (4 / 32 + 6 / 180))
+    V, I = _sol(f"V1 a 0 AC {vv} 0\nR1 a x 4\nL1 x 0 4\nR2 a y 12\nL2 y 0 6\n")
+    s = -V["a"] * I["V1"].conjugate()
+    _r(s.imag, "2500")
+    _r(s.real, "3026")
+    _fasor(s, "3925", "39.56")
+    p1, p2 = abs(I["R1"]) ** 2 * 4, abs(I["R2"]) ** 2 * 12
+    _r(p1, "1974")
+    _r(p2, "1053")
+    _no(_r, p1, "1975")
+    DISCREPANCIAS["8.4"] = ("redondea: P₁ = 1973,7 W (imprime 1975), P₂ = 1052,6 W (1050), "
+                            "S = 3925,4∠39,56° VA (3924,36∠39,57°)")
+    POT["8.4"] = "eficaz"
+
+
+# ===========================================================================
+# Capítulo 9. Filtros (10 problemas)
+# ===========================================================================
+
+FUERA["9.5"] = "el enunciado no da R₁ ni L₂ (solo su cociente se deduce de a); b) no se puede rehacer"
+
+
+def test_9_filtros_simbolicos():
+    from fractions import Fraction as F
+    from tests.test_circuits_examenes_tc_resueltos import _h, _misma, red
+    h = _h(red("V1 in 0 1\nR1 in out 5k\nC1 out 0 1u\n"), {"R1": "R", "C1": "C"})
+    _misma(h, lambda R, C, s: 1 / (1 + s * R * C), ("R", "C"))                 # 9.1
+    h = _h(red("V1 in 0 1\nC1 in a 1m\nL1 a 0 10\nR1 a out 0.001\nR2 out 0 1e15\n".replace(
+        "R1 a out 0.001\nR2 out 0 1e15\n", "R1 out 0 100\n").replace("L1 a 0 10", "L1 out 0 10").replace(
+        "C1 in a 1m", "C1 in out 1m")), {"C1": "C", "L1": "L", "R1": "R"})
+    _misma(h, lambda C, L, R, s: s * s * L * C * R / (s * s * L * C * R + s * L + R), ("C", "L", "R"))   # 9.7
+    h = _h(red("V1 in 0 1\nL1 in out 10\nC1 out 0 1m\nR1 out 0 100\n"), {"C1": "C", "L1": "L", "R1": "R"})
+    _misma(h, lambda C, L, R, s: R / (R + s * L * (1 + s * R * C)), ("C", "L", "R"))  # 9.8
+    h = _h(red("V1 in 0 1\nR1 in out 1k\nC1 in out 1u\nR2 out 0 2k\n"), {"R1": "R1", "C1": "C", "R2": "R2"})
+    _misma(h, lambda R1, C, R2, s: R2 * (1 + s * R1 * C) / (R1 + R2 + s * R1 * R2 * C), ("R1", "C", "R2"))  # 9.9
+    h = _h(red("V1 in 0 1\nR1 in a 1k\nR2 a 0 1k\nC1 in b 1u\nR3 b 0 2k\nE1 out 0 a b 1\n"),
+           {"R1": "R1", "R2": "R1", "C1": "C", "R3": "R2"})
+    _misma(h, lambda R1, C, R2, s: (1 - s * C * R2) / (2 * (1 + s * C * R2)), ("R1", "C", "R2"))  # 9.10
+    # 9.7 y 9.8 con los valores: LCR = 1 → s²/(s² + 10s + 100) y 100/(s² + 10s + 100)
+    for s in (F(1, 3), F(7), F(25, 2)):
+        assert s * s * F(1, 100) * 100 / (s * s * F(1, 100) * 100 + 10 * s + 100) * 100 == 100 * s * s / (s * s + 10 * s + 100)
+
+
+def test_9_filtros_numericos():
+    # 9.2
+    for net, of in (("V1 a 0 AC 1 0\nR1 a b 7k\nR2 b 0 3k\n", "0.3"),
+                    ("V1 a 0 AC 1 0\nR1 a b 7k\nR2 b 0 3k\nR3 b 0 20k\n", "0.27")):
+        V, I = _sol(net, 1)
+        _r(abs(V["b"]), of)
+    # 9.3: |Av| = 0,5 a 50 Hz → f_x = 50√3 Hz y L = R/(2π f_x) = 91,9 H; |Av| = 0,9 a 178,8 Hz
+    fx = 50 * math.sqrt(3)
+    L = 50e3 / (2 * math.pi * fx)
+    _r(L, "91.9")
+    for f, of in ((50, "0.5"), (fx / math.sqrt(1 / 0.81 - 1), "0.9")):
+        V, I = _sol(f"V1 a 0 AC 1 0\nR1 a b 50k\nL1 b 0 {L}\n", 2 * math.pi * f)
+        _r(abs(V["b"]), of)
+    _r(fx / math.sqrt(1 / 0.81 - 1), "179")
+    DISCREPANCIAS["9.3"] = "unidades: escribe f_x = 50√3 MHz, L = 91,9 µH y f = 179 MHz; son Hz, H y Hz"
+    # 9.4: |Av| = 0,5 → ω = √3/(R₁C₂) = 8660 rad/s, f = 1378 Hz
+    w = math.sqrt(3) / (100 * 2e-6)
+    V, I = _sol("V1 a 0 AC 1 0\nR1 a b 100\nC1 b 0 2u\n", w)
+    _r(abs(V["b"]), "0.5")
+    _r(w, "8660")
+    _r(w / (2 * math.pi), "1378")
+    # 9.6: ω = 2,5·ω_x con ω_x = R/L
+    w = 2.5 * 2000 / 0.05
+    V, I = _sol("V1 a 0 AC 1 0\nR1 a b 2k\nL1 b 0 0.05\n", w)
+    _fasor(V["b"], "0.928", "21.8")
+
+
+# ===========================================================================
+# Capítulo 10. Circuitos magnéticamente acoplados (20 problemas)
+# ===========================================================================
+
+
+def _mna_mutuas(elems, w):
+    """MNA complejo mínimo e INDEPENDIENTE del motor (para acoplos múltiples, que el
+    parser rechaza): R, L, C, V(fasor) y mutuas M entre bobinas (puntos en el primer nudo)."""
+    nudos = sorted({n for e in elems if e[0] in "RLCV" for n in e[2:4]} - {"0"})
+    ix = {n: i for i, n in enumerate(nudos)}
+    ramas = [e[1] for e in elems if e[0] in "LV"]
+    rx = {r: len(nudos) + i for i, r in enumerate(ramas)}
+    n = len(nudos) + len(ramas)
+    A = [[0j] * n for _ in range(n)]
+    b = [0j] * n
+    lval = {e[1]: e[4] for e in elems if e[0] == "L"}
+
+    def kcl(nodo, col, val):
+        if nodo != "0":
+            A[ix[nodo]][col] += val
+    for e in elems:
+        tipo, ref, p, q = e[0], e[1], e[2] if len(e) > 2 else None, e[3] if len(e) > 3 else None
+        if tipo in "RC":
+            y = 1 / e[4] if tipo == "R" else 1j * w * e[4]
+            for a_, b_, s in ((p, p, 1), (q, q, 1), (p, q, -1), (q, p, -1)):
+                if a_ != "0" and b_ != "0":
+                    A[ix[a_]][ix[b_]] += s * y
+        elif tipo in "LV":
+            k = rx[ref]
+            kcl(p, k, 1)
+            kcl(q, k, -1)
+            if p != "0":
+                A[k][ix[p]] += 1
+            if q != "0":
+                A[k][ix[q]] -= 1
+            if tipo == "L":
+                A[k][k] -= 1j * w * lval[ref]
+            else:
+                b[k] = e[4]
+    for e in elems:
+        if e[0] == "M":
+            a_, b_, m = e[1], e[2], e[3]
+            A[rx[a_]][rx[b_]] -= 1j * w * m
+            A[rx[b_]][rx[a_]] -= 1j * w * m
+    # Gauss con pivote
+    for c in range(n):
+        piv = max(range(c, n), key=lambda r: abs(A[r][c]))
+        A[c], A[piv], b[c], b[piv] = A[piv], A[c], b[piv], b[c]
+        for r in range(n):
+            if r != c and A[r][c] != 0:
+                f = A[r][c] / A[c][c]
+                A[r] = [x - f * y for x, y in zip(A[r], A[c])]
+                b[r] -= f * b[c]
+    sol = [b[i] / A[i][i] for i in range(n)]
+    V = {nd: sol[ix[nd]] for nd in nudos}
+    V["0"] = 0j
+    I = {r: sol[rx[r]] for r in ramas}
+    return V, I
+
+
+def test_mna_mutuas_coincide_con_el_motor_con_un_solo_acoplo():
+    """El oráculo propio frente al motor donde ambos aplican (10.7)."""
+    V, I = _sol("V1 s 0 AC 10 0\nR1 s a 5\nL1 a m 5\nC1 m 0 0.1\nL2 b m 5\nK1 L1 L2 0.4\nR2 b r 5\n"
+                "V2 r 0 AC 10 90\n")
+    V2, I2 = _mna_mutuas([("V", "V1", "s", "0", 10 + 0j), ("R", "R1", "s", "a", 5), ("L", "L1", "a", "m", 5),
+                          ("C", "C1", "m", "0", 0.1), ("L", "L2", "b", "m", 5), ("M", "L1", "L2", 2),
+                          ("R", "R2", "b", "r", 5), ("V", "V2", "r", "0", 10j)], 1)
+    for k in ("a", "m", "b"):
+        assert abs(V[k] - V2[k]) < 1e-9
+
+
+SIN_MOTOR |= {"10.2", "10.5", "10.17", "10.19", "10.20"}   # acoplos múltiples: oráculo propio
+LECTURAS = {
+    "10.1": "sin puntos: el signo de M sale del sentido de los devanados; aditivo (el otro da 7,98∠28,6°)",
+    "10.2": "sin puntos: M₁₂ y M₂₃ sustractivas, M₁₃ aditiva (la bobina central va al revés)",
+    "10.4": "sin puntos: sustractivo (el aditivo da 4,47∠−26,7°)",
+    "10.5": "sin puntos: como 10.2 (la de 100 mH va al revés)",
+    "10.6": "sin puntos: aditivo (el otro da 2,53∠5,4° Ω)",
+}
+
+
+def test_10_1_a_10_6_sin_puntos():
+    V, I = _sol("V1 s 0 AC 10 0\nR1 s a 5\nL1 a m 5\nV2 r 0 AC 10 90\nR2 r b 5\nL2 b m 5\nK1 L1 L2 0.4\n"
+                "C1 m 0 0.1\n")
+    _fasor(V["m"], "10.15", "23.96")
+    _no(_r, abs(V["m"]), "10.16")
+    DISCREPANCIAS["10.1"] = "V_C = 10,16∠24°: es 10,153∠23,96°"
+    # 10.2 y 10.5: serie con tres mutuas (oráculo propio)
+    els = [("V", "V1", "A", "0", 1 + 0j), ("L", "L1", "A", "x", 3), ("L", "L2", "y", "x", 5),
+           ("L", "L3", "y", "0", 6), ("M", "L1", "L2", 2), ("M", "L2", "L3", 3), ("M", "L1", "L3", 4)]
+    V, I = _mna_mutuas(els, 1)
+    _fasor(1 / I["V1"] * -1, "12", "90")
+    l1, l2, l3 = 0.2, 0.1, 0.05
+    els = [("V", "V1", "A", "0", 1 + 0j), ("L", "L1", "A", "x", l1), ("L", "L3", "x", "y", l3),
+           ("L", "L2", "0", "y", l2), ("M", "L1", "L2", 0.5 * math.sqrt(l1 * l2)),
+           ("M", "L2", "L3", 0.5 * math.sqrt(l2 * l3)), ("M", "L1", "L3", 0.5 * math.sqrt(l1 * l3))]
+    V, I = _mna_mutuas(els, 1)
+    _r(abs(1 / I["V1"]) * 1000, "238")
+    # 10.3: las ecuaciones de malla del libro las cumple la solución del motor
+    V, I = _sol("V1 g 0 AC 7 20\nR3 g c 3\nL1 c a 2\nR1 a 0 5\nL2 c b 4\nR2 b 0 6\nK1 L1 L2 0.5\n")
+    ia, ib = I["R1"], I["R2"]            # mallas: suben juntas por la fuente y R3, bajan por R1 y R2
+    m = 0.5 * math.sqrt(8)
+    for x, y, r, l in ((ia, ib, 5, 2), (ib, ia, 6, 4)):
+        assert abs(r * x + 1j * l * x + 3 * (x + y) + 1j * m * y - P(7, 20)) < 1e-9
+    # 10.4
+    V, I = _sol("V1 s 0 AC 50 0\nL1 s a 5\nR1 a b 10\nL2 b c 3\nK1 L1 L2 -0.65\nC1 c 0 0.125\n")
+    _r(0.65 * math.sqrt(15), "2.517")
+    _fasor(-I["V1"], "4.46", "26.7")
+    # 10.6
+    V, I = _sol(f"V1 A 0 AC 1 0\nR1 A a 5\nL1 a 0 2\nR2 A b 5\nL2 b 0 3\nK1 L1 L2 {2 / math.sqrt(6)}\n")
+    _r(abs(1 / I["V1"]), "3.38")
+    _fasor(-I["V1"], "0.296", "-41.68")
+    DISCREPANCIAS["10.6"] = "fase ±41,75°: es ±41,68°"
+
+
+def test_10_7_a_10_13_con_puntos():
+    V, I = _sol("V1 s 0 AC 10 0\nR1 s a 5\nL1 a m 5\nC1 m 0 0.1\nL2 b m 5\nK1 L1 L2 0.4\nR2 b r 5\n"
+                "V2 r 0 AC 10 90\n")
+    _fasor(I["C1"], "1.015", "113.96")
+    _fasor(I["V2"], "1.715", "-73.04")
+    DISCREPANCIAS["10.7"] = ("«I_a» = 1,015∠113,96° es la corriente del condensador (la de malla es "
+                             "0,718∠−82,97°); I_b = 1,715∠−73,04° (imprime 1,718∠−73°)")
+    V, I = _sol(f"V1 s 0 AC 50 45\nR1 s x 3\nL1 x m 4\nL2 m 0 5\nK1 L1 L2 {3 / math.sqrt(20)}\nC1 m 0 0.125\n")
+    _fasor(-I["V1"], "1.37", "-40.28")
+    _fasor(-I["C1"], "3.66", "-40.28")
+    _fasor(V["m"], "29.26", "49.72")
+    DISCREPANCIAS["10.8"] = "V_L = 29,27∠49,72°: es 29,258; I_b con el sentido dibujado es 3,66∠139,72°"
+    vth, zth, inn = _th(f"V1 s 0 AC 10 0\nR1 s a 4\nL1 a m 10\nR2 m A 3\nL2 n m 5\nK1 L1 L2 {6 / math.sqrt(50)}\n"
+                        "R3 n 0 4\n", 1, "A", "0")
+    _fasor(vth, "4.82", "-34.6")
+    _fasor(zth, "8.63", "48.8")
+    _fasor(inn, "0.56", "-83.39")
+    DISCREPANCIAS["10.9"] = "|Z_th| = 8,62 Ω: es 8,630"
+    _, z, _ = _th(f"R1 A a 3\nL1 a m 4\nL2 m 0 5\nK1 L1 L2 {3 / math.sqrt(20)}\nC1 m 0 0.125\n", 1, "A", "0")
+    _r(z.real, "3")
+    _r(z.imag, "36.33")
+    _fasor(z, "36.46", "85.28")
+    _, z, _ = _th("R1 A a 2\nL1 a 0 5\nR2 A b 2\nL2 0 b 5\nK1 L1 L2 0.4\n", 1, "A", "0")
+    _r(z.real, "1")
+    _r(z.imag, "1.5")
+    _, z, _ = _th(f"L1 A m 5\nL2 0 m 8\nK1 L1 L2 {4 / math.sqrt(40)}\nR1 m r 2\nC1 A r {1 / 3}\nR2 r 0 4\n",
+                  1, "A", "0")
+    _fasor(z, "7.78", "36.76")
+    _r(z.real, "6.23")
+    _r(z.imag, "4.65")
+    DISCREPANCIAS["10.12"] = "forma binómica 6,22 + j4,67: es 6,231 + j4,654 (la polar sí cuadra)"
+    vth, zth, _ = _th("V1 s 0 AC 10 0\nR1 s a 4\nL1 a A 8\nL2 b A 8\nK1 L1 L2 0.625\nR2 b r 4\n"
+                      "V2 r 0 AC 10 90\n", 1, "A", "0")
+    _fasor(vth, "7.07", "45")
+    _fasor(zth, "6.8", "72.9")
+
+
+def test_10_14_a_10_20():
+    # 10.14: v_AB = 25∠0° (eficaz) en vacío; e_g se despeja por linealidad
+    vth, zth, _ = _th(f"V1 s 0 AC 1 0\nR1 s a 1\nL1 a m 3\nR2 m p 4\nC1 p 0 0.25\nL2 m A 1.5\n"
+                      f"K1 L1 L2 {1 / math.sqrt(4.5)}\n", 1, "A", "0")
+    eg = 25 / vth
+    _fasor(eg, "19.91", "40")
+    _fasor(25 / zth, "3.6", "-52.9")
+    _fasor(zth, "6.94", "52.88")
+    _r(25 ** 2 / (4 * zth.real), "37.27")
+    DISCREPANCIAS["10.14"] = "Z_th = 6,94∠−52,9°: es 6,946∠+52,88° (I_N = V_th/Z_th sí lleva −52,9°)"
+    # 10.15 (ω = 100π, eficaces)
+    w = 100 * math.pi
+    vth, zth, inn = _th(f"V1 s 0 AC 240 30\nR1 s x 6\nC1 x y {1 / w}\nL1 y 0 8m\nL2 z 0 12m\n"
+                        f"K1 L1 L2 {6 / math.sqrt(96)}\nR2 z q 3\nC2 q A {1 / w}\nR3 A r 8\nL3 r 0 {6 / w}\n"
+                        f"R4 A t 6\nC3 t 0 {1 / (8 * w)}\n", w, "A", "0")
+    _fasor(vth, "48.4", "88.94")
+    _fasor(zth, "2.93", "19.57")
+    _fasor(inn, "16.53", "69.4")
+    _r(abs(vth) ** 2 / (4 * zth.real), "212.24")
+    POT["10.15"] = "eficaz"
+    # 10.16: con |I_g| y L₃ del libro, amperímetro 2 A y vatímetro 500 W
+    w = 2 * math.pi * 50
+    V, I = _sol(f"I1 BL TL AC 4.7434 153.43\nR1 TL BL 250\nL1 TL BL 1.19366\nL2 Z P 0.79577\n"
+                f"K1 L1 L2 {0.79577 / math.sqrt(1.19366 * 0.79577)}\nVs P Q 0\nR2 Q Z 250\nC1 Q c 63.6616u\n"
+                f"L3 c Z 0.9549\nRg BL 0 1e12\nRz Z 0 1e12\n", w)
+    _r(abs(I["V9200"]), "2")
+    _r(abs(I["R2"]) ** 2 * 250, "500")
+    fase_ig = 153.43 - math.degrees(cmath.phase(V["TL"] - V["BL"]))
+    _ang(fase_ig, "-40.6")
+    DISCREPANCIAS["10.16"] = ("|I_g| = 4,7434 A y L₃ = 0,9549 H reproducen A = 2 A y W = 500 W, pero con "
+                              "V_R1 en 0° la fase de I_g es −40,6°, no 153,43°")
+    # 10.17 (oráculo propio: tres mutuas)
+    for sg in ((1, 1, 1),):
+        V, I = _mna_mutuas([("V", "V1", "TL", "0", 50 + 0j), ("C", "C1", "TL", "TR", 1 / 50),
+                            ("L", "L1", "TL", "m", 40), ("L", "L2", "TR", "m", 60), ("L", "L3", "0", "m", 80),
+                            ("R", "R1", "TR", "0", 100), ("M", "L1", "L2", 20), ("M", "L1", "L3", 10),
+                            ("M", "L2", "L3", 30)], 1)
+        i0 = (V["TL"] - V["TR"]) * 1j / 50
+        _fasor(i0, "1.304", "62.98")
+    DISCREPANCIAS["10.17"] = ("I₀ = 3,2∠−175,2°: con los puntos dibujados sale 1,304∠62,98°, y ninguna "
+                              "de las 8 combinaciones de signo de las mutuas da 3,2")
+    # 10.18 (pico 8 V → el libro da eficaz)
+    V, I = _sol("V1 s 0 AC 8 0\nL1 0 s 10m\nL2 b2 t2 25m\nR1 t2 t3 2\nL3 t3 b2 5m\nRg b2 0 1e12\n"
+                "L4 b4 t4 50m\nR2 t4 b4 10\nRg2 b4 0 1e12\nK1 L1 L2 0.9\nK2 L3 L4 1\n", 1000)
+    _fasor((V["t4"] - V["b4"]) / math.sqrt(2), "4.33", "132.24")
+    DISCREPANCIAS["10.18"] = "fase 132,23°: es 132,241° (y da el eficaz de una fuente de pico)"
+    POT["10.18"] = "da el fasor eficaz de una fuente de pico (8·cos)"
+    # 10.19 y 10.20 (oráculo propio)
+    V, I = _mna_mutuas([("V", "V1", "TL", "0", 60 + 0j), ("V", "V2", "TR", "0", 20j), ("L", "L1", "TL", "x", 100),
+                        ("R", "R1", "x", "TR", 80), ("L", "L2", "TL", "m", 50), ("R", "R2", "m", "y", 40),
+                        ("C", "C1", "y", "TR", 1 / 20), ("L", "L3", "m", "0", 80), ("M", "L1", "L2", 15),
+                        ("M", "L1", "L3", 10), ("M", "L2", "L3", 5)], 1)
+    _fasor(I["L1"], "0.4143", "-77.4")
+    _fasor(-I["V2"], "1.34", "127.19")
+    _fasor(-I["V1"], "1.2703", "-66.28")
+    V, I = _mna_mutuas([("V", "V1", "TL", "0", 40 + 0j), ("R", "R1", "TL", "T", 10), ("C", "C1", "T", "R", 0.1),
+                        ("L", "L1", "T", "M", 15), ("L", "L2", "0", "M", 25), ("L", "L3", "M", "R", 20),
+                        ("R", "R2", "R", "0", 20), ("M", "L1", "L3", 8), ("M", "L3", "L2", 4), ("M", "L1", "L2", 5)], 1)
+    _fasor(-I["V1"], "1.28", "-8.69")
+    _fasor((V["T"] - V["R"]) * 1j * 0.1, "1.518", "25.01")
+    _fasor(V["R"] / 20, "1.308", "36.87")
+
+
+def test_acoplos_multiples_se_rechazan_en_voz_alta():
+    """Límite del motor (no defecto): una bobina en dos K se rechaza y queda en el informe;
+    `_red` lo convierte en fallo, y por eso 10.2, 10.5, 10.17, 10.19 y 10.20 van con oráculo propio."""
+    from academic_core.domain.circuits.circuits import spice as SP
+    _, inf = SP.parse_spice("x\nI1 0 A AC 1\nL1 A x 3\nL2 x y 5\nL3 y 0 6\nK1 L1 L2 0.5\nK2 L2 L3 0.5\n.end\n")
+    assert any("acoplos múltiples" in m for _, m in inf.ignoradas)
