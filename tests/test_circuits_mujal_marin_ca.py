@@ -1194,7 +1194,7 @@ def test_inventario_ca():
     # recuento por clase (lo que el informe y el gate citan)
     motor = con_prueba - SIN_MOTOR
     assert len(con_prueba) == 239 - len(fuera) - len(pend)
-    assert (len(motor), len(con_prueba & SIN_MOTOR), len(fuera), len(pend)) == (148, 30, 16, 45), \
+    assert (len(motor), len(con_prueba & SIN_MOTOR), len(fuera), len(pend)) == (159, 30, 16, 34), \
         (len(motor), len(con_prueba & SIN_MOTOR), len(fuera), len(pend))
 
 
@@ -1787,3 +1787,131 @@ def test_14_28_a_14_33():
     DISCREPANCIAS["14.33"] = ("con R_L = 0,01, X_L = 0,04, Z_C1 = 4 − j4 (X_C1 capacitiva; imprime 4 + j4) y "
                               "Z_C2 = 10∠53,13°, las corrientes cuadran con V₂ = 400,6 V en la carga, pero entonces "
                               "V₁ = 403,7 V, no 400 V")
+
+
+# --- 13.28–13.51: problemas inversos. Se comprueban HACIA DELANTE: con las incógnitas de la
+# solución se monta el circuito y el motor debe dar las lecturas del enunciado (y las pedidas).
+for _k in range(28, 39):
+    PENDIENTES.pop(f"13.{_k}", None)
+
+
+def test_13_28_a_13_33_inversos():
+    # 13.28: R₂ = W₂/A₂², X₂ = V₂/A₂, X₃ = V₃/A₃; carga con 225 V de referencia
+    r2, x2 = 6300 / 100 ** 2, 216 / 100
+    V, I = _sol(f"V1 L 0 AC 225 0\nR1 L a {r2}\nC1 a 0 {1 / x2}\nL1 L 0 3\n")
+    _r(abs(I["R1"]), "100")
+    _r(abs(I["L1"]), "75")
+    _r(abs(I["R1"]) * x2, "216")
+    it = I["R1"] + I["L1"]
+    _r(abs(it), "35")
+    zl = 300 / 35 * P(1, 53.13)
+    vg = 225 + it * zl
+    _r(abs(vg), "375")
+    _cerca_rel((vg * it.conjugate()).real, "12600", 1e-3)
+    # 13.29: Z₁ = 6 + j8 en serie y su equivalente en paralelo (R₂ = 100/6, X₂ = 12,5)
+    V, I = _sol("V1 g 0 AC 250 0\nL1 g a 8\nR1 a b 6\nR2 b 0 {100/6}\nL2 b 0 12.5\n")
+    _r(abs(V["g"] - V["a"]), "100")
+    _r(abs(I["R2"]), "7.5")
+    _r((-V["g"] * I["V1"].conjugate()).real, "1875")
+    # 13.30: la solución usa V_g = 100√2 V (el enunciado dice 110√2)
+    vg = 100 * math.sqrt(2)
+    V, I = _sol(f"V1 g 0 AC {vg} 0\nL1 g a 7.5\nR1 a b 10\nL2 b 0 2.5\n")
+    _r(abs(I["R1"]), "10")
+    _r((-V["g"] * I["V1"].conjugate()).real, "1000")
+    _r(abs(V["b"]), "25")
+    _r(abs(V["g"] - V["b"]), "125")
+    V, I = _sol(f"V1 g 0 AC {vg} 0\nL1 g a 7.5\nR1 a b 10\nR2 b c 10\nC1 c 0 {1 / 27.5}\n")
+    _r(abs(I["R1"]), "5")
+    s = -V["g"] * I["V1"].conjugate()
+    _r(s.real, "500")
+    assert s.imag < 0
+    V, I = _sol(f"V1 g 0 AC {110 * math.sqrt(2)} 0\nL1 g a 7.5\nR1 a b 10\nL2 b 0 2.5\n")
+    _no(_r, abs(I["R1"]), "10")
+    DISCREPANCIAS["13.30"] = "la solución sale con |V_g| = 100√2 V; el enunciado dice 110√2 V (con 110√2, A = 11 A)"
+    # 13.31
+    V, I = _sol("V1 g 0 AC 100 0\nC1 g a {1/8}\nR1 a b 6\nR2 b c 64\nL1 c 0 48\nL2 b 0 16\n")
+    _r(abs(I["R1"]), "10")
+    _r(abs(V["g"] - V["b"]), "100")
+    s = -V["g"] * I["V1"].conjugate()
+    _r(s.real, "800")
+    assert s.imag > 0
+    # 13.32
+    V, I = _sol("V1 L 0 AC 100 0\nC1 L 0 {3/25}\nL1 L x 6\nR1 x 0 8\n")
+    _r(abs(I["C1"]), "12")
+    _r(abs(I["R1"]), "10")
+    _r(abs(I["R1"]) ** 2 * 8, "800")
+    it = I["C1"] + I["R1"]
+    _r(abs(it), "10")
+    r1 = (-1600 + math.sqrt(1600 ** 2 + 4 * 100 * 4400)) / 200
+    _r(abs(100 + it * r1), "120")
+    _r(r1, "2.4")
+    # 13.33: R₂ = 6, X₂ = 8, X₃ = 8, Z₁ = 10∠−53,13°
+    V, I = _sol("V1 L 0 AC 200 0\nR1 L a 6\nC1 a 0 {1/8}\nL1 L 0 8\n")
+    _r(abs(I["R1"]), "20")
+    _r(abs(V["a"]), "160")
+    _r(abs(I["L1"]), "25")
+    it = I["R1"] + I["L1"]
+    _r(abs(it), "15")
+    _r(abs(I["R1"]) ** 2 * 6, "2400")
+    vg = 200 + it * P(10, -53.13)
+    _r(abs(vg), "250")
+    _r(math.cos(cmath.phase(vg) - cmath.phase(it)), "1")
+    _r((vg * it.conjugate()).real, "3750")
+
+
+def test_13_34_a_13_38_inversos():
+    # 13.34: carga 16 + j12 ∥ j42,86 con 300 V; retorno 8 − j12 Ω
+    x3 = 300 / 7
+    V, I = _sol(f"V1 g 0 AC 340 0\nR1 0 r 8\nC1 r m {1 / 12}\nR2 g x 16\nL2 x m 12\nL3 g m {x3}\n")
+    _r(abs(I["R2"]), "15")
+    _r(abs(I["L3"]), "7")
+    _r(abs(I["V1"]), "20")
+    _r(abs(V["g"] - V["m"]), "300")
+    _r(abs(I["R2"]) ** 2 * 16, "3600")
+    s = -V["g"] * I["V1"].conjugate()
+    _r(s.imag, "0")
+    # 13.35: Z₁ = 20 + j15, X₁ = 30, R₃ = 11,25, X₃ = 15, Z₂ = −j15
+    V, I = _sol("V1 g 0 AC 120 0\nR1 g x 20\nL1 x b 15\nC2 b 0 {1/15}\nR3 b z 11.25\nL3 z 0 15\n")  # «solo k₂ abierto»: k₁ cerrado
+    _r(abs(I["R1"]), "3")
+    _r(abs(I["R3"]), "4")
+    _r(abs(V["z"]), "60")
+    _r((-V["g"] * I["V1"].conjugate()).real, "360")
+    _r(abs(I["C2"]), "5")
+    V, I = _sol("V1 g 0 AC 120 0\nR1 g x 20\nL1 x y 15\nC1 y 0 {1/30}\n")                    # solo k₂: carga en corto
+    _r(abs(I["R1"]), "4.8")
+    # 13.36: R₁ = 33,33 ∥ jX₁ = j25; R₃ − jX₃ = 12 − j9; X₂ = 3,5
+    V, I = _sol("V1 g 0 AC 250 0\nR1 g b {100/3}\nL1 g b 25\nR3 b c 12\nC3 c 0 {1/9}\n")
+    _r(abs(I["V1"]), "10")
+    _r((-V["g"] * I["V1"].conjugate()).real, "2400")
+    _r(abs(V["g"] - V["b"]), "200")
+    _r(abs(V["b"]), "150")
+    V, I = _sol("V1 g 0 AC 250 0\nR1 g b {100/3}\nL1 g b 25\nL2 b 0 3.5\nR3 b c 12\nC3 c 0 {1/9}\n")
+    _r(abs(I["L2"]), "12")
+    V, I = _sol("V1 g 0 AC 250 0\nR1 g 0 {100/3}\nL1 g 0 25\n")
+    _r(abs(I["V1"]), "12.5")
+    _r((-V["g"] * I["V1"].conjugate()).real, "1875")
+    # 13.37: sale con X₂ = j160 (imprime j16)
+    base = "V1 A 0 AC 200 0\nR1 A x 72\nC1 x B {1/24}\nC2 A B {1/120}\nR2 B y 120\nL2 y 0 160\n"
+    V, I = _sol(base)
+    _r(abs(I["V1"]), "1")
+    _r(abs(V["B"]), "200")
+    s = -V["A"] * I["V1"].conjugate()
+    _r(s.real, "160")
+    assert s.imag > 0
+    V, I = _sol(base + "R3 A z 120\nC3 z 0 {1/160}\n")
+    _r(abs(I["V1"]), "1.414")
+    s = -V["A"] * I["V1"].conjugate()
+    _r(s.real, "280")
+    assert s.imag < 0
+    DISCREPANCIAS["13.37"] = "X₂ = j16 Ω: con j16 no salen A = 1 A ni V₁ = 200 V; con j160 Ω cuadra todo (errata)"
+    # 13.38: R₂ = 6, X₁ = 8, X₂ = 8, R₁ = 6; retorno −j8
+    V, I = _sol("V1 g 0 AC 100 0\nR1 g a 6\nR2 a b 6\nC1 b q 0.125\nL2 a q 8\nC9 q 0 0.125\n")
+    _r(abs(I["R2"]), "8")
+    _r(abs(I["R2"]) / 0.125, "64")
+    _r(abs(I["L2"]) * 8, "80")
+    _r(abs(I["R2"]) ** 2 * 6, "384")
+    _r(abs(I["R1"]), "6")
+    _r(abs(I["L2"]), "10")
+    _r((-V["g"] * I["V1"].conjugate()).real, "600")
+    _r((-V["g"] * I["V1"].conjugate()).imag, "0")
+    DISCREPANCIAS["13.38"] = "«A₂ = 10 A» en la solución es la lectura de A₃ (A₂ es el dato de 8 A)"
