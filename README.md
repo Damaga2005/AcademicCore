@@ -80,7 +80,7 @@ graph TD
         APP[AcademicApp Facade]
         CLI[Command Line Interface]
         SRV_ACAD[AcademicService]
-        SRV_ENG[EngineeringService]
+        SRV_ENG[CircuitsService]
         SRV_AUTH[AuthoringService]
         SRV_ASSESS[AssessmentService]
     end
@@ -577,7 +577,7 @@ values (D2); license is MIT (`LICENSE`, `THIRD_PARTY_NOTICES.md`).
 AcademicCore/
 ├── src/academic_core/
 │   ├── domain/
-│   │   ├── engineering/             # Physical and circuit domain core
+│   │   ├── circuits/                # Physical and circuit domain core
 │   │   │   ├── circuit.py           # Canonical circuit model, components & topology
 │   │   │   ├── units.py             # SI units, dimensions & exact Quantities
 │   │   │   ├── mna/                 # Linear DC, op-amps, transformers & dependent sources
@@ -605,7 +605,7 @@ AcademicCore/
 │   │   ├── adaptive.py              # F11 adaptive engine (LLM=OFF)
 │   │   ├── bank_ingest.py           # D7 ingestion service (plan/dry-run/apply)
 │   │   ├── authoring.py             # Reversible editing commands & undo/redo
-│   │   └── engineering.py           # Circuit simulation orchestration
+│   │   └── circuits.py              # Circuit simulation orchestration
 │   └── infrastructure/              # Storage, external oracles & file systems
 │       ├── database.py              # SQLite connection, pragmas & schema management
 │       ├── assessment.py            # AssessmentRepository with recovery logic (F9-D)
