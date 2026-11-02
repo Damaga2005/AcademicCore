@@ -786,14 +786,11 @@ def test_11_resonancia():
 
 from fractions import Fraction as _F  # noqa: E402
 
-FUERA_MOTOR = {
-    "12.40": "dos bobinas y un condensador no reducibles a uno: orden 3 (el motor de tramos es de orden 1)",
-    "12.42": "DC con un condensador y una bobina: orden 2 (la respuesta impresa tiene dos exponenciales). "
-             "Corrección: hasta 2026-11-02 figuraba como «fuente sinusoidal», pero la fuente es de 40 V continua",
-    "12.45": "dos bobinas en ramas distintas: orden 2",
-}
-# 12.33, 12.35–12.39, 12.41, 12.43 y 12.44 salieron de aquí el 2026-11-02: `transitorio_senoidal.py` cubre
-# un almacenador con una frecuencia, y las figuras con dos almacenadores se desacoplan al conmutar.
+FUERA_MOTOR: dict[str, str] = {}
+# Vacío desde 2026-11-02. 12.33, 12.35–12.39, 12.41, 12.43 y 12.44 se cubren con `transitorio_senoidal.py`;
+# 12.42 (orden 2) con `laplace_circuito.resolver_laplace`; 12.40 y 12.45 solo piden estados de continua
+# (valores en 0⁺ y en ∞), que resuelve el DC con L → fuente de corriente / cortocircuito y C → fuente de
+# tensión / abierto. El transitorio de orden 3 de 12.40 no se pide, así que ese caso NO se ejerce.
 FUERA["12.23"] = ("lectura dudosa: con la figura tal como se lee, antes de cerrar k no circula corriente "
                   "continua por la 4 kΩ (el libro da −1,034 mA); no se fuerza una lectura")
 REDUCIDOS = {
@@ -1273,6 +1270,78 @@ def test_12_44_lazos_separados_tras_k2():
     _r(float(1 / l.tramos[0].tau), "1000")
 
 
+def _dc(net: str):
+    from academic_core.domain.circuits.circuits import solver as S
+    from tests.test_circuits_examenes_tc_resueltos import red
+    return S.resolver_dc(red(net)).solucion
+
+
+def _vn2(s, a: str, b: str):
+    return (_F(0) if a == "0" else _F(s.tensiones[a])) - (_F(0) if b == "0" else _F(s.tensiones[b]))
+
+
+def test_12_40_estados_de_continua_antes_y_despues():
+    # Las fuentes de 0 V miden las corrientes de las bobinas; el parser las renombra V9200, V9201… por orden.
+    # Fuente de 60 V con el «+» a la izquierda (lado de L2), como se lee en la figura.
+    pre = _dc("V1 0 g 32\nR1 0 a 4\nVs g h 0\nR2 a h 12\nVu a h 0\nV2 a rt 60\nR3 rt rb 20\nR4 rb h 40\n")
+    _r(float(pre.corrientes["V9201"]), "9")                              # iL2(0+) = 9 A (hacia abajo)
+    _r(abs(float(_vn2(pre, "rt", "rb"))), "20")                          # |vC(0+)| = 20 V
+    post = _dc("V1 0 g 32\nR1 0 a 4\nVs g h 0\nR2 a h 12\nVu q h 0\nV2 q rt 60\nR3 rt rb 20\nR4 rb h 40\n")
+    _r(abs(float(post.corrientes["V9200"])), "2")                        # |iL1(∞)| = 2 A (lazo 32 V, 4 Ω, 12 Ω)
+    # Signos: con la polaridad dibujada, vC(0+) = V(arriba) − V(abajo) = −20 V y iL1 (flecha →) = −2 A
+    assert _vn2(pre, "rt", "rb") == -20 and post.corrientes["V9200"] == -2
+    DISCREPANCIAS["12.40"] = ("a) vC(0⁺) = +20 V y b) iL1(∞) = +2 A: con las polaridades y flechas dibujadas salen −20 V y "
+                              "−2 A (coinciden en módulo); iL2(0⁺) = 9 A sí coincide en signo. Solo se pide el valor "
+                              "en 0⁺ y en ∞: el transitorio de orden 3 no se ejerce")
+
+
+def test_12_42_orden_2_por_laplace_exacto():
+    from academic_core.domain.circuits.circuits import laplace_circuito as LC
+    from tests.test_circuits_examenes_tc_resueltos import red
+    # antes (k abierto): lazo único 40 V, 10 Ω, 20 Ω, L (corto), 10 Ω; C abierto
+    pre = _dc("V1 s 0 40\nR1 s x 10\nR3 x w 20\nVs w y 0\nR2 y 0 10\n")
+    il0 = abs(pre.corrientes["V9200"])
+    vc0 = _F(pre.tensiones["x"])
+    assert (il0, vc0) == (1, 30)
+    # tras cerrar k: x = Z = K_b; C ve 10 Ω ∥ 10 Ω y el lazo L–20 Ω queda con el interruptor en paralelo
+    c = red("V1 s 0 40\nR1 s x 10\nC1 x 0 2u\nR2 x 0 10\nR3 x w 20\nL1 w x 2m\n")
+    rx = LC.resolver_laplace(c, "x", condiciones={"C1": vc0, "L1": il0})
+    rw = LC.resolver_laplace(c, "w", condiciones={"C1": vc0, "L1": il0})
+    assert rx.estado == rw.estado == "SOLVED"
+    for t in (0.0, 1e-6, 1e-5, 5e-5, 2e-4):
+        vx = _eval_xt(rx.xt_texto, t)
+        vw = _eval_xt(rw.xt_texto, t)
+        i0 = vx / 10 - (vx - vw) / 20                                    # corriente por el interruptor
+        _r(i0, "2") if t == 0.0 else None
+        libro = 2 + math.exp(-1e5 * t) - math.exp(-1e4 * t)
+        assert abs(i0 - libro) < 1e-9, (t, i0, libro)
+
+
+def _eval_xt(texto: str, t: float) -> float:
+    """Evalúa «20+10·e^(-100000·t)−20·e^(-10000·t)» (solo sumas de constantes y exponenciales)."""
+    import re
+    expr = texto.replace("·", "*").replace("−", "-").replace("^", "**")
+    expr = re.sub(r"e\*\*\(([^)]*)\)", r"math.exp(\1)", expr)
+    return float(eval(expr, {"math": math, "t": t}))                      # noqa: S307 (texto del propio motor)
+
+
+def test_12_45_dos_bobinas_en_serie_y_cierre_de_k():
+    pre = _dc("V1 0 B 170\nR1 0 m 3\nVs m A 0\nR2 A t 2\nVu t B 0\n")
+    il = float(pre.corrientes["V9201"])
+    _r(il, "34")
+    _r(0.5 * 18e-3 * il ** 2, "10.4")                                    # a) energía de L2
+    # 0+: las dos bobinas conservan 34 A (fuentes de corriente); k cerrado
+    z = _dc("V1 0 B 170\nR1 0 m 3\nI1 m A 34\nR2 A t 2\nI2 t B 34\nR3 A r 5\nR4 r B 4\nI3 r B 17\n")
+    vl2 = _vn2(z, "t", "B")
+    assert vl2 == -136 and _vn2(z, "A", "B") == -68
+    _no(_r, float(vl2), "-68")                                           # b) el libro imprime −68
+    # ∞: bobinas en corto
+    f = _dc("V1 0 B 170\nR1 0 m 3\nVs m A 0\nR2 A t 2\nVu t B 0\nR3 A r 5\nR4 r B 4\nI3 r B 17\n")
+    _r(float(_vn2(f, "A", "B")), "52")                                   # c)
+    DISCREPANCIAS["12.45"] = ("b) vL2(0⁺) = −68 V: es V_A (−68 V); la bobina está en serie con la 2 Ω, que cae 34·2 = 68 V, "
+                              "así que vL2(0⁺) = −136 V. Con k cerrado iL1 = iL2 = 34 A ⇒ i(5 Ω) = 0 ⇒ V_A = V(4 Ω ∥ 17 A) = −68 V")
+
+
 def test_defecto_permanente_previo_en_otros_nudos():
     """Defecto hallado con 12.49 (2026-11-01): si el circuito previo tenía el almacenador en
     otros nudos, el permanente previo se medía en los nudos del tramo 0 y la condición inicial
@@ -1453,7 +1522,7 @@ def test_inventario_ca():
     # recuento por clase (lo que el informe y el gate citan)
     motor = con_prueba - SIN_MOTOR
     assert len(con_prueba) == 239 - len(fuera) - len(pend)
-    assert (len(motor), len(con_prueba & SIN_MOTOR), len(fuera), len(pend)) == (201, 30, 8, 0), \
+    assert (len(motor), len(con_prueba & SIN_MOTOR), len(fuera), len(pend)) == (204, 30, 5, 0), \
         (len(motor), len(con_prueba & SIN_MOTOR), len(fuera), len(pend))
 
 
