@@ -1,5 +1,14 @@
 # Changelog
 
+## 2026-11-02 (10) - Circuitos: límites 1, 3, 4 y 5 atacados (todos parciales)
+
+- **5:** `mna_simbolico._det` por programación dinámica; `TOPE_MNA` 8 → 12. Malla completa: 10 incógnitas 14 s → 0,3 s; 12 → 1,4 s; 14 → 8 s; 16 → 44 s (medición única).
+- **4:** nuevo `circuits/acoplos.py` (RPS con varias K por mutuas directas; PSD de la matriz de inductancias; EXACT frente a HIGH_PRECISION). Mujal 10.2, 10.5, 10.17, 10.19, 10.20 pasan por él. `parse_spice` sigue rechazando varias K.
+- **3:** nuevo `circuits/laplace_numerico.py` y `resolver_laplace(numerico=True)`: polos simples sin raíces racionales a 50 cifras, rotulado no exacto. Se corrigió una pérdida de precisión (~1e-30) hallada por las pruebas.
+- **1:** orden 2 con polos racionales ya salía por `laplace_circuito` (Mujal 12.42); 12.40 y 12.45 solo piden continua. `FUERA_MOTOR` queda vacío; inventario 209/25/5/0. Sin transitorio de orden 3 ejercido.
+- Resultado medido: 544 pruebas pasan, 0 fallan (local; pytest-qt no carga por libEGL, 3 pruebas de UI sin ejecutar). CI no consultada.
+- **No probado:** polos múltiples no racionales, impropias, ω irracional de orden ≥ 2, transitorio/DC con acoplos, tiempos del límite 5 fuera de esta máquina.
+
 ## 2026-11-02 (9) - Circuitos: 9 problemas de Mujal con fuente senoidal reincorporados (límite 2)
 
 - `transitorio_senoidal.py` admite `td ≥ 0` como desfase puro (igual que `solve_transient`).

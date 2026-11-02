@@ -158,6 +158,36 @@ Notas:
     frecuencias, ondas `step`/`pulse` (se rehúsan), orden ≥ 2, la UI y
     `application/`. Los límites 1, 3, 4 y 5 siguen abiertos.
 
+- **Estado de los límites 1, 3, 4 y 5 (2026-11-02).** Ninguno queda cerrado del todo; esto es lo medido.
+  - **Evidencia local:** 544 pruebas pasadas y 0 fallos en los ficheros tocados y sus vecinos
+    (`PYTEST_DISABLE_PLUGIN_AUTOLOAD=1 python -m pytest ...`: Mujal CC y CA, acoplos, MNA simbólico y
+    límites, dependientes, transformador, exámenes y parciales, transitorio senoidal, Laplace exacto,
+    de circuito y numérico). pytest-qt no carga aquí (libEGL): 3 pruebas de UI de
+    `test_circuits_simbolico.py` no se ejecutaron. La CI no se ha consultado.
+  - **Límite 1 (orden ≥ 2), parcial.** El orden 2 con polos racionales ya lo resolvía
+    `laplace_circuito.resolver_laplace` con condiciones iniciales dadas; se probó con Mujal 12.42
+    (`i0 = 2 + e^(−10⁵t) − e^(−10⁴t)`, igual que el libro). Mujal 12.40 y 12.45 solo piden estados de
+    continua (0⁺ y ∞) y salen por el DC. **No se ejerció ningún transitorio de orden 3**, y
+    `transitorio.py` (tramos) sigue siendo de orden 1. Discrepancias del libro: signos de 12.40 y vL2(0⁺) de 12.45
+    (−136 V, no −68 V).
+  - **Límite 3 (Laplace), parcial.** Con `resolver_laplace(..., numerico=True)`, el denominador sin raíces
+    racionales o con varias cuadráticas se resuelve por Aberth a 50 cifras, **rotulado `exacto = False`**
+    (`laplace_numerico.py`). Contrastado con `mpmath.invertlaplace` y `polyroots`, con el camino exacto
+    donde existe y con `solve_transient` en una red de orden 4. **No cubre** polos múltiples no racionales,
+    impropias ni ω irracional de orden ≥ 2 (el primer orden con ω irracional va por `transitorio_senoidal.py`).
+    Hallazgo: la primera versión perdía precisión (~10⁻³⁰) por convertir `Fraction → Decimal` con la
+    precisión ambiente; las pruebas lo detectaron y está corregido.
+  - **Límite 4 (acoplos múltiples), parcial.** `circuits/acoplos.py` resuelve RPS con varias `K` por mutuas
+    directas en el MNA (acepta |k| = 1; rechaza matrices de inductancias no semidefinidas positivas; EXACT frente
+    a HIGH_PRECISION cuando los datos son racionales). Mujal 10.2, 10.5, 10.17, 10.19 y 10.20 pasan por él, con el
+    oráculo flotante como segundo camino; 4 pruebas detectan una mutación. **`parse_spice` sigue rechazando
+    varias `K` a propósito** (es un camino explícito) y no hay transitorio ni DC con acoplos.
+  - **Límite 5 (tope del MNA simbólico), mejorado, no eliminado.** El determinante pasa a programación dinámica
+    sobre subconjuntos de columnas (`2^n·n`), contrastado con la expansión ingenua y la anterior en 472
+    matrices y con una eliminación gaussiana exacta en mallas completas. `TOPE_MNA` pasa de 8 a 12. Medido
+    en esta máquina (malla completa): 10 incógnitas 14 s → 0,3 s; 12 → 1,4 s (antes ~24 min); 14 → 8 s; 16 → 44 s.
+    Es una medición única, no un tiempo garantizado.
+
 - Los límites 1–3 juntos son la razón de que la alterna de CI-2 cumpla (b)
   solo «dentro de este alcance»: no cubre transitorios de orden > 1 ni con
   fuente sinusoidal.
