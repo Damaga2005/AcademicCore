@@ -1,5 +1,27 @@
 # Changelog
 
+## 2026-11-02 (7) - Circuitos: lectura completa de los 105 ítems restantes de los niveles A y B del triaje
+
+- `docs/labs/CIRCUITS_ORACULOS_TRIAJE.md` §7: 53 ítems de nivel A y 52 de B, con veredicto y motivo por ítem. Son 105 y no 113: la cuenta anterior no descontaba los 8 ítems de §2 que son A o B.
+- **Se leyeron todas las funciones de prueba que citan por nombre los símbolos de cada ítem**: 873 funciones únicas (8 808 líneas, 92 ficheros). Una primera pasada con solo 1–2 funciones por ítem cambió de veredicto en 24 de 105 al leer el resto, por eso se rehízo.
+- Resultado: `I` (oráculo independiente visto) 47, `M` (valor o forma cerrada a mano o del spec) 37, `P` (parcial) 9, `R` (reescribe la fórmula o trivial) 9, `N` (sin oráculo ni valor contrastado) 2 (`CI-AC-37`, `CI-AC-38`), `G` (función genérica compartida) 1 (`CI-DEV-20`). Sobreestimados en A: `CI-CCE-21`, `CI-DEV-12`, `CI-ME-07`.
+- **Límites**: solo se leyó lo que cita el símbolo (las pruebas que ejercen un ítem por otra entrada solo se miraron donde se sospechó); leer no es ejecutar y esta pasada no corrió la suite; una sola lectura sin segunda persona; un `I` cubre alguna parte del título, no necesariamente todo. No cambia el estado de ningún ítem de `CIRCUITS_MATRIX.md`. Comprobado: `circuits_matriz_logica.py --check` → «al día».
+
+## 2026-11-02 (6) - Circuitos: dos fragilidades de pruebas corregidas (pytest 9.2 y ngspice ausente)
+
+- `tests/test_circuits_ci9_lab_no_verificados_oraculos.py`: tres aserciones usaban `pytest.approx(..., rel=Fraction(...))`, que `pytest` 9.2.0 rechaza. Sustituidas por `_cerca()`, comparación exacta `|a-b| <= rel·|b|` con `Fraction` (misma tolerancia, sin pasar por `float`).
+- `tests/test_f8j_small_signal_ac.py` (prueba F8, tocada por petición expresa de cerrar la incoherencia): sin ngspice, las 5 pruebas J9–J13/J17 con contraste **se omiten con motivo** en vez de pasar en silencio; si ngspice responde pero la salida no se puede leer, **fallan** en vez de saltarse el contraste. Los candidatos de ruta de Windows del autor no se tocaron.
+- **Ejecutado (local, Linux, Python 3.13, ngspice 42, `QT_QPA_PLATFORM=offscreen`)**: con `pytest` 9.1.1, `ci9_lab_no_verificados_oraculos` 41 pasan y `f8j` 29 pasan (0 omitidas). Con `pytest` 9.2.0, las mismas: 41 y 29 pasan; la versión anterior de la prueba de oráculos **falla 2** con 9.2.0 (`test_galgas_tres_hilos_con_fraction`, `test_red_termica_pico_por_superposicion_de_pulsos`), lo que confirma el defecto y el arreglo. Con `ngspice` fuera del `PATH`: `f8j` 24 pasan y 5 se omiten con el motivo nuevo. Hizo falta instalar `mpmath` (sin él, 2 de la primera se omiten; no está en el lock).
+- **No ejecutado**: el resto de la suite, la CI de GitHub, otros `pytest` posteriores a 9.2.0. No se comprobó que las 5 comprobaciones de ngspice detecten una mutación (solo que se ejecutan y no se omiten).
+- **Sigue abierto**: la lectura de los 58 ítems de nivel A y 55 de nivel B del triaje (`CIRCUITS_ORACULOS_TRIAJE.md`) no se ha hecho; requiere lectura manual de las pruebas de cada ítem.
+
+## 2026-11-02 (5) - Circuitos: CI-12.4 y cifra de CI-8 reconciliadas en el spec
+
+- `CIRCUITS_LAB.md` (§21.2, §21.2.1 y §21.2.2): CI-12.4 figuraba «pendiente», pero `medida.py` tiene 11 `calc_*` para CI-ME-04/05/06/07/09/10/11/13/14/15/16 (CI-ME-08 y CI-ME-12 están en `calc_dc.py` y `calc_analogico.py`), entregadas con la ola CI-37 el 2026-10-25. Ahora consta como **contenido presente, sin gate propio, no cerrada**. Se corrigió el nombre de los módulos previstos (`fit`/`noise`).
+- CI-8: la cifra «50 calculadoras» es de la ola 4; se anota que hay hoy 168 funciones `calc_*` en 30 módulos (conteo por nombre con `grep`, no por catálogo). El estado «en curso» no se revisó.
+- **No prueba**: que las calculadoras de medida sean correctas ni completas (la matriz solo enlaza por símbolo; los 13 ítems tienen `no evaluado` en oráculo salvo lo ya anotado), ni que CI-12.4 esté cerrada. `ci37` tiene 25 funciones `def test_` en el fichero frente a «34 pruebas» del CHANGELOG del 2026-10-25; no se ha reconciliado (puede deberse a parametrización; no se ejecutó).
+- Comprobado: `python tests/circuits_matriz_logica.py --check` → «al día». Solo documentación; no se ejecutó la suite.
+
 ## 2026-11-02 (4) - Circuitos: muestra sembrada de los niveles A y B del triaje de oráculos
 
 - Nueva §6 en `docs/labs/CIRCUITS_ORACULOS_TRIAJE.md`: 15 ítems de nivel A y 15 de nivel B (semilla `20261102`), una función de prueba por ítem. **Es una muestra, no la revisión de los 143 ítems**; 58 de A y 55 de B siguen sin leer.

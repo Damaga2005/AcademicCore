@@ -235,6 +235,15 @@ def test_fv_dimensionado_frente_a_busqueda_entera():
 
 # -- CI-ME-08, CI-PW-16, CI-PW-19, CI-AN-13 ---------------------------------
 
+def _cerca(obtenido: Fraction, esperado: Fraction, rel: Fraction) -> bool:
+    """|a - b| <= rel * |b| en aritmética exacta.
+
+    Sustituye a ``pytest.approx(..., rel=Fraction(...))``, que ``pytest`` 9.2.0 rechaza
+    (``rel`` debe ser ``float``/``int``); la tolerancia es la misma, sin pasar por ``float``.
+    """
+    return abs(obtenido - esperado) <= rel * abs(esperado)
+
+
 def test_galgas_tres_hilos_con_fraction():
     c = _defectos("galgas")
     f = _filas(calcula("galgas", c))
@@ -242,12 +251,12 @@ def test_galgas_tres_hilos_con_fraction():
     galga = r * (1 + gf * eps) + rh      # brazo de la galga con su hilo
     vecino = r + rh                       # el otro hilo, en el brazo adyacente
     vo = vs * galga / (vecino + galga) - vs / 2
-    assert Fraction(f["Vo"]) == pytest.approx(vo, rel=Fraction(1, 10 ** 25))
+    assert _cerca(Fraction(f["Vo"]), vo, Fraction(1, 10 ** 25))
     assert Fraction(f["Vo_sin_deformacion"]) == 0     # a 3 hilos se compensa
     dos = _filas(calcula("galgas", {**c, "hilos": "2"}))
     # la vista pasa el Fraction a Decimal de 28 cifras
-    assert Fraction(dos["Vo_sin_deformacion"]) == pytest.approx(
-        vs * (r + 2 * rh) / (2 * r + 2 * rh) - vs / 2, rel=Fraction(1, 10 ** 25))
+    assert _cerca(Fraction(dos["Vo_sin_deformacion"]),
+                  vs * (r + 2 * rh) / (2 * r + 2 * rh) - vs / 2, Fraction(1, 10 ** 25))
     assert calcula("galgas", {**c, "configuracion": "1/2"}).estado == "INVALID_INPUT"
     assert calcula("galgas", {**c, "hilos": "4"}).estado == "INVALID_INPUT"
 
@@ -267,7 +276,7 @@ def test_red_termica_pico_por_superposicion_de_pulsos():
     mp.mp.dps = 40
     f = _filas(calcula("red_termica", _defectos("red_termica")))
     assert Decimal(f["Tj"]) == 40 + 20 * Decimal(3)
-    assert Fraction(f["Pmax"]) == pytest.approx(Fraction(110, 3), rel=Fraction(1, 10 ** 40))
+    assert _cerca(Fraction(f["Pmax"]), Fraction(110, 3), Fraction(1, 10 ** 40))
     # el pico al final del pulso m = 0 es la suma de las respuestas de todos los
     # pulsos anteriores (sin la fórmula geométrica cerrada)
     tp, periodo, p = mp.mpf("0.01"), mp.mpf("0.05"), 20

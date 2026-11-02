@@ -359,6 +359,8 @@ class TestSmallSignalCanonicalJ1toJ20:
         mag_va = float(magnitude(va))
 
         ng_exe = _find_ngspice()
+        if ng_exe is None:
+            pytest.skip("ngspice no disponible: solo se verificó la parte analítica, no el contraste con ngspice")
         if ng_exe:
             netlist = """* J9 Diode AC
 V1 vcc 0 5V
@@ -388,6 +390,8 @@ print mag(v(a)) ph_a
                     ephase = phase_diff_deg(deg(phase(va)), ng_ph)
                     assert emag < 1e-4, f"J9 magnitude error {emag} >= 1e-4"
                     assert ephase < 0.05, f"J9 phase error {ephase} >= 0.05 deg"
+                else:
+                    pytest.fail(f"salida de ngspice ilegible; no se pudo contrastar: {out[:300]!r}")
 
     def test_j10_npn_common_emitter(self):
         """J10: NPN common emitter amplifier with ngspice 47 cross-validation."""
@@ -417,6 +421,8 @@ print mag(v(a)) ph_a
         assert abs(phase_diff_deg(ph_vc, 180.0)) < 2.0
 
         ng_exe = _find_ngspice()
+        if ng_exe is None:
+            pytest.skip("ngspice no disponible: solo se verificó la parte analítica, no el contraste con ngspice")
         if ng_exe:
             netlist = """* J10 NPN Common Emitter
 V1 vcc 0 15V
@@ -449,6 +455,8 @@ print mag(v(c)) ph_c
                     ephase = phase_diff_deg(ph_vc, ng_ph)
                     assert emag < 1e-4, f"J10 magnitude error {emag} >= 1e-4"
                     assert ephase < 0.05, f"J10 phase error {ephase} >= 0.05 deg"
+                else:
+                    pytest.fail(f"salida de ngspice ilegible; no se pudo contrastar: {out[:300]!r}")
 
     def test_j11_pnp_common_emitter(self):
         """J11: PNP common emitter amplifier with ngspice 47 cross-validation."""
@@ -475,6 +483,8 @@ print mag(v(c)) ph_c
         ph_vc = deg(phase(vc))
 
         ng_exe = _find_ngspice()
+        if ng_exe is None:
+            pytest.skip("ngspice no disponible: solo se verificó la parte analítica, no el contraste con ngspice")
         if ng_exe:
             netlist = """* J11 PNP Common Emitter
 V1 vcc 0 15V
@@ -507,6 +517,8 @@ print mag(v(c)) ph_c
                     ephase = phase_diff_deg(ph_vc, ng_ph)
                     assert emag < 1e-4, f"J11 magnitude error {emag} >= 1e-4"
                     assert ephase < 0.05, f"J11 phase error {ephase} >= 0.05 deg"
+                else:
+                    pytest.fail(f"salida de ngspice ilegible; no se pudo contrastar: {out[:300]!r}")
 
     def test_j12_emitter_follower(self):
         """J12: Emitter follower (common collector) buffer."""
@@ -532,6 +544,8 @@ print mag(v(c)) ph_c
         assert abs(ph_e) < 5.0
 
         ng_exe = _find_ngspice()
+        if ng_exe is None:
+            pytest.skip("ngspice no disponible: solo se verificó la parte analítica, no el contraste con ngspice")
         if ng_exe:
             netlist = """* J12 Emitter Follower
 V1 vcc 0 12V
@@ -563,6 +577,8 @@ print mag(v(e)) ph_e
                     ephase = phase_diff_deg(ph_e, ng_ph)
                     assert emag < 1e-4, f"J12 magnitude error {emag} >= 1e-4"
                     assert ephase < 0.05, f"J12 phase error {ephase} >= 0.05 deg"
+                else:
+                    pytest.fail(f"salida de ngspice ilegible; no se pudo contrastar: {out[:300]!r}")
 
     def test_j13_bjt_plus_diode(self):
         """J13: Circuit with both BJT and Diode simultaneously linearized."""
@@ -677,6 +693,8 @@ print mag(v(e)) ph_e
         assert sol.kcl_max_residual < Decimal("1E-12")
 
         ng_exe = _find_ngspice()
+        if ng_exe is None:
+            pytest.skip("ngspice no disponible: solo se verificó la parte analítica, no el contraste con ngspice")
         if ng_exe:
             netlist = """* J17 Multi-node Mixed
 V1 vcc 0 15V
@@ -722,6 +740,8 @@ print mag(v(c1)) ph_c1 mag(v(e2)) ph_e2
                     ephase = phase_diff_deg(deg(phase(c1_val)), ng_ph)
                     assert emag < 1e-4, f"J17 magnitude error {emag} >= 1e-4"
                     assert ephase < 0.05, f"J17 phase error {ephase} >= 0.05 deg"
+                else:
+                    pytest.fail(f"salida de ngspice ilegible; no se pudo contrastar: {out[:300]!r}")
 
     def test_j18_invalid_frequency(self):
         """J18: Invalid frequency rejection (<= 0, non-finite, wrong dimension)."""
