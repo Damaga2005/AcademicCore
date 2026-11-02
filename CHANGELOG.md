@@ -1,5 +1,15 @@
 # Changelog
 
+## 2026-11-02 (3) - Circuitos: estado real de CI-10, CI-11 y CI-13 a CI-16 en §21.2.2
+
+- `CIRCUITS_LAB.md` §21.2.2 gana seis filas (antes esas fases no tenían ninguna). Ninguna se declara cerrada. Método: se contrastó la fila de cada fase de §21.2 con los módulos, pruebas, migraciones y UI que existen, por nombres de símbolo y lectura de cabeceras; es una **búsqueda**, no una auditoría: algo puede existir con otro nombre.
+- **CI-10 y CI-11**: contenido presente bajo otras olas (24 ítems `CI-RF` y 26 `CI-PW` enlazados en la matriz) pero **sin gate propio** ni comprobación de §21.3 (b). Touchstone no está en el laboratorio de Circuitos (solo en Señales). `examenes.py` aún dice que los motores de stub «son de CI-10.1» aunque existen en `rf.matching` (comentario obsoleto, no se tocó).
+- **CI-13**: cimientos (23 casos dorados, 12 cuestiones con semilla y verificación, rangos y muestreo del generador de 9 familias). **No encontrado** en Circuitos: corrector por tolerancia, arrastre, errores típicos, plantillas. El único `corrige` hallado es de `mathlab`.
+- **CI-14**: 41 funciones `explain_*` de E0 y `pasos.py` preexistentes; **no encontrado** lo específico del spec (niveles, modos didácticos, verificador de cifras, cuaderno).
+- **CI-15**: parcial. Versionado y comparación, informe `md`/`html`/`latex`, CSV de BOM y de formas de onda. No encontrado: autoguardado de Circuitos, DOCX, Touchstone. El PDF depende de `pdflatex` (ausente en el entorno de prueba).
+- **CI-16**: solo material disperso (`setAccessibleName` en 5 ficheros de UI, pruebas de seguridad de netlists). Sin auditoría de accesibilidad, prueba de literales, tutorial ni certificación.
+- La nota 5 de `CIRCUITS_MATRIX.md` (regenerada) remite a esas filas. Pruebas: `tests/test_circuits_matriz_trazable.py`, 10 pasan. Solo documentación; no se ejecutó la suite completa para este cambio.
+
 ## 2026-11-02 (2) - Circuitos: lectura manual de los ítems C y D del triaje de oráculos
 
 - Nueva §5 en `docs/labs/CIRCUITS_ORACULOS_TRIAJE.md`: 32 ítems (6 de nivel D y 26 de nivel C). De cada uno se leyó la primera o las dos primeras funciones de prueba que citan el símbolo, no todas.

@@ -236,7 +236,7 @@ def renderiza(res: dict) -> str:
              "está establecido aquí**: parte de su contenido existe en código y pruebas (RF, "
              "`parametros_s`, convertidores, magnéticos; `test_circuits_ci44_rf.py`, "
              "`test_circuits_ci38_convertidores.py`, `test_circuits_ci40_magneticos_tecnologia.py`) "
-             "entregado bajo otras olas, y no se ha contrastado fase por fase con el §21.2.\n")
+             "entregado bajo otras olas, y su estado se ha revisado el 2026-11-02 en las filas de §21.2.2 de `CIRCUITS_LAB.md` (ninguna está cerrada).\n")
     return "\n".join(o) + "\n"
 
 
