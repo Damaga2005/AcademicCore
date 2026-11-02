@@ -47,7 +47,7 @@ Name: AcademicCore. MIT license (`LICENSE`, `THIRD_PARTY_NOTICES.md`). Determini
 
 ## Evidence on Hand
 
-Real: `README.md` recipes (BJT OP, Bode, F9+F10 session, F11 plan); `src/academic_core/` domain/application/infrastructure; `docs/gates/GATE-*.md`, `docs/phase-reports/`, `docs/architecture/`, `docs/adr/`; `F7-B8-HARDENING-REPORT.md`; `tests/` battery.
+Real: `README.md` recipes (BJT OP, Bode, F9+F10 session, F11 plan); `src/academic_core/` domain/application/infrastructure; `docs/gates/GATE-*.md`, `docs/phase-reports/`, `docs/architecture/`, `docs/adr/`; `docs/phase-reports/F7-B8-HARDENING-REPORT.md`; `tests/` battery.
 
 Absences future work must not fabricate: no testimonials, customers, benchmarks beyond gated reports, pricing, or deployment claims.
 
