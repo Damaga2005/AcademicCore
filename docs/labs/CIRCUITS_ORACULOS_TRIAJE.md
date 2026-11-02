@@ -320,4 +320,143 @@ Muestra B: `CI-AN-53`, `CI-DEV-37`, `CI-ME-03`, `CI-DEV-10`, `CI-CCE-03`, `CI-RF
 
 * Nivel A: en esta muestra, 11 de 15 con oráculo real, 3 parciales, 1 sobreestimado. Sumado a §2 (DEV-11, PW-22 y DEV-06 sobreestimados), el nivel A **sobreestima en una fracción no despreciable**; con estas muestras no se puede acotar cuánto.
 * Nivel B: 2 de 15 tenían un oráculo real (más AC-23 de §2): el nivel B **subestima en una minoría**.
-* **Sin leer** tras esta pasada: 58 ítems de nivel A y 55 de nivel B (los de la muestra se leyeron a medias: una función por ítem).
+* **Sin leer** tras esta pasada: 58 ítems de nivel A y 55 de nivel B (los de la muestra se leyeron a medias: una función por ítem). **Superado por §7** (leídos después; allí se corrige también la cuenta, que son 53 y 52).
+
+## 7. Lectura de los 105 ítems restantes de los niveles A y B (2026-11-02)
+
+> **Alcance exacto.** Son los ítems de nivel A (53) y B (52) del triaje regenerado que no se habían leído en §2 ni en §6 (A: 73 − 15 de §6 − 5 de §2 = 53; B: 70 − 15 de §6 − 3 de §2 = 52). La cifra «58 + 55 = 113» de §6.4 no descontaba los 8 ítems de §2 que son de nivel A o B. De cada ítem se leyó **la función de prueba que cita el símbolo con más palabras de señal** y, si la primera tenía menos de 400 caracteres, también la siguiente (hasta 20 líneas útiles cada una). **No se leyeron todas las funciones que citan cada símbolo** (hay ítems con entre 1 y 66). El juicio es de una sola lectura y no está contrastado por una segunda persona.
+>
+> **Sesgo conocido.** Se mostró primero la función con más palabras de señal (`ngspice`, `scipy`, `oráculo`…). Eso tiende a **favorecer** al ítem (se ve su mejor prueba) y, cuando varios ítems comparten símbolo, se vuelve a ver **la misma función**; en ese caso el veredicto es `G`. Puede haber otras funciones que sí ejerzan lo que el título dice. Este recuento **no** cambia el estado de ningún ítem en `CIRCUITS_MATRIX.md` ni prueba que el resultado de ninguno sea correcto.
+
+Claves: `I` oráculo independiente real visto en la función leída · `M` valor o forma cerrada a mano, o ejemplo numérico del spec (verificación real, pero sin segunda implementación) · `R` reescribe la misma fórmula del código o es trivial · `P` parcial (oráculo real solo para una parte del ítem) · `G` la función vista es genérica y compartida, no ejerce lo que dice el título · `N` sin oráculo ni valor contrastado en lo leído.
+
+### 7.1 Resultado
+
+| Nivel del triaje | Ítems | `I` | `M` | `P` | `G` | `R` | `N` |
+|---|---|---|---|---|---|---|---|
+| A (señal fuerte) | 53 | 33 | 4 | 5 | 8 | 3 | 0 |
+| B (solo señales débiles) | 52 | 5 | 31 | 3 | 0 | 6 | 7 |
+| Total | 105 | 38 | 35 | 8 | 8 | 9 | 7 |
+
+* **Nivel A**: 33 de 53 (62 %) con oráculo independiente visto; 8 más son `G` (el oráculo es real pero de otra cosa); solo 3 son `R` (`CI-CCE-21`, `CI-DEV-12`, `CI-ME-07`: «oráculo» en el nombre y fórmula reescrita). Por el sesgo de selección de arriba, el 62 % es una **cota optimista**, no una estimación.
+* **Nivel B subestima**: 5 de 52 (10 %) tenían oráculo real que el triaje no vio (`CI-CCE-24`, `CI-AN-51`, `CI-RF-14`, `CI-RF-23`, `CI-ME-14`); 31 tienen valor a mano o del spec; 13 son `R` o `N`.
+* **Los 7 `N`** son los más débiles: `CI-CCE-16`, `CI-AC-33`, `CI-AC-34`, `CI-AC-37`, `CI-AC-38`, `CI-AN-29`, `CI-CT-06`. En lo leído solo hay excepciones, cadenas de texto o consistencia de la traza con el propio motor. Eso no prueba que no exista otra función mejor.
+* **Funciones compartidas** (la misma prueba sostiene varios ítems sin ejercer sus títulos): `test_treball_1` (`CI-AC-14/16/17`), `test_j9_shockley_diode_small_signal` (`CI-CCE-27`, `CI-AC-02`), `test_semiconductor_de_ci8_contra_mpmath` (`CI-DEV-01/02/04`), `test_ccm_contra_expm_de_scipy` (`CI-PW-05/07/08/09`), `test_realimentacion_colector_oraculo_implicito` (`CI-DEV-24/25`), `test_rin_contra_el_motor` (`CI-CCE-23`, `CI-AN-04`), `test_e01_c01_bisection_steps_and_checks` (`CI-AN-29`, `CI-CT-06`), `test_cd_identidades` (`CI-DEV-12/20`).
+
+### 7.2 Tabla por ítem
+
+| Ítem | Nivel | Veredicto | Qué se vio |
+|---|---|---|---|
+| `CI-CCE-02` | B | `M` | Fraction a mano (suma, suma de inversos); Δ–Y no visto |
+| `CI-CCE-05` | B | `M` | valor fijo -135/100 de una cadena de fuentes; supernodos/dependientes no vistos |
+| `CI-CCE-10` | B | `M` | forma cerrada a mano (Pmax, η=1/2) solo con carga adaptada |
+| `CI-CCE-11` | A | `I` | ngspice real como oráculo de measure_port/Q (transferencia_mna no vista) |
+| `CI-CCE-13` | B | `M` | ganancias -10 y 11 a mano |
+| `CI-CCE-16` | B | `N` | solo se vio rechazo de fuente inexistente y un "4.3" en un texto; sin oráculo visto |
+| `CI-CCE-17` | B | `M` | fórmulas de Kirchhoff a mano con approx |
+| `CI-CCE-20` | B | `M` | valores del spec (1,324 mA, -112,7) |
+| `CI-CCE-21` | A | `R` | "oráculo" solo en el nombre; reescribe las ecuaciones de diseño (sobreestimado) |
+| `CI-CCE-22` | A | `I` | ngspice real (J10 npn EC), 1 kHz, tolerancia 1e-4 |
+| `CI-CCE-23` | A | `I` | Rin del EC comparado con el MNA de pequeña señal (1e-24); el "oráculo" es el motor MNA frente a fórmula en Decimal |
+| `CI-CCE-24` | B | `I` | ida y vuelta contra el motor MNA: el x devuelto se mete en el circuito y se mide la ganancia (subestimado por el triaje) |
+| `CI-CCE-27` | A | `G` | ngspice real (J9), pero la función es genérica: diodo a 1 kHz, no los condensadores de acoplo del título |
+| `CI-CCE-35` | A | `I` | barrido numérico independiente (_barrido) de media, Vrms y Vpp |
+| `CI-AC-01` | A | `G` | la función vista es de resonancia con ngspice; no ejerce la linealización del título |
+| `CI-AC-02` | A | `I` | ngspice real (J9) para el diodo en pequeña señal |
+| `CI-AC-04` | A | `I` | raíz por brentq de scipy frente a la solución cuadrática |
+| `CI-AC-05` | B | `M` | valores a mano (VGSQ=1+√0,5; serie E 47/33) |
+| `CI-AC-06` | B | `M` | gm y ro a mano con tolerancia 1e-3 |
+| `CI-AC-07` | A | `I` | ngspice real para measure_port (Rin/Rout no vistos) |
+| `CI-AC-08` | B | `P` | frontera de región contra mos_region del propio motor (módulo distinto, mismo autor del modelo) |
+| `CI-AC-13` | B | `M` | frontera V_DS=V_GS−V_T comprobada a ±1e-6 con mos_region |
+| `CI-AC-14` | A | `I` | RK4 y resolver_dc como segundo camino, un solo tramo (test_treball_1, compartida con AC-15/16/18) |
+| `CI-AC-16` | A | `I` | misma función test_treball_1: real, pero no ejerce "estructura mixta" más allá de ese caso |
+| `CI-AC-17` | A | `I` | test_treball_1 compartida (RK4 + resolver_dc); trata un caso con bobina y el título es "estructuras con bobina" |
+| `CI-AC-29` | B | `M` | ida y vuelta TF→SS→TF con coeficientes exactos; sin oráculo externo; autovalores=polos no visto |
+| `CI-AC-31` | A | `I` | scipy.signal.lsim con 160001 puntos, tolerancia 2e-4 |
+| `CI-AC-33` | B | `N` | solo se vio rechazo de resultados no resueltos; sin contraste de potencias |
+| `CI-AC-34` | B | `N` | solo se vieron dos errores de uso (excepciones); sin valor contrastado en lo leído |
+| `CI-AC-35` | A | `I` | scipy.signal.freqs frente a H(nw0), 1e-9 |
+| `CI-AC-37` | B | `N` | solo comprueba k=100 y una nota de texto; la forma de H(s) no se contrasta en lo leído |
+| `CI-AC-38` | B | `N` | solo busca cadenas de texto en la salida (propuesta cualitativa) |
+| `CI-AC-41` | A | `I` | scipy.freqs y MNA complejo del motor frente a la H(s), 1e-12/1e-6 |
+| `CI-AC-44` | B | `M` | parámetros z de una red R exactos con Fraction hechos a mano; y, h, g, ABCD no vistos |
+| `CI-AC-46` | B | `M` | nota calculada a mano (119/20); reglas de la guía; oráculo = aritmética del enunciado |
+| `CI-DEV-01` | A | `I` | mpmath.findroot de la ecuación de neutralidad, 1e-25 |
+| `CI-DEV-02` | A | `G` | misma función que DEV-01: no ejerce ni(T) ni la temperatura de intrínseco |
+| `CI-DEV-03` | B | `R` | reescribe las mismas fórmulas en float (K_B·T/q, Einstein); sin fuente independiente de datos |
+| `CI-DEV-04` | A | `G` | misma función mpmath de portadores que DEV-01/02; no ejerce resistividad ni resistencia de barra |
+| `CI-DEV-12` | A | `R` | mpmath solo hace la aritmética de la misma fórmula (τ=W²/2D, Cd=τI/Vt); el oráculo no es independiente (sobreestimado) |
+| `CI-DEV-14` | B | `M` | valores de libro (5e-3) y fórmula de Sze reimplementada en la prueba |
+| `CI-DEV-17` | B | `M` | Vp=12√2 y rizado calculados a mano |
+| `CI-DEV-18` | A | `I` | barrido numpy de 400001 puntos para la fracción recortada |
+| `CI-DEV-19` | B | `P` | propiedades y un caso límite autoconsistente (Iz=5 mA en Rs_max); sin valor externo |
+| `CI-DEV-20` | A | `G` | función de Cd; no ejerce los parámetros de pequeña señal del diodo (rd) |
+| `CI-DEV-21` | B | `M` | R=300 Ω y 333,3 Ω a mano |
+| `CI-DEV-22` | B | `M` | tabla de regiones y frontera V_BE=Vγ definidas a mano |
+| `CI-DEV-23` | B | `M` | ejemplo numérico del spec (1,324 mA; 7,755 V) |
+| `CI-DEV-24` | A | `I` | raíz de la ecuación de lazo con brentq (scipy), independiente de la fórmula de diseño |
+| `CI-DEV-25` | A | `G` | misma función que DEV-24; no ejerce recta de carga ni saturación |
+| `CI-DEV-26` | B | `M` | gm y rπ a mano (1e-3) |
+| `CI-DEV-29` | A | `I` | numpy.linalg.solve del sistema de polarización a dos temperaturas, 1e-9 |
+| `CI-DEV-32` | A | `I` | brentq (scipy) sobre la ecuación de autopolarización, descarta raíz espuria |
+| `CI-DEV-34` | A | `I` | brentq frente a VOL y VM del inversor MOS |
+| `CI-DEV-35` | B | `R` | gm y gmb reescritos en math con la misma fórmula del efecto sustrato |
+| `CI-DEV-36` | B | `M` | ID≈2,147 mA a mano (1e-3) |
+| `CI-DEV-38` | B | `M` | responsividad fijada como constante numérica; sin fuente externa |
+| `CI-DEV-40` | B | `M` | modo de cavidad por aritmética sencilla; solve_laser (umbral) no visto |
+| `CI-DEV-41` | B | `P` | verifica_banco contrasta las 180 variantes con el motor del repo (otro camino, no oráculo externo) |
+| `CI-AN-01` | A | `P` | mpmath real, pero solo para calc_db; efecto de carga y divisor no vistos |
+| `CI-AN-04` | A | `I` | misma prueba que CCE-23: Rin contra el MNA y fórmula en Decimal |
+| `CI-AN-17` | A | `I` | mpmath.odefun de la ecuación diferencial con deriva, 1e-10 |
+| `CI-AN-18` | A | `I` | sympy.limit (A→∞) y sustitución en la nodal simbólica, 1e-25 |
+| `CI-AN-29` | B | `N` | compara la traza de bisección con margins() del propio motor; sin referencia externa |
+| `CI-AN-33` | B | `M` | Vth=1,1818… (13·10/110) a mano |
+| `CI-AN-42` | B | `M` | N=4 y As(N−1)<20 por cálculo manual |
+| `CI-AN-43` | B | `M` | R=1/(2πfC) y K=1,5858 a mano |
+| `CI-AN-48` | B | `M` | ejemplo numérico del spec (K≈23,2) más fórmula reescrita con math |
+| `CI-AN-50` | A | `I` | scipy.integrate.solve_ivp del lazo de fase, 1e-5 |
+| `CI-AN-51` | B | `I` | FFT de numpy para el SNR (subestimado por el triaje) |
+| `CI-RF-01` | A | `P` | mpmath real solo para calc_db; neper y suma de potencias no vistos |
+| `CI-RF-03` | A | `P` | la función vista es una propiedad de pasividad; las aproximaciones α_c/α_d de bajas pérdidas no se vieron |
+| `CI-RF-04` | A | `I` | oráculo mpmath independiente de ondas, potencias y balance, 1e-22 |
+| `CI-RF-07` | A | `P` | la prueba solo mira el sello y un rechazo; el FDTD está dentro del segundo camino del motor, no en la prueba |
+| `CI-RF-09` | B | `M` | propiedades geométricas conocidas (|Γ| constante, giro 2βl) |
+| `CI-RF-12` | A | `I` | re-evaluación independiente con numpy de la condición de adaptación para cada solución |
+| `CI-RF-14` | B | `I` | Γ de la cascada reevaluado en banda con función propia (subestimado) |
+| `CI-RF-22` | B | `R` | fórmula de Friis reescrita en la prueba |
+| `CI-RF-23` | B | `I` | composición de polinomios con numpy (subestimado) |
+| `CI-PW-01` | A | `M` | V/√2 y cuadrada=pico; la señal fuerte está en otra función |
+| `CI-PW-02` | B | `M` | misma prueba que DEV-17: Vp=12√2 a mano; conducción y corriente de pico no vistas |
+| `CI-PW-05` | A | `I` | expm de scipy (CCM, buck/boost/buckboost) frente a la media y el rizado |
+| `CI-PW-07` | A | `P` | el oráculo scipy cubre buckboost; Ćuk y SEPIC solo tienen relaciones a mano (test_buckboost_cuk_sepic_relaciones, no leída entera) |
+| `CI-PW-08` | A | `G` | misma función scipy CCM; la frontera CCM/DCM y el DCM no se ejercen ahí |
+| `CI-PW-09` | A | `G` | misma función scipy CCM; pérdidas y rendimiento no se ejercen ahí |
+| `CI-PW-12` | A | `M` | Vo, Vds y Vo(DCM) calculados a mano; Vo_sim a 1 % es la simulación interna del motor |
+| `CI-PW-14` | A | `I` | scipy.signal.ss2tf para ganancia, w0, Q y cero RHP, 1e-9 |
+| `CI-PW-23` | B | `R` | fórmulas reescritas con math/numpy (ωCRV, ωM·I) y valores del spec |
+| `CI-PW-24` | A | `I` | barrido denso con numpy del |Z| paralelo para hallar la antirresonancia (2 %) |
+| `CI-PW-25` | A | `M` | R y MTBF por fórmulas a mano (inclusión-exclusión); el nombre dice "enumeración", no hay enumeración en lo leído |
+| `CI-PW-26` | A | `I` | ngspice real por esquina del peor caso (1e-6); calc_tolerancias no visto |
+| `CI-ME-01` | A | `M` | combinación de incertidumbres de un cociente por forma cerrada a mano |
+| `CI-ME-04` | A | `I` | numpy.polyfit exhaustivo sobre todos los tramos contiguos |
+| `CI-ME-06` | A | `I` | NTC: valores del spec más segunda derivada de V(T) por diferencias finitas; RTD no visto |
+| `CI-ME-07` | A | `R` | "oráculo" solo en el nombre; G, R2/R1, Rc reescritos a mano con la misma fórmula (sobreestimado) |
+| `CI-ME-09` | A | `I` | scipy.integrate.quad del ENBW de Butterworth, 1e-8 |
+| `CI-ME-10` | B | `R` | fórmulas del spec reescritas (ωCRV, CMRR, PSRR) |
+| `CI-ME-11` | A | `I` | scipy.signal.step de la cascada de dos polos para el tiempo de subida |
+| `CI-ME-12` | B | `M` | LSB=5/1024 y SQNR=6,02N+1,76 a mano |
+| `CI-ME-14` | B | `I` | numpy.percentile y scipy.stats.norm frente a Chauvenet, IQR y r1 (subestimado) |
+| `CI-ME-15` | B | `R` | definiciones triviales (sesgo, RMSE, MAE) recalculadas con numpy |
+| `CI-CT-03` | B | `M` | Kv=K/2 por definición del tipo de sistema |
+| `CI-CT-06` | B | `N` | misma prueba que AN-29: traza de bisección frente a margins() del propio motor |
+| `CI-CT-07` | B | `M` | puntos de Nyquist calculados a mano, 1e-12 |
+| `CI-CT-11` | B | `M` | K=(18,6) por colocación de polos calculado a mano (s²+9s+20); la prueba también compara con place_poles |
+
+### 7.3 Qué cambia respecto a §6.4 y qué sigue sin saberse
+
+* Tras esta pasada se ha leído, al menos en una función, **cada uno de los 175 ítems** del triaje (A 73, B 70, C 26, D 6). Son una o dos funciones por ítem, no todas las que lo citan.
+* Las cifras de §6.4 («58 de A y 55 de B sin leer») quedan **superadas por esta sección**; no se reescribieron.
+* **No se ha comprobado**: que las pruebas pasen (esta pasada no ejecutó la suite), la completitud de ningún conjunto de soluciones, la cobertura de dominio (singularidades, estabilidad numérica), ni que un `I` cubra el ítem entero (un oráculo real puede cubrir una sola configuración).
+* `CI-DEV-41` (`verifica_banco`) contrasta con el motor del propio repo, no con una fuente externa: es un segundo camino, no un oráculo independiente.
+* El nombre `test_*_oraculo_*` y la palabra «oráculo» en comentarios **no** bastan como señal: sobreestimaron `CI-CCE-21`, `CI-DEV-12` y `CI-ME-07`.

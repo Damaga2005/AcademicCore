@@ -1,5 +1,12 @@
 # Changelog
 
+## 2026-11-02 (7) - Circuitos: lectura de los 105 ítems restantes de los niveles A y B del triaje
+
+- Nueva §7 en `docs/labs/CIRCUITS_ORACULOS_TRIAJE.md`: 53 ítems de nivel A y 52 de B, con veredicto y motivo por ítem. La cuenta anterior («58 + 55 = 113») no descontaba los 8 ítems de §2 que son A o B; son 105.
+- Resultado: **38** con oráculo independiente real visto (`I`; A 33, B 5), **35** con valor o forma cerrada a mano o del spec (`M`), **9** que reescriben la misma fórmula o son triviales (`R`), **8** parciales (`P`), **8** donde la función vista es genérica y compartida (`G`) y **7** sin oráculo visto (`N`: `CI-CCE-16`, `CI-AC-33/34/37/38`, `CI-AN-29`, `CI-CT-06`). Sobreestimados en A: `CI-CCE-21`, `CI-DEV-12`, `CI-ME-07`; subestimados en B: `CI-CCE-24`, `CI-AN-51`, `CI-RF-14`, `CI-RF-23`, `CI-ME-14`.
+- **Límites**: una o dos funciones por ítem (la de más palabras de señal), no todas las que citan el símbolo; eso favorece al ítem, así que el 62 % de A con oráculo es una cota optimista. Una sola lectura, sin segunda persona. No cambia el estado de ningún ítem de `CIRCUITS_MATRIX.md`. No se ejecutó la suite en esta pasada; solo `circuits_matriz_logica.py --check` (al día).
+- Con esto cada uno de los 175 ítems sin indicio por nombre se ha leído al menos en una función. **No** significa que estén verificados.
+
 ## 2026-11-02 (6) - Circuitos: dos fragilidades de pruebas corregidas (pytest 9.2 y ngspice ausente)
 
 - `tests/test_circuits_ci9_lab_no_verificados_oraculos.py`: tres aserciones usaban `pytest.approx(..., rel=Fraction(...))`, que `pytest` 9.2.0 rechaza. Sustituidas por `_cerca()`, comparación exacta `|a-b| <= rel·|b|` con `Fraction` (misma tolerancia, sin pasar por `float`).
