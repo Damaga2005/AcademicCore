@@ -1,5 +1,13 @@
 # Changelog
 
+## 2026-11-02 (6) - Circuitos: dos fragilidades de pruebas corregidas (pytest 9.2 y ngspice ausente)
+
+- `tests/test_circuits_ci9_lab_no_verificados_oraculos.py`: tres aserciones usaban `pytest.approx(..., rel=Fraction(...))`, que `pytest` 9.2.0 rechaza. Sustituidas por `_cerca()`, comparación exacta `|a-b| <= rel·|b|` con `Fraction` (misma tolerancia, sin pasar por `float`).
+- `tests/test_f8j_small_signal_ac.py` (prueba F8, tocada por petición expresa de cerrar la incoherencia): sin ngspice, las 5 pruebas J9–J13/J17 con contraste **se omiten con motivo** en vez de pasar en silencio; si ngspice responde pero la salida no se puede leer, **fallan** en vez de saltarse el contraste. Los candidatos de ruta de Windows del autor no se tocaron.
+- **Ejecutado (local, Linux, Python 3.13, ngspice 42, `QT_QPA_PLATFORM=offscreen`)**: con `pytest` 9.1.1, `ci9_lab_no_verificados_oraculos` 41 pasan y `f8j` 29 pasan (0 omitidas). Con `pytest` 9.2.0, las mismas: 41 y 29 pasan; la versión anterior de la prueba de oráculos **falla 2** con 9.2.0 (`test_galgas_tres_hilos_con_fraction`, `test_red_termica_pico_por_superposicion_de_pulsos`), lo que confirma el defecto y el arreglo. Con `ngspice` fuera del `PATH`: `f8j` 24 pasan y 5 se omiten con el motivo nuevo. Hizo falta instalar `mpmath` (sin él, 2 de la primera se omiten; no está en el lock).
+- **No ejecutado**: el resto de la suite, la CI de GitHub, otros `pytest` posteriores a 9.2.0. No se comprobó que las 5 comprobaciones de ngspice detecten una mutación (solo que se ejecutan y no se omiten).
+- **Sigue abierto**: la lectura de los 58 ítems de nivel A y 55 de nivel B del triaje (`CIRCUITS_ORACULOS_TRIAJE.md`) no se ha hecho; requiere lectura manual de las pruebas de cada ítem.
+
 ## 2026-11-02 (5) - Circuitos: CI-12.4 y cifra de CI-8 reconciliadas en el spec
 
 - `CIRCUITS_LAB.md` (§21.2, §21.2.1 y §21.2.2): CI-12.4 figuraba «pendiente», pero `medida.py` tiene 11 `calc_*` para CI-ME-04/05/06/07/09/10/11/13/14/15/16 (CI-ME-08 y CI-ME-12 están en `calc_dc.py` y `calc_analogico.py`), entregadas con la ola CI-37 el 2026-10-25. Ahora consta como **contenido presente, sin gate propio, no cerrada**. Se corrigió el nombre de los módulos previstos (`fit`/`noise`).
