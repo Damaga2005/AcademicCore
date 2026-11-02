@@ -1,5 +1,13 @@
 # Changelog
 
+## 2026-11-02 (9) - Circuitos: 9 problemas de Mujal con fuente senoidal reincorporados (límite 2)
+
+- `transitorio_senoidal.py` admite `td ≥ 0` como desfase puro (igual que `solve_transient`).
+- `tests/test_circuits_mujal_marin_ca.py`: 12.33, 12.35–12.39, 12.41, 12.43 y 12.44 salen de `FUERA_MOTOR`; inventario 192/30/17/0 → 201/30/8/0. **12.42 se queda fuera**: es DC con C y L (orden 2), no sinusoidal; se corrige su motivo.
+- Resultado medido: los dos ficheros de pruebas, 132 pasan y 0 fallan (local, `PYTEST_DISABLE_PLUGIN_AUTOLOAD=1`). CI no consultada.
+- Discrepancias del libro registradas: 12.38 (ig = 2√2 en la solución frente a 20√2 en el enunciado), 12.43 e) (iR3(0+) ≈ 0 impreso frente a 0,3309 A por KVL) y redondeos en 12.33, 12.36, 12.37, 12.39.
+- **No probado:** la lectura de las figuras es mía; la orientación de la fuente de corriente en 12.36 y 12.38 se fijó comparando con el libro; varias frecuencias, orden ≥ 2, UI. Límites 1, 3, 4 y 5 abiertos.
+
 ## 2026-11-02 (8) - Circuitos: transitorio de primer orden con fuente senoidal (límite 2, parcial)
 
 - Nuevo `circuits/transitorio_senoidal.py` (`solve_transitorio_senoidal`): un C o L, un tramo en t = 0, fuentes DC y senoidales de una sola frecuencia con `td = 0`. Se rehúsa en voz alta lo demás (`step`, `pulse`, `td ≠ 0`, dos frecuencias, dos almacenadores, no lineales).

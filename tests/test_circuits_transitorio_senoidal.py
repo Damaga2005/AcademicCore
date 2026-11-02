@@ -21,7 +21,7 @@ solo dentro del alcance del módulo. Qué prueba este fichero y qué no:
 * **Rechazos probados:** dos almacenadores, `step`, `pulse`, dos
   frecuencias, sin senoide, diodo, `t` float, `t < 0`.
 
-No cubre: varias frecuencias, `td ≠ 0`, ondas no senoidales, orden ≥ 2,
+No cubre: varias frecuencias, `td` como retardo de arranque (se trata como desfase), ondas no senoidales, orden ≥ 2,
 dependientes (solo lo que acepte el Thevenin certificado), ni tiempos
 mayores que los que alcanza la rejilla del gemelo numérico (la fórmula es
 analítica y vale para todo t ≥ 0, pero solo se contrasta en esa ventana).
