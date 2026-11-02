@@ -482,7 +482,7 @@ def test_9_filtros_numericos():
 # ===========================================================================
 
 
-def _mna_mutuas(elems, w):
+def _mna_mutuas_flotante(elems, w):
     """MNA complejo mínimo e INDEPENDIENTE del motor (para acoplos múltiples, que el
     parser rechaza): R, L, C, V(fasor) y mutuas M entre bobinas (puntos en el primer nudo)."""
     nudos = sorted({n for e in elems if e[0] in "RLCV" for n in e[2:4]} - {"0"})
@@ -537,6 +537,47 @@ def _mna_mutuas(elems, w):
     return V, I
 
 
+def _con_modulo(elems, w):
+    """Los mismos `elems` por `acoplos.solve_rps_acoplada` (acoplos múltiples nativos)."""
+    from decimal import Decimal as D
+    from academic_core.domain.circuits.circuit import Circuit, Component
+    from academic_core.domain.circuits.circuits.acoplos import solve_rps_acoplada
+
+    def dec(x):
+        return format(D(repr(float(x))), "f")
+    c = Circuit("acoplado")
+    mutuas = []
+    unidad = {"R": "ohm", "L": "H", "C": "F"}
+    for e in elems:
+        t = e[0]
+        if t == "M":
+            mutuas.append((e[1], e[2], D(repr(float(e[3])))))
+        elif t == "V":
+            z = complex(e[4])
+            deg = math.degrees(cmath.phase(z)) if z != 0 else 0.0
+            if abs(deg - round(deg / 90) * 90) < 1e-9:                      # fase en un eje: exacta
+                deg = round(deg / 90) * 90
+            c.add(Component(e[1], "V", parse_quantity(f"{dec(abs(z))} V"), {"+": e[2], "-": e[3]},
+                            {"phase": str(deg) if deg != round(deg) else str(int(round(deg)))}))
+        else:
+            c.add(Component(e[1], t, parse_quantity(f"{dec(e[4])} {unidad[t]}"), {"1": e[2], "2": e[3]}))
+    inf = solve_rps_acoplada(c, D(repr(float(w))), mutuas)
+    V = {k: complex(float(z.re), float(z.im)) for k, z in inf.tensiones.items()}
+    I = {k: complex(float(z.re), float(z.im)) for k, z in inf.corrientes.items()}
+    return V, I
+
+
+def _mna_mutuas(elems, w):
+    """Cada llamada corre el módulo y el oráculo flotante: tienen que coincidir (1e-9); se devuelve el del módulo."""
+    V1, I1 = _mna_mutuas_flotante(elems, w)
+    V, I = _con_modulo(elems, w)
+    for k, z in V1.items():
+        assert abs(V[k] - z) < 1e-9 * (1 + abs(z)), (k, V[k], z)
+    for k, z in I1.items():
+        assert abs(I[k] - z) < 1e-9 * (1 + abs(z)), (k, I[k], z)
+    return V, I
+
+
 def test_mna_mutuas_coincide_con_el_motor_con_un_solo_acoplo():
     """El oráculo propio frente al motor donde ambos aplican (10.7)."""
     V, I = _sol("V1 s 0 AC 10 0\nR1 s a 5\nL1 a m 5\nC1 m 0 0.1\nL2 b m 5\nK1 L1 L2 0.4\nR2 b r 5\n"
@@ -548,7 +589,8 @@ def test_mna_mutuas_coincide_con_el_motor_con_un_solo_acoplo():
         assert abs(V[k] - V2[k]) < 1e-9
 
 
-SIN_MOTOR |= {"10.2", "10.5", "10.17", "10.19", "10.20"}   # acoplos múltiples: oráculo propio
+# 10.2, 10.5, 10.17, 10.19 y 10.20 (acoplos múltiples) ejercen `acoplos.solve_rps_acoplada` desde 2026-11-02;
+# el oráculo flotante propio queda como segundo camino en `_mna_mutuas`.
 LECTURAS = {
     "10.1": "sin puntos: el signo de M sale del sentido de los devanados; aditivo (el otro da 7,98∠28,6°)",
     "10.2": "sin puntos: M₁₂ y M₂₃ sustractivas, M₁₃ aditiva (la bobina central va al revés)",
@@ -1522,7 +1564,7 @@ def test_inventario_ca():
     # recuento por clase (lo que el informe y el gate citan)
     motor = con_prueba - SIN_MOTOR
     assert len(con_prueba) == 239 - len(fuera) - len(pend)
-    assert (len(motor), len(con_prueba & SIN_MOTOR), len(fuera), len(pend)) == (204, 30, 5, 0), \
+    assert (len(motor), len(con_prueba & SIN_MOTOR), len(fuera), len(pend)) == (209, 25, 5, 0), \
         (len(motor), len(con_prueba & SIN_MOTOR), len(fuera), len(pend))
 
 

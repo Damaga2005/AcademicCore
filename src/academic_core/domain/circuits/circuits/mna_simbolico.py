@@ -35,8 +35,11 @@ from academic_core.domain.circuits.circuits.simbolico import (
 )
 from academic_core.domain.circuits.units import Quantity, parse_quantity
 
-#: Tope de incógnitas del MNA: `det` expande por cofactores (`n!` términos).
-TOPE_MNA = 8
+#: Tope de incógnitas del MNA. `det` usa programación dinámica sobre subconjuntos de columnas
+#: (`2^n·n`, antes `n!`). Medido el 2026-11-02 (una máquina, malla completa de resistencias, que es
+#: el peor caso): 10 incógnitas 0,3 s; 12, 1,4 s; 14, 8 s; 16, 44 s. Se fija en 12: más allá, el
+#: tiempo deja de ser interactivo. Antes, con cofactores: 10 incógnitas = 14 s, 12 = 24 min.
+TOPE_MNA = 12
 _F = Fraction
 
 
@@ -103,6 +106,53 @@ def _dispersidad(A):
 
 
 def _det(A):
+    """Determinante por expansión por filas **con memoización sobre las columnas usadas**.
+
+    Sin divisiones: vale sobre polinomios. El estado es `(fila k, columnas ya
+    usadas)`: el menor que queda depende solo de eso, así que cada subconjunto
+    se resuelve una vez. Coste: a lo sumo `2^n · n` productos de polinomios
+    (la cofactorización recursiva repite menores y cuesta `n!`); con la
+    dispersión del MNA, muchos estados no se alcanzan. El signo de elegir la
+    columna `j` en la fila `k` es `(−1)^(columnas usadas mayores que j)`: las
+    inversiones con las filas anteriores.
+
+    Se trabaja por la orientación (filas o columnas) con menos términos no nulos.
+    `_det_cofactores` (el algoritmo anterior) queda como segundo camino.
+    """
+    n = len(A)
+    if n == 0:
+        return _UNO
+    if n == 1:
+        return {m: c for m, c in A[0][0].items() if c}
+    filas, columnas = _dispersidad(A)
+    if sum(columnas) < sum(filas):        # misma suma: el det no cambia al trasponer
+        A = [[A[i][j] for i in range(n)] for j in range(n)]
+    memo: dict = {}
+
+    def resuelve(k: int, usadas: int):
+        if k == n:
+            return _UNO
+        clave = (k, usadas)
+        if clave in memo:
+            return memo[clave]
+        r: dict = {}
+        fila = A[k]
+        for j in range(n):
+            if usadas >> j & 1 or not fila[j]:
+                continue
+            menor = resuelve(k + 1, usadas | (1 << j))
+            if not menor:
+                continue
+            t = _prod(fila[j], menor)
+            mayores = bin(usadas >> (j + 1)).count("1")
+            r = _suma(r, t if mayores % 2 == 0 else _neg(t))
+        memo[clave] = r
+        return r
+
+    return resuelve(0, 0)
+
+
+def _det_cofactores(A):
     """Determinante por cofactores, **expandiendo por la línea más dispersa**.
 
     Sin divisiones: vale sobre polinomios. La expansión elige la fila o la
@@ -128,7 +178,7 @@ def _det(A):
                 continue
             menor = [[A[k][c] for c in range(n) if c != min_col]
                      for k in range(n) if k != i]
-            t = _prod(A[i][min_col], _det(menor))
+            t = _prod(A[i][min_col], _det_cofactores(menor))
             signo = (min_col + i) % 2
             r = _suma(r, t if signo == 0 else _neg(t))
         return r
@@ -137,7 +187,7 @@ def _det(A):
         if not A[0][j]:
             continue
         menor = [[A[i][k] for k in range(n) if k != j] for i in range(1, n)]
-        t = _prod(A[0][j], _det(menor))
+        t = _prod(A[0][j], _det_cofactores(menor))
         r = _suma(r, t if j % 2 == 0 else _neg(t))
     return r
 

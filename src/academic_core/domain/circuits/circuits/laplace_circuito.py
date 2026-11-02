@@ -435,6 +435,7 @@ class InformeLaplace:
     sello: Sello | None = None
     traza: Traza = field(default_factory=Traza)
     digest: str = ""
+    exacto: bool = True            # False: x(t) viene de `laplace_numerico` (50 cifras, no exacto)
 
     def __post_init__(self):
         if self.estado not in _ESTADOS:
@@ -656,8 +657,8 @@ def _comprueba_mna(circuito: Circuit, nodo: str, v: Racional, iniciales: dict,
 
 
 def resolver_laplace(circuito: Circuit, nodo: str, condiciones=None,
-                     escalon: bool = True, traza: Traza | None = None
-                     ) -> InformeLaplace:
+                     escalon: bool = True, traza: Traza | None = None,
+                     numerico: bool = False) -> InformeLaplace:
     """Resuelve el circuito transformado y vuelve al tiempo (§4.8).
 
     Devuelve el informe con `V(s)`, la descomposición, `x(t)`, los teoremas de
@@ -731,9 +732,12 @@ def resolver_laplace(circuito: Circuit, nodo: str, condiciones=None,
         # dentro de `fracciones_parciales`.
         terminos = tuple(L.fracciones_parciales(v.num, v.den, traza)[0])
     except EntradaInvalida as exc:
-        return InformeLaplace(
-            "UNSUPPORTED", nodo, v.texto(), polos, motivo=str(exc),
-            traza=traza)
+        if not numerico:
+            return InformeLaplace(
+                "UNSUPPORTED", nodo, v.texto(), polos, motivo=str(exc),
+                traza=traza)
+        return _informe_numerico(circuito, nodo, v, polos, iniciales, escalon,
+                                 traza, str(exc))
     xt = _junta_formulas(terminos)
     traza.anade("SOLVE", "LAPLACE", "fracciones parciales y tabla",
                 antes=f"V(s) = {v.texto()}",
@@ -772,6 +776,51 @@ def resolver_laplace(circuito: Circuit, nodo: str, condiciones=None,
     return InformeLaplace("SOLVED", nodo, v.texto(), polos, terminos, xt,
                           inicial, final, comprobacion,
                           sello=sello, traza=traza, digest=digest)
+
+
+class _TerminoNumerico:
+    """Adaptador: `InformeLaplace.evalua` suma `término.evalua(t)`."""
+
+    def __init__(self, resp):
+        self.resp = resp
+
+    def evalua(self, t):
+        return self.resp.evalua(t)
+
+
+def _informe_numerico(circuito, nodo, v, polos, iniciales, escalon, traza, motivo_exacto):
+    """Antitransformada numérica (no exacta) cuando la exacta se rehúsa; rotulada `exacto=False`."""
+    from academic_core.domain.circuits.circuits.laplace_numerico import (
+        antitransformada_numerica,
+    )
+    from academic_core.domain.circuits.circuits.invariantes import InvarianteRota
+    try:
+        resp = antitransformada_numerica(v.num, v.den)
+    except (EntradaInvalida, InvarianteRota) as exc:
+        return InformeLaplace("UNSUPPORTED", nodo, v.texto(), polos,
+                              motivo=f"{motivo_exacto}; el camino numérico tampoco: {exc}", traza=traza)
+    traza.anade("ASSUME", "LAPLACE", "antitransformada NUMÉRICA (no exacta)",
+                antes=f"el camino exacto rehúsa: {motivo_exacto}",
+                despues=resp.texto(),
+                motivo="raíces por Aberth a 50 cifras; se rotula como no exacta")
+    try:
+        inicial = _frac_texto(L.valor_inicial(v.num, v.den))
+    except EntradaInvalida:
+        inicial = ""
+    try:
+        final = _frac_texto(L.valor_final(v.num, v.den))
+    except EntradaInvalida as exc:
+        final = f"(no aplica: {exc})"
+    ok_mna, txt_mna = _comprueba_mna(circuito, nodo, v, iniciales, traza, escalon)
+    comprobacion = "; ".join(resp.comprobaciones + ([txt_mna] if txt_mna else []))
+    sello = Sello("verificado" if ok_mna else "no_verificado",
+                  "MNA exacto en s real + recombinación numérica (50 cifras, NO exacta)",
+                  comprobacion)
+    digest = hashlib.sha256("\n".join([circuito.to_netlist(), nodo, v.texto(), resp.texto(),
+                                       str(escalon)]).encode()).hexdigest()[:16]
+    return InformeLaplace("SOLVED", nodo, v.texto(), polos, (_TerminoNumerico(resp),), resp.texto(),
+                          inicial, final, comprobacion, sello=sello, traza=traza, digest=digest,
+                          exacto=False)
 
 
 def condiciones_previas(circuito: Circuit, traza: Traza | None = None) -> dict:
