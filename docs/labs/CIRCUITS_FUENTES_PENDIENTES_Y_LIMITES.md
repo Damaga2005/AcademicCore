@@ -123,7 +123,7 @@ hallaron están corregidos y tienen regresión; se listan en el gate, §3.1 y
 | # | Límite | Dónde está declarado o rehusado | Evidencia | Qué dejó fuera |
 |---|---|---|---|---|
 | 1 | Los transitorios por tramos son **de orden 1**: un solo almacenador tras la reducción. Con dos almacenadores no reducibles a uno, se rehúsa | `transitorio.py`, docstring del módulo y error «almacenadores es orden 2» | `FUERA_MOTOR` en `test_circuits_mujal_marin_ca.py` | Mujal 12.40 (orden 3) y 12.45 (orden 2) |
-| 2 | Los transitorios por tramos **solo admiten fuentes de continua**: no hay transitorio con fuente sinusoidal | `transitorio.py` (x(∞) sale del DC de CI-1) | `FUERA_MOTOR` | Mujal 12.33, 12.35–12.39 y 12.41–12.44 (10 problemas) |
+| 2 | Los transitorios por tramos **solo admiten fuentes de continua**: no hay transitorio con fuente sinusoidal. **Levantado parcialmente (2026-11-02)** solo para un almacenador, un tramo en t = 0 y una frecuencia: ver `transitorio_senoidal.py` y la nota tras la tabla | `transitorio.py` (x(∞) sale del DC de CI-1) | `FUERA_MOTOR` | Mujal 12.33, 12.35–12.39 y 12.41–12.44 (10 problemas) |
 | 3 | El **Laplace exacto** trabaja con coeficientes `Fraction`. Rehúsa lo que no sale exacto, como grado alto sin raíces racionales. Una ω irracional (100π) no es representable, así que tampoco cubre los casos del límite 2 | `laplace.py`, docstring | `FUERA_MOTOR` | los mismos 10 problemas |
 | 4 | El parser SPICE **rechaza una bobina que aparece en dos K** (acoplos múltiples). Queda en el informe de líneas ignoradas | `spice.py` («acoplos múltiples fuera del alcance») | `test_acoplos_multiples_se_rechazan_en_voz_alta` | Mujal 10.2, 10.5, 10.17, 10.19 y 10.20: se prueban con un MNA complejo propio del test (`_mna_mutuas`), no con el motor |
 | 5 | El **MNA simbólico** tiene un tope de 8 incógnitas (`TOPE_MNA`). Con 10 incógnitas, medido, tarda 14 s | `mna_simbolico.py` | `GATE-CIRCUITS-LAB-CI2-LIMITES.md` | exámenes TC/AC por encima del tope: se resuelven con `MnaS` en `s` real a 50 cifras |
@@ -133,6 +133,20 @@ hallaron están corregidos y tienen regresión; se listan en el gate, §3.1 y
 | 7 | **No hay modelo de línea de distribución** (γ, sección, momentos eléctricos) ni tablas reglamentarias (ITC-BT-06/07/19, catálogos) | no existe en el motor | `TABLAS_ITC` en `test_circuits_mujal_marin_ca.py` (un registro por problema) | en el cap. 15, todo lo que depende de tablas. La parte eléctrica se prueba modelando la línea como red resistiva con `solve_fasorial` |
 
 Notas:
+
+- **Límite 2, estado parcial (2026-11-02).** `solve_transitorio_senoidal`
+  (`circuits/transitorio_senoidal.py`) resuelve `x(t)` para un C o L con
+  fuentes DC y senoidales (`wave` `sine`, `td = 0`, una sola frecuencia).
+  Evidencia: `tests/test_circuits_transitorio_senoidal.py`, 38 pruebas que
+  pasan en local con `PYTEST_DISABLE_PLUGIN_AUTOLOAD=1` (pytest-qt no carga en
+  este entorno por falta de libEGL; la CI no se ha consultado). Oráculo
+  independiente: forma cerrada a mano en mpmath para RC, RL y un divisor con
+  Thevenin; 4 mutaciones del fasor y 1 de τ detectadas. **No verificado:**
+  varias frecuencias, `td ≠ 0`, ondas `step`/`pulse` (se rehúsan), orden ≥ 2,
+  dependientes, la integración con la UI y `application/`. Los 10 problemas de
+  Mujal del límite 2 **no** se han reincorporado a `FUERA_MOTOR`: siguen
+  pendientes de contrastar con este módulo. Los límites 1, 3, 4 y 5 siguen
+  abiertos.
 
 - Los límites 1–3 juntos son la razón de que la alterna de CI-2 cumpla (b)
   solo «dentro de este alcance»: no cubre transitorios de orden > 1 ni con

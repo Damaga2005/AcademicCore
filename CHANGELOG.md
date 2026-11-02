@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-11-02 (8) - Circuitos: transitorio de primer orden con fuente senoidal (límite 2, parcial)
+
+- Nuevo `circuits/transitorio_senoidal.py` (`solve_transitorio_senoidal`): un C o L, un tramo en t = 0, fuentes DC y senoidales de una sola frecuencia con `td = 0`. Se rehúsa en voz alta lo demás (`step`, `pulse`, `td ≠ 0`, dos frecuencias, dos almacenadores, no lineales).
+- Pruebas: `tests/test_circuits_transitorio_senoidal.py`, 38 pasan en local (`PYTEST_DISABLE_PLUGIN_AUTOLOAD=1 python -m pytest ...`; pytest-qt no carga aquí por falta de libEGL). Oráculo: forma cerrada a mano (mpmath) en RC, RL y un divisor; 5 mutaciones detectadas por la barrera numérica. CI no consultada.
+- **No probado:** varias frecuencias, `td ≠ 0`, orden ≥ 2, dependientes, UI/`application`, y los 10 problemas de Mujal del límite 2 (siguen en `FUERA_MOTOR`). Los límites 1, 3, 4 y 5 siguen abiertos. Detalle en `docs/labs/CIRCUITS_FUENTES_PENDIENTES_Y_LIMITES.md` §2.
+
 ## 2026-11-02 (7) - Circuitos: lectura completa de los 105 ítems restantes de los niveles A y B del triaje
 
 - `docs/labs/CIRCUITS_ORACULOS_TRIAJE.md` §7: 53 ítems de nivel A y 52 de B, con veredicto y motivo por ítem. Son 105 y no 113: la cuenta anterior no descontaba los 8 ítems de §2 que son A o B.

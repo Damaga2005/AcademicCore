@@ -38,7 +38,7 @@ import pytest
 
 from academic_core.domain.circuits.circuit import Circuit, Component
 from academic_core.domain.circuits.circuits import transitorio_senoidal as ts
-from academic_core.domain.circuits.circuits.contrato import EntradaInvalida
+from academic_core.domain.circuits.circuits.contrato import EntradaInvalida, con_precision
 from academic_core.domain.circuits.circuits.invariantes import InvarianteRota
 from academic_core.domain.circuits.circuits.transitorio import EstadoInicial
 from academic_core.domain.circuits.mna.errors import UnsupportedElementError
@@ -182,8 +182,8 @@ def test_permanente_previo_en_otros_nudos_se_rechaza():
                                    ("100 kohm", "1 uF", 1000)])  # τ = 0,1 s ≫ T
 def test_escalas_extremas_de_tau(r, c, f):
     sol = ts.solve_transitorio_senoidal(rc(r=r, c=c, f=f), "C1", EstadoInicial("valor", F(1, 2)))
-    rr = mp.mpf(q(r).to_base())
-    cc = mp.mpf(q(c).to_base())
+    rr = mp.mpf(str(q(r).to_base()))
+    cc = mp.mpf(str(q(c).to_base()))
     for t in ["0", "0.0002", "0.0007", "0.0019"]:
         assert cerca(sol.evalua(D(t)), oraculo_c(0, 2, rr, cc, f, mp.mpf(1) / 2, t)), t
 
@@ -193,8 +193,10 @@ def test_escalas_extremas_de_tau(r, c, f):
 def test_permanente_mas_libre_suman_la_respuesta():
     sol = ts.solve_transitorio_senoidal(rc(), "C1", EstadoInicial("valor", F(1)))
     t = D("0.0004")
-    libre = (D(sol.x0.numerator) / D(sol.x0.denominator) - sol.x_ss0) * (-t / (D(sol.tau.numerator) / D(sol.tau.denominator))).exp()
-    assert abs(sol.evalua(t) - (sol.permanente(t) + libre)) < D("1e-40")
+    with con_precision():  # mismos 50 dígitos que el módulo
+        libre = (D(sol.x0.numerator) / D(sol.x0.denominator) - sol.x_ss0) * (-t / (D(sol.tau.numerator) / D(sol.tau.denominator))).exp()
+        diff = abs(sol.evalua(t) - (sol.permanente(t) + libre))
+    assert diff < D("1e-40")
 
 
 def test_el_transitorio_decae_y_queda_el_permanente():
