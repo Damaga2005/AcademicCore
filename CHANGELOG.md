@@ -1,5 +1,12 @@
 # Changelog
 
+## 2026-11-02 (5) - Circuitos: CI-12.4 y cifra de CI-8 reconciliadas en el spec
+
+- `CIRCUITS_LAB.md` (§21.2, §21.2.1 y §21.2.2): CI-12.4 figuraba «pendiente», pero `medida.py` tiene 11 `calc_*` para CI-ME-04/05/06/07/09/10/11/13/14/15/16 (CI-ME-08 y CI-ME-12 están en `calc_dc.py` y `calc_analogico.py`), entregadas con la ola CI-37 el 2026-10-25. Ahora consta como **contenido presente, sin gate propio, no cerrada**. Se corrigió el nombre de los módulos previstos (`fit`/`noise`).
+- CI-8: la cifra «50 calculadoras» es de la ola 4; se anota que hay hoy 168 funciones `calc_*` en 30 módulos (conteo por nombre con `grep`, no por catálogo). El estado «en curso» no se revisó.
+- **No prueba**: que las calculadoras de medida sean correctas ni completas (la matriz solo enlaza por símbolo; los 13 ítems tienen `no evaluado` en oráculo salvo lo ya anotado), ni que CI-12.4 esté cerrada. `ci37` tiene 25 funciones `def test_` en el fichero frente a «34 pruebas» del CHANGELOG del 2026-10-25; no se ha reconciliado (puede deberse a parametrización; no se ejecutó).
+- Comprobado: `python tests/circuits_matriz_logica.py --check` → «al día». Solo documentación; no se ejecutó la suite.
+
 ## 2026-11-02 (4) - Circuitos: muestra sembrada de los niveles A y B del triaje de oráculos
 
 - Nueva §6 en `docs/labs/CIRCUITS_ORACULOS_TRIAJE.md`: 15 ítems de nivel A y 15 de nivel B (semilla `20261102`), una función de prueba por ítem. **Es una muestra, no la revisión de los 143 ítems**; 58 de A y 55 de B siguen sin leer.
