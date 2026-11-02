@@ -16,7 +16,7 @@
 |---|---|
 | En alcance (ítems con id en el spec) | 260 |
 | `ENLAZADO` (símbolo existente y referenciado por pruebas) | 260 |
-| · de ellos, con límite declarado | 124 |
+| · de ellos, con límite declarado | 125 |
 | `SIN_PRUEBA` (símbolo existente, ninguna prueba lo menciona) | 0 |
 | `SIN_ENLACE` (sin símbolo identificado) | 0 |
 | Con indicio de oráculo por nombre de fichero | 85 |
@@ -47,7 +47,7 @@ Los ítems no se pueden dar por «ejecutados y pasando» desde esta tabla: el re
 | `CI-CCE-03` | Divisor de tensión y de corriente; efecto de carga | `c.calc_dc:calc_divisor` | `test_circuits_ci8.py` | ENLAZADO | — | no evaluado |
 | `CI-CCE-04` | Fuentes equivalentes, elementos superfluos | `c.metodo_thevenin:ejecuta_norton`<br>`c.circuitos_basicos:calc_fuente_equivalente`<br>`c.circuitos_basicos:calc_elemento_superfluo` | `test_circuits_ci1.py`<br>`test_circuits_ci36_circuitos_basicos.py` | ENLAZADO | fuentes ideales; superfluos solo los dos casos clásicos (R en serie con I, R en paralelo con V) | no evaluado |
 | `CI-CCE-05` | Tensiones de nodo (con supernodos y dependientes) | `c.metodo_nodal:ejecuta` | `test_circuits_ci1.py`<br>`test_circuits_ci31_recortadores.py` | ENLAZADO | — | no evaluado |
-| `CI-CCE-06` | Corrientes de malla (supermallas) | `c.metodo_mallas:ejecuta` | `test_circuits_ci1.py`<br>`test_circuits_ci1_mallas_paralelo.py` | ENLAZADO | — | no evaluado |
+| `CI-CCE-06` | Corrientes de malla (supermallas) | `c.metodo_mallas:ejecuta` | `test_circuits_ci1.py`<br>`test_circuits_ci1_mallas_paralelo.py` | ENLAZADO | solo R y V: con fuente de corriente rechaza el método y remite a NODAL/MNA; las supermallas del título no están implementadas por este módulo | no evaluado |
 | `CI-CCE-07` | Comparar métodos (nodal vs malla vs superposición) | `c.selector:elige` | `test_circuits_ci1.py` | ENLAZADO | — | no evaluado |
 | `CI-CCE-08` | Superposición | `c.metodo_superposicion:ejecuta` | `test_circuits_ci1.py` | ENLAZADO | — | no evaluado |
 | `CI-CCE-09` | Thevenin y Norton | `c.metodo_thevenin:ejecuta_thevenin`<br>`c.metodo_thevenin:ejecuta_norton` | `test_circuits_ci1.py` | ENLAZADO | — | no evaluado |
@@ -344,5 +344,5 @@ Los ítems no se pueden dar por «ejecutados y pasando» desde esta tabla: el re
 2. Que las pruebas citadas pasen: se citan, no se ejecutan aquí.
 3. Que los símbolos de `SIN_ENLACE` no existan: solo que no se han identificado.
 4. La corrección numérica de ningún ítem. Para eso hay oráculos en los gates (p. ej. `CIRCUITS_CI12_2_MATRIX.md`, `CIRCUITS_CI12_3_MATRIX.md`) y no se han contrastado ítem por ítem fuera de CI-12.
-5. Las fases sin empezar (CI-10, CI-11, CI-13 a CI-16) no tienen ítems propios en esta matriz salvo los que el spec numera por familia.
+5. Las fases CI-10, CI-11 y CI-13 a CI-16 no tienen ítems propios en esta matriz salvo los que el spec numera por familia, ni fila en §21.2.2 ni gate propio. **Su estado no está establecido aquí**: parte de su contenido existe en código y pruebas (RF, `parametros_s`, convertidores, magnéticos; `test_circuits_ci44_rf.py`, `test_circuits_ci38_convertidores.py`, `test_circuits_ci40_magneticos_tecnologia.py`) entregado bajo otras olas, y su estado se ha revisado el 2026-11-02 en las filas de §21.2.2 de `CIRCUITS_LAB.md` (ninguna está cerrada).
 

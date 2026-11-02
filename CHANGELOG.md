@@ -1,5 +1,37 @@
 # Changelog
 
+## 2026-11-02 (4) - Circuitos: muestra sembrada de los niveles A y B del triaje de oráculos
+
+- Nueva §6 en `docs/labs/CIRCUITS_ORACULOS_TRIAJE.md`: 15 ítems de nivel A y 15 de nivel B (semilla `20261102`), una función de prueba por ítem. **Es una muestra, no la revisión de los 143 ítems**; 58 de A y 55 de B siguen sin leer.
+- Resultado: nivel A, 11 de 15 con oráculo independiente real, 3 parciales y 1 sobreestimado (`CI-DEV-30`); nivel B, 2 de 15 con oráculo real que el triaje no vio (`CI-ME-03`, `CI-DEV-09`), 9 con valores a mano y 4 que reimplementan la misma fórmula o son triviales.
+- Hallazgos: (1) una misma función sostiene varios ítems (`test_clamp_parte_en_t_estrella_y_clava`: `CI-AC-19/20/22`; `test_treball_1`: `CI-AC-15/18`) sin ejercer lo que dicen sus títulos; (2) `test_f8j_small_signal_ac.py` solo contrasta con ngspice si lo encuentra y, si no, pasa en silencio (patrón que `AGENTS.md` pide evitar); es una prueba F8 y **no se modificó**; (3) rutas locales de Windows como primera candidata de ngspice en ese fichero.
+- Los porcentajes de la muestra son indicativos (15 ítems por nivel). No cambia el estado de ningún ítem de `CIRCUITS_MATRIX.md`. Solo documentación; no se ejecutó la suite para este cambio.
+
+## 2026-11-02 (3) - Circuitos: estado real de CI-10, CI-11 y CI-13 a CI-16 en §21.2.2
+
+- `CIRCUITS_LAB.md` §21.2.2 gana seis filas (antes esas fases no tenían ninguna). Ninguna se declara cerrada. Método: se contrastó la fila de cada fase de §21.2 con los módulos, pruebas, migraciones y UI que existen, por nombres de símbolo y lectura de cabeceras; es una **búsqueda**, no una auditoría: algo puede existir con otro nombre.
+- **CI-10 y CI-11**: contenido presente bajo otras olas (24 ítems `CI-RF` y 26 `CI-PW` enlazados en la matriz) pero **sin gate propio** ni comprobación de §21.3 (b). Touchstone no está en el laboratorio de Circuitos (solo en Señales). `examenes.py` aún dice que los motores de stub «son de CI-10.1» aunque existen en `rf.matching` (comentario obsoleto, no se tocó).
+- **CI-13**: cimientos (23 casos dorados, 12 cuestiones con semilla y verificación, rangos y muestreo del generador de 9 familias). **No encontrado** en Circuitos: corrector por tolerancia, arrastre, errores típicos, plantillas. El único `corrige` hallado es de `mathlab`.
+- **CI-14**: 41 funciones `explain_*` de E0 y `pasos.py` preexistentes; **no encontrado** lo específico del spec (niveles, modos didácticos, verificador de cifras, cuaderno).
+- **CI-15**: parcial. Versionado y comparación, informe `md`/`html`/`latex`, CSV de BOM y de formas de onda. No encontrado: autoguardado de Circuitos, DOCX, Touchstone. El PDF depende de `pdflatex` (ausente en el entorno de prueba).
+- **CI-16**: solo material disperso (`setAccessibleName` en 5 ficheros de UI, pruebas de seguridad de netlists). Sin auditoría de accesibilidad, prueba de literales, tutorial ni certificación.
+- La nota 5 de `CIRCUITS_MATRIX.md` (regenerada) remite a esas filas. Pruebas: `tests/test_circuits_matriz_trazable.py`, 10 pasan. Solo documentación; no se ejecutó la suite completa para este cambio.
+
+## 2026-11-02 (2) - Circuitos: lectura manual de los ítems C y D del triaje de oráculos
+
+- Nueva §5 en `docs/labs/CIRCUITS_ORACULOS_TRIAJE.md`: 32 ítems (6 de nivel D y 26 de nivel C). De cada uno se leyó la primera o las dos primeras funciones de prueba que citan el símbolo, no todas.
+- Resultado: **8** con segunda vía independiente observada (scipy, numpy, otro solucionador del repo o el modelo directo), **10** con forma cerrada o valor de referencia a mano, **8** sin oráculo independiente visto en lo leído (`CI-CCE-07`, `-12`, `-32`, `CI-RF-02`, `-15`, `CI-PW-15`, `CI-ME-02`, `CI-CT-09`) y los 6 de D, de los que `CI-CCE-06` revela que las supermallas no están (ya declarado en la matriz).
+- El triaje subestimó tres ítems más (`CI-AC-26`, `CI-AN-52`, `CI-RF-20`). El triaje regenerado da 175 ítems sin indicio por nombre (A 73, B 70, C 26, D 6), no 182: las tablas de §1 y §4 **no se regeneraron** y conservan las cifras antiguas.
+- **No prueba nada más**: es un juicio no contrastado por una segunda persona, sobre una muestra parcial de las pruebas de cada ítem. Los niveles A y B (143 ítems) no se han leído. No cambia el estado de ningún ítem en `CIRCUITS_MATRIX.md`. Solo documentación; no se ejecutó la suite para este cambio.
+
+## 2026-11-02 (1) - Circuitos: suite `test_circ*` ejecutada entera en local, y dos correcciones de la matriz
+
+- **Comando por fichero** (`QT_QPA_PLATFORM=offscreen PYTHONPATH=src python -m pytest <fichero> -p no:cacheprovider -q`), con `pytest==9.1.1` (el del lock), `pytest-qt`, `pytest-xdist`, PySide6 6.12.0 y ngspice 42 instalados en el entorno. **201 ficheros** (los 200 `tests/test_circ*.py` y `tests/test_mathlab_circuits_ci0.py`), todos con código de salida 0.
+- **Recuento**: 4778 pruebas pasadas, 2 omitidas, 0 fallos, 0 errores. Se contó desde los puntos de los logs completos por fichero (no hay línea de totales: el `-q` de la línea de órdenes se suma al de `addopts` y la suprime). Las 2 omitidas son de `test_circuits_ci4_cierre_ui.py:228` (`pdflatex` no está instalado): **esa parte no se ejecutó**.
+- La entrada (7) de ayer dejaba 44 ficheros fallando «por el entorno» (`libEGL.so.1`, `pytest-qt`). Con el entorno completo no falla ninguno. Con `pytest` 9.2.0 fallan 2 pruebas de `test_circuits_ci9_lab_no_verificados_oraculos.py` (`pytest.approx` rechaza `rel=Fraction`); con 9.1.1 pasan. No se ha tocado esa prueba: queda como fragilidad ante una versión de `pytest` posterior al lock.
+- **Matriz** (`CIRCUITS_MATRIX.md`, regenerada): `CI-CCE-06` («supermallas») declara ahora que `metodo_mallas` solo admite R y V y que no implementa supermallas (rechaza la fuente de corriente y remite a NODAL/MNA); con límite declarado pasa de 124 a 125 de 260. La nota 5 ya no dice que CI-10, CI-11 y CI-13 a CI-16 estén «sin empezar»: no tienen fila en §21.2.2 ni gate propio, pero su contenido existe en parte bajo otras olas; **su estado no está establecido**.
+- **Lo que no prueba**: solo una ejecución local, en un único entorno. No se ejecutaron `test_f8*`, `test_eng_*`, `test_e0*`, `test_f15*` ni la CI de GitHub. No se comprobó la flakiness. Que pasen no prueba que los 260 ítems sean correctos: el triaje de oráculos sigue sin evaluar ítem por ítem (solo se han leído los 6 de nivel D).
+
 ## 2026-11-01 (8) - Circuitos: diodo Zener nativo en el solver a tramos
 
 - `ModeloDiodo(kind="ZENER", vgamma, vz)` en `tramos.py` con tres estados: `OFF` (−Vz ≤ V(A)−V(K) ≤ Vγ), `ON` (directo) y `BRK` (ruptura inversa, V(K)−V(A) = Vz con i(K→A) ≥ 0). Lo admiten `solve_piecewise`, `prueba_estado`, `panel_hipotesis` y `barrido_caracteristica`; las refutaciones dicen «debería romper».

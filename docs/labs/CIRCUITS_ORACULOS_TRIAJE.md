@@ -234,3 +234,90 @@ Resultado con la regla vigente: **7 de 13 aciertos, 5 fallos y 1 no concluyente*
 | `CI-CT-08` | Compensador de avance y retardo | B | 19 | (débiles) exacto-Fraction/Decimal |
 | `CI-CT-09` | PID y Ziegler-Nichols | C | 4 | — |
 | `CI-CT-11` | Realimentación de estado, Ackermann, observador | B | 15 | (débiles) exacto-Fraction/Decimal |
+
+## 5. Lectura manual de los ítems de nivel C y D (2026-11-02)
+
+> Lectura **humana-asistida y parcial**: de cada ítem se leyó **la primera o las dos primeras funciones de prueba que citan el símbolo** (en `D`, las pruebas que lo ejercen por otro camino). Varios ítems tienen muchas más (p. ej. `CI-CCE-12`: 18; `CI-CCE-32`: 23). «Sin oráculo visto» significa **no visto en lo leído**, no «no existe». El juicio es de quien lo leyó y no está contrastado por una segunda persona. No cambia el estado de ningún ítem en `CIRCUITS_MATRIX.md`.
+
+El triaje regenerado hoy (`PYTHONPATH=src python tests/circuits_matriz_triaje.py`) da **175** ítems sin indicio por nombre (A 73, B 70, C 26, D 6), no los 182 / 28 / 6 de §1: se añadieron pruebas desde que se escribió. Las tablas de §1 y §4 **no se han regenerado** y conservan las cifras antiguas.
+
+### 5.1 Nivel D (6 ítems; la prueba ejerce el símbolo por otro camino)
+
+| Ítem | Qué hay | Juicio |
+|---|---|---|
+| `CI-CCE-06` | `resolver_dc(metodo="MALLAS")` sobre la doble malla, valores a mano (16/3 V, 5/3 A) | forma cerrada a mano, **un solo circuito**. `metodo_mallas` **rechaza fuentes de corriente**: las supermallas del título no están (límite declarado en la matriz el 2026-11-02) |
+| `CI-CCE-08` | `resolver_dc(metodo="SUPERPOSICION")`, mismo circuito | igual: un caso a mano; el sello cruza NODAL↔MNA |
+| `CI-CCE-09` | Thevenin/Norton del divisor (8 V, 4/3 kΩ; 6 V, 1 kΩ) | forma cerrada a mano, dos circuitos |
+| `CI-CCE-28`, `CI-DEV-28` | `solve_conmutacion_bjt`: tiempos del libro y segundo camino por el motor de transitorios | segundo camino **interno** (otro solucionador del repo); la fórmula esperada reescribe la ecuación. Sin ngspice |
+| `CI-DEV-13` | `solve_conmutacion` (diodo): `t_s = τ_F·ln(1+I_F/I_R)`, `t_f = ln2·R·C` | igual que el anterior |
+
+### 5.2 Nivel C (26 ítems)
+
+**Segunda vía independiente observada (8)**
+
+| Ítem | Contra qué se contrasta |
+|---|---|
+| `CI-AC-26` | ZIR/ZSR en los cuatro regímenes contra `scipy` (`_scipy_vc`, rel 1e-8). El triaje no lo vio: el alias no coincide con sus patrones |
+| `CI-AN-52` | DAC R-2R con tolerancias contra una escalera en `numpy` (pesos, INL, DNL; rel 1e-8…1e-10) |
+| `CI-RF-20` | ejemplo del spec (Δ=0,1; K=3; Gmax=6,86) y adaptación conjugada contra `numpy` |
+| `CI-AC-03` | `gm`, `rπ` contra `solve_small_signal_ac` (MNA), rel 1e-6; `re = VT/IE` a mano |
+| `CI-AC-09` | `Av0` de A y B contra el motor completo, rel 2e-3 |
+| `CI-RF-10` | `λ/4` verificado por ida y vuelta en el modelo de línea de transmisión |
+| `CI-RF-11` | cada solución de stub devuelta se comprueba por el modelo de línea. **No se comprueba que estén todas** |
+| `CI-RF-13` | cada solución L-C se comprueba por la cascada ABCD directa. **No se comprueba que estén las dos topologías**, solo que haya soluciones |
+
+**Forma cerrada o valor de referencia a mano (10)**: `CI-CCE-04` (`I·(R∥RL)`, `5·3/4`; un caso por configuración), `CI-AC-11` (rel 1e-24; solo vistos 2 de 8), `CI-AN-02` (cascada con carga; `_cerca` sí contiene el `assert`), `CI-DEV-05` (Hall, `R_H = V_H·t/(I·B)`), `CI-DEV-31` (ley cuadrática con λ en 2 puntos), `CI-RF-06` (Γ recalculada a mano; lo comparado es la cadena de la explicación con `vswr`), `CI-RF-08` (valor del spec, 0,2998 m), `CI-RF-24` (WR90, `fc = 6,557 GHz`, `vp·vg = c²`), `CI-ME-13` (`P = (I−4)/16·Pmax` e ida y vuelta), `CI-CT-02` (polos −1 y −10, módulo 5; rel 1e-9).
+
+**Sin oráculo independiente visto en lo leído (8)**
+
+| Ítem | Qué se vio |
+|---|---|
+| `CI-CCE-07` | comprueba que el selector devuelve `MILLMAN`, coste 1 y un motivo; no que la elección sea la correcta |
+| `CI-CCE-12` | la prueba declara comparar «con el resultado del propio motor, no una segunda vía»; otra es de rendimiento |
+| `CI-CCE-32` | clasificación por homogeneidad sobre los modelos del propio repo (conductual), sin referencia externa |
+| `CI-RF-02` | `conjugate_match` es la identidad `Zs → Zs*`; no se vio nada de la potencia disponible del título |
+| `CI-RF-15` | la función leída comprueba determinismo y asociatividad de `cascade_abcd`; no se vio la conversión a S |
+| `CI-PW-15` | las esperadas reescriben la misma fórmula del spec (`N = L·Ipk/(Bmax·Ae)`) |
+| `CI-ME-02` | el motor se compara con una segunda entrada al **mismo** motor («one engine, no second GUM») |
+| `CI-CT-09` | UI contra la función de dominio (consistencia) |
+
+### 5.3 Qué cambia respecto a §2 y qué sigue sin saberse
+
+* El triaje **subestimó** en `CI-AC-26`, `CI-AN-52` y `CI-RF-20` (oráculo `scipy`/`numpy` real que no detectó) y en `CI-RF-10` (ya anotado). No encontré una **sobreestimación** nueva en estos 32 ítems, pero esos ítems por definición no tenían señal fuerte: la sobreestimación (§2) afecta a A y B, que no se han leído aquí.
+* Siguen sin leerse en esta pasada los 70 ítems de nivel B y los 73 de nivel A.
+* No se ha comprobado la **completitud** de ningún conjunto de soluciones («todas las soluciones», «dos topologías») ni la **cobertura de dominio** (singularidades, estabilidad numérica).
+
+## 6. Muestra sembrada de los niveles A y B (2026-11-02)
+
+> **Es una muestra, no una revisión de los 143 ítems.** 15 ítems de nivel A y 15 de nivel B elegidos con `random.Random(20261102)` sobre el triaje regenerado (A 73, B 70). De cada uno se leyó **la primera función de prueba que cita el símbolo y contiene la señal que decide el nivel** (hasta 14 líneas; en un caso, el resto de la función). Con 15 ítems por nivel, los porcentajes son indicativos y **no** admiten intervalos de confianza útiles. El juicio es de quien lo leyó y no está contrastado por una segunda persona. No cambia el estado de ningún ítem.
+
+Muestra A: `CI-RF-21`, `CI-AC-18`, `CI-ME-16`, `CI-CCE-14`, `CI-AN-16`, `CI-PW-06`, `CI-AC-15`, `CI-CCE-29`, `CI-PW-04`, `CI-PW-13`, `CI-PW-18`, `CI-AC-43`, `CI-PW-03`, `CI-PW-11`, `CI-DEV-30`.
+Muestra B: `CI-AN-53`, `CI-DEV-37`, `CI-ME-03`, `CI-DEV-10`, `CI-CCE-03`, `CI-RF-05`, `CI-AC-22`, `CI-DEV-09`, `CI-AC-20`, `CI-AC-21`, `CI-RF-17`, `CI-PW-21`, `CI-AC-19`, `CI-CCE-34`, `CI-DEV-33`.
+
+### 6.1 Nivel A (señal fuerte): 11 de 15 con oráculo independiente real
+
+| Veredicto | Ítems | Detalle |
+|---|---|---|
+| Oráculo independiente real | `CI-RF-21` (identidad `Γ ↔ Z` recalculada aparte), `CI-AC-18`, `CI-AC-15` (x(∞) y Rth por DC y Thévenin), `CI-ME-16` (`brentq` de scipy), `CI-CCE-14` (barrido numpy con memoria), `CI-AN-16` (`sympy.limit`), `CI-PW-06` (`expm` de scipy), `CI-CCE-29` (Shockley en mpmath), `CI-PW-04` y `CI-PW-03` (`integrate.quad`), `CI-PW-13` (funciones de Bessel de scipy) | 11 |
+| Parcial | `CI-PW-18` (cierres a mano del spec y un `quad` para la conducción), `CI-PW-11` (cierres a mano y un balance de energía), `CI-AC-43` (ngspice real, ver §6.3) | 3 |
+| **No independiente (sobreestimado)** | `CI-DEV-30`: recalcula con constantes la misma fórmula de `Vt` y `γ`; «oráculo» está en el nombre de la prueba | 1 |
+
+### 6.2 Nivel B (solo señales débiles): 2 de 15 tenían un oráculo real
+
+| Veredicto | Ítems |
+|---|---|
+| Oráculo independiente real que el triaje no vio (subestimado) | `CI-ME-03` (Monte Carlo sembrado contra el GUM analítico, 1 %), `CI-DEV-09` (`np.polyfit`) |
+| Valor o forma cerrada a mano / referencia | `CI-AN-53`, `CI-DEV-37`, `CI-DEV-10`, `CI-CCE-03`, `CI-AC-21`, `CI-DEV-33`, `CI-AC-22`, `CI-AC-20`, `CI-AC-19` |
+| Reimplementa la misma fórmula o es trivial | `CI-RF-05`, `CI-RF-17` (Hammerstad), `CI-PW-21` (Peukert), `CI-CCE-34` (serie E: solo `4k7 → 4700`) |
+
+### 6.3 Hallazgos que no son de nivel
+
+1. **Una misma función de prueba sostiene varios ítems.** `test_clamp_parte_en_t_estrella_y_clava` es la que decide `CI-AC-19`, `-20` y `-22`; `test_treball_1` (un solo tramo) decide `CI-AC-15` y `CI-AC-18`. El oráculo es real, pero esa función **no ejerce lo que dicen los títulos**: «conmutaciones múltiples», «dos interruptores», «zener, dos diodos». Es una cobertura de ítem inferida por nombre de símbolo, no por alcance. Qué otras funciones los cubren no se comprobó.
+2. **Contraste con ngspice que pasa en silencio.** `tests/test_f8j_small_signal_ac.py` (5 apariciones de `if ng_exe:`; el ítem `CI-AC-43` lo cita) ejecuta el contraste solo si encuentra ngspice y, si no, la prueba **pasa sin contrastar nada**. Es el patrón que `AGENTS.md` pide evitar (un verificador no debe convertir «no pude comprobar» en éxito). Además usa **un diodo a 1 kHz**, no la «respuesta en frecuencia de la etapa» del título. Es una prueba F8: **no se ha modificado** (§21.3 d). El patrón no se repite en otros ficheros: 97 usan `skip` explícito.
+3. **Rutas locales de Windows** (`C:\Users\dmart\…`) como primera candidata de ngspice en ese mismo fichero. Inocuo en Linux, pero acopla la prueba a una máquina.
+
+### 6.4 Fiabilidad del triaje, ahora con 43 ítems leídos (13 de §2 + estas 30)
+
+* Nivel A: en esta muestra, 11 de 15 con oráculo real, 3 parciales, 1 sobreestimado. Sumado a §2 (DEV-11, PW-22 y DEV-06 sobreestimados), el nivel A **sobreestima en una fracción no despreciable**; con estas muestras no se puede acotar cuánto.
+* Nivel B: 2 de 15 tenían un oráculo real (más AC-23 de §2): el nivel B **subestima en una minoría**.
+* **Sin leer** tras esta pasada: 58 ítems de nivel A y 55 de nivel B (los de la muestra se leyeron a medias: una función por ítem).
