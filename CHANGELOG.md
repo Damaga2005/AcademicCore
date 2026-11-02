@@ -1,5 +1,28 @@
 # Changelog
 
+## 2026-11-02 (10) - Circuitos: límites 1, 3, 4 y 5 atacados (todos parciales)
+
+- **5:** `mna_simbolico._det` por programación dinámica; `TOPE_MNA` 8 → 12. Malla completa: 10 incógnitas 14 s → 0,3 s; 12 → 1,4 s; 14 → 8 s; 16 → 44 s (medición única).
+- **4:** nuevo `circuits/acoplos.py` (RPS con varias K por mutuas directas; PSD de la matriz de inductancias; EXACT frente a HIGH_PRECISION). Mujal 10.2, 10.5, 10.17, 10.19, 10.20 pasan por él. `parse_spice` sigue rechazando varias K.
+- **3:** nuevo `circuits/laplace_numerico.py` y `resolver_laplace(numerico=True)`: polos simples sin raíces racionales a 50 cifras, rotulado no exacto. Se corrigió una pérdida de precisión (~1e-30) hallada por las pruebas.
+- **1:** orden 2 con polos racionales ya salía por `laplace_circuito` (Mujal 12.42); 12.40 y 12.45 solo piden continua. `FUERA_MOTOR` queda vacío; inventario 209/25/5/0. Sin transitorio de orden 3 ejercido.
+- Resultado medido: 544 pruebas pasan, 0 fallan (local; pytest-qt no carga por libEGL, 3 pruebas de UI sin ejecutar). CI no consultada.
+- **No probado:** polos múltiples no racionales, impropias, ω irracional de orden ≥ 2, transitorio/DC con acoplos, tiempos del límite 5 fuera de esta máquina.
+
+## 2026-11-02 (9) - Circuitos: 9 problemas de Mujal con fuente senoidal reincorporados (límite 2)
+
+- `transitorio_senoidal.py` admite `td ≥ 0` como desfase puro (igual que `solve_transient`).
+- `tests/test_circuits_mujal_marin_ca.py`: 12.33, 12.35–12.39, 12.41, 12.43 y 12.44 salen de `FUERA_MOTOR`; inventario 192/30/17/0 → 201/30/8/0. **12.42 se queda fuera**: es DC con C y L (orden 2), no sinusoidal; se corrige su motivo.
+- Resultado medido: los dos ficheros de pruebas, 132 pasan y 0 fallan (local, `PYTEST_DISABLE_PLUGIN_AUTOLOAD=1`). CI no consultada.
+- Discrepancias del libro registradas: 12.38 (ig = 2√2 en la solución frente a 20√2 en el enunciado), 12.43 e) (iR3(0+) ≈ 0 impreso frente a 0,3309 A por KVL) y redondeos en 12.33, 12.36, 12.37, 12.39.
+- **No probado:** la lectura de las figuras es mía; la orientación de la fuente de corriente en 12.36 y 12.38 se fijó comparando con el libro; varias frecuencias, orden ≥ 2, UI. Límites 1, 3, 4 y 5 abiertos.
+
+## 2026-11-02 (8) - Circuitos: transitorio de primer orden con fuente senoidal (límite 2, parcial)
+
+- Nuevo `circuits/transitorio_senoidal.py` (`solve_transitorio_senoidal`): un C o L, un tramo en t = 0, fuentes DC y senoidales de una sola frecuencia con `td = 0`. Se rehúsa en voz alta lo demás (`step`, `pulse`, `td ≠ 0`, dos frecuencias, dos almacenadores, no lineales).
+- Pruebas: `tests/test_circuits_transitorio_senoidal.py`, 38 pasan en local (`PYTEST_DISABLE_PLUGIN_AUTOLOAD=1 python -m pytest ...`; pytest-qt no carga aquí por falta de libEGL). Oráculo: forma cerrada a mano (mpmath) en RC, RL y un divisor; 5 mutaciones detectadas por la barrera numérica. CI no consultada.
+- **No probado:** varias frecuencias, `td ≠ 0`, orden ≥ 2, dependientes, UI/`application`, y los 10 problemas de Mujal del límite 2 (siguen en `FUERA_MOTOR`). Los límites 1, 3, 4 y 5 siguen abiertos. Detalle en `docs/labs/CIRCUITS_FUENTES_PENDIENTES_Y_LIMITES.md` §2.
+
 ## 2026-11-02 (7) - Circuitos: lectura completa de los 105 ítems restantes de los niveles A y B del triaje
 
 - `docs/labs/CIRCUITS_ORACULOS_TRIAJE.md` §7: 53 ítems de nivel A y 52 de B, con veredicto y motivo por ítem. Son 105 y no 113: la cuenta anterior no descontaba los 8 ítems de §2 que son A o B.

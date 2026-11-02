@@ -79,8 +79,9 @@ def _matriz_aleatoria(n, semilla=7):
                 fila.append({})
             else:
                 exponente = ((estado // 256) % 3) - 1
-                fila.append({mna._mono([("s", exponente)]): Fraction(
-                    ((estado // 16) % 7) - 3, 1)})
+                coef = ((estado // 16) % 7) - 3
+                # invariante del anillo: sin coeficientes nulos (un 0 es el polinomio {})
+                fila.append({mna._mono([("s", exponente)]): Fraction(coef, 1)} if coef else {})
         matriz.append(fila)
     return matriz
 
@@ -179,3 +180,86 @@ def test_la_h_numerica_sigue_siendo_una_fraccion_reducida():
     # La razón sigue siendo exacta y con el mismo valor que antes.
     assert "/" in r.texto
     assert r.comprobacion.startswith("coincide con el motor exacto")
+
+
+# --------------------------------------------------------------------------- #
+# Límite 5 (2026-11-02): determinante por programación dinámica y TOPE_MNA = 12
+# --------------------------------------------------------------------------- #
+
+def test_el_determinante_dinamico_coincide_con_los_otros_dos_algoritmos():
+    # Tres algoritmos sobre el mismo anillo: DP (nuevo), cofactores por la línea más dispersa (anterior)
+    # y expansión ingenua. 472 matrices (n = 1…8, 59 semillas). No prueba matrices mayores ni densas.
+    for n in range(1, 9):
+        for semilla in range(1, 60):
+            m = _matriz_aleatoria(n, semilla)
+            esperado = _det_ingenuo(m)
+            assert mna._det(m) == esperado, (n, semilla)
+            assert mna._det_cofactores(m) == esperado, (n, semilla)
+
+
+def test_el_determinante_dinamico_con_simbolos_y_signos():
+    # matriz con dos símbolos y entradas en `s`: el signo de las permutaciones impares tiene que salir bien
+    a, b = mna._mono([("a", 1)]), mna._mono([("b", 1)])
+    s1 = mna._mono([("s", 1)])
+    m = [[{a: Fraction(1)}, {s1: Fraction(2)}, {}],
+         [{}, {b: Fraction(1)}, {a: Fraction(-1)}],
+         [{s1: Fraction(3)}, {}, {b: Fraction(1)}]]
+    assert mna._det(m) == _det_ingenuo(m) != {}
+
+
+def _malla(k):
+    """Grafo completo de `k` nudos con R_ij = i+j+1 Ω, más una R a tierra en n0."""
+    c = Circuit("malla")
+    n = 0
+    for i in range(k):
+        for j in range(i + 1, k):
+            n += 1
+            c.add(_r(f"R{n}", f"{i + j + 1} ohm", f"n{i}", f"n{j}"))
+    c.add(_r("R9999", "1 ohm", "n0", "0"))
+    return c
+
+
+def _z_exacta(k, a):
+    """Z(n_a → tierra) por eliminación gaussiana en Fraction: algoritmo y aritmética distintos del módulo."""
+    g = [[Fraction(0)] * k for _ in range(k)]
+    for i in range(k):
+        for j in range(i + 1, k):
+            y = Fraction(1, i + j + 1)
+            g[i][i] += y; g[j][j] += y; g[i][j] -= y; g[j][i] -= y
+    g[0][0] += 1
+    b = [Fraction(0)] * k
+    b[a] = Fraction(1)
+    for col in range(k):
+        piv = next(r for r in range(col, k) if g[r][col])
+        g[col], g[piv] = g[piv], g[col]; b[col], b[piv] = b[piv], b[col]
+        for r in range(k):
+            if r != col and g[r][col]:
+                f = g[r][col] / g[col][col]
+                g[r] = [x - f * y for x, y in zip(g[r], g[col])]; b[r] -= f * b[col]
+    return b[a] / g[a][a]
+
+
+def test_malla_completa_de_8_a_12_incognitas_da_la_z_exacta():
+    # Antes del 2026-11-02 el tope era 8 y 10 incógnitas tardaban 14 s. Aquí 8, 10 y 12 (el tope).
+    for k in (8, 10, 12):
+        r = mna.equivalente_mna(_malla(k), "n1", "0")
+        assert r is not None and r.estado == "SOLVED", (k, r and r.estado)
+        assert r.comprobacion.startswith("coincide"), r.comprobacion      # segundo camino del módulo (Thévenin)
+        z = _z_exacta(k, 1)
+        assert r.texto == f"{z.numerator}/{z.denominator}", (k, r.texto, z)
+
+
+def test_el_oraculo_de_la_malla_distingue_una_resistencia_cambiada():
+    # sensibilidad: con una R distinta la Z exacta cambia (el oráculo no es vacío)
+    k = 8
+    c = _malla(k)
+    c.components[3] = _r("R4", "999 ohm", "n0", "n4")
+    r = mna.equivalente_mna(c, "n1", "0")
+    z = _z_exacta(k, 1)
+    assert r.texto != f"{z.numerator}/{z.denominator}"
+
+
+def test_por_encima_del_tope_se_declara_y_no_se_aproxima():
+    assert mna.TOPE_MNA == 12
+    r = mna.equivalente_mna(_malla(13), "n1", "0")
+    assert r is not None and r.estado == "LIMIT_EXCEEDED"

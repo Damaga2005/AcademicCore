@@ -482,7 +482,7 @@ def test_9_filtros_numericos():
 # ===========================================================================
 
 
-def _mna_mutuas(elems, w):
+def _mna_mutuas_flotante(elems, w):
     """MNA complejo mínimo e INDEPENDIENTE del motor (para acoplos múltiples, que el
     parser rechaza): R, L, C, V(fasor) y mutuas M entre bobinas (puntos en el primer nudo)."""
     nudos = sorted({n for e in elems if e[0] in "RLCV" for n in e[2:4]} - {"0"})
@@ -537,6 +537,47 @@ def _mna_mutuas(elems, w):
     return V, I
 
 
+def _con_modulo(elems, w):
+    """Los mismos `elems` por `acoplos.solve_rps_acoplada` (acoplos múltiples nativos)."""
+    from decimal import Decimal as D
+    from academic_core.domain.circuits.circuit import Circuit, Component
+    from academic_core.domain.circuits.circuits.acoplos import solve_rps_acoplada
+
+    def dec(x):
+        return format(D(repr(float(x))), "f")
+    c = Circuit("acoplado")
+    mutuas = []
+    unidad = {"R": "ohm", "L": "H", "C": "F"}
+    for e in elems:
+        t = e[0]
+        if t == "M":
+            mutuas.append((e[1], e[2], D(repr(float(e[3])))))
+        elif t == "V":
+            z = complex(e[4])
+            deg = math.degrees(cmath.phase(z)) if z != 0 else 0.0
+            if abs(deg - round(deg / 90) * 90) < 1e-9:                      # fase en un eje: exacta
+                deg = round(deg / 90) * 90
+            c.add(Component(e[1], "V", parse_quantity(f"{dec(abs(z))} V"), {"+": e[2], "-": e[3]},
+                            {"phase": str(deg) if deg != round(deg) else str(int(round(deg)))}))
+        else:
+            c.add(Component(e[1], t, parse_quantity(f"{dec(e[4])} {unidad[t]}"), {"1": e[2], "2": e[3]}))
+    inf = solve_rps_acoplada(c, D(repr(float(w))), mutuas)
+    V = {k: complex(float(z.re), float(z.im)) for k, z in inf.tensiones.items()}
+    I = {k: complex(float(z.re), float(z.im)) for k, z in inf.corrientes.items()}
+    return V, I
+
+
+def _mna_mutuas(elems, w):
+    """Cada llamada corre el módulo y el oráculo flotante: tienen que coincidir (1e-9); se devuelve el del módulo."""
+    V1, I1 = _mna_mutuas_flotante(elems, w)
+    V, I = _con_modulo(elems, w)
+    for k, z in V1.items():
+        assert abs(V[k] - z) < 1e-9 * (1 + abs(z)), (k, V[k], z)
+    for k, z in I1.items():
+        assert abs(I[k] - z) < 1e-9 * (1 + abs(z)), (k, I[k], z)
+    return V, I
+
+
 def test_mna_mutuas_coincide_con_el_motor_con_un_solo_acoplo():
     """El oráculo propio frente al motor donde ambos aplican (10.7)."""
     V, I = _sol("V1 s 0 AC 10 0\nR1 s a 5\nL1 a m 5\nC1 m 0 0.1\nL2 b m 5\nK1 L1 L2 0.4\nR2 b r 5\n"
@@ -548,7 +589,8 @@ def test_mna_mutuas_coincide_con_el_motor_con_un_solo_acoplo():
         assert abs(V[k] - V2[k]) < 1e-9
 
 
-SIN_MOTOR |= {"10.2", "10.5", "10.17", "10.19", "10.20"}   # acoplos múltiples: oráculo propio
+# 10.2, 10.5, 10.17, 10.19 y 10.20 (acoplos múltiples) ejercen `acoplos.solve_rps_acoplada` desde 2026-11-02;
+# el oráculo flotante propio queda como segundo camino en `_mna_mutuas`.
 LECTURAS = {
     "10.1": "sin puntos: el signo de M sale del sentido de los devanados; aditivo (el otro da 7,98∠28,6°)",
     "10.2": "sin puntos: M₁₂ y M₂₃ sustractivas, M₁₃ aditiva (la bobina central va al revés)",
@@ -786,13 +828,11 @@ def test_11_resonancia():
 
 from fractions import Fraction as _F  # noqa: E402
 
-FUERA_MOTOR = {
-    **{p: "transitorio con fuente sinusoidal: el motor de tramos solo admite continua "
-          "(y Laplace exacto no admite ω = 100π, irracional)"
-       for p in ("12.33", "12.35", "12.36", "12.37", "12.38", "12.39", "12.41", "12.42", "12.43", "12.44")},
-    "12.40": "dos bobinas y un condensador no reducibles a uno: orden 3 (el motor de tramos es de orden 1)",
-    "12.45": "dos bobinas en ramas distintas: orden 2",
-}
+FUERA_MOTOR: dict[str, str] = {}
+# Vacío desde 2026-11-02. 12.33, 12.35–12.39, 12.41, 12.43 y 12.44 se cubren con `transitorio_senoidal.py`;
+# 12.42 (orden 2) con `laplace_circuito.resolver_laplace`; 12.40 y 12.45 solo piden estados de continua
+# (valores en 0⁺ y en ∞), que resuelve el DC con L → fuente de corriente / cortocircuito y C → fuente de
+# tensión / abierto. El transitorio de orden 3 de 12.40 no se pide, así que ese caso NO se ejerce.
 FUERA["12.23"] = ("lectura dudosa: con la figura tal como se lee, antes de cerrar k no circula corriente "
                   "continua por la 4 kΩ (el libro da −1,034 mA); no se fuerza una lectura")
 REDUCIDOS = {
@@ -1014,6 +1054,336 @@ def test_12_34_tres_tramos():
     DISCREPANCIAS["12.34"] = "v_C es V_izq − V_der: la polaridad dibujada (− a la izquierda) daría los signos al revés"
 
 
+# --- 12.33, 12.35–12.39, 12.41, 12.43, 12.44: transitorio con fuente senoidal ------------------
+# Oráculo: los resultados impresos del libro (Mujal y Marín, 2016; se leyeron de las figuras de la
+# edición PDF, SHA-256 3bf82bb9…). Motor: `solve_transitorio_senoidal` (un almacenador, una frecuencia)
+# y `solve_transitorio` (tramos de continua). El estado previo en RPS sale de `solve_fasorial` (flotantes
+# de 53 bits: basta para las 3–4 cifras impresas). Las figuras con dos almacenadores desacoplados tras
+# conmutar se reducen al lazo de cada uno (se dice en cada caso).
+# Límite de la evidencia: la lectura de cada figura es mía; que se reproduzcan los valores impresos de
+# cada apartado es lo que la respalda, pero la orientación de una fuente de corriente (12.36, 12.38) se
+# fijó comparando con el libro: no es independiente de él.
+
+def _hz(w) -> "D":
+    from decimal import Decimal as D
+    from academic_core.domain.circuits.circuits.contrato import con_precision
+    from academic_core.domain.circuits.math.trig import decimal_pi, make_context
+    with con_precision():
+        return D(repr(float(w))) / (2 * decimal_pi(make_context()))
+
+
+def _con_seno(net: str, ref: str, amp: float, w: float, fase_deg: float):
+    """La fuente `ref` pasa a `amp·cos(ωt + φ)` (φ en grados) como `sin(ω(t − td))`: ω·td ≡ −(φ + 90°)."""
+    from decimal import Decimal as D
+    from academic_core.domain.circuits.circuit import Circuit, Component
+    from academic_core.domain.circuits.circuits.contrato import con_precision
+    from academic_core.domain.circuits.math.trig import decimal_pi, make_context
+    from tests.test_circuits_examenes_tc_resueltos import red
+    c = red(net)
+    out = Circuit(c.name)
+    for k in c.components:
+        if k.ref.upper() == ref:
+            u = "V" if k.type.upper() == "V" else "A"
+            with con_precision():
+                ang = (-(D(repr(float(fase_deg))) + 90)) % 360
+                ang = ang + 360 if ang < 0 else ang                      # Decimal % conserva el signo
+                td = (ang * decimal_pi(make_context()) / 180) / D(repr(float(w)))
+            out.add(Component(k.ref, k.type, parse_quantity(f"0 {u}"), dict(k.pins),
+                              {"wave": {"type": "sine", "vo": parse_quantity(f"0 {u}"),
+                                        "va": parse_quantity(f"{amp!r} {u}"), "freq": _hz(w), "td": td}}))
+        else:
+            out.add(k)
+    return out
+
+
+def _sen(net, ref, amp, w, fase_deg, x0, elem):
+    from academic_core.domain.circuits.circuits.transitorio import EstadoInicial
+    from academic_core.domain.circuits.circuits.transitorio_senoidal import solve_transitorio_senoidal
+    return solve_transitorio_senoidal(_con_seno(net, ref, amp, w, fase_deg), elem,
+                                      EstadoInicial("valor", _F(x0)))
+
+
+def _modulo_fase_libre(s):
+    """(|P|, fase°, x(0+) − x_ss(0), x_ss(0)) de una `SolucionSenoidal`."""
+    z = complex(float(s.fasor_re), float(s.fasor_im))
+    return abs(z), math.degrees(cmath.phase(z)), float(s.x0) - float(s.x_ss0), float(s.x_ss0)
+
+
+def _ev(s, t: float) -> float:
+    from decimal import Decimal as D
+    return float(s.evalua(D(repr(float(t)))))
+
+
+def _tramo_dc(net: str, ref: str, x0: float):
+    from academic_core.domain.circuits.circuits.transitorio import EstadoInicial, Tramo, solve_transitorio
+    from tests.test_circuits_examenes_tc_resueltos import red
+    return solve_transitorio([Tramo(red(net), _F(0), None)], ref, EstadoInicial("valor", _F(x0)))
+
+
+def test_12_33_bobina_en_lazo_con_r2_desde_el_maximo_de_corriente():
+    w = 100 * math.pi
+    ell = 1 / (10 * math.pi)
+    V, I = _sol(f"I1 0 a AC {1.5 * math.sqrt(2)!r} 45\nR1 a 0 4\nC1 a b {5e-3 / (3 * math.pi)!r}\n"
+                f"L1 b 0 {ell!r}\n", w)
+    x0 = abs(I["L1"])
+    _r(x0, "1.5")                                                       # c)
+    r2 = ell * math.log(x0) / 0.004                                     # a) a mano: iL(4 ms) = 1 A
+    _r(r2, "3.23")
+    # tras k2 la bobina solo ve R2 (el condensador y la fuente quedan en otro lazo): tramo de continua
+    s = _tramo_dc(f"R2 t 0 {r2!r}\nL1 t 0 {ell!r}\n", "L1", x0)
+    _r(float(s.evalua(_F(4, 1000))), "1.0")                             # a), por el motor
+    _r(x0 * r2, "4.84")                                                 # d), e): vL = −R2·iL
+    _no(_r, float(1 / s.tramos[0].tau), "101.35")                       # b) el motor da 101,37
+    assert abs(float(1 / s.tramos[0].tau) - 101.35) < 0.03
+    DISCREPANCIAS["12.33"] = (f"b) e^(−101,35 t'): con R2 = {r2:.4f} Ω sale 1/τ = {r2 / ell:.2f} s⁻¹ "
+                              f"(0,02 % de diferencia: redondeo del libro)")
+
+
+def test_12_35_dos_lazos_independientes_tras_k2():
+    w = 100 * math.pi
+    V, I = _sol(f"V1 e 0 AC {30 * math.sqrt(2)!r} 0\nR1 e n 7.5\nL1 n 0 {50e-3 / math.pi!r}\n"
+                f"C1 n 0 {10e-3 / (3 * math.pi)!r}\n", w)
+    _r(abs(V["n"]), "30.0")                                             # a), b): vC(0+) = vL(0+) = 30 V
+    wt0 = -cmath.phase(V["n"])                                          # vL máxima
+    il0 = abs(I["L1"]) * math.cos(cmath.phase(I["L1"]) + wt0)
+    assert abs(il0) < 1e-12                                             # iL = 0 en ese instante
+    s = _sen(f"V1 e 0 0\nR1 e n 7.5\nL1 n 0 {50e-3 / math.pi!r}\n", "V1", 30 * math.sqrt(2), w,
+             math.degrees(wt0), il0, "L1")                              # c): iR1 = iL
+    m, f, libre, _ = _modulo_fase_libre(s)
+    _r(m / math.sqrt(2), "3.33")
+    _ang(f, "11.3")
+    _r(libre, "-4.62")
+    _r(float(1 / s.tau), str(150 * math.pi))                            # e^(−150π t)
+    # d): C ∥ R2 sin fuente, desde 30 V: iR2 = vC/R2 = e^(−10π t)
+    d = _tramo_dc("R2 t 0 30\nC1 t 0 " + repr(10e-3 / (3 * math.pi)) + "\n", "C1", 30.0)
+    for t in (0.0, 0.01, 0.05):
+        assert abs(float(d.evalua(_F(repr(t)))) / 30 - math.exp(-10 * math.pi * t)) < 1e-12
+
+
+def test_12_36_dos_conmutaciones_con_corriente_senoidal():
+    a = _tramo_dc("V1 s 0 1\nR3 s 0 2\nR2 s b 10\nL1 b 0 2\n", "L1", 0.0)       # a) 0,1·(1 − e^(−5t))
+    _r(float(a.tramos[0].xinf), "0.1")
+    _r(float(1 / a.tramos[0].tau), "5")
+    t0 = 0.6                                                             # iL1(t0) = 0,095 A ⇒ t0 = 0,599 s: el libro usa 0,6
+    x0 = 0.1 * (1 - math.exp(-5 * t0))
+    _r(x0, "0.095")
+    # tras k2: L1 con 10 + 2 = 12 Ω, y la fuente de corriente (con L2 y 2 Ω en serie: no cambian a L1) saca corriente del nudo
+    s = _sen("I1 b 0 0\nR2 b a 10\nR3 a 0 2\nL1 b 0 2\n", "I1", 2.0, 10.0, math.degrees(10 * t0), x0, "L1")
+    m, f, libre, _ = _modulo_fase_libre(s)
+    _r(m / math.sqrt(2), "0.7276")
+    _r(float(1 / s.tau), "6")
+    _no(_ang, f, "-75.24")                                               # sale −75,26° con t0 = 0,6 s
+    assert abs(f - -75.24) < 0.03
+    _r(libre, "-0.167")
+    # con t0 exacto (0,5991 s) la fase es −75,75°: el libro redondeó t0 a 0,6 s
+    s2 = _sen("I1 b 0 0\nR2 b a 10\nR3 a 0 2\nL1 b 0 2\n", "I1", 2.0, 10.0,
+              math.degrees(10 * math.log(20) / 5), 0.095, "L1")
+    assert abs(_modulo_fase_libre(s2)[1] - -75.75) < 0.01
+    DISCREPANCIAS["12.36"] = (f"b) fase −75,24°: con t0 = 0,6 s sale {f:.2f}° y con t0 = ln 20/5 = 0,599 s sale −75,75°; "
+                              "el libro redondea el instante")
+
+
+def test_12_37_condensador_con_fuente_senoidal_tras_cargarse_con_corriente():
+    # a) la fuente de 0,1 A (con 1 H en serie: no cambia nada) carga C por 1 Ω + 1 Ω; τ = 2 ms
+    a = _tramo_dc("I1 0 A 0.1\nR1 A 0 1\nC1 A c 1m\nR2 c 0 1\n", "C1", 0.0)
+    _r(float(a.tramos[0].xinf), "0.1")
+    _r(float(1 / a.tramos[0].tau), "500")
+    x0 = 0.1 * (1 - math.exp(-1))                                       # t = τ = 2 ms
+    _r(x0 * 1000, "63.212")                                             # mV
+    # b) k1 se abre, k2 conecta eg = cos(1000 t) (t = 0,002 s desde que se cerró k1) a C con 1 Ω
+    s = _sen("V1 t 0 0\nC1 t c 1m\nR2 c 0 1\n", "V1", 1.0, 1000.0, math.degrees(1000 * 0.002), x0, "C1")
+    m, f, libre, _ = _modulo_fase_libre(s)
+    _r(m, "0.7071")                                                     # 0,5·√2
+    _ang(f, "69.6")
+    _r(float(1 / s.tau), "1000")
+    _no(_r, libre, "-0.1832")                                           # sale −0,18336
+    assert abs(libre - -0.1832) < 3e-4
+    DISCREPANCIAS["12.37"] = (f"b) término libre −0,1832: con vC(0+) = 63,212 mV y fase 69,59° sale {libre:.5f} "
+                              "(el libro redondea la fase a 69,6°)")
+
+
+def test_12_38_bobina_con_fuente_de_corriente_tras_el_cambio():
+    w = 100 * math.pi
+    l1 = 0.1732 / math.pi
+    V, I = _sol(f"V1 e 0 AC {220 * math.sqrt(2)!r} 0\nR1 e p 8.446\nR2 p 0 54.64\nL1 p q {l1!r}\nR3 q 0 10\n"
+                f"R4 p 0 54.64\n", w)
+    x0 = abs(I["L1"])
+    _r(x0 / math.sqrt(2), "7.035")                                      # a)
+    wt0 = -cmath.phase(I["L1"])
+    assert math.isclose(math.degrees(wt0) % 360, 46.47, abs_tol=0.01)    # fase de ig en t' = 0
+    # b) k1 abierto y ig inyectada en el nudo de L1; la figura no fija el sentido de ig: se toma el que da el libro.
+    #    El enunciado dice ig = 20√2·cos(100πt): con esa amplitud salen 16,33√2 y −9,75; la solución impresa
+    #    (1,6329√2; 7,98) corresponde a 2√2.
+    s20 = _sen(f"I1 p 0 0\nL1 p q {l1!r}\nR3 q 0 10\nR4 p 0 54.64\n", "I1", 20 * math.sqrt(2), w,
+               math.degrees(wt0), x0, "L1")
+    s2 = _sen(f"I1 p 0 0\nL1 p q {l1!r}\nR3 q 0 10\nR4 p 0 54.64\n", "I1", 2 * math.sqrt(2), w,
+              math.degrees(wt0), x0, "L1")
+    m, f, libre, _ = _modulo_fase_libre(s2)
+    _r(m / math.sqrt(2), "1.6329")
+    _ang(f, "31.47")
+    _r(libre, "7.98")
+    _r(float(1 / s2.tau), "1172.5")
+    m20, _, libre20, _ = _modulo_fase_libre(s20)
+    assert abs(m20 / math.sqrt(2) - 16.33) < 0.01 and abs(libre20 - -9.75) < 0.01
+    DISCREPANCIAS["12.38"] = ("b) con ig = 20√2 (enunciado) salen 16,33√2·cos(…) y −9,75·e^(−1172,5 t'); lo impreso "
+                              "(1,6329√2 y 7,98) corresponde a ig = 2√2. Además, «la fuente entrega energía positiva» "
+                              "no distingue iL = +Imáx de −Imáx: e·i vale lo mismo en los dos instantes")
+
+
+def test_12_39_dos_conmutaciones_con_bobina():
+    w = 100 * math.pi
+    ell = 604.45 / w
+    # el libro escribe «25,905 Ω» con coma decimal: 25,905 Ω (con 25 905 Ω no sale e^(−13,435 t))
+    net = f"L1 e n {ell!r}\nR1 n 0 12182.5\nR2 n 0 25.905\n"
+    V, I = _sol(f"V1 e 0 AC {220 * math.sqrt(2)!r} -45\n" + net, w)
+    x0 = abs(I["L1"])
+    _r(x0 / math.sqrt(2), "0.3636")                                     # a)
+    wt0 = -cmath.phase(I["L1"])
+    tr = _tramo_dc(net.replace("L1 e n", "L1 0 n"), "L1", x0)           # k2: el extremo izquierdo de L va a tierra
+    _r(x0, "0.5142")
+    _r(float(1 / tr.tramos[0].tau), "13.435")                           # b)
+    tt = 0.06759
+    x1 = float(tr.evalua(_F(repr(tt))))
+    fase = math.degrees(-math.radians(45) + wt0 + w * tt)               # fase de eg en t'' = 0
+    s = _sen("V1 e 0 0\n" + net, "V1", 220 * math.sqrt(2), w, fase, x1, "L1")      # c)
+    m, f, libre, _ = _modulo_fase_libre(s)
+    _r(m / math.sqrt(2), "0.3636")
+    _r(float(1 / s.tau), "13.435")
+    _no(_ang, f, "136.56")                                              # sale 136,62°
+    assert abs(f - 136.56) < 0.1
+    _no(_r, libre, "0.5803")                                            # sale 0,5812
+    assert abs(libre - 0.5803) < 0.002
+    DISCREPANCIAS["12.39"] = (f"c) fase 136,56° y 0,5803: salen {f:.2f}° y {libre:.4f} (el libro redondea "
+                              "t' = 67,59 ms y los ángulos intermedios; diferencia relativa < 0,2 %)")
+
+
+def test_12_41_condensador_y_fuente_dependiente():
+    net = "V1 in 0 0\nC1 in x 0.1\nR1 x 0 1\nE1 y x x 0 2\nR2 y 0 3\n"      # vC(0) = 0: k abierto, C sin carga
+    s = _sen(net, "V1", 1.0, 10.0, 0.0, 0.0, "C1")
+    _r(float(1 / s.tau), "20")                                          # Rth = 1/2 Ω
+    for t, tol in ((0.0, 3e-4), (0.05, 3e-4), (0.2, 3e-4), (0.5, 3e-4)):
+        v0 = 3 * (math.cos(10 * t) - _ev(s, t))                          # v0 = 3·V_X = 3·(eg − vC)
+        libro = 0.9486 * math.sqrt(2) * math.cos(10 * t + math.radians(63.43)) + 2.4 * math.exp(-20 * t)
+        assert abs(v0 - libro) < tol, (t, v0, libro)
+
+
+def test_12_43_cuatro_apartados_con_condensador():
+    a = _tramo_dc("I1 0 A 0.1\nR1 A 0 2\nC1 A c 500u\nR2 c 0 2\n", "C1", 0.0)
+    _r(float(a.tramos[0].xinf), "0.2")
+    _r(float(1 / a.tramos[0].tau), "500")
+    x0 = 0.063212
+    t0 = -0.002 * math.log(1 - x0 / 0.2)
+    _ang(math.degrees(1000 * t0), "43.53")                              # b) fase de eg en t' = 0
+    s = _sen("V1 t 0 0\nC1 t c 500u\nR3 c 0 2\n", "V1", 1.0, 1000.0, math.degrees(1000 * t0), x0, "C1")
+    m, f, libre, _ = _modulo_fase_libre(s)
+    _r(m, "0.707")                                                      # c)
+    _ang(f, "-1.47")
+    _r(libre, "-0.64")
+    _r(float(1 / s.tau), "1000")
+    _r(_ev(s, 0.02), "0.305")                                           # d)
+    # e) iR3 = C·dvC/dt = (eg − vC)/R3: el libro imprime iR3(0+) ≈ 0, pero KVL en t' = 0+ da (eg(0) − vC(0))/R3
+    i0 = (math.cos(1000 * t0) - x0) / 2
+    _r(i0, "0.3309")
+    libro_0 = 0.35 * math.cos(math.radians(88.53)) - 9.07e-3
+    assert abs(libro_0) < 1e-3 and abs(i0) > 0.3
+    DISCREPANCIAS["12.43"] = (f"e) iR3(0+) = {i0:.4f} A por KVL (eg(0) − vC(0))/R3; lo impreso vale ≈ 0: el libro trata "
+                              "iR3 como continua en t' = 0, pero solo lo son vC e iL; la parte permanente (0,35 A, 88,53°) sí coincide")
+
+
+def test_12_44_lazos_separados_tras_k2():
+    w = 100.0
+    V, I = _sol("V1 e 0 AC 24 0\nR1 e a 2\nL1 a 0 5m\nR2 a b 5\nC1 b 0 5m\n", w)
+    wt0 = -cmath.phase(V["a"]) + math.pi / 2                            # vL = 0 con vC > 0
+    vc0 = abs(V["b"]) * math.cos(wt0 + cmath.phase(V["b"]))
+    assert vc0 > 0
+    _r(vc0, "2.023")                                                    # a)
+    il0 = abs(I["L1"]) * math.cos(wt0 + cmath.phase(I["L1"]))
+    assert il0 > 0
+    _r(5 * il0, "58.7")                                                 # d): vL(0+) = −R·iL = −58,7 V (R = 5 Ω)
+    # tras k2: C con 2 + 5 Ω y la fuente; L con la 5 Ω de la derecha (sin fuente)
+    s = _sen("V1 e 0 0\nR1 e a 2\nR2 a b 5\nC1 b 0 5m\n", "V1", 24.0, w, math.degrees(wt0), vc0, "C1")
+    _r(float(s.tau), "0.035")                                           # b)
+    m, f, libre, _ = _modulo_fase_libre(s)
+    _r(m / math.sqrt(2), "4.66")                                        # c)
+    _ang(f, "-54.85")
+    _r(libre, "-1.77")
+    l = _tramo_dc("R3 t 0 5\nL1 t 0 5m\n", "L1", il0)
+    _r(5 * float(l.evalua(_F(0))), "58.7")
+    _r(float(1 / l.tramos[0].tau), "1000")
+
+
+def _dc(net: str):
+    from academic_core.domain.circuits.circuits import solver as S
+    from tests.test_circuits_examenes_tc_resueltos import red
+    return S.resolver_dc(red(net)).solucion
+
+
+def _vn2(s, a: str, b: str):
+    return (_F(0) if a == "0" else _F(s.tensiones[a])) - (_F(0) if b == "0" else _F(s.tensiones[b]))
+
+
+def test_12_40_estados_de_continua_antes_y_despues():
+    # Las fuentes de 0 V miden las corrientes de las bobinas; el parser las renombra V9200, V9201… por orden.
+    # Fuente de 60 V con el «+» a la izquierda (lado de L2), como se lee en la figura.
+    pre = _dc("V1 0 g 32\nR1 0 a 4\nVs g h 0\nR2 a h 12\nVu a h 0\nV2 a rt 60\nR3 rt rb 20\nR4 rb h 40\n")
+    _r(float(pre.corrientes["V9201"]), "9")                              # iL2(0+) = 9 A (hacia abajo)
+    _r(abs(float(_vn2(pre, "rt", "rb"))), "20")                          # |vC(0+)| = 20 V
+    post = _dc("V1 0 g 32\nR1 0 a 4\nVs g h 0\nR2 a h 12\nVu q h 0\nV2 q rt 60\nR3 rt rb 20\nR4 rb h 40\n")
+    _r(abs(float(post.corrientes["V9200"])), "2")                        # |iL1(∞)| = 2 A (lazo 32 V, 4 Ω, 12 Ω)
+    # Signos: con la polaridad dibujada, vC(0+) = V(arriba) − V(abajo) = −20 V y iL1 (flecha →) = −2 A
+    assert _vn2(pre, "rt", "rb") == -20 and post.corrientes["V9200"] == -2
+    DISCREPANCIAS["12.40"] = ("a) vC(0⁺) = +20 V y b) iL1(∞) = +2 A: con las polaridades y flechas dibujadas salen −20 V y "
+                              "−2 A (coinciden en módulo); iL2(0⁺) = 9 A sí coincide en signo. Solo se pide el valor "
+                              "en 0⁺ y en ∞: el transitorio de orden 3 no se ejerce")
+
+
+def test_12_42_orden_2_por_laplace_exacto():
+    from academic_core.domain.circuits.circuits import laplace_circuito as LC
+    from tests.test_circuits_examenes_tc_resueltos import red
+    # antes (k abierto): lazo único 40 V, 10 Ω, 20 Ω, L (corto), 10 Ω; C abierto
+    pre = _dc("V1 s 0 40\nR1 s x 10\nR3 x w 20\nVs w y 0\nR2 y 0 10\n")
+    il0 = abs(pre.corrientes["V9200"])
+    vc0 = _F(pre.tensiones["x"])
+    assert (il0, vc0) == (1, 30)
+    # tras cerrar k: x = Z = K_b; C ve 10 Ω ∥ 10 Ω y el lazo L–20 Ω queda con el interruptor en paralelo
+    c = red("V1 s 0 40\nR1 s x 10\nC1 x 0 2u\nR2 x 0 10\nR3 x w 20\nL1 w x 2m\n")
+    rx = LC.resolver_laplace(c, "x", condiciones={"C1": vc0, "L1": il0})
+    rw = LC.resolver_laplace(c, "w", condiciones={"C1": vc0, "L1": il0})
+    assert rx.estado == rw.estado == "SOLVED"
+    for t in (0.0, 1e-6, 1e-5, 5e-5, 2e-4):
+        vx = _eval_xt(rx.xt_texto, t)
+        vw = _eval_xt(rw.xt_texto, t)
+        i0 = vx / 10 - (vx - vw) / 20                                    # corriente por el interruptor
+        _r(i0, "2") if t == 0.0 else None
+        libro = 2 + math.exp(-1e5 * t) - math.exp(-1e4 * t)
+        assert abs(i0 - libro) < 1e-9, (t, i0, libro)
+
+
+def _eval_xt(texto: str, t: float) -> float:
+    """Evalúa «20+10·e^(-100000·t)−20·e^(-10000·t)» (solo sumas de constantes y exponenciales)."""
+    import re
+    expr = texto.replace("·", "*").replace("−", "-").replace("^", "**")
+    expr = re.sub(r"e\*\*\(([^)]*)\)", r"math.exp(\1)", expr)
+    return float(eval(expr, {"math": math, "t": t}))                      # noqa: S307 (texto del propio motor)
+
+
+def test_12_45_dos_bobinas_en_serie_y_cierre_de_k():
+    pre = _dc("V1 0 B 170\nR1 0 m 3\nVs m A 0\nR2 A t 2\nVu t B 0\n")
+    il = float(pre.corrientes["V9201"])
+    _r(il, "34")
+    _r(0.5 * 18e-3 * il ** 2, "10.4")                                    # a) energía de L2
+    # 0+: las dos bobinas conservan 34 A (fuentes de corriente); k cerrado
+    z = _dc("V1 0 B 170\nR1 0 m 3\nI1 m A 34\nR2 A t 2\nI2 t B 34\nR3 A r 5\nR4 r B 4\nI3 r B 17\n")
+    vl2 = _vn2(z, "t", "B")
+    assert vl2 == -136 and _vn2(z, "A", "B") == -68
+    _no(_r, float(vl2), "-68")                                           # b) el libro imprime −68
+    # ∞: bobinas en corto
+    f = _dc("V1 0 B 170\nR1 0 m 3\nVs m A 0\nR2 A t 2\nVu t B 0\nR3 A r 5\nR4 r B 4\nI3 r B 17\n")
+    _r(float(_vn2(f, "A", "B")), "52")                                   # c)
+    DISCREPANCIAS["12.45"] = ("b) vL2(0⁺) = −68 V: es V_A (−68 V); la bobina está en serie con la 2 Ω, que cae 34·2 = 68 V, "
+                              "así que vL2(0⁺) = −136 V. Con k cerrado iL1 = iL2 = 34 A ⇒ i(5 Ω) = 0 ⇒ V_A = V(4 Ω ∥ 17 A) = −68 V")
+
+
 def test_defecto_permanente_previo_en_otros_nudos():
     """Defecto hallado con 12.49 (2026-11-01): si el circuito previo tenía el almacenador en
     otros nudos, el permanente previo se medía en los nudos del tramo 0 y la condición inicial
@@ -1194,7 +1564,7 @@ def test_inventario_ca():
     # recuento por clase (lo que el informe y el gate citan)
     motor = con_prueba - SIN_MOTOR
     assert len(con_prueba) == 239 - len(fuera) - len(pend)
-    assert (len(motor), len(con_prueba & SIN_MOTOR), len(fuera), len(pend)) == (192, 30, 17, 0), \
+    assert (len(motor), len(con_prueba & SIN_MOTOR), len(fuera), len(pend)) == (209, 25, 5, 0), \
         (len(motor), len(con_prueba & SIN_MOTOR), len(fuera), len(pend))
 
 

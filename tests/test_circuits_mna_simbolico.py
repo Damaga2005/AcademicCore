@@ -157,10 +157,11 @@ def test_un_tipo_fuera_de_alcance_sigue_declarandose():
 
 
 def test_el_tope_de_incognitas_del_mna_se_declara():
-    # Malla densa de 10 nudos numéricos: no es serie/paralelo y pasa de 8 incógnitas.
+    # Malla densa de 14 nudos numéricos (13 incógnitas sin la referencia): no es serie/paralelo y pasa de 12
+    # (el tope era 8 hasta el 2026-11-02; ahora 12, ver `test_circuits_mna_simbolico_limites.py`).
     comps, k = [], 0
-    for i in range(10):
-        for j in range(i + 1, 10):
+    for i in range(14):
+        for j in range(i + 1, 14):
             k += 1
             comps.append(_r(f"R{k}", "1 kohm", f"n{i}", f"n{j}"))
     r = mna.equivalente_mna(_c(*comps), "n0", "n1", {})
