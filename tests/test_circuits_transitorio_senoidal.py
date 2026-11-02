@@ -18,7 +18,7 @@ solo dentro del alcance del módulo. Qué prueba este fichero y qué no:
 * **Casos cubiertos:** RC y RL en serie, divisor con Thevenin no trivial,
   offset `vo ≠ 0`, condición inicial nula y no nula, permanente previo,
   τ ≪ T y τ ≫ T, y las dos polaridades de la fuente de corriente.
-* **Rechazos probados:** dos almacenadores, `step`, `pulse`, `td ≠ 0`, dos
+* **Rechazos probados:** dos almacenadores, `step`, `pulse`, dos
   frecuencias, sin senoide, diodo, `t` float, `t < 0`.
 
 No cubre: varias frecuencias, `td ≠ 0`, ondas no senoidales, orden ≥ 2,
@@ -237,11 +237,20 @@ def test_rechaza_ondas_no_senoidales(onda):
         ts.solve_transitorio_senoidal(k, "C1", EstadoInicial("valor", F(0)))
 
 
-def test_rechaza_retardo_distinto_de_cero():
+def test_td_es_un_desfase_puro_y_coincide_con_la_forma_cerrada():
+    # va·sin(ω(t − td)) con td = 1/4 de periodo = va·sin(ωt − π/2) = −va·cos(ωt):
+    # mismo oráculo con la fuente desfasada; td no retrasa el arranque.
     k = rc()
-    k.components[0].parameters["wave"]["td"] = D("0.0001")
-    with pytest.raises(UnsupportedElementError):
-        ts.solve_transitorio_senoidal(k, "C1", EstadoInicial("valor", F(0)))
+    k.components[0].parameters["wave"]["td"] = D("0.00025")
+    sol = ts.solve_transitorio_senoidal(k, "C1", EstadoInicial("valor", F(1, 2)))
+    w, tau = 2 * mp.pi * 1000, mp.mpf("1e-4")
+    kk = w * tau
+    a = 2 / mp.sqrt(1 + kk * kk)
+    ph = mp.atan(kk) + mp.pi / 2  # fase total de la salida sin(ωt − π/2 − atan k)
+    for t in ["0", "0.00007", "0.0003", "0.0011"]:
+        tt = mp.mpf(t)
+        libre = (mp.mpf(1) / 2 + a * mp.sin(ph)) * mp.exp(-tt / tau)
+        assert cerca(sol.evalua(D(t)), a * mp.sin(w * tt - ph) + libre), t
 
 
 def test_rechaza_dos_frecuencias():

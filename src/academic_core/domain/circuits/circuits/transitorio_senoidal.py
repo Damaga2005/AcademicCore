@@ -6,9 +6,11 @@ Levanta el límite 2 de `docs/labs/CIRCUITS_FUENTES_PENDIENTES_Y_LIMITES.md`
 
 * un único almacenador (C o L) y un único tramo que empieza en t = 0;
 * fuentes V/I independientes DC (sin `wave` o `wave` de tipo `dc`) y
-  sinusoidales (`wave` de tipo `sine`, con `td = 0`), todas a **la misma
-  frecuencia**; cualquier otro tipo de onda (`step`, `pulse`), otra
-  frecuencia o `td ≠ 0` se rehúsa;
+  sinusoidales (`wave` de tipo `sine`), todas a **la misma frecuencia**;
+  `td` se trata, igual que en `solve_transient`, como un desfase puro
+  `va·sin(ω(t − td))` válido para todo t ≥ 0 (no es un retardo de
+  arranque); cualquier otro tipo de onda (`step`, `pulse`) u otra
+  frecuencia se rehúsa;
 * red lineal sin dependientes no resolubles por el Thevenin certificado.
 
 Método (superposición + tres constantes generalizadas)::
@@ -147,10 +149,6 @@ def _clasifica(circuito: Circuit) -> tuple[Decimal, list[str]]:
         if wt != "sine":
             raise UnsupportedElementError(
                 f"{c.ref}: onda {wt!r} fuera de alcance (solo dc y sine)")
-        if w["td"] != 0:
-            raise UnsupportedElementError(
-                f"{c.ref}: sine con td = {w['td']} fuera de alcance "
-                f"(se exige td = 0)")
         if freq is None:
             freq = w["freq"]
         elif w["freq"] != freq:
@@ -164,8 +162,10 @@ def _clasifica(circuito: Circuit) -> tuple[Decimal, list[str]]:
     return freq, senos
 
 
-def _copia(circuito: Circuit, nombre: str, modo: str) -> Circuit:
-    """`modo`: 'dc' (senoide→offset vo), 'ac' (DC→0, senoide→va)."""
+def _copia(circuito: Circuit, nombre: str, modo: str,
+           activa: str | None = None) -> Circuit:
+    """`modo`: 'dc' (senoide→offset vo) o 'ac' (todo a 0 salvo la senoide
+    `activa`, que vale `va`)."""
     out = Circuit(f"{circuito.name}-{nombre}")
     for c in circuito.components:
         w = _wave(c)
@@ -175,9 +175,11 @@ def _copia(circuito: Circuit, nombre: str, modo: str) -> Circuit:
                       if k != "wave"}
             if modo == "dc":
                 valor = w["vo"] if es_sin else c.value
+            elif es_sin and c.ref.upper() == activa:
+                valor = w["va"]
             else:
-                valor = w["va"] if es_sin else Quantity(Decimal(0),
-                                                        c.value.unit)
+                valor = Quantity(Decimal(0),
+                                 w["va"].unit if es_sin else c.value.unit)
             out.add(Component(c.ref, c.type, valor, dict(c.pins), params,
                               dict(c.metadata or {})))
         else:
@@ -236,8 +238,8 @@ def solve_transitorio_senoidal(circuito: Circuit, ref: str,
         omega = Decimal(2) * decimal_pi(make_context()) * freq
     traza.anade("ASSUME", "TRES_CONSTANTES",
                 f"senoides {', '.join(senos)} a f = {freq} Hz "
-                f"(ω = {omega} rad/s), td = 0",
-                motivo="alcance declarado: una frecuencia, un tramo en t = 0")
+                f"(ω = {omega} rad/s)",
+                motivo="alcance declarado: una frecuencia, un tramo en t = 0, td = desfase")
 
     rth = _rth_vista(circuito, ref, redes, traza)
     tau = rth * valor if tipo == "C" else valor / rth
@@ -258,8 +260,22 @@ def solve_transitorio_senoidal(circuito: Circuit, ref: str,
 
     x_dc = _permanente(_copia(circuito, "dc", "dc"), tipo, ref, redes, traza,
                        "DC de las senoides (offset vo)")
-    p_re, p_im = _fasor_almacenador(_copia(circuito, "ac", "ac"), freq, tipo,
-                                    ref, redes)
+    p_re = p_im = Decimal(0)
+    for c in circuito.components:
+        if c.ref.upper() not in senos:
+            continue
+        td = _wave(c)["td"]
+        a_re, a_im = _fasor_almacenador(
+            _copia(circuito, "ac", "ac", c.ref.upper()), freq, tipo, ref,
+            redes)
+        # va·sin(ω(t−td)) = Re[va·e^{−j(π/2+ω·td)}·e^{jωt}]; _fasor_almacenador
+        # ya aplica −j (π/2), aquí solo el giro e^{−jω·td}
+        with con_precision():
+            ctx = make_context()
+            g = omega * td
+            cg, sg = decimal_cos(g, ctx), decimal_sin(g, ctx)
+            p_re += a_re * cg + a_im * sg
+            p_im += a_im * cg - a_re * sg
     with con_precision():
         x_ss0 = _frac(x_dc) + p_re
         signo = "−" if p_im < 0 else "+"
@@ -318,7 +334,8 @@ def _verifica_numerico(circuito: Circuit, sol: SolucionSenoidal) -> None:
     num = solve_transient(gemelo, cfg)
     if num.status != TransientStatus.COMPLETED:
         raise InvarianteRota(
-            f"el numérico no completa la verificación: {num.status}")
+            f"el numérico no completa la verificación: {num.status} "
+            f"({"; ".join(num.diagnostics)})")
     a, b = _redes_elemento(circuito, ref)[1]
     va = num.node_trajectory(a) or ()
     vb = num.node_trajectory(b) or ()
