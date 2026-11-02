@@ -1,5 +1,12 @@
 # Changelog
 
+## 2026-11-02 (2) - Circuitos: lectura manual de los ítems C y D del triaje de oráculos
+
+- Nueva §5 en `docs/labs/CIRCUITS_ORACULOS_TRIAJE.md`: 32 ítems (6 de nivel D y 26 de nivel C). De cada uno se leyó la primera o las dos primeras funciones de prueba que citan el símbolo, no todas.
+- Resultado: **8** con segunda vía independiente observada (scipy, numpy, otro solucionador del repo o el modelo directo), **10** con forma cerrada o valor de referencia a mano, **8** sin oráculo independiente visto en lo leído (`CI-CCE-07`, `-12`, `-32`, `CI-RF-02`, `-15`, `CI-PW-15`, `CI-ME-02`, `CI-CT-09`) y los 6 de D, de los que `CI-CCE-06` revela que las supermallas no están (ya declarado en la matriz).
+- El triaje subestimó tres ítems más (`CI-AC-26`, `CI-AN-52`, `CI-RF-20`). El triaje regenerado da 175 ítems sin indicio por nombre (A 73, B 70, C 26, D 6), no 182: las tablas de §1 y §4 **no se regeneraron** y conservan las cifras antiguas.
+- **No prueba nada más**: es un juicio no contrastado por una segunda persona, sobre una muestra parcial de las pruebas de cada ítem. Los niveles A y B (143 ítems) no se han leído. No cambia el estado de ningún ítem en `CIRCUITS_MATRIX.md`. Solo documentación; no se ejecutó la suite para este cambio.
+
 ## 2026-11-02 (1) - Circuitos: suite `test_circ*` ejecutada entera en local, y dos correcciones de la matriz
 
 - **Comando por fichero** (`QT_QPA_PLATFORM=offscreen PYTHONPATH=src python -m pytest <fichero> -p no:cacheprovider -q`), con `pytest==9.1.1` (el del lock), `pytest-qt`, `pytest-xdist`, PySide6 6.12.0 y ngspice 42 instalados en el entorno. **201 ficheros** (los 200 `tests/test_circ*.py` y `tests/test_mathlab_circuits_ci0.py`), todos con código de salida 0.
