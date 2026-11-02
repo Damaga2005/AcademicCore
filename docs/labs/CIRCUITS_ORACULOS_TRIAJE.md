@@ -286,3 +286,38 @@ El triaje regenerado hoy (`PYTHONPATH=src python tests/circuits_matriz_triaje.py
 * El triaje **subestimó** en `CI-AC-26`, `CI-AN-52` y `CI-RF-20` (oráculo `scipy`/`numpy` real que no detectó) y en `CI-RF-10` (ya anotado). No encontré una **sobreestimación** nueva en estos 32 ítems, pero esos ítems por definición no tenían señal fuerte: la sobreestimación (§2) afecta a A y B, que no se han leído aquí.
 * Siguen sin leerse en esta pasada los 70 ítems de nivel B y los 73 de nivel A.
 * No se ha comprobado la **completitud** de ningún conjunto de soluciones («todas las soluciones», «dos topologías») ni la **cobertura de dominio** (singularidades, estabilidad numérica).
+
+## 6. Muestra sembrada de los niveles A y B (2026-11-02)
+
+> **Es una muestra, no una revisión de los 143 ítems.** 15 ítems de nivel A y 15 de nivel B elegidos con `random.Random(20261102)` sobre el triaje regenerado (A 73, B 70). De cada uno se leyó **la primera función de prueba que cita el símbolo y contiene la señal que decide el nivel** (hasta 14 líneas; en un caso, el resto de la función). Con 15 ítems por nivel, los porcentajes son indicativos y **no** admiten intervalos de confianza útiles. El juicio es de quien lo leyó y no está contrastado por una segunda persona. No cambia el estado de ningún ítem.
+
+Muestra A: `CI-RF-21`, `CI-AC-18`, `CI-ME-16`, `CI-CCE-14`, `CI-AN-16`, `CI-PW-06`, `CI-AC-15`, `CI-CCE-29`, `CI-PW-04`, `CI-PW-13`, `CI-PW-18`, `CI-AC-43`, `CI-PW-03`, `CI-PW-11`, `CI-DEV-30`.
+Muestra B: `CI-AN-53`, `CI-DEV-37`, `CI-ME-03`, `CI-DEV-10`, `CI-CCE-03`, `CI-RF-05`, `CI-AC-22`, `CI-DEV-09`, `CI-AC-20`, `CI-AC-21`, `CI-RF-17`, `CI-PW-21`, `CI-AC-19`, `CI-CCE-34`, `CI-DEV-33`.
+
+### 6.1 Nivel A (señal fuerte): 11 de 15 con oráculo independiente real
+
+| Veredicto | Ítems | Detalle |
+|---|---|---|
+| Oráculo independiente real | `CI-RF-21` (identidad `Γ ↔ Z` recalculada aparte), `CI-AC-18`, `CI-AC-15` (x(∞) y Rth por DC y Thévenin), `CI-ME-16` (`brentq` de scipy), `CI-CCE-14` (barrido numpy con memoria), `CI-AN-16` (`sympy.limit`), `CI-PW-06` (`expm` de scipy), `CI-CCE-29` (Shockley en mpmath), `CI-PW-04` y `CI-PW-03` (`integrate.quad`), `CI-PW-13` (funciones de Bessel de scipy) | 11 |
+| Parcial | `CI-PW-18` (cierres a mano del spec y un `quad` para la conducción), `CI-PW-11` (cierres a mano y un balance de energía), `CI-AC-43` (ngspice real, ver §6.3) | 3 |
+| **No independiente (sobreestimado)** | `CI-DEV-30`: recalcula con constantes la misma fórmula de `Vt` y `γ`; «oráculo» está en el nombre de la prueba | 1 |
+
+### 6.2 Nivel B (solo señales débiles): 2 de 15 tenían un oráculo real
+
+| Veredicto | Ítems |
+|---|---|
+| Oráculo independiente real que el triaje no vio (subestimado) | `CI-ME-03` (Monte Carlo sembrado contra el GUM analítico, 1 %), `CI-DEV-09` (`np.polyfit`) |
+| Valor o forma cerrada a mano / referencia | `CI-AN-53`, `CI-DEV-37`, `CI-DEV-10`, `CI-CCE-03`, `CI-AC-21`, `CI-DEV-33`, `CI-AC-22`, `CI-AC-20`, `CI-AC-19` |
+| Reimplementa la misma fórmula o es trivial | `CI-RF-05`, `CI-RF-17` (Hammerstad), `CI-PW-21` (Peukert), `CI-CCE-34` (serie E: solo `4k7 → 4700`) |
+
+### 6.3 Hallazgos que no son de nivel
+
+1. **Una misma función de prueba sostiene varios ítems.** `test_clamp_parte_en_t_estrella_y_clava` es la que decide `CI-AC-19`, `-20` y `-22`; `test_treball_1` (un solo tramo) decide `CI-AC-15` y `CI-AC-18`. El oráculo es real, pero esa función **no ejerce lo que dicen los títulos**: «conmutaciones múltiples», «dos interruptores», «zener, dos diodos». Es una cobertura de ítem inferida por nombre de símbolo, no por alcance. Qué otras funciones los cubren no se comprobó.
+2. **Contraste con ngspice que pasa en silencio.** `tests/test_f8j_small_signal_ac.py` (5 apariciones de `if ng_exe:`; el ítem `CI-AC-43` lo cita) ejecuta el contraste solo si encuentra ngspice y, si no, la prueba **pasa sin contrastar nada**. Es el patrón que `AGENTS.md` pide evitar (un verificador no debe convertir «no pude comprobar» en éxito). Además usa **un diodo a 1 kHz**, no la «respuesta en frecuencia de la etapa» del título. Es una prueba F8: **no se ha modificado** (§21.3 d). El patrón no se repite en otros ficheros: 97 usan `skip` explícito.
+3. **Rutas locales de Windows** (`C:\Users\dmart\…`) como primera candidata de ngspice en ese mismo fichero. Inocuo en Linux, pero acopla la prueba a una máquina.
+
+### 6.4 Fiabilidad del triaje, ahora con 43 ítems leídos (13 de §2 + estas 30)
+
+* Nivel A: en esta muestra, 11 de 15 con oráculo real, 3 parciales, 1 sobreestimado. Sumado a §2 (DEV-11, PW-22 y DEV-06 sobreestimados), el nivel A **sobreestima en una fracción no despreciable**; con estas muestras no se puede acotar cuánto.
+* Nivel B: 2 de 15 tenían un oráculo real (más AC-23 de §2): el nivel B **subestima en una minoría**.
+* **Sin leer** tras esta pasada: 58 ítems de nivel A y 55 de nivel B (los de la muestra se leyeron a medias: una función por ítem).

@@ -1,5 +1,12 @@
 # Changelog
 
+## 2026-11-02 (4) - Circuitos: muestra sembrada de los niveles A y B del triaje de oráculos
+
+- Nueva §6 en `docs/labs/CIRCUITS_ORACULOS_TRIAJE.md`: 15 ítems de nivel A y 15 de nivel B (semilla `20261102`), una función de prueba por ítem. **Es una muestra, no la revisión de los 143 ítems**; 58 de A y 55 de B siguen sin leer.
+- Resultado: nivel A, 11 de 15 con oráculo independiente real, 3 parciales y 1 sobreestimado (`CI-DEV-30`); nivel B, 2 de 15 con oráculo real que el triaje no vio (`CI-ME-03`, `CI-DEV-09`), 9 con valores a mano y 4 que reimplementan la misma fórmula o son triviales.
+- Hallazgos: (1) una misma función sostiene varios ítems (`test_clamp_parte_en_t_estrella_y_clava`: `CI-AC-19/20/22`; `test_treball_1`: `CI-AC-15/18`) sin ejercer lo que dicen sus títulos; (2) `test_f8j_small_signal_ac.py` solo contrasta con ngspice si lo encuentra y, si no, pasa en silencio (patrón que `AGENTS.md` pide evitar); es una prueba F8 y **no se modificó**; (3) rutas locales de Windows como primera candidata de ngspice en ese fichero.
+- Los porcentajes de la muestra son indicativos (15 ítems por nivel). No cambia el estado de ningún ítem de `CIRCUITS_MATRIX.md`. Solo documentación; no se ejecutó la suite para este cambio.
+
 ## 2026-11-02 (3) - Circuitos: estado real de CI-10, CI-11 y CI-13 a CI-16 en §21.2.2
 
 - `CIRCUITS_LAB.md` §21.2.2 gana seis filas (antes esas fases no tenían ninguna). Ninguna se declara cerrada. Método: se contrastó la fila de cada fase de §21.2 con los módulos, pruebas, migraciones y UI que existen, por nombres de símbolo y lectura de cabeceras; es una **búsqueda**, no una auditoría: algo puede existir con otro nombre.
