@@ -1,5 +1,13 @@
 # Changelog
 
+## 2026-11-02 (1) - Circuitos: suite `test_circ*` ejecutada entera en local, y dos correcciones de la matriz
+
+- **Comando por fichero** (`QT_QPA_PLATFORM=offscreen PYTHONPATH=src python -m pytest <fichero> -p no:cacheprovider -q`), con `pytest==9.1.1` (el del lock), `pytest-qt`, `pytest-xdist`, PySide6 6.12.0 y ngspice 42 instalados en el entorno. **201 ficheros** (los 200 `tests/test_circ*.py` y `tests/test_mathlab_circuits_ci0.py`), todos con código de salida 0.
+- **Recuento**: 4778 pruebas pasadas, 2 omitidas, 0 fallos, 0 errores. Se contó desde los puntos de los logs completos por fichero (no hay línea de totales: el `-q` de la línea de órdenes se suma al de `addopts` y la suprime). Las 2 omitidas son de `test_circuits_ci4_cierre_ui.py:228` (`pdflatex` no está instalado): **esa parte no se ejecutó**.
+- La entrada (7) de ayer dejaba 44 ficheros fallando «por el entorno» (`libEGL.so.1`, `pytest-qt`). Con el entorno completo no falla ninguno. Con `pytest` 9.2.0 fallan 2 pruebas de `test_circuits_ci9_lab_no_verificados_oraculos.py` (`pytest.approx` rechaza `rel=Fraction`); con 9.1.1 pasan. No se ha tocado esa prueba: queda como fragilidad ante una versión de `pytest` posterior al lock.
+- **Matriz** (`CIRCUITS_MATRIX.md`, regenerada): `CI-CCE-06` («supermallas») declara ahora que `metodo_mallas` solo admite R y V y que no implementa supermallas (rechaza la fuente de corriente y remite a NODAL/MNA); con límite declarado pasa de 124 a 125 de 260. La nota 5 ya no dice que CI-10, CI-11 y CI-13 a CI-16 estén «sin empezar»: no tienen fila en §21.2.2 ni gate propio, pero su contenido existe en parte bajo otras olas; **su estado no está establecido**.
+- **Lo que no prueba**: solo una ejecución local, en un único entorno. No se ejecutaron `test_f8*`, `test_eng_*`, `test_e0*`, `test_f15*` ni la CI de GitHub. No se comprobó la flakiness. Que pasen no prueba que los 260 ítems sean correctos: el triaje de oráculos sigue sin evaluar ítem por ítem (solo se han leído los 6 de nivel D).
+
 ## 2026-11-01 (8) - Circuitos: diodo Zener nativo en el solver a tramos
 
 - `ModeloDiodo(kind="ZENER", vgamma, vz)` en `tramos.py` con tres estados: `OFF` (−Vz ≤ V(A)−V(K) ≤ Vγ), `ON` (directo) y `BRK` (ruptura inversa, V(K)−V(A) = Vz con i(K→A) ≥ 0). Lo admiten `solve_piecewise`, `prueba_estado`, `panel_hipotesis` y `barrido_caracteristica`; las refutaciones dicen «debería romper».
