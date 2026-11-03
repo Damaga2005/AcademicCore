@@ -1,5 +1,19 @@
 # Changelog
 
+## 2026-11-03 - Circuitos CI-4: `.param`, bloques de serie, biblioteca con procedencia, informe DOCX/PDF y rendimiento (sin cierre formal)
+
+Trabaja los huecos de §7 que `GATE-CIRCUITS-LAB-CI0-CI5-CIERRE.md` §4.3 dejaba abiertos. Gate: `GATE-CIRCUITS-LAB-CI4-14.md`.
+
+- **§7.2 `.param`**: globales, por hoja y por instancia (`params:`); el valor de una pieza puede ser `{Rf/Ri}`. Nuevo `circuits/parametros.py`; `Circuit.parametros` se guarda como `*@param` y `circuits/1` lleva `params`/`expr` solo cuando existen. Falla cerrado (ciclo, nombre sin definir, borrar en uso). SPICE: se exportan `.param`, `{expr}` y `params:` (ngspice 42 no lee `4k7` entre llaves: los números salen en decimal llano) y se importan `.param` y expresiones de R/C/L/V/I. Cierra el «`.param` no se reexporta» de CI-5.
+- **§7.2 bloques de serie**: etapa EC, par diferencial, espejo de corriente y Sallen-Key paso bajo (`circuits/bloques_serie.py`), modelos docentes declarados; contrastados con fórmula cerrada, bisección propia y ngspice.
+- **§7.3 biblioteca `circuit-library/1`** con la regla de procedencia aplicada al validar; de serie solo «Genéricos de aula» (ninguna pieza comercial: no hay hojas verificadas); biblioteca de usuario por proyecto (migración 025) con importar/exportar validado. **§7.8** «fuera de límites tras el OP» en «Punto Q…» (lo no evaluable sale «no comprobado»).
+- **§7.9** informe en **DOCX** (`documents/render_docx.py`, stdlib, determinista; leído por el adaptador del repo y por python-docx) y **PDF** (`ui/informe_pdf.py`, Qt; leído por pypdf).
+- **§7.12**: el bucle de pines del lienzo era O(N²); índice, cachés, minimapa en pixmap y nivel de detalle por debajo de 10 px. 2 000 piezas 168 → 11,5–14 ms; 5 000 piezas 320 → 13,7–17,5 ms (`grab()` sin pantalla). 60 fps a 2 000 **no** es estable en la rejilla densa (14–21,5 ms).
+- **Spec**: filas de §21.2.2 actualizadas (CI-R con CI-R.5/CI-R.7, CI-4, CI-5, CI-8 con 166 fichas medidas, y CI-12 añadida); §13.9 dice olas 21–38. `CIRCUITS_MATRIX.md` regenerado con `circuits_matriz_logica.py --write`: solo cambian las listas de ficheros de prueba de 6 ítems; siguen 260 enlazados.
+- Pruebas nuevas: 105 (+ 5 contra ngspice, marcadas `external`; + 2 `perf`); 20 mutaciones a mano, todas detectadas con las pruebas finales.
+- **No probado**: piezas comerciales, `.lib` de fabricante, `.param` en modelos de semiconductores, `params:` al importar, Word/LibreOffice/LTspice/PSpice reales, GPU real, §21.3 (b) y CI de GitHub.
+- Suite completa sin `slow/perf/external/integration`: en ejecución al hacer este commit; el resultado se anota en el commit siguiente.
+
 ## 2026-11-02 (10) - Circuitos: límites 1, 3, 4 y 5 atacados (todos parciales)
 
 - **5:** `mna_simbolico._det` por programación dinámica; `TOPE_MNA` 8 → 12. Malla completa: 10 incógnitas 14 s → 0,3 s; 12 → 1,4 s; 14 → 8 s; 16 → 44 s (medición única).
