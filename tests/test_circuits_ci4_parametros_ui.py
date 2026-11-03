@@ -117,3 +117,17 @@ def test_parametros_de_instancia_de_bloque(qtbot, core, monkeypatch):
     plano = B.aplanar(_stored(core), core.engineering.load_bloques("P", "div"))
     assert sorted(c.value.to_base() for c in plano.components if c.type == "R") == [
         Decimal("4700"), Decimal("8000")]
+
+
+def test_colocar_bloque_de_serie(qtbot, core, monkeypatch):
+    panel = _panel(qtbot, core)
+    assert panel.btn_serie.isEnabled()
+    _responde(monkeypatch, {"nombre": "sallen_key_pb"})
+    panel._bloque_serie()
+    x = [c for c in _stored(core).components if c.type == "X"]
+    assert len(x) == 1 and x[0].parameters["sheet"] == "sallen_key_pb"
+    lib = core.engineering.load_bloques("P", "div")
+    assert "sallen_key_pb" in lib and "modelo docente" in lib["sallen_key_pb"].notas
+    # deshacer quita la instancia; la hoja se queda en la biblioteca (como al agrupar)
+    panel._undo()
+    assert not [c for c in _stored(core).components if c.type == "X"]

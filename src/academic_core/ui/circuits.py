@@ -307,11 +307,14 @@ class EngineeringPanel(QWidget):
         self.btn_pull = QPushButton("Traer")
         self.btn_library = QPushButton("Biblioteca…")
         self.btn_params = QPushButton("Parámetros…")
+        self.btn_serie = QPushButton("Bloques de serie…")
         for b, tip in ((self.btn_share, "Publicar las hojas de este circuito en la biblioteca del proyecto"),
                        (self.btn_pull, "Traer a este circuito las hojas que ya tiene el proyecto"),
                        (self.btn_library, "Ver las hojas del circuito: renombrar o borrar las que no se usan"),
                        (self.btn_params, "Los .param del circuito (o de la hoja que editas): un valor "
-                                         "puede ser {Rf/Ri}")):
+                                         "puede ser {Rf/Ri}"),
+                       (self.btn_serie, "Colocar una etapa EC, un par diferencial, un espejo de "
+                                        "corriente o un Sallen-Key (modelos docentes)")):
             b.setProperty("class", "subtle")
             b.setToolTip(tip)
             edit.addWidget(b)
@@ -484,6 +487,7 @@ class EngineeringPanel(QWidget):
         self.btn_pull.clicked.connect(self._traer)
         self.btn_library.clicked.connect(self._biblioteca)
         self.btn_params.clicked.connect(self._parametros)
+        self.btn_serie.clicked.connect(self._bloque_serie)
         self.btn_snapshot.clicked.connect(self._snapshot)
         self.btn_export_img.clicked.connect(self._exportar_esquema)
         self.btn_versions.clicked.connect(self._versions)
@@ -528,6 +532,7 @@ class EngineeringPanel(QWidget):
         self.btn_pull.setEnabled(bool(self.project and self.circuit_name))
         self.btn_library.setEnabled(bool(self.project and self.circuit_name))
         self.btn_params.setEnabled(bool(self.project and self.circuit_name))
+        self.btn_serie.setEnabled(bool(self.project and self.circuit_name))
         for b, tip in ((self.btn_new_ckt, "Elige o crea primero un proyecto"),
                        (self.btn_add_comp, "Elige primero un circuito"),
                        (self.btn_equiv, "Elige un circuito primero"),
@@ -1049,6 +1054,32 @@ class EngineeringPanel(QWidget):
             show_ui_error(self, e, "Parámetros")
             return
         self._edit(P.reemplaza_parametros, nuevos)
+
+    def _bloque_serie(self) -> None:
+        """Coloca un bloque de serie (§7.2): su hoja entra en la biblioteca del circuito."""
+        from academic_core.domain.circuits.circuits import bloques_serie as BS
+        actual = self._current_circuit()
+        if actual is None:
+            return
+        filas = BS.catalogo_serie()
+        v = prompt_form(self, "Component",
+                        [("nombre", "Bloque", [(f["titulo"], f["nombre"]) for f in filas], "combo")],
+                        context="Se coloca como bloque y su hoja entra en la biblioteca del circuito; "
+                                "doble clic en él para cambiar sus parámetros. " + BS.PROCEDENCIA + ".",
+                        primary="Colocar")
+        if not v:
+            return
+        antes = dict(self._bloques)
+        try:
+            lib, nombre = BS.anade_a_biblioteca(self._bloques, v["nombre"])
+        except Exception as e:
+            show_ui_error(self, e, "Bloques de serie")
+            return
+        self._bloques = lib
+        xs = [int(c.metadata["x"]) for c in actual.components
+              if isinstance((c.metadata or {}).get("x"), int)]
+        if not self._edit(S.place_block, lib[nombre], (max(xs) + 12) if xs else 0, 0):
+            self._bloques = antes
 
     def _biblioteca(self) -> None:
         """El catálogo de hojas: renombrar o borrar sin salir a agrupar/desagrupar."""
