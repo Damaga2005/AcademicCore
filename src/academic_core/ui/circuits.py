@@ -308,13 +308,19 @@ class EngineeringPanel(QWidget):
         self.btn_library = QPushButton("Biblioteca…")
         self.btn_params = QPushButton("Parámetros…")
         self.btn_serie = QPushButton("Bloques de serie…")
+        self.btn_piezas = QPushButton("Componentes…")
+        self.btn_import_lib = QPushButton("Importar componentes…")
         for b, tip in ((self.btn_share, "Publicar las hojas de este circuito en la biblioteca del proyecto"),
                        (self.btn_pull, "Traer a este circuito las hojas que ya tiene el proyecto"),
                        (self.btn_library, "Ver las hojas del circuito: renombrar o borrar las que no se usan"),
                        (self.btn_params, "Los .param del circuito (o de la hoja que editas): un valor "
                                          "puede ser {Rf/Ri}"),
                        (self.btn_serie, "Colocar una etapa EC, un par diferencial, un espejo de "
-                                        "corriente o un Sallen-Key (modelos docentes)")):
+                                        "corriente o un Sallen-Key (modelos docentes)"),
+                       (self.btn_piezas, "Colocar una pieza de la biblioteca (genéricos de aula y las "
+                                         "del proyecto), con su procedencia y sus límites"),
+                       (self.btn_import_lib, "Añadir a la biblioteca del proyecto las piezas de un "
+                                             "JSON circuit-library/1")):
             b.setProperty("class", "subtle")
             b.setToolTip(tip)
             edit.addWidget(b)
@@ -488,6 +494,8 @@ class EngineeringPanel(QWidget):
         self.btn_library.clicked.connect(self._biblioteca)
         self.btn_params.clicked.connect(self._parametros)
         self.btn_serie.clicked.connect(self._bloque_serie)
+        self.btn_piezas.clicked.connect(self._pieza_biblioteca)
+        self.btn_import_lib.clicked.connect(self._importar_componentes)
         self.btn_snapshot.clicked.connect(self._snapshot)
         self.btn_export_img.clicked.connect(self._exportar_esquema)
         self.btn_versions.clicked.connect(self._versions)
@@ -533,6 +541,8 @@ class EngineeringPanel(QWidget):
         self.btn_library.setEnabled(bool(self.project and self.circuit_name))
         self.btn_params.setEnabled(bool(self.project and self.circuit_name))
         self.btn_serie.setEnabled(bool(self.project and self.circuit_name))
+        self.btn_piezas.setEnabled(bool(self.project and self.circuit_name))
+        self.btn_import_lib.setEnabled(bool(self.project))
         for b, tip in ((self.btn_new_ckt, "Elige o crea primero un proyecto"),
                        (self.btn_add_comp, "Elige primero un circuito"),
                        (self.btn_equiv, "Elige un circuito primero"),
@@ -1080,6 +1090,51 @@ class EngineeringPanel(QWidget):
               if isinstance((c.metadata or {}).get("x"), int)]
         if not self._edit(S.place_block, lib[nombre], (max(xs) + 12) if xs else 0, 0):
             self._bloques = antes
+
+    def _pieza_biblioteca(self) -> None:
+        """Coloca una pieza de la biblioteca de componentes (§7.3) y dice su procedencia."""
+        from academic_core.domain.circuits.circuits.biblioteca_componentes import avisos_de
+        actual = self._current_circuit()
+        if actual is None:
+            return
+        try:
+            piezas = self.eng.piezas_disponibles(self.project)
+        except Exception as e:
+            show_ui_error(self, e, "Componentes")
+            return
+        v = prompt_form(self, "Component",
+                        [("id", "Pieza", [(f"{p.category} · {p.name} ({p.provenance})", p.id)
+                                          for p in piezas], "combo")],
+                        context="Las de serie son genéricos de aula (no físicos). El laboratorio no "
+                                "trae piezas comerciales: no inventa datos de hoja de datos (§7.3).",
+                        primary="Colocar")
+        if not v:
+            return
+        item = next(p for p in piezas if p.id == v["id"])
+        xs = [int(c.metadata["x"]) for c in actual.components
+              if isinstance((c.metadata or {}).get("x"), int)]
+        if self._edit(S.place_item, item, (max(xs) + 8) if xs else 0, 0):
+            avisos = avisos_de(item)
+            if avisos:
+                # §7.3: aviso visible de procedencia (no físico, aproximado, de usuario)
+                self.status.setText(" · ".join(avisos))
+
+    def _importar_componentes(self) -> None:
+        """Pega un JSON `circuit-library/1`: se valida entero antes de guardarlo."""
+        if not self.project:
+            return
+        v = prompt_form(self, "Component", [("json", "JSON circuit-library/1", "", "text")],
+                        context="Las piezas de «hoja de datos» necesitan su referencia; un fallo "
+                                "rechaza la importación entera.", primary="Importar")
+        if not v or not v["json"].strip():
+            return
+        try:
+            ids = self.eng.importar_componentes(self.project, v["json"])
+        except Exception as e:
+            show_ui_error(self, e, "Importar componentes")
+            return
+        information(self, "Importar componentes",
+                    f"Añadidas: {', '.join(ids)}" if ids else "No había piezas nuevas.")
 
     def _biblioteca(self) -> None:
         """El catálogo de hojas: renombrar o borrar sin salir a agrupar/desagrupar."""

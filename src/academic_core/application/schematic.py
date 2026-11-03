@@ -179,6 +179,22 @@ def place(circuit: Circuit, spec, x: int, y: int, parameters: dict, ref: str = "
     return _rebuild(circuit, [*circuit.components, comp])
 
 
+def place_item(circuit: Circuit, item, x: int, y: int, ref: str = "") -> Circuit:
+    """Add a piece of the component library (§7.3) at (x, y), with its defaults and limits."""
+    from academic_core.domain.circuits.circuits.biblioteca_componentes import componente_de
+    used = set(circuit.nets)
+    pins = {}
+    for pin in COMPONENT_PINS[item.kind.upper()]:
+        n = 1
+        while f"n{n}" in used:
+            n += 1
+        used.add(f"n{n}")
+        pins[pin] = f"n{n}"
+    comp = componente_de(item, (ref or next_ref(circuit, item.kind.upper())).upper(), pins)
+    comp.metadata.update({"x": int(x), "y": int(y), "rot": 0})
+    return _rebuild(circuit, [*circuit.components, comp])
+
+
 def place_block(circuit: Circuit, hoja, x: int, y: int, ref: str = "") -> Circuit:
     """Add a block instance of ``hoja`` at (x, y); every pin starts on its own fresh net.
 

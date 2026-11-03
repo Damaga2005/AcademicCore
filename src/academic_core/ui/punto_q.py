@@ -69,10 +69,11 @@ class PuntoQPanel(QWidget):
         for indice, (nodo, tension) in enumerate(nodos):
             self.tabla_nodos.setItem(indice, 0, QTableWidgetItem(str(nodo)))
             self.tabla_nodos.setItem(indice, 1, QTableWidgetItem(str(tension)))
+        limites = "\n".join(getattr(vista, "limites", ()) or ())
         if etapa is None:
             motivo = getattr(vista, "motivo", "")
-            self.etiqueta.setText(motivo if motivo else
-                                  "punto de trabajo y parametros incrementales")
+            texto = motivo if motivo else "punto de trabajo y parametros incrementales"
+            self.etiqueta.setText(texto + ("\n" + limites if limites else ""))
             return
         if getattr(etapa, "estado", "SOLVED") != "SOLVED":
             self.etiqueta.setText(getattr(etapa, "motivo", "") or "sin respuesta")
