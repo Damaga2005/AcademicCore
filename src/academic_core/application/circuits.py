@@ -1288,6 +1288,16 @@ class CircuitsService:
                                enunciado=enunciado, hipotesis=hipotesis, notas=notas)
         return render_informe(doc, formato)
 
+    def informe_practica_docx(self, project: str, circuit_name: str, *, titulo: str = "",
+                              enunciado: str = "", hipotesis: str = "", notas: str = "") -> bytes:
+        """El informe de práctica (§7.9) como DOCX (bytes deterministas)."""
+        from academic_core.documents import render_docx
+        from academic_core.domain.circuits.circuits.salidas import informe_practica
+        circuito, biblioteca = self._circuito_y_biblioteca(project, circuit_name)
+        return render_docx.render(informe_practica(
+            circuito, biblioteca, titulo=titulo, enunciado=enunciado, hipotesis=hipotesis,
+            notas=notas))
+
     def simulate_circuit(self, project: str, circuit_name: str,
                          analyses: tuple[Any, ...] = ("op",),
                          backend: S.SimulationBackend | None = None) -> S.SimulationResult:

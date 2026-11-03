@@ -2339,7 +2339,8 @@ class EngineeringPanel(QWidget):
 
     _SALIDA_FILTROS = {"bom": ("CSV (*.csv)", ".csv"),
                        "netlist": ("Netlist (*.cir *.net)", ".cir"),
-                       "informe": ("Markdown (*.md)", ".md"),
+                       "informe": ("Markdown (*.md);;HTML (*.html);;LaTeX (*.tex);;"
+                                   "Word (*.docx);;PDF (*.pdf)", ".md"),
                        "spice": ("SPICE (*.cir *.sp)", ".cir"),
                        "arbol": ("Texto (*.txt)", ".txt"),
                        "circuitikz": ("LaTeX (*.tex)", ".tex")}
@@ -2422,16 +2423,42 @@ class EngineeringPanel(QWidget):
             texto = self._spice_para_destino(texto)
             if texto is None:
                 return
-        path, _ = QFileDialog.getSaveFileName(
+        path, elegido = QFileDialog.getSaveFileName(
             self, "Exportar salida", f"{self.circuit_name or 'circuito'}{ext}", filtro)
         if not path:
             return
         try:
-            Path(path).write_text(texto, encoding="utf-8")
+            if clave == "informe":
+                path = str(self.guardar_informe(path, elegido))
+            else:
+                Path(path).write_text(texto, encoding="utf-8")
         except Exception as e:
             show_ui_error(self, e, "Exportar salida")
             return
         information(self, "Salida exportada", f"Guardada en {path}.")
+
+    def guardar_informe(self, path: str, filtro: str = ""):
+        """§7.9: el informe en el formato del filtro elegido (o de la extensión).
+
+        Markdown, HTML y LaTeX salen del dominio; DOCX, del renderizador de
+        `documents/`; PDF, del HTML paginado por Qt (sin `pdflatex`).
+        """
+        from pathlib import Path
+        formatos = {".md": "md", ".html": "html", ".tex": "latex", ".docx": "docx", ".pdf": "pdf"}
+        ruta = Path(path)
+        f = formatos.get(ruta.suffix.lower())
+        if f is None:
+            ext = next((e for e in formatos if f"*{e})" in (filtro or "")), ".md")
+            ruta, f = ruta.with_suffix(ext), formatos[ext]
+        p, n = self.project, self.circuit_name
+        if f == "docx":
+            ruta.write_bytes(self.eng.informe_practica_docx(p, n))
+        elif f == "pdf":
+            from academic_core.ui.informe_pdf import html_a_pdf
+            html_a_pdf(self.eng.informe_practica(p, n, "html"), ruta, n)
+        else:
+            ruta.write_text(self.eng.informe_practica(p, n, f), encoding="utf-8")
+        return ruta
 
     def _spice_para_destino(self, texto: str) -> str | None:
         """§7.6.3: preguntar para qué simulador es el netlist (ngspice por defecto)."""
