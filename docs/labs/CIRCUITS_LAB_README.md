@@ -2,7 +2,7 @@
 
 > **Estado**: EN IMPLEMENTACIÓN ACTIVA — CI-0 completa (6/6), CI-1 hecha (motor DC),
 > CI-2 **cerrada** (olas 1–16 + cierre formal, `GATE-CIRCUITS-LAB-CI2-CIERRE.md`),
-> CI-8 en curso (olas 1–4), CI-4 olas 1–13 + huecos de §7 cubiertos el 2026-11-03 (sin cierre formal; `GATE-CIRCUITS-LAB-CI4-14.md` y `GATE-CIRCUITS-LAB-CI4-15.md`: `.param` en modelos, `params:` al importar, `.lib` de fabricante, asistente con banco, contraste con LTspice y LibreOffice reales), CI-3 cerrada (olas 1–9) + TR-S-2 hecho (vista de bloques, olas 1–5),
+> CI-8 en curso (olas 1–4), CI-4 olas 1–13 + huecos de §7 cubiertos el 2026-11-03 (sin cierre formal; `GATE-CIRCUITS-LAB-CI4-14.md` y `GATE-CIRCUITS-LAB-CI4-15.md`: `.param` en modelos, `params:` al importar, `.lib` de fabricante, asistente con banco, contraste con LTspice y LibreOffice reales; `GATE-CIRCUITS-LAB-CI4-16.md`: Word 16, PSpice 16.6, `TRADUCCION` fila a fila, parte dinámica en el AC, §7.12 en pantalla real **no cumple**), CI-3 cerrada (olas 1–9) + TR-S-2 hecho (vista de bloques, olas 1–5),
 > CI-12.1 olas 1–4 + Nichols, error por perturbación y puente circuito->control (motor `control/`),
 > CI-12.2 olas 1–20 (compensadores; PID con curva de reacción, oscilación sostenida, filtro derivativo, anti-windup y back-cálculo;
 > Ackermann/observador/Lyapunov (con fix de la cascada de `place_poles`); clasificación del origen, matrices 𝒞/𝒪 y plano de fases;

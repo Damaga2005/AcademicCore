@@ -1,5 +1,15 @@
 # Changelog
 
+## 2026-11-03 - Circuitos CI-4/CI-5: Word, PSpice, `TRADUCCION` medida fila a fila, parte dinámica en el AC y pantalla real (sin cierre formal)
+
+Lo que `GATE-CIRCUITS-LAB-CI4-15.md` §6 dejaba pendiente, en la máquina del usuario (Windows 11, RTX 2060). Gate: `GATE-CIRCUITS-LAB-CI4-16.md`. Sin CI.
+
+- **Word 16** abre el DOCX del informe sin reparar y lo guarda como PDF A4 (`test_circuits_ci4_informe_word.py`, COM).
+- **PSpice 16.6 Lite** (`ACORE_PSPICE`, `tests/circuits_pspice.py`): `.OP` y `.ac` de los netlists exportados frente al motor. Defectos del exportador `pspice` corregidos: líneas de más de 132 caracteres (ahora con `+`), `AREA=` (ahora posicional), nombres de `.MODEL` que PSpice rechaza (los de catálogo se quitan, el resto se avisa), conexiones contadas en piezas que salen como comentario.
+- **`spice.TRADUCCION` reescrita con lo medido** en LTspice 26.0.2, PSpice 16.6 Lite y ngspice 47 (`test_circuits_ci5_traduccion_real.py`, una prueba o más por fila y la de `.MODEL` nombre a nombre). Filas que eran falsas: nudo flotante en LTspice, `IC=` en el `.OP`, W/L y LAMBDA/GAMMA por defecto.
+- **Parte dinámica de las tarjetas `.MODEL` importadas** (CJO/VJ/M/TT/FC, CJE…TF/TR/CJS, solapes y uniones del MOS, CGS/CGD del JFET) en el **AC de pequeña señal** (`ac/capacidades.py`, `spice_modelos.dinamica`); contrastada con ngspice, LTspice y PSpice. Rechaza con motivo XTF, PTF, TOX, SUBS no por defecto; **no** entra en el transitorio.
+- **§7.12 en pantalla real**: 37,5 ms (2 000 piezas) y 42,5 ms (5 000): **no cumple** 16,7/33,3 ms; la GPU no dibuja (QPainter raster). Sin optimizar.
+
 ## 2026-11-03 - Circuitos CI-4: `.param` en modelos, `params:` al importar, `.lib` de fabricante, asistente con banco y contraste con LTspice/LibreOffice reales (sin cierre formal)
 
 Lo que `GATE-CIRCUITS-LAB-CI4-14.md` §5 dejaba pendiente. Gate: `GATE-CIRCUITS-LAB-CI4-15.md`. Fusionado a `main` **sin CI** a petición del usuario: la evidencia es local (ver el gate).

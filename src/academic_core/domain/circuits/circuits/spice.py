@@ -790,6 +790,13 @@ def _semi(toks: list, c: Circuit, inf: InformeSpice, original: str = "") -> None
         c.add(Component(ref, letra, None, nodos, {}, md))
         return
     inf.avisos.extend(avisos)
+    try:
+        din, av = SM.dinamica(letra, ref, modelo, instancia, inf.parametros)
+    except EntradaInvalida as exc:
+        din, av = None, [f"{exc}: parte dinámica no importada"]
+    inf.avisos.extend(av)
+    if din:
+        md["dinamica"] = din
     exprs = _expresiones_de_modelo(letra, ref, modelo, instancia_cruda, params, inf)
     if exprs:
         md["expr_params"] = exprs
@@ -1079,15 +1086,30 @@ _SUF_DE_PREFIJO = {"T": "t", "G": "g", "M": "meg", "k": "k", "m": "m", "u": "u",
                    "µ": "u", "n": "n", "p": "p", "f": "f"}
 
 
+#: tipos que `genera_spice_informe` escribe como elemento (los demás, como comentario;
+#: `X` solo es elemento en la exportación jerárquica, que llama aquí con el aplanado)
+_EMITIDOS = {"R", "C", "L", "V", "I", "E", "G", "H", "F", "D", "Q", "M", "J"}
+
+
 def _avisos_de_destino(circuito: Circuit, variante: str) -> list[str]:
     """Lo que el simulador de destino rechaza aunque ngspice lo trague (§7.6.3)."""
     from academic_core.domain.circuits.circuits.drc_electrico import flotantes
-    avisos = [f"{h.ref or 'circuito'}: {h.motivo}; {variante} no podrá resolverlo"
+    # medido: ngspice 47 «singular matrix», PSpice 16.6 «Node … is floating»
+    # (error); LTspice 26 avisa «Node … is floating» y simula igual, con una
+    # tensión que no sale del circuito
+    if variante == "ltspice":
+        cola = ("LTspice lo simula con aviso («Node … is floating») y una tensión "
+                "arbitraria para ese nudo")
+    else:
+        cola = f"{variante} no podrá resolverlo"
+    avisos = [f"{h.ref or 'circuito'}: {h.motivo}; {cola}"
               for h in flotantes(circuito) if h.codigo == "E-FLOTANTE"]
     if variante == "pspice":
         conexiones: dict[str, int] = {}
         for comp in circuito.components:
             if (comp.metadata or {}).get("spice_serie_de"):
+                continue
+            if comp.type.upper() not in _EMITIDOS:     # sale como comentario: no conecta
                 continue
             for red in comp.pins.values():
                 conexiones[red] = conexiones.get(red, 0) + 1
@@ -1202,32 +1224,109 @@ def genera_spice(circuito: Circuit) -> str:
 VARIANTES = ("ngspice", "ltspice", "pspice")
 
 #: tabla de traducción de §7.6.3: (tema, ngspice, LTspice, PSpice, qué hace el exportador).
-#: Solo recoge lo que el exportador emite. Las columnas de LTspice y PSpice se
-#: comprueban con ngspice en sus modos `ngbehavior=lt` y `ngbehavior=ps`; además,
-#: la de LTspice con LTspice 26.1.1 real (bajo wine) en los casos de
-#: `tests/test_circuits_ci4_ltspice.py`, no fila a fila. PSpice no se ha ejecutado.
+#: Solo recoge lo que el exportador emite. Cada fila está medida con los programas
+#: reales (ngspice 47, LTspice 26.0.2 y PSpice 16.6 Lite, Windows 11) en
+#: `tests/test_circuits_ci5_traduccion_real.py`, para `.OP`; antes, solo con
+#: ngspice en sus modos `lt`/`ps` (`test_circuits_ci5_variantes_ngspice.py`).
 TRADUCCION = (
-    ("W y L del MOSFET sin escribir", "100 µm (DEFW/DEFL)", "depende del programa",
-     "depende del programa",
-     "ltspice/pspice: se escriben W=100u L=100u (lo que supuso la importación)"),
+    ("W y L del MOSFET sin escribir", "100 µm (DEFW/DEFL)", "100 µm", "100 µm",
+     "ltspice/pspice: se escriben W=100u L=100u igualmente"),
     ("LAMBDA, GAMMA, PHI del MOSFET nivel 1 generado", "LAMBDA=0 GAMMA=0 PHI=0",
-     "defecto", "defecto",
-     "ltspice/pspice: solo se escriben los no nulos (LAMBDA y GAMMA valen 0 por "
-     "defecto; PHI no influye con GAMMA = 0)"),
-    ("Parámetros de .MODEL importados", "tal cual", "mismo nombre si existe",
-     "mismo nombre si existe", "se copian tal cual y se avisa"),
-    ("Extras de R/C/L (TC=, IC=…)", "tal cual", "sin comprobar", "sin comprobar",
-     "se copian tal cual y se avisa"),
+     "LAMBDA=0 GAMMA=0 por defecto", "LAMBDA=0 GAMMA=0 por defecto",
+     "ltspice/pspice: solo se escriben los no nulos (PHI no influye con GAMMA = 0)"),
+    ("Parámetros de .MODEL importados", "tal cual",
+     "ignora con aviso los de `NO_LEE['ltspice']`",
+     "error con los de `NO_LEE['pspice']` («is not a model parameter name»)",
+     "se copian; pspice: se quitan los de catálogo (`CATALOGO`); lo que el destino no "
+     "lee se avisa con su nombre"),
+    ("AREA de D, Q, J", "`area=…` o posicional", "`area=…` o posicional",
+     "solo posicional («Invalid parameter» con `AREA=`)",
+     "pspice: se escribe posicional tras el modelo"),
+    ("Extras de R/C/L (TC=, IC=…)", "TC= no cambia el .OP a 27 °C; IC= no entra en el "
+     ".OP sin UIC", "TC= igual; IC= **sí** fija el .OP", "TC= igual; IC= **sí** fija el .OP",
+     "se copian tal cual; IC= en C/L se avisa como .OP distinto"),
+    ("Línea larga", "sin límite", "sin límite", "error con más de 132 caracteres",
+     "pspice: se corta con continuación `+`"),
     ("Nudo con una sola conexión", "lo resuelve si hay camino DC",
-     "lo resuelve si hay camino DC", "error «Less than 2 connections»",
-     "pspice: se avisa"),
-    ("Nudo sin camino DC a tierra", "matriz singular", "matriz singular",
-     "error «floating node»", "todas: se avisa"),
+     "lo resuelve si hay camino DC", "error «Less than 2 connections at node»",
+     "pspice: se avisa (sin contar las piezas que salen como comentario)"),
+    ("Nudo sin camino DC a tierra", "aviso «singular matrix» (el valor no vale)",
+     "aviso «Node … is floating» y simula (el valor no vale)",
+     "error «Node … is floating»", "todas: se avisa"),
     ("Op-amp ideal O, transformador ideal T", "no existen", "no existen", "no existen",
      "comentario y aviso (igual en las tres)"),
     ("Tierra GND", "0", "0", "0", "siempre 0"),
     ("Sufijo M", "mili", "mili", "mili", "mega se escribe MEG; nunca F suelta (femto)"),
 )
+
+
+#: nombres de `.MODEL` (de `spice_modelos`) que el destino no lee, medidos uno
+#: a uno con PSpice 16.6 Lite («'X' is not a model parameter name»: error, no
+#: simula) y LTspice 26.0.2 («Ignoring unknown model parameter»: aviso y sigue)
+#: en `tests/test_circuits_ci5_traduccion_real.py`
+NO_LEE = {
+    "pspice": {"D": {"CJ", "CJ0", "CJSW", "DIOLEV", "IAVE", "IPK", "MFG", "MJ", "MJSW", "PB",
+                     "TBV", "TM1", "TM2", "TRS", "TT1", "TT2", "TYPE", "VPK"},
+               "Q": {"ICRATING", "MFG", "SUBS", "TYPE", "VCEO"},
+               "M": {"MFG", "TYPE"},
+               "J": {"B", "MFG", "TYPE"}},
+    "ltspice": {"D": {"DIOLEV", "PB", "TBV", "TM1", "TM2", "TRS", "TT1", "TT2"},
+                "Q": {"TYPE"}, "M": {"TYPE"}, "J": {"TYPE"}},
+}
+
+#: datos de catálogo de las bibliotecas de LTspice (fabricante, tipo, límites):
+#: no son eléctricos, así que para PSpice se quitan en vez de dejar que falle
+CATALOGO = {"MFG", "TYPE", "VPK", "IAVE", "IPK", "VCEO", "ICRATING"}
+
+_LETRA_MODELO = {"D": "D", "NPN": "Q", "PNP": "Q", "NMOS": "M", "PMOS": "M",
+                 "NJF": "J", "PJF": "J"}
+
+
+def _params_para(nombre: str, tipo: str, params: dict, variante: str) -> tuple[str, list]:
+    """Los parámetros de un `.MODEL` copiado, filtrados para `variante`, y sus avisos."""
+    no_lee = NO_LEE.get(variante, {}).get(_LETRA_MODELO.get(str(tipo).upper(), ""), set())
+    quitados = [k for k in params if variante == "pspice" and k.upper() in CATALOGO]
+    malos = [k for k in params if k.upper() in no_lee and k not in quitados]
+    avisos = []
+    if quitados:
+        avisos.append(f".MODEL {nombre}: {', '.join(quitados)} quitados (datos de catálogo "
+                      "que PSpice rechaza y no cambian la simulación)")
+    if malos and variante == "pspice":
+        avisos.append(f".MODEL {nombre}: PSpice rechaza {', '.join(malos)} («is not a "
+                      "model parameter name») y no simulará este netlist")
+    elif malos:
+        avisos.append(f".MODEL {nombre}: LTspice ignora {', '.join(malos)} («Ignoring "
+                      "unknown model parameter»): su simulación no los tendrá")
+    texto = " ".join(f"{k}={v}" for k, v in params.items() if k not in quitados)
+    return texto, avisos
+
+
+#: PSpice rechaza la línea más larga («ERROR(ORPSIM-16366): Line too long.
+#: Limit is 132 characters», PSpice 16.6); un `.MODEL` con todas sus
+#: capacidades lo pasa enseguida
+ANCHO_PSPICE = 132
+
+
+def _parte_lineas(texto: str, ancho: int = ANCHO_PSPICE) -> str:
+    """Corta en líneas de continuación `+` las que pasan de `ancho`.
+
+    Solo se corta en espacios fuera de `{…}`; una palabra sola más larga que
+    `ancho` se queda entera (y el simulador la rechazará en voz alta).
+    """
+    salida = []
+    for linea in texto.splitlines():
+        while len(linea) > ancho:
+            corte, nivel = -1, 0
+            for i, ch in enumerate(linea[:ancho + 1]):
+                nivel += (ch == "{") - (ch == "}")
+                if ch == " " and nivel == 0 and i > 2:
+                    corte = i
+            if corte < 0:
+                break
+            salida.append(linea[:corte])
+            linea = "+ " + linea[corte + 1:]
+        salida.append(linea)
+    return "\n".join(salida) + "\n"
 
 
 def expr_ngspice(expr: str) -> str:
@@ -1295,10 +1394,9 @@ def genera_spice_informe(circuito: Circuit, variante: str = "ngspice", *,
     """Circuit → (SPICE canónico, avisos de lo que el netlist no reproduce).
 
     `variante` elige el destino (`VARIANTES`); lo que cambia está en
-    `TRADUCCION`. La variante `ltspice` se ha contrastado con LTspice 26.1.1
-    real solo en los casos de `tests/test_circuits_ci4_ltspice.py` (`.param`,
-    `params:`, `{expr}` en `.MODEL`); `pspice` no se ha ejecutado nunca. Cada
-    netlist concreto sigue sin contrastar, y su cabecera lo dice.
+    `TRADUCCION`, cada fila medida con LTspice 26.0.2 y PSpice 16.6 Lite reales
+    (`tests/test_circuits_ci5_traduccion_real.py`, solo `.OP`). Cada netlist
+    concreto sigue sin contrastar, y su cabecera lo dice.
 
     `interfaces` (hoja → pines en orden) lo pasa `genera_spice_jerarquico`:
     con él, un bloque `X` sale como instancia `X… nudos HOJA`; sin él, como
@@ -1322,8 +1420,8 @@ def genera_spice_informe(circuito: Circuit, variante: str = "ngspice", *,
 
     lineas = [f"* {circuito.name} [engcircuit/6.0]"]
     if otra:
-        lineas.append(f"* destino: {variante} (traducción de §7.6.3; no contrastada "
-                      f"con {variante}, solo con ngspice en modo compatible)")
+        lineas.append(f"* destino: {variante} (traducción de §7.6.3 medida con {variante}; "
+                      "este netlist no se ha simulado en él)")
     if con_param:
         lineas.extend(_lineas_param(circuito.parametros))
     propios: dict[str, tuple] = {}
@@ -1345,9 +1443,14 @@ def genera_spice_informe(circuito: Circuit, variante: str = "ngspice", *,
             continue
         if t in ("R", "C", "L"):
             extra = comp.parameters.get("spice_extra", "")
-            if extra and otra:
-                avisos.append(f"{comp.ref}: «{extra}» se copia tal cual; está escrito "
-                              f"para ngspice y no se ha comprobado en {variante}")
+            if extra and otra and t in ("C", "L") and "IC=" in extra.upper().replace(" ", ""):
+                # medido: LTspice 26 y PSpice 16.6 imponen IC= en el .OP; ngspice no
+                avisos.append(f"{comp.ref}: «{extra}» se copia tal cual, pero {variante} "
+                              "impone IC= también en el punto de trabajo (ngspice solo con "
+                              "UIC): el .OP saldrá distinto")
+            elif extra and otra:
+                avisos.append(f"{comp.ref}: «{extra}» se copia tal cual (TC= no cambia "
+                              f"nada a 27 °C en {variante}; otras claves, sin comprobar)")
             lineas.append(f"{comp.ref.upper()} {p['1']} {p['2']} "
                           f"{_expr_spice(comp) or _spice_val(comp.value)}"
                           + (f" {extra}" if extra else ""))
@@ -1410,9 +1513,16 @@ def genera_spice_informe(circuito: Circuit, variante: str = "ngspice", *,
                     avisos.append(f"{comp.ref}: sin modelo ni parámetros del motor; "
                                   "SPICE pedirá una tarjeta .MODEL")
             extra = md.get("spice_instancia", "")
+            if variante == "pspice" and t != "M":
+                # PSpice 16.6 no lee `AREA=…` («Invalid parameter»): solo posicional,
+                # justo tras el modelo (comprobado también con llaves)
+                import re
+                m = re.search(r"(?i)(?:^|\s)area\s*=\s*(\{[^}]*\}|\S+)", extra)
+                if m:
+                    extra = (m.group(1) + " " + (extra[:m.start()] + extra[m.end():])).strip()
             if otra and t == "M":
-                # la importación supuso el W = L = 100 µm de ngspice; fuera de
-                # ngspice el defecto puede ser otro, así que se escribe
+                # la importación supuso el W = L = 100 µm de ngspice; LTspice 26 y
+                # PSpice 16.6 usan lo mismo (medido), pero se escribe para no depender
                 palabras = {w.split("=")[0].upper() for w in extra.split() if "=" in w}
                 extra = " ".join([extra] + [f"{k}=100u" for k in ("W", "L")
                                             if k not in palabras]).strip()
@@ -1447,9 +1557,10 @@ def genera_spice_informe(circuito: Circuit, variante: str = "ngspice", *,
         fuente = md if md.get("spice_model_name") else comp.parameters
         nombre = fuente.get("spice_model_name")
         if nombre and nombre not in modelos:
-            params = fuente.get("spice_model") or {}
-            modelos[nombre] = (fuente.get("spice_model_type", comp.type.upper()),
-                               " ".join(f"{k}={v}" for k, v in params.items()))
+            tipo = fuente.get("spice_model_type", comp.type.upper())
+            texto_p, av = _params_para(nombre, tipo, fuente.get("spice_model") or {}, variante)
+            modelos[nombre] = (tipo, texto_p)
+            avisos.extend(av)
     for nombre in sorted(modelos):
         tipo, params = modelos[nombre]
         lineas.append(f".MODEL {nombre} {tipo}({params})")
@@ -1459,7 +1570,10 @@ def genera_spice_informe(circuito: Circuit, variante: str = "ngspice", *,
     avisos.extend(_avisos_de_destino(circuito, variante))
     lineas.append(".OP")
     lineas.append(".end")
-    return "\n".join(lineas) + "\n", avisos
+    texto = "\n".join(lineas) + "\n"
+    if variante == "pspice" and interfaces is None:     # el jerárquico corta al final
+        texto = _parte_lineas(texto)
+    return texto, avisos
 
 
 def genera_spice_jerarquico(circuito: Circuit, biblioteca: dict,
@@ -1531,7 +1645,8 @@ def genera_spice_jerarquico(circuito: Circuit, biblioteca: dict,
         definiciones += [f".subckt {hoja} {' '.join(h.interfaz)}{defecto}", *cuerpo,
                          f".ends {hoja}"]
     lineas = arriba + definiciones + [modelos[n] for n in sorted(modelos)] + [".OP", ".end"]
-    return "\n".join(lineas) + "\n", avisos
+    texto = "\n".join(lineas) + "\n"
+    return (_parte_lineas(texto) if variante == "pspice" else texto), avisos
 
 
 __all__ = ["MAX_BYTES", "MAX_PROFUNDIDAD_SUBCKT", "TRADUCCION", "VARIANTES", "InformeSpice",

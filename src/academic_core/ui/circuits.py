@@ -2561,8 +2561,8 @@ class EngineeringPanel(QWidget):
         """§7.6.3: preguntar para qué simulador es el netlist (ngspice por defecto)."""
         from PySide6.QtWidgets import QInputDialog
         etiquetas = {"ngspice (recomendado)": "ngspice",
-                     "LTspice (sin contrastar con LTspice)": "ltspice",
-                     "PSpice (sin contrastar con PSpice)": "pspice"}
+                     "LTspice (traducción medida con LTspice 26, solo .OP)": "ltspice",
+                     "PSpice (traducción medida con PSpice 16.6, solo .OP)": "pspice"}
         elegido, ok = QInputDialog.getItem(self, "Exportar SPICE", "Simulador de destino",
                                            list(etiquetas), 0, False)
         if not ok:

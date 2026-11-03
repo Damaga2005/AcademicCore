@@ -128,6 +128,40 @@ def _mediana_ms(v, reps=9):
     return statistics.median(ts) * 1000
 
 
+def _pantalla_ms(v, qtbot, reps=30):
+    """Mediana de `repaint()` en una ventana **visible**: pintado síncrono y volcado
+    del backing store a la pantalla real (DWM compone con la GPU), con una
+    panorámica de 3 px entre cuadros para que nada salga de caché."""
+    qtbot.waitExposed(v)
+    v.repaint()
+    ts = []
+    for k in range(reps):
+        v.viewport.pan_by(3 if k % 2 else -3, 0)
+        t = time.perf_counter()
+        v.repaint()
+        ts.append(time.perf_counter() - t)
+    return statistics.median(ts) * 1000, max(ts) * 1000
+
+
+@pytest.mark.perf
+@pytest.mark.external
+@pytest.mark.parametrize("n, tope_ms", [(2000, 1000 / 60), (5000, 1000 / 30)])
+def test_pintado_en_pantalla_real(vista, qtbot, n, tope_ms):
+    """Con `QT_QPA_PLATFORM=windows` (u otra plataforma con pantalla). El lienzo
+    pinta con QPainter en ráster (CPU): la GPU solo compone la ventana, así que
+    esto mide la pantalla real de esta máquina, no un camino acelerado por GPU."""
+    from PySide6.QtGui import QGuiApplication
+    if QGuiApplication.platformName() in ("offscreen", "minimal"):
+        pytest.skip("sin pantalla: QT_QPA_PLATFORM=offscreen")
+    vista.set_circuit(_rejilla(n), fit=True)
+    med, peor = _pantalla_ms(vista, qtbot)
+    pantalla = QGuiApplication.primaryScreen()
+    print(f"\n§7.12 pantalla {QGuiApplication.platformName()} "
+          f"{pantalla.size().width()}x{pantalla.size().height()} @{pantalla.refreshRate():.0f} Hz, "
+          f"{n} piezas: mediana {med:.1f} ms, peor {peor:.1f} ms (tope {tope_ms:.1f} ms)")
+    assert med <= tope_ms
+
+
 @pytest.mark.perf
 @pytest.mark.parametrize("n, tope_ms", [(2000, 1000 / 60), (5000, 1000 / 30)])
 def test_pintado_completo_dentro_de_presupuesto(vista, n, tope_ms):

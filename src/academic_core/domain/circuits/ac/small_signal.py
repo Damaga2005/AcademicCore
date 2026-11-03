@@ -18,6 +18,7 @@ import re
 from dataclasses import dataclass, field
 from decimal import Decimal
 
+from academic_core.domain.circuits.ac import capacidades
 from academic_core.domain.circuits.ac.errors import (
     ACFrequencyError,
     ACModeError,
@@ -673,9 +674,16 @@ def solve_small_signal_ac(
     bjts_ss: list[BJTSmallSignalParams] = []
     mosfets_ss: list[MOSFETSmallSignalParams] = []
     jfets_ss: list[JFETSmallSignalParams] = []
+    # CI-4 §7.3: capacidades de la tarjeta importada (`metadata["dinamica"]`) en
+    # el punto DC: (ref, pin_a, pin_b o None = tierra, C)
+    caps: list[tuple[str, str, str | None, Decimal]] = []
+
+    def add_caps(c, pares) -> None:
+        caps.extend((c.ref, a, b, cap) for a, b, cap in pares if cap)
 
     for c in sorted(circuit.components, key=lambda e: e.ref.upper()):
         t = c.type.upper()
+        din = (c.metadata or {}).get("dinamica")
         if t == "D":
             from academic_core.domain.circuits.mna.diode import PARAM_KIND
             is_variant = PARAM_KIND in (c.parameters or {})
@@ -713,6 +721,8 @@ def solve_small_signal_ac(
                 r_d=rd,
                 kind=kind,
             ))
+            if din:
+                add_caps(c, capacidades.de_diodo(din, vd0, gd))
         elif t == "Q":
             try:
                 bp = extract_bjt_params(c)
@@ -753,6 +763,16 @@ def solve_small_signal_ac(
                 g_R=gr,
                 jacobian=jac,
             ))
+            if din:
+                s = 1 if bp.polarity == "NPN" else -1
+                # SUBS de ngspice: NPN vertical (sustrato al colector, unión a −s·V(C)),
+                # PNP lateral (a la base, unión a s·V(B)); medido con `show q1 : csub`
+                if din.get("SUBS") == "lateral":
+                    pin_s, v_s = "B", s * get_dc_v(c.pins["B"])
+                else:
+                    pin_s, v_s = "C", -s * get_dc_v(c.pins["C"])
+                add_caps(c, capacidades.de_bjt(din, s * vbe0, s * (vb0 - vc0), v_s, gf, gr,
+                                               pin_s))
         elif t == "M":
             try:
                 mp = extract_mosfet_params(c)
@@ -788,6 +808,9 @@ def solve_small_signal_ac(
                 g_mb=gmb,
                 jacobian=jac,
             ))
+            if din:
+                s = 1 if mp.polarity == "NMOS" else -1
+                add_caps(c, capacidades.de_mos(din, s * (vb0 - vd0), s * (vb0 - vs0)))
         elif t == "J":
             try:
                 jp = extract_jfet_params(c)
@@ -820,6 +843,9 @@ def solve_small_signal_ac(
                 g_ds=gds,
                 jacobian=jac,
             ))
+            if din:
+                s = 1 if jp.polarity == "NCHAN" else -1
+                add_caps(c, capacidades.de_jfet(din, s * (vg0 - vs0), s * (vg0 - vd0)))
 
     # 5. Build Complex Small-Signal MNA Problem
     nodes = tuple(sorted(n for n in circuit.nets if n != ground))
@@ -1111,6 +1137,22 @@ def solve_small_signal_ac(
             matrix[k2][k1] = matrix[k2][k1] + one
             matrix[k2][k2] = matrix[k2][k2] + n_ratio
 
+    pins_of = {c.ref: c.pins for c in circuit.components}
+
+    def cap_nets(ref, pa, pb):
+        return pins_of[ref][pa], (pins_of[ref][pb] if pb else ground)
+
+    for ref, pa, pb, cap in caps:
+        y = DecimalComplex(Decimal(0), ctx.multiply(omega, cap))
+        i1, i2 = (idx(n) for n in cap_nets(ref, pa, pb))
+        if i1 is not None:
+            matrix[i1][i1] = matrix[i1][i1] + y
+        if i2 is not None:
+            matrix[i2][i2] = matrix[i2][i2] + y
+        if i1 is not None and i2 is not None:
+            matrix[i1][i2] = matrix[i1][i2] - y
+            matrix[i2][i1] = matrix[i2][i1] - y
+
     # 6. Linear Complex Solve
     lin_prob = ComplexLinearProblem.from_sequences(matrix, rhs)
     if observer is not None:
@@ -1324,6 +1366,24 @@ def solve_small_signal_ac(
             net_kcl_leaving[s1] = net_kcl_leaving[s1] + i2
             net_kcl_leaving[s2] = net_kcl_leaving[s2] - i2
 
+    # las capacidades del dispositivo suman a sus corrientes de terminal
+    extra: dict[str, DecimalComplex] = {}
+    for ref, pa, pb, cap in caps:
+        na, nb = cap_nets(ref, pa, pb)
+        i_c = DecimalComplex(Decimal(0), ctx.multiply(omega, cap)) * (node_v(na) - node_v(nb))
+        net_kcl_leaving[na] = net_kcl_leaving[na] + i_c
+        net_kcl_leaving[nb] = net_kcl_leaving.get(nb, DecimalComplex.zero()) - i_c
+        if pa == "A" and pb == "K":                      # diodo: corriente A->K
+            extra[ref] = extra.get(ref, DecimalComplex.zero()) + i_c
+            continue
+        extra[f"{ref}:{pa}"] = extra.get(f"{ref}:{pa}", DecimalComplex.zero()) + i_c
+        if pb:
+            extra[f"{ref}:{pb}"] = extra.get(f"{ref}:{pb}", DecimalComplex.zero()) - i_c
+    if extra:
+        from dataclasses import replace as _replace
+        branch_currents_list = [_replace(bc, current=bc.current + extra[bc.ref])
+                                if bc.ref in extra else bc for bc in branch_currents_list]
+
     # Physical checks: KCL and KVL
     kcl_peak = max([magnitude(val) for val in net_kcl_leaving.values()] or [Decimal(0)])
 
@@ -1352,6 +1412,8 @@ def solve_small_signal_ac(
         },
         "status": final_status.value,
     }
+    if caps:                       # solo si las hay: no cambia la huella de lo anterior
+        prov_dict["capacidades"] = [[r, a, b or "0", str(x)] for r, a, b, x in caps]
     digest = hashlib.sha256(json.dumps(prov_dict, sort_keys=True).encode("utf-8")).hexdigest()
 
     diagnostics = [
@@ -1365,6 +1427,8 @@ def solve_small_signal_ac(
         f"mosfets_linearized={len(mosfets_ss)}",
         f"jfets_linearized={len(jfets_ss)}",
     ]
+    if caps:
+        diagnostics.append(f"device_capacitances={len(caps)} (de la tarjeta .MODEL importada)")
 
     return SmallSignalACResult(
         status=final_status,
