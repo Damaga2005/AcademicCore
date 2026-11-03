@@ -306,9 +306,27 @@ class EngineeringPanel(QWidget):
         self.btn_share = QPushButton("Compartir")
         self.btn_pull = QPushButton("Traer")
         self.btn_library = QPushButton("Biblioteca…")
+        self.btn_params = QPushButton("Parámetros…")
+        self.btn_serie = QPushButton("Bloques de serie…")
+        self.btn_piezas = QPushButton("Componentes…")
+        self.btn_import_lib = QPushButton("Importar componentes…")
+        self.btn_lib_fab = QPushButton("Importar .lib…")
+        self.btn_nueva_pieza = QPushButton("Nuevo componente…")
         for b, tip in ((self.btn_share, "Publicar las hojas de este circuito en la biblioteca del proyecto"),
                        (self.btn_pull, "Traer a este circuito las hojas que ya tiene el proyecto"),
-                       (self.btn_library, "Ver las hojas del circuito: renombrar o borrar las que no se usan")):
+                       (self.btn_library, "Ver las hojas del circuito: renombrar o borrar las que no se usan"),
+                       (self.btn_params, "Los .param del circuito (o de la hoja que editas): un valor "
+                                         "puede ser {Rf/Ri}"),
+                       (self.btn_serie, "Colocar una etapa EC, un par diferencial, un espejo de "
+                                        "corriente o un Sallen-Key (modelos docentes)"),
+                       (self.btn_piezas, "Colocar una pieza de la biblioteca (genéricos de aula y las "
+                                         "del proyecto), con su procedencia y sus límites"),
+                       (self.btn_import_lib, "Añadir a la biblioteca del proyecto las piezas de un "
+                                             "JSON circuit-library/1"),
+                       (self.btn_lib_fab, "Leer los .MODEL de un fichero .lib de fabricante (con "
+                                          "su origen) a la biblioteca del proyecto"),
+                       (self.btn_nueva_pieza, "Asistente: crear una pieza, verla en el banco de "
+                                              "caracterización y guardarla")):
             b.setProperty("class", "subtle")
             b.setToolTip(tip)
             edit.addWidget(b)
@@ -480,6 +498,12 @@ class EngineeringPanel(QWidget):
         self.btn_share.clicked.connect(self._compartir)
         self.btn_pull.clicked.connect(self._traer)
         self.btn_library.clicked.connect(self._biblioteca)
+        self.btn_params.clicked.connect(self._parametros)
+        self.btn_serie.clicked.connect(self._bloque_serie)
+        self.btn_piezas.clicked.connect(self._pieza_biblioteca)
+        self.btn_import_lib.clicked.connect(self._importar_componentes)
+        self.btn_lib_fab.clicked.connect(self._importar_lib_fabricante)
+        self.btn_nueva_pieza.clicked.connect(self._nuevo_componente)
         self.btn_snapshot.clicked.connect(self._snapshot)
         self.btn_export_img.clicked.connect(self._exportar_esquema)
         self.btn_versions.clicked.connect(self._versions)
@@ -523,6 +547,12 @@ class EngineeringPanel(QWidget):
         self.btn_share.setEnabled(bool(self.project and self.circuit_name))
         self.btn_pull.setEnabled(bool(self.project and self.circuit_name))
         self.btn_library.setEnabled(bool(self.project and self.circuit_name))
+        self.btn_params.setEnabled(bool(self.project and self.circuit_name))
+        self.btn_serie.setEnabled(bool(self.project and self.circuit_name))
+        self.btn_piezas.setEnabled(bool(self.project and self.circuit_name))
+        self.btn_import_lib.setEnabled(bool(self.project))
+        self.btn_lib_fab.setEnabled(bool(self.project))
+        self.btn_nueva_pieza.setEnabled(bool(self.project))
         for b, tip in ((self.btn_new_ckt, "Elige o crea primero un proyecto"),
                        (self.btn_add_comp, "Elige primero un circuito"),
                        (self.btn_equiv, "Elige un circuito primero"),
@@ -1024,6 +1054,185 @@ class EngineeringPanel(QWidget):
                     f"Hojas traídas: {', '.join(nuevas)}.")
 
     # -- catálogo de hojas del circuito (§7.7) ---------------------------------------------
+    def _parametros(self) -> None:
+        """Los `.param` de lo que se edita (el circuito, o la hoja si se ha entrado)."""
+        from academic_core.domain.circuits.circuits import parametros as P
+        actual = self._current_circuit()
+        if actual is None:
+            return
+        v = prompt_form(self, "Component",
+                        [("params", "Parámetros (nombre=valor)", P.a_linea(actual.parametros), "text")],
+                        context="Como una línea .param de SPICE: Ri=4k7 Rf={10*Ri}. En el valor de una "
+                                "pieza, escribe {Rf/Ri}. Dentro de una hoja son los valores por defecto "
+                                "que cada bloque puede cambiar.",
+                        primary="Aplicar")
+        if v is None:
+            return
+        try:
+            nuevos = P.desde_linea(v["params"])
+        except Exception as e:
+            show_ui_error(self, e, "Parámetros")
+            return
+        self._edit(P.reemplaza_parametros, nuevos)
+
+    def _bloque_serie(self) -> None:
+        """Coloca un bloque de serie (§7.2): su hoja entra en la biblioteca del circuito."""
+        from academic_core.domain.circuits.circuits import bloques_serie as BS
+        actual = self._current_circuit()
+        if actual is None:
+            return
+        filas = BS.catalogo_serie()
+        v = prompt_form(self, "Component",
+                        [("nombre", "Bloque", [(f["titulo"], f["nombre"]) for f in filas], "combo")],
+                        context="Se coloca como bloque y su hoja entra en la biblioteca del circuito; "
+                                "doble clic en él para cambiar sus parámetros. " + BS.PROCEDENCIA + ".",
+                        primary="Colocar")
+        if not v:
+            return
+        antes = dict(self._bloques)
+        try:
+            lib, nombre = BS.anade_a_biblioteca(self._bloques, v["nombre"])
+        except Exception as e:
+            show_ui_error(self, e, "Bloques de serie")
+            return
+        self._bloques = lib
+        xs = [int(c.metadata["x"]) for c in actual.components
+              if isinstance((c.metadata or {}).get("x"), int)]
+        if not self._edit(S.place_block, lib[nombre], (max(xs) + 12) if xs else 0, 0):
+            self._bloques = antes
+
+    def _pieza_biblioteca(self) -> None:
+        """Coloca una pieza de la biblioteca de componentes (§7.3) y dice su procedencia."""
+        from academic_core.domain.circuits.circuits.biblioteca_componentes import avisos_de
+        actual = self._current_circuit()
+        if actual is None:
+            return
+        try:
+            piezas = self.eng.piezas_disponibles(self.project)
+        except Exception as e:
+            show_ui_error(self, e, "Componentes")
+            return
+        v = prompt_form(self, "Component",
+                        [("id", "Pieza", [(f"{p.category} · {p.name} ({p.provenance})", p.id)
+                                          for p in piezas], "combo")],
+                        context="Las de serie son genéricos de aula (no físicos). El laboratorio no "
+                                "trae piezas comerciales: no inventa datos de hoja de datos (§7.3).",
+                        primary="Colocar")
+        if not v:
+            return
+        item = next(p for p in piezas if p.id == v["id"])
+        xs = [int(c.metadata["x"]) for c in actual.components
+              if isinstance((c.metadata or {}).get("x"), int)]
+        if self._edit(S.place_item, item, (max(xs) + 8) if xs else 0, 0):
+            avisos = avisos_de(item)
+            if avisos:
+                # §7.3: aviso visible de procedencia (no físico, aproximado, de usuario)
+                self.status.setText(" · ".join(avisos))
+
+    def _importar_componentes(self) -> None:
+        """Pega un JSON `circuit-library/1`: se valida entero antes de guardarlo."""
+        if not self.project:
+            return
+        v = prompt_form(self, "Component", [("json", "JSON circuit-library/1", "", "text")],
+                        context="Las piezas de «hoja de datos» necesitan su referencia; un fallo "
+                                "rechaza la importación entera.", primary="Importar")
+        if not v or not v["json"].strip():
+            return
+        try:
+            ids = self.eng.importar_componentes(self.project, v["json"])
+        except Exception as e:
+            show_ui_error(self, e, "Importar componentes")
+            return
+        information(self, "Importar componentes",
+                    f"Añadidas: {', '.join(ids)}" if ids else "No había piezas nuevas.")
+
+    def _importar_lib_fabricante(self, path: str = "", origen: str = "") -> list:
+        """Un `.lib` de fabricante: se pide el fichero y su origen; se dice qué no entra."""
+        if not self.project:
+            return []
+        if not path:
+            from PySide6.QtWidgets import QFileDialog
+            path, _ = QFileDialog.getOpenFileName(self, "Fichero de modelos del fabricante", "",
+                                                  "Modelos SPICE (*.lib *.mod *.txt *.cir)")
+            if not path:
+                return []
+        if not origen:
+            v = prompt_form(self, "Component", [("origen", "Origen (fabricante, página, fecha)",
+                                                 "", "text")],
+                            context="§7.3: un modelo de fabricante se guarda con su fuente y la huella "
+                                    "SHA-256 del fichero.", primary="Importar")
+            if not v or not v["origen"].strip():
+                return []
+            origen = v["origen"]
+        from pathlib import Path
+        try:
+            datos = Path(path).read_bytes()      # UTF-16 / Latin-1: lo decide `decodifica`
+            ids, informe = self.eng.importar_lib(self.project, datos, Path(path).name, origen)
+        except Exception as e:
+            show_ui_error(self, e, "Importar .lib")
+            return []
+        lineas = [f"Añadidas: {', '.join(ids)}" if ids else "No había modelos nuevos que convertir."]
+        lineas += [f"No convertido: {n} — {m}" for n, m in informe.ignoradas[:20]]
+        lineas += informe.avisos[:10]
+        information(self, "Importar .lib", "\n".join(lineas))
+        return ids
+
+    def _nuevo_componente(self) -> list:
+        """Asistente (§7.3): tipo → datos → banco de caracterización → guardar."""
+        from academic_core.domain.circuits.circuits import asistente_componente as A
+        from academic_core.domain.circuits.circuits.biblioteca_componentes import CATEGORIAS
+        from academic_core.ui.dialogs import confirm
+        if not self.project:
+            return []
+        paso1 = prompt_form(self, "Component", [("tipo", "Tipo", [(t, t) for t in A.TIPOS], "combo")],
+                            context="Paso 1 de 3: el tipo decide qué parámetros pide el motor.",
+                            primary="Siguiente")
+        if not paso1:
+            return []
+        p = A.plantilla(paso1["tipo"])
+        campos = [("nombre", "Nombre", "", "text"),
+                  ("categoria", "Categoría", [(c, c) for c in
+                                              [p["category"], *[x for x in CATEGORIAS if x != p["category"]]]],
+                   "combo"),
+                  ("procedencia", "Procedencia", [(x, x) for x in A.PROCEDENCIAS_ASISTENTE], "combo"),
+                  ("referencia", "Hoja de datos (obligatoria si la procedencia es «hoja de datos»)", "",
+                   "text")]
+        if p["value_default"]:
+            campos.append(("valor", "Valor", p["value_default"], "text"))
+        for k, v in p["params_default"].items():
+            if k == "polarity":
+                campos.append((f"p:{k}", "Polaridad", [(x, x) for x in p["polaridades"]], "combo"))
+            else:
+                campos.append((f"p:{k}", k, v, "text"))
+        campos += [(f"l:{k}", f"{k} (opcional)", "", "text") for k in ("Vmax", "Imax", "Pmax")]
+        campos.append(("notas", "Notas", "", "text"))
+        paso2 = prompt_form(self, "Component", campos, primary="Ver en el banco",
+                            context="Paso 2 de 3: los valores de partida son los de la pieza de aula.")
+        if not paso2:
+            return []
+        try:
+            item = A.crea_item(
+                p["kind"], paso2["nombre"], categoria=paso2["categoria"],
+                procedencia=paso2["procedencia"], referencia=paso2["referencia"],
+                valor=paso2.get("valor", ""),
+                parametros={k[2:]: v for k, v in paso2.items() if k.startswith("p:")},
+                limites={k[2:]: v for k, v in paso2.items() if k.startswith("l:")},
+                notas=paso2["notas"])
+            banco = self.eng.banco_componente(item)
+        except Exception as e:
+            show_ui_error(self, e, "Nuevo componente")
+            return []
+        if not confirm(self, banco.tabla(), title="Banco de caracterización", confirm_text="Guardar",
+                       context=f"Paso 3 de 3: {item.name} · {banco.estado}"):
+            return []
+        try:
+            ids = self.eng.guardar_componente(self.project, item)
+        except Exception as e:
+            show_ui_error(self, e, "Nuevo componente")
+            return []
+        self.status.setText(f"{item.name} guardada en la biblioteca del proyecto ({banco.estado})")
+        return ids
+
     def _biblioteca(self) -> None:
         """El catálogo de hojas: renombrar o borrar sin salir a agrupar/desagrupar."""
         if not (self.project and self.circuit_name):
@@ -2227,7 +2436,8 @@ class EngineeringPanel(QWidget):
 
     _SALIDA_FILTROS = {"bom": ("CSV (*.csv)", ".csv"),
                        "netlist": ("Netlist (*.cir *.net)", ".cir"),
-                       "informe": ("Markdown (*.md)", ".md"),
+                       "informe": ("Markdown (*.md);;HTML (*.html);;LaTeX (*.tex);;"
+                                   "Word (*.docx);;PDF (*.pdf)", ".md"),
                        "spice": ("SPICE (*.cir *.sp)", ".cir"),
                        "arbol": ("Texto (*.txt)", ".txt"),
                        "circuitikz": ("LaTeX (*.tex)", ".tex")}
@@ -2310,16 +2520,42 @@ class EngineeringPanel(QWidget):
             texto = self._spice_para_destino(texto)
             if texto is None:
                 return
-        path, _ = QFileDialog.getSaveFileName(
+        path, elegido = QFileDialog.getSaveFileName(
             self, "Exportar salida", f"{self.circuit_name or 'circuito'}{ext}", filtro)
         if not path:
             return
         try:
-            Path(path).write_text(texto, encoding="utf-8")
+            if clave == "informe":
+                path = str(self.guardar_informe(path, elegido))
+            else:
+                Path(path).write_text(texto, encoding="utf-8")
         except Exception as e:
             show_ui_error(self, e, "Exportar salida")
             return
         information(self, "Salida exportada", f"Guardada en {path}.")
+
+    def guardar_informe(self, path: str, filtro: str = ""):
+        """§7.9: el informe en el formato del filtro elegido (o de la extensión).
+
+        Markdown, HTML y LaTeX salen del dominio; DOCX, del renderizador de
+        `documents/`; PDF, del HTML paginado por Qt (sin `pdflatex`).
+        """
+        from pathlib import Path
+        formatos = {".md": "md", ".html": "html", ".tex": "latex", ".docx": "docx", ".pdf": "pdf"}
+        ruta = Path(path)
+        f = formatos.get(ruta.suffix.lower())
+        if f is None:
+            ext = next((e for e in formatos if f"*{e})" in (filtro or "")), ".md")
+            ruta, f = ruta.with_suffix(ext), formatos[ext]
+        p, n = self.project, self.circuit_name
+        if f == "docx":
+            ruta.write_bytes(self.eng.informe_practica_docx(p, n))
+        elif f == "pdf":
+            from academic_core.ui.informe_pdf import html_a_pdf
+            html_a_pdf(self.eng.informe_practica(p, n, "html"), ruta, n)
+        else:
+            ruta.write_text(self.eng.informe_practica(p, n, f), encoding="utf-8")
+        return ruta
 
     def _spice_para_destino(self, texto: str) -> str | None:
         """§7.6.3: preguntar para qué simulador es el netlist (ngspice por defecto)."""
@@ -2410,15 +2646,23 @@ class EngineeringPanel(QWidget):
         comp = next((c for c in circuit.components if c.ref.upper() == ref), None)
         if comp is None:
             return
+        if comp.type.upper() == "X":
+            self._sch_edit_bloque(comp)
+            return
         spec = self.eng.component_spec(comp.type)
         fields = []
         if spec.value_label:
-            fields.append(("value", spec.value_label, comp.value.compact() if comp.value else "", "text"))
+            expr = (comp.metadata or {}).get("expr")
+            actual = f"{{{expr}}}" if expr else (comp.value.compact() if comp.value else "")
+            fields.append(("value", spec.value_label + " (o {expresión})", actual, "text"))
+        exprs_modelo = (comp.metadata or {}).get("expr_params") or {}
         for p in spec.params:
             current = (comp.parameters or {}).get(p.key)
             text = current if isinstance(current, str) else (
                 current.value.normalize().__format__("f") if current is not None else p.default)
-            fields.append((f"param:{p.key}", p.label,
+            if p.key in exprs_modelo:
+                text = f"{{{exprs_modelo[p.key]}}}"
+            fields.append((f"param:{p.key}", p.label + ("" if p.choices else " (o {expresión})"),
                            [(c, c) for c in p.choices] if p.choices else text, "combo" if p.choices else "text"))
         if not fields:
             return
@@ -2428,12 +2672,38 @@ class EngineeringPanel(QWidget):
         if spec.value_label:
             self._edit(S.set_value, ref, v["value"])
         if spec.params:
+            from academic_core.domain.circuits.circuits import parametros as P
+            textos = {p.key: v[f"param:{p.key}"] for p in spec.params}
+            exprs = {k: P.limpia(t) for k, t in textos.items() if P.es_expresion(t)}
+            for k in exprs:            # marcador: lo sustituye la expresión evaluada
+                textos[k] = "1"
             try:
-                params = self.eng.make_parameters(comp.type, {p.key: v[f"param:{p.key}"] for p in spec.params})
+                params = self.eng.make_parameters(comp.type, textos)
             except Exception as e:
                 show_ui_error(self, e, "Componente")
                 return
-            self._edit(S.set_parameters, ref, params)
+            if exprs or exprs_modelo:
+                self._edit(S.set_model_parameters, ref, params, exprs)
+            else:
+                self._edit(S.set_parameters, ref, params)
+
+    def _sch_edit_bloque(self, comp) -> None:
+        """Doble clic en un bloque: sus parámetros de instancia (PARAMS: de SPICE)."""
+        from academic_core.domain.circuits.circuits import parametros as P
+        hoja = self._bloques.get(str((comp.parameters or {}).get("sheet", "")))
+        if hoja is None or not hoja.circuito.parametros:
+            information(self, "Bloque", "La hoja de este bloque no declara parámetros. Entra en la "
+                                        "hoja y usa «Parámetros…» para declararlos.")
+            return
+        inst = dict((comp.parameters or {}).get(P.PARAMS_INSTANCIA) or {})
+        fields = [(f"p:{n}", f"{n} (por defecto {d})", inst.get(n, ""), "text")
+                  for n, d in hoja.circuito.parametros.items()]
+        v = prompt_form(self, "Component", fields, primary="Guardar",
+                        context=f"{comp.ref} · hoja {hoja.name}: deja vacío para usar el valor por defecto")
+        if not v:
+            return
+        nuevos = {n: v[f"p:{n}"].strip() for n in hoja.circuito.parametros if v[f"p:{n}"].strip()}
+        self._edit(P.fija_parametros_instancia, comp.ref, nuevos, hoja)
 
     def _sch_rename(self, net: str) -> None:
         if net == S.GROUND:

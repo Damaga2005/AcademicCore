@@ -568,6 +568,9 @@ class PuntoQView:
     dispositivos: tuple = ()           # (ref, tipo, zona, v1, v2, i, gm, r) ✓
     nodos: tuple = ()                  # (nodo, tension en continua) ✓
     motivo: str = ""
+    #: §7.8 «dispositivo fuera de límites tras el OP»: líneas del DRC (vacío = nada
+    #: que decir o ninguna pieza con límites)
+    limites: tuple = ()
 
 
 @dataclass(frozen=True)
@@ -1201,6 +1204,82 @@ class CircuitsService:
                                biblioteca_a_json(libro))
 
     # -- salidas e informes (§7.9) -------------------------------------------------
+    # -- §7.3: biblioteca de componentes (de serie + la del proyecto) --------------------
+    def biblioteca_componentes(self, project: str):
+        """La biblioteca del proyecto (`circuit-library/1`), validada; vacía si no hay."""
+        from academic_core.domain.circuits.circuits.biblioteca_componentes import (
+            ComponentLibrary,
+        )
+        texto = self.repo.load_project_componentes(project)
+        if not texto:
+            return ComponentLibrary(f"{project} (usuario)", [])
+        return ComponentLibrary.from_json(texto)
+
+    def piezas_disponibles(self, project: str) -> list:
+        """Las de serie («Genéricos de aula») y después las del proyecto."""
+        from academic_core.domain.circuits.circuits.biblioteca_componentes import SERIE_AULA
+        return [*SERIE_AULA.items, *self.biblioteca_componentes(project).items]
+
+    def importar_componentes(self, project: str, texto: str) -> list[str]:
+        """Añade a la del proyecto las piezas de un JSON `circuit-library/1` (validado).
+
+        Rechaza entero si hay un fallo de forma o de procedencia, o si un id
+        choca con una pieza de serie o con una distinta que ya existe; una pieza
+        idéntica a la que ya hay se ignora. Devuelve los ids añadidos.
+        """
+        from academic_core.domain.circuits.circuits.biblioteca_componentes import (
+            SERIE_AULA, ComponentLibrary,
+        )
+        nueva = ComponentLibrary.from_json(texto)
+        actual = self.biblioteca_componentes(project)
+        de_serie = {i.id for i in SERIE_AULA.items}
+        ya = {i.id: i for i in actual.items}
+        anadidos = []
+        for i in nueva.items:
+            if i.id in de_serie:
+                raise ValueError(f"{i.id}: ese id es de una pieza de serie")
+            if i.id in ya:
+                if ya[i.id] != i:
+                    raise ValueError(f"{i.id}: ya hay una pieza distinta con ese id")
+                continue
+            actual.items.append(i)
+            anadidos.append(i.id)
+        fallos = actual.valida()
+        if fallos:
+            raise ValueError("; ".join(fallos))
+        self.repo.save_project_componentes(project, actual.to_json())
+        return anadidos
+
+    def exportar_componentes(self, project: str) -> str:
+        return self.biblioteca_componentes(project).to_json()
+
+    def importar_lib(self, project: str, texto: str, fichero: str, origen: str):
+        """§7.3: un `.lib` de fabricante a la biblioteca del proyecto.
+
+        Cada `.MODEL` que el motor simula pasa a pieza de «modelo de fabricante»
+        con el origen declarado y el SHA-256 del fichero. Devuelve
+        `(ids añadidos, informe)`; el informe lista lo que no se ha convertido.
+        """
+        from academic_core.domain.circuits.circuits.importa_lib import importa_lib
+        lib, informe = importa_lib(texto, fichero, origen)
+        if not lib.items:
+            return [], informe
+        return self.importar_componentes(project, lib.to_json()), informe
+
+    def banco_componente(self, item):
+        """§7.3: las curvas de continua de una pieza con el motor (asistente)."""
+        from academic_core.domain.circuits.circuits.banco_caracterizacion import (
+            caracteriza_item,
+        )
+        return caracteriza_item(item)
+
+    def guardar_componente(self, project: str, item) -> list[str]:
+        """Guarda en la biblioteca del proyecto una pieza del asistente (validada)."""
+        from academic_core.domain.circuits.circuits.biblioteca_componentes import (
+            ComponentLibrary,
+        )
+        return self.importar_componentes(project, ComponentLibrary("asistente", [item]).to_json())
+
     def _circuito_y_biblioteca(self, project: str, circuit_name: str):
         circuito = self.repo.load_circuit(project, circuit_name)
         if circuito is None:
@@ -1235,6 +1314,16 @@ class CircuitsService:
         doc = informe_practica(circuito, biblioteca, titulo=titulo,
                                enunciado=enunciado, hipotesis=hipotesis, notas=notas)
         return render_informe(doc, formato)
+
+    def informe_practica_docx(self, project: str, circuit_name: str, *, titulo: str = "",
+                              enunciado: str = "", hipotesis: str = "", notas: str = "") -> bytes:
+        """El informe de práctica (§7.9) como DOCX (bytes deterministas)."""
+        from academic_core.documents import render_docx
+        from academic_core.domain.circuits.circuits.salidas import informe_practica
+        circuito, biblioteca = self._circuito_y_biblioteca(project, circuit_name)
+        return render_docx.render(informe_practica(
+            circuito, biblioteca, titulo=titulo, enunciado=enunciado, hipotesis=hipotesis,
+            notas=notas))
 
     def simulate_circuit(self, project: str, circuit_name: str,
                          analyses: tuple[Any, ...] = ("op",),
@@ -1371,10 +1460,15 @@ class CircuitsService:
                                  j.v_gs0, j.v_ds0, j.i_d0, j.g_m, j.g_ds))
         nodos = []
         dc = resultado.dc_operating_point
+        limites: tuple = ()
         if dc is not None and getattr(dc, "node_voltages", None):
             for nv in dc.node_voltages:
                 nodos.append((nv.node, str(nv.voltage.to_base())))
-        return PuntoQView("SOLVED", tuple(dispositivos), tuple(nodos))
+            from academic_core.domain.circuits.circuits.biblioteca_componentes import (
+                fuera_de_limites,
+            )
+            limites = tuple(h.linea() for h in fuera_de_limites(circuito, dc))
+        return PuntoQView("SOLVED", tuple(dispositivos), tuple(nodos), limites=limites)
 
     # -- CI-9: la conmutacion por control de carga (9.4) -----------------------
     def conmutacion(self, i_f: str, i_r: str, tau_f: str, r: str,

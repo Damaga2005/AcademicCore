@@ -160,6 +160,11 @@ class Circuit:
     components: list[Component] = field(default_factory=list)
     nets: set[str] = field(default_factory=set)
     notes: str = ""
+    #: `.param` globales del circuito (CI-4, §7.2 «Parámetros»): nombre →
+    #: expresión en texto (sin llaves), en el orden en que se definieron. El
+    #: valor de una pieza puede ser una expresión sobre ellos
+    #: (``metadata["expr"]``); ``circuits/parametros.py`` la evalúa.
+    parametros: dict = field(default_factory=dict)
 
     def add(self, comp: Component) -> None:
         refs = {c.ref.upper() for c in self.components}
@@ -215,6 +220,12 @@ class Circuit:
             if c.parameters or c.metadata:
                 blob = {"p": _enc(c.parameters), "m": _enc(c.metadata)}
                 extra.append(f"*@ {c.ref.upper()} {json.dumps(blob, sort_keys=True, separators=(',', ':'))}")
+        if self.parametros:
+            # Una línea de comentario aparte: un lector antiguo la salta y el
+            # netlist legible no cambia (los dorados lo leen).
+            extra.insert(0, "*@param " + json.dumps(
+                {str(k): str(v) for k, v in self.parametros.items()},
+                ensure_ascii=False, separators=(',', ':')))
         if not extra:
             return text
         return text.removesuffix(".end\n") + "\n".join(extra) + "\n.end\n"
@@ -225,14 +236,22 @@ class Circuit:
         from dataclasses import replace
         base = cls.from_netlist(text, name)
         blobs = {}
+        parametros: dict = {}
         for line in text.splitlines():
             if line.startswith("*@ "):
                 _, ref, payload = line.split(" ", 2)
                 blobs[ref.upper()] = json.loads(payload)
+            elif line.startswith("*@param "):
+                crudo = json.loads(line[len("*@param "):])
+                if not isinstance(crudo, dict):
+                    raise CircuitError("*@param no es un objeto nombre→expresión")
+                parametros = {str(k): str(v) for k, v in crudo.items()}
         if not blobs:
+            base.parametros = parametros
             return base
         out = cls(base.name)
         out.notes = base.notes
+        out.parametros = parametros
         for c in base.components:
             b = blobs.get(c.ref.upper())
             out.add(replace(c, parameters=_dec(b["p"]), metadata=_dec(b["m"])) if b else c)

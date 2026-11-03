@@ -255,12 +255,16 @@ def asignaciones(linea: str) -> list[tuple[str, str]]:
     return [(m.group(1), m.group(2)) for m in _ASIGNA.finditer(cuerpo)]
 
 
-def resuelve_parametros(pares: list[tuple[str, str]]) -> tuple[dict, list]:
+def resuelve_parametros(pares: list[tuple[str, str]],
+                        base: dict | None = None) -> tuple[dict, list]:
     """Evalúa todos los `.param` en cualquier orden (como SPICE).
 
     Devuelve `(entorno, errores)`: los que no se pueden evaluar (ciclo,
     nombre sin definir, función prohibida) van a `errores` con su motivo y
     no entran en el entorno. Redefinir un nombre: gana la última (aviso).
+    `base` (nombres en minúsculas → `Decimal`) son los valores ya conocidos
+    de fuera (los globales, para los parámetros de una hoja); un par de
+    `pares` con el mismo nombre los tapa.
     """
     definiciones: dict[str, str] = {}
     errores: list[tuple[str, str]] = []
@@ -269,7 +273,8 @@ def resuelve_parametros(pares: list[tuple[str, str]]) -> tuple[dict, list]:
         if clave in definiciones:
             errores.append((nombre, f"redefinido: vale la última ({expr})"))
         definiciones[clave] = expr
-    entorno: dict[str, Decimal] = {}
+    entorno: dict[str, Decimal] = {k: v for k, v in (base or {}).items()
+                                   if k not in definiciones}
     pendientes = dict(definiciones)
     while pendientes:
         avance = False

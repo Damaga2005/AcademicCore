@@ -1,5 +1,31 @@
 # Changelog
 
+## 2026-11-03 - Circuitos CI-4: `.param` en modelos, `params:` al importar, `.lib` de fabricante, asistente con banco y contraste con LTspice/LibreOffice reales (sin cierre formal)
+
+Lo que `GATE-CIRCUITS-LAB-CI4-14.md` §5 dejaba pendiente. Gate: `GATE-CIRCUITS-LAB-CI4-15.md`. Fusionado a `main` **sin CI** a petición del usuario: la evidencia es local (ver el gate).
+
+- **§7.2 `.param` en parámetros de modelo** (D, Q, M, J): `Is={is0*10}`, `Bf={beta}`… en el editor (doble clic), en `circuits/1` (`expr_params`, solo si hay) y en la exportación (`.MODEL … IS={is0}`); al importar, las `{expr}` de `.MODEL` y de AREA/W/L se siguen al cambiar un `.param`. Falla cerrado (signo del registro del motor, nombre sin definir, `.MODEL` importado).
+- **`params:` al importar SPICE**: defectos del `.subckt`, valores de instancia evaluados en el padre, `.param` locales y anidados; un parámetro no declarado o imposible rechaza la instancia con motivo. (Antes se ignoraban con aviso: cambia `test_circuits_ci5_cierre.py`.)
+- **§7.3 `.lib` de fabricante** (`circuits/importa_lib.py`): procedencia «modelo de fabricante» con origen declarado y SHA-256; UTF-16/Latin-1; cifrados, `.include` y sin origen se rechazan; límites de catálogo de la tarjeta; marca «aproximado» si algo que cambia la continua no se modela. Probado con las bibliotecas reales de LTspice (locales, no redistribuibles).
+- **§7.3 asistente de nuevo componente** (`circuits/asistente_componente.py`) con **banco de caracterización** (`circuits/banco_caracterizacion.py`): curvas de continua de R, D, Q, M, J con el motor; contrastadas con fórmulas cerradas, ngspice y LTspice.
+- **Programas reales**: LTspice 26.1.1 (wine 9.0) y LibreOffice 24.2.7.2 en pruebas externas nuevas (`ACORE_LTSPICE`, `ACORE_LTSPICE_LIB`; `soffice`). Word y PSpice **no** se han ejecutado.
+- **Defectos corregidos**: AREA por expresión perdida al importar; AREA posicional con llaves que ngspice 42 no lee (ahora `area={…}`); `params:` de una `X` anidada tomados como nudos; diodo por tramos de LTspice importado como Shockley sin marca; parámetros desconocidos tratados como inocuos para la continua; `LibItem.valida` sin comprobar el signo; bibliotecas UTF-16.
+- **Sin piezas comerciales de serie**: la licencia de las únicas fuentes a mano (LTspice) prohíbe redistribuirlas y no hay hojas verificadas.
+
+## 2026-11-03 - Circuitos CI-4: `.param`, bloques de serie, biblioteca con procedencia, informe DOCX/PDF y rendimiento (sin cierre formal)
+
+Trabaja los huecos de §7 que `GATE-CIRCUITS-LAB-CI0-CI5-CIERRE.md` §4.3 dejaba abiertos. Gate: `GATE-CIRCUITS-LAB-CI4-14.md`.
+
+- **§7.2 `.param`**: globales, por hoja y por instancia (`params:`); el valor de una pieza puede ser `{Rf/Ri}`. Nuevo `circuits/parametros.py`; `Circuit.parametros` se guarda como `*@param` y `circuits/1` lleva `params`/`expr` solo cuando existen. Falla cerrado (ciclo, nombre sin definir, borrar en uso). SPICE: se exportan `.param`, `{expr}` y `params:` (ngspice 42 no lee `4k7` entre llaves: los números salen en decimal llano) y se importan `.param` y expresiones de R/C/L/V/I. Cierra el «`.param` no se reexporta» de CI-5.
+- **§7.2 bloques de serie**: etapa EC, par diferencial, espejo de corriente y Sallen-Key paso bajo (`circuits/bloques_serie.py`), modelos docentes declarados; contrastados con fórmula cerrada, bisección propia y ngspice.
+- **§7.3 biblioteca `circuit-library/1`** con la regla de procedencia aplicada al validar; de serie solo «Genéricos de aula» (ninguna pieza comercial: no hay hojas verificadas); biblioteca de usuario por proyecto (migración 025) con importar/exportar validado. **§7.8** «fuera de límites tras el OP» en «Punto Q…» (lo no evaluable sale «no comprobado»).
+- **§7.9** informe en **DOCX** (`documents/render_docx.py`, stdlib, determinista; leído por el adaptador del repo y por python-docx) y **PDF** (`ui/informe_pdf.py`, Qt; leído por pypdf).
+- **§7.12**: el bucle de pines del lienzo era O(N²); índice, cachés, minimapa en pixmap y nivel de detalle por debajo de 10 px. 2 000 piezas 168 → 11,5–14 ms; 5 000 piezas 320 → 13,7–17,5 ms (`grab()` sin pantalla). 60 fps a 2 000 **no** es estable en la rejilla densa (14–21,5 ms).
+- **Spec**: filas de §21.2.2 actualizadas (CI-R con CI-R.5/CI-R.7, CI-4, CI-5, CI-8 con 166 fichas medidas, y CI-12 añadida); §13.9 dice olas 21–38. `CIRCUITS_MATRIX.md` regenerado con `circuits_matriz_logica.py --write`: solo cambian las listas de ficheros de prueba de 6 ítems; siguen 260 enlazados.
+- Pruebas nuevas: 105 (+ 5 contra ngspice, marcadas `external`; + 2 `perf`); 20 mutaciones a mano, todas detectadas con las pruebas finales.
+- **No probado**: piezas comerciales, `.lib` de fabricante, `.param` en modelos de semiconductores, `params:` al importar, Word/LibreOffice/LTspice/PSpice reales, GPU real, §21.3 (b) y CI de GitHub.
+- Pruebas (locales, 2026-11-03): los 231 ficheros `tests/test_*` de Circuitos, motores eléctricos, esquema, lienzo, documentos, DOCX, arquitectura, migraciones, SPICE y reproducibilidad con `-m 'not slow and not perf and not external and not integration'`: **5 017 pasan, 5 omitidas, 0 fallan** (43 min). La suite completa se lanzó y se detuvo al 21 % (≈3,5 h estimadas) sin fallos hasta ahí: **no** hay resultado de la suite entera ni de CI.
+
 ## 2026-11-02 (10) - Circuitos: límites 1, 3, 4 y 5 atacados (todos parciales)
 
 - **5:** `mna_simbolico._det` por programación dinámica; `TOPE_MNA` 8 → 12. Malla completa: 10 incógnitas 14 s → 0,3 s; 12 → 1,4 s; 14 → 8 s; 16 → 44 s (medición única).

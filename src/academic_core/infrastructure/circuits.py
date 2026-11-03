@@ -103,6 +103,23 @@ class EngineeringRepository:
         cx.close()
         return (r["bloques"] if r and r["bloques"] else "[]")
 
+    # -- user component library of a project (§7.3) ------------------------------
+    def save_project_componentes(self, project: str, biblioteca: str) -> None:
+        """Upsert the project's user component library (`circuit-library/1` JSON)."""
+        cx = self.db.connect()
+        cx.execute("INSERT INTO project_componentes(project, biblioteca) VALUES (?,?)"
+                   " ON CONFLICT(project) DO UPDATE SET biblioteca=excluded.biblioteca",
+                   (project, biblioteca))
+        cx.commit(); cx.close()
+
+    def load_project_componentes(self, project: str) -> str:
+        """The user component library as JSON (``''`` if the project has none)."""
+        cx = self.db.connect()
+        r = cx.execute("SELECT biblioteca FROM project_componentes WHERE project=?",
+                       (project,)).fetchone()
+        cx.close()
+        return (r["biblioteca"] if r and r["biblioteca"] else "")
+
     def circuits_of(self, project: str) -> list[str]:
         cx = self.db.connect()
         rows = cx.execute("SELECT name FROM circuits WHERE project=? ORDER BY name",

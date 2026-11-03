@@ -2,7 +2,7 @@
 
 > **Estado**: EN IMPLEMENTACIÓN ACTIVA — CI-0 completa (6/6), CI-1 hecha (motor DC),
 > CI-2 **cerrada** (olas 1–16 + cierre formal, `GATE-CIRCUITS-LAB-CI2-CIERRE.md`),
-> CI-8 en curso (olas 1–4), CI-4 olas 1–13, CI-3 cerrada (olas 1–9) + TR-S-2 hecho (vista de bloques, olas 1–5),
+> CI-8 en curso (olas 1–4), CI-4 olas 1–13 + huecos de §7 cubiertos el 2026-11-03 (sin cierre formal; `GATE-CIRCUITS-LAB-CI4-14.md` y `GATE-CIRCUITS-LAB-CI4-15.md`: `.param` en modelos, `params:` al importar, `.lib` de fabricante, asistente con banco, contraste con LTspice y LibreOffice reales), CI-3 cerrada (olas 1–9) + TR-S-2 hecho (vista de bloques, olas 1–5),
 > CI-12.1 olas 1–4 + Nichols, error por perturbación y puente circuito->control (motor `control/`),
 > CI-12.2 olas 1–20 (compensadores; PID con curva de reacción, oscilación sostenida, filtro derivativo, anti-windup y back-cálculo;
 > Ackermann/observador/Lyapunov (con fix de la cascada de `place_poles`); clasificación del origen, matrices 𝒞/𝒪 y plano de fases;
@@ -1473,7 +1473,7 @@ UI). La batería de circuitos vive en **50 ficheros** `tests/test_circuits*.py`:
 | **CI-2 simbólico** (§4.11/§4.12) | `test_circuits_simbolico.py`, `test_circuits_mna_simbolico.py`, `test_circuits_mna_dependientes.py`, `test_circuits_mna_transformador.py`, `test_circuits_barrido_jw.py` |
 | **CI-3** (dibujo dinámico, dominio y UI) | `test_circuits_ci3.py`, `test_circuits_ci3_ola4.py`, `test_circuits_ci3_ola5.py`, `test_circuits_ci3_ola6.py`, `test_circuits_ci3_ola7.py`, `test_circuits_ci3_ola8.py`, `test_circuits_ci3_ola9.py`, `test_circuits_ci3_ui.py`, `test_circuits_ci3_ui_ola3.py` |
 | **TR-S-2** (vista de bloques / grafo de flujo de señal) | `test_circuits_trs2_ola1.py`, `test_circuits_trs2_ola2.py`, `test_circuits_trs2_ola3.py`, `test_circuits_trs2_ola4.py`, `test_circuits_trs2_ola5_ui.py` |
-| **CI-4** (editor, bloques, buses, cableado, salidas) | `test_circuits_bloques.py`, `test_circuits_bloques_edicion.py`, `test_circuits_bloques_ui.py`, `test_circuits_ci4.py`, `test_circuits_ci4_ui.py`, `test_circuits_biblioteca.py`, `test_circuits_biblioteca_ui.py`, `test_circuits_buses.py`, `test_circuits_cableado.py`, `test_circuits_etiquetas.py`, `test_circuits_reconectar.py`, `test_circuits_salidas.py` |
+| **CI-4** (editor, bloques, buses, cableado, salidas) | `test_circuits_bloques.py`, `test_circuits_bloques_edicion.py`, `test_circuits_bloques_ui.py`, `test_circuits_ci4.py`, `test_circuits_ci4_ui.py`, `test_circuits_biblioteca.py`, `test_circuits_biblioteca_ui.py`, `test_circuits_buses.py`, `test_circuits_cableado.py`, `test_circuits_etiquetas.py`, `test_circuits_reconectar.py`, `test_circuits_salidas.py`, `test_circuits_ci4_parametros*.py`, `test_circuits_ci4_bloques_serie*.py`, `test_circuits_ci4_biblioteca_componentes.py`, `test_circuits_ci4_informe_docx_pdf.py`, `test_circuits_ci4_rendimiento.py`, `test_circuits_ci4_param_modelo*.py`, `test_circuits_ci4_lib_asistente.py`; externas con programas reales: `test_circuits_ci4_ltspice.py`, `test_circuits_ci4_lib_ltspice.py` (LTspice, `ACORE_LTSPICE`/`ACORE_LTSPICE_LIB`), `test_circuits_ci4_informe_libreoffice.py` (LibreOffice) |
 | **CI-5** (SPICE y contraste ngspice) | `test_circuits_spice.py`, `test_circuits_spice_ui.py`, `test_circuits_ngspice_ui.py` |
 | **CI-6** (simulación) | `test_circuits_ci6_sim.py` |
 | **CI-8** (calculadoras DC/AC/tiempo/dispositivos/analógico) | `test_circuits_ci8.py`, `test_circuits_ci8_ola2.py`, `test_circuits_ci8_ola3.py`, `test_circuits_ci8_ola4.py` |

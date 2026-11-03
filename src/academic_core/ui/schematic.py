@@ -25,7 +25,7 @@ from __future__ import annotations
 
 import math
 
-from PySide6.QtCore import QPointF, QRectF, QSize, Qt, QTimer, Signal
+from PySide6.QtCore import QLineF, QPointF, QRectF, QSize, Qt, QTimer, Signal
 from PySide6.QtGui import (
     QColor, QFont, QFontMetricsF, QIcon, QPainter, QPainterPath, QPen, QPixmap, QPolygonF,
 )
@@ -297,6 +297,12 @@ def _ease(p: float, name: str = "ease-in-out") -> float:
     return p * p * (3.0 - 2.0 * p)
 
 
+#: §7.12 nivel de detalle: por debajo de este tamaño de rejilla (px) las etiquetas de 8 pt de
+#: cada pieza se solapan y no se leen; se dejan de pintar (con los puntos de pin y el
+#: antialias) y vuelven al acercarse. El circuito, los cables y las selecciones se pintan siempre.
+LOD_U = 10.0
+
+
 class SchematicView(QWidget):
     """Draws a circuit and turns mouse and keys into edit requests."""
 
@@ -320,6 +326,7 @@ class SchematicView(QWidget):
     def __init__(self, parent=None):
         super().__init__(parent)
         self.circuit = None
+        self._layout_rev = 0                       # bumped on in-place layout moves (pin cache)
         self.tool = "select"                       # select | wire | ground | place:<type>
         self.layout: dict[str, tuple[int, int, int]] = {}
         self.selection = Selection()               # multi-selection of refs (canvas core)
@@ -364,6 +371,7 @@ class SchematicView(QWidget):
     def set_circuit(self, circuit, fit: bool = True) -> None:
         self.circuit = circuit
         self.layout = S.layout(circuit) if circuit is not None else {}
+        self._layout_rev += 1
         if circuit is not None:
             vivas = {c.ref.upper() for c in circuit.components}
             if self.selection.ids - vivas:
@@ -412,6 +420,7 @@ class SchematicView(QWidget):
         if ref in self.layout and self.circuit is not None:
             _, _, rot = self.layout[ref]
             self.layout[ref] = (int(gx), int(gy), rot)
+            self._layout_rev += 1
             self.update()
 
     def start_morph(self, ghost, destinos, connector, label, duration) -> None:
@@ -549,14 +558,63 @@ class SchematicView(QWidget):
         return (pt.x() - self.viewport.pan_x) / u, (pt.y() - self.viewport.pan_y) / u
 
     def _pins(self) -> dict[tuple[str, str], tuple[int, int]]:
-        out = {}
+        """Grid position of every pin, cached until the circuit or the layout changes (§7.12).
+
+        The key is the circuit object, the layout dict and a revision bumped on
+        every in-place move of the layout (``recolocar`` and the drag), so a
+        cached map is never stale. Callers must not mutate the result.
+        """
         if self.circuit is None:
-            return out
+            return {}
+        clave = (id(self.circuit), len(self.circuit.components), id(self.layout),
+                 self._layout_rev)
+        cache = getattr(self, "_pins_cache", None)
+        if cache is not None and cache[0] == clave and cache[2] is self.circuit:
+            return cache[1]
+        out = {}
         for c in self.circuit.components:
             ref = c.ref.upper()
             for pin, pos in S.pin_positions(c, self.layout[ref]).items():
                 out[(ref, pin)] = pos
+        self._pins_cache = (clave, out, self.circuit)
         return out
+
+    def _geometria_redes(self) -> list:
+        """``[(net, pins ordenados, Bounds)]`` cacheado con el mapa de pines (§7.12)."""
+        pins = self._pins()
+        cache = getattr(self, "_geo_cache", None)
+        if cache is not None and cache[0] is pins:
+            return cache[1]
+        out = []
+        for net, members in self._nets().items():
+            pts = sorted({pins[m] for m in members})
+            out.append((net, pts, Bounds.of(pts) if pts else None, S.base_de_bus(net)))
+        self._geo_cache = (pins, out, S.buses_de(self.circuit))
+        return out
+
+    def _buses(self) -> dict:
+        """``S.buses_de`` cacheado con la geometría de redes (§7.12)."""
+        self._geometria_redes()
+        return self._geo_cache[2]
+
+    def _nets(self) -> dict:
+        """``S.nets_of`` of the shown circuit, cached per circuit object (§7.12)."""
+        clave = (id(self.circuit), len(self.circuit.components))
+        cache = getattr(self, "_nets_cache", None)
+        if cache is not None and cache[0] == clave and cache[2] is self.circuit:
+            return cache[1]
+        nets = S.nets_of(self.circuit)
+        self._nets_cache = (clave, nets, self.circuit)
+        return nets
+
+    def _por_ref(self) -> dict:
+        """``{REF: component}`` of the shown circuit, cached like ``_nets``."""
+        cache = getattr(self, "_ref_cache", None)
+        if cache is not None and cache[0] is self.circuit and cache[1] == len(self.circuit.components):
+            return cache[2]
+        mapa = {c.ref.upper(): c for c in self.circuit.components}
+        self._ref_cache = (self.circuit, len(self.circuit.components), mapa)
+        return mapa
 
     def _net_hover(self) -> str | None:
         """La red del pin bajo el cursor; el resaltado de toda la red (§7.2, A4)."""
@@ -628,6 +686,84 @@ class SchematicView(QWidget):
                 float(MINIMAP_W), float(MINIMAP_H))
         return MiniMap(content, view, rect)
 
+    def _sprite(self, c, rot: int, mir: str, col: QColor, ancho: float) -> QPixmap:
+        """El símbolo de ``c`` ya pintado (girado y reflejado), cacheado (§7.12).
+
+        Solo se usa por debajo de ``LOD_U``, donde el símbolo mide pocos píxeles;
+        es el mismo ``draw_symbol`` con la misma pluma, pintado una vez por
+        combinación de tipo, polaridad, giro, espejo, color, grosor, estilo y escala.
+        """
+        u = self.u
+        pol = str((c.parameters or {}).get("polarity", ""))
+        clave = (c.type.upper(), pol, rot % 360, mir, col.rgba(), ancho, self.style.id, round(u, 3))
+        cache = self.__dict__.setdefault("_sprites", {})
+        pm = cache.get(clave)
+        if pm is not None:
+            return pm
+        if len(cache) > 512:
+            cache.clear()
+        lado = int(math.ceil(7.0 * u + 2 * ancho)) | 1
+        pm = QPixmap(lado, lado)
+        pm.fill(Qt.GlobalColor.transparent)
+        q = QPainter(pm)
+        q.translate(lado / 2.0, lado / 2.0)
+        q.rotate(rot)
+        if mir == "h":
+            q.scale(-1, 1)
+        elif mir == "v":
+            q.scale(1, -1)
+        q.setPen(QPen(col, ancho))
+        draw_symbol(q, c.type, u, pol, style=self.style)
+        q.end()
+        cache[clave] = pm
+        return pm
+
+    def _sprite_tierra(self, pen: QPen) -> QPixmap:
+        """El símbolo de tierra ya pintado a esta escala (§7.12, como `_sprite`)."""
+        u = self.u
+        clave = ("GND", pen.color().rgba(), pen.widthF(), round(u, 3))
+        cache = self.__dict__.setdefault("_sprites", {})
+        pm = cache.get(clave)
+        if pm is None:
+            lado = int(math.ceil(7.0 * u + 2 * pen.widthF())) | 1
+            pm = QPixmap(lado, lado)
+            pm.fill(Qt.GlobalColor.transparent)
+            q = QPainter(pm)
+            q.setPen(pen)
+            q.translate(lado / 2.0, lado / 2.0)
+            ground_symbol(q, u)
+            q.end()
+            cache[clave] = pm
+        return pm
+
+    def _minimap_piezas(self, mm: MiniMap, color: QColor) -> QPixmap:
+        """Las piezas del minimapa en un pixmap, cacheado hasta que cambie el dibujo (§7.12).
+
+        Lo que cambia al desplazar o acercar es solo el rectángulo de la vista,
+        que se pinta encima; las piezas dependen del circuito y de su colocación.
+        """
+        mx, my, mw, mh = mm.rect
+        self._pins()
+        clave = (self._pins_cache[0], mm.content, int(mw), int(mh), color.rgba())
+        cache = getattr(self, "_mm_cache", None)
+        if cache is not None and cache[0] == clave:
+            return cache[1]
+        pm = QPixmap(int(mw), int(mh))
+        pm.fill(Qt.GlobalColor.transparent)
+        q = QPainter(pm)
+        q.setPen(Qt.PenStyle.NoPen)
+        q.setBrush(color)
+        for c in self.circuit.components:
+            ref = c.ref.upper()
+            if ref not in self.layout:
+                continue
+            x, y, _ = self.layout[ref]
+            dx, dy, dw, dh = mm.device_box(Bounds(x - 2, y - 2, x + 2, y + 2))
+            q.drawRect(QRectF(dx - mx, dy - my, max(dw, 1.5), max(dh, 1.5)))
+        q.end()
+        self._mm_cache = (clave, pm)
+        return pm
+
     def centre_on(self, gx: float, gy: float) -> None:
         """Put grid point ``(gx, gy)`` at the widget's centre (mini-map click)."""
         self._auto_fit = False
@@ -680,7 +816,7 @@ class SchematicView(QWidget):
             return None
         pins = self._pins()
         best, dist = None, WIRE_HIT
-        for net, members in S.nets_of(self.circuit).items():
+        for net, members in self._nets().items():
             if net == S.GROUND:
                 continue
             gp = sorted({pins[m] for m in members})
@@ -738,7 +874,8 @@ class SchematicView(QWidget):
         from academic_core.ui.theme import current_tokens
         tk = current_tokens()
         p = QPainter(self)
-        p.setRenderHint(QPainter.RenderHint.Antialiasing)
+        detalle = self.u >= LOD_U
+        p.setRenderHint(QPainter.RenderHint.Antialiasing, detalle)
         p.fillRect(self.rect(), QColor(tk.card))
         ink, dim, accent = QColor(tk.ink), QColor(tk.secondary), QColor(tk.accent)
         # dot grid
@@ -764,7 +901,8 @@ class SchematicView(QWidget):
             p.drawText(self.rect(), int(Qt.AlignmentFlag.AlignCenter),
                        "Circuito vacío. Elige un componente en la paleta y haz clic aquí para colocarlo.")
         pins = self._pins()
-        nets = S.nets_of(self.circuit)
+        nets = self._nets()
+        por_ref = self._por_ref()
         # whole-net highlight: hovering a pin lights up every pin and wire of its net (§7.2, A4)
         hover_net = self._net_hover()
         label_font = QFont(p.font())
@@ -773,7 +911,7 @@ class SchematicView(QWidget):
         vis = self.viewport.visible_grid_box(self.width(), self.height()).padded(2.0)
         visible = self._visible_refs(vis)
         # wires: one orthogonal chain per net; ground is drawn as symbols instead
-        buses = S.buses_de(self.circuit)
+        buses = self._buses()
         hover_base = S.base_de_bus(hover_net) if hover_net is not None else None
         bus_pts: dict[str, list] = {}
         if self.layers["esquema"]:
@@ -781,16 +919,23 @@ class SchematicView(QWidget):
             bus_pen = QPen(ink, 4, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap, Qt.PenJoinStyle.RoundJoin)
             hot_pen = QPen(accent, 3, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap, Qt.PenJoinStyle.RoundJoin)
             p.setPen(base_pen)
-            for net, members in nets.items():
-                pts = sorted({pins[m] for m in members})
-                if not pts or not Bounds.of(pts).intersects(vis):
+            lote: list = []
+            for net, pts, caja, base in self._geometria_redes():
+                if not pts or not caja.intersects(vis):
                     continue
                 if net == S.GROUND:
                     if self.layers["redes"]:
                         for gx, gy in pts:
+                            if not vis.contains(gx, gy):
+                                continue         # §7.12: la tierra recorre todo el circuito
+                            if not detalle:
+                                spr = self._sprite_tierra(base_pen)
+                                q0 = self.to_px(gx, gy)
+                                p.drawPixmap(QPointF(q0.x() - spr.width() / 2.0,
+                                                     q0.y() - spr.height() / 2.0), spr)
+                                continue
                             p.save(); p.translate(self.to_px(gx, gy)); ground_symbol(p, self.u); p.restore()
                     continue
-                base = S.base_de_bus(net)
                 es_bus = base is not None
                 # hovering one line of a bus lights up the whole bus (§7.2, ola 11)
                 caliente = (hover_net is not None and net == hover_net) or \
@@ -803,14 +948,23 @@ class SchematicView(QWidget):
                     p.setPen(bus_pen)
                 else:
                     p.setPen(base_pen)
+                if not detalle and not caliente and not es_bus:
+                    # §7.12: los cables normales se juntan y se pintan de una vez
+                    for a, b in zip(pts, pts[1:]):
+                        cam = [self.to_px(*pt) for pt in orthogonal(a, b)]
+                        lote.extend(QLineF(u0, u1) for u0, u1 in zip(cam, cam[1:]))
+                    continue
                 for a, b in zip(pts, pts[1:]):
                     p.drawPolyline(QPolygonF([self.to_px(*pt) for pt in orthogonal(a, b)]))
-                if len(pts) >= 3 or caliente:
+                if (len(pts) >= 3 and detalle) or caliente:
                     p.setBrush(accent if caliente else ink)
                     for pt in pts:
                         p.drawEllipse(self.to_px(*pt), 3, 3)
                     p.setBrush(Qt.BrushStyle.NoBrush)
                 p.setPen(base_pen)
+            if lote:
+                p.setPen(base_pen)
+                p.drawLines(lote)
             # bus labels: one per group, to the top-left of its bundle, with a slash (§7.2)
             if self.layers["redes"] and bus_pts:
                 bus_font = QFont(label_font)
@@ -829,13 +983,12 @@ class SchematicView(QWidget):
                     p.drawLine(QPointF(left - 2.0, top - 6.0), QPointF(left - 8.0, top + 2.0))
                 p.setFont(label_font)
             # etiquetas de red: el nombre de cada red con nombre, sobre su cable (§7.2, ola 13)
-            if self.layers["redes"]:
+            if self.layers["redes"] and detalle:
                 p.setFont(label_font)
-                for net, members in nets.items():
-                    if net == S.GROUND or S.is_auto_net(net) or S.base_de_bus(net):
+                for net, gp, caja, base in self._geometria_redes():
+                    if net == S.GROUND or S.is_auto_net(net) or base:
                         continue
-                    gp = sorted({pins[m] for m in members})
-                    if len(gp) < 2 or not Bounds.of(gp).intersects(vis):
+                    if len(gp) < 2 or not caja.intersects(vis):
                         continue
                     seg = self._tramos(net, gp)
                     if len(seg) < 2:
@@ -871,6 +1024,22 @@ class SchematicView(QWidget):
                     col = QColor(tk.idle_ink)
                 else:
                     col = accent if chosen else ink
+                es_bloque = c.type.upper() == S.BLOCK
+                if not detalle and not es_bloque and part >= 0.999:
+                    # §7.12: a escala de vista general, el símbolo es un sprite ya pintado
+                    spr = self._sprite(c, rot, S.mirror_of(c), col, 2.4 if (chosen or role) else 2)
+                    centro = self.to_px(x, y)
+                    p.drawPixmap(QPointF(centro.x() - spr.width() / 2.0,
+                                         centro.y() - spr.height() / 2.0), spr)
+                    if not chosen and not role:
+                        continue
+                    p.setFont(label_font)
+                    pp = S.pin_positions(c, self.layout[ref]).values()
+                    vertical = (max(v[1] for v in pp) - min(v[1] for v in pp)) > (max(v[0] for v in pp) - min(v[0] for v in pp))
+                    ref_at = centro + (QPointF(self.u * 1.5, -self.u * 0.2) if vertical else QPointF(-self.u * 0.6, -self.u * 1.0))
+                    p.setPen(col)
+                    p.drawText(ref_at, ref)
+                    continue
                 p.save()
                 p.setOpacity(part)
                 p.translate(self.to_px(x, y))
@@ -882,13 +1051,14 @@ class SchematicView(QWidget):
                     p.scale(1, -1)
                 pen = QPen(col, 2.4 if (chosen or role) else 2)
                 p.setPen(pen)
-                es_bloque = c.type.upper() == S.BLOCK
                 if es_bloque:
                     p.setBrush(QColor(tk.hairline))   # a faint sheet fill inside the body
                 draw_symbol(p, c.type, self.u, str((c.parameters or {}).get("polarity", "")),
                             style=self.style,
                             iface=S.block_interface(c) if es_bloque else None)
                 p.restore()
+                if not detalle and not chosen and not role:
+                    continue                     # §7.12: sin etiquetas a esta escala
                 p.setOpacity(part)
                 p.setFont(label_font)
                 if es_bloque:
@@ -944,8 +1114,9 @@ class SchematicView(QWidget):
         for (ref, pin), (gx, gy) in (pins.items() if self.layers["esquema"] else ()):
             if not vis.contains(gx, gy):
                 continue
-            comp = next(c for c in self.circuit.components if c.ref.upper() == ref)
-            net = comp.pins[pin]
+            if not detalle and self._hover_pin != (ref, pin) and self._wire_from != (ref, pin):
+                continue                         # §7.12: sin puntos de pin a esta escala
+            net = por_ref[ref].pins[pin]
             where = self.to_px(gx, gy)
             wired = len(nets[net]) > 1 or net == S.GROUND
             hot = (self._hover_pin == (ref, pin) or self._wire_from == (ref, pin)
@@ -1054,15 +1225,7 @@ class SchematicView(QWidget):
             p.setPen(QPen(QColor(tk.hairline), 1))
             p.setBrush(QColor(tk.card))
             p.drawRect(QRectF(mx, my, mw, mh))
-            p.setPen(Qt.PenStyle.NoPen)
-            p.setBrush(dim)
-            for c in self.circuit.components:
-                ref = c.ref.upper()
-                if ref not in self.layout:
-                    continue
-                x, y, _ = self.layout[ref]
-                dx, dy, dw, dh = mm.device_box(Bounds(x - 2, y - 2, x + 2, y + 2))
-                p.drawRect(QRectF(dx, dy, max(dw, 1.5), max(dh, 1.5)))
+            p.drawPixmap(int(mx), int(my), self._minimap_piezas(mm, dim))
             p.setBrush(Qt.BrushStyle.NoBrush)
             p.setPen(QPen(accent, 1.2))
             vx, vy, vw, vh = mm.view_rect()
@@ -1199,6 +1362,7 @@ class SchematicView(QWidget):
             dy = round((pt.y() - origin.y()) / self.u)
             for ref, (sx, sy, rot) in starts.items():
                 self.layout[ref] = (sx + dx, sy + dy, rot)
+            self._layout_rev += 1
         else:
             self._hover_pin = self._pin_at(pt) if self.circuit is not None else None
         self.update()

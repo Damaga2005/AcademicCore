@@ -160,6 +160,10 @@ class _Subckt:
     nombre: str
     pines: list
     lineas: list
+    #: `PARAMS:` de la definición (los que una instancia puede dar): (nombre, expresión)
+    params: list = field(default_factory=list)
+    #: `.param` locales de la definición (no se dan desde la instancia)
+    locales: list = field(default_factory=list)
 
 
 #: §7.14/§19.2: tamaño máximo del texto importado y profundidad de subcircuitos
@@ -234,15 +238,17 @@ def parse_spice(texto: str, nombre: str = "spice") -> tuple[Circuit, InformeSpic
                                           "definición local fuera de B.6")))
                 continue
             if len(resto) >= 3:
-                pines = [t for t in resto[2:] if "=" not in t
-                         and t.upper() != "PARAMS:"]
-                if len(pines) != len(resto) - 2:
-                    inf.avisos.append(f"{resto[1]}: parámetros de subcircuito "
-                                      "(PARAMS:) fuera de B.6, ignorados")
+                cabeza, defectos = _separa_params(" ".join(resto[2:]))
+                pines = cabeza.split()
+                try:
+                    pares_sub = _pares_params(defectos)
+                except EntradaInvalida as exc:
+                    inf.ignoradas.append((s, str(exc)))
+                    continue
                 en_sub = resto[1].upper()
                 if en_sub in subs:
                     inf.avisos.append(f"{resto[1]}: subcircuito redefinido; vale el último")
-                subs[en_sub] = _Subckt(resto[1], pines, [])
+                subs[en_sub] = _Subckt(resto[1], pines, [], pares_sub)
             else:
                 inf.ignoradas.append((s, ".SUBCKT sin pines"))
             continue
@@ -251,8 +257,11 @@ def parse_spice(texto: str, nombre: str = "spice") -> tuple[Circuit, InformeSpic
             continue
         if palabra == ".PARAM":
             if en_sub is not None:
-                inf.ignoradas.append((s, (f".param local de {en_sub}: fuera de B.6 "
-                                          "(solo .param globales)")))
+                # `.param` local: vale dentro de esa definición (tras sus PARAMS:)
+                pares = asignaciones(s)
+                if not pares:
+                    inf.ignoradas.append((s, ".param sin «nombre=valor»"))
+                subs[en_sub].locales.extend(pares)
                 continue
             pares = asignaciones(s)
             if not pares:
@@ -301,7 +310,10 @@ def parse_spice(texto: str, nombre: str = "spice") -> tuple[Circuit, InformeSpic
             if linea[:1].upper() == "X":
                 _expande_x(linea.split(), "", c, inf, subs, entorno, ())
             else:
-                _linea(linea, c, inf, subs)
+                antes = len(c.components)
+                _linea(linea, c, inf, subs, original=s)
+                if len(c.components) == antes + 1:
+                    _guarda_expresion(s, c.components[-1])
         except (CircuitError, EntradaInvalida, ValueError) as exc:
             inf.ignoradas.append((s, str(exc)))
     # los control_ref se escriben con refs SPICE: reescribir a canónicas
@@ -312,6 +324,15 @@ def parse_spice(texto: str, nombre: str = "spice") -> tuple[Circuit, InformeSpic
                 comp.parameters["control_ref"] = inf.renombrados[ctrl.upper()]
     if acoples:
         c = _acopla(c, acoples, entorno, inf)
+    # §7.2: los `.param` que se pudieron evaluar viajan con el circuito (antes
+    # se perdían y el netlist reexportado ya no los tenía)
+    from academic_core.domain.circuits.circuits.parametros import limpia
+    validos = {}
+    for n, e in pares_param:
+        if n.lower() in entorno:
+            validos = {k: v for k, v in validos.items() if k.lower() != n.lower()}
+            validos[n] = limpia(e)
+    c.parametros = validos
     return _tierra_canonica(c, inf), inf
 
 
@@ -438,6 +459,32 @@ def _avisa_trampas(s: str, inf: InformeSpice) -> None:
                               f"{por}, no puntos totales")
 
 
+def _guarda_expresion(original: str, comp) -> None:
+    """Si el valor de una R/C/L/V/I era `{expr}`, se guarda en `metadata["expr"]`.
+
+    Solo el valor principal (R/C/L: 4.º campo; V/I: el que sigue a `DC` o el
+    4.º). La I se guarda con el signo del convenio canónico: `-(expr)`.
+    """
+    import re
+    t = comp.type.upper()
+    if t not in ("R", "C", "L", "V", "I"):
+        return
+    toks = re.findall(r"\{[^}]*\}|'[^']*'|\S+", original)
+    cand = None
+    if t in ("R", "C", "L") and len(toks) >= 4:
+        cand = toks[3]
+    elif t in ("V", "I"):
+        if len(toks) >= 5 and toks[3].upper() == "DC":
+            cand = toks[4]
+        elif len(toks) >= 4:
+            cand = toks[3]
+    if not cand or cand[:1] not in "{'" or cand[-1:] not in "}'":
+        return
+    from academic_core.domain.circuits.circuits.parametros import limpia
+    e = limpia(cand)
+    comp.metadata["expr"] = f"-({e})" if t == "I" else e
+
+
 def _sustituye(linea: str, entorno: dict) -> str:
     """`{expr}` y `'expr'` → su valor numérico (B.6 `.param`)."""
     import re
@@ -467,6 +514,8 @@ def _tierra_canonica(c: Circuit, inf: InformeSpice) -> Circuit:
         return "0" if isinstance(n, str) and n.upper() == "GND" else n
 
     nuevo = Circuit(c.name)
+    nuevo.notes = c.notes
+    nuevo.parametros = dict(c.parametros)
     for comp in c.components:
         params = dict(comp.parameters or {})
         for k in ("cp", "cn"):
@@ -485,18 +534,28 @@ def _lee_model(s: str, inf: InformeSpice) -> None:
         inf.ignoradas.append((s, ".MODEL incompleto"))
         return
     _dir, nombre, resto = partes
-    tipo = resto.strip().split("(")[0].strip().upper() or "?"
+    import re
+    m = re.match(r"\s*([A-Za-z]+)\s*(.*)$", resto, re.DOTALL)
+    tipo = (m.group(1).upper() if m else "") or "?"
+    dentro = m.group(2).strip() if m else ""
+    fuera = re.sub(r"\{[^}]*\}|'[^']*'", "", dentro)
+    if fuera.count("(") != fuera.count(")") or fuera.count("(") > 1:
+        inf.ignoradas.append((s, ".MODEL con paréntesis sin cerrar"))
+        return
+    if dentro.startswith("(") and ")" in fuera:
+        # `(…)` y lo que siga tras el paréntesis (una continuación `+` fuera de él)
+        cierre = dentro.rindex(")")
+        dentro = dentro[1:cierre] + " " + dentro[cierre + 1:]
     params = {}
-    if "(" in resto and resto.rstrip().endswith(")"):
-        dentro = resto[resto.index("(") + 1: resto.rindex(")")]
-        for par in dentro.split():
-            if "=" in par:
-                k, v = par.split("=", 1)
-                params[k.strip().upper()] = v.strip()
+    # `CLAVE=valor`, con `{expr}` o `'expr'` (que pueden llevar espacios) y
+    # comas o blancos entre pares (PSpice y LTspice escriben ambas cosas)
+    for k, v in re.findall(r"([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(\{[^}]*\}|'[^']*'|[^\s,()]+)",
+                           dentro):
+        params[k.upper()] = v.strip()
     inf.modelos[nombre.upper()] = {"tipo": tipo, "params": params}
 
 
-def _linea(s: str, c: Circuit, inf: InformeSpice, subs: dict) -> None:
+def _linea(s: str, c: Circuit, inf: InformeSpice, subs: dict, original: str = "") -> None:
     toks = s.split()
     if not toks:
         return
@@ -550,7 +609,7 @@ def _linea(s: str, c: Circuit, inf: InformeSpice, subs: dict) -> None:
         comp.parameters.update({"control_ref": toks[3].upper()})
         c.add(comp)
     elif letra in ("D", "Q", "M", "J") and len(toks) >= 4:
-        _semi([ref] + toks[1:], c, inf)
+        _semi([ref] + toks[1:], c, inf, original)
     elif letra == "K":
         raise EntradaInvalida(
             f"{ref}: acoplo K dentro de un subcircuito no se admite")
@@ -645,7 +704,7 @@ _PINES_SEMI = {"D": ("A", "K"), "Q": ("C", "B", "E"), "M": ("D", "G", "S", "B"),
                "J": ("D", "G", "S")}
 
 
-def _semi(toks: list, c: Circuit, inf: InformeSpice) -> None:
+def _semi(toks: list, c: Circuit, inf: InformeSpice, original: str = "") -> None:
     """`D`, `Q`, `M`, `J` con su `.MODEL` (B.6), mapeado al motor.
 
     La tarjeta `.MODEL` va a `metadata` (los motores no la leen; la
@@ -680,11 +739,37 @@ def _semi(toks: list, c: Circuit, inf: InformeSpice) -> None:
             instancia["AREA"] = t
         else:
             sueltos.append(t)
+    # los `{expr}` de la instancia (AREA, W, L) antes de sustituirlos (§7.2)
+    instancia_cruda = dict(instancia)
+    resto_crudo = list(resto)
+    if original:
+        import re
+        crudos_t = re.findall(r"(?:[^\s{']|\{[^}]*\}|'[^']*')+", original)
+        if len(crudos_t) == len(toks):
+            resto_c = crudos_t[len(toks) - len(resto):]
+            resto_crudo = [resto_c[0]]
+            area_vista = False
+            for t_c, t in zip(resto_c[1:], resto[1:]):
+                if "=" in t_c and "=" in t:
+                    k, v = t_c.split("=", 1)
+                    instancia_cruda[k.strip().upper()] = v.strip()
+                    resto_crudo.append(t_c)
+                elif t.upper() != "OFF" and t == instancia.get("AREA") and not area_vista:
+                    instancia_cruda["AREA"] = t_c
+                    area_vista = True
+                    # ngspice 42 no lee un AREA posicional con llaves («could not
+                    # find a valid modelname», comprobado): sale como area={…}
+                    resto_crudo.append(f"area={t_c}" if _es_expr(t_c) else t_c)
+                else:
+                    resto_crudo.append(t_c)
+    # la instancia se reexporta con sus llaves: si se sustituyeran, el netlist
+    # dejaría de seguir al `.param` (el AREA={ar} saldría como el número de entonces)
+    md: dict = {"spice_instancia": " ".join(resto_crudo[1:])} if resto[1:] else {}
     otros = sorted(k for k in instancia if k not in ("AREA", "W", "L"))
     if otros or sueltos:
         inf.avisos.append(f"{ref}: {', '.join(otros + sueltos)} de la instancia guardados, "
                           "no simulados")
-    md: dict = {"spice_instancia": " ".join(resto[1:])} if resto[1:] else {}
+
     if not nombre or nombre not in inf.modelos:
         if nombre:
             inf.avisos.append(f"{ref}: modelo {nombre} no declarado: sin parámetros del "
@@ -705,6 +790,9 @@ def _semi(toks: list, c: Circuit, inf: InformeSpice) -> None:
         c.add(Component(ref, letra, None, nodos, {}, md))
         return
     inf.avisos.extend(avisos)
+    exprs = _expresiones_de_modelo(letra, ref, modelo, instancia_cruda, params, inf)
+    if exprs:
+        md["expr_params"] = exprs
     pines_dispositivo = dict(nodos)
     if series:
         md["spice_nodos"] = dict(nodos)
@@ -724,6 +812,84 @@ def _semi(toks: list, c: Circuit, inf: InformeSpice) -> None:
     c.add(Component(ref, letra, None, pines_dispositivo, params, md))
 
 
+def _es_expr(v) -> bool:
+    v = str(v or "").strip()
+    return len(v) >= 2 and v[0] in "{'" and v[-1] in "}'"
+
+
+def _expresiones_de_modelo(letra: str, ref: str, modelo: dict, instancia: dict,
+                           params: dict, inf: InformeSpice) -> dict:
+    """§7.2: los parámetros del motor que salen de un `{expr}` de la tarjeta `.MODEL`.
+
+    Misma correspondencia que `spice_modelos.aplica` (AREA, W/L, |VTO|,
+    BETA·VTO² del JFET), escrita como expresión para que el editor la
+    recalcule al cambiar un `.param`. Lo que no se sigue (RS, RB… por
+    expresión) se avisa: queda con el valor del momento de importar.
+    """
+    from academic_core.domain.circuits.circuits.parametros import limpia
+    from academic_core.domain.circuits.circuits.spice_modelos import DEFECTOS
+    crudos = {k.upper(): v for k, v in modelo["params"].items()}
+    if not any(_es_expr(v) for v in crudos.values()) and not any(
+            _es_expr(v) for v in instancia.values()):
+        return {}
+
+    def raw(k):
+        v = crudos.get(k, DEFECTOS[letra].get(k, "0"))
+        return f"({limpia(v)})" if _es_expr(v) else f"({v})"
+
+    def inst(k, defecto):
+        v = instancia.get(k, defecto)
+        return f"({limpia(v)})" if _es_expr(v) else f"({v})"
+
+    def hay(*ks):
+        return any(_es_expr(crudos.get(k)) for k in ks)
+
+    area = inst("AREA", "1")
+    con_area = area != "(1)" or _es_expr(instancia.get("AREA"))
+    out: dict = {}
+    if letra in ("D", "Q"):
+        if hay("IS") or _es_expr(instancia.get("AREA")):
+            out["Is"] = f"{raw('IS')}*{area}" if con_area else limpia(raw("IS"))
+        directos = {"N": "n"} if letra == "D" else {"BF": "Bf", "BR": "Br", "NF": "Nf",
+                                                   "NR": "Nr"}
+        for sp, motor in directos.items():
+            if hay(sp):
+                out[motor] = limpia(crudos[sp])
+    elif letra == "M":
+        if hay("KP") or _es_expr(instancia.get("W")) or _es_expr(instancia.get("L")):
+            out["Kp"] = f"{raw('KP')}*{inst('W', '100u')}/{inst('L', '100u')}"
+        if hay("VTO"):
+            out["Vto"] = f"abs{raw('VTO')}"
+        for sp, motor in (("LAMBDA", "Lambda"), ("PHI", "Phi"), ("GAMMA", "Gamma")):
+            if hay(sp):
+                out[motor] = limpia(crudos[sp])
+    elif letra == "J":
+        if hay("BETA", "VTO") or _es_expr(instancia.get("AREA")):
+            out["Idss"] = f"{raw('BETA')}*{raw('VTO')}*{raw('VTO')}*{area}"
+        if hay("VTO"):
+            out["Vp"] = f"-{raw('VTO')}"
+        if hay("LAMBDA"):
+            out["Lambda"] = limpia(crudos["LAMBDA"])
+    fijos = sorted(k for k in ("RS", "RB", "RC", "RE", "RD") if hay(k))
+    if fijos:
+        inf.avisos.append(f"{ref}: {', '.join(fijos)} por expresión: la resistencia en serie "
+                          "queda con su valor al importar (no se recalcula al cambiar .param)")
+    # comprobación cerrada: la expresión da lo mismo que `aplica` (si no, se descarta)
+    from academic_core.domain.circuits.circuits.parametros import valor_modelo
+    for k, e in list(out.items()):
+        try:
+            v = valor_modelo(letra, k, e, inf.parametros)
+        except EntradaInvalida as exc:
+            inf.avisos.append(f"{ref}: {k} = {{{e}}} no se puede seguir ({exc}); queda fijo")
+            del out[k]
+            continue
+        objetivo = params.get(k)
+        if objetivo is None or abs(v.value - objetivo.to_base()) > abs(objetivo.to_base()) * Decimal("1e-40"):
+            inf.avisos.append(f"{ref}: {k} = {{{e}}} no reproduce el valor importado; queda fijo")
+            del out[k]
+    return out
+
+
 def _instancia_x(toks: list, c: Circuit, inf: InformeSpice,
                  subs: dict) -> None:
     """Compatibilidad: una `X` de primer nivel sin parámetros."""
@@ -738,11 +904,11 @@ def _expande_x(toks: list, camino: str, c: Circuit, inf: InformeSpice,
     anidada) y sus refs canónicas nuevas. Un ciclo (`A` usa `B` que usa
     `A`) o más de `MAX_PROFUNDIDAD_SUBCKT` niveles se rechazan con motivo.
     """
+    cabeza, resto_params = _separa_params(" ".join(toks))
+    toks = cabeza.split()
+    inst_pares = _pares_params(resto_params)
     if len(toks) < 3:
         raise EntradaInvalida(f"instancia incompleta: {' '.join(toks)!r}")
-    if any(t.upper() == "PARAMS:" or "=" in t for t in toks[1:]):
-        raise EntradaInvalida(
-            f"{toks[0]}: parámetros de instancia (PARAMS:) fuera de B.6")
     nombre = toks[-1].upper()
     if nombre not in subs:
         raise EntradaInvalida(
@@ -758,6 +924,7 @@ def _expande_x(toks: list, camino: str, c: Circuit, inf: InformeSpice,
     if len(toks) - 2 != len(sub.pines):
         raise EntradaInvalida(
             f"{toks[0]}: {len(toks) - 2} nudos para {len(sub.pines)} pines")
+    entorno = _entorno_sub(toks[0], sub, inst_pares, entorno)
     mapa = dict(zip(sub.pines, toks[1:-1]))
     mapa["0"] = "0"
     usados = {x.ref.upper() for x in c.components}
@@ -777,7 +944,8 @@ def _expande_x(toks: list, camino: str, c: Circuit, inf: InformeSpice,
     # cada instancia tiene sus nudos internos: X1_n, X2_n (antes las dos
     # instancias compartían `n` y el circuito importado era otro)
     prefijo = f"{camino}{toks[0].upper()}_"
-    internos = {t for l in sub.lineas for t in l.split()[1:]}
+    internos = {t for l in sub.lineas
+                for t in (_separa_params(l)[0] if l[:1].upper() == "X" else l).split()[1:]}
     for t in internos:
         if t.upper() == "GND":
             mapa.setdefault(t, t)          # tierra global, no interna
@@ -788,7 +956,11 @@ def _expande_x(toks: list, camino: str, c: Circuit, inf: InformeSpice,
             linea = _sustituye(linea, entorno)
             lt = linea.split()
             if lt and lt[0][:1].upper() == "X":
+                cab, par = _separa_params(linea)
+                lt = cab.split()
                 hijos = [lt[0]] + [mapa.get(t, t) for t in lt[1:-1]] + [lt[-1]]
+                if par:
+                    hijos += ["params:", par]
                 _expande_x(hijos, prefijo, c, inf, subs, entorno, pila + (nombre,))
             else:
                 _linea_sub(linea, nueva, mapa, c, inf)
@@ -797,6 +969,63 @@ def _expande_x(toks: list, camino: str, c: Circuit, inf: InformeSpice,
             inf.ignoradas.append((f"{prefijo}{linea}", str(exc)))
     inf.avisos.append(f"{camino}{toks[0]}: {nombre} expandido "
                       f"({n_ok} de {len(sub.lineas)} líneas)")
+
+
+def _separa_params(texto: str) -> tuple[str, str]:
+    """`n1 n2 SUB params: a=1 b={x}` → (`n1 n2 SUB`, `a=1 b={x}`).
+
+    `PARAMS:` es opcional (ngspice admite los pares sin la palabra): los
+    parámetros empiezan en el primer `nombre=`.
+    """
+    import re
+    m = re.search(r"\bparams:", texto, re.IGNORECASE)
+    if m:
+        return texto[:m.start()].strip(), texto[m.end():].strip()
+    m = re.search(r"[A-Za-z_][A-Za-z0-9_]*\s*=", texto)
+    if m:
+        return texto[:m.start()].strip(), texto[m.start():].strip()
+    return texto.strip(), ""
+
+
+def _pares_params(texto: str) -> list:
+    """Los pares `nombre=valor` de un `PARAMS:`; lo que sobre es un error (falla cerrado)."""
+    import re
+    if not texto.strip():
+        return []
+    patron = r"([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(\{[^}]*\}|'[^']*'|[^\s{}']+)"
+    sobra = re.sub(patron, "", texto).strip()
+    if sobra:
+        raise EntradaInvalida(f"PARAMS: no se entiende {sobra!r} (escribe nombre=valor)")
+    return re.findall(patron, texto)
+
+
+def _entorno_sub(ref: str, sub, inst_pares: list, padre: dict) -> dict:
+    """El entorno de una instancia: sus `PARAMS:` (evaluados fuera) sobre los defectos.
+
+    Como ngspice: cada valor de instancia se evalúa en el entorno de quien
+    instancia; los defectos de la definición y los `.param` locales, dentro
+    (pueden usar los globales y los anteriores). Un parámetro de instancia
+    que la definición no declara es un error, no se ignora.
+    """
+    from academic_core.domain.circuits.circuits.parametros import limpia
+    declarados = {n.lower() for n, _e in sub.params}
+    sobre: dict = {}
+    for n, e in inst_pares:
+        if n.lower() not in declarados:
+            raise EntradaInvalida(
+                f"{ref}: {sub.nombre} no declara el parámetro {n!r} "
+                f"(declara: {', '.join(n2 for n2, _ in sub.params) or 'ninguno'})")
+        try:
+            sobre[n.lower()] = evalua(limpia(e), padre)
+        except EntradaInvalida as exc:
+            raise EntradaInvalida(f"{ref}: parámetro {n}: {exc}") from None
+    pares = [(n, e) for n, e in sub.params if n.lower() not in sobre] + list(sub.locales)
+    env, errores = resuelve_parametros(pares, {**padre, **sobre})
+    errores = [(n, m) for n, m in errores if not m.startswith("redefinido")]
+    if errores:
+        raise EntradaInvalida(f"{ref} ({sub.nombre}): " + "; ".join(
+            f"{n}: {m}" for n, m in errores))
+    return env
 
 
 def _linea_sub(s: str, nueva, mapa: dict, c: Circuit,
@@ -915,10 +1144,53 @@ def _modelo_desde_motor(comp: Component, omite_nulos: bool = False, prefijo: str
             return None
     except (ArithmeticError, TypeError):
         return None
-    if vt is not None and abs(vt - VT_TNOM) > VT_TNOM * Decimal("1e-6"):
+    exprs = (comp.metadata or {}).get("expr_params") or {}
+    if exprs:
+        texto, aviso_e = _modelo_con_expresiones(t, pr, texto, exprs, b)
+        aviso = f"{comp.ref}: {aviso_e}" if aviso_e else ""
+    if vt is not None and "Vt" not in exprs and abs(vt - VT_TNOM) > VT_TNOM * Decimal("1e-6"):
         aviso = (f"{comp.ref}: Vt = {vt} V no es kT/q a 27 °C; ngspice usará "
                  f"{VT_TNOM:.6g} V y el punto de trabajo diferirá")
     return nombre, tipo, texto, aviso
+
+
+#: parámetro del motor → clave de la tarjeta `.MODEL` cuando es directa (W = L)
+_CLAVE_SPICE = {"D": {"Is": "IS", "n": "N"},
+                "Q": {"Is": "IS", "Bf": "BF", "Br": "BR", "Nf": "NF", "Nr": "NR"},
+                "M": {"Kp": "KP", "Vto": "VTO", "Lambda": "LAMBDA", "Phi": "PHI",
+                      "Gamma": "GAMMA"}}
+
+
+def _modelo_con_expresiones(t: str, pr: dict, texto: str, exprs: dict, b) -> tuple[str, str]:
+    """La tarjeta generada con `CLAVE={expresión}` donde el parámetro la tiene (§7.2).
+
+    ngspice evalúa `{…}` dentro de `.MODEL` con los `.param` del netlist
+    (contrastado con ngspice 42). `Vt` no es de SPICE (sale de la temperatura):
+    si tiene expresión se avisa y la tarjeta no la lleva.
+    """
+    import re
+    pares = dict(re.findall(r"(\w+)=(\S+)", texto))
+    aviso = ""
+    if t == "J":
+        if "Idss" in exprs or "Vp" in exprs:
+            idss = exprs.get("Idss") or str(b("Idss"))
+            vp = exprs.get("Vp") or str(b("Vp"))
+            pares["BETA"] = f"{{{expr_ngspice(f'({idss})/(({vp})*({vp}))')}}}"
+            pares["VTO"] = f"{{{expr_ngspice(f'-({vp})')}}}"
+        if "Lambda" in exprs:
+            pares["LAMBDA"] = f"{{{expr_ngspice(exprs['Lambda'])}}}"
+    else:
+        for clave, e in exprs.items():
+            sp = _CLAVE_SPICE.get(t, {}).get(clave)
+            if sp is None:
+                continue
+            if t == "M" and clave == "Vto" and str(pr.get("polarity", "NMOS")).upper() != "NMOS":
+                e = f"-({e})"
+            pares[sp] = f"{{{expr_ngspice(e)}}}"
+    if "Vt" in exprs:
+        aviso = ("Vt por expresión no tiene equivalente en SPICE (sale de la temperatura): "
+                 "la tarjeta no la lleva y ngspice usará kT/q a 27 °C")
+    return " ".join(f"{k}={v}" for k, v in pares.items()), aviso
 
 
 def genera_spice(circuito: Circuit) -> str:
@@ -930,9 +1202,10 @@ def genera_spice(circuito: Circuit) -> str:
 VARIANTES = ("ngspice", "ltspice", "pspice")
 
 #: tabla de traducción de §7.6.3: (tema, ngspice, LTspice, PSpice, qué hace el exportador).
-#: Solo recoge lo que el exportador emite. Las columnas de LTspice y PSpice
-#: **no** se han contrastado con esos programas (no hay ninguno en el entorno):
-#: se comprueban con ngspice en sus modos `ngbehavior=lt` y `ngbehavior=ps`.
+#: Solo recoge lo que el exportador emite. Las columnas de LTspice y PSpice se
+#: comprueban con ngspice en sus modos `ngbehavior=lt` y `ngbehavior=ps`; además,
+#: la de LTspice con LTspice 26.1.1 real (bajo wine) en los casos de
+#: `tests/test_circuits_ci4_ltspice.py`, no fila a fila. PSpice no se ha ejecutado.
 TRADUCCION = (
     ("W y L del MOSFET sin escribir", "100 µm (DEFW/DEFL)", "depende del programa",
      "depende del programa",
@@ -957,14 +1230,75 @@ TRADUCCION = (
 )
 
 
+def expr_ngspice(expr: str) -> str:
+    """La expresión con cada número escrito en decimal llano (`4k7` → `4700`).
+
+    ngspice no lee la notación infija (`4k7`) dentro de `{…}` («Formula()
+    error», comprobado con ngspice 42); el valor es el mismo, exacto, que da
+    `spice_expr`.
+    """
+    from academic_core.domain.circuits.circuits.spice_expr import _numero, _tokens
+    out = []
+    for tipo, tok in _tokens(expr):
+        if tipo == "num":
+            v = _numero(tok).normalize()
+            out.append(format(v, "f") if abs(v.adjusted()) < 20 else format(v, "E"))
+        else:
+            out.append(tok)
+    return "".join(out)
+
+
+def _expr_spice(comp, negado: bool = False) -> str | None:
+    """El valor de la pieza como `{expresión}` si viene de `.param` (§7.2), o None.
+
+    `negado` para I, G y F: el modelo canónico guarda su valor con el signo
+    contrario al de SPICE, así que la expresión sale como `-(…)`.
+    """
+    expr = (comp.metadata or {}).get("expr")
+    if not expr:
+        return None
+    if negado:
+        import re
+        m = re.fullmatch(r"-\((.*)\)", expr.strip())
+        expr = m.group(1) if m and _parentesis_ok(m.group(1)) else f"-({expr})"
+    return f"{{{expr_ngspice(expr)}}}"
+
+
+def _parentesis_ok(t: str) -> bool:
+    """¿Los paréntesis de `t` están equilibrados por sí solos? (`(a)-(b)` no lo está tras quitar los de fuera)."""
+    n = 0
+    for ch in t:
+        n += ch == "("
+        n -= ch == ")"
+        if n < 0:
+            return False
+    return n == 0
+
+
+def _lineas_param(parametros: dict) -> list[str]:
+    """Los `.param` globales del circuito, en su orden de definición."""
+    return [f".param {n}={{{expr_ngspice(e)}}}" for n, e in (parametros or {}).items()]
+
+
+def _params_instancia(comp) -> str:
+    """` params: a={…} b={…}` de un bloque con parámetros de instancia, o ''."""
+    inst = (comp.parameters or {}).get("params") or {}
+    if not inst:
+        return ""
+    return " params: " + " ".join(f"{n}={{{expr_ngspice(e)}}}" for n, e in inst.items())
+
+
 def genera_spice_informe(circuito: Circuit, variante: str = "ngspice", *,
                          interfaces: dict | None = None,
-                         prefijo_modelo: str = "") -> tuple[str, list]:
+                         prefijo_modelo: str = "",
+                         con_param: bool = True) -> tuple[str, list]:
     """Circuit → (SPICE canónico, avisos de lo que el netlist no reproduce).
 
     `variante` elige el destino (`VARIANTES`); lo que cambia está en
-    `TRADUCCION`. Las variantes `ltspice` y `pspice` no se han comprobado con
-    esos programas, y el netlist lo dice en su cabecera.
+    `TRADUCCION`. La variante `ltspice` se ha contrastado con LTspice 26.1.1
+    real solo en los casos de `tests/test_circuits_ci4_ltspice.py` (`.param`,
+    `params:`, `{expr}` en `.MODEL`); `pspice` no se ha ejecutado nunca. Cada
+    netlist concreto sigue sin contrastar, y su cabecera lo dice.
 
     `interfaces` (hoja → pines en orden) lo pasa `genera_spice_jerarquico`:
     con él, un bloque `X` sale como instancia `X… nudos HOJA`; sin él, como
@@ -990,6 +1324,8 @@ def genera_spice_informe(circuito: Circuit, variante: str = "ngspice", *,
     if otra:
         lineas.append(f"* destino: {variante} (traducción de §7.6.3; no contrastada "
                       f"con {variante}, solo con ngspice en modo compatible)")
+    if con_param:
+        lineas.extend(_lineas_param(circuito.parametros))
     propios: dict[str, tuple] = {}
     for comp in sorted(circuito.components, key=lambda c: c.ref.upper()):
         t = comp.type.upper()
@@ -1013,7 +1349,8 @@ def genera_spice_informe(circuito: Circuit, variante: str = "ngspice", *,
                 avisos.append(f"{comp.ref}: «{extra}» se copia tal cual; está escrito "
                               f"para ngspice y no se ha comprobado en {variante}")
             lineas.append(f"{comp.ref.upper()} {p['1']} {p['2']} "
-                          f"{_spice_val(comp.value)}" + (f" {extra}" if extra else ""))
+                          f"{_expr_spice(comp) or _spice_val(comp.value)}"
+                          + (f" {extra}" if extra else ""))
         elif t in ("V", "I"):
             extra = ""
             if comp.parameters.get("ac_mag") is not None:
@@ -1032,6 +1369,7 @@ def genera_spice_informe(circuito: Circuit, variante: str = "ngspice", *,
                     Quantity as _Q,
                 )
                 valor = _spice_val(_Q(-comp.value.value, comp.value.unit))
+            valor = _expr_spice(comp, negado=(t == "I")) or valor
             lineas.append(f"{comp.ref.upper()} {p['+']} {p['-']} "
                           f"DC {valor}{extra}")
         elif t in ("E", "G"):
@@ -1041,6 +1379,7 @@ def genera_spice_informe(circuito: Circuit, variante: str = "ngspice", *,
                     Quantity as _Q,
                 )
                 valor = _spice_val(_Q(-comp.value.value, comp.value.unit))
+            valor = _expr_spice(comp, negado=(t == "G")) or valor
             lineas.append(f"{comp.ref.upper()} {p['+']} {p['-']} "
                           f"{g(comp.parameters.get('cp', '?'))} "
                           f"{g(comp.parameters.get('cn', '?'))} "
@@ -1052,6 +1391,7 @@ def genera_spice_informe(circuito: Circuit, variante: str = "ngspice", *,
                     Quantity as _Q,
                 )
                 valor = _spice_val(_Q(-comp.value.value, comp.value.unit))
+            valor = _expr_spice(comp, negado=(t == "F")) or valor
             lineas.append(f"{comp.ref.upper()} {p['+']} {p['-']} "
                           f"{comp.parameters.get('control_ref', '?')} "
                           f"{valor}")
@@ -1084,7 +1424,8 @@ def genera_spice_informe(circuito: Circuit, variante: str = "ngspice", *,
             if orden is None or set(orden) != set(p):
                 raise ValueError(f"{comp.ref}: la hoja {hoja!r} no está en la biblioteca "
                                  "o su interfaz no casa")
-            lineas.append(f"{comp.ref.upper()} {' '.join(p[x] for x in orden)} {hoja}")
+            lineas.append(f"{comp.ref.upper()} {' '.join(p[x] for x in orden)} {hoja}"
+                          f"{_params_instancia(comp)}")
         elif t == "O":
             lineas.append(f"* {comp.ref.upper()} op-amp ideal (sin SPICE nativo)")
             avisos.append(f"{comp.ref}: el op-amp ideal no tiene elemento SPICE; sale "
@@ -1177,12 +1518,18 @@ def genera_spice_jerarquico(circuito: Circuit, biblioteca: dict,
     for hoja in sorted(usadas):
         h = biblioteca[hoja]
         t_hoja, av = genera_spice_informe(h.circuito, variante, interfaces=interfaces,
-                                          prefijo_modelo=f"{hoja.upper()}_")
+                                          prefijo_modelo=f"{hoja.upper()}_",
+                                          con_param=False)
         avisos.extend(f"hoja {hoja}: {a}" for a in av if propios_de_la_hoja(a))
         cuerpo = [ln for ln in separa(t_hoja, f"hoja {hoja}")
                   if not ln.startswith("* ") or "(sin SPICE nativo)" in ln
                   or "transitorio" in ln]
-        definiciones += [f".subckt {hoja} {' '.join(h.interfaz)}", *cuerpo, f".ends {hoja}"]
+        # los `.param` de la hoja son sus valores por defecto (`params:`)
+        defecto = (" params: " + " ".join(f"{n}={{{expr_ngspice(e)}}}"
+                                          for n, e in h.circuito.parametros.items())
+                   if h.circuito.parametros else "")
+        definiciones += [f".subckt {hoja} {' '.join(h.interfaz)}{defecto}", *cuerpo,
+                         f".ends {hoja}"]
     lineas = arriba + definiciones + [modelos[n] for n in sorted(modelos)] + [".OP", ".end"]
     return "\n".join(lineas) + "\n", avisos
 

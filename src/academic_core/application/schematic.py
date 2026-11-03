@@ -126,6 +126,7 @@ def layout(circuit: Circuit) -> dict[str, tuple[int, int, int]]:
 def _rebuild(circuit: Circuit, components: list[Component]) -> Circuit:
     out = Circuit(circuit.name)
     out.notes = circuit.notes
+    out.parametros = dict(circuit.parametros)
     for c in components:
         out.add(c)
     return out
@@ -175,6 +176,22 @@ def place(circuit: Circuit, spec, x: int, y: int, parameters: dict, ref: str = "
     value = parse_quantity(spec.value_default) if spec.value_label and spec.value_default else None
     comp = Component((ref or next_ref(circuit, spec.type)).upper(), spec.type, value, pins, dict(parameters),
                      {"x": int(x), "y": int(y), "rot": 0})
+    return _rebuild(circuit, [*circuit.components, comp])
+
+
+def place_item(circuit: Circuit, item, x: int, y: int, ref: str = "") -> Circuit:
+    """Add a piece of the component library (§7.3) at (x, y), with its defaults and limits."""
+    from academic_core.domain.circuits.circuits.biblioteca_componentes import componente_de
+    used = set(circuit.nets)
+    pins = {}
+    for pin in COMPONENT_PINS[item.kind.upper()]:
+        n = 1
+        while f"n{n}" in used:
+            n += 1
+        used.add(f"n{n}")
+        pins[pin] = f"n{n}"
+    comp = componente_de(item, (ref or next_ref(circuit, item.kind.upper())).upper(), pins)
+    comp.metadata.update({"x": int(x), "y": int(y), "rot": 0})
     return _rebuild(circuit, [*circuit.components, comp])
 
 
@@ -381,10 +398,15 @@ def delete(circuit: Circuit, ref: str) -> Circuit:
 
 
 def set_value(circuit: Circuit, ref: str, text: str) -> Circuit:
+    """New value: a magnitude (``4.7 kohm``) or an expression over the ``.param`` (``{Rf/Ri}``)."""
+    from academic_core.domain.circuits.circuits import parametros as P
     c = _get(circuit, ref)
     if c.type.upper() not in ("R", "C", "L", "V", "I", "E", "G", "H", "F", "T"):
         raise ValueError(f"{c.ref} no tiene un valor que editar (su modelo está en sus parámetros)")
-    return _swap(circuit, ref, replace(c, value=parse_quantity(text)))
+    if P.es_expresion(text):
+        return P.fija_expresion(circuit, ref, text)
+    md = {k: v for k, v in (c.metadata or {}).items() if k != P.EXPR}
+    return _swap(circuit, ref, replace(c, value=parse_quantity(text), metadata=md))
 
 
 def _net_of(circuit: Circuit, ref: str, pin: str) -> str:
@@ -459,6 +481,26 @@ def freeze_layout(circuit: Circuit) -> Circuit:
 def set_parameters(circuit: Circuit, ref: str, parameters: dict) -> Circuit:
     c = _get(circuit, ref)
     return _swap(circuit, ref, replace(c, parameters=dict(parameters)))
+
+
+def set_model_parameters(circuit: Circuit, ref: str, parameters: dict, exprs: dict) -> Circuit:
+    """Model parameters of a D/Q/M/J, some of them as expressions over the ``.param`` (§7.2).
+
+    ``parameters`` are the typed values (for an expression key, any placeholder:
+    it is replaced by the evaluated expression); ``exprs`` maps engine keys to
+    their expression. A key that had an expression and is now a plain number
+    loses it. Fails closed: an expression that cannot be evaluated rejects the
+    whole edit and the circuit is unchanged.
+    """
+    from academic_core.domain.circuits.circuits import parametros as P
+    out = set_parameters(circuit, ref, parameters)
+    antes = (_get(out, ref).metadata or {}).get(P.EXPR_MODELO) or {}
+    for k in list(antes):
+        if k not in exprs:
+            out = P.quita_expresion_modelo(out, ref, k)
+    for k, e in (exprs or {}).items():
+        out = P.fija_expresion_modelo(out, ref, k, e)
+    return out
 
 
 def nets_of(circuit: Circuit) -> dict[str, list[tuple[str, str]]]:

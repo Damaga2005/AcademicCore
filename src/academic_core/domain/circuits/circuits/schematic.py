@@ -108,6 +108,12 @@ class EsquemaEntry:
     #: Solo para `tipo == "X"` (bloque): la interfaz de la hoja,
     #: `[[pin, "l"|"r"], ...]`, en el mismo orden que `nodos`.
     pines: list = field(default_factory=list)
+    #: Valor por expresión sobre los `.param` (§7.2), sin llaves: `Rf/Ri`.
+    #: `valor` guarda el resultado evaluado; al leer se recalcula y manda esta.
+    expr: str = ""
+    #: Parámetros de modelo de un D/Q/M/J dados por expresión (§7.2): clave del
+    #: motor → expresión sin llaves (`{"Is": "is0*2"}`). `params` guarda el valor.
+    expr_params: dict = field(default_factory=dict)
 
 
 @dataclass
@@ -132,6 +138,9 @@ class SchematicDoc:
     #: Hojas reutilizables (bloques §7.7), en su forma de `circuits/1`:
     #: `nombre`, `pines`, `netlist`, `notas`. Vacío en los esquemas planos.
     bloques: list = field(default_factory=list)
+    #: `.param` globales (§7.2): nombre → expresión en texto. Vacío en los
+    #: esquemas sin parámetros (y entonces no aparece en el JSON).
+    parametros: dict = field(default_factory=dict)
 
     def valida(self) -> list[str]:
         """Errores de forma (vacío = válido)."""
@@ -154,10 +163,17 @@ class SchematicDoc:
                     len(c.pos) != 2 or
                     not all(isinstance(x, int) for x in c.pos)):
                 fallos.append(f"{c.id}: pos no es [x, y] enteros")
+            if not isinstance(c.expr_params, dict) or not all(
+                    isinstance(k, str) and isinstance(v, str) for k, v in c.expr_params.items()):
+                fallos.append(f"{c.id}: expr_params no es un objeto clave → expresión")
             if c.mirror not in ("", "h", "v"):
                 fallos.append(f"{c.id}: espejo {c.mirror!r} no es '', 'h' ni 'v'")
             if (c.tipo or "").upper() == BLOCK:
                 fallos.extend(_valida_bloque_entry(c))
+        if not isinstance(self.parametros, dict) or not all(
+                isinstance(k, str) and isinstance(v, str)
+                for k, v in self.parametros.items()):
+            fallos.append("params: no es un objeto nombre → expresión en texto")
         fallos.extend(_valida_geometria(self.cables, self.junctions))
         fallos.extend(_valida_anotaciones(self.anotaciones))
         nombres = [str(b.get("nombre", "")) for b in self.bloques
@@ -188,7 +204,14 @@ class SchematicDoc:
                 # reparto de pines del bloque), pero solo se añade a los
                 # bloques: los digests de los esquemas planos no cambian.
                 campos.append(json.dumps(c.pines))
+            if c.expr:
+                # solo cuando hay expresión: los digests de siempre no cambian
+                campos.append("expr=" + c.expr)
+            if c.expr_params:
+                campos.append("expr_params=" + json.dumps(c.expr_params, sort_keys=True))
             partes.append("|".join(campos))
+        if self.parametros:
+            partes.append("params|" + json.dumps(self.parametros, sort_keys=True))
         for b in sorted(self.bloques, key=lambda b: str(b.get("nombre", ""))):
             # Una hoja distinta cambia lo que se simula, aunque el dibujo de
             # arriba sea el mismo.
@@ -226,7 +249,8 @@ class SchematicDoc:
                     "unidad": c.unidad, "tol": c.tol, "nodos": c.nodos,
                     "pos": c.pos, "rot": c.rot, "mirror": c.mirror,
                     "modelo": c.modelo,
-                    "params": c.params, "pines": c.pines}.items()
+                    "params": c.params, "pines": c.pines,
+                    "expr": c.expr, "expr_params": c.expr_params}.items()
                  if v not in ("", [], {})}
                 for c in sorted(self.componentes,
                                 key=lambda c: c.id.upper())],
@@ -248,6 +272,9 @@ class SchematicDoc:
         if self.anotaciones:
             # Idem (L12): las anotaciones solo aparecen cuando existen.
             doc["annotations"] = self.anotaciones
+        if self.parametros:
+            # Idem (§7.2): los `.param` solo aparecen cuando existen.
+            doc["params"] = self.parametros
         return json.dumps(doc, ensure_ascii=False, sort_keys=True, indent=1)
 
     @classmethod
@@ -278,7 +305,8 @@ class SchematicDoc:
                   etiquetas=doc.get("etiquetas", []),
                   notas=doc.get("notas", ""),
                   convenciones=meta.get("convencion", {}),
-                  bloques=list(doc.get("bloques", [])))
+                  bloques=list(doc.get("bloques", [])),
+                  parametros=dict(doc.get("params", {}) or {}))
         for c in doc.get("componentes", []):
             out.componentes.append(EsquemaEntry(
                 id=c["id"], tipo=c.get("tipo", ""), nodos=list(c["nodos"]),
@@ -287,7 +315,9 @@ class SchematicDoc:
                 rot=c.get("rot", 0), mirror=c.get("mirror", ""),
                 modelo=c.get("modelo", ""),
                 params=dict(c.get("params", {})),
-                pines=[list(p) for p in c.get("pines", [])]))
+                pines=[list(p) for p in c.get("pines", [])],
+                expr=str(c.get("expr", "")),
+                expr_params=c.get("expr_params", {}) or {}))
         fallos = out.valida()
         if fallos:
             raise EntradaInvalida("; ".join(fallos))
@@ -303,6 +333,7 @@ class SchematicDoc:
         """
         from academic_core.domain.circuits.units import Quantity
         c = Circuit(self.titulo or "esquema")
+        c.parametros = dict(self.parametros)
         for e in self.componentes:
             t = e.tipo.upper()
             md: dict = {}
@@ -338,6 +369,10 @@ class SchematicDoc:
                 valor = Quantity(q.value, q.unit)
             comp = Component(e.id.upper(), t, valor, dict(zip(pines, e.nodos)),
                              {}, md)
+            if e.expr:
+                comp.metadata["expr"] = e.expr
+            if e.expr_params:
+                comp.metadata["expr_params"] = dict(e.expr_params)
             if e.modelo:
                 # en metadata: los motores exigen sus parámetros exactos y un
                 # nombre de modelo en `parameters` los hacía rechazar la pieza
@@ -345,6 +380,10 @@ class SchematicDoc:
             comp.parameters.update(
                 {k: param_de_texto(t, k, v) for k, v in (e.params or {}).items()})
             c.add(comp)
+        if c.parametros or any(e.expr or e.expr_params for e in self.componentes):
+            # falla cerrado: el valor guardado se recalcula desde su expresión
+            from academic_core.domain.circuits.circuits.parametros import reevalua
+            c = reevalua(c)
         return c
 
     @classmethod
@@ -367,7 +406,8 @@ class SchematicDoc:
         md_mirror = {c.ref.upper(): c.metadata["mirror"]
                      for c in circuito.components
                      if (c.metadata or {}).get("mirror") in ("h", "v")}
-        out = cls(titulo=titulo or circuito.name)
+        out = cls(titulo=titulo or circuito.name,
+                  parametros=dict(circuito.parametros))
         for comp in sorted(circuito.components, key=lambda c: c.ref.upper()):
             key = comp.ref.upper()
             pr = pos.get(key) if pos is not None else md_pos.get(key)
@@ -379,8 +419,8 @@ class SchematicDoc:
                     id=key, tipo=BLOCK, nodos=[comp.pins[p] for p, _ in interfaz],
                     pos=pr, rot=rr, mirror=mr,
                     pines=[[p, lado] for p, lado in interfaz],
-                    params={k: str(v) for k, v in comp.parameters.items()
-                            if k != "pins"}))
+                    params={k: (dict(v) if isinstance(v, dict) else str(v))
+                            for k, v in comp.parameters.items() if k != "pins"}))
                 continue
             pines = COMPONENT_PINS[comp.type.upper()]
             nodos = [comp.pins[p] for p in pines]
@@ -393,7 +433,9 @@ class SchematicDoc:
                 modelo=(comp.parameters.get("spice_model_name", "")
                         or (comp.metadata or {}).get("spice_model_name", "")),
                 params={k: param_a_texto(v) for k, v in comp.parameters.items()
-                        if k != "spice_model_name"}))
+                        if k != "spice_model_name"},
+                expr=str((comp.metadata or {}).get("expr", "")),
+                expr_params=dict((comp.metadata or {}).get("expr_params") or {})))
         return out
 
     def biblioteca(self) -> dict:

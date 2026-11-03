@@ -76,6 +76,32 @@ CAMBIAN_DC = {
 #: parámetros que piden lo que el motor no sabe derivar: se rechaza el modelo
 RECHAZA = {"M": ("U0", "UO", "TOX", "NSUB", "NSS", "TPG")}
 
+#: parámetros de otro modelo de continua que solo tiene LTspice: el diodo por
+#: tramos (Ron/Roff/Vfwd/Vrev, sin IS). Con ellos la tarjeta no describe un
+#: diodo de Shockley y tomar el IS por defecto daría otro circuito (hallado con
+#: las bibliotecas de LTspice 26: SMBJ24CA y SMCJ33A): se rechaza el modelo.
+SOLO_LTSPICE = {"D": ("RON", "ROFF", "VFWD", "VREV", "EPSILON", "REVEPSILON", "ILIMIT",
+                      "REVILIMIT")}
+
+#: parámetros conocidos que **no** cambian el punto de trabajo de continua a la
+#: temperatura nominal: capacidades y tiempos de tránsito, ruido, temperatura y
+#: los datos de catálogo que escriben algunas bibliotecas (Vpk, Iave, Vceo,
+#: Icrating, mfg, type). Cualquier otro parámetro no se sabe si la cambia: se
+#: avisa como «desconocido» y la importación de `.lib` marca la pieza como
+#: aproximada (falla cerrado).
+SIN_EFECTO_DC = {
+    "D": ("CJO", "CJ0", "CJ", "M", "MJ", "VJ", "PB", "TT", "FC", "EG", "XTI", "KF", "AF",
+          "TNOM", "TT1", "TT2", "TM1", "TM2", "TRS", "TRS1", "TRS2", "TBV", "TBV1", "TBV2",
+          "CJSW", "MJSW", "VPK", "IAVE", "IPK", "MFG", "TYPE", "DIOLEV"),
+    "Q": ("CJE", "VJE", "PE", "MJE", "ME", "CJC", "VJC", "PC", "MJC", "MC", "XCJC", "CJS",
+          "CCS", "VJS", "PS", "MJS", "MS", "TF", "XTF", "VTF", "ITF", "PTF", "TR", "EG",
+          "XTB", "XTI", "KF", "AF", "FC", "TNOM", "VCEO", "ICRATING", "MFG", "TYPE"),
+    "M": ("CGSO", "CGDO", "CGBO", "CBD", "CBS", "CJ", "MJ", "CJSW", "MJSW", "PB", "FC",
+          "KF", "AF", "TNOM", "IS", "JS", "MFG", "TYPE"),
+    "J": ("CGS", "CGD", "PB", "FC", "M", "KF", "AF", "TNOM", "VTOTC", "BETATCE", "XTI",
+          "MFG", "TYPE"),
+}
+
 
 def _num(texto: str, entorno: dict, quien: str) -> Decimal:
     try:
@@ -115,6 +141,11 @@ def aplica(letra: str, ref: str, modelo: dict, instancia: dict,
             raise EntradaInvalida(
                 f"{ref}: KP derivado de {prohibido} (U0·Cox) no implementado: "
                 "da KP explícito")
+    propios = [k for k in SOLO_LTSPICE.get(letra, ()) if k in crudos]
+    if propios:
+        raise EntradaInvalida(
+            f"{ref}: {', '.join(propios)}: diodo por tramos de LTspice (otro modelo de "
+            "continua, sin IS); el motor no lo simula")
     p = dict(DEFECTOS[letra])
     p.update(crudos)
     val = {k: _num(v, entorno, f"{ref}.{k}") for k, v in p.items()
@@ -129,6 +160,11 @@ def aplica(letra: str, ref: str, modelo: dict, instancia: dict,
                           "ngspice y el motor del laboratorio no lo modela")
     usados = set(DEFECTOS[letra]) | set(CAMBIAN_DC[letra])
     resto = sorted(k for k in crudos if k not in usados)
+    desconocidos = [k for k in resto if k not in SIN_EFECTO_DC.get(letra, ())]
+    resto = [k for k in resto if k not in desconocidos]
+    if desconocidos:
+        avisos.append(f"{ref}: {', '.join(desconocidos)}: parámetros desconocidos para el "
+                      "motor; no se sabe si cambian el punto de trabajo (se guardan)")
     if resto:
         avisos.append(f"{ref}: {', '.join(resto)} guardados (dinámica, ruido o "
                       "temperatura): no entran en el punto de trabajo")
@@ -179,4 +215,5 @@ def aplica(letra: str, ref: str, modelo: dict, instancia: dict,
     return params, series, avisos
 
 
-__all__ = ["CAMBIAN_DC", "DEFECTOS", "TIPOS", "VT_TNOM", "aplica"]
+__all__ = ["CAMBIAN_DC", "DEFECTOS", "SIN_EFECTO_DC", "SOLO_LTSPICE", "TIPOS", "VT_TNOM",
+           "aplica"]
