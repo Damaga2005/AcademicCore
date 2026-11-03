@@ -119,14 +119,23 @@ def aplanar(circuito: Circuit, biblioteca: dict[str, SubSheet], *,
         raise EntradaInvalida("el límite de profundidad debe ser un entero positivo")
     destino = Circuit(circuito.name)
     destino.notes = circuito.notes
-    _aplana(destino, circuito, biblioteca, "", limite, 0, (), {}, set())
+    destino.parametros = dict(circuito.parametros)
+    from academic_core.domain.circuits.circuits.parametros import entorno
+    _aplana(destino, circuito, biblioteca, "", limite, 0, (), {}, set(),
+            entorno(circuito.parametros))
     return destino
 
 
 def _aplana(destino: Circuit, circuito: Circuit, biblioteca: dict,
             prefijo: str, limite: int, nivel: int, camino: tuple[str, ...],
-            mapa_redes: dict[str, str], usado: set[str]) -> None:
-    for c in sorted(circuito.components, key=lambda c: c.ref.upper()):
+            mapa_redes: dict[str, str], usado: set[str], env: dict) -> None:
+    from academic_core.domain.circuits.circuits.parametros import (
+        PARAMS_INSTANCIA, entorno_instancia, reevalua_componentes,
+    )
+    # §7.2 «Parámetros»: cada valor por expresión se evalúa con el entorno de
+    # **esta** instancia (globales, defectos de la hoja y lo que dé la instancia)
+    for c in reevalua_componentes(
+            sorted(circuito.components, key=lambda c: c.ref.upper()), env):
         pines = {p: mapa_redes.get(n, n) for p, n in c.pins.items()}
         if c.type.upper() != BLOCK:
             if prefijo:
@@ -157,8 +166,10 @@ def _aplana(destino: Circuit, circuito: Circuit, biblioteca: dict,
         for red in hoja.circuito.nets:
             # la tierra es global: no se prefija (antes X1_0 quedaba flotante)
             mapa.setdefault(red, red if red.upper() in ("0", "GND") else f"{sub}{red}")
+        env_hoja = entorno_instancia(
+            hoja, (c.parameters or {}).get(PARAMS_INSTANCIA) or {}, env, c.ref.upper())
         _aplana(destino, hoja.circuito, biblioteca, sub, limite, nivel + 1,
-                (*camino, nombre), mapa, usado)
+                (*camino, nombre), mapa, usado, env_hoja)
 
 
 def biblioteca_a_json(biblioteca: dict[str, "SubSheet"]) -> str:
@@ -268,6 +279,7 @@ def desagrupa(circuito: Circuit, ref: str, hoja: SubSheet) -> Circuit:
               if c.ref.upper() != comp.ref.upper()}
     salida = Circuit(circuito.name)
     salida.notes = circuito.notes
+    salida.parametros = dict(circuito.parametros)
     for c in hoja.circuito.components:
         mapa = {p: (comp.pins[n] if n in interfaz else f"{prefijo}{n}")
                 for p, n in c.pins.items()}
@@ -435,6 +447,9 @@ def _subcircuito(circuito: Circuit, dentro: set[str], nombre: str,
     """La hoja: las piezas elegidas en su propio marco (el anclaje es el origen)."""
     out = Circuit(nombre)
     out.notes = notas
+    # la hoja hereda los `.param` como valores por defecto: las expresiones
+    # de sus piezas siguen evaluándose igual tras agrupar
+    out.parametros = dict(circuito.parametros)
     for c in circuito.components:
         if c.ref.upper() in dentro:
             md = dict(c.metadata or {})
@@ -462,6 +477,7 @@ def _con_bloque(circuito: Circuit, dentro: set[str], hoja: SubSheet,
     ref = _ref_libre(BLOCK, usados)
     out = Circuit(circuito.name)
     out.notes = circuito.notes
+    out.parametros = dict(circuito.parametros)
     for c in circuito.components:
         if c.ref.upper() not in dentro:
             out.add(c)
@@ -577,6 +593,7 @@ def _con_hoja_renombrada(circuito: Circuit, viejo: str, nuevo: str) -> Circuit:
     """Copia del circuito con los bloques que usaban ``viejo`` apuntando a ``nuevo``."""
     out = Circuit(circuito.name)
     out.notes = circuito.notes
+    out.parametros = dict(circuito.parametros)
     for c in circuito.components:
         if c.type.upper() == BLOCK and _hoja_de(c) == viejo:
             params = dict(c.parameters or {})

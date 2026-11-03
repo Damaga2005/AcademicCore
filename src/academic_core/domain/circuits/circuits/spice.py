@@ -301,7 +301,10 @@ def parse_spice(texto: str, nombre: str = "spice") -> tuple[Circuit, InformeSpic
             if linea[:1].upper() == "X":
                 _expande_x(linea.split(), "", c, inf, subs, entorno, ())
             else:
+                antes = len(c.components)
                 _linea(linea, c, inf, subs)
+                if len(c.components) == antes + 1:
+                    _guarda_expresion(s, c.components[-1])
         except (CircuitError, EntradaInvalida, ValueError) as exc:
             inf.ignoradas.append((s, str(exc)))
     # los control_ref se escriben con refs SPICE: reescribir a canónicas
@@ -312,6 +315,15 @@ def parse_spice(texto: str, nombre: str = "spice") -> tuple[Circuit, InformeSpic
                 comp.parameters["control_ref"] = inf.renombrados[ctrl.upper()]
     if acoples:
         c = _acopla(c, acoples, entorno, inf)
+    # §7.2: los `.param` que se pudieron evaluar viajan con el circuito (antes
+    # se perdían y el netlist reexportado ya no los tenía)
+    from academic_core.domain.circuits.circuits.parametros import limpia
+    validos = {}
+    for n, e in pares_param:
+        if n.lower() in entorno:
+            validos = {k: v for k, v in validos.items() if k.lower() != n.lower()}
+            validos[n] = limpia(e)
+    c.parametros = validos
     return _tierra_canonica(c, inf), inf
 
 
@@ -438,6 +450,32 @@ def _avisa_trampas(s: str, inf: InformeSpice) -> None:
                               f"{por}, no puntos totales")
 
 
+def _guarda_expresion(original: str, comp) -> None:
+    """Si el valor de una R/C/L/V/I era `{expr}`, se guarda en `metadata["expr"]`.
+
+    Solo el valor principal (R/C/L: 4.º campo; V/I: el que sigue a `DC` o el
+    4.º). La I se guarda con el signo del convenio canónico: `-(expr)`.
+    """
+    import re
+    t = comp.type.upper()
+    if t not in ("R", "C", "L", "V", "I"):
+        return
+    toks = re.findall(r"\{[^}]*\}|'[^']*'|\S+", original)
+    cand = None
+    if t in ("R", "C", "L") and len(toks) >= 4:
+        cand = toks[3]
+    elif t in ("V", "I"):
+        if len(toks) >= 5 and toks[3].upper() == "DC":
+            cand = toks[4]
+        elif len(toks) >= 4:
+            cand = toks[3]
+    if not cand or cand[:1] not in "{'" or cand[-1:] not in "}'":
+        return
+    from academic_core.domain.circuits.circuits.parametros import limpia
+    e = limpia(cand)
+    comp.metadata["expr"] = f"-({e})" if t == "I" else e
+
+
 def _sustituye(linea: str, entorno: dict) -> str:
     """`{expr}` y `'expr'` → su valor numérico (B.6 `.param`)."""
     import re
@@ -467,6 +505,8 @@ def _tierra_canonica(c: Circuit, inf: InformeSpice) -> Circuit:
         return "0" if isinstance(n, str) and n.upper() == "GND" else n
 
     nuevo = Circuit(c.name)
+    nuevo.notes = c.notes
+    nuevo.parametros = dict(c.parametros)
     for comp in c.components:
         params = dict(comp.parameters or {})
         for k in ("cp", "cn"):
@@ -957,9 +997,68 @@ TRADUCCION = (
 )
 
 
+def expr_ngspice(expr: str) -> str:
+    """La expresión con cada número escrito en decimal llano (`4k7` → `4700`).
+
+    ngspice no lee la notación infija (`4k7`) dentro de `{…}` («Formula()
+    error», comprobado con ngspice 42); el valor es el mismo, exacto, que da
+    `spice_expr`.
+    """
+    from academic_core.domain.circuits.circuits.spice_expr import _numero, _tokens
+    out = []
+    for tipo, tok in _tokens(expr):
+        if tipo == "num":
+            v = _numero(tok).normalize()
+            out.append(format(v, "f") if abs(v.adjusted()) < 20 else format(v, "E"))
+        else:
+            out.append(tok)
+    return "".join(out)
+
+
+def _expr_spice(comp, negado: bool = False) -> str | None:
+    """El valor de la pieza como `{expresión}` si viene de `.param` (§7.2), o None.
+
+    `negado` para I, G y F: el modelo canónico guarda su valor con el signo
+    contrario al de SPICE, así que la expresión sale como `-(…)`.
+    """
+    expr = (comp.metadata or {}).get("expr")
+    if not expr:
+        return None
+    if negado:
+        import re
+        m = re.fullmatch(r"-\((.*)\)", expr.strip())
+        expr = m.group(1) if m and _parentesis_ok(m.group(1)) else f"-({expr})"
+    return f"{{{expr_ngspice(expr)}}}"
+
+
+def _parentesis_ok(t: str) -> bool:
+    """¿Los paréntesis de `t` están equilibrados por sí solos? (`(a)-(b)` no lo está tras quitar los de fuera)."""
+    n = 0
+    for ch in t:
+        n += ch == "("
+        n -= ch == ")"
+        if n < 0:
+            return False
+    return n == 0
+
+
+def _lineas_param(parametros: dict) -> list[str]:
+    """Los `.param` globales del circuito, en su orden de definición."""
+    return [f".param {n}={{{expr_ngspice(e)}}}" for n, e in (parametros or {}).items()]
+
+
+def _params_instancia(comp) -> str:
+    """` params: a={…} b={…}` de un bloque con parámetros de instancia, o ''."""
+    inst = (comp.parameters or {}).get("params") or {}
+    if not inst:
+        return ""
+    return " params: " + " ".join(f"{n}={{{expr_ngspice(e)}}}" for n, e in inst.items())
+
+
 def genera_spice_informe(circuito: Circuit, variante: str = "ngspice", *,
                          interfaces: dict | None = None,
-                         prefijo_modelo: str = "") -> tuple[str, list]:
+                         prefijo_modelo: str = "",
+                         con_param: bool = True) -> tuple[str, list]:
     """Circuit → (SPICE canónico, avisos de lo que el netlist no reproduce).
 
     `variante` elige el destino (`VARIANTES`); lo que cambia está en
@@ -990,6 +1089,8 @@ def genera_spice_informe(circuito: Circuit, variante: str = "ngspice", *,
     if otra:
         lineas.append(f"* destino: {variante} (traducción de §7.6.3; no contrastada "
                       f"con {variante}, solo con ngspice en modo compatible)")
+    if con_param:
+        lineas.extend(_lineas_param(circuito.parametros))
     propios: dict[str, tuple] = {}
     for comp in sorted(circuito.components, key=lambda c: c.ref.upper()):
         t = comp.type.upper()
@@ -1013,7 +1114,8 @@ def genera_spice_informe(circuito: Circuit, variante: str = "ngspice", *,
                 avisos.append(f"{comp.ref}: «{extra}» se copia tal cual; está escrito "
                               f"para ngspice y no se ha comprobado en {variante}")
             lineas.append(f"{comp.ref.upper()} {p['1']} {p['2']} "
-                          f"{_spice_val(comp.value)}" + (f" {extra}" if extra else ""))
+                          f"{_expr_spice(comp) or _spice_val(comp.value)}"
+                          + (f" {extra}" if extra else ""))
         elif t in ("V", "I"):
             extra = ""
             if comp.parameters.get("ac_mag") is not None:
@@ -1032,6 +1134,7 @@ def genera_spice_informe(circuito: Circuit, variante: str = "ngspice", *,
                     Quantity as _Q,
                 )
                 valor = _spice_val(_Q(-comp.value.value, comp.value.unit))
+            valor = _expr_spice(comp, negado=(t == "I")) or valor
             lineas.append(f"{comp.ref.upper()} {p['+']} {p['-']} "
                           f"DC {valor}{extra}")
         elif t in ("E", "G"):
@@ -1041,6 +1144,7 @@ def genera_spice_informe(circuito: Circuit, variante: str = "ngspice", *,
                     Quantity as _Q,
                 )
                 valor = _spice_val(_Q(-comp.value.value, comp.value.unit))
+            valor = _expr_spice(comp, negado=(t == "G")) or valor
             lineas.append(f"{comp.ref.upper()} {p['+']} {p['-']} "
                           f"{g(comp.parameters.get('cp', '?'))} "
                           f"{g(comp.parameters.get('cn', '?'))} "
@@ -1052,6 +1156,7 @@ def genera_spice_informe(circuito: Circuit, variante: str = "ngspice", *,
                     Quantity as _Q,
                 )
                 valor = _spice_val(_Q(-comp.value.value, comp.value.unit))
+            valor = _expr_spice(comp, negado=(t == "F")) or valor
             lineas.append(f"{comp.ref.upper()} {p['+']} {p['-']} "
                           f"{comp.parameters.get('control_ref', '?')} "
                           f"{valor}")
@@ -1084,7 +1189,8 @@ def genera_spice_informe(circuito: Circuit, variante: str = "ngspice", *,
             if orden is None or set(orden) != set(p):
                 raise ValueError(f"{comp.ref}: la hoja {hoja!r} no está en la biblioteca "
                                  "o su interfaz no casa")
-            lineas.append(f"{comp.ref.upper()} {' '.join(p[x] for x in orden)} {hoja}")
+            lineas.append(f"{comp.ref.upper()} {' '.join(p[x] for x in orden)} {hoja}"
+                          f"{_params_instancia(comp)}")
         elif t == "O":
             lineas.append(f"* {comp.ref.upper()} op-amp ideal (sin SPICE nativo)")
             avisos.append(f"{comp.ref}: el op-amp ideal no tiene elemento SPICE; sale "
@@ -1177,12 +1283,18 @@ def genera_spice_jerarquico(circuito: Circuit, biblioteca: dict,
     for hoja in sorted(usadas):
         h = biblioteca[hoja]
         t_hoja, av = genera_spice_informe(h.circuito, variante, interfaces=interfaces,
-                                          prefijo_modelo=f"{hoja.upper()}_")
+                                          prefijo_modelo=f"{hoja.upper()}_",
+                                          con_param=False)
         avisos.extend(f"hoja {hoja}: {a}" for a in av if propios_de_la_hoja(a))
         cuerpo = [ln for ln in separa(t_hoja, f"hoja {hoja}")
                   if not ln.startswith("* ") or "(sin SPICE nativo)" in ln
                   or "transitorio" in ln]
-        definiciones += [f".subckt {hoja} {' '.join(h.interfaz)}", *cuerpo, f".ends {hoja}"]
+        # los `.param` de la hoja son sus valores por defecto (`params:`)
+        defecto = (" params: " + " ".join(f"{n}={{{expr_ngspice(e)}}}"
+                                          for n, e in h.circuito.parametros.items())
+                   if h.circuito.parametros else "")
+        definiciones += [f".subckt {hoja} {' '.join(h.interfaz)}{defecto}", *cuerpo,
+                         f".ends {hoja}"]
     lineas = arriba + definiciones + [modelos[n] for n in sorted(modelos)] + [".OP", ".end"]
     return "\n".join(lineas) + "\n", avisos
 

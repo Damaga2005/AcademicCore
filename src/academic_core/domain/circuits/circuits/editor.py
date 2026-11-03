@@ -29,10 +29,11 @@ _REF_NETS = ("0", "GND")
 
 
 def _reconstruye(nombre: str, componentes: list[Component],
-                 notas: str = "") -> Circuit:
+                 notas: str = "", parametros: dict | None = None) -> Circuit:
     """Circuit nuevo con esos componentes (el historial no muta)."""
     c = Circuit(nombre)
     c.notes = notas
+    c.parametros = dict(parametros or {})
     for comp in componentes:
         c.add(Component(comp.ref, comp.type, comp.value,
                         dict(comp.pins), dict(comp.parameters),
@@ -147,7 +148,8 @@ def suprime(circuito: Circuit, sel: Seleccion) -> Circuit:
     """El circuito sin las elegidas (las redes se recalculan solas)."""
     return _reconstruye(circuito.name,
                         [c for c in circuito.components
-                         if c.ref not in sel.refs], circuito.notes)
+                         if c.ref not in sel.refs], circuito.notes,
+                        circuito.parametros)
 
 
 def mueve(circuito: Circuit, sel: Seleccion, dx: int, dz: int) -> Circuit:
@@ -171,7 +173,7 @@ def mueve(circuito: Circuit, sel: Seleccion, dx: int, dz: int) -> Circuit:
         md.update({"x": x, "y": y})
         nuevos.append(Component(c.ref, c.type, c.value, dict(c.pins),
                                 dict(c.parameters), md))
-    return _reconstruye(circuito.name, nuevos, circuito.notes)
+    return _reconstruye(circuito.name, nuevos, circuito.notes, circuito.parametros)
 
 
 # ---------------------------------------------------------------------------
@@ -187,7 +189,7 @@ def copia(circuito: Circuit, sel: Seleccion) -> str:
         raise EntradaInvalida("nada elegido: no hay nada que copiar")
     sub = _reconstruye(circuito.name,
                        [c for c in circuito.components
-                        if c.ref in sel.refs])
+                        if c.ref in sel.refs], "", circuito.parametros)
     pos = {c.ref.upper(): [c.metadata.get("x", 0),
                            c.metadata.get("y", 0)]
            for c in sub.components}
@@ -261,7 +263,17 @@ def pega(circuito: Circuit, texto: str, dx: int = 8,
             comp = Component(comp.ref, comp.type, comp.value,
                              dict(comp.pins), dict(comp.parameters), md)
         nuevos.append(comp)
-    return _reconstruye(circuito.name, nuevos, circuito.notes)
+    # los `.param` del portapapeles que aquí no existen viajan con lo pegado;
+    # los que ya existen mandan los de aquí (como SPICE: un nombre, un valor)
+    parametros = dict(circuito.parametros)
+    for k, v in doc.parametros.items():
+        if not any(k.lower() == x.lower() for x in parametros):
+            parametros[k] = v
+    out = _reconstruye(circuito.name, nuevos, circuito.notes, parametros)
+    if parametros or any((c.metadata or {}).get("expr") for c in out.components):
+        from academic_core.domain.circuits.circuits.parametros import reevalua
+        out = reevalua(out)
+    return out
 
 
 def doc_componente_a(e, ref: str, mapa: dict) -> Component:
@@ -290,6 +302,8 @@ def doc_componente_a(e, ref: str, mapa: dict) -> Component:
                      {p: mapa[nd] for p, nd in zip(pines, e.nodos)})
     if e.modelo:
         comp.metadata["spice_model_name"] = e.modelo
+    if e.expr:
+        comp.metadata["expr"] = e.expr
     from academic_core.domain.circuits.circuits.schematic import param_de_texto
     comp.parameters.update({k: param_de_texto(t, k, v) for k, v in (e.params or {}).items()})
     return comp

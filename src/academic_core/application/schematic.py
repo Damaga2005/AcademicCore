@@ -126,6 +126,7 @@ def layout(circuit: Circuit) -> dict[str, tuple[int, int, int]]:
 def _rebuild(circuit: Circuit, components: list[Component]) -> Circuit:
     out = Circuit(circuit.name)
     out.notes = circuit.notes
+    out.parametros = dict(circuit.parametros)
     for c in components:
         out.add(c)
     return out
@@ -381,10 +382,15 @@ def delete(circuit: Circuit, ref: str) -> Circuit:
 
 
 def set_value(circuit: Circuit, ref: str, text: str) -> Circuit:
+    """New value: a magnitude (``4.7 kohm``) or an expression over the ``.param`` (``{Rf/Ri}``)."""
+    from academic_core.domain.circuits.circuits import parametros as P
     c = _get(circuit, ref)
     if c.type.upper() not in ("R", "C", "L", "V", "I", "E", "G", "H", "F", "T"):
         raise ValueError(f"{c.ref} no tiene un valor que editar (su modelo está en sus parámetros)")
-    return _swap(circuit, ref, replace(c, value=parse_quantity(text)))
+    if P.es_expresion(text):
+        return P.fija_expresion(circuit, ref, text)
+    md = {k: v for k, v in (c.metadata or {}).items() if k != P.EXPR}
+    return _swap(circuit, ref, replace(c, value=parse_quantity(text), metadata=md))
 
 
 def _net_of(circuit: Circuit, ref: str, pin: str) -> str:

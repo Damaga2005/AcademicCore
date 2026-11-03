@@ -306,9 +306,12 @@ class EngineeringPanel(QWidget):
         self.btn_share = QPushButton("Compartir")
         self.btn_pull = QPushButton("Traer")
         self.btn_library = QPushButton("Biblioteca…")
+        self.btn_params = QPushButton("Parámetros…")
         for b, tip in ((self.btn_share, "Publicar las hojas de este circuito en la biblioteca del proyecto"),
                        (self.btn_pull, "Traer a este circuito las hojas que ya tiene el proyecto"),
-                       (self.btn_library, "Ver las hojas del circuito: renombrar o borrar las que no se usan")):
+                       (self.btn_library, "Ver las hojas del circuito: renombrar o borrar las que no se usan"),
+                       (self.btn_params, "Los .param del circuito (o de la hoja que editas): un valor "
+                                         "puede ser {Rf/Ri}")):
             b.setProperty("class", "subtle")
             b.setToolTip(tip)
             edit.addWidget(b)
@@ -480,6 +483,7 @@ class EngineeringPanel(QWidget):
         self.btn_share.clicked.connect(self._compartir)
         self.btn_pull.clicked.connect(self._traer)
         self.btn_library.clicked.connect(self._biblioteca)
+        self.btn_params.clicked.connect(self._parametros)
         self.btn_snapshot.clicked.connect(self._snapshot)
         self.btn_export_img.clicked.connect(self._exportar_esquema)
         self.btn_versions.clicked.connect(self._versions)
@@ -523,6 +527,7 @@ class EngineeringPanel(QWidget):
         self.btn_share.setEnabled(bool(self.project and self.circuit_name))
         self.btn_pull.setEnabled(bool(self.project and self.circuit_name))
         self.btn_library.setEnabled(bool(self.project and self.circuit_name))
+        self.btn_params.setEnabled(bool(self.project and self.circuit_name))
         for b, tip in ((self.btn_new_ckt, "Elige o crea primero un proyecto"),
                        (self.btn_add_comp, "Elige primero un circuito"),
                        (self.btn_equiv, "Elige un circuito primero"),
@@ -1024,6 +1029,27 @@ class EngineeringPanel(QWidget):
                     f"Hojas traídas: {', '.join(nuevas)}.")
 
     # -- catálogo de hojas del circuito (§7.7) ---------------------------------------------
+    def _parametros(self) -> None:
+        """Los `.param` de lo que se edita (el circuito, o la hoja si se ha entrado)."""
+        from academic_core.domain.circuits.circuits import parametros as P
+        actual = self._current_circuit()
+        if actual is None:
+            return
+        v = prompt_form(self, "Component",
+                        [("params", "Parámetros (nombre=valor)", P.a_linea(actual.parametros), "text")],
+                        context="Como una línea .param de SPICE: Ri=4k7 Rf={10*Ri}. En el valor de una "
+                                "pieza, escribe {Rf/Ri}. Dentro de una hoja son los valores por defecto "
+                                "que cada bloque puede cambiar.",
+                        primary="Aplicar")
+        if v is None:
+            return
+        try:
+            nuevos = P.desde_linea(v["params"])
+        except Exception as e:
+            show_ui_error(self, e, "Parámetros")
+            return
+        self._edit(P.reemplaza_parametros, nuevos)
+
     def _biblioteca(self) -> None:
         """El catálogo de hojas: renombrar o borrar sin salir a agrupar/desagrupar."""
         if not (self.project and self.circuit_name):
@@ -2410,10 +2436,15 @@ class EngineeringPanel(QWidget):
         comp = next((c for c in circuit.components if c.ref.upper() == ref), None)
         if comp is None:
             return
+        if comp.type.upper() == "X":
+            self._sch_edit_bloque(comp)
+            return
         spec = self.eng.component_spec(comp.type)
         fields = []
         if spec.value_label:
-            fields.append(("value", spec.value_label, comp.value.compact() if comp.value else "", "text"))
+            expr = (comp.metadata or {}).get("expr")
+            actual = f"{{{expr}}}" if expr else (comp.value.compact() if comp.value else "")
+            fields.append(("value", spec.value_label + " (o {expresión})", actual, "text"))
         for p in spec.params:
             current = (comp.parameters or {}).get(p.key)
             text = current if isinstance(current, str) else (
@@ -2434,6 +2465,24 @@ class EngineeringPanel(QWidget):
                 show_ui_error(self, e, "Componente")
                 return
             self._edit(S.set_parameters, ref, params)
+
+    def _sch_edit_bloque(self, comp) -> None:
+        """Doble clic en un bloque: sus parámetros de instancia (PARAMS: de SPICE)."""
+        from academic_core.domain.circuits.circuits import parametros as P
+        hoja = self._bloques.get(str((comp.parameters or {}).get("sheet", "")))
+        if hoja is None or not hoja.circuito.parametros:
+            information(self, "Bloque", "La hoja de este bloque no declara parámetros. Entra en la "
+                                        "hoja y usa «Parámetros…» para declararlos.")
+            return
+        inst = dict((comp.parameters or {}).get(P.PARAMS_INSTANCIA) or {})
+        fields = [(f"p:{n}", f"{n} (por defecto {d})", inst.get(n, ""), "text")
+                  for n, d in hoja.circuito.parametros.items()]
+        v = prompt_form(self, "Component", fields, primary="Guardar",
+                        context=f"{comp.ref} · hoja {hoja.name}: deja vacío para usar el valor por defecto")
+        if not v:
+            return
+        nuevos = {n: v[f"p:{n}"].strip() for n in hoja.circuito.parametros if v[f"p:{n}"].strip()}
+        self._edit(P.fija_parametros_instancia, comp.ref, nuevos, hoja)
 
     def _sch_rename(self, net: str) -> None:
         if net == S.GROUND:
