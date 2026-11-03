@@ -2,7 +2,7 @@
 
 ## 2026-11-03 - Circuitos CI-4: `.param` en modelos, `params:` al importar, `.lib` de fabricante, asistente con banco y contraste con LTspice/LibreOffice reales (sin cierre formal)
 
-Lo que `GATE-CIRCUITS-LAB-CI4-14.md` §5 dejaba pendiente. Gate: `GATE-CIRCUITS-LAB-CI4-15.md`.
+Lo que `GATE-CIRCUITS-LAB-CI4-14.md` §5 dejaba pendiente. Gate: `GATE-CIRCUITS-LAB-CI4-15.md`. Fusionado a `main` **sin CI** a petición del usuario: la evidencia es local (ver el gate).
 
 - **§7.2 `.param` en parámetros de modelo** (D, Q, M, J): `Is={is0*10}`, `Bf={beta}`… en el editor (doble clic), en `circuits/1` (`expr_params`, solo si hay) y en la exportación (`.MODEL … IS={is0}`); al importar, las `{expr}` de `.MODEL` y de AREA/W/L se siguen al cambiar un `.param`. Falla cerrado (signo del registro del motor, nombre sin definir, `.MODEL` importado).
 - **`params:` al importar SPICE**: defectos del `.subckt`, valores de instancia evaluados en el padre, `.param` locales y anidados; un parámetro no declarado o imposible rechaza la instancia con motivo. (Antes se ignoraban con aviso: cambia `test_circuits_ci5_cierre.py`.)

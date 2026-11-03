@@ -72,7 +72,7 @@ El laboratorio sigue sin traer piezas con nombre comercial. Las únicas fuentes 
     añaden casos, y sus ficheros se volvieron a ejecutar enteros después: pasan.
 * `CIRCUITS_MATRIX.md` regenerado con `tests/circuits_matriz_logica.py --write`; su gate
   (`test_circuits_matriz_trazable.py`) pasa.
-* **No** hay suite completa ni CI de GitHub para este cambio.
+* **No** hay suite completa ni CI de GitHub para este cambio: se fusionó a `main` sin CI a petición expresa del usuario (2026-11-03).
 
 ## 6. Lo que no se ha probado o no se ha hecho
 

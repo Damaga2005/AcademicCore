@@ -84,6 +84,8 @@ QT_QPA_PLATFORM=offscreen python -m pytest -o addopts="" -q tests/test_circuits_
 
 ## 5. Lo que no se ha probado o no se ha hecho
 
+> **Actualización (2026-11-03, `GATE-CIRCUITS-LAB-CI4-15.md`)**: el asistente con banco, la importación de `.lib`, `.param` en modelos, `params:` al importar, LTspice 26.1.1 y LibreOffice 24.2 quedan hechos o contrastados allí. Siguen sin hacer: piezas comerciales de serie, Word, PSpice, GPU real, §21.3 (b) y CI. La lista de abajo es la de la fecha de este gate.
+
 * Piezas comerciales con nombre en la biblioteca (2N3904, 741…): **no** se incluyen.
 * Asistente de nuevo componente con banco de caracterización; importar `.lib`/`.sub` de fabricante.
 * `.param` en parámetros de modelo de semiconductores; `params:` al **importar** SPICE.
