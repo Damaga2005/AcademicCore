@@ -111,6 +111,9 @@ class EsquemaEntry:
     #: Valor por expresión sobre los `.param` (§7.2), sin llaves: `Rf/Ri`.
     #: `valor` guarda el resultado evaluado; al leer se recalcula y manda esta.
     expr: str = ""
+    #: Parámetros de modelo de un D/Q/M/J dados por expresión (§7.2): clave del
+    #: motor → expresión sin llaves (`{"Is": "is0*2"}`). `params` guarda el valor.
+    expr_params: dict = field(default_factory=dict)
 
 
 @dataclass
@@ -160,6 +163,9 @@ class SchematicDoc:
                     len(c.pos) != 2 or
                     not all(isinstance(x, int) for x in c.pos)):
                 fallos.append(f"{c.id}: pos no es [x, y] enteros")
+            if not isinstance(c.expr_params, dict) or not all(
+                    isinstance(k, str) and isinstance(v, str) for k, v in c.expr_params.items()):
+                fallos.append(f"{c.id}: expr_params no es un objeto clave → expresión")
             if c.mirror not in ("", "h", "v"):
                 fallos.append(f"{c.id}: espejo {c.mirror!r} no es '', 'h' ni 'v'")
             if (c.tipo or "").upper() == BLOCK:
@@ -201,6 +207,8 @@ class SchematicDoc:
             if c.expr:
                 # solo cuando hay expresión: los digests de siempre no cambian
                 campos.append("expr=" + c.expr)
+            if c.expr_params:
+                campos.append("expr_params=" + json.dumps(c.expr_params, sort_keys=True))
             partes.append("|".join(campos))
         if self.parametros:
             partes.append("params|" + json.dumps(self.parametros, sort_keys=True))
@@ -242,7 +250,7 @@ class SchematicDoc:
                     "pos": c.pos, "rot": c.rot, "mirror": c.mirror,
                     "modelo": c.modelo,
                     "params": c.params, "pines": c.pines,
-                    "expr": c.expr}.items()
+                    "expr": c.expr, "expr_params": c.expr_params}.items()
                  if v not in ("", [], {})}
                 for c in sorted(self.componentes,
                                 key=lambda c: c.id.upper())],
@@ -308,7 +316,8 @@ class SchematicDoc:
                 modelo=c.get("modelo", ""),
                 params=dict(c.get("params", {})),
                 pines=[list(p) for p in c.get("pines", [])],
-                expr=str(c.get("expr", ""))))
+                expr=str(c.get("expr", "")),
+                expr_params=c.get("expr_params", {}) or {}))
         fallos = out.valida()
         if fallos:
             raise EntradaInvalida("; ".join(fallos))
@@ -362,6 +371,8 @@ class SchematicDoc:
                              {}, md)
             if e.expr:
                 comp.metadata["expr"] = e.expr
+            if e.expr_params:
+                comp.metadata["expr_params"] = dict(e.expr_params)
             if e.modelo:
                 # en metadata: los motores exigen sus parámetros exactos y un
                 # nombre de modelo en `parameters` los hacía rechazar la pieza
@@ -369,7 +380,7 @@ class SchematicDoc:
             comp.parameters.update(
                 {k: param_de_texto(t, k, v) for k, v in (e.params or {}).items()})
             c.add(comp)
-        if c.parametros or any(e.expr for e in self.componentes):
+        if c.parametros or any(e.expr or e.expr_params for e in self.componentes):
             # falla cerrado: el valor guardado se recalcula desde su expresión
             from academic_core.domain.circuits.circuits.parametros import reevalua
             c = reevalua(c)
@@ -423,7 +434,8 @@ class SchematicDoc:
                         or (comp.metadata or {}).get("spice_model_name", "")),
                 params={k: param_a_texto(v) for k, v in comp.parameters.items()
                         if k != "spice_model_name"},
-                expr=str((comp.metadata or {}).get("expr", ""))))
+                expr=str((comp.metadata or {}).get("expr", "")),
+                expr_params=dict((comp.metadata or {}).get("expr_params") or {})))
         return out
 
     def biblioteca(self) -> dict:

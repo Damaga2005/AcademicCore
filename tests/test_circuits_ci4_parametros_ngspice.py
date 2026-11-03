@@ -7,8 +7,8 @@ con las del motor exacto sobre el circuito evaluado (aplanado). ngspice evalúa
 las expresiones por su cuenta, así que un fallo de evaluación, de signo o de
 precedencia de parámetros en cualquiera de los dos lados se vería.
 
-Qué **no** demuestra: que LTspice o PSpice lean igual `params:`; no se han
-ejecutado.
+Qué **no** demuestra: que PSpice lea igual `params:` (no se ha ejecutado). LTspice
+26.1.1 sí, en `test_circuits_ci4_ltspice.py` (externo, con `ACORE_LTSPICE`).
 """
 
 from __future__ import annotations

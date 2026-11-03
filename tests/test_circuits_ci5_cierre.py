@@ -145,12 +145,14 @@ def test_subckt_recursivo_y_demasiado_profundo_se_rechazan():
     assert not inf.ignoradas and any(x.type == "R" for x in c.components)
 
 
-def test_params_de_subckt_fuera_de_b6_se_dicen():
-    net = ("t\nV1 1 0 DC 1\nX1 1 0 R PARAMS: RV=2k\n"
-           ".subckt R a b PARAMS: RV=1k\nR1 a b 1k\n.ends\n.end\n")
-    _c, inf = SP.parse_spice(net)
-    assert any("PARAMS" in a for a in inf.avisos)
-    assert any("PARAMS" in m for _l, m in inf.ignoradas)
+def test_params_de_subckt_se_importan():
+    # CI-4 §7.2 (antes «fuera de B.6, ignorados»): ahora la instancia usa su
+    # PARAMS: y la definición su valor por defecto (tests/test_circuits_ci4_param_modelo.py)
+    net = ("t\nV1 1 0 DC 1\nX1 1 0 R PARAMS: RV=2k\nX2 1 0 R\n"
+           ".subckt R a b PARAMS: RV=1k\nR1 a b {RV}\n.ends\n.end\n")
+    c, inf = SP.parse_spice(net)
+    assert not inf.ignoradas
+    assert sorted(x.value.to_base() for x in c.components if x.type == "R") == [1000, 2000]
 
 
 # -------------------------------------------------- seguridad y trampas ----

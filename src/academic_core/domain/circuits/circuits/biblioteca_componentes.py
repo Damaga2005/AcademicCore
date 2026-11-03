@@ -7,7 +7,8 @@ de hoja de datos, notas, etiquetas, licencia y **procedencia**.
 
 **Regla de honestidad de datos (§7.3), aplicada al validar:**
 
-* `procedencia` es una de `PROCEDENCIAS`. Una pieza de «hoja de datos» exige
+* `procedencia` es una de `PROCEDENCIAS`. Una pieza de «hoja de datos» o de
+  «modelo de fabricante» (un `.lib` importado, `importa_lib.py`) exige
   `datasheet_ref` (no se acepta un modelo comercial sin su fuente).
 * Un «modelo docente» es **no físico** por construcción (`no_fisico=True`) y
   no lleva referencia de hoja de datos: sus valores son de aula.
@@ -37,7 +38,7 @@ CATEGORIAS = ("Pasivos", "Fuentes", "Diodos", "BJT", "MOSFET", "JFET",
               "Amplificadores operacionales", "Reguladores/Referencias", "Potencia",
               "Magnéticos", "RF/Distribuidos", "Digital-interfaz", "Sensores",
               "Genéricos (ideales)")
-PROCEDENCIAS = ("modelo docente", "hoja de datos", "usuario")
+PROCEDENCIAS = ("modelo docente", "hoja de datos", "modelo de fabricante", "usuario")
 #: límites que se comprueban tras el punto de trabajo (§7.8) y su unidad base
 LIMITES = {"Vmax": "V", "Imax": "A", "Pmax": "W"}
 #: tamaño máximo de un JSON de biblioteca importado (§7.14: datos no confiables)
@@ -80,9 +81,10 @@ class LibItem:
             f.append(f"{self.id}: categoría {self.category!r} desconocida")
         if self.provenance not in PROCEDENCIAS:
             f.append(f"{self.id}: procedencia {self.provenance!r} no es {PROCEDENCIAS}")
-        if self.provenance == "hoja de datos" and not str(self.datasheet_ref).strip():
-            f.append(f"{self.id}: «hoja de datos» sin datasheet_ref: no se aceptan parámetros "
-                     "de fabricante sin su fuente (§7.3)")
+        if self.provenance in ("hoja de datos", "modelo de fabricante") and \
+                not str(self.datasheet_ref).strip():
+            f.append(f"{self.id}: «{self.provenance}» sin datasheet_ref: no se aceptan "
+                     "parámetros de fabricante sin su fuente (§7.3)")
         if self.provenance == "modelo docente":
             if not self.no_fisico:
                 f.append(f"{self.id}: un modelo docente se marca como no físico (§7.3)")
@@ -105,6 +107,10 @@ class LibItem:
                 f.append(f"{self.id}: {clave} = {texto!r} no es una magnitud")
             elif v.unit.dimension != campos[clave][0]:
                 f.append(f"{self.id}: {clave} = {texto!r} tiene otra dimensión")
+            elif campos[clave][1] == "pos" and not v.to_base() > 0:
+                f.append(f"{self.id}: {clave} = {texto!r} tiene que ser > 0")
+            elif campos[clave][1] == "nonneg" and v.to_base() < 0:
+                f.append(f"{self.id}: {clave} = {texto!r} tiene que ser ≥ 0")
         for clave, texto in (self.limits or {}).items():
             if clave not in LIMITES:
                 f.append(f"{self.id}: límite {clave!r} no es {tuple(LIMITES)}")
@@ -218,6 +224,9 @@ def avisos_de(item: LibItem) -> list[str]:
         out.append(f"{item.name}: modelo docente, no físico (valores de aula, no de una pieza real)")
     if item.aproximado:
         out.append(f"{item.name}: parámetros aproximados")
+    if item.provenance == "modelo de fabricante":
+        out.append(f"{item.name}: modelo de fabricante importado ({item.datasheet_ref}); el motor "
+                   "solo simula su parte de continua")
     if item.provenance == "usuario":
         out.append(f"{item.name}: pieza definida por el usuario, sin verificar")
     return out

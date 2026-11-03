@@ -483,6 +483,26 @@ def set_parameters(circuit: Circuit, ref: str, parameters: dict) -> Circuit:
     return _swap(circuit, ref, replace(c, parameters=dict(parameters)))
 
 
+def set_model_parameters(circuit: Circuit, ref: str, parameters: dict, exprs: dict) -> Circuit:
+    """Model parameters of a D/Q/M/J, some of them as expressions over the ``.param`` (§7.2).
+
+    ``parameters`` are the typed values (for an expression key, any placeholder:
+    it is replaced by the evaluated expression); ``exprs`` maps engine keys to
+    their expression. A key that had an expression and is now a plain number
+    loses it. Fails closed: an expression that cannot be evaluated rejects the
+    whole edit and the circuit is unchanged.
+    """
+    from academic_core.domain.circuits.circuits import parametros as P
+    out = set_parameters(circuit, ref, parameters)
+    antes = (_get(out, ref).metadata or {}).get(P.EXPR_MODELO) or {}
+    for k in list(antes):
+        if k not in exprs:
+            out = P.quita_expresion_modelo(out, ref, k)
+    for k, e in (exprs or {}).items():
+        out = P.fija_expresion_modelo(out, ref, k, e)
+    return out
+
+
 def nets_of(circuit: Circuit) -> dict[str, list[tuple[str, str]]]:
     """``{net: [(ref, pin), ...]}``: what is wired together, from the netlist itself."""
     out: dict[str, list[tuple[str, str]]] = {}

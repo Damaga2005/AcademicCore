@@ -1253,6 +1253,33 @@ class CircuitsService:
     def exportar_componentes(self, project: str) -> str:
         return self.biblioteca_componentes(project).to_json()
 
+    def importar_lib(self, project: str, texto: str, fichero: str, origen: str):
+        """§7.3: un `.lib` de fabricante a la biblioteca del proyecto.
+
+        Cada `.MODEL` que el motor simula pasa a pieza de «modelo de fabricante»
+        con el origen declarado y el SHA-256 del fichero. Devuelve
+        `(ids añadidos, informe)`; el informe lista lo que no se ha convertido.
+        """
+        from academic_core.domain.circuits.circuits.importa_lib import importa_lib
+        lib, informe = importa_lib(texto, fichero, origen)
+        if not lib.items:
+            return [], informe
+        return self.importar_componentes(project, lib.to_json()), informe
+
+    def banco_componente(self, item):
+        """§7.3: las curvas de continua de una pieza con el motor (asistente)."""
+        from academic_core.domain.circuits.circuits.banco_caracterizacion import (
+            caracteriza_item,
+        )
+        return caracteriza_item(item)
+
+    def guardar_componente(self, project: str, item) -> list[str]:
+        """Guarda en la biblioteca del proyecto una pieza del asistente (validada)."""
+        from academic_core.domain.circuits.circuits.biblioteca_componentes import (
+            ComponentLibrary,
+        )
+        return self.importar_componentes(project, ComponentLibrary("asistente", [item]).to_json())
+
     def _circuito_y_biblioteca(self, project: str, circuit_name: str):
         circuito = self.repo.load_circuit(project, circuit_name)
         if circuito is None:

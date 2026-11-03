@@ -1,5 +1,17 @@
 # Changelog
 
+## 2026-11-03 - Circuitos CI-4: `.param` en modelos, `params:` al importar, `.lib` de fabricante, asistente con banco y contraste con LTspice/LibreOffice reales (sin cierre formal)
+
+Lo que `GATE-CIRCUITS-LAB-CI4-14.md` §5 dejaba pendiente. Gate: `GATE-CIRCUITS-LAB-CI4-15.md`.
+
+- **§7.2 `.param` en parámetros de modelo** (D, Q, M, J): `Is={is0*10}`, `Bf={beta}`… en el editor (doble clic), en `circuits/1` (`expr_params`, solo si hay) y en la exportación (`.MODEL … IS={is0}`); al importar, las `{expr}` de `.MODEL` y de AREA/W/L se siguen al cambiar un `.param`. Falla cerrado (signo del registro del motor, nombre sin definir, `.MODEL` importado).
+- **`params:` al importar SPICE**: defectos del `.subckt`, valores de instancia evaluados en el padre, `.param` locales y anidados; un parámetro no declarado o imposible rechaza la instancia con motivo. (Antes se ignoraban con aviso: cambia `test_circuits_ci5_cierre.py`.)
+- **§7.3 `.lib` de fabricante** (`circuits/importa_lib.py`): procedencia «modelo de fabricante» con origen declarado y SHA-256; UTF-16/Latin-1; cifrados, `.include` y sin origen se rechazan; límites de catálogo de la tarjeta; marca «aproximado» si algo que cambia la continua no se modela. Probado con las bibliotecas reales de LTspice (locales, no redistribuibles).
+- **§7.3 asistente de nuevo componente** (`circuits/asistente_componente.py`) con **banco de caracterización** (`circuits/banco_caracterizacion.py`): curvas de continua de R, D, Q, M, J con el motor; contrastadas con fórmulas cerradas, ngspice y LTspice.
+- **Programas reales**: LTspice 26.1.1 (wine 9.0) y LibreOffice 24.2.7.2 en pruebas externas nuevas (`ACORE_LTSPICE`, `ACORE_LTSPICE_LIB`; `soffice`). Word y PSpice **no** se han ejecutado.
+- **Defectos corregidos**: AREA por expresión perdida al importar; AREA posicional con llaves que ngspice 42 no lee (ahora `area={…}`); `params:` de una `X` anidada tomados como nudos; diodo por tramos de LTspice importado como Shockley sin marca; parámetros desconocidos tratados como inocuos para la continua; `LibItem.valida` sin comprobar el signo; bibliotecas UTF-16.
+- **Sin piezas comerciales de serie**: la licencia de las únicas fuentes a mano (LTspice) prohíbe redistribuirlas y no hay hojas verificadas.
+
 ## 2026-11-03 - Circuitos CI-4: `.param`, bloques de serie, biblioteca con procedencia, informe DOCX/PDF y rendimiento (sin cierre formal)
 
 Trabaja los huecos de §7 que `GATE-CIRCUITS-LAB-CI0-CI5-CIERRE.md` §4.3 dejaba abiertos. Gate: `GATE-CIRCUITS-LAB-CI4-14.md`.

@@ -27,7 +27,10 @@ from decimal import Decimal
 from academic_core.domain.circuits.circuit import BLOCK, Circuit, Component
 from academic_core.domain.circuits.circuits.contrato import EntradaInvalida
 from academic_core.domain.circuits.circuits.spice_expr import (
-    CONSTANTES, FUNCIONES, evalua, resuelve_parametros,
+    CONSTANTES,
+    FUNCIONES,
+    evalua,
+    resuelve_parametros,
 )
 from academic_core.domain.circuits.units import Quantity, parse_unit
 
@@ -35,6 +38,11 @@ from academic_core.domain.circuits.units import Quantity, parse_unit
 EXPR = "expr"
 #: Clave de los parámetros de instancia en ``Component.parameters`` de un `X`.
 PARAMS_INSTANCIA = "params"
+#: Clave de las expresiones de los parámetros de modelo (D, Q, M, J) en
+#: ``Component.metadata``: ``{"Is": "is0*2", "Bf": "beta"}`` (claves del motor).
+EXPR_MODELO = "expr_params"
+#: Tipos cuyos parámetros de modelo admiten expresión (registro cerrado del motor).
+TIPOS_MODELO = ("D", "Q", "M", "J")
 
 #: Unidad base del valor de cada tipo con valor (lo que da `evalua`, en SI).
 UNIDAD_BASE = {"R": "ohm", "C": "F", "L": "H", "V": "V", "I": "A",
@@ -116,19 +124,57 @@ def valor_de(tipo: str, expr: str, env: dict) -> Quantity:
     return Quantity(+v, parse_unit(UNIDAD_BASE[t]))
 
 
+def valor_modelo(tipo: str, clave: str, expr: str, env: dict) -> Quantity:
+    """El parámetro de modelo `clave` (del registro del motor) dado por `expr`.
+
+    La unidad es la base de la dimensión que el motor exige para esa clave
+    (`PARAM_REGISTRY`), y se aplica su restricción (`pos` > 0, `nonneg` ≥ 0):
+    una expresión que da un `Is` negativo se rechaza aquí, no en el solver.
+    """
+    from academic_core.domain.circuits.mna.analysis import PARAM_REGISTRY, _unit1
+    t = (tipo or "").upper()
+    if t not in TIPOS_MODELO:
+        raise EntradaInvalida(f"el tipo {t!r} no tiene parámetros de modelo")
+    campos = PARAM_REGISTRY[t]
+    if clave not in campos:
+        raise EntradaInvalida(f"{clave!r} no es un parámetro del motor para {t} "
+                              f"({', '.join(campos)})")
+    dim, regla = campos[clave]
+    v = +evalua(limpia(expr), env)
+    if regla == "pos" and not v > 0:
+        raise EntradaInvalida(f"{clave} = {v} tiene que ser > 0")
+    if regla == "nonneg" and v < 0:
+        raise EntradaInvalida(f"{clave} = {v} tiene que ser ≥ 0")
+    return Quantity(v, _unit1(dim))
+
+
 def reevalua_componentes(componentes, env: dict) -> list[Component]:
-    """Las piezas con su valor recalculado desde su expresión (si la tienen)."""
+    """Las piezas con su valor (y sus parámetros de modelo) recalculados desde
+    sus expresiones, si las tienen."""
     out = []
     for c in componentes:
-        expr = (c.metadata or {}).get(EXPR)
-        if not expr or c.type.upper() == BLOCK:
+        md = c.metadata or {}
+        expr = md.get(EXPR)
+        modelo = md.get(EXPR_MODELO) or {}
+        if c.type.upper() == BLOCK or not (expr or modelo):
             out.append(c)
             continue
-        try:
-            q = valor_de(c.type, expr, env)
-        except EntradaInvalida as exc:
-            raise EntradaInvalida(f"{c.ref}: valor {{{limpia(expr)}}}: {exc}") from None
-        out.append(replace(c, value=q))
+        cambios = {}
+        if expr:
+            try:
+                cambios["value"] = valor_de(c.type, expr, env)
+            except EntradaInvalida as exc:
+                raise EntradaInvalida(f"{c.ref}: valor {{{limpia(expr)}}}: {exc}") from None
+        if modelo:
+            p = dict(c.parameters or {})
+            for clave, e in modelo.items():
+                try:
+                    p[clave] = valor_modelo(c.type, clave, e, env)
+                except EntradaInvalida as exc:
+                    raise EntradaInvalida(
+                        f"{c.ref}: {clave} = {{{limpia(e)}}}: {exc}") from None
+            cambios["parameters"] = p
+        out.append(replace(c, **cambios))
     return out
 
 
@@ -154,7 +200,9 @@ def usos(circuito: Circuit, nombre: str) -> list[str]:
     out = []
     for c in sorted(circuito.components, key=lambda c: c.ref.upper()):
         expr = (c.metadata or {}).get(EXPR)
-        if expr and clave in nombres_usados(expr):
+        modelo = (c.metadata or {}).get(EXPR_MODELO) or {}
+        if (expr and clave in nombres_usados(expr)) or any(
+                clave in nombres_usados(e) for e in modelo.values()):
             out.append(c.ref.upper())
         inst = (c.parameters or {}).get(PARAMS_INSTANCIA) or {}
         if c.type.upper() == BLOCK and any(
@@ -271,6 +319,54 @@ def quita_expresion(circuito: Circuit, ref: str) -> Circuit:
     return _con(circuito, out, circuito.parametros)
 
 
+def fija_expresion_modelo(circuito: Circuit, ref: str, clave: str, expr: str) -> Circuit:
+    """Da al parámetro de modelo `clave` de un D/Q/M/J una expresión y lo evalúa.
+
+    Se rechaza en una pieza que viene de un `.MODEL` importado: esa tarjeta
+    es la que se reexporta tal cual (y la pueden compartir otras piezas), así
+    que cambiar solo el parámetro del motor las desincronizaría. Ahí la
+    expresión se escribe en la tarjeta del netlist (`IS={is0}`).
+    """
+    ref = str(ref).upper()
+    c = next((x for x in circuito.components if x.ref.upper() == ref), None)
+    if c is None:
+        raise EntradaInvalida(f"no existe el componente {ref}")
+    if (c.metadata or {}).get("spice_model_name"):
+        raise EntradaInvalida(
+            f"{ref}: sus parámetros vienen del .MODEL {c.metadata['spice_model_name']} "
+            "importado; escribe la expresión en esa tarjeta (IS={…}) y vuelve a importar")
+    texto = limpia(expr)
+    try:
+        q = valor_modelo(c.type, clave, texto, entorno(circuito.parametros))
+    except EntradaInvalida as exc:
+        raise EntradaInvalida(f"{ref}: {exc}") from None
+    md = dict(c.metadata or {})
+    md[EXPR_MODELO] = {**(md.get(EXPR_MODELO) or {}), clave: texto}
+    p = dict(c.parameters or {})
+    p[clave] = q
+    nuevo = replace(c, parameters=p, metadata=md)
+    return _con(circuito, [nuevo if x.ref.upper() == ref else x
+                           for x in circuito.components], circuito.parametros)
+
+
+def quita_expresion_modelo(circuito: Circuit, ref: str, clave: str) -> Circuit:
+    """El parámetro de modelo se queda con su valor actual como número fijo."""
+    ref = str(ref).upper()
+    out = []
+    for x in circuito.components:
+        modelo = (x.metadata or {}).get(EXPR_MODELO) or {}
+        if x.ref.upper() == ref and clave in modelo:
+            md = dict(x.metadata)
+            resto = {k: v for k, v in modelo.items() if k != clave}
+            if resto:
+                md[EXPR_MODELO] = resto
+            else:
+                del md[EXPR_MODELO]
+            x = replace(x, metadata=md)
+        out.append(x)
+    return _con(circuito, out, circuito.parametros)
+
+
 def fija_parametros_instancia(circuito: Circuit, ref: str, params: dict,
                               hoja=None) -> Circuit:
     """Los parámetros de instancia de un bloque `X` (`PARAMS:` de SPICE).
@@ -321,8 +417,31 @@ def entorno_instancia(hoja, inst: dict, env_padre: dict, ref: str = "") -> dict:
         raise EntradaInvalida(f"{ref} ({hoja.name}): {exc}") from None
 
 
-__all__ = ["EXPR", "PARAMS_INSTANCIA", "UNIDAD_BASE", "entorno", "entorno_instancia",
-           "es_expresion", "fija_expresion", "fija_parametro",
-           "fija_parametros_instancia", "limpia", "nombres_usados", "quita_expresion",
-           "quita_parametro", "reemplaza_parametros", "desde_linea", "a_linea", "reevalua", "reevalua_componentes", "usos", "valida_nombre",
-           "valor_de"]
+__all__ = [
+    "EXPR",
+    "EXPR_MODELO",
+    "PARAMS_INSTANCIA",
+    "TIPOS_MODELO",
+    "UNIDAD_BASE",
+    "a_linea",
+    "desde_linea",
+    "entorno",
+    "entorno_instancia",
+    "es_expresion",
+    "fija_expresion",
+    "fija_expresion_modelo",
+    "fija_parametro",
+    "fija_parametros_instancia",
+    "limpia",
+    "nombres_usados",
+    "quita_expresion",
+    "quita_expresion_modelo",
+    "quita_parametro",
+    "reemplaza_parametros",
+    "reevalua",
+    "reevalua_componentes",
+    "usos",
+    "valida_nombre",
+    "valor_de",
+    "valor_modelo",
+]

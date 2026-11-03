@@ -270,7 +270,8 @@ def pega(circuito: Circuit, texto: str, dx: int = 8,
         if not any(k.lower() == x.lower() for x in parametros):
             parametros[k] = v
     out = _reconstruye(circuito.name, nuevos, circuito.notes, parametros)
-    if parametros or any((c.metadata or {}).get("expr") for c in out.components):
+    if parametros or any((c.metadata or {}).get("expr") or (c.metadata or {}).get("expr_params")
+                         for c in out.components):
         from academic_core.domain.circuits.circuits.parametros import reevalua
         out = reevalua(out)
     return out
@@ -304,6 +305,8 @@ def doc_componente_a(e, ref: str, mapa: dict) -> Component:
         comp.metadata["spice_model_name"] = e.modelo
     if e.expr:
         comp.metadata["expr"] = e.expr
+    if e.expr_params:
+        comp.metadata["expr_params"] = dict(e.expr_params)
     from academic_core.domain.circuits.circuits.schematic import param_de_texto
     comp.parameters.update({k: param_de_texto(t, k, v) for k, v in (e.params or {}).items()})
     return comp
