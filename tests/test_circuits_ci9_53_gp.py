@@ -216,7 +216,13 @@ def _mutante(viejo, nuevo):
     return mod
 
 
-@pytest.mark.parametrize("nombre", list(_MUT))
+# La mutacion de la continua de vbc tarda ~200 s (medido en serie); el resto, <40 s.
+_MUT_LENTAS = {"continua de vbc con +VCB"}
+
+
+@pytest.mark.parametrize("nombre", [
+    pytest.param(n, marks=pytest.mark.slow) if n in _MUT_LENTAS else n for n in _MUT
+])
 def test_mutaciones_gp_las_ve_ngspice(nombre):
     mod = _mutante(*_MUT[nombre])
     try:

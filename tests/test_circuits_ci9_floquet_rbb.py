@@ -137,6 +137,7 @@ def test_pierce_floquet_con_rbb_se_comprueba():
     assert any("rbb = 200" in s_ for s_ in e.supuestos)
 
 
+@pytest.mark.slow
 def test_colpitts_con_rbb_pide_mas_armonicos():
     # Con 6 armónicos la truncación no basta (falla cerrado); con 12 se comprueba.
     kw = dict(cb="100e-9", r_base="1000", beta="1e5", temperatura="300.15",
