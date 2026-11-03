@@ -93,5 +93,4 @@ QT_QPA_PLATFORM=offscreen python -m pytest -o addopts="" -q tests/test_circuits_
 
 ## 6. Suite completa
 
-Resultado de `pytest -m 'not slow and not perf and not external and not integration' tests`
-en esta rama: se anota en el CHANGELOG del 2026-11-03 con las cifras exactas.
+Pruebas (locales, 2026-11-03): los 231 ficheros `tests/test_*` de Circuitos, motores eléctricos, esquema, lienzo, documentos, DOCX, arquitectura, migraciones, SPICE y reproducibilidad con `-m 'not slow and not perf and not external and not integration'`: **5 017 pasan, 5 omitidas, 0 fallan** (43 min). La suite completa se lanzó y se detuvo al 21 % (≈3,5 h estimadas) sin fallos hasta ahí: **no** hay resultado de la suite entera ni de CI.

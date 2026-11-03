@@ -12,7 +12,7 @@ Trabaja los huecos de §7 que `GATE-CIRCUITS-LAB-CI0-CI5-CIERRE.md` §4.3 dejaba
 - **Spec**: filas de §21.2.2 actualizadas (CI-R con CI-R.5/CI-R.7, CI-4, CI-5, CI-8 con 166 fichas medidas, y CI-12 añadida); §13.9 dice olas 21–38. `CIRCUITS_MATRIX.md` regenerado con `circuits_matriz_logica.py --write`: solo cambian las listas de ficheros de prueba de 6 ítems; siguen 260 enlazados.
 - Pruebas nuevas: 105 (+ 5 contra ngspice, marcadas `external`; + 2 `perf`); 20 mutaciones a mano, todas detectadas con las pruebas finales.
 - **No probado**: piezas comerciales, `.lib` de fabricante, `.param` en modelos de semiconductores, `params:` al importar, Word/LibreOffice/LTspice/PSpice reales, GPU real, §21.3 (b) y CI de GitHub.
-- Suite completa sin `slow/perf/external/integration`: en ejecución al hacer este commit; el resultado se anota en el commit siguiente.
+- Pruebas (locales, 2026-11-03): los 231 ficheros `tests/test_*` de Circuitos, motores eléctricos, esquema, lienzo, documentos, DOCX, arquitectura, migraciones, SPICE y reproducibilidad con `-m 'not slow and not perf and not external and not integration'`: **5 017 pasan, 5 omitidas, 0 fallan** (43 min). La suite completa se lanzó y se detuvo al 21 % (≈3,5 h estimadas) sin fallos hasta ahí: **no** hay resultado de la suite entera ni de CI.
 
 ## 2026-11-02 (10) - Circuitos: límites 1, 3, 4 y 5 atacados (todos parciales)
 
