@@ -1,6 +1,5 @@
 from academic_core.engines.ai import AIRouter, Answer, Evidence, ModelBackend, OllamaBackend
 from academic_core.engines.document_ast import Block, DocMetadata, Document
-from academic_core.engines.engineering import Circuit, Component, Experiment, Measurement
 from academic_core.engines.pdf import PDFResult, PDFService, StirlingAdapter
 from academic_core.engines.providers import (
     GitHubProvider, LocalFilesystemProvider, OneDriveProvider,
@@ -15,5 +14,4 @@ __all__ = [
     "Evidence", "Answer", "ModelBackend", "OllamaBackend", "AIRouter",
     "ResourceProvider", "SyncResult", "LocalFilesystemProvider",
     "OneDriveProvider", "GitHubProvider",
-    "Component", "Circuit", "Measurement", "Experiment",
 ]

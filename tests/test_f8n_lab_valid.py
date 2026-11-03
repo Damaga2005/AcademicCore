@@ -478,6 +478,7 @@ class TestRegressionMarkers:
                         offenders.append((str(path), mod))
         assert not offenders, offenders
 
+    @pytest.mark.slow
     def test_n108_f8_suites_green(self):
         import subprocess
         import sys

@@ -80,7 +80,7 @@ graph TD
         APP[AcademicApp Facade]
         CLI[Command Line Interface]
         SRV_ACAD[AcademicService]
-        SRV_ENG[EngineeringService]
+        SRV_ENG[CircuitsService]
         SRV_AUTH[AuthoringService]
         SRV_ASSESS[AssessmentService]
     end
@@ -282,7 +282,7 @@ Design and verification live in [`docs/ux/`](docs/ux/): [audit](docs/ux/UX-AUDIT
 | **F4** | Academic Management | Course catalog, tree CRUD, gradebook calculations, facade. | **CERTIFIED** | [`F4-REPORT.md`](docs/phase-reports/F4-REPORT.md) |
 | **F5** | Authoring Engine | Structured authoring commands, validation rules, undo/redo. | **CERTIFIED** | [`F5-REPORT.md`](docs/phase-reports/F5-REPORT.md) |
 | **F6** | Engineering Foundation | SI units, dimensional quantities, equation parser, netlists. | **CERTIFIED** | [`F6-REPORT.md`](docs/phase-reports/F6-REPORT.md) |
-| **F7** | Simulation Runtime | ngspice 47 integration, sandboxed subprocess execution. | **CERTIFIED** | [`F7-B8-HARDENING-REPORT.md`](F7-B8-HARDENING-REPORT.md) |
+| **F7** | Simulation Runtime | ngspice 47 integration, sandboxed subprocess execution. | **CERTIFIED** | [`F7-B8-HARDENING-REPORT.md`](docs/phase-reports/F7-B8-HARDENING-REPORT.md) |
 | **F8-A** | Electronics Knowledge Core | Canonical circuit models, boundary contracts, validation. | **CERTIFIED** | [`GATE-F8A.md`](docs/gates/GATE-F8A.md) |
 | **F8-B** | General Linear DC MNA | Exact rational solver (`Fraction`) for $R, V, I, E, G, H, F, O$. | **CERTIFIED** | [`GATE-F8B.md`](docs/gates/GATE-F8B.md) |
 | **F8-C** | DC Thévenin & Norton | Exact 1-port equivalent reductions via test-source injection. | **CERTIFIED** | [`GATE-F8C.md`](docs/gates/GATE-F8C.md) |
@@ -577,7 +577,7 @@ values (D2); license is MIT (`LICENSE`, `THIRD_PARTY_NOTICES.md`).
 AcademicCore/
 ├── src/academic_core/
 │   ├── domain/
-│   │   ├── engineering/             # Physical and circuit domain core
+│   │   ├── circuits/                # Physical and circuit domain core
 │   │   │   ├── circuit.py           # Canonical circuit model, components & topology
 │   │   │   ├── units.py             # SI units, dimensions & exact Quantities
 │   │   │   ├── mna/                 # Linear DC, op-amps, transformers & dependent sources
@@ -605,7 +605,7 @@ AcademicCore/
 │   │   ├── adaptive.py              # F11 adaptive engine (LLM=OFF)
 │   │   ├── bank_ingest.py           # D7 ingestion service (plan/dry-run/apply)
 │   │   ├── authoring.py             # Reversible editing commands & undo/redo
-│   │   └── engineering.py           # Circuit simulation orchestration
+│   │   └── circuits.py              # Circuit simulation orchestration
 │   └── infrastructure/              # Storage, external oracles & file systems
 │       ├── database.py              # SQLite connection, pragmas & schema management
 │       ├── assessment.py            # AssessmentRepository with recovery logic (F9-D)
