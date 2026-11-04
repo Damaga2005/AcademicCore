@@ -2,7 +2,7 @@
 
 La parte dinámica de una tarjeta `.MODEL` importada (`metadata["dinamica"]`,
 la escribe `circuits.spice_modelos.dinamica`) se linealiza alrededor del
-punto DC, igual que hace ngspice en `.ac`:
+punto DC, igual que hace el simulador SPICE de referencia en `.ac`:
 
 * unión: ``C = C0·(1 − V/VJ)^−M`` si ``V < FC·VJ``; por encima, la recta
   tangente de SPICE ``C0/(1 − FC)^(1+M)·(1 − FC·(1 + M) + M·V/VJ)``;
@@ -43,7 +43,7 @@ def de_diodo(din: dict, vd: Decimal, gd: Decimal) -> list:
 def de_bjt(din: dict, vf: Decimal, vr: Decimal, vs: Decimal, gf: Decimal,
            gr: Decimal, sustrato: str = "C") -> list:
     """`vf`, `vr`, `vs`: tensiones directas de las uniones BE, BC y la del sustrato
-    (ya con la polaridad; el sustrato es la tierra, como en ngspice sin cuarto nudo).
+    (ya con la polaridad; el sustrato es la tierra, como en el SPICE de referencia sin cuarto nudo).
     `sustrato`: el pin que da al sustrato, «C» (vertical) o «B» (lateral)."""
     fc = _d(din, "FC")
     cbe = union(_d(din, "CJE"), vf, _d(din, "VJE"), _d(din, "MJE"), fc) + _d(din, "TF") * gf
@@ -51,7 +51,7 @@ def de_bjt(din: dict, vf: Decimal, vr: Decimal, vs: Decimal, gf: Decimal,
     out = [("B", "E", cbe), ("B", "C", cbc)]
     cjs, vjs, mjs = _d(din, "CJS"), _d(din, "VJS"), _d(din, "MJS")
     if cjs:
-        # ngspice (bjtload.c): sin FC; en directa, la recta 1 + MJS·V/VJS
+        # SPICE de referencia (bjtload.c): sin FC; en directa, la recta 1 + MJS·V/VJS
         with localcontext() as ctx:
             ctx.prec = 50
             cs = cjs * (1 - vs / vjs) ** (-mjs) if vs < 0 else cjs * (1 + mjs * vs / vjs)

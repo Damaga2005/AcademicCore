@@ -765,7 +765,7 @@ def solve_small_signal_ac(
             ))
             if din:
                 s = 1 if bp.polarity == "NPN" else -1
-                # SUBS de ngspice: NPN vertical (sustrato al colector, unión a −s·V(C)),
+                # SUBS del SPICE de referencia: NPN vertical (sustrato al colector, unión a −s·V(C)),
                 # PNP lateral (a la base, unión a s·V(B)); medido con `show q1 : csub`
                 if din.get("SUBS") == "lateral":
                     pin_s, v_s = "B", s * get_dc_v(c.pins["B"])
