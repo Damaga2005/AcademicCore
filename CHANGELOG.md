@@ -1,5 +1,14 @@
 # Changelog
 
+## 2026-11-05 - Circuitos CI-4: pintado del lienzo optimizado (§7.12), defecto de `recolocar` y decisiones de cierre (sin cierre formal)
+
+Gate: `GATE-CIRCUITS-LAB-CI4-17.md`. Sin CI ni suite completa; las pruebas del lienzo, el esquema y CI-4 pasan en local (585).
+
+- **§7.12, vista general**: cables precalculados por escala y pintados con `translate(pan)`, piezas normales como sprite sin más cálculo, sin recorrer los pines que no se pintan, contorno del minimapa cacheado, y `SpatialIndex.extent()`/`query_set()` para el culling. Sin pantalla: 15,5 → 5,5 ms (2 000 piezas) y 17,5 → 6,8 ms (5 000). **No medido en la pantalla real** (allí eran 37,5/42,5 ms).
+- **El mismo dibujo**: `SchematicView._ATAJOS_712 = False` pinta por el camino general y las pruebas exigen la misma imagen píxel a píxel en 10 escenarios × 3 zooms; 24 imágenes previas al cambio, idénticas; 0 de 19 mutaciones vivas.
+- **Defecto corregido**: `recolocar` no movía la pieza en el índice espacial (no se pintaba si venía de fuera de la vista y el clic no la encontraba).
+- **Decisiones del usuario**: en CI-4 §21.3 (b) es n/a; las piezas comerciales con nombre de §7.3 se excluyen (licencia). CI-4 sigue abierta hasta medir §7.12 en pantalla real y pasar la CI.
+
 ## 2026-11-03 - Circuitos CI-4/CI-5: Word, PSpice, `TRADUCCION` medida fila a fila, parte dinámica en el AC y pantalla real (sin cierre formal)
 
 Lo que `GATE-CIRCUITS-LAB-CI4-15.md` §6 dejaba pendiente, en la máquina del usuario (Windows 11, RTX 2060). Gate: `GATE-CIRCUITS-LAB-CI4-16.md`. Sin CI.
