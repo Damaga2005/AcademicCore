@@ -28,7 +28,7 @@ from itertools import pairwise
 
 from PySide6.QtCore import QLineF, QPointF, QRectF, QSize, Qt, QTimer, Signal
 from PySide6.QtGui import (
-    QColor, QFont, QFontMetricsF, QIcon, QPainter, QPainterPath, QPen, QPixmap, QPolygonF,
+    QColor, QFont, QFontMetricsF, QIcon, QPainter, QPainterPath, QPen, QPixmap, QPolygonF, QTransform,
 )
 from PySide6.QtWidgets import (
     QButtonGroup, QCheckBox, QComboBox, QFrame, QHBoxLayout, QLabel, QListWidget,
@@ -302,6 +302,21 @@ def _ease(p: float, name: str = "ease-in-out") -> float:
 #: cada pieza se solapan y no se leen; se dejan de pintar (con los puntos de pin y el
 #: antialias) y vuelven al acercarse. El circuito, los cables y las selecciones se pintan siempre.
 LOD_U = 10.0
+
+
+def _pixmap_de_sprite(lado: int, dpr: float) -> tuple[QPixmap, float]:
+    """Un pixmap transparente de ``lado`` px lógicos a la resolución real de la pantalla.
+
+    Con escala de pantalla > 100 % (``dpr`` > 1), un sprite de escala 1 se
+    reescala en cada ``drawPixmap``, que era lo más caro del cuadro en Windows
+    (§7.12, 2026-11-05). Pintado a ``dpr`` se copia sin reescalar. Con ``dpr`` = 1
+    es el mismo pixmap de antes. Devuelve el pixmap y su medio lado lógico.
+    """
+    fisico = max(1, math.ceil(lado * dpr - 1e-9))
+    pm = QPixmap(fisico, fisico)
+    pm.setDevicePixelRatio(dpr)
+    pm.fill(Qt.GlobalColor.transparent)
+    return pm, fisico / dpr / 2.0
 
 
 class SchematicView(QWidget):
@@ -774,18 +789,17 @@ class SchematicView(QWidget):
         """
         u = self.u
         pol = str((c.parameters or {}).get("polarity", ""))
-        clave = (c.type.upper(), pol, rot % 360, mir, col.rgba(), ancho, self.style.id, round(u, 3))
+        dpr = self.devicePixelRatioF()
+        clave = (c.type.upper(), pol, rot % 360, mir, col.rgba(), ancho, self.style.id, round(u, 3), dpr)
         cache = self.__dict__.setdefault("_sprites", {})
         pm = cache.get(clave)
         if pm is not None:
             return pm
         if len(cache) > 512:
             cache.clear()
-        lado = int(math.ceil(7.0 * u + 2 * ancho)) | 1
-        pm = QPixmap(lado, lado)
-        pm.fill(Qt.GlobalColor.transparent)
+        pm, medio = _pixmap_de_sprite(int(math.ceil(7.0 * u + 2 * ancho)) | 1, dpr)
         q = QPainter(pm)
-        q.translate(lado / 2.0, lado / 2.0)
+        q.translate(medio, medio)
         q.rotate(rot)
         if mir == "h":
             q.scale(-1, 1)
@@ -797,19 +811,43 @@ class SchematicView(QWidget):
         cache[clave] = pm
         return pm
 
+    def _sprite_fisico(self, spr: QPixmap) -> QPixmap:
+        """El mismo sprite con ``devicePixelRatio`` 1, para pintarlo en px físicos (§7.12).
+
+        Con escala de pantalla > 100 %, el pintor del widget lleva la escala en su
+        matriz y cada ``drawPixmap`` toma el camino transformado de Qt (medido:
+        2 000 sprites, 22 ms al 150 % frente a 6,5 ms al 100 %). Con la escala
+        deshecha (``_deshaz_escala``) la matriz total es la identidad y este gemelo
+        se copia por el camino rápido (4 ms a cualquier escala).
+        """
+        cache = self.__dict__.setdefault("_sprites_fisicos", {})
+        tw = cache.get(spr.cacheKey())
+        if tw is None:
+            if len(cache) > 512:
+                cache.clear()
+            tw = QPixmap(spr)
+            tw.setDevicePixelRatio(1.0)
+            cache[spr.cacheKey()] = tw
+        return tw
+
+    @staticmethod
+    def _deshaz_escala(p: QPainter, dpr: float) -> None:
+        """Guarda el pintor y deja su matriz total en px físicos (identidad)."""
+        p.save()
+        p.setWorldTransform(QTransform.fromScale(1.0 / dpr, 1.0 / dpr))
+
     def _sprite_tierra(self, pen: QPen) -> QPixmap:
         """El símbolo de tierra ya pintado a esta escala (§7.12, como `_sprite`)."""
         u = self.u
-        clave = ("GND", pen.color().rgba(), pen.widthF(), round(u, 3))
+        dpr = self.devicePixelRatioF()
+        clave = ("GND", pen.color().rgba(), pen.widthF(), round(u, 3), dpr)
         cache = self.__dict__.setdefault("_sprites", {})
         pm = cache.get(clave)
         if pm is None:
-            lado = int(math.ceil(7.0 * u + 2 * pen.widthF())) | 1
-            pm = QPixmap(lado, lado)
-            pm.fill(Qt.GlobalColor.transparent)
+            pm, medio = _pixmap_de_sprite(int(math.ceil(7.0 * u + 2 * pen.widthF())) | 1, dpr)
             q = QPainter(pm)
             q.setPen(pen)
-            q.translate(lado / 2.0, lado / 2.0)
+            q.translate(medio, medio)
             ground_symbol(q, u)
             q.end()
             cache[clave] = pm
@@ -954,6 +992,7 @@ class SchematicView(QWidget):
         tk = current_tokens()
         p = QPainter(self)
         detalle = self.u >= LOD_U
+        dpr = self.devicePixelRatioF()
         p.setRenderHint(QPainter.RenderHint.Antialiasing, detalle)
         p.fillRect(self.rect(), QColor(tk.card))
         ink, dim, accent = QColor(tk.ink), QColor(tk.secondary), QColor(tk.accent)
@@ -1017,17 +1056,32 @@ class SchematicView(QWidget):
                     if self.layers["redes"]:
                         spr = None if detalle else self._sprite_tierra(base_pen)
                         u_t, pan_tx, pan_ty = self.u, self.viewport.pan_x, self.viewport.pan_y
+                        if spr is not None:
+                            mw = spr.deviceIndependentSize().width() / 2.0
+                            mh = spr.deviceIndependentSize().height() / 2.0
+                        if not detalle and atajos and dpr != 1.0:
+                            # §7.12: con escala de pantalla, los símbolos de tierra se
+                            # pintan en px físicos con la escala del pintor deshecha
+                            # (mismas operaciones y en el mismo orden que el pintor con su
+                            # escala: el punto lógico por ``dpr``; muchos caen en ,5 justo)
+                            tw = self._sprite_fisico(spr)
+                            self._deshaz_escala(p, dpr)
+                            for gx, gy in pts:
+                                if vis.contains(gx, gy):
+                                    p.drawPixmap(QPointF(((gx * u_t + pan_tx) - mw) * dpr,
+                                                         ((gy * u_t + pan_ty) - mh) * dpr), tw)
+                            p.restore()
+                            continue
                         for gx, gy in pts:
                             if not vis.contains(gx, gy):
                                 continue         # §7.12: la tierra recorre todo el circuito
                             if not detalle and atajos:
-                                p.drawPixmap(QPointF((gx * u_t + pan_tx) - spr.width() / 2.0,
-                                                     (gy * u_t + pan_ty) - spr.height() / 2.0), spr)
+                                p.drawPixmap(QPointF((gx * u_t + pan_tx) - mw, (gy * u_t + pan_ty) - mh), spr)
                                 continue
                             if not detalle:      # camino general: el oráculo de las pruebas
                                 q0 = self.to_px(gx, gy)
-                                p.drawPixmap(QPointF(q0.x() - spr.width() / 2.0,
-                                                     q0.y() - spr.height() / 2.0), spr)
+                                p.drawPixmap(QPointF(q0.x() - spr.deviceIndependentSize().width() / 2.0,
+                                                     q0.y() - spr.deviceIndependentSize().height() / 2.0), spr)
                                 continue
                             p.save(); p.translate(self.to_px(gx, gy)); ground_symbol(p, self.u); p.restore()
                     continue
@@ -1112,18 +1166,36 @@ class SchematicView(QWidget):
             resaltes = self.highlights if self.layers["sustituciones"] else {}
             u, pan_x, pan_y = self.u, self.viewport.pan_x, self.viewport.pan_y
             normales: dict = {}
+            # con escala de pantalla, cada racha de piezas normales seguidas se pinta
+            # en px físicos con la escala deshecha; se restaura antes de una pieza
+            # especial, así que el orden de pintado no cambia
+            fisico = rapido and dpr != 1.0
+            deshecha = False
             for c, ref, es_bloque, tipo_pol, mir in self._piezas_vista():
                 if visible is not None and ref not in visible:
                     continue
                 x, y, rot = self.layout[ref]
                 if rapido and not es_bloque and ref not in elegidas and not resaltes.get(ref):
                     clave = (tipo_pol, rot, mir)
-                    spr = normales.get(clave)
-                    if spr is None:
-                        spr = normales[clave] = self._sprite(c, rot, mir, ink, 2)
-                    p.drawPixmap(QPointF((x * u + pan_x) - spr.width() / 2.0,
-                                         (y * u + pan_y) - spr.height() / 2.0), spr)
+                    hecho = normales.get(clave)
+                    if hecho is None:
+                        spr = self._sprite(c, rot, mir, ink, 2)
+                        medio = spr.deviceIndependentSize()
+                        hecho = normales[clave] = (self._sprite_fisico(spr) if fisico else spr,
+                                                   medio.width() / 2.0, medio.height() / 2.0)
+                    spr, mw, mh = hecho
+                    if fisico:
+                        if not deshecha:
+                            self._deshaz_escala(p, dpr)
+                            deshecha = True
+                        # el punto lógico por ``dpr``, como lo haría el pintor con su escala
+                        p.drawPixmap(QPointF(((x * u + pan_x) - mw) * dpr, ((y * u + pan_y) - mh) * dpr), spr)
+                    else:
+                        p.drawPixmap(QPointF((x * u + pan_x) - mw, (y * u + pan_y) - mh), spr)
                     continue
+                if deshecha:
+                    p.restore()
+                    deshecha = False
                 chosen = self.selection.has(ref)
                 role = self.highlights.get(ref) if self.layers["sustituciones"] else None
                 part = self._fade(ref)
@@ -1149,8 +1221,8 @@ class SchematicView(QWidget):
                     # §7.12: a escala de vista general, el símbolo es un sprite ya pintado
                     spr = self._sprite(c, rot, S.mirror_of(c), col, 2.4 if (chosen or role) else 2)
                     centro = self.to_px(x, y)
-                    p.drawPixmap(QPointF(centro.x() - spr.width() / 2.0,
-                                         centro.y() - spr.height() / 2.0), spr)
+                    p.drawPixmap(QPointF(centro.x() - spr.deviceIndependentSize().width() / 2.0,
+                                         centro.y() - spr.deviceIndependentSize().height() / 2.0), spr)
                     if not chosen and not role:
                         continue
                     p.setFont(label_font)
@@ -1197,6 +1269,8 @@ class SchematicView(QWidget):
                     p.setPen(dim)
                     p.drawText(sub_at, sub)
                 p.setOpacity(1.0)
+            if deshecha:
+                p.restore()
         # ghosts: the parts this step removed, faint and dashed (never colour alone)
         if self.layers["fantasmas"]:
             for gh in self.ghosts:

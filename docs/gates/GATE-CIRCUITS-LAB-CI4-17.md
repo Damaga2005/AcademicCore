@@ -138,3 +138,118 @@ No se ejecutó la suite completa ni la CI de GitHub, por indicación del usuario
 - Un circuito de 2 000 piezas con todas seleccionadas, o con una animación en curso, va por el
   camino general, que tiene el coste de antes.
 - Otras GPU, pantallas, sistemas y versiones de Qt.
+
+## 7. Segunda iteración (2026-11-05): medida del usuario y escala de pantalla
+
+### 7.1 Medida del usuario con `b464012`
+
+En su máquina (Windows, `QT_QPA_PLATFORM=windows`, `-m perf`): **4 fallan**.
+
+| Prueba | Piezas | Antes (`main`, medido hoy por el usuario) | `b464012` | Tope |
+|---|---|---|---|---|
+| `test_pintado_en_pantalla_real` | 2 000 | — | 29,7 ms | 16,7 ms |
+| `test_pintado_en_pantalla_real` | 5 000 | 105,2 ms | 34,7 ms | 33,3 ms |
+| `test_pintado_completo_dentro_de_presupuesto` | 2 000 | 99,7 ms | 28,9 ms | 16,7 ms |
+| `test_pintado_completo_dentro_de_presupuesto` | 5 000 | 119,0 ms | 73,3 ms | 33,3 ms |
+
+Sus «antes» de hoy son unas 2,5 veces los de `CI4-16` en la misma máquina (37,5/42,5 ms), así que
+las condiciones de hoy no son las de aquel día (no sé cuáles cambiaron). La estimación de §3.1
+(«unos 13,6 ms») **era falsa**: suponía que su máquina escalaba como este contenedor.
+
+### 7.2 Causa encontrada: la escala de pantalla
+
+En su máquina, el cuadro de 2 000 piezas tardaba unas cinco veces lo de aquí, cuando antes era unas
+2,5. Con 2560×1440, Windows suele tener la escala al 125 o al 150 %, y la hipótesis era que esa
+escala pesaba. Se reprodujo aquí con `QT_SCALE_FACTOR` (mismo código, `b464012`):
+
+| Escala | 2 000 piezas | 5 000 piezas |
+|---|---|---|
+| 100 % | 5,6 ms | 6,7 ms |
+| 125 % | 10,0 ms | 11,8 ms |
+| 150 % | 13,3 ms | 14,3 ms |
+| 200 % | 20,4 ms | 28,1 ms |
+
+El perfil al 150 % pone `drawPixmap` en 6,3 ms por cuadro (1,6 ms al 100 %). Una prueba aislada lo
+confirma: con escala, el pintor del widget lleva la escala en su matriz y **cada** `drawPixmap` toma
+el camino transformado de Qt, tenga el sprite la resolución que tenga (2 000 sprites: 22 ms al 150 %
+frente a 6,5 ms al 100 %). Con la matriz total en la identidad (`setWorldTransform(1/dpr)`), el
+mismo dibujo cuesta 4 ms a cualquier escala.
+
+**Sin confirmar:** la escala de la pantalla del usuario. Las dos pruebas `perf` imprimen ahora
+`escala …` para que su próxima medida lo diga.
+
+### 7.3 Qué se cambió
+
+| Cambio | Efecto en el dibujo |
+|---|---|
+| Los sprites se pintan a la resolución real de la pantalla (`_pixmap_de_sprite`, `devicePixelRatio`) y su clave de caché lleva la escala | Al 100 %, ninguno (24/24 imágenes idénticas a las de antes de todo el trabajo). Con escala, el símbolo sale nítido en vez de reescalado, en los dos caminos |
+| Las piezas normales y los símbolos de tierra, con escala, se pintan en px físicos con la escala deshecha (`_deshaz_escala`, `_sprite_fisico`). Cada racha de piezas normales seguidas se pinta así y se restaura antes de una pieza especial: el orden de pintado no cambia | La posición se calcula con las mismas operaciones y en el mismo orden que el pintor con su escala (`(punto lógico − medio) · dpr`): muchas caen justo en ,5 y el orden decide el redondeo |
+| Probado y descartado: un búfer físico compuesto con un `drawImage` | Componerlo (2,2 ms por búfer) y limpiarlo (0,7 ms) se comía lo ganado |
+
+Tiempos aquí (mediana de tres rondas, alternando versiones; contenedor sin pantalla):
+
+| Escala | Piezas | `b464012` | Ahora |
+|---|---|---|---|
+| 100 % | 2 000 | 5,6 ms | 6,2 ms (5,2–7,2; ruido) |
+| 100 % | 5 000 | 6,7 ms | 6,7 ms |
+| 125 % | 2 000 | 10,0 ms | 6,4 ms |
+| 125 % | 5 000 | 11,8 ms | 7,8 ms |
+| 150 % | 2 000 | 13,3 ms | 7,0 ms |
+| 150 % | 5 000 | 14,3 ms | 8,5 ms |
+| 200 % | 2 000 | 20,4 ms | 11,5 ms |
+| 200 % | 5 000 | 28,1 ms | 13,5 ms |
+
+**Estimación, no medida:** si la pantalla del usuario está al 150 % y su máquina escala como esta,
+sus 29,7 ms quedarían en unos 15,6 ms con 2 000 piezas, dentro del tope pero muy justo. Al 125 %
+quedarían en unos 19 ms, **fuera** del tope. La estimación de la primera iteración ya falló una vez.
+
+### 7.4 El oráculo con escala
+
+Con escala **fraccionaria**, el camino general no copia el sprite 1:1. Qt redondea por separado
+los dos bordes del rectángulo de destino y reescala, así que la pieza sale un px físico más alta y
+con otro redondeo de posición (comprobado: una pieza sola mide 11 filas por el camino general y 10
+por el rápido). Ahí la igualdad exacta no es posible, y las pruebas exigen:
+
+* **Escala entera (100 %, 200 %): igualdad exacta**. Al 200 % corre la misma rama de px físicos
+  (`test_atajos_con_escala_entera_dan_la_misma_imagen`, en un subproceso con `QT_SCALE_FACTOR=2`).
+* **Escala fraccionaria (125 %, 150 %, en subproceso; y la que tenga la pantalla, en proceso):**
+  lo distinto, como mucho el 1 % de la imagen (medido: 0,01–0,11 % en el circuito de buses y
+  0,39 % en la rejilla de 2 000 piezas al 125 %). Los px distintos sin un px del mismo color a
+  3 px físicos o menos en la otra imagen, como mucho el 0,01 % (medido: 147 de 1 750 000 al 125 %
+  y 6 al 150 %). Son tramos de una línea de bus caliente que la pata del sprite desplazado tapa en
+  un camino y no en el otro. Es una cota gruesa, y no prueba la igualdad.
+
+La suite de este fichero pasa entera con `QT_SCALE_FACTOR` = 1, 1,25, 1,5, 1,75 y 2 (50 pasan,
+2 omitidas cada vez). Con `b464012`, las comparaciones exactas en proceso **fallaban** al 150 %
+(21 pruebas). Esas pruebas usan ahora el criterio de arriba según la escala de la pantalla.
+
+### 7.5 Mutaciones de la segunda iteración
+
+Rama de px físicos, nueve mutaciones:
+- escala sin deshacer;
+- gemelo con su `dpr`;
+- sin restaurar antes de una pieza especial;
+- sin restaurar tras el bucle;
+- 1,5 fijo en y;
+- piezas corridas un px;
+- tierra corrida un px;
+- sprite a escala 1;
+- sprite un px físico más pequeño.
+
+**Mueren 8 de 9.** La superviviente (sprite un px más pequeño) no cambia lo que se ve: el margen del
+sprite incluye el grosor de la pluma, el centrado usa el mismo tamaño y los dos caminos usan el
+mismo sprite, así que este oráculo no la puede ver. Las 19 de la primera iteración, rehechas sobre
+el código nuevo: **0 vivas** (una mutación de la tanda estaba mal escrita y era equivalente; se
+sustituyó por una que desplaza la pieza, y muere).
+
+### 7.6 Pruebas ejecutadas (locales; sin CI ni suite completa)
+
+| Comando | Resultado |
+|---|---|
+| `pytest tests/test_circuits_ci4_rendimiento.py` con `QT_SCALE_FACTOR` = 1 / 1,25 / 1,5 / 1,75 / 2 | 50 pasan, 2 omitidas en cada una |
+| Los 34 ficheros del lienzo, el esquema y CI-4 (`-m "not slow and not external and not integration"`) | 588 pasan, 2 omitidas, 0 fallan |
+| `ruff check` de los ficheros tocados | ningún aviso nuevo |
+
+### 7.7 Para cerrar CI-4 (sin cambios respecto a §5)
+
+La medida en la pantalla real con las dos pruebas `test_pintado_en_pantalla_real` pasando, y la CI.

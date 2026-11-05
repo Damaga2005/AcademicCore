@@ -158,6 +158,7 @@ def test_pintado_en_pantalla_real(vista, qtbot, n, tope_ms):
     pantalla = QGuiApplication.primaryScreen()
     print(f"\n§7.12 pantalla {QGuiApplication.platformName()} "
           f"{pantalla.size().width()}x{pantalla.size().height()} @{pantalla.refreshRate():.0f} Hz, "
+          f"escala {vista.devicePixelRatioF():g}, "
           f"{n} piezas: mediana {med:.1f} ms, peor {peor:.1f} ms (tope {tope_ms:.1f} ms)")
     assert med <= tope_ms
 
@@ -167,7 +168,8 @@ def test_pintado_en_pantalla_real(vista, qtbot, n, tope_ms):
 def test_pintado_completo_dentro_de_presupuesto(vista, n, tope_ms):
     vista.set_circuit(_rejilla(n), fit=True)
     ms = _mediana_ms(vista)
-    print(f"\n§7.12 {n} piezas, vista general: {ms:.1f} ms (tope {tope_ms:.1f} ms)")
+    print(f"\n§7.12 {n} piezas, vista general, escala {vista.devicePixelRatioF():g}: "
+          f"{ms:.1f} ms (tope {tope_ms:.1f} ms)")
     assert ms <= tope_ms
 
 
@@ -316,6 +318,36 @@ def test_recolocar_mueve_la_pieza_en_el_indice(qtbot):
 
 # -- oráculo diferencial: atajos de §7.12 frente al camino general ---------------------------
 
+def _matriz(img):
+    import numpy as np
+    img = img.convertToFormat(img.Format.Format_RGB32)
+    a = np.frombuffer(img.constBits(), dtype=np.uint32)
+    return a.reshape(img.height(), img.bytesPerLine() // 4)[:, :img.width()].copy()
+
+
+def _sin_pareja(a, b, k=3):
+    """Px de ``a`` distintos de ``b`` sin su color en ``b`` a ``k`` px como mucho."""
+    import numpy as np
+    d = a != b
+    ok = np.zeros_like(d)
+    for dy in range(-k, k + 1):
+        for dx in range(-k, k + 1):
+            ok |= np.roll(np.roll(b, dy, 0), dx, 1) == a
+    return int((d & ~ok).sum())
+
+
+def _compara(img_a, img_b, dpr):
+    """Igualdad exacta con escala entera; con escala fraccionaria, la cota de abajo
+    (ver el bloque «escala de pantalla > 100 %»): poco distinto y casi todo a 3 px."""
+    if float(dpr).is_integer():
+        return img_a == img_b, "exacta"
+    pytest.importorskip("numpy")
+    a, b = _matriz(img_a), _matriz(img_b)
+    fraccion = float((a != b).mean())
+    sin = _sin_pareja(a, b) + _sin_pareja(b, a)
+    return fraccion <= 0.01 and sin <= 1e-4 * a.size, {"fraccion": fraccion, "sin_pareja": sin}
+
+
 def _dos_caminos(qtbot, circuito, zoom, pan, preparar=None):
     """La imagen con los atajos y la del camino general, en el mismo estado."""
     imgs = []
@@ -325,7 +357,7 @@ def _dos_caminos(qtbot, circuito, zoom, pan, preparar=None):
         if preparar is not None:
             preparar(v)
         imgs.append(v.grab().toImage())
-    return imgs
+    return imgs, v.devicePixelRatioF()
 
 
 def _sel(v):
@@ -379,8 +411,9 @@ ESCENARIOS = {
 @pytest.mark.parametrize("zoom, pan", [(0.3, (40.0, 30.0)), (0.45, (-120.0, -60.5)),
                                        (1.0, (40.0, 30.0))])
 def test_atajos_dan_la_misma_imagen_que_el_camino_general(qtbot, escenario, zoom, pan):
-    con, sin = _dos_caminos(qtbot, _bus(), zoom, pan, ESCENARIOS[escenario])
-    assert con == sin
+    (con, sin), dpr = _dos_caminos(qtbot, _bus(), zoom, pan, ESCENARIOS[escenario])
+    ok, detalle = _compara(con, sin, dpr)
+    assert ok, detalle
 
 
 def test_atajos_con_la_rejilla_de_la_medida(qtbot):
@@ -396,7 +429,8 @@ def test_atajos_con_la_rejilla_de_la_medida(qtbot):
         v.set_circuit(_rejilla(2000), fit=True)
         v.viewport.pan_by(3, -2)
         imgs.append(v.grab().toImage())
-    assert imgs[0] == imgs[1]
+    ok, detalle = _compara(imgs[0], imgs[1], v.devicePixelRatioF())
+    assert ok, detalle
 
 
 def test_culling_solo_se_salta_cuando_todo_cabe(qtbot):
@@ -416,3 +450,82 @@ def test_culling_solo_se_salta_cuando_todo_cabe(qtbot):
         else:
             assert r == esperado, caja
     assert v._visible_refs(e.padded(1.0)) is None
+
+
+# -- escala de pantalla > 100 % (Windows al 125/150 %), 2026-11-05 ---------------------------
+# Con escala, el pintor del widget lleva la escala en su matriz y cada `drawPixmap`
+# tomaba el camino transformado de Qt: era lo más caro del cuadro en la máquina del
+# usuario. Los atajos pintan los sprites en px físicos con la escala deshecha. El
+# camino general, con escala fraccionaria, reescala cada sprite (Qt redondea los dos
+# bordes del destino por separado: la pieza sale un px físico más alta) y lo coloca con
+# otro redondeo, así que ahí el oráculo no puede ser la igualdad exacta. Se exige que
+# lo distinto no pase del 1 % de la imagen (medido: 0,01–0,11 % en el circuito de buses y
+# 0,39 % en la rejilla densa de 2 000 piezas al 125 %) y que casi todo px
+# distinto tenga, a 3 px físicos como mucho (2 px lógicos al 150 %), uno del mismo
+# color en la otra imagen: los que no, como mucho el 0,01 % de la imagen (medido: 147
+# de 1 750 000 al 125 % y 6 al 150 %; son tramos de una línea de bus caliente que la
+# pata del sprite desplazado tapa en un camino y no en el otro). La que discrimina es
+# esta segunda: una pieza que falte deja tinta sin pareja. Es una cota gruesa:
+# el código de px físicos es el mismo con escala entera, y ahí (2) se exige la
+# igualdad exacta, que es la que ve un error de posición pequeño.
+# Corre en un subproceso porque la escala es de la pantalla, no del widget.
+
+_GUION_ESCALA = r"""
+import json, os, sys
+os.environ["QT_QPA_PLATFORM"] = "offscreen"
+sys.path.insert(0, sys.argv[1])
+import numpy as np
+from PySide6.QtWidgets import QApplication
+app = QApplication([])
+import test_circuits_ci4_rendimiento as T
+from academic_core.ui.schematic import SchematicView
+
+matriz, sin_pareja = T._matriz, T._sin_pareja
+
+salida = {}
+for nombre, prep in sorted(T.ESCENARIOS.items()):
+    for zoom, pan in [(0.3, (40.0, 30.0)), (0.45, (-120.0, -60.5))]:
+        imgs, dpr = [], None
+        for atajos in (True, False):
+            v = SchematicView(); v.resize(1400, 900); v.show(); v._ATAJOS_712 = atajos
+            v.set_circuit(T._bus(), fit=False)
+            v.viewport.zoom = zoom
+            v.viewport.pan_x, v.viewport.pan_y = pan
+            if prep is not None:
+                prep(v)
+            imgs.append(matriz(v.grab().toImage()))
+            dpr = v.devicePixelRatioF()
+        a, b = imgs
+        salida[f"{nombre}@{zoom}"] = {"dpr": dpr, "iguales": bool((a == b).all()),
+                                      "fraccion": float((a != b).mean()),
+                                      "sin_pareja": sin_pareja(a, b) + sin_pareja(b, a),
+                                      "px": int(a.size)}
+print(json.dumps(salida))
+"""
+
+
+def _a_escala(escala):
+    import json
+    import subprocess
+    import sys
+    pytest.importorskip("numpy")
+    dir_tests = os.path.dirname(os.path.abspath(__file__))
+    env = {**os.environ, "QT_SCALE_FACTOR": str(escala), "QT_QPA_PLATFORM": "offscreen"}
+    r = subprocess.run([sys.executable, "-c", _GUION_ESCALA, dir_tests], capture_output=True,
+                       text=True, env=env, timeout=600, check=False)
+    assert r.returncode == 0, r.stderr[-2000:]
+    return json.loads(r.stdout.strip().splitlines()[-1])
+
+
+def test_atajos_con_escala_entera_dan_la_misma_imagen():
+    res = _a_escala(2)
+    assert {v["dpr"] for v in res.values()} == {2.0}
+    assert all(v["iguales"] for v in res.values()), {k: v for k, v in res.items() if not v["iguales"]}
+
+
+@pytest.mark.parametrize("escala", [1.25, 1.5])
+def test_atajos_con_escala_fraccionaria_solo_difieren_en_pocos_px(escala):
+    res = _a_escala(escala)
+    assert {v["dpr"] for v in res.values()} == {escala}
+    malos = {k: v for k, v in res.items() if v["sin_pareja"] > 1e-4 * v["px"] or v["fraccion"] > 0.01}
+    assert not malos, malos
