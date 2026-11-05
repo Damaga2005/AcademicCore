@@ -9,7 +9,8 @@ Qué se prueba aquí (sin programas externos):
   punto de trabajo que el circuito original.
 
 El contraste con un simulador está en `test_circuits_ci5_variantes_ngspice.py`
-(ngspice en sus modos `lt` y `ps`). **Ni LTspice ni PSpice se han ejecutado.**
+(ngspice en sus modos `lt` y `ps`) y, con LTspice y PSpice reales, fila a fila,
+en `test_circuits_ci5_traduccion_real.py` (externas).
 """
 
 from __future__ import annotations
@@ -59,10 +60,10 @@ def test_ngspice_es_el_defecto_y_no_lleva_cabecera_de_destino():
 
 
 @pytest.mark.parametrize("variante", ["ltspice", "pspice"])
-def test_la_cabecera_dice_que_no_esta_contrastada(variante):
+def test_la_cabecera_dice_que_este_netlist_no_se_ha_simulado(variante):
     c, _ = SP.parse_spice(NMOS)
     texto, _ = SP.genera_spice_informe(c, variante)
-    assert f"* destino: {variante}" in texto and "no contrastada" in texto
+    assert f"* destino: {variante}" in texto and "no se ha simulado" in texto
 
 
 @pytest.mark.parametrize("variante", ["ltspice", "pspice"])
@@ -125,7 +126,67 @@ def test_nudo_flotante_se_avisa_en_las_tres(variante):
     c.add(Component("R2", "R", q("1 kohm"), {"1": "isla", "2": "isla2"}))
     c.add(Component("C2", "C", q("1 uF"), {"1": "isla2", "2": "0"}))
     _, av = SP.genera_spice_informe(c, variante)
-    assert any(f"{variante} no podrá resolverlo" in a for a in av)
+    cola = ("Node … is floating" if variante == "ltspice" else f"{variante} no podrá resolverlo")
+    assert any(cola in a for a in av)
+
+
+def test_pspice_no_cuenta_las_conexiones_de_piezas_comentadas():
+    c = Circuit("o")
+    c.add(Component("V1", "V", q("1 V"), {"+": "in", "-": "0"}))
+    c.add(Component("R1", "R", q("1 kohm"), {"1": "in", "2": "0"}))
+    c.add(Component("O1", "O", None, {"+": "in", "-": "0", "o": "x"}))
+    c.add(Component("R3", "R", q("1 kohm"), {"1": "x", "2": "0"}))
+    _, av = SP.genera_spice_informe(c, "pspice")
+    assert any("nudo x: una sola conexión" in a for a in av), av
+
+
+@pytest.mark.parametrize("instancia,esperada", [
+    ("AREA=2", "D1 2 0 DM 2"), ("area={ar}", "D1 2 0 DM {ar}"), ("3", "D1 2 0 DM 3")])
+def test_pspice_escribe_el_area_posicional(instancia, esperada):
+    c, _ = SP.parse_spice(f"d\n.param ar=2\nV1 1 0 DC 5\nR1 1 2 1k\nD1 2 0 DM {instancia}\n"
+                          ".model DM D(IS=1e-14)\n.end\n")
+    assert esperada in SP.genera_spice_informe(c, "pspice")[0].splitlines()
+    if instancia != "3":                          # LTspice lee `area=`: se deja
+        assert esperada not in SP.genera_spice_informe(c, "ltspice")[0].splitlines()
+
+
+def test_pspice_corta_las_lineas_largas_y_el_laboratorio_las_relee():
+    tarjeta = ("CJE=1p VJE=0.75 MJE=0.33 CJC=1p VJC=0.75 MJC=0.33 TF=0.3n TR=10n XTF=1 "
+               "ITF=0.1 VTF=10 FC=0.5 XTB=1.5 EG=1.11 XTI=3")
+    c, _ = SP.parse_spice("q\nVCC vcc 0 DC 12\nRB vcc b 470k\nQ1 vcc b 0 QN\n"
+                          f".model QN NPN(IS=1e-15 BF=150 {tarjeta})\n.end\n")
+    texto = SP.genera_spice_informe(c, "pspice")[0]
+    assert max(map(len, texto.splitlines())) <= SP.ANCHO_PSPICE
+    assert "\n+ " in texto
+    assert max(map(len, SP.genera_spice_informe(c, "ltspice")[0].splitlines())) > SP.ANCHO_PSPICE
+    c2, inf = SP.parse_spice(texto)
+    assert not inf.ignoradas and _op(c2)["b"] == pytest.approx(_op(c)["b"], rel=1e-12)
+
+
+def test_pspice_no_corta_dentro_de_llaves():
+    linea = ".MODEL QN NPN(" + " ".join(f"P{i}=1" for i in range(20)) + " IS={is0 * (1 + k)})"
+    for corte in range(len(linea) - 25, len(linea)):     # el ancho cae en cada punto de la {…}
+        partes = SP._parte_lineas(linea, ancho=corte).splitlines()
+        assert all(p.count("{") == p.count("}") for p in partes), partes
+        assert " ".join(p.removeprefix("+ ") for p in partes) == linea
+
+
+def test_pspice_quita_el_catalogo_y_avisa_de_lo_que_rechaza():
+    c, _ = SP.parse_spice("d\nV1 1 0 DC 5\nR1 1 2 1k\nD1 2 0 DX\n"
+                          ".model DX D(IS=2e-14 PB=0.7 mfg=Acme Vpk=100)\n.end\n")
+    texto, av = SP.genera_spice_informe(c, "pspice")
+    assert "MFG" not in texto.upper() and "VPK" not in texto.upper() and "PB=0.7" in texto
+    assert any("catálogo" in a for a in av) and any("PSpice rechaza PB" in a for a in av)
+    texto_lt, av_lt = SP.genera_spice_informe(c, "ltspice")
+    assert "MFG=" in texto_lt.upper() and any("LTspice ignora PB" in a for a in av_lt)
+    assert not any("rechaza" in a or "ignora" in a for a in SP.genera_spice_informe(c)[1])
+
+
+@pytest.mark.parametrize("pieza", ["C1 2 0 1u IC=1", "L1 2 0 1m IC=1m"])
+def test_ic_en_c_o_l_se_avisa_como_op_distinto(pieza):
+    c, _ = SP.parse_spice(f"t\nV1 1 0 DC 5\nR1 1 2 1k\n{pieza}\n.end\n")
+    for variante in ("ltspice", "pspice"):
+        assert any("punto de trabajo" in a for a in SP.genera_spice_informe(c, variante)[1])
 
 
 CASOS = {
@@ -173,7 +234,8 @@ def test_la_ui_pregunta_el_destino(qtbot, tmp_path, monkeypatch):
     panel.projects.setCurrentRow(0)
     panel.circuits.setCurrentRow(0)
     monkeypatch.setattr("PySide6.QtWidgets.QInputDialog.getItem",
-                        lambda *a, **k: ("PSpice (sin contrastar con PSpice)", True))
+                        lambda *a, **k: ("PSpice (traducción medida con PSpice 16.6, solo .OP)",
+                                         True))
     texto = panel._spice_para_destino("ORIGINAL")
     assert "* destino: pspice" in texto and "W=100u L=100u" in texto
     monkeypatch.setattr("PySide6.QtWidgets.QInputDialog.getItem",

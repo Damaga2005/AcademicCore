@@ -76,6 +76,8 @@ El laboratorio sigue sin traer piezas con nombre comercial. Las únicas fuentes 
 
 ## 6. Lo que no se ha probado o no se ha hecho
 
+> Seguimiento (2026-11-03): Word, PSpice, `TRADUCCION` fila a fila, la parte dinámica en el AC y la pantalla real se trabajan en `GATE-CIRCUITS-LAB-CI4-16.md`, con el alcance que dice allí (§7.12 sigue sin cumplirse). La lista de abajo es la de este gate, sin tocar.
+
 * Microsoft Word y PSpice: no se han ejecutado.
 * LTspice: solo los casos de las dos pruebas externas; la tabla `TRADUCCION` no está contrastada fila a fila.
 * Piezas comerciales de serie (§4).

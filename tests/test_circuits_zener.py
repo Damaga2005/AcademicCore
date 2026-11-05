@@ -203,7 +203,7 @@ def test_contra_ngspice_con_modelo_de_ruptura():
         with tempfile.TemporaryDirectory() as d:
             ruta = Path(d) / "c.cir"
             ruta.write_text(net)
-            out = subprocess.run(["ngspice", "-b", str(ruta)], capture_output=True, text=True,
+            out = subprocess.run([shutil.which("ngspice_con") or "ngspice", "-b", str(ruta)], capture_output=True, text=True,
                                  timeout=60, cwd=d, check=False).stdout
         m = re.search(r"^v\(o\)\s*=\s*([-+0-9.eE]+)", out, re.MULTILINE | re.IGNORECASE)
         assert m, out[-800:]

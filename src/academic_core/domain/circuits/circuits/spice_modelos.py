@@ -95,7 +95,7 @@ SIN_EFECTO_DC = {
           "CJSW", "MJSW", "VPK", "IAVE", "IPK", "MFG", "TYPE", "DIOLEV"),
     "Q": ("CJE", "VJE", "PE", "MJE", "ME", "CJC", "VJC", "PC", "MJC", "MC", "XCJC", "CJS",
           "CCS", "VJS", "PS", "MJS", "MS", "TF", "XTF", "VTF", "ITF", "PTF", "TR", "EG",
-          "XTB", "XTI", "KF", "AF", "FC", "TNOM", "VCEO", "ICRATING", "MFG", "TYPE"),
+          "XTB", "XTI", "KF", "AF", "FC", "TNOM", "VCEO", "ICRATING", "MFG", "TYPE", "SUBS"),
     "M": ("CGSO", "CGDO", "CGBO", "CBD", "CBS", "CJ", "MJ", "CJSW", "MJSW", "PB", "FC",
           "KF", "AF", "TNOM", "IS", "JS", "MFG", "TYPE"),
     "J": ("CGS", "CGD", "PB", "FC", "M", "KF", "AF", "TNOM", "VTOTC", "BETATCE", "XTI",
@@ -215,5 +215,100 @@ def aplica(letra: str, ref: str, modelo: dict, instancia: dict,
     return params, series, avisos
 
 
-__all__ = ["CAMBIAN_DC", "DEFECTOS", "SIN_EFECTO_DC", "SOLO_LTSPICE", "TIPOS", "VT_TNOM",
-           "aplica"]
+#: la parte dinámica que el AC de pequeña señal sí simula (`ac/capacidades.py`),
+#: con los defectos de ngspice; las claves de la izquierda son alias de ngspice
+DINAMICA = {
+    "D": {"CJO": "0", "VJ": "1", "M": "0.5", "TT": "0", "FC": "0.5"},
+    "Q": {"CJE": "0", "VJE": "0.75", "MJE": "0.33", "TF": "0", "CJC": "0", "VJC": "0.75",
+          "MJC": "0.33", "TR": "0", "XCJC": "1", "CJS": "0", "VJS": "0.75", "MJS": "0",
+          "FC": "0.5"},
+    "M": {"CGSO": "0", "CGDO": "0", "CGBO": "0", "CBD": "0", "CBS": "0", "PB": "0.8",
+          "MJ": "0.5", "FC": "0.5"},
+    "J": {"CGS": "0", "CGD": "0", "PB": "1", "M": "0.5", "FC": "0.5"},
+}
+ALIAS_DINAMICA = {"D": {"CJ0": "CJO", "CJ": "CJO", "MJ": "M", "PB": "VJ"},
+                  "Q": {"PE": "VJE", "ME": "MJE", "PC": "VJC", "MC": "MJC", "CCS": "CJS",
+                        "PS": "VJS", "MS": "MJS"}}
+
+#: dinámica que cambia lo de arriba y el AC no modela: con ella (≠ 0) la parte
+#: dinámica de la pieza no se importa (falla cerrado; la continua sí)
+DINAMICA_NO = {
+    "D": {"CJSW": "área lateral (CJSW)"},
+    "Q": {"XTF": "TF dependiente de la polarización (XTF)", "PTF": "exceso de fase (PTF)"},
+    "M": {"TOX": "capacidades de Meyer (TOX)"},
+    "J": {},
+}
+
+
+def dinamica(letra: str, ref: str, modelo: dict, instancia: dict,
+             entorno: dict | None = None) -> tuple[dict | None, list]:
+    """La parte dinámica de una tarjeta para el AC (`metadata["dinamica"]`), o None.
+
+    Los valores salen ya escalados por AREA (D, Q, J) o por W y L (solapes del
+    MOS), como texto decimal (los metadatos se guardan en JSON). None si la
+    tarjeta no trae nada dinámico, o si trae algo que el AC no modela (el
+    aviso dice qué).
+    """
+    entorno = entorno or {}
+    crudos = {k.upper(): v for k, v in modelo["params"].items()}
+    for alias, k in ALIAS_DINAMICA.get(letra, {}).items():
+        if alias in crudos and k not in crudos:
+            crudos[k] = crudos[alias]
+    if not any(k in crudos for k in DINAMICA[letra]):
+        return None, []
+    for k, motivo in DINAMICA_NO[letra].items():
+        if k in crudos and _num(crudos[k], entorno, f"{ref}.{k}") != 0:
+            return None, [f"{ref}: parte dinámica no importada: {motivo} no se modela en AC"]
+    v = {k: _num(crudos.get(k, d), entorno, f"{ref}.{k}") for k, d in DINAMICA[letra].items()}
+    with localcontext() as ctx:
+        ctx.prec = 50
+        if letra == "M":
+            w = _num(instancia.get("W", "100u"), entorno, f"{ref}.W")
+            ld = _num(crudos.get("LD", "0"), entorno, f"{ref}.LD")
+            l_ = _num(instancia.get("L", "100u"), entorno, f"{ref}.L") - 2 * ld
+            if any(k in instancia for k in ("AD", "AS", "PD", "PS")) and any(
+                    _num(crudos.get(k, "0"), entorno, ref) for k in ("CJ", "CJSW")):
+                return None, [f"{ref}: parte dinámica no importada: CJ/CJSW con AD/AS/PD/PS "
+                              "no se modelan en AC"]
+            out = {"CGS": v["CGSO"] * w, "CGD": v["CGDO"] * w, "CGB": v["CGBO"] * l_,
+                   "CBD": v["CBD"], "CBS": v["CBS"], "PB": v["PB"], "MJ": v["MJ"],
+                   "FC": v["FC"]}
+        else:
+            area = _num(instancia.get("AREA", "1"), entorno, f"{ref}.AREA")
+            escala = {"D": ("CJO",), "Q": ("CJE", "CJC", "CJS"), "J": ("CGS", "CGD")}[letra]
+            out = {k: (x * area if k in escala else x) for k, x in v.items()}
+            if letra == "D":
+                out["CJ0"] = out.pop("CJO")
+            if letra == "Q" and out["XCJC"] != 1 and _num(crudos.get("RB", "0"), entorno, ref):
+                return None, [f"{ref}: parte dinámica no importada: XCJC < 1 con RB "
+                              "(CJC repartida a ambos lados de RB) no se modela en AC"]
+    for k in ("VJ", "VJE", "VJC", "VJS", "PB"):
+        if k in out and out[k] <= 0:
+            raise EntradaInvalida(f"{ref}: {k} tiene que ser > 0")
+    if any(out[k] < 0 for k in out if k.startswith(("C", "T"))) or not (0 <= out["FC"] < 1):
+        raise EntradaInvalida(f"{ref}: capacidades y tiempos ≥ 0 y 0 ≤ FC < 1")
+    usados = sorted(k for k in crudos if k in DINAMICA[letra])
+    avisos = [f"{ref}: {', '.join(usados)} entran en el AC de pequeña señal (no en el "
+              "transitorio)"]
+    texto = {k: str(x) for k, x in out.items()}
+    if letra == "Q":
+        # SUBS de ngspice: 1 vertical (CJS al colector), −1 lateral (a la base); por
+        # defecto vertical el NPN y lateral el PNP (medido con ngspice 47)
+        lateral = modelo["tipo"].upper() == "PNP"
+        subs = crudos.get("SUBS")
+        if subs is not None and out["CJS"] and (_num(subs, entorno, f"{ref}.SUBS") < 0) != lateral:
+            # solo el defecto está contrastado con ngspice (NPN vertical, PNP lateral)
+            return None, [f"{ref}: parte dinámica no importada: SUBS = {subs} (sustrato "
+                          "al revés del defecto) no está contrastado"]
+        texto["SUBS"] = "lateral" if lateral else "vertical"
+        if lateral and out["CJS"]:
+            avisos.append(f"{ref}: CJS va a la base (PNP lateral, como ngspice); LTspice "
+                          "26 la pone en el colector")
+    if letra == "J" and out["M"] != Decimal("0.5"):
+        avisos.append(f"{ref}: M = {out['M']}: ngspice 47 lo ignora en el JFET (usa 0,5); "
+                      "el motor, como LTspice 26, lo usa")
+    return texto, avisos
+
+
+__all__ = ["ALIAS_DINAMICA", "CAMBIAN_DC", "DEFECTOS", "DINAMICA", "DINAMICA_NO",
+           "SIN_EFECTO_DC", "SOLO_LTSPICE", "TIPOS", "VT_TNOM", "aplica", "dinamica"]
