@@ -62,7 +62,7 @@ def _ngspice(netlist: str, nudo: str) -> tuple[float | None, str]:
         cuerpo = re.sub(r"(?im)^\.(op|end)\s*$", "", netlist).rstrip()
         ruta.write_text(f"{cuerpo}\n.control\nop\nprint v({nudo})\n.endc\n.end\n",
                         encoding="utf-8")
-        r = subprocess.run(["ngspice", "-b", str(ruta)], capture_output=True, text=True,
+        r = subprocess.run([shutil.which("ngspice_con") or "ngspice", "-b", str(ruta)], capture_output=True, text=True,
                            timeout=60, cwd=d, check=False)
     salida = r.stdout + r.stderr
     m = re.search(rf"v\({re.escape(nudo)}\)\s*=\s*([-+0-9.eE]+)", salida, re.IGNORECASE)

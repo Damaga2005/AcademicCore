@@ -40,7 +40,7 @@ def _ngspice(netlist: str, analisis: str, imprime: list[str]) -> dict[str, str]:
     with tempfile.TemporaryDirectory() as d:
         ruta = Path(d) / "c.cir"
         ruta.write_text(cuerpo + "\n" + control + "\n", encoding="utf-8")
-        out = subprocess.run(["ngspice", "-b", str(ruta)], capture_output=True,
+        out = subprocess.run([shutil.which("ngspice_con") or "ngspice", "-b", str(ruta)], capture_output=True,
                              text=True, timeout=60, cwd=d, check=False).stdout
     valores = {}
     for e in imprime:

@@ -52,7 +52,7 @@ def _ngspice(net: str, nudo: str, f: float) -> complex:
         ruta.write_text(f"{_sin_analisis(net)}\n.options reltol=1e-9 abstol=1e-18 vntol=1e-12\n"
                         f".control\nset numdgt=15\nac lin 1 {f} {f}\n"
                         f"print vr({nudo}) vi({nudo})\n.endc\n.end\n", encoding="utf-8")
-        r = subprocess.run(["ngspice", "-b", str(ruta)], capture_output=True, text=True,
+        r = subprocess.run([shutil.which("ngspice_con") or "ngspice", "-b", str(ruta)], capture_output=True, text=True,
                            timeout=60, cwd=d, check=False)
     s = r.stdout + r.stderr
     re_ = re.search(rf"vr\({re.escape(nudo)}\)\s*=\s*({_NUM})", s, re.I)

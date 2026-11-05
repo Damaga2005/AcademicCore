@@ -45,7 +45,7 @@ def _ngspice(cuerpo: str, control: list[str]) -> str:
     with tempfile.TemporaryDirectory() as d:
         ruta = Path(d) / "c.cir"
         ruta.write_text(texto, encoding="utf-8")
-        return subprocess.run(["ngspice", "-b", str(ruta)], capture_output=True, text=True,
+        return subprocess.run([shutil.which("ngspice_con") or "ngspice", "-b", str(ruta)], capture_output=True, text=True,
                               timeout=120, cwd=d, check=False).stdout
 
 

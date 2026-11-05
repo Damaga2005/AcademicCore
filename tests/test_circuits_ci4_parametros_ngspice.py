@@ -50,7 +50,7 @@ def _op(netlist: str, nudos: list[str]) -> dict[str, float]:
     with tempfile.TemporaryDirectory() as d:
         ruta = Path(d) / "c.cir"
         ruta.write_text(cuerpo + "\n" + control + "\n", encoding="utf-8")
-        r = subprocess.run(["ngspice", "-b", str(ruta)], capture_output=True, text=True,
+        r = subprocess.run([shutil.which("ngspice_con") or "ngspice", "-b", str(ruta)], capture_output=True, text=True,
                            timeout=60, cwd=d, check=False)
     salida = r.stdout + r.stderr
     assert "error" not in salida.lower(), salida
