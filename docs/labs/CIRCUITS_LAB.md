@@ -2664,7 +2664,7 @@ Atajos (configurables). La tabla **normativa** de teclas generales está en §17
 
 ### 7.12 Escala y rendimiento del editor
 
-- 2 000 elementos a 60 fps y 5 000 a ≥ 30 fps (§19.3) con desplazamiento fluido (culling, índice espacial, repaint regional); simulación en **hilo aparte** con cancelación (`ServiceWorker`); tope por defecto del solver nativo de 2 000 nodos con matriz dispersa (§19.2, configurable), por encima se **sugiere ngspice**.
+- 2 000 elementos a 60 fps y 5 000 a ≥ 30 fps (§19.3; *criterio decidido el 2026-11-06*: mediana de 30 cuadros con panorámica en la pantalla real, en cinco ejecuciones seguidas con todas pasando; `GATE-CIRCUITS-LAB-CI4-17.md` §9) con desplazamiento fluido (culling, índice espacial, repaint regional); simulación en **hilo aparte** con cancelación (`ServiceWorker`); tope por defecto del solver nativo de 2 000 nodos con matriz dispersa (§19.2, configurable), por encima se **sugiere ngspice**.
 - **Autoguardado** y recuperación tras cierre; **versionado ligero** de esquemas en el proyecto. *Hecho (CI-4 ola 6, 2026-10-16):* `circuit_versions` (migración 023) guarda fotos (netlist + notas + biblioteca de hojas) con número, etiqueta y fecha; el editor puede **guardar una versión**, **compararla con la actual** (`compara_circuitos`) y **restaurarla**, con poda a las más recientes.
 
 ### 7.13 Persistencia

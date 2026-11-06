@@ -293,7 +293,11 @@ Comando de la 2.ª: `python -m pytest -o addopts="" -n 0 -p no:faulthandler -m p
 verificado de forma estable, ni con el peor cuadro, ni con otras escalas o máquinas. **CI-4 sigue sin
 cerrarse**: falta la CI, y decidir si esta evidencia basta para §7.12 (§9).
 
-## 9. Decisiones abiertas para cerrar §7.12
+## 9. Criterio de cierre de §7.12 (decisión del usuario, 2026-11-06)
 
-1. ¿El criterio es la mediana (lo que mide la prueba) o un percentil alto / el peor cuadro?
-2. ¿Basta una ejecución, o hacen falta varias (p. ej. 5) con todas pasando?
+1. **La mediana** de los 30 cuadros de `test_pintado_en_pantalla_real`, que es lo que la prueba ya
+   mide. El peor cuadro se anota, pero no decide.
+2. **Cinco ejecuciones seguidas** en la pantalla real del usuario, con las 4 pruebas `perf` pasando
+   en todas. Una que falle deja §7.12 sin cumplir.
+
+Hasta ahora hay **una** ejecución que cumple (§8). Faltan las cinco seguidas.
