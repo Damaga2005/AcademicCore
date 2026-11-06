@@ -16,7 +16,7 @@ Covers:
   4. Uniform vs Normal distributions
   5. Multiple simultaneous variable parameters
   6. Controlled iteration failure capture
-  7. End-to-end integration via EngineeringService and Circuit domain model
+  7. End-to-end integration via CircuitsService and Circuit domain model
 """
 
 from __future__ import annotations
@@ -26,7 +26,7 @@ import threading
 from decimal import Decimal
 import pytest
 
-from academic_core.application.circuits import EngineeringService
+from academic_core.application.circuits import CircuitsService
 from academic_core.domain.circuits.circuit import Circuit, Component
 from academic_core.domain.circuits.simulation import (
     ACAnalysis,
@@ -625,7 +625,7 @@ def test_engineering_service_monte_carlo_end_to_end(tmp_path):
     assert backend is not None
 
     repo = EngineeringRepository(Database(tmp_path / "eng.db"))
-    service = EngineeringService(repo=repo)
+    service = CircuitsService(repo=repo)
 
     service.create_project("MC_PROJ")
     circuit = Circuit("VOLTAGE_DIVIDER")

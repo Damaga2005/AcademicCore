@@ -6,7 +6,7 @@
 - **Polar**: `S11` y `S22` (reflexión) y `S21` en el plano complejo, con el
   círculo unidad como referencia de pasividad.
 
-Los datos los da el servicio (`EngineeringService.parametros_s`); la vista
+Los datos los da el servicio (`CircuitsService.parametros_s`); la vista
 solo convierte los fasores a coordenadas de dibujo.
 """
 

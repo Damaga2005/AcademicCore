@@ -2552,7 +2552,3 @@ class CircuitsService:
         plan = self.analyze_circuit(circuit, target_terminals=target_terminals, at=at)
         candidates = ElectronicsConceptRecognizer().recognize(plan)
         return plan, candidates
-
-
-# Alias de compatibilidad durante una versión (CI-R, D2).
-EngineeringService = CircuitsService

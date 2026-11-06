@@ -716,9 +716,11 @@ def test_e0_q02_same_timestamp_not_triggered_and_not_applicable():
 
 
 def test_e0_q03_f8q_certified_modules_untouched():
-    out = subprocess.run(["git", "diff", "--name-only", "0cf3554", "--", "src/academic_core/domain/circuits/digital"],
-                         capture_output=True, text=True, cwd=ROOT)
-    assert out.returncode != 0 or out.stdout.strip() == ""
+    from f8q_intacto import cambios_f8q  # compara con el certificado salvando el renombrado CI-R
+    cambios = cambios_f8q(ROOT)
+    if cambios is None:
+        pytest.skip("git o el commit certificado 0cf3554 no disponibles")
+    assert cambios == [], cambios
 
 
 # =============================================================== application / UI

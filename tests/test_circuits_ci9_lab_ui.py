@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: MIT
 """CI-9 (olas 32–36): el flujo de los cálculos nuevos en la interfaz (§21.3 c).
 
-- El servicio (`EngineeringService.calculo_ci9`) resuelve **cada** cálculo de
+- El servicio (`CircuitsService.calculo_ci9`) resuelve **cada** cálculo de
   `CALCULOS` con sus valores por defecto y todas sus comprobaciones salen
   verdaderas: los valores por defecto son casos válidos y no un adorno.
 - Una entrada mala vuelve como `INVALID_INPUT` con su motivo (no revienta).

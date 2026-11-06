@@ -19,7 +19,7 @@ from academic_core.infrastructure.ngspice import (
 from academic_core.infrastructure.ngspice_parser import parse_ngspice_output
 from academic_core.infrastructure.database import Database
 from academic_core.infrastructure.circuits import EngineeringRepository
-from academic_core.application.circuits import EngineeringService
+from academic_core.application.circuits import CircuitsService
 
 
 # ==============================================================================
@@ -424,9 +424,9 @@ C1 out 0 1u ic=0
 
 @pytest.mark.skipif(_get_real_backend() is None, reason="Real ngspice runtime not available/verified")
 def test_engineering_service_transient_end_to_end(tmp_path):
-    """End-to-end integration via EngineeringService and Circuit domain model."""
+    """End-to-end integration via CircuitsService and Circuit domain model."""
     repo = EngineeringRepository(Database(tmp_path / "eng.db"))
-    service = EngineeringService(repo)
+    service = CircuitsService(repo)
     backend = _get_real_backend()
     assert backend is not None
 

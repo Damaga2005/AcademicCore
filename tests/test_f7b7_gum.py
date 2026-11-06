@@ -23,7 +23,7 @@ Covers ISO/IEC Guide 98-3 (GUM) implementation:
     Case H: Type B Normal (U / k)
     Case I: Welch-Satterthwaite with finite degrees of freedom
     Case J: Small nu_eff producing k != 2
-- End-to-end integration with EngineeringService and CAS FileBlobStore
+- End-to-end integration with CircuitsService and CAS FileBlobStore
 """
 
 from __future__ import annotations
@@ -32,7 +32,7 @@ import math
 from decimal import Decimal
 import pytest
 
-from academic_core.application.circuits import EngineeringService
+from academic_core.application.circuits import CircuitsService
 from academic_core.domain.circuits.gum import (
     CorrelationMatrix,
     GUMResult,
@@ -691,16 +691,16 @@ class TestProvenanceAndCAS:
 
 
 # ==============================================================================
-# 8. End-to-End Integration via EngineeringService
+# 8. End-to-End Integration via CircuitsService
 # ==============================================================================
 
 class TestEngineeringServiceGUMIntegration:
-    """Validate GUM uncertainty evaluation through EngineeringService."""
+    """Validate GUM uncertainty evaluation through CircuitsService."""
 
     def test_service_evaluation(self, tmp_path):
         db = Database(tmp_path / "academic.db")
         repo = EngineeringRepository(db)
-        service = EngineeringService(repo=repo)
+        service = CircuitsService(repo=repo)
 
         model = MeasurementModel(
             measurand="Power",

@@ -521,13 +521,13 @@ def test_single_resistor_not_classified_as_voltage_divider():
 # 9. Application Service Integration
 # ==============================================================================
 def test_engineering_service_integration(tmp_path):
-    from academic_core.application.circuits import EngineeringService
+    from academic_core.application.circuits import CircuitsService
     from academic_core.infrastructure.database import Database
     from academic_core.infrastructure.circuits import EngineeringRepository
 
     db = Database(tmp_path / "test.db")
     repo = EngineeringRepository(db)
-    svc = EngineeringService(repo)
+    svc = CircuitsService(repo)
 
 
     svc.create_project("p1")

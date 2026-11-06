@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: MIT
 """CI-7: la vista del trazador de curvas (§8.10).
 
-Pinta la familia que da el servicio (`EngineeringService.trazador`): una curva
+Pinta la familia que da el servicio (`CircuitsService.trazador`): una curva
 por escalón, la hipérbola del límite de potencia en discontinua y el punto en
 que se cortó cada curva como marcador nombrado. Debajo, la verificación y los
 avisos. No recalcula nada.
