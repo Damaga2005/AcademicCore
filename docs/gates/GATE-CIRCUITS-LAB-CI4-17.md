@@ -5,8 +5,9 @@ real del usuario: 37,5 ms con 2 000 piezas y 42,5 ms con 5 000). Entorno de esta
 contenedor Linux, Intel Xeon a 2,1 GHz (4 CPU), Python 3.13.18, PySide6 6.11.1,
 `QT_QPA_PLATFORM=offscreen` (pintado ráster en CPU, sin pantalla ni GPU).
 
-**CI-4 sigue sin cerrarse formalmente.** Lo que falta (§5) es medir §7.12 en la pantalla real
-del usuario y la CI de GitHub, que no se ha ejecutado.
+**CI-4 sigue sin cerrarse formalmente.** §7.12 se midió en la pantalla real del usuario y queda
+**aceptado con desviación** (2 000 piezas por debajo de 60 fps; §10). Falta la CI de GitHub, que no
+se ha ejecutado.
 
 ## 1. Decisiones del usuario (2026-11-05)
 
@@ -128,6 +129,8 @@ No se ejecutó la suite completa ni la CI de GitHub, por indicación del usuario
    `QT_QPA_PLATFORM=windows pytest -o addopts="" -n 0 -m perf tests/test_circuits_ci4_rendimiento.py -s`.
    Las dos pruebas `test_pintado_en_pantalla_real` tienen que pasar (mediana ≤ 16,7 ms con 2 000
    piezas y ≤ 33,3 ms con 5 000). Si no pasan, §7.12 sigue sin cumplirse y CI-4 sigue abierta.
+   *Actualizado el 2026-11-06 (§10):* no pasan de forma estable con 2 000 piezas; el usuario acepta
+   la desviación y este punto queda resuelto como **aceptado con desviación**.
 2. La CI de GitHub en verde para la rama.
 
 ## 6. Lo que no está probado
@@ -300,4 +303,40 @@ cerrarse**: falta la CI, y decidir si esta evidencia basta para §7.12 (§9).
 2. **Cinco ejecuciones seguidas** en la pantalla real del usuario, con las 4 pruebas `perf` pasando
    en todas. Una que falle deja §7.12 sin cumplir.
 
-Hasta ahora hay **una** ejecución que cumple (§8). Faltan las cinco seguidas.
+Con este criterio, las cinco ejecuciones de §10 **no cumplen**: hay algún fallo en todas.
+
+## 10. Cinco ejecuciones seguidas con `6223293` y aceptación del usuario (2026-11-06)
+
+Mismo código que §8 (`6223293` solo cambia documentación). Pantalla real del usuario, 2560×1440 a
+300 Hz, escala 1, `QT_QPA_PLATFORM=windows`. Ninguna ejecución salió `skipped`.
+
+Comando: `1..5 | ForEach-Object { python -m pytest -o addopts="" -n 0 -p no:faulthandler -m perf tests/test_circuits_ci4_rendimiento.py -s -rs }`.
+
+| Ejec. | Pantalla real 2 000 (mediana / peor) | Pantalla real 5 000 (mediana / peor) | Vista general 2 000 | Vista general 5 000 | Resumen |
+|---|---|---|---|---|---|
+| 1 | **18,1** / 29,2 | 21,1 / 24,3 | **19,3** | 17,6 | 2 fallan, 2 pasan |
+| 2 | **17,3** / 20,6 | 18,8 / 23,7 | **17,5** | 22,1 | 2 fallan, 2 pasan |
+| 3 | 16,6 / 18,7 | 21,6 / 24,8 | **19,2** | 25,6 | 1 falla, 3 pasan |
+| 4 | **18,0** / 20,3 | 21,2 / 31,7 | 15,8 | 17,1 | 1 falla, 3 pasan |
+| 5 | 14,5 / 19,5 | 18,3 / 27,7 | **27,5** | 23,3 | 1 falla, 3 pasan |
+
+En negrita, lo que supera el tope (16,7 ms con 2 000 piezas, 33,3 ms con 5 000). Todo en ms.
+
+* **5 000 piezas (≥ 30 fps): cumple en las cinco**, en las dos pruebas. Mediana de las cinco
+  medianas: 21,1 ms en pantalla real y 22,1 ms en vista general.
+* **2 000 piezas (60 fps): no cumple.** Mediana de las cinco medianas: 17,3 ms en pantalla real y
+  19,2 ms en vista general. La pantalla real pasa en 2 de 5 y la vista general en 1 de 5.
+* Los tiempos son peores que la ejecución suelta de §8 (12,5/14,4 ms) con el mismo código. No se ha
+  averiguado por qué; la carga de la máquina es una explicación posible, no comprobada.
+
+**Decisión del usuario (2026-11-06): acepta el rendimiento actual tal como está.** §7.12 queda
+**aceptado con desviación**, no cumplido:
+
+* Lo aceptado: con 2 000 piezas el pintado va a unos 17-19 ms por cuadro en mediana (≈ 52-58 fps),
+  por debajo de los 60 fps de §7.12/§19.3. Con 5 000 piezas se cumple ≥ 30 fps.
+* No se cambian los topes de las pruebas `perf`: siguen en 16,7/33,3 ms y con 2 000 piezas
+  **seguirán fallando a menudo** en esta máquina. Ese fallo es la desviación aceptada, no un fallo
+  nuevo.
+* No está medido con otras escalas de pantalla, otras máquinas ni en la CI.
+
+**CI-4 sigue sin cerrarse formalmente**: falta la CI de GitHub (§5, punto 2).
