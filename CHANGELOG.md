@@ -1,5 +1,16 @@
 # Changelog
 
+## 2026-11-05 - Circuitos CI-4: pintado del lienzo optimizado (§7.12), defecto de `recolocar` y decisiones de cierre (sin cierre formal)
+
+Gate: `GATE-CIRCUITS-LAB-CI4-17.md`. Sin CI ni suite completa; las pruebas del lienzo, el esquema y CI-4 pasan en local (585).
+
+- **§7.12, vista general**: cables precalculados por escala y pintados con `translate(pan)`, piezas normales como sprite sin más cálculo, sin recorrer los pines que no se pintan, contorno del minimapa cacheado, y `SpatialIndex.extent()`/`query_set()` para el culling. Sin pantalla: 15,5 → 5,5 ms (2 000 piezas) y 17,5 → 6,8 ms (5 000). **No medido en la pantalla real** (allí eran 37,5/42,5 ms).
+- **El mismo dibujo**: `SchematicView._ATAJOS_712 = False` pinta por el camino general y las pruebas exigen la misma imagen píxel a píxel en 10 escenarios × 3 zooms; 24 imágenes previas al cambio, idénticas; 0 de 19 mutaciones vivas.
+- **Defecto corregido**: `recolocar` no movía la pieza en el índice espacial (no se pintaba si venía de fuera de la vista y el clic no la encontraba).
+- **Escala de pantalla** (segunda iteración, tras la medida del usuario, que seguía sin cumplir: 29,7/34,7 ms): con escala > 100 %, cada `drawPixmap` tomaba el camino transformado de Qt. Ahora los sprites se pintan a la resolución de la pantalla y, en vista general, en px físicos con la escala del pintor deshecha. Aquí, al 150 %: 13,3 → 7,0 ms (2 000) y 14,3 → 8,5 ms (5 000); al 100 %, sin cambios. Con escala fraccionaria, el camino general reescala el sprite (sale un px más alto) y las pruebas usan ahí una cota, no la igualdad; con escala entera, la igualdad sigue siendo exacta.
+- **Medida en pantalla real (2026-11-06, `0d9bf92`, escala 1)**: pasan las 4 pruebas `perf` en una ejecución (2 000 piezas: mediana 12,5 ms, peor cuadro 17,8 ms; tope 16,7). Margen estrecho: la prueba sin pantalla dio 18,8 y 14,4 ms en dos ejecuciones. La escala de pantalla no explica la mejora en esa máquina (está a escala 1).
+- **Decisiones del usuario**: en CI-4 §21.3 (b) es n/a; las piezas comerciales con nombre de §7.3 se excluyen (licencia). CI-4 sigue abierta hasta medir §7.12 en pantalla real y pasar la CI.
+
 ## 2026-11-03 - Circuitos CI-4/CI-5: Word, PSpice, `TRADUCCION` medida fila a fila, parte dinámica en el AC y pantalla real (sin cierre formal)
 
 Lo que `GATE-CIRCUITS-LAB-CI4-15.md` §6 dejaba pendiente, en la máquina del usuario (Windows 11, RTX 2060). Gate: `GATE-CIRCUITS-LAB-CI4-16.md`. Sin CI.

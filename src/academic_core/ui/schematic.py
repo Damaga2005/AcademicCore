@@ -24,10 +24,11 @@ touching the schematic layers or the existing drawing.
 from __future__ import annotations
 
 import math
+from itertools import pairwise
 
 from PySide6.QtCore import QLineF, QPointF, QRectF, QSize, Qt, QTimer, Signal
 from PySide6.QtGui import (
-    QColor, QFont, QFontMetricsF, QIcon, QPainter, QPainterPath, QPen, QPixmap, QPolygonF,
+    QColor, QFont, QFontMetricsF, QIcon, QPainter, QPainterPath, QPen, QPixmap, QPolygonF, QTransform,
 )
 from PySide6.QtWidgets import (
     QButtonGroup, QCheckBox, QComboBox, QFrame, QHBoxLayout, QLabel, QListWidget,
@@ -303,8 +304,28 @@ def _ease(p: float, name: str = "ease-in-out") -> float:
 LOD_U = 10.0
 
 
+def _pixmap_de_sprite(lado: int, dpr: float) -> tuple[QPixmap, float]:
+    """Un pixmap transparente de ``lado`` px lógicos a la resolución real de la pantalla.
+
+    Con escala de pantalla > 100 % (``dpr`` > 1), un sprite de escala 1 se
+    reescala en cada ``drawPixmap``, que era lo más caro del cuadro en Windows
+    (§7.12, 2026-11-05). Pintado a ``dpr`` se copia sin reescalar. Con ``dpr`` = 1
+    es el mismo pixmap de antes. Devuelve el pixmap y su medio lado lógico.
+    """
+    fisico = max(1, math.ceil(lado * dpr - 1e-9))
+    pm = QPixmap(fisico, fisico)
+    pm.setDevicePixelRatio(dpr)
+    pm.fill(Qt.GlobalColor.transparent)
+    return pm, fisico / dpr / 2.0
+
+
 class SchematicView(QWidget):
     """Draws a circuit and turns mouse and keys into edit requests."""
+
+    #: Atajos de pintado de §7.12 (2026-11-05). Con ``False`` el lienzo pinta por
+    #: el camino general de antes, pieza a pieza y red a red: es el oráculo de las
+    #: pruebas, que exigen la misma imagen píxel a píxel por los dos caminos.
+    _ATAJOS_712 = True
 
     place_requested = Signal(str, int, int)        # type, grid x, grid y
     moved_many = Signal(object)                    # ((refs...), dx, dz): one edit for the whole drag
@@ -421,6 +442,10 @@ class SchematicView(QWidget):
             _, _, rot = self.layout[ref]
             self.layout[ref] = (int(gx), int(gy), rot)
             self._layout_rev += 1
+            if ref in self._index:
+                # el índice sigue a la pieza: sin esto el culling y el clic la
+                # buscaban en su sitio anterior (§7.12, hallado el 2026-11-05)
+                self._index.move(ref, self._body_bounds(ref))
             self.update()
 
     def start_morph(self, ghost, destinos, connector, label, duration) -> None:
@@ -592,6 +617,61 @@ class SchematicView(QWidget):
         self._geo_cache = (pins, out, S.buses_de(self.circuit))
         return out
 
+    def _lineas_vista_general(self) -> tuple[dict, list, list]:
+        """Los cables normales en px **sin el pan**, por escala (§7.12).
+
+        Devuelve ``({net: [QLineF]}, todas, especiales)``: las líneas de cada red
+        normal, todas ellas juntas en el orden de las redes, y las entradas de
+        ``_geometria_redes`` que no son normales (tierra y buses). Es lo que la
+        vista general pinta de una vez con ``drawLines``: cada punto es
+        ``gx * u`` y el pan se suma con ``translate``, que da el mismo
+        ``gx * u + pan`` que ``to_px``. Se renueva con la geometría de redes
+        (circuito, colocación) y con la escala; desplazar no la toca.
+        """
+        geo = self._geometria_redes()
+        u = self.u
+        cache = getattr(self, "_lineas_cache", None)
+        if cache is not None and cache[0] is geo and cache[1] == u:
+            return cache[2]
+        por_red: dict = {}
+        todas: list = []
+        especiales: list = []
+        for entrada in geo:
+            net, pts, _caja, base = entrada
+            if not pts:
+                continue
+            if net == S.GROUND or base is not None:
+                especiales.append(entrada)
+                continue
+            lineas = []
+            for a, b in pairwise(pts):
+                cam = [QPointF(gx * u, gy * u) for gx, gy in orthogonal(a, b)]
+                lineas.extend(QLineF(u0, u1) for u0, u1 in zip(cam, cam[1:]))
+            por_red[net] = lineas
+            todas.extend(lineas)
+        out = (por_red, todas, especiales)
+        self._lineas_cache = (geo, u, out)
+        return out
+
+    def _piezas_vista(self) -> list:
+        """``[(comp, REF, es_bloque, (TIPO, polaridad), espejo)]``, cacheado con los pines (§7.12).
+
+        Lo que el bucle de piezas recalculaba en cada cuadro y solo depende del
+        circuito; misma clave y mismas garantías que ``_pins``.
+        """
+        self._pins()
+        clave = self._pins_cache[0]
+        cache = getattr(self, "_piezas_cache", None)
+        if cache is not None and cache[0] == clave and cache[1] is self.circuit:
+            return cache[2]
+        out = []
+        for c in self.circuit.components:
+            tipo = c.type.upper()
+            out.append((c, c.ref.upper(), tipo == S.BLOCK,
+                        (tipo, str((c.parameters or {}).get("polarity", ""))), S.mirror_of(c)))
+        self._piezas_cache = (clave, self.circuit, out)
+        return out
+
     def _buses(self) -> dict:
         """``S.buses_de`` cacheado con la geometría de redes (§7.12)."""
         self._geometria_redes()
@@ -659,12 +739,26 @@ class SchematicView(QWidget):
         """
         if self._drag is not None:
             return None
-        return set(self._index.query(vis))
+        if not self._ATAJOS_712:
+            return set(self._index.query(vis))
+        e = self._index.extent()
+        if e is not None and vis.x0 <= e.x0 and e.x1 <= vis.x1 and vis.y0 <= e.y0 and e.y1 <= vis.y1:
+            return None                  # todo cabe en la vista: la consulta daría todas
+        return self._index.query_set(vis)
 
     def _content_bounds(self) -> Bounds | None:
-        """Whole drawing in grid units, slightly padded; ``None`` if empty."""
-        pts = list(self._pins().values())
-        return Bounds.of(pts, pad=2.0) if pts else None
+        """Whole drawing in grid units, slightly padded; ``None`` if empty.
+
+        Cacheado con el mapa de pines (§7.12): el minimapa lo pide en cada cuadro.
+        """
+        pins = self._pins()
+        cache = getattr(self, "_contenido_cache", None)
+        if cache is not None and cache[0] is pins:
+            return cache[1]
+        pts = list(pins.values())
+        caja = Bounds.of(pts, pad=2.0) if pts else None
+        self._contenido_cache = (pins, caja)
+        return caja
 
     def _minimap(self) -> MiniMap | None:
         """Overview of the drawing plus the current view, or ``None``.
@@ -695,18 +789,17 @@ class SchematicView(QWidget):
         """
         u = self.u
         pol = str((c.parameters or {}).get("polarity", ""))
-        clave = (c.type.upper(), pol, rot % 360, mir, col.rgba(), ancho, self.style.id, round(u, 3))
+        dpr = self.devicePixelRatioF()
+        clave = (c.type.upper(), pol, rot % 360, mir, col.rgba(), ancho, self.style.id, round(u, 3), dpr)
         cache = self.__dict__.setdefault("_sprites", {})
         pm = cache.get(clave)
         if pm is not None:
             return pm
         if len(cache) > 512:
             cache.clear()
-        lado = int(math.ceil(7.0 * u + 2 * ancho)) | 1
-        pm = QPixmap(lado, lado)
-        pm.fill(Qt.GlobalColor.transparent)
+        pm, medio = _pixmap_de_sprite(int(math.ceil(7.0 * u + 2 * ancho)) | 1, dpr)
         q = QPainter(pm)
-        q.translate(lado / 2.0, lado / 2.0)
+        q.translate(medio, medio)
         q.rotate(rot)
         if mir == "h":
             q.scale(-1, 1)
@@ -718,19 +811,43 @@ class SchematicView(QWidget):
         cache[clave] = pm
         return pm
 
+    def _sprite_fisico(self, spr: QPixmap) -> QPixmap:
+        """El mismo sprite con ``devicePixelRatio`` 1, para pintarlo en px físicos (§7.12).
+
+        Con escala de pantalla > 100 %, el pintor del widget lleva la escala en su
+        matriz y cada ``drawPixmap`` toma el camino transformado de Qt (medido:
+        2 000 sprites, 22 ms al 150 % frente a 6,5 ms al 100 %). Con la escala
+        deshecha (``_deshaz_escala``) la matriz total es la identidad y este gemelo
+        se copia por el camino rápido (4 ms a cualquier escala).
+        """
+        cache = self.__dict__.setdefault("_sprites_fisicos", {})
+        tw = cache.get(spr.cacheKey())
+        if tw is None:
+            if len(cache) > 512:
+                cache.clear()
+            tw = QPixmap(spr)
+            tw.setDevicePixelRatio(1.0)
+            cache[spr.cacheKey()] = tw
+        return tw
+
+    @staticmethod
+    def _deshaz_escala(p: QPainter, dpr: float) -> None:
+        """Guarda el pintor y deja su matriz total en px físicos (identidad)."""
+        p.save()
+        p.setWorldTransform(QTransform.fromScale(1.0 / dpr, 1.0 / dpr))
+
     def _sprite_tierra(self, pen: QPen) -> QPixmap:
         """El símbolo de tierra ya pintado a esta escala (§7.12, como `_sprite`)."""
         u = self.u
-        clave = ("GND", pen.color().rgba(), pen.widthF(), round(u, 3))
+        dpr = self.devicePixelRatioF()
+        clave = ("GND", pen.color().rgba(), pen.widthF(), round(u, 3), dpr)
         cache = self.__dict__.setdefault("_sprites", {})
         pm = cache.get(clave)
         if pm is None:
-            lado = int(math.ceil(7.0 * u + 2 * pen.widthF())) | 1
-            pm = QPixmap(lado, lado)
-            pm.fill(Qt.GlobalColor.transparent)
+            pm, medio = _pixmap_de_sprite(int(math.ceil(7.0 * u + 2 * pen.widthF())) | 1, dpr)
             q = QPainter(pm)
             q.setPen(pen)
-            q.translate(lado / 2.0, lado / 2.0)
+            q.translate(medio, medio)
             ground_symbol(q, u)
             q.end()
             cache[clave] = pm
@@ -875,6 +992,7 @@ class SchematicView(QWidget):
         tk = current_tokens()
         p = QPainter(self)
         detalle = self.u >= LOD_U
+        dpr = self.devicePixelRatioF()
         p.setRenderHint(QPainter.RenderHint.Antialiasing, detalle)
         p.fillRect(self.rect(), QColor(tk.card))
         ink, dim, accent = QColor(tk.ink), QColor(tk.secondary), QColor(tk.accent)
@@ -920,19 +1038,50 @@ class SchematicView(QWidget):
             hot_pen = QPen(accent, 3, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap, Qt.PenJoinStyle.RoundJoin)
             p.setPen(base_pen)
             lote: list = []
-            for net, pts, caja, base in self._geometria_redes():
+            redes = self._geometria_redes()
+            lineas: dict = {}
+            atajos = self._ATAJOS_712
+            if not detalle and atajos:
+                lineas, todas, especiales = self._lineas_vista_general()
+                if hover_net is None:
+                    # §7.12: sin red caliente, todo cable normal va al lote; se pintan
+                    # todos (lo que cae fuera lo recorta el pintor: el cable de una red
+                    # no sale de la caja de sus pines) y solo se recorren tierra y buses
+                    lote = todas
+                    redes = especiales
+            for net, pts, caja, base in redes:
                 if not pts or not caja.intersects(vis):
                     continue
                 if net == S.GROUND:
                     if self.layers["redes"]:
+                        spr = None if detalle else self._sprite_tierra(base_pen)
+                        u_t, pan_tx, pan_ty = self.u, self.viewport.pan_x, self.viewport.pan_y
+                        if spr is not None:
+                            mw = spr.deviceIndependentSize().width() / 2.0
+                            mh = spr.deviceIndependentSize().height() / 2.0
+                        if not detalle and atajos and dpr != 1.0:
+                            # §7.12: con escala de pantalla, los símbolos de tierra se
+                            # pintan en px físicos con la escala del pintor deshecha
+                            # (mismas operaciones y en el mismo orden que el pintor con su
+                            # escala: el punto lógico por ``dpr``; muchos caen en ,5 justo)
+                            tw = self._sprite_fisico(spr)
+                            self._deshaz_escala(p, dpr)
+                            for gx, gy in pts:
+                                if vis.contains(gx, gy):
+                                    p.drawPixmap(QPointF(((gx * u_t + pan_tx) - mw) * dpr,
+                                                         ((gy * u_t + pan_ty) - mh) * dpr), tw)
+                            p.restore()
+                            continue
                         for gx, gy in pts:
                             if not vis.contains(gx, gy):
                                 continue         # §7.12: la tierra recorre todo el circuito
-                            if not detalle:
-                                spr = self._sprite_tierra(base_pen)
+                            if not detalle and atajos:
+                                p.drawPixmap(QPointF((gx * u_t + pan_tx) - mw, (gy * u_t + pan_ty) - mh), spr)
+                                continue
+                            if not detalle:      # camino general: el oráculo de las pruebas
                                 q0 = self.to_px(gx, gy)
-                                p.drawPixmap(QPointF(q0.x() - spr.width() / 2.0,
-                                                     q0.y() - spr.height() / 2.0), spr)
+                                p.drawPixmap(QPointF(q0.x() - spr.deviceIndependentSize().width() / 2.0,
+                                                     q0.y() - spr.deviceIndependentSize().height() / 2.0), spr)
                                 continue
                             p.save(); p.translate(self.to_px(gx, gy)); ground_symbol(p, self.u); p.restore()
                     continue
@@ -949,10 +1098,14 @@ class SchematicView(QWidget):
                 else:
                     p.setPen(base_pen)
                 if not detalle and not caliente and not es_bus:
-                    # §7.12: los cables normales se juntan y se pintan de una vez
-                    for a, b in zip(pts, pts[1:]):
-                        cam = [self.to_px(*pt) for pt in orthogonal(a, b)]
-                        lote.extend(QLineF(u0, u1) for u0, u1 in zip(cam, cam[1:]))
+                    # §7.12: los cables normales se juntan y se pintan de una vez,
+                    # con sus segmentos ya calculados a esta escala
+                    if atajos:
+                        lote.extend(lineas[net])
+                    else:                        # camino general: el oráculo de las pruebas
+                        for a, b in pairwise(pts):
+                            cam = [self.to_px(*pt) for pt in orthogonal(a, b)]
+                            lote.extend(QLineF(u0, u1) for u0, u1 in zip(cam, cam[1:]))
                     continue
                 for a, b in zip(pts, pts[1:]):
                     p.drawPolyline(QPolygonF([self.to_px(*pt) for pt in orthogonal(a, b)]))
@@ -964,7 +1117,13 @@ class SchematicView(QWidget):
                 p.setPen(base_pen)
             if lote:
                 p.setPen(base_pen)
-                p.drawLines(lote)
+                if atajos:
+                    p.save()
+                    p.translate(self.viewport.pan_x, self.viewport.pan_y)
+                    p.drawLines(lote)
+                    p.restore()
+                else:
+                    p.drawLines(lote)
             # bus labels: one per group, to the top-left of its bundle, with a slash (§7.2)
             if self.layers["redes"] and bus_pts:
                 bus_font = QFont(label_font)
@@ -999,11 +1158,44 @@ class SchematicView(QWidget):
                                        (u.y() + v.y()) / 2.0 - 4.0), net)
         # components
         if self.layers["esquema"]:
-            for c in self.circuit.components:
-                ref = c.ref.upper()
+            # §7.12: a escala de vista general y sin animación, la pieza que no está
+            # elegida ni resaltada ni es un bloque se pinta como el sprite de tinta
+            # sin más cálculo (mismo sprite y mismo punto que el camino general)
+            rapido = not detalle and self._anim is None and self._ATAJOS_712
+            elegidas = self.selection.ids
+            resaltes = self.highlights if self.layers["sustituciones"] else {}
+            u, pan_x, pan_y = self.u, self.viewport.pan_x, self.viewport.pan_y
+            normales: dict = {}
+            # con escala de pantalla, cada racha de piezas normales seguidas se pinta
+            # en px físicos con la escala deshecha; se restaura antes de una pieza
+            # especial, así que el orden de pintado no cambia
+            fisico = rapido and dpr != 1.0
+            deshecha = False
+            for c, ref, es_bloque, tipo_pol, mir in self._piezas_vista():
                 if visible is not None and ref not in visible:
                     continue
                 x, y, rot = self.layout[ref]
+                if rapido and not es_bloque and ref not in elegidas and not resaltes.get(ref):
+                    clave = (tipo_pol, rot, mir)
+                    hecho = normales.get(clave)
+                    if hecho is None:
+                        spr = self._sprite(c, rot, mir, ink, 2)
+                        medio = spr.deviceIndependentSize()
+                        hecho = normales[clave] = (self._sprite_fisico(spr) if fisico else spr,
+                                                   medio.width() / 2.0, medio.height() / 2.0)
+                    spr, mw, mh = hecho
+                    if fisico:
+                        if not deshecha:
+                            self._deshaz_escala(p, dpr)
+                            deshecha = True
+                        # el punto lógico por ``dpr``, como lo haría el pintor con su escala
+                        p.drawPixmap(QPointF(((x * u + pan_x) - mw) * dpr, ((y * u + pan_y) - mh) * dpr), spr)
+                    else:
+                        p.drawPixmap(QPointF((x * u + pan_x) - mw, (y * u + pan_y) - mh), spr)
+                    continue
+                if deshecha:
+                    p.restore()
+                    deshecha = False
                 chosen = self.selection.has(ref)
                 role = self.highlights.get(ref) if self.layers["sustituciones"] else None
                 part = self._fade(ref)
@@ -1029,8 +1221,8 @@ class SchematicView(QWidget):
                     # §7.12: a escala de vista general, el símbolo es un sprite ya pintado
                     spr = self._sprite(c, rot, S.mirror_of(c), col, 2.4 if (chosen or role) else 2)
                     centro = self.to_px(x, y)
-                    p.drawPixmap(QPointF(centro.x() - spr.width() / 2.0,
-                                         centro.y() - spr.height() / 2.0), spr)
+                    p.drawPixmap(QPointF(centro.x() - spr.deviceIndependentSize().width() / 2.0,
+                                         centro.y() - spr.deviceIndependentSize().height() / 2.0), spr)
                     if not chosen and not role:
                         continue
                     p.setFont(label_font)
@@ -1077,6 +1269,8 @@ class SchematicView(QWidget):
                     p.setPen(dim)
                     p.drawText(sub_at, sub)
                 p.setOpacity(1.0)
+            if deshecha:
+                p.restore()
         # ghosts: the parts this step removed, faint and dashed (never colour alone)
         if self.layers["fantasmas"]:
             for gh in self.ghosts:
@@ -1111,7 +1305,14 @@ class SchematicView(QWidget):
                     p.drawText(mid + QPointF(4, -6), a["label"])
         # pins and net names
         named_done = set()
-        for (ref, pin), (gx, gy) in (pins.items() if self.layers["esquema"] else ()):
+        pines = pins.items() if self.layers["esquema"] else ()
+        if pines and not detalle and self._ATAJOS_712:
+            # §7.12: a esta escala solo se pintan el pin bajo el cursor y el del cable
+            # a medias; con uno solo de ellos no hace falta recorrer los demás
+            vivos = {k for k in (self._hover_pin, self._wire_from) if k is not None and k in pins}
+            if len(vivos) <= 1:
+                pines = [(k, pins[k]) for k in vivos]
+        for (ref, pin), (gx, gy) in pines:
             if not vis.contains(gx, gy):
                 continue
             if not detalle and self._hover_pin != (ref, pin) and self._wire_from != (ref, pin):
