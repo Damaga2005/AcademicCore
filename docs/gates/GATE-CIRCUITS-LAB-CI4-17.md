@@ -253,3 +253,47 @@ sustituyó por una que desplaza la pieza, y muere).
 ### 7.7 Para cerrar CI-4 (sin cambios respecto a §5)
 
 La medida en la pantalla real con las dos pruebas `test_pintado_en_pantalla_real` pasando, y la CI.
+
+## 8. Medida del usuario con `0d9bf92` (2026-11-06)
+
+Máquina del usuario: pantalla 2560×1440 a 300 Hz, **escala 1** (la imprimen las pruebas).
+
+| Ejecución | Prueba | Piezas | Medido | Tope | Resultado |
+|---|---|---|---|---|---|
+| 1.ª, sin pantalla (`QT_QPA_PLATFORM` sin fijar: la prueba lo pone en `offscreen`) | `test_pintado_completo_dentro_de_presupuesto` | 2 000 | 18,8 ms | 16,7 ms | **falla** |
+| ídem | ídem | 5 000 | 25,2 ms | 33,3 ms | pasa |
+| ídem | `test_pintado_en_pantalla_real` | — | — | — | omitida (sin pantalla) |
+| 2.ª, `QT_QPA_PLATFORM=windows` | `test_pintado_en_pantalla_real` | 2 000 | mediana 12,5 ms (peor 17,8) | 16,7 ms | pasa |
+| ídem | ídem | 5 000 | mediana 16,7 ms (peor 21,7) | 33,3 ms | pasa |
+| ídem | `test_pintado_completo_dentro_de_presupuesto` | 2 000 | 14,4 ms | 16,7 ms | pasa |
+| ídem | ídem | 5 000 | 20,1 ms | 33,3 ms | pasa |
+
+Comando de la 2.ª: `python -m pytest -o addopts="" -n 0 -p no:faulthandler -m perf tests/test_circuits_ci4_rendimiento.py -s -rs` → **4 pasan**.
+
+**Lo que esto dice y lo que no:**
+
+* **§7.12, con la prueba tal como está escrita (mediana de 30 cuadros), se cumple en una ejecución**
+  en la pantalla real del usuario, a escala 1. Es la primera medida en pantalla real que lo cumple
+  (CI4-16: 37,5/42,5 ms).
+* **El margen con 2 000 piezas es estrecho.** El peor cuadro (17,8 ms) supera el tope. La prueba sin
+  pantalla dio 18,8 y 14,4 ms en dos ejecuciones seguidas, a un lado y otro del tope. Con una sola
+  ejecución no se puede decir que cumpla de forma estable.
+* **La hipótesis de la escala (§7.2) no explica este caso:** su pantalla está a escala 1. La rama de px
+  físicos de `0d9bf92` no corre a escala 1, y a escala 1 el código pinta lo mismo que `b464012`
+  (las 24 imágenes son idénticas; solo cambia que medio sprite se calcula una vez por tipo en vez de
+  por pieza). La bajada de 28,9 a 14,4/18,8 ms entre `b464012` y `0d9bf92` en su máquina **no la
+  explica el código**: la atribuyo, sin poder comprobarlo, a la variación de la máquina, que ya se vio
+  en §7.1 (los «antes» de ese día eran 2,5 veces los de CI4-16).
+  La rama de escala sigue siendo útil para pantallas al 125–200 % (§7.3), pero en una pantalla real
+  con escala no está medida.
+* **El criterio de la prueba es la mediana.** §7.12 dice «2 000 elementos a 60 fps» sin decir si es la
+  mediana o el peor cuadro. Con el peor cuadro no se cumple.
+
+**Estado de §7.12:** cumple con la mediana en una ejecución en pantalla real a escala 1; no
+verificado de forma estable, ni con el peor cuadro, ni con otras escalas o máquinas. **CI-4 sigue sin
+cerrarse**: falta la CI, y decidir si esta evidencia basta para §7.12 (§9).
+
+## 9. Decisiones abiertas para cerrar §7.12
+
+1. ¿El criterio es la mediana (lo que mide la prueba) o un percentil alto / el peor cuadro?
+2. ¿Basta una ejecución, o hacen falta varias (p. ej. 5) con todas pasando?
