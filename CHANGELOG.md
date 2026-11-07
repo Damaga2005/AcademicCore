@@ -1,5 +1,14 @@
 # Changelog
 
+## 2026-11-07 - Circuitos CI-2: transitorio senoidal y con diodos con N almacenadores
+
+Gate: `GATE-CIRCUITS-LAB-CI0-CI5-CIERRE.md` §3.3 (L6 y L10). Sin CI ni suite completa.
+
+- **Motor**: `transitorio_general.py` resuelve un tramo lineal con N almacenadores por superposición (régimen senoidal por fasores, una resolución por fuente y varias ω; lo demás por Laplace con el estado de todos). `solve_transitorio_senoidal` lo usa con más de un almacenador o varias frecuencias; `solve_con_diodos`, con más de un almacenador o con senoides, por segmentos con el cambio de estado localizado por muestreo y bisección a 50 cifras (numérico, rotulado). Lo de un almacenador sigue por el camino de siempre.
+- **Defecto previo grave corregido**: `solve_con_diodos` ignoraba en silencio las fuentes senoidales; un rectificador daba «D1 OFF, v_C = 0» sin avisar.
+- **Pruebas**: `tests/test_circuits_ci2_transitorio_general.py` (9: EDO integrada por mpmath, rectificador de media onda e instantes de cambio contra `findroot`, enclavamiento en una escalera RC). Dos pruebas antiguas que esperaban el rechazo comprueban ahora la solución contra tres constantes y la superposición.
+- **No verificado**: varios tramos en el senoidal, Zener en el transitorio, ondas `step`/`pulse`, cambios de estado más cortos que el paso de muestreo, la UI y la CI.
+
 ## 2026-11-07 - Circuitos CI-2/CI-3: transformador ideal en Laplace y dependientes en el dibujo en `s`
 
 Gate: `GATE-CIRCUITS-LAB-CI0-CI5-CIERRE.md` §3.3 (L7). Sin CI ni suite completa.
