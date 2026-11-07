@@ -1,5 +1,15 @@
 # Changelog
 
+## 2026-11-07 - Circuitos CI-2: N almacenadores en serie/paralelo en los transitorios, recuento real de Mujal-Marín y límites en función de N
+
+Gate: `GATE-CIRCUITS-LAB-CI0-CI5-CIERRE.md` §3.2 y §3.3. Sin CI ni suite completa.
+
+- **Motor**: `transitorio.py`, `transitorio_senoidal.py` y `solve_con_diodos` rehusaban cualquier segundo C o L aunque fuera reducible. `circuits/reduccion_almacenadores.py` reduce antes N condensadores o N bobinas en serie y en paralelo (anidados, sin tope de N). Segundo camino que falla cerrado: el |Z| del grupo original en el MNA de alterna, a 10⁻³⁰. Lo que no es serie o paralelo sigue rehusado como orden 2 o más. En C en serie y L en paralelo, `x(t)` es la del equivalente (`x_es_de_ref = False`).
+- **Defecto previo corregido**: `SolucionTransitorio.evalua` convertía `t` con 28 cifras; con un `t` como 1/6000 perdía 22.
+- **Pruebas**: `tests/test_circuits_ci2_reduccion_almacenadores.py` (17), con oráculos de forma cerrada y `resolver_laplace` sobre el circuito sin reducir. Regresión de 55 ficheros relacionados: 1954 pasan, 0 fallan, 103 `external` sin ejecutar.
+- **Documentación**: recuento de Mujal-Marín cap. 7–15 corregido (234 de 239 con prueba y 5 fuera por incoherencias del libro; antes decía 222 y 17). Tabla L1–L15 con los límites del motor en función de N.
+- **No verificado**: N > 40, fuentes dependientes dentro del grupo, el contraste con el transitorio numérico del circuito original (`solve_transient` no admite lazos de C con `ic`), la UI y la CI.
+
 ## 2026-11-07 - Circuitos CI-R: cierre del renombrado por decisión del usuario (con salvedades)
 
 Gate: `GATE-CIRCUITS-LAB-CI-R-CIERRE.md`. Sin CI; sin `slow`/`perf`/`external`/`integration` (decisión del usuario).

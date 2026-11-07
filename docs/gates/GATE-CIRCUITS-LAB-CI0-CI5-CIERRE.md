@@ -407,8 +407,13 @@ almacenador pedido no forma grupo, el circuito vuelve sin tocar.
   separado); senoidal y con diodos frente al camino de un solo almacenador
   equivalente; rechazos (C y L, nudo interno con otra conexión, `ic` propio,
   grupo que cambia entre tramos); y una reducción falseada que el segundo
-  camino detecta. Regresión de los ficheros que usan los transitorios: **en
-  curso al escribir esto** (pendiente de anotar el resultado).
+  camino detecta. Regresión (2026-11-07, Linux sin pantalla): los 55 ficheros
+  de `tests/` que usan `transitorio`/`solve_con_diodos` más todos los
+  `test_circuits_ci2_*.py` y `test_circuits_mujal_marin_*.py`, con
+  `QT_QPA_PLATFORM=offscreen python -m pytest <ficheros> -p no:cacheprovider
+  -o addopts="" -q -m "not external"`: **1954 pasan, 0 fallan, 103
+  deseleccionadas** (`external`: ngspice y similares, no ejecutadas), 42 min.
+  Ni la suite completa ni la CI de GitHub se han ejecutado.
 - **No cubierto**: N > 40, fuentes dependientes dentro del grupo, puentes y
   estrellas (no son serie/paralelo y siguen rehusados), la UI y `application/`.
 
