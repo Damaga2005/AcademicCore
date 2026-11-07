@@ -6,16 +6,16 @@ Spec `docs/labs/CIRCUITS_LAB.md` §21.1, §21.2.2 (fila CI-R) y D2.
 ## 1. Veredicto
 
 **CI-R se cierra por decisión del usuario (2026-11-07), con salvedades.** El renombrado está
-hecho y la parte rápida de la suite pasa salvo fallos ya clasificados y corregidos (§3). **No**
-se han ejecutado tras el renombrado las pruebas `slow`, `perf`, `external` ni `integration`:
-el usuario decidió no ejecutarlas (§4). Tampoco ha pasado la CI de GitHub.
+hecho y la parte rápida de la suite pasa salvo fallos ya clasificados y corregidos (§3). Las pruebas `slow`, `external` e `integration` se ejecutaron después
+con LTspice, PSpice y ngspice reales (§3 bis): 7 fallos, **ninguno de CI-R**, sin corregir.
+`perf` no se ha ejecutado y la CI de GitHub no ha corrido (merge sin CI por decisión del usuario).
 
 ## 2. Lo que quedaba abierto (fila CI-R, 2026-11-03) y qué se ha hecho
 
 | Pendiente | Resultado |
 |---|---|
 | «Suite completa pendiente de clasificar (52 fallos al 95 %)» | Parte rápida medida y clasificada (§3). La suite completa con `slow` no terminó (§4) |
-| Pruebas `slow`/`perf`/`external`/`integration` | **No ejecutadas**: decisión del usuario |
+| Pruebas `slow`/`perf`/`external`/`integration` | `slow`/`external`/`integration` ejecutadas (§3 bis); `perf` no |
 | `DESIGN.md` y `docs/testing/TEST-SUITE.md` revisados a mano | Revisados: sus «engineering» son el grupo de rutas `engineering` (`ui/routes.py`) y nombres de ficheros de prueba que existen (`test_ux_engineering.py`). Sin cambios |
 | Alias `EngineeringService = CircuitsService` «durante una versión» (D2) | **Retirado**. Usos sustituidos en `src` (8 ficheros) y `tests` (11) |
 
@@ -50,14 +50,32 @@ Resultado: **7 fallan, 16 741 pasan, 24 omitidas, 2 errores** (1 h 41 min 45 s).
 
 La parte rápida completa **no** se ha vuelto a ejecutar después de las correcciones.
 
+## 3 bis. Pruebas `slow`, `external` e `integration` (en `b1684d4`)
+
+Con `ACORE_LTSPICE`, `ACORE_LTSPICE_LIB`, `ACORE_PSPICE`, ngspice 47 en el PATH y
+`QT_QPA_PLATFORM=offscreen`:
+
+| Tanda | Comando | Resultado |
+|---|---|---|
+| Paralela | `pytest -o addopts="" -n auto --dist worksteal -p no:faulthandler -m "(slow or external or integration) and not perf"`, sin los 3 ficheros de la serie | **7 fallan, 246 pasan, 2 omitidas** (2 h 27 min) |
+| Serie | `test_circuits_ci4_dinamica_real.py`, `test_circuits_ci4_informe_word.py`, `test_circuits_ci5_traduccion_real.py` con `-n 0 -p no:faulthandler` | **424 pasan** (16 min) |
+
+Omitidas: las 2 de `test_circuits_ci4_informe_libreoffice` (LibreOffice no instalado).
+
+| Fallo | ¿De CI-R? | Causa |
+|---|---|---|
+| `test_circuits_ci4_lib_ltspice` (5) | No (prueba del 2026-11-03) | La prueba antepone `Z:` a la ruta (pensada para LTspice bajo Wine); en Windows nativo queda `Z:C:\…` y LTspice no encuentra el `.lib`. Sin corregir |
+| `test_circuits_ci9_ola40_ngspice::test_ruido_mos_real_contra_ngspice` | No: falla igual (mismo número) en `012c999`, anterior al renombrado | Total 7,77·10⁻³ frente a 3,66·10⁻⁵ de ngspice; además el total no cuadra con las propias contribuciones (mayor: 6,03·10⁻⁵). Posible error real en el total del análisis de ruido. **Sin investigar** |
+| `test_f7a_runtime::test_real_ngspice_no_orphan_processes` | No | Ve procesos `ngspice_con.exe` de otros workers en paralelo; sola en serie pasa |
+
 ## 4. Lo que no se ha verificado
 
-* **Pruebas `slow`, `external`, `integration` y `perf` tras el renombrado**: no ejecutadas
-  (decisión del usuario). Una ejecución de la suite completa en `2355ff8` (con `slow`) se cortó
+* **Pruebas `perf`**: no ejecutadas. Las `slow`/`external`/`integration` sí (§3 bis), con 7
+  fallos ajenos a CI-R sin corregir. Una ejecución de la suite completa en `2355ff8` (con `slow`) se cortó
   al 97 % al terminar la sesión, sin resumen; la barra de progreso contaba unos **39 fallos y
   2 errores**. Restando los 7 + 2 de la parte rápida, quedan **≈ 32 fallos sin identificar ni
   clasificar** en esas marcas (o por carga de la máquina). Pueden ser de CI-R o no: no se sabe.
-* **CI de GitHub**: no ha corrido.
+* **CI de GitHub**: no ha corrido; el PR se fusiona sin CI por decisión del usuario.
 * Las etiquetas de traza `engineering.*` siguen sin tocar a propósito (entran en los digests).
 
 ## 5. Fuera de CI-R
