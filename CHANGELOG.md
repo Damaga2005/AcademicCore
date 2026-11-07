@@ -1,5 +1,16 @@
 # Changelog
 
+## 2026-11-07 - Circuitos CI-2: ondas step/pulse, conmutación con alterna y Zener en el transitorio
+
+Gate: `GATE-CIRCUITS-LAB-CI0-CI5-CIERRE.md` §3.3 (L5, L6 y L10). Sin CI ni suite completa.
+
+- **Motor**: `transitorio_ondas.py` parte cada tramo en los quiebres de sus ondas `step` y `pulse` (también periódicas, con `t_fin`). En cada trozo la fuente es `V₀ + k·(t − t₀)`, que `laplace_circuito` estampa como `V₀/s + k/s²`. Los trozos se encadenan con el estado de todos los C y L. `solve_transitorio` lleva ahí toda onda que no sea `dc`, así que varios `Tramo` con senoides conmutan con fuente alterna.
+- **Zener en el transitorio**: `solve_con_diodos` admite el Zener con su estado de ruptura (BRK); en OFF vigila dos umbrales.
+- **Segundos caminos**: cada trozo contra el evaluador de ondas de `solve_transient`, contra el MNA exacto en `s` real y contra `solve_transient` con la rampa como pulso.
+- **Defectos corregidos**: el contraste numérico sumaba tiempos a 28 cifras; con diodos, un C desconectado perdía su tensión; una onda `pwl` se rechazaba con un mensaje confuso.
+- **Pruebas**: `tests/test_circuits_ci2_transitorio_ondas.py` (14: formas cerradas, `mpmath.odefun` y RK4 escritos a mano). Tres pruebas que esperaban rechazos comprueban ahora el resultado.
+- **No verificado**: `pwl`/`exp`/`sffm`, cambios de estado más cortos que el paso de muestreo, el coste con muchos trozos, la UI y la CI.
+
 ## 2026-11-07 - Circuitos CI-2: transitorio senoidal y con diodos con N almacenadores
 
 Gate: `GATE-CIRCUITS-LAB-CI0-CI5-CIERRE.md` §3.3 (L6 y L10). Sin CI ni suite completa.
