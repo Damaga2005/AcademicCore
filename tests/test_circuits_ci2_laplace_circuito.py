@@ -269,15 +269,29 @@ def test_diodo_se_declara_no_soportado():
     assert r.sello is None
 
 
-def test_fuente_dependiente_se_declara_no_soportada():
+def test_fuente_dependiente_entra_en_s():
+    # 2026-11-07: antes UNSUPPORTED; ahora E/G/H/F/O entran en el MNA en s
+    # (ver test_circuits_ci2_laplace_dependientes.py). Sin almacenadores:
+    # V(n2, s) = (5/2)/s, el divisor, y el sello del MNA exacto la contrasta
     c = Circuit("con-vcvs")
     c.add(comp("V1", "V", "5 V", {"+": "n1", "-": "0"}))
     c.add(comp("R1", "R", "1 kohm", {"1": "n1", "2": "n2"}))
     c.add(comp("R2", "R", "1 kohm", {"1": "n2", "2": "0"}))
-    c.add(Component("E1", "E", q("2 V"), {"+": "n3", "-": "0"},
+    malo = Circuit("e-con-voltios")
+    for x in c.components:
+        malo.add(x)
+    malo.add(Component("E1", "E", q("2 V"), {"+": "n3", "-": "0"},
+                       {"cp": "n2", "cn": "0"}))
+    # una ganancia con dimensión de tensión no es una E: se rechaza en voz alta
+    r = LC.resolver_laplace(malo, "n2")
+    assert r.estado == "INVALID_INPUT" and "dimensión" in r.motivo
+    c.add(Component("E1", "E", q("2"), {"+": "n3", "-": "0"},
                     {"cp": "n2", "cn": "0"}))
     r = LC.resolver_laplace(c, "n2")
-    assert r.estado == "UNSUPPORTED" and "tipo E" in r.motivo
+    assert r.estado == "SOLVED" and r.sello.ok
+    assert r.vs_texto == "(5/2)/s"
+    r3 = LC.resolver_laplace(c, "n3")
+    assert r3.estado == "SOLVED" and r3.vs_texto == "5/s"   # E1 = 2·V(n2)
 
 
 def test_tope_de_incognitas():

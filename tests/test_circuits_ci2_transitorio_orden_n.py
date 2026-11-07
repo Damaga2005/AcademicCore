@@ -241,12 +241,21 @@ def test_bobina_con_corriente_que_sale_del_circuito():
               "C1", valores(C1=0, L1=0))
 
 
-def test_dependientes_en_orden_n_se_rehusan():
+def test_dependientes_en_orden_n_entran_y_el_transformador_no():
+    # 2026-11-07: las dependientes entran en Laplace; una E que solo carga su
+    # propia salida no cambia v_C del RLC (misma respuesta que sin ella)
     c = rlc(100)
-    c.add(Component("E1", "E", q("2 V"), {"+": "d", "-": "0"}, {"cp": "c", "cn": "0"}))
+    c.add(Component("E1", "E", q("2"), {"+": "d", "-": "0"}, {"cp": "c", "cn": "0"}))
     c.add(comp("R9", "R", "1 kohm", {"1": "d", "2": "0"}))
+    con = solve([T.Tramo(c, F(0), None)], "C1", valores(C1=0, L1=0))
+    sin = solve([T.Tramo(rlc(100), F(0), None)], "C1", valores(C1=0, L1=0))
+    for t in (F(1, 10000), F(1, 1000)):
+        assert abs(con.evalua(t) - sin.evalua(t)) < Decimal("1e-40")
+    t1 = rlc(100)
+    t1.add(Component("T1", "T", q("2"), {"1": "c", "2": "0", "3": "d", "4": "0"}))
+    t1.add(comp("R9", "R", "1 kohm", {"1": "d", "2": "0"}))
     with pytest.raises(UnsupportedElementError, match="Laplace"):
-        solve([T.Tramo(c, F(0), None)], "C1", valores(C1=0, L1=0))
+        solve([T.Tramo(t1, F(0), None)], "C1", valores(C1=0, L1=0))
 
 
 def test_permanente_previo_con_c_en_serie_flotante_se_rehusa():

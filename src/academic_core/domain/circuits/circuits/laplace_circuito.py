@@ -31,9 +31,13 @@ condiciones iniciales como fuentes. Se contrasta `V_nodo(s)` en cuatro `s` reale
 (igualdad exacta). Si algo no cuadra, el sello lo dice: nunca se muestra como bueno.
 
 **Alcance honesto.** Valores numéricos (sin símbolos: eso es el MNA simbólico,
-XL) y elementos `R`, `L`, `C`, `V`, `I`. Dependientes, diodos, transistores,
-op-amp, interruptores y transformadores se **declaran** `UNSUPPORTED` con el
-motivo, y por encima del tope de incógnitas `LIMIT_EXCEEDED`. No hay Qt.
+XL) y elementos `R`, `L`, `C`, `V`, `I`; desde el 2026-11-07 también las
+dependientes `E`, `G`, `H`, `F` y el op-amp ideal `O`, con el estampado de
+`mna/problem.py` (la corriente de control de una L o un C, en `s` y con su
+condición inicial). Diodos, transistores, interruptores y el transformador
+ideal `T` se **declaran** `UNSUPPORTED` con el motivo, y por encima del tope de
+incógnitas `LIMIT_EXCEEDED`. El dibujo y el grafo simbólico en `s` siguen con
+`TIPOS` (sin dependientes). No hay Qt.
 """
 
 from __future__ import annotations
@@ -77,8 +81,15 @@ TOPE_ALMACENADORES = 24
 PUNTOS_S = (Fraction(1, 80), Fraction(1, 8), Fraction(8), Fraction(800))
 #: tolerancia relativa del contraste en `s` real (`Decimal` no da más)
 TOLERANCIA = Fraction(1, 10 ** 12)
-#: tipos que el transformado sabe llevar a `s`
+#: tipos que el transformado sabe llevar a `s` (y que el dibujo y el grafo
+#: simbólico, que importan esta tupla, saben pintar)
 TIPOS = ("R", "L", "C", "V", "I")
+#: desde el 2026-11-07, además: fuentes dependientes (E, G, H, F) y op-amp
+#: ideal (O), con el estampado de `mna/problem.py`; sus ganancias son números
+#: reales, así que en `s` no cambian
+TIPOS_DEPENDIENTES = ("E", "G", "H", "F", "O")
+#: ramas con incógnita de corriente propia
+_RAMAS_V = ("V", "E", "H", "O")
 
 _ESTADOS = ("SOLVED", "UNSUPPORTED", "LIMIT_EXCEEDED", "INVALID_INPUT")
 
@@ -281,14 +292,36 @@ def _mna_en_s(circuito: Circuit, iniciales: dict, escalon: bool = True):
     `V₀` (la fuente ya estaba puesta y la respuesta es la libre).
     """
     for c in circuito.components:
-        if c.type.upper() not in TIPOS:
+        if c.type.upper() not in TIPOS + TIPOS_DEPENDIENTES:
             raise UnsupportedElementError(
-                f"{c.ref}: el transformado de Laplace cubre R, L, C, V e I "
-                f"(tipo {c.type.upper()} fuera: eso es CI-9/CI-5)")
+                f"{c.ref}: el transformado de Laplace cubre R, L, C, V, I, las "
+                f"dependientes E/G/H/F y el op-amp ideal O (tipo "
+                f"{c.type.upper()} fuera: eso es CI-9/CI-5)")
+    from academic_core.domain.circuits.mna.problem import _EXPECTED_DIMENSION
+    for c in circuito.components:
+        t = c.type.upper()
+        if t in ("E", "G", "H", "F"):
+            # la misma comprobación que mna/problem.py: una E de «2 V» no es una
+            # ganancia (el segundo camino la rechazaría y el sello quedaría sin
+            # verificar; aquí se rechaza antes, en voz alta)
+            if c.value is None or c.value.dimension != _EXPECTED_DIMENSION[t]:
+                raise EntradaInvalida(
+                    f"{c.ref}: la ganancia de un {t} tiene la dimensión equivocada "
+                    f"({c.value.format() if c.value is not None else 'sin valor'})")
+            falta = [k for k in (("control_ref",) if t in ("H", "F") else ("cp", "cn"))
+                     if k not in (c.parameters or {})]
+            if falta:
+                raise EntradaInvalida(f"{c.ref}: falta {', '.join(falta)}")
+    if any(c.type.upper() in ("H", "F") for c in circuito.components):
+        from academic_core.domain.circuits.mna.dependent import check_control_cycles
+        try:
+            check_control_cycles(circuito)
+        except Exception as exc:  # CircularControlError: el circuito es inválido
+            raise EntradaInvalida(str(exc)) from exc
     ref = halla_ref(circuito)
     nodos = tuple(sorted(n for n in circuito.nets if n != ref))
     fuentes_v = tuple(sorted(
-        c.ref for c in circuito.components if c.type.upper() == "V"))
+        c.ref for c in circuito.components if c.type.upper() in _RAMAS_V))
     n = len(nodos) + len(fuentes_v)
     if n > TOPE_INCOGNITAS:
         raise EntradaInvalida(
@@ -363,7 +396,7 @@ def _mna_en_s(circuito: Circuit, iniciales: dict, escalon: bool = True):
                 matriz[ib][k] -= uno
                 matriz[k][ib] -= uno
             rhs[k] += Racional.en_s(vs) if escalon else Racional.const(vs)
-        else:  # I
+        elif t == "I":
             is_ = a_fraccion(c.value, c.ref)
             ia, ib = idx(c.pins["+"]), idx(c.pins["-"])
             inyecta = Racional.en_s(is_) if escalon else Racional.const(is_)
@@ -371,7 +404,133 @@ def _mna_en_s(circuito: Circuit, iniciales: dict, escalon: bool = True):
                 rhs[ia] += inyecta
             if ib is not None:
                 rhs[ib] -= inyecta
+    _estampa_dependientes(circuito, iniciales, escalon, matriz, rhs, indice, idx)
     return nodos, fuentes_v, matriz, rhs, indice, ref
+
+
+def _estampa_dependientes(circuito, iniciales, escalon, matriz, rhs, indice, idx):
+    """E, G, H, F y O en `s`, copiando el estampado de `mna/problem.py`.
+
+    La corriente de control de H y F es una forma lineal en las incógnitas
+    (`{nudo: coef}`, `{rama: coef}`, constante), ya en `s`: la de una L es
+    `(V_a − V_b)/(s·L) + i₀/s`; la de un C, `s·C·(V_a − V_b) − C·v₀`; la de una
+    fuente I, `−I(s)` (la que va de + a − por dentro). Orientación: la misma
+    que reporta el motor de DC.
+    """
+    from academic_core.domain.circuits.mna.dependent import gain_fraction
+    por_ref = {c.ref.upper(): c for c in circuito.components}
+    uno = Racional.const(1)
+    resueltas: dict = {}
+
+    def k_de(ref):
+        return indice[por_ref[ref.upper()].ref]
+
+    def forma(ref_upper: str, activos=()):
+        if ref_upper in resueltas:
+            return resueltas[ref_upper]
+        if ref_upper not in por_ref:
+            raise EntradaInvalida(f"la corriente de control es de {ref_upper}, que no existe")
+        if ref_upper in activos:
+            raise EntradaInvalida(f"control de corriente circular en {ref_upper}")
+        c = por_ref[ref_upper]
+        t = c.type.upper()
+        if t in ("V", "E", "H"):
+            f = ({}, {c.ref: uno}, Racional.const(0))
+        elif t == "O":
+            f = ({}, {c.ref: -uno}, Racional.const(0))
+        elif t == "R":
+            g = Racional.const(1 / a_fraccion(c.value, c.ref))
+            f = ({c.pins["1"]: g, c.pins["2"]: -g}, {}, Racional.const(0))
+        elif t == "L":
+            v = a_fraccion(c.value, c.ref)
+            y = Racional(*_normaliza((_UNO,), (v, _CERO)))
+            f = ({c.pins["1"]: y, c.pins["2"]: -y}, {},
+                 Racional.en_s(_condicion(iniciales, c.ref)))
+        elif t == "C":
+            v = a_fraccion(c.value, c.ref)
+            y = Racional(*_normaliza((v, _CERO), (_UNO,)))
+            f = ({c.pins["1"]: y, c.pins["2"]: -y}, {},
+                 Racional.const(-v * _condicion(iniciales, c.ref)))
+        elif t == "I":
+            is_ = a_fraccion(c.value, c.ref)
+            f = ({}, {}, -(Racional.en_s(is_) if escalon else Racional.const(is_)))
+        elif t == "G":
+            gm = Racional.const(gain_fraction(c.value))
+            p = c.parameters
+            f = ({p["cp"]: -gm, p["cn"]: gm}, {}, Racional.const(0))
+        elif t == "F":
+            beta = Racional.const(gain_fraction(c.value))
+            sub = forma(str(c.parameters["control_ref"]).upper(), activos + (ref_upper,))
+            f = ({n: -beta * v for n, v in sub[0].items()},
+                 {r: -beta * v for r, v in sub[1].items()}, -beta * sub[2])
+        else:
+            raise UnsupportedElementError(f"{c.ref}: un {t} no lleva corriente de control")
+        resueltas[ref_upper] = f
+        return f
+
+    def aplica(fila, f, escala, negativo):
+        signo = Racional.const(-1 if negativo else 1)
+        for nn, coef in f[0].items():
+            j = idx(nn)
+            if j is not None:
+                matriz[fila][j] += signo * escala * coef
+        for r, coef in f[1].items():
+            matriz[fila][k_de(r)] += signo * escala * coef
+        rhs[fila] -= signo * escala * f[2]
+
+    def rama_v(c, k):
+        ia, ib = idx(c.pins["+"]), idx(c.pins["-"])
+        if ia is not None:
+            matriz[ia][k] += uno
+            matriz[k][ia] += uno
+        if ib is not None:
+            matriz[ib][k] -= uno
+            matriz[k][ib] -= uno
+
+    for c in circuito.components:
+        t = c.type.upper()
+        if t == "E":
+            mu = Racional.const(gain_fraction(c.value))
+            k = indice[c.ref]
+            rama_v(c, k)
+            icp, icn = idx(c.parameters["cp"]), idx(c.parameters["cn"])
+            if icp is not None:
+                matriz[k][icp] -= mu
+            if icn is not None:
+                matriz[k][icn] += mu
+        elif t == "H":
+            k = indice[c.ref]
+            rama_v(c, k)
+            aplica(k, forma(str(c.parameters["control_ref"]).upper()),
+                   Racional.const(gain_fraction(c.value)), True)
+        elif t == "O":
+            k = indice[c.ref]
+            inp, inm, io = idx(c.pins["+"]), idx(c.pins["-"]), idx(c.pins["o"])
+            if io is not None:
+                matriz[io][k] -= uno
+            if inp is not None:
+                matriz[k][inp] += uno
+            if inm is not None:
+                matriz[k][inm] -= uno
+        elif t == "G":
+            gm = Racional.const(gain_fraction(c.value))
+            ip, im = idx(c.pins["+"]), idx(c.pins["-"])
+            icp, icn = idx(c.parameters["cp"]), idx(c.parameters["cn"])
+            for fila, sg in ((ip, -1), (im, 1)):
+                if fila is None:
+                    continue
+                if icp is not None:
+                    matriz[fila][icp] += Racional.const(sg) * gm
+                if icn is not None:
+                    matriz[fila][icn] -= Racional.const(sg) * gm
+        elif t == "F":
+            beta = Racional.const(gain_fraction(c.value))
+            f = forma(str(c.parameters["control_ref"]).upper())
+            ip, im = idx(c.pins["+"]), idx(c.pins["-"])
+            if ip is not None:
+                aplica(ip, f, beta, True)
+            if im is not None:
+                aplica(im, f, beta, False)
 
 
 def _coste(entrada: Racional) -> tuple:
@@ -661,24 +820,57 @@ def circuito_en_s(circuito: Circuit, s: Fraction, iniciales: dict,
             emitir(foto(), ref, antes, despues, motivo, "TR-S-1",
                    tuple(destinos))
 
+    # H y F controlados por una L o un C: en s real la L es una R con su fuente
+    # de c.i. en paralelo, así que se mide con un amperímetro (V de 0 V en serie)
+    controlados = {str((c.parameters or {}).get("control_ref", "")).upper()
+                   for c in circuito.components if c.type.upper() in ("H", "F")}
+    amperimetro: dict = {}
+    for c in circuito.components:
+        if c.ref.upper() in controlados and c.type.upper() in ("L", "C"):
+            amperimetro[c.ref.upper()] = libre("V")
+    nets = set(circuito.nets)
+
+    def pines(c):
+        """Los pines del almacenador; con amperímetro, el 1 pasa a un nudo medio."""
+        if c.ref.upper() not in amperimetro:
+            return dict(c.pins)
+        medio = f"{c.ref}_amp"
+        while medio in nets:
+            medio += "_"
+        nets.add(medio)
+        chk.add(Component(amperimetro[c.ref.upper()], "V",
+                          Quantity(Decimal(0), parse_unit("V")),
+                          {"+": c.pins["1"], "-": medio}))
+        return {"1": medio, "2": c.pins["2"]}
+
     for c in circuito.components:
         t = c.type.upper()
         if t == "R":
             chk.add(Component(c.ref, "R", c.value, dict(c.pins)))
+        elif t in ("E", "G", "O"):
+            chk.add(c)  # ganancias reales: iguales en cualquier s
+        elif t in ("H", "F"):
+            ctrl = str(c.parameters["control_ref"]).upper()
+            if ctrl in amperimetro:
+                chk.add(Component(c.ref, t, c.value, dict(c.pins),
+                                  {**c.parameters, "control_ref": amperimetro[ctrl]},
+                                  dict(c.metadata or {})))
+            else:
+                chk.add(c)
         elif t == "L":
             # el ref cambia con el tipo (el formato lo exige): L1 → s·L1 = R en
             # serie con −L·i₀, que como Norton es esa R con la fuente −i₀/s
             v = a_fraccion(c.value, c.ref)
             i0 = _condicion(iniciales, c.ref)
             rref = libre("R")
-            chk.add(Component(rref, "R", Quantity(_dec(s * v), ohm),
-                              dict(c.pins)))
+            pl = pines(c)
+            chk.add(Component(rref, "R", Quantity(_dec(s * v), ohm), pl))
             despues = f"s·L = {_num(s * v)} Ω"
             destinos = [rref]
             if i0:
                 iref = libre("I")
                 chk.add(Component(iref, "I", Quantity(_dec(-i0 / s), amp),
-                                  {"+": c.pins["1"], "-": c.pins["2"]}))
+                                  {"+": pl["1"], "-": pl["2"]}))
                 despues += f" ∥ {_num(-i0 / s)} A (c.i. como fuente)"
                 destinos.append(iref)
             avisa(c.ref, "bobina", despues,
@@ -687,14 +879,14 @@ def circuito_en_s(circuito: Circuit, s: Fraction, iniciales: dict,
             v = a_fraccion(c.value, c.ref)
             v0 = _condicion(iniciales, c.ref)
             rref = libre("R")
-            chk.add(Component(rref, "R", Quantity(_dec(1 / (s * v)), ohm),
-                              dict(c.pins)))
+            pc = pines(c)
+            chk.add(Component(rref, "R", Quantity(_dec(1 / (s * v)), ohm), pc))
             despues = f"1/(s·C) = {_num(1 / (s * v))} Ω"
             destinos = [rref]
             if v0:
                 iref = libre("I")
                 chk.add(Component(iref, "I", Quantity(_dec(v0 * v), amp),
-                                  {"+": c.pins["1"], "-": c.pins["2"]}))
+                                  {"+": pc["1"], "-": pc["2"]}))
                 despues += f" ∥ {_num(v0 * v)} A (c.i. como fuente)"
                 destinos.append(iref)
             avisa(c.ref, "condensador", despues,

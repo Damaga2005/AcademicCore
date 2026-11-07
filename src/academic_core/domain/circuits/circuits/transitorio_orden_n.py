@@ -31,9 +31,10 @@ las condiciones como `ic`. Si (c) no es aplicable (lazos de condensadores o
 cortes de bobinas dan una matriz singular con `ic`) se registra en la traza; si
 se aplica y no coincide, no se muestra nada.
 
-**Fuera.** Fuentes no DC, dependientes, diodos y acoplos (el transformado solo
-cubre R, L, C, V e I); los topes del MNA en `s` (L7); una bobina con corriente
-que desaparece del circuito (interrumpirla exige una tensión infinita).
+**Fuera.** Fuentes no DC, diodos, acoplos y el transformador ideal (el
+transformado cubre R, L, C, V, I, las dependientes E/G/H/F y el op-amp ideal O);
+los topes del MNA en `s` (L7); una bobina con corriente que desaparece del
+circuito (interrumpirla exige una tensión infinita).
 """
 
 from __future__ import annotations
