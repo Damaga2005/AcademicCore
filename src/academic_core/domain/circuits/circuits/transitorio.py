@@ -662,7 +662,30 @@ def solve_con_diodos(tramos: list[Tramo], ref: str,
             "transitorio con diodo Zener no soportado: el cambio de estado por "
             "cruce de umbral es binario (ON/OFF) y no cubre la ruptura; "
             "no se aproxima en silencio")
-    red = _reduce_tramos(tramos, ref, estado, traza)
+    originales, estado_original = list(tramos), estado
+
+    def general(motivo):
+        from academic_core.domain.circuits.circuits.transitorio_general import (
+            con_diodos_orden_n,
+        )
+        traza.anade("CLASSIFY", "DIODO_T", "no es de un almacenador con DC",
+                    despues=motivo, motivo="pasa al transitorio con diodos general")
+        return con_diodos_orden_n(originales, ref, modelos, estado_original, traza)
+
+    # 2026-11-07: una senoide antes se ignoraba en silencio (el DC tomaba el valor
+    # de la fuente); ahora va al camino general, que la resuelve
+    if any(str(((c.parameters or {}).get("wave") or {}).get("type", "")).lower() == "sine"
+           for tr in tramos for c in tr.circuito.components):
+        return general("hay fuentes senoidales")
+    try:
+        red = _reduce_tramos(tramos, ref, estado, traza)
+    except GrupoCambia as exc:
+        return general(str(exc))
+    for tramo in red.tramos:
+        try:
+            _solo_uno(tramo.circuito, ref)
+        except OrdenSuperior as exc:
+            return general(str(exc))
     tramos, estado = red.tramos, red.estado
     if red.texto is not None:
         traza.anade("ASSUME", "DIODO_T",

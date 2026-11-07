@@ -54,8 +54,8 @@ from academic_core.domain.circuits.circuits.contrato import (
 from academic_core.domain.circuits.circuits.invariantes import InvarianteRota
 from academic_core.domain.circuits.circuits.pasos import Traza
 from academic_core.domain.circuits.circuits.transitorio import (
-    EstadoInicial, _D, _permanente, _redes_elemento, _reduce_tramos, _rth_vista,
-    _solo_uno, Tramo,
+    EstadoInicial, OrdenSuperior, _D, _permanente, _redes_elemento, _reduce_tramos,
+    _rth_vista, _solo_uno, Tramo,
 )
 from academic_core.domain.circuits.math.linsolve.problem import NumericMode
 from academic_core.domain.circuits.math.trig import (
@@ -137,6 +137,10 @@ def _wave(c: Component):
     return (c.parameters or {}).get("wave")
 
 
+class _FrecuenciasDistintas(UnsupportedElementError):
+    """Senoides a varias ω: las resuelve `transitorio_general` por superposición."""
+
+
 def _clasifica(circuito: Circuit) -> tuple[Decimal, list[str]]:
     """Frecuencia común y refs de las senoides; rehúsa el resto."""
     freq: Decimal | None = None
@@ -160,7 +164,7 @@ def _clasifica(circuito: Circuit) -> tuple[Decimal, list[str]]:
         if freq is None:
             freq = w["freq"]
         elif w["freq"] != freq:
-            raise UnsupportedElementError(
+            raise _FrecuenciasDistintas(
                 f"{c.ref}: senoides a frecuencias distintas "
                 f"({freq} y {w['freq']} Hz): sin superposición en frecuencia")
         senos.append(c.ref.upper())
@@ -235,11 +239,22 @@ def solve_transitorio_senoidal(circuito: Circuit, ref: str,
     medir qué atrapa cada capa; el uso normal es con verificación.
     """
     traza = Traza() if traza is None else traza
+    original, estado_original = circuito, estado
     red = _reduce_tramos([Tramo(circuito, Fraction(0), None)], ref, estado, traza)
     circuito, estado = red.tramos[0].circuito, red.estado
     tipo, redes, valor = _redes_elemento(circuito, ref)
-    _solo_uno(circuito, ref)
-    freq, senos = _clasifica(circuito)
+    try:
+        _solo_uno(circuito, ref)
+        freq, senos = _clasifica(circuito)
+    except (OrdenSuperior, _FrecuenciasDistintas) as exc:
+        # 2026-11-07: más de un almacenador, o senoides a varias frecuencias:
+        # régimen senoidal por fasores + Laplace con el estado de todos
+        traza.anade("CLASSIFY", "TRES_CONSTANTES", "no es de primer orden a una ω",
+                    despues=str(exc), motivo="pasa al transitorio senoidal general")
+        from academic_core.domain.circuits.circuits.transitorio_general import (
+            senoidal_orden_n,
+        )
+        return senoidal_orden_n(original, ref, estado_original, traza, verifica)
     if freq <= 0:
         raise EntradaInvalida(f"frecuencia {freq} Hz no positiva")
     _mismo_previo(estado, ref, tipo, valor, redes)

@@ -1,0 +1,734 @@
+# SPDX-License-Identifier: MIT
+"""CI-2 (§4.7): un tramo lineal con N almacenadores y fuentes DC y senoidales.
+
+Es la pieza común del transitorio senoidal de orden N y del transitorio con
+diodos de orden N. Por **superposición** (red lineal):
+
+    x(t) = x_p(t) + x_L(t − t₀),        t ≥ t₀
+
+* `x_p` es el **régimen senoidal** de las fuentes `wave = sine`: una resolución
+  fasorial (`solve_ac`, 50 cifras) por fuente, con las demás a cero; cada
+  `va·sin(ω(t − td))` es `Re[A·(−j)·e^{−jω·td}·e^{jωt}]`. Las frecuencias pueden
+  ser distintas (cada una en su resolución).
+* `x_L` es el circuito con cada senoide cambiada por su offset `vo` y las DC,
+  **resuelto por Laplace** desde `t₀` (escalón en `t₀`) con el estado
+  `x(t₀) − x_p(t₀)` de **todos** los C y L como condición inicial.
+
+Una magnitud es el estado de un almacenador (`("estado", ref)`), una diferencia
+de tensiones (`("v", a, b)`) o la corriente de una rama con incógnita propia
+(`("i", ref)`, de + a − por dentro, como el motor de DC).
+
+**Segundos caminos.** La parte de Laplace, contra el MNA exacto en `s` real
+(tensiones y corrientes de rama) y la recombinación exacta; el tramo entero, si
+se pide, contra `solve_transient` (TR) con las mismas fuentes, el `td` corrido a
+`t₀` y todas las `ic`.
+
+**Fuera.** Ondas que no sean `dc` o `sine`; elementos no lineales (los diodos
+llegan ya sustituidos por su estado); resonancia (`jω` es un polo de la red: el
+régimen senoidal no existe y la respuesta crece como `t·sin`); los topes de L7.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+from decimal import Decimal
+from fractions import Fraction
+
+from academic_core.domain.circuits.circuit import Circuit, Component
+from academic_core.domain.circuits.circuits import laplace_circuito as LC
+from academic_core.domain.circuits.circuits.contrato import (
+    EntradaInvalida, con_precision,
+)
+from academic_core.domain.circuits.circuits.invariantes import InvarianteRota
+from academic_core.domain.circuits.circuits.pasos import Traza
+from academic_core.domain.circuits.circuits.transitorio_orden_n import (
+    _antitransforma, almacenadores,
+)
+from academic_core.domain.circuits.mna.errors import UnsupportedElementError
+from academic_core.domain.circuits.units import Quantity, parse_unit
+
+_CERO = Fraction(0)
+
+
+def _D(x) -> Decimal:
+    with con_precision():
+        if isinstance(x, Decimal):
+            return +x
+        if isinstance(x, int):
+            return Decimal(x)
+        x = Fraction(x)
+        return Decimal(x.numerator) / Decimal(x.denominator)
+
+
+def _wave(c):
+    return (c.parameters or {}).get("wave")
+
+
+@dataclass(frozen=True)
+class Seno:
+    ref: str
+    va: Decimal
+    freq: Decimal
+    td: Decimal
+
+    @property
+    def omega(self) -> Decimal:
+        from academic_core.domain.circuits.math.trig import decimal_pi, make_context
+        with con_precision():
+            return 2 * decimal_pi(make_context()) * self.freq
+
+
+def senos_de(circuito: Circuit) -> list:
+    """Las fuentes senoidales; rehúsa otras ondas y lo no lineal."""
+    out = []
+    for c in circuito.components:
+        t = c.type.upper()
+        if t in ("D", "Q", "M", "J"):
+            raise UnsupportedElementError(
+                f"{c.ref} no lineal: el tramo lineal llega con los diodos sustituidos")
+        w = _wave(c)
+        if w is None:
+            continue
+        if t not in ("V", "I"):
+            raise EntradaInvalida(f"{c.ref}: 'wave' solo en fuentes V/I")
+        tipo = str(w.get("type", "")).lower()
+        if tipo == "dc":
+            continue
+        if tipo != "sine":
+            raise UnsupportedElementError(
+                f"{c.ref}: onda {tipo!r} fuera de alcance (solo dc y sine)")
+        if Decimal(w["freq"]) <= 0:
+            raise EntradaInvalida(f"{c.ref}: frecuencia no positiva")
+        out.append(Seno(c.ref.upper(), Decimal(w["va"].to_base()), Decimal(w["freq"]),
+                        Decimal(w.get("td", 0) or 0)))
+    return out
+
+
+def copia_fuentes(circuito: Circuit, modo: str, activa: str | None = None,
+                  t: Decimal | None = None) -> Circuit:
+    """Copia con las fuentes V/I cambiadas.
+
+    `modo`: ``"dc"`` (senoide → offset `vo`), ``"ac"`` (todo a 0 salvo la senoide
+    `activa`, que vale `va`) o ``"instante"`` (cada senoide a su valor en `t`).
+    """
+    from academic_core.domain.circuits.math.trig import decimal_sin, make_context
+    out = Circuit(f"{circuito.name}-{modo}")
+    for c in circuito.components:
+        w = _wave(c)
+        es_sin = w is not None and str(w.get("type", "")).lower() == "sine"
+        if c.type.upper() not in ("V", "I"):
+            out.add(c)
+            continue
+        params = {k: v for k, v in (c.parameters or {}).items() if k != "wave"}
+        unidad = parse_unit("V" if c.type.upper() == "V" else "A")
+        if modo == "dc":
+            valor = w["vo"] if es_sin else c.value
+        elif modo == "ac":
+            valor = w["va"] if es_sin and c.ref.upper() == activa else Quantity(Decimal(0), unidad)
+        else:
+            if es_sin:
+                with con_precision():
+                    s = Seno(c.ref, Decimal(w["va"].to_base()), Decimal(w["freq"]),
+                             Decimal(w.get("td", 0) or 0))
+                    v = Decimal(w["vo"].to_base()) + s.va * decimal_sin(
+                        s.omega * (t - s.td), make_context())
+                valor = Quantity(v, unidad)
+            else:
+                valor = c.value
+        out.add(Component(c.ref, c.type, valor, dict(c.pins), params,
+                          dict(c.metadata or {})))
+    out.nets.update(circuito.nets)
+    return out
+
+
+@dataclass
+class Respuesta:
+    """Una magnitud en el tramo: Laplace desde `t0` más el régimen senoidal."""
+
+    t0: Decimal
+    terminos: tuple                 # sumandos de x_L(t − t0)
+    senos: tuple = ()               # (ω, P_re, P_im): Re[P·e^{jωt}], t absoluto
+    exacto: bool = True
+    formula: str = ""
+    polos: tuple = ()               # |p| de la parte de Laplace (escalas de tiempo)
+    decaen: bool = True             # todos los polos con Re < 0 (salvo el escalón)
+    sigma: float | None = None      # el decaimiento más lento (menor |Re p|)
+
+    def evalua(self, t) -> Decimal:
+        from academic_core.domain.circuits.math.trig import (
+            decimal_cos, decimal_sin, make_context,
+        )
+        td = _D(t)
+        with con_precision():
+            x = sum((term.evalua(td - self.t0) for term in self.terminos), Decimal(0))
+            if self.senos:
+                ctx = make_context()
+                for w, pr, pi in self.senos:
+                    x += pr * decimal_cos(w * td, ctx) - pi * decimal_sin(w * td, ctx)
+            return x
+
+
+def _escalas(terminos) -> tuple:
+    """(|p| de cada polo, todos decaen, menor |Re p| > 0) de los sumandos."""
+    import math
+    rapidos, decaen, lentos = [], True, []
+    for term in terminos:
+        resp = getattr(term, "resp", None)
+        if resp is not None:   # numérico: polos de Aberth
+            for p in resp.polos:
+                re, im = float(p.re), float(p.im)
+                m = math.hypot(re, im)
+                if m:
+                    rapidos.append(m)
+                if re >= 0 and m:
+                    decaen = False
+                if re < 0:
+                    lentos.append(-re)
+            continue
+        k = term.kind
+        if k == "delta":
+            continue
+        if k in ("exp", "t_exp"):
+            a = float(term.params[1])
+            if a:
+                rapidos.append(abs(a))
+            if a > 0:
+                lentos.append(a)
+            if a < 0 or (a == 0 and k == "t_exp"):
+                decaen = False
+        else:  # sen_cos: polo en sig ± j√w2
+            sig, w2 = float(term.params[2]), float(term.params[3])
+            rapidos.append(math.sqrt(sig * sig + w2))
+            if sig >= 0:
+                decaen = False
+            else:
+                lentos.append(-sig)
+    return tuple(rapidos), decaen, (min(lentos) if lentos else None)
+
+
+def _fasores(circuito: Circuit, seno: Seno, cantidades: list) -> list:
+    """`[(P_re, P_im)]` de cada magnitud con solo `seno` activa (convención e^{jωt})."""
+    from academic_core.domain.circuits.ac.solution import ACStatus
+    from academic_core.domain.circuits.ac.solver import solve_ac
+    from academic_core.domain.circuits.math.linsolve.problem import NumericMode
+    from academic_core.domain.circuits.math.trig import decimal_cos, decimal_sin, make_context
+    sol = solve_ac(copia_fuentes(circuito, "ac", seno.ref), f"{seno.freq} Hz",
+                   NumericMode.HIGH_PRECISION)
+    if sol.status != ACStatus.SOLVED:
+        raise UnsupportedElementError(
+            f"sin régimen senoidal a {seno.freq} Hz ({sol.status.value}: "
+            f"{'; '.join(sol.diagnostics)}): resonancia (jω es un polo de la red) "
+            f"o red sin solución en alterna")
+    alm = almacenadores(circuito)
+
+    def v(n):
+        p = sol.voltage_of(n)
+        return (Decimal(0), Decimal(0)) if p is None else (Decimal(p.re), Decimal(p.im))
+
+    with con_precision():
+        g = seno.omega * seno.td
+        cg, sg = decimal_cos(g, make_context()), decimal_sin(g, make_context())
+        out = []
+        for q in cantidades:
+            if q[0] == "estado" and alm[q[1]][0] == "C":
+                a, b = alm[q[1]][2]
+                (ar, ai), (br, bi) = v(a), v(b)
+                re, im = ar - br, ai - bi
+            elif q[0] == "v":
+                (ar, ai), (br, bi) = v(q[1]), v(q[2])
+                re, im = ar - br, ai - bi
+            else:
+                i = sol.current_of(q[1])
+                if i is None:
+                    raise InvarianteRota(f"el AC no da la corriente de {q[1]}")
+                re, im = Decimal(i.re), Decimal(i.im)
+            # va·sin(ω(t − td)) = Re[va·(−j)·e^{−jω·td}·e^{jωt}]
+            r1, i1 = im, -re                 # ×(−j)
+            out.append((r1 * cg + i1 * sg, i1 * cg - r1 * sg))   # ×e^{−jω·td}
+        return out
+
+
+def _en_s(circuito: Circuit, iniciales: dict, cantidades: list) -> tuple:
+    """`X(s)` de cada magnitud y lo que se contrasta en `s` real."""
+    _n, _f, matriz, rhs, indice, ref = LC._mna_en_s(circuito, iniciales, True)
+    alm = almacenadores(circuito)
+    cache: dict = {}
+
+    def x_de(k):
+        if k == ref:
+            return LC.Racional.const(0)
+        if k not in cache:
+            cache[k] = LC._resuelve_nudo(matriz, rhs, indice[k])
+        return cache[k]
+
+    out = []
+    for q in cantidades:
+        if q[0] == "estado":
+            t, valor, (a, b) = alm[q[1]]
+            dv = x_de(a) - x_de(b)
+            if t == "C":
+                out.append(dv)
+            else:
+                y = LC.Racional(*LC._normaliza((Fraction(1),), (valor, _CERO)))
+                out.append(dv * y + LC.Racional.en_s(iniciales.get(q[1], _CERO)))
+        elif q[0] == "v":
+            out.append(x_de(q[1]) - x_de(q[2]))
+        else:
+            out.append(x_de(q[1]))
+    return out, cache
+
+
+def _contrasta(circuito: Circuit, cache: dict, iniciales: dict) -> str:
+    """Las incógnitas usadas (tensiones y corrientes) contra el MNA exacto en `s` real."""
+    from academic_core.domain.circuits.circuits.solver import resolver_dc
+    vistos = 0
+    for s in LC.PUNTOS_S:
+        try:
+            objetivo = {k: v.evalua(s) for k, v in cache.items()}
+        except ZeroDivisionError:
+            continue
+        sol = resolver_dc(LC.circuito_en_s(circuito, s, iniciales, True), metodo="MNA").solucion
+        for k, x in objetivo.items():
+            dado = sol.tensiones.get(k)
+            if dado is None:
+                dado = sol.corrientes.get(k.upper(), _CERO)
+            if not LC._coincide(x, Fraction(dado)):
+                raise InvarianteRota(
+                    f"{k}(s={s}) = {float(x):g} no coincide con el MNA exacto en s "
+                    f"real ({float(dado):g}): el tramo no se muestra")
+        vistos += 1
+    if vistos == 0:
+        raise InvarianteRota("ningún punto de s real comparable: sin segundo camino")
+    return f"{len(cache)} incógnita(s) = MNA exacto en {vistos} punto(s) reales de s"
+
+
+def resuelve_tramo(circuito: Circuit, t0, estado: dict, cantidades: list,
+                   traza: Traza, etiqueta: str) -> list:
+    """`[Respuesta]` de cada magnitud en el tramo lineal que empieza en `t0`."""
+    t0 = _D(t0)
+    alm = almacenadores(circuito)
+    faltan = sorted(set(alm) - set(estado))
+    if faltan:
+        raise EntradaInvalida(f"{etiqueta}: sin estado de {', '.join(faltan)}")
+    senos = senos_de(circuito)
+    estados_q = [("estado", r) for r in sorted(alm)]
+    todas = estados_q + list(cantidades)
+    # régimen senoidal de cada fuente
+    p_por = [[] for _ in todas]
+    from academic_core.domain.circuits.math.trig import decimal_cos, decimal_sin, make_context
+    for seno in senos:
+        fas = _fasores(circuito, seno, todas)
+        w = seno.omega
+        for j, (pr, pi) in enumerate(fas):
+            p_por[j].append((w, pr, pi))
+    # agrupa por ω (suma de fasores de la misma frecuencia)
+    agrupados = []
+    for lista in p_por:
+        d: dict = {}
+        for w, pr, pi in lista:
+            a = d.get(w, (Decimal(0), Decimal(0)))
+            d[w] = (a[0] + pr, a[1] + pi)
+        agrupados.append(tuple((w, pr, pi) for w, (pr, pi) in sorted(d.items())))
+
+    def xp(j, t):
+        with con_precision():
+            ctx = make_context()
+            return sum((pr * decimal_cos(w * t, ctx) - pi * decimal_sin(w * t, ctx)
+                        for w, pr, pi in agrupados[j]), Decimal(0))
+
+    iniciales = {}
+    for j, q in enumerate(estados_q):
+        iniciales[q[1]] = Fraction(estado[q[1]]) - Fraction(xp(j, t0))
+    if senos:
+        traza.anade("SOLVE", "TRANSITORIO", f"{etiqueta}: régimen senoidal",
+                    antes=", ".join(f"{s.ref} a {s.freq} Hz" for s in senos),
+                    despues="; ".join(f"{q[1]}_p({t0}) = {xp(j, t0)}"
+                                      for j, q in enumerate(estados_q)),
+                    motivo="un fasor por fuente (las demás a cero), a 50 cifras")
+    circ_dc = copia_fuentes(circuito, "dc")
+    try:
+        xs, cache = _en_s(circ_dc, iniciales, todas)
+    except UnsupportedElementError as exc:
+        raise UnsupportedElementError(f"{etiqueta}, Laplace: {exc}") from exc
+    traza.anade("VERIFY", "TRANSITORIO", f"{etiqueta}: segundo camino en s",
+                despues=_contrasta(circ_dc, cache, iniciales),
+                motivo="en s real el transformado es resistivo y lo resuelve el DC "
+                       "exacto, sin fracciones parciales")
+    out = []
+    for j, (q, x) in enumerate(zip(todas, xs)):
+        terminos, exacto, formula, _p = _antitransforma(x, traza, f"{etiqueta}, {q}")
+        rapidos, decaen, sigma = _escalas(terminos)
+        if agrupados[j]:
+            formula = (f"{formula} + " + " + ".join(
+                f"Re[({pr:.6g} + j{pi:.6g})·e^(j·{w:.6g}·t)]" for w, pr, pi in agrupados[j]))
+        out.append(Respuesta(t0, terminos, agrupados[j], exacto and not agrupados[j],
+                             formula, rapidos, decaen, sigma))
+    return out[:len(estados_q)], out[len(estados_q):]
+
+
+def contrasta_numerico(circuito: Circuit, t0, t1, estado: dict, ref: str,
+                       evalua, traza: Traza, etiqueta: str) -> bool:
+    """El tramo contra `solve_transient` (TR): mismas fuentes (td corrido a t0), ic.
+
+    Devuelve False si el numérico no arranca (lazos de C o cortes de L con `ic`);
+    si arranca y se aparta más de 10⁻³ del pico, rompe.
+    """
+    from academic_core.domain.circuits.mna.transient import (
+        TransientConfig, TransientStatus, solve_transient,
+    )
+    t0, t1 = _D(t0), _D(t1)
+    dur = t1 - t0
+    if dur <= 0:
+        return True
+    alm = almacenadores(circuito)
+    gemelo = Circuit(f"{circuito.name}-num")
+    for c in circuito.components:
+        r = c.ref.upper()
+        params = dict(c.parameters or {})
+        if r in alm:
+            unidad = parse_unit("V" if alm[r][0] == "C" else "A")
+            params["ic"] = Quantity(_D(estado[r]), unidad)
+        w = params.get("wave")
+        if w is not None and str(w.get("type", "")).lower() == "sine":
+            params["wave"] = {**w, "td": Decimal(w.get("td", 0) or 0) - t0}
+        gemelo.add(Component(c.ref, c.type, c.value, dict(c.pins), params,
+                             dict(c.metadata or {})))
+    gemelo.nets.update(circuito.nets)
+    h = dur / 600
+    cfg = TransientConfig(method="TR", tstop=dur, h_init=h, h_min=h, h_max=h,
+                          reltol=Decimal("1e-9"), abstol=Decimal("1e-12"), adaptive=False)
+    try:
+        num = solve_transient(gemelo, cfg)
+    except Exception:  # noqa: BLE001 - el numérico no arranca: se dice
+        return False
+    if num.status != TransientStatus.COMPLETED:
+        return False
+    tipo, _v, (a, b) = alm[ref.upper()]
+    va = num.node_trajectory(a) or ()
+    vb = num.node_trajectory(b) or ()
+    il = num.inductor_current(ref) if tipo == "L" else None
+    pares = []
+    for j, s in enumerate(num.times):
+        s = _D(s)
+        if s > dur:
+            continue
+        xn = (va[j] - vb[j]) if tipo == "C" else il[j]
+        pares.append((evalua(t0 + s), xn))
+    escala = max((max(abs(x), abs(y)) for x, y in pares), default=Decimal(0))
+    escala = max(escala, Decimal("1e-30"))
+    peor = max((abs(x - y) / escala for x, y in pares), default=Decimal(0))
+    if peor > Decimal("1e-3"):
+        raise InvarianteRota(f"{etiqueta} se aparta del numérico ({peor}): no se muestra")
+    traza.anade("VERIFY", "TRANSITORIO", f"{etiqueta} contra transitorio numérico",
+                despues=f"peor desvío relativo al pico {peor}, {len(pares)} muestras",
+                motivo="misma red, mismas fuentes, todas las ic; TR")
+    return True
+
+
+@dataclass
+class _TerminoDe:
+    """Adaptador: `SolucionTransitorio.evalua` suma `term.evalua(t − t_ini)`."""
+
+    resp: Respuesta
+    t_ini: Decimal = field(default=Decimal(0))
+
+    def evalua(self, dt) -> Decimal:
+        with con_precision():
+            return self.resp.evalua(self.t_ini + _D(dt))
+
+
+# --------------------------------------------------------------------------- #
+# Estado inicial de todos los almacenadores
+# --------------------------------------------------------------------------- #
+
+def estado_inicial(estado, alm: dict, ref: str, traza: Traza) -> dict:
+    """`ref → Fraction` de todos los C y L (dato, permanente previo o un solo valor)."""
+    from academic_core.domain.circuits.circuits.transitorio_orden_n import (
+        permanente_de_todos,
+    )
+    if estado.kind == "valores":
+        x = {str(r).upper(): Fraction(v) for r, v in estado.valores.items()}
+        faltan = sorted(set(alm) - set(x))
+        if faltan:
+            raise EntradaInvalida(
+                f"faltan condiciones iniciales de {', '.join(faltan)}: con varios "
+                f"almacenadores se dan todas (no se supone reposo)")
+        return x
+    if estado.kind == "permanente":
+        x = permanente_de_todos(estado.circuito_previo, traza)
+        faltan = sorted(set(alm) - set(x))
+        if faltan:
+            raise EntradaInvalida(
+                f"{', '.join(faltan)} no está(n) en el circuito previo: sin condición inicial")
+        return x
+    if len(alm) == 1:
+        return {ref.upper(): Fraction(estado.valor)}
+    raise EntradaInvalida(
+        f"con {len(alm)} almacenadores la condición inicial de {ref} sola no basta: "
+        f"usa EstadoInicial('valores', valores={{ref: valor, ...}}) o 'permanente'")
+
+
+# --------------------------------------------------------------------------- #
+# Senoidal de orden N (un tramo desde t = 0)
+# --------------------------------------------------------------------------- #
+
+def senoidal_orden_n(circuito: Circuit, ref: str, estado, traza: Traza,
+                     verifica: bool = True):
+    """x(t), t ≥ 0, con N almacenadores y senoides (una o varias frecuencias)."""
+    from academic_core.domain.circuits.circuits.transitorio import (
+        SolucionTransitorio, TramoResuelto,
+    )
+    ref = ref.upper()
+    alm = almacenadores(circuito)
+    if ref not in alm:
+        raise EntradaInvalida(f"no hay ningún {ref} (C o L) en {circuito.name}")
+    senos = senos_de(circuito)
+    if not senos:
+        raise EntradaInvalida(
+            "sin fuente sinusoidal: para excitación DC usa solve_transitorio")
+    x0 = estado_inicial(estado, alm, ref, traza)
+    traza.anade("CLASSIFY", "TRANSITORIO",
+                f"{len(alm)} almacenador(es), {len(senos)} senoide(s)",
+                motivo="superposición: régimen senoidal por fasores y el resto por "
+                       "Laplace con el estado de todos los C y L")
+    est, _ = resuelve_tramo(circuito, 0, x0, [], traza, "tramo 0")
+    resp = est[sorted(alm).index(ref)]
+    tipo = alm[ref][0]
+    tr = TramoResuelto(Fraction(0), None, None, None, resp.evalua(0), None,
+                       f"x(t) = {resp.formula}", terminos=(_TerminoDe(resp, Decimal(0)),),
+                       exacto=False, iniciales=dict(x0))
+    sol = SolucionTransitorio(ref, tipo, "V" if tipo == "C" else "A", [tr], None, True,
+                              almacenadores=len(alm))
+    if verifica:
+        periodo = 1 / max(float(s.freq) for s in senos)
+        lento = 1 / resp.sigma if resp.sigma else 0.0
+        dur = Fraction(max(3 * periodo, min(5 * lento, 40 * periodo))).limit_denominator(10 ** 9)
+        if not contrasta_numerico(circuito, 0, dur, x0, ref, sol.evalua, traza, "tramo 0"):
+            traza.anade("VERIFY", "TRANSITORIO", "tramo 0: sin contraste numérico",
+                        motivo="solve_transient no arranca con estas ic (lazo de C o "
+                               "corte de L); queda el contraste en s")
+    return sol
+
+
+# --------------------------------------------------------------------------- #
+# Diodos con N almacenadores (y senoides): por segmentos
+# --------------------------------------------------------------------------- #
+
+#: muestras como mucho por segmento al buscar el próximo cambio de estado
+MUESTRAS_MAX = 20000
+#: segmentos como mucho por tramo (cada uno, un cambio de estado de algún diodo)
+SEGMENTOS_MAX = 4000
+
+
+def _fijado(circuito: Circuit, x: dict, t: Decimal) -> Circuit:
+    """Almacenadores fijados (C → V, L → I) y senoides a su valor en `t`."""
+    base = copia_fuentes(circuito, "instante", t=t)
+    out = Circuit(f"{circuito.name}-t={t}")
+    usados = {c.ref.upper() for c in base.components}
+
+    def libre(letra):
+        k = 9300
+        while f"{letra}{k}" in usados:
+            k += 1
+        usados.add(f"{letra}{k}")
+        return f"{letra}{k}"
+
+    for c in base.components:
+        r = c.ref.upper()
+        if r in x and c.type.upper() == "C":
+            out.add(Component(libre("V"), "V", Quantity(_D(x[r]), parse_unit("V")),
+                              {"+": c.pins["1"], "-": c.pins["2"]}))
+        elif r in x and c.type.upper() == "L":
+            out.add(Component(libre("I"), "I", Quantity(_D(x[r]), parse_unit("A")),
+                              {"+": c.pins["2"], "-": c.pins["1"]}))
+        else:
+            out.add(c)
+    out.nets.update(base.nets)
+    return out
+
+
+def con_diodos_orden_n(tramos: list, ref: str, modelos: dict, estado, traza: Traza):
+    """Transitorio con diodos a tramos, N almacenadores y fuentes DC o senoidales.
+
+    Entre dos cambios de estado la red es lineal: cada segmento se resuelve con
+    `resuelve_tramo`. El próximo cambio se busca muestreando las holguras de cada
+    diodo (ON: i(A→K) ≥ 0; OFF: Vγ − v_AK ≥ 0) con un paso de 1/16 de la escala
+    más rápida (polos y ω) y se localiza por bisección a 50 cifras. **No es un
+    despeje**: un cambio que entra y sale entre dos muestras no se ve.
+    """
+    from academic_core.domain.circuits.circuits.transitorio import (
+        SolucionTransitorio, TramoResuelto,
+    )
+    from academic_core.domain.circuits.circuits.tramos import (
+        _equivalente, solve_piecewise,
+    )
+    ref = ref.upper()
+    if any(getattr(m, "kind", "") == "ZENER" for m in modelos.values()):
+        raise EntradaInvalida(
+            "transitorio con diodo Zener no soportado: el cambio de estado por cruce "
+            "de umbral es binario (ON/OFF) y no cubre la ruptura")
+    todos: dict = {}
+    for tramo in tramos:
+        for r, v in almacenadores(tramo.circuito).items():
+            if r in todos and todos[r][:2] != v[:2]:
+                raise EntradaInvalida(f"{r} cambia de tipo o de valor entre tramos")
+            todos[r] = v
+    if ref not in todos:
+        raise EntradaInvalida(f"no hay ningún {ref} (C o L)")
+    x = estado_inicial(estado, todos, ref, traza)
+    tipo = todos[ref][0]
+    traza.anade("CLASSIFY", "DIODO_T",
+                f"{len(todos)} almacenador(es), {len(modelos)} diodo(s)",
+                motivo="entre cambios de estado la red es lineal: segmentos con "
+                       "Laplace (y fasores si hay senoides); los cambios se localizan "
+                       "por muestreo y bisección (numérico)")
+    resueltos = []
+    sol = SolucionTransitorio(ref, tipo, "V" if tipo == "C" else "A", resueltos, None,
+                              True, almacenadores=len(todos))
+    for ti, tramo in enumerate(tramos):
+        alm = almacenadores(tramo.circuito)
+        for r, v in list(x.items()):
+            if r not in alm and todos[r][0] == "L" and v != 0:
+                raise EntradaInvalida(
+                    f"{r} sale del circuito en el tramo {ti} con i = {v} A")
+        t = _D(tramo.t_ini)
+        fin = None if tramo.t_fin is None else _D(tramo.t_fin)
+        hay_senos = any(_wave(c) and str(_wave(c).get("type", "")).lower() == "sine"
+                        for c in tramo.circuito.components)
+        if fin is None and hay_senos:
+            raise EntradaInvalida(
+                f"tramo {ti}: con diodos y senoides el tramo necesita t_fin (los "
+                f"cambios de estado se repiten cada periodo)")
+        estados = dict(solve_piecewise(
+            _fijado(tramo.circuito, {r: x[r] for r in alm}, t), modelos, traza).estados)
+        vistos = en_frontera = 0
+        while True:
+            vistos += 1
+            if vistos > SEGMENTOS_MAX:
+                raise InvarianteRota(f"tramo {ti}: más de {SEGMENTOS_MAX} cambios de estado")
+            seg = _segmento(tramo.circuito, modelos, estados, t, fin,
+                            {r: x[r] for r in alm}, ref, traza,
+                            f"tramo {ti} t={float(t):.6g} {estados}", _equivalente)
+            if seg["flip"] and seg["t_fin"] == t:
+                # frontera al empezar: la dirección manda
+                en_frontera += 1
+                if en_frontera > len(modelos) + 1:
+                    raise InvarianteRota(f"tramo {ti}: los estados oscilan en t = {t}")
+                for d in seg["flip"]:
+                    estados[d] = "OFF" if estados[d] == "ON" else "ON"
+                traza.anade("ASSUME", "DIODO_T", f"frontera en t = {t}: "
+                            f"{', '.join(seg['flip'])} cambia(n) ya",
+                            despues=str(estados),
+                            motivo="en el umbral manda la dirección de la holgura")
+                continue
+            en_frontera = 0
+            resp = seg["estados"][sorted(alm).index(ref)]
+            t1 = seg["t_fin"]
+            resueltos.append(TramoResuelto(
+                t, t1, None, None, resp.evalua(t), None,
+                f"x(t) con {estados}: {resp.formula}", dict(estados),
+                terminos=(_TerminoDe(resp, t),), exacto=False,
+                iniciales={r: x[r] for r in alm}))
+            sol.tramos = resueltos
+            fin_num = t1 if t1 is not None else t + _D(seg["horizonte"])
+            if not contrasta_numerico(seg["equiv"], t, fin_num, {r: x[r] for r in alm},
+                                      ref, sol.evalua, traza, f"tramo {ti} {estados}"):
+                traza.anade("VERIFY", "DIODO_T", f"tramo {ti} {estados}: sin contraste numérico",
+                            motivo="solve_transient no arranca con estas ic")
+            if t1 is None or (fin is not None and t1 >= fin):
+                if t1 is not None:
+                    x = {r: Fraction(e.evalua(t1)) for r, e in zip(sorted(alm), seg["estados"])}
+                break
+            x = {r: Fraction(e.evalua(t1)) for r, e in zip(sorted(alm), seg["estados"])}
+            for d in seg["flip"]:
+                estados[d] = "OFF" if estados[d] == "ON" else "ON"
+            traza.anade("ASSUME", "DIODO_T",
+                        f"{', '.join(seg['flip'])} cambia(n) de estado en t* = {t1} s",
+                        despues=str(estados),
+                        motivo="cruce del umbral localizado por bisección (numérico)")
+            t = t1
+    return sol
+
+
+def _segmento(circuito, modelos, estados, t, fin, x, ref, traza, etiqueta, _equivalente):
+    """Resuelve el segmento lineal y busca el primer cruce de alguna holgura."""
+    equiv, sust = _equivalente(circuito, modelos, estados)
+    monitores, diodos = [], []
+    for d, mod in sorted(modelos.items()):
+        comp = next(c for c in circuito.components if c.ref.upper() == d.upper())
+        if estados[d] == "ON":
+            monitores.append(("i", sust[d]))
+        else:
+            monitores.append(("v", comp.pins["A"], comp.pins["K"]))
+        diodos.append((d, Fraction(0) if mod.kind == "IDEAL" else mod.vgamma))
+    est, mon = resuelve_tramo(equiv, t, x, monitores, traza, etiqueta)
+
+    def holgura(k, tt):
+        d, vg = diodos[k]
+        v = mon[k].evalua(tt)
+        return v if estados[d] == "ON" else _D(vg) - v
+
+    rapidos = [p for r in est + mon for p in r.polos]
+    omegas = [float(w) for r in est + mon for w, _a, _b in r.senos]
+    ritmo = max(rapidos + omegas, default=0.0)
+    sigmas = [r.sigma for r in est + mon if r.sigma]
+    decaen = all(r.decaen for r in est + mon) and not omegas
+    horizonte = None
+    if fin is None:
+        if not decaen or not sigmas:
+            raise EntradaInvalida(
+                f"{etiqueta}: tramo infinito con polos que no decaen: da t_fin")
+        horizonte = Decimal(repr(40 / min(sigmas)))
+        fin_busca = t + horizonte
+    else:
+        fin_busca = fin
+    dur = fin_busca - t
+    h = Decimal(repr(1 / (16 * ritmo))) if ritmo else dur / 100
+    n = int(dur / h) + 1
+    if n > MUESTRAS_MAX:
+        n = MUESTRAS_MAX
+        traza.anade("ASSUME", "DIODO_T", f"{etiqueta}: muestreo limitado a {n} puntos",
+                    motivo="escalas de tiempo muy distintas: un cambio más corto que el "
+                           "paso no se vería")
+    with con_precision():
+        h = dur / n
+        tol = [Decimal("1e-30") * max(Decimal(1), abs(holgura(k, t)), _D(diodos[k][1]))
+               for k in range(len(diodos))]
+        # frontera al empezar: una holgura en 0 que se hace negativa cambia ya
+        delta = h / 1000
+        malos = [diodos[k][0] for k in range(len(diodos)) if holgura(k, t + delta) < -tol[k]]
+    if malos:
+        return {"flip": malos, "t_fin": t, "estados": est, "equiv": equiv,
+                "horizonte": horizonte}
+    previo = t
+    for j in range(1, n + 1):
+        with con_precision():
+            tj = t + h * j
+        cruzan = [k for k in range(len(diodos)) if holgura(k, tj) < -tol[k]]
+        if not cruzan:
+            previo = tj
+            continue
+        mejores = []
+        for k in cruzan:
+            a, b = previo, tj
+            with con_precision():
+                for _ in range(400):
+                    if b - a <= Decimal("1e-45") * max(Decimal(1), abs(b)):
+                        break
+                    m = (a + b) / 2
+                    if holgura(k, m) < -tol[k]:
+                        b = m
+                    else:
+                        a = m
+            mejores.append((b, diodos[k][0]))
+        t1 = min(b for b, _d in mejores)
+        with con_precision():
+            flip = [d for b, d in mejores if b - t1 <= Decimal("1e-40") * max(Decimal(1), abs(t1))]
+        return {"flip": flip, "t_fin": t1, "estados": est, "equiv": equiv,
+                "horizonte": horizonte}
+    if fin is None:
+        traza.anade("ASSUME", "DIODO_T", f"{etiqueta}: sin cambio hasta t = {fin_busca}",
+                    motivo="40 veces la constante de tiempo más lenta: la parte "
+                           "transitoria es < e^-40 de su valor; se toma como definitivo")
+    return {"flip": [], "t_fin": fin, "estados": est, "equiv": equiv,
+            "horizonte": horizonte}
