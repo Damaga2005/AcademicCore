@@ -4,7 +4,8 @@
 Solo diodos (ideal, Vγ, Vγ+Rs y Zener); BJT/MOS/op-amp llegan con CI-9. El Zener
 tiene un tercer estado, ``BRK`` (ruptura inversa: V(K)−V(A) = Vz, con i(K→A) ≥ 0), y
 OFF exige −Vz ≤ V(A)−V(K) ≤ Vγ. Se enumeran
-los estados (como mucho 256 combinaciones; más allá, Newton sin pasos), se ordenan con
+los estados (hasta 8 diodos y 256 combinaciones; por encima, el estado se busca
+como complementariedad lineal por Lemke, `tramos_lcp.py`, y se comprueba igual), se ordenan con
 heurística (el estado que sugiere el circuito con todos apagados va
 primero), cada estado se resuelve lineal con CI-1 sellado y se comprueba su
 condición con los números: ON exige i(A→K) ≥ 0, OFF exige v(A)−v(K) ≤ Vγ.
@@ -86,6 +87,11 @@ class SolucionTramos:
     solucion: SolucionDC | None = None
     refutados: tuple = ()          # ((estados, motivo), ...)
     alternativas: int = 0          # otros consistentes además del primero
+    #: "enumeracion" (todas las combinaciones) | "lcp" (Lemke, más de 8 / 256)
+    metodo: str = "enumeracion"
+    #: "exhaustiva" (enumeración: `alternativas` es exacto) | "probada" (LCP
+    #: con matriz P: único) | "no_comprobada" (LCP: `alternativas` no se sabe)
+    unicidad: str = "exhaustiva"
 
 
 def _qty(frac: Fraction, unidad: str) -> Quantity:
@@ -284,6 +290,40 @@ def _comprueba_equiv(circuito: Circuit, modelos: dict[str, ModeloDiodo],
     return True, ""
 
 
+#: hasta aquí se enumeran todos los estados (exhaustivo: decide la unicidad)
+TOPE_DIODOS = 8
+TOPE_COMBINACIONES = 256
+
+
+def _solve_lcp(circuito: Circuit, modelos: dict, combos: int,
+               traza: Traza) -> SolucionTramos:
+    """Más de 8 diodos o 256 combinaciones: Lemke y la comprobación de siempre."""
+    from academic_core.domain.circuits.circuits.invariantes import InvarianteRota
+    from academic_core.domain.circuits.circuits.tramos_lcp import resuelve_lcp
+    traza.anade("CLASSIFY", "TRAMOS",
+                f"{len(modelos)} diodos, {combos} combinaciones",
+                motivo=f"más de {TOPE_DIODOS} diodos o {TOPE_COMBINACIONES} "
+                       f"combinaciones no se enumeran: complementariedad lineal")
+    est, unicidad = resuelve_lcp(circuito, modelos, traza)
+    if all(e == "OFF" for e in est.values()):
+        ok, motivo, inf, sustitutas = _prueba_todo_off(circuito, modelos, est, traza)
+    else:
+        ok, motivo, inf, sustitutas = _prueba_mixto(circuito, modelos, est, traza)
+    traza.anade("CHECK_ASSUMPTION", "TRAMOS", "estado " + _fmt_est(est),
+                despues=("CONFIRMADA" if ok else f"REFUTADA: {motivo}"),
+                motivo="el estado de Lemke se comprueba con el circuito "
+                       "equivalente, como cualquier hipótesis",
+                hipotesis=tuple(Hipotesis(f"{r} {e}", "SUPUESTA")
+                                for r, e in sorted(est.items())))
+    if not ok:
+        raise InvarianteRota(
+            f"el estado de Lemke ({_fmt_est(est)}) no pasa la comprobación: {motivo}")
+    sol = (_mapea_off(circuito, modelos, est, traza) if inf is None
+           else _mapea(circuito, modelos, est, inf, sustitutas))
+    return SolucionTramos(estados=dict(est), solucion=sol, refutados=(),
+                          alternativas=0, metodo="lcp", unicidad=unicidad)
+
+
 def solve_piecewise(circuito: Circuit, modelos: dict[str, ModeloDiodo],
                     traza: Traza | None = None) -> SolucionTramos:
     """Enumera estados, comprueba cada uno y devuelve el consistente."""
@@ -295,22 +335,16 @@ def solve_piecewise(circuito: Circuit, modelos: dict[str, ModeloDiodo],
             raise EntradaInvalida(f"no hay ningún {r} en {circuito.name}")
         if comp.type.upper() != "D":
             raise EntradaInvalida(f"{r} no es un diodo (es {comp.type})")
-    if len(modelos) > 8:
-        raise UnsupportedElementError(
-            f"{len(modelos)} diodos: 2^n estados no se enumeran (n ≤ 8); "
-            f"el punto va por Newton sin pasos")
     if not modelos:
         raise EntradaInvalida("sin diodos no hay tramos que probar")
     refs = sorted(modelos)
-    sugerido = _adivina(circuito, modelos, traza)
     import itertools
     combos = 1
     for r in refs:
         combos *= len(_estados_de(modelos[r]))
-    if combos > 256:
-        raise UnsupportedElementError(
-            f"{combos} combinaciones de estados: no se enumeran (≤ 256); "
-            f"el punto va por Newton sin pasos")
+    if len(modelos) > TOPE_DIODOS or combos > TOPE_COMBINACIONES:
+        return _solve_lcp(circuito, modelos, combos, traza)
+    sugerido = _adivina(circuito, modelos, traza)
     estados = [dict(zip(refs, ts)) for ts in itertools.product(
         *(_estados_de(modelos[r]) for r in refs))]
     # el sugerido primero; el resto en orden binario determinista
