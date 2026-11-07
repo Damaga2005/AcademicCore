@@ -19,7 +19,6 @@ from academic_core.domain.circuits.circuits.pasos import Traza
 from academic_core.domain.circuits.circuits.tramos import (
     ModeloDiodo, ModeloInconsistente, solve_piecewise,
 )
-from academic_core.domain.circuits.mna.errors import UnsupportedElementError
 from academic_core.domain.circuits.units import parse_quantity as q
 
 
@@ -102,7 +101,9 @@ def test_frontera_exacta_avisa_no_elige():
     assert sol.alternativas == 1
 
 
-def test_mas_de_ocho_en_circuito_va_por_newton():
+def test_mas_de_ocho_en_circuito_va_por_lcp():
+    # 2026-11-07: antes se rehusaba («va por Newton»); ahora va por Lemke
+    # (tramos_lcp) y se compara con la forma cerrada de cada rama
     c = Circuit("ocho")
     c.add(comp("V1", "V", "5 V", {"+": "n1", "-": "0"}))
     modelos = {}
@@ -112,9 +113,11 @@ def test_mas_de_ocho_en_circuito_va_por_newton():
         c.add(comp(ref, "D", None, {"A": "n1", "K": nudo}))
         c.add(comp(f"R{k}", "R", "1 kohm", {"1": nudo, "2": "0"}))
         modelos[ref] = ModeloDiodo(ref)
-    with pytest.raises(UnsupportedElementError) as exc:
-        solve_piecewise(c, modelos, Traza())
-    assert "Newton" in str(exc.value)
+    sol = solve_piecewise(c, modelos, Traza())
+    assert sol.metodo == "lcp"
+    assert set(sol.estados.values()) == {"ON"}
+    for k in range(9):
+        assert sol.solucion.corrientes[f"D{k}"] == (5 - ModeloDiodo("X").vgamma) / 1000
 
 
 def test_ref_que_no_existe_falla():

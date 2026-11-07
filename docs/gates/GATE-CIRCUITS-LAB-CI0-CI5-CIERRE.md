@@ -538,6 +538,8 @@ rayo con la parte simétrica de M semidefinida prueba que no hay estado
   (medido una vez: 10 diodos, unos 50 s, por los DC del LCP en cada instante
   de cambio), la UI.
 
+Regresión (2026-11-07, Linux sin pantalla, `9325983`, `-m "not external and not perf"`): los 78 ficheros de `tests/` que nombran `transitorio`, `tramos`, `solve_con_diodos`, `solve_piecewise`, `ModeloDiodo`, `examenes` o `transitorio_senoidal`, más todos los de CI-2 y Mujal-Marín: **2729 pasan, 2 fallan**, 117 deseleccionadas, 49 min. Los dos fallos eran esperables y se corrigieron en el commit siguiente: `test_circuits_ci2_tramos.py::test_mas_de_ocho_en_circuito_va_por_newton` comprobaba el rechazo antiguo con 9 diodos (ahora comprueba el LCP contra la forma cerrada de cada rama) y `test_circuits_matriz_trazable.py::test_el_documento_generado_esta_al_dia` pedía regenerar `CIRCUITS_MATRIX.md` (solo cambian las listas de pruebas enlazadas). Esos dos ficheros, repetidos: 22 pasan. La regresión completa no se ha repetido tras la corrección; ni la suite completa ni la CI de GitHub se han ejecutado.
+
 **Límites que ya no lo son por tamaño.** Los «2 almacenadores», «2 `K` sobre
 una bobina» y «8 incógnitas en el MNA simbólico» de las versiones anteriores
 eran cotas fijas que se citaban por el ejemplo con el que aparecieron. Hoy:
