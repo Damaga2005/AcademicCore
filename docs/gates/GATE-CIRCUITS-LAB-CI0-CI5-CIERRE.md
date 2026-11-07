@@ -635,6 +635,7 @@ uno, el grupo que cambia entre tramos o fuentes senoidales.
   giro −j del fasor y el signo de la holgura OFF hacen fallar 1 prueba cada uno.
 - No cubierto: varios tramos en el senoidal, Zener en el transitorio, ondas
   `step`/`pulse`, cambios de estado más cortos que el paso, la UI.
+- Regresión (2026-11-07, Linux sin pantalla, `4b9b269`, `-m "not external and not perf"`): los 80 ficheros de `tests/` de transitorios, diodos, Laplace, CI-2 y Mujal-Marín (incluida la matriz trazable): **2749 pasan, 0 fallan**, 117 deseleccionadas, 47 min. Ni la suite completa ni la CI de GitHub se han ejecutado.
 
 **Límites que ya no lo son por tamaño.** Los «2 almacenadores», «2 `K` sobre
 una bobina» y «8 incógnitas en el MNA simbólico» de las versiones anteriores
