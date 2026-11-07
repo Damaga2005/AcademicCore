@@ -5,8 +5,10 @@ Un solo almacenador (C o L) tras la reducción: N condensadores o N bobinas
 en serie o en paralelo (anidados, sin tope de N) se reducen antes a un
 equivalente (`reduccion_almacenadores.py`), cuya impedancia se contrasta con
 la del grupo **original** en el MNA de alterna. Lo que no se reduce a uno
-(un C y un L, dos C separados por una resistencia) es orden ≥ 2 y se rehúsa
-(Laplace/estado, no aquí). Cada tramo temporal trae su circuito:
+(un C y un L, dos C separados por una resistencia), y el grupo que cambia
+entre tramos, es orden ≥ 2: `solve_transitorio` lo pasa a
+`transitorio_orden_n` (Laplace por tramos con el vector de estado completo).
+`solve_con_diodos` y el senoidal siguen exigiendo uno. Cada tramo temporal trae su circuito:
 la conmutación es un cambio de circuito, no un componente nuevo (el
 interruptor como elemento llega con el editor, CI-4).
 

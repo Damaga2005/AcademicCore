@@ -1,5 +1,15 @@
 # Changelog
 
+## 2026-11-07 - Circuitos CI-2: transitorio por tramos de orden N y diodos a tramos sin tope de 8 / 256
+
+Gate: `GATE-CIRCUITS-LAB-CI0-CI5-CIERRE.md` §3.3 (L5 y L10). Sin CI ni suite completa.
+
+- **Motor (L5)**: `solve_transitorio` ya no rehúsa el orden 2 o más. Lo que no se reduce a un almacenador, y el grupo serie/paralelo que cambia entre tramos, pasan a `transitorio_orden_n.py`: cada tramo se resuelve con el circuito transformado de Laplace y las `v_C` e `i_L` de todos los almacenadores; la redistribución de carga al conmutar sale de las condiciones en 0⁻. Nueva condición inicial `EstadoInicial('valores', valores={...})` con todas (no se supone reposo); `'permanente'` las calcula con un DC. Segundos caminos: MNA exacto en `s` real y recombinación (fallan cerrado) y `solve_transient` con todas las `ic` cuando arranca. Hereda los topes y los tipos del transformado (R, L, C, V, I; 24 incógnitas); la antitransformada puede ser numérica (`exacto = False`).
+- **Motor (L10)**: por encima de 8 diodos o 256 combinaciones, `solve_piecewise` ya no rehúsa: plantea un LCP exacto desde un estado base resoluble (q y M con N + 1 DC), lo resuelve por Lemke lexicográfico (`tramos_lcp.py`) y comprueba el estado con el comprobador de siempre. `SolucionTramos` gana `metodo` y `unicidad`: la unicidad del punto solo se afirma con matriz P.
+- **Defecto previo corregido**: `solve_con_diodos` rehusaba el estado enclavado tras un cruce cuando `x(t*)` llegaba redondeado a 50 cifras (un diodo a 10 V).
+- **Pruebas**: `tests/test_circuits_ci2_transitorio_orden_n.py` (13: forma cerrada del RLC, exponencial de matriz de las ecuaciones de estado, conservación de la carga, tres constantes frente a Laplace) y `tests/test_circuits_ci2_diodos_lcp.py` (11: 200 circuitos aleatorios contra la enumeración exhaustiva, cadenas de hasta 40 diodos, 12 Zener, transitorio con 1, 3 y 10 diodos). Cuatro pruebas antiguas que esperaban «orden 2» rehusado comprueban ahora el paso al orden N.
+- **No verificado**: el senoidal y el transitorio con diodos siguen con un almacenador; dependientes y fuentes no DC en orden N; dependientes por encima de 8 diodos; más de 40 diodos; la UI y la CI.
+
 ## 2026-11-07 - Circuitos CI-2: N almacenadores en serie/paralelo, Laplace del circuito hasta 24 incógnitas, recuento real de Mujal-Marín y límites en función de N
 
 Gate: `GATE-CIRCUITS-LAB-CI0-CI5-CIERRE.md` §3.2 y §3.3. Sin CI ni suite completa.

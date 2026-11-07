@@ -370,12 +370,12 @@ grande.
 | L2 | RPS fasorial (`fasores.py` sobre `solve_ac`) | N nudos y N ramas de los tipos `R L C V I E G H F O T` (dependientes, op-amp ideal y transformador ideal), **sin tope**; **una sola ω** por resolución | no lineales (son de CI-9); varias frecuencias a la vez (se superponen a mano, una resolución por ω) | sin tope ≠ verificado |
 | L3 | Acoplos magnéticos con el parser (`spice.py`) | N pares `K`, si cada bobina aparece **como mucho en una** `K` | una bobina en dos o más `K` (va al informe de líneas ignoradas; rechazo intencionado) | — |
 | L4 | Acoplos múltiples (`acoplos.py`) | N bobinas con matriz de inductancias N×N, **sin tope** de N; acepta \|k\| = 1; una sola ω | matriz de inductancias no semidefinida positiva; dependientes; DC y transitorio con acoplos (no existen) | sin tope ≠ verificado |
-| L5 | Transitorio por tramos (`transitorio.py`) | N tramos (conmutaciones), N resistencias y N fuentes **DC** por tramo; **1 almacenador por tramo tras reducir**: desde el 2026-11-07, N condensadores o N bobinas en serie o en paralelo (anidados, sin tope de N) se reducen a un equivalente (`reduccion_almacenadores.py`), con la impedancia contrastada con el grupo original en el MNA de alterna | lo que no es serie/paralelo (un C y un L, dos C separados por una resistencia, un nudo interno con otra conexión, puentes): sigue siendo orden 2 o más y se rehúsa; un grupo que cambia entre tramos (redistribución impulsiva); un C o L con `ic` propio (no se fusiona); fuentes no DC; Zener; Rth no pasiva | en C en serie y L en paralelo `x(t)` es la del equivalente (`x_es_de_ref = False`), no la de cada elemento; con diodos la reducción no se contrasta con el original en el transitorio (sí por impedancia) |
+| L5 | Transitorio por tramos (`transitorio.py` + `transitorio_orden_n.py`) | N tramos, N resistencias y N fuentes **DC** por tramo. **Un almacenador** tras reducir N C o N L en serie/paralelo (`reduccion_almacenadores.py`): tres constantes, como antes. **Desde el 2026-11-07, N almacenadores**: lo que no se reduce a uno (un C y un L, C separados por R, puentes) y el grupo que cambia entre tramos van a `transitorio_orden_n`, que resuelve cada tramo con el circuito transformado (L7) y el vector de estado de **todos** los C y L (`EstadoInicial('valores')` o `'permanente'`); la redistribución de carga al conmutar sale de las condiciones en 0⁻ | en orden N: dependientes, diodos, K (el transformado solo cubre R, L, C, V, I); más incógnitas o almacenadores que L7; una sola condición inicial con varios almacenadores (no se supone reposo); permanente previo que no fija cada estado (C en serie flotantes); una L con corriente que sale del circuito; en todos: fuentes no DC, Zener, Rth no pasiva | en orden N, x(t) es exacta si las raíces lo son (L8); si no, numérica de Aberth (L9, `exacto = False`, techo práctico grado 20); el estado pasa entre tramos redondeado a 50 cifras; el contraste con `solve_transient` falta donde las `ic` forman lazos de C (se dice en la traza) |
 | L6 | Transitorio con fuente sinusoidal (`transitorio_senoidal.py`) | 1 almacenador **tras la misma reducción de L5** (N en serie/paralelo), **1 tramo que empieza en t = 0**, N fuentes DC y senoidales **a la misma ω** | lo que no se reduce a uno; más de un tramo; frecuencias distintas; ondas `step` y `pulse` | `td` se trata como desfase puro, no como retardo de arranque |
 | L7 | Circuito transformado de Laplace (`laplace_circuito.py`) | solo R, L, C, V, I; **incógnitas = (nudos − 1) + fuentes V ≤ 24** (`TOPE_INCOGNITAS`, antes 8; desde el 2026-11-07). Hasta 8 (`TOPE_GAUSS`), Gauss-Jordan sobre funciones racionales, sin cambios; por encima, solo la incógnita pedida por **Bareiss sin fracciones** sobre polinomios, con un mcd al final; con más de 8 incógnitas, además, **≤ 24 almacenadores** (`TOPE_ALMACENADORES`) | dependientes, diodos, K y transformador; más de 24 incógnitas; más de 24 C + L con más de 8 incógnitas | medido una vez, en esta máquina: escalera de 24 incógnitas en 0,12 s; red densa de 13 incógnitas y 25 almacenadores en 2,8 s (Gauss-Jordan tardaba 49,7 s con 9 incógnitas y 11 almacenadores) |
 | L8 | Fracciones parciales exactas (`laplace.py`) | denominador de grado N si las raíces son racionales, más **como mucho 1** cuadrática irreducible. Raíces racionales: divisores si los coeficientes enteros son ≤ 10¹²; por encima, **aislamiento exacto por Sturm** (cadena primitiva entera) y bisección hasta `< 1/(2a²)`, con comprobación exacta (desde el 2026-11-07; antes, la división por tentativa hasta √n no acababa con 40 cifras) | grado > 2 sin raíces racionales; más de una cuadrática irreducible; impropia más allá de δ; ω irracional (100π) | lo rehusado pasa a L9 si se pide `numerico=True`; medido: grado 22 en 5,2 s |
 | L9 | Laplace numérico (`laplace_numerico.py`, Aberth, `exacto = False`) | grado del denominador **≤ 24** (`_TOPE_GRADO`), estrictamente propia, **polos simples**. Desde el 2026-11-07: radio inicial por la cota de Fujiwara (la de Cauchy llegaba a 10⁵² con raíces de 10⁶) y parada **relativa** al módulo de la raíz (`< 10⁻³²`); la recombinación a 10⁻³⁰, que falla cerrado, sigue igual | grado > 24; polos múltiples no racionales; impropias. **Medido: en una escalera RLC, grado 20 converge y grado 22 no** (el ruido relativo de `DecimalComplex`, a 50 cifras fijas, sube a ~10⁻³¹); se rehúsa en voz alta | aproximado y rotulado como tal; el techo real depende del condicionamiento, no solo del grado |
-| L10 | Diodos a tramos (`tramos.py`) | **N ≤ 8 diodos** y **producto de estados ≤ 256** (2 por diodo y 3 por Zener: por ejemplo 8 diodos, o 5 Zener, o 2 Zener + 5 diodos) | más de 8 diodos o más de 256 combinaciones (el punto se resuelve con Newton, sin pasos); Zener con `Rs ≠ 0`; transitorio con Zener | Zener sin resistencia dinámica ni fuga inversa |
+| L10 | Diodos a tramos (`tramos.py` + `tramos_lcp.py`) | **Hasta 8 diodos y 256 estados**: enumeración exhaustiva (decide cuántos estados son consistentes). **Desde el 2026-11-07, N diodos sin tope en el código**: por encima, complementariedad lineal (LCP) desde un estado base resoluble, con q y M medidos con N + 1 DC exactos (un par por diodo y dos por Zener), Lemke lexicográfico y el estado comprobado con el mismo comprobador de hipótesis | Zener con `Rs ≠ 0`; transitorio con Zener; por encima de 8 / 256: Lemke en un rayo con M no semidefinida (dependientes) se rehúsa sin conclusión; ningún estado base que resuelva en DC | por encima de 8 / 256 la unicidad del **punto** solo se afirma con matriz P (`unicidad = 'probada'`); si no, `no_comprobada` (diodos ideales en paralelo, Zener). Zener sin resistencia dinámica ni fuga. Sin tope ≠ verificado: medido hasta 40 diodos en serie (2,6 s) y 12 Zener (3¹² combinaciones) |
 | L11 | Equivalente simbólico serie/paralelo (`simbolico.py`) | **≤ 12 símbolos** distintos (`TOPE_SIMBOLOS`) | más de 12 símbolos | — |
 | L12 | MNA simbólico (`mna_simbolico.py`) | **≤ 12 incógnitas** (`TOPE_MNA`); coste `2^N·N`; medido una sola vez en una máquina: N = 10 en 0,3 s, 12 en 1,4 s, 14 en 8 s y 16 en 44 s | más de 12 incógnitas (los exámenes por encima van por `MnaS` en `s` real a 50 cifras) | tiempos de una sola medición, sin garantía |
 | L13 | Característica vo(vi) con diodos (`tramos.barrido_caracteristica`) | N ≥ 2 valores de la entrada, **sin tope** de puntos; cada punto hereda la cota de L10; las rupturas se localizan por bisección de 60 pasos (numérica y declarada) | menos de 2 valores. Solo se busca una ruptura entre dos puntos **con estados distintos**: si entre dos puntos vecinos el estado cambia y vuelve, ese tramo no se ve (la resolución depende de los N valores que se den) | los barridos de `mna/analysis.py` (≤ 2 000 puntos, Monte Carlo ≤ 10 000, peor caso ≤ 10 parámetros) son de CI-6, no de CI-2 |
@@ -461,14 +461,92 @@ tocado. Ni la suite completa ni la CI de GitHub se han ejecutado.
 numérica en redes mal condicionadas, tiempos garantizados (todos son de una
 medición en esta máquina), la UI y la CI.
 
+**Cambio del motor (2026-11-07): L5 sin límite de orden.**
+`solve_transitorio` sigue resolviendo por tres constantes lo que se reduce a un
+almacenador (sin cambios). Lo demás ya no se rehúsa: si tras reducir queda más
+de un C o L, o si el grupo serie/paralelo cambia entre tramos, pasa a
+`transitorio_orden_n.solve_transitorio_orden_n`. Por tramo: MNA en `s` con las
+condiciones de **todos** los almacenadores como fuentes; `v_C(s) = V_a − V_b` e
+`i_L(s) = (V_a − V_b)/(s·L) + i_L(0⁻)/s`; antitransformada exacta (L8) o
+numérica (L9, rotulada); el estado de todos al final del tramo pasa al siguiente
+a 50 cifras. Condición inicial: `EstadoInicial('valores', valores={...})` con
+todos (no se supone reposo) o `'permanente'` (un DC con los C abiertos y las L
+en corto). Segundos caminos: las `V(s)` de los nudos de los almacenadores contra
+el MNA exacto en `s` real (otro motor) y la recombinación exacta, que fallan
+cerrado; y `x(t)` contra `solve_transient` con todas las `ic` cuando ese motor
+arranca (si no, la traza lo dice).
+
+- Evidencia local (`tests/test_circuits_ci2_transitorio_orden_n.py`, 13 pruebas):
+  RLC serie sub y sobreamortiguado contra la forma cerrada a mano (v_C e i_L, a
+  10⁻¹²); escaleras RC de 2, 3 y 5 etapas con conmutación contra la
+  **exponencial de matriz** de las ecuaciones de estado escritas a mano
+  (`mpmath.expm`, a 10⁻²⁵; con 3 y 5 etapas la vía es la numérica y se
+  comprueba que lo rotula); un condensador que entra en paralelo con otro
+  contra la **conservación de la carga**; el permanente previo de un C y un L
+  contra el cálculo a mano; un problema de orden 1 resuelto por los dos motores
+  (tres constantes y Laplace) a 10⁻⁴⁰; rechazos (una sola condición inicial,
+  faltan condiciones, L que sale con corriente, dependientes, C en serie que el
+  permanente no fija).
+- Cuatro pruebas antiguas esperaban «orden 2» rehusado (en
+  `test_circuits_ci2_transitorio.py` y `test_circuits_ci2_reduccion_almacenadores.py`):
+  ahora comprueban que el caso pasa al orden N (y que con una sola condición
+  inicial lo dice).
+- No cubierto: fuentes no DC y diodos en orden N, el senoidal (L6, sin cambios),
+  tramos con más incógnitas que L7, la UI.
+
+**Cambio del motor (2026-11-07): L10 sin tope de diodos.**
+Hasta 8 diodos y 256 combinaciones, la enumeración de siempre. Por encima,
+`tramos_lcp.resuelve_lcp`: cada diodo es un par complementario (`i ≥ 0`,
+`w ≥ 0`, `i·w = 0`; el Zener, dos); desde un estado base que resuelve en DC (un
+bosque de diodos ON que ata a masa los nudos que solo llegan por diodos) lo
+dependiente es `y = q + M·u`, con q y M medidos con N + 1 DC exactos; Lemke
+lexicográfico (no cicla) da un estado y el comprobador de hipótesis de siempre
+(`_prueba_mixto`, circuito equivalente nuevo) lo confirma o no se muestra. Un
+rayo con la parte simétrica de M semidefinida prueba que no hay estado
+(`ModeloInconsistente`); sin semidefinida, se rehúsa sin conclusión.
+
+- **Lo que no se sabe**: la enumeración dice cuántos estados cuadran; Lemke da
+  uno. La unicidad del **punto** solo se afirma con matriz P (parte simétrica
+  definida positiva); diodos ideales en paralelo y Zener dan `no_comprobada`. La
+  etiqueta puede no ser única ni con matriz P: un diodo con `i = 0` y `v = Vγ` a
+  la vez cuadra ON y OFF (lo encontró la prueba aleatoria, semilla 30).
+- **Etiquetas de frontera**: un mismo punto de Lemke puede leerse con varias
+  etiquetas si hay diodos con `i = 0` y `w = 0`. «Todos OFF» en una cadena en
+  serie deja nudos flotando y el comprobador no lo puede confirmar; se prueba
+  primero la etiqueta del estado base (que resuelve en DC) y después la otra.
+  Si ninguna se confirma, falla cerrado (`InvarianteRota`).
+- **Defecto previo encontrado y corregido** (`solve_con_diodos`, también con
+  la enumeración): tras un cruce, `x(t*)` llegaba redondeado a 50 cifras
+  (6,999… en vez de 7) y el estado enclavado (Rth = 0, τ = 0) se rehusaba por
+  «movimiento». Pasaba con **un** diodo a 10 V; con 5 V el redondeo caía justo
+  y la prueba de siempre no lo veía. Ahora, justo tras un cruce, una diferencia
+  ≤ 10⁻⁴⁰ relativa cuenta como enclavado (y se anota en la traza).
+- Evidencia local (`tests/test_circuits_ci2_diodos_lcp.py`, 11 pruebas): **200
+  circuitos aleatorios** de 2 a 6 diodos (ideal, Vγ, Vγ+Rs, Zener) con el LCP
+  forzado contra la enumeración exhaustiva (otro algoritmo): mismo resultado
+  (estado o inconsistente) en los 200; mismo estado y tensiones exactas cuando
+  es único; uno de los consistentes, y las mismas corrientes si la unicidad es
+  «probada», cuando no; cadenas de 9, 20 y 40 diodos y un banco de 12 Zener
+  contra la forma cerrada; unicidad probada y no comprobada; inconsistencia
+  por rayo; Lemke en LCP pequeños con solución conocida; el transitorio con
+  1, 3 y 10 diodos en serie sobre un C (10 por el LCP) contra `t*` a mano
+  (`τ·ln(10/(10 − 0,7·n))`, a 10⁻¹²) y el valor enclavado exacto. Mutación: invertir el
+  sentido de la fuente de corriente de los pares inactivos hace fallar 5 de las
+  8.
+- No cubierto: más de 40 diodos, dependientes por encima de 8 diodos, el
+  transitorio con diodos por encima de 8 más allá de la cadena en serie
+  (medido una vez: 10 diodos, unos 50 s, por los DC del LCP en cada instante
+  de cambio), la UI.
+
 **Límites que ya no lo son por tamaño.** Los «2 almacenadores», «2 `K` sobre
 una bobina» y «8 incógnitas en el MNA simbólico» de las versiones anteriores
 eran cotas fijas que se citaban por el ejemplo con el que aparecieron. Hoy:
-el orden ≥ 2 va por L7–L9, con N incógnitas ≤ 24 (antes 8) y grado ≤ 24 (en la práctica ≤ 20 por la vía numérica en redes mal condicionadas); los acoplos
+el orden ≥ 2 va por L7–L9 (y, desde el 2026-11-07, el transitorio por tramos de L5 también), con N incógnitas ≤ 24 (antes 8) y grado ≤ 24 (en la práctica ≤ 20 por la vía numérica en redes mal condicionadas); los acoplos
 múltiples van por L4, con N bobinas; y el MNA simbólico llega a 12. **Siguen
-siendo fijas** las cotas de L5 y L6 (un almacenador por tramo **después** de
-reducir serie y paralelo y, en senoidal, un solo tramo), L7 (24 incógnitas en `s`, y 24 almacenadores por encima de 8 incógnitas), L10 (8 diodos o 256 estados),
-L11 y L12 (12 símbolos o incógnitas) y L9 (grado 24).
+siendo fijas** las cotas de L6 (un almacenador por tramo **después** de
+reducir serie y paralelo y un solo tramo), L7 (24 incógnitas en `s`, y 24 almacenadores por encima de 8 incógnitas; el orden N de L5 las hereda),
+L11 y L12 (12 símbolos o incógnitas) y L9 (grado 24). L10 ya no tiene tope de
+diodos desde el 2026-11-07, pero por encima de 8 / 256 la unicidad no siempre se decide.
 
 **Lo que esta tabla no prueba:** que la lista sea exhaustiva (salió de leer
 constantes y `raise` de los módulos citados; puede haber rechazos implícitos
