@@ -84,10 +84,10 @@ TOLERANCIA = Fraction(1, 10 ** 12)
 #: tipos que el transformado sabe llevar a `s` (y que el dibujo y el grafo
 #: simbólico, que importan esta tupla, saben pintar)
 TIPOS = ("R", "L", "C", "V", "I")
-#: desde el 2026-11-07, además: fuentes dependientes (E, G, H, F) y op-amp
-#: ideal (O), con el estampado de `mna/problem.py`; sus ganancias son números
-#: reales, así que en `s` no cambian
-TIPOS_DEPENDIENTES = ("E", "G", "H", "F", "O")
+#: desde el 2026-11-07, además: fuentes dependientes (E, G, H, F), op-amp
+#: ideal (O) y transformador ideal (T), con el estampado de `mna/problem.py`;
+#: sus ganancias y razones son números reales, así que en `s` no cambian
+TIPOS_DEPENDIENTES = ("E", "G", "H", "F", "O", "T")
 #: ramas con incógnita de corriente propia
 _RAMAS_V = ("V", "E", "H", "O")
 
@@ -300,6 +300,10 @@ def _mna_en_s(circuito: Circuit, iniciales: dict, escalon: bool = True):
     from academic_core.domain.circuits.mna.problem import _EXPECTED_DIMENSION
     for c in circuito.components:
         t = c.type.upper()
+        if t == "T" and (c.value is None or c.value.dimension != _EXPECTED_DIMENSION[t]
+                         or c.value.to_base() == 0):
+            raise EntradaInvalida(f"{c.ref}: la razón de un transformador ideal "
+                                  f"es un número distinto de 0")
         if t in ("E", "G", "H", "F"):
             # la misma comprobación que mna/problem.py: una E de «2 V» no es una
             # ganancia (el segundo camino la rechazaría y el sello quedaría sin
@@ -320,8 +324,12 @@ def _mna_en_s(circuito: Circuit, iniciales: dict, escalon: bool = True):
             raise EntradaInvalida(str(exc)) from exc
     ref = halla_ref(circuito)
     nodos = tuple(sorted(n for n in circuito.nets if n != ref))
+    # ramas con incógnita de corriente: fuentes V, E, H, O y las dos patas de
+    # cada transformador ideal («T1:1» primario, «T1:2» secundario)
     fuentes_v = tuple(sorted(
-        c.ref for c in circuito.components if c.type.upper() in _RAMAS_V))
+        c.ref for c in circuito.components if c.type.upper() in _RAMAS_V)) + tuple(sorted(
+        f"{c.ref}:{k}" for c in circuito.components if c.type.upper() == "T"
+        for k in (1, 2)))
     n = len(nodos) + len(fuentes_v)
     if n > TOPE_INCOGNITAS:
         raise EntradaInvalida(
@@ -531,6 +539,21 @@ def _estampa_dependientes(circuito, iniciales, escalon, matriz, rhs, indice, idx
                 aplica(ip, f, beta, True)
             if im is not None:
                 aplica(im, f, beta, False)
+        elif t == "T":
+            # i1 = corriente 1→2, i2 = corriente 3→4 (las dos salen de su pin +);
+            # V(3) − V(4) − n·(V(1) − V(2)) = 0 en la fila k1, i1 + n·i2 = 0 en k2
+            n = Racional.const(Fraction(c.value.to_base()))
+            p1, p2 = idx(c.pins["1"]), idx(c.pins["2"])
+            s1, s2 = idx(c.pins["3"]), idx(c.pins["4"])
+            k1, k2 = indice[f"{c.ref}:1"], indice[f"{c.ref}:2"]
+            for fila, col, v in ((p1, k1, uno), (p2, k1, -uno), (s1, k2, uno), (s2, k2, -uno)):
+                if fila is not None:
+                    matriz[fila][col] += v
+            for col, v in ((s1, uno), (s2, -uno), (p1, -n), (p2, n)):
+                if col is not None:
+                    matriz[k1][col] += v
+            matriz[k2][k1] += uno
+            matriz[k2][k2] += n
 
 
 def _coste(entrada: Racional) -> tuple:
@@ -847,8 +870,8 @@ def circuito_en_s(circuito: Circuit, s: Fraction, iniciales: dict,
         t = c.type.upper()
         if t == "R":
             chk.add(Component(c.ref, "R", c.value, dict(c.pins)))
-        elif t in ("E", "G", "O"):
-            chk.add(c)  # ganancias reales: iguales en cualquier s
+        elif t in ("E", "G", "O", "T"):
+            chk.add(c)  # ganancias y razón reales: iguales en cualquier s
         elif t in ("H", "F"):
             ctrl = str(c.parameters["control_ref"]).upper()
             if ctrl in amperimetro:
@@ -866,13 +889,17 @@ def circuito_en_s(circuito: Circuit, s: Fraction, iniciales: dict,
             pl = pines(c)
             chk.add(Component(rref, "R", Quantity(_dec(s * v), ohm), pl))
             despues = f"s·L = {_num(s * v)} Ω"
-            destinos = [rref]
+            destinos = [rref] + ([amperimetro[c.ref.upper()]]
+                                 if c.ref.upper() in amperimetro else [])
             if i0:
                 iref = libre("I")
                 chk.add(Component(iref, "I", Quantity(_dec(-i0 / s), amp),
                                   {"+": pl["1"], "-": pl["2"]}))
                 despues += f" ∥ {_num(-i0 / s)} A (c.i. como fuente)"
                 destinos.append(iref)
+            if c.ref.upper() in amperimetro:
+                despues += (f", con amperímetro {amperimetro[c.ref.upper()]} (0 V) "
+                            f"en serie: su corriente controla una H o una F")
             avisa(c.ref, "bobina", despues,
                   "en s la bobina es s·L en serie con −L·i(0⁻)", destinos)
         elif t == "C":
@@ -882,13 +909,17 @@ def circuito_en_s(circuito: Circuit, s: Fraction, iniciales: dict,
             pc = pines(c)
             chk.add(Component(rref, "R", Quantity(_dec(1 / (s * v)), ohm), pc))
             despues = f"1/(s·C) = {_num(1 / (s * v))} Ω"
-            destinos = [rref]
+            destinos = [rref] + ([amperimetro[c.ref.upper()]]
+                                 if c.ref.upper() in amperimetro else [])
             if v0:
                 iref = libre("I")
                 chk.add(Component(iref, "I", Quantity(_dec(v0 * v), amp),
                                   {"+": pc["1"], "-": pc["2"]}))
                 despues += f" ∥ {_num(v0 * v)} A (c.i. como fuente)"
                 destinos.append(iref)
+            if c.ref.upper() in amperimetro:
+                despues += (f", con amperímetro {amperimetro[c.ref.upper()]} (0 V) "
+                            f"en serie: su corriente controla una H o una F")
             avisa(c.ref, "condensador", despues,
                   "en s el condensador es 1/(s·C) en serie con v(0⁻)/s",
                   destinos)
@@ -987,7 +1018,7 @@ def resolver_laplace(circuito: Circuit, nodo: str, condiciones=None,
             motivo=f"el circuito no tiene el nudo {nodo!r}: hay "
                    f"{', '.join(sorted(circuito.nets))}", traza=traza)
     traza.anade("FORMULATE", "LAPLACE", "MNA en s",
-                antes=f"{len(nodos)} nudos + {len(fuentes_v)} fuentes V",
+                antes=f"{len(nodos)} nudos + {len(fuentes_v)} corrientes de rama (V, E, H, O, T)",
                 despues=f"matriz {len(rhs)}×{len(rhs)} de funciones racionales",
                 sustitucion="fuentes DC como escalón (V₀/s, I₀/s)" if escalon
                 else "fuentes constantes (V₀)",

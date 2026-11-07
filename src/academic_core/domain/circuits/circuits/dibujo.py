@@ -972,17 +972,17 @@ def a_laplace(circuito: Circuit, s, condiciones: dict | None = None,
     dibujar algo que no es.
     """
     from academic_core.domain.circuits.circuits.laplace_circuito import (
-        TIPOS, circuito_en_s,
+        TIPOS, TIPOS_DEPENDIENTES, circuito_en_s,
     )
     from academic_core.domain.circuits.circuits.solver import resolver_dc
 
     fuera = sorted({c.type.upper() for c in circuito.components
-                    if c.type.upper() not in TIPOS})
+                    if c.type.upper() not in TIPOS + TIPOS_DEPENDIENTES})
     if fuera:
         return Transformacion(
             "laplace", circuito, (), False,
-            f"el transformado a s cubre R, L, C, V e I; fuera: "
-            f"{', '.join(fuera)} (eso es CI-9/CI-5)")
+            f"el transformado a s cubre R, L, C, V, I, E, G, H, F, O y T; "
+            f"fuera: {', '.join(fuera)} (eso es CI-9/CI-5)")
     try:
         sigma = Fraction(str(s).strip().replace(",", "."))
     except (ValueError, ZeroDivisionError):
@@ -1050,16 +1050,22 @@ def a_laplace_simbolico(circuito: Circuit, condiciones: dict | None = None,
         acumuladas = [*acumuladas, *elems]
         oc = por_ref.get(ref)
         t = oc.type.upper() if oc is not None else ""
-        if t == "R":
-            continue    # no cambia: el paso 0 ya lo trae
+        if t in ("R", "E", "G", "H", "F", "O", "T"):
+            continue    # no cambia en s: el paso 0 ya lo trae
         if t in ("L", "C"):
             antes = "bobina" if t == "L" else "condensador"
             motivo_p = ("en s la bobina es s·L (en serie con −L·i(0⁻))"
                         if t == "L" else
                         "en s el condensador es 1/(s·C) (en serie con v(0⁻)/s)")
-            despues = etiq[elems[0].ref]
-            if len(elems) > 1:
-                despues += f" ∥ {etiq[elems[1].ref]} (c.i. como fuente)"
+            imped = [e for e in elems if e.tipo == "R"]
+            fuente = [e for e in elems if e.tipo == "I"]
+            amper = [e for e in elems if e.tipo == "V"]
+            despues = etiq[imped[0].ref]
+            if fuente:
+                despues += f" ∥ {etiq[fuente[0].ref]} (c.i. como fuente)"
+            if amper:
+                despues += f", con amperímetro {amper[0].ref} (0 V) en serie"
+                motivo_p += "; su corriente controla una H o una F"
         else:           # V, I: la DC como escalón
             antes = "fuente DC"
             u0 = "V₀/s" if t == "V" else "I₀/s"

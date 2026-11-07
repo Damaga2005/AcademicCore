@@ -15,8 +15,12 @@ Oráculos independientes:
 * la **exponencial de matriz** de las ecuaciones de estado (`mpmath.expm`) en un
   transitorio de orden 2 con un seguidor E entre etapas.
 
-No cubre: el transformador ideal T (sigue `UNSUPPORTED`), ni el dibujo y el grafo
-simbólico en `s` (siguen sin dependientes: usan `TIPOS`, que no cambia).
+También el transformador ideal T (dos patas, como `mna/problem.py`). El dibujo y
+el grafo simbólico en `s` con dependientes se prueban en
+`test_circuits_ci3_laplace_dependientes.py`.
+
+No cubre: una H o F controlada por la corriente de un transformador (se rehúsa,
+como en el motor de DC).
 """
 
 from __future__ import annotations
@@ -137,11 +141,46 @@ def test_f_encadenada_y_control_circular():
     assert LC.resolver_laplace(lazo, "b").estado == "INVALID_INPUT"
 
 
-def test_transformador_ideal_sigue_fuera():
-    c = rc(Circuit("t"))
-    c.add(Component("T1", "T", q("2"), {"1": "b", "2": "0", "3": "d", "4": "0"}))
-    r = LC.resolver_laplace(c, "b")
-    assert r.estado == "UNSUPPORTED" and "tipo T" in r.motivo
+def test_transformador_ideal_con_rc_en_el_secundario():
+    # Visto desde el secundario: Vth = n·V1 = 2 V, Rth = n²·R1 + R2 = 800 Ω, τ = 0,8 ms
+    c = Circuit("trafo")
+    c.add(comp("V1", "V", "1 V", {"+": "a", "-": "0"}))
+    c.add(comp("R1", "R", "100 ohm", {"1": "a", "2": "p"}))
+    c.add(Component("T1", "T", q("2"), {"1": "p", "2": "0", "3": "s", "4": "0"}))
+    c.add(comp("R2", "R", "400 ohm", {"1": "s", "2": "b"}))
+    c.add(comp("C1", "C", "1 uF", {"1": "b", "2": "0"}))
+    r = resuelve(c, "b")
+    assert r.vs_texto == "2500/(s^2 + 1250*s)"
+    for t in ("0.0002", "0.003"):
+        assert cerca(r.evalua(F(t)), 2 * (1 - math.exp(-1250 * float(t)))), t
+
+
+def test_transformador_ideal_con_bobina_en_el_primario_y_condicion_inicial():
+    # L1 en paralelo con el primario; carga R2 en el secundario reflejada R2/n²
+    # = 250 Ω ∥ R1 = 1 kΩ con V1 = 0: i_L decae con τ = L/(R1 ∥ R2/n²) = 1/200 s
+    c = Circuit("trafo-l")
+    c.add(comp("V1", "V", "0 V", {"+": "a", "-": "0"}))
+    c.add(comp("R1", "R", "1 kohm", {"1": "a", "2": "p"}))
+    c.add(comp("L1", "L", "1 H", {"1": "p", "2": "0"}))
+    c.add(Component("T1", "T", q("2"), {"1": "p", "2": "0", "3": "s", "4": "0"}))
+    c.add(comp("R2", "R", "1 kohm", {"1": "s", "2": "0"}))
+    r = resuelve(c, "p", condiciones={"L1": F(1, 100)})
+    # v_p = −i_L·Rp, Rp = 200 Ω: v_p(t) = −2·e^{−200 t}
+    for t in ("0", "0.004", "0.02"):
+        assert cerca(r.evalua(F(t)), -2 * math.exp(-200 * float(t))), t
+
+
+def test_razon_cero_y_control_por_un_transformador_se_rechazan():
+    c = rc(Circuit("t0"))
+    c.add(Component("T1", "T", q("0"), {"1": "b", "2": "0", "3": "d", "4": "0"}))
+    c.add(comp("R2", "R", "1 kohm", {"1": "d", "2": "0"}))
+    assert LC.resolver_laplace(c, "b").estado == "INVALID_INPUT"
+    d = rc(Circuit("tctrl"))
+    d.add(Component("T1", "T", q("2"), {"1": "b", "2": "0", "3": "d", "4": "0"}))
+    d.add(comp("R2", "R", "1 kohm", {"1": "d", "2": "0"}))
+    d.add(Component("F1", "F", q("2"), {"+": "0", "-": "e"}, {"control_ref": "T1"}))
+    d.add(comp("R3", "R", "1 kohm", {"1": "e", "2": "0"}))
+    assert LC.resolver_laplace(d, "e").estado == "UNSUPPORTED"
 
 
 def test_transitorio_orden_dos_con_seguidor_entre_etapas_contra_expm():
