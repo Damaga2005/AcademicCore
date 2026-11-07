@@ -1,6 +1,6 @@
 # Changelog
 
-## 2026-11-07 - Circuitos CI-2: N almacenadores en serie/paralelo en los transitorios, recuento real de Mujal-Marín y límites en función de N
+## 2026-11-07 - Circuitos CI-2: N almacenadores en serie/paralelo, Laplace del circuito hasta 24 incógnitas, recuento real de Mujal-Marín y límites en función de N
 
 Gate: `GATE-CIRCUITS-LAB-CI0-CI5-CIERRE.md` §3.2 y §3.3. Sin CI ni suite completa.
 
@@ -9,6 +9,11 @@ Gate: `GATE-CIRCUITS-LAB-CI0-CI5-CIERRE.md` §3.2 y §3.3. Sin CI ni suite compl
 - **Pruebas**: `tests/test_circuits_ci2_reduccion_almacenadores.py` (17), con oráculos de forma cerrada y `resolver_laplace` sobre el circuito sin reducir. Regresión de 55 ficheros relacionados: 1954 pasan, 0 fallan, 103 `external` sin ejecutar.
 - **Documentación**: recuento de Mujal-Marín cap. 7–15 corregido (234 de 239 con prueba y 5 fuera por incoherencias del libro; antes decía 222 y 17). Tabla L1–L15 con los límites del motor en función de N.
 - **No verificado**: N > 40, fuentes dependientes dentro del grupo, el contraste con el transitorio numérico del circuito original (`solve_transient` no admite lazos de C con `ic`), la UI y la CI.
+- **Motor (L7)**: el circuito transformado de Laplace pasa de 8 a **24 incógnitas**. Por encima de 8 se resuelve solo la incógnita pedida por Bareiss sin fracciones; tope adicional de 24 almacenadores. Medido una vez: escalera de 24 incógnitas en 0,12 s; Gauss-Jordan tardaba 49,7 s con una red densa de 9.
+- **Motor (L8)**: con coeficientes > 10¹², las raíces racionales se aíslan por Sturm, de forma exacta. Antes, la división por tentativa hasta √n no acababa (> 500 s con 12 incógnitas).
+- **Motor (L9)**: Aberth usa el radio de Fujiwara y una parada relativa. Con grado 14 no convergía; ahora converge hasta grado 20 en una escalera RLC. Grado 22 no converge (50 cifras fijas de `DecimalComplex`) y se rehúsa en voz alta.
+- **Defecto propio corregido**: `factoriza` buscaba las raíces una sola vez y perdía las que solo aparecen tras dividir por `s`. Lo detectaron 15 pruebas.
+- **Pruebas**: `tests/test_circuits_ci2_laplace_bareiss.py` (22), con Gauss-Jordan, MNA en `s` real y `mpmath.invertlaplace` como oráculos. Regresión de Laplace: 2225 pasan. Indirectas: 1949 pasan y 1 falla, ya previa en `9fdef35` (`test_circuits_ci12_ui_render`).
 
 ## 2026-11-07 - Circuitos CI-R: cierre del renombrado por decisión del usuario (con salvedades)
 

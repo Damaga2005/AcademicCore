@@ -448,8 +448,14 @@ todos los de CI-2 y Mujal-Marín. **Primera ejecución: 15 fallos** por un defec
 de este mismo cambio (`factoriza` buscaba las raíces racionales una sola vez y,
 con término independiente 0, el método de divisores solo propone 0: la raíz
 −1000 de `s(s+1000)` se perdía); corregido en el commit siguiente. **Segunda
-ejecución: 2225 pasan, 0 fallan.** Ni la suite completa ni la CI de GitHub se
-han ejecutado.
+ejecución: 2225 pasan, 0 fallan.** Además, los 58 ficheros que ejercitan de
+forma indirecta los módulos que llaman a Laplace (`application/circuits.py`,
+`dibujo`, `grafo_simbolico`, `respuesta_general`, `circuitos_basicos`,
+`analisis_filtros`; `-m "not external and not perf"`): 1949 pasan, 26 omitidas
+y **1 falla**, `test_circuits_ci12_ui_render.py::test_un_lienzo_sin_datos_no_dibuja_nada`.
+Esa prueba **falla igual en `9fdef35`** (antes de estos cambios) ejecutada sola,
+y en esta rama pasa sola: es previa, inestable y ajena a este cambio; no se ha
+tocado. Ni la suite completa ni la CI de GitHub se han ejecutado.
 
 **No cubierto**: más de 24 incógnitas o almacenadores, grado ≥ 22 por la vía
 numérica en redes mal condicionadas, tiempos garantizados (todos son de una
