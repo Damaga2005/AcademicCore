@@ -37,7 +37,6 @@ from academic_core.domain.circuits.circuits.reduccion_almacenadores import (
     Grupo, Reduccion, reduce_almacenadores, verifica_grupo,
 )
 from academic_core.domain.circuits.circuits.tramos import ModeloDiodo
-from academic_core.domain.circuits.mna.errors import UnsupportedElementError
 from academic_core.domain.circuits.units import Quantity, parse_quantity as q, parse_unit
 
 R = Fraction(1000)
@@ -174,14 +173,14 @@ def test_x_es_de_ref_solo_cuando_la_magnitud_es_comun():
 
 
 # --------------------------------------------------------------------------- #
-# Lo que no se reduce sigue rehusado
+# Lo que no se reduce va al orden N (antes se rehusaba)
 # --------------------------------------------------------------------------- #
 
 def test_un_c_y_un_l_no_se_reducen():
     c = fuente_r()
     c.add(comp("C1", "C", "1 uF", {"1": "n2", "2": "0"}))
     c.add(comp("L1", "L", "1 mH", {"1": "n2", "2": "0"}))
-    with pytest.raises(UnsupportedElementError, match="orden 2"):
+    with pytest.raises(EntradaInvalida, match="sola no basta"):  # va a orden N
         solve(c, "C1")
 
 
@@ -190,7 +189,7 @@ def test_nudo_interno_con_otra_conexion_no_es_serie():
     c.add(comp("C1", "C", "1 uF", {"1": "n2", "2": "a"}))
     c.add(comp("C2", "C", "1 uF", {"1": "a", "2": "0"}))
     c.add(comp("R2", "R", "1 kohm", {"1": "a", "2": "0"}))
-    with pytest.raises(UnsupportedElementError, match="orden 2"):
+    with pytest.raises(EntradaInvalida, match="sola no basta"):  # va a orden N
         solve(c, "C1")
 
 
@@ -199,7 +198,7 @@ def test_elemento_con_ic_propio_no_se_fusiona():
     c.add(comp("C1", "C", "1 uF", {"1": "n2", "2": "0"}))
     c.add(comp("C2", "C", "1 uF", {"1": "n2", "2": "0"},
                {"ic": Quantity(Decimal(1), parse_unit("V"))}))
-    with pytest.raises(UnsupportedElementError, match="orden 2"):
+    with pytest.raises(EntradaInvalida, match="sola no basta"):  # va a orden N
         solve(c, "C1")
 
 
@@ -209,7 +208,9 @@ def test_el_grupo_no_puede_cambiar_entre_tramos():
     a.add(comp("C2", "C", "1 uF", {"1": "n2", "2": "0"}))
     b = fuente_r()
     b.add(comp("C1", "C", "1 uF", {"1": "n2", "2": "0"}))
-    with pytest.raises(EntradaInvalida, match="cambia entre tramos"):
+    # 2026-11-07: ya no se rehúsa; va a orden N (la carga se redistribuye, ver
+    # test_circuits_ci2_transitorio_orden_n.py), que pide todas las condiciones
+    with pytest.raises(EntradaInvalida, match="sola no basta"):
         T.solve_transitorio([T.Tramo(a, Fraction(0), Fraction(1, 1000)),
                              T.Tramo(b, Fraction(1, 1000), None)], "C1",
                             T.EstadoInicial("valor", Fraction(0)), Traza())

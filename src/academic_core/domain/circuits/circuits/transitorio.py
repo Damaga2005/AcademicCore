@@ -65,13 +65,17 @@ class Tramo:
 class EstadoInicial:
     """De dónde sale x(t0+): valor dado o permanente previo."""
 
-    kind: str  # "valor" | "permanente"
+    kind: str  # "valor" | "permanente" | "valores"
     valor: Fraction = Fraction(0)
     circuito_previo: Circuit | None = None
+    #: solo "valores": ref → v_C(0⁻) o i_L(0⁻) de **cada** almacenador (orden N)
+    valores: dict = field(default_factory=dict)
 
     def __post_init__(self):
-        if self.kind not in ("valor", "permanente"):
+        if self.kind not in ("valor", "permanente", "valores"):
             raise EntradaInvalida(f"estado inicial {self.kind!r}")
+        if self.kind == "valores" and not self.valores:
+            raise EntradaInvalida("estado 'valores' sin valores")
         if self.kind == "permanente" and self.circuito_previo is None:
             raise EntradaInvalida("permanente previo sin circuito previo")
 
@@ -80,12 +84,18 @@ class EstadoInicial:
 class TramoResuelto:
     t_ini: Fraction | Decimal
     t_fin: Fraction | Decimal | None
-    rth: Fraction
-    tau: Fraction
+    rth: Fraction | None     # None en orden N (no hay una Rth que mire)
+    tau: Fraction | None     # None en orden N (hay N polos, no una τ)
     x0: Decimal      # transitorio exacto salvo la exponencial: 50 dígitos
-    xinf: Fraction
+    xinf: Fraction | None    # None si no tiende a un valor (oscila o diverge)
     formula: str
     estados: dict = field(default_factory=dict)  # diodos en el subtramo
+    #: orden N: los sumandos de x(t − t_ini) (laplace.Termino o numéricos)
+    terminos: tuple = ()
+    #: False si los sumandos vienen de Aberth (50 cifras, no exactos)
+    exacto: bool = True
+    #: orden N: el estado de todos los almacenadores al empezar el tramo
+    iniciales: dict = field(default_factory=dict)
 
 
 def _D(x) -> Decimal:
@@ -108,6 +118,13 @@ class SolucionTransitorio:
     #: False si x(t) es la del equivalente y no la del elemento pedido
     #: (C en serie, L en paralelo: el reparto exige condiciones individuales)
     x_es_de_ref: bool = True
+    #: almacenadores del problema: 1 = tres constantes; > 1 = por Laplace
+    almacenadores: int = 1
+
+    @property
+    def exacto(self) -> bool:
+        """False si algún tramo se antitransformó por la vía numérica."""
+        return all(tr.exacto for tr in self.tramos)
 
     def evalua(self, t) -> Decimal:
         """x(t) en el tramo que toca (Decimal 50 dígitos si hay subida)."""
@@ -126,6 +143,10 @@ class SolucionTransitorio:
                 ini = _D(tr.t_ini)
                 fin = None if tr.t_fin is None else _D(tr.t_fin)
             if td >= ini and (fin is None or td <= fin):
+                if tr.tau is None:  # orden N: suma de los sumandos de Laplace
+                    with con_precision():
+                        return sum((term.evalua(td - ini) for term in tr.terminos),
+                                   Decimal(0))
                 xinf = Decimal(tr.xinf.numerator) / Decimal(
                     tr.xinf.denominator)
                 if tr.x0 == xinf:
@@ -155,12 +176,20 @@ def _redes_elemento(circuito: Circuit, ref: str):
     raise EntradaInvalida(f"no hay ningún {ref} en {circuito.name}")
 
 
+class OrdenSuperior(UnsupportedElementError):
+    """Más de un almacenador tras reducir: lo resuelve `transitorio_orden_n`."""
+
+
+class GrupoCambia(EntradaInvalida):
+    """El grupo serie/paralelo cambia entre tramos (redistribución de golpe)."""
+
+
 def _solo_uno(circuito: Circuit, ref: str) -> None:
     otros = [c.ref.upper() for c in circuito.components
              if c.type.upper() in ("C", "L")
              and c.ref.upper() != ref.upper()]
     if otros:
-        raise UnsupportedElementError(
+        raise OrdenSuperior(
             f"hay {', '.join(sorted(otros))} además de {ref} y no se reducen a "
             f"uno por serie/paralelo: es orden 2 o más (Laplace/estado, no tres "
             f"constantes)")
@@ -289,7 +318,7 @@ def _reduce_tramos(tramos: list[Tramo], ref: str, estado: EstadoInicial,
         return _Reducidos(list(tramos), estado, [r.grupo for r in reds], None, True)
     textos = {r.grupo.texto() for r in todos}
     if len(textos) != 1:
-        raise EntradaInvalida(
+        raise GrupoCambia(
             f"el grupo de almacenadores de {ref} cambia entre tramos "
             f"({' / '.join(sorted(textos))}): la conmutación redistribuye carga o "
             f"flujo de golpe y eso no es un transitorio de tres constantes")
@@ -331,8 +360,31 @@ def solve_transitorio(tramos: list[Tramo], ref: str,
             raise EntradaInvalida(
                 f"hueco o solape entre tramos en t = {tramos[i].t_ini}")
     traza = Traza() if traza is None else traza
-    red = _reduce_tramos(tramos, ref, estado, traza)
-    tramos, estado = red.tramos, red.estado
+    originales, estado_original = list(tramos), estado
+    try:
+        red = _reduce_tramos(tramos, ref, estado, traza)
+    except GrupoCambia as exc:
+        traza.anade("CLASSIFY", "TRES_CONSTANTES", "no es de tres constantes",
+                    despues=str(exc), motivo="pasa al transitorio de orden N")
+        return _orden_n(originales, ref, estado_original, traza)
+    orden_n = estado.kind == "valores" and red.texto is not None
+    for tramo in red.tramos:
+        try:
+            _solo_uno(tramo.circuito, ref)
+        except OrdenSuperior as exc:
+            traza.anade("CLASSIFY", "TRES_CONSTANTES", "no es de tres constantes",
+                        despues=str(exc), motivo="pasa al transitorio de orden N")
+            orden_n = True
+            break
+    if orden_n:
+        # sin reducir: cada almacenador con su propia condición inicial
+        return _orden_n(originales, ref, estado_original, traza)
+    if estado.kind == "valores":
+        claves = {str(r).upper(): Fraction(v) for r, v in estado.valores.items()}
+        if ref.upper() not in claves:
+            raise EntradaInvalida(f"'valores' sin la condición de {ref}")
+        estado = EstadoInicial("valor", claves[ref.upper()])
+    tramos = red.tramos
     tipo, redes, valor = _redes_elemento(tramos[0].circuito, ref)
     _mismo_almacen_previo(estado, ref, tipo, redes, valor)
     unidad = "V" if tipo == "C" else "A"
@@ -392,13 +444,24 @@ def solve_transitorio(tramos: list[Tramo], ref: str,
     return sol
 
 
+def _orden_n(tramos, ref, estado, traza):
+    from academic_core.domain.circuits.circuits.transitorio_orden_n import (
+        solve_transitorio_orden_n,
+    )
+    return solve_transitorio_orden_n(tramos, ref, estado, traza)
+
+
 def _verifica_pieza(circuito: Circuit, ref: str, tipo: str, redes: list,
                     t_ini, t_fin, x0: Decimal, tau, evalua_fn, traza: Traza,
-                    etiqueta: str) -> None:
+                    etiqueta: str, ics: dict | None = None,
+                    tolera_fallo: bool = False) -> bool:
     """Un subintervalo contra su gemelo numérico (lineal + `ic`).
 
     Tiempos en Fraction o Decimal indistintamente; la comparación va
     desplazada (el numérico arranca en 0 con la misma condición).
+    ``ics`` (orden N): la `ic` de cada almacenador, no solo la de `ref`.
+    ``tolera_fallo``: si el numérico no arranca (matriz singular con `ic`)
+    devuelve False en vez de romper; si arranca y no coincide, rompe igual.
     """
     from decimal import Decimal as D
     from academic_core.domain.circuits.circuit import Component
@@ -409,14 +472,15 @@ def _verifica_pieza(circuito: Circuit, ref: str, tipo: str, redes: list,
     ini, fin = _D(t_ini), None if t_fin is None else _D(t_fin)
     dur = (fin - ini) if fin is not None else 5 * _D(tau)
     if dur <= 0:
-        return
+        return True
+    ics = {ref.upper(): x0} if ics is None else {k.upper(): v for k, v in ics.items()}
     gemelo = Circuit(f"{circuito.name}-num")
     for c in circuito.components:
-        if c.ref.upper() == ref.upper():
-            unidad = parse_unit("V" if tipo == "C" else "A")
+        if c.ref.upper() in ics:
+            unidad = parse_unit("V" if c.type.upper() == "C" else "A")
             gemelo.add(Component(
                 c.ref, c.type, c.value, dict(c.pins),
-                {**(c.parameters or {}), "ic": Quantity(x0, unidad)},
+                {**(c.parameters or {}), "ic": Quantity(ics[c.ref.upper()], unidad)},
                 dict(c.metadata or {})))
         else:
             gemelo.add(c)
@@ -424,8 +488,15 @@ def _verifica_pieza(circuito: Circuit, ref: str, tipo: str, redes: list,
     cfg = TransientConfig(
         method="TR", tstop=dur, h_init=h, h_min=h, h_max=h,
         reltol=D("1e-9"), abstol=D("1e-12"), adaptive=False)
-    num = solve_transient(gemelo, cfg)
+    try:
+        num = solve_transient(gemelo, cfg)
+    except Exception:  # solo se tolera si se pidió
+        if tolera_fallo:
+            return False
+        raise
     if num.status != TransientStatus.COMPLETED:
+        if tolera_fallo:
+            return False
         raise InvarianteRota(
             f"el numérico no completa {etiqueta}: {num.status}")
     a, b = redes
@@ -464,6 +535,7 @@ def _verifica_pieza(circuito: Circuit, ref: str, tipo: str, redes: list,
                 f"{etiqueta} contra transitorio numérico",
                 despues=f"peor desvío relativo {peor}",
                 motivo="misma EDO y condición con ic; TR tolerancia 1e-9")
+    return True
 
 
 def _verifica_numerico(tramos: list[Tramo], sol: SolucionTransitorio,
