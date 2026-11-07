@@ -4,7 +4,10 @@
 Levanta el límite 2 de `docs/labs/CIRCUITS_FUENTES_PENDIENTES_Y_LIMITES.md`
 **solo dentro del alcance siguiente** (todo lo demás se rehúsa en voz alta):
 
-* un único almacenador (C o L) y un único tramo que empieza en t = 0;
+* un único almacenador (C o L) **tras reducir** serie y paralelo (N
+  condensadores o N bobinas, anidados, sin tope de N; `reduccion_almacenadores.py`)
+  y un único tramo que empieza en t = 0. La impedancia del equivalente se
+  contrasta con la del grupo original en el MNA de alterna;
 * fuentes V/I independientes DC (sin `wave` o `wave` de tipo `dc`) y
   sinusoidales (`wave` de tipo `sine`), todas a **la misma frecuencia**;
   `td` se trata, igual que en `solve_transient`, como un desfase puro
@@ -51,7 +54,8 @@ from academic_core.domain.circuits.circuits.contrato import (
 from academic_core.domain.circuits.circuits.invariantes import InvarianteRota
 from academic_core.domain.circuits.circuits.pasos import Traza
 from academic_core.domain.circuits.circuits.transitorio import (
-    EstadoInicial, _D, _permanente, _redes_elemento, _rth_vista, _solo_uno,
+    EstadoInicial, _D, _permanente, _redes_elemento, _reduce_tramos, _rth_vista,
+    _solo_uno, Tramo,
 )
 from academic_core.domain.circuits.math.linsolve.problem import NumericMode
 from academic_core.domain.circuits.math.trig import (
@@ -84,6 +88,10 @@ class SolucionSenoidal:
     x_ss0: Decimal         # x_ss(0) = x_dc + Re P
     formula: str
     traza: Traza = field(default_factory=Traza)
+    #: el grupo reducido («C1 ∥ C2»); None si no hubo reducción
+    reduccion: str | None = None
+    #: False si x(t) es la del equivalente, no la del elemento pedido
+    x_es_de_ref: bool = True
 
     def permanente(self, t) -> Decimal:
         """x_ss(t) = x_dc + Re[P·e^{jωt}] (solo el régimen permanente)."""
@@ -227,6 +235,8 @@ def solve_transitorio_senoidal(circuito: Circuit, ref: str,
     medir qué atrapa cada capa; el uso normal es con verificación.
     """
     traza = Traza() if traza is None else traza
+    red = _reduce_tramos([Tramo(circuito, Fraction(0), None)], ref, estado, traza)
+    circuito, estado = red.tramos[0].circuito, red.estado
     tipo, redes, valor = _redes_elemento(circuito, ref)
     _solo_uno(circuito, ref)
     freq, senos = _clasifica(circuito)
@@ -287,7 +297,8 @@ def solve_transitorio_senoidal(circuito: Circuit, ref: str,
                 despues=formula,
                 motivo="superposición: permanente DC + fasor + libre")
     sol = SolucionSenoidal(ref, tipo, unidad, freq, omega, rth, tau, x0,
-                           x_dc, p_re, p_im, x_ss0, formula, traza)
+                           x_dc, p_re, p_im, x_ss0, formula, traza,
+                           red.texto, red.x_es_de_ref)
     if verifica:
         _verifica_numerico(circuito, sol)
     return sol

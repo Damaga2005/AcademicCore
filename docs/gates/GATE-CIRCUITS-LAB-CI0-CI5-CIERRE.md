@@ -370,8 +370,8 @@ grande.
 | L2 | RPS fasorial (`fasores.py` sobre `solve_ac`) | N nudos y N ramas de los tipos `R L C V I E G H F O T` (dependientes, op-amp ideal y transformador ideal), **sin tope**; **una sola ω** por resolución | no lineales (son de CI-9); varias frecuencias a la vez (se superponen a mano, una resolución por ω) | sin tope ≠ verificado |
 | L3 | Acoplos magnéticos con el parser (`spice.py`) | N pares `K`, si cada bobina aparece **como mucho en una** `K` | una bobina en dos o más `K` (va al informe de líneas ignoradas; rechazo intencionado) | — |
 | L4 | Acoplos múltiples (`acoplos.py`) | N bobinas con matriz de inductancias N×N, **sin tope** de N; acepta \|k\| = 1; una sola ω | matriz de inductancias no semidefinida positiva; dependientes; DC y transitorio con acoplos (no existen) | sin tope ≠ verificado |
-| L5 | Transitorio por tramos (`transitorio.py`) | N tramos (conmutaciones), N resistencias y N fuentes **DC** por tramo; **exactamente 1 almacenador (C o L) por tramo** | cualquier segundo C o L en el circuito del tramo, **aunque sea reducible**: `_solo_uno` no reduce, así que N condensadores en serie o en paralelo se rehúsan si el llamante no los ha reducido antes a uno; fuentes no DC; Zener; Rth no pasiva | orden 1; la reducción de almacenadores es manual |
-| L6 | Transitorio con fuente sinusoidal (`transitorio_senoidal.py`) | 1 almacenador, **1 tramo que empieza en t = 0**, N fuentes DC y senoidales **a la misma ω** | más de un almacenador o de un tramo; frecuencias distintas; ondas `step` y `pulse` | `td` se trata como desfase puro, no como retardo de arranque |
+| L5 | Transitorio por tramos (`transitorio.py`) | N tramos (conmutaciones), N resistencias y N fuentes **DC** por tramo; **1 almacenador por tramo tras reducir**: desde el 2026-11-07, N condensadores o N bobinas en serie o en paralelo (anidados, sin tope de N) se reducen a un equivalente (`reduccion_almacenadores.py`), con la impedancia contrastada con el grupo original en el MNA de alterna | lo que no es serie/paralelo (un C y un L, dos C separados por una resistencia, un nudo interno con otra conexión, puentes): sigue siendo orden 2 o más y se rehúsa; un grupo que cambia entre tramos (redistribución impulsiva); un C o L con `ic` propio (no se fusiona); fuentes no DC; Zener; Rth no pasiva | en C en serie y L en paralelo `x(t)` es la del equivalente (`x_es_de_ref = False`), no la de cada elemento; con diodos la reducción no se contrasta con el original en el transitorio (sí por impedancia) |
+| L6 | Transitorio con fuente sinusoidal (`transitorio_senoidal.py`) | 1 almacenador **tras la misma reducción de L5** (N en serie/paralelo), **1 tramo que empieza en t = 0**, N fuentes DC y senoidales **a la misma ω** | lo que no se reduce a uno; más de un tramo; frecuencias distintas; ondas `step` y `pulse` | `td` se trata como desfase puro, no como retardo de arranque |
 | L7 | Circuito transformado de Laplace (`laplace_circuito.py`) | solo R, L, C, V, I; **incógnitas = (nudos − 1) + fuentes V ≤ 8** (`TOPE_INCOGNITAS`); orden del circuito sin tope dentro de ese sistema | dependientes, diodos, K y transformador; más de 8 incógnitas (pide resolver por bloques) | — |
 | L8 | Fracciones parciales exactas (`laplace.py`) | denominador de grado N si las raíces son racionales, más **como mucho 1** cuadrática irreducible | grado > 2 sin raíces racionales; más de una cuadrática irreducible; impropia más allá de δ; ω irracional (100π) | lo rehusado pasa a L9 si se pide `numerico=True` |
 | L9 | Laplace numérico (`laplace_numerico.py`, Aberth a 50 cifras, `exacto = False`) | grado del denominador **≤ 24** (`_TOPE_GRADO`), estrictamente propia, **polos simples** | grado > 24; polos múltiples no racionales; impropias | aproximado y rotulado como tal |
@@ -382,13 +382,43 @@ grande.
 | L14 | Síntesis desde Bode (`sintesis.py`, `sketch_rc`) | N esquinas reales de orden 1, cada una como una etapa RC o CR desacoplada | una esquina de orden ≥ 2 o con Q no se materializa (queda «biquad activo, CI-9»); sin valores de componentes (CI-8) | hipótesis declarada: sin efecto de carga |
 | L15 | Distribución (cap. 15) | la parte eléctrica, modelando la línea como red resistiva de N tramos con `solve_fasorial` | no existe un modelo de línea (γ, sección, momentos) ni las tablas ITC-BT-06/07/19 ni catálogos | fuera del motor |
 
+**Cambio del motor (2026-11-07): L5 y L6 sin tope de N en serie/paralelo.**
+`circuits/reduccion_almacenadores.py` reduce, hasta el punto fijo, los grupos
+de C o de L en paralelo (mismo par de nudos) y en serie (nudo interno que solo
+tocan esos dos y que no es la referencia). Lo usan las tres entradas:
+`solve_transitorio`, `solve_con_diodos` y `solve_transitorio_senoidal`. Si el
+almacenador pedido no forma grupo, el circuito vuelve sin tocar.
+
+- **Segundo camino** (falla cerrado): el |Z| del grupo original en el MNA de
+  alterna (`solve_ac`, 50 cifras), en 1 Hz, 1 kHz y 1 MHz, tiene que coincidir
+  con el del equivalente a 10⁻³⁰ relativo.
+- **No se contrasta con el transitorio numérico del circuito original**:
+  `solve_transient` pasa cada `ic` a una fuente en t = 0, y C en paralelo (o L
+  en serie) forman lazos de fuentes con matriz singular (`inconsistent initial
+  conditions`). Es un límite del motor numérico, medido.
+- **Defecto previo corregido**: `SolucionTransitorio.evalua` convertía `t` a
+  `Decimal` con la precisión ambiente (28 cifras); con un `t` no decimal exacto
+  (1/6000) perdía 22 cifras. Ahora la conversión va a 50 cifras.
+- **Evidencia local** (`tests/test_circuits_ci2_reduccion_almacenadores.py`,
+  17 pruebas): C en paralelo con N = 2, 5 y 40 y en serie con N = 2, 3 y 6
+  (orientaciones mezcladas), anidado `(C1 ∥ C2) + C3` con τ exacto, L en serie
+  y en paralelo; oráculos: forma cerrada a mano y `resolver_laplace` sobre el
+  circuito **original sin reducir** (otro motor, que ve cada elemento por
+  separado); senoidal y con diodos frente al camino de un solo almacenador
+  equivalente; rechazos (C y L, nudo interno con otra conexión, `ic` propio,
+  grupo que cambia entre tramos); y una reducción falseada que el segundo
+  camino detecta. Regresión de los ficheros que usan los transitorios: **en
+  curso al escribir esto** (pendiente de anotar el resultado).
+- **No cubierto**: N > 40, fuentes dependientes dentro del grupo, puentes y
+  estrellas (no son serie/paralelo y siguen rehusados), la UI y `application/`.
+
 **Límites que ya no lo son por tamaño.** Los «2 almacenadores», «2 `K` sobre
 una bobina» y «8 incógnitas en el MNA simbólico» de las versiones anteriores
 eran cotas fijas que se citaban por el ejemplo con el que aparecieron. Hoy:
 el orden ≥ 2 va por L7–L9, con N incógnitas ≤ 8 y grado ≤ 24; los acoplos
 múltiples van por L4, con N bobinas; y el MNA simbólico llega a 12. **Siguen
-siendo fijas** las cotas de L5 y L6 (un almacenador por tramo y, en senoidal,
-un solo tramo), L7 (8 incógnitas en `s`), L10 (8 diodos o 256 estados),
+siendo fijas** las cotas de L5 y L6 (un almacenador por tramo **después** de
+reducir serie y paralelo y, en senoidal, un solo tramo), L7 (8 incógnitas en `s`), L10 (8 diodos o 256 estados),
 L11 y L12 (12 símbolos o incógnitas) y L9 (grado 24).
 
 **Lo que esta tabla no prueba:** que la lista sea exhaustiva (salió de leer
