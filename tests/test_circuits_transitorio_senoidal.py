@@ -18,7 +18,8 @@ solo dentro del alcance del módulo. Qué prueba este fichero y qué no:
 * **Casos cubiertos:** RC y RL en serie, divisor con Thevenin no trivial,
   offset `vo ≠ 0`, condición inicial nula y no nula, permanente previo,
   τ ≪ T y τ ≫ T, y las dos polaridades de la fuente de corriente.
-* **Rechazos probados:** dos almacenadores, `step`, `pulse`, dos
+* **Rechazos probados:** `step`/`pulse` mal formadas y `pwl` (las bien formadas se
+  resuelven a trozos desde 2026-11-07), dos
   frecuencias, sin senoide, diodo, `t` float, `t < 0`.
 
 No cubre: varias frecuencias, `td` como retardo de arranque (se trata como desfase), ondas no senoidales, orden ≥ 2,
@@ -235,7 +236,10 @@ def test_dos_almacenadores_van_al_camino_general():
 
 
 @pytest.mark.parametrize("onda", [
-    {"type": "step", "v1": q("0 V"), "v2": q("1 V"), "t0": D(0)},
+    # 2026-11-07: step y pulse bien formadas se resuelven a trozos
+    # (test_circuits_ci2_transitorio_ondas); aquí, mal formadas y PWL
+    {"type": "step", "v1": q("0 V"), "v2": q("1 V")},
+    {"type": "pwl", "puntos": ()},
     {"type": "pulse", "v1": q("0 V"), "v2": q("1 V"), "td": D(0), "tr": D(0),
      "tf": D(0), "pw": D(1), "per": D(0)},
 ])

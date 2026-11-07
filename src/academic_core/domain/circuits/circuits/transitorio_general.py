@@ -23,8 +23,14 @@ de tensiones (`("v", a, b)`) o la corriente de una rama con incógnita propia
 se pide, contra `solve_transient` (TR) con las mismas fuentes, el `td` corrido a
 `t₀` y todas las `ic`.
 
-**Fuera.** Ondas que no sean `dc` o `sine`; elementos no lineales (los diodos
-llegan ya sustituidos por su estado); resonancia (`jω` es un polo de la red: el
+Las fuentes en rampa (`V₀ + k·(t − t₀)`, parámetro ``rampa``) son los trozos
+de una onda `step`/`pulse` que parte antes `transitorio_ondas`; Laplace las
+toma como `V₀/s + k/s²`. Con diodos, el Zener añade el estado de ruptura
+(BRK): OFF tiene dos holguras (Vγ − v_AK ≥ 0 hacia ON, v_AK + Vz ≥ 0 hacia
+BRK) y BRK una (i(K→A) ≥ 0 hacia OFF).
+
+**Fuera.** Ondas sin trocear que no sean `dc` o `sine`; elementos no lineales
+(los diodos llegan ya sustituidos por su estado); resonancia (`jω` es un polo de la red: el
 régimen senoidal no existe y la respuesta crece como `t·sin`); los topes de L7.
 """
 
@@ -96,7 +102,8 @@ def senos_de(circuito: Circuit) -> list:
             continue
         if tipo != "sine":
             raise UnsupportedElementError(
-                f"{c.ref}: onda {tipo!r} fuera de alcance (solo dc y sine)")
+                f"{c.ref}: onda {tipo!r} sin trocear: el tramo lineal admite dc, sine "
+                f"y rampas (los step/pulse los parte antes transitorio_ondas)")
         if Decimal(w["freq"]) <= 0:
             raise EntradaInvalida(f"{c.ref}: frecuencia no positiva")
         out.append(Seno(c.ref.upper(), Decimal(w["va"].to_base()), Decimal(w["freq"]),
@@ -125,8 +132,15 @@ def copia_fuentes(circuito: Circuit, modo: str, activa: str | None = None,
             valor = w["vo"] if es_sin else c.value
         elif modo == "ac":
             valor = w["va"] if es_sin and c.ref.upper() == activa else Quantity(Decimal(0), unidad)
+            params.pop("rampa", None)
         else:
-            if es_sin:
+            rampa = params.pop("rampa", None)
+            if rampa is not None:
+                # trozo lineal de un step/pulse: V₀ + k·(t − t₀)
+                with con_precision():
+                    v = Decimal(c.value.to_base()) + _D(rampa[0]) * (t - _D(rampa[1]))
+                valor = Quantity(v, unidad)
+            elif es_sin:
                 with con_precision():
                     s = Seno(c.ref, Decimal(w["va"].to_base()), Decimal(w["freq"]),
                              Decimal(w.get("td", 0) or 0))
@@ -391,6 +405,18 @@ def contrasta_numerico(circuito: Circuit, t0, t1, estado: dict, ref: str,
         w = params.get("wave")
         if w is not None and str(w.get("type", "")).lower() == "sine":
             params["wave"] = {**w, "td": Decimal(w.get("td", 0) or 0) - t0}
+        rampa = params.pop("rampa", None)
+        if rampa is not None:
+            # el trozo lineal, como un pulse de una sola subida que dura el tramo
+            # (lo evalúa `solve_transient` por su cuenta, no esta rampa)
+            unidad = parse_unit("V" if c.type.upper() == "V" else "A")
+            with con_precision():
+                k = _D(rampa[0])
+                v0 = Decimal(c.value.to_base()) + k * (t0 - _D(rampa[1]))
+                v1 = v0 + k * dur
+            params["wave"] = {"type": "pulse", "v1": Quantity(v0, unidad),
+                              "v2": Quantity(v1, unidad), "td": Decimal(0), "tr": dur,
+                              "tf": Decimal(0), "width": dur, "period": Decimal(0)}
         gemelo.add(Component(c.ref, c.type, c.value, dict(c.pins), params,
                              dict(c.metadata or {})))
     gemelo.nets.update(circuito.nets)
@@ -413,7 +439,9 @@ def contrasta_numerico(circuito: Circuit, t0, t1, estado: dict, ref: str,
         if s > dur:
             continue
         xn = (va[j] - vb[j]) if tipo == "C" else il[j]
-        pares.append((evalua(t0 + s), xn))
+        with con_precision():   # a 50 cifras: con 28, t0 + s caía fuera de [t0, t1]
+            tt = min(t0 + s, t1)
+        pares.append((evalua(tt), xn))
     escala = max((max(abs(x), abs(y)) for x, y in pares), default=Decimal(0))
     escala = max(escala, Decimal("1e-30"))
     peor = max((abs(x - y) / escala for x, y in pares), default=Decimal(0))
@@ -563,10 +591,6 @@ def con_diodos_orden_n(tramos: list, ref: str, modelos: dict, estado, traza: Tra
         _equivalente, solve_piecewise,
     )
     ref = ref.upper()
-    if any(getattr(m, "kind", "") == "ZENER" for m in modelos.values()):
-        raise EntradaInvalida(
-            "transitorio con diodo Zener no soportado: el cambio de estado por cruce "
-            "de umbral es binario (ON/OFF) y no cubre la ruptura")
     todos: dict = {}
     for tramo in tramos:
         for r, v in almacenadores(tramo.circuito).items():
@@ -612,12 +636,12 @@ def con_diodos_orden_n(tramos: list, ref: str, modelos: dict, estado, traza: Tra
             if seg["flip"] and seg["t_fin"] == t:
                 # frontera al empezar: la dirección manda
                 en_frontera += 1
-                if en_frontera > len(modelos) + 1:
+                if en_frontera > 2 * len(modelos) + 1:
                     raise InvarianteRota(f"tramo {ti}: los estados oscilan en t = {t}")
-                for d in seg["flip"]:
-                    estados[d] = "OFF" if estados[d] == "ON" else "ON"
+                for d, nuevo in seg["flip"]:
+                    estados[d] = nuevo
                 traza.anade("ASSUME", "DIODO_T", f"frontera en t = {t}: "
-                            f"{', '.join(seg['flip'])} cambia(n) ya",
+                            f"{', '.join(f'{d}→{e}' for d, e in seg['flip'])} cambia(n) ya",
                             despues=str(estados),
                             motivo="en el umbral manda la dirección de la holgura")
                 continue
@@ -637,36 +661,56 @@ def con_diodos_orden_n(tramos: list, ref: str, modelos: dict, estado, traza: Tra
                             motivo="solve_transient no arranca con estas ic")
             if t1 is None or (fin is not None and t1 >= fin):
                 if t1 is not None:
-                    x = {r: Fraction(e.evalua(t1)) for r, e in zip(sorted(alm), seg["estados"])}
+                    x.update({r: Fraction(e.evalua(t1))
+                              for r, e in zip(sorted(alm), seg["estados"])})
                 break
-            x = {r: Fraction(e.evalua(t1)) for r, e in zip(sorted(alm), seg["estados"])}
-            for d in seg["flip"]:
-                estados[d] = "OFF" if estados[d] == "ON" else "ON"
+            # los que no están en el tramo conservan su estado (C desconectado)
+            x.update({r: Fraction(e.evalua(t1)) for r, e in zip(sorted(alm), seg["estados"])})
+            for d, nuevo in seg["flip"]:
+                estados[d] = nuevo
             traza.anade("ASSUME", "DIODO_T",
-                        f"{', '.join(seg['flip'])} cambia(n) de estado en t* = {t1} s",
+                        f"{', '.join(f'{d}→{e}' for d, e in seg['flip'])} cambia(n) de "
+                        f"estado en t* = {t1} s",
                         despues=str(estados),
                         motivo="cruce del umbral localizado por bisección (numérico)")
             t = t1
     return sol
 
 
+def _sin_repetir(cambios: list) -> list:
+    """Un cambio por diodo (el Zener OFF tiene dos holguras: gana la primera)."""
+    vistos, out = set(), []
+    for d, nuevo in cambios:
+        if d not in vistos:
+            vistos.add(d)
+            out.append((d, nuevo))
+    return out
+
+
 def _segmento(circuito, modelos, estados, t, fin, x, ref, traza, etiqueta, _equivalente):
     """Resuelve el segmento lineal y busca el primer cruce de alguna holgura."""
     equiv, sust = _equivalente(circuito, modelos, estados)
+    # una magnitud por diodo y una o dos holguras (≥ 0 mientras vale el estado):
+    #   ON  : i(A→K) ≥ 0 → si no, OFF       BRK: i(K→A) ≥ 0 → si no, OFF
+    #   OFF : Vγ − v_AK ≥ 0 → si no, ON;    Zener, además v_AK + Vz ≥ 0 → si no, BRK
     monitores, diodos = [], []
     for d, mod in sorted(modelos.items()):
         comp = next(c for c in circuito.components if c.ref.upper() == d.upper())
-        if estados[d] == "ON":
+        k = len(monitores)
+        if estados[d] in ("ON", "BRK"):
             monitores.append(("i", sust[d]))
+            diodos.append((d, k, Fraction(1), Fraction(0), "OFF"))
         else:
             monitores.append(("v", comp.pins["A"], comp.pins["K"]))
-        diodos.append((d, Fraction(0) if mod.kind == "IDEAL" else mod.vgamma))
+            vg = Fraction(0) if mod.kind == "IDEAL" else mod.vgamma
+            diodos.append((d, k, Fraction(-1), vg, "ON"))
+            if mod.kind == "ZENER":
+                diodos.append((d, k, Fraction(1), mod.vz, "BRK"))
     est, mon = resuelve_tramo(equiv, t, x, monitores, traza, etiqueta)
 
     def holgura(k, tt):
-        d, vg = diodos[k]
-        v = mon[k].evalua(tt)
-        return v if estados[d] == "ON" else _D(vg) - v
+        _d, km, signo, desplaza, _nuevo = diodos[k]
+        return _D(signo) * mon[km].evalua(tt) + _D(desplaza)
 
     rapidos = [p for r in est + mon for p in r.polos]
     omegas = [float(w) for r in est + mon for w, _a, _b in r.senos]
@@ -674,6 +718,16 @@ def _segmento(circuito, modelos, estados, t, fin, x, ref, traza, etiqueta, _equi
     sigmas = [r.sigma for r in est + mon if r.sigma]
     decaen = all(r.decaen for r in est + mon) and not omegas
     horizonte = None
+    if fin is None and decaen and not rapidos and not omegas:
+        # ni polos ni senoides: todo es constante en el segmento (p. ej. el C
+        # clavado por un Zener en ruptura); las holguras no cambian nunca
+        traza.anade("ASSUME", "DIODO_T", f"{etiqueta}: sin dinámica",
+                    motivo="ningún polo ni senoide: las magnitudes son constantes y "
+                           "ningún diodo puede cambiar de estado")
+        malos = _sin_repetir([(diodos[k][0], diodos[k][4]) for k in range(len(diodos))
+                              if holgura(k, t + 1) < 0])
+        return {"flip": malos, "t_fin": t if malos else None, "estados": est,
+                "equiv": equiv, "horizonte": Decimal(1)}
     if fin is None:
         if not decaen or not sigmas:
             raise EntradaInvalida(
@@ -692,11 +746,12 @@ def _segmento(circuito, modelos, estados, t, fin, x, ref, traza, etiqueta, _equi
                            "paso no se vería")
     with con_precision():
         h = dur / n
-        tol = [Decimal("1e-30") * max(Decimal(1), abs(holgura(k, t)), _D(diodos[k][1]))
+        tol = [Decimal("1e-30") * max(Decimal(1), abs(holgura(k, t)), _D(diodos[k][3]))
                for k in range(len(diodos))]
         # frontera al empezar: una holgura en 0 que se hace negativa cambia ya
         delta = h / 1000
-        malos = [diodos[k][0] for k in range(len(diodos)) if holgura(k, t + delta) < -tol[k]]
+        malos = _sin_repetir([(diodos[k][0], diodos[k][4]) for k in range(len(diodos))
+                              if holgura(k, t + delta) < -tol[k]])
     if malos:
         return {"flip": malos, "t_fin": t, "estados": est, "equiv": equiv,
                 "horizonte": horizonte}
@@ -720,10 +775,11 @@ def _segmento(circuito, modelos, estados, t, fin, x, ref, traza, etiqueta, _equi
                         b = m
                     else:
                         a = m
-            mejores.append((b, diodos[k][0]))
+            mejores.append((b, (diodos[k][0], diodos[k][4])))
         t1 = min(b for b, _d in mejores)
         with con_precision():
-            flip = [d for b, d in mejores if b - t1 <= Decimal("1e-40") * max(Decimal(1), abs(t1))]
+            flip = _sin_repetir([d for b, d in sorted(mejores, key=lambda z: z[0])
+                                 if b - t1 <= Decimal("1e-40") * max(Decimal(1), abs(t1))])
         return {"flip": flip, "t_fin": t1, "estados": est, "equiv": equiv,
                 "horizonte": horizonte}
     if fin is None:

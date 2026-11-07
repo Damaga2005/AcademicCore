@@ -12,8 +12,8 @@ Levanta el límite 2 de `docs/labs/CIRCUITS_FUENTES_PENDIENTES_Y_LIMITES.md`
   sinusoidales (`wave` de tipo `sine`), todas a **la misma frecuencia**;
   `td` se trata, igual que en `solve_transient`, como un desfase puro
   `va·sin(ω(t − td))` válido para todo t ≥ 0 (no es un retardo de
-  arranque); cualquier otro tipo de onda (`step`, `pulse`) u otra
-  frecuencia se rehúsa;
+  arranque). Desde 2026-11-07, `step`/`pulse` pasan a `transitorio_ondas`
+  (a trozos) y varias frecuencias o almacenadores a `transitorio_general`;
 * red lineal sin dependientes no resolubles por el Thevenin certificado.
 
 Método (superposición + tres constantes generalizadas)::
@@ -160,7 +160,7 @@ def _clasifica(circuito: Circuit) -> tuple[Decimal, list[str]]:
             continue
         if wt != "sine":
             raise UnsupportedElementError(
-                f"{c.ref}: onda {wt!r} fuera de alcance (solo dc y sine)")
+                f"{c.ref}: onda {wt!r} fuera de alcance (dc, sine, step, pulse)")
         if freq is None:
             freq = w["freq"]
         elif w["freq"] != freq:
@@ -240,6 +240,15 @@ def solve_transitorio_senoidal(circuito: Circuit, ref: str,
     """
     traza = Traza() if traza is None else traza
     original, estado_original = circuito, estado
+    from academic_core.domain.circuits.circuits.transitorio_ondas import (
+        ONDAS_A_TROZOS, a_tramos, hay_ondas,
+    )
+    if hay_ondas([Tramo(circuito, Fraction(0), None)], ONDAS_A_TROZOS):
+        # 2026-11-07: step/pulse (con o sin senoides) se resuelven a trozos
+        traza.anade("CLASSIFY", "TRES_CONSTANTES", "hay ondas step o pulse",
+                    motivo="pasa al transitorio a trozos (Laplace + fasores)")
+        return a_tramos([Tramo(circuito, Fraction(0), None)], ref, estado, traza,
+                        verifica=verifica)
     red = _reduce_tramos([Tramo(circuito, Fraction(0), None)], ref, estado, traza)
     circuito, estado = red.tramos[0].circuito, red.estado
     tipo, redes, valor = _redes_elemento(circuito, ref)

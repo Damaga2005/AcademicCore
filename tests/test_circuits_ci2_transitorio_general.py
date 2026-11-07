@@ -12,8 +12,9 @@ Oráculos independientes del motor (mpmath, 30 cifras):
 * los **instantes de cambio** del rectificador y del enclavamiento resueltos con
   `mpmath.findroot` sobre las condiciones del diodo escritas a mano.
 
-No cubre: Zener en el transitorio, ondas `step`/`pulse`, cambios de estado que
-entran y salen entre dos muestras del barrido (se declaran), la UI.
+No cubre (aquí): Zener y ondas `step`/`pulse` (están en
+`test_circuits_ci2_transitorio_ondas.py`), cambios de estado que entran y salen
+entre dos muestras del barrido (se declaran), la UI.
 """
 
 from __future__ import annotations
@@ -226,15 +227,8 @@ def test_un_almacenador_con_dc_sigue_por_el_camino_exacto():
     assert s.almacenadores == 1 and s.tramos[0].tau == F(1, 1000)
 
 
-def test_zener_y_onda_pulse_se_siguen_rehusando():
-    c = Circuit("z")
-    c.add(comp("V1", "V", "0 V", {"+": "a", "-": "0"}, seno(10, 50)))
-    c.add(Component("D1", "D", None, {"A": "0", "K": "a"}))
-    c.add(comp("C1", "C", "1 uF", {"1": "a", "2": "0"}))
-    with pytest.raises(EntradaInvalida, match="Zener"):
-        T.solve_con_diodos([T.Tramo(c, F(0), F(1, 100))], "C1",
-                           {"D1": ModeloDiodo("D1", "ZENER", F(7, 10), vz=F(5))},
-                           T.EstadoInicial("valor", F(0)), Traza())
+def test_una_onda_pulse_mal_formada_se_sigue_rehusando():
+    # 2026-11-07: el Zener ya entra en el transitorio (test_circuits_ci2_transitorio_ondas)
     p = Circuit("p")
     p.add(comp("V1", "V", "0 V", {"+": "a", "-": "0"},
                {"wave": {"type": "pulse", "v1": q("0 V"), "v2": q("1 V")}}))

@@ -185,12 +185,18 @@ def test_el_barrido_tiene_las_dos_rupturas_donde_deben():
     assert any(Decimal(10) <= r.valor <= Decimal(11) for r in sol.rupturas)
 
 
-def test_el_transitorio_con_zener_se_rechaza_en_voz_alta():
+def test_el_transitorio_con_zener_carga_y_se_clava_en_vz():
+    # 2026-11-07: antes se rechazaba; ahora el Zener tiene su estado de ruptura en
+    # el transitorio. Carga con τ = 100 µs hacia 15 V hasta 5 V (t* = τ·ln 1,5) y
+    # se queda en 5 V
+    import math
     c = red("V2 a 0 15\nR1 a o 100\nD1 0 o DZ\nC1 o 0 1u\n.model DZ D\n")
-    with pytest.raises(EntradaInvalida, match="Zener"):
-        solve_con_diodos([Tramo(c, F(0), None)], "C1",
-                         {"D1": ModeloDiodo("D1", "ZENER", F(7, 10), F(0), F(5))},
-                         EstadoInicial("valor", F(0)))
+    sol = solve_con_diodos([Tramo(c, F(0), None)], "C1",
+                           {"D1": ModeloDiodo("D1", "ZENER", F(7, 10), F(0), F(5))},
+                           EstadoInicial("valor", F(0)))
+    assert [tr.estados["D1"] for tr in sol.tramos] == ["OFF", "BRK"]
+    assert abs(float(sol.tramos[0].t_fin) - 1e-4 * math.log(1.5)) < 1e-15
+    assert abs(sol.evalua(Decimal("0.01")) - 5) < Decimal("1e-30")
 
 
 @pytest.mark.external

@@ -284,6 +284,31 @@ def _sin_elemento(circuito: Circuit, ref: str) -> Circuit:
     return copia
 
 
+def pendiente(c) -> Fraction:
+    """La pendiente `k` (V/s o A/s) de una fuente en rampa `V₀ + k·(t − t₀)`.
+
+    Solo la pone `transitorio_general` al partir una onda `step`/`pulse` en
+    trozos lineales (parámetro ``rampa`` = ``(k, t₀)``); 0 si no la hay.
+    """
+    r = (c.parameters or {}).get("rampa")
+    if r is None:
+        return _CERO
+    return Fraction(r[0])
+
+
+def _fuente_en_s(c, valor: Fraction, escalon: bool) -> Racional:
+    """`V₀/s + k/s²` (escalón más rampa desde t = 0) o `V₀` sin escalón."""
+    k = pendiente(c)
+    if not escalon:
+        if k:
+            raise EntradaInvalida(f"{c.ref}: una rampa solo existe como escalón en s")
+        return Racional.const(valor)
+    out = Racional.en_s(valor)
+    if k:
+        out = out + Racional.en_s(k, 2)
+    return out
+
+
 def _mna_en_s(circuito: Circuit, iniciales: dict, escalon: bool = True):
     """El sistema `A(s)·x = z(s)` del circuito transformado, en racionales.
 
@@ -403,11 +428,11 @@ def _mna_en_s(circuito: Circuit, iniciales: dict, escalon: bool = True):
             if ib is not None:
                 matriz[ib][k] -= uno
                 matriz[k][ib] -= uno
-            rhs[k] += Racional.en_s(vs) if escalon else Racional.const(vs)
+            rhs[k] += _fuente_en_s(c, vs, escalon)
         elif t == "I":
             is_ = a_fraccion(c.value, c.ref)
             ia, ib = idx(c.pins["+"]), idx(c.pins["-"])
-            inyecta = Racional.en_s(is_) if escalon else Racional.const(is_)
+            inyecta = _fuente_en_s(c, is_, escalon)
             if ia is not None:
                 rhs[ia] += inyecta
             if ib is not None:
@@ -461,7 +486,7 @@ def _estampa_dependientes(circuito, iniciales, escalon, matriz, rhs, indice, idx
                  Racional.const(-v * _condicion(iniciales, c.ref)))
         elif t == "I":
             is_ = a_fraccion(c.value, c.ref)
-            f = ({}, {}, -(Racional.en_s(is_) if escalon else Racional.const(is_)))
+            f = ({}, {}, -_fuente_en_s(c, is_, escalon))
         elif t == "G":
             gm = Racional.const(gain_fraction(c.value))
             p = c.parameters
@@ -926,6 +951,10 @@ def circuito_en_s(circuito: Circuit, s: Fraction, iniciales: dict,
         else:  # V, I: la fuente DC es un escalón (V₀/s, I₀/s)
             valor = a_fraccion(c.value, c.ref)
             v_s = valor / s if escalon else valor
+            if pendiente(c):
+                if not escalon:
+                    raise EntradaInvalida(f"{c.ref}: una rampa solo existe como escalón en s")
+                v_s += pendiente(c) / (s * s)
             unidad = parse_unit("V" if t == "V" else "A")
             chk.add(Component(c.ref, t, Quantity(_dec(v_s), unidad),
                               dict(c.pins)))

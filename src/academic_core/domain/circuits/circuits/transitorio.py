@@ -8,7 +8,9 @@ la del grupo **original** en el MNA de alterna. Lo que no se reduce a uno
 (un C y un L, dos C separados por una resistencia), y el grupo que cambia
 entre tramos, es orden ≥ 2: `solve_transitorio` lo pasa a
 `transitorio_orden_n` (Laplace por tramos con el vector de estado completo).
-`solve_con_diodos` y el senoidal siguen exigiendo uno. Cada tramo temporal trae su circuito:
+Con fuentes `sine`/`step`/`pulse` (2026-11-07), `solve_transitorio` pasa a
+`transitorio_ondas` (a trozos, N almacenadores, varios tramos); `solve_con_diodos`
+también, y con un Zener o más de un almacenador va al camino general. Cada tramo temporal trae su circuito:
 la conmutación es un cambio de circuito, no un componente nuevo (el
 interruptor como elemento llega con el editor, CI-4).
 
@@ -363,6 +365,15 @@ def solve_transitorio(tramos: list[Tramo], ref: str,
                 f"hueco o solape entre tramos en t = {tramos[i].t_ini}")
     traza = Traza() if traza is None else traza
     originales, estado_original = list(tramos), estado
+    from academic_core.domain.circuits.circuits.transitorio_ondas import (
+        a_tramos, hay_ondas,
+    )
+    if hay_ondas(tramos):
+        # 2026-11-07: antes una onda sine/step/pulse se resolvía como su valor
+        # DC y la verificación numérica la rechazaba; ahora se resuelve a trozos
+        traza.anade("CLASSIFY", "TRES_CONSTANTES", "fuentes con onda (sine, step o pulse)",
+                    motivo="pasa al transitorio a trozos (Laplace + fasores)")
+        return a_tramos(originales, ref, estado_original, traza)
     try:
         red = _reduce_tramos(tramos, ref, estado, traza)
     except GrupoCambia as exc:
@@ -657,26 +668,22 @@ def solve_con_diodos(tramos: list[Tramo], ref: str,
         if tramos[i].t_ini != tramos[i - 1].t_fin:
             raise EntradaInvalida(
                 f"hueco o solape entre tramos en t = {tramos[i].t_ini}")
-    if any(getattr(m, "kind", "") == "ZENER" for m in modelos.values()):
-        raise EntradaInvalida(
-            "transitorio con diodo Zener no soportado: el cambio de estado por "
-            "cruce de umbral es binario (ON/OFF) y no cubre la ruptura; "
-            "no se aproxima en silencio")
     originales, estado_original = list(tramos), estado
 
     def general(motivo):
-        from academic_core.domain.circuits.circuits.transitorio_general import (
-            con_diodos_orden_n,
-        )
+        from academic_core.domain.circuits.circuits.transitorio_ondas import a_tramos
         traza.anade("CLASSIFY", "DIODO_T", "no es de un almacenador con DC",
                     despues=motivo, motivo="pasa al transitorio con diodos general")
-        return con_diodos_orden_n(originales, ref, modelos, estado_original, traza)
+        return a_tramos(originales, ref, estado_original, traza, modelos=modelos)
 
+    # 2026-11-07: el Zener (tres estados: OFF, ON, ruptura) va al camino general
+    if any(getattr(m, "kind", "") == "ZENER" for m in modelos.values()):
+        return general("hay diodos Zener (estado de ruptura)")
     # 2026-11-07: una senoide antes se ignoraba en silencio (el DC tomaba el valor
-    # de la fuente); ahora va al camino general, que la resuelve
-    if any(str(((c.parameters or {}).get("wave") or {}).get("type", "")).lower() == "sine"
-           for tr in tramos for c in tr.circuito.components):
-        return general("hay fuentes senoidales")
+    # de la fuente); ahora va al camino general, que la resuelve; step/pulse igual
+    from academic_core.domain.circuits.circuits.transitorio_ondas import hay_ondas
+    if hay_ondas(tramos):
+        return general("hay fuentes con onda (sine, step o pulse)")
     try:
         red = _reduce_tramos(tramos, ref, estado, traza)
     except GrupoCambia as exc:
