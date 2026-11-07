@@ -6,6 +6,7 @@ Gate: `GATE-CIRCUITS-LAB-CI0-CI5-CIERRE.md` §3.3 (L7). Sin CI ni suite completa
 
 - **Motor (L7)**: `laplace_circuito` estampa E, G, H, F y el op-amp ideal O en el MNA en `s`, con los convenios de `mna/problem.py`. La corriente de control de una L o un C va en `s` con su condición inicial. El segundo camino (`circuito_en_s` + `resolver_dc`) mide esas corrientes con un amperímetro de 0 V. Se rechazan el control circular y la ganancia con dimensión equivocada. El transitorio de orden N las hereda. El transformador ideal sigue fuera; el dibujo y el grafo simbólico en `s` no cambian.
 - **Pruebas**: `tests/test_circuits_ci2_laplace_dependientes.py` (7), contra la forma cerrada a mano, el sello del MNA exacto y `mpmath.expm`. Dos pruebas antiguas que esperaban el rechazo de la E comprueban ahora la solución.
+- **Regresión**: 98 ficheros relacionados, 3365 pasan y 1 falla (la matriz generada `CIRCUITS_MATRIX.md`, desfasada); regenerada, su prueba pasa. No se repitió la regresión completa.
 
 ## 2026-11-07 - Circuitos CI-2: transitorio por tramos de orden N y diodos a tramos sin tope de 8 / 256
 

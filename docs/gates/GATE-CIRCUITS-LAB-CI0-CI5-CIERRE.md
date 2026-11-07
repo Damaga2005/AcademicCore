@@ -568,6 +568,8 @@ fuera. El transitorio de orden N (L5) las hereda.
 - No cubierto: el dibujo y el grafo simbólico en `s` con dependientes, `T`,
   dependientes con ganancia que dependa de `s` (no existen en el modelo), la UI.
 
+Regresión (2026-11-07, Linux sin pantalla, `021bc43`, `-m "not external and not perf"`): los 98 ficheros de `tests/` que nombran los módulos de Laplace, transitorio, tramos y sus usuarios indirectos (`dibujo`, `grafo_simbolico`, `respuesta_general`, `circuitos_basicos`, `analisis_filtros`), más todos los de CI-2 y Mujal-Marín: **3365 pasan, 1 falla**, 131 deseleccionadas, 51 min. El fallo es `test_circuits_matriz_trazable.py::test_el_documento_generado_esta_al_dia` (`CIRCUITS_MATRIX.md` sin el fichero de pruebas nuevo); regenerada, ese fichero pasa entero. La regresión no se repitió después; ni la suite completa ni la CI de GitHub se han ejecutado.
+
 **Límites que ya no lo son por tamaño.** Los «2 almacenadores», «2 `K` sobre
 una bobina» y «8 incógnitas en el MNA simbólico» de las versiones anteriores
 eran cotas fijas que se citaban por el ejemplo con el que aparecieron. Hoy:
