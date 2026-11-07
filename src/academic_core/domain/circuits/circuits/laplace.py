@@ -242,11 +242,19 @@ def factoriza(den: Poli):
     """
     resto = list(den)
     lineales: list[tuple[Fraction, int]] = []
-    # las raíces racionales se buscan una vez (dividir por una no crea otras);
-    # se sacan de menor a mayor, como antes
-    pendientes = list(_raices_racionales(tuple(resto))) if len(resto) > 1 else []
-    while len(resto) > 1 and pendientes:
+    # Se buscan de nuevo solo cuando se agotan las encontradas: con término
+    # independiente 0 el método de divisores solo propone 0 y el resto aparece
+    # tras dividir por s (como antes); por Sturm salen todas de una vez y la
+    # búsqueda cara no se repite por cada raíz
+    pendientes: list[Fraction] = []
+    while len(resto) > 1:
+        if not pendientes:
+            pendientes = list(_raices_racionales(tuple(resto)))
+            if not pendientes:
+                break
         r = pendientes.pop(0)
+        if _eval(tuple(resto), r) != 0:
+            continue
         mult = 0
         while len(resto) > 1 and _eval(tuple(resto), r) == 0:
             coc, rem = _divmod(tuple(resto), (_UNO, -r))
