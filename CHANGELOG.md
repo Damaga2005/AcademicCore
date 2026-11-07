@@ -1,5 +1,15 @@
 # Changelog
 
+## 2026-11-07 - Circuitos CI-R: cierre del renombrado por decisión del usuario (con salvedades)
+
+Gate: `GATE-CIRCUITS-LAB-CI-R-CIERRE.md`. Sin CI; sin `slow`/`perf`/`external`/`integration` (decisión del usuario).
+
+- **Parte rápida de la suite** en `2355ff8` (`-m "not slow and not perf and not external and not integration"`): 7 fallan, 16 741 pasan, 24 omitidas, 2 errores. Clasificados: 3 de CI-R, 4 + 2 ajenos.
+- **CI-R**: las tres guardas «paquete digital F8-Q intacto» comparaban por ruta y el `git mv` las rompía; ahora `tests/f8q_intacto.py` compara con el certificado `0cf3554` admitiendo solo el cambio de prefijo (comprobado con mutación). Retirado el alias `EngineeringService`.
+- **Defecto (CI-4)**: con `QT_QPA_PLATFORM=offscreen` en Windows Qt no tiene fuentes y el PDF del informe salía sin texto y sin aviso; `informe_pdf` registra fuentes del sistema o falla con `RuntimeError`.
+- **Pruebas (CI-4)**: el subproceso de las pruebas de escala no encontraba `academic_core`; `test_lib_falla_cerrado` daba error en Windows por un id de 2 MB.
+- **No verificado**: ≈ 32 fallos sin clasificar en `slow`/`external`/`integration` (ejecución completa cortada al 97 %).
+
 ## 2026-11-05 - Circuitos CI-4: pintado del lienzo optimizado (§7.12), defecto de `recolocar` y decisiones de cierre (sin cierre formal)
 
 Gate: `GATE-CIRCUITS-LAB-CI4-17.md`. Sin CI ni suite completa; las pruebas del lienzo, el esquema y CI-4 pasan en local (585).
