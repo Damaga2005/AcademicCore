@@ -281,14 +281,16 @@ def test_fuente_dependiente_se_declara_no_soportada():
 
 
 def test_tope_de_incognitas():
+    # 2026-11-07: el tope pasó de 8 a 24 (Bareiss por encima de 8, ver
+    # test_circuits_ci2_laplace_bareiss.py); lo que se prueba es que se respeta
     c = Circuit("larga")
     c.add(comp("V1", "V", "10 V", {"+": "n0", "-": "0"}))
     anterior = "n0"
-    for k in range(1, 9):                       # 8 nudos + 1 fuente = 9 > 8
+    for k in range(1, 25):                      # 24 nudos + 1 fuente = 25 > 24
         c.add(comp(f"R{k}", "R", "1 kohm",
                    {"1": anterior, "2": f"n{k}"}))
         anterior = f"n{k}"
-    assert LC.TOPE_INCOGNITAS == 8
+    assert LC.TOPE_INCOGNITAS == 24
     r = LC.resolver_laplace(c, "n1")
     assert r.estado == "LIMIT_EXCEEDED" and "tope" in r.motivo
 

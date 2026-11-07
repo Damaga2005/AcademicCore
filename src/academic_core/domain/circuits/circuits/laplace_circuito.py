@@ -60,9 +60,19 @@ from academic_core.domain.circuits.units import Quantity, parse_unit
 _CERO = Fraction(0)
 _UNO = Fraction(1)
 
-#: tope de incógnitas del MNA en `s` (nudos + corrientes de fuentes de tensión):
-#: §4.15 da traza explicada completa hasta 8 nudos, y se cuenta lo mismo
-TOPE_INCOGNITAS = 8
+#: hasta aquí, Gauss-Jordan sobre funciones racionales (el camino de siempre,
+#: §4.15: traza explicada completa hasta 8 nudos)
+TOPE_GAUSS = 8
+#: tope de incógnitas del MNA en `s` (nudos + corrientes de fuentes de tensión).
+#: Por encima de `TOPE_GAUSS` se resuelve solo la incógnita pedida por Bareiss
+#: sin fracciones (`_resuelve_una`); el tope acota el coste medido, ver
+#: `GATE-CIRCUITS-LAB-CI0-CI5-CIERRE.md` §3.3 (L7)
+TOPE_INCOGNITAS = 24
+#: con más de `TOPE_GAUSS` incógnitas, tope de almacenadores (C + L): el grado de
+#: `V(s)` y el coste de Bareiss crecen con ellos, no con los nudos (medido: red
+#: densa de 13 incógnitas y 25 almacenadores, 2,8 s; de 15 y 34, 12,4 s). 24 es
+#: además el grado que admite `laplace_numerico`
+TOPE_ALMACENADORES = 24
 #: puntos reales de `s` del segundo camino (los mismos de la ola 9)
 PUNTOS_S = (Fraction(1, 80), Fraction(1, 8), Fraction(8), Fraction(800))
 #: tolerancia relativa del contraste en `s` real (`Decimal` no da más)
@@ -233,7 +243,7 @@ def _como_racional(x) -> Racional:
 
 
 __all__ = [
-    "InformeLaplace", "PUNTOS_S", "Racional", "TIPOS", "TOPE_INCOGNITAS",
+    "InformeLaplace", "PUNTOS_S", "Racional", "TIPOS", "TOPE_ALMACENADORES", "TOPE_GAUSS", "TOPE_INCOGNITAS",
     "circuito_en_s", "condiciones_previas", "resolver_laplace", "tension_en_s",
 ]
 
@@ -284,6 +294,12 @@ def _mna_en_s(circuito: Circuit, iniciales: dict, escalon: bool = True):
         raise EntradaInvalida(
             f"el sistema en s tiene {n} incógnitas y el tope es "
             f"{TOPE_INCOGNITAS}: resuélvelo por bloques")
+    almacenadores = sum(1 for c in circuito.components if c.type.upper() in ("C", "L"))
+    if n > TOPE_GAUSS and almacenadores > TOPE_ALMACENADORES:
+        raise EntradaInvalida(
+            f"el sistema en s tiene {almacenadores} almacenadores y el tope es "
+            f"{TOPE_ALMACENADORES} (con más de {TOPE_GAUSS} incógnitas): "
+            f"resuélvelo por bloques")
     indice = {nn: i for i, nn in enumerate(nodos)}
     indice.update({r: len(nodos) + j for j, r in enumerate(fuentes_v)})
 
@@ -396,6 +412,84 @@ def _resuelve(matriz: list, rhs: list) -> list:
     return [a[i][n] for i in range(n)]
 
 
+def _es_cero(p) -> bool:
+    return len(p) == 1 and p[0] == 0
+
+
+def _mcm(a, b):
+    g = L.mcd(a, b)
+    q, r = L.divide(L.multiplica(a, b), g)
+    if any(r):  # pragma: no cover - el mcd divide exacto
+        raise EntradaInvalida("mcm de polinomios con resto")
+    return q
+
+
+def _fila_polinomica(fila: list) -> list:
+    """Una fila de racionales por el mcm de sus denominadores: polinomios.
+
+    Multiplicar una ecuación (fila de la matriz y su término independiente)
+    por un polinomio no nulo no cambia la solución.
+    """
+    m = (_UNO,)
+    for e in fila:
+        m = _mcm(m, e.den)
+    out = []
+    for e in fila:
+        q, r = L.divide(L.multiplica(e.num, m), e.den)
+        if any(r):  # pragma: no cover - el mcm es múltiplo de cada den
+            raise EntradaInvalida("fila polinómica con resto")
+        out.append(q or (_CERO,))
+    return out
+
+
+def _resuelve_una(matriz: list, rhs: list, k: int) -> Racional:
+    """La incógnita `k`, exacta, por eliminación de Bareiss sin fracciones.
+
+    La columna `k` pasa a ser la última (reordenar incógnitas no cambia la
+    solución) y se elimina la matriz ampliada `[A | b]`, ya polinómica fila a
+    fila. Bareiss divide cada paso por el pivote anterior con **división
+    exacta** de polinomios (resto cero, comprobado: si no, falla cerrado), así
+    que no hay mcd en cada operación como en Gauss-Jordan. Al final la última
+    fila da `det(A')·x_k = det(A'_k)`, y `Racional` simplifica una sola vez.
+    """
+    n = len(rhs)
+    orden = [j for j in range(n) if j != k] + [k]
+    a = [_fila_polinomica([fila[j] for j in orden] + [b])
+         for fila, b in zip(matriz, rhs)]
+    previo = (_UNO,)
+    for p in range(n):
+        candidatos = [(L.grado(a[i][p]), len(a[i][p]), i)
+                      for i in range(p, n) if not _es_cero(a[i][p])]
+        if not candidatos:
+            raise EntradaInvalida(
+                f"sistema singular en s en la columna {p}: revisa lazos de "
+                f"fuentes de tensión o nudos colgantes")
+        i0 = min(candidatos)[2]
+        a[p], a[i0] = a[i0], a[p]
+        piv = a[p][p]
+        for i in range(p + 1, n):
+            f = a[i][p]
+            for j in range(p + 1, n + 1):
+                num = L.resta(L.multiplica(a[i][j], piv), L.multiplica(f, a[p][j]))
+                q, r = L.divide(num, previo)
+                q = q or (_CERO,)  # `divide` da () como cociente de grado < 0
+                if any(r):
+                    raise EntradaInvalida(
+                        "Bareiss: la división por el pivote anterior dejó resto "
+                        "(no debería pasar): no se da resultado")
+                a[i][j] = q
+            a[i][p] = (_CERO,)
+        previo = piv
+    return Racional(a[n - 1][n], a[n - 1][n - 1])
+
+
+def _resuelve_nudo(matriz: list, rhs: list, k: int) -> Racional:
+    """Gauss-Jordan hasta `TOPE_GAUSS` incógnitas (sin cambios); Bareiss por encima."""
+    if len(rhs) <= TOPE_GAUSS:
+        return _resuelve(matriz, rhs)[k]
+    return _resuelve_una(matriz, rhs, k)
+
+
 def tension_en_s(circuito: Circuit, nodo: str, condiciones=None,
                  escalon: bool = True) -> Racional:
     """`V_nodo(s)` del circuito transformado, exacto (§4.8 pasos 1-2).
@@ -411,7 +505,7 @@ def tension_en_s(circuito: Circuit, nodo: str, condiciones=None,
         raise EntradaInvalida(
             f"el circuito {circuito.name!r} no tiene el nudo {nodo!r} "
             f"(hay {', '.join(sorted(circuito.nets))})")
-    return _resuelve(matriz, rhs)[indice[nodo]]
+    return _resuelve_nudo(matriz, rhs, indice[nodo])
 
 
 # --------------------------------------------------------------------------- #
@@ -707,15 +801,16 @@ def resolver_laplace(circuito: Circuit, nodo: str, condiciones=None,
                 else "fuentes constantes (V₀)",
                 motivo="los convenios son los de mna/problem.py, en racionales")
     try:
-        sol = _resuelve(matriz, rhs)
+        v = _resuelve_nudo(matriz, rhs, nodos.index(nodo))
     except EntradaInvalida as exc:
         return InformeLaplace("INVALID_INPUT", nodo, motivo=str(exc),
                               traza=traza)
-    v = sol[nodos.index(nodo)]
     traza.anade("SOLVE", "LAPLACE", "eliminación exacta en s",
                 despues=f"V({nodo}, s) = {v.texto()}",
-                motivo="Gauss-Jordan sobre funciones racionales simplificadas "
-                       "por su mcd")
+                motivo=("Gauss-Jordan sobre funciones racionales simplificadas "
+                        "por su mcd") if len(rhs) <= TOPE_GAUSS else
+                       ("Bareiss sin fracciones sobre polinomios, solo para "
+                        f"V({nodo}); un mcd al final"))
     polos = _polos_texto(v.den)
     if v.cero:
         traza.anade("RESULT", "LAPLACE", "respuesta nula",

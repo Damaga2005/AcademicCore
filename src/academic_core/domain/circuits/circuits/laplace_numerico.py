@@ -112,9 +112,16 @@ def _aberth(den) -> list[DecimalComplex]:
     with localcontext() as ctx:
         ctx.prec = _PREC
         lead = den[0]
-        # cota de Cauchy: |z| ≤ 1 + max|a_i/a_0|
-        cota = 1 + max(abs(c / lead) for c in den[1:])
-        radio = _dec(cota)
+        # Cota de Fujiwara: |z| ≤ 2·max(|a_k/a_0|^(1/k), |a_n/(2·a_0)|^(1/n)).
+        # La de Cauchy (1 + max|a_i/a_0|) llegaba a 1e52 con raíces de 1e6 en una
+        # escalera RLC de grado 14 y Aberth no bajaba en 500 iteraciones (2026-11-07)
+        partes = []
+        for k, c in enumerate(den[1:], 1):
+            if c == 0:
+                continue
+            x = abs(c / lead) / (2 if k == n else 1)
+            partes.append((_dec(x).ln() / k).exp())
+        radio = 2 * max(partes) if partes else Decimal(1)
         mc = make_context()
         zs = []
         for k in range(n):
@@ -139,9 +146,15 @@ def _aberth(den) -> list[DecimalComplex]:
                         suma = suma + DecimalComplex.one() / (zs[k] - zs[j])
                 corr = w / (DecimalComplex.one() - w * suma)
                 nuevos.append(zs[k] - corr)
-                mayor = max(mayor, corr.modulus())
+                # relativo al módulo de la raíz: con raíces de 5e5 el ruido de
+                # redondeo deja la corrección en ~3e-35 absoluto (6e-41 relativo) y
+                # el umbral absoluto de 1e-45 no se alcanzaba nunca; con grado 16 el
+                # ruido relativo ya es ~5e-39 y con grado 20 ~1e-33: DecimalComplex
+                # trabaja a 50 cifras fijas (2026-11-07)
+                escala = max(Decimal(1), zs[k].modulus())
+                mayor = max(mayor, corr.modulus() / escala)
             zs = nuevos
-            if mayor < Decimal("1e-45"):
+            if mayor < Decimal("1e-32"):  # la recombinación posterior (1e-30) es la que decide
                 return zs
     raise EntradaInvalida(f"Aberth no converge en {_MAX_ITER} iteraciones (grado {n})")
 

@@ -103,6 +103,11 @@ def _divisores(n: int) -> list[int]:
     return sorted(out)
 
 
+#: por encima de este tamaño de coeficiente, enumerar divisores (división por
+#: tentativa hasta √n) no acaba: se usa el aislamiento exacto por Sturm
+_TOPE_DIVISORES = 10 ** 12
+
+
 def _raices_racionales(p: Poli) -> list[Fraction]:
     """Todas las raíces racionales con su álgebra exacta (teorema de la
     raíz racional sobre denominador común)."""
@@ -112,9 +117,115 @@ def _raices_racionales(p: Poli) -> list[Fraction]:
     enteros = tuple(c * den for c in p)
     if enteros[0] == 0:
         return [Fraction(0)]
+    if abs(enteros[0]) > _TOPE_DIVISORES or abs(enteros[-1]) > _TOPE_DIVISORES:
+        return _raices_racionales_sturm(p)
     cand = {Fraction(p_, q_) for p_ in _divisores(int(enteros[-1]))
             for q_ in _divisores(int(enteros[0])) if q_ != 0}
     return sorted(r for r in cand if _eval(p, r) == 0)
+
+
+def _primitivo_entero(p: Poli) -> tuple:
+    """`p` por el mcm de sus denominadores y entre el mcd de los numeradores."""
+    den = 1
+    for c in p:
+        den = den * c.denominator // _mcd(den, c.denominator)
+    ent = [int(c * den) for c in p]
+    g = 0
+    for c in ent:
+        g = _mcd(g, c) if g else abs(c)
+    return tuple(c // g for c in ent)
+
+
+def _ent(p: Poli) -> Poli:
+    """`p` por un factor **positivo** hasta primitiva entera (en Fraction)."""
+    return tuple(Fraction(c) for c in _primitivo_entero(p))
+
+
+def _signo(x) -> int:
+    return (x > 0) - (x < 0)
+
+
+def _cambios(cadena, x: Fraction) -> int:
+    signos = [_signo(_eval(q, x)) for q in cadena]
+    signos = [v for v in signos if v != 0]
+    return sum(1 for a, b in zip(signos, signos[1:]) if a != b)
+
+
+def _raices_racionales_sturm(p: Poli) -> list[Fraction]:
+    """Raíces racionales sin factorizar enteros, exacto y completo.
+
+    1. `f` = parte libre de cuadrados de `p` (`p / mcd(p, p′)`), primitiva entera
+       de coeficiente líder `a`: toda raíz racional de `p` lo es de `f`, con
+       denominador que divide a `a`.
+    2. La cadena de Sturm de `f` cuenta **exactamente** las raíces reales en cada
+       intervalo, con fracciones; se aíslan en intervalos `(lo, hi]` con una sola.
+    3. Cada intervalo se biseca (por signo de `f`, que cambia porque la raíz es
+       simple) hasta un ancho `< 1/(2·a²)`. Dos racionales distintos de
+       denominador ≤ `a` distan ≥ `1/a²`, así que el único candidato posible es
+       el más cercano al centro con denominador ≤ `a` (`limit_denominator`).
+    4. El candidato se comprueba **exacto** en `p`; si no anula, esa raíz real
+       es irracional y no se devuelve.
+    """
+    f = p
+    g = mcd(p, _deriv(p))
+    if len(g) > 1:
+        f, _r = _divmod(p, g)
+    f = _primitivo_entero(f)
+    a = abs(f[0])
+    if len(f) == 2:
+        return [r for r in [Fraction(-f[1], f[0])] if _eval(p, r) == 0]
+    fq = tuple(Fraction(c) for c in f)
+    cadena = [fq, _ent(_deriv(fq))]
+    while True:  # p_{k+1} = −resto(p_{k−1}, p_k); f libre de cuadrados: acaba en constante ≠ 0
+        _q, r = _divmod(cadena[-2], cadena[-1])
+        if not any(r):
+            break
+        # primitiva entera: un factor positivo no cambia ningún signo (el recuento
+        # de Sturm es el mismo) y evita que los coeficientes exploten
+        cadena.append(_ent(tuple(-c for c in r)))
+    cota = 1 + max(abs(Fraction(c, f[0])) for c in f[1:])
+    # (lo, hi] con lo, hi no raíces: se desplaza un poco si caen en una
+    pila = [(-cota - 1, cota + 1)]
+    intervalos = []
+    while pila:
+        lo, hi = pila.pop()
+        n = _cambios(cadena, lo) - _cambios(cadena, hi)
+        if n == 0:
+            continue
+        if n == 1:
+            intervalos.append((lo, hi))
+            continue
+        m = (lo + hi) / 2
+        if _eval(f, m) == 0:
+            if _eval(p, m) == 0:
+                intervalos.append((m, m))
+            m += (hi - lo) / 7  # fuera de la raíz, dentro del intervalo
+        pila.extend([(lo, m), (m, hi)])
+    raices = set()
+    ancho = Fraction(1, 2 * a * a)
+    for lo, hi in intervalos:
+        if lo == hi:
+            raices.add(lo)
+            continue
+        if _eval(f, hi) == 0:
+            if _eval(p, hi) == 0:
+                raices.add(hi)
+            continue
+        slo = _signo(_eval(f, lo))
+        while hi - lo >= ancho:
+            m = (lo + hi) / 2
+            sm = _signo(_eval(f, m))
+            if sm == 0:
+                lo = hi = m
+                break
+            if sm == slo:
+                lo = m
+            else:
+                hi = m
+        cand = ((lo + hi) / 2).limit_denominator(a)
+        if _eval(p, cand) == 0:
+            raices.add(cand)
+    return sorted(raices)
 
 
 def _mcd(a: int, b: int) -> int:
@@ -131,11 +242,11 @@ def factoriza(den: Poli):
     """
     resto = list(den)
     lineales: list[tuple[Fraction, int]] = []
-    while len(resto) > 1:
-        raices = _raices_racionales(tuple(resto))
-        if not raices:
-            break
-        r = raices[0]
+    # las raíces racionales se buscan una vez (dividir por una no crea otras);
+    # se sacan de menor a mayor, como antes
+    pendientes = list(_raices_racionales(tuple(resto))) if len(resto) > 1 else []
+    while len(resto) > 1 and pendientes:
+        r = pendientes.pop(0)
         mult = 0
         while len(resto) > 1 and _eval(tuple(resto), r) == 0:
             coc, rem = _divmod(tuple(resto), (_UNO, -r))

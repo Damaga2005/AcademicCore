@@ -372,9 +372,9 @@ grande.
 | L4 | Acoplos múltiples (`acoplos.py`) | N bobinas con matriz de inductancias N×N, **sin tope** de N; acepta \|k\| = 1; una sola ω | matriz de inductancias no semidefinida positiva; dependientes; DC y transitorio con acoplos (no existen) | sin tope ≠ verificado |
 | L5 | Transitorio por tramos (`transitorio.py`) | N tramos (conmutaciones), N resistencias y N fuentes **DC** por tramo; **1 almacenador por tramo tras reducir**: desde el 2026-11-07, N condensadores o N bobinas en serie o en paralelo (anidados, sin tope de N) se reducen a un equivalente (`reduccion_almacenadores.py`), con la impedancia contrastada con el grupo original en el MNA de alterna | lo que no es serie/paralelo (un C y un L, dos C separados por una resistencia, un nudo interno con otra conexión, puentes): sigue siendo orden 2 o más y se rehúsa; un grupo que cambia entre tramos (redistribución impulsiva); un C o L con `ic` propio (no se fusiona); fuentes no DC; Zener; Rth no pasiva | en C en serie y L en paralelo `x(t)` es la del equivalente (`x_es_de_ref = False`), no la de cada elemento; con diodos la reducción no se contrasta con el original en el transitorio (sí por impedancia) |
 | L6 | Transitorio con fuente sinusoidal (`transitorio_senoidal.py`) | 1 almacenador **tras la misma reducción de L5** (N en serie/paralelo), **1 tramo que empieza en t = 0**, N fuentes DC y senoidales **a la misma ω** | lo que no se reduce a uno; más de un tramo; frecuencias distintas; ondas `step` y `pulse` | `td` se trata como desfase puro, no como retardo de arranque |
-| L7 | Circuito transformado de Laplace (`laplace_circuito.py`) | solo R, L, C, V, I; **incógnitas = (nudos − 1) + fuentes V ≤ 8** (`TOPE_INCOGNITAS`); orden del circuito sin tope dentro de ese sistema | dependientes, diodos, K y transformador; más de 8 incógnitas (pide resolver por bloques) | — |
-| L8 | Fracciones parciales exactas (`laplace.py`) | denominador de grado N si las raíces son racionales, más **como mucho 1** cuadrática irreducible | grado > 2 sin raíces racionales; más de una cuadrática irreducible; impropia más allá de δ; ω irracional (100π) | lo rehusado pasa a L9 si se pide `numerico=True` |
-| L9 | Laplace numérico (`laplace_numerico.py`, Aberth a 50 cifras, `exacto = False`) | grado del denominador **≤ 24** (`_TOPE_GRADO`), estrictamente propia, **polos simples** | grado > 24; polos múltiples no racionales; impropias | aproximado y rotulado como tal |
+| L7 | Circuito transformado de Laplace (`laplace_circuito.py`) | solo R, L, C, V, I; **incógnitas = (nudos − 1) + fuentes V ≤ 24** (`TOPE_INCOGNITAS`, antes 8; desde el 2026-11-07). Hasta 8 (`TOPE_GAUSS`), Gauss-Jordan sobre funciones racionales, sin cambios; por encima, solo la incógnita pedida por **Bareiss sin fracciones** sobre polinomios, con un mcd al final; con más de 8 incógnitas, además, **≤ 24 almacenadores** (`TOPE_ALMACENADORES`) | dependientes, diodos, K y transformador; más de 24 incógnitas; más de 24 C + L con más de 8 incógnitas | medido una vez, en esta máquina: escalera de 24 incógnitas en 0,12 s; red densa de 13 incógnitas y 25 almacenadores en 2,8 s (Gauss-Jordan tardaba 49,7 s con 9 incógnitas y 11 almacenadores) |
+| L8 | Fracciones parciales exactas (`laplace.py`) | denominador de grado N si las raíces son racionales, más **como mucho 1** cuadrática irreducible. Raíces racionales: divisores si los coeficientes enteros son ≤ 10¹²; por encima, **aislamiento exacto por Sturm** (cadena primitiva entera) y bisección hasta `< 1/(2a²)`, con comprobación exacta (desde el 2026-11-07; antes, la división por tentativa hasta √n no acababa con 40 cifras) | grado > 2 sin raíces racionales; más de una cuadrática irreducible; impropia más allá de δ; ω irracional (100π) | lo rehusado pasa a L9 si se pide `numerico=True`; medido: grado 22 en 5,2 s |
+| L9 | Laplace numérico (`laplace_numerico.py`, Aberth, `exacto = False`) | grado del denominador **≤ 24** (`_TOPE_GRADO`), estrictamente propia, **polos simples**. Desde el 2026-11-07: radio inicial por la cota de Fujiwara (la de Cauchy llegaba a 10⁵² con raíces de 10⁶) y parada **relativa** al módulo de la raíz (`< 10⁻³²`); la recombinación a 10⁻³⁰, que falla cerrado, sigue igual | grado > 24; polos múltiples no racionales; impropias. **Medido: en una escalera RLC, grado 20 converge y grado 22 no** (el ruido relativo de `DecimalComplex`, a 50 cifras fijas, sube a ~10⁻³¹); se rehúsa en voz alta | aproximado y rotulado como tal; el techo real depende del condicionamiento, no solo del grado |
 | L10 | Diodos a tramos (`tramos.py`) | **N ≤ 8 diodos** y **producto de estados ≤ 256** (2 por diodo y 3 por Zener: por ejemplo 8 diodos, o 5 Zener, o 2 Zener + 5 diodos) | más de 8 diodos o más de 256 combinaciones (el punto se resuelve con Newton, sin pasos); Zener con `Rs ≠ 0`; transitorio con Zener | Zener sin resistencia dinámica ni fuga inversa |
 | L11 | Equivalente simbólico serie/paralelo (`simbolico.py`) | **≤ 12 símbolos** distintos (`TOPE_SIMBOLOS`) | más de 12 símbolos | — |
 | L12 | MNA simbólico (`mna_simbolico.py`) | **≤ 12 incógnitas** (`TOPE_MNA`); coste `2^N·N`; medido una sola vez en una máquina: N = 10 en 0,3 s, 12 en 1,4 s, 14 en 8 s y 16 en 44 s | más de 12 incógnitas (los exámenes por encima van por `MnaS` en `s` real a 50 cifras) | tiempos de una sola medición, sin garantía |
@@ -417,13 +417,43 @@ almacenador pedido no forma grupo, el circuito vuelve sin tocar.
 - **No cubierto**: N > 40, fuentes dependientes dentro del grupo, puentes y
   estrellas (no son serie/paralelo y siguen rehusados), la UI y `application/`.
 
+**Cambio del motor (2026-11-07): L7 de 8 a 24 incógnitas.**
+`laplace_circuito._resuelve_una` resuelve solo la incógnita pedida por
+eliminación de Bareiss sin fracciones (división exacta por el pivote anterior,
+comprobada: si deja resto, falla cerrado); hasta 8 incógnitas se queda la
+Gauss-Jordan de siempre. Al subir el tope aparecieron dos cuellos de botella
+que ya existían y que ahora se ven:
+
+- **L8, raíces racionales**: `_divisores` divide por tentativa hasta √n; con
+  coeficientes de 40 cifras no acababa (más de 500 s con 12 incógnitas, cortado).
+  Por encima de 10¹² se usa el aislamiento por Sturm con comprobación exacta;
+  `factoriza` las busca una sola vez.
+- **L9, Aberth**: no convergía con grado 14 por el radio de Cauchy y el
+  criterio absoluto (medido: la corrección se queda en 3·10⁻³⁵ absoluto en
+  raíces de 5·10⁵).
+
+Evidencia local (`tests/test_circuits_ci2_laplace_bareiss.py`, 22 pruebas):
+Bareiss da la **misma** `V(s)` que Gauss-Jordan, como dato, en cada nudo de 7
+redes (escaleras de 3 a 12 etapas y redes densas de 4 a 7 nudos); escaleras de
+9, 16 y 22 etapas contra el MNA exacto en `s` real (otro motor) a 10⁻¹²; la
+tubería numérica con 10, 14 y 18 almacenadores contra `mpmath.invertlaplace`
+(Talbot) a 10⁻¹²; grado 22 rehusado en voz alta; tope de almacenadores; sistema
+singular; raíces racionales por Sturm en polinomios construidos (raíz doble,
+cuadrática irreducible, ±√2, coeficientes de 7³⁰) y coincidencia con el método
+de divisores donde valen los dos. Regresión de los ficheros que usan Laplace:
+**en curso al escribir esto** (pendiente de anotar el resultado).
+
+**No cubierto**: más de 24 incógnitas o almacenadores, grado ≥ 22 por la vía
+numérica en redes mal condicionadas, tiempos garantizados (todos son de una
+medición en esta máquina), la UI y la CI.
+
 **Límites que ya no lo son por tamaño.** Los «2 almacenadores», «2 `K` sobre
 una bobina» y «8 incógnitas en el MNA simbólico» de las versiones anteriores
 eran cotas fijas que se citaban por el ejemplo con el que aparecieron. Hoy:
-el orden ≥ 2 va por L7–L9, con N incógnitas ≤ 8 y grado ≤ 24; los acoplos
+el orden ≥ 2 va por L7–L9, con N incógnitas ≤ 24 (antes 8) y grado ≤ 24 (en la práctica ≤ 20 por la vía numérica en redes mal condicionadas); los acoplos
 múltiples van por L4, con N bobinas; y el MNA simbólico llega a 12. **Siguen
 siendo fijas** las cotas de L5 y L6 (un almacenador por tramo **después** de
-reducir serie y paralelo y, en senoidal, un solo tramo), L7 (8 incógnitas en `s`), L10 (8 diodos o 256 estados),
+reducir serie y paralelo y, en senoidal, un solo tramo), L7 (24 incógnitas en `s`, y 24 almacenadores por encima de 8 incógnitas), L10 (8 diodos o 256 estados),
 L11 y L12 (12 símbolos o incógnitas) y L9 (grado 24).
 
 **Lo que esta tabla no prueba:** que la lista sea exhaustiva (salió de leer
