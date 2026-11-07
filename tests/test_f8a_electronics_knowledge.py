@@ -334,12 +334,12 @@ def test_integration_b8_concept_analysis_chain():
 
 
 def test_engineering_service_recognize_electronics_concepts():
-    from academic_core.application.circuits import EngineeringService
+    from academic_core.application.circuits import CircuitsService
 
     class _StubRepo:
         pass
 
-    svc = EngineeringService(_StubRepo())
+    svc = CircuitsService(_StubRepo())
     ckt = Circuit("v_divider")
     ckt.add(v_comp("V1", "10 V", "in", "0"))
     ckt.add(r_comp("R1", "1 kohm", "in", "out"))

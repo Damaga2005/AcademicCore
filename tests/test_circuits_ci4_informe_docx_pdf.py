@@ -131,3 +131,17 @@ def test_guardar_informe_por_formato(qtbot, core, tmp_path, nombre, filtro, inic
     panel = _panel(qtbot, core)
     ruta = panel.guardar_informe(str(tmp_path / nombre), filtro)
     assert ruta.exists() and ruta.read_bytes().startswith(inicio)
+
+
+def test_pdf_sin_fuentes_falla_cerrado(monkeypatch, tmp_path):
+    """Si Qt no tiene ninguna fuente (offscreen en Windows), no se escribe un PDF sin texto."""
+    from academic_core.ui import informe_pdf
+
+    class _SinFuentes:
+        families = staticmethod(lambda: [])
+        addApplicationFont = staticmethod(lambda ruta: -1)
+
+    monkeypatch.setattr(informe_pdf, "QFontDatabase", _SinFuentes)
+    with pytest.raises(RuntimeError, match="fuente"):
+        informe_pdf.html_a_pdf("<p>x</p>", tmp_path / "x.pdf")
+    assert not (tmp_path / "x.pdf").exists()

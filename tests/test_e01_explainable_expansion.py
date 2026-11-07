@@ -963,9 +963,11 @@ def test_e01_z04_layering():
 
 
 def test_e01_z05_f8q_package_untouched_and_hooks_are_optional():
-    out = subprocess.run(["git", "diff", "--name-only", "0cf3554", "--", "src/academic_core/domain/circuits/digital"],
-                         capture_output=True, text=True, cwd=ROOT)
-    assert out.returncode != 0 or out.stdout.strip() == ""
+    from f8q_intacto import cambios_f8q  # compara con el certificado salvando el renombrado CI-R
+    cambios = cambios_f8q(ROOT)
+    if cambios is None:
+        pytest.skip("git o el commit certificado 0cf3554 no disponibles")
+    assert cambios == [], cambios
     import inspect
     for fn, name in ((solve_nonlinear_dc, "observer"), (margins, "observer"), (G.evaluate_gum, "observer"),
                      (G.MeasurementModel.get_sensitivity, "observer")):

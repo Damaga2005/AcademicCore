@@ -192,14 +192,14 @@ def test_verificacion_rechaza_fft_no_potencia_de_dos():
 def test_servicio_y_panel_de_verificacion():
     from PySide6.QtWidgets import QApplication
 
-    from academic_core.application.circuits import EngineeringService
+    from academic_core.application.circuits import CircuitsService
     from academic_core.ui.osciladores import OsciladorPanel
 
     class _StubRepo:
         pass
 
     app = QApplication.instance() or QApplication([])
-    servicio = EngineeringService(_StubRepo())
+    servicio = CircuitsService(_StubRepo())
     vista = servicio.verifica_oscilador("wien", mc_muestras="40")
     assert vista.estado == "SOLVED"
     assert vista.f_cruces is not None
@@ -215,11 +215,11 @@ def test_servicio_y_panel_de_verificacion():
 
 
 def test_servicio_de_verificacion_declara_tipo_invalido():
-    from academic_core.application.circuits import EngineeringService
+    from academic_core.application.circuits import CircuitsService
 
     class _StubRepo:
         pass
 
-    vista = EngineeringService(_StubRepo()).verifica_oscilador("no-existe")
+    vista = CircuitsService(_StubRepo()).verifica_oscilador("no-existe")
     assert vista.estado == "INVALID_INPUT"
     assert "desconocido" in vista.motivo

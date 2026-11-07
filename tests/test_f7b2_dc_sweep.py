@@ -19,7 +19,7 @@ from decimal import Decimal
 
 import pytest
 
-from academic_core.application.circuits import EngineeringService
+from academic_core.application.circuits import CircuitsService
 from academic_core.domain.circuits.circuit import Circuit, Component
 from academic_core.domain.circuits.simulation import (
     DCSweepAnalysis, SimulationJob,
@@ -339,14 +339,14 @@ R2 out 0 1k
 
 
 # ==============================================================================
-# 5. Full Pipeline Integration via EngineeringService
+# 5. Full Pipeline Integration via CircuitsService
 # ==============================================================================
 
 @pytest.mark.external
 @pytest.mark.integration
 def test_full_pipeline_dc_sweep_via_service(tmp_path):
     repo = EngineeringRepository(Database(tmp_path / "eng.db"))
-    service = EngineeringService(repo)
+    service = CircuitsService(repo)
     service.create_project("p_sweep")
 
     circuit = Circuit("c_sweep")

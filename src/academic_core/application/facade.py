@@ -12,7 +12,7 @@ from academic_core.application.assessment import AssessmentService
 from academic_core.application.authoring import AuthoringService
 from academic_core.application.backup import BackupService
 from academic_core.application.documents import DocumentService
-from academic_core.application.circuits import EngineeringService
+from academic_core.application.circuits import CircuitsService
 from academic_core.application.ingest import IngestionService
 from academic_core.application.queries import AcademicQueries
 from academic_core.application.search import SimpleSearchService
@@ -64,7 +64,7 @@ class AcademicApp:
             self.blobs, self.records, self.fts, self.documents,
             self.authoring_store, self.academic, self.planning,
             autosave_dir=Path(settings.storage.location) / "autosave")
-        self.engineering = EngineeringService(EngineeringRepository(self.db),
+        self.engineering = CircuitsService(EngineeringRepository(self.db),
                                               self.authoring_store)
         self.assessment_repo = AssessmentRepository(self.db)
         self.assessment = AssessmentService(repo=self.assessment_repo)

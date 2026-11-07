@@ -15,7 +15,7 @@ from decimal import Decimal
 
 import pytest
 
-from academic_core.application.circuits import EngineeringService
+from academic_core.application.circuits import CircuitsService
 from academic_core.domain.circuits.circuit import Circuit, Component
 from academic_core.domain.circuits.simulation import (
      Signal, SimulationJob, SimulationResult,
@@ -421,7 +421,7 @@ R1 in 0 2.5k
 def test_full_circuit_to_simulation_pipeline(tmp_path):
     from academic_core.infrastructure.database import Database
     repo = EngineeringRepository(Database(tmp_path / "eng.db"))
-    service = EngineeringService(repo)
+    service = CircuitsService(repo)
     service.create_project("test_proj")
 
     # Build circuit via domain API
@@ -451,7 +451,7 @@ def test_full_circuit_to_simulation_pipeline(tmp_path):
 def test_service_simulate_circuit_with_mock_backend(tmp_path):
     from academic_core.infrastructure.database import Database
     repo = EngineeringRepository(Database(tmp_path / "eng.db"))
-    service = EngineeringService(repo)
+    service = CircuitsService(repo)
     service.create_project("mock_proj")
 
     circuit = Circuit("c1")

@@ -290,9 +290,11 @@ def test_r_l4_05_replay_transition_and_quiet_circuit():
 
 
 def test_r_l4_06_digital_package_still_untouched():
-    out = subprocess.run(["git", "diff", "--name-only", "0cf3554", "--", "src/academic_core/domain/circuits/digital"],
-                         capture_output=True, text=True, cwd=ROOT)
-    assert out.returncode != 0 or out.stdout.strip() == ""
+    from f8q_intacto import cambios_f8q  # compara con el certificado salvando el renombrado CI-R
+    cambios = cambios_f8q(ROOT)
+    if cambios is None:
+        pytest.skip("git o el commit certificado 0cf3554 no disponibles")
+    assert cambios == [], cambios
 
 
 # =============================================================== L5 F8-N input limits

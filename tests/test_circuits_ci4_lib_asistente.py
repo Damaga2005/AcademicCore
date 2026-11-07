@@ -91,7 +91,9 @@ def test_lib_json_ida_y_vuelta_y_avisos():
     ("$CDNENCSTART\nxxxx\n$CDNENCFINISH\n", "o", "cifrado"),
     ("* Encrypted\n.model X D\n", "o", "cifrado"),
     ("x" * (2 * 1024 * 1024 + 1), "o", "MB"),
-])
+], ids=["sin-origen", "include", "lib", "cdn-cifrado", "encrypted", "mas-de-2MB"])
+# ids explícitos: el texto de 2 MB como id pasa a PYTEST_CURRENT_TEST y Windows limita las
+# variables de entorno a 32 767 caracteres (la prueba daba error antes de ejecutarse).
 def test_lib_falla_cerrado(texto, origen, motivo):
     with pytest.raises(EntradaInvalida, match=motivo):
         importa_lib(texto, "f.lib", origen)

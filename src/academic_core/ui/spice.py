@@ -3,7 +3,7 @@
 
 Como el resto de vistas, no habla con el servicio ni con el dominio: solo
 devuelve el **nombre** y el **texto** que el usuario pegó, y el panel llama a
-`EngineeringService.importar_spice` (que a su vez usa `spice.parse_spice`). Así
+`CircuitsService.importar_spice` (que a su vez usa `spice.parse_spice`). Así
 el diálogo se prueba solo y el pegamento queda en un sitio.
 """
 

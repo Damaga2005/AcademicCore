@@ -474,6 +474,8 @@ _GUION_ESCALA = r"""
 import json, os, sys
 os.environ["QT_QPA_PLATFORM"] = "offscreen"
 sys.path.insert(0, sys.argv[1])
+# `pythonpath = ["src"]` de pytest no llega al subproceso: sin esto solo funciona con el paquete instalado.
+sys.path.insert(0, os.path.join(os.path.dirname(sys.argv[1]), "src"))
 import numpy as np
 from PySide6.QtWidgets import QApplication
 app = QApplication([])

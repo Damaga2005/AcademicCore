@@ -16,7 +16,7 @@ comprueba por otro camino lo que puede y falla cerrada cuando no puede.
 Los osciladores de RF y cristal ya se
 verifican en el diálogo de osciladores (ola 32) y el op-amp real en los
 filtros (ola 31); el ruido de un circuito guardado va por
-`EngineeringService.ruido_de_circuito`.
+`CircuitsService.ruido_de_circuito`.
 """
 
 from __future__ import annotations

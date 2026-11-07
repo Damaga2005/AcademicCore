@@ -3,7 +3,7 @@
 
 load exercise -> validate input -> execute -> return result ->
 translate errors. Coordinates the certified engineering library
-(``EngineeringService.calculate``); no math here, no Qt. Testable
+(``CircuitsService.calculate``); no math here, no Qt. Testable
 without Qt.
 """
 

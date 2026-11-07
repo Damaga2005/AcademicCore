@@ -12,7 +12,7 @@ Covers:
   4. AC sensitivity on RC filter (dH/dC, dH/dR) vs exact analytical derivatives
   5. Sensitivity on RLC series resonant circuit
   6. Sweep types (DEC, OCT, LIN)
-  7. End-to-end integration via EngineeringService and Circuit domain model
+  7. End-to-end integration via CircuitsService and Circuit domain model
 """
 
 from __future__ import annotations
@@ -38,7 +38,7 @@ from academic_core.infrastructure.ngspice import (
     SimulationExecution,
 )
 from academic_core.infrastructure.ngspice_parser import parse_ngspice_output
-from academic_core.application.circuits import EngineeringService
+from academic_core.application.circuits import CircuitsService
 
 
 def _get_real_backend() -> NgSpiceBackend | None:
@@ -635,9 +635,9 @@ C1 out 0 1u
 
 @pytest.mark.skipif(_get_real_backend() is None, reason="Real ngspice runtime not available/verified")
 def test_engineering_service_noise_and_sens_end_to_end(tmp_path):
-    """End-to-end integration via EngineeringService and Circuit domain model."""
+    """End-to-end integration via CircuitsService and Circuit domain model."""
     repo = EngineeringRepository(Database(tmp_path / "eng.db"))
-    service = EngineeringService(repo)
+    service = CircuitsService(repo)
     backend = _get_real_backend()
     assert backend is not None
 
