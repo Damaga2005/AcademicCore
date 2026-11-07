@@ -230,3 +230,36 @@ def test_lemke_en_lcp_pequenos_con_solucion_conocida():
     assert _lemke([F(-1)], [[F(0)]], 100) is None
     assert _semidefinida([[F(0)]], estricta=False)
     assert not _semidefinida([[F(1), F(2)], [F(2), F(1)]], estricta=False)
+
+
+@pytest.mark.parametrize("n", [1, 3, 10])
+def test_transitorio_con_n_diodos_en_serie_clava_en_t_estrella(n):
+    """RC a 10 V con n diodos Vγ = 0,7 V en serie sobre C: clava en 0,7·n V.
+
+    A mano: v_C = 10·(1 − e^{−t/τ}), τ = 1 ms, y t* = τ·ln(10/(10 − 0,7·n)).
+    n = 10 va por el LCP. n = 1 es regresión de un defecto previo: tras el
+    cruce, x(t*) llegaba redondeado a 50 cifras y el estado enclavado (τ = 0)
+    se rehusaba por «movimiento» (con 5 V el redondeo caía justo y no se veía).
+    """
+    from decimal import Decimal
+
+    from academic_core.domain.circuits.circuits.contrato import con_precision
+    from academic_core.domain.circuits.circuits.transitorio import (
+        EstadoInicial, Tramo, solve_con_diodos,
+    )
+    c = Circuit("clamp")
+    c.add(comp("V1", "V", "10 V", {"+": "n1", "-": "0"}))
+    c.add(comp("R1", "R", "1 kohm", {"1": "n1", "2": "d0"}))
+    c.add(comp("C1", "C", "1 uF", {"1": "d0", "2": "0"}))
+    modelos = {}
+    for k in range(n):
+        c.add(diodo(f"D{k + 1}", f"d{k}", f"d{k + 1}" if k < n - 1 else "0"))
+        modelos[f"D{k + 1}"] = ModeloDiodo(f"D{k + 1}", "VGAMMA", F(7, 10))
+    sol = solve_con_diodos([Tramo(c, F(0), None)], "C1", modelos,
+                           EstadoInicial("valor", F(0)), Traza())
+    assert len(sol.tramos) == 2
+    assert set(sol.tramos[1].estados.values()) == {"ON"}
+    with con_precision():
+        esperado = (Decimal(10) / (Decimal(10) - Decimal("0.7") * n)).ln() / 1000
+    assert abs(Decimal(sol.tramos[0].t_fin) - esperado) < Decimal("1e-12")
+    assert sol.evalua(F(10, 1000)) == Decimal("0.7") * n

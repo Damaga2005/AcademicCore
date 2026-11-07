@@ -304,20 +304,26 @@ def _solve_lcp(circuito: Circuit, modelos: dict, combos: int,
                 f"{len(modelos)} diodos, {combos} combinaciones",
                 motivo=f"más de {TOPE_DIODOS} diodos o {TOPE_COMBINACIONES} "
                        f"combinaciones no se enumeran: complementariedad lineal")
-    est, unicidad = resuelve_lcp(circuito, modelos, traza)
-    if all(e == "OFF" for e in est.values()):
-        ok, motivo, inf, sustitutas = _prueba_todo_off(circuito, modelos, est, traza)
+    candidatos, unicidad = resuelve_lcp(circuito, modelos, traza)
+    motivos = []
+    for est in candidatos:
+        if all(e == "OFF" for e in est.values()):
+            ok, motivo, inf, sustitutas = _prueba_todo_off(circuito, modelos, est, traza)
+        else:
+            ok, motivo, inf, sustitutas = _prueba_mixto(circuito, modelos, est, traza)
+        traza.anade("CHECK_ASSUMPTION", "TRAMOS", "estado " + _fmt_est(est),
+                    despues=("CONFIRMADA" if ok else f"REFUTADA: {motivo}"),
+                    motivo="el estado de Lemke se comprueba con el circuito "
+                           "equivalente, como cualquier hipótesis",
+                    hipotesis=tuple(Hipotesis(f"{r} {e}", "SUPUESTA")
+                                    for r, e in sorted(est.items())))
+        if ok:
+            break
+        motivos.append(f"{_fmt_est(est)}: {motivo}")
     else:
-        ok, motivo, inf, sustitutas = _prueba_mixto(circuito, modelos, est, traza)
-    traza.anade("CHECK_ASSUMPTION", "TRAMOS", "estado " + _fmt_est(est),
-                despues=("CONFIRMADA" if ok else f"REFUTADA: {motivo}"),
-                motivo="el estado de Lemke se comprueba con el circuito "
-                       "equivalente, como cualquier hipótesis",
-                hipotesis=tuple(Hipotesis(f"{r} {e}", "SUPUESTA")
-                                for r, e in sorted(est.items())))
-    if not ok:
         raise InvarianteRota(
-            f"el estado de Lemke ({_fmt_est(est)}) no pasa la comprobación: {motivo}")
+            "el punto de Lemke no pasa la comprobación con ninguna etiqueta: "
+            + "; ".join(motivos))
     sol = (_mapea_off(circuito, modelos, est, traza) if inf is None
            else _mapea(circuito, modelos, est, inf, sustitutas))
     return SolucionTramos(estados=dict(est), solucion=sol, refutados=(),

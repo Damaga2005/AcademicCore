@@ -713,6 +713,16 @@ def solve_con_diodos(tramos: list[Tramo], ref: str,
                 tau = rth * valor if tipo == "C" else valor / rth
                 xinf = _permanente(equiv, tipo, ref, redes, traza,
                                    f"tramo {ti} {estados}")
+                if (tau <= 0 and _D(xinf) != x0 and recien is not None
+                        and abs(_D(xinf) - x0) <= Decimal("1e-40") * max(Decimal(1), abs(x0))):
+                    # justo tras un cruce, x(t*) llega redondeado a 50 cifras
+                    # (6,999… en vez de 7): con τ = 0 eso no es movimiento
+                    traza.anade("ASSUME", "DIODO_T",
+                                f"x(t*) = x∞ = {xinf} salvo el redondeo",
+                                despues=f"diferencia {abs(_D(xinf) - x0)}",
+                                motivo="el cruce es exacto; la diferencia es la "
+                                       "exponencial a 50 cifras")
+                    x0 = _D(xinf)
                 if tau <= 0 and _D(xinf) != x0:
                     raise EntradaInvalida(
                         f"τ ≤ 0 con {estados} y movimiento: Rth = {rth}")

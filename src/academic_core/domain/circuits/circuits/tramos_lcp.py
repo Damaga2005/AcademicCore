@@ -271,7 +271,10 @@ def _semidefinida(S: list, estricta: bool) -> bool:
 
 
 def resuelve_lcp(circuito: Circuit, modelos: dict, traza: Traza) -> tuple:
-    """`(estado, unicidad)` del punto a tramos por Lemke; sin comprobarlo aún."""
+    """`(etiquetas, unicidad)` del punto de Lemke, sin comprobar aún.
+
+    Varias etiquetas solo si hay pares en la frontera (`i = 0` y `w = 0`): es el
+    mismo punto, y se prueba primero la del estado base."""
     from academic_core.domain.circuits.circuits.tramos import ModeloInconsistente
     pares = pares_de(modelos)
     n = len(pares)
@@ -310,17 +313,31 @@ def resuelve_lcp(circuito: Circuit, modelos: dict, traza: Traza) -> tuple:
             "Lemke acaba en un rayo y M no es semidefinida (dependientes): sin "
             "prueba de que no haya estado; no se adivina")
     y = [q[i] + sum(M[i][j] * z[j] for j in range(n)) for i in range(n)]
-    corriente = {}
+    corriente, holgura = {}, {}
     for p, zi, yi in zip(pares, z, y):
-        corriente[p] = yi if p in activos else zi
-    estado = {}
-    for r, mod in modelos.items():
-        if corriente[Par(r, "F")] > 0:
-            estado[r] = "ON"
-        elif mod.kind == "ZENER" and corriente[Par(r, "R")] > 0:
-            estado[r] = "BRK"
-        else:
-            estado[r] = "OFF"
+        corriente[p], holgura[p] = (yi, zi) if p in activos else (zi, yi)
+
+    def etiqueta(frontera_activa: bool) -> dict:
+        """ON/BRK si conduce; en la frontera (i = 0 y w = 0) cuadran las dos
+        etiquetas: `frontera_activa` elige la del estado base (que resuelve)."""
+        def on(p):
+            if corriente[p] > 0:
+                return True
+            return frontera_activa and holgura[p] == 0 and p in activos
+        est = {}
+        for r, mod in modelos.items():
+            if on(Par(r, "F")):
+                est[r] = "ON"
+            elif mod.kind == "ZENER" and on(Par(r, "R")):
+                est[r] = "BRK"
+            else:
+                est[r] = "OFF"
+        return est
+
+    candidatos = [etiqueta(True)]
+    if etiqueta(False) != candidatos[0]:
+        candidatos.append(etiqueta(False))
+    estado = candidatos[0]
     unicidad = "probada" if _semidefinida(sim, estricta=True) else "no_comprobada"
     traza.anade("SOLVE", "TRAMOS", "Lemke (lexicográfico, exacto)",
                 despues=_fmt(estado),
@@ -328,7 +345,7 @@ def resuelve_lcp(circuito: Circuit, modelos: dict, traza: Traza) -> tuple:
                         "estado es único") if unicidad == "probada" else
                        ("M no es definida positiva: este estado cuadra, pero no "
                         "se comprueba que sea el único"))
-    return estado, unicidad
+    return candidatos, unicidad
 
 
 def _fmt(est: dict) -> str:
