@@ -440,8 +440,16 @@ tubería numérica con 10, 14 y 18 almacenadores contra `mpmath.invertlaplace`
 (Talbot) a 10⁻¹²; grado 22 rehusado en voz alta; tope de almacenadores; sistema
 singular; raíces racionales por Sturm en polinomios construidos (raíz doble,
 cuadrática irreducible, ±√2, coeficientes de 7³⁰) y coincidencia con el método
-de divisores donde valen los dos. Regresión de los ficheros que usan Laplace:
-**en curso al escribir esto** (pendiente de anotar el resultado).
+de divisores donde valen los dos.
+
+Regresión (2026-11-07, Linux sin pantalla, `-m "not external"`): los 44
+ficheros de `tests/` que usan `laplace`/`factoriza`/`fracciones_parciales` más
+todos los de CI-2 y Mujal-Marín. **Primera ejecución: 15 fallos** por un defecto
+de este mismo cambio (`factoriza` buscaba las raíces racionales una sola vez y,
+con término independiente 0, el método de divisores solo propone 0: la raíz
+−1000 de `s(s+1000)` se perdía); corregido en el commit siguiente. **Segunda
+ejecución: 2225 pasan, 0 fallan.** Ni la suite completa ni la CI de GitHub se
+han ejecutado.
 
 **No cubierto**: más de 24 incógnitas o almacenadores, grado ≥ 22 por la vía
 numérica en redes mal condicionadas, tiempos garantizados (todos son de una
