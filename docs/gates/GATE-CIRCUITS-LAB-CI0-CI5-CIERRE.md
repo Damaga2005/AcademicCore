@@ -593,6 +593,8 @@ atribuido a ese almacenador (en la sustitución y en el origen del grafo).
   Mutación: cambiar el signo de `n` en `i1 + n·i2 = 0` hace fallar 2.
 - No cubierto: cómo pinta el lienzo (Qt) esos símbolos en el modo M6, la UI.
 
+Regresión (2026-11-07, Linux sin pantalla, `c118c7b` con `CIRCUITS_MATRIX.md` regenerada, `-m "not external and not perf"`): los 102 ficheros de `tests/` de Laplace, transitorios, tramos, el dibujo en `s` y sus usuarios (incluidas las pruebas de UI que piden los modos `laplace` y `laplace_simbolico`), más todos los de CI-2 y Mujal-Marín: **3445 pasan, 0 fallan**, 131 deseleccionadas, 50 min. Ni la suite completa ni la CI de GitHub se han ejecutado.
+
 **Límites que ya no lo son por tamaño.** Los «2 almacenadores», «2 `K` sobre
 una bobina» y «8 incógnitas en el MNA simbólico» de las versiones anteriores
 eran cotas fijas que se citaban por el ejemplo con el que aparecieron. Hoy:

@@ -7,6 +7,7 @@ Gate: `GATE-CIRCUITS-LAB-CI0-CI5-CIERRE.md` §3.3 (L7). Sin CI ni suite completa
 - **Motor (L7)**: el circuito transformado admite el transformador ideal T (dos patas, como `mna/problem.py`). Se rechazan la razón 0 y la H o F controlada por un T.
 - **Dibujo (CI-3, M6)**: `a_laplace`, `a_laplace_simbolico` y `grafo_simbolico` admiten E, G, H, F, O y T, que en `s` no cambian. El amperímetro de 0 V de una corriente de control queda atribuido a su L o C.
 - **Pruebas**: 3 nuevas en `tests/test_circuits_ci2_laplace_dependientes.py` (Thevenin y carga reflejada a mano) y `tests/test_circuits_ci3_laplace_dependientes.py` (4: el dibujo numérico contra `tension_en_s`, el simbólico certificado, los pasos, el diodo fuera).
+- **Regresión**: 102 ficheros relacionados, 3445 pasan y 0 fallan.
 - **No verificado**: cómo pinta el lienzo esos símbolos en M6; la UI y la CI.
 
 ## 2026-11-07 - Circuitos CI-2: dependientes y op-amp ideal en el circuito transformado de Laplace
