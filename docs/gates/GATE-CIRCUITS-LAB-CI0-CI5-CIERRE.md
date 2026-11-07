@@ -19,7 +19,7 @@ cerradas o con valor por defecto.
 |---|---|---|---|---|---|---|---|
 | **CI-0** Cimientos | ✅ | n/a (sin asignatura propia) | n/a | ✅ | ✅ | ✅ | **Cerrada**, con un defecto corregido (§2.1) |
 | **CI-1** Solvers DC | ✅ | ✅ (§3.2: 119 problemas resueltos de continua; fuente aceptada por el usuario el 2026-11-01) | ✅ «Calcular…» | ✅ | ✅ | ✅ | **Cerrada** (b dentro del alcance de §3.2) |
-| **CI-2** CCE y AC | ✅ | ✅ dentro del alcance de §3.2 (222 de los 239 problemas de alterna de Mujal-Marín con prueba; 17 fuera, nombrados; del cap. 15 solo lo que no depende de tablas del REBT) | ✅ | ✅ | ✅ | ✅ | **Cerrada** (b dentro del alcance de §3.2; CI de GitHub no ejecutado) |
+| **CI-2** CCE y AC | ✅ | ✅ dentro del alcance de §3.2 (234 de los 239 problemas de alterna de Mujal-Marín con prueba —209 con el motor y 25 con aritmética u oráculo propio—; 5 fuera por incoherencias del libro, nombrados; recuento revisado el 2026-11-07, §3.2; del cap. 15 solo lo que no depende de tablas del REBT; límites del motor en función de N en §3.3) | ✅ | ✅ | ✅ | ✅ | **Cerrada** (b dentro del alcance de §3.2; CI de GitHub no ejecutado) |
 | **CI-3** Dibujo dinámico | ✅ | n/a (fase de dibujo) | ✅ | ✅ | ✅ | ✅ | **Cerrada** (sin cambios; reverificada) |
 | **CI-4** Editor y biblioteca | ✅ | n/a | ✅ | ✅ | ✅ | ⏸ | **No cerrada**: quedan huecos propios (§4.3) |
 | **CI-5** Netlist y SPICE | ✅ | ⏸ solo en la máquina del usuario | ✅ | ✅ | ✅ | ✅ | **Cerrada salvo `.param` reexportado** (§5.4): B.6 y §7.6.3 hechos; oráculo real de CCE pasado el 2026-10-31 (§5.3) |
@@ -308,17 +308,93 @@ registrados, que no son defectos (la tabla completa, con su evidencia, está en
   lo convierte en fallo;
 - el motor de tramos es de orden 1 y solo admite continua.
 
+(Estado al 2026-11-01. Desde el 2026-11-02 los dos están levantados en parte
+por caminos aparte; el estado vigente de cada límite, expresado en función de
+N, está en §3.3.)
+
 Con esto, **CI-1 cumple (b) dentro de este alcance**: 119 circuitos resistivos
 de continua, con fuentes independientes y dependientes, mallas, nudos,
 superposición, sustitución, reciprocidad, Millman, Thévenin, Norton y máxima
 potencia. No prueba la continua en general. **CI-2 cumple (b) dentro de este alcance**: de
-los 239 problemas de alterna, 222 tienen prueba (192 con el motor y 30 con
-aritmética u oráculo propio), 17 quedan fuera con su motivo y no queda ninguno
-pendiente. Cubre alterna, filtros, acoplados, resonancia, transitorios de
-orden 1 en continua, potencias monofásicas (directas e inversas), trifásica
-equilibrada y desequilibrada, y distribución sin tablas. No cubre transitorios
-con fuente sinusoidal ni de orden > 1 (límite del motor), ni la parte
-reglamentaria del cap. 15, ni la alterna en general.
+los 239 problemas de alterna, 234 tienen prueba (209 con el motor y 25 con
+aritmética u oráculo propio), 5 quedan fuera con su motivo y no queda ninguno
+pendiente. Cubre alterna, filtros, acoplados (también con varias `K` sobre la
+misma bobina, por `acoplos.py`), resonancia, transitorios de orden 1 en
+continua y con fuente sinusoidal de una frecuencia, el orden 2 con polos
+racionales por Laplace, potencias monofásicas (directas e inversas), trifásica
+equilibrada y desequilibrada, y distribución sin tablas. No cubre la parte
+reglamentaria del cap. 15 ni la alterna en general; lo que el motor rehúsa por
+tamaño u orden está en §3.3.
+
+**Recuento revisado el 2026-11-07.** La versión del 2026-11-01 de este
+párrafo decía 222 con prueba (192 + 30) y 17 fuera. Los commits `e8c55cd`,
+`1184ce5` y `29c10f2` (2026-11-02) reincorporaron los problemas que estaban
+fuera por límites del motor (`FUERA_MOTOR` quedó vacío) y pasaron al motor los
+5 de acoplos múltiples que usaban un oráculo propio. La cifra vigente es la que
+fija `test_inventario_ca` en `tests/test_circuits_mujal_marin_ca.py`:
+`(motor, sin motor, fuera, pendientes) = (209, 25, 5, 0)`, que suma 239.
+
+- **Los 5 fuera** (`FUERA`): no son límites del motor, son incoherencias del
+  libro. 9.5 (el enunciado no da R₁ ni L₂, solo su cociente); 11.10 (no da ω₀
+  ni L, y la solución impresa es incoherente con C = 20 µF); 12.23 (lectura
+  dudosa de la figura: con la lectura directa no sale el −1,034 mA impreso);
+  14.27 («U_RT = 229∠120° V» no cuadra con 400 V de línea); 15.4 (el enunciado
+  dice cobre y la solución usa aluminio; no se reproduce con ningún γ dado).
+- **Los 25 sin motor** (`SIN_MOTOR`): 7.1–7.4, 7.6–7.9, 7.12, 7.14, 7.32,
+  8.2, 13.1–13.4, 13.13, 13.14, 13.17–13.20 y 13.23–13.25. Tienen prueba con
+  aritmética de fasores o potencias, o con un oráculo propio, pero no ejercitan
+  el motor.
+- **Evidencia:** las 226 pruebas de `tests/test_circuits_ci2_*.py` y
+  `tests/test_circuits_mujal_marin_ca.py` pasaron el 2026-11-07 en `9fdef35`,
+  en Linux sin pantalla (`QT_QPA_PLATFORM=offscreen python -m pytest
+  tests/test_circuits_ci2_*.py tests/test_circuits_mujal_marin_ca.py
+  -p no:cacheprovider -q`). Al actualizar este gate no se volvió a ejecutar
+  nada. Ni la suite completa ni la CI de GitHub se han ejecutado.
+
+### 3.3 Límites del motor de CI-2 en función de N (2026-11-07)
+
+Lista hecha leyendo el código en `9fdef35` (constantes y `raise` de cada
+módulo). Cada cota está escrita como la condición general que comprueba el
+código, no como el ejemplo con el que se encontró. N es el tamaño que mide el
+propio módulo. Lo que supera la cota **se rehúsa en voz alta**
+(`EntradaInvalida`, `UnsupportedElementError` o `LIMIT_EXCEEDED`); no hay
+truncado silencioso, al menos en lo que ejercitan las pruebas. Donde la tabla
+dice «sin tope», el código no comprueba ningún tamaño: eso **no** quiere decir
+que esté verificado para cualquier N. Solo se ha ejercitado con los circuitos
+de las pruebas citadas, y ni el tiempo ni la memoria están medidos para N
+grande.
+
+| # | Motor (módulo) | Qué admite, en función de N | Qué rehúsa | Estado |
+|---|---|---|---|---|
+| L1 | DC exacto: tubería `resolver_dc` y los 7 métodos (`metodo_*.py`, MNA `Fraction`) | N nudos, N ramas y N fuentes independientes o dependientes: **sin tope** en el código | matriz singular o incompatible (con la causa que da el DRC); elementos no lineales | sin tope ≠ verificado: ni la escala ni el tiempo están medidos para N grande |
+| L2 | RPS fasorial (`fasores.py` sobre `solve_ac`) | N nudos y N ramas de los tipos `R L C V I E G H F O T` (dependientes, op-amp ideal y transformador ideal), **sin tope**; **una sola ω** por resolución | no lineales (son de CI-9); varias frecuencias a la vez (se superponen a mano, una resolución por ω) | sin tope ≠ verificado |
+| L3 | Acoplos magnéticos con el parser (`spice.py`) | N pares `K`, si cada bobina aparece **como mucho en una** `K` | una bobina en dos o más `K` (va al informe de líneas ignoradas; rechazo intencionado) | — |
+| L4 | Acoplos múltiples (`acoplos.py`) | N bobinas con matriz de inductancias N×N, **sin tope** de N; acepta \|k\| = 1; una sola ω | matriz de inductancias no semidefinida positiva; dependientes; DC y transitorio con acoplos (no existen) | sin tope ≠ verificado |
+| L5 | Transitorio por tramos (`transitorio.py`) | N tramos (conmutaciones), N resistencias y N fuentes **DC** por tramo; **exactamente 1 almacenador (C o L) por tramo** | cualquier segundo C o L en el circuito del tramo, **aunque sea reducible**: `_solo_uno` no reduce, así que N condensadores en serie o en paralelo se rehúsan si el llamante no los ha reducido antes a uno; fuentes no DC; Zener; Rth no pasiva | orden 1; la reducción de almacenadores es manual |
+| L6 | Transitorio con fuente sinusoidal (`transitorio_senoidal.py`) | 1 almacenador, **1 tramo que empieza en t = 0**, N fuentes DC y senoidales **a la misma ω** | más de un almacenador o de un tramo; frecuencias distintas; ondas `step` y `pulse` | `td` se trata como desfase puro, no como retardo de arranque |
+| L7 | Circuito transformado de Laplace (`laplace_circuito.py`) | solo R, L, C, V, I; **incógnitas = (nudos − 1) + fuentes V ≤ 8** (`TOPE_INCOGNITAS`); orden del circuito sin tope dentro de ese sistema | dependientes, diodos, K y transformador; más de 8 incógnitas (pide resolver por bloques) | — |
+| L8 | Fracciones parciales exactas (`laplace.py`) | denominador de grado N si las raíces son racionales, más **como mucho 1** cuadrática irreducible | grado > 2 sin raíces racionales; más de una cuadrática irreducible; impropia más allá de δ; ω irracional (100π) | lo rehusado pasa a L9 si se pide `numerico=True` |
+| L9 | Laplace numérico (`laplace_numerico.py`, Aberth a 50 cifras, `exacto = False`) | grado del denominador **≤ 24** (`_TOPE_GRADO`), estrictamente propia, **polos simples** | grado > 24; polos múltiples no racionales; impropias | aproximado y rotulado como tal |
+| L10 | Diodos a tramos (`tramos.py`) | **N ≤ 8 diodos** y **producto de estados ≤ 256** (2 por diodo y 3 por Zener: por ejemplo 8 diodos, o 5 Zener, o 2 Zener + 5 diodos) | más de 8 diodos o más de 256 combinaciones (el punto se resuelve con Newton, sin pasos); Zener con `Rs ≠ 0`; transitorio con Zener | Zener sin resistencia dinámica ni fuga inversa |
+| L11 | Equivalente simbólico serie/paralelo (`simbolico.py`) | **≤ 12 símbolos** distintos (`TOPE_SIMBOLOS`) | más de 12 símbolos | — |
+| L12 | MNA simbólico (`mna_simbolico.py`) | **≤ 12 incógnitas** (`TOPE_MNA`); coste `2^N·N`; medido una sola vez en una máquina: N = 10 en 0,3 s, 12 en 1,4 s, 14 en 8 s y 16 en 44 s | más de 12 incógnitas (los exámenes por encima van por `MnaS` en `s` real a| L13 | Característica vo(vi) con diodos (`tramos.barrido_caracteristica`) | N ≥ 2 valores de la entrada, **sin tope** de puntos; cada punto hereda la cota de L10; las rupturas se localizan por bisección de 60 pasos (numérica y declarada) | menos de 2 valores. Solo se busca una ruptura entre dos puntos **con estados distintos**: si entre dos puntos vecinos el estado cambia y vuelve, ese tramo no se ve (la resolución depende de los N valores que se den) | los barridos de `mna/analysis.py` (≤ 2 000 puntos, Monte Carlo ≤ 10 000, peor caso ≤ 10 parámetros) son de CI-6, no de CI-2 |0** parámetros | más puntos, iteraciones o parámetros | — |
+| L14 | Síntesis desde Bode (`sintesis.py`, `sketch_rc`) | N esquinas reales de orden 1, cada una como una etapa RC o CR desacoplada | una esquina de orden ≥ 2 o con Q no se materializa (queda «biquad activo, CI-9»); sin valores de componentes (CI-8) | hipótesis declarada: sin efecto de carga |
+| L15 | Distribución (cap. 15) | la parte eléctrica, modelando la línea como red resistiva de N tramos con `solve_fasorial` | no existe un modelo de línea (γ, sección, momentos) ni las tablas ITC-BT-06/07/19 ni catálogos | fuera del motor |
+
+**Límites que ya no lo son por tamaño.** Los «2 almacenadores», «2 `K` sobre
+una bobina» y «8 incógnitas en el MNA simbólico» de las versiones anteriores
+eran cotas fijas que se citaban por el ejemplo con el que aparecieron. Hoy:
+el orden ≥ 2 va por L7–L9, con N incógnitas ≤ 8 y grado ≤ 24; los acoplos
+múltiples van por L4, con N bobinas; y el MNA simbólico llega a 12. **Siguen
+siendo fijas** las cotas de L5 y L6 (un almacenador por tramo y, en senoidal,
+un solo tramo), L7 (8 incógnitas en `s`), L10 (8 diodos o 256 estados),
+L11 y L12 (12 símbolos o incógnitas) y L9 (grado 24).
+
+**Lo que esta tabla no prueba:** que la lista sea exhaustiva (salió de leer
+constantes y `raise` de los módulos citados; puede haber rechazos implícitos
+en otros caminos); que las cotas «sin tope» funcionen para N grande; ni ningún
+tiempo salvo la medición única de L12. No se ejecutó ninguna prueba nueva para
+escribirla.
 
 CI-1 (a): `tests/test_circuits_ci1.py` y las de auditoría pasan (§6). Cambio
 en esta rama: `resolver_dc`, ante una matriz singular o incompatible, añade al
@@ -487,7 +563,7 @@ Local, Linux, Python 3.13.18, `requirements-lock.txt` + `requirements-dev.txt`
    **En parte decidido** (2026-11-01): el usuario acepta como prueba los
    problemas resueltos de Mujal-Marín, Altet y Boix-Rull. CI-1 cumple (b) con
    Mujal-Marín cap. 1–6 (§3.2). CI-2 cumple (b) con Mujal-Marín cap. 7–15
-   (222 de 239 con prueba, §3.2). Altet: los 5 trabajos con evidencia
+   (234 de 239 con prueba, recuento revisado el 2026-11-07, §3.2). Altet: los 5 trabajos con evidencia
    (4 contra solución impresa, ngspice y motor; el 5 sin solución impresa).
    Boix-Rull: 92 problemas, 91 probados y 1 fuera
    (`docs/labs/CIRCUITS_BOIX_RULL_INVENTARIO.md`). Detalle en
