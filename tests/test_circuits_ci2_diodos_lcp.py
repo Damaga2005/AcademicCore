@@ -33,6 +33,7 @@ from academic_core.domain.circuits.circuits.tramos import (
     ModeloDiodo, ModeloInconsistente, solve_piecewise,
 )
 from academic_core.domain.circuits.circuits.tramos_lcp import _lemke, _semidefinida
+from academic_core.domain.circuits.mna.errors import UnsupportedElementError
 from academic_core.domain.circuits.units import parse_quantity as q
 
 F = Fraction
@@ -188,7 +189,7 @@ def test_banco_de_12_zener_forma_cerrada():
             assert sol.estados[f"D{100 + k}"] == "OFF"
 
 
-def test_unicidad_probada_con_rs_y_no_comprobada_en_paralelo():
+def test_unicidad_probada_con_rs_y_enumerada_en_paralelo():
     def red(rs, paralelo):
         c = Circuit("p")
         c.add(comp("V1", "V", "5 V", {"+": "a", "-": "0"}))
@@ -204,8 +205,61 @@ def test_unicidad_probada_con_rs_y_no_comprobada_en_paralelo():
     s1 = solve_piecewise(*red(10, True), Traza())
     assert s1.unicidad == "probada"
     s2 = solve_piecewise(*red(0, True), Traza())   # 10 Vγ ideales en paralelo
-    assert s2.unicidad == "no_comprobada"
-    assert sum(1 for e in s2.estados.values() if e == "ON") >= 1
+    # séptima ronda: antes "no_comprobada"; ahora se enumeran los estados del LCP.
+    # A mano: vale uno cualquiera ON (los 10); con dos o más ON el reparto queda
+    # indeterminado (fuentes ideales en paralelo) y, como en la enumeración, no cuenta
+    assert s2.unicidad == "enumerada"
+    assert s2.alternativas == 9
+    assert sum(1 for e in s2.estados.values() if e == "ON") == 1
+    e2 = solve_piecewise(*red(0, True), Traza(), exhaustivo=True)
+    assert e2.alternativas == 9
+
+
+def _con_dependiente(semilla):
+    """El circuito aleatorio de siempre y, la mitad de las veces, una G que cruza
+    dos nudos: M deja de ser semidefinida (la enumeración del LCP entra en juego)."""
+    c, modelos = aleatorio(semilla)
+    rnd = random.Random(1000 + semilla)
+    if rnd.random() < 0.5:
+        nudos = sorted({p for comp_ in c.components for p in comp_.pins.values()})
+        a, b, cp, cn = (rnd.choice(nudos) for _ in range(4))
+        if a != b and cp != cn:
+            c.add(Component("G7", "G", q(f"{rnd.choice([-3, -1, 1, 3])} mS"),
+                            {"+": a, "-": b}, {"cp": cp, "cn": cn}))
+    return c, modelos
+
+
+def test_estados_del_lcp_iguales_que_la_enumeracion_directa():
+    """Séptima ronda. Diferencial: el conjunto de estados consistentes que da el LCP
+    por ramas (poda por LP exacto, sin enumerar todo) contra el que da la enumeración
+    directa (un DC por estado). 300 circuitos; en las dos medidas, 298 comparables
+    (2 sin estado base: van a la enumeración)."""
+    from academic_core.domain.circuits.circuits import tramos_lcp
+    iguales = 0
+    for semilla in range(300):
+        c, modelos = _con_dependiente(semilla)
+        try:
+            lcp = tramos_lcp.estados_lcp(c, modelos)
+        except UnsupportedElementError:
+            continue
+        clave = lambda lista: sorted(tuple(sorted(d.items())) for d in lista)  # noqa: E731
+        assert clave(lcp) == clave(_consistentes(c, modelos)), semilla
+        iguales += 1
+    assert iguales >= 290, iguales
+
+
+def test_frontera_de_zener_cuenta_dos_etiquetas_del_mismo_punto():
+    """En el banco de 12 Zener, Vz = 9 V con 9 V: i = 0 y v = Vz a la vez; OFF y BRK
+    cuadran (el mismo punto). A mano: 2 estados, el resto fijado por 9 ≷ Vz."""
+    c = Circuit("zener")
+    c.add(comp("V1", "V", "9 V", {"+": "a", "-": "0"}))
+    modelos = {}
+    for k in range(12):
+        c.add(comp(f"R{k}", "R", "1 kohm", {"1": "a", "2": f"m{k}"}))
+        c.add(diodo(f"D{100 + k}", "0", f"m{k}"))
+        modelos[f"D{100 + k}"] = ModeloDiodo(f"D{100 + k}", "ZENER", F(7, 10), vz=F(k + 2))
+    sol = solve_piecewise(c, modelos, Traza())
+    assert (sol.unicidad, sol.alternativas) == ("enumerada", 1)
 
 
 def test_inconsistente_por_rayo_con_semidefinida():

@@ -283,12 +283,8 @@ def _semidefinida(S: list, estricta: bool) -> bool:
     return True
 
 
-def resuelve_lcp(circuito: Circuit, modelos: dict, traza: Traza) -> tuple:
-    """`(etiquetas, unicidad)` del punto de Lemke, sin comprobar aún.
-
-    Varias etiquetas solo si hay pares en la frontera (`i = 0` y `w = 0`): es el
-    mismo punto, y se prueba primero la del estado base."""
-    from academic_core.domain.circuits.circuits.tramos import ModeloInconsistente
+def plantea(circuito: Circuit, modelos: dict) -> tuple:
+    """`(S, activos, pares, q, M)`: el LCP `y = q + M·u` desde un estado base `S`."""
     pares = pares_de(modelos)
     n = len(pares)
     candidatos = [estado_base(circuito, modelos),
@@ -311,6 +307,23 @@ def resuelve_lcp(circuito: Circuit, modelos: dict, traza: Traza) -> tuple:
         y = _dependientes(circuito, modelos, activos, pares, {p: _UNO})
         for i in range(n):
             M[i][j] = y[i] - q[i]
+    return S, activos, pares, q, M
+
+
+def estados_lcp(circuito: Circuit, modelos: dict) -> list:
+    """Todos los estados consistentes, por el LCP enumerado (para contrastar)."""
+    _S, activos, pares, q, M = plantea(circuito, modelos)
+    return enumera_estados(q, M, modelos, pares, activos)[0]
+
+
+def resuelve_lcp(circuito: Circuit, modelos: dict, traza: Traza) -> tuple:
+    """`(etiquetas, unicidad)` del punto de Lemke, sin comprobar aún.
+
+    Varias etiquetas solo si hay pares en la frontera (`i = 0` y `w = 0`): es el
+    mismo punto, y se prueba primero la del estado base."""
+    from academic_core.domain.circuits.circuits.tramos import ModeloInconsistente
+    S, activos, pares, q, M = plantea(circuito, modelos)
+    n = len(pares)
     traza.anade("FORMULATE", "TRAMOS", f"LCP de {n} pares complementarios",
                 antes=f"{len(modelos)} diodos: más de lo que se enumera",
                 despues=f"y = q + M·u desde el estado base {_fmt(S)}",
@@ -351,18 +364,198 @@ def resuelve_lcp(circuito: Circuit, modelos: dict, traza: Traza) -> tuple:
     if etiqueta(False) != candidatos[0]:
         candidatos.append(etiqueta(False))
     estado = candidatos[0]
-    unicidad = "probada" if _semidefinida(sim, estricta=True) else "no_comprobada"
+    if _semidefinida(sim, estricta=True):
+        traza.anade("SOLVE", "TRAMOS", "Lemke (lexicográfico, exacto)",
+                    despues=_fmt(estado),
+                    motivo="M con parte simétrica definida positiva: matriz P, el "
+                           "estado es único")
+        return candidatos, "probada", 0
+    # (séptima ronda) antes: "no_comprobada". Ahora se enumeran todos los estados
+    # consistentes del LCP, con poda por programación lineal exacta
+    todos, nodos, indet = enumera_estados(q, M, modelos, pares, activos)
     traza.anade("SOLVE", "TRAMOS", "Lemke (lexicográfico, exacto)",
                 despues=_fmt(estado),
-                motivo=("M con parte simétrica definida positiva: matriz P, el "
-                        "estado es único") if unicidad == "probada" else
-                       ("M no es definida positiva: este estado cuadra, pero no "
-                        "se comprueba que sea el único"))
-    return candidatos, unicidad
+                motivo=f"M no es definida positiva: se enumeran los estados del LCP "
+                       f"con poda por LP exacta ({nodos} nodos): {len(todos)} "
+                       f"consistente(s)" + (f" y {indet} más con el reparto de "
+                                            f"corriente indeterminado (no cuentan, "
+                                            f"como en la enumeración)" if indet else ""))
+    if not any(c in todos for c in candidatos):  # pragma: no cover - falla cerrado
+        raise UnsupportedElementError(
+            "el estado de Lemke no está entre los que enumera el LCP: no se muestra")
+    return candidatos, "enumerada", len(todos) - 1
+
+
+def enumera_estados(q: list, M: list, modelos: dict, pares: list, activos: set):
+    """Todos los estados (ON/OFF, y BRK en el Zener) para los que el LCP
+    `y = q + M·u ≥ 0, u ≥ 0` tiene una solución con los ceros del estado (séptima
+    ronda). Por ramas, diodo a diodo: una rama sin solución (LP exacto, fase 1 del
+    símplex con la regla de Bland) se poda. `(estados, nodos visitados)`.
+
+    El ON de un par fija su holgura `w = 0`; el OFF, su corriente `i = 0`. En el
+    estado base, la libre `u` es `w` si el par es activo e `i` si no lo es."""
+    indice = {p: k for k, p in enumerate(pares)}
+
+    def ceros(r, e):
+        out = []
+        for p in pares:
+            if p.ref != r:
+                continue
+            conduce = (p.sentido == "F" and e == "ON") or (p.sentido == "R" and e == "BRK")
+            # conduce: w = 0; si no: i = 0
+            cero_es_u = (p in activos) == conduce
+            out.append((indice[p], "u" if cero_es_u else "y"))
+        return out
+
+    nombres = sorted(modelos)
+    opciones = {r: ("ON", "OFF", "BRK") if modelos[r].kind == "ZENER" else ("ON", "OFF")
+                for r in nombres}
+    hallados, indeterminados, nodos = [], [], 0
+
+    eps = _EPS * _escala(q, M)
+
+    def cumple(punto, fijos):
+        """¿El punto del padre ya cumple los ceros nuevos? (entonces no hace
+        falta otro LP: el punto lo prueba)"""
+        if punto is None:
+            return False
+        u = punto
+        for i, que in fijos.items():
+            if "u" in que and abs(u[i]) > eps:
+                return False
+            if "y" in que and abs(q[i] + sum(M[i][j] * u[j] for j in range(len(u)))) > eps:
+                return False
+        return True
+
+    def rama(k, fijos, est, punto=None):
+        nonlocal nodos
+        nodos += 1
+        if not cumple(punto, fijos):
+            punto = _factible(q, M, fijos, punto=True)
+            if punto is None:
+                return
+        if k == len(nombres):
+            # como la enumeración: un estado cuyo circuito no tiene solución única
+            # (dos fuentes ideales en paralelo: reparto indeterminado) no cuenta
+            if _regular(M, fijos):
+                hallados.append(dict(est))
+            else:
+                indeterminados.append(dict(est))
+            return
+        r = nombres[k]
+        for e in opciones[r]:
+            nuevos = dict(fijos)
+            for i, que in ceros(r, e):     # cada par es de un solo diodo
+                nuevos[i] = que
+            est[r] = e
+            rama(k + 1, nuevos, est, punto)
+            del est[r]
+
+    rama(0, {}, {})
+    return hallados, nodos, len(indeterminados)
+
+
+#: los q y M salen de DC redondeados a 28 cifras: en la frontera (i = 0 y w = 0
+#: a la vez) un LP exacto sobre ellos falla por 10⁻²⁸. Holgura relativa:
+_EPS = Fraction(1, 10 ** 22)
+
+
+def _escala(q: list, M: list) -> Fraction:
+    return max([_UNO] + [abs(v) for v in q] + [abs(v) for fila in M for v in fila])
+
+
+def _regular(M: list, fijos: dict) -> bool:
+    """¿Tiene `y − M·u = q` solución única en las libres de un estado completo?
+    (una libre por par: `u_j` si `y_j = 0`, `y_j` si `u_j = 0`). Gauss exacto con
+    pivote máximo; un pivote ≤ ε·escala cuenta como cero (datos a 28 cifras)."""
+    n = len(M)
+    A = [[(-M[i][j] if fijos[j] == "y" else (_UNO if i == j else _CERO)) for j in range(n)]
+         for i in range(n)]
+    tol = _EPS * _escala([], M)
+    for k in range(n):
+        piv = max(range(k, n), key=lambda i: abs(A[i][k]))
+        if abs(A[piv][k]) <= tol:
+            return False
+        A[k], A[piv] = A[piv], A[k]
+        for i in range(k + 1, n):
+            if A[i][k]:
+                f = A[i][k] / A[k][k]
+                for j in range(k, n):
+                    A[i][j] -= f * A[k][j]
+    return True
+
+
+def _factible(q: list, M: list, fijos: dict, punto: bool = False):
+    """¿Hay `u ≥ 0` con `y = q + M·u ≥ 0` y `u_i = 0` / `y_i = 0` donde `fijos`
+    lo dice, a `ε·escala` (los datos vienen de DC a 28 cifras)? Fase 1 del símplex
+    en `Fraction` con la regla de Bland, sobre `u' = u + ε ≥ 0`."""
+    n = len(q)
+    eps = _EPS * _escala(q, M)
+    # filas (coeficientes en u', sentido, lado derecho); y = q − ε·M·1 + M·u'
+    q2 = [q[i] - eps * sum(M[i]) for i in range(n)]
+    filas = []
+    for i in range(n):
+        if "y" in fijos.get(i, ""):
+            filas.append((M[i], ">=", -q2[i] - eps))
+            filas.append((M[i], "<=", -q2[i] + eps))
+        else:
+            filas.append((M[i], ">=", -q2[i] - eps))
+    for j in range(n):
+        if "u" in fijos.get(j, ""):
+            filas.append(([_UNO if k == j else _CERO for k in range(n)], "<=", 2 * eps))
+    m = len(filas)
+    # a·u' ∓ s = b con s ≥ 0; b ≥ 0 cambiando el signo de la fila
+    A, b = [], []
+    for k, (a, sentido, bi) in enumerate(filas):
+        h = [_CERO] * m
+        h[k] = -_UNO if sentido == ">=" else _UNO
+        r = list(a) + h
+        if bi < 0:
+            r, bi = [-v for v in r], -bi
+        A.append(r)
+        b.append(bi)
+    nv = n + m
+    T = [A[i] + [_UNO if j == i else _CERO for j in range(m)] + [b[i]] for i in range(m)]
+    base = [nv + i for i in range(m)]
+    ancho = nv + m
+    coste = [-sum(T[i][j] for i in range(m)) for j in range(nv)] + [_CERO] * m \
+        + [-sum(b)]
+    while True:
+        entra = next((j for j in range(ancho) if coste[j] < 0), None)
+        if entra is None:
+            break
+        sale, mejor = None, None
+        for i in range(m):
+            a = T[i][entra]
+            if a > 0:
+                razon = T[i][-1] / a
+                if mejor is None or razon < mejor or (razon == mejor and base[i] < base[sale]):
+                    sale, mejor = i, razon
+        if sale is None:  # pragma: no cover - la fase 1 está acotada
+            break
+        piv = T[sale][entra]
+        T[sale] = [v / piv for v in T[sale]]
+        for i in range(m):
+            if i != sale and T[i][entra] != 0:
+                f = T[i][entra]
+                T[i] = [a - f * c for a, c in zip(T[i], T[sale])]
+        if coste[entra] != 0:
+            f = coste[entra]
+            coste = [a - f * c for a, c in zip(coste, T[sale])]
+        base[sale] = entra
+    if not punto:
+        return coste[-1] == 0
+    if coste[-1] != 0:
+        return None
+    up = [_CERO] * n
+    for i, j in enumerate(base):
+        if j < n:
+            up[j] = T[i][-1]
+    return [v - eps for v in up]          # u = u' − ε
 
 
 def _fmt(est: dict) -> str:
     return ",".join(f"{r}={e}" for r, e in sorted(est.items()))
 
 
-__all__ = ["Par", "estado_base", "pares_de", "resuelve_lcp"]
+__all__ = ["Par", "enumera_estados", "estado_base", "pares_de", "resuelve_lcp"]

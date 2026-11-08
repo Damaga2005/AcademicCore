@@ -124,6 +124,9 @@ class SolucionTransitorio:
     x_es_de_ref: bool = True
     #: almacenadores del problema: 1 = tres constantes; > 1 = por Laplace
     almacenadores: int = 1
+    #: False si en alguna frontera varios estados de los diodos valían y daban
+    #: respuestas distintas (séptima ronda: se sigue con el de menos cambios)
+    continuacion_unica: bool = True
 
     @property
     def exacto(self) -> bool:

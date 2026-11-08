@@ -877,7 +877,8 @@ def _fijado(circuito: Circuit, x: dict, t: Decimal) -> Circuit:
     return out
 
 
-def con_diodos_orden_n(tramos: list, ref: str, modelos: dict, estado, traza: Traza):
+def con_diodos_orden_n(tramos: list, ref: str, modelos: dict, estado, traza: Traza,
+                       diodos_ini: dict | None = None):
     """Transitorio con diodos a tramos, N almacenadores y fuentes DC o senoidales.
 
     Entre dos cambios de estado la red es lineal: cada segmento se resuelve con
@@ -923,11 +924,24 @@ def con_diodos_orden_n(tramos: list, ref: str, modelos: dict, estado, traza: Tra
                         in ("sine", "sffm", "am")
                         for c in tramo.circuito.components)
         if fin is None and hay_senos:
-            raise EntradaInvalida(
-                f"tramo {ti}: con diodos y senoides el tramo necesita t_fin (los "
-                f"cambios de estado se repiten cada periodo)")
-        estados = dict(solve_piecewise(
-            _fijado(tramo.circuito, {r: x[r] for r in alm}, t), modelos, traza).estados)
+            # (séptima ronda: antes se pedía t_fin) senoides en un tramo sin final
+            # que no se resuelve por periodos (p. ej. junto a una exponencial, que
+            # no se repite): bajo demanda, en trozos de dos periodos de la más lenta
+            if ti == 0 and diodos_ini:
+                est_ini = dict(diodos_ini)
+            else:
+                est_ini = dict(solve_piecewise(
+                    _fijado(tramo.circuito, {r: x[r] for r in alm}, t), modelos,
+                    traza).estados)
+            return _perezoso(sol, resueltos, tramo.circuito, ref, modelos, t, x, est_ini,
+                             2 / _f_min(tramo.circuito), traza,
+                             "senoides en un tramo sin final que no se repite por periodos")
+        if ti == 0 and diodos_ini:
+            estados = dict(diodos_ini)      # bajo demanda: sigue donde se quedó
+        else:
+            estados = dict(solve_piecewise(
+                _fijado(tramo.circuito, {r: x[r] for r in alm}, t), modelos,
+                traza).estados)
         sin_avanzar: set = set()      # estados vistos mientras t no avanza
         en_t: set = set()             # estados vistos por la frontera en este t
         # (2026-11-08) tramo sin final y autónomo (fuentes constantes): un ciclo
@@ -935,19 +949,45 @@ def con_diodos_orden_n(tramos: list, ref: str, modelos: dict, estado, traza: Tra
         # no acababa nunca. Cada cambio es una sección de Poincaré: se cierra
         # cuando el estado en la misma sección se repite (ver `_Ciclo`).
         poincare = _Poincare() if fin is None and _autonomo(tramo.circuito) else None
+        elegido_en = None             # t donde se eligió el estado (séptima ronda)
+        cambiado = False              # ¿el estado viene de un cambio (no del DC)?
+
+        def elige(motivo):
+            nonlocal estados, en_t, sin_avanzar, elegido_en
+            if elegido_en == t:
+                raise InvarianteRota(
+                    f"tramo {ti}: el estado elegido en t = {t} vuelve a fallar al "
+                    f"muestrear (las derivadas y la muestra no coinciden)")
+            estados, unica = _elige(tramo.circuito, modelos, estados, t,
+                                    {r: x[r] for r in alm}, traza, f"tramo {ti}",
+                                    _equivalente, motivo)
+            if not unica:
+                sol.continuacion_unica = False
+            en_t, sin_avanzar, elegido_en = set(), set(), t
+
         while True:
-            seg = _segmento(tramo.circuito, modelos, estados, t, fin,
-                            {r: x[r] for r in alm}, ref, traza,
-                            f"tramo {ti} t={float(t):.6g} {estados}", _equivalente)
+            try:
+                seg = _segmento(tramo.circuito, modelos, estados, t, fin,
+                                {r: x[r] for r in alm}, ref, traza,
+                                f"tramo {ti} t={float(t):.6g} {estados}", _equivalente)
+            except EntradaInvalida as exc:
+                if not cambiado or "singular" not in str(exc):
+                    raise
+                # (séptima ronda) el cambio llevó a un estado sin solución (dos
+                # diodos ideales iguales en paralelo: dos fuentes ideales)
+                elige(f"el estado {estados} no tiene solución ({exc})")
+                continue
             if seg["flip"] and seg["t_fin"] == t:
                 # frontera al empezar: la dirección manda
                 en_t.add(tuple(sorted(estados.items())))
                 for d, nuevo in seg["flip"]:
                     estados[d] = nuevo
+                cambiado = True
                 if tuple(sorted(estados.items())) in en_t:
-                    # (2026-11-08: antes, más de 2N + 1 cambios en la frontera)
-                    raise InvarianteRota(f"tramo {ti}: los estados oscilan en t = {t} "
-                                         f"(un estado se repite en la frontera)")
+                    # (séptima ronda: antes se rehusaba; 2026-11-08: antes, más de
+                    # 2N + 1 cambios en la frontera)
+                    elige("cambiar los que fallan da vueltas en la frontera")
+                    continue
                 traza.anade("ASSUME", "DIODO_T", f"frontera en t = {t}: "
                             f"{', '.join(f'{d}→{e}' for d, e in seg['flip'])} cambia(n) ya",
                             despues=str(estados),
@@ -971,6 +1011,15 @@ def con_diodos_orden_n(tramos: list, ref: str, modelos: dict, estado, traza: Tra
                                       ritmo=ritmo):
                 traza.anade("VERIFY", "DIODO_T", f"tramo {ti} {estados}: sin contraste numérico",
                             motivo="solve_transient no arranca con estas ic")
+            if seg.get("sigue"):
+                # (séptima ronda) varias frecuencias sin pérdidas: antes se rehusaba;
+                # el segmento vale hasta donde se certificó y el resto, bajo demanda
+                x.update({r: Fraction(e.evalua(t1))
+                          for r, e in zip(sorted(alm), seg["estados"])})
+                return _perezoso(sol, resueltos, tramo.circuito, ref, modelos, t1, x,
+                                 estados, t1 - t, traza,
+                                 "oscilaciones sin pérdidas de varias frecuencias: no se "
+                                 "decide si algún diodo cambia más adelante")
             if t1 is None or (fin is not None and t1 >= fin):
                 if t1 is not None:
                     x.update({r: Fraction(e.evalua(t1))
@@ -985,20 +1034,32 @@ def con_diodos_orden_n(tramos: list, ref: str, modelos: dict, estado, traza: Tra
             sin_avanzar.add(tuple(sorted(estados.items())))
             for d, nuevo in seg["flip"]:
                 estados[d] = nuevo
+            cambiado = True
             if corto and tuple(sorted(estados.items())) in sin_avanzar:
-                raise InvarianteRota(
-                    f"tramo {ti}: un estado de los diodos se repite sin que avance t "
-                    f"(cerca de t = {float(t1):.6g}, tras {len(sin_avanzar)} estados): "
-                    f"castañeteo de Zeno; el modelo a tramos no tiene solución que avance")
+                # (séptima ronda: antes se rehusaba como castañeteo de Zeno) los
+                # cambios se acumulan en t1: se elige el estado que vale después
+                t = t1
+                elige(f"un estado se repite sin que avance t (tras {len(sin_avanzar)} "
+                      f"estados): los cambios se acumulan en t = {t1}")
+                continue
             traza.anade("ASSUME", "DIODO_T",
                         f"{', '.join(f'{d}→{e}' for d, e in seg['flip'])} cambia(n) de "
                         f"estado en t* = {t1} s",
                         despues=str(estados),
                         motivo="cruce del umbral localizado por bisección (numérico)")
             t = t1
+            if len(seg["flip"]) >= 2:
+                # (séptima ronda) varios diodos cambian a la vez: cambiar todos puede
+                # no valer, o valer junto a otros estados con otra respuesta (sin
+                # matriz P). Con un solo diodo no: su estado anterior ya no vale
+                elige("varios diodos cambian a la vez: se comprueba qué estados valen")
             if poincare is not None:
                 clave = (tuple(sorted(estados.items())), tuple(sorted(seg["flip"])))
                 cierre = poincare.anota(clave, t, {r: x[r] for r in alm}, len(resueltos))
+                if cierre is not None and cierre[0] == "perezoso":
+                    # (séptima ronda) antes se rehusaba: sin ciclo demostrado
+                    return _perezoso(sol, resueltos, tramo.circuito, ref, modelos, t, x,
+                                     estados, cierre[1], traza, cierre[2])
                 if cierre is not None:
                     q, (t_a, i_a), cambio = cierre
                     ciclo = SolucionTransitorio(ref, tipo, sol.unidad_x,
@@ -1094,14 +1155,87 @@ class _Poincare:
                          if q not in fuera and _converge(xs, firmas, k, q)}
                 fuera |= set(range(2, n // 4 + 1)) - vivos
             if not vivos:
-                raise EntradaInvalida(
-                    f"fuentes constantes y los diodos conmutan sin parar, pero el estado "
-                    f"en la sección de Poincaré no converge a un ciclo (en {VENTANA} "
-                    f"vueltas el cambio no bajó a {CONTRAE} del anterior, ni cada q vueltas "
-                    f"con los q buscados, tras {n} vueltas): caótico, cuasiperiódico o "
-                    f"demasiado lento; da t_fin")
+                # (séptima ronda: antes se rehusaba) sin ciclo demostrado
+                return ("perezoso", t - ts[k - VENTANA][0],
+                        f"fuentes constantes y los diodos conmutan sin parar, pero el "
+                        f"estado en la sección de Poincaré no converge a un ciclo (en "
+                        f"{VENTANA} vueltas el cambio no bajó a {CONTRAE} del anterior, "
+                        f"ni cada q vueltas con los q buscados, tras {n} vueltas): "
+                        f"caótico, cuasiperiódico o lento")
             self.seguidos[clave] = vivos
         return None
+
+
+def _perezoso(sol, resueltos, circuito, ref, modelos, t, x, estados, paso, traza, motivo):
+    """Cierra la solución con un tramo sin final que se calcula bajo demanda."""
+    from academic_core.domain.circuits.circuits.transitorio import TramoResuelto
+    with con_precision():
+        x0 = Decimal(x[ref].numerator) / Decimal(x[ref].denominator) if isinstance(
+            x.get(ref), Fraction) else _D(x[ref])
+    traza.anade("ASSUME", "DIODO_T",
+                f"desde t = {t} s, x(t) se calcula bajo demanda (trozos de {paso} s)",
+                motivo=f"{motivo}: no hay un régimen demostrado que repetir; cada trozo se "
+                       f"resuelve cuando se pide un t en él, con los mismos segmentos "
+                       f"certificados (coste proporcional a t)")
+    resueltos.append(TramoResuelto(
+        t, None, None, None, x0, None,
+        f"x(t) desde t = {t} s: bajo demanda (sin régimen demostrado)", dict(estados),
+        terminos=(_Sigue(sol, circuito, ref, modelos, _D(t), dict(x), dict(estados),
+                         _D(paso)),),
+        exacto=False, iniciales=dict(x)))
+    sol.tramos = resueltos
+    sol.estado_final = dict(x)
+    sol.diodos_final = dict(estados)
+    return sol
+
+
+def _f_min(circuito) -> Decimal:
+    """La frecuencia más baja de las ondas periódicas del circuito (Hz)."""
+    fs = []
+    for c in circuito.components:
+        w = _wave(c) or {}
+        for k in ("freq", "fc", "fm", "fs"):
+            if w.get(k) is not None:
+                v = w[k]
+                fs.append(_D(getattr(v, "value", v)))
+    fs = [f for f in fs if f > 0]
+    return min(fs) if fs else Decimal(1000)
+
+
+class _Sigue:
+    """(Séptima ronda) El resto de un tramo sin final, trozo a trozo bajo demanda.
+
+    Cada trozo es un tramo con final desde el estado (almacenadores y diodos) donde
+    acabó el anterior: los mismos segmentos, cruces certificados y contraste."""
+
+    def __init__(self, sol, circuito, ref, modelos, inicio, x, estados, paso):
+        self.sol, self.circuito, self.ref, self.modelos = sol, circuito, ref, modelos
+        self.inicio, self.x, self.estados = inicio, x, estados
+        self.paso = paso if paso > 0 else Decimal(1)
+        self.trozos: list = []      # (a, b, SolucionTransitorio)
+
+    def _extiende(self):
+        from academic_core.domain.circuits.circuits.transitorio import EstadoInicial, Tramo
+        with con_precision():
+            a = self.trozos[-1][1] if self.trozos else self.inicio
+            b = a + self.paso
+        s = con_diodos_orden_n([Tramo(self.circuito, a, b)], self.ref, self.modelos,
+                               EstadoInicial("valores", valores=dict(self.x)), Traza(),
+                               diodos_ini=self.estados)
+        if not s.continuacion_unica:
+            self.sol.continuacion_unica = False
+        self.x, self.estados = s.estado_final, s.diodos_final
+        self.trozos.append((a, b, s))
+
+    def evalua(self, dt) -> Decimal:
+        with con_precision():
+            t = self.inicio + _D(dt)
+        while not self.trozos or self.trozos[-1][1] < t:
+            self._extiende()
+        for a, b, s in self.trozos:
+            if t <= b:
+                return s.evalua(max(t, a))
+        raise InvarianteRota("bajo demanda: t fuera de los trozos")  # pragma: no cover
 
 
 @dataclass
@@ -1120,6 +1254,100 @@ class _Ciclo:
             return self.sol.evalua(self.inicio + tau)
 
 
+def _estados_posibles(modelos: dict):
+    """Todas las combinaciones de estados (ON/OFF; el Zener también BRK)."""
+    import itertools
+    nombres = sorted(modelos)
+    opciones = [("ON", "OFF", "BRK") if modelos[d].kind == "ZENER" else ("ON", "OFF")
+                for d in nombres]
+    for combo in itertools.product(*opciones):
+        yield dict(zip(nombres, combo))
+
+
+def _signo_lex(jet: list, tol0: Decimal):
+    """Signo de la primera derivada no nula (0 si todas son cero a 50 cifras)."""
+    with con_precision():
+        for j, (v, escala) in enumerate(jet):
+            umbral = tol0 if j == 0 else Decimal("1e-30") * escala
+            if abs(v) > umbral:
+                return 1 if v > 0 else -1
+    return 0
+
+
+def _adelante(circuito, modelos, cand, t, x, _equivalente):
+    """¿Vale el estado `cand` justo después de t? `(est, n_modos)` si sí, None si no.
+
+    Vale si cada holgura es ≥ 0 en t y, si es 0, su primera derivada no nula es
+    positiva (orden lexicográfico); todas nulas hasta el orden 2·modos + 1: la
+    holgura es idénticamente 0 (una suma de m modos se anula con sus m derivadas)."""
+    from academic_core.domain.circuits.circuits.cruces import chorro, modos
+    try:
+        equiv, sust = _equivalente(circuito, modelos, cand)
+        monitores, diodos = _monitores(circuito, modelos, cand, sust)
+        est, mon = resuelve_tramo(equiv, t, x, monitores, Traza(), "frontera")
+    except EntradaInvalida:
+        return None           # sin solución con ese estado (p. ej. dos fuentes ideales)
+    for _d, km, signo, desplaza, _n in diodos:
+        n = 2 * len(modos(mon[km])) + 1
+        jet = chorro(mon[km], t, n)
+        with con_precision():
+            jet = [(_D(signo) * v, e) for v, e in jet]
+            jet[0] = (jet[0][0] + _D(desplaza), jet[0][1] + abs(_D(desplaza)))
+            tol0 = Decimal("1e-30") * max(Decimal(1), jet[0][1])
+        if _signo_lex(jet, tol0) < 0:
+            return None
+    return est, sum(len(modos(e)) for e in est)
+
+
+def _iguales(a, b, t) -> bool:
+    """¿Las respuestas de los almacenadores de dos estados coinciden después de t?
+    La diferencia es una suma de ≤ m_a + m_b modos: nula si lo son sus derivadas."""
+    from academic_core.domain.circuits.circuits.cruces import chorro
+    (ea, ma), (eb, mb) = a, b
+    n = ma + mb + 1
+    for ra, rb in zip(ea, eb):
+        ja, jb = chorro(ra, t, n), chorro(rb, t, n)
+        with con_precision():
+            for (va, sa), (vb, sb) in zip(ja, jb):
+                if abs(va - vb) > Decimal("1e-30") * max(Decimal(1), sa, sb):
+                    return False
+    return True
+
+
+def _elige(circuito, modelos, estados, t, x, traza, etiqueta, _equivalente, motivo):
+    """(Séptima ronda) En la frontera, en vez de cambiar a ciegas los diodos que
+    fallan (puede dar vueltas o caer en un estado sin solución), se prueban
+    **todos** los estados y se queda el que vale justo después de t. Devuelve
+    `(estado, única)`; sin ninguno, el modelo no tiene solución que siga."""
+    buenos = []
+    for cand in _estados_posibles(modelos):
+        r = _adelante(circuito, modelos, cand, t, x, _equivalente)
+        if r is not None:
+            cambios = sum(cand[d] != estados.get(d) for d in cand)
+            buenos.append((cambios, sorted(cand.items()), cand, r))
+    total = 1
+    for d in modelos:
+        total *= 3 if modelos[d].kind == "ZENER" else 2
+    if not buenos:
+        raise InvarianteRota(
+            f"{etiqueta}: en t = {t} ningún estado de los diodos sigue valiendo (probados "
+            f"los {total}: cada uno hace negativa alguna holgura justo después, por la "
+            f"primera derivada no nula); el modelo a tramos no tiene solución que "
+            f"avance ({motivo})")
+    buenos.sort(key=lambda b: (b[0], b[1]))
+    elegido = buenos[0]
+    unica = all(_iguales(elegido[3], b[3], t) for b in buenos[1:])
+    traza.anade("ASSUME", "DIODO_T",
+                f"frontera en t = {t}: se elige {elegido[2]} entre {len(buenos)} de "
+                f"{total} estados que valen",
+                despues=("la respuesta de los almacenadores es la misma con todos"
+                         if unica else "NO ÚNICA: los estados que valen dan respuestas "
+                                       "distintas; se sigue con el de menos cambios"),
+                motivo=f"{motivo}; se prueban todos los estados: cada holgura ≥ 0 o, si "
+                       f"es 0, con la primera derivada no nula positiva")
+    return dict(elegido[2]), unica
+
+
 def _sin_repetir(cambios: list) -> list:
     """Un cambio por diodo (el Zener OFF tiene dos holguras: gana la primera)."""
     vistos, out = set(), []
@@ -1133,9 +1361,15 @@ def _sin_repetir(cambios: list) -> list:
 def _segmento(circuito, modelos, estados, t, fin, x, ref, traza, etiqueta, _equivalente):
     """Resuelve el segmento lineal y busca el primer cruce de alguna holgura."""
     equiv, sust = _equivalente(circuito, modelos, estados)
-    # una magnitud por diodo y una o dos holguras (≥ 0 mientras vale el estado):
-    #   ON  : i(A→K) ≥ 0 → si no, OFF       BRK: i(K→A) ≥ 0 → si no, OFF
-    #   OFF : Vγ − v_AK ≥ 0 → si no, ON;    Zener, además v_AK + Vz ≥ 0 → si no, BRK
+    monitores, diodos = _monitores(circuito, modelos, estados, sust)
+    est, mon = resuelve_tramo(equiv, t, x, monitores, traza, etiqueta)
+    return _busca_cruce(est, mon, diodos, equiv, t, fin, traza, etiqueta)
+
+
+def _monitores(circuito, modelos, estados, sust):
+    """Una magnitud por diodo y una o dos holguras (≥ 0 mientras vale el estado):
+      ON  : i(A→K) ≥ 0 → si no, OFF       BRK: i(K→A) ≥ 0 → si no, OFF
+      OFF : Vγ − v_AK ≥ 0 → si no, ON;    Zener, además v_AK + Vz ≥ 0 → si no, BRK"""
     monitores, diodos = [], []
     for d, mod in sorted(modelos.items()):
         comp = next(c for c in circuito.components if c.ref.upper() == d.upper())
@@ -1149,8 +1383,11 @@ def _segmento(circuito, modelos, estados, t, fin, x, ref, traza, etiqueta, _equi
             diodos.append((d, k, Fraction(-1), vg, "ON"))
             if mod.kind == "ZENER":
                 diodos.append((d, k, Fraction(1), mod.vz, "BRK"))
-    est, mon = resuelve_tramo(equiv, t, x, monitores, traza, etiqueta)
+    return monitores, diodos
 
+
+def _busca_cruce(est, mon, diodos, equiv, t, fin, traza, etiqueta):
+    """El primer cruce de alguna holgura del segmento ya resuelto."""
     def holgura(k, tt):
         _d, km, signo, desplaza, _nuevo = diodos[k]
         return _D(signo) * mon[km].evalua(tt) + _D(desplaza)
@@ -1232,9 +1469,10 @@ def _segmento(circuito, modelos, estados, t, fin, x, ref, traza, etiqueta, _equi
                 return {"flip": [], "t_fin": None, "estados": est, "equiv": equiv,
                         "horizonte": ventana}
             if vueltas and "indecidible" in veredictos:
-                raise InvarianteRota(
-                    f"{etiqueta}: tramo sin final con oscilaciones sin pérdidas de varias "
-                    f"frecuencias: no se decide si algún diodo cambia de estado; da t_fin")
+                # (séptima ronda: antes se rehusaba) certificado sin cruce hasta
+                # `previo`; lo que sigue se calcula bajo demanda
+                return {"flip": [], "t_fin": previo, "estados": est, "equiv": equiv,
+                        "horizonte": None, "sigue": True}
             if vueltas:
                 with con_precision():
                     fin_busca = t + 2 * (fin_busca - t)

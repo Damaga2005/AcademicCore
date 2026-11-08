@@ -815,35 +815,60 @@ def test_subarmonico_de_orden_2_se_cierra_cada_dos_periodos(monkeypatch):
     assert {vals[0], vals[1]} == {0.0, 1.0}
 
 
-def test_cierre_periodico_que_no_se_repite_de_ningun_orden_se_rehusa(monkeypatch):
+def _frac(x):
+    return x - math.floor(x)
+
+
+def _bajo(s, t):
+    """El tramo bajo demanda directamente (los trozos falsos dicen [0, 1] s)."""
+    fin = s.tramos[-1]
+    return float(fin.terminos[0].evalua(t - fin.t_ini))
+
+
+def test_cierre_periodico_que_no_se_repite_de_ningun_orden_sigue_bajo_demanda(monkeypatch):
     """x ← (x + √2 − 1) mod 1: una rotación irracional no se repite nunca, de ningún
-    orden q (el cambio en q periodos es la distancia de q·α al entero, constante)."""
+    orden q (el cambio en q periodos es la distancia de q·α al entero, constante).
+    Antes se rehusaba tras 100 periodos; desde la séptima ronda el resto se calcula
+    bajo demanda: x al acabar el periodo k es frac((k + 1)·α) (forma cerrada)."""
     alfa = D(2).sqrt() - 1
     llamadas = _periodos_falsos(monkeypatch, lambda x: (x + alfa) % 1)
-    with pytest.raises(EntradaInvalida, match="no converge a un régimen periódico"):
-        _resuelve_rect(_rect_pulsos(), Traza())
-    assert llamadas["n"] <= 2 * P.VENTANA + 2
-
-
-def test_cierre_periodico_demasiado_lento_se_rehusa(monkeypatch):
-    """x ← 1 + 0,9999·(x − 1): converge, pero el cambio baja solo 0,995 cada 50
-    periodos (> `CONTRAE` = 0,9): se rehúsa en vez de seguir ~575000 periodos
-    (sexta ronda: el precio de que la guarda acabe siempre)."""
-    llamadas = _periodos_falsos(monkeypatch, lambda x: 1 + D("0.9999") * (x - 1))
-    with pytest.raises(EntradaInvalida, match="no converge a un régimen periódico"):
-        _resuelve_rect(_rect_pulsos(), Traza())
-    assert llamadas["n"] <= 3 * P.VENTANA + 2
-
-
-def test_los_ordenes_q_se_buscan_una_sola_vez(monkeypatch):
-    """x ← (x + 1/30) mod 1 se repite cada 30 periodos, pero 30 > n/4 = 25 cuando se
-    buscan los órdenes (n = 100): no hay otro candidato y se rehúsa ahí mismo.
-    Precio declarado: un subarmónico de orden mayor que n/4 en la primera búsqueda
-    no se detecta."""
-    llamadas = _periodos_falsos(monkeypatch, lambda x: (x + D(1) / 30) % 1)
-    with pytest.raises(EntradaInvalida, match="no converge a un régimen periódico"):
-        _resuelve_rect(_rect_pulsos(), Traza())
+    tz = Traza()
+    s = _resuelve_rect(_rect_pulsos(), tz)
     assert llamadas["n"] == 2 * P.VENTANA
+    assert any("bajo demanda" in p.regla for p in tz.pasos)
+    assert s.tramos[-1].t_fin is None
+    for k in (100, 150, 237):
+        v = _bajo(s, D("0.002") * k + D("0.0005"))
+        assert abs(v - _frac((k + 1) * (math.sqrt(2) - 1))) < 1e-12, k
+    assert llamadas["n"] == 238          # solo los periodos pedidos
+
+
+def test_cierre_periodico_demasiado_lento_sigue_bajo_demanda(monkeypatch):
+    """x ← 1 + 0,9999·(x − 1): converge, pero el cambio baja solo 0,995 cada 50
+    periodos (> `CONTRAE` = 0,9). En la sexta ronda se rehusaba; desde la séptima
+    el resto va bajo demanda: x_k = 1 − 0,9999^(k+1) (forma cerrada)."""
+    llamadas = _periodos_falsos(monkeypatch, lambda x: 1 + D("0.9999") * (x - 1))
+    tz = Traza()
+    s = _resuelve_rect(_rect_pulsos(), tz)
+    assert llamadas["n"] <= 3 * P.VENTANA + 2
+    assert any("bajo demanda" in p.regla for p in tz.pasos)
+    v = _bajo(s, D("0.002") * 400 + D("0.001"))
+    assert abs(v - (1 - 0.9999 ** 401)) < 1e-12
+
+
+def test_los_ordenes_q_se_buscan_una_sola_vez_y_bajo_demanda_se_cierra(monkeypatch):
+    """x ← (x + 1/30) mod 1 se repite cada 30 periodos, pero 30 > n/4 = 25 cuando se
+    buscan los órdenes (n = 100): la búsqueda de una vez no lo ve y pasa a bajo
+    demanda (sexta ronda: se rehusaba). Bajo demanda se sigue buscando todo q ≤ n/4:
+    con n = 120 se cierra con q = 30 y ya no se resuelven más periodos."""
+    llamadas = _periodos_falsos(monkeypatch, lambda x: (x + D(1) / 30) % 1)
+    tz = Traza()
+    s = _resuelve_rect(_rect_pulsos(), tz)
+    assert llamadas["n"] == 2 * P.VENTANA
+    v = _bajo(s, D("0.002") * 1000 + D("0.0005"))
+    assert any("cada 30 periodos" in p.regla for p in tz.pasos)
+    assert llamadas["n"] == 120
+    assert abs(v - _frac(1001 / 30)) < 1e-12
 
 
 def test_subarmonico_ya_repetido_con_ruido_de_redondeo_se_cierra(monkeypatch):
@@ -887,10 +912,12 @@ def _castaneteo(monkeypatch, cortos):
                               Traza())
 
 
-def test_guarda_de_zeno_salta_cuando_un_estado_se_repite_sin_avanzar(monkeypatch):
-    """D1 ON → OFF → ON sin que avance t: el estado se repite (2026-11-08: antes, 51)."""
-    with pytest.raises(InvarianteRota, match="Zeno"):
-        _castaneteo(monkeypatch, 2)
+def test_guarda_de_zeno_elige_el_estado_cuando_uno_se_repite_sin_avanzar(monkeypatch):
+    """D1 OFF → ON → OFF sin que avance t: el estado se repite. Antes se rehusaba
+    («Zeno»); desde la séptima ronda se prueban todos los estados en ese t y se sigue
+    con el que vale (OFF: v_C = 0 < Vγ), y luego la solución real clava C1 en 0,7 V."""
+    s = _castaneteo(monkeypatch, 2)
+    assert abs(float(s.evalua(D("0.01"))) - 0.7) < 1e-12
 
 
 def test_guarda_de_zeno_deja_pasar_un_cambio_y_luego_avanza(monkeypatch):

@@ -87,7 +87,9 @@ class SolucionTramos:
     #: "enumeracion" (todas las combinaciones) | "lcp" (Lemke, más de 8 / 256)
     metodo: str = "enumeracion"
     #: "exhaustiva" (enumeración: `alternativas` es exacto) | "probada" (LCP
-    #: con matriz P: único) | "no_comprobada" (LCP: `alternativas` no se sabe)
+    #: con matriz P: único) | "enumerada" (LCP sin matriz P: todos los estados
+    #: del LCP por ramas con poda por LP exacta, `alternativas` exacto; séptima
+    #: ronda, antes "no_comprobada")
     unicidad: str = "exhaustiva"
 
 
@@ -298,7 +300,9 @@ def _solve_lcp(circuito: Circuit, modelos: dict, combos: int,
                 motivo=f"más de {TOPE_DIODOS} diodos o {TOPE_COMBINACIONES} "
                        f"combinaciones no se enumeran: complementariedad lineal")
     try:
-        candidatos, unicidad = resuelve_lcp(circuito, modelos, traza)
+        r = resuelve_lcp(circuito, modelos, traza)
+        candidatos, unicidad = r[0], r[1]
+        otros = r[2] if len(r) > 2 else 0
     except UnsupportedElementError as exc:
         # 2026-11-08: Lemke sin conclusión (rayo con M no semidefinida, sin
         # estado base que resuelva) ya no rehúsa: se enumeran todos los estados
@@ -327,7 +331,7 @@ def _solve_lcp(circuito: Circuit, modelos: dict, combos: int,
     sol = (_mapea_off(circuito, modelos, est, traza) if inf is None
            else _mapea(circuito, modelos, est, inf, sustitutas))
     return SolucionTramos(estados=dict(est), solucion=sol, refutados=(),
-                          alternativas=0, metodo="lcp", unicidad=unicidad)
+                          alternativas=otros, metodo="lcp", unicidad=unicidad)
 
 
 def _respaldo(circuito: Circuit, modelos: dict, traza: Traza, motivo: str):
@@ -526,6 +530,23 @@ def barrido_caracteristica(
                          if ref_corriente else Decimal(0))
         puntos.append(PuntoCaracteristica(valor, salida, corriente,
                                            dict(estado.estados)))
+    try:
+        rupturas = _recorre(circuito, modelos, ref_entrada, min(valores), max(valores),
+                            dict(next(p for p in puntos if p.entrada == min(valores)).estados))
+        detalle = ("(séptima ronda) rupturas por tramos afines: con el estado fijo la "
+                   "red es lineal en vi, cada holgura es α + β·vi y la ruptura es "
+                   "−α/β (despeje sobre DC a 28 cifras, no bisección); se recorre "
+                   "todo el intervalo, así que también salen los cambios que van y "
+                   "vuelven entre dos puntos del barrido")
+    except _SinRecorrido as exc:
+        rupturas = _biseca(circuito, modelos, ref_entrada, puntos, traza)
+        detalle = (f"puntos de ruptura localizados por biseccion entre puntos con "
+                   f"estados distintos (el recorrido afín no pudo: {exc})")
+    return SolucionBarrido(ref_entrada, ref_salida, tuple(puntos),
+                           tuple(rupturas), detalle)
+
+
+def _biseca(circuito, modelos, ref_entrada, puntos, traza) -> list:
     rupturas = []
     for anterior, siguiente in zip(puntos, puntos[1:]):
         if anterior.estados == siguiente.estados:
@@ -541,10 +562,117 @@ def barrido_caracteristica(
                 alto = medio
         rupturas.append(Ruptura((bajo + alto) / 2, dict(anterior.estados),
                                 dict(siguiente.estados)))
-    detalle = ("puntos de ruptura localizados por biseccion (el spec pide el "
-               "valor simbolico de la igualdad: no esta todavia)")
-    return SolucionBarrido(ref_entrada, ref_salida, tuple(puntos),
-                           tuple(rupturas), detalle)
+    return rupturas
+
+
+class _SinRecorrido(Exception):
+    """El recorrido afín no tiene con qué seguir (se vuelve a la bisección)."""
+
+
+def _holguras(circuito: Circuit, modelos: dict, est: dict) -> list:
+    """`[(diodo, cambio, h)]`: las holguras del estado (≥ 0 mientras vale) y el
+    estado al que pasa el diodo si la suya cruza 0."""
+    out = []
+    if all(e == "OFF" for e in est.values()):
+        for r, mod in sorted(modelos.items()):
+            comp = next(c for c in circuito.components if c.ref.upper() == r.upper())
+            try:
+                v = Fraction(_vth_sin_diodo(circuito, comp, quitar=set(modelos)))
+            except Exception as exc:  # noqa: BLE001
+                raise _SinRecorrido(f"{r} sin Vth ({exc})") from exc
+            out.append((r, "ON", (Fraction(0) if mod.kind == "IDEAL" else mod.vgamma) - v))
+            if mod.kind == "ZENER":
+                out.append((r, "BRK", v + mod.vz))
+        return out
+    equiv, sust = _equivalente(circuito, modelos, est)
+    try:
+        inf = resolver_dc(equiv)
+    except Exception as exc:  # noqa: BLE001
+        raise _SinRecorrido(f"el estado {_fmt_est(est)} no resuelve ({exc})") from exc
+    sol = inf.solucion
+    for r, mod in sorted(modelos.items()):
+        comp = next(c for c in circuito.components if c.ref.upper() == r.upper())
+        if est[r] in ("ON", "BRK"):
+            i = sol.corrientes.get(sust[r])
+            if i is None:
+                raise _SinRecorrido(f"{r} sin corriente")
+            out.append((r, "OFF", Fraction(i)))
+        else:
+            a, k = comp.pins["A"], comp.pins["K"]
+            if a not in sol.tensiones or k not in sol.tensiones:
+                raise _SinRecorrido(f"{r} OFF con un nudo flotante")
+            v = Fraction(sol.tensiones[a]) - Fraction(sol.tensiones[k])
+            out.append((r, "ON", (Fraction(0) if mod.kind == "IDEAL" else mod.vgamma) - v))
+            if mod.kind == "ZENER":
+                out.append((r, "BRK", v + mod.vz))
+    return out
+
+
+def _afines(circuito, modelos, ref_entrada, est, x: Fraction) -> list:
+    """`[(diodo, cambio, h(x), pendiente)]`: con el estado fijo, h es afín en vi."""
+    x2 = x + max(Fraction(1), abs(x))
+    h1 = _holguras(_con_entrada(circuito, ref_entrada, _dec(x)), modelos, est)
+    h2 = _holguras(_con_entrada(circuito, ref_entrada, _dec(x2)), modelos, est)
+    return [(r, c, a, (b - a) / (x2 - x)) for (r, c, a), (_r, _c, b) in zip(h1, h2)]
+
+
+def _dec(x: Fraction) -> Decimal:
+    from academic_core.domain.circuits.circuits.contrato import con_precision
+    with con_precision():
+        return Decimal(x.numerator) / Decimal(x.denominator)
+
+
+def _recorre(circuito, modelos, ref_entrada, desde: Decimal, hasta: Decimal,
+             est0: dict) -> list:
+    """De `desde` a `hasta`, estado a estado: en cada uno, la primera holgura que
+    llega a 0 marca la ruptura (−α/β) y el estado siguiente es el que vale justo
+    a la derecha (h ≥ 0 y, si h = 0, pendiente ≥ 0) entre los que cambian los
+    diodos que llegan a 0 a la vez (primero de uno en uno)."""
+    import itertools
+    x, fin = Fraction(desde), Fraction(hasta)
+    est = dict(est0)
+    rupturas = []
+    vistos = set()
+    while True:
+        hs = _afines(circuito, modelos, ref_entrada, est, x)
+        escala = max([Fraction(1)] + [abs(a) for _r, _c, a, _p in hs])
+        tol = escala / 10 ** 20
+        if any(a < -tol for _r, _c, a, _p in hs):
+            raise _SinRecorrido(f"el estado {_fmt_est(est)} no vale en vi = {_dec(x)}")
+        raices = [(x - a / p, r, c) for r, c, a, p in hs if p < 0]
+        raices = [z for z in raices if z[0] > x - tol]
+        if not raices:
+            return rupturas
+        z = min(z[0] for z in raices)
+        if z >= fin:
+            return rupturas
+        tolz = max(Fraction(1), abs(z)) / 10 ** 20
+        justos = [(r, c) for zz, r, c in raices if zz - z <= tolz]
+        nuevo = None
+        for k in range(1, len(justos) + 1):
+            for sub in itertools.combinations(justos, k):
+                if len({r for r, _c in sub}) < k:
+                    continue
+                cand = dict(est)
+                for r, c in sub:
+                    cand[r] = c
+                try:
+                    hz = _afines(circuito, modelos, ref_entrada, cand, z)
+                except _SinRecorrido:
+                    continue
+                if all(a >= -tol and (a > tol or p >= -tol) for _r, _c, a, p in hz):
+                    nuevo = cand
+                    break
+            if nuevo is not None:
+                break
+        if nuevo is None:
+            raise _SinRecorrido(f"en vi = {_dec(z)} ningún cambio de los diodos justos vale")
+        clave = (z, tuple(sorted(nuevo.items())))
+        if clave in vistos:  # pragma: no cover - falla cerrado
+            raise _SinRecorrido(f"el recorrido vuelve a vi = {_dec(z)}")
+        vistos.add(clave)
+        rupturas.append(Ruptura(_dec(z), dict(est), dict(nuevo)))
+        est, x = nuevo, z
 
 
 @dataclass(frozen=True)

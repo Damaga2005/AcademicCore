@@ -414,7 +414,12 @@ def con_diodos(tramos, ref: str, modelos: dict, estado, traza: Traza):
     ultimo = tramos[-1]
     plan = None
     if ultimo.t_fin is None:
-        plan = plan_periodico(ultimo.circuito, _D(ultimo.t_ini), None, con_senos=True)
+        try:
+            plan = plan_periodico(ultimo.circuito, _D(ultimo.t_ini), None, con_senos=True)
+        except EntradaInvalida:
+            # (séptima ronda) una onda que no se repite junto al periodo: sin
+            # régimen periódico; `con_diodos_orden_n` sigue bajo demanda
+            plan = None
     if plan is None:
         return con_diodos_orden_n(_parte(tramos, traza), ref, modelos, estado, traza)
     t_p, periodo, _ = plan
@@ -432,70 +437,147 @@ def con_diodos(tramos, ref: str, modelos: dict, estado, traza: Traza):
     traza.anade("CLASSIFY", "DIODO_T", f"periódico desde t = {t_p} s con T = {periodo} s",
                 motivo="con diodos no hay mapa lineal: periodo a periodo hasta que el "
                        "estado y la secuencia de estados de los diodos se repiten")
-    # historia por periodo: estado al empezar, secuencia de estados de los diodos,
-    # solución e inicio. El régimen se cierra con un bloque de q periodos (q = 1 el
-    # periódico normal; q > 1 un subarmónico, 2026-11-08) cuando el estado y las
-    # secuencias del bloque se repiten.
-    xs_fin: list = []       # estado al acabar cada periodo
-    firmas: list = []
-    sols: list = []
-    inicios: list = []
-    seguidos = {1}          # órdenes q cuyo cambio se vigila en cada periodo
-    descartados: set = set()
-    buscados = False        # los órdenes q > 1 se buscan una sola vez
-    k = -1
+    per = _Periodos(ultimo, len(tramos) - 1, ref, modelos, estado, x, t_p, periodo, traza)
     while True:
-        k += 1
+        cierre = per.siguiente()
+        todos_tr += per.sols[-1].tramos
+        if cierre is not None:
+            todos_tr.append(cierre)
+            return per.solucion(todos_tr)
+        n = len(per.sols)
+        if n >= 2 * VENTANA and n % VENTANA == 0 and not per.vigila():
+            # (séptima ronda) antes se rehusaba: sin régimen periódico demostrado, el
+            # resto se calcula bajo demanda, periodo a periodo, sin dejar de buscar
+            # el cierre (coste proporcional a t)
+            b = per.inicios[-1] + periodo
+            traza.anade("ASSUME", "DIODO_T",
+                        f"sin régimen periódico demostrado tras {n} periodos: desde "
+                        f"t = {b} s, x(t) se calcula bajo demanda",
+                        motivo=f"en {VENTANA} periodos el cambio del estado no bajó a "
+                               f"{CONTRAE} del anterior, ni cada q periodos con los q "
+                               f"buscados (caótico, cuasiperiódico o lento): cada periodo "
+                               f"se resuelve cuando se pide un t en él, con los mismos "
+                               f"segmentos certificados, y si el estado se repite se cierra")
+            todos_tr.append(TramoResuelto(
+                b, None, None, None, per.sols[-1].evalua(b), None,
+                f"x(t) desde t = {b} s: periodo a periodo bajo demanda (sin régimen "
+                f"periódico demostrado)",
+                terminos=(_Continua(per, b),), exacto=False, iniciales=dict(per.x)))
+            return per.solucion(todos_tr)
+
+
+class _Periodos:
+    """Periodo a periodo con la historia que decide el cierre (q = 1 el periódico
+    normal; q > 1 un subarmónico, 2026-11-08): estado al acabar cada periodo,
+    secuencia de estados de los diodos, solución e inicio."""
+
+    def __init__(self, ultimo, i_tramo, ref, modelos, estado, x, t_p, periodo, traza):
+        self.ultimo, self.i_tramo, self.ref, self.modelos = ultimo, i_tramo, ref, modelos
+        self.estado, self.x, self.t_p, self.periodo, self.traza = (
+            estado, x, t_p, periodo, traza)
+        self.xs_fin: list = []
+        self.firmas: list = []
+        self.sols: list = []
+        self.inicios: list = []
+        self.seguidos = {1}         # órdenes q cuyo cambio se vigila en cada periodo
+        self.descartados: set = set()
+        self.buscados = False       # los órdenes q > 1 se buscan una sola vez
+        self.bloque = None          # el cierre, si lo hay
+        self.salida = None          # la solución devuelta (bajo demanda la avisa)
+
+    def siguiente(self):
+        """Resuelve un periodo más; el `TramoResuelto` del cierre si se repite."""
+        from academic_core.domain.circuits.circuits.transitorio import (
+            EstadoInicial, TramoResuelto,
+        )
+        from academic_core.domain.circuits.circuits.transitorio_general import (
+            con_diodos_orden_n,
+        )
+        from academic_core.domain.circuits.circuits.transitorio_ondas import parte_tramo
+        k = len(self.sols)
         with con_precision():
-            a = t_p + k * periodo
-            b = a + periodo
-        trozos = parte_tramo(ultimo, a, b, Traza(), len(tramos) - 1)
-        est = estado if x is None else EstadoInicial("valores", valores=dict(x))
-        sk = con_diodos_orden_n(trozos, ref, modelos, est, traza if k < 2 else Traza())
-        n_alm = sk.almacenadores
-        todos_tr += sk.tramos
-        firmas.append([dict(t.estados) for t in sk.tramos])
-        sols.append(sk)
-        inicios.append(a)
-        x = sk.estado_final
-        xs_fin.append(x)
-        for q in sorted(seguidos):
-            cambio = _cambio(xs_fin, firmas, k, q)
+            a = self.t_p + k * self.periodo
+            b = a + self.periodo
+        trozos = parte_tramo(self.ultimo, a, b, Traza(), self.i_tramo)
+        est = self.estado if self.x is None else EstadoInicial("valores", valores=dict(self.x))
+        sk = con_diodos_orden_n(trozos, self.ref, self.modelos, est,
+                                self.traza if k < 2 else Traza())
+        if not getattr(sk, "continuacion_unica", True) and self.salida is not None:
+            self.salida.continuacion_unica = False
+        self.firmas.append([dict(t.estados) for t in sk.tramos])
+        self.sols.append(sk)
+        self.inicios.append(a)
+        self.x = sk.estado_final
+        self.xs_fin.append(self.x)
+        # vigilados, y bajo demanda (`bloque` aún sin hallar tras la guarda) todos
+        # los q ≤ n/4: el cierre se sigue buscando
+        qs = self.seguidos if not self.buscados or self.seguidos else range(1, (k + 1) // 4 + 1)
+        for q in sorted(qs):
+            cambio = _cambio(self.xs_fin, self.firmas, k, q)
             if cambio is not None and cambio <= TOL_REPITE:
                 j0 = k - q + 1
-                traza.anade("ASSUME", "DIODO_T",
-                            f"se repite tras {k + 1} periodos (t = {b} s)"
-                            + (f", cada {q} periodos (subarmónico)" if q > 1 else ""),
-                            despues=f"cambio relativo del estado en {q} periodo(s) {cambio}",
-                            motivo=f"desde aquí se repite el último bloque de {q} periodo(s) "
-                                   f"(cierre numérico: estado igual a {TOL_REPITE} y la "
-                                   f"misma secuencia de estados de los diodos)")
-                todos_tr.append(TramoResuelto(
+                self.traza.anade(
+                    "ASSUME", "DIODO_T",
+                    f"se repite tras {k + 1} periodos (t = {b} s)"
+                    + (f", cada {q} periodos (subarmónico)" if q > 1 else ""),
+                    despues=f"cambio relativo del estado en {q} periodo(s) {cambio}",
+                    motivo=f"desde aquí se repite el último bloque de {q} periodo(s) "
+                           f"(cierre numérico: estado igual a {TOL_REPITE} y la "
+                           f"misma secuencia de estados de los diodos)")
+                self.bloque = (b, _Bloque(tuple(self.sols[j0:]), self.inicios[j0],
+                                          self.periodo))
+                return TramoResuelto(
                     b, None, None, None, sk.evalua(b), None,
                     f"x(t) = x(t − {q}T) desde t = {b} s (periódico"
                     + (f", subarmónico de orden {q})" if q > 1 else ")"),
-                    terminos=(_Bloque(tuple(sols[j0:]), inicios[j0], periodo),),
-                    exacto=False, iniciales=dict(x)))
-                tipo = sk.tipo
-                return SolucionTransitorio(ref.upper(), tipo, sk.unidad_x, todos_tr, None,
-                                           True, almacenadores=n_alm)
+                    terminos=(self.bloque[1],), exacto=False, iniciales=dict(self.x))
+        return None
+
+    def vigila(self) -> bool:
+        """La guarda de convergencia al acabar una ventana: ¿queda algún q vivo?"""
+        k = len(self.sols) - 1
         n = k + 1
-        if n >= 2 * VENTANA and n % VENTANA == 0:
-            vivos = {q for q in seguidos if _converge(xs_fin, firmas, k, q)}
-            descartados |= seguidos - vivos
-            if not vivos and not buscados:
-                # el de orden 1 no baja: se buscan subarmónicos de orden ≤ n/4, una vez
-                buscados = True
-                vivos = {q for q in range(2, n // 4 + 1)
-                         if q not in descartados and _converge(xs_fin, firmas, k, q)}
-                descartados |= set(range(2, n // 4 + 1)) - vivos
-            if not vivos:
-                raise EntradaInvalida(
-                    f"el transitorio con diodos no converge a un régimen periódico (T = "
-                    f"{periodo} s): en {VENTANA} periodos el cambio del estado no bajó a "
-                    f"{CONTRAE} del anterior, ni cada q periodos con los q buscados (tras "
-                    f"{n} periodos); da t_fin")
-            seguidos = vivos
+        vivos = {q for q in self.seguidos if _converge(self.xs_fin, self.firmas, k, q)}
+        self.descartados |= self.seguidos - vivos
+        if not vivos and not self.buscados:
+            # el de orden 1 no baja: se buscan subarmónicos de orden ≤ n/4, una vez
+            self.buscados = True
+            vivos = {q for q in range(2, n // 4 + 1)
+                     if q not in self.descartados
+                     and _converge(self.xs_fin, self.firmas, k, q)}
+            self.descartados |= set(range(2, n // 4 + 1)) - vivos
+        self.seguidos = vivos
+        return bool(vivos)
+
+    def solucion(self, todos_tr):
+        from academic_core.domain.circuits.circuits.transitorio import SolucionTransitorio
+        sk = self.sols[-1]
+        out = SolucionTransitorio(self.ref.upper(), sk.tipo, sk.unidad_x, todos_tr, None,
+                                  True, almacenadores=sk.almacenadores)
+        out.continuacion_unica = all(getattr(s, "continuacion_unica", True) for s in self.sols)
+        self.salida = out
+        return out
+
+
+@dataclass
+class _Continua:
+    """(Séptima ronda) x(t) bajo demanda tras la guarda: cada periodo se resuelve
+    cuando se pide un t en él; si el estado se repite, se cierra con su bloque."""
+
+    per: _Periodos
+    inicio: Decimal          # donde empieza el tramo bajo demanda
+
+    def evalua(self, dt) -> Decimal:
+        with con_precision():
+            t = self.inicio + _D(dt)
+            per = self.per
+            while per.bloque is None and per.inicios[-1] + per.periodo < t:
+                per.siguiente()
+            if per.bloque is not None and t >= per.bloque[0]:
+                return per.bloque[1].evalua(t - per.bloque[0])
+            k = int(((t - per.t_p) / per.periodo).to_integral_value(rounding="ROUND_FLOOR"))
+            k = min(max(k, 0), len(per.sols) - 1)
+            return per.sols[k].evalua(t)
 
 
 def _cambio(xs_fin: list, firmas: list, k: int, q: int):

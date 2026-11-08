@@ -507,15 +507,20 @@ def test_poincare_cierra_un_ciclo_de_dos_vueltas():
     pytest.fail("no cerró")
 
 
-def test_poincare_rehusa_lo_que_no_converge():
-    """Rotación irracional: el estado en la sección no se repite nunca."""
+def test_poincare_pasa_a_bajo_demanda_lo_que_no_converge():
+    """Rotación irracional: el estado en la sección no se repite nunca. Antes se
+    rehusaba; desde la séptima ronda `anota` pide seguir bajo demanda, con trozos
+    del largo de las últimas `VENTANA` vueltas."""
     from academic_core.domain.circuits.circuits.transitorio_general import _Poincare
-    from academic_core.domain.circuits.circuits.contrato import EntradaInvalida
     pc = _Poincare()
-    with pytest.raises(EntradaInvalida, match="no converge a un ciclo"):
-        for k in range(1000):
-            x = F(math.cos(k * math.sqrt(2))).limit_denominator(10 ** 12)
-            pc.anota("A", Decimal(k), {"C1": x}, k)
+    for k in range(1000):
+        x = F(math.cos(k * math.sqrt(2))).limit_denominator(10 ** 12)
+        r = pc.anota("A", Decimal(k), {"C1": x}, k)
+        if r is not None:
+            assert r[0] == "perezoso" and (k + 1) % 50 == 0 and r[1] == Decimal(50), (k, r)
+            assert "no converge a un ciclo" in r[2]
+            return
+    pytest.fail("no pidió seguir bajo demanda")
 
 
 # --------------------------------------------------------------------------- #
@@ -544,13 +549,21 @@ def _realimentado(beta):
                               Traza())
 
 
-def test_castaneteo_real_en_la_frontera_se_rehusa_donde_dice_la_mano():
-    from academic_core.domain.circuits.circuits.invariantes import InvarianteRota
+def _t_umbral():
     a, b = 0.0, 0.01                                   # v(t) = 0,7 por bisección propia
     for _ in range(200):
         m = (a + b) / 2
         a, b = (m, b) if 500 * m + (1 - math.exp(-2000 * m)) / 4 < 0.7 else (a, m)
-    with pytest.raises(InvarianteRota, match="oscilan") as exc:
+    return a
+
+
+def test_castaneteo_real_en_la_frontera_no_tiene_solucion_donde_dice_la_mano():
+    """Séptima ronda: ya no se rehúsa porque los cambios den vueltas, sino porque se
+    prueban los 2 estados y ninguno vale (la mano: ON pide i_D < 0, OFF pide v > Vγ)."""
+    from academic_core.domain.circuits.circuits.invariantes import InvarianteRota
+    a = _t_umbral()
+    with pytest.raises(InvarianteRota, match="ningún estado de los diodos sigue valiendo"
+                                             r" \(probados los 2") as exc:
         _realimentado("2")
     t = float(str(exc.value).split("t = ")[1].split(" ")[0])
     assert abs(t - a) < 1e-12, (t, a)
@@ -616,10 +629,11 @@ def test_subarmonico_de_orden_3_en_un_oscilador_forzado_contra_rk4():
 
 
 @pytest.mark.perf
-def test_oscilador_forzado_sin_regimen_periodico_se_rehusa():
-    """Lenta (~35 min: 200 periodos). A 307 Hz y 3 V no hay enganche: el RK4 propio,
-    2000 periodos, no repite ningún q ≤ 200 mejor que 0,05 V en la sección."""
-    from academic_core.domain.circuits.circuits.contrato import EntradaInvalida
+def test_oscilador_forzado_sin_regimen_periodico_sigue_bajo_demanda_contra_rk4():
+    """Lenta (~40 min: 200 periodos y unos pocos más). A 307 Hz y 3 V no hay
+    enganche: el RK4 propio, 2000 periodos, no repite ningún q ≤ 200 mejor que
+    0,05 V en la sección. Sexta ronda: se rehusaba; séptima: sigue bajo demanda y
+    cada periodo pedido se contrasta con el RK4."""
     h, por = 1 / 307 / 800, 800
     rk = _vdp_forzado_rk4(3, 307, 2000 / 307, h=h)
     sec = [rk[j * por - 1][1] for j in range(1, 2001)]
@@ -631,8 +645,236 @@ def test_oscilador_forzado_sin_regimen_periodico_se_rehusa():
                     {"wave": {"type": "sine", "vo": _q("0 V"), "va": _q("3 V"),
                               "freq": Decimal(307), "td": Decimal(0)}}))
     c.add(Component("R7", "R", _q("100 ohm"), {"1": "s", "2": "x"}))
-    with pytest.raises(EntradaInvalida, match="no converge"):
-        T.solve_con_diodos([T.Tramo(c, F(0), None)], "C1",
+    tz = Traza()
+    s = T.solve_con_diodos([T.Tramo(c, F(0), None)], "C1",
                            {r: ModeloDiodo(r, "VGAMMA_RS", F(7, 10), F(5)) for r in ("D1", "D2")},
                            T.EstadoInicial("valores", valores={"C1": F(1, 10), "L1": F(0)}),
-                           Traza())
+                           tz)
+    assert any("bajo demanda" in p.regla for p in tz.pasos)
+    inicio = float(s.tramos[-1].t_ini)
+    rk = _vdp_forzado_rk4(3, 307, inicio + 3 / 307)
+    for t, v in rk[int(inicio / 1e-7)::997]:
+        assert abs(float(s.evalua(Decimal(repr(round(t, 7))))) - v) < 1e-4, t
+
+
+# --------------------------------------------------------------------------- #
+# Séptima ronda: el estado en la frontera se elige entre todos
+# --------------------------------------------------------------------------- #
+#
+# Antes, en la frontera se cambiaban a ciegas los diodos cuya holgura fallaba; si
+# eso daba vueltas o llevaba a un estado sin solución, se rehusaba. Ahora se prueban
+# todos los estados y vale el que, para cada holgura, es ≥ 0 o, si es 0, tiene la
+# primera derivada no nula positiva (`cruces.chorro`).
+
+def _paralelo(ref):
+    """I1 = 1 mA carga C1 (y R2 + C2, como `_realimentado`); D1 y D2 iguales, en
+    paralelo con C1: llegan a Vγ a la vez. ON–ON son dos fuentes ideales en paralelo
+    (sin solución); ON–OFF y OFF–ON valen y dan la misma x(t)."""
+    c = Circuit("p")
+    c.add(Component("I1", "I", _q("1 mA"), {"+": "x", "-": "0"}))
+    c.add(Component("C1", "C", _q("1 uF"), {"1": "x", "2": "0"}))
+    c.add(Component("R2", "R", _q("1 kohm"), {"1": "x", "2": "e"}))
+    c.add(Component("C2", "C", _q("1 uF"), {"1": "e", "2": "0"}))
+    c.add(Component("D1", "D", None, {"A": "x", "K": "0"}))
+    c.add(Component("D2", "D", None, {"A": "x", "K": "0"}))
+    tz = Traza()
+    s = T.solve_con_diodos([T.Tramo(c, F(0), F(1, 100))], ref,
+                           {d: ModeloDiodo(d, "VGAMMA", F(7, 10)) for d in ("D1", "D2")},
+                           T.EstadoInicial("valores", valores={"C1": F(0), "C2": F(0)}), tz)
+    return s, tz
+
+
+def test_dos_diodos_iguales_en_paralelo_ya_no_dan_sistema_singular():
+    """Antes: «sistema singular» (ON–ON). A mano: v = 500t + (1 − e^(−2000t))/4 hasta
+    t* (v = 0,7) y luego v = 0,7; u = v_C2 = 500t − (1 − e^(−2000t))/4 hasta t* y luego
+    u = 0,7 − (0,7 − u*)·e^(−(t − t*)/1 ms)."""
+    ts = _t_umbral()
+    s1, tz = _paralelo("C1")
+    assert s1.continuacion_unica
+    assert any("2 de 4 estados que valen" in p.regla for p in tz.pasos)
+    assert abs(float(s1.tramos[1].t_ini) - ts) < 1e-12
+    assert abs(float(s1.evalua(Decimal("0.005"))) - 0.7) < 1e-20
+    s2, _ = _paralelo("C2")
+    us = 500 * ts - (1 - math.exp(-2000 * ts)) / 4
+    for t in (0.0005, 0.002, 0.008):
+        u = (500 * t - (1 - math.exp(-2000 * t)) / 4 if t < ts
+             else 0.7 - (0.7 - us) * math.exp(-(t - ts) / 1e-3))
+        assert abs(float(s2.evalua(Decimal(repr(t)))) - u) < 1e-12, t
+
+
+def _vuelta(ref):
+    """Dos C de 1 µF cargadas con 1 mA llegan a Vγ = 0,7 V en t = 0,7 ms exactos; los
+    diodos se acoplan con F (K = [[1, −2], [2, −3]]: C·v' = I − K·i). Cambiar los dos
+    a la vez da vueltas: ON–ON pide i = K⁻¹·(1, 1) mA = (−1, −1) mA y vuelve a OFF–OFF.
+    El único estado que vale es D1 ON, D2 OFF: i1 = 1 mA y v2' = (1 − 2) mA/C < 0."""
+    c = Circuit("v")
+    for k in ("1", "2"):
+        c.add(Component("I" + k, "I", _q("1 mA"), {"+": "x" + k, "-": "0"}))
+        c.add(Component("C" + k, "C", _q("1 uF"), {"1": "x" + k, "2": "0"}))
+        c.add(Component("V0" + k, "V", _q("0 V"), {"+": "x" + k, "-": "d" + k}))
+        c.add(Component("D" + k, "D", None, {"A": "d" + k, "K": "0"}))
+    c.add(Component("F12", "F", _q("2"), {"+": "x1", "-": "0"}, {"control_ref": "V02"}))
+    c.add(Component("F21", "F", _q("-2"), {"+": "x2", "-": "0"}, {"control_ref": "V01"}))
+    c.add(Component("F22", "F", _q("4"), {"+": "x2", "-": "0"}, {"control_ref": "V02"}))
+    tz = Traza()
+    s = T.solve_con_diodos([T.Tramo(c, F(0), F(2, 1000))], ref,
+                           {d: ModeloDiodo(d, "VGAMMA", F(7, 10)) for d in ("D1", "D2")},
+                           T.EstadoInicial("valores", valores={"C1": F(0), "C2": F(0)}), tz)
+    return s, tz
+
+
+def test_cambiar_a_ciegas_da_vueltas_pero_un_estado_vale():
+    """Antes: «los estados oscilan». A mano: v1 = 0,7 y v2 = 0,7 − 1000·(t − 0,7 ms)."""
+    s1, tz = _vuelta("C1")
+    assert [tr.estados for tr in s1.tramos] == [{"D1": "OFF", "D2": "OFF"},
+                                                {"D1": "ON", "D2": "OFF"}]
+    assert any("1 de 4 estados que valen" in p.regla for p in tz.pasos)
+    assert abs(s1.evalua(Decimal("0.002")) - Decimal("0.7")) < Decimal("1e-40")
+    s2, _ = _vuelta("C2")
+    for t in ("0.0003", "0.0012", "0.002"):
+        tt = Decimal(t)
+        v = tt * 1000 if tt < Decimal("0.0007") else Decimal("0.7") - 1000 * (tt - Decimal("0.0007"))
+        assert abs(s2.evalua(tt) - v) < Decimal("1e-30"), t
+
+
+def test_el_oraculo_de_la_vuelta_por_algebra_exacta():
+    """El LCP de velocidades en t* a mano en `Fraction`: los 4 estados, solo ON–OFF."""
+    K = [[F(1), F(-2)], [F(2), F(-3)]]
+    a = [F(1), F(1)]
+    validos = []
+    for on in ((0, 0), (1, 0), (0, 1), (1, 1)):
+        idx = [k for k in (0, 1) if on[k]]
+        i = [F(0), F(0)]
+        if len(idx) == 1:
+            k = idx[0]
+            i[k] = a[k] / K[k][k]
+        elif len(idx) == 2:
+            det = K[0][0] * K[1][1] - K[0][1] * K[1][0]
+            i = [(a[0] * K[1][1] - K[0][1] * a[1]) / det, (K[0][0] * a[1] - K[1][0] * a[0]) / det]
+        dv = [a[k] - sum(K[k][j] * i[j] for j in (0, 1)) for k in (0, 1)]
+        ok = all(i[k] >= 0 if on[k] else dv[k] < 0 for k in (0, 1))
+        if ok:
+            validos.append(on)
+    assert validos == [(1, 0)]
+
+
+def test_chorro_contra_diferencias_finitas_y_deriva():
+    """`cruces.chorro` (derivadas sucesivas) en una respuesta con exponenciales,
+    t·e^(−at), seno–coseno amortiguado y régimen senoidal, contra `deriva` (la
+    primera) y contra diferencias finitas centradas a 50 cifras (las siguientes)."""
+    from academic_core.domain.circuits.circuits.contrato import con_precision
+    resp = Respuesta(Decimal("0.001"), (
+        Termino("exp", (F(3), F(200))), Termino("t_exp", (F(-5), F(150), 2)),
+        Termino("sen_cos", (F(2), F(7), F(-40), F(90000)))),
+        senos=((Decimal(500), Decimal("0.3"), Decimal("-0.2")),))
+    t = Decimal("0.0042")
+    jet = cruces.chorro(resp, t, 4)
+    assert abs(jet[0][0] - resp.evalua(t)) < Decimal("1e-40")
+    assert abs(jet[1][0] - cruces.deriva(resp, t)) < Decimal("1e-35")
+    with con_precision():
+        h = Decimal("1e-9")
+        f = [resp.evalua(t + k * h) for k in range(-2, 3)]
+        d2 = (f[3] - 2 * f[2] + f[1]) / h ** 2
+        d3 = (f[4] - 2 * f[3] + 2 * f[1] - f[0]) / (2 * h ** 3)
+        d4 = (f[4] - 4 * f[3] + 6 * f[2] - 4 * f[1] + f[0]) / h ** 4
+    for j, d in ((2, d2), (3, d3), (4, d4)):
+        assert abs(jet[j][0] - d) <= Decimal("1e-6") * jet[j][1], (j, jet[j], d)
+
+
+# --------------------------------------------------------------------------- #
+# Séptima ronda: el tramo sin final que no se cierra sigue bajo demanda
+# --------------------------------------------------------------------------- #
+
+def test_lc_sin_perdidas_forzado_sigue_bajo_demanda_contra_la_forma_cerrada():
+    """V1 = 0,2·sen(2π·1000·t) → L1 = 10 mH → C1 = 1 µF; D1 (Vγ = 0,7) en paralelo con
+    C1 no llega a conducir. Sin pérdidas, la oscilación libre (ω0 = 10⁴) no se apaga:
+    no hay régimen periódico y antes se rehusaba tras 100 periodos. A mano:
+    v = A/(1 − ω²/ω0²)·(sen ωt − (ω/ω0)·sen ω0t), máximo 0,54 V < Vγ. Lenta (~3 min)."""
+    import mpmath
+    mpmath.mp.dps = 40
+    c = Circuit("lc")
+    c.add(Component("V1", "V", _q("0 V"), {"+": "s", "-": "0"},
+                    {"wave": {"type": "sine", "vo": _q("0 V"), "va": _q("0.2 V"),
+                              "freq": Decimal(1000), "td": Decimal(0)}}))
+    c.add(Component("L1", "L", _q("10 mH"), {"1": "s", "2": "x"}))
+    c.add(Component("C1", "C", _q("1 uF"), {"1": "x", "2": "0"}))
+    c.add(Component("D1", "D", None, {"A": "x", "K": "0"}))
+    tz = Traza()
+    s = T.solve_con_diodos([T.Tramo(c, F(0), None)], "C1",
+                           {"D1": ModeloDiodo("D1", "VGAMMA", F(7, 10))},
+                           T.EstadoInicial("valores", valores={"C1": F(0), "L1": F(0)}), tz)
+    assert any("bajo demanda" in p.regla for p in tz.pasos)
+    assert s.tramos[-1].t_fin is None
+    w, w0 = 2 * mpmath.pi * 1000, mpmath.mpf(10) ** 4
+    for t in ("0.0123", "0.0995", "0.1037"):       # el último, ya bajo demanda
+        tt = mpmath.mpf(t)
+        v = mpmath.mpf("0.2") / (1 - w * w / w0 / w0) * (mpmath.sin(w * tt)
+                                                         - w / w0 * mpmath.sin(w0 * tt))
+        assert abs(mpmath.mpf(str(s.evalua(Decimal(t)))) - v) < mpmath.mpf("1e-25"), t
+
+
+def test_dos_tanques_sin_perdidas_cruzan_tarde_y_se_sigue_bajo_demanda():
+    """C1 ∥ L1 (ω1 = 10⁴) y, encima, C2 ∥ L2 (ω2 = ω1/√2); D1 (Vγ = 0,7) de lo alto a
+    masa. Con v1(0) = −v2(0) = A = 0,3502: v_D = A·(cos ω1t − cos ω2t), que llega a 0,7
+    solo cuando ω1t ≈ 2πm y ω2t ≈ π(2k + 1) (m = 29: t ≈ 18,2 ms). Dos frecuencias sin
+    pérdidas: la cola no se decide; antes se rehusaba, ahora sigue bajo demanda. A mano
+    (mpmath, 40 cifras): el primer cruce por muestreo fino y bisección."""
+    import mpmath
+    mpmath.mp.dps = 40
+    A = F(3502, 10000)
+    c = Circuit("dos")
+    c.add(Component("C1", "C", _q("1 uF"), {"1": "a", "2": "0"}))
+    c.add(Component("L1", "L", _q("10 mH"), {"1": "a", "2": "0"}))
+    c.add(Component("C2", "C", _q("1 uF"), {"1": "b", "2": "a"}))
+    c.add(Component("L2", "L", _q("20 mH"), {"1": "b", "2": "a"}))
+    c.add(Component("D1", "D", None, {"A": "b", "K": "0"}))
+    tz = Traza()
+    s = T.solve_con_diodos([T.Tramo(c, F(0), None)], "C2",
+                           {"D1": ModeloDiodo("D1", "VGAMMA", F(7, 10))},
+                           T.EstadoInicial("valores", valores={"C1": A, "C2": -A,
+                                                               "L1": F(0), "L2": F(0)}), tz)
+    assert any("bajo demanda" in p.regla for p in tz.pasos)
+    a = mpmath.mpf(A.numerator) / A.denominator
+    w1 = mpmath.mpf(10) ** 4
+    w2 = w1 / mpmath.sqrt(2)
+
+    def h(t):
+        return a * (mpmath.cos(w1 * t) - mpmath.cos(w2 * t)) - mpmath.mpf("0.7")
+    paso = mpmath.mpf("1e-6")
+    t = mpmath.mpf(0)
+    while h(t + paso) < 0:
+        t += paso
+    tc = mpmath.findroot(h, (t, t + paso), solver="bisect")
+    assert mpmath.mpf("0.017") < tc < mpmath.mpf("0.019")
+    # antes del cruce, v_C2 = −A·cos ω2t; después, el diodo conduce
+    for tt in ("0.0123", "0.017"):
+        v = -a * mpmath.cos(w2 * mpmath.mpf(tt))
+        assert abs(mpmath.mpf(str(s.evalua(Decimal(tt)))) - v) < mpmath.mpf("1e-25"), tt
+    s.evalua(Decimal(str(tc)) + Decimal("0.0001"))
+    trozos = s.tramos[-1].terminos[0].trozos
+    cambios = [tr for _a, _b, so in trozos for tr in so.tramos if tr.estados.get("D1") == "ON"]
+    assert cambios, "no cruzó"
+    assert abs(mpmath.mpf(str(cambios[0].t_ini)) - tc) < mpmath.mpf("1e-20")
+
+
+def test_tres_estados_valen_y_la_solucion_se_declara_no_unica():
+    """K = [[1, 2], [2, 1]] (sin matriz P: det = −3): en t* = 0,7 ms valen ON–ON
+    (i = K⁻¹·(1, 1) mA = (1/3, 1/3) mA), ON–OFF y OFF–ON (i = 1 mA y la otra C baja a
+    −1000 V/s). El motor sigue con ON–ON (el de menos cambios) y lo declara: a mano,
+    v1 = v2 = 0,7 V. Antes se seguía con ON–ON sin decir que no era el único."""
+    c = Circuit("tres")
+    for k in ("1", "2"):
+        c.add(Component("I" + k, "I", _q("1 mA"), {"+": "x" + k, "-": "0"}))
+        c.add(Component("C" + k, "C", _q("1 uF"), {"1": "x" + k, "2": "0"}))
+        c.add(Component("V0" + k, "V", _q("0 V"), {"+": "x" + k, "-": "d" + k}))
+        c.add(Component("D" + k, "D", None, {"A": "d" + k, "K": "0"}))
+    c.add(Component("F12", "F", _q("-2"), {"+": "x1", "-": "0"}, {"control_ref": "V02"}))
+    c.add(Component("F21", "F", _q("-2"), {"+": "x2", "-": "0"}, {"control_ref": "V01"}))
+    tz = Traza()
+    s = T.solve_con_diodos([T.Tramo(c, F(0), F(2, 1000))], "C2",
+                           {d: ModeloDiodo(d, "VGAMMA", F(7, 10)) for d in ("D1", "D2")},
+                           T.EstadoInicial("valores", valores={"C1": F(0), "C2": F(0)}), tz)
+    assert not s.continuacion_unica
+    assert any("3 de 4 estados que valen" in p.regla and "NO ÚNICA" in p.despues
+               for p in tz.pasos)
+    assert abs(s.evalua(Decimal("0.0015")) - Decimal("0.7")) < Decimal("1e-30")

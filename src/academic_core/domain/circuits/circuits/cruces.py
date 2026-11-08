@@ -281,3 +281,71 @@ def _sup_cociente(k: int, d: Decimal, tau: Decimal) -> Decimal:
 
 
 __all__ = ["Holgura", "cota", "deriva", "modos"]
+
+
+# --------------------------------------------------------------------------- #
+# Derivadas sucesivas en un punto (séptima ronda): la elección del estado en la
+# frontera mira el signo de la primera derivada no nula de cada holgura
+# --------------------------------------------------------------------------- #
+
+def _modos_complejos(resp) -> list:
+    """`[(c, p, m, t_rel)]`: `x(t) = Σ Re(c·τ^m·e^{pτ})` con c, p pares `(re, im)`
+    y `τ = t − resp.t0` (o `t` si `t_rel` es False: el régimen senoidal)."""
+    out = []
+    with con_precision():
+        for term in resp.terminos:
+            num = getattr(term, "resp", None)
+            if num is not None:
+                for p, r in zip(num.polos, num.residuos):
+                    out.append(((+r.re, +r.im), (+p.re, +p.im), 0, True))
+                continue
+            k = term.kind
+            if k == "delta":
+                continue
+            if k == "exp":
+                kk, a = term.params
+                out.append(((_D(kk), Decimal(0)), (-_D(a), Decimal(0)), 0, True))
+            elif k == "t_exp":
+                kk, a, pot = term.params
+                out.append(((_D(kk), Decimal(0)), (-_D(a), Decimal(0)), int(pot), True))
+            elif k == "sen_cos":
+                kc, ks, sig, w2 = (_D(v) for v in term.params)
+                w = w2.sqrt()
+                out.append(((kc, -ks / w), (sig, w), 0, True))
+            else:  # pragma: no cover - tipos de `laplace.Termino`
+                raise InvarianteRota(f"término {k!r} sin derivadas")
+        for w, pr, pi in resp.senos:
+            out.append(((_D(pr), _D(pi)), (Decimal(0), _D(w)), 0, False))
+    return out
+
+
+def _cmul(a, b):
+    return (a[0] * b[0] - a[1] * b[1], a[0] * b[1] + a[1] * b[0])
+
+
+def chorro(resp, t, n: int) -> list:
+    """`[(x⁽ʲ⁾(t), escala_j)]` para `j = 0..n`, con `escala_j = Σ |sumando|` (para
+    decidir qué es cero a 50 cifras). Exacto salvo el redondeo."""
+    from academic_core.domain.circuits.circuits.laplace_numerico import _cos_sen
+    out = [[Decimal(0), Decimal(0)] for _ in range(n + 1)]
+    with con_precision():
+        t = _D(t)
+        for c, p, m, rel in _modos_complejos(resp):
+            tau = t - resp.t0 if rel else t
+            if rel and tau < 0:
+                continue
+            cs = _cos_sen(p[1] * tau) if p[1] else (Decimal(1), Decimal(0))
+            e = _cmul(c, ((p[0] * tau).exp() * cs[0], (p[0] * tau).exp() * cs[1]))
+            # d^j/dτ^j [τ^m e^{pτ}] = e^{pτ}·Σ_i C(j,i)·m!/(m−i)!·τ^{m−i}·p^{j−i}
+            pot = [(Decimal(1), Decimal(0))]
+            for _ in range(n):
+                pot.append(_cmul(pot[-1], p))
+            for j in range(n + 1):
+                s = (Decimal(0), Decimal(0))
+                for i in range(min(j, m) + 1):
+                    f = comb(j, i) * (factorial(m) // factorial(m - i)) * _pot(tau, m - i)
+                    s = (s[0] + f * pot[j - i][0], s[1] + f * pot[j - i][1])
+                v = _cmul(e, s)[0]
+                out[j][0] += v
+                out[j][1] += abs(v)
+    return [tuple(x) for x in out]
