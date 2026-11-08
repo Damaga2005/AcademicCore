@@ -724,6 +724,16 @@ periódico sin final y sin tope de trozos (L6, L10).**
   duplicado en `M` lo atrapa la comprobación de dos periodos.
 - No cubierto: la guarda de Zeno (ninguna prueba la dispara); el cierre
   periódico con diodos y pulsos (solo se probó con senoide); la UI.
+- Regresión (`PYTHONPATH=src python -m pytest -o addopts="" -q -p no:cacheprovider
+  -m "not external and not perf"` sobre `tests/test_circuits*.py` y los 12
+  ficheros que usan `solve_transient`: 5263 pruebas recogidas). La primera
+  pasada se paró por tiempo tras 4984: 4981 pasan, 2 saltadas y 1 falla
+  (`test_diodo_con_senoide_y_tramo_infinito_pide_t_fin`, que exigía el
+  rechazo levantado; se sustituye por un contraste con oráculo independiente,
+  findroot de t_off y descarga cerrada a 10⁻²⁰ en t = 0,0123, 1000,0123 y
+  123456,0123 s; con τ mutado falla). Los 10 ficheros restantes, completos: 311
+  pasan y 1 saltada; el fichero corregido, 9 pasan. No se repitió la pasada
+  completa tras el cambio; sin CI.
 
 **Límites que ya no lo son por tamaño.** Los «2 almacenadores», «2 `K` sobre
 una bobina» y «8 incógnitas en el MNA simbólico» de las versiones anteriores

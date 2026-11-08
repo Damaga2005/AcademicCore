@@ -8,6 +8,7 @@ Gate: `GATE-CIRCUITS-LAB-CI0-CI5-CIERRE.md` §3.3 (L6 y L10). Sin CI ni suite co
 - **Pulso periódico sin final**: sin diodos, por el mapa de un periodo (`transitorio_periodico.py`), contrastado con dos periodos trozo a trozo. Con diodos, periodo a periodo hasta que el estado se repite.
 - **Sin tope de 4000 trozos o cambios de estado**: queda una guarda contra el castañeteo (50 cambios seguidos sin avanzar).
 - **Pruebas**: 11 nuevas en `tests/test_circuits_ci2_transitorio_ondas.py` (`mpmath.odefun`, `mpmath.besselj`, permanentes periódicos a mano, RK4). Tres ajustadas al cambio de interfaz.
+- **Regresión**: `tests/test_circuits*.py` y 12 ficheros que usan `solve_transient` (5263 pruebas). La primera pasada se cortó por tiempo en la prueba 4984: 4981 pasan, 2 saltadas, 1 falla (una prueba que exigía el rechazo ya levantado; se cambió por un contraste con oráculo independiente). Los 10 ficheros restantes: 311 pasan y 1 saltada. No se repitió la pasada completa.
 - **No verificado**: la guarda de castañeteo, el cierre periódico con diodos y pulsos, la UI y la CI.
 
 ## 2026-11-07 - Circuitos CI-2: ondas step/pulse, conmutación con alterna y Zener en el transitorio
