@@ -8,6 +8,7 @@ Gate: `GATE-CIRCUITS-LAB-CI0-CI5-CIERRE.md` §3.3 (L6 y L10). Sin CI ni suite co
 - **Hueco cerrado**: con senoides, el contraste numérico se saltaba en todo segmento que empezaba después de `td`. Ahora `td − t₀` se reduce módulo el periodo.
 - **Onda `am`** en `solve_transient` y en el camino exacto, como tres senoides. A diferencia de SPICE, no se apaga antes de `td`.
 - **Pruebas**: 11 nuevas en `tests/test_circuits_ci2_transitorio_ondas.py`. Cubren el cierre periódico con pulsos contra el permanente a mano y contra RK4, la guarda de Zeno (con un segmento falso) y el tope de periodos. La `am` se contrasta con el producto a mano, con `odefun` y con RK4. Mutaciones atrapadas.
+- **Regresión**: los 228 `tests/test_circuits*.py` y los 11 ficheros que usan `solve_transient`, completos. 5271 pasan, 3 saltadas y 0 fallan.
 - **No verificado**: un castañeteo real, `am` con diodos sin final, la UI y la CI.
 
 ## 2026-11-07 - Circuitos CI-2: ondas pwl, exp y sffm; pulso periódico sin final; sin tope de trozos

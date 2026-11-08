@@ -771,6 +771,12 @@ con pulsos, guarda de Zeno probada y dos defectos corregidos (L6, L10).**
 - No cubierto: un castañeteo real (la guarda solo se probó con un segmento
   falso; no se conoce un circuito de este modelo que lo produzca); `am` con
   diodos en un tramo sin final (solo finito); la UI.
+- Regresión tras el cambio (`PYTHONPATH=src python -m pytest -o addopts="" -q
+  -p no:cacheprovider -m "not external and not perf"` sobre los 228
+  `tests/test_circuits*.py` y los 11 ficheros que usan `solve_transient`, en
+  cuatro trozos en paralelo): 5271 pasan, 3 saltadas, 0 fallan (5274 = 5263
+  de la ronda anterior + 11 nuevas). Esta sí es la pasada completa de ese
+  conjunto; no es la suite del repositorio ni la CI.
 
 **Límites que ya no lo son por tamaño.** Los «2 almacenadores», «2 `K` sobre
 una bobina» y «8 incógnitas en el MNA simbólico» de las versiones anteriores
