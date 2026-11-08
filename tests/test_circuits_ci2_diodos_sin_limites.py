@@ -309,8 +309,11 @@ def test_lc_sin_perdidas_con_diodo_que_conduce_una_vez():
     assert estados == ["OFF", "ON", "OFF"]
 
 
+@pytest.mark.perf
 def test_sffm_con_diodo_en_tramo_sin_final_contra_rk4():
-    """SFFM 10·sin(2π·1000t + sin 2π·250t) → D1 → R1 = 100 Ω → C1 = 10 µF ∥ R2 = 100 Ω,
+    """Lenta (~8 min: ~45 componentes de Bessel, un fasor por componente y segmento).
+
+    SFFM 10·sin(2π·1000t + sin 2π·250t) → D1 → R1 = 100 Ω → C1 = 10 µF ∥ R2 = 100 Ω,
     sin t_fin. Antes se rehusaba; ahora se repite con T = mcm(1 ms, 4 ms) = 4 ms.
     Oráculo: RK4 independiente (diodo Vγ = 0,7 ideal) hasta 80 ms, pasado el cierre."""
     c = Circuit("rsffm")
