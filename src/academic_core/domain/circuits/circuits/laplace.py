@@ -353,7 +353,7 @@ def factoriza_completa(den: Poli):
                 f"cuadráticos racionales: no factoriza exacto (alternativa: "
                 f"raíces numéricas de control/poly)")
         cuads += [(tuple(c), m) for c in sep]
-    lineales.sort()
+    lineales.sort(key=lambda rm: (rm[0] != 0, rm[0]))  # el orden de antes: 0 y luego creciente
     return lineales, cuads
 
 
