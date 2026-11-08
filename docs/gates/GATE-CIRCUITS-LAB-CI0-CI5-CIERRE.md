@@ -834,6 +834,50 @@ L11, L12).**
   10 pasan. La regresión completa no se repitió; ni la suite completa ni la CI de
   GitHub se han ejecutado.
 
+**Cambio del motor (2026-11-08, quinta ronda): diodos sin límites (L10).**
+
+- **Zener con `Rs`** (antes rehusado): `Vγ + Rs` en directo y `Vz + Rs` en ruptura, en
+  el equivalente de cada estado y en el LCP (par inverso `w = Vz + Rs·i + v_AK`).
+  `VGAMMA` con `Rs ≠ 0` ahora usa la `Rs` también en la enumeración (antes solo en el LCP).
+- **Lemke sin conclusión** (rayo con M no semidefinida, ningún estado base que resuelva,
+  o un punto que no pasa el comprobador): enumeración exhaustiva de respaldo, sin tope
+  (coste exponencial). `solve_piecewise(..., exhaustivo=True)` la pide siempre y decide
+  la unicidad por encima de 8 / 256.
+- **Cruces entre muestras** (`cruces.py`): cada intervalo se certifica con cotas de |h'|
+  y |h''| por modos; antes un cambio que entraba y salía entre dos muestras no se veía.
+  Se busca el **primer** cruce (antes, uno cualquiera del intervalo). Si a 10⁻⁴⁵ no se
+  certifica, se rehúsa.
+- **Cola del tramo sin final**: certificado en vez del supuesto de 40 constantes de tiempo,
+  y ya no se rehúsan los polos que no decaen (LC sin pérdidas, rampas, modos que crecen):
+  `seguro`, `cruza` (se sigue buscando), `sigue` (se dobla el horizonte) o `indecidible`
+  (varias frecuencias sin pérdidas cuyo mínimo no se conoce: se rehúsa). Con polos sin
+  pérdidas, el contraste numérico se limita a 600 pasos con ωh = 1/64.
+- **Zeno**: un estado que se repite sin que avance t (antes, 50 cambios); en la frontera,
+  igual (antes, 2N + 1). En el camino de un almacenador, más de 2N + 3 particiones pasan
+  al camino general (antes se rehusaba).
+- **Cierre periódico con diodos**: subarmónicos de orden q (bloque de q periodos que se
+  repite; se buscan q ≤ n/4 cuando el de orden 1 no baja); SFFM sin final con
+  T = mcm(1/fc, 1/fs).
+- Evidencia local (`tests/test_circuits_ci2_diodos_sin_limites.py` y los ficheros de
+  transitorio): Zener con `Rs` en 36 puntos contra la forma cerrada del regulador, y 9
+  Zener por LCP; la holgura inversa y el par activo del LCP contra el cálculo a mano;
+  9 diodos con `exhaustivo=True` (512 estados); Lemke falso que no concluye y punto falso;
+  un cruce de ~3·10⁻⁶ s entre dos muestras positivas contra arccos(−c₀/A); derivada contra
+  diferencia finita y cota contra la derivada en una malla; 12 veredictos de cola;
+  LC sin pérdidas sin final (nunca conduce; conduce una vez y luego roza el umbral)
+  contra la forma cerrada hasta t = 12345 s; subarmónico de orden 2 y rotación irracional
+  con un `con_diodos_orden_n` falso; cascada de 63 cambios sin avanzar ni repetir (seis
+  diodos, código Gray) y castañeteo con un `_segmento` falso; SFFM sin final con diodo
+  contra RK4 hasta 80 ms (marcada `perf`: ~8 min; pasó una vez aparte). Mutaciones: sin la
+  `Rs` inversa del LCP, sin la rama de ruptura con `Rs`, con el certificado siempre
+  verdadero (vuelve el muestreo ciego) y con la cola siempre «segura», fallan 1, 1, 1 y 4.
+  Ficheros de diodos (los 11 que usan `solve_con_diodos` más los de tramos, LCP y Zener):
+  267 pasan, 1 deseleccionada (`perf`).
+- No cubierto: que Lemke falle de verdad en un circuito real (solo con el falso); un
+  subarmónico o un régimen que no converge en un circuito real; un castañeteo real; el
+  coste de la enumeración exhaustiva y de la búsqueda certificada para N grande; la
+  decisión «indecidible» en un circuito real; la UI; la CI.
+
 **Límites que ya no lo son por tamaño.** Los «2 almacenadores», «2 `K` sobre
 una bobina» y «8 incógnitas en el MNA simbólico» de las versiones anteriores
 eran cotas fijas que se citaban por el ejemplo con el que aparecieron. Hasta el 2026-11-08:

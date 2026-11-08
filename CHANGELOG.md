@@ -1,5 +1,18 @@
 # Changelog
 
+## 2026-11-08 - Circuitos CI-2: diodos sin límites
+
+Gate: `GATE-CIRCUITS-LAB-CI0-CI5-CIERRE.md` §3.3 (L10). Sin CI.
+
+- **Zener con Rs**: ya no se rechaza; la resistencia va en directo y en ruptura, también en el LCP.
+- **Lemke sin conclusión**: pasa a la enumeración exhaustiva, sin tope. `exhaustivo=True` la pide siempre y decide la unicidad.
+- **Cambios entre muestras**: cada intervalo se certifica con cotas de la derivada (`cruces.py`), así que un cambio entre dos muestras ya no se pierde. Se busca el primer cruce.
+- **Tramo sin final**: la cola se certifica en vez de suponer 40 constantes de tiempo. Se admiten polos que no decaen (LC sin pérdidas, rampas). Solo se rechaza el caso de varias frecuencias sin pérdidas cuyo mínimo no se decide.
+- **Zeno**: salta cuando un estado se repite sin que avance t (antes, 50 cambios). Con un almacenador, muchas particiones pasan al camino general.
+- **Cierre periódico**: subarmónicos de orden q y SFFM sin final (periodo mcm(1/fc, 1/fs)).
+- **Pruebas**: `tests/test_circuits_ci2_diodos_sin_limites.py`, contra formas cerradas, RK4, el cálculo a mano del LCP y diferencias finitas. La de SFFM está marcada `perf` (~8 min). Mutaciones atrapadas.
+- **No verificado**: un fallo real de Lemke, un subarmónico o castañeteo real, el coste para N grande, la UI y la CI.
+
 ## 2026-11-08 - Circuitos CI-2: sin topes de tamaño en el motor
 
 Gate: `GATE-CIRCUITS-LAB-CI0-CI5-CIERRE.md` §3.3 (L7, L9, L10, L11 y L12). Sin CI ni suite completa.
