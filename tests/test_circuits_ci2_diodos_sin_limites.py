@@ -613,3 +613,26 @@ def test_subarmonico_de_orden_3_en_un_oscilador_forzado_contra_rk4():
     # el orden es 3 de verdad: x(t + T) ≠ x(t) y x(t + 3T) = x(t), en el RK4
     paso = int(round(1 / 460 / 1e-7))
     assert max(abs(rk[-1 - j][1] - rk[-1 - j - paso][1]) for j in range(paso)) > 0.1
+
+
+@pytest.mark.perf
+def test_oscilador_forzado_sin_regimen_periodico_se_rehusa():
+    """Lenta (~35 min: 200 periodos). A 307 Hz y 3 V no hay enganche: el RK4 propio,
+    2000 periodos, no repite ningún q ≤ 200 mejor que 0,05 V en la sección."""
+    from academic_core.domain.circuits.circuits.contrato import EntradaInvalida
+    h, por = 1 / 307 / 800, 800
+    rk = _vdp_forzado_rk4(3, 307, 2000 / 307, h=h)
+    sec = [rk[j * por - 1][1] for j in range(1, 2001)]
+    ult = sec[-400:]
+    assert min(max(abs(ult[-1 - k] - ult[-1 - k - q]) for k in range(100))
+               for q in range(1, 201)) > 0.01
+    c = _vdp()
+    c.add(Component("V7", "V", _q("0 V"), {"+": "s", "-": "0"},
+                    {"wave": {"type": "sine", "vo": _q("0 V"), "va": _q("3 V"),
+                              "freq": Decimal(307), "td": Decimal(0)}}))
+    c.add(Component("R7", "R", _q("100 ohm"), {"1": "s", "2": "x"}))
+    with pytest.raises(EntradaInvalida, match="no converge"):
+        T.solve_con_diodos([T.Tramo(c, F(0), None)], "C1",
+                           {r: ModeloDiodo(r, "VGAMMA_RS", F(7, 10), F(5)) for r in ("D1", "D2")},
+                           T.EstadoInicial("valores", valores={"C1": F(1, 10), "L1": F(0)}),
+                           Traza())

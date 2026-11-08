@@ -375,7 +375,7 @@ grande.
 | L7 | Circuito transformado de Laplace (`laplace_circuito.py`) | R, L, C, V, I y, desde el 2026-11-07, las dependientes E, G, H, F, el op-amp ideal O y el transformador ideal T (estampado de `mna/problem.py`; la corriente de control de una L o un C va en `s` con su condición inicial); **incógnitas = (nudos − 1) + fuentes V, sin tope desde el 2026-11-08** (antes ≤ 24, `TOPE_INCOGNITAS`; y antes del 2026-11-07, 8). Hasta 8 (`TOPE_GAUSS`), Gauss-Jordan sobre funciones racionales, sin cambios; por encima, solo la incógnita pedida por **Bareiss sin fracciones** sobre polinomios, con un mcd al final; sin tope de almacenadores desde el 2026-11-08 (antes ≤ 24 con más de 8 incógnitas) | diodos y K; H o F controladas por la corriente de un T (como en DC); razón de T igual a 0; control de corriente circular (F ↔ F); ganancia con la dimensión equivocada (los topes de 24 incógnitas y 24 C + L se quitaron el 2026-11-08) | medido una vez, en esta máquina: escalera de 24 incógnitas en 0,12 s; red densa de 13 incógnitas y 25 almacenadores en 2,8 s (Gauss-Jordan tardaba 49,7 s con 9 incógnitas y 11 almacenadores) |
 | L8 | Fracciones parciales exactas (`laplace.py`) | denominador de grado N si las raíces son racionales, más **como mucho 1** cuadrática irreducible. Raíces racionales: divisores si los coeficientes enteros son ≤ 10¹²; por encima, **aislamiento exacto por Sturm** (cadena primitiva entera) y bisección hasta `< 1/(2a²)`, con comprobación exacta (desde el 2026-11-07; antes, la división por tentativa hasta √n no acababa con 40 cifras) | grado > 2 sin raíces racionales; más de una cuadrática irreducible; impropia más allá de δ; ω irracional (100π) | lo rehusado pasa a L9 si se pide `numerico=True`; medido: grado 22 en 5,2 s |
 | L9 | Laplace numérico (`laplace_numerico.py`, Aberth, `exacto = False`) | grado del denominador **sin tope desde el 2026-11-08** (antes ≤ 24, `_TOPE_GRADO`): empieza a 60 cifras y dobla la precisión hasta la que la cota de separación de raíces de Mahler da por suficiente, con complejos de precisión variable propios (`DecimalComplex` va a 50 fijas); estrictamente propia, **polos simples**. Desde el 2026-11-07: radio inicial por la cota de Fujiwara (la de Cauchy llegaba a 10⁵² con raíces de 10⁶) y parada **relativa** al módulo de la raíz (`< 10⁻³²`); la recombinación a 10⁻³⁰, que falla cerrado, sigue igual | polos múltiples no racionales; impropias; lo que no pase la recombinación ni a la cifra de la cota (falla cerrado). **Medido (2026-11-08): la escalera RLC de grado 22, que antes no convergía, pasa a 60 cifras; la de grado 30 sube sola a 120** (103 s en esta máquina), contrastadas con `mpmath.invertlaplace` | aproximado y rotulado como tal; el techo real depende del condicionamiento, no solo del grado |
-| L10 | Diodos a tramos (`tramos.py` + `tramos_lcp.py`) | **Hasta 8 diodos y 256 estados**: enumeración exhaustiva (decide cuántos estados son consistentes). **Desde el 2026-11-07, N diodos sin tope en el código**: por encima, complementariedad lineal (LCP) desde un estado base resoluble, con q y M medidos con N + 1 DC exactos (un par por diodo y dos por Zener), Lemke lexicográfico y el estado comprobado con el mismo comprobador de hipótesis. **Transitorio con diodos** (`solve_con_diodos`): un almacenador con DC, por despeje exacto de t* como antes; **desde el 2026-11-07, N almacenadores, fuentes senoidales, `step`/`pulse` y Zener** (`transitorio_general.con_diodos_orden_n`; el Zener con su estado de ruptura BRK: dos holguras en OFF), por segmentos lineales con el cambio de estado localizado por muestreo (1/16 de la escala más rápida que sigue viva: desde el 2026-11-08 un polo que ha decaído e^{−80} deja de marcar el paso, sin el tope de 20000 muestras) y bisección a 50 cifras | con diodos, un tramo sin final con un régimen que no se repite de ningún orden (el cambio en q periodos deja de bajar en 50 periodos para todo q ≤ n/4; sin tope de periodos desde el 2026-11-08, antes 5000; desde el 2026-11-08 el Zener con `Rs`, la SFFM sin final y los subarmónicos ya no se rehúsan) (desde el 2026-11-07 el tramo sin final con senoides o pulsos periódicos se resuelve periodo a periodo hasta que se repite; antes exigía `t_fin`); un estado de los diodos que se repite sin que avance t (castañeteo de Zeno; desde el 2026-11-08, antes 50 cambios; desde el 2026-11-07 ya no hay tope de 4000 segmentos); un tramo sin final con oscilaciones sin pérdidas de varias frecuencias cuyo mínimo no se decide; (desde el 2026-11-08, Lemke sin conclusión o sin estado base pasa a la enumeración exhaustiva, sin tope) | por encima de 8 / 256 la unicidad del **punto** solo se afirma con matriz P (`unicidad = 'probada'`); si no, `no_comprobada` (diodos ideales en paralelo, Zener). Zener sin fuga (con `Rs` desde el 2026-11-08; la fuga se modela con una R en paralelo). Sin tope ≠ verificado: medido hasta 40 diodos en serie (2,6 s) y 12 Zener (3¹² combinaciones). En el transitorio general, t* es **numérico** (bisección a 10⁻⁴⁵, no despeje); desde el 2026-11-08 cada intervalo entre muestras se **certifica** con cotas de |h'| y |h''| (`cruces.py`: un cambio que entra y sale entre dos muestras ya no se pierde) y la cola del tramo sin final también (antes, supuesto de 40 constantes de tiempo; ahora también con polos que no decaen); un segmento sin polos ni senoides (C clavado por un Zener en ruptura) es constante y se da por definitivo; el cierre periódico con diodos es numérico (estado igual a 10⁻²⁵ y la misma secuencia de estados en dos periodos seguidos) |
+| L10 | Diodos a tramos (`tramos.py` + `tramos_lcp.py`) | **Hasta 8 diodos y 256 estados**: enumeración exhaustiva (decide cuántos estados son consistentes). **Desde el 2026-11-07, N diodos sin tope en el código**: por encima, complementariedad lineal (LCP) desde un estado base resoluble, con q y M medidos con N + 1 DC exactos (un par por diodo y dos por Zener), Lemke lexicográfico y el estado comprobado con el mismo comprobador de hipótesis. **Transitorio con diodos** (`solve_con_diodos`): un almacenador con DC, por despeje exacto de t* como antes; **desde el 2026-11-07, N almacenadores, fuentes senoidales, `step`/`pulse` y Zener** (`transitorio_general.con_diodos_orden_n`; el Zener con su estado de ruptura BRK: dos holguras en OFF), por segmentos lineales con el cambio de estado localizado por muestreo (1/16 de la escala más rápida que sigue viva: desde el 2026-11-08 un polo que ha decaído e^{−80} deja de marcar el paso, sin el tope de 20000 muestras) y bisección a 50 cifras | con diodos, un tramo sin final con un régimen que no se repite de ningún orden (el cambio en q periodos deja de bajar en 50 periodos para todo q ≤ n/4; sin tope de periodos desde el 2026-11-08, antes 5000; desde el 2026-11-08 el Zener con `Rs`, la SFFM sin final y los subarmónicos ya no se rehúsan) (desde el 2026-11-07 el tramo sin final con senoides o pulsos periódicos se resuelve periodo a periodo hasta que se repite; antes exigía `t_fin`); un estado de los diodos que se repite sin que avance t (castañeteo de Zeno; desde el 2026-11-08, antes 50 cambios; desde el 2026-11-07 ya no hay tope de 4000 segmentos); un tramo sin final con oscilaciones sin pérdidas de varias frecuencias cuyo mínimo no se decide; (desde el 2026-11-08, Lemke sin conclusión o sin estado base pasa a la enumeración exhaustiva, sin tope); con fuentes constantes y un tramo sin final, un estado en la sección de Poincaré que no converge a un ciclo (desde el 2026-11-08, sexta ronda: antes el bucle no acababa); un régimen que converge más despacio que un factor 2 cada 50 periodos (`CONTRAE` = 1/2 desde la sexta ronda) | por encima de 8 / 256 la unicidad del **punto** solo se afirma con matriz P (`unicidad = 'probada'`); si no, `no_comprobada` (diodos ideales en paralelo, Zener). Zener sin fuga (con `Rs` desde el 2026-11-08; la fuga se modela con una R en paralelo). Sin tope ≠ verificado: medido hasta 40 diodos en serie (2,6 s) y 12 Zener (3¹² combinaciones). En el transitorio general, t* es **numérico** (bisección a 10⁻⁴⁵, no despeje); desde el 2026-11-08 cada intervalo entre muestras se **certifica** con cotas de |h'| y |h''| (`cruces.py`: un cambio que entra y sale entre dos muestras ya no se pierde) y la cola del tramo sin final también (antes, supuesto de 40 constantes de tiempo; ahora también con polos que no decaen); un segmento sin polos ni senoides (C clavado por un Zener en ruptura) es constante y se da por definitivo; el cierre periódico con diodos es numérico (estado igual a 10⁻²⁵ y la misma secuencia de estados en dos periodos seguidos); desde la sexta ronda también el ciclo límite autónomo, por secciones de Poincaré. Medido en circuitos reales (sexta ronda): Lemke que acaba en un rayo con G cruzadas, ciclo límite, subarmónico de orden 3, régimen sin periodo y castañeteo en la frontera |
 | L11 | Equivalente simbólico serie/paralelo (`simbolico.py`) | **sin tope de símbolos desde el 2026-11-08** (antes ≤ 12, `TOPE_SIMBOLOS`): la reducción es lineal en las ramas | lo que no es serie/paralelo (va a L12) | — |
 | L12 | MNA simbólico (`mna_simbolico.py`) | hasta 12 incógnitas (`TOPE_DP`), determinante por programación dinámica (`2^N·N`; medido una vez: 10 en 0,3 s, 12 en 1,4 s); **por encima, sin tope desde el 2026-11-08** (antes `TOPE_MNA` = 12): Bareiss sin fracciones sobre polinomios de Laurent (filas llevadas a exponentes ≥ 0 por un monomio; división exacta que falla cerrado), coste polinómico | — (el segundo camino, Thévenin o MNA del motor en `s` real, sigue decidiendo) | tiempos de una sola medición, sin garantía |
 | L13 | Característica vo(vi) con diodos (`tramos.barrido_caracteristica`) | N ≥ 2 valores de la entrada, **sin tope** de puntos; cada punto hereda la cota de L10; las rupturas se localizan por bisección de 60 pasos (numérica y declarada) | menos de 2 valores. Solo se busca una ruptura entre dos puntos **con estados distintos**: si entre dos puntos vecinos el estado cambia y vuelve, ese tramo no se ve (la resolución depende de los N valores que se den) | los barridos de `mna/analysis.py` (≤ 2 000 puntos, Monte Carlo ≤ 10 000, peor caso ≤ 10 parámetros) son de CI-6, no de CI-2 |
@@ -881,6 +881,69 @@ L11, L12).**
   subarmónico o un régimen que no converge en un circuito real; un castañeteo real; el
   coste de la enumeración exhaustiva y de la búsqueda certificada para N grande; la
   decisión «indecidible» en un circuito real; la UI; la CI.
+
+**Cambio del motor (2026-11-08, sexta ronda): los huecos de L10 en circuitos reales.**
+Los tres «no verificado» de la quinta ronda (Lemke solo falla con un falso; ningún
+subarmónico, caos ni castañeteo en un circuito real; el coste para N grande) se
+prueban ahora en circuitos reales. Salen tres defectos, corregidos:
+
+- **Defecto 1 (no acababa):** con fuentes constantes y un ciclo límite (oscilador
+  LC con resistencia negativa, una G, limitado por dos diodos con `Rs`) los diodos
+  conmutan para siempre y el bucle no terminaba (ninguna guarda: el cierre
+  periódico solo existía con fuentes periódicas). Ahora cada cambio de estado es
+  una sección de Poincaré (`_Poincare`): si el estado en la misma sección se repite
+  a 10⁻²⁵ con la misma secuencia de cambios, se repite el último ciclo (`_Ciclo`,
+  cierre numérico, no un despeje del periodo); cada q vueltas también; y con la
+  guarda de convergencia, se rehúsa lo que no converge.
+- **Defecto 2 (guarda que no saltaba):** la guarda de convergencia (`CONTRAE` =
+  0,999999 sobre el mayor cambio de cada ventana de 50) la pasaba por azar el
+  ruido de una rotación irracional, y al vaciarse los órdenes vigilados se
+  volvían a buscar todos: el bucle podía no acabar. Ahora `CONTRAE` = 1/2 y un
+  orden descartado no vuelve; un orden vivo cierra en ≤ 84 ventanas. A cambio, un
+  régimen que converge más despacio que un factor 2 cada 50 periodos se rehúsa
+  (falla cerrado).
+- **Defecto 3 (rechazo falso):** el contraste numérico con 600 pasos fijos de TR se
+  apartaba 1,3·10⁻³ en una oscilación que crece y rechazaba un tramo correcto.
+  Ahora los pasos salen del error de fase (≈ |p|³h²·dur/12 ≤ 10⁻⁴, mínimo 600) con
+  un presupuesto de 20000 pasos: si no caben, se contrasta solo el principio del
+  tramo y la traza lo dice.
+- **Hallazgo:** una red pasiva de R, L, C ≥ 0 y diodos (característica monótona)
+  forzada por una senoide es incrementalmente pasiva, con régimen único del
+  periodo de la fuente; un barrido en float (RLC con diodo de recorte y con diodo
+  + `Rs`, 4 frecuencias × 5 amplitudes × 6 combinaciones) solo dio q = 1. Los
+  subarmónicos, el caos y el castañeteo piden elementos activos (fuentes
+  dependientes). El convenio de G en `Component` es el canónico (entrega por «+»);
+  el de SPICE lo niega el parser.
+- Evidencia (en `tests/test_circuits_ci2_diodos_sin_limites.py`):
+  - **Lemke real:** tres núcleos de dos diodos con G cruzadas (M no semidefinida)
+    más 7 ramas de relleno: `resuelve_lcp` acaba en un rayo (sin falso), la
+    enumeración da el estado y las tensiones de las 4 combinaciones a mano en
+    `Fraction` (sistema 2×2 propio) y `alternativas` = 0; prueba de sensibilidad
+    del oráculo al signo de G.
+  - **Ciclo límite** del oscilador autónomo: cierra tras 57 tramos (t ≈ 0,105 s);
+    periodo contra los cruces por cero de un RK4 propio (h = 10⁻⁷) a 10⁻⁸ s
+    (≈ 6,5068 ms) y la onda a 2·10⁻⁶ V hasta 50 ms después del cierre (~4 min).
+  - **Subarmónico real de orden 3:** el mismo oscilador forzado a 460 Hz y 30 V por
+    100 Ω cierra «cada 3 periodos» tras 101 periodos (1357 s como guion); prueba
+    `perf` contra RK4 a 10⁻⁵ V.
+  - **Sin régimen periódico real:** a 307 Hz y 3 V se rehúsa tras 200 periodos
+    (2108 s como guion); el RK4 propio, 2000 periodos, no repite ningún q ≤ 200
+    mejor que 0,05 V en la sección. Prueba `perf` (no se ha corrido como prueba;
+    el motor y el RK4 sí, por separado).
+  - **Castañeteo real en la frontera:** I = 1 mA en C1 ∥ (R2 + C2) con un diodo y
+    una F que inyecta 2·i_D: ON pide i_D < 0 y OFF pide v > Vγ; se rehúsa («los
+    estados oscilan») en t = 0,97162 ms, el de la mano
+    (v = 500t + (1 − e^(−2000t))/4 = 0,7) a 10⁻¹²; con β = −2 conduce.
+  - **Guarda de Poincaré** (unidad): cierra q = 1 y q = 2 y rehúsa una rotación
+    irracional (con `CONTRAE` = 0,999999 no la rehúsa: falla).
+  - **Coste medido** (una vez, esta máquina, con otros procesos): enumeración
+    exhaustiva 8/9/10/11 diodos en 0,76/1,66/4,09/7,98 s (×2 por diodo); Lemke
+    10/20/40/80 diodos en 0,12/0,63/3,92/28,5 s (≈ N^2,8); transitorio con N
+    rectificadores D–R–C a 50 Hz, 2 periodos: N = 1/2/4/8 en 5,0/15,6/66,8/441,7 s
+    (5/8/14/26 segmentos, ≈ N^2,7).
+- No cubierto: un castañeteo de acumulación (infinitos cambios en tiempo finito);
+  el caos autónomo (pide ≥ 3 almacenadores, Poincaré-Bendixson); la convergencia
+  lenta que la guarda nueva rehúsa; el coste por encima de lo medido; la UI; la CI.
 
 **Límites que ya no lo son por tamaño.** Los «2 almacenadores», «2 `K` sobre
 una bobina» y «8 incógnitas en el MNA simbólico» de las versiones anteriores
