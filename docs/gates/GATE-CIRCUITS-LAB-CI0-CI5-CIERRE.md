@@ -873,6 +873,10 @@ L11, L12).**
   verdadero (vuelve el muestreo ciego) y con la cola siempre «segura», fallan 1, 1, 1 y 4.
   Ficheros de diodos (los 11 que usan `solve_con_diodos` más los de tramos, LCP y Zener):
   267 pasan, 1 deseleccionada (`perf`).
+- Regresión (sin `external` ni `perf`): los `tests/test_circuits*.py` y los ficheros de las
+  pasadas anteriores, en cuatro trozos: 5342 pasan, 3 saltadas y 1 falla
+  (`test_el_documento_generado_esta_al_dia`: `CIRCUITS_MATRIX.md` sin regenerar). Regenerada,
+  su fichero pasa (10 pasan). La pasada completa no se repitió.
 - No cubierto: que Lemke falle de verdad en un circuito real (solo con el falso); un
   subarmónico o un régimen que no converge en un circuito real; un castañeteo real; el
   coste de la enumeración exhaustiva y de la búsqueda certificada para N grande; la

@@ -11,6 +11,7 @@ Gate: `GATE-CIRCUITS-LAB-CI0-CI5-CIERRE.md` §3.3 (L10). Sin CI.
 - **Zeno**: salta cuando un estado se repite sin que avance t (antes, 50 cambios). Con un almacenador, muchas particiones pasan al camino general.
 - **Cierre periódico**: subarmónicos de orden q y SFFM sin final (periodo mcm(1/fc, 1/fs)).
 - **Pruebas**: `tests/test_circuits_ci2_diodos_sin_limites.py`, contra formas cerradas, RK4, el cálculo a mano del LCP y diferencias finitas. La de SFFM está marcada `perf` (~8 min). Mutaciones atrapadas.
+- **Regresión** (sin `external` ni `perf`): 5342 pasan, 3 saltadas y 1 falla: `CIRCUITS_MATRIX.md` sin regenerar. Regenerada, su prueba pasa (10 pasan). La pasada completa no se repitió.
 - **No verificado**: un fallo real de Lemke, un subarmónico o castañeteo real, el coste para N grande, la UI y la CI.
 
 ## 2026-11-08 - Circuitos CI-2: sin topes de tamaño en el motor
