@@ -35,8 +35,9 @@ XL) y elementos `R`, `L`, `C`, `V`, `I`; desde el 2026-11-07 también las
 dependientes `E`, `G`, `H`, `F` y el op-amp ideal `O`, con el estampado de
 `mna/problem.py` (la corriente de control de una L o un C, en `s` y con su
 condición inicial). Diodos, transistores, interruptores y el transformador
-ideal `T` se **declaran** `UNSUPPORTED` con el motivo, y por encima del tope de
-incógnitas `LIMIT_EXCEEDED`. El dibujo y el grafo simbólico en `s` siguen con
+ideal `T` se **declaran** `UNSUPPORTED` con el motivo (el `T` entra desde el
+2026-11-07). Sin tope de incógnitas desde el 2026-11-08 (antes 24,
+`LIMIT_EXCEEDED`). El dibujo y el grafo simbólico en `s` siguen con
 `TIPOS` (sin dependientes). No hay Qt.
 """
 
@@ -67,16 +68,10 @@ _UNO = Fraction(1)
 #: hasta aquí, Gauss-Jordan sobre funciones racionales (el camino de siempre,
 #: §4.15: traza explicada completa hasta 8 nudos)
 TOPE_GAUSS = 8
-#: tope de incógnitas del MNA en `s` (nudos + corrientes de fuentes de tensión).
-#: Por encima de `TOPE_GAUSS` se resuelve solo la incógnita pedida por Bareiss
-#: sin fracciones (`_resuelve_una`); el tope acota el coste medido, ver
+#: por encima de `TOPE_GAUSS` se resuelve solo la incógnita pedida por Bareiss
+#: sin fracciones (`_resuelve_una`), sin tope de incógnitas ni de almacenadores
+#: desde el 2026-11-08 (antes 24 y 24); el coste medido está en
 #: `GATE-CIRCUITS-LAB-CI0-CI5-CIERRE.md` §3.3 (L7)
-TOPE_INCOGNITAS = 24
-#: con más de `TOPE_GAUSS` incógnitas, tope de almacenadores (C + L): el grado de
-#: `V(s)` y el coste de Bareiss crecen con ellos, no con los nudos (medido: red
-#: densa de 13 incógnitas y 25 almacenadores, 2,8 s; de 15 y 34, 12,4 s). 24 es
-#: además el grado que admite `laplace_numerico`
-TOPE_ALMACENADORES = 24
 #: puntos reales de `s` del segundo camino (los mismos de la ola 9)
 PUNTOS_S = (Fraction(1, 80), Fraction(1, 8), Fraction(8), Fraction(800))
 #: tolerancia relativa del contraste en `s` real (`Decimal` no da más)
@@ -254,7 +249,7 @@ def _como_racional(x) -> Racional:
 
 
 __all__ = [
-    "InformeLaplace", "PUNTOS_S", "Racional", "TIPOS", "TOPE_ALMACENADORES", "TOPE_GAUSS", "TOPE_INCOGNITAS",
+    "InformeLaplace", "PUNTOS_S", "Racional", "TIPOS", "TOPE_GAUSS",
     "circuito_en_s", "condiciones_previas", "resolver_laplace", "tension_en_s",
 ]
 
@@ -372,16 +367,8 @@ def _mna_en_s(circuito: Circuit, iniciales: dict, escalon: bool = True):
         f"{c.ref}:{k}" for c in circuito.components if c.type.upper() == "T"
         for k in (1, 2)))
     n = len(nodos) + len(fuentes_v)
-    if n > TOPE_INCOGNITAS:
-        raise EntradaInvalida(
-            f"el sistema en s tiene {n} incógnitas y el tope es "
-            f"{TOPE_INCOGNITAS}: resuélvelo por bloques")
-    almacenadores = sum(1 for c in circuito.components if c.type.upper() in ("C", "L"))
-    if n > TOPE_GAUSS and almacenadores > TOPE_ALMACENADORES:
-        raise EntradaInvalida(
-            f"el sistema en s tiene {almacenadores} almacenadores y el tope es "
-            f"{TOPE_ALMACENADORES} (con más de {TOPE_GAUSS} incógnitas): "
-            f"resuélvelo por bloques")
+    # sin tope de incógnitas ni de almacenadores (2026-11-08; antes 24 y 24):
+    # Bareiss vale para cualquier N; el coste crece y el gate lo mide
     indice = {nn: i for i, nn in enumerate(nodos)}
     indice.update({r: len(nodos) + j for j, r in enumerate(fuentes_v)})
 

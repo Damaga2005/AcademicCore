@@ -105,22 +105,33 @@ def test_rechazos_con_motivo(num, den, texto):
         LN.antitransformada_numerica(_fs(num), _fs(den))
 
 
-def test_grado_por_encima_del_tope_se_rehusa():
-    with pytest.raises(EntradaInvalida, match="grado"):
-        LN.antitransformada_numerica(_fs((1,)), _fs([1] + [0] * 24 + [1]))
+@pytest.mark.parametrize("n", [25, 40])
+def test_sin_tope_de_grado_s_n_mas_1_contra_las_raices_de_menos_uno(n):
+    """2026-11-08: antes, grado > 24 se rehusaba. 1/(sⁿ + 1): polos
+    p_k = e^{iπ(2k+1)/n} y residuos 1/(n·p_k^{n−1}) = −p_k/n, escritos a mano."""
+    mp.mp.dps = 60
+    r = LN.antitransformada_numerica(_fs((1,)), _fs([1] + [0] * (n - 1) + [1]))
+    assert len(r.polos) == (n + 1) // 2
+    for t in ("0.3", "1.7", "4"):
+        tt = mp.mpf(t)
+        ref = sum((-p / n * mp.exp(p * tt) for p in
+                   (mp.exp(1j * mp.pi * (2 * k + 1) / n) for k in range(n))), mp.mpc(0)).real
+        assert abs(mp.mpf(str(r.evalua(D(t)))) - ref) < mp.mpf("1e-30"), t
 
 
 def test_un_residuo_corrupto_lo_atrapa_la_recombinacion():
+    from decimal import localcontext
     num, den = _fs((1,)), _fs((1, 1, 2, 1, 0))
-    polos = LN._aberth(den)
-    dd = L._deriv(den)
-    res = [LN._horner(num, p) / LN._horner(dd, p) for p in polos]
-    bueno = LN.RespuestaNumerica(tuple(polos), tuple(res))
-    LN._verifica(num, den, polos, res, bueno)                           # los buenos pasan
-    malo = list(res)
-    malo[1] = LN.DecimalComplex(malo[1].re * D("1.0001"), malo[1].im)
-    with pytest.raises(InvarianteRota):
-        LN._verifica(num, den, polos, malo, bueno)
+    with localcontext() as ctx:
+        ctx.prec = 60
+        polos = LN._aberth(den)
+        dd = L._deriv(den)
+        res = [LN._horner(num, p) / LN._horner(dd, p) for p in polos]
+        LN._verifica(num, den, polos, res)                           # los buenos pasan
+        malo = list(res)
+        malo[1] = LN._C(malo[1].re * D("1.0001"), malo[1].im)
+        with pytest.raises(InvarianteRota):
+            LN._verifica(num, den, polos, malo)
 
 
 def _gemelo_transitorio(net_sin_fuente, ref_fuente, nodo, tiempos, h):

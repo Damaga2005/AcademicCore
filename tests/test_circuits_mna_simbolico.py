@@ -156,17 +156,19 @@ def test_un_tipo_fuera_de_alcance_sigue_declarandose():
     assert "cubre R, L, C, V e I" in r.texto
 
 
-def test_el_tope_de_incognitas_del_mna_se_declara():
-    # Malla densa de 14 nudos numéricos (13 incógnitas sin la referencia): no es serie/paralelo y pasa de 12
-    # (el tope era 8 hasta el 2026-11-02; ahora 12, ver `test_circuits_mna_simbolico_limites.py`).
+def test_malla_densa_de_13_incognitas_ya_no_tiene_tope():
+    # Malla densa de 14 nudos (13 incógnitas): antes LIMIT_EXCEEDED (tope 8 hasta el
+    # 2026-11-02, 12 hasta el 2026-11-08); ahora Bareiss, contrastado por Thévenin.
+    # Con R iguales, Z(n0, n1) de un grafo completo K_m es 2R/m = 2000/14 Ω.
     comps, k = [], 0
     for i in range(14):
         for j in range(i + 1, 14):
             k += 1
             comps.append(_r(f"R{k}", "1 kohm", f"n{i}", f"n{j}"))
     r = mna.equivalente_mna(_c(*comps), "n0", "n1", {})
-    assert r is not None and r.estado == "LIMIT_EXCEEDED"
-    assert "no pasa de" in r.texto and "no se aproxima" in r.texto
+    assert r is not None and r.estado == "SOLVED"
+    assert r.comprobacion.startswith("coincide")
+    assert r.texto == "1000/7"
 
 
 def test_una_red_abierta_se_queda_en_el_otro_camino():

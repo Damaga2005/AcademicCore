@@ -757,11 +757,52 @@ def test_diodo_con_pulsos_con_flancos_cierra_y_coincide_con_rk4():
         assert abs(float(s.evalua(D(repr(round(1000 + dt, 7))))) - vr) < 1e-6, dt
 
 
-def test_diodo_que_no_se_repite_a_tiempo_se_rehusa(monkeypatch):
-    """El permanente pide 21 periodos; con el tope en 3 debe rehusar, no inventar."""
-    monkeypatch.setattr(P, "PERIODOS_MAX", 3)
-    with pytest.raises(EntradaInvalida, match="no se repite en 3 periodos"):
+def _periodos_falsos(monkeypatch, siguiente):
+    """`con_diodos_orden_n` falso para el cierre periódico: el estado de C1 al
+    acabar cada periodo es `siguiente(x)`, con la misma secuencia de estados."""
+    from academic_core.domain.circuits.circuits import transitorio_general as G
+    llamadas = {"n": 0}
+
+    class _Sol:
+        def __init__(self, x):
+            self.tramos = [T.TramoResuelto(D(0), D(1), None, None, D(float(x)), None, "falso",
+                                           {"D1": "ON"})]
+            self.estado_final = {"C1": x}
+            self.almacenadores, self.tipo, self.unidad_x = 1, "C", "V"
+
+        def evalua(self, t):
+            return D(float(self.estado_final["C1"]))
+
+    def falso(trozos, ref, modelos, estado, traza):
+        llamadas["n"] += 1
+        from decimal import localcontext
+        x0 = estado.valor if estado.kind == "valor" else estado.valores["C1"]
+        with localcontext() as ctx:      # a 60 cifras: en Fraction los denominadores crecen
+            ctx.prec = 60
+            x1 = siguiente(D(F(x0).numerator) / D(F(x0).denominator))
+        return _Sol(F(x1))
+
+    monkeypatch.setattr(G, "con_diodos_orden_n", falso)
+    return llamadas
+
+
+def test_cierre_periodico_lento_pasa_de_los_5000_periodos_de_antes(monkeypatch):
+    """x ← 1 + 0,99·(x − 1): el cambio baja un 1 % por periodo y llega a 10⁻²⁵ tras
+    ~5700 periodos. Antes (tope 5000) se rehusaba; ahora se cierra."""
+    llamadas = _periodos_falsos(monkeypatch, lambda x: 1 + D("0.99") * (x - 1))
+    tz = Traza()
+    s = _resuelve_rect(_rect_pulsos(), tz)
+    assert llamadas["n"] > 5000
+    assert any("se repite" in p.regla for p in tz.pasos)
+    assert abs(float(s.tramos[-1].iniciales["C1"]) - 1) < 1e-20
+
+
+def test_cierre_periodico_que_no_converge_se_rehusa(monkeypatch):
+    """x ← 1 − x: oscila entre 0 y 1 (subarmónico); el cambio no baja nunca."""
+    llamadas = _periodos_falsos(monkeypatch, lambda x: 1 - x)
+    with pytest.raises(EntradaInvalida, match="no converge a un régimen periódico"):
         _resuelve_rect(_rect_pulsos(), Traza())
+    assert llamadas["n"] <= 2 * P.VENTANA + 2
 
 
 def _castaneteo(monkeypatch, cortos):
@@ -951,3 +992,42 @@ def test_am_con_diodo_contra_rk4():
         t = j * h
         if j % 10000 == 0:
             assert abs(float(s.evalua(D(repr(round(t, 7))))) - v) < 1e-6, t
+
+
+def test_muestreo_adaptativo_en_una_red_rigida_sin_tope_de_muestras():
+    """5 V → R1 = 1 MΩ → C1 = 1 µF (τ = 1 s) con D1 a masa (Vγ = 0,7) y, aparte,
+    R2 = 1 kΩ → C2 = 1 pF (τ = 1 ns). Antes, 20000 muestras como mucho por
+    segmento (con 16·|p| por segundo harían falta ~10¹¹); ahora el polo rápido
+    deja de marcar el paso cuando ha decaído e^{−80}. t* = −τ·ln(1 − 0,7/5)."""
+    c = Circuit("rigida")
+    c.add(comp("V1", "V", "5 V", {"+": "a", "-": "0"}, step(0, 5, 0)))
+    c.add(comp("R1", "R", "1 Mohm", {"1": "a", "2": "b"}))
+    c.add(comp("C1", "C", "1 uF", {"1": "b", "2": "0"}))
+    c.add(Component("D1", "D", None, {"A": "b", "K": "0"}))
+    c.add(comp("R2", "R", "1 kohm", {"1": "a", "2": "d"}))
+    c.add(comp("C2", "C", "1 pF", {"1": "d", "2": "0"}))
+    tz = Traza()
+    s = T.solve_con_diodos([T.Tramo(c, F(0), None)], "C1",
+                           {"D1": ModeloDiodo("D1", "VGAMMA", F(7, 10))},
+                           T.EstadoInicial("valores", valores={"C1": F(0), "C2": F(0)}), tz)
+    assert any("muestreo adaptativo" in p.regla for p in tz.pasos)
+    mp.mp.dps = 40
+    t_on = -mp.log(1 - mp.mpf("0.7") / 5)
+    cambios = [p for p in tz.pasos if p.fase == "ASSUME" and "D1→ON" in p.regla]
+    assert cambios
+    t_motor = mp.mpf(cambios[0].regla.split("t* = ")[1].split(" s")[0])
+    assert abs(t_motor - t_on) < mp.mpf("1e-30")
+    assert abs(float(s.evalua(D(2))) - 0.7) < 1e-12
+
+
+def test_plan_periodico_sin_tope_de_razon_entre_periodos():
+    """Dos trenes de 1 ms y 1,00001 ms: periodo común = mcm = 100,001 s, 10⁵ veces
+    el menor (antes, por encima de 10⁴, se rehusaba). Solo el plan: resolverlo
+    entero son ~10⁵ trozos por periodo (coste no medido)."""
+    k = rc(pulse(0, 1, 0, 0, 0, "0.0005", "0.001"))
+    k.add(Component("I1", "I", q("0 A"), {"+": "b", "-": "0"},
+                    pulse(0, "0.001", 0, 0, 0, "0.0005", "0.00100001", unidad="A")))
+    plan = P.plan_periodico(k, D(0), None)
+    assert plan is not None
+    t_p, periodo, _ = plan
+    assert F(periodo) == F(100001, 1000)

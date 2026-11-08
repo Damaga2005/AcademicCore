@@ -316,6 +316,7 @@ class Respuesta:
     polos: tuple = ()               # |p| de la parte de Laplace (escalas de tiempo)
     decaen: bool = True             # todos los polos con Re < 0 (salvo el escalón)
     sigma: float | None = None      # el decaimiento más lento (menor |Re p|)
+    ritmos: tuple = ()              # (|p|, −Re p) de cada polo: muestreo adaptativo
 
     def evalua(self, t) -> Decimal:
         from academic_core.domain.circuits.math.trig import (
@@ -332,9 +333,13 @@ class Respuesta:
 
 
 def _escalas(terminos) -> tuple:
-    """(|p| de cada polo, todos decaen, menor |Re p| > 0) de los sumandos."""
+    """(|p| de cada polo, todos decaen, menor |Re p| > 0, [(|p|, −Re p)]) de los sumandos.
+
+    El último, para el muestreo adaptativo de `_segmento`: un polo con
+    decaimiento `d > 0` deja de marcar el paso tras `DECAIDO/d` (2026-11-08).
+    """
     import math
-    rapidos, decaen, lentos = [], True, []
+    rapidos, decaen, lentos, ritmos = [], True, [], []
     for term in terminos:
         resp = getattr(term, "resp", None)
         if resp is not None:   # numérico: polos de Aberth
@@ -343,6 +348,7 @@ def _escalas(terminos) -> tuple:
                 m = math.hypot(re, im)
                 if m:
                     rapidos.append(m)
+                    ritmos.append((m, max(-re, 0.0)))
                 if re >= 0 and m:
                     decaen = False
                 if re < 0:
@@ -355,6 +361,7 @@ def _escalas(terminos) -> tuple:
             a = float(term.params[1])
             if a:
                 rapidos.append(abs(a))
+                ritmos.append((abs(a), max(a, 0.0)))
             if a > 0:
                 lentos.append(a)
             if a < 0 or (a == 0 and k == "t_exp"):
@@ -362,11 +369,12 @@ def _escalas(terminos) -> tuple:
         else:  # sen_cos: polo en sig ± j√w2
             sig, w2 = float(term.params[2]), float(term.params[3])
             rapidos.append(math.sqrt(sig * sig + w2))
+            ritmos.append((math.sqrt(sig * sig + w2), max(-sig, 0.0)))
             if sig >= 0:
                 decaen = False
             else:
                 lentos.append(-sig)
-    return tuple(rapidos), decaen, (min(lentos) if lentos else None)
+    return tuple(rapidos), decaen, (min(lentos) if lentos else None), tuple(ritmos)
 
 
 def _fasores(circuito: Circuit, seno: Seno, cantidades: list) -> list:
@@ -567,12 +575,12 @@ def resuelve_tramo(circuito: Circuit, t0, estado: dict, cantidades: list,
     out = []
     for j, (q, x) in enumerate(zip(todas, xs)):
         terminos, exacto, formula, _p = _antitransforma(x, traza, f"{etiqueta}, {q}")
-        rapidos, decaen, sigma = _escalas(terminos)
+        rapidos, decaen, sigma, ritmos = _escalas(terminos)
         if agrupados[j]:
             formula = (f"{formula} + " + " + ".join(
                 f"Re[({pr:.6g} + j{pi:.6g})·e^(j·{w:.6g}·t)]" for w, pr, pi in agrupados[j]))
         out.append(Respuesta(t0, terminos, agrupados[j], exacto and not agrupados[j],
-                             formula, rapidos, decaen, sigma))
+                             formula, rapidos, decaen, sigma, ritmos))
     return out[:len(estados_q)], out[len(estados_q):]
 
 
@@ -809,8 +817,10 @@ def senoidal_orden_n(circuito: Circuit, ref: str, estado, traza: Traza,
 # Diodos con N almacenadores (y senoides): por segmentos
 # --------------------------------------------------------------------------- #
 
-#: muestras como mucho por segmento al buscar el próximo cambio de estado
-MUESTRAS_MAX = 20000
+#: un polo que ha decaído e^{−DECAIDO} deja de marcar el paso del muestreo
+#: (2026-11-08: sustituye al tope de 20000 muestras por segmento, que recortaba
+#: la resolución en redes con escalas muy distintas)
+DECAIDO = 80
 #: segmentos seguidos de duración ~0 que delatan un castañeteo (Zeno): sin tope
 #: de segmentos en total (2026-11-07), pero sí contra el que no avanza
 ZENO_SEGUIDOS = 50
@@ -1014,28 +1024,34 @@ def _segmento(circuito, modelos, estados, t, fin, x, ref, traza, etiqueta, _equi
     else:
         fin_busca = fin
     dur = fin_busca - t
-    h = Decimal(repr(1 / (16 * ritmo))) if ritmo else dur / 100
-    n = int(dur / h) + 1
-    if n > MUESTRAS_MAX:
-        n = MUESTRAS_MAX
-        traza.anade("ASSUME", "DIODO_T", f"{etiqueta}: muestreo limitado a {n} puntos",
-                    motivo="escalas de tiempo muy distintas: un cambio más corto que el "
-                           "paso no se vería")
+    ritmos = [rp for r in est + mon for rp in r.ritmos]
+
+    def paso(tau: float) -> Decimal:
+        """1/16 de la escala más rápida que sigue viva a `tau` del inicio:
+        las senoides siempre; un polo, hasta que ha decaído e^{−DECAIDO}."""
+        vivos = [m for m, d in ritmos if d == 0 or d * tau < DECAIDO] + omegas
+        r = max(vivos, default=0.0)
+        return Decimal(repr(1 / (16 * r))) if r else dur / 100
+
     with con_precision():
-        h = dur / n
+        h0 = paso(0.0)
         tol = [Decimal("1e-30") * max(Decimal(1), abs(holgura(k, t)), _D(diodos[k][3]))
                for k in range(len(diodos))]
         # frontera al empezar: una holgura en 0 que se hace negativa cambia ya
-        delta = h / 1000
+        delta = min(h0, dur) / 1000
         malos = _sin_repetir([(diodos[k][0], diodos[k][4]) for k in range(len(diodos))
                               if holgura(k, t + delta) < -tol[k]])
     if malos:
         return {"flip": malos, "t_fin": t, "estados": est, "equiv": equiv,
                 "horizonte": horizonte}
+    if paso(float(dur)) > h0:
+        traza.anade("ASSUME", "DIODO_T", f"{etiqueta}: muestreo adaptativo",
+                    motivo=f"un polo que ha decaído e^-{DECAIDO} deja de marcar el paso "
+                           f"(su resto es < 10^-34 de su amplitud inicial)")
     previo = t
-    for j in range(1, n + 1):
+    while previo < fin_busca:
         with con_precision():
-            tj = t + h * j
+            tj = min(previo + paso(float(previo - t)), fin_busca)
         cruzan = [k for k in range(len(diodos)) if holgura(k, tj) < -tol[k]]
         if not cruzan:
             previo = tj

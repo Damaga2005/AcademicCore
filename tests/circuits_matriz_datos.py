@@ -103,7 +103,7 @@ ITEMS: dict[str, tuple[tuple[str, ...], str]] = {
     "CI-AC-21": (("c.calc_dispositivos:calc_rectificador",), "rizado y conducción: sin simulación temporal propia"),
     "CI-AC-22": (("c.transitorio:solve_con_diodos",), ""),
     "CI-AC-23": (("c.laplace_circuito:resolver_laplace",), ""),
-    "CI-AC-24": (("c.simbolico:funcion_transferencia", "c.mna_simbolico:transferencia_mna"), "TOPE_MNA = 8 incógnitas"),
+    "CI-AC-24": (("c.simbolico:funcion_transferencia", "c.mna_simbolico:transferencia_mna"), "sin tope de incógnitas (DP hasta 12, Bareiss por encima; 2026-11-08)"),
     "CI-AC-25": (("c.bode:FormaBode",), ""),
     "CI-AC-26": (("ct.statespace:classify_eigenvalues", "c.circuitos_basicos:calc_zir_zsr"), "RLC serie con escalón; otras redes: por resolver_laplace (polos racionales)"),
     "CI-AC-27": (("ct.stability:routh_gain_range",), ""),

@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: MIT
-"""CI-2, límite L7: el circuito transformado de Laplace pasa de 8 a 24 incógnitas.
+"""CI-2, límite L7: el circuito transformado de Laplace pasa de 8 incógnitas a sin tope.
 
 Por encima de `TOPE_GAUSS` (8) se resuelve solo la incógnita pedida por
 eliminación de Bareiss sin fracciones (`laplace_circuito._resuelve_una`). Con
@@ -15,8 +15,9 @@ Oráculos independientes:
   en puntos de `s` racionales;
 * para las raíces: polinomios construidos a partir de raíces conocidas.
 
-No cubre: redes de más de 24 incógnitas o 24 almacenadores (se rehúsan), ni
-tiempos garantizados (las medidas del gate son de una máquina).
+Desde el 2026-11-08 no hay tope de incógnitas ni de almacenadores.
+
+No cubre: tiempos garantizados (las medidas del gate son de una máquina).
 """
 
 from __future__ import annotations
@@ -117,9 +118,11 @@ def test_escalera_grande_contra_mna_en_s_real(n):
         assert abs(v.evalua(s) - esperado) <= abs(esperado) * F(1, 10 ** 12), s
 
 
-@pytest.mark.parametrize("n", [10, 14, 18])
+@pytest.mark.parametrize("n", [10, 14, 18, 22, 30])
 def test_resolver_laplace_numerico_grande_contra_mpmath(n):
-    """Antes: 12 incógnitas o más daban LIMIT_EXCEEDED; con grado 14, Aberth no convergía."""
+    """Antes: 12 incógnitas o más daban LIMIT_EXCEEDED; con grado 14, Aberth no convergía;
+    con grado 22 no bajaba del ruido de 50 cifras y por encima de 24 se rehusaba.
+    Desde el 2026-11-08 la precisión sube sola (22 y 30 incluidos)."""
     mp = pytest.importorskip("mpmath")
     mp.mp.dps = 40
     c = escalera(n)
@@ -137,22 +140,21 @@ def test_resolver_laplace_numerico_grande_contra_mpmath(n):
         assert abs(mp.mpf(str(r.evalua(Fraction(t)))) - esperado) / escala < mp.mpf("1e-12"), t
 
 
-def test_grado_22_se_rehusa_en_voz_alta():
-    """Límite medido: con 22 almacenadores Aberth no baja del ruido de 50 cifras."""
-    r = LC.resolver_laplace(escalera(22), "n22", numerico=True)
-    assert r.estado == "UNSUPPORTED" and "Aberth no converge" in r.motivo
-
-
 # --------------------------------------------------------------------------- #
 # Topes
 # --------------------------------------------------------------------------- #
 
-def test_tope_de_almacenadores_por_encima_de_gauss():
-    c = denso(12)  # 13 incógnitas y 25 almacenadores
-    alm = sum(1 for x in c.components if x.type in ("C", "L"))
-    assert alm > LC.TOPE_ALMACENADORES
-    r = LC.resolver_laplace(c, "n11")
-    assert r.estado == "LIMIT_EXCEEDED" and "almacenadores" in r.motivo
+def test_sin_tope_de_almacenadores_red_densa_contra_mna_en_s_real():
+    """13 incógnitas y 25 almacenadores (antes LIMIT_EXCEEDED): V(s) por Bareiss
+    contra el MNA exacto en s real (otro motor) en tres puntos."""
+    c = denso(12)
+    assert sum(1 for x in c.components if x.type in ("C", "L")) == 25
+    assert not hasattr(LC, "TOPE_ALMACENADORES")
+    v = LC.tension_en_s(c, "n11")
+    for s in (F(1, 7), F(3), F(250)):
+        circ_s = LC.circuito_en_s(c, s, {}, True)
+        esperado = F(resolver_dc(circ_s).solucion.tensiones["n11"])
+        assert abs(v.evalua(s) - esperado) <= abs(esperado) * F(1, 10 ** 12), s
 
 
 def test_bareiss_detecta_un_sistema_singular():

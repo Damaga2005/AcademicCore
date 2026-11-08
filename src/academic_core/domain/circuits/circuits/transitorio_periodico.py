@@ -18,8 +18,8 @@ Así el número de trozos no crece con la duración.
 **Con diodos** no es lineal: se resuelve periodo a periodo (`con_diodos_orden_n`)
 hasta que el estado al empezar el periodo y la secuencia de estados de los
 diodos se repiten (a 10⁻²⁵ relativo); desde ahí se repite el último periodo.
-Es un **cierre numérico declarado**: si no se repite en `PERIODOS_MAX`
-periodos, se rehúsa.
+Es un **cierre numérico declarado**: si el cambio por periodo deja de bajar
+(`VENTANA`), se rehúsa; sin tope de periodos desde el 2026-11-08 (antes 5000).
 
 **Segundos caminos.** Sin diodos, los dos primeros periodos se resuelven
 también trozo a trozo (`transitorio_ondas.cadena`, con su contraste numérico
@@ -27,8 +27,8 @@ por trozo) y el mapa de un periodo tiene que dar lo mismo, en valores y en el
 estado final.
 
 **Fuera.** Una `exp` junto a un pulso periódico en un tramo sin final (no se
-repite nunca); un mcm de periodos de más de `RAZON_MAX` veces el menor; con
-diodos, el SFFM en un tramo sin final.
+repite nunca); con diodos, el SFFM en un tramo sin final y el régimen que no
+converge (ver `VENTANA`).
 """
 
 from __future__ import annotations
@@ -49,10 +49,14 @@ from academic_core.domain.circuits.circuits.transitorio_general import (
 
 #: con al menos tantos periodos completos se usa el mapa de un periodo
 PERIODOS_MIN = 4
-#: el mcm de los periodos no puede pasar de tantas veces el menor
-RAZON_MAX = 10000
-#: periodos como mucho hasta que el transitorio con diodos se repite
-PERIODOS_MAX = 5000
+#: (2026-11-08) sin tope de la razón entre el mcm de los periodos y el menor
+#: (antes 10⁴) ni de periodos con diodos (antes 5000): se sigue mientras el
+#: cambio del estado en un periodo baje: se rehúsa si el mayor cambio de los
+#: últimos `VENTANA` periodos no es menor que `CONTRAE` por el de los
+#: `VENTANA` anteriores (no converge: subarmónico, caos o una red sin
+#: pérdidas). Una convergencia lenta sigue, sin tope de periodos.
+VENTANA = 50
+CONTRAE = Decimal("0.999999")
 #: el estado se repite si cambia menos que esto (relativo) en un periodo
 TOL_REPITE = Decimal("1e-25")
 
@@ -113,12 +117,6 @@ def plan_periodico(circuito, a: Decimal, b: Decimal | None, con_senos: bool = Fa
                 f"sin final no hay régimen periódico; da t_fin")
         return None
     periodo = _mcm(periodos)
-    if periodo / min(periodos) > RAZON_MAX:
-        if b is None:
-            raise EntradaInvalida(
-                f"el periodo común ({periodo} s) es más de {RAZON_MAX} veces el menor: "
-                f"da t_fin")
-        return None
     with con_precision():
         T = _D(periodo)
         t_p = max(inicio)
@@ -421,7 +419,10 @@ def con_diodos(tramos, ref: str, modelos: dict, estado, traza: Traza):
                 motivo="con diodos no hay mapa lineal: periodo a periodo hasta que el "
                        "estado y la secuencia de estados de los diodos se repiten")
     anterior = None
-    for k in range(PERIODOS_MAX):
+    cambios: list = []
+    k = -1
+    while True:
+        k += 1
         with con_precision():
             a = t_p + k * periodo
             b = a + periodo
@@ -451,7 +452,15 @@ def con_diodos(tramos, ref: str, modelos: dict, estado, traza: Traza):
                 tipo = sk.tipo
                 return SolucionTransitorio(ref.upper(), tipo, sk.unidad_x, todos_tr, None,
                                            True, almacenadores=n_alm)
+            cambios.append(cambio)
+        elif x is not None:
+            cambios.append(None)        # otra secuencia de estados: aún no se compara
         anterior, x = firma, x_nuevo
-    raise EntradaInvalida(
-        f"el transitorio con diodos no se repite en {PERIODOS_MAX} periodos (T = "
-        f"{periodo} s): da t_fin")
+        if len(cambios) >= 2 * VENTANA and len(cambios) % VENTANA == 0:
+            ult = [c for c in cambios[-VENTANA:] if c is not None]
+            pre = [c for c in cambios[-2 * VENTANA:-VENTANA] if c is not None]
+            if not ult or (pre and max(ult) > CONTRAE * max(pre)):
+                raise EntradaInvalida(
+                    f"el transitorio con diodos no converge a un régimen periódico (T = "
+                    f"{periodo} s): en {VENTANA} periodos el cambio del estado no bajó "
+                    f"(tras {k + 1} periodos); da t_fin")
