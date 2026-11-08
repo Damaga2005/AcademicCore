@@ -561,3 +561,55 @@ def test_con_realimentacion_negativa_no_castanetea():
     s = _realimentado("-2")
     assert [tr.estados.get("D1") for tr in s.tramos if tr.estados] == ["OFF", "ON"]
     assert abs(float(s.evalua(Decimal("0.005"))) - 0.7) < 1e-20
+
+
+# --------------------------------------------------------------------------- #
+# Subarmónico real (2026-11-08, sexta ronda): el oscilador de arriba, forzado
+# --------------------------------------------------------------------------- #
+#
+# Una red pasiva de R, L, C y diodos (característica monótona) forzada por una
+# senoide es incrementalmente pasiva: su régimen es único y del periodo de la
+# fuente (un barrido en float no dio otro). Con la resistencia negativa sí hay
+# subarmónicos: a 460 Hz (≈ 3 × 153,7 Hz, la del ciclo límite) y 30 V por 100 Ω,
+# el oscilador se engancha 1:3.
+
+def _vdp_forzado_rk4(A, f, t_fin, h=1e-7):
+    C, L, RL, g, Rd, VG, VB, Rf = 100e-6, 10e-3, 1.0, 0.05, 5.0, 0.7, 1.0, 100.0
+    w = 2 * math.pi * f
+
+    def der(t, v, i):
+        idd = (v - VB - VG) / Rd if v > VB + VG else (v + VB + VG) / Rd if v < -VB - VG else 0.0
+        return (g * v - i - idd + (A * math.sin(w * t) - v) / Rf) / C, (v - RL * i) / L
+    v, i, t, out = 0.1, 0.0, 0.0, []
+    for n in range(1, int(round(t_fin / h)) + 1):
+        a = der(t, v, i)
+        b = der(t + h / 2, v + h / 2 * a[0], i + h / 2 * a[1])
+        c = der(t + h / 2, v + h / 2 * b[0], i + h / 2 * b[1])
+        d = der(t + h, v + h * c[0], i + h * c[1])
+        v += h / 6 * (a[0] + 2 * b[0] + 2 * c[0] + d[0])
+        i += h / 6 * (a[1] + 2 * b[1] + 2 * c[1] + d[1])
+        t = n * h
+        out.append((t, v))
+    return out
+
+
+@pytest.mark.perf
+def test_subarmonico_de_orden_3_en_un_oscilador_forzado_contra_rk4():
+    """Lenta (~23 min: 101 periodos con 3–4 segmentos cada uno)."""
+    c = _vdp()
+    c.add(Component("V7", "V", _q("0 V"), {"+": "s", "-": "0"},
+                    {"wave": {"type": "sine", "vo": _q("0 V"), "va": _q("30 V"),
+                              "freq": Decimal(460), "td": Decimal(0)}}))
+    c.add(Component("R7", "R", _q("100 ohm"), {"1": "s", "2": "x"}))
+    tz = Traza()
+    s = T.solve_con_diodos([T.Tramo(c, F(0), None)], "C1",
+                           {r: ModeloDiodo(r, "VGAMMA_RS", F(7, 10), F(5)) for r in ("D1", "D2")},
+                           T.EstadoInicial("valores", valores={"C1": F(1, 10), "L1": F(0)}), tz)
+    assert any("cada 3 periodos" in p.regla for p in tz.pasos)
+    cierre = float(s.tramos[-1].t_ini)
+    rk = _vdp_forzado_rk4(30, 460, cierre + 0.03)
+    for t, v in rk[::1009]:
+        assert abs(float(s.evalua(Decimal(repr(round(t, 7))))) - v) < 1e-5, t
+    # el orden es 3 de verdad: x(t + T) ≠ x(t) y x(t + 3T) = x(t), en el RK4
+    paso = int(round(1 / 460 / 1e-7))
+    assert max(abs(rk[-1 - j][1] - rk[-1 - j - paso][1]) for j in range(paso)) > 0.1

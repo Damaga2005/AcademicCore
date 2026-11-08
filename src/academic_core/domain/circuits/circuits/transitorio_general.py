@@ -584,6 +584,10 @@ def resuelve_tramo(circuito: Circuit, t0, estado: dict, cantidades: list,
     return out[:len(estados_q)], out[len(estados_q):]
 
 
+#: presupuesto de pasos de TR por contraste (2026-11-08, sexta ronda)
+_PASOS_CONTRASTE = 20000
+
+
 def contrasta_numerico(circuito: Circuit, t0, t1, estado: dict, ref: str,
                        evalua, traza: Traza, etiqueta: str, ritmo: float = 0.0) -> bool:
     """El tramo contra `solve_transient` (TR): mismas fuentes (td corrido a t0), ic.
@@ -665,6 +669,15 @@ def contrasta_numerico(circuito: Circuit, t0, t1, estado: dict, ref: str,
         import math as _m
         d = float(dur)
         pasos = max(pasos, _m.ceil(d * ritmo * _m.sqrt(ritmo * d / 1.2e-3)))
+        if pasos > _PASOS_CONTRASTE:
+            # presupuesto de verificación: los pasos crecen como dur^(3/2); se
+            # contrasta solo el principio del tramo, y se dice
+            corto = Decimal(repr(d * (_PASOS_CONTRASTE / pasos) ** (2 / 3)))
+            traza.anade("VERIFY", "TRANSITORIO", f"{etiqueta}: contraste numérico parcial",
+                        motivo=f"con |p| = {ritmo:.3g} el TR pide {pasos} pasos para 10⁻⁴; "
+                               f"se contrastan los primeros {float(corto):.3g} s de "
+                               f"{d:.3g} s ({_PASOS_CONTRASTE} pasos)")
+            dur, t1, pasos = corto, t0 + corto, _PASOS_CONTRASTE
     h = dur / pasos
     cfg = TransientConfig(method="TR", tstop=dur, h_init=h, h_min=h, h_max=h,
                           reltol=Decimal("1e-9"), abstol=Decimal("1e-12"), adaptive=False)
