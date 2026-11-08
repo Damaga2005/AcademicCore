@@ -1,5 +1,16 @@
 # Changelog
 
+## 2026-11-08 - Circuitos CI-2: L1–L3 sin los rechazos de antes
+
+Gate: `GATE-CIRCUITS-LAB-CI0-CI5-CIERRE.md` §3.3 (L1, L2, L3). Sin CI.
+
+- **L3**: una bobina en varias `K` y las `K` dentro de `.subckt` ya se leen. Cada grupo va a un equivalente exacto por modos con transformadores ideales; la exportación vuelve a escribir las L y las K. Se rehúsa lo no físico (matriz no semidefinida). Corregido: una `K` con bobinas renombradas no las encontraba.
+- **L2**: `solve_fasorial_multi` acepta una frecuencia por fuente, con superposición automática (0 Hz es DC), suma en el tiempo, eficaz y potencia media.
+- **L1**: `resuelve_dc_completo` da el punto de trabajo con reactivos, el Newton de CI-9 con no lineales y el conjunto exacto de soluciones si la matriz es singular pero compatible. Lo incompatible se rehúsa con un certificado. `resolver_dc` no cambia.
+- **Pruebas**: problemas de libro por SPICE contra el oráculo propio, formas cerradas, Lambert W, un MNA propio y una diferencial de 300 circuitos. 9 mutaciones, todas atrapadas.
+- REGRESIONL123
+- **No verificado**: la UI, el coste para N grande y la CI.
+
 ## 2026-11-08 - Circuitos CI-2: los rechazos de diodos que quedaban
 
 Gate: `GATE-CIRCUITS-LAB-CI0-CI5-CIERRE.md` §3.3 (L10 y L13, séptima ronda). Sin CI.

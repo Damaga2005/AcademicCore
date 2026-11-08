@@ -58,6 +58,9 @@ class InformeSpice:
     avisos: list = field(default_factory=list)
     renombrados: dict = field(default_factory=dict)  # SPICE -> canónico
     parametros: dict = field(default_factory=dict)   # .param evaluados (minúsculas)
+    #: (2026-11-08) las K de dentro de los subcircuitos, ya con las bobinas
+    #: renombradas: se acoplan con las del nivel superior al final
+    k_internas: list = field(default_factory=list)
 
     def linea(self) -> str:
         partes = [f"{len(self.ignoradas)} líneas ignoradas",
@@ -322,6 +325,16 @@ def parse_spice(texto: str, nombre: str = "spice") -> tuple[Circuit, InformeSpic
             ctrl = (comp.parameters or {}).get("control_ref", "")
             if ctrl.upper() in inf.renombrados:
                 comp.parameters["control_ref"] = inf.renombrados[ctrl.upper()]
+    # (2026-11-08) una K que nombra bobinas renombradas (`LA` → `L9200`) las
+    # buscaba por el nombre SPICE y no las encontraba: se traducen
+    def _traduce(linea):
+        t = linea.split()
+        if len(t) == 4:
+            t[1] = inf.renombrados.get(t[1].upper(), t[1])
+            t[2] = inf.renombrados.get(t[2].upper(), t[2])
+            return " ".join(t)
+        return linea
+    acoples = [_traduce(x) for x in acoples] + inf.k_internas
     if acoples:
         c = _acopla(c, acoples, entorno, inf)
     # §7.2: los `.param` que se pudieron evaluar viajan con el circuito (antes
@@ -334,6 +347,148 @@ def parse_spice(texto: str, nombre: str = "spice") -> tuple[Circuit, InformeSpic
             validos[n] = limpia(e)
     c.parametros = validos
     return _tierra_canonica(c, inf), inf
+
+
+def _grupos_k(lineas: list, entorno: dict) -> list:
+    """Las K cuyas bobinas salen en más de una K, por grupos conexos (cada grupo,
+    la lista de sus líneas). Una pareja suelta no forma grupo."""
+    toks = {}
+    for s in lineas:
+        try:
+            t = _sustituye(s, entorno).split()
+        except (CircuitError, EntradaInvalida, ValueError):
+            continue
+        if len(t) == 4:
+            toks[s] = (t[1].upper(), t[2].upper())
+    cuenta: dict = {}
+    for a, b in toks.values():
+        for x in (a, b):
+            cuenta[x] = cuenta.get(x, 0) + 1
+    multi = [s for s, (a, b) in toks.items() if cuenta[a] > 1 or cuenta[b] > 1]
+    padre: dict = {}
+
+    def raiz(x):
+        while padre.setdefault(x, x) != x:
+            x = padre[x]
+        return x
+    for s in multi:
+        a, b = toks[s]
+        padre[raiz(a)] = raiz(b)
+    por_raiz: dict = {}
+    for s in multi:
+        por_raiz.setdefault(raiz(toks[s][0]), []).append(s)
+    return list(por_raiz.values())
+
+
+def _acopla_grupo(lineas: list, por_ref: dict, entorno: dict, inf, ya: dict) -> dict:
+    """N bobinas con varias K (2026-11-08): equivalente exacto por modos.
+
+    Con la matriz de inductancias `L` (L_ii = L_i, L_ij = k_ij·√(L_i·L_j), 0 si no
+    hay K) semidefinida positiva, `L = Λ·D·Λᵀ` (Λ triangular inferior con 1 en la
+    diagonal). Cada modo j con `D_j > 0` es una bobina `D_j` entre un nudo propio y
+    masa; cada bobina k es la serie de los secundarios de transformadores ideales
+    `T` de razón `Λ_kj` (j ≤ k) cuyos primarios están en paralelo con el modo j.
+    Así `i_modo = Λᵀ·i` y `v = Λ·D·i_modo' = L·i'`, exacto en la forma (las raíces
+    y la factorización a 50 cifras). El modo está aislado por los `T`: atarlo a masa
+    no cambia nada y evita el nudo flotante. Vale en DC, alterna y transitorio."""
+    from decimal import localcontext
+    ks = []
+    for s in lineas:
+        toks = _sustituye(s, entorno).split()
+        kref, l1r, l2r = toks[0].upper(), toks[1].upper(), toks[2].upper()
+        k = evalua(toks[3], entorno)
+        if not (Decimal(-1) <= k <= Decimal(1)):
+            raise EntradaInvalida(f"{kref}: |k| = {k} > 1 no es físico")
+        for lr in (l1r, l2r):
+            if lr not in por_ref or por_ref[lr].type.upper() != "L":
+                raise EntradaInvalida(f"{kref}: {lr} no es una bobina del circuito "
+                                      "(K dentro de subcircuitos no se admite)")
+            if lr in ya:
+                raise EntradaInvalida(f"{kref}: {lr} ya está en otro acoplo")
+        if l1r == l2r:
+            raise EntradaInvalida(f"{kref}: acopla {l1r} consigo misma")
+        ks.append((kref, l1r, l2r, k))
+    bobinas = sorted({x for _k, a, b, _v in ks for x in (a, b)})
+    idx = {r: i for i, r in enumerate(bobinas)}
+    n = len(bobinas)
+    with localcontext() as ctx:
+        ctx.prec = 60
+        val = [por_ref[r].value.to_base() for r in bobinas]
+        if any(v <= 0 for v in val):
+            raise EntradaInvalida("las bobinas acopladas tienen que ser > 0")
+        L = [[val[i] if i == j else Decimal(0) for j in range(n)] for i in range(n)]
+        for kref, a, b, k in ks:
+            i, j = idx[a], idx[b]
+            if L[i][j] != 0:
+                raise EntradaInvalida(f"{kref}: {a}–{b} ya tienen otra K")
+            L[i][j] = L[j][i] = k * (val[i] * val[j]).sqrt()
+        escala = max(val)
+        tol = escala * Decimal("1e-40")
+        lam = [[Decimal(0)] * n for _ in range(n)]
+        D = [Decimal(0)] * n
+        for j in range(n):
+            D[j] = L[j][j] - sum(lam[j][m] ** 2 * D[m] for m in range(j))
+            lam[j][j] = Decimal(1)
+            if D[j] < -tol:
+                raise EntradaInvalida(
+                    f"{', '.join(k[0] for k in ks)}: la matriz de inductancias no es "
+                    f"semidefinida positiva (pivote {D[j]:.3g} H): no es físico")
+            for i in range(j + 1, n):
+                resto = L[i][j] - sum(lam[i][m] * lam[j][m] * D[m] for m in range(j))
+                if abs(D[j]) <= tol:
+                    if abs(resto) > tol:
+                        raise EntradaInvalida(
+                            f"{', '.join(k[0] for k in ks)}: la matriz de inductancias no "
+                            f"es semidefinida positiva: no es físico")
+                    lam[i][j] = Decimal(0)
+                else:
+                    lam[i][j] = resto / D[j]
+        D = [+d for d in D]
+        lam = [[+v for v in fila] for fila in lam]
+    usados = set(por_ref) | {p.ref.upper() for ps in ya.values() for p in ps}
+
+    def libre(letra, base=9400):
+        while f"{letra}{base}" in usados:
+            base += 1
+        usados.add(f"{letra}{base}")
+        return f"{letra}{base}"
+    nombre = ks[0][0]
+    uh = parse_unit("H")
+    grupo = {"bobinas": [[por_ref[r].ref, por_ref[r].pins["1"], por_ref[r].pins["2"],
+                          _spice_val(por_ref[r].value),
+                          por_ref[r].parameters.get("spice_extra", "")] for r in bobinas],
+             "ks": [[kref, por_ref[a].ref, por_ref[b].ref, str(k)] for kref, a, b, k in ks]}
+    out: dict = {r: [] for r in bobinas}
+    primero = True
+    for j in range(n):
+        if abs(D[j]) <= tol:
+            continue                         # modo nulo (|k| = 1): no lleva nada
+        modo = f"{nombre}_m{j}"
+        md = {"spice_k": nombre, "papel": f"modo {j}"}
+        if primero:
+            md["spice_k_grupo_n"] = grupo
+            primero = False
+        out[bobinas[0]].append(Component(libre("L"), "L", Quantity(D[j], uh),
+                                         {"1": modo, "2": "0"}, metadata=md))
+    for k, r in enumerate(bobinas):
+        a, b = por_ref[r].pins["1"], por_ref[r].pins["2"]
+        devanados = [j for j in range(k + 1) if abs(D[j]) > tol and lam[k][j] != 0]
+        if not devanados:
+            # la bobina no ve ningún modo (L_kk = 0 no se admite): no llega aquí
+            raise EntradaInvalida(f"{r}: sin modo que la represente")  # pragma: no cover
+        nudo = a
+        for m, j in enumerate(devanados):
+            sig = b if m == len(devanados) - 1 else f"{nombre}_{r}_{m}"
+            out[r].append(Component(libre("T"), "T", Quantity(lam[k][j], parse_unit("1")),
+                                    {"1": f"{nombre}_m{j}", "2": "0", "3": nudo, "4": sig},
+                                    metadata={"spice_k": nombre, "papel": f"{r} modo {j}"}))
+            nudo = sig
+    inf.avisos.append(
+        f"{', '.join(k[0] for k in ks)}: {n} bobinas acopladas ({', '.join(bobinas)}) → "
+        f"equivalente exacto por modos (L = Λ·D·Λᵀ: {sum(1 for d in D if abs(d) > tol)} "
+        f"bobinas de modo y transformadores ideales); al exportar se escriben de nuevo "
+        f"las L y las K")
+    return out
 
 
 def _acopla(c: Circuit, lineas: list, entorno: dict, inf: InformeSpice) -> Circuit:
@@ -353,7 +508,19 @@ def _acopla(c: Circuit, lineas: list, entorno: dict, inf: InformeSpice) -> Circu
     por_ref = {x.ref.upper(): x for x in c.components}
     usados: set[str] = set()
     sustituye: dict[str, list] = {}       # L1 ref -> nuevas piezas; L2 ref -> []
+    # (2026-11-08) una bobina en dos o más K: el grupo entero va a `_acopla_grupo`
+    # (antes se rehusaba); las parejas sueltas siguen con su equivalente de siempre
+    grupos = _grupos_k(lineas, entorno)
+    en_grupo = {s for g in grupos for s in g}
+    for g in grupos:
+        try:
+            sustituye.update(_acopla_grupo(g, por_ref, entorno, inf, sustituye))
+        except (CircuitError, EntradaInvalida, ValueError) as exc:
+            for s in g:
+                inf.ignoradas.append((s, str(exc)))
     for s in lineas:
+        if s in en_grupo:
+            continue
         try:
             linea = _sustituye(s, entorno)
             toks = linea.split()
@@ -958,10 +1125,19 @@ def _expande_x(toks: list, camino: str, c: Circuit, inf: InformeSpice,
             mapa.setdefault(t, t)          # tierra global, no interna
         mapa.setdefault(t, f"{prefijo}{t}")
     n_ok = 0
+    pendientes = []
     for linea in sub.lineas:
         try:
             linea = _sustituye(linea, entorno)
             lt = linea.split()
+            if lt and lt[0][:1].upper() == "K":
+                # (2026-11-08: antes se rehusaba) se acopla al final, con las
+                # bobinas de esta instancia ya renombradas
+                if len(lt) != 4:
+                    raise EntradaInvalida("K pide «Kname L1 L2 k» (una pareja por línea)")
+                pendientes.append((linea, lt))
+                n_ok += 1
+                continue
             if lt and lt[0][:1].upper() == "X":
                 cab, par = _separa_params(linea)
                 lt = cab.split()
@@ -974,6 +1150,15 @@ def _expande_x(toks: list, camino: str, c: Circuit, inf: InformeSpice,
             n_ok += 1
         except (CircuitError, EntradaInvalida, ValueError) as exc:
             inf.ignoradas.append((f"{prefijo}{linea}", str(exc)))
+    locales = {k.upper(): v for k, v in refmap.items()}
+    for linea, lt in pendientes:
+        l1, l2 = locales.get(lt[1].upper()), locales.get(lt[2].upper())
+        if l1 is None or l2 is None or not l1.startswith("L") or not l2.startswith("L"):
+            inf.ignoradas.append((f"{prefijo}{linea}", f"{lt[0]}: {lt[1]} o {lt[2]} no es una "
+                                                        f"bobina de {nombre}"))
+            n_ok -= 1
+            continue
+        inf.k_internas.append(f"{nueva(lt[0])} {l1} {l2} {lt[3]}")
     inf.avisos.append(f"{camino}{toks[0]}: {nombre} expandido "
                       f"({n_ok} de {len(sub.lineas)} líneas)")
 
@@ -1433,6 +1618,13 @@ def genera_spice_informe(circuito: Circuit, variante: str = "ngspice", *,
             continue                      # la lleva el .MODEL del dispositivo (RS, RB…)
         if md.get("spice_k"):
             grupo = md.get("spice_k_grupo")
+            multi = md.get("spice_k_grupo_n")
+            if multi:
+                for ref, na, nb, val, extra in multi["bobinas"]:
+                    lineas.append(f"{ref.upper()} {g(na)} {g(nb)} {val}"
+                                  + (f" {extra}" if extra else ""))
+                for kref, l1, l2, k in multi["ks"]:
+                    lineas.append(f"{kref} {l1.upper()} {l2.upper()} {k}")
             if grupo:
                 for clave in ("L1", "L2"):
                     ref, na, nb, val, extra = grupo[clave]

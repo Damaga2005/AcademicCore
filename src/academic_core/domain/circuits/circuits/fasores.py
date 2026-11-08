@@ -139,4 +139,172 @@ def _compara(hp, ex) -> str:
     return f"{len(hp.node_voltages)} nudos coinciden"
 
 
-__all__ = ["InformeFasorial", "solve_fasorial"]
+__all__ = ["InformeFasorial", "InformeMultifrecuencia", "solve_fasorial", "solve_fasorial_multi"]
+
+
+# --------------------------------------------------------------------------- #
+# Varias frecuencias a la vez (2026-11-08, L2): superposición automática
+# --------------------------------------------------------------------------- #
+
+@dataclass
+class InformeMultifrecuencia:
+    """Una resolución por frecuencia, con las demás fuentes anuladas, y la suma.
+
+    `por_frecuencia[f]` es el `InformeFasorial` de esa frecuencia (o, en 0 Hz, el
+    DC con las C abiertas y las L en corto, como fasores de fase 0). La respuesta
+    en el tiempo es la suma; la potencia media y el valor eficaz también se suman
+    (por cuadrados) porque las frecuencias son distintas (ortogonales en un
+    periodo común o en media temporal)."""
+
+    frecuencias: tuple = ()            # Decimal en Hz, ordenadas
+    por_frecuencia: dict = field(default_factory=dict)
+    fuentes: dict = field(default_factory=dict)    # f -> refs de las fuentes
+    amplitud: str = "pico"
+    traza: Traza = field(default_factory=Traza)
+
+    def _pico(self, m):
+        from decimal import Decimal
+        return m * Decimal(2).sqrt() if self.amplitud in ("eficaz", "rms") else m
+
+    def _suma(self, clave, cual, t):
+        from decimal import Decimal
+        from academic_core.domain.circuits.circuits.contrato import con_precision
+        from academic_core.domain.circuits.math.trig import decimal_cos, decimal_pi, make_context
+        with con_precision():
+            ctx = make_context()
+            t = Decimal(t) if not isinstance(t, Decimal) else t
+            total = Decimal(0)
+            for f in self.frecuencias:
+                tabla = getattr(self.por_frecuencia[f], cual)
+                if clave not in tabla:
+                    continue
+                m, p = tabla[clave]
+                total += self._pico(m) * decimal_cos(2 * decimal_pi(ctx) * f * t + p, ctx)
+            return total
+
+    def tension(self, nodo: str, t) -> "Decimal":
+        """v(nodo, t) = Σ_f M_f·cos(2πf·t + φ_f) (M de pico)."""
+        return self._suma(nodo, "tensiones", t)
+
+    def corriente(self, ref: str, t) -> "Decimal":
+        return self._suma(ref.upper(), "corrientes", t)
+
+    def eficaz(self, nodo: str) -> "Decimal":
+        """√(Σ_f V_ef,f²): el valor eficaz de la suma (frecuencias distintas)."""
+        from decimal import Decimal
+        from academic_core.domain.circuits.circuits.contrato import con_precision
+        with con_precision():
+            s = Decimal(0)
+            for f in self.frecuencias:
+                tab = self.por_frecuencia[f].tensiones
+                if nodo in tab:
+                    m = self._pico(tab[nodo][0])
+                    s += m * m if f == 0 else m * m / 2
+            return s.sqrt()
+
+    def potencia_media(self, ref: str) -> "Decimal":
+        """P = Σ_f P_f (las de frecuencias distintas no se cruzan en media)."""
+        from decimal import Decimal
+        return sum((Decimal(self.por_frecuencia[f].potencias.get(ref.upper(), (0, 0))[0])
+                    for f in self.frecuencias), Decimal(0))
+
+
+def solve_fasorial_multi(circuito: Circuit, frecuencias: dict,
+                         amplitud: str = "pico", traza: Traza | None = None
+                         ) -> InformeMultifrecuencia:
+    """RPS con fuentes de frecuencias distintas (antes: una sola ω por resolución,
+    a superponer a mano). `frecuencias`: ref de cada fuente independiente → su
+    frecuencia (texto, «50 Hz»; «0 Hz» es DC). Las de la misma frecuencia se
+    resuelven juntas; en cada resolución las demás se anulan (V en corto, I
+    abierta), que es la superposición de una red lineal."""
+    from decimal import Decimal
+    import dataclasses
+    traza = Traza() if traza is None else traza
+    fuentes = [c for c in circuito.components if c.type.upper() in ("V", "I")]
+    faltan = [c.ref for c in fuentes if c.ref not in frecuencias
+              and c.ref.upper() not in {k.upper() for k in frecuencias}]
+    if faltan:
+        raise EntradaInvalida(f"sin frecuencia para {', '.join(faltan)}")
+    hz = parse_quantity("1 Hz").dimension
+    grupos: dict = {}
+    mapa = {k.upper(): v for k, v in frecuencias.items()}
+    for c in fuentes:
+        f = parse_quantity(mapa[c.ref.upper()])
+        if f.dimension != hz:
+            raise EntradaInvalida(f"{c.ref}: {mapa[c.ref.upper()]!r} no es una frecuencia")
+        fb = f.to_base()
+        if fb < 0:
+            raise EntradaInvalida(f"{c.ref}: frecuencia negativa")
+        grupos.setdefault(fb, []).append(c.ref.upper())
+    out = InformeMultifrecuencia(tuple(sorted(grupos)), {}, {}, amplitud, traza)
+    traza.anade("CLASSIFY", "FASOR", f"{len(grupos)} frecuencia(s): superposición",
+                despues=", ".join(f"{f} Hz: {', '.join(r)}" for f, r in sorted(grupos.items())),
+                motivo="red lineal: una resolución por frecuencia con las demás fuentes "
+                       "anuladas, y la respuesta es la suma")
+    for f, refs in sorted(grupos.items()):
+        sub = Circuit(f"{circuito.name} [{f} Hz]")
+        for c in circuito.components:
+            if c.type.upper() in ("V", "I") and c.ref.upper() not in refs:
+                c = dataclasses.replace(c, value=dataclasses.replace(c.value, value=Decimal(0)))
+            sub.add(c)
+        sub.nets.update(circuito.nets)
+        out.fuentes[f] = refs
+        if f == 0:
+            out.por_frecuencia[f] = _dc_como_fasores(sub, amplitud, traza)
+        else:
+            out.por_frecuencia[f] = solve_fasorial(sub, f"{f} Hz", amplitud, Traza())
+            traza.anade("SOLVE", "FASOR", f"{f} Hz con {', '.join(refs)}",
+                        despues=out.por_frecuencia[f].sello.veredicto
+                        if out.por_frecuencia[f].sello else "",
+                        motivo="las demás fuentes anuladas")
+    return out
+
+
+def _dc_como_fasores(circuito: Circuit, amplitud: str, traza: Traza) -> InformeFasorial:
+    """0 Hz: C abiertas, L en corto (una V de 0 V), DC exacto; como fasores de fase
+    0 (con signo: fase π si es negativo) para sumarse con los demás."""
+    from decimal import Decimal
+    from academic_core.domain.circuits.circuit import Component
+    from academic_core.domain.circuits.circuits.solver import resolver_dc
+    from academic_core.domain.circuits.units import Quantity, parse_unit
+    from academic_core.domain.circuits.math.trig import decimal_pi, make_context
+    dc = Circuit(f"{circuito.name} [DC]")
+    cortos = {}
+    for c in circuito.components:
+        t = c.type.upper()
+        if t == "C":
+            continue
+        if t == "L":
+            v = f"V{c.ref.upper()}_DC"
+            cortos[v] = c.ref.upper()
+            dc.add(Component(v, "V", Quantity(Decimal(0), parse_unit("V")),
+                             {"+": c.pins["1"], "-": c.pins["2"]}))
+            continue
+        dc.add(c)
+    dc.nets.update(circuito.nets)
+    sol = resolver_dc(dc).solucion
+    pi = decimal_pi(make_context())
+
+    def fasor(x):
+        x = Decimal(x.numerator) / Decimal(x.denominator) if hasattr(x, "numerator") else Decimal(x)
+        m, p = (abs(x), Decimal(0) if x >= 0 else pi)
+        return (rms_from_peak(m) if amplitud in ("eficaz", "rms") else m), p
+    tensiones = {n: fasor(v) for n, v in sol.tensiones.items()}
+    corrientes = {}
+    for r, i in sol.corrientes.items():
+        corrientes[cortos.get(r.upper(), r.upper())] = fasor(i)
+    for c in circuito.components:
+        if c.type.upper() == "C":
+            corrientes[c.ref.upper()] = (Decimal(0), Decimal(0))
+    potencias = {}
+    for c in circuito.components:
+        r = c.ref.upper()
+        if c.type.upper() == "R":
+            i = sol.corrientes.get(r) or sol.corrientes.get(c.ref)
+            if i is not None:
+                potencias[r] = (Decimal(i.numerator) / Decimal(i.denominator)) ** 2 * c.value.to_base() \
+                    if hasattr(i, "numerator") else Decimal(i) ** 2 * c.value.to_base()
+                potencias[r] = (potencias[r], Decimal(0))
+    traza.anade("SOLVE", "FASOR", "0 Hz: DC exacto", motivo="C abiertas, L en corto")
+    return InformeFasorial("0 Hz", {}, tensiones, corrientes, potencias,
+                           Sello("verificado", "DC exacto", "resolver_dc"), Traza(), "")

@@ -734,12 +734,64 @@ def test_10_14_a_10_20():
     _fasor(V["R"] / 20, "1.308", "36.87")
 
 
-def test_acoplos_multiples_se_rechazan_en_voz_alta():
-    """Límite del motor (no defecto): una bobina en dos K se rechaza y queda en el informe;
-    `_red` lo convierte en fallo, y por eso 10.2, 10.5, 10.17, 10.19 y 10.20 van con oráculo propio."""
+def test_acoplos_multiples_por_spice_contra_la_inductancia_total_a_mano():
+    """Antes se rechazaba (una bobina en dos K). Desde 2026-11-08 el lector hace el
+    equivalente exacto por modos (L = Λ·D·Λᵀ). A mano: L1–L2–L3 en serie con I = 1 A a
+    ω = 1, v(A) = j·(ΣL + 2·ΣM) con M = k·√(Li·Lj)."""
     from academic_core.domain.circuits.circuits import spice as SP
-    _, inf = SP.parse_spice("x\nI1 0 A AC 1\nL1 A x 3\nL2 x y 5\nL3 y 0 6\nK1 L1 L2 0.5\nK2 L2 L3 0.5\n.end\n")
-    assert any("acoplos múltiples" in m for _, m in inf.ignoradas)
+    _, inf = SP.parse_spice("x\nI1 0 A AC 1\nL1 A x 3\nL2 x y 5\nL3 y 0 6\nK1 L1 L2 0.5\n"
+                            "K2 L2 L3 0.5\n.end\n")
+    assert not inf.ignoradas
+    V, _I = _sol("I1 0 A AC 1\nL1 A x 3\nL2 x y 5\nL3 y 0 6\nK1 L1 L2 0.5\nK2 L2 L3 0.5\n")
+    ltot = 14 + 2 * (0.5 * math.sqrt(15) + 0.5 * math.sqrt(30))
+    assert abs(V["A"] - 1j * ltot) < 1e-12 * ltot
+
+
+def _a_spice(elems) -> str:
+    """Los `elems` de `_mna_mutuas` como netlist con K (k = M/√(Li·Lj))."""
+    ls = {e[1]: e[4] for e in elems if e[0] == "L"}
+    out = []
+    for e in elems:
+        t = e[0]
+        if t == "V":
+            z = complex(e[4])
+            out.append(f"{e[1]} {e[2]} {e[3]} AC {abs(z)!r} {math.degrees(cmath.phase(z))!r}")
+        elif t in ("R", "L", "C"):
+            out.append(f"{e[1]} {e[2]} {e[3]} {e[4]!r}")
+        else:
+            out.append(f"K{e[1][1:]}{e[2][1:]} {e[1]} {e[2]} {e[3] / math.sqrt(ls[e[1]] * ls[e[2]])!r}")
+    return "\n".join(out) + "\n"
+
+
+@pytest.mark.parametrize("caso", ["10.17", "10.19", "10.20"])
+def test_tres_mutuas_por_spice_igual_que_el_oraculo_propio(caso):
+    """Los problemas de tres mutuas que iban con oráculo propio, ahora también por
+    `parse_spice` + `solve_fasorial` (equivalente por modos): mismos nudos y corrientes
+    que `_mna_mutuas` (módulo `acoplos` y MNA flotante propio) a 10⁻⁹."""
+    elems = {
+        "10.17": [("V", "V1", "TL", "0", 50 + 0j), ("C", "C1", "TL", "TR", 1 / 50),
+                  ("L", "L1", "TL", "m", 40), ("L", "L2", "TR", "m", 60), ("L", "L3", "0", "m", 80),
+                  ("R", "R1", "TR", "0", 100), ("M", "L1", "L2", 20), ("M", "L1", "L3", 10),
+                  ("M", "L2", "L3", 30)],
+        "10.19": [("V", "V1", "TL", "0", 60 + 0j), ("V", "V2", "TR", "0", 20j), ("L", "L1", "TL", "x", 100),
+                  ("R", "R1", "x", "TR", 80), ("L", "L2", "TL", "m", 50), ("R", "R2", "m", "y", 40),
+                  ("C", "C1", "y", "TR", 1 / 20), ("L", "L3", "m", "0", 80), ("M", "L1", "L2", 15),
+                  ("M", "L1", "L3", 10), ("M", "L2", "L3", 5)],
+        "10.20": [("V", "V1", "TL", "0", 40 + 0j), ("R", "R1", "TL", "T", 10), ("C", "C1", "T", "R", 0.1),
+                  ("L", "L1", "T", "M", 15), ("L", "L2", "0", "M", 25), ("L", "L3", "M", "R", 20),
+                  ("R", "R2", "R", "0", 20), ("M", "L1", "L3", 8), ("M", "L3", "L2", 4), ("M", "L1", "L2", 5)],
+    }[caso]
+    V, I = _sol(_a_spice(elems), 1)
+    V2, I2 = _mna_mutuas(elems, 1)
+    for k, z in V2.items():
+        assert abs(V[k] - z) < 1e-9 * (1 + abs(z)), (caso, k, V[k], z)
+    for e in elems:
+        if e[0] in ("L", "V"):
+            # la corriente de una L del equivalente no existe: se mira la de las V
+            if e[0] == "V":
+                assert abs(I[e[1]] - I2[e[1]]) < 1e-9 * (1 + abs(I2[e[1]])), (caso, e[1])
+    if caso == "10.20":
+        _fasor(-I["V1"], "1.28", "-8.69")
 
 
 # ===========================================================================
