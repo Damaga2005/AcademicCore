@@ -1102,7 +1102,7 @@ rechazo de lo que el modelo no tiene (ningún estado vale en la frontera).
   `tests/test_circuits_fasores_no_lineales.py` (oráculos en la fila de cada límite);
   `test_circuits_ci2_fasores.py`: la prueba del rechazo del diodo pasa a la del
   diodo sin modelo. Mutaciones: 11 mutaciones, todas atrapadas (PSD sin el pivote nulo, PSD que tolera un pivote negativo, m = Λ·i en vez de Λᵀ·i, razón de los T alterada, control_ref sin traducir, Λ⁻ᵀ por filas, coeficientes otra vez a 28 cifras, G del jacobiano al revés, seno tomado por coseno, las demás fuentes conservan su `ac`, SFFM sin su continua).
-- Regresión: pendiente (se lanza tras este commit).
+- Regresión local completa (`python -m pytest -q -p no:cacheprovider -m "not external and not perf" tests/test_*.py`, 588 ficheros en 4 trozos): 16998 pasan, 148 saltadas, 1 xfail, 1 fallo: `test_circuits_matriz_trazable.py::test_el_documento_generado_esta_al_dia` (el recuento de pruebas de `CI-AC-32` pasó de +4 a +5 con el fichero nuevo); se regeneró `docs/labs/CIRCUITS_MATRIX.md` con `python tests/circuits_matriz_logica.py --write` y esa puerta pasa (10/10). CI no lanzado.
 - No cubierto: no lineales con acoplos; gran señal con no lineales en fasores; la UI
   (no llama a las entradas nuevas); el coste para N grande; la CI.
 
