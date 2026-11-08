@@ -1079,7 +1079,7 @@ rechazo de lo que el modelo no tiene (ningún estado vale en la frontera).
   colgante). Mutaciones: 9, todas atrapadas (razón de modo con el signo cambiado,
   modos nulos, K internas perdidas, sin traducir renombradas, sin anular fuentes,
   eficaz sin /2, sin certificado, base con el signo cambiado, L abierta en DC).
-- REGRESIONL123
+- Regresión (sin `external` ni `perf`, local, los 583 ficheros de `tests/` más los 3 nuevos, en cuatro trozos): 16881 pasan, 148 saltadas, 1 xfail y 1 falla, `test_k_doble_sobre_la_misma_bobina_se_rechaza`, que esperaba el rechazo antiguo. Actualizada a la aceptación por modos, su fichero pasa (62 pasan) y la matriz trazable también (10). La pasada completa no se repitió.
 - No cubierto: la UI (no llama a las entradas nuevas); `resolver_dc` sigue rehusando
   (a propósito); el coste para N grande; la CI.
 

@@ -8,7 +8,7 @@ Gate: `GATE-CIRCUITS-LAB-CI0-CI5-CIERRE.md` §3.3 (L1, L2, L3). Sin CI.
 - **L2**: `solve_fasorial_multi` acepta una frecuencia por fuente, con superposición automática (0 Hz es DC), suma en el tiempo, eficaz y potencia media.
 - **L1**: `resuelve_dc_completo` da el punto de trabajo con reactivos, el Newton de CI-9 con no lineales y el conjunto exacto de soluciones si la matriz es singular pero compatible. Lo incompatible se rehúsa con un certificado. `resolver_dc` no cambia.
 - **Pruebas**: problemas de libro por SPICE contra el oráculo propio, formas cerradas, Lambert W, un MNA propio y una diferencial de 300 circuitos. 9 mutaciones, todas atrapadas.
-- REGRESIONL123
+- Regresión (sin `external` ni `perf`, local, los 583 ficheros de `tests/` más los 3 nuevos, en cuatro trozos): 16881 pasan, 148 saltadas, 1 xfail y 1 falla, `test_k_doble_sobre_la_misma_bobina_se_rechaza`, que esperaba el rechazo antiguo. Actualizada a la aceptación por modos, su fichero pasa (62 pasan) y la matriz trazable también (10). La pasada completa no se repitió.
 - **No verificado**: la UI, el coste para N grande y la CI.
 
 ## 2026-11-08 - Circuitos CI-2: los rechazos de diodos que quedaban
