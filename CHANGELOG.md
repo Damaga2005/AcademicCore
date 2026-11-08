@@ -9,6 +9,7 @@ Gate: `GATE-CIRCUITS-LAB-CI0-CI5-CIERRE.md` §3.3 (L5, L6 y L10). Sin CI ni suit
 - **Segundos caminos**: cada trozo contra el evaluador de ondas de `solve_transient`, contra el MNA exacto en `s` real y contra `solve_transient` con la rampa como pulso.
 - **Defectos corregidos**: el contraste numérico sumaba tiempos a 28 cifras; con diodos, un C desconectado perdía su tensión; una onda `pwl` se rechazaba con un mensaje confuso.
 - **Pruebas**: `tests/test_circuits_ci2_transitorio_ondas.py` (14: formas cerradas, `mpmath.odefun` y RK4 escritos a mano). Tres pruebas que esperaban rechazos comprueban ahora el resultado.
+- **Regresión**: los 228 ficheros `tests/test_circuits*.py`, 4907 pasan, 2 saltadas y 0 fallan.
 - **No verificado**: `pwl`/`exp`/`sffm`, cambios de estado más cortos que el paso de muestreo, el coste con muchos trozos, la UI y la CI.
 
 ## 2026-11-07 - Circuitos CI-2: transitorio senoidal y con diodos con N almacenadores

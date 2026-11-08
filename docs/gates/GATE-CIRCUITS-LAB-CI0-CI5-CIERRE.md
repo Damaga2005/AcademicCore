@@ -681,6 +681,7 @@ sea `dc` (varios `Tramo` con senoides = conmutar con alterna); el senoidal, las
   o el rechazo de lo mal formado.
 - No cubierto: `pwl`/`exp`/`sffm`; cambios de estado más cortos que el paso de
   muestreo; el coste con muchos trozos (un tren de 10 trozos tarda ~6 s); la UI.
+- Regresión (2026-11-07/08, Linux sin pantalla, `1f6f58f`, `-m "not external and not perf"`): **los 228 ficheros `tests/test_circuits*.py`**: 4907 pasan, 2 saltadas, 0 fallan (salida 0; recuento leído de la barra de progreso porque `-q` doble suprime el resumen; las deseleccionadas no se contaron). Ni la suite completa del repositorio ni la CI de GitHub se han ejecutado.
 
 **Límites que ya no lo son por tamaño.** Los «2 almacenadores», «2 `K` sobre
 una bobina» y «8 incógnitas en el MNA simbólico» de las versiones anteriores
