@@ -1043,6 +1043,7 @@ class _Poincare:
         self.vueltas: dict = {}   # clave -> [(t, i_resueltos)], [x], [firma]
         self.desde: dict = {}     # clave -> cambios desde su última vuelta
         self.seguidos: dict = {}
+        self.descartados: dict = {}
 
     def anota(self, clave, t, x, i_resueltos):
         from academic_core.domain.circuits.circuits.transitorio_periodico import (
@@ -1053,6 +1054,7 @@ class _Poincare:
         if clave not in self.vueltas:
             self.vueltas[clave] = ([], [], [])
             self.seguidos[clave] = {1}
+            self.descartados[clave] = set()
         ts, xs, firmas = self.vueltas[clave]
         ts.append((t, i_resueltos))
         xs.append(dict(x))
@@ -1069,10 +1071,13 @@ class _Poincare:
         n = k + 1
         if n >= 2 * VENTANA and n % VENTANA == 0 and n == max(
                 len(v[1]) for v in self.vueltas.values()):
+            fuera = self.descartados[clave]
             vivos = {q for q in self.seguidos[clave] if _converge(xs, firmas, k, q)}
+            fuera |= self.seguidos[clave] - vivos
             if not vivos:
                 vivos = {q for q in range(2, n // 4 + 1)
-                         if q not in self.seguidos[clave] and _converge(xs, firmas, k, q)}
+                         if q not in fuera and _converge(xs, firmas, k, q)}
+                fuera |= set(range(2, n // 4 + 1)) - vivos
             if not vivos:
                 raise EntradaInvalida(
                     f"fuentes constantes y los diodos conmutan sin parar, pero el estado "
