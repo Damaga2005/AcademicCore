@@ -10,7 +10,7 @@ Gate: `GATE-CIRCUITS-LAB-CI0-CI5-CIERRE.md` §3.3 (L10 y L13, séptima ronda). S
 - **Unicidad**: sin matriz P se enumeran los estados del LCP con poda por LP exacto (`enumerada`, `alternativas` exacto); antes `no_comprobada`. Una diferencial destapó que el LP exacto sobre DC a 28 cifras perdía estados de frontera: se usa una holgura relativa de 10⁻²².
 - **Barrido vo(vi)**: las rupturas son −α/β de holguras afines, recorriendo todo el intervalo. Antes eran por bisección entre puntos con estados distintos, y en una ventana real daban 1 ruptura (y equivocada) donde hay 3.
 - **Pruebas**: formas cerradas, `Fraction` a mano, mpmath a 10⁻²⁵, diferencial de 300 circuitos y rejilla de 401 puntos. 10 mutaciones, todas atrapadas.
-- **Regresión** (sin `external` ni `perf`, local, los 583 ficheros de `tests/`): 16862 pasan, 148 saltadas, 1 xfail y 1 falla (`CIRCUITS_MATRIX.md` sin regenerar; regenerada, su fichero pasa). `perf`: PERF7
+- **Regresión** (sin `external` ni `perf`, local, los 583 ficheros de `tests/`): 16862 pasan, 148 saltadas, 1 xfail y 1 falla (`CIRCUITS_MATRIX.md` sin regenerar; regenerada, su fichero pasa). `perf`: las tres que toca el cambio pasan (subarmónico de orden 3, 2357 s; 307 Hz sin régimen periódico, ahora bajo demanda contra RK4 a 10⁻⁴, 3770 s; senoide + exponencial contra RK4 a 10⁻⁸, 843 s; las tres a la vez, con la CPU compartida).
 - **Corrección**: las regresiones de las rondas anteriores (5342 y 5356 pasan) cubrían solo los 240 ficheros de pruebas de circuitos y afines.
 - **No verificado**: un castañeteo de acumulación real, el caos autónomo, el coste de bajo demanda para t grande y de la enumeración en el peor caso, la UI y la CI.
 

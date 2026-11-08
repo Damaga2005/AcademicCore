@@ -1050,7 +1050,7 @@ rechazo de lo que el modelo no tiene (ningún estado vale en la frontera).
   trozos): `PYTHONPATH=src python -m pytest -o addopts="" -q -m "not external and not perf"`
   → 16862 pasan, 148 saltadas, 1 xfail y 1 falla (`test_el_documento_generado_esta_al_dia`:
   `CIRCUITS_MATRIX.md` sin regenerar); regenerada, su fichero pasa (10 pasan). La pasada
-  completa no se repitió. `perf`: PERF7
+  completa no se repitió. `perf`: las tres que toca el cambio pasan (subarmónico de orden 3, 2357 s; 307 Hz sin régimen periódico, ahora bajo demanda contra RK4 a 10⁻⁴, 3770 s; senoide + exponencial contra RK4 a 10⁻⁸, 843 s; las tres a la vez, con la CPU compartida).
 - No cubierto: un castañeteo de acumulación real (el camino «se repite sin avanzar t»
   solo lo ejercita un `_segmento` falso: con la propiedad P no hay Zeno, y no se halló
   un circuito activo que lo dé); el caos autónomo real (≥ 3 almacenadores); que el
