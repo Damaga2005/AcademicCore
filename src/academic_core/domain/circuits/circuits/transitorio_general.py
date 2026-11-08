@@ -1057,10 +1057,11 @@ class _Poincare:
         self.desde: dict = {}     # clave -> cambios desde su última vuelta
         self.seguidos: dict = {}
         self.descartados: dict = {}
+        self.buscados: set = set()
 
     def anota(self, clave, t, x, i_resueltos):
         from academic_core.domain.circuits.circuits.transitorio_periodico import (
-            VENTANA, _cambio, _converge,
+            CONTRAE, VENTANA, _cambio, _converge,
         )
         for otra in self.desde:
             self.desde[otra].append(clave)
@@ -1087,7 +1088,8 @@ class _Poincare:
             fuera = self.descartados[clave]
             vivos = {q for q in self.seguidos[clave] if _converge(xs, firmas, k, q)}
             fuera |= self.seguidos[clave] - vivos
-            if not vivos:
+            if not vivos and clave not in self.buscados:
+                self.buscados.add(clave)     # los q > 1 se buscan una sola vez
                 vivos = {q for q in range(2, n // 4 + 1)
                          if q not in fuera and _converge(xs, firmas, k, q)}
                 fuera |= set(range(2, n // 4 + 1)) - vivos
@@ -1095,8 +1097,9 @@ class _Poincare:
                 raise EntradaInvalida(
                     f"fuentes constantes y los diodos conmutan sin parar, pero el estado "
                     f"en la sección de Poincaré no converge a un ciclo (en {VENTANA} "
-                    f"vueltas el cambio no bajó, ni cada q vueltas con q ≤ {n // 4}, tras "
-                    f"{n} vueltas): caótico o cuasiperiódico; da t_fin")
+                    f"vueltas el cambio no bajó a {CONTRAE} del anterior, ni cada q vueltas "
+                    f"con los q buscados, tras {n} vueltas): caótico, cuasiperiódico o "
+                    f"demasiado lento; da t_fin")
             self.seguidos[clave] = vivos
         return None
 

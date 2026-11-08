@@ -57,14 +57,18 @@ PERIODOS_MIN = 4
 #: cambio del estado en un periodo baje: se rehúsa si el mayor cambio de los
 #: últimos `VENTANA` periodos no es menor que `CONTRAE` por el de los
 #: `VENTANA` anteriores (no converge: subarmónico, caos o una red sin
-#: pérdidas). (2026-11-08, sexta ronda) `CONTRAE` pasa de 0,999999 a 1/2: con
-#: 0,999999 el ruido de una rotación irracional lo cumplía por azar y la guarda
-#: no saltaba nunca (el bucle no acababa). Con 1/2, un orden que sigue vivo
-#: cierra en ≤ 84 ventanas (2⁻⁸⁴ < 10⁻²⁵); a cambio, un régimen que converge más
-#: despacio que un factor 2 cada 50 periodos (multiplicador > 0,986) se rehúsa
-#: (falla cerrado: da t_fin). Un orden descartado no vuelve a vigilarse.
+#: pérdidas). (2026-11-08, sexta ronda) `CONTRAE` pasa de 0,999999 a 0,9: con
+#: 0,999999 el ruido de una rotación irracional lo cumplía por azar y, como se
+#: volvían a buscar órdenes cada vez, la guarda no saltaba nunca (el bucle no
+#: acababa). Ahora: cada ventana debe bajar el mayor cambio a ≤ 0,9 del de la
+#: anterior, así que un orden vivo cierra en ≤ 546 ventanas (0,9⁵⁴⁶ < 10⁻²⁵); los
+#: órdenes q > 1 candidatos se eligen **una vez** (q ≤ n/4 la primera vez que q = 1
+#: no baja) y un orden descartado no vuelve: hay un número finito de candidatos y
+#: cada uno vive un número acotado de ventanas, así que el bucle acaba. A cambio,
+#: un régimen que converge más despacio que 0,9 cada 50 periodos (multiplicador
+#: > 0,9979 por periodo) se rehúsa (falla cerrado: da t_fin).
 VENTANA = 50
-CONTRAE = Decimal("0.5")
+CONTRAE = Decimal("0.9")
 #: el estado se repite si cambia menos que esto (relativo) en un periodo
 TOL_REPITE = Decimal("1e-25")
 
@@ -438,6 +442,7 @@ def con_diodos(tramos, ref: str, modelos: dict, estado, traza: Traza):
     inicios: list = []
     seguidos = {1}          # órdenes q cuyo cambio se vigila en cada periodo
     descartados: set = set()
+    buscados = False        # los órdenes q > 1 se buscan una sola vez
     k = -1
     while True:
         k += 1
@@ -478,16 +483,18 @@ def con_diodos(tramos, ref: str, modelos: dict, estado, traza: Traza):
         if n >= 2 * VENTANA and n % VENTANA == 0:
             vivos = {q for q in seguidos if _converge(xs_fin, firmas, k, q)}
             descartados |= seguidos - vivos
-            if not vivos:
-                # el de orden q vigilado no baja: se buscan subarmónicos de orden ≤ n/4
+            if not vivos and not buscados:
+                # el de orden 1 no baja: se buscan subarmónicos de orden ≤ n/4, una vez
+                buscados = True
                 vivos = {q for q in range(2, n // 4 + 1)
                          if q not in descartados and _converge(xs_fin, firmas, k, q)}
                 descartados |= set(range(2, n // 4 + 1)) - vivos
             if not vivos:
                 raise EntradaInvalida(
                     f"el transitorio con diodos no converge a un régimen periódico (T = "
-                    f"{periodo} s): en {VENTANA} periodos el cambio del estado no bajó, "
-                    f"ni cada q periodos con q ≤ {n // 4} (tras {n} periodos); da t_fin")
+                    f"{periodo} s): en {VENTANA} periodos el cambio del estado no bajó a "
+                    f"{CONTRAE} del anterior, ni cada q periodos con los q buscados (tras "
+                    f"{n} periodos); da t_fin")
             seguidos = vivos
 
 

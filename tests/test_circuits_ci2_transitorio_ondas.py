@@ -825,6 +825,26 @@ def test_cierre_periodico_que_no_se_repite_de_ningun_orden_se_rehusa(monkeypatch
     assert llamadas["n"] <= 2 * P.VENTANA + 2
 
 
+def test_cierre_periodico_demasiado_lento_se_rehusa(monkeypatch):
+    """x ← 1 + 0,9999·(x − 1): converge, pero el cambio baja solo 0,995 cada 50
+    periodos (> `CONTRAE` = 0,9): se rehúsa en vez de seguir ~575000 periodos
+    (sexta ronda: el precio de que la guarda acabe siempre)."""
+    llamadas = _periodos_falsos(monkeypatch, lambda x: 1 + D("0.9999") * (x - 1))
+    with pytest.raises(EntradaInvalida, match="no converge a un régimen periódico"):
+        _resuelve_rect(_rect_pulsos(), Traza())
+    assert llamadas["n"] <= 3 * P.VENTANA + 2
+
+
+def test_los_ordenes_q_se_buscan_una_sola_vez(monkeypatch):
+    """x ← (x + 1/60) mod 1 se repite cada 60 periodos, pero 60 > n/4 = 25 la vez que
+    se buscan los órdenes (n = 100): no se busca otra vez (así la guarda acaba) y se
+    rehúsa. Precio declarado: un subarmónico de orden > 25 no se detecta."""
+    llamadas = _periodos_falsos(monkeypatch, lambda x: (x + D(1) / 60) % 1)
+    with pytest.raises(EntradaInvalida, match="no converge a un régimen periódico"):
+        _resuelve_rect(_rect_pulsos(), Traza())
+    assert llamadas["n"] <= 3 * P.VENTANA + 2
+
+
 def _castaneteo(monkeypatch, cortos):
     """`_segmento` que, `cortos` veces, cambia D1 tras 10⁻⁴⁰ s (no avanza)."""
     from academic_core.domain.circuits.circuits import transitorio_general as G
