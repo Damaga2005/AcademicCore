@@ -595,7 +595,7 @@ def _vdp_forzado_rk4(A, f, t_fin, h=1e-7):
 
 @pytest.mark.perf
 def test_subarmonico_de_orden_3_en_un_oscilador_forzado_contra_rk4():
-    """Lenta (~23 min: 101 periodos con 3–4 segmentos cada uno)."""
+    """Lenta (23–40 min: 101 periodos con 3–4 segmentos cada uno)."""
     c = _vdp()
     c.add(Component("V7", "V", _q("0 V"), {"+": "s", "-": "0"},
                     {"wave": {"type": "sine", "vo": _q("0 V"), "va": _q("30 V"),

@@ -925,7 +925,7 @@ prueban ahora en circuitos reales. Salen tres defectos, corregidos:
     (≈ 6,5068 ms) y la onda a 2·10⁻⁶ V hasta 50 ms después del cierre (~4 min).
   - **Subarmónico real de orden 3:** el mismo oscilador forzado a 460 Hz y 30 V por
     100 Ω cierra «cada 3 periodos» tras 101 periodos (1357 s como guion); prueba
-    `perf` contra RK4 a 10⁻⁵ V.
+    `perf` contra RK4 a 10⁻⁵ V: pasa (2385 s, con la CPU compartida).
   - **Sin régimen periódico real:** a 307 Hz y 3 V se rehúsa tras 200 periodos
     (2108 s como guion); el RK4 propio, 2000 periodos, no repite ningún q ≤ 200
     mejor que 0,05 V en la sección. Prueba `perf` (no se ha corrido como prueba;
