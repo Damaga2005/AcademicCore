@@ -17,8 +17,9 @@ Evidencia, y sus límites:
   tolerancia 0,12 V y solo en puntos a más de 0,3 V de las rodillas.
 * Sensibilidad: con Vz, Vγ o V1 cambiados el resultado cambia.
 
-No cubre: transitorio con Zener (``solve_con_diodos`` lo rechaza, probado), resistencia dinámica en
-ruptura, corriente de fuga inversa ni curvas reales. Que coincida con estos casos no prueba el modelo
+No cubre: corriente de fuga inversa ni curvas reales. (El transitorio con Zener va por el camino
+general desde el 2026-11-07; la resistencia dinámica ``Rs`` en directo y en ruptura, desde el
+2026-11-08, se prueba en ``test_circuits_ci2_diodos_sin_limites.py``.) Que coincida con estos casos no prueba el modelo
 para cualquier circuito.
 """
 
@@ -143,8 +144,9 @@ def test_con_carga_el_regulador_mantiene_vz():
 def test_validacion_del_modelo():
     with pytest.raises(EntradaInvalida, match="Vz"):
         ModeloDiodo("D1", "ZENER", F(7, 10), F(0), F(0))
+    ModeloDiodo("D1", "ZENER", F(7, 10), F(1), F(5))       # con Rs desde el 2026-11-08
     with pytest.raises(EntradaInvalida, match="Rs"):
-        ModeloDiodo("D1", "ZENER", F(7, 10), F(1), F(5))
+        ModeloDiodo("D1", "ZENER", F(7, 10), F(-1), F(5))
     with pytest.raises(EntradaInvalida, match="Vz"):
         ModeloDiodo("D1", "VGAMMA", F(7, 10), F(0), F(5))
     with pytest.raises(EntradaInvalida, match="ZENER"):

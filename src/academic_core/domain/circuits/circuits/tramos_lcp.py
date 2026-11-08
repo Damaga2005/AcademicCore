@@ -9,7 +9,8 @@ complementariedad lineal** (LCP) exacto, con `Fraction`:
 Cada diodo es un par complementario `(i, w)` con `i ≥ 0`, `w ≥ 0`, `i·w = 0`:
 
 * sentido directo: `i` = corriente A→K, `w = Vγ + Rs·i − v_AK` (holgura bajo Vγ);
-* el Zener añade el inverso: `i` = corriente K→A, `w = Vz + v_AK`.
+* el Zener añade el inverso: `i` = corriente K→A, `w = Vz + Rs·i + v_AK` (con
+  `Rs`, desde el 2026-11-08, la misma resistencia en los dos sentidos).
 
 **Formulación por pivote principal desde un estado resoluble `S`.** En `S`, cada
 par activo (ON o BRK) es una fuente de tensión de valor `Vγ − w` (o `Vz − w`) y
@@ -40,7 +41,9 @@ cuadra, no se muestra.
 * Si Lemke acaba en un rayo y la parte simétrica de `M` es semidefinida
   positiva, el LCP no tiene solución (Lemke es completo para matrices
   copositivas-plus): `ModeloInconsistente`. Si no es semidefinida (fuentes
-  dependientes), no hay prueba y se rehúsa en voz alta.
+  dependientes), no hay prueba: `tramos` pasa entonces a la enumeración
+  exhaustiva (2026-11-08; antes se rehusaba), igual que si ningún estado base
+  resuelve o el punto no pasa la comprobación.
 """
 
 from __future__ import annotations
@@ -133,6 +136,16 @@ def _circuito_base(circuito: Circuit, modelos: dict, activos: set, u: dict):
                     else:
                         copia.add(Component(v, "V", _qty(_vgamma(mod) - val, "V"),
                                             {"+": a, "-": k}))
+                elif mod.rs:
+                    # ruptura con Rs (2026-11-08): V(K) − V(A) = Vz + Rs·i(K→A)
+                    m = f"{r}_LCPR"
+                    while m in nets:
+                        m += "_"
+                    nets.add(m)
+                    copia.add(Component(v, "V", _qty(mod.vz - val, "V"),
+                                        {"+": k, "-": m}))
+                    copia.add(Component(nuevo("R"), "R", _qty(mod.rs, "ohm"),
+                                        {"1": m, "2": a}))
                 else:
                     copia.add(Component(v, "V", _qty(mod.vz - val, "V"),
                                         {"+": k, "-": a}))
@@ -162,7 +175,7 @@ def _dependientes(circuito, modelos, activos, pares, u) -> list:
         if p.sentido == "F":
             y.append(_vgamma(mod) + mod.rs * u.get(p, _CERO) - v)
         else:
-            y.append(mod.vz + v)
+            y.append(mod.vz + mod.rs * u.get(p, _CERO) + v)
     return y
 
 

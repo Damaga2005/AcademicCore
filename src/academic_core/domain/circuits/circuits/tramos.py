@@ -1,11 +1,12 @@
 # SPDX-License-Identifier: MIT
 """CI-2 ola 2 (§4.6): diodos a tramos con estados comprobados.
 
-Solo diodos (ideal, Vγ, Vγ+Rs y Zener); BJT/MOS/op-amp llegan con CI-9. El Zener
+Solo diodos (ideal, Vγ, Vγ+Rs y Zener, con o sin Rs desde el 2026-11-08); BJT/MOS/op-amp llegan con CI-9. El Zener
 tiene un tercer estado, ``BRK`` (ruptura inversa: V(K)−V(A) = Vz, con i(K→A) ≥ 0), y
 OFF exige −Vz ≤ V(A)−V(K) ≤ Vγ. Se enumeran
 los estados (hasta 8 diodos y 256 combinaciones; por encima, el estado se busca
-como complementariedad lineal por Lemke, `tramos_lcp.py`, y se comprueba igual), se ordenan con
+como complementariedad lineal por Lemke, `tramos_lcp.py`, y se comprueba igual; si
+Lemke no concluye, o con `exhaustivo=True`, se enumeran todos sin tope), se ordenan con
 heurística (el estado que sugiere el circuito con todos apagados va
 primero), cada estado se resuelve lineal con CI-1 sellado y se comprueba su
 condición con los números: ON exige i(A→K) ≥ 0, OFF exige v(A)−v(K) ≤ Vγ.
@@ -64,10 +65,6 @@ class ModeloDiodo:
         if self.kind == "ZENER":
             if self.vz <= 0:
                 raise EntradaInvalida(f"ZENER {self.ref} sin Vz > 0")
-            if self.rs != 0:
-                raise EntradaInvalida(
-                    f"ZENER {self.ref} con Rs: el modelo a tramos no lleva "
-                    f"resistencia dinámica (ruptura vertical)")
         elif self.vz != 0:
             raise EntradaInvalida(f"{self.kind} {self.ref} no lleva Vz")
         if self.kind == "IDEAL" and (self.vgamma != 0 or self.rs != 0):
@@ -135,31 +132,26 @@ def _equivalente(circuito: Circuit, modelos: dict[str, ModeloDiodo],
         if estado[c.ref.upper()] == "OFF":
             continue
         if estado[c.ref.upper()] == "BRK":
-            # ruptura inversa: V(K) − V(A) = Vz; la sustituta va + en K, así que su
-            # corriente +→− es K→A (la que debe ser ≥ 0)
-            v = _nuevo_ref(usados, "V")
-            copia.add(Component(v, "V", _qty(mod.vz, "V"),
-                                {"+": k, "-": a}))
-            sustitutas[c.ref.upper()] = v
+            # ruptura inversa: V(K) − V(A) = Vz + Rs·i(K→A); la sustituta va + en
+            # K, así que su corriente +→− es K→A (la que debe ser ≥ 0)
+            positivo, negativo, valor = k, a, mod.vz
         elif mod.kind == "IDEAL":
-            v = _nuevo_ref(usados, "V")
-            copia.add(Component(v, "V", _qty(Fraction(0), "V"),
-                                {"+": a, "-": k}))
-            sustitutas[c.ref.upper()] = v
-        elif mod.kind in ("VGAMMA", "ZENER"):
-            v = _nuevo_ref(usados, "V")
-            copia.add(Component(v, "V", _qty(mod.vgamma, "V"),
-                                {"+": a, "-": k}))
-            sustitutas[c.ref.upper()] = v
+            positivo, negativo, valor = a, k, Fraction(0)
         else:
+            positivo, negativo, valor = a, k, mod.vgamma
+        v = _nuevo_ref(usados, "V")
+        if mod.rs:
+            # Vγ + Rs (o Vz + Rs, desde el 2026-11-08 también el Zener): la
+            # fuente y la resistencia en serie por un nudo intermedio nuevo
             medio = _medio_libre(set(copia.nets) | {a, k}, c.ref.upper())
-            v = _nuevo_ref(usados, "V")
-            r = _nuevo_ref(usados, "R")
-            copia.add(Component(v, "V", _qty(mod.vgamma, "V"),
-                                {"+": a, "-": medio}))
-            copia.add(Component(r, "R", _qty(mod.rs, "ohm"),
-                                {"1": medio, "2": k}))
-            sustitutas[c.ref.upper()] = v
+            copia.add(Component(v, "V", _qty(valor, "V"),
+                                {"+": positivo, "-": medio}))
+            copia.add(Component(_nuevo_ref(usados, "R"), "R", _qty(mod.rs, "ohm"),
+                                {"1": medio, "2": negativo}))
+        else:
+            copia.add(Component(v, "V", _qty(valor, "V"),
+                                {"+": positivo, "-": negativo}))
+        sustitutas[c.ref.upper()] = v
     return copia, sustitutas
 
 
@@ -290,7 +282,9 @@ def _comprueba_equiv(circuito: Circuit, modelos: dict[str, ModeloDiodo],
     return True, ""
 
 
-#: hasta aquí se enumeran todos los estados (exhaustivo: decide la unicidad)
+#: hasta aquí se enumeran todos los estados por defecto (decide la unicidad); por
+#: encima va Lemke, con la enumeración de respaldo si no concluye y con
+#: `exhaustivo=True` para pedirla siempre. No es un tope (2026-11-08).
 TOPE_DIODOS = 8
 TOPE_COMBINACIONES = 256
 
@@ -298,13 +292,17 @@ TOPE_COMBINACIONES = 256
 def _solve_lcp(circuito: Circuit, modelos: dict, combos: int,
                traza: Traza) -> SolucionTramos:
     """Más de 8 diodos o 256 combinaciones: Lemke y la comprobación de siempre."""
-    from academic_core.domain.circuits.circuits.invariantes import InvarianteRota
     from academic_core.domain.circuits.circuits.tramos_lcp import resuelve_lcp
     traza.anade("CLASSIFY", "TRAMOS",
                 f"{len(modelos)} diodos, {combos} combinaciones",
                 motivo=f"más de {TOPE_DIODOS} diodos o {TOPE_COMBINACIONES} "
                        f"combinaciones no se enumeran: complementariedad lineal")
-    candidatos, unicidad = resuelve_lcp(circuito, modelos, traza)
+    try:
+        candidatos, unicidad = resuelve_lcp(circuito, modelos, traza)
+    except UnsupportedElementError as exc:
+        # 2026-11-08: Lemke sin conclusión (rayo con M no semidefinida, sin
+        # estado base que resuelva) ya no rehúsa: se enumeran todos los estados
+        return _respaldo(circuito, modelos, traza, f"Lemke no concluye ({exc})")
     motivos = []
     for est in candidatos:
         if all(e == "OFF" for e in est.values()):
@@ -321,18 +319,35 @@ def _solve_lcp(circuito: Circuit, modelos: dict, combos: int,
             break
         motivos.append(f"{_fmt_est(est)}: {motivo}")
     else:
-        raise InvarianteRota(
-            "el punto de Lemke no pasa la comprobación con ninguna etiqueta: "
-            + "; ".join(motivos))
+        # el punto de Lemke no pasa el comprobador independiente: no se muestra;
+        # decide la enumeración (que no usa Lemke)
+        return _respaldo(circuito, modelos, traza,
+                         "el punto de Lemke no pasa la comprobación con ninguna "
+                         "etiqueta: " + "; ".join(motivos))
     sol = (_mapea_off(circuito, modelos, est, traza) if inf is None
            else _mapea(circuito, modelos, est, inf, sustitutas))
     return SolucionTramos(estados=dict(est), solucion=sol, refutados=(),
                           alternativas=0, metodo="lcp", unicidad=unicidad)
 
 
+def _respaldo(circuito: Circuit, modelos: dict, traza: Traza, motivo: str):
+    """Sin conclusión de Lemke: enumeración exhaustiva, sin tope (2026-11-08)."""
+    traza.anade("CLASSIFY", "TRAMOS", "enumeración exhaustiva de respaldo",
+                antes=motivo,
+                motivo="Lemke no decide: se prueban todos los estados (coste "
+                       "exponencial en el número de diodos, sin tope)")
+    return _enumera(circuito, modelos, traza)
+
+
 def solve_piecewise(circuito: Circuit, modelos: dict[str, ModeloDiodo],
-                    traza: Traza | None = None) -> SolucionTramos:
-    """Enumera estados, comprueba cada uno y devuelve el consistente."""
+                    traza: Traza | None = None,
+                    exhaustivo: bool = False) -> SolucionTramos:
+    """Enumera estados, comprueba cada uno y devuelve el consistente.
+
+    Hasta 8 diodos / 256 combinaciones se enumera; por encima, Lemke (y la
+    enumeración si Lemke no concluye). Con ``exhaustivo`` se enumera siempre,
+    sin tope: decide la unicidad (`alternativas` exacto) a coste exponencial.
+    """
     traza = Traza() if traza is None else traza
     for r in modelos:
         comp = next((c for c in circuito.components
@@ -343,22 +358,31 @@ def solve_piecewise(circuito: Circuit, modelos: dict[str, ModeloDiodo],
             raise EntradaInvalida(f"{r} no es un diodo (es {comp.type})")
     if not modelos:
         raise EntradaInvalida("sin diodos no hay tramos que probar")
-    refs = sorted(modelos)
-    import itertools
     combos = 1
-    for r in refs:
+    for r in modelos:
         combos *= len(_estados_de(modelos[r]))
-    if len(modelos) > TOPE_DIODOS or combos > TOPE_COMBINACIONES:
+    if not exhaustivo and (len(modelos) > TOPE_DIODOS or combos > TOPE_COMBINACIONES):
         return _solve_lcp(circuito, modelos, combos, traza)
+    return _enumera(circuito, modelos, traza)
+
+
+def _enumera(circuito: Circuit, modelos: dict, traza: Traza) -> SolucionTramos:
+    """Todos los estados, uno a uno (sin lista entera en memoria)."""
+    import itertools
+    refs = sorted(modelos)
     sugerido = _adivina(circuito, modelos, traza)
-    estados = [dict(zip(refs, ts)) for ts in itertools.product(
-        *(_estados_de(modelos[r]) for r in refs))]
-    # el sugerido primero; el resto en orden binario determinista
-    estados.sort(key=lambda e: (0 if e == sugerido else 1,
-                               [e[r] for r in refs]))
+
+    def estados():
+        # el sugerido primero; el resto en orden lexicográfico determinista
+        # (producto de las listas ordenadas = orden de la lista de etiquetas)
+        yield dict(sugerido)
+        for ts in itertools.product(*(sorted(_estados_de(modelos[r])) for r in refs)):
+            e = dict(zip(refs, ts))
+            if e != sugerido:
+                yield e
     consistentes = []
     refutados = []
-    for est in estados:
+    for est in estados():
         if all(e == "OFF" for e in est.values()):
             ok, motivo, inf, sustitutas = _prueba_todo_off(
                 circuito, modelos, est, traza)
