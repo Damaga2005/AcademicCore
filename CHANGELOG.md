@@ -10,6 +10,7 @@ Gate: `GATE-CIRCUITS-LAB-CI0-CI5-CIERRE.md` §3.3 (L10, sexta ronda). Sin CI.
 - **Defecto corregido (rechazo falso)**: el contraste numérico de 600 pasos rechazaba una oscilación que crece. Ahora el paso sale del error de fase, con un presupuesto de 20000 pasos.
 - **Hallazgo**: una red pasiva de R, L, C y diodos forzada por una senoide tiene un régimen único del periodo de la fuente. Subarmónicos, caos y castañeteo piden fuentes dependientes.
 - **Pruebas en circuitos reales**: Lemke que acaba en un rayo (contra la mano en `Fraction`), ciclo límite (contra RK4), subarmónico de orden 3 y régimen sin periodo (`perf`, contra RK4), castañeteo en la frontera (contra la mano). Coste medido para 8–80 diodos.
+- **Regresión** (sin `external` ni `perf`, local): 5356 pasan, 3 saltadas, 0 fallan. `perf`: el subarmónico pasa (2385 s); la de 307 Hz no se pasó como prueba.
 - **No verificado**: un castañeteo de acumulación, el caos autónomo, la convergencia lenta que ahora se rehúsa, el coste por encima de lo medido, la UI y la CI.
 
 ## 2026-11-08 - Circuitos CI-2: diodos sin límites

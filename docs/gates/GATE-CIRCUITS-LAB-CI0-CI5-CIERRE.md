@@ -953,6 +953,10 @@ prueban ahora en circuitos reales. Salen tres defectos, corregidos:
     10/20/40/80 diodos en 0,12/0,63/3,92/28,5 s (≈ N^2,8); transitorio con N
     rectificadores D–R–C a 50 Hz, 2 periodos: N = 1/2/4/8 en 5,0/15,6/66,8/441,7 s
     (5/8/14/26 segmentos, ≈ N^2,7).
+- Regresión (sin `external` ni `perf`, local, 4 trozos en paralelo):
+  `PYTHONPATH=src python -m pytest -o addopts="" -q -m "not external and not perf"`
+  → 5356 pasan, 3 saltadas, 0 fallan. De las `perf` nuevas solo se pasó como prueba
+  la del subarmónico de orden 3 (pasa, 2385 s); la de 307 Hz solo como guion.
 - No cubierto: un castañeteo de acumulación (infinitos cambios en tiempo finito);
   que buscar los órdenes una sola vez lo fije una prueba;
   el caos autónomo (pide ≥ 3 almacenadores, Poincaré-Bendixson); la convergencia
