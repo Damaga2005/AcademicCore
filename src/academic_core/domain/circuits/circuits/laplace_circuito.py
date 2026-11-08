@@ -270,6 +270,136 @@ def _condicion(iniciales: dict, ref: str) -> Fraction:
     return _CERO
 
 
+def _ref_libre(usadas: set, letra: str) -> str:
+    k = 9000
+    while f"{letra}{k}".upper() in usadas:
+        k += 1
+    usadas.add(f"{letra}{k}".upper())
+    return f"{letra}{k}"
+
+
+def normaliza_controles(circuito: Circuit) -> tuple[Circuit, list]:
+    """Reescribe, de forma exacta, los controles de corriente que el estampado
+    por sustitución no representa (L7, 2026-11-08). Devuelve (circuito, notas).
+
+    * **H/F controlada por un devanado de un T** (`control_ref` = ``"T1:1"``,
+      corriente 1→2 del primario, o ``"T1:2"``, corriente 3→4 del secundario):
+      se intercala un amperímetro (fuente V de 0 V) en serie con ese devanado,
+      por un nudo interno, y el control pasa al amperímetro. ``"T1"`` a secas es
+      ambiguo (dos corrientes) y se rehúsa con la indicación.
+    * **Control circular F → F → … → F.** La corriente de una F es solo
+      `β·I_control`; si todo el ciclo son F, cada corriente es la siguiente por
+      `−β` (la orientación con la que la F reporta su corriente), así que
+      `I = Π(−β)·I`. Con `Π(−β) ≠ 1` la única solución es **I = 0** en todo el
+      ciclo: cada F del ciclo pasa a una fuente I de 0 A (los que la controlan
+      ven 0). Con `Π(−β) = 1` la corriente del ciclo queda **indeterminada**
+      (cualquier valor cumple): se rehúsa con ese motivo, no se elige uno.
+    """
+    import re
+    from dataclasses import replace
+    from academic_core.domain.circuits.mna.dependent import gain_fraction
+    comps = list(circuito.components)
+    por_ref = {c.ref.upper(): c for c in comps}
+    usadas = set(por_ref) | {n.upper() for n in circuito.nets}
+    notas: list = []
+    # 1) devanados de T como control
+    amperimetro: dict = {}
+    nuevos: list = []
+    patas: dict = {}
+    for c in comps:
+        if c.type.upper() not in ("H", "F"):
+            continue
+        ctrl = str((c.parameters or {}).get("control_ref", ""))
+        m = re.fullmatch(r"(?i)(T\d+):([12])", ctrl.strip())
+        if ctrl.upper() in por_ref and por_ref[ctrl.upper()].type.upper() == "T":
+            raise EntradaInvalida(
+                f"{c.ref}: control_ref {ctrl!r} es un transformador ideal, que lleva "
+                f"dos corrientes: usa {ctrl}:1 (primario, 1→2) o {ctrl}:2 "
+                f"(secundario, 3→4)")
+        if not m:
+            continue
+        tref, pata = m.group(1).upper(), int(m.group(2))
+        if tref not in por_ref or por_ref[tref].type.upper() != "T":
+            raise EntradaInvalida(f"{c.ref}: control_ref {ctrl!r} no nombra un "
+                                  f"devanado de un transformador ideal del circuito")
+        clave = (tref, pata)
+        if clave not in amperimetro:
+            vref = _ref_libre(usadas, "V")
+            interno = f"{por_ref[tref].ref}#{pata}"
+            while interno.upper() in usadas:
+                interno += "_"
+            usadas.add(interno.upper())
+            pin = "1" if pata == 1 else "3"
+            fuera = por_ref[tref].pins[pin]
+            nuevos.append(Component(vref, "V", Quantity(Decimal(0), parse_unit("V")),
+                                    {"+": fuera, "-": interno}))
+            patas.setdefault(tref, {})[pin] = interno
+            amperimetro[clave] = vref
+            notas.append(f"{vref}: amperímetro de 0 V en serie con el devanado "
+                         f"{pata} de {por_ref[tref].ref} (controla "
+                         f"{'el primario 1→2' if pata == 1 else 'el secundario 3→4'})")
+    if amperimetro:
+        comps2 = []
+        for c in comps:
+            if c.ref.upper() in patas:
+                c = replace(c, pins={**c.pins, **patas[c.ref.upper()]})
+            ctrl = str((c.parameters or {}).get("control_ref", "")).strip()
+            m = re.fullmatch(r"(?i)(T\d+):([12])", ctrl)
+            if c.type.upper() in ("H", "F") and m:
+                c = replace(c, parameters={**c.parameters, "control_ref":
+                                           amperimetro[(m.group(1).upper(), int(m.group(2)))]})
+            comps2.append(c)
+        comps = comps2 + nuevos
+        por_ref = {c.ref.upper(): c for c in comps}
+    # 2) ciclos de F
+    sig = {c.ref.upper(): str(c.parameters.get("control_ref", "")).upper()
+           for c in comps if c.type.upper() == "F" and c.parameters}
+    en_ciclo: dict = {}
+    for inicio in sorted(sig):
+        camino, x = [], inicio
+        while x in sig and x not in camino and x not in en_ciclo:
+            camino.append(x)
+            x = sig[x] if por_ref.get(sig[x]) is not None and \
+                por_ref[sig[x]].type.upper() == "F" else None
+            if x is None:
+                break
+        if x is not None and x in camino:
+            ciclo = camino[camino.index(x):]
+            prod = Fraction(1)
+            for r in ciclo:
+                prod *= -gain_fraction(por_ref[r].value)
+            if prod == 1:
+                raise EntradaInvalida(
+                    "control circular " + " → ".join(ciclo + [ciclo[0]])
+                    + ": Π(−β) = 1, la corriente del ciclo queda indeterminada "
+                      "(cualquier valor cumple las ecuaciones)")
+            for r in ciclo:
+                en_ciclo[r] = _ref_libre(usadas, "I")
+            notas.append("control circular " + " → ".join(ciclo + [ciclo[0]])
+                         + f": Π(−β) = {prod} ≠ 1, así que I = Π(−β)·I solo "
+                           "admite I = 0; cada F del ciclo pasa a 0 A")
+    if en_ciclo:
+        comps2 = []
+        for c in comps:
+            if c.ref.upper() in en_ciclo:
+                comps2.append(Component(en_ciclo[c.ref.upper()], "I",
+                                        Quantity(Decimal(0), parse_unit("A")),
+                                        {"+": c.pins["+"], "-": c.pins["-"]}))
+                continue
+            ctrl = str((c.parameters or {}).get("control_ref", "")).upper()
+            if c.type.upper() in ("H", "F") and ctrl in en_ciclo:
+                c = replace(c, parameters={**c.parameters, "control_ref": en_ciclo[ctrl]})
+            comps2.append(c)
+        comps = comps2
+    if not notas:
+        return circuito, notas
+    copia = Circuit(circuito.name)
+    for c in comps:
+        copia.add(c)
+    copia.nets.update(circuito.nets)
+    return copia, notas
+
+
 def _sin_elemento(circuito: Circuit, ref: str) -> Circuit:
     copia = Circuit(f"{circuito.name}-sin-{ref}")
     for c in circuito.components:
@@ -336,10 +466,11 @@ def _mna_en_s(circuito: Circuit, iniciales: dict, escalon: bool = True):
     from academic_core.domain.circuits.mna.problem import _EXPECTED_DIMENSION
     for c in circuito.components:
         t = c.type.upper()
-        if t == "T" and (c.value is None or c.value.dimension != _EXPECTED_DIMENSION[t]
-                         or c.value.to_base() == 0):
+        # razón 0 admitida desde el 2026-11-08 (como en DC): V(3) − V(4) = 0 e
+        # i₁ = 0, un sistema bien planteado; solo se exige que sea un número
+        if t == "T" and (c.value is None or c.value.dimension != _EXPECTED_DIMENSION[t]):
             raise EntradaInvalida(f"{c.ref}: la razón de un transformador ideal "
-                                  f"es un número distinto de 0")
+                                  f"es un número (adimensional)")
         if t in ("E", "G", "H", "F"):
             # la misma comprobación que mna/problem.py: una E de «2 V» no es una
             # ganancia (el segundo camino la rechazaría y el sello quedaría sin
@@ -708,6 +839,7 @@ def tension_en_s(circuito: Circuit, nodo: str, condiciones=None,
     (`C` → `v_C(0⁻)`, `L` → `i_L(0⁻)`); lo que no aparezca parte del reposo.
     """
     iniciales = _iniciales(condiciones)
+    circuito, _notas = normaliza_controles(circuito)
     nodos, _f, matriz, rhs, indice, ref = _mna_en_s(circuito, iniciales, escalon)
     if nodo == ref:
         return Racional.const(0)
@@ -771,7 +903,7 @@ class InformeLaplace:
 def _polos_texto(den) -> str:
     """El denominador en factores: `(s+2)·(s+3)`, o el motivo si no factoriza."""
     try:
-        lineales, cuad = L.factoriza(den)
+        lineales, cuads = L.factoriza_completa(den)
     except EntradaInvalida as exc:
         return str(exc)
     partes = []
@@ -783,8 +915,8 @@ def _polos_texto(den) -> str:
         else:
             factor = f"(s−{_frac_texto(r)})"
         partes.append(factor + (f"^{m}" if m > 1 else ""))
-    if cuad is not None:
-        partes.append(f"({_poli_texto(cuad)})")
+    for cuad, m in cuads:
+        partes.append(f"({_poli_texto(cuad)})" + (f"^{m}" if m > 1 else ""))
     return "·".join(partes) if partes else _poli_texto(den)
 
 
@@ -813,7 +945,13 @@ def _termino_en_s(term, s: Fraction) -> Fraction:
     if term.kind == "t_exp":
         k, a, pot = term.params
         return Fraction(k) * factorial(int(pot)) / (s + a) ** (int(pot) + 1)
-    kc, ks, sig, w2 = term.params
+    kc, ks, sig, w2 = term.params[:4]
+    if term.kind == "modo" and term.params[4]:
+        # t^p·f(t) ↔ (−1)^p·F^(p)(s), con F de la forma de abajo (cos o cosh)
+        p = int(term.params[4])
+        num = (Fraction(kc), Fraction(ks) - Fraction(kc) * sig)
+        den = (Fraction(1), -2 * Fraction(sig), Fraction(sig) ** 2 + Fraction(w2))
+        return (-1) ** p * L._taylor_en(num, den, s, p)
     return (Fraction(kc) * (s - sig) + Fraction(ks)) / ((s - sig) ** 2 + Fraction(w2))
 
 
@@ -1033,6 +1171,11 @@ def resolver_laplace(circuito: Circuit, nodo: str, condiciones=None,
                         "continuidad de V_C e I_L en t = 0", "CONFIRMADA"),),
                     motivo="la c.i. entra como fuente, el resto no salta")
     try:
+        circuito, notas = normaliza_controles(circuito)
+        for nota in notas:
+            traza.anade("FORMULATE", "LAPLACE", "control de corriente reescrito",
+                        despues=nota,
+                        motivo="el estampado por sustitución no lo representa tal cual")
         nodos, fuentes_v, matriz, rhs, _indice, ref = _mna_en_s(
             circuito, iniciales, escalon)
     except UnsupportedElementError as exc:

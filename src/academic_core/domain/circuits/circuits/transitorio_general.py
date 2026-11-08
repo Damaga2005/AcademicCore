@@ -366,14 +366,16 @@ def _escalas(terminos) -> tuple:
                 lentos.append(a)
             if a < 0 or (a == 0 and k == "t_exp"):
                 decaen = False
-        else:  # sen_cos: polo en sig ± j√w2
-            sig, w2 = float(term.params[2]), float(term.params[3])
-            rapidos.append(math.sqrt(sig * sig + w2))
-            ritmos.append((math.sqrt(sig * sig + w2), max(-sig, 0.0)))
-            if sig >= 0:
-                decaen = False
-            else:
-                lentos.append(-sig)
+        else:  # sen_cos / modo: polos σ ± j√w2 (o σ ± √|w2| reales)
+            for _c, (re, im), m in term.modos_complejos():
+                re, im = float(re), float(im)
+                mag = math.hypot(re, im)
+                rapidos.append(mag)
+                ritmos.append((mag, max(-re, 0.0)))
+                if re > 0 or (re == 0 and (im != 0 or m > 0)):
+                    decaen = False
+                elif re < 0:
+                    lentos.append(-re)
     return tuple(rapidos), decaen, (min(lentos) if lentos else None), tuple(ritmos)
 
 

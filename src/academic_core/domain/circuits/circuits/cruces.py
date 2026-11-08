@@ -79,6 +79,12 @@ def modos(resp) -> list:
                 kc, ks, sig, w2 = (_D(v) for v in term.params)
                 w = w2.sqrt()
                 out.append((sig, w, 0, (kc * kc + ks * ks / w2).sqrt()))
+            elif k == "modo":
+                for (cr, ci), (pr, pi), m in term.modos_complejos():
+                    if pi == 0:
+                        out.append((pr, Decimal(0), m, cr))
+                    else:
+                        out.append((pr, abs(pi), m, (cr * cr + ci * ci).sqrt()))
             else:  # pragma: no cover - tipos de `laplace.Termino`
                 raise InvarianteRota(f"término {k!r} sin cota")
         for w, pr, pi in resp.senos:
@@ -137,6 +143,17 @@ def deriva(resp, t) -> Decimal:
                 kk, a, pot = _D(kk), _D(a), int(pot)
                 total += kk * (-a * tau).exp() * (
                     pot * _pot(tau, pot - 1) - a * _pot(tau, pot))
+            elif k == "modo":
+                for (cr, ci), (pr, pi), m in term.modos_complejos():
+                    if tau < 0:
+                        continue
+                    cs = _cos_sen(pi * tau) if pi else (Decimal(1), Decimal(0))
+                    e = (pr * tau).exp()
+                    ez = _cmul((cr, ci), (e * cs[0], e * cs[1]))
+                    # d/dτ [τ^m e^{pτ}] = (m·τ^{m−1} + p·τ^m)·e^{pτ}
+                    f = (m * _pot(tau, m - 1) if m else Decimal(0))
+                    s = (f + pr * _pot(tau, m), pi * _pot(tau, m))
+                    total += _cmul(ez, s)[0]
             else:  # sen_cos
                 kc, ks, sig, w2 = (_D(v) for v in term.params)
                 w = ctx.sqrt(w2)
@@ -312,6 +329,9 @@ def _modos_complejos(resp) -> list:
                 kc, ks, sig, w2 = (_D(v) for v in term.params)
                 w = w2.sqrt()
                 out.append(((kc, -ks / w), (sig, w), 0, True))
+            elif k == "modo":
+                for c, p, m in term.modos_complejos():
+                    out.append((c, p, m, True))
             else:  # pragma: no cover - tipos de `laplace.Termino`
                 raise InvarianteRota(f"término {k!r} sin derivadas")
         for w, pr, pi in resp.senos:
