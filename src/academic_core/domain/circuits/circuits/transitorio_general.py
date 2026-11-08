@@ -585,11 +585,16 @@ def resuelve_tramo(circuito: Circuit, t0, estado: dict, cantidades: list,
 
 
 def contrasta_numerico(circuito: Circuit, t0, t1, estado: dict, ref: str,
-                       evalua, traza: Traza, etiqueta: str) -> bool:
+                       evalua, traza: Traza, etiqueta: str, ritmo: float = 0.0) -> bool:
     """El tramo contra `solve_transient` (TR): mismas fuentes (td corrido a t0), ic.
 
     Devuelve False si el numérico no arranca (lazos de C o cortes de L con `ic`);
     si arranca y se aparta más de 10⁻³ del pico, rompe.
+
+    `ritmo` (el mayor |p| o ω del tramo) fija el paso (2026-11-08): el error de
+    fase de TR acumulado en `dur` es ≈ ritmo³·h²·dur/12; se pide ≤ 10⁻⁴, con 600
+    pasos como mínimo. Con 600 fijos, una oscilación que crece (resistencia
+    negativa) se apartaba 1,3·10⁻³ del numérico y se rechazaba sin estar mal.
     """
     from academic_core.domain.circuits.mna.transient import (
         TransientConfig, TransientStatus, solve_transient,
@@ -655,7 +660,12 @@ def contrasta_numerico(circuito: Circuit, t0, t1, estado: dict, ref: str,
         for e in extra:
             gemelo.add(e)
     gemelo.nets.update(circuito.nets)
-    h = dur / 600
+    pasos = 600
+    if ritmo > 0:
+        import math as _m
+        d = float(dur)
+        pasos = max(pasos, _m.ceil(d * ritmo * _m.sqrt(ritmo * d / 1.2e-3)))
+    h = dur / pasos
     cfg = TransientConfig(method="TR", tstop=dur, h_init=h, h_min=h, h_max=h,
                           reltol=Decimal("1e-9"), abstol=Decimal("1e-12"), adaptive=False)
     try:
@@ -907,6 +917,11 @@ def con_diodos_orden_n(tramos: list, ref: str, modelos: dict, estado, traza: Tra
             _fijado(tramo.circuito, {r: x[r] for r in alm}, t), modelos, traza).estados)
         sin_avanzar: set = set()      # estados vistos mientras t no avanza
         en_t: set = set()             # estados vistos por la frontera en este t
+        # (2026-11-08) tramo sin final y autónomo (fuentes constantes): un ciclo
+        # límite (oscilador con resistencia negativa) conmuta para siempre y antes
+        # no acababa nunca. Cada cambio es una sección de Poincaré: se cierra
+        # cuando el estado en la misma sección se repite (ver `_Ciclo`).
+        poincare = _Poincare() if fin is None and _autonomo(tramo.circuito) else None
         while True:
             seg = _segmento(tramo.circuito, modelos, estados, t, fin,
                             {r: x[r] for r in alm}, ref, traza,
@@ -935,8 +950,12 @@ def con_diodos_orden_n(tramos: list, ref: str, modelos: dict, estado, traza: Tra
                 iniciales={r: x[r] for r in alm}))
             sol.tramos = resueltos
             fin_num = t1 if t1 is not None else t + _D(seg["horizonte"])
+            ritmo = max([max(e.polos, default=0.0) for e in seg["estados"]]
+                        + [float(w) for e in seg["estados"] for w, _a, _b in e.senos],
+                        default=0.0)
             if not contrasta_numerico(seg["equiv"], t, fin_num, {r: x[r] for r in alm},
-                                      ref, sol.evalua, traza, f"tramo {ti} {estados}"):
+                                      ref, sol.evalua, traza, f"tramo {ti} {estados}",
+                                      ritmo=ritmo):
                 traza.anade("VERIFY", "DIODO_T", f"tramo {ti} {estados}: sin contraste numérico",
                             motivo="solve_transient no arranca con estas ic")
             if t1 is None or (fin is not None and t1 >= fin):
@@ -964,10 +983,120 @@ def con_diodos_orden_n(tramos: list, ref: str, modelos: dict, estado, traza: Tra
                         despues=str(estados),
                         motivo="cruce del umbral localizado por bisección (numérico)")
             t = t1
+            if poincare is not None:
+                clave = (tuple(sorted(estados.items())), tuple(sorted(seg["flip"])))
+                cierre = poincare.anota(clave, t, {r: x[r] for r in alm}, len(resueltos))
+                if cierre is not None:
+                    q, (t_a, i_a), cambio = cierre
+                    ciclo = SolucionTransitorio(ref, tipo, sol.unidad_x,
+                                                list(resueltos[i_a:]), None, True,
+                                                almacenadores=len(todos))
+                    traza.anade("ASSUME", "DIODO_T",
+                                f"ciclo límite: se repite desde t = {t} s con periodo "
+                                f"{t - t_a} s" + (f" ({q} vueltas)" if q > 1 else ""),
+                                despues=f"cambio relativo del estado en la sección {cambio}",
+                                motivo=f"fuentes constantes: el estado en la misma sección "
+                                       f"de Poincaré (mismo cambio de estado de los diodos) "
+                                       f"se repite a {_TOL_CICLO} con la misma secuencia de "
+                                       f"cambios; desde aquí se repite el último ciclo "
+                                       f"(cierre numérico, no un despeje del periodo)")
+                    resueltos.append(TramoResuelto(
+                        t, None, None, None, sol.evalua(t), None,
+                        f"x(t) = x(t − P) desde t = {t} s (ciclo límite, P = {t - t_a} s)",
+                        dict(estados), terminos=(_Ciclo(ciclo, t_a, t - t_a),),
+                        exacto=False, iniciales={r: x[r] for r in alm}))
+                    sol.tramos = resueltos
+                    sol.estado_final = dict(x)
+                    sol.diodos_final = dict(estados)
+                    return sol
     # para quien encadena periodos (transitorio_periodico): dónde acaba
     sol.estado_final = dict(x)
     sol.diodos_final = dict(estados)
     return sol
+
+
+_TOL_CICLO = Decimal("1e-25")
+
+
+def _autonomo(circuito: Circuit) -> bool:
+    """¿Solo fuentes constantes? (sin ondas, exponenciales ni rampas)"""
+    for c in circuito.components:
+        p = c.parameters or {}
+        if p.get("wave") is not None or p.get("exps") or p.get("rampa") is not None:
+            return False
+    return True
+
+
+class _Poincare:
+    """Secciones de Poincaré de un tramo autónomo sin final (2026-11-08).
+
+    La sección es cada cambio de estado de los diodos (estado nuevo y qué diodos
+    cambian). Por cada sección se guardan el estado de los almacenadores, el
+    instante y la secuencia de cambios desde la vuelta anterior. Con fuentes
+    constantes el sistema es invariante en el tiempo: si el estado en la sección
+    se repite (a `_TOL_CICLO`, relativo) con la misma secuencia, se repite todo.
+    Se vigila el cambio cada q vueltas (q = 1, y q ≤ n/4 si q = 1 no baja), con la
+    misma guarda de convergencia que el periódico forzado: si en `VENTANA` vueltas
+    el cambio no baja para ningún q, se rehúsa (caos, cuasiperiódico)."""
+
+    def __init__(self):
+        self.vueltas: dict = {}   # clave -> [(t, i_resueltos)], [x], [firma]
+        self.desde: dict = {}     # clave -> cambios desde su última vuelta
+        self.seguidos: dict = {}
+
+    def anota(self, clave, t, x, i_resueltos):
+        from academic_core.domain.circuits.circuits.transitorio_periodico import (
+            VENTANA, _cambio, _converge,
+        )
+        for otra in self.desde:
+            self.desde[otra].append(clave)
+        if clave not in self.vueltas:
+            self.vueltas[clave] = ([], [], [])
+            self.seguidos[clave] = {1}
+        ts, xs, firmas = self.vueltas[clave]
+        ts.append((t, i_resueltos))
+        xs.append(dict(x))
+        firmas.append(tuple(self.desde.get(clave, ())))
+        self.desde[clave] = []
+        k = len(xs) - 1
+        for q in sorted(self.seguidos[clave]):
+            # firmas[0] es lo anterior a la primera vuelta: no cuenta
+            if k - 2 * q + 1 < 1:
+                continue
+            cambio = _cambio(xs, firmas, k, q)
+            if cambio is not None and cambio <= _TOL_CICLO:
+                return q, ts[k - q], cambio
+        n = k + 1
+        if n >= 2 * VENTANA and n % VENTANA == 0 and n == max(
+                len(v[1]) for v in self.vueltas.values()):
+            vivos = {q for q in self.seguidos[clave] if _converge(xs, firmas, k, q)}
+            if not vivos:
+                vivos = {q for q in range(2, n // 4 + 1)
+                         if q not in self.seguidos[clave] and _converge(xs, firmas, k, q)}
+            if not vivos:
+                raise EntradaInvalida(
+                    f"fuentes constantes y los diodos conmutan sin parar, pero el estado "
+                    f"en la sección de Poincaré no converge a un ciclo (en {VENTANA} "
+                    f"vueltas el cambio no bajó, ni cada q vueltas con q ≤ {n // 4}, tras "
+                    f"{n} vueltas): caótico o cuasiperiódico; da t_fin")
+            self.seguidos[clave] = vivos
+        return None
+
+
+@dataclass
+class _Ciclo:
+    """El último ciclo, que se repite: `sol` cubre `[inicio, inicio + periodo]`."""
+
+    sol: object
+    inicio: Decimal
+    periodo: Decimal
+
+    def evalua(self, dt) -> Decimal:
+        with con_precision():
+            dt = _D(dt)
+            n = (dt / self.periodo).to_integral_value(rounding="ROUND_FLOOR")
+            tau = min(max(dt - n * self.periodo, Decimal(0)), self.periodo)
+            return self.sol.evalua(self.inicio + tau)
 
 
 def _sin_repetir(cambios: list) -> list:

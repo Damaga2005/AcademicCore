@@ -349,3 +349,215 @@ def test_sffm_con_diodo_en_tramo_sin_final_contra_rk4():
         t = j * h
         if j % 7919 == 0:
             assert abs(float(s.evalua(Decimal(repr(round(t, 7))))) - v) < 1e-6, t
+
+
+# --------------------------------------------------------------------------- #
+# Lemke falla de verdad (2026-11-08, sexta ronda): transconductancias cruzadas
+# --------------------------------------------------------------------------- #
+#
+# Núcleo de dos diodos con fuentes G (convenio SPICE del parser: «G n+ n- nc+ nc-
+# gm» saca gm·v(nc) de n+ y la mete en n-) que hacen M no semidefinida, más 7
+# ramas de relleno (9 diodos: va por Lemke). Lemke acaba en un rayo aunque haya
+# solución: decide la enumeración. Oráculo: las 4 combinaciones del núcleo a mano
+# con `Fraction` (sistema 2×2 propio, no el MNA del motor).
+
+LEMKE_REAL = [(-1, 3, -2, -3, -2, 0), (-1, -2, -2, -3, -2, 0), (2, 1, -2, -3, -2, 0)]
+
+
+def _nucleo(v1, v2, g12, g21, g11, g22):
+    s = (f"V1 a1 0 {v1}\nR1 a1 n1 1\nD1 n1 0 DF\nV2 a2 0 {v2}\nR2 a2 n2 1\nD2 n2 0 DF\n"
+         f"G1 0 n1 n2 0 {g12}\nG2 0 n2 n1 0 {g21}\nG3 0 n1 n1 0 {g11}\nG4 0 n2 n2 0 {g22}\n")
+    s += "".join(f"VF{j} f{j} 0 {j}\nRF{j} f{j} g{j} 1\nD{j + 2} g{j} 0 DF\n" for j in range(1, 8))
+    return red(s)
+
+
+def _nucleo_mano(v1, v2, g12, g21, g11, g22, vg=F(7, 10)):
+    """i_k = V_k − x_k + g_kj·x_j + g_kk·x_k (KCL en n_k); ON: x_k = Vγ, i_k ≥ 0;
+    OFF: i_k = 0, x_k ≤ Vγ."""
+    import itertools
+    sols = []
+    for s1, s2 in itertools.product(("ON", "OFF"), repeat=2):
+        A, b = [[F(0)] * 2 for _ in range(2)], [F(0)] * 2
+        for k, (s, V, gkj, gkk) in enumerate([(s1, v1, g12, g11), (s2, v2, g21, g22)]):
+            if s == "ON":
+                A[k][k], b[k] = F(1), vg
+            else:
+                A[k][k], A[k][1 - k], b[k] = F(gkk - 1), F(gkj), F(-V)
+        det = A[0][0] * A[1][1] - A[0][1] * A[1][0]
+        if det == 0:
+            continue
+        x = [(b[0] * A[1][1] - A[0][1] * b[1]) / det, (A[0][0] * b[1] - A[1][0] * b[0]) / det]
+        i = [v1 - x[0] + g12 * x[1] + g11 * x[0], v2 - x[1] + g21 * x[0] + g22 * x[1]]
+        if all((i[k] >= 0) if s == "ON" else (x[k] <= vg) for k, s in enumerate((s1, s2))):
+            sols.append(((s1, s2), x))
+    return sols
+
+
+@pytest.mark.parametrize("p", LEMKE_REAL)
+def test_lemke_acaba_en_rayo_en_un_circuito_real_y_decide_la_enumeracion(p):
+    c = _nucleo(*p)
+    modelos = _modelos9()
+    with pytest.raises(UnsupportedElementError, match="rayo"):
+        tramos_lcp.resuelve_lcp(c, modelos, Traza())   # el fallo es de Lemke, sin falso
+    traza = Traza()
+    s = solve_piecewise(c, modelos, traza)
+    assert s.metodo == "enumeracion"
+    assert any("respaldo" in p_.regla for p_ in traza.pasos)
+    [(estados, x)] = _nucleo_mano(*p)                 # una sola solución a mano
+    assert (s.estados["D1"], s.estados["D2"]) == estados
+    assert [F(s.solucion.tensiones["n1"]), F(s.solucion.tensiones["n2"])] == x
+    for j in range(1, 8):                              # relleno: VFj por 1 Ω a un diodo
+        assert F(s.solucion.tensiones[f"g{j}"]) == F(7, 10)
+    # la enumeración exhaustiva cuenta: ningún otro estado cuadra
+    assert solve_piecewise(c, modelos, exhaustivo=True).alternativas == 0
+
+
+def test_el_oraculo_del_nucleo_usa_el_convenio_del_parser():
+    """Sensibilidad del oráculo: con la G al revés la solución a mano es otra."""
+    p = LEMKE_REAL[0]
+    q = (p[0], p[1], -p[2], -p[3], -p[4], -p[5])
+    assert _nucleo_mano(*p) != _nucleo_mano(*q)
+
+
+# --------------------------------------------------------------------------- #
+# Ciclo límite real (2026-11-08, sexta ronda): oscilador con resistencia negativa
+# --------------------------------------------------------------------------- #
+#
+# C1 = 100 µF ∥ (L1 = 10 mH + 1 Ω) ∥ G1 (−50 mS: inyecta 0,05·v_x en x) y dos
+# diodos con Rs = 5 Ω a ±1 V que limitan la amplitud: oscilador de Van der Pol a
+# tramos, con fuentes constantes. Antes conmutaba para siempre y no acababa.
+
+def _vdp():
+    c = Circuit("vdp")
+    c.add(Component("C1", "C", _q("100 uF"), {"1": "x", "2": "0"}))
+    c.add(Component("L1", "L", _q("10 mH"), {"1": "x", "2": "y"}))
+    c.add(Component("R9", "R", _q("1 ohm"), {"1": "y", "2": "0"}))
+    # convenio canónico (no el de SPICE): G entrega gm·v(cp, cn) por «+»
+    c.add(Component("G1", "G", _q("50 mS"), {"+": "x", "-": "0"}, {"cp": "x", "cn": "0"}))
+    c.add(Component("D1", "D", None, {"A": "x", "K": "p"}))
+    c.add(Component("V8", "V", _q("1 V"), {"+": "p", "-": "0"}))
+    c.add(Component("D2", "D", None, {"A": "m", "K": "x"}))
+    c.add(Component("V9", "V", _q("-1 V"), {"+": "m", "-": "0"}))
+    return c
+
+
+def _vdp_rk4(t_fin, h=1e-7):
+    """RK4 propio en float de la misma red (diodo Vγ + Rs como conductancia a tramos)."""
+    C, L, RL, g, Rd, VG, VB = 100e-6, 10e-3, 1.0, 0.05, 5.0, 0.7, 1.0
+
+    def der(v, i):
+        idd = (v - VB - VG) / Rd if v > VB + VG else (v + VB + VG) / Rd if v < -VB - VG else 0.0
+        return (g * v - i - idd) / C, (v - RL * i) / L
+    v, i, t, out, cruces = 0.1, 0.0, 0.0, [], []
+    for n in range(1, int(round(t_fin / h)) + 1):
+        a = der(v, i)
+        b = der(v + h / 2 * a[0], i + h / 2 * a[1])
+        c = der(v + h / 2 * b[0], i + h / 2 * b[1])
+        d = der(v + h * c[0], i + h * c[1])
+        v2 = v + h / 6 * (a[0] + 2 * b[0] + 2 * c[0] + d[0])
+        i = i + h / 6 * (a[1] + 2 * b[1] + 2 * c[1] + d[1])
+        if v < 0 <= v2:
+            cruces.append(t + h * (-v) / (v2 - v))
+        v, t = v2, n * h
+        if n % 997 == 0:
+            out.append((t, v))
+    return out, cruces
+
+
+def test_ciclo_limite_de_un_oscilador_con_resistencia_negativa_contra_rk4():
+    tz = Traza()
+    s = T.solve_con_diodos([T.Tramo(_vdp(), F(0), None)], "C1",
+                           {r: ModeloDiodo(r, "VGAMMA_RS", F(7, 10), F(5)) for r in ("D1", "D2")},
+                           T.EstadoInicial("valores", valores={"C1": F(1, 10), "L1": F(0)}), tz)
+    assert any("ciclo límite" in p.regla for p in tz.pasos)
+    assert s.tramos[-1].t_fin is None
+    cierre = float(s.tramos[-1].t_ini)
+    muestras, cruces = _vdp_rk4(cierre + 0.05)
+    # periodo: el del ciclo que se repite contra los cruces por cero del RK4
+    periodo = float(s.tramos[-1].terminos[0].periodo)
+    periodo_rk4 = cruces[-1] - cruces[-2]
+    assert abs(periodo - periodo_rk4) < 1e-8, (periodo, periodo_rk4)
+    # la forma de onda, también 50 ms después del cierre (ya con el ciclo repetido)
+    for t, v in muestras:
+        assert abs(float(s.evalua(Decimal(repr(t)))) - v) < 2e-6, t
+
+
+def test_poincare_cierra_un_ciclo_que_converge():
+    """Unidad: estados que convergen geométricamente en la misma sección."""
+    from academic_core.domain.circuits.circuits.transitorio_general import _Poincare
+    pc = _Poincare()
+    for k in range(200):
+        r = pc.anota("A", Decimal(k), {"C1": F(1) + F(1, 2) ** k}, k)
+        if r is not None:
+            q, (t_a, _i), cambio = r
+            assert q == 1 and t_a == Decimal(k - 1) and cambio <= Decimal("1e-25")
+            return
+    pytest.fail("no cerró")
+
+
+def test_poincare_cierra_un_ciclo_de_dos_vueltas():
+    from academic_core.domain.circuits.circuits.transitorio_general import _Poincare
+    pc = _Poincare()
+    for k in range(400):
+        x = (F(1) if k % 2 else F(3)) + F(1, 2) ** k
+        r = pc.anota("A", Decimal(k), {"C1": x}, k)
+        if r is not None:
+            assert r[0] == 2
+            return
+    pytest.fail("no cerró")
+
+
+def test_poincare_rehusa_lo_que_no_converge():
+    """Rotación irracional: el estado en la sección no se repite nunca."""
+    from academic_core.domain.circuits.circuits.transitorio_general import _Poincare
+    from academic_core.domain.circuits.circuits.contrato import EntradaInvalida
+    pc = _Poincare()
+    with pytest.raises(EntradaInvalida, match="no converge a un ciclo"):
+        for k in range(1000):
+            x = F(math.cos(k * math.sqrt(2))).limit_denominator(10 ** 12)
+            pc.anota("A", Decimal(k), {"C1": x}, k)
+
+
+# --------------------------------------------------------------------------- #
+# Castañeteo real en la frontera (2026-11-08, sexta ronda)
+# --------------------------------------------------------------------------- #
+#
+# I1 = 1 mA carga C1 = 1 µF (y R2 = 1 kΩ + C2 = 1 µF); el diodo cuelga de x por
+# V0 = 0 V y F1 inyecta β·i(V0) en x. Con β = 2 (realimentación positiva), al
+# llegar v_x a Vγ: ON exige i_D = (I1 − i_R2)/(1 − β) < 0 y OFF exige v_x > Vγ; los
+# estados se alternan sin que avance t. Un modelo pasivo no lo hace (los sistemas
+# de complementariedad pasivos no son de Zeno). A mano, hasta ahí:
+# d = v − u: d' = 1000 − 2000·d, v + u = 1000·t → v = 500·t + (1 − e^(−2000t))/4.
+
+def _realimentado(beta):
+    c = Circuit("z")
+    c.add(Component("I1", "I", _q("1 mA"), {"+": "x", "-": "0"}))
+    c.add(Component("C1", "C", _q("1 uF"), {"1": "x", "2": "0"}))
+    c.add(Component("V0", "V", _q("0 V"), {"+": "x", "-": "d"}))
+    c.add(Component("D1", "D", None, {"A": "d", "K": "0"}))
+    c.add(Component("R2", "R", _q("1 kohm"), {"1": "x", "2": "e"}))
+    c.add(Component("C2", "C", _q("1 uF"), {"1": "e", "2": "0"}))
+    c.add(Component("F1", "F", _q(beta), {"+": "x", "-": "0"}, {"control_ref": "V0"}))
+    return T.solve_con_diodos([T.Tramo(c, F(0), F(1, 100))], "C1",
+                              {"D1": ModeloDiodo("D1", "VGAMMA", F(7, 10))},
+                              T.EstadoInicial("valores", valores={"C1": F(0), "C2": F(0)}),
+                              Traza())
+
+
+def test_castaneteo_real_en_la_frontera_se_rehusa_donde_dice_la_mano():
+    from academic_core.domain.circuits.circuits.invariantes import InvarianteRota
+    a, b = 0.0, 0.01                                   # v(t) = 0,7 por bisección propia
+    for _ in range(200):
+        m = (a + b) / 2
+        a, b = (m, b) if 500 * m + (1 - math.exp(-2000 * m)) / 4 < 0.7 else (a, m)
+    with pytest.raises(InvarianteRota, match="oscilan") as exc:
+        _realimentado("2")
+    t = float(str(exc.value).split("t = ")[1].split(" ")[0])
+    assert abs(t - a) < 1e-12, (t, a)
+
+
+def test_con_realimentacion_negativa_no_castanetea():
+    """Contraste: con β = −2, ON da i_D = (I1 − i_R2)/3 > 0 y el diodo conduce."""
+    s = _realimentado("-2")
+    assert [tr.estados.get("D1") for tr in s.tramos if tr.estados] == ["OFF", "ON"]
+    assert abs(float(s.evalua(Decimal("0.005"))) - 0.7) < 1e-20
